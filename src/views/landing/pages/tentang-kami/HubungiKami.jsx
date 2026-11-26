@@ -9,6 +9,7 @@ import { HUBUNGI as D } from '../../data/tentangKami';
 import TombolLanding from '../../components/TombolLanding';
 import { propsAksi } from '../../data/aksi';
 import { ALAMAT, ALAMAT_TAMPIL, CONTACT, KONTAK_TAMPIL, mailLink, waLink } from '../../data/kontak';
+import { susunButirHubungi } from '../../lib/butirHubungi';
 import { colors, huruf, layout, radius, shadows } from '../../theme/tokens';
 import { resetDaftar, resetTautan } from '../../theme/sx';
 
@@ -16,17 +17,19 @@ import { resetDaftar, resetTautan } from '../../theme/sx';
 // mengikuti ALAMAT_TAMPIL (terpisah dari KONTAK_RESMI agar alamat dummy tidak
 // pernah tampil di produksi). Tautan wa.me dan mailto hanya ada bila KONTAK_RESMI true.
 function daftarButir() {
-  const butir = [];
-  if (KONTAK_TAMPIL) {
-    butir.push(
-      { ikon: IconDeviceMobile, label: `WhatsApp ${CONTACT.whatsappDisplay}`, href: waLink(), external: true },
-      { ikon: IconMail, label: `Email ${CONTACT.email}`, href: mailLink },
-    );
-  }
-  if (ALAMAT_TAMPIL) {
-    butir.push({ ikon: D.ikonAlamat, label: ALAMAT });
-  }
-  return butir;
+  return susunButirHubungi({
+    kontakTampil: KONTAK_TAMPIL,
+    alamatTampil: ALAMAT_TAMPIL,
+    contact: CONTACT,
+    waHref: waLink(),
+    mailHref: mailLink,
+    alamat: ALAMAT,
+    ikon: {
+      whatsapp: IconDeviceMobile,
+      email: IconMail,
+      alamat: D.ikonAlamat,
+    },
+  });
 }
 
 function ChipKontak({ ikon, label, href, external }) {

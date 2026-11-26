@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   PESAN_SUKSES_APLIKASI,
   PESAN_SUKSES_WEB,
@@ -8,6 +10,8 @@ import {
   infoSuksesAktivasi,
   tentukanTampilanAktivasi,
 } from './aktivasi.js';
+
+const baca = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
 test('adalahTokenAktivasiValid menolak token kosong atau yang mengandung segmen titik', () => {
   for (const tidakValid of [
@@ -69,6 +73,10 @@ test('tentukanTampilanAktivasi mendahulukan cabang sukses di atas memuat dan gal
 
 test('tentukanTampilanAktivasi tidak menimpa formulir yang sudah memuat data saat muat ulang gagal', () => {
   assert.equal(
+    tentukanTampilanAktivasi({ isSuccess: true, isError: false, isLoading: false, adaData: true }),
+    'sukses',
+  );
+  assert.equal(
     tentukanTampilanAktivasi({ isLoading: true, adaData: false }),
     'memuat',
   );
@@ -88,4 +96,22 @@ test('tentukanTampilanAktivasi tidak menimpa formulir yang sudah memuat data saa
     tentukanTampilanAktivasi({ isLoading: false, isError: false, adaData: true }),
     'form',
   );
+});
+
+test('AuthActivation terhubung ke tentukanTampilanAktivasi, infoSuksesAktivasi, dan proteksi kueri', () => {
+  const sumber = baca('./AuthActivation.jsx');
+  assert.match(sumber, /buatUrlFormAktivasi\(token\)/);
+  assert.match(sumber, /adalahTokenAktivasiValid\(token\)/);
+  assert.match(sumber, /enabled:\s*tokenValid\s*&&\s*!mutation\.isSuccess/);
+  assert.match(sumber, /refetchOnWindowFocus:\s*false/);
+  assert.match(sumber, /refetchOnReconnect:\s*false/);
+  assert.match(sumber, /const tampilan = tentukanTampilanAktivasi\(/);
+  assert.match(sumber, /if\s*\(tampilan === 'sukses'\)/);
+  assert.match(sumber, /infoSuksesAktivasi\(pathname\)/);
+  // Cabang sukses tidak memakai <Alerts> auto-hide dan hanya menampilkan pesan satu kali
+  const awalSukses = sumber.indexOf("if (tampilan === 'sukses')");
+  const akhirSukses = sumber.indexOf("if (tampilan === 'memuat')", awalSukses);
+  const blokSukses = sumber.slice(awalSukses, akhirSukses);
+  assert.ok(!blokSukses.includes('<Alerts'), 'cabang sukses tidak boleh memakai <Alerts> auto-hide');
+  assert.equal((blokSukses.match(/infoSukses\.pesan/g) || []).length, 1);
 });

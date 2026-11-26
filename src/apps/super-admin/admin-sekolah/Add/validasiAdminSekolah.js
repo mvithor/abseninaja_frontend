@@ -55,3 +55,28 @@ export const ekstrakPesanGalatAdminSekolah = (error, bawaan = PESAN_GALAT_BAWAAN
 
 export const tombolTerkunciAdminSekolah = ({ isPending = false, isSuccess = false } = {}) =>
   Boolean(isPending || isSuccess);
+
+export const prosesKirimAdminSekolah = ({
+  password,
+  sekolahId,
+  isPending = false,
+  isSuccess = false,
+  onGalatSandi,
+  onKirim,
+}) => {
+  if (tombolTerkunciAdminSekolah({ isPending, isSuccess })) {
+    return { terkirim: false, alasan: 'terkunci' };
+  }
+
+  const pesanSandi = validasiSandiAdminSekolah(password);
+  if (pesanSandi) {
+    onGalatSandi?.(pesanSandi);
+    return { terkirim: false, alasan: 'sandi_tidak_valid', pesan: pesanSandi };
+  }
+
+  onKirim?.({
+    password,
+    sekolah_id: sekolahId,
+  });
+  return { terkirim: true };
+};

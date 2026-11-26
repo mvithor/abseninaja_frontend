@@ -19,8 +19,8 @@ import axiosInstance from 'src/utils/axiosInstance';
 import {
   KETERANGAN_SANDI,
   ekstrakPesanGalatAdminSekolah,
+  prosesKirimAdminSekolah,
   tombolTerkunciAdminSekolah,
-  validasiSandiAdminSekolah,
 } from './validasiAdminSekolah';
 
 const AdminSekolahForm = ({ setSuccess, setError, nama_admin, email, sekolah_id, isLoading }) => {
@@ -78,23 +78,22 @@ const AdminSekolahForm = ({ setSuccess, setError, nama_admin, email, sekolah_id,
 
     const handleSubmit = (event) => {
         event.preventDefault();
-        if (tombolTerkunci) return;
-
-        const pesanSandi = validasiSandiAdminSekolah(formState.password);
-        if (pesanSandi) {
-            setPasswordError(pesanSandi);
-            setError(pesanSandi);
-            setSuccess('');
-            return;
-        }
-
-        setPasswordError('');
-        setError('');
-        const newAdminData = {
+        prosesKirimAdminSekolah({
             password: formState.password,
-            sekolah_id: sekolah_id,
-        };
-        mutation.mutate(newAdminData);
+            sekolahId: sekolah_id,
+            isPending: mutation.isPending,
+            isSuccess: mutation.isSuccess,
+            onGalatSandi: (pesanSandi) => {
+                setPasswordError(pesanSandi);
+                setError(pesanSandi);
+                setSuccess('');
+            },
+            onKirim: (newAdminData) => {
+                setPasswordError('');
+                setError('');
+                mutation.mutate(newAdminData);
+            },
+        });
     };
     
     

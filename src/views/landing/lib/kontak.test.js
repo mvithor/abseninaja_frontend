@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { susunButirHubungi } from './butirHubungi.js';
 
 const baca = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -42,10 +43,53 @@ describe('kontak resmi dan gerbang alamat (data/kontak.js)', () => {
     assert.equal(dev.ALAMAT_TAMPIL, true);
   });
 
-  it('HubungiKami menyaring ALAMAT lewat ALAMAT_TAMPIL, bukan KONTAK_TAMPIL', () => {
+  it('keluaran butir kontak produksi tidak memuat alamat dummy dan menyertakan alamat hanya saat DEV/alamatTampil', () => {
+    const prod = evaluasiKontak({ DEV: false });
+    const butirProd = susunButirHubungi({
+      kontakTampil: prod.KONTAK_TAMPIL,
+      alamatTampil: prod.ALAMAT_TAMPIL,
+      contact: prod.CONTACT,
+      waHref: prod.waLink(),
+      mailHref: prod.mailLink,
+      alamat: prod.ALAMAT,
+      ikon: { whatsapp: 'wa', email: 'mail', alamat: 'pin' },
+    });
+    assert.equal(butirProd.length, 2);
+    assert.equal(butirProd[0].label, `WhatsApp ${prod.CONTACT.whatsappDisplay}`);
+    assert.equal(butirProd[1].label, `Email ${prod.CONTACT.email}`);
+    for (const item of butirProd) {
+      assert.notEqual(item.label, prod.ALAMAT);
+      assert.doesNotMatch(item.label, /contoh/i);
+    }
+
+    const dev = evaluasiKontak({ DEV: true });
+    const butirDev = susunButirHubungi({
+      kontakTampil: dev.KONTAK_TAMPIL,
+      alamatTampil: dev.ALAMAT_TAMPIL,
+      contact: dev.CONTACT,
+      waHref: dev.waLink(),
+      mailHref: dev.mailLink,
+      alamat: dev.ALAMAT,
+      ikon: { whatsapp: 'wa', email: 'mail', alamat: 'pin' },
+    });
+    assert.equal(butirDev.length, 3);
+    assert.equal(butirDev[2].label, dev.ALAMAT);
+
+    assert.deepEqual(
+      susunButirHubungi({
+        kontakTampil: false,
+        alamatTampil: false,
+        contact: prod.CONTACT,
+        alamat: prod.ALAMAT,
+      }),
+      [],
+    );
+
     const hubungi = baca('../pages/tentang-kami/HubungiKami.jsx');
-    assert.match(hubungi, /ALAMAT_TAMPIL/);
-    assert.match(hubungi, /if\s*\(\s*ALAMAT_TAMPIL\s*\)\s*\{[\s\S]*?ALAMAT[\s\S]*?\}/);
+    assert.match(
+      hubungi,
+      /function daftarButir\(\)\s*\{\s*return susunButirHubungi\(\{[\s\S]*kontakTampil:\s*KONTAK_TAMPIL,[\s\S]*alamatTampil:\s*ALAMAT_TAMPIL,[\s\S]*alamat:\s*ALAMAT,[\s\S]*\}\);\s*\}/,
+    );
   });
 
   it('panel Formulir belum aktif menautkan WhatsApp lewat waLink', () => {

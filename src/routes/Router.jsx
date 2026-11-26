@@ -6,6 +6,7 @@ import GerbangKonteksKantin from "src/apps/admin-kantin/GerbangKonteksKantin";
 import Loadable from "src/layouts/full/shared/loadable/Loadable";
 import { PERAN_GURU_LAD } from "src/portals/registry";
 import { landingRoutes } from "../views/landing/routes";
+import { buatRuteAktivasi } from "./ruteAktivasi";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -383,8 +384,7 @@ const Router = [
           { path: '/404', element: <Error /> },
           { path: '/privacy-policy', element: <PrivacyPolicy/> },
           { path: '/forbidden', element: <Forbidden /> },
-          { path: '/aktivasi/:token', element: <Activation /> },
-          { path: '/auth/aktivasi/:token', element: <Activation /> },
+          ...buatRuteAktivasi(<Activation />),
           { path: '*', element: <Navigate to="/404" /> },
         ],
     },

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   BATAS_BYTE_SANDI,
   KETERANGAN_SANDI,
@@ -7,9 +9,12 @@ import {
   PESAN_GALAT_BAWAAN,
   ekstrakPesanGalatAdminSekolah,
   hitungByteUtf8,
+  prosesKirimAdminSekolah,
   tombolTerkunciAdminSekolah,
   validasiSandiAdminSekolah,
 } from './validasiAdminSekolah.js';
+
+const baca = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
 test('hitungByteUtf8 menghitung byte ASCII dan multibyte UTF-8 dengan benar', () => {
   assert.equal(hitungByteUtf8(''), 0);
@@ -119,6 +124,92 @@ test('tombolTerkunciAdminSekolah terkunci saat proses maupun sesudah sukses', ()
   assert.equal(tombolTerkunciAdminSekolah({ isPending: true, isSuccess: false }), true);
   assert.equal(tombolTerkunciAdminSekolah({ isPending: false, isSuccess: true }), true);
   assert.equal(tombolTerkunciAdminSekolah({ isPending: true, isSuccess: true }), true);
+});
+
+test('prosesKirimAdminSekolah menghentikan kirim bila sandi tidak valid atau form sudah terkunci', () => {
+  const terkirim = [];
+  const galat = [];
+
+  // Sandi pendek: tidak boleh mengirim
+  const hasilPendek = prosesKirimAdminSekolah({
+    password: '1234567',
+    sekolahId: '9',
+    isPending: false,
+    isSuccess: false,
+    onGalatSandi: (p) => galat.push(p),
+    onKirim: (d) => terkirim.push(d),
+  });
+  assert.equal(hasilPendek.terkirim, false);
+  assert.equal(hasilPendek.alasan, 'sandi_tidak_valid');
+  assert.equal(terkirim.length, 0);
+  assert.equal(galat.length, 1);
+
+  // Sandi > 72 byte UTF-8: tidak boleh mengirim
+  const hasilByte = prosesKirimAdminSekolah({
+    password: '🔒'.repeat(19),
+    sekolahId: '9',
+    isPending: false,
+    isSuccess: false,
+    onGalatSandi: (p) => galat.push(p),
+    onKirim: (d) => terkirim.push(d),
+  });
+  assert.equal(hasilByte.terkirim, false);
+  assert.equal(terkirim.length, 0);
+  assert.equal(galat.length, 2);
+
+  // Sesudah sukses: tetap terkunci walau sandi valid
+  const hasilSukses = prosesKirimAdminSekolah({
+    password: 'sandi-aman-123',
+    sekolahId: '9',
+    isPending: false,
+    isSuccess: true,
+    onGalatSandi: (p) => galat.push(p),
+    onKirim: (d) => terkirim.push(d),
+  });
+  assert.equal(hasilSukses.terkirim, false);
+  assert.equal(hasilSukses.alasan, 'terkunci');
+  assert.equal(terkirim.length, 0);
+
+  // Saat pending: terkunci
+  const hasilPending = prosesKirimAdminSekolah({
+    password: 'sandi-aman-123',
+    sekolahId: '9',
+    isPending: true,
+    isSuccess: false,
+    onGalatSandi: (p) => galat.push(p),
+    onKirim: (d) => terkirim.push(d),
+  });
+  assert.equal(hasilPending.terkirim, false);
+  assert.equal(terkirim.length, 0);
+
+  // Sandi valid dan tidak terkunci: mengirim payload
+  const hasilValid = prosesKirimAdminSekolah({
+    password: 'sandi-aman-123',
+    sekolahId: '9',
+    isPending: false,
+    isSuccess: false,
+    onGalatSandi: (p) => galat.push(p),
+    onKirim: (d) => terkirim.push(d),
+  });
+  assert.equal(hasilValid.terkirim, true);
+  assert.deepEqual(terkirim, [{ password: 'sandi-aman-123', sekolah_id: '9' }]);
+});
+
+test('AdminSekolahForm dan AdminSekolahAdd terhubung ke keputusan murni, kunci sukses, timer effect, dan galat menetap', () => {
+  const form = baca('./AdminSekolahForm.jsx');
+  assert.match(form, /tombolTerkunciAdminSekolah\(\{\s*isPending:\s*mutation\.isPending,\s*isSuccess:\s*mutation\.isSuccess,/);
+  assert.match(form, /prosesKirimAdminSekolah\(\{[\s\S]*isPending:\s*mutation\.isPending,[\s\S]*isSuccess:\s*mutation\.isSuccess,/);
+  assert.match(form, /disabled=\{tombolTerkunci\}/);
+  assert.match(form, /<SubmitButton isLoading=\{tombolTerkunci\}>/);
+  // Timer navigasi berada di useEffect yang bergantung pada mutation.isSuccess dengan clearTimeout
+  assert.match(form, /useEffect\(\(\)\s*=>\s*\{\s*if\s*\(!mutation\.isSuccess\)\s*return undefined;[\s\S]*clearTimeout\(timer\);[\s\S]*\[mutation\.isSuccess,\s*navigate\]\)/);
+  // Tidak ada setTimeout di dalam onSuccess
+  const awalOnSuccess = form.indexOf('onSuccess:');
+  const awalOnError = form.indexOf('onError:', awalOnSuccess);
+  assert.ok(!form.slice(awalOnSuccess, awalOnError).includes('setTimeout'));
+
+  const add = baca('../../../../views/apps/super-admin/admin-sekolah/AdminSekolahAdd.jsx');
+  assert.match(add, /<AlertOtomatis[\s\S]*severity="error"[\s\S]*durasi=\{0\}/);
 });
 
 test('teks keterangan dan pesan validasi bebas kata ganti Anda', () => {
