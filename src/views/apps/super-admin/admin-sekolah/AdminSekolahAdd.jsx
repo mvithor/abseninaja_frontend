@@ -8,7 +8,7 @@ import AdminSekolahForm from "src/apps/super-admin/admin-sekolah/Add/AdminSekola
 import {
     PESAN_GALAT_MUAT_SEKOLAH,
     ekstrakPesanGalatAdminSekolah,
-} from "src/apps/super-admin/admin-sekolah/Add/adminSekolahForm";
+} from "src/apps/super-admin/admin-sekolah/Add/validasiAdminSekolah";
 import axiosInstance from "src/utils/axiosInstance";
 
 const fetchSchoolById = async ({ queryKey }) => {

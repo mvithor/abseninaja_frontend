@@ -21,7 +21,7 @@ import {
   ekstrakPesanGalatAdminSekolah,
   tombolTerkunciAdminSekolah,
   validasiSandiAdminSekolah,
-} from './adminSekolahForm';
+} from './validasiAdminSekolah';
 
 const AdminSekolahForm = ({ setSuccess, setError, nama_admin, email, sekolah_id, isLoading }) => {
     const [formState, setFormState] = useState({

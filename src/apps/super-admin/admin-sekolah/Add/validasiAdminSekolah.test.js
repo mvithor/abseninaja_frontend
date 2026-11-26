@@ -9,7 +9,7 @@ import {
   hitungByteUtf8,
   tombolTerkunciAdminSekolah,
   validasiSandiAdminSekolah,
-} from './adminSekolahForm.js';
+} from './validasiAdminSekolah.js';
 
 test('hitungByteUtf8 menghitung byte ASCII dan multibyte UTF-8 dengan benar', () => {
   assert.equal(hitungByteUtf8(''), 0);
