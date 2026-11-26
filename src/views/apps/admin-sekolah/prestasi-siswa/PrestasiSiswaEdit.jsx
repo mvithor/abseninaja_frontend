@@ -86,7 +86,7 @@ const PrestasiSiswaEdit = () => {
     >
       <ParentCard title="Form Edit Prestasi Siswa">
         {potret ? (
-          <IsiPrestasiSiswaEdit key={potret.id} id={id} awal={potret.data} />
+          <IsiPrestasiSiswaEdit key={`${potret.id}-${potret.versi}`} id={id} awal={potret.data} />
         ) : (
           <TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />
         )}

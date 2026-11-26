@@ -97,14 +97,19 @@ const LAYAR_EDIT = [
 ];
 
 describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', () => {
-  it('usePotretFormEdit selalu mengambil ulang detail saat dipasang dan menunggu simpanan berjalan', () => {
+  it('usePotretFormEdit selalu mengambil ulang detail saat dipasang, membuang potret saat id berganti, dan menunggu simpanan berjalan', () => {
     const kode = baca('src/components/berkas/usePotretFormEdit.js');
-    assert.ok(kode.includes("useQuery({ queryKey, queryFn, refetchOnMount: 'always' })"));
+    assert.ok(kode.includes("useQuery({ queryKey, queryFn, refetchOnMount: 'always', staleTime: 0 })"));
     assert.ok(kode.includes('useIsMutating({ mutationKey })'));
     assert.ok(kode.includes('keadaanRef.current = keadaan;'));
+    assert.ok(kode.includes('setIdGagalPotret(keadaan.potretGagal ? keadaan.idBatas : null);'));
     assert.ok(kode.includes("if (aksi === 'ambil') {"));
-    assert.ok(kode.includes('setPotret({ id: keadaan.idPotret, data });'));
+    assert.ok(kode.includes('setPotret({ id: keadaan.idPotret, versi: keadaan.versiPotret, data });'));
+    assert.ok(kode.includes("} else if (aksi === 'buang') {"));
+    assert.ok(kode.includes('setPotret(null);'));
     assert.ok(kode.includes("} else if (aksi === 'muatUlang') {"));
+    assert.ok(kode.includes('const idNormal = normalkanIdPotret(id);'));
+    assert.ok(kode.includes('gagalPotret,'));
   });
 
   for (const { berkas, sumber, isi } of LAYAR_EDIT) {
@@ -125,8 +130,8 @@ describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', 
       assert.ok(!/harusInisialisasiFormEdit|idTerinisialisasiRef/.test(kode));
     });
 
-    it(`${nama}: isi form dipasang ulang per id dan nilai awalnya hanya dari potret`, () => {
-      assert.ok(kode.includes(`<${isi} key={potret.id} id={id} awal={potret.data} />`));
+    it(`${nama}: isi form dipasang ulang per id dan versi potret, nilai awalnya hanya dari potret`, () => {
+      assert.ok(kode.includes(`<${isi} key={\`\${potret.id}-\${potret.versi}\`} id={id} awal={potret.data} />`));
       assert.ok(kode.includes('<TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />'));
       // Tidak ada efek yang menyalin data server ke state form.
       for (const efek of blokPanggilan(kode, 'useEffect')) {
@@ -152,11 +157,16 @@ describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', 
     assert.ok(kode.includes('useState(() => ({ ...awal }))'));
   });
 
-  it('EkskulEdit: pembina awal dari detail, bukan dari dropdown guru (M-1)', () => {
+  it('EkskulEdit: pembina awal dari detail, bukan dari dropdown guru (M-1), dan ganti logo menjaga hasilTidakPasti (L-3)', () => {
     const kode = baca(LAYAR_EDIT[2].berkas);
     assert.ok(kode.includes('pembinaTerpilih: susunPembinaAwal(awal),'));
     assert.ok(kode.includes('pembina_ids: idPembinaUntukKirim(ekskulData.pembinaTerpilih),'));
     assert.ok(!/pegawaiOptions\.filter/.test(kode));
+    const awalLogo = kode.indexOf('const handleLogoChange =');
+    const akhirLogo = kode.indexOf('return (', awalLogo);
+    const blokLogo = kode.slice(awalLogo, akhirLogo);
+    assert.ok(blokLogo.includes('setGalatUnggah((prev) => (prev?.hasilTidakPasti ? prev : null));'));
+    assert.ok(!blokLogo.includes('setGalatUnggah(null)'));
     const form = baca('src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm.jsx');
     assert.ok(form.includes('if (isLoading) {'), 'dropdown guru tidak boleh menahan form');
     assert.ok(form.includes('isOptionEqualToValue={samaPembina}'));
@@ -178,18 +188,27 @@ describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', 
   });
 });
 
-describe('form tambah memakai turunkanKunciKirim (mutan M6)', () => {
-  for (const berkas of [
-    'src/apps/admin-sekolah/ekskul/Add/EkskulForm.jsx',
-    'src/apps/admin-sekolah/prestasi-siswa/Add/PrestasiSiswaForm.jsx',
-    'src/apps/admin-sekolah/prestasi-madrasah/Add/PrestasiMadrasahForm.jsx',
-  ]) {
-    it(`${path.basename(berkas)}: tombol terkunci selama proses dan sesudah berhasil`, () => {
+describe('form tambah memakai turunkanKunciKirim dan mengunci isian saat kirim (mutan M6, M-C)', () => {
+  const DAFTAR_TAMBAH = [
+    ['src/apps/admin-sekolah/ekskul/Add/EkskulForm.jsx', 4, 3],
+    ['src/apps/admin-sekolah/prestasi-siswa/Add/PrestasiSiswaForm.jsx', 15, 5],
+    ['src/apps/admin-sekolah/prestasi-madrasah/Add/PrestasiMadrasahForm.jsx', 12, 4],
+  ];
+
+  for (const [berkas, jumlahIsian, jumlahPengubah] of DAFTAR_TAMBAH) {
+    it(`${path.basename(berkas)}: tombol dan seluruh isian terkunci selama proses dan sesudah berhasil`, () => {
       const kode = baca(berkas);
       assert.ok(kode.includes('} = turunkanKunciKirim({ mutasi: mutation, galatUnggah });'));
       assert.ok(kode.includes('prosesAtauSelesai: sedangMengirimAtauSelesai,'));
+      assert.ok(kode.includes('isianTerkunci,'));
       assert.ok(kode.includes('if (tombolSimpanTerkunci) return;'));
       assert.ok(kode.includes('<SubmitButton isLoading={sedangMengirimAtauSelesai}>'));
+      const terkunci = (kode.match(/disabled=\{isianTerkunci\}/g) || []).length;
+      assert.equal(terkunci, jumlahIsian, berkas);
+      const pengubah = (kode.match(/onChange=\{/g) || []).length;
+      assert.ok(terkunci >= pengubah, `${berkas}: ${pengubah} isian, ${terkunci} terkunci`);
+      const penjaga = (kode.match(/if \(isianTerkunci\) return;/g) || []).length;
+      assert.equal(penjaga, jumlahPengubah, `${berkas}: semua pengubah isian wajib menolak saat terkunci`);
     });
   }
 });

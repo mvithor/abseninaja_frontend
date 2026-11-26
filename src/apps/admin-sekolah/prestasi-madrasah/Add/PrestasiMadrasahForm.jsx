@@ -146,7 +146,15 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
     },
   });
 
+  const {
+    prosesAtauSelesai: sedangMengirimAtauSelesai,
+    isianTerkunci,
+    terkunciHasilTidakPasti,
+    tombolSimpanTerkunci,
+  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
+
   const handleChange = (event) => {
+    if (isianTerkunci) return;
     const { name, value } = event.target;
     setFormState((prev) => ({
       ...prev,
@@ -155,6 +163,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   };
 
   const handleDateChange = (date) => {
+    if (isianTerkunci) return;
     setFormState((prevState) => {
       const updated = { ...prevState };
       if (date) {
@@ -167,6 +176,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   };
 
   const handleBuktiSertifikatChange = (event) => {
+    if (isianTerkunci) return;
     const file = event.target.files[0];
 
     if (!file) {
@@ -200,6 +210,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   };
 
   const handleFotoKegiatanChange = (event) => {
+    if (isianTerkunci) return;
     const file = event.target.files[0];
 
     if (!file) {
@@ -231,12 +242,6 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       fotoKegiatanFile: file,
     }));
   };
-
-  const {
-    prosesAtauSelesai: sedangMengirimAtauSelesai,
-    terkunciHasilTidakPasti,
-    tombolSimpanTerkunci,
-  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
 
   const kirimPrestasi = () => {
     if (tombolSimpanTerkunci) return;
@@ -308,6 +313,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="nama_prestasi"
             value={formState.nama_prestasi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             startAdornment={
               <InputAdornment position="start">
                 <IconTrophy />
@@ -327,6 +333,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="kategori_sifat"
             value={formState.kategori_sifat}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -349,6 +356,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="kategori_bidang"
             value={formState.kategori_bidang}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -371,6 +379,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="tingkat"
             value={formState.tingkat}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -393,6 +402,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="peringkat"
             value={formState.peringkat}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
           >
             <MenuItem value="" disabled>
@@ -414,6 +424,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="penyelenggara"
             value={formState.penyelenggara}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Contoh: Kementerian Agama RI"
             startAdornment={
               <InputAdornment position="start">
@@ -432,6 +443,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             <DatePicker
               value={formState.tanggal_pencapaian || null}
               onChange={handleDateChange}
+              disabled={isianTerkunci}
               slotProps={{
                 textField: {
                   fullWidth: true,
@@ -456,6 +468,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="lokasi"
             value={formState.lokasi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Contoh: Jakarta, Bandung, Online, dll."
             fullWidth
           />
@@ -469,6 +482,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="link_berita"
             value={formState.link_berita}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Masukkan URL berita resmi jika ada"
             fullWidth
           />
@@ -482,6 +496,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             name="deskripsi"
             value={formState.deskripsi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             multiline
             minRows={3}
             fullWidth
@@ -510,6 +525,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
               type="file"
               inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
               onChange={handleBuktiSertifikatChange}
+              disabled={isianTerkunci}
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>
@@ -565,6 +581,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
               type="file"
               inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
               onChange={handleFotoKegiatanChange}
+              disabled={isianTerkunci}
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>

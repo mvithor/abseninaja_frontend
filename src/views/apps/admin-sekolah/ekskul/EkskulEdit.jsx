@@ -53,7 +53,7 @@ const EkskulEdit = () => {
     <PageContainer title="Edit Ekstrakurikuler" description="Edit Ekstrakurikuler">
       <ParentCard title=" Form Edit Ekstrakurikuler">
         {potret ? (
-          <IsiEkskulEdit key={potret.id} id={id} awal={potret.data} />
+          <IsiEkskulEdit key={`${potret.id}-${potret.versi}`} id={id} awal={potret.data} />
         ) : (
           <TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />
         )}
@@ -202,7 +202,7 @@ const IsiEkskulEdit = ({ id, awal }) => {
       return;
     }
     setError("");
-    setGalatUnggah(null);
+    setGalatUnggah((prev) => (prev?.hasilTidakPasti ? prev : null));
     setEkskulData((prev) => ({
       ...prev,
       logo_file: file,

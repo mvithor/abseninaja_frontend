@@ -177,7 +177,15 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     },
   });
 
+  const {
+    prosesAtauSelesai: sedangMengirimAtauSelesai,
+    isianTerkunci,
+    terkunciHasilTidakPasti,
+    tombolSimpanTerkunci,
+  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
+
   const handleChange = (event) => {
+    if (isianTerkunci) return;
     const { name, value } = event.target;
     setFormState((prev) => ({
       ...prev,
@@ -186,6 +194,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
   };
 
   const handleDateChange = (date) => {
+    if (isianTerkunci) return;
     setFormState((prevState) => {
       const updated = { ...prevState };
       if (date) {
@@ -198,6 +207,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
   };
 
   const handleBuktiSertifikatChange = (event) => {
+    if (isianTerkunci) return;
     const file = event.target.files[0];
 
     if (!file) {
@@ -231,6 +241,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
   };
 
   const handleFotoKegiatanChange = (event) => {
+    if (isianTerkunci) return;
     const file = event.target.files[0];
 
     if (!file) {
@@ -262,12 +273,6 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       fotoKegiatanFile: file,
     }));
   };
-
-  const {
-    prosesAtauSelesai: sedangMengirimAtauSelesai,
-    terkunciHasilTidakPasti,
-    tombolSimpanTerkunci,
-  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
 
   const kirimPrestasi = () => {
     if (tombolSimpanTerkunci) return;
@@ -347,6 +352,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="nama_prestasi"
             value={formState.nama_prestasi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             startAdornment={
               <InputAdornment position="start">
                 <IconTrophy />
@@ -367,6 +373,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="jenis_peserta"
             value={formState.jenis_peserta}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -391,6 +398,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="kategori_sifat"
             value={formState.kategori_sifat}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -415,6 +423,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="kategori_bidang"
             value={formState.kategori_bidang}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -439,6 +448,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="tingkat"
             value={formState.tingkat}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -463,6 +473,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="peringkat"
             value={formState.peringkat}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           >
@@ -487,6 +498,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="penyelenggara"
             value={formState.penyelenggara}
             onChange={handleChange}
+            disabled={isianTerkunci}
             startAdornment={
               <InputAdornment position="start">
                 <IconBuilding />
@@ -506,6 +518,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             <DatePicker
               value={formState.tanggal_pencapaian || null}
               onChange={handleDateChange}
+              disabled={isianTerkunci}
               slotProps={{
                 textField: {
                   fullWidth: true,
@@ -532,6 +545,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="lokasi"
             value={formState.lokasi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Contoh: Jakarta, Bandung, Online, dll."
             fullWidth
           />
@@ -545,6 +559,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="ekskul_id"
             value={formState.ekskul_id}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
           >
             <MenuItem value="">Tanpa Ekskul</MenuItem>
@@ -566,6 +581,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="link_berita"
             value={formState.link_berita}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Masukkan URL berita resmi jika ada"
             fullWidth
           />
@@ -586,7 +602,9 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
               "-"
             }
             value={formState.siswaTerpilih}
+            disabled={isianTerkunci}
             onChange={(event, newValue) => {
+              if (isianTerkunci) return;
               setFormState((prev) => ({
                 ...prev,
                 siswaTerpilih: newValue,
@@ -638,6 +656,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
             name="deskripsi"
             value={formState.deskripsi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             multiline
             minRows={3}
             fullWidth
@@ -667,6 +686,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
               type="file"
               inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
               onChange={handleBuktiSertifikatChange}
+              disabled={isianTerkunci}
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>
@@ -722,6 +742,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
               type="file"
               inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
               onChange={handleFotoKegiatanChange}
+              disabled={isianTerkunci}
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>

@@ -96,7 +96,15 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     },
   });
 
+  const {
+    prosesAtauSelesai: sedangMengirimAtauSelesai,
+    isianTerkunci,
+    terkunciHasilTidakPasti,
+    tombolSimpanTerkunci,
+  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
+
   const handleChange = (event) => {
+    if (isianTerkunci) return;
     const { name, value } = event.target;
     setFormState((prev) => ({
       ...prev,
@@ -105,6 +113,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
   };
 
   const handleFileChange = (event) => {
+    if (isianTerkunci) return;
     const file = event.target.files[0];
     if (!file) {
       setFormState((prev) => ({ ...prev, logo_file: null }));
@@ -123,12 +132,6 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
       logo_file: file,
     }));
   };
-
-  const {
-    prosesAtauSelesai: sedangMengirimAtauSelesai,
-    terkunciHasilTidakPasti,
-    tombolSimpanTerkunci,
-  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
 
   const kirimFormulir = () => {
     if (tombolSimpanTerkunci) return;
@@ -177,6 +180,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             name="nama_ekskul"
             value={formState.nama_ekskul}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Masukkan Nama Ekskul"
             startAdornment={
               <InputAdornment position="start">
@@ -196,6 +200,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             name="deskripsi"
             value={formState.deskripsi}
             onChange={handleChange}
+            disabled={isianTerkunci}
             placeholder="Masukkan Deskripsi Ekstrakurikuler"
             startAdornment={
               <InputAdornment position="start">
@@ -216,8 +221,10 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             options={pegawaiOptions}
             getOptionLabel={(option) => option.nama}
             value={formState.pembinaTerpilih}
+            disabled={isianTerkunci}
             onChange={(event, newValue) => {
-                setFormState({ ...formState, pembinaTerpilih: newValue });
+                if (isianTerkunci) return;
+                setFormState((prev) => ({ ...prev, pembinaTerpilih: newValue }));
             }}
             limitTags={2}
             size="small"
@@ -288,6 +295,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             type="file"
             inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
             onChange={handleFileChange}
+            disabled={isianTerkunci}
             fullWidth
             />
         </Box>
