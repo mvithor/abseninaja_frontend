@@ -74,6 +74,7 @@ const PrestasiMadrasahEditForm = ({
   filesState,
   isLoading,
   isSubmitting = false,
+  isianTerkunci = false,
   disabledSubmit = false,
 }) => {
   const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
@@ -110,6 +111,7 @@ const PrestasiMadrasahEditForm = ({
               name="nama_prestasi"
               value={prestasiData.nama_prestasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               startAdornment={
                 <InputAdornment position="start">
                   <IconTrophy />
@@ -131,6 +133,7 @@ const PrestasiMadrasahEditForm = ({
               name="kategori_sifat"
               value={prestasiData.kategori_sifat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -155,6 +158,7 @@ const PrestasiMadrasahEditForm = ({
               name="kategori_bidang"
               value={prestasiData.kategori_bidang || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -179,6 +183,7 @@ const PrestasiMadrasahEditForm = ({
               name="tingkat"
               value={prestasiData.tingkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -203,6 +208,7 @@ const PrestasiMadrasahEditForm = ({
               name="peringkat"
               value={prestasiData.peringkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
             >
               <MenuItem value="" disabled>
@@ -226,6 +232,7 @@ const PrestasiMadrasahEditForm = ({
               name="penyelenggara"
               value={prestasiData.penyelenggara || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Contoh: Kementerian Agama RI"
               startAdornment={
                 <InputAdornment position="start">
@@ -246,6 +253,7 @@ const PrestasiMadrasahEditForm = ({
               <DatePicker
                 value={prestasiData.tanggal_pencapaian || null}
                 onChange={handleDateChange}
+                disabled={isianTerkunci}
                 slotProps={{
                   textField: {
                     fullWidth: true,
@@ -272,6 +280,7 @@ const PrestasiMadrasahEditForm = ({
               name="lokasi"
               value={prestasiData.lokasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Contoh: Jakarta, Bandung, Online, dll."
               fullWidth
             />
@@ -287,6 +296,7 @@ const PrestasiMadrasahEditForm = ({
               name="link_berita"
               value={prestasiData.link_berita || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Masukkan URL berita resmi jika ada"
               fullWidth
             />
@@ -302,6 +312,7 @@ const PrestasiMadrasahEditForm = ({
               name="deskripsi"
               value={prestasiData.deskripsi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               multiline
               minRows={3}
               fullWidth
@@ -345,6 +356,7 @@ const PrestasiMadrasahEditForm = ({
                   handleFileChange("bukti_sertifikat", file);
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
                 Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB).
@@ -426,6 +438,7 @@ const PrestasiMadrasahEditForm = ({
                   handleFileChange("foto_kegiatan", file);
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
                 Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
@@ -465,6 +478,7 @@ PrestasiMadrasahEditForm.propTypes = {
   }).isRequired,
   isLoading: PropTypes.bool.isRequired,
   isSubmitting: PropTypes.bool,
+  isianTerkunci: PropTypes.bool,
   disabledSubmit: PropTypes.bool,
 };
 

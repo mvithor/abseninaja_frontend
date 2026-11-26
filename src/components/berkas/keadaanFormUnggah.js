@@ -1,25 +1,5 @@
-// Fungsi murni untuk keputusan state form unggah (inisialisasi sekali per id, penguncian tombol).
-
-/**
- * Menentukan apakah form edit harus diisi ulang dari data kueri.
- * Form hanya diisi sekali per `id` agar refetch atau tombol muat ulang tidak menimpa
- * perubahan isian maupun berkas yang belum tersimpan.
- */
-export function harusInisialisasiFormEdit({
-  idSaatIni,
-  idTerinisialisasi,
-  dataTersedia = false,
-  dataId,
-} = {}) {
-  if (!dataTersedia) return false;
-  const kunci = idSaatIni == null ? '' : String(idSaatIni).trim();
-  if (!kunci) return false;
-  if (dataId !== undefined && dataId !== null && String(dataId).trim() !== kunci) {
-    return false;
-  }
-  const sudah = idTerinisialisasi == null ? '' : String(idTerinisialisasi).trim();
-  return kunci !== sudah;
-}
+// Fungsi murni untuk penguncian tombol dan isian form unggah.
+// Pengisian form edit dari data server ada di `potretFormEdit.js`.
 
 /**
  * Menentukan apakah tombol simpan/impor utama harus dinonaktifkan.
@@ -37,4 +17,25 @@ export function apakahKirimTerkunci({
       sudahBerhasil ||
       (hasilTidakPasti && !sudahPeriksaHasilTidakPasti)
   );
+}
+
+/**
+ * Menurunkan seluruh kunci form unggah dari objek mutasi TanStack dan galat unggah terakhir.
+ * - `prosesAtauSelesai`: mutasi berjalan atau sudah berhasil (tombol menampilkan proses).
+ * - `isianTerkunci`: isian dan pilihan berkas tidak boleh diubah selama proses dan sesudah berhasil,
+ *   agar yang tampil di layar selalu sama dengan yang terkirim.
+ * - `tombolSimpanTerkunci`: penjaga kirim (termasuk saat hasil belum pasti).
+ * - `terkunciHasilTidakPasti`: hasil kiriman terakhir belum dapat dipastikan.
+ */
+export function turunkanKunciKirim({ mutasi, galatUnggah = null } = {}) {
+  const sedangMengirim = Boolean(mutasi?.isPending);
+  const sudahBerhasil = Boolean(mutasi?.isSuccess);
+  const hasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
+  const prosesAtauSelesai = apakahKirimTerkunci({ sedangMengirim, sudahBerhasil });
+  return {
+    prosesAtauSelesai,
+    isianTerkunci: prosesAtauSelesai,
+    terkunciHasilTidakPasti: hasilTidakPasti,
+    tombolSimpanTerkunci: apakahKirimTerkunci({ sedangMengirim, sudahBerhasil, hasilTidakPasti }),
+  };
 }

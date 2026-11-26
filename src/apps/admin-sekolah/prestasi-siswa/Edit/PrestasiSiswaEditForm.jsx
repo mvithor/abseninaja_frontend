@@ -92,6 +92,7 @@ const PrestasiSiswaEditForm = ({
   filesState,
   isLoading,
   isSubmitting = false,
+  isianTerkunci = false,
   disabledSubmit = false
 }) => {
   const [opsiTersimpan, setOpsiTersimpan] = useState(LARIK_KOSONG);
@@ -194,6 +195,7 @@ const PrestasiSiswaEditForm = ({
               name="nama_prestasi"
               value={prestasiData.nama_prestasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               startAdornment={
                 <InputAdornment position="start">
                   <IconIdBadge2 />
@@ -214,6 +216,7 @@ const PrestasiSiswaEditForm = ({
               name="jenis_peserta"
               value={prestasiData.jenis_peserta || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -238,6 +241,7 @@ const PrestasiSiswaEditForm = ({
               name="kategori_sifat"
               value={prestasiData.kategori_sifat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -262,6 +266,7 @@ const PrestasiSiswaEditForm = ({
               name="kategori_bidang"
               value={prestasiData.kategori_bidang || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -286,6 +291,7 @@ const PrestasiSiswaEditForm = ({
               name="tingkat"
               value={prestasiData.tingkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -310,6 +316,7 @@ const PrestasiSiswaEditForm = ({
               name="peringkat"
               value={prestasiData.peringkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -334,6 +341,7 @@ const PrestasiSiswaEditForm = ({
               name="penyelenggara"
               value={prestasiData.penyelenggara || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               startAdornment={
                 <InputAdornment position="start">
                   <IconUser />
@@ -353,6 +361,7 @@ const PrestasiSiswaEditForm = ({
               <DatePicker
                 value={prestasiData.tanggal_pencapaian || null}
                 onChange={handleDateChange}
+                disabled={isianTerkunci}
                 slotProps={{
                   textField: {
                     fullWidth: true,
@@ -379,6 +388,7 @@ const PrestasiSiswaEditForm = ({
               name="lokasi"
               value={prestasiData.lokasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Contoh: Jakarta, Bandung, Online, dll."
               fullWidth
             />
@@ -394,6 +404,7 @@ const PrestasiSiswaEditForm = ({
               name="link_berita"
               value={prestasiData.link_berita || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Masukkan URL berita resmi jika ada"
               fullWidth
             />
@@ -409,6 +420,7 @@ const PrestasiSiswaEditForm = ({
               name="ekskul_id"
               value={prestasiData.ekskul_id || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               displayEmpty
             >
@@ -444,6 +456,7 @@ const PrestasiSiswaEditForm = ({
               name="deskripsi"
               value={prestasiData.deskripsi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               multiline
               minRows={3}
@@ -469,6 +482,7 @@ const PrestasiSiswaEditForm = ({
               }
               loading={isSiswaLoading}
               value={selectedSiswa}
+              disabled={isianTerkunci}
               onChange={(event, newValue) => {
                 setOpsiTersimpan((prev) => simpanOpsiSiswaTerpilih(prev, newValue));
                 const ids = newValue.map((opt) => opt.id);
@@ -544,6 +558,7 @@ const PrestasiSiswaEditForm = ({
                   handleFileChange("bukti_sertifikat", file);
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
                 Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB).
@@ -619,6 +634,7 @@ const PrestasiSiswaEditForm = ({
                   handleFileChange("foto_kegiatan", file);
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
                 Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
@@ -660,6 +676,7 @@ PrestasiSiswaEditForm.propTypes = {
   }).isRequired,
   isLoading: PropTypes.bool.isRequired,
   isSubmitting: PropTypes.bool,
+  isianTerkunci: PropTypes.bool,
   disabledSubmit: PropTypes.bool
 };
 

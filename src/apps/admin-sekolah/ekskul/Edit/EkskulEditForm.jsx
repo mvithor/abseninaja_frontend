@@ -15,6 +15,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { ACCEPT_FOTO_PRESTASI, bisaPratinjauGambarLokal } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
+import { samaPembina } from "src/apps/admin-sekolah/ekskul/pembinaEkskul";
 
 const EkskulEditForm = ({
   ekskulData,
@@ -24,15 +25,18 @@ const EkskulEditForm = ({
   handleCancel,
   isLoading,
   isSubmitting = false,
+  isianTerkunci = false,
   disabledSubmit = false,
-  isPegawaiLoading,
+  isPegawaiLoading = false,
+  isPegawaiError = false,
   onPembinaChange,
   onLogoChange,
 }) => {
   const logoPratinjau = bisaPratinjauGambarLokal(ekskulData.logo_file) ? ekskulData.logo_file : null;
   const logoLokalUrl = useObjectUrl(logoPratinjau);
 
-  if (isLoading || isPegawaiLoading) {
+  // Dropdown guru tidak menahan form: pembina awal sudah berasal dari detail ekskul.
+  if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
         <CircularProgress />
@@ -50,6 +54,7 @@ const EkskulEditForm = ({
             name="nama_ekskul"
             value={ekskulData.nama_ekskul || ""}
             onChange={handleChange}
+            disabled={isianTerkunci}
             startAdornment={
               <InputAdornment position="start">
                 <IconBuilding />
@@ -67,6 +72,7 @@ const EkskulEditForm = ({
             name="deskripsi"
             value={ekskulData.deskripsi || ""}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           />
@@ -78,7 +84,11 @@ const EkskulEditForm = ({
             multiple
             id="pembina"
             options={pegawaiOptions}
-            getOptionLabel={(option) => option.nama}
+            getOptionLabel={(option) => option?.nama || "-"}
+            isOptionEqualToValue={samaPembina}
+            loading={isPegawaiLoading}
+            loadingText="Memuat daftar guru..."
+            disabled={isianTerkunci}
             value={ekskulData.pembinaTerpilih || []}
             onChange={(event, newValue) => {
               onPembinaChange(newValue);
@@ -87,6 +97,11 @@ const EkskulEditForm = ({
               <CustomTextField {...params} placeholder="Pilih Pembina Ekskul" />
             )}
           />
+          {isPegawaiError && (
+            <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+              Gagal memuat daftar guru. Pembina yang sudah tercatat tetap dipertahankan.
+            </Typography>
+          )}
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
@@ -149,6 +164,7 @@ const EkskulEditForm = ({
               type="file"
               inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
               onChange={onLogoChange}
+              disabled={isianTerkunci}
               fullWidth
             />
           </Box>

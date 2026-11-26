@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import PropTypes from "prop-types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
@@ -8,10 +9,10 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
-import {
-  apakahKirimTerkunci,
-  harusInisialisasiFormEdit,
-} from "src/components/berkas/keadaanFormUnggah";
+import TungguPotretFormEdit from "src/components/berkas/TungguPotretFormEdit";
+import usePotretFormEdit from "src/components/berkas/usePotretFormEdit";
+import { kunciSimpanEdit } from "src/components/berkas/potretFormEdit";
+import { turunkanKunciKirim } from "src/components/berkas/keadaanFormUnggah";
 import {
   KONFIG_DAFTAR_UNGGAH,
   invalidasiDaftarUnggah,
@@ -19,30 +20,66 @@ import {
 } from "src/components/berkas/muatUlangDaftar";
 import EkskulEditForm from "src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm";
 import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
+import {
+  gabungkanOpsiPembina,
+  idPembinaUntukKirim,
+  susunPembinaAwal,
+} from "src/apps/admin-sekolah/ekskul/pembinaEkskul";
 
 const LARIK_KOSONG = Object.freeze([]);
 
 const fetchEkskulById = async (id) => {
-  const response = await axiosInstance.get(`/api/v1/admin-sekolah/ekskul/${id}`);
-  return response.data.data;
+  try {
+    const response = await axiosInstance.get(`/api/v1/admin-sekolah/ekskul/${id}`);
+    return response.data.data;
+  } catch (error) {
+    const msg =
+      error.response?.data?.msg ||
+      "Terjadi kesalahan saat mengambil data ekstrakurikuler. Silakan coba lagi.";
+    throw Object.assign(new Error(msg), { pesanPengguna: msg });
+  }
 };
 
 const EkskulEdit = () => {
   const { id } = useParams();
+  const { potret, status, galat, cobaLagi } = usePotretFormEdit({
+    id,
+    queryKey: ["ekskul", id],
+    queryFn: () => fetchEkskulById(id),
+    mutationKey: kunciSimpanEdit("ekskul", id),
+  });
+
+  return (
+    <PageContainer title="Edit Ekstrakurikuler" description="Edit Ekstrakurikuler">
+      <ParentCard title=" Form Edit Ekstrakurikuler">
+        {potret ? (
+          <IsiEkskulEdit key={potret.id} id={id} awal={potret.data} />
+        ) : (
+          <TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />
+        )}
+      </ParentCard>
+    </PageContainer>
+  );
+};
+
+/**
+ * Isi form edit. Isian dan pembina awal berasal dari potret detail yang sama (`awal`);
+ * dropdown guru hanya menambah pilihan dan tidak pernah menentukan pembina awal.
+ */
+const IsiEkskulEdit = ({ id, awal }) => {
   const navigate = useNavigate();
   const terpasangRef = useRef(true);
-  const idTerinisialisasiRef = useRef(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
-  const [ekskulData, setEkskulData] = useState({
-    nama_ekskul: "",
-    deskripsi: "",
-    logo_url: "",
-    pembinaTerpilih: [],
+  const [ekskulData, setEkskulData] = useState(() => ({
+    nama_ekskul: awal.nama_ekskul || "",
+    deskripsi: awal.deskripsi || "",
+    logo_url: awal.logo_url || "",
+    pembinaTerpilih: susunPembinaAwal(awal),
     logo_file: null,
-  });
+  }));
 
   useEffect(() => {
     terpasangRef.current = true;
@@ -53,14 +90,10 @@ const EkskulEdit = () => {
 
   const queryClient = useQueryClient();
 
-  const { data, isLoading: isFetching, isError, error: queryError } = useQuery({
-    queryKey: ["ekskul", id],
-    queryFn: () => fetchEkskulById(id),
-  });
-
   const {
     data: pegawaiOptions = LARIK_KOSONG,
     isLoading: isPegawaiLoading,
+    isError: isPegawaiError,
   } = useQuery({
     queryKey: ["dropdownGuru"],
     queryFn: async () => {
@@ -69,30 +102,8 @@ const EkskulEdit = () => {
     },
   });
 
-  useEffect(() => {
-    if (
-      harusInisialisasiFormEdit({
-        idSaatIni: id,
-        idTerinisialisasi: idTerinisialisasiRef.current,
-        dataTersedia: Boolean(data && !isPegawaiLoading),
-        dataId: data?.id,
-      })
-    ) {
-      idTerinisialisasiRef.current = String(id);
-      const pembinaTerpilih = pegawaiOptions.filter((pegawai) =>
-        data.pembina_ids?.includes(parseInt(pegawai.id))
-      );
-      setEkskulData({
-        nama_ekskul: data.nama_ekskul || "",
-        deskripsi: data.deskripsi || "",
-        logo_url: data.logo_url || "",
-        pembinaTerpilih,
-        logo_file: null,
-      });
-    }
-  }, [data, pegawaiOptions, isPegawaiLoading, id]);
-
   const mutation = useMutation({
+    mutationKey: kunciSimpanEdit("ekskul", id),
     mutationFn: async (payload) => {
       const formData = new FormData();
       formData.append("nama_ekskul", payload.nama_ekskul);
@@ -131,7 +142,10 @@ const EkskulEdit = () => {
     },
   });
 
+  const kunci = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
+
   const handleChange = (event) => {
+    if (kunci.isianTerkunci) return;
     const { name, value } = event.target;
     setEkskulData((prev) => ({
       ...prev,
@@ -139,19 +153,8 @@ const EkskulEdit = () => {
     }));
   };
 
-  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-  });
-  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
-  const tombolSimpanTerkunci = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-    hasilTidakPasti: terkunciHasilTidakPasti,
-  });
-
   const kirimPerubahan = () => {
-    if (tombolSimpanTerkunci) return;
+    if (kunci.tombolSimpanTerkunci) return;
     if (ekskulData.logo_file) {
       const hasil = validasiBerkasLogoEkskul(ekskulData.logo_file);
       if (!hasil.valid) {
@@ -164,7 +167,7 @@ const EkskulEdit = () => {
     setStatusUnggah(null);
     mutation.mutate({
       ...ekskulData,
-      pembina_ids: ekskulData.pembinaTerpilih.map((p) => p.id),
+      pembina_ids: idPembinaUntukKirim(ekskulData.pembinaTerpilih),
     });
   };
 
@@ -178,6 +181,7 @@ const EkskulEdit = () => {
   };
 
   const handlePembinaChange = (newValue) => {
+    if (kunci.isianTerkunci) return;
     setEkskulData((prev) => ({
       ...prev,
       pembinaTerpilih: newValue,
@@ -185,6 +189,7 @@ const EkskulEdit = () => {
   };
 
   const handleLogoChange = (e) => {
+    if (kunci.isianTerkunci) return;
     const file = e.target.files[0];
     if (!file) {
       setEkskulData((prev) => ({ ...prev, logo_file: null }));
@@ -205,41 +210,46 @@ const EkskulEdit = () => {
   };
 
   return (
-    <PageContainer title="Edit Ekstrakurikuler" description="Edit Ekstrakurikuler">
-      <ParentCard title=" Form Edit Ekstrakurikuler">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
-        <AlertStatusUnggah
-          statusUnggah={statusUnggah}
-          galatUnggah={galatUnggah}
-          labelDaftar={KONFIG_DAFTAR_UNGGAH.ekskul.labelDaftar}
-          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.ekskul.daftarAktifDiHalaman}
-          sedangMengirim={mutation.isPending}
-          onTutup={() => setGalatUnggah(null)}
-          onPeriksaDaftar={() => {
-            invalidasiDaftarUnggah(queryClient, "ekskul", [["ekskul", id]]);
-            navigate(KONFIG_DAFTAR_UNGGAH.ekskul.ruteDaftar);
-          }}
-          onMuatUlang={() =>
-            muatUlangDaftarLayar(queryClient, "ekskul", [["ekskul", id]])
-          }
-          onCobaLagi={kirimPerubahan}
-        />
-        <EkskulEditForm
-          ekskulData={ekskulData}
-          pegawaiOptions={pegawaiOptions}
-          handleChange={handleChange}
-          handleSubmit={handleSubmit}
-          handleCancel={handleCancel}
-          isLoading={isFetching}
-          isSubmitting={sedangMengirimAtauSelesai}
-          disabledSubmit={terkunciHasilTidakPasti}
-          isPegawaiLoading={isPegawaiLoading}
-          onPembinaChange={handlePembinaChange}
-          onLogoChange={handleLogoChange}
-        />
-      </ParentCard>
-    </PageContainer>
+    <>
+      <Alerts error={error} success={success} />
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.ekskul.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.ekskul.daftarAktifDiHalaman}
+        sedangMengirim={mutation.isPending}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "ekskul", [["ekskul", id]]);
+          navigate(KONFIG_DAFTAR_UNGGAH.ekskul.ruteDaftar);
+        }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, "ekskul", [["ekskul", id], ["dropdownGuru"]])
+        }
+        onCobaLagi={kirimPerubahan}
+      />
+      <EkskulEditForm
+        ekskulData={ekskulData}
+        pegawaiOptions={gabungkanOpsiPembina(pegawaiOptions, ekskulData.pembinaTerpilih)}
+        handleChange={handleChange}
+        handleSubmit={handleSubmit}
+        handleCancel={handleCancel}
+        isLoading={false}
+        isSubmitting={kunci.prosesAtauSelesai}
+        isianTerkunci={kunci.isianTerkunci}
+        disabledSubmit={kunci.terkunciHasilTidakPasti}
+        isPegawaiLoading={isPegawaiLoading}
+        isPegawaiError={isPegawaiError}
+        onPembinaChange={handlePembinaChange}
+        onLogoChange={handleLogoChange}
+      />
+    </>
   );
+};
+
+IsiEkskulEdit.propTypes = {
+  id: PropTypes.string.isRequired,
+  awal: PropTypes.object.isRequired,
 };
 
 export default EkskulEdit;

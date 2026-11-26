@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useRef } from "react";
+import PropTypes from "prop-types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
@@ -8,10 +9,10 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
-import {
-  apakahKirimTerkunci,
-  harusInisialisasiFormEdit,
-} from "src/components/berkas/keadaanFormUnggah";
+import TungguPotretFormEdit from "src/components/berkas/TungguPotretFormEdit";
+import usePotretFormEdit from "src/components/berkas/usePotretFormEdit";
+import { kunciSimpanEdit } from "src/components/berkas/potretFormEdit";
+import { turunkanKunciKirim } from "src/components/berkas/keadaanFormUnggah";
 import {
   KONFIG_DAFTAR_UNGGAH,
   invalidasiDaftarUnggah,
@@ -65,16 +66,43 @@ const fetchPrestasiSiswaById = async (id) => {
     const msg =
       error.response?.data?.msg ||
       "Terjadi kesalahan saat mengambil data prestasi. Silakan coba lagi.";
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { pesanPengguna: msg });
   }
 };
 
 const PrestasiSiswaEdit = () => {
   const { id } = useParams();
+  const { potret, status, galat, cobaLagi } = usePotretFormEdit({
+    id,
+    queryKey: ["PrestasiSiswa", id],
+    queryFn: () => fetchPrestasiSiswaById(id),
+    mutationKey: kunciSimpanEdit("PrestasiSiswa", id),
+  });
+
+  return (
+    <PageContainer
+      title="Form Edit Prestasi Siswa"
+      description="Form Edit Prestasi Siswa"
+    >
+      <ParentCard title="Form Edit Prestasi Siswa">
+        {potret ? (
+          <IsiPrestasiSiswaEdit key={potret.id} id={id} awal={potret.data} />
+        ) : (
+          <TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />
+        )}
+      </ParentCard>
+    </PageContainer>
+  );
+};
+
+/**
+ * Isi form edit. Nilai awal isian dan `anggotaAwal` berasal dari potret yang sama (`awal`),
+ * dan komponen ini dipasang ulang (key) bila id berganti.
+ */
+const IsiPrestasiSiswaEdit = ({ id, awal }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
-  const idTerinisialisasiRef = useRef(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -88,60 +116,15 @@ const PrestasiSiswaEdit = () => {
     };
   }, []);
 
-  const [prestasiData, setPrestasiData] = useState({
-    id: "",
-    nama_prestasi: "",
-    jenis_peserta: "",
-    kategori_sifat: "",
-    kategori_bidang: "",
-    tingkat: "",
-    peringkat: "",
-    penyelenggara: "",
-    deskripsi: "",
-    ekskul_id: "",
-    siswa_ids: [],
-
-    tanggal_pencapaian: null,
-    lokasi: "",
-    link_berita: "",
-    bukti_sertifikat_url: "",
-    foto_kegiatan_url: "",
-  });
+  const [prestasiData, setPrestasiData] = useState(() => ({ ...awal }));
 
   const [filesState, setFilesState] = useState({
     bukti_sertifikat: null,
     foto_kegiatan: null,
   });
 
-  const {
-    data,
-    isLoading: isFetching,
-    isError,
-    error: queryError
-  } = useQuery({
-    queryKey: ["PrestasiSiswa", id],
-    queryFn: () => fetchPrestasiSiswaById(id)
-  });
-
-  useEffect(() => {
-    if (
-      harusInisialisasiFormEdit({
-        idSaatIni: id,
-        idTerinisialisasi: idTerinisialisasiRef.current,
-        dataTersedia: Boolean(data),
-        dataId: data?.id,
-      })
-    ) {
-      idTerinisialisasiRef.current = String(id);
-      setPrestasiData(data);
-      setFilesState({
-        bukti_sertifikat: null,
-        foto_kegiatan: null,
-      });
-    }
-  }, [data, id]);
-
   const mutation = useMutation({
+    mutationKey: kunciSimpanEdit("PrestasiSiswa", id),
     mutationFn: (formData) =>
       kirimUnggah({
         metode: "put",
@@ -171,7 +154,10 @@ const PrestasiSiswaEdit = () => {
     }
   });
 
+  const kunci = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
+
   const handleChange = (event) => {
+    if (kunci.isianTerkunci) return;
     const { name, value } = event.target;
     setPrestasiData((prev) => ({
       ...prev,
@@ -180,19 +166,18 @@ const PrestasiSiswaEdit = () => {
   };
 
   const handleDateChange = (date) => {
+    if (kunci.isianTerkunci) return;
     setPrestasiData((prev) => ({
       ...prev,
       tanggal_pencapaian: date || null,
     }));
   };
 
-  const berkasSertifikat = data?.berkas ?? null;
-  const anggotaAwal = useMemo(
-    () => (Array.isArray(data?.anggota) ? data.anggota : ANGGOTA_KOSONG),
-    [data]
-  );
+  const berkasSertifikat = awal.berkas ?? null;
+  const anggotaAwal = Array.isArray(awal.anggota) ? awal.anggota : ANGGOTA_KOSONG;
 
   const handleFileChange = (fieldName, file) => {
+    if (kunci.isianTerkunci) return;
     if (!file) {
       setFilesState((prev) => ({
         ...prev,
@@ -230,19 +215,8 @@ const PrestasiSiswaEdit = () => {
     }));
   };
 
-  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-  });
-  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
-  const tombolSimpanTerkunci = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-    hasilTidakPasti: terkunciHasilTidakPasti,
-  });
-
   const kirimPerubahan = () => {
-    if (tombolSimpanTerkunci || !prestasiData) return;
+    if (kunci.tombolSimpanTerkunci || !prestasiData) return;
 
     const siswaIds = prestasiData.siswa_ids || [];
 
@@ -294,49 +268,51 @@ const PrestasiSiswaEdit = () => {
   };
 
   return (
-    <PageContainer
-      title="Form Edit Prestasi Siswa"
-      description="Form Edit Prestasi Siswa"
-    >
-      <ParentCard title="Form Edit Prestasi Siswa">
-        <Alerts
-          error={error || (isError && queryError?.message)}
-          success={success}
-        />
-        <AlertStatusUnggah
-          statusUnggah={statusUnggah}
-          galatUnggah={galatUnggah}
-          labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.labelDaftar}
-          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.daftarAktifDiHalaman}
-          sedangMengirim={mutation.isPending}
-          onTutup={() => setGalatUnggah(null)}
-          onPeriksaDaftar={() => {
-            invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
-            navigate(KONFIG_DAFTAR_UNGGAH.prestasiSiswa.ruteDaftar);
-          }}
-          onMuatUlang={() =>
-            muatUlangDaftarLayar(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]])
-          }
-          onCobaLagi={kirimPerubahan}
-        />
-        <PrestasiSiswaEditForm
-          prestasiData={prestasiData || {}}
-          berkasSertifikat={berkasSertifikat}
-          anggotaAwal={anggotaAwal}
-          siapMuatDropdown={!isFetching}
-          handleChange={handleChange}
-          handleSubmit={handleSubmit}
-          handleCancel={handleCancel}
-          handleDateChange={handleDateChange}
-          handleFileChange={handleFileChange}
-          filesState={filesState}
-          isLoading={isFetching}
-          isSubmitting={sedangMengirimAtauSelesai}
-          disabledSubmit={terkunciHasilTidakPasti}
-        />
-      </ParentCard>
-    </PageContainer>
+    <>
+      <Alerts error={error} success={success} />
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.daftarAktifDiHalaman}
+        sedangMengirim={mutation.isPending}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
+          navigate(KONFIG_DAFTAR_UNGGAH.prestasiSiswa.ruteDaftar);
+        }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, "prestasiSiswa", [
+            ["PrestasiSiswa", id],
+            ["siswaOptions"],
+            ["ekskulOptions"],
+          ])
+        }
+        onCobaLagi={kirimPerubahan}
+      />
+      <PrestasiSiswaEditForm
+        prestasiData={prestasiData || {}}
+        berkasSertifikat={berkasSertifikat}
+        anggotaAwal={anggotaAwal}
+        siapMuatDropdown
+        handleChange={handleChange}
+        handleSubmit={handleSubmit}
+        handleCancel={handleCancel}
+        handleDateChange={handleDateChange}
+        handleFileChange={handleFileChange}
+        filesState={filesState}
+        isLoading={false}
+        isSubmitting={kunci.prosesAtauSelesai}
+        isianTerkunci={kunci.isianTerkunci}
+        disabledSubmit={kunci.terkunciHasilTidakPasti}
+      />
+    </>
   );
+};
+
+IsiPrestasiSiswaEdit.propTypes = {
+  id: PropTypes.string.isRequired,
+  awal: PropTypes.object.isRequired,
 };
 
 export default PrestasiSiswaEdit;

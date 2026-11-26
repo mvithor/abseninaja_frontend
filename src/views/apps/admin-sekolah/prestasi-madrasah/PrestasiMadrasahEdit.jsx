@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import PropTypes from "prop-types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
@@ -8,10 +9,10 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
-import {
-  apakahKirimTerkunci,
-  harusInisialisasiFormEdit,
-} from "src/components/berkas/keadaanFormUnggah";
+import TungguPotretFormEdit from "src/components/berkas/TungguPotretFormEdit";
+import usePotretFormEdit from "src/components/berkas/usePotretFormEdit";
+import { kunciSimpanEdit } from "src/components/berkas/potretFormEdit";
+import { turunkanKunciKirim } from "src/components/berkas/keadaanFormUnggah";
 import {
   KONFIG_DAFTAR_UNGGAH,
   invalidasiDaftarUnggah,
@@ -57,16 +58,43 @@ const fetchPrestasiMadrasahById = async (id) => {
     const msg =
       error.response?.data?.msg ||
       "Terjadi kesalahan saat mengambil data prestasi madrasah. Silakan coba lagi.";
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { pesanPengguna: msg });
   }
 };
 
 const PrestasiMadrasahEdit = () => {
   const { id } = useParams();
+  const { potret, status, galat, cobaLagi } = usePotretFormEdit({
+    id,
+    queryKey: ["PrestasiMadrasah", id],
+    queryFn: () => fetchPrestasiMadrasahById(id),
+    mutationKey: kunciSimpanEdit("PrestasiMadrasah", id),
+  });
+
+  return (
+    <PageContainer
+      title="Form Edit Prestasi Madrasah"
+      description="Form Edit Prestasi Madrasah"
+    >
+      <ParentCard title="Form Edit Prestasi Madrasah">
+        {potret ? (
+          <IsiPrestasiMadrasahEdit key={potret.id} id={id} awal={potret.data} />
+        ) : (
+          <TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />
+        )}
+      </ParentCard>
+    </PageContainer>
+  );
+};
+
+/**
+ * Isi form edit. Nilai awal isian berasal dari potret data segar (`awal`), dan komponen ini
+ * dipasang ulang (key) bila id berganti.
+ */
+const IsiPrestasiMadrasahEdit = ({ id, awal }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
-  const idTerinisialisasiRef = useRef(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -80,21 +108,7 @@ const PrestasiMadrasahEdit = () => {
     };
   }, []);
 
-  const [prestasiData, setPrestasiData] = useState({
-    id: "",
-    nama_prestasi: "",
-    kategori_sifat: "",
-    kategori_bidang: "",
-    tingkat: "",
-    peringkat: "",
-    penyelenggara: "",
-    tanggal_pencapaian: null,
-    lokasi: "",
-    link_berita: "",
-    deskripsi: "",
-    bukti_sertifikat_url: "",
-    foto_kegiatan_url: "",
-  });
+  const [prestasiData, setPrestasiData] = useState(() => ({ ...awal }));
 
   // state untuk file baru (optional)
   const [filesState, setFilesState] = useState({
@@ -102,36 +116,8 @@ const PrestasiMadrasahEdit = () => {
     foto_kegiatan: null,
   });
 
-  const {
-    data,
-    isLoading: isFetching,
-    isError,
-    error: queryError,
-  } = useQuery({
-    queryKey: ["PrestasiMadrasah", id],
-    queryFn: () => fetchPrestasiMadrasahById(id),
-  });
-
-  // Set state sekali per id ketika data pertama kali di-fetch
-  useEffect(() => {
-    if (
-      harusInisialisasiFormEdit({
-        idSaatIni: id,
-        idTerinisialisasi: idTerinisialisasiRef.current,
-        dataTersedia: Boolean(data),
-        dataId: data?.id,
-      })
-    ) {
-      idTerinisialisasiRef.current = String(id);
-      setPrestasiData(data);
-      setFilesState({
-        bukti_sertifikat: null,
-        foto_kegiatan: null,
-      });
-    }
-  }, [data, id]);
-
   const mutation = useMutation({
+    mutationKey: kunciSimpanEdit("PrestasiMadrasah", id),
     mutationFn: (formData) =>
       kirimUnggah({
         metode: "put",
@@ -161,8 +147,11 @@ const PrestasiMadrasahEdit = () => {
     },
   });
 
+  const kunci = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
+
   // handleChange umum untuk input text/select
   const handleChange = (event) => {
+    if (kunci.isianTerkunci) return;
     const { name, value } = event.target;
     setPrestasiData((prev) => ({
       ...prev,
@@ -172,16 +161,18 @@ const PrestasiMadrasahEdit = () => {
 
   // handle date untuk DatePicker
   const handleDateChange = (date) => {
+    if (kunci.isianTerkunci) return;
     setPrestasiData((prev) => ({
       ...prev,
       tanggal_pencapaian: date || null,
     }));
   };
 
-  const berkasSertifikat = data?.berkas ?? null;
+  const berkasSertifikat = awal.berkas ?? null;
 
   // handle file untuk PDF & Image
   const handleFileChange = (fieldName, file) => {
+    if (kunci.isianTerkunci) return;
     if (!file) {
       setFilesState((prev) => ({
         ...prev,
@@ -218,19 +209,8 @@ const PrestasiMadrasahEdit = () => {
     }));
   };
 
-  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-  });
-  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
-  const tombolSimpanTerkunci = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-    hasilTidakPasti: terkunciHasilTidakPasti,
-  });
-
   const kirimPerubahan = () => {
-    if (tombolSimpanTerkunci || !prestasiData) return;
+    if (kunci.tombolSimpanTerkunci || !prestasiData) return;
 
     const {
       nama_prestasi,
@@ -289,47 +269,45 @@ const PrestasiMadrasahEdit = () => {
   };
 
   return (
-    <PageContainer
-      title="Form Edit Prestasi Madrasah"
-      description="Form Edit Prestasi Madrasah"
-    >
-      <ParentCard title="Form Edit Prestasi Madrasah">
-        <Alerts
-          error={error || (isError && queryError?.message)}
-          success={success}
-        />
-        <AlertStatusUnggah
-          statusUnggah={statusUnggah}
-          galatUnggah={galatUnggah}
-          labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.labelDaftar}
-          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.daftarAktifDiHalaman}
-          sedangMengirim={mutation.isPending}
-          onTutup={() => setGalatUnggah(null)}
-          onPeriksaDaftar={() => {
-            invalidasiDaftarUnggah(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]]);
-            navigate(KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.ruteDaftar);
-          }}
-          onMuatUlang={() =>
-            muatUlangDaftarLayar(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]])
-          }
-          onCobaLagi={kirimPerubahan}
-        />
-        <PrestasiMadrasahEditForm
-          prestasiData={prestasiData || {}}
-          berkasSertifikat={berkasSertifikat}
-          handleChange={handleChange}
-          handleSubmit={handleSubmit}
-          handleCancel={handleCancel}
-          handleDateChange={handleDateChange}
-          handleFileChange={handleFileChange}
-          filesState={filesState}
-          isLoading={isFetching}
-          isSubmitting={sedangMengirimAtauSelesai}
-          disabledSubmit={terkunciHasilTidakPasti}
-        />
-      </ParentCard>
-    </PageContainer>
+    <>
+      <Alerts error={error} success={success} />
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.daftarAktifDiHalaman}
+        sedangMengirim={mutation.isPending}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]]);
+          navigate(KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.ruteDaftar);
+        }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]])
+        }
+        onCobaLagi={kirimPerubahan}
+      />
+      <PrestasiMadrasahEditForm
+        prestasiData={prestasiData || {}}
+        berkasSertifikat={berkasSertifikat}
+        handleChange={handleChange}
+        handleSubmit={handleSubmit}
+        handleCancel={handleCancel}
+        handleDateChange={handleDateChange}
+        handleFileChange={handleFileChange}
+        filesState={filesState}
+        isLoading={false}
+        isSubmitting={kunci.prosesAtauSelesai}
+        isianTerkunci={kunci.isianTerkunci}
+        disabledSubmit={kunci.terkunciHasilTidakPasti}
+      />
+    </>
   );
+};
+
+IsiPrestasiMadrasahEdit.propTypes = {
+  id: PropTypes.string.isRequired,
+  awal: PropTypes.object.isRequired,
 };
 
 export default PrestasiMadrasahEdit;

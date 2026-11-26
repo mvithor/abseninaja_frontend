@@ -1,76 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  apakahKirimTerkunci,
-  harusInisialisasiFormEdit,
-} from './keadaanFormUnggah.js';
-
-describe('harusInisialisasiFormEdit', () => {
-  it('mengembalikan true sekali saat data pertama kali datang untuk sebuah id', () => {
-    assert.equal(
-      harusInisialisasiFormEdit({
-        idSaatIni: 'prestasi-1',
-        idTerinisialisasi: null,
-        dataTersedia: true,
-        dataId: 'prestasi-1',
-      }),
-      true
-    );
-  });
-
-  it('mengembalikan false saat refetch atau muat ulang pada id yang sama agar isian dan berkas tidak tertimpa', () => {
-    assert.equal(
-      harusInisialisasiFormEdit({
-        idSaatIni: 'prestasi-1',
-        idTerinisialisasi: 'prestasi-1',
-        dataTersedia: true,
-        dataId: 'prestasi-1',
-      }),
-      false
-    );
-  });
-
-  it('mengembalikan true saat berpindah ke id lain dan data untuk id baru sudah tiba', () => {
-    assert.equal(
-      harusInisialisasiFormEdit({
-        idSaatIni: 'prestasi-2',
-        idTerinisialisasi: 'prestasi-1',
-        dataTersedia: true,
-        dataId: 'prestasi-1',
-      }),
-      false
-    );
-
-    assert.equal(
-      harusInisialisasiFormEdit({
-        idSaatIni: 'prestasi-2',
-        idTerinisialisasi: 'prestasi-1',
-        dataTersedia: true,
-        dataId: 'prestasi-2',
-      }),
-      true
-    );
-  });
-
-  it('mengembalikan false bila data belum tersedia atau id kosong', () => {
-    assert.equal(
-      harusInisialisasiFormEdit({
-        idSaatIni: 'prestasi-1',
-        idTerinisialisasi: null,
-        dataTersedia: false,
-      }),
-      false
-    );
-    assert.equal(
-      harusInisialisasiFormEdit({
-        idSaatIni: '',
-        idTerinisialisasi: null,
-        dataTersedia: true,
-      }),
-      false
-    );
-  });
-});
+import { apakahKirimTerkunci, turunkanKunciKirim } from './keadaanFormUnggah.js';
 
 describe('apakahKirimTerkunci', () => {
   it('mengunci tombol saat sedang mengirim dan tetap terkunci sesudah berhasil hingga pindah halaman', () => {
@@ -99,5 +29,50 @@ describe('apakahKirimTerkunci', () => {
       }),
       false
     );
+  });
+});
+
+describe('turunkanKunciKirim', () => {
+  it('membuka isian dan tombol sebelum ada kiriman', () => {
+    assert.deepEqual(turunkanKunciKirim({ mutasi: { isPending: false, isSuccess: false } }), {
+      prosesAtauSelesai: false,
+      isianTerkunci: false,
+      terkunciHasilTidakPasti: false,
+      tombolSimpanTerkunci: false,
+    });
+  });
+
+  it('mengunci isian dan tombol selama unggahan berjalan (M-3)', () => {
+    const kunci = turunkanKunciKirim({ mutasi: { isPending: true, isSuccess: false } });
+    assert.equal(kunci.isianTerkunci, true);
+    assert.equal(kunci.tombolSimpanTerkunci, true);
+    assert.equal(kunci.prosesAtauSelesai, true);
+  });
+
+  it('tetap mengunci isian dan tombol sesudah berhasil hingga pindah halaman (M-3, H2)', () => {
+    const kunci = turunkanKunciKirim({ mutasi: { isPending: false, isSuccess: true } });
+    assert.equal(kunci.isianTerkunci, true);
+    assert.equal(kunci.tombolSimpanTerkunci, true);
+    assert.equal(kunci.prosesAtauSelesai, true);
+  });
+
+  it('hasil belum pasti mengunci tombol, tetapi isian tetap bisa diperbaiki', () => {
+    const kunci = turunkanKunciKirim({
+      mutasi: { isPending: false, isSuccess: false },
+      galatUnggah: { hasilTidakPasti: true },
+    });
+    assert.equal(kunci.tombolSimpanTerkunci, true);
+    assert.equal(kunci.terkunciHasilTidakPasti, true);
+    assert.equal(kunci.isianTerkunci, false);
+    assert.equal(kunci.prosesAtauSelesai, false);
+  });
+
+  it('galat biasa tidak mengunci apa pun', () => {
+    const kunci = turunkanKunciKirim({
+      mutasi: { isPending: false, isSuccess: false },
+      galatUnggah: { hasilTidakPasti: false, pesan: 'Gagal' },
+    });
+    assert.equal(kunci.tombolSimpanTerkunci, false);
+    assert.equal(kunci.isianTerkunci, false);
   });
 });
