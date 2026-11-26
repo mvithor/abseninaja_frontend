@@ -8,6 +8,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import { harusInisialisasiFormEdit } from "src/components/berkas/keadaanFormUnggah";
 import EkskulEditForm from "src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm";
 import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
 
@@ -20,6 +21,7 @@ const EkskulEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const pengontrolRef = useRef(null);
+  const idTerinisialisasiRef = useRef(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [statusUnggah, setStatusUnggah] = useState(null);
@@ -55,19 +57,27 @@ const EkskulEdit = () => {
   });
 
   useEffect(() => {
-    if (data && pegawaiOptions.length > 0) {
+    if (
+      harusInisialisasiFormEdit({
+        idSaatIni: id,
+        idTerinisialisasi: idTerinisialisasiRef.current,
+        dataTersedia: Boolean(data && !isPegawaiLoading),
+        dataId: data?.id,
+      })
+    ) {
+      idTerinisialisasiRef.current = String(id);
       const pembinaTerpilih = pegawaiOptions.filter((pegawai) =>
         data.pembina_ids?.includes(parseInt(pegawai.id))
       );
-      setEkskulData((prev) => ({
-        ...prev,
+      setEkskulData({
         nama_ekskul: data.nama_ekskul || "",
         deskripsi: data.deskripsi || "",
         logo_url: data.logo_url || "",
         pembinaTerpilih,
-      }));
+        logo_file: null,
+      });
     }
-  }, [data, pegawaiOptions]);
+  }, [data, pegawaiOptions, isPegawaiLoading, id]);
 
   const mutation = useMutation({
     mutationFn: async (payload) => {

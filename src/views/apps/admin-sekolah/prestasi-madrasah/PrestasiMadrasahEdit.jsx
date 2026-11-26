@@ -8,6 +8,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import { harusInisialisasiFormEdit } from "src/components/berkas/keadaanFormUnggah";
 import PrestasiMadrasahEditForm from "src/apps/admin-sekolah/prestasi-madrasah/Edit/PrestasiMadrasahEditForm";
 import {
   bangunFormDataPrestasiMadrasah,
@@ -58,6 +59,7 @@ const PrestasiMadrasahEdit = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pengontrolRef = useRef(null);
+  const idTerinisialisasiRef = useRef(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -100,17 +102,24 @@ const PrestasiMadrasahEdit = () => {
     queryFn: () => fetchPrestasiMadrasahById(id),
   });
 
-  // Set state ketika data berhasil di-fetch
+  // Set state sekali per id ketika data pertama kali di-fetch
   useEffect(() => {
-    if (data) {
+    if (
+      harusInisialisasiFormEdit({
+        idSaatIni: id,
+        idTerinisialisasi: idTerinisialisasiRef.current,
+        dataTersedia: Boolean(data),
+        dataId: data?.id,
+      })
+    ) {
+      idTerinisialisasiRef.current = String(id);
       setPrestasiData(data);
-      // reset file baru tiap kali data berganti
       setFilesState({
         bukti_sertifikat: null,
         foto_kegiatan: null,
       });
     }
-  }, [data]);
+  }, [data, id]);
 
   const mutation = useMutation({
     mutationFn: async (formData) => {

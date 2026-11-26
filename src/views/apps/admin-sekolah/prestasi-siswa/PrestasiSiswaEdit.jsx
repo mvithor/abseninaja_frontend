@@ -8,6 +8,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import { harusInisialisasiFormEdit } from "src/components/berkas/keadaanFormUnggah";
 import PrestasiSiswaEditForm from "src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm";
 import {
   bangunFormDataPrestasiSiswa,
@@ -15,6 +16,8 @@ import {
   validasiBerkasPrestasiGabungan,
   validasiBerkasSertifikatPrestasi,
 } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
+
+const ANGGOTA_KOSONG = Object.freeze([]);
 
 const fetchPrestasiSiswaById = async (id) => {
   try {
@@ -64,6 +67,7 @@ const PrestasiSiswaEdit = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pengontrolRef = useRef(null);
+  const idTerinisialisasiRef = useRef(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -110,14 +114,22 @@ const PrestasiSiswaEdit = () => {
   });
 
   useEffect(() => {
-    if (data) {
+    if (
+      harusInisialisasiFormEdit({
+        idSaatIni: id,
+        idTerinisialisasi: idTerinisialisasiRef.current,
+        dataTersedia: Boolean(data),
+        dataId: data?.id,
+      })
+    ) {
+      idTerinisialisasiRef.current = String(id);
       setPrestasiData(data);
       setFilesState({
         bukti_sertifikat: null,
         foto_kegiatan: null,
       });
     }
-  }, [data]);
+  }, [data, id]);
 
   const mutation = useMutation({
     mutationFn: async (formData) => {
@@ -172,7 +184,7 @@ const PrestasiSiswaEdit = () => {
 
   const berkasSertifikat = data?.berkas ?? null;
   const anggotaAwal = useMemo(
-    () => (Array.isArray(data?.anggota) ? data.anggota : []),
+    () => (Array.isArray(data?.anggota) ? data.anggota : ANGGOTA_KOSONG),
     [data]
   );
 
