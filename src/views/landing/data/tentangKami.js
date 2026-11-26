@@ -16,10 +16,9 @@
 //  - KUTIPAN: nama "Nama Pendiri" dan isi kutipan
 //  - PERJALANAN: seluruh linimasa (2024, 2025, Jan 2026, 2026)
 //  - HERO: "Data dijaga"; NILAI: "Amanah (data dijaga dan dipakai seperlunya)"
-//  - HUBUNGI: alamat, nomor WhatsApp, dan email tidak ada di sini: diambil dari
-//    data/kontak.js (ALAMAT, CONTACT, KONTAK_RESMI), yang juga dummy. Ketiganya hanya
-//    tampil bila KONTAK_TAMPIL (kontak resmi, atau DEV); WhatsApp dan email baru
-//    menjadi tautan bila KONTAK_RESMI true.
+//  - HUBUNGI: nomor WhatsApp dan email dari data/kontak.js sudah resmi
+//    (KONTAK_RESMI true), tetapi ALAMAT masih dummy dan dipisah dengan
+//    ALAMAT_RESMI false sehingga alamat tidak pernah tampil di produksi.
 import { IconHeadphones, IconMapPin, IconSchool, IconShieldCheck, IconUsers } from '@tabler/icons-react';
 
 // Teks meta (judul dan deskripsi) tidak ada di desain: judul memakai pola halaman

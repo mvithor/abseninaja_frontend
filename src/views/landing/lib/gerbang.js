@@ -61,10 +61,10 @@ export const BUKTI_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LANDING
 //     UTF-16 (`String.length`), mis. pesan kerja sama 1000, email 254; baris baru
 //     dalam pesan dikirim sebagai `\n`.
 //  5. Semua dummy diganti dengan data nyata: nama pendiri, inisial "NP", kutipan,
-//     cerita pendiri, seluruh linimasa, alamat dan kontak resmi (data/kontak.js,
-//     KONTAK_RESMI true), "Contoh besaran 10%", "Pantau lewat dasbor" (dasbor
-//     afiliator harus ada), bahan promosi, aturan dan tanya jawab afiliator, dan
-//     kalimat privasi (tinjauan hukum UU PDP). Semua penanda
+//     cerita pendiri, seluruh linimasa, alamat kantor (data/kontak.js,
+//     ALAMAT_RESMI true; kontak WhatsApp dan email sudah resmi), "Contoh besaran 10%",
+//     "Pantau lewat dasbor" (dasbor afiliator harus ada), bahan promosi, aturan dan
+//     tanya jawab afiliator, dan kalimat privasi (tinjauan hukum UU PDP). Semua penanda
 //     `// DUMMY wajib diganti sebelum main` di data/tentangKami.js, kerjaSama.js,
 //     afiliator.js, dan kontak.js beres.
 //
@@ -119,3 +119,18 @@ export const PERUSAHAAN_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LA
 // VITE_LANDING_ALAT_AKTIF=true di lingkungan build (Netlify). Di DEV bendera
 // selalu menyala untuk pratinjau.
 export const ALAT_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LANDING_ALAT_AKTIF === 'true';
+
+// Gerbang rilis halaman Promo (/produk/promo). Isinya masih promo CONTOH dari
+// desain ("Promo Semester Genap: 20% untuk sekolah baru", tanggal berakhir
+// 31 Januari 2027), jadi halaman ini TIDAK boleh tampil di produksi sebelum
+// promo nyata dan syaratnya disetujui.
+//  - Bendera mati (bawaan di produksi): rute tidak didaftarkan (404), kode
+//    halaman dan datanya tidak ikut build, dan REGISTRI_RUTE.promo.tersedia
+//    bernilai false sehingga menu Produk -> Promo tampil nonaktif.
+//  - Bendera menyala: rute terdaftar dan `tersedia` bernilai true.
+//
+// Cara menyalakan: setelah isi promo nyata menggantikan contoh (dan semua
+// penanda `// DUMMY wajib diganti sebelum main` di data/promo.js beres), setel
+// VITE_LANDING_PROMO_AKTIF=true di lingkungan build (Netlify). Di DEV bendera
+// selalu menyala untuk pratinjau.
+export const PROMO_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LANDING_PROMO_AKTIF === 'true';

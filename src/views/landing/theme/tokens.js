@@ -408,7 +408,8 @@ export const flags = {
   // lib/kirimFormulir.js).
   // Di produksi tanpa endpoint: formulir tampil nonaktif dan jujur, tidak pernah
   // menampilkan "terkirim". GERBANG RILIS sebelum `main`: endpoint formulir
-  // harus ada dan KONTAK_RESMI (data/kontak.js) harus beres.
+  // harus ada (KONTAK_RESMI di data/kontak.js sudah true sehingga panel nonaktif
+  // menautkan WhatsApp resmi).
   formulirAktif:
     endpointValid(import.meta.env.VITE_LANDING_FORM_URL, { dev: import.meta.env.DEV }) !== null || import.meta.env.DEV,
   // Gerbang rilis halaman Analitik Pembelajaran (LAD) tidak ada di sini: sumber
