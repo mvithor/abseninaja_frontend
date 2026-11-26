@@ -12,6 +12,8 @@ import {
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
   buatPermintaanUbahSemester,
   buatPermintaanUbahSemesterUlang,
+  OPSI_MUTASI_SEMESTER,
+  kirimSemesterTerkunci,
   klasifikasiGalatSemester,
   reducerKonfirmasiSemester,
 } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
@@ -106,6 +108,7 @@ const SemesterAjaranEdit = () => {
   }, [tahunOptions]);
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_SEMESTER,
     mutationFn: async (permintaan) => {
       const response = await axiosInstance.put(permintaan.url, permintaan.data);
       return response.data;
@@ -139,8 +142,19 @@ const SemesterAjaranEdit = () => {
     },
   });
 
+  const terkunci = () =>
+    kirimSemesterTerkunci({
+      sedangMengirim: mutation.isPending,
+      sudahBerhasil: mutation.isSuccess,
+      kunciKirim: kunciKirimRef.current,
+    });
+  const tampilTerkunci = kirimSemesterTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const handleChange = (event) => {
-    if (mutation.isPending || kunciKirimRef.current) return;
+    if (terkunci()) return;
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
@@ -152,7 +166,7 @@ const SemesterAjaranEdit = () => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (mutation.isPending || kunciKirimRef.current) return;
+    if (terkunci()) return;
 
     setLocalError("");
     setError("");
@@ -179,7 +193,7 @@ const SemesterAjaranEdit = () => {
   };
 
   const handleKonfirmasiTanpaOffering = () => {
-    if (mutation.isPending || kunciKirimRef.current) return;
+    if (terkunci()) return;
     const permintaanUlang = buatPermintaanUbahSemesterUlang(id, konfirmasi);
     if (!permintaanUlang) return;
     kunciKirimRef.current = true;
@@ -216,7 +230,7 @@ const SemesterAjaranEdit = () => {
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}
           isLoading={isFetching}
-          isSubmitting={mutation.isPending}
+          isSubmitting={tampilTerkunci}
         />
       </ParentCard>
       <DialogKonfirmasiTanpaOffering
