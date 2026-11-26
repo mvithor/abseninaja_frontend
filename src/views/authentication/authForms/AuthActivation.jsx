@@ -10,14 +10,12 @@ import {
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { tentukanTampilanAktivasi } from './aktivasi';
-
-const PESAN_SUKSES_AKTIVASI = 'Akun sudah aktif. Silakan masuk lewat aplikasi atau web sesuai peran.';
+import { infoSuksesAktivasi, tentukanTampilanAktivasi } from './aktivasi';
 
 const fetchActivationForm = async (token) => {
   const response = await axiosInstance.get(`/api/v1/aktivasi/${token}`);
@@ -26,7 +24,9 @@ const fetchActivationForm = async (token) => {
 
 const AuthActivation = ({ title, subtext }) => {
   const { token } = useParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
+  const infoSukses = infoSuksesAktivasi(pathname);
   const [password, setPassword] = useState('');
   const [confPassword, setConfPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -40,7 +40,7 @@ const AuthActivation = ({ title, subtext }) => {
       return response.data;
     },
     onSuccess: () => {
-      setSuccess(PESAN_SUKSES_AKTIVASI);
+      setSuccess(infoSukses.pesan);
       setError('');
     },
     onError: (err) => {
@@ -89,14 +89,16 @@ const AuthActivation = ({ title, subtext }) => {
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
         <Alerts error={error} success={success} />
         <Typography variant="body1" mb={2}>
-          {PESAN_SUKSES_AKTIVASI}
+          {infoSukses.pesan}
         </Typography>
-        <Button
-          variant="outlined"
-          onClick={() => navigate('/login')}
-        >
-          Masuk ke web
-        </Button>
+        {infoSukses.tampilkanTombolWeb && (
+          <Button
+            variant="outlined"
+            onClick={() => navigate('/login')}
+          >
+            Masuk ke web
+          </Button>
+        )}
       </>
     );
   }

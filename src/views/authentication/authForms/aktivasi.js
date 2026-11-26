@@ -1,6 +1,24 @@
 // Keputusan murni tampilan halaman aktivasi akun.
 // Dipisah dari komponen JSX agar perilakunya dapat diuji langsung di node:test.
 
+export const PESAN_SUKSES_APLIKASI = 'Akun sudah aktif. Silakan masuk lewat aplikasi Abseninaja.';
+export const PESAN_SUKSES_WEB = 'Akun sudah aktif. Silakan masuk lewat web Abseninaja.';
+
+export const infoSuksesAktivasi = (pathname = '') => {
+  const bersih = typeof pathname === 'string' ? pathname.trim().toLowerCase() : '';
+  const jalurWali = bersih === '/auth/aktivasi' || bersih.startsWith('/auth/aktivasi/');
+  if (jalurWali) {
+    return {
+      pesan: PESAN_SUKSES_APLIKASI,
+      tampilkanTombolWeb: false,
+    };
+  }
+  return {
+    pesan: PESAN_SUKSES_WEB,
+    tampilkanTombolWeb: true,
+  };
+};
+
 export const tentukanTampilanAktivasi = ({
   isSuccess = false,
   isActivated = false,
