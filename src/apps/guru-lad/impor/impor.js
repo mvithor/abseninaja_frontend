@@ -5,7 +5,6 @@
 import {
   analisisGalatUnggah,
   validasiBerkasUnggah,
-  validasiSatuBerkasUnggah,
 } from '../../../utils/galatUnggah.js';
 import { pesanDariRespons } from '../galat.js';
 
@@ -37,8 +36,6 @@ export function periksaPilihan(baru, sudahAda = []) {
       ditolak.push({ nama: f.name, alasan: 'berkas kosong' });
     } else if (f.size > MAKS_BYTE) {
       ditolak.push({ nama: f.name, alasan: 'lebih dari 2 MB' });
-    } else if (!validasiSatuBerkasUnggah(f, { formatDiizinkan: ['xlsx'], batasDokumenByte: MAKS_BYTE }).valid) {
-      ditolak.push({ nama: f.name, alasan: 'bukan berkas .xlsx (simpan dulu sebagai Excel Workbook)' });
     } else if (ada.has(kunciBerkas(f))) {
       ditolak.push({ nama: f.name, alasan: 'sudah dipilih' });
     } else if (sudahAda.length + diterima.length >= MAKS_BERKAS) {
@@ -125,10 +122,16 @@ export function ringkasHasilSimpan(hasil) {
 
 /**
  * Validasi daftar berkas blanko sebelum dikirim ke server menggunakan `validasiBerkasUnggah`
- * dengan batas khusus LAD (maks 10 berkas .xlsx, maks 2 MiB per berkas, total 20 MiB).
+ * berdasarkan ekstensi (.xlsx), ukuran (maks 2 MiB per berkas, total 20 MiB), dan jumlah
+ * (maks 10 berkas) tanpa menolak variasi tipe MIME peramban/WPS/Windows.
  */
 export function validasiDaftarBlankoImpor(daftarBerkas) {
-  return validasiBerkasUnggah(daftarBerkas, {
+  const daftarTanpaMime = Array.from(daftarBerkas || []).map((b) => ({
+    name: b?.name ?? '',
+    size: b?.size,
+    type: '',
+  }));
+  return validasiBerkasUnggah(daftarTanpaMime, {
     formatDiizinkan: ['xlsx'],
     batasDokumenByte: MAKS_BYTE,
     batasTotalByte: MAKS_TOTAL_BYTE,

@@ -88,12 +88,52 @@ test('barisGalat dan ringkasHasilSimpan', () => {
   assert.equal(ringkasHasilSimpan({ kelas: [] }), '');
 });
 
-test('validasiDaftarBlankoImpor: menegakkan batas LAD 2 MiB per berkas, 10 berkas, total 20 MiB, dan hanya .xlsx', () => {
+test('periksaPilihan: menerima .xlsx dengan beragam MIME peramban (Windows/WPS/zip) dan tetap menolak ekstensi bukan .xlsx', () => {
+  const { diterima, ditolak } = periksaPilihan([
+    { name: 'win.xlsx', type: 'application/vnd.ms-excel', size: 1024, lastModified: 1 },
+    { name: 'wps.xlsx', type: 'application/wps-office.xlsx', size: 1024, lastModified: 2 },
+    { name: 'zip.xlsx', type: 'application/zip', size: 1024, lastModified: 3 },
+    {
+      name: 'palsu.xls',
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      size: 1024,
+      lastModified: 4,
+    },
+    {
+      name: 'palsu.xlsx.exe',
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      size: 1024,
+      lastModified: 5,
+    },
+  ]);
+
+  assert.deepEqual(diterima.map((f) => f.name), ['win.xlsx', 'wps.xlsx', 'zip.xlsx']);
+  assert.deepEqual(ditolak.map((x) => x.nama), ['palsu.xls', 'palsu.xlsx.exe']);
+});
+
+test('validasiDaftarBlankoImpor: menegakkan ekstensi .xlsx, ukuran 2 MiB per berkas, total 20 MiB, dan maks 10 berkas tanpa menolak MIME', () => {
   assert.equal(MAKS_TOTAL_BYTE, 20 * 1024 * 1024);
   assert.equal(validasiDaftarBlankoImpor([berkas('a.xlsx', MAKS_BYTE)]).valid, true);
+  assert.equal(
+    validasiDaftarBlankoImpor([
+      { name: 'win.xlsx', type: 'application/vnd.ms-excel', size: 1000 },
+      { name: 'wps.xlsx', type: 'application/wps-office.xlsx', size: 1000 },
+      { name: 'zip.xlsx', type: 'application/zip', size: 1000 },
+    ]).valid,
+    true
+  );
   assert.equal(validasiDaftarBlankoImpor([berkas('a.xlsx', MAKS_BYTE + 1)]).valid, false);
   assert.equal(validasiDaftarBlankoImpor([berkas('a.xls', 1000)]).valid, false);
-  assert.equal(validasiDaftarBlankoImpor([{ name: 'a.xlsx', type: 'text/html', size: 1000 }]).valid, false);
+  assert.equal(
+    validasiDaftarBlankoImpor([
+      {
+        name: 'bukan-xlsx.csv',
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        size: 1000,
+      },
+    ]).valid,
+    false
+  );
   const sebelas = Array.from({ length: 11 }, (_, i) => berkas(`b${i}.xlsx`, 1000));
   assert.equal(validasiDaftarBlankoImpor(sebelas).valid, false);
 });
