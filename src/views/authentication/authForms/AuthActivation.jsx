@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Box,
   Typography,
   Button,
@@ -31,7 +32,6 @@ const AuthActivation = ({ title, subtext }) => {
   const [confPassword, setConfPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
@@ -40,13 +40,11 @@ const AuthActivation = ({ title, subtext }) => {
       return response.data;
     },
     onSuccess: () => {
-      setSuccess(infoSukses.pesan);
       setError('');
     },
     onError: (err) => {
       const msg = err.response?.data?.msg || 'Terjadi kesalahan saat aktivasi akun';
       setError(msg);
-      setSuccess('');
     },
   });
 
@@ -87,10 +85,9 @@ const AuthActivation = ({ title, subtext }) => {
     return (
       <>
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
-        <Alerts error={error} success={success} />
-        <Typography variant="body1" mb={2}>
+        <Alert severity="success" sx={{ mb: 2 }}>
           {infoSukses.pesan}
-        </Typography>
+        </Alert>
         {infoSukses.tampilkanTombolWeb && (
           <Button
             variant="outlined"
@@ -123,7 +120,7 @@ const AuthActivation = ({ title, subtext }) => {
   return (
     <>
       <Typography fontWeight={700} variant="h4" mb={1}>
-        <Alerts error={error} success={success} />
+        <Alerts error={error} />
         {title}
       </Typography>
       {subtext}
