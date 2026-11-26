@@ -29,6 +29,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from 'src/components/berkas/muatUlangDaftar';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
@@ -145,7 +150,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
       });
       setStatusUnggah(null);
       setImportResult(data);
-      queryClient.invalidateQueries({ queryKey: ['waliSiswa'] });
+      invalidasiDaftarUnggah(queryClient, 'imporWaliSiswa');
       if (data.gagal === 0) {
         setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data wali siswa berhasil diimport`);
@@ -468,14 +473,17 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar wali siswa"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.imporWaliSiswa.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.imporWaliSiswa.daftarAktifDiHalaman}
         sedangMengirim={isImporting}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate('/dashboard/admin-sekolah/wali-siswa')}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ['siswaReferensiWali'] });
-          await queryClient.invalidateQueries({ queryKey: ['waliSiswa'] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, 'imporWaliSiswa');
+          navigate(KONFIG_DAFTAR_UNGGAH.imporWaliSiswa.ruteDaftar);
         }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, 'imporWaliSiswa', [['siswaReferensiWali']])
+        }
         onCobaLagi={handleImport}
       />
 

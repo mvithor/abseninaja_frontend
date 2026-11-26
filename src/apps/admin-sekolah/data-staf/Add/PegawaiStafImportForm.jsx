@@ -30,6 +30,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from 'src/components/berkas/muatUlangDaftar';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
@@ -164,7 +169,7 @@ const PegawaiStafImportForm = ({ setSuccess, setError }) => {
       });
       setStatusUnggah(null);
       setImportResult(data);
-      queryClient.invalidateQueries({ queryKey: ['pegawai'] });
+      invalidasiDaftarUnggah(queryClient, 'imporPegawaiStaf');
       if (data.gagal === 0) {
         setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data staf berhasil diimport`);
@@ -469,14 +474,17 @@ const PegawaiStafImportForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar staf"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.imporPegawaiStaf.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.imporPegawaiStaf.daftarAktifDiHalaman}
         sedangMengirim={isImporting}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate('/dashboard/admin-sekolah/pegawai/staf')}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ['kategoriPegawaiRef'] });
-          await queryClient.invalidateQueries({ queryKey: ['pegawai'] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, 'imporPegawaiStaf');
+          navigate(KONFIG_DAFTAR_UNGGAH.imporPegawaiStaf.ruteDaftar);
         }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, 'imporPegawaiStaf', [['kategoriPegawaiRef']])
+        }
         onCobaLagi={handleImport}
       />
 

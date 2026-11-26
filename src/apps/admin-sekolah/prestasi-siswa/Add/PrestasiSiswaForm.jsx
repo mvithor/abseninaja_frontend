@@ -24,6 +24,11 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
 import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
@@ -157,8 +162,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       setGalatUnggah(null);
       setSuccess(data.msg || "Prestasi siswa berhasil ditambahkan");
       setError("");
-      queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
-      queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
+      invalidasiDaftarUnggah(queryClient, "prestasiSiswa");
       setTimeout(
         () => navigate("/dashboard/admin-sekolah/prestasi-siswa"),
         3000
@@ -730,14 +734,20 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar prestasi siswa"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.daftarAktifDiHalaman}
         sedangMengirim={mutation.isPending}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/prestasi-siswa")}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
-          await queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "prestasiSiswa");
+          navigate(KONFIG_DAFTAR_UNGGAH.prestasiSiswa.ruteDaftar);
         }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, "prestasiSiswa", [
+            ["siswaOptions"],
+            ["ekskulOptions"],
+          ])
+        }
         onCobaLagi={kirimPrestasi}
         sx={{ mt: 3 }}
       />

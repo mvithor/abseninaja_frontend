@@ -28,6 +28,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+} from 'src/components/berkas/muatUlangDaftar';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
@@ -177,7 +181,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
       });
       setStatusUnggah(null);
       setImportResult(data);
-      queryClient.invalidateQueries({ queryKey: ['alumni'] });
+      invalidasiDaftarUnggah(queryClient, 'imporAlumni');
       if (data.gagal === 0) {
         setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data alumni berhasil diimport`);
@@ -441,12 +445,13 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar alumni"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.imporAlumni.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.imporAlumni.daftarAktifDiHalaman}
         sedangMengirim={isImporting}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate('/dashboard/admin-sekolah/alumni')}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ['alumni'] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, 'imporAlumni');
+          navigate(KONFIG_DAFTAR_UNGGAH.imporAlumni.ruteDaftar);
         }}
         onCobaLagi={handleImport}
       />

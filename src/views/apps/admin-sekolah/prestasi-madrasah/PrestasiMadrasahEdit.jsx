@@ -12,6 +12,11 @@ import {
   apakahKirimTerkunci,
   harusInisialisasiFormEdit,
 } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
 import PrestasiMadrasahEditForm from "src/apps/admin-sekolah/prestasi-madrasah/Edit/PrestasiMadrasahEditForm";
 import {
   bangunFormDataPrestasiMadrasah,
@@ -145,8 +150,7 @@ const PrestasiMadrasahEdit = () => {
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(response.data.msg || "Prestasi madrasah berhasil diperbarui");
-      queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah"] });
-      queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
+      invalidasiDaftarUnggah(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]]);
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/prestasi-institusi");
       }, 3000);
@@ -294,14 +298,17 @@ const PrestasiMadrasahEdit = () => {
         <AlertStatusUnggah
           statusUnggah={statusUnggah}
           galatUnggah={galatUnggah}
-          labelDaftar="daftar prestasi madrasah"
+          labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.labelDaftar}
+          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
           onTutup={() => setGalatUnggah(null)}
-          onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/prestasi-institusi")}
-          onMuatUlang={async () => {
-            await queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah", id] });
-            await queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
+          onPeriksaDaftar={() => {
+            invalidasiDaftarUnggah(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]]);
+            navigate(KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.ruteDaftar);
           }}
+          onMuatUlang={() =>
+            muatUlangDaftarLayar(queryClient, "prestasiMadrasah", [["PrestasiMadrasah", id]])
+          }
           onCobaLagi={kirimPerubahan}
         />
         <PrestasiMadrasahEditForm

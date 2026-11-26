@@ -5,7 +5,7 @@ import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Typography, useMediaQuery,
 } from '@mui/material';
 import { IconFileSpreadsheet } from '@tabler/icons-react';
-import { kunciLad, pratinjauImpor, simpanImpor } from '../api';
+import { pratinjauImpor, simpanImpor } from '../api';
 import KolomIsian from '../komponen/KolomIsian';
 import KartuBerkasImpor from './KartuBerkasImpor';
 import {
@@ -14,6 +14,7 @@ import {
 } from './impor';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import { KONFIG_DAFTAR_UNGGAH, muatUlangDaftarLayar } from 'src/components/berkas/muatUlangDaftar';
 
 const BERSAMA_AWAL = () => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(), mapel: '' });
 
@@ -170,9 +171,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
     mutasi.mutate({ daftar: butir, meta: susunMeta(butir, bersama) });
   };
 
-  const muatUlangDaftarKelas = async () => {
-    await queryClient.invalidateQueries({ queryKey: kunciLad.daftarKelas });
-  };
+  const muatUlangDaftarKelas = () => muatUlangDaftarLayar(queryClient, 'imporBlankoLad');
 
   const cobaLagiTerakhir = () => {
     if (aksiTerakhir === 'simpan' && bolehSimpan) {
@@ -282,7 +281,8 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
           <AlertStatusUnggah
             statusUnggah={statusUnggah}
             galatUnggah={galatUnggah}
-            labelDaftar="daftar kelas"
+            labelDaftar={KONFIG_DAFTAR_UNGGAH.imporBlankoLad.labelDaftar}
+            daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.imporBlankoLad.daftarAktifDiHalaman}
             sedangMengirim={sibuk}
             onTutup={() => setGalatUnggah(null)}
             onMuatUlang={muatUlangDaftarKelas}

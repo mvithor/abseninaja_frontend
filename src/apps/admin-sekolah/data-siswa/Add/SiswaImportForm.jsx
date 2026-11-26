@@ -20,6 +20,11 @@ import { Button } from '@mui/material';
 import CancelButton from 'src/components/button-group/CancelButton';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from 'src/components/berkas/muatUlangDaftar';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
@@ -135,7 +140,7 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
       });
       setStatusUnggah(null);
       setImportResult(data);
-      queryClient.invalidateQueries({ queryKey: ['siswa'] });
+      invalidasiDaftarUnggah(queryClient, 'imporSiswa');
       if (data.gagal === 0) {
         setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data berhasil diimport`);
@@ -349,14 +354,17 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar siswa"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.imporSiswa.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.imporSiswa.daftarAktifDiHalaman}
         sedangMengirim={isImporting}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate('/dashboard/admin-sekolah/siswa')}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ['kelasReferensi'] });
-          await queryClient.invalidateQueries({ queryKey: ['siswa'] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, 'imporSiswa');
+          navigate(KONFIG_DAFTAR_UNGGAH.imporSiswa.ruteDaftar);
         }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, 'imporSiswa', [['kelasReferensi']])
+        }
         onCobaLagi={handleImport}
       />
 

@@ -23,6 +23,10 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
 import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+} from "src/components/berkas/muatUlangDaftar";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
 import { kirimUnggah } from "src/utils/unggah";
@@ -127,8 +131,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       setGalatUnggah(null);
       setSuccess(data.msg || "Prestasi madrasah berhasil ditambahkan");
       setError("");
-      queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah"] });
-      queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
+      invalidasiDaftarUnggah(queryClient, "prestasiMadrasah");
       setTimeout(
         () => navigate("/dashboard/admin-sekolah/prestasi-institusi"),
         3000
@@ -574,13 +577,13 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar prestasi madrasah"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.daftarAktifDiHalaman}
         sedangMengirim={mutation.isPending}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/prestasi-institusi")}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah"] });
-          await queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "prestasiMadrasah");
+          navigate(KONFIG_DAFTAR_UNGGAH.prestasiMadrasah.ruteDaftar);
         }}
         onCobaLagi={kirimPrestasi}
         sx={{ mt: 3 }}

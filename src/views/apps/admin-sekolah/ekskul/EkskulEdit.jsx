@@ -12,6 +12,11 @@ import {
   apakahKirimTerkunci,
   harusInisialisasiFormEdit,
 } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
 import EkskulEditForm from "src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm";
 import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
 
@@ -114,7 +119,7 @@ const EkskulEdit = () => {
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(response.data.msg);
-      queryClient.invalidateQueries({ queryKey: ["ekskul"] });
+      invalidasiDaftarUnggah(queryClient, "ekskul", [["ekskul", id]]);
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/ekskul");
       }, 3000);
@@ -202,14 +207,17 @@ const EkskulEdit = () => {
         <AlertStatusUnggah
           statusUnggah={statusUnggah}
           galatUnggah={galatUnggah}
-          labelDaftar="daftar ekskul"
+          labelDaftar={KONFIG_DAFTAR_UNGGAH.ekskul.labelDaftar}
+          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.ekskul.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
           onTutup={() => setGalatUnggah(null)}
-          onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/ekskul")}
-          onMuatUlang={async () => {
-            await queryClient.invalidateQueries({ queryKey: ["ekskul", id] });
-            await queryClient.invalidateQueries({ queryKey: ["ekskul"] });
+          onPeriksaDaftar={() => {
+            invalidasiDaftarUnggah(queryClient, "ekskul", [["ekskul", id]]);
+            navigate(KONFIG_DAFTAR_UNGGAH.ekskul.ruteDaftar);
           }}
+          onMuatUlang={() =>
+            muatUlangDaftarLayar(queryClient, "ekskul", [["ekskul", id]])
+          }
           onCobaLagi={kirimPerubahan}
         />
         <EkskulEditForm

@@ -15,6 +15,11 @@ import { IconFileTypePdf, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from 'src/components/berkas/muatUlangDaftar';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
 import {
@@ -76,8 +81,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
     onSuccess: (data) => {
       setStatusUnggah(null);
       setGalatUnggah(null);
-      queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
-      queryClient.invalidateQueries({ queryKey: ['perangkat-ajar-riwayat'] });
+      invalidasiDaftarUnggah(queryClient, 'perangkatAjar');
       onSuccess(data?.msg || `${dokumen.jenis?.label || 'Perangkat ajar'} berhasil diunggah dan menunggu validasi`);
     },
     onError: (err) => {
@@ -123,10 +127,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
     mutation.mutate();
   };
 
-  const handleMuatUlang = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
-    await queryClient.invalidateQueries({ queryKey: ['perangkat-ajar-riwayat'] });
-  };
+  const handleMuatUlang = () => muatUlangDaftarLayar(queryClient, 'perangkatAjar');
 
   const handleClose = () => {
     if (mutation.isPending) return;
@@ -190,7 +191,8 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
         <AlertStatusUnggah
           statusUnggah={statusUnggah}
           galatUnggah={galatUnggah}
-          labelDaftar="daftar perangkat ajar"
+          labelDaftar={KONFIG_DAFTAR_UNGGAH.perangkatAjar.labelDaftar}
+          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.perangkatAjar.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
           onTutup={() => setGalatUnggah(null)}
           onMuatUlang={handleMuatUlang}

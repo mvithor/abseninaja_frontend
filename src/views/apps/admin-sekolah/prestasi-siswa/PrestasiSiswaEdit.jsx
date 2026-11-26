@@ -12,6 +12,11 @@ import {
   apakahKirimTerkunci,
   harusInisialisasiFormEdit,
 } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
 import PrestasiSiswaEditForm from "src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm";
 import {
   bangunFormDataPrestasiSiswa,
@@ -155,8 +160,7 @@ const PrestasiSiswaEdit = () => {
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(response.data.msg || "Prestasi siswa berhasil diperbarui");
-      queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
-      queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
+      invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/prestasi-siswa");
       }, 3000);
@@ -299,14 +303,17 @@ const PrestasiSiswaEdit = () => {
         <AlertStatusUnggah
           statusUnggah={statusUnggah}
           galatUnggah={galatUnggah}
-          labelDaftar="daftar prestasi siswa"
+          labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.labelDaftar}
+          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
           onTutup={() => setGalatUnggah(null)}
-          onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/prestasi-siswa")}
-          onMuatUlang={async () => {
-            await queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa", id] });
-            await queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
+          onPeriksaDaftar={() => {
+            invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
+            navigate(KONFIG_DAFTAR_UNGGAH.prestasiSiswa.ruteDaftar);
           }}
+          onMuatUlang={() =>
+            muatUlangDaftarLayar(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]])
+          }
           onCobaLagi={kirimPerubahan}
         />
         <PrestasiSiswaEditForm

@@ -14,6 +14,11 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
 import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { IconBuilding } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,7 +81,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
       setGalatUnggah(null);
       setSuccess(data.msg);
       setError("");
-      queryClient.invalidateQueries({ queryKey: ["ekskul"] });
+      invalidasiDaftarUnggah(queryClient, "ekskul");
       setTimeout(() => navigate("/dashboard/admin-sekolah/ekskul"), 3000);
     },
     onError: (error) => {
@@ -288,14 +293,17 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
       <AlertStatusUnggah
         statusUnggah={statusUnggah}
         galatUnggah={galatUnggah}
-        labelDaftar="daftar ekskul"
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.ekskul.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.ekskul.daftarAktifDiHalaman}
         sedangMengirim={mutation.isPending}
         onTutup={() => setGalatUnggah(null)}
-        onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/ekskul")}
-        onMuatUlang={async () => {
-          await queryClient.invalidateQueries({ queryKey: ["ekskul"] });
-          await queryClient.invalidateQueries({ queryKey: ["dropdownGuru"] });
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "ekskul");
+          navigate(KONFIG_DAFTAR_UNGGAH.ekskul.ruteDaftar);
         }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, "ekskul", [["dropdownGuru"]])
+        }
         onCobaLagi={kirimFormulir}
         sx={{ mt: 2 }}
       />
