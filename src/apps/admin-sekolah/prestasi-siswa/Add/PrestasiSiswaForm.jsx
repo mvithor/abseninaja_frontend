@@ -24,7 +24,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
-import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
+import { turunkanKunciKirim } from "src/components/berkas/keadaanFormUnggah";
 import {
   KONFIG_DAFTAR_UNGGAH,
   invalidasiDaftarUnggah,
@@ -263,16 +263,11 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     }));
   };
 
-  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-  });
-  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
-  const tombolSimpanTerkunci = apakahKirimTerkunci({
-    sedangMengirim: mutation.isPending,
-    sudahBerhasil: mutation.isSuccess,
-    hasilTidakPasti: terkunciHasilTidakPasti,
-  });
+  const {
+    prosesAtauSelesai: sedangMengirimAtauSelesai,
+    terkunciHasilTidakPasti,
+    tombolSimpanTerkunci,
+  } = turunkanKunciKirim({ mutasi: mutation, galatUnggah });
 
   const kirimPrestasi = () => {
     if (tombolSimpanTerkunci) return;
