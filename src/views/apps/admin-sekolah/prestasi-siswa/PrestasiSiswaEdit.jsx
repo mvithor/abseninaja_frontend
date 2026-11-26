@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
@@ -6,9 +6,12 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PrestasiSiswaEditForm from "src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm";
-
-const MAX_PDF_SIZE = 1 * 1024 * 1024;   // 1MB
-const MAX_IMG_SIZE = 2 * 1024 * 1024;   // 2MB
+import {
+  bangunFormDataPrestasiSiswa,
+  validasiBerkasFotoPrestasi,
+  validasiBerkasPrestasiGabungan,
+  validasiBerkasSertifikatPrestasi,
+} from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
 
 const fetchPrestasiSiswaById = async (id) => {
   try {
@@ -27,7 +30,7 @@ const fetchPrestasiSiswaById = async (id) => {
       peringkat: data.peringkat || "",
       penyelenggara: data.penyelenggara || "",
       deskripsi: data.deskripsi || "",
-      ekskul_id: data.ekskul_id || "",
+      ekskul_id: data.ekskul_id || data.ekskul?.id || "",
 
       tanggal_pencapaian: data.tanggal_pencapaian
         ? new Date(data.tanggal_pencapaian)
@@ -36,8 +39,10 @@ const fetchPrestasiSiswaById = async (id) => {
       link_berita: data.link_berita || "",
 
       bukti_sertifikat_url: data.bukti_sertifikat_url || "",
+      berkas: data.berkas ?? null,
       foto_kegiatan_url: data.foto_kegiatan_url || "",
 
+      anggota: Array.isArray(data.anggota) ? data.anggota : [],
       siswa_ids: (data.anggota || []).map((a) => a.siswa_id),
     };
   } catch (error) {
@@ -118,11 +123,6 @@ const PrestasiSiswaEdit = () => {
       return response;
     },
     onSuccess: (response) => {
-      const updated = response.data.data;
-      setPrestasiData((prev) => ({
-        ...prev,
-        ...updated,
-      }));
       setSuccess(response.data.msg || "Prestasi siswa berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
       queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
@@ -159,6 +159,12 @@ const PrestasiSiswaEdit = () => {
     }));
   };
 
+  const berkasSertifikat = data?.berkas ?? null;
+  const anggotaAwal = useMemo(
+    () => (Array.isArray(data?.anggota) ? data.anggota : []),
+    [data]
+  );
+
   const handleFileChange = (fieldName, file) => {
     if (!file) {
       setFilesState((prev) => ({
@@ -168,34 +174,27 @@ const PrestasiSiswaEdit = () => {
       return;
     }
 
-    if (fieldName === "bukti_sertifikat") {
-      if (file.type !== "application/pdf") {
-        setError("Bukti sertifikat wajib berupa file PDF.");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
-      if (file.size > MAX_PDF_SIZE) {
-        setError("Ukuran file bukti sertifikat maksimal 1MB.");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
+    const hasilTunggal =
+      fieldName === "bukti_sertifikat"
+        ? validasiBerkasSertifikatPrestasi(file)
+        : validasiBerkasFotoPrestasi(file);
+    if (!hasilTunggal.valid) {
+      setError(hasilTunggal.pesan);
+      setFilesState((prev) => ({ ...prev, [fieldName]: null }));
+      setTimeout(() => setError(""), 3000);
+      return;
     }
 
-    if (fieldName === "foto_kegiatan") {
-      if (!file.type.startsWith("image/")) {
-        setError("Foto kegiatan wajib berupa file gambar (PNG/JPG/WEBP).");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
-      if (file.size > MAX_IMG_SIZE) {
-        setError("Ukuran foto kegiatan maksimal 2MB.");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
+    const calonBerkas = {
+      buktiSertifikat: fieldName === "bukti_sertifikat" ? file : filesState.bukti_sertifikat,
+      fotoKegiatan: fieldName === "foto_kegiatan" ? file : filesState.foto_kegiatan,
+    };
+    const hasilGabungan = validasiBerkasPrestasiGabungan(calonBerkas);
+    if (!hasilGabungan.valid) {
+      setError(hasilGabungan.pesan);
+      setFilesState((prev) => ({ ...prev, [fieldName]: null }));
+      setTimeout(() => setError(""), 3000);
+      return;
     }
 
     setFilesState((prev) => ({
@@ -222,33 +221,24 @@ const PrestasiSiswaEdit = () => {
       return;
     }
 
-    const tanggalStr = prestasiData.tanggal_pencapaian
-      ? new Date(prestasiData.tanggal_pencapaian).toISOString().split("T")[0]
-      : "";
-
-    const formData = new FormData();
-    formData.append("nama_prestasi", (prestasiData.nama_prestasi || "").trim());
-    formData.append("jenis_peserta", prestasiData.jenis_peserta);
-    formData.append("kategori_sifat", prestasiData.kategori_sifat);
-    formData.append("kategori_bidang", prestasiData.kategori_bidang);
-    formData.append("tingkat", prestasiData.tingkat);
-    formData.append("peringkat", prestasiData.peringkat);
-    formData.append("penyelenggara", (prestasiData.penyelenggara || "").trim());
-    formData.append("deskripsi", (prestasiData.deskripsi || "").trim());
-    formData.append("ekskul_id", prestasiData.ekskul_id || "");
-    formData.append("tanggal_pencapaian", tanggalStr);
-    formData.append("lokasi", prestasiData.lokasi || "");
-    formData.append("link_berita", prestasiData.link_berita || "");
-
-    // PENTING: multipart -> kirim siswa_ids sebagai JSON string
-    formData.append("siswa_ids", JSON.stringify(siswaIds));
-
-    if (filesState.bukti_sertifikat) {
-      formData.append("bukti_sertifikat", filesState.bukti_sertifikat);
+    const validasiGabungan = validasiBerkasPrestasiGabungan({
+      buktiSertifikat: filesState.bukti_sertifikat,
+      fotoKegiatan: filesState.foto_kegiatan,
+    });
+    if (!validasiGabungan.valid) {
+      setError(validasiGabungan.pesan);
+      setTimeout(() => setError(""), 3000);
+      return;
     }
-    if (filesState.foto_kegiatan) {
-      formData.append("foto_kegiatan", filesState.foto_kegiatan);
-    }
+
+    const formData = bangunFormDataPrestasiSiswa({
+      data: prestasiData,
+      siswaIds,
+      anggotaAwal,
+      buktiSertifikat: filesState.bukti_sertifikat,
+      fotoKegiatan: filesState.foto_kegiatan,
+      adalahEdit: true,
+    });
 
     mutation.mutate(formData);
   };
@@ -269,6 +259,9 @@ const PrestasiSiswaEdit = () => {
         />
         <PrestasiSiswaEditForm
           prestasiData={prestasiData || {}}
+          berkasSertifikat={berkasSertifikat}
+          anggotaAwal={anggotaAwal}
+          siapMuatDropdown={!isFetching}
           handleChange={handleChange}
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}

@@ -11,7 +11,7 @@ import {
   IconTrophy,
   IconBuilding,
 } from "@tabler/icons-react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { DatePicker } from "@mui/x-date-pickers";
@@ -21,7 +21,17 @@ import CustomTextField from "src/components/forms/theme-elements/CustomTextField
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
+import useObjectUrl from "src/hooks/useObjectUrl";
 import axiosInstance from "src/utils/axiosInstance";
+import {
+  ACCEPT_FOTO_PRESTASI,
+  ACCEPT_SERTIFIKAT_PRESTASI,
+  bangunFormDataPrestasiMadrasah,
+  bisaPratinjauGambarLokal,
+  validasiBerkasFotoPrestasi,
+  validasiBerkasPrestasiGabungan,
+  validasiBerkasSertifikatPrestasi,
+} from "../../prestasi-siswa/prestasiHelper";
 
 const enumKategoriSifat = [
   { label: "Akademik", value: "AKADEMIK" },
@@ -59,11 +69,9 @@ const enumPeringkat = [
   { label: "Finalis", value: "FINALIS" },
 ];
 
-const MAX_PDF_SIZE = 1 * 1024 * 1024;  
-const MAX_IMG_SIZE = 2 * 1024 * 1024;  
-
 const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
 
   const [formState, setFormState] = useState({
@@ -80,6 +88,11 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
     buktiSertifikatFile: null, 
     fotoKegiatanFile: null,   
   });
+
+  const fotoLokalPratinjau = bisaPratinjauGambarLokal(formState.fotoKegiatanFile)
+    ? formState.fotoKegiatanFile
+    : null;
+  const fotoPreviewUrl = useObjectUrl(fotoLokalPratinjau);
 
   const mutation = useMutation({
     mutationKey: ["tambahPrestasiMadrasah"],
@@ -99,6 +112,8 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
     onSuccess: (data) => {
       setSuccess(data.msg || "Prestasi madrasah berhasil ditambahkan");
       setError("");
+      queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah"] });
+      queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
       setTimeout(
         () => navigate("/dashboard/admin-sekolah/prestasi-institusi"),
         3000
@@ -153,15 +168,20 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       return;
     }
 
-    if (file.type !== "application/pdf") {
-      setError("Bukti sertifikat wajib berupa file PDF");
+    const hasilTunggal = validasiBerkasSertifikatPrestasi(file);
+    if (!hasilTunggal.valid) {
+      setError(hasilTunggal.pesan);
       setFormState((prev) => ({ ...prev, buktiSertifikatFile: null }));
       setTimeout(() => setError(""), 3000);
       return;
     }
 
-    if (file.size > MAX_PDF_SIZE) {
-      setError("Ukuran file sertifikat maksimal 1MB");
+    const hasilGabungan = validasiBerkasPrestasiGabungan({
+      buktiSertifikat: file,
+      fotoKegiatan: formState.fotoKegiatanFile,
+    });
+    if (!hasilGabungan.valid) {
+      setError(hasilGabungan.pesan);
       setFormState((prev) => ({ ...prev, buktiSertifikatFile: null }));
       setTimeout(() => setError(""), 3000);
       return;
@@ -181,15 +201,20 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
-      setError("Foto kegiatan wajib berupa file gambar (PNG/JPG/WEBP)");
+    const hasilTunggal = validasiBerkasFotoPrestasi(file);
+    if (!hasilTunggal.valid) {
+      setError(hasilTunggal.pesan);
       setFormState((prev) => ({ ...prev, fotoKegiatanFile: null }));
       setTimeout(() => setError(""), 3000);
       return;
     }
 
-    if (file.size > MAX_IMG_SIZE) {
-      setError("Ukuran foto kegiatan maksimal 2MB");
+    const hasilGabungan = validasiBerkasPrestasiGabungan({
+      buktiSertifikat: formState.buktiSertifikatFile,
+      fotoKegiatan: file,
+    });
+    if (!hasilGabungan.valid) {
+      setError(hasilGabungan.pesan);
       setFormState((prev) => ({ ...prev, fotoKegiatanFile: null }));
       setTimeout(() => setError(""), 3000);
       return;
@@ -212,9 +237,6 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       peringkat,
       penyelenggara,
       tanggal_pencapaian,
-      lokasi,
-      link_berita,
-      deskripsi,
       buktiSertifikatFile,
       fotoKegiatanFile,
     } = formState;
@@ -233,30 +255,21 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       return;
     }
 
-    // Convert Date → 'YYYY-MM-DD'
-    const tanggalStr = new Date(tanggal_pencapaian)
-      .toISOString()
-      .split("T")[0];
-
-    const formData = new FormData();
-    formData.append("nama_prestasi", nama_prestasi);
-    formData.append("kategori_sifat", kategori_sifat);
-    formData.append("kategori_bidang", kategori_bidang);
-    formData.append("tingkat", tingkat);
-    formData.append("peringkat", peringkat);
-    formData.append("penyelenggara", penyelenggara);
-    formData.append("tanggal_pencapaian", tanggalStr);
-    formData.append("lokasi", lokasi || "");
-    formData.append("link_berita", link_berita || "");
-    formData.append("deskripsi", deskripsi || "");
-
-    if (buktiSertifikatFile) {
-      formData.append("bukti_sertifikat", buktiSertifikatFile);
+    const hasilBerkas = validasiBerkasPrestasiGabungan({
+      buktiSertifikat: buktiSertifikatFile,
+      fotoKegiatan: fotoKegiatanFile,
+    });
+    if (!hasilBerkas.valid) {
+      setError(hasilBerkas.pesan);
+      setSuccess("");
+      return;
     }
 
-    if (fotoKegiatanFile) {
-      formData.append("foto_kegiatan", fotoKegiatanFile);
-    }
+    const formData = bangunFormDataPrestasiMadrasah({
+      data: formState,
+      buktiSertifikat: buktiSertifikatFile,
+      fotoKegiatan: fotoKegiatanFile,
+    });
 
     mutation.mutate(formData);
   };
@@ -457,7 +470,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="bukti_sertifikat" sx={{ mt: 1.85 }}>
-            Bukti Sertifikat (PDF)
+            Bukti Sertifikat (PDF atau Gambar)
           </CustomFormLabel>
           <Box
             display="flex"
@@ -475,12 +488,12 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
               id="bukti_sertifikat"
               name="bukti_sertifikat"
               type="file"
-              inputProps={{ accept: "application/pdf" }}
+              inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
               onChange={handleBuktiSertifikatChange}
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>
-              Hanya file PDF, maksimal 1MB.
+              Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB). Total maks 30 MiB.
             </Typography>
           </Box>
         </Grid>
@@ -498,38 +511,44 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
             mb={1}
           >
             {formState.fotoKegiatanFile && (
-              <Box
-                sx={{
-                  border: "1px solid #E0E0E0",
-                  borderRadius: 2,
-                  p: 1,
-                  backgroundColor: "#FAFAFA",
-                  maxWidth: 160,
-                  maxHeight: 160,
-                  overflow: "hidden",
-                }}
-              >
-                <img
-                  src={URL.createObjectURL(formState.fotoKegiatanFile)}
-                  alt="Preview Foto Kegiatan"
-                  style={{
-                    width: "100%",
-                    height: "auto",
-                    objectFit: "contain",
+              fotoPreviewUrl ? (
+                <Box
+                  sx={{
+                    border: "1px solid #E0E0E0",
+                    borderRadius: 2,
+                    p: 1,
+                    backgroundColor: "#FAFAFA",
+                    maxWidth: 160,
+                    maxHeight: 160,
+                    overflow: "hidden",
                   }}
-                />
-              </Box>
+                >
+                  <img
+                    src={fotoPreviewUrl}
+                    alt="Preview Foto Kegiatan"
+                    style={{
+                      width: "100%",
+                      height: "auto",
+                      objectFit: "contain",
+                    }}
+                  />
+                </Box>
+              ) : (
+                <Typography variant="body2">
+                  File terpilih: {formState.fotoKegiatanFile.name}
+                </Typography>
+              )
             )}
             <CustomOutlinedInput
               id="foto_kegiatan"
               name="foto_kegiatan"
               type="file"
-              inputProps={{ accept: "image/*" }}
+              inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
               onChange={handleFotoKegiatanChange}
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>
-              Format gambar (PNG/JPG/WEBP), maksimal 2MB.
+              Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB. Total maks 30 MiB.
             </Typography>
           </Box>
         </Grid>

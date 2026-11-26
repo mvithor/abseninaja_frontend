@@ -1,5 +1,5 @@
 import PropTypes from "prop-types";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Grid from "@mui/material/Grid";
 import {
   Box,
@@ -18,9 +18,19 @@ import CustomTextField from "src/components/forms/theme-elements/CustomTextField
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import TombolBerkas from "src/components/berkas/TombolBerkas";
+import useObjectUrl from "src/hooks/useObjectUrl";
+import { pilihSumberBerkas } from "src/utils/berkas";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { DatePicker } from "@mui/x-date-pickers";
+import {
+  ACCEPT_FOTO_PRESTASI,
+  ACCEPT_SERTIFIKAT_PRESTASI,
+  bisaPratinjauGambarLokal,
+  gabungkanOpsiSiswa,
+  susunParameterSertakan,
+} from "../prestasiHelper";
 
 const jenisPesertaOptions = [
   { value: "INDIVIDU", label: "Individu" },
@@ -65,6 +75,9 @@ const peringkatOptions = [
 
 const PrestasiSiswaEditForm = ({
   prestasiData,
+  berkasSertifikat = null,
+  anggotaAwal = [],
+  siapMuatDropdown = true,
   handleChange,
   handleSubmit,
   handleCancel,
@@ -73,17 +86,31 @@ const PrestasiSiswaEditForm = ({
   filesState,
   isLoading
 }) => {
+  const sertakanCsv = useMemo(() => {
+    const idAwal = (anggotaAwal || []).map((a) => a?.siswa_id);
+    const idTerpilih = prestasiData?.siswa_ids || [];
+    return susunParameterSertakan([...idAwal, ...idTerpilih]);
+  }, [anggotaAwal, prestasiData?.siswa_ids]);
+
   const {
-    data: siswaOptions = [],
+    data: siswaOptionsRaw = [],
     isLoading: isSiswaLoading,
     isError: isSiswaError
   } = useQuery({
-    queryKey: ["siswaOptions"],
+    queryKey: ["siswaOptions", sertakanCsv],
+    enabled: siapMuatDropdown,
     queryFn: async () => {
-      const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/siswa");
+      const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/siswa", {
+        ...(sertakanCsv ? { params: { sertakan: sertakanCsv } } : {}),
+      });
       return res.data.data;
     }
   });
+
+  const siswaOptions = useMemo(
+    () => gabungkanOpsiSiswa(siswaOptionsRaw, anggotaAwal),
+    [siswaOptionsRaw, anggotaAwal]
+  );
 
   const {
     data: ekskulOptions = [],
@@ -98,6 +125,18 @@ const PrestasiSiswaEditForm = ({
   });
 
   const [selectedSiswa, setSelectedSiswa] = useState([]);
+
+  const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
+  const sumberSertifikat = pilihSumberBerkas(berkasAktif, prestasiData?.bukti_sertifikat_url);
+  const labelTombolSertifikat =
+    sumberSertifikat?.jenis === "berkas" && !sumberSertifikat.bisaPratinjau
+      ? "Unduh Sertifikat"
+      : "Lihat Sertifikat";
+
+  const fotoLokalPratinjau = bisaPratinjauGambarLokal(filesState.foto_kegiatan)
+    ? filesState.foto_kegiatan
+    : null;
+  const fotoLokalUrl = useObjectUrl(fotoLokalPratinjau);
 
   useEffect(() => {
     if (!siswaOptions.length || !prestasiData?.siswa_ids) return;
@@ -398,11 +437,12 @@ const PrestasiSiswaEditForm = ({
               multiple
               id="siswa_ids"
               options={siswaOptions}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
               getOptionLabel={(option) =>
                 option?.User?.name
                   ? `${option.User.name}${
                       option?.Kelas?.nama_kelas ? ` — ${option.Kelas.nama_kelas}` : ""
-                    }`
+                    }${option?.tidak_lagi_di_kelas ? " (tidak lagi di kelas)" : ""}`
                   : "-"
               }
               loading={isSiswaLoading}
@@ -420,6 +460,7 @@ const PrestasiSiswaEditForm = ({
                 <li {...props} key={option.id}>
                   {option?.User?.name || "-"}
                   {option?.Kelas?.nama_kelas ? ` — ${option.Kelas.nama_kelas}` : ""}
+                  {option?.tidak_lagi_di_kelas ? " (tidak lagi di kelas)" : ""}
                 </li>
               )}
               renderInput={(params) => (
@@ -446,23 +487,20 @@ const PrestasiSiswaEditForm = ({
             </Typography>
           </Grid>
 
-          {/* BUKTI SERTIFIKAT (PDF) */}
+          {/* BUKTI SERTIFIKAT (PDF ATAU GAMBAR) */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="bukti_sertifikat" sx={{ mt: 1.85 }}>
-              Bukti Sertifikat (PDF)
+              Bukti Sertifikat (PDF atau Gambar)
             </CustomFormLabel>
             <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1}>
-              {prestasiData.bukti_sertifikat_url && (
-                <Typography variant="body2">
-                  File saat ini:{" "}
-                  <a
-                    href={prestasiData.bukti_sertifikat_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Lihat Sertifikat
-                  </a>
-                </Typography>
+              {sumberSertifikat && (
+                <TombolBerkas
+                  berkas={berkasAktif}
+                  urlLama={prestasiData.bukti_sertifikat_url}
+                  label={labelTombolSertifikat}
+                  judulDialog="Bukti Sertifikat Prestasi Siswa"
+                  tampilkanUkuran
+                />
               )}
               {filesState.bukti_sertifikat && (
                 <Typography variant="body2">
@@ -473,7 +511,7 @@ const PrestasiSiswaEditForm = ({
                 id="bukti_sertifikat"
                 name="bukti_sertifikat"
                 type="file"
-                inputProps={{ accept: "application/pdf" }}
+                inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
                   handleFileChange("bukti_sertifikat", file);
@@ -481,7 +519,7 @@ const PrestasiSiswaEditForm = ({
                 fullWidth
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
-                Hanya file PDF, maksimal 1MB.
+                Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB). Total maks 30 MiB.
               </Typography>
             </Box>
           </Grid>
@@ -516,33 +554,39 @@ const PrestasiSiswaEditForm = ({
                 </Box>
               )}
               {filesState.foto_kegiatan && (
-                <Box
-                  sx={{
-                    border: "1px solid #E0E0E0",
-                    borderRadius: 2,
-                    p: 1,
-                    backgroundColor: "#FAFAFA",
-                    maxWidth: 160,
-                    maxHeight: 160,
-                    overflow: "hidden",
-                  }}
-                >
-                  <img
-                    src={URL.createObjectURL(filesState.foto_kegiatan)}
-                    alt="Preview Foto Kegiatan"
-                    style={{
-                      width: "100%",
-                      height: "auto",
-                      objectFit: "contain",
+                fotoLokalUrl ? (
+                  <Box
+                    sx={{
+                      border: "1px solid #E0E0E0",
+                      borderRadius: 2,
+                      p: 1,
+                      backgroundColor: "#FAFAFA",
+                      maxWidth: 160,
+                      maxHeight: 160,
+                      overflow: "hidden",
                     }}
-                  />
-                </Box>
+                  >
+                    <img
+                      src={fotoLokalUrl}
+                      alt="Preview Foto Kegiatan"
+                      style={{
+                        width: "100%",
+                        height: "auto",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </Box>
+                ) : (
+                  <Typography variant="body2">
+                    File baru: {filesState.foto_kegiatan.name}
+                  </Typography>
+                )
               )}
               <CustomOutlinedInput
                 id="foto_kegiatan"
                 name="foto_kegiatan"
                 type="file"
-                inputProps={{ accept: "image/*" }}
+                inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
                   handleFileChange("foto_kegiatan", file);
@@ -550,7 +594,7 @@ const PrestasiSiswaEditForm = ({
                 fullWidth
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
-                Format gambar (PNG/JPG/WEBP), maksimal 2MB.
+                Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB. Total maks 30 MiB.
               </Typography>
             </Box>
           </Grid>
@@ -569,6 +613,9 @@ const PrestasiSiswaEditForm = ({
 
 PrestasiSiswaEditForm.propTypes = {
   prestasiData: PropTypes.object.isRequired,
+  berkasSertifikat: PropTypes.object,
+  anggotaAwal: PropTypes.array,
+  siapMuatDropdown: PropTypes.bool,
   handleChange: PropTypes.func.isRequired,
   handleSubmit: PropTypes.func.isRequired,
   handleCancel: PropTypes.func.isRequired,
