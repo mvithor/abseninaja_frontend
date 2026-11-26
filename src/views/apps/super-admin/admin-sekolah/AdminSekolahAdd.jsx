@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import Alerts from "src/components/alerts/Alerts";
+import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import AdminSekolahForm from "src/apps/super-admin/admin-sekolah/Add/AdminSekolahForm";
@@ -37,7 +37,26 @@ const AdminSekolahAdd = () => {
             title={namaSekolah ? `Tambah Admin Sekolah: ${namaSekolah}` : "Tambah Admin Sekolah"}
             description="Tambah Admin Sekolah"
         >
-            <Alerts error={pesanGalat} success={success} />
+            {pesanGalat && (
+                <AlertOtomatis
+                    severity="error"
+                    durasi={0}
+                    tombolTutup={Boolean(error)}
+                    onTutup={() => setError("")}
+                    sx={{ mb: 2 }}
+                >
+                    {pesanGalat}
+                </AlertOtomatis>
+            )}
+            {success && (
+                <AlertOtomatis
+                    severity="success"
+                    onTutup={() => setSuccess("")}
+                    sx={{ mb: 2 }}
+                >
+                    {success}
+                </AlertOtomatis>
+            )}
             <ParentCard title={namaSekolah ? `Form Tambah Admin Sekolah: ${namaSekolah}` : "Form Tambah Admin Sekolah"}>
                 <AdminSekolahForm 
                     setSuccess={setSuccess} 
