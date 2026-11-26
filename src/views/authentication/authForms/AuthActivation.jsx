@@ -16,6 +16,8 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useQuery, useMutation } from '@tanstack/react-query';
 
+const PESAN_SUKSES_AKTIVASI = 'Akun sudah aktif. Silakan masuk lewat aplikasi atau web sesuai peran.';
+
 const fetchActivationForm = async (token) => {
   const response = await axiosInstance.get(`/api/v1/aktivasi/${token}`);
   return response.data;
@@ -43,10 +45,9 @@ const AuthActivation = ({ title, subtext }) => {
       const response = await axiosInstance.post('/api/v1/aktivasi', payload);
       return response.data;
     },
-    onSuccess: (resData) => {
-      setSuccess(resData.msg || 'Akun berhasil diaktivasi. Mengarahkan ke halaman login...');
+    onSuccess: () => {
+      setSuccess(PESAN_SUKSES_AKTIVASI);
       setError('');
-      setTimeout(() => navigate('/login'), 2500);
     },
     onError: (err) => {
       const msg = err.response?.data?.msg || 'Terjadi kesalahan saat aktivasi akun';
@@ -88,21 +89,20 @@ const AuthActivation = ({ title, subtext }) => {
     );
   }
 
-  if (data?.is_activated) {
+  if (data?.is_activated || mutation.isSuccess) {
     return (
       <>
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
-        <Typography variant="body1">
-          Akun ini sudah aktif. Silakan{' '}
-          <Typography
-            component="span"
-            color="primary.main"
-            sx={{ cursor: 'pointer', fontWeight: 600 }}
-            onClick={() => navigate('/login')}
-          >
-            login di sini
-          </Typography>.
+        <Alerts error={error} success={success} />
+        <Typography variant="body1" mb={2}>
+          {PESAN_SUKSES_AKTIVASI}
         </Typography>
+        <Button
+          variant="outlined"
+          onClick={() => navigate('/login')}
+        >
+          Masuk ke web
+        </Button>
       </>
     );
   }

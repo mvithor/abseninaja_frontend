@@ -3,16 +3,13 @@ import { store } from '../store/Store';
 import { clearUser } from '../store/apps/user/userSlice';
 import isTokenExpired from './isTokenExpired';
 import { adalahGalat401Bisnis } from './galatSesi';
+import { isPublicAuthRequest } from './endpointPublik';
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   timeout: 60000,
   withCredentials: true,
 });
-
-// ganti-sandi-awal dipanggil sebelum ada sesi (kewenangannya tiket sekali pakai), jadi tanpa token dan tanpa pengalihan.
-const PUBLIC_AUTH_ENDPOINTS = ['/api/v1/login', '/api/v1/auth/ganti-sandi-awal'];
-const isPublicAuthRequest = (url) => PUBLIC_AUTH_ENDPOINTS.some((path) => url?.includes(path));
 
 // Logout butuh token, tapi 401-nya tidak boleh memicu pengalihan sendiri:
 // useLogout sudah membersihkan sesi lokal dan berpindah ke /login.

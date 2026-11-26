@@ -384,6 +384,7 @@ const Router = [
           { path: '/privacy-policy', element: <PrivacyPolicy/> },
           { path: '/forbidden', element: <Forbidden /> },
           { path: '/aktivasi/:token', element: <Activation /> },
+          { path: '/auth/aktivasi/:token', element: <Activation /> },
           { path: '*', element: <Navigate to="/404" /> },
         ],
     },
