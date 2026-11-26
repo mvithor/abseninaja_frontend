@@ -16,9 +16,11 @@ import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import PanelPenolakanHapus from "src/components/hapus/PanelPenolakanHapus";
 import StatusKehadiranTable from "src/apps/admin-sekolah/status-kehadiran/List/StatusKehadiranTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchStatusKehadiran = async () => {
     try {
@@ -38,6 +40,7 @@ const StatusKehadiranList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [penolakanHapus, setPenolakanHapus] = useState(null);
     const [deleteStatusKehadiran, setDeleteStatusKehadiran] = useState(null);
     const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
     const navigate = useNavigate();
@@ -55,21 +58,30 @@ const StatusKehadiranList = () => {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['statusKehadiran'] });
-            setSuccess(data.msg || "Status kehadiran berhasil dihapus");
+            const hasil = bacaHasilHapus(data, { pesanBawaan: "Status kehadiran berhasil dihapus" });
+            setPenolakanHapus(null);
+            setError("");
+            setSuccess(hasil.pesan);
+            setConfirmDialogOpen(false);
+            setDeleteStatusKehadiran(null);
             setTimeout(() => {
               setSuccess("");
             }, 3000);
         },
-        onError: (error) => {
-            const errorDetails = error.response?.data?.errors || []; 
-            const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus status kehadiran';
-            if (errorDetails.length > 0) {
-                setError(errorDetails.join(', '));
-            } else {
-                setError(errorMsg);
-            }
+        onError: (err) => {
+            const errorDetails = err?.response?.data?.errors || [];
+            const pesanBawaan = errorDetails.length > 0
+                ? errorDetails.join(', ')
+                : 'Terjadi kesalahan saat menghapus status kehadiran';
+            const penolakan = bacaPenolakanHapus(err, { pesanBawaan });
+            setPenolakanHapus(penolakan);
+            setError('');
             setSuccess('');
-            setTimeout(() => setError(''), 3000); 
+            setConfirmDialogOpen(false);
+            setDeleteStatusKehadiran(null);
+            if (penolakan?.hasilTidakPasti) {
+                queryClient.invalidateQueries({ queryKey: ['statusKehadiran'] });
+            }
         }
     });
 
@@ -101,14 +113,13 @@ const StatusKehadiranList = () => {
         navigate(`/dashboard/admin-sekolah/status-kehadiran/edit/${id}`)
     }
 
-    const handleDelete = async () => {
+    const handleDelete = () => {
         if (!deleteStatusKehadiran) {
           setError("Status kehadiran tidak ditemukan");
         return;
         }
+        setPenolakanHapus(null);
         deleteMutation.mutate(deleteStatusKehadiran);
-        setConfirmDialogOpen(false);
-        setDeleteStatusKehadiran(null);
     };
     
     const handleOpenConfirmDialog = (id) => {
@@ -117,6 +128,7 @@ const StatusKehadiranList = () => {
     };
     
     const handleCloseConfirmDialog = () => {
+        if (deleteMutation.isPending) return;
         setConfirmDialogOpen(false);
         setDeleteStatusKehadiran(null);
     };
@@ -130,6 +142,11 @@ const StatusKehadiranList = () => {
         <PageContainer title="Status Kehadiran" description="Status Kehadiran">
             <ParentCard title="Status Kehadiran">
                 <Alerts error={error} success={success}/>
+                <PanelPenolakanHapus
+                    penolakan={penolakanHapus}
+                    onTutup={() => setPenolakanHapus(null)}
+                    sx={{ mb: 2 }}
+                />
                 <Box
                     sx={{
                         display: 'flex',
@@ -170,12 +187,13 @@ const StatusKehadiranList = () => {
             <Dialog
                 open={confirmDialogOpen}
                 onClose={handleCloseConfirmDialog}
+                disableEscapeKeyDown={deleteMutation.isPending}
                 maxWidth="sm"
                 fullWidth
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus status kehadiran ?
+                    Hapus status kehadiran ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -184,6 +202,7 @@ const StatusKehadiranList = () => {
                     variant="outlined"
                     color="secondary"
                     onClick={handleCloseConfirmDialog}
+                    disabled={deleteMutation.isPending}
                 >
                     Batal
                 </Button>

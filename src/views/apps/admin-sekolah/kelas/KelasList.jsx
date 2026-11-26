@@ -16,9 +16,11 @@ import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import PanelPenolakanHapus from "src/components/hapus/PanelPenolakanHapus";
 import KelasTable from "src/apps/admin-sekolah/kelas/List/KelasTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchKelas = async () => {
     try {
@@ -38,6 +40,7 @@ const KelasList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [penolakanHapus, setPenolakanHapus] = useState(null);
     const [deleteKelas, setDeleteKelas] = useState(null);
     const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
     const [kelulusanTarget, setKelulusanTarget] = useState(null); // { id, nama_kelas }
@@ -70,25 +73,34 @@ const KelasList = () => {
       const deleteMutation = useMutation({
         mutationFn: async (id) => {
             const response = await axiosInstance.delete(`/api/v1/admin-sekolah/kelas/${id}`);
-            return response.data
+            return response.data;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['kelas'] });
-            setSuccess(data.msg || "Kelas berhasil dihapus");
+            const hasil = bacaHasilHapus(data, { pesanBawaan: "Kelas berhasil dihapus" });
+            setPenolakanHapus(null);
+            setError("");
+            setSuccess(hasil.pesan);
+            setConfirmDialogOpen(false);
+            setDeleteKelas(null);
             setTimeout(() => {
               setSuccess("");
             }, 3000);
         },
-        onError: (error) => {
-            const errorDetails = error.response?.data?.errors || []; 
-            const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus kelas';
-            if (errorDetails.length > 0) {
-                setError(errorDetails.join(', '));
-            } else {
-                setError(errorMsg);
-            }
+        onError: (err) => {
+            const errorDetails = err?.response?.data?.errors || [];
+            const pesanBawaan = errorDetails.length > 0
+                ? errorDetails.join(', ')
+                : 'Terjadi kesalahan saat menghapus kelas';
+            const penolakan = bacaPenolakanHapus(err, { pesanBawaan });
+            setPenolakanHapus(penolakan);
+            setError('');
             setSuccess('');
-            setTimeout(() => setError(''), 3000); 
+            setConfirmDialogOpen(false);
+            setDeleteKelas(null);
+            if (penolakan?.hasilTidakPasti) {
+                queryClient.invalidateQueries({ queryKey: ['kelas'] });
+            }
         }
     });
 
@@ -180,9 +192,8 @@ const KelasList = () => {
             setError("Kelas tidak ditemukan");
             return;
         }
+        setPenolakanHapus(null);
         deleteMutation.mutate(deleteKelas);
-        setConfirmDialogOpen(false);
-        setDeleteKelas(null);
     };
 
     const handleOpenConfirmDialog = (id) => {
@@ -191,6 +202,7 @@ const KelasList = () => {
     };
     
     const handleCloseConfirmDialog = () => {
+        if (deleteMutation.isPending) return;
         setConfirmDialogOpen(false);
         setDeleteKelas(null);
     };
@@ -204,6 +216,11 @@ const KelasList = () => {
         <PageContainer title="Kelas" description="Data Kelas">
             <ParentCard title="Kelas">
                 <Alerts error={error} success={success}/>
+                <PanelPenolakanHapus
+                    penolakan={penolakanHapus}
+                    onTutup={() => setPenolakanHapus(null)}
+                    sx={{ mb: 2 }}
+                />
                 <Box
                     sx={{
                         display: 'flex',
@@ -277,12 +294,13 @@ const KelasList = () => {
             <Dialog
                 open={confirmDialogOpen}
                 onClose={handleCloseConfirmDialog}
+                disableEscapeKeyDown={deleteMutation.isPending}
                 maxWidth="sm"
                 fullWidth
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus kelas ?
+                    Hapus kelas ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -291,6 +309,7 @@ const KelasList = () => {
                     variant="outlined"
                     color="secondary"
                     onClick={handleCloseConfirmDialog}
+                    disabled={deleteMutation.isPending}
                 >
                     Batal
                 </Button>
