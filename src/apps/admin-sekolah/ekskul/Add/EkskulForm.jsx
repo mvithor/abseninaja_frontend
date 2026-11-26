@@ -1,23 +1,40 @@
 import Grid from "@mui/material/Grid";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
+  Button,
   InputAdornment,
   Autocomplete,
+  Typography,
 } from "@mui/material";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
+import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
+import useObjectUrl from "src/hooks/useObjectUrl";
 import { IconBuilding } from "@tabler/icons-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kirimUnggah } from "src/utils/unggah";
+import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
+import { ACCEPT_FOTO_PRESTASI, bisaPratinjauGambarLokal } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
 
 const TambahEkskulForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
+  const terpasangRef = useRef(true);
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
 
   const [formState, setFormState] = useState({
     logo_file: null,
@@ -26,6 +43,15 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     pembinaTerpilih: [],
   });
 
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
+
+  const logoPratinjau = bisaPratinjauGambarLokal(formState.logo_file) ? formState.logo_file : null;
+  const logoPreviewUrl = useObjectUrl(logoPratinjau);
 
   const { data: pegawaiOptions = [], isError: pegawaiError } = useQuery({
     queryKey: ["dropdownGuru"],
@@ -38,37 +64,35 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
   const mutation = useMutation({
     mutationKey: ["tambahEkskul"],
     mutationFn: async (formData) => {
-      setLoading(true);
-      const response = await axiosInstance.post("/api/v1/admin-sekolah/ekskul", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
+      const response = await kirimUnggah({
+        metode: "post",
+        url: "/api/v1/admin-sekolah/ekskul",
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
         },
       });
       return response.data;
     },
     onSuccess: (data) => {
+      invalidasiDaftarUnggah(queryClient, "ekskul");
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       setSuccess(data.msg);
       setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/ekskul"), 3000);
+      setTimeout(() => {
+        if (terpasangRef.current) navigate("/dashboard/admin-sekolah/ekskul");
+      }, 3000);
     },
     onError: (error) => {
-      const errorDetails = error.response?.data?.errors || [];
-      const errorMsg =
-        error.response?.data?.msg ||
-        "Terjadi kesalahan saat menambahkan ekskul";
-      if (errorDetails.length > 0) {
-        setError(errorDetails.join(", "));
-      } else {
-        setError(errorMsg);
-      }
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(error);
+      if (info.dibatalkan) return;
+      setGalatUnggah(info);
+      setError("");
       setSuccess("");
-    },
-    onSettled: () => {
-      setTimeout(() => {
-        setLoading(false);
-        setError("");
-        setSuccess("");
-      }, 3000);
     },
   });
 
@@ -82,30 +106,62 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
 
   const handleFileChange = (event) => {
     const file = event.target.files[0];
-    if (file && file.size > 1 * 1024 * 1024) {
-      setError("Ukuran file maksimal 1MB");
-      setTimeout(() => setError(""), 3000);
+    if (!file) {
       setFormState((prev) => ({ ...prev, logo_file: null }));
       return;
     }
-  
+    const hasil = validasiBerkasLogoEkskul(file);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
+      setFormState((prev) => ({ ...prev, logo_file: null }));
+      return;
+    }
+    setError("");
+    setGalatUnggah(null);
     setFormState((prev) => ({
       ...prev,
       logo_file: file,
     }));
   };
-  
-  const handleSubmit = (event) => {
-    event.preventDefault();
 
+  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: terkunciHasilTidakPasti,
+  });
+
+  const kirimFormulir = () => {
+    if (tombolSimpanTerkunci) return;
+    if (formState.logo_file) {
+      const hasil = validasiBerkasLogoEkskul(formState.logo_file);
+      if (!hasil.valid) {
+        setError(hasil.pesan);
+        return;
+      }
+    }
+    setError("");
+    setGalatUnggah(null);
+    setStatusUnggah(null);
     const formData = new FormData();
     formData.append("nama_ekskul", formState.nama_ekskul);
-    formData.append("logo", formState.logo_file);
+    if (formState.logo_file) {
+      formData.append("logo", formState.logo_file);
+    }
     formData.append("deskripsi", formState.deskripsi);
     formState.pembinaTerpilih.forEach((p) => {
       formData.append("pembina_ids[]", p.id);
     });
     mutation.mutate(formData);
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    kirimFormulir();
   };
 
   const handleCancel = () => {
@@ -207,37 +263,66 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             mb={1}
         >
             {formState.logo_file && (
-            <Box
-                sx={{
-                border: '1px solid #E0E0E0',
-                borderRadius: 2,
-                p: 1,
-                backgroundColor: '#FAFAFA',
-                maxWidth: 140,
-                maxHeight: 140,
-                overflow: 'hidden'
-                }}
-            >
-                <img
-                src={URL.createObjectURL(formState.logo_file)}
-                alt="Preview Logo"
-                style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
-                />
-            </Box>
+              logoPreviewUrl ? (
+                <Box
+                  sx={{
+                    border: '1px solid #E0E0E0',
+                    borderRadius: 2,
+                    p: 1,
+                    backgroundColor: '#FAFAFA',
+                    maxWidth: 140,
+                    maxHeight: 140,
+                    overflow: 'hidden'
+                  }}
+                >
+                  <img
+                    src={logoPreviewUrl}
+                    alt="Preview Logo"
+                    style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
+                  />
+                </Box>
+              ) : (
+                <Typography variant="body2">
+                  File terpilih: {formState.logo_file.name}
+                </Typography>
+              )
             )}
             <CustomOutlinedInput
             id="logo_file"
             name="logo_file"
             type="file"
-            inputProps={{ accept: "image/*" }}
+            inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
             onChange={handleFileChange}
             fullWidth
             />
         </Box>
         </Grid>
       </Grid>
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.ekskul.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.ekskul.daftarAktifDiHalaman}
+        sedangMengirim={mutation.isPending}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, "ekskul");
+          navigate(KONFIG_DAFTAR_UNGGAH.ekskul.ruteDaftar);
+        }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, "ekskul", [["dropdownGuru"]])
+        }
+        onCobaLagi={kirimFormulir}
+        sx={{ mt: 2 }}
+      />
       <Box sx={{display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 2 }} >
-        <SubmitButton isLoading={loading}>Simpan</SubmitButton>
+        {terkunciHasilTidakPasti && !sedangMengirimAtauSelesai ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton isLoading={sedangMengirimAtauSelesai}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
      </Box>
     </Box>

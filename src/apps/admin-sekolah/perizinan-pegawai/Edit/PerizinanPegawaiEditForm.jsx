@@ -4,26 +4,14 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
-  Chip,
-  Link as MuiLink,
-  Tooltip,
 } from '@mui/material';
 import { IconUser, IconIdBadge2, IconMail } from '@tabler/icons-react';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
-
-// ===== Helpers Lampiran =====
-const isPdfUrl = (url = '') => /\.pdf($|\?)/i.test(url);
-const isCloudinaryImage = (url = '') =>
-  /res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(url);
-const toCloudinaryThumb = (
-  url,
-  opts = 'c_thumb,w_56,h_56,f_auto,q_auto'
-) => (isCloudinaryImage(url) ? url.replace('/upload/', `/upload/${opts}/`) : url);
+import TombolBerkas from 'src/components/berkas/TombolBerkas';
 
 const STATUS_PERIZINAN_OPTIONS = [
   { value: 'Menunggu', label: 'Menunggu' },
@@ -33,11 +21,13 @@ const STATUS_PERIZINAN_OPTIONS = [
 
 const PerizinanPegawaiEditForm = ({
   perizinanData,
+  berkas = null,
   handleChange,
   handleSubmit,
   handleCancel,
   isLoading,
 }) => {
+  const berkasLampiran = berkas ?? perizinanData?.berkas ?? null;
   if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
@@ -136,54 +126,18 @@ const PerizinanPegawaiEditForm = ({
           />
         </Grid>
 
-        {/* Lampiran (preview only) */}
+        {/* Lampiran (tombol berkas; tanpa thumbnail otomatis untuk berkas privat) */}
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="lampiran" sx={{ mt: 1.5 }}>Lampiran</CustomFormLabel>
-          {perizinanData.lampiran ? (
-            isPdfUrl(perizinanData.lampiran) ? (
-              <Tooltip title="Lihat PDF">
-                <MuiLink
-                  href={perizinanData.lampiran}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="none"
-                >
-                  <Chip
-                    icon={<PictureAsPdfIcon fontSize="small" />}
-                    label="Lihat PDF"
-                    variant="outlined"
-                    sx={{ cursor: 'pointer' }}
-                  />
-                </MuiLink>
-              </Tooltip>
-            ) : (
-              <Tooltip title="Lihat gambar">
-                <MuiLink
-                  href={perizinanData.lampiran}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="none"
-                  sx={{ display: 'inline-flex' }}
-                >
-                  <img
-                    src={toCloudinaryThumb(perizinanData.lampiran)}
-                    alt="Lampiran"
-                    style={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: 6,
-                      objectFit: 'cover',
-                      display: 'block',
-                    }}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                </MuiLink>
-              </Tooltip>
-            )
-          ) : (
-            <CustomOutlinedInput id="lampiran" value="-" readOnly fullWidth />
-          )}
+          <Box>
+            <TombolBerkas
+              berkas={berkasLampiran}
+              urlLama={perizinanData.lampiran}
+              judulDialog="Lampiran Perizinan Pegawai"
+              tampilkanUkuran
+              teksKosong={<CustomOutlinedInput id="lampiran" value="-" readOnly fullWidth />}
+            />
+          </Box>
         </Grid>
 
         {/* ======= FIELD YANG BISA DIEDIT ADMIN ======= */}

@@ -1,14 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
+import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kirimUnggah } from "src/utils/unggah";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
+import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import {
+  apakahKirimTerkunci,
+  harusInisialisasiFormEdit,
+} from "src/components/berkas/keadaanFormUnggah";
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from "src/components/berkas/muatUlangDaftar";
 import PrestasiSiswaEditForm from "src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm";
+import {
+  bangunFormDataPrestasiSiswa,
+  parseTanggalLokal,
+  validasiBerkasFotoPrestasi,
+  validasiBerkasPrestasiGabungan,
+  validasiBerkasSertifikatPrestasi,
+} from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
 
-const MAX_PDF_SIZE = 1 * 1024 * 1024;   // 1MB
-const MAX_IMG_SIZE = 2 * 1024 * 1024;   // 2MB
+const ANGGOTA_KOSONG = Object.freeze([]);
 
 const fetchPrestasiSiswaById = async (id) => {
   try {
@@ -27,17 +45,17 @@ const fetchPrestasiSiswaById = async (id) => {
       peringkat: data.peringkat || "",
       penyelenggara: data.penyelenggara || "",
       deskripsi: data.deskripsi || "",
-      ekskul_id: data.ekskul_id || "",
+      ekskul_id: data.ekskul_id || data.ekskul?.id || "",
 
-      tanggal_pencapaian: data.tanggal_pencapaian
-        ? new Date(data.tanggal_pencapaian)
-        : null,
+      tanggal_pencapaian: parseTanggalLokal(data.tanggal_pencapaian),
       lokasi: data.lokasi || "",
       link_berita: data.link_berita || "",
 
       bukti_sertifikat_url: data.bukti_sertifikat_url || "",
+      berkas: data.berkas ?? null,
       foto_kegiatan_url: data.foto_kegiatan_url || "",
 
+      anggota: Array.isArray(data.anggota) ? data.anggota : [],
       siswa_ids: (data.anggota || []).map((a) => a.siswa_id),
     };
   } catch (error) {
@@ -55,9 +73,20 @@ const PrestasiSiswaEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const terpasangRef = useRef(true);
+  const idTerinisialisasiRef = useRef(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
+
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
 
   const [prestasiData, setPrestasiData] = useState({
     id: "",
@@ -95,52 +124,50 @@ const PrestasiSiswaEdit = () => {
   });
 
   useEffect(() => {
-    if (data) {
+    if (
+      harusInisialisasiFormEdit({
+        idSaatIni: id,
+        idTerinisialisasi: idTerinisialisasiRef.current,
+        dataTersedia: Boolean(data),
+        dataId: data?.id,
+      })
+    ) {
+      idTerinisialisasiRef.current = String(id);
       setPrestasiData(data);
       setFilesState({
         bukti_sertifikat: null,
         foto_kegiatan: null,
       });
     }
-  }, [data]);
+  }, [data, id]);
 
   const mutation = useMutation({
-    mutationFn: async (formData) => {
-      const response = await axiosInstance.put(
-        `/api/v1/admin-sekolah/prestasi-siswa/${id}`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-      return response;
-    },
+    mutationFn: (formData) =>
+      kirimUnggah({
+        metode: "put",
+        url: `/api/v1/admin-sekolah/prestasi-siswa/${id}`,
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      }),
     onSuccess: (response) => {
-      const updated = response.data.data;
-      setPrestasiData((prev) => ({
-        ...prev,
-        ...updated,
-      }));
+      invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       setSuccess(response.data.msg || "Prestasi siswa berhasil diperbarui");
-      queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
-      queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
       setTimeout(() => {
-        navigate("/dashboard/admin-sekolah/prestasi-siswa");
+        if (terpasangRef.current) navigate("/dashboard/admin-sekolah/prestasi-siswa");
       }, 3000);
     },
-    onError: (error) => {
-      const errorDetails = error.response?.data?.errors || [];
-      const errorMsg =
-        error.response?.data?.msg ||
-        "Terjadi kesalahan saat memperbarui data prestasi.";
-      if (errorDetails.length > 0) {
-        setError(errorDetails.join(", "));
-      } else {
-        setError(errorMsg);
-      }
-      setTimeout(() => setError(""), 3000);
+    onError: (err) => {
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (info.dibatalkan) return;
+      setGalatUnggah(info);
+      setError("");
     }
   });
 
@@ -159,6 +186,12 @@ const PrestasiSiswaEdit = () => {
     }));
   };
 
+  const berkasSertifikat = data?.berkas ?? null;
+  const anggotaAwal = useMemo(
+    () => (Array.isArray(data?.anggota) ? data.anggota : ANGGOTA_KOSONG),
+    [data]
+  );
+
   const handleFileChange = (fieldName, file) => {
     if (!file) {
       setFilesState((prev) => ({
@@ -168,34 +201,27 @@ const PrestasiSiswaEdit = () => {
       return;
     }
 
-    if (fieldName === "bukti_sertifikat") {
-      if (file.type !== "application/pdf") {
-        setError("Bukti sertifikat wajib berupa file PDF.");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
-      if (file.size > MAX_PDF_SIZE) {
-        setError("Ukuran file bukti sertifikat maksimal 1MB.");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
+    const hasilTunggal =
+      fieldName === "bukti_sertifikat"
+        ? validasiBerkasSertifikatPrestasi(file)
+        : validasiBerkasFotoPrestasi(file);
+    if (!hasilTunggal.valid) {
+      setError(hasilTunggal.pesan);
+      setFilesState((prev) => ({ ...prev, [fieldName]: null }));
+      setTimeout(() => setError(""), 3000);
+      return;
     }
 
-    if (fieldName === "foto_kegiatan") {
-      if (!file.type.startsWith("image/")) {
-        setError("Foto kegiatan wajib berupa file gambar (PNG/JPG/WEBP).");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
-      if (file.size > MAX_IMG_SIZE) {
-        setError("Ukuran foto kegiatan maksimal 2MB.");
-        setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
+    const calonBerkas = {
+      buktiSertifikat: fieldName === "bukti_sertifikat" ? file : filesState.bukti_sertifikat,
+      fotoKegiatan: fieldName === "foto_kegiatan" ? file : filesState.foto_kegiatan,
+    };
+    const hasilGabungan = validasiBerkasPrestasiGabungan(calonBerkas);
+    if (!hasilGabungan.valid) {
+      setError(hasilGabungan.pesan);
+      setFilesState((prev) => ({ ...prev, [fieldName]: null }));
+      setTimeout(() => setError(""), 3000);
+      return;
     }
 
     setFilesState((prev) => ({
@@ -204,9 +230,19 @@ const PrestasiSiswaEdit = () => {
     }));
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (!prestasiData) return;
+  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: terkunciHasilTidakPasti,
+  });
+
+  const kirimPerubahan = () => {
+    if (tombolSimpanTerkunci || !prestasiData) return;
 
     const siswaIds = prestasiData.siswa_ids || [];
 
@@ -222,35 +258,35 @@ const PrestasiSiswaEdit = () => {
       return;
     }
 
-    const tanggalStr = prestasiData.tanggal_pencapaian
-      ? new Date(prestasiData.tanggal_pencapaian).toISOString().split("T")[0]
-      : "";
-
-    const formData = new FormData();
-    formData.append("nama_prestasi", (prestasiData.nama_prestasi || "").trim());
-    formData.append("jenis_peserta", prestasiData.jenis_peserta);
-    formData.append("kategori_sifat", prestasiData.kategori_sifat);
-    formData.append("kategori_bidang", prestasiData.kategori_bidang);
-    formData.append("tingkat", prestasiData.tingkat);
-    formData.append("peringkat", prestasiData.peringkat);
-    formData.append("penyelenggara", (prestasiData.penyelenggara || "").trim());
-    formData.append("deskripsi", (prestasiData.deskripsi || "").trim());
-    formData.append("ekskul_id", prestasiData.ekskul_id || "");
-    formData.append("tanggal_pencapaian", tanggalStr);
-    formData.append("lokasi", prestasiData.lokasi || "");
-    formData.append("link_berita", prestasiData.link_berita || "");
-
-    // PENTING: multipart -> kirim siswa_ids sebagai JSON string
-    formData.append("siswa_ids", JSON.stringify(siswaIds));
-
-    if (filesState.bukti_sertifikat) {
-      formData.append("bukti_sertifikat", filesState.bukti_sertifikat);
+    const validasiGabungan = validasiBerkasPrestasiGabungan({
+      buktiSertifikat: filesState.bukti_sertifikat,
+      fotoKegiatan: filesState.foto_kegiatan,
+    });
+    if (!validasiGabungan.valid) {
+      setError(validasiGabungan.pesan);
+      setTimeout(() => setError(""), 3000);
+      return;
     }
-    if (filesState.foto_kegiatan) {
-      formData.append("foto_kegiatan", filesState.foto_kegiatan);
-    }
+
+    setError("");
+    setGalatUnggah(null);
+    setStatusUnggah(null);
+
+    const formData = bangunFormDataPrestasiSiswa({
+      data: prestasiData,
+      siswaIds,
+      anggotaAwal,
+      buktiSertifikat: filesState.bukti_sertifikat,
+      fotoKegiatan: filesState.foto_kegiatan,
+      adalahEdit: true,
+    });
 
     mutation.mutate(formData);
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    kirimPerubahan();
   };
 
   const handleCancel = () => {
@@ -267,15 +303,36 @@ const PrestasiSiswaEdit = () => {
           error={error || (isError && queryError?.message)}
           success={success}
         />
+        <AlertStatusUnggah
+          statusUnggah={statusUnggah}
+          galatUnggah={galatUnggah}
+          labelDaftar={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.labelDaftar}
+          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.prestasiSiswa.daftarAktifDiHalaman}
+          sedangMengirim={mutation.isPending}
+          onTutup={() => setGalatUnggah(null)}
+          onPeriksaDaftar={() => {
+            invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
+            navigate(KONFIG_DAFTAR_UNGGAH.prestasiSiswa.ruteDaftar);
+          }}
+          onMuatUlang={() =>
+            muatUlangDaftarLayar(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]])
+          }
+          onCobaLagi={kirimPerubahan}
+        />
         <PrestasiSiswaEditForm
           prestasiData={prestasiData || {}}
+          berkasSertifikat={berkasSertifikat}
+          anggotaAwal={anggotaAwal}
+          siapMuatDropdown={!isFetching}
           handleChange={handleChange}
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}
           handleDateChange={handleDateChange}
           handleFileChange={handleFileChange}
           filesState={filesState}
-          isLoading={isFetching || mutation.isPending}
+          isLoading={isFetching}
+          isSubmitting={sedangMengirimAtauSelesai}
+          disabledSubmit={terkunciHasilTidakPasti}
         />
       </ParentCard>
     </PageContainer>
