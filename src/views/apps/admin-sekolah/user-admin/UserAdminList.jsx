@@ -1,14 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  CircularProgress
-} from "@mui/material";
+import { Box } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
 import AddButton from "src/components/button-group/AddButton";
@@ -16,9 +8,14 @@ import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sasaranHapusUserAdmin } from "src/components/hapus/sasaranHapus";
 import UserAdminTable from "src/apps/admin-sekolah/user-admin/List/UserAdminTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaPenolakanHapus, buatOpsiHapus } from "src/utils/penolakanHapus";
 
 const fetchUserAdmin = async () => {
     try {
@@ -38,8 +35,7 @@ const UserAdminList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-    const [deleteUserAdmin, setDeleteUserAdmin] = useState(null);
-    const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+    const dialogHapus = useDialogHapus();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
@@ -49,23 +45,35 @@ const UserAdminList = () => {
     });
 
     const deleteMutation = useMutation({
-        mutationFn: async ({ id, type }) => {
-            const response = await axiosInstance.delete(`/api/v1/admin-sekolah/users/${id}`, {
-                params: { type },
-            });
-    
+        mutationFn: async ({ id, type, konfirmasiNama }) => {
+            const response = await axiosInstance.delete(
+                `/api/v1/admin-sekolah/users/${id}`,
+                buatOpsiHapus(konfirmasiNama, { type }),
+            );
+
             return response.data;
         },
-        onSuccess: (data) => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
-            setSuccess(data.msg || 'Pengguna berhasil dihapus');
+            const hasil = dialogHapus.catatBerhasil(data, {
+                idSasaran: variables.id,
+                nama: variables.nama,
+                pesanBawaan: 'Pengguna berhasil dihapus',
+            });
+            setSuccess(hasil.pesan);
             setTimeout(() => setSuccess(''), 3000);
         },
-        onError: (error) => {
-            console.error('Kesalahan saat menghapus pengguna:', error.response || error.message);
-            const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus pengguna';
-            setError(errorMsg);
-            setTimeout(() => setError(''), 3000);
+        onError: (err, variables) => {
+            const penolakan = bacaPenolakanHapus(err, {
+                pesanBawaan: 'Terjadi kesalahan saat menghapus pengguna',
+            });
+            dialogHapus.catatGalat(penolakan, {
+                idSasaran: variables.id,
+                nama: variables.nama,
+            });
+            if (penolakan?.hasilTidakPasti) {
+                queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
+            }
         },
     });
     
@@ -94,29 +102,25 @@ const UserAdminList = () => {
         navigate(`#`)
     }
 
-    const handleDelete = (user_id, type = 'admin sekolah') => {
-        if (!user_id || typeof user_id !== 'number') {
-            console.error('Kesalahan sistem. ID pengguna tidak valid:', user_id);
+    const handleDelete = (konfirmasiNama) => {
+        const sasaran = dialogHapus.target;
+        if (!sasaran) return;
+        dialogHapus.bersihkanGalat();
+        deleteMutation.mutate({
+            id: sasaran.id,
+            nama: sasaran.nama,
+            type: sasaran.type,
+            konfirmasiNama,
+        });
+    };
+
+    const handleOpenConfirmDialog = (row) => {
+        const sasaran = sasaranHapusUserAdmin(row);
+        if (!sasaran) {
             setError('ID pengguna tidak valid.');
             return;
         }
-    
-        // Mutasi untuk menghapus
-        deleteMutation.mutate({ id: user_id, type });
-        setConfirmDialogOpen(false);
-    };
-    
-    
-    
-
-    const handleOpenConfirmDialog = (id) => {
-        setDeleteUserAdmin(id);
-        setConfirmDialogOpen(true);
-    };
-
-    const handleCloseConfirmDialog = () => {
-        setConfirmDialogOpen(false);
-        setDeleteUserAdmin(null);
+        dialogHapus.buka(sasaran);
     };
 
     const handleRowsPerPageChange = (event) => {
@@ -128,6 +132,11 @@ const UserAdminList = () => {
         <PageContainer title="Pengguna Administrator" description="Pengguna Administrator">
             <ParentCard title="Pengguna Administrator">
                 <Alerts error={error} success={success}/>
+                <PanelPeringatanHapus
+                    peringatan={dialogHapus.daftarPeringatan}
+                    onTutup={dialogHapus.bersihkanPeringatan}
+                    sx={{ mb: 2 }}
+                />
                 <Box
                     sx={{
                         display: 'flex',
@@ -164,40 +173,15 @@ const UserAdminList = () => {
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
                 />
             </ParentCard>
-            <Dialog
-                open={confirmDialogOpen}
-                onClose={handleCloseConfirmDialog}
-                maxWidth="sm"
-                fullWidth
-            >
-                <DialogContent>
-                <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus pengguna admin ?
-                </Typography>
-                </DialogContent>
-                <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-                <Button
-                    sx={{ mr: 3 }}
-                    variant="outlined"
-                    color="secondary"
-                    onClick={handleCloseConfirmDialog}
-                >
-                    Batal
-                </Button>
-                    <Button
-                        sx={{
-                            mr: 3,
-                            backgroundColor: "#F48C06",
-                            '&:hover': { backgroundColor: "#f7a944" }
-                        }}
-                        variant="contained"
-                        onClick={() => handleDelete(deleteUserAdmin, 'admin sekolah')}
-                        disabled={deleteMutation.isPending}
-                    >
-                        {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+            <DialogKonfirmasiHapus
+                open={dialogHapus.open}
+                entitas="akun admin"
+                nama={dialogHapus.target?.nama ?? ''}
+                memproses={deleteMutation.isPending}
+                galat={dialogHapus.galat}
+                onBatal={dialogHapus.tutup}
+                onKonfirmasi={handleDelete}
+            />
         </PageContainer>
     );
 };

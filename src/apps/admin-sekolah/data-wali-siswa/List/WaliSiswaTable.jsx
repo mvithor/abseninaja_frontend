@@ -103,7 +103,7 @@ const WaliSiswaTable = ({
                           <IconButton onClick={() => handleEdit(row.id)}><IconEdit width={18} /></IconButton>
                         </Tooltip>
                         <Tooltip title="Hapus" placement="bottom">
-                          <IconButton onClick={() => handleDelete(row.id)}><IconTrash width={18} /></IconButton>
+                          <IconButton onClick={() => handleDelete(row)}><IconTrash width={18} /></IconButton>
                         </Tooltip>
                       </Box>
                     </TableCell>

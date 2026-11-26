@@ -181,7 +181,7 @@ const PegawaiGuruTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(pegawaiGuru.id)}>
+                        <IconButton onClick={() => handleDelete(pegawaiGuru)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>

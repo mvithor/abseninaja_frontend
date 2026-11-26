@@ -1,24 +1,21 @@
 // src/apps/admin-sekolah/user-siswa/list/UserSiswaList.jsx
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  CircularProgress
-} from "@mui/material";
+import { Box } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
 import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sasaranHapusUserSiswa } from "src/components/hapus/sasaranHapus";
 import UserSiswaTable from "src/apps/admin-sekolah/user-siswa/list/UserSiswaTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-guru/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaPenolakanHapus, buatOpsiHapus } from "src/utils/penolakanHapus";
 
 const fetchUserSiswa = async () => {
   const response = await axiosInstance.get('/api/v1/admin-sekolah/users/siswa');
@@ -33,8 +30,7 @@ const UserSiswaList = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-  const [deleteUserSiswa, setDeleteUserSiswa] = useState(null);
+  const dialogHapus = useDialogHapus();
 
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsUser, setPrefsUser] = useState({ id: null, name: "" });
@@ -48,22 +44,34 @@ const UserSiswaList = () => {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, type }) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/users/${id}`, {
-        params: { type },
-      });
+    mutationFn: async ({ id, type, konfirmasiNama }) => {
+      const response = await axiosInstance.delete(
+        `/api/v1/admin-sekolah/users/${id}`,
+        buatOpsiHapus(konfirmasiNama, { type }),
+      );
       return response.data;
     },
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['userSiswa'] });
-      setSuccess(data.msg || "Pengguna siswa berhasil dihapus");
+      const hasil = dialogHapus.catatBerhasil(data, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+        pesanBawaan: "Pengguna siswa berhasil dihapus",
+      });
+      setSuccess(hasil.pesan);
       setTimeout(() => setSuccess(""), 3000);
     },
-    onError: (err) => {
-      const details = err?.response?.data?.errors || [];
-      const msg = err?.response?.data?.msg || "Terjadi kesalahan saat menghapus pengguna siswa";
-      setError(details.length ? details.join(', ') : msg);
-      setTimeout(() => setError(""), 3000);
+    onError: (err, variables) => {
+      const penolakan = bacaPenolakanHapus(err, {
+        pesanBawaan: "Terjadi kesalahan saat menghapus pengguna siswa",
+      });
+      dialogHapus.catatGalat(penolakan, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+      });
+      if (penolakan?.hasilTidakPasti) {
+        queryClient.invalidateQueries({ queryKey: ['userSiswa'] });
+      }
     }
   });
 
@@ -84,21 +92,35 @@ const UserSiswaList = () => {
   };
   const handleClosePrefs = () => setPrefsOpen(false);
 
-  const handleOpenConfirmDialog = (userId) => { setDeleteUserSiswa(userId); setConfirmDialogOpen(true); };
-  const handleCloseConfirmDialog = () => { setConfirmDialogOpen(false); setDeleteUserSiswa(null); };
-  const handleDelete = () => {
-    if (!deleteUserSiswa) {
+  const handleOpenConfirmDialog = (row) => {
+    const sasaran = sasaranHapusUserSiswa(row);
+    if (!sasaran) {
       setError("Data tidak ditemukan");
       return;
     }
-    deleteMutation.mutate({ id: deleteUserSiswa, type: 'siswa' });
-    setConfirmDialogOpen(false);
+    dialogHapus.buka(sasaran);
+  };
+  const handleDelete = (konfirmasiNama) => {
+    const sasaran = dialogHapus.target;
+    if (!sasaran) return;
+    dialogHapus.bersihkanGalat();
+    deleteMutation.mutate({
+      id: sasaran.id,
+      nama: sasaran.nama,
+      type: sasaran.type,
+      konfirmasiNama,
+    });
   };
 
   return (
     <PageContainer title="Pengguna Siswa" description="Pengguna Siswa">
       <ParentCard title="Pengguna Siswa">
         <Alerts error={error} success={success} />
+        <PanelPeringatanHapus
+          peringatan={dialogHapus.daftarPeringatan}
+          onTutup={dialogHapus.bersihkanPeringatan}
+          sx={{ mb: 2 }}
+        />
 
         <Box sx={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:2, width:'100%', mb:3 }}>
           <SearchButton value={searchQuery} onChange={handleSearchChange} placeholder="Cari Nama Siswa" />
@@ -121,26 +143,15 @@ const UserSiswaList = () => {
       </ParentCard>
 
       {/* dialog hapus */}
-      <Dialog open={confirmDialogOpen} onClose={handleCloseConfirmDialog} maxWidth="sm" fullWidth>
-        <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus pengguna siswa ?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-          <Button variant="outlined" color="secondary" onClick={handleCloseConfirmDialog} sx={{ mr: 3 }}>
-            Batal
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-            sx={{ mr: 3, backgroundColor: "#F48C06", '&:hover': { backgroundColor: "#f7a944" } }}
-          >
-            {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <DialogKonfirmasiHapus
+        open={dialogHapus.open}
+        entitas="akun murid"
+        nama={dialogHapus.target?.nama ?? ''}
+        memproses={deleteMutation.isPending}
+        galat={dialogHapus.galat}
+        onBatal={dialogHapus.tutup}
+        onKonfirmasi={handleDelete}
+      />
 
       {/* drawer preferensi notifikasi (reusable) */}
       <NotificationPrefsDrawer
