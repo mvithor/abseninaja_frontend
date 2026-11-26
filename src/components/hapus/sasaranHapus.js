@@ -1,5 +1,3 @@
-import { cocokNama } from '../../utils/normalisasiNama.js';
-
 /**
  * Penentu murni sasaran penghapusan (id, nama pembanding, dan petunjuk opsional) untuk delapan layar hapus akun.
  * Setiap fungsi mencocokkan bentuk baris respons daftar dari backend dengan nama yang dibandingkan
@@ -91,33 +89,30 @@ export function sasaranHapusPegawai(baris) {
 
 /**
  * Layar Data Wali Siswa (`GET /wali-siswa`, `DELETE /wali-siswa/:id`):
- * - bila baris memuat `nama_konfirmasi`, utamakan nilai itu;
- * - jika tidak, pakai `nama_wali`;
- * - bila baris tanpa akun wali (`nama_wali` kosong atau "-"), server memakai nama murid (`nama_siswa`)
- *   disertai petunjuk yang menjelaskannya.
+ * - bila baris memuat bidang `nama_konfirmasi` (`Object.hasOwn`, kontrak backend `1f85a2a`),
+ *   pakai HANYA nilai itu (`null`/kosong berarti nama pembanding kosong sehingga tombol hapus mati)
+ *   dan tentukan petunjuk hanya dari `punya_akun === false`;
+ * - cadangan `nama_wali` lalu `nama_siswa` hanya untuk backend lama tanpa bidang `nama_konfirmasi`.
  */
 export function sasaranHapusWali(baris) {
   if (!baris || typeof baris !== 'object') return null;
   const id = ambilIdTeks(baris.id);
   if (!id) return null;
 
-  const namaKonfirmasi = bersihNamaPembanding(baris.nama_konfirmasi);
-  const namaWali = bersihNamaPembanding(baris.nama_wali);
-  const namaSiswa = bersihNamaPembanding(baris.nama_siswa);
-
-  if (namaKonfirmasi !== '') {
-    const pakaiNamaMurid = namaWali === '' && namaSiswa !== '' && cocokNama(namaKonfirmasi, namaSiswa);
+  if (Object.hasOwn(baris, 'nama_konfirmasi')) {
     return {
       id,
-      nama: namaKonfirmasi,
-      petunjuk: pakaiNamaMurid ? PETUNJUK_WALI_TANPA_AKUN : null,
+      nama: bersihNamaPembanding(baris.nama_konfirmasi),
+      petunjuk: baris.punya_akun === false ? PETUNJUK_WALI_TANPA_AKUN : null,
     };
   }
 
+  const namaWali = bersihNamaPembanding(baris.nama_wali);
   if (namaWali !== '') {
     return { id, nama: namaWali, petunjuk: null };
   }
 
+  const namaSiswa = bersihNamaPembanding(baris.nama_siswa);
   if (namaSiswa !== '') {
     return { id, nama: namaSiswa, petunjuk: PETUNJUK_WALI_TANPA_AKUN };
   }

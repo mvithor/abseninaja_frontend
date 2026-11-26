@@ -80,7 +80,84 @@ test('sasaranHapusPegawai: mengambil id pegawai dan nama akun dari User.name ata
   assert.equal(sasaranHapusPegawai({ id: -1, User: { name: 'X' } }), null);
 });
 
-test('sasaranHapusWali: memprioritaskan nama_konfirmasi, memakai nama_wali, atau jatuh ke nama_siswa dengan petunjuk bila tanpa akun', () => {
+test('sasaranHapusWali (backend baru 1f85a2a dengan bidang nama_konfirmasi): memakai HANYA nama_konfirmasi dan petunjuk dari punya_akun === false', () => {
+  const idWali = '22222222-2222-4222-8222-222222222222';
+
+  // Kasus M-1: punya_akun true tetapi nama_konfirmasi: null (nama akun wali "-" atau kosong)
+  // TIDAK boleh jatuh ke nama_siswa dan TIDAK boleh menampilkan petunjuk tanpa akun
+  assert.deepEqual(
+    sasaranHapusWali({
+      id: idWali,
+      punya_akun: true,
+      nama_konfirmasi: null,
+      nama_wali: '-',
+      nama_siswa: 'Eko Putra',
+    }),
+    { id: idWali, nama: '', petunjuk: null },
+  );
+
+  // nama_konfirmasi kosong "" atau "-" juga berarti nama kosong, tidak jatuh ke cadangan
+  assert.deepEqual(
+    sasaranHapusWali({
+      id: idWali,
+      punya_akun: true,
+      nama_konfirmasi: '',
+      nama_wali: 'Bapak Slamet',
+      nama_siswa: 'Eko Putra',
+    }),
+    { id: idWali, nama: '', petunjuk: null },
+  );
+  assert.deepEqual(
+    sasaranHapusWali({
+      id: idWali,
+      punya_akun: true,
+      nama_konfirmasi: '-',
+      nama_wali: 'Bapak Slamet',
+      nama_siswa: 'Eko Putra',
+    }),
+    { id: idWali, nama: '', petunjuk: null },
+  );
+
+  // punya_akun true dengan nama_konfirmasi terisi -> diutamakan atas nama_wali
+  assert.deepEqual(
+    sasaranHapusWali({
+      id: idWali,
+      punya_akun: true,
+      nama_konfirmasi: 'Nama Konfirmasi Server',
+      nama_wali: 'Bapak Slamet',
+      nama_siswa: 'Dina Sari',
+    }),
+    { id: idWali, nama: 'Nama Konfirmasi Server', petunjuk: null },
+  );
+
+  // punya_akun false dengan nama_konfirmasi (nama murid) -> tampilkan petunjuk tanpa akun
+  const tanpaAkunBaru = sasaranHapusWali({
+    id: idWali,
+    punya_akun: false,
+    nama_konfirmasi: 'Dina Sari',
+    nama_wali: '-',
+    nama_siswa: 'Dina Sari',
+  });
+  assert.deepEqual(tanpaAkunBaru, {
+    id: idWali,
+    nama: 'Dina Sari',
+    petunjuk: PETUNJUK_WALI_TANPA_AKUN,
+  });
+
+  // punya_akun false dengan nama_konfirmasi null -> nama kosong (tombol mati), petunjuk tetap dari punya_akun === false
+  assert.deepEqual(
+    sasaranHapusWali({
+      id: idWali,
+      punya_akun: false,
+      nama_konfirmasi: null,
+      nama_wali: '-',
+      nama_siswa: 'Dina Sari',
+    }),
+    { id: idWali, nama: '', petunjuk: PETUNJUK_WALI_TANPA_AKUN },
+  );
+});
+
+test('sasaranHapusWali (backend lama tanpa bidang nama_konfirmasi): cadangan nama_wali lalu nama_siswa dengan petunjuk', () => {
   const idWali = '22222222-2222-4222-8222-222222222222';
 
   // Baris wali dengan akun normal
@@ -98,28 +175,6 @@ test('sasaranHapusWali: memprioritaskan nama_konfirmasi, memakai nama_wali, atau
   });
   assert.match(tanpaAkun.petunjuk, /murid/i);
   assert.doesNotMatch(tanpaAkun.petunjuk, /\banda\b/i);
-
-  // Baris dengan nama_konfirmasi diutamakan atas nama_wali
-  assert.deepEqual(
-    sasaranHapusWali({
-      id: idWali,
-      nama_konfirmasi: 'Nama Konfirmasi Server',
-      nama_wali: 'Bapak Slamet',
-      nama_siswa: 'Dina Sari',
-    }),
-    { id: idWali, nama: 'Nama Konfirmasi Server', petunjuk: null },
-  );
-
-  // Baris tanpa akun yang juga memuat nama_konfirmasi sama dengan nama_siswa -> tetap tampilkan petunjuk
-  assert.deepEqual(
-    sasaranHapusWali({
-      id: idWali,
-      nama_konfirmasi: 'Dina Sari',
-      nama_wali: '-',
-      nama_siswa: 'Dina Sari',
-    }),
-    { id: idWali, nama: 'Dina Sari', petunjuk: PETUNJUK_WALI_TANPA_AKUN },
-  );
 
   // Keduanya "-" -> nama kosong agar dialog menonaktifkan tombol hapus
   assert.deepEqual(

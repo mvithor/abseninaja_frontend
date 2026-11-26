@@ -164,6 +164,18 @@ export function reducerDialogHapus(state, action) {
       return { ...state, target: action.target ?? null, galat: null };
     case 'TUTUP':
       return { ...state, target: null, galat: null };
+    case 'PERBARUI_SASARAN': {
+      if (!state.target || !action.target) return state;
+      if (!cocokIdSasaran(state.target, ambilIdSasaran(action.target))) return state;
+      if (
+        state.target.nama === action.target.nama
+        && (state.target.petunjuk ?? null) === (action.target.petunjuk ?? null)
+        && state.target.type === action.target.type
+      ) {
+        return state;
+      }
+      return { ...state, target: action.target };
+    }
     case 'GALAT':
       if (!cocokIdSasaran(state.target, action.idSasaran)) return state;
       return { ...state, galat: bacaPenolakanHapus(action.galat, action.opsi) };
@@ -221,4 +233,27 @@ export function reducerDialogHapus(state, action) {
     default:
       return state;
   }
+}
+
+/**
+ * Mencocokkan sasaran dialog yang sedang terbuka terhadap daftar baris terbaru sesudah muat ulang.
+ * Mengembalikan sasaran baru HANYA bila baris ditemukan dan nama/petunjuk/type berubah; selain itu null.
+ */
+export function sinkronkanSasaranDialog(targetAktif, daftarBaris, ekstrakSasaran) {
+  if (!targetAktif || !Array.isArray(daftarBaris) || typeof ekstrakSasaran !== 'function') return null;
+  const idAktif = ambilIdSasaran(targetAktif);
+  if (idAktif === null) return null;
+
+  for (const baris of daftarBaris) {
+    const kandidat = ekstrakSasaran(baris);
+    if (!kandidat || ambilIdSasaran(kandidat) !== idAktif) continue;
+    const berubah = (
+      kandidat.nama !== targetAktif.nama
+      || (kandidat.petunjuk ?? null) !== (targetAktif.petunjuk ?? null)
+      || kandidat.type !== targetAktif.type
+    );
+    return berubah ? kandidat : null;
+  }
+
+  return null;
 }

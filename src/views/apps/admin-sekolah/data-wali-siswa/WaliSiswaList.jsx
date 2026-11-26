@@ -19,11 +19,18 @@ import ParentCard from "src/components/shared/ParentCard";
 import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
 import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
 import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusWali,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
 import { sasaranHapusWali } from "src/components/hapus/sasaranHapus";
 import WaliSiswaTable from "src/apps/admin-sekolah/data-wali-siswa/List/WaliSiswaTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
-import { bacaPenolakanHapus, buatOpsiHapus } from "src/utils/penolakanHapus";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
@@ -138,13 +145,19 @@ const WaliSiswaList = () => {
   const meta = data?.meta ?? { page: 1, limit: limitParam, total: 0, total_pages: 0 };
   const totalCount = typeof meta.total === "number" ? meta.total : rows.length;
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, data?.rows, sasaranHapusWali);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, data?.rows, perbaruiSasaran]);
+
   // Delete
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, konfirmasiNama }) => {
-      const response = await axiosInstance.delete(
-        `/api/v1/admin-sekolah/wali-siswa/${id}`,
-        buatOpsiHapus(konfirmasiNama),
-      );
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusWali(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
     onSuccess: (res, variables) => {
@@ -165,7 +178,7 @@ const WaliSiswaList = () => {
         idSasaran: variables.id,
         nama: variables.nama,
       });
-      if (penolakan?.hasilTidakPasti) {
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
         queryClient.invalidateQueries({ queryKey: ["waliSiswa-filter"] });
       }
     },
@@ -219,14 +232,10 @@ const WaliSiswaList = () => {
   const handleEdit = (id) => navigate(`/dashboard/admin-sekolah/wali-siswa/edit/${id}`);
 
   const handleDelete = (konfirmasiNama) => {
-    const sasaran = dialogHapus.target;
-    if (!sasaran) return;
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
     dialogHapus.bersihkanGalat();
-    deleteMutation.mutate({
-      id: sasaran.id,
-      nama: sasaran.nama,
-      konfirmasiNama,
-    });
+    deleteMutation.mutate(variabel);
   };
 
   const handleOpenConfirmDialog = (row) => {

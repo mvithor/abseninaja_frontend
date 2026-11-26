@@ -1,5 +1,5 @@
 // src/apps/admin-sekolah/user-siswa/list/UserSiswaList.jsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
@@ -10,12 +10,19 @@ import ParentCard from "src/components/shared/ParentCard";
 import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
 import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
 import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusUserSiswa,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
 import { sasaranHapusUserSiswa } from "src/components/hapus/sasaranHapus";
 import UserSiswaTable from "src/apps/admin-sekolah/user-siswa/list/UserSiswaTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-guru/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
-import { bacaPenolakanHapus, buatOpsiHapus } from "src/utils/penolakanHapus";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchUserSiswa = async () => {
   const response = await axiosInstance.get('/api/v1/admin-sekolah/users/siswa');
@@ -43,12 +50,18 @@ const UserSiswaList = () => {
     queryFn: fetchUserSiswa
   });
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, userSiswa, sasaranHapusUserSiswa);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, userSiswa, perbaruiSasaran]);
+
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, type, konfirmasiNama }) => {
-      const response = await axiosInstance.delete(
-        `/api/v1/admin-sekolah/users/${id}`,
-        buatOpsiHapus(konfirmasiNama, { type }),
-      );
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusUserSiswa(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
     onSuccess: (data, variables) => {
@@ -69,7 +82,7 @@ const UserSiswaList = () => {
         idSasaran: variables.id,
         nama: variables.nama,
       });
-      if (penolakan?.hasilTidakPasti) {
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
         queryClient.invalidateQueries({ queryKey: ['userSiswa'] });
       }
     }
@@ -101,15 +114,10 @@ const UserSiswaList = () => {
     dialogHapus.buka(sasaran);
   };
   const handleDelete = (konfirmasiNama) => {
-    const sasaran = dialogHapus.target;
-    if (!sasaran) return;
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
     dialogHapus.bersihkanGalat();
-    deleteMutation.mutate({
-      id: sasaran.id,
-      nama: sasaran.nama,
-      type: sasaran.type,
-      konfirmasiNama,
-    });
+    deleteMutation.mutate(variabel);
   };
 
   return (

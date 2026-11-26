@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
@@ -11,11 +11,18 @@ import ParentCard from "src/components/shared/ParentCard";
 import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
 import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
 import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusUserAdmin,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
 import { sasaranHapusUserAdmin } from "src/components/hapus/sasaranHapus";
 import UserAdminTable from "src/apps/admin-sekolah/user-admin/List/UserAdminTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
-import { bacaPenolakanHapus, buatOpsiHapus } from "src/utils/penolakanHapus";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchUserAdmin = async () => {
     try {
@@ -44,12 +51,18 @@ const UserAdminList = () => {
         queryFn: fetchUserAdmin
     });
 
+    const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+    useEffect(() => {
+        if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+        const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, userAdmin, sasaranHapusUserAdmin);
+        if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+    }, [targetHapus, galatHapus, userAdmin, perbaruiSasaran]);
+
     const deleteMutation = useMutation({
-        mutationFn: async ({ id, type, konfirmasiNama }) => {
-            const response = await axiosInstance.delete(
-                `/api/v1/admin-sekolah/users/${id}`,
-                buatOpsiHapus(konfirmasiNama, { type }),
-            );
+        ...OPSI_MUTASI_HAPUS,
+        mutationFn: async (variabel) => {
+            const { url, opsi } = buatPermintaanHapusUserAdmin(variabel);
+            const response = await axiosInstance.delete(url, opsi);
 
             return response.data;
         },
@@ -71,7 +84,7 @@ const UserAdminList = () => {
                 idSasaran: variables.id,
                 nama: variables.nama,
             });
-            if (penolakan?.hasilTidakPasti) {
+            if (perluMuatUlangSetelahGalatHapus(penolakan)) {
                 queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
             }
         },
@@ -103,15 +116,10 @@ const UserAdminList = () => {
     }
 
     const handleDelete = (konfirmasiNama) => {
-        const sasaran = dialogHapus.target;
-        if (!sasaran) return;
+        const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+        if (!variabel) return;
         dialogHapus.bersihkanGalat();
-        deleteMutation.mutate({
-            id: sasaran.id,
-            nama: sasaran.nama,
-            type: sasaran.type,
-            konfirmasiNama,
-        });
+        deleteMutation.mutate(variabel);
     };
 
     const handleOpenConfirmDialog = (row) => {

@@ -11,13 +11,20 @@ import ParentCard from "src/components/shared/ParentCard";
 import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
 import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
 import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusPegawaiStaf,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
 import { sasaranHapusPegawai } from "src/components/hapus/sasaranHapus";
 import PegawaiStafTable from "src/apps/admin-sekolah/data-staf/List/PegawaiStafTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DialogNonaktif from 'src/apps/pegawai-status/DialogNonaktif';
 import useNonaktifkanPegawai from 'src/apps/pegawai-status/useNonaktifkanPegawai';
 import axiosInstance from "src/utils/axiosInstance";
-import { bacaPenolakanHapus, buatOpsiHapus } from "src/utils/penolakanHapus";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchPegawaiStaf = async () => {
   try {
@@ -59,12 +66,18 @@ const PegawaiStafList = () => {
     queryFn: fetchPegawaiStaf,
   });
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, staf, sasaranHapusPegawai);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, staf, perbaruiSasaran]);
+
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, konfirmasiNama }) => {
-      const response = await axiosInstance.delete(
-        `/api/v1/admin-sekolah/staf/${id}`,
-        buatOpsiHapus(konfirmasiNama),
-      );
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusPegawaiStaf(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
     onSuccess: (data, variables) => {
@@ -85,7 +98,7 @@ const PegawaiStafList = () => {
         idSasaran: variables.id,
         nama: variables.nama,
       });
-      if (penolakan?.hasilTidakPasti) {
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
         queryClient.invalidateQueries({ queryKey: ['pegawaiStaf'] });
       }
     }
@@ -131,14 +144,10 @@ const PegawaiStafList = () => {
   };
 
   const handleDelete = (konfirmasiNama) => {
-    const sasaran = dialogHapus.target;
-    if (!sasaran) return;
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
     dialogHapus.bersihkanGalat();
-    deleteMutation.mutate({
-      id: sasaran.id,
-      nama: sasaran.nama,
-      konfirmasiNama,
-    });
+    deleteMutation.mutate(variabel);
   };
 
   const handleOpenConfirmDialog = (row) => {
