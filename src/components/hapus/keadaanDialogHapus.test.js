@@ -243,14 +243,14 @@ test('reducerDialogHapus: GALAT dan BERHASIL mengabaikan idSasaran yang tidak co
   assert.equal(galatX, bukaY);
   assert.equal(galatX.galat, null);
 
-  const suksesX = reducerDialogHapus(bukaY, {
+  const suksesXTanpaPeringatan = reducerDialogHapus(bukaY, {
     type: 'BERHASIL',
     idSasaran: 'X',
-    respons: { data: { msg: 'X dihapus', peringatan: 'Peringatan X' } },
+    respons: { data: { msg: 'X dihapus', peringatan: null } },
   });
-  assert.equal(suksesX, bukaY);
-  assert.deepEqual(suksesX.target, { id: 'Y', nama: 'Siti Rahma' });
-  assert.deepEqual(suksesX.daftarPeringatan, []);
+  assert.equal(suksesXTanpaPeringatan, bukaY);
+  assert.deepEqual(suksesXTanpaPeringatan.target, { id: 'Y', nama: 'Siti Rahma' });
+  assert.deepEqual(suksesXTanpaPeringatan.daftarPeringatan, []);
 
   // Respons dengan idSasaran cocok (Y) -> diterapkan
   const galatY = reducerDialogHapus(bukaY, {
@@ -260,19 +260,62 @@ test('reducerDialogHapus: GALAT dan BERHASIL mengabaikan idSasaran yang tidak co
   });
   assert.equal(galatY.galat.pesan, 'Galat Y');
 
+  // BERHASIL lama untuk X yang membawa peringatan saat dialog aktif di Y dan Y punya galat:
+  // dialog tetap terbuka di Y, galat Y tetap utuh, tetapi peringatan X tetap dicatat dengan nama X.
+  const suksesXDenganPeringatanDanNama = reducerDialogHapus(galatY, {
+    type: 'BERHASIL',
+    idSasaran: 'X',
+    nama: 'Budi Santoso',
+    respons: { data: { msg: 'X dihapus', peringatan: 'Sesi login X belum dicabut.' } },
+  });
+  assert.deepEqual(suksesXDenganPeringatanDanNama.target, { id: 'Y', nama: 'Siti Rahma' });
+  assert.equal(suksesXDenganPeringatanDanNama.galat.pesan, 'Galat Y');
+  assert.deepEqual(suksesXDenganPeringatanDanNama.daftarPeringatan, [
+    { id: 1, nama: 'Budi Santoso', teks: 'Sesi login X belum dicabut.' },
+  ]);
+
+  // Bila action.nama tidak diberikan, nama sasaran aktif (Siti Rahma) TIDAK boleh tertempel pada peringatan X
+  const suksesXTanpaNama = reducerDialogHapus(suksesXDenganPeringatanDanNama, {
+    type: 'BERHASIL',
+    idSasaran: 'X',
+    respons: { data: { msg: 'X dihapus', peringatan: 'Akses wali X belum diperbarui.' } },
+  });
+  assert.deepEqual(suksesXTanpaNama.target, { id: 'Y', nama: 'Siti Rahma' });
+  assert.equal(suksesXTanpaNama.galat.pesan, 'Galat Y');
+  assert.deepEqual(suksesXTanpaNama.daftarPeringatan, [
+    { id: 1, nama: 'Budi Santoso', teks: 'Sesi login X belum dicabut.' },
+    { id: 2, nama: null, teks: 'Akses wali X belum diperbarui.' },
+  ]);
+
   // Respons tanpa idSasaran -> tetap bekerja untuk pemanggil sederhana
-  const suksesTanpaId = reducerDialogHapus(galatY, {
+  const suksesTanpaId = reducerDialogHapus(suksesXTanpaNama, {
     type: 'BERHASIL',
     respons: { data: { msg: 'Y dihapus' } },
   });
   assert.equal(suksesTanpaId.target, null);
   assert.equal(suksesTanpaId.galat, null);
+  assert.equal(suksesTanpaId.daftarPeringatan.length, 2);
 
-  // Respons dengan idSasaran saat dialog sudah tertutup -> diabaikan
+  // Respons GALAT dengan idSasaran saat dialog sudah tertutup -> diabaikan
   const galatSaatTutup = reducerDialogHapus(suksesTanpaId, {
     type: 'GALAT',
     idSasaran: 'Y',
     galat: { response: { status: 500, data: { msg: 'Telat' } } },
   });
   assert.equal(galatSaatTutup, suksesTanpaId);
+
+  // Respons BERHASIL dengan peringatan saat dialog sudah tertutup -> dialog tetap tertutup, peringatan tetap dicatat
+  const suksesSaatTutupDenganPeringatan = reducerDialogHapus(suksesTanpaId, {
+    type: 'BERHASIL',
+    idSasaran: 'Z',
+    nama: 'Andi Wijaya',
+    respons: { data: { msg: 'Z dihapus', peringatan: 'Sesi Z belum dicabut.' } },
+  });
+  assert.equal(suksesSaatTutupDenganPeringatan.target, null);
+  assert.equal(suksesSaatTutupDenganPeringatan.daftarPeringatan.length, 3);
+  assert.deepEqual(suksesSaatTutupDenganPeringatan.daftarPeringatan[2], {
+    id: 3,
+    nama: 'Andi Wijaya',
+    teks: 'Sesi Z belum dicabut.',
+  });
 });

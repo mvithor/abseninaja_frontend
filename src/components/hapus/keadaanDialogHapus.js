@@ -153,8 +153,10 @@ const ambilNamaSasaran = (namaAksi, target) => {
  * Reducer murni untuk `useDialogHapus`:
  * - Peringatan pasca-hapus dikumpulkan sebagai daftar (`daftarPeringatan`) berikut nama sasaran
  *   dan tidak pernah dihapus oleh penghapusan sukses berikutnya; hanya `BERSIHKAN_PERINGATAN` yang menghapus.
- * - `GALAT` dan `BERHASIL` dapat membawa `idSasaran` opsional; respons dengan id yang tidak cocok
- *   dengan sasaran aktif diabaikan, dan tetap bekerja normal bila `idSasaran` tidak diberikan.
+ * - `GALAT` mengabaikan `idSasaran` yang tidak cocok dengan sasaran aktif.
+ * - `BERHASIL` dengan `idSasaran` yang tidak cocok tidak menutup dialog dan tidak menghapus galat
+ *   sasaran aktif, tetapi tetap mencatat `peringatan` (memakai `action.nama` saja, tidak pernah nama sasaran aktif).
+ *   Keduanya tetap bekerja normal bila `idSasaran` tidak diberikan.
  */
 export function reducerDialogHapus(state, action) {
   switch (action?.type) {
@@ -168,8 +170,24 @@ export function reducerDialogHapus(state, action) {
     case 'BERSIHKAN_GALAT':
       return { ...state, galat: null };
     case 'BERHASIL': {
-      if (!cocokIdSasaran(state.target, action.idSasaran)) return state;
+      const cocok = cocokIdSasaran(state.target, action.idSasaran);
       const hasil = bacaHasilHapus(action.respons, action.opsi);
+
+      if (!cocok) {
+        if (!hasil.peringatan) return state;
+        const idBaru = (state.urutanPeringatan || 0) + 1;
+        const entriBaru = {
+          id: idBaru,
+          nama: ambilNamaSasaran(action.nama, null),
+          teks: hasil.peringatan,
+        };
+        return {
+          ...state,
+          daftarPeringatan: [...(state.daftarPeringatan || []), entriBaru],
+          urutanPeringatan: idBaru,
+        };
+      }
+
       if (hasil.peringatan) {
         const idBaru = (state.urutanPeringatan || 0) + 1;
         const entriBaru = {
