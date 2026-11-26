@@ -10,7 +10,7 @@ import { siapkanTampilanPenolakan } from './keadaanDialogHapus';
 /**
  * Panel penolakan penghapusan yang menetap (tidak hilang sendiri).
  * Menerima hasil `bacaPenolakanHapus` atau objek galat mentah; menampilkan pesan server apa adanya,
- * chip kategori riwayat yang dikenali, teks saran tindakan pengganti, dan tombol aksi opsional.
+ * chip kategori riwayat yang dikenali, serta baris saran berikut tombol aksi bila `onAksiSaran` diberikan.
  */
 export default function PanelPenolakanHapus({
   penolakan,
@@ -60,7 +60,7 @@ export default function PanelPenolakanHapus({
           </Box>
         )}
 
-        {tampilan.teksSaran && (
+        {tampilan.tampilkanTombolSaran && (
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             spacing={1}
@@ -70,19 +70,17 @@ export default function PanelPenolakanHapus({
             <Typography variant="body2" color="text.secondary">
               {tampilan.teksSaran}
             </Typography>
-            {tampilan.tampilkanTombolSaran && (
-              <Button
-                type="button"
-                size="small"
-                variant="outlined"
-                color={severity === 'warning' ? 'warning' : 'error'}
-                disabled={memprosesSaran}
-                onClick={() => onAksiSaran(tampilan.kodeSaran, tampilan.data)}
-                sx={{ flexShrink: 0 }}
-              >
-                {tampilan.labelTombolSaran}
-              </Button>
-            )}
+            <Button
+              type="button"
+              size="small"
+              variant="outlined"
+              color={severity === 'warning' ? 'warning' : 'error'}
+              disabled={memprosesSaran}
+              onClick={() => onAksiSaran(tampilan.kodeSaran, tampilan.data)}
+              sx={{ flexShrink: 0 }}
+            >
+              {tampilan.labelTombolSaran}
+            </Button>
           </Stack>
         )}
       </Stack>

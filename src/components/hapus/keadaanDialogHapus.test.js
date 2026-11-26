@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import {
   ALASAN_NAMA_KOSONG,
   KEADAAN_AWAL_DIALOG_HAPUS,
+  adalahSibukDialog,
   bolehKirimDenganEnter,
   evaluasiDialogHapus,
   judulDialogHapus,
+  pilihPropsTampilDialog,
+  putuskanKirimDialog,
   reducerDialogHapus,
   siapkanTampilanPenolakan,
 } from './keadaanDialogHapus.js';
@@ -18,10 +21,18 @@ test('judulDialogHapus: memakai label entitas atau judul kustom, tanpa kata gant
   assert.doesNotMatch(judulDialogHapus('murid'), /\banda\b/i);
 });
 
+test('adalahSibukDialog: mencakup memproses dan memprosesSaran', () => {
+  assert.equal(adalahSibukDialog({ memproses: false, memprosesSaran: false }), false);
+  assert.equal(adalahSibukDialog({ memproses: true, memprosesSaran: false }), true);
+  assert.equal(adalahSibukDialog({ memproses: false, memprosesSaran: true }), true);
+  assert.equal(adalahSibukDialog({ memproses: true, memprosesSaran: true }), true);
+});
+
 test('evaluasiDialogHapus: tombol hapus mati sampai cocokNama benar, dan aktif bila normalisasi cocok', () => {
   const awal = evaluasiDialogHapus({ nama: 'Budi Santoso', isian: '', memproses: false });
   assert.equal(awal.namaKosong, false);
   assert.equal(awal.cocok, false);
+  assert.equal(awal.sibuk, false);
   assert.equal(awal.bisaKirim, false);
   assert.equal(awal.bisaTutup, true);
 
@@ -40,11 +51,23 @@ test('evaluasiDialogHapus: tombol hapus mati sampai cocokNama benar, dan aktif b
   assert.match(cocok.pesanStatus, /Nama cocok/);
 });
 
-test('evaluasiDialogHapus: saat memproses, tidak dapat mengirim ulang maupun ditutup', () => {
-  const sibuk = evaluasiDialogHapus({ nama: 'Budi Santoso', isian: 'Budi Santoso', memproses: true });
-  assert.equal(sibuk.cocok, true);
-  assert.equal(sibuk.bisaKirim, false);
-  assert.equal(sibuk.bisaTutup, false);
+test('evaluasiDialogHapus: memproses maupun memprosesSaran sama-sama mengunci kirim dan tutup', () => {
+  const saatHapus = evaluasiDialogHapus({ nama: 'Budi Santoso', isian: 'Budi Santoso', memproses: true });
+  assert.equal(saatHapus.cocok, true);
+  assert.equal(saatHapus.sibuk, true);
+  assert.equal(saatHapus.bisaKirim, false);
+  assert.equal(saatHapus.bisaTutup, false);
+
+  const saatSaran = evaluasiDialogHapus({
+    nama: 'Budi Santoso',
+    isian: 'Budi Santoso',
+    memproses: false,
+    memprosesSaran: true,
+  });
+  assert.equal(saatSaran.cocok, true);
+  assert.equal(saatSaran.sibuk, true);
+  assert.equal(saatSaran.bisaKirim, false);
+  assert.equal(saatSaran.bisaTutup, false);
 });
 
 test('evaluasiDialogHapus: nama kosong membuat tombol tetap mati dan menjelaskan alasannya tanpa kata "Anda"', () => {
@@ -59,21 +82,59 @@ test('evaluasiDialogHapus: nama kosong membuat tombol tetap mati dan menjelaskan
   }
 });
 
-test('bolehKirimDenganEnter: hanya mengizinkan Enter bila bisaKirim true dan bukan komposisi IME', () => {
-  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: false, bisaKirim: true }), true);
-  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: false, bisaKirim: false }), false);
-  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: true, bisaKirim: true }), false);
-  assert.equal(bolehKirimDenganEnter({ key: 'Escape', isComposing: false, bisaKirim: true }), false);
+test('putuskanKirimDialog: menolak kirim saat tidak cocok, sibuk, atau terkunci kirim ganda (membunuh mutan M10)', () => {
+  assert.deepEqual(
+    putuskanKirimDialog({ nama: 'Budi Santoso', isian: 'Budi', memproses: false, terkunci: false }),
+    { kirim: false, nilai: null },
+  );
+  assert.deepEqual(
+    putuskanKirimDialog({ nama: '', isian: '', memproses: false, terkunci: false }),
+    { kirim: false, nilai: null },
+  );
+  assert.deepEqual(
+    putuskanKirimDialog({ nama: 'Budi Santoso', isian: 'Budi Santoso', memproses: true, terkunci: false }),
+    { kirim: false, nilai: null },
+  );
+  assert.deepEqual(
+    putuskanKirimDialog({ nama: 'Budi Santoso', isian: 'Budi Santoso', memprosesSaran: true, terkunci: false }),
+    { kirim: false, nilai: null },
+  );
+  assert.deepEqual(
+    putuskanKirimDialog({ nama: 'Budi Santoso', isian: 'Budi Santoso', memproses: false, terkunci: true }),
+    { kirim: false, nilai: null },
+  );
+  assert.deepEqual(
+    putuskanKirimDialog({ nama: 'Budi Santoso', isian: 'budi santoso', memproses: false, terkunci: false }),
+    { kirim: true, nilai: 'budi santoso' },
+  );
 });
 
-test('siapkanTampilanPenolakan: menampilkan pesan, kategori valid, teks saran, dan tombol aksi opsional', () => {
+test('pilihPropsTampilDialog: mempertahankan cuplikan terakhir saat transisi keluar agar tidak berkedip nama kosong', () => {
+  const cuplikan = { nama: 'Budi Santoso', entitas: 'murid', galat: null };
+  const kosong = { nama: '', entitas: 'murid', galat: null };
+  const baru = { nama: 'Siti Rahma', entitas: 'murid', galat: null };
+
+  assert.equal(pilihPropsTampilDialog(true, baru, cuplikan), baru);
+  assert.equal(pilihPropsTampilDialog(false, kosong, cuplikan), cuplikan);
+  assert.equal(pilihPropsTampilDialog(false, kosong, null), kosong);
+});
+
+test('bolehKirimDenganEnter: menolak komposisi IME, keyCode 229 (Safari), tombol lain, dan saat tidak bisaKirim', () => {
+  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: false, keyCode: 13, bisaKirim: true }), true);
+  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: false, keyCode: 13, bisaKirim: false }), false);
+  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: true, keyCode: 13, bisaKirim: true }), false);
+  assert.equal(bolehKirimDenganEnter({ key: 'Enter', isComposing: false, keyCode: 229, bisaKirim: true }), false);
+  assert.equal(bolehKirimDenganEnter({ key: 'Escape', isComposing: false, keyCode: 27, bisaKirim: true }), false);
+});
+
+test('siapkanTampilanPenolakan: teks saran hanya tampil bila ada tombol aksi agar pesan server tidak terulang', () => {
   assert.equal(siapkanTampilanPenolakan(null), null);
 
   const err = {
     response: {
       status: 409,
       data: {
-        msg: 'Murid tidak dapat dihapus karena sudah punya riwayat.',
+        msg: 'Murid tidak dapat dihapus karena sudah punya riwayat. Keluarkan murid dari sekolah; riwayatnya tetap tersimpan.',
         kode: 'PUNYA_JEJAK',
         saran: 'KELUARKAN_DARI_SEKOLAH',
         kategori: ['KEHADIRAN', 'TAK_DIKENAL', 'PRESTASI'],
@@ -82,18 +143,22 @@ test('siapkanTampilanPenolakan: menampilkan pesan, kategori valid, teks saran, d
   };
 
   const tanpaCallback = siapkanTampilanPenolakan(err);
-  assert.equal(tanpaCallback.pesan, 'Murid tidak dapat dihapus karena sudah punya riwayat.');
+  assert.equal(
+    tanpaCallback.pesan,
+    'Murid tidak dapat dihapus karena sudah punya riwayat. Keluarkan murid dari sekolah; riwayatnya tetap tersimpan.',
+  );
   assert.deepEqual(tanpaCallback.kategori, [
     { kode: 'KEHADIRAN', label: 'Kehadiran' },
     { kode: 'PRESTASI', label: 'Prestasi' },
   ]);
   assert.equal(tanpaCallback.kodeSaran, 'KELUARKAN_DARI_SEKOLAH');
-  assert.match(tanpaCallback.teksSaran, /Keluarkan murid/);
   assert.equal(tanpaCallback.tampilkanTombolSaran, false);
+  assert.equal(tanpaCallback.teksSaran, null);
   assert.equal(tanpaCallback.labelTombolSaran, null);
 
   const denganCallback = siapkanTampilanPenolakan(err, { onAksiSaran: () => {} });
   assert.equal(denganCallback.tampilkanTombolSaran, true);
+  assert.match(denganCallback.teksSaran, /Keluarkan murid/);
   assert.equal(denganCallback.labelTombolSaran, 'Keluarkan dari sekolah');
 
   const labelKustom = siapkanTampilanPenolakan(err, {
@@ -103,44 +168,111 @@ test('siapkanTampilanPenolakan: menampilkan pesan, kategori valid, teks saran, d
   assert.equal(labelKustom.labelTombolSaran, 'Pindahkan status murid');
 });
 
-test('reducerDialogHapus: mengelola siklus buka, galat, tutup, dan peringatan menetap setelah sukses', () => {
-  const s1 = reducerDialogHapus(KEADAAN_AWAL_DIALOG_HAPUS, {
+test('reducerDialogHapus: daftar peringatan menetap tidak terhapus oleh sukses berikutnya dan menyimpan nama sasaran', () => {
+  let state = reducerDialogHapus(KEADAAN_AWAL_DIALOG_HAPUS, {
     type: 'BUKA',
-    target: { id: 1, nama: 'Budi Santoso' },
+    target: { id: 'x', nama: 'Budi Santoso' },
   });
-  assert.deepEqual(s1.target, { id: 1, nama: 'Budi Santoso' });
-  assert.equal(s1.galat, null);
-
-  const s2 = reducerDialogHapus(s1, {
-    type: 'GALAT',
-    galat: { response: { status: 409, data: { msg: 'Sudah punya riwayat', kode: 'PUNYA_JEJAK' } } },
-  });
-  assert.equal(s2.galat.pesan, 'Sudah punya riwayat');
-  assert.equal(s2.galat.kode, 'PUNYA_JEJAK');
-
-  // Membuka target lain membersihkan galat lama
-  const s3 = reducerDialogHapus(s2, {
-    type: 'BUKA',
-    target: { id: 2, nama: 'Siti Rahma' },
-  });
-  assert.equal(s3.target.id, 2);
-  assert.equal(s3.galat, null);
-
-  // Sukses menutup dialog dan menyimpan peringatan secara menetap
-  const s4 = reducerDialogHapus(s3, {
+  state = reducerDialogHapus(state, {
     type: 'BERHASIL',
     respons: {
       data: {
         msg: 'Akun dihapus',
-        peringatan: 'Data sudah dihapus, tetapi sesi perangkat belum seluruhnya dicabut.',
+        peringatan: 'Sesi loginnya belum berhasil dicabut.',
         data: { efek: { sesi_gagal: 1 } },
       },
     },
   });
-  assert.equal(s4.target, null);
-  assert.equal(s4.galat, null);
-  assert.equal(s4.peringatan, 'Data sudah dihapus, tetapi sesi perangkat belum seluruhnya dicabut.');
+  assert.equal(state.target, null);
+  assert.deepEqual(state.daftarPeringatan, [
+    { id: 1, nama: 'Budi Santoso', teks: 'Sesi loginnya belum berhasil dicabut.' },
+  ]);
 
-  const s5 = reducerDialogHapus(s4, { type: 'BERSIHKAN_PERINGATAN' });
-  assert.equal(s5.peringatan, null);
+  // Penghapusan akun Y yang bersih (peringatan: null) TIDAK boleh menghapus peringatan X
+  state = reducerDialogHapus(state, {
+    type: 'BUKA',
+    target: { id: 'y', nama: 'Siti Rahma' },
+  });
+  state = reducerDialogHapus(state, {
+    type: 'BERHASIL',
+    respons: { data: { msg: 'Akun dihapus', peringatan: null, data: { efek: { sesi_gagal: 0 } } } },
+  });
+  assert.deepEqual(state.daftarPeringatan, [
+    { id: 1, nama: 'Budi Santoso', teks: 'Sesi loginnya belum berhasil dicabut.' },
+  ]);
+
+  // Penghapusan akun Z dengan peringatan baru menambah daftar tanpa menimpa X
+  state = reducerDialogHapus(state, {
+    type: 'BUKA',
+    target: { id: 'z', nama: 'Andi Wijaya' },
+  });
+  state = reducerDialogHapus(state, {
+    type: 'BERHASIL',
+    respons: {
+      data: { msg: 'Akun dihapus', peringatan: 'Akses wali belum berhasil diperbarui.' },
+    },
+  });
+  assert.deepEqual(state.daftarPeringatan, [
+    { id: 1, nama: 'Budi Santoso', teks: 'Sesi loginnya belum berhasil dicabut.' },
+    { id: 2, nama: 'Andi Wijaya', teks: 'Akses wali belum berhasil diperbarui.' },
+  ]);
+
+  // Menghapus satu item peringatan menurut id
+  state = reducerDialogHapus(state, { type: 'BERSIHKAN_PERINGATAN', id: 1 });
+  assert.deepEqual(state.daftarPeringatan, [
+    { id: 2, nama: 'Andi Wijaya', teks: 'Akses wali belum berhasil diperbarui.' },
+  ]);
+
+  // Menghapus semua peringatan tanpa id
+  state = reducerDialogHapus(state, { type: 'BERSIHKAN_PERINGATAN' });
+  assert.deepEqual(state.daftarPeringatan, []);
+});
+
+test('reducerDialogHapus: GALAT dan BERHASIL mengabaikan idSasaran yang tidak cocok dan tetap jalan tanpa idSasaran', () => {
+  const bukaY = reducerDialogHapus(KEADAAN_AWAL_DIALOG_HAPUS, {
+    type: 'BUKA',
+    target: { id: 'Y', nama: 'Siti Rahma' },
+  });
+
+  // Respons lama untuk X saat dialog aktif untuk Y -> diabaikan
+  const galatX = reducerDialogHapus(bukaY, {
+    type: 'GALAT',
+    idSasaran: 'X',
+    galat: { response: { status: 409, data: { msg: 'Galat X', kode: 'PUNYA_JEJAK' } } },
+  });
+  assert.equal(galatX, bukaY);
+  assert.equal(galatX.galat, null);
+
+  const suksesX = reducerDialogHapus(bukaY, {
+    type: 'BERHASIL',
+    idSasaran: 'X',
+    respons: { data: { msg: 'X dihapus', peringatan: 'Peringatan X' } },
+  });
+  assert.equal(suksesX, bukaY);
+  assert.deepEqual(suksesX.target, { id: 'Y', nama: 'Siti Rahma' });
+  assert.deepEqual(suksesX.daftarPeringatan, []);
+
+  // Respons dengan idSasaran cocok (Y) -> diterapkan
+  const galatY = reducerDialogHapus(bukaY, {
+    type: 'GALAT',
+    idSasaran: 'Y',
+    galat: { response: { status: 409, data: { msg: 'Galat Y', kode: 'PUNYA_JEJAK' } } },
+  });
+  assert.equal(galatY.galat.pesan, 'Galat Y');
+
+  // Respons tanpa idSasaran -> tetap bekerja untuk pemanggil sederhana
+  const suksesTanpaId = reducerDialogHapus(galatY, {
+    type: 'BERHASIL',
+    respons: { data: { msg: 'Y dihapus' } },
+  });
+  assert.equal(suksesTanpaId.target, null);
+  assert.equal(suksesTanpaId.galat, null);
+
+  // Respons dengan idSasaran saat dialog sudah tertutup -> diabaikan
+  const galatSaatTutup = reducerDialogHapus(suksesTanpaId, {
+    type: 'GALAT',
+    idSasaran: 'Y',
+    galat: { response: { status: 500, data: { msg: 'Telat' } } },
+  });
+  assert.equal(galatSaatTutup, suksesTanpaId);
 });

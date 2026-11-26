@@ -47,6 +47,10 @@ export const LABEL_KATEGORI_HAPUS = Object.freeze({
   AKTIVITAS_AKUN: 'Aktivitas akun',
 });
 
+export const PESAN_TANPA_RESPONS = (
+  'Hasil penghapusan belum dapat dipastikan. Muat ulang daftar sebelum mencoba lagi.'
+);
+
 const PESAN_BAWAAN_KODE = Object.freeze({
   [KODE_PENOLAKAN_HAPUS.KONFIRMASI_NAMA_SALAH]:
     'Nama yang diketik tidak cocok. Ketik nama persis seperti tampil di daftar untuk menghapus.',
@@ -104,26 +108,36 @@ const punyaKunciBadanGalat = (obj) => (
 );
 
 const ambilSumberRespons = (galat) => {
-  if (galat && typeof galat === 'object' && 'response' in galat && galat.response && typeof galat.response === 'object') {
-    const status = typeof galat.response.status === 'number' ? galat.response.status : null;
-    const data = adalahObjekBiasa(galat.response.data) ? galat.response.data : null;
-    return { status, data };
+  if (galat && typeof galat === 'object' && 'response' in galat) {
+    if (galat.response && typeof galat.response === 'object') {
+      const status = typeof galat.response.status === 'number' ? galat.response.status : null;
+      const data = adalahObjekBiasa(galat.response.data) ? galat.response.data : null;
+      return { adaRespons: true, status, data };
+    }
+    return { adaRespons: false, status: null, data: null };
+  }
+  if (galat instanceof Error) {
+    return { adaRespons: false, status: null, data: null };
+  }
+  if (adalahObjekBiasa(galat) && (galat.isAxiosError === true || ('request' in galat && !punyaKunciBadanGalat(galat)))) {
+    return { adaRespons: false, status: null, data: null };
   }
   if (adalahObjekBiasa(galat) && !punyaKunciBadanGalat(galat) && 'data' in galat) {
     const status = typeof galat.status === 'number' ? galat.status : null;
     const data = adalahObjekBiasa(galat.data) ? galat.data : null;
-    return { status, data };
+    return { adaRespons: true, status, data };
   }
   if (adalahObjekBiasa(galat)) {
     const status = typeof galat.status === 'number' ? galat.status : null;
-    return { status, data: galat };
+    return { adaRespons: true, status, data: galat };
   }
-  return { status: null, data: null };
+  return { adaRespons: false, status: null, data: null };
 };
 
 /**
  * Membaca galat penghapusan (galat axios, objek respons, badan JSON mentah, atau string).
- * Urutan pesan: `msg` server apa adanya -> `message` server apa adanya -> `opsi.pesanBawaan` -> bawaan kode/status.
+ * Urutan pesan saat ada respons: `msg` server apa adanya -> `message` server apa adanya -> `opsi.pesanBawaan` -> bawaan kode/status.
+ * Saat tidak ada respons server (jaringan atau batas waktu): menandai `hasilTidakPasti: true` dengan `PESAN_TANPA_RESPONS`.
  * Mengembalikan `null` bila `galat` kosong.
  */
 export function bacaPenolakanHapus(galat, opsi = {}) {
@@ -135,10 +149,30 @@ export function bacaPenolakanHapus(galat, opsi = {}) {
   if (typeof galat === 'string') {
     const pesan = teksTerisi(galat);
     if (!pesan) return null;
-    return buatHasilPenolakan({ status: null, kode: null, alasan: null, pesan, infoSaran: null, kategori: [] });
+    return buatHasilPenolakan({
+      status: null,
+      kode: null,
+      alasan: null,
+      pesan,
+      infoSaran: null,
+      kategori: [],
+      hasilTidakPasti: false,
+    });
   }
 
-  const { status, data } = ambilSumberRespons(galat);
+  const { adaRespons, status, data } = ambilSumberRespons(galat);
+  if (!adaRespons) {
+    return buatHasilPenolakan({
+      status: null,
+      kode: null,
+      alasan: null,
+      pesan: PESAN_TANPA_RESPONS,
+      infoSaran: null,
+      kategori: [],
+      hasilTidakPasti: true,
+    });
+  }
+
   const kodeRaw = teksTerisi(data?.kode)?.trim() ?? null;
   const alasanRaw = teksTerisi(data?.alasan)?.trim() ?? null;
   const kode = kodeRaw ?? alasanRaw;
@@ -157,10 +191,18 @@ export function bacaPenolakanHapus(galat, opsi = {}) {
 
   const pesan = pesanServer ?? pesanBawaanOpsi ?? pesanDariKode ?? pesanDariStatus ?? PESAN_BAWAAN_UMUM;
 
-  return buatHasilPenolakan({ status, kode, alasan, pesan, infoSaran, kategori });
+  return buatHasilPenolakan({
+    status,
+    kode,
+    alasan,
+    pesan,
+    infoSaran,
+    kategori,
+    hasilTidakPasti: false,
+  });
 }
 
-function buatHasilPenolakan({ status, kode, alasan, pesan, infoSaran, kategori }) {
+function buatHasilPenolakan({ status, kode, alasan, pesan, infoSaran, kategori, hasilTidakPasti }) {
   const adalahTidakDitemukan = (
     status === 404
     || kode === KODE_PENOLAKAN_HAPUS.TIDAK_DITEMUKAN
@@ -174,6 +216,7 @@ function buatHasilPenolakan({ status, kode, alasan, pesan, infoSaran, kategori }
     saran: infoSaran ? infoSaran.kode : null,
     infoSaran,
     kategori,
+    hasilTidakPasti: Boolean(hasilTidakPasti),
     adalahKonfirmasiNamaSalah: kode === KODE_PENOLAKAN_HAPUS.KONFIRMASI_NAMA_SALAH,
     adalahTidakDitemukan,
     adalahSedangDiproses: kode === KODE_PENOLAKAN_HAPUS.SEDANG_DIPROSES,

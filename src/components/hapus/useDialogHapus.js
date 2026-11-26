@@ -4,7 +4,10 @@ import { KEADAAN_AWAL_DIALOG_HAPUS, reducerDialogHapus } from './keadaanDialogHa
 
 /**
  * Hook ringan untuk mengelola status dialog konfirmasi hapus, galat penolakan,
- * dan peringatan menetap pasca-hapus akun.
+ * dan daftar peringatan menetap pasca-hapus akun.
+ * - `catatGalat(galat, opsi)` dan `catatBerhasil(respons, opsi)` menerima `opsi.idSasaran`
+ *   opsional untuk mengabaikan respons lama dari sasaran lain.
+ * - `daftarPeringatan` menampung semua peringatan berikut nama sasaran dan hanya dihapus lewat `bersihkanPeringatan(id?)`.
  */
 export default function useDialogHapus() {
   const [state, dispatch] = useReducer(reducerDialogHapus, KEADAAN_AWAL_DIALOG_HAPUS);
@@ -18,7 +21,7 @@ export default function useDialogHapus() {
   }, []);
 
   const catatGalat = useCallback((galat, opsi) => {
-    dispatch({ type: 'GALAT', galat, opsi });
+    dispatch({ type: 'GALAT', galat, opsi, idSasaran: opsi?.idSasaran });
   }, []);
 
   const bersihkanGalat = useCallback(() => {
@@ -27,19 +30,30 @@ export default function useDialogHapus() {
 
   const catatBerhasil = useCallback((respons, opsi) => {
     const hasil = bacaHasilHapus(respons, opsi);
-    dispatch({ type: 'BERHASIL', respons, opsi });
+    dispatch({
+      type: 'BERHASIL',
+      respons,
+      opsi,
+      idSasaran: opsi?.idSasaran,
+      nama: opsi?.nama,
+    });
     return hasil;
   }, []);
 
-  const bersihkanPeringatan = useCallback(() => {
-    dispatch({ type: 'BERSIHKAN_PERINGATAN' });
+  const bersihkanPeringatan = useCallback((id) => {
+    dispatch({ type: 'BERSIHKAN_PERINGATAN', id });
   }, []);
+
+  const peringatanTerakhir = state.daftarPeringatan.length > 0
+    ? state.daftarPeringatan[state.daftarPeringatan.length - 1].teks
+    : null;
 
   return {
     target: state.target,
     open: Boolean(state.target),
     galat: state.galat,
-    peringatan: state.peringatan,
+    daftarPeringatan: state.daftarPeringatan,
+    peringatan: peringatanTerakhir,
     buka,
     tutup,
     catatGalat,

@@ -17,15 +17,19 @@ import {
   bolehKirimDenganEnter,
   evaluasiDialogHapus,
   judulDialogHapus,
+  pilihPropsTampilDialog,
+  putuskanKirimDialog,
 } from './keadaanDialogHapus';
 
 /**
  * Dialog konfirmasi hapus berbasis "ketik nama".
- * - Tombol hapus mati sampai masukan cocok menurut `cocokNama` atau saat `memproses` aktif.
+ * - Tombol hapus mati sampai masukan cocok menurut `cocokNama` atau saat sibuk (`memproses` atau `memprosesSaran`).
+ * - Mengunci pengiriman secara sinkron untuk mencegah kirim ganda sebelum induk menyetel `memproses`.
  * - Isian dikosongkan setiap dialog dibuka ulang atau `nama` pembanding berganti.
- * - Enter mengirim hanya bila nama cocok dan tidak sedang memproses.
- * - Dialog tidak dapat ditutup (backdrop, Escape, tombol Batal) selama `memproses` aktif.
- * - Nama pembanding kosong membuat tombol tetap mati dengan penjelasan yang jelas.
+ * - Mempertahankan cuplikan tampilan terakhir selama transisi keluar agar tidak berkedip "Nama pembanding tidak tersedia".
+ * - Enter mengirim hanya bila cocok, tidak sibuk, dan bukan komposisi IME (termasuk `keyCode === 229`).
+ * - Submit memanggil `stopPropagation()` supaya tidak menggelembung ke `<form>` induk (mis. Formik).
+ * - Dialog tidak dapat ditutup selama sibuk; isian memakai `readOnly` agar fokus tetap terjaga sesudah penolakan.
  */
 export default function DialogKonfirmasiHapus({
   open,
@@ -43,7 +47,10 @@ export default function DialogKonfirmasiHapus({
   judul,
 }) {
   const [isian, setIsian] = useState('');
+  const [cuplikan, setCuplikan] = useState(null);
   const inputRef = useRef(null);
+  const kunciKirimRef = useRef(false);
+  const sibukSebelumnyaRef = useRef(false);
 
   const idDasar = useId();
   const idJudul = `${idDasar}-judul`;
@@ -51,12 +58,47 @@ export default function DialogKonfirmasiHapus({
   const idIsian = `${idDasar}-isian`;
   const idBantuan = `${idDasar}-bantuan`;
 
+  const propsTerkini = { entitas, nama, petunjuk, galat, judul, labelTombol };
+  const tampil = pilihPropsTampilDialog(open, propsTerkini, cuplikan);
+
   useEffect(() => {
-    if (open) setIsian('');
+    if (open) {
+      setCuplikan({ entitas, nama, petunjuk, galat, judul, labelTombol });
+    }
+  }, [open, entitas, nama, petunjuk, galat, judul, labelTombol]);
+
+  useEffect(() => {
+    if (open) {
+      setIsian('');
+      kunciKirimRef.current = false;
+    }
   }, [open, nama]);
 
-  const keadaan = evaluasiDialogHapus({ nama, isian, memproses });
-  const judulTampil = judulDialogHapus(entitas, judul);
+  const keadaan = evaluasiDialogHapus({
+    nama: tampil.nama,
+    isian,
+    memproses,
+    memprosesSaran,
+  });
+  const judulTampil = judulDialogHapus(tampil.entitas, tampil.judul);
+
+  // Lepas kunci sinkron dan kembalikan fokus ke isian ketika proses selesai (mis. penolakan).
+  useEffect(() => {
+    if (!keadaan.sibuk) {
+      kunciKirimRef.current = false;
+      if (sibukSebelumnyaRef.current && open && !keadaan.namaKosong) {
+        inputRef.current?.focus();
+      }
+    }
+    sibukSebelumnyaRef.current = keadaan.sibuk;
+  }, [keadaan.sibuk, keadaan.namaKosong, open]);
+
+  // Lepas kunci sinkron jika galat baru masuk walaupun induk tidak sempat membalik `memproses`.
+  useEffect(() => {
+    if (!keadaan.sibuk) {
+      kunciKirimRef.current = false;
+    }
+  }, [galat, keadaan.sibuk]);
 
   const handleTutup = () => {
     if (!keadaan.bisaTutup) return;
@@ -65,16 +107,37 @@ export default function DialogKonfirmasiHapus({
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (!keadaan.bisaKirim) return;
-    onKonfirmasi(isian);
+    event.stopPropagation();
+    const keputusan = putuskanKirimDialog({
+      nama: tampil.nama,
+      isian,
+      memproses,
+      memprosesSaran,
+      terkunci: kunciKirimRef.current,
+    });
+    if (!keputusan.kirim) return;
+    kunciKirimRef.current = true;
+    try {
+      const hasil = onKonfirmasi(keputusan.nilai);
+      if (hasil && typeof hasil.then === 'function') {
+        Promise.resolve(hasil).then(
+          () => { kunciKirimRef.current = false; },
+          () => { kunciKirimRef.current = false; },
+        );
+      }
+    } catch (err) {
+      kunciKirimRef.current = false;
+      throw err;
+    }
   };
 
   const handleKeyDown = (event) => {
     if (event.key !== 'Enter') return;
     const boleh = bolehKirimDenganEnter({
       key: event.key,
-      isComposing: Boolean(event.nativeEvent?.isComposing),
-      bisaKirim: keadaan.bisaKirim,
+      isComposing: Boolean(event.nativeEvent?.isComposing || event.isComposing),
+      keyCode: event.nativeEvent?.keyCode ?? event.keyCode ?? 0,
+      bisaKirim: keadaan.bisaKirim && !kunciKirimRef.current,
     });
     if (!boleh) event.preventDefault();
   };
@@ -83,7 +146,7 @@ export default function DialogKonfirmasiHapus({
     <Dialog
       open={open}
       onClose={handleTutup}
-      disableEscapeKeyDown={memproses}
+      disableEscapeKeyDown={keadaan.sibuk}
       maxWidth="sm"
       fullWidth
       aria-labelledby={idJudul}
@@ -97,6 +160,11 @@ export default function DialogKonfirmasiHapus({
         transition: {
           onEntered: () => {
             if (!keadaan.namaKosong) inputRef.current?.focus();
+          },
+          onExited: () => {
+            setCuplikan(null);
+            setIsian('');
+            kunciKirimRef.current = false;
           },
         },
       }}
@@ -131,9 +199,9 @@ export default function DialogKonfirmasiHapus({
           Tindakan ini bersifat permanen dan tidak dapat dibatalkan.
         </Typography>
 
-        {petunjuk && (
+        {tampil.petunjuk && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            {petunjuk}
+            {tampil.petunjuk}
           </Alert>
         )}
 
@@ -178,33 +246,37 @@ export default function DialogKonfirmasiHapus({
               id={idIsian}
               inputRef={inputRef}
               value={isian}
-              onChange={(event) => setIsian(event.target.value)}
+              onChange={(event) => {
+                if (!keadaan.sibuk) setIsian(event.target.value);
+              }}
               onKeyDown={handleKeyDown}
-              disabled={memproses}
               fullWidth
               size="small"
               autoComplete="off"
               placeholder="Ketik nama pembanding di sini"
+              sx={keadaan.sibuk ? { '& .MuiInputBase-root': { bgcolor: 'action.disabledBackground' } } : undefined}
               slotProps={{
                 htmlInput: {
+                  readOnly: keadaan.sibuk,
+                  'aria-readonly': keadaan.sibuk || undefined,
                   'aria-describedby': idBantuan,
                   spellCheck: false,
                 },
               }}
             />
 
-            <FormHelperText id={idBantuan} sx={{ mx: 0, mt: 0.75 }}>
+            <FormHelperText id={idBantuan} aria-live="polite" aria-atomic="true" sx={{ mx: 0, mt: 0.75 }}>
               {keadaan.pesanStatus}
             </FormHelperText>
           </Box>
         )}
 
-        {galat && (
+        {tampil.galat && (
           <PanelPenolakanHapus
-            penolakan={galat}
+            penolakan={tampil.galat}
             onAksiSaran={onAksiSaran}
             labelAksiSaran={labelAksiSaran}
-            memprosesSaran={memprosesSaran}
+            memprosesSaran={keadaan.sibuk}
             sx={{ mt: 2 }}
           />
         )}
@@ -216,7 +288,7 @@ export default function DialogKonfirmasiHapus({
           variant="outlined"
           color="secondary"
           onClick={handleTutup}
-          disabled={memproses}
+          disabled={keadaan.sibuk}
         >
           Batal
         </Button>
@@ -227,7 +299,7 @@ export default function DialogKonfirmasiHapus({
           disabled={!keadaan.bisaKirim}
           startIcon={memproses ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
-          {memproses ? 'Menghapus...' : labelTombol}
+          {memproses ? 'Menghapus...' : tampil.labelTombol}
         </Button>
       </DialogActions>
     </Dialog>

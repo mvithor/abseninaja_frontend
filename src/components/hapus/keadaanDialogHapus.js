@@ -6,6 +6,11 @@ export const ALASAN_NAMA_KOSONG = (
   + 'Muat ulang data atau lengkapi nama terlebih dahulu.'
 );
 
+/** Satu penentu "sibuk" gabungan agar aksi hapus dan aksi saran tidak berjalan bersamaan. */
+export function adalahSibukDialog({ memproses = false, memprosesSaran = false } = {}) {
+  return Boolean(memproses || memprosesSaran);
+}
+
 /** Judul bawaan dialog konfirmasi hapus. */
 export function judulDialogHapus(entitas, judulKustom) {
   if (typeof judulKustom === 'string' && judulKustom.trim() !== '') return judulKustom.trim();
@@ -14,11 +19,26 @@ export function judulDialogHapus(entitas, judulKustom) {
 }
 
 /**
+ * Memilih props tampilan dialog: saat `open` true selalu memakai nilai terkini;
+ * saat `open` false (selama transisi keluar), mempertahankan cuplikan terakhir
+ * agar tidak muncul kedipan "Nama pembanding tidak tersedia" ketika induk mengosongkan target.
+ */
+export function pilihPropsTampilDialog(open, terkini, cuplikanTerakhir) {
+  if (open) return terkini;
+  return cuplikanTerakhir ?? terkini;
+}
+
+/**
  * Mengevaluasi status tombol, ketersediaan nama pembanding, dan teks panduan dialog "ketik nama".
  * Fungsi murni agar seluruh syarat aktif/mati tombol dapat diuji tanpa DOM.
  */
-export function evaluasiDialogHapus({ nama, isian = '', memproses = false } = {}) {
-  const sibuk = Boolean(memproses);
+export function evaluasiDialogHapus({
+  nama,
+  isian = '',
+  memproses = false,
+  memprosesSaran = false,
+} = {}) {
+  const sibuk = adalahSibukDialog({ memproses, memprosesSaran });
   const namaTernormalisasi = normalisasiNama(nama);
   const namaKosong = namaTernormalisasi === '';
   const namaTampil = typeof nama === 'string' ? nama.trim() : '';
@@ -37,6 +57,7 @@ export function evaluasiDialogHapus({ nama, isian = '', memproses = false } = {}
     namaTampil,
     namaKosong,
     cocok,
+    sibuk,
     bisaKirim,
     bisaTutup,
     pesanStatus,
@@ -44,12 +65,43 @@ export function evaluasiDialogHapus({ nama, isian = '', memproses = false } = {}
   };
 }
 
-/** Enter hanya boleh mengirim saat nama cocok, tidak sedang memproses, dan bukan komposisi IME. */
-export function bolehKirimDenganEnter({ key, isComposing = false, bisaKirim = false } = {}) {
-  return key === 'Enter' && !isComposing && Boolean(bisaKirim);
+/**
+ * Keputusan murni untuk pengiriman form dialog konfirmasi hapus.
+ * Melindungi dari kirim saat nama belum cocok, dialog sibuk, atau sedang terkunci terhadap kirim ganda.
+ */
+export function putuskanKirimDialog({
+  nama,
+  isian = '',
+  memproses = false,
+  memprosesSaran = false,
+  terkunci = false,
+} = {}) {
+  const keadaan = evaluasiDialogHapus({ nama, isian, memproses, memprosesSaran });
+  if (!keadaan.bisaKirim || terkunci) {
+    return { kirim: false, nilai: null };
+  }
+  return { kirim: true, nilai: isian };
 }
 
-/** Menyiapkan data tampilan untuk PanelPenolakanHapus dari hasil `bacaPenolakanHapus` atau galat mentah. */
+/**
+ * Enter hanya boleh mengirim saat nama cocok, tidak sibuk, bukan komposisi IME,
+ * dan bukan `keyCode === 229` (pola Safari saat mengakhiri komposisi).
+ */
+export function bolehKirimDenganEnter({
+  key,
+  isComposing = false,
+  keyCode = 0,
+  bisaKirim = false,
+} = {}) {
+  if (key !== 'Enter') return false;
+  if (isComposing || keyCode === 229) return false;
+  return Boolean(bisaKirim);
+}
+
+/**
+ * Menyiapkan data tampilan untuk PanelPenolakanHapus dari hasil `bacaPenolakanHapus` atau galat mentah.
+ * Teks saran hanya ditampilkan bila tombol aksi (`onAksiSaran`) tersedia agar pesan server tidak terulang.
+ */
 export function siapkanTampilanPenolakan(penolakan, { onAksiSaran, labelAksiSaran } = {}) {
   const data = bacaPenolakanHapus(penolakan);
   if (!data) return null;
@@ -65,7 +117,7 @@ export function siapkanTampilanPenolakan(penolakan, { onAksiSaran, labelAksiSara
     data,
     pesan: data.pesan,
     kategori: data.kategori,
-    teksSaran: data.infoSaran?.teks ?? null,
+    teksSaran: tampilkanTombolSaran ? data.infoSaran.teks : null,
     kodeSaran: data.saran,
     tampilkanTombolSaran,
     labelTombolSaran: tampilkanTombolSaran ? labelTombol : null,
@@ -75,10 +127,35 @@ export function siapkanTampilanPenolakan(penolakan, { onAksiSaran, labelAksiSara
 export const KEADAAN_AWAL_DIALOG_HAPUS = Object.freeze({
   target: null,
   galat: null,
-  peringatan: null,
+  daftarPeringatan: Object.freeze([]),
+  urutanPeringatan: 0,
 });
 
-/** Reducer murni untuk `useDialogHapus` (buka, tutup, galat penolakan, sukses + peringatan menetap). */
+const ambilIdSasaran = (target) => {
+  if (target === null || target === undefined) return null;
+  if (typeof target === 'object') return target.id ?? null;
+  return target;
+};
+
+const cocokIdSasaran = (target, idSasaran) => {
+  if (idSasaran === undefined || idSasaran === null) return true;
+  const idAktif = ambilIdSasaran(target);
+  return idAktif !== null && idAktif === idSasaran;
+};
+
+const ambilNamaSasaran = (namaAksi, target) => {
+  const mentah = typeof namaAksi === 'string' ? namaAksi : (typeof target?.nama === 'string' ? target.nama : '');
+  const bersih = mentah.trim();
+  return bersih !== '' ? bersih : null;
+};
+
+/**
+ * Reducer murni untuk `useDialogHapus`:
+ * - Peringatan pasca-hapus dikumpulkan sebagai daftar (`daftarPeringatan`) berikut nama sasaran
+ *   dan tidak pernah dihapus oleh penghapusan sukses berikutnya; hanya `BERSIHKAN_PERINGATAN` yang menghapus.
+ * - `GALAT` dan `BERHASIL` dapat membawa `idSasaran` opsional; respons dengan id yang tidak cocok
+ *   dengan sasaran aktif diabaikan, dan tetap bekerja normal bila `idSasaran` tidak diberikan.
+ */
 export function reducerDialogHapus(state, action) {
   switch (action?.type) {
     case 'BUKA':
@@ -86,19 +163,43 @@ export function reducerDialogHapus(state, action) {
     case 'TUTUP':
       return { ...state, target: null, galat: null };
     case 'GALAT':
+      if (!cocokIdSasaran(state.target, action.idSasaran)) return state;
       return { ...state, galat: bacaPenolakanHapus(action.galat, action.opsi) };
     case 'BERSIHKAN_GALAT':
       return { ...state, galat: null };
     case 'BERHASIL': {
+      if (!cocokIdSasaran(state.target, action.idSasaran)) return state;
       const hasil = bacaHasilHapus(action.respons, action.opsi);
+      if (hasil.peringatan) {
+        const idBaru = (state.urutanPeringatan || 0) + 1;
+        const entriBaru = {
+          id: idBaru,
+          nama: ambilNamaSasaran(action.nama, state.target),
+          teks: hasil.peringatan,
+        };
+        return {
+          ...state,
+          target: null,
+          galat: null,
+          daftarPeringatan: [...(state.daftarPeringatan || []), entriBaru],
+          urutanPeringatan: idBaru,
+        };
+      }
       return {
+        ...state,
         target: null,
         galat: null,
-        peringatan: hasil.peringatan,
       };
     }
-    case 'BERSIHKAN_PERINGATAN':
-      return { ...state, peringatan: null };
+    case 'BERSIHKAN_PERINGATAN': {
+      if (action.id !== undefined && action.id !== null) {
+        return {
+          ...state,
+          daftarPeringatan: (state.daftarPeringatan || []).filter((item) => item.id !== action.id),
+        };
+      }
+      return { ...state, daftarPeringatan: [] };
+    }
     default:
       return state;
   }

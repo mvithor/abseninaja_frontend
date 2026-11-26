@@ -4,6 +4,7 @@ import {
   INFO_SARAN_HAPUS,
   KODE_PENOLAKAN_HAPUS,
   LABEL_KATEGORI_HAPUS,
+  PESAN_TANPA_RESPONS,
   SARAN_HAPUS,
   bacaHasilHapus,
   bacaKategoriHapus,
@@ -49,6 +50,7 @@ test('bacaPenolakanHapus: membaca badan terstruktur lengkap dengan saran dan kat
     { kode: 'NILAI_DAN_TUGAS', label: 'Nilai dan tugas' },
     { kode: 'KANTIN', label: 'Kantin' },
   ]);
+  assert.equal(hasil.hasilTidakPasti, false);
   assert.equal(hasil.adalahKonfirmasiNamaSalah, false);
   assert.equal(hasil.adalahTidakDitemukan, false);
   assert.equal(hasil.adalahSedangDiproses, false);
@@ -69,10 +71,34 @@ test('bacaPenolakanHapus: urutan prioritas pesan adalah msg -> message -> bawaan
     { pesanBawaan: 'Gagal menghapus murid.' },
   );
   assert.equal(dariBawaanOpsi.pesan, 'Gagal menghapus murid.');
+  assert.equal(dariBawaanOpsi.hasilTidakPasti, false);
+});
 
-  const dariGalatJaringan = bacaPenolakanHapus(new Error('Network Error'));
-  assert.notEqual(dariGalatJaringan.pesan, 'Network Error');
-  assert.equal(dariGalatJaringan.pesan, 'Penghapusan tidak dapat dilakukan.');
+test('bacaPenolakanHapus: tanpa respons server (jaringan atau batas waktu) memberi pesan ketidakpastian', () => {
+  const jaringan = bacaPenolakanHapus(new Error('Network Error'));
+  assert.equal(jaringan.status, null);
+  assert.equal(jaringan.kode, null);
+  assert.equal(jaringan.hasilTidakPasti, true);
+  assert.equal(jaringan.pesan, PESAN_TANPA_RESPONS);
+  assert.equal(
+    jaringan.pesan,
+    'Hasil penghapusan belum dapat dipastikan. Muat ulang daftar sebelum mencoba lagi.',
+  );
+
+  // Axios timeout dengan objek biasa maupun Error tanpa response tidak boleh tertukar dengan pesan server atau pesanBawaan
+  const batasWaktuObjek = bacaPenolakanHapus(
+    { isAxiosError: true, code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded', response: undefined },
+    { pesanBawaan: 'Gagal menghapus murid.' },
+  );
+  assert.equal(batasWaktuObjek.hasilTidakPasti, true);
+  assert.equal(batasWaktuObjek.pesan, PESAN_TANPA_RESPONS);
+
+  const batasWaktuError = new Error('timeout of 60000ms exceeded');
+  batasWaktuError.code = 'ECONNABORTED';
+  batasWaktuError.request = {};
+  const hasilTimeout = bacaPenolakanHapus(batasWaktuError, { pesanBawaan: 'Gagal menghapus murid.' });
+  assert.equal(hasilTimeout.hasilTidakPasti, true);
+  assert.equal(hasilTimeout.pesan, PESAN_TANPA_RESPONS);
 });
 
 test('bacaPenolakanHapus: badan backend lama hanya mengirim msg tanpa kode tetap terbaca benar', () => {
@@ -84,6 +110,7 @@ test('bacaPenolakanHapus: badan backend lama hanya mengirim msg tanpa kode tetap
   assert.equal(hasil.saran, null);
   assert.equal(hasil.infoSaran, null);
   assert.deepEqual(hasil.kategori, []);
+  assert.equal(hasil.hasilTidakPasti, false);
 });
 
 test('bacaPenolakanHapus: mengenali semua kode penolakan dan status khusus (404, 403, 409)', () => {
@@ -158,6 +185,7 @@ test('bacaPenolakanHapus: aman untuk badan non-objek (HTML 502) dan idempoten', 
   const html = bacaPenolakanHapus(galatAxios(502, '<html>502 Bad Gateway</html>'));
   assert.equal(html.status, 502);
   assert.equal(html.pesan, 'Penghapusan tidak dapat dilakukan.');
+  assert.equal(html.hasilTidakPasti, false);
 
   const pertama = bacaPenolakanHapus({
     msg: 'Ditolak',
