@@ -89,7 +89,8 @@ const PrestasiSiswaEditForm = ({
   handleDateChange,
   handleFileChange,
   filesState,
-  isLoading
+  isLoading,
+  isSubmitting = false
 }) => {
   const [opsiTersimpan, setOpsiTersimpan] = useState(LARIK_KOSONG);
 
@@ -626,7 +627,7 @@ const PrestasiSiswaEditForm = ({
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-        <SubmitButton type="submit" isLoading={isLoading}>
+        <SubmitButton type="submit" isLoading={isSubmitting}>
           Simpan
         </SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
@@ -649,7 +650,8 @@ PrestasiSiswaEditForm.propTypes = {
     bukti_sertifikat: PropTypes.any,
     foto_kegiatan: PropTypes.any,
   }).isRequired,
-  isLoading: PropTypes.bool.isRequired
+  isLoading: PropTypes.bool.isRequired,
+  isSubmitting: PropTypes.bool
 };
 
 export default PrestasiSiswaEditForm;

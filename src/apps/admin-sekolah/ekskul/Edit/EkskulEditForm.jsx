@@ -22,6 +22,7 @@ const EkskulEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
+  isSubmitting = false,
   isPegawaiLoading,
   onPembinaChange,
   onLogoChange,
@@ -153,7 +154,7 @@ const EkskulEditForm = ({
       </Grid>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}>
-        <SubmitButton type="submit">Simpan</SubmitButton>
+        <SubmitButton type="submit" isLoading={isSubmitting}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

@@ -13,6 +13,7 @@ import {
   tahunAjaranSekarang, tandaPermintaan, validasiDaftarBlankoImpor,
 } from './impor';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 
 const BERSAMA_AWAL = () => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(), mapel: '' });
 
@@ -122,11 +123,17 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
     },
   });
 
-  const sibuk = periksa.isPending || simpan.isPending;
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: simpan.isPending,
+    sudahBerhasil: simpan.isSuccess,
+  });
+  const sibuk = periksa.isPending || tombolSimpanTerkunci;
 
   function kosongkan() {
     pengontrolRef.current?.abort();
     pengontrolRef.current = null;
+    periksa.reset();
+    simpan.reset();
     setButir([]); setBersama(BERSAMA_AWAL()); setLaporan(null); setDapatDisimpan(false);
     setTandaPeriksa(null); setDitolak([]); setGalatUnggah(null); setStatusUnggah(null);
     setAksiTerakhir(null);
@@ -145,6 +152,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   const hapusButir = (id) => { setButir((b) => b.filter((x) => x.id !== id)); bersihkanHasil(); };
 
   const kirim = (mutasi, jenisAksi) => () => {
+    if (sibuk) return;
     const validasi = validasiDaftarBlankoImpor(butir.map((b) => b.file));
     if (!validasi.valid) {
       setGalatUnggah({

@@ -23,6 +23,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
@@ -259,7 +260,13 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     }));
   };
 
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const kirimPrestasi = () => {
+    if (tombolSimpanTerkunci) return;
     const siswaIds = formState.siswaTerpilih.map((s) => s.id);
 
     if (!formState.nama_prestasi ||
@@ -738,7 +745,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       <Box
         sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}
       >
-        <SubmitButton isLoading={mutation.isPending}>Simpan</SubmitButton>
+        <SubmitButton isLoading={tombolSimpanTerkunci}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

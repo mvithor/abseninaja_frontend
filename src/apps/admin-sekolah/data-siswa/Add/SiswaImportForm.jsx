@@ -19,6 +19,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@mui/material';
 import CancelButton from 'src/components/button-group/CancelButton';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
@@ -34,6 +35,7 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [sudahBerhasil, setSudahBerhasil] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [showKelas, setShowKelas] = useState(false);
   const [statusUnggah, setStatusUnggah] = useState(null);
@@ -96,7 +98,13 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
     }
   };
 
+  const tombolImporTerkunci = apakahKirimTerkunci({
+    sedangMengirim: isImporting,
+    sudahBerhasil,
+  });
+
   const handleImport = async () => {
+    if (tombolImporTerkunci) return;
     if (!file) {
       setError('Pilih file Excel terlebih dahulu');
       return;
@@ -129,6 +137,7 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
       setImportResult(data);
       queryClient.invalidateQueries({ queryKey: ['siswa'] });
       if (data.gagal === 0) {
+        setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data berhasil diimport`);
         setTimeout(() => navigate('/dashboard/admin-sekolah/siswa'), 3000);
       } else {
@@ -357,7 +366,7 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
           variant="contained"
           startIcon={isImporting ? <CircularProgress size={14} color="inherit" /> : <IconUpload size={16} />}
           onClick={handleImport}
-          disabled={isImporting || !file}
+          disabled={tombolImporTerkunci || !file}
           sx={{
             textTransform: 'none',
             bgcolor: '#973BE0',

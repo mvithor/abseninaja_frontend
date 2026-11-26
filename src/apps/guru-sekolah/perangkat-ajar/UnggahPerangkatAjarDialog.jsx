@@ -14,6 +14,7 @@ import {
 import { IconFileTypePdf, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
 import {
@@ -103,7 +104,13 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
     setFile(pesan ? null : terpilih);
   };
 
+  const tombolUnggahTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const handleUnggah = () => {
+    if (tombolUnggahTerkunci) return;
     const pesan = validasiFilePdf(file);
     if (pesan) {
       setError(pesan);
@@ -202,7 +209,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
           onClick={handleUnggah}
           variant="contained"
           startIcon={<IconUpload size={16} />}
-          disabled={!file || mutation.isPending}
+          disabled={!file || tombolUnggahTerkunci}
         >
           {mutation.isPending ? 'Mengunggah...' : 'Unggah'}
         </Button>

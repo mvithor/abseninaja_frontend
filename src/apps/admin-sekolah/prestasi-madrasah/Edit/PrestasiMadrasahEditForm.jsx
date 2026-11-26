@@ -72,6 +72,7 @@ const PrestasiMadrasahEditForm = ({
   handleFileChange,
   filesState,
   isLoading,
+  isSubmitting = false,
 }) => {
   const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
   const sumberSertifikat = pilihSumberBerkas(berkasAktif, prestasiData?.bukti_sertifikat_url);
@@ -433,7 +434,7 @@ const PrestasiMadrasahEditForm = ({
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-        <SubmitButton type="submit" isLoading={isLoading}>
+        <SubmitButton type="submit" isLoading={isSubmitting}>
           Simpan
         </SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
@@ -455,6 +456,7 @@ PrestasiMadrasahEditForm.propTypes = {
     foto_kegiatan: PropTypes.any,
   }).isRequired,
   isLoading: PropTypes.bool.isRequired,
+  isSubmitting: PropTypes.bool,
 };
 
 export default PrestasiMadrasahEditForm;

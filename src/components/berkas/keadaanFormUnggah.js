@@ -20,3 +20,21 @@ export function harusInisialisasiFormEdit({
   const sudah = idTerinisialisasi == null ? '' : String(idTerinisialisasi).trim();
   return kunci !== sudah;
 }
+
+/**
+ * Menentukan apakah tombol simpan/impor utama harus dinonaktifkan.
+ * Tetap terkunci selama permintaan berlangsung (`sedangMengirim`), sesudah berhasil
+ * (`sudahBerhasil`) hingga berpindah halaman, serta saat `hasilTidakPasti` belum diperiksa.
+ */
+export function apakahKirimTerkunci({
+  sedangMengirim = false,
+  sudahBerhasil = false,
+  hasilTidakPasti = false,
+  sudahPeriksaHasilTidakPasti = false,
+} = {}) {
+  return Boolean(
+    sedangMengirim ||
+      sudahBerhasil ||
+      (hasilTidakPasti && !sudahPeriksaHasilTidakPasti)
+  );
+}

@@ -27,6 +27,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
@@ -88,6 +89,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [sudahBerhasil, setSudahBerhasil] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
@@ -138,7 +140,13 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
     }
   };
 
+  const tombolImporTerkunci = apakahKirimTerkunci({
+    sedangMengirim: isImporting,
+    sudahBerhasil,
+  });
+
   const handleImport = async () => {
+    if (tombolImporTerkunci) return;
     if (!file) {
       setError('Pilih file Excel terlebih dahulu');
       return;
@@ -171,6 +179,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
       setImportResult(data);
       queryClient.invalidateQueries({ queryKey: ['alumni'] });
       if (data.gagal === 0) {
+        setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data alumni berhasil diimport`);
         setTimeout(() => navigate('/dashboard/admin-sekolah/alumni'), 3000);
       }
@@ -448,7 +457,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
           variant="contained"
           startIcon={isImporting ? <CircularProgress size={14} color="inherit" /> : <IconUpload size={16} />}
           onClick={handleImport}
-          disabled={isImporting || !file}
+          disabled={tombolImporTerkunci || !file}
           sx={{
             textTransform: 'none',
             bgcolor: '#973BE0',

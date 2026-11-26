@@ -13,6 +13,7 @@ import CustomTextField from "src/components/forms/theme-elements/CustomTextField
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
+import { apakahKirimTerkunci } from "src/components/berkas/keadaanFormUnggah";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { IconBuilding } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -116,7 +117,13 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     }));
   };
 
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const kirimFormulir = () => {
+    if (tombolSimpanTerkunci) return;
     if (formState.logo_file) {
       const hasil = validasiBerkasLogoEkskul(formState.logo_file);
       if (!hasil.valid) {
@@ -293,7 +300,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
         sx={{ mt: 2 }}
       />
       <Box sx={{display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 2 }} >
-        <SubmitButton isLoading={mutation.isPending}>Simpan</SubmitButton>
+        <SubmitButton isLoading={tombolSimpanTerkunci}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
      </Box>
     </Box>

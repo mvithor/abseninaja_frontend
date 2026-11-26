@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { harusInisialisasiFormEdit } from './keadaanFormUnggah.js';
+import {
+  apakahKirimTerkunci,
+  harusInisialisasiFormEdit,
+} from './keadaanFormUnggah.js';
 
 describe('harusInisialisasiFormEdit', () => {
   it('mengembalikan true sekali saat data pertama kali datang untuk sebuah id', () => {
@@ -63,6 +66,36 @@ describe('harusInisialisasiFormEdit', () => {
         idSaatIni: '',
         idTerinisialisasi: null,
         dataTersedia: true,
+      }),
+      false
+    );
+  });
+});
+
+describe('apakahKirimTerkunci', () => {
+  it('mengunci tombol saat sedang mengirim dan tetap terkunci sesudah berhasil hingga pindah halaman', () => {
+    assert.equal(apakahKirimTerkunci({ sedangMengirim: false, sudahBerhasil: false }), false);
+    assert.equal(apakahKirimTerkunci({ sedangMengirim: true, sudahBerhasil: false }), true);
+    assert.equal(apakahKirimTerkunci({ sedangMengirim: false, sudahBerhasil: true }), true);
+    assert.equal(apakahKirimTerkunci({ sedangMengirim: true, sudahBerhasil: true }), true);
+  });
+
+  it('mengunci tombol utama saat hasilTidakPasti hingga pengguna selesai memeriksa', () => {
+    assert.equal(
+      apakahKirimTerkunci({
+        sedangMengirim: false,
+        sudahBerhasil: false,
+        hasilTidakPasti: true,
+        sudahPeriksaHasilTidakPasti: false,
+      }),
+      true
+    );
+    assert.equal(
+      apakahKirimTerkunci({
+        sedangMengirim: false,
+        sudahBerhasil: false,
+        hasilTidakPasti: true,
+        sudahPeriksaHasilTidakPasti: true,
       }),
       false
     );

@@ -8,9 +8,14 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
-import { harusInisialisasiFormEdit } from "src/components/berkas/keadaanFormUnggah";
+import {
+  apakahKirimTerkunci,
+  harusInisialisasiFormEdit,
+} from "src/components/berkas/keadaanFormUnggah";
 import EkskulEditForm from "src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm";
 import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
+
+const LARIK_KOSONG = Object.freeze([]);
 
 const fetchEkskulById = async (id) => {
   const response = await axiosInstance.get(`/api/v1/admin-sekolah/ekskul/${id}`);
@@ -46,7 +51,7 @@ const EkskulEdit = () => {
   });
 
   const {
-    data: pegawaiOptions = [],
+    data: pegawaiOptions = LARIK_KOSONG,
     isLoading: isPegawaiLoading,
   } = useQuery({
     queryKey: ["dropdownGuru"],
@@ -131,7 +136,13 @@ const EkskulEdit = () => {
     }));
   };
 
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const kirimPerubahan = () => {
+    if (tombolSimpanTerkunci) return;
     if (ekskulData.logo_file) {
       const hasil = validasiBerkasLogoEkskul(ekskulData.logo_file);
       if (!hasil.valid) {
@@ -207,7 +218,8 @@ const EkskulEdit = () => {
           handleChange={handleChange}
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}
-          isLoading={isFetching || mutation.isPending}
+          isLoading={isFetching}
+          isSubmitting={tombolSimpanTerkunci}
           isPegawaiLoading={isPegawaiLoading}
           onPembinaChange={handlePembinaChange}
           onLogoChange={handleLogoChange}

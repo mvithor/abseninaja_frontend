@@ -8,7 +8,10 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
-import { harusInisialisasiFormEdit } from "src/components/berkas/keadaanFormUnggah";
+import {
+  apakahKirimTerkunci,
+  harusInisialisasiFormEdit,
+} from "src/components/berkas/keadaanFormUnggah";
 import PrestasiSiswaEditForm from "src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm";
 import {
   bangunFormDataPrestasiSiswa,
@@ -226,8 +229,13 @@ const PrestasiSiswaEdit = () => {
     }));
   };
 
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const kirimPerubahan = () => {
-    if (!prestasiData) return;
+    if (tombolSimpanTerkunci || !prestasiData) return;
 
     const siswaIds = prestasiData.siswa_ids || [];
 
@@ -312,7 +320,8 @@ const PrestasiSiswaEdit = () => {
           handleDateChange={handleDateChange}
           handleFileChange={handleFileChange}
           filesState={filesState}
-          isLoading={isFetching || mutation.isPending}
+          isLoading={isFetching}
+          isSubmitting={tombolSimpanTerkunci}
         />
       </ParentCard>
     </PageContainer>
