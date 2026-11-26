@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
@@ -10,10 +10,10 @@ import SemesterAjaranEditForm from "src/apps/admin-sekolah/semester-ajaran/Edit/
 import DialogKonfirmasiTanpaOffering from "src/apps/admin-sekolah/semester-ajaran/DialogKonfirmasiTanpaOffering";
 import {
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
-  bangunPayloadSemester,
+  buatPermintaanUbahSemester,
+  buatPermintaanUbahSemesterUlang,
   klasifikasiGalatSemester,
   reducerKonfirmasiSemester,
-  siapkanPayloadKonfirmasiUlang,
 } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
 
 const fetchSemesterAjaranById = async (id) => {
@@ -34,6 +34,7 @@ const SemesterAjaranEdit = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [localError, setLocalError] = useState("");
+  const kunciKirimRef = useRef(false);
   const [konfirmasi, dispatchKonfirmasi] = useReducer(
     reducerKonfirmasiSemester,
     KEADAAN_AWAL_KONFIRMASI_SEMESTER,
@@ -105,8 +106,8 @@ const SemesterAjaranEdit = () => {
   }, [tahunOptions]);
 
   const mutation = useMutation({
-    mutationFn: async (updatedSemester) => {
-      const response = await axiosInstance.put(`/api/v1/admin-sekolah/semester-ajaran/${id}`, updatedSemester);
+    mutationFn: async (permintaan) => {
+      const response = await axiosInstance.put(permintaan.url, permintaan.data);
       return response.data;
     },
     onSuccess: (response) => {
@@ -122,7 +123,7 @@ const SemesterAjaranEdit = () => {
         pesanBawaan: "Gagal memperbarui data",
       });
       if (info.jenis === "KONFIRMASI_TANPA_OFFERING") {
-        dispatchKonfirmasi({ type: "BUTUH_KONFIRMASI", pesan: info.pesan, payload: variables });
+        dispatchKonfirmasi({ type: "BUTUH_KONFIRMASI", pesan: info.pesan, payload: variables?.data });
         setError("");
         setSuccess("");
         setLocalError("");
@@ -133,9 +134,13 @@ const SemesterAjaranEdit = () => {
       setSuccess("");
       setLocalError("");
     },
+    onSettled: () => {
+      kunciKirimRef.current = false;
+    },
   });
 
   const handleChange = (event) => {
+    if (mutation.isPending || kunciKirimRef.current) return;
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
@@ -147,6 +152,7 @@ const SemesterAjaranEdit = () => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (mutation.isPending || kunciKirimRef.current) return;
 
     setLocalError("");
     setError("");
@@ -166,16 +172,18 @@ const SemesterAjaranEdit = () => {
       return;
     }
 
+    kunciKirimRef.current = true;
     dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
-    const payload = bangunPayloadSemester(semesterData);
-    mutation.mutate(payload);
+    const permintaan = buatPermintaanUbahSemester(id, semesterData);
+    mutation.mutate(permintaan);
   };
 
   const handleKonfirmasiTanpaOffering = () => {
-    if (mutation.isPending) return;
-    const payloadUlang = siapkanPayloadKonfirmasiUlang(konfirmasi);
-    if (!payloadUlang) return;
-    mutation.mutate(payloadUlang);
+    if (mutation.isPending || kunciKirimRef.current) return;
+    const permintaanUlang = buatPermintaanUbahSemesterUlang(id, konfirmasi);
+    if (!permintaanUlang) return;
+    kunciKirimRef.current = true;
+    mutation.mutate(permintaanUlang);
   };
 
   const handleCancel = () => {

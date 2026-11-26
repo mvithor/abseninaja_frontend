@@ -11,7 +11,8 @@ export const KODE_GALAT_SEMESTER = Object.freeze({
 export const PESAN_SEMESTER_SEDANG_DIPROSES = 'Semester sedang diproses, coba lagi sebentar';
 
 export const PESAN_BAWAAN_TANPA_OFFERING = (
-  'Semester ini belum memiliki mata pelajaran (offering). Tetap aktifkan tanpa mata pelajaran?'
+  'Semester ini belum memiliki mata pelajaran, sehingga setelah diaktifkan belum ada jadwal atau mata pelajaran yang berjalan. '
+  + 'Isi atau salin mata pelajaran lebih dulu, atau tetap aktifkan sekarang.'
 );
 
 export const KEADAAN_AWAL_FORM_TAMBAH_SEMESTER = Object.freeze({
@@ -74,7 +75,7 @@ const rangkumDaftarGalat = (errors) => {
 
 /**
  * Mengklasifikasikan galat penyimpanan semester ajaran:
- * - 409 `SEMESTER_TANPA_OFFERING`: butuh dialog konfirmasi menetap berisi pesan server;
+ * - 409 `SEMESTER_TANPA_OFFERING`: butuh dialog konfirmasi menetap memakai teks web sendiri (bukan istilah teknis server);
  * - 409 `SEMESTER_SEDANG_DIPROSES`: pesan tetap "Semester sedang diproses, coba lagi sebentar";
  * - lainnya: galat menetap dari `errors[]` -> `msg` -> `message` -> `pesanBawaan`.
  */
@@ -92,7 +93,7 @@ export function klasifikasiGalatSemester(
       jenis: 'KONFIRMASI_TANPA_OFFERING',
       status: 409,
       kode,
-      pesan: teksTerisi(data?.msg) ?? teksTerisi(data?.message) ?? PESAN_BAWAAN_TANPA_OFFERING,
+      pesan: PESAN_BAWAAN_TANPA_OFFERING,
     };
   }
 
@@ -151,4 +152,44 @@ export function siapkanPayloadKonfirmasiUlang(state) {
   if (!state?.terbuka || !state?.payloadTertunda) return null;
   const payload = bangunPayloadSemester(state.payloadTertunda, { konfirmasiTanpaOffering: true });
   return payload.konfirmasi_tanpa_offering === true ? payload : null;
+}
+
+/** Membentuk permintaan POST normal untuk tambah semester ajaran (tanpa flag konfirmasi). */
+export function buatPermintaanTambahSemester(formState) {
+  return {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data: bangunPayloadSemester(formState, { konfirmasiTanpaOffering: false }),
+  };
+}
+
+/** Membentuk permintaan POST kirim ulang tambah semester dengan `konfirmasi_tanpa_offering: true`. */
+export function buatPermintaanTambahSemesterUlang(stateKonfirmasi) {
+  const data = siapkanPayloadKonfirmasiUlang(stateKonfirmasi);
+  if (!data) return null;
+  return {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data,
+  };
+}
+
+/** Membentuk permintaan PUT normal untuk ubah semester ajaran (tanpa flag konfirmasi). */
+export function buatPermintaanUbahSemester(id, formState) {
+  return {
+    method: 'put',
+    url: `/api/v1/admin-sekolah/semester-ajaran/${id}`,
+    data: bangunPayloadSemester(formState, { konfirmasiTanpaOffering: false }),
+  };
+}
+
+/** Membentuk permintaan PUT kirim ulang ubah semester dengan `konfirmasi_tanpa_offering: true`. */
+export function buatPermintaanUbahSemesterUlang(id, stateKonfirmasi) {
+  const data = siapkanPayloadKonfirmasiUlang(stateKonfirmasi);
+  if (!data) return null;
+  return {
+    method: 'put',
+    url: `/api/v1/admin-sekolah/semester-ajaran/${id}`,
+    data,
+  };
 }

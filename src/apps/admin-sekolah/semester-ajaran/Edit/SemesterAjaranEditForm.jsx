@@ -41,6 +41,7 @@ const SemesterAjaranEditForm = ({
   const isLocked = convertBooleanToString(semesterData.is_locked) === "true";
 
   const handleLocalChange = (event) => {
+    if (isSubmitting) return;
     const { name, value } = event.target;
 
     // Guard: tidak boleh aktif + terkunci
@@ -108,7 +109,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
-            disabled={isLocked}
+            disabled={isLocked || isSubmitting}
           >
             <MenuItem value="">Pilih Semester</MenuItem>
             {semesterOptions.map((option) => (
@@ -131,7 +132,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
-            disabled={loadingTahun || isLocked}
+            disabled={loadingTahun || isLocked || isSubmitting}
           >
             <MenuItem value="">
               {loadingTahun ? "Memuat tahun ajaran..." : "Pilih Tahun Ajaran (Terbuka)"}
@@ -162,7 +163,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
-            disabled={isLocked}
+            disabled={isLocked || isSubmitting}
           >
             {isAktifOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -184,6 +185,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
+            disabled={isSubmitting}
           >
             {isLockedOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -196,7 +198,7 @@ const SemesterAjaranEditForm = ({
         {/* Tombol */}
         <Grid size={{ xs: 12 }}>
           <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-            <SubmitButton type="submit" loading={isSubmitting}>Simpan</SubmitButton>
+            <SubmitButton type="submit" isLoading={isSubmitting}>Simpan</SubmitButton>
             <CancelButton onClick={handleCancel}>Batal</CancelButton>
           </Box>
         </Grid>

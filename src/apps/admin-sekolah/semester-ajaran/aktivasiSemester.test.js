@@ -7,6 +7,10 @@ import {
   PESAN_BAWAAN_TANPA_OFFERING,
   PESAN_SEMESTER_SEDANG_DIPROSES,
   bangunPayloadSemester,
+  buatPermintaanTambahSemester,
+  buatPermintaanTambahSemesterUlang,
+  buatPermintaanUbahSemester,
+  buatPermintaanUbahSemesterUlang,
   klasifikasiGalatSemester,
   reducerKonfirmasiSemester,
   siapkanPayloadKonfirmasiUlang,
@@ -17,6 +21,11 @@ const galatAxios = (status, data) => {
   err.response = { status, data };
   return err;
 };
+
+const TEKS_WEB_TANPA_OFFERING = (
+  'Semester ini belum memiliki mata pelajaran, sehingga setelah diaktifkan belum ada jadwal atau mata pelajaran yang berjalan. '
+  + 'Isi atau salin mata pelajaran lebih dulu, atau tetap aktifkan sekarang.'
+);
 
 test('KEADAAN_AWAL_FORM_TAMBAH_SEMESTER: bawaan is_aktif adalah "false"', () => {
   assert.equal(KEADAAN_AWAL_FORM_TAMBAH_SEMESTER.is_aktif, 'false');
@@ -60,34 +69,61 @@ test('bangunPayloadSemester: flag konfirmasi_tanpa_offering hanya dikirim sebaga
   assert.equal(typeof ulang.konfirmasi_tanpa_offering, 'boolean');
 });
 
-test('klasifikasiGalatSemester: mengenali 409 SEMESTER_TANPA_OFFERING, 409 SEMESTER_SEDANG_DIPROSES, dan galat lain', () => {
-  const tanpaOffering = klasifikasiGalatSemester(
+test('klasifikasiGalatSemester: 409 SEMESTER_TANPA_OFFERING memakai teks web sendiri (bukan istilah teknis server)', () => {
+  assert.equal(PESAN_BAWAAN_TANPA_OFFERING, TEKS_WEB_TANPA_OFFERING);
+  assert.doesNotMatch(PESAN_BAWAAN_TANPA_OFFERING, /\banda\b/i);
+  assert.doesNotMatch(PESAN_BAWAAN_TANPA_OFFERING, /konfirmasi_tanpa_offering/i);
+
+  const dariMsgServer = klasifikasiGalatSemester(
     galatAxios(409, {
       kode: KODE_GALAT_SEMESTER.TANPA_OFFERING,
-      msg: 'Semester ini belum memiliki offering mata pelajaran.',
+      msg: 'Semester ini belum memiliki offering. Kirim konfirmasi_tanpa_offering: true.',
     }),
   );
-  assert.deepEqual(tanpaOffering, {
+  assert.deepEqual(dariMsgServer, {
     jenis: 'KONFIRMASI_TANPA_OFFERING',
     status: 409,
     kode: 'SEMESTER_TANPA_OFFERING',
-    pesan: 'Semester ini belum memiliki offering mata pelajaran.',
+    pesan: TEKS_WEB_TANPA_OFFERING,
   });
 
-  const tanpaOfferingMessage = klasifikasiGalatSemester(
+  const dariMessageServer = klasifikasiGalatSemester(
     galatAxios(409, {
       kode: KODE_GALAT_SEMESTER.TANPA_OFFERING,
-      message: 'Pesan dari field message.',
+      message: 'Pesan teknis server.',
     }),
   );
-  assert.equal(tanpaOfferingMessage.pesan, 'Pesan dari field message.');
+  assert.equal(dariMessageServer.pesan, TEKS_WEB_TANPA_OFFERING);
 
-  const tanpaOfferingBawaan = klasifikasiGalatSemester(
+  const tanpaPesanServer = klasifikasiGalatSemester(
     galatAxios(409, { kode: KODE_GALAT_SEMESTER.TANPA_OFFERING }),
   );
-  assert.equal(tanpaOfferingBawaan.pesan, PESAN_BAWAAN_TANPA_OFFERING);
-  assert.doesNotMatch(tanpaOfferingBawaan.pesan, /\banda\b/i);
+  assert.equal(tanpaPesanServer.pesan, TEKS_WEB_TANPA_OFFERING);
+});
 
+test('klasifikasiGalatSemester: status bukan 409 TIDAK diklasifikasikan sebagai konfirmasi atau sedang diproses (membunuh mutan M6)', () => {
+  for (const statusLain of [400, 422, 500, null]) {
+    const tanpaOfferingBukan409 = klasifikasiGalatSemester(
+      galatAxios(statusLain, {
+        kode: KODE_GALAT_SEMESTER.TANPA_OFFERING,
+        msg: 'Galat lain',
+      }),
+    );
+    assert.equal(tanpaOfferingBukan409.jenis, 'GALAT');
+    assert.equal(tanpaOfferingBukan409.pesan, 'Galat lain');
+
+    const sedangDiprosesBukan409 = klasifikasiGalatSemester(
+      galatAxios(statusLain, {
+        kode: KODE_GALAT_SEMESTER.SEDANG_DIPROSES,
+        msg: 'Galat kunci tak terduga',
+      }),
+    );
+    assert.equal(sedangDiprosesBukan409.jenis, 'GALAT');
+    assert.equal(sedangDiprosesBukan409.pesan, 'Galat kunci tak terduga');
+  }
+});
+
+test('klasifikasiGalatSemester: mengenali 409 SEMESTER_SEDANG_DIPROSES dan galat lain', () => {
   const sedangDiproses = klasifikasiGalatSemester(
     galatAxios(409, {
       kode: KODE_GALAT_SEMESTER.SEDANG_DIPROSES,
@@ -125,45 +161,94 @@ test('klasifikasiGalatSemester: mengenali 409 SEMESTER_TANPA_OFFERING, 409 SEMES
   assert.equal(jaringan.pesan, 'Gagal memperbarui data');
 });
 
-test('reducerKonfirmasiSemester dan siapkanPayloadKonfirmasiUlang: flag hanya untuk satu pengiriman ulang dan hilang saat isian diubah atau ditutup', () => {
-  const payloadAwal = bangunPayloadSemester({
+test('reducerKonfirmasiSemester dan pembentuk permintaan tambah/ubah: kirim ulang membawa konfirmasi_tanpa_offering: true dan hilang setelah diubah atau ditutup (membunuh mutan M10)', () => {
+  const formTambah = {
     tahun_ajaran_id: 'ta-2',
     semester: 'genap',
     is_aktif: 'true',
     is_locked: 'false',
+  };
+
+  // Permintaan awal tambah semester: POST tanpa flag
+  const awalTambah = buatPermintaanTambahSemester(formTambah);
+  assert.deepEqual(awalTambah, {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data: {
+      tahun_ajaran_id: 'ta-2',
+      semester: 'genap',
+      is_aktif: true,
+      is_locked: false,
+    },
   });
+  assert.equal(Object.hasOwn(awalTambah.data, 'konfirmasi_tanpa_offering'), false);
+
+  // Permintaan awal ubah semester: PUT tanpa flag
+  const awalUbah = buatPermintaanUbahSemester('sem-99', formTambah);
+  assert.deepEqual(awalUbah, {
+    method: 'put',
+    url: '/api/v1/admin-sekolah/semester-ajaran/sem-99',
+    data: {
+      tahun_ajaran_id: 'ta-2',
+      semester: 'genap',
+      is_aktif: true,
+      is_locked: false,
+    },
+  });
+  assert.equal(Object.hasOwn(awalUbah.data, 'konfirmasi_tanpa_offering'), false);
 
   // 1. 409 SEMESTER_TANPA_OFFERING membuka dialog konfirmasi dan menyimpan payload bersih tanpa flag
   const terbuka = reducerKonfirmasiSemester(KEADAAN_AWAL_KONFIRMASI_SEMESTER, {
     type: 'BUTUH_KONFIRMASI',
-    pesan: 'Semester baru selalu belum memiliki offering.',
-    payload: payloadAwal,
+    pesan: PESAN_BAWAAN_TANPA_OFFERING,
+    payload: awalTambah.data,
   });
   assert.equal(terbuka.terbuka, true);
-  assert.equal(terbuka.pesan, 'Semester baru selalu belum memiliki offering.');
+  assert.equal(terbuka.pesan, TEKS_WEB_TANPA_OFFERING);
   assert.equal(Object.hasOwn(terbuka.payloadTertunda, 'konfirmasi_tanpa_offering'), false);
 
-  // 2. Menyetujui konfirmasi menghasilkan payload pengiriman ulang dengan konfirmasi_tanpa_offering: true
-  const payloadUlang = siapkanPayloadKonfirmasiUlang(terbuka);
-  assert.deepEqual(payloadUlang, {
-    tahun_ajaran_id: 'ta-2',
-    semester: 'genap',
-    is_aktif: true,
-    is_locked: false,
-    konfirmasi_tanpa_offering: true,
+  // 2. Kirim ulang tambah semester membawa POST + konfirmasi_tanpa_offering: true (boolean)
+  const ulangTambah = buatPermintaanTambahSemesterUlang(terbuka);
+  assert.deepEqual(ulangTambah, {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data: {
+      tahun_ajaran_id: 'ta-2',
+      semester: 'genap',
+      is_aktif: true,
+      is_locked: false,
+      konfirmasi_tanpa_offering: true,
+    },
+  });
+  assert.equal(typeof ulangTambah.data.konfirmasi_tanpa_offering, 'boolean');
+
+  // Kirim ulang ubah semester membawa PUT + URL ber-id + konfirmasi_tanpa_offering: true
+  const ulangUbah = buatPermintaanUbahSemesterUlang('sem-99', terbuka);
+  assert.deepEqual(ulangUbah, {
+    method: 'put',
+    url: '/api/v1/admin-sekolah/semester-ajaran/sem-99',
+    data: {
+      tahun_ajaran_id: 'ta-2',
+      semester: 'genap',
+      is_aktif: true,
+      is_locked: false,
+      konfirmasi_tanpa_offering: true,
+    },
   });
 
   // 3. Mengubah isian sesudah dialog terbuka membatalkan konfirmasi sehingga flag tidak terbawa
   const setelahUbah = reducerKonfirmasiSemester(terbuka, { type: 'ISIAN_DIUBAH' });
   assert.deepEqual(setelahUbah, KEADAAN_AWAL_KONFIRMASI_SEMESTER);
   assert.equal(siapkanPayloadKonfirmasiUlang(setelahUbah), null);
+  assert.equal(buatPermintaanTambahSemesterUlang(setelahUbah), null);
+  assert.equal(buatPermintaanUbahSemesterUlang('sem-99', setelahUbah), null);
 
   // 4. Menutup dialog atau selesai (sukses/gagal lain) membersihkan keadaan konfirmasi
   const setelahTutup = reducerKonfirmasiSemester(terbuka, { type: 'TUTUP' });
   assert.deepEqual(setelahTutup, KEADAAN_AWAL_KONFIRMASI_SEMESTER);
-  assert.equal(siapkanPayloadKonfirmasiUlang(setelahTutup), null);
+  assert.equal(buatPermintaanTambahSemesterUlang(setelahTutup), null);
 
   const setelahSelesai = reducerKonfirmasiSemester(terbuka, { type: 'SELESAI' });
   assert.deepEqual(setelahSelesai, KEADAAN_AWAL_KONFIRMASI_SEMESTER);
-  assert.equal(siapkanPayloadKonfirmasiUlang(setelahSelesai), null);
+  assert.equal(buatPermintaanUbahSemesterUlang('sem-99', setelahSelesai), null);
 });

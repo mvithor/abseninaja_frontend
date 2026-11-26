@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import PropTypes from 'prop-types';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -10,7 +10,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 
 /**
  * Dialog konfirmasi menetap untuk 409 `SEMESTER_TANPA_OFFERING`.
- * Tetap terbuka sampai ditutup pengguna atau pengiriman ulang selesai; menampilkan pesan server apa adanya.
+ * Tetap terbuka sampai ditutup pengguna atau pengiriman ulang selesai; mengunci klik ganda secara sinkron.
  */
 export default function DialogKonfirmasiTanpaOffering({
   open,
@@ -22,10 +22,23 @@ export default function DialogKonfirmasiTanpaOffering({
   const idDasar = useId();
   const idJudul = `${idDasar}-judul`;
   const idDeskripsi = `${idDasar}-deskripsi`;
+  const kunciKirimRef = useRef(false);
+
+  useEffect(() => {
+    if (!memproses || !open) {
+      kunciKirimRef.current = false;
+    }
+  }, [memproses, open]);
 
   const handleClose = () => {
-    if (memproses) return;
+    if (memproses || kunciKirimRef.current) return;
     onBatal?.();
+  };
+
+  const handleKonfirmasi = () => {
+    if (memproses || kunciKirimRef.current) return;
+    kunciKirimRef.current = true;
+    onKonfirmasi?.();
   };
 
   return (
@@ -60,7 +73,7 @@ export default function DialogKonfirmasiTanpaOffering({
           type="button"
           variant="contained"
           color="warning"
-          onClick={onKonfirmasi}
+          onClick={handleKonfirmasi}
           disabled={memproses}
           startIcon={memproses ? <CircularProgress size={16} color="inherit" /> : undefined}
         >

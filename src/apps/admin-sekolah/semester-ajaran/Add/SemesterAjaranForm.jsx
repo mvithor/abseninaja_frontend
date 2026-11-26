@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -16,10 +16,10 @@ import DialogKonfirmasiTanpaOffering from "../DialogKonfirmasiTanpaOffering";
 import {
   KEADAAN_AWAL_FORM_TAMBAH_SEMESTER,
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
-  bangunPayloadSemester,
+  buatPermintaanTambahSemester,
+  buatPermintaanTambahSemesterUlang,
   klasifikasiGalatSemester,
   reducerKonfirmasiSemester,
-  siapkanPayloadKonfirmasiUlang,
 } from "../aktivasiSemester";
 
 const semesterOptions = [
@@ -51,6 +51,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
   );
 
   const [localError, setLocalError] = useState("");
+  const kunciKirimRef = useRef(false);
 
   const {
     data: tahunRows = [],
@@ -89,8 +90,8 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
 
   const mutation = useMutation({
     mutationKey: ["tambahSemester"],
-    mutationFn: async (newSemester) => {
-      const response = await axiosInstance.post("/api/v1/admin-sekolah/semester-ajaran", newSemester);
+    mutationFn: async (permintaan) => {
+      const response = await axiosInstance.post(permintaan.url, permintaan.data);
       return response.data;
     },
     onSuccess: (data) => {
@@ -105,7 +106,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         pesanBawaan: "Terjadi kesalahan saat menambahkan data semester ajaran",
       });
       if (info.jenis === "KONFIRMASI_TANPA_OFFERING") {
-        dispatchKonfirmasi({ type: "BUTUH_KONFIRMASI", pesan: info.pesan, payload: variables });
+        dispatchKonfirmasi({ type: "BUTUH_KONFIRMASI", pesan: info.pesan, payload: variables?.data });
         setError("");
         setSuccess("");
         setLocalError("");
@@ -116,9 +117,13 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       setSuccess("");
       setLocalError("");
     },
+    onSettled: () => {
+      kunciKirimRef.current = false;
+    },
   });
 
   const handleChange = (event) => {
+    if (mutation.isPending || kunciKirimRef.current) return;
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
@@ -150,6 +155,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (mutation.isPending || kunciKirimRef.current) return;
     setLocalError("");
     setError("");
 
@@ -168,16 +174,18 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       return;
     }
 
+    kunciKirimRef.current = true;
     dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
-    const payload = bangunPayloadSemester(formState);
-    mutation.mutate(payload);
+    const permintaan = buatPermintaanTambahSemester(formState);
+    mutation.mutate(permintaan);
   };
 
   const handleKonfirmasiTanpaOffering = () => {
-    if (mutation.isPending) return;
-    const payloadUlang = siapkanPayloadKonfirmasiUlang(konfirmasi);
-    if (!payloadUlang) return;
-    mutation.mutate(payloadUlang);
+    if (mutation.isPending || kunciKirimRef.current) return;
+    const permintaanUlang = buatPermintaanTambahSemesterUlang(konfirmasi);
+    if (!permintaanUlang) return;
+    kunciKirimRef.current = true;
+    mutation.mutate(permintaanUlang);
   };
 
   const handleCancel = () => {
@@ -196,6 +204,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
+            disabled={mutation.isPending}
           >
             <MenuItem value="">Pilih Semester</MenuItem>
             {semesterOptions.map((option) => (
@@ -215,7 +224,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
-            disabled={loadingTahun}
+            disabled={loadingTahun || mutation.isPending}
           >
             <MenuItem value="">
               {loadingTahun ? "Memuat tahun ajaran..." : "Pilih Tahun Ajaran (Terbuka)"}
@@ -244,6 +253,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
+            disabled={mutation.isPending}
           >
             {isAktifOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -262,6 +272,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
+            disabled={mutation.isPending}
           >
             {isLockedOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -272,7 +283,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         </Grid>
 
         <Grid size={{ xs: 12 }} sx={{ display: 'flex', gap: 2, mt: 2 }}>
-          <SubmitButton type="submit" loading={mutation.isPending}>
+          <SubmitButton type="submit" isLoading={mutation.isPending}>
             Simpan
           </SubmitButton>
           <CancelButton onClick={handleCancel}>
