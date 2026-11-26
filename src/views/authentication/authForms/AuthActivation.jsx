@@ -15,6 +15,7 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { tentukanTampilanAktivasi } from './aktivasi';
 
 const PESAN_SUKSES_AKTIVASI = 'Akun sudah aktif. Silakan masuk lewat aplikasi atau web sesuai peran.';
 
@@ -31,13 +32,6 @@ const AuthActivation = ({ title, subtext }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ['activation-form', token],
-    queryFn: () => fetchActivationForm(token),
-    enabled: !!token,
-    retry: false,
-  });
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
@@ -56,6 +50,15 @@ const AuthActivation = ({ title, subtext }) => {
     },
   });
 
+  const { data, isLoading, isError, error: queryError } = useQuery({
+    queryKey: ['activation-form', token],
+    queryFn: () => fetchActivationForm(token),
+    enabled: !!token && !mutation.isSuccess,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
@@ -72,24 +75,15 @@ const AuthActivation = ({ title, subtext }) => {
     mutation.mutate({ userId: data?.userId, password, token });
   };
 
-  if (isLoading) {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="200px">
-        <CircularProgress />
-      </Box>
-    );
-  }
+  const tampilan = tentukanTampilanAktivasi({
+    isSuccess: mutation.isSuccess,
+    isActivated: Boolean(data?.is_activated),
+    isLoading,
+    isError,
+    adaData: Boolean(data),
+  });
 
-  if (isError) {
-    return (
-      <>
-        <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
-        <Alerts error={queryError?.response?.data?.msg || 'Link aktivasi tidak valid atau sudah kadaluarsa.'} />
-      </>
-    );
-  }
-
-  if (data?.is_activated || mutation.isSuccess) {
+  if (tampilan === 'sukses') {
     return (
       <>
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
@@ -103,6 +97,23 @@ const AuthActivation = ({ title, subtext }) => {
         >
           Masuk ke web
         </Button>
+      </>
+    );
+  }
+
+  if (tampilan === 'memuat') {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="200px">
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (tampilan === 'galat') {
+    return (
+      <>
+        <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
+        <Alerts error={queryError?.response?.data?.msg || 'Link aktivasi tidak valid atau sudah kadaluarsa.'} />
       </>
     );
   }
