@@ -34,7 +34,7 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
 
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -46,8 +46,11 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const { data: kelasList = [] } = useQuery({
@@ -106,6 +109,7 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
   const tombolImporTerkunci = apakahKirimTerkunci({
     sedangMengirim: isImporting,
     sudahBerhasil,
+    hasilTidakPasti: Boolean(galatUnggah?.hasilTidakPasti),
   });
 
   const handleImport = async () => {
@@ -115,10 +119,6 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
       return;
     }
     if (!validateFile(file)) return;
-
-    pengontrolRef.current?.abort();
-    const pengontrol = new AbortController();
-    pengontrolRef.current = pengontrol;
 
     setIsImporting(true);
     setImportResult(null);
@@ -135,28 +135,32 @@ const SiswaImportForm = ({ setSuccess, setError }) => {
         metode: 'post',
         url: '/api/v1/admin-sekolah/import/siswa',
         data: formData,
-        signal: pengontrol.signal,
-        onStatus: setStatusUnggah,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
       });
+      invalidasiDaftarUnggah(queryClient, 'imporSiswa');
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setImportResult(data);
-      invalidasiDaftarUnggah(queryClient, 'imporSiswa');
       if (data.gagal === 0) {
         setSudahBerhasil(true);
         setSuccess(data.msg || `Semua ${data.berhasil} data berhasil diimport`);
-        setTimeout(() => navigate('/dashboard/admin-sekolah/siswa'), 3000);
+        setTimeout(() => {
+          if (terpasangRef.current) navigate('/dashboard/admin-sekolah/siswa');
+        }, 3000);
       } else {
         setSuccess('');
       }
     } catch (err) {
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       const info = ekstrakInfoGalatUnggah(err);
       if (!info.dibatalkan) {
         setGalatUnggah(info);
       }
     } finally {
-      if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      setIsImporting(false);
+      if (terpasangRef.current) setIsImporting(false);
     }
   };
 

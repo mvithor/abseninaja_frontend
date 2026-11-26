@@ -35,12 +35,16 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   const [galatUnggah, setGalatUnggah] = useState(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [aksiTerakhir, setAksiTerakhir] = useState(null);
+  const [sudahPeriksaHasilTidakPasti, setSudahPeriksaHasilTidakPasti] = useState(false);
   const nomor = useRef(0);
   const inputBerkas = useRef(null);
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const tandaSekarang = butir.length > 0 ? tandaPermintaan(butir, bersama) : null;
@@ -64,32 +68,22 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
     setTandaPeriksa(tanda);
   };
 
-  const buatSinyalBaru = () => {
-    pengontrolRef.current?.abort();
-    const pengontrol = new AbortController();
-    pengontrolRef.current = pengontrol;
-    return pengontrol;
-  };
-
   const periksa = useMutation({
-    mutationFn: async ({ daftar, meta }) => {
-      const pengontrol = buatSinyalBaru();
-      try {
-        return await pratinjauImpor(daftar.map((b) => b.file), meta, {
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-        });
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
-    },
+    mutationFn: ({ daftar, meta }) =>
+      pratinjauImpor(daftar.map((b) => b.file), meta, {
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      }),
     onSuccess: (data, { daftar }) => {
+      if (!terpasangRef.current) return;
       const sesudah = isiDariLaporan(daftar, data.berkas);
       terimaLaporan(data, tandaPermintaan(sesudah, bersama), daftar);
       setGalatUnggah(null);
       setStatusUnggah(null);
     },
     onError: (error) => {
+      if (!terpasangRef.current) return;
       const info = analisisGalatImporBlanko(error, { adalahSimpan: false });
       if (info.dibatalkan) return;
       bersihkanHasil();
@@ -98,19 +92,19 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   });
 
   const simpan = useMutation({
-    mutationFn: async ({ daftar, meta }) => {
-      const pengontrol = buatSinyalBaru();
-      try {
-        return await simpanImpor(daftar.map((b) => b.file), meta, {
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-        });
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
+    mutationFn: ({ daftar, meta }) =>
+      simpanImpor(daftar.map((b) => b.file), meta, {
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      }),
+    onSuccess: (hasil) => {
+      if (!terpasangRef.current) return;
+      kosongkan();
+      onSukses(hasil);
     },
-    onSuccess: (hasil) => { kosongkan(); onSukses(hasil); },
     onError: (error, { daftar }) => {
+      if (!terpasangRef.current) return;
       const info = analisisGalatImporBlanko(error, { adalahSimpan: true });
       if (info.dibatalkan) return;
       const data = error.response?.data;
@@ -124,20 +118,25 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
     },
   });
 
-  const tombolSimpanTerkunci = apakahKirimTerkunci({
+  const sedangSimpanAtauSelesai = apakahKirimTerkunci({
     sedangMengirim: simpan.isPending,
     sudahBerhasil: simpan.isSuccess,
   });
-  const sibuk = periksa.isPending || tombolSimpanTerkunci;
+  const tombolSimpanTerkunci = apakahKirimTerkunci({
+    sedangMengirim: simpan.isPending,
+    sudahBerhasil: simpan.isSuccess,
+    hasilTidakPasti: Boolean(galatUnggah?.hasilTidakPasti),
+    sudahPeriksaHasilTidakPasti,
+  });
+  const sibuk = periksa.isPending || sedangSimpanAtauSelesai;
 
   function kosongkan() {
-    pengontrolRef.current?.abort();
-    pengontrolRef.current = null;
     periksa.reset();
     simpan.reset();
     setButir([]); setBersama(BERSAMA_AWAL()); setLaporan(null); setDapatDisimpan(false);
     setTandaPeriksa(null); setDitolak([]); setGalatUnggah(null); setStatusUnggah(null);
     setAksiTerakhir(null);
+    setSudahPeriksaHasilTidakPasti(false);
   }
 
   const pilih = (e) => {
@@ -154,6 +153,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
 
   const kirim = (mutasi, jenisAksi) => () => {
     if (sibuk) return;
+    if (jenisAksi === 'simpan' && tombolSimpanTerkunci) return;
     const validasi = validasiDaftarBlankoImpor(butir.map((b) => b.file));
     if (!validasi.valid) {
       setGalatUnggah({
@@ -182,7 +182,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   };
 
   const tutup = () => { if (!sibuk) { kosongkan(); onTutup(); } };
-  const bolehSimpan = sudahDiperiksa && dapatDisimpan && !sibuk;
+  const bolehSimpan = sudahDiperiksa && dapatDisimpan && !periksa.isPending && !tombolSimpanTerkunci;
 
   return (
     <Dialog open={buka} onClose={tutup} maxWidth="md" fullWidth fullScreen={layarKecil}>
@@ -287,6 +287,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
             onTutup={() => setGalatUnggah(null)}
             onMuatUlang={muatUlangDaftarKelas}
             onCobaLagi={cobaLagiTerakhir}
+            onStatusPeriksaBerubah={setSudahPeriksaHasilTidakPasti}
             sx={{ mb: 0 }}
           />
         </Stack>

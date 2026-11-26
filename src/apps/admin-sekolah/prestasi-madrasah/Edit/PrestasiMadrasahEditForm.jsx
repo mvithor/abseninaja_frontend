@@ -2,6 +2,7 @@ import PropTypes from "prop-types";
 import Grid from "@mui/material/Grid";
 import {
   Box,
+  Button,
   InputAdornment,
   CircularProgress,
   MenuItem,
@@ -73,6 +74,7 @@ const PrestasiMadrasahEditForm = ({
   filesState,
   isLoading,
   isSubmitting = false,
+  disabledSubmit = false,
 }) => {
   const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
   const sumberSertifikat = pilihSumberBerkas(berkasAktif, prestasiData?.bukti_sertifikat_url);
@@ -434,9 +436,15 @@ const PrestasiMadrasahEditForm = ({
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-        <SubmitButton type="submit" isLoading={isSubmitting}>
-          Simpan
-        </SubmitButton>
+        {disabledSubmit && !isSubmitting ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton type="submit" isLoading={isSubmitting}>
+            Simpan
+          </SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>
@@ -457,6 +465,7 @@ PrestasiMadrasahEditForm.propTypes = {
   }).isRequired,
   isLoading: PropTypes.bool.isRequired,
   isSubmitting: PropTypes.bool,
+  disabledSubmit: PropTypes.bool,
 };
 
 export default PrestasiMadrasahEditForm;

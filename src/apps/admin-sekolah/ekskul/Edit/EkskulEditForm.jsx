@@ -1,6 +1,7 @@
 import Grid from '@mui/material/Grid';
 import {
   Box,
+  Button,
   InputAdornment,
   CircularProgress,
   Autocomplete,
@@ -23,6 +24,7 @@ const EkskulEditForm = ({
   handleCancel,
   isLoading,
   isSubmitting = false,
+  disabledSubmit = false,
   isPegawaiLoading,
   onPembinaChange,
   onLogoChange,
@@ -154,7 +156,13 @@ const EkskulEditForm = ({
       </Grid>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}>
-        <SubmitButton type="submit" isLoading={isSubmitting}>Simpan</SubmitButton>
+        {disabledSubmit && !isSubmitting ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton type="submit" isLoading={isSubmitting}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

@@ -30,7 +30,7 @@ const fetchEkskulById = async (id) => {
 const EkskulEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
   const idTerinisialisasiRef = useRef(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -44,8 +44,11 @@ const EkskulEdit = () => {
     logo_file: null,
   });
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const queryClient = useQueryClient();
@@ -91,10 +94,6 @@ const EkskulEdit = () => {
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
-      pengontrolRef.current?.abort();
-      const pengontrol = new AbortController();
-      pengontrolRef.current = pengontrol;
-
       const formData = new FormData();
       formData.append("nama_ekskul", payload.nama_ekskul);
       formData.append("deskripsi", payload.deskripsi);
@@ -103,28 +102,27 @@ const EkskulEdit = () => {
         formData.append("logo", payload.logo_file);
       }
 
-      try {
-        return await kirimUnggah({
-          metode: "put",
-          url: `/api/v1/admin-sekolah/ekskul/${id}`,
-          data: formData,
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-        });
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
+      return kirimUnggah({
+        metode: "put",
+        url: `/api/v1/admin-sekolah/ekskul/${id}`,
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      });
     },
     onSuccess: (response) => {
+      invalidasiDaftarUnggah(queryClient, "ekskul", [["ekskul", id]]);
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(response.data.msg);
-      invalidasiDaftarUnggah(queryClient, "ekskul", [["ekskul", id]]);
       setTimeout(() => {
-        navigate("/dashboard/admin-sekolah/ekskul");
+        if (terpasangRef.current) navigate("/dashboard/admin-sekolah/ekskul");
       }, 3000);
     },
     onError: (err) => {
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       const info = ekstrakInfoGalatUnggah(err);
       if (info.dibatalkan) return;
@@ -141,9 +139,15 @@ const EkskulEdit = () => {
     }));
   };
 
+  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
   const tombolSimpanTerkunci = apakahKirimTerkunci({
     sedangMengirim: mutation.isPending,
     sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: terkunciHasilTidakPasti,
   });
 
   const kirimPerubahan = () => {
@@ -227,7 +231,8 @@ const EkskulEdit = () => {
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}
           isLoading={isFetching}
-          isSubmitting={tombolSimpanTerkunci}
+          isSubmitting={sedangMengirimAtauSelesai}
+          disabledSubmit={terkunciHasilTidakPasti}
           isPegawaiLoading={isPegawaiLoading}
           onPembinaChange={handlePembinaChange}
           onLogoChange={handleLogoChange}

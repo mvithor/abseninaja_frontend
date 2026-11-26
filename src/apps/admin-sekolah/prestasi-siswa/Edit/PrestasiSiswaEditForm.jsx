@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import Grid from "@mui/material/Grid";
 import {
   Box,
+  Button,
   InputAdornment,
   CircularProgress,
   MenuItem,
@@ -90,7 +91,8 @@ const PrestasiSiswaEditForm = ({
   handleFileChange,
   filesState,
   isLoading,
-  isSubmitting = false
+  isSubmitting = false,
+  disabledSubmit = false
 }) => {
   const [opsiTersimpan, setOpsiTersimpan] = useState(LARIK_KOSONG);
 
@@ -627,9 +629,15 @@ const PrestasiSiswaEditForm = ({
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-        <SubmitButton type="submit" isLoading={isSubmitting}>
-          Simpan
-        </SubmitButton>
+        {disabledSubmit && !isSubmitting ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton type="submit" isLoading={isSubmitting}>
+            Simpan
+          </SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>
@@ -651,7 +659,8 @@ PrestasiSiswaEditForm.propTypes = {
     foto_kegiatan: PropTypes.any,
   }).isRequired,
   isLoading: PropTypes.bool.isRequired,
-  isSubmitting: PropTypes.bool
+  isSubmitting: PropTypes.bool,
+  disabledSubmit: PropTypes.bool
 };
 
 export default PrestasiSiswaEditForm;

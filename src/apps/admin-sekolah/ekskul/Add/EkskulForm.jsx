@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
+  Button,
   InputAdornment,
   Autocomplete,
   Typography,
@@ -31,7 +32,7 @@ import { ACCEPT_FOTO_PRESTASI, bisaPratinjauGambarLokal } from "src/apps/admin-s
 const TambahEkskulForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
 
@@ -42,8 +43,11 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     pembinaTerpilih: [],
   });
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const logoPratinjau = bisaPratinjauGambarLokal(formState.logo_file) ? formState.logo_file : null;
@@ -60,31 +64,29 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
   const mutation = useMutation({
     mutationKey: ["tambahEkskul"],
     mutationFn: async (formData) => {
-      pengontrolRef.current?.abort();
-      const pengontrol = new AbortController();
-      pengontrolRef.current = pengontrol;
-      try {
-        const response = await kirimUnggah({
-          metode: "post",
-          url: "/api/v1/admin-sekolah/ekskul",
-          data: formData,
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-        });
-        return response.data;
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
+      const response = await kirimUnggah({
+        metode: "post",
+        url: "/api/v1/admin-sekolah/ekskul",
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      });
+      return response.data;
     },
     onSuccess: (data) => {
+      invalidasiDaftarUnggah(queryClient, "ekskul");
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(data.msg);
       setError("");
-      invalidasiDaftarUnggah(queryClient, "ekskul");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/ekskul"), 3000);
+      setTimeout(() => {
+        if (terpasangRef.current) navigate("/dashboard/admin-sekolah/ekskul");
+      }, 3000);
     },
     onError: (error) => {
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       const info = ekstrakInfoGalatUnggah(error);
       if (info.dibatalkan) return;
@@ -122,9 +124,15 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     }));
   };
 
+  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
   const tombolSimpanTerkunci = apakahKirimTerkunci({
     sedangMengirim: mutation.isPending,
     sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: terkunciHasilTidakPasti,
   });
 
   const kirimFormulir = () => {
@@ -308,7 +316,13 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
         sx={{ mt: 2 }}
       />
       <Box sx={{display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 2 }} >
-        <SubmitButton isLoading={tombolSimpanTerkunci}>Simpan</SubmitButton>
+        {terkunciHasilTidakPasti && !sedangMengirimAtauSelesai ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton isLoading={sedangMengirimAtauSelesai}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
      </Box>
     </Box>

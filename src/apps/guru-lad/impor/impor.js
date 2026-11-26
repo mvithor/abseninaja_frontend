@@ -152,11 +152,19 @@ export function analisisGalatImporBlanko(error, { adalahSimpan = false } = {}) {
   if (info.dibatalkan) return info;
 
   if (info.hasilTidakPasti) {
+    if (!adalahSimpan) {
+      return {
+        ...info,
+        hasilTidakPasti: false,
+        dapatDiulangManual: true,
+        pesan:
+          'Koneksi terputus atau server belum sempat membalas saat memeriksa blanko. Tidak ada data yang disimpan; coba periksa ulang.',
+      };
+    }
     return {
       ...info,
-      pesan: adalahSimpan
-        ? 'Koneksi terputus atau server belum sempat membalas sehingga hasil impor belum pasti. Periksa daftar kelas dan muat ulang dulu untuk memastikan kelas belum terbuat sebelum mengirim ulang.'
-        : 'Koneksi terputus atau server belum sempat membalas saat memeriksa blanko. Periksa daftar kelas atau muat ulang sebelum mencoba lagi.',
+      pesan:
+        'Koneksi terputus atau server belum sempat membalas sehingga hasil impor belum pasti. Periksa daftar kelas dan muat ulang dulu untuk memastikan kelas belum terbuat sebelum mengirim ulang.',
     };
   }
 

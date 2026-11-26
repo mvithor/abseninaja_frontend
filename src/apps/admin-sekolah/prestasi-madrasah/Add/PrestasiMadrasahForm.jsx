@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
+  Button,
   MenuItem,
   InputAdornment,
   Typography,
@@ -79,7 +80,7 @@ const enumPeringkat = [
 const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
 
@@ -98,8 +99,11 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
     fotoKegiatanFile: null,   
   });
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const fotoLokalPratinjau = bisaPratinjauGambarLokal(formState.fotoKegiatanFile)
@@ -110,34 +114,29 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   const mutation = useMutation({
     mutationKey: ["tambahPrestasiMadrasah"],
     mutationFn: async (formData) => {
-      pengontrolRef.current?.abort();
-      const pengontrol = new AbortController();
-      pengontrolRef.current = pengontrol;
-      try {
-        const response = await kirimUnggah({
-          metode: "post",
-          url: "/api/v1/admin-sekolah/prestasi-madrasah",
-          data: formData,
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-        });
-        return response.data;
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
+      const response = await kirimUnggah({
+        metode: "post",
+        url: "/api/v1/admin-sekolah/prestasi-madrasah",
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      });
+      return response.data;
     },
     onSuccess: (data) => {
+      invalidasiDaftarUnggah(queryClient, "prestasiMadrasah");
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(data.msg || "Prestasi madrasah berhasil ditambahkan");
       setError("");
-      invalidasiDaftarUnggah(queryClient, "prestasiMadrasah");
-      setTimeout(
-        () => navigate("/dashboard/admin-sekolah/prestasi-institusi"),
-        3000
-      );
+      setTimeout(() => {
+        if (terpasangRef.current) navigate("/dashboard/admin-sekolah/prestasi-institusi");
+      }, 3000);
     },
     onError: (error) => {
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       const info = ekstrakInfoGalatUnggah(error);
       if (info.dibatalkan) return;
@@ -233,9 +232,15 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
     }));
   };
 
+  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
   const tombolSimpanTerkunci = apakahKirimTerkunci({
     sedangMengirim: mutation.isPending,
     sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: terkunciHasilTidakPasti,
   });
 
   const kirimPrestasi = () => {
@@ -592,7 +597,13 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
       <Box
         sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}
       >
-        <SubmitButton isLoading={tombolSimpanTerkunci}>Simpan</SubmitButton>
+        {terkunciHasilTidakPasti && !sedangMengirimAtauSelesai ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton isLoading={sedangMengirimAtauSelesai}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

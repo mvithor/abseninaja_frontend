@@ -37,15 +37,19 @@ import {
 const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const inputRef = useRef(null);
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [galatUnggah, setGalatUnggah] = useState(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [progress, setProgress] = useState(0);
+  const [sudahPeriksaHasilTidakPasti, setSudahPeriksaHasilTidakPasti] = useState(false);
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const { penugasan, dokumen } = target;
@@ -54,45 +58,42 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const mutation = useMutation({
     mutationKey: ['unggahPerangkatAjar'],
     mutationFn: async () => {
-      pengontrolRef.current?.abort();
-      const pengontrol = new AbortController();
-      pengontrolRef.current = pengontrol;
-
       const formData = new FormData();
       formData.append('penugasan_id', penugasan.id);
       formData.append('jenis', dokumen.jenis?.kode);
       formData.append('file', file);
-      try {
-        const res = await kirimUnggah({
-          metode: 'post',
-          url: `${GURU_API}/perangkat-ajar/unggah`,
-          data: formData,
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-          onUploadProgress: (e) => {
-            if (e.total) setProgress(Math.round((e.loaded * 100) / e.total));
-          },
-        });
-        return res.data;
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
+      const res = await kirimUnggah({
+        metode: 'post',
+        url: `${GURU_API}/perangkat-ajar/unggah`,
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+        onUploadProgress: (e) => {
+          if (terpasangRef.current && e.total) {
+            setProgress(Math.round((e.loaded * 100) / e.total));
+          }
+        },
+      });
+      return res.data;
     },
     onSuccess: (data) => {
+      invalidasiDaftarUnggah(queryClient, 'perangkatAjar');
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
-      invalidasiDaftarUnggah(queryClient, 'perangkatAjar');
       onSuccess(data?.msg || `${dokumen.jenis?.label || 'Perangkat ajar'} berhasil diunggah dan menunggu validasi`);
     },
     onError: (err) => {
-      setProgress(0);
-      setStatusUnggah(null);
       const info = ekstrakInfoGalatUnggah(err);
       if (info.dibatalkan) return;
       // 409 (sudah menunggu validasi, terkunci, atau semester berubah/diarsipkan): status di halaman usang.
       if (isKonflik(err) || info.perluMuatUlang) {
         queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
       }
+      if (!terpasangRef.current) return;
+      setProgress(0);
+      setStatusUnggah(null);
       setGalatUnggah(info);
     },
   });
@@ -111,6 +112,8 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const tombolUnggahTerkunci = apakahKirimTerkunci({
     sedangMengirim: mutation.isPending,
     sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: Boolean(galatUnggah?.hasilTidakPasti),
+    sudahPeriksaHasilTidakPasti,
   });
 
   const handleUnggah = () => {
@@ -197,6 +200,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
           onTutup={() => setGalatUnggah(null)}
           onMuatUlang={handleMuatUlang}
           onCobaLagi={handleUnggah}
+          onStatusPeriksaBerubah={setSudahPeriksaHasilTidakPasti}
           sx={{ mt: 2, mb: 0 }}
         />
 

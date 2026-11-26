@@ -73,7 +73,7 @@ const PrestasiSiswaEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const pengontrolRef = useRef(null);
+  const terpasangRef = useRef(true);
   const idTerinisialisasiRef = useRef(null);
 
   const [error, setError] = useState("");
@@ -81,8 +81,11 @@ const PrestasiSiswaEdit = () => {
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
 
-  useEffect(() => () => {
-    pengontrolRef.current?.abort();
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
   }, []);
 
   const [prestasiData, setPrestasiData] = useState({
@@ -139,32 +142,27 @@ const PrestasiSiswaEdit = () => {
   }, [data, id]);
 
   const mutation = useMutation({
-    mutationFn: async (formData) => {
-      pengontrolRef.current?.abort();
-      const pengontrol = new AbortController();
-      pengontrolRef.current = pengontrol;
-      try {
-        return await kirimUnggah({
-          metode: "put",
-          url: `/api/v1/admin-sekolah/prestasi-siswa/${id}`,
-          data: formData,
-          signal: pengontrol.signal,
-          onStatus: setStatusUnggah,
-        });
-      } finally {
-        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
-      }
-    },
+    mutationFn: (formData) =>
+      kirimUnggah({
+        metode: "put",
+        url: `/api/v1/admin-sekolah/prestasi-siswa/${id}`,
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      }),
     onSuccess: (response) => {
+      invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
       setSuccess(response.data.msg || "Prestasi siswa berhasil diperbarui");
-      invalidasiDaftarUnggah(queryClient, "prestasiSiswa", [["PrestasiSiswa", id]]);
       setTimeout(() => {
-        navigate("/dashboard/admin-sekolah/prestasi-siswa");
+        if (terpasangRef.current) navigate("/dashboard/admin-sekolah/prestasi-siswa");
       }, 3000);
     },
     onError: (err) => {
+      if (!terpasangRef.current) return;
       setStatusUnggah(null);
       const info = ekstrakInfoGalatUnggah(err);
       if (info.dibatalkan) return;
@@ -232,9 +230,15 @@ const PrestasiSiswaEdit = () => {
     }));
   };
 
+  const sedangMengirimAtauSelesai = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+  const terkunciHasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
   const tombolSimpanTerkunci = apakahKirimTerkunci({
     sedangMengirim: mutation.isPending,
     sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: terkunciHasilTidakPasti,
   });
 
   const kirimPerubahan = () => {
@@ -327,7 +331,8 @@ const PrestasiSiswaEdit = () => {
           handleFileChange={handleFileChange}
           filesState={filesState}
           isLoading={isFetching}
-          isSubmitting={tombolSimpanTerkunci}
+          isSubmitting={sedangMengirimAtauSelesai}
+          disabledSubmit={terkunciHasilTidakPasti}
         />
       </ParentCard>
     </PageContainer>

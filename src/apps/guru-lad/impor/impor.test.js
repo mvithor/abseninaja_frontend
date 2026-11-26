@@ -138,12 +138,18 @@ test('validasiDaftarBlankoImpor: menegakkan ekstensi .xlsx, ukuran 2 MiB per ber
   assert.equal(validasiDaftarBlankoImpor(sebelas).valid, false);
 });
 
-test('analisisGalatImporBlanko: menjaga rincian galat LAD, hasilTidakPasti, pesan 413 server, dan tanpa kata Anda', () => {
-  const tidakPasti = analisisGalatImporBlanko(new Error('Network Error'), { adalahSimpan: true });
-  assert.equal(tidakPasti.hasilTidakPasti, true);
-  assert.match(tidakPasti.pesan, /daftar kelas/i);
-  assert.doesNotMatch(tidakPasti.pesan, /\bAnda\b/i);
-  assert.doesNotMatch(tidakPasti.pesan, /\bsiswa\b/i);
+test('analisisGalatImporBlanko: menjaga rincian galat LAD, hasilTidakPasti simpan, pratinjau boleh langsung diulang (L4), pesan 413 server, dan tanpa kata Anda', () => {
+  const tidakPastiSimpan = analisisGalatImporBlanko(new Error('Network Error'), { adalahSimpan: true });
+  assert.equal(tidakPastiSimpan.hasilTidakPasti, true);
+  assert.match(tidakPastiSimpan.pesan, /daftar kelas/i);
+  assert.doesNotMatch(tidakPastiSimpan.pesan, /\bAnda\b/i);
+  assert.doesNotMatch(tidakPastiSimpan.pesan, /\bsiswa\b/i);
+
+  const gagalPratinjau = analisisGalatImporBlanko(new Error('Network Error'), { adalahSimpan: false });
+  assert.equal(gagalPratinjau.hasilTidakPasti, false);
+  assert.equal(gagalPratinjau.dapatDiulangManual, true);
+  assert.doesNotMatch(gagalPratinjau.pesan, /\bAnda\b/i);
+  assert.doesNotMatch(gagalPratinjau.pesan, /\bsiswa\b/i);
 
   const err413 = { response: { status: 413, data: { msg: 'Berkas terlalu besar (paling banyak 2 MB per berkas)' } } };
   assert.equal(analisisGalatImporBlanko(err413).pesan, 'Berkas terlalu besar (paling banyak 2 MB per berkas)');
