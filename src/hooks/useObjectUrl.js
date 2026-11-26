@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ikatObjectUrl } from '../utils/berkas';
 
 /**
  * Mengelola Object URL untuk sebuah Blob atau File.
@@ -8,19 +9,10 @@ import { useEffect, useState } from 'react';
 export default function useObjectUrl(blob) {
   const [entri, setEntri] = useState({ blob: null, url: null });
 
-  useEffect(() => {
-    if (!blob) {
-      setEntri({ blob: null, url: null });
-      return undefined;
-    }
-
-    const objectUrl = URL.createObjectURL(blob);
-    setEntri({ blob, url: objectUrl });
-
-    return () => {
-      URL.revokeObjectURL(objectUrl);
-    };
-  }, [blob]);
+  useEffect(
+    () => ikatObjectUrl(blob, (url) => setEntri({ blob: url ? blob : null, url })),
+    [blob]
+  );
 
   return entri.blob === blob ? entri.url : null;
 }

@@ -38,6 +38,7 @@ const buangKarakterKendaliDanBidi = (teks) => {
     const kode = teks.charCodeAt(i);
     const kendali = kode <= 0x1f || (kode >= 0x7f && kode <= 0x9f);
     const bidi =
+      kode === 0x061c ||
       kode === 0x200e ||
       kode === 0x200f ||
       (kode >= 0x202a && kode <= 0x202e) ||
@@ -45,6 +46,12 @@ const buangKarakterKendaliDanBidi = (teks) => {
     if (!kendali && !bidi) hasil += teks[i];
   }
   return hasil;
+};
+
+const pangkasCodePoint = (teks, maks) => {
+  if (maks <= 0) return '';
+  const poin = Array.from(teks);
+  return poin.length <= maks ? teks : poin.slice(0, maks).join('');
 };
 
 const adaPersenRusak = (teks) => {
@@ -185,21 +192,48 @@ export function bersihkanNamaBerkas(nama, bawaan = NAMA_BERKAS_BAWAAN) {
   bersih = bersih.replace(/^[._\s]+/, '').replace(/[.\s]+$/, '');
   if (!bersih || /^_+$/.test(bersih)) return namaCadangan;
 
-  if (bersih.length > PANJANG_MAKS_NAMA_BERKAS) {
+  if (Array.from(bersih).length > PANJANG_MAKS_NAMA_BERKAS) {
     const titikTerakhir = bersih.lastIndexOf('.');
-    const punyaEkstensi =
-      titikTerakhir > 0 && bersih.length - titikTerakhir <= 12;
+    const ekstensi = titikTerakhir > 0 ? bersih.slice(titikTerakhir) : '';
+    const panjangEkstensi = Array.from(ekstensi).length;
+    const punyaEkstensi = titikTerakhir > 0 && panjangEkstensi <= 12;
     if (punyaEkstensi) {
-      const ekstensi = bersih.slice(titikTerakhir);
-      const batasPangkal = PANJANG_MAKS_NAMA_BERKAS - ekstensi.length;
-      const pangkal = bersih.slice(0, batasPangkal).replace(/[.\s_]+$/, '');
+      const batasPangkal = PANJANG_MAKS_NAMA_BERKAS - panjangEkstensi;
+      const pangkal = pangkasCodePoint(bersih.slice(0, titikTerakhir), batasPangkal).replace(
+        /[.\s_]+$/,
+        ''
+      );
       bersih = pangkal ? `${pangkal}${ekstensi}` : namaCadangan;
     } else {
-      bersih = bersih.slice(0, PANJANG_MAKS_NAMA_BERKAS).replace(/[.\s_]+$/, '');
+      bersih = pangkasCodePoint(bersih, PANJANG_MAKS_NAMA_BERKAS).replace(/[.\s_]+$/, '');
     }
   }
 
   return bersih || namaCadangan;
+}
+
+/**
+ * Mengikat siklus hidup Object URL untuk sebuah Blob/File.
+ * Membuat URL, menyalurkannya ke `onUrl`, dan mengembalikan fungsi pembersih idempoten
+ * yang mencabut URL lewat `revokeObjectURL`.
+ */
+export function ikatObjectUrl(blob, onUrl, urlApi = typeof URL !== 'undefined' ? URL : null) {
+  if (!blob || !urlApi || typeof urlApi.createObjectURL !== 'function') {
+    onUrl?.(null);
+    return undefined;
+  }
+
+  const objectUrl = urlApi.createObjectURL(blob);
+  onUrl?.(objectUrl);
+
+  let sudahDicabut = false;
+  return () => {
+    if (sudahDicabut) return;
+    sudahDicabut = true;
+    if (typeof urlApi.revokeObjectURL === 'function') {
+      urlApi.revokeObjectURL(objectUrl);
+    }
+  };
 }
 
 /**

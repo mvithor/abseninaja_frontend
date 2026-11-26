@@ -1,6 +1,7 @@
 // Pembantu pengiriman unggahan multipart dengan batas waktu 120 detik dan ulang otomatis 503 sibuk.
 // Ketergantungan (klien HTTP dan fungsi tunda) dapat disuntikkan untuk pengujian `node --test`.
 
+import { adalahJalurUnduhAman } from './berkas.js';
 import { analisisGalatUnggah, JEDA_ULANG_BAWAAN_DETIK } from './galatUnggah.js';
 
 export const BATAS_WAKTU_UNGGAH_MS = 120_000;
@@ -16,6 +17,21 @@ const buatGalatBatal = () => {
   err.name = 'AbortError';
   err.kode = 'DIBATALKAN';
   return err;
+};
+
+const buatGalatJalur = () => {
+  const err = new Error('Jalur unggahan tidak valid.');
+  err.kode = 'JALUR_UNGGAH_TIDAK_AMAN';
+  return err;
+};
+
+const panggilStatusAman = (onStatus, payload) => {
+  if (typeof onStatus !== 'function') return;
+  try {
+    onStatus(payload);
+  } catch {
+    // Galat pada callback status UI tidak boleh mengubah hasil unggahan.
+  }
 };
 
 /**
@@ -82,8 +98,8 @@ export async function kirimUnggah(opsi) {
     sekarangMs,
   } = opsi ?? {};
 
-  if (!url || typeof url !== 'string') {
-    throw new Error('URL unggahan wajib diisi.');
+  if (!adalahJalurUnduhAman(url)) {
+    throw buatGalatJalur();
   }
 
   if (signal?.aborted) {
@@ -106,7 +122,7 @@ export async function kirimUnggah(opsi) {
   const metodeBersih = String(metode || 'post').toLowerCase();
 
   for (let percobaan = 0; percobaan <= batasUlang; percobaan += 1) {
-    onStatus?.({
+    panggilStatusAman(onStatus, {
       tahap: 'mengirim',
       percobaan: percobaan + 1,
       maksPercobaan,
@@ -127,23 +143,16 @@ export async function kirimUnggah(opsi) {
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
 
+    let respons;
     try {
-      const respons = await kirimSekali(httpKlien, config);
-      onStatus?.({
-        tahap: 'selesai',
-        percobaan: percobaan + 1,
-        maksPercobaan,
-        jedaDetik: null,
-        pesan: '',
-      });
-      return respons;
+      respons = await kirimSekali(httpKlien, config);
     } catch (error) {
       const waktuKini = typeof sekarangMs === 'function' ? sekarangMs() : undefined;
       const info = analisisGalatUnggah(error, { sekarangMs: waktuKini });
       tempelInfoUnggah(error, info);
 
       if (info.dibatalkan || signal?.aborted) {
-        onStatus?.({
+        panggilStatusAman(onStatus, {
           tahap: 'dibatalkan',
           percobaan: percobaan + 1,
           maksPercobaan,
@@ -156,7 +165,7 @@ export async function kirimUnggah(opsi) {
 
       if (info.ulangOtomatis && percobaan < batasUlang) {
         const jedaDetik = info.jedaDetik ?? JEDA_ULANG_BAWAAN_DETIK;
-        onStatus?.({
+        panggilStatusAman(onStatus, {
           tahap: 'menunggu_ulang',
           percobaan: percobaan + 1,
           maksPercobaan,
@@ -171,7 +180,7 @@ export async function kirimUnggah(opsi) {
         } catch (galatTunda) {
           const infoBatal = analisisGalatUnggah(galatTunda);
           tempelInfoUnggah(galatTunda, infoBatal);
-          onStatus?.({
+          panggilStatusAman(onStatus, {
             tahap: 'dibatalkan',
             percobaan: percobaan + 1,
             maksPercobaan,
@@ -186,7 +195,7 @@ export async function kirimUnggah(opsi) {
           const errBatal = buatGalatBatal();
           const infoBatal = analisisGalatUnggah(errBatal);
           tempelInfoUnggah(errBatal, infoBatal);
-          onStatus?.({
+          panggilStatusAman(onStatus, {
             tahap: 'dibatalkan',
             percobaan: percobaan + 1,
             maksPercobaan,
@@ -200,7 +209,7 @@ export async function kirimUnggah(opsi) {
         continue;
       }
 
-      onStatus?.({
+      panggilStatusAman(onStatus, {
         tahap: 'gagal',
         percobaan: percobaan + 1,
         maksPercobaan,
@@ -210,6 +219,15 @@ export async function kirimUnggah(opsi) {
       });
       throw error;
     }
+
+    panggilStatusAman(onStatus, {
+      tahap: 'selesai',
+      percobaan: percobaan + 1,
+      maksPercobaan,
+      jedaDetik: null,
+      pesan: '',
+    });
+    return respons;
   }
 
   return undefined;

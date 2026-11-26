@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   adalahGalatDibatalkan,
   ambilBlobBerkas,
+  BATAS_WAKTU_UNDUH_MS,
   bukaUrlWarisan,
   ekstrakGalatUnduh,
   pesanGalatUnduh,
@@ -41,9 +42,26 @@ describe('ambilBlobBerkas', () => {
     assert.equal(panggilan.length, 1);
     assert.equal(panggilan[0].url, '/api/v1/admin-sekolah/berkas/izin-siswa/uuid-1');
     assert.equal(panggilan[0].config.responseType, 'blob');
+    assert.equal(panggilan[0].config.timeout, BATAS_WAKTU_UNDUH_MS);
+    assert.equal(BATAS_WAKTU_UNDUH_MS, 120_000);
     assert.equal(panggilan[0].config.signal, pengontrol.signal);
     assert.equal(hasil.blob.type, 'application/pdf');
     assert.equal(hasil.nama, 'folder_Surat Izin.pdf');
+  });
+
+  it('membolehkan pemanggil mengatur timeout unduhan dan jatuh ke 120 detik bila tidak valid', async () => {
+    const timeouts = [];
+    const klien = {
+      async get(_url, config) {
+        timeouts.push(config.timeout);
+        return { data: new Blob(['isi'], { type: 'application/pdf' }) };
+      },
+    };
+
+    await ambilBlobBerkas(buatBerkas(), { klien, timeout: 45_000 });
+    await ambilBlobBerkas(buatBerkas(), { klien, timeout: -10 });
+    await ambilBlobBerkas(buatBerkas(), { klien, timeout: Number.NaN });
+    assert.deepEqual(timeouts, [45_000, 120_000, 120_000]);
   });
 
   it('menolak jalur unduh tidak aman sebelum memanggil klien HTTP', async () => {

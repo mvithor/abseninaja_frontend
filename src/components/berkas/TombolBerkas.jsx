@@ -58,7 +58,8 @@ export default function TombolBerkas({
   const teksTombol = label || labelBawaan;
   const teksFinal = ukuranTeks ? `${teksTombol} (${ukuranTeks})` : teksTombol;
 
-  const tanganiKlik = async () => {
+  const tanganiKlik = async (event) => {
+    event?.stopPropagation?.();
     setGalat('');
 
     if (sumber.jenis === 'warisan') {
@@ -128,9 +129,11 @@ export default function TombolBerkas({
         </Button>
 
         {galat && !sembunyikanAlert ? (
-          <AlertOtomatis severity="error" tombolTutup onTutup={() => setGalat('')}>
-            {galat}
-          </AlertOtomatis>
+          <Box onClick={(event) => event.stopPropagation()}>
+            <AlertOtomatis severity="error" tombolTutup onTutup={() => setGalat('')}>
+              {galat}
+            </AlertOtomatis>
+          </Box>
         ) : null}
       </Box>
 

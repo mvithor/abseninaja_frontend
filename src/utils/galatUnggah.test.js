@@ -219,19 +219,46 @@ describe('analisisGalatUnggah', () => {
     assert.equal(info.dapatDiulangManual, true);
   });
 
-  it('502, galat jaringan, dan timeout hanya ulang manual (JANGAN ulang otomatis)', () => {
-    const err502 = analisisGalatUnggah(galatHttp(502, '<html>502 Bad Gateway</html>'));
-    assert.equal(err502.ulangOtomatis, false);
-    assert.equal(err502.dapatDiulangManual, true);
-    assert.ok(!err502.pesan.includes('<html'));
+  it('502 proksi non-JSON, galat jaringan, dan timeout menandai hasilTidakPasti dan meminta periksa daftar dulu', () => {
+    const err502Html = analisisGalatUnggah(galatHttp(502, '<html>502 Bad Gateway</html>'));
+    assert.equal(err502Html.ulangOtomatis, false);
+    assert.equal(err502Html.dapatDiulangManual, true);
+    assert.equal(err502Html.hasilTidakPasti, true);
+    assert.ok(!err502Html.pesan.includes('<html'));
+    assert.match(err502Html.pesan, /periksa daftar/i);
+
+    const err502Kosong = analisisGalatUnggah(galatHttp(502, ''));
+    assert.equal(err502Kosong.hasilTidakPasti, true);
+    assert.equal(err502Kosong.ulangOtomatis, false);
+
+    // 502 dari server dengan badan JSON terstruktur tidak ambigu (terjadi sebelum commit).
+    const err502Json = analisisGalatUnggah(
+      galatHttp(502, { msg: 'Layanan penyimpanan berkas bermasalah.' })
+    );
+    assert.equal(err502Json.ulangOtomatis, false);
+    assert.equal(err502Json.dapatDiulangManual, true);
+    assert.equal(err502Json.hasilTidakPasti, false);
+    assert.equal(err502Json.pesan, 'Layanan penyimpanan berkas bermasalah.');
 
     const errJaringan = analisisGalatUnggah(new Error('Network Error'));
     assert.equal(errJaringan.ulangOtomatis, false);
     assert.equal(errJaringan.dapatDiulangManual, true);
+    assert.equal(errJaringan.hasilTidakPasti, true);
+    assert.match(errJaringan.pesan, /periksa daftar/i);
 
     const errTimeout = analisisGalatUnggah({ code: 'ECONNABORTED', message: 'timeout of 120000ms exceeded' });
     assert.equal(errTimeout.ulangOtomatis, false);
     assert.equal(errTimeout.dapatDiulangManual, true);
+    assert.equal(errTimeout.hasilTidakPasti, true);
+    assert.match(errTimeout.pesan, /periksa daftar/i);
+
+    // Galat pasti lainnya (503, 429, 408, 409, 413, batal) memiliki hasilTidakPasti: false.
+    assert.equal(analisisGalatUnggah(galatHttp(503, { kode: 'UNGGAHAN_SIBUK' })).hasilTidakPasti, false);
+    assert.equal(analisisGalatUnggah(galatHttp(429, { kode: 'UNGGAHAN_TERLALU_BANYAK' })).hasilTidakPasti, false);
+    assert.equal(analisisGalatUnggah(galatHttp(408, { kode: 'UNGGAHAN_TERLALU_LAMA' })).hasilTidakPasti, false);
+    assert.equal(analisisGalatUnggah(galatHttp(409, { kode: 'SEDANG_DIPROSES' })).hasilTidakPasti, false);
+    assert.equal(analisisGalatUnggah(galatHttp(413, { kode: 'UKURAN_MELEBIHI_BATAS' })).hasilTidakPasti, false);
+    assert.equal(analisisGalatUnggah({ code: 'ERR_CANCELED' }).hasilTidakPasti, false);
   });
 
   it('413 memakai pesan server atau bawaan sesuai kode', () => {

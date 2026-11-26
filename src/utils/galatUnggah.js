@@ -303,6 +303,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer: null,
       ulangOtomatis: false,
       dapatDiulangManual: false,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: true,
       jedaDetik: null,
@@ -313,18 +314,20 @@ export function analisisGalatUnggah(error, opsi = {}) {
   const respons = error?.response;
   const status = typeof respons?.status === 'number' ? respons.status : null;
 
-  // Galat jaringan atau batas waktu: boleh diulang manual, JANGAN diulang otomatis (POST dapat ganda).
+  // Galat jaringan atau batas waktu: hasil di server tidak pasti (POST mungkin sudah tersimpan).
+  // JANGAN diulang otomatis; minta periksa daftar dulu sebelum mengirim ulang.
   if (status === null) {
     const waktuHabis = error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT';
     return {
       status: null,
       kode: waktuHabis ? 'WAKTU_HABIS' : 'GALAT_JARINGAN',
       pesan: waktuHabis
-        ? 'Unggahan melebihi batas waktu. Periksa koneksi lalu coba kirim ulang.'
-        : 'Koneksi terputus saat mengunggah. Periksa jaringan lalu coba kirim ulang.',
+        ? 'Unggahan melebihi batas waktu dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.'
+        : 'Koneksi terputus saat mengunggah dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.',
       pesanServer: null,
       ulangOtomatis: false,
       dapatDiulangManual: true,
+      hasilTidakPasti: true,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -351,6 +354,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
         pesanServer,
         ulangOtomatis: true,
         dapatDiulangManual: true,
+        hasilTidakPasti: false,
         perluMuatUlang: false,
         dibatalkan: false,
         jedaDetik,
@@ -365,6 +369,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -386,6 +391,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: jedaHeader,
@@ -403,6 +409,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -411,13 +418,18 @@ export function analisisGalatUnggah(error, opsi = {}) {
   }
 
   if (status === 502) {
+    // 502 dari proksi (bukan badan JSON server) dapat terjadi sesudah backend memproses data.
+    const adalahJsonServer = Boolean(pesanServer || kode);
     return {
       status,
       kode,
-      pesan: pesanServer || 'Server sementara tidak merespons. Coba kirim ulang beberapa saat lagi.',
+      pesan: adalahJsonServer
+        ? pesanServer || 'Server sementara tidak merespons. Coba kirim ulang beberapa saat lagi.'
+        : 'Server sementara tidak merespons dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.',
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,
+      hasilTidakPasti: !adalahJsonServer,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -433,6 +445,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: false,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -452,6 +465,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: false,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -470,6 +484,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
         pesanServer,
         ulangOtomatis: false,
         dapatDiulangManual: true,
+        hasilTidakPasti: false,
         perluMuatUlang: false,
         dibatalkan: false,
         jedaDetik: null,
@@ -489,6 +504,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
         pesanServer,
         ulangOtomatis: false,
         dapatDiulangManual: false,
+        hasilTidakPasti: false,
         perluMuatUlang: true,
         dibatalkan: false,
         jedaDetik: null,
@@ -503,6 +519,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: false,
+      hasilTidakPasti: false,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -517,6 +534,7 @@ export function analisisGalatUnggah(error, opsi = {}) {
     pesanServer,
     ulangOtomatis: false,
     dapatDiulangManual: status >= 500,
+    hasilTidakPasti: false,
     perluMuatUlang: false,
     dibatalkan: false,
     jedaDetik: null,

@@ -7,6 +7,7 @@ import {
   bisaDipratinjau,
   buatBlobAman,
   formatUkuranBerkas,
+  ikatObjectUrl,
   jenisPratinjau,
   NAMA_BERKAS_BAWAAN,
   normalisasiTipeMime,
@@ -207,6 +208,7 @@ describe('bersihkanNamaBerkas', () => {
     assert.equal(bersihkanNamaBerkas('C:\\fakepath\\lampiran.jpg'), 'C_fakepath_lampiran.jpg');
     assert.equal(bersihkanNamaBerkas('foto\r\n\u0000.jpg'), 'foto.jpg');
     assert.equal(bersihkanNamaBerkas('aman\u202efdp.exe'), 'amanfdp.exe');
+    assert.equal(bersihkanNamaBerkas('surat\u061c2026.pdf'), 'surat2026.pdf');
     assert.equal(bersihkanNamaBerkas('a:b*c?d"e<f>g|h.pdf'), 'a_b_c_d_e_f_g_h.pdf');
   });
 
@@ -219,11 +221,73 @@ describe('bersihkanNamaBerkas', () => {
     assert.equal(bersihkanNamaBerkas(null, 'dokumen'), 'dokumen');
   });
 
-  it('memangkas nama terlalu panjang sambil menjaga ekstensi', () => {
+  it('memangkas nama terlalu panjang per code point tanpa membelah emoji sambil menjaga ekstensi', () => {
     const panjang = `${'a'.repeat(250)}.pdf`;
     const hasil = bersihkanNamaBerkas(panjang);
-    assert.ok(hasil.length <= 200);
+    assert.ok(Array.from(hasil).length <= 200);
     assert.ok(hasil.endsWith('.pdf'));
+
+    const denganEmoji = `${'a'.repeat(195)}😀😀😀.pdf`;
+    const hasilEmoji = bersihkanNamaBerkas(denganEmoji);
+    assert.ok(Array.from(hasilEmoji).length <= 200);
+    assert.ok(hasilEmoji.endsWith('.pdf'));
+    assert.equal(hasilEmoji.isWellFormed(), true);
+    assert.equal(hasilEmoji, `${'a'.repeat(195)}😀.pdf`);
+  });
+});
+
+describe('ikatObjectUrl', () => {
+  it('membuat Object URL, menyalurkannya ke callback, dan mencabutnya tepat sekali saat dibersihkan', () => {
+    const dibuat = [];
+    const dicabut = [];
+    const diterima = [];
+    const urlApi = {
+      createObjectURL(blob) {
+        const u = `blob:uji-${dibuat.length + 1}`;
+        dibuat.push({ blob, url: u });
+        return u;
+      },
+      revokeObjectURL(url) {
+        dicabut.push(url);
+      },
+    };
+
+    const blobA = new Blob(['a'], { type: 'image/png' });
+    const bersihA = ikatObjectUrl(blobA, (u) => diterima.push(u), urlApi);
+    assert.equal(typeof bersihA, 'function');
+    assert.deepEqual(diterima, ['blob:uji-1']);
+    assert.deepEqual(dicabut, []);
+
+    bersihA();
+    bersihA(); // Idempoten: tidak mencabut dua kali.
+    assert.deepEqual(dicabut, ['blob:uji-1']);
+  });
+
+  it('mengosongkan URL tanpa membuat Object URL bila blob null, dan mencabut semua URL pada siklus ganti/StrictMode', () => {
+    let urutan = 0;
+    const dicabut = [];
+    const diterima = [];
+    const urlApi = {
+      createObjectURL: () => `blob:siklus-${++urutan}`,
+      revokeObjectURL: (u) => dicabut.push(u),
+    };
+
+    const bersihKosong = ikatObjectUrl(null, (u) => diterima.push(u), urlApi);
+    assert.equal(bersihKosong, undefined);
+    assert.equal(urutan, 0);
+    assert.deepEqual(diterima, [null]);
+
+    // Simulasi StrictMode (mount1 -> cleanup1 -> mount2) lalu ganti blob -> unmount.
+    const blobA = new Blob(['a']);
+    const blobB = new Blob(['b']);
+    const c1 = ikatObjectUrl(blobA, (u) => diterima.push(u), urlApi);
+    c1();
+    const c2 = ikatObjectUrl(blobA, (u) => diterima.push(u), urlApi);
+    c2();
+    const c3 = ikatObjectUrl(blobB, (u) => diterima.push(u), urlApi);
+    c3();
+
+    assert.deepEqual(dicabut, ['blob:siklus-1', 'blob:siklus-2', 'blob:siklus-3']);
   });
 });
 

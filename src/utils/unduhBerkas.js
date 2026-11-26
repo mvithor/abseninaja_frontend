@@ -10,6 +10,7 @@ import {
   normalisasiTipeMime,
 } from './berkas.js';
 
+export const BATAS_WAKTU_UNDUH_MS = 120_000;
 const JEDA_CABUT_OBJECT_URL_MS = 1000;
 
 const ambilKlienBawaan = async () => {
@@ -151,7 +152,7 @@ export async function pesanGalatUnduh(error, cadangan) {
  * Tidak pernah memakai HEAD dan tidak pernah bergantung pada header Content-Disposition.
  */
 export async function ambilBlobBerkas(berkas, opsi = {}) {
-  const { signal, klien, untukPratinjau = false } = opsi;
+  const { signal, klien, untukPratinjau = false, timeout = BATAS_WAKTU_UNDUH_MS } = opsi;
 
   if (!berkas || typeof berkas !== 'object' || !adalahJalurUnduhAman(berkas.unduh)) {
     throw buatGalatBerkas('Jalur unduhan berkas tidak valid.', 'JALUR_UNDUH_TIDAK_AMAN');
@@ -169,9 +170,15 @@ export async function ambilBlobBerkas(berkas, opsi = {}) {
     throw buatGalatBerkas('Unduhan dibatalkan.', 'DIBATALKAN');
   }
 
+  const batasWaktu =
+    typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0
+      ? timeout
+      : BATAS_WAKTU_UNDUH_MS;
+
   const httpKlien = klien ?? (await ambilKlienBawaan());
   const respons = await httpKlien.get(berkas.unduh, {
     responseType: 'blob',
+    timeout: batasWaktu,
     ...(signal ? { signal } : {}),
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box,
@@ -29,14 +29,14 @@ import {
   unduhBerkas,
 } from '../../utils/unduhBerkas';
 
-const DIALOG_ID_JUDUL = 'dialog-pratinjau-berkas-judul';
-
 /**
  * Dialog pratinjau berkas privat (hanya JPEG, PNG, WebP, dan PDF).
  * Unduhan dimulai hanya saat dialog dibuka, dibatalkan dengan AbortSignal saat ditutup,
  * dan seluruh Object URL dicabut otomatis melalui `useObjectUrl`.
  */
 export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) {
+  const idJudul = useId();
+  const [berkasTerakhir, setBerkasTerakhir] = useState(buka ? berkas ?? null : null);
   const [blob, setBlob] = useState(null);
   const [memuat, setMemuat] = useState(false);
   const [galat, setGalat] = useState('');
@@ -45,14 +45,21 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
   const [percobaan, setPercobaan] = useState(0);
   const pengontrolUnduhRef = useRef(null);
 
-  const berkasUnduh = berkas?.unduh ?? '';
-  const berkasTipe = berkas?.tipe ?? '';
-  const berkasNama = berkas?.nama ?? '';
-  const jalurAman = Boolean(berkas && adalahJalurUnduhAman(berkasUnduh));
+  useEffect(() => {
+    if (buka && berkas) {
+      setBerkasTerakhir(berkas);
+    }
+  }, [buka, berkas]);
+
+  const berkasAktif = buka ? berkas : berkas ?? berkasTerakhir;
+  const berkasUnduh = berkasAktif?.unduh ?? '';
+  const berkasTipe = berkasAktif?.tipe ?? '';
+  const berkasNama = berkasAktif?.nama ?? '';
+  const jalurAman = Boolean(berkasAktif && adalahJalurUnduhAman(berkasUnduh));
   const dapatPratinjau = Boolean(jalurAman && bisaDipratinjau(berkasTipe));
   const jenis = dapatPratinjau ? jenisPratinjau(berkasTipe) : null;
   const namaBerkas = bersihkanNamaBerkas(berkasNama);
-  const ukuranTeks = formatUkuranBerkas(berkas?.ukuran);
+  const ukuranTeks = formatUkuranBerkas(berkasAktif?.ukuran);
   const judulDialog = judul || namaBerkas || 'Pratinjau Berkas';
 
   const objectUrl = useObjectUrl(buka && dapatPratinjau ? blob : null);
@@ -120,7 +127,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
   }, [buka, berkasUnduh, berkasTipe, berkasNama, jalurAman, dapatPratinjau, percobaan]);
 
   const tanganiUnduh = async () => {
-    if (!jalurAman || mengunduh) return;
+    if (!jalurAman || memuat || mengunduh) return;
     setGalatUnduh('');
 
     if (blob) {
@@ -138,7 +145,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
     setMengunduh(true);
 
     try {
-      await unduhBerkas(berkas, { signal: pengontrol.signal });
+      await unduhBerkas(berkasAktif, { signal: pengontrol.signal });
     } catch (err) {
       const info = await ekstrakGalatUnduh(err);
       if (!info.dibatalkan) {
@@ -156,17 +163,32 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
     <Dialog
       open={buka}
       onClose={onTutup}
+      onClick={(event) => event.stopPropagation()}
       fullWidth
       maxWidth="lg"
-      aria-labelledby={DIALOG_ID_JUDUL}
+      aria-labelledby={idJudul}
+      slotProps={{
+        transition: {
+          onExited: () => setBerkasTerakhir(null),
+        },
+      }}
     >
-      <DialogTitle
-        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2,
+          px: 3,
+          py: 2,
+        }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography id={DIALOG_ID_JUDUL} variant="h6" component="span" noWrap display="block">
-            {judulDialog}
-          </Typography>
+          <DialogTitle id={idJudul} component="h2" sx={{ p: 0 }}>
+            <Typography variant="h6" component="span" noWrap display="block">
+              {judulDialog}
+            </Typography>
+          </DialogTitle>
           {ukuranTeks ? (
             <Typography variant="caption" color="text.secondary">
               {ukuranTeks}
@@ -176,7 +198,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
         <IconButton onClick={onTutup} size="small" aria-label="Tutup pratinjau berkas">
           <IconX size={18} />
         </IconButton>
-      </DialogTitle>
+      </Box>
 
       <DialogContent
         dividers
@@ -273,7 +295,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
           <Button
             onClick={tanganiUnduh}
             variant="outlined"
-            disabled={mengunduh}
+            disabled={memuat || mengunduh}
             startIcon={mengunduh ? <CircularProgress size={16} /> : <IconDownload size={16} />}
           >
             {mengunduh ? 'Mengunduh...' : 'Unduh'}
