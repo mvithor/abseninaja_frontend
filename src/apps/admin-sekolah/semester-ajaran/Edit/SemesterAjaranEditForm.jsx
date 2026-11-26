@@ -36,6 +36,7 @@ const SemesterAjaranEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
+  isSubmitting = false,
 }) => {
   const isLocked = convertBooleanToString(semesterData.is_locked) === "true";
 
@@ -195,7 +196,7 @@ const SemesterAjaranEditForm = ({
         {/* Tombol */}
         <Grid size={{ xs: 12 }}>
           <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-            <SubmitButton type="submit">Simpan</SubmitButton>
+            <SubmitButton type="submit" loading={isSubmitting}>Simpan</SubmitButton>
             <CancelButton onClick={handleCancel}>Batal</CancelButton>
           </Box>
         </Grid>
