@@ -220,6 +220,7 @@ describe('analisisGalatUnggah', () => {
 
     const htmlProksi = analisisGalatUnggah(galatHttp(503, '<html>503</html>'));
     assert.equal(htmlProksi.ulangOtomatis, false);
+    assert.equal(htmlProksi.hasilTidakPasti, true);
     assert.ok(!htmlProksi.pesan.includes('<html'));
   });
 
@@ -283,6 +284,36 @@ describe('analisisGalatUnggah', () => {
     assert.equal(analisisGalatUnggah(galatHttp(409, { kode: 'SEDANG_DIPROSES' })).hasilTidakPasti, false);
     assert.equal(analisisGalatUnggah(galatHttp(413, { kode: 'UKURAN_MELEBIHI_BATAS' })).hasilTidakPasti, false);
     assert.equal(analisisGalatUnggah({ code: 'ERR_CANCELED' }).hasilTidakPasti, false);
+  });
+
+  it('500, 504, 524, dan 5xx tanpa badan JSON server menandai hasilTidakPasti (M1)', () => {
+    const err500Json = analisisGalatUnggah(galatHttp(500, { msg: 'Kesalahan server internal.' }));
+    assert.equal(err500Json.hasilTidakPasti, true);
+    assert.equal(err500Json.ulangOtomatis, false);
+    assert.match(err500Json.pesan, /Kesalahan server internal/);
+    assert.match(err500Json.pesan, /periksa daftar/i);
+
+    const err500Html = analisisGalatUnggah(galatHttp(500, '<html>500</html>'));
+    assert.equal(err500Html.hasilTidakPasti, true);
+    assert.ok(!err500Html.pesan.includes('<html'));
+
+    const err504 = analisisGalatUnggah(galatHttp(504, '<html>504 Gateway Timeout</html>'));
+    assert.equal(err504.hasilTidakPasti, true);
+    assert.equal(err504.ulangOtomatis, false);
+    assert.match(err504.pesan, /periksa daftar/i);
+
+    const err524 = analisisGalatUnggah(galatHttp(524, '<html>524 A Timeout Occurred</html>'));
+    assert.equal(err524.hasilTidakPasti, true);
+    assert.equal(err524.ulangOtomatis, false);
+    assert.match(err524.pesan, /periksa daftar/i);
+
+    const err520NonJson = analisisGalatUnggah(galatHttp(520, '<html>520 Web Server Unknown Error</html>'));
+    assert.equal(err520NonJson.hasilTidakPasti, true);
+    assert.equal(err520NonJson.ulangOtomatis, false);
+
+    const err520Json = analisisGalatUnggah(galatHttp(520, { msg: 'Galat terstruktur' }));
+    assert.equal(err520Json.hasilTidakPasti, false);
+    assert.equal(err520Json.pesan, 'Galat terstruktur');
   });
 
   it('413 memakai pesan server atau bawaan sesuai kode', () => {
@@ -370,5 +401,27 @@ describe('analisisGalatUnggah', () => {
 
     const errLama = galatHttp(400, { errors: ['Nama wajib diisi', 'Tanggal tidak valid'] });
     assert.equal(ekstrakInfoGalatUnggah(errLama).pesan, 'Nama wajib diisi, Tanggal tidak valid');
+
+    // Mutan M6: errors[] tidak boleh menimpa pesan hasilTidakPasti atau perluMuatUlang.
+    const err502DenganErrors = galatHttp(502, { errors: ['Bad gateway mentah'] });
+    const info502 = ekstrakInfoGalatUnggah(err502DenganErrors);
+    assert.equal(info502.hasilTidakPasti, true);
+    assert.match(info502.pesan, /periksa daftar/i);
+    assert.doesNotMatch(info502.pesan, /Bad gateway mentah/);
+
+    const err500DenganErrors = galatHttp(500, { errors: ['Stack internal'] });
+    const info500 = ekstrakInfoGalatUnggah(err500DenganErrors);
+    assert.equal(info500.hasilTidakPasti, true);
+    assert.match(info500.pesan, /periksa daftar/i);
+    assert.doesNotMatch(info500.pesan, /Stack internal/);
+
+    const err409SemesterDenganErrors = galatHttp(409, {
+      kode: 'SEMESTER_BERUBAH',
+      errors: ['Semester lama'],
+    });
+    const info409 = ekstrakInfoGalatUnggah(err409SemesterDenganErrors);
+    assert.equal(info409.perluMuatUlang, true);
+    assert.match(info409.pesan, /muat ulang/i);
+    assert.doesNotMatch(info409.pesan, /Semester lama/);
   });
 });

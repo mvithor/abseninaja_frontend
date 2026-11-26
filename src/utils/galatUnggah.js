@@ -383,14 +383,17 @@ export function analisisGalatUnggah(error, opsi = {}) {
       };
     }
 
+    const adalahJsonServer = Boolean(pesanServer || kode);
     return {
       status,
       kode,
-      pesan: pesanServer || 'Layanan sedang tidak tersedia. Coba lagi beberapa saat lagi.',
+      pesan: adalahJsonServer
+        ? pesanServer || 'Layanan sedang tidak tersedia. Coba lagi beberapa saat lagi.'
+        : 'Layanan sementara tidak merespons dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.',
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,
-      hasilTidakPasti: false,
+      hasilTidakPasti: !adalahJsonServer,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
@@ -548,13 +551,59 @@ export function analisisGalatUnggah(error, opsi = {}) {
     };
   }
 
+  if (status === 500 || status === 504 || status === 524) {
+    const adalahTimeoutGerbang = status === 504 || status === 524;
+    const pesanBawaan = adalahTimeoutGerbang
+      ? 'Server tidak sempat membalas tepat waktu dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.'
+      : 'Terjadi kesalahan di server dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.';
+    const sudahIngatkanPeriksa = Boolean(pesanServer && /periksa daftar/i.test(pesanServer));
+    const pesan = pesanServer
+      ? sudahIngatkanPeriksa
+        ? pesanServer
+        : `${pesanServer} Hasilnya belum dapat dipastikan; periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.`
+      : pesanBawaan;
+
+    return {
+      status,
+      kode,
+      pesan,
+      pesanServer,
+      ulangOtomatis: false,
+      dapatDiulangManual: true,
+      hasilTidakPasti: true,
+      perluMuatUlang: false,
+      dibatalkan: false,
+      jedaDetik: null,
+      adaHeaderRetryAfter,
+    };
+  }
+
+  if (status >= 500) {
+    const adalahJsonServer = Boolean(pesanServer || kode);
+    return {
+      status,
+      kode,
+      pesan: adalahJsonServer
+        ? pesanServer || 'Unggahan gagal diproses. Coba lagi.'
+        : 'Server tidak memberikan respons yang jelas dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.',
+      pesanServer,
+      ulangOtomatis: false,
+      dapatDiulangManual: true,
+      hasilTidakPasti: !adalahJsonServer,
+      perluMuatUlang: false,
+      dibatalkan: false,
+      jedaDetik: null,
+      adaHeaderRetryAfter,
+    };
+  }
+
   return {
     status,
     kode,
     pesan: pesanServer || 'Unggahan gagal diproses. Coba lagi.',
     pesanServer,
     ulangOtomatis: false,
-    dapatDiulangManual: status >= 500,
+    dapatDiulangManual: false,
     hasilTidakPasti: false,
     perluMuatUlang: false,
     dibatalkan: false,
