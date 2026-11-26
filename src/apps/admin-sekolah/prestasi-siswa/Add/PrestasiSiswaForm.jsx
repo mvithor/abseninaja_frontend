@@ -1,5 +1,5 @@
 import Grid from "@mui/material/Grid";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -22,8 +22,11 @@ import CustomTextField from "src/components/forms/theme-elements/CustomTextField
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
+import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import axiosInstance from "src/utils/axiosInstance";
+import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kirimUnggah } from "src/utils/unggah";
 import {
   ACCEPT_FOTO_PRESTASI,
   ACCEPT_SERTIFIKAT_PRESTASI,
@@ -78,7 +81,9 @@ const enumPeringkat = [
 const PrestasiSiswaForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [loading, setLoading] = useState(false);
+  const pengontrolRef = useRef(null);
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
 
   const [formState, setFormState] = useState({
     nama_prestasi: "",
@@ -97,6 +102,10 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     buktiSertifikatFile: null,
     fotoKegiatanFile: null,
   });
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const fotoLokalPratinjau = bisaPratinjauGambarLokal(formState.fotoKegiatanFile)
     ? formState.fotoKegiatanFile
@@ -126,19 +135,25 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
   const mutation = useMutation({
     mutationKey: ["tambahPrestasiSiswa"],
     mutationFn: async (formData) => {
-      setLoading(true);
-      const response = await axiosInstance.post(
-        "/api/v1/admin-sekolah/prestasi-siswa",
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-      return response.data;
+      pengontrolRef.current?.abort();
+      const pengontrol = new AbortController();
+      pengontrolRef.current = pengontrol;
+      try {
+        const response = await kirimUnggah({
+          metode: "post",
+          url: "/api/v1/admin-sekolah/prestasi-siswa",
+          data: formData,
+          signal: pengontrol.signal,
+          onStatus: setStatusUnggah,
+        });
+        return response.data;
+      } finally {
+        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
+      }
     },
     onSuccess: (data) => {
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       setSuccess(data.msg || "Prestasi siswa berhasil ditambahkan");
       setError("");
       queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
@@ -149,23 +164,12 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       );
     },
     onError: (error) => {
-      const errorDetails = error.response?.data?.errors || [];
-      const errorMsg =
-        error.response?.data?.msg ||
-        "Terjadi kesalahan saat menambahkan data prestasi siswa";
-      if (errorDetails.length > 0) {
-        setError(errorDetails.join(", "));
-      } else {
-        setError(errorMsg);
-      }
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(error);
+      if (info.dibatalkan) return;
+      setGalatUnggah(info);
+      setError("");
       setSuccess("");
-    },
-    onSettled: () => {
-      setTimeout(() => {
-        setLoading(false);
-        setError("");
-        setSuccess("");
-      }, 3000);
     },
   });
 
@@ -255,10 +259,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     }));
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    setLoading(true);
-
+  const kirimPrestasi = () => {
     const siswaIds = formState.siswaTerpilih.map((s) => s.id);
 
     if (!formState.nama_prestasi ||
@@ -271,21 +272,18 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     ) {
       setError("Lengkapi seluruh field wajib bertanda *.");
       setSuccess("");
-      setLoading(false);
       return;
     }
 
     if (formState.jenis_peserta === "INDIVIDU" && siswaIds.length !== 1) {
       setError("Prestasi individu harus memiliki tepat 1 siswa.");
       setSuccess("");
-      setLoading(false);
       return;
     }
 
     if (formState.jenis_peserta === "REGU" && siswaIds.length < 2) {
       setError("Prestasi regu minimal harus memiliki 2 siswa.");
       setSuccess("");
-      setLoading(false);
       return;
     }
 
@@ -296,9 +294,12 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     if (!hasilBerkas.valid) {
       setError(hasilBerkas.pesan);
       setSuccess("");
-      setLoading(false);
       return;
     }
+
+    setError("");
+    setGalatUnggah(null);
+    setStatusUnggah(null);
 
     const formData = bangunFormDataPrestasiSiswa({
       data: formState,
@@ -309,6 +310,11 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
     });
 
     mutation.mutate(formData);
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    kirimPrestasi();
   };
 
   const handleCancel = () => navigate(-1);
@@ -714,10 +720,25 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
         </Grid>
       </Grid>
 
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar="daftar prestasi siswa"
+        sedangMengirim={mutation.isPending}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/prestasi-siswa")}
+        onMuatUlang={async () => {
+          await queryClient.invalidateQueries({ queryKey: ["PrestasiSiswa"] });
+          await queryClient.invalidateQueries({ queryKey: ["prestasiSiswa"] });
+        }}
+        onCobaLagi={kirimPrestasi}
+        sx={{ mt: 3 }}
+      />
+
       <Box
         sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}
       >
-        <SubmitButton isLoading={loading}>Simpan</SubmitButton>
+        <SubmitButton isLoading={mutation.isPending}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

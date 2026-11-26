@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -26,19 +26,19 @@ import {
   IconChevronDown,
   IconChevronUp,
 } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
+import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import axiosInstance from 'src/utils/axiosInstance';
-
-const ALLOWED_TYPES = [
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-];
-const MAX_SIZE = 5 * 1024 * 1024;
+import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
+import { kirimUnggah } from 'src/utils/unggah';
+import { validasiBerkasImporExcel } from '../../data-siswa/Add/imporExcelHelper';
 
 const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
+  const pengontrolRef = useRef(null);
 
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -47,6 +47,12 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
   const [importResult, setImportResult] = useState(null);
   const [showKategori, setShowKategori] = useState(false);
   const [showSubkategori, setShowSubkategori] = useState(false);
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const { data: kategoriList = [] } = useQuery({
     queryKey: ['kategoriPegawaiRef'],
@@ -78,12 +84,9 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
   });
 
   const validateFile = (selectedFile) => {
-    if (!ALLOWED_TYPES.includes(selectedFile.type)) {
-      setError('File harus berformat .xlsx atau .xls');
-      return false;
-    }
-    if (selectedFile.size > MAX_SIZE) {
-      setError('Ukuran file maksimal 5 MB');
+    const hasil = validasiBerkasImporExcel(selectedFile);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
       return false;
     }
     return true;
@@ -92,6 +95,7 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
   const handleFileSelect = (selectedFile) => {
     if (!selectedFile) return;
     setError('');
+    setGalatUnggah(null);
     setImportResult(null);
     if (validateFile(selectedFile)) setFile(selectedFile);
   };
@@ -126,28 +130,45 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
       setError('Pilih file Excel terlebih dahulu');
       return;
     }
+    if (!validateFile(file)) return;
+
+    pengontrolRef.current?.abort();
+    const pengontrol = new AbortController();
+    pengontrolRef.current = pengontrol;
+
     setIsImporting(true);
     setImportResult(null);
     setError('');
     setSuccess('');
+    setGalatUnggah(null);
+    setStatusUnggah(null);
 
     const formData = new FormData();
     formData.append('file', file);
 
     try {
-      const { data } = await axiosInstance.post('/api/v1/admin-sekolah/import/pegawai', formData);
+      const { data } = await kirimUnggah({
+        metode: 'post',
+        url: '/api/v1/admin-sekolah/import/pegawai',
+        data: formData,
+        signal: pengontrol.signal,
+        onStatus: setStatusUnggah,
+      });
+      setStatusUnggah(null);
       setImportResult(data);
+      queryClient.invalidateQueries({ queryKey: ['pegawai'] });
       if (data.gagal === 0) {
         setSuccess(data.msg || `Semua ${data.berhasil} data guru berhasil diimport`);
         setTimeout(() => navigate('/dashboard/admin-sekolah/pegawai/guru'), 3000);
       }
     } catch (err) {
-      const status = err.response?.status;
-      const msg = err.response?.data?.msg;
-      if (status === 400) setError(msg || 'File tidak valid atau format salah');
-      else if (status === 413) setError('Ukuran file maksimal 5 MB');
-      else setError(msg || 'Terjadi kesalahan saat mengimport data');
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (!info.dibatalkan) {
+        setGalatUnggah(info);
+      }
     } finally {
+      if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
       setIsImporting(false);
     }
   };
@@ -435,6 +456,20 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
           )}
         </Box>
       )}
+
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar="daftar guru"
+        sedangMengirim={isImporting}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => navigate('/dashboard/admin-sekolah/pegawai/guru')}
+        onMuatUlang={async () => {
+          await queryClient.invalidateQueries({ queryKey: ['kategoriPegawaiRef'] });
+          await queryClient.invalidateQueries({ queryKey: ['pegawai'] });
+        }}
+        onCobaLagi={handleImport}
+      />
 
       {/* Action buttons */}
       <Box sx={{ display: 'flex', gap: 2, mt: 1 }}>

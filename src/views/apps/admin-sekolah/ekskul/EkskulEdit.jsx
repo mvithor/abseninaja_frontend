@@ -1,11 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
+import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kirimUnggah } from "src/utils/unggah";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
+import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
 import EkskulEditForm from "src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm";
+import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
 
 const fetchEkskulById = async (id) => {
   const response = await axiosInstance.get(`/api/v1/admin-sekolah/ekskul/${id}`);
@@ -15,8 +19,11 @@ const fetchEkskulById = async (id) => {
 const EkskulEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const pengontrolRef = useRef(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
   const [ekskulData, setEkskulData] = useState({
     nama_ekskul: "",
     deskripsi: "",
@@ -24,6 +31,10 @@ const EkskulEdit = () => {
     pembinaTerpilih: [],
     logo_file: null,
   });
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const queryClient = useQueryClient();
 
@@ -60,6 +71,10 @@ const EkskulEdit = () => {
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
+      pengontrolRef.current?.abort();
+      const pengontrol = new AbortController();
+      pengontrolRef.current = pengontrol;
+
       const formData = new FormData();
       formData.append("nama_ekskul", payload.nama_ekskul);
       formData.append("deskripsi", payload.deskripsi);
@@ -68,23 +83,33 @@ const EkskulEdit = () => {
         formData.append("logo", payload.logo_file);
       }
 
-      return await axiosInstance.put(`/api/v1/admin-sekolah/ekskul/${id}`, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      try {
+        return await kirimUnggah({
+          metode: "put",
+          url: `/api/v1/admin-sekolah/ekskul/${id}`,
+          data: formData,
+          signal: pengontrol.signal,
+          onStatus: setStatusUnggah,
+        });
+      } finally {
+        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
+      }
     },
     onSuccess: (response) => {
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       setSuccess(response.data.msg);
       queryClient.invalidateQueries({ queryKey: ["ekskul"] });
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/ekskul");
       }, 3000);
     },
-    onError: (error) => {
-      const errorMsg = error.response?.data?.msg || "Gagal memperbarui ekskul";
-      setError(errorMsg);
-      setTimeout(() => setError(""), 3000);
+    onError: (err) => {
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (info.dibatalkan) return;
+      setGalatUnggah(info);
+      setError("");
     },
   });
 
@@ -96,12 +121,26 @@ const EkskulEdit = () => {
     }));
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const kirimPerubahan = () => {
+    if (ekskulData.logo_file) {
+      const hasil = validasiBerkasLogoEkskul(ekskulData.logo_file);
+      if (!hasil.valid) {
+        setError(hasil.pesan);
+        return;
+      }
+    }
+    setError("");
+    setGalatUnggah(null);
+    setStatusUnggah(null);
     mutation.mutate({
       ...ekskulData,
       pembina_ids: ekskulData.pembinaTerpilih.map((p) => p.id),
     });
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    kirimPerubahan();
   };
 
   const handleCancel = () => {
@@ -117,12 +156,18 @@ const EkskulEdit = () => {
 
   const handleLogoChange = (e) => {
     const file = e.target.files[0];
-    if (file && file.size > 1 * 1024 * 1024) {
-      setError("Ukuran file maksimal 1MB");
-      setTimeout(() => setError(""), 3000);
+    if (!file) {
       setEkskulData((prev) => ({ ...prev, logo_file: null }));
       return;
     }
+    const hasil = validasiBerkasLogoEkskul(file);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
+      setEkskulData((prev) => ({ ...prev, logo_file: null }));
+      return;
+    }
+    setError("");
+    setGalatUnggah(null);
     setEkskulData((prev) => ({
       ...prev,
       logo_file: file,
@@ -133,6 +178,19 @@ const EkskulEdit = () => {
     <PageContainer title="Edit Ekstrakurikuler" description="Edit Ekstrakurikuler">
       <ParentCard title=" Form Edit Ekstrakurikuler">
         <Alerts error={error || (isError && queryError?.message)} success={success} />
+        <AlertStatusUnggah
+          statusUnggah={statusUnggah}
+          galatUnggah={galatUnggah}
+          labelDaftar="daftar ekskul"
+          sedangMengirim={mutation.isPending}
+          onTutup={() => setGalatUnggah(null)}
+          onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/ekskul")}
+          onMuatUlang={async () => {
+            await queryClient.invalidateQueries({ queryKey: ["ekskul", id] });
+            await queryClient.invalidateQueries({ queryKey: ["ekskul"] });
+          }}
+          onCobaLagi={kirimPerubahan}
+        />
         <EkskulEditForm
           ekskulData={ekskulData}
           pegawaiOptions={pegawaiOptions}

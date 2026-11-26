@@ -44,6 +44,15 @@ const EKSTENSI_KE_INFO = Object.freeze({
   pptx: { kategori: 'dokumen', format: 'pptx' },
 });
 
+// Format tambahan (mis. .xls untuk impor Excel warisan) hanya dikenali bila diminta eksplisit lewat `formatDiizinkan`.
+const EKSTRA_MIME_KE_INFO = Object.freeze({
+  'application/vnd.ms-excel': { kategori: 'dokumen', format: 'xls' },
+});
+
+const EKSTRA_EKSTENSI_KE_INFO = Object.freeze({
+  xls: { kategori: 'dokumen', format: 'xls' },
+});
+
 const KODE_503_ULANG_OTOMATIS = new Set(['UNGGAHAN_SIBUK', 'KONVERSI_SIBUK']);
 
 const normalisasiMime = (mime) =>
@@ -74,17 +83,29 @@ const kecilkanBatas = (batasBawaan, batasPemanggil) => {
  * HEIC (serta berkas tanpa MIME atau `application/octet-stream`) dikenali juga lewat ekstensi.
  * Jika peramban melaporkan MIME eksplisit yang tidak didukung (mis. `text/html`), tetap ditolak.
  */
-export function deteksiJenisBerkasUnggah(berkas) {
+export function deteksiJenisBerkasUnggah(berkas, opsi = {}) {
   if (!berkas || typeof berkas !== 'object') return null;
+
+  const formatSet = Array.isArray(opsi?.formatDiizinkan)
+    ? new Set(opsi.formatDiizinkan.map((f) => String(f).toLowerCase()))
+    : null;
 
   const mime = normalisasiMime(berkas.type);
   if (mime && mime !== 'application/octet-stream') {
-    return MIME_KE_INFO[mime] ?? null;
+    const standar = MIME_KE_INFO[mime];
+    if (standar) return standar;
+    const ekstra = EKSTRA_MIME_KE_INFO[mime];
+    if (ekstra && formatSet?.has(ekstra.format)) return ekstra;
+    return null;
   }
 
   const ekstensi = ambilEkstensi(berkas.name);
   if (!ekstensi) return null;
-  return EKSTENSI_KE_INFO[ekstensi] ?? null;
+  const standar = EKSTENSI_KE_INFO[ekstensi];
+  if (standar) return standar;
+  const ekstra = EKSTRA_EKSTENSI_KE_INFO[ekstensi];
+  if (ekstra && formatSet?.has(ekstra.format)) return ekstra;
+  return null;
 }
 
 /**
@@ -130,7 +151,7 @@ export function validasiBerkasUnggah(daftarBerkas, opsi = {}) {
 
   berkasArray.forEach((berkas, indeks) => {
     const nama = typeof berkas?.name === 'string' && berkas.name.trim() ? berkas.name.trim() : `Berkas #${indeks + 1}`;
-    const info = deteksiJenisBerkasUnggah(berkas);
+    const info = deteksiJenisBerkasUnggah(berkas, opsi);
     const tipeLolos =
       Boolean(info) &&
       (!kategoriSet || kategoriSet.has(info.kategori)) &&
@@ -540,4 +561,33 @@ export function analisisGalatUnggah(error, opsi = {}) {
     jedaDetik: null,
     adaHeaderRetryAfter,
   };
+}
+
+/**
+ * Mengambil informasi galat unggah siap tampil, memakai `error.infoUnggah` dari `kirimUnggah`
+ * bila sudah tersedia, dan mendukung daftar rincian `response.data.errors` dari endpoint lama.
+ */
+export function ekstrakInfoGalatUnggah(error, opsi = {}) {
+  const dasar =
+    error?.infoUnggah && typeof error.infoUnggah === 'object'
+      ? error.infoUnggah
+      : analisisGalatUnggah(error, opsi);
+
+  const daftarErrors = error?.response?.data?.errors;
+  if (
+    !dasar.pesanServer &&
+    !dasar.hasilTidakPasti &&
+    !dasar.perluMuatUlang &&
+    Array.isArray(daftarErrors) &&
+    daftarErrors.length > 0
+  ) {
+    const gabungan = daftarErrors
+      .filter((item) => typeof item === 'string' && item.trim())
+      .join(', ');
+    if (gabungan) {
+      return { ...dasar, pesan: gabungan };
+    }
+  }
+
+  return dasar;
 }

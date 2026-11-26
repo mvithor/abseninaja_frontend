@@ -1,17 +1,18 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Typography, useMediaQuery,
 } from '@mui/material';
 import { IconFileSpreadsheet } from '@tabler/icons-react';
-import { pesanGalat, pratinjauImpor, simpanImpor } from '../api';
+import { kunciLad, pratinjauImpor, simpanImpor } from '../api';
 import KolomIsian from '../komponen/KolomIsian';
 import KartuBerkasImpor from './KartuBerkasImpor';
 import {
-  butirBaru, isiDariLaporan, periksaPilihan, susunMeta, tahunAjaranSekarang, tandaPermintaan,
+  analisisGalatImporBlanko, butirBaru, isiDariLaporan, periksaPilihan, susunMeta,
+  tahunAjaranSekarang, tandaPermintaan, validasiDaftarBlankoImpor,
 } from './impor';
-import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 
 const BERSAMA_AWAL = () => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(), mapel: '' });
 
@@ -21,6 +22,7 @@ const BERSAMA_AWAL = () => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(),
  * dapat dilakukan bila pemeriksaan terakhir bersih dan tidak ada isian yang berubah sesudahnya.
  */
 export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
+  const queryClient = useQueryClient();
   const layarKecil = useMediaQuery((tema) => tema.breakpoints.down('sm'));
   const [butir, setButir] = useState([]);
   const [bersama, setBersama] = useState(BERSAMA_AWAL);
@@ -28,15 +30,28 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   const [dapatDisimpan, setDapatDisimpan] = useState(false);
   const [tandaPeriksa, setTandaPeriksa] = useState(null);
   const [ditolak, setDitolak] = useState([]);
-  const [galat, setGalat] = useState('');
+  const [galatUnggah, setGalatUnggah] = useState(null);
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [aksiTerakhir, setAksiTerakhir] = useState(null);
   const nomor = useRef(0);
   const inputBerkas = useRef(null);
+  const pengontrolRef = useRef(null);
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const tandaSekarang = butir.length > 0 ? tandaPermintaan(butir, bersama) : null;
   const sudahDiperiksa = laporan !== null && tandaPeriksa === tandaSekarang;
   const basi = laporan !== null && !sudahDiperiksa;
 
-  const bersihkanHasil = () => { setLaporan(null); setDapatDisimpan(false); setTandaPeriksa(null); setGalat(''); };
+  const bersihkanHasil = () => {
+    setLaporan(null);
+    setDapatDisimpan(false);
+    setTandaPeriksa(null);
+    setGalatUnggah(null);
+    setStatusUnggah(null);
+  };
   const atur = (k) => (e) => setBersama((s) => ({ ...s, [k]: e.target.value }));
 
   const terimaLaporan = (data, tanda, dariButir) => {
@@ -47,35 +62,74 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
     setTandaPeriksa(tanda);
   };
 
+  const buatSinyalBaru = () => {
+    pengontrolRef.current?.abort();
+    const pengontrol = new AbortController();
+    pengontrolRef.current = pengontrol;
+    return pengontrol;
+  };
+
   const periksa = useMutation({
-    mutationFn: ({ daftar, meta }) => pratinjauImpor(daftar.map((b) => b.file), meta),
+    mutationFn: async ({ daftar, meta }) => {
+      const pengontrol = buatSinyalBaru();
+      try {
+        return await pratinjauImpor(daftar.map((b) => b.file), meta, {
+          signal: pengontrol.signal,
+          onStatus: setStatusUnggah,
+        });
+      } finally {
+        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
+      }
+    },
     onSuccess: (data, { daftar }) => {
       const sesudah = isiDariLaporan(daftar, data.berkas);
       terimaLaporan(data, tandaPermintaan(sesudah, bersama), daftar);
-      setGalat('');
+      setGalatUnggah(null);
+      setStatusUnggah(null);
     },
-    onError: (error) => { bersihkanHasil(); setGalat(pesanGalat(error)); },
+    onError: (error) => {
+      const info = analisisGalatImporBlanko(error, { adalahSimpan: false });
+      if (info.dibatalkan) return;
+      bersihkanHasil();
+      setGalatUnggah(info);
+    },
   });
 
   const simpan = useMutation({
-    mutationFn: ({ daftar, meta }) => simpanImpor(daftar.map((b) => b.file), meta),
+    mutationFn: async ({ daftar, meta }) => {
+      const pengontrol = buatSinyalBaru();
+      try {
+        return await simpanImpor(daftar.map((b) => b.file), meta, {
+          signal: pengontrol.signal,
+          onStatus: setStatusUnggah,
+        });
+      } finally {
+        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
+      }
+    },
     onSuccess: (hasil) => { kosongkan(); onSukses(hasil); },
     onError: (error, { daftar }) => {
+      const info = analisisGalatImporBlanko(error, { adalahSimpan: true });
+      if (info.dibatalkan) return;
       const data = error.response?.data;
       if (Array.isArray(data?.berkas)) {
         // Server menolak seluruh impor dan melaporkan sebabnya per berkas: tampilkan di kartu masing-masing.
         const sesudah = isiDariLaporan(daftar, data.berkas);
         terimaLaporan({ berkas: data.berkas, dapat_disimpan: false }, tandaPermintaan(sesudah, bersama), daftar);
       }
-      setGalat(pesanGalat(error));
+      setStatusUnggah(null);
+      setGalatUnggah(info);
     },
   });
 
   const sibuk = periksa.isPending || simpan.isPending;
 
   function kosongkan() {
+    pengontrolRef.current?.abort();
+    pengontrolRef.current = null;
     setButir([]); setBersama(BERSAMA_AWAL()); setLaporan(null); setDapatDisimpan(false);
-    setTandaPeriksa(null); setDitolak([]); setGalat('');
+    setTandaPeriksa(null); setDitolak([]); setGalatUnggah(null); setStatusUnggah(null);
+    setAksiTerakhir(null);
   }
 
   const pilih = (e) => {
@@ -90,9 +144,34 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   const ubahButir = (id, perubahan) => setButir((b) => b.map((x) => (x.id === id ? { ...x, ...perubahan } : x)));
   const hapusButir = (id) => { setButir((b) => b.filter((x) => x.id !== id)); bersihkanHasil(); };
 
-  const kirim = (mutasi) => () => {
-    setGalat('');
+  const kirim = (mutasi, jenisAksi) => () => {
+    const validasi = validasiDaftarBlankoImpor(butir.map((b) => b.file));
+    if (!validasi.valid) {
+      setGalatUnggah({
+        pesan: validasi.pesan,
+        dibatalkan: false,
+        hasilTidakPasti: false,
+        perluMuatUlang: false,
+        dapatDiulangManual: false,
+      });
+      return;
+    }
+    setGalatUnggah(null);
+    setStatusUnggah(null);
+    setAksiTerakhir(jenisAksi);
     mutasi.mutate({ daftar: butir, meta: susunMeta(butir, bersama) });
+  };
+
+  const muatUlangDaftarKelas = async () => {
+    await queryClient.invalidateQueries({ queryKey: kunciLad.daftarKelas });
+  };
+
+  const cobaLagiTerakhir = () => {
+    if (aksiTerakhir === 'simpan' && bolehSimpan) {
+      kirim(simpan, 'simpan')();
+    } else if (butir.length > 0) {
+      kirim(periksa, 'periksa')();
+    }
   };
 
   const tutup = () => { if (!sibuk) { kosongkan(); onTutup(); } };
@@ -192,15 +271,24 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
               Semua berkas lolos pemeriksaan. Simpan akan membuat {butir.length} kelas baru.
             </Alert>
           )}
-          {galat && <AlertOtomatis severity="error" onTutup={() => setGalat('')}>{galat}</AlertOtomatis>}
+          <AlertStatusUnggah
+            statusUnggah={statusUnggah}
+            galatUnggah={galatUnggah}
+            labelDaftar="daftar kelas"
+            sedangMengirim={sibuk}
+            onTutup={() => setGalatUnggah(null)}
+            onMuatUlang={muatUlangDaftarKelas}
+            onCobaLagi={cobaLagiTerakhir}
+            sx={{ mb: 0 }}
+          />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: 3, pb: 2, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
         <Button onClick={tutup} disabled={sibuk}>Batal</Button>
-        <Button variant="outlined" onClick={kirim(periksa)} disabled={sibuk || butir.length === 0}>
+        <Button variant="outlined" onClick={kirim(periksa, 'periksa')} disabled={sibuk || butir.length === 0}>
           {periksa.isPending ? 'Memeriksa...' : (laporan ? 'Periksa ulang' : 'Periksa berkas')}
         </Button>
-        <Button variant="contained" onClick={kirim(simpan)} disabled={!bolehSimpan}>
+        <Button variant="contained" onClick={kirim(simpan, 'simpan')} disabled={!bolehSimpan}>
           {simpan.isPending ? 'Menyimpan...' : 'Simpan semua kelas'}
         </Button>
       </DialogActions>

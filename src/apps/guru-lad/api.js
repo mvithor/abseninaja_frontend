@@ -1,4 +1,5 @@
 import axiosInstance from 'src/utils/axiosInstance';
+import { kirimUnggah } from 'src/utils/unggah';
 import { potong, MAKS_SEL_PER_PERMINTAAN } from './nilai/tempel';
 import { pesanDariRespons } from './galat';
 
@@ -45,14 +46,21 @@ export const hapusKelas = (kelasId, konfirmasi = false) => ambil(
 // ---- impor blanko (FR-07)
 // Berkas dikirim sebagai multipart. Pratinjau tidak menulis apa pun; simpan memeriksa ulang dari awal dan
 // membuat semua kelas dalam satu transaksi (semua-atau-tidak-sama-sekali), jadi berkas dikirim ulang saat menyimpan.
-function kirimBerkasImpor(jalur, berkas, meta) {
+async function kirimBerkasImpor(jalur, berkas, meta, opsi = {}) {
   const form = new FormData();
   berkas.forEach((f) => form.append('berkas', f, f.name));
   form.append('meta', JSON.stringify(meta));
-  return ambil(axiosInstance.post(`${DASAR}/kelas/impor${jalur}`, form));
+  const respons = await kirimUnggah({
+    metode: 'post',
+    url: `${DASAR}/kelas/impor${jalur}`,
+    data: form,
+    signal: opsi?.signal,
+    onStatus: opsi?.onStatus,
+  });
+  return respons.data;
 }
-export const pratinjauImpor = (berkas, meta) => kirimBerkasImpor('/pratinjau', berkas, meta);
-export const simpanImpor = (berkas, meta) => kirimBerkasImpor('', berkas, meta);
+export const pratinjauImpor = (berkas, meta, opsi) => kirimBerkasImpor('/pratinjau', berkas, meta, opsi);
+export const simpanImpor = (berkas, meta, opsi) => kirimBerkasImpor('', berkas, meta, opsi);
 
 export const bacaMasukan = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/masukan`));
 export const bacaEvaluasi = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/evaluasi`));

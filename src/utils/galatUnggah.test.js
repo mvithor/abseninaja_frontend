@@ -7,6 +7,7 @@ import {
   BATAS_GAMBAR_BYTE,
   BATAS_TOTAL_BYTE,
   deteksiJenisBerkasUnggah,
+  ekstrakInfoGalatUnggah,
   jepitJedaDetik,
   validasiBerkasUnggah,
   validasiSatuBerkasUnggah,
@@ -127,6 +128,29 @@ describe('validasiBerkasUnggah dan deteksiJenisBerkasUnggah', () => {
     );
     assert.equal(terlaluBanyak.valid, false);
     assert.equal(terlaluBanyak.galat[0].kode, 'JUMLAH_MELEBIHI_BATAS');
+  });
+
+  it('menolak .xls pada validasi bawaan, tetapi menerimanya saat diminta eksplisit di formatDiizinkan', () => {
+    const xlsMime = buatFileTiruan('data.xls', 'application/vnd.ms-excel', 2048);
+    const xlsEkstensi = buatFileTiruan('data.xls', '', 2048);
+
+    assert.equal(validasiSatuBerkasUnggah(xlsMime).valid, false);
+    assert.equal(validasiSatuBerkasUnggah(xlsEkstensi).valid, false);
+
+    assert.equal(
+      validasiSatuBerkasUnggah(xlsMime, {
+        formatDiizinkan: ['xlsx', 'xls'],
+        batasDokumenByte: 5 * 1024 * 1024,
+      }).valid,
+      true
+    );
+    assert.equal(
+      validasiSatuBerkasUnggah(xlsEkstensi, {
+        formatDiizinkan: ['xlsx', 'xls'],
+        batasDokumenByte: 5 * 1024 * 1024,
+      }).valid,
+      true
+    );
   });
 });
 
@@ -337,5 +361,14 @@ describe('analisisGalatUnggah', () => {
     for (const item of sampel) {
       assert.ok(!/\banda\b/i.test(item.pesan), `kata Anda ditemukan: ${item.pesan}`);
     }
+  });
+
+  it('ekstrakInfoGalatUnggah memakai infoUnggah yang sudah menempel dan mendukung daftar errors lama', () => {
+    const tempelan = analisisGalatUnggah(galatHttp(413, { msg: 'Maks 5 MB dari server' }));
+    const errDenganTempel = Object.assign(new Error('413'), { infoUnggah: tempelan });
+    assert.equal(ekstrakInfoGalatUnggah(errDenganTempel).pesan, 'Maks 5 MB dari server');
+
+    const errLama = galatHttp(400, { errors: ['Nama wajib diisi', 'Tanggal tidak valid'] });
+    assert.equal(ekstrakInfoGalatUnggah(errLama).pesan, 'Nama wajib diisi, Tanggal tidak valid');
   });
 });

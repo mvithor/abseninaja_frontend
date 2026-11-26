@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAKS_BERKAS, MAKS_BYTE, tahunAjaranSekarang, periksaPilihan, butirBaru, susunMeta, tandaPermintaan,
-  statusBerkas, isiDariLaporan, barisGalat, ringkasHasilSimpan,
+  MAKS_BERKAS, MAKS_BYTE, MAKS_TOTAL_BYTE, tahunAjaranSekarang, periksaPilihan, butirBaru, susunMeta,
+  tandaPermintaan, statusBerkas, isiDariLaporan, barisGalat, ringkasHasilSimpan,
+  validasiDaftarBlankoImpor, analisisGalatImporBlanko,
 } from './impor.js';
 
 const berkas = (name, size = 1000, lastModified = 1) => ({ name, size, lastModified });
@@ -85,4 +86,33 @@ test('barisGalat dan ringkasHasilSimpan', () => {
     '2 kelas dibuat: 72 murid dan 7 nilai tersimpan.',
   );
   assert.equal(ringkasHasilSimpan({ kelas: [] }), '');
+});
+
+test('validasiDaftarBlankoImpor: menegakkan batas LAD 2 MiB per berkas, 10 berkas, total 20 MiB, dan hanya .xlsx', () => {
+  assert.equal(MAKS_TOTAL_BYTE, 20 * 1024 * 1024);
+  assert.equal(validasiDaftarBlankoImpor([berkas('a.xlsx', MAKS_BYTE)]).valid, true);
+  assert.equal(validasiDaftarBlankoImpor([berkas('a.xlsx', MAKS_BYTE + 1)]).valid, false);
+  assert.equal(validasiDaftarBlankoImpor([berkas('a.xls', 1000)]).valid, false);
+  assert.equal(validasiDaftarBlankoImpor([{ name: 'a.xlsx', type: 'text/html', size: 1000 }]).valid, false);
+  const sebelas = Array.from({ length: 11 }, (_, i) => berkas(`b${i}.xlsx`, 1000));
+  assert.equal(validasiDaftarBlankoImpor(sebelas).valid, false);
+});
+
+test('analisisGalatImporBlanko: menjaga rincian galat LAD, hasilTidakPasti, pesan 413 server, dan tanpa kata Anda', () => {
+  const tidakPasti = analisisGalatImporBlanko(new Error('Network Error'), { adalahSimpan: true });
+  assert.equal(tidakPasti.hasilTidakPasti, true);
+  assert.match(tidakPasti.pesan, /daftar kelas/i);
+  assert.doesNotMatch(tidakPasti.pesan, /\bAnda\b/i);
+  assert.doesNotMatch(tidakPasti.pesan, /\bsiswa\b/i);
+
+  const err413 = { response: { status: 413, data: { msg: 'Berkas terlalu besar (paling banyak 2 MB per berkas)' } } };
+  assert.equal(analisisGalatImporBlanko(err413).pesan, 'Berkas terlalu besar (paling banyak 2 MB per berkas)');
+
+  const err422 = {
+    response: {
+      status: 422,
+      data: { msg: 'Data tidak sah', galat: [{ kolom: 'siswa[0].nis', pesan: 'duplikat' }] },
+    },
+  };
+  assert.match(analisisGalatImporBlanko(err422).pesan, /Baris 1, NIS: duplikat/);
 });

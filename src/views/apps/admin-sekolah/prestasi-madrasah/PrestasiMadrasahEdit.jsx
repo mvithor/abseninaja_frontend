@@ -1,10 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
+import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kirimUnggah } from "src/utils/unggah";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
+import AlertStatusUnggah from "src/components/berkas/AlertStatusUnggah";
 import PrestasiMadrasahEditForm from "src/apps/admin-sekolah/prestasi-madrasah/Edit/PrestasiMadrasahEditForm";
 import {
   bangunFormDataPrestasiMadrasah,
@@ -54,9 +57,16 @@ const PrestasiMadrasahEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const pengontrolRef = useRef(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const [prestasiData, setPrestasiData] = useState({
     id: "",
@@ -104,18 +114,24 @@ const PrestasiMadrasahEdit = () => {
 
   const mutation = useMutation({
     mutationFn: async (formData) => {
-      const response = await axiosInstance.put(
-        `/api/v1/admin-sekolah/prestasi-madrasah/${id}`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-      return response;
+      pengontrolRef.current?.abort();
+      const pengontrol = new AbortController();
+      pengontrolRef.current = pengontrol;
+      try {
+        return await kirimUnggah({
+          metode: "put",
+          url: `/api/v1/admin-sekolah/prestasi-madrasah/${id}`,
+          data: formData,
+          signal: pengontrol.signal,
+          onStatus: setStatusUnggah,
+        });
+      } finally {
+        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
+      }
     },
     onSuccess: (response) => {
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       setSuccess(response.data.msg || "Prestasi madrasah berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah"] });
       queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
@@ -123,17 +139,12 @@ const PrestasiMadrasahEdit = () => {
         navigate("/dashboard/admin-sekolah/prestasi-institusi");
       }, 3000);
     },
-    onError: (error) => {
-      const errorDetails = error.response?.data?.errors || [];
-      const errorMsg =
-        error.response?.data?.msg ||
-        "Terjadi kesalahan saat memperbarui data prestasi madrasah.";
-      if (errorDetails.length > 0) {
-        setError(errorDetails.join(", "));
-      } else {
-        setError(errorMsg);
-      }
-      setTimeout(() => setError(""), 3000);
+    onError: (err) => {
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (info.dibatalkan) return;
+      setGalatUnggah(info);
+      setError("");
     },
   });
 
@@ -194,8 +205,7 @@ const PrestasiMadrasahEdit = () => {
     }));
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const kirimPerubahan = () => {
     if (!prestasiData) return;
 
     const {
@@ -232,6 +242,10 @@ const PrestasiMadrasahEdit = () => {
       return;
     }
 
+    setError("");
+    setGalatUnggah(null);
+    setStatusUnggah(null);
+
     const formData = bangunFormDataPrestasiMadrasah({
       data: prestasiData,
       buktiSertifikat: filesState.bukti_sertifikat,
@@ -239,6 +253,11 @@ const PrestasiMadrasahEdit = () => {
     });
 
     mutation.mutate(formData);
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    kirimPerubahan();
   };
 
   const handleCancel = () => {
@@ -254,6 +273,19 @@ const PrestasiMadrasahEdit = () => {
         <Alerts
           error={error || (isError && queryError?.message)}
           success={success}
+        />
+        <AlertStatusUnggah
+          statusUnggah={statusUnggah}
+          galatUnggah={galatUnggah}
+          labelDaftar="daftar prestasi madrasah"
+          sedangMengirim={mutation.isPending}
+          onTutup={() => setGalatUnggah(null)}
+          onPeriksaDaftar={() => navigate("/dashboard/admin-sekolah/prestasi-institusi")}
+          onMuatUlang={async () => {
+            await queryClient.invalidateQueries({ queryKey: ["PrestasiMadrasah", id] });
+            await queryClient.invalidateQueries({ queryKey: ["prestasiMadrasah"] });
+          }}
+          onCobaLagi={kirimPerubahan}
         />
         <PrestasiMadrasahEditForm
           prestasiData={prestasiData || {}}

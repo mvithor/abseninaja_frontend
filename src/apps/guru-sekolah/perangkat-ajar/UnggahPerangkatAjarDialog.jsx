@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
@@ -13,14 +13,15 @@ import {
 } from '@mui/material';
 import { IconFileTypePdf, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axiosInstance from 'src/utils/axiosInstance';
+import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
+import { kirimUnggah } from 'src/utils/unggah';
 import {
   formatUkuranFile,
   GURU_API,
   labelPenugasan,
   MAX_PDF_SIZE_LABEL,
   isKonflik,
-  pesanGalat,
   STATUS_PERANGKAT,
   validasiFilePdf,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
@@ -30,9 +31,16 @@ import {
 const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const inputRef = useRef(null);
+  const pengontrolRef = useRef(null);
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
+  const [galatUnggah, setGalatUnggah] = useState(null);
+  const [statusUnggah, setStatusUnggah] = useState(null);
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const { penugasan, dokumen } = target;
   const isRevisi = dokumen?.status === STATUS_PERANGKAT.PERLU_REVISI;
@@ -40,28 +48,47 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const mutation = useMutation({
     mutationKey: ['unggahPerangkatAjar'],
     mutationFn: async () => {
+      pengontrolRef.current?.abort();
+      const pengontrol = new AbortController();
+      pengontrolRef.current = pengontrol;
+
       const formData = new FormData();
       formData.append('penugasan_id', penugasan.id);
       formData.append('jenis', dokumen.jenis?.kode);
       formData.append('file', file);
-      // Content-Type tidak diatur manual: browser yang mengisi boundary multipart.
-      const res = await axiosInstance.post(`${GURU_API}/perangkat-ajar/unggah`, formData, {
-        onUploadProgress: (e) => {
-          if (e.total) setProgress(Math.round((e.loaded * 100) / e.total));
-        },
-      });
-      return res.data;
+      try {
+        const res = await kirimUnggah({
+          metode: 'post',
+          url: `${GURU_API}/perangkat-ajar/unggah`,
+          data: formData,
+          signal: pengontrol.signal,
+          onStatus: setStatusUnggah,
+          onUploadProgress: (e) => {
+            if (e.total) setProgress(Math.round((e.loaded * 100) / e.total));
+          },
+        });
+        return res.data;
+      } finally {
+        if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
+      }
     },
     onSuccess: (data) => {
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
       queryClient.invalidateQueries({ queryKey: ['perangkat-ajar-riwayat'] });
       onSuccess(data?.msg || `${dokumen.jenis?.label || 'Perangkat ajar'} berhasil diunggah dan menunggu validasi`);
     },
     onError: (err) => {
       setProgress(0);
-      // 409 (sudah menunggu validasi, terkunci, atau semester diarsipkan): status di halaman usang.
-      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
-      setError(pesanGalat(err, 'Terjadi kesalahan saat mengunggah perangkat ajar'));
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (info.dibatalkan) return;
+      // 409 (sudah menunggu validasi, terkunci, atau semester berubah/diarsipkan): status di halaman usang.
+      if (isKonflik(err) || info.perluMuatUlang) {
+        queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
+      }
+      setGalatUnggah(info);
     },
   });
 
@@ -71,6 +98,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
     event.target.value = '';
     if (!terpilih) return;
     const pesan = validasiFilePdf(terpilih);
+    setGalatUnggah(null);
     setError(pesan);
     setFile(pesan ? null : terpilih);
   };
@@ -82,8 +110,15 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
       return;
     }
     setError('');
+    setGalatUnggah(null);
+    setStatusUnggah(null);
     setProgress(0);
     mutation.mutate();
+  };
+
+  const handleMuatUlang = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
+    await queryClient.invalidateQueries({ queryKey: ['perangkat-ajar-riwayat'] });
   };
 
   const handleClose = () => {
@@ -144,6 +179,17 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
         )}
 
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+
+        <AlertStatusUnggah
+          statusUnggah={statusUnggah}
+          galatUnggah={galatUnggah}
+          labelDaftar="daftar perangkat ajar"
+          sedangMengirim={mutation.isPending}
+          onTutup={() => setGalatUnggah(null)}
+          onMuatUlang={handleMuatUlang}
+          onCobaLagi={handleUnggah}
+          sx={{ mt: 2, mb: 0 }}
+        />
 
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
           Setelah diunggah, dokumen menunggu validasi Waka Kurikulum. Anda baru bisa mengunggah ulang

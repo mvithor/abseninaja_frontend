@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -24,14 +24,13 @@ import {
   IconAlertCircle,
   IconTable,
 } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
+import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import axiosInstance from 'src/utils/axiosInstance';
-
-const ALLOWED_TYPES = [
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-];
-const MAX_SIZE = 10 * 1024 * 1024;
+import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
+import { kirimUnggah } from 'src/utils/unggah';
+import { validasiBerkasImporAlumni } from '../../data-siswa/Add/imporExcelHelper';
 
 const SHEET_SISWA_COLS = [
   { key: 'nama', desc: 'Nama lengkap siswa' },
@@ -81,21 +80,26 @@ const ColTable = ({ cols }) => (
 
 const AlumniImportForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
+  const pengontrolRef = useRef(null);
 
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
+
+  useEffect(() => () => {
+    pengontrolRef.current?.abort();
+  }, []);
 
   const validateFile = (selectedFile) => {
-    if (!ALLOWED_TYPES.includes(selectedFile.type)) {
-      setError('File harus berformat .xlsx atau .xls');
-      return false;
-    }
-    if (selectedFile.size > MAX_SIZE) {
-      setError('Ukuran file maksimal 10 MB');
+    const hasil = validasiBerkasImporAlumni(selectedFile);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
       return false;
     }
     return true;
@@ -104,6 +108,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
   const handleFileSelect = (selectedFile) => {
     if (!selectedFile) return;
     setError('');
+    setGalatUnggah(null);
     setImportResult(null);
     if (validateFile(selectedFile)) setFile(selectedFile);
   };
@@ -138,28 +143,45 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
       setError('Pilih file Excel terlebih dahulu');
       return;
     }
+    if (!validateFile(file)) return;
+
+    pengontrolRef.current?.abort();
+    const pengontrol = new AbortController();
+    pengontrolRef.current = pengontrol;
+
     setIsImporting(true);
     setImportResult(null);
     setError('');
     setSuccess('');
+    setGalatUnggah(null);
+    setStatusUnggah(null);
 
     const formData = new FormData();
     formData.append('file', file);
 
     try {
-      const { data } = await axiosInstance.post('/api/v1/admin-sekolah/alumni/import', formData);
+      const { data } = await kirimUnggah({
+        metode: 'post',
+        url: '/api/v1/admin-sekolah/alumni/import',
+        data: formData,
+        signal: pengontrol.signal,
+        onStatus: setStatusUnggah,
+      });
+      setStatusUnggah(null);
       setImportResult(data);
+      queryClient.invalidateQueries({ queryKey: ['alumni'] });
       if (data.gagal === 0) {
         setSuccess(data.msg || `Semua ${data.berhasil} data alumni berhasil diimport`);
         setTimeout(() => navigate('/dashboard/admin-sekolah/alumni'), 3000);
       }
     } catch (err) {
-      const status = err.response?.status;
-      const msg = err.response?.data?.msg;
-      if (status === 400) setError(msg || 'File tidak valid atau format salah');
-      else if (status === 413) setError('Ukuran file terlalu besar');
-      else setError(msg || 'Terjadi kesalahan saat mengimport data');
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (!info.dibatalkan) {
+        setGalatUnggah(info);
+      }
     } finally {
+      if (pengontrolRef.current === pengontrol) pengontrolRef.current = null;
       setIsImporting(false);
     }
   };
@@ -201,7 +223,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
               Download template, isi sesuai format, lalu upload di langkah 2.
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Format yang diterima: .xlsx / .xls &nbsp;|&nbsp; Maks: 10 MB
+              Format yang diterima: .xlsx / .xls &nbsp;|&nbsp; Maks: 9,5 MiB
             </Typography>
           </Box>
           <Button
@@ -343,7 +365,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
                 Seret file ke sini atau <strong style={{ color: '#973BE0' }}>klik untuk memilih</strong>
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Format: .xlsx / .xls &nbsp;|&nbsp; Maks: 10 MB
+                Format: .xlsx / .xls &nbsp;|&nbsp; Maks: 9,5 MiB
               </Typography>
             </Box>
           )}
@@ -406,6 +428,19 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
           )}
         </Box>
       )}
+
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar="daftar alumni"
+        sedangMengirim={isImporting}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => navigate('/dashboard/admin-sekolah/alumni')}
+        onMuatUlang={async () => {
+          await queryClient.invalidateQueries({ queryKey: ['alumni'] });
+        }}
+        onCobaLagi={handleImport}
+      />
 
       {/* Action buttons */}
       <Box sx={{ display: 'flex', gap: 2, mt: 1 }}>
