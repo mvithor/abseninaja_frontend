@@ -1,9 +1,11 @@
 import Grid from '@mui/material/Grid';
 import {
   Box,
+  Button,
   InputAdornment,
   CircularProgress,
   Autocomplete,
+  Typography,
 } from "@mui/material";
 import { IconBuilding } from "@tabler/icons-react";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
@@ -11,6 +13,9 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
+import useObjectUrl from "src/hooks/useObjectUrl";
+import { ACCEPT_FOTO_PRESTASI, bisaPratinjauGambarLokal } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
+import { samaPembina } from "src/apps/admin-sekolah/ekskul/pembinaEkskul";
 
 const EkskulEditForm = ({
   ekskulData,
@@ -19,11 +24,19 @@ const EkskulEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
-  isPegawaiLoading,
+  isSubmitting = false,
+  isianTerkunci = false,
+  disabledSubmit = false,
+  isPegawaiLoading = false,
+  isPegawaiError = false,
   onPembinaChange,
   onLogoChange,
 }) => {
-  if (isLoading || isPegawaiLoading) {
+  const logoPratinjau = bisaPratinjauGambarLokal(ekskulData.logo_file) ? ekskulData.logo_file : null;
+  const logoLokalUrl = useObjectUrl(logoPratinjau);
+
+  // Dropdown guru tidak menahan form: pembina awal sudah berasal dari detail ekskul.
+  if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
         <CircularProgress />
@@ -41,6 +54,7 @@ const EkskulEditForm = ({
             name="nama_ekskul"
             value={ekskulData.nama_ekskul || ""}
             onChange={handleChange}
+            disabled={isianTerkunci}
             startAdornment={
               <InputAdornment position="start">
                 <IconBuilding />
@@ -58,6 +72,7 @@ const EkskulEditForm = ({
             name="deskripsi"
             value={ekskulData.deskripsi || ""}
             onChange={handleChange}
+            disabled={isianTerkunci}
             fullWidth
             required
           />
@@ -69,7 +84,11 @@ const EkskulEditForm = ({
             multiple
             id="pembina"
             options={pegawaiOptions}
-            getOptionLabel={(option) => option.nama}
+            getOptionLabel={(option) => option?.nama || "-"}
+            isOptionEqualToValue={samaPembina}
+            loading={isPegawaiLoading}
+            loadingText="Memuat daftar guru..."
+            disabled={isianTerkunci}
             value={ekskulData.pembinaTerpilih || []}
             onChange={(event, newValue) => {
               onPembinaChange(newValue);
@@ -78,6 +97,11 @@ const EkskulEditForm = ({
               <CustomTextField {...params} placeholder="Pilih Pembina Ekskul" />
             )}
           />
+          {isPegawaiError && (
+            <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+              Gagal memuat daftar guru. Pembina yang sudah tercatat tetap dipertahankan.
+            </Typography>
+          )}
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
@@ -91,7 +115,31 @@ const EkskulEditForm = ({
             gap={1}
             mb={1}
           >
-            {(ekskulData.logo_file || ekskulData.logo_url) && (
+            {ekskulData.logo_file ? (
+              logoLokalUrl ? (
+                <Box
+                  sx={{
+                    border: '1px solid #E0E0E0',
+                    borderRadius: 2,
+                    p: 1,
+                    backgroundColor: '#FAFAFA',
+                    maxWidth: 140,
+                    maxHeight: 140,
+                    overflow: 'hidden'
+                  }}
+                >
+                  <img
+                    src={logoLokalUrl}
+                    alt="Preview Logo"
+                    style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
+                  />
+                </Box>
+              ) : (
+                <Typography variant="body2">
+                  File baru: {ekskulData.logo_file.name}
+                </Typography>
+              )
+            ) : ekskulData.logo_url ? (
               <Box
                 sx={{
                   border: '1px solid #E0E0E0',
@@ -104,22 +152,19 @@ const EkskulEditForm = ({
                 }}
               >
                 <img
-                  src={
-                    ekskulData.logo_file
-                      ? URL.createObjectURL(ekskulData.logo_file)
-                      : ekskulData.logo_url
-                  }
+                  src={ekskulData.logo_url}
                   alt="Preview Logo"
                   style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
                 />
               </Box>
-            )}
+            ) : null}
             <CustomOutlinedInput
               id="logo"
               name="logo"
               type="file"
-              inputProps={{ accept: "image/*" }}
+              inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
               onChange={onLogoChange}
+              disabled={isianTerkunci}
               fullWidth
             />
           </Box>
@@ -127,7 +172,13 @@ const EkskulEditForm = ({
       </Grid>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}>
-        <SubmitButton type="submit">Simpan</SubmitButton>
+        {disabledSubmit && !isSubmitting ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton type="submit" isLoading={isSubmitting}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

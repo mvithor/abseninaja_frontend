@@ -14,6 +14,9 @@ import {
   klasifikasiGalatSemester,
   reducerKonfirmasiSemester,
   siapkanPayloadKonfirmasiUlang,
+  OPSI_MUTASI_SEMESTER,
+  PESAN_SEMESTER_HASIL_TIDAK_PASTI,
+  kirimSemesterTerkunci,
 } from './aktivasiSemester.js';
 
 const galatAxios = (status, data) => {
@@ -152,13 +155,36 @@ test('klasifikasiGalatSemester: mengenali 409 SEMESTER_SEDANG_DIPROSES dan galat
   assert.equal(validasi.jenis, 'GALAT');
   assert.equal(validasi.pesan, 'Semester wajib diisi, Tahun ajaran wajib diisi');
 
-  // Galat jaringan tanpa respons memakai pesanBawaan
+  // Galat jaringan tanpa respons (termasuk luring dengan networkMode 'always'): hasil belum pasti (L-c)
   const jaringan = klasifikasiGalatSemester(new Error('Network Error'), {
     pesanBawaan: 'Gagal memperbarui data',
   });
-  assert.equal(jaringan.jenis, 'GALAT');
+  assert.equal(jaringan.jenis, 'HASIL_TIDAK_PASTI');
   assert.equal(jaringan.status, null);
-  assert.equal(jaringan.pesan, 'Gagal memperbarui data');
+  assert.equal(jaringan.pesan, PESAN_SEMESTER_HASIL_TIDAK_PASTI);
+});
+
+test('klasifikasiGalatSemester: 5xx tanpa badan JSON belum pasti, 5xx dengan JSON tetap galat biasa (L-c)', () => {
+  for (const status of [500, 502, 504, 524]) {
+    const gateway = klasifikasiGalatSemester(galatAxios(status, '<html>Bad Gateway</html>'));
+    assert.equal(gateway.jenis, 'HASIL_TIDAK_PASTI', String(status));
+    assert.equal(gateway.status, status);
+    assert.equal(gateway.pesan, PESAN_SEMESTER_HASIL_TIDAK_PASTI);
+  }
+  const serverJson = klasifikasiGalatSemester(galatAxios(500, { msg: 'Internal Server Error' }));
+  assert.equal(serverJson.jenis, 'GALAT');
+  assert.equal(serverJson.pesan, 'Internal Server Error');
+  assert.doesNotMatch(PESAN_SEMESTER_HASIL_TIDAK_PASTI, /\bAnda\b/);
+});
+
+test('OPSI_MUTASI_SEMESTER dan kirimSemesterTerkunci (L-c, L-d)', () => {
+  assert.equal(OPSI_MUTASI_SEMESTER.networkMode, 'always');
+  assert.ok(Object.isFrozen(OPSI_MUTASI_SEMESTER));
+  assert.equal(kirimSemesterTerkunci({}), false);
+  assert.equal(kirimSemesterTerkunci({ sedangMengirim: true }), true);
+  // Sesudah berhasil tetap terkunci selama jeda sebelum pindah halaman.
+  assert.equal(kirimSemesterTerkunci({ sudahBerhasil: true }), true);
+  assert.equal(kirimSemesterTerkunci({ kunciKirim: true }), true);
 });
 
 test('reducerKonfirmasiSemester dan pembentuk permintaan tambah/ubah: kirim ulang membawa konfirmasi_tanpa_offering: true dan hilang setelah diubah atau ditutup (membunuh mutan M10)', () => {

@@ -10,6 +10,27 @@ export const KODE_GALAT_SEMESTER = Object.freeze({
 
 export const PESAN_SEMESTER_SEDANG_DIPROSES = 'Semester sedang diproses, coba lagi sebentar';
 
+export const PESAN_SEMESTER_HASIL_TIDAK_PASTI = (
+  'Hasil penyimpanan semester belum dapat dipastikan karena koneksi terputus atau server tidak menjawab. '
+  + 'Periksa daftar semester sebelum menyimpan lagi.'
+);
+
+/**
+ * Opsi mutasi simpan semester: permintaan langsung dicoba walau luring, sehingga form tidak terkunci
+ * tanpa pesan dan tidak terkirim sendiri ketika daring kembali; galat jaringan menjadi hasil belum pasti.
+ */
+export const OPSI_MUTASI_SEMESTER = Object.freeze({
+  networkMode: 'always',
+});
+
+/**
+ * Isian dan tombol Simpan semester terkunci selama permintaan berjalan dan sesudah berhasil
+ * (sampai pindah halaman), agar klik kedua tidak mengirim PUT/POST lagi.
+ */
+export function kirimSemesterTerkunci({ sedangMengirim = false, sudahBerhasil = false, kunciKirim = false } = {}) {
+  return Boolean(sedangMengirim || sudahBerhasil || kunciKirim);
+}
+
 export const PESAN_BAWAAN_TANPA_OFFERING = (
   'Semester ini belum memiliki mata pelajaran, sehingga setelah diaktifkan belum ada jadwal atau mata pelajaran yang berjalan. '
   + 'Isi atau salin mata pelajaran lebih dulu, atau tetap aktifkan sekarang.'
@@ -77,6 +98,7 @@ const rangkumDaftarGalat = (errors) => {
  * Mengklasifikasikan galat penyimpanan semester ajaran:
  * - 409 `SEMESTER_TANPA_OFFERING`: butuh dialog konfirmasi menetap memakai teks web sendiri (bukan istilah teknis server);
  * - 409 `SEMESTER_SEDANG_DIPROSES`: pesan tetap "Semester sedang diproses, coba lagi sebentar";
+ * - tanpa respons atau 5xx tanpa badan JSON: hasil belum pasti (`HASIL_TIDAK_PASTI`);
  * - lainnya: galat menetap dari `errors[]` -> `msg` -> `message` -> `pesanBawaan`.
  */
 export function klasifikasiGalatSemester(
@@ -103,6 +125,18 @@ export function klasifikasiGalatSemester(
       status: 409,
       kode,
       pesan: PESAN_SEMESTER_SEDANG_DIPROSES,
+    };
+  }
+
+  // Tanpa respons (luring, jaringan putus, batas waktu) atau 5xx tanpa badan JSON (gateway):
+  // server mungkin sudah menyimpan, jadi hasilnya belum pasti.
+  const tanpaRespons = galat !== null && typeof galat === 'object' && !respons;
+  if (tanpaRespons || (status !== null && status >= 500 && !data)) {
+    return {
+      jenis: 'HASIL_TIDAK_PASTI',
+      status,
+      kode,
+      pesan: PESAN_SEMESTER_HASIL_TIDAK_PASTI,
     };
   }
 

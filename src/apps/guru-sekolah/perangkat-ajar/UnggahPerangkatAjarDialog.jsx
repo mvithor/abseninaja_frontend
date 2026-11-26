@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
@@ -13,14 +13,21 @@ import {
 } from '@mui/material';
 import { IconFileTypePdf, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axiosInstance from 'src/utils/axiosInstance';
+import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from 'src/components/berkas/muatUlangDaftar';
+import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
+import { kirimUnggah } from 'src/utils/unggah';
 import {
   formatUkuranFile,
   GURU_API,
   labelPenugasan,
   MAX_PDF_SIZE_LABEL,
   isKonflik,
-  pesanGalat,
   STATUS_PERANGKAT,
   validasiFilePdf,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
@@ -30,9 +37,20 @@ import {
 const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const inputRef = useRef(null);
+  const terpasangRef = useRef(true);
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
+  const [galatUnggah, setGalatUnggah] = useState(null);
+  const [statusUnggah, setStatusUnggah] = useState(null);
   const [progress, setProgress] = useState(0);
+  const [sudahPeriksaHasilTidakPasti, setSudahPeriksaHasilTidakPasti] = useState(false);
+
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
 
   const { penugasan, dokumen } = target;
   const isRevisi = dokumen?.status === STATUS_PERANGKAT.PERLU_REVISI;
@@ -44,24 +62,39 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
       formData.append('penugasan_id', penugasan.id);
       formData.append('jenis', dokumen.jenis?.kode);
       formData.append('file', file);
-      // Content-Type tidak diatur manual: browser yang mengisi boundary multipart.
-      const res = await axiosInstance.post(`${GURU_API}/perangkat-ajar/unggah`, formData, {
+      const res = await kirimUnggah({
+        metode: 'post',
+        url: `${GURU_API}/perangkat-ajar/unggah`,
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
         onUploadProgress: (e) => {
-          if (e.total) setProgress(Math.round((e.loaded * 100) / e.total));
+          if (terpasangRef.current && e.total) {
+            setProgress(Math.round((e.loaded * 100) / e.total));
+          }
         },
       });
       return res.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
-      queryClient.invalidateQueries({ queryKey: ['perangkat-ajar-riwayat'] });
+      invalidasiDaftarUnggah(queryClient, 'perangkatAjar');
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       onSuccess(data?.msg || `${dokumen.jenis?.label || 'Perangkat ajar'} berhasil diunggah dan menunggu validasi`);
     },
     onError: (err) => {
+      const info = ekstrakInfoGalatUnggah(err);
+      if (info.dibatalkan) return;
+      // 409 (sudah menunggu validasi, terkunci, atau semester berubah/diarsipkan): status di halaman usang.
+      if (isKonflik(err) || info.perluMuatUlang) {
+        queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
+      }
+      if (!terpasangRef.current) return;
       setProgress(0);
-      // 409 (sudah menunggu validasi, terkunci, atau semester diarsipkan): status di halaman usang.
-      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['guru-perangkat-saya'] });
-      setError(pesanGalat(err, 'Terjadi kesalahan saat mengunggah perangkat ajar'));
+      setStatusUnggah(null);
+      setGalatUnggah(info);
     },
   });
 
@@ -71,20 +104,33 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
     event.target.value = '';
     if (!terpilih) return;
     const pesan = validasiFilePdf(terpilih);
+    setGalatUnggah(null);
     setError(pesan);
     setFile(pesan ? null : terpilih);
   };
 
+  const tombolUnggahTerkunci = apakahKirimTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+    hasilTidakPasti: Boolean(galatUnggah?.hasilTidakPasti),
+    sudahPeriksaHasilTidakPasti,
+  });
+
   const handleUnggah = () => {
+    if (tombolUnggahTerkunci) return;
     const pesan = validasiFilePdf(file);
     if (pesan) {
       setError(pesan);
       return;
     }
     setError('');
+    setGalatUnggah(null);
+    setStatusUnggah(null);
     setProgress(0);
     mutation.mutate();
   };
+
+  const handleMuatUlang = () => muatUlangDaftarLayar(queryClient, 'perangkatAjar');
 
   const handleClose = () => {
     if (mutation.isPending) return;
@@ -145,6 +191,19 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
 
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
+        <AlertStatusUnggah
+          statusUnggah={statusUnggah}
+          galatUnggah={galatUnggah}
+          labelDaftar={KONFIG_DAFTAR_UNGGAH.perangkatAjar.labelDaftar}
+          daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.perangkatAjar.daftarAktifDiHalaman}
+          sedangMengirim={mutation.isPending}
+          onTutup={() => setGalatUnggah(null)}
+          onMuatUlang={handleMuatUlang}
+          onCobaLagi={handleUnggah}
+          onStatusPeriksaBerubah={setSudahPeriksaHasilTidakPasti}
+          sx={{ mt: 2, mb: 0 }}
+        />
+
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
           Setelah diunggah, dokumen menunggu validasi Waka Kurikulum. Anda baru bisa mengunggah ulang
           bila Waka Kurikulum meminta revisi.
@@ -156,7 +215,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
           onClick={handleUnggah}
           variant="contained"
           startIcon={<IconUpload size={16} />}
-          disabled={!file || mutation.isPending}
+          disabled={!file || tombolUnggahTerkunci}
         >
           {mutation.isPending ? 'Mengunggah...' : 'Unggah'}
         </Button>

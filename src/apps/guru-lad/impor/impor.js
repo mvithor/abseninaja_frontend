@@ -1,9 +1,16 @@
-// Logika murni layar impor blanko (FR-07). Tanpa impor supaya dapat diuji dengan `node --test`.
+// Logika murni layar impor blanko (FR-07). Dapat diuji langsung dengan `node --test`.
 // Server adalah pemegang aturan (struktur, nilai, bentrok); di sini hanya: memilah berkas yang dipilih,
-// menyusun isian `meta` per berkas, dan membaca laporan pratinjau untuk ditampilkan.
+// menyusun isian `meta` per berkas, membaca laporan pratinjau, dan memetakan galat unggahan.
+
+import {
+  analisisGalatUnggah,
+  validasiBerkasUnggah,
+} from '../../../utils/galatUnggah.js';
+import { pesanDariRespons } from '../galat.js';
 
 export const MAKS_BERKAS = 10;
 export const MAKS_BYTE = 2 * 1024 * 1024;
+export const MAKS_TOTAL_BYTE = MAKS_BERKAS * MAKS_BYTE;
 
 // Tahun ajaran berjalan: Juli ke atas dihitung tahun ajaran yang baru mulai.
 export function tahunAjaranSekarang(tanggal = new Date()) {
@@ -111,4 +118,63 @@ export function ringkasHasilSimpan(hasil) {
   const siswa = kelas.reduce((a, k) => a + k.jumlah_siswa, 0);
   const nilai = kelas.reduce((a, k) => a + k.jumlah_nilai, 0);
   return `${kelas.length} kelas dibuat: ${siswa} murid dan ${nilai} nilai tersimpan.`;
+}
+
+/**
+ * Validasi daftar berkas blanko sebelum dikirim ke server menggunakan `validasiBerkasUnggah`
+ * berdasarkan ekstensi (.xlsx), ukuran (maks 2 MiB per berkas, total 20 MiB), dan jumlah
+ * (maks 10 berkas) tanpa menolak variasi tipe MIME peramban/WPS/Windows.
+ */
+export function validasiDaftarBlankoImpor(daftarBerkas) {
+  const daftarTanpaMime = Array.from(daftarBerkas || []).map((b) => ({
+    name: b?.name ?? '',
+    size: b?.size,
+    type: '',
+  }));
+  return validasiBerkasUnggah(daftarTanpaMime, {
+    formatDiizinkan: ['xlsx'],
+    batasDokumenByte: MAKS_BYTE,
+    batasTotalByte: MAKS_TOTAL_BYTE,
+    maksJumlah: MAKS_BERKAS,
+  });
+}
+
+/**
+ * Memetakan galat unggahan pratinjau/simpan blanko LAD memakai `analisisGalatUnggah`
+ * dan rincian kolom dari `pesanDariRespons` dengan peristilahan LAD (murid, tanpa "Anda").
+ */
+export function analisisGalatImporBlanko(error, { adalahSimpan = false } = {}) {
+  const info =
+    error?.infoUnggah && typeof error.infoUnggah === 'object'
+      ? error.infoUnggah
+      : analisisGalatUnggah(error);
+
+  if (info.dibatalkan) return info;
+
+  if (info.hasilTidakPasti) {
+    if (!adalahSimpan) {
+      return {
+        ...info,
+        hasilTidakPasti: false,
+        dapatDiulangManual: true,
+        pesan:
+          'Koneksi terputus atau server belum sempat membalas saat memeriksa blanko. Tidak ada data yang disimpan; coba periksa ulang.',
+      };
+    }
+    return {
+      ...info,
+      pesan:
+        'Koneksi terputus atau server belum sempat membalas sehingga hasil impor belum pasti. Periksa daftar kelas dan muat ulang dulu untuk memastikan kelas belum terbuat sebelum mengirim ulang.',
+    };
+  }
+
+  const data = error?.response?.data;
+  if (data && typeof data === 'object' && Array.isArray(data.galat) && data.galat.length > 0) {
+    return {
+      ...info,
+      pesan: pesanDariRespons(data, info.pesan),
+    };
+  }
+
+  return info;
 }

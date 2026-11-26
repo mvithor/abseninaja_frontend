@@ -110,12 +110,15 @@ const PerizinanPegawaiEdit = () => {
     navigate(-1);
   };
 
+  const berkasLampiran = data?.berkas ?? null;
+
   return (
     <PageContainer title="Edit Perizinan Pegawai" description="Edit Perizinan Pegawai">
       <ParentCard title="Edit Perizinan Pegawai">
         <Alerts error={error || (isError && queryError?.message)} success={success} />
         <PerizinanPegawaiEditForm
           perizinanData={perizinanData}
+          berkas={berkasLampiran}
           handleChange={handleChange}
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}

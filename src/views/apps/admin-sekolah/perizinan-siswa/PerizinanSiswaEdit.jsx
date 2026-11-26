@@ -112,12 +112,15 @@ const PerizinanSiswaEdit = () => {
     navigate(-1);
   };
 
+  const berkasLampiran = data?.berkas ?? null;
+
   return (
     <PageContainer title="Edit Perizinan Siswa" description="Edit Perizinan Siswa">
         <ParentCard title="Edit Perizinan Siswa">
             <Alerts error={error || (isError && queryError?.message)} success={success} />
             <PerizinanSiswaEditForm
                 perizinanData={perizinanData}
+                berkas={berkasLampiran}
                 handleChange={handleChange}
                 handleSubmit={handleSubmit}
                 handleCancel={handleCancel}

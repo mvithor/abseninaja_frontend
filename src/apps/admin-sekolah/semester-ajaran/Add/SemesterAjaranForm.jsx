@@ -18,6 +18,8 @@ import {
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
   buatPermintaanTambahSemester,
   buatPermintaanTambahSemesterUlang,
+  OPSI_MUTASI_SEMESTER,
+  kirimSemesterTerkunci,
   klasifikasiGalatSemester,
   reducerKonfirmasiSemester,
 } from "../aktivasiSemester";
@@ -89,6 +91,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
   }, [tahunOptions]);
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_SEMESTER,
     mutationKey: ["tambahSemester"],
     mutationFn: async (permintaan) => {
       const response = await axiosInstance.post(permintaan.url, permintaan.data);
@@ -122,8 +125,19 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     },
   });
 
+  const terkunci = () =>
+    kirimSemesterTerkunci({
+      sedangMengirim: mutation.isPending,
+      sudahBerhasil: mutation.isSuccess,
+      kunciKirim: kunciKirimRef.current,
+    });
+  const tampilTerkunci = kirimSemesterTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
+  });
+
   const handleChange = (event) => {
-    if (mutation.isPending || kunciKirimRef.current) return;
+    if (terkunci()) return;
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
@@ -155,7 +169,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (mutation.isPending || kunciKirimRef.current) return;
+    if (terkunci()) return;
     setLocalError("");
     setError("");
 
@@ -181,7 +195,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
   };
 
   const handleKonfirmasiTanpaOffering = () => {
-    if (mutation.isPending || kunciKirimRef.current) return;
+    if (terkunci()) return;
     const permintaanUlang = buatPermintaanTambahSemesterUlang(konfirmasi);
     if (!permintaanUlang) return;
     kunciKirimRef.current = true;
@@ -204,7 +218,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
-            disabled={mutation.isPending}
+            disabled={tampilTerkunci}
           >
             <MenuItem value="">Pilih Semester</MenuItem>
             {semesterOptions.map((option) => (
@@ -224,7 +238,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
-            disabled={loadingTahun || mutation.isPending}
+            disabled={loadingTahun || tampilTerkunci}
           >
             <MenuItem value="">
               {loadingTahun ? "Memuat tahun ajaran..." : "Pilih Tahun Ajaran (Terbuka)"}
@@ -253,7 +267,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
-            disabled={mutation.isPending}
+            disabled={tampilTerkunci}
           >
             {isAktifOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -272,7 +286,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
-            disabled={mutation.isPending}
+            disabled={tampilTerkunci}
           >
             {isLockedOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -283,7 +297,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         </Grid>
 
         <Grid size={{ xs: 12 }} sx={{ display: 'flex', gap: 2, mt: 2 }}>
-          <SubmitButton type="submit" isLoading={mutation.isPending}>
+          <SubmitButton type="submit" isLoading={tampilTerkunci}>
             Simpan
           </SubmitButton>
           <CancelButton onClick={handleCancel}>
