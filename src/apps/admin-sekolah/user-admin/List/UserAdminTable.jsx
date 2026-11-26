@@ -132,7 +132,7 @@ const UserAdminTable = ({
                                 </IconButton>
                                 </Tooltip>
                                 <Tooltip title="Hapus" placement="bottom">
-                                <IconButton onClick={() => handleDelete(adminUser.user_id)}>
+                                <IconButton onClick={() => handleDelete(adminUser)}>
                                     <IconTrash width={18} />
                                 </IconButton>
                                 </Tooltip>

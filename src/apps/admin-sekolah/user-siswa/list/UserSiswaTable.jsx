@@ -125,7 +125,7 @@ const UserSiswaTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete?.(siswaUser.user_id)}>
+                        <IconButton onClick={() => handleDelete?.(siswaUser)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>

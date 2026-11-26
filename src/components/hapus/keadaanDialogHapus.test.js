@@ -11,6 +11,7 @@ import {
   putuskanKirimDialog,
   reducerDialogHapus,
   siapkanTampilanPenolakan,
+  sinkronkanSasaranDialog,
 } from './keadaanDialogHapus.js';
 
 test('judulDialogHapus: memakai label entitas atau judul kustom, tanpa kata ganti orang kedua', () => {
@@ -318,4 +319,52 @@ test('reducerDialogHapus: GALAT dan BERHASIL mengabaikan idSasaran yang tidak co
     nama: 'Andi Wijaya',
     teks: 'Sesi Z belum dicabut.',
   });
+});
+
+test('reducerDialogHapus (PERBARUI_SASARAN) dan sinkronkanSasaranDialog: memperbarui nama sasaran setelah muat ulang tanpa menghapus galat', () => {
+  let state = reducerDialogHapus(KEADAAN_AWAL_DIALOG_HAPUS, {
+    type: 'BUKA',
+    target: { id: 'w-1', nama: 'Budi Lama', petunjuk: null },
+  });
+  state = reducerDialogHapus(state, {
+    type: 'GALAT',
+    idSasaran: 'w-1',
+    galat: {
+      response: {
+        status: 400,
+        data: { kode: 'KONFIRMASI_NAMA_SALAH', msg: 'Nama yang diketik tidak cocok.' },
+      },
+    },
+  });
+
+  const ekstrak = (row) => ({ id: row.id, nama: row.nama, petunjuk: row.petunjuk ?? null });
+
+  // Daftar belum berubah -> null (tidak memicu update sia-sia)
+  assert.equal(
+    sinkronkanSasaranDialog(state.target, [{ id: 'w-1', nama: 'Budi Lama' }], ekstrak),
+    null,
+  );
+
+  // Nama di daftar berubah -> mengembalikan sasaran terbaru
+  const baru = sinkronkanSasaranDialog(
+    state.target,
+    [{ id: 'w-1', nama: 'Budi Baru' }],
+    ekstrak,
+  );
+  assert.deepEqual(baru, { id: 'w-1', nama: 'Budi Baru', petunjuk: null });
+
+  // PERBARUI_SASARAN memperbarui target sekaligus menjaga galat tetap tampil
+  const diperbarui = reducerDialogHapus(state, { type: 'PERBARUI_SASARAN', target: baru });
+  assert.deepEqual(diperbarui.target, { id: 'w-1', nama: 'Budi Baru', petunjuk: null });
+  assert.equal(diperbarui.galat.adalahKonfirmasiNamaSalah, true);
+
+  // PERBARUI_SASARAN dengan id berbeda diabaikan
+  const idBeda = reducerDialogHapus(diperbarui, {
+    type: 'PERBARUI_SASARAN',
+    target: { id: 'w-2', nama: 'Orang Lain', petunjuk: null },
+  });
+  assert.equal(idBeda, diperbarui);
+
+  // Baris sudah hilang dari daftar (mis. 404) -> null
+  assert.equal(sinkronkanSasaranDialog(state.target, [{ id: 'w-2', nama: 'Lain' }], ekstrak), null);
 });

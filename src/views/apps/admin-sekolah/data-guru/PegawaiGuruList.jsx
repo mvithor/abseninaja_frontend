@@ -1,14 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  CircularProgress
-} from "@mui/material";
+import { Box } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
 import AddButton from "src/components/button-group/AddButton";
@@ -16,11 +8,23 @@ import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusPegawaiGuru,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
+import { sasaranHapusPegawai } from "src/components/hapus/sasaranHapus";
 import PegawaiGuruTable from "src/apps/admin-sekolah/data-guru/List/PegawaiGuruTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DialogNonaktif from 'src/apps/pegawai-status/DialogNonaktif';
 import useNonaktifkanPegawai from 'src/apps/pegawai-status/useNonaktifkanPegawai';
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchPegawaiGuru = async () => {
   try {
@@ -42,8 +46,7 @@ const PegawaiGuruList = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [deletePegawaiGuru, setDeletePegawaiGuru] = useState(null);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const dialogHapus = useDialogHapus();
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -65,28 +68,43 @@ const PegawaiGuruList = () => {
     queryFn: fetchPegawaiGuru,
   });
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, guru, sasaranHapusPegawai);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, guru, perbaruiSasaran]);
+
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/guru/${id}`);
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusPegawaiGuru(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['pegawaiGuru'] });
-      setSuccess(data.msg || "Pegawai guru berhasil dihapus");
+      const hasil = dialogHapus.catatBerhasil(data, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+        pesanBawaan: "Pegawai guru berhasil dihapus",
+      });
+      setSuccess(hasil.pesan);
       setTimeout(() => {
         setSuccess("");
       }, 3000);
     },
-    onError: (err) => {
-      const errorDetails = err?.response?.data?.errors || [];
-      const errorMsg = err?.response?.data?.msg || err?.message || 'Terjadi kesalahan saat menghapus data pegawai';
-      if (errorDetails.length > 0) {
-        setError(errorDetails.join(', '));
-      } else {
-        setError(errorMsg);
+    onError: (err, variables) => {
+      const penolakan = bacaPenolakanHapus(err, {
+        pesanBawaan: 'Terjadi kesalahan saat menghapus data pegawai',
+      });
+      dialogHapus.catatGalat(penolakan, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+      });
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+        queryClient.invalidateQueries({ queryKey: ['pegawaiGuru'] });
       }
-      setSuccess('');
-      setTimeout(() => setError(''), 3000);
     }
   });
 
@@ -132,24 +150,20 @@ const PegawaiGuruList = () => {
     navigate(`/dashboard/admin-sekolah/pegawai/guru/edit/${id}`);
   };
 
-  const handleDelete = async () => {
-    if (!deletePegawaiGuru) {
+  const handleDelete = (konfirmasiNama) => {
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
+    dialogHapus.bersihkanGalat();
+    deleteMutation.mutate(variabel);
+  };
+
+  const handleOpenConfirmDialog = (row) => {
+    const sasaran = sasaranHapusPegawai(row);
+    if (!sasaran) {
       setError("Data guru tidak ditemukan");
       return;
     }
-    deleteMutation.mutate(deletePegawaiGuru);
-    setConfirmDialogOpen(false);
-    setDeletePegawaiGuru(null);
-  };
-
-  const handleOpenConfirmDialog = (id) => {
-    setDeletePegawaiGuru(id);
-    setConfirmDialogOpen(true);
-  };
-
-  const handleCloseConfirmDialog = () => {
-    setConfirmDialogOpen(false);
-    setDeletePegawaiGuru(null);
+    dialogHapus.buka(sasaran);
   };
 
   const handleRowsPerPageChange = (event) => {
@@ -161,6 +175,11 @@ const PegawaiGuruList = () => {
     <PageContainer title="Pegawai Guru" description="Pegawai Guru">
       <ParentCard title="Pegawai Guru">
         <Alerts error={error} success={success} />
+        <PanelPeringatanHapus
+          peringatan={dialogHapus.daftarPeringatan}
+          onTutup={dialogHapus.bersihkanPeringatan}
+          sx={{ mb: 2 }}
+        />
 
         <Box
           sx={{
@@ -201,41 +220,15 @@ const PegawaiGuruList = () => {
         />
       </ParentCard>
 
-      <Dialog
-        open={confirmDialogOpen}
-        onClose={handleCloseConfirmDialog}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus data guru ?
-          </Typography>
-        </DialogContent>
-
-        <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-          <Button
-            sx={{ mr: 3 }}
-            variant="outlined"
-            color="secondary"
-            onClick={handleCloseConfirmDialog}
-          >
-            Batal
-          </Button>
-          <Button
-            sx={{
-              mr: 3,
-              backgroundColor: "#F48C06",
-              '&:hover': { backgroundColor: "#f7a944" }
-            }}
-            variant="contained"
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-          >
-            {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <DialogKonfirmasiHapus
+        open={dialogHapus.open}
+        entitas="data guru"
+        nama={dialogHapus.target?.nama ?? ''}
+        memproses={deleteMutation.isPending}
+        galat={dialogHapus.galat}
+        onBatal={dialogHapus.tutup}
+        onKonfirmasi={handleDelete}
+      />
       <DialogNonaktif {...nonaktif.dialog} />
     </PageContainer>
   );

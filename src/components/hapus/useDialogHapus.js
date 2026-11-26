@@ -20,6 +20,10 @@ export default function useDialogHapus() {
     dispatch({ type: 'TUTUP' });
   }, []);
 
+  const perbaruiSasaran = useCallback((target) => {
+    dispatch({ type: 'PERBARUI_SASARAN', target });
+  }, []);
+
   const catatGalat = useCallback((galat, opsi) => {
     dispatch({ type: 'GALAT', galat, opsi, idSasaran: opsi?.idSasaran });
   }, []);
@@ -56,6 +60,7 @@ export default function useDialogHapus() {
     peringatan: peringatanTerakhir,
     buka,
     tutup,
+    perbaruiSasaran,
     catatGalat,
     bersihkanGalat,
     catatBerhasil,

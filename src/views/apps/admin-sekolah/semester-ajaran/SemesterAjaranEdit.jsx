@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
+import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import SemesterAjaranEditForm from "src/apps/admin-sekolah/semester-ajaran/Edit/SemesterAjaranEditForm";
+import DialogKonfirmasiTanpaOffering from "src/apps/admin-sekolah/semester-ajaran/DialogKonfirmasiTanpaOffering";
+import {
+  KEADAAN_AWAL_KONFIRMASI_SEMESTER,
+  buatPermintaanUbahSemester,
+  buatPermintaanUbahSemesterUlang,
+  klasifikasiGalatSemester,
+  reducerKonfirmasiSemester,
+} from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
 
 const fetchSemesterAjaranById = async (id) => {
   const response = await axiosInstance.get(`/api/v1/admin-sekolah/semester-ajaran/${id}`);
@@ -25,6 +34,11 @@ const SemesterAjaranEdit = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [localError, setLocalError] = useState("");
+  const kunciKirimRef = useRef(false);
+  const [konfirmasi, dispatchKonfirmasi] = useReducer(
+    reducerKonfirmasiSemester,
+    KEADAAN_AWAL_KONFIRMASI_SEMESTER,
+  );
 
   const [semesterData, setSemesterData] = useState({
     semester: "",
@@ -54,8 +68,7 @@ const SemesterAjaranEdit = () => {
     if (!tahunError) return undefined;
     setError(tahunErr?.response?.data?.msg || "Gagal memuat data tahun ajaran");
     setSuccess("");
-    const t = setTimeout(() => setError(""), 3000);
-    return () => clearTimeout(t);
+    return undefined;
   }, [tahunError, tahunErr, setError, setSuccess]);
 
   // hanya tampilkan tahun ajaran yang terbuka
@@ -93,29 +106,44 @@ const SemesterAjaranEdit = () => {
   }, [tahunOptions]);
 
   const mutation = useMutation({
-    mutationFn: async (updatedSemester) => {
-      const response = await axiosInstance.put(`/api/v1/admin-sekolah/semester-ajaran/${id}`, updatedSemester);
+    mutationFn: async (permintaan) => {
+      const response = await axiosInstance.put(permintaan.url, permintaan.data);
       return response.data;
     },
     onSuccess: (response) => {
+      dispatchKonfirmasi({ type: "SELESAI" });
       setSuccess(response.msg);
       setError("");
       setLocalError("");
       queryClient.invalidateQueries({ queryKey: ["semester"] });
       setTimeout(() => navigate("/dashboard/admin-sekolah/semester-ajaran"), 3000);
     },
-    onError: (error) => {
-      const errorMsg = error.response?.data?.msg || "Gagal memperbarui data";
-      const errorDetails = error.response?.data?.errors || [];
-      setError(errorDetails.length > 0 ? errorDetails.join(", ") : errorMsg);
+    onError: (err, variables) => {
+      const info = klasifikasiGalatSemester(err, {
+        pesanBawaan: "Gagal memperbarui data",
+      });
+      if (info.jenis === "KONFIRMASI_TANPA_OFFERING") {
+        dispatchKonfirmasi({ type: "BUTUH_KONFIRMASI", pesan: info.pesan, payload: variables?.data });
+        setError("");
+        setSuccess("");
+        setLocalError("");
+        return;
+      }
+      dispatchKonfirmasi({ type: "SELESAI" });
+      setError(info.pesan);
       setSuccess("");
       setLocalError("");
-      setTimeout(() => setError(""), 3000);
+    },
+    onSettled: () => {
+      kunciKirimRef.current = false;
     },
   });
 
   const handleChange = (event) => {
+    if (mutation.isPending || kunciKirimRef.current) return;
     const { name, value } = event.target;
+    dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
+    setLocalError("");
     setSemesterData((prevState) => ({
       ...prevState,
       [name]: value,
@@ -124,45 +152,61 @@ const SemesterAjaranEdit = () => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (mutation.isPending || kunciKirimRef.current) return;
 
     setLocalError("");
+    setError("");
 
     if (!semesterData.semester) {
       setLocalError("Semester wajib dipilih");
-      setTimeout(() => setLocalError(""), 3000);
       return;
     }
 
     if (!semesterData.tahun_ajaran_id) {
       setLocalError("Tahun ajaran wajib dipilih");
-      setTimeout(() => setLocalError(""), 3000);
       return;
     }
 
     if (semesterData.is_aktif === "true" && semesterData.is_locked === "true") {
       setLocalError("Semester aktif tidak boleh dalam kondisi terkunci");
-      setTimeout(() => setLocalError(""), 3000);
       return;
     }
 
-    const payload = {
-      semester: semesterData.semester,
-      tahun_ajaran_id: semesterData.tahun_ajaran_id,
-      is_aktif: semesterData.is_aktif === "true",
-      is_locked: semesterData.is_locked === "true",
-    };
+    kunciKirimRef.current = true;
+    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
+    const permintaan = buatPermintaanUbahSemester(id, semesterData);
+    mutation.mutate(permintaan);
+  };
 
-    mutation.mutate(payload);
+  const handleKonfirmasiTanpaOffering = () => {
+    if (mutation.isPending || kunciKirimRef.current) return;
+    const permintaanUlang = buatPermintaanUbahSemesterUlang(id, konfirmasi);
+    if (!permintaanUlang) return;
+    kunciKirimRef.current = true;
+    mutation.mutate(permintaanUlang);
   };
 
   const handleCancel = () => {
     navigate(-1);
   };
 
+  const pesanGalat = error || (isError ? queryError?.message : "");
+
   return (
     <PageContainer title="Edit Semester" description="Formulir edit data semester ajaran">
       <ParentCard title="Edit Semester Ajaran">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
+        {pesanGalat && (
+          <AlertOtomatis
+            severity="error"
+            durasi={0}
+            tombolTutup={Boolean(error)}
+            onTutup={() => setError("")}
+            sx={{ mb: 2 }}
+          >
+            {pesanGalat}
+          </AlertOtomatis>
+        )}
+        <Alerts success={success} />
         <SemesterAjaranEditForm
           semesterData={semesterData}
           tahunOptions={tahunOptions}
@@ -171,9 +215,17 @@ const SemesterAjaranEdit = () => {
           handleChange={handleChange}
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}
-          isLoading={isFetching || mutation.isPending}
+          isLoading={isFetching}
+          isSubmitting={mutation.isPending}
         />
       </ParentCard>
+      <DialogKonfirmasiTanpaOffering
+        open={konfirmasi.terbuka}
+        pesan={konfirmasi.pesan}
+        memproses={mutation.isPending}
+        onBatal={() => dispatchKonfirmasi({ type: "TUTUP" })}
+        onKonfirmasi={handleKonfirmasiTanpaOffering}
+      />
     </PageContainer>
   );
 };

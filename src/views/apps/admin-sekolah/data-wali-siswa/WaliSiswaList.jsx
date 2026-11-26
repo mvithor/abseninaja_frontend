@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
-  Typography,
   Dialog,
   DialogContent,
   DialogActions,
@@ -15,12 +14,23 @@ import Alerts from "src/components/alerts/Alerts";
 import AddButton from "src/components/button-group/AddButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
-import DeleteButton from "src/components/button-group/DeleteButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusWali,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
+import { sasaranHapusWali } from "src/components/hapus/sasaranHapus";
 import WaliSiswaTable from "src/apps/admin-sekolah/data-wali-siswa/List/WaliSiswaTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
@@ -80,8 +90,7 @@ const WaliSiswaList = () => {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [deleteWaliSiswa, setDeleteWaliSiswa] = useState(null);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const dialogHapus = useDialogHapus();
   const [resendLoadingIds, setResendLoadingIds] = useState(new Set());
   const [resendSentIds, setResendSentIds] = useState(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
@@ -136,22 +145,42 @@ const WaliSiswaList = () => {
   const meta = data?.meta ?? { page: 1, limit: limitParam, total: 0, total_pages: 0 };
   const totalCount = typeof meta.total === "number" ? meta.total : rows.length;
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, data?.rows, sasaranHapusWali);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, data?.rows, perbaruiSasaran]);
+
   // Delete
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/wali-siswa/${id}`);
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusWali(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
-    onSuccess: (res) => {
+    onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ["waliSiswa-filter"] });
-      setSuccess(res?.msg || "Wali siswa berhasil dihapus");
+      const hasil = dialogHapus.catatBerhasil(res, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+        pesanBawaan: "Wali siswa berhasil dihapus",
+      });
+      setSuccess(hasil.pesan);
       setTimeout(() => setSuccess(""), 3000);
     },
-    onError: (err) => {
-      const details = err?.response?.data?.errors || [];
-      const msg = err?.response?.data?.msg || "Terjadi kesalahan saat menghapus data wali siswa";
-      setError(details.length ? details.join(", ") : msg);
-      setTimeout(() => setError(""), 3000);
+    onError: (err, variables) => {
+      const penolakan = bacaPenolakanHapus(err, {
+        pesanBawaan: "Terjadi kesalahan saat menghapus data wali siswa",
+      });
+      dialogHapus.catatGalat(penolakan, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+      });
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+        queryClient.invalidateQueries({ queryKey: ["waliSiswa-filter"] });
+      }
     },
   });
 
@@ -202,24 +231,20 @@ const WaliSiswaList = () => {
   const handleAdd = () => navigate("/dashboard/admin-sekolah/wali-siswa/tambah");
   const handleEdit = (id) => navigate(`/dashboard/admin-sekolah/wali-siswa/edit/${id}`);
 
-  const handleDelete = () => {
-    if (!deleteWaliSiswa) {
+  const handleDelete = (konfirmasiNama) => {
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
+    dialogHapus.bersihkanGalat();
+    deleteMutation.mutate(variabel);
+  };
+
+  const handleOpenConfirmDialog = (row) => {
+    const sasaran = sasaranHapusWali(row);
+    if (!sasaran) {
       setError("Wali siswa tidak ditemukan");
       return;
     }
-    deleteMutation.mutate(deleteWaliSiswa);
-    setConfirmDialogOpen(false);
-    setDeleteWaliSiswa(null);
-  };
-
-  const handleOpenConfirmDialog = (id) => {
-    setDeleteWaliSiswa(id);
-    setConfirmDialogOpen(true);
-  };
-
-  const handleCloseConfirmDialog = () => {
-    setConfirmDialogOpen(false);
-    setDeleteWaliSiswa(null);
+    dialogHapus.buka(sasaran);
   };
 
   const openFilter = () => {
@@ -248,6 +273,11 @@ const WaliSiswaList = () => {
     <PageContainer title="Wali Siswa" description="Wali Siswa">
       <ParentCard title="Wali Siswa">
         <Alerts error={error} success={success} />
+        <PanelPeringatanHapus
+          peringatan={dialogHapus.daftarPeringatan}
+          onTutup={dialogHapus.bersihkanPeringatan}
+          sx={{ mb: 2 }}
+        />
         <Box
           sx={{
             display: "flex",
@@ -438,26 +468,16 @@ const WaliSiswaList = () => {
         </DialogContent>
         <DialogActions />
       </Dialog>
-      <Dialog open={confirmDialogOpen} onClose={handleCloseConfirmDialog} maxWidth="sm" fullWidth>
-        <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus data wali siswa?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
-          <Button
-            sx={{ mr: 3 }}
-            variant="outlined"
-            color="secondary"
-            onClick={handleCloseConfirmDialog}
-          >
-            Batal
-          </Button>
-          <DeleteButton onClick={handleDelete} isLoading={deleteMutation.isPending}>
-            Hapus
-          </DeleteButton>
-        </DialogActions>
-      </Dialog>
+      <DialogKonfirmasiHapus
+        open={dialogHapus.open}
+        entitas="tautan wali"
+        nama={dialogHapus.target?.nama ?? ''}
+        petunjuk={dialogHapus.target?.petunjuk}
+        memproses={deleteMutation.isPending}
+        galat={dialogHapus.galat}
+        onBatal={dialogHapus.tutup}
+        onKonfirmasi={handleDelete}
+      />
     </PageContainer>
   );
 };

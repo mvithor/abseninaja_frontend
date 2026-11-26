@@ -168,7 +168,7 @@ const PegawaiStafTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(pegawaiStaf.id)}>
+                        <IconButton onClick={() => handleDelete(pegawaiStaf)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>

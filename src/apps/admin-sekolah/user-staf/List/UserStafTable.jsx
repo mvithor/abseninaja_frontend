@@ -144,7 +144,7 @@ const UserStafTable = ({
                         <Tooltip title="Hapus" placement="bottom">
                           <IconButton
                             disabled={!userId}
-                            onClick={() => handleDelete(userId)}
+                            onClick={() => handleDelete(row)}
                           >
                             <IconTrash width={18} />
                           </IconButton>

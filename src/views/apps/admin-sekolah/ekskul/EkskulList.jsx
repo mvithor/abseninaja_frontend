@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -16,9 +16,24 @@ import SearchButton from "src/components/button-group/SearchButton";
 import DeleteButton from "src/components/button-group/DeleteButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import PanelPenolakanHapus from "src/components/hapus/PanelPenolakanHapus";
+import {
+  DURASI_PESAN_SUKSES_HAPUS,
+  KEADAAN_AWAL_HAPUS_SEDERHANA,
+  pesanBawaanGalatHapus,
+  putuskanHapusSederhana,
+  reducerHapusSederhana,
+} from "src/components/hapus/keadaanHapusSederhana";
+import {
+  OPSI_MUTASI_HAPUS,
+  PESAN_KONFIRMASI_HAPUS_EKSKUL,
+  buatPermintaanHapusEkskul,
+  perluMuatUlangSetelahGalatHapus,
+} from "src/components/hapus/permintaanHapus";
 import EkskulTable from "src/apps/admin-sekolah/ekskul/List/EkskulTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchEkskul = async () => {
     try {
@@ -37,11 +52,23 @@ const EkskulList = () => {
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
-    const [deleteEkskul, setDeleteEkskul] = useState(null);
-    const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+    const [hapusState, dispatchHapus] = useReducer(
+        reducerHapusSederhana,
+        KEADAAN_AWAL_HAPUS_SEDERHANA,
+    );
+    const kunciHapusRef = useRef(false);
+    const pewaktuSuksesRef = useRef(null);
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+
+    useEffect(() => () => clearTimeout(pewaktuSuksesRef.current), []);
+
+    const jadwalBersihkanSukses = (durasi = DURASI_PESAN_SUKSES_HAPUS) => {
+        clearTimeout(pewaktuSuksesRef.current);
+        pewaktuSuksesRef.current = setTimeout(() => {
+            dispatchHapus({ type: 'PEWAKTU_SUKSES_HABIS' });
+        }, durasi);
+    };
 
     const { data: ekskul = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['ekskul'],
@@ -49,28 +76,35 @@ const EkskulList = () => {
     });
 
     const deleteMutation = useMutation({
+        ...OPSI_MUTASI_HAPUS,
         mutationFn: async (id) => {
-            const response = await axiosInstance.delete(`/api/v1/admin-sekolah/ekskul/${id}`);
+            const { url } = buatPermintaanHapusEkskul(id);
+            const response = await axiosInstance.delete(url);
             return response.data;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['ekskul'] });
-            setSuccess(data.msg || "Ekstrakurikuler berhasil dihapus"); 
-            setTimeout(() => {
-                setSuccess("");
-            }, 3000);
+            const hasil = bacaHasilHapus(data, { pesanBawaan: "Ekstrakurikuler berhasil dihapus" });
+            dispatchHapus({ type: 'HAPUS_BERHASIL', pesan: hasil.pesan });
+            setError("");
+            jadwalBersihkanSukses();
         },
-        onError: (error) => {
-            const errorDetails = error.response?.data?.errors || []; 
-            const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus data ekstrakurikuler';
-            if (errorDetails.length > 0) {
-                setError(errorDetails.join(', '));
-            } else {
-                setError(errorMsg);
+        onError: (err) => {
+            const pesanBawaan = pesanBawaanGalatHapus(
+                err,
+                'Terjadi kesalahan saat menghapus data ekstrakurikuler',
+            );
+            const penolakan = bacaPenolakanHapus(err, { pesanBawaan });
+            clearTimeout(pewaktuSuksesRef.current);
+            dispatchHapus({ type: 'HAPUS_GALAT', galat: penolakan });
+            setError('');
+            if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+                queryClient.invalidateQueries({ queryKey: ['ekskul'] });
             }
-            setSuccess('');
-            setTimeout(() => setError(''), 3000); 
-        }
+        },
+        onSettled: () => {
+            kunciHapusRef.current = false;
+        },
     });
 
     const handleSearchChange = (event) => {
@@ -93,24 +127,30 @@ const EkskulList = () => {
         navigate(`/dashboard/admin-sekolah/ekskul/edit/${id}`)
     };
 
-    const handleDelete = async () => {
-        if (!deleteEkskul) {
-            setError("Data ekstrakurikuler tidak ditemukan");
+    const handleDelete = () => {
+        const keputusan = putuskanHapusSederhana({
+            idSasaran: hapusState.idSasaran,
+            memproses: deleteMutation.isPending,
+            terkunci: kunciHapusRef.current,
+        });
+        if (!keputusan.kirim) {
+            if (keputusan.alasan === 'TIDAK_ADA_SASARAN') {
+                setError("Data ekstrakurikuler tidak ditemukan");
+            }
             return;
         }
-        deleteMutation.mutate(deleteEkskul);
-        setConfirmDialogOpen(false);
-        setDeleteEkskul(null);
+        kunciHapusRef.current = true;
+        dispatchHapus({ type: 'MULAI_HAPUS' });
+        deleteMutation.mutate(keputusan.id);
     };
 
     const handleOpenConfirmDialog = (id) => {
-        setDeleteEkskul(id);
-        setConfirmDialogOpen(true);
+        dispatchHapus({ type: 'BUKA_DIALOG', id });
     };
 
     const handleCloseConfirmDialog = () => {
-        setConfirmDialogOpen(false);
-        setDeleteEkskul(null);
+        if (deleteMutation.isPending || kunciHapusRef.current) return;
+        dispatchHapus({ type: 'TUTUP_DIALOG' });
     };
 
     const handleRowsPerPageChange = (event) => {
@@ -121,7 +161,12 @@ const EkskulList = () => {
     return (
         <PageContainer title="Ekstrakurikuler" description="Ekstrakurikuler">
             <ParentCard title="Ekstrakurikuler">
-                <Alerts error={error} success={success}/>
+                <Alerts error={error} success={hapusState.pesanSukses}/>
+                <PanelPenolakanHapus
+                    penolakan={hapusState.penolakan}
+                    onTutup={() => dispatchHapus({ type: 'TUTUP_PENOLAKAN' })}
+                    sx={{ mb: 2 }}
+                />
                 <Box
                     sx={{
                         display: 'flex',
@@ -159,14 +204,18 @@ const EkskulList = () => {
                 />
             </ParentCard>
             <Dialog
-                open={confirmDialogOpen}
+                open={hapusState.dialogTerbuka}
                 onClose={handleCloseConfirmDialog}
+                disableEscapeKeyDown={deleteMutation.isPending}
                 maxWidth="sm"
                 fullWidth
             >
                 <DialogContent>
-                <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus ekstrakurikuler ?
+                <Typography variant="h5" align="center" sx={{ mt: 2, mb: 1.5 }}>
+                    Hapus ekstrakurikuler?
+                </Typography>
+                <Typography variant="body2" color="text.secondary" align="center" sx={{ mb: 1 }}>
+                    {PESAN_KONFIRMASI_HAPUS_EKSKUL}
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -175,6 +224,7 @@ const EkskulList = () => {
                     variant="outlined"
                     color="secondary"
                     onClick={handleCloseConfirmDialog}
+                    disabled={deleteMutation.isPending}
                 >
                     Batal
                 </Button>

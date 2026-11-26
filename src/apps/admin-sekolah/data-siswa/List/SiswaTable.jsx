@@ -107,7 +107,7 @@ const SiswaTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(dataSiswa.id)}>
+                        <IconButton onClick={() => handleDelete(dataSiswa)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
