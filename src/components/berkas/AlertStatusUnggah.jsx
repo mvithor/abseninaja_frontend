@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { IconListCheck, IconRefresh, IconSend } from '@tabler/icons-react';
 import AlertOtomatis from '../alerts/AlertOtomatis';
-import { tentukanAksiHasilTidakPasti } from './muatUlangDaftar';
+import { pesanGalatMuatUlang, tentukanAksiHasilTidakPasti } from './muatUlangDaftar';
 
 /**
  * Menampilkan status proses ulang otomatis (`onStatus` dari `kirimUnggah`) dan galat unggahan
@@ -14,7 +14,10 @@ import { tentukanAksiHasilTidakPasti } from './muatUlangDaftar';
  *     sungguhan (galat tidak ditelan) sebelum membuka "Kirim Ulang".
  *   - Di halaman tanpa daftar aktif (`daftarAktifDiHalaman={false}`): meminta membuka halaman daftar
  *     terlebih dahulu agar tidak mengklaim data sudah dimuat ulang.
- * - Untuk `perluMuatUlang` (409 `SEMESTER_BERUBAH`): menampilkan tombol muat ulang data.
+ * - Untuk `perluMuatUlang` (409 `SEMESTER_BERUBAH`): menampilkan tombol muat ulang data bila
+ *   `onMuatUlang` diberikan; tanpa itu hanya meminta mengirim kembali. Halaman tidak pernah dimuat
+ *   ulang seluruhnya, agar isian dan berkas yang belum tersimpan tidak hilang.
+ * - Pesan galat muat ulang memakai teks Indonesia tetap (`pesanGalatMuatUlang`).
  */
 export default function AlertStatusUnggah({
   statusUnggah = null,
@@ -54,14 +57,11 @@ export default function AlertStatusUnggah({
   const labelKapital = labelDaftar.charAt(0).toUpperCase() + labelDaftar.slice(1);
   const sibuk = sedangMengirim || sedangMuatUlang;
 
-  const tanganiMuatUlang = async () => {
-    if (typeof onMuatUlang !== 'function') {
-      if (typeof window !== 'undefined' && window.location) {
-        window.location.reload();
-      }
-      return;
-    }
+  const adaOnMuatUlang = typeof onMuatUlang === 'function';
 
+  // Tidak pernah memuat ulang seluruh halaman: isian dan berkas yang belum tersimpan akan hilang.
+  const tanganiMuatUlang = async () => {
+    if (!adaOnMuatUlang) return;
     setSedangMuatUlang(true);
     setGalatMuatUlang('');
     try {
@@ -71,9 +71,7 @@ export default function AlertStatusUnggah({
     } catch (err) {
       setSudahMuatUlang(false);
       onStatusPeriksaBerubah?.(false);
-      setGalatMuatUlang(
-        err?.message || 'Gagal memuat ulang data. Periksa koneksi lalu coba lagi.'
-      );
+      setGalatMuatUlang(pesanGalatMuatUlang(err));
     } finally {
       setSedangMuatUlang(false);
     }
@@ -84,7 +82,7 @@ export default function AlertStatusUnggah({
     sudahMuatUlang,
     adaGalatMuatUlang: Boolean(galatMuatUlang),
     adaOnPeriksaDaftar: typeof onPeriksaDaftar === 'function',
-    adaOnMuatUlang: typeof onMuatUlang === 'function',
+    adaOnMuatUlang,
     adaOnCobaLagi: typeof onCobaLagi === 'function',
   });
 
@@ -158,11 +156,19 @@ export default function AlertStatusUnggah({
                 ) : null}
               </Stack>
             </Box>
+          ) : galatUnggah.perluMuatUlang && !adaOnMuatUlang ? (
+            <Typography variant="caption" display="block" sx={{ mt: 1 }}>
+              Periksa isian, lalu kirim kembali formulir.
+            </Typography>
           ) : galatUnggah.perluMuatUlang ? (
             <Box sx={{ mt: 1 }}>
               {galatMuatUlang ? (
                 <Typography variant="caption" color="error" display="block" sx={{ mb: 1 }}>
                   {galatMuatUlang}
+                </Typography>
+              ) : sudahMuatUlang ? (
+                <Typography variant="caption" display="block" sx={{ mb: 1 }}>
+                  Data sudah dimuat ulang. Periksa isian, lalu kirim kembali formulir.
                 </Typography>
               ) : null}
               <Button

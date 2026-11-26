@@ -1,6 +1,28 @@
 // Konfigurasi kunci kueri daftar per layar unggah dan pembantu muat ulang murni.
 // Setiap kunci di sini harus cocok persis dengan `queryKey` pada halaman daftar terkait.
 
+import { onlineManager } from '@tanstack/react-query';
+
+export const PESAN_MUAT_ULANG = Object.freeze({
+  luring: 'Perangkat sedang luring. Sambungkan internet lalu muat ulang data sebelum mengirim ulang.',
+  gagal: 'Gagal memuat ulang data. Periksa koneksi lalu coba lagi.',
+  tanpaDaftarAktif: 'Daftar tidak sedang tampil sehingga belum dapat dimuat ulang. Buka daftar untuk memeriksa data.',
+});
+
+/**
+ * Galat muat ulang dengan pesan untuk pengguna. Hanya galat bertanda ini yang pesannya ditampilkan;
+ * galat lain (misalnya pesan axios) diganti teks tetap.
+ */
+export function buatGalatMuatUlang(pesan) {
+  return Object.assign(new Error(pesan), { pesanPengguna: pesan });
+}
+
+/** Pesan galat muat ulang yang aman ditampilkan (L-f). */
+export function pesanGalatMuatUlang(err) {
+  const pesan = err?.pesanPengguna;
+  return typeof pesan === 'string' && pesan.trim() ? pesan : PESAN_MUAT_ULANG.gagal;
+}
+
 export const KONFIG_DAFTAR_UNGGAH = Object.freeze({
   imporSiswa: Object.freeze({
     kunciDaftar: Object.freeze([Object.freeze(['siswa-paged'])]),
@@ -88,14 +110,39 @@ export async function invalidasiDaftarUnggah(queryClient, namaLayar, kunciTambah
 }
 
 /**
- * Memuat ulang kueri aktif sungguhan dengan `throwOnError: true` agar galat jaringan/server
- * tidak tertelan. Cache ditandai usang dulu supaya daftar yang belum aktif tetap segar saat dibuka.
+ * Memuat ulang kueri aktif sungguhan dan hanya selesai bila data benar-benar diperbarui.
+ * - Luring: langsung ditolak, karena TanStack menyelesaikan janji kueri yang dijeda tanpa galat.
+ * - Galat jaringan/server tidak ditelan (`throwOnError: true`).
+ * - Sesudah refetch, setiap kueri aktif wajib tidak dijeda dan `dataUpdateCount`-nya bertambah.
+ * - Bila tidak ada satu pun kueri aktif untuk kunci yang diminta, ditolak: tidak ada yang dimuat ulang.
+ * Cache ditandai usang dulu supaya daftar yang belum aktif tetap segar saat dibuka.
  */
-export async function muatUlangKueriAktif(queryClient, daftarKunci) {
+export async function muatUlangKueriAktif(queryClient, daftarKunci, opsi = {}) {
+  const sedangDaring = opsi.sedangDaring ?? (() => onlineManager.isOnline());
+  if (!sedangDaring()) throw buatGalatMuatUlang(PESAN_MUAT_ULANG.luring);
+
+  const cache = queryClient.getQueryCache();
+  let jumlahDiperiksa = 0;
   for (const queryKey of daftarKunci) {
     await queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
-    await queryClient.refetchQueries({ queryKey, type: 'active' }, { throwOnError: true });
+    const aktif = cache
+      .findAll({ queryKey, type: 'active' })
+      .filter((kueri) => !kueri.isDisabled());
+    const sebelum = new Map(aktif.map((kueri) => [kueri, kueri.state.dataUpdateCount]));
+    try {
+      await queryClient.refetchQueries({ queryKey, type: 'active' }, { throwOnError: true });
+    } catch {
+      throw buatGalatMuatUlang(PESAN_MUAT_ULANG.gagal);
+    }
+    for (const kueri of aktif) {
+      if (kueri.state.fetchStatus === 'paused') throw buatGalatMuatUlang(PESAN_MUAT_ULANG.luring);
+      if (kueri.state.status === 'error' || kueri.state.dataUpdateCount <= sebelum.get(kueri)) {
+        throw buatGalatMuatUlang(PESAN_MUAT_ULANG.gagal);
+      }
+    }
+    jumlahDiperiksa += aktif.length;
   }
+  if (jumlahDiperiksa === 0) throw buatGalatMuatUlang(PESAN_MUAT_ULANG.tanpaDaftarAktif);
 }
 
 /**
@@ -104,19 +151,21 @@ export async function muatUlangKueriAktif(queryClient, daftarKunci) {
  * Pada layar tanpa daftar aktif, fungsi ini menolak bila dipanggil tanpa kunci aktif halaman
  * supaya layar tidak mengklaim "data sudah dimuat ulang".
  */
-export async function muatUlangDaftarLayar(queryClient, namaLayar, kunciTambahan = []) {
+export async function muatUlangDaftarLayar(queryClient, namaLayar, kunciTambahan = [], opsi = {}) {
   const konfig = ambilKonfigDaftarUnggah(namaLayar);
   if (!konfig.daftarAktifDiHalaman) {
     for (const queryKey of konfig.kunciDaftar) {
       await queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
     }
     if (kunciTambahan.length > 0) {
-      await muatUlangKueriAktif(queryClient, kunciTambahan);
+      await muatUlangKueriAktif(queryClient, kunciTambahan, opsi);
       return;
     }
-    throw new Error(`Buka ${konfig.labelDaftar} terlebih dahulu untuk memeriksa apakah data sudah tersimpan.`);
+    throw buatGalatMuatUlang(
+      `Buka ${konfig.labelDaftar} terlebih dahulu untuk memeriksa apakah data sudah tersimpan.`
+    );
   }
-  await muatUlangKueriAktif(queryClient, [...konfig.kunciDaftar, ...kunciTambahan]);
+  await muatUlangKueriAktif(queryClient, [...konfig.kunciDaftar, ...kunciTambahan], opsi);
 }
 
 /**

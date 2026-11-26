@@ -1,11 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient, QueryObserver, onlineManager } from '@tanstack/react-query';
 import {
   KONFIG_DAFTAR_UNGGAH,
+  PESAN_MUAT_ULANG,
   ambilKonfigDaftarUnggah,
+  buatGalatMuatUlang,
   invalidasiDaftarUnggah,
   muatUlangDaftarLayar,
   muatUlangKueriAktif,
+  pesanGalatMuatUlang,
   tentukanAksiHasilTidakPasti,
 } from './muatUlangDaftar.js';
 
@@ -73,33 +77,6 @@ describe('invalidasiDaftarUnggah dan muatUlangDaftarLayar', () => {
     ]);
   });
 
-  it('muatUlangKueriAktif memanggil refetchQueries dengan throwOnError: true dan melempar galat bila gagal', async () => {
-    const panggilan = [];
-    const qcGagal = {
-      invalidateQueries: async (opsi) => {
-        panggilan.push({ metode: 'invalidate', opsi });
-      },
-      refetchQueries: async (filter, opsi) => {
-        panggilan.push({ metode: 'refetch', filter, opsi });
-        throw new Error('Luring');
-      },
-    };
-
-    await assert.rejects(
-      () => muatUlangKueriAktif(qcGagal, [['guru-perangkat-saya']]),
-      /Luring/
-    );
-    assert.deepEqual(panggilan[0], {
-      metode: 'invalidate',
-      opsi: { queryKey: ['guru-perangkat-saya'], refetchType: 'none' },
-    });
-    assert.deepEqual(panggilan[1], {
-      metode: 'refetch',
-      filter: { queryKey: ['guru-perangkat-saya'], type: 'active' },
-      opsi: { throwOnError: true },
-    });
-  });
-
   it('muatUlangDaftarLayar menolak bila dipanggil untuk halaman tanpa daftar aktif tanpa kunci tambahan', async () => {
     const diinvalidasi = [];
     const qc = {
@@ -113,27 +90,9 @@ describe('invalidasiDaftarUnggah dan muatUlangDaftarLayar', () => {
 
     await assert.rejects(
       () => muatUlangDaftarLayar(qc, 'imporSiswa'),
-      /Buka daftar siswa/
+      (err) => /Buka daftar siswa/.test(pesanGalatMuatUlang(err))
     );
     assert.deepEqual(diinvalidasi, [{ queryKey: ['siswa-paged'], refetchType: 'none' }]);
-  });
-
-  it('muatUlangDaftarLayar menjalankan refetchQueries aktif untuk layar dengan daftar aktif', async () => {
-    const direfetch = [];
-    const qc = {
-      invalidateQueries: async () => {},
-      refetchQueries: async (filter, opsi) => {
-        direfetch.push({ filter, opsi });
-      },
-    };
-
-    await muatUlangDaftarLayar(qc, 'imporBlankoLad');
-    assert.deepEqual(direfetch, [
-      {
-        filter: { queryKey: ['lad', 'kelas'], type: 'active' },
-        opsi: { throwOnError: true },
-      },
-    ]);
   });
 });
 
@@ -186,5 +145,146 @@ describe('tentukanAksiHasilTidakPasti', () => {
     });
     assert.equal(sukses.tampilTombolKirimUlang, true);
     assert.equal(sukses.klaimSudahMuatUlang, true);
+  });
+});
+
+// Klien TanStack asli (tanpa React) dengan kueri aktif lewat QueryObserver, sehingga perilaku
+// refetch saat luring, galat, dan kueri nonaktif diuji pada pustaka sungguhan.
+const buatKlien = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+
+const pasangKueri = async (qc, queryKey, queryFn, opsi = {}) => {
+  const pengamat = new QueryObserver(qc, { queryKey, queryFn, ...opsi });
+  const lepas = pengamat.subscribe(() => {});
+  if (opsi.enabled !== false) {
+    await qc.getQueryCache().find({ queryKey, exact: true })?.promise?.catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  return lepas;
+};
+
+const denganLuring = async (fn) => {
+  onlineManager.setOnline(false);
+  try {
+    return await fn();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+};
+
+describe('muatUlangKueriAktif dengan klien TanStack asli (M-2, L-f)', () => {
+  it('daring: memuat ulang kueri aktif sungguhan dan data bertambah', async () => {
+    const qc = buatKlien();
+    let panggilan = 0;
+    const lepas = await pasangKueri(qc, ['lad', 'kelas'], async () => ++panggilan);
+    assert.equal(panggilan, 1);
+    await muatUlangKueriAktif(qc, [['lad', 'kelas']]);
+    assert.equal(panggilan, 2);
+    assert.equal(qc.getQueryData(['lad', 'kelas']), 2);
+    lepas();
+  });
+
+  it('luring menurut onlineManager: ditolak dengan pesan luring tanpa satu pun permintaan', async () => {
+    const qc = buatKlien();
+    let panggilan = 0;
+    const lepas = await pasangKueri(qc, ['lad', 'kelas'], async () => ++panggilan);
+    await denganLuring(async () => {
+      await assert.rejects(
+        () => muatUlangKueriAktif(qc, [['lad', 'kelas']]),
+        (err) => pesanGalatMuatUlang(err) === PESAN_MUAT_ULANG.luring
+      );
+      // Ditolak sebelum refetch: tidak ada kueri yang dijeda lalu terkirim sendiri saat daring.
+      assert.equal(qc.getQueryState(['lad', 'kelas']).fetchStatus, 'idle');
+    });
+    assert.equal(panggilan, 1);
+    lepas();
+  });
+
+  it('refetch yang dijeda (TanStack menyelesaikannya tanpa galat) tetap ditolak', async () => {
+    const qc = buatKlien();
+    let panggilan = 0;
+    const lepas = await pasangKueri(qc, ['guru-perangkat-saya'], async () => ++panggilan);
+    await denganLuring(async () => {
+      // Pemeriksaan awal dilewati agar jalur sesudah refetch yang diuji.
+      await assert.rejects(
+        () => muatUlangKueriAktif(qc, [['guru-perangkat-saya']], { sedangDaring: () => true }),
+        (err) => pesanGalatMuatUlang(err) === PESAN_MUAT_ULANG.luring
+      );
+      assert.equal(qc.getQueryState(['guru-perangkat-saya']).fetchStatus, 'paused');
+    });
+    lepas();
+  });
+
+  it('galat server: ditolak dengan teks Indonesia tetap, bukan pesan axios mentah', async () => {
+    const qc = buatKlien();
+    let gagal = false;
+    const lepas = await pasangKueri(qc, ['lad', 'kelas'], async () => {
+      if (gagal) throw new Error('Request failed with status code 500');
+      return 1;
+    });
+    gagal = true;
+    await assert.rejects(
+      () => muatUlangKueriAktif(qc, [['lad', 'kelas']]),
+      (err) => pesanGalatMuatUlang(err) === PESAN_MUAT_ULANG.gagal && !/Request failed/.test(pesanGalatMuatUlang(err))
+    );
+    lepas();
+  });
+
+  it('tanpa kueri aktif (atau hanya kueri nonaktif): ditolak karena tidak ada yang dimuat ulang', async () => {
+    const qc = buatKlien();
+    await assert.rejects(
+      () => muatUlangKueriAktif(qc, [['lad', 'kelas']]),
+      (err) => pesanGalatMuatUlang(err) === PESAN_MUAT_ULANG.tanpaDaftarAktif
+    );
+    const lepas = await pasangKueri(qc, ['lad', 'kelas'], async () => 1, { enabled: false });
+    await assert.rejects(
+      () => muatUlangKueriAktif(qc, [['lad', 'kelas']]),
+      (err) => pesanGalatMuatUlang(err) === PESAN_MUAT_ULANG.tanpaDaftarAktif
+    );
+    lepas();
+  });
+
+  it('beberapa kunci: cukup satu aktif, tetapi setiap kueri aktif wajib diperbarui', async () => {
+    const qc = buatKlien();
+    let n = 0;
+    const lepas = await pasangKueri(qc, ['perangkat-ajar-riwayat'], async () => ++n);
+    await muatUlangKueriAktif(qc, [['guru-perangkat-saya'], ['perangkat-ajar-riwayat']]);
+    assert.equal(n, 2);
+    lepas();
+  });
+
+  it('muatUlangDaftarLayar layar dengan daftar aktif memakai jalur yang sama (luring ditolak)', async () => {
+    const qc = buatKlien();
+    const lepas = await pasangKueri(qc, ['lad', 'kelas'], async () => 1);
+    await muatUlangDaftarLayar(qc, 'imporBlankoLad');
+    await denganLuring(async () => {
+      await assert.rejects(() => muatUlangDaftarLayar(qc, 'imporBlankoLad'));
+    });
+    lepas();
+  });
+
+  it('muatUlangDaftarLayar layar tanpa daftar aktif dengan kunci tambahan memuat ulang kunci tambahan saja', async () => {
+    const qc = buatKlien();
+    let n = 0;
+    const lepas = await pasangKueri(qc, ['PrestasiSiswa', 'p1'], async () => ++n);
+    await muatUlangDaftarLayar(qc, 'prestasiSiswa', [['PrestasiSiswa', 'p1']]);
+    assert.equal(n, 2);
+    lepas();
+  });
+});
+
+describe('pesanGalatMuatUlang (L-f)', () => {
+  it('hanya menampilkan pesan yang ditandai untuk pengguna', () => {
+    assert.equal(pesanGalatMuatUlang(buatGalatMuatUlang('Pesan khusus')), 'Pesan khusus');
+    assert.equal(pesanGalatMuatUlang(new Error('Request failed with status code 500')), PESAN_MUAT_ULANG.gagal);
+    assert.equal(pesanGalatMuatUlang(new Error('Network Error')), PESAN_MUAT_ULANG.gagal);
+    assert.equal(pesanGalatMuatUlang(undefined), PESAN_MUAT_ULANG.gagal);
+    assert.equal(pesanGalatMuatUlang({ pesanPengguna: '  ' }), PESAN_MUAT_ULANG.gagal);
+  });
+
+  it('teks tetap berbahasa Indonesia tanpa kata ganti orang kedua', () => {
+    for (const pesan of Object.values(PESAN_MUAT_ULANG)) {
+      assert.doesNotMatch(pesan, /\bAnda\b|Request failed|Network Error/);
+    }
   });
 });
