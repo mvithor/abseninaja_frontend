@@ -17,12 +17,16 @@
 // DEV. Rute /blog/:slug tidak ada di sini (hanya anak dari /blog) dan ikut
 // bendera yang sama di routes.jsx.
 //
+// Rute Promo (/produk/promo) mengikuti gerbang rilis promo (lib/gerbang.js,
+// PROMO_DIRILIS): false di produksi sampai VITE_LANDING_PROMO_AKTIF=true, true
+// di DEV.
+//
 // `tersedia: false` berarti halamannya belum dibangun. Butir seperti itu tampil
 // sebagai teks nonaktif (aria-disabled) dan tidak menavigasi. Ubah menjadi
 // `true` di REGISTRI_RUTE saat halamannya selesai; menu, bar tab, dan footer
 // mengikuti otomatis.
 
-import { ALAT_DIRILIS, BUKTI_DIRILIS, LAD_DIRILIS, PERUSAHAAN_DIRILIS } from '../lib/gerbang';
+import { ALAT_DIRILIS, BUKTI_DIRILIS, LAD_DIRILIS, PERUSAHAAN_DIRILIS, PROMO_DIRILIS } from '../lib/gerbang';
 import { URL_MODUL_SMK } from './urlModul.js';
 
 export const REGISTRI_RUTE = {
@@ -31,7 +35,7 @@ export const REGISTRI_RUTE = {
   untukSekolah: { to: '/produk/untuk-sekolah', tersedia: true }, // pages/UntukSekolah.jsx, F2
   pendampingan: { to: '/produk/pendampingan', tersedia: true }, // pages/Pendampingan.jsx, F2
   paket: { to: '/produk/paket', tersedia: true }, // pages/Paket.jsx, F3
-  promo: { to: '/produk/promo', tersedia: true }, // pages/Promo.jsx, F3
+  promo: { to: '/produk/promo', tersedia: PROMO_DIRILIS }, // pages/Promo.jsx, F3 (digerbang)
   analitik: { to: '/analitik-pembelajaran', tersedia: LAD_DIRILIS }, // pages/Analitik.jsx, F4 (digerbang)
   dampak: { to: '/bukti/dampak', tersedia: BUKTI_DIRILIS }, // pages/Dampak.jsx, F5 (digerbang)
   testimoni: { to: '/bukti/testimoni', tersedia: BUKTI_DIRILIS }, // pages/Testimoni.jsx, F5 (digerbang)
