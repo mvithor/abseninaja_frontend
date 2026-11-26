@@ -16,10 +16,16 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { infoSuksesAktivasi, tentukanTampilanAktivasi } from './aktivasi';
+import {
+  PESAN_GALAT_TAUTAN_AKTIVASI,
+  adalahTokenAktivasiValid,
+  buatUrlFormAktivasi,
+  infoSuksesAktivasi,
+  tentukanTampilanAktivasi,
+} from './aktivasi';
 
 const fetchActivationForm = async (token) => {
-  const response = await axiosInstance.get(`/api/v1/aktivasi/${token}`);
+  const response = await axiosInstance.get(buatUrlFormAktivasi(token));
   return response.data;
 };
 
@@ -27,6 +33,7 @@ const AuthActivation = ({ title, subtext }) => {
   const { token } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const tokenValid = adalahTokenAktivasiValid(token);
   const infoSukses = infoSuksesAktivasi(pathname);
   const [password, setPassword] = useState('');
   const [confPassword, setConfPassword] = useState('');
@@ -51,7 +58,7 @@ const AuthActivation = ({ title, subtext }) => {
   const { data, isLoading, isError, error: queryError } = useQuery({
     queryKey: ['activation-form', token],
     queryFn: () => fetchActivationForm(token),
-    enabled: !!token && !mutation.isSuccess,
+    enabled: tokenValid && !mutation.isSuccess,
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -75,6 +82,7 @@ const AuthActivation = ({ title, subtext }) => {
 
   const tampilan = tentukanTampilanAktivasi({
     isSuccess: mutation.isSuccess,
+    tokenValid,
     isActivated: Boolean(data?.is_activated),
     isLoading,
     isError,
@@ -108,11 +116,14 @@ const AuthActivation = ({ title, subtext }) => {
     );
   }
 
-  if (tampilan === 'galat') {
+  if (tampilan === 'galat_tautan' || tampilan === 'galat') {
+    const pesanGalat = tampilan === 'galat_tautan'
+      ? PESAN_GALAT_TAUTAN_AKTIVASI
+      : (queryError?.response?.data?.msg || PESAN_GALAT_TAUTAN_AKTIVASI);
     return (
       <>
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
-        <Alerts error={queryError?.response?.data?.msg || 'Link aktivasi tidak valid atau sudah kadaluarsa.'} />
+        <Alert severity="error">{pesanGalat}</Alert>
       </>
     );
   }

@@ -3,9 +3,40 @@ import assert from 'node:assert/strict';
 import {
   PESAN_SUKSES_APLIKASI,
   PESAN_SUKSES_WEB,
+  adalahTokenAktivasiValid,
+  buatUrlFormAktivasi,
   infoSuksesAktivasi,
   tentukanTampilanAktivasi,
 } from './aktivasi.js';
+
+test('adalahTokenAktivasiValid menolak token kosong atau yang mengandung segmen titik', () => {
+  for (const tidakValid of [
+    '',
+    '   ',
+    null,
+    undefined,
+    '.',
+    '..',
+    '%2e',
+    '%2E',
+    '%2e%2e',
+    '.%2e',
+    '%252e',
+    'abc/../def',
+    'abc%2f..%2fdef',
+    'abc%ZZ',
+  ]) {
+    assert.equal(adalahTokenAktivasiValid(tidakValid), false, String(tidakValid));
+    assert.throws(() => buatUrlFormAktivasi(tidakValid));
+  }
+
+  for (const valid of ['abc-123', 'token.v1', 'tok+1/2?x=1']) {
+    assert.equal(adalahTokenAktivasiValid(valid), true, valid);
+  }
+  assert.equal(buatUrlFormAktivasi('abc+123?x=1'), '/api/v1/aktivasi/abc%2B123%3Fx%3D1');
+  assert.equal(tentukanTampilanAktivasi({ tokenValid: false, isSuccess: false }), 'galat_tautan');
+  assert.equal(tentukanTampilanAktivasi({ tokenValid: false, isSuccess: true }), 'sukses');
+});
 
 test('infoSuksesAktivasi membedakan jalur wali (/auth/aktivasi/) dan jalur mitra (/aktivasi/)', () => {
   const wali = infoSuksesAktivasi('/auth/aktivasi/token-wali-123');
