@@ -20,6 +20,7 @@ import {
 import PrestasiSiswaEditForm from "src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm";
 import {
   bangunFormDataPrestasiSiswa,
+  parseTanggalLokal,
   validasiBerkasFotoPrestasi,
   validasiBerkasPrestasiGabungan,
   validasiBerkasSertifikatPrestasi,
@@ -46,9 +47,7 @@ const fetchPrestasiSiswaById = async (id) => {
       deskripsi: data.deskripsi || "",
       ekskul_id: data.ekskul_id || data.ekskul?.id || "",
 
-      tanggal_pencapaian: data.tanggal_pencapaian
-        ? new Date(data.tanggal_pencapaian)
-        : null,
+      tanggal_pencapaian: parseTanggalLokal(data.tanggal_pencapaian),
       lokasi: data.lokasi || "",
       link_berita: data.link_berita || "",
 

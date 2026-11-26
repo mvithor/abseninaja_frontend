@@ -20,6 +20,7 @@ import {
 import PrestasiMadrasahEditForm from "src/apps/admin-sekolah/prestasi-madrasah/Edit/PrestasiMadrasahEditForm";
 import {
   bangunFormDataPrestasiMadrasah,
+  parseTanggalLokal,
   validasiBerkasFotoPrestasi,
   validasiBerkasPrestasiGabungan,
   validasiBerkasSertifikatPrestasi,
@@ -44,9 +45,7 @@ const fetchPrestasiMadrasahById = async (id) => {
       lokasi: data.lokasi || "",
       link_berita: data.link_berita || "",
       deskripsi: data.deskripsi || "",
-      tanggal_pencapaian: data.tanggal_pencapaian
-        ? new Date(data.tanggal_pencapaian)
-        : null,
+      tanggal_pencapaian: parseTanggalLokal(data.tanggal_pencapaian),
       bukti_sertifikat_url: data.bukti_sertifikat_url || "",
       berkas: data.berkas ?? null,
       foto_kegiatan_url: data.foto_kegiatan_url || "",

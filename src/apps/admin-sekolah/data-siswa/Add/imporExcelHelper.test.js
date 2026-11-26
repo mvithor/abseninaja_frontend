@@ -39,8 +39,17 @@ describe('validasiBerkasImporExcel dan validasiBerkasImporAlumni', () => {
     assert.equal(lebih.galat[0].kode, 'UKURAN_MELEBIHI_BATAS');
   });
 
-  it('menerima .xlsx/.xls hingga 9,5 MiB untuk impor alumni dan menolak berkas non-Excel', () => {
-    assert.equal(BATAS_IMPOR_ALUMNI_BYTE, 9_961_472);
+  it('menerima .xlsx/.xls hingga 10 MiB untuk impor alumni dan menolak di atas 10 MiB atau non-Excel (L3)', () => {
+    assert.equal(BATAS_IMPOR_ALUMNI_BYTE, 10 * 1024 * 1024);
+
+    assert.equal(
+      validasiBerkasImporAlumni({
+        name: 'alumni-98.xlsx',
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        size: 9_961_472 + 200_000,
+      }).valid,
+      true
+    );
 
     assert.equal(
       validasiBerkasImporAlumni({
@@ -57,6 +66,8 @@ describe('validasiBerkasImporExcel dan validasiBerkasImporAlumni', () => {
       size: BATAS_IMPOR_ALUMNI_BYTE + 1,
     });
     assert.equal(lewat.valid, false);
+    assert.equal(lewat.galat[0].kode, 'UKURAN_MELEBIHI_BATAS');
+    assert.match(lewat.pesan, /10 MiB/);
 
     const pdf = validasiBerkasImporAlumni({
       name: 'alumni.pdf',

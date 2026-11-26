@@ -513,7 +513,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>
-              Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB). Total maks 30 MiB.
+              Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB).
             </Typography>
           </Box>
         </Grid>
@@ -568,7 +568,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
               fullWidth
             />
             <Typography variant="caption" sx={{ mt: 0.5 }}>
-              Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB. Total maks 30 MiB.
+              Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
             </Typography>
           </Box>
         </Grid>

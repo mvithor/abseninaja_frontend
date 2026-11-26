@@ -236,7 +236,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
               Download template, isi sesuai format, lalu upload di langkah 2.
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Format yang diterima: .xlsx / .xls &nbsp;|&nbsp; Maks: 9,5 MiB
+              Format yang diterima: .xlsx / .xls &nbsp;|&nbsp; Maks: 10 MiB
             </Typography>
           </Box>
           <Button
@@ -378,7 +378,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
                 Seret file ke sini atau <strong style={{ color: '#973BE0' }}>klik untuk memilih</strong>
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Format: .xlsx / .xls &nbsp;|&nbsp; Maks: 9,5 MiB
+                Format: .xlsx / .xls &nbsp;|&nbsp; Maks: 10 MiB
               </Typography>
             </Box>
           )}

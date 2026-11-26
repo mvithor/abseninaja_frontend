@@ -1,14 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
 import {
   BATAS_UNGGAH_PRESTASI,
   MAKS_SERTAKAN_SISWA,
   bangunFormDataPrestasiMadrasah,
   bangunFormDataPrestasiSiswa,
   bisaPratinjauGambarLokal,
+  formatTanggalLokal,
   gabungkanOpsiSiswa,
   harusGantiFormDenganGalatDropdown,
   hitungHapusSiswaIds,
+  parseTanggalLokal,
   simpanOpsiSiswaTerpilih,
   susunParameterSertakan,
   susunSertakanAnggotaAwal,
@@ -241,5 +246,36 @@ describe('bangunFormDataPrestasiSiswa dan bangunFormDataPrestasiMadrasah', () =>
     });
     assert.equal(fd.get('nama_prestasi'), 'Juara 1');
     assert.equal(fd.get('tanggal_pencapaian'), '2026-05-01');
+  });
+
+  it('formatTanggalLokal tidak memundurkan tanggal DatePicker sehari pada TZ=Asia/Jakarta (L6)', () => {
+    const tanggalLokal = new Date(2026, 2, 10);
+    assert.equal(formatTanggalLokal(tanggalLokal), '2026-03-10');
+    assert.equal(formatTanggalLokal(parseTanggalLokal('2026-03-10')), '2026-03-10');
+    assert.equal(formatTanggalLokal(new Date(2026, 0, 1)), '2026-01-01');
+
+    const jalurHelper = pathToFileURL(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), 'prestasiHelper.js')
+    ).href;
+    const skrip = `
+      import { formatTanggalLokal, bangunFormDataPrestasiSiswa, bangunFormDataPrestasiMadrasah } from ${JSON.stringify(jalurHelper)};
+      const d = new Date(2026, 2, 10);
+      const fdSiswa = bangunFormDataPrestasiSiswa({ data: { nama_prestasi: 'A', penyelenggara: 'B', tanggal_pencapaian: d }, siswaIds: ['s1'] });
+      const fdMadrasah = bangunFormDataPrestasiMadrasah({ data: { nama_prestasi: 'A', penyelenggara: 'B', tanggal_pencapaian: new Date(2026, 0, 1) } });
+      process.stdout.write(JSON.stringify({
+        langsung: formatTanggalLokal(d),
+        siswa: fdSiswa.get('tanggal_pencapaian'),
+        madrasah: fdMadrasah.get('tanggal_pencapaian'),
+      }));
+    `;
+    const keluaran = execFileSync(process.execPath, ['--input-type=module', '-e', skrip], {
+      env: { ...process.env, TZ: 'Asia/Jakarta' },
+      encoding: 'utf8',
+    });
+    assert.deepEqual(JSON.parse(keluaran), {
+      langsung: '2026-03-10',
+      siswa: '2026-03-10',
+      madrasah: '2026-01-01',
+    });
   });
 });

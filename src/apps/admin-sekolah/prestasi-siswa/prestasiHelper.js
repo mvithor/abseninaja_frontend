@@ -256,15 +256,40 @@ export function harusGantiFormDenganGalatDropdown({
   );
 }
 
-const formatTanggalIso = (tanggal) => {
+/**
+ * Memformat tanggal dari DatePicker menjadi `YYYY-MM-DD` berdasarkan kalender lokal
+ * (bukan UTC `toISOString`) agar tanggal tidak mundur sehari di zona waktu WIB/WITA/WIT.
+ */
+export function formatTanggalLokal(tanggal) {
   if (!tanggal) return '';
   if (typeof tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(tanggal.trim())) {
     return tanggal.trim();
   }
   const waktu = new Date(tanggal);
   if (Number.isNaN(waktu.getTime())) return '';
-  return waktu.toISOString().split('T')[0];
-};
+  const tahun = waktu.getFullYear();
+  const bulan = String(waktu.getMonth() + 1).padStart(2, '0');
+  const hari = String(waktu.getDate()).padStart(2, '0');
+  return `${tahun}-${bulan}-${hari}`;
+}
+
+/**
+ * Mengurai string `YYYY-MM-DD` sebagai tanggal kalender lokal untuk DatePicker.
+ */
+export function parseTanggalLokal(nilai) {
+  if (!nilai) return null;
+  if (nilai instanceof Date) {
+    return Number.isNaN(nilai.getTime()) ? null : nilai;
+  }
+  if (typeof nilai === 'string') {
+    const cocok = nilai.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (cocok) {
+      return new Date(Number(cocok[1]), Number(cocok[2]) - 1, Number(cocok[3]));
+    }
+  }
+  const waktu = new Date(nilai);
+  return Number.isNaN(waktu.getTime()) ? null : waktu;
+}
 
 /**
  * Membangun FormData untuk tambah/ubah prestasi siswa.
@@ -289,7 +314,7 @@ export function bangunFormDataPrestasiSiswa({
   formData.append('penyelenggara', (data?.penyelenggara || '').trim());
   formData.append('deskripsi', (data?.deskripsi || '').trim());
   formData.append('ekskul_id', data?.ekskul_id || '');
-  formData.append('tanggal_pencapaian', formatTanggalIso(data?.tanggal_pencapaian));
+  formData.append('tanggal_pencapaian', formatTanggalLokal(data?.tanggal_pencapaian));
   formData.append('lokasi', data?.lokasi || '');
   formData.append('link_berita', data?.link_berita || '');
   formData.append('siswa_ids', JSON.stringify(siswaIds));
@@ -326,7 +351,7 @@ export function bangunFormDataPrestasiMadrasah({
   formData.append('tingkat', data?.tingkat || '');
   formData.append('peringkat', data?.peringkat || '');
   formData.append('penyelenggara', (data?.penyelenggara || '').trim());
-  formData.append('tanggal_pencapaian', formatTanggalIso(data?.tanggal_pencapaian));
+  formData.append('tanggal_pencapaian', formatTanggalLokal(data?.tanggal_pencapaian));
   formData.append('lokasi', data?.lokasi || '');
   formData.append('link_berita', data?.link_berita || '');
   formData.append('deskripsi', (data?.deskripsi || '').trim());
