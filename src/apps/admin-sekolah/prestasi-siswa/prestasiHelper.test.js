@@ -7,8 +7,12 @@ import {
   bangunFormDataPrestasiSiswa,
   bisaPratinjauGambarLokal,
   gabungkanOpsiSiswa,
+  harusGantiFormDenganGalatDropdown,
   hitungHapusSiswaIds,
+  simpanOpsiSiswaTerpilih,
   susunParameterSertakan,
+  susunSertakanAnggotaAwal,
+  turunkanPilihanSiswa,
   validasiBerkasFotoPrestasi,
   validasiBerkasPrestasiGabungan,
   validasiBerkasSertifikatPrestasi,
@@ -127,6 +131,66 @@ describe('hitungHapusSiswaIds dan gabungkanOpsiSiswa', () => {
     assert.equal(gabungan.length, 2);
     assert.equal(gabungan[1].id, 'nonaktif-1');
     assert.equal(gabungan[1].tidak_lagi_di_kelas, true);
+  });
+  it('susunSertakanAnggotaAwal hanya mengambil anggota awal agar kunci kueri tidak berubah saat pengguna memilih', () => {
+    const anggotaAwal = [
+      { siswa_id: 'a1', nama_siswa: 'Ani' },
+      { siswa_id: 'z9', nama_siswa: 'Zaki', tidak_lagi_di_kelas: true },
+    ];
+    assert.equal(susunSertakanAnggotaAwal(anggotaAwal), 'a1,z9');
+    assert.equal(susunSertakanAnggotaAwal([]), '');
+  });
+
+  it('turunkanPilihanSiswa mempertahankan seluruh siswa_ids walau dropdown kosong, tertunda, atau gagal', () => {
+    const anggotaAwal = [
+      { siswa_id: 'a1', nama_siswa: 'Ani' },
+      { siswa_id: 'z9', nama_siswa: 'Zaki', tidak_lagi_di_kelas: true },
+    ];
+    const opsiBudi = { id: 'b2', User: { name: 'Budi' }, Kelas: { nama_kelas: 'XI A' } };
+    const opsiTersimpan = simpanOpsiSiswaTerpilih([], [opsiBudi]);
+
+    // Skenario B1 Bukti 2: tambah Budi, kueri dropdown kosong/tertunda, hapus Ani -> Budi dan Zaki tetap terjaga.
+    const opsiGabunganSaatKosong = gabungkanOpsiSiswa([], anggotaAwal, opsiTersimpan);
+    const pilihan = turunkanPilihanSiswa(['b2', 'z9'], opsiGabunganSaatKosong, anggotaAwal, opsiTersimpan);
+
+    assert.deepEqual(pilihan.map((item) => item.id), ['b2', 'z9']);
+    assert.equal(pilihan[0].User.name, 'Budi');
+    assert.equal(pilihan[1].User.name, 'Zaki');
+    assert.equal(pilihan[1].tidak_lagi_di_kelas, true);
+
+    // ID baru yang belum ada di mana pun tetap tidak terbuang dari pilihan turunan.
+    const pilihanFallback = turunkanPilihanSiswa(['x99'], [], [], []);
+    assert.deepEqual(pilihanFallback.map((item) => item.id), ['x99']);
+  });
+
+  it('harusGantiFormDenganGalatDropdown tidak mengganti form bila opsi pernah tersedia', () => {
+    assert.equal(
+      harusGantiFormDenganGalatDropdown({
+        isSiswaError: true,
+        isEkskulError: false,
+        pernahAdaOpsiSiswa: true,
+        pernahAdaOpsiEkskul: true,
+      }),
+      false
+    );
+    assert.equal(
+      harusGantiFormDenganGalatDropdown({
+        isSiswaError: false,
+        isEkskulError: true,
+        pernahAdaOpsiSiswa: true,
+        pernahAdaOpsiEkskul: true,
+      }),
+      false
+    );
+    assert.equal(
+      harusGantiFormDenganGalatDropdown({
+        isSiswaError: true,
+        isEkskulError: false,
+        pernahAdaOpsiSiswa: false,
+        pernahAdaOpsiEkskul: true,
+      }),
+      true
+    );
   });
 });
 

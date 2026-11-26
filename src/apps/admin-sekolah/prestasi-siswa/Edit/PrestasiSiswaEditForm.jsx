@@ -1,5 +1,5 @@
 import PropTypes from "prop-types";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Grid from "@mui/material/Grid";
 import {
   Box,
@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import Autocomplete from "@mui/material/Autocomplete";
 import { IconIdBadge2, IconUser } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
@@ -29,8 +29,13 @@ import {
   ACCEPT_SERTIFIKAT_PRESTASI,
   bisaPratinjauGambarLokal,
   gabungkanOpsiSiswa,
-  susunParameterSertakan,
+  harusGantiFormDenganGalatDropdown,
+  simpanOpsiSiswaTerpilih,
+  susunSertakanAnggotaAwal,
+  turunkanPilihanSiswa,
 } from "../prestasiHelper";
+
+const LARIK_KOSONG = Object.freeze([]);
 
 const jenisPesertaOptions = [
   { value: "INDIVIDU", label: "Individu" },
@@ -76,7 +81,7 @@ const peringkatOptions = [
 const PrestasiSiswaEditForm = ({
   prestasiData,
   berkasSertifikat = null,
-  anggotaAwal = [],
+  anggotaAwal = LARIK_KOSONG,
   siapMuatDropdown = true,
   handleChange,
   handleSubmit,
@@ -86,19 +91,22 @@ const PrestasiSiswaEditForm = ({
   filesState,
   isLoading
 }) => {
-  const sertakanCsv = useMemo(() => {
-    const idAwal = (anggotaAwal || []).map((a) => a?.siswa_id);
-    const idTerpilih = prestasiData?.siswa_ids || [];
-    return susunParameterSertakan([...idAwal, ...idTerpilih]);
-  }, [anggotaAwal, prestasiData?.siswa_ids]);
+  const [opsiTersimpan, setOpsiTersimpan] = useState(LARIK_KOSONG);
+
+  const sertakanCsv = useMemo(
+    () => susunSertakanAnggotaAwal(anggotaAwal),
+    [anggotaAwal]
+  );
 
   const {
-    data: siswaOptionsRaw = [],
+    data: siswaOptionsRaw = LARIK_KOSONG,
     isLoading: isSiswaLoading,
-    isError: isSiswaError
+    isError: isSiswaError,
+    dataUpdatedAt: siswaDataUpdatedAt
   } = useQuery({
     queryKey: ["siswaOptions", sertakanCsv],
     enabled: siapMuatDropdown,
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/siswa", {
         ...(sertakanCsv ? { params: { sertakan: sertakanCsv } } : {}),
@@ -108,23 +116,29 @@ const PrestasiSiswaEditForm = ({
   });
 
   const siswaOptions = useMemo(
-    () => gabungkanOpsiSiswa(siswaOptionsRaw, anggotaAwal),
-    [siswaOptionsRaw, anggotaAwal]
+    () => gabungkanOpsiSiswa(siswaOptionsRaw, anggotaAwal, opsiTersimpan),
+    [siswaOptionsRaw, anggotaAwal, opsiTersimpan]
   );
 
   const {
-    data: ekskulOptions = [],
+    data: ekskulOptions = LARIK_KOSONG,
     isLoading: isEkskulLoading,
-    isError: isEkskulError
+    isError: isEkskulError,
+    dataUpdatedAt: ekskulDataUpdatedAt
   } = useQuery({
     queryKey: ["ekskulOptions"],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/ekskul");
       return res.data.data;
     }
   });
 
-  const [selectedSiswa, setSelectedSiswa] = useState([]);
+  const siswaIds = prestasiData?.siswa_ids ?? LARIK_KOSONG;
+  const selectedSiswa = useMemo(
+    () => turunkanPilihanSiswa(siswaIds, siswaOptions, anggotaAwal, opsiTersimpan),
+    [siswaIds, siswaOptions, anggotaAwal, opsiTersimpan]
+  );
 
   const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
   const sumberSertifikat = pilihSumberBerkas(berkasAktif, prestasiData?.bukti_sertifikat_url);
@@ -138,14 +152,14 @@ const PrestasiSiswaEditForm = ({
     : null;
   const fotoLokalUrl = useObjectUrl(fotoLokalPratinjau);
 
-  useEffect(() => {
-    if (!siswaOptions.length || !prestasiData?.siswa_ids) return;
-
-    const preselected = siswaOptions.filter((s) =>
-      (prestasiData.siswa_ids || []).includes(s.id)
-    );
-    setSelectedSiswa(preselected);
-  }, [siswaOptions, prestasiData?.siswa_ids]);
+  const pernahAdaOpsiSiswa = siswaDataUpdatedAt > 0 || siswaOptions.length > 0;
+  const pernahAdaOpsiEkskul = ekskulDataUpdatedAt > 0 || ekskulOptions.length > 0;
+  const gantiFormKarenaGalatDropdown = harusGantiFormDenganGalatDropdown({
+    isSiswaError,
+    isEkskulError,
+    pernahAdaOpsiSiswa,
+    pernahAdaOpsiEkskul,
+  });
 
   if (isLoading) {
     return (
@@ -155,7 +169,7 @@ const PrestasiSiswaEditForm = ({
     );
   }
 
-  if (isSiswaError || isEkskulError) {
+  if (gantiFormKarenaGalatDropdown) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
         <Typography color="error">Gagal memuat data dropdown</Typography>
@@ -410,6 +424,11 @@ const PrestasiSiswaEditForm = ({
                 ))
               )}
             </CustomSelect>
+            {isEkskulError && (
+              <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+                Gagal memperbarui daftar ekskul.
+              </Typography>
+            )}
           </Grid>
 
           {/* DESKRIPSI */}
@@ -448,7 +467,7 @@ const PrestasiSiswaEditForm = ({
               loading={isSiswaLoading}
               value={selectedSiswa}
               onChange={(event, newValue) => {
-                setSelectedSiswa(newValue);
+                setOpsiTersimpan((prev) => simpanOpsiSiswaTerpilih(prev, newValue));
                 const ids = newValue.map((opt) => opt.id);
                 handleChange({
                   target: { name: "siswa_ids", value: ids }
@@ -485,6 +504,11 @@ const PrestasiSiswaEditForm = ({
             <Typography variant="caption" sx={{ mt: 0.5, display: "block" }}>
               • INDIVIDU: wajib 1 siswa &bull; REGU: minimal 2 siswa
             </Typography>
+            {isSiswaError && (
+              <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+                Gagal memperbarui daftar siswa. Pilihan yang sudah ada tetap dipertahankan.
+              </Typography>
+            )}
           </Grid>
 
           {/* BUKTI SERTIFIKAT (PDF ATAU GAMBAR) */}

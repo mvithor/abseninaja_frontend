@@ -119,6 +119,15 @@ export function susunParameterSertakan(daftarId) {
 }
 
 /**
+ * Menyusun parameter `sertakan` khusus dari anggota awal prestasi agar kunci kueri
+ * dropdown tidak berubah saat pengguna menambah/menghapus murid aktif.
+ */
+export function susunSertakanAnggotaAwal(anggotaAwal) {
+  if (!Array.isArray(anggotaAwal) || anggotaAwal.length === 0) return '';
+  return susunParameterSertakan(anggotaAwal.map((anggota) => anggota?.siswa_id));
+}
+
+/**
  * Menghitung `hapus_siswa_ids`: hanya anggota awal bertanda `tidak_lagi_di_kelas`
  * yang sudah dihapus dari daftar `siswaIdsSaatIni`.
  */
@@ -144,30 +153,107 @@ export function hitungHapusSiswaIds(anggotaAwal, siswaIdsSaatIni) {
   return hasil;
 }
 
+const buatOpsiDariAnggotaAwal = (anggota) => ({
+  id: anggota.siswa_id,
+  User: { name: anggota.nama_siswa || '-' },
+  Kelas: null,
+  ...(anggota.tidak_lagi_di_kelas ? { tidak_lagi_di_kelas: true } : {}),
+});
+
 /**
- * Menggabungkan opsi dropdown murid dengan anggota awal prestasi agar anggota lama
- * tidak hilang dari tampilan Autocomplete bila belum termuat di opsi standar.
+ * Menggabungkan opsi dropdown murid dengan anggota awal prestasi dan opsi terpilih yang tersimpan
+ * agar anggota lama maupun murid yang baru dipilih tidak hilang saat daftar opsi belum lengkap.
  */
-export function gabungkanOpsiSiswa(siswaOptions, anggotaAwal) {
+export function gabungkanOpsiSiswa(siswaOptions, anggotaAwal, opsiTersimpan = []) {
   const dasar = Array.isArray(siswaOptions) ? siswaOptions : [];
-  if (!Array.isArray(anggotaAwal) || anggotaAwal.length === 0) return dasar;
+  const daftarAwal = Array.isArray(anggotaAwal) ? anggotaAwal : [];
+  const daftarTersimpan = Array.isArray(opsiTersimpan) ? opsiTersimpan : [];
+  if (daftarAwal.length === 0 && daftarTersimpan.length === 0) return dasar;
 
   const sudahAda = new Set(dasar.map((item) => item?.id).filter(Boolean));
   const tambahan = [];
 
-  for (const anggota of anggotaAwal) {
+  for (const opsi of daftarTersimpan) {
+    const id = opsi?.id;
+    if (!id || sudahAda.has(id)) continue;
+    sudahAda.add(id);
+    tambahan.push(opsi);
+  }
+
+  for (const anggota of daftarAwal) {
     const id = anggota?.siswa_id;
     if (!id || sudahAda.has(id)) continue;
     sudahAda.add(id);
-    tambahan.push({
-      id,
-      User: { name: anggota.nama_siswa || '-' },
-      Kelas: null,
-      ...(anggota.tidak_lagi_di_kelas ? { tidak_lagi_di_kelas: true } : {}),
-    });
+    tambahan.push(buatOpsiDariAnggotaAwal(anggota));
   }
 
   return tambahan.length > 0 ? [...dasar, ...tambahan] : dasar;
+}
+
+/**
+ * Menyimpan salinan opsi yang pernah dipilih pengguna (di event handler, bukan efek)
+ * agar label murid terpilih tetap terjaga meski dropdown gagal dimuat ulang.
+ */
+export function simpanOpsiSiswaTerpilih(opsiTersimpan, pilihanBaru) {
+  const peta = new Map();
+  if (Array.isArray(opsiTersimpan)) {
+    for (const item of opsiTersimpan) {
+      if (item?.id) peta.set(item.id, item);
+    }
+  }
+  if (Array.isArray(pilihanBaru)) {
+    for (const item of pilihanBaru) {
+      if (item?.id) peta.set(item.id, item);
+    }
+  }
+  return Array.from(peta.values());
+}
+
+/**
+ * Menurunkan nilai Autocomplete langsung dari `siswaIds` tanpa state salinan atau efek.
+ * Setiap ID pada `siswaIds` selalu dipertahankan sehingga anggota terpilih tidak pernah
+ * terhapus diam-diam saat kueri dropdown tertunda atau gagal.
+ */
+export function turunkanPilihanSiswa(siswaIds, siswaOptions, anggotaAwal = [], opsiTersimpan = []) {
+  if (!Array.isArray(siswaIds) || siswaIds.length === 0) return [];
+
+  const petaOpsi = new Map();
+  for (const item of Array.isArray(siswaOptions) ? siswaOptions : []) {
+    if (item?.id) petaOpsi.set(item.id, item);
+  }
+  for (const item of Array.isArray(opsiTersimpan) ? opsiTersimpan : []) {
+    if (item?.id && !petaOpsi.has(item.id)) petaOpsi.set(item.id, item);
+  }
+  for (const anggota of Array.isArray(anggotaAwal) ? anggotaAwal : []) {
+    if (anggota?.siswa_id && !petaOpsi.has(anggota.siswa_id)) {
+      petaOpsi.set(anggota.siswa_id, buatOpsiDariAnggotaAwal(anggota));
+    }
+  }
+
+  const hasil = [];
+  const sudah = new Set();
+  for (const id of siswaIds) {
+    if (!id || sudah.has(id)) continue;
+    sudah.add(id);
+    hasil.push(petaOpsi.get(id) ?? { id, User: { name: '-' }, Kelas: null });
+  }
+  return hasil;
+}
+
+/**
+ * Menentukan apakah galat dropdown harus mengganti seluruh form.
+ * Bila opsi sudah pernah tersedia, form tetap dipertahankan agar isian tidak hilang.
+ */
+export function harusGantiFormDenganGalatDropdown({
+  isSiswaError = false,
+  isEkskulError = false,
+  pernahAdaOpsiSiswa = false,
+  pernahAdaOpsiEkskul = false,
+} = {}) {
+  return Boolean(
+    (isSiswaError && !pernahAdaOpsiSiswa) ||
+      (isEkskulError && !pernahAdaOpsiEkskul)
+  );
 }
 
 const formatTanggalIso = (tanggal) => {
