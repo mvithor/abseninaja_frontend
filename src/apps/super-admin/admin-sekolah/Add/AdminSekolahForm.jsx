@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -30,13 +30,6 @@ const AdminSekolahForm = ({ setSuccess, setError, nama_admin, email, sekolah_id,
     const [passwordError, setPasswordError] = useState('');
     const navigate = useNavigate();
     const [showPassword, setShowPassword] = useState(false);
-    const timerNavigasiRef = useRef(null);
-
-    useEffect(() => () => {
-        if (timerNavigasiRef.current) {
-            clearTimeout(timerNavigasiRef.current);
-        }
-    }, []);
 
     const mutation = useMutation({
         mutationKey: ['adminSekolah'],
@@ -51,16 +44,21 @@ const AdminSekolahForm = ({ setSuccess, setError, nama_admin, email, sekolah_id,
             setFormState({
                 password: '',
             });
-            timerNavigasiRef.current = setTimeout(
-                () => navigate('/dashboard/super-admin/manajemen-sekolah/admin-sekolah'),
-                3000,
-            );
         },
         onError: (error) => {
             setError(ekstrakPesanGalatAdminSekolah(error));
             setSuccess('');
         },
     });
+
+    useEffect(() => {
+        if (!mutation.isSuccess) return undefined;
+        const timer = setTimeout(
+            () => navigate('/dashboard/super-admin/manajemen-sekolah/admin-sekolah'),
+            3000,
+        );
+        return () => clearTimeout(timer);
+    }, [mutation.isSuccess, navigate]);
 
     const tombolTerkunci = tombolTerkunciAdminSekolah({
         isPending: mutation.isPending,
