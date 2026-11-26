@@ -8,21 +8,25 @@ import { renderTeks } from '../../components/renderTeks';
 import { HUBUNGI as D } from '../../data/tentangKami';
 import TombolLanding from '../../components/TombolLanding';
 import { propsAksi } from '../../data/aksi';
-import { ALAMAT, CONTACT, KONTAK_TAMPIL, mailLink, waLink } from '../../data/kontak';
+import { ALAMAT, ALAMAT_TAMPIL, CONTACT, KONTAK_TAMPIL, mailLink, waLink } from '../../data/kontak';
 import { colors, huruf, layout, radius, shadows } from '../../theme/tokens';
 import { resetDaftar, resetTautan } from '../../theme/sx';
 
-// Butir kontak (WhatsApp, email, alamat; semua dari data/kontak.js) hanya ada bila
-// KONTAK_TAMPIL (kontak resmi, atau DEV); tautannya (wa.me, mailto) hanya ada bila
-// kontaknya resmi. Selama KONTAK_RESMI false, di DEV butir tampil sebagai teks biasa
-// dan di produksi tidak tampil sama sekali (daftar kosong).
+// Butir kontak (WhatsApp dan email) mengikuti KONTAK_TAMPIL; alamat kantor
+// mengikuti ALAMAT_TAMPIL (terpisah dari KONTAK_RESMI agar alamat dummy tidak
+// pernah tampil di produksi). Tautan wa.me dan mailto hanya ada bila KONTAK_RESMI true.
 function daftarButir() {
-  if (!KONTAK_TAMPIL) return [];
-  return [
-    { ikon: IconDeviceMobile, label: `WhatsApp ${CONTACT.whatsappDisplay}`, href: waLink(), external: true },
-    { ikon: IconMail, label: `Email ${CONTACT.email}`, href: mailLink },
-    { ikon: D.ikonAlamat, label: ALAMAT },
-  ];
+  const butir = [];
+  if (KONTAK_TAMPIL) {
+    butir.push(
+      { ikon: IconDeviceMobile, label: `WhatsApp ${CONTACT.whatsappDisplay}`, href: waLink(), external: true },
+      { ikon: IconMail, label: `Email ${CONTACT.email}`, href: mailLink },
+    );
+  }
+  if (ALAMAT_TAMPIL) {
+    butir.push({ ikon: D.ikonAlamat, label: ALAMAT });
+  }
+  return butir;
 }
 
 function ChipKontak({ ikon, label, href, external }) {

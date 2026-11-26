@@ -61,10 +61,10 @@ export const BUKTI_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LANDING
 //     UTF-16 (`String.length`), mis. pesan kerja sama 1000, email 254; baris baru
 //     dalam pesan dikirim sebagai `\n`.
 //  5. Semua dummy diganti dengan data nyata: nama pendiri, inisial "NP", kutipan,
-//     cerita pendiri, seluruh linimasa, alamat dan kontak resmi (data/kontak.js,
-//     KONTAK_RESMI true), "Contoh besaran 10%", "Pantau lewat dasbor" (dasbor
-//     afiliator harus ada), bahan promosi, aturan dan tanya jawab afiliator, dan
-//     kalimat privasi (tinjauan hukum UU PDP). Semua penanda
+//     cerita pendiri, seluruh linimasa, alamat kantor (data/kontak.js,
+//     ALAMAT_RESMI true; kontak WhatsApp dan email sudah resmi), "Contoh besaran 10%",
+//     "Pantau lewat dasbor" (dasbor afiliator harus ada), bahan promosi, aturan dan
+//     tanya jawab afiliator, dan kalimat privasi (tinjauan hukum UU PDP). Semua penanda
 //     `// DUMMY wajib diganti sebelum main` di data/tentangKami.js, kerjaSama.js,
 //     afiliator.js, dan kontak.js beres.
 //
