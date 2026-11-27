@@ -14,6 +14,7 @@ import {
 } from 'src/utils/hasilTidakPasti';
 import DialogNaikkanMinimum from './DialogNaikkanMinimum';
 import FormVersiPlatform from './FormVersiPlatform';
+import PeringatanPerubahanServer from './PeringatanPerubahanServer';
 import RingkasanTersimpan from './RingkasanTersimpan';
 import {
   LABEL_BIDANG,
@@ -25,6 +26,7 @@ import {
   isianDariTersimpan,
   samaTersimpan,
   susunBadan,
+  tinjauPerubahan,
   validasiIsian,
 } from './aturanVersiAplikasi';
 import { ambilVersiAplikasi, bacaGalatSimpan, kirimVersiPlatform, kunciKueriVersi } from './permintaanVersiAplikasi';
@@ -59,14 +61,24 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   const [usang, setUsang] = useState(null);
   const { dasar, isian } = formulir;
 
-  // Nilai server berganti: isian yang tidak diubah mengikuti, dan konfirmasi yang menunggu tidak berlaku lagi.
-  if (!samaTersimpan(dasar, diServer)) {
-    setFormulir({ dasar: diServer, isian: gabungIsian(dasar, isian, diServer) });
+  // Nilai server berganti: konfirmasi, tahanan 409, dan galat bidang yang dibuat atas nilai sebelumnya tidak berlaku.
+  const [terlihat, setTerlihat] = useState(awal);
+  if (!samaTersimpan(terlihat, diServer)) {
+    setTerlihat(diServer);
     setGalat((lama) => ({ ...lama, bidang: {} }));
-    setDataBerubah(true);
     setKonfirmasi(null);
     setUsang(null);
   }
+
+  // Pijakan (beserta penandanya) hanya berpindah sendiri bila tidak ada yang perlu ditinjau: tidak ada isian yang
+  // diubah, atau isian sudah sama dengan data server. Selain itu simpan ditahan sampai pengguna memilih.
+  const berganti = !samaTersimpan(dasar, diServer);
+  const ikuti = berganti && (!adaPerubahanIsian(dasar, isian) || !adaPerubahanIsian(diServer, isian));
+  if (ikuti) {
+    setFormulir({ dasar: diServer, isian: isianDariTersimpan(diServer) });
+    setDataBerubah(true);
+  }
+  const ditinjau = berganti && !ikuti;
 
   const terpasangRef = useRef(true);
   const kunciKirimRef = useRef(false);
@@ -138,7 +150,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   const sedangMenyimpan = useIsMutating({ mutationKey }) > 0 || simpan.isPending;
   const terkunci = sedangMenyimpan || kunci.terkunci;
   const adaPerubahan = adaPerubahanIsian(dasar, isian);
-  const bolehKirim = () => !kunciKirimRef.current && !terkunci && !usang;
+  const bolehKirim = () => !kunciKirimRef.current && !terkunci && !usang && !ditinjau;
 
   const kirim = (permintaan) => {
     kunciKirimRef.current = true;
@@ -149,8 +161,17 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
     simpan.mutate(permintaan);
   };
 
+  /** Pilihan pada peringatan: pijakan pindah ke nilai server yang sedang tampil. Tidak mengirim apa pun. */
+  const pindahPijakan = (isianBaru) => {
+    if (sedangMenyimpan) return;
+    setFormulir({ dasar: diServer, isian: isianBaru });
+    setGalat(TANPA_GALAT);
+    setPesanSukses('');
+    setDataBerubah(false);
+  };
+
   const ubah = (bidang, nilai) => {
-    if (terkunci) return;
+    if (terkunci || ditinjau) return;
     setFormulir((lama) => ({ ...lama, isian: { ...lama.isian, [bidang]: nilai } }));
     setPesanSukses('');
     setGalat((lama) => {
@@ -186,7 +207,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
     kirim(konfirmasi);
   };
 
-  const berubah = bidangBerubah(dasar, isian);
+  const berubah = bidangBerubah(diServer, isian);
 
   return (
     <Box component="section" aria-label={`Versi aplikasi ${label}`}>
@@ -205,12 +226,22 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
         <Typography variant="body2">
           {berubah.length > 0
             ? `Isian berikut belum sama dengan data server: ${berubah.map((bidang) => LABEL_BIDANG[bidang]).join(', ')}. `
-              + 'Tekan Simpan bila masih diperlukan.'
+              + (ditinjau ? 'Periksa peringatan perubahan server di bawah.' : 'Tekan Simpan bila masih diperlukan.')
             : 'Isian sama dengan data server. Periksa nilai tersimpan sebelum mengubah lagi.'}
         </Typography>
       </CatatanSesudahMuatUlang>
 
-      <RingkasanTersimpan tersimpan={dasar} userId={userId} />
+      <RingkasanTersimpan tersimpan={diServer} userId={userId} />
+
+      {ditinjau ? (
+        <PeringatanPerubahanServer
+          platform={platform}
+          tinjauan={tinjauPerubahan(dasar, isian, diServer)}
+          dinonaktifkan={sedangMenyimpan}
+          onPakaiServer={() => pindahPijakan(isianDariTersimpan(diServer))}
+          onPertahankan={() => pindahPijakan(gabungIsian(dasar, isian, diServer))}
+        />
+      ) : null}
 
       <FormVersiPlatform
         platform={platform}
@@ -221,6 +252,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
         pesanSukses={pesanSukses}
         dataBerubah={dataBerubah}
         usang={usang}
+        ditinjau={ditinjau}
         terkunci={terkunci}
         mengirim={simpan.isPending}
         adaPerubahan={adaPerubahan}

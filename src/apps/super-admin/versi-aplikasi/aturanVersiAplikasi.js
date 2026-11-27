@@ -98,6 +98,37 @@ export function gabungIsian(tersimpanLama, isian, tersimpanBaru) {
   return hasil;
 }
 
+/** Nilai tersimpan satu bidang sebagai teks tampil. */
+const teksTersimpan = (tersimpan, bidang) => (
+  adalahBelumDiatur(tersimpan) ? 'Belum diatur' : String(tersimpan[bidang] ?? '') || 'Kosong'
+);
+
+/**
+ * Bahan peninjauan saat data server berganti selagi ada isian yang belum disimpan.
+ * - `perbedaan`: bidang yang nilai servernya berganti dari pijakan lama, atau yang isiannya diubah.
+ * - `tertimpa`: bidang yang nilai servernya diganti bila isian dipertahankan lalu disimpan.
+ * - `minimumTurun`: terisi bila isian yang dipertahankan menurunkan minimum di bawah nilai server.
+ */
+export function tinjauPerubahan(dasar, isian, server) {
+  const diubah = bidangBerubah(dasar, isian);
+  const gabungan = gabungIsian(dasar, isian, server);
+  const perbedaan = BIDANG_ISIAN
+    .filter((bidang) => diubah.includes(bidang) || dasar[bidang] !== server[bidang])
+    .map((bidang) => ({
+      bidang,
+      lama: teksTersimpan(dasar, bidang),
+      server: teksTersimpan(server, bidang),
+      isian: isian[bidang] || 'Kosong',
+      diubah: diubah.includes(bidang),
+    }));
+  const tertimpa = bidangBerubah(server, gabungan).map((bidang) => ({
+    bidang, server: teksTersimpan(server, bidang), isian: gabungan[bidang] || 'Kosong',
+  }));
+  const minimum = bacaKodeBuild(gabungan.kode_build_minimum);
+  const turun = !adalahBelumDiatur(server) && minimum !== null && minimum < server.kode_build_minimum;
+  return { perbedaan, tertimpa, minimumTurun: turun ? { dari: server.kode_build_minimum, ke: minimum } : null };
+}
+
 /** Batas tertinggi kenaikan minimum: kode build terbaru yang SUDAH tersimpan; null pada pengaturan pertama. */
 export const batasNaikMinimum = (tersimpan) => (
   adalahBelumDiatur(tersimpan) ? null : tersimpan.kode_build_terbaru

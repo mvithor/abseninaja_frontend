@@ -33,6 +33,7 @@ const FormVersiPlatform = ({
   pesanSukses = '',
   dataBerubah = false,
   usang = null,
+  ditinjau = false,
   terkunci = false,
   mengirim = false,
   adaPerubahan = false,
@@ -53,7 +54,7 @@ const FormVersiPlatform = ({
           name={bidang}
           value={isian[bidang]}
           onChange={(e) => onUbah(bidang, ubahNilai ? ubahNilai(e.target.value) : e.target.value)}
-          disabled={terkunci}
+          disabled={terkunci || ditinjau}
           error={Boolean(galat[bidang])}
           helperText={galat[bidang] || bantuan}
           fullWidth
@@ -78,7 +79,7 @@ const FormVersiPlatform = ({
       )}
       {isiTeks('kode_build_minimum', bantuanMinimum(tersimpan), {
         slotProps: angka,
-        disabled: terkunci || adalahBelumDiatur(tersimpan),
+        disabled: terkunci || ditinjau || adalahBelumDiatur(tersimpan),
       })}
       {isiTeks(
         'url_unduh',
@@ -100,8 +101,7 @@ const FormVersiPlatform = ({
 
       {dataBerubah ? (
         <AlertOtomatis severity="info" durasi={0} tombolTutup onTutup={onTutupBerubah} sx={{ mt: 2 }}>
-          Nilai tersimpan di server berubah. Isian yang tidak diubah sudah mengikuti data terbaru; periksa lagi sebelum
-          menyimpan.
+          Nilai tersimpan di server berubah. Formulir sudah mengikuti data terbaru; periksa lagi sebelum menyimpan.
         </AlertOtomatis>
       ) : null}
       {galatSimpan ? (
@@ -137,15 +137,20 @@ const FormVersiPlatform = ({
       ) : null}
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, mt: 3 }}>
-        {mengirim || (adaPerubahan && !terkunci && !usang) ? (
+        {mengirim || (adaPerubahan && !terkunci && !usang && !ditinjau) ? (
           <SubmitButton isLoading={mengirim}>{`Simpan ${LABEL_PLATFORM[platform]}`}</SubmitButton>
         ) : (
           <Button type="submit" variant="contained" disabled sx={{ minWidth: 100, height: 38 }}>
             {`Simpan ${LABEL_PLATFORM[platform]}`}
           </Button>
         )}
-        {!terkunci && !adaPerubahan ? (
+        {!terkunci && !ditinjau && !adaPerubahan ? (
           <Typography variant="caption" color="textSecondary">Belum ada perubahan.</Typography>
+        ) : null}
+        {ditinjau ? (
+          <Typography variant="caption" color="textSecondary">
+            Simpan ditahan sampai perubahan server pada peringatan di atas formulir dipilih.
+          </Typography>
         ) : null}
       </Box>
     </Box>
@@ -161,6 +166,7 @@ FormVersiPlatform.propTypes = {
   pesanSukses: PropTypes.string,
   dataBerubah: PropTypes.bool,
   usang: PropTypes.shape({ memuat: PropTypes.bool.isRequired, galat: PropTypes.string.isRequired }),
+  ditinjau: PropTypes.bool,
   terkunci: PropTypes.bool,
   mengirim: PropTypes.bool,
   adaPerubahan: PropTypes.bool,

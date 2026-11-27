@@ -4,7 +4,8 @@
  *
  * - `muatModulUji` membundel modul sumber (JSX) dengan `esbuild` milik Vite. MUI, ikon, dan elemen tema diganti
  *   komponen kosong bernama sama; `react-router-dom`, `react-redux`, dan hook data TanStack dibaca dari
- *   `globalThis.__uji` yang diatur tiap uji. Modul lain, termasuk penyimpan kunci, berjalan sungguhan.
+ *   `globalThis.__uji` yang diatur tiap uji (`useIsMutating` bernilai 0 bila tidak diatur). Modul lain, termasuk
+ *   penyimpan kunci, berjalan sungguhan.
  * - `renderDangkal` menjalankan SATU komponen dengan hook tiruan: anak tidak dijalankan, tetapi prop yang
  *   diterimanya dapat dibaca dan dipanggil, sehingga sambungan antarkomponen teruji lewat perilaku.
  */
@@ -86,7 +87,7 @@ module.exports = {
   useQueryClient: () => u().queryClient,
   useQuery: (opsi) => u().useQuery(opsi),
   useMutation: (opsi) => u().useMutation(opsi),
-  useIsMutating: () => 0,
+  useIsMutating: (saringan) => u().useIsMutating?.(saringan) ?? 0,
 };
 `;
 };

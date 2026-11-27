@@ -38,6 +38,7 @@ before(async () => {
       form: 'src/apps/super-admin/versi-aplikasi/FormVersiPlatform.jsx',
       dialog: 'src/apps/super-admin/versi-aplikasi/DialogNaikkanMinimum.jsx',
       ringkasan: 'src/apps/super-admin/versi-aplikasi/RingkasanTersimpan.jsx',
+      peringatan: 'src/apps/super-admin/versi-aplikasi/PeringatanPerubahanServer.jsx',
       halaman: 'src/views/apps/super-admin/versi-aplikasi/VersiAplikasi.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
     },
@@ -70,6 +71,8 @@ function pasangKartu(platform, awal) {
     form: () => cariNama(render(), 'FormVersiPlatform').props,
     dialog: () => cariNama(render(), 'DialogNaikkanMinimum')?.props ?? null,
     panel: () => cariNama(render(), 'PanelHasilTidakPasti').props,
+    tinjau: () => cariNama(render(), 'PeringatanPerubahanServer')?.props ?? null,
+    ringkasan: () => cariNama(render(), 'RingkasanTersimpan').props.tersimpan,
     isi: (bidang) => {
       for (const [nama, nilai] of Object.entries(bidang)) kartu.form().onUbah(nama, nilai);
     },
@@ -269,7 +272,11 @@ describe('konfirmasi kenaikan minimum', () => {
     qc.setQueryData(KUNCI, { android: android({ kode_build_minimum: 1 }), ios: ios() });
     assert.equal(k.dialog(), null);
     assert.equal(k.keadaan.kiriman.length, 0);
-    assert.equal(k.form().dataBerubah, true);
+    k.simpan();
+    assert.equal(k.dialog(), null);
+    k.tinjau().onPertahankan();
+    assert.equal(k.dialog(), null);
+    assert.equal(k.keadaan.kiriman.length, 0);
     k.simpan();
     assert.equal(k.dialog().minimumLama, 1);
   });
@@ -356,6 +363,10 @@ describe('sesudah jawaban server', () => {
     lepas();
     assert.equal(k.panel().entri, null);
     assert.equal(k.form().isian.pesan, 'Halo');
+    assert.equal(k.form().isian.kode_build_terbaru, '300');
+    assert.ok(k.tinjau());
+    k.tinjau().onPertahankan();
+    assert.equal(k.form().isian.pesan, 'Halo');
     assert.equal(k.form().isian.kode_build_terbaru, '305');
     const catatan = cariNama(k.render(), 'CatatanSesudahMuatUlang');
     assert.match(teksPohon(catatan.props.children), /belum sama dengan data server: Pesan Pembaruan/);
@@ -430,6 +441,18 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
     await jeda();
 
     assert.equal(k.form().galatSimpan, PESAN_VERSI_BERUBAH);
+    assert.equal(k.form().usang, null);
+    assert.equal(k.form().tersimpan.kode_build_minimum, 100);
+    assert.equal(k.ringkasan().kode_build_minimum, 1);
+    assert.deepEqual(
+      [k.form().isian.kode_build_terbaru, k.form().isian.kode_build_minimum, k.form().isian.pesan],
+      ['300', '300', 'Draf'],
+    );
+    k.simpan();
+    assert.equal(k.keadaan.kiriman.length, 1);
+    k.tinjau().onPertahankan();
+    assert.equal(k.tinjau(), null);
+    assert.equal(k.form().galatSimpan, '');
     assert.equal(k.form().tersimpan.kode_build_minimum, 1);
     assert.deepEqual(
       [k.form().isian.kode_build_terbaru, k.form().isian.kode_build_minimum, k.form().isian.pesan],
@@ -467,7 +490,7 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
     return alat;
   };
 
-  it('hanya diubah_pada yang berganti: pijakan ikut berganti sehingga simpan berikutnya diterima', async () => {
+  it('hanya diubah_pada yang berganti: sesudah dipertahankan, simpan berikutnya memakai penanda baru', async () => {
     const { server, k, lepas } = denganServer();
     k.isi({ pesan: 'Draf' });
     k.simpan();
@@ -475,6 +498,7 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
     server.ubahOlehAdminLain('android', { diubah_oleh: 7 });
     assert.equal((await jalankan(k)).response.status, 409);
     await jeda();
+    k.tinjau().onPertahankan();
     k.simpan();
     assert.equal(await jalankan(k), null);
     lepas();
@@ -504,6 +528,7 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
     await k.form().onMuatUlang();
     assert.equal(k.form().usang, null);
     assert.equal(k.form().galatSimpan, PESAN_VERSI_BERUBAH);
+    k.tinjau().onPertahankan();
     assert.deepEqual([k.form().isian.pesan, k.form().isian.kode_build_terbaru], ['Draf', '350']);
     assert.equal(k.keadaan.kiriman.length, 1);
     k.simpan();
@@ -517,6 +542,7 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
     assert.ok(k.form().usang);
     qc.setQueryData(KUNCI, server.data());
     assert.equal(k.form().usang, null);
+    k.tinjau().onPertahankan();
     k.simpan();
     lepas();
     assert.equal(k.keadaan.kiriman.length, 2);
@@ -547,6 +573,9 @@ describe('penanda sesudah hasil tidak pasti', () => {
       await k.panel().onMuatUlang();
       assert.equal(k.panel().entri, null);
       const penandaBaru = server.data().android.diubah_pada;
+      // Kiriman yang ternyata masuk tidak perlu ditinjau; yang lain menunggu pilihan.
+      assert.equal(Boolean(k.tinjau()), server.data().android.pesan !== 'Pertama');
+      k.tinjau()?.onPertahankan();
       k.isi({ pesan: 'Kedua' });
       k.simpan();
       assert.equal(await jalankan(k), null);
@@ -557,6 +586,204 @@ describe('penanda sesudah hasil tidak pasti', () => {
       assert.equal(server.data().android.pesan, 'Kedua');
     });
   }
+});
+
+describe('data server berganti selagi ada isian yang belum disimpan', () => {
+  const penandaPut = (server, platform) => server.catatan
+    .filter(([metode, jalur]) => metode === 'put' && jalur.endsWith(`/${platform}`))
+    .map(([, , badan]) => badan.diubah_pada_diharapkan);
+
+  it('simpan platform sebelah: kartu lain tidak memajukan penanda dan tidak dapat menimpa diam-diam', async () => {
+    const { server, k: a, lepas } = denganServer();
+    const b = pasangKartu('ios', ios());
+    a.isi({ pesan: 'Rilis Android' });
+    b.isi({ versi_terbaru: '3.1.0', kode_build_terbaru: '60', pesan: 'Rilis iOS' });
+    const hotfix = server.ubahOlehAdminLain('ios', {
+      versi_terbaru: '3.2.0', kode_build_terbaru: 70, kode_build_minimum: 25, pesan: 'Hotfix',
+    });
+    a.simpan();
+    assert.equal(await jalankan(a), null);
+    await jeda();
+
+    assert.deepEqual(b.form().tersimpan, ios());
+    assert.deepEqual(b.ringkasan(), hotfix);
+    assert.equal(b.form().isian.pesan, 'Rilis iOS');
+    assert.equal(b.form().isian.kode_build_minimum, '10');
+    assert.ok(b.tinjau());
+    b.simpan();
+    lepas();
+    assert.equal(b.keadaan.kiriman.length, 0);
+    assert.deepEqual(penandaPut(server, 'ios'), []);
+    assert.deepEqual(server.data().ios, hotfix);
+  });
+
+  it('muat ulang latar saat minimum server naik: minimum tidak turun tanpa pilihan eksplisit', async () => {
+    const { server, k, lepas } = denganServer();
+    k.isi({ kode_build_minimum: '200' });
+    server.ubahOlehAdminLain('android', { kode_build_minimum: 250 });
+    await qc.refetchQueries({ queryKey: KUNCI });
+
+    assert.deepEqual(k.form().tersimpan, android());
+    assert.equal(k.ringkasan().kode_build_minimum, 250);
+    assert.ok(k.tinjau());
+    k.simpan();
+    lepas();
+    assert.equal(k.keadaan.kiriman.length, 0);
+    assert.equal(k.dialog(), null);
+    assert.equal(server.data().android.kode_build_minimum, 250);
+  });
+  it('tidak ada isian yang diubah: formulir mengikuti data server baru', () => {
+    const k = pasangKartu('android', android());
+    const baru = android({ kode_build_minimum: 250, diubah_pada: '2026-11-28T06:00:01.000Z' });
+    qc.setQueryData(KUNCI, { android: baru, ios: ios() });
+    assert.equal(k.tinjau(), null);
+    assert.deepEqual(k.form().tersimpan, baru);
+    assert.equal(k.form().isian.kode_build_minimum, '250');
+    assert.equal(k.form().adaPerubahan, false);
+    assert.equal(k.form().dataBerubah, true);
+  });
+
+  /** Isian "Draf" dan minimum 200 selagi admin lain menaikkan minimum menjadi 250. */
+  const bertinjau = async () => {
+    const alat = denganServer();
+    alat.k.isi({ kode_build_minimum: '200', pesan: 'Draf' });
+    alat.server.ubahOlehAdminLain('android', { kode_build_terbaru: 350, kode_build_minimum: 250 });
+    await qc.refetchQueries({ queryKey: KUNCI });
+    return alat;
+  };
+
+  it('peringatan memuat tiap bidang berbeda, nilai yang akan tertimpa, dan penurunan minimum', async () => {
+    const { k, lepas } = await bertinjau();
+    lepas();
+    const { tinjauan } = k.tinjau();
+    assert.deepEqual(tinjauan.perbedaan, [
+      { bidang: 'kode_build_terbaru', lama: '300', server: '350', isian: '300', diubah: false },
+      { bidang: 'kode_build_minimum', lama: '100', server: '250', isian: '200', diubah: true },
+      { bidang: 'pesan', lama: 'Kosong', server: 'Kosong', isian: 'Draf', diubah: true },
+    ]);
+    assert.deepEqual(tinjauan.tertimpa, [
+      { bidang: 'kode_build_minimum', server: '250', isian: '200' },
+      { bidang: 'pesan', server: 'Kosong', isian: 'Draf' },
+    ]);
+    assert.deepEqual(tinjauan.minimumTurun, { dari: 250, ke: 200 });
+    assert.equal(k.form().ditinjau, true);
+    k.isi({ pesan: 'diabaikan selama ditinjau' });
+    assert.equal(k.form().isian.pesan, 'Draf');
+  });
+
+  it('Pakai Data Server membuang isian tanpa mengirim apa pun', async () => {
+    const { server, k, lepas } = await bertinjau();
+    k.tinjau().onPakaiServer();
+    lepas();
+    assert.equal(k.tinjau(), null);
+    assert.deepEqual(k.form().tersimpan, server.data().android);
+    assert.deepEqual([k.form().isian.kode_build_minimum, k.form().isian.pesan], ['250', '']);
+    assert.equal(k.form().adaPerubahan, false);
+    assert.equal(k.keadaan.kiriman.length, 0);
+  });
+
+  it('Pertahankan Isian Saya memindahkan pijakan; PUT baru terkirim sesudah Simpan ditekan', async () => {
+    const { server, k, lepas } = await bertinjau();
+    const penanda = server.data().android.diubah_pada;
+    k.tinjau().onPertahankan();
+    assert.equal(k.keadaan.kiriman.length, 0);
+    assert.equal(k.dialog(), null);
+    assert.deepEqual(k.form().tersimpan, server.data().android);
+    assert.deepEqual(
+      [k.form().isian.kode_build_terbaru, k.form().isian.kode_build_minimum, k.form().isian.pesan],
+      ['350', '200', 'Draf'],
+    );
+    k.simpan();
+    // 200 di bawah pijakan baru 250 adalah penurunan: tanpa dialog.
+    assert.equal(k.dialog(), null);
+    assert.equal(await jalankan(k), null);
+    lepas();
+    assert.deepEqual(penandaPut(server, 'android'), [penanda]);
+    assert.equal(server.data().android.kode_build_minimum, 200);
+  });
+
+  it('dialog kenaikan dan validasi dihitung terhadap pijakan baru', () => {
+    const k = pasangKartu('android', android());
+    k.isi({ kode_build_minimum: '200' });
+    qc.setQueryData(KUNCI, {
+      android: android({ kode_build_minimum: 50, kode_build_terbaru: 150, diubah_pada: '2026-11-28T06:00:01.000Z' }),
+      ios: ios(),
+    });
+    k.tinjau().onPertahankan();
+    k.simpan();
+    assert.equal(k.dialog(), null);
+    assert.match(k.form().galat.kode_build_minimum, /150/);
+    k.isi({ kode_build_minimum: '150' });
+    k.simpan();
+    assert.deepEqual([k.dialog().minimumLama, k.dialog().minimumBaru], [50, 150]);
+    assert.equal(k.keadaan.kiriman.length, 0);
+  });
+
+  it('server berganti lagi saat peringatan terbuka: peringatan mengikuti, pilihan berlaku pada nilai yang tampil', async () => {
+    for (const pilihan of ['onPakaiServer', 'onPertahankan']) {
+      const { server, k, lepas } = await bertinjau();
+      server.ubahOlehAdminLain('android', { kode_build_minimum: 260 });
+      await qc.refetchQueries({ queryKey: KUNCI });
+      const peringatan = k.tinjau();
+      assert.equal(peringatan.tinjauan.minimumTurun.dari, 260);
+      assert.equal(k.form().tersimpan.kode_build_minimum, 100);
+      const tampil = server.data().android;
+
+      // Data berganti sekali lagi sebelum layar diperbarui: yang ditekan adalah nilai yang masih tampil.
+      server.ubahOlehAdminLain('android', { kode_build_minimum: 270 });
+      await qc.refetchQueries({ queryKey: KUNCI });
+      peringatan[pilihan]();
+      if (pilihan === 'onPakaiServer') {
+        // Tidak ada lagi isian yang diubah, jadi formulir langsung mengikuti yang terbaru.
+        assert.equal(k.tinjau(), null);
+        assert.equal(k.form().isian.kode_build_minimum, '270');
+      } else {
+        assert.deepEqual(k.form().tersimpan, tampil);
+        assert.equal(k.tinjau().tinjauan.minimumTurun.dari, 270);
+      }
+      assert.equal(k.keadaan.kiriman.length, 0);
+      lepas();
+      qc.setQueryData(KUNCI, { android: android(), ios: ios() });
+    }
+  });
+
+  it('hasil tidak pasti yang ternyata masuk: tidak ada yang ditinjau dan formulir mengikuti server', async () => {
+    const { server, k, lepas } = denganServer();
+    server.jawabanPutHilang = true;
+    k.isi({ pesan: 'Masuk', kode_build_terbaru: '310' });
+    k.simpan();
+    await jalankan(k);
+    assert.ok(k.panel().entri);
+    await k.panel().onMuatUlang();
+    lepas();
+    assert.equal(k.tinjau(), null);
+    assert.deepEqual(k.form().tersimpan, server.data().android);
+    assert.equal(k.form().adaPerubahan, false);
+  });
+
+  it('data berganti saat dialog terbuka: dialog tertutup dan penanda lama dipertahankan', () => {
+    const k = pasangKartu('android', android());
+    k.isi({ kode_build_minimum: '300' });
+    k.simpan();
+    const { onKonfirmasi } = k.dialog();
+    qc.setQueryData(KUNCI, { android: android({ diubah_pada: '2026-11-28T06:00:01.000Z' }), ios: ios() });
+    assert.equal(k.dialog(), null);
+    assert.equal(k.form().tersimpan.diubah_pada, android().diubah_pada);
+    // Penangan lama yang masih tertahan hanya mungkin membawa penanda lama, yang ditolak server.
+    onKonfirmasi();
+    assert.ok(k.keadaan.kiriman.every((isi) => isi.dasar.diubah_pada === android().diubah_pada));
+  });
+
+  it('pilihan dimatikan dan diabaikan selagi simpan berjalan', () => {
+    const k = pasangKartu('android', android());
+    k.isi({ pesan: 'Draf' });
+    qc.setQueryData(KUNCI, { android: android({ diubah_pada: '2026-11-28T06:00:01.000Z' }), ios: ios() });
+    globalThis.__uji.useIsMutating = () => 1;
+    const peringatan = k.tinjau();
+    assert.equal(peringatan.dinonaktifkan, true);
+    peringatan.onPakaiServer();
+    assert.equal(k.form().isian.pesan, 'Draf');
+  });
 });
 
 describe('halaman', () => {
@@ -686,6 +913,16 @@ describe('formulir satu platform', () => {
     assert.equal(muat(pohonUsang(null)), undefined);
   });
 
+  it('data sedang ditinjau: isian dan tombol simpan mati dengan penjelasan', () => {
+    const pohon = pohonForm(android(), { ditinjau: true });
+    for (const nama of ['versi_terbaru', 'kode_build_terbaru', 'kode_build_minimum', 'url_unduh', 'pesan']) {
+      assert.equal(bidang(pohon, nama).disabled, true, nama);
+    }
+    assert.equal(cariNama(pohon, 'SubmitButton'), null);
+    assert.equal(cariSemua(pohon, (el, n) => n === 'Button' && el.props.type === 'submit')[0].props.disabled, true);
+    assert.match(teksPohon(pohon), /Simpan ditahan/);
+  });
+
   it('pesan sukses dan galat tidak hilang sendiri', () => {
     const pohon = pohonForm(android(), { pesanSukses: 'ok', galatSimpan: 'gagal' });
     const pemberitahuan = cariSemua(pohon, (_e, n) => n === 'AlertOtomatis');
@@ -708,6 +945,35 @@ describe('dialog dan ringkasan', () => {
     assert.doesNotMatch(teks, /Anda/);
     pohon.props.onClose();
     assert.equal(batal, 1);
+  });
+
+  it('peringatan perubahan server menyebut tiga nilai, yang tertimpa, penurunan minimum, dan dua pilihan', () => {
+    const ditekan = [];
+    const pasang = (tinjauan) => renderDangkal(m.peringatan.default, {
+      platform: 'android', tinjauan,
+      onPakaiServer: () => ditekan.push('server'), onPertahankan: () => ditekan.push('isian'),
+    }).render();
+    const pohon = pasang({
+      perbedaan: [{ bidang: 'kode_build_minimum', lama: '100', server: '250', isian: '200', diubah: true }],
+      tertimpa: [{ bidang: 'kode_build_minimum', server: '250', isian: '200' }],
+      minimumTurun: { dari: 250, ke: 200 },
+    });
+    const teks = teksPohon(pohon);
+    for (const pola of [/Pijakan lama: 100/, /Server sekarang: 250/, /Isian: 200/, /tertimpa/,
+      /Kode Build Minimum: nilai server 250 diganti 200/, /dari 250 menjadi 200/]) {
+      assert.match(teks, pola);
+    }
+    assert.doesNotMatch(teks, /Anda/);
+    const tombol = cariSemua(pohon, (_el, n) => n === 'Button');
+    assert.deepEqual(tombol.map((t) => [teksPohon(t), t.props.type]), [
+      ['Pakai Data Server', 'button'], ['Pertahankan Isian Saya', 'button'],
+    ]);
+    tombol.forEach((t) => t.props.onClick());
+    assert.deepEqual(ditekan, ['server', 'isian']);
+
+    const aman = teksPohon(pasang({ perbedaan: [], tertimpa: [], minimumTurun: null }));
+    assert.match(aman, /tidak ada nilai server yang tertimpa/);
+    assert.doesNotMatch(aman, /akan turun/);
   });
 
   const teksRingkasan = (tersimpan) => teksPohon(renderDangkal(m.ringkasan.default, { tersimpan, userId: 7 }).render());
