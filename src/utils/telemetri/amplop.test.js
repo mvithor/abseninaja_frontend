@@ -214,6 +214,18 @@ describe('muatan keluar', () => {
     assert.equal(kejadian().length, sebelum + 1);
   });
 
+  it('500 beruntun dari endpoint berbeda terkirim semua; pengulangan endpoint yang sama hanya sekali', async () => {
+    const sebelum = kejadian().length;
+    for (const jalur of ['siswa', 'guru', 'guru', 'guru', 'kelas']) {
+      await klienHttp.get(`/api/v1/admin-sekolah/${jalur}`).catch(() => {});
+      await Sentry.flush(2000);
+    }
+    assert.deepEqual(
+      kejadian().slice(sebelum).map((e) => e.exception.values[0].value),
+      ['siswa', 'guru', 'kelas'].map((jalur) => `GET /api/v1/admin-sekolah/${jalur} menjawab 500`),
+    );
+  });
+
   it('klien HTTP tidak mendapat header sentry-trace atau baggage', async () => {
     const galat = await klienHttp.get('/api/v1/konteks').catch((e) => e);
     const kunci = Object.keys(galat.config.headers.toJSON()).map((k) => k.toLowerCase());

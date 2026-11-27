@@ -2,7 +2,7 @@
 // dan bila terisi SDK dimuat terpisah sementara galat ditahan di antrean kecil.
 
 import { adalahGalatDiharapkan, adalahGalatMuatPotongan } from './galat.js';
-import { saringBreadcrumb } from './saring.js';
+import { saringBreadcrumb, saringJalurApi } from './saring.js';
 
 const ANTREAN_MAKS = 30;
 
@@ -30,13 +30,12 @@ const aman = (ambil) => {
 const sebagaiLaporanApi = (galat) => {
   const status = galat?.response?.status;
   if (typeof status !== 'number') return null;
-  const laporan = new Error('Galat API');
+  const api = { metode: galat.config?.method, jalur: galat.config?.url, status, kode: galat.response.data?.kode };
+  // Pesan harus berbeda per endpoint: integrasi dedupe membandingkan event SEBELUM penyaring menyusunnya.
+  const laporan = new Error(`${api.metode} ${saringJalurApi(api.jalur)} ${status}`);
   laporan.name = 'GalatApi';
   laporan.stack = '';
-  return {
-    galat: laporan,
-    api: { metode: galat.config?.method, jalur: galat.config?.url, status, kode: galat.response.data?.kode },
-  };
+  return { galat: laporan, api };
 };
 
 export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
