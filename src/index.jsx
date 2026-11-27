@@ -14,6 +14,7 @@ import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import PelacakRute from './utils/telemetri/PelacakRute';
+import ErrorBoundary from './ErrorBoundary';
 
 // Akun dummy Waka Kurikulum & Guru selama backend Perangkat Ajar belum ada.
 // import.meta.env.DEV bernilai false saat build, jadi mock ikut terbuang dari bundel produksi.
@@ -33,6 +34,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 const queryClient = new QueryClient();
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
+  <ErrorBoundary>
   <Provider store={store}>
      <PersistGate loading={null} persistor={persistor}>
     <Suspense fallback={<Spinner />}>
@@ -50,4 +52,5 @@ root.render(
     </Suspense>
     </PersistGate>
   </Provider>
+  </ErrorBoundary>
 );
