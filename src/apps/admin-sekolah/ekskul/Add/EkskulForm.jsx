@@ -27,6 +27,7 @@ import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
 import { kirimUnggah } from "src/utils/unggah";
 import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
+import { validasiLogoTambahEkskul } from "src/apps/admin-sekolah/ekskul/pembinaEkskul";
 import { ACCEPT_FOTO_PRESTASI, bisaPratinjauGambarLokal } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
 
 const TambahEkskulForm = ({ setSuccess, setError }) => {
@@ -126,7 +127,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
       return;
     }
     setError("");
-    setGalatUnggah(null);
+    setGalatUnggah((prev) => (prev?.hasilTidakPasti ? prev : null));
     setFormState((prev) => ({
       ...prev,
       logo_file: file,
@@ -135,12 +136,10 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
 
   const kirimFormulir = () => {
     if (tombolSimpanTerkunci) return;
-    if (formState.logo_file) {
-      const hasil = validasiBerkasLogoEkskul(formState.logo_file);
-      if (!hasil.valid) {
-        setError(hasil.pesan);
-        return;
-      }
+    const hasilLogo = validasiLogoTambahEkskul(formState.logo_file);
+    if (!hasilLogo.valid) {
+      setError(hasilLogo.pesan);
+      return;
     }
     setError("");
     setGalatUnggah(null);
@@ -255,7 +254,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
         <CustomFormLabel htmlFor="logo_file" sx={{ mt: 1.85 }}>
-            Logo
+            Logo *
         </CustomFormLabel>
         <Box
             display="flex"
@@ -297,7 +296,11 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             onChange={handleFileChange}
             disabled={isianTerkunci}
             fullWidth
+            required
             />
+            <Typography variant="caption" sx={{ mt: 0.5 }}>
+              Wajib diisi. Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
+            </Typography>
         </Box>
         </Grid>
       </Grid>
