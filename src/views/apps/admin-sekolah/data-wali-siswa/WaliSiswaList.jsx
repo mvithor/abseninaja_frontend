@@ -28,6 +28,12 @@ import {
 } from "src/components/hapus/permintaanHapus";
 import { sasaranHapusWali } from "src/components/hapus/sasaranHapus";
 import WaliSiswaTable from "src/apps/admin-sekolah/data-wali-siswa/List/WaliSiswaTable";
+import useStatusWhatsapp from "src/apps/admin-sekolah/whatsApp/useStatusWhatsapp";
+import {
+  QUERY_KEY_WHATSAPP_STATUS,
+  adalahGalatWhatsappNonaktif,
+  bacaPesanGalatWhatsapp,
+} from "src/apps/admin-sekolah/whatsApp/statusWhatsapp";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
@@ -108,6 +114,7 @@ const WaliSiswaList = () => {
   const [kelasOptions, setKelasOptions] = useState([]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { fiturAktif: whatsappAktif } = useStatusWhatsapp();
 
   useEffect(() => {
     const load = async () => {
@@ -196,9 +203,12 @@ const WaliSiswaList = () => {
       setTimeout(() => setSuccess(""), 3000);
     },
     onError: (err) => {
-      const msg = err?.response?.data?.msg || "Gagal mengirim ulang info akun";
+      const msg = bacaPesanGalatWhatsapp(err, "Gagal mengirim ulang info akun");
       setError(msg);
-      setTimeout(() => setError(""), 3000);
+      if (adalahGalatWhatsappNonaktif(err)) {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEY_WHATSAPP_STATUS });
+      }
+      setTimeout(() => setError(""), 4000);
     },
     onSettled: (_d, _e, id) => {
       setResendLoadingIds((prev) => {
@@ -311,6 +321,7 @@ const WaliSiswaList = () => {
           handleEdit={handleEdit}
           handleDelete={handleOpenConfirmDialog}
           handleResend={handleResend}
+          tampilkanResend={whatsappAktif === true}
           resendLoadingIds={resendLoadingIds}
           resendSentIds={resendSentIds}
           isLoading={isLoading}

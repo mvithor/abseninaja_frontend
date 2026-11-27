@@ -16,6 +16,7 @@ const WaliSiswaTable = ({
   handleEdit,
   handleDelete,
   handleResend,
+  tampilkanResend = true,
   resendLoadingIds = new Set(),
   resendSentIds = new Set(),
   isLoading,
@@ -85,19 +86,23 @@ const WaliSiswaTable = ({
                     <TableCell align="center"><Typography sx={{ fontSize:'1rem' }}>{row.status_akun || '-'}</Typography></TableCell>
                     <TableCell>
                       <Box sx={{ display:'flex', justifyContent:'center', alignItems:'center', gap:0.5 }}>
-                        <Tooltip title="Resend Info Akun" placement="bottom">
-                          <span>
-                            <IconButton onClick={() => handleResend?.(row.id)} disabled={isResending}>
-                              {isResending ? <CircularProgress size={18} /> : <IconRefresh width={18} />}
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                        {isSent && (
-                          <Tooltip title="Terkirim" placement="bottom">
-                            <Box sx={{ color:'success.main', display:'flex', alignItems:'center' }}>
-                              <IconCheck width={18} />
-                            </Box>
-                          </Tooltip>
+                        {tampilkanResend && (
+                          <>
+                            <Tooltip title="Resend Info Akun" placement="bottom">
+                              <span>
+                                <IconButton onClick={() => handleResend?.(row.id)} disabled={isResending}>
+                                  {isResending ? <CircularProgress size={18} /> : <IconRefresh width={18} />}
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                            {isSent && (
+                              <Tooltip title="Terkirim" placement="bottom">
+                                <Box sx={{ color:'success.main', display:'flex', alignItems:'center' }}>
+                                  <IconCheck width={18} />
+                                </Box>
+                              </Tooltip>
+                            )}
+                          </>
                         )}
                         <Tooltip title="Edit" placement="bottom">
                           <IconButton onClick={() => handleEdit(row.id)}><IconEdit width={18} /></IconButton>
@@ -144,6 +149,7 @@ WaliSiswaTable.propTypes = {
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
   handleResend: PropTypes.func,
+  tampilkanResend: PropTypes.bool,
   resendLoadingIds: PropTypes.object,
   resendSentIds: PropTypes.object,
   isLoading: PropTypes.bool.isRequired,

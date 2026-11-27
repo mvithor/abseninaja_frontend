@@ -36,9 +36,8 @@ import {
   ACCEPT_SERTIFIKAT_PRESTASI,
   bangunFormDataPrestasiMadrasah,
   bisaPratinjauGambarLokal,
-  validasiBerkasFotoPrestasi,
+  evaluasiPemilihanBerkasPrestasi,
   validasiBerkasPrestasiGabungan,
-  validasiBerkasSertifikatPrestasi,
 } from "../../prestasi-siswa/prestasiHelper";
 
 const enumKategoriSifat = [
@@ -177,69 +176,47 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
 
   const handleBuktiSertifikatChange = (event) => {
     if (isianTerkunci) return;
-    const file = event.target.files[0];
-
-    if (!file) {
-      setFormState((prev) => ({ ...prev, buktiSertifikatFile: null }));
-      return;
-    }
-
-    const hasilTunggal = validasiBerkasSertifikatPrestasi(file);
-    if (!hasilTunggal.valid) {
-      setError(hasilTunggal.pesan);
-      setFormState((prev) => ({ ...prev, buktiSertifikatFile: null }));
-      setTimeout(() => setError(""), 3000);
-      return;
-    }
-
-    const hasilGabungan = validasiBerkasPrestasiGabungan({
-      buktiSertifikat: file,
-      fotoKegiatan: formState.fotoKegiatanFile,
+    const file = event.target.files[0] || null;
+    const hasil = evaluasiPemilihanBerkasPrestasi({
+      fieldName: "bukti_sertifikat",
+      file,
+      buktiSertifikatSaatIni: formState.buktiSertifikatFile,
+      fotoKegiatanSaatIni: formState.fotoKegiatanFile,
     });
-    if (!hasilGabungan.valid) {
-      setError(hasilGabungan.pesan);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
       setFormState((prev) => ({ ...prev, buktiSertifikatFile: null }));
-      setTimeout(() => setError(""), 3000);
       return;
     }
 
+    setError("");
+    setGalatUnggah((prev) => (prev?.hasilTidakPasti ? prev : null));
     setFormState((prev) => ({
       ...prev,
-      buktiSertifikatFile: file,
+      buktiSertifikatFile: hasil.file,
     }));
   };
 
   const handleFotoKegiatanChange = (event) => {
     if (isianTerkunci) return;
-    const file = event.target.files[0];
-
-    if (!file) {
-      setFormState((prev) => ({ ...prev, fotoKegiatanFile: null }));
-      return;
-    }
-
-    const hasilTunggal = validasiBerkasFotoPrestasi(file);
-    if (!hasilTunggal.valid) {
-      setError(hasilTunggal.pesan);
-      setFormState((prev) => ({ ...prev, fotoKegiatanFile: null }));
-      setTimeout(() => setError(""), 3000);
-      return;
-    }
-
-    const hasilGabungan = validasiBerkasPrestasiGabungan({
-      buktiSertifikat: formState.buktiSertifikatFile,
-      fotoKegiatan: file,
+    const file = event.target.files[0] || null;
+    const hasil = evaluasiPemilihanBerkasPrestasi({
+      fieldName: "foto_kegiatan",
+      file,
+      buktiSertifikatSaatIni: formState.buktiSertifikatFile,
+      fotoKegiatanSaatIni: formState.fotoKegiatanFile,
     });
-    if (!hasilGabungan.valid) {
-      setError(hasilGabungan.pesan);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
       setFormState((prev) => ({ ...prev, fotoKegiatanFile: null }));
-      setTimeout(() => setError(""), 3000);
       return;
     }
 
+    setError("");
+    setGalatUnggah((prev) => (prev?.hasilTidakPasti ? prev : null));
     setFormState((prev) => ({
       ...prev,
-      fotoKegiatanFile: file,
+      fotoKegiatanFile: hasil.file,
     }));
   };
 

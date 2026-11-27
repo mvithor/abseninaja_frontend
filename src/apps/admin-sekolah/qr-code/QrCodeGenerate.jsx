@@ -16,6 +16,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { teksBarisKartu } from './kartuPelajar';
 
 const QrCodeGenerate = ({
   siswa,
@@ -112,15 +113,15 @@ const QrCodeGenerate = ({
                       <Typography>{page * rowsPerPage + index + 1}</Typography>
                     </TableCell>
                     <TableCell align="center">
-                      <Typography sx={{ fontSize: '1rem' }}>{item.User.name}</Typography>
+                      <Typography sx={{ fontSize: '1rem' }}>{teksBarisKartu(item).nama}</Typography>
                     </TableCell>
                     <TableCell align="center">
                       <Typography sx={{ fontSize: '1rem' }}>
-                        {item.Kelas.nama_kelas || '-'}
+                        {teksBarisKartu(item).kelas}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">
-                      <Typography sx={{ fontSize: '1rem' }}>{item.nis || '-'}</Typography>
+                      <Typography sx={{ fontSize: '1rem' }}>{teksBarisKartu(item).nisn}</Typography>
                     </TableCell>
                     <TableCell align="center">
                       <Box

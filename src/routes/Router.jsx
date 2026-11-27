@@ -7,6 +7,7 @@ import Loadable from "src/layouts/full/shared/loadable/Loadable";
 import { PERAN_GURU_LAD } from "src/portals/registry";
 import { landingRoutes } from "../views/landing/routes";
 import { buatRuteAktivasi } from "./ruteAktivasi";
+import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -43,6 +44,7 @@ const AbsensiEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/abse
 const SiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaList')));
 const SiswaAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaAdd')));
 const SiswaEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaEdit')));
+const MuridTidakDiSekolahList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/MuridTidakDiSekolahList')));
 // Data Pegawai Guru
 const PegawaiGuruList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-guru/PegawaiGuruList')));
 const PegawaiGuruAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-guru/PegawaiGuruAdd')));
@@ -412,6 +414,7 @@ const Router = [
                     { path: 'absensi-siswa/edit/:id', element: <AbsensiEdit/> },
                     // Data Siswa
                     { path: 'siswa', element: <SiswaList/> },
+                    { path: 'siswa/nonaktif', element: <MuridTidakDiSekolahList/> },
                     { path: 'siswa/edit/:id', element: <SiswaEdit/> },
                     { path: 'siswa/tambah', element: <SiswaAdd/> },
                     // Data Pegawai Guru
@@ -452,13 +455,13 @@ const Router = [
                     // WhatsApp
                     { path: 'whatsapp', element: <WhatsAppList/> },
                     // Template WhatsApp
-                    { path: 'wa-template', element: <WaTemplateList/> },
-                    { path: 'wa-template/tambah-wa-template', element: <WaTemplateAdd/> },
-                    { path: 'wa-template/edit/:id', element: <WaTemplateEdit/> },
+                    { path: 'wa-template', element: <GerbangWhatsapp><WaTemplateList/></GerbangWhatsapp> },
+                    { path: 'wa-template/tambah-wa-template', element: <GerbangWhatsapp><WaTemplateAdd/></GerbangWhatsapp> },
+                    { path: 'wa-template/edit/:id', element: <GerbangWhatsapp><WaTemplateEdit/></GerbangWhatsapp> },
                     //Kategori Template
-                    { path: 'kategori-template', element: <KategoriTemplateList/> },
-                    { path: 'kategori-template/tambah-template', element: <KategoriTemplateAdd/> },
-                    { path: 'kategori-template/edit/:id', element: <KategoriTemplateEdit/> },
+                    { path: 'kategori-template', element: <GerbangWhatsapp><KategoriTemplateList/></GerbangWhatsapp> },
+                    { path: 'kategori-template/tambah-template', element: <GerbangWhatsapp><KategoriTemplateAdd/></GerbangWhatsapp> },
+                    { path: 'kategori-template/edit/:id', element: <GerbangWhatsapp><KategoriTemplateEdit/></GerbangWhatsapp> },
                     // Notifikasi Template Mobile
                     { path: 'notifikasi-template', element: <NotifikasiTemplateList/> },
                     { path: 'notifikasi-template/tambah', element: <NotifikasiTemplateAdd/> },

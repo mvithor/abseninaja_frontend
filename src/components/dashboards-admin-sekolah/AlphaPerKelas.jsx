@@ -1,5 +1,4 @@
-import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
-import { IconBrandWhatsapp } from '@tabler/icons-react';
+import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 
@@ -23,7 +22,6 @@ const AlphaPerKelas = () => {
 
   const top5 = alpha.slice(0, 5);
   const maxVal = top5.length > 0 ? Math.max(...top5.map((a) => a.jumlah_alpha), 1) : 1;
-  const topClass = top5[0];
 
   return (
     <Box
@@ -80,25 +78,6 @@ const AlphaPerKelas = () => {
               </Box>
             ))}
           </Box>
-
-          {topClass && (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<IconBrandWhatsapp size={13} />}
-              sx={{
-                mt: 1.5,
-                fontSize: '0.7rem',
-                textTransform: 'none',
-                borderRadius: '8px',
-                color: '#059669',
-                borderColor: '#059669',
-                '&:hover': { backgroundColor: '#D1FAE5', borderColor: '#059669' },
-              }}
-            >
-              Notif WA {topClass.nama_kelas} →
-            </Button>
-          )}
         </>
       )}
     </Box>

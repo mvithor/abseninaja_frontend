@@ -15,8 +15,11 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconUserOff, IconUserX } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { aksiStatusBarisMuridAktif } from '../statusMurid';
+
+const IKON_AKSI_STATUS = Object.freeze({ nonaktifkan: IconUserOff, keluarkan: IconUserX });
 
 const SiswaTable = ({
   siswa,
@@ -27,6 +30,7 @@ const SiswaTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
+  handleAksiStatus,
   isLoading,
   isError,
   errorMessage
@@ -102,12 +106,25 @@ const SiswaTable = ({
                   <TableCell>
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
                       <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit(dataSiswa.id)}>
+                        <IconButton onClick={() => handleEdit(dataSiswa.id)} aria-label={`Edit ${dataSiswa?.User?.name || 'murid'}`}>
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
+                      {typeof handleAksiStatus === 'function' && aksiStatusBarisMuridAktif(dataSiswa).map((aksi) => {
+                        const Ikon = IKON_AKSI_STATUS[aksi.ikon];
+                        return (
+                          <Tooltip key={aksi.tindakan} title={aksi.label} placement="bottom">
+                            <IconButton
+                              onClick={() => handleAksiStatus(dataSiswa, aksi.tindakan)}
+                              aria-label={aksi.ariaLabel}
+                            >
+                              <Ikon width={18} />
+                            </IconButton>
+                          </Tooltip>
+                        );
+                      })}
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(dataSiswa)}>
+                        <IconButton onClick={() => handleDelete(dataSiswa)} aria-label={`Hapus ${dataSiswa?.User?.name || 'murid'}`}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
@@ -148,6 +165,7 @@ SiswaTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
+  handleAksiStatus: PropTypes.func,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string

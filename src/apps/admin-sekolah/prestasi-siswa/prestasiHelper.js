@@ -90,6 +90,50 @@ export function validasiBerkasPrestasiGabungan({ buktiSertifikat = null, fotoKeg
 }
 
 /**
+ * Mengevaluasi pemilihan berkas pada form tambah/ubah prestasi (murid dan madrasah).
+ * Mengembalikan `{ valid, file, pesan, bersihkanGalat }` agar pesan galat lama
+ * langsung dibersihkan saat berkas yang sah dipilih atau input dikosongkan.
+ */
+export function evaluasiPemilihanBerkasPrestasi({
+  fieldName,
+  file = null,
+  buktiSertifikatSaatIni = null,
+  fotoKegiatanSaatIni = null,
+} = {}) {
+  if (!file) {
+    return { valid: true, file: null, pesan: '', bersihkanGalat: true };
+  }
+
+  const adalahSertifikat = fieldName === 'bukti_sertifikat';
+  const hasilTunggal = adalahSertifikat
+    ? validasiBerkasSertifikatPrestasi(file)
+    : validasiBerkasFotoPrestasi(file);
+  if (!hasilTunggal.valid) {
+    return {
+      valid: false,
+      file: null,
+      pesan: hasilTunggal.pesan || 'Berkas tidak valid.',
+      bersihkanGalat: false,
+    };
+  }
+
+  const hasilGabungan = validasiBerkasPrestasiGabungan({
+    buktiSertifikat: adalahSertifikat ? file : buktiSertifikatSaatIni,
+    fotoKegiatan: adalahSertifikat ? fotoKegiatanSaatIni : file,
+  });
+  if (!hasilGabungan.valid) {
+    return {
+      valid: false,
+      file: null,
+      pesan: hasilGabungan.pesan || 'Total ukuran berkas melebihi batas.',
+      bersihkanGalat: false,
+    };
+  }
+
+  return { valid: true, file, pesan: '', bersihkanGalat: true };
+}
+
+/**
  * Menentukan apakah berkas lokal aman ditampilkan sebagai pratinjau `<img>` di peramban.
  * HEIC/HEIF dikenali lewat MIME/ekstensi tetapi hanya menampilkan nama berkas.
  */
