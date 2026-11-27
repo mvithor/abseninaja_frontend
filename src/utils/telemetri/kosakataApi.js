@@ -17,7 +17,7 @@ export const KOSAKATA_API = new Set(`
   perizinan-siswa perlu-pengganti persona-penugasan pertemuan pin ping placement placements ppdb ppdb-berkas
   ppdb-komponen-tes ppdb-nilai-monitor ppdb-overview ppdb-panitia ppdb-participants ppdb-pendaftar ppdb-period
   ppdb-period-status ppdb-proctor ppdb-room ppdb-ruang-tes ppdb-sesi-jadwal ppdb-sesi-room ppdb-tahapan
-  ppdb-test-component ppdb-test-results ppdb-test-session ppdb-test-session-participants ppdb-test-session-rooms
+  ppdb-test-component ppdb-test-participants ppdb-test-results ppdb-test-session ppdb-test-session-participants ppdb-test-session-rooms
   ppdb-track ppdb-wave ppdb-wave-track ppdb-wave-track-requirement prefs prestasi-madrasah prestasi-siswa preview
   profil profile-siswa promote proyek pulang qr queue readiness-profile recommendations referensi regenerate rekap
   rekonsiliasi remedial reopen reschedule resend reset reversal revoke ringkasan riwayat riwayat-pkl saran seat sekolah
