@@ -5,6 +5,38 @@ import { mengandungSegmenTitik } from '../../../utils/endpointPublik.js';
 export const PESAN_SUKSES_APLIKASI = 'Akun sudah aktif. Silakan masuk lewat aplikasi Abseninaja.';
 export const PESAN_SUKSES_WEB = 'Akun sudah aktif. Silakan masuk lewat web Abseninaja.';
 export const PESAN_GALAT_TAUTAN_AKTIVASI = 'Link aktivasi tidak valid atau sudah kadaluarsa.';
+export const PANJANG_MIN_SANDI = 8;
+export const PANJANG_MAKS_BYTE_SANDI = 72;
+export const KETERANGAN_SANDI_BARU =
+  'Minimal 8 karakter (maksimal 72 byte), memuat huruf dan angka, tidak boleh satu karakter berulang.';
+
+const encoderUtf8 = new TextEncoder();
+
+/**
+ * Validasi sandi baru dengan urutan dan pesan yang sama dengan backend (`src/helpers/sandi.js`).
+ * Mengembalikan pesan galat atau `null` bila sah. Tanpa kata ganti "Anda".
+ */
+export const periksaSandiBaru = (sandi) => {
+  if (typeof sandi !== 'string') return 'Sandi baru wajib diisi.';
+  if (sandi.length < PANJANG_MIN_SANDI) return `Sandi baru minimal ${PANJANG_MIN_SANDI} karakter.`;
+  if (encoderUtf8.encode(sandi).length > PANJANG_MAKS_BYTE_SANDI) {
+    return `Sandi baru terlalu panjang (maksimal ${PANJANG_MAKS_BYTE_SANDI} byte).`;
+  }
+  if (!/\p{L}/u.test(sandi) || !/\d/.test(sandi)) {
+    return 'Sandi baru harus memuat huruf dan angka.';
+  }
+  if (new Set(sandi).size === 1) {
+    return 'Sandi baru tidak boleh satu karakter yang diulang.';
+  }
+  return null;
+};
+
+export const bacaPesanGalatAktivasi = (error) => {
+  const data = error?.response?.data;
+  const msg = typeof data?.msg === 'string' ? data.msg.trim() : '';
+  const message = typeof data?.message === 'string' ? data.message.trim() : '';
+  return msg || message || 'Terjadi kesalahan saat aktivasi akun.';
+};
 
 export const adalahTokenAktivasiValid = (token) => {
   if (typeof token !== 'string') return false;
@@ -52,4 +84,31 @@ export const tentukanTampilanAktivasi = ({
   // Pengambilan ulang yang gagal tidak boleh menimpa formulir yang sudah memuat data.
   if (isError && !adaData) return 'galat';
   return 'form';
+};
+
+/**
+ * Keputusan kirim form aktivasi (M9): sandi diperiksa dengan aturan backend dan konfirmasi harus sama
+ * sebelum `onKirim` dipanggil. Mengembalikan `{ terkirim, alasan? }`.
+ */
+export const prosesKirimAktivasi = ({
+  password,
+  confPassword,
+  userId,
+  token,
+  isPending = false,
+  onGalat,
+  onKirim,
+} = {}) => {
+  if (isPending) return { terkirim: false, alasan: 'terkunci' };
+  const galatSandi = periksaSandiBaru(password);
+  if (galatSandi) {
+    onGalat?.(galatSandi);
+    return { terkirim: false, alasan: 'sandi_tidak_valid' };
+  }
+  if (password !== confPassword) {
+    onGalat?.('Konfirmasi password tidak sama.');
+    return { terkirim: false, alasan: 'konfirmasi_berbeda' };
+  }
+  onKirim?.({ userId, password, token });
+  return { terkirim: true };
 };

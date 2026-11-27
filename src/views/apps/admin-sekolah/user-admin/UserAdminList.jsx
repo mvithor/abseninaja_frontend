@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box } from "@mui/material";
+import {
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Typography,
+} from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
+import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import AddButton from "src/components/button-group/AddButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
@@ -20,9 +29,24 @@ import {
 } from "src/components/hapus/permintaanHapus";
 import { sasaranHapusUserAdmin } from "src/components/hapus/sasaranHapus";
 import UserAdminTable from "src/apps/admin-sekolah/user-admin/List/UserAdminTable";
+import PanelHasilTidakPasti from "src/components/alerts/PanelHasilTidakPasti";
+import {
+  OPSI_MUTASI_STATUS_ADMIN,
+  bacaGalatStatusAdmin,
+  bacaHasilStatusAdmin,
+  buatPermintaanStatusAdmin,
+  keadaanKonfirmasiStatusAdmin,
+  kontenDialogStatusAdmin,
+  kunciSasaranAdmin,
+  punyaStatusAkun,
+} from "src/apps/admin-sekolah/user-admin/statusAdmin";
+import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from "src/utils/hasilTidakPasti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
+
+const LARIK_KOSONG = Object.freeze([]);
+const KUNCI_DAFTAR_ADMIN = Object.freeze([Object.freeze(['userAdmin'])]);
 
 const fetchUserAdmin = async () => {
     try {
@@ -42,13 +66,23 @@ const UserAdminList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    // Sasaran disimpan saat dialog menutup supaya judul dan isi tidak kosong selama memudar (C-L3).
+    const [dialogStatus, setDialogStatus] = useState({ terbuka: false, sasaran: null });
+    const [galatStatus, setGalatStatus] = useState(null);
+    const [peringatanStatus, setPeringatanStatus] = useState([]);
     const dialogHapus = useDialogHapus();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
-    const { data: userAdmin = [], isLoading, isError, error: queryError } = useQuery({
+    const { data: userAdmin = LARIK_KOSONG, isLoading, isError, error: queryError } = useQuery({
         queryKey: ['userAdmin'],
         queryFn: fetchUserAdmin
+    });
+
+    const tampilkanStatus = punyaStatusAkun(userAdmin);
+    const sasaranStatus = dialogStatus.sasaran;
+    const kunciStatus = useKunciHasilTidakPasti(kunciSasaranAdmin(sasaranStatus?.userId), {
+        daftarKunciKueri: KUNCI_DAFTAR_ADMIN,
     });
 
     const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
@@ -93,6 +127,45 @@ const UserAdminList = () => {
     
     
 
+    const statusMutation = useMutation({
+        ...OPSI_MUTASI_STATUS_ADMIN,
+        mutationFn: async (variabel) => {
+            const { url, body } = buatPermintaanStatusAdmin(variabel);
+            const response = await axiosInstance.post(url, body);
+            return response.data;
+        },
+        onSuccess: (data, variables) => {
+            catatHasilMutasiPadaKunci({ kunci: kunciSasaranAdmin(variables.userId), hasilTidakPasti: false });
+            queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
+            const hasil = bacaHasilStatusAdmin(data, variables.aksi);
+            setSuccess(hasil.pesan);
+            if (hasil.peringatan) {
+                setPeringatanStatus((prev) => [
+                    ...prev,
+                    {
+                        id: `${variables.userId}-${Date.now()}`,
+                        nama: variables.nama,
+                        teks: hasil.peringatan,
+                    },
+                ]);
+            }
+            setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+            setGalatStatus(null);
+        },
+        onError: (err, variables) => {
+            const galat = bacaGalatStatusAdmin(err, variables.aksi);
+            catatHasilMutasiPadaKunci({
+                kunci: kunciSasaranAdmin(variables.userId),
+                hasilTidakPasti: galat.hasilTidakPasti,
+                pesan: galat.pesan,
+            });
+            setGalatStatus(galat.hasilTidakPasti ? null : galat);
+            if (galat.perluMuatUlang) {
+                queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
+            }
+        },
+    });
+
     const handleSearchChange = (event) => {
         setSearchQuery(event.target.value);
     };
@@ -111,7 +184,7 @@ const UserAdminList = () => {
         navigate('/dashboard/admin-sekolah/user-admin/tambah')
     }
 
-    const handleEdit = (id) => {
+    const handleEdit = () => {
         navigate(`#`)
     }
 
@@ -136,6 +209,48 @@ const UserAdminList = () => {
         setPage(0);
     };
 
+    const handleBukaDialogStatus = (row, aksiBaris) => {
+        if (!row?.user_id || !aksiBaris?.aksi || statusMutation.isPending) return;
+        setGalatStatus(null);
+        setDialogStatus({
+            terbuka: true,
+            sasaran: {
+                userId: row.user_id,
+                nama: row.name || '',
+                aksi: aksiBaris.aksi,
+                ulang: Boolean(aksiBaris.ulang),
+            },
+        });
+    };
+
+    const keadaanKonfirmasi = keadaanKonfirmasiStatusAdmin({
+        memproses: statusMutation.isPending,
+        sedangMuatUlang: kunciStatus.sedangMuatUlang,
+        entriKunci: kunciStatus.entri,
+    });
+
+    const handleTutupDialogStatus = () => {
+        if (statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
+        setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+        setGalatStatus(null);
+    };
+
+    const handleKonfirmasiStatus = () => {
+        if (!dialogStatus.terbuka || !sasaranStatus || keadaanKonfirmasi.terkunci) return;
+        setGalatStatus(null);
+        statusMutation.mutate({ userId: sasaranStatus.userId, nama: sasaranStatus.nama, aksi: sasaranStatus.aksi });
+    };
+
+    const handleTutupPeringatanStatus = (id) => {
+        if (id === undefined) {
+            setPeringatanStatus([]);
+            return;
+        }
+        setPeringatanStatus((prev) => prev.filter((item) => item.id !== id));
+    };
+
+    const kontenDialog = sasaranStatus ? kontenDialogStatusAdmin(sasaranStatus) : null;
+
     return (
         <PageContainer title="Pengguna Administrator" description="Pengguna Administrator">
             <ParentCard title="Pengguna Administrator">
@@ -143,6 +258,11 @@ const UserAdminList = () => {
                 <PanelPeringatanHapus
                     peringatan={dialogHapus.daftarPeringatan}
                     onTutup={dialogHapus.bersihkanPeringatan}
+                    sx={{ mb: 2 }}
+                />
+                <PanelPeringatanHapus
+                    peringatan={peringatanStatus}
+                    onTutup={handleTutupPeringatanStatus}
                     sx={{ mb: 2 }}
                 />
                 <Box
@@ -176,6 +296,8 @@ const UserAdminList = () => {
                     handleChangeRowsPerPage={handleRowsPerPageChange}
                     handleEdit={handleEdit}
                     handleDelete={handleOpenConfirmDialog}
+                    handleUbahStatus={handleBukaDialogStatus}
+                    tampilkanStatus={tampilkanStatus}
                     isLoading={isLoading}
                     isError={isError}
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
@@ -190,6 +312,51 @@ const UserAdminList = () => {
                 onBatal={dialogHapus.tutup}
                 onKonfirmasi={handleDelete}
             />
+            <Dialog
+                open={dialogStatus.terbuka}
+                onClose={handleTutupDialogStatus}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle>{kontenDialog?.judul}</DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" sx={{ mb: galatStatus || kunciStatus.entri ? 2 : 0 }}>
+                        {kontenDialog?.deskripsi}
+                    </Typography>
+                    <PanelHasilTidakPasti
+                        entri={kunciStatus.entri}
+                        labelDaftar="daftar admin"
+                        onMuatUlang={kunciStatus.muatUlang}
+                        dinonaktifkan={statusMutation.isPending}
+                    />
+                    {galatStatus && (
+                        <AlertOtomatis
+                            severity="error"
+                            durasi={0}
+                            tombolTutup
+                            onTutup={() => setGalatStatus(null)}
+                        >
+                            <Typography variant="body2">{galatStatus.pesan}</Typography>
+                        </AlertOtomatis>
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        onClick={handleTutupDialogStatus}
+                        disabled={statusMutation.isPending || kunciStatus.sedangMuatUlang}
+                    >
+                        Batal
+                    </Button>
+                    <Button
+                        variant="contained"
+                        color={kontenDialog?.warnaKonfirmasi || "primary"}
+                        onClick={handleKonfirmasiStatus}
+                        disabled={keadaanKonfirmasi.terkunci}
+                    >
+                        {statusMutation.isPending ? "Memproses..." : kontenDialog?.labelKonfirmasi}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </PageContainer>
     );
 };

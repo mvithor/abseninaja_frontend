@@ -1,0 +1,245 @@
+/**
+ * Satu aturan "hasil belum pasti" untuk mutasi layar admin sekolah (status murid, aktifkan murid,
+ * tambah dan ubah wali, tambah murid, status admin) beserta kunci kirim ulang yang hidup di luar
+ * objek galat.
+ *
+ * Aturan (`klasifikasiHasilTidakPasti`):
+ * - Tanpa respons (putus jaringan, batas waktu, permintaan dibatalkan di tengah jalan, peramban luring):
+ *   belum pasti, karena permintaan dapat saja sudah diterima dan disimpan server.
+ * - SEMUA 5xx, apa pun badannya (HTML gerbang, JSON `{ msg: 'Internal Server Error' }`, kosong):
+ *   belum pasti. Di backend (komit d756b29) 500 juga dikirim bila galat terjadi sesudah commit atau
+ *   saat commit (koneksi putus), dan 502/504 berasal dari gerbang yang tidak tahu nasib permintaan.
+ * - Kecuali kode 5xx yang secara kode PASTI tidak menulis apa pun (`KODE_5XX_PASTI_TANPA_TULIS`).
+ *   Saat ini hanya 503 `WHATSAPP_NONAKTIF`: di `wali-siswa-controller.js` (resendAccountInfo,
+ *   resendActivationLink), `wa-session-controller.js`, dan `wa-send-notification-controller.js`
+ *   jawaban itu dikirim pada baris pertama handler, sebelum transaksi atau kueri apa pun
+ *   (`utils/saklar-whatsapp.js`).
+ * - Galat lokal yang ditandai `tanpaKirim: true` (permintaan tidak pernah dikirim) bukan belum pasti.
+ *
+ * Mutasi memakai `OPSI_MUTASI_TANPA_JEDA` (`networkMode: 'always'`, tanpa ulang otomatis): saat
+ * luring mutasi tidak pernah dijeda TanStack lalu terkirim sendiri ketika daring, tetapi langsung
+ * gagal tanpa respons sehingga masuk aturan di atas.
+ *
+ * Kunci kirim ulang (`penyimpanKunciHasilTidakPasti`) disimpan per sasaran (mis. `murid:<uuid>`),
+ * bukan di objek galat: menutup peringatan atau menutup lalu membuka ulang dialog untuk sasaran
+ * yang sama tidak membukanya. Kunci hanya dilepas oleh `muatUlangLaluBukaKunci`, yaitu sesudah
+ * `muatUlangKueriAktif` benar-benar berhasil, atau oleh jawaban server yang pasti untuk sasaran itu.
+ *
+ * Catatan keamanan: isi kunci hanya pesan tetap dan `konteks` kecil (mis. nama yang dikirim, untuk kueri
+ * pemeriksa); tidak pernah memuat alasan, catatan, sandi, email, atau tautan.
+ */
+
+import { useCallback, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { muatUlangKueriAktif, pesanGalatMuatUlang } from '../components/berkas/muatUlangDaftar.js';
+
+export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
+  networkMode: 'always',
+  retry: false,
+});
+
+/** Kode 5xx yang pasti dijawab sebelum ada penulisan apa pun (lihat komentar berkas). */
+export const KODE_5XX_PASTI_TANPA_TULIS = Object.freeze({
+  WHATSAPP_NONAKTIF: 503,
+});
+
+export const PESAN_LAYANAN_BELUM_TERSEDIA = 'Fitur ini belum tersedia di server yang sedang dipakai.';
+
+const POLA_TEKS_TIDAK_AMAN = /internal server error|bad gateway|gateway time-?out|service unavailable|endpoint not found|<\s*(?:!doctype|html|body|head)/i;
+
+const adalahObjekBiasa = (nilai) => (
+  nilai !== null
+  && typeof nilai === 'object'
+  && !Array.isArray(nilai)
+  && !(nilai instanceof Error)
+);
+
+const teksTerisi = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
+
+/**
+ * Teks dari server yang aman ditampilkan; `null` untuk teks kosong, teks bawaan berbahasa Inggris
+ * ("Internal Server Error", "Bad Gateway", "Endpoint not found"), atau potongan HTML.
+ */
+export function teksServerAman(nilai) {
+  const teks = teksTerisi(nilai);
+  if (!teks) return null;
+  if (POLA_TEKS_TIDAK_AMAN.test(teks)) return null;
+  return teks;
+}
+
+/** Membuat galat lokal untuk permintaan yang tidak pernah dikirim (bukan hasil belum pasti). */
+export function buatGalatTanpaKirim(pesan) {
+  return Object.assign(new Error(pesan), { tanpaKirim: true });
+}
+
+/**
+ * Mengklasifikasikan galat mutasi.
+ * @returns {{ hasilTidakPasti: boolean, status: number|null, data: object|null, kode: string|null }}
+ */
+export function klasifikasiHasilTidakPasti(galat) {
+  if (galat === null || typeof galat !== 'object') {
+    return { hasilTidakPasti: false, status: null, data: null, kode: null };
+  }
+  if (galat.tanpaKirim === true) {
+    return { hasilTidakPasti: false, status: null, data: null, kode: null };
+  }
+  const respons = galat.response;
+  if (!respons || typeof respons !== 'object') {
+    return { hasilTidakPasti: true, status: null, data: null, kode: null };
+  }
+  const status = typeof respons.status === 'number' ? respons.status : null;
+  const data = adalahObjekBiasa(respons.data) ? respons.data : null;
+  const kode = teksTerisi(data?.kode);
+  if (status === null) {
+    return { hasilTidakPasti: true, status, data, kode };
+  }
+  if (status >= 500) {
+    const pasti = Boolean(kode)
+      && Object.hasOwn(KODE_5XX_PASTI_TANPA_TULIS, kode)
+      && KODE_5XX_PASTI_TANPA_TULIS[kode] === status;
+    return { hasilTidakPasti: !pasti, status, data, kode };
+  }
+  return { hasilTidakPasti: false, status, data, kode };
+}
+
+/** Pintasan boolean untuk `klasifikasiHasilTidakPasti`. */
+export function adalahHasilTidakPasti(galat) {
+  return klasifikasiHasilTidakPasti(galat).hasilTidakPasti;
+}
+
+/**
+ * Endpoint belum ada di backend lama (`origin/main`): penangan 404 umum `{ error: 'Endpoint not found' }`,
+ * atau 404 tanpa `kode` dan tanpa pesan. 404 berkode (mis. `SISWA_TIDAK_ADA`) BUKAN tanda ini.
+ */
+export function adalahEndpointBelumAda(galat) {
+  const respons = galat?.response;
+  if (!respons || respons.status !== 404) return false;
+  const data = adalahObjekBiasa(respons.data) ? respons.data : null;
+  if (teksTerisi(data?.kode)) return false;
+  if (data && data.error === 'Endpoint not found') return true;
+  return !teksTerisi(data?.msg) && !teksTerisi(data?.message);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kunci kirim ulang per sasaran
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Penyimpan kunci murni (tanpa React). Setiap entri tidak dapat diubah; perubahan membuat objek baru
+ * supaya `useSyncExternalStore` membaca potret yang stabil.
+ */
+export function buatPenyimpanKunci() {
+  const peta = new Map();
+  const pendengar = new Set();
+  const beritahu = () => { pendengar.forEach((fn) => fn()); };
+
+  return {
+    ambil(kunci) {
+      return (typeof kunci === 'string' && peta.get(kunci)) || null;
+    },
+    pasang(kunci, { pesan = '', konteks = null } = {}) {
+      if (typeof kunci !== 'string' || kunci === '') return;
+      peta.set(kunci, Object.freeze({
+        pesan, konteks: konteks ? Object.freeze({ ...konteks }) : null, sedangMuatUlang: false, galatMuatUlang: '',
+      }));
+      beritahu();
+    },
+    ubah(kunci, perubahan) {
+      const lama = peta.get(kunci);
+      if (!lama) return;
+      peta.set(kunci, Object.freeze({ ...lama, ...perubahan }));
+      beritahu();
+    },
+    lepas(kunci) {
+      if (peta.delete(kunci)) beritahu();
+    },
+    bersihkan() {
+      if (peta.size === 0) return;
+      peta.clear();
+      beritahu();
+    },
+    langgan(fn) {
+      pendengar.add(fn);
+      return () => { pendengar.delete(fn); };
+    },
+  };
+}
+
+export const penyimpanKunciHasilTidakPasti = buatPenyimpanKunci();
+
+/** Kirim (pertama atau ulang) hanya boleh bila sasaran tidak terkunci dan tidak sedang diproses. */
+export function bolehKirimSasaran({ entriKunci = null, memproses = false } = {}) {
+  return !memproses && !entriKunci;
+}
+
+/**
+ * Memuat ulang kueri aktif lewat `muatUlangKueriAktif` dan HANYA melepas kunci bila berhasil.
+ * Galat muat ulang dicatat pada entri dengan teks tetap (`pesanGalatMuatUlang`).
+ */
+export async function muatUlangLaluBukaKunci({
+  penyimpan = penyimpanKunciHasilTidakPasti,
+  kunci,
+  queryClient,
+  daftarKunciKueri,
+  muatUlang = muatUlangKueriAktif,
+  opsi,
+} = {}) {
+  if (!penyimpan.ambil(kunci)) return { berhasil: true };
+  penyimpan.ubah(kunci, { sedangMuatUlang: true, galatMuatUlang: '' });
+  try {
+    await muatUlang(queryClient, daftarKunciKueri, opsi);
+  } catch (err) {
+    const pesan = pesanGalatMuatUlang(err);
+    penyimpan.ubah(kunci, { sedangMuatUlang: false, galatMuatUlang: pesan });
+    return { berhasil: false, pesan };
+  }
+  penyimpan.lepas(kunci);
+  return { berhasil: true };
+}
+
+/**
+ * Menyatukan hasil mutasi dengan kunci sasaran:
+ * - hasil belum pasti: kunci dipasang;
+ * - jawaban pasti (sukses atau galat berkode/berpesan dari server): kunci dilepas.
+ */
+export function catatHasilMutasiPadaKunci({
+  penyimpan = penyimpanKunciHasilTidakPasti, kunci, hasilTidakPasti, pesan = '', konteks = null,
+}) {
+  if (hasilTidakPasti) {
+    penyimpan.pasang(kunci, { pesan, konteks });
+  } else {
+    penyimpan.lepas(kunci);
+  }
+}
+
+/**
+ * Hook kunci hasil belum pasti untuk satu sasaran.
+ * `daftarKunciKueri`: kunci kueri AKTIF di halaman yang harus dimuat ulang sebelum kirim ulang.
+ */
+export function useKunciHasilTidakPasti(kunci, { daftarKunciKueri, penyimpan = penyimpanKunciHasilTidakPasti } = {}) {
+  const queryClient = useQueryClient();
+  const ambilPotret = useCallback(() => (kunci ? penyimpan.ambil(kunci) : null), [kunci, penyimpan]);
+  const entri = useSyncExternalStore(penyimpan.langgan, ambilPotret, ambilPotret);
+
+  const pasang = useCallback((pesan) => {
+    if (kunci) penyimpan.pasang(kunci, { pesan });
+  }, [kunci, penyimpan]);
+
+  const catatHasil = useCallback(({ hasilTidakPasti, pesan, konteks }) => {
+    if (kunci) catatHasilMutasiPadaKunci({ penyimpan, kunci, hasilTidakPasti, pesan, konteks });
+  }, [kunci, penyimpan]);
+
+  const muatUlang = useCallback(() => muatUlangLaluBukaKunci({
+    penyimpan, kunci, queryClient, daftarKunciKueri,
+  }), [penyimpan, kunci, queryClient, daftarKunciKueri]);
+
+  return {
+    entri,
+    terkunci: Boolean(entri),
+    sedangMuatUlang: Boolean(entri?.sedangMuatUlang),
+    galatMuatUlang: entri?.galatMuatUlang || '',
+    pasang,
+    catatHasil,
+    muatUlang,
+  };
+}
