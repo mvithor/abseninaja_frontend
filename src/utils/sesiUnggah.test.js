@@ -1,12 +1,14 @@
 // Pagar sesi pada `kirimUnggah`: unggahan yang dimulai satu sesi tidak boleh dikirim lagi oleh sesi lain.
 // Yang dipakai sungguhan: penyimpan sesi, instance axios, dan interceptor keluar paksa.
-import { beforeEach, describe, it } from 'node:test';
+import { Buffer } from 'node:buffer';
+import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import axios from 'axios';
 import { kirimUnggah } from './unggah.js';
 import { ekstrakInfoGalatUnggah } from './galatUnggah.js';
 import { penyimpanKunciHasilTidakPasti } from './hasilTidakPasti.js';
 import { buatRequestInterceptor, buatResponseErrorInterceptor } from './axiosInterceptors.js';
+import { muatModulUji } from './ujiKomponen.js';
 
 const JALUR = '/api/v1/admin-sekolah/identitas-sekolah/logo';
 const galatHttp = (status, data, headers = {}) => Object.assign(new Error(`HTTP ${status}`), {
@@ -127,5 +129,94 @@ describe('kirimUnggah: pagar sesi', () => {
     const app = aplikasi(async () => { gantiSesi(); return { status: 201, data: { msg: 'tersimpan' } }; });
     const res = await unggah(app.klien).janji;
     assert.equal(res.data.msg, 'tersimpan');
+  });
+});
+
+// Interceptor axios berjalan asinkron: sesi dapat berganti sesudah `kirimUnggah` memeriksanya tetapi sebelum
+// token ditempel.
+describe('kirimUnggah: terikat pada sesi pembuatnya sampai token ditempel', () => {
+  const masukB = (app) => { gantiSesi(); app.keadaan.token = 'B'; };
+
+  it('akun berganti pada giliran mikrotask sebelum token ditempel: tidak ada yang terkirim', async () => {
+    const app = aplikasi(async () => ({}));
+    const status = [];
+    const janji = kirimUnggah({
+      url: JALUR, data: new FormData(), klien: app.klien,
+      onStatus: (s) => {
+        status.push(s);
+        if (s.tahap === 'mengirim') queueMicrotask(() => masukB(app));
+      },
+    });
+    await harusDibatalkanDiam({ janji, status });
+    assert.deepEqual(app.keadaan.kiriman, []);
+    assert.equal(app.keadaan.keluarPaksa, 0);
+  });
+
+  it('akun berganti di interceptor lain yang berjalan lebih dulu: tidak ada yang terkirim', async () => {
+    const app = aplikasi(async () => ({}));
+    app.klien.interceptors.request.use(async (config) => { masukB(app); return config; });
+    await harusDibatalkanDiam(unggah(app.klien));
+    assert.deepEqual(app.keadaan.kiriman, []);
+  });
+
+  it('berlaku juga pada ulang otomatis: percobaan kedua tidak berangkat dengan token akun baru', async () => {
+    const app = aplikasi(async () => sibuk());
+    const status = [];
+    const janji = kirimUnggah({
+      url: JALUR, data: new FormData(), klien: app.klien, tunda: async () => {},
+      onStatus: (s) => {
+        status.push(s);
+        if (s.tahap === 'mengirim' && s.percobaan === 2) queueMicrotask(() => masukB(app));
+      },
+    });
+    await harusDibatalkanDiam({ janji, status });
+    assert.deepEqual(app.keadaan.kiriman.map((k) => k.auth), ['Bearer A']);
+  });
+});
+
+// Jalur aplikasi: klien tidak disuntikkan, sehingga `axiosInstance` dimuat dengan `await` di dalam `kirimUnggah`.
+describe('kirimUnggah: klien bawaan (axiosInstance)', () => {
+  let m;
+  const kiriman = [];
+
+  before(async () => {
+    globalThis.window = { location: { pathname: '/login', href: '' } };
+    m = await muatModulUji({
+      unggah: 'src/utils/unggah.js', kunci: 'src/utils/hasilTidakPasti.js', http: 'src/utils/axiosInstance.js',
+    }, {
+      tiruan: {
+        '(^|/)store/Store$': `
+          export const store = { getState: () => globalThis.__uji.state, dispatch: () => {} };
+        `,
+      },
+    });
+    m.http.default.defaults.adapter = async (config) => {
+      kiriman.push(config.headers.Authorization ?? null);
+      return { status: 200, statusText: 'OK', headers: {}, data: {}, config };
+    };
+  });
+
+  const token = `x.${Buffer.from('{"exp":4102444800}').toString('base64url')}.y`;
+  beforeEach(() => {
+    kiriman.length = 0;
+    globalThis.__uji = { state: { user: { accessToken: token } } };
+  });
+
+  const kirim = () => m.unggah.kirimUnggah({ url: JALUR, data: new FormData() });
+
+  it('sesi tetap: terkirim dengan token aktif', async () => {
+    await kirim();
+    assert.deepEqual(kiriman, [`Bearer ${token}`]);
+  });
+
+  it('sesi berganti tepat sebelum token ditempel: interceptor aplikasi menolaknya', async () => {
+    const janji = m.unggah.kirimUnggah({
+      url: JALUR, data: new FormData(),
+      onStatus: (s) => {
+        if (s.tahap === 'mengirim') queueMicrotask(() => m.kunci.penyimpanKunciHasilTidakPasti.bersihkan());
+      },
+    });
+    await assert.rejects(janji, (err) => err.infoUnggah.dibatalkan);
+    assert.deepEqual(kiriman, []);
   });
 });

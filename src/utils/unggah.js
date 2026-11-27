@@ -183,12 +183,15 @@ export async function kirimUnggah(opsi) {
       url,
       data,
       timeout,
+      // Dibaca interceptor request aplikasi sesaat sebelum token ditempel.
+      sesiMasihSama: () => !sesiBerganti(),
       ...(signal ? { signal } : {}),
       ...(headers ? { headers } : {}),
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
 
-    // Pemeriksaan terakhir tepat sebelum kirim, tanpa `await` di antaranya.
+    // Untuk klien tanpa interceptor aplikasi. Interceptor axios berjalan asinkron, jadi pemeriksaan yang menentukan
+    // ada pada `sesiMasihSama` di atas.
     if (sesiBerganti()) throw batalkan(percobaan);
 
     let respons;
