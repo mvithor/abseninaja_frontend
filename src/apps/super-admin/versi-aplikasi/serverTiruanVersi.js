@@ -22,6 +22,8 @@ export function buatServerTiruanVersi(awal) {
     catatan: [],
     /** Diisi uji: GET berikutnya putus jaringan selama bernilai true. */
     getPutus: false,
+    /** Diisi uji: GET berikutnya tidak pernah dijawab selama bernilai true. */
+    getMacet: false,
     /** Diisi uji: PUT tetap disimpan, tetapi jawabannya hilang. */
     jawabanPutHilang: false,
     data: () => structuredClone(data),
@@ -36,6 +38,7 @@ export function buatServerTiruanVersi(awal) {
     },
     async get(jalur) {
       server.catatan.push(['get', jalur]);
+      if (server.getMacet) return new Promise(() => {});
       if (server.getPutus) throw new Error('Network Error');
       return { data: { success: true, data: server.data() } };
     },

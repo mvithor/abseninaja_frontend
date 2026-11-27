@@ -160,20 +160,17 @@ describe('kapan permintaan dikirim', () => {
     assert.deepEqual(b.keadaan.opsi.mutationKey, ['simpan-edit', 'versi-aplikasi', '7', 'ios']);
   });
 
-  it('fungsi mutasi memeriksa data lalu mengirim PUT ke platform kartu itu', async () => {
+  it('fungsi mutasi mengirim satu PUT ke platform kartu itu, tanpa membaca data lebih dulu', async () => {
     const jalur = [];
-    globalThis.__klien = {
-      get: async (url) => { jalur.push(['get', url]); return { data: { data: { android: android(), ios: ios() } } }; },
-      put: async (url, badan) => { jalur.push(['put', url, badan.pesan]); return { data: { data: ios({ pesan: 'Halo' }) } }; },
+    globalThis.__klien.put = async (url, badan) => {
+      jalur.push(['put', url, badan.pesan]);
+      return { data: { data: ios({ pesan: 'Halo' }) } };
     };
     const k = pasangKartu('ios', ios());
     k.isi({ pesan: 'Halo' });
     k.simpan();
     await k.keadaan.opsi.mutationFn(k.keadaan.kiriman[0]);
-    assert.deepEqual(jalur, [
-      ['get', '/api/v1/super-admin/versi-aplikasi'],
-      ['put', '/api/v1/super-admin/versi-aplikasi/ios', 'Halo'],
-    ]);
+    assert.deepEqual(jalur, [['put', '/api/v1/super-admin/versi-aplikasi/ios', 'Halo']]);
   });
 });
 
@@ -343,20 +340,6 @@ describe('sesudah jawaban server', () => {
     assert.equal(k.form().terkunci, false);
     assert.equal(k.panel().entri, null);
     assert.deepEqual(dipanggil, [KUNCI]);
-  });
-
-  it('data berubah sebelum kirim: nilai terbaru tampil, isian yang tidak diubah mengikuti, pesan tetap ada', async () => {
-    const k = pasangKartu('android', android({ kode_build_minimum: 300 }));
-    qc.setQueryData(KUNCI, { android: android({ kode_build_minimum: 300 }), ios: ios() });
-    k.isi({ pesan: 'Halo' });
-    k.simpan();
-    const dataTerbaru = { android: android({ kode_build_minimum: 1 }), ios: ios() };
-    await k.gagal(Object.assign(new Error('Data di server sudah berubah.'), { tanpaKirim: true, dataTerbaru }));
-    assert.equal(k.form().tersimpan.kode_build_minimum, 1);
-    assert.equal(k.form().isian.kode_build_minimum, '1');
-    assert.equal(k.form().isian.pesan, 'Halo');
-    assert.equal(k.form().galatSimpan, 'Data di server sudah berubah.');
-    assert.equal(k.form().terkunci, false);
   });
 
   it('jawaban dari sesi lama tidak menulis cache, pesan, atau kunci', async () => {

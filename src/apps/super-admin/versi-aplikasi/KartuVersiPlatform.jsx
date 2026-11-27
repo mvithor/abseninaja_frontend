@@ -101,17 +101,12 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
         + `minimum ${data.kode_build_minimum}.`,
       );
     },
-    onError: async (err, _isi, konteks) => {
+    onError: (err, _isi, konteks) => {
       if (!sesiSama(konteks)) return;
       const info = bacaGalatSimpan(err);
       kunci.catatHasil({
         hasilTidakPasti: info.hasilTidakPasti, pesan: `${label}: ${info.pesan}`, sesi: konteks.sesiKunci,
       });
-      if (err.dataTerbaru) {
-        await queryClient.cancelQueries({ queryKey, exact: true });
-        if (!sesiSama(konteks)) return;
-        queryClient.setQueryData(queryKey, err.dataTerbaru);
-      }
       if (info.muatUlang) queryClient.invalidateQueries({ queryKey, exact: true });
       if (!terpasangRef.current || info.hasilTidakPasti) return;
       setGalat({ bidang: info.bidang, simpan: info.pesan });

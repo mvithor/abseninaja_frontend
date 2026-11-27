@@ -2,7 +2,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PESAN_DATA_BERUBAH,
   PESAN_HASIL_TIDAK_PASTI,
   ambilVersiAplikasi,
   bacaGalatSimpan,
@@ -91,27 +90,14 @@ describe('muat versi aplikasi', () => {
 describe('simpan satu platform', () => {
   const kirim = (k, ubah = {}) => kirimVersiPlatform(k, { platform: 'android', badan, dasar: tersimpan(), ...ubah });
 
-  it('memeriksa data terbaru, lalu mengirim PUT ke platform itu saja', async () => {
+  it('mengirim satu PUT ke platform itu saja, tanpa membaca data lebih dulu', async () => {
     const k = klien();
     const hasil = await kirim(k);
     assert.deepEqual(k.catatan, [
-      ['get', '/api/v1/super-admin/versi-aplikasi'],
       ['put', '/api/v1/super-admin/versi-aplikasi/android', { ...badan, diubah_pada_diharapkan: tersimpan().diubah_pada }],
     ]);
     assert.equal(hasil.data.kode_build_minimum, 300);
     assert.equal(hasil.pesan, 'Versi aplikasi berhasil disimpan.');
-  });
-
-  it('data server sudah berubah sejak formulir dibuka: tidak ada PUT', async () => {
-    // Admin lain sudah menurunkan minimum; isian lama tidak boleh menaikkannya kembali tanpa konfirmasi.
-    const turun = tersimpan({ kode_build_minimum: 1, diubah_pada: '2026-11-28T04:00:00.000Z' });
-    const k = klien({ get: () => ({ data: { data: { android: turun, ios } } }) });
-    const err = await tangkap(kirim(k));
-    assert.equal(k.catatan.filter(([m]) => m === 'put').length, 0);
-    assert.equal(err.message, PESAN_DATA_BERUBAH);
-    assert.equal(err.dataTerbaru.android.kode_build_minimum, 1);
-    assert.equal(klasifikasiHasilTidakPasti(err).hasilTidakPasti, false);
-    assert.equal(bacaGalatSimpan(err).pesan, PESAN_DATA_BERUBAH);
   });
 
   it('PUT memuat diubah_pada pijakan apa adanya, atau null bila platform belum diatur', async () => {
@@ -125,23 +111,6 @@ describe('simpan satu platform', () => {
       assert.ok(Object.hasOwn(terkirim, 'diubah_pada_diharapkan'), platform);
       assert.equal(terkirim.diubah_pada_diharapkan, penanda);
     }
-  });
-
-  it('perubahan platform lain tidak menghalangi', async () => {
-    const k = klien({
-      get: () => ({ data: { data: { android: tersimpan(), ios: { ...ios, platform: 'ios' } } } }),
-    });
-    await kirim(k);
-    assert.equal(k.catatan.at(-1)[0], 'put');
-  });
-
-  it('pemeriksaan gagal (putus jaringan): tidak terkirim dan dinyatakan belum terkirim', async () => {
-    const k = klien({ get: lempar(putus()) });
-    const err = await tangkap(kirim(k));
-    assert.equal(k.catatan.filter(([m]) => m === 'put').length, 0);
-    const info = bacaGalatSimpan(err);
-    assert.equal(info.hasilTidakPasti, false);
-    assert.match(info.pesan, /belum dikirim/i);
   });
 
   it('PUT tanpa jawaban atau 5xx: hasil belum pasti dengan pesan tetap', async () => {

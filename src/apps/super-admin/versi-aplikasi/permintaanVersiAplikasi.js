@@ -2,7 +2,6 @@
 import {
   PESAN_LAYANAN_BELUM_TERSEDIA,
   adalahEndpointBelumAda,
-  buatGalatTanpaKirim,
   klasifikasiHasilTidakPasti,
   teksServerAman,
 } from '../../../utils/hasilTidakPasti.js';
@@ -11,7 +10,6 @@ import {
   adalahBelumDiatur,
   adalahJawabanVersi,
   adalahVersiPlatform,
-  samaTersimpan,
 } from './aturanVersiAplikasi.js';
 
 export const JALUR_VERSI = '/api/v1/super-admin/versi-aplikasi';
@@ -24,10 +22,6 @@ export const PESAN_MUAT_GAGAL = 'Data versi aplikasi belum dapat dimuat. Periksa
 export const PESAN_BENTUK_ASING = 'Jawaban server atas data versi aplikasi tidak dikenali. Coba muat lagi.';
 export const PESAN_BUKAN_SUPER_ADMIN = 'Hanya akun super admin yang dapat mengelola versi aplikasi.';
 export const PESAN_SIMPAN_GAGAL = 'Versi aplikasi belum dapat disimpan. Periksa isian lalu coba lagi.';
-export const PESAN_DATA_BERUBAH = (
-  'Data di server sudah berubah sejak formulir ini dimuat, sehingga perubahan belum dikirim. '
-  + 'Periksa nilai tersimpan dan isian, lalu simpan lagi.'
-);
 export const PESAN_HASIL_TIDAK_PASTI = (
   'Koneksi terputus atau server tidak menjawab dengan pasti. '
   + 'Hasil penyimpanan versi aplikasi belum dapat dipastikan; muat ulang data terlebih dahulu.'
@@ -53,22 +47,10 @@ export async function ambilVersiAplikasi(klien) {
 }
 
 /**
- * Menyimpan satu platform. PUT mengganti utuh tanpa penanda versi, jadi isian lama dapat mengembalikan minimum yang
- * baru saja diturunkan admin lain. Karena itu data terbaru diperiksa tepat sebelum kirim: bila berbeda dari `dasar`
- * (data yang tampil saat pengguna menekan simpan), PUT tidak dikirim.
+ * Menyimpan satu platform. PUT mengganti utuh, jadi disertakan `diubah_pada` milik `dasar` (nilai tersimpan yang
+ * menjadi pijakan isian saat pengguna menekan simpan); server menolak simpan bila nilainya sudah berganti.
  */
 export async function kirimVersiPlatform(klien, { platform, badan, dasar }) {
-  let terbaru;
-  try {
-    terbaru = await ambilVersiAplikasi(klien);
-  } catch (err) {
-    throw buatGalatTanpaKirim(
-      `Perubahan belum dikirim karena data terbaru tidak dapat diperiksa. ${err.pesanPengguna ?? PESAN_MUAT_GAGAL}`,
-    );
-  }
-  if (!samaTersimpan(terbaru[platform], dasar)) {
-    throw Object.assign(buatGalatTanpaKirim(PESAN_DATA_BERUBAH), { dataTerbaru: terbaru });
-  }
   // Penanda diteruskan persis seperti yang diterima dari server (null bila belum diatur), tanpa diformat ulang.
   const respons = await klien.put(
     `${JALUR_VERSI}/${platform}`, { ...badan, diubah_pada_diharapkan: dasar.diubah_pada },
@@ -94,7 +76,6 @@ export function bacaGalatSimpan(galat) {
     hasilTidakPasti, kode, pesan, bidang, muatUlang: kode === 'URUTAN_VERSI_MINIMUM',
   });
   if (hasilTidakPasti) return hasil(PESAN_HASIL_TIDAK_PASTI);
-  if (galat?.tanpaKirim) return hasil(galat.message);
   if (adalahEndpointBelumAda(galat)) return hasil(PESAN_LAYANAN_BELUM_TERSEDIA);
   if (status === 403) return hasil(PESAN_BUKAN_SUPER_ADMIN);
   const pesan = pesanServer(data) ?? PESAN_SIMPAN_GAGAL;
