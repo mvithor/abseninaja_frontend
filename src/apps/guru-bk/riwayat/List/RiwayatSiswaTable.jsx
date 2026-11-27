@@ -80,7 +80,7 @@ const RiwayatSiswaTable = ({
                           <TableCell align='center'>
                             <Typography variant="subtitle1">{r.jumlah_penanganan}</Typography>
                             {r.tindak_lanjut_terbuka > 0 && (
-                              <Typography variant="caption" color="warning.dark">{r.tindak_lanjut_terbuka} tindak lanjut</Typography>
+                              <Typography variant="caption" color="text.primary">{r.tindak_lanjut_terbuka} tindak lanjut</Typography>
                             )}
                           </TableCell>
                           <TableCell align='center'>

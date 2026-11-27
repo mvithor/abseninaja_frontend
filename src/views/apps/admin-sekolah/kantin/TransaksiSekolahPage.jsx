@@ -278,7 +278,7 @@ const TransaksiSekolahPage = () => {
                             {trx.kode_transaksi}
                           </Typography>
                           {trx.reversal && (
-                            <Typography variant="caption" color="warning.main">
+                            <Typography variant="caption" color="text.primary">
                               Sudah dibatalkan ({trx.reversal.kode_transaksi})
                             </Typography>
                           )}

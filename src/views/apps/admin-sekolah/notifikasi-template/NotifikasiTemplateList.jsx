@@ -230,7 +230,7 @@ const NotificationTemplateList = () => {
               {Array.isArray(previewData.missingVariables) &&
                 previewData.missingVariables.length > 0 && (
                   <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="warning.main">
+                    <Typography variant="subtitle2" color="text.primary">
                       Variabel belum terisi:
                     </Typography>
                     <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 1 }}>

@@ -87,7 +87,7 @@ const MuridTidakDiSekolahTable = ({
             <PesanTengah><CircularProgress /></PesanTengah>
           ) : keadaan.jenis === 'luring' ? (
             <PesanTengah>
-              <Typography color="warning.main" variant="body1" fontWeight={600}>
+              <Typography color="text.primary" variant="body1" fontWeight={600}>
                 {keadaan.pesan}
               </Typography>
             </PesanTengah>

@@ -43,7 +43,7 @@ const DokumenPerangkatTable = ({ dokumenList, timezone, renderAksi }) => (
                 <TableCell align="center">
                   <StatusPerangkatChip status={dok.status} terlambat={Boolean(dok.terlambat)} terkunci={terkunci} />
                   {isKunciDibuka(dok) && (
-                    <Typography variant="caption" color="warning.dark" sx={{ display: 'block', mt: 0.5 }}>
+                    <Typography variant="caption" color="text.primary" sx={{ display: 'block', mt: 0.5 }}>
                       Akses unggah dibuka s.d. {formatTanggalWaktu(dok.kunci_dibuka.sampai, timezone)}
                     </Typography>
                   )}

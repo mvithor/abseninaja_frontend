@@ -27,7 +27,7 @@ const SelDimensi = ({ perhatian, utama, tambahan }) => (
   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, justifyContent: 'center' }}>
     {perhatian && <IconAlertTriangle size={14} style={{ marginTop: 3, flexShrink: 0 }} />}
     <Box sx={{ textAlign: 'center' }}>
-      <Typography variant="body2" fontWeight={perhatian ? 600 : 400} color={perhatian ? 'warning.dark' : 'text.primary'}>
+      <Typography variant="body2" fontWeight={perhatian ? 600 : 400} color="text.primary">
         {utama}
       </Typography>
       {tambahan && <Typography variant="caption" color="text.secondary">{tambahan}</Typography>}
