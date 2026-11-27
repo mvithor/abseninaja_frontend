@@ -4,9 +4,11 @@ import Grid from '@mui/material/Grid';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
+  Button,
   IconButton,
   InputAdornment,
   MenuItem,
+  Typography,
 } from '@mui/material';
 import { IconUser, IconMail, IconLock, IconIdBadge2 } from '@tabler/icons-react';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
@@ -14,20 +16,51 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import axiosInstance from 'src/utils/axiosInstance';
+import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
+  AWALAN_KUERI_PERIKSA_MURID,
   KEADAAN_AWAL_FORM_TAMBAH_SISWA,
+  KUNCI_TAMBAH_MURID,
   OPSI_MUTASI_TAMBAH_SISWA,
+  bacaDaftarPeriksaMurid,
   bacaGalatTambahSiswa,
   bangunPayloadTambahSiswa,
+  kueriPeriksaMuridTersimpan,
 } from './tambahSiswaHelper';
 
 const DAFTAR_KOSONG = [];
+const KUNCI_PERIKSA_MURID = Object.freeze([AWALAN_KUERI_PERIKSA_MURID]);
+
+/** Daftar murid bernama sama, dimuat hanya selama hasil tambah belum pasti (kueri aktif untuk muat ulang). */
+const PeriksaMuridTersimpan = ({ nama }) => {
+  const kueri = kueriPeriksaMuridTersimpan(nama);
+  const { data, status } = useQuery({
+    queryKey: kueri?.queryKey ?? [...AWALAN_KUERI_PERIKSA_MURID, { q: '' }],
+    queryFn: async () => {
+      const res = await axiosInstance.get(kueri.url);
+      return bacaDaftarPeriksaMurid(res.data);
+    },
+    enabled: Boolean(kueri),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  if (!kueri || status !== 'success') return null;
+  return (
+    <Typography variant="body2" component="div">
+      {data.length === 0
+        ? `Belum ada murid bernama "${nama.trim()}" pada data yang terakhir dimuat.`
+        : `Murid dengan nama serupa pada data terakhir: ${data.map((m) => `${m.nama}${m.kelas ? ` (${m.kelas})` : ''}${m.nis ? `, NISN ${m.nis}` : ''}`).join('; ')}.`}
+    </Typography>
+  );
+};
+PeriksaMuridTersimpan.propTypes = { nama: PropTypes.string };
 
 const TambahSiswaForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
@@ -38,6 +71,7 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
   const [sudahBerhasil, setSudahBerhasil] = useState(false);
   const [galatSimpan, setGalatSimpan] = useState(null);
   const [formState, setFormState] = useState(() => ({ ...KEADAAN_AWAL_FORM_TAMBAH_SISWA }));
+  const kunciTambah = useKunciHasilTidakPasti(KUNCI_TAMBAH_MURID, { daftarKunciKueri: KUNCI_PERIKSA_MURID });
 
   useEffect(() => {
     if (!sudahBerhasil) return undefined;
@@ -62,15 +96,22 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
       return response.data;
     },
     onSuccess: (data) => {
+      catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_MURID, hasilTidakPasti: false });
       setGalatSimpan(null);
       setError?.('');
       setSuccess?.(data?.msg || 'Data murid berhasil ditambahkan.');
       setSudahBerhasil(true);
       queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       const info = bacaGalatTambahSiswa(err);
-      setGalatSimpan(info);
+      catatHasilMutasiPadaKunci({
+        kunci: KUNCI_TAMBAH_MURID,
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+        konteks: { nama: variables?.name ?? '' },
+      });
+      setGalatSimpan(info.hasilTidakPasti ? null : info);
       setError?.('');
       setSuccess?.('');
       if (info.hasilTidakPasti) {
@@ -99,7 +140,7 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (kunciKirimRef.current || mutation.isPending || sudahBerhasil) return;
+    if (kunciKirimRef.current || mutation.isPending || sudahBerhasil || kunciTambah.terkunci) return;
     kunciKirimRef.current = true;
     setGalatSimpan(null);
     setError?.('');
@@ -115,10 +156,19 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
     return <div>Terjadi kesalahan saat memuat daftar kelas.</div>;
   }
 
-  const terkunci = Boolean(mutation.isPending || sudahBerhasil);
+  const terkunci = Boolean(mutation.isPending || sudahBerhasil || kunciTambah.terkunci);
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
+      <PanelHasilTidakPasti
+        entri={kunciTambah.entri}
+        labelDaftar="data murid"
+        onMuatUlang={kunciTambah.muatUlang}
+        dinonaktifkan={mutation.isPending}
+        sx={{ mt: 4, mb: 1 }}
+      >
+        <PeriksaMuridTersimpan nama={kunciTambah.entri?.konteks?.nama ?? formState.name} />
+      </PanelHasilTidakPasti>
       {galatSimpan && (
         <AlertOtomatis
           severity={galatSimpan.hasilTidakPasti ? 'warning' : 'error'}
@@ -257,7 +307,11 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
         </Grid>
       </Grid>
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={terkunci}>Simpan</SubmitButton>
+        {kunciTambah.terkunci ? (
+          <Button type="button" variant="contained" disabled sx={{ textTransform: 'none' }}>Simpan</Button>
+        ) : (
+          <SubmitButton isLoading={terkunci}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

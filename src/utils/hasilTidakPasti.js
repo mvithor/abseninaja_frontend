@@ -25,7 +25,8 @@
  * yang sama tidak membukanya. Kunci hanya dilepas oleh `muatUlangLaluBukaKunci`, yaitu sesudah
  * `muatUlangKueriAktif` benar-benar berhasil, atau oleh jawaban server yang pasti untuk sasaran itu.
  *
- * Catatan keamanan: isi kunci hanya pesan tetap; tidak memuat alasan, catatan, sandi, atau tautan.
+ * Catatan keamanan: isi kunci hanya pesan tetap dan `konteks` kecil (mis. nama yang dikirim, untuk kueri
+ * pemeriksa); tidak pernah memuat alasan, catatan, sandi, email, atau tautan.
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
@@ -136,9 +137,11 @@ export function buatPenyimpanKunci() {
     ambil(kunci) {
       return (typeof kunci === 'string' && peta.get(kunci)) || null;
     },
-    pasang(kunci, { pesan = '' } = {}) {
+    pasang(kunci, { pesan = '', konteks = null } = {}) {
       if (typeof kunci !== 'string' || kunci === '') return;
-      peta.set(kunci, Object.freeze({ pesan, sedangMuatUlang: false, galatMuatUlang: '' }));
+      peta.set(kunci, Object.freeze({
+        pesan, konteks: konteks ? Object.freeze({ ...konteks }) : null, sedangMuatUlang: false, galatMuatUlang: '',
+      }));
       beritahu();
     },
     ubah(kunci, perubahan) {
@@ -199,9 +202,11 @@ export async function muatUlangLaluBukaKunci({
  * - hasil belum pasti: kunci dipasang;
  * - jawaban pasti (sukses atau galat berkode/berpesan dari server): kunci dilepas.
  */
-export function catatHasilMutasiPadaKunci({ penyimpan = penyimpanKunciHasilTidakPasti, kunci, hasilTidakPasti, pesan = '' }) {
+export function catatHasilMutasiPadaKunci({
+  penyimpan = penyimpanKunciHasilTidakPasti, kunci, hasilTidakPasti, pesan = '', konteks = null,
+}) {
   if (hasilTidakPasti) {
-    penyimpan.pasang(kunci, { pesan });
+    penyimpan.pasang(kunci, { pesan, konteks });
   } else {
     penyimpan.lepas(kunci);
   }
@@ -220,8 +225,8 @@ export function useKunciHasilTidakPasti(kunci, { daftarKunciKueri, penyimpan = p
     if (kunci) penyimpan.pasang(kunci, { pesan });
   }, [kunci, penyimpan]);
 
-  const catatHasil = useCallback(({ hasilTidakPasti, pesan }) => {
-    if (kunci) catatHasilMutasiPadaKunci({ penyimpan, kunci, hasilTidakPasti, pesan });
+  const catatHasil = useCallback(({ hasilTidakPasti, pesan, konteks }) => {
+    if (kunci) catatHasilMutasiPadaKunci({ penyimpan, kunci, hasilTidakPasti, pesan, konteks });
   }, [kunci, penyimpan]);
 
   const muatUlang = useCallback(() => muatUlangLaluBukaKunci({

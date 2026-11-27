@@ -4,6 +4,12 @@
  * menyusun badan `POST /api/v1/admin-sekolah/siswa`, dan mengklasifikasikan galat.
  */
 
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  klasifikasiHasilTidakPasti,
+  teksServerAman,
+} from '../../../../utils/hasilTidakPasti.js';
+
 export const KEADAAN_AWAL_FORM_TAMBAH_SISWA = Object.freeze({
   name: '',
   email: '',
@@ -13,14 +19,42 @@ export const KEADAAN_AWAL_FORM_TAMBAH_SISWA = Object.freeze({
   tanggal_lahir: null,
 });
 
-export const OPSI_MUTASI_TAMBAH_SISWA = Object.freeze({
-  networkMode: 'always',
-});
+/** Variabel memuat sandi: entri cache mutasi dibuang begitu form dilepas (`gcTime: 0`). */
+export const OPSI_MUTASI_TAMBAH_SISWA = Object.freeze({ ...OPSI_MUTASI_TANPA_JEDA, gcTime: 0 });
 
 export const PESAN_TAMBAH_SISWA_TIDAK_PASTI = (
-  'Hasil penambahan murid belum dapat dipastikan karena koneksi terputus atau server tidak menjawab. '
-  + 'Periksa daftar murid sebelum mencoba lagi.'
+  'Hasil penambahan murid belum dapat dipastikan karena koneksi terputus atau server tidak menjawab dengan pasti. '
+  + 'Muat ulang data dan periksa apakah murid sudah tercatat sebelum mencoba lagi. '
+  + 'Kirim ulang tidak membuat akun ganda: server menolak nama, email, atau NIS yang sudah terdaftar.'
 );
+
+export const KUNCI_TAMBAH_MURID = 'murid:tambah';
+
+/**
+ * Kueri pemeriksa sesudah tambah murid belum pasti: daftar murid dicari dengan nama (`q` pada `getAllSiswa`
+ * d756b29 mencocokkan nama murid). Kunci berawalan `siswa-paged` tanpa berbenturan dengan kunci halaman daftar.
+ */
+export const AWALAN_KUERI_PERIKSA_MURID = Object.freeze(['siswa-paged', 'periksa']);
+
+export function kueriPeriksaMuridTersimpan(nama) {
+  const q = typeof nama === 'string' ? nama.trim().slice(0, 100) : '';
+  if (!q) return null;
+  const qs = new URLSearchParams({ page: '1', limit: '10', q });
+  return {
+    queryKey: [...AWALAN_KUERI_PERIKSA_MURID, { q }],
+    url: `/api/v1/admin-sekolah/siswa?${qs.toString()}`,
+  };
+}
+
+export function bacaDaftarPeriksaMurid(respons) {
+  const data = Array.isArray(respons?.data) ? respons.data : [];
+  return data.map((baris) => ({
+    id: baris?.id ?? '',
+    nama: teksTerisi(baris?.User?.name) ?? '-',
+    nis: teksTerisi(baris?.nis),
+    kelas: teksTerisi(baris?.Kelas?.nama_kelas),
+  }));
+}
 
 const teksTerisi = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
 
@@ -65,12 +99,10 @@ export function bacaGalatTambahSiswa(
   galat,
   { pesanBawaan = 'Terjadi kesalahan saat menambahkan data murid.' } = {},
 ) {
-  const respons = galat?.response;
-  const status = typeof respons?.status === 'number' ? respons.status : null;
-  const data = adalahObjekBiasa(respons?.data) ? respons.data : null;
+  const info = klasifikasiHasilTidakPasti(galat);
+  const { status, data } = info;
 
-  const tanpaRespons = galat !== null && typeof galat === 'object' && !respons;
-  if (tanpaRespons || (status !== null && status >= 500 && !data)) {
+  if (info.hasilTidakPasti) {
     return {
       status,
       kode: null,
@@ -80,9 +112,9 @@ export function bacaGalatTambahSiswa(
   }
 
   const pesan = (
-    rangkumErrors(data?.errors)
-    ?? teksTerisi(data?.msg)
-    ?? teksTerisi(data?.message)
+    teksServerAman(rangkumErrors(data?.errors))
+    ?? teksServerAman(data?.msg)
+    ?? teksServerAman(data?.message)
     ?? pesanBawaan
   );
 

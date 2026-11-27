@@ -26,9 +26,8 @@ import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutli
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
-  bangunQuerySertakan,
-  buatUrlDropdownSiswaSertakan,
   gabungkanOpsiSiswaTautan,
+  kueriDropdownSiswaUbahWali,
   labelOpsiSiswaWali,
 } from '../waliSiswaHelper';
 
@@ -54,16 +53,17 @@ const WalisSiswaEditForm = ({
   sudahBerhasil = false,
   setWaliSiswaData,
 }) => {
-  const sertakanParam = useMemo(
-    () => bangunQuerySertakan(potretSiswaTertaut?.siswa_id ?? waliSiswaData?.siswa_id),
+  const kueriDropdown = useMemo(
+    () => kueriDropdownSiswaUbahWali({ potret: potretSiswaTertaut, waliData: waliSiswaData }),
+    // Hanya id murid yang menentukan kueri; objek form berubah tiap ketikan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [potretSiswaTertaut?.siswa_id, waliSiswaData?.siswa_id],
   );
 
   const { data: siswaDropdown = DAFTAR_KOSONG, isLoading: isSiswaLoading } = useQuery({
-    queryKey: ['siswaOptions', sertakanParam || ''],
+    queryKey: kueriDropdown.queryKey,
     queryFn: async () => {
-      const url = buatUrlDropdownSiswaSertakan(sertakanParam);
-      const res = await axiosInstance.get(url);
+      const res = await axiosInstance.get(kueriDropdown.url);
       return Array.isArray(res.data?.data) ? res.data.data : [];
     },
     refetchOnWindowFocus: false,

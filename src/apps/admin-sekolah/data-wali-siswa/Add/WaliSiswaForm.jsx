@@ -29,6 +29,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
@@ -36,10 +37,55 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import axiosInstance from 'src/utils/axiosInstance';
-import { OPSI_MUTASI_WALI, bacaGalatSimpanWali } from '../waliSiswaHelper';
+import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import {
+  AWALAN_KUERI_PERIKSA_WALI,
+  KUNCI_TAMBAH_WALI,
+  OPSI_MUTASI_TAMBAH_WALI,
+  adalahEmailSudahDigunakan,
+  bacaDaftarPeriksaWali,
+  bacaGalatSimpanWali,
+  kueriPeriksaWaliTersimpan,
+  langkahPemulihanTambahWali,
+} from '../waliSiswaHelper';
 import { bacaHasilTambahWali } from '../../whatsApp/statusWhatsapp';
+import useStatusWhatsapp from '../../whatsApp/useStatusWhatsapp';
 
 const DAFTAR_KOSONG = [];
+const KUNCI_PERIKSA_WALI = Object.freeze([AWALAN_KUERI_PERIKSA_WALI]);
+
+/** Daftar wali bernama sama, dimuat hanya selama hasil tambah belum pasti (kueri aktif untuk muat ulang). */
+const PeriksaWaliTersimpan = ({ nama }) => {
+  const kueri = kueriPeriksaWaliTersimpan(nama);
+  const { data, status } = useQuery({
+    queryKey: kueri?.queryKey ?? [...AWALAN_KUERI_PERIKSA_WALI, { q: '' }],
+    queryFn: async () => {
+      const res = await axiosInstance.get(kueri.url);
+      return bacaDaftarPeriksaWali(res.data);
+    },
+    enabled: Boolean(kueri),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  if (!kueri || status !== 'success') return null;
+  return (
+    <Typography variant="body2" component="div" sx={{ mb: 1 }}>
+      {data.length === 0
+        ? `Belum ada wali bernama "${nama.trim()}" pada data yang terakhir dimuat.`
+        : `Wali atau murid dengan nama serupa pada data terakhir: ${data.map((w) => `${w.namaWali} (murid: ${w.namaMurid})`).join('; ')}.`}
+    </Typography>
+  );
+};
+PeriksaWaliTersimpan.propTypes = { nama: PropTypes.string };
+
+const DaftarLangkah = ({ langkah }) => (
+  <Box component="ul" sx={{ m: 0, pl: 2.25 }}>
+    {langkah.map((teks) => (
+      <Typography component="li" variant="body2" key={teks} sx={{ mb: 0.25 }}>{teks}</Typography>
+    ))}
+  </Box>
+);
+DaftarLangkah.propTypes = { langkah: PropTypes.arrayOf(PropTypes.string).isRequired };
 
 const enumHubunganKeluarga = ['Ayah', 'Ibu', 'Kakak', 'Paman', 'Bibi', 'Wali Lainnya'];
 
@@ -63,8 +109,11 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [sudahBerhasil, setSudahBerhasil] = useState(false);
   const [galatSimpan, setGalatSimpan] = useState(null);
-  // Tautan aktivasi bersifat rahasia: hanya disimpan di state lokal komponen ini,
-  // tidak pernah dicatat ke konsol, URL, atau penyimpanan peramban.
+  const [pernahTidakPasti, setPernahTidakPasti] = useState(false);
+  const kunciTambah = useKunciHasilTidakPasti(KUNCI_TAMBAH_WALI, { daftarKunciKueri: KUNCI_PERIKSA_WALI });
+  const { fiturAktif: whatsappAktif } = useStatusWhatsapp();
+  // Tautan aktivasi bersifat rahasia: disimpan di state lokal komponen ini; entri cache mutasi TanStack dibuang
+  // saat form dilepas (`gcTime: 0`). Tidak pernah dicatat ke konsol, URL, atau penyimpanan peramban.
   const [hasilTambah, setHasilTambah] = useState(null);
   const [tautanTersalin, setTautanTersalin] = useState(false);
   const [galatSalin, setGalatSalin] = useState('');
@@ -75,6 +124,10 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
     const timer = setTimeout(() => navigate('/dashboard/admin-sekolah/wali-siswa'), 2000);
     return () => clearTimeout(timer);
   }, [sudahBerhasil, hasilTambah, navigate]);
+
+  useEffect(() => {
+    if (kunciTambah.terkunci) setPernahTidakPasti(true);
+  }, [kunciTambah.terkunci]);
 
   useEffect(() => {
     if (!tautanTersalin) return undefined;
@@ -92,13 +145,14 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   });
 
   const mutation = useMutation({
-    ...OPSI_MUTASI_WALI,
+    ...OPSI_MUTASI_TAMBAH_WALI,
     mutationKey: ['tambahWaliSiswa'],
     mutationFn: async (payload) => {
       const response = await axiosInstance.post('/api/v1/admin-sekolah/wali-siswa', payload);
       return response.data;
     },
     onSuccess: (data) => {
+      catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_WALI, hasilTidakPasti: false });
       const hasil = bacaHasilTambahWali(data);
       setGalatSimpan(null);
       setError?.('');
@@ -113,11 +167,17 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       }
       queryClient.invalidateQueries({ queryKey: ['waliSiswa-filter'] });
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       const info = bacaGalatSimpanWali(err, {
         pesanBawaan: 'Terjadi kesalahan saat menambahkan data wali murid.',
       });
-      setGalatSimpan(info);
+      catatHasilMutasiPadaKunci({
+        kunci: KUNCI_TAMBAH_WALI,
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+        konteks: { nama: variables?.name ?? '' },
+      });
+      setGalatSimpan(info.hasilTidakPasti ? null : info);
       setError?.('');
       setSuccess?.('');
       if (info.hasilTidakPasti) {
@@ -148,7 +208,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (kunciKirimRef.current || mutation.isPending || sudahBerhasil) return;
+    if (kunciKirimRef.current || mutation.isPending || sudahBerhasil || kunciTambah.terkunci) return;
     kunciKirimRef.current = true;
     setGalatSimpan(null);
     setError?.('');
@@ -223,6 +283,9 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
                 Tautan Aktivasi Akun (bersifat rahasia, sampaikan langsung kepada wali terkait)
               </Typography>
+              <Alert severity="warning" sx={{ mb: 1 }}>
+                Tautan ini hanya tampil sekali. Sesudah halaman ini ditinggalkan, tautan tidak dapat ditampilkan ulang dari web; salin sebelum kembali ke daftar.
+              </Alert>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }}>
                 <CustomOutlinedInput
                   id="link-aktivasi-wali"
@@ -277,19 +340,38 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
     );
   }
 
-  const terkunci = Boolean(mutation.isPending || sudahBerhasil);
+  const terkunci = Boolean(mutation.isPending || sudahBerhasil || kunciTambah.terkunci);
+  const langkahPemulihan = langkahPemulihanTambahWali({ whatsappAktif });
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
+      <PanelHasilTidakPasti
+        entri={kunciTambah.entri}
+        labelDaftar="data wali"
+        onMuatUlang={kunciTambah.muatUlang}
+        dinonaktifkan={mutation.isPending}
+        sx={{ mt: 4, mb: 1 }}
+      >
+        <PeriksaWaliTersimpan nama={kunciTambah.entri?.konteks?.nama ?? formState.name} />
+        <DaftarLangkah langkah={langkahPemulihan} />
+      </PanelHasilTidakPasti>
       {galatSimpan && (
         <AlertOtomatis
-          severity={galatSimpan.hasilTidakPasti ? 'warning' : 'error'}
+          severity="error"
           durasi={0}
           tombolTutup
           onTutup={() => setGalatSimpan(null)}
           sx={{ mt: 4, mb: 1 }}
         >
           {galatSimpan.pesan}
+          {pernahTidakPasti && adalahEmailSudahDigunakan(galatSimpan) && (
+            <Box sx={{ mt: 1 }}>
+              <Typography variant="body2" sx={{ mb: 0.5 }}>
+                Percobaan sebelumnya kemungkinan sudah tersimpan:
+              </Typography>
+              <DaftarLangkah langkah={langkahPemulihan.slice(1)} />
+            </Box>
+          )}
         </AlertOtomatis>
       )}
       <Grid container spacing={2} rowSpacing={1}>
@@ -556,7 +638,11 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={terkunci}>Simpan</SubmitButton>
+        {kunciTambah.terkunci ? (
+          <Button type="button" variant="contained" disabled sx={{ textTransform: 'none' }}>Simpan</Button>
+        ) : (
+          <SubmitButton isLoading={terkunci}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

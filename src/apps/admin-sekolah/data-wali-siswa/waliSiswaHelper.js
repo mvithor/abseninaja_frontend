@@ -5,19 +5,104 @@
  * Tanpa impor React/MUI/axios agar dapat diuji langsung dengan `node --test`.
  */
 
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  klasifikasiHasilTidakPasti,
+  teksServerAman,
+} from '../../../utils/hasilTidakPasti.js';
+
 export const KODE_GALAT_WALI = Object.freeze({
   SISWA_TIDAK_AKTIF: 'SISWA_TIDAK_AKTIF',
   WHATSAPP_NONAKTIF: 'WHATSAPP_NONAKTIF',
 });
 
-export const OPSI_MUTASI_WALI = Object.freeze({
-  networkMode: 'always',
-});
+/** Opsi mutasi ubah wali (tanpa jeda luring, tanpa ulang otomatis). */
+export const OPSI_MUTASI_WALI = OPSI_MUTASI_TANPA_JEDA;
+
+/**
+ * Opsi mutasi tambah wali: variabel memuat sandi dan jawaban memuat `link_aktivasi`, jadi entri cache mutasi
+ * TanStack dibuang begitu form dilepas (`gcTime: 0`, A-L5). Isi tetap dibaca dari state komponen.
+ */
+export const OPSI_MUTASI_TAMBAH_WALI = Object.freeze({ ...OPSI_MUTASI_TANPA_JEDA, gcTime: 0 });
 
 export const PESAN_SIMPAN_WALI_TIDAK_PASTI = (
-  'Hasil penyimpanan data wali belum dapat dipastikan karena koneksi terputus atau server tidak menjawab. '
-  + 'Muat ulang daftar wali sebelum menyimpan lagi.'
+  'Hasil penyimpanan data wali belum dapat dipastikan karena koneksi terputus atau server tidak menjawab dengan pasti. '
+  + 'Muat ulang data sebelum menyimpan lagi.'
 );
+
+export const KUNCI_TAMBAH_WALI = 'wali:tambah';
+
+/** Kunci hasil belum pasti untuk ubah satu wali. */
+export function kunciUbahWali(id) {
+  return typeof id === 'string' && id.trim() !== '' ? `wali:ubah:${id.trim().toLowerCase()}` : null;
+}
+
+/**
+ * Kueri pemeriksa sesudah tambah wali belum pasti: daftar wali dicari dengan nama wali (parameter `q`
+ * `getAllWaliSiswa`, d756b29, mencocokkan nama wali atau nama murid). Kunci berawalan `waliSiswa-filter`
+ * supaya ikut ditandai usang bersama daftar wali, tetapi tidak berbenturan dengan kunci halaman daftar.
+ */
+export const AWALAN_KUERI_PERIKSA_WALI = Object.freeze(['waliSiswa-filter', 'periksa']);
+
+export function kueriPeriksaWaliTersimpan(nama) {
+  const q = typeof nama === 'string' ? nama.trim().slice(0, 100) : '';
+  if (!q) return null;
+  const qs = new URLSearchParams({ page: '1', limit: '10', q });
+  return {
+    queryKey: [...AWALAN_KUERI_PERIKSA_WALI, { q }],
+    url: `/api/v1/admin-sekolah/wali-siswa?${qs.toString()}`,
+  };
+}
+
+/** Baris pemeriksa: nama wali dan murid tertaut saja (daftar wali tidak memuat email). */
+export function bacaDaftarPeriksaWali(respons) {
+  const data = Array.isArray(respons?.data) ? respons.data : [];
+  return data.map((baris) => ({
+    id: baris?.id ?? '',
+    namaWali: teksTerisi(baris?.nama_wali) ?? '-',
+    namaMurid: teksTerisi(baris?.nama_siswa) ?? '-',
+  }));
+}
+
+/**
+ * Langkah pemulihan tambah wali yang hasilnya belum pasti (A-M3), hanya yang benar-benar ada di backend d756b29:
+ * - `addWaliSiswa` membuat akun dengan sandi dari form; masuk aplikasi seluler tidak memeriksa aktivasi
+ *   (`sign-in-controller.js`), jadi wali dapat masuk dengan email dan sandi itu;
+ * - email ganda ditolak 400 "Email sudah digunakan", jadi kirim ulang tidak membuat akun kedua;
+ * - tautan aktivasi hanya ada di jawaban yang hilang; `POST /wali-siswa/:id/resend` mengirim info akun
+ *   TANPA tautan dan hanya bila WhatsApp aktif; `resendActivationLink` tidak memiliki rute. Saat WhatsApp mati,
+ *   web tidak memiliki jalan memperoleh tautan aktivasi (dilaporkan sebagai permintaan backend).
+ */
+export function langkahPemulihanTambahWali({ whatsappAktif = null } = {}) {
+  const langkah = [
+    'Muat ulang data lalu periksa apakah nama wali sudah muncul. Kirim ulang tidak membuat akun ganda: server menolak email yang sudah dipakai.',
+    'Bila wali ternyata sudah tersimpan, akunnya memakai email dan sandi yang diisi di form ini, dan wali dapat masuk ke aplikasi seluler dengan email dan sandi tersebut.',
+    'Tautan aktivasi dari percobaan tadi tidak dapat ditampilkan ulang dari web.',
+  ];
+  if (whatsappAktif === true) {
+    langkah.push('Info akun (email, tanpa tautan aktivasi) dapat dikirim ulang ke nomor wali lewat tombol kirim ulang info akun di daftar wali.');
+  } else {
+    langkah.push('Saat layanan WhatsApp nonaktif, web tidak memiliki jalan untuk memperoleh tautan aktivasi baru; sampaikan email dan sandi kepada wali secara langsung.');
+  }
+  return langkah;
+}
+
+/** Penolakan email ganda dari `addWaliSiswa` (400 tanpa `kode`; dicocokkan dari teks server). */
+export function adalahEmailSudahDigunakan(infoGalat) {
+  return Boolean(infoGalat && infoGalat.status === 400 && /email sudah digunakan/i.test(String(infoGalat.pesan || '')));
+}
+
+/**
+ * Kueri dropdown murid untuk form ubah wali (M10): selalu menyertakan murid tertaut lewat `sertakan`
+ * supaya murid yang tidak lagi aktif tetap dapat dipilih dan diberi tanda.
+ */
+export function kueriDropdownSiswaUbahWali({ potret = null, waliData = null } = {}) {
+  const sertakan = bangunQuerySertakan(potret?.siswa_id ?? waliData?.siswa_id);
+  return {
+    queryKey: ['siswaOptions', sertakan || ''],
+    url: buatUrlDropdownSiswaSertakan(sertakan),
+  };
+}
 
 const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BATAS_SERTAKAN = 200;
@@ -178,12 +263,10 @@ export function bacaGalatSimpanWali(
   galat,
   { pesanBawaan = 'Terjadi kesalahan saat menyimpan data wali murid.' } = {},
 ) {
-  const respons = galat?.response;
-  const status = typeof respons?.status === 'number' ? respons.status : null;
-  const data = adalahObjekBiasa(respons?.data) ? respons.data : null;
+  const info = klasifikasiHasilTidakPasti(galat);
+  const { status, data } = info;
 
-  const tanpaRespons = galat !== null && typeof galat === 'object' && !respons;
-  if (tanpaRespons || (status !== null && status >= 500 && !data)) {
+  if (info.hasilTidakPasti) {
     return {
       status,
       kode: null,
@@ -194,9 +277,9 @@ export function bacaGalatSimpanWali(
 
   const kode = teksTerisi(data?.kode);
   const pesanServer = (
-    rangkumErrors(data?.errors)
-    ?? teksTerisi(data?.msg)
-    ?? teksTerisi(data?.message)
+    teksServerAman(rangkumErrors(data?.errors))
+    ?? teksServerAman(data?.msg)
+    ?? teksServerAman(data?.message)
   );
   const pesanDariKode = kode === KODE_GALAT_WALI.SISWA_TIDAK_AKTIF
     ? 'Murid tidak lagi aktif di sekolah.'
