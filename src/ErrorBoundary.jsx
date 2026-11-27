@@ -9,14 +9,17 @@ const PERAMBAN = {
 };
 
 // Dipasang di luar tema dan penyedia apa pun, jadi hanya memakai elemen dan gaya bawaan peramban.
+// `position: fixed` agar margin bawaan `body` (CssBaseline ikut terlepas) tidak menimbulkan gulir.
 const GAYA = {
   latar: {
-    minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+    position: 'fixed', inset: 0, overflow: 'auto', boxSizing: 'border-box',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
     background: '#ffffff', color: '#1f2937', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", textAlign: 'center',
   },
-  isi: { maxWidth: 420 },
+  // `margin: auto` menjaga bagian atas tetap dapat digulir pada layar yang sangat pendek.
+  isi: { maxWidth: 420, margin: 'auto' },
   tombol: {
-    marginTop: 16, padding: '10px 20px', border: 0, borderRadius: 8, cursor: 'pointer',
+    minHeight: 44, marginTop: 16, padding: '10px 20px', border: 0, borderRadius: 8, cursor: 'pointer',
     background: '#1d4ed8', color: '#ffffff', font: 'inherit', fontWeight: 600,
   },
 };

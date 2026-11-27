@@ -76,6 +76,14 @@ describe('ErrorBoundary', () => {
     assert.match(teksPohon(boundary.render()), /koneksi/i);
   });
 
+  it('layar galat menutup viewport tanpa gulir tambahan dan tombolnya setinggi target sentuh', () => {
+    const { boundary } = jatuhkan(new Error('x'));
+    const pohon = boundary.render();
+    assert.equal(pohon.props.style.position, 'fixed');
+    assert.equal(pohon.props.style.boxSizing, 'border-box');
+    assert.ok(tombol(pohon).props.style.minHeight >= 44);
+  });
+
   it('terpasang paling luar pada akar aplikasi', () => {
     const sumber = readFileSync(new URL('../../index.jsx', import.meta.url), 'utf8');
     assert.match(sumber, /root\.render\(\s*<ErrorBoundary>/);
