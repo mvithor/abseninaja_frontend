@@ -5,7 +5,7 @@ import {
   MenuItem,
   Typography
 } from "@mui/material";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
@@ -16,14 +16,15 @@ import DialogKonfirmasiTanpaOffering from "../DialogKonfirmasiTanpaOffering";
 import {
   KEADAAN_AWAL_FORM_TAMBAH_SEMESTER,
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
+  aksiDialogTambahSemester,
   buatPermintaanTambahSemester,
-  buatPermintaanTambahSemesterUlang,
-  buatPermintaanTambahSemesterNonaktif,
   alamatBukaSalin,
   idSemesterDariRespons,
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
+  navigasiSesudahTambahSemester,
+  pesanGalatPengguna,
   reducerKonfirmasiSemester,
 } from "../aktivasiSemester";
 
@@ -49,6 +50,7 @@ const fetchTahunAjaran = async () => {
 
 const SemesterAjaranForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [formState, setFormState] = useState(() => ({ ...KEADAAN_AWAL_FORM_TAMBAH_SEMESTER }));
   const [konfirmasi, dispatchKonfirmasi] = useReducer(
     reducerKonfirmasiSemester,
@@ -72,7 +74,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
   // jadi pesannya dimunculkan lewat efek yang mengamati status query.
   useEffect(() => {
     if (!tahunError) return undefined;
-    setError(tahunErr?.response?.data?.msg || "Gagal memuat data tahun ajaran");
+    setError(pesanGalatPengguna(tahunErr, "Gagal memuat data tahun ajaran"));
     setSuccess("");
     return undefined;
   }, [tahunError, tahunErr, setError, setSuccess]);
@@ -102,15 +104,16 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     },
     onSuccess: (data, permintaan) => {
       dispatchKonfirmasi({ type: "SELESAI" });
+      // daftar semester wajib memuat semester baru (alat salin dibuka dari daftar lewat ?salin=)
+      queryClient.invalidateQueries({ queryKey: ["semester"] });
       if (permintaan?.lanjutSalin) {
         // semester tersimpan NONAKTIF; langsung buka alat salin untuk semester baru ini
         navigate(alamatBukaSalin(idSemesterDariRespons(data)));
         return;
       }
-      setSuccess(data.msg);
+      setSuccess(data?.msg || "Semester berhasil ditambahkan");
       setError("");
       setLocalError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/semester-ajaran"), 3000);
     },
     onError: (err, variables) => {
       const info = klasifikasiGalatSemester(err, {
@@ -132,6 +135,16 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       kunciKirimRef.current = false;
     },
   });
+
+  // kembali ke daftar sesudah berhasil; timer dibersihkan bila layar ditinggalkan lebih dulu
+  const navigasiSukses = navigasiSesudahTambahSemester({ berhasil: mutation.isSuccess, permintaan: mutation.variables });
+  const alamatSukses = navigasiSukses?.alamat ?? null;
+  const tundaSukses = navigasiSukses?.tundaMs ?? 0;
+  useEffect(() => {
+    if (!alamatSukses) return undefined;
+    const t = setTimeout(() => navigate(alamatSukses), tundaSukses);
+    return () => clearTimeout(t);
+  }, [alamatSukses, tundaSukses, navigate]);
 
   const terkunci = () =>
     kirimSemesterTerkunci({
@@ -210,6 +223,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     kunciKirimRef.current = true;
     mutation.mutate(permintaanUlang);
   };
+  const aksiDialog = aksiDialogTambahSemester(kirimUlangDariDialog);
 
   const handleCancel = () => {
     navigate(-1);
@@ -319,13 +333,8 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         pesan={konfirmasi.pesan}
         memproses={mutation.isPending}
         onBatal={() => dispatchKonfirmasi({ type: "TUTUP" })}
-        onKonfirmasi={() => kirimUlangDariDialog(buatPermintaanTambahSemesterUlang)}
-        aksiSalin={{
-          label: "Simpan Nonaktif lalu Salin",
-          keterangan:
-            "Disarankan: simpan semester ini sebagai nonaktif, salin mata pelajaran dan jadwal dari semester lain, lalu aktifkan sesudah jadwal ditinjau.",
-          onClick: () => kirimUlangDariDialog(buatPermintaanTambahSemesterNonaktif),
-        }}
+        onKonfirmasi={aksiDialog.onKonfirmasi}
+        aksiSalin={aksiDialog.aksiSalin}
       />
     </Box>
   );
