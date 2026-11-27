@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Dialog, DialogTitle, DialogContent, DialogActions, Button, MenuItem } from "@mui/material";
+import { Box, Dialog, DialogTitle, DialogContent, DialogActions, Button, MenuItem, Stack } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
 import { validate as isUUID } from "uuid";
+import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import Alerts from "src/components/alerts/Alerts";
 import AddButton from "src/components/button-group/AddButton";
 import SearchButton from "src/components/button-group/SearchButton";
@@ -21,6 +22,17 @@ import {
 } from "src/components/hapus/permintaanHapus";
 import { sasaranHapusSiswa } from "src/components/hapus/sasaranHapus";
 import SiswaTable from "src/apps/admin-sekolah/data-siswa/List/SiswaTable";
+import DialogStatusMurid from "src/apps/admin-sekolah/data-siswa/List/DialogStatusMurid";
+import {
+  OPSI_MUTASI_STATUS_MURID,
+  TINDAKAN_STATUS_MURID,
+  bacaGalatStatusMurid,
+  bacaHasilStatusMurid,
+  buatPermintaanStatusMurid,
+  perluMuatUlangSetelahGalatStatus,
+  sasaranStatusMurid,
+  tindakanDariSaranHapus,
+} from "src/apps/admin-sekolah/data-siswa/statusMurid";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
@@ -63,6 +75,9 @@ const SiswaList = () => {
   const [success, setSuccess] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const dialogHapus = useDialogHapus();
+  const [dialogStatus, setDialogStatus] = useState(null);
+  const [galatStatus, setGalatStatus] = useState(null);
+  const [peringatanStatus, setPeringatanStatus] = useState([]);
 
   const [filters, setFilters] = useState({
     q: "",       
@@ -161,6 +176,38 @@ const SiswaList = () => {
     },
   });
 
+  const statusMutation = useMutation({
+    ...OPSI_MUTASI_STATUS_MURID,
+    mutationFn: async (variabel) => {
+      const permintaan = buatPermintaanStatusMurid(variabel);
+      if (!permintaan) throw new Error('Permintaan perubahan status murid tidak valid.');
+      const response = await axiosInstance.post(permintaan.url, permintaan.data);
+      return response.data;
+    },
+    onSuccess: (res, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
+      queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
+      const hasil = bacaHasilStatusMurid(res, variables.tindakan);
+      setDialogStatus(null);
+      setGalatStatus(null);
+      setSuccess(hasil.pesan);
+      setError('');
+      if (hasil.peringatan) {
+        setPeringatanStatus((prev) => [
+          ...prev,
+          { id: `${Date.now()}-${prev.length}`, nama: variables.nama, teks: hasil.peringatan },
+        ]);
+      }
+    },
+    onError: (err) => {
+      const info = bacaGalatStatusMurid(err);
+      setGalatStatus(info);
+      if (perluMuatUlangSetelahGalatStatus(info)) {
+        queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
+      }
+    },
+  });
+
   const handleEdit = (id) => {
     if (!id || !isUUID(id)) return;
     navigate(`/dashboard/admin-sekolah/siswa/edit/${id}`);
@@ -170,6 +217,43 @@ const SiswaList = () => {
     const sasaran = sasaranHapusSiswa(row);
     if (!sasaran || !isUUID(sasaran.id)) return;
     dialogHapus.buka(sasaran);
+  };
+
+  const bukaDialogStatus = (row, tindakan) => {
+    const sasaran = sasaranStatusMurid(row);
+    if (!sasaran) return;
+    setGalatStatus(null);
+    setDialogStatus({ ...sasaran, tindakan });
+  };
+
+  const handleNonaktifkan = (row) => bukaDialogStatus(row, TINDAKAN_STATUS_MURID.NONAKTIFKAN);
+  const handleKeluarkan = (row) => bukaDialogStatus(row, TINDAKAN_STATUS_MURID.KELUARKAN);
+
+  const handleAksiSaranHapus = (kodeSaran) => {
+    const tindakan = tindakanDariSaranHapus(kodeSaran);
+    const sasaranAktif = dialogHapus.target;
+    if (!tindakan || !sasaranAktif || !isUUID(sasaranAktif.id)) return;
+    dialogHapus.tutup();
+    setGalatStatus(null);
+    setDialogStatus({ id: sasaranAktif.id, nama: sasaranAktif.nama ?? '', tindakan });
+  };
+
+  const handleKonfirmasiStatus = ({ tindakan, alasanKode, catatan }) => {
+    if (!dialogStatus) return;
+    setGalatStatus(null);
+    statusMutation.mutate({
+      id: dialogStatus.id,
+      nama: dialogStatus.nama,
+      tindakan,
+      alasanKode,
+      catatan,
+    });
+  };
+
+  const handleTutupDialogStatus = () => {
+    if (statusMutation.isPending) return;
+    setDialogStatus(null);
+    setGalatStatus(null);
   };
 
   const handleConfirmDelete = (konfirmasiNama) => {
@@ -210,6 +294,21 @@ const SiswaList = () => {
           onTutup={dialogHapus.bersihkanPeringatan}
           sx={{ mb: 2 }}
         />
+        {peringatanStatus.length > 0 && (
+          <Stack spacing={1} sx={{ mb: 2 }}>
+            {peringatanStatus.map((item) => (
+              <AlertOtomatis
+                key={item.id}
+                severity="warning"
+                durasi={0}
+                tombolTutup
+                onTutup={() => setPeringatanStatus((prev) => prev.filter((p) => p.id !== item.id))}
+              >
+                {item.nama ? `${item.nama}: ${item.teks}` : item.teks}
+              </AlertOtomatis>
+            ))}
+          </Stack>
+        )}
         <Box
           sx={{
             display: "flex",
@@ -243,6 +342,8 @@ const SiswaList = () => {
           handleChangeRowsPerPage={handleChangeRowsPerPage}
           handleEdit={handleEdit}
           handleDelete={handleDelete}
+          handleNonaktifkan={handleNonaktifkan}
+          handleKeluarkan={handleKeluarkan}
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
@@ -257,6 +358,18 @@ const SiswaList = () => {
         galat={dialogHapus.galat}
         onBatal={dialogHapus.tutup}
         onKonfirmasi={handleConfirmDelete}
+        onAksiSaran={handleAksiSaranHapus}
+      />
+
+      {/* Dialog Nonaktifkan / Keluarkan Murid */}
+      <DialogStatusMurid
+        open={Boolean(dialogStatus)}
+        tindakan={dialogStatus?.tindakan ?? TINDAKAN_STATUS_MURID.NONAKTIFKAN}
+        nama={dialogStatus?.nama ?? ''}
+        memproses={statusMutation.isPending}
+        galat={galatStatus}
+        onBatal={handleTutupDialogStatus}
+        onKonfirmasi={handleKonfirmasiStatus}
       />
 
       {/* Dialog Filter */}

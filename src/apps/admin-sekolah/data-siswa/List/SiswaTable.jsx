@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconUserOff, IconUserX } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const SiswaTable = ({
@@ -27,6 +27,8 @@ const SiswaTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
+  handleNonaktifkan,
+  handleKeluarkan,
   isLoading,
   isError,
   errorMessage
@@ -102,12 +104,32 @@ const SiswaTable = ({
                   <TableCell>
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
                       <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit(dataSiswa.id)}>
+                        <IconButton onClick={() => handleEdit(dataSiswa.id)} aria-label={`Edit ${dataSiswa?.User?.name || 'murid'}`}>
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
+                      {typeof handleNonaktifkan === 'function' && (
+                        <Tooltip title="Nonaktifkan sementara" placement="bottom">
+                          <IconButton
+                            onClick={() => handleNonaktifkan(dataSiswa)}
+                            aria-label={`Nonaktifkan sementara ${dataSiswa?.User?.name || 'murid'}`}
+                          >
+                            <IconUserOff width={18} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      {typeof handleKeluarkan === 'function' && (
+                        <Tooltip title="Keluarkan dari sekolah" placement="bottom">
+                          <IconButton
+                            onClick={() => handleKeluarkan(dataSiswa)}
+                            aria-label={`Keluarkan dari sekolah ${dataSiswa?.User?.name || 'murid'}`}
+                          >
+                            <IconUserX width={18} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(dataSiswa)}>
+                        <IconButton onClick={() => handleDelete(dataSiswa)} aria-label={`Hapus ${dataSiswa?.User?.name || 'murid'}`}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
@@ -148,6 +170,8 @@ SiswaTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
+  handleNonaktifkan: PropTypes.func,
+  handleKeluarkan: PropTypes.func,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string
