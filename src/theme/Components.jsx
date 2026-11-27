@@ -18,6 +18,8 @@ function gayaTombol(palette) {
       gaya[`outlined${huruf(c)}`].color = warnaTeksStatus(palette, c, latarHalaman);
     }
   }
+  gaya.textWarning.color = palette.text.primary;
+  gaya.outlinedWarning.color = palette.text.primary;
   return gaya;
 }
 
@@ -37,7 +39,9 @@ function gayaAlert(palette) {
     gaya[`standard${huruf(c)}`] = { backgroundColor: light, color: warnaTeksStatus(palette, c, [light]) };
     gaya[`outlined${huruf(c)}`] = { borderColor: main, color: warnaTeksStatus(palette, c, latarHalaman) };
   }
+  // Peringatan memakai warna teks biasa pada kedua mode; amber tinggal pada ikon dan garis.
   for (const slot of ['standardWarning', 'outlinedWarning']) {
+    gaya[slot].color = palette.text.primary;
     gaya[slot][PILIHAN_AKSI] = { color: palette.text.primary };
   }
   return gaya;

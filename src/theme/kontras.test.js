@@ -107,20 +107,22 @@ for (const mode of MODE) {
   }
 }
 
-test('mode terang: tombol dan alert peringatan memakai warna teks tema, ikonnya tetap amber', () => {
-  const tema = susunTema({ mode: 'light', namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
-  const { MuiButton, MuiAlert, MuiChip, MuiCssBaseline } = tema.components;
-  const tulisan = tema.palette.text.primary;
-  assert.equal(MuiButton.styleOverrides.textWarning.color, tulisan);
-  assert.equal(MuiButton.styleOverrides.outlinedWarning.color, tulisan);
-  assert.equal(MuiChip.styleOverrides.outlinedWarning.color, tulisan);
-  for (const slot of ['standardWarning', 'outlinedWarning']) {
-    assert.equal(MuiAlert.styleOverrides[slot].color, tulisan);
-    const aksi = MuiAlert.styleOverrides[slot]['& .MuiAlert-action .MuiButton-root:not(.MuiButton-contained):not(:hover)'];
-    assert.equal(aksi.color, tulisan);
+test('tombol dan alert peringatan memakai warna teks tema pada kedua mode, ikonnya tetap amber', () => {
+  for (const mode of MODE) {
+    const tema = susunTema({ mode, namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
+    const { MuiButton, MuiAlert, MuiChip, MuiCssBaseline } = tema.components;
+    const tulisan = tema.palette.text.primary;
+    assert.equal(MuiButton.styleOverrides.textWarning.color, tulisan);
+    assert.equal(MuiButton.styleOverrides.outlinedWarning.color, tulisan);
+    if (mode === 'light') assert.equal(MuiChip.styleOverrides.outlinedWarning.color, tulisan);
+    for (const slot of ['standardWarning', 'outlinedWarning']) {
+      assert.equal(MuiAlert.styleOverrides[slot].color, tulisan);
+      const aksi = MuiAlert.styleOverrides[slot]['& .MuiAlert-action .MuiButton-root:not(.MuiButton-contained):not(:hover)'];
+      assert.equal(aksi.color, tulisan);
+    }
+    const ikon = MuiCssBaseline.styleOverrides['.MuiAlert-root.MuiAlert-colorWarning:not(.MuiAlert-filled) .MuiAlert-icon'];
+    assert.equal(ikon.color, `${tema.palette.warning.main}!important`);
   }
-  const ikon = MuiCssBaseline.styleOverrides['.MuiAlert-root.MuiAlert-colorWarning:not(.MuiAlert-filled) .MuiAlert-icon'];
-  assert.equal(ikon.color, `${tema.palette.warning.main}!important`);
 });
 
 test('isian peringatan tetap amber saat hover', () => {
