@@ -25,6 +25,15 @@ export const buatRequestInterceptor = ({ getAccessToken, isTokenExpired, forceLo
       return config;
     }
 
+    // Permintaan yang terikat pada sesi pembuatnya (unggahan) diperiksa di sini: tidak ada giliran asinkron
+    // antara pemeriksaan ini dan penempelan token, jadi token akun lain tidak pernah menempel padanya.
+    if (config.sesiMasihSama?.() === false) {
+      return Promise.reject(Object.assign(new Error('Sesi berganti sebelum permintaan dikirim.'), {
+        code: 'ERR_CANCELED',
+        tanpaKirim: true,
+      }));
+    }
+
     const token = getAccessToken();
 
     if (token) {

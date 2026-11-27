@@ -22,22 +22,35 @@ const buatGalatBatal = () => {
 };
 
 // Keluar akun baru mengganti nomor sesi sesudah server menjawab. Permintaan keluar yang sedang berjalan dihitung
-// tersendiri agar unggahan tidak dikirim ulang selama jeda itu.
-let jumlahPermintaanKeluar = 0;
-const klienDipantau = new WeakSet();
+// tersendiri (per klien) agar unggahan tidak dikirim ulang selama jeda itu.
+const permintaanKeluar = new WeakMap();
 
 const pantauPermintaanKeluar = (klien) => {
   const pencegat = klien?.interceptors?.request;
-  if (typeof pencegat?.use !== 'function' || klienDipantau.has(klien)) return;
-  klienDipantau.add(klien);
+  if (typeof pencegat?.use !== 'function' || permintaanKeluar.has(klien)) return;
+  permintaanKeluar.set(klien, 0);
   pencegat.use((config) => {
-    if (isLogoutRequest(config.url)) jumlahPermintaanKeluar += 1;
+    if (isLogoutRequest(config.url)) permintaanKeluar.set(klien, permintaanKeluar.get(klien) + 1);
     return config;
   });
 };
 
-/** Berubah setiap kali sesi masuk berakhir atau berganti: keluar, keluar paksa, atau masuk akun lain. */
-const penandaSesi = () => `${penyimpanKunciHasilTidakPasti.sesi()}:${jumlahPermintaanKeluar}`;
+/** Menjalankan jeda yang juga berakhir begitu sesi berganti, agar berkas tidak tertahan sampai jeda habis. */
+const tundaSelamaSesiSama = async (tunda, ms, signal, sesiBerganti) => {
+  const pengontrol = new AbortController();
+  const bangunkan = () => pengontrol.abort();
+  const periksaSesi = () => { if (sesiBerganti()) bangunkan(); };
+  const lepas = penyimpanKunciHasilTidakPasti.langgan(periksaSesi);
+  signal?.addEventListener('abort', bangunkan, { once: true });
+  try {
+    periksaSesi();
+    if (signal?.aborted) bangunkan();
+    await tunda(ms, pengontrol.signal);
+  } finally {
+    lepas();
+    signal?.removeEventListener('abort', bangunkan);
+  }
+};
 
 const buatGalatJalur = () => {
   const err = new Error('Jalur unggahan tidak valid.');
@@ -143,10 +156,13 @@ export async function kirimUnggah(opsi) {
   );
   const maksPercobaan = batasUlang + 1;
   // Dicatat sebelum `await` apa pun: pemilik unggahan adalah sesi saat fungsi dipanggil.
-  const sesiAwal = penandaSesi();
-  const sesiBerganti = () => penandaSesi() !== sesiAwal;
+  // Nomor sesi berubah setiap kali sesi masuk berakhir atau berganti: keluar, keluar paksa, atau masuk akun lain.
+  const sesiAwal = penyimpanKunciHasilTidakPasti.sesi();
   const httpKlien = klien ?? (await ambilKlienBawaan());
   pantauPermintaanKeluar(httpKlien);
+  const keluarAwal = permintaanKeluar.get(httpKlien);
+  const sesiBerganti = () => penyimpanKunciHasilTidakPasti.sesi() !== sesiAwal
+    || permintaanKeluar.get(httpKlien) !== keluarAwal;
   const metodeBersih = String(metode || 'post').toLowerCase();
 
   const laporkanBatal = (galat, info, percobaan) => {
@@ -167,6 +183,7 @@ export async function kirimUnggah(opsi) {
   };
 
   for (let percobaan = 0; percobaan <= batasUlang; percobaan += 1) {
+    if (sesiBerganti()) throw batalkan(percobaan);
     panggilStatusAman(onStatus, {
       tahap: 'mengirim',
       percobaan: percobaan + 1,
@@ -183,12 +200,15 @@ export async function kirimUnggah(opsi) {
       url,
       data,
       timeout,
+      // Dibaca interceptor request aplikasi sesaat sebelum token ditempel.
+      sesiMasihSama: () => !sesiBerganti(),
       ...(signal ? { signal } : {}),
       ...(headers ? { headers } : {}),
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
 
-    // Pemeriksaan terakhir tepat sebelum kirim, tanpa `await` di antaranya.
+    // Untuk klien tanpa interceptor aplikasi. Interceptor axios berjalan asinkron, jadi pemeriksaan yang menentukan
+    // ada pada `sesiMasihSama` di atas.
     if (sesiBerganti()) throw batalkan(percobaan);
 
     let respons;
@@ -216,7 +236,7 @@ export async function kirimUnggah(opsi) {
         });
 
         try {
-          await tunda(jedaDetik * 1000, signal);
+          await tundaSelamaSesiSama(tunda, jedaDetik * 1000, signal, sesiBerganti);
         } catch (galatTunda) {
           throw laporkanBatal(galatTunda, analisisGalatUnggah(galatTunda), percobaan);
         }

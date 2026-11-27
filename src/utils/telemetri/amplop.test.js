@@ -111,7 +111,7 @@ before(async () => {
   // 1. galat render (dari ErrorBoundary)
   const render = new TypeError(`${KALIMAT_UMPAN} gagal`);
   render.rincian = UMPAN;
-  render.stack = `TypeError: ${KALIMAT_UMPAN}\n    at ${UMPAN.nama} (https://res.cloudinary.com/demo/${UMPAN.cloudinary}/a.js:1:1)\n    at simpan (http://app.tiruan.test/assets/index-abc.js?${UMPAN.query}:10:5)`;
+  render.stack = `TypeError: ${KALIMAT_UMPAN} gagal\n    at ${UMPAN.nama} (https://res.cloudinary.com/demo/${UMPAN.cloudinary}/a.js:1:1)\n    at simpan (http://app.tiruan.test/assets/index-abc.js?${UMPAN.query}:10:5)`;
   telemetri.tangkap(render, { mekanisme: 'react_error_boundary' });
   // 2. galat tak tertangani
   target.dispatchEvent(Object.assign(new Event('error'), { error: new Error(KALIMAT_UMPAN, { cause: new Error(UMPAN.sandi) }) }));

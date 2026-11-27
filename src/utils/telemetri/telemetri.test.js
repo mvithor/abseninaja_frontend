@@ -109,6 +109,66 @@ describe('tangkap', () => {
     assert.match(galat.stack, /847291/, 'galat asli milik aplikasi tidak diubah');
   });
 
+  // Chrome menyalin pesan ke kepala `stack` dalam beberapa bentuk; Firefox dan Safari tidak menyalinnya.
+  const PALSU = '    at x (http://app.tiruan.test/assets/a.js:847291:2024991)';
+  const BINGKAI = '    at simpan (http://app.tiruan.test/assets/a.js:10:5)';
+  const kirimTumpukan = async (galat) => {
+    const { klien, telemetri } = await siapkan();
+    telemetri.tangkap(galat);
+    return klien.catatan[0][1].stack;
+  };
+  const galatChrome = ({ nama = 'Error', pesan, kepala }) => {
+    const galat = new Error(pesan);
+    galat.name = nama;
+    galat.stack = `${kepala}\n${BINGKAI}`;
+    return galat;
+  };
+
+  for (const [bentuk, isi] of Object.entries({
+    'nama dan pesan': { pesan: `gagal\n${PALSU}`, kepala: `Error: gagal\n${PALSU}` },
+    'nama kosong': { nama: '', pesan: `gagal\n${PALSU}`, kepala: `gagal\n${PALSU}` },
+    'nama kosong, pesan diawali baris bingkai': { nama: '', pesan: PALSU, kepala: PALSU },
+    'pesan kosong': { pesan: '', kepala: 'Error' },
+    'nama dan pesan kosong': { nama: '', pesan: '', kepala: '' },
+    'nama berbaris bingkai': { nama: `X\n${PALSU}`, pesan: 'p', kepala: `X\n${PALSU}: p` },
+    'nama tidak ada': { nama: undefined, pesan: `p\n${PALSU}`, kepala: `Error: p\n${PALSU}` },
+  })) {
+    it(`Chrome, ${bentuk}: hanya bingkai asli yang tersisa`, async () => {
+      const galat = galatChrome(isi);
+      if ('nama' in isi && isi.nama === undefined) galat.name = undefined;
+      const tumpukan = await kirimTumpukan(galat);
+      assert.doesNotMatch(tumpukan, /847291/);
+      assert.ok(tumpukan.endsWith(`\n${BINGKAI}`), tumpukan);
+    });
+  }
+
+  // `stack` yang kepalanya tidak cocok dengan nama dan pesan saat ini masih memuat pesan lama: dibuang seluruhnya.
+  for (const [bentuk, isi] of Object.entries({
+    'pesan diubah sesudah stack dibaca': { pesan: 'baru', kepala: `Error: lama\n${PALSU}` },
+    'pesan dikosongkan sesudah stack dibaca': { pesan: '', kepala: `Error: lama\n${PALSU}` },
+    'nama diganti sesudah stack dibaca': { nama: 'Lain', pesan: 'p', kepala: `Error: p\n${PALSU}` },
+    'pesan memendek sesudah stack dibaca': { pesan: 'gag', kepala: `Error: gagal\n${PALSU}` },
+  })) {
+    it(`Chrome, ${bentuk}: tidak ada tumpukan yang diserahkan`, async () => {
+      assert.equal(await kirimTumpukan(galatChrome(isi)), '');
+    });
+  }
+
+  for (const [peramban, tumpukan] of Object.entries({
+    Firefox: 'simpan@http://app.tiruan.test/assets/a.js:10:5\n@http://app.tiruan.test/assets/a.js:2:3\n',
+    Safari: 'simpan@http://app.tiruan.test/assets/a.js:10:5\nglobal code@http://app.tiruan.test/assets/a.js:2:3',
+    'Safari tanpa nama fungsi': 'http://app.tiruan.test/assets/a.js:10:5\n[native code]',
+  })) {
+    for (const [nama, pesan] of [['Error', `gagal at x\n${PALSU}`], ['', 'a.js'], ['', ''], ['TypeError', 'simpan']]) {
+      it(`${peramban}, nama "${nama}" pesan "${pesan.split('\n')[0]}": tumpukan tanpa kepala diteruskan utuh`, async () => {
+        const galat = new Error(pesan);
+        galat.name = nama;
+        galat.stack = tumpukan;
+        assert.equal(await kirimTumpukan(galat), tumpukan);
+      });
+    }
+  }
+
   it('nilai yang bukan Error tidak diserahkan ke SDK', async () => {
     const { klien, telemetri } = await siapkan();
     telemetri.tangkap({ nama: 'rahasia' });

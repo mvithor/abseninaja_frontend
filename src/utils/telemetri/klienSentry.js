@@ -3,7 +3,8 @@
 // penangkap global). Penangkapan dilakukan aplikasi sendiri (`telemetri.js`).
 
 import {
-  addBreadcrumb, captureException, dedupeIntegration, init, makeFetchTransport,
+  addBreadcrumb, captureException, dedupeIntegration, getCurrentScope, getGlobalScope, getIsolationScope, init,
+  makeFetchTransport, SDK_VERSION,
 } from '@sentry/react';
 import { KODE_GALAT_DIKENAL } from './kosakataKode.js';
 import { saringBreadcrumb, saringEvent } from './saring.js';
@@ -24,19 +25,27 @@ const TANPA_DATA = Object.freeze({
   frameContextLines: 0,
 });
 
-// Lapis kedua sesudah penyaring: apa pun yang dibuat SDK, hanya butir "event" yang boleh keluar. Kepala amplop
-// dan kepala butir disusun ulang, sehingga konteks tracing, DSN, atau kunci lain tidak ikut.
-export const hanyaGalat = (buatTransport) => (opsi) => {
+// Identitas SDK pada muatan keluar. `infer_ip: never` melarang server Sentry menyimpulkan alamat IP pengirim.
+const SDK = Object.freeze({ name: 'sentry.javascript.react', version: SDK_VERSION });
+const PENGATURAN_SDK = Object.freeze({ infer_ip: 'never' });
+
+// Lapis kedua sesudah penyaring. Yang boleh keluar hanya event yang dikenali `susunanDari` sebagai hasil penyusun,
+// dan yang dikirim adalah salinan susunan itu, bukan objek yang sudah sempat disentuh SDK. Jalur yang tidak memanggil
+// `beforeSend` (galat internal SDK, amplop yang dikirim langsung) karenanya berhenti di sini. Kepala amplop dan kepala
+// butir ditulis ulang, sehingga konteks tracing, DSN, atau kunci lain tidak ikut.
+export const hanyaGalat = (buatTransport, susunanDari = () => undefined) => (opsi) => {
   const asli = buatTransport(opsi);
   return {
-    send: (amplop) => {
-      const [kepala, butir] = amplop;
-      const galat = butir
-        .filter(([kepalaButir]) => kepalaButir.type === 'event')
-        .map(([, isi]) => [{ type: 'event' }, isi]);
+    send: ([, butir]) => {
+      const galat = butir.flatMap(([kepalaButir, isi]) => {
+        const susunan = kepalaButir.type === 'event' ? susunanDari(isi) : undefined;
+        return susunan
+          ? [[{ type: 'event' }, { ...susunan, sdk: { ...SDK, settings: PENGATURAN_SDK } }]]
+          : [];
+      });
       if (galat.length === 0) return Promise.resolve({});
-      const { event_id, sent_at, sdk } = kepala;
-      return asli.send([{ event_id, sent_at, sdk: sdk && { name: sdk.name, version: sdk.version } }, galat]);
+      const [[, { event_id }]] = galat;
+      return asli.send([{ event_id, sent_at: new Date().toISOString(), sdk: SDK }, galat]);
     },
     flush: (batas) => asli.flush(batas),
   };
@@ -48,6 +57,8 @@ export function pasangKlien({
   konfigurasi, izin, transport = makeFetchTransport, penyaring = PENYARING,
 }) {
   const daftarIzin = { ...izin, kode: KODE_GALAT_DIKENAL, rilis: konfigurasi.rilis };
+  // Event hasil penyusun beserta salinannya saat disusun. Hanya penghuni daftar ini yang diteruskan transport.
+  const susunan = new WeakMap();
   init({
     dsn: konfigurasi.dsn,
     environment: konfigurasi.lingkungan,
@@ -62,12 +73,14 @@ export function pasangKlien({
     propagateTraceparent: false,
     enhanceFetchErrorMessages: false,
     maxBreadcrumbs: 20,
-    transport: hanyaGalat(transport),
+    transport: hanyaGalat(transport, (event) => susunan.get(event)),
     // Penyaring yang melempar berarti event atau jejak dibuang, tidak pernah terkirim mentah.
     beforeSend: (event, petunjuk) => {
       try {
         if (petunjuk) petunjuk.attachments = [];
-        return penyaring.saringEvent(event, petunjuk?.data, daftarIzin);
+        const hasil = penyaring.saringEvent(event, petunjuk?.data, daftarIzin);
+        if (hasil) susunan.set(hasil, JSON.parse(JSON.stringify(hasil)));
+        return hasil;
       } catch {
         return null;
       }
@@ -88,5 +101,8 @@ export function pasangKlien({
       captureException(galat, { mechanism: { type: mekanisme, handled: ditangani }, data });
     },
     jejak: (jejak) => addBreadcrumb(jejak),
+    kosongkanJejak: () => {
+      for (const lingkup of [getCurrentScope(), getIsolationScope(), getGlobalScope()]) lingkup.clearBreadcrumbs();
+    },
   };
 }

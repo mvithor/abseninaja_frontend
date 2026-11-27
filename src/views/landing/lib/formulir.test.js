@@ -15,6 +15,7 @@ import {
   validasi,
 } from './formulir.js';
 import { KOLOM_JEBAKAN, PESAN_GALAT, SKEMA } from '../data/formulir.js';
+import { pastikanTidakMeledak } from './ukurWaktuUji.js';
 
 // ---------------------------------------------------------------------------
 // Bantuan
@@ -61,16 +62,6 @@ const SEMUA_JENIS = ['demo', 'guru'];
 
 const namaKolom = (jenis) => SKEMA[jenis].map((k) => k.nama);
 const namaWajib = (jenis) => SKEMA[jenis].filter((k) => k.wajib).map((k) => k.nama);
-
-// Waktu eksekusi (ms) satu panggilan, setelah pemanasan agar tidak terkecoh JIT.
-function ukurMs(fn) {
-  fn();
-  const mulai = performance.now();
-  fn();
-  return performance.now() - mulai;
-}
-
-const BATAS_MS = 50;
 
 // ---------------------------------------------------------------------------
 // Skema (pengaman asumsi tes lain)
@@ -132,9 +123,9 @@ describe('bersihkan', () => {
     assert.equal(bersihkan("  Ma'had Al-Zaytun, Ibnu Sīnā  "), "Ma'had Al-Zaytun, Ibnu Sīnā");
   });
 
-  it('linear: 10.000 karakter selesai cepat', () => {
-    const masukan = ' a '.repeat(3400);
-    assert.ok(ukurMs(() => bersihkan(masukan)) < BATAS_MS);
+  it('linear: 100.000 karakter selesai tanpa ledakan waktu', () => {
+    const masukan = ' a '.repeat(34000);
+    pastikanTidakMeledak(() => bersihkan(masukan));
   });
 });
 
@@ -222,10 +213,10 @@ describe('normalisasiWhatsapp: nomor tidak valid', () => {
     for (const v of [undefined, null, 8123456789, 628123456789, {}, []]) assert.equal(normalisasiWhatsapp(v), null);
   });
 
-  it('10.000 karakter ditolak cepat', () => {
-    const panjang = '0'.repeat(10000);
+  it('100.000 karakter ditolak tanpa ledakan waktu', () => {
+    const panjang = '0'.repeat(100000);
+    pastikanTidakMeledak(() => normalisasiWhatsapp(panjang));
     assert.equal(normalisasiWhatsapp(panjang), null);
-    assert.ok(ukurMs(() => normalisasiWhatsapp(panjang)) < BATAS_MS);
   });
 });
 
@@ -312,31 +303,31 @@ describe('emailValid', () => {
     assert.equal(emailValid('  budi@sekolah.id  '), true);
   });
 
-  describe('bebas ReDoS: masukan sangat panjang selesai di bawah 50 ms', () => {
+  describe('bebas ReDoS: masukan sangat panjang selesai tanpa ledakan waktu', () => {
     const bentuk = {
-      'huruf a 10.000': 'a'.repeat(10000),
-      'a@ + a. berulang': `a@${'a.'.repeat(5000)}`,
-      'banyak @': '@'.repeat(10000),
-      'titik berulang': `a@${'.'.repeat(10000)}`,
-      'spasi berulang': `a${' '.repeat(10000)}@b.co`,
-      'tanda hubung berulang': `a@${'-'.repeat(10000)}.com`,
-      'sebagian valid lalu rusak': `${'a'.repeat(4000)}@${'b.'.repeat(3000)}!`,
+      'huruf a 100.000': 'a'.repeat(100000),
+      'a@ + a. berulang': `a@${'a.'.repeat(50000)}`,
+      'banyak @': '@'.repeat(100000),
+      'titik berulang': `a@${'.'.repeat(100000)}`,
+      'spasi berulang': `a${' '.repeat(100000)}@b.co`,
+      'tanda hubung berulang': `a@${'-'.repeat(100000)}.com`,
+      'sebagian valid lalu rusak': `${'a'.repeat(40000)}@${'b.'.repeat(30000)}!`,
     };
     for (const [nama, masukan] of Object.entries(bentuk)) {
       it(nama, () => {
-        assert.ok(masukan.length >= 10000 || nama.startsWith('a@') || nama.startsWith('sebagian'), 'panjang masukan terlalu pendek');
+        assert.ok(masukan.length >= 100000, 'panjang masukan terlalu pendek');
+        // Pengukur lebih dulu: pola eksponensial dihentikan di sana, bukan menggantung pada pemanggilan langsung.
+        pastikanTidakMeledak(() => emailValid(masukan), { nama });
         assert.equal(emailValid(masukan), false);
-        const ms = ukurMs(() => emailValid(masukan));
-        assert.ok(ms < BATAS_MS, `${nama}: ${ms.toFixed(2)} ms`);
       });
     }
 
-    it('validasi penuh (bersihkan + emailValid) untuk email 10.000 karakter', () => {
-      const nilai = { ...GURU_VALID, email: `${'a'.repeat(9990)}@b.co` };
+    it('validasi penuh (bersihkan + emailValid) untuk email 100.000 karakter', () => {
+      const nilai = { ...GURU_VALID, email: `${'a'.repeat(99990)}@b.co` };
+      pastikanTidakMeledak(() => validasi('guru', nilai));
       const hasil = validasi('guru', nilai);
       assert.equal(hasil.valid, false);
       assert.equal(hasil.galat.email, PESAN_GALAT.terlaluPanjang('Email', 254));
-      assert.ok(ukurMs(() => validasi('guru', nilai)) < BATAS_MS);
     });
   });
 });

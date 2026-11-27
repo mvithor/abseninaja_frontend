@@ -48,35 +48,50 @@ describe('penyaring yang melempar', () => {
 });
 
 describe('hanyaGalat', () => {
-  const susun = () => {
+  const susun = (susunanDari) => {
     const terkirim = [];
     const transport = hanyaGalat(() => ({
       send: async (isi) => { terkirim.push(isi); return {}; },
       flush: async () => true,
-    }))({});
+    }), susunanDari)({});
     return { terkirim, transport };
   };
-
-  it('kepala amplop dan kepala butir hanya memuat kunci yang disebut', async () => {
-    const { terkirim, transport } = susun();
-    await transport.send([
-      {
-        event_id: 'e', sent_at: 's', dsn: UMPAN, trace: { transaction: UMPAN, public_key: 'k' }, [UMPAN]: UMPAN,
-        sdk: { name: 'n', version: 'v', settings: { [UMPAN]: UMPAN } },
-      },
-      [[{ type: 'event', filename: UMPAN }, { event_id: 'e' }]],
-    ]);
-    assert.deepEqual(terkirim, [[
-      { event_id: 'e', sent_at: 's', sdk: { name: 'n', version: 'v' } },
-      [[{ type: 'event' }, { event_id: 'e' }]],
-    ]]);
+  const SDK = { name: 'sentry.javascript.react', version: Sentry.SDK_VERSION };
+  const kirimanSah = (event) => [
+    { event_id: event.event_id, sdk: SDK },
+    [[{ type: 'event' }, { ...event, sdk: { ...SDK, settings: { infer_ip: 'never' } } }]],
+  ];
+  /** Waktu kirim ditulis transport sendiri: diperiksa bentuknya, lalu dipisahkan dari pembandingan. */
+  const tanpaWaktuKirim = (terkirim) => terkirim.map(([{ sent_at, ...kepala }, butir]) => {
+    assert.match(sent_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    return [kepala, butir];
   });
 
-  it('butir selain "event" dibuang; amplop tanpa event tidak dikirim', async () => {
-    const { terkirim, transport } = susun();
-    await transport.send([{}, [[{ type: 'session' }, { [UMPAN]: UMPAN }], [{ type: 'attachment' }, UMPAN]]]);
+  it('kepala amplop dan kepala butir hanya memuat kunci yang disebut', async () => {
+    const asli = { mentah: UMPAN };
+    const { terkirim, transport } = susun((isi) => (isi === asli ? { event_id: 'e' } : undefined));
+    await transport.send([
+      {
+        event_id: UMPAN, sent_at: UMPAN, dsn: UMPAN, trace: { transaction: UMPAN, public_key: 'k' }, [UMPAN]: UMPAN,
+        sdk: { name: UMPAN, version: UMPAN, settings: { [UMPAN]: UMPAN } },
+      },
+      [[{ type: 'event', filename: UMPAN }, asli]],
+    ]);
+    assert.deepEqual(tanpaWaktuKirim(terkirim), [kirimanSah({ event_id: 'e' })]);
+  });
+
+  it('butir selain "event" dan event yang bukan susunan penyusun dibuang; tanpa sisa, amplop tidak dikirim', async () => {
+    const sah = { a: 1 };
+    const { terkirim, transport } = susun((isi) => (isi === sah ? { event_id: 'e' } : undefined));
+    await transport.send([{}, [[{ type: 'session' }, sah], [{ type: 'attachment' }, sah], [{ type: 'event' }, { a: 1 }]]]);
     assert.deepEqual(terkirim, []);
-    await transport.send([{}, [[{ type: 'client_report' }, UMPAN], [{ type: 'event' }, { a: 1 }]]]);
-    assert.deepEqual(terkirim[0][1], [[{ type: 'event' }, { a: 1 }]]);
+    await transport.send([{}, [[{ type: 'client_report' }, UMPAN], [{ type: 'event' }, sah]]]);
+    assert.deepEqual(tanpaWaktuKirim(terkirim), [kirimanSah({ event_id: 'e' })]);
+  });
+
+  it('tanpa daftar susunan tidak ada yang keluar', async () => {
+    const { terkirim, transport } = susun(undefined);
+    await transport.send([{}, [[{ type: 'event' }, { event_id: 'e' }]]]);
+    assert.deepEqual(terkirim, []);
   });
 });

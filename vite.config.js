@@ -20,7 +20,7 @@ export default defineConfig(({ command, mode }) => {
     ? susunUnggahSumber({ env: process.env, rilis, pluginSentry: sentryVitePlugin })
     : { sourcemap: false, plugins: [] };
   // Satu keputusan dengan saat aplikasi berjalan: DSN kosong atau tidak sah berarti SDK tidak ikut dibundel.
-  const nyala = bacaKonfigurasi(loadEnv(mode, __dirname, 'VITE_')) !== null;
+  const nyala = bacaKonfigurasi({ ...loadEnv(mode, __dirname, 'VITE_'), MODE: mode }) !== null;
 
   return {
     plugins: [react(), svgr(), ...(nyala ? [pluginDaftarBundel()] : []), ...sumber.plugins],

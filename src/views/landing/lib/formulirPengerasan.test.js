@@ -15,6 +15,7 @@ import {
   validasi,
 } from './formulir.js';
 import { KOLOM_JEBAKAN, PESAN_GALAT } from '../data/formulir.js';
+import { pastikanTidakMeledak } from './ukurWaktuUji.js';
 
 const KERJA_SAMA = {
   nama: 'Rina',
@@ -79,11 +80,7 @@ describe('emailValid: karakter berbahaya dan bentuk yang bukan satu alamat', () 
 
   it('bebas ReDoS untuk label domain dan TLD panjang', () => {
     const kasus = [`a@${'a'.repeat(240)}.${'1'.repeat(10)}`, `a@${'a-'.repeat(120)}.com`, `a@${'a'.repeat(100)}_${'a'.repeat(100)}.com`];
-    for (const k of kasus) {
-      const mulai = performance.now();
-      emailValid(k);
-      assert.ok(performance.now() - mulai < 50);
-    }
+    for (const k of kasus) pastikanTidakMeledak(() => emailValid(k), { nama: k.slice(0, 20), ulang: 20 });
   });
 });
 

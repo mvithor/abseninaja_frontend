@@ -23,6 +23,7 @@ import {
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { IconBuilding } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
 import { kirimUnggah } from "src/utils/unggah";
@@ -63,6 +64,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
   });
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: ["tambahEkskul"],
     mutationFn: async (formData) => {
       const response = await kirimUnggah({

@@ -178,8 +178,8 @@ export function buatPenyimpanKunci() {
       if (petaCatatan.delete(kunci)) beritahu();
     },
     bersihkan() {
+      // Pendengar selalu diberi tahu: pergantian sesi sendiri adalah perubahan (jeda ulang unggahan menunggunya).
       nomorSesi += 1;
-      if (peta.size === 0 && petaCatatan.size === 0) return;
       peta.clear();
       petaCatatan.clear();
       beritahu();

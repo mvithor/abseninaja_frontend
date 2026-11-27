@@ -309,3 +309,47 @@ test('axiosInstance menyambungkan pabrik interceptor request dan response', () =
     /interceptors\.response\.use\(\s*\(response\)\s*=>\s*response,\s*buatResponseErrorInterceptor\(\{[^}]*getAccessToken/,
   );
 });
+
+// Permintaan yang terikat sesi (`sesiMasihSama`, dipasang `kirimUnggah`) ditolak pada langkah yang sama dengan
+// penempelan token. Perilaku lain interceptor tidak berubah.
+const pasangPencegat = ({ token = 'token-aktif', kedaluwarsa = false } = {}) => {
+  const catatan = { keluarPaksa: 0 };
+  const pencegat = buatRequestInterceptor({
+    getAccessToken: () => token,
+    isTokenExpired: () => kedaluwarsa,
+    forceLogout: () => { catatan.keluarPaksa += 1; },
+  });
+  return { catatan, pencegat };
+};
+
+test('permintaan terikat sesi yang sudah berganti ditolak tanpa token dan tanpa keluar paksa', async () => {
+  for (const kedaluwarsa of [false, true]) {
+    const { catatan, pencegat } = pasangPencegat({ kedaluwarsa });
+    const config = { url: '/api/v1/admin-sekolah/ekskul', headers: {}, sesiMasihSama: () => false };
+    await assert.rejects(async () => pencegat(config), { code: 'ERR_CANCELED', tanpaKirim: true });
+    assert.deepEqual(config.headers, {});
+    assert.equal(catatan.keluarPaksa, 0);
+  }
+});
+
+test('permintaan terikat sesi yang masih sama diperlakukan seperti biasa, termasuk token habis', async () => {
+  const sama = () => true;
+  const { pencegat } = pasangPencegat();
+  const hasil = pencegat({ url: '/api/v1/admin-sekolah/ekskul', headers: {}, sesiMasihSama: sama });
+  assert.equal(hasil.headers.Authorization, 'Bearer token-aktif');
+
+  const habis = pasangPencegat({ kedaluwarsa: true });
+  await assert.rejects(
+    async () => habis.pencegat({ url: '/api/v1/admin-sekolah/ekskul', headers: {}, sesiMasihSama: sama }),
+    { message: 'Token expired' },
+  );
+  assert.equal(habis.catatan.keluarPaksa, 1);
+});
+
+test('endpoint publik dan permintaan keluar tidak terpengaruh ikatan sesi', () => {
+  const { pencegat } = pasangPencegat();
+  const publik = pencegat({ url: '/api/v1/login', headers: {}, sesiMasihSama: () => false });
+  assert.deepEqual(publik.headers, {});
+  const keluar = pencegat({ url: '/api/v1/logout', headers: {} });
+  assert.equal(keluar.headers.Authorization, 'Bearer token-aktif');
+});

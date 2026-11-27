@@ -163,6 +163,15 @@ before(async () => {
   // Pesan yang menyamar sebagai bingkai bundel: angkanya tidak boleh menjadi nomor baris atau kolom.
   const menyamar = new Error(`gagal\n    at x (${BUNDEL}:${catat('847291')}:${catat('20249917')})`);
   await tangkap(menyamar);
+  // Sama, tetapi tanpa nama (kepala `stack` hanya berisi pesan) dan dengan pesan yang diubah sesudah stack dibaca.
+  for (const buat of [
+    (e) => { e.name = ''; },
+    (e) => { assert.ok(e.stack); e.message = 'pesan pengganti'; },
+  ]) {
+    const galat = new Error(`gagal\n    at x (${BUNDEL}:${catat('847292')}:${catat('2024992')})`);
+    buat(galat);
+    await tangkap(galat);
+  }
 
   // 3. Rute, sesi, galat API, dan jejak dari aplikasi.
   for (let i = 0; i < 14; i += 1) {

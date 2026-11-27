@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { IconFileTypePdf, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 import {
@@ -56,6 +57,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
   const isRevisi = dokumen?.status === STATUS_PERANGKAT.PERLU_REVISI;
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: ['unggahPerangkatAjar'],
     mutationFn: async () => {
       const formData = new FormData();
