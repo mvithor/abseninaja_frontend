@@ -814,6 +814,27 @@ describe('halaman', () => {
     assert.equal(dicoba, 1);
   });
 
+  it('simpanan salah satu kartu yang masih berjalan menahan formulir kunjungan berikutnya', async () => {
+    globalThis.__uji.useIsMutating = (saringan) => qc.isMutating(saringan);
+    for (const platform of ['android', 'ios']) {
+      const k = pasangKartu(platform, platform === 'android' ? android() : ios());
+      const berjalan = qc.getMutationCache().build(qc, {
+        mutationKey: k.keadaan.opsi.mutationKey, mutationFn: () => new Promise(() => {}),
+      });
+      berjalan.execute();
+      await jeda();
+
+      globalThis.__uji.useQuery = () => ({
+        status: 'success', fetchStatus: 'idle', data: qc.getQueryData(KUNCI), dataUpdatedAt: 1, refetch: () => {},
+      });
+      const luar = renderDangkal(m.halaman.default, {}).render();
+      const pohon = renderDangkal(luar.type, luar.props).render();
+      assert.equal(cariSemua(pohon, (_e, n) => n === 'KartuVersiPlatform').length, 0, platform);
+      assert.equal(cariNama(pohon, 'TungguPotretFormEdit').props.status, 'simpananBerjalan', platform);
+      qc.getMutationCache().clear();
+    }
+  });
+
   it('data segar: dua kartu terpisah dengan datanya masing-masing; muat ulang gagal diberi tahu', () => {
     const data = { android: android(), ios: ios() };
     let hasil = { status: 'pending', fetchStatus: 'fetching', dataUpdatedAt: 0, refetch: () => {} };
@@ -913,6 +934,13 @@ describe('formulir satu platform', () => {
     assert.equal(muat(pohonUsang(null)), undefined);
   });
 
+  it('mengirim formulir (tombol Simpan atau Enter) memanggil penangan simpan', () => {
+    const onSimpan = () => {};
+    const pohon = pohonForm(android(), { onSimpan });
+    assert.equal(pohon.props.component, 'form');
+    assert.equal(pohon.props.onSubmit, onSimpan);
+  });
+
   it('data sedang ditinjau: isian dan tombol simpan mati dengan penjelasan', () => {
     const pohon = pohonForm(android(), { ditinjau: true });
     for (const nama of ['versi_terbaru', 'kode_build_terbaru', 'kode_build_minimum', 'url_unduh', 'pesan']) {
@@ -974,6 +1002,24 @@ describe('dialog dan ringkasan', () => {
     const aman = teksPohon(pasang({ perbedaan: [], tertimpa: [], minimumTurun: null }));
     assert.match(aman, /tidak ada nilai server yang tertimpa/);
     assert.doesNotMatch(aman, /akan turun/);
+  });
+
+  it('dialog: fokus awal dan penangan Batal pada Batal; hanya tombol naikkan yang mengonfirmasi', () => {
+    const onBatal = () => {};
+    const onKonfirmasi = () => {};
+    const pohon = renderDangkal(m.dialog.default, {
+      platform: 'android', minimumLama: 100, minimumBaru: 300, versiTersimpan: '3.0.0', kodeBuildTersimpan: 300,
+      onBatal, onKonfirmasi,
+    }).render();
+    const tombol = cariSemua(pohon, (_el, n) => n === 'Button');
+    assert.deepEqual(tombol.map((t) => teksPohon(t)), ['Batal', 'Ya, Naikkan ke 300']);
+    const [batal, naikkan] = tombol.map((t) => t.props);
+    assert.equal(batal.onClick, onBatal);
+    assert.equal(batal.autoFocus, true);
+    assert.equal(batal.type, 'button');
+    assert.equal(naikkan.onClick, onKonfirmasi);
+    assert.ok(!naikkan.autoFocus);
+    assert.equal(naikkan.type, 'button');
   });
 
   const teksRingkasan = (tersimpan) => teksPohon(renderDangkal(m.ringkasan.default, { tersimpan, userId: 7 }).render());
