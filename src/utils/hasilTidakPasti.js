@@ -136,6 +136,8 @@ export function adalahEndpointBelumAda(galat) {
  */
 export function buatPenyimpanKunci() {
   const peta = new Map();
+  // Catatan yang tetap terbaca sesudah muat ulang membuka kunci, sampai ditutup atau ada kiriman baru (R-M1).
+  const petaCatatan = new Map();
   const pendengar = new Set();
   let nomorSesi = 0;
   const beritahu = () => { pendengar.forEach((fn) => fn()); };
@@ -149,6 +151,7 @@ export function buatPenyimpanKunci() {
     },
     pasang(kunci, { pesan = '', konteks = null } = {}) {
       if (typeof kunci !== 'string' || kunci === '') return;
+      petaCatatan.delete(kunci);
       peta.set(kunci, Object.freeze({
         pesan, konteks: konteks ? Object.freeze({ ...konteks }) : null, sedangMuatUlang: false, galatMuatUlang: '',
       }));
@@ -163,10 +166,22 @@ export function buatPenyimpanKunci() {
     lepas(kunci) {
       if (peta.delete(kunci)) beritahu();
     },
+    ambilCatatan(kunci) {
+      return (typeof kunci === 'string' && petaCatatan.get(kunci)) || null;
+    },
+    pasangCatatan(kunci, isi = {}) {
+      if (typeof kunci !== 'string' || kunci === '') return;
+      petaCatatan.set(kunci, Object.freeze({ ...isi }));
+      beritahu();
+    },
+    hapusCatatan(kunci) {
+      if (petaCatatan.delete(kunci)) beritahu();
+    },
     bersihkan() {
       nomorSesi += 1;
-      if (peta.size === 0) return;
+      if (peta.size === 0 && petaCatatan.size === 0) return;
       peta.clear();
+      petaCatatan.clear();
       beritahu();
     },
     langgan(fn) {
@@ -186,6 +201,8 @@ export function bolehKirimSasaran({ entriKunci = null, memproses = false } = {})
 /**
  * Memuat ulang kueri aktif lewat `muatUlangKueriAktif` dan HANYA melepas kunci bila berhasil.
  * Galat muat ulang dicatat pada entri dengan teks tetap (`pesanGalatMuatUlang`).
+ * Saat kunci dilepas, catatan berisi `konteks` (dan hasil `buatCatatan(entri)`) dipasang supaya hasil pemeriksaan
+ * dan langkah pemulihan masih dapat dibaca.
  */
 export async function muatUlangLaluBukaKunci({
   penyimpan = penyimpanKunciHasilTidakPasti,
@@ -194,6 +211,7 @@ export async function muatUlangLaluBukaKunci({
   daftarKunciKueri,
   muatUlang = muatUlangKueriAktif,
   opsi,
+  buatCatatan,
 } = {}) {
   if (!penyimpan.ambil(kunci)) return { berhasil: true };
   const sesi = penyimpan.sesi();
@@ -208,6 +226,10 @@ export async function muatUlangLaluBukaKunci({
     return { berhasil: false, pesan };
   }
   if (penyimpan.sesi() !== sesi) return { berhasil: false, pesan: '' };
+  // Entri dibaca ulang: jawaban pasti dapat melepasnya selagi memuat ulang, dan catatan tidak diperlukan lagi.
+  const entri = penyimpan.ambil(kunci);
+  if (!entri) return { berhasil: true };
+  penyimpan.pasangCatatan(kunci, { konteks: entri.konteks, ...(buatCatatan?.(entri) ?? {}) });
   penyimpan.lepas(kunci);
   return { berhasil: true };
 }
@@ -226,17 +248,24 @@ export function catatHasilMutasiPadaKunci({
     penyimpan.pasang(kunci, { pesan, konteks });
   } else {
     penyimpan.lepas(kunci);
+    penyimpan.hapusCatatan(kunci);
   }
 }
 
 /**
  * Hook kunci hasil belum pasti untuk satu sasaran.
  * `daftarKunciKueri`: kunci kueri AKTIF di halaman yang harus dimuat ulang sebelum kirim ulang.
+ * `buatCatatan`: isi tambahan catatan sesudah muat ulang (mis. perbandingan data server dengan isian).
  */
-export function useKunciHasilTidakPasti(kunci, { daftarKunciKueri, penyimpan = penyimpanKunciHasilTidakPasti } = {}) {
+export function useKunciHasilTidakPasti(kunci, {
+  daftarKunciKueri, buatCatatan, penyimpan = penyimpanKunciHasilTidakPasti,
+} = {}) {
   const queryClient = useQueryClient();
   const ambilPotret = useCallback(() => (kunci ? penyimpan.ambil(kunci) : null), [kunci, penyimpan]);
   const entri = useSyncExternalStore(penyimpan.langgan, ambilPotret, ambilPotret);
+  const ambilCatatan = useCallback(() => (kunci ? penyimpan.ambilCatatan(kunci) : null), [kunci, penyimpan]);
+  const catatan = useSyncExternalStore(penyimpan.langgan, ambilCatatan, ambilCatatan);
+  const tutupCatatan = useCallback(() => { penyimpan.hapusCatatan(kunci); }, [kunci, penyimpan]);
 
   const pasang = useCallback((pesan) => {
     if (kunci) penyimpan.pasang(kunci, { pesan });
@@ -247,11 +276,13 @@ export function useKunciHasilTidakPasti(kunci, { daftarKunciKueri, penyimpan = p
   }, [kunci, penyimpan]);
 
   const muatUlang = useCallback(() => muatUlangLaluBukaKunci({
-    penyimpan, kunci, queryClient, daftarKunciKueri,
-  }), [penyimpan, kunci, queryClient, daftarKunciKueri]);
+    penyimpan, kunci, queryClient, daftarKunciKueri, buatCatatan,
+  }), [penyimpan, kunci, queryClient, daftarKunciKueri, buatCatatan]);
 
   return {
     entri,
+    catatan: entri ? null : catatan,
+    tutupCatatan,
     terkunci: Boolean(entri),
     sedangMuatUlang: Boolean(entri?.sedangMuatUlang),
     galatMuatUlang: entri?.galatMuatUlang || '',

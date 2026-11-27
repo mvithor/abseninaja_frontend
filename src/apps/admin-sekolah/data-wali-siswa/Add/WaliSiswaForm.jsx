@@ -30,6 +30,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
+import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
@@ -42,6 +43,7 @@ import {
   AWALAN_KUERI_PERIKSA_WALI,
   KUNCI_TAMBAH_WALI,
   OPSI_MUTASI_TAMBAH_WALI,
+  PESAN_PEMERIKSAAN_WALI_BELUM_DIMUAT,
   adalahEmailSudahDigunakan,
   bacaDaftarPeriksaWali,
   bacaGalatSimpanWali,
@@ -56,10 +58,10 @@ import useStatusWhatsapp from '../../whatsApp/useStatusWhatsapp';
 const DAFTAR_KOSONG = [];
 const KUNCI_PERIKSA_WALI = Object.freeze([AWALAN_KUERI_PERIKSA_WALI]);
 
-/** Daftar wali bernama sama, dimuat hanya selama hasil tambah belum pasti (kueri aktif untuk muat ulang). */
+/** Daftar wali bernama sama: dimuat selama hasil tambah belum pasti (kueri aktif untuk muat ulang) dan sesudahnya. */
 const PeriksaWaliTersimpan = ({ nama }) => {
   const kueri = kueriPeriksaWaliTersimpan(nama);
-  const { data, status } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: kueri.queryKey,
     queryFn: async () => {
       const res = await axiosInstance.get(kueri.url);
@@ -68,7 +70,10 @@ const PeriksaWaliTersimpan = ({ nama }) => {
     refetchOnWindowFocus: false,
     retry: false,
   });
-  if (status !== 'success') return null;
+  // Data yang sudah dimuat tetap ditampilkan walau pengambilan ulang berikutnya gagal.
+  if (data === undefined) {
+    return isError ? <Typography variant="body2" sx={{ mb: 1 }}>{PESAN_PEMERIKSAAN_WALI_BELUM_DIMUAT}</Typography> : null;
+  }
   return (
     <Typography variant="body2" component="div" sx={{ mb: 1 }}>
       {teksHasilPeriksaWali(nama, data)}
@@ -215,6 +220,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       return;
     }
     kunciKirimRef.current = true;
+    kunciTambah.tutupCatatan();
     setGalatSimpan(null);
     setError?.('');
     setSuccess?.('');
@@ -360,6 +366,10 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
         <PeriksaWaliTersimpan nama={kunciTambah.entri?.konteks?.nama ?? formState.name} />
         <DaftarLangkah langkah={langkahPemulihan} />
       </PanelHasilTidakPasti>
+      <CatatanSesudahMuatUlang catatan={kunciTambah.catatan} onTutup={kunciTambah.tutupCatatan} sx={{ mt: 4, mb: 1 }}>
+        <PeriksaWaliTersimpan nama={kunciTambah.catatan?.konteks?.nama} />
+        <DaftarLangkah langkah={langkahPemulihan} />
+      </CatatanSesudahMuatUlang>
       {galatSimpan && (
         <AlertOtomatis
           severity="error"

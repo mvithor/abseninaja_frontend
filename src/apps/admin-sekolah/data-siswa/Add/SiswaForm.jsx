@@ -17,6 +17,7 @@ import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
+import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
@@ -28,6 +29,7 @@ import {
   AWALAN_KUERI_PERIKSA_MURID,
   KEADAAN_AWAL_FORM_TAMBAH_SISWA,
   KUNCI_TAMBAH_MURID,
+  PESAN_PEMERIKSAAN_BELUM_DIMUAT,
   OPSI_MUTASI_TAMBAH_SISWA,
   bacaDaftarPeriksaMurid,
   bacaGalatTambahSiswa,
@@ -40,10 +42,10 @@ import {
 const DAFTAR_KOSONG = [];
 const KUNCI_PERIKSA_MURID = Object.freeze([AWALAN_KUERI_PERIKSA_MURID]);
 
-/** Daftar murid bernama sama, dimuat hanya selama hasil tambah belum pasti (kueri aktif untuk muat ulang). */
+/** Daftar murid bernama sama: dimuat selama hasil tambah belum pasti (kueri aktif untuk muat ulang) dan sesudahnya. */
 const PeriksaMuridTersimpan = ({ nama }) => {
   const kueri = kueriPeriksaMuridTersimpan(nama);
-  const { data, status } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: kueri.queryKey,
     queryFn: async () => {
       const res = await axiosInstance.get(kueri.url);
@@ -52,7 +54,10 @@ const PeriksaMuridTersimpan = ({ nama }) => {
     refetchOnWindowFocus: false,
     retry: false,
   });
-  if (status !== 'success') return null;
+  // Data yang sudah dimuat tetap ditampilkan walau pengambilan ulang berikutnya gagal.
+  if (data === undefined) {
+    return isError ? <Typography variant="body2">{PESAN_PEMERIKSAAN_BELUM_DIMUAT}</Typography> : null;
+  }
   return (
     <Typography variant="body2" component="div">
       {teksHasilPeriksaMurid(nama, data)}
@@ -147,6 +152,7 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
       return;
     }
     kunciKirimRef.current = true;
+    kunciTambah.tutupCatatan();
     setGalatSimpan(null);
     setError?.('');
     setSuccess?.('');
@@ -174,6 +180,9 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
       >
         <PeriksaMuridTersimpan nama={kunciTambah.entri?.konteks?.nama ?? formState.name} />
       </PanelHasilTidakPasti>
+      <CatatanSesudahMuatUlang catatan={kunciTambah.catatan} onTutup={kunciTambah.tutupCatatan} sx={{ mt: 4, mb: 1 }}>
+        <PeriksaMuridTersimpan nama={kunciTambah.catatan?.konteks?.nama} />
+      </CatatanSesudahMuatUlang>
       {galatSimpan && (
         <AlertOtomatis
           severity={galatSimpan.hasilTidakPasti ? 'warning' : 'error'}

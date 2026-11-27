@@ -55,6 +55,10 @@ export function kueriPeriksaWaliTersimpan(nama) {
   };
 }
 
+export const PESAN_PEMERIKSAAN_WALI_BELUM_DIMUAT = (
+  'Hasil pemeriksaan belum dapat dimuat. Buka daftar wali untuk memeriksa apakah data sudah tersimpan.'
+);
+
 export const PESAN_NAMA_WALI_KOSONG = 'Nama wali murid wajib diisi dan tidak boleh hanya berisi spasi.';
 
 /** Pesan galat sebelum kirim, atau `null` bila nama terisi. */

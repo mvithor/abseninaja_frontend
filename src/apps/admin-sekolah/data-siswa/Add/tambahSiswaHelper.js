@@ -55,6 +55,10 @@ export function kueriPeriksaMuridTersimpan(nama) {
   };
 }
 
+export const PESAN_PEMERIKSAAN_BELUM_DIMUAT = (
+  'Hasil pemeriksaan belum dapat dimuat. Buka daftar murid untuk memeriksa apakah data sudah tersimpan.'
+);
+
 export const PESAN_NAMA_MURID_KOSONG = 'Nama murid wajib diisi dan tidak boleh hanya berisi spasi.';
 
 /** Pesan galat sebelum kirim, atau `null` bila nama terisi (atribut `required` meloloskan spasi saja). */
