@@ -10,6 +10,12 @@
  */
 
 import { SARAN_HAPUS } from '../../../utils/penolakanHapus.js';
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  adalahEndpointBelumAda,
+  klasifikasiHasilTidakPasti,
+  teksServerAman,
+} from '../../../utils/hasilTidakPasti.js';
 
 export const STATUS_MURID = Object.freeze({
   AKTIF: 'aktif',
@@ -68,17 +74,44 @@ export const PESAN_HASIL_STATUS_TIDAK_PASTI = (
   + 'Muat ulang daftar murid sebelum mencoba lagi.'
 );
 
-export const PESAN_PKL_GAGAL_BAWAAN = (
+/** Kalimat server (`status-siswa-controller.js` d756b29) yang menjanjikan pemulihan lewat pengulangan. */
+export const PESAN_PKL_GAGAL_SERVER = (
   'Rasio kapasitas mitra PKL belum berhasil diperbarui. Ulangi tindakan yang sama agar dipulihkan.'
 );
+
+/**
+ * Pengganti jujur untuk `PESAN_PKL_GAGAL_SERVER`. Di `layanan-status-murid.js` (d756b29) sinkronisasi PKL hanya
+ * berjalan bila status benar-benar berubah (`berubah ? sinkronkanPklSesudahStatus(...) : ...`), jadi mengulang
+ * tindakan yang sama TIDAK menghitung ulang rasio. Rasio (`rasio_kapasitas_terisi`) hanya angka tampilan;
+ * pemilihan mitra memakai hitungan slot sebenarnya (`filterMitraTersedia`), dan rasio dihitung ulang saat
+ * penempatan PKL di mitra itu dibuat atau dibatalkan (`pkl-placement-service.js`).
+ */
+export const PESAN_PKL_GAGAL_BAWAAN = (
+  'Angka rasio kapasitas mitra PKL belum berhasil diperbarui. Mengulang tindakan yang sama tidak memperbaruinya, '
+  + 'karena server hanya menghitung ulang saat status murid benar-benar berubah. Pemilihan mitra PKL tetap memakai '
+  + 'hitungan slot sebenarnya; angka rasio pada data mitra diperbarui lagi saat penempatan PKL di mitra itu dibuat atau dibatalkan.'
+);
+
+/** Mengganti janji pemulihan PKL yang tidak benar dari server dengan penjelasan jujur. */
+export function luruskanPeringatanPkl(teks) {
+  if (typeof teks !== 'string' || teks.trim() === '') return null;
+  return teks.includes(PESAN_PKL_GAGAL_SERVER)
+    ? teks.replace(PESAN_PKL_GAGAL_SERVER, PESAN_PKL_GAGAL_BAWAAN).trim()
+    : teks.trim();
+}
 
 /**
  * Opsi mutasi status murid: langsung dicoba walau luring agar tidak tertahan diam-diam
  * lalu terkirim ulang otomatis saat daring kembali.
  */
-export const OPSI_MUTASI_STATUS_MURID = Object.freeze({
-  networkMode: 'always',
-});
+export const OPSI_MUTASI_STATUS_MURID = OPSI_MUTASI_TANPA_JEDA;
+
+export const PESAN_STATUS_MURID_BELUM_TERSEDIA = 'Layanan ubah status murid belum tersedia di server ini.';
+
+/** Kunci hasil belum pasti per murid; dipakai bersama halaman daftar murid dan murid tidak di sekolah. */
+export function kunciSasaranMurid(id) {
+  return typeof id === 'string' && id.trim() !== '' ? `murid:${id.trim().toLowerCase()}` : null;
+}
 
 /**
  * Deskripsi dan akibat nyata berdasarkan kode backend (`layanan-status-murid.js` d756b29).
@@ -97,6 +130,7 @@ export const INFO_TINDAKAN_MURID = Object.freeze({
       'Akun murid tidak dapat masuk; sesi login aktif dicabut dan token notifikasi perangkat dihapus.',
       'Akun wali tertaut tidak dapat masuk bila tidak memiliki murid aktif lain di sekolah; jika masih ada murid aktif lain, akses wali tetap berjalan untuk murid yang aktif.',
       'Penempatan PKL tidak dibatalkan otomatis, tetapi tidak lagi menempati slot kapasitas mitra.',
+      'Saldo dompet kantin tidak diubah, tetapi kartu murid tidak dapat dipakai bertransaksi, saldo tidak dapat di-top-up, dan pengaturan dompet tidak dapat diubah selama murid tidak aktif.',
       'Riwayat murid tetap tersimpan dan murid dapat diaktifkan kembali kapan saja.',
     ]),
   }),
@@ -112,6 +146,7 @@ export const INFO_TINDAKAN_MURID = Object.freeze({
       'Akun murid tidak dapat masuk; sesi login aktif dicabut dan token notifikasi perangkat dihapus.',
       'Akun wali tertaut tidak dapat masuk bila tidak memiliki murid aktif lain di sekolah; jika masih ada murid aktif lain, akses wali tetap berjalan untuk murid yang aktif.',
       'Penempatan PKL tidak dibatalkan otomatis, tetapi tidak lagi menempati slot kapasitas mitra.',
+      'Saldo dompet kantin tidak diubah, tetapi kartu murid tidak dapat dipakai bertransaksi, saldo tidak dapat di-top-up, dan pengaturan dompet tidak dapat diubah selama murid tidak aktif.',
       'Riwayat murid tetap tersimpan. Murid yang sudah keluar tidak dapat dinonaktifkan sementara dan penerimaan kembali memerlukan konfirmasi khusus.',
     ]),
   }),
@@ -245,7 +280,7 @@ export function bacaHasilStatusMurid(respons, tindakan) {
     : 'Murid berhasil dinonaktifkan sementara.';
   const pesan = teksTerisi(body.msg) ?? teksTerisi(body.message) ?? pesanBawaan;
   const pklGagal = Boolean(body.data?.pkl_gagal);
-  const peringatanServer = teksTerisi(body.peringatan);
+  const peringatanServer = luruskanPeringatanPkl(body.peringatan);
   const peringatan = peringatanServer ?? (pklGagal ? PESAN_PKL_GAGAL_BAWAAN : null);
 
   return {
@@ -260,35 +295,43 @@ export function bacaHasilStatusMurid(respons, tindakan) {
 /**
  * Membaca galat dari mutasi nonaktifkan/keluarkan murid (axios error atau badan respons).
  * Urutan pesan: `msg` -> `message` -> `errors[]` -> bawaan kode -> `pesanBawaan`.
- * Galat tanpa respons (putus jaringan/luring) atau 5xx tanpa JSON ditandai `hasilTidakPasti: true`.
+ * Hasil belum pasti mengikuti aturan bersama `klasifikasiHasilTidakPasti` (tanpa respons dan SEMUA 5xx).
+ * 404 umum backend lama ditandai `layananBelumTersedia`.
  */
 export function bacaGalatStatusMurid(galat, { pesanBawaan = 'Terjadi kesalahan saat mengubah status murid.' } = {}) {
-  const respons = galat?.response;
-  const status = typeof respons?.status === 'number' ? respons.status : null;
-  const data = adalahObjekBiasa(respons?.data) ? respons.data : null;
+  const info = klasifikasiHasilTidakPasti(galat);
+  const { status, data } = info;
 
-  const tanpaRespons = galat !== null && typeof galat === 'object' && !respons;
-  if (tanpaRespons || (status !== null && status >= 500 && !data)) {
+  if (info.hasilTidakPasti) {
     return {
       status,
       kode: null,
       pesan: PESAN_HASIL_STATUS_TIDAK_PASTI,
       hasilTidakPasti: true,
+      layananBelumTersedia: false,
+    };
+  }
+
+  if (adalahEndpointBelumAda(galat)) {
+    return {
+      status,
+      kode: null,
+      pesan: PESAN_STATUS_MURID_BELUM_TERSEDIA,
+      hasilTidakPasti: false,
+      layananBelumTersedia: true,
     };
   }
 
   const kode = teksTerisi(data?.kode);
-  const pesanServer = teksTerisi(data?.msg) ?? teksTerisi(data?.message) ?? rangkumErrors(data?.errors);
+  const pesanServer = teksServerAman(data?.msg) ?? teksServerAman(data?.message) ?? teksServerAman(rangkumErrors(data?.errors));
   const pesanDariKode = (kode && Object.hasOwn(PESAN_BAWAAN_KODE, kode)) ? PESAN_BAWAAN_KODE[kode] : null;
-  const pesanEndpointLama = (status === 404 && !kode && !pesanServer)
-    ? 'Layanan ubah status murid belum tersedia di server ini atau data murid tidak ditemukan.'
-    : null;
 
   return {
     status,
     kode,
-    pesan: pesanServer ?? pesanDariKode ?? pesanEndpointLama ?? pesanBawaan,
+    pesan: pesanServer ?? pesanDariKode ?? (galat?.tanpaKirim ? teksTerisi(galat.message) : null) ?? pesanBawaan,
     hasilTidakPasti: false,
+    layananBelumTersedia: false,
   };
 }
 
@@ -315,3 +358,71 @@ export function sasaranStatusMurid(baris) {
     nama: namaMentah === '-' ? '' : namaMentah,
   };
 }
+
+/**
+ * Aksi status pada baris daftar murid aktif. Tabel hanya memetakan larik ini dan memanggil
+ * `onAksiStatus(baris, aksi.tindakan)`, jadi label dan tindakan tidak dapat tertukar di komponen.
+ */
+export function aksiStatusBarisMuridAktif(baris) {
+  const nama = teksTerisi(baris?.User?.name) ?? teksTerisi(baris?.nama) ?? 'murid';
+  return [
+    Object.freeze({
+      tindakan: TINDAKAN_STATUS_MURID.NONAKTIFKAN,
+      label: 'Nonaktifkan sementara',
+      ariaLabel: `Nonaktifkan sementara ${nama}`,
+      ikon: 'nonaktifkan',
+    }),
+    Object.freeze({
+      tindakan: TINDAKAN_STATUS_MURID.KELUARKAN,
+      label: 'Keluarkan dari sekolah',
+      ariaLabel: `Keluarkan dari sekolah ${nama}`,
+      ikon: 'keluarkan',
+    }),
+  ];
+}
+
+/**
+ * Keadaan dialog status dari aksi baris atau saran penolakan hapus.
+ * `nilaiAwal` dipakai pengulangan (alasan dan catatan baris), selain itu kosong.
+ */
+export function bukaDialogStatusMurid(baris, tindakan, { ulang = false, nilaiAwal = null } = {}) {
+  if (tindakan !== TINDAKAN_STATUS_MURID.NONAKTIFKAN && tindakan !== TINDAKAN_STATUS_MURID.KELUARKAN) return null;
+  const sasaran = sasaranStatusMurid(baris);
+  if (!sasaran) return null;
+  return {
+    ...sasaran,
+    tindakan,
+    ulang: Boolean(ulang),
+    nilaiAwal: nilaiAwal ?? { alasanKode: '', catatan: '' },
+  };
+}
+
+/** Saran penolakan hapus (`NONAKTIFKAN` / `KELUARKAN_DARI_SEKOLAH`) menjadi dialog status untuk sasaran yang sama. */
+export function dialogStatusDariSaranHapus(kodeSaran, sasaranHapus) {
+  const tindakan = tindakanDariSaranHapus(kodeSaran);
+  if (!tindakan) return null;
+  return bukaDialogStatusMurid({ id: sasaranHapus?.id, nama: sasaranHapus?.nama }, tindakan);
+}
+
+/**
+ * Teks dialog untuk pengulangan tindakan yang statusnya sudah sama (backend: `nop`, efek tetap dijalankan).
+ * Cermin `ubahStatusLuarSekolah` d756b29: efek sesi, token notifikasi, dan cache dijalankan ulang untuk akun
+ * murid dan wali tertaut; sinkronisasi PKL TIDAK dijalankan karena status tidak berubah.
+ */
+export const INFO_ULANG_TINDAKAN_MURID = Object.freeze({
+  [TINDAKAN_STATUS_MURID.NONAKTIFKAN]: Object.freeze({
+    judulAksi: 'Ulangi Penonaktifan',
+    labelTombol: 'Ulangi Penonaktifan',
+  }),
+  [TINDAKAN_STATUS_MURID.KELUARKAN]: Object.freeze({
+    judulAksi: 'Ulangi Pengeluaran',
+    labelTombol: 'Ulangi Pengeluaran',
+  }),
+});
+
+export const AKIBAT_ULANG_TINDAKAN_MURID = Object.freeze([
+  'Status, alasan, dan catatan murid tidak berubah bila murid masih berstatus sama.',
+  'Server menjalankan ulang pencabutan sesi login, penghapusan token notifikasi perangkat, dan pembersihan cache hak akses untuk akun murid dan akun wali tertaut yang aksesnya tertutup.',
+  'Angka rasio kapasitas mitra PKL tidak dihitung ulang pada pengulangan.',
+  'Bila status murid ternyata sudah berubah sejak daftar dimuat, tindakan ini menerapkan status dengan alasan di bawah.',
+]);

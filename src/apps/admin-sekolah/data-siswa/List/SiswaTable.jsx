@@ -17,6 +17,9 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash, IconUserOff, IconUserX } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { aksiStatusBarisMuridAktif } from '../statusMurid';
+
+const IKON_AKSI_STATUS = Object.freeze({ nonaktifkan: IconUserOff, keluarkan: IconUserX });
 
 const SiswaTable = ({
   siswa,
@@ -27,8 +30,7 @@ const SiswaTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
-  handleNonaktifkan,
-  handleKeluarkan,
+  handleAksiStatus,
   isLoading,
   isError,
   errorMessage
@@ -108,26 +110,19 @@ const SiswaTable = ({
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
-                      {typeof handleNonaktifkan === 'function' && (
-                        <Tooltip title="Nonaktifkan sementara" placement="bottom">
-                          <IconButton
-                            onClick={() => handleNonaktifkan(dataSiswa)}
-                            aria-label={`Nonaktifkan sementara ${dataSiswa?.User?.name || 'murid'}`}
-                          >
-                            <IconUserOff width={18} />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                      {typeof handleKeluarkan === 'function' && (
-                        <Tooltip title="Keluarkan dari sekolah" placement="bottom">
-                          <IconButton
-                            onClick={() => handleKeluarkan(dataSiswa)}
-                            aria-label={`Keluarkan dari sekolah ${dataSiswa?.User?.name || 'murid'}`}
-                          >
-                            <IconUserX width={18} />
-                          </IconButton>
-                        </Tooltip>
-                      )}
+                      {typeof handleAksiStatus === 'function' && aksiStatusBarisMuridAktif(dataSiswa).map((aksi) => {
+                        const Ikon = IKON_AKSI_STATUS[aksi.ikon];
+                        return (
+                          <Tooltip key={aksi.tindakan} title={aksi.label} placement="bottom">
+                            <IconButton
+                              onClick={() => handleAksiStatus(dataSiswa, aksi.tindakan)}
+                              aria-label={aksi.ariaLabel}
+                            >
+                              <Ikon width={18} />
+                            </IconButton>
+                          </Tooltip>
+                        );
+                      })}
                       <Tooltip title="Hapus" placement="bottom">
                         <IconButton onClick={() => handleDelete(dataSiswa)} aria-label={`Hapus ${dataSiswa?.User?.name || 'murid'}`}>
                           <IconTrash width={18} />
@@ -170,8 +165,7 @@ SiswaTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
-  handleNonaktifkan: PropTypes.func,
-  handleKeluarkan: PropTypes.func,
+  handleAksiStatus: PropTypes.func,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string

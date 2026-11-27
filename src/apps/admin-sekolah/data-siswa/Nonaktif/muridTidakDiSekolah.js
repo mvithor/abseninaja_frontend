@@ -9,11 +9,21 @@
  */
 
 import {
+  ALASAN_KELUAR_MURID,
+  ALASAN_NONAKTIF_MURID,
   KODE_GALAT_STATUS_MURID,
   PESAN_PKL_GAGAL_BAWAAN,
   STATUS_MURID,
+  TINDAKAN_STATUS_MURID,
   labelAlasanMurid,
+  luruskanPeringatanPkl,
 } from '../statusMurid.js';
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  adalahEndpointBelumAda,
+  klasifikasiHasilTidakPasti,
+  teksServerAman,
+} from '../../../../utils/hasilTidakPasti.js';
 
 export const STATUS_FILTER_MURID = Object.freeze([
   Object.freeze({ nilai: '', label: 'Semua Status' }),
@@ -21,9 +31,10 @@ export const STATUS_FILTER_MURID = Object.freeze([
   Object.freeze({ nilai: STATUS_MURID.MUTASI_KELUAR, label: 'Keluar dari Sekolah' }),
 ]);
 
-export const OPSI_MUTASI_AKTIFKAN_MURID = Object.freeze({
-  networkMode: 'always',
-});
+export const OPSI_MUTASI_AKTIFKAN_MURID = OPSI_MUTASI_TANPA_JEDA;
+
+export const PESAN_DAFTAR_BELUM_TERSEDIA = 'Halaman daftar murid tidak di sekolah belum tersedia di server ini.';
+export const PESAN_AKTIFKAN_BELUM_TERSEDIA = 'Layanan pengaktifan murid belum tersedia di server ini.';
 
 export const PESAN_HASIL_AKTIFKAN_TIDAK_PASTI = (
   'Hasil pengaktifan kembali murid belum dapat dipastikan karena koneksi terputus atau server tidak menjawab. '
@@ -127,19 +138,127 @@ export function bacaDaftarMuridTidakDiSekolah(respons) {
   return { data, total };
 }
 
-/** Membaca pesan galat pemuatan daftar murid tidak di sekolah, termasuk fallback backend lama (404). */
+/**
+ * Backend lama (`origin/main`) belum punya `GET /siswa/nonaktif`: permintaan jatuh ke `GET /siswa/:id` dan dijawab
+ * `400 { msg: 'ID tidak valid.' }` tanpa `kode`, atau 404 umum. Backend d756b29 tidak pernah memakai teks itu di rute ini
+ * (validasi `daftarSchema` memakai pesan Joi lain).
+ */
+export function daftarMuridTidakDiSekolahBelumTersedia(galat) {
+  if (adalahEndpointBelumAda(galat)) return true;
+  const respons = galat?.response;
+  if (!respons || respons.status !== 400) return false;
+  const data = adalahObjekBiasa(respons.data) ? respons.data : null;
+  return !teksTerisi(data?.kode) && teksTerisi(data?.msg) === 'ID tidak valid.';
+}
+
+/** Membaca pesan galat pemuatan daftar murid tidak di sekolah, termasuk backend lama. */
 export function bacaGalatDaftarMuridTidakDiSekolah(galat) {
-  const status = galat?.response?.status;
-  const data = adalahObjekBiasa(galat?.response?.data) ? galat.response.data : null;
-  const pesanServer = teksTerisi(data?.msg) ?? teksTerisi(data?.message) ?? rangkumErrors(data?.errors);
-  if (pesanServer) return pesanServer;
-  if (status === 404) {
-    return 'Halaman daftar murid tidak di sekolah belum tersedia di server ini.';
-  }
-  if (galat && typeof galat === 'object' && !galat.response) {
+  if (!galat) return '';
+  if (daftarMuridTidakDiSekolahBelumTersedia(galat)) return PESAN_DAFTAR_BELUM_TERSEDIA;
+  if (typeof galat === 'object' && !galat.response) {
     return 'Gagal terhubung ke server. Periksa koneksi jaringan lalu coba muat ulang.';
   }
+  const data = adalahObjekBiasa(galat?.response?.data) ? galat.response.data : null;
+  const pesanServer = teksServerAman(data?.msg) ?? teksServerAman(data?.message) ?? teksServerAman(rangkumErrors(data?.errors));
+  if (pesanServer) return pesanServer;
   return 'Terjadi kesalahan saat memuat daftar murid tidak di sekolah.';
+}
+
+/**
+ * Isi tabel yang boleh ditampilkan (A-M5). Data hanya disebut "kosong" bila kueri untuk saringan saat ini
+ * benar-benar berhasil dijawab server. Saat luring, kueri dijeda (`fetchStatus: 'paused'`) dan tidak boleh
+ * menampilkan "tidak ada murid"; data saringan sebelumnya (`isPlaceholderData`) ditandai, bukan disajikan
+ * seolah hasil saringan baru.
+ * @returns {{ jenis: 'memuat'|'luring'|'galat'|'kosong'|'data', baris: Array, basi: boolean, pesan: string }}
+ */
+export function keadaanTampilDaftarMuridTidakDiSekolah({
+  data = null,
+  status = 'pending',
+  fetchStatus = 'idle',
+  isPlaceholderData = false,
+  error = null,
+} = {}) {
+  const baris = Array.isArray(data?.data) ? data.data : [];
+  if (status === 'error' && !isPlaceholderData) {
+    return { jenis: 'galat', baris: [], basi: false, pesan: bacaGalatDaftarMuridTidakDiSekolah(error) };
+  }
+  const luring = fetchStatus === 'paused';
+  if (isPlaceholderData || status !== 'success') {
+    if (luring) {
+      return {
+        jenis: 'luring',
+        baris: [],
+        basi: false,
+        pesan: 'Perangkat sedang luring. Daftar untuk pencarian atau saringan ini belum dimuat; sambungkan internet untuk melihatnya.',
+      };
+    }
+    return { jenis: 'memuat', baris: [], basi: false, pesan: '' };
+  }
+  const basi = luring;
+  if (baris.length === 0) {
+    return {
+      jenis: 'kosong',
+      baris: [],
+      basi,
+      pesan: basi ? 'Perangkat sedang luring; daftar terakhir yang berhasil dimuat kosong.' : '',
+    };
+  }
+  return {
+    jenis: 'data',
+    baris,
+    basi,
+    pesan: basi ? 'Perangkat sedang luring; daftar di bawah adalah data terakhir yang berhasil dimuat.' : '',
+  };
+}
+
+/**
+ * Aksi pada baris "Murid Tidak di Sekolah" sesuai matriks transisi `tentukanTransisi` (d756b29):
+ * - nonaktif: ulangi penonaktifan (nop + efek), keluarkan (eskalasi), aktifkan kembali;
+ * - mutasi_keluar: ulangi pengeluaran (nop + efek), terima kembali (konfirmasi). Nonaktifkan ditolak server (409).
+ */
+export function aksiBarisMuridTidakDiSekolah(item) {
+  const nama = teksTerisi(item?.nama) ?? 'murid';
+  if (item?.status === STATUS_MURID.NONAKTIF) {
+    return [
+      Object.freeze({
+        jenis: 'status', tindakan: TINDAKAN_STATUS_MURID.NONAKTIFKAN, ulang: true, ikon: 'ulang',
+        label: 'Ulangi penonaktifan', ariaLabel: `Ulangi penonaktifan ${nama}`,
+      }),
+      Object.freeze({
+        jenis: 'status', tindakan: TINDAKAN_STATUS_MURID.KELUARKAN, ulang: false, ikon: 'keluarkan',
+        label: 'Keluarkan dari sekolah', ariaLabel: `Keluarkan dari sekolah ${nama}`,
+      }),
+      Object.freeze({
+        jenis: 'aktifkan', tindakan: null, ulang: false, ikon: 'aktifkan',
+        label: 'Aktifkan kembali', ariaLabel: `Aktifkan kembali ${nama}`,
+      }),
+    ];
+  }
+  if (item?.status === STATUS_MURID.MUTASI_KELUAR) {
+    return [
+      Object.freeze({
+        jenis: 'status', tindakan: TINDAKAN_STATUS_MURID.KELUARKAN, ulang: true, ikon: 'ulang',
+        label: 'Ulangi pengeluaran', ariaLabel: `Ulangi pengeluaran ${nama}`,
+      }),
+      Object.freeze({
+        jenis: 'aktifkan', tindakan: null, ulang: false, ikon: 'aktifkan',
+        label: 'Terima kembali', ariaLabel: `Terima kembali ${nama}`,
+      }),
+    ];
+  }
+  return [];
+}
+
+/**
+ * Nilai awal alasan dan catatan untuk pengulangan: alasan dan catatan baris bila sah untuk tindakan,
+ * selain itu kosong (admin memilih). Eskalasi (nonaktif ke keluar) selalu kosong karena alasan keluar berbeda.
+ */
+export function nilaiAwalStatusDariBaris(item, { tindakan, ulang = false } = {}) {
+  if (!ulang) return { alasanKode: '', catatan: '' };
+  const daftar = tindakan === TINDAKAN_STATUS_MURID.NONAKTIFKAN ? ALASAN_NONAKTIF_MURID : ALASAN_KELUAR_MURID;
+  const kode = teksTerisi(item?.alasan_kode);
+  if (!kode || !daftar.some((a) => a.kode === kode)) return { alasanKode: '', catatan: '' };
+  return { alasanKode: kode, catatan: typeof item?.catatan_nonaktif === 'string' ? item.catatan_nonaktif : '' };
 }
 
 /** Apakah murid ini sudah berstatus `mutasi_keluar` sehingga menerima kembali memerlukan konfirmasi khusus. */
@@ -188,12 +307,10 @@ export function klasifikasiGalatAktifkanMurid(
   galat,
   { pesanBawaan = 'Terjadi kesalahan saat mengaktifkan kembali murid.' } = {},
 ) {
-  const respons = galat?.response;
-  const status = typeof respons?.status === 'number' ? respons.status : null;
-  const data = adalahObjekBiasa(respons?.data) ? respons.data : null;
+  const info = klasifikasiHasilTidakPasti(galat);
+  const { status, data } = info;
 
-  const tanpaRespons = galat !== null && typeof galat === 'object' && !respons;
-  if (tanpaRespons || (status !== null && status >= 500 && !data)) {
+  if (info.hasilTidakPasti) {
     return {
       jenis: 'HASIL_TIDAK_PASTI',
       status,
@@ -204,8 +321,19 @@ export function klasifikasiGalatAktifkanMurid(
     };
   }
 
+  if (adalahEndpointBelumAda(galat)) {
+    return {
+      jenis: 'BELUM_TERSEDIA',
+      status,
+      kode: null,
+      pesan: PESAN_AKTIFKAN_BELUM_TERSEDIA,
+      hasilTidakPasti: false,
+      muatUlang: false,
+    };
+  }
+
   const kode = teksTerisi(data?.kode);
-  const pesanServer = teksTerisi(data?.msg) ?? teksTerisi(data?.message) ?? rangkumErrors(data?.errors);
+  const pesanServer = teksServerAman(data?.msg) ?? teksServerAman(data?.message) ?? teksServerAman(rangkumErrors(data?.errors));
 
   if (kode === KODE_GALAT_STATUS_MURID.KELAS_WAJIB) {
     return {
@@ -269,7 +397,7 @@ export function klasifikasiGalatAktifkanMurid(
       kode,
       pesan: pesanServer ?? 'Kelas tujuan tidak ditemukan.',
       hasilTidakPasti: false,
-      muatUlang: false,
+      muatUlang: true,
     };
   }
 
@@ -295,22 +423,11 @@ export function klasifikasiGalatAktifkanMurid(
     };
   }
 
-  if (status === 404 && !kode && !pesanServer) {
-    return {
-      jenis: 'GALAT',
-      status,
-      kode: null,
-      pesan: 'Layanan pengaktifan murid belum tersedia di server ini atau data murid tidak ditemukan.',
-      hasilTidakPasti: false,
-      muatUlang: true,
-    };
-  }
-
   return {
     jenis: 'GALAT',
     status,
     kode,
-    pesan: pesanServer ?? pesanBawaan,
+    pesan: pesanServer ?? (galat?.tanpaKirim ? teksTerisi(galat.message) : null) ?? pesanBawaan,
     hasilTidakPasti: false,
     muatUlang: status === 404,
   };
@@ -324,7 +441,7 @@ export function klasifikasiGalatAktifkanMurid(
 export function bacaHasilAktifkanMurid(respons) {
   const body = adalahObjekBiasa(respons) ? respons : {};
   const pesan = teksTerisi(body.msg) ?? teksTerisi(body.message) ?? 'Murid berhasil diaktifkan kembali.';
-  const peringatanUtama = teksTerisi(body.peringatan);
+  const peringatanUtama = luruskanPeringatanPkl(body.peringatan);
 
   const mitraMelebihi = Number(body.data?.peringatan_pkl?.mitra_melebihi_kapasitas);
   const jumlahMitraMelebihi = Number.isInteger(mitraMelebihi) && mitraMelebihi > 0 ? mitraMelebihi : 0;
@@ -341,7 +458,7 @@ export function bacaHasilAktifkanMurid(respons) {
       daftarPeringatan.push(teksPkl);
     }
   }
-  if (pklGagal && (!peringatanUtama || !/kapasitas mitra PKL/i.test(peringatanUtama))) {
+  if (pklGagal && (!peringatanUtama || !peringatanUtama.includes(PESAN_PKL_GAGAL_BAWAAN))) {
     daftarPeringatan.push(PESAN_PKL_GAGAL_BAWAAN);
   }
   if (cacheGagal && (!peringatanUtama || !/cache hak akses/i.test(peringatanUtama))) {
@@ -357,5 +474,20 @@ export function bacaHasilAktifkanMurid(respons) {
     daftarPeringatan,
     berubah: body.data?.berubah !== false,
     kelasId: keBilanganBulatPositif(body.data?.kelas_id),
+  };
+}
+
+/**
+ * Variabel kirim dialog aktifkan (M2): `konfirmasi: true` HANYA bila dialog memang meminta konfirmasi dan admin
+ * mencentangnya; kelas tujuan sebagai angka atau `null` (memakai kelas terakhir).
+ */
+export function variabelKirimAktifkan({ murid, kelasId = '', butuhKonfirmasi = false, sudahKonfirmasi = false } = {}) {
+  if (!murid || typeof murid.id !== 'string') return null;
+  const kelasAngka = keBilanganBulatPositif(kelasId);
+  return {
+    id: murid.id,
+    nama: teksTerisi(murid.nama) ?? '',
+    kelasId: kelasAngka,
+    konfirmasi: butuhKonfirmasi === true && sudahKonfirmasi === true,
   };
 }

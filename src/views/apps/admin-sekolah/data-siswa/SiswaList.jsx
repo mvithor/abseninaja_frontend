@@ -28,11 +28,17 @@ import {
   TINDAKAN_STATUS_MURID,
   bacaGalatStatusMurid,
   bacaHasilStatusMurid,
+  bukaDialogStatusMurid,
   buatPermintaanStatusMurid,
+  dialogStatusDariSaranHapus,
+  kunciSasaranMurid,
   perluMuatUlangSetelahGalatStatus,
-  sasaranStatusMurid,
-  tindakanDariSaranHapus,
 } from "src/apps/admin-sekolah/data-siswa/statusMurid";
+import {
+  buatGalatTanpaKirim,
+  catatHasilMutasiPadaKunci,
+  useKunciHasilTidakPasti,
+} from "src/utils/hasilTidakPasti";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
@@ -49,6 +55,8 @@ const fetchKelasList = async () => {
     return [];
   }
 };
+
+const KUNCI_DAFTAR_MURID = Object.freeze([Object.freeze(["siswa-paged"])]);
 
 const fetchSiswaPaged = async ({ queryKey }) => {
   const [, params] = queryKey;
@@ -75,7 +83,8 @@ const SiswaList = () => {
   const [success, setSuccess] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const dialogHapus = useDialogHapus();
-  const [dialogStatus, setDialogStatus] = useState(null);
+  // Sasaran tetap disimpan saat dialog menutup supaya isinya tidak berganti selama animasi memudar (A-L1).
+  const [dialogStatus, setDialogStatus] = useState({ terbuka: false, sasaran: null });
   const [galatStatus, setGalatStatus] = useState(null);
   const [peringatanStatus, setPeringatanStatus] = useState([]);
 
@@ -176,19 +185,25 @@ const SiswaList = () => {
     },
   });
 
+  const sasaranStatus = dialogStatus.sasaran;
+  const kunciStatus = useKunciHasilTidakPasti(kunciSasaranMurid(sasaranStatus?.id), {
+    daftarKunciKueri: KUNCI_DAFTAR_MURID,
+  });
+
   const statusMutation = useMutation({
     ...OPSI_MUTASI_STATUS_MURID,
     mutationFn: async (variabel) => {
       const permintaan = buatPermintaanStatusMurid(variabel);
-      if (!permintaan) throw new Error('Permintaan perubahan status murid tidak valid.');
+      if (!permintaan) throw buatGalatTanpaKirim('Permintaan perubahan status murid tidak valid.');
       const response = await axiosInstance.post(permintaan.url, permintaan.data);
       return response.data;
     },
     onSuccess: (res, variables) => {
+      catatHasilMutasiPadaKunci({ kunci: kunciSasaranMurid(variables.id), hasilTidakPasti: false });
       queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
       queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
       const hasil = bacaHasilStatusMurid(res, variables.tindakan);
-      setDialogStatus(null);
+      setDialogStatus((prev) => ({ ...prev, terbuka: false }));
       setGalatStatus(null);
       setSuccess(hasil.pesan);
       setError('');
@@ -199,9 +214,14 @@ const SiswaList = () => {
         ]);
       }
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       const info = bacaGalatStatusMurid(err);
-      setGalatStatus(info);
+      catatHasilMutasiPadaKunci({
+        kunci: kunciSasaranMurid(variables.id),
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+      });
+      setGalatStatus(info.hasilTidakPasti ? null : info);
       if (perluMuatUlangSetelahGalatStatus(info)) {
         queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
       }
@@ -219,31 +239,28 @@ const SiswaList = () => {
     dialogHapus.buka(sasaran);
   };
 
-  const bukaDialogStatus = (row, tindakan) => {
-    const sasaran = sasaranStatusMurid(row);
+  const handleAksiStatus = (row, tindakan) => {
+    if (statusMutation.isPending) return;
+    const sasaran = bukaDialogStatusMurid(row, tindakan);
     if (!sasaran) return;
     setGalatStatus(null);
-    setDialogStatus({ ...sasaran, tindakan });
+    setDialogStatus({ terbuka: true, sasaran });
   };
 
-  const handleNonaktifkan = (row) => bukaDialogStatus(row, TINDAKAN_STATUS_MURID.NONAKTIFKAN);
-  const handleKeluarkan = (row) => bukaDialogStatus(row, TINDAKAN_STATUS_MURID.KELUARKAN);
-
   const handleAksiSaranHapus = (kodeSaran) => {
-    const tindakan = tindakanDariSaranHapus(kodeSaran);
-    const sasaranAktif = dialogHapus.target;
-    if (!tindakan || !sasaranAktif || !isUUID(sasaranAktif.id)) return;
+    const sasaran = dialogStatusDariSaranHapus(kodeSaran, dialogHapus.target);
+    if (!sasaran || !isUUID(sasaran.id)) return;
     dialogHapus.tutup();
     setGalatStatus(null);
-    setDialogStatus({ id: sasaranAktif.id, nama: sasaranAktif.nama ?? '', tindakan });
+    setDialogStatus({ terbuka: true, sasaran });
   };
 
   const handleKonfirmasiStatus = ({ tindakan, alasanKode, catatan }) => {
-    if (!dialogStatus) return;
+    if (!dialogStatus.terbuka || !sasaranStatus || kunciStatus.terkunci || statusMutation.isPending) return;
     setGalatStatus(null);
     statusMutation.mutate({
-      id: dialogStatus.id,
-      nama: dialogStatus.nama,
+      id: sasaranStatus.id,
+      nama: sasaranStatus.nama,
       tindakan,
       alasanKode,
       catatan,
@@ -251,8 +268,8 @@ const SiswaList = () => {
   };
 
   const handleTutupDialogStatus = () => {
-    if (statusMutation.isPending) return;
-    setDialogStatus(null);
+    if (statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
+    setDialogStatus((prev) => ({ ...prev, terbuka: false }));
     setGalatStatus(null);
   };
 
@@ -342,8 +359,7 @@ const SiswaList = () => {
           handleChangeRowsPerPage={handleChangeRowsPerPage}
           handleEdit={handleEdit}
           handleDelete={handleDelete}
-          handleNonaktifkan={handleNonaktifkan}
-          handleKeluarkan={handleKeluarkan}
+          handleAksiStatus={handleAksiStatus}
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
@@ -363,11 +379,14 @@ const SiswaList = () => {
 
       {/* Dialog Nonaktifkan / Keluarkan Murid */}
       <DialogStatusMurid
-        open={Boolean(dialogStatus)}
-        tindakan={dialogStatus?.tindakan ?? TINDAKAN_STATUS_MURID.NONAKTIFKAN}
-        nama={dialogStatus?.nama ?? ''}
+        open={dialogStatus.terbuka}
+        tindakan={sasaranStatus?.tindakan ?? TINDAKAN_STATUS_MURID.NONAKTIFKAN}
+        nama={sasaranStatus?.nama ?? ''}
         memproses={statusMutation.isPending}
         galat={galatStatus}
+        entriKunci={kunciStatus.entri}
+        labelDaftar="daftar murid"
+        onMuatUlang={kunciStatus.muatUlang}
         onBatal={handleTutupDialogStatus}
         onKonfirmasi={handleKonfirmasiStatus}
       />

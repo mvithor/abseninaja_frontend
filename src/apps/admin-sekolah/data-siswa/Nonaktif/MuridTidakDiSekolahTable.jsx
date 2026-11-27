@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import PropTypes from 'prop-types';
 import {
+  Alert,
   Box,
   Chip,
   CircularProgress,
@@ -17,13 +18,16 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { IconUserCheck } from '@tabler/icons-react';
+import { IconRefresh, IconUserCheck, IconUserX } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { formatWaktu } from 'src/apps/admin-sekolah/persona-penugasan/penugasan';
 import {
+  aksiBarisMuridTidakDiSekolah,
   metaStatusMuridTidakDiSekolah,
   teksAlasanMuridBaris,
 } from './muridTidakDiSekolah';
+
+const IKON_AKSI = Object.freeze({ ulang: IconRefresh, keluarkan: IconUserX, aktifkan: IconUserCheck });
 
 const KOLOM = 7;
 const UKURAN_HALAMAN = [10, 25, 50, 100];
@@ -46,21 +50,25 @@ const Judul = ({ children, align = 'center' }) => (
 );
 Judul.propTypes = { children: PropTypes.node, align: PropTypes.string };
 
+/**
+ * `keadaan` berasal dari `keadaanTampilDaftarMuridTidakDiSekolah`: tabel tidak pernah menyatakan "tidak ada murid"
+ * saat luring atau saat data saringan baru belum dijawab server.
+ */
 const MuridTidakDiSekolahTable = ({
-  data,
+  keadaan,
   total,
   page,
   rowsPerPage,
   adaSaringanAktif = false,
   handleChangePage,
   handleChangeRowsPerPage,
-  handleAktifkan,
+  handleAksi,
   timeZone,
-  isLoading,
-  isError,
-  errorMessage,
 }) => (
   <Paper variant="outlined">
+    {keadaan.basi && keadaan.pesan && (
+      <Alert severity="warning" sx={{ borderRadius: 0 }}>{keadaan.pesan}</Alert>
+    )}
     <TableContainer>
       <Table>
         <TableHead>
@@ -75,15 +83,21 @@ const MuridTidakDiSekolahTable = ({
           </TableRow>
         </TableHead>
         <TableBody>
-          {isLoading ? (
+          {keadaan.jenis === 'memuat' ? (
             <PesanTengah><CircularProgress /></PesanTengah>
-          ) : isError ? (
+          ) : keadaan.jenis === 'luring' ? (
             <PesanTengah>
-              <Typography color="error" variant="body1" fontWeight={600}>
-                {errorMessage}
+              <Typography color="warning.main" variant="body1" fontWeight={600}>
+                {keadaan.pesan}
               </Typography>
             </PesanTengah>
-          ) : data.length === 0 ? (
+          ) : keadaan.jenis === 'galat' ? (
+            <PesanTengah>
+              <Typography color="error" variant="body1" fontWeight={600}>
+                {keadaan.pesan}
+              </Typography>
+            </PesanTengah>
+          ) : keadaan.baris.length === 0 ? (
             <PesanTengah>
               <Typography variant="body1" color="text.secondary">
                 {adaSaringanAktif
@@ -92,9 +106,8 @@ const MuridTidakDiSekolahTable = ({
               </Typography>
             </PesanTengah>
           ) : (
-            data.map((item, index) => {
+            keadaan.baris.map((item, index) => {
               const meta = metaStatusMuridTidakDiSekolah(item.status);
-              const labelAksi = item.status === 'mutasi_keluar' ? 'Terima kembali' : 'Aktifkan kembali';
               return (
                 <TableRow key={item.id}>
                   <TableCell>
@@ -140,14 +153,18 @@ const MuridTidakDiSekolahTable = ({
                     )}
                   </TableCell>
                   <TableCell align="center">
-                    <Tooltip title={labelAksi} placement="bottom">
-                      <IconButton
-                        onClick={() => handleAktifkan(item)}
-                        aria-label={`${labelAksi} ${item.nama || 'murid'}`}
-                      >
-                        <IconUserCheck width={18} />
-                      </IconButton>
-                    </Tooltip>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+                      {aksiBarisMuridTidakDiSekolah(item).map((aksi) => {
+                        const Ikon = IKON_AKSI[aksi.ikon];
+                        return (
+                          <Tooltip key={`${aksi.jenis}-${aksi.tindakan ?? ''}`} title={aksi.label} placement="bottom">
+                            <IconButton onClick={() => handleAksi(item, aksi)} aria-label={aksi.ariaLabel}>
+                              <Ikon width={18} />
+                            </IconButton>
+                          </Tooltip>
+                        );
+                      })}
+                    </Box>
                   </TableCell>
                 </TableRow>
               );
@@ -175,18 +192,20 @@ const MuridTidakDiSekolahTable = ({
 );
 
 MuridTidakDiSekolahTable.propTypes = {
-  data: PropTypes.array.isRequired,
+  keadaan: PropTypes.shape({
+    jenis: PropTypes.string.isRequired,
+    baris: PropTypes.array.isRequired,
+    basi: PropTypes.bool,
+    pesan: PropTypes.string,
+  }).isRequired,
   total: PropTypes.number.isRequired,
   page: PropTypes.number.isRequired,
   rowsPerPage: PropTypes.number.isRequired,
   adaSaringanAktif: PropTypes.bool,
   handleChangePage: PropTypes.func.isRequired,
   handleChangeRowsPerPage: PropTypes.func.isRequired,
-  handleAktifkan: PropTypes.func.isRequired,
+  handleAksi: PropTypes.func.isRequired,
   timeZone: PropTypes.string,
-  isLoading: PropTypes.bool.isRequired,
-  isError: PropTypes.bool.isRequired,
-  errorMessage: PropTypes.string,
 };
 
 export default memo(MuridTidakDiSekolahTable);

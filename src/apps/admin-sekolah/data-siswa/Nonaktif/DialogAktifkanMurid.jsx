@@ -16,10 +16,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import {
   perluKonfirmasiAwalAktifkan,
   perluPilihKelasAwalAktifkan,
+  variabelKirimAktifkan,
 } from './muridTidakDiSekolah';
+import { bolehKirimSasaran } from '../../../../utils/hasilTidakPasti';
 
 const DAFTAR_KOSONG = [];
 
@@ -37,6 +40,8 @@ export default function DialogAktifkanMurid({
   kelasOptions = DAFTAR_KOSONG,
   memproses = false,
   galat = null,
+  entriKunci = null,
+  onMuatUlang,
   onBatal,
   onKonfirmasi,
 }) {
@@ -97,7 +102,7 @@ export default function DialogAktifkanMurid({
   const handleSubmit = (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (memproses || kunciKirimRef.current || !murid) return;
+    if (memproses || kunciKirimRef.current || !murid || !bolehKirimSasaran({ entriKunci })) return;
 
     if (kelasWajib && !kelasId) {
       setGalatLokal('Pilih kelas tujuan terlebih dahulu.');
@@ -111,12 +116,12 @@ export default function DialogAktifkanMurid({
     setGalatLokal('');
     kunciKirimRef.current = true;
     try {
-      const hasil = onKonfirmasi({
-        id: murid.id,
-        nama: murid.nama || '',
-        kelasId: kelasId !== '' ? Number(kelasId) : null,
-        konfirmasi: butuhKonfirmasi ? Boolean(sudahKonfirmasi) : false,
-      });
+      const hasil = onKonfirmasi(variabelKirimAktifkan({
+        murid,
+        kelasId,
+        butuhKonfirmasi,
+        sudahKonfirmasi,
+      }));
       if (hasil && typeof hasil.then === 'function') {
         Promise.resolve(hasil).then(
           () => { kunciKirimRef.current = false; },
@@ -131,8 +136,11 @@ export default function DialogAktifkanMurid({
 
   const namaTampil = murid?.nama || 'murid ini';
   const judulAksi = butuhKonfirmasi ? `Terima Kembali ${namaTampil}` : `Aktifkan Kembali ${namaTampil}`;
-  const tombolDisabled = memproses || (butuhKonfirmasi && !sudahKonfirmasi) || (kelasWajib && !kelasId);
-  const pesanGalat = galatLokal || galat?.pesan || '';
+  const tombolDisabled = memproses
+    || !bolehKirimSasaran({ entriKunci })
+    || (butuhKonfirmasi && !sudahKonfirmasi)
+    || (kelasWajib && !kelasId);
+  const pesanGalat = galatLokal || (galat?.hasilTidakPasti ? '' : galat?.pesan) || '';
 
   return (
     <Dialog
@@ -156,6 +164,13 @@ export default function DialogAktifkanMurid({
 
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
+          <PanelHasilTidakPasti
+            entri={entriKunci}
+            labelDaftar="daftar murid tidak di sekolah"
+            onMuatUlang={onMuatUlang}
+            dinonaktifkan={memproses}
+          />
+
           <Typography variant="body2" color="text.secondary">
             Murid akan kembali berstatus aktif dan ditempatkan ke kelas tujuan pada tahun ajaran aktif.
             Sesi login lama tidak dipulihkan otomatis; murid perlu masuk ulang.
@@ -276,6 +291,8 @@ DialogAktifkanMurid.propTypes = {
   kelasOptions: PropTypes.array,
   memproses: PropTypes.bool,
   galat: PropTypes.object,
+  entriKunci: PropTypes.object,
+  onMuatUlang: PropTypes.func,
   onBatal: PropTypes.func.isRequired,
   onKonfirmasi: PropTypes.func.isRequired,
 };

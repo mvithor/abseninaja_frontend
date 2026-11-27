@@ -8,21 +8,40 @@ import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import MuridTidakDiSekolahTable from 'src/apps/admin-sekolah/data-siswa/Nonaktif/MuridTidakDiSekolahTable';
 import DialogAktifkanMurid from 'src/apps/admin-sekolah/data-siswa/Nonaktif/DialogAktifkanMurid';
+import DialogStatusMurid from 'src/apps/admin-sekolah/data-siswa/List/DialogStatusMurid';
 import {
   OPSI_MUTASI_AKTIFKAN_MURID,
   STATUS_FILTER_MURID,
   bacaDaftarMuridTidakDiSekolah,
-  bacaGalatDaftarMuridTidakDiSekolah,
   bacaHasilAktifkanMurid,
   bangunParamsMuridTidakDiSekolah,
   buatPermintaanAktifkanMurid,
+  keadaanTampilDaftarMuridTidakDiSekolah,
   klasifikasiGalatAktifkanMurid,
+  nilaiAwalStatusDariBaris,
 } from 'src/apps/admin-sekolah/data-siswa/Nonaktif/muridTidakDiSekolah';
+import {
+  OPSI_MUTASI_STATUS_MURID,
+  TINDAKAN_STATUS_MURID,
+  bacaGalatStatusMurid,
+  bacaHasilStatusMurid,
+  bukaDialogStatusMurid,
+  buatPermintaanStatusMurid,
+  kunciSasaranMurid,
+  perluMuatUlangSetelahGalatStatus,
+} from 'src/apps/admin-sekolah/data-siswa/statusMurid';
+import {
+  buatGalatTanpaKirim,
+  catatHasilMutasiPadaKunci,
+  useKunciHasilTidakPasti,
+} from 'src/utils/hasilTidakPasti';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 
 const DAFTAR_KOSONG = [];
+const KUNCI_DAFTAR_TIDAK_DI_SEKOLAH = Object.freeze([Object.freeze(['murid-nonaktif'])]);
+const TUTUP = Object.freeze({ terbuka: false, sasaran: null });
 
 const fetchKelasDropdown = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
@@ -42,8 +61,11 @@ const MuridTidakDiSekolahList = () => {
 
   const [success, setSuccess] = useState('');
   const [peringatanList, setPeringatanList] = useState([]);
-  const [targetAktifkan, setTargetAktifkan] = useState(null);
+  // Sasaran disimpan saat dialog menutup supaya isinya tidak berganti selama memudar (A-L1).
+  const [dialogAktifkan, setDialogAktifkan] = useState(TUTUP);
   const [galatAktifkan, setGalatAktifkan] = useState(null);
+  const [dialogStatus, setDialogStatus] = useState(TUTUP);
+  const [galatStatus, setGalatStatus] = useState(null);
 
   const params = useMemo(
     () => bangunParamsMuridTidakDiSekolah({
@@ -63,7 +85,9 @@ const MuridTidakDiSekolahList = () => {
     refetchOnWindowFocus: false,
   });
 
-  const { data: responsDaftar, isLoading, isFetching, isError, error: queryError } = useQuery({
+  const {
+    data: responsDaftar, status: statusKueri, fetchStatus, isFetching, isPlaceholderData, error: queryError,
+  } = useQuery({
     queryKey: ['murid-nonaktif', params],
     queryFn: async () => {
       const res = await axiosInstance.get('/api/v1/admin-sekolah/siswa/nonaktif', { params });
@@ -73,49 +97,110 @@ const MuridTidakDiSekolahList = () => {
     refetchOnWindowFocus: false,
   });
 
-  const rows = responsDaftar?.data ?? DAFTAR_KOSONG;
-  const total = responsDaftar?.total ?? 0;
+  const keadaan = keadaanTampilDaftarMuridTidakDiSekolah({
+    data: responsDaftar,
+    status: statusKueri,
+    fetchStatus,
+    isPlaceholderData,
+    error: queryError,
+  });
+  const total = keadaan.jenis === 'data' || keadaan.jenis === 'kosong' ? (responsDaftar?.total ?? 0) : 0;
+
+  const sasaranAktifkan = dialogAktifkan.sasaran;
+  const sasaranStatus = dialogStatus.sasaran;
+  const kunciAktifkan = useKunciHasilTidakPasti(kunciSasaranMurid(sasaranAktifkan?.id), {
+    daftarKunciKueri: KUNCI_DAFTAR_TIDAK_DI_SEKOLAH,
+  });
+  const kunciStatus = useKunciHasilTidakPasti(kunciSasaranMurid(sasaranStatus?.id), {
+    daftarKunciKueri: KUNCI_DAFTAR_TIDAK_DI_SEKOLAH,
+  });
 
   useEffect(() => {
-    if (page > 0 && responsDaftar && !isFetching && responsDaftar.data.length === 0) {
+    if (page > 0 && responsDaftar && !isFetching && !isPlaceholderData && responsDaftar.data.length === 0) {
       setPage((p) => Math.max(0, p - 1));
     }
-  }, [page, responsDaftar, isFetching]);
+  }, [page, responsDaftar, isFetching, isPlaceholderData]);
+
+  const tambahPeringatan = (nama, daftarTeks) => {
+    if (daftarTeks.length === 0) return;
+    setPeringatanList((prev) => [
+      ...prev,
+      ...daftarTeks.map((teks, idx) => ({
+        id: `${Date.now()}-${prev.length}-${idx}`,
+        nama,
+        teks,
+      })),
+    ]);
+  };
 
   const aktifkanMutation = useMutation({
     ...OPSI_MUTASI_AKTIFKAN_MURID,
     mutationFn: async (variabel) => {
-      const permintaan = buatPermintaanAktifkanMurid(variabel);
-      if (!permintaan) throw new Error('Permintaan pengaktifan murid tidak valid.');
+      const permintaan = buatPermintaanAktifkanMurid(variabel ?? {});
+      if (!permintaan) throw buatGalatTanpaKirim('Permintaan pengaktifan murid tidak valid.');
       const res = await axiosInstance.post(permintaan.url, permintaan.data);
       return res.data;
     },
     onSuccess: (res, variables) => {
+      catatHasilMutasiPadaKunci({ kunci: kunciSasaranMurid(variables.id), hasilTidakPasti: false });
       queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
       queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
       const hasil = bacaHasilAktifkanMurid(res);
-      setTargetAktifkan(null);
+      setDialogAktifkan((prev) => ({ ...prev, terbuka: false }));
       setGalatAktifkan(null);
       setSuccess(hasil.pesan);
-      if (hasil.daftarPeringatan.length > 0) {
-        setPeringatanList((prev) => [
-          ...prev,
-          ...hasil.daftarPeringatan.map((teks, idx) => ({
-            id: `${Date.now()}-${prev.length}-${idx}`,
-            nama: variables.nama,
-            teks,
-          })),
-        ]);
+      tambahPeringatan(variables.nama, hasil.daftarPeringatan);
+    },
+    onError: (err, variables) => {
+      const info = klasifikasiGalatAktifkanMurid(err);
+      catatHasilMutasiPadaKunci({
+        kunci: kunciSasaranMurid(variables?.id),
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+      });
+      setGalatAktifkan(info.hasilTidakPasti ? null : info);
+      if (info.muatUlang) {
+        queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
+      }
+      if (info.jenis === 'KELAS_TIDAK_ADA') {
+        queryClient.invalidateQueries({ queryKey: ['kelasOptions'] });
       }
     },
-    onError: (err) => {
-      const info = klasifikasiGalatAktifkanMurid(err);
-      setGalatAktifkan(info);
-      if (info.muatUlang) {
+  });
+
+  const statusMutation = useMutation({
+    ...OPSI_MUTASI_STATUS_MURID,
+    mutationFn: async (variabel) => {
+      const permintaan = buatPermintaanStatusMurid(variabel);
+      if (!permintaan) throw buatGalatTanpaKirim('Permintaan perubahan status murid tidak valid.');
+      const res = await axiosInstance.post(permintaan.url, permintaan.data);
+      return res.data;
+    },
+    onSuccess: (res, variables) => {
+      catatHasilMutasiPadaKunci({ kunci: kunciSasaranMurid(variables.id), hasilTidakPasti: false });
+      queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
+      queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
+      const hasil = bacaHasilStatusMurid(res, variables.tindakan);
+      setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+      setGalatStatus(null);
+      setSuccess(hasil.pesan);
+      tambahPeringatan(variables.nama, hasil.peringatan ? [hasil.peringatan] : []);
+    },
+    onError: (err, variables) => {
+      const info = bacaGalatStatusMurid(err);
+      catatHasilMutasiPadaKunci({
+        kunci: kunciSasaranMurid(variables.id),
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+      });
+      setGalatStatus(info.hasilTidakPasti ? null : info);
+      if (perluMuatUlangSetelahGalatStatus(info)) {
         queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
       }
     },
   });
+
+  const sedangMemproses = aktifkanMutation.isPending || statusMutation.isPending;
 
   const handleChangePage = useCallback((_e, halamanBaru) => setPage(halamanBaru), []);
   const handleChangeRowsPerPage = useCallback((e) => {
@@ -123,20 +208,50 @@ const MuridTidakDiSekolahList = () => {
     setPage(0);
   }, []);
 
-  const handleBukaAktifkan = useCallback((item) => {
-    setGalatAktifkan(null);
-    setTargetAktifkan(item);
-  }, []);
+  const handleAksi = useCallback((item, aksi) => {
+    if (sedangMemproses || !item || !aksi) return;
+    if (aksi.jenis === 'aktifkan') {
+      setGalatAktifkan(null);
+      setDialogAktifkan({ terbuka: true, sasaran: item });
+      return;
+    }
+    const sasaran = bukaDialogStatusMurid(item, aksi.tindakan, {
+      ulang: aksi.ulang,
+      nilaiAwal: nilaiAwalStatusDariBaris(item, { tindakan: aksi.tindakan, ulang: aksi.ulang }),
+    });
+    if (!sasaran) return;
+    setGalatStatus(null);
+    setDialogStatus({ terbuka: true, sasaran });
+  }, [sedangMemproses]);
 
   const handleTutupAktifkan = () => {
-    if (aktifkanMutation.isPending) return;
-    setTargetAktifkan(null);
+    if (aktifkanMutation.isPending || kunciAktifkan.sedangMuatUlang) return;
+    setDialogAktifkan((prev) => ({ ...prev, terbuka: false }));
     setGalatAktifkan(null);
   };
 
   const handleKonfirmasiAktifkan = (variabel) => {
+    if (!variabel || kunciAktifkan.terkunci || aktifkanMutation.isPending) return;
     setGalatAktifkan(null);
     aktifkanMutation.mutate(variabel);
+  };
+
+  const handleTutupStatus = () => {
+    if (statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
+    setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+    setGalatStatus(null);
+  };
+
+  const handleKonfirmasiStatus = ({ tindakan, alasanKode, catatan }) => {
+    if (!dialogStatus.terbuka || !sasaranStatus || kunciStatus.terkunci || statusMutation.isPending) return;
+    setGalatStatus(null);
+    statusMutation.mutate({
+      id: sasaranStatus.id,
+      nama: sasaranStatus.nama,
+      tindakan,
+      alasanKode,
+      catatan,
+    });
   };
 
   const adaSaringanAktif = Boolean(cari.trim() || statusFilter || kelasTerakhirId);
@@ -240,29 +355,43 @@ const MuridTidakDiSekolahList = () => {
         </Box>
 
         <MuridTidakDiSekolahTable
-          data={rows}
+          keadaan={keadaan}
           total={total}
           page={page}
           rowsPerPage={rowsPerPage}
           adaSaringanAktif={adaSaringanAktif}
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleAktifkan={handleBukaAktifkan}
+          handleAksi={handleAksi}
           timeZone={timeZone}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={bacaGalatDaftarMuridTidakDiSekolah(queryError)}
         />
       </ParentCard>
 
       <DialogAktifkanMurid
-        open={Boolean(targetAktifkan)}
-        murid={targetAktifkan}
+        open={dialogAktifkan.terbuka}
+        murid={sasaranAktifkan}
         kelasOptions={kelasOptions}
         memproses={aktifkanMutation.isPending}
         galat={galatAktifkan}
+        entriKunci={kunciAktifkan.entri}
+        onMuatUlang={kunciAktifkan.muatUlang}
         onBatal={handleTutupAktifkan}
         onKonfirmasi={handleKonfirmasiAktifkan}
+      />
+
+      <DialogStatusMurid
+        open={dialogStatus.terbuka}
+        tindakan={sasaranStatus?.tindakan ?? TINDAKAN_STATUS_MURID.NONAKTIFKAN}
+        nama={sasaranStatus?.nama ?? ''}
+        ulang={Boolean(sasaranStatus?.ulang)}
+        nilaiAwal={sasaranStatus?.nilaiAwal ?? null}
+        memproses={statusMutation.isPending}
+        galat={galatStatus}
+        entriKunci={kunciStatus.entri}
+        labelDaftar="daftar murid tidak di sekolah"
+        onMuatUlang={kunciStatus.muatUlang}
+        onBatal={handleTutupStatus}
+        onKonfirmasi={handleKonfirmasiStatus}
       />
     </PageContainer>
   );
