@@ -3,8 +3,9 @@
 // menempel pada platform lain.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { buatServerTiruanVersi } from './serverTiruanVersi.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
 const URL_IOS = 'https://apps.apple.com/id/app/abseninaja/id123';
@@ -84,6 +85,38 @@ function pasangKartu(platform, awal) {
     },
   };
   return kartu;
+}
+
+/**
+ * Kartu Android di atas server tiruan. Pengamat kueri dipasang seperti yang dilakukan halaman, sehingga muat ulang
+ * sungguhan berjalan.
+ */
+function denganServer() {
+  const server = buatServerTiruanVersi({ android: android(), ios: ios() });
+  globalThis.__klien = server;
+  const lepas = new QueryObserver(qc, {
+    queryKey: KUNCI,
+    queryFn: async () => (await server.get('/api/v1/super-admin/versi-aplikasi')).data.data,
+    staleTime: Infinity,
+  }).subscribe(() => {});
+  return { server, k: pasangKartu('android', android()), lepas };
+}
+
+/** Menjalankan kiriman terakhir seperti TanStack: mutationFn, onSuccess atau onError, lalu onSettled. */
+async function jalankan(k) {
+  k.render();
+  const isi = k.keadaan.kiriman.at(-1);
+  const konteks = k.sesi();
+  let hasil;
+  try {
+    hasil = await k.keadaan.opsi.mutationFn(isi);
+  } catch (err) {
+    await k.gagal(err, konteks);
+    return err;
+  }
+  await k.keadaan.opsi.onSuccess(hasil, isi, konteks);
+  k.keadaan.opsi.onSettled();
+  return null;
 }
 
 beforeEach(() => {
@@ -352,6 +385,35 @@ describe('sesudah jawaban server', () => {
     assert.equal(k.form().pesanSukses, '');
     assert.equal(k.panel().entri, null);
   });
+});
+
+describe('dua kali simpan berturut-turut', () => {
+  for (const [nama, gangguan] of [['belum selesai', 'getMacet'], ['gagal', 'getPutus']]) {
+    it(`menaikkan minimum ke rilis baru saat muat ulang latar ${nama}: penanda diambil dari jawaban PUT`, async () => {
+      const { server, k, lepas } = denganServer();
+      // Sejak sini tidak ada pembacaan data yang berhasil.
+      server[gangguan] = true;
+      k.isi({ kode_build_terbaru: '400' });
+      k.simpan();
+      assert.equal(await jalankan(k), null);
+      const penandaPertama = server.data().android.diubah_pada;
+
+      k.isi({ kode_build_minimum: '400' });
+      k.simpan();
+      assert.equal(k.dialog().minimumLama, 100);
+      assert.equal(k.dialog().kodeBuildTersimpan, 400);
+      k.dialog().onKonfirmasi();
+      assert.equal(await jalankan(k), null);
+      lepas();
+
+      assert.equal(server.data().android.kode_build_minimum, 400);
+      assert.deepEqual(
+        server.catatan.filter(([metode]) => metode === 'put').map(([, , badan]) => badan.diubah_pada_diharapkan),
+        [android().diubah_pada, penandaPertama],
+      );
+      assert.match(k.form().pesanSukses, /minimum 400/);
+    });
+  }
 });
 
 describe('halaman', () => {
