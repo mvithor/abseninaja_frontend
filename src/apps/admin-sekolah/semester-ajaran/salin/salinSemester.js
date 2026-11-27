@@ -112,6 +112,12 @@ export const TEKS_ALASAN_JADWAL = Object.freeze({
 });
 export const TEKS_ALASAN_LAIN = 'Alasan lain';
 
+/** Batas baris `jadwal_ditolak[]` pada pratinjau DAN hasil salin (`BATAS_DAFTAR_DITOLAK`, respons.js d756b29). */
+export const BATAS_BARIS_DITOLAK = 200;
+export const CATATAN_BATAS_DITOLAK_PRATINJAU = (
+  `Daftar rincian di hasil salin juga dibatasi ${BATAS_BARIS_DITOLAK} baris; jumlah per alasan di hasil salin dihitung lengkap.`
+);
+
 /** Teks ramah tanda offering (`offering_ditandai[].alasan`). */
 export const TEKS_ALASAN_TANDA = Object.freeze({
   BELUM_DIJADWALKAN: 'Punya guru pengampu tetapi belum dijadwalkan',

@@ -27,6 +27,7 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import DaftarDitolak from './DaftarDitolak';
 import {
   BATAS_WAKTU_SALIN_MS,
+  CATATAN_BATAS_DITOLAK_PRATINJAU,
   OPSI_KUERI_PRATINJAU,
   OPSI_MUTASI_SALIN,
   PERINGATAN_TANPA_JADWAL,
@@ -540,7 +541,7 @@ function LangkahPratinjau({
       />
       {ditolak.terpotong && (
         <Typography variant="caption" color="text.secondary">
-          Daftar ditolak di pratinjau terpotong; daftar lengkap tampil di hasil sesudah disalin.
+          {CATATAN_BATAS_DITOLAK_PRATINJAU}
         </Typography>
       )}
     </Box>

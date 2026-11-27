@@ -805,3 +805,13 @@ describe('berjalanLain berakhir belum pasti tetap dapat diperiksa ulang (HIGH-B1
     assert.ok([...terlihat].some((k) => k.startsWith('pratinjau|')));
   });
 });
+
+describe('keterangan pemotongan daftar ditolak jujur (MEDIUM-B1)', async () => {
+  const { BATAS_BARIS_DITOLAK, CATATAN_BATAS_DITOLAK_PRATINJAU } = await import('./salinSemester.js');
+  it('hasil salin juga dibatasi; yang lengkap hanya jumlah per alasan', () => {
+    assert.equal(BATAS_BARIS_DITOLAK, 200);
+    assert.match(CATATAN_BATAS_DITOLAK_PRATINJAU, /hasil salin juga dibatasi 200 baris/);
+    assert.match(CATATAN_BATAS_DITOLAK_PRATINJAU, /jumlah per alasan di hasil salin dihitung lengkap/);
+    assert.doesNotMatch(CATATAN_BATAS_DITOLAK_PRATINJAU, /daftar lengkap|server|Anda/i);
+  });
+});
