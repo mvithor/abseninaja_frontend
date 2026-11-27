@@ -117,6 +117,14 @@ describe('saringPengguna', () => {
     );
   });
 
+  it('batas id angka sama dengan id teks: paling banyak 9 digit', () => {
+    assert.deepEqual(saringPengguna({ id: 999999999, sekolah_id: '999999999' }), { id: 999999999, sekolah_id: '999999999' });
+    for (const panjang of [1000000000, 1234567890, 9876543210, '1000000000']) {
+      assert.equal(saringPengguna({ id: panjang }), undefined, String(panjang));
+      assert.deepEqual(saringPengguna({ id: 1, sekolah_id: panjang }), { id: 1 }, String(panjang));
+    }
+  });
+
   it('membuang nilai yang bentuknya bukan id atau peran', () => {
     assert.deepEqual(saringPengguna({ id: 12, peran: 'Budi', sekolah_id: '0091234567891' }), { id: 12 });
     assert.equal(saringPengguna({ id: 'budi@contoh.id', peran: 'siswa' }), undefined);

@@ -127,10 +127,10 @@ export function saringJalurApi(alamat) {
   }).join('/')}`;
 }
 
+// Angka lebih dari 9 digit (NISN, NIK, telepon) tidak pernah dianggap id, baik bertipe angka maupun teks.
 const idAman = (nilai) => {
-  if (Number.isInteger(nilai) && nilai > 0 && nilai < 1e10) return nilai;
+  if (typeof nilai === 'number') return Number.isInteger(nilai) && nilai > 0 && nilai < 1e9 ? nilai : undefined;
   if (typeof nilai !== 'string') return undefined;
-  // Angka lebih dari 9 digit (NISN, NIK, telepon) tidak pernah dianggap id.
   return POLA_UUID.test(nilai) || /^[1-9]\d{0,8}$/.test(nilai) ? nilai : undefined;
 };
 
