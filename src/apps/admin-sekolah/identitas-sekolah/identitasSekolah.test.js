@@ -9,6 +9,7 @@ import {
   gabungSesudahMuatUlang,
   isianDariIdentitas,
   periksaBidang,
+  simpanIdentitas,
   susunBadanSimpan,
   validasiIsian,
 } from './identitasSekolah.js';
@@ -310,6 +311,29 @@ describe('ambilIdentitas', () => {
   it('badan yang bukan identitas ditolak supaya layar tidak putih', async () => {
     for (const badan of ['<!doctype html>', {}, { data: null }, { data: [] }, { data: { nama: 'x' } }]) {
       await assert.rejects(ambilIdentitas(klien({ data: badan })), { pesanPengguna: /tidak dikenali/ });
+    }
+  });
+});
+
+describe('simpanIdentitas', () => {
+  const sah = { nama: 'A', wilayah: {}, kop: { pratinjau: [] } };
+
+  it('mengirim PUT dan meneruskan jawaban yang memuat identitas', async () => {
+    const kiriman = [];
+    const respons = await simpanIdentitas(
+      { put: async (...arg) => { kiriman.push(arg); return { data: { msg: 'ok', data: sah } }; } },
+      { alamat: 'B' },
+    );
+    assert.deepEqual(kiriman, [['/api/v1/admin-sekolah/identitas-sekolah', { alamat: 'B' }]]);
+    assert.equal(respons.data.data, sah);
+  });
+
+  it('200 berbadan bukan identitas bukan sukses, melainkan belum pasti', async () => {
+    for (const badan of ['<html>', { msg: 'ok' }, undefined]) {
+      await assert.rejects(
+        () => simpanIdentitas({ put: async () => ({ status: 200, data: badan }) }, {}),
+        (err) => bacaGalatSimpan(err).hasilTidakPasti === true,
+      );
     }
   });
 });

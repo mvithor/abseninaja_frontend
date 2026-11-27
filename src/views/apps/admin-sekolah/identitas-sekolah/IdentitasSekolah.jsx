@@ -18,7 +18,6 @@ import FormIdentitasSekolah from 'src/apps/admin-sekolah/identitas-sekolah/Edit/
 import PanelLogoSekolah from 'src/apps/admin-sekolah/identitas-sekolah/Edit/PanelLogoSekolah';
 import PratinjauKop from 'src/apps/admin-sekolah/identitas-sekolah/Edit/PratinjauKop';
 import {
-  JALUR_IDENTITAS,
   LABEL_BIDANG,
   adalahIdentitas,
   ambilIdentitas,
@@ -28,6 +27,7 @@ import {
   isianDariIdentitas,
   kunciKueriIdentitas,
   pesanServer,
+  simpanIdentitas,
   susunBadanSimpan,
   validasiIsian,
 } from 'src/apps/admin-sekolah/identitas-sekolah/identitasSekolah';
@@ -103,8 +103,7 @@ export const IsiIdentitas = ({ userId, awal }) => {
     kunci.catatHasil({ hasilTidakPasti: false, sesi: konteks.sesiKunci });
     await queryClient.cancelQueries({ queryKey, exact: true });
     if (!sesiSama(konteks)) return false;
-    if (data) queryClient.setQueryData(queryKey, data);
-    else queryClient.invalidateQueries({ queryKey, exact: true });
+    queryClient.setQueryData(queryKey, data);
     return terpasangRef.current;
   };
 
@@ -114,16 +113,14 @@ export const IsiIdentitas = ({ userId, awal }) => {
     ...OPSI_MUTASI_TANPA_JEDA,
     meta: { nama: 'simpan' },
     mutationKey,
-    mutationFn: ({ badan }) => axiosInstance.put(JALUR_IDENTITAS, badan),
+    mutationFn: ({ badan }) => simpanIdentitas(axiosInstance, badan),
     onSuccess: async (respons, _isi, konteks) => {
       if (!sesiSama(konteks)) return;
-      const data = adalahIdentitas(respons?.data?.data) ? respons.data.data : null;
+      const { data } = respons.data;
       if (!await terimaSukses(data, konteks)) return;
-      if (data) {
-        const baru = isianDariIdentitas(data);
-        setDasar(baru);
-        setIsian(baru);
-      }
+      const baru = isianDariIdentitas(data);
+      setDasar(baru);
+      setIsian(baru);
       setGalat(TANPA_GALAT);
       setPesanSukses(pesanServer(respons?.data) ?? 'Identitas sekolah berhasil disimpan.');
     },

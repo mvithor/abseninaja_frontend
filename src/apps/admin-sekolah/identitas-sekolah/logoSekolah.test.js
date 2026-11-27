@@ -65,10 +65,18 @@ describe('permintaan logo', () => {
     assert.equal(hasil.identitas.logo, null);
   });
 
-  it('sukses dengan badan asing tidak memasukkan data rusak ke cache', async () => {
-    const hasil = await hapusLogo({ delete: async () => ({ data: '<html>' }) });
-    assert.equal(hasil.identitas, null);
-    assert.match(hasil.pesan, /Logo sekolah/);
+  it('200 berbadan bukan identitas pada POST dan DELETE bukan sukses, melainkan belum pasti', async () => {
+    const asing = async () => ({ status: 200, data: '<html>Masuk ke jaringan</html>' });
+    for (const janji of [
+      () => hapusLogo({ delete: asing }),
+      () => unggahLogo(new File(['x'], 'l.png', { type: 'image/png' }), { kirim: asing }),
+      () => hapusLogo({ delete: async () => ({ status: 200, data: { msg: 'ok' } }) }),
+    ]) {
+      await assert.rejects(janji, (err) => {
+        assert.equal(bacaGalatLogo(err).hasilTidakPasti, true);
+        return true;
+      });
+    }
   });
 });
 

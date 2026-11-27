@@ -317,6 +317,17 @@ export const adalahIdentitas = (nilai) => adalahObjek(nilai)
 const galatMuat = (pesan) => Object.assign(new Error(pesan), { pesanPengguna: pesan });
 
 /**
+ * Jawaban perubahan hanya sukses bila memuat identitas. 200 berbadan lain (mis. halaman portal jaringan) tidak
+ * membuktikan apa pun, sehingga dilempar tanpa `response` dan diperlakukan sebagai hasil belum pasti.
+ */
+export function pastikanJawabanIdentitas(respons) {
+  if (!adalahIdentitas(respons?.data?.data)) throw new Error('Jawaban server atas perubahan identitas tidak dikenali.');
+  return respons;
+}
+
+export const simpanIdentitas = async (klien, badan) => pastikanJawabanIdentitas(await klien.put(JALUR_IDENTITAS, badan));
+
+/**
  * Pengambil data halaman. Rute yang belum ada (server lama) menghasilkan penanda `belumTersedia` supaya
  * tidak diulang-ulang sebagai galat.
  */

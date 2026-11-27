@@ -10,7 +10,7 @@ import {
 } from '../../../utils/hasilTidakPasti.js';
 import { ekstrakInfoGalatUnggah, validasiSatuBerkasUnggah } from '../../../utils/galatUnggah.js';
 import { kirimUnggah } from '../../../utils/unggah.js';
-import { JALUR_IDENTITAS, adalahIdentitas, pesanServer } from './identitasSekolah.js';
+import { JALUR_IDENTITAS, pastikanJawabanIdentitas, pesanServer } from './identitasSekolah.js';
 
 export const JALUR_LOGO = `${JALUR_IDENTITAS}/logo`;
 export const BATAS_LOGO_BYTE = 4 * 1024 * 1024;
@@ -35,10 +35,10 @@ export function periksaBerkasLogo(berkas) {
   return hasil.valid ? '' : hasil.pesan;
 }
 
-const bacaSukses = (respons, bawaan) => ({
-  pesan: pesanServer(respons?.data) ?? bawaan,
-  identitas: adalahIdentitas(respons?.data?.data) ? respons.data.data : null,
-});
+const bacaSukses = (respons, bawaan) => {
+  const { data } = pastikanJawabanIdentitas(respons);
+  return { pesan: pesanServer(data) ?? bawaan, identitas: data.data };
+};
 
 export async function unggahLogo(berkas, { kirim = kirimUnggah, onStatus } = {}) {
   const data = new FormData();
