@@ -57,19 +57,24 @@ const IsiFormEditWali = ({ id, potretData }) => {
       const response = await axiosInstance.put(`/api/v1/admin-sekolah/wali-siswa/${id}`, payload);
       return response.data;
     },
-    onSuccess: (response) => {
-      catatHasilMutasiPadaKunci({ kunci: kunciUbahWali(id), hasilTidakPasti: false });
+    onSuccess: (response, _variables, konteks) => {
+      catatHasilMutasiPadaKunci({ kunci: kunciUbahWali(id), hasilTidakPasti: false, sesi: konteks?.sesiKunci });
       setGalatSimpan(null);
       setPesanSukses(response?.msg || 'Data wali murid berhasil diperbarui.');
       setSudahBerhasil(true);
       queryClient.invalidateQueries({ queryKey: ['waliSiswa-filter'] });
       queryClient.invalidateQueries({ queryKey: ['wali-siswa', id] });
     },
-    onError: (err) => {
+    onError: (err, _variables, konteks) => {
       const info = bacaGalatSimpanWali(err, {
         pesanBawaan: 'Terjadi kesalahan saat memperbarui data wali murid.',
       });
-      catatHasilMutasiPadaKunci({ kunci: kunciUbahWali(id), hasilTidakPasti: info.hasilTidakPasti, pesan: info.pesan });
+      catatHasilMutasiPadaKunci({
+        kunci: kunciUbahWali(id),
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+        sesi: konteks?.sesiKunci,
+      });
       setGalatSimpan(info.hasilTidakPasti ? null : info);
       setPesanSukses('');
       if (info.hasilTidakPasti) {

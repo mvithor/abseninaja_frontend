@@ -198,8 +198,8 @@ const SiswaList = () => {
       const response = await axiosInstance.post(permintaan.url, permintaan.data);
       return response.data;
     },
-    onSuccess: (res, variables) => {
-      catatHasilMutasiPadaKunci({ kunci: kunciSasaranMurid(variables.id), hasilTidakPasti: false });
+    onSuccess: (res, variables, konteks) => {
+      catatHasilMutasiPadaKunci({ kunci: kunciSasaranMurid(variables.id), hasilTidakPasti: false, sesi: konteks?.sesiKunci });
       queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
       queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
       const hasil = bacaHasilStatusMurid(res, variables.tindakan);
@@ -214,12 +214,13 @@ const SiswaList = () => {
         ]);
       }
     },
-    onError: (err, variables) => {
+    onError: (err, variables, konteks) => {
       const info = bacaGalatStatusMurid(err);
       catatHasilMutasiPadaKunci({
         kunci: kunciSasaranMurid(variables.id),
         hasilTidakPasti: info.hasilTidakPasti,
         pesan: info.pesan,
+        sesi: konteks?.sesiKunci,
       });
       setGalatStatus(info.hasilTidakPasti ? null : info);
       if (perluMuatUlangSetelahGalatStatus(info)) {

@@ -151,8 +151,8 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       const response = await axiosInstance.post('/api/v1/admin-sekolah/wali-siswa', payload);
       return response.data;
     },
-    onSuccess: (data) => {
-      catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_WALI, hasilTidakPasti: false });
+    onSuccess: (data, _variables, konteks) => {
+      catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_WALI, hasilTidakPasti: false, sesi: konteks?.sesiKunci });
       const hasil = bacaHasilTambahWali(data);
       setGalatSimpan(null);
       setError?.('');
@@ -167,7 +167,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       }
       queryClient.invalidateQueries({ queryKey: ['waliSiswa-filter'] });
     },
-    onError: (err, variables) => {
+    onError: (err, variables, konteks) => {
       const info = bacaGalatSimpanWali(err, {
         pesanBawaan: 'Terjadi kesalahan saat menambahkan data wali murid.',
       });
@@ -176,6 +176,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
         hasilTidakPasti: info.hasilTidakPasti,
         pesan: info.pesan,
         konteks: { nama: variables?.name ?? '' },
+        sesi: konteks?.sesiKunci,
       });
       setGalatSimpan(info.hasilTidakPasti ? null : info);
       setError?.('');

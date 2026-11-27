@@ -25,8 +25,12 @@
  * yang sama tidak membukanya. Kunci hanya dilepas oleh `muatUlangLaluBukaKunci`, yaitu sesudah
  * `muatUlangKueriAktif` benar-benar berhasil, atau oleh jawaban server yang pasti untuk sasaran itu.
  *
+ * Kunci milik sesi masuk: `bersihkan()` (keluar, keluar paksa, masuk) mengosongkannya dan mengganti nomor sesi.
+ * Mutasi mencatat nomor sesi saat dikirim (`onMutate` pada `OPSI_MUTASI_TANPA_JEDA`), sehingga jawaban yang baru
+ * tiba sesudah pergantian akun diabaikan dan nama dari akun sebelumnya tidak tersimpan lagi.
+ *
  * Catatan keamanan: isi kunci hanya pesan tetap dan `konteks` kecil (mis. nama yang dikirim, untuk kueri
- * pemeriksa); tidak pernah memuat alasan, catatan, sandi, email, atau tautan.
+ * pemeriksa); tidak pernah memuat alasan, catatan, sandi, email, atau tautan. Isinya hanya hidup di memori.
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
@@ -36,6 +40,8 @@ import { muatUlangKueriAktif, pesanGalatMuatUlang } from '../components/berkas/m
 export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
   networkMode: 'always',
   retry: false,
+  /** Nomor sesi saat permintaan dikirim; diteruskan pemanggil ke `catatHasilMutasiPadaKunci`. */
+  onMutate: () => ({ sesiKunci: penyimpanKunciHasilTidakPasti.sesi() }),
 });
 
 /** Kode 5xx yang pasti dijawab sebelum ada penulisan apa pun (lihat komentar berkas). */
@@ -131,9 +137,13 @@ export function adalahEndpointBelumAda(galat) {
 export function buatPenyimpanKunci() {
   const peta = new Map();
   const pendengar = new Set();
+  let nomorSesi = 0;
   const beritahu = () => { pendengar.forEach((fn) => fn()); };
 
   return {
+    sesi() {
+      return nomorSesi;
+    },
     ambil(kunci) {
       return (typeof kunci === 'string' && peta.get(kunci)) || null;
     },
@@ -154,6 +164,7 @@ export function buatPenyimpanKunci() {
       if (peta.delete(kunci)) beritahu();
     },
     bersihkan() {
+      nomorSesi += 1;
       if (peta.size === 0) return;
       peta.clear();
       beritahu();
@@ -185,14 +196,18 @@ export async function muatUlangLaluBukaKunci({
   opsi,
 } = {}) {
   if (!penyimpan.ambil(kunci)) return { berhasil: true };
+  const sesi = penyimpan.sesi();
   penyimpan.ubah(kunci, { sedangMuatUlang: true, galatMuatUlang: '' });
   try {
     await muatUlang(queryClient, daftarKunciKueri, opsi);
   } catch (err) {
     const pesan = pesanGalatMuatUlang(err);
+    // Sesi berganti selagi memuat ulang: kunci bernama sama kini milik akun lain dan tidak disentuh.
+    if (penyimpan.sesi() !== sesi) return { berhasil: false, pesan };
     penyimpan.ubah(kunci, { sedangMuatUlang: false, galatMuatUlang: pesan });
     return { berhasil: false, pesan };
   }
+  if (penyimpan.sesi() !== sesi) return { berhasil: false, pesan: '' };
   penyimpan.lepas(kunci);
   return { berhasil: true };
 }
@@ -200,11 +215,13 @@ export async function muatUlangLaluBukaKunci({
 /**
  * Menyatukan hasil mutasi dengan kunci sasaran:
  * - hasil belum pasti: kunci dipasang;
- * - jawaban pasti (sukses atau galat berkode/berpesan dari server): kunci dilepas.
+ * - jawaban pasti (sukses atau galat berkode/berpesan dari server): kunci dilepas;
+ * - `sesi` yang sudah usang (permintaan dikirim sebelum keluar atau masuk): diabaikan seluruhnya.
  */
 export function catatHasilMutasiPadaKunci({
-  penyimpan = penyimpanKunciHasilTidakPasti, kunci, hasilTidakPasti, pesan = '', konteks = null,
+  penyimpan = penyimpanKunciHasilTidakPasti, kunci, hasilTidakPasti, pesan = '', konteks = null, sesi,
 }) {
+  if (sesi !== undefined && sesi !== penyimpan.sesi()) return;
   if (hasilTidakPasti) {
     penyimpan.pasang(kunci, { pesan, konteks });
   } else {
@@ -225,8 +242,8 @@ export function useKunciHasilTidakPasti(kunci, { daftarKunciKueri, penyimpan = p
     if (kunci) penyimpan.pasang(kunci, { pesan });
   }, [kunci, penyimpan]);
 
-  const catatHasil = useCallback(({ hasilTidakPasti, pesan, konteks }) => {
-    if (kunci) catatHasilMutasiPadaKunci({ penyimpan, kunci, hasilTidakPasti, pesan, konteks });
+  const catatHasil = useCallback(({ hasilTidakPasti, pesan, konteks, sesi }) => {
+    if (kunci) catatHasilMutasiPadaKunci({ penyimpan, kunci, hasilTidakPasti, pesan, konteks, sesi });
   }, [kunci, penyimpan]);
 
   const muatUlang = useCallback(() => muatUlangLaluBukaKunci({

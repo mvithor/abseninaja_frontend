@@ -6,6 +6,7 @@ import {
   buatRequestInterceptor,
   buatResponseErrorInterceptor,
 } from './axiosInterceptors';
+import { penyimpanKunciHasilTidakPasti } from './hasilTidakPasti.js';
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -19,6 +20,8 @@ const axiosInstance = axios.create({
 let isForcingLogout = false;
 const forceLogout = () => {
   store.dispatch(clearUser());
+  // Sudah di halaman login berarti tidak ada muat ulang halaman, jadi memori sesi dikosongkan di sini.
+  penyimpanKunciHasilTidakPasti.bersihkan();
   if (isForcingLogout || window.location.pathname === '/login') return;
   isForcingLogout = true;
   window.location.href = '/login?expired=true';

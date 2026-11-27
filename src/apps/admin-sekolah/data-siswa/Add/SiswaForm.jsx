@@ -95,21 +95,22 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
       const response = await axiosInstance.post('/api/v1/admin-sekolah/siswa', newSiswa);
       return response.data;
     },
-    onSuccess: (data) => {
-      catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_MURID, hasilTidakPasti: false });
+    onSuccess: (data, _variables, konteks) => {
+      catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_MURID, hasilTidakPasti: false, sesi: konteks?.sesiKunci });
       setGalatSimpan(null);
       setError?.('');
       setSuccess?.(data?.msg || 'Data murid berhasil ditambahkan.');
       setSudahBerhasil(true);
       queryClient.invalidateQueries({ queryKey: ['siswa-paged'] });
     },
-    onError: (err, variables) => {
+    onError: (err, variables, konteks) => {
       const info = bacaGalatTambahSiswa(err);
       catatHasilMutasiPadaKunci({
         kunci: KUNCI_TAMBAH_MURID,
         hasilTidakPasti: info.hasilTidakPasti,
         pesan: info.pesan,
         konteks: { nama: variables?.name ?? '' },
+        sesi: konteks?.sesiKunci,
       });
       setGalatSimpan(info.hasilTidakPasti ? null : info);
       setError?.('');

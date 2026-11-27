@@ -134,8 +134,8 @@ const UserAdminList = () => {
             const response = await axiosInstance.post(url, body);
             return response.data;
         },
-        onSuccess: (data, variables) => {
-            catatHasilMutasiPadaKunci({ kunci: kunciSasaranAdmin(variables.userId), hasilTidakPasti: false });
+        onSuccess: (data, variables, konteks) => {
+            catatHasilMutasiPadaKunci({ kunci: kunciSasaranAdmin(variables.userId), hasilTidakPasti: false, sesi: konteks?.sesiKunci });
             queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
             const hasil = bacaHasilStatusAdmin(data, variables.aksi);
             setSuccess(hasil.pesan);
@@ -152,12 +152,13 @@ const UserAdminList = () => {
             setDialogStatus((prev) => ({ ...prev, terbuka: false }));
             setGalatStatus(null);
         },
-        onError: (err, variables) => {
+        onError: (err, variables, konteks) => {
             const galat = bacaGalatStatusAdmin(err, variables.aksi);
             catatHasilMutasiPadaKunci({
                 kunci: kunciSasaranAdmin(variables.userId),
                 hasilTidakPasti: galat.hasilTidakPasti,
                 pesan: galat.pesan,
+                sesi: konteks?.sesiKunci,
             });
             setGalatStatus(galat.hasilTidakPasti ? null : galat);
             if (galat.perluMuatUlang) {
