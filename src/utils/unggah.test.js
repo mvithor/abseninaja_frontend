@@ -87,13 +87,13 @@ describe('kirimUnggah', () => {
     assert.match(menunggu[1].pesan, /mencoba lagi dalam 5 detik/);
   });
 
-  it('mengulang 503 tanpa kode bila ada header Retry-After dan menjepit 1..30 detik', async () => {
+  it('menjepit jeda Retry-After 503 sibuk ke 1..30 detik', async () => {
     let hitungan = 0;
     const klien = {
       async request() {
         hitungan += 1;
-        if (hitungan === 1) throw galatHttp(503, { msg: 'Sibuk' }, { 'retry-after': '45' });
-        if (hitungan === 2) throw galatHttp(503, { msg: 'Sibuk' }, { 'Retry-After': '0' });
+        if (hitungan === 1) throw galatHttp(503, { kode: 'UNGGAHAN_SIBUK' }, { 'retry-after': '45' });
+        if (hitungan === 2) throw galatHttp(503, { kode: 'UNGGAHAN_SIBUK' }, { 'Retry-After': '0' });
         return { status: 200, data: {} };
       },
     };
@@ -280,9 +280,12 @@ describe('kirimUnggah', () => {
     );
   });
 
-  it('TIDAK mengulang otomatis untuk 503 tanpa kode & tanpa Retry-After, 502, 429, 408, 409, 413, jaringan, dan timeout', async () => {
+  it('TIDAK mengulang otomatis untuk 503 tak berkode sibuk (juga ber-Retry-After), 502, 429, 408, 409, 413, jaringan, dan timeout', async () => {
     const daftarGalat = [
       galatHttp(503, { msg: 'Redis bermasalah' }),
+      galatHttp(503, { msg: 'Sibuk' }, { 'Retry-After': '1' }),
+      galatHttp(503, '<html>503</html>', { 'Retry-After': '1' }),
+      galatHttp(503, { kode: 'AUDIT_BERKAS_TIDAK_TERSEDIA' }, { 'Retry-After': '5' }),
       galatHttp(502, '<html>Bad Gateway</html>'),
       galatHttp(429, { kode: 'UNGGAHAN_TERLALU_BANYAK' }, { 'Retry-After': '10' }),
       galatHttp(408, { kode: 'UNGGAHAN_TERLALU_LAMA' }),
@@ -307,9 +310,8 @@ describe('kirimUnggah', () => {
           url: '/api/v1/mobile/siswa/tugas-mapel/1/kumpul',
           data: new FormData(),
           klien,
-          tunda: async () => {
-            throw new Error('tunda tidak boleh dipanggil');
-          },
+          // Pewaktu yang melempar akan menyamarkan pengulangan sebagai satu percobaan.
+          tunda: async () => {},
         })
       );
       assert.equal(hitungan, 1, `seharusnya hanya 1 percobaan untuk ${galat.message}`);

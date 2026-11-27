@@ -1,8 +1,10 @@
 // Pembantu pengiriman unggahan multipart dengan batas waktu 120 detik dan ulang otomatis 503 sibuk.
 // Ketergantungan (klien HTTP dan fungsi tunda) dapat disuntikkan untuk pengujian `node --test`.
 
+import { isLogoutRequest } from './axiosInterceptors.js';
 import { adalahJalurUnduhAman } from './berkas.js';
 import { analisisGalatUnggah, JEDA_ULANG_BAWAAN_DETIK } from './galatUnggah.js';
+import { penyimpanKunciHasilTidakPasti } from './hasilTidakPasti.js';
 
 export const BATAS_WAKTU_UNGGAH_MS = 120_000;
 export const MAKS_ULANG_OTOMATIS = 2;
@@ -18,6 +20,24 @@ const buatGalatBatal = () => {
   err.kode = 'DIBATALKAN';
   return err;
 };
+
+// Keluar akun baru mengganti nomor sesi sesudah server menjawab. Permintaan keluar yang sedang berjalan dihitung
+// tersendiri agar unggahan tidak dikirim ulang selama jeda itu.
+let jumlahPermintaanKeluar = 0;
+const klienDipantau = new WeakSet();
+
+const pantauPermintaanKeluar = (klien) => {
+  const pencegat = klien?.interceptors?.request;
+  if (typeof pencegat?.use !== 'function' || klienDipantau.has(klien)) return;
+  klienDipantau.add(klien);
+  pencegat.use((config) => {
+    if (isLogoutRequest(config.url)) jumlahPermintaanKeluar += 1;
+    return config;
+  });
+};
+
+/** Berubah setiap kali sesi masuk berakhir atau berganti: keluar, keluar paksa, atau masuk akun lain. */
+const penandaSesi = () => `${penyimpanKunciHasilTidakPasti.sesi()}:${jumlahPermintaanKeluar}`;
 
 const buatGalatJalur = () => {
   const err = new Error('Jalur unggahan tidak valid.');
@@ -80,7 +100,11 @@ const tempelInfoUnggah = (error, info) => {
 /**
  * Mengirim permintaan unggahan (FormData) dengan batas waktu 120 detik per percobaan.
  * Mengulang otomatis paling banyak 2 kali khusus untuk 503 sibuk (`UNGGAHAN_SIBUK`,
- * `KONVERSI_SIBUK`, atau adanya header `Retry-After`) sambil menghormati `AbortSignal`.
+ * `KONVERSI_SIBUK`) sambil menghormati `AbortSignal`.
+ *
+ * Unggahan milik sesi masuk yang memulainya. Bila sesi berakhir atau berganti, tidak ada kiriman lagi dan galat
+ * apa pun dari sesi itu diganti galat batal (`infoUnggah.dibatalkan`), sehingga tidak tampil kepada akun berikutnya.
+ * Jawaban sukses atas kiriman yang sudah sampai tetap diteruskan.
  */
 export async function kirimUnggah(opsi) {
   const {
@@ -118,8 +142,29 @@ export async function kirimUnggah(opsi) {
     )
   );
   const maksPercobaan = batasUlang + 1;
+  // Dicatat sebelum `await` apa pun: pemilik unggahan adalah sesi saat fungsi dipanggil.
+  const sesiAwal = penandaSesi();
+  const sesiBerganti = () => penandaSesi() !== sesiAwal;
   const httpKlien = klien ?? (await ambilKlienBawaan());
+  pantauPermintaanKeluar(httpKlien);
   const metodeBersih = String(metode || 'post').toLowerCase();
+
+  const laporkanBatal = (galat, info, percobaan) => {
+    tempelInfoUnggah(galat, info);
+    panggilStatusAman(onStatus, {
+      tahap: 'dibatalkan',
+      percobaan: percobaan + 1,
+      maksPercobaan,
+      jedaDetik: null,
+      pesan: '',
+      galat: info,
+    });
+    return galat;
+  };
+  const batalkan = (percobaan) => {
+    const galat = buatGalatBatal();
+    return laporkanBatal(galat, analisisGalatUnggah(galat), percobaan);
+  };
 
   for (let percobaan = 0; percobaan <= batasUlang; percobaan += 1) {
     panggilStatusAman(onStatus, {
@@ -143,25 +188,20 @@ export async function kirimUnggah(opsi) {
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
 
+    // Pemeriksaan terakhir tepat sebelum kirim, tanpa `await` di antaranya.
+    if (sesiBerganti()) throw batalkan(percobaan);
+
     let respons;
     try {
       respons = await kirimSekali(httpKlien, config);
     } catch (error) {
+      // Galat sesi lama (termasuk badan jawaban server) tidak diteruskan.
+      if (sesiBerganti()) throw batalkan(percobaan);
       const waktuKini = typeof sekarangMs === 'function' ? sekarangMs() : undefined;
       const info = analisisGalatUnggah(error, { sekarangMs: waktuKini });
       tempelInfoUnggah(error, info);
 
-      if (info.dibatalkan || signal?.aborted) {
-        panggilStatusAman(onStatus, {
-          tahap: 'dibatalkan',
-          percobaan: percobaan + 1,
-          maksPercobaan,
-          jedaDetik: null,
-          pesan: '',
-          galat: info,
-        });
-        throw error;
-      }
+      if (info.dibatalkan || signal?.aborted) throw laporkanBatal(error, info, percobaan);
 
       if (info.ulangOtomatis && percobaan < batasUlang) {
         const jedaDetik = info.jedaDetik ?? JEDA_ULANG_BAWAAN_DETIK;
@@ -178,33 +218,10 @@ export async function kirimUnggah(opsi) {
         try {
           await tunda(jedaDetik * 1000, signal);
         } catch (galatTunda) {
-          const infoBatal = analisisGalatUnggah(galatTunda);
-          tempelInfoUnggah(galatTunda, infoBatal);
-          panggilStatusAman(onStatus, {
-            tahap: 'dibatalkan',
-            percobaan: percobaan + 1,
-            maksPercobaan,
-            jedaDetik: null,
-            pesan: '',
-            galat: infoBatal,
-          });
-          throw galatTunda;
+          throw laporkanBatal(galatTunda, analisisGalatUnggah(galatTunda), percobaan);
         }
 
-        if (signal?.aborted) {
-          const errBatal = buatGalatBatal();
-          const infoBatal = analisisGalatUnggah(errBatal);
-          tempelInfoUnggah(errBatal, infoBatal);
-          panggilStatusAman(onStatus, {
-            tahap: 'dibatalkan',
-            percobaan: percobaan + 1,
-            maksPercobaan,
-            jedaDetik: null,
-            pesan: '',
-            galat: infoBatal,
-          });
-          throw errBatal;
-        }
+        if (signal?.aborted) throw batalkan(percobaan);
 
         continue;
       }
