@@ -9,6 +9,7 @@ import {
   klasifikasiHasilTidakPasti,
   teksServerAman,
 } from '../../../utils/hasilTidakPasti.js';
+import { bahasaLayar } from '../../../utils/istilahLayar.js';
 
 export const KODE_GALAT_STATUS_ADMIN = Object.freeze({
   NONAKTIF_DIRI_SENDIRI: 'NONAKTIF_DIRI_SENDIRI',
@@ -165,7 +166,7 @@ export function kontenDialogStatusAdmin({ aksi, nama, ulang = false }) {
     return {
       judul: 'Aktifkan Kembali Admin Sekolah',
       deskripsi:
-        `Mengaktifkan kembali akun admin "${namaTampil}" akan membuka akses masuk dan membersihkan cache hak aksesnya. `
+        `Mengaktifkan kembali akun admin "${namaTampil}" akan membuka akses masuk dan memperbarui hak aksesnya. `
         + 'Sesi masuk dan tautan aktivasi lama tidak dipulihkan.',
       labelKonfirmasi: 'Aktifkan Kembali',
       warnaKonfirmasi: 'primary',
@@ -176,7 +177,7 @@ export function kontenDialogStatusAdmin({ aksi, nama, ulang = false }) {
       judul: 'Ulangi Nonaktifkan Admin Sekolah',
       deskripsi:
         `Akun admin "${namaTampil}" tetap nonaktif. Server menjalankan ulang pencabutan semua sesi masuknya, `
-        + 'penghapusan token notifikasi perangkat, dan pembersihan cache hak akses. '
+        + 'penghentian notifikasi ke perangkat, dan pembaruan hak akses. '
         + 'Gunakan bila sebelumnya muncul peringatan bahwa sesi belum berhasil dicabut.',
       labelKonfirmasi: 'Ulangi Nonaktifkan',
       warnaKonfirmasi: 'warning',
@@ -185,8 +186,8 @@ export function kontenDialogStatusAdmin({ aksi, nama, ulang = false }) {
   return {
     judul: 'Nonaktifkan Admin Sekolah',
     deskripsi:
-      `Menonaktifkan akun admin "${namaTampil}" akan mencabut semua sesi masuknya, menghapus token notifikasi perangkat, `
-      + 'membersihkan cache hak akses, serta membatalkan tautan aktivasi yang belum digunakan. '
+      `Menonaktifkan akun admin "${namaTampil}" akan mencabut semua sesi masuknya, menghentikan notifikasi ke perangkatnya, `
+      + 'memperbarui hak aksesnya, serta membatalkan tautan aktivasi yang belum digunakan. '
       + 'Akun tidak dapat masuk sampai diaktifkan kembali.',
     labelKonfirmasi: 'Nonaktifkan',
     warnaKonfirmasi: 'error',
@@ -208,7 +209,7 @@ export function bacaHasilStatusAdmin(respons, aksi) {
       ? 'Admin berhasil diaktifkan kembali.'
       : 'Admin berhasil dinonaktifkan.';
   const pesan = teksTerisi(body.msg) ?? teksTerisi(body.message) ?? pesanBawaan;
-  const peringatan = teksTerisi(body.peringatan);
+  const peringatan = bahasaLayar(teksTerisi(body.peringatan));
   return {
     pesan,
     peringatan,

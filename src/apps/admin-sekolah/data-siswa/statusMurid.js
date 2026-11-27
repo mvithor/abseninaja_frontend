@@ -10,6 +10,7 @@
  */
 
 import { SARAN_HAPUS } from '../../../utils/penolakanHapus.js';
+import { bahasaLayar } from '../../../utils/istilahLayar.js';
 import {
   OPSI_MUTASI_TANPA_JEDA,
   adalahEndpointBelumAda,
@@ -95,9 +96,10 @@ export const PESAN_PKL_GAGAL_BAWAAN = (
 /** Mengganti janji pemulihan PKL yang tidak benar dari server dengan penjelasan jujur. */
 export function luruskanPeringatanPkl(teks) {
   if (typeof teks !== 'string' || teks.trim() === '') return null;
-  return teks.includes(PESAN_PKL_GAGAL_SERVER)
-    ? teks.replace(PESAN_PKL_GAGAL_SERVER, PESAN_PKL_GAGAL_BAWAAN).trim()
-    : teks.trim();
+  const lurus = teks.includes(PESAN_PKL_GAGAL_SERVER)
+    ? teks.replace(PESAN_PKL_GAGAL_SERVER, PESAN_PKL_GAGAL_BAWAAN)
+    : teks;
+  return bahasaLayar(lurus.trim());
 }
 
 /**
@@ -127,7 +129,7 @@ export const INFO_TINDAKAN_MURID = Object.freeze({
     ringkasan: 'Murid akan dipindahkan ke daftar "Murid Tidak di Sekolah" dengan status nonaktif sementara.',
     akibat: Object.freeze([
       'Murid dilepas dari kelas aktif dan riwayat kelas aktif ditutup; kelas terakhir tetap dicatat.',
-      'Akun murid tidak dapat masuk; sesi login aktif dicabut dan token notifikasi perangkat dihapus.',
+      'Akun murid tidak dapat masuk; sesi login aktif dicabut dan notifikasi ke perangkatnya dihentikan.',
       'Akun wali tertaut tidak dapat masuk bila tidak memiliki murid aktif lain di sekolah; jika masih ada murid aktif lain, akses wali tetap berjalan untuk murid yang aktif.',
       'Penempatan PKL tidak dibatalkan otomatis, tetapi tidak lagi menempati slot kapasitas mitra.',
       'Saldo dompet kantin tidak diubah, tetapi kartu murid tidak dapat dipakai bertransaksi, saldo tidak dapat di-top-up, dan pengaturan dompet tidak dapat diubah selama murid tidak aktif.',
@@ -143,7 +145,7 @@ export const INFO_TINDAKAN_MURID = Object.freeze({
     ringkasan: 'Murid akan dipindahkan ke daftar "Murid Tidak di Sekolah" dengan status keluar dari sekolah.',
     akibat: Object.freeze([
       'Murid dilepas dari kelas aktif dan riwayat kelas aktif ditutup; kelas terakhir tetap dicatat.',
-      'Akun murid tidak dapat masuk; sesi login aktif dicabut dan token notifikasi perangkat dihapus.',
+      'Akun murid tidak dapat masuk; sesi login aktif dicabut dan notifikasi ke perangkatnya dihentikan.',
       'Akun wali tertaut tidak dapat masuk bila tidak memiliki murid aktif lain di sekolah; jika masih ada murid aktif lain, akses wali tetap berjalan untuk murid yang aktif.',
       'Penempatan PKL tidak dibatalkan otomatis, tetapi tidak lagi menempati slot kapasitas mitra.',
       'Saldo dompet kantin tidak diubah, tetapi kartu murid tidak dapat dipakai bertransaksi, saldo tidak dapat di-top-up, dan pengaturan dompet tidak dapat diubah selama murid tidak aktif.',
@@ -152,8 +154,6 @@ export const INFO_TINDAKAN_MURID = Object.freeze({
   }),
 });
 
-const PESAN_BAWAAN_KODE = Object.freeze({
-  [KODE_GALAT_STATUS_MURID.SISWA_TIDAK_ADA]: 'Murid tidak ditemukan.',
 /**
  * Eskalasi nonaktif sementara -> keluar (`tentukanTransisi` d756b29: `eskalasi`): kelas sudah dilepas saat
  * penonaktifan dan hanya kolom status murid yang ditulis, tetapi efek akses dan hitung slot PKL dijalankan lagi.
@@ -178,6 +178,8 @@ export function infoDialogStatusMurid(tindakan, statusAsal = null) {
     : info;
 }
 
+const PESAN_BAWAAN_KODE = Object.freeze({
+  [KODE_GALAT_STATUS_MURID.SISWA_TIDAK_ADA]: 'Murid tidak ditemukan.',
   [KODE_GALAT_STATUS_MURID.SISWA_SUDAH_LULUS]: 'Murid sudah lulus dan tidak dapat diubah statusnya dari sini.',
   [KODE_GALAT_STATUS_MURID.SISWA_SUDAH_KELUAR]: 'Murid sudah keluar dari sekolah.',
   [KODE_GALAT_STATUS_MURID.ALASAN_TIDAK_VALID]: 'Alasan tidak valid untuk tindakan ini.',
@@ -416,9 +418,9 @@ export function bukaDialogStatusMurid(baris, tindakan, { ulang = false, nilaiAwa
   return {
     ...sasaran,
     tindakan,
+    statusAsal: teksTerisi(baris.status),
     ulang: Boolean(ulang),
     nilaiAwal: nilaiAwal ?? { alasanKode: '', catatan: '' },
-    statusAsal: teksTerisi(baris.status),
   };
 }
 
@@ -447,7 +449,7 @@ export const INFO_ULANG_TINDAKAN_MURID = Object.freeze({
 
 export const AKIBAT_ULANG_TINDAKAN_MURID = Object.freeze([
   'Status, alasan, dan catatan murid tidak berubah bila murid masih berstatus sama.',
-  'Server menjalankan ulang pencabutan sesi login, penghapusan token notifikasi perangkat, dan pembersihan cache hak akses untuk akun murid dan akun wali tertaut yang aksesnya tertutup.',
+  'Server menjalankan ulang pencabutan sesi login, penghentian notifikasi ke perangkat, dan pembaruan hak akses untuk akun murid dan akun wali tertaut yang aksesnya tertutup.',
   'Angka rasio kapasitas mitra PKL tidak dihitung ulang pada pengulangan.',
   'Bila status murid ternyata sudah berubah sejak daftar dimuat, tindakan ini menerapkan status dengan alasan di bawah.',
 ]);

@@ -125,9 +125,9 @@ test('periksaSandiBaru menyamai urutan dan pesan backend (src/helpers/sandi.js) 
   assert.equal(periksaSandiBaru(null), 'Sandi baru wajib diisi.');
   assert.equal(periksaSandiBaru(''), 'Sandi baru minimal 8 karakter.');
   assert.equal(periksaSandiBaru('abc1234'), 'Sandi baru minimal 8 karakter.');
-  assert.equal(periksaSandiBaru(`${'a'.repeat(72)}1`), 'Sandi baru terlalu panjang (maksimal 72 byte).');
+  assert.equal(periksaSandiBaru(`${'a'.repeat(72)}1`), 'Sandi baru terlalu panjang (maksimal 72 karakter; huruf beraksen dan emoji dihitung lebih dari satu).');
   // 25 huruf 'é' (2 byte UTF-8) = 50 byte, 37 huruf 'é' + '1' = 75 byte > 72 byte walau panjang karakter 38
-  assert.equal(periksaSandiBaru(`${'é'.repeat(37)}1`), 'Sandi baru terlalu panjang (maksimal 72 byte).');
+  assert.equal(periksaSandiBaru(`${'é'.repeat(37)}1`), 'Sandi baru terlalu panjang (maksimal 72 karakter; huruf beraksen dan emoji dihitung lebih dari satu).');
   assert.equal(periksaSandiBaru('abcdefgh'), 'Sandi baru harus memuat huruf dan angka.');
   assert.equal(periksaSandiBaru('12345678'), 'Sandi baru harus memuat huruf dan angka.');
   // Huruf non-ASCII (\p{L}) + angka diterima

@@ -42,7 +42,7 @@ export const PESAN_HASIL_AKTIFKAN_TIDAK_PASTI = (
 );
 
 export const PESAN_CACHE_GAGAL_BAWAAN = (
-  'Murid sudah diaktifkan, tetapi cache hak akses belum berhasil dibersihkan (perubahan dapat tertunda hingga satu menit).'
+  'Murid sudah diaktifkan, tetapi pembaruan hak akses belum berhasil (perubahan dapat tertunda hingga satu menit).'
 );
 
 const BATAS_ID = 2147483647;
@@ -461,7 +461,7 @@ export function bacaHasilAktifkanMurid(respons) {
   if (pklGagal && (!peringatanUtama || !peringatanUtama.includes(PESAN_PKL_GAGAL_BAWAAN))) {
     daftarPeringatan.push(PESAN_PKL_GAGAL_BAWAAN);
   }
-  if (cacheGagal && (!peringatanUtama || !/cache hak akses/i.test(peringatanUtama))) {
+  if (cacheGagal && (!peringatanUtama || !/pembaruan hak akses/i.test(peringatanUtama))) {
     daftarPeringatan.push(PESAN_CACHE_GAGAL_BAWAAN);
   }
 

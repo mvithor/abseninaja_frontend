@@ -421,7 +421,7 @@ const SiswaList = () => {
             ))}
           </CustomSelect>
           <CustomFormLabel htmlFor="nis" sx={{ mt: 1.85 }}>
-            NIS
+            NISN
           </CustomFormLabel>
           <CustomTextField
             id="nis"
@@ -429,7 +429,7 @@ const SiswaList = () => {
             value={draft.nis}
             onChange={(e) => setDraft((p) => ({ ...p, nis: e.target.value }))}
             fullWidth
-            placeholder="Masukkan NIS"
+            placeholder="Masukkan NISN"
           />
           <CustomFormLabel htmlFor="sort_by" sx={{ mt: 1.85 }}>
             Urutkan Berdasarkan
@@ -450,7 +450,7 @@ const SiswaList = () => {
           >
             <MenuItem value="nama">Nama</MenuItem>
             <MenuItem value="kelas">Kelas</MenuItem>
-            <MenuItem value="nis">NIS</MenuItem>
+            <MenuItem value="nis">NISN</MenuItem>
           </CustomSelect>
 
           <CustomFormLabel htmlFor="sort_order" sx={{ mt: 1.85 }}>

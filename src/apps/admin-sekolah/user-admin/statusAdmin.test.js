@@ -55,13 +55,13 @@ test('buatPermintaanStatusAdmin membentuk URL prefiks backend persis dengan bada
 test('kontenDialogStatusAdmin menyebut akibat backend dan tanpa kata ganti Anda', () => {
   const nonaktif = kontenDialogStatusAdmin({ aksi: 'nonaktifkan', nama: 'Budi' });
   assert.match(nonaktif.deskripsi, /sesi masuk/i);
-  assert.match(nonaktif.deskripsi, /token notifikasi/i);
-  assert.match(nonaktif.deskripsi, /cache hak akses/i);
+  assert.match(nonaktif.deskripsi, /notifikasi ke perangkat/i);
+  assert.match(nonaktif.deskripsi, /hak aksesnya/i);
   assert.match(nonaktif.deskripsi, /tautan aktivasi/i);
   assert.doesNotMatch(nonaktif.deskripsi, /\banda\b/i);
 
   const aktifkan = kontenDialogStatusAdmin({ aksi: 'aktifkan', nama: 'Budi' });
-  assert.match(aktifkan.deskripsi, /cache hak akses/i);
+  assert.match(aktifkan.deskripsi, /hak aksesnya/i);
   assert.match(aktifkan.deskripsi, /tidak dipulihkan/i);
   assert.doesNotMatch(aktifkan.deskripsi, /\banda\b/i);
 });

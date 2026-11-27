@@ -1,6 +1,7 @@
 // Keputusan murni tampilan dan validasi token halaman aktivasi akun.
 // Dipisah dari komponen JSX agar perilakunya dapat diuji langsung di node:test.
 import { mengandungSegmenTitik } from '../../../utils/endpointPublik.js';
+import { bahasaLayar } from '../../../utils/istilahLayar.js';
 
 export const PESAN_SUKSES_APLIKASI = 'Akun sudah aktif. Silakan masuk lewat aplikasi Abseninaja.';
 export const PESAN_SUKSES_WEB = 'Akun sudah aktif. Silakan masuk lewat web Abseninaja.';
@@ -8,7 +9,8 @@ export const PESAN_GALAT_TAUTAN_AKTIVASI = 'Link aktivasi tidak valid atau sudah
 export const PANJANG_MIN_SANDI = 8;
 export const PANJANG_MAKS_BYTE_SANDI = 72;
 export const KETERANGAN_SANDI_BARU =
-  'Minimal 8 karakter (maksimal 72 byte), memuat huruf dan angka, tidak boleh satu karakter berulang.';
+  'Minimal 8 karakter dan maksimal 72 (huruf beraksen dan emoji dihitung lebih dari satu), '
+  + 'memuat huruf dan angka, tidak boleh satu karakter berulang.';
 
 const encoderUtf8 = new TextEncoder();
 
@@ -20,7 +22,7 @@ export const periksaSandiBaru = (sandi) => {
   if (typeof sandi !== 'string') return 'Sandi baru wajib diisi.';
   if (sandi.length < PANJANG_MIN_SANDI) return `Sandi baru minimal ${PANJANG_MIN_SANDI} karakter.`;
   if (encoderUtf8.encode(sandi).length > PANJANG_MAKS_BYTE_SANDI) {
-    return `Sandi baru terlalu panjang (maksimal ${PANJANG_MAKS_BYTE_SANDI} byte).`;
+    return bahasaLayar(`Sandi baru terlalu panjang (maksimal ${PANJANG_MAKS_BYTE_SANDI} byte).`);
   }
   if (!/\p{L}/u.test(sandi) || !/\d/.test(sandi)) {
     return 'Sandi baru harus memuat huruf dan angka.';
@@ -35,7 +37,7 @@ export const bacaPesanGalatAktivasi = (error) => {
   const data = error?.response?.data;
   const msg = typeof data?.msg === 'string' ? data.msg.trim() : '';
   const message = typeof data?.message === 'string' ? data.message.trim() : '';
-  return msg || message || 'Terjadi kesalahan saat aktivasi akun.';
+  return bahasaLayar(msg || message) || 'Terjadi kesalahan saat aktivasi akun.';
 };
 
 export const adalahTokenAktivasiValid = (token) => {
