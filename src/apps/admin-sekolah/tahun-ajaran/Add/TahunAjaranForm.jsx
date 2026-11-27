@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -17,6 +17,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
 import {
   OPSI_MUTASI_TAHUN_AJARAN,
+  navigasiSesudahTambahTahunAjaran,
   pesanGalatTahunAjaran,
   tahunAjaranTerkunci,
 } from "./kirimTahunAjaran";
@@ -47,7 +48,6 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
     onSuccess: (data) => {
       setSuccess(data?.msg || "Tahun ajaran berhasil ditambahkan");
       setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/tahun-ajaran"), 3000);
     },
     onError: (error) => {
       // pesan menetap sampai ditutup; hasil belum pasti tidak dinyatakan gagal
@@ -58,6 +58,16 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
       kunciKirimRef.current = false;
     },
   });
+
+  // kembali ke daftar sesudah berhasil; timer dibersihkan bila layar ditinggalkan lebih dulu
+  const navigasiSukses = navigasiSesudahTambahTahunAjaran(mutation.isSuccess);
+  const alamatSukses = navigasiSukses?.alamat ?? null;
+  const tundaSukses = navigasiSukses?.tundaMs ?? 0;
+  useEffect(() => {
+    if (!alamatSukses) return undefined;
+    const t = setTimeout(() => navigate(alamatSukses), tundaSukses);
+    return () => clearTimeout(t);
+  }, [alamatSukses, tundaSukses, navigate]);
 
   const terkunci = () =>
     tahunAjaranTerkunci({

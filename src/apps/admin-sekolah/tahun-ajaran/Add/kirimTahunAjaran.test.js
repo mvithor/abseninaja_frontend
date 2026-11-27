@@ -28,10 +28,14 @@ describe('pesanGalatTahunAjaran', () => {
     assert.equal(pesanGalatTahunAjaran({ response: { status: 502, data: '<html>' } }).tidakPasti, true);
   });
 
-  it('5xx dengan badan JSON memakai pesan server', () => {
+  it('5xx dengan badan JSON: galat biasa dengan pesan bawaan, bukan "Internal Server Error" (LOW-4)', () => {
     assert.deepEqual(pesanGalatTahunAjaran({ response: { status: 500, data: { msg: 'Internal Server Error' } } }), {
-      tidakPasti: false, pesan: 'Internal Server Error',
+      tidakPasti: false, pesan: PESAN_BAWAAN_TAMBAH_TAHUN_AJARAN,
     });
+    assert.equal(pesanGalatTahunAjaran({ response: { status: 500, data: { msg: 'x' } } }, { pesanBawaan: 'Gagal memperbarui data' }).pesan,
+      'Gagal memperbarui data');
+    assert.equal(pesanGalatTahunAjaran({ response: { status: 400, data: { msg: 'Server error' } } }).pesan, PESAN_BAWAAN_TAMBAH_TAHUN_AJARAN);
+    assert.doesNotMatch(pesanGalatTahunAjaran(new Error('Network Error')).pesan, /server/i);
   });
 
   it('urutan errors[] (teks/objek), msg, message, bawaan', () => {
@@ -54,5 +58,13 @@ describe('TahunAjaranForm memakai prop SubmitButton yang benar (B4)', () => {
     assert.equal(OPSI_MUTASI_TAHUN_AJARAN.networkMode, 'always');
     assert.ok(kode.includes('...OPSI_MUTASI_TAHUN_AJARAN,'));
     assert.equal((kode.match(/if \(terkunci\(\)\) return;/g) || []).length, 2);
+  });
+  it('MEDIUM-5: navigasi sesudah berhasil lewat efek dengan pembersihan timer', async () => {
+    const { navigasiSesudahTambahTahunAjaran } = await import('./kirimTahunAjaran.js');
+    assert.deepEqual(navigasiSesudahTambahTahunAjaran(true), { alamat: '/dashboard/admin-sekolah/tahun-ajaran', tundaMs: 3000 });
+    assert.equal(navigasiSesudahTambahTahunAjaran(false), null);
+    assert.ok(kode.includes('navigasiSesudahTambahTahunAjaran(mutation.isSuccess)'));
+    assert.ok(kode.includes('return () => clearTimeout(t);'));
+    assert.equal((kode.match(/setTimeout\(/g) || []).length, 1);
   });
 });
