@@ -21,10 +21,9 @@ import {
 import PrestasiMadrasahEditForm from "src/apps/admin-sekolah/prestasi-madrasah/Edit/PrestasiMadrasahEditForm";
 import {
   bangunFormDataPrestasiMadrasah,
+  evaluasiPemilihanBerkasPrestasi,
   parseTanggalLokal,
-  validasiBerkasFotoPrestasi,
   validasiBerkasPrestasiGabungan,
-  validasiBerkasSertifikatPrestasi,
 } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
 
 // Fetch detail prestasi madrasah by ID
@@ -173,39 +172,23 @@ const IsiPrestasiMadrasahEdit = ({ id, awal }) => {
   // handle file untuk PDF & Image
   const handleFileChange = (fieldName, file) => {
     if (kunci.isianTerkunci) return;
-    if (!file) {
-      setFilesState((prev) => ({
-        ...prev,
-        [fieldName]: null,
-      }));
-      return;
-    }
-
-    const hasilTunggal =
-      fieldName === "bukti_sertifikat"
-        ? validasiBerkasSertifikatPrestasi(file)
-        : validasiBerkasFotoPrestasi(file);
-    if (!hasilTunggal.valid) {
-      setError(hasilTunggal.pesan);
-      setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-      setTimeout(() => setError(""), 3000);
-      return;
-    }
-
-    const hasilGabungan = validasiBerkasPrestasiGabungan({
-      buktiSertifikat: fieldName === "bukti_sertifikat" ? file : filesState.bukti_sertifikat,
-      fotoKegiatan: fieldName === "foto_kegiatan" ? file : filesState.foto_kegiatan,
+    const hasil = evaluasiPemilihanBerkasPrestasi({
+      fieldName,
+      file,
+      buktiSertifikatSaatIni: filesState.bukti_sertifikat,
+      fotoKegiatanSaatIni: filesState.foto_kegiatan,
     });
-    if (!hasilGabungan.valid) {
-      setError(hasilGabungan.pesan);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
       setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-      setTimeout(() => setError(""), 3000);
       return;
     }
 
+    setError("");
+    setGalatUnggah((prev) => (prev?.hasilTidakPasti ? prev : null));
     setFilesState((prev) => ({
       ...prev,
-      [fieldName]: file,
+      [fieldName]: hasil.file,
     }));
   };
 

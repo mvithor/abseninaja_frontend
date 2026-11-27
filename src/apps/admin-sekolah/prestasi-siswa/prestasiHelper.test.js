@@ -9,6 +9,7 @@ import {
   bangunFormDataPrestasiMadrasah,
   bangunFormDataPrestasiSiswa,
   bisaPratinjauGambarLokal,
+  evaluasiPemilihanBerkasPrestasi,
   formatTanggalLokal,
   gabungkanOpsiSiswa,
   harusGantiFormDenganGalatDropdown,
@@ -93,6 +94,48 @@ describe('validasiBerkasSertifikatPrestasi dan validasiBerkasFotoPrestasi', () =
       fotoKegiatan: { name: 'b.heic', type: '', size: 12 * 1024 * 1024 },
     });
     assert.equal(ok.valid, true);
+  });
+});
+
+describe('evaluasiPemilihanBerkasPrestasi (W-2)', () => {
+  it('menandai bersihkanGalat saat berkas sah dipilih setelah galat sebelumnya', () => {
+    const ditolak = evaluasiPemilihanBerkasPrestasi({
+      fieldName: 'bukti_sertifikat',
+      file: { name: 'virus.exe', type: 'application/x-msdownload', size: 100 },
+    });
+    assert.equal(ditolak.valid, false);
+    assert.equal(ditolak.file, null);
+    assert.equal(ditolak.bersihkanGalat, false);
+    assert.ok(ditolak.pesan.length > 0);
+
+    const berkasSah = { name: 'sertifikat.pdf', type: 'application/pdf', size: 2048 };
+    const diterima = evaluasiPemilihanBerkasPrestasi({
+      fieldName: 'bukti_sertifikat',
+      file: berkasSah,
+    });
+    assert.equal(diterima.valid, true);
+    assert.equal(diterima.file, berkasSah);
+    assert.equal(diterima.pesan, '');
+    assert.equal(diterima.bersihkanGalat, true);
+  });
+
+  it('menandai bersihkanGalat saat foto kegiatan sah dipilih atau input dikosongkan', () => {
+    const fotoSah = { name: 'kegiatan.png', type: 'image/png', size: 4096 };
+    const diterima = evaluasiPemilihanBerkasPrestasi({
+      fieldName: 'foto_kegiatan',
+      file: fotoSah,
+    });
+    assert.equal(diterima.valid, true);
+    assert.equal(diterima.file, fotoSah);
+    assert.equal(diterima.bersihkanGalat, true);
+
+    const kosong = evaluasiPemilihanBerkasPrestasi({
+      fieldName: 'foto_kegiatan',
+      file: null,
+    });
+    assert.equal(kosong.valid, true);
+    assert.equal(kosong.file, null);
+    assert.equal(kosong.bersihkanGalat, true);
   });
 });
 

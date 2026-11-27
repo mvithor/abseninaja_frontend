@@ -1,10 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PESAN_LOGO_EKSKUL_WAJIB,
   gabungkanOpsiPembina,
   idPembinaUntukKirim,
   samaPembina,
   susunPembinaAwal,
+  validasiLogoTambahEkskul,
 } from './pembinaEkskul.js';
 
 describe('susunPembinaAwal (M-1)', () => {
@@ -71,5 +73,23 @@ describe('gabungkanOpsiPembina dan samaPembina', () => {
     assert.equal(samaPembina({ id: 1 }, { id: '1' }), true);
     assert.equal(samaPembina({ id: 1 }, { id: 2 }), false);
     assert.equal(samaPembina({}, {}), false);
+  });
+});
+
+describe('validasiLogoTambahEkskul (W-3)', () => {
+  it('menolak bila logo belum dipilih pada form tambah ekskul', () => {
+    const kosong = validasiLogoTambahEkskul(null);
+    assert.equal(kosong.valid, false);
+    assert.equal(kosong.pesan, PESAN_LOGO_EKSKUL_WAJIB);
+    assert.doesNotMatch(kosong.pesan, /\banda\b/i);
+  });
+
+  it('menolak format non-gambar dan menerima gambar sah', () => {
+    const pdf = validasiLogoTambahEkskul({ name: 'logo.pdf', type: 'application/pdf', size: 1024 });
+    assert.equal(pdf.valid, false);
+
+    const png = validasiLogoTambahEkskul({ name: 'logo.png', type: 'image/png', size: 2048 });
+    assert.equal(png.valid, true);
+    assert.equal(png.pesan, null);
   });
 });
