@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import Grid from '@mui/material/Grid';
 import {
   Box,
+  Button,
   Chip,
   CircularProgress,
   FormHelperText,
@@ -50,6 +51,7 @@ const WalisSiswaEditForm = ({
   handleCancel,
   isLoading = false,
   isSubmitting = false,
+  terkunciHasil = false,
   sudahBerhasil = false,
   setWaliSiswaData,
 }) => {
@@ -87,7 +89,8 @@ const WalisSiswaEditForm = ({
     );
   }
 
-  const terkunci = Boolean(isSubmitting || sudahBerhasil);
+  const sedangKirim = Boolean(isSubmitting || sudahBerhasil);
+  const terkunci = sedangKirim || Boolean(terkunciHasil);
   const selectedSiswa = siswaOptions.find((s) => s.id === waliSiswaData.siswa_id) || null;
   const muridTerpilihTidakAktif = Boolean(selectedSiswa?.tidak_lagi_di_kelas);
 
@@ -233,7 +236,12 @@ const WalisSiswaEditForm = ({
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={terkunci}>Simpan</SubmitButton>
+        {terkunciHasil && !sedangKirim ? (
+          // Terkunci karena hasil belum pasti: tidak sedang mengirim, jadi tanpa putaran pemuatan.
+          <Button type="button" variant="contained" disabled sx={{ textTransform: 'none' }}>Simpan</Button>
+        ) : (
+          <SubmitButton isLoading={sedangKirim}>Simpan</SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>
@@ -248,6 +256,7 @@ WalisSiswaEditForm.propTypes = {
   handleCancel: PropTypes.func.isRequired,
   isLoading: PropTypes.bool,
   isSubmitting: PropTypes.bool,
+  terkunciHasil: PropTypes.bool,
   sudahBerhasil: PropTypes.bool,
   setWaliSiswaData: PropTypes.func.isRequired,
 };

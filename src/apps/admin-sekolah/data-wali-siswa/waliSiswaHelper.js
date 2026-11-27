@@ -280,6 +280,74 @@ export function bangunPayloadUbahWali(waliData) {
   return out;
 }
 
+const LABEL_HUBUNGAN = Object.freeze({ wali_lainnya: 'Wali Lainnya' });
+
+/** Server menyimpan `62...` dan mengirimkannya kembali sebagai `0...` (`getWaliSiswaById`, d756b29). */
+const samakanTelepon = (nilai) => String(nilai ?? '').replace(/\D/g, '').replace(/^62/, '0');
+const samakanTeks = (nilai) => String(nilai ?? '').trim();
+
+const BIDANG_BANDING_WALI = Object.freeze([
+  { kunci: 'name', label: 'Nama Wali Murid', samakan: samakanTeks },
+  { kunci: 'siswa_id', label: 'Nama Murid', samakan: samakanTeks },
+  { kunci: 'hubungan', label: 'Hubungan Keluarga', samakan: samakanTeks, tampil: (v) => LABEL_HUBUNGAN[v] ?? v },
+  { kunci: 'pekerjaan', label: 'Pekerjaan', samakan: samakanTeks },
+  { kunci: 'nomor_telepon', label: 'Nomor Telepon', samakan: samakanTelepon },
+  { kunci: 'alamat', label: 'Alamat', samakan: samakanTeks },
+  { kunci: 'is_wali_utama', label: 'Wali Utama', samakan: (v) => (v ? 'Iya' : 'Tidak') },
+]);
+
+/**
+ * Membandingkan badan PUT yang hasilnya belum pasti dengan data server sesudah muat ulang (R-M2). Hanya bidang
+ * yang dikirim yang dibandingkan. Mengembalikan `null` bila salah satu sisi tidak tersedia.
+ * `pengosonganDiabaikan`: `updateWaliSiswa` (d756b29) memakai `nilai ?? nilaiLama`, sehingga pengosongan
+ * pekerjaan atau alamat tidak pernah diterapkan walau permintaan berhasil.
+ */
+export function bandingkanUbahWali(payload, server) {
+  if (!adalahObjekBiasa(payload) || !adalahObjekBiasa(server)) return null;
+  const beda = [];
+  for (const { kunci, label, samakan, tampil = (v) => v } of BIDANG_BANDING_WALI) {
+    if (payload[kunci] === undefined) continue;
+    const dikirim = samakan(payload[kunci]);
+    const diServer = samakan(server[kunci]);
+    if (dikirim === diServer) continue;
+    if (kunci === 'siswa_id') {
+      const namaMurid = teksTerisi(server.nama_siswa) ?? '-';
+      beda.push({ label, diServer: namaMurid, dikirim: 'murid lain yang dipilih di form' });
+      continue;
+    }
+    beda.push({
+      label,
+      diServer: tampil(diServer) || '(kosong)',
+      dikirim: tampil(dikirim) || '(kosong)',
+      pengosonganDiabaikan: (kunci === 'pekerjaan' || kunci === 'alamat') && dikirim === '',
+    });
+  }
+  return { sama: beda.length === 0, beda };
+}
+
+/** Teks keterangan sesudah muat ulang pada form ubah wali. */
+export function teksPerbandinganUbahWali(perbandingan) {
+  if (!perbandingan) {
+    return {
+      ringkasan: 'Data server tidak dapat dibandingkan dengan isian yang dikirim. Periksa data wali di daftar.',
+      rincian: [],
+    };
+  }
+  if (perbandingan.sama) {
+    return {
+      ringkasan: 'Perubahan sudah tersimpan: semua isian yang dikirim sama dengan data di server.',
+      rincian: [],
+    };
+  }
+  return {
+    ringkasan: 'Data di server berbeda dari isian yang dikirim. Isian di form tidak diubah dan dapat disimpan lagi.',
+    rincian: perbandingan.beda.map((b) => (
+      `${b.label}: di server ${b.diServer}, dikirim ${b.dikirim}.`
+      + (b.pengosonganDiabaikan ? ' Server tidak mengosongkan isian ini.' : '')
+    )),
+  };
+}
+
 /**
  * Membaca galat mutasi simpan/ubah wali (`POST` / `PUT /api/v1/admin-sekolah/wali-siswa`).
  * Membaca `errors[]`, lalu `msg`, lalu `message`; menandai putus jaringan sebagai `hasilTidakPasti: true`.

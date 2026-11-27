@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { validate as isUUID } from 'uuid';
+import { Typography } from '@mui/material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
@@ -13,9 +15,11 @@ import WalisSiswaEditForm from 'src/apps/admin-sekolah/data-wali-siswa/Edit/Wali
 import {
   OPSI_MUTASI_WALI,
   bacaGalatSimpanWali,
+  bandingkanUbahWali,
   bangunPayloadUbahWali,
   kunciUbahWali,
   normalisasiPotretWali,
+  teksPerbandinganUbahWali,
   validasiNamaWali,
 } from 'src/apps/admin-sekolah/data-wali-siswa/waliSiswaHelper';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -41,9 +45,12 @@ const IsiFormEditWali = ({ id, potretData }) => {
   const [pesanSukses, setPesanSukses] = useState('');
   const [sudahBerhasil, setSudahBerhasil] = useState(false);
   // Muat ulang membuktikan keadaan server lewat kueri detail yang aktif (`usePotretFormEdit`); isian form tidak
-  // ditimpa (potret tetap), dan PUT dengan isi yang sama aman dikirim ulang.
+  // ditimpa (potret tetap), jadi hasilnya dibandingkan dengan badan yang dikirim dan ditampilkan terpisah.
   const daftarKunciDetail = useMemo(() => [['wali-siswa', id]], [id]);
-  const kunciUbah = useKunciHasilTidakPasti(kunciUbahWali(id), { daftarKunciKueri: daftarKunciDetail });
+  const buatCatatan = useCallback((entri) => ({
+    perbandingan: bandingkanUbahWali(entri.konteks?.payload, queryClient.getQueryData(['wali-siswa', id])),
+  }), [queryClient, id]);
+  const kunciUbah = useKunciHasilTidakPasti(kunciUbahWali(id), { daftarKunciKueri: daftarKunciDetail, buatCatatan });
 
   useEffect(() => {
     if (!sudahBerhasil) return undefined;
@@ -66,7 +73,7 @@ const IsiFormEditWali = ({ id, potretData }) => {
       queryClient.invalidateQueries({ queryKey: ['waliSiswa-filter'] });
       queryClient.invalidateQueries({ queryKey: ['wali-siswa', id] });
     },
-    onError: (err, _variables, konteks) => {
+    onError: (err, variables, konteks) => {
       const info = bacaGalatSimpanWali(err, {
         pesanBawaan: 'Terjadi kesalahan saat memperbarui data wali murid.',
       });
@@ -74,6 +81,7 @@ const IsiFormEditWali = ({ id, potretData }) => {
         kunci: kunciUbahWali(id),
         hasilTidakPasti: info.hasilTidakPasti,
         pesan: info.pesan,
+        konteks: { payload: variables },
         sesi: konteks?.sesiKunci,
       });
       setGalatSimpan(info.hasilTidakPasti ? null : info);
@@ -102,6 +110,7 @@ const IsiFormEditWali = ({ id, potretData }) => {
       return;
     }
     kunciKirimRef.current = true;
+    kunciUbah.tutupCatatan();
     setGalatSimpan(null);
     setPesanSukses('');
     const payload = bangunPayloadUbahWali(waliData);
@@ -109,6 +118,8 @@ const IsiFormEditWali = ({ id, potretData }) => {
   };
 
   const handleCancel = () => navigate(-1);
+
+  const keterangan = kunciUbah.catatan ? teksPerbandinganUbahWali(kunciUbah.catatan.perbandingan) : null;
 
   return (
     <>
@@ -119,6 +130,12 @@ const IsiFormEditWali = ({ id, potretData }) => {
         dinonaktifkan={mutation.isPending}
         sx={{ mb: 2 }}
       />
+      <CatatanSesudahMuatUlang catatan={kunciUbah.catatan} onTutup={kunciUbah.tutupCatatan} sx={{ mb: 2 }}>
+        <Typography variant="body2">{keterangan?.ringkasan}</Typography>
+        {keterangan?.rincian.map((teks) => (
+          <Typography key={teks} variant="body2">{teks}</Typography>
+        ))}
+      </CatatanSesudahMuatUlang>
       {galatSimpan && (
         <AlertOtomatis
           severity="error"
@@ -146,7 +163,8 @@ const IsiFormEditWali = ({ id, potretData }) => {
         handleChange={handleChange}
         handleSubmit={handleSubmit}
         handleCancel={handleCancel}
-        isSubmitting={mutation.isPending || kunciUbah.terkunci}
+        isSubmitting={mutation.isPending}
+        terkunciHasil={kunciUbah.terkunci}
         sudahBerhasil={sudahBerhasil}
         setWaliSiswaData={setWaliData}
       />
