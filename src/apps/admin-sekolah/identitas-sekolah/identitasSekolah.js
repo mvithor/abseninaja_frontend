@@ -84,6 +84,8 @@ const denganPola = (pesan, sah) => (nilai) => {
 const BAGIAN_LOKAL = /^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~\u{80}-\u{10FFFF}]+$/u;
 const LABEL_DOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
 const LABEL_TLD = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/i;
+// Spasi dan pemisah yang ditolak server SEBELUM domain diubah ke punycode; `new URL` akan membuangnya.
+const PEMISAH_DOMAIN = /[ @:/\\#!$&'()*+,;=?]/;
 
 /** Padanan ringkas `Joi.string().email({ tlds: { allow: false } })`; server tetap pemutus akhir. */
 function surelSah(surel) {
@@ -94,6 +96,7 @@ function surelSah(surel) {
   if (new TextEncoder().encode(lokal).length > 64) return false;
   if (!lokal.split('.').every((potong) => BAGIAN_LOKAL.test(potong))) return false;
   let ascii = domain;
+  if (PEMISAH_DOMAIN.test(domain)) return false;
   if (/[^\x20-\x7e]/.test(domain)) {
     try {
       ascii = new URL(`http://${domain}`).hostname;

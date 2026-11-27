@@ -104,6 +104,14 @@ describe('periksaBidang mengikuti normalisasi server', () => {
     tolak('telepon', '1'.repeat(31), /Telepon/);
   });
 
+  it('domain surel non-ASCII yang memuat pemisah URL ditolak seperti di server', () => {
+    // `@sideway/address` 4.1.5 (dipakai Joi 17 di server) menolak pemisah sebelum mengubah domain ke punycode.
+    for (const akhiran of ['/ü', '?ü=1', '#ü', ':80/ü', '\\ü']) {
+      assert.notEqual(periksaBidang('email_sekolah', `info@sekolah.sch.id${akhiran}`).pesan, '', akhiran);
+    }
+    assert.equal(periksaBidang('email_sekolah', 'info@sekölah.sch.id').pesan, '');
+  });
+
   it('surel dijadikan huruf kecil dan harus berformat sah', () => {
     sah('email_sekolah', ' Info@Contoh.Sch.ID ', 'info@contoh.sch.id');
     for (const buruk of ['info', 'info@', '@contoh.id', 'info@contoh', 'a b@contoh.id', 'a..b@contoh.id',
