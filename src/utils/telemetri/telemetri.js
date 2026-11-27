@@ -12,6 +12,7 @@ const MATI = Object.freeze({
   siap: async () => {},
   tangkap: () => {},
   jejak: () => {},
+  kosongkanJejak: () => {},
   setPengguna: () => {},
   pasangIzin: () => {},
   pasangPencocokRute: () => {},
@@ -124,6 +125,12 @@ export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
         if (bersih) teruskan((k) => k.jejak(bersih));
       });
     },
+    kosongkanJejak() {
+      const kerja = (k) => k.kosongkanJejak();
+      if (klien) aman(() => kerja(klien));
+      // Di luar batas antrean: pengosongan tidak boleh terbuang hanya karena antrean penuh.
+      else antrean?.push(kerja);
+    },
     setPengguna(nilai) {
       pengguna = nilai;
     },
@@ -160,10 +167,15 @@ export function sambungkanAplikasi({
   telemetri.pasangPencocokRute(cocokkanRute);
   telemetri.pasangIzin({ rute: daftarRute, berkas });
 
+  let pemilikTerakhir;
   let tokenTerakhir;
   const perbaruiPengguna = () => {
     const sesi = store.getState().user;
-    if (sesi?.accessToken === tokenTerakhir) return;
+    const pemilik = sesi?.isLoggedIn ? `${sesi.userId}|${sesi.role}` : '';
+    if (pemilik === pemilikTerakhir && sesi?.accessToken === tokenTerakhir) return;
+    // Jejak milik satu sesi: keluar atau berganti akun mengosongkannya.
+    if (pemilikTerakhir !== undefined && pemilik !== pemilikTerakhir) telemetri.kosongkanJejak();
+    pemilikTerakhir = pemilik;
     tokenTerakhir = sesi?.accessToken;
     telemetri.setPengguna(penggunaDariSesi(sesi, dekode));
   };

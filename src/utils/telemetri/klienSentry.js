@@ -3,7 +3,8 @@
 // penangkap global). Penangkapan dilakukan aplikasi sendiri (`telemetri.js`).
 
 import {
-  addBreadcrumb, captureException, dedupeIntegration, init, makeFetchTransport, SDK_VERSION,
+  addBreadcrumb, captureException, dedupeIntegration, getCurrentScope, getGlobalScope, getIsolationScope, init,
+  makeFetchTransport, SDK_VERSION,
 } from '@sentry/react';
 import { KODE_GALAT_DIKENAL } from './kosakataKode.js';
 import { saringBreadcrumb, saringEvent } from './saring.js';
@@ -101,5 +102,8 @@ export function pasangKlien({
       captureException(galat, { mechanism: { type: mekanisme, handled: ditangani }, data });
     },
     jejak: (jejak) => addBreadcrumb(jejak),
+    kosongkanJejak: () => {
+      for (const lingkup of [getCurrentScope(), getIsolationScope(), getGlobalScope()]) lingkup.clearBreadcrumbs();
+    },
   };
 }
