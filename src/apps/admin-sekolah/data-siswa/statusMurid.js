@@ -75,31 +75,21 @@ export const PESAN_HASIL_STATUS_TIDAK_PASTI = (
   + 'Muat ulang daftar murid sebelum mencoba lagi.'
 );
 
-/** Kalimat server (`status-siswa-controller.js` d756b29) yang menjanjikan pemulihan lewat pengulangan. */
+/**
+ * Kalimat server (`status-siswa-controller.js`, komit 682ee2c). Mengulang nonaktifkan, keluarkan, atau aktifkan
+ * kini menghitung ulang rasio kapasitas mitra PKL (`layanan-status-murid.js`), sehingga teks ini akurat.
+ */
 export const PESAN_PKL_GAGAL_SERVER = (
   'Rasio kapasitas mitra PKL belum berhasil diperbarui. Ulangi tindakan yang sama agar dipulihkan.'
 );
 
-/**
- * Pengganti jujur untuk `PESAN_PKL_GAGAL_SERVER`. Di `layanan-status-murid.js` (d756b29) sinkronisasi PKL hanya
- * berjalan bila status benar-benar berubah (`berubah ? sinkronkanPklSesudahStatus(...) : ...`), jadi mengulang
- * tindakan yang sama TIDAK menghitung ulang rasio. Rasio (`rasio_kapasitas_terisi`) hanya angka tampilan;
- * pemilihan mitra memakai hitungan slot sebenarnya (`filterMitraTersedia`), dan rasio dihitung ulang saat
- * penempatan PKL di mitra itu dibuat atau dibatalkan (`pkl-placement-service.js`).
- */
-export const PESAN_PKL_GAGAL_BAWAAN = (
-  'Angka rasio kapasitas mitra PKL belum berhasil diperbarui. Mengulang tindakan yang sama tidak memperbaruinya, '
-  + 'karena server hanya menghitung ulang saat status murid benar-benar berubah. Pemilihan mitra PKL tetap memakai '
-  + 'hitungan slot sebenarnya; angka rasio pada data mitra diperbarui lagi saat penempatan PKL di mitra itu dibuat atau dibatalkan.'
-);
+/** Pesan bawaan bila server menandai `data.pkl_gagal: true` tanpa teks peringatan. */
+export const PESAN_PKL_GAGAL_BAWAAN = PESAN_PKL_GAGAL_SERVER;
 
-/** Mengganti janji pemulihan PKL yang tidak benar dari server dengan penjelasan jujur. */
+/** Menormalkan peringatan server dengan bahasa layar admin tanpa mengubah pesan pemulihan PKL yang kini akurat. */
 export function luruskanPeringatanPkl(teks) {
   if (typeof teks !== 'string' || teks.trim() === '') return null;
-  const lurus = teks.includes(PESAN_PKL_GAGAL_SERVER)
-    ? teks.replace(PESAN_PKL_GAGAL_SERVER, PESAN_PKL_GAGAL_BAWAAN)
-    : teks;
-  return bahasaLayar(lurus.trim());
+  return bahasaLayar(teks.trim());
 }
 
 /**
@@ -433,8 +423,8 @@ export function dialogStatusDariSaranHapus(kodeSaran, sasaranHapus) {
 
 /**
  * Teks dialog untuk pengulangan tindakan yang statusnya sudah sama (backend: `nop`, efek tetap dijalankan).
- * Cermin `ubahStatusLuarSekolah` d756b29: efek sesi, token notifikasi, dan cache dijalankan ulang untuk akun
- * murid dan wali tertaut; sinkronisasi PKL TIDAK dijalankan karena status tidak berubah.
+ * Cermin `ubahStatusLuarSekolah` 682ee2c: efek sesi, token notifikasi, cache, dan sinkronisasi rasio kapasitas
+ * mitra PKL dijalankan ulang walau status tidak berubah.
  */
 export const INFO_ULANG_TINDAKAN_MURID = Object.freeze({
   [TINDAKAN_STATUS_MURID.NONAKTIFKAN]: Object.freeze({
@@ -450,6 +440,6 @@ export const INFO_ULANG_TINDAKAN_MURID = Object.freeze({
 export const AKIBAT_ULANG_TINDAKAN_MURID = Object.freeze([
   'Status, alasan, dan catatan murid tidak berubah bila murid masih berstatus sama.',
   'Server menjalankan ulang pencabutan sesi login, penghentian notifikasi ke perangkat, dan pembaruan hak akses untuk akun murid dan akun wali tertaut yang aksesnya tertutup.',
-  'Angka rasio kapasitas mitra PKL tidak dihitung ulang pada pengulangan.',
+  'Rasio kapasitas mitra PKL dihitung ulang pada pengulangan.',
   'Bila status murid ternyata sudah berubah sejak daftar dimuat, tindakan ini menerapkan status dengan alasan di bawah.',
 ]);

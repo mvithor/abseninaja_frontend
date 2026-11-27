@@ -12,7 +12,7 @@ import {
   ALASAN_KELUAR_MURID,
   ALASAN_NONAKTIF_MURID,
   KODE_GALAT_STATUS_MURID,
-  PESAN_PKL_GAGAL_BAWAAN,
+  PESAN_PKL_GAGAL_SERVER,
   STATUS_MURID,
   TINDAKAN_STATUS_MURID,
   labelAlasanMurid,
@@ -43,6 +43,21 @@ export const PESAN_HASIL_AKTIFKAN_TIDAK_PASTI = (
 
 export const PESAN_CACHE_GAGAL_BAWAAN = (
   'Murid sudah diaktifkan, tetapi pembaruan hak akses belum berhasil (perubahan dapat tertunda hingga satu menit).'
+);
+
+/**
+ * Peringatan PKL khusus untuk "Aktifkan kembali" / "Terima kembali" (`POST /siswa/:id/aktifkan`).
+ * Setelah murid aktif kembali, baris murid keluar dari daftar "Murid Tidak di Sekolah" dan layar daftar murid
+ * aktif tidak memiliki tombol pengaktifan ulang. Menurut backend (`pkl-slot-service.js`, `pkl-placement-service.js`,
+ * `keputusan-kajur-service.js`, `layanan-status-murid.js` 682ee2c), pemilihan mitra tetap memakai hitungan slot
+ * sebenarnya, dan rasio kapasitas pada data mitra dihitung ulang saat penempatan PKL di mitra itu dibuat, diubah,
+ * atau dibatalkan, atau saat status murid berubah lagi.
+ */
+export const PESAN_PKL_GAGAL_AKTIFKAN = (
+  'Rasio kapasitas mitra PKL belum berhasil diperbarui. '
+  + 'Pemilihan mitra PKL tetap memakai hitungan slot sebenarnya; '
+  + 'rasio pada data mitra dihitung ulang saat penempatan PKL di mitra itu dibuat, diubah, atau dibatalkan, '
+  + 'atau saat status murid berubah lagi.'
 );
 
 const BATAS_ID = 2147483647;
@@ -433,6 +448,14 @@ export function klasifikasiGalatAktifkanMurid(
   };
 }
 
+const luruskanPeringatanAktifkan = (teks) => {
+  const dasar = luruskanPeringatanPkl(teks);
+  if (!dasar) return null;
+  return dasar.includes(PESAN_PKL_GAGAL_SERVER)
+    ? dasar.replaceAll(PESAN_PKL_GAGAL_SERVER, PESAN_PKL_GAGAL_AKTIFKAN)
+    : dasar;
+};
+
 /**
  * Membaca respons sukses `POST /siswa/:id/aktifkan`.
  * Mengumpulkan seluruh peringatan menetap dari `peringatan`, `data.peringatan_pkl`,
@@ -441,7 +464,7 @@ export function klasifikasiGalatAktifkanMurid(
 export function bacaHasilAktifkanMurid(respons) {
   const body = adalahObjekBiasa(respons) ? respons : {};
   const pesan = teksTerisi(body.msg) ?? teksTerisi(body.message) ?? 'Murid berhasil diaktifkan kembali.';
-  const peringatanUtama = luruskanPeringatanPkl(body.peringatan);
+  const peringatanUtama = luruskanPeringatanAktifkan(body.peringatan);
 
   const mitraMelebihi = Number(body.data?.peringatan_pkl?.mitra_melebihi_kapasitas);
   const jumlahMitraMelebihi = Number.isInteger(mitraMelebihi) && mitraMelebihi > 0 ? mitraMelebihi : 0;
@@ -458,8 +481,11 @@ export function bacaHasilAktifkanMurid(respons) {
       daftarPeringatan.push(teksPkl);
     }
   }
-  if (pklGagal && (!peringatanUtama || !peringatanUtama.includes(PESAN_PKL_GAGAL_BAWAAN))) {
-    daftarPeringatan.push(PESAN_PKL_GAGAL_BAWAAN);
+  if (
+    pklGagal
+    && (!peringatanUtama || (!peringatanUtama.includes(PESAN_PKL_GAGAL_AKTIFKAN) && !/rasio kapasitas mitra pkl/i.test(peringatanUtama)))
+  ) {
+    daftarPeringatan.push(PESAN_PKL_GAGAL_AKTIFKAN);
   }
   if (cacheGagal && (!peringatanUtama || !/pembaruan hak akses/i.test(peringatanUtama))) {
     daftarPeringatan.push(PESAN_CACHE_GAGAL_BAWAAN);

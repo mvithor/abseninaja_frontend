@@ -29,7 +29,7 @@ test('petunjuk tampil sesudah hasil belum pasti, hilang untuk wali berikutnya', 
   const r = renderDangkal(m.form.default, {});
   const adaPetunjuk = () => cariSemua(r.render(), (el) => teksPohon(el).includes('Percobaan sebelumnya')).length > 0;
   const emailTerpakai = () => opsiMutasi.onError(
-    { response: { status: 400, data: { msg: 'Email sudah digunakan. Silakan gunakan email lain' } } }, { name: 'Ani' }, opsiMutasi.onMutate(),
+    { response: { status: 400, data: { msg: 'Surel ini sudah terdaftar.', code: 'EMAIL_SUDAH_DIGUNAKAN' } } }, { name: 'Ani' }, opsiMutasi.onMutate(),
   );
 
   opsiMutasi.onError(new Error('Network Error'), { name: 'Ani' }, opsiMutasi.onMutate());

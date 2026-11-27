@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -27,7 +28,17 @@ import {
   siapkanVariabelHapusAkun,
 } from "src/components/hapus/permintaanHapus";
 import { sasaranHapusWali } from "src/components/hapus/sasaranHapus";
+import DialogTerbitkanTautanWali from "src/apps/admin-sekolah/data-wali-siswa/List/DialogTerbitkanTautanWali";
 import WaliSiswaTable from "src/apps/admin-sekolah/data-wali-siswa/List/WaliSiswaTable";
+import {
+  OPSI_MUTASI_TAUTAN_WALI,
+  bacaGalatTautanAktivasiWali,
+  bacaHasilTautanAktivasiWali,
+  buatPermintaanTautanAktivasiWali,
+  jawabanTautanMasihBerlaku,
+  kunciTerbitkanTautanWali,
+  sasaranTerbitkanTautanWali,
+} from "src/apps/admin-sekolah/data-wali-siswa/tautanAktivasiWali";
 import useStatusWhatsapp from "src/apps/admin-sekolah/whatsApp/useStatusWhatsapp";
 import {
   QUERY_KEY_WHATSAPP_STATUS,
@@ -36,9 +47,18 @@ import {
 } from "src/apps/admin-sekolah/whatsApp/statusWhatsapp";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import {
+  buatGalatTanpaKirim,
+  catatHasilMutasiPadaKunci,
+  penyimpanKunciHasilTidakPasti,
+  useKunciHasilTidakPasti,
+} from "src/utils/hasilTidakPasti";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+
+const KUNCI_DAFTAR_WALI = Object.freeze([["waliSiswa-filter"]]);
+const KUNCI_MUTASI_TAUTAN_WALI = Object.freeze(["terbitkanTautanAktivasiWali"]);
 
 const fetchKelasList = async () => {
   try {
@@ -97,6 +117,13 @@ const WaliSiswaList = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const dialogHapus = useDialogHapus();
+  const [sasaranTautan, setSasaranTautan] = useState(null);
+  const [hasilTautan, setHasilTautan] = useState(null);
+  const [galatTautan, setGalatTautan] = useState(null);
+  const terpasangRef = useRef(true);
+  const permintaanAktifRef = useRef({ id: 0, targetId: null, terbuka: false });
+  const nomorPermintaanRef = useRef(0);
+  const kunciKirimTautanRef = useRef(false);
   const [resendLoadingIds, setResendLoadingIds] = useState(new Set());
   const [resendSentIds, setResendSentIds] = useState(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
@@ -115,6 +142,18 @@ const WaliSiswaList = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { fiturAktif: whatsappAktif } = useStatusWhatsapp();
+  const sesiKunci = useSyncExternalStore(
+    penyimpanKunciHasilTidakPasti.langgan,
+    penyimpanKunciHasilTidakPasti.sesi,
+    penyimpanKunciHasilTidakPasti.sesi,
+  );
+  const penandaAkun = useSelector(
+    (state) => `${state?.user?.userId ?? ""}:${state?.user?.isLoggedIn ? 1 : 0}`,
+  );
+  const sesiSebelumnyaRef = useRef(`${sesiKunci}|${penandaAkun}`);
+  const kunciTautan = useKunciHasilTidakPasti(kunciTerbitkanTautanWali(sasaranTautan?.id), {
+    daftarKunciKueri: KUNCI_DAFTAR_WALI,
+  });
 
   useEffect(() => {
     const load = async () => {
@@ -190,6 +229,147 @@ const WaliSiswaList = () => {
       }
     },
   });
+
+  // Terbitkan ulang tautan aktivasi wali (POST tanpa badan, gcTime: 0)
+  const terbitkanTautanMutation = useMutation({
+    ...OPSI_MUTASI_TAUTAN_WALI,
+    mutationKey: KUNCI_MUTASI_TAUTAN_WALI,
+    mutationFn: async ({ id }) => {
+      const permintaan = buatPermintaanTautanAktivasiWali(id);
+      if (!permintaan) throw buatGalatTanpaKirim("Data wali murid tidak valid.");
+      const res = await axiosInstance.post(permintaan.url);
+      return res.data;
+    },
+    onMutate: (variables) => ({
+      sesiKunci: penyimpanKunciHasilTidakPasti.sesi(),
+      idPermintaan: variables?.idPermintaan,
+      targetId: variables?.id,
+    }),
+    onSuccess: (res, variables, konteks) => {
+      const targetId = konteks?.targetId ?? variables?.id;
+      const kunci = kunciTerbitkanTautanWali(targetId);
+      catatHasilMutasiPadaKunci({ kunci, hasilTidakPasti: false, sesi: konteks?.sesiKunci });
+      const masihBerlaku = jawabanTautanMasihBerlaku({
+        terpasang: terpasangRef.current,
+        terbuka: permintaanAktifRef.current.terbuka,
+        sesiKirim: konteks?.sesiKunci,
+        sesiKini: penyimpanKunciHasilTidakPasti.sesi(),
+        idPermintaanKirim: konteks?.idPermintaan ?? variables?.idPermintaan,
+        idPermintaanAktif: permintaanAktifRef.current.id,
+        targetIdKirim: targetId,
+        targetIdAktif: permintaanAktifRef.current.targetId,
+      });
+      if (!masihBerlaku) return;
+      setGalatTautan(null);
+      setHasilTautan(bacaHasilTautanAktivasiWali(res));
+    },
+    onError: (err, variables, konteks) => {
+      const targetId = konteks?.targetId ?? variables?.id;
+      const info = bacaGalatTautanAktivasiWali(err);
+      const kunci = kunciTerbitkanTautanWali(targetId);
+      catatHasilMutasiPadaKunci({
+        kunci,
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+        sesi: konteks?.sesiKunci,
+      });
+      const sesiSama = konteks?.sesiKunci === penyimpanKunciHasilTidakPasti.sesi();
+      if (info.muatUlangDaftar && sesiSama && terpasangRef.current) {
+        queryClient.invalidateQueries({ queryKey: ["waliSiswa-filter"] });
+      }
+      const masihBerlaku = jawabanTautanMasihBerlaku({
+        terpasang: terpasangRef.current,
+        terbuka: permintaanAktifRef.current.terbuka,
+        sesiKirim: konteks?.sesiKunci,
+        sesiKini: penyimpanKunciHasilTidakPasti.sesi(),
+        idPermintaanKirim: konteks?.idPermintaan ?? variables?.idPermintaan,
+        idPermintaanAktif: permintaanAktifRef.current.id,
+        targetIdKirim: targetId,
+        targetIdAktif: permintaanAktifRef.current.targetId,
+      });
+      if (!masihBerlaku) return;
+      setGalatTautan(info.hasilTidakPasti ? null : info);
+    },
+    onSettled: (_data, _err, variables, konteks) => {
+      const idSelesai = konteks?.idPermintaan ?? variables?.idPermintaan;
+      if (permintaanAktifRef.current.id === idSelesai) {
+        kunciKirimTautanRef.current = false;
+      }
+    },
+  });
+
+  const resetMutasiTautanRef = useRef(null);
+  resetMutasiTautanRef.current = terbitkanTautanMutation.reset;
+
+  const bersihkanMemoriMutasiTautan = useCallback(() => {
+    resetMutasiTautanRef.current?.();
+    const cacheMutasi = queryClient?.getMutationCache?.();
+    if (!cacheMutasi) return;
+    for (const mutasi of cacheMutasi.findAll({ mutationKey: KUNCI_MUTASI_TAUTAN_WALI })) {
+      if (mutasi.state?.status !== "pending") {
+        cacheMutasi.remove(mutasi);
+      }
+    }
+  }, [queryClient]);
+
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+      permintaanAktifRef.current = { id: 0, targetId: null, terbuka: false };
+      kunciKirimTautanRef.current = false;
+      bersihkanMemoriMutasiTautan();
+    };
+  }, [bersihkanMemoriMutasiTautan]);
+
+  useEffect(() => {
+    const kunciSesiSaatIni = `${sesiKunci}|${penandaAkun}`;
+    if (sesiSebelumnyaRef.current === kunciSesiSaatIni) return;
+    sesiSebelumnyaRef.current = kunciSesiSaatIni;
+    nomorPermintaanRef.current += 1;
+    permintaanAktifRef.current = { id: 0, targetId: null, terbuka: false };
+    kunciKirimTautanRef.current = false;
+    bersihkanMemoriMutasiTautan();
+    setSasaranTautan(null);
+    setHasilTautan(null);
+    setGalatTautan(null);
+  }, [sesiKunci, penandaAkun, bersihkanMemoriMutasiTautan]);
+
+  const handleBukaDialogTautan = (row) => {
+    const sasaran = sasaranTerbitkanTautanWali(row);
+    if (!sasaran) return;
+    nomorPermintaanRef.current += 1;
+    permintaanAktifRef.current = { id: nomorPermintaanRef.current, targetId: sasaran.id, terbuka: true };
+    kunciKirimTautanRef.current = false;
+    bersihkanMemoriMutasiTautan();
+    setSasaranTautan(sasaran);
+    setHasilTautan(null);
+    setGalatTautan(null);
+  };
+
+  const handleTutupDialogTautan = () => {
+    if (terbitkanTautanMutation.isPending || kunciTautan.sedangMuatUlang) return;
+    nomorPermintaanRef.current += 1;
+    permintaanAktifRef.current = { id: nomorPermintaanRef.current, targetId: null, terbuka: false };
+    kunciKirimTautanRef.current = false;
+    bersihkanMemoriMutasiTautan();
+    setSasaranTautan(null);
+    setHasilTautan(null);
+    setGalatTautan(null);
+  };
+
+  const handleKonfirmasiTerbitkanTautan = () => {
+    if (!sasaranTautan?.id || kunciKirimTautanRef.current || terbitkanTautanMutation.isPending || kunciTautan.terkunci) {
+      return;
+    }
+    kunciKirimTautanRef.current = true;
+    kunciTautan.tutupCatatan();
+    setGalatTautan(null);
+    nomorPermintaanRef.current += 1;
+    const idPermintaan = nomorPermintaanRef.current;
+    permintaanAktifRef.current = { id: idPermintaan, targetId: sasaranTautan.id, terbuka: true };
+    terbitkanTautanMutation.mutate({ id: sasaranTautan.id, idPermintaan });
+  };
 
   // Resend
   const resendMutation = useMutation({
@@ -321,6 +501,7 @@ const WaliSiswaList = () => {
           handleEdit={handleEdit}
           handleDelete={handleOpenConfirmDialog}
           handleResend={handleResend}
+          handleTerbitkanTautan={handleBukaDialogTautan}
           tampilkanResend={whatsappAktif === true}
           resendLoadingIds={resendLoadingIds}
           resendSentIds={resendSentIds}
@@ -488,6 +669,19 @@ const WaliSiswaList = () => {
         galat={dialogHapus.galat}
         onBatal={dialogHapus.tutup}
         onKonfirmasi={handleDelete}
+      />
+      <DialogTerbitkanTautanWali
+        open={Boolean(sasaranTautan)}
+        sasaran={sasaranTautan}
+        memproses={terbitkanTautanMutation.isPending}
+        hasil={hasilTautan}
+        galat={galatTautan}
+        entriKunci={kunciTautan.entri}
+        catatan={kunciTautan.catatan}
+        onMuatUlang={kunciTautan.muatUlang}
+        onTutupCatatan={kunciTautan.tutupCatatan}
+        onTutup={handleTutupDialogTautan}
+        onKonfirmasi={handleKonfirmasiTerbitkanTautan}
       />
     </PageContainer>
   );

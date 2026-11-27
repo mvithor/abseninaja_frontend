@@ -6,6 +6,7 @@ import {
   PESAN_AKTIFKAN_BELUM_TERSEDIA,
   PESAN_DAFTAR_BELUM_TERSEDIA,
   PESAN_HASIL_AKTIFKAN_TIDAK_PASTI,
+  PESAN_PKL_GAGAL_AKTIFKAN,
   aksiBarisMuridTidakDiSekolah,
   bacaGalatDaftarMuridTidakDiSekolah,
   bacaHasilAktifkanMurid,
@@ -127,9 +128,31 @@ test('A-M5: luring tidak pernah menyatakan "tidak ada murid" dan data saringan l
   assert.equal(galat.pesan, PESAN_DAFTAR_BELUM_TERSEDIA);
 });
 
-test('aktifkan: peringatan PKL server diluruskan tanpa duplikasi', () => {
+test('M1 aktifkan: peringatan PKL tidak menyuruh ulangi tindakan yang tidak ada di layar dan menjelaskan kapan rasio dihitung ulang', () => {
   const hasil = bacaHasilAktifkanMurid({ msg: 'ok', peringatan: PESAN_PKL_GAGAL_SERVER, data: { pkl_gagal: true } });
-  assert.deepEqual(hasil.daftarPeringatan, [PESAN_PKL_GAGAL_BAWAAN]);
+  assert.deepEqual(hasil.daftarPeringatan, [PESAN_PKL_GAGAL_AKTIFKAN]);
+  assert.doesNotMatch(hasil.daftarPeringatan[0], /ulangi tindakan yang sama/i);
+  assert.doesNotMatch(hasil.daftarPeringatan[0], /\banda\b/i);
+  assert.doesNotMatch(hasil.daftarPeringatan[0], /\bsiswa\b/i);
+  assert.match(hasil.daftarPeringatan[0], /hitungan slot sebenarnya/i);
+  assert.match(hasil.daftarPeringatan[0], /penempatan PKL/i);
+  assert.match(hasil.daftarPeringatan[0], /dibuat, diubah, atau dibatalkan/i);
+
+  const tanpaTeksServer = bacaHasilAktifkanMurid({ msg: 'ok', peringatan: null, data: { pkl_gagal: true } });
+  assert.deepEqual(tanpaTeksServer.daftarPeringatan, [PESAN_PKL_GAGAL_AKTIFKAN]);
+
+  const gabungan = bacaHasilAktifkanMurid({
+    msg: 'ok',
+    peringatan: `Murid sudah diaktifkan, tetapi cache hak akses belum berhasil dibersihkan (perubahan dapat tertunda hingga satu menit). ${PESAN_PKL_GAGAL_SERVER}`,
+    data: { efek: { cache_gagal: true }, pkl_gagal: true },
+  });
+  assert.equal(gabungan.daftarPeringatan.length, 1);
+  assert.match(gabungan.daftarPeringatan[0], /pembaruan hak akses/i);
+  assert.ok(gabungan.daftarPeringatan[0].includes(PESAN_PKL_GAGAL_AKTIFKAN));
+  assert.doesNotMatch(gabungan.daftarPeringatan[0], /ulangi tindakan yang sama/i);
+
+  // Teks untuk nonaktifkan dan keluarkan tetap memakai teks server.
+  assert.equal(PESAN_PKL_GAGAL_BAWAAN, PESAN_PKL_GAGAL_SERVER);
 });
 
 test('A-M6: daftar tidak diulang untuk 4xx sehingga "belum tersedia" langsung tampil', () => {

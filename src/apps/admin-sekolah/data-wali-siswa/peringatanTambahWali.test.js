@@ -1,8 +1,8 @@
-// W2-2: sesudah tambah wali saat WhatsApp nonaktif, peringatan WhatsApp yang bermakna sama hanya tampil satu kali,
-// peringatan lain dari server tetap tampil, dan peringatan "tautan hanya tampil sekali" tetap ada.
+// W2-2 & E2: sesudah tambah wali saat WhatsApp nonaktif, peringatan WhatsApp yang bermakna sama hanya tampil satu kali,
+// peringatan lain dari server tetap tampil, dan peringatan tautan menyatakan dapat diterbitkan ulang selama belum aktivasi.
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { bacaHasilTambahWali } from '../whatsApp/statusWhatsapp.js';
 
 const RESPONS_WA_NONAKTIF_BACKEND = {
@@ -77,7 +77,7 @@ test('W2-2 fungsi murni: peringatan lain dari server tidak ditelan', () => {
   assert.equal(msgSingkat.peringatan, RESPONS_WA_NONAKTIF_BACKEND.peringatan);
 });
 
-test('W2-2 komponen WaliSiswaForm: hanya menampilkan satu info WhatsApp dan tetap menampilkan peringatan tautan sekali', () => {
+test('W2-2 & E2 komponen WaliSiswaForm: memakai PanelTautanAktivasiWali, satu info WhatsApp, dan peringatan dapat diterbitkan ulang', () => {
   let onSuccessMutasi = null;
   globalThis.__uji.useMutation = (opsi) => {
     onSuccessMutasi = opsi.onSuccess;
@@ -87,13 +87,18 @@ test('W2-2 komponen WaliSiswaForm: hanya menampilkan satu info WhatsApp dan teta
   const r = renderDangkal(m.form.default, { setSuccess: () => {}, setError: () => {} });
   onSuccessMutasi(RESPONS_WA_NONAKTIF_BACKEND, {}, {});
 
-  const alerts = cariSemua(r.render(), (_el, n) => n === 'Alert');
+  const panel = cariNama(r.render(), 'PanelTautanAktivasiWali');
+  assert.ok(panel, 'WaliSiswaForm harus memakai ulang PanelTautanAktivasiWali');
+  const rPanel = renderDangkal(panel.type, panel.props);
+  const alerts = cariSemua(rPanel.render(), (_el, n) => n === 'Alert');
   const teksAlerts = alerts.map((a) => ({ severity: a.props.severity, teks: teksPohon(a) }));
 
   const alertsWhatsapp = teksAlerts.filter((a) => /whatsapp|tidak dikirim otomatis/i.test(a.teks));
   assert.equal(alertsWhatsapp.length, 1);
 
-  const alertTautan = teksAlerts.filter((a) => /tautan ini hanya tampil sekali/i.test(a.teks));
+  const alertTautan = teksAlerts.filter((a) => /rahasia/i.test(a.teks) && /diterbitkan ulang/i.test(a.teks));
   assert.equal(alertTautan.length, 1);
   assert.equal(alertTautan[0].severity, 'warning');
+  assert.doesNotMatch(alertTautan[0].teks, /tidak dapat ditampilkan ulang/i);
+  assert.doesNotMatch(alertTautan[0].teks, /\banda\b/i);
 });

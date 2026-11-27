@@ -14,6 +14,7 @@ import {
 export const KODE_GALAT_WALI = Object.freeze({
   SISWA_TIDAK_AKTIF: 'SISWA_TIDAK_AKTIF',
   WHATSAPP_NONAKTIF: 'WHATSAPP_NONAKTIF',
+  EMAIL_SUDAH_DIGUNAKAN: 'EMAIL_SUDAH_DIGUNAKAN',
 });
 
 /** Opsi mutasi ubah wali (tanpa jeda luring, tanpa ulang otomatis). */
@@ -90,31 +91,62 @@ export function bacaDaftarPeriksaWali(respons) {
 }
 
 /**
- * Langkah pemulihan tambah wali yang hasilnya belum pasti (A-M3), hanya yang benar-benar ada di backend d756b29:
+ * Langkah pemulihan tambah wali yang hasilnya belum pasti (E2, komit backend 682ee2c):
  * - `addWaliSiswa` membuat akun dengan sandi dari form; masuk aplikasi seluler tidak memeriksa aktivasi
  *   (`sign-in-controller.js`), jadi wali dapat masuk dengan email dan sandi itu;
- * - email ganda ditolak 400 "Email sudah digunakan", jadi kirim ulang tidak membuat akun kedua;
- * - tautan aktivasi hanya ada di jawaban yang hilang; `POST /wali-siswa/:id/resend` mengirim info akun
- *   TANPA tautan dan hanya bila WhatsApp aktif; `resendActivationLink` tidak memiliki rute. Saat WhatsApp mati,
- *   web tidak memiliki jalan memperoleh tautan aktivasi (dilaporkan sebagai permintaan backend).
+ * - email ganda ditolak 400 (`code: EMAIL_SUDAH_DIGUNAKAN`), jadi kirim ulang tidak membuat akun kedua;
+ * - tautan aktivasi baru dapat diterbitkan ulang dari daftar wali lewat `POST /wali-siswa/:id/tautan-aktivasi`
+ *   selama akun wali belum diaktivasi (menggugurkan tautan lama).
  */
 export function langkahPemulihanTambahWali({ whatsappAktif = null } = {}) {
   const langkah = [
     'Muat ulang data lalu periksa apakah nama wali sudah muncul. Kirim ulang tidak membuat akun ganda: server menolak email yang sudah dipakai.',
     'Bila wali ternyata sudah tersimpan, akunnya memakai email dan sandi yang diisi di form ini, dan wali dapat masuk ke aplikasi seluler dengan email dan sandi tersebut.',
-    'Tautan aktivasi dari percobaan tadi tidak dapat ditampilkan ulang dari web.',
+    'Bila perlu tautan aktivasi baru dan akun wali belum diaktivasi, terbitkan ulang lewat tombol "Terbitkan Ulang Tautan Aktivasi" di daftar wali (tautan sebelumnya otomatis tidak berlaku lagi).',
   ];
   if (whatsappAktif === true) {
-    langkah.push('Info akun (email, tanpa tautan aktivasi) dapat dikirim ulang ke nomor wali lewat tombol kirim ulang info akun di daftar wali.');
+    langkah.push('Info akun (email, tanpa tautan aktivasi) juga dapat dikirim ulang ke nomor wali lewat tombol kirim ulang info akun di daftar wali.');
   } else {
-    langkah.push('Saat layanan WhatsApp nonaktif, web tidak memiliki jalan untuk memperoleh tautan aktivasi baru; sampaikan email dan sandi kepada wali secara langsung.');
+    langkah.push('Saat layanan WhatsApp nonaktif, sampaikan email dan tautan aktivasi (atau sandi) kepada wali secara langsung.');
   }
   return langkah;
 }
 
-/** Penolakan email ganda dari `addWaliSiswa` (400 tanpa `kode`; dicocokkan dari teks server). */
+/** Menormalkan email (pangkas spasi + huruf kecil) sejalan dengan `normalEmail` di backend (682ee2c). */
+export function normalisasiEmail(nilai) {
+  return typeof nilai === 'string' ? nilai.trim().toLowerCase() : '';
+}
+
+/** Pembandingan email tanpa membedakan huruf besar dan kecil; kosong dianggap tidak sama. */
+export function samakanEmail(a, b) {
+  const emailA = normalisasiEmail(a);
+  const emailB = normalisasiEmail(b);
+  return emailA !== '' && emailA === emailB;
+}
+
+/**
+ * Penolakan email ganda dari tambah wali (`msg` + `code: EMAIL_SUDAH_DIGUNAKAN`) maupun
+ * ubah akun wali Manajemen Pengguna (`message` + `code: EMAIL_SUDAH_DIGUNAKAN`).
+ * Mendukung objek hasil `bacaGalatSimpanWali` maupun galat axios mentah; cadangan pencocokan teks
+ * hanya dipakai bila backend lama tidak mengirim `code`/`kode` pada HTTP 400.
+ */
 export function adalahEmailSudahDigunakan(infoGalat) {
-  return Boolean(infoGalat && infoGalat.status === 400 && /email sudah digunakan/i.test(String(infoGalat.pesan || '')));
+  if (!infoGalat || typeof infoGalat !== 'object') return false;
+  const data = adalahObjekBiasa(infoGalat.response?.data) ? infoGalat.response.data : null;
+  const status = typeof infoGalat.status === 'number'
+    ? infoGalat.status
+    : (typeof infoGalat.response?.status === 'number' ? infoGalat.response.status : null);
+  const kode = (
+    teksTerisi(infoGalat.kode)
+    ?? teksTerisi(infoGalat.code)
+    ?? teksTerisi(data?.kode)
+    ?? teksTerisi(data?.code)
+  );
+  if (kode) {
+    return kode === KODE_GALAT_WALI.EMAIL_SUDAH_DIGUNAKAN;
+  }
+  const pesan = teksTerisi(infoGalat.pesan) ?? teksTerisi(data?.msg) ?? teksTerisi(data?.message) ?? '';
+  return status === 400 && /email sudah digunakan/i.test(pesan);
 }
 
 /**
@@ -368,15 +400,18 @@ export function bacaGalatSimpanWali(
     };
   }
 
-  const kode = teksTerisi(data?.kode);
+  const kode = teksTerisi(data?.kode) ?? teksTerisi(data?.code);
   const pesanServer = (
     teksServerAman(rangkumErrors(data?.errors))
     ?? teksServerAman(data?.msg)
     ?? teksServerAman(data?.message)
   );
-  const pesanDariKode = kode === KODE_GALAT_WALI.SISWA_TIDAK_AKTIF
-    ? 'Murid tidak lagi aktif di sekolah.'
-    : null;
+  let pesanDariKode = null;
+  if (kode === KODE_GALAT_WALI.SISWA_TIDAK_AKTIF) {
+    pesanDariKode = 'Murid tidak lagi aktif di sekolah.';
+  } else if (kode === KODE_GALAT_WALI.EMAIL_SUDAH_DIGUNAKAN) {
+    pesanDariKode = 'Email sudah digunakan. Silakan gunakan email lain.';
+  }
 
   return {
     status,
