@@ -13,6 +13,7 @@ import {
   keadaanTampilDaftarMuridTidakDiSekolah,
   klasifikasiGalatAktifkanMurid,
   nilaiAwalStatusDariBaris,
+  ulangiMuatDaftarMuridTidakDiSekolah,
   variabelKirimAktifkan,
 } from './muridTidakDiSekolah.js';
 import { PESAN_PKL_GAGAL_BAWAAN, PESAN_PKL_GAGAL_SERVER, bukaDialogStatusMurid } from '../statusMurid.js';
@@ -129,4 +130,13 @@ test('A-M5: luring tidak pernah menyatakan "tidak ada murid" dan data saringan l
 test('aktifkan: peringatan PKL server diluruskan tanpa duplikasi', () => {
   const hasil = bacaHasilAktifkanMurid({ msg: 'ok', peringatan: PESAN_PKL_GAGAL_SERVER, data: { pkl_gagal: true } });
   assert.deepEqual(hasil.daftarPeringatan, [PESAN_PKL_GAGAL_BAWAAN]);
+});
+
+test('A-M6: daftar tidak diulang untuk 4xx sehingga "belum tersedia" langsung tampil', () => {
+  assert.equal(ulangiMuatDaftarMuridTidakDiSekolah(0, { response: { status: 400, data: { msg: 'ID tidak valid.' } } }), false);
+  assert.equal(ulangiMuatDaftarMuridTidakDiSekolah(0, { response: { status: 404 } }), false);
+  assert.equal(ulangiMuatDaftarMuridTidakDiSekolah(0, { response: { status: 500 } }), true);
+  assert.equal(ulangiMuatDaftarMuridTidakDiSekolah(2, new Error('Network Error')), false);
+  const layar = baca('../../../../views/apps/admin-sekolah/data-siswa/MuridTidakDiSekolahList.jsx');
+  assert.match(layar, /retry: ulangiMuatDaftarMuridTidakDiSekolah,/);
 });

@@ -19,6 +19,7 @@ import {
   keadaanTampilDaftarMuridTidakDiSekolah,
   klasifikasiGalatAktifkanMurid,
   nilaiAwalStatusDariBaris,
+  ulangiMuatDaftarMuridTidakDiSekolah,
 } from 'src/apps/admin-sekolah/data-siswa/Nonaktif/muridTidakDiSekolah';
 import {
   OPSI_MUTASI_STATUS_MURID,
@@ -95,6 +96,7 @@ const MuridTidakDiSekolahList = () => {
     },
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
+    retry: ulangiMuatDaftarMuridTidakDiSekolah,
   });
 
   const keadaan = keadaanTampilDaftarMuridTidakDiSekolah({

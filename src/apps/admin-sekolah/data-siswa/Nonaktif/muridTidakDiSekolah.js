@@ -491,3 +491,13 @@ export function variabelKirimAktifkan({ murid, kelasId = '', butuhKonfirmasi = f
     konfirmasi: butuhKonfirmasi === true && sudahKonfirmasi === true,
   };
 }
+
+/**
+ * Kebijakan ulang kueri daftar: jawaban 4xx (termasuk backend lama "ID tidak valid.") tidak berubah bila diulang,
+ * jadi langsung ditampilkan; galat jaringan dan 5xx diulang paling banyak dua kali.
+ */
+export function ulangiMuatDaftarMuridTidakDiSekolah(jumlahGagal, galat) {
+  const status = galat?.response?.status;
+  if (typeof status === 'number' && status >= 400 && status < 500) return false;
+  return jumlahGagal < 2;
+}
