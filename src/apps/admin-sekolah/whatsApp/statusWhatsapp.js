@@ -13,6 +13,15 @@ export const QUERY_KEY_WHATSAPP_STATUS = Object.freeze(['waSessionStatus']);
 
 export const KODE_WHATSAPP_NONAKTIF = 'WHATSAPP_NONAKTIF';
 
+export const PESAN_RUTE_WHATSAPP_LURING = (
+  'Perangkat sedang luring. Halaman templat WhatsApp dibuka sesudah status layanan dapat diperiksa; sambungkan internet.'
+);
+
+export const PESAN_SOCKET_WHATSAPP_GAGAL = (
+  'Pembaruan langsung WhatsApp (kode QR dan status sambungan) tidak dapat dimuat. '
+  + 'Muat ulang halaman; bila tetap gagal, hubungi pengelola layanan.'
+);
+
 export const PESAN_WHATSAPP_NONAKTIF_BAWAAN = 'Layanan WhatsApp tidak resmi sedang dinonaktifkan.';
 
 const teksTerisi = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
@@ -189,11 +198,12 @@ export function bolehPasangSocketWhatsapp({ fiturAktif } = {}) {
 /**
  * Keputusan rute templat WhatsApp yang dibuka lewat URL langsung (A-L2):
  * - `tutup` bila layanan pasti nonaktif (`aktif: false` atau 503 `WHATSAPP_NONAKTIF`);
+ * - `luring` bila status belum dimuat karena kuerinya dijeda saat perangkat luring (R-L5);
  * - `tunggu` selama status belum dimuat, supaya halaman tidak memanggil API lebih dulu;
  * - `buka` bila aktif atau status tidak diketahui karena galat lain (backend lama tetap utuh).
  */
-export function keputusanRuteWhatsapp({ fiturStatus } = {}) {
+export function keputusanRuteWhatsapp({ fiturStatus, terjeda = false } = {}) {
   if (fiturStatus === 'nonaktif') return 'tutup';
-  if (fiturStatus === 'memuat') return 'tunggu';
+  if (fiturStatus === 'memuat') return terjeda ? 'luring' : 'tunggu';
   return 'buka';
 }

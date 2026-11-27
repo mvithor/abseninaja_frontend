@@ -7,29 +7,7 @@ import Loadable from "src/layouts/full/shared/loadable/Loadable";
 import { PERAN_GURU_LAD } from "src/portals/registry";
 import { landingRoutes } from "../views/landing/routes";
 import { buatRuteAktivasi } from "./ruteAktivasi";
-import { Alert, Box, CircularProgress } from "@mui/material";
-import useStatusWhatsapp from "src/apps/admin-sekolah/whatsApp/useStatusWhatsapp";
-import { keputusanRuteWhatsapp } from "src/apps/admin-sekolah/whatsApp/statusWhatsapp";
-
-/**
- * Gerbang rute templat WhatsApp yang dibuka lewat URL langsung (A-L2): saat layanan WhatsApp tidak resmi
- * pasti nonaktif, halaman tidak dipasang dan tidak memanggil API-nya.
- */
-const GerbangWhatsapp = ({ children }) => {
-  const evaluasi = useStatusWhatsapp();
-  const keputusan = keputusanRuteWhatsapp(evaluasi);
-  if (keputusan === 'tunggu') {
-    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>;
-  }
-  if (keputusan === 'tutup') {
-    return (
-      <Alert severity="info" sx={{ m: 3 }}>
-        {evaluasi.pesanNonaktif || 'Layanan WhatsApp tidak resmi sedang dinonaktifkan.'} Halaman templat WhatsApp tidak tersedia.
-      </Alert>
-    );
-  }
-  return children;
-};
+import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));

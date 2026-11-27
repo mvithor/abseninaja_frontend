@@ -10,12 +10,14 @@ import {
   DialogContent,
 } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import WhatsAppSession from 'src/apps/admin-sekolah/whatsApp/WhatsAppSession';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import {
+  PESAN_SOCKET_WHATSAPP_GAGAL,
   PESAN_WHATSAPP_NONAKTIF_BAWAAN,
   QUERY_KEY_WHATSAPP_STATUS,
   adalahGalatWhatsappNonaktif,
@@ -35,6 +37,8 @@ const WhatsAppList = () => {
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [loadingConnect, setLoadingConnect] = useState(false);
   const [loadingLogout, setLoadingLogout] = useState(false);
+  // Terpisah dari `error` yang hilang sendiri: kegagalan memuat modul socket menetap sampai ditutup (A-L4).
+  const [galatSocket, setGalatSocket] = useState('');
 
   const queryClient = useQueryClient();
 
@@ -102,13 +106,15 @@ const WhatsAppList = () => {
         const s = mod?.default;
         if (!s) return;
         socketAktif = s;
+        setGalatSocket('');
         s.on('qr', handleQr);
         s.on('sessionConnected', handleConnected);
         s.on('sessionDisconnected', handleDisconnected);
         s.on('sessionError', handleSessionError);
       })
       .catch(() => {
-        // Lingkungan tanpa konfigurasi socket tetap berjalan tanpa crash.
+        // Lingkungan tanpa konfigurasi socket tetap berjalan tanpa crash, tetapi admin diberi tahu.
+        if (!dibatalkan) setGalatSocket(PESAN_SOCKET_WHATSAPP_GAGAL);
       });
 
     return () => {
@@ -212,6 +218,17 @@ const WhatsAppList = () => {
         ) : (
           <>
             <Alerts error={error || (isError ? bacaPesanGalatWhatsapp(queryError) : '')} success={success} />
+            {galatSocket && (
+              <AlertOtomatis
+                severity="warning"
+                durasi={0}
+                tombolTutup
+                onTutup={() => setGalatSocket('')}
+                sx={{ mb: 2 }}
+              >
+                {galatSocket}
+              </AlertOtomatis>
+            )}
 
             <WhatsAppSession
               scan={daftarSesi}
@@ -237,7 +254,7 @@ const WhatsAppList = () => {
                   />
                 ) : (
                   <Box textAlign="center" my={5}>
-                    Menyiapkan kode QR...
+                    {galatSocket || 'Menyiapkan kode QR...'}
                   </Box>
                 )}
               </DialogContent>

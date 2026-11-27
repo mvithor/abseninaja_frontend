@@ -40,6 +40,8 @@ export default function useStatusWhatsapp({ enabled = true } = {}) {
 
   return {
     ...evaluasi,
+    // Kueri tanpa data yang dijeda TanStack karena luring: status tidak akan datang sampai daring lagi.
+    terjeda: enabled && query.fetchStatus === 'paused',
     isLoading: enabled ? query.isLoading : false,
     isError: query.isError,
     error: query.error,
