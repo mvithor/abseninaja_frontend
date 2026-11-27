@@ -42,6 +42,12 @@ import {
     },
     {
         id: uniqueId(),
+        title: 'Murid Tidak di Sekolah',
+        icon: IconUserOff,
+        href: '/dashboard/admin-sekolah/siswa/nonaktif'
+    },
+    {
+        id: uniqueId(),
         title: 'Wali Siswa',
         icon: IconUsers,
         href: '/dashboard/admin-sekolah/wali-siswa'
