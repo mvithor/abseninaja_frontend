@@ -2,6 +2,11 @@
   command = "npm run build"
   publish = "dist"
 
+# Sama dengan .nvmrc dan "engines": SDK Sentry dan Vite menuntut Node 20.19+ atau 22.12+. Ditulis juga di sini
+# agar mengalahkan NODE_VERSION lama pada pengaturan situs.
+[build.environment]
+  NODE_VERSION = "24"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
