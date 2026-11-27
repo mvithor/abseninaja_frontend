@@ -820,6 +820,34 @@ describe('data server berganti selagi ada isian yang belum disimpan', () => {
     peringatan.onPakaiServer();
     assert.equal(k.form().isian.pesan, 'Draf');
   });
+
+  it('kartu terkunci oleh hasil tidak pasti: kedua pilihan mati dan menolak, lalu aktif lagi sesudah muat ulang', async () => {
+    for (const pilihan of ['onPakaiServer', 'onPertahankan']) {
+      m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+      qc.setQueryData(KUNCI, { android: android(), ios: ios() });
+      const { server, k, lepas } = denganServer();
+      k.isi({ pesan: 'Draf' });
+      k.simpan();
+      await k.gagal(putus());
+      const baru = server.ubahOlehAdminLain('android', { kode_build_minimum: 250 });
+      await qc.refetchQueries({ queryKey: KUNCI });
+
+      assert.equal(k.tinjau().dinonaktifkan, true, pilihan);
+      k.tinjau()[pilihan]();
+      assert.equal(k.form().isian.pesan, 'Draf', pilihan);
+      assert.deepEqual(k.form().tersimpan, android(), pilihan);
+      assert.ok(k.tinjau(), pilihan);
+
+      await k.panel().onMuatUlang();
+      lepas();
+      assert.equal(k.panel().entri, null, pilihan);
+      assert.equal(k.tinjau().dinonaktifkan, false, pilihan);
+      k.tinjau()[pilihan]();
+      assert.equal(k.tinjau(), null, pilihan);
+      assert.deepEqual(k.form().tersimpan, baru, pilihan);
+      assert.equal(k.form().isian.pesan, pilihan === 'onPertahankan' ? 'Draf' : '', pilihan);
+    }
+  });
 });
 
 const galatHttp = (status, data) => Object.assign(new Error('http'), { response: { status, data } });

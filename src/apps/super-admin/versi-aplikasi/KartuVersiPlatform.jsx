@@ -177,7 +177,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
 
   /** Pilihan pada peringatan: pijakan pindah ke nilai server yang sedang tampil. Tidak mengirim apa pun. */
   const pindahPijakan = (isianBaru) => {
-    if (sedangMenyimpan) return;
+    if (terkunci) return;
     setFormulir({ dasar: diServer, isian: isianBaru });
     setGalat(TANPA_GALAT);
     setPesanSukses('');
@@ -251,7 +251,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
         <PeringatanPerubahanServer
           platform={platform}
           tinjauan={tinjauPerubahan(dasar, isian, diServer)}
-          dinonaktifkan={sedangMenyimpan}
+          dinonaktifkan={terkunci}
           onPakaiServer={() => pindahPijakan(isianDariTersimpan(diServer))}
           onPertahankan={() => pindahPijakan(gabungIsian(dasar, isian, diServer))}
         />
