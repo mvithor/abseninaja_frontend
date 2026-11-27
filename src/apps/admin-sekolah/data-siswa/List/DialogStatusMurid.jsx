@@ -20,7 +20,7 @@ import {
   TINDAKAN_STATUS_MURID,
   daftarAlasanMurid,
   validasiUbahStatusMurid,
-} from './statusMurid';
+} from '../statusMurid';
 
 /**
  * Dialog untuk menonaktifkan sementara atau mengeluarkan murid dari sekolah.
