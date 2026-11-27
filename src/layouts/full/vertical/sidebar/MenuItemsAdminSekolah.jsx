@@ -24,6 +24,12 @@ import {
     },
     {
         id: uniqueId(),
+        title: 'Identitas Sekolah',
+        icon: IconBuilding,
+        href: '/dashboard/admin-sekolah/identitas-sekolah',
+    },
+    {
+        id: uniqueId(),
         title: 'Absensi',
         icon: IconCalendarTime,
         href: '/dashboard/admin-sekolah/absensi-siswa'
