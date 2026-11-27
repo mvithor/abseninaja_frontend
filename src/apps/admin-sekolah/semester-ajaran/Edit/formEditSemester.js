@@ -21,8 +21,48 @@ export function opsiTahunAjaranEdit(tahunRows) {
     .map((x) => ({ value: x.id, label: x.tahun_ajaran ?? '' }));
 }
 
-/** Daftar tahun ajaran sudah selesai (berhasil atau gagal sesudah percobaan ulang): form boleh diisi. */
+/** Daftar tahun ajaran sudah selesai (berhasil atau gagal sesudah percobaan ulang). */
 export const tahunAjaranSelesai = (status) => status === 'success' || status === 'error';
+
+/** Kunci dan opsi kueri daftar tahun ajaran di form ubah: selalu dimuat ulang saat layar dipasang (cache lama tidak dipakai). */
+export const KUNCI_TAHUN_AJARAN_DROPDOWN = Object.freeze(['tahun-ajaran-dropdown']);
+export const OPSI_KUERI_TAHUN_EDIT = Object.freeze({ refetchOnMount: 'always', staleTime: 0 });
+
+/** Batas hitungan pembaruan saat layar dipasang (dari `queryClient.getQueryState`); data sebelum batas ini dianggap basi. */
+export const batasPembaruanTahun = (keadaanKueri) => ({
+  data: Number.isFinite(keadaanKueri?.dataUpdateCount) ? keadaanKueri.dataUpdateCount : 0,
+  galat: Number.isFinite(keadaanKueri?.errorUpdateCount) ? keadaanKueri.errorUpdateCount : 0,
+});
+
+/**
+ * HIGH-2: daftar tahun ajaran boleh dipakai untuk isi awal form hanya bila jawaban SESUDAH layar dipasang sudah tiba
+ * (berhasil atau gagal), tidak sedang memuat. Cache dari layar lain (`dataUpdateCount` <= batas) tidak dihitung.
+ */
+export function tahunAjaranSegar({ status, fetchStatus, dataUpdateCount = 0, errorUpdateCount = 0, batas = null } = {}) {
+  if (fetchStatus !== 'idle') return false;
+  const b = batas ?? { data: 0, galat: 0 };
+  if (status === 'success') return dataUpdateCount > b.data;
+  if (status === 'error') return errorUpdateCount > b.galat;
+  return false;
+}
+
+/**
+ * Status layar tunggu form ubah: potret detail belum ada = status potret; potret ada tetapi daftar tahun ajaran belum segar =
+ * `luring` bila kuerinya terjeda, selain itu `memuat` (LOW-6).
+ */
+export function statusTungguEditSemester({ adaPotret = false, statusPotret = 'memuat', tahunSiap = false, fetchStatusTahun } = {}) {
+  if (!adaPotret) return statusPotret;
+  if (tahunSiap) return 'siap';
+  return fetchStatusTahun === 'paused' ? 'luring' : 'memuat';
+}
+
+/** Isi awal form dari potret detail dan kueri tahun ajaran yang sudah segar (M7: `tahunBerhasil` dari status kueri). */
+export function isiAwalDariKueriTahun(detail, kueriTahun) {
+  return isiAwalFormEditSemester(detail, {
+    opsiTahun: opsiTahunAjaranEdit(kueriTahun?.data ?? TAHUN_AJARAN_KOSONG),
+    tahunBerhasil: kueriTahun?.status === 'success',
+  });
+}
 
 /**
  * Isi awal form dari detail semester.

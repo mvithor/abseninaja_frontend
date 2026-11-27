@@ -21,14 +21,19 @@ import {
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
+  pesanGalatPengguna,
   reducerKonfirmasiSemester,
 } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
 import {
+  KUNCI_TAHUN_AJARAN_DROPDOWN,
+  OPSI_KUERI_TAHUN_EDIT,
   TAHUN_AJARAN_KOSONG,
-  isiAwalFormEditSemester,
+  batasPembaruanTahun,
+  isiAwalDariKueriTahun,
   opsiTahunAjaranEdit,
   opsiTahunTampil,
-  tahunAjaranSelesai,
+  statusTungguEditSemester,
+  tahunAjaranSegar,
 } from "src/apps/admin-sekolah/semester-ajaran/Edit/formEditSemester";
 
 const DAFTAR_SEMESTER = "/dashboard/admin-sekolah/semester-ajaran";
@@ -38,8 +43,9 @@ const fetchSemesterAjaranById = async (id) => {
     const response = await axiosInstance.get(`/api/v1/admin-sekolah/semester-ajaran/${id}`);
     return response.data.data;
   } catch (error) {
-    const msg = error?.response?.data?.msg || error?.response?.data?.message;
-    throw Object.assign(new Error(msg || "Data semester belum dapat dimuat"), msg ? { pesanPengguna: msg } : {});
+    const bawaan = "Data semester belum dapat dimuat";
+    const msg = pesanGalatPengguna(error, bawaan);
+    throw Object.assign(new Error(msg), msg !== bawaan ? { pesanPengguna: msg } : {});
   }
 };
 
@@ -49,11 +55,14 @@ const fetchTahunAjaran = async () => {
 };
 
 /**
- * Pembungkus: form hanya dipasang sesudah potret detail yang segar (bukan cache lama) DAN daftar tahun ajaran
- * selesai dimuat, sehingga isi awalnya sama untuk semua urutan kedatangan (W-1).
+ * Pembungkus: form hanya dipasang sesudah potret detail yang segar (bukan cache lama) DAN daftar tahun ajaran yang
+ * dimuat SESUDAH layar dipasang (HIGH-2), sehingga isi awalnya sama untuk semua urutan kedatangan (W-1).
  */
 const SemesterAjaranEdit = () => {
   const { id } = useParams();
+  const queryClient = useQueryClient();
+  // cache tahun ajaran dari layar lain (tambah/ubah sebelumnya) tidak dihitung segar
+  const [batasTahun] = useState(() => batasPembaruanTahun(queryClient.getQueryState(KUNCI_TAHUN_AJARAN_DROPDOWN)));
   const { potret, status, galat, cobaLagi } = usePotretFormEdit({
     id,
     queryKey: ["semester", id],
@@ -61,15 +70,29 @@ const SemesterAjaranEdit = () => {
     mutationKey: kunciSimpanEdit("semester", id),
   });
   const kueriTahun = useQuery({
-    queryKey: ["tahun-ajaran-dropdown"],
+    ...OPSI_KUERI_TAHUN_EDIT,
+    queryKey: KUNCI_TAHUN_AJARAN_DROPDOWN,
     queryFn: fetchTahunAjaran,
   });
-  const tahunSiap = tahunAjaranSelesai(kueriTahun.status);
+  const keadaanTahun = queryClient.getQueryState(KUNCI_TAHUN_AJARAN_DROPDOWN);
+  const tahunSiap = tahunAjaranSegar({
+    status: kueriTahun.status,
+    fetchStatus: kueriTahun.fetchStatus,
+    dataUpdateCount: keadaanTahun?.dataUpdateCount,
+    errorUpdateCount: keadaanTahun?.errorUpdateCount,
+    batas: batasTahun,
+  });
+  // sekali segar tetap segar: muat ulang daftar di latar (mis. fokus jendela) tidak melepas form beserta isiannya
+  const [tahunPernahSegar, setTahunPernahSegar] = useState(false);
+  useEffect(() => {
+    if (tahunSiap) setTahunPernahSegar(true);
+  }, [tahunSiap]);
+  const tahunBolehDipakai = tahunSiap || tahunPernahSegar;
 
   return (
     <PageContainer title="Edit Semester" description="Formulir edit data semester ajaran">
       <ParentCard title="Edit Semester Ajaran">
-        {potret && tahunSiap ? (
+        {potret && tahunBolehDipakai ? (
           <IsiSemesterAjaranEdit
             key={`${potret.id}-${potret.versi}`}
             id={id}
@@ -78,7 +101,9 @@ const SemesterAjaranEdit = () => {
           />
         ) : (
           <TungguPotretFormEdit
-            status={potret ? "memuat" : status}
+            status={statusTungguEditSemester({
+              adaPotret: Boolean(potret), statusPotret: status, tahunSiap: tahunBolehDipakai, fetchStatusTahun: kueriTahun.fetchStatus,
+            })}
             galat={galat}
             onCobaLagi={cobaLagi}
           />
@@ -95,12 +120,7 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
   const tahunOptions = useMemo(() => opsiTahunAjaranEdit(tahunRows), [tahunRows]);
 
   // isi awal dihitung sekali saat dipasang (komponen dipasang ulang lewat key bila potret berganti)
-  const [isiAwal] = useState(() =>
-    isiAwalFormEditSemester(awal, {
-      opsiTahun: tahunOptions,
-      tahunBerhasil: kueriTahun.status === "success",
-    }),
-  );
+  const [isiAwal] = useState(() => isiAwalDariKueriTahun(awal, kueriTahun));
   const [semesterData, setSemesterData] = useState(isiAwal.semesterData);
   const [catatanTahun, setCatatanTahun] = useState(isiAwal.catatanTahun);
 
@@ -114,7 +134,7 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
   );
 
   const tahunGagal = kueriTahun.isError;
-  const pesanGalatTahun = kueriTahun.error?.response?.data?.msg || "Gagal memuat data tahun ajaran";
+  const pesanGalatTahun = pesanGalatPengguna(kueriTahun.error, "Gagal memuat data tahun ajaran");
 
   const opsiTampil = useMemo(
     () => opsiTahunTampil(tahunOptions, semesterData.tahun_ajaran_id, awal?.TahunAjaran?.tahun_ajaran),

@@ -113,7 +113,48 @@ describe('sambungan SemesterAjaranEdit (W-1)', () => {
     assert.ok(!/=\s*\[\]\s*,/.test(kode), 'bawaan larik baru tiap render');
     assert.ok(!kode.includes('tahun_ajaran_id: ""'));
     assert.ok(kode.includes('usePotretFormEdit({'));
-    assert.ok(kode.includes('tahunAjaranSelesai(kueriTahun.status)'));
-    assert.ok(kode.includes('isiAwalFormEditSemester(awal, {'));
+  });
+  it('daftar tahun ajaran wajib segar sesudah layar dipasang (HIGH-2), isi awal dari isiAwalDariKueriTahun (M7)', () => {
+    assert.ok(kode.includes('batasPembaruanTahun(queryClient.getQueryState(KUNCI_TAHUN_AJARAN_DROPDOWN))'));
+    assert.ok(kode.includes('...OPSI_KUERI_TAHUN_EDIT,'));
+    assert.ok(kode.includes('const tahunSiap = tahunAjaranSegar({'));
+    assert.ok(kode.includes('{potret && tahunBolehDipakai ? ('));
+    assert.ok(kode.includes('const [isiAwal] = useState(() => isiAwalDariKueriTahun(awal, kueriTahun));'));
+    assert.ok(!kode.includes('tahunBerhasil'), 'tahunBerhasil hanya dihitung di keputusan murni');
+    assert.ok(kode.includes('statusTungguEditSemester({'));
+  });
+});
+
+describe('perbaikan sesudah review G2-B', async () => {
+  const {
+    OPSI_KUERI_TAHUN_EDIT, batasPembaruanTahun, tahunAjaranSegar, statusTungguEditSemester, isiAwalDariKueriTahun,
+  } = await import('./formEditSemester.js');
+  const DETAIL = { id: 's1', semester: 'genap', tahun_ajaran_id: T1, is_aktif: false, is_locked: false };
+
+  it('HIGH-2: cache tahun ajaran dari layar lain tidak dianggap segar; jawaban sesudah dipasang dianggap segar', () => {
+    assert.deepEqual({ ...OPSI_KUERI_TAHUN_EDIT }, { refetchOnMount: 'always', staleTime: 0 });
+    const batas = batasPembaruanTahun({ dataUpdateCount: 2, errorUpdateCount: 0 });
+    assert.equal(tahunAjaranSegar({ status: 'success', fetchStatus: 'fetching', dataUpdateCount: 2, batas }), false, 'cache basi + memuat');
+    assert.equal(tahunAjaranSegar({ status: 'success', fetchStatus: 'idle', dataUpdateCount: 2, batas }), false, 'belum ada jawaban baru');
+    assert.equal(tahunAjaranSegar({ status: 'success', fetchStatus: 'idle', dataUpdateCount: 3, batas }), true);
+    assert.equal(tahunAjaranSegar({ status: 'error', fetchStatus: 'idle', dataUpdateCount: 2, errorUpdateCount: 1, batas }), true);
+    assert.equal(tahunAjaranSegar({ status: 'pending', fetchStatus: 'paused', batas: batasPembaruanTahun(undefined) }), false);
+    assert.deepEqual(batasPembaruanTahun(undefined), { data: 0, galat: 0 });
+    assert.equal(tahunAjaranSegar({ status: 'success', fetchStatus: 'idle', dataUpdateCount: 1, batas: batasPembaruanTahun(undefined) }), true);
+  });
+  it('LOW-6: potret ada tetapi daftar tahun terjeda luring = luring', () => {
+    assert.equal(statusTungguEditSemester({ adaPotret: true, tahunSiap: false, fetchStatusTahun: 'paused' }), 'luring');
+    assert.equal(statusTungguEditSemester({ adaPotret: true, tahunSiap: false, fetchStatusTahun: 'fetching' }), 'memuat');
+    assert.equal(statusTungguEditSemester({ adaPotret: false, statusPotret: 'galat' }), 'galat');
+    assert.equal(statusTungguEditSemester({ adaPotret: true, tahunSiap: true }), 'siap');
+  });
+  it('M7: tahun ajaran dikosongkan hanya bila daftar segar berhasil dan tahunnya tidak terbuka', () => {
+    const tidakAda = isiAwalDariKueriTahun(DETAIL, { status: 'success', data: [{ id: T2, tahun_ajaran: '2027/2028', is_locked: false }] });
+    assert.equal(tidakAda.semesterData.tahun_ajaran_id, '');
+    assert.notEqual(tidakAda.catatanTahun, '');
+    const ada = isiAwalDariKueriTahun(DETAIL, { status: 'success', data: [{ id: T1, tahun_ajaran: '2026/2027', is_locked: false }] });
+    assert.equal(ada.semesterData.tahun_ajaran_id, T1);
+    const gagal = isiAwalDariKueriTahun(DETAIL, { status: 'error', data: undefined });
+    assert.equal(gagal.semesterData.tahun_ajaran_id, T1, 'gagal dimuat: tidak ada dasar mengosongkan');
   });
 });
