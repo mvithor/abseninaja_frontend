@@ -179,6 +179,14 @@ describe('kapan permintaan dikirim', () => {
     assert.equal(k.form().adaPerubahan, false);
   });
 
+  it('hanya menambah spasi ujung tidak mengirim apa pun', () => {
+    const k = pasangKartu('android', android());
+    k.isi({ pesan: '   ', versi_terbaru: '3.0.0 ' });
+    k.simpan();
+    assert.equal(k.form().adaPerubahan, false);
+    assert.equal(k.keadaan.kiriman.length, 0);
+  });
+
   it('dua kali tekan simpan dalam satu tik hanya mengirim sekali, lalu terbuka sesudah selesai', () => {
     const k = pasangKartu('android', android());
     k.isi({ pesan: 'Halo' });
@@ -764,6 +772,19 @@ describe('data server berganti selagi ada isian yang belum disimpan', () => {
     assert.equal(k.tinjau(), null);
     assert.deepEqual(k.form().tersimpan, server.data().android);
     assert.equal(k.form().adaPerubahan, false);
+  });
+
+  it('hasil tidak pasti pada isian berspasi ujung yang ternyata masuk tidak perlu ditinjau', async () => {
+    const { server, k, lepas } = denganServer();
+    server.jawabanPutHilang = true;
+    k.isi({ pesan: 'Masuk ' });
+    k.simpan();
+    await jalankan(k);
+    await k.panel().onMuatUlang();
+    lepas();
+    assert.equal(server.data().android.pesan, 'Masuk');
+    assert.equal(k.tinjau(), null);
+    assert.equal(k.form().isian.pesan, 'Masuk');
   });
 
   it('data berganti saat dialog terbuka: dialog tertutup dan penanda lama dipertahankan', () => {

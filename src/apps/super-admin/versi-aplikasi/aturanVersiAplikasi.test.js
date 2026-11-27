@@ -9,6 +9,7 @@ import {
   adalahVersiPlatform,
   adaPerubahanIsian,
   batasNaikMinimum,
+  bidangBerubah,
   gabungIsian,
   isianDariTersimpan,
   samaTersimpan,
@@ -259,5 +260,23 @@ describe('jawaban 200 yang rusak tidak diterima', () => {
       '2026-11-28 03:00:00.000Z', ' 2026-11-28T03:00:00.000Z', 1795834800000]) {
       assert.equal(sah(tersimpan({ diubah_pada })), false, JSON.stringify(diubah_pada));
     }
+  });
+});
+
+describe('perbandingan memakai nilai yang akan dikirim', () => {
+  const dasar = tersimpan({ platform: 'ios', url_unduh: IOS, pesan: 'Halo' });
+  const awal = () => isianDariTersimpan(dasar);
+
+  it('spasi ujung pada versi, alamat, atau pesan bukan perubahan', () => {
+    for (const ubah of [{ versi_terbaru: ' 3.0.0 ' }, { url_unduh: `${IOS} ` }, { pesan: 'Halo ' }]) {
+      assert.deepEqual(bidangBerubah(dasar, { ...awal(), ...ubah }), [], JSON.stringify(ubah));
+    }
+    const tanpaPesan = tersimpan();
+    assert.equal(adaPerubahanIsian(tanpaPesan, { ...isianDariTersimpan(tanpaPesan), pesan: '   ' }), false);
+  });
+
+  it('spasi di tengah dan perubahan isi tetap terhitung; kode build tidak dipangkas agar galatnya tampil', () => {
+    assert.deepEqual(bidangBerubah(dasar, { ...awal(), pesan: 'Ha lo' }), ['pesan']);
+    assert.deepEqual(bidangBerubah(dasar, { ...awal(), kode_build_minimum: ' 100' }), ['kode_build_minimum']);
   });
 });

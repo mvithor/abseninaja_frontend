@@ -88,9 +88,15 @@ export function isianDariTersimpan(tersimpan) {
   };
 }
 
+// Bidang teks yang dipangkas spasi ujungnya sebelum dikirim (`susunBadan`). Kode build tidak dipangkas: spasi pada
+// angka membuat isian tidak sah dan harus tetap terhitung agar galatnya tampil.
+const BIDANG_DIPANGKAS = Object.freeze(['versi_terbaru', 'url_unduh', 'pesan']);
+const nilaiKirim = (isian, bidang) => (BIDANG_DIPANGKAS.includes(bidang) ? isian[bidang].trim() : isian[bidang]);
+
+/** Bidang yang nilai kirimnya berbeda dari nilai tersimpan. */
 export function bidangBerubah(tersimpan, isian) {
   const awal = isianDariTersimpan(tersimpan);
-  return BIDANG_ISIAN.filter((bidang) => awal[bidang] !== isian[bidang]);
+  return BIDANG_ISIAN.filter((bidang) => nilaiKirim(awal, bidang) !== nilaiKirim(isian, bidang));
 }
 
 export const adaPerubahanIsian = (tersimpan, isian) => bidangBerubah(tersimpan, isian).length > 0;
@@ -125,11 +131,11 @@ export function tinjauPerubahan(dasar, isian, server) {
       bidang,
       lama: teksTersimpan(dasar, bidang),
       server: teksTersimpan(server, bidang),
-      isian: isian[bidang] || 'Kosong',
+      isian: nilaiKirim(isian, bidang) || 'Kosong',
       diubah: diubah.includes(bidang),
     }));
   const tertimpa = bidangBerubah(server, gabungan).map((bidang) => ({
-    bidang, server: teksTersimpan(server, bidang), isian: gabungan[bidang] || 'Kosong',
+    bidang, server: teksTersimpan(server, bidang), isian: nilaiKirim(gabungan, bidang) || 'Kosong',
   }));
   const minimum = bacaKodeBuild(gabungan.kode_build_minimum);
   const turun = !adalahBelumDiatur(server) && minimum !== null && minimum < server.kode_build_minimum;
