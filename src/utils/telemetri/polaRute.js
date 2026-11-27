@@ -11,3 +11,15 @@ export function polaRute(cocok) {
   }, '');
   return pola.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1') || '/';
 }
+
+/** Daftar tertutup pola rute dari susunan rute aplikasi; hanya anggota daftar ini yang boleh dikirim. */
+export function daftarPolaRute(rute) {
+  const hasil = new Set([RUTE_TIDAK_DIKENAL]);
+  const telusuri = (daftar, induk) => (daftar ?? []).forEach((satu) => {
+    const rantai = [...induk, { route: satu }];
+    hasil.add(polaRute(rantai));
+    telusuri(satu.children, rantai);
+  });
+  telusuri(rute, []);
+  return hasil;
+}

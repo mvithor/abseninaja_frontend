@@ -2,8 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { matchRoutes } from 'react-router-dom';
 import { buatRuteAktivasi } from '../../routes/ruteAktivasi.js';
-import { polaRute, RUTE_TIDAK_DIKENAL } from './polaRute.js';
-import { saringRute } from './saring.js';
+import { daftarPolaRute, polaRute, RUTE_TIDAK_DIKENAL } from './polaRute.js';
 
 const rute = [
   { path: '/', children: [{ path: '/', element: 1 }, { path: '/blog/:slug', element: 1 }, ...buatRuteAktivasi(1)] },
@@ -37,9 +36,17 @@ describe('polaRute', () => {
     assert.equal(polaRute(null), RUTE_TIDAK_DIKENAL);
   });
 
-  it('semua hasilnya lolos penyaring rute', () => {
-    for (const jalur of ['/', '/aktivasi/x1', '/blog/x', '/dashboard/admin-sekolah/siswa/edit/9', '/tak-ada']) {
-      assert.equal(saringRute(pola(jalur)), pola(jalur), jalur);
+  it('semua hasilnya anggota daftar pola yang dibuat dari susunan rute yang sama', () => {
+    const daftar = daftarPolaRute(rute);
+    for (const jalur of ['/', '/aktivasi/x1', '/blog/x', '/dashboard/admin-sekolah/siswa/edit/9', '/dashboard/admin-sekolah', '/tak-ada']) {
+      assert.ok(daftar.has(pola(jalur)), jalur);
+    }
+  });
+
+  it('daftar pola tidak memuat alamat asli', () => {
+    const daftar = daftarPolaRute(rute);
+    for (const alamat of ['/blog/cerita-budi', '/aktivasi/Tok3nKarangan', '/dashboard/admin-sekolah/siswa/edit/9', '*']) {
+      assert.equal(daftar.has(alamat), false, alamat);
     }
   });
 });

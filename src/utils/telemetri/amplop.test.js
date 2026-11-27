@@ -54,7 +54,7 @@ const klienHttp = axios.create({
     const status = config.url.includes('/ditolak') ? 400 : 500;
     throw new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_RESPONSE', config, {}, {
       status,
-      data: { msg: KALIMAT_UMPAN, kode: 'GAGAL_SIMPAN', data: UMPAN },
+      data: { msg: KALIMAT_UMPAN, kode: 'PENYIMPANAN_GAGAL', data: UMPAN },
       headers: { 'set-cookie': UMPAN.token },
       config,
     });
@@ -84,6 +84,7 @@ before(async () => {
     klienHttp,
     cocokkanRute: (jalur) => (jalur.startsWith('/aktivasi/') ? '/aktivasi/:token' : '/tidak-dikenal'),
     dekode: () => ({ sekolahId: 31, name: UMPAN.nama, email: UMPAN.email }),
+    daftarRute: new Set(['/aktivasi/:token', '/tidak-dikenal']),
     berkas: new Map([['http://app.tiruan.test/assets/index-abc.js', 'app:///assets/index-abc.js']]),
   });
   await telemetri.siap();
@@ -199,7 +200,7 @@ describe('muatan keluar', () => {
     assert.equal(api.length, 1);
     assert.equal(api[0].exception.values[0].value, 'POST /api/v1/admin-sekolah/siswa/:id menjawab 500');
     assert.deepEqual(api[0].tags, {
-      rute: '/aktivasi/:token', metode: 'POST', jalur: '/api/v1/admin-sekolah/siswa/:id', status_http: 500, kode_galat: 'GAGAL_SIMPAN',
+      rute: '/aktivasi/:token', metode: 'POST', jalur: '/api/v1/admin-sekolah/siswa/:id', status_http: 500, kode_galat: 'PENYIMPANAN_GAGAL',
     });
   });
 

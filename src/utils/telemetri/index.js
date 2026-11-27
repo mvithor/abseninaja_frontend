@@ -4,7 +4,7 @@ import { jwtDecode } from 'jwt-decode';
 import { matchRoutes } from 'react-router-dom';
 import { bacaDaftarBundel, ID_DAFTAR_BUNDEL } from './berkasBundel.js';
 import { bacaKonfigurasi } from './konfigurasi.js';
-import { polaRute } from './polaRute.js';
+import { daftarPolaRute, polaRute } from './polaRute.js';
 import { buatTelemetri, sambungkanAplikasi } from './telemetri.js';
 
 export const telemetri = buatTelemetri({
@@ -23,6 +23,7 @@ export const mulaiTelemetri = ({ store, klienHttp, rute }) => {
     klienHttp,
     dekode: jwtDecode,
     cocokkanRute: (jalur) => polaRute(matchRoutes(rute, jalur)),
+    daftarRute: daftarPolaRute(rute),
     berkas: bacaDaftarBundel(document.getElementById(ID_DAFTAR_BUNDEL)?.textContent, window.location.origin),
   });
 };

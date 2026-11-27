@@ -5,6 +5,7 @@
 import {
   addBreadcrumb, captureException, dedupeIntegration, init, makeFetchTransport,
 } from '@sentry/react';
+import { KODE_GALAT_DIKENAL } from './kosakataKode.js';
 import { saringBreadcrumb, saringEvent } from './saring.js';
 
 // Pada SDK 11 pengumpulan data bawaan MENYALA bila tidak disebut; semuanya dimatikan di sini.
@@ -46,6 +47,7 @@ const PENYARING = Object.freeze({ saringEvent, saringBreadcrumb });
 export function pasangKlien({
   konfigurasi, izin, transport = makeFetchTransport, penyaring = PENYARING,
 }) {
+  const daftarIzin = { ...izin, kode: KODE_GALAT_DIKENAL, rilis: konfigurasi.rilis };
   init({
     dsn: konfigurasi.dsn,
     environment: konfigurasi.lingkungan,
@@ -55,7 +57,7 @@ export function pasangKlien({
     sendDefaultPii: false,
     dataCollection: TANPA_DATA,
     sendClientReports: false,
-    // Kosong: `sentry-trace` dan `baggage` tidak pernah ditempelkan (CORS backend belum mengizinkan).
+    // Kosong: `sentry-trace` dan `baggage` tidak pernah ditempelkan.
     tracePropagationTargets: [],
     propagateTraceparent: false,
     enhanceFetchErrorMessages: false,
@@ -65,14 +67,14 @@ export function pasangKlien({
     beforeSend: (event, petunjuk) => {
       try {
         if (petunjuk) petunjuk.attachments = [];
-        return penyaring.saringEvent(event, petunjuk?.data, izin);
+        return penyaring.saringEvent(event, petunjuk?.data, daftarIzin);
       } catch {
         return null;
       }
     },
     beforeBreadcrumb: (jejak) => {
       try {
-        return penyaring.saringBreadcrumb(jejak);
+        return penyaring.saringBreadcrumb(jejak, daftarIzin);
       } catch {
         return null;
       }
