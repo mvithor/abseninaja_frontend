@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { rasioKontras, tumpukWarna } from './kontras.js';
 
@@ -14,6 +14,7 @@ registerHooks({
   },
 });
 const { susunTema } = await import('./susunTema.js');
+const { gayaChip, gayaTautan, gayaTombol, warnaRingkasan } = await import('../apps/guru-lad/ringkasan/gayaRingkasan.js');
 
 const MODE = ['light', 'dark'];
 const TEMA = ['BLUE_THEME', 'AQUA_THEME', 'PURPLE_THEME', 'GREEN_THEME', 'CYAN_THEME', 'ORANGE_THEME'];
@@ -129,6 +130,64 @@ test('isian peringatan tetap amber saat hover', () => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(warning.dark.slice(i, i + 2), 16));
     assert.ok(r > 200 && g > 130 && g < r && b < 80, `warning.dark ${warning.dark} tidak terlihat amber`);
   }
+});
+
+test('tombol, chip, dan tautan LAD terbaca pada setiap tema, termasuk hover', () => {
+  const gagal = [];
+  for (const mode of MODE) {
+    for (const namaTema of TEMA) {
+      const tema = susunTema({ mode, namaTema, borderRadius: 7, direction: 'ltr' });
+      const w = warnaRingkasan(tema);
+      const isi = gayaTombol(w, { isi: true });
+      const teks = gayaTombol(w);
+      const garis = gayaTombol(w, { garis: true });
+      const tautan = gayaTautan(w);
+      const chip = gayaChip(w, true);
+      for (const [label, depan, latar] of [
+        ['chip utama', chip.color, chip.bgcolor],
+        ['tombol isi', isi.color, isi.bgcolor],
+        ['tombol isi hover', isi['&:hover'].color, isi['&:hover'].bgcolor],
+        ['tombol teks', teks.color, teks.bgcolor],
+        ['tombol teks hover', teks['&:hover'].color, teks['&:hover'].bgcolor],
+        ['tombol garis', garis.color, w.kartu],
+        ['tombol garis hover', garis['&:hover'].color, garis['&:hover'].bgcolor],
+        ['tautan', tautan.color, w.kartu],
+        ['tautan hover', tautan['&:hover'].color, w.kartu],
+      ]) {
+        const rasio = rasioKontras(hex(tema, depan), hex(tema, latar));
+        if (rasio < AMBANG) gagal.push(`${mode} ${namaTema}: ${label} ${depan}/${latar} = ${rasio.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(gagal, []);
+});
+
+test('di luar tema, warna peringatan tidak dipakai sebagai tulisan dan hex status lama tidak ditulis langsung', () => {
+  const akar = new URL('../', import.meta.url);
+  const berkas = readdirSync(akar, { recursive: true }).filter(
+    (nama) => /\.jsx?$/.test(nama) && !/\.test\.js$|^theme\/|^views\/landing\//.test(nama),
+  );
+  const terlarang = [
+    /#(13DEB9|FFAE1F|FA896B|539BFF)\b/i,
+    /<Typography\b[^>]*\bcolor=(\{[^}]*)?["']warning(\.main|\.dark)?["']/,
+    /(?<![\w.])color:\s*["']warning\.(main|dark)["']/,
+    /\?\s*["']text\.secondary["']\s*:\s*["']warning\./,
+  ];
+  // Warna ikon saja (bukan tulisan) boleh tetap amber.
+  const IKON = new Set([
+    "components/dashboard-guru-bk/KelasBinaanCard.jsx",
+  ]);
+  const temuan = [];
+  for (const nama of berkas) {
+    const isi = readFileSync(new URL(nama, akar), 'utf8');
+    terlarang.forEach((pola, i) => {
+      if (i === 2 && IKON.has(nama)) return;
+      const cocok = isi.match(pola);
+      if (cocok) temuan.push(`${nama}: ${cocok[0]}`);
+    });
+  }
+  assert.ok(berkas.length > 300, 'pemindaian tidak menemukan berkas sumber');
+  assert.deepEqual(temuan, []);
 });
 
 test('rasio kontras mengikuti WCAG', () => {
