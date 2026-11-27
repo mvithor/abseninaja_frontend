@@ -4,11 +4,12 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { Box, Typography } from '@mui/material';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
-import { muatUlangKueriAktif, pesanGalatMuatUlang } from 'src/components/berkas/muatUlangDaftar';
+import { pesanGalatMuatUlang } from 'src/components/berkas/muatUlangDaftar';
 import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
   OPSI_MUTASI_TANPA_JEDA,
+  muatUlangLaluBukaKunci,
   penyimpanKunciHasilTidakPasti,
   useKunciHasilTidakPasti,
 } from 'src/utils/hasilTidakPasti';
@@ -29,7 +30,14 @@ import {
   tinjauPerubahan,
   validasiIsian,
 } from './aturanVersiAplikasi';
-import { ambilVersiAplikasi, bacaGalatSimpan, kirimVersiPlatform, kunciKueriVersi } from './permintaanVersiAplikasi';
+import {
+  ambilVersiAplikasi,
+  bacaGalatSimpan,
+  kirimVersiPlatform,
+  kunciKueriVersi,
+  muatUlangVersi,
+  ulangiMuatVersi,
+} from './permintaanVersiAplikasi';
 
 const TANPA_GALAT = Object.freeze({ bidang: Object.freeze({}), simpan: '' });
 const muatVersi = () => ambilVersiAplikasi(axiosInstance);
@@ -48,7 +56,8 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   const queryClient = useQueryClient();
   const queryKey = kunciKueriVersi(userId);
   const mutationKey = [...kunciSimpanEdit('versi-aplikasi', userId), platform];
-  const { data: terbaru } = useQuery({ queryKey, queryFn: muatVersi, enabled: false });
+  // Opsi pengamat yang dirender terakhir berlaku pada kueri bersama, jadi `retry` disetel juga di sini.
+  const { data: terbaru } = useQuery({ queryKey, queryFn: muatVersi, enabled: false, retry: ulangiMuatVersi });
   const diServer = terbaru?.[platform] ?? awal;
 
   // `dasar` adalah nilai tersimpan yang menjadi pijakan isian; keduanya selalu berganti bersama.
@@ -88,7 +97,11 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
     return () => { terpasangRef.current = false; };
   }, []);
 
-  const kunci = useKunciHasilTidakPasti(`versi-aplikasi:${userId}:${platform}`, { daftarKunciKueri: [queryKey] });
+  const namaKunci = `versi-aplikasi:${userId}:${platform}`;
+  const kunci = useKunciHasilTidakPasti(namaKunci);
+  const muatUlangPanel = () => muatUlangLaluBukaKunci({
+    kunci: namaKunci, queryClient, daftarKunciKueri: [queryKey], muatUlang: muatUlangVersi,
+  });
   useEffect(() => {
     if (kunci.terkunci) panelRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [kunci.terkunci]);
@@ -98,7 +111,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   const muatUlangUsang = async () => {
     setUsang({ memuat: true, galat: '' });
     try {
-      await muatUlangKueriAktif(queryClient, [queryKey]);
+      await muatUlangVersi(queryClient, [queryKey]);
     } catch (err) {
       // Bila data terbaru sudah diterima lewat jalur lain, tahanan sudah lepas dan kegagalan ini tidak berlaku.
       if (terpasangRef.current) setUsang((lama) => lama && { memuat: false, galat: pesanGalatMuatUlang(err) });
@@ -217,7 +230,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
         <PanelHasilTidakPasti
           entri={kunci.entri}
           labelDaftar={`data versi ${label}`}
-          onMuatUlang={kunci.muatUlang}
+          onMuatUlang={muatUlangPanel}
           dinonaktifkan={sedangMenyimpan}
           sx={{ mb: 2 }}
         />

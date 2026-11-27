@@ -1,4 +1,5 @@
 // Permintaan versi aplikasi mobile ke backend (rute khusus super admin) dan pembacaan galatnya.
+import { buatGalatMuatUlang, muatUlangKueriAktif } from '../../../components/berkas/muatUlangDaftar.js';
 import {
   PESAN_LAYANAN_BELUM_TERSEDIA,
   adalahEndpointBelumAda,
@@ -28,7 +29,31 @@ export const PESAN_HASIL_TIDAK_PASTI = (
 );
 
 const pesanServer = (data) => teksServerAman(data?.msg) ?? teksServerAman(data?.message);
-const galatMuat = (pesan) => Object.assign(new Error(pesan), { pesanPengguna: pesan });
+const galatMuat = (pesan, { tanpaUlang = false } = {}) => (
+  Object.assign(new Error(pesan), { pesanPengguna: pesan, tanpaUlang })
+);
+
+/**
+ * Opsi `retry` kueri versi. 403, 404, dan jawaban berbentuk asing tidak berubah bila dicoba lagi; selain itu diulang
+ * tiga kali seperti bawaan TanStack.
+ */
+export const ulangiMuatVersi = (jumlahGagal, galat) => !galat?.tanpaUlang && jumlahGagal < 3;
+
+/**
+ * `muatUlangKueriAktif` untuk satu kueri versi, tetapi kegagalannya membawa pesan spesifik dari pemuat data
+ * (`pesanPengguna`) bila ada.
+ */
+export async function muatUlangVersi(queryClient, [queryKey], opsi) {
+  const jumlahGalat = () => queryClient.getQueryState(queryKey)?.errorUpdateCount ?? 0;
+  const sebelum = jumlahGalat();
+  try {
+    await muatUlangKueriAktif(queryClient, [queryKey], opsi);
+  } catch (err) {
+    // Galat lama pada cache tidak dipakai: hanya galat yang timbul pada muat ulang ini.
+    const pesan = jumlahGalat() > sebelum ? queryClient.getQueryState(queryKey).error?.pesanPengguna : null;
+    throw pesan ? buatGalatMuatUlang(pesan) : err;
+  }
+}
 
 /** Hanya mengembalikan data yang bentuknya utuh; selain itu melempar galat berpesan (`pesanPengguna`). */
 export async function ambilVersiAplikasi(klien) {
@@ -36,13 +61,14 @@ export async function ambilVersiAplikasi(klien) {
   try {
     respons = await klien.get(JALUR_VERSI);
   } catch (err) {
-    if (adalahEndpointBelumAda(err)) throw galatMuat(PESAN_LAYANAN_BELUM_TERSEDIA);
+    const status = err?.response?.status;
+    if (adalahEndpointBelumAda(err)) throw galatMuat(PESAN_LAYANAN_BELUM_TERSEDIA, { tanpaUlang: true });
     // Teks 403 dari server memuat sapaan; dipakai teks sendiri.
-    if (err?.response?.status === 403) throw galatMuat(PESAN_BUKAN_SUPER_ADMIN);
-    throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_GAGAL);
+    if (status === 403) throw galatMuat(PESAN_BUKAN_SUPER_ADMIN, { tanpaUlang: true });
+    throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_GAGAL, { tanpaUlang: status === 404 });
   }
   const data = respons?.data?.data;
-  if (!adalahJawabanVersi(data)) throw galatMuat(PESAN_BENTUK_ASING);
+  if (!adalahJawabanVersi(data)) throw galatMuat(PESAN_BENTUK_ASING, { tanpaUlang: true });
   return data;
 }
 

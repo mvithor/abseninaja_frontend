@@ -5,7 +5,11 @@ import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import {
+  PESAN_BENTUK_ASING, PESAN_BUKAN_SUPER_ADMIN, PESAN_MUAT_GAGAL, ambilVersiAplikasi,
+} from './permintaanVersiAplikasi.js';
 import { PESAN_VERSI_BERUBAH, buatServerTiruanVersi } from './serverTiruanVersi.js';
+import { PESAN_LAYANAN_BELUM_TERSEDIA } from '../../../utils/hasilTidakPasti.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
 const URL_IOS = 'https://apps.apple.com/id/app/abseninaja/id123';
@@ -94,12 +98,13 @@ function pasangKartu(platform, awal) {
  * Kartu Android di atas server tiruan. Pengamat kueri dipasang seperti yang dilakukan halaman, sehingga muat ulang
  * sungguhan berjalan.
  */
-function denganServer() {
+function denganServer({ muat } = {}) {
   const server = buatServerTiruanVersi({ android: android(), ios: ios() });
   globalThis.__klien = server;
   const lepas = new QueryObserver(qc, {
     queryKey: KUNCI,
-    queryFn: async () => (await server.get('/api/v1/super-admin/versi-aplikasi')).data.data,
+    queryFn: muat ? () => muat(server)
+      : async () => (await server.get('/api/v1/super-admin/versi-aplikasi')).data.data,
     staleTime: Infinity,
   }).subscribe(() => {});
   return { server, k: pasangKartu('android', android()), lepas };
@@ -786,6 +791,98 @@ describe('data server berganti selagi ada isian yang belum disimpan', () => {
   });
 });
 
+const galatHttp = (status, data) => Object.assign(new Error('http'), { response: { status, data } });
+const PENYEBAB_TETAP = [
+  ['403', () => { throw galatHttp(403, { msg: 'Forbidden: Anda tidak' }); }, PESAN_BUKAN_SUPER_ADMIN],
+  ['404 backend lama', () => { throw galatHttp(404, { error: 'Endpoint not found' }); }, PESAN_LAYANAN_BELUM_TERSEDIA],
+  ['404 berkode', () => { throw galatHttp(404, { msg: 'Tidak ada.', kode: 'X' }); }, 'Tidak ada.'],
+  ['200 berbentuk asing', () => ({ data: '<html></html>' }), PESAN_BENTUK_ASING],
+];
+
+describe('galat muat', () => {
+  /** Opsi kueri yang benar-benar dipakai halaman dan kartu. */
+  const opsiKueri = () => {
+    const opsi = [];
+    globalThis.__uji.useQuery = (isi) => {
+      opsi.push(isi);
+      return { status: 'pending', fetchStatus: 'fetching', dataUpdatedAt: 0, refetch: () => {} };
+    };
+    const luar = renderDangkal(m.halaman.default, {}).render();
+    renderDangkal(luar.type, luar.props).render();
+    const halaman = opsi.at(-1);
+    pasangKartu('android', android());
+    return { halaman, kartu: opsi.at(-1) };
+  };
+
+  /** Jumlah GET untuk satu kali muat pada QueryClient yang mengulang tiga kali, seperti bawaan aplikasi di peramban. */
+  async function jumlahGet(opsi, jawab) {
+    let jumlah = 0;
+    globalThis.__klien = { get: async () => { jumlah += 1; return jawab(); } };
+    const klien = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } });
+    const pengamat = new QueryObserver(klien, { ...opsi, enabled: true });
+    const lepas = pengamat.subscribe(() => {});
+    await new Promise((selesai) => { setTimeout(selesai, 40); });
+    lepas();
+    klien.clear();
+    return jumlah;
+  }
+
+  it('403, 404, dan jawaban berbentuk asing tidak diulang, lewat opsi halaman maupun kartu', async () => {
+    for (const [tempat, opsi] of Object.entries(opsiKueri())) {
+      for (const [nama, jawab] of PENYEBAB_TETAP) {
+        assert.equal(await jumlahGet(opsi, jawab), 1, `${tempat}: ${nama}`);
+      }
+    }
+  });
+
+  it('putus jaringan dan 500 tetap diulang tiga kali', async () => {
+    for (const [tempat, opsi] of Object.entries(opsiKueri())) {
+      for (const galat of [new Error('Network Error'), galatHttp(500, {})]) {
+        assert.equal(await jumlahGet(opsi, () => { throw galat; }), 4, tempat);
+      }
+    }
+  });
+
+  const muatAsli = (server) => ambilVersiAplikasi(server);
+  const PENYEBAB_MUAT_ULANG = [
+    ...PENYEBAB_TETAP,
+    ['putus', () => { throw new Error('Network Error'); }, PESAN_MUAT_GAGAL],
+  ];
+
+  it('muat ulang sesudah 409 yang gagal menampilkan pesan spesifik', async () => {
+    for (const [nama, jawab, pesan] of PENYEBAB_MUAT_ULANG) {
+      const { server, k, lepas } = denganServer({ muat: muatAsli });
+      k.isi({ pesan: 'Draf' });
+      k.simpan();
+      server.ubahOlehAdminLain('android', {});
+      server.get = async () => jawab();
+      await jalankan(k);
+      await jeda();
+      lepas();
+      assert.deepEqual(k.form().usang, { memuat: false, galat: pesan }, nama);
+      qc.removeQueries({ queryKey: KUNCI });
+      qc.setQueryData(KUNCI, { android: android(), ios: ios() });
+    }
+  });
+
+  it('muat ulang dari panel hasil tidak pasti yang gagal menampilkan pesan spesifik dan tetap terkunci', async () => {
+    for (const [nama, jawab, pesan] of PENYEBAB_MUAT_ULANG) {
+      m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+      const { server, k, lepas } = denganServer({ muat: muatAsli });
+      k.isi({ pesan: 'Draf' });
+      k.simpan();
+      await k.gagal(putus());
+      server.get = async () => jawab();
+      await k.panel().onMuatUlang();
+      lepas();
+      assert.equal(k.panel().entri.galatMuatUlang, pesan, nama);
+      assert.equal(k.form().terkunci, true, nama);
+      qc.removeQueries({ queryKey: KUNCI });
+      qc.setQueryData(KUNCI, { android: android(), ios: ios() });
+    }
+  });
+});
+
 describe('halaman', () => {
   const halaman = (hasil) => {
     globalThis.__uji.useQuery = () => hasil;
@@ -853,7 +950,11 @@ describe('halaman', () => {
     hasil = { ...hasil, status: 'error', error: new Error('putus') };
     pohon = dalam.render();
     assert.equal(cariSemua(pohon, (_e, n) => n === 'KartuVersiPlatform').length, 2);
-    assert.match(teksPohon(cariNama(pohon, 'Alert').props.children), /gagal dimuat/);
+    assert.match(teksPohon(cariNama(pohon, 'Alert').props.children), /gagal dimuat\. Nilai tersimpan/);
+
+    hasil = { ...hasil, error: Object.assign(new Error('x'), { pesanPengguna: PESAN_BUKAN_SUPER_ADMIN }) };
+    pohon = dalam.render();
+    assert.ok(teksPohon(cariNama(pohon, 'Alert').props.children).includes(`gagal dimuat. ${PESAN_BUKAN_SUPER_ADMIN} Nilai`));
   });
 });
 

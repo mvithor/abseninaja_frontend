@@ -10,7 +10,11 @@ import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
 import axiosInstance from 'src/utils/axiosInstance';
 import KartuVersiPlatform from 'src/apps/super-admin/versi-aplikasi/KartuVersiPlatform';
 import { DAFTAR_PLATFORM } from 'src/apps/super-admin/versi-aplikasi/aturanVersiAplikasi';
-import { ambilVersiAplikasi, kunciKueriVersi } from 'src/apps/super-admin/versi-aplikasi/permintaanVersiAplikasi';
+import {
+  ambilVersiAplikasi,
+  kunciKueriVersi,
+  ulangiMuatVersi,
+} from 'src/apps/super-admin/versi-aplikasi/permintaanVersiAplikasi';
 
 const muatVersi = () => ambilVersiAplikasi(axiosInstance);
 
@@ -21,6 +25,7 @@ const HalamanVersi = ({ userId }) => {
     queryKey: kunciKueriVersi(userId),
     queryFn: muatVersi,
     mutationKey: kunciSimpanEdit('versi-aplikasi', userId),
+    retry: ulangiMuatVersi,
   });
 
   return (
@@ -38,7 +43,8 @@ const HalamanVersi = ({ userId }) => {
                 sx={{ mb: 3 }}
                 action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba Lagi</Button>}
               >
-                Data terbaru gagal dimuat. Nilai tersimpan di bawah mungkin sudah usang.
+                {`Data terbaru gagal dimuat. ${galat.pesanPengguna ? `${galat.pesanPengguna} ` : ''}`
+                  + 'Nilai tersimpan di bawah mungkin sudah usang.'}
               </Alert>
             ) : null}
             <Grid container spacing={4}>
