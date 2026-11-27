@@ -80,6 +80,16 @@ describe('saringJalurApi', () => {
     assert.equal(saringJalurApi('/api/v1/admin-sekolah/kategori-pegawai/7/subkategori/budi'), '/api/v1/admin-sekolah/kategori-pegawai/:id/subkategori/:id');
   });
 
+  it('rute versi aplikasi tetap terbaca sampai nama platformnya', () => {
+    assert.equal(saringJalurApi('/api/v1/super-admin/versi-aplikasi'), '/api/v1/super-admin/versi-aplikasi');
+    for (const platform of ['android', 'ios']) {
+      assert.equal(
+        saringJalurApi(`/api/v1/super-admin/versi-aplikasi/${platform}`),
+        `/api/v1/super-admin/versi-aplikasi/${platform}`,
+      );
+    }
+  });
+
   it('token aktivasi selalu menjadi :token', () => {
     assert.equal(saringJalurApi('/api/v1/aktivasi/siswa'), '/api/v1/aktivasi/:token');
     assert.equal(saringJalurApi('/api/v1/aktivasi/abc.def%2B1'), '/api/v1/aktivasi/:token');
