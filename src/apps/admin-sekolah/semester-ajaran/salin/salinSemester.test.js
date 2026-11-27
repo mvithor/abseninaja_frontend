@@ -856,3 +856,29 @@ describe('blok daftar ditolak tetap tampil saat tidak ada baris yang bisa ditamp
     assert.deepEqual(tampilanDitolak(), { adaBlok: false, keterangan: '' });
   });
 });
+
+describe('satu peringatan untuk penolakan yang sama (LOW-B1)', async () => {
+  const { galatDiAtasDialog, statusPratinjau } = await import('./salinSemester.js');
+  const ditolak = galatHttp(409, { kode: 'TARGET_TERKUNCI' });
+  const state = [
+    { type: 'PILIH_SUMBER', sumberId: S_GANJIL }, { type: 'KE_PRATINJAU' }, { type: 'MULAI_SALIN' },
+    { type: 'SALIN_GAGAL', info: klasifikasiGalatSalin(ditolak) },
+  ].reduce(reducerSalin, KEADAAN_AWAL_SALIN);
+  const sp = (lain) => statusPratinjau({ status: 'error', fetchStatus: 'idle', sumberId: S_GANJIL, ...lain });
+
+  it('pratinjau sesi baru ditolak dengan pesan sama: banner atas disembunyikan', () => {
+    assert.equal(galatDiAtasDialog(state, sp({ error: ditolak })), null);
+  });
+  it('pratinjau memuat, berhasil, atau galat lain: penolakan salin tetap tampil', () => {
+    assert.equal(galatDiAtasDialog(state, sp({ status: 'pending', fetchStatus: 'fetching' })), state.galat);
+    assert.equal(galatDiAtasDialog(state, sp({ status: 'success', data: PRATINJAU })), state.galat);
+    assert.equal(galatDiAtasDialog(state, sp({ error: new Error('Network Error') })), state.galat);
+    assert.equal(galatDiAtasDialog(state, { galat: state.galat, memuat: true }), state.galat);
+  });
+  it('di langkah sumber tetap tampil; layar belum pasti dan tanpa galat tidak memakai banner ini', () => {
+    const diSumber = reducerSalin(state, { type: 'KEMBALI' });
+    assert.equal(galatDiAtasDialog({ ...diSumber, galat: state.galat }, sp({ error: ditolak })), state.galat);
+    assert.equal(galatDiAtasDialog({ ...state, langkah: 'tidakPasti' }), null);
+    assert.equal(galatDiAtasDialog(KEADAAN_AWAL_SALIN), null);
+  });
+});

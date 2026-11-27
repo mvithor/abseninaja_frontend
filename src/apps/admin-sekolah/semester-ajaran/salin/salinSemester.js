@@ -398,6 +398,16 @@ export function statusPratinjau({ data, status, fetchStatus, error, sumberId } =
   };
 }
 
+/**
+ * Galat yang ditampilkan di atas isi dialog. Layar belum pasti punya peringatannya sendiri. Di langkah pratinjau, penolakan
+ * salin yang pesannya sama dengan galat pratinjau yang SEDANG tampil tidak diulang (yang tersisa punya tombol Coba Lagi).
+ */
+export function galatDiAtasDialog(state, { galat = null, memuat = false } = {}) {
+  if (!state?.galat || state.langkah === 'tidakPasti') return null;
+  if (state.langkah === 'pratinjau' && !memuat && galat?.pesan === state.galat.pesan) return null;
+  return state.galat;
+}
+
 // ---------------------------------------------------------------- kirim
 
 /**

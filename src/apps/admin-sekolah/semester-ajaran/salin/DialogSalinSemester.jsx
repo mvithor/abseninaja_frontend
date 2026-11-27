@@ -38,6 +38,7 @@ import {
   bolehLanjutKePratinjau,
   bolehTutupDialog,
   ditolakPratinjau,
+  galatDiAtasDialog,
   kelompokkanDitandai,
   keadaanAwalSalin,
   klasifikasiGalatSalin,
@@ -116,6 +117,7 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
   const lintasTahun = perluKonfirmasiLintas(sumber, pratinjau);
   const pilihan = pratinjau ? pilihanEfektif(state.pilihan, pratinjau) : null;
   const kirim = siapkanKirimSalin({ state, pratinjau, siap: sp.siap, lintasTahun });
+  const galatAtas = galatDiAtasDialog(state, sp);
 
   const mutasi = useMutation({
     ...OPSI_MUTASI_SALIN,
@@ -205,9 +207,9 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
         </Typography>
       </DialogTitle>
       <DialogContent dividers>
-        {state.galat && state.langkah !== 'tidakPasti' && (
-          <Alert severity={['SEDANG_DIPROSES', 'TIDAK_PASTI'].includes(state.galat.jenis) ? 'warning' : 'error'} sx={{ mb: 2 }}>
-            {state.galat.pesan}
+        {galatAtas && (
+          <Alert severity={['SEDANG_DIPROSES', 'TIDAK_PASTI'].includes(galatAtas.jenis) ? 'warning' : 'error'} sx={{ mb: 2 }}>
+            {galatAtas.pesan}
           </Alert>
         )}
         {pesanLokal && (
