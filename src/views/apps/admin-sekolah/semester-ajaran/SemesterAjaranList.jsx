@@ -1,16 +1,20 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Box } from "@mui/material";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, Box } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
-import Alerts from "src/components/alerts/Alerts";
 import AddButton from "src/components/button-group/AddButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import SemesterAjaranTable from "src/apps/admin-sekolah/semester-ajaran/List/SemesterAjaranTable";
+import DialogSalinSemester from "src/apps/admin-sekolah/semester-ajaran/salin/DialogSalinSemester";
+import { keputusanUrlSalin, targetDialogSalin } from "src/apps/admin-sekolah/semester-ajaran/salin/salinSemester";
+import { PARAM_SALIN } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+
+const SEMESTER_KOSONG = Object.freeze([]);
 
 const fetchSemester = async () => {
   try {
@@ -29,11 +33,44 @@ const SemesterAjaranList = () => {
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // baris target yang dialognya sedang terbuka (potret saat dibuka): muat ulang daftar di latar tidak menutup dialog
+  const [targetSalin, setTargetSalin] = useState(null);
+  const [peringatanSalin, setPeringatanSalin] = useState("");
 
-  const { data: semester = [], isLoading, isError, error: queryError } = useQuery({
+  const { data: semester = SEMESTER_KOSONG, isLoading, isFetching, isError, error: queryError } = useQuery({
     queryKey: ['semester'],
     queryFn: fetchSemester
   });
+
+  // dialog salin dibuka dari aksi baris, atau dari ?salin=<id> (arahan form tambah/ubah semester)
+  const urlSalin = keputusanUrlSalin({
+    idUrl: searchParams.get(PARAM_SALIN),
+    daftar: semester,
+    // semester yang baru ditambahkan belum ada di cache lama: tunggu muat ulang (atau coba lagi bila gagal) lebih dulu
+    memuat: isLoading || isFetching || isError,
+  });
+
+  // ?salin= ditangani SEKALI lalu dibuang dari riwayat (replace): Kembali dari Ubah Semester tidak membuka dialog lagi
+  useEffect(() => {
+    if (urlSalin.aksi !== "buka" && urlSalin.aksi !== "peringatan") return;
+    if (urlSalin.aksi === "buka") setTargetSalin((sekarang) => sekarang ?? urlSalin.target);
+    else setPeringatanSalin(urlSalin.peringatan);
+    setSearchParams((sebelum) => {
+      const berikut = new URLSearchParams(sebelum);
+      berikut.delete(PARAM_SALIN);
+      return berikut;
+    }, { replace: true });
+  }, [urlSalin.aksi, urlSalin.target, urlSalin.peringatan, setSearchParams]);
+
+  const bukaSalin = (id) => {
+    const { target } = targetDialogSalin({ idDialog: id, daftar: semester });
+    if (target) setTargetSalin(target);
+  };
+
+  const tutupSalin = () => {
+    setTargetSalin(null);
+  };
 
   const handleSearchChange = (event) => {
     setSearchQuery(event.target.value);
@@ -44,7 +81,7 @@ const SemesterAjaranList = () => {
     const q = (searchQuery || "").trim().toLowerCase();
     if (!q) return semester;
 
-    return (semester || []).filter((row) => {
+    return semester.filter((row) => {
       const tahun = (row?.TahunAjaran?.tahun_ajaran || "").toLowerCase();
       const sem = (row?.semester || "").toLowerCase();
       return tahun.includes(q) || sem.includes(q);
@@ -96,6 +133,12 @@ const SemesterAjaranList = () => {
           <FilterButton />
         </Box>
 
+        {peringatanSalin && !isError && (
+          <Alert severity="warning" onClose={() => setPeringatanSalin("")} sx={{ mb: 2 }}>
+            {peringatanSalin}
+          </Alert>
+        )}
+
         <SemesterAjaranTable
           semester={filteredSemester}
           page={page}
@@ -103,11 +146,21 @@ const SemesterAjaranList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
+          handleSalin={bukaSalin}
+          adaSemesterLain={semester.length > 1}
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
         />
       </ParentCard>
+      {targetSalin && (
+        <DialogSalinSemester
+          key={targetSalin.id}
+          target={targetSalin}
+          daftarSemester={semester}
+          onTutup={tutupSalin}
+        />
+      )}
     </PageContainer>
   );
 };

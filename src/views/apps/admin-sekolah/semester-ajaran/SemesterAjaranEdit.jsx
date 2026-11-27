@@ -1,37 +1,128 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import PropTypes from "prop-types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
+import { Alert } from "@mui/material";
 import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import AlertOtomatis from "src/components/alerts/AlertOtomatis";
+import TungguPotretFormEdit from "src/components/berkas/TungguPotretFormEdit";
+import usePotretFormEdit from "src/components/berkas/usePotretFormEdit";
+import { kunciSimpanEdit } from "src/components/berkas/potretFormEdit";
 import SemesterAjaranEditForm from "src/apps/admin-sekolah/semester-ajaran/Edit/SemesterAjaranEditForm";
 import DialogKonfirmasiTanpaOffering from "src/apps/admin-sekolah/semester-ajaran/DialogKonfirmasiTanpaOffering";
 import {
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
   buatPermintaanUbahSemester,
   buatPermintaanUbahSemesterUlang,
+  alamatBukaSalin,
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
+  pesanGalatPengguna,
   reducerKonfirmasiSemester,
 } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
+import {
+  KUNCI_TAHUN_AJARAN_DROPDOWN,
+  OPSI_KUERI_TAHUN_EDIT,
+  TAHUN_AJARAN_KOSONG,
+  batasPembaruanTahun,
+  isiAwalDariKueriTahun,
+  opsiTahunAjaranEdit,
+  opsiTahunTampil,
+  statusTungguEditSemester,
+  tahunAjaranSegar,
+} from "src/apps/admin-sekolah/semester-ajaran/Edit/formEditSemester";
+
+const DAFTAR_SEMESTER = "/dashboard/admin-sekolah/semester-ajaran";
 
 const fetchSemesterAjaranById = async (id) => {
-  const response = await axiosInstance.get(`/api/v1/admin-sekolah/semester-ajaran/${id}`);
-  return response.data.data;
+  try {
+    const response = await axiosInstance.get(`/api/v1/admin-sekolah/semester-ajaran/${id}`);
+    return response.data.data;
+  } catch (error) {
+    const bawaan = "Data semester belum dapat dimuat";
+    const msg = pesanGalatPengguna(error, bawaan);
+    throw Object.assign(new Error(msg), msg !== bawaan ? { pesanPengguna: msg } : {});
+  }
 };
 
 const fetchTahunAjaran = async () => {
   const response = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/tahun-ajaran");
-  return response.data.data || [];
+  return response.data.data || TAHUN_AJARAN_KOSONG;
 };
 
+/**
+ * Pembungkus: form hanya dipasang sesudah potret detail yang segar (bukan cache lama) DAN daftar tahun ajaran yang
+ * dimuat SESUDAH layar dipasang (HIGH-2), sehingga isi awalnya sama untuk semua urutan kedatangan (W-1).
+ */
 const SemesterAjaranEdit = () => {
   const { id } = useParams();
+  const queryClient = useQueryClient();
+  // cache tahun ajaran dari layar lain (tambah/ubah sebelumnya) tidak dihitung segar
+  const [batasTahun] = useState(() => batasPembaruanTahun(queryClient.getQueryState(KUNCI_TAHUN_AJARAN_DROPDOWN)));
+  const { potret, status, galat, cobaLagi } = usePotretFormEdit({
+    id,
+    queryKey: ["semester", id],
+    queryFn: () => fetchSemesterAjaranById(id),
+    mutationKey: kunciSimpanEdit("semester", id),
+  });
+  const kueriTahun = useQuery({
+    ...OPSI_KUERI_TAHUN_EDIT,
+    queryKey: KUNCI_TAHUN_AJARAN_DROPDOWN,
+    queryFn: fetchTahunAjaran,
+  });
+  const keadaanTahun = queryClient.getQueryState(KUNCI_TAHUN_AJARAN_DROPDOWN);
+  const tahunSiap = tahunAjaranSegar({
+    status: kueriTahun.status,
+    fetchStatus: kueriTahun.fetchStatus,
+    dataUpdateCount: keadaanTahun?.dataUpdateCount,
+    errorUpdateCount: keadaanTahun?.errorUpdateCount,
+    batas: batasTahun,
+  });
+  // sekali segar tetap segar: muat ulang daftar di latar (mis. fokus jendela) tidak melepas form beserta isiannya
+  const [tahunPernahSegar, setTahunPernahSegar] = useState(false);
+  useEffect(() => {
+    if (tahunSiap) setTahunPernahSegar(true);
+  }, [tahunSiap]);
+  const tahunBolehDipakai = tahunSiap || tahunPernahSegar;
+
+  return (
+    <PageContainer title="Edit Semester" description="Formulir edit data semester ajaran">
+      <ParentCard title="Edit Semester Ajaran">
+        {potret && tahunBolehDipakai ? (
+          <IsiSemesterAjaranEdit
+            key={`${potret.id}-${potret.versi}`}
+            id={id}
+            awal={potret.data}
+            kueriTahun={kueriTahun}
+          />
+        ) : (
+          <TungguPotretFormEdit
+            status={statusTungguEditSemester({
+              adaPotret: Boolean(potret), statusPotret: status, tahunSiap: tahunBolehDipakai, fetchStatusTahun: kueriTahun.fetchStatus,
+            })}
+            galat={galat}
+            onCobaLagi={cobaLagi}
+          />
+        )}
+      </ParentCard>
+    </PageContainer>
+  );
+};
+
+const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const tahunRows = kueriTahun.data ?? TAHUN_AJARAN_KOSONG;
+  const tahunOptions = useMemo(() => opsiTahunAjaranEdit(tahunRows), [tahunRows]);
+
+  // isi awal dihitung sekali saat dipasang (komponen dipasang ulang lewat key bila potret berganti)
+  const [isiAwal] = useState(() => isiAwalDariKueriTahun(awal, kueriTahun));
+  const [semesterData, setSemesterData] = useState(isiAwal.semesterData);
+  const [catatanTahun, setCatatanTahun] = useState(isiAwal.catatanTahun);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -42,84 +133,27 @@ const SemesterAjaranEdit = () => {
     KEADAAN_AWAL_KONFIRMASI_SEMESTER,
   );
 
-  const [semesterData, setSemesterData] = useState({
-    semester: "",
-    tahun_ajaran_id: "",
-    is_aktif: "false",
-    is_locked: "false",
-  });
+  const tahunGagal = kueriTahun.isError;
+  const pesanGalatTahun = pesanGalatPengguna(kueriTahun.error, "Gagal memuat data tahun ajaran");
 
-  const { data, isLoading: isFetching, isError, error: queryError } = useQuery({
-    queryKey: ["semester", id],
-    queryFn: () => fetchSemesterAjaranById(id),
-  });
-
-  const {
-    data: tahunRows = [],
-    isLoading: loadingTahun,
-    isError: tahunError,
-    error: tahunErr,
-  } = useQuery({
-    queryKey: ["tahun-ajaran-dropdown"],
-    queryFn: fetchTahunAjaran,
-  });
-
-  // Galat memuat dropdown tahun ajaran: v5 tidak lagi memanggil onError pada useQuery,
-  // jadi pesannya dimunculkan lewat efek yang mengamati status query.
-  useEffect(() => {
-    if (!tahunError) return undefined;
-    setError(tahunErr?.response?.data?.msg || "Gagal memuat data tahun ajaran");
-    setSuccess("");
-    return undefined;
-  }, [tahunError, tahunErr, setError, setSuccess]);
-
-  // hanya tampilkan tahun ajaran yang terbuka
-  const tahunOptions = useMemo(() => {
-    return (tahunRows || [])
-      .filter((x) => x?.is_locked === false || x?.is_locked === undefined) // fallback kalau endpoint dropdown hanya kirim id+tahun_ajaran
-      .map((x) => ({
-        value: x.id,
-        label: x.tahun_ajaran,
-      }));
-  }, [tahunRows]);
-
-  useEffect(() => {
-    if (!data) return;
-
-    setSemesterData({
-      semester: data.semester || "",
-      tahun_ajaran_id: data.tahun_ajaran_id || data?.TahunAjaran?.id || "",
-      is_aktif: data.is_aktif ? "true" : "false",
-      is_locked: data.is_locked ? "true" : "false",
-    });
-  }, [data]);
-
-  // kalau opsi tahun ajaran berubah dan id terpilih tidak valid, reset (kecuali semester locked)
-  useEffect(() => {
-    if (!semesterData.tahun_ajaran_id) return;
-
-    const isSemesterLocked = semesterData.is_locked === "true";
-    if (isSemesterLocked) return;
-
-    if (!tahunOptions.some((o) => o.value === semesterData.tahun_ajaran_id)) {
-      setSemesterData((prev) => ({ ...prev, tahun_ajaran_id: "" }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tahunOptions]);
+  const opsiTampil = useMemo(
+    () => opsiTahunTampil(tahunOptions, semesterData.tahun_ajaran_id, awal?.TahunAjaran?.tahun_ajaran),
+    [tahunOptions, semesterData.tahun_ajaran_id, awal],
+  );
 
   const mutation = useMutation({
     ...OPSI_MUTASI_SEMESTER,
+    mutationKey: kunciSimpanEdit("semester", id),
     mutationFn: async (permintaan) => {
       const response = await axiosInstance.put(permintaan.url, permintaan.data);
       return response.data;
     },
     onSuccess: (response) => {
       dispatchKonfirmasi({ type: "SELESAI" });
-      setSuccess(response.msg);
+      setSuccess(response?.msg || "Semester berhasil diperbarui");
       setError("");
       setLocalError("");
       queryClient.invalidateQueries({ queryKey: ["semester"] });
-      setTimeout(() => navigate("/dashboard/admin-sekolah/semester-ajaran"), 3000);
     },
     onError: (err, variables) => {
       const info = klasifikasiGalatSemester(err, {
@@ -142,6 +176,13 @@ const SemesterAjaranEdit = () => {
     },
   });
 
+  // pindah ke daftar sesudah berhasil; timer dibersihkan bila layar ditinggalkan lebih dulu
+  useEffect(() => {
+    if (!mutation.isSuccess) return undefined;
+    const t = setTimeout(() => navigate(DAFTAR_SEMESTER), 3000);
+    return () => clearTimeout(t);
+  }, [mutation.isSuccess, navigate]);
+
   const terkunci = () =>
     kirimSemesterTerkunci({
       sedangMengirim: mutation.isPending,
@@ -158,6 +199,7 @@ const SemesterAjaranEdit = () => {
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
+    if (name === "tahun_ajaran_id") setCatatanTahun("");
     setSemesterData((prevState) => ({
       ...prevState,
       [name]: value,
@@ -204,44 +246,68 @@ const SemesterAjaranEdit = () => {
     navigate(-1);
   };
 
-  const pesanGalat = error || (isError ? queryError?.message : "");
-
   return (
-    <PageContainer title="Edit Semester" description="Formulir edit data semester ajaran">
-      <ParentCard title="Edit Semester Ajaran">
-        {pesanGalat && (
-          <AlertOtomatis
-            severity="error"
-            durasi={0}
-            tombolTutup={Boolean(error)}
-            onTutup={() => setError("")}
-            sx={{ mb: 2 }}
-          >
-            {pesanGalat}
-          </AlertOtomatis>
-        )}
-        <Alerts success={success} />
-        <SemesterAjaranEditForm
-          semesterData={semesterData}
-          tahunOptions={tahunOptions}
-          loadingTahun={loadingTahun}
-          localError={localError}
-          handleChange={handleChange}
-          handleSubmit={handleSubmit}
-          handleCancel={handleCancel}
-          isLoading={isFetching}
-          isSubmitting={tampilTerkunci}
-        />
-      </ParentCard>
+    <>
+      {error && (
+        <AlertOtomatis
+          severity="error"
+          durasi={0}
+          tombolTutup
+          onTutup={() => setError("")}
+          sx={{ mb: 2 }}
+        >
+          {error}
+        </AlertOtomatis>
+      )}
+      {tahunGagal && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {pesanGalatTahun}
+        </Alert>
+      )}
+      {catatanTahun && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {catatanTahun}
+        </Alert>
+      )}
+      <Alerts success={success} />
+      <SemesterAjaranEditForm
+        semesterData={semesterData}
+        tahunOptions={opsiTampil}
+        loadingTahun={kueriTahun.isFetching && !kueriTahun.data}
+        localError={localError}
+        handleChange={handleChange}
+        handleSubmit={handleSubmit}
+        handleCancel={handleCancel}
+        isLoading={false}
+        isSubmitting={tampilTerkunci}
+      />
       <DialogKonfirmasiTanpaOffering
         open={konfirmasi.terbuka}
         pesan={konfirmasi.pesan}
         memproses={mutation.isPending}
         onBatal={() => dispatchKonfirmasi({ type: "TUTUP" })}
         onKonfirmasi={handleKonfirmasiTanpaOffering}
+        aksiSalin={{
+          label: "Buka Alat Salin",
+          keterangan:
+            "Disarankan: salin mata pelajaran dan jadwal dari semester lain lebih dulu, tinjau hasilnya, lalu aktifkan semester ini. Perubahan lain di formulir ini belum disimpan.",
+          onClick: () => navigate(alamatBukaSalin(id)),
+        }}
       />
-    </PageContainer>
+    </>
   );
+};
+
+IsiSemesterAjaranEdit.propTypes = {
+  id: PropTypes.string.isRequired,
+  awal: PropTypes.object.isRequired,
+  kueriTahun: PropTypes.shape({
+    data: PropTypes.array,
+    status: PropTypes.string,
+    isError: PropTypes.bool,
+    isFetching: PropTypes.bool,
+    error: PropTypes.object,
+  }).isRequired,
 };
 
 export default SemesterAjaranEdit;
