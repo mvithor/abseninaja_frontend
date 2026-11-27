@@ -157,3 +157,12 @@ export async function bacaGalatKartuPelajar(error, konteks = 'siswa') {
     dibatalkan: false,
   };
 }
+
+/** Teks satu baris tabel kartu pelajar; relasi yang `null` dari server (mis. `Kelas`) tampil sebagai "-". */
+export function teksBarisKartu(baris) {
+  return {
+    nama: baris?.User?.name || '-',
+    kelas: baris?.Kelas?.nama_kelas || '-',
+    nisn: baris?.nis || '-',
+  };
+}

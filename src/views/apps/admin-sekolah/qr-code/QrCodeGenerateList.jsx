@@ -22,6 +22,7 @@ import {
   bacaGalatKartuPelajar,
   buatPermintaanUnduhKartuMurid,
   namaBerkasZipKelas,
+  teksBarisKartu,
 } from 'src/apps/admin-sekolah/qr-code/kartuPelajar';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
@@ -255,7 +256,7 @@ const QrCodeGenerateList = () => {
                 </MenuItem>
                 {siswa.map((s) => (
                 <MenuItem key={`siswa-${s.id}`} value={s.id}>
-                    {s.User.name}
+                    {teksBarisKartu(s).nama}
                 </MenuItem>
                 ))}
             </CustomSelect>
