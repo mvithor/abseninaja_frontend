@@ -17,7 +17,9 @@ function hapusSourceMap() {
     // Berjalan sesudah semua `writeBundle`, jadi sesudah unggahan selesai.
     async closeBundle() {
       const berkas = await readdir(keluaran, { recursive: true }).catch(() => []);
-      await Promise.all(berkas.filter((nama) => nama.endsWith('.map')).map((nama) => unlink(join(keluaran, nama))));
+      await Promise.all(berkas.filter((nama) => nama.endsWith('.map')).map((nama) => unlink(join(keluaran, nama))
+        // Sudah dihapus pihak lain: tujuannya tercapai. Galat lain tetap menggagalkan build.
+        .catch((galat) => { if (galat.code !== 'ENOENT') throw galat; })));
     },
   };
 }
@@ -34,6 +36,7 @@ export function susunUnggahSumber({ env, rilis, pluginSentry, peringatkan = cons
   }
 
   env.SENTRY_CLI_NO_TELEMETRY = '1';
+  let sudahDiperingatkan = false;
   return {
     sourcemap: 'hidden',
     plugins: [
@@ -43,7 +46,10 @@ export function susunUnggahSumber({ env, rilis, pluginSentry, peringatkan = cons
         authToken: konfigurasi.token,
         telemetry: false,
         release: { name: rilis, inject: false, setCommits: false },
+        // Jaringan putus membuat beberapa langkah plugin gagal berurutan; cukup satu peringatan per build.
         errorHandler: (galat) => {
+          if (sudahDiperingatkan) return;
+          sudahDiperingatkan = true;
           const sebab = String(galat?.message ?? galat).split(konfigurasi.token).join('[token]');
           peringatkan(`[sentry] PERINGATAN: unggah source map gagal, build dilanjutkan tanpa source map di Sentry. Sebab: ${sebab}`);
         },

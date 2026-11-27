@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { susunUnggahSumber } from './pluginSumber.js';
@@ -54,6 +55,24 @@ describe('susunUnggahSumber', () => {
     assert.doesNotThrow(() => catatan.opsi[0].errorHandler(new Error('401 token-karangan ditolak')));
     assert.match(catatan.peringatan[0], /source map/i);
     assert.doesNotMatch(catatan.peringatan[0], /token-karangan/);
+  });
+
+  it('beberapa kegagalan beruntun dalam satu build hanya memberi satu peringatan', () => {
+    const { catatan } = susun({ ...LENGKAP });
+    catatan.opsi[0].errorHandler(new Error('Failed to create release'));
+    catatan.opsi[0].errorHandler(new Error('Failed to get chunk upload options'));
+    assert.equal(catatan.peringatan.length, 1);
+  });
+
+  it('berkas .map yang sudah hilang saat akan dihapus tidak menggagalkan build', async () => {
+    const { hasil } = susun({ ...LENGKAP });
+    const pembersih = hasil.plugins.at(-1);
+    const keluar = mkdtempSync(join(tmpdir(), 'dist-uji-'));
+    writeFileSync(join(keluar, 'a.js.map'), 'x');
+    pembersih.configResolved({ root: keluar, build: { outDir: '.' } });
+    // Dua pembersih berjalan bersamaan: keduanya melihat berkas yang sama, satu kalah cepat.
+    await assert.doesNotReject(Promise.all([pembersih.closeBundle(), pembersih.closeBundle()]));
+    assert.deepEqual(await readdir(keluar), []);
   });
 
   it('semua berkas .map di folder keluaran dihapus walau unggah tidak berjalan', async () => {
