@@ -25,7 +25,7 @@ export const OPSI_MUTASI_TAMBAH_SISWA = Object.freeze({ ...OPSI_MUTASI_TANPA_JED
 export const PESAN_TAMBAH_SISWA_TIDAK_PASTI = (
   'Hasil penambahan murid belum dapat dipastikan karena koneksi terputus atau server tidak menjawab dengan pasti. '
   + 'Muat ulang data dan periksa apakah murid sudah tercatat sebelum mencoba lagi. '
-  + 'Kirim ulang tidak membuat akun ganda: server menolak nama, email, atau NIS yang sudah terdaftar.'
+  + 'Kirim ulang tidak membuat akun ganda: server menolak nama, email, atau NISN yang sudah terdaftar.'
 );
 
 export const KUNCI_TAMBAH_MURID = 'murid:tambah';
@@ -36,14 +36,45 @@ export const KUNCI_TAMBAH_MURID = 'murid:tambah';
  */
 export const AWALAN_KUERI_PERIKSA_MURID = Object.freeze(['siswa-paged', 'periksa']);
 
+/**
+ * Selalu mengembalikan kueri yang dapat dijalankan: muat ulang hanya membuka kunci bila ada kueri aktif, jadi
+ * tanpa nama pun daftar murid yang paling baru dibuat tetap dimuat (kunci tidak pernah buntu, R-H2).
+ */
 export function kueriPeriksaMuridTersimpan(nama) {
   const q = typeof nama === 'string' ? nama.trim().slice(0, 100) : '';
-  if (!q) return null;
-  const qs = new URLSearchParams({ page: '1', limit: '10', q });
+  const qs = new URLSearchParams({ page: '1', limit: '10' });
+  if (q) {
+    qs.set('q', q);
+  } else {
+    qs.set('sort_by', 'created_at');
+    qs.set('sort_order', 'desc');
+  }
   return {
     queryKey: [...AWALAN_KUERI_PERIKSA_MURID, { q }],
     url: `/api/v1/admin-sekolah/siswa?${qs.toString()}`,
   };
+}
+
+export const PESAN_NAMA_MURID_KOSONG = 'Nama murid wajib diisi dan tidak boleh hanya berisi spasi.';
+
+/** Pesan galat sebelum kirim, atau `null` bila nama terisi (atribut `required` meloloskan spasi saja). */
+export function validasiNamaMurid(nama) {
+  return teksTerisi(nama) ? null : PESAN_NAMA_MURID_KOSONG;
+}
+
+/** Kalimat hasil pemeriksaan daftar sesudah tambah murid yang hasilnya belum pasti. */
+export function teksHasilPeriksaMurid(nama, data) {
+  const dicari = teksTerisi(nama);
+  const daftar = Array.isArray(data) ? data : [];
+  if (daftar.length === 0) {
+    return dicari
+      ? `Belum ada murid bernama "${dicari}" pada data yang terakhir dimuat.`
+      : 'Belum ada murid pada data yang terakhir dimuat.';
+  }
+  const rincian = daftar
+    .map((m) => `${m.nama}${m.kelas ? ` (${m.kelas})` : ''}${m.nis ? `, NISN ${m.nis}` : ''}`)
+    .join('; ');
+  return `${dicari ? 'Murid dengan nama serupa' : 'Murid yang paling baru ditambahkan'} pada data terakhir: ${rincian}.`;
 }
 
 export function bacaDaftarPeriksaMurid(respons) {

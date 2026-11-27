@@ -16,6 +16,7 @@ import {
   bangunPayloadUbahWali,
   kunciUbahWali,
   normalisasiPotretWali,
+  validasiNamaWali,
 } from 'src/apps/admin-sekolah/data-wali-siswa/waliSiswaHelper';
 import axiosInstance from 'src/utils/axiosInstance';
 import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -94,6 +95,12 @@ const IsiFormEditWali = ({ id, potretData }) => {
   const handleSubmit = (event) => {
     event.preventDefault();
     if (kunciKirimRef.current || mutation.isPending || sudahBerhasil || kunciUbah.terkunci) return;
+    const galatNama = validasiNamaWali(waliData.name);
+    if (galatNama) {
+      setGalatSimpan({ pesan: galatNama, hasilTidakPasti: false });
+      setPesanSukses('');
+      return;
+    }
     kunciKirimRef.current = true;
     setGalatSimpan(null);
     setPesanSukses('');

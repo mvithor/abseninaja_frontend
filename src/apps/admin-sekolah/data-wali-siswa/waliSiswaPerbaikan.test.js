@@ -57,7 +57,7 @@ test('kueri pemeriksa memakai awalan daftar dan nama yang dikirim', () => {
   const wali = kueriPeriksaWaliTersimpan('  Ibu Ani ');
   assert.deepEqual(wali.queryKey, [...AWALAN_KUERI_PERIKSA_WALI, { q: 'Ibu Ani' }]);
   assert.equal(wali.url, '/api/v1/admin-sekolah/wali-siswa?page=1&limit=10&q=Ibu+Ani');
-  assert.equal(kueriPeriksaWaliTersimpan('  '), null);
+  assert.equal(kueriPeriksaWaliTersimpan('  ').url, '/api/v1/admin-sekolah/wali-siswa?page=1&limit=10');
   assert.deepEqual(bacaDaftarPeriksaWali({ data: [{ id: 'x', nama_wali: 'Ani', nama_siswa: 'Budi' }] }), [
     { id: 'x', namaWali: 'Ani', namaMurid: 'Budi' },
   ]);

@@ -45,13 +45,34 @@ export function kunciUbahWali(id) {
 export const AWALAN_KUERI_PERIKSA_WALI = Object.freeze(['waliSiswa-filter', 'periksa']);
 
 export function kueriPeriksaWaliTersimpan(nama) {
+  // Selalu dapat dijalankan (R-H2): tanpa nama dimuat halaman pertama daftar wali, supaya kunci tidak buntu.
   const q = typeof nama === 'string' ? nama.trim().slice(0, 100) : '';
-  if (!q) return null;
-  const qs = new URLSearchParams({ page: '1', limit: '10', q });
+  const qs = new URLSearchParams({ page: '1', limit: '10' });
+  if (q) qs.set('q', q);
   return {
     queryKey: [...AWALAN_KUERI_PERIKSA_WALI, { q }],
     url: `/api/v1/admin-sekolah/wali-siswa?${qs.toString()}`,
   };
+}
+
+export const PESAN_NAMA_WALI_KOSONG = 'Nama wali murid wajib diisi dan tidak boleh hanya berisi spasi.';
+
+/** Pesan galat sebelum kirim, atau `null` bila nama terisi. */
+export function validasiNamaWali(nama) {
+  return teksTerisi(nama) ? null : PESAN_NAMA_WALI_KOSONG;
+}
+
+/** Kalimat hasil pemeriksaan daftar sesudah tambah wali yang hasilnya belum pasti. */
+export function teksHasilPeriksaWali(nama, data) {
+  const dicari = teksTerisi(nama);
+  const daftar = Array.isArray(data) ? data : [];
+  if (daftar.length === 0) {
+    return dicari
+      ? `Belum ada wali bernama "${dicari}" pada data yang terakhir dimuat.`
+      : 'Belum ada wali pada data yang terakhir dimuat.';
+  }
+  const rincian = daftar.map((w) => `${w.namaWali} (murid: ${w.namaMurid})`).join('; ');
+  return `${dicari ? 'Wali atau murid dengan nama serupa' : 'Sebagian daftar wali'} pada data terakhir: ${rincian}.`;
 }
 
 /** Baris pemeriksa: nama wali dan murid tertaut saja (daftar wali tidak memuat email). */

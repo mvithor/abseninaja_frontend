@@ -33,6 +33,8 @@ import {
   bacaGalatTambahSiswa,
   bangunPayloadTambahSiswa,
   kueriPeriksaMuridTersimpan,
+  teksHasilPeriksaMurid,
+  validasiNamaMurid,
 } from './tambahSiswaHelper';
 
 const DAFTAR_KOSONG = [];
@@ -42,21 +44,18 @@ const KUNCI_PERIKSA_MURID = Object.freeze([AWALAN_KUERI_PERIKSA_MURID]);
 const PeriksaMuridTersimpan = ({ nama }) => {
   const kueri = kueriPeriksaMuridTersimpan(nama);
   const { data, status } = useQuery({
-    queryKey: kueri?.queryKey ?? [...AWALAN_KUERI_PERIKSA_MURID, { q: '' }],
+    queryKey: kueri.queryKey,
     queryFn: async () => {
       const res = await axiosInstance.get(kueri.url);
       return bacaDaftarPeriksaMurid(res.data);
     },
-    enabled: Boolean(kueri),
     refetchOnWindowFocus: false,
     retry: false,
   });
-  if (!kueri || status !== 'success') return null;
+  if (status !== 'success') return null;
   return (
     <Typography variant="body2" component="div">
-      {data.length === 0
-        ? `Belum ada murid bernama "${nama.trim()}" pada data yang terakhir dimuat.`
-        : `Murid dengan nama serupa pada data terakhir: ${data.map((m) => `${m.nama}${m.kelas ? ` (${m.kelas})` : ''}${m.nis ? `, NISN ${m.nis}` : ''}`).join('; ')}.`}
+      {teksHasilPeriksaMurid(nama, data)}
     </Typography>
   );
 };
@@ -142,6 +141,11 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
   const handleSubmit = (event) => {
     event.preventDefault();
     if (kunciKirimRef.current || mutation.isPending || sudahBerhasil || kunciTambah.terkunci) return;
+    const galatNama = validasiNamaMurid(formState.name);
+    if (galatNama) {
+      setGalatSimpan({ pesan: galatNama, hasilTidakPasti: false });
+      return;
+    }
     kunciKirimRef.current = true;
     setGalatSimpan(null);
     setError?.('');

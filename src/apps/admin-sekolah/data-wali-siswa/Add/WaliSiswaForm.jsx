@@ -47,6 +47,8 @@ import {
   bacaGalatSimpanWali,
   kueriPeriksaWaliTersimpan,
   langkahPemulihanTambahWali,
+  teksHasilPeriksaWali,
+  validasiNamaWali,
 } from '../waliSiswaHelper';
 import { bacaHasilTambahWali } from '../../whatsApp/statusWhatsapp';
 import useStatusWhatsapp from '../../whatsApp/useStatusWhatsapp';
@@ -58,21 +60,18 @@ const KUNCI_PERIKSA_WALI = Object.freeze([AWALAN_KUERI_PERIKSA_WALI]);
 const PeriksaWaliTersimpan = ({ nama }) => {
   const kueri = kueriPeriksaWaliTersimpan(nama);
   const { data, status } = useQuery({
-    queryKey: kueri?.queryKey ?? [...AWALAN_KUERI_PERIKSA_WALI, { q: '' }],
+    queryKey: kueri.queryKey,
     queryFn: async () => {
       const res = await axiosInstance.get(kueri.url);
       return bacaDaftarPeriksaWali(res.data);
     },
-    enabled: Boolean(kueri),
     refetchOnWindowFocus: false,
     retry: false,
   });
-  if (!kueri || status !== 'success') return null;
+  if (status !== 'success') return null;
   return (
     <Typography variant="body2" component="div" sx={{ mb: 1 }}>
-      {data.length === 0
-        ? `Belum ada wali bernama "${nama.trim()}" pada data yang terakhir dimuat.`
-        : `Wali atau murid dengan nama serupa pada data terakhir: ${data.map((w) => `${w.namaWali} (murid: ${w.namaMurid})`).join('; ')}.`}
+      {teksHasilPeriksaWali(nama, data)}
     </Typography>
   );
 };
@@ -210,6 +209,11 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   const handleSubmit = (event) => {
     event.preventDefault();
     if (kunciKirimRef.current || mutation.isPending || sudahBerhasil || kunciTambah.terkunci) return;
+    const galatNama = validasiNamaWali(formState.name);
+    if (galatNama) {
+      setGalatSimpan({ pesan: galatNama, hasilTidakPasti: false });
+      return;
+    }
     kunciKirimRef.current = true;
     setGalatSimpan(null);
     setError?.('');
@@ -217,7 +221,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
 
     const hubunganMapped = formState.hubungan === 'Wali Lainnya' ? 'wali_lainnya' : formState.hubungan;
     const payload = {
-      name: formState.name,
+      name: formState.name.trim(),
       email: formState.email,
       password: formState.password,
       hubungan: hubunganMapped,
