@@ -22,19 +22,35 @@ describe('DialogSalinSemester memakai keputusan murni', () => {
     assert.ok(kode.includes('disableEscapeKeyDown={menyalin}'));
     assert.ok(kode.includes('onClose={tutup}'));
   });
-  it('pratinjau: hanya jawaban sumber terkini, tanpa muat ulang saat fokus, wajib pratinjau baru sesudah ditolak', () => {
-    assert.ok(kode.includes('pratinjauSesuai(kueri.data, state.sumberId) ? kueri.data : null'));
+  it('pratinjau: kunci per sesi, status dari keputusan murni statusPratinjau', () => {
     assert.ok(kode.includes('...OPSI_KUERI_PRATINJAU,'));
+    assert.ok(kode.includes('queryKey: kunciKueriPratinjau(target.id, state.sumberId, state.sesiPratinjau),'));
     assert.ok(kode.includes("enabled: state.langkah === 'pratinjau' && Boolean(state.sumberId),"));
-    assert.ok(kode.includes('perluPratinjauUlang(state, versiPratinjau)'));
+    assert.ok(kode.includes(
+      'data: kueri.data, status: kueri.status, fetchStatus: kueri.fetchStatus, error: kueri.error, sumberId: state.sumberId,',
+    ));
+    assert.ok(kode.includes('const { pratinjau } = sp;'));
     assert.ok(kode.includes('klasifikasiGalatSalin(err)'));
-    assert.ok(kode.includes('klasifikasiGalatPratinjau(kueri.error)'));
+    // tidak ada jalur lain yang membaca data kueri atau menilai kesiapan sendiri
+    assert.equal(kode.match(/kueri\.data/g).length, 1);
+    assert.ok(!/kueri\.(isFetching|isError|dataUpdatedAt)/.test(kode));
   });
-  it('badan dibangun oleh bangunBadanSalin sesudah periksaSebelumSalin', () => {
-    const iPeriksa = kode.indexOf('periksaSebelumSalin({');
-    const iBadan = kode.indexOf('bangunBadanSalin({');
-    const iKirim = kode.indexOf('mutasi.mutate({ targetId: target.id, badan });');
-    assert.ok(iPeriksa > 0 && iPeriksa < iBadan && iBadan < iKirim);
+  it('tombol Salin dan badan POST dari satu keputusan siapkanKirimSalin (state utuh, kesiapan dari statusPratinjau)', () => {
+    assert.ok(kode.includes('const kirim = siapkanKirimSalin({ state, pratinjau, siap: sp.siap, lintasTahun });'));
+    assert.ok(kode.includes('const lintasTahun = perluKonfirmasiLintas(sumber, pratinjau);'));
+    assert.ok(kode.includes('disabled={menyalin || kirim.masalah !== null}'));
+    assert.ok(kode.includes('mutasi.mutate({ targetId: target.id, badan: kirim.badan });'));
+    const iMasalah = kode.indexOf('if (kirim.masalah) {');
+    const iKirim = kode.indexOf('mutasi.mutate({');
+    assert.ok(iMasalah > 0 && iMasalah < iKirim);
+    assert.ok(!kode.includes('bangunBadanSalin('), 'badan hanya dibangun di siapkanKirimSalin');
+  });
+  it('penyalinan berjalan terdeteksi saat dialog dibuka lagi', () => {
+    assert.ok(kode.includes('mutationKey: kunciMutasi,'));
+    assert.ok(kode.includes('useReducer(reducerSalin, queryClient.isMutating({ mutationKey: kunciMutasi }) > 0, keadaanAwalSalin)'));
+    assert.ok(kode.includes('const jumlahSalinBerjalan = useIsMutating({ mutationKey: kunciMutasi });'));
+    assert.ok(kode.includes('if (!berjalanLain || jumlahSalinBerjalan > 0) return;'));
+    assert.ok(kode.includes('ringkasMutasiTerakhir(queryClient.getMutationCache().findAll({ mutationKey: kunciMutasiSalin(target.id) }))'));
   });
 });
 

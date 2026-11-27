@@ -13,8 +13,14 @@
 
 export const DASAR_SEMESTER = '/api/v1/admin-sekolah/semester-ajaran';
 
+const objek = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const bilangan = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const idTeks = (v) => (v == null ? '' : String(v).trim().toLowerCase());
+const urutNaik = (a, b) => a - b;
+
+/** `sumber` dikirim huruf kecil: backend menolak UUID huruf besar pada `?sumber=` (400), sama dengan `bangunBadanSalin`. */
 export const alamatPratinjauSalin = (targetId, sumberId) => (
-  `${DASAR_SEMESTER}/${encodeURIComponent(targetId)}/salin/pratinjau?sumber=${encodeURIComponent(sumberId)}`
+  `${DASAR_SEMESTER}/${encodeURIComponent(targetId)}/salin/pratinjau?sumber=${encodeURIComponent(idTeks(sumberId))}`
 );
 export const alamatSalin = (targetId) => `${DASAR_SEMESTER}/${encodeURIComponent(targetId)}/salin`;
 
@@ -29,8 +35,12 @@ export const BATAS_WAKTU_SALIN_MS = 180000;
 /** Mutasi salin: langsung dicoba walau luring (tidak dijeda lalu terkirim sendiri), tanpa percobaan ulang otomatis. */
 export const OPSI_MUTASI_SALIN = Object.freeze({ networkMode: 'always', retry: 0 });
 
-/** Kueri pratinjau: tidak diulang otomatis dan tidak dimuat ulang saat fokus jendela (tidak menimpa layar). */
+/**
+ * Kueri pratinjau: tidak diulang otomatis dan tidak dimuat ulang saat fokus jendela (tidak menimpa layar). `networkMode: 'always'`:
+ * saat luring permintaan langsung gagal sebagai galat jaringan (pesan + Coba Lagi), bukan terjeda diam-diam dengan putaran tanpa akhir.
+ */
 export const OPSI_KUERI_PRATINJAU = Object.freeze({
+  networkMode: 'always',
   staleTime: 0,
   gcTime: 0,
   retry: false,
@@ -38,7 +48,16 @@ export const OPSI_KUERI_PRATINJAU = Object.freeze({
   refetchOnReconnect: false,
 });
 
-export const kunciKueriPratinjau = (targetId, sumberId) => ['salin-semester', 'pratinjau', String(targetId), String(sumberId)];
+/**
+ * Kunci kueri pratinjau. `sesi` naik setiap kali pratinjau WAJIB dimuat ulang (Lihat Pratinjau, salin ditolak, periksa hasil belum
+ * pasti), sehingga data pratinjau lama di cache tidak pernah terbaca untuk sesi baru: yang tampil selalu jawaban permintaan sesi itu.
+ */
+export const kunciKueriPratinjau = (targetId, sumberId, sesi = 0) => [
+  'salin-semester', 'pratinjau', idTeks(targetId), idTeks(sumberId), Number.isInteger(sesi) ? sesi : 0,
+];
+
+/** Kunci mutasi salin per target: dipakai untuk mendeteksi penyalinan yang masih berjalan saat dialog dibuka lagi. */
+export const kunciMutasiSalin = (targetId) => ['salin-semester', 'salin', idTeks(targetId)];
 
 export const KODE_SALIN = Object.freeze({
   SEMESTER_TIDAK_DITEMUKAN: 'SEMESTER_TIDAK_DITEMUKAN',
@@ -64,10 +83,16 @@ export const PESAN_GALAT_SALIN = Object.freeze({
   SALIN_DATA_BERUBAH: 'Data berubah selama penyalinan, sehingga tidak ada yang disimpan. Pratinjau dimuat ulang; periksa lalu salin lagi.',
 });
 
-export const PESAN_BELUM_TERSEDIA = 'Alat salin semester belum tersedia di server. Fitur ini dapat dipakai sesudah server diperbarui.';
+export const PESAN_BELUM_TERSEDIA = 'Alat salin semester belum tersedia di sistem sekolah ini. Fitur ini dapat dipakai sesudah sistem diperbarui.';
 export const PESAN_HASIL_TIDAK_PASTI = (
-  'Hasil penyalinan belum dapat dipastikan karena koneksi terputus atau server tidak menjawab tepat waktu. '
-  + 'Server mungkin sudah menyimpan salinannya. Periksa lewat pratinjau ulang sebelum menyalin lagi: kelas yang sudah tersalin tampil berstatus "Sudah ada".'
+  'Hasil penyalinan belum dapat dipastikan karena koneksi terputus atau sistem tidak menjawab tepat waktu. '
+  + 'Salinannya mungkin sudah tersimpan. Periksa lewat pratinjau ulang sebelum menyalin lagi: kelas yang sudah tersalin tampil berstatus "Sudah ada".'
+);
+export const PESAN_SALIN_BERJALAN = (
+  'Penyalinan ke semester ini yang dimulai sebelumnya masih berjalan. Tunggu sampai selesai; hasilnya tampil di sini.'
+);
+export const PESAN_SALIN_LAIN_TANPA_HASIL = (
+  'Penyalinan sebelumnya sudah selesai, tetapi hasilnya tidak tersedia di layar ini. Periksa lewat pratinjau sebelum menyalin lagi.'
 );
 export const PESAN_PRATINJAU_JARINGAN = 'Pratinjau belum dapat dimuat karena koneksi bermasalah. Periksa koneksi lalu coba lagi.';
 export const PESAN_GALAT_BAWAAN = 'Terjadi kesalahan pada alat salin semester. Coba lagi.';
@@ -111,11 +136,6 @@ export const PERINGATAN_TANPA_JADWAL = (
   + 'Jadwal harus ditambahkan manual.'
 );
 export const TEKS_KONFIRMASI_LINTAS = 'Kenaikan kelas dan penempatan murid tahun ajaran ini sudah selesai';
-
-const objek = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const bilangan = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-const idTeks = (v) => (v == null ? '' : String(v).trim().toLowerCase());
-const urutNaik = (a, b) => a - b;
 
 // ---------------------------------------------------------------- sumber dan target
 
@@ -223,35 +243,132 @@ export function ubahKosong(pilihan, offeringId, dipilih) {
 
 export const ubahSertakanJadwal = (pilihan, nilai) => ({ ...pilihan, sertakanJadwal: nilai === true });
 
-/** Ringkasan angka pratinjau (semuanya PERKIRAAN) untuk kelas terpilih. */
+/**
+ * Angka perkiraan SATU kelas sesuai pilihan yang akan dikirim. Pratinjau backend dihitung untuk semua kelas, `sertakan_jadwal`
+ * true, dan TANPA offering kosong yang dicentang (layanan-pratinjau d756b29), jadi angkanya disesuaikan di sini hanya sejauh
+ * aturan backend (rencana.js, aturan.js) memastikannya:
+ *  - offering kosong (kelompok C) yang dicentang: tiap id menambah tepat 1 mapel dibuat, tanpa pengampu dan tanpa jadwal;
+ *    status kelas SUDAH_ADA menjadi SEBAGIAN (`tentukanStatusKelas`), status lain tidak berubah;
+ *  - salin jadwal dimatikan: jadwal dibuat dan ditolak 0 (tidak ada jadwal yang dicoba). Mapel dibuat dan pengampu tidak berubah.
+ *    Mapel dilengkapi (adopsi) hanya tersisa bila mendapat pengampu baru, dan pratinjau tidak merinci per offering, sehingga
+ *    angkanya batas atas (`diadopsiBatasAtas`) dan statusnya tidak pasti (`statusPasti: false`).
+ */
+export function ringkasKelasPratinjau(kelas, pilihan) {
+  const k = objek(kelas) ? kelas : {};
+  const sertakanJadwal = pilihan?.sertakanJadwal !== false;
+  const dicentang = new Set((pilihan?.kosongIds || []).map(String));
+  const kosongDipilih = (Array.isArray(k.offering_kosong) ? k.offering_kosong : [])
+    .filter((o) => o?.id != null && dicentang.has(String(o.id))).length;
+  const diadopsi = bilangan(k.offering_akan_diadopsi);
+  const statusKode = k.status === 'SUDAH_ADA' && kosongDipilih > 0 ? 'SEBAGIAN' : k.status ?? null;
+  return {
+    offeringDibuat: bilangan(k.offering_akan_dibuat) + kosongDipilih,
+    kosongDipilih,
+    offeringDiadopsi: diadopsi,
+    diadopsiBatasAtas: !sertakanJadwal && diadopsi > 0,
+    pengampuDibuat: bilangan(k.pengampu_akan_dibuat),
+    jadwalDisalin: sertakanJadwal,
+    jadwalDibuat: sertakanJadwal ? bilangan(k.jadwal_akan_dibuat) : 0,
+    jadwalDitolak: sertakanJadwal ? bilangan(k.jadwal_akan_ditolak) : 0,
+    statusKode,
+    statusPasti: !(!sertakanJadwal && diadopsi > 0),
+  };
+}
+
+/** Ringkasan angka pratinjau (semuanya PERKIRAAN) untuk kelas terpilih, sesuai pilihan yang akan dikirim. */
 export function ringkasPratinjau(pratinjau, pilihan) {
   const terpilih = new Set(pilihan?.kelasIds || []);
+  const sertakanJadwal = pilihan?.sertakanJadwal !== false;
   const total = {
-    kelas: 0, murid: 0, offering: 0, jadwalSumber: 0, offeringDibuat: 0, offeringDiadopsi: 0, pengampuDibuat: 0, jadwalDibuat: 0, jadwalDitolak: 0,
+    kelas: 0,
+    murid: 0,
+    offering: 0,
+    jadwalSumber: 0,
+    offeringDibuat: 0,
+    kosongDipilih: 0,
+    offeringDiadopsi: 0,
+    pengampuDibuat: 0,
+    jadwalDibuat: 0,
+    jadwalDitolak: 0,
   };
   for (const k of daftarKelas(pratinjau)) {
     if (!terpilih.has(Number(k.id))) continue;
     const o = objek(k.offering) ? k.offering : {};
+    const r = ringkasKelasPratinjau(k, pilihan);
     total.kelas += 1;
     total.murid += bilangan(k.murid_aktif);
     total.offering += bilangan(o.A) + bilangan(o.B) + bilangan(o.C) + bilangan(o.D_berisi) + bilangan(o.D_kosong);
     total.jadwalSumber += bilangan(k.jadwal_sumber);
-    total.offeringDibuat += bilangan(k.offering_akan_dibuat);
-    total.offeringDiadopsi += bilangan(k.offering_akan_diadopsi);
-    total.pengampuDibuat += bilangan(k.pengampu_akan_dibuat);
-    total.jadwalDibuat += bilangan(k.jadwal_akan_dibuat);
-    total.jadwalDitolak += bilangan(k.jadwal_akan_ditolak);
+    total.offeringDibuat += r.offeringDibuat;
+    total.kosongDipilih += r.kosongDipilih;
+    total.offeringDiadopsi += r.offeringDiadopsi;
+    total.pengampuDibuat += r.pengampuDibuat;
+    total.jadwalDibuat += r.jadwalDibuat;
+    total.jadwalDitolak += r.jadwalDitolak;
   }
   const nonKbm = objek(pratinjau?.non_kbm) ? pratinjau.non_kbm : {};
   return {
     perkiraan: pratinjau?.perkiraan !== false,
+    jadwalDisalin: sertakanJadwal,
+    diadopsiBatasAtas: !sertakanJadwal && total.offeringDiadopsi > 0,
     ...total,
+    // non-KBM disalin sekali tanpa bergantung pada kelas, dan hanya bila jadwal disalin
     nonKbm: {
       diSumber: bilangan(nonKbm.di_sumber),
-      akanDibuat: bilangan(nonKbm.akan_dibuat),
-      sudahAda: bilangan(nonKbm.sudah_ada),
-      ditolak: bilangan(nonKbm.ditolak),
+      akanDibuat: sertakanJadwal ? bilangan(nonKbm.akan_dibuat) : 0,
+      sudahAda: sertakanJadwal ? bilangan(nonKbm.sudah_ada) : 0,
+      ditolak: sertakanJadwal ? bilangan(nonKbm.ditolak) : 0,
     },
+  };
+}
+
+/**
+ * Daftar "perkiraan jadwal ditolak" untuk kelas terpilih. Total = ditolak per kelas terpilih + baris tanpa kelas (non-KBM dan
+ * rujukan tidak sah, dihitung dari `ringkasan.jadwal.ditolak` dikurangi jumlah per kelas, karena pratinjau memakai semua kelas).
+ * Hitungan per alasan memakai `ringkasan.ditolak_per_kode` bila semua kelas dipilih (angkanya lengkap walau daftar terpotong).
+ * Salin jadwal dimatikan: tidak ada jadwal yang ditolak.
+ */
+export function ditolakPratinjau(pratinjau, pilihan) {
+  const kosong = { kelompok: [], tampil: 0, total: 0, terpotong: false };
+  if (!objek(pratinjau) || pilihan?.sertakanJadwal === false) return kosong;
+  const kelasIds = (pilihan?.kelasIds || []).map(Number);
+  const terpilih = new Set(kelasIds);
+  const semuaKelas = daftarKelas(pratinjau);
+  const barisSemua = Array.isArray(pratinjau.jadwal_ditolak) ? pratinjau.jadwal_ditolak.filter(objek) : [];
+  const baris = ditolakUntukKelas(barisSemua, kelasIds);
+  const ditolakSemuaKelas = semuaKelas.reduce((n, k) => n + bilangan(k.jadwal_akan_ditolak), 0);
+  const ditolakTerpilih = semuaKelas.filter((k) => terpilih.has(Number(k.id))).reduce((n, k) => n + bilangan(k.jadwal_akan_ditolak), 0);
+  const ringkasJadwal = objek(pratinjau.ringkasan?.jadwal) ? pratinjau.ringkasan.jadwal : null;
+  const tanpaKelas = ringkasJadwal
+    ? Math.max(0, bilangan(ringkasJadwal.ditolak) - ditolakSemuaKelas)
+    : barisSemua.filter((d) => d.kelas_id == null).length;
+  const total = Math.max(ditolakTerpilih + tanpaKelas, baris.length);
+  const semuaDipilih = semuaKelas.length > 0 && semuaKelas.every((k) => terpilih.has(Number(k.id)));
+  let kelompok = kelompokkanDitolak(baris, petaNamaKelas(semuaKelas));
+  if (semuaDipilih) kelompok = gabungDitolakPerKode(kelompok, pratinjau.ringkasan?.ditolak_per_kode);
+  return { kelompok, tampil: baris.length, total, terpotong: baris.length < total };
+}
+
+/** Kotak konfirmasi lintas tahun ajaran wajib: menurut daftar semester atau menurut jawaban pratinjau. */
+export const perluKonfirmasiLintas = (sumber, pratinjau) => sumber?.lintasTahun === true || pratinjau?.lintas_tahun === true;
+
+/**
+ * Status pratinjau yang boleh dipakai untuk menyalin, dari keadaan kueri sesi saat ini.
+ * `siap` hanya bila permintaan terakhir sesi ini BERHASIL untuk sumber terpilih: tanpa galat, tidak terjeda (luring), tidak sedang
+ * memuat. Karena kunci kueri berganti tiap sesi (`kunciKueriPratinjau`), pratinjau sebelum penolakan atau hasil belum pasti tidak
+ * pernah ada di sesi baru. Terjeda (luring) diperlakukan sebagai galat jaringan dengan tombol Coba Lagi.
+ */
+export function statusPratinjau({ data, status, fetchStatus, error, sumberId } = {}) {
+  const berhasil = status === 'success' && pratinjauSesuai(data, sumberId);
+  const luring = fetchStatus === 'paused';
+  let galat = null;
+  if (luring) galat = { jenis: 'JARINGAN', kode: null, status: null, pesan: PESAN_PRATINJAU_JARINGAN };
+  else if (status === 'error' && fetchStatus === 'idle') galat = klasifikasiGalatPratinjau(error);
+  return {
+    pratinjau: berhasil ? data : null,
+    siap: berhasil && fetchStatus === 'idle',
+    memuat: fetchStatus === 'fetching',
+    galat,
   };
 }
 
@@ -282,9 +399,38 @@ export function bangunBadanSalin({ sumberId, pilihan, pratinjau, konfirmasiLinta
   };
 }
 
+/**
+ * Satu keputusan untuk tombol Salin dan isi POST: `masalah` (tombol mati, pesan) atau `badan`. Konfirmasi lintas tahun hanya
+ * dikirim true bila sumber memang lintas tahun DAN kotak konfirmasi dicentang pengguna pada dialog ini.
+ */
+export function siapkanKirimSalin({ state, pratinjau = null, siap = false, lintasTahun = false } = {}) {
+  const pilihan = objek(pratinjau) ? pilihanEfektif(state?.pilihan, pratinjau) : null;
+  const konfirmasi = state?.konfirmasiLintas === true;
+  const masalah = periksaSebelumSalin({
+    pilihan,
+    lintasTahun,
+    konfirmasiLintasTahun: konfirmasi,
+    pratinjauSiap: siap === true && state?.langkah === 'pratinjau',
+  });
+  if (masalah) return { masalah, badan: null };
+  return {
+    masalah: null,
+    badan: bangunBadanSalin({
+      sumberId: state.sumberId, pilihan, pratinjau, konfirmasiLintasTahun: lintasTahun === true && konfirmasi,
+    }),
+  };
+}
+
 // ---------------------------------------------------------------- galat
 
 const teks = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+
+/** Pesan dari backend hanya bila bukan 5xx dan bukan pesan teknis (mis. "Internal Server Error"); selain itu pesan bawaan. */
+const pesanBackend = (data, status) => {
+  if (status !== null && status >= 500) return PESAN_GALAT_BAWAAN;
+  const pesan = teks(data?.msg) ?? teks(data?.message);
+  return pesan && !/server/i.test(pesan) ? pesan : PESAN_GALAT_BAWAAN;
+};
 
 const bacaGalat = (galat) => {
   const respons = galat?.response;
@@ -323,7 +469,7 @@ export function klasifikasiGalatSalin(galat) {
     return { jenis: JENIS_PER_KODE[kode], kode, status, pesan: PESAN_GALAT_SALIN[kode] };
   }
   if (status === 400 && Array.isArray(data?.errors)) return { jenis: 'VALIDASI', kode, status, pesan: PESAN_VALIDASI };
-  return { jenis: 'GALAT', kode, status, pesan: teks(data?.msg) ?? teks(data?.message) ?? PESAN_GALAT_BAWAAN };
+  return { jenis: 'GALAT', kode, status, pesan: pesanBackend(data, status) };
 }
 
 /** Galat GET pratinjau (hanya membaca, jadi putus jaringan bukan "belum pasti", cukup coba lagi). */
@@ -335,7 +481,7 @@ export function klasifikasiGalatPratinjau(galat) {
     return { jenis: JENIS_PER_KODE[kode], kode, status, pesan: PESAN_GALAT_SALIN[kode] };
   }
   if (status === 400 && Array.isArray(data?.errors)) return { jenis: 'VALIDASI', kode, status, pesan: PESAN_VALIDASI };
-  return { jenis: 'GALAT', kode, status, pesan: teks(data?.msg) ?? teks(data?.message) ?? PESAN_GALAT_BAWAAN };
+  return { jenis: 'GALAT', kode, status, pesan: pesanBackend(data, status) };
 }
 
 // ---------------------------------------------------------------- daftar ditolak, ditandai, hasil
@@ -346,15 +492,36 @@ export function kelompokkanDitolak(baris, namaKelas = new Map()) {
   for (const d of Array.isArray(baris) ? baris : []) {
     if (!objek(d)) continue;
     const kode = teks(d.kode) ?? 'LAIN';
-    if (!grup.has(kode)) grup.set(kode, { kode, teks: teksAlasanJadwal(kode), baris: [] });
+    if (!grup.has(kode)) grup.set(kode, { kode, teks: teksAlasanJadwal(kode), jumlah: 0, baris: [] });
     const kelas = d.kelas_id == null ? null : namaKelas.get(Number(d.kelas_id)) ?? null;
-    grup.get(kode).baris.push({
-      id: String(d.jadwal_sumber_id ?? `${kode}-${grup.get(kode).baris.length}`),
+    const g = grup.get(kode);
+    g.baris.push({
+      id: String(d.jadwal_sumber_id ?? `${kode}-${g.baris.length}`),
       mapel: teks(d.nama_mapel) ?? (d.offering_sumber_id == null ? 'Kegiatan non-KBM' : 'Mata pelajaran'),
       kelas,
     });
+    g.jumlah = g.baris.length;
   }
-  return [...grup.values()].sort((a, b) => b.baris.length - a.baris.length || a.kode.localeCompare(b.kode));
+  return urutKelompok([...grup.values()]);
+}
+
+const urutKelompok = (daftar) => daftar.sort((a, b) => b.jumlah - a.jumlah || a.kode.localeCompare(b.kode));
+
+/**
+ * Hitungan per alasan dari `ringkasan.ditolak_per_kode` (lengkap) menggantikan hitungan baris (daftar dipotong 200 baris);
+ * alasan yang barisnya terpotong seluruhnya tetap tampil dengan jumlah aslinya.
+ */
+export function gabungDitolakPerKode(kelompok, perKode) {
+  const daftar = (Array.isArray(kelompok) ? kelompok : []).map((g) => ({ ...g }));
+  if (!objek(perKode)) return urutKelompok(daftar);
+  const peta = new Map(daftar.map((g) => [g.kode, g]));
+  for (const [kode, n] of Object.entries(perKode)) {
+    const jumlah = bilangan(n);
+    if (jumlah <= 0) continue;
+    if (peta.has(kode)) peta.get(kode).jumlah = Math.max(jumlah, peta.get(kode).baris.length);
+    else daftar.push({ kode, teks: teksAlasanJadwal(kode), jumlah, baris: [] });
+  }
+  return urutKelompok(daftar);
 }
 
 /** Baris ditolak yang relevan untuk kelas terpilih (baris tanpa kelas, mis. non-KBM, selalu ikut). */
@@ -414,10 +581,10 @@ export function ringkasHasilSalin(data, status) {
       jadwalDibuat: bilangan(k.jadwal_dibuat),
       jadwalDitolak: bilangan(k.jadwal_ditolak),
     })),
-    ditolak: kelompokkanDitolak(daftarDitolak, nama),
-    ditolakTerpotong: d.jadwal_ditolak_terpotong === true,
+    ditolak: gabungDitolakPerKode(kelompokkanDitolak(daftarDitolak, nama), r.ditolak_per_kode),
+    ditolakTerpotong: d.jadwal_ditolak_terpotong === true || daftarDitolak.length < totalDitolak,
     ditolakTampil: daftarDitolak.length,
-    totalDitolak,
+    totalDitolak: Math.max(totalDitolak, daftarDitolak.length),
     ditandai: kelompokkanDitandai(d.offering_ditandai),
     dokumen: teksDokumen(d.dokumen?.disinkronkan),
   };
@@ -426,9 +593,10 @@ export function ringkasHasilSalin(data, status) {
 // ---------------------------------------------------------------- daur langkah dialog
 
 /**
- * Langkah: `sumber` -> `pratinjau` -> `menyalin` -> `hasil`; atau `tidakPasti` (putus jaringan/5xx saat menyalin).
- * `versiDitolak`: `dataUpdatedAt` pratinjau saat salin ditolak karena data berubah; tombol Salin baru aktif lagi sesudah
- * pratinjau yang lebih baru tiba (lihat `perluPratinjauUlang`).
+ * Langkah: `sumber` -> `pratinjau` -> `menyalin` -> `hasil`; atau `tidakPasti` (putus jaringan/5xx saat menyalin); atau
+ * `berjalanLain` (dialog dibuka saat penyalinan ke target ini yang dimulai sebelumnya masih berjalan).
+ * `sesiPratinjau` naik setiap kali pratinjau wajib dimuat ulang: Lihat Pratinjau (juga sesudah Kembali), salin ditolak, dan
+ * periksa hasil belum pasti. Kunci kueri memuat sesi ini, sehingga tombol Salin hanya memakai pratinjau sesudah kejadian itu.
  */
 export const KEADAAN_AWAL_SALIN = Object.freeze({
   langkah: 'sumber',
@@ -436,29 +604,36 @@ export const KEADAAN_AWAL_SALIN = Object.freeze({
   konfirmasiLintas: false,
   pilihan: null,
   galat: null,
-  versiDitolak: null,
+  sesiPratinjau: 0,
   hasil: null,
 });
+
+/** Keadaan awal dialog: bila penyalinan sebelumnya ke target ini masih berjalan, tunggu hasilnya lebih dulu. */
+export const keadaanAwalSalin = (adaSalinBerjalan) => (
+  adaSalinBerjalan === true ? { ...KEADAAN_AWAL_SALIN, langkah: 'berjalanLain' } : KEADAAN_AWAL_SALIN
+);
 
 /** Lanjut ke pratinjau: sumber dipilih, dan bila lintas tahun ajaran, kotak konfirmasi sudah dicentang. */
 export function bolehLanjutKePratinjau(state, lintasTahun) {
   return state.langkah === 'sumber' && Boolean(state.sumberId) && (!lintasTahun || state.konfirmasiLintas === true);
 }
 
+const sesiBaru = (state) => (Number.isInteger(state.sesiPratinjau) ? state.sesiPratinjau : 0) + 1;
+
 export function reducerSalin(state, aksi) {
   switch (aksi?.type) {
     case 'PILIH_SUMBER':
       if (state.langkah !== 'sumber') return state;
-      return { ...KEADAAN_AWAL_SALIN, sumberId: String(aksi.sumberId ?? '') };
+      return { ...KEADAAN_AWAL_SALIN, sumberId: String(aksi.sumberId ?? ''), sesiPratinjau: state.sesiPratinjau ?? 0 };
     case 'SETUJU_LINTAS':
       if (state.langkah !== 'sumber' && state.langkah !== 'pratinjau') return state;
       return { ...state, konfirmasiLintas: aksi.nilai === true, galat: null };
     case 'KE_PRATINJAU':
       if (!bolehLanjutKePratinjau(state, aksi.lintasTahun === true)) return state;
-      return { ...state, langkah: 'pratinjau', galat: null };
+      return { ...state, langkah: 'pratinjau', galat: null, sesiPratinjau: sesiBaru(state) };
     case 'KEMBALI':
       if (state.langkah !== 'pratinjau') return state;
-      return { ...state, langkah: 'sumber', galat: null, versiDitolak: null };
+      return { ...state, langkah: 'sumber', galat: null };
     case 'UBAH_PILIHAN':
       if (state.langkah !== 'pratinjau') return state;
       return { ...state, pilihan: aksi.pilihan, galat: null };
@@ -475,15 +650,24 @@ export function reducerSalin(state, aksi) {
       if (info.jenis === 'PERLU_KONFIRMASI_LINTAS' || info.jenis === 'PILIH_SUMBER') {
         return { ...state, langkah: 'sumber', konfirmasiLintas: false, galat: info };
       }
-      if (info.jenis === 'PRATINJAU_ULANG') {
-        return { ...state, langkah: 'pratinjau', galat: info, versiDitolak: aksi.versiPratinjau ?? 0 };
-      }
-      return { ...state, langkah: 'pratinjau', galat: info };
+      // penolakan apa pun: pratinjau sebelum penolakan tidak boleh dipakai lagi
+      return { ...state, langkah: 'pratinjau', galat: info, sesiPratinjau: sesiBaru(state) };
     }
     case 'PERIKSA_ULANG':
-      // dari hasil belum pasti: kembali ke pratinjau dan wajib menunggu pratinjau yang lebih baru
+      // dari hasil belum pasti: kembali ke pratinjau dan wajib menunggu pratinjau sesi baru
       if (state.langkah !== 'tidakPasti') return state;
-      return { ...state, langkah: 'pratinjau', versiDitolak: aksi.versiPratinjau ?? 0 };
+      return { ...state, langkah: 'pratinjau', sesiPratinjau: sesiBaru(state) };
+    case 'LAIN_SELESAI': {
+      // penyalinan sebelumnya selesai: tampilkan hasilnya, atau kembali ke pemilihan sumber dengan pesan
+      if (state.langkah !== 'berjalanLain') return state;
+      const r = aksi.ringkasan;
+      if (r?.jenis === 'BERHASIL') return { ...state, langkah: 'hasil', hasil: { data: r.data, status: r.status } };
+      if (r?.jenis === 'GAGAL' && r.info?.jenis === 'TIDAK_PASTI') return { ...state, langkah: 'tidakPasti', galat: r.info };
+      const galat = r?.jenis === 'GAGAL' && r.info
+        ? r.info
+        : { jenis: 'TANPA_HASIL', kode: null, status: null, pesan: PESAN_SALIN_LAIN_TANPA_HASIL };
+      return { ...state, langkah: 'sumber', galat };
+    }
     default:
       return state;
   }
@@ -492,9 +676,21 @@ export function reducerSalin(state, aksi) {
 /** Dialog tidak boleh ditutup selama menyalin. */
 export const bolehTutupDialog = (state) => state.langkah !== 'menyalin';
 
-/** Pratinjau yang tampil sudah lebih baru dari saat salin ditolak atau hasilnya belum pasti. */
-export function perluPratinjauUlang(state, versiPratinjau) {
-  return state.versiDitolak !== null && !(bilangan(versiPratinjau) > state.versiDitolak);
+/**
+ * Ringkasan mutasi salin TERAKHIR untuk target (dari cache mutasi TanStack, `mutation.state`), dipakai saat dialog dibuka ulang
+ * ketika penyalinan sebelumnya masih berjalan lalu selesai. `null` bila tidak ada yang selesai.
+ */
+export function ringkasMutasiTerakhir(daftarMutasi) {
+  const selesai = (Array.isArray(daftarMutasi) ? daftarMutasi : [])
+    .filter((m) => objek(m?.state) && (m.state.status === 'success' || m.state.status === 'error'))
+    .sort((a, b) => bilangan(a.state.submittedAt) - bilangan(b.state.submittedAt) || bilangan(a.mutationId) - bilangan(b.mutationId));
+  const m = selesai[selesai.length - 1];
+  if (!m) return null;
+  if (m.state.status === 'success') {
+    const d = objek(m.state.data) ? m.state.data : {};
+    return { jenis: 'BERHASIL', status: d.status, data: d.data ?? null };
+  }
+  return { jenis: 'GAGAL', info: klasifikasiGalatSalin(m.state.error) };
 }
 
 /**
@@ -513,4 +709,17 @@ export function targetDialogSalin({ idDialog = null, idUrl = null, daftar = [], 
       ? 'Semester tujuan atau tahun ajarannya terkunci, jadi alat salin tidak dapat dipakai. Buka kuncinya lewat Ubah Semester.'
       : 'Semester tujuan untuk disalin tidak ditemukan. Pilih semester dari daftar.',
   };
+}
+
+/**
+ * Langkah untuk `?salin=<id>` di halaman daftar: `tunggu` (daftar masih dimuat), `buka` (target boleh disalini), `peringatan`
+ * (terkunci atau tidak ada), atau `abaikan` (tanpa parameter). Pada `buka` dan `peringatan` parameter dibuang dari URL dengan
+ * `replace`, sehingga Kembali dari halaman lain tidak membuka dialog lagi.
+ */
+export function keputusanUrlSalin({ idUrl = null, daftar = [], memuat = false } = {}) {
+  if (!idUrl) return { aksi: 'abaikan', target: null, peringatan: '' };
+  const { target, peringatan } = targetDialogSalin({ idUrl, daftar, memuat });
+  if (target) return { aksi: 'buka', target, peringatan: '' };
+  if (peringatan) return { aksi: 'peringatan', target: null, peringatan };
+  return { aksi: 'tunggu', target: null, peringatan: '' };
 }

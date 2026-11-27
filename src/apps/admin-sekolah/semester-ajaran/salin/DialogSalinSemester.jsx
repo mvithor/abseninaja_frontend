@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert,
@@ -27,32 +27,32 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import DaftarDitolak from './DaftarDitolak';
 import {
   BATAS_WAKTU_SALIN_MS,
-  KEADAAN_AWAL_SALIN,
   OPSI_KUERI_PRATINJAU,
   OPSI_MUTASI_SALIN,
   PERINGATAN_TANPA_JADWAL,
+  PESAN_SALIN_BERJALAN,
   TEKS_KONFIRMASI_LINTAS,
   alamatPratinjauSalin,
   alamatSalin,
-  bangunBadanSalin,
   bolehLanjutKePratinjau,
   bolehTutupDialog,
-  ditolakUntukKelas,
+  ditolakPratinjau,
   kelompokkanDitandai,
-  kelompokkanDitolak,
-  klasifikasiGalatPratinjau,
+  keadaanAwalSalin,
   klasifikasiGalatSalin,
   kunciKueriPratinjau,
+  kunciMutasiSalin,
   labelSemester,
   opsiSumberSalin,
-  perluPratinjauUlang,
-  periksaSebelumSalin,
-  petaNamaKelas,
+  perluKonfirmasiLintas,
   pilihanEfektif,
-  pratinjauSesuai,
   reducerSalin,
   ringkasHasilSalin,
+  ringkasKelasPratinjau,
+  ringkasMutasiTerakhir,
   ringkasPratinjau,
+  siapkanKirimSalin,
+  statusPratinjau,
   teksStatusKelas,
   ubahKelas,
   ubahKosong,
@@ -76,7 +76,10 @@ const Angka = ({ label, nilai }) => (
     <Typography variant="h6">{nilai}</Typography>
   </Box>
 );
-Angka.propTypes = { label: PropTypes.string.isRequired, nilai: PropTypes.number.isRequired };
+Angka.propTypes = {
+  label: PropTypes.string.isRequired,
+  nilai: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+};
 
 /**
  * Dialog "Salin dari semester lain" untuk satu semester tujuan (target) yang tidak terkunci.
@@ -88,7 +91,10 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const idDasar = useId();
-  const [state, dispatch] = useReducer(reducerSalin, KEADAAN_AWAL_SALIN);
+  const kunciMutasi = kunciMutasiSalin(target.id);
+  // penyalinan ke target ini yang dimulai sebelum dialog dibuka (dialog ditutup paksa lewat pindah halaman) masih berjalan
+  const [state, dispatch] = useReducer(reducerSalin, queryClient.isMutating({ mutationKey: kunciMutasi }) > 0, keadaanAwalSalin);
+  const jumlahSalinBerjalan = useIsMutating({ mutationKey: kunciMutasi });
   const [pesanLokal, setPesanLokal] = useState('');
   const kirimRef = useRef(false);
 
@@ -97,21 +103,22 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
 
   const kueri = useQuery({
     ...OPSI_KUERI_PRATINJAU,
-    queryKey: kunciKueriPratinjau(target.id, state.sumberId),
+    queryKey: kunciKueriPratinjau(target.id, state.sumberId, state.sesiPratinjau),
     queryFn: ({ signal }) => ambilPratinjau(target.id, state.sumberId, signal),
     enabled: state.langkah === 'pratinjau' && Boolean(state.sumberId),
   });
-  // hanya jawaban untuk sumber terpilih saat ini yang ditampilkan (jawaban lama tidak menimpa)
-  const pratinjau = pratinjauSesuai(kueri.data, state.sumberId) ? kueri.data : null;
-  const versiPratinjau = kueri.dataUpdatedAt;
-  const lintasTahun = sumber?.lintasTahun === true || pratinjau?.lintas_tahun === true;
+  // keputusan murni: hanya jawaban berhasil sesi ini untuk sumber terpilih yang tampil dan boleh disalin
+  const sp = statusPratinjau({
+    data: kueri.data, status: kueri.status, fetchStatus: kueri.fetchStatus, error: kueri.error, sumberId: state.sumberId,
+  });
+  const { pratinjau } = sp;
+  const lintasTahun = perluKonfirmasiLintas(sumber, pratinjau);
   const pilihan = pratinjau ? pilihanEfektif(state.pilihan, pratinjau) : null;
-  const butuhPratinjauUlang = perluPratinjauUlang(state, versiPratinjau);
-  const pratinjauSiap = Boolean(pratinjau) && !kueri.isFetching && !butuhPratinjauUlang;
-  const galatPratinjau = kueri.isError && !kueri.isFetching ? klasifikasiGalatPratinjau(kueri.error) : null;
+  const kirim = siapkanKirimSalin({ state, pratinjau, siap: sp.siap, lintasTahun });
 
   const mutasi = useMutation({
     ...OPSI_MUTASI_SALIN,
+    mutationKey: kunciMutasi,
     mutationFn: kirimSalin,
     onSuccess: ({ status, data }) => {
       dispatch({ type: 'SALIN_BERHASIL', status, data });
@@ -119,9 +126,8 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'salin-semester' });
     },
     onError: (err) => {
-      const info = klasifikasiGalatSalin(err);
-      dispatch({ type: 'SALIN_GAGAL', info, versiPratinjau });
-      if (info.jenis === 'PRATINJAU_ULANG') kueri.refetch();
+      // penolakan menaikkan sesi pratinjau: kueri sesi baru dimuat otomatis, tombol Salin menunggu jawabannya
+      dispatch({ type: 'SALIN_GAGAL', info: klasifikasiGalatSalin(err) });
     },
     onSettled: () => {
       kirimRef.current = false;
@@ -129,6 +135,16 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
   });
 
   const menyalin = state.langkah === 'menyalin';
+  const berjalanLain = state.langkah === 'berjalanLain';
+
+  // penyalinan sebelumnya selesai: tampilkan hasilnya dari cache mutasi
+  useEffect(() => {
+    if (!berjalanLain || jumlahSalinBerjalan > 0) return;
+    dispatch({
+      type: 'LAIN_SELESAI',
+      ringkasan: ringkasMutasiTerakhir(queryClient.getMutationCache().findAll({ mutationKey: kunciMutasiSalin(target.id) })),
+    });
+  }, [berjalanLain, jumlahSalinBerjalan, queryClient, target.id]);
 
   // menutup tab atau memuat ulang halaman selama menyalin meminta konfirmasi peramban
   useEffect(() => {
@@ -153,28 +169,18 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
 
   const handleSalin = () => {
     if (kirimRef.current || mutasi.isPending || state.langkah !== 'pratinjau') return;
-    const masalah = periksaSebelumSalin({
-      pilihan, lintasTahun, konfirmasiLintasTahun: state.konfirmasiLintas, pratinjauSiap,
-    });
-    if (masalah) {
-      setPesanLokal(masalah);
+    if (kirim.masalah) {
+      setPesanLokal(kirim.masalah);
       return;
     }
     kirimRef.current = true;
     setPesanLokal('');
-    const badan = bangunBadanSalin({
-      sumberId: state.sumberId,
-      pilihan,
-      pratinjau,
-      konfirmasiLintasTahun: lintasTahun && state.konfirmasiLintas,
-    });
     dispatch({ type: 'MULAI_SALIN' });
-    mutasi.mutate({ targetId: target.id, badan });
+    mutasi.mutate({ targetId: target.id, badan: kirim.badan });
   };
 
   const handlePeriksaUlang = () => {
-    dispatch({ type: 'PERIKSA_ULANG', versiPratinjau });
-    kueri.refetch();
+    dispatch({ type: 'PERIKSA_ULANG' });
   };
 
   const judulTarget = labelSemester(target);
@@ -208,6 +214,12 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
           </Alert>
         )}
 
+        {berjalanLain && (
+          <Alert severity="info" icon={<CircularProgress size={18} />}>
+            {PESAN_SALIN_BERJALAN}
+          </Alert>
+        )}
+
         {state.langkah === 'sumber' && (
           <LangkahSumber
             opsiSumber={opsiSumber}
@@ -227,9 +239,8 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
             sumberLabel={sumber?.label ?? ''}
             pratinjau={pratinjau}
             pilihan={pilihan}
-            memuat={kueri.isFetching}
-            galat={galatPratinjau}
-            butuhPratinjauUlang={butuhPratinjauUlang}
+            memuat={sp.memuat}
+            galat={sp.galat}
             terkunci={menyalin}
             lintasTahun={lintasTahun}
             konfirmasiLintas={state.konfirmasiLintas}
@@ -279,12 +290,15 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
             <Button
               variant="contained"
               onClick={handleSalin}
-              disabled={menyalin || !pratinjauSiap || (pilihan?.kelasIds.length ?? 0) === 0 || (lintasTahun && !state.konfirmasiLintas)}
+              disabled={menyalin || kirim.masalah !== null}
               startIcon={menyalin ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
               {menyalin ? 'Menyalin...' : 'Salin'}
             </Button>
           </>
+        )}
+        {berjalanLain && (
+          <Button variant="outlined" color="secondary" onClick={tutup}>Tutup</Button>
         )}
         {state.langkah === 'tidakPasti' && (
           <>
@@ -399,16 +413,13 @@ KotakLintasTahun.propTypes = {
 };
 
 function LangkahPratinjau({
-  sumberLabel, pratinjau, pilihan, memuat, galat, butuhPratinjauUlang, terkunci, lintasTahun, konfirmasiLintas,
+  sumberLabel, pratinjau, pilihan, memuat, galat, terkunci, lintasTahun, konfirmasiLintas,
   onSetujuLintas, onUbah, onCobaLagi,
 }) {
   const ringkas = useMemo(() => (pratinjau ? ringkasPratinjau(pratinjau, pilihan) : null), [pratinjau, pilihan]);
-  const ditolak = useMemo(() => {
-    if (!pratinjau) return [];
-    return kelompokkanDitolak(ditolakUntukKelas(pratinjau.jadwal_ditolak, pilihan?.kelasIds), petaNamaKelas(pratinjau.kelas));
-  }, [pratinjau, pilihan]);
+  const ditolak = useMemo(() => (pratinjau ? ditolakPratinjau(pratinjau, pilihan) : null), [pratinjau, pilihan]);
 
-  if (galat && !pratinjau) {
+  if (galat && !memuat) {
     return (
       <Alert
         severity={galat.jenis === 'BELUM_TERSEDIA' ? 'info' : 'error'}
@@ -436,17 +447,6 @@ function LangkahPratinjau({
       <Typography variant="body2" sx={{ mb: 1 }}>
         Langkah 2 dari 3: periksa pratinjau dari <b>{sumberLabel}</b>, pilih kelas, lalu tekan Salin.
       </Typography>
-      {butuhPratinjauUlang && (
-        <Alert severity="info" sx={{ mb: 2 }} icon={memuat ? <CircularProgress size={18} /> : undefined}>
-          {memuat ? 'Memuat pratinjau terbaru...' : 'Pratinjau terbaru belum dimuat.'}
-          {!memuat && (
-            <Button size="small" onClick={onCobaLagi} sx={{ ml: 1 }}>Muat Ulang Pratinjau</Button>
-          )}
-        </Alert>
-      )}
-      {galat && (
-        <Alert severity="error" sx={{ mb: 2 }}>{galat.pesan}</Alert>
-      )}
       {lintasTahun && (
         <KotakLintasTahun konfirmasiLintas={konfirmasiLintas} onSetujuLintas={onSetujuLintas} terkunci={terkunci} />
       )}
@@ -461,15 +461,32 @@ function LangkahPratinjau({
           <Angka label="Kelas dipilih" nilai={ringkas.kelas} />
           <Angka label="Murid aktif" nilai={ringkas.murid} />
           <Angka label="Mapel akan dibuat" nilai={ringkas.offeringDibuat} />
-          <Angka label="Mapel dilengkapi" nilai={ringkas.offeringDiadopsi} />
+          <Angka
+            label={ringkas.diadopsiBatasAtas ? 'Mapel dilengkapi (paling banyak)' : 'Mapel dilengkapi'}
+            nilai={ringkas.offeringDiadopsi}
+          />
           <Angka label="Pengampu akan dibuat" nilai={ringkas.pengampuDibuat} />
-          <Angka label="Jadwal akan dibuat" nilai={ringkas.jadwalDibuat} />
-          <Angka label="Jadwal akan ditolak" nilai={ringkas.jadwalDitolak} />
+          {ringkas.jadwalDisalin && <Angka label="Jadwal akan dibuat" nilai={ringkas.jadwalDibuat} />}
+          {ringkas.jadwalDisalin && <Angka label="Jadwal akan ditolak" nilai={ringkas.jadwalDitolak} />}
         </Stack>
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Kegiatan non-KBM: {ringkas.nonKbm.diSumber} di sumber, perkiraan {ringkas.nonKbm.akanDibuat} dibuat,
-          {' '}{ringkas.nonKbm.sudahAda} sudah ada, {ringkas.nonKbm.ditolak} ditolak.
-        </Typography>
+        {ringkas.kosongDipilih > 0 && (
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            Termasuk {ringkas.kosongDipilih} mata pelajaran tanpa guru dan jadwal yang dicentang.
+          </Typography>
+        )}
+        {ringkas.jadwalDisalin ? (
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            Kegiatan non-KBM: {ringkas.nonKbm.diSumber} di sumber, perkiraan {ringkas.nonKbm.akanDibuat} dibuat,
+            {' '}{ringkas.nonKbm.sudahAda} sudah ada, {ringkas.nonKbm.ditolak} ditolak.
+          </Typography>
+        ) : (
+          <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>
+            Jadwal dan kegiatan non-KBM tidak disalin: tidak ada jadwal yang dibuat.
+            {ringkas.diadopsiBatasAtas
+              ? ' Mata pelajaran yang sudah ada di tujuan hanya dilengkapi bila mendapat guru pengampu aktif.'
+              : ''}
+          </Typography>
+        )}
       </Paper>
 
       <FormControlLabel
@@ -501,6 +518,7 @@ function LangkahPratinjau({
           <KartuKelas
             key={k.id}
             kelas={k}
+            ringkas={ringkasKelasPratinjau(k, pilihan)}
             dipilih={terpilih.has(Number(k.id))}
             kosongDipilih={pilihan.kosongIds}
             terkunci={terkunci}
@@ -512,15 +530,16 @@ function LangkahPratinjau({
 
       <DaftarDitolak
         judul="Perkiraan jadwal yang ditolak"
-        kelompok={ditolak}
-        terpotong={pratinjau.jadwal_ditolak_terpotong === true}
-        tampil={Array.isArray(pratinjau.jadwal_ditolak) ? pratinjau.jadwal_ditolak.length : 0}
-        total={ditolak.reduce((n, g) => n + g.baris.length, 0)}
+        kelompok={ditolak.kelompok}
+        terpotong={ditolak.terpotong}
+        tampil={ditolak.tampil}
+        total={ditolak.total}
         ditandai={kelompokkanDitandai(pratinjau.offering_ditandai)}
+        catatanDitandai="Perkiraan dari seluruh kelas sumber, belum termasuk mata pelajaran tanpa guru yang dicentang."
       />
-      {pratinjau.jadwal_ditolak_terpotong === true && (
+      {ditolak.terpotong && (
         <Typography variant="caption" color="text.secondary">
-          Daftar ditolak di pratinjau terpotong; jumlah lengkap tampil di hasil sesudah disalin.
+          Daftar ditolak di pratinjau terpotong; daftar lengkap tampil di hasil sesudah disalin.
         </Typography>
       )}
     </Box>
@@ -533,7 +552,6 @@ LangkahPratinjau.propTypes = {
   pilihan: PropTypes.object,
   memuat: PropTypes.bool.isRequired,
   galat: PropTypes.object,
-  butuhPratinjauUlang: PropTypes.bool.isRequired,
   terkunci: PropTypes.bool.isRequired,
   lintasTahun: PropTypes.bool.isRequired,
   konfirmasiLintas: PropTypes.bool.isRequired,
@@ -542,8 +560,9 @@ LangkahPratinjau.propTypes = {
   onCobaLagi: PropTypes.func.isRequired,
 };
 
-function KartuKelas({ kelas, dipilih, kosongDipilih, terkunci, onPilihKelas, onPilihKosong }) {
+function KartuKelas({ kelas, ringkas, dipilih, kosongDipilih, terkunci, onPilihKelas, onPilihKosong }) {
   const o = kelas.offering || {};
+  const statusTeks = teksStatusKelas(ringkas.statusKode);
   const tanpaMurid = Array.isArray(kelas.tanda) && kelas.tanda.includes('TANPA_MURID');
   const kosong = Array.isArray(kelas.offering_kosong) ? kelas.offering_kosong : [];
   return (
@@ -561,7 +580,7 @@ function KartuKelas({ kelas, dipilih, kosongDipilih, terkunci, onPilihKelas, onP
             <Typography variant="subtitle2">{kelas.nama_kelas ?? `Kelas ${kelas.id}`}</Typography>
             <Chip size="small" label={`${kelas.murid_aktif ?? 0} murid aktif`} />
             {tanpaMurid && <Chip size="small" color="warning" label="Belum ada murid" />}
-            <Chip size="small" variant="outlined" label={teksStatusKelas(kelas.status)} />
+            <Chip size="small" variant="outlined" label={ringkas.statusPasti ? statusTeks : `${statusTeks} (belum pasti)`} />
           </Box>
           {tanpaMurid && (
             <Typography variant="caption" color="warning.main" component="div">
@@ -571,8 +590,13 @@ function KartuKelas({ kelas, dipilih, kosongDipilih, terkunci, onPilihKelas, onP
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             Mapel di sumber: {o.A ?? 0} berjadwal, {o.B ?? 0} berpengampu tanpa jadwal, {o.C ?? 0} kosong
             {(o.D_berisi ?? 0) + (o.D_kosong ?? 0) > 0 ? `, ${(o.D_berisi ?? 0) + (o.D_kosong ?? 0)} sudah ada di tujuan` : ''}.
-            {' '}Jadwal sumber {kelas.jadwal_sumber ?? 0}; perkiraan dibuat {kelas.jadwal_akan_dibuat ?? 0},
-            {' '}ditolak {kelas.jadwal_akan_ditolak ?? 0}.
+            {' '}Perkiraan mapel dibuat {ringkas.offeringDibuat}
+            {ringkas.offeringDiadopsi > 0
+              ? `, dilengkapi ${ringkas.diadopsiBatasAtas ? 'paling banyak ' : ''}${ringkas.offeringDiadopsi}`
+              : ''}.
+            {ringkas.jadwalDisalin
+              ? ` Jadwal sumber ${kelas.jadwal_sumber ?? 0}; perkiraan dibuat ${ringkas.jadwalDibuat}, ditolak ${ringkas.jadwalDitolak}.`
+              : ' Jadwal tidak disalin.'}
           </Typography>
           {kosong.length > 0 && (
             <Box sx={{ mt: 0.5 }}>
@@ -605,6 +629,7 @@ function KartuKelas({ kelas, dipilih, kosongDipilih, terkunci, onPilihKelas, onP
 
 KartuKelas.propTypes = {
   kelas: PropTypes.object.isRequired,
+  ringkas: PropTypes.object.isRequired,
   dipilih: PropTypes.bool.isRequired,
   kosongDipilih: PropTypes.array.isRequired,
   terkunci: PropTypes.bool.isRequired,
@@ -671,7 +696,9 @@ function HasilSalin({ hasil, target }) {
       />
       {r.totalDitolak > 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Jadwal yang ditolak tidak dicoba ulang otomatis; tambahkan manual di Jadwal Pelajaran.
+          {target.is_aktif === true
+            ? 'Jadwal yang ditolak tidak dicoba ulang otomatis; tambahkan manual di Jadwal Pelajaran.'
+            : 'Jadwal yang ditolak tidak dicoba ulang otomatis; tambahkan manual di Jadwal Pelajaran sesudah semester diaktifkan.'}
         </Typography>
       )}
 

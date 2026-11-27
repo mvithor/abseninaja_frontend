@@ -24,7 +24,6 @@ import {
   labelSemester,
   lintasTahunAjaran,
   opsiSumberSalin,
-  perluPratinjauUlang,
   periksaSebelumSalin,
   pilihanAwal,
   pilihanEfektif,
@@ -88,13 +87,20 @@ describe('alamat dan opsi permintaan', () => {
   it('rute sesuai backend d756b29 dan id disandikan', () => {
     assert.equal(alamatPratinjauSalin(S_GENAP, S_GANJIL), `/api/v1/admin-sekolah/semester-ajaran/${S_GENAP}/salin/pratinjau?sumber=${S_GANJIL}`);
     assert.equal(alamatSalin('a/b'), '/api/v1/admin-sekolah/semester-ajaran/a%2Fb/salin');
-    assert.deepEqual(kunciKueriPratinjau(S_GENAP, S_GANJIL), ['salin-semester', 'pratinjau', S_GENAP, S_GANJIL]);
+    assert.deepEqual(kunciKueriPratinjau(S_GENAP, S_GANJIL, 3), ['salin-semester', 'pratinjau', S_GENAP, S_GANJIL, 3]);
+    assert.notDeepEqual(kunciKueriPratinjau(S_GENAP, S_GANJIL, 1), kunciKueriPratinjau(S_GENAP, S_GANJIL, 2), 'sesi baru = kunci baru');
+    assert.equal(
+      alamatPratinjauSalin(S_GENAP, S_GANJIL.toUpperCase()),
+      `/api/v1/admin-sekolah/semester-ajaran/${S_GENAP}/salin/pratinjau?sumber=${S_GANJIL}`,
+      'sumber huruf kecil (backend menolak UUID huruf besar)',
+    );
   });
   it('batas waktu salin lebih longgar dari axios 60 dtk; mutasi tanpa retry dan tidak dijeda luring', () => {
     assert.ok(BATAS_WAKTU_SALIN_MS > 60000);
     assert.deepEqual({ ...OPSI_MUTASI_SALIN }, { networkMode: 'always', retry: 0 });
     assert.equal(OPSI_KUERI_PRATINJAU.refetchOnWindowFocus, false);
     assert.equal(OPSI_KUERI_PRATINJAU.retry, false);
+    assert.equal(OPSI_KUERI_PRATINJAU.networkMode, 'always', 'luring langsung galat, bukan terjeda tanpa akhir');
   });
 });
 
@@ -393,35 +399,41 @@ describe('daur langkah dialog', () => {
     assert.equal(reducerSalin(s, { type: 'MULAI_SALIN' }), s);
   });
 
-  it('SALIN_DATA_BERUBAH mewajibkan pratinjau yang lebih baru sebelum salin lagi', () => {
+  it('SALIN_DATA_BERUBAH mewajibkan pratinjau sesi baru sebelum salin lagi', () => {
+    const sebelum = ke(KEADAAN_AWAL_SALIN, { type: 'PILIH_SUMBER', sumberId: S_GANJIL }, { type: 'KE_PRATINJAU' });
     const s = ke(
-      KEADAAN_AWAL_SALIN,
-      { type: 'PILIH_SUMBER', sumberId: S_GANJIL },
-      { type: 'KE_PRATINJAU' },
+      sebelum,
       { type: 'MULAI_SALIN' },
-      { type: 'SALIN_GAGAL', info: klasifikasiGalatSalin(galatHttp(409, { kode: 'SALIN_DATA_BERUBAH' })), versiPratinjau: 1000 },
+      { type: 'SALIN_GAGAL', info: klasifikasiGalatSalin(galatHttp(409, { kode: 'SALIN_DATA_BERUBAH' })) },
     );
     assert.equal(s.langkah, 'pratinjau');
-    assert.equal(perluPratinjauUlang(s, 1000), true, 'pratinjau lama yang sama');
-    assert.equal(perluPratinjauUlang(s, 999), true);
-    assert.equal(perluPratinjauUlang(s, 1001), false, 'pratinjau baru tiba');
-    assert.equal(perluPratinjauUlang(KEADAAN_AWAL_SALIN, 0), false);
+    assert.ok(s.sesiPratinjau > sebelum.sesiPratinjau, 'sesi naik: kunci kueri baru tanpa data lama');
   });
 
-  it('hasil belum pasti: tidak kembali otomatis ke kirim; periksa ulang lewat pratinjau baru', () => {
+  it('hasil belum pasti: tidak kembali otomatis ke kirim; periksa ulang lewat pratinjau sesi baru', () => {
     let s = ke(
       KEADAAN_AWAL_SALIN,
       { type: 'PILIH_SUMBER', sumberId: S_GANJIL },
       { type: 'KE_PRATINJAU' },
       { type: 'MULAI_SALIN' },
-      { type: 'SALIN_GAGAL', info: klasifikasiGalatSalin(new Error('Network Error')), versiPratinjau: 5 },
+      { type: 'SALIN_GAGAL', info: klasifikasiGalatSalin(new Error('Network Error')) },
     );
     assert.equal(s.langkah, 'tidakPasti');
+    const sesiTidakPasti = s.sesiPratinjau;
     assert.equal(reducerSalin(s, { type: 'MULAI_SALIN' }), s, 'tidak ada kirim ulang dari layar belum pasti');
-    s = reducerSalin(s, { type: 'PERIKSA_ULANG', versiPratinjau: 5 });
+    s = reducerSalin(s, { type: 'PERIKSA_ULANG' });
     assert.equal(s.langkah, 'pratinjau');
-    assert.equal(perluPratinjauUlang(s, 5), true);
-    assert.equal(perluPratinjauUlang(s, 6), false);
+    assert.ok(s.sesiPratinjau > sesiTidakPasti);
+  });
+
+  it('Kembali lalu Lihat Pratinjau (sumber sama atau berbeda) selalu memakai sesi baru', () => {
+    const satu = ke(KEADAAN_AWAL_SALIN, { type: 'PILIH_SUMBER', sumberId: S_GANJIL }, { type: 'KE_PRATINJAU' });
+    const dua = ke(satu, { type: 'KEMBALI' }, { type: 'KE_PRATINJAU' });
+    assert.equal(dua.langkah, 'pratinjau');
+    assert.ok(dua.sesiPratinjau > satu.sesiPratinjau);
+    const tiga = ke(dua, { type: 'KEMBALI' }, { type: 'PILIH_SUMBER', sumberId: S_GENAP }, { type: 'PILIH_SUMBER', sumberId: S_GANJIL },
+      { type: 'KE_PRATINJAU' });
+    assert.ok(tiga.sesiPratinjau > dua.sesiPratinjau, 'ganti sumber tidak mengembalikan sesi lama');
   });
 
   it('butuh konfirmasi lintas tahun dari server: kembali ke langkah sumber dengan centang dikosongkan', () => {
@@ -450,7 +462,7 @@ describe('daur langkah dialog', () => {
     );
     assert.equal(s.langkah, 'pratinjau');
     assert.equal(s.pilihan, pilihan);
-    assert.equal(s.versiDitolak, null);
+    assert.equal(s.sesiPratinjau, 2, 'penolakan apa pun mewajibkan pratinjau baru');
   });
 });
 
@@ -478,5 +490,258 @@ describe('targetDialogSalin', () => {
     assert.match(targetDialogSalin({ idUrl: S_LAMA, daftar }).peringatan, /terkunci/);
     assert.match(targetDialogSalin({ idUrl: 'tidak-ada', daftar }).peringatan, /tidak ditemukan/);
     assert.deepEqual(targetDialogSalin({ idUrl: S_GENAP, daftar: [], memuat: true }), { target: null, peringatan: '' });
+  });
+});
+
+// ------------------------------------------------------------------ perbaikan sesudah review G2-B
+
+describe('statusPratinjau: Salin hanya dari jawaban berhasil sesi ini (BLOCKER-1, HIGH-3)', async () => {
+  const { statusPratinjau, PESAN_PRATINJAU_JARINGAN } = await import('./salinSemester.js');
+  const dasar = { data: PRATINJAU, status: 'success', fetchStatus: 'idle', error: null, sumberId: S_GANJIL };
+
+  it('berhasil, tidak memuat, sumber cocok: siap', () => {
+    const r = statusPratinjau(dasar);
+    assert.equal(r.siap, true);
+    assert.equal(r.pratinjau, PRATINJAU);
+    assert.equal(r.galat, null);
+  });
+  it('galat sesudah data lama (refetch gagal 500/409): tidak siap dan data lama tidak tampil', () => {
+    const r = statusPratinjau({ ...dasar, status: 'error', error: galatHttp(500, { msg: 'Internal Server Error' }) });
+    assert.equal(r.siap, false);
+    assert.equal(r.pratinjau, null);
+    assert.equal(r.galat.jenis, 'GALAT');
+    const terkunci = statusPratinjau({ ...dasar, status: 'error', error: galatHttp(409, { kode: 'TARGET_TERKUNCI' }) });
+    assert.equal(terkunci.siap, false);
+    assert.equal(terkunci.galat.jenis, 'TARGET_TERKUNCI');
+  });
+  it('sedang memuat (walau ada data): tidak siap', () => {
+    const r = statusPratinjau({ ...dasar, fetchStatus: 'fetching' });
+    assert.equal(r.siap, false);
+    assert.equal(r.memuat, true);
+  });
+  it('terjeda luring: galat jaringan dengan Coba Lagi, bukan putaran tanpa akhir', () => {
+    const kosong = statusPratinjau({ ...dasar, data: undefined, status: 'pending', fetchStatus: 'paused' });
+    assert.equal(kosong.siap, false);
+    assert.equal(kosong.memuat, false);
+    assert.equal(kosong.galat.jenis, 'JARINGAN');
+    assert.equal(kosong.galat.pesan, PESAN_PRATINJAU_JARINGAN);
+    assert.equal(statusPratinjau({ ...dasar, fetchStatus: 'paused' }).siap, false);
+  });
+  it('luring dengan networkMode always: galat tanpa respons = jaringan', () => {
+    const r = statusPratinjau({ ...dasar, data: undefined, status: 'error', error: new Error('Network Error') });
+    assert.equal(r.galat.jenis, 'JARINGAN');
+    assert.equal(r.siap, false);
+  });
+  it('jawaban untuk sumber lain atau sesi baru tanpa data: tidak siap', () => {
+    assert.equal(statusPratinjau({ ...dasar, sumberId: S_GENAP }).siap, false);
+    assert.equal(statusPratinjau({ ...dasar, data: undefined, status: 'pending', fetchStatus: 'fetching' }).siap, false);
+    assert.equal(statusPratinjau().siap, false);
+  });
+});
+
+describe('siapkanKirimSalin: satu keputusan untuk tombol dan badan (M4, M5)', async () => {
+  const { siapkanKirimSalin, perluKonfirmasiLintas } = await import('./salinSemester.js');
+  const pratinjauState = {
+    ...KEADAAN_AWAL_SALIN, langkah: 'pratinjau', sumberId: S_GANJIL, sesiPratinjau: 1,
+  };
+
+  it('pratinjau belum siap: tidak ada badan', () => {
+    const r = siapkanKirimSalin({ state: pratinjauState, pratinjau: PRATINJAU, siap: false });
+    assert.equal(r.badan, null);
+    assert.match(r.masalah, /Tunggu pratinjau/);
+  });
+  it('bukan langkah pratinjau (menyalin, sumber): tidak ada badan', () => {
+    for (const langkah of ['menyalin', 'sumber', 'tidakPasti', 'hasil', 'berjalanLain']) {
+      assert.equal(siapkanKirimSalin({ state: { ...pratinjauState, langkah }, pratinjau: PRATINJAU, siap: true }).badan, null, langkah);
+    }
+  });
+  it('siap: badan dari pilihan efektif', () => {
+    const r = siapkanKirimSalin({
+      state: { ...pratinjauState, pilihan: { kelasIds: [7, 99], sertakanJadwal: false, kosongIds: [OK1, OK2] } },
+      pratinjau: PRATINJAU,
+      siap: true,
+    });
+    assert.equal(r.masalah, null);
+    assert.deepEqual(r.badan, {
+      sumber_id: S_GANJIL, kelas_ids: [7], sertakan_jadwal: false, offering_kosong_ids: [OK1], konfirmasi_lintas_tahun: false,
+    });
+  });
+  it('lintas tahun: tanpa centang tidak dikirim; konfirmasi true hanya dari centang pengguna', () => {
+    const lintas = { ...PRATINJAU, sumber_id: S_LAMA, lintas_tahun: true };
+    const state = { ...pratinjauState, sumberId: S_LAMA };
+    const tanpa = siapkanKirimSalin({ state, pratinjau: lintas, siap: true, lintasTahun: true });
+    assert.equal(tanpa.badan, null);
+    assert.equal(tanpa.masalah, PESAN_GALAT_SALIN.KONFIRMASI_LINTAS_TAHUN_DIPERLUKAN);
+    const dengan = siapkanKirimSalin({ state: { ...state, konfirmasiLintas: true }, pratinjau: lintas, siap: true, lintasTahun: true });
+    assert.equal(dengan.badan.konfirmasi_lintas_tahun, true);
+    const bukanLintas = siapkanKirimSalin({ state: { ...pratinjauState, konfirmasiLintas: true }, pratinjau: PRATINJAU, siap: true });
+    assert.equal(bukanLintas.badan.konfirmasi_lintas_tahun, false, 'centang sisa tidak terkirim bila bukan lintas tahun');
+    assert.equal(perluKonfirmasiLintas({ lintasTahun: false }, { lintas_tahun: true }), true);
+    assert.equal(perluKonfirmasiLintas({ lintasTahun: true }, null), true);
+    assert.equal(perluKonfirmasiLintas(null, PRATINJAU), false);
+  });
+  it('tanpa kelas: tidak dikirim', () => {
+    const r = siapkanKirimSalin({ state: { ...pratinjauState, pilihan: { kelasIds: [] } }, pratinjau: PRATINJAU, siap: true });
+    assert.equal(r.badan, null);
+  });
+});
+
+describe('pratinjau sesuai yang dikirim (HIGH-1)', async () => {
+  const { ringkasKelasPratinjau } = await import('./salinSemester.js');
+
+  it('salin jadwal mati: tidak ada jadwal atau non-KBM yang akan dibuat atau ditolak', () => {
+    const r = ringkasPratinjau(PRATINJAU, { kelasIds: [7, 3], sertakanJadwal: false, kosongIds: [] });
+    assert.equal(r.jadwalDisalin, false);
+    assert.equal(r.jadwalDibuat, 0);
+    assert.equal(r.jadwalDitolak, 0);
+    assert.deepEqual(r.nonKbm, { diSumber: 4, akanDibuat: 0, sudahAda: 0, ditolak: 0 });
+    assert.equal(r.offeringDibuat, 6, 'mapel dan pengampu tetap disalin');
+    assert.equal(r.pengampuDibuat, 5);
+    const nyala = ringkasPratinjau(PRATINJAU, { kelasIds: [7, 3], sertakanJadwal: true, kosongIds: [] });
+    assert.equal(nyala.jadwalDibuat, 13);
+    assert.equal(nyala.nonKbm.akanDibuat, 3);
+  });
+  it('mapel kosong yang dicentang menambah tepat satu mapel dibuat per centang, tanpa pengampu', () => {
+    const r = ringkasPratinjau(PRATINJAU, { kelasIds: [7], sertakanJadwal: true, kosongIds: [OK1] });
+    assert.equal(r.offeringDibuat, 6);
+    assert.equal(r.kosongDipilih, 1);
+    assert.equal(r.pengampuDibuat, 4);
+    const kelasLain = ringkasPratinjau(PRATINJAU, { kelasIds: [7], sertakanJadwal: true, kosongIds: [OK2] });
+    assert.equal(kelasLain.offeringDibuat, 5, 'centang milik kelas tak terpilih tidak dihitung');
+  });
+  it('adopsi tanpa jadwal: batas atas, status belum pasti; SUDAH_ADA + centang kosong menjadi SEBAGIAN', () => {
+    const adopsi = { ...PRATINJAU.kelas[0], offering_akan_diadopsi: 2, status: 'ADOPSI' };
+    const mati = ringkasKelasPratinjau(adopsi, { sertakanJadwal: false, kosongIds: [] });
+    assert.equal(mati.diadopsiBatasAtas, true);
+    assert.equal(mati.statusPasti, false);
+    assert.equal(mati.jadwalDibuat, 0);
+    const nyala = ringkasKelasPratinjau(adopsi, { sertakanJadwal: true, kosongIds: [] });
+    assert.equal(nyala.diadopsiBatasAtas, false);
+    assert.equal(nyala.statusPasti, true);
+    const sudahAda = { ...PRATINJAU.kelas[0], status: 'SUDAH_ADA', offering_akan_dibuat: 0 };
+    assert.equal(ringkasKelasPratinjau(sudahAda, { sertakanJadwal: true, kosongIds: [OK1] }).statusKode, 'SEBAGIAN');
+    assert.equal(ringkasKelasPratinjau(sudahAda, { sertakanJadwal: true, kosongIds: [] }).statusKode, 'SUDAH_ADA');
+    assert.equal(ringkasKelasPratinjau(null, null).offeringDibuat, 0);
+  });
+});
+
+describe('daftar ditolak: total dan hitungan per alasan benar walau terpotong (MEDIUM-1)', async () => {
+  const { ditolakPratinjau, gabungDitolakPerKode } = await import('./salinSemester.js');
+  const banyak = (n, kelas, kode) => Array.from({ length: n }, (_, i) => ({
+    jadwal_sumber_id: `${kelas}-${kode}-${i}`, kelas_id: kelas, offering_sumber_id: 'x', nama_mapel: 'IPA', kode,
+  }));
+  const terpotong = {
+    ...PRATINJAU,
+    kelas: [
+      { ...PRATINJAU.kelas[0], jadwal_akan_ditolak: 5 },
+      { ...PRATINJAU.kelas[1], jadwal_akan_ditolak: 245 },
+    ],
+    ringkasan: { jadwal: { ditolak: 251 }, ditolak_per_kode: { BENTROK_GURU: 200, BENTROK_KELAS: 50, WAKTU_TIDAK_VALID: 1 } },
+    jadwal_ditolak: [...banyak(5, 7, 'BENTROK_KELAS'), ...banyak(195, 3, 'BENTROK_GURU')],
+    jadwal_ditolak_terpotong: true,
+  };
+
+  it('kelas sebagian: tampil = baris kelas terpilih, total = per kelas + baris tanpa kelas (bukan "200 dari 5")', () => {
+    const r = ditolakPratinjau(terpotong, { kelasIds: [7], sertakanJadwal: true });
+    assert.equal(r.tampil, 5);
+    assert.equal(r.total, 6, '5 milik kelas 7 + 1 tanpa kelas');
+    assert.equal(r.terpotong, true);
+  });
+  it('semua kelas: total dari ringkasan, hitungan per alasan dari ditolak_per_kode termasuk alasan yang terpotong', () => {
+    const r = ditolakPratinjau(terpotong, { kelasIds: [3, 7], sertakanJadwal: true });
+    assert.equal(r.tampil, 200);
+    assert.equal(r.total, 251);
+    assert.deepEqual(r.kelompok.map((g) => [g.kode, g.jumlah, g.baris.length]), [
+      ['BENTROK_GURU', 200, 195], ['BENTROK_KELAS', 50, 5], ['WAKTU_TIDAK_VALID', 1, 0],
+    ]);
+  });
+  it('tidak terpotong: tampil sama dengan total', () => {
+    const utuh = { ...PRATINJAU, jadwal_ditolak: banyak(1, 7, 'GURU_NONAKTIF'), ringkasan: { jadwal: { ditolak: 1 } } };
+    const r = ditolakPratinjau(utuh, { kelasIds: [7], sertakanJadwal: true });
+    assert.deepEqual([r.tampil, r.total, r.terpotong], [1, 1, false]);
+  });
+  it('salin jadwal mati: tidak ada daftar ditolak', () => {
+    assert.deepEqual(ditolakPratinjau(terpotong, { kelasIds: [7], sertakanJadwal: false }),
+      { kelompok: [], tampil: 0, total: 0, terpotong: false });
+  });
+  it('hasil salin memakai ditolak_per_kode', () => {
+    const r = ringkasHasilSalin({
+      ringkasan: { jadwal: { ditolak: 251 }, ditolak_per_kode: { BENTROK_GURU: 200, WAKTU_TIDAK_VALID: 51 } },
+      jadwal_ditolak: banyak(200, 3, 'BENTROK_GURU'),
+      jadwal_ditolak_terpotong: true,
+    }, 201);
+    assert.deepEqual(r.ditolak.map((g) => [g.kode, g.jumlah]), [['BENTROK_GURU', 200], ['WAKTU_TIDAK_VALID', 51]]);
+    assert.equal(r.totalDitolak, 251);
+    assert.equal(r.ditolakTampil, 200);
+    assert.deepEqual(gabungDitolakPerKode(null, { X: 'a' }), []);
+  });
+});
+
+describe('penyalinan yang masih berjalan saat dialog dibuka lagi (MEDIUM-6)', async () => {
+  const { keadaanAwalSalin, ringkasMutasiTerakhir, kunciMutasiSalin, PESAN_SALIN_LAIN_TANPA_HASIL } = await import('./salinSemester.js');
+
+  it('kunci mutasi per target, huruf kecil', () => {
+    assert.deepEqual(kunciMutasiSalin(S_GENAP.toUpperCase()), ['salin-semester', 'salin', S_GENAP]);
+  });
+  it('ada yang berjalan: dialog menunggu, tidak bisa memilih sumber atau menyalin', () => {
+    const s = keadaanAwalSalin(true);
+    assert.equal(s.langkah, 'berjalanLain');
+    assert.equal(reducerSalin(s, { type: 'PILIH_SUMBER', sumberId: S_GANJIL }), s);
+    assert.equal(reducerSalin(s, { type: 'KE_PRATINJAU' }), s);
+    assert.equal(reducerSalin(s, { type: 'MULAI_SALIN' }), s);
+    assert.equal(keadaanAwalSalin(false), KEADAAN_AWAL_SALIN);
+  });
+  it('selesai berhasil: hasil ditampilkan dari cache mutasi terakhir', () => {
+    const daftar = [
+      { mutationId: 1, state: { status: 'error', submittedAt: 10, error: new Error('Network Error') } },
+      { mutationId: 2, state: { status: 'success', submittedAt: 20, data: { status: 201, data: { a: 1 } } } },
+    ];
+    const r = ringkasMutasiTerakhir(daftar);
+    assert.deepEqual(r, { jenis: 'BERHASIL', status: 201, data: { a: 1 } });
+    const s = reducerSalin(keadaanAwalSalin(true), { type: 'LAIN_SELESAI', ringkasan: r });
+    assert.equal(s.langkah, 'hasil');
+    assert.deepEqual(s.hasil, { data: { a: 1 }, status: 201 });
+  });
+  it('selesai belum pasti atau ditolak: layar belum pasti atau kembali ke sumber dengan pesan', () => {
+    const tidakPasti = ringkasMutasiTerakhir([{ mutationId: 1, state: { status: 'error', submittedAt: 1, error: new Error('x') } }]);
+    assert.equal(reducerSalin(keadaanAwalSalin(true), { type: 'LAIN_SELESAI', ringkasan: tidakPasti }).langkah, 'tidakPasti');
+    const ditolak = ringkasMutasiTerakhir([
+      { mutationId: 1, state: { status: 'error', submittedAt: 1, error: galatHttp(409, { kode: 'SALIN_SEDANG_DIPROSES' }) } },
+    ]);
+    const s = reducerSalin(keadaanAwalSalin(true), { type: 'LAIN_SELESAI', ringkasan: ditolak });
+    assert.equal(s.langkah, 'sumber');
+    assert.equal(s.galat.jenis, 'SEDANG_DIPROSES');
+    const tanpa = reducerSalin(keadaanAwalSalin(true), { type: 'LAIN_SELESAI', ringkasan: ringkasMutasiTerakhir([]) });
+    assert.equal(tanpa.langkah, 'sumber');
+    assert.equal(tanpa.galat.pesan, PESAN_SALIN_LAIN_TANPA_HASIL);
+    assert.equal(ringkasMutasiTerakhir([{ state: { status: 'pending' } }]), null);
+  });
+});
+
+describe('?salin= di URL (MEDIUM-2, LOW-5)', async () => {
+  const { keputusanUrlSalin } = await import('./salinSemester.js');
+  it('buka sekali, tunggu saat memuat, peringatan bila terkunci atau tidak ada', () => {
+    const daftar = [GENAP, GANJIL, LAMA];
+    assert.equal(keputusanUrlSalin({ idUrl: null, daftar }).aksi, 'abaikan');
+    assert.equal(keputusanUrlSalin({ idUrl: S_GENAP, daftar }).aksi, 'buka');
+    assert.equal(keputusanUrlSalin({ idUrl: S_GENAP, daftar }).target, GENAP);
+    assert.equal(keputusanUrlSalin({ idUrl: 'baru', daftar, memuat: true }).aksi, 'tunggu');
+    assert.equal(keputusanUrlSalin({ idUrl: S_LAMA, daftar }).aksi, 'peringatan');
+    assert.equal(keputusanUrlSalin({ idUrl: 'baru', daftar }).aksi, 'peringatan');
+  });
+});
+
+describe('teks pengguna tanpa istilah server (LOW-4)', async () => {
+  const mod = await import('./salinSemester.js');
+  it('pesan yang tampil tidak memuat kata server', () => {
+    const teksTampil = [
+      mod.PESAN_BELUM_TERSEDIA, mod.PESAN_HASIL_TIDAK_PASTI, mod.PESAN_PRATINJAU_JARINGAN, mod.PESAN_GALAT_BAWAAN, mod.PESAN_VALIDASI,
+      mod.PESAN_SALIN_BERJALAN, mod.PESAN_SALIN_LAIN_TANPA_HASIL, ...Object.values(mod.PESAN_GALAT_SALIN),
+    ];
+    for (const t of teksTampil) assert.doesNotMatch(t, /server|Anda/i, t);
+  });
+  it('galat 5xx pratinjau tidak menampilkan "Internal Server Error"', () => {
+    const r = mod.klasifikasiGalatPratinjau(galatHttp(500, { msg: 'Internal Server Error' }));
+    assert.equal(r.pesan, mod.PESAN_GALAT_BAWAAN);
   });
 });
