@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
@@ -123,6 +124,7 @@ const IsiPrestasiSiswaEdit = ({ id, awal }) => {
   });
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: kunciSimpanEdit("PrestasiSiswa", id),
     mutationFn: (formData) =>
       kirimUnggah({

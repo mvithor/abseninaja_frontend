@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { QueryClient } from '@tanstack/react-query';
+import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from './ujiKomponen.js';
 
 const AKAR = fileURLToPath(new URL('..', import.meta.url));
@@ -105,28 +105,21 @@ before(async () => {
   });
 });
 
-async function jalankanLayar(nama, { gantiSesi }) {
+/** Merender komponen layar dengan server tiruan; `opsi()` merender ulang lalu mengembalikan opsi `useMutation`. */
+function siapkanLayar(nama, server) {
   const layar = LAYAR[nama];
-  const kunci = m.kunci.penyimpanKunciHasilTidakPasti;
-  kunci.bersihkan();
-  const kiriman = [];
   const pesan = [];
   let mutasi = [];
+  const queryClient = new QueryClient();
   globalThis.__uji = {
-    queryClient: new QueryClient(),
+    queryClient,
     potret: { potret: { id: '1', versi: 1, data: { anggota: [], pembina: [] } }, status: 'siap' },
     useQuery: () => ({ data: [], isLoading: false }),
     useMutation: (opsi) => {
       mutasi.push(opsi);
       return { mutate: () => {}, reset: () => {}, isPending: false };
     },
-    server: async (config) => {
-      kiriman.push(config.url);
-      if (kiriman.length > 1) return { data: { msg: 'ok', berhasil: 1, gagal: 0, berkas: [] } };
-      throw Object.assign(new Error('503'), {
-        response: { status: 503, data: { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, headers: { 'retry-after': '1' } },
-      });
-    },
+    server,
   };
 
   const ruang = m[nama];
@@ -144,7 +137,22 @@ async function jalankanLayar(nama, { gantiSesi }) {
   }
   const dangkal = renderDangkal(komponen, props);
   const render = () => { mutasi = []; return dangkal.render(); };
-  const aksi = await layar.jalankan({ render, mutasi: () => mutasi, sesiAwal: kunci.sesi() });
+  const opsi = () => { render(); return mutasi; };
+  return { layar, render, opsi, pesan, queryClient, mutasi: () => mutasi };
+}
+
+async function jalankanLayar(nama, { gantiSesi }) {
+  const kunci = m.kunci.penyimpanKunciHasilTidakPasti;
+  kunci.bersihkan();
+  const kiriman = [];
+  const { layar, render, mutasi, pesan } = siapkanLayar(nama, async (config) => {
+    kiriman.push(config.url);
+    if (kiriman.length > 1) return { data: { msg: 'ok', berhasil: 1, gagal: 0, berkas: [] } };
+    throw Object.assign(new Error('503'), {
+      response: { status: 503, data: { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, headers: { 'retry-after': '1' } },
+    });
+  });
+  const aksi = await layar.jalankan({ render, mutasi, sesiAwal: kunci.sesi() });
   pesan.length = 0;
 
   mock.timers.enable({ apis: ['setTimeout'] });
@@ -173,6 +181,51 @@ describe('setiap pemanggil kirimUnggah terpagar sesi', () => {
       assert.deepEqual(berganti.galat, []);
       assert.deepEqual(berganti.pesan, []);
       assert.ok(!teksPohon(berganti.pohon).includes('Sibuk'));
+    });
+  }
+});
+
+// Mutasi dijalankan oleh TanStack sungguhan: saat luring tidak boleh terjeda lalu terkirim sendiri ketika daring.
+const LAYAR_MUTASI = {
+  tambahPrestasiMurid: [0, new FormData()],
+  tambahPrestasiMadrasah: [0, new FormData()],
+  ubahPrestasiMurid: [0, new FormData()],
+  ubahPrestasiMadrasah: [0, new FormData()],
+  tambahEkskul: [0, new FormData()],
+  ubahEkskul: [0, { nama_ekskul: 'Pramuka', deskripsi: '', pembina_ids: [] }],
+  perangkatAjar: [0, undefined],
+  periksaBlankoLad: [0, { daftar: [{ file: xlsx }], meta: [] }],
+  simpanBlankoLad: [1, { daftar: [{ file: xlsx }], meta: [] }],
+};
+
+describe('sembilan mutasi unggah saat luring', () => {
+  for (const [nama, [urutan, isi]] of Object.entries(LAYAR_MUTASI)) {
+    it(`${nama}: gagal seketika tanpa jeda, dan tidak terkirim sendiri ketika daring`, async () => {
+      let daring = false;
+      const kiriman = [];
+      const { opsi, queryClient } = siapkanLayar(nama, async (config) => {
+        kiriman.push(daring);
+        throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', config });
+      });
+      onlineManager.setOnline(false);
+      queryClient.mount();
+      try {
+        const pengamat = new MutationObserver(queryClient, opsi()[urutan]);
+        const hasil = pengamat.mutate(isi).then(() => 'sukses', () => 'gagal');
+        for (let i = 0; i < 10; i += 1) await giliranBerikut();
+        assert.equal(pengamat.getCurrentResult().isPaused, false, 'mutasi terjeda');
+        assert.deepEqual(kiriman, [false], 'percobaan dilakukan saat itu juga');
+        assert.equal(await hasil, 'gagal');
+        daring = true;
+        onlineManager.setOnline(true);
+        await queryClient.resumePausedMutations();
+        for (let i = 0; i < 10; i += 1) await giliranBerikut();
+        assert.deepEqual(kiriman, [false], 'tidak ada kiriman sesudah daring');
+      } finally {
+        onlineManager.setOnline(true);
+        queryClient.unmount();
+        queryClient.clear();
+      }
     });
   }
 });

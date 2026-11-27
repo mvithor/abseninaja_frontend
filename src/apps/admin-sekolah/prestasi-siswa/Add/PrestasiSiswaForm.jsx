@@ -13,6 +13,7 @@ import {
   IconBuilding,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import Autocomplete from "@mui/material/Autocomplete";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
@@ -142,6 +143,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
   });
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: ["tambahPrestasiSiswa"],
     mutationFn: async (formData) => {
       const response = await kirimUnggah({

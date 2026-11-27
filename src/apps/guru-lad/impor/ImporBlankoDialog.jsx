@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Typography, useMediaQuery,
 } from '@mui/material';
@@ -69,6 +70,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   };
 
   const periksa = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ({ daftar, meta }) =>
       pratinjauImpor(daftar.map((b) => b.file), meta, {
         onStatus: (status) => {
@@ -92,6 +94,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   });
 
   const simpan = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ({ daftar, meta }) =>
       simpanImpor(daftar.map((b) => b.file), meta, {
         onStatus: (status) => {

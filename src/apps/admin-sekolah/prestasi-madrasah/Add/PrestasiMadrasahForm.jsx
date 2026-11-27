@@ -13,6 +13,7 @@ import {
   IconBuilding,
 } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { DatePicker } from "@mui/x-date-pickers";
@@ -111,6 +112,7 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
   const fotoPreviewUrl = useObjectUrl(fotoLokalPratinjau);
 
   const mutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: ["tambahPrestasiMadrasah"],
     mutationFn: async (formData) => {
       const response = await kirimUnggah({
