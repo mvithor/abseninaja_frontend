@@ -99,7 +99,8 @@ const LAYAR_EDIT = [
 describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', () => {
   it('usePotretFormEdit selalu mengambil ulang detail saat dipasang, membuang potret saat id berganti, dan menunggu simpanan berjalan', () => {
     const kode = baca('src/components/berkas/usePotretFormEdit.js');
-    assert.ok(kode.includes("useQuery({ queryKey, queryFn, refetchOnMount: 'always', staleTime: 0 })"));
+    // Sesudah keempat opsi ini hanya boleh ada `retry` opsional (dijaga `usePotretFormEdit.test.js`).
+    assert.match(kode, /useQuery\(\{\s*queryKey, queryFn, refetchOnMount: 'always', staleTime: 0,/);
     assert.ok(kode.includes('useIsMutating({ mutationKey })'));
     assert.ok(kode.includes('keadaanRef.current = keadaan;'));
     assert.ok(kode.includes('setIdGagalPotret(keadaan.potretGagal ? keadaan.idBatas : null);'));

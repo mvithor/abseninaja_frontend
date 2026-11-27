@@ -3,12 +3,12 @@
 export const KOSAKATA_API = new Set(`
   api v1 v2
   absensi absensi-mapel-hari-ini activation admin admin-kantin admin-mitra-industri admin-sekolah akses aktifkan
-  aktivasi aktivasi-akun aktivasi_wali alpha-per-kelas alumni anggota applicants approved arsip assign assign-context
+  aktivasi aktivasi-akun aktivasi_wali alpha-per-kelas alumni android anggota applicants approved arsip assign assign-context
   auth balasan belanja bentuk-pendidikan berkas breakdown-v2 buka-kunci bulk-pulang bulk-verify by-kelas cabut cancel
   catalog catatan classes close compliance-mapel-guru count-siswa dashboard data-siswa-kelas data-wali-siswa deadline
   detail dokumen dompet download dropdown edit ekskul eligible-enrollments evaluasi event-types export file fitur
   fitur-status fitur-tambahan form formulir ganti-sandi ganti-sandi-awal ganti-sandi-awal-admin generate-absensi-tanggal
-  generate-qr guru guru-bk guru-lad guru-mandiri guru-mapel hari import izin izin-siswa jadwal jadwal-ekskul jadwal-mapel
+  generate-qr guru guru-bk guru-lad guru-mandiri guru-mapel hari import ios izin izin-siswa jadwal jadwal-ekskul jadwal-mapel
   jadwal-tahapan jenis jurnal jurusan kandidat kantin kartu-pelajar katalog kategori-pegawai kategori-waktu kehadiran
   kelas keluarkan kelulusan kepala-jurusan konfigurasi-jurusan konteks kumpul lad lampiran lampiran-url laporan
   laporan-kehadiran-gerbang limit list lm login login-history logout manual mapel mapel-skkni-mapping masuk masukan
@@ -24,6 +24,7 @@ export const KOSAKATA_API = new Set(`
   semester semester-ajaran semesters session siswa siswa-pkl skkni-unit staf statistik statistik-kehadiran status
   status-kehadiran students subkategori summary super-admin tahun-ajaran tahun-ajaran-target tambah template
   template-kategori terpakai tersedia tim tingkat today toggle-active topup tp transaksi transfer transfer-kelas
-  tren-7-hari tugas-lampiran tugas-mapel unggah upload-file urutan users validasi wa wa-template waka-kurikulum waktu
+  tren-7-hari tugas-lampiran tugas-mapel unggah upload-file urutan users validasi versi-aplikasi wa wa-template
+  waka-kurikulum waktu
   wali-kelas wali-siswa wizard
 `.trim().split(/\s+/));

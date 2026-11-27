@@ -22,10 +22,16 @@ import {
  *
  * Layar memakai `potret` sebagai nilai awal komponen isi form yang diberi `key` id dan versi,
  * sehingga tidak ada efek yang menyalin data server ke state form.
+ *
+ * `retry` opsional (nilai opsi `retry` TanStack); bila tidak diberikan, bawaan QueryClient yang berlaku.
  */
-export default function usePotretFormEdit({ id, queryKey, queryFn, mutationKey }) {
+export default function usePotretFormEdit({ id, queryKey, queryFn, mutationKey, retry }) {
   const queryClient = useQueryClient();
-  const kueri = useQuery({ queryKey, queryFn, refetchOnMount: 'always', staleTime: 0 });
+  const kueri = useQuery({
+    queryKey, queryFn, refetchOnMount: 'always', staleTime: 0,
+    // Kunci `retry` yang bernilai undefined akan menimpa bawaan QueryClient, jadi hanya disertakan bila diberikan.
+    ...(retry === undefined ? {} : { retry }),
+  });
   const jumlahSimpanan = useIsMutating({ mutationKey });
   const adaSimpananBerjalan = jumlahSimpanan > 0;
   const keadaanRef = useRef(KEADAAN_AWAL_POTRET);
