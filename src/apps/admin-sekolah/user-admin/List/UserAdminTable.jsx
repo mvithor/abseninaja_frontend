@@ -16,9 +16,9 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconUserCheck, IconUserOff } from '@tabler/icons-react';
+import { IconEdit, IconRefresh, IconTrash, IconUserCheck, IconUserOff } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import { infoStatusAkunAdmin } from '../statusAdmin';
+import { aksiBarisAdmin, infoStatusAkunAdmin } from '../statusAdmin';
 
 const UserAdminTable = ({
     userAdmin,
@@ -152,28 +152,30 @@ const UserAdminTable = ({
                             </TableCell>
                             <TableCell>
                             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                                {tampilkanStatus && infoStatus?.aksi && typeof handleUbahStatus === 'function' && (
-                                    <Tooltip title={infoStatus.labelAksi} placement="bottom">
+                                {tampilkanStatus && typeof handleUbahStatus === 'function' && aksiBarisAdmin(adminUser).map((aksiBaris) => (
+                                    <Tooltip key={`${aksiBaris.aksi}-${aksiBaris.ulang}`} title={aksiBaris.label} placement="bottom">
                                         <IconButton
-                                            aria-label={infoStatus.labelAksi}
-                                            color={infoStatus.aksi === 'nonaktifkan' ? 'warning' : 'success'}
-                                            onClick={() => handleUbahStatus(adminUser, infoStatus.aksi)}
+                                            aria-label={aksiBaris.ariaLabel}
+                                            color={aksiBaris.warna}
+                                            onClick={() => handleUbahStatus(adminUser, aksiBaris)}
                                         >
-                                            {infoStatus.aksi === 'nonaktifkan' ? (
-                                                <IconUserOff width={18} />
-                                            ) : (
+                                            {aksiBaris.ikon === 'aktifkan' ? (
                                                 <IconUserCheck width={18} />
+                                            ) : aksiBaris.ikon === 'ulang' ? (
+                                                <IconRefresh width={18} />
+                                            ) : (
+                                                <IconUserOff width={18} />
                                             )}
                                         </IconButton>
                                     </Tooltip>
-                                )}
+                                ))}
                                 <Tooltip title="Edit" placement="bottom">
-                                <IconButton onClick={() => handleEdit(adminUser.user_id)}>
+                                <IconButton onClick={() => handleEdit(adminUser.user_id)} aria-label={`Edit ${adminUser.name || 'admin'}`}>
                                     <IconEdit width={18} />
                                 </IconButton>
                                 </Tooltip>
                                 <Tooltip title="Hapus" placement="bottom">
-                                <IconButton onClick={() => handleDelete(adminUser)}>
+                                <IconButton onClick={() => handleDelete(adminUser)} aria-label={`Hapus ${adminUser.name || 'admin'}`}>
                                     <IconTrash width={18} />
                                 </IconButton>
                                 </Tooltip>

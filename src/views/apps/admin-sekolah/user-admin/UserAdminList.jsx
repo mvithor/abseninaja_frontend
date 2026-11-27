@@ -29,19 +29,24 @@ import {
 } from "src/components/hapus/permintaanHapus";
 import { sasaranHapusUserAdmin } from "src/components/hapus/sasaranHapus";
 import UserAdminTable from "src/apps/admin-sekolah/user-admin/List/UserAdminTable";
+import PanelHasilTidakPasti from "src/components/alerts/PanelHasilTidakPasti";
 import {
   OPSI_MUTASI_STATUS_ADMIN,
   bacaGalatStatusAdmin,
   bacaHasilStatusAdmin,
   buatPermintaanStatusAdmin,
+  keadaanKonfirmasiStatusAdmin,
   kontenDialogStatusAdmin,
+  kunciSasaranAdmin,
   punyaStatusAkun,
 } from "src/apps/admin-sekolah/user-admin/statusAdmin";
+import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from "src/utils/hasilTidakPasti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const LARIK_KOSONG = Object.freeze([]);
+const KUNCI_DAFTAR_ADMIN = Object.freeze([Object.freeze(['userAdmin'])]);
 
 const fetchUserAdmin = async () => {
     try {
@@ -61,10 +66,9 @@ const UserAdminList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-    const [dialogStatus, setDialogStatus] = useState(null);
+    // Sasaran disimpan saat dialog menutup supaya judul dan isi tidak kosong selama memudar (C-L3).
+    const [dialogStatus, setDialogStatus] = useState({ terbuka: false, sasaran: null });
     const [galatStatus, setGalatStatus] = useState(null);
-    const [sudahMuatUlangStatus, setSudahMuatUlangStatus] = useState(false);
-    const [sedangMuatUlangDaftar, setSedangMuatUlangDaftar] = useState(false);
     const [peringatanStatus, setPeringatanStatus] = useState([]);
     const dialogHapus = useDialogHapus();
     const navigate = useNavigate();
@@ -76,6 +80,10 @@ const UserAdminList = () => {
     });
 
     const tampilkanStatus = punyaStatusAkun(userAdmin);
+    const sasaranStatus = dialogStatus.sasaran;
+    const kunciStatus = useKunciHasilTidakPasti(kunciSasaranAdmin(sasaranStatus?.userId), {
+        daftarKunciKueri: KUNCI_DAFTAR_ADMIN,
+    });
 
     const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
     useEffect(() => {
@@ -127,6 +135,7 @@ const UserAdminList = () => {
             return response.data;
         },
         onSuccess: (data, variables) => {
+            catatHasilMutasiPadaKunci({ kunci: kunciSasaranAdmin(variables.userId), hasilTidakPasti: false });
             queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
             const hasil = bacaHasilStatusAdmin(data, variables.aksi);
             setSuccess(hasil.pesan);
@@ -140,14 +149,17 @@ const UserAdminList = () => {
                     },
                 ]);
             }
-            setDialogStatus(null);
+            setDialogStatus((prev) => ({ ...prev, terbuka: false }));
             setGalatStatus(null);
-            setSudahMuatUlangStatus(false);
         },
         onError: (err, variables) => {
             const galat = bacaGalatStatusAdmin(err, variables.aksi);
-            setGalatStatus(galat);
-            setSudahMuatUlangStatus(false);
+            catatHasilMutasiPadaKunci({
+                kunci: kunciSasaranAdmin(variables.userId),
+                hasilTidakPasti: galat.hasilTidakPasti,
+                pesan: galat.pesan,
+            });
+            setGalatStatus(galat.hasilTidakPasti ? null : galat);
             if (galat.perluMuatUlang) {
                 queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
             }
@@ -172,7 +184,7 @@ const UserAdminList = () => {
         navigate('/dashboard/admin-sekolah/user-admin/tambah')
     }
 
-    const handleEdit = (id) => {
+    const handleEdit = () => {
         navigate(`#`)
     }
 
@@ -197,40 +209,36 @@ const UserAdminList = () => {
         setPage(0);
     };
 
-    const handleBukaDialogStatus = (row, aksi) => {
-        if (!row?.user_id || statusMutation.isPending) return;
+    const handleBukaDialogStatus = (row, aksiBaris) => {
+        if (!row?.user_id || !aksiBaris?.aksi || statusMutation.isPending) return;
         setGalatStatus(null);
-        setSudahMuatUlangStatus(false);
         setDialogStatus({
-            userId: row.user_id,
-            nama: row.name || '',
-            aksi,
+            terbuka: true,
+            sasaran: {
+                userId: row.user_id,
+                nama: row.name || '',
+                aksi: aksiBaris.aksi,
+                ulang: Boolean(aksiBaris.ulang),
+            },
         });
     };
 
-    const handleTutupDialogStatus = () => {
-        if (statusMutation.isPending || sedangMuatUlangDaftar) return;
-        setDialogStatus(null);
-        setGalatStatus(null);
-        setSudahMuatUlangStatus(false);
-    };
+    const keadaanKonfirmasi = keadaanKonfirmasiStatusAdmin({
+        memproses: statusMutation.isPending,
+        sedangMuatUlang: kunciStatus.sedangMuatUlang,
+        entriKunci: kunciStatus.entri,
+    });
 
-    const handleMuatUlangSetelahTidakPasti = async () => {
-        if (sedangMuatUlangDaftar) return;
-        setSedangMuatUlangDaftar(true);
-        try {
-            await queryClient.refetchQueries({ queryKey: ['userAdmin'] });
-            setSudahMuatUlangStatus(true);
-        } finally {
-            setSedangMuatUlangDaftar(false);
-        }
+    const handleTutupDialogStatus = () => {
+        if (statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
+        setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+        setGalatStatus(null);
     };
 
     const handleKonfirmasiStatus = () => {
-        if (!dialogStatus || statusMutation.isPending) return;
-        if (galatStatus?.hasilTidakPasti && !sudahMuatUlangStatus) return;
+        if (!dialogStatus.terbuka || !sasaranStatus || keadaanKonfirmasi.terkunci) return;
         setGalatStatus(null);
-        statusMutation.mutate(dialogStatus);
+        statusMutation.mutate({ userId: sasaranStatus.userId, nama: sasaranStatus.nama, aksi: sasaranStatus.aksi });
     };
 
     const handleTutupPeringatanStatus = (id) => {
@@ -241,11 +249,7 @@ const UserAdminList = () => {
         setPeringatanStatus((prev) => prev.filter((item) => item.id !== id));
     };
 
-    const kontenDialog = dialogStatus ? kontenDialogStatusAdmin(dialogStatus) : null;
-    const konfirmasiStatusTerkunci =
-        statusMutation.isPending ||
-        sedangMuatUlangDaftar ||
-        Boolean(galatStatus?.hasilTidakPasti && !sudahMuatUlangStatus);
+    const kontenDialog = sasaranStatus ? kontenDialogStatusAdmin(sasaranStatus) : null;
 
     return (
         <PageContainer title="Pengguna Administrator" description="Pengguna Administrator">
@@ -309,48 +313,37 @@ const UserAdminList = () => {
                 onKonfirmasi={handleDelete}
             />
             <Dialog
-                open={Boolean(dialogStatus)}
+                open={dialogStatus.terbuka}
                 onClose={handleTutupDialogStatus}
                 maxWidth="sm"
                 fullWidth
             >
                 <DialogTitle>{kontenDialog?.judul}</DialogTitle>
                 <DialogContent>
-                    <Typography variant="body2" sx={{ mb: galatStatus ? 2 : 0 }}>
+                    <Typography variant="body2" sx={{ mb: galatStatus || kunciStatus.entri ? 2 : 0 }}>
                         {kontenDialog?.deskripsi}
                     </Typography>
+                    <PanelHasilTidakPasti
+                        entri={kunciStatus.entri}
+                        labelDaftar="daftar admin"
+                        onMuatUlang={kunciStatus.muatUlang}
+                        dinonaktifkan={statusMutation.isPending}
+                    />
                     {galatStatus && (
                         <AlertOtomatis
-                            severity={galatStatus.hasilTidakPasti ? "warning" : "error"}
+                            severity="error"
                             durasi={0}
                             tombolTutup
                             onTutup={() => setGalatStatus(null)}
                         >
                             <Typography variant="body2">{galatStatus.pesan}</Typography>
-                            {galatStatus.hasilTidakPasti && (
-                                <Box sx={{ mt: 1 }}>
-                                    <Button
-                                        size="small"
-                                        variant="outlined"
-                                        color="inherit"
-                                        onClick={handleMuatUlangSetelahTidakPasti}
-                                        disabled={sedangMuatUlangDaftar || statusMutation.isPending}
-                                    >
-                                        {sedangMuatUlangDaftar
-                                            ? "Memuat Ulang..."
-                                            : sudahMuatUlangStatus
-                                                ? "Muat Ulang Lagi"
-                                                : "Muat Ulang Daftar"}
-                                    </Button>
-                                </Box>
-                            )}
                         </AlertOtomatis>
                     )}
                 </DialogContent>
                 <DialogActions>
                     <Button
                         onClick={handleTutupDialogStatus}
-                        disabled={statusMutation.isPending || sedangMuatUlangDaftar}
+                        disabled={statusMutation.isPending || kunciStatus.sedangMuatUlang}
                     >
                         Batal
                     </Button>
@@ -358,7 +351,7 @@ const UserAdminList = () => {
                         variant="contained"
                         color={kontenDialog?.warnaKonfirmasi || "primary"}
                         onClick={handleKonfirmasiStatus}
-                        disabled={konfirmasiStatusTerkunci}
+                        disabled={keadaanKonfirmasi.terkunci}
                     >
                         {statusMutation.isPending ? "Memproses..." : kontenDialog?.labelKonfirmasi}
                     </Button>

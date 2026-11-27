@@ -1,6 +1,15 @@
 // Keputusan murni status akun dan aksi nonaktifkan/aktifkan admin sekolah (A4a).
 // Tanpa impor React/MUI/axios agar dapat diuji langsung di node:test.
 
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  adalahEndpointBelumAda,
+  bolehKirimSasaran,
+  buatGalatTanpaKirim,
+  klasifikasiHasilTidakPasti,
+  teksServerAman,
+} from '../../../utils/hasilTidakPasti.js';
+
 export const KODE_GALAT_STATUS_ADMIN = Object.freeze({
   NONAKTIF_DIRI_SENDIRI: 'NONAKTIF_DIRI_SENDIRI',
   ADMIN_TERAKHIR: 'ADMIN_TERAKHIR',
@@ -14,9 +23,17 @@ export const KODE_GALAT_STATUS_ADMIN = Object.freeze({
 });
 
 export const PESAN_HASIL_TIDAK_PASTI = (
-  'Koneksi terputus atau server tidak merespons tepat waktu. '
+  'Koneksi terputus atau server tidak menjawab dengan pasti. '
   + 'Hasil perubahan status belum dapat dipastikan; muat ulang daftar admin terlebih dahulu sebelum mencoba lagi.'
 );
+
+export const PESAN_STATUS_ADMIN_BELUM_TERSEDIA = 'Layanan ubah status admin belum tersedia di server ini.';
+
+/** Kunci hasil belum pasti per akun admin. */
+export function kunciSasaranAdmin(userId) {
+  const id = Number(userId);
+  return Number.isInteger(id) && id > 0 ? `admin:${id}` : null;
+}
 
 const PESAN_BAWAAN_KODE = Object.freeze({
   [KODE_GALAT_STATUS_ADMIN.NONAKTIF_DIRI_SENDIRI]:
@@ -94,16 +111,43 @@ export function infoStatusAkunAdmin(statusAkun) {
 }
 
 /**
+ * Aksi status pada baris admin (C-H1). Akun `nonaktif` juga mendapat "Ulangi nonaktifkan": di backend d756b29
+ * (`layanan-status-admin-sekolah.js`) nonaktifkan pada akun yang sudah nonaktif adalah `berubah: false` dan
+ * `jalankanEfekAkun` (sesi, token notifikasi, cache) tetap dijalankan; penolakan yang tersisa hanya 404 kepemilikan
+ * dan 409 akun anonim (`aturStatusAkun` keluar lebih awal saat status sama).
+ */
+export function aksiBarisAdmin(baris) {
+  const info = infoStatusAkunAdmin(baris?.status_akun);
+  const nama = teksTerisi(baris?.name) ?? 'admin';
+  if (info.status === 'aktif') {
+    return [{ aksi: 'nonaktifkan', ulang: false, label: 'Nonaktifkan', ariaLabel: `Nonaktifkan ${nama}`, warna: 'warning', ikon: 'nonaktifkan' }];
+  }
+  if (info.status === 'nonaktif') {
+    return [
+      { aksi: 'aktifkan', ulang: false, label: 'Aktifkan kembali', ariaLabel: `Aktifkan kembali ${nama}`, warna: 'success', ikon: 'aktifkan' },
+      { aksi: 'nonaktifkan', ulang: true, label: 'Ulangi nonaktifkan (cabut sesi)', ariaLabel: `Ulangi nonaktifkan ${nama}`, warna: 'warning', ikon: 'ulang' },
+    ];
+  }
+  return [];
+}
+
+/** Keadaan tombol konfirmasi dialog status admin: terkunci selama proses, muat ulang, atau kunci hasil belum pasti. */
+export function keadaanKonfirmasiStatusAdmin({ memproses = false, sedangMuatUlang = false, entriKunci = null } = {}) {
+  const terkunci = sedangMuatUlang || !bolehKirimSasaran({ entriKunci, memproses });
+  return { terkunci };
+}
+
+/**
  * Membangun URL dan konfigurasi permintaan perubahan status admin sekolah.
  * Backend mewajibkan badan kosong (`Joi.object({}).unknown(false)`).
  */
 export function buatPermintaanStatusAdmin({ userId, aksi }) {
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) {
-    throw new Error('ID admin tidak valid.');
+    throw buatGalatTanpaKirim('ID admin tidak valid.');
   }
   if (aksi !== 'nonaktifkan' && aksi !== 'aktifkan') {
-    throw new Error('Aksi status admin tidak valid.');
+    throw buatGalatTanpaKirim('Aksi status admin tidak valid.');
   }
   return {
     url: `/api/v1/admin-sekolah/users/admin/${id}/${aksi}`,
@@ -115,7 +159,7 @@ export function buatPermintaanStatusAdmin({ userId, aksi }) {
  * Menyusun judul, isi akibat sesuai kode backend, dan label tombol untuk dialog konfirmasi.
  * Tanpa kata ganti orang kedua.
  */
-export function kontenDialogStatusAdmin({ aksi, nama }) {
+export function kontenDialogStatusAdmin({ aksi, nama, ulang = false }) {
   const namaTampil = teksTerisi(nama) || 'admin ini';
   if (aksi === 'aktifkan') {
     return {
@@ -125,6 +169,17 @@ export function kontenDialogStatusAdmin({ aksi, nama }) {
         + 'Sesi masuk dan tautan aktivasi lama tidak dipulihkan.',
       labelKonfirmasi: 'Aktifkan Kembali',
       warnaKonfirmasi: 'primary',
+    };
+  }
+  if (ulang) {
+    return {
+      judul: 'Ulangi Nonaktifkan Admin Sekolah',
+      deskripsi:
+        `Akun admin "${namaTampil}" tetap nonaktif. Server menjalankan ulang pencabutan semua sesi masuknya, `
+        + 'penghapusan token notifikasi perangkat, dan pembersihan cache hak akses. '
+        + 'Gunakan bila sebelumnya muncul peringatan bahwa sesi belum berhasil dicabut.',
+      labelKonfirmasi: 'Ulangi Nonaktifkan',
+      warnaKonfirmasi: 'warning',
     };
   }
   return {
@@ -164,24 +219,35 @@ export function bacaHasilStatusAdmin(respons, aksi) {
 
 /**
  * Membaca galat mutasi status admin (urutan: `msg` -> `message` -> bawaan `kode` -> bawaan umum).
- * Galat tanpa respons server ditandai `hasilTidakPasti: true` agar daftar dimuat ulang dulu sebelum mencoba lagi.
+ * Hasil belum pasti mengikuti aturan bersama (`klasifikasiHasilTidakPasti`: tanpa respons dan SEMUA 5xx).
  */
 export function bacaGalatStatusAdmin(error, aksi) {
-  const respons = error?.response;
-  if (!respons || typeof respons !== 'object') {
+  const info = klasifikasiHasilTidakPasti(error);
+  if (info.hasilTidakPasti) {
     return {
-      status: null,
+      status: info.status,
       kode: 'HASIL_TIDAK_PASTI',
       pesan: PESAN_HASIL_TIDAK_PASTI,
       hasilTidakPasti: true,
       perluMuatUlang: true,
+      layananBelumTersedia: false,
     };
   }
 
-  const status = typeof respons.status === 'number' ? respons.status : null;
-  const data = respons.data && typeof respons.data === 'object' ? respons.data : null;
+  if (adalahEndpointBelumAda(error)) {
+    return {
+      status: info.status,
+      kode: null,
+      pesan: PESAN_STATUS_ADMIN_BELUM_TERSEDIA,
+      hasilTidakPasti: false,
+      perluMuatUlang: false,
+      layananBelumTersedia: true,
+    };
+  }
+
+  const { status, data } = info;
   const kode = teksTerisi(data?.kode);
-  const pesanServer = teksTerisi(data?.msg) ?? teksTerisi(data?.message);
+  const pesanServer = teksServerAman(data?.msg) ?? teksServerAman(data?.message);
   const pesanKode = kode && Object.hasOwn(PESAN_BAWAAN_KODE, kode) ? PESAN_BAWAAN_KODE[kode] : null;
   const pesanBawaan =
     status === 404
@@ -193,13 +259,11 @@ export function bacaGalatStatusAdmin(error, aksi) {
   return {
     status,
     kode,
-    pesan: pesanServer ?? pesanKode ?? pesanBawaan,
+    pesan: pesanServer ?? pesanKode ?? (error?.tanpaKirim ? teksTerisi(error.message) : null) ?? pesanBawaan,
     hasilTidakPasti: false,
     perluMuatUlang: status === 404 || kode === KODE_GALAT_STATUS_ADMIN.AKUN_TIDAK_ADA,
+    layananBelumTersedia: false,
   };
 }
 
-export const OPSI_MUTASI_STATUS_ADMIN = Object.freeze({
-  retry: false,
-  networkMode: 'always',
-});
+export const OPSI_MUTASI_STATUS_ADMIN = OPSI_MUTASI_TANPA_JEDA;
