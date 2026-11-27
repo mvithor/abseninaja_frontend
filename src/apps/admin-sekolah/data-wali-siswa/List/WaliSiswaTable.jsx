@@ -3,11 +3,15 @@ import {
   Typography, TableHead, Table, TableBody, Tooltip, TableCell, TablePagination,
   TableRow, TableFooter, IconButton, TableContainer, Box, Paper, CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconRefresh, IconCheck } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconRefresh, IconCheck, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { bolehTerbitkanUlangTautanWali } from '../tautanAktivasiWali';
+
+const DAFTAR_KOSONG = [];
+const SET_KOSONG = new Set();
 
 const WaliSiswaTable = ({
-  waliSiswa = [],
+  waliSiswa = DAFTAR_KOSONG,
   page,
   rowsPerPage,
   totalCount,
@@ -16,9 +20,10 @@ const WaliSiswaTable = ({
   handleEdit,
   handleDelete,
   handleResend,
+  handleTerbitkanTautan,
   tampilkanResend = true,
-  resendLoadingIds = new Set(),
-  resendSentIds = new Set(),
+  resendLoadingIds = SET_KOSONG,
+  resendSentIds = SET_KOSONG,
   isLoading,
   isError,
   errorMessage,
@@ -73,6 +78,8 @@ const WaliSiswaTable = ({
               waliSiswa.map((row, index) => {
                 const isResending = resendLoadingIds.has(row.id);
                 const isSent = resendSentIds.has(row.id);
+                const bisaTerbitkanTautan = Boolean(handleTerbitkanTautan && bolehTerbitkanUlangTautanWali(row));
+                const namaWaliLabel = row.nama_wali && row.nama_wali !== '-' ? row.nama_wali : 'wali';
                 return (
                   <TableRow key={row.id}>
                     <TableCell><Typography sx={{ fontSize:'1rem' }}>{startIndex + index + 1}</Typography></TableCell>
@@ -86,6 +93,16 @@ const WaliSiswaTable = ({
                     <TableCell align="center"><Typography sx={{ fontSize:'1rem' }}>{row.status_akun || '-'}</Typography></TableCell>
                     <TableCell>
                       <Box sx={{ display:'flex', justifyContent:'center', alignItems:'center', gap:0.5 }}>
+                        {bisaTerbitkanTautan && (
+                          <Tooltip title="Terbitkan Ulang Tautan Aktivasi" placement="bottom">
+                            <IconButton
+                              aria-label={`Terbitkan ulang tautan aktivasi ${namaWaliLabel}`}
+                              onClick={() => handleTerbitkanTautan(row)}
+                            >
+                              <IconKey width={18} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                         {tampilkanResend && (
                           <>
                             <Tooltip title="Resend Info Akun" placement="bottom">
@@ -149,6 +166,7 @@ WaliSiswaTable.propTypes = {
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
   handleResend: PropTypes.func,
+  handleTerbitkanTautan: PropTypes.func,
   tampilkanResend: PropTypes.bool,
   resendLoadingIds: PropTypes.object,
   resendSentIds: PropTypes.object,
