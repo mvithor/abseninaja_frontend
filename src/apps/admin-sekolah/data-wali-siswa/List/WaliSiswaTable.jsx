@@ -33,7 +33,7 @@ const WaliSiswaTable = ({
             <TableRow>
               <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>No</Typography></TableCell>
               <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Wali</Typography></TableCell>
-              <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Siswa</Typography></TableCell>
+              <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Murid</Typography></TableCell>
               <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Kelas</Typography></TableCell>
               <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Hubungan</Typography></TableCell>
               <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nomor Telepon</Typography></TableCell>
@@ -65,7 +65,7 @@ const WaliSiswaTable = ({
               <TableRow>
                 <TableCell colSpan={10}>
                   <Box sx={{ display:'flex', justifyContent:'center', alignItems:'center', minHeight:100, textAlign:'center' }}>
-                    <Typography variant="h6">Tidak ada data wali siswa tersedia</Typography>
+                    <Typography variant="h6">Tidak ada data wali murid tersedia</Typography>
                   </Box>
                 </TableCell>
               </TableRow>

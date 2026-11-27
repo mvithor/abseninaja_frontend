@@ -81,7 +81,7 @@ const UserSiswaTable = ({
               <TableRow>
                 <TableCell colSpan={5}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 100, textAlign: 'center' }}>
-                    <Typography variant="h6">Tidak ada pengguna siswa ditemukan</Typography>
+                    <Typography variant="h6">Tidak ada pengguna murid ditemukan</Typography>
                   </Box>
                 </TableCell>
               </TableRow>

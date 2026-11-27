@@ -149,6 +149,49 @@ export function perbaruiStatusSesiDiCache(cacheSebelumnya, sekolahId, statusBaru
   };
 }
 
+const normalisasiTeksBanding = (teks) => (
+  String(teks || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+);
+
+const adalahKalimatWhatsappTidakOtomatis = (kalimat) => (
+  /(layanan\s+)?whatsapp.*(nonaktif|dinonaktifkan|tidak aktif|mati)/i.test(kalimat)
+  || /informasi akun.*tidak dikirim otomatis/i.test(kalimat)
+  || /sampaikan.*manual|disampaikan.*kepada wali/i.test(kalimat)
+);
+
+/**
+ * Menentukan apakah `peringatan` dari server mengulang makna yang sudah disampaikan di `pesan`
+ * (misalnya saat WhatsApp nonaktif di `addWaliSiswa`, di mana `msg` dan `peringatan` sama-sama
+ * menyatakan informasi akun tidak dikirim otomatis melalui WhatsApp).
+ * Peringatan lain atau peringatan yang memuat kalimat tambahan tidak ditelan.
+ */
+export function peringatanSamaDenganPesan(pesan, peringatan) {
+  const teksPesan = teksTerisi(pesan);
+  const teksPeringatan = teksTerisi(peringatan);
+  if (!teksPesan || !teksPeringatan) return false;
+
+  const normalPesan = normalisasiTeksBanding(teksPesan);
+  const normalPeringatan = normalisasiTeksBanding(teksPeringatan);
+  if (normalPeringatan && normalPesan.includes(normalPeringatan)) {
+    return true;
+  }
+
+  const pesanMenyebutWaTidakOtomatis = (
+    /whatsapp/i.test(teksPesan) && /tidak dikirim otomatis/i.test(teksPesan)
+  );
+  if (!pesanMenyebutWaTidakOtomatis) return false;
+
+  const kalimatPeringatan = teksPeringatan
+    .split(/[.;!\n]+/)
+    .map((bagian) => bagian.trim())
+    .filter(Boolean);
+  return kalimatPeringatan.length > 0 && kalimatPeringatan.every(adalahKalimatWhatsappTidakOtomatis);
+}
+
 /**
  * Membaca respons sukses `POST /api/v1/admin-sekolah/wali-siswa`.
  * Menentukan apakah panel informasi menetap (peringatan, email, link_aktivasi) harus ditampilkan
@@ -158,7 +201,8 @@ export function bacaHasilTambahWali(respons) {
   const body = adalahObjekBiasa(respons) ? respons : {};
   const data = adalahObjekBiasa(body.data) ? body.data : {};
   const pesan = teksTerisi(body.msg) ?? teksTerisi(body.message) ?? 'Wali murid berhasil ditambahkan.';
-  const peringatan = teksTerisi(body.peringatan);
+  const peringatanMentah = teksTerisi(body.peringatan);
+  const peringatan = peringatanSamaDenganPesan(pesan, peringatanMentah) ? null : peringatanMentah;
   const email = teksTerisi(data.email);
   const linkAktivasi = teksTerisi(data.link_aktivasi);
   const totalAnakAngka = Number(data.total_anak);
@@ -170,7 +214,7 @@ export function bacaHasilTambahWali(respons) {
     email,
     linkAktivasi,
     totalAnak,
-    perluPanelMenetap: Boolean(peringatan || linkAktivasi),
+    perluPanelMenetap: Boolean(peringatanMentah || linkAktivasi),
   };
 }
 

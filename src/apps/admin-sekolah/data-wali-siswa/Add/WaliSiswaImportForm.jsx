@@ -311,10 +311,10 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
               }}
             >
               <Typography variant="caption" fontWeight={600}>
-                Referensi nama siswa untuk kolom <code>nama_siswa</code>{' '}
+                Referensi nama murid untuk kolom <code>nama_siswa</code>{' '}
                 {siswaList.length > 0 && (
                   <Typography component="span" variant="caption" color="text.secondary">
-                    ({siswaList.length} siswa)
+                    ({siswaList.length} murid)
                   </Typography>
                 )}
               </Typography>
@@ -324,7 +324,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
               {siswaList.length === 0 ? (
                 <Box sx={{ px: 2, py: 2 }}>
                   <Typography variant="caption" color="text.secondary">
-                    Belum ada data siswa. Import siswa terlebih dahulu sebelum import wali siswa.
+                    Belum ada data murid. Import murid terlebih dahulu sebelum import wali murid.
                   </Typography>
                 </Box>
               ) : (
@@ -332,7 +332,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Nama Siswa</TableCell>
+                        <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Nama Murid</TableCell>
                         <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Kelas</TableCell>
                       </TableRow>
                     </TableHead>

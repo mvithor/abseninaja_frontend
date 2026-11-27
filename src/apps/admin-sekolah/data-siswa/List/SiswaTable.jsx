@@ -84,7 +84,7 @@ const SiswaTable = ({
               <TableRow>
                 <TableCell colSpan={5}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px', textAlign: 'center' }}>
-                    <Typography variant="h6">Tidak ada data siswa</Typography>
+                    <Typography variant="h6">Tidak ada data murid</Typography>
                   </Box>
                 </TableCell>
               </TableRow>

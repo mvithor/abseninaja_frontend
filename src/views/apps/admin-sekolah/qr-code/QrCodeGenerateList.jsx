@@ -1,5 +1,5 @@
 import Grid from "@mui/material/Grid";
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Box,
   MenuItem,
@@ -39,6 +39,8 @@ const QrCodeGenerateList = () => {
   const [dialogPratinjauTerbuka, setDialogPratinjauTerbuka] = useState(false);
   const [sedangUnduhKelas, setSedangUnduhKelas] = useState(false);
   const [sedangUnduhSiswa, setSedangUnduhSiswa] = useState(false);
+  const kunciUnduhKelasRef = useRef(false);
+  const kunciUnduhSiswaRef = useRef(false);
   const [error, setError] = useState('');
 
   // Fetch kelas
@@ -114,18 +116,19 @@ const QrCodeGenerateList = () => {
 
   // Isi pratinjau dipertahankan sampai dialog selesai memudar; dibuang saat transisi keluar selesai.
   const closePreview = () => {
-    if (sedangUnduhSiswa) return;
+    if (kunciUnduhSiswaRef.current || sedangUnduhSiswa) return;
     setDialogPratinjauTerbuka(false);
   };
 
   // Handle download kartu pelajar seluruh kelas (ZIP)
   const handleDownloadKelas = async () => {
-    if (sedangUnduhKelas) return;
+    if (kunciUnduhKelasRef.current || sedangUnduhKelas) return;
     if (!selectedKelas) {
       setError('Pilih kelas terlebih dahulu.');
       return;
     }
 
+    kunciUnduhKelasRef.current = true;
     setError('');
     setSedangUnduhKelas(true);
     try {
@@ -143,19 +146,21 @@ const QrCodeGenerateList = () => {
       const info = await bacaGalatKartuPelajar(err, 'kelas');
       if (!info.dibatalkan) setError(info.pesan);
     } finally {
+      kunciUnduhKelasRef.current = false;
       setSedangUnduhKelas(false);
     }
   };
 
   // Handle download kartu pelajar satuan (PNG) dari dialog pratinjau
   const handleDownloadSiswa = async () => {
-    if (sedangUnduhSiswa) return;
+    if (kunciUnduhSiswaRef.current || sedangUnduhSiswa) return;
     const permintaan = buatPermintaanUnduhKartuMurid(pratinjau);
     if (!permintaan) {
       setPratinjau((prev) => (prev ? { ...prev, galatUnduh: 'Murid untuk kartu ini tidak diketahui. Tutup lalu buka ulang pratinjau.' } : prev));
       return;
     }
 
+    kunciUnduhSiswaRef.current = true;
     setPratinjau((prev) => (prev ? { ...prev, galatUnduh: '' } : prev));
     setSedangUnduhSiswa(true);
     try {
@@ -167,13 +172,14 @@ const QrCodeGenerateList = () => {
         setPratinjau((prev) => (prev ? { ...prev, galatUnduh: info.pesan } : prev));
       }
     } finally {
+      kunciUnduhSiswaRef.current = false;
       setSedangUnduhSiswa(false);
     }
   };
 
   return (
     <PageContainer title="Generate QR-Code" description="Generate QR-Code">
-      <ParentCard title="Generate QR-Code Siswa">
+      <ParentCard title="Generate QR-Code Murid">
         {error && (
           <AlertOtomatis
             severity="error"
@@ -225,7 +231,7 @@ const QrCodeGenerateList = () => {
             </CustomSelect>
             </Grid>
             <Grid size={{ xs: 12, sm: 5 }}>
-            <CustomFormLabel sx={{ mt: 1.85 }}>Nama Siswa</CustomFormLabel>
+            <CustomFormLabel sx={{ mt: 1.85 }}>Nama Murid</CustomFormLabel>
             <CustomSelect
                 name="id"
                 value={selectedSiswa}
@@ -233,7 +239,7 @@ const QrCodeGenerateList = () => {
                 displayEmpty
                 disabled={loadingSiswa || !selectedKelas}
                 fullWidth
-                inputProps={{ "aria-label": "Pilih Siswa" }}
+                inputProps={{ "aria-label": "Pilih Murid" }}
                 MenuProps={{
                 anchorOrigin: {
                     vertical: "bottom",
@@ -252,7 +258,7 @@ const QrCodeGenerateList = () => {
                 }}
             >
                 <MenuItem value="" disabled>
-                Pilih Siswa
+                Pilih Murid
                 </MenuItem>
                 {siswa.map((s) => (
                 <MenuItem key={`siswa-${s.id}`} value={s.id}>

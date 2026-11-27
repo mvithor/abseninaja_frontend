@@ -165,7 +165,7 @@ const SiswaList = () => {
       const hasil = dialogHapus.catatBerhasil(res, {
         idSasaran: variables.id,
         nama: variables.nama,
-        pesanBawaan: 'Data siswa berhasil dihapus',
+        pesanBawaan: 'Data murid berhasil dihapus',
       });
       setSuccess(hasil.pesan);
       setError('');
@@ -173,7 +173,7 @@ const SiswaList = () => {
     },
     onError: (err, variables) => {
       const penolakan = bacaPenolakanHapus(err, {
-        pesanBawaan: 'Terjadi kesalahan saat menghapus data siswa',
+        pesanBawaan: 'Terjadi kesalahan saat menghapus data murid',
       });
       dialogHapus.catatGalat(penolakan, {
         idSasaran: variables.id,
@@ -304,8 +304,8 @@ const SiswaList = () => {
   };
 
   return (
-    <PageContainer title="Data Siswa" description="Data Siswa">
-      <ParentCard title="Data Siswa">
+    <PageContainer title="Data Murid" description="Data Murid">
+      <ParentCard title="Data Murid">
         <Alerts error={error} success={success} />
         <PanelPeringatanHapus
           peringatan={dialogHapus.daftarPeringatan}
@@ -341,11 +341,11 @@ const SiswaList = () => {
           <SearchButton
             value={filters.q}
             onChange={handleSearchChange}
-            placeholder="Cari Nama Siswa"
+            placeholder="Cari Nama Murid"
           />
           <Box sx={{ display: "flex", gap: 1 }}>
             <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
-              Tambah Siswa
+              Tambah Murid
             </AddButton>
             <FilterButton onClick={openFilter} />
           </Box>
@@ -394,7 +394,7 @@ const SiswaList = () => {
 
       {/* Dialog Filter */}
       <Dialog open={filterOpen} onClose={closeFilter} fullWidth maxWidth="sm">
-        <DialogTitle>Filter Siswa</DialogTitle>
+        <DialogTitle>Filter Murid</DialogTitle>
         <DialogContent>
           <CustomFormLabel htmlFor="kelas_id" sx={{ mt: 1.85 }}>
             Kelas

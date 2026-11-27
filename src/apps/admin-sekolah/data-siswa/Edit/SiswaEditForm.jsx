@@ -38,7 +38,7 @@ const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, is
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -5 }}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
-            <CustomFormLabel htmlFor="name" sx={{ mt: 3 }}>Nama Siswa</CustomFormLabel>
+            <CustomFormLabel htmlFor="name" sx={{ mt: 3 }}>Nama Murid</CustomFormLabel>
             <CustomOutlinedInput
               id="name"
               name="name"

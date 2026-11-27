@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -70,6 +70,7 @@ const UserAdminList = () => {
     const [dialogStatus, setDialogStatus] = useState({ terbuka: false, sasaran: null });
     const [galatStatus, setGalatStatus] = useState(null);
     const [peringatanStatus, setPeringatanStatus] = useState([]);
+    const kunciKirimStatusRef = useRef(false);
     const dialogHapus = useDialogHapus();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -165,6 +166,9 @@ const UserAdminList = () => {
                 queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
             }
         },
+        onSettled: () => {
+            kunciKirimStatusRef.current = false;
+        },
     });
 
     const handleSearchChange = (event) => {
@@ -211,7 +215,7 @@ const UserAdminList = () => {
     };
 
     const handleBukaDialogStatus = (row, aksiBaris) => {
-        if (!row?.user_id || !aksiBaris?.aksi || statusMutation.isPending) return;
+        if (!row?.user_id || !aksiBaris?.aksi || kunciKirimStatusRef.current || statusMutation.isPending) return;
         setGalatStatus(null);
         setDialogStatus({
             terbuka: true,
@@ -231,15 +235,22 @@ const UserAdminList = () => {
     });
 
     const handleTutupDialogStatus = () => {
-        if (statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
+        if (kunciKirimStatusRef.current || statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
         setDialogStatus((prev) => ({ ...prev, terbuka: false }));
         setGalatStatus(null);
     };
 
     const handleKonfirmasiStatus = () => {
         if (!dialogStatus.terbuka || !sasaranStatus || keadaanKonfirmasi.terkunci) return;
+        if (kunciKirimStatusRef.current) return;
+        kunciKirimStatusRef.current = true;
         setGalatStatus(null);
-        statusMutation.mutate({ userId: sasaranStatus.userId, nama: sasaranStatus.nama, aksi: sasaranStatus.aksi });
+        try {
+            statusMutation.mutate({ userId: sasaranStatus.userId, nama: sasaranStatus.nama, aksi: sasaranStatus.aksi });
+        } catch (err) {
+            kunciKirimStatusRef.current = false;
+            throw err;
+        }
     };
 
     const handleTutupPeringatanStatus = (id) => {
