@@ -130,6 +130,17 @@ describe('opsiKueriWilayah', () => {
 });
 
 describe('keadaanDaftarWilayah', () => {
+  it('muat ulang daftar kosong yang gagal atau luring tidak tertutup pesan belum diimpor', () => {
+    const dasar = { tingkat: 'provinsi', data: [] };
+    const galat = keadaanDaftarWilayah({
+      ...dasar, fetchStatus: 'idle', isError: true, galat: { pesanPengguna: 'Daftar wilayah tidak dapat dibaca.' },
+    });
+    assert.deepEqual([galat.jenis, galat.pesan], ['galat', 'Daftar wilayah tidak dapat dibaca.']);
+    assert.equal(keadaanDaftarWilayah({ ...dasar, fetchStatus: 'paused' }).jenis, 'luring');
+    assert.equal(keadaanDaftarWilayah({ ...dasar, fetchStatus: 'fetching' }).jenis, 'memuat');
+    assert.equal(keadaanDaftarWilayah({ ...dasar, fetchStatus: 'idle' }).jenis, 'kosong');
+  });
+
   it('turunan nonaktif sampai induk dipilih', () => {
     const hasil = keadaanDaftarWilayah({ tingkat: 'kecamatan', kodeInduk: null });
     assert.equal(hasil.nonaktif, true);

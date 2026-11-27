@@ -92,13 +92,14 @@ export function keadaanDaftarWilayah({ tingkat, kodeInduk, data, fetchStatus, is
     return { jenis: 'menunggu_induk', nonaktif: true, pesan: `Pilih ${cariTingkat(induk).label} terlebih dahulu.` };
   }
   const hasil = (jenis, pesan = '') => ({ jenis, nonaktif: false, pesan });
-  if (Array.isArray(data)) {
-    if (data.length > 0) return hasil('siap');
+  if (Array.isArray(data) && data.length > 0) return hasil('siap');
+  // Galat atau luring diperiksa sebelum daftar kosong: TanStack mempertahankan `[]` lama saat muat ulang gagal.
+  if (fetchStatus === 'paused') return hasil('luring', `Perangkat sedang luring. Daftar ${label} belum dimuat.`);
+  if (isError && fetchStatus !== 'fetching') return hasil('galat', galat?.pesanPengguna ?? PESAN_DAFTAR_GAGAL);
+  if (Array.isArray(data) && fetchStatus !== 'fetching') {
     return hasil('kosong', induk
       ? `Daftar ${label} untuk pilihan di atas belum tersedia di server.`
       : 'Daftar wilayah belum diimpor di server. Hubungi pengelola layanan; isian lain tetap dapat disimpan.');
   }
-  if (fetchStatus === 'paused') return hasil('luring', `Perangkat sedang luring. Daftar ${label} belum dimuat.`);
-  if (isError && fetchStatus !== 'fetching') return hasil('galat', galat?.pesanPengguna ?? PESAN_DAFTAR_GAGAL);
   return hasil('memuat', `Memuat daftar ${label}...`);
 }
