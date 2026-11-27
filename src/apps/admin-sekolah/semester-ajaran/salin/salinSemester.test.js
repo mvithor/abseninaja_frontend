@@ -646,6 +646,8 @@ describe('daftar ditolak: total dan hitungan per alasan benar walau terpotong (M
     assert.equal(r.tampil, 5);
     assert.equal(r.total, 6, '5 milik kelas 7 + 1 tanpa kelas');
     assert.equal(r.terpotong, true);
+    // hitungan `ditolak_per_kode` milik SEMUA kelas tidak boleh bocor ke pilihan sebagian kelas
+    assert.deepEqual(r.kelompok.map((g) => [g.kode, g.jumlah, g.baris.length]), [['BENTROK_KELAS', 5, 5]]);
   });
   it('semua kelas: total dari ringkasan, hitungan per alasan dari ditolak_per_kode termasuk alasan yang terpotong', () => {
     const r = ditolakPratinjau(terpotong, { kelasIds: [3, 7], sertakanJadwal: true });
