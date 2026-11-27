@@ -4,6 +4,7 @@ import {
   OPSI_MUTASI_AKTIFKAN_MURID,
   PESAN_CACHE_GAGAL_BAWAAN,
   PESAN_HASIL_AKTIFKAN_TIDAK_PASTI,
+  PESAN_PKL_GAGAL_AKTIFKAN,
   bacaDaftarMuridTidakDiSekolah,
   bacaGalatDaftarMuridTidakDiSekolah,
   bacaHasilAktifkanMurid,
@@ -16,7 +17,6 @@ import {
   perluPilihKelasAwalAktifkan,
   teksAlasanMuridBaris,
 } from './muridTidakDiSekolah.js';
-import { PESAN_PKL_GAGAL_BAWAAN } from '../statusMurid.js';
 
 const UUID_VALID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
@@ -104,7 +104,7 @@ test('bacaHasilAktifkanMurid mempertahankan peringatan, peringatan_pkl, dan pkl_
   assert.equal(lengkap.pklGagal, true);
   assert.equal(lengkap.cacheGagal, true);
   assert.ok(lengkap.daftarPeringatan.some((t) => t.includes('2 mitra PKL')));
-  assert.ok(lengkap.daftarPeringatan.includes(PESAN_PKL_GAGAL_BAWAAN));
+  assert.ok(lengkap.daftarPeringatan.includes(PESAN_PKL_GAGAL_AKTIFKAN));
   assert.ok(lengkap.daftarPeringatan.includes(PESAN_CACHE_GAGAL_BAWAAN));
 
   const bersih = bacaHasilAktifkanMurid({
