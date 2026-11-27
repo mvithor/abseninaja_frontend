@@ -43,6 +43,7 @@ const AbsensiEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/abse
 const SiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaList')));
 const SiswaAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaAdd')));
 const SiswaEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaEdit')));
+const MuridTidakDiSekolahList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/MuridTidakDiSekolahList')));
 // Data Pegawai Guru
 const PegawaiGuruList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-guru/PegawaiGuruList')));
 const PegawaiGuruAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-guru/PegawaiGuruAdd')));
@@ -412,6 +413,7 @@ const Router = [
                     { path: 'absensi-siswa/edit/:id', element: <AbsensiEdit/> },
                     // Data Siswa
                     { path: 'siswa', element: <SiswaList/> },
+                    { path: 'siswa/nonaktif', element: <MuridTidakDiSekolahList/> },
                     { path: 'siswa/edit/:id', element: <SiswaEdit/> },
                     { path: 'siswa/tambah', element: <SiswaAdd/> },
                     // Data Pegawai Guru

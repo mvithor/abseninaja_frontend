@@ -1,16 +1,11 @@
 import { Box, Typography, Divider, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 
 const fetchStat = (path) => async () => {
   const res = await axiosInstance.get(path);
   return res.data.data;
-};
-
-const fetchWaSession = async () => {
-  const res = await axiosInstance.get('/api/v1/admin-sekolah/wa/session');
-  const data = Array.isArray(res.data.data) ? res.data.data : [];
-  return data.some((s) => s.status === 'connected');
 };
 
 const fetchTahunAjaran = async () => {
@@ -41,10 +36,12 @@ const StatistikSekolah = () => {
   const { data: guru, isLoading: l3 } = useQuery({ queryKey: ['jumlahGuru'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/guru'), staleTime: 300000 });
   const { data: staf, isLoading: l4 } = useQuery({ queryKey: ['jumlahStaf'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/staf'), staleTime: 300000 });
   const { data: ekskul, isLoading: l5 } = useQuery({ queryKey: ['jumlahEkskul'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/ekskul'), staleTime: 300000 });
-  const { data: waAktif } = useQuery({ queryKey: ['waSession'], queryFn: fetchWaSession, staleTime: 60000 });
+  const { fiturNonaktif, sesiTerhubung } = useStatusWhatsapp();
   const { data: ta } = useQuery({ queryKey: ['tahunAjaranAktif'], queryFn: fetchTahunAjaran, staleTime: 300000 });
 
   const isLoading = l1 || l2 || l3 || l4 || l5;
+  const labelSesiWa = sesiTerhubung === true ? 'Aktif' : (sesiTerhubung === false ? 'Tidak Aktif' : 'Belum diketahui');
+  const warnaSesiWa = sesiTerhubung === true ? '#059669' : '#9CA3AF';
 
   return (
     <Box
@@ -74,22 +71,24 @@ const StatistikSekolah = () => {
 
           <Divider sx={{ my: 1 }} />
 
-          <Row
-            label="Session"
-            valueNode={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <Box
-                  sx={{
-                    width: 8, height: 8, borderRadius: '50%',
-                    backgroundColor: waAktif ? '#059669' : '#9CA3AF',
-                  }}
-                />
-                <Typography variant="body2" fontWeight={700} sx={{ color: waAktif ? '#059669' : '#9CA3AF' }}>
-                  {waAktif ? 'Aktif' : 'Tidak Aktif'}
-                </Typography>
-              </Box>
-            }
-          />
+          {!fiturNonaktif && (
+            <Row
+              label="Session"
+              valueNode={(
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <Box
+                    sx={{
+                      width: 8, height: 8, borderRadius: '50%',
+                      backgroundColor: warnaSesiWa,
+                    }}
+                  />
+                  <Typography variant="body2" fontWeight={700} sx={{ color: warnaSesiWa }}>
+                    {labelSesiWa}
+                  </Typography>
+                </Box>
+              )}
+            />
+          )}
           {ta && (
             <>
               <Row label="TA" value={ta.tahun_ajaran || '—'} />

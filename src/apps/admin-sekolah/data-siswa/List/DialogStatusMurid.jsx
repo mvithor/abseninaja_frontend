@@ -1,0 +1,262 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import {
+  BATAS_CATATAN_MURID,
+  INFO_TINDAKAN_MURID,
+  TINDAKAN_STATUS_MURID,
+  daftarAlasanMurid,
+  validasiUbahStatusMurid,
+} from '../statusMurid';
+
+/**
+ * Dialog untuk menonaktifkan sementara atau mengeluarkan murid dari sekolah.
+ * - Alasan dan catatan tidak pernah ditulis ke konsol, URL, atau penyimpanan peramban.
+ * - Isian dibersihkan setiap dialog ditutup atau sasaran/tindakan berganti.
+ * - Kunci pengiriman sinkron mencegah kirim ganda; isian dan tombol terkunci saat memproses.
+ * - Pesan galat server tampil menetap sampai pengguna mengubah tindakan atau menutup dialog.
+ */
+export default function DialogStatusMurid({
+  open,
+  tindakan = TINDAKAN_STATUS_MURID.NONAKTIFKAN,
+  nama = '',
+  memproses = false,
+  galat = null,
+  onBatal,
+  onKonfirmasi,
+}) {
+  const [alasanKode, setAlasanKode] = useState('');
+  const [catatan, setCatatan] = useState('');
+  const [galatLokal, setGalatLokal] = useState('');
+  const kunciKirimRef = useRef(false);
+
+  const idDasar = useId();
+  const idJudul = `${idDasar}-judul`;
+  const idAlasan = `${idDasar}-alasan`;
+  const idCatatan = `${idDasar}-catatan`;
+
+  const info = INFO_TINDAKAN_MURID[tindakan] ?? INFO_TINDAKAN_MURID[TINDAKAN_STATUS_MURID.NONAKTIFKAN];
+  const pilihanAlasan = daftarAlasanMurid(info.tindakan);
+  const catatanWajib = alasanKode === 'LAINNYA';
+
+  useEffect(() => {
+    if (open) {
+      setAlasanKode('');
+      setCatatan('');
+      setGalatLokal('');
+      kunciKirimRef.current = false;
+    }
+  }, [open, tindakan, nama]);
+
+  useEffect(() => {
+    if (!memproses) {
+      kunciKirimRef.current = false;
+    }
+  }, [memproses, galat]);
+
+  const handleTutup = () => {
+    if (memproses) return;
+    setAlasanKode('');
+    setCatatan('');
+    setGalatLokal('');
+    kunciKirimRef.current = false;
+    onBatal?.();
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (memproses || kunciKirimRef.current) return;
+
+    const pesanGalat = validasiUbahStatusMurid({
+      tindakan: info.tindakan,
+      alasanKode,
+      catatan,
+    });
+    if (pesanGalat) {
+      setGalatLokal(pesanGalat);
+      return;
+    }
+
+    setGalatLokal('');
+    kunciKirimRef.current = true;
+    try {
+      const hasil = onKonfirmasi({
+        tindakan: info.tindakan,
+        alasanKode,
+        catatan,
+      });
+      if (hasil && typeof hasil.then === 'function') {
+        Promise.resolve(hasil).then(
+          () => { kunciKirimRef.current = false; },
+          () => { kunciKirimRef.current = false; },
+        );
+      }
+    } catch (err) {
+      kunciKirimRef.current = false;
+      throw err;
+    }
+  };
+
+  const namaTampil = typeof nama === 'string' && nama.trim() !== '' ? nama.trim() : 'murid ini';
+  const pesanGalatTampil = galatLokal || galat?.pesan || (typeof galat === 'string' ? galat : '');
+
+  return (
+    <Dialog
+      open={open}
+      onClose={handleTutup}
+      disableEscapeKeyDown={memproses}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={idJudul}
+      slotProps={{
+        paper: {
+          component: 'form',
+          onSubmit: handleSubmit,
+          noValidate: true,
+        },
+        transition: {
+          onExited: () => {
+            setAlasanKode('');
+            setCatatan('');
+            setGalatLokal('');
+            kunciKirimRef.current = false;
+          },
+        },
+      }}
+    >
+      <DialogTitle id={idJudul} sx={{ fontWeight: 600, pb: 1 }}>
+        {`${info.judulAksi}: ${namaTampil}`}
+      </DialogTitle>
+
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 0.5 }}>
+          <Typography variant="body2" color="text.secondary">
+            {info.ringkasan}
+          </Typography>
+
+          <Alert severity={info.warnaTombol === 'error' ? 'warning' : 'info'}>
+            <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
+              Akibat perubahan status ini:
+            </Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2.25 }}>
+              {info.akibat.map((butir) => (
+                <Typography component="li" variant="body2" key={butir} sx={{ mb: 0.25 }}>
+                  {butir}
+                </Typography>
+              ))}
+            </Box>
+          </Alert>
+
+          <TextField
+            id={idAlasan}
+            select
+            required
+            fullWidth
+            size="small"
+            label="Alasan"
+            value={alasanKode}
+            onChange={(event) => {
+              setAlasanKode(event.target.value);
+              if (galatLokal) setGalatLokal('');
+            }}
+            disabled={memproses}
+            slotProps={{
+              select: { displayEmpty: true },
+              inputLabel: { shrink: true },
+            }}
+          >
+            <MenuItem value="" disabled>
+              Pilih alasan
+            </MenuItem>
+            {pilihanAlasan.map((opsi) => (
+              <MenuItem key={opsi.kode} value={opsi.kode}>
+                {opsi.label}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            id={idCatatan}
+            label={catatanWajib ? 'Catatan (wajib)' : 'Catatan (opsional)'}
+            required={catatanWajib}
+            multiline
+            minRows={3}
+            fullWidth
+            size="small"
+            value={catatan}
+            onChange={(event) => {
+              setCatatan(event.target.value);
+              if (galatLokal) setGalatLokal('');
+            }}
+            disabled={memproses}
+            helperText={
+              catatanWajib
+                ? `Wajib diisi untuk alasan Lainnya (${catatan.trim().length}/${BATAS_CATATAN_MURID} karakter).`
+                : `Opsional, maksimal ${BATAS_CATATAN_MURID} karakter (${catatan.trim().length}/${BATAS_CATATAN_MURID}).`
+            }
+            slotProps={{
+              htmlInput: {
+                maxLength: BATAS_CATATAN_MURID,
+                autoComplete: 'off',
+              },
+            }}
+          />
+
+          {pesanGalatTampil && (
+            <Alert severity="error" sx={{ textAlign: 'left' }}>
+              {pesanGalatTampil}
+            </Alert>
+          )}
+        </Stack>
+      </DialogContent>
+
+      <DialogActions sx={{ px: 3, pb: 2.5, pt: 1, gap: 1 }}>
+        <Button
+          type="button"
+          variant="outlined"
+          color="secondary"
+          onClick={handleTutup}
+          disabled={memproses}
+        >
+          Batal
+        </Button>
+        <Button
+          type="submit"
+          variant="contained"
+          color={info.warnaTombol}
+          disabled={memproses}
+          startIcon={memproses ? <CircularProgress size={16} color="inherit" /> : undefined}
+        >
+          {memproses ? info.labelProses : info.labelTombol}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+DialogStatusMurid.propTypes = {
+  open: PropTypes.bool.isRequired,
+  tindakan: PropTypes.oneOf([
+    TINDAKAN_STATUS_MURID.NONAKTIFKAN,
+    TINDAKAN_STATUS_MURID.KELUARKAN,
+  ]),
+  nama: PropTypes.string,
+  memproses: PropTypes.bool,
+  galat: PropTypes.oneOfType([PropTypes.object, PropTypes.string]),
+  onBatal: PropTypes.func.isRequired,
+  onKonfirmasi: PropTypes.func.isRequired,
+};
