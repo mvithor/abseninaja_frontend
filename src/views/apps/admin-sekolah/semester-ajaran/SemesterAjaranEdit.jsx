@@ -17,6 +17,7 @@ import {
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
   buatPermintaanUbahSemester,
   buatPermintaanUbahSemesterUlang,
+  alamatBukaSalin,
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
@@ -266,6 +267,12 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
         memproses={mutation.isPending}
         onBatal={() => dispatchKonfirmasi({ type: "TUTUP" })}
         onKonfirmasi={handleKonfirmasiTanpaOffering}
+        aksiSalin={{
+          label: "Buka Alat Salin",
+          keterangan:
+            "Disarankan: salin mata pelajaran dan jadwal dari semester lain lebih dulu, tinjau hasilnya, lalu aktifkan semester ini. Perubahan lain di formulir ini belum disimpan.",
+          onClick: () => navigate(alamatBukaSalin(id)),
+        }}
       />
     </>
   );

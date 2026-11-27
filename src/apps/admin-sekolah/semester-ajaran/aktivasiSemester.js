@@ -227,3 +227,33 @@ export function buatPermintaanUbahSemesterUlang(id, stateKonfirmasi) {
     data,
   };
 }
+
+/** Halaman daftar semester yang langsung membuka dialog salin untuk semester `id` (parameter `?salin=`). */
+export const PARAM_SALIN = 'salin';
+export function alamatBukaSalin(id) {
+  const teks = typeof id === 'string' ? id.trim() : '';
+  return teks
+    ? `/dashboard/admin-sekolah/semester-ajaran?${PARAM_SALIN}=${encodeURIComponent(teks)}`
+    : '/dashboard/admin-sekolah/semester-ajaran';
+}
+
+/**
+ * Dari dialog SEMESTER_TANPA_OFFERING pada form tambah: kirim ulang SATU KALI sebagai semester NONAKTIF (tanpa
+ * `konfirmasi_tanpa_offering`), supaya mata pelajaran bisa disalin lebih dulu lalu semester diaktifkan sesudahnya.
+ * `lanjutSalin: true` menandai bahwa sesudah berhasil layar membuka alat salin untuk semester baru itu.
+ */
+export function buatPermintaanTambahSemesterNonaktif(stateKonfirmasi) {
+  if (!stateKonfirmasi?.terbuka || !stateKonfirmasi?.payloadTertunda) return null;
+  return {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data: bangunPayloadSemester({ ...stateKonfirmasi.payloadTertunda, is_aktif: false }, { konfirmasiTanpaOffering: false }),
+    lanjutSalin: true,
+  };
+}
+
+/** Id semester dari jawaban POST tambah semester (`{ msg, data: { id } }`), atau '' bila tidak ada. */
+export function idSemesterDariRespons(respons) {
+  const id = respons?.data?.id;
+  return typeof id === 'string' && id.trim() ? id.trim() : '';
+}

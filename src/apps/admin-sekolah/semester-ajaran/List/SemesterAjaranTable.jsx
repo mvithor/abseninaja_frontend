@@ -16,9 +16,10 @@ import {
   CircularProgress,
   Chip
 } from '@mui/material';
-import { IconEdit } from '@tabler/icons-react';
+import { IconCopy, IconEdit } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { statusBarisSemester } from './barisSemester';
+import { bolehSalinKe } from '../salin/salinSemester';
 
 const SemesterAjaranTable = ({
   semester,
@@ -27,6 +28,8 @@ const SemesterAjaranTable = ({
   handleChangePage,
   handleChangeRowsPerPage,
   handleEdit,
+  handleSalin,
+  adaSemesterLain = false,
   isLoading,
   isError,
   errorMessage,
@@ -130,6 +133,10 @@ const SemesterAjaranTable = ({
               ).map((item, index) => {
                 const tahunAjaranLabel = item?.TahunAjaran?.tahun_ajaran || 'Tidak ditemukan';
                 const status = statusBarisSemester(item);
+                const bolehSalin = adaSemesterLain && bolehSalinKe(item);
+                let petunjukSalin = 'Salin dari semester lain';
+                if (!adaSemesterLain) petunjukSalin = 'Belum ada semester lain untuk disalin';
+                else if (!bolehSalin) petunjukSalin = 'Semester atau tahun ajarannya terkunci';
 
                 return (
                   <TableRow key={item.id}>
@@ -191,6 +198,17 @@ const SemesterAjaranTable = ({
                             <IconEdit width={18} />
                           </IconButton>
                         </Tooltip>
+                        <Tooltip title={petunjukSalin} placement="bottom">
+                          <span>
+                            <IconButton
+                              aria-label="Salin dari semester lain"
+                              disabled={!bolehSalin}
+                              onClick={() => handleSalin(item.id)}
+                            >
+                              <IconCopy width={18} />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
                       </Box>
                     </TableCell>
                   </TableRow>
@@ -227,6 +245,8 @@ SemesterAjaranTable.propTypes = {
   handleChangePage: PropTypes.func.isRequired,
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
+  handleSalin: PropTypes.func.isRequired,
+  adaSemesterLain: PropTypes.bool,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,
