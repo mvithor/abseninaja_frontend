@@ -8,22 +8,24 @@ import {
   Typography,
 } from '@mui/material';
 import { IconChevronDown } from '@tabler/icons-react';
+import { tampilanDitolak } from './salinSemester';
 
 /** Daftar jadwal ditolak per alasan (teks ramah) dan offering yang ditandai; dipakai pratinjau dan hasil. */
 export default function DaftarDitolak({
   kelompok, terpotong = false, tampil = 0, total = 0, ditandai = [], catatanDitandai = '', judul,
 }) {
-  if (kelompok.length === 0 && ditandai.length === 0) return null;
+  const { adaBlok, keterangan } = tampilanDitolak({ kelompok, terpotong, tampil, total });
+  if (!adaBlok && ditandai.length === 0) return null;
   return (
     <Box sx={{ mt: 2 }}>
-      {kelompok.length > 0 && (
+      {adaBlok && (
         <>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>
             {judul} ({total})
           </Typography>
-          {terpotong && tampil < total && (
+          {keterangan && (
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Hanya {tampil} dari {total} baris yang ditampilkan; jumlah per alasan tetap lengkap bila tersedia.
+              {keterangan}
             </Typography>
           )}
           {kelompok.map((g) => (

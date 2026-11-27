@@ -355,6 +355,26 @@ export function ditolakPratinjau(pratinjau, pilihan) {
   return { kelompok, tampil: baris.length, total, terpotong: baris.length < total };
 }
 
+/**
+ * Tampilan blok daftar ditolak. Judulnya tampil selama totalnya lebih dari 0, walau tidak ada baris yang bisa ditampilkan
+ * (200 baris potongan dapat seluruhnya milik kelas yang tidak dipilih). `keterangan` kosong bila daftarnya utuh; bila
+ * terpotong, disebut juga apakah hitungan per alasan sudah lengkap (jumlah hitungan kelompok mencapai total).
+ */
+export function tampilanDitolak({ kelompok = [], terpotong = false, tampil = 0, total = 0 } = {}) {
+  const adaBlok = total > 0 || kelompok.length > 0;
+  if (!terpotong || tampil >= total) return { adaBlok, keterangan: '' };
+  const baris = tampil > 0
+    ? `Hanya ${tampil} dari ${total} baris yang ditampilkan karena daftar rincian dibatasi ${BATAS_BARIS_DITOLAK} baris.`
+    : `Rincian ${total} baris yang ditolak tidak ditampilkan karena daftar rincian dibatasi ${BATAS_BARIS_DITOLAK} baris.`;
+  let perAlasan = 'Jumlah per alasan sudah lengkap.';
+  if (kelompok.reduce((n, g) => n + bilangan(g?.jumlah), 0) < total) {
+    perAlasan = kelompok.length > 0
+      ? 'Jumlah per alasan belum lengkap: hanya menghitung baris yang ditampilkan.'
+      : 'Jumlah per alasan belum tersedia untuk pilihan kelas ini.';
+  }
+  return { adaBlok, keterangan: `${baris} ${perAlasan}` };
+}
+
 /** Kotak konfirmasi lintas tahun ajaran wajib: menurut daftar semester atau menurut jawaban pratinjau. */
 export const perluKonfirmasiLintas = (sumber, pratinjau) => sumber?.lintasTahun === true || pratinjau?.lintas_tahun === true;
 

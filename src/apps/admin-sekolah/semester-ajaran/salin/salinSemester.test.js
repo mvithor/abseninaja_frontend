@@ -815,3 +815,44 @@ describe('keterangan pemotongan daftar ditolak jujur (MEDIUM-B1)', async () => {
     assert.doesNotMatch(CATATAN_BATAS_DITOLAK_PRATINJAU, /daftar lengkap|server|Anda/i);
   });
 });
+
+describe('blok daftar ditolak tetap tampil saat tidak ada baris yang bisa ditampilkan (MEDIUM-B2)', async () => {
+  const { ditolakPratinjau, tampilanDitolak } = await import('./salinSemester.js');
+  const banyak = (n, kelas, kode) => Array.from({ length: n }, (_, i) => ({
+    jadwal_sumber_id: `${kelas}-${i}`, kelas_id: kelas, offering_sumber_id: 'x', nama_mapel: 'IPA', kode,
+  }));
+  // 200 baris potongan seluruhnya milik kelas 3 (tidak dipilih)
+  const pratinjau = {
+    ...PRATINJAU,
+    kelas: [{ ...PRATINJAU.kelas[0], jadwal_akan_ditolak: 50 }, { ...PRATINJAU.kelas[1], jadwal_akan_ditolak: 200 }],
+    ringkasan: { jadwal: { ditolak: 251 }, ditolak_per_kode: { BENTROK_GURU: 250, WAKTU_TIDAK_VALID: 1 } },
+    jadwal_ditolak: banyak(200, 3, 'BENTROK_GURU'),
+    jadwal_ditolak_terpotong: true,
+  };
+
+  it('0 baris: judul dan keterangan tetap ada, hitungan per alasan dinyatakan belum tersedia', () => {
+    const r = ditolakPratinjau(pratinjau, { kelasIds: [7], sertakanJadwal: true });
+    assert.deepEqual([r.kelompok, r.tampil, r.total, r.terpotong], [[], 0, 51, true]);
+    assert.deepEqual(tampilanDitolak(r), {
+      adaBlok: true,
+      keterangan: 'Rincian 51 baris yang ditolak tidak ditampilkan karena daftar rincian dibatasi 200 baris. '
+        + 'Jumlah per alasan belum tersedia untuk pilihan kelas ini.',
+    });
+  });
+  it('sebagian baris: hitungan per alasan dinyatakan belum lengkap', () => {
+    const sebagian = { ...pratinjau, jadwal_ditolak: [...banyak(5, 7, 'BENTROK_KELAS'), ...banyak(195, 3, 'BENTROK_GURU')] };
+    const t = tampilanDitolak(ditolakPratinjau(sebagian, { kelasIds: [7], sertakanJadwal: true }));
+    assert.match(t.keterangan, /^Hanya 5 dari 51 baris/);
+    assert.match(t.keterangan, /Jumlah per alasan belum lengkap/);
+  });
+  it('semua kelas: hitungan per alasan lengkap', () => {
+    const t = tampilanDitolak(ditolakPratinjau(pratinjau, { kelasIds: [3, 7], sertakanJadwal: true }));
+    assert.match(t.keterangan, /^Hanya 200 dari 251 baris/);
+    assert.match(t.keterangan, /Jumlah per alasan sudah lengkap\.$/);
+  });
+  it('daftar utuh tanpa keterangan; tanpa penolakan tanpa blok', () => {
+    assert.deepEqual(tampilanDitolak({ kelompok: [{ jumlah: 2 }], tampil: 2, total: 2 }), { adaBlok: true, keterangan: '' });
+    assert.deepEqual(tampilanDitolak({ kelompok: [], tampil: 0, total: 0, terpotong: false }), { adaBlok: false, keterangan: '' });
+    assert.deepEqual(tampilanDitolak(), { adaBlok: false, keterangan: '' });
+  });
+});
