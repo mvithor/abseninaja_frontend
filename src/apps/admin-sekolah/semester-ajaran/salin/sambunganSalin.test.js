@@ -62,4 +62,12 @@ describe('daftar semester membuka dialog dari potret target', () => {
     assert.ok(kode.includes('handleSalin={bukaSalin}'));
     assert.ok(!/data: semester = \[\]/.test(kode));
   });
+  it('?salin= diputuskan keputusanUrlSalin di efek lalu dibuang dari riwayat dengan replace', () => {
+    assert.ok(kode.includes('const urlSalin = keputusanUrlSalin({'));
+    const iEfek = kode.indexOf('useEffect(() => {');
+    const iBuang = kode.indexOf('berikut.delete(PARAM_SALIN);');
+    assert.ok(iEfek > 0 && iBuang > iEfek);
+    assert.ok(kode.includes('}, { replace: true });'));
+    assert.ok(!kode.includes('urlSalinDitangani'), 'tanpa setState di badan render');
+  });
 });

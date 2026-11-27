@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Box } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
@@ -9,12 +9,12 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import SemesterAjaranTable from "src/apps/admin-sekolah/semester-ajaran/List/SemesterAjaranTable";
 import DialogSalinSemester from "src/apps/admin-sekolah/semester-ajaran/salin/DialogSalinSemester";
-import { targetDialogSalin } from "src/apps/admin-sekolah/semester-ajaran/salin/salinSemester";
+import { keputusanUrlSalin, targetDialogSalin } from "src/apps/admin-sekolah/semester-ajaran/salin/salinSemester";
 import { PARAM_SALIN } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
-
-const SEMESTER_KOSONG = Object.freeze([]);
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+
+const SEMESTER_KOSONG = Object.freeze([]);
 
 const fetchSemester = async () => {
   try {
@@ -36,8 +36,7 @@ const SemesterAjaranList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   // baris target yang dialognya sedang terbuka (potret saat dibuka): muat ulang daftar di latar tidak menutup dialog
   const [targetSalin, setTargetSalin] = useState(null);
-  // ?salin=<id> yang sudah ditangani (dibuka atau ditutup), supaya tidak membuka dialog lagi
-  const [urlSalinDitangani, setUrlSalinDitangani] = useState(null);
+  const [peringatanSalin, setPeringatanSalin] = useState("");
 
   const { data: semester = SEMESTER_KOSONG, isLoading, isFetching, isError, error: queryError } = useQuery({
     queryKey: ['semester'],
@@ -45,18 +44,24 @@ const SemesterAjaranList = () => {
   });
 
   // dialog salin dibuka dari aksi baris, atau dari ?salin=<id> (arahan form tambah/ubah semester)
-  const idSalinUrl = searchParams.get(PARAM_SALIN);
-  const idUrlBaru = idSalinUrl && idSalinUrl !== urlSalinDitangani ? idSalinUrl : null;
-  const { target: targetDariUrl, peringatan: peringatanSalin } = targetDialogSalin({
-    idUrl: idUrlBaru,
+  const urlSalin = keputusanUrlSalin({
+    idUrl: searchParams.get(PARAM_SALIN),
     daftar: semester,
-    // semester yang baru ditambahkan belum ada di cache lama: tunggu muat ulang sebelum menyatakan tidak ditemukan
-    memuat: isLoading || isFetching,
+    // semester yang baru ditambahkan belum ada di cache lama: tunggu muat ulang (atau coba lagi bila gagal) lebih dulu
+    memuat: isLoading || isFetching || isError,
   });
-  if (targetDariUrl && !targetSalin) {
-    setTargetSalin(targetDariUrl);
-    setUrlSalinDitangani(idSalinUrl);
-  }
+
+  // ?salin= ditangani SEKALI lalu dibuang dari riwayat (replace): Kembali dari Ubah Semester tidak membuka dialog lagi
+  useEffect(() => {
+    if (urlSalin.aksi !== "buka" && urlSalin.aksi !== "peringatan") return;
+    if (urlSalin.aksi === "buka") setTargetSalin((sekarang) => sekarang ?? urlSalin.target);
+    else setPeringatanSalin(urlSalin.peringatan);
+    setSearchParams((sebelum) => {
+      const berikut = new URLSearchParams(sebelum);
+      berikut.delete(PARAM_SALIN);
+      return berikut;
+    }, { replace: true });
+  }, [urlSalin.aksi, urlSalin.target, urlSalin.peringatan, setSearchParams]);
 
   const bukaSalin = (id) => {
     const { target } = targetDialogSalin({ idDialog: id, daftar: semester });
@@ -65,14 +70,6 @@ const SemesterAjaranList = () => {
 
   const tutupSalin = () => {
     setTargetSalin(null);
-    if (idSalinUrl) {
-      setUrlSalinDitangani(idSalinUrl);
-      setSearchParams((sebelum) => {
-        const berikut = new URLSearchParams(sebelum);
-        berikut.delete(PARAM_SALIN);
-        return berikut;
-      }, { replace: true });
-    }
   };
 
   const handleSearchChange = (event) => {
@@ -137,7 +134,7 @@ const SemesterAjaranList = () => {
         </Box>
 
         {peringatanSalin && !isError && (
-          <Alert severity="warning" onClose={tutupSalin} sx={{ mb: 2 }}>
+          <Alert severity="warning" onClose={() => setPeringatanSalin("")} sx={{ mb: 2 }}>
             {peringatanSalin}
           </Alert>
         )}
