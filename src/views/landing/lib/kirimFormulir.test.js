@@ -6,6 +6,7 @@
 // Semua perilaku dikendalikan lewat opsi (url, dev, fetchFn, batasWaktu,
 // tundaSimulasi), jadi tidak ada jaringan nyata dan tidak ada tidur sungguhan.
 import { describe, it } from 'node:test';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { BATAS_WAKTU_MS, GalatKirim, NAMA_PEMICU_GAGAL, TUNDA_SIMULASI_MS, kirimFormulir } from './kirimFormulir.js';
@@ -26,6 +27,16 @@ const adalahGalat = (kode) => (e) => {
 };
 
 const tunggu = (ms) => new Promise((selesai) => setTimeout(selesai, ms));
+
+/** Mencatat kapan dan dengan apa sebuah janji selesai, untuk diperiksa di antara majunya pewaktu tiruan. */
+const pantau = (janji) => {
+  const hasil = { selesai: false, galat: undefined };
+  janji.then(
+    () => { hasil.selesai = true; },
+    (galat) => { hasil.selesai = true; hasil.galat = galat; },
+  );
+  return hasil;
+};
 
 // fetch tiruan yang mencatat panggilan dan menjawab sesuai `respons`.
 function fetchTiruan(respons = { ok: true, status: 200 }) {
@@ -241,13 +252,18 @@ describe('kirimFormulir: jaringan putus', () => {
 });
 
 describe('kirimFormulir: waktu habis', () => {
-  it('menolak dengan "waktu" setelah batasWaktu terlewati dan membatalkan fetch', async () => {
+  it('menolak dengan "waktu" setelah batasWaktu terlewati dan membatalkan fetch', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const fetchFn = fetchMenggantung();
-    const mulai = performance.now();
-    await assert.rejects(kirimFormulir('demo', PAYLOAD, { url: URL_UJI, fetchFn, batasWaktu: 20 }), adalahGalat('waktu'));
-    const lama = performance.now() - mulai;
-    assert.ok(lama >= 10, `terlalu cepat: ${lama}`);
-    assert.ok(lama < 1000, `terlalu lama: ${lama}`);
+    const hasil = pantau(kirimFormulir('demo', PAYLOAD, { url: URL_UJI, fetchFn, batasWaktu: 20 }));
+    t.mock.timers.tick(19);
+    await giliranBerikut();
+    assert.equal(hasil.selesai, false, 'terlalu cepat');
+    assert.equal(fetchFn.panggilan[0].init.signal.aborted, false);
+    t.mock.timers.tick(1);
+    await giliranBerikut();
+    assert.equal(hasil.selesai, true, 'tidak berhenti pada batas waktu');
+    adalahGalat('waktu')(hasil.galat);
     assert.equal(fetchFn.panggilan[0].init.signal.aborted, true);
   });
 
@@ -449,14 +465,17 @@ describe('kirimFormulir: simulasi DEV tanpa URL', () => {
     }
   });
 
-  it('dibatalkan selama tunda menjadi "dibatalkan"', async () => {
+  it('dibatalkan selama tunda menjadi "dibatalkan"', async (t) => {
+    // Pewaktu tidak pernah dimajukan: hanya pembatalan yang dapat menyelesaikan janji.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const pengendali = new AbortController();
-    const janji = kirimFormulir('demo', PAYLOAD, dev({ tundaSimulasi: 500, signal: pengendali.signal }));
-    await tunggu(5);
+    const hasil = pantau(kirimFormulir('demo', PAYLOAD, dev({ tundaSimulasi: 500, signal: pengendali.signal })));
+    await giliranBerikut();
+    assert.equal(hasil.selesai, false);
     pengendali.abort();
-    const mulai = performance.now();
-    await assert.rejects(janji, adalahGalat('dibatalkan'));
-    assert.ok(performance.now() - mulai < 200, 'harus berhenti segera, bukan menunggu tunda selesai');
+    await giliranBerikut();
+    assert.equal(hasil.selesai, true, 'harus berhenti segera, bukan menunggu tunda selesai');
+    adalahGalat('dibatalkan')(hasil.galat);
     assert.equal(getEventListeners(pengendali.signal, 'abort').length, 0);
   });
 

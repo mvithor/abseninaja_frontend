@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {
   BATAS_WAKTU_UNGGAH_MS,
@@ -407,16 +408,31 @@ describe('kirimUnggah', () => {
 });
 
 describe('tundaDenganSinyal', () => {
-  it('selesai normal bila tidak dibatalkan dan langsung menolak saat dibatalkan', async () => {
-    await tundaDenganSinyal(10);
+  it('selesai normal bila tidak dibatalkan dan langsung menolak saat dibatalkan', async (t) => {
+    // Pewaktu tiruan: hanya majunya pewaktu atau pembatalan yang dapat menyelesaikan janji.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const pantau = (janji) => {
+      const hasil = { selesai: false, galat: undefined };
+      janji.then(
+        () => { hasil.selesai = true; },
+        (galat) => { hasil.selesai = true; hasil.galat = galat; },
+      );
+      return hasil;
+    };
+
+    const biasa = pantau(tundaDenganSinyal(10));
+    t.mock.timers.tick(9);
+    await giliranBerikut();
+    assert.equal(biasa.selesai, false);
+    t.mock.timers.tick(1);
+    await giliranBerikut();
+    assert.deepEqual(biasa, { selesai: true, galat: undefined });
 
     const pengontrol = new AbortController();
-    const mulai = Date.now();
-    setTimeout(() => pengontrol.abort(), 15);
-    await assert.rejects(
-      () => tundaDenganSinyal(5000, pengontrol.signal),
-      (err) => err.name === 'AbortError'
-    );
-    assert.ok(Date.now() - mulai < 1000);
+    const batal = pantau(tundaDenganSinyal(5000, pengontrol.signal));
+    pengontrol.abort();
+    await giliranBerikut();
+    assert.equal(batal.selesai, true, 'tidak berhenti saat dibatalkan');
+    assert.equal(batal.galat.name, 'AbortError');
   });
 });
