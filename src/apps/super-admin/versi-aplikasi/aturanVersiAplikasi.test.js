@@ -232,3 +232,32 @@ describe('bentuk jawaban server', () => {
     }
   });
 });
+
+describe('jawaban 200 yang rusak tidak diterima', () => {
+  const sah = (nilai) => adalahVersiPlatform(nilai, 'android');
+
+  it('belum diatur wajib tanpa diubah_pada', () => {
+    for (const diubah_pada of ['', '2026-11-28T03:00:00.000Z', 'bukan-iso', undefined]) {
+      assert.equal(sah({ ...kosong('android'), diubah_pada }), false, String(diubah_pada));
+    }
+  });
+
+  it('kode build terisi wajib bulat 1..100000000 dengan minimum tidak melebihi terbaru', () => {
+    assert.equal(sah(tersimpan({ kode_build_terbaru: 100000000, kode_build_minimum: 1 })), true);
+    assert.equal(sah(tersimpan({ kode_build_terbaru: 100, kode_build_minimum: 100 })), true);
+    for (const ubah of [
+      { kode_build_terbaru: 0, kode_build_minimum: 0 }, { kode_build_minimum: 0 }, { kode_build_minimum: -1 },
+      { kode_build_terbaru: 100000001 }, { kode_build_minimum: 1.5 }, { kode_build_terbaru: '300' },
+      { kode_build_minimum: 301 },
+    ]) {
+      assert.equal(sah(tersimpan(ubah)), false, JSON.stringify(ubah));
+    }
+  });
+
+  it('terisi wajib membawa diubah_pada ISO UTC bermilidetik seperti yang dikirim server', () => {
+    for (const diubah_pada of [null, '', 'bukan-iso', '2026-11-28T03:00:00Z', '2026-11-28T03:00:00.000+07:00',
+      '2026-11-28 03:00:00.000Z', ' 2026-11-28T03:00:00.000Z', 1795834800000]) {
+      assert.equal(sah(tersimpan({ diubah_pada })), false, JSON.stringify(diubah_pada));
+    }
+  });
+});

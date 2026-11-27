@@ -123,7 +123,8 @@ describe('simpan satu platform', () => {
   });
 
   it('200 tanpa data platform itu bukan bukti tersimpan', async () => {
-    for (const data of ['<html></html>', {}, { data: ios }, { data: { ...ios, platform: 'android' } }]) {
+    for (const data of ['<html></html>', {}, { data: ios }, { data: { ...ios, platform: 'android' } },
+      { data: tersimpan({ diubah_pada: null }) }, { data: tersimpan({ diubah_pada: 'bukan-iso' }) }]) {
       const err = await tangkap(kirim(klien({ put: () => ({ data }) })));
       assert.equal(bacaGalatSimpan(err).hasilTidakPasti, true, JSON.stringify(data));
     }

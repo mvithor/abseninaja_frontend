@@ -1,4 +1,4 @@
-// Aturan isian versi aplikasi mobile (fungsi murni), cerminan backend komit 6a4e561:
+// Aturan isian versi aplikasi mobile (fungsi murni), cerminan backend komit 9e1f95e:
 // `src/utils/versi-aplikasi.js`. Kontraknya masih draf: pola, batas, dan teks aturan hanya diubah di berkas ini.
 
 export const DAFTAR_PLATFORM = Object.freeze(['android', 'ios']);
@@ -25,6 +25,8 @@ const POLA_URL_UNDUH = Object.freeze({
 const POLA_VERSI = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/;
 // Angka desimal biasa saja: tanpa spasi, tanda, koma, titik, eksponen, atau nol di depan.
 const POLA_KODE_BUILD = /^[1-9][0-9]*$/;
+// Bentuk `diubah_pada` yang dikirim server (ISO UTC dengan milidetik); server hanya menerima kembali bentuk ini.
+const POLA_WAKTU_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const POLA_KONTROL = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 const POLA_ENTITAS_HTML = /&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]{1,31});/;
 const POLA_TAUTAN_MARKDOWN = /\[[^\]]*\]\s*\(/;
@@ -48,20 +50,25 @@ const teksAtauNull = (nilai) => nilai === null || typeof nilai === 'string';
 /** Platform belum pernah disimpan: server mengirim null pada semua bidang selain `platform`. */
 export const adalahBelumDiatur = (tersimpan) => tersimpan.kode_build_minimum === null;
 
+const adalahKodeBuild = (nilai) => Number.isInteger(nilai) && nilai >= 1 && nilai <= MAKS_KODE_BUILD;
+
 /**
- * Bentuk satu platform pada jawaban server. Bidang inti harus seluruhnya null (belum diatur) atau seluruhnya terisi
- * bertipe benar, supaya jawaban rusak tidak pernah tampil sebagai "belum diatur" yang dapat disimpan.
+ * Bentuk satu platform pada jawaban server. Belum diatur: bidang inti dan `diubah_pada` seluruhnya null. Terisi:
+ * seluruhnya sah, termasuk penanda `diubah_pada` (kolomnya wajib di server, jadi tidak pernah null). Jawaban rusak
+ * tidak pernah tampil sebagai "belum diatur" yang dapat disimpan, dan penandanya tidak pernah dikirim balik.
  */
 export function adalahVersiPlatform(nilai, platform) {
   if (!adalahObjek(nilai) || nilai.platform !== platform) return false;
-  if (!teksAtauNull(nilai.pesan) || !teksAtauNull(nilai.diubah_pada)) return false;
+  if (!teksAtauNull(nilai.pesan)) return false;
   if (!(nilai.diubah_oleh === null || Number.isInteger(nilai.diubah_oleh))) return false;
   const inti = [nilai.versi_terbaru, nilai.kode_build_terbaru, nilai.kode_build_minimum, nilai.url_unduh];
-  if (inti.every((satu) => satu === null)) return true;
+  if (inti.every((satu) => satu === null)) return nilai.diubah_pada === null;
   return typeof nilai.versi_terbaru === 'string'
-    && Number.isInteger(nilai.kode_build_terbaru)
-    && Number.isInteger(nilai.kode_build_minimum)
-    && typeof nilai.url_unduh === 'string';
+    && adalahKodeBuild(nilai.kode_build_terbaru)
+    && adalahKodeBuild(nilai.kode_build_minimum)
+    && nilai.kode_build_minimum <= nilai.kode_build_terbaru
+    && typeof nilai.url_unduh === 'string'
+    && typeof nilai.diubah_pada === 'string' && POLA_WAKTU_ISO.test(nilai.diubah_pada);
 }
 
 export const adalahJawabanVersi = (data) => adalahObjek(data)
