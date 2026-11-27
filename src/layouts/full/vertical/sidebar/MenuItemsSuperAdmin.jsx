@@ -5,6 +5,7 @@ import {
     IconTargetArrow,
     IconDashboard,
     IconSchool,
+    IconDeviceMobile,
   } from '@tabler/icons-react';
   
 import { uniqueId } from 'lodash';
@@ -64,6 +65,12 @@ import { uniqueId } from 'lodash';
         title: 'Guru Mandiri',
         icon: IconSchool,
         href: '/dashboard/super-admin/guru-mandiri',
+    },
+    {
+        id: uniqueId(),
+        title: 'Versi Aplikasi',
+        icon: IconDeviceMobile,
+        href: '/dashboard/super-admin/versi-aplikasi',
     },
     {
         id: uniqueId(),

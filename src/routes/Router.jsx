@@ -29,6 +29,8 @@ const FiturTambahanSekolahEdit = Loadable(lazy(() => import('../views/apps/super
 // Guru Mandiri (LAD standalone)
 const GuruMandiriList = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriList')));
 const GuruMandiriAdd = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriAdd')));
+/* Versi Aplikasi Mobile */
+const VersiAplikasi = Loadable(lazy(() => import('../views/apps/super-admin/versi-aplikasi/VersiAplikasi')));
 
 
 
@@ -670,6 +672,8 @@ const Router = [
                     // Guru Mandiri
                     { path: 'guru-mandiri', element: <GuruMandiriList /> },
                     { path: 'guru-mandiri/tambah', element: <GuruMandiriAdd /> },
+                    // Versi Aplikasi Mobile
+                    { path: 'versi-aplikasi', element: <VersiAplikasi /> },
                 ]
         
               },
