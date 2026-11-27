@@ -90,24 +90,23 @@ export function bacaDaftarPeriksaWali(respons) {
 }
 
 /**
- * Langkah pemulihan tambah wali yang hasilnya belum pasti (A-M3), hanya yang benar-benar ada di backend d756b29:
+ * Langkah pemulihan tambah wali yang hasilnya belum pasti (E2, komit backend 682ee2c):
  * - `addWaliSiswa` membuat akun dengan sandi dari form; masuk aplikasi seluler tidak memeriksa aktivasi
  *   (`sign-in-controller.js`), jadi wali dapat masuk dengan email dan sandi itu;
- * - email ganda ditolak 400 "Email sudah digunakan", jadi kirim ulang tidak membuat akun kedua;
- * - tautan aktivasi hanya ada di jawaban yang hilang; `POST /wali-siswa/:id/resend` mengirim info akun
- *   TANPA tautan dan hanya bila WhatsApp aktif; `resendActivationLink` tidak memiliki rute. Saat WhatsApp mati,
- *   web tidak memiliki jalan memperoleh tautan aktivasi (dilaporkan sebagai permintaan backend).
+ * - email ganda ditolak 400 (`code: EMAIL_SUDAH_DIGUNAKAN`), jadi kirim ulang tidak membuat akun kedua;
+ * - tautan aktivasi baru dapat diterbitkan ulang dari daftar wali lewat `POST /wali-siswa/:id/tautan-aktivasi`
+ *   selama akun wali belum diaktivasi (menggugurkan tautan lama).
  */
 export function langkahPemulihanTambahWali({ whatsappAktif = null } = {}) {
   const langkah = [
     'Muat ulang data lalu periksa apakah nama wali sudah muncul. Kirim ulang tidak membuat akun ganda: server menolak email yang sudah dipakai.',
     'Bila wali ternyata sudah tersimpan, akunnya memakai email dan sandi yang diisi di form ini, dan wali dapat masuk ke aplikasi seluler dengan email dan sandi tersebut.',
-    'Tautan aktivasi dari percobaan tadi tidak dapat ditampilkan ulang dari web.',
+    'Bila perlu tautan aktivasi baru dan akun wali belum diaktivasi, terbitkan ulang lewat tombol "Terbitkan Ulang Tautan Aktivasi" di daftar wali (tautan sebelumnya otomatis tidak berlaku lagi).',
   ];
   if (whatsappAktif === true) {
-    langkah.push('Info akun (email, tanpa tautan aktivasi) dapat dikirim ulang ke nomor wali lewat tombol kirim ulang info akun di daftar wali.');
+    langkah.push('Info akun (email, tanpa tautan aktivasi) juga dapat dikirim ulang ke nomor wali lewat tombol kirim ulang info akun di daftar wali.');
   } else {
-    langkah.push('Saat layanan WhatsApp nonaktif, web tidak memiliki jalan untuk memperoleh tautan aktivasi baru; sampaikan email dan sandi kepada wali secara langsung.');
+    langkah.push('Saat layanan WhatsApp nonaktif, sampaikan email dan tautan aktivasi (atau sandi) kepada wali secara langsung.');
   }
   return langkah;
 }

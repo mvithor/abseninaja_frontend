@@ -3,22 +3,18 @@ import PropTypes from 'prop-types';
 import Grid from '@mui/material/Grid';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert,
   Box,
   Button,
   FormControlLabel,
   IconButton,
   InputAdornment,
   MenuItem,
-  Paper,
   Stack,
   Switch,
   Typography,
 } from '@mui/material';
 import {
   IconBriefcase,
-  IconCheck,
-  IconCopy,
   IconHome,
   IconLock,
   IconMail,
@@ -52,6 +48,7 @@ import {
   teksHasilPeriksaWali,
   validasiNamaWali,
 } from '../waliSiswaHelper';
+import PanelTautanAktivasiWali from '../PanelTautanAktivasiWali';
 import { bacaHasilTambahWali } from '../../whatsApp/statusWhatsapp';
 import useStatusWhatsapp from '../../whatsApp/useStatusWhatsapp';
 
@@ -119,8 +116,6 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   // Tautan aktivasi bersifat rahasia: disimpan di state lokal komponen ini; entri cache mutasi TanStack dibuang
   // saat form dilepas (`gcTime: 0`). Tidak pernah dicatat ke konsol, URL, atau penyimpanan peramban.
   const [hasilTambah, setHasilTambah] = useState(null);
-  const [tautanTersalin, setTautanTersalin] = useState(false);
-  const [galatSalin, setGalatSalin] = useState('');
   const [formState, setFormState] = useState(() => ({ ...KEADAAN_AWAL_WALI }));
 
   useEffect(() => {
@@ -132,12 +127,6 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   useEffect(() => {
     if (kunciTambah.terkunci) setPernahTidakPasti(true);
   }, [kunciTambah.terkunci]);
-
-  useEffect(() => {
-    if (!tautanTersalin) return undefined;
-    const timer = setTimeout(() => setTautanTersalin(false), 2500);
-    return () => clearTimeout(timer);
-  }, [tautanTersalin]);
 
   const { data: siswaOptions = DAFTAR_KOSONG, isError: siswaError } = useQuery({
     queryKey: ['siswaOptions'],
@@ -163,8 +152,6 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       setError?.('');
       setSudahBerhasil(true);
       setHasilTambah(hasil);
-      setTautanTersalin(false);
-      setGalatSalin('');
       if (!hasil.perluPanelMenetap) {
         setSuccess?.(hasil.pesan);
       } else {
@@ -241,22 +228,9 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
     mutation.mutate(payload);
   };
 
-  const handleSalinTautan = async () => {
-    if (!hasilTambah?.linkAktivasi) return;
-    try {
-      await navigator.clipboard.writeText(hasilTambah.linkAktivasi);
-      setTautanTersalin(true);
-      setGalatSalin('');
-    } catch {
-      setGalatSalin('Salin otomatis tidak tersedia di peramban ini. Pilih teks tautan di atas lalu salin manual.');
-    }
-  };
-
   const handleTambahLain = () => {
     setHasilTambah(null);
     setSudahBerhasil(false);
-    setTautanTersalin(false);
-    setGalatSalin('');
     setGalatSimpan(null);
     setPernahTidakPasti(false);
     setSuccess?.('');
@@ -270,66 +244,13 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
 
   if (hasilTambah?.perluPanelMenetap) {
     return (
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <Stack spacing={2}>
-          <Alert severity="success">
-            {hasilTambah.pesan}
-          </Alert>
-
-          {hasilTambah.peringatan && (
-            <Alert severity="warning">
-              {hasilTambah.peringatan}
-            </Alert>
-          )}
-
-          <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-              Email Akun Wali
-            </Typography>
-            <Typography variant="body1" fontWeight={600} sx={{ wordBreak: 'break-all' }}>
-              {hasilTambah.email || '-'}
-            </Typography>
-          </Box>
-
-          {hasilTambah.linkAktivasi && (
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
-                Tautan Aktivasi Akun (bersifat rahasia, sampaikan langsung kepada wali terkait)
-              </Typography>
-              <Alert severity="warning" sx={{ mb: 1 }}>
-                Tautan ini hanya tampil sekali. Sesudah halaman ini ditinggalkan, tautan tidak dapat ditampilkan ulang dari web; salin sebelum kembali ke daftar.
-              </Alert>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }}>
-                <CustomOutlinedInput
-                  id="link-aktivasi-wali"
-                  value={hasilTambah.linkAktivasi}
-                  fullWidth
-                  size="small"
-                  readOnly
-                  inputProps={{
-                    'aria-label': 'Tautan aktivasi akun wali',
-                    onFocus: (e) => e.target.select(),
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="contained"
-                  color={tautanTersalin ? 'success' : 'primary'}
-                  startIcon={tautanTersalin ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                  onClick={handleSalinTautan}
-                  sx={{ flexShrink: 0, textTransform: 'none' }}
-                >
-                  {tautanTersalin ? 'Tersalin' : 'Salin Tautan'}
-                </Button>
-              </Stack>
-              {galatSalin && (
-                <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
-                  {galatSalin}
-                </Typography>
-              )}
-            </Box>
-          )}
-
+      <PanelTautanAktivasiWali
+        pesan={hasilTambah.pesan}
+        peringatan={hasilTambah.peringatan}
+        email={hasilTambah.email || ''}
+        totalAnak={hasilTambah.totalAnak}
+        linkAktivasi={hasilTambah.linkAktivasi || ''}
+        aksi={(
           <Stack direction="row" spacing={1.5} sx={{ pt: 1 }} flexWrap="wrap">
             <Button
               type="button"
@@ -348,8 +269,8 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
               Tambah Wali Lain
             </Button>
           </Stack>
-        </Stack>
-      </Paper>
+        )}
+      />
     );
   }
 
