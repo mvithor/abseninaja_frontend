@@ -31,3 +31,7 @@ export function warnaTeksStatus(palette, nama, daftarLatar) {
   const { main } = palette[nama];
   return daftarLatar.every((latar) => rasioKontras(main, latar) >= 4.5) ? main : palette.text.primary;
 }
+
+/** Gaya `sx` untuk tulisan di atas latar muda status `nama`: warna `nada` bila mencapai 4,5:1, selain itu `text.primary`. */
+export const teksDiLatarMuda = (nama, nada = 'main') => ({ palette }) =>
+  rasioKontras(palette[nama][nada], palette[nama].light) >= 4.5 ? palette[nama][nada] : palette.text.primary;

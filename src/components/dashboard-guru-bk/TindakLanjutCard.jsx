@@ -33,7 +33,7 @@ const TindakLanjutCard = ({ lingkup, hariIni, onDetail, onLihatSemua }) => {
         <Stack spacing={1}>{[1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={48} />)}</Stack>
       ) : list.length === 0 ? (
         <Box sx={{ textAlign: 'center', py: 3 }}>
-          <IconChecks size={40} color="#13DEB9" />
+          <Box component={IconChecks} size={40} sx={{ color: 'success.main' }} />
           <Typography variant="subtitle1" sx={{ mt: 1 }}>Tidak ada tindak lanjut yang tertunda</Typography>
         </Box>
       ) : (
