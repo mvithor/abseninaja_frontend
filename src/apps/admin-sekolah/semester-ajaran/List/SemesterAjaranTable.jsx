@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEdit } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { statusBarisSemester } from './barisSemester';
 
 const SemesterAjaranTable = ({
   semester,
@@ -54,7 +55,7 @@ const SemesterAjaranTable = ({
               </TableCell>
               <TableCell align="center">
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Status Tahun Ajaran
+                  Status Semester
                 </Typography>
               </TableCell>
               <TableCell align="center">
@@ -128,11 +129,10 @@ const SemesterAjaranTable = ({
                 : semester
               ).map((item, index) => {
                 const tahunAjaranLabel = item?.TahunAjaran?.tahun_ajaran || 'Tidak ditemukan';
-                const tahunAjaranAktif = item?.TahunAjaran?.is_aktif === true; // AUTO sync dari semester aktif
-                const semesterLocked = item?.is_locked === true;
+                const status = statusBarisSemester(item);
 
                 return (
-                  <TableRow key={item.id} sx={(item)}>
+                  <TableRow key={item.id}>
                     <TableCell>
                       <Typography sx={{ fontSize: '1rem' }}>
                         {page * rowsPerPage + index + 1}
@@ -153,12 +153,12 @@ const SemesterAjaranTable = ({
 
                     <TableCell align="center">
                       <Chip
-                        label={tahunAjaranAktif ? "Aktif" : "Nonaktif"}
+                        label={status.labelStatus}
                         size="medium"
                         sx={{
                           borderRadius: '8px',
-                          backgroundColor: tahunAjaranAktif ? '#34C759' : '#E0E0E0',
-                          color: tahunAjaranAktif ? '#fff' : '#424242',
+                          backgroundColor: status.aktif ? '#34C759' : '#E0E0E0',
+                          color: status.aktif ? '#fff' : '#424242',
                           fontWeight: 600
                         }}
                       />
@@ -166,11 +166,11 @@ const SemesterAjaranTable = ({
 
                     <TableCell align="center">
                       <Chip
-                        label={semesterLocked ? "Terkunci" : "Terbuka"}
+                        label={status.labelKunci}
                         size="medium"
                         sx={{
                           borderRadius: '8px',
-                          backgroundColor: semesterLocked ? '#FF3B30' : '#007AFF',
+                          backgroundColor: status.terkunci ? '#FF3B30' : '#007AFF',
                           color: '#fff',
                           fontWeight: 600
                         }}
