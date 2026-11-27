@@ -4,6 +4,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { Box, Typography } from '@mui/material';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
+import { muatUlangKueriAktif, pesanGalatMuatUlang } from 'src/components/berkas/muatUlangDaftar';
 import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
@@ -54,6 +55,8 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   const [pesanSukses, setPesanSukses] = useState('');
   const [dataBerubah, setDataBerubah] = useState(false);
   const [konfirmasi, setKonfirmasi] = useState(null);
+  // Terisi sesudah server menyatakan nilai halaman usang (409); simpan ditahan sampai data terbaru diterima.
+  const [usang, setUsang] = useState(null);
   const { dasar, isian } = formulir;
 
   // Nilai server berganti: isian yang tidak diubah mengikuti, dan konfirmasi yang menunggu tidak berlaku lagi.
@@ -62,6 +65,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
     setGalat((lama) => ({ ...lama, bidang: {} }));
     setDataBerubah(true);
     setKonfirmasi(null);
+    setUsang(null);
   }
 
   const terpasangRef = useRef(true);
@@ -78,6 +82,18 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   }, [kunci.terkunci]);
 
   const sesiSama = (konteks) => konteks?.sesiKunci === penyimpanKunciHasilTidakPasti.sesi();
+
+  const muatUlangUsang = async () => {
+    setUsang({ memuat: true, galat: '' });
+    try {
+      await muatUlangKueriAktif(queryClient, [queryKey]);
+    } catch (err) {
+      // Bila data terbaru sudah diterima lewat jalur lain, tahanan sudah lepas dan kegagalan ini tidak berlaku.
+      if (terpasangRef.current) setUsang((lama) => lama && { memuat: false, galat: pesanGalatMuatUlang(err) });
+      return;
+    }
+    if (terpasangRef.current) setUsang(null);
+  };
 
   const simpan = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
@@ -107,11 +123,14 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
       kunci.catatHasil({
         hasilTidakPasti: info.hasilTidakPasti, pesan: `${label}: ${info.pesan}`, sesi: konteks.sesiKunci,
       });
-      if (info.muatUlang) queryClient.invalidateQueries({ queryKey, exact: true });
+      // Muat ulang sesudah 409 dipantau hasilnya; untuk yang lain cukup menandai data usang.
+      const dipantau = info.usang && terpasangRef.current;
+      if (info.muatUlang && !dipantau) queryClient.invalidateQueries({ queryKey, exact: true });
       if (!terpasangRef.current || info.hasilTidakPasti) return;
       setGalat({ bidang: info.bidang, simpan: info.pesan });
       const [bidang] = Object.keys(info.bidang);
       if (bidang) fokusBidang(platform, bidang);
+      if (dipantau) muatUlangUsang();
     },
     onSettled: () => { kunciKirimRef.current = false; },
   });
@@ -119,7 +138,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
   const sedangMenyimpan = useIsMutating({ mutationKey }) > 0 || simpan.isPending;
   const terkunci = sedangMenyimpan || kunci.terkunci;
   const adaPerubahan = adaPerubahanIsian(dasar, isian);
-  const bolehKirim = () => !kunciKirimRef.current && !terkunci;
+  const bolehKirim = () => !kunciKirimRef.current && !terkunci && !usang;
 
   const kirim = (permintaan) => {
     kunciKirimRef.current = true;
@@ -201,11 +220,13 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
         galatSimpan={galat.simpan}
         pesanSukses={pesanSukses}
         dataBerubah={dataBerubah}
+        usang={usang}
         terkunci={terkunci}
         mengirim={simpan.isPending}
         adaPerubahan={adaPerubahan}
         onUbah={ubah}
         onSimpan={tekanSimpan}
+        onMuatUlang={muatUlangUsang}
         onTutupGalat={() => setGalat((lama) => ({ ...lama, simpan: '' }))}
         onTutupSukses={() => setPesanSukses('')}
         onTutupBerubah={() => setDataBerubah(false)}

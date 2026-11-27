@@ -454,6 +454,73 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
     assert.equal(server.data().android.kode_build_terbaru, 350);
     assert.equal(k.form().galatSimpan, '');
   });
+
+  /** Simpan pesan "Draf" yang ditolak 409; `siapkan` mengatur keadaan server sebelum kiriman dijalankan. */
+  const bentrok = async (siapkan = {}) => {
+    const alat = denganServer();
+    alat.k.isi({ pesan: 'Draf' });
+    alat.k.simpan();
+    alat.server.ubahOlehAdminLain('android', { kode_build_terbaru: 350 });
+    Object.assign(alat.server, siapkan);
+    await jalankan(alat.k);
+    await jeda();
+    return alat;
+  };
+
+  it('hanya diubah_pada yang berganti: pijakan ikut berganti sehingga simpan berikutnya diterima', async () => {
+    const { server, k, lepas } = denganServer();
+    k.isi({ pesan: 'Draf' });
+    k.simpan();
+    // Admin lain menyimpan nilai yang sama persis; pengubahnya juga akun yang sama.
+    server.ubahOlehAdminLain('android', { diubah_oleh: 7 });
+    assert.equal((await jalankan(k)).response.status, 409);
+    await jeda();
+    k.simpan();
+    assert.equal(await jalankan(k), null);
+    lepas();
+    assert.equal(server.data().android.pesan, 'Draf');
+  });
+
+  it('selama muat ulang belum selesai, simpan ditahan', async () => {
+    const { k, lepas } = await bentrok({ getMacet: true });
+    assert.deepEqual(k.form().usang, { memuat: true, galat: '' });
+    k.simpan();
+    lepas();
+    assert.equal(k.keadaan.kiriman.length, 1);
+  });
+
+  it('muat ulang gagal: ada tombol muat ulang, simpan ditahan sampai berhasil, isian tetap', async () => {
+    const { server, k, lepas } = await bentrok({ getPutus: true });
+    const gagal = { memuat: false, galat: 'Gagal memuat ulang data. Periksa koneksi lalu coba lagi.' };
+    assert.deepEqual(k.form().usang, gagal);
+    assert.equal(k.form().galatSimpan, PESAN_VERSI_BERUBAH);
+    k.simpan();
+    assert.equal(k.keadaan.kiriman.length, 1);
+
+    await k.form().onMuatUlang();
+    assert.deepEqual(k.form().usang, gagal);
+
+    server.getPutus = false;
+    await k.form().onMuatUlang();
+    assert.equal(k.form().usang, null);
+    assert.equal(k.form().galatSimpan, PESAN_VERSI_BERUBAH);
+    assert.deepEqual([k.form().isian.pesan, k.form().isian.kode_build_terbaru], ['Draf', '350']);
+    assert.equal(k.keadaan.kiriman.length, 1);
+    k.simpan();
+    assert.equal(await jalankan(k), null);
+    lepas();
+    assert.equal(server.data().android.pesan, 'Draf');
+  });
+
+  it('data terbaru yang datang lewat muat ulang halaman juga melepas tahanan', async () => {
+    const { server, k, lepas } = await bentrok({ getPutus: true });
+    assert.ok(k.form().usang);
+    qc.setQueryData(KUNCI, server.data());
+    assert.equal(k.form().usang, null);
+    k.simpan();
+    lepas();
+    assert.equal(k.keadaan.kiriman.length, 2);
+  });
 });
 
 describe('halaman', () => {
@@ -513,7 +580,7 @@ describe('formulir satu platform', () => {
   });
   const pohonForm = (tersimpan, ubah = {}) => renderDangkal(m.form.default, {
     platform: 'android', tersimpan, isian: isianDari(tersimpan), adaPerubahan: true,
-    onUbah: () => {}, onSimpan: () => {}, onTutupGalat: () => {}, onTutupSukses: () => {}, onTutupBerubah: () => {},
+    onUbah: () => {}, onSimpan: () => {}, onMuatUlang: () => {}, onTutupGalat: () => {}, onTutupSukses: () => {}, onTutupBerubah: () => {},
     ...ubah,
   }).render();
   const bidang = (pohon, nama) => cariSemua(pohon, (el) => el.props.id === `versi-android-${nama}`
@@ -563,6 +630,24 @@ describe('formulir satu platform', () => {
       assert.equal(cariNama(pohon, 'SubmitButton'), null);
       assert.equal(cariSemua(pohon, (el, n) => n === 'Button' && el.props.type === 'submit')[0].props.disabled, true);
     }
+  });
+
+  it('data usang: pemberitahuan dengan tombol muat ulang dan tombol simpan mati', () => {
+    let dimuat = 0;
+    const onMuatUlang = () => { dimuat += 1; };
+    const pohonUsang = (usang) => pohonForm(android(), { usang, onMuatUlang });
+    const muat = (pohon) => cariSemua(pohon, (el, n) => n === 'Button' && el.props.onClick === onMuatUlang)[0];
+
+    const gagal = pohonUsang({ memuat: false, galat: 'Gagal memuat.' });
+    assert.match(teksPohon(cariNama(gagal, 'Alert').props.children[0]), /Gagal memuat\. Simpan ditahan/);
+    assert.equal(teksPohon(muat(gagal)), 'Muat Ulang Data');
+    muat(gagal).props.onClick();
+    assert.equal(dimuat, 1);
+    assert.equal(cariNama(gagal, 'SubmitButton'), null);
+    assert.equal(cariSemua(gagal, (el, n) => n === 'Button' && el.props.type === 'submit')[0].props.disabled, true);
+
+    assert.equal(muat(pohonUsang({ memuat: true, galat: '' })).props.disabled, true);
+    assert.equal(muat(pohonUsang(null)), undefined);
   });
 
   it('pesan sukses dan galat tidak hilang sendiri', () => {

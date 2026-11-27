@@ -137,7 +137,7 @@ describe('galat simpan', () => {
     }));
     assert.deepEqual(info, {
       hasilTidakPasti: false, kode: 'DATA_TIDAK_VALID', pesan: 'url_unduh wajib diisi.',
-      bidang: { url_unduh: 'url_unduh wajib diisi.' }, muatUlang: false,
+      bidang: { url_unduh: 'url_unduh wajib diisi.' }, muatUlang: false, usang: false,
     });
   });
 
@@ -158,6 +158,7 @@ describe('galat simpan', () => {
     assert.equal(info.pesan, PESAN_VERSI_BERUBAH);
     assert.deepEqual(info.bidang, {});
     assert.equal(info.muatUlang, true);
+    assert.equal(info.usang, true);
   });
 
   it('message dipakai bila msg tidak ada; 403 dan 404 backend lama memakai teks sendiri', () => {

@@ -63,8 +63,10 @@ export async function kirimVersiPlatform(klien, { platform, badan, dasar }) {
   return { data, pesan: pesanServer(respons.data) ?? PESAN_SIMPAN_BERHASIL };
 }
 
-/** Penolakan server yang berarti nilai tersimpan di halaman sudah usang. */
-const KODE_MINTA_MUAT_ULANG = Object.freeze(['URUTAN_VERSI_MINIMUM', 'VERSI_SUDAH_BERUBAH']);
+/** 409: penanda `diubah_pada` yang dikirim sudah usang, sehingga server tidak menyimpan apa pun. */
+const KODE_SUDAH_BERUBAH = 'VERSI_SUDAH_BERUBAH';
+/** Penolakan server yang berarti nilai tersimpan di halaman perlu dimuat ulang. */
+const KODE_MINTA_MUAT_ULANG = Object.freeze(['URUTAN_VERSI_MINIMUM', KODE_SUDAH_BERUBAH]);
 
 /** Server menyebut nama bidang di awal pesan validasi. */
 function bidangDariGalat(kode, pesan) {
@@ -76,7 +78,13 @@ function bidangDariGalat(kode, pesan) {
 export function bacaGalatSimpan(galat) {
   const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
   const hasil = (pesan, bidang = {}) => ({
-    hasilTidakPasti, kode, pesan, bidang, muatUlang: KODE_MINTA_MUAT_ULANG.includes(kode),
+    hasilTidakPasti,
+    kode,
+    pesan,
+    bidang,
+    muatUlang: KODE_MINTA_MUAT_ULANG.includes(kode),
+    // Selama true, simpan berikutnya pasti ditolak lagi sebelum data terbaru diterima.
+    usang: kode === KODE_SUDAH_BERUBAH,
   });
   if (hasilTidakPasti) return hasil(PESAN_HASIL_TIDAK_PASTI);
   if (adalahEndpointBelumAda(galat)) return hasil(PESAN_LAYANAN_BELUM_TERSEDIA);

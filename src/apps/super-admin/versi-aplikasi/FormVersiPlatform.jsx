@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Box, Button, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
@@ -32,11 +32,13 @@ const FormVersiPlatform = ({
   galatSimpan = '',
   pesanSukses = '',
   dataBerubah = false,
+  usang = null,
   terkunci = false,
   mengirim = false,
   adaPerubahan = false,
   onUbah,
   onSimpan,
+  onMuatUlang,
   onTutupGalat,
   onTutupSukses,
   onTutupBerubah,
@@ -113,8 +115,29 @@ const FormVersiPlatform = ({
         </AlertOtomatis>
       ) : null}
 
+      {usang ? (
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          <Typography variant="body2">
+            {usang.memuat
+              ? 'Memuat ulang data terbaru. Simpan ditahan sampai selesai.'
+              : `${usang.galat} Simpan ditahan sampai data terbaru berhasil dimuat.`}
+          </Typography>
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            onClick={onMuatUlang}
+            disabled={usang.memuat}
+            sx={{ mt: 1 }}
+          >
+            {usang.memuat ? 'Memuat Ulang...' : 'Muat Ulang Data'}
+          </Button>
+        </Alert>
+      ) : null}
+
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, mt: 3 }}>
-        {mengirim || (adaPerubahan && !terkunci) ? (
+        {mengirim || (adaPerubahan && !terkunci && !usang) ? (
           <SubmitButton isLoading={mengirim}>{`Simpan ${LABEL_PLATFORM[platform]}`}</SubmitButton>
         ) : (
           <Button type="submit" variant="contained" disabled sx={{ minWidth: 100, height: 38 }}>
@@ -137,11 +160,13 @@ FormVersiPlatform.propTypes = {
   galatSimpan: PropTypes.string,
   pesanSukses: PropTypes.string,
   dataBerubah: PropTypes.bool,
+  usang: PropTypes.shape({ memuat: PropTypes.bool.isRequired, galat: PropTypes.string.isRequired }),
   terkunci: PropTypes.bool,
   mengirim: PropTypes.bool,
   adaPerubahan: PropTypes.bool,
   onUbah: PropTypes.func.isRequired,
   onSimpan: PropTypes.func.isRequired,
+  onMuatUlang: PropTypes.func.isRequired,
   onTutupGalat: PropTypes.func.isRequired,
   onTutupSukses: PropTypes.func.isRequired,
   onTutupBerubah: PropTypes.func.isRequired,
