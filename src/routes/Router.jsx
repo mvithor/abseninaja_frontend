@@ -34,6 +34,8 @@ const GuruMandiriAdd = Loadable(lazy(() => import('../views/apps/super-admin/gur
 
 /* ****Dashboard Admin Sekolah***** */
 const DashboardAdminSekolah = Loadable(lazy(() => import('../views/dashboard/AdminSekolah')));
+// Identitas Sekolah dan kop surat
+const IdentitasSekolah = Loadable(lazy(() => import('../views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah')));
 
 // Absensi 
 const AbsensiList = Loadable(lazy(() => import('../views/apps/admin-sekolah/absensi/AbsensiList')));
@@ -407,6 +409,8 @@ const Router = [
                 element: <ProtectedRoute allowedRoles={['admin sekolah']}/>,
                 children: [
                     { path: '', element: <DashboardAdminSekolah /> },
+                    // Identitas Sekolah
+                    { path: 'identitas-sekolah', element: <IdentitasSekolah /> },
                     // Absensi Siswa
                     { path: 'absensi-siswa', element: <AbsensiList/> },
                     { path: 'absensi', element: <QrCodeScanView/> },
