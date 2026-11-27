@@ -117,7 +117,7 @@ test('AuthActivation terhubung ke tentukanTampilanAktivasi, infoSuksesAktivasi, 
   const blokSukses = sumber.slice(awalSukses, akhirSukses);
   assert.ok(!blokSukses.includes('<Alerts'), 'cabang sukses tidak boleh memakai <Alerts> auto-hide');
   assert.equal((blokSukses.match(/infoSukses\.pesan/g) || []).length, 1);
-  assert.match(sumber, /periksaSandiBaru\(password\)/);
+  assert.match(sumber, /prosesKirimAktivasi\(\{/);
   assert.match(sumber, /KETERANGAN_SANDI_BARU/);
 });
 

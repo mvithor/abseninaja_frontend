@@ -85,3 +85,30 @@ export const tentukanTampilanAktivasi = ({
   if (isError && !adaData) return 'galat';
   return 'form';
 };
+
+/**
+ * Keputusan kirim form aktivasi (M9): sandi diperiksa dengan aturan backend dan konfirmasi harus sama
+ * sebelum `onKirim` dipanggil. Mengembalikan `{ terkirim, alasan? }`.
+ */
+export const prosesKirimAktivasi = ({
+  password,
+  confPassword,
+  userId,
+  token,
+  isPending = false,
+  onGalat,
+  onKirim,
+} = {}) => {
+  if (isPending) return { terkirim: false, alasan: 'terkunci' };
+  const galatSandi = periksaSandiBaru(password);
+  if (galatSandi) {
+    onGalat?.(galatSandi);
+    return { terkirim: false, alasan: 'sandi_tidak_valid' };
+  }
+  if (password !== confPassword) {
+    onGalat?.('Konfirmasi password tidak sama.');
+    return { terkirim: false, alasan: 'konfirmasi_berbeda' };
+  }
+  onKirim?.({ userId, password, token });
+  return { terkirim: true };
+};

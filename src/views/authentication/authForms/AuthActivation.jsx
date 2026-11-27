@@ -23,7 +23,7 @@ import {
   bacaPesanGalatAktivasi,
   buatUrlFormAktivasi,
   infoSuksesAktivasi,
-  periksaSandiBaru,
+  prosesKirimAktivasi,
   tentukanTampilanAktivasi,
 } from './aktivasi';
 
@@ -70,18 +70,15 @@ const AuthActivation = ({ title, subtext }) => {
     e.preventDefault();
     if (mutation.isPending) return;
     setError('');
-
-    const galatSandi = periksaSandiBaru(password);
-    if (galatSandi) {
-      setError(galatSandi);
-      return;
-    }
-    if (password !== confPassword) {
-      setError('Konfirmasi password tidak sama.');
-      return;
-    }
-
-    mutation.mutate({ userId: data?.userId, password, token });
+    prosesKirimAktivasi({
+      password,
+      confPassword,
+      userId: data?.userId,
+      token,
+      isPending: mutation.isPending,
+      onGalat: setError,
+      onKirim: (payload) => mutation.mutate(payload),
+    });
   };
 
   const tampilan = tentukanTampilanAktivasi({
