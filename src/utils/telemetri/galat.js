@@ -1,5 +1,5 @@
-// Memilah galat: mana yang memang diharapkan (tidak dikirim), mana galat aplikasi, dan kapan galat muat
-// potongan bundel (sesudah rilis baru) boleh diselesaikan dengan satu muat ulang otomatis.
+// Memilah galat: mana yang memang diharapkan (tidak dikirim), mana galat aplikasi, dan mana galat muat
+// potongan bundel (sesudah rilis baru).
 
 import { KODE_5XX_PASTI_TANPA_TULIS } from '../hasilTidakPasti.js';
 
@@ -41,25 +41,4 @@ export function adalahGalatDiharapkan(galat) {
   if (galat.message === 'Token expired') return true;
   if (PESAN_JARINGAN.has(galat.message)) return true;
   return typeof galat.message === 'string' && galat.message.startsWith('ResizeObserver loop');
-}
-
-export const KUNCI_MUAT_ULANG = 'abseninaja:muat-ulang-potongan';
-export const JEDA_MUAT_ULANG_MS = 10 * 60 * 1000;
-
-/**
- * `true` berarti pemanggil boleh memuat ulang halaman sekarang (dan percobaan itu sudah dicatat).
- * Tidak pernah dua kali dalam satu jeda, tidak saat luring, dan tidak bila catatan tidak dapat disimpan:
- * tanpa catatan, muat ulang dapat berulang tanpa ujung.
- */
-export function cobaMuatUlangOtomatis({ daring, penyimpanan, kini }) {
-  if (daring === false) return false;
-  try {
-    const gudang = penyimpanan();
-    const sebelumnya = Number(gudang.getItem(KUNCI_MUAT_ULANG));
-    if (sebelumnya && kini - sebelumnya < JEDA_MUAT_ULANG_MS) return false;
-    gudang.setItem(KUNCI_MUAT_ULANG, String(kini));
-    return gudang.getItem(KUNCI_MUAT_ULANG) === String(kini);
-  } catch {
-    return false;
-  }
 }

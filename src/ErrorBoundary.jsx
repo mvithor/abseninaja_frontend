@@ -1,12 +1,8 @@
 import { Component } from 'react';
 import { telemetri as telemetriAplikasi } from './utils/telemetri/index.js';
-import { adalahGalatMuatPotongan, cobaMuatUlangOtomatis } from './utils/telemetri/galat.js';
+import { adalahGalatMuatPotongan } from './utils/telemetri/galat.js';
 
-const PERAMBAN = {
-  daring: () => navigator.onLine,
-  penyimpanan: () => window.sessionStorage,
-  muatUlang: () => window.location.reload(),
-};
+const PERAMBAN = { muatUlang: () => window.location.reload() };
 
 // Dipasang di luar tema dan penyedia apa pun, jadi hanya memakai elemen dan gaya bawaan peramban.
 // `position: fixed` agar margin bawaan `body` (CssBaseline ikut terlepas) tidak menimbulkan gulir.
@@ -34,15 +30,10 @@ class ErrorBoundary extends Component {
     return { hasError: true, potongan: adalahGalatMuatPotongan(error) };
   }
 
+  // Tidak pernah memuat ulang sendiri: potongan dapat gagal dimuat di tengah alur (tiket ganti sandi awal,
+  // isian formulir), dan boundary di akar tidak dapat mengetahui apa yang akan hilang. Muat ulang lewat tombol.
   componentDidCatch(error) {
-    const { telemetri = telemetriAplikasi, peramban = PERAMBAN } = this.props;
-    // Potongan bundel lama hilang sesudah rilis baru: satu muat ulang menyelesaikannya.
-    if (adalahGalatMuatPotongan(error) && cobaMuatUlangOtomatis({
-      daring: peramban.daring(), penyimpanan: peramban.penyimpanan, kini: Date.now(),
-    })) {
-      peramban.muatUlang();
-      return;
-    }
+    const { telemetri = telemetriAplikasi } = this.props;
     telemetri.tangkap(error, { mekanisme: 'react_error_boundary', ditangani: true });
   }
 
@@ -58,7 +49,7 @@ class ErrorBoundary extends Component {
           </h1>
           <p>
             {this.state.potongan
-              ? 'Kemungkinan ada versi baru aplikasi atau koneksi terputus. Periksa koneksi, lalu muat ulang halaman.'
+              ? 'Kemungkinan ada versi baru aplikasi atau koneksi terputus. Periksa koneksi, lalu muat ulang halaman. Isian yang belum tersimpan perlu diisi kembali.'
               : 'Halaman ini tidak dapat ditampilkan. Muat ulang halaman untuk melanjutkan. Bila kendala berulang, hubungi admin sekolah.'}
           </p>
           <button type="button" style={GAYA.tombol} onClick={() => peramban.muatUlang()}>

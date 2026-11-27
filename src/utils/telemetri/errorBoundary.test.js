@@ -13,22 +13,13 @@ before(async () => {
   ));
 });
 
-const gudang = () => {
-  const isi = new Map();
-  return { getItem: (k) => isi.get(k) ?? null, setItem: (k, v) => isi.set(k, String(v)) };
-};
-
 // Menjalankan satu putaran boundary seperti React: state dari galat, lalu componentDidCatch.
-const jatuhkan = (galat, { daring = true, penyimpanan = gudang() } = {}) => {
+const jatuhkan = (galat) => {
   const catatan = { dikirim: [], muatUlang: 0 };
   const boundary = new ErrorBoundary({
     children: 'isi aplikasi',
     telemetri: { tangkap: (...a) => catatan.dikirim.push(a) },
-    peramban: {
-      daring: () => daring,
-      penyimpanan: () => penyimpanan,
-      muatUlang: () => { catatan.muatUlang += 1; },
-    },
+    peramban: { muatUlang: () => { catatan.muatUlang += 1; } },
   });
   boundary.setState = (baru) => { Object.assign(boundary.state, baru); };
   Object.assign(boundary.state, ErrorBoundary.getDerivedStateFromError(galat));
@@ -57,23 +48,18 @@ describe('ErrorBoundary', () => {
     assert.equal(catatan.muatUlang, 1);
   });
 
-  it('galat muat potongan memuat ulang sekali, lalu menampilkan layar dan melapor bila terulang', () => {
-    const penyimpanan = gudang();
-    const galat = () => new TypeError('Failed to fetch dynamically imported module: https://a/assets/x.js');
-    const pertama = jatuhkan(galat(), { penyimpanan });
-    assert.equal(pertama.catatan.muatUlang, 1);
-    assert.equal(pertama.catatan.dikirim.length, 0);
-
-    const kedua = jatuhkan(galat(), { penyimpanan });
-    assert.equal(kedua.catatan.muatUlang, 0);
-    assert.equal(kedua.catatan.dikirim.length, 1);
-    assert.match(teksPohon(kedua.boundary.render()), /Halaman gagal dimuat/);
-  });
-
-  it('saat luring tidak memuat ulang sendiri', () => {
-    const { boundary, catatan } = jatuhkan(new TypeError('Importing a module script failed.'), { daring: false });
+  // Muat ulang otomatis akan menghapus isian atau tiket ganti sandi awal tanpa penjelasan.
+  it('galat muat potongan tidak memuat ulang sendiri; muat ulang hanya lewat tombol', () => {
+    const galat = new TypeError('Failed to fetch dynamically imported module: https://a/assets/x.js');
+    const { boundary, catatan } = jatuhkan(galat);
     assert.equal(catatan.muatUlang, 0);
-    assert.match(teksPohon(boundary.render()), /koneksi/i);
+    assert.equal(catatan.dikirim.length, 1);
+    const pohon = boundary.render();
+    assert.match(teksPohon(pohon), /Halaman gagal dimuat/);
+    assert.match(teksPohon(pohon), /koneksi/i);
+    assert.match(teksPohon(pohon), /Isian yang belum tersimpan/);
+    tombol(pohon).props.onClick();
+    assert.equal(catatan.muatUlang, 1);
   });
 
   it('layar galat menutup viewport tanpa gulir tambahan dan tombolnya setinggi target sentuh', () => {

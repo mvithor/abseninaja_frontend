@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { adalahGalatDiharapkan, adalahGalatMuatPotongan, cobaMuatUlangOtomatis, JEDA_MUAT_ULANG_MS } from './galat.js';
+import { adalahGalatDiharapkan, adalahGalatMuatPotongan } from './galat.js';
 
 const axiosGalat = (status, data, tambahan = {}) => Object.assign(new Error(`Request failed with status code ${status}`), {
   name: 'AxiosError', isAxiosError: true, config: {}, request: {}, response: { status, data, headers: {} }, ...tambahan,
@@ -55,32 +55,5 @@ describe('adalahGalatMuatPotongan', () => {
     ]) assert.equal(adalahGalatMuatPotongan(galat), true, galat.message);
     assert.equal(adalahGalatMuatPotongan(new TypeError('Failed to fetch')), false);
     assert.equal(adalahGalatMuatPotongan(null), false);
-  });
-});
-
-describe('cobaMuatUlangOtomatis', () => {
-  const gudang = () => {
-    const isi = new Map();
-    return { getItem: (k) => isi.get(k) ?? null, setItem: (k, v) => isi.set(k, String(v)) };
-  };
-
-  it('sekali saja dalam satu jeda, sehingga tidak ada perulangan', () => {
-    const penyimpanan = gudang();
-    const muat = (kini) => cobaMuatUlangOtomatis({ daring: true, penyimpanan: () => penyimpanan, kini });
-    assert.equal(muat(1_000_000), true);
-    assert.equal(muat(1_000_500), false);
-    assert.equal(muat(1_000_000 + JEDA_MUAT_ULANG_MS - 1), false);
-    assert.equal(muat(1_000_000 + JEDA_MUAT_ULANG_MS + 1), true);
-  });
-
-  it('tidak saat luring', () => {
-    assert.equal(cobaMuatUlangOtomatis({ daring: false, penyimpanan: gudang, kini: 1 }), false);
-  });
-
-  it('tidak bila penyimpanan tidak dapat dibaca atau tidak menyimpan', () => {
-    const ditolak = () => { throw new Error('SecurityError'); };
-    const bisu = () => ({ getItem: () => null, setItem: () => {} });
-    assert.equal(cobaMuatUlangOtomatis({ daring: true, penyimpanan: ditolak, kini: 1 }), false);
-    assert.equal(cobaMuatUlangOtomatis({ daring: true, penyimpanan: bisu, kini: 1 }), false);
   });
 });
