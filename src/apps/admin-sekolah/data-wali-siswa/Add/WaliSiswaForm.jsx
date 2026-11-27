@@ -1,117 +1,160 @@
-import Grid from "@mui/material/Grid";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import Grid from '@mui/material/Grid';
+import { useNavigate } from 'react-router-dom';
 import {
+  Alert,
   Box,
-  MenuItem,
-  InputAdornment,
-  IconButton,
-  Switch,
+  Button,
   FormControlLabel,
+  IconButton,
+  InputAdornment,
+  MenuItem,
+  Paper,
   Stack,
-  Typography
-} from "@mui/material";
+  Switch,
+  Typography,
+} from '@mui/material';
 import {
-  IconUser,
-  IconMail,
-  IconLock,
   IconBriefcase,
+  IconCheck,
+  IconCopy,
+  IconHome,
+  IconLock,
+  IconMail,
   IconPhone,
-  IconHome
-} from "@tabler/icons-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import Autocomplete from "@mui/material/Autocomplete";
-import { Visibility, VisibilityOff } from "@mui/icons-material";
-import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
-import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
-import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import SubmitButton from "src/components/button-group/SubmitButton";
-import CancelButton from "src/components/button-group/CancelButton";
-import axiosInstance from "src/utils/axiosInstance";
+  IconUser,
+} from '@tabler/icons-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Autocomplete from '@mui/material/Autocomplete';
+import { Visibility, VisibilityOff } from '@mui/icons-material';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import SubmitButton from 'src/components/button-group/SubmitButton';
+import CancelButton from 'src/components/button-group/CancelButton';
+import axiosInstance from 'src/utils/axiosInstance';
+import { OPSI_MUTASI_WALI, bacaGalatSimpanWali } from '../waliSiswaHelper';
+import { bacaHasilTambahWali } from '../../whatsApp/statusWhatsapp';
 
-// Enum hubungan keluarga (label tampilan)
-const enumHubunganKeluarga = ["Ayah", "Ibu", "Kakak", "Paman", "Bibi", "Wali Lainnya"];
+const DAFTAR_KOSONG = [];
+
+const enumHubunganKeluarga = ['Ayah', 'Ibu', 'Kakak', 'Paman', 'Bibi', 'Wali Lainnya'];
+
+const KEADAAN_AWAL_WALI = Object.freeze({
+  name: '',
+  email: '',
+  password: '',
+  hubungan: '',
+  pekerjaan: '',
+  nomor_telepon: '',
+  alamat: '',
+  siswaTerpilih: [],
+  anak: [],
+});
 
 const WaliSiswaForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const kunciKirimRef = useRef(false);
+
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [sudahBerhasil, setSudahBerhasil] = useState(false);
+  const [galatSimpan, setGalatSimpan] = useState(null);
+  // Tautan aktivasi bersifat rahasia: hanya disimpan di state lokal komponen ini,
+  // tidak pernah dicatat ke konsol, URL, atau penyimpanan peramban.
+  const [hasilTambah, setHasilTambah] = useState(null);
+  const [tautanTersalin, setTautanTersalin] = useState(false);
+  const [galatSalin, setGalatSalin] = useState('');
+  const [formState, setFormState] = useState(() => ({ ...KEADAAN_AWAL_WALI }));
 
-  const [formState, setFormState] = useState({
-    name: "",
-    email: "",
-    password: "",
-    hubungan: "",
-    pekerjaan: "",
-    nomor_telepon: "",
-    alamat: "",
-    siswaTerpilih: [], 
-    anak: [] 
-  });
+  useEffect(() => {
+    if (!sudahBerhasil || hasilTambah?.perluPanelMenetap) return undefined;
+    const timer = setTimeout(() => navigate('/dashboard/admin-sekolah/wali-siswa'), 2000);
+    return () => clearTimeout(timer);
+  }, [sudahBerhasil, hasilTambah, navigate]);
 
-  const { data: siswaOptions = [], isError: siswaError } = useQuery({
-    queryKey: ["siswaOptions"],
+  useEffect(() => {
+    if (!tautanTersalin) return undefined;
+    const timer = setTimeout(() => setTautanTersalin(false), 2500);
+    return () => clearTimeout(timer);
+  }, [tautanTersalin]);
+
+  const { data: siswaOptions = DAFTAR_KOSONG, isError: siswaError } = useQuery({
+    queryKey: ['siswaOptions'],
     queryFn: async () => {
-      const response = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/siswa");
-      return response.data.data; // asumsi: [{ id, User:{name}, Kelas:{nama_kelas}, ...}]
-    }
+      const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/siswa');
+      return Array.isArray(response.data?.data) ? response.data.data : [];
+    },
+    refetchOnWindowFocus: false,
   });
 
   const mutation = useMutation({
-    mutationKey: ["tambahWaliSiswa"],
+    ...OPSI_MUTASI_WALI,
+    mutationKey: ['tambahWaliSiswa'],
     mutationFn: async (payload) => {
-      const response = await axiosInstance.post("/api/v1/admin-sekolah/wali-siswa", payload);
+      const response = await axiosInstance.post('/api/v1/admin-sekolah/wali-siswa', payload);
       return response.data;
     },
     onSuccess: (data) => {
-      setSuccess(data.msg);
-      setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/wali-siswa"), 3000);
+      const hasil = bacaHasilTambahWali(data);
+      setGalatSimpan(null);
+      setError?.('');
+      setSudahBerhasil(true);
+      setHasilTambah(hasil);
+      setTautanTersalin(false);
+      setGalatSalin('');
+      if (!hasil.perluPanelMenetap) {
+        setSuccess?.(hasil.pesan);
+      } else {
+        setSuccess?.('');
+      }
+      queryClient.invalidateQueries({ queryKey: ['waliSiswa-filter'] });
     },
-    onError: (error) => {
-      const errorDetails = error.response?.data?.errors || [];
-      const errorMsg = error.response?.data?.msg || "Terjadi kesalahan saat menambahkan data wali siswa";
-      if (errorDetails.length > 0) setError(errorDetails.join(", "));
-      else setError(errorMsg);
-      setSuccess("");
+    onError: (err) => {
+      const info = bacaGalatSimpanWali(err, {
+        pesanBawaan: 'Terjadi kesalahan saat menambahkan data wali murid.',
+      });
+      setGalatSimpan(info);
+      setError?.('');
+      setSuccess?.('');
+      if (info.hasilTidakPasti) {
+        queryClient.invalidateQueries({ queryKey: ['waliSiswa-filter'] });
+      }
     },
     onSettled: () => {
-      setTimeout(() => {
-        setLoading(false);
-        setError("");
-        setSuccess("");
-      }, 3000);
-    }
+      kunciKirimRef.current = false;
+    },
   });
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormState((prev) => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }));
   };
 
-  // Toggle per-anak untuk set Wali Utama
   const handleToggleWaliUtama = (siswaId, checked) => {
     setFormState((prev) => ({
       ...prev,
-      anak: prev.anak.map((a) =>
+      anak: prev.anak.map((a) => (
         a.siswa_id === siswaId ? { ...a, is_wali_utama: checked } : a
-      )
+      )),
     }));
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    setLoading(true);
+    if (kunciKirimRef.current || mutation.isPending || sudahBerhasil) return;
+    kunciKirimRef.current = true;
+    setGalatSimpan(null);
+    setError?.('');
+    setSuccess?.('');
 
-    // map label hubungan ke value schema
-    const hubunganMapped =
-      formState.hubungan === "Wali Lainnya" ? "wali_lainnya" : formState.hubungan;
-
-    // payload final (selalu kirim dalam bentuk anak[])
+    const hubunganMapped = formState.hubungan === 'Wali Lainnya' ? 'wali_lainnya' : formState.hubungan;
     const payload = {
       name: formState.name,
       email: formState.email,
@@ -120,81 +163,203 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       pekerjaan: formState.pekerjaan || null,
       nomor_telepon: formState.nomor_telepon,
       alamat: formState.alamat || null,
-      anak: formState.anak // [{ siswa_id, is_wali_utama }]
+      anak: formState.anak,
     };
 
     mutation.mutate(payload);
   };
 
+  const handleSalinTautan = async () => {
+    if (!hasilTambah?.linkAktivasi) return;
+    try {
+      await navigator.clipboard.writeText(hasilTambah.linkAktivasi);
+      setTautanTersalin(true);
+      setGalatSalin('');
+    } catch {
+      setGalatSalin('Salin otomatis tidak tersedia di peramban ini. Pilih teks tautan di atas lalu salin manual.');
+    }
+  };
+
+  const handleTambahLain = () => {
+    setHasilTambah(null);
+    setSudahBerhasil(false);
+    setTautanTersalin(false);
+    setGalatSalin('');
+    setGalatSimpan(null);
+    setSuccess?.('');
+    setError?.('');
+    setFormState({ ...KEADAAN_AWAL_WALI });
+  };
+
   const handleCancel = () => navigate(-1);
 
-  if (siswaError) return <div>Error loading data...</div>;
+  if (siswaError) return <div>Terjadi kesalahan saat memuat daftar murid.</div>;
+
+  if (hasilTambah?.perluPanelMenetap) {
+    return (
+      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+        <Stack spacing={2}>
+          <Alert severity="success">
+            {hasilTambah.pesan}
+          </Alert>
+
+          {hasilTambah.peringatan && (
+            <Alert severity="warning">
+              {hasilTambah.peringatan}
+            </Alert>
+          )}
+
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              Email Akun Wali
+            </Typography>
+            <Typography variant="body1" fontWeight={600} sx={{ wordBreak: 'break-all' }}>
+              {hasilTambah.email || '-'}
+            </Typography>
+          </Box>
+
+          {hasilTambah.linkAktivasi && (
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
+                Tautan Aktivasi Akun (bersifat rahasia, sampaikan langsung kepada wali terkait)
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }}>
+                <CustomOutlinedInput
+                  id="link-aktivasi-wali"
+                  value={hasilTambah.linkAktivasi}
+                  fullWidth
+                  size="small"
+                  readOnly
+                  inputProps={{
+                    'aria-label': 'Tautan aktivasi akun wali',
+                    onFocus: (e) => e.target.select(),
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="contained"
+                  color={tautanTersalin ? 'success' : 'primary'}
+                  startIcon={tautanTersalin ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                  onClick={handleSalinTautan}
+                  sx={{ flexShrink: 0, textTransform: 'none' }}
+                >
+                  {tautanTersalin ? 'Tersalin' : 'Salin Tautan'}
+                </Button>
+              </Stack>
+              {galatSalin && (
+                <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
+                  {galatSalin}
+                </Typography>
+              )}
+            </Box>
+          )}
+
+          <Stack direction="row" spacing={1.5} sx={{ pt: 1 }} flexWrap="wrap">
+            <Button
+              type="button"
+              variant="contained"
+              onClick={() => navigate('/dashboard/admin-sekolah/wali-siswa')}
+              sx={{ textTransform: 'none' }}
+            >
+              Kembali ke Daftar Wali
+            </Button>
+            <Button
+              type="button"
+              variant="outlined"
+              onClick={handleTambahLain}
+              sx={{ textTransform: 'none' }}
+            >
+              Tambah Wali Lain
+            </Button>
+          </Stack>
+        </Stack>
+      </Paper>
+    );
+  }
+
+  const terkunci = Boolean(mutation.isPending || sudahBerhasil);
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
+      {galatSimpan && (
+        <AlertOtomatis
+          severity={galatSimpan.hasilTidakPasti ? 'warning' : 'error'}
+          durasi={0}
+          tombolTutup
+          onTutup={() => setGalatSimpan(null)}
+          sx={{ mt: 4, mb: 1 }}
+        >
+          {galatSimpan.pesan}
+        </AlertOtomatis>
+      )}
       <Grid container spacing={2} rowSpacing={1}>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="name" sx={{ mt: 1.85 }}>
-            Nama Wali Siswa
+            Nama Wali Murid
           </CustomFormLabel>
           <CustomOutlinedInput
             id="name"
             name="name"
             value={formState.name}
             onChange={handleChange}
-            startAdornment={
+            startAdornment={(
               <InputAdornment position="start">
                 <IconUser />
               </InputAdornment>
-            }
+            )}
             fullWidth
             required
+            disabled={terkunci}
           />
         </Grid>
 
-        {/* MULTI SELECT ANAK */}
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="siswaIds" sx={{ mt: 1.85 }}>
-            Pilih Anak (Boleh Lebih dari 1)
+            Pilih Murid (Boleh Lebih dari 1)
           </CustomFormLabel>
           <Autocomplete
             multiple
             id="siswaIds"
             options={siswaOptions}
-            getOptionLabel={(option) => option?.User?.name || "-"}
+            getOptionLabel={(option) => option?.User?.name || '-'}
+            isOptionEqualToValue={(opt, val) => opt?.id === val?.id}
             value={formState.siswaTerpilih}
-            onChange={(event, newValue) => {
+            disabled={terkunci}
+            onChange={(_event, newValue) => {
               setFormState((prev) => ({
                 ...prev,
                 siswaTerpilih: newValue,
                 anak: newValue.map((opt) => {
                   const existing = prev.anak.find((a) => a.siswa_id === opt.id);
                   return { siswa_id: opt.id, is_wali_utama: existing?.is_wali_utama ?? false };
-                })
+                }),
               }));
             }}
             limitTags={2}
             size="small"
-            renderOption={(props, option) => (
-              <li {...props} key={option.id}>
-                {option?.User?.name} {option?.Kelas?.nama_kelas ? `— ${option.Kelas.nama_kelas}` : ""}
-              </li>
-            )}
+            renderOption={(props, option) => {
+              const { key, ...restProps } = props;
+              return (
+                <li key={key ?? option.id} {...restProps}>
+                  {option?.User?.name} {option?.Kelas?.nama_kelas ? `— ${option.Kelas.nama_kelas}` : ''}
+                </li>
+              );
+            }}
             renderInput={(params) => (
               <CustomTextField
                 {...params}
-                placeholder="Cari / Pilih nama siswa"
+                placeholder="Cari / Pilih nama murid"
                 sx={{
-                  "& .MuiInputBase-root": {
+                  '& .MuiInputBase-root': {
                     minHeight: 44,
-                    paddingTop: "2px",
-                    paddingBottom: "2px"
+                    paddingTop: '2px',
+                    paddingBottom: '2px',
                   },
-                  "& .MuiChip-root": {
+                  '& .MuiChip-root': {
                     height: 24,
                     fontSize: 12,
-                    marginTop: 0.5
-                  }
+                    marginTop: 0.5,
+                  },
                 }}
               />
             )}
@@ -210,13 +375,14 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
             name="email"
             value={formState.email}
             onChange={handleChange}
-            startAdornment={
+            startAdornment={(
               <InputAdornment position="start">
                 <IconMail />
               </InputAdornment>
-            }
+            )}
             fullWidth
             required
+            disabled={terkunci}
           />
         </Grid>
 
@@ -231,22 +397,24 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             required
             fullWidth
-            type={showPassword ? "text" : "password"}
-            startAdornment={
+            disabled={terkunci}
+            type={showPassword ? 'text' : 'password'}
+            startAdornment={(
               <InputAdornment position="start">
                 <IconLock />
               </InputAdornment>
-            }
-            endAdornment={
+            )}
+            endAdornment={(
               <InputAdornment position="end">
                 <IconButton
                   onClick={() => setShowPassword(!showPassword)}
                   onMouseDown={(e) => e.preventDefault()}
+                  disabled={terkunci}
                 >
                   {showPassword ? <Visibility /> : <VisibilityOff />}
                 </IconButton>
               </InputAdornment>
-            }
+            )}
           />
         </Grid>
 
@@ -261,12 +429,13 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
+            disabled={terkunci}
           >
             <MenuItem value="" disabled>
               Pilih Hubungan Keluarga
             </MenuItem>
-            {enumHubunganKeluarga.map((status, index) => (
-              <MenuItem key={index} value={status}>
+            {enumHubunganKeluarga.map((status) => (
+              <MenuItem key={status} value={status}>
                 {status}
               </MenuItem>
             ))}
@@ -282,34 +451,35 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
             name="pekerjaan"
             value={formState.pekerjaan}
             onChange={handleChange}
-            startAdornment={
+            startAdornment={(
               <InputAdornment position="start">
                 <IconBriefcase />
               </InputAdornment>
-            }
+            )}
             fullWidth
+            disabled={terkunci}
           />
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="nomor_telepon" sx={{ mt: 1.85 }}>
-            Nomor WhatsApp
+            Nomor Telepon
           </CustomFormLabel>
           <CustomOutlinedInput
             id="nomor_telepon"
             name="nomor_telepon"
             value={formState.nomor_telepon}
             onChange={(e) => {
-              // keep digits only; format WA dilakukan di backend
-              const onlyDigits = e.target.value.replace(/\D/g, "");
+              const onlyDigits = e.target.value.replace(/\D/g, '');
               setFormState((prev) => ({ ...prev, nomor_telepon: onlyDigits }));
             }}
-            startAdornment={
+            startAdornment={(
               <InputAdornment position="start">
                 <IconPhone />
               </InputAdornment>
-            }
+            )}
             fullWidth
+            disabled={terkunci}
           />
         </Grid>
 
@@ -322,30 +492,30 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
             name="alamat"
             value={formState.alamat}
             onChange={handleChange}
-            startAdornment={
+            startAdornment={(
               <InputAdornment position="start">
                 <IconHome />
               </InputAdornment>
-            }
+            )}
             fullWidth
+            disabled={terkunci}
           />
         </Grid>
 
-        {/* DAFTAR ANAK TERPILIH + TOGGLE WALI UTAMA */}
         {formState.anak.length > 0 && (
           <Grid size={{ xs: 12 }}>
             <Box
               sx={{
                 mt: 1,
                 p: 2,
-                border: "1px solid",
-                borderColor: "divider",
+                border: '1px solid',
+                borderColor: 'divider',
                 borderRadius: 2,
-                bgcolor: "background.paper"
+                bgcolor: 'background.paper',
               }}
             >
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                Pengaturan Wali Utama per Anak
+                Pengaturan Wali Utama per Murid
               </Typography>
               <Stack spacing={1}>
                 {formState.anak.map((a) => {
@@ -354,25 +524,26 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
                     <Box
                       key={a.siswa_id}
                       sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
                         p: 1,
                         borderRadius: 1,
-                        bgcolor: "background.default"
+                        bgcolor: 'background.default',
                       }}
                     >
                       <Typography variant="body2">
-                        {siswa?.User?.name || "-"}
-                        {siswa?.Kelas?.nama_kelas ? ` — ${siswa.Kelas.nama_kelas}` : ""}
+                        {siswa?.User?.name || '-'}
+                        {siswa?.Kelas?.nama_kelas ? ` — ${siswa.Kelas.nama_kelas}` : ''}
                       </Typography>
                       <FormControlLabel
-                        control={
+                        control={(
                           <Switch
                             checked={!!a.is_wali_utama}
                             onChange={(e) => handleToggleWaliUtama(a.siswa_id, e.target.checked)}
+                            disabled={terkunci}
                           />
-                        }
+                        )}
                         label="Wali Utama"
                       />
                     </Box>
@@ -384,12 +555,17 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
         )}
       </Grid>
 
-      <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={loading}>Simpan</SubmitButton>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
+        <SubmitButton isLoading={terkunci}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>
   );
+};
+
+WaliSiswaForm.propTypes = {
+  setSuccess: PropTypes.func,
+  setError: PropTypes.func,
 };
 
 export default WaliSiswaForm;

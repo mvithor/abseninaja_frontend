@@ -102,7 +102,7 @@ const WhatsAppSession = ({
                                 }}
                             >
                                 <Typography variant="h6">
-                                Anda belum terhubung ke WhatsApp, Silahkan scan untuk login ke WhatsApp
+                                Belum terhubung ke WhatsApp. Pindai kode QR untuk masuk ke WhatsApp.
                                 </Typography>
                             </Box>
                             </TableCell>

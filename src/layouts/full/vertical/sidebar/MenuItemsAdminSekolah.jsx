@@ -324,6 +324,7 @@ import {
                 title: 'Notifikasi WhatsApp',
                 icon: IconBrandWhatsapp,
                 href: '',
+                fiturWhatsapp: true,
                 children: [
                     {
                         id: uniqueId(),

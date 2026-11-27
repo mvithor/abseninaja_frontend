@@ -2,10 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Typography, Button, Chip, useTheme } from '@mui/material';
 import { IconQrcode, IconPencil, IconBrandWhatsapp, IconFileDownload } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import axiosInstance from 'src/utils/axiosInstance';
 import ExportLaporanKehadiranDialog from './ExportLaporanKehadiranDialog';
 import { useSchoolTimezone, TZ_LABEL } from 'src/hooks/useSchoolTimezone';
+import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = [
@@ -33,11 +32,6 @@ const getSchoolParts = (timezone, date) => {
   };
 };
 
-const fetchWaSession = async () => {
-  const res = await axiosInstance.get('/api/v1/admin-sekolah/wa/session');
-  return res.data.data;
-};
-
 const DashboardHeader = ({ pendingCount = 0 }) => {
   const theme = useTheme();
   const timezone = useSchoolTimezone();
@@ -49,15 +43,9 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const { data: waSession = [] } = useQuery({
-    queryKey: ['waSession'],
-    queryFn: fetchWaSession,
-    staleTime: 60000,
-  });
-
-  const isWaAktif = Array.isArray(waSession)
-    ? waSession.some((s) => s.status === 'connected')
-    : false;
+  const { fiturAktif, sesiTerhubung } = useStatusWhatsapp();
+  const tampilkanWhatsapp = fiturAktif === true;
+  const isWaAktif = sesiTerhubung === true;
 
   const p = getSchoolParts(timezone, now);
   const hari = HARI[p.dayIndex];
@@ -100,18 +88,20 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
             sx={{ backgroundColor: '#EFF6FF', color: '#1D4ED8', fontWeight: 600, fontSize: '0.75rem' }}
           />
 
-          <Chip
-            label={isWaAktif ? 'WA Aktif' : 'WA Tidak Aktif'}
-            size="small"
-            icon={<IconBrandWhatsapp size={14} />}
-            sx={{
-              backgroundColor: isWaAktif ? '#D1FAE5' : '#FEE2E2',
-              color: isWaAktif ? '#065F46' : '#991B1B',
-              fontWeight: 600,
-              fontSize: '0.75rem',
-              '& .MuiChip-icon': { color: isWaAktif ? '#065F46' : '#991B1B' },
-            }}
-          />
+          {tampilkanWhatsapp && (
+            <Chip
+              label={isWaAktif ? 'WA Aktif' : 'WA Tidak Aktif'}
+              size="small"
+              icon={<IconBrandWhatsapp size={14} />}
+              sx={{
+                backgroundColor: isWaAktif ? '#D1FAE5' : '#FEE2E2',
+                color: isWaAktif ? '#065F46' : '#991B1B',
+                fontWeight: 600,
+                fontSize: '0.75rem',
+                '& .MuiChip-icon': { color: isWaAktif ? '#065F46' : '#991B1B' },
+              }}
+            />
+          )}
 
           {pendingCount > 0 && (
             <Chip
@@ -168,28 +158,30 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
             Absensi Manual
           </Button>
 
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconBrandWhatsapp size={16} />}
-            component={Link}
-            to="/dashboard/admin-sekolah/whatsapp"
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              borderRadius: '8px',
-              color: '#059669',
-              borderColor: '#059669',
-              '&:hover': {
-                backgroundColor: '#059669',
-                borderColor: '#047857',
-                color: '#FFFFFF',
-                '& .MuiButton-startIcon': { color: '#FFFFFF' },
-              },
-            }}
-          >
-            Blast WA
-          </Button>
+          {tampilkanWhatsapp && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<IconBrandWhatsapp size={16} />}
+              component={Link}
+              to="/dashboard/admin-sekolah/whatsapp"
+              sx={{
+                textTransform: 'none',
+                fontWeight: 600,
+                borderRadius: '8px',
+                color: '#059669',
+                borderColor: '#059669',
+                '&:hover': {
+                  backgroundColor: '#059669',
+                  borderColor: '#047857',
+                  color: '#FFFFFF',
+                  '& .MuiButton-startIcon': { color: '#FFFFFF' },
+                },
+              }}
+            >
+              Blast WA
+            </Button>
+          )}
         </Box>
       </Box>
 
