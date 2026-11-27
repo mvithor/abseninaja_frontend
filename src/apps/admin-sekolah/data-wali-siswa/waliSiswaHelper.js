@@ -14,6 +14,7 @@ import {
 export const KODE_GALAT_WALI = Object.freeze({
   SISWA_TIDAK_AKTIF: 'SISWA_TIDAK_AKTIF',
   WHATSAPP_NONAKTIF: 'WHATSAPP_NONAKTIF',
+  EMAIL_SUDAH_DIGUNAKAN: 'EMAIL_SUDAH_DIGUNAKAN',
 });
 
 /** Opsi mutasi ubah wali (tanpa jeda luring, tanpa ulang otomatis). */
@@ -111,9 +112,41 @@ export function langkahPemulihanTambahWali({ whatsappAktif = null } = {}) {
   return langkah;
 }
 
-/** Penolakan email ganda dari `addWaliSiswa` (400 tanpa `kode`; dicocokkan dari teks server). */
+/** Menormalkan email (pangkas spasi + huruf kecil) sejalan dengan `normalEmail` di backend (682ee2c). */
+export function normalisasiEmail(nilai) {
+  return typeof nilai === 'string' ? nilai.trim().toLowerCase() : '';
+}
+
+/** Pembandingan email tanpa membedakan huruf besar dan kecil; kosong dianggap tidak sama. */
+export function samakanEmail(a, b) {
+  const emailA = normalisasiEmail(a);
+  const emailB = normalisasiEmail(b);
+  return emailA !== '' && emailA === emailB;
+}
+
+/**
+ * Penolakan email ganda dari tambah wali (`msg` + `code: EMAIL_SUDAH_DIGUNAKAN`) maupun
+ * ubah akun wali Manajemen Pengguna (`message` + `code: EMAIL_SUDAH_DIGUNAKAN`).
+ * Mendukung objek hasil `bacaGalatSimpanWali` maupun galat axios mentah; cadangan pencocokan teks
+ * hanya dipakai bila backend lama tidak mengirim `code`/`kode` pada HTTP 400.
+ */
 export function adalahEmailSudahDigunakan(infoGalat) {
-  return Boolean(infoGalat && infoGalat.status === 400 && /email sudah digunakan/i.test(String(infoGalat.pesan || '')));
+  if (!infoGalat || typeof infoGalat !== 'object') return false;
+  const data = adalahObjekBiasa(infoGalat.response?.data) ? infoGalat.response.data : null;
+  const status = typeof infoGalat.status === 'number'
+    ? infoGalat.status
+    : (typeof infoGalat.response?.status === 'number' ? infoGalat.response.status : null);
+  const kode = (
+    teksTerisi(infoGalat.kode)
+    ?? teksTerisi(infoGalat.code)
+    ?? teksTerisi(data?.kode)
+    ?? teksTerisi(data?.code)
+  );
+  if (kode) {
+    return kode === KODE_GALAT_WALI.EMAIL_SUDAH_DIGUNAKAN;
+  }
+  const pesan = teksTerisi(infoGalat.pesan) ?? teksTerisi(data?.msg) ?? teksTerisi(data?.message) ?? '';
+  return status === 400 && /email sudah digunakan/i.test(pesan);
 }
 
 /**
@@ -367,15 +400,18 @@ export function bacaGalatSimpanWali(
     };
   }
 
-  const kode = teksTerisi(data?.kode);
+  const kode = teksTerisi(data?.kode) ?? teksTerisi(data?.code);
   const pesanServer = (
     teksServerAman(rangkumErrors(data?.errors))
     ?? teksServerAman(data?.msg)
     ?? teksServerAman(data?.message)
   );
-  const pesanDariKode = kode === KODE_GALAT_WALI.SISWA_TIDAK_AKTIF
-    ? 'Murid tidak lagi aktif di sekolah.'
-    : null;
+  let pesanDariKode = null;
+  if (kode === KODE_GALAT_WALI.SISWA_TIDAK_AKTIF) {
+    pesanDariKode = 'Murid tidak lagi aktif di sekolah.';
+  } else if (kode === KODE_GALAT_WALI.EMAIL_SUDAH_DIGUNAKAN) {
+    pesanDariKode = 'Email sudah digunakan. Silakan gunakan email lain.';
+  }
 
   return {
     status,

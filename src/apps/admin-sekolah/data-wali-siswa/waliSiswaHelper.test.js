@@ -4,13 +4,16 @@ import {
   KODE_GALAT_WALI,
   OPSI_MUTASI_WALI,
   PESAN_SIMPAN_WALI_TIDAK_PASTI,
+  adalahEmailSudahDigunakan,
   bacaGalatSimpanWali,
   bangunPayloadUbahWali,
   bangunQuerySertakan,
   buatUrlDropdownSiswaSertakan,
   gabungkanOpsiSiswaTautan,
   labelOpsiSiswaWali,
+  normalisasiEmail,
   normalisasiPotretWali,
+  samakanEmail,
 } from './waliSiswaHelper.js';
 
 const UUID_1 = '11111111-1111-4111-8111-111111111111';
@@ -112,3 +115,62 @@ test('bacaGalatSimpanWali menangani 409 SISWA_TIDAK_AKTIF dan putus jaringan', (
   assert.equal(putus.hasilTidakPasti, true);
   assert.equal(putus.pesan, PESAN_SIMPAN_WALI_TIDAK_PASTI);
 });
+
+test('E3: email ganda dibaca dari code EMAIL_SUDAH_DIGUNAKAN (msg & message), dengan cadangan backend lama tanpa code', () => {
+  // Tambah wali (682ee2c): memakai msg + code
+  const tambahWali = bacaGalatSimpanWali({
+    response: {
+      status: 400,
+      data: { msg: 'Alamat surel telah terdaftar.', code: 'EMAIL_SUDAH_DIGUNAKAN' },
+    },
+  });
+  assert.equal(tambahWali.kode, KODE_GALAT_WALI.EMAIL_SUDAH_DIGUNAKAN);
+  assert.equal(adalahEmailSudahDigunakan(tambahWali), true);
+
+  // Ubah akun wali Manajemen Pengguna (682ee2c): memakai message + code
+  const ubahAkun = bacaGalatSimpanWali({
+    response: {
+      status: 400,
+      data: { message: 'Alamat surel dipakai akun lain.', code: 'EMAIL_SUDAH_DIGUNAKAN' },
+    },
+  });
+  assert.equal(ubahAkun.kode, KODE_GALAT_WALI.EMAIL_SUDAH_DIGUNAKAN);
+  assert.equal(ubahAkun.pesan, 'Alamat surel dipakai akun lain.');
+  assert.equal(adalahEmailSudahDigunakan(ubahAkun), true);
+
+  // Galat mentah axios langsung juga dikenali lewat code
+  assert.equal(
+    adalahEmailSudahDigunakan({
+      response: { status: 400, data: { message: 'Teks bebas', code: 'EMAIL_SUDAH_DIGUNAKAN' } },
+    }),
+    true,
+  );
+
+  // Kode lain yang eksplisit tidak boleh salah cocok dari teks
+  const kodeLain = bacaGalatSimpanWali({
+    response: { status: 400, data: { msg: 'Email sudah digunakan oleh sistem lain', code: 'GALAT_LAIN' } },
+  });
+  assert.equal(adalahEmailSudahDigunakan(kodeLain), false);
+
+  // Backend lama tanpa code tetap tertangani untuk msg maupun message pada 400
+  const lamaTambah = bacaGalatSimpanWali({
+    response: { status: 400, data: { msg: 'Email sudah digunakan. Silakan gunakan email lain' } },
+  });
+  assert.equal(lamaTambah.kode, null);
+  assert.equal(adalahEmailSudahDigunakan(lamaTambah), true);
+
+  const lamaUbah = bacaGalatSimpanWali({
+    response: { status: 400, data: { message: 'Email sudah digunakan oleh pengguna lain' } },
+  });
+  assert.equal(adalahEmailSudahDigunakan(lamaUbah), true);
+});
+
+test('E3: normalisasiEmail dan samakanEmail tidak peka huruf besar kecil', () => {
+  assert.equal(normalisasiEmail('  Wali.Baru@Example.TEST  '), 'wali.baru@example.test');
+  assert.equal(normalisasiEmail(null), '');
+  assert.equal(samakanEmail('Wali.Baru@Example.TEST', 'wali.baru@example.test'), true);
+  assert.equal(samakanEmail('  Wali@Contoh.ID ', 'wali@contoh.id'), true);
+  assert.equal(samakanEmail('a@contoh.id', 'b@contoh.id'), false);
+  assert.equal(samakanEmail('', ''), false);
+});
+
