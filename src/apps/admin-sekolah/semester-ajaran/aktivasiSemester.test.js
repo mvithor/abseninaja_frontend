@@ -278,3 +278,28 @@ test('reducerKonfirmasiSemester dan pembentuk permintaan tambah/ubah: kirim ulan
   assert.deepEqual(setelahSelesai, KEADAAN_AWAL_KONFIRMASI_SEMESTER);
   assert.equal(buatPermintaanUbahSemesterUlang('sem-99', setelahSelesai), null);
 });
+
+test('arahan salin dari dialog tanpa offering: simpan nonaktif lalu buka alat salin', async () => {
+  const {
+    alamatBukaSalin, buatPermintaanTambahSemesterNonaktif, idSemesterDariRespons, reducerKonfirmasiSemester: r,
+    KEADAAN_AWAL_KONFIRMASI_SEMESTER: awal,
+  } = await import('./aktivasiSemester.js');
+  assert.equal(buatPermintaanTambahSemesterNonaktif(awal), null);
+  const terbuka = r(awal, {
+    type: 'BUTUH_KONFIRMASI',
+    pesan: '',
+    payload: { tahun_ajaran_id: 'ta-1', semester: 'genap', is_aktif: true, is_locked: false },
+  });
+  const p = buatPermintaanTambahSemesterNonaktif(terbuka);
+  assert.deepEqual(p, {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data: { tahun_ajaran_id: 'ta-1', semester: 'genap', is_aktif: false, is_locked: false },
+    lanjutSalin: true,
+  });
+  assert.equal('konfirmasi_tanpa_offering' in p.data, false);
+  assert.equal(idSemesterDariRespons({ msg: 'ok', data: { id: ' s-1 ' } }), 's-1');
+  assert.equal(idSemesterDariRespons({ data: {} }), '');
+  assert.equal(alamatBukaSalin('s 1'), '/dashboard/admin-sekolah/semester-ajaran?salin=s%201');
+  assert.equal(alamatBukaSalin(''), '/dashboard/admin-sekolah/semester-ajaran');
+});

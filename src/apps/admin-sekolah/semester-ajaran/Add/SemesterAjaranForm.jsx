@@ -18,6 +18,9 @@ import {
   KEADAAN_AWAL_KONFIRMASI_SEMESTER,
   buatPermintaanTambahSemester,
   buatPermintaanTambahSemesterUlang,
+  buatPermintaanTambahSemesterNonaktif,
+  alamatBukaSalin,
+  idSemesterDariRespons,
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
@@ -97,8 +100,13 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       const response = await axiosInstance.post(permintaan.url, permintaan.data);
       return response.data;
     },
-    onSuccess: (data) => {
+    onSuccess: (data, permintaan) => {
       dispatchKonfirmasi({ type: "SELESAI" });
+      if (permintaan?.lanjutSalin) {
+        // semester tersimpan NONAKTIF; langsung buka alat salin untuk semester baru ini
+        navigate(alamatBukaSalin(idSemesterDariRespons(data)));
+        return;
+      }
       setSuccess(data.msg);
       setError("");
       setLocalError("");
@@ -194,9 +202,10 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     mutation.mutate(permintaan);
   };
 
-  const handleKonfirmasiTanpaOffering = () => {
+  // satu jalur kirim ulang dari dialog tanpa offering: tetap aktifkan, atau simpan nonaktif lalu salin
+  const kirimUlangDariDialog = (buatPermintaan) => {
     if (terkunci()) return;
-    const permintaanUlang = buatPermintaanTambahSemesterUlang(konfirmasi);
+    const permintaanUlang = buatPermintaan(konfirmasi);
     if (!permintaanUlang) return;
     kunciKirimRef.current = true;
     mutation.mutate(permintaanUlang);
@@ -310,7 +319,13 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         pesan={konfirmasi.pesan}
         memproses={mutation.isPending}
         onBatal={() => dispatchKonfirmasi({ type: "TUTUP" })}
-        onKonfirmasi={handleKonfirmasiTanpaOffering}
+        onKonfirmasi={() => kirimUlangDariDialog(buatPermintaanTambahSemesterUlang)}
+        aksiSalin={{
+          label: "Simpan Nonaktif lalu Salin",
+          keterangan:
+            "Disarankan: simpan semester ini sebagai nonaktif, salin mata pelajaran dan jadwal dari semester lain, lalu aktifkan sesudah jadwal ditinjau.",
+          onClick: () => kirimUlangDariDialog(buatPermintaanTambahSemesterNonaktif),
+        }}
       />
     </Box>
   );

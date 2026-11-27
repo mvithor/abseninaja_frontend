@@ -11,6 +11,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 /**
  * Dialog konfirmasi menetap untuk 409 `SEMESTER_TANPA_OFFERING`.
  * Tetap terbuka sampai ditutup pengguna atau pengiriman ulang selesai; mengunci klik ganda secara sinkron.
+ * `aksiSalin` (opsional): arahan ke alat "Salin dari semester lain" (`label`, `keterangan`, `onClick`).
  */
 export default function DialogKonfirmasiTanpaOffering({
   open,
@@ -18,6 +19,7 @@ export default function DialogKonfirmasiTanpaOffering({
   memproses = false,
   onBatal,
   onKonfirmasi,
+  aksiSalin = null,
 }) {
   const idDasar = useId();
   const idJudul = `${idDasar}-judul`;
@@ -41,6 +43,12 @@ export default function DialogKonfirmasiTanpaOffering({
     onKonfirmasi?.();
   };
 
+  const handleSalin = () => {
+    if (memproses || kunciKirimRef.current) return;
+    kunciKirimRef.current = true;
+    aksiSalin?.onClick?.();
+  };
+
   return (
     <Dialog
       open={open}
@@ -58,8 +66,13 @@ export default function DialogKonfirmasiTanpaOffering({
         <Alert id={idDeskripsi} severity="warning" sx={{ mt: 0.5 }}>
           {pesan}
         </Alert>
+        {aksiSalin && (
+          <Alert severity="info" sx={{ mt: 1.5 }}>
+            {aksiSalin.keterangan}
+          </Alert>
+        )}
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1, flexWrap: 'wrap' }}>
         <Button
           type="button"
           variant="outlined"
@@ -69,6 +82,17 @@ export default function DialogKonfirmasiTanpaOffering({
         >
           Batal
         </Button>
+        {aksiSalin && (
+          <Button
+            type="button"
+            variant="contained"
+            color="primary"
+            onClick={handleSalin}
+            disabled={memproses}
+          >
+            {aksiSalin.label}
+          </Button>
+        )}
         <Button
           type="button"
           variant="contained"
@@ -90,4 +114,9 @@ DialogKonfirmasiTanpaOffering.propTypes = {
   memproses: PropTypes.bool,
   onBatal: PropTypes.func.isRequired,
   onKonfirmasi: PropTypes.func.isRequired,
+  aksiSalin: PropTypes.shape({
+    label: PropTypes.string.isRequired,
+    keterangan: PropTypes.string,
+    onClick: PropTypes.func.isRequired,
+  }),
 };

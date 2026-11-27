@@ -1,0 +1,48 @@
+/**
+ * Keputusan murni pengiriman form tambah tahun ajaran (tanpa React/MUI/axios, diuji dengan `node --test`).
+ */
+
+export const PESAN_TAHUN_AJARAN_HASIL_TIDAK_PASTI = (
+  'Hasil penyimpanan tahun ajaran belum dapat dipastikan karena koneksi terputus atau server tidak menjawab. '
+  + 'Periksa daftar tahun ajaran sebelum menyimpan lagi.'
+);
+
+export const PESAN_BAWAAN_TAMBAH_TAHUN_AJARAN = 'Terjadi kesalahan saat menambahkan data tahun ajaran';
+
+/**
+ * Mutasi langsung dicoba walau luring: tanpa ini TanStack menjeda mutasi tanpa pesan lalu mengirimnya sendiri
+ * saat daring kembali.
+ */
+export const OPSI_MUTASI_TAHUN_AJARAN = Object.freeze({ networkMode: 'always' });
+
+/**
+ * Isian dan tombol Simpan terkunci selama permintaan berjalan, sesudah berhasil (sampai pindah halaman),
+ * dan sejak klik pertama sebelum render berikutnya (`kunciKirim`), agar tidak terkirim dua kali.
+ */
+export function tahunAjaranTerkunci({ sedangMengirim = false, sudahBerhasil = false, kunciKirim = false } = {}) {
+  return Boolean(sedangMengirim || sudahBerhasil || kunciKirim);
+}
+
+const teks = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
+const objekBiasa = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
+
+/**
+ * Pesan galat simpan tahun ajaran: tanpa respons atau 5xx tanpa badan JSON = hasil belum pasti (server mungkin
+ * sudah menyimpan); selain itu `errors[]` (teks atau objek `msg`/`message`), lalu `msg`, `message`, pesan bawaan.
+ */
+export function pesanGalatTahunAjaran(galat) {
+  const respons = galat?.response;
+  const status = typeof respons?.status === 'number' ? respons.status : null;
+  const data = objekBiasa(respons?.data) ? respons.data : null;
+  if ((objekBiasa(galat) && !respons) || (status !== null && status >= 500 && !data)) {
+    return { tidakPasti: true, pesan: PESAN_TAHUN_AJARAN_HASIL_TIDAK_PASTI };
+  }
+  const daftar = Array.isArray(data?.errors)
+    ? data.errors.map((e) => teks(e) ?? (objekBiasa(e) ? teks(e.msg) ?? teks(e.message) : null)).filter(Boolean)
+    : [];
+  const pesan = (daftar.length > 0 ? daftar.join(', ') : null)
+    ?? teks(data?.msg)
+    ?? teks(data?.message)
+    ?? PESAN_BAWAAN_TAMBAH_TAHUN_AJARAN;
+  return { tidakPasti: false, pesan };
+}
