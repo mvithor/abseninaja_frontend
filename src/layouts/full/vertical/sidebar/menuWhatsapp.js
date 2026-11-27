@@ -38,3 +38,13 @@ export function saringMenuWhatsapp(menuItems, { sembunyikanWhatsapp = false } = 
   }
   return hasil;
 }
+
+/**
+ * Menu portal admin sekolah (M7): saring menu berfitur (`requiredFitur`) lalu cabang WhatsApp bila nonaktif.
+ * `SidebarItems` memanggil fungsi ini, jadi aturan penyaringan diuji di sini.
+ */
+export function susunMenuAdminSekolah(menu, { fiturEnabledMap = {}, whatsappNonaktif = false } = {}) {
+  if (!Array.isArray(menu)) return [];
+  const tersaringFitur = menu.filter((item) => !item?.requiredFitur || Boolean(fiturEnabledMap[item.requiredFitur]));
+  return saringMenuWhatsapp(tersaringFitur, { sembunyikanWhatsapp: whatsappNonaktif === true });
+}

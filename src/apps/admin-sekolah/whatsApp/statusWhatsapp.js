@@ -177,3 +177,23 @@ export function bacaHasilImporWali(respons) {
     detail_gagal: Array.isArray(body.detail_gagal) ? body.detail_gagal : [],
   };
 }
+
+/**
+ * Socket WhatsApp HANYA dipasang bila layanan pasti aktif (M6). Status memuat (`null`), galat, atau nonaktif
+ * tidak memasang pendengar dan tidak memuat modul socket.
+ */
+export function bolehPasangSocketWhatsapp({ fiturAktif } = {}) {
+  return fiturAktif === true;
+}
+
+/**
+ * Keputusan rute templat WhatsApp yang dibuka lewat URL langsung (A-L2):
+ * - `tutup` bila layanan pasti nonaktif (`aktif: false` atau 503 `WHATSAPP_NONAKTIF`);
+ * - `tunggu` selama status belum dimuat, supaya halaman tidak memanggil API lebih dulu;
+ * - `buka` bila aktif atau status tidak diketahui karena galat lain (backend lama tetap utuh).
+ */
+export function keputusanRuteWhatsapp({ fiturStatus } = {}) {
+  if (fiturStatus === 'nonaktif') return 'tutup';
+  if (fiturStatus === 'memuat') return 'tunggu';
+  return 'buka';
+}

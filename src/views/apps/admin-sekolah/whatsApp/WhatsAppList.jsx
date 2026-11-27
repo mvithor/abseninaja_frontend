@@ -20,6 +20,7 @@ import {
   QUERY_KEY_WHATSAPP_STATUS,
   adalahGalatWhatsappNonaktif,
   bacaPesanGalatWhatsapp,
+  bolehPasangSocketWhatsapp,
   perbaruiStatusSesiDiCache,
 } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -50,7 +51,7 @@ const WhatsAppList = () => {
   // Pendengar socket HANYA dipasang ketika layanan WhatsApp benar-benar aktif.
   // Saat `aktif === false` atau status belum diketahui, `src/utils/socket` tidak dimuat sama sekali.
   useEffect(() => {
-    if (fiturAktif !== true) return undefined;
+    if (!bolehPasangSocketWhatsapp({ fiturAktif })) return undefined;
 
     let dibatalkan = false;
     let socketAktif = null;

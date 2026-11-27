@@ -18,7 +18,7 @@ import MenuitemsAdminKantin from './MenuItemsAdminKantin';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
-import { saringMenuWhatsapp } from './menuWhatsapp';
+import { susunMenuAdminSekolah } from './menuWhatsapp';
 import NavItem from './NavItem';
 import NavCollapse from './NavCollapse';
 import NavGroup from './NavGroup/NavGroup';
@@ -72,8 +72,7 @@ const SidebarItems = () => {
   const menuPortal = getUserPortals(user).flatMap((portal) => {
     const menu = MENU_BY_PORTAL[portal.key] || [];
     if (portal.key === 'admin-sekolah') {
-      const tersaringFitur = menu.filter((item) => !item.requiredFitur || fiturEnabledMap[item.requiredFitur]);
-      return saringMenuWhatsapp(tersaringFitur, { sembunyikanWhatsapp: whatsappNonaktif });
+      return susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif });
     }
     return menu;
   });
