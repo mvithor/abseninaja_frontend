@@ -523,6 +523,42 @@ describe('simpan ditolak karena versi sudah berubah (409)', () => {
   });
 });
 
+describe('penanda sesudah hasil tidak pasti', () => {
+  for (const [nama, kirimPertama] of [
+    ['kiriman tersimpan tetapi jawabannya hilang', (server) => async (...argumen) => {
+      server.jawabanPutHilang = true;
+      try { return await server.putAsli(...argumen); } finally { server.jawabanPutHilang = false; }
+    }],
+    ['di server hanya diubah_pada yang berganti', (server) => async () => {
+      server.ubahOlehAdminLain('android', { diubah_oleh: 7 });
+      throw putus();
+    }],
+  ]) {
+    it(`${nama}: sesudah muat ulang, simpan berikutnya memakai penanda data baru`, async () => {
+      const { server, k, lepas } = denganServer();
+      server.putAsli = server.put;
+      server.put = kirimPertama(server);
+      k.isi({ pesan: 'Pertama' });
+      k.simpan();
+      await jalankan(k);
+      assert.ok(k.panel().entri);
+
+      server.put = server.putAsli;
+      await k.panel().onMuatUlang();
+      assert.equal(k.panel().entri, null);
+      const penandaBaru = server.data().android.diubah_pada;
+      k.isi({ pesan: 'Kedua' });
+      k.simpan();
+      assert.equal(await jalankan(k), null);
+      lepas();
+      assert.equal(
+        server.catatan.filter(([metode]) => metode === 'put').at(-1)[2].diubah_pada_diharapkan, penandaBaru,
+      );
+      assert.equal(server.data().android.pesan, 'Kedua');
+    });
+  }
+});
+
 describe('halaman', () => {
   const halaman = (hasil) => {
     globalThis.__uji.useQuery = () => hasil;
