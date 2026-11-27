@@ -58,21 +58,26 @@ describe('hanyaGalat', () => {
   };
   const SDK = { name: 'sentry.javascript.react', version: Sentry.SDK_VERSION };
   const kirimanSah = (event) => [
-    { event_id: event.event_id, sent_at: 's', sdk: SDK },
+    { event_id: event.event_id, sdk: SDK },
     [[{ type: 'event' }, { ...event, sdk: { ...SDK, settings: { infer_ip: 'never' } } }]],
   ];
+  /** Waktu kirim ditulis transport sendiri: diperiksa bentuknya, lalu dipisahkan dari pembandingan. */
+  const tanpaWaktuKirim = (terkirim) => terkirim.map(([{ sent_at, ...kepala }, butir]) => {
+    assert.match(sent_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    return [kepala, butir];
+  });
 
   it('kepala amplop dan kepala butir hanya memuat kunci yang disebut', async () => {
     const asli = { mentah: UMPAN };
     const { terkirim, transport } = susun((isi) => (isi === asli ? { event_id: 'e' } : undefined));
     await transport.send([
       {
-        event_id: UMPAN, sent_at: 's', dsn: UMPAN, trace: { transaction: UMPAN, public_key: 'k' }, [UMPAN]: UMPAN,
+        event_id: UMPAN, sent_at: UMPAN, dsn: UMPAN, trace: { transaction: UMPAN, public_key: 'k' }, [UMPAN]: UMPAN,
         sdk: { name: UMPAN, version: UMPAN, settings: { [UMPAN]: UMPAN } },
       },
       [[{ type: 'event', filename: UMPAN }, asli]],
     ]);
-    assert.deepEqual(terkirim, [kirimanSah({ event_id: 'e' })]);
+    assert.deepEqual(tanpaWaktuKirim(terkirim), [kirimanSah({ event_id: 'e' })]);
   });
 
   it('butir selain "event" dan event yang bukan susunan penyusun dibuang; tanpa sisa, amplop tidak dikirim', async () => {
@@ -80,8 +85,8 @@ describe('hanyaGalat', () => {
     const { terkirim, transport } = susun((isi) => (isi === sah ? { event_id: 'e' } : undefined));
     await transport.send([{}, [[{ type: 'session' }, sah], [{ type: 'attachment' }, sah], [{ type: 'event' }, { a: 1 }]]]);
     assert.deepEqual(terkirim, []);
-    await transport.send([{ sent_at: 's' }, [[{ type: 'client_report' }, UMPAN], [{ type: 'event' }, sah]]]);
-    assert.deepEqual(terkirim, [kirimanSah({ event_id: 'e' })]);
+    await transport.send([{}, [[{ type: 'client_report' }, UMPAN], [{ type: 'event' }, sah]]]);
+    assert.deepEqual(tanpaWaktuKirim(terkirim), [kirimanSah({ event_id: 'e' })]);
   });
 
   it('tanpa daftar susunan tidak ada yang keluar', async () => {

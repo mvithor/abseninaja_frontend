@@ -36,8 +36,7 @@ const PENGATURAN_SDK = Object.freeze({ infer_ip: 'never' });
 export const hanyaGalat = (buatTransport, susunanDari = () => undefined) => (opsi) => {
   const asli = buatTransport(opsi);
   return {
-    send: (amplop) => {
-      const [kepala, butir] = amplop;
+    send: ([, butir]) => {
       const galat = butir.flatMap(([kepalaButir, isi]) => {
         const susunan = kepalaButir.type === 'event' ? susunanDari(isi) : undefined;
         return susunan
@@ -46,7 +45,7 @@ export const hanyaGalat = (buatTransport, susunanDari = () => undefined) => (ops
       });
       if (galat.length === 0) return Promise.resolve({});
       const [[, { event_id }]] = galat;
-      return asli.send([{ event_id, sent_at: kepala.sent_at, sdk: SDK }, galat]);
+      return asli.send([{ event_id, sent_at: new Date().toISOString(), sdk: SDK }, galat]);
     },
     flush: (batas) => asli.flush(batas),
   };
