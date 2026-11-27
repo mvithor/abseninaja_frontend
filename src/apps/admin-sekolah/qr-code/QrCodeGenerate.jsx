@@ -99,7 +99,7 @@ const QrCodeGenerate = ({
                     }}
                   >
                     <Typography variant="h6">
-                      Tidak ada data siswa untuk kelas yang dipilih
+                      Tidak ada data murid untuk kelas yang dipilih
                     </Typography>
                   </Box>
                 </TableCell>

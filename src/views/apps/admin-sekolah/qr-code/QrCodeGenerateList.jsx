@@ -179,7 +179,7 @@ const QrCodeGenerateList = () => {
 
   return (
     <PageContainer title="Generate QR-Code" description="Generate QR-Code">
-      <ParentCard title="Generate QR-Code Siswa">
+      <ParentCard title="Generate QR-Code Murid">
         {error && (
           <AlertOtomatis
             severity="error"
@@ -231,7 +231,7 @@ const QrCodeGenerateList = () => {
             </CustomSelect>
             </Grid>
             <Grid size={{ xs: 12, sm: 5 }}>
-            <CustomFormLabel sx={{ mt: 1.85 }}>Nama Siswa</CustomFormLabel>
+            <CustomFormLabel sx={{ mt: 1.85 }}>Nama Murid</CustomFormLabel>
             <CustomSelect
                 name="id"
                 value={selectedSiswa}
@@ -239,7 +239,7 @@ const QrCodeGenerateList = () => {
                 displayEmpty
                 disabled={loadingSiswa || !selectedKelas}
                 fullWidth
-                inputProps={{ "aria-label": "Pilih Siswa" }}
+                inputProps={{ "aria-label": "Pilih Murid" }}
                 MenuProps={{
                 anchorOrigin: {
                     vertical: "bottom",
@@ -258,7 +258,7 @@ const QrCodeGenerateList = () => {
                 }}
             >
                 <MenuItem value="" disabled>
-                Pilih Siswa
+                Pilih Murid
                 </MenuItem>
                 {siswa.map((s) => (
                 <MenuItem key={`siswa-${s.id}`} value={s.id}>

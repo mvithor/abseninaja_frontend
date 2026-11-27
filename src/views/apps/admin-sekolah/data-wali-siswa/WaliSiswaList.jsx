@@ -172,14 +172,14 @@ const WaliSiswaList = () => {
       const hasil = dialogHapus.catatBerhasil(res, {
         idSasaran: variables.id,
         nama: variables.nama,
-        pesanBawaan: "Wali siswa berhasil dihapus",
+        pesanBawaan: "Wali murid berhasil dihapus",
       });
       setSuccess(hasil.pesan);
       setTimeout(() => setSuccess(""), 3000);
     },
     onError: (err, variables) => {
       const penolakan = bacaPenolakanHapus(err, {
-        pesanBawaan: "Terjadi kesalahan saat menghapus data wali siswa",
+        pesanBawaan: "Terjadi kesalahan saat menghapus data wali murid",
       });
       dialogHapus.catatGalat(penolakan, {
         idSasaran: variables.id,
@@ -251,7 +251,7 @@ const WaliSiswaList = () => {
   const handleOpenConfirmDialog = (row) => {
     const sasaran = sasaranHapusWali(row);
     if (!sasaran) {
-      setError("Wali siswa tidak ditemukan");
+      setError("Wali murid tidak ditemukan");
       return;
     }
     dialogHapus.buka(sasaran);
@@ -280,8 +280,8 @@ const WaliSiswaList = () => {
   };
 
   return (
-    <PageContainer title="Wali Siswa" description="Wali Siswa">
-      <ParentCard title="Wali Siswa">
+    <PageContainer title="Wali Murid" description="Wali Murid">
+      <ParentCard title="Wali Murid">
         <Alerts error={error} success={success} />
         <PanelPeringatanHapus
           peringatan={dialogHapus.daftarPeringatan}
@@ -301,7 +301,7 @@ const WaliSiswaList = () => {
           <SearchButton
             value={filters.q}
             onChange={handleSearchChange}
-            placeholder="Cari nama wali / siswa"
+            placeholder="Cari nama wali / murid"
           />
           <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
             <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
@@ -330,7 +330,7 @@ const WaliSiswaList = () => {
         />
       </ParentCard>
       <Dialog open={filterOpen} onClose={closeFilter} fullWidth maxWidth="sm">
-        <DialogTitle>Filter Wali Siswa</DialogTitle>
+        <DialogTitle>Filter Wali Murid</DialogTitle>
         <DialogContent>
           <CustomFormLabel htmlFor="kelas_id" sx={{ mt: 1.85 }}>
             Kelas
@@ -442,7 +442,7 @@ const WaliSiswaList = () => {
               PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
             }}
           >
-            <MenuItem value="nama_siswa">Nama Siswa</MenuItem>
+            <MenuItem value="nama_siswa">Nama Murid</MenuItem>
             <MenuItem value="nama_wali">Nama Wali</MenuItem>
             <MenuItem value="kelas">Kelas</MenuItem>
           </CustomSelect>

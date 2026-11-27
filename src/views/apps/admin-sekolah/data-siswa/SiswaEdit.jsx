@@ -11,7 +11,7 @@ import SiswaEditForm from "src/apps/admin-sekolah/data-siswa/Edit/SiswaEditForm"
 const fetchSiswaById = async (id) => {
   try {
     if (!id || !isUUID(id)) {
-      throw new Error("Data Siswa tidak ditemukan");
+      throw new Error("Data murid tidak ditemukan");
     }
 
     const response = await axiosInstance.get(`/api/v1/admin-sekolah/siswa/${id}`);
@@ -27,7 +27,7 @@ const fetchSiswaById = async (id) => {
     if (process.env.NODE_ENV !== "production") {
       console.error("Error fetching siswa:", error);
     }
-    throw new Error("Terjadi kesalahan saat mengambil data siswa. Silakan coba lagi.");
+    throw new Error("Terjadi kesalahan saat mengambil data murid. Silakan coba lagi.");
   }
 };
 
@@ -93,7 +93,7 @@ const SiswaEdit = () => {
       return await axiosInstance.put(`/api/v1/admin-sekolah/siswa/${safeId}`, payload);
     },
     onSuccess: async (response) => {
-      setSuccess(response?.data?.msg || "Data siswa berhasil diperbarui");
+      setSuccess(response?.data?.msg || "Data murid berhasil diperbarui");
 
       await queryClient.invalidateQueries({ queryKey: ["siswa", safeId] });
       await queryClient.invalidateQueries({ queryKey: ["siswa"] });
@@ -107,7 +107,7 @@ const SiswaEdit = () => {
       const errorMsg =
         err?.response?.data?.msg ||
         err?.message ||
-        "Terjadi kesalahan saat memperbarui data siswa";
+        "Terjadi kesalahan saat memperbarui data murid";
 
       if (Array.isArray(errorDetails) && errorDetails.length > 0) {
         setError(errorDetails.join(", "));
@@ -157,8 +157,8 @@ const SiswaEdit = () => {
   };
 
   return (
-    <PageContainer title="Form Edit Siswa" description="Form Edit Siswa">
-      <ParentCard title="Form Edit Siswa">
+    <PageContainer title="Form Edit Murid" description="Form Edit Murid">
+      <ParentCard title="Form Edit Murid">
         <Alerts error={error || (isError && queryError?.message)} success={success} />
         <SiswaEditForm
           siswaData={siswaData || {}}

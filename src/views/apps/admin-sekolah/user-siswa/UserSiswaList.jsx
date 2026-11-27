@@ -69,14 +69,14 @@ const UserSiswaList = () => {
       const hasil = dialogHapus.catatBerhasil(data, {
         idSasaran: variables.id,
         nama: variables.nama,
-        pesanBawaan: "Pengguna siswa berhasil dihapus",
+        pesanBawaan: "Pengguna murid berhasil dihapus",
       });
       setSuccess(hasil.pesan);
       setTimeout(() => setSuccess(""), 3000);
     },
     onError: (err, variables) => {
       const penolakan = bacaPenolakanHapus(err, {
-        pesanBawaan: "Terjadi kesalahan saat menghapus pengguna siswa",
+        pesanBawaan: "Terjadi kesalahan saat menghapus pengguna murid",
       });
       dialogHapus.catatGalat(penolakan, {
         idSasaran: variables.id,
@@ -126,8 +126,8 @@ const UserSiswaList = () => {
   };
 
   return (
-    <PageContainer title="Pengguna Siswa" description="Pengguna Siswa">
-      <ParentCard title="Pengguna Siswa">
+    <PageContainer title="Pengguna Murid" description="Pengguna Murid">
+      <ParentCard title="Pengguna Murid">
         <Alerts error={error} success={success} />
         <PanelPeringatanHapus
           peringatan={dialogHapus.daftarPeringatan}
@@ -136,7 +136,7 @@ const UserSiswaList = () => {
         />
 
         <Box sx={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:2, width:'100%', mb:3 }}>
-          <SearchButton value={searchQuery} onChange={handleSearchChange} placeholder="Cari Nama Siswa" />
+          <SearchButton value={searchQuery} onChange={handleSearchChange} placeholder="Cari Nama Murid" />
           <FilterButton />
         </Box>
 
