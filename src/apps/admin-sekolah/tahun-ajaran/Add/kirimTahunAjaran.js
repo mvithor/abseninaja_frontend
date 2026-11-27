@@ -49,6 +49,24 @@ export function pesanGalatTahunAjaran(galat, { pesanBawaan = PESAN_BAWAAN_TAMBAH
   return { tidakPasti: false, pesan: /server/i.test(pesan) ? pesanBawaan : pesan };
 }
 
+export const PESAN_MUAT_TAHUN_AJARAN = 'Data tahun ajaran belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.';
+export const PESAN_MUAT_TAHUN_AJARAN_JARINGAN = (
+  'Data tahun ajaran belum dapat dimuat karena koneksi bermasalah. Periksa koneksi lalu muat ulang halaman.'
+);
+
+/**
+ * Pesan galat MEMUAT detail tahun ajaran (hanya membaca, jadi tidak ada "hasil belum pasti"). Teks teknis
+ * (`error.message`, "Internal Server Error", "Endpoint not found") tidak pernah tampil: hanya `msg` lalu `message`
+ * dari jawaban bukan 5xx.
+ */
+export function pesanGalatMuatTahunAjaran(galat) {
+  const respons = galat?.response;
+  if (!respons) return PESAN_MUAT_TAHUN_AJARAN_JARINGAN;
+  if (typeof respons.status === 'number' && respons.status >= 500) return PESAN_MUAT_TAHUN_AJARAN;
+  const pesan = teks(respons.data?.msg) ?? teks(respons.data?.message);
+  return pesan && !/server/i.test(pesan) ? pesan : PESAN_MUAT_TAHUN_AJARAN;
+}
+
 /** Sesudah tambah berhasil kembali ke daftar tahun ajaran sesudah jeda (timer dibersihkan bila layar ditinggalkan). */
 export function navigasiSesudahTambahTahunAjaran(berhasil) {
   return berhasil ? { alamat: '/dashboard/admin-sekolah/tahun-ajaran', tundaMs: 3000 } : null;
