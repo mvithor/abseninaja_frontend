@@ -96,7 +96,7 @@ const UserSiswaList = () => {
   const handleChangePage = (_e, newPage) => setPage(newPage);
   const handleRowsPerPageChange = (e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); };
 
-  const handleEdit = (userId) => navigate(`#`);
+  const handleEdit = () => navigate(`#`);
   // const handleEdit = (userId) => navigate(`/dashboard/admin-sekolah/users/${userId}/edit`);
 
   const handleOpenPrefs = (userId, userName) => {
@@ -118,6 +118,11 @@ const UserSiswaList = () => {
     if (!variabel) return;
     dialogHapus.bersihkanGalat();
     deleteMutation.mutate(variabel);
+  };
+
+  const handleAksiSaranHapus = () => {
+    dialogHapus.tutup();
+    navigate('/dashboard/admin-sekolah/siswa');
   };
 
   return (
@@ -159,6 +164,8 @@ const UserSiswaList = () => {
         galat={dialogHapus.galat}
         onBatal={dialogHapus.tutup}
         onKonfirmasi={handleDelete}
+        onAksiSaran={handleAksiSaranHapus}
+        labelAksiSaran="Buka Data Murid"
       />
 
       {/* drawer preferensi notifikasi (reusable) */}

@@ -113,7 +113,7 @@ test('klasifikasiGalatSemester: status bukan 409 TIDAK diklasifikasikan sebagai 
       }),
     );
     assert.equal(tanpaOfferingBukan409.jenis, 'GALAT');
-    assert.equal(tanpaOfferingBukan409.pesan, 'Galat lain');
+    if (statusLain !== 500) assert.equal(tanpaOfferingBukan409.pesan, 'Galat lain');
 
     const sedangDiprosesBukan409 = klasifikasiGalatSemester(
       galatAxios(statusLain, {
@@ -122,7 +122,7 @@ test('klasifikasiGalatSemester: status bukan 409 TIDAK diklasifikasikan sebagai 
       }),
     );
     assert.equal(sedangDiprosesBukan409.jenis, 'GALAT');
-    assert.equal(sedangDiprosesBukan409.pesan, 'Galat kunci tak terduga');
+    if (statusLain !== 500) assert.equal(sedangDiprosesBukan409.pesan, 'Galat kunci tak terduga');
   }
 });
 
@@ -173,7 +173,7 @@ test('klasifikasiGalatSemester: 5xx tanpa badan JSON belum pasti, 5xx dengan JSO
   }
   const serverJson = klasifikasiGalatSemester(galatAxios(500, { msg: 'Internal Server Error' }));
   assert.equal(serverJson.jenis, 'GALAT');
-  assert.equal(serverJson.pesan, 'Internal Server Error');
+  assert.equal(serverJson.pesan, 'Terjadi kesalahan saat menyimpan data semester ajaran', 'LOW-4: pesan teknis 5xx tidak tampil');
   assert.doesNotMatch(PESAN_SEMESTER_HASIL_TIDAK_PASTI, /\bAnda\b/);
 });
 
@@ -277,4 +277,84 @@ test('reducerKonfirmasiSemester dan pembentuk permintaan tambah/ubah: kirim ulan
   const setelahSelesai = reducerKonfirmasiSemester(terbuka, { type: 'SELESAI' });
   assert.deepEqual(setelahSelesai, KEADAAN_AWAL_KONFIRMASI_SEMESTER);
   assert.equal(buatPermintaanUbahSemesterUlang('sem-99', setelahSelesai), null);
+});
+
+test('arahan salin dari dialog tanpa offering: simpan nonaktif lalu buka alat salin', async () => {
+  const {
+    alamatBukaSalin, buatPermintaanTambahSemesterNonaktif, idSemesterDariRespons, reducerKonfirmasiSemester: r,
+    KEADAAN_AWAL_KONFIRMASI_SEMESTER: awal,
+  } = await import('./aktivasiSemester.js');
+  assert.equal(buatPermintaanTambahSemesterNonaktif(awal), null);
+  const terbuka = r(awal, {
+    type: 'BUTUH_KONFIRMASI',
+    pesan: '',
+    payload: { tahun_ajaran_id: 'ta-1', semester: 'genap', is_aktif: true, is_locked: false },
+  });
+  const p = buatPermintaanTambahSemesterNonaktif(terbuka);
+  assert.deepEqual(p, {
+    method: 'post',
+    url: '/api/v1/admin-sekolah/semester-ajaran',
+    data: { tahun_ajaran_id: 'ta-1', semester: 'genap', is_aktif: false, is_locked: false },
+    lanjutSalin: true,
+  });
+  assert.equal('konfirmasi_tanpa_offering' in p.data, false);
+  assert.equal(idSemesterDariRespons({ msg: 'ok', data: { id: ' s-1 ' } }), 's-1');
+  assert.equal(idSemesterDariRespons({ data: {} }), '');
+  assert.equal(alamatBukaSalin('s 1'), '/dashboard/admin-sekolah/semester-ajaran?salin=s%201');
+  assert.equal(alamatBukaSalin(''), '/dashboard/admin-sekolah/semester-ajaran');
+});
+
+// ------------------------------------------------------------------ perbaikan sesudah review G2-B
+
+test('pesanGalatPengguna: msg lalu message; 5xx dan pesan teknis server diganti pesan bawaan (LOW-4)', async () => {
+  const { pesanGalatPengguna } = await import('./aktivasiSemester.js');
+  assert.equal(pesanGalatPengguna(galatAxios(400, { msg: 'Semester sudah ada' }), 'B'), 'Semester sudah ada');
+  assert.equal(pesanGalatPengguna(galatAxios(400, { message: 'Tahun ajaran terkunci' }), 'B'), 'Tahun ajaran terkunci');
+  assert.equal(pesanGalatPengguna(galatAxios(500, { msg: 'Gagal' }), 'B'), 'B');
+  assert.equal(pesanGalatPengguna(galatAxios(404, { msg: 'Internal Server Error' }), 'B'), 'B');
+  assert.equal(pesanGalatPengguna(new Error('Network Error'), 'B'), 'B');
+  assert.doesNotMatch(PESAN_SEMESTER_HASIL_TIDAK_PASTI, /server/i);
+});
+
+test('aksiDialogTambahSemester: tombol salin menyimpan NONAKTIF lalu salin, tombol peringatan mengaktifkan (M6)', async () => {
+  const { aksiDialogTambahSemester, KETERANGAN_SIMPAN_NONAKTIF_LALU_SALIN } = await import('./aktivasiSemester.js');
+  const konfirmasi = reducerKonfirmasiSemester(KEADAAN_AWAL_KONFIRMASI_SEMESTER, {
+    type: 'BUTUH_KONFIRMASI',
+    payload: { tahun_ajaran_id: 'ta-1', semester: 'ganjil', is_aktif: 'true', is_locked: 'false' },
+  });
+  const dikirim = [];
+  const aksi = aksiDialogTambahSemester((buat) => dikirim.push(buat(konfirmasi)));
+
+  aksi.aksiSalin.onClick();
+  assert.equal(dikirim.length, 1);
+  assert.equal(dikirim[0].data.is_aktif, false, 'semester tersimpan nonaktif');
+  assert.equal('konfirmasi_tanpa_offering' in dikirim[0].data, false);
+  assert.equal(dikirim[0].lanjutSalin, true);
+  assert.equal(dikirim[0].method, 'post');
+
+  aksi.onKonfirmasi();
+  assert.equal(dikirim[1].data.is_aktif, true);
+  assert.equal(dikirim[1].data.konfirmasi_tanpa_offering, true);
+  assert.notEqual(dikirim[1].lanjutSalin, true);
+
+  assert.equal(aksi.aksiSalin.label, 'Simpan Nonaktif lalu Salin');
+  assert.match(KETERANGAN_SIMPAN_NONAKTIF_LALU_SALIN, /sesudah hasil salinan ditinjau/, 'MEDIUM-4');
+  assert.doesNotMatch(KETERANGAN_SIMPAN_NONAKTIF_LALU_SALIN, /sesudah jadwal ditinjau/);
+});
+
+test('tombolDialogMemproses: spinner hanya di tombol yang diklik (MEDIUM-3)', async () => {
+  const { tombolDialogMemproses } = await import('./aktivasiSemester.js');
+  assert.equal(tombolDialogMemproses({ memproses: true, aksiDiklik: 'salin' }), 'salin');
+  assert.equal(tombolDialogMemproses({ memproses: true, aksiDiklik: 'konfirmasi' }), 'konfirmasi');
+  assert.equal(tombolDialogMemproses({ memproses: false, aksiDiklik: 'salin' }), null);
+  assert.equal(tombolDialogMemproses({ memproses: true, aksiDiklik: null }), null);
+  assert.equal(tombolDialogMemproses(), null);
+});
+
+test('navigasiSesudahTambahSemester: jeda hanya untuk simpan biasa (MEDIUM-5)', async () => {
+  const { navigasiSesudahTambahSemester } = await import('./aktivasiSemester.js');
+  assert.deepEqual(navigasiSesudahTambahSemester({ berhasil: true, permintaan: { url: 'x' } }),
+    { alamat: '/dashboard/admin-sekolah/semester-ajaran', tundaMs: 3000 });
+  assert.equal(navigasiSesudahTambahSemester({ berhasil: true, permintaan: { lanjutSalin: true } }), null);
+  assert.equal(navigasiSesudahTambahSemester({ berhasil: false }), null);
 });

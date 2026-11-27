@@ -16,8 +16,10 @@ import {
   CircularProgress,
   Chip
 } from '@mui/material';
-import { IconEdit } from '@tabler/icons-react';
+import { IconCopy, IconEdit } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { statusBarisSemester } from './barisSemester';
+import { bolehSalinKe } from '../salin/salinSemester';
 
 const SemesterAjaranTable = ({
   semester,
@@ -26,6 +28,8 @@ const SemesterAjaranTable = ({
   handleChangePage,
   handleChangeRowsPerPage,
   handleEdit,
+  handleSalin,
+  adaSemesterLain = false,
   isLoading,
   isError,
   errorMessage,
@@ -54,7 +58,7 @@ const SemesterAjaranTable = ({
               </TableCell>
               <TableCell align="center">
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Status Tahun Ajaran
+                  Status Semester
                 </Typography>
               </TableCell>
               <TableCell align="center">
@@ -128,11 +132,14 @@ const SemesterAjaranTable = ({
                 : semester
               ).map((item, index) => {
                 const tahunAjaranLabel = item?.TahunAjaran?.tahun_ajaran || 'Tidak ditemukan';
-                const tahunAjaranAktif = item?.TahunAjaran?.is_aktif === true; // AUTO sync dari semester aktif
-                const semesterLocked = item?.is_locked === true;
+                const status = statusBarisSemester(item);
+                const bolehSalin = adaSemesterLain && bolehSalinKe(item);
+                let petunjukSalin = 'Salin dari semester lain';
+                if (!adaSemesterLain) petunjukSalin = 'Belum ada semester lain untuk disalin';
+                else if (!bolehSalin) petunjukSalin = 'Semester atau tahun ajarannya terkunci';
 
                 return (
-                  <TableRow key={item.id} sx={(item)}>
+                  <TableRow key={item.id}>
                     <TableCell>
                       <Typography sx={{ fontSize: '1rem' }}>
                         {page * rowsPerPage + index + 1}
@@ -153,12 +160,12 @@ const SemesterAjaranTable = ({
 
                     <TableCell align="center">
                       <Chip
-                        label={tahunAjaranAktif ? "Aktif" : "Nonaktif"}
+                        label={status.labelStatus}
                         size="medium"
                         sx={{
                           borderRadius: '8px',
-                          backgroundColor: tahunAjaranAktif ? '#34C759' : '#E0E0E0',
-                          color: tahunAjaranAktif ? '#fff' : '#424242',
+                          backgroundColor: status.aktif ? '#34C759' : '#E0E0E0',
+                          color: status.aktif ? '#fff' : '#424242',
                           fontWeight: 600
                         }}
                       />
@@ -166,11 +173,11 @@ const SemesterAjaranTable = ({
 
                     <TableCell align="center">
                       <Chip
-                        label={semesterLocked ? "Terkunci" : "Terbuka"}
+                        label={status.labelKunci}
                         size="medium"
                         sx={{
                           borderRadius: '8px',
-                          backgroundColor: semesterLocked ? '#FF3B30' : '#007AFF',
+                          backgroundColor: status.terkunci ? '#FF3B30' : '#007AFF',
                           color: '#fff',
                           fontWeight: 600
                         }}
@@ -190,6 +197,17 @@ const SemesterAjaranTable = ({
                           <IconButton onClick={() => handleEdit(item.id)}>
                             <IconEdit width={18} />
                           </IconButton>
+                        </Tooltip>
+                        <Tooltip title={petunjukSalin} placement="bottom">
+                          <span>
+                            <IconButton
+                              aria-label="Salin dari semester lain"
+                              disabled={!bolehSalin}
+                              onClick={() => handleSalin(item.id)}
+                            >
+                              <IconCopy width={18} />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                       </Box>
                     </TableCell>
@@ -227,6 +245,8 @@ SemesterAjaranTable.propTypes = {
   handleChangePage: PropTypes.func.isRequired,
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
+  handleSalin: PropTypes.func.isRequired,
+  adaSemesterLain: PropTypes.bool,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,

@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   Box,
   Typography,
@@ -23,6 +23,7 @@ import { jwtDecode } from 'jwt-decode';
 import { getDefaultPortal, normalisasiDaftarPersona } from 'src/portals/registry';
 import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin';
 import { PESAN_SANDI } from 'src/apps/auth/sandi';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 // Hanya dibutuhkan pada login pertama guru mandiri, jadi tidak ikut bundel halaman login.
 const FormGantiSandiAwal = lazy(() => import('src/apps/auth/FormGantiSandiAwal'));
@@ -43,15 +44,21 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
+  // Sisa sesi di memori (kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
+  const kosongkanSesi = useCallback(() => {
+    penyimpanKunciHasilTidakPasti.bersihkan();
+    dispatch(clearUser());
+  }, [dispatch]);
+
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
     if (searchParams.get('expired')) {
       setError(PESAN_LOGIN.SESI_BERAKHIR);
-      dispatch(clearUser());
+      kosongkanSesi();
       const timer = setTimeout(() => navigate('/login'), 5000);
       return () => clearTimeout(timer);
     }
-  }, [location.search, dispatch, navigate]);
+  }, [location.search, kosongkanSesi, navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -83,13 +90,14 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       const portal = getDefaultPortal({ role, personas, isKepalaJurusan, isGuruMapel, daftarPersona: daftar });
       if (!portal) {
         setError(pesanTanpaPortal(role));
-        dispatch(clearUser());
+        kosongkanSesi();
         setIsSubmitting(false);
         return;
       }
 
       // Pengguna lain bisa masuk di tab yang sama tanpa logout: cache akun sebelumnya tidak boleh terpakai.
       queryClient.clear();
+      penyimpanKunciHasilTidakPasti.bersihkan();
       dispatch(
         setUser({ name, role, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona: daftar }),
       );
@@ -97,7 +105,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       setSuccess('Login berhasil! Mengarahkan...');
       setTimeout(() => navigate(portal.path), 2000);
     } catch (error) {
-      dispatch(clearUser());
+      kosongkanSesi();
       setIsSubmitting(false);
       // Sandi awal belum diganti: server tidak menerbitkan sesi, hanya tiket untuk form ganti sandi.
       const tiket = tiketGantiSandiDariGalat(error);

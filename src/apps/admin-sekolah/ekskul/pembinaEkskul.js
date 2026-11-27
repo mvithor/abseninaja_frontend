@@ -3,7 +3,37 @@
 // dropdown guru, sehingga dropdown yang gagal, tertunda, atau luring tidak pernah mengosongkan
 // pembina dan tidak membuat Simpan mengganti seluruh daftar pembina.
 
+import {
+  BATAS_GAMBAR_BYTE,
+  BATAS_TOTAL_BYTE,
+  validasiSatuBerkasUnggah,
+} from '../../../utils/galatUnggah.js';
+
 const LARIK_KOSONG = Object.freeze([]);
+const FORMAT_LOGO_EKSKUL = Object.freeze(['jpeg', 'png', 'webp', 'heic']);
+
+export const PESAN_LOGO_EKSKUL_WAJIB = 'Logo ekskul wajib diunggah.';
+
+/**
+ * Validasi logo pada form TAMBAH ekskul (server `addEkskul` mewajibkan `req.file`).
+ * Form ubah tidak memanggil fungsi ini karena `updateEkskul` membolehkan tanpa logo baru.
+ */
+export function validasiLogoTambahEkskul(file) {
+  if (!file) {
+    return {
+      valid: false,
+      galat: [{ indeks: null, nama: null, kode: 'BERKAS_WAJIB', pesan: PESAN_LOGO_EKSKUL_WAJIB }],
+      pesan: PESAN_LOGO_EKSKUL_WAJIB,
+      totalByte: 0,
+    };
+  }
+  return validasiSatuBerkasUnggah(file, {
+    kategoriDiizinkan: ['gambar'],
+    formatDiizinkan: FORMAT_LOGO_EKSKUL,
+    batasGambarByte: BATAS_GAMBAR_BYTE,
+    batasTotalByte: BATAS_TOTAL_BYTE,
+  });
+}
 
 const idTeks = (nilai) => (nilai === undefined || nilai === null ? '' : String(nilai).trim());
 

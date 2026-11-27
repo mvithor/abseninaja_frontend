@@ -6,6 +6,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { persistor } from 'src/store/Store';
 import { clearUser } from 'src/store/apps/user/userSlice';
 import isTokenExpired from 'src/utils/isTokenExpired';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 // Satu-satunya jalur logout untuk seluruh layout.
 // Pembersihan sesi LOKAL selalu dijalankan, apa pun hasil panggilan ke server,
@@ -29,6 +30,8 @@ const useLogout = () => {
     }
 
     queryClient.clear();
+    // Kunci hasil belum pasti memuat nama dari sesi ini; tidak boleh terbawa ke akun berikutnya.
+    penyimpanKunciHasilTidakPasti.bersihkan();
     dispatch(clearUser());
     await persistor.purge();
     localStorage.clear();

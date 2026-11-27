@@ -16,7 +16,9 @@ import MenuitemsWakaKurikulum from './MenuItemsWakaKurikulum';
 import MenuitemsGuruBk from './MenuItemsGuruBk';
 import MenuitemsAdminKantin from './MenuItemsAdminKantin';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
+import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
+import { susunMenuAdminSekolah } from './menuWhatsapp';
 import NavItem from './NavItem';
 import NavCollapse from './NavCollapse';
 import NavGroup from './NavGroup/NavGroup';
@@ -56,6 +58,10 @@ const SidebarItems = () => {
     enabled: role === 'admin sekolah',
   });
 
+  const { fiturNonaktif: whatsappNonaktif } = useStatusWhatsapp({
+    enabled: role === 'admin sekolah',
+  });
+
   const fiturEnabledMap = {
     jurusan_kompetensi: Boolean(jurusanFiturStatus?.enabled),
   };
@@ -66,7 +72,7 @@ const SidebarItems = () => {
   const menuPortal = getUserPortals(user).flatMap((portal) => {
     const menu = MENU_BY_PORTAL[portal.key] || [];
     if (portal.key === 'admin-sekolah') {
-      return menu.filter((item) => !item.requiredFitur || fiturEnabledMap[item.requiredFitur]);
+      return susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif });
     }
     return menu;
   });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -15,6 +15,12 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import {
+  OPSI_MUTASI_TAHUN_AJARAN,
+  navigasiSesudahTambahTahunAjaran,
+  pesanGalatTahunAjaran,
+  tahunAjaranTerkunci,
+} from "./kirimTahunAjaran";
 
 const isLockedOptions = [
   { value: "true", label: "Terkunci" },
@@ -30,37 +36,52 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
 
   const [tahunError, setTahunError] = useState("");
 
+  const kunciKirimRef = useRef(false);
+
   const mutation = useMutation({
+    ...OPSI_MUTASI_TAHUN_AJARAN,
     mutationKey: ["tambahTahunAjaran"],
     mutationFn: async (newTahunAjaran) => {
       const response = await axiosInstance.post("/api/v1/admin-sekolah/tahun-ajaran", newTahunAjaran);
       return response.data;
     },
     onSuccess: (data) => {
-      setSuccess(data.msg);
+      setSuccess(data?.msg || "Tahun ajaran berhasil ditambahkan");
       setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/tahun-ajaran"), 3000);
     },
     onError: (error) => {
-      const errorDetails = error.response?.data?.errors || [];
-      const errorMsg = error.response?.data?.msg || "Terjadi kesalahan saat menambahkan data tahun ajaran";
-      if (errorDetails.length > 0) {
-        setError(errorDetails.join(", "));
-      } else {
-        setError(errorMsg);
-      }
+      // pesan menetap sampai ditutup; hasil belum pasti tidak dinyatakan gagal
+      setError(pesanGalatTahunAjaran(error).pesan);
       setSuccess("");
-      setTimeout(() => setError(""), 3000);
     },
     onSettled: () => {
-      setTimeout(() => {
-        setError("");
-        setSuccess("");
-      }, 3000);
-    }
+      kunciKirimRef.current = false;
+    },
+  });
+
+  // kembali ke daftar sesudah berhasil; timer dibersihkan bila layar ditinggalkan lebih dulu
+  const navigasiSukses = navigasiSesudahTambahTahunAjaran(mutation.isSuccess);
+  const alamatSukses = navigasiSukses?.alamat ?? null;
+  const tundaSukses = navigasiSukses?.tundaMs ?? 0;
+  useEffect(() => {
+    if (!alamatSukses) return undefined;
+    const t = setTimeout(() => navigate(alamatSukses), tundaSukses);
+    return () => clearTimeout(t);
+  }, [alamatSukses, tundaSukses, navigate]);
+
+  const terkunci = () =>
+    tahunAjaranTerkunci({
+      sedangMengirim: mutation.isPending,
+      sudahBerhasil: mutation.isSuccess,
+      kunciKirim: kunciKirimRef.current,
+    });
+  const tampilTerkunci = tahunAjaranTerkunci({
+    sedangMengirim: mutation.isPending,
+    sudahBerhasil: mutation.isSuccess,
   });
 
   const handleChange = (event) => {
+    if (terkunci()) return;
     const { name, value } = event.target;
 
     if (name === "tahun_ajaran") {
@@ -95,6 +116,7 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (terkunci()) return;
 
     const tahunRegex = /^\d{4}\/\d{4}$/;
     if (!tahunRegex.test(formState.tahun_ajaran)) {
@@ -102,6 +124,8 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
       return;
     }
 
+    kunciKirimRef.current = true;
+    setError("");
     mutation.mutate({
       tahun_ajaran: formState.tahun_ajaran,
       is_locked: formState.is_locked === "true",
@@ -126,6 +150,7 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
             fullWidth
             required
             error={!!tahunError}
+            disabled={tampilTerkunci}
             startAdornment={
               <InputAdornment position="start">
                 <IconCalendarEvent size={20} />
@@ -148,6 +173,7 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
             onChange={handleChange}
             fullWidth
             required
+            disabled={tampilTerkunci}
           >
             {isLockedOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -158,7 +184,7 @@ const TahunAjaranForm = ({ setSuccess, setError }) => {
         </Grid>
 
         <Grid size={{ xs: 12 }} sx={{ display: 'flex', gap: 2, mt: 2 }}>
-          <SubmitButton type="submit" loading={mutation.isPending}>
+          <SubmitButton isLoading={tampilTerkunci}>
             Simpan
           </SubmitButton>
           <CancelButton onClick={handleCancel}>

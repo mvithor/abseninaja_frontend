@@ -1,5 +1,5 @@
-import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
-import { IconBrandWhatsapp, IconAlertTriangle } from '@tabler/icons-react';
+import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
@@ -30,7 +30,6 @@ const hitungIsLewat = (jamSelesai, timezone = 'Asia/Jakarta') => {
 const SlotRow = ({ jamMulai, jamSelesai, sudahDiisi, total, timezone }) => {
   const isLewat = hitungIsLewat(jamSelesai, timezone);
   const persen = isLewat && total > 0 ? Math.round((sudahDiisi / total) * 100) : null;
-  const belumDiisi = isLewat ? total - sudahDiisi : null;
   const isLow = persen != null && persen < 50;
   const jam = `${jamMulai} - ${jamSelesai}`;
 
@@ -142,23 +141,6 @@ const ComplianceMapelGuru = () => {
               </Typography>
             </Box>
           )}
-
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconBrandWhatsapp size={13} />}
-            sx={{
-              mt: 1.5,
-              fontSize: '0.7rem',
-              textTransform: 'none',
-              borderRadius: '8px',
-              color: '#059669',
-              borderColor: '#059669',
-              '&:hover': { backgroundColor: '#D1FAE5', borderColor: '#059669' },
-            }}
-          >
-            Reminder WA
-          </Button>
         </>
       )}
     </Box>

@@ -1,44 +1,64 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from 'react';
 import {
+  Alert,
+  AlertTitle,
   Box,
-  Dialog,
-  DialogContent,
-  DialogActions,
   Button,
-} from "@mui/material";
-import Alerts from "src/components/alerts/Alerts";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import WhatsAppSession from "src/apps/admin-sekolah/whatsApp/WhatsAppSession";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import axiosInstance from "src/utils/axiosInstance";
-import socket from "src/utils/socket";
-
-const fetchWhatsApp = async () => {
-  const response = await axiosInstance.get('/api/v1/admin-sekolah/wa/session');
-  return response.data.data;
-};
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+} from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import Alerts from 'src/components/alerts/Alerts';
+import PageContainer from 'src/components/container/PageContainer';
+import ParentCard from 'src/components/shared/ParentCard';
+import WhatsAppSession from 'src/apps/admin-sekolah/whatsApp/WhatsAppSession';
+import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
+import {
+  PESAN_SOCKET_WHATSAPP_GAGAL,
+  PESAN_WHATSAPP_NONAKTIF_BAWAAN,
+  QUERY_KEY_WHATSAPP_STATUS,
+  adalahGalatWhatsappNonaktif,
+  bacaPesanGalatWhatsapp,
+  bolehPasangSocketWhatsapp,
+  perbaruiStatusSesiDiCache,
+} from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
+import axiosInstance from 'src/utils/axiosInstance';
 
 const WhatsAppList = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(5);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [openQrDialog, setOpenQrDialog] = useState(false);
-  const [qrCode, setQrCode] = useState("");
+  const [qrCode, setQrCode] = useState('');
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [loadingConnect, setLoadingConnect] = useState(false);
   const [loadingLogout, setLoadingLogout] = useState(false);
+  // Terpisah dari `error` yang hilang sendiri: kegagalan memuat modul socket menetap sampai ditutup (A-L4).
+  const [galatSocket, setGalatSocket] = useState('');
 
   const queryClient = useQueryClient();
 
-  const { data: whatsApp = [], isLoading, isError, error: queryError } = useQuery({
-    queryKey: ['whatsApp'],
-    queryFn: fetchWhatsApp
-  });
+  const {
+    fiturAktif,
+    fiturNonaktif,
+    daftarSesi,
+    pesanNonaktif,
+    isLoading,
+    isError,
+    error: queryError,
+  } = useStatusWhatsapp();
 
+  // Pendengar socket HANYA dipasang ketika layanan WhatsApp benar-benar aktif.
+  // Saat `aktif === false` atau status belum diketahui, `src/utils/socket` tidak dimuat sama sekali.
   useEffect(() => {
-    if (!socket) return;
+    if (!bolehPasangSocketWhatsapp({ fiturAktif })) return undefined;
+
+    let dibatalkan = false;
+    let socketAktif = null;
 
     const handleQr = ({ sekolah_id, qr }) => {
       if (String(currentSessionId) === String(sekolah_id)) {
@@ -47,16 +67,11 @@ const WhatsAppList = () => {
       }
     };
 
-    const handleConnected = async ({ sekolah_id }) => {
-      // 🔄 Update cache React Query agar status langsung berubah tanpa reload
-      queryClient.setQueryData(['whatsApp'], (prev) => {
-        if (!prev) return prev;
-        return prev.map((item) =>
-          String(item.sekolah_id) === String(sekolah_id)
-            ? { ...item, status: 'connected' }
-            : item
-        );
-      });
+    const handleConnected = ({ sekolah_id }) => {
+      queryClient.setQueryData(
+        QUERY_KEY_WHATSAPP_STATUS,
+        (prev) => perbaruiStatusSesiDiCache(prev, sekolah_id, 'connected'),
+      );
 
       if (String(currentSessionId) === String(sekolah_id)) {
         setSuccess('Berhasil terhubung ke WhatsApp');
@@ -67,19 +82,14 @@ const WhatsAppList = () => {
       }
     };
 
-    const handleDisconnected = async ({ sekolah_id }) => {
-      // 🔄 Update cache agar status langsung "disconnected"
-      queryClient.setQueryData(['whatsApp'], (prev) => {
-        if (!prev) return prev;
-        return prev.map((item) =>
-          String(item.sekolah_id) === String(sekolah_id)
-            ? { ...item, status: 'disconnected' }
-            : item
-        );
-      });
+    const handleDisconnected = ({ sekolah_id }) => {
+      queryClient.setQueryData(
+        QUERY_KEY_WHATSAPP_STATUS,
+        (prev) => perbaruiStatusSesiDiCache(prev, sekolah_id, 'disconnected'),
+      );
 
       if (String(currentSessionId) === String(sekolah_id)) {
-        setError('Koneksi WhatsApp terputus, silakan scan ulang QR');
+        setError('Koneksi WhatsApp terputus. Pindai ulang QR untuk menghubungkan kembali.');
       }
     };
 
@@ -90,68 +100,85 @@ const WhatsAppList = () => {
       }
     };
 
-    socket.on('qr', handleQr);
-    socket.on('sessionConnected', handleConnected);
-    socket.on('sessionDisconnected', handleDisconnected);
-    socket.on('sessionError', handleSessionError);
+    import('src/utils/socket')
+      .then((mod) => {
+        if (dibatalkan) return;
+        const s = mod?.default;
+        if (!s) return;
+        socketAktif = s;
+        setGalatSocket('');
+        s.on('qr', handleQr);
+        s.on('sessionConnected', handleConnected);
+        s.on('sessionDisconnected', handleDisconnected);
+        s.on('sessionError', handleSessionError);
+      })
+      .catch(() => {
+        // Lingkungan tanpa konfigurasi socket tetap berjalan tanpa crash, tetapi admin diberi tahu.
+        if (!dibatalkan) setGalatSocket(PESAN_SOCKET_WHATSAPP_GAGAL);
+      });
 
     return () => {
-      socket.off('qr', handleQr);
-      socket.off('sessionConnected', handleConnected);
-      socket.off('sessionDisconnected', handleDisconnected);
-      socket.off('sessionError', handleSessionError);
+      dibatalkan = true;
+      if (socketAktif) {
+        socketAktif.off('qr', handleQr);
+        socketAktif.off('sessionConnected', handleConnected);
+        socketAktif.off('sessionDisconnected', handleDisconnected);
+        socketAktif.off('sessionError', handleSessionError);
+      }
     };
-  }, [currentSessionId, queryClient]);
+  }, [fiturAktif, currentSessionId, queryClient]);
 
   useEffect(() => {
-    if (error || success) {
-      const timer = setTimeout(() => {
-        setError("");
-        setSuccess("");
-      }, 4000);
-      return () => clearTimeout(timer);
-    }
+    if (!error && !success) return undefined;
+    const timer = setTimeout(() => {
+      setError('');
+      setSuccess('');
+    }, 4000);
+    return () => clearTimeout(timer);
   }, [error, success]);
 
+  const tanganiGalatAksi = (err, fallback) => {
+    setError(bacaPesanGalatWhatsapp(err, fallback));
+    if (adalahGalatWhatsappNonaktif(err)) {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY_WHATSAPP_STATUS });
+    }
+  };
+
   const handleConnect = async (sekolahId) => {
+    if (fiturAktif !== true) return;
     try {
       setCurrentSessionId(String(sekolahId));
       setLoadingConnect(true);
       setOpenQrDialog(true);
       setQrCode('');
       await axiosInstance.get(`/api/v1/admin-sekolah/wa/${sekolahId}/qr`);
-    } catch (error) {
-      console.error('Gagal memulai koneksi:', error);
-      setError("Gagal memulai koneksi");
+    } catch (err) {
+      tanganiGalatAksi(err, 'Gagal memulai koneksi WhatsApp.');
       setLoadingConnect(false);
       setOpenQrDialog(false);
     }
   };
 
   const handleLogout = async (sekolahId) => {
+    if (fiturAktif !== true) return;
     try {
       setLoadingLogout(true);
       await axiosInstance.delete(`/api/v1/admin-sekolah/wa/${sekolahId}/logout`);
-      // 🔄 Patch cache agar langsung "disconnected" tanpa nunggu refetch
-      queryClient.setQueryData(['whatsApp'], (prev) => {
-        if (!prev) return prev;
-        return prev.map((item) =>
-          String(item.sekolah_id) === String(sekolahId)
-            ? { ...item, status: 'disconnected' }
-            : item
-        );
-      });
-      setSuccess("Berhasil logout dari WhatsApp");
+      queryClient.setQueryData(
+        QUERY_KEY_WHATSAPP_STATUS,
+        (prev) => perbaruiStatusSesiDiCache(prev, sekolahId, 'disconnected'),
+      );
+      setSuccess('Berhasil keluar dari sesi WhatsApp.');
       setCurrentSessionId(null);
-    } catch (error) {
-      console.error(error);
-      setError("Gagal logout dari WhatsApp");
+    } catch (err) {
+      tanganiGalatAksi(err, 'Gagal keluar dari sesi WhatsApp.');
     } finally {
       setLoadingLogout(false);
     }
   };
 
   const handleShowQR = async (sekolahId) => {
+    if (fiturAktif !== true) return;
     try {
       setCurrentSessionId(String(sekolahId));
       const response = await axiosInstance.get(`/api/v1/admin-sekolah/wa/${sekolahId}/qr`);
@@ -159,13 +186,12 @@ const WhatsAppList = () => {
         setQrCode(response.data.qr);
         setOpenQrDialog(true);
       }
-    } catch (error) {
-      console.error(error);
-      setError("Gagal mengambil QR code");
+    } catch (err) {
+      tanganiGalatAksi(err, 'Gagal mengambil kode QR WhatsApp.');
     }
   };
 
-  const handleChangePage = (event, newPage) => {
+  const handleChangePage = (_event, newPage) => {
     setPage(newPage);
   };
 
@@ -179,43 +205,67 @@ const WhatsAppList = () => {
   return (
     <PageContainer title="WhatsApp Session" description="Manajemen Koneksi WhatsApp">
       <ParentCard title="Koneksi WhatsApp Admin Sekolah">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
-
-        <WhatsAppSession
-          scan={whatsApp}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          isLoading={globalLoading}
-          isError={isError}
-          errorMessage={error}
-          handleConnect={handleConnect}
-          handleLogout={handleLogout}
-          handleShowQR={handleShowQR}
-        />
-
-        {/* Dialog QR Code */}
-        <Dialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} maxWidth="sm" fullWidth>
-          <DialogContent sx={{ textAlign: 'center' }}>
-            {qrCode ? (
-              <img
-                src={qrCode}
-                alt="QR Code WhatsApp"
-                style={{ width: 300, height: 300 }}
-              />
-            ) : (
-              <Box textAlign="center" my={5}>
-                Loading QR Code...
-              </Box>
+        {isLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140 }}>
+            <CircularProgress aria-label="Memeriksa status layanan WhatsApp" />
+          </Box>
+        ) : fiturNonaktif ? (
+          <Alert severity="info">
+            <AlertTitle>Layanan WhatsApp Tidak Aktif</AlertTitle>
+            {pesanNonaktif || PESAN_WHATSAPP_NONAKTIF_BAWAAN} Pengiriman pesan otomatis dan pemindaian QR WhatsApp
+            dinonaktifkan di server ini.
+          </Alert>
+        ) : (
+          <>
+            <Alerts error={error || (isError ? bacaPesanGalatWhatsapp(queryError) : '')} success={success} />
+            {galatSocket && (
+              <AlertOtomatis
+                severity="warning"
+                durasi={0}
+                tombolTutup
+                onTutup={() => setGalatSocket('')}
+                sx={{ mb: 2 }}
+              >
+                {galatSocket}
+              </AlertOtomatis>
             )}
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setOpenQrDialog(false)} variant="contained">
-              Tutup
-            </Button>
-          </DialogActions>
-        </Dialog>
+
+            <WhatsAppSession
+              scan={daftarSesi}
+              page={page}
+              rowsPerPage={rowsPerPage}
+              handleChangePage={handleChangePage}
+              handleChangeRowsPerPage={handleChangeRowsPerPage}
+              isLoading={globalLoading}
+              isError={isError}
+              errorMessage={error || bacaPesanGalatWhatsapp(queryError)}
+              handleConnect={handleConnect}
+              handleLogout={handleLogout}
+              handleShowQR={handleShowQR}
+            />
+
+            <Dialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} maxWidth="sm" fullWidth>
+              <DialogContent sx={{ textAlign: 'center' }}>
+                {qrCode ? (
+                  <img
+                    src={qrCode}
+                    alt="QR Code WhatsApp"
+                    style={{ width: 300, height: 300 }}
+                  />
+                ) : (
+                  <Box textAlign="center" my={5}>
+                    {galatSocket || 'Menyiapkan kode QR...'}
+                  </Box>
+                )}
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setOpenQrDialog(false)} variant="contained">
+                  Tutup
+                </Button>
+              </DialogActions>
+            </Dialog>
+          </>
+        )}
       </ParentCard>
     </PageContainer>
   );
