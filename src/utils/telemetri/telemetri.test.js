@@ -47,6 +47,7 @@ describe('selama SDK masih dimuat', () => {
   it('galat dan jejak ditahan lalu dikirim berurutan', async () => {
     const klien = klienTiruan();
     const telemetri = buatTelemetri({ konfigurasi: KONFIGURASI, muatKlien: klien.muat });
+    telemetri.pasangIzin({ rute: new Set(['/siswa']) });
     telemetri.jejak({ category: 'navigation', data: { to: '/siswa' } });
     telemetri.tangkap(new Error('a'));
     assert.equal(klien.catatan.length, 0);
@@ -94,6 +95,18 @@ describe('tangkap', () => {
     daring = true;
     telemetri.tangkap(new TypeError('Importing a module script failed.'));
     assert.equal(klien.catatan.length, 1);
+  });
+
+  it('baris di dalam pesan tidak ikut tumpukan yang diserahkan ke SDK', async () => {
+    const { klien, telemetri } = await siapkan();
+    const galat = new TypeError('gagal\n    at x (http://app.tiruan.test/assets/a.js:847291:20249917)');
+    telemetri.tangkap(galat);
+    const [, kirim] = klien.catatan[0];
+    assert.equal(kirim.name, 'TypeError');
+    assert.equal(kirim.message, galat.message);
+    assert.doesNotMatch(kirim.stack, /847291|20249917/);
+    assert.match(kirim.stack, /telemetri\.test\.js/);
+    assert.match(galat.stack, /847291/, 'galat asli milik aplikasi tidak diubah');
   });
 
   it('nilai yang bukan Error tidak diserahkan ke SDK', async () => {

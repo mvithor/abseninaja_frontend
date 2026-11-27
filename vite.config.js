@@ -5,6 +5,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import path from 'path';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
+import { pluginDaftarBundel } from './src/utils/telemetri/berkasBundel.js';
 import { bacaKonfigurasi, buatRilis } from './src/utils/telemetri/konfigurasi.js';
 import { susunUnggahSumber } from './src/utils/telemetri/pluginSumber.js';
 
@@ -22,7 +23,7 @@ export default defineConfig(({ command, mode }) => {
   const nyala = bacaKonfigurasi(loadEnv(mode, __dirname, 'VITE_')) !== null;
 
   return {
-    plugins: [react(), svgr(), ...sumber.plugins],
+    plugins: [react(), svgr(), ...(nyala ? [pluginDaftarBundel()] : []), ...sumber.plugins],
     define: {
       'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(rilis),
       'import.meta.env.VITE_SENTRY_NYALA': JSON.stringify(nyala),

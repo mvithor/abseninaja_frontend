@@ -13,6 +13,7 @@ const MATI = Object.freeze({
   tangkap: () => {},
   jejak: () => {},
   setPengguna: () => {},
+  pasangIzin: () => {},
   pasangPencocokRute: () => {},
   ruteDari: () => undefined,
 });
@@ -38,6 +39,21 @@ const sebagaiLaporanApi = (galat) => {
   return { galat: laporan, api };
 };
 
+// Pesan galat ikut tersalin di kepala `stack`. Bagian itu dibuang sebelum SDK mengurainya, agar baris di dalam
+// pesan tidak terbaca sebagai bingkai (angkanya akan menjadi nomor baris dan kolom).
+const tanpaPesanDiTumpukan = (galat) => {
+  const pesan = String(galat.message ?? '');
+  const salinan = new Error(pesan);
+  salinan.name = String(galat.name);
+  const tumpukan = typeof galat.stack === 'string' ? galat.stack : '';
+  const awal = pesan ? tumpukan.indexOf(pesan) : -1;
+  const kepala = tumpukan.slice(0, Math.max(awal, 0));
+  salinan.stack = awal > 0 && kepala.endsWith(': ') && !kepala.includes('\n')
+    ? kepala + tumpukan.slice(awal + pesan.length)
+    : tumpukan;
+  return salinan;
+};
+
 export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
   if (!konfigurasi || !muatKlien) return MATI;
 
@@ -47,6 +63,8 @@ export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
   let pemuatan = null;
   let pengguna = null;
   let cocokkanRute = () => undefined;
+  // Daftar tertutup dari aplikasi (pola rute, berkas bundel). Selama kosong, medan itu tidak dikirim.
+  let izin = {};
 
   const teruskan = (kerja) => {
     if (klien) aman(() => kerja(klien));
@@ -60,7 +78,7 @@ export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
     mulai() {
       pemuatan ??= muatKlien()
         .then(({ pasangKlien }) => {
-          klien = pasangKlien({ konfigurasi });
+          klien = pasangKlien({ konfigurasi, izin });
           antrean.forEach(teruskan);
           antrean = null;
         })
@@ -80,7 +98,8 @@ export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
         }
         const laporan = sebagaiLaporanApi(galat);
         // Nilai yang bukan Error (objek, teks) akan diserialkan SDK; yang diserahkan hanya pengganti tetap.
-        const kirim = laporan?.galat ?? (galat instanceof Error ? galat : new Error('Penolakan tanpa objek galat'));
+        const kirim = laporan?.galat
+          ?? (galat instanceof Error ? tanpaPesanDiTumpukan(galat) : new Error('Penolakan tanpa objek galat'));
         const petunjuk = {
           mekanisme,
           ditangani,
@@ -93,12 +112,15 @@ export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
     },
     jejak(jejak) {
       aman(() => {
-        const bersih = saringBreadcrumb(jejak);
+        const bersih = saringBreadcrumb(jejak, izin);
         if (bersih) teruskan((k) => k.jejak(bersih));
       });
     },
     setPengguna(nilai) {
       pengguna = nilai;
+    },
+    pasangIzin(nilai) {
+      izin = nilai;
     },
     pasangPencocokRute(fn) {
       cocokkanRute = fn;
@@ -123,9 +145,12 @@ const jejakApi = (config, status) => ({
 });
 
 /** Memasang pendengar galat global, pencatat API, dan sumber pengguna. Tidak berbuat apa-apa bila mati. */
-export function sambungkanAplikasi({ telemetri, target, store, klienHttp, cocokkanRute, dekode }) {
+export function sambungkanAplikasi({
+  telemetri, target, store, klienHttp, cocokkanRute, daftarRute, berkas, dekode,
+}) {
   if (!telemetri.aktif) return;
   telemetri.pasangPencocokRute(cocokkanRute);
+  telemetri.pasangIzin({ rute: daftarRute, berkas });
 
   let tokenTerakhir;
   const perbaruiPengguna = () => {

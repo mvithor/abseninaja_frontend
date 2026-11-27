@@ -1,5 +1,6 @@
 // Penyaring telemetri: event dan breadcrumb DISUSUN ULANG dari daftar izin, bukan dibersihkan dari yang
-// diketahui berbahaya. Medan yang tidak disebut di sini tidak pernah terkirim.
+// diketahui berbahaya. Medan yang tidak disebut di sini tidak pernah terkirim. Daftar yang baru diketahui saat
+// aplikasi berjalan (berkas bundel) dioper lewat `izin`.
 // Aturan: vault "2026-11-27 Aturan Telemetri Sentry Tiga Repo".
 
 import { KOSAKATA_API } from './kosakataApi.js';
@@ -99,11 +100,10 @@ const POLA_RILIS = /^abseninaja-web@[\w.-]{1,40}\+[\w]{1,40}$/;
 const POLA_KODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+){0,12}$/;
 // Pola rute: kata tetap tanpa angka (kecuali "404") atau parameter `:nama`.
 const POLA_RUTE = /^(?:\/|(?:\/(?::[A-Za-z_]+|[A-Za-z]+(?:[-_][A-Za-z]+)*|404|\*))+\/?)$/;
-const POLA_JALUR_BUNDEL = /^\/(?:assets|src|node_modules\/\.vite\/deps)\/[\w.@-]+(?:\/[\w.@-]+)*\.(?:js|mjs|jsx|ts|tsx)$/;
-const POLA_FUNGSI = /^(?:(?:async|new) )?[\w$.<>?#*/[\]]{1,120}$/;
 const POLA_MEKANISME = /^[a-z][\w.]{0,60}$/i;
 
 const bulatAman = (nilai) => (Number.isInteger(nilai) && nilai >= 0 ? nilai : undefined);
+const bulatDalam = (nilai, min, maks) => (Number.isInteger(nilai) && nilai >= min && nilai <= maks ? nilai : undefined);
 const angkaWaktu = (nilai) => (Number.isFinite(nilai) ? nilai : undefined);
 const cocok = (nilai, pola) => (typeof nilai === 'string' && pola.test(nilai) ? nilai : undefined);
 const pilih = (nilai, daftar) => (daftar.has(nilai) ? nilai : undefined);
@@ -163,22 +163,23 @@ export function saringBreadcrumb(jejak) {
   return null;
 }
 
-// Hanya berkas bundel aplikasi sendiri; asal (host) dibuang. Alamat lain (ekstensi, eval, Cloudinary) tidak dikirim.
+// Hanya berkas bundel aplikasi sendiri, yaitu alamat yang tercatat saat build; hasilnya nilai dari daftar itu.
 // Bentuk yang sama dipakai pada `debug_meta.code_file`, agar source map tetap cocok di Sentry.
-export function saringBerkasTumpukan(nama) {
+export function saringBerkasTumpukan(nama, berkas) {
   if (typeof nama !== 'string') return undefined;
-  const jalur = nama.split(/[?#]/, 1)[0].replace(/^(?:https?:\/\/[^/]*|app:\/\/)/i, '');
-  return POLA_JALUR_BUNDEL.test(jalur) ? `app://${jalur}` : undefined;
+  return berkas?.get(nama.split(/[?#]/, 1)[0]);
 }
 
-const saringBingkai = (bingkai) => {
-  const filename = saringBerkasTumpukan(bingkai?.filename);
+// Tanpa berkas aplikasi, bingkai dibuang seluruhnya. `function` tidak pernah dikirim: nama metode dapat berasal
+// dari data (`{ [nama]() {} }`), sedangkan Sentry memulihkan nama fungsi dari source map.
+const saringBingkai = (bingkai, berkas) => {
+  const filename = saringBerkasTumpukan(bingkai?.filename, berkas);
+  if (!filename) return null;
   return rapikan({
     filename,
-    function: cocok(bingkai?.function, POLA_FUNGSI),
-    lineno: bulatAman(bingkai?.lineno),
-    colno: bulatAman(bingkai?.colno),
-    in_app: filename && typeof bingkai.in_app === 'boolean' ? bingkai.in_app : undefined,
+    lineno: bulatDalam(bingkai.lineno, 1, 999_999),
+    colno: bulatDalam(bingkai.colno, 0, 9_999_999),
+    in_app: typeof bingkai.in_app === 'boolean' ? bingkai.in_app : undefined,
   });
 };
 
@@ -188,8 +189,8 @@ const saringMekanisme = (mekanisme) => {
   return rapikan({ type, handled: typeof mekanisme.handled === 'boolean' ? mekanisme.handled : undefined });
 };
 
-const saringPengecualian = (nilai, pesanTetap) => {
-  const frames = (nilai?.stacktrace?.frames ?? []).slice(-50).map(saringBingkai).filter(Boolean);
+const saringPengecualian = (nilai, pesanTetap, berkas) => {
+  const frames = (nilai?.stacktrace?.frames ?? []).slice(-50).map((satu) => saringBingkai(satu, berkas)).filter(Boolean);
   return rapikan({
     type: pilih(nilai?.type, JENIS_DIKENAL) ?? 'Error',
     value: pesanTetap ?? saringPesan(nilai?.value),
@@ -198,8 +199,8 @@ const saringPengecualian = (nilai, pesanTetap) => {
   });
 };
 
-const saringGambarDebug = (gambar) => {
-  const codeFile = saringBerkasTumpukan(gambar?.code_file);
+const saringGambarDebug = (gambar, berkas) => {
+  const codeFile = saringBerkasTumpukan(gambar?.code_file, berkas);
   const debugId = cocok(gambar?.debug_id, POLA_UUID);
   return gambar?.type === 'sourcemap' && codeFile && debugId
     ? { type: 'sourcemap', code_file: codeFile, debug_id: debugId }
@@ -218,14 +219,15 @@ const saringApi = (api) => {
  * (`konteks.pengguna`, `konteks.rute`, `api`). `tags`, `user`, `extra`, `contexts`, dan `request` milik SDK
  * tidak pernah dibaca.
  */
-export function saringEvent(event, petunjuk) {
+export function saringEvent(event, petunjuk, izin) {
   const rute = saringRute(petunjuk?.konteks?.rute);
   const api = saringApi(petunjuk?.api);
   const values = (event.exception?.values ?? []).slice(-5).map((nilai) => saringPengecualian(
     nilai,
     api ? `${api.metode} ${api.jalur} menjawab ${api.status}` : undefined,
+    izin?.berkas,
   ));
-  const images = (event.debug_meta?.images ?? []).map(saringGambarDebug).filter(Boolean);
+  const images = (event.debug_meta?.images ?? []).map((gambar) => saringGambarDebug(gambar, izin?.berkas)).filter(Boolean);
   const breadcrumbs = (event.breadcrumbs ?? []).map(saringBreadcrumb).filter(Boolean);
 
   return rapikan({

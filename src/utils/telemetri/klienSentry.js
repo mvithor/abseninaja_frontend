@@ -43,7 +43,9 @@ export const hanyaGalat = (buatTransport) => (opsi) => {
 
 const PENYARING = Object.freeze({ saringEvent, saringBreadcrumb });
 
-export function pasangKlien({ konfigurasi, transport = makeFetchTransport, penyaring = PENYARING }) {
+export function pasangKlien({
+  konfigurasi, izin, transport = makeFetchTransport, penyaring = PENYARING,
+}) {
   init({
     dsn: konfigurasi.dsn,
     environment: konfigurasi.lingkungan,
@@ -63,7 +65,7 @@ export function pasangKlien({ konfigurasi, transport = makeFetchTransport, penya
     beforeSend: (event, petunjuk) => {
       try {
         if (petunjuk) petunjuk.attachments = [];
-        return penyaring.saringEvent(event, petunjuk?.data);
+        return penyaring.saringEvent(event, petunjuk?.data, izin);
       } catch {
         return null;
       }

@@ -84,6 +84,7 @@ before(async () => {
     klienHttp,
     cocokkanRute: (jalur) => (jalur.startsWith('/aktivasi/') ? '/aktivasi/:token' : '/tidak-dikenal'),
     dekode: () => ({ sekolahId: 31, name: UMPAN.nama, email: UMPAN.email }),
+    berkas: new Map([['http://app.tiruan.test/assets/index-abc.js', 'app:///assets/index-abc.js']]),
   });
   await telemetri.siap();
 
@@ -176,9 +177,10 @@ describe('muatan keluar', () => {
     assert.deepEqual(render.user, { id: UUID_PENGGUNA, peran: 'admin sekolah', sekolah_id: 31 });
     assert.equal(render.transaction, '/aktivasi/:token');
     assert.equal(render.exception.values[0].type, 'TypeError');
+    // Bingkai Cloudinary dibuang seluruhnya; bingkai bundel sendiri tinggal tanpa nama fungsi.
     assert.deepEqual(
-      render.exception.values[0].stacktrace.frames.find((f) => f.function === 'simpan'),
-      { filename: 'app:///assets/index-abc.js', function: 'simpan', lineno: 10, colno: 5, in_app: true },
+      render.exception.values[0].stacktrace.frames,
+      [{ filename: 'app:///assets/index-abc.js', lineno: 10, colno: 5, in_app: true }],
     );
     assert.deepEqual(
       render.breadcrumbs.map((b) => b.category).filter((c) => !['navigation', 'api'].includes(c)),

@@ -5,6 +5,8 @@ import {
 } from './saring.js';
 
 const UUID = '550e8400-e29b-41d4-a716-446655440000';
+const BUNDEL = 'http://app.tiruan.test/assets/index-abc123.js';
+const IZIN = { berkas: new Map([[BUNDEL, 'app:///assets/index-abc123.js']]) };
 
 describe('saringTeks', () => {
   const kasus = [
@@ -184,20 +186,22 @@ describe('saringEvent menyusun ulang dari daftar izin', () => {
         mechanism: { type: 'generic', handled: false, data: { x: 'Budi' } },
         stacktrace: {
           frames: [
-            { filename: 'http://app.tiruan.test/assets/index-abc123.js?v=Budi', function: 'simpanData', lineno: 1, colno: 2, in_app: true, vars: { sandi: 'x' }, context_line: 'Budi', abs_path: 'http://x/Budi' },
+            { filename: `${BUNDEL}?v=Budi`, function: 'simpanData', lineno: 1, colno: 2, in_app: true, vars: { sandi: 'x' }, context_line: 'Budi', abs_path: 'http://x/Budi' },
             { filename: 'https://res.cloudinary.com/demo/s--Ab12--/budi.js', function: 'Budi Santoso', lineno: 3 },
+            { filename: 'http://jahat.tiruan.test/assets/index-abc123.js', lineno: 4 },
+            { function: 'eyJhbGciOiJIUzI1NiJ9.eyJ1bXBhbiI6MX0.tandaUmpanKarangan', lineno: 5 },
           ],
         },
       }],
     },
     debug_meta: { images: [
-      { type: 'sourcemap', code_file: 'http://app.tiruan.test/assets/index-abc123.js?v=Budi', debug_id: UUID },
+      { type: 'sourcemap', code_file: `${BUNDEL}?v=Budi`, debug_id: UUID },
       { type: 'sourcemap', code_file: 'http://x/Budi', debug_id: 'Budi' },
     ] },
   });
 
   it('hanya medan yang diizinkan yang keluar', () => {
-    assert.deepEqual(saringEvent(mentah(), { konteks: {} }), {
+    assert.deepEqual(saringEvent(mentah(), { konteks: {} }, IZIN), {
       event_id: 'a'.repeat(32),
       timestamp: 10,
       platform: 'javascript',
@@ -210,10 +214,7 @@ describe('saringEvent menyusun ulang dari daftar izin', () => {
           value: PESAN_DISARING,
           mechanism: { type: 'generic', handled: false },
           stacktrace: {
-            frames: [
-              { filename: 'app:///assets/index-abc123.js', function: 'simpanData', lineno: 1, colno: 2, in_app: true },
-              { lineno: 3 },
-            ],
+            frames: [{ filename: 'app:///assets/index-abc123.js', lineno: 1, colno: 2, in_app: true }],
           },
         }],
       },
