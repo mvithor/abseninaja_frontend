@@ -44,11 +44,12 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
-  // Sisa sesi di memori (kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
+  // Sisa sesi di memori (cache kueri dan mutasi, kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
   const kosongkanSesi = useCallback(() => {
+    queryClient.clear();
     penyimpanKunciHasilTidakPasti.bersihkan();
     dispatch(clearUser());
-  }, [dispatch]);
+  }, [dispatch, queryClient]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);

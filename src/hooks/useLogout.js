@@ -9,8 +9,8 @@ import isTokenExpired from 'src/utils/isTokenExpired';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 // Satu-satunya jalur logout untuk seluruh layout.
-// Pembersihan sesi LOKAL selalu dijalankan, apa pun hasil panggilan ke server,
-// supaya tombol Logout tidak pernah macet ketika sesi di server sudah tidak ada.
+// Sesi LOKAL diakhiri tanpa menunggu server, supaya tombol Logout tidak pernah macet dan selama server belum
+// menjawab tidak ada lagi yang dapat dikirim atas nama akun ini. Permintaan pencabutan membawa tokennya sendiri.
 const useLogout = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -18,16 +18,19 @@ const useLogout = () => {
   const { accessToken, deviceId } = useSelector((state) => state.user);
 
   return useCallback(async () => {
-    if (accessToken && !isTokenExpired(accessToken)) {
-      try {
-        await axiosInstance.delete('/api/v1/logout', {
-          headers: deviceId ? { 'x-device-id': deviceId } : {},
+    const pencabutan = accessToken && !isTokenExpired(accessToken)
+      ? axiosInstance
+        .delete('/api/v1/logout', {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            ...(deviceId ? { 'x-device-id': deviceId } : {}),
+          },
           timeout: 5000,
-        });
-      } catch (error) {
-        console.error('Logout di server gagal, sesi lokal tetap dibersihkan:', error?.message || error);
-      }
-    }
+        })
+        .catch((error) => {
+          console.error('Logout di server gagal, sesi lokal tetap dibersihkan:', error?.message || error);
+        })
+      : null;
 
     queryClient.clear();
     // Kunci hasil belum pasti memuat nama dari sesi ini; tidak boleh terbawa ke akun berikutnya.
@@ -37,6 +40,7 @@ const useLogout = () => {
     localStorage.clear();
     sessionStorage.clear();
     navigate('/login', { replace: true });
+    await pencabutan;
   }, [accessToken, deviceId, dispatch, navigate, queryClient]);
 };
 
