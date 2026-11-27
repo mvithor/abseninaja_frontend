@@ -70,7 +70,7 @@ export default function SiswaPanel({
               variant="contained"
               disabled={baru.length === 0 || hasil.galat.length > 0 || pilah.bentrok.length > 0 || terlaluBanyak || tambah.isPending}
               onClick={() => tambah.mutate()}
-              sx={{ boxShadow: 'none', '&.Mui-disabled': { bgcolor: w.primer, color: '#fff', opacity: 0.6 } }}
+              sx={{ boxShadow: 'none', '&.Mui-disabled': { bgcolor: w.primer, color: w.diPrimer, opacity: 0.6 } }}
             >
               {tambah.isPending ? 'Menyimpan...' : (baru.length > 0 ? `Tambah ${baru.length} murid` : 'Tambah murid')}
             </Button>

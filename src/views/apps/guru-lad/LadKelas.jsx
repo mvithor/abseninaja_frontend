@@ -52,7 +52,7 @@ function LabelPerhatian({ n }) {
         aria-label={`${n} murid perlu perhatian`}
         sx={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 24, height: 24, px: '7px', borderRadius: '8px',
-          bgcolor: 'primary.main', color: '#fff', fontSize: 13, fontWeight: 700, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact',
+          bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 13, fontWeight: 700, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact',
         }}
       >
         {n}
@@ -160,7 +160,7 @@ export default function LadKelas() {
             color="secondary"
             startIcon={<IconArrowLeft size={20} />}
             onClick={() => navigate(DASAR)}
-            sx={{ minHeight: 40, px: 3, borderRadius: '7px', textTransform: 'none', fontSize: 14, fontWeight: 500, boxShadow: 'none', color: '#fff' }}
+            sx={{ minHeight: 40, px: 3, borderRadius: '7px', textTransform: 'none', fontSize: 14, fontWeight: 500, boxShadow: 'none', color: 'secondary.contrastText' }}
           >
             Semua kelas
           </Button>
@@ -173,7 +173,7 @@ export default function LadKelas() {
             <Box
               component="span"
               sx={{
-                display: 'inline-flex', alignItems: 'center', minHeight: 26, px: '10px', borderRadius: '8px', bgcolor: 'primary.main', color: '#fff', fontSize: 13, fontWeight: 600,
+                display: 'inline-flex', alignItems: 'center', minHeight: 26, px: '10px', borderRadius: '8px', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 13, fontWeight: 600,
               }}
             >
               {`Kelas kasus ${kelas.kasus_kode ?? ''}`.trim()}

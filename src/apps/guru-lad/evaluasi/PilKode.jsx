@@ -29,9 +29,9 @@ export default function PilKode({ kode, panjang = false, jumlah, ...sisa }) {
           color: theme.palette.text.primary,
           backgroundColor: alpha(dasar, 0.22),
           '&.MuiChip-clickable:hover': { backgroundColor: alpha(dasar, 0.34) },
-          // Saringan yang aktif: diisi warna primer dengan teks putih, seperti chip terpilih di desain; teks "Hapus
+          // Saringan yang aktif: diisi warna primer dengan teks `contrastText`, seperti chip terpilih di desain; teks "Hapus
           // saringan" dan aria-pressed ikut menandai, bukan hanya warna.
-          '&.pilih, &.pilih:hover': { backgroundColor: w.primer, color: '#fff' },
+          '&.pilih, &.pilih:hover': { backgroundColor: w.primer, color: w.diPrimer },
         };
       }}
       {...sisa}

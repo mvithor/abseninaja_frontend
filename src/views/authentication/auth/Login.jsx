@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink, Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Box, Grid, Stack, Typography, Link, useTheme, alpha } from '@mui/material';
+import { Box, Grid, Stack, Typography, Link, useTheme, alpha, darken } from '@mui/material';
 import { IconCircleCheck, IconArrowLeft } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
 import logoLight from 'src/assets/images/logos/light-logo.svg';
@@ -18,8 +18,10 @@ const highlights = [
 
 const Login = () => {
   const theme = useTheme();
-  const primary = theme.palette.primary.main;
-  const secondary = theme.palette.secondary.main;
+  // Halaman ini selalu terang dan panelnya bertulisan putih; warna terang mode gelap digelapkan dulu.
+  const pekat = (warna) => (theme.palette.mode === 'dark' ? darken(warna, 0.5) : warna);
+  const primary = pekat(theme.palette.primary.main);
+  const secondary = pekat(theme.palette.secondary.main);
   const user = useSelector((state) => state.user);
   const location = useLocation();
 

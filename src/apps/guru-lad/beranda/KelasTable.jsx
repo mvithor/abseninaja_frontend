@@ -49,7 +49,7 @@ const TagKasus = ({ kelas }) => {
     <Box
       component="span"
       sx={{
-        display: 'inline-flex', alignItems: 'center', minHeight: 26, px: '10px', borderRadius: '8px', fontSize: 13, fontWeight: 600, bgcolor: w.primer, color: '#fff', ...CETAK,
+        display: 'inline-flex', alignItems: 'center', minHeight: 26, px: '10px', borderRadius: '8px', fontSize: 13, fontWeight: 600, bgcolor: w.primer, color: w.diPrimer, ...CETAK,
       }}
     >
       {`Kasus ${kelas.kasus_kode ?? ''}`.trim()}
