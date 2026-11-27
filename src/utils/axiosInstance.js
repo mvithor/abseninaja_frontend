@@ -27,9 +27,11 @@ const forceLogout = () => {
   window.location.href = '/login?expired=true';
 };
 
+const getAccessToken = () => store.getState().user.accessToken;
+
 axiosInstance.interceptors.request.use(
   buatRequestInterceptor({
-    getAccessToken: () => store.getState().user.accessToken,
+    getAccessToken,
     isTokenExpired,
     forceLogout,
   }),
@@ -41,7 +43,7 @@ axiosInstance.interceptors.request.use(
 
 axiosInstance.interceptors.response.use(
   (response) => response,
-  buatResponseErrorInterceptor({ forceLogout })
+  buatResponseErrorInterceptor({ forceLogout, getAccessToken })
 );
 
 export default axiosInstance;
