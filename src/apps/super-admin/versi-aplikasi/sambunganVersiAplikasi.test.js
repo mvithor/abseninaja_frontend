@@ -1010,6 +1010,7 @@ describe('halaman', () => {
     pohon = dalam.render();
     assert.equal(cariSemua(pohon, (_e, n) => n === 'KartuVersiPlatform').length, 2);
     assert.match(teksPohon(cariNama(pohon, 'Alert').props.children), /gagal dimuat\. Nilai tersimpan/);
+    assert.equal(cariNama(pohon, 'Alert').props.sx['& .MuiAlert-message, & .MuiAlert-action'].color, 'text.primary');
 
     hasil = { ...hasil, error: Object.assign(new Error('x'), { pesanPengguna: PESAN_BUKAN_SUPER_ADMIN }) };
     pohon = dalam.render();
@@ -1162,6 +1163,33 @@ describe('dialog dan ringkasan', () => {
     const aman = teksPohon(pasang({ perbedaan: [], tertimpa: [], minimumTurun: null }));
     assert.match(aman, /tidak ada nilai server yang tertimpa/);
     assert.doesNotMatch(aman, /akan turun/);
+  });
+
+  it('keterbacaan: tiap peringatan dan panel hasil tidak pasti memakai warna teks tema, penurunan minimum tetap bahaya', () => {
+    const SASARAN = '& .MuiAlert-message, & .MuiAlert-action';
+    const warnaTeks = (elemen) => elemen.props.sx[SASARAN]?.color;
+    const peringatan = renderDangkal(m.peringatan.default, {
+      platform: 'android', onPakaiServer: () => {}, onPertahankan: () => {},
+      tinjauan: { perbedaan: [], tertimpa: [], minimumTurun: { dari: 250, ke: 200 } },
+    }).render();
+    const dialog = renderDangkal(m.dialog.default, {
+      platform: 'android', minimumLama: 100, minimumBaru: 300, versiTersimpan: '3.0.0', kodeBuildTersimpan: 300,
+      onBatal: () => {}, onKonfirmasi: () => {},
+    }).render();
+    const usang = renderDangkal(m.form.default, {
+      platform: 'android', tersimpan: android(), usang: { memuat: false, galat: 'Gagal.' },
+      isian: { versi_terbaru: '', kode_build_terbaru: '', kode_build_minimum: '', url_unduh: '', pesan: '' },
+    }).render();
+    for (const pohon of [peringatan, cariNama(dialog, 'Alert'), cariNama(usang, 'Alert')]) {
+      assert.equal(warnaTeks(pohon), 'text.primary');
+    }
+    assert.equal(warnaTeks({ props: pasangKartu('android', android()).panel() }), 'text.primary');
+
+    const bahaya = cariSemua(peringatan, (el, n) => n === 'Typography' && /akan turun/.test(teksPohon(el)))[0];
+    assert.equal(bahaya.props.color, undefined);
+    assert.equal(bahaya.props.fontWeight, 700);
+    assert.equal(bahaya.props.sx.color, 'text.primary');
+    assert.equal(bahaya.props.sx.borderColor, 'error.main');
   });
 
   it('dialog: fokus awal dan penangan Batal pada Batal; hanya tombol naikkan yang mengonfirmasi', () => {

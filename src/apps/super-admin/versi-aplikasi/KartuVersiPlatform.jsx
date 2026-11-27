@@ -17,6 +17,7 @@ import DialogNaikkanMinimum from './DialogNaikkanMinimum';
 import FormVersiPlatform from './FormVersiPlatform';
 import PeringatanPerubahanServer from './PeringatanPerubahanServer';
 import RingkasanTersimpan from './RingkasanTersimpan';
+import { SX_PANEL_HASIL_TIDAK_PASTI } from './gayaPeringatan';
 import {
   LABEL_BIDANG,
   LABEL_PLATFORM,
@@ -233,7 +234,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
           labelDaftar={`data versi ${label}`}
           onMuatUlang={muatUlangPanel}
           dinonaktifkan={sedangMenyimpan}
-          sx={{ mb: 2 }}
+          sx={{ mb: 2, ...SX_PANEL_HASIL_TIDAK_PASTI }}
         />
       </Box>
       <CatatanSesudahMuatUlang catatan={kunci.catatan} onTutup={kunci.tutupCatatan} sx={{ mb: 2 }}>

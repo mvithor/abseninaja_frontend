@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { LABEL_BIDANG, LABEL_PLATFORM } from './aturanVersiAplikasi';
+import { SX_BAHAYA, SX_PERINGATAN, SX_TOMBOL_UTAMA } from './gayaPeringatan';
 
 const TEKS_NILAI = Object.freeze({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
@@ -12,7 +13,7 @@ const PeringatanPerubahanServer = ({ platform, tinjauan, dinonaktifkan = false, 
   const { perbedaan, tertimpa, minimumTurun } = tinjauan;
 
   return (
-    <Alert severity="warning" sx={{ mt: 2 }}>
+    <Alert severity="warning" sx={{ mt: 2, ...SX_PERINGATAN }}>
       <Typography variant="body2" fontWeight={700}>
         {`Data ${LABEL_PLATFORM[platform]} di server berubah selagi ada isian yang belum disimpan.`}
       </Typography>
@@ -42,7 +43,7 @@ const PeringatanPerubahanServer = ({ platform, tinjauan, dinonaktifkan = false, 
         </Typography>
       ))}
       {minimumTurun ? (
-        <Typography variant="body2" fontWeight={700} color="error" sx={{ mt: 1 }}>
+        <Typography variant="body2" fontWeight={700} sx={SX_BAHAYA}>
           {`Kode build minimum akan turun di bawah nilai server, dari ${minimumTurun.dari} menjadi ${minimumTurun.ke}. `
             + 'Penurunan disimpan tanpa dialog konfirmasi.'}
         </Typography>
@@ -54,7 +55,7 @@ const PeringatanPerubahanServer = ({ platform, tinjauan, dinonaktifkan = false, 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
         <Button
           type="button" size="small" variant="contained" color="primary"
-          onClick={onPakaiServer} disabled={dinonaktifkan}
+          onClick={onPakaiServer} disabled={dinonaktifkan} sx={SX_TOMBOL_UTAMA}
         >
           Pakai Data Server
         </Button>

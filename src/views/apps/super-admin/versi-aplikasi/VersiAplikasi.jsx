@@ -10,6 +10,7 @@ import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
 import axiosInstance from 'src/utils/axiosInstance';
 import KartuVersiPlatform from 'src/apps/super-admin/versi-aplikasi/KartuVersiPlatform';
 import { DAFTAR_PLATFORM } from 'src/apps/super-admin/versi-aplikasi/aturanVersiAplikasi';
+import { SX_PERINGATAN } from 'src/apps/super-admin/versi-aplikasi/gayaPeringatan';
 import {
   ambilVersiAplikasi,
   kunciKueriVersi,
@@ -40,7 +41,7 @@ const HalamanVersi = ({ userId }) => {
             {galat ? (
               <Alert
                 severity="warning"
-                sx={{ mb: 3 }}
+                sx={{ mb: 3, ...SX_PERINGATAN }}
                 action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba Lagi</Button>}
               >
                 {`Data terbaru gagal dimuat. ${galat.pesanPengguna ? `${galat.pesanPengguna} ` : ''}`

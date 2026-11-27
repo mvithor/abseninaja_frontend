@@ -13,6 +13,7 @@ import {
   batasNaikMinimum,
   panjangPesan,
 } from './aturanVersiAplikasi';
+import { SX_PERINGATAN } from './gayaPeringatan';
 
 const bantuanMinimum = (tersimpan) => {
   if (adalahBelumDiatur(tersimpan)) {
@@ -116,7 +117,7 @@ const FormVersiPlatform = ({
       ) : null}
 
       {usang ? (
-        <Alert severity="warning" sx={{ mt: 2 }}>
+        <Alert severity="warning" sx={{ mt: 2, ...SX_PERINGATAN }}>
           <Typography variant="body2">
             {usang.memuat
               ? 'Memuat ulang data terbaru. Simpan ditahan sampai selesai.'

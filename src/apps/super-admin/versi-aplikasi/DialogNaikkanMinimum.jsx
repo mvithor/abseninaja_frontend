@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { LABEL_PLATFORM, NAMA_TOKO, SYARAT_TOKO } from './aturanVersiAplikasi';
+import { SX_PERINGATAN } from './gayaPeringatan';
 
 /** Konfirmasi wajib sebelum kode build minimum dinaikkan. Dipasang hanya selama ada kenaikan yang menunggu. */
 const DialogNaikkanMinimum = ({
@@ -20,7 +21,7 @@ const DialogNaikkanMinimum = ({
           {`Versi terbaru tersimpan: ${versiTersimpan} (kode build ${kodeBuildTersimpan}). `
             + 'Perubahan lain pada formulir ini ikut disimpan.'}
         </Typography>
-        <Alert severity="warning" sx={{ mt: 2 }}>
+        <Alert severity="warning" sx={{ mt: 2, ...SX_PERINGATAN }}>
           {`Aplikasi ${label} dengan kode build di bawah ${minimumBaru} wajib diperbarui sebelum dapat dipakai lagi.`}
         </Alert>
         <Typography variant="body2" sx={{ mt: 2 }}>
