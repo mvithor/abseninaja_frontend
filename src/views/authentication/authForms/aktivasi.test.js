@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  KETERANGAN_SANDI_BARU,
   PESAN_SUKSES_APLIKASI,
   PESAN_SUKSES_WEB,
   adalahTokenAktivasiValid,
+  bacaPesanGalatAktivasi,
   buatUrlFormAktivasi,
   infoSuksesAktivasi,
+  periksaSandiBaru,
   tentukanTampilanAktivasi,
 } from './aktivasi.js';
 
@@ -114,4 +117,46 @@ test('AuthActivation terhubung ke tentukanTampilanAktivasi, infoSuksesAktivasi, 
   const blokSukses = sumber.slice(awalSukses, akhirSukses);
   assert.ok(!blokSukses.includes('<Alerts'), 'cabang sukses tidak boleh memakai <Alerts> auto-hide');
   assert.equal((blokSukses.match(/infoSukses\.pesan/g) || []).length, 1);
+  assert.match(sumber, /periksaSandiBaru\(password\)/);
+  assert.match(sumber, /KETERANGAN_SANDI_BARU/);
+});
+
+test('periksaSandiBaru menyamai urutan dan pesan backend (src/helpers/sandi.js) tanpa kata Anda', () => {
+  assert.equal(periksaSandiBaru(null), 'Sandi baru wajib diisi.');
+  assert.equal(periksaSandiBaru(''), 'Sandi baru minimal 8 karakter.');
+  assert.equal(periksaSandiBaru('abc1234'), 'Sandi baru minimal 8 karakter.');
+  assert.equal(periksaSandiBaru(`${'a'.repeat(72)}1`), 'Sandi baru terlalu panjang (maksimal 72 byte).');
+  // 25 huruf 'é' (2 byte UTF-8) = 50 byte, 37 huruf 'é' + '1' = 75 byte > 72 byte walau panjang karakter 38
+  assert.equal(periksaSandiBaru(`${'é'.repeat(37)}1`), 'Sandi baru terlalu panjang (maksimal 72 byte).');
+  assert.equal(periksaSandiBaru('abcdefgh'), 'Sandi baru harus memuat huruf dan angka.');
+  assert.equal(periksaSandiBaru('12345678'), 'Sandi baru harus memuat huruf dan angka.');
+  // Huruf non-ASCII (\p{L}) + angka diterima
+  assert.equal(periksaSandiBaru('café1234'), null);
+  assert.equal(periksaSandiBaru('Sandi123'), null);
+  assert.equal(periksaSandiBaru(`${'a'.repeat(71)}1`), null);
+
+  for (const pesan of [
+    periksaSandiBaru(null),
+    periksaSandiBaru('a1'),
+    periksaSandiBaru(`${'a'.repeat(72)}1`),
+    periksaSandiBaru('abcdefgh'),
+    KETERANGAN_SANDI_BARU,
+  ]) {
+    assert.doesNotMatch(pesan, /\banda\b/i);
+  }
+});
+
+test('bacaPesanGalatAktivasi memprioritaskan msg server lalu message lalu cadangan', () => {
+  assert.equal(
+    bacaPesanGalatAktivasi({ response: { data: { msg: 'Sandi ditolak server', message: 'Lain' } } }),
+    'Sandi ditolak server',
+  );
+  assert.equal(
+    bacaPesanGalatAktivasi({ response: { data: { message: 'Pesan cadangan server' } } }),
+    'Pesan cadangan server',
+  );
+  assert.equal(
+    bacaPesanGalatAktivasi(new Error('Network Error')),
+    'Terjadi kesalahan saat aktivasi akun.',
+  );
 });

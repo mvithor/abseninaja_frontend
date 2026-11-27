@@ -10,17 +10,20 @@ import {
   CircularProgress,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import Alerts from 'src/components/alerts/Alerts';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
+  KETERANGAN_SANDI_BARU,
   PESAN_GALAT_TAUTAN_AKTIVASI,
   adalahTokenAktivasiValid,
+  bacaPesanGalatAktivasi,
   buatUrlFormAktivasi,
   infoSuksesAktivasi,
+  periksaSandiBaru,
   tentukanTampilanAktivasi,
 } from './aktivasi';
 
@@ -50,8 +53,7 @@ const AuthActivation = ({ title, subtext }) => {
       setError('');
     },
     onError: (err) => {
-      const msg = err.response?.data?.msg || 'Terjadi kesalahan saat aktivasi akun';
-      setError(msg);
+      setError(bacaPesanGalatAktivasi(err));
     },
   });
 
@@ -66,10 +68,12 @@ const AuthActivation = ({ title, subtext }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (mutation.isPending) return;
     setError('');
 
-    if (password.length < 6) {
-      setError('Password harus memiliki minimal 6 karakter.');
+    const galatSandi = periksaSandiBaru(password);
+    if (galatSandi) {
+      setError(galatSandi);
       return;
     }
     if (password !== confPassword) {
@@ -130,8 +134,18 @@ const AuthActivation = ({ title, subtext }) => {
 
   return (
     <>
+      {error && (
+        <AlertOtomatis
+          severity="error"
+          durasi={0}
+          tombolTutup
+          onTutup={() => setError('')}
+          sx={{ mb: 2 }}
+        >
+          {error}
+        </AlertOtomatis>
+      )}
       <Typography fontWeight={700} variant="h4" mb={1}>
-        <Alerts error={error} />
         {title}
       </Typography>
       {subtext}
@@ -160,6 +174,9 @@ const AuthActivation = ({ title, subtext }) => {
               ),
             }}
           />
+          <Typography variant="caption" color="textSecondary" sx={{ mt: 0.5, display: 'block' }}>
+            {KETERANGAN_SANDI_BARU}
+          </Typography>
 
           <CustomFormLabel htmlFor="confPassword">Konfirmasi Password</CustomFormLabel>
           <CustomTextField
