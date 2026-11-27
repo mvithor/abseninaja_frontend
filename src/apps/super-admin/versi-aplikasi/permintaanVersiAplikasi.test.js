@@ -7,7 +7,7 @@ import {
   bacaGalatSimpan,
   kirimVersiPlatform,
 } from './permintaanVersiAplikasi.js';
-import { buatServerTiruanVersi } from './serverTiruanVersi.js';
+import { PESAN_VERSI_BERUBAH, buatServerTiruanVersi } from './serverTiruanVersi.js';
 import { PESAN_LAYANAN_BELUM_TERSEDIA, klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
@@ -146,6 +146,17 @@ describe('galat simpan', () => {
     const info = bacaGalatSimpan(galatHttp(400, { msg: pesan, kode: 'URUTAN_VERSI_MINIMUM' }));
     assert.equal(info.pesan, pesan);
     assert.deepEqual(info.bidang, { kode_build_minimum: pesan });
+    assert.equal(info.muatUlang, true);
+  });
+
+  it('409 VERSI_SUDAH_BERUBAH menampilkan msg server dan meminta data dimuat ulang', async () => {
+    const server = buatServerTiruanVersi({ android: tersimpan({ diubah_pada: '2026-11-28T04:00:00.000Z' }), ios });
+    const err = await tangkap(kirimVersiPlatform(server, { platform: 'android', badan, dasar: tersimpan() }));
+    assert.equal(server.data().android.kode_build_terbaru, 300);
+    const info = bacaGalatSimpan(err);
+    assert.equal(info.hasilTidakPasti, false);
+    assert.equal(info.pesan, PESAN_VERSI_BERUBAH);
+    assert.deepEqual(info.bidang, {});
     assert.equal(info.muatUlang, true);
   });
 

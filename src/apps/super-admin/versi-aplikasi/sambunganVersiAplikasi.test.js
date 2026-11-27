@@ -5,7 +5,7 @@ import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { buatServerTiruanVersi } from './serverTiruanVersi.js';
+import { PESAN_VERSI_BERUBAH, buatServerTiruanVersi } from './serverTiruanVersi.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
 const URL_IOS = 'https://apps.apple.com/id/app/abseninaja/id123';
@@ -118,6 +118,8 @@ async function jalankan(k) {
   k.keadaan.opsi.onSettled();
   return null;
 }
+
+const jeda = () => new Promise((selesai) => { setTimeout(selesai, 5); });
 
 beforeEach(() => {
   m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
@@ -414,6 +416,44 @@ describe('dua kali simpan berturut-turut', () => {
       assert.match(k.form().pesanSukses, /minimum 400/);
     });
   }
+});
+
+describe('simpan ditolak karena versi sudah berubah (409)', () => {
+  it('pesan menetap, data dimuat ulang, isian yang diubah tetap, dan simpan berikutnya dihitung ulang', async () => {
+    const { server, k, lepas } = denganServer();
+    k.isi({ kode_build_minimum: '300', pesan: 'Draf' });
+    k.simpan();
+    server.ubahOlehAdminLain('android', { kode_build_terbaru: 350, kode_build_minimum: 1 });
+    k.dialog().onKonfirmasi();
+    const err = await jalankan(k);
+    assert.equal(err.response.status, 409);
+    await jeda();
+
+    assert.equal(k.form().galatSimpan, PESAN_VERSI_BERUBAH);
+    assert.equal(k.form().tersimpan.kode_build_minimum, 1);
+    assert.deepEqual(
+      [k.form().isian.kode_build_terbaru, k.form().isian.kode_build_minimum, k.form().isian.pesan],
+      ['350', '300', 'Draf'],
+    );
+    assert.equal(k.dialog(), null);
+    assert.equal(k.form().terkunci, false);
+    assert.equal(k.panel().entri, null);
+    assert.equal(k.keadaan.kiriman.length, 1);
+    assert.deepEqual(server.catatan.map(([metode]) => metode), ['put', 'get']);
+    assert.equal(server.data().android.kode_build_minimum, 1);
+
+    k.simpan();
+    assert.equal(k.keadaan.kiriman.length, 1);
+    assert.deepEqual(
+      [k.dialog().minimumLama, k.dialog().minimumBaru, k.dialog().kodeBuildTersimpan], [1, 300, 350],
+    );
+    k.dialog().onKonfirmasi();
+    assert.equal(await jalankan(k), null);
+    lepas();
+    assert.equal(server.data().android.kode_build_minimum, 300);
+    assert.equal(server.data().android.kode_build_terbaru, 350);
+    assert.equal(k.form().galatSimpan, '');
+  });
 });
 
 describe('halaman', () => {

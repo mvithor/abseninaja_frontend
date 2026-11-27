@@ -63,6 +63,9 @@ export async function kirimVersiPlatform(klien, { platform, badan, dasar }) {
   return { data, pesan: pesanServer(respons.data) ?? PESAN_SIMPAN_BERHASIL };
 }
 
+/** Penolakan server yang berarti nilai tersimpan di halaman sudah usang. */
+const KODE_MINTA_MUAT_ULANG = Object.freeze(['URUTAN_VERSI_MINIMUM', 'VERSI_SUDAH_BERUBAH']);
+
 /** Server menyebut nama bidang di awal pesan validasi. */
 function bidangDariGalat(kode, pesan) {
   if (kode === 'URUTAN_VERSI_MINIMUM') return 'kode_build_minimum';
@@ -73,7 +76,7 @@ function bidangDariGalat(kode, pesan) {
 export function bacaGalatSimpan(galat) {
   const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
   const hasil = (pesan, bidang = {}) => ({
-    hasilTidakPasti, kode, pesan, bidang, muatUlang: kode === 'URUTAN_VERSI_MINIMUM',
+    hasilTidakPasti, kode, pesan, bidang, muatUlang: KODE_MINTA_MUAT_ULANG.includes(kode),
   });
   if (hasilTidakPasti) return hasil(PESAN_HASIL_TIDAK_PASTI);
   if (adalahEndpointBelumAda(galat)) return hasil(PESAN_LAYANAN_BELUM_TERSEDIA);
