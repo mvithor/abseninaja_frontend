@@ -119,7 +119,7 @@ export default function RemedialPanel({
                           size="small"
                           onClick={() => onBuka({ siswaId: b.siswaId, tpId: b.tpId })}
                           aria-label={`Kelola remedial ${b.nama}, ${b.labelTp}`}
-                          sx={{ borderColor: 'rgba(94,92,230,.5)', color: w.primer, '&:hover': { bgcolor: w.primerMuda, borderColor: w.primer } }}
+                          sx={{ borderColor: 'rgba(94,92,230,.5)', color: w.primer, '&:hover': { bgcolor: w.primerMuda, borderColor: w.primer, color: w.primer } }}
                         >
                           Kelola
                         </Button>

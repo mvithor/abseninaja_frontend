@@ -310,7 +310,7 @@ const KelasList = () => {
                         variant="contained"
                         onClick={handleConfirmLulus}
                         disabled={kelulusanMutation.isPending}
-                        sx={{ backgroundColor: '#973BE0', '&:hover': { backgroundColor: '#7d2dbd' } }}
+                        sx={{ color: '#fff', backgroundColor: '#973BE0', '&:hover': { backgroundColor: '#7d2dbd' } }}
                     >
                         {kelulusanMutation.isPending ? <CircularProgress size={24} /> : 'Ya, Tandai Lulus'}
                     </Button>

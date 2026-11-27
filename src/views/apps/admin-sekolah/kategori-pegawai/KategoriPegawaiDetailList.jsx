@@ -155,7 +155,7 @@ const KategoriPegawaiDetailList = () => {
         <Box sx={{ display: 'flex', justifyContent: 'flex-start', pt: 3 }}>
           <Button
             sx={{
-              backgroundColor: "#2F327D",
+              color: "#fff", backgroundColor: "#2F327D",
               '&:hover': { backgroundColor: "#280274" }
             }}
             variant="contained"

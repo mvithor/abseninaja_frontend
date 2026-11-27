@@ -564,7 +564,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
                   <Typography variant="h6" fontWeight="bold">{namaHari}</Typography>
                   <Button
                     variant="contained"
-                    sx={{ background: "#2F327D", textTransform: "none", borderRadius: 1 }}
+                    sx={{ color: "#fff", background: "#2F327D", textTransform: "none", borderRadius: 1 }}
                     onClick={() => addSlot(namaHari)}
                     disabled={addBtnDisabled}
                   >
