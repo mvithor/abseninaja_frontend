@@ -8,6 +8,7 @@ import {
   bacaGalatSimpan,
   kirimVersiPlatform,
 } from './permintaanVersiAplikasi.js';
+import { buatServerTiruanVersi } from './serverTiruanVersi.js';
 import { PESAN_LAYANAN_BELUM_TERSEDIA, klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
@@ -95,7 +96,7 @@ describe('simpan satu platform', () => {
     const hasil = await kirim(k);
     assert.deepEqual(k.catatan, [
       ['get', '/api/v1/super-admin/versi-aplikasi'],
-      ['put', '/api/v1/super-admin/versi-aplikasi/android', badan],
+      ['put', '/api/v1/super-admin/versi-aplikasi/android', { ...badan, diubah_pada_diharapkan: tersimpan().diubah_pada }],
     ]);
     assert.equal(hasil.data.kode_build_minimum, 300);
     assert.equal(hasil.pesan, 'Versi aplikasi berhasil disimpan.');
@@ -111,6 +112,19 @@ describe('simpan satu platform', () => {
     assert.equal(err.dataTerbaru.android.kode_build_minimum, 1);
     assert.equal(klasifikasiHasilTidakPasti(err).hasilTidakPasti, false);
     assert.equal(bacaGalatSimpan(err).pesan, PESAN_DATA_BERUBAH);
+  });
+
+  it('PUT memuat diubah_pada pijakan apa adanya, atau null bila platform belum diatur', async () => {
+    for (const [platform, penanda] of [['android', '2026-11-28T03:00:00.000Z'], ['ios', null]]) {
+      const dasar = platform === 'android' ? tersimpan() : ios;
+      const server = buatServerTiruanVersi({ android: tersimpan(), ios });
+      await kirimVersiPlatform(server, {
+        platform, dasar, badan: { ...badan, kode_build_minimum: platform === 'android' ? 300 : 1 },
+      });
+      const [, , terkirim] = server.catatan.at(-1);
+      assert.ok(Object.hasOwn(terkirim, 'diubah_pada_diharapkan'), platform);
+      assert.equal(terkirim.diubah_pada_diharapkan, penanda);
+    }
   });
 
   it('perubahan platform lain tidak menghalangi', async () => {

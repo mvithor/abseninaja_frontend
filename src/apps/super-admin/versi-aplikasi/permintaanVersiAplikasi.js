@@ -69,7 +69,10 @@ export async function kirimVersiPlatform(klien, { platform, badan, dasar }) {
   if (!samaTersimpan(terbaru[platform], dasar)) {
     throw Object.assign(buatGalatTanpaKirim(PESAN_DATA_BERUBAH), { dataTerbaru: terbaru });
   }
-  const respons = await klien.put(`${JALUR_VERSI}/${platform}`, badan);
+  // Penanda diteruskan persis seperti yang diterima dari server (null bila belum diatur), tanpa diformat ulang.
+  const respons = await klien.put(
+    `${JALUR_VERSI}/${platform}`, { ...badan, diubah_pada_diharapkan: dasar.diubah_pada },
+  );
   const data = respons?.data?.data;
   // 200 tanpa data platform ini (mis. halaman portal jaringan) tidak membuktikan apa pun: hasil belum pasti.
   if (!adalahVersiPlatform(data, platform) || adalahBelumDiatur(data)) {
