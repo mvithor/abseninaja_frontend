@@ -2,6 +2,7 @@
 // Yang dipakai sungguhan: penyimpan sesi, instance axios, dan interceptor keluar paksa.
 import { Buffer } from 'node:buffer';
 import { before, beforeEach, describe, it } from 'node:test';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import axios from 'axios';
 import { kirimUnggah } from './unggah.js';
@@ -234,5 +235,37 @@ describe('kirimUnggah: klien bawaan (axiosInstance)', () => {
     });
     await assert.rejects(janji, (err) => err.infoUnggah.dibatalkan);
     assert.deepEqual(kiriman, []);
+  });
+});
+
+describe('kirimUnggah: jeda ulang dan penghitung keluar', () => {
+  it('sesi berganti selama jeda: langsung berhenti tanpa menunggu jeda habis', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const app = aplikasi(async () => sibuk());
+    const u = unggah(app.klien);
+    let selesai = false;
+    u.janji.catch(() => {}).finally(() => { selesai = true; });
+    for (let i = 0; i < 10; i += 1) await giliranBerikut();
+    assert.equal(u.status.at(-1).tahap, 'menunggu_ulang');
+    gantiSesi();
+    for (let i = 0; i < 10; i += 1) await giliranBerikut();
+    assert.equal(selesai, true);
+    await harusDibatalkanDiam(u);
+  });
+
+  it('sesudah sesi berganti tidak ada status "mengirim" untuk percobaan yang tidak pernah berangkat', async () => {
+    const app = aplikasi(async () => sibuk());
+    const u = unggah(app.klien, { tunda: async () => { gantiSesi(); } });
+    await harusDibatalkanDiam(u);
+    assert.deepEqual(u.status.map((s) => s.tahap), ['mengirim', 'menunggu_ulang', 'dibatalkan']);
+  });
+
+  it('permintaan keluar pada klien lain tidak membatalkan unggahan klien ini', async () => {
+    const lain = aplikasi(async () => ({}));
+    await unggah(lain.klien).janji;
+    let ke = 0;
+    const app = aplikasi(async () => { ke += 1; return ke === 1 ? sibuk() : { status: 201 }; });
+    const res = await unggah(app.klien, { tunda: async () => { await lain.klien.delete('/api/v1/logout'); } }).janji;
+    assert.equal(res.status, 201);
   });
 });
