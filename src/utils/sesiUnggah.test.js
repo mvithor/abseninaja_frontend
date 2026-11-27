@@ -174,6 +174,15 @@ describe('kirimUnggah: terikat pada sesi pembuatnya sampai token ditempel', () =
   });
 });
 
+describe('kirimUnggah: pemantau permintaan keluar', () => {
+  it('dipasang sekali per klien, bukan setiap unggahan', async () => {
+    const app = aplikasi(async () => ({}));
+    const sebelum = app.klien.interceptors.request.handlers.length;
+    for (let i = 0; i < 3; i += 1) await unggah(app.klien).janji;
+    assert.equal(app.klien.interceptors.request.handlers.length, sebelum + 1);
+  });
+});
+
 // Jalur aplikasi: klien tidak disuntikkan, sehingga `axiosInstance` dimuat dengan `await` di dalam `kirimUnggah`.
 describe('kirimUnggah: klien bawaan (axiosInstance)', () => {
   let m;
@@ -207,6 +216,13 @@ describe('kirimUnggah: klien bawaan (axiosInstance)', () => {
   it('sesi tetap: terkirim dengan token aktif', async () => {
     await kirim();
     assert.deepEqual(kiriman, [`Bearer ${token}`]);
+  });
+
+  it('pemilik unggahan dicatat saat dipanggil: sesi berganti selagi klien dimuat tidak mengirim apa pun', async () => {
+    const janji = kirim();
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    await assert.rejects(janji, (err) => err.infoUnggah.dibatalkan);
+    assert.deepEqual(kiriman, []);
   });
 
   it('sesi berganti tepat sebelum token ditempel: interceptor aplikasi menolaknya', async () => {
