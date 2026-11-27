@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { tombolDialogMemproses } from './aktivasiSemester';
 import PropTypes from 'prop-types';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -25,6 +26,9 @@ export default function DialogKonfirmasiTanpaOffering({
   const idJudul = `${idDasar}-judul`;
   const idDeskripsi = `${idDasar}-deskripsi`;
   const kunciKirimRef = useRef(false);
+  // tombol yang diklik terakhir: hanya tombol itu yang menampilkan "Memproses..."
+  const [aksiDiklik, setAksiDiklik] = useState(null);
+  const diproses = tombolDialogMemproses({ memproses, aksiDiklik });
 
   useEffect(() => {
     if (!memproses || !open) {
@@ -40,12 +44,14 @@ export default function DialogKonfirmasiTanpaOffering({
   const handleKonfirmasi = () => {
     if (memproses || kunciKirimRef.current) return;
     kunciKirimRef.current = true;
+    setAksiDiklik('konfirmasi');
     onKonfirmasi?.();
   };
 
   const handleSalin = () => {
     if (memproses || kunciKirimRef.current) return;
     kunciKirimRef.current = true;
+    setAksiDiklik('salin');
     aksiSalin?.onClick?.();
   };
 
@@ -89,8 +95,9 @@ export default function DialogKonfirmasiTanpaOffering({
             color="primary"
             onClick={handleSalin}
             disabled={memproses}
+            startIcon={diproses === 'salin' ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {aksiSalin.label}
+            {diproses === 'salin' ? 'Memproses...' : aksiSalin.label}
           </Button>
         )}
         <Button
@@ -99,9 +106,9 @@ export default function DialogKonfirmasiTanpaOffering({
           color="warning"
           onClick={handleKonfirmasi}
           disabled={memproses}
-          startIcon={memproses ? <CircularProgress size={16} color="inherit" /> : undefined}
+          startIcon={diproses === 'konfirmasi' ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
-          {memproses ? 'Memproses...' : 'Tetap Aktifkan'}
+          {diproses === 'konfirmasi' ? 'Memproses...' : 'Tetap Aktifkan'}
         </Button>
       </DialogActions>
     </Dialog>

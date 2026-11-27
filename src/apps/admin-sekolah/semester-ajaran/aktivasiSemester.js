@@ -11,7 +11,7 @@ export const KODE_GALAT_SEMESTER = Object.freeze({
 export const PESAN_SEMESTER_SEDANG_DIPROSES = 'Semester sedang diproses, coba lagi sebentar';
 
 export const PESAN_SEMESTER_HASIL_TIDAK_PASTI = (
-  'Hasil penyimpanan semester belum dapat dipastikan karena koneksi terputus atau server tidak menjawab. '
+  'Hasil penyimpanan semester belum dapat dipastikan karena koneksi terputus atau sistem tidak menjawab. '
   + 'Periksa daftar semester sebelum menyimpan lagi.'
 );
 
@@ -59,6 +59,19 @@ const adalahObjekBiasa = (nilai) => (
 );
 
 const keBoolean = (nilai) => nilai === true || nilai === 'true';
+
+/**
+ * Pesan galat untuk layar semester dan tahun ajaran: `msg` lalu `message` dari backend, kecuali 5xx atau pesan teknis
+ * berbahasa Inggris (mis. "Internal Server Error"), yang diganti `pesanBawaan`.
+ */
+export function pesanGalatPengguna(galat, pesanBawaan) {
+  const respons = galat?.response;
+  const status = typeof respons?.status === 'number' ? respons.status : null;
+  if (status !== null && status >= 500) return pesanBawaan;
+  const data = adalahObjekBiasa(respons?.data) ? respons.data : null;
+  const pesan = teksTerisi(data?.msg) ?? teksTerisi(data?.message);
+  return pesan && !/server/i.test(pesan) ? pesan : pesanBawaan;
+}
 
 /**
  * Menyusun badan permintaan POST/PUT semester ajaran.
@@ -140,12 +153,9 @@ export function klasifikasiGalatSemester(
     };
   }
 
-  const pesan = (
-    rangkumDaftarGalat(data?.errors)
-    ?? teksTerisi(data?.msg)
-    ?? teksTerisi(data?.message)
-    ?? pesanBawaan
-  );
+  const pesan = status !== null && status >= 500
+    ? pesanBawaan
+    : rangkumDaftarGalat(data?.errors) ?? pesanGalatPengguna(galat, pesanBawaan);
 
   return {
     jenis: 'GALAT',
@@ -256,4 +266,37 @@ export function buatPermintaanTambahSemesterNonaktif(stateKonfirmasi) {
 export function idSemesterDariRespons(respons) {
   const id = respons?.data?.id;
   return typeof id === 'string' && id.trim() ? id.trim() : '';
+}
+
+export const LABEL_SIMPAN_NONAKTIF_LALU_SALIN = 'Simpan Nonaktif lalu Salin';
+export const KETERANGAN_SIMPAN_NONAKTIF_LALU_SALIN = (
+  'Disarankan: simpan semester ini sebagai nonaktif, salin mata pelajaran dan jadwal dari semester lain, '
+  + 'lalu aktifkan sesudah hasil salinan ditinjau. Halaman Jadwal Pelajaran hanya menampilkan semester aktif.'
+);
+
+/**
+ * Sambungan dialog SEMESTER_TANPA_OFFERING pada form tambah: tombol peringatan mengirim ulang dengan
+ * `konfirmasi_tanpa_offering` (semester AKTIF tanpa mapel); tombol salin menyimpan NONAKTIF lalu membuka alat salin.
+ * `kirimUlang(buatPermintaan)` adalah satu jalur kirim ulang form (mengunci klik ganda).
+ */
+export function aksiDialogTambahSemester(kirimUlang) {
+  return {
+    onKonfirmasi: () => kirimUlang(buatPermintaanTambahSemesterUlang),
+    aksiSalin: {
+      label: LABEL_SIMPAN_NONAKTIF_LALU_SALIN,
+      keterangan: KETERANGAN_SIMPAN_NONAKTIF_LALU_SALIN,
+      onClick: () => kirimUlang(buatPermintaanTambahSemesterNonaktif),
+    },
+  };
+}
+
+/** Tombol dialog tanpa offering yang menampilkan "Memproses...": hanya yang benar-benar diklik, selama permintaan berjalan. */
+export function tombolDialogMemproses({ memproses = false, aksiDiklik = null } = {}) {
+  return memproses && (aksiDiklik === 'salin' || aksiDiklik === 'konfirmasi') ? aksiDiklik : null;
+}
+
+/** Sesudah tambah berhasil: `lanjutSalin` langsung membuka alat salin; selain itu kembali ke daftar sesudah jeda. */
+export function navigasiSesudahTambahSemester({ berhasil = false, permintaan = null } = {}) {
+  if (!berhasil || permintaan?.lanjutSalin === true) return null;
+  return { alamat: '/dashboard/admin-sekolah/semester-ajaran', tundaMs: 3000 };
 }
