@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -58,6 +58,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
 const KUNCI_DAFTAR_WALI = Object.freeze([["waliSiswa-filter"]]);
+const KUNCI_MUTASI_TAUTAN_WALI = Object.freeze(["terbitkanTautanAktivasiWali"]);
 
 const fetchKelasList = async () => {
   try {
@@ -155,26 +156,6 @@ const WaliSiswaList = () => {
   });
 
   useEffect(() => {
-    terpasangRef.current = true;
-    return () => {
-      terpasangRef.current = false;
-      permintaanAktifRef.current = { id: 0, targetId: null, terbuka: false };
-      kunciKirimTautanRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const kunciSesiSaatIni = `${sesiKunci}|${penandaAkun}`;
-    if (sesiSebelumnyaRef.current === kunciSesiSaatIni) return;
-    sesiSebelumnyaRef.current = kunciSesiSaatIni;
-    permintaanAktifRef.current = { id: 0, targetId: null, terbuka: false };
-    kunciKirimTautanRef.current = false;
-    setSasaranTautan(null);
-    setHasilTautan(null);
-    setGalatTautan(null);
-  }, [sesiKunci, penandaAkun]);
-
-  useEffect(() => {
     const load = async () => {
       const data = await fetchKelasList();
       setKelasOptions(data);
@@ -252,7 +233,7 @@ const WaliSiswaList = () => {
   // Terbitkan ulang tautan aktivasi wali (POST tanpa badan, gcTime: 0)
   const terbitkanTautanMutation = useMutation({
     ...OPSI_MUTASI_TAUTAN_WALI,
-    mutationKey: ["terbitkanTautanAktivasiWali"],
+    mutationKey: KUNCI_MUTASI_TAUTAN_WALI,
     mutationFn: async ({ id }) => {
       const permintaan = buatPermintaanTautanAktivasiWali(id);
       if (!permintaan) throw buatGalatTanpaKirim("Data wali murid tidak valid.");
@@ -317,12 +298,50 @@ const WaliSiswaList = () => {
     },
   });
 
+  const resetMutasiTautanRef = useRef(null);
+  resetMutasiTautanRef.current = terbitkanTautanMutation.reset;
+
+  const bersihkanMemoriMutasiTautan = useCallback(() => {
+    resetMutasiTautanRef.current?.();
+    const cacheMutasi = queryClient?.getMutationCache?.();
+    if (!cacheMutasi) return;
+    for (const mutasi of cacheMutasi.findAll({ mutationKey: KUNCI_MUTASI_TAUTAN_WALI })) {
+      if (mutasi.state?.status !== "pending") {
+        cacheMutasi.remove(mutasi);
+      }
+    }
+  }, [queryClient]);
+
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+      permintaanAktifRef.current = { id: 0, targetId: null, terbuka: false };
+      kunciKirimTautanRef.current = false;
+      bersihkanMemoriMutasiTautan();
+    };
+  }, [bersihkanMemoriMutasiTautan]);
+
+  useEffect(() => {
+    const kunciSesiSaatIni = `${sesiKunci}|${penandaAkun}`;
+    if (sesiSebelumnyaRef.current === kunciSesiSaatIni) return;
+    sesiSebelumnyaRef.current = kunciSesiSaatIni;
+    nomorPermintaanRef.current += 1;
+    permintaanAktifRef.current = { id: 0, targetId: null, terbuka: false };
+    kunciKirimTautanRef.current = false;
+    bersihkanMemoriMutasiTautan();
+    setSasaranTautan(null);
+    setHasilTautan(null);
+    setGalatTautan(null);
+  }, [sesiKunci, penandaAkun, bersihkanMemoriMutasiTautan]);
+
   const handleBukaDialogTautan = (row) => {
     const sasaran = sasaranTerbitkanTautanWali(row);
     if (!sasaran) return;
     nomorPermintaanRef.current += 1;
     permintaanAktifRef.current = { id: nomorPermintaanRef.current, targetId: sasaran.id, terbuka: true };
     kunciKirimTautanRef.current = false;
+    bersihkanMemoriMutasiTautan();
     setSasaranTautan(sasaran);
     setHasilTautan(null);
     setGalatTautan(null);
@@ -333,6 +352,7 @@ const WaliSiswaList = () => {
     nomorPermintaanRef.current += 1;
     permintaanAktifRef.current = { id: nomorPermintaanRef.current, targetId: null, terbuka: false };
     kunciKirimTautanRef.current = false;
+    bersihkanMemoriMutasiTautan();
     setSasaranTautan(null);
     setHasilTautan(null);
     setGalatTautan(null);

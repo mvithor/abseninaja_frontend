@@ -1,5 +1,6 @@
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { MutationObserver } from '@tanstack/query-core';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 
 const UUID_1 = '11111111-2222-4333-8444-555555555555';
@@ -58,6 +59,7 @@ beforeEach(() => {
       opsiMutasiDaftar.push(opsi);
       return {
         mutate: (v) => panggilanMutasi.push({ key: opsi.mutationKey, variabel: v }),
+        reset: () => {},
         isPending: false,
       };
     },
@@ -271,5 +273,235 @@ test('E1 PanelTautanAktivasiWali menampilkan email, jumlah anak, peringatan raha
   const input = cariSemua(pohon, (el) => el.props?.value === 'https://web.example.test/auth/aktivasi/tok-rahasia')[0];
   assert.ok(input);
   assert.equal(input.props.readOnly, true);
+});
+
+const tungguTick = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const cacheMutasiMemuat = (queryClient, potongan) => {
+  const semua = queryClient.getMutationCache().getAll();
+  return semua.some((mutasi) => JSON.stringify(mutasi.state).includes(potongan));
+};
+
+const pasangUseMutationNyata = (queryClient) => {
+  const petaObserver = new Map();
+  globalThis.__uji.useMutation = (opsi) => {
+    opsiMutasiDaftar.push(opsi);
+    const kunci = Array.isArray(opsi.mutationKey) ? opsi.mutationKey.join(':') : `anon:${opsi.mutationFn?.name || 'mutasi'}`;
+    let observer = petaObserver.get(kunci);
+    if (!observer) {
+      observer = new MutationObserver(queryClient, opsi);
+      observer.subscribe(() => {});
+      petaObserver.set(kunci, observer);
+    } else {
+      observer.setOptions(opsi);
+    }
+    const hasil = observer.getCurrentResult();
+    return {
+      ...hasil,
+      mutate: (v, o) => {
+        panggilanMutasi.push({ key: opsi.mutationKey, variabel: v });
+        return observer.mutate(v, o).catch(() => {});
+      },
+      reset: () => observer.reset(),
+    };
+  };
+  return () => petaObserver.get('terbitkanTautanAktivasiWali');
+};
+
+test('H1/M4 WaliSiswaList: tautan aktivasi dan galat hilang dari state, observer mutasi, dan MutationCache saat dialog ditutup, sesi berganti, atau dibuka untuk wali lain tanpa membocorkan jawaban terlambat', async () => {
+  const { queryClient } = globalThis.__uji;
+  globalThis.__uji.state = { user: { userId: 101, isLoggedIn: true } };
+  const ambilObserver = pasangUseMutationNyata(queryClient);
+
+  const r = renderDangkal(m.daftar.default, {});
+  const cariDialog = () => cariNama(r.render(), 'DialogTerbitkanTautanWali');
+  const cariTabel = () => cariNama(r.render(), 'WaliSiswaTable');
+
+  const barisAni = { id: UUID_1, nama_wali: 'Ibu Ani', nama_siswa: 'Budi', punya_akun: true, status_akun: '❌' };
+  const barisCandra = { id: UUID_2, nama_wali: 'Pak Candra', nama_siswa: 'Dina', punya_akun: true, status_akun: '❌' };
+
+  // 1) Terbitkan untuk Ibu Ani -> tutup dialog -> hilang dari state, observer mutasi, dan MutationCache (menggagalkan M4)
+  const linkAni = 'https://web.example.test/auth/aktivasi/tok-ani-tutup';
+  globalThis.__uji.post = async () => ({
+    data: {
+      msg: 'Tautan aktivasi wali berhasil dibuat.',
+      data: { user_id: 11, email: 'ani@example.test', link_aktivasi: linkAni, total_anak: 1 },
+    },
+  });
+  cariTabel().props.handleTerbitkanTautan(barisAni);
+  cariDialog().props.onKonfirmasi();
+  await tungguTick();
+
+  assert.equal(cariDialog().props.hasil?.linkAktivasi, linkAni);
+  assert.equal(ambilObserver().getCurrentResult().data?.data?.link_aktivasi, linkAni);
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-tutup'), true);
+
+  cariDialog().props.onTutup();
+  assert.equal(cariDialog().props.open, false);
+  assert.equal(cariDialog().props.hasil, null);
+  assert.equal(ambilObserver().getCurrentResult().data, undefined);
+  assert.equal(ambilObserver().getCurrentResult().status, 'idle');
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-tutup'), false);
+  await tungguTick();
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-tutup'), false);
+
+  // 2) Galat 409 -> tutup dialog -> galat ikut dibersihkan (menggagalkan M4 untuk galat)
+  globalThis.__uji.post = async () => {
+    const err = new Error('conflict');
+    err.response = { status: 409, data: { msg: 'Akun wali sudah diaktivasi.', code: 'WALI_SUDAH_AKTIVASI' } };
+    throw err;
+  };
+  cariTabel().props.handleTerbitkanTautan(barisAni);
+  cariDialog().props.onKonfirmasi();
+  await tungguTick();
+  assert.equal(cariDialog().props.galat?.kode, 'WALI_SUDAH_AKTIVASI');
+
+  cariDialog().props.onTutup();
+  await tungguTick();
+  assert.equal(cariDialog().props.open, false);
+  assert.equal(cariDialog().props.galat, null);
+  assert.equal(ambilObserver().getCurrentResult().error, null);
+
+  // 3) Terbitkan untuk Ibu Ani -> ganti sesi (`bersihkan()`) -> hilang dari state, observer, dan MutationCache
+  const linkSesi = 'https://web.example.test/auth/aktivasi/tok-ani-sesi';
+  globalThis.__uji.post = async () => ({
+    data: {
+      msg: 'Tautan aktivasi wali berhasil dibuat.',
+      data: { user_id: 11, email: 'ani@example.test', link_aktivasi: linkSesi, total_anak: 1 },
+    },
+  });
+  cariTabel().props.handleTerbitkanTautan(barisAni);
+  cariDialog().props.onKonfirmasi();
+  await tungguTick();
+  assert.equal(cariDialog().props.hasil?.linkAktivasi, linkSesi);
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-sesi'), true);
+
+  m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+  await tungguTick();
+  assert.equal(cariDialog().props.open, false);
+  assert.equal(cariDialog().props.hasil, null);
+  assert.equal(ambilObserver().getCurrentResult().data, undefined);
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-sesi'), false);
+
+  // 4) Terbitkan untuk Ibu Ani -> ganti akun Redux (`userId`) -> hilang dari state, observer, dan MutationCache
+  const linkAkun = 'https://web.example.test/auth/aktivasi/tok-ani-akun';
+  globalThis.__uji.post = async () => ({
+    data: {
+      msg: 'Tautan aktivasi wali berhasil dibuat.',
+      data: { user_id: 11, email: 'ani@example.test', link_aktivasi: linkAkun, total_anak: 1 },
+    },
+  });
+  cariTabel().props.handleTerbitkanTautan(barisAni);
+  cariDialog().props.onKonfirmasi();
+  await tungguTick();
+  assert.equal(cariDialog().props.hasil?.linkAktivasi, linkAkun);
+
+  globalThis.__uji.state = { user: { userId: 202, isLoggedIn: true } };
+  await tungguTick();
+  assert.equal(cariDialog().props.open, false);
+  assert.equal(cariDialog().props.hasil, null);
+  assert.equal(ambilObserver().getCurrentResult().data, undefined);
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-akun'), false);
+
+  // 5) Terbitkan untuk Ibu Ani -> buka dialog untuk wali lain (Pak Candra) -> hasil Ibu Ani hilang dari state, observer, dan cache
+  const linkGantiWali = 'https://web.example.test/auth/aktivasi/tok-ani-ganti-wali';
+  globalThis.__uji.post = async () => ({
+    data: {
+      msg: 'Tautan aktivasi wali berhasil dibuat.',
+      data: { user_id: 11, email: 'ani@example.test', link_aktivasi: linkGantiWali, total_anak: 1 },
+    },
+  });
+  cariTabel().props.handleTerbitkanTautan(barisAni);
+  cariDialog().props.onKonfirmasi();
+  await tungguTick();
+  assert.equal(cariDialog().props.hasil?.linkAktivasi, linkGantiWali);
+
+  cariTabel().props.handleTerbitkanTautan(barisCandra);
+  await tungguTick();
+  assert.equal(cariDialog().props.open, true);
+  assert.equal(cariDialog().props.sasaran?.id, UUID_2);
+  assert.equal(cariDialog().props.hasil, null);
+  assert.equal(ambilObserver().getCurrentResult().data, undefined);
+  assert.equal(cacheMutasiMemuat(queryClient, 'tok-ani-ganti-wali'), false);
+
+  // 6) Jawaban terlambat sesudah ganti sesi saat permintaan masih berjalan: tidak tampil dan tidak tertinggal di cache
+  let selesaikanLambat;
+  globalThis.__uji.post = () => new Promise((resolve) => { selesaikanLambat = resolve; });
+  try {
+    cariDialog().props.onKonfirmasi();
+    await tungguTick(5);
+    assert.equal(ambilObserver().getCurrentResult().isPending, true);
+    assert.equal(typeof selesaikanLambat, 'function');
+
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    cariTabel().props.handleTerbitkanTautan(barisAni);
+    selesaikanLambat({
+      data: {
+        msg: 'Tautan aktivasi wali berhasil dibuat.',
+        data: { user_id: 22, email: 'candra@example.test', link_aktivasi: 'https://web.example.test/auth/aktivasi/tok-terlambat', total_anak: 1 },
+      },
+    });
+    selesaikanLambat = null;
+    await tungguTick(30);
+    assert.equal(cariDialog().props.sasaran?.id, UUID_1);
+    assert.equal(cariDialog().props.hasil, null);
+    assert.equal(ambilObserver().getCurrentResult().data, undefined);
+    assert.equal(cacheMutasiMemuat(queryClient, 'tok-terlambat'), false);
+  } finally {
+    selesaikanLambat?.({ data: {} });
+    queryClient.clear();
+  }
+});
+
+test('M7 dialog: menonaktifkan dan menolak kirim saat terkunci hasil belum pasti, serta mencegah tutup saat memuat ulang', () => {
+  let jumlahKirim = 0;
+  let jumlahTutup = 0;
+  const entriTerkunci = {
+    pesan: m.helper.PESAN_TAUTAN_TIDAK_PASTI,
+    sedangMuatUlang: false,
+    galatMuatUlang: '',
+  };
+  const r = renderDangkal(m.dialog.default, {
+    open: true,
+    sasaran: { id: UUID_1, namaWali: 'Ibu Ani', namaMurid: 'Budi' },
+    memproses: false,
+    hasil: null,
+    galat: null,
+    entriKunci: entriTerkunci,
+    catatan: null,
+    onMuatUlang: () => {},
+    onTutupCatatan: () => {},
+    onTutup: () => { jumlahTutup += 1; },
+    onKonfirmasi: () => { jumlahKirim += 1; },
+  });
+
+  const pohonTerkunci = r.render();
+  const panelKunci = cariNama(pohonTerkunci, 'PanelHasilTidakPasti');
+  assert.ok(panelKunci);
+  assert.equal(panelKunci.props.entri, entriTerkunci);
+
+  const tombolKirim = cariSemua(pohonTerkunci, (el, n) => n === 'Button' && teksPohon(el).includes('Terbitkan'))[0];
+  assert.equal(tombolKirim.props.disabled, true);
+  tombolKirim.props.onClick();
+  assert.equal(jumlahKirim, 0);
+
+  // Saat sedang memuat ulang daftar, tombol Batal nonaktif dan onClose ditolak
+  const pohonMuat = r.render({
+    open: true,
+    sasaran: { id: UUID_1, namaWali: 'Ibu Ani', namaMurid: 'Budi' },
+    memproses: false,
+    hasil: null,
+    galat: null,
+    entriKunci: { ...entriTerkunci, sedangMuatUlang: true },
+    catatan: null,
+    onMuatUlang: () => {},
+    onTutupCatatan: () => {},
+    onTutup: () => { jumlahTutup += 1; },
+    onKonfirmasi: () => { jumlahKirim += 1; },
+  });
+  const tombolBatal = cariSemua(pohonMuat, (el, n) => n === 'Button' && teksPohon(el).includes('Batal'))[0];
+  assert.equal(tombolBatal.props.disabled, true);
+  cariNama(pohonMuat, 'Dialog').props.onClose();
+  assert.equal(jumlahTutup, 0);
 });
 
