@@ -38,7 +38,7 @@ describe('keluar akun sesudah gabung gelombang 2', () => {
       mutationFn: () => new Promise((resolve) => { selesaikan = resolve; }),
     });
     const berjalan = pengamat.mutate({ targetId: TARGET, badan: { sumber_id: SUMBER } });
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const kunci = m.kunci.penyimpanKunciHasilTidakPasti;
     kunci.pasang('murid:tambah', { pesan: 'belum pasti' });
     assert.equal(qc.isMutating({ mutationKey: kunciMutasiSalin(TARGET) }), 1);
