@@ -110,11 +110,11 @@ test('E1 bacaGalatTautanAktivasiWali menangani semua status/kode (code & kode), 
   assert.equal(lama.pesan, PESAN_TAUTAN_BELUM_TERSEDIA);
   assert.match(lama.pesan, /belum tersedia/i);
 
-  // 404 wali tidak ditemukan
+  // 404 wali tidak ditemukan (istilah "siswa" dari server diselaraskan ke "murid")
   const tidakAda = bacaGalatTautanAktivasiWali({ response: { status: 404, data: { msg: 'Wali siswa tidak ditemukan.' } } });
   assert.equal(tidakAda.layananBelumTersedia, false);
   assert.equal(tidakAda.muatUlangDaftar, true);
-  assert.equal(tidakAda.pesan, 'Wali siswa tidak ditemukan.');
+  assert.equal(tidakAda.pesan, 'Wali murid tidak ditemukan.');
 
   // 403 AKUN_NONAKTIF (punya code dan kode; pesan server login tidak menyuruh admin hubungi admin)
   const nonaktif = bacaGalatTautanAktivasiWali({
@@ -203,4 +203,46 @@ test('E1 jawabanTautanMasihBerlaku menolak jawaban terlambat dari sesi lama, bar
   assert.equal(jawabanTautanMasihBerlaku({ ...dasar, idPermintaanAktif: 4 }), false);
   assert.equal(jawabanTautanMasihBerlaku({ ...dasar, terbuka: false }), false);
   assert.equal(jawabanTautanMasihBerlaku({ ...dasar, terpasang: false }), false);
+});
+
+test('L1 pesan galat dialog tautan memakai istilah "murid" dan tanpa kata "Anda" (termasuk 403 peran) tanpa menelan makna', () => {
+  // 403 verifyRole dari server
+  const peran403 = bacaGalatTautanAktivasiWali({
+    response: { status: 403, data: { msg: 'Forbidden: Anda tidak memiliki akses yang diperlukan' } },
+  });
+  assert.equal(peran403.hasilTidakPasti, false);
+  assert.doesNotMatch(peran403.pesan, /\banda\b/i);
+  assert.doesNotMatch(peran403.pesan, /\bforbidden\b/i);
+  assert.match(peran403.pesan, /akses ditolak/i);
+  assert.match(peran403.pesan, /tidak memiliki akses yang diperlukan/i);
+
+  // 404 wali siswa tidak ditemukan
+  const tidakAda = bacaGalatTautanAktivasiWali({
+    response: { status: 404, data: { msg: 'Wali siswa tidak ditemukan.' } },
+  });
+  assert.equal(tidakAda.pesan, 'Wali murid tidak ditemukan.');
+  assert.doesNotMatch(tidakAda.pesan, /\bsiswa\b/i);
+
+  // Variasi pesan server yang mengandung "Akun Anda", "Peran Anda", dan "Siswa"
+  const variasiAkun = bacaGalatTautanAktivasiWali({
+    response: { status: 403, data: { msg: 'Akun Anda tidak berwenang melihat data siswa ini.' } },
+  });
+  assert.equal(variasiAkun.pesan, 'Akun ini tidak berwenang melihat data murid ini.');
+  assert.doesNotMatch(variasiAkun.pesan, /\bakun akun\b/i);
+
+  const variasiSiswaAwal = bacaGalatTautanAktivasiWali({
+    response: { status: 400, data: { msg: 'Siswa sudah tidak aktif.' } },
+  });
+  assert.equal(variasiSiswaAwal.pesan, 'Murid sudah tidak aktif.');
+
+  const variasiPeran = bacaGalatTautanAktivasiWali({
+    response: { status: 403, data: { msg: 'Peran Anda tidak diizinkan.' } },
+  });
+  assert.equal(variasiPeran.pesan, 'Peran akun ini tidak diizinkan.');
+
+  const variasi429 = bacaGalatTautanAktivasiWali({
+    response: { status: 429, data: { msg: 'Permintaan Anda terlalu cepat.' } },
+  });
+  assert.doesNotMatch(variasi429.pesan, /\banda\b/i);
+  assert.match(variasi429.pesan, /terlalu cepat/i);
 });

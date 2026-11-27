@@ -73,6 +73,33 @@ const PESAN_BAWAAN_KODE = Object.freeze({
 
 const teksTerisi = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
 
+const gantiIstilahSiswa = (cocok) => {
+  if (cocok === cocok.toUpperCase()) return 'MURID';
+  if (cocok[0] === cocok[0].toUpperCase()) return 'Murid';
+  return 'murid';
+};
+
+/**
+ * Menyelaraskan pesan galat server agar memakai istilah layar ("murid", bukan "siswa"),
+ * tanpa awalan "Forbidden:", dan tanpa kata ganti "Anda", sambil mempertahankan maknanya.
+ */
+export function selaraskanPesanGalatTautanWali(teks) {
+  const bersih = teksTerisi(teks);
+  if (!bersih) return null;
+
+  return bersih
+    .replace(/^forbidden\s*:\s*/i, 'Akses ditolak. ')
+    .replace(/\bsiswa\b/gi, gantiIstilahSiswa)
+    .replace(/\b(akun)\s+anda\b/gi, (_, kata) => `${kata} ini`)
+    .replace(/\banda\b/gi, (_cocok, indeks, sumber) => {
+      const sebelum = sumber.slice(0, indeks).trimEnd();
+      const awalKalimat = sebelum === '' || /[.!?]$/.test(sebelum);
+      return awalKalimat ? 'Akun ini' : 'akun ini';
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 const adalahObjekBiasa = (nilai) => (
   nilai !== null
   && typeof nilai === 'object'
@@ -226,7 +253,9 @@ export function bacaGalatTautanAktivasiWali(galat, { sekarangMs = Date.now() } =
   }
 
   const kode = teksTerisi(data?.kode) ?? teksTerisi(data?.code);
-  const pesanServer = teksServerAman(data?.msg) ?? teksServerAman(data?.message);
+  const pesanServer = selaraskanPesanGalatTautanWali(
+    teksServerAman(data?.msg) ?? teksServerAman(data?.message),
+  );
 
   if (status === 429 || kode === KODE_GALAT_TAUTAN_WALI.TERLALU_BANYAK_PERMINTAAN) {
     const retryAfterDetik = bacaRetryAfterDetik(galat?.response?.headers, sekarangMs);
@@ -271,7 +300,10 @@ export function bacaGalatTautanAktivasiWali(galat, { sekarangMs = Date.now() } =
   return {
     status,
     kode,
-    pesan: pesanServer ?? pesanKode ?? (galat?.tanpaKirim ? teksTerisi(galat.message) : null) ?? pesanDefault,
+    pesan: pesanServer
+      ?? pesanKode
+      ?? selaraskanPesanGalatTautanWali(galat?.tanpaKirim ? teksTerisi(galat.message) : null)
+      ?? pesanDefault,
     hasilTidakPasti: false,
     layananBelumTersedia: false,
     retryAfterDetik: null,
