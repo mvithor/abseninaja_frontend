@@ -153,7 +153,8 @@ export const IsiIdentitas = ({ userId, awal }) => {
       setPesanLogo({ galat: '', sukses: hasil.pesan });
     },
     onError: (err, isi, konteks) => {
-      if (!sesiSama(konteks)) return;
+      // Unggahan dibatalkan pembantu karena sesi sedang berakhir: tidak ada yang perlu dikunci atau dilaporkan.
+      if (!sesiSama(konteks) || err?.infoUnggah?.dibatalkan) return;
       const info = bacaGalatLogo(err);
       kunci.catatHasil({
         hasilTidakPasti: info.hasilTidakPasti,

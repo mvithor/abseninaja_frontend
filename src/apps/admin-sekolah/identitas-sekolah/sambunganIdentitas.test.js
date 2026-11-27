@@ -219,6 +219,17 @@ describe('logo', () => {
     assert.equal(form().adaPerubahan, true);
   });
 
+  it('unggahan yang dibatalkan karena sedang keluar akun tidak mengunci dan tidak menampilkan pesan', () => {
+    logo().onPilih(png);
+    logo().onUnggah(peristiwa);
+    const batal = Object.assign(new Error('Unggahan dibatalkan.'), { name: 'AbortError', infoUnggah: { dibatalkan: true } });
+    mutasi.unggah.onError(batal, { versi: 4 }, sesi());
+    mutasi.unggah.onSettled();
+    assert.equal(panelKunci().entri, null);
+    assert.equal(logo().galat, '');
+    assert.equal(logo().pesanSukses, '');
+  });
+
   it('hapus yang tidak pasti menutup dialog, mengunci, dan mencatat versi untuk diperiksa', () => {
     qc.setQueryData(KUNCI, identitas({ logo: { url: 'https://logo' } }));
     logo().onMintaHapus();
