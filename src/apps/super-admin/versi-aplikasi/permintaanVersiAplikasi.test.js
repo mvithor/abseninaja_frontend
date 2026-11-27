@@ -8,7 +8,7 @@ import {
   kirimVersiPlatform,
 } from './permintaanVersiAplikasi.js';
 import { PESAN_VERSI_BERUBAH, buatServerTiruanVersi } from './serverTiruanVersi.js';
-import { PESAN_LAYANAN_BELUM_TERSEDIA, klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
+import { PESAN_LAYANAN_BELUM_TERSEDIA } from '../../../utils/hasilTidakPasti.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
 
