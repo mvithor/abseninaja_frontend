@@ -123,7 +123,8 @@ const PanelLogoSekolah = ({
           color="error"
           variant="contained"
           onClick={onHapus}
-          disabled={menghapus}
+          // Dialog yang sedang menutup masih dapat diklik selama animasinya.
+          disabled={menghapus || !dialogHapus || terkunci}
           startIcon={menghapus ? <CircularProgress size={14} color="inherit" /> : null}
         >
           Ya, Hapus Logo

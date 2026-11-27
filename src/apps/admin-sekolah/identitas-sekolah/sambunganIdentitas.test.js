@@ -3,7 +3,7 @@
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 
 const identitas = (ubah = {}) => ({
   nama: 'SMA Contoh',
@@ -273,6 +273,28 @@ describe('logo', () => {
     assert.equal(logo().dialogHapus, false);
     assert.equal(logo().terkunci, true);
     assert.deepEqual({ ...panelKunci().entri.konteks }, { aksi: 'logo', versi: 4 });
+  });
+});
+
+describe('PanelLogoSekolah', () => {
+  const kosong = () => {};
+  const tombolKonfirmasi = (props) => {
+    let pohon;
+    renderDangkal(() => {
+      pohon = m.panelLogo.default({
+        logoUrl: 'https://logo', onPilih: kosong, onBatalPilih: kosong, onUnggah: kosong, onMintaHapus: kosong,
+        onBatalHapus: kosong, onHapus: kosong, onTutupGalat: kosong, onTutupSukses: kosong, ...props,
+      });
+      return null;
+    });
+    return cariSemua(pohon, (e, nama) => nama === 'Button' && teksPohon(e) === 'Ya, Hapus Logo')[0].props;
+  };
+
+  it('tombol konfirmasi hapus hanya aktif selagi dialog terbuka dan tidak ada proses atau kunci', () => {
+    assert.equal(tombolKonfirmasi({ dialogHapus: true }).disabled, false);
+    for (const props of [{ dialogHapus: false }, { dialogHapus: true, menghapus: true }, { dialogHapus: true, terkunci: true }]) {
+      assert.equal(tombolKonfirmasi(props).disabled, true, JSON.stringify(props));
+    }
   });
 });
 
