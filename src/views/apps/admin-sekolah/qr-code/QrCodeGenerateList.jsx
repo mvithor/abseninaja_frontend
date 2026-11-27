@@ -18,12 +18,10 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import QrCodeGenerate from 'src/apps/admin-sekolah/qr-code/QrCodeGenerate';
 import {
-  BATAS_WAKTU_UNDUH_PNG_MS,
   BATAS_WAKTU_UNDUH_ZIP_MS,
   bacaGalatKartuPelajar,
-  namaBerkasPngMurid,
+  buatPermintaanUnduhKartuMurid,
   namaBerkasZipKelas,
-  tentukanSasaranUnduhPratinjau,
 } from 'src/apps/admin-sekolah/qr-code/kartuPelajar';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
@@ -35,8 +33,9 @@ const QrCodeGenerateList = () => {
   const [selectedSiswa, setSelectedSiswa] = useState('');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(5);
-  const [previewData, setPreviewData] = useState(null);
-  const [previewTarget, setPreviewTarget] = useState(null);
+  // Satu objek pratinjau: murid sasaran, data kartu, dan galat unduh satuan (C-M3: tampil di dalam dialog).
+  const [pratinjau, setPratinjau] = useState(null);
+  const [dialogPratinjauTerbuka, setDialogPratinjauTerbuka] = useState(false);
   const [sedangUnduhKelas, setSedangUnduhKelas] = useState(false);
   const [sedangUnduhSiswa, setSedangUnduhSiswa] = useState(false);
   const [error, setError] = useState('');
@@ -94,8 +93,8 @@ const QrCodeGenerateList = () => {
     },
     onSuccess: (data, variables) => {
       setError('');
-      setPreviewTarget({ id: variables.siswaId, nama: variables.nama });
-      setPreviewData(data);
+      setPratinjau({ target: { id: variables.siswaId, nama: variables.nama }, data, galatUnduh: '' });
+      setDialogPratinjauTerbuka(true);
     },
     onError: async (err) => {
       const info = await bacaGalatKartuPelajar(err, 'preview');
@@ -112,10 +111,10 @@ const QrCodeGenerateList = () => {
     });
   };
 
+  // Isi pratinjau dipertahankan sampai dialog selesai memudar; dibuang saat transisi keluar selesai.
   const closePreview = () => {
     if (sedangUnduhSiswa) return;
-    setPreviewData(null);
-    setPreviewTarget(null);
+    setDialogPratinjauTerbuka(false);
   };
 
   // Handle download kartu pelajar seluruh kelas (ZIP)
@@ -150,32 +149,22 @@ const QrCodeGenerateList = () => {
   // Handle download kartu pelajar satuan (PNG) dari dialog pratinjau
   const handleDownloadSiswa = async () => {
     if (sedangUnduhSiswa) return;
-    const sasaran = tentukanSasaranUnduhPratinjau({
-      previewTarget,
-      selectedSiswa,
-      daftarSiswa: siswa,
-    });
-    if (!sasaran) {
-      setError('Pilih murid terlebih dahulu.');
+    const permintaan = buatPermintaanUnduhKartuMurid(pratinjau);
+    if (!permintaan) {
+      setPratinjau((prev) => (prev ? { ...prev, galatUnduh: 'Murid untuk kartu ini tidak diketahui. Tutup lalu buka ulang pratinjau.' } : prev));
       return;
     }
 
-    setError('');
+    setPratinjau((prev) => (prev ? { ...prev, galatUnduh: '' } : prev));
     setSedangUnduhSiswa(true);
     try {
-      const response = await axiosInstance.get(
-        `/api/v1/admin-sekolah/kartu-pelajar/download/siswa/${sasaran.id}`,
-        {
-          responseType: 'blob',
-          timeout: BATAS_WAKTU_UNDUH_PNG_MS,
-        }
-      );
-
-      const namaBerkas = namaBerkasPngMurid(sasaran.nama);
-      picuUnduhBlob(new Blob([response.data], { type: 'image/png' }), namaBerkas);
+      const response = await axiosInstance.get(permintaan.url, permintaan.opsi);
+      picuUnduhBlob(new Blob([response.data], { type: 'image/png' }), permintaan.namaBerkas);
     } catch (err) {
       const info = await bacaGalatKartuPelajar(err, 'siswa');
-      if (!info.dibatalkan) setError(info.pesan);
+      if (!info.dibatalkan) {
+        setPratinjau((prev) => (prev ? { ...prev, galatUnduh: info.pesan } : prev));
+      }
     } finally {
       setSedangUnduhSiswa(false);
     }
@@ -297,12 +286,30 @@ const QrCodeGenerateList = () => {
           isError={isErrorKelas || isErrorSiswa}
           errorMessage={errorKelas?.response?.data?.msg || errorSiswa?.response?.data?.msg || ''}
         />
-        <Dialog open={!!previewData} onClose={closePreview} maxWidth="sm" fullWidth>
+        <Dialog
+          open={dialogPratinjauTerbuka && Boolean(pratinjau)}
+          onClose={closePreview}
+          maxWidth="sm"
+          fullWidth
+          aria-label={pratinjau?.target?.nama ? `Pratinjau kartu pelajar ${pratinjau.target.nama}` : 'Pratinjau kartu pelajar'}
+          slotProps={{ transition: { onExited: () => setPratinjau(null) } }}
+        >
           <DialogContent>
-            {previewData?.card_url ? (
+            {pratinjau?.galatUnduh ? (
+              <AlertOtomatis
+                severity="error"
+                durasi={0}
+                tombolTutup
+                onTutup={() => setPratinjau((prev) => (prev ? { ...prev, galatUnduh: '' } : prev))}
+                sx={{ mb: 2 }}
+              >
+                {pratinjau.galatUnduh}
+              </AlertOtomatis>
+            ) : null}
+            {pratinjau?.data?.card_url ? (
               <img
-                src={previewData.card_url}
-                alt="Preview QR Code"
+                src={pratinjau.data.card_url}
+                alt={pratinjau?.target?.nama ? `Kartu pelajar ${pratinjau.target.nama}` : 'Pratinjau kartu pelajar'}
                 style={{ width: '100%', borderRadius: '8px' }}
               />
             ) : (

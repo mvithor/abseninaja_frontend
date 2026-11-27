@@ -54,6 +54,20 @@ export function tentukanSasaranUnduhPratinjau({ previewTarget, selectedSiswa, da
 }
 
 /**
+ * Permintaan unduh kartu satuan dari dialog pratinjau (M8). Sasaran SELALU murid yang sedang dipratinjau
+ * (`pratinjau.target`), bukan pilihan dropdown yang dapat berubah di belakang dialog.
+ */
+export function buatPermintaanUnduhKartuMurid(pratinjau) {
+  const sasaran = pratinjau?.target;
+  if (!sasaran || typeof sasaran.id !== 'string' || sasaran.id.trim() === '') return null;
+  return {
+    url: `/api/v1/admin-sekolah/kartu-pelajar/download/siswa/${encodeURIComponent(sasaran.id.trim())}`,
+    opsi: { responseType: 'blob', timeout: BATAS_WAKTU_UNDUH_PNG_MS },
+    namaBerkas: namaBerkasPngMurid(sasaran.nama),
+  };
+}
+
+/**
  * Membaca galat unduhan (termasuk Blob JSON) atau pratinjau kartu pelajar.
  * Memprioritaskan `msg` lalu `message` dari server; memberi pesan jelas untuk 409 murid tidak berjalan,
  * 404 kosong/tidak ditemukan, dan batas waktu / putus jaringan.
