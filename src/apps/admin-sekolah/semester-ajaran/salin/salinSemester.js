@@ -620,6 +620,13 @@ export function bolehLanjutKePratinjau(state, lintasTahun) {
 
 const sesiBaru = (state) => (Number.isInteger(state.sesiPratinjau) ? state.sesiPratinjau : 0) + 1;
 
+/** Sumber yang sah untuk pratinjau: id opsi yang cocok (bila daftar opsi diberikan), atau `''` bila tidak ada. */
+const sumberUntukPratinjau = (sumberId, opsiSumber) => {
+  if (!idTeks(sumberId)) return '';
+  if (!Array.isArray(opsiSumber)) return sumberId;
+  return opsiSumber.find((o) => idTeks(o?.id) === idTeks(sumberId))?.id ?? '';
+};
+
 export function reducerSalin(state, aksi) {
   switch (aksi?.type) {
     case 'PILIH_SUMBER':
@@ -653,16 +660,22 @@ export function reducerSalin(state, aksi) {
       // penolakan apa pun: pratinjau sebelum penolakan tidak boleh dipakai lagi
       return { ...state, langkah: 'pratinjau', galat: info, sesiPratinjau: sesiBaru(state) };
     }
-    case 'PERIKSA_ULANG':
+    case 'PERIKSA_ULANG': {
       // dari hasil belum pasti: kembali ke pratinjau dan wajib menunggu pratinjau sesi baru
       if (state.langkah !== 'tidakPasti') return state;
-      return { ...state, langkah: 'pratinjau', sesiPratinjau: sesiBaru(state) };
+      const sumberId = sumberUntukPratinjau(state.sumberId, aksi.opsiSumber);
+      // pratinjau tanpa sumber tidak pernah memuat apa pun: pengguna memilih sumbernya lagi, peringatan tetap tampil
+      if (!sumberId) return { ...state, langkah: 'sumber', sumberId: '', konfirmasiLintas: false, pilihan: null };
+      return { ...state, langkah: 'pratinjau', sumberId, galat: null, sesiPratinjau: sesiBaru(state) };
+    }
     case 'LAIN_SELESAI': {
       // penyalinan sebelumnya selesai: tampilkan hasilnya, atau kembali ke pemilihan sumber dengan pesan
       if (state.langkah !== 'berjalanLain') return state;
       const r = aksi.ringkasan;
       if (r?.jenis === 'BERHASIL') return { ...state, langkah: 'hasil', hasil: { data: r.data, status: r.status } };
-      if (r?.jenis === 'GAGAL' && r.info?.jenis === 'TIDAK_PASTI') return { ...state, langkah: 'tidakPasti', galat: r.info };
+      if (r?.jenis === 'GAGAL' && r.info?.jenis === 'TIDAK_PASTI') {
+        return { ...state, langkah: 'tidakPasti', sumberId: r.sumberId ?? '', galat: r.info };
+      }
       const galat = r?.jenis === 'GAGAL' && r.info
         ? r.info
         : { jenis: 'TANPA_HASIL', kode: null, status: null, pesan: PESAN_SALIN_LAIN_TANPA_HASIL };
@@ -678,7 +691,8 @@ export const bolehTutupDialog = (state) => state.langkah !== 'menyalin';
 
 /**
  * Ringkasan mutasi salin TERAKHIR untuk target (dari cache mutasi TanStack, `mutation.state`), dipakai saat dialog dibuka ulang
- * ketika penyalinan sebelumnya masih berjalan lalu selesai. `null` bila tidak ada yang selesai.
+ * ketika penyalinan sebelumnya masih berjalan lalu selesai. `null` bila tidak ada yang selesai. Pada galat, `sumberId` diambil
+ * dari badan yang dikirim, supaya hasil belum pasti dapat diperiksa lewat pratinjau dari sumber yang sama.
  */
 export function ringkasMutasiTerakhir(daftarMutasi) {
   const selesai = (Array.isArray(daftarMutasi) ? daftarMutasi : [])
@@ -690,7 +704,9 @@ export function ringkasMutasiTerakhir(daftarMutasi) {
     const d = objek(m.state.data) ? m.state.data : {};
     return { jenis: 'BERHASIL', status: d.status, data: d.data ?? null };
   }
-  return { jenis: 'GAGAL', info: klasifikasiGalatSalin(m.state.error) };
+  return {
+    jenis: 'GAGAL', info: klasifikasiGalatSalin(m.state.error), sumberId: idTeks(m.state.variables?.badan?.sumber_id),
+  };
 }
 
 /**

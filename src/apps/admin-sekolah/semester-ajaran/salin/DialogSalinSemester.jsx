@@ -180,7 +180,8 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
   };
 
   const handlePeriksaUlang = () => {
-    dispatch({ type: 'PERIKSA_ULANG' });
+    // sesudah menunggu penyalinan lama, sumbernya berasal dari cache mutasi: harus masih ada di daftar semester
+    dispatch({ type: 'PERIKSA_ULANG', opsiSumber });
   };
 
   const judulTarget = labelSemester(target);
@@ -204,7 +205,7 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
       </DialogTitle>
       <DialogContent dividers>
         {state.galat && state.langkah !== 'tidakPasti' && (
-          <Alert severity={state.galat.jenis === 'SEDANG_DIPROSES' ? 'warning' : 'error'} sx={{ mb: 2 }}>
+          <Alert severity={['SEDANG_DIPROSES', 'TIDAK_PASTI'].includes(state.galat.jenis) ? 'warning' : 'error'} sx={{ mb: 2 }}>
             {state.galat.pesan}
           </Alert>
         )}

@@ -745,3 +745,63 @@ describe('teks pengguna tanpa istilah server (LOW-4)', async () => {
     assert.equal(r.pesan, mod.PESAN_GALAT_BAWAAN);
   });
 });
+
+describe('berjalanLain berakhir belum pasti tetap dapat diperiksa ulang (HIGH-B1)', async () => {
+  const { keadaanAwalSalin, ringkasMutasiTerakhir, opsiSumberSalin: opsi } = await import('./salinSemester.js');
+  const OPSI = opsi([GENAP, GANJIL, LAMA], GENAP);
+  const gagal = (variables) => ringkasMutasiTerakhir([
+    { mutationId: 1, state: { status: 'error', submittedAt: 1, error: new Error('Network Error'), variables } },
+  ]);
+  const selesai = (ringkasan) => reducerSalin(keadaanAwalSalin(true), { type: 'LAIN_SELESAI', ringkasan });
+
+  it('sumber dibawa dari badan mutasi; Periksa Ulang membuka pratinjau sumber itu pada sesi baru', () => {
+    const r = gagal({ targetId: S_GENAP, badan: { sumber_id: S_GANJIL } });
+    assert.equal(r.sumberId, S_GANJIL);
+    const tidakPasti = selesai(r);
+    assert.equal(tidakPasti.langkah, 'tidakPasti');
+    assert.equal(tidakPasti.sumberId, S_GANJIL);
+    const s = reducerSalin(tidakPasti, { type: 'PERIKSA_ULANG', opsiSumber: OPSI });
+    assert.equal(s.langkah, 'pratinjau');
+    assert.equal(s.sumberId, S_GANJIL);
+    assert.equal(s.sesiPratinjau, tidakPasti.sesiPratinjau + 1);
+    assert.equal(s.galat, null);
+  });
+  it('id sumber dipulangkan ke bentuk opsi (huruf berbeda)', () => {
+    const besar = [{ id: S_GANJIL.toUpperCase() }];
+    const s = reducerSalin(selesai(gagal({ badan: { sumber_id: S_GANJIL } })), { type: 'PERIKSA_ULANG', opsiSumber: besar });
+    assert.equal(s.sumberId, S_GANJIL.toUpperCase());
+  });
+  it('sumber tidak diketahui atau sudah tidak ada: kembali ke pilih sumber, peringatan tetap tampil', () => {
+    for (const variables of [undefined, {}, { badan: {} }, { badan: { sumber_id: 'sudah-dihapus' } }]) {
+      const tidakPasti = selesai(gagal(variables));
+      const s = reducerSalin(tidakPasti, { type: 'PERIKSA_ULANG', opsiSumber: OPSI });
+      assert.equal(s.langkah, 'sumber', JSON.stringify(variables));
+      assert.equal(s.sumberId, '');
+      assert.equal(s.galat.pesan, PESAN_HASIL_TIDAK_PASTI);
+    }
+  });
+  it('tidak ada urutan aksi yang membuka pratinjau tanpa sumber', () => {
+    const aksi = [
+      { type: 'PILIH_SUMBER', sumberId: S_GANJIL }, { type: 'PILIH_SUMBER', sumberId: '' }, { type: 'KE_PRATINJAU' },
+      { type: 'KEMBALI' }, { type: 'MULAI_SALIN' }, { type: 'SALIN_GAGAL', info: { jenis: 'TIDAK_PASTI' } },
+      { type: 'SALIN_GAGAL', info: { jenis: 'GALAT' } }, { type: 'PERIKSA_ULANG', opsiSumber: OPSI }, { type: 'PERIKSA_ULANG' },
+      { type: 'LAIN_SELESAI', ringkasan: gagal(undefined) }, { type: 'LAIN_SELESAI', ringkasan: gagal({ badan: { sumber_id: S_GANJIL } }) },
+      { type: 'LAIN_SELESAI', ringkasan: null }, { type: 'UBAH_PILIHAN', pilihan: null },
+    ];
+    const terlihat = new Set();
+    let batas = [keadaanAwalSalin(true), KEADAAN_AWAL_SALIN];
+    for (let dalam = 0; dalam < 6; dalam += 1) {
+      const berikut = [];
+      for (const state of batas) {
+        for (const a of aksi) {
+          const s = reducerSalin(state, a);
+          if (s.langkah === 'pratinjau' || s.langkah === 'menyalin') assert.ok(s.sumberId, JSON.stringify(a));
+          const kunci = `${s.langkah}|${s.sumberId}|${s.konfirmasiLintas}`;
+          if (!terlihat.has(kunci)) { terlihat.add(kunci); berikut.push(s); }
+        }
+      }
+      batas = berikut;
+    }
+    assert.ok([...terlihat].some((k) => k.startsWith('pratinjau|')));
+  });
+});
