@@ -159,6 +159,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
       catatHasilMutasiPadaKunci({ kunci: KUNCI_TAMBAH_WALI, hasilTidakPasti: false, sesi: konteks?.sesiKunci });
       const hasil = bacaHasilTambahWali(data);
       setGalatSimpan(null);
+      setPernahTidakPasti(false);
       setError?.('');
       setSudahBerhasil(true);
       setHasilTambah(hasil);
@@ -257,6 +258,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
     setTautanTersalin(false);
     setGalatSalin('');
     setGalatSimpan(null);
+    setPernahTidakPasti(false);
     setSuccess?.('');
     setError?.('');
     setFormState({ ...KEADAAN_AWAL_WALI });
