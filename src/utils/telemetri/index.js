@@ -8,8 +8,8 @@ import { buatTelemetri, sambungkanAplikasi } from './telemetri.js';
 
 export const telemetri = buatTelemetri({
   konfigurasi: bacaKonfigurasi(import.meta.env),
-  // Syarat ini menjadi nilai tetap saat build: tanpa DSN, potongan SDK tidak dibuat sama sekali.
-  muatKlien: import.meta.env.VITE_SENTRY_DSN ? () => import('./klienSentry.js') : null,
+  // Ditetapkan `vite.config.js` saat build: tanpa DSN yang sah, potongan SDK tidak dibuat sama sekali.
+  muatKlien: import.meta.env.VITE_SENTRY_NYALA ? () => import('./klienSentry.js') : null,
   peramban: { alamat: () => window.location.pathname, daring: () => navigator.onLine },
 });
 
