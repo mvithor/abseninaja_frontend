@@ -18,8 +18,9 @@ const highlights = [
 
 const Login = () => {
   const theme = useTheme();
-  // Halaman ini selalu terang dan panelnya bertulisan putih; warna terang mode gelap digelapkan dulu.
-  const pekat = (warna) => (theme.palette.mode === 'dark' ? darken(warna, 0.5) : warna);
+  const gelap = theme.palette.mode === 'dark';
+  // Panel brand bertulisan putih; warna tema mode gelap yang terang digelapkan dulu.
+  const pekat = (warna) => (gelap ? darken(warna, 0.5) : warna);
   const primary = pekat(theme.palette.primary.main);
   const secondary = pekat(theme.palette.secondary.main);
   const user = useSelector((state) => state.user);
@@ -192,7 +193,7 @@ const Login = () => {
               justifyContent: 'center',
               alignItems: 'center',
               p: { xs: 3, sm: 6 },
-              backgroundColor: alpha('#ffffff', 0.7),
+              backgroundColor: gelap ? theme.palette.background.paper : alpha('#ffffff', 0.7),
               backdropFilter: 'blur(18px)',
             }}
           >

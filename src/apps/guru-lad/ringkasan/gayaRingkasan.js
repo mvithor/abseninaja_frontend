@@ -29,8 +29,9 @@ export function warnaRingkasan(theme) {
     primerMuda: p.primary.light,
     primerTua: p.primary.dark,
     diPrimer: p.primary.contrastText,
-    tautan: p.primary.main,
-    tautanHover: gelap ? p.primary.main : p.primary.dark,
+    // Pada mode gelap tautan duduk di kartu berwarna, jadi memakai warna teks; garis bawah menandai tautan.
+    tautan: gelap ? p.text.primary : p.primary.main,
+    tautanHover: gelap ? p.text.primary : p.primary.dark,
     // Segmen dan ikon rentang. Mencapai = biru (info), pengayaan = hijau (success), sesuai desain.
     seluruh: p.error.main,
     seluruhTua: gelap ? TUA.seluruh : p.error.dark,
