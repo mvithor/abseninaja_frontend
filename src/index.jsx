@@ -11,12 +11,18 @@ import { store, persistor } from './store/Store';
 import Spinner from './views/spinner/Spinner';
 import axiosInstance from './utils/axiosInstance';
 import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
+import Router from './routes/Router';
+import { mulaiTelemetri } from './utils/telemetri';
+import PelacakRute from './utils/telemetri/PelacakRute';
 
 // Akun dummy Waka Kurikulum & Guru selama backend Perangkat Ajar belum ada.
 // import.meta.env.DEV bernilai false saat build, jadi mock ikut terbuang dari bundel produksi.
 if (import.meta.env.DEV) {
   pasangMockDummy(axiosInstance, () => store.getState().user.accessToken);
 }
+
+// Pencatatan galat: tidak berbuat apa-apa bila VITE_SENTRY_DSN kosong.
+mulaiTelemetri({ store, klienHttp: axiosInstance, rute: Router });
 
 
 //Import React Query client and Devtols
@@ -31,6 +37,7 @@ root.render(
      <PersistGate loading={null} persistor={persistor}>
     <Suspense fallback={<Spinner />}>
       <BrowserRouter>
+          <PelacakRute />
           <QueryClientProvider client={queryClient}>
             <LocalizationProvider dateAdapter={AdapterDateFns}>
               <App />
