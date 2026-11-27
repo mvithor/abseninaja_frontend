@@ -15,7 +15,7 @@ describe('bacaKonfigurasi', () => {
   });
 
   it('DSN yang bukan DSN berarti mati, bukan galat', () => {
-    for (const dsn of ['bukan-url', 'http://sentry.tiruan.test/1', 'https://sentry.tiruan.test/1', 'https://publik@sentry.tiruan.test/', 'ftp://a@b/1']) {
+    for (const dsn of ['bukan-url', 'http://sentry.tiruan.test/1', 'http://publik@sentry.tiruan.test/1', 'https://sentry.tiruan.test/1', 'https://publik@sentry.tiruan.test/', 'ftp://a@b/1']) {
       assert.equal(bacaKonfigurasi({ VITE_SENTRY_DSN: dsn }), null, dsn);
     }
   });

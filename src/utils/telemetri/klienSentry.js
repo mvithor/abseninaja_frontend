@@ -23,23 +23,27 @@ const TANPA_DATA = Object.freeze({
   frameContextLines: 0,
 });
 
-// Lapis kedua sesudah penyaring: apa pun yang dibuat SDK, hanya butir "event" yang boleh keluar, dan kepala
-// amplop tidak membawa konteks tracing.
-const hanyaGalat = (buatTransport) => (opsi) => {
+// Lapis kedua sesudah penyaring: apa pun yang dibuat SDK, hanya butir "event" yang boleh keluar. Kepala amplop
+// dan kepala butir disusun ulang, sehingga konteks tracing, DSN, atau kunci lain tidak ikut.
+export const hanyaGalat = (buatTransport) => (opsi) => {
   const asli = buatTransport(opsi);
   return {
     send: (amplop) => {
       const [kepala, butir] = amplop;
-      const galat = butir.filter(([kepalaButir]) => kepalaButir.type === 'event');
+      const galat = butir
+        .filter(([kepalaButir]) => kepalaButir.type === 'event')
+        .map(([, isi]) => [{ type: 'event' }, isi]);
       if (galat.length === 0) return Promise.resolve({});
       const { event_id, sent_at, sdk } = kepala;
-      return asli.send([{ event_id, sent_at, sdk }, galat]);
+      return asli.send([{ event_id, sent_at, sdk: sdk && { name: sdk.name, version: sdk.version } }, galat]);
     },
     flush: (batas) => asli.flush(batas),
   };
 };
 
-export function pasangKlien({ konfigurasi, transport = makeFetchTransport }) {
+const PENYARING = Object.freeze({ saringEvent, saringBreadcrumb });
+
+export function pasangKlien({ konfigurasi, transport = makeFetchTransport, penyaring = PENYARING }) {
   init({
     dsn: konfigurasi.dsn,
     environment: konfigurasi.lingkungan,
@@ -55,18 +59,18 @@ export function pasangKlien({ konfigurasi, transport = makeFetchTransport }) {
     enhanceFetchErrorMessages: false,
     maxBreadcrumbs: 20,
     transport: hanyaGalat(transport),
-    // Penyaring yang melempar berarti event dibuang, tidak pernah terkirim mentah.
+    // Penyaring yang melempar berarti event atau jejak dibuang, tidak pernah terkirim mentah.
     beforeSend: (event, petunjuk) => {
       try {
         if (petunjuk) petunjuk.attachments = [];
-        return saringEvent(event, petunjuk?.data);
+        return penyaring.saringEvent(event, petunjuk?.data);
       } catch {
         return null;
       }
     },
     beforeBreadcrumb: (jejak) => {
       try {
-        return saringBreadcrumb(jejak);
+        return penyaring.saringBreadcrumb(jejak);
       } catch {
         return null;
       }
