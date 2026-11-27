@@ -123,6 +123,40 @@ describe('simpan identitas', () => {
     assert.equal(form().adaPerubahan, false);
   });
 
+  it('muat ulang yang sedang berjalan dibatalkan sehingga data lama tidak menimpa hasil simpan atau logo', async () => {
+    for (const [nama, hasil] of [
+      ['simpan', { data: { msg: 'ok', data: identitas({ alamat: 'Jalan Baru' }) } }],
+      ['unggah', { pesan: 'ok', identitas: identitas({ alamat: 'Jalan Baru' }) }],
+      ['hapus', { pesan: 'ok', identitas: identitas({ alamat: 'Jalan Baru' }) }],
+    ]) {
+      render();
+      let selesaikanLama;
+      const muatLama = qc.fetchQuery({
+        queryKey: KUNCI, queryFn: () => new Promise((resolve) => { selesaikanLama = resolve; }), staleTime: 0,
+      }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 0));
+      await mutasi[nama].onSuccess(hasil, {}, sesi());
+      selesaikanLama(identitas({ alamat: 'Jalan Usang' }));
+      await muatLama;
+      await new Promise((r) => setTimeout(r, 0));
+      assert.equal(qc.getQueryData(KUNCI).alamat, 'Jalan Baru', nama);
+    }
+  });
+
+  it('jawaban unggah dan hapus logo dari sesi lama tidak menulis cache atau kunci akun berikutnya', async () => {
+    logo();
+    const lama = sesi();
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    qc.clear();
+    for (const nama of ['unggah', 'hapus']) {
+      await mutasi[nama].onSuccess({ pesan: 'ok', identitas: identitas() }, {}, lama);
+      mutasi[nama].onError(putus(), { versi: 4 }, lama);
+    }
+    assert.equal(qc.getQueryData(KUNCI), undefined);
+    assert.equal(m.kunci.penyimpanKunciHasilTidakPasti.ambil('identitas-sekolah:7'), null);
+    assert.equal(logo().pesanSukses, '');
+  });
+
   it('jawaban sesi lama tidak menulis cache akun berikutnya', async () => {
     ubahDanSimpan('alamat', 'Jalan Baru');
     const lama = sesi();
