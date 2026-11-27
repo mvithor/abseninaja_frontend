@@ -77,6 +77,7 @@ const KartuVersiPlatform = ({ platform, userId, awal }) => {
     setGalat((lama) => ({ ...lama, bidang: {} }));
     setKonfirmasi(null);
     setUsang(null);
+    setDataBerubah(false);
   }
 
   // Pijakan (beserta penandanya) hanya berpindah sendiri bila tidak ada yang perlu ditinjau: tidak ada isian yang

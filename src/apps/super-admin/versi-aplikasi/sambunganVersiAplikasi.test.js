@@ -787,6 +787,16 @@ describe('data server berganti selagi ada isian yang belum disimpan', () => {
     assert.equal(k.form().isian.pesan, 'Masuk');
   });
 
+  it('pemberitahuan "formulir sudah mengikuti" tidak tertinggal saat perubahan berikutnya harus ditinjau', () => {
+    const k = pasangKartu('android', android());
+    qc.setQueryData(KUNCI, { android: android({ diubah_pada: '2026-11-28T06:00:01.000Z' }), ios: ios() });
+    assert.equal(k.form().dataBerubah, true);
+    k.isi({ pesan: 'Draf' });
+    qc.setQueryData(KUNCI, { android: android({ diubah_pada: '2026-11-28T06:00:02.000Z' }), ios: ios() });
+    assert.ok(k.tinjau());
+    assert.equal(k.form().dataBerubah, false);
+  });
+
   it('data berganti saat dialog terbuka: dialog tertutup dan penanda lama dipertahankan', () => {
     const k = pasangKartu('android', android());
     k.isi({ kode_build_minimum: '300' });

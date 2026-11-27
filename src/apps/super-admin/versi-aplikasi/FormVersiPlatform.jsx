@@ -149,7 +149,7 @@ const FormVersiPlatform = ({
         ) : null}
         {ditinjau ? (
           <Typography variant="caption" color="textSecondary">
-            Simpan ditahan sampai perubahan server pada peringatan di atas formulir dipilih.
+            Simpan ditahan. Pilih dulu salah satu tombol pada peringatan di atas formulir.
           </Typography>
         ) : null}
       </Box>
