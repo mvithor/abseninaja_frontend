@@ -162,3 +162,13 @@ test('analisisGalatImporBlanko: menjaga rincian galat LAD, hasilTidakPasti simpa
   };
   assert.match(analisisGalatImporBlanko(err422).pesan, /Baris 1, NIS: duplikat/);
 });
+
+test('analisisGalatImporBlanko: pratinjau yang dijawab 503 meneruskan pesan server tanpa klaim hasil belum pasti', () => {
+  const err = Object.assign(new Error('503'), {
+    response: { status: 503, data: { msg: 'Layanan autentikasi sedang bermasalah. Coba lagi.' }, headers: {} },
+  });
+  const pratinjau = analisisGalatImporBlanko(err, { adalahSimpan: false });
+  assert.equal(pratinjau.hasilTidakPasti, false);
+  assert.equal(pratinjau.pesan, 'Layanan autentikasi sedang bermasalah. Coba lagi. Tidak ada data yang disimpan; coba periksa ulang.');
+  assert.equal(analisisGalatImporBlanko(err, { adalahSimpan: true }).hasilTidakPasti, true);
+});

@@ -182,11 +182,12 @@ describe('bacaRetryAfterDetik dan jepitJedaDetik', () => {
 });
 
 describe('analisisGalatUnggah', () => {
-  it('503 UNGGAHAN_SIBUK, KONVERSI_SIBUK, atau header Retry-After memicu ulang otomatis dengan jeda terjepit', () => {
+  it('hanya 503 UNGGAHAN_SIBUK dan KONVERSI_SIBUK yang memicu ulang otomatis, dengan jeda terjepit', () => {
     const a = analisisGalatUnggah(
       galatHttp(503, { kode: 'UNGGAHAN_SIBUK', msg: 'Server sibuk', message: 'Server sibuk' }, { 'Retry-After': '12' })
     );
     assert.equal(a.ulangOtomatis, true);
+    assert.equal(a.hasilTidakPasti, false);
     assert.equal(a.jedaDetik, 12);
     assert.equal(a.pesan, 'Server sibuk');
 
@@ -194,34 +195,31 @@ describe('analisisGalatUnggah', () => {
     assert.equal(b.ulangOtomatis, true);
     assert.equal(b.jedaDetik, 5);
 
-    // KONVERSI_SIBUK tanpa kode: header Retry-After menentukan.
-    const c = analisisGalatUnggah(
-      galatHttp(503, { msg: 'Antrean gambar penuh' }, { 'retry-after': '45' })
-    );
-    assert.equal(c.ulangOtomatis, true);
+    const c = analisisGalatUnggah(galatHttp(503, { kode: 'KONVERSI_SIBUK' }, { 'retry-after': '45' }));
     assert.equal(c.jedaDetik, 30);
     assert.equal(c.adaHeaderRetryAfter, true);
-
-    const d = analisisGalatUnggah(
-      galatHttp(503, '<html>503 Service Unavailable</html>', { 'Retry-After': '0' })
-    );
-    assert.equal(d.ulangOtomatis, true);
-    assert.equal(d.jedaDetik, 1);
-    assert.ok(!d.pesan.includes('<html'));
   });
 
-  it('503 lain tanpa kode sibuk dan tanpa Retry-After (termasuk backend lama) tidak diulang otomatis', () => {
-    const tanpaHeader = analisisGalatUnggah(
-      galatHttp(503, { msg: 'Layanan sesi tidak tersedia' })
-    );
-    assert.equal(tanpaHeader.ulangOtomatis, false);
-    assert.equal(tanpaHeader.dapatDiulangManual, true);
-    assert.equal(tanpaHeader.jedaDetik, null);
-
-    const htmlProksi = analisisGalatUnggah(galatHttp(503, '<html>503</html>'));
-    assert.equal(htmlProksi.ulangOtomatis, false);
-    assert.equal(htmlProksi.hasilTidakPasti, true);
-    assert.ok(!htmlProksi.pesan.includes('<html'));
+  it('503 lain, dengan atau tanpa Retry-After, tidak diulang otomatis dan hasilnya belum pasti', () => {
+    const sampel = [
+      [{ msg: 'Layanan sesi tidak tersedia' }, {}],
+      [{ msg: 'Audit berkas sedang tidak tersedia.', kode: 'AUDIT_BERKAS_TIDAK_TERSEDIA' }, { 'Retry-After': '5' }],
+      [{ msg: 'Antrean gambar penuh' }, { 'retry-after': '45' }],
+      ['<html>503 Service Unavailable</html>', { 'Retry-After': '0' }],
+      ['<html>503</html>', {}],
+      [{ kode: 'unggahan_sibuk' }, { 'Retry-After': '5' }],
+    ];
+    for (const [badan, header] of sampel) {
+      const info = analisisGalatUnggah(galatHttp(503, badan, header));
+      assert.equal(info.ulangOtomatis, false);
+      assert.equal(info.hasilTidakPasti, true);
+      assert.equal(info.dapatDiulangManual, true);
+      assert.equal(info.jedaDetik, null);
+      assert.match(info.pesan, /periksa daftar/i);
+      assert.ok(!info.pesan.includes('<html'));
+    }
+    const berpesan = analisisGalatUnggah(galatHttp(503, { msg: 'Layanan sesi tidak tersedia.' }));
+    assert.match(berpesan.pesan, /^Layanan sesi tidak tersedia\. /);
   });
 
   it('429 UNGGAHAN_TERLALU_BANYAK menampilkan jeda dan hanya ulang manual', () => {
@@ -277,7 +275,7 @@ describe('analisisGalatUnggah', () => {
     assert.equal(errTimeout.hasilTidakPasti, true);
     assert.match(errTimeout.pesan, /periksa daftar/i);
 
-    // Galat pasti lainnya (503, 429, 408, 409, 413, batal) memiliki hasilTidakPasti: false.
+    // Galat pasti lainnya (503 sibuk, 429, 408, 409, 413, batal) memiliki hasilTidakPasti: false.
     assert.equal(analisisGalatUnggah(galatHttp(503, { kode: 'UNGGAHAN_SIBUK' })).hasilTidakPasti, false);
     assert.equal(analisisGalatUnggah(galatHttp(429, { kode: 'UNGGAHAN_TERLALU_BANYAK' })).hasilTidakPasti, false);
     assert.equal(analisisGalatUnggah(galatHttp(408, { kode: 'UNGGAHAN_TERLALU_LAMA' })).hasilTidakPasti, false);

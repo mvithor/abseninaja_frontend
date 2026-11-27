@@ -308,9 +308,16 @@ const pesan413Bawaan = (kode) => {
   return 'Ukuran unggahan melebihi batas yang diizinkan.';
 };
 
+/** Pesan server (bila ada) disertai peringatan agar daftar diperiksa sebelum mengirim ulang. */
+const pesanBelumPasti = (pesanServer, pesanBawaan) => {
+  if (!pesanServer) return pesanBawaan;
+  if (/periksa daftar/i.test(pesanServer)) return pesanServer;
+  return `${pesanServer} Hasilnya belum dapat dipastikan; periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.`;
+};
+
 /**
  * Menganalisis galat unggah sesuai kontrak gerbang unggah dan backend lama:
- * menentukan apakah boleh diulang otomatis (hanya 503 sibuk/Retry-After),
+ * menentukan apakah boleh diulang otomatis (hanya 503 `UNGGAHAN_SIBUK` / `KONVERSI_SIBUK`),
  * jeda tunggu, ulang manual, muat ulang data (409 SEMESTER_BERUBAH), dan pesan bersih.
  */
 export function analisisGalatUnggah(error, opsi = {}) {
@@ -361,9 +368,9 @@ export function analisisGalatUnggah(error, opsi = {}) {
   const adaHeaderRetryAfter = jedaHeader !== null;
 
   if (status === 503) {
-    const sibuk = (kode !== null && KODE_503_ULANG_OTOMATIS.has(kode)) || adaHeaderRetryAfter;
-    if (sibuk) {
-      const jedaDetik = jedaHeader ?? JEDA_ULANG_BAWAAN_DETIK;
+    // Hanya dua kode ini yang pasti dijawab server sebelum penulisan data. `Retry-After` sendiri bukan tandanya:
+    // server dan proksi juga mengirimnya untuk 503 yang nasib permintaannya tidak diketahui.
+    if (kode !== null && KODE_503_ULANG_OTOMATIS.has(kode)) {
       const pesanBawaan =
         kode === 'KONVERSI_SIBUK'
           ? 'Pemrosesan berkas sedang sibuk. Coba lagi beberapa saat lagi.'
@@ -378,26 +385,26 @@ export function analisisGalatUnggah(error, opsi = {}) {
         hasilTidakPasti: false,
         perluMuatUlang: false,
         dibatalkan: false,
-        jedaDetik,
+        jedaDetik: jedaHeader ?? JEDA_ULANG_BAWAAN_DETIK,
         adaHeaderRetryAfter,
       };
     }
 
-    const adalahJsonServer = Boolean(pesanServer || kode);
     return {
       status,
       kode,
-      pesan: adalahJsonServer
-        ? pesanServer || 'Layanan sedang tidak tersedia. Coba lagi beberapa saat lagi.'
-        : 'Layanan sementara tidak merespons dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.',
+      pesan: pesanBelumPasti(
+        pesanServer,
+        'Layanan sementara tidak merespons dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.'
+      ),
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,
-      hasilTidakPasti: !adalahJsonServer,
+      hasilTidakPasti: true,
       perluMuatUlang: false,
       dibatalkan: false,
       jedaDetik: null,
-      adaHeaderRetryAfter: false,
+      adaHeaderRetryAfter,
     };
   }
 
@@ -556,17 +563,10 @@ export function analisisGalatUnggah(error, opsi = {}) {
     const pesanBawaan = adalahTimeoutGerbang
       ? 'Server tidak sempat membalas tepat waktu dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.'
       : 'Terjadi kesalahan di server dan hasilnya belum dapat dipastikan. Periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.';
-    const sudahIngatkanPeriksa = Boolean(pesanServer && /periksa daftar/i.test(pesanServer));
-    const pesan = pesanServer
-      ? sudahIngatkanPeriksa
-        ? pesanServer
-        : `${pesanServer} Hasilnya belum dapat dipastikan; periksa daftar dulu apakah data sudah tersimpan sebelum mengirim ulang.`
-      : pesanBawaan;
-
     return {
       status,
       kode,
-      pesan,
+      pesan: pesanBelumPasti(pesanServer, pesanBawaan),
       pesanServer,
       ulangOtomatis: false,
       dapatDiulangManual: true,

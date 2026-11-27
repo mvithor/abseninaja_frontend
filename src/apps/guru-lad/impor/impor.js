@@ -158,7 +158,9 @@ export function analisisGalatImporBlanko(error, { adalahSimpan = false } = {}) {
         hasilTidakPasti: false,
         dapatDiulangManual: true,
         pesan:
-          'Koneksi terputus atau server belum sempat membalas saat memeriksa blanko. Tidak ada data yang disimpan; coba periksa ulang.',
+          info.status === 503 && info.pesanServer
+            ? `${info.pesanServer} Tidak ada data yang disimpan; coba periksa ulang.`
+            : 'Koneksi terputus atau server belum sempat membalas saat memeriksa blanko. Tidak ada data yang disimpan; coba periksa ulang.',
       };
     }
     return {

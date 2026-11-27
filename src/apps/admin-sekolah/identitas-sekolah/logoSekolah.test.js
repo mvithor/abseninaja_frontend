@@ -10,6 +10,7 @@ import {
   ringkasanLogoSesudahMuatUlang,
   unggahLogo,
 } from './logoSekolah.js';
+import { kirimUnggah } from '../../../utils/unggah.js';
 
 const berkas = (name, type, size = 1000) => ({ name, type, size });
 
@@ -97,6 +98,26 @@ describe('bacaGalatLogo', () => {
       assert.equal(hasil.hasilTidakPasti, true);
       assert.match(hasil.pesan, /belum dapat dipastikan/);
     }
+  });
+});
+
+describe('unggahLogo bersama kirimUnggah', () => {
+  it('503 ber-Retry-After tanpa kode sibuk dikirim sekali lalu mengunci sebagai belum pasti', async () => {
+    let kiriman = 0;
+    const klien = {
+      request: async () => {
+        kiriman += 1;
+        throw Object.assign(new Error('503'), {
+          response: { status: 503, data: '<html>503</html>', headers: { 'retry-after': '1' } },
+        });
+      },
+    };
+    const kirim = (opsi) => kirimUnggah({ ...opsi, klien, tunda: async () => {} });
+    await assert.rejects(unggahLogo(new File(['x'], 'l.png', { type: 'image/png' }), { kirim }), (err) => {
+      assert.equal(bacaGalatLogo(err).hasilTidakPasti, true);
+      return true;
+    });
+    assert.equal(kiriman, 1);
   });
 });
 
