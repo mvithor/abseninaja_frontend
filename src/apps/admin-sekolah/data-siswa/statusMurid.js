@@ -154,6 +154,30 @@ export const INFO_TINDAKAN_MURID = Object.freeze({
 
 const PESAN_BAWAAN_KODE = Object.freeze({
   [KODE_GALAT_STATUS_MURID.SISWA_TIDAK_ADA]: 'Murid tidak ditemukan.',
+/**
+ * Eskalasi nonaktif sementara -> keluar (`tentukanTransisi` d756b29: `eskalasi`): kelas sudah dilepas saat
+ * penonaktifan dan hanya kolom status murid yang ditulis, tetapi efek akses dan hitung slot PKL dijalankan lagi.
+ */
+export const INFO_KELUARKAN_DARI_NONAKTIF = Object.freeze({
+  ringkasan: 'Status murid di daftar "Murid Tidak di Sekolah" berubah dari nonaktif sementara menjadi keluar dari sekolah.',
+  akibat: Object.freeze([
+    'Alasan dan catatan penonaktifan diganti dengan isian di bawah.',
+    'Kelas sudah dilepas saat penonaktifan; kelas terakhir yang tercatat tidak berubah.',
+    'Akun murid tetap tidak dapat masuk; pencabutan sesi login dan penghentian notifikasi ke perangkat dijalankan lagi.',
+    'Akun wali tertaut tidak dapat masuk bila tidak memiliki murid aktif lain di sekolah; jika masih ada murid aktif lain, akses wali tetap berjalan untuk murid yang aktif.',
+    'Saldo dompet kantin tidak diubah, dan kartu murid tetap tidak dapat dipakai bertransaksi, di-top-up, atau diubah pengaturannya.',
+    'Riwayat murid tetap tersimpan. Murid yang sudah keluar tidak dapat dinonaktifkan sementara dan penerimaan kembali memerlukan konfirmasi khusus.',
+  ]),
+});
+
+/** Teks dialog menurut tindakan dan status murid sebelum tindakan (R-L4). */
+export function infoDialogStatusMurid(tindakan, statusAsal = null) {
+  const info = INFO_TINDAKAN_MURID[tindakan] ?? INFO_TINDAKAN_MURID[TINDAKAN_STATUS_MURID.NONAKTIFKAN];
+  return info.tindakan === TINDAKAN_STATUS_MURID.KELUARKAN && statusAsal === STATUS_MURID.NONAKTIF
+    ? { ...info, ...INFO_KELUARKAN_DARI_NONAKTIF }
+    : info;
+}
+
   [KODE_GALAT_STATUS_MURID.SISWA_SUDAH_LULUS]: 'Murid sudah lulus dan tidak dapat diubah statusnya dari sini.',
   [KODE_GALAT_STATUS_MURID.SISWA_SUDAH_KELUAR]: 'Murid sudah keluar dari sekolah.',
   [KODE_GALAT_STATUS_MURID.ALASAN_TIDAK_VALID]: 'Alasan tidak valid untuk tindakan ini.',
@@ -394,6 +418,7 @@ export function bukaDialogStatusMurid(baris, tindakan, { ulang = false, nilaiAwa
     tindakan,
     ulang: Boolean(ulang),
     nilaiAwal: nilaiAwal ?? { alasanKode: '', catatan: '' },
+    statusAsal: teksTerisi(baris.status),
   };
 }
 

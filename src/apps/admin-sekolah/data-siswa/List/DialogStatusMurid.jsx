@@ -18,10 +18,10 @@ import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import {
   AKIBAT_ULANG_TINDAKAN_MURID,
   BATAS_CATATAN_MURID,
-  INFO_TINDAKAN_MURID,
   INFO_ULANG_TINDAKAN_MURID,
   TINDAKAN_STATUS_MURID,
   daftarAlasanMurid,
+  infoDialogStatusMurid,
   validasiUbahStatusMurid,
 } from '../statusMurid';
 import { bolehKirimSasaran } from '../../../../utils/hasilTidakPasti';
@@ -40,6 +40,7 @@ export default function DialogStatusMurid({
   open,
   tindakan = TINDAKAN_STATUS_MURID.NONAKTIFKAN,
   nama = '',
+  statusAsal = null,
   ulang = false,
   nilaiAwal = null,
   memproses = false,
@@ -60,11 +61,13 @@ export default function DialogStatusMurid({
   const idAlasan = `${idDasar}-alasan`;
   const idCatatan = `${idDasar}-catatan`;
 
-  const info = INFO_TINDAKAN_MURID[tindakan] ?? INFO_TINDAKAN_MURID[TINDAKAN_STATUS_MURID.NONAKTIFKAN];
+  const info = infoDialogStatusMurid(tindakan, statusAsal);
   const infoUlang = ulang ? INFO_ULANG_TINDAKAN_MURID[info.tindakan] : null;
   const alasanAwal = nilaiAwal?.alasanKode ?? '';
   const catatanAwal = nilaiAwal?.catatan ?? '';
   const terkunci = !bolehKirimSasaran({ entriKunci, memproses: false });
+  // Selama memproses atau memuat ulang dialog tidak dapat ditutup, dan isian tidak dikosongkan (R-L2).
+  const tidakDapatDitutup = memproses || Boolean(entriKunci?.sedangMuatUlang);
   const pilihanAlasan = daftarAlasanMurid(info.tindakan);
   const catatanWajib = alasanKode === 'LAINNYA';
 
@@ -83,12 +86,9 @@ export default function DialogStatusMurid({
     }
   }, [memproses, galat]);
 
+  // Isian dibersihkan sesudah dialog benar-benar keluar (`onExited`), bukan saat tutup diminta.
   const handleTutup = () => {
-    if (memproses) return;
-    setAlasanKode('');
-    setCatatan('');
-    setGalatLokal('');
-    kunciKirimRef.current = false;
+    if (tidakDapatDitutup) return;
     onBatal?.();
   };
 
@@ -136,7 +136,7 @@ export default function DialogStatusMurid({
     <Dialog
       open={open}
       onClose={handleTutup}
-      disableEscapeKeyDown={memproses}
+      disableEscapeKeyDown={tidakDapatDitutup}
       maxWidth="sm"
       fullWidth
       aria-labelledby={idJudul}
@@ -272,7 +272,7 @@ export default function DialogStatusMurid({
           variant="outlined"
           color="secondary"
           onClick={handleTutup}
-          disabled={memproses}
+          disabled={tidakDapatDitutup}
         >
           Batal
         </Button>
@@ -297,6 +297,7 @@ DialogStatusMurid.propTypes = {
     TINDAKAN_STATUS_MURID.KELUARKAN,
   ]),
   nama: PropTypes.string,
+  statusAsal: PropTypes.string,
   ulang: PropTypes.bool,
   nilaiAwal: PropTypes.shape({ alasanKode: PropTypes.string, catatan: PropTypes.string }),
   memproses: PropTypes.bool,

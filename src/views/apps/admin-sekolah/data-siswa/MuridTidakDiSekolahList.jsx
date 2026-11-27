@@ -387,6 +387,7 @@ const MuridTidakDiSekolahList = () => {
         open={dialogStatus.terbuka}
         tindakan={sasaranStatus?.tindakan ?? TINDAKAN_STATUS_MURID.NONAKTIFKAN}
         nama={sasaranStatus?.nama ?? ''}
+        statusAsal={sasaranStatus?.statusAsal ?? null}
         ulang={Boolean(sasaranStatus?.ulang)}
         nilaiAwal={sasaranStatus?.nilaiAwal ?? null}
         memproses={statusMutation.isPending}
