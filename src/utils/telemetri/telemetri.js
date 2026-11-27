@@ -39,18 +39,26 @@ const sebagaiLaporanApi = (galat) => {
   return { galat: laporan, api };
 };
 
-// Pesan galat ikut tersalin di kepala `stack`. Bagian itu dibuang sebelum SDK mengurainya, agar baris di dalam
-// pesan tidak terbaca sebagai bingkai (angkanya akan menjadi nomor baris dan kolom).
+// Baris bingkai bentuk Chrome (V8). Firefox dan Safari menulis `fungsi@alamat:baris:kolom` tanpa kepala.
+const BARIS_BINGKAI_V8 = /^\s+at /m;
+
+// Chrome menyalin nama dan pesan ke kepala `stack`. Kepala itu dibuang sebelum SDK mengurainya, agar baris di dalam
+// pesan tidak terbaca sebagai bingkai (angkanya akan menjadi nomor baris dan kolom). Bila `stack` Chrome tidak
+// diawali tepat oleh nama dan pesan saat ini (diubah sesudah `stack` dibaca), isinya tidak dapat dipercaya: dibuang.
+const tumpukanTanpaPesan = (galat, pesan) => {
+  const tumpukan = typeof galat.stack === 'string' ? galat.stack : '';
+  const nama = galat.name === undefined ? 'Error' : String(galat.name);
+  const kepala = nama && pesan ? `${nama}: ${pesan}` : nama || pesan;
+  const sisa = tumpukan.slice(kepala.length);
+  if (tumpukan.startsWith(kepala) && (sisa === '' || sisa.startsWith('\n'))) return sisa;
+  return BARIS_BINGKAI_V8.test(tumpukan) ? '' : tumpukan;
+};
+
 const tanpaPesanDiTumpukan = (galat) => {
   const pesan = String(galat.message ?? '');
   const salinan = new Error(pesan);
   salinan.name = String(galat.name);
-  const tumpukan = typeof galat.stack === 'string' ? galat.stack : '';
-  const awal = pesan ? tumpukan.indexOf(pesan) : -1;
-  const kepala = tumpukan.slice(0, Math.max(awal, 0));
-  salinan.stack = awal > 0 && kepala.endsWith(': ') && !kepala.includes('\n')
-    ? kepala + tumpukan.slice(awal + pesan.length)
-    : tumpukan;
+  salinan.stack = tumpukanTanpaPesan(galat, pesan);
   return salinan;
 };
 
