@@ -127,9 +127,13 @@ test('A-M5: luring tidak pernah menyatakan "tidak ada murid" dan data saringan l
   assert.equal(galat.pesan, PESAN_DAFTAR_BELUM_TERSEDIA);
 });
 
-test('aktifkan: peringatan PKL server diluruskan tanpa duplikasi', () => {
+test('E4 aktifkan: peringatan PKL server ditampilkan apa adanya tanpa duplikasi', () => {
   const hasil = bacaHasilAktifkanMurid({ msg: 'ok', peringatan: PESAN_PKL_GAGAL_SERVER, data: { pkl_gagal: true } });
-  assert.deepEqual(hasil.daftarPeringatan, [PESAN_PKL_GAGAL_BAWAAN]);
+  assert.deepEqual(hasil.daftarPeringatan, [PESAN_PKL_GAGAL_SERVER]);
+  assert.equal(PESAN_PKL_GAGAL_BAWAAN, PESAN_PKL_GAGAL_SERVER);
+
+  const tanpaTeksServer = bacaHasilAktifkanMurid({ msg: 'ok', peringatan: null, data: { pkl_gagal: true } });
+  assert.deepEqual(tanpaTeksServer.daftarPeringatan, [PESAN_PKL_GAGAL_BAWAAN]);
 });
 
 test('A-M6: daftar tidak diulang untuk 4xx sehingga "belum tersedia" langsung tampil', () => {

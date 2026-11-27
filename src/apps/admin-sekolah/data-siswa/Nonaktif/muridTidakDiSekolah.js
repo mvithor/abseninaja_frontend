@@ -458,7 +458,10 @@ export function bacaHasilAktifkanMurid(respons) {
       daftarPeringatan.push(teksPkl);
     }
   }
-  if (pklGagal && (!peringatanUtama || !peringatanUtama.includes(PESAN_PKL_GAGAL_BAWAAN))) {
+  if (
+    pklGagal
+    && (!peringatanUtama || (!peringatanUtama.includes(PESAN_PKL_GAGAL_BAWAAN) && !/rasio kapasitas mitra pkl/i.test(peringatanUtama)))
+  ) {
     daftarPeringatan.push(PESAN_PKL_GAGAL_BAWAAN);
   }
   if (cacheGagal && (!peringatanUtama || !/pembaruan hak akses/i.test(peringatanUtama))) {

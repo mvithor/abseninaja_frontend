@@ -108,15 +108,18 @@ test('A-M4: akibat nonaktif dan keluar menyebut dompet kantin sesuai backend', (
   }
 });
 
-test('A-H1 PKL: janji "ulangi tindakan" dari server diganti penjelasan jujur', () => {
+test('E4 PKL: peringatan PKL server ditampilkan apa adanya dan pengulangan menyebut rasio PKL dihitung ulang', () => {
   const gabungan = `Status murid sudah diubah, tetapi sesi login murid belum berhasil dicabut. ${PESAN_PKL_GAGAL_SERVER}`;
   const lurus = luruskanPeringatanPkl(gabungan);
-  assert.doesNotMatch(lurus, /Ulangi tindakan yang sama agar dipulihkan/);
+  assert.match(lurus, /Ulangi tindakan yang sama agar dipulihkan/);
   assert.match(lurus, /sesi login murid/);
-  assert.ok(lurus.includes(PESAN_PKL_GAGAL_BAWAAN));
-  assert.match(PESAN_PKL_GAGAL_BAWAAN, /tidak memperbaruinya/);
+  assert.doesNotMatch(lurus, /tidak memperbaruinya/i);
+  assert.equal(PESAN_PKL_GAGAL_BAWAAN, PESAN_PKL_GAGAL_SERVER);
 
   const hasil = bacaHasilStatusMurid({ msg: 'ok', peringatan: PESAN_PKL_GAGAL_SERVER, data: { pkl_gagal: true } }, 'nonaktifkan');
-  assert.equal(hasil.peringatan, PESAN_PKL_GAGAL_BAWAAN);
-  assert.match(AKIBAT_ULANG_TINDAKAN_MURID.join(' '), /PKL tidak dihitung ulang/);
+  assert.equal(hasil.peringatan, PESAN_PKL_GAGAL_SERVER);
+  const teksUlang = AKIBAT_ULANG_TINDAKAN_MURID.join(' ');
+  assert.match(teksUlang, /rasio kapasitas mitra PKL dihitung ulang pada pengulangan/i);
+  assert.doesNotMatch(teksUlang, /tidak dihitung ulang/i);
+  assert.doesNotMatch(teksUlang, /\banda\b/i);
 });
