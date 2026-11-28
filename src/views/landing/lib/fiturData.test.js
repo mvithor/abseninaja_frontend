@@ -765,10 +765,11 @@ describe('keputusan pemilik 28 Nov 2026', () => {
     assert.doesNotMatch(readFileSync(fileURLToPath(new URL('../data/guruMandiri.js', import.meta.url)), 'utf8'), /masa percobaan/i);
   });
 
-  it('B3: jawaban penghubungan ke sekolah tidak diubah dan tetap bertanda', () => {
+  it('B3: penghubungan ke sekolah dijawab masih rencana, tanpa "Anda" dan tanpa janji waktu', () => {
     const butir = guruMandiri.FAQ.butir.find((b) => b.q === 'Bisakah nanti dihubungkan ke sekolah?');
-    assert.equal(butir.a, 'Bisa. Jika sekolah Anda kelak memakai Absenin Aja, akun dan data Anda dapat dihubungkan.');
-    assert.equal(butir.verifikasi, true);
+    assert.equal(butir.a, 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Absenin Aja.');
+    assert.doesNotMatch(butir.a, /\banda\b|\bbisa\b|segera|bulan|tahun|\d/i);
+    teksTampil().forEach((t) => assert.doesNotMatch(t, /kelak memakai|akun dan data[^.]*dapat dihubungkan/i, t));
   });
 
   it('B4: jaminan data bertautan ke Kebijakan Privasi', () => {

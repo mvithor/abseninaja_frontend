@@ -13,9 +13,9 @@
 //  - gratis selama 3 bulan, khusus dasbor Analitik Pembelajaran
 //  - peraga "Perlu perhatian" tetap berisi angka dan nama murid contoh, berlabel
 //    "Contoh tampilan"
+//  - penghubungan akun ke sekolah berlangganan MASIH RENCANA, belum tersedia
 //
 // DUMMY wajib diganti sebelum main (klaim contoh dari desain, belum terbukti):
-//  - jawaban FAQ "bisa dihubungkan ke sekolah" (menunggu keputusan pemilik)
 //  - "Akun dibuat setelah tim memeriksa permintaan"
 import { IconChartLine, IconFileCheck, IconLock, IconSparkles, IconUserPlus } from '@tabler/icons-react';
 
@@ -136,8 +136,8 @@ export const FAQ = {
     },
     {
       q: 'Bisakah nanti dihubungkan ke sekolah?',
-      a: 'Bisa. Jika sekolah Anda kelak memakai Absenin Aja, akun dan data Anda dapat dihubungkan.',
-      verifikasi: true, // DUMMY wajib diganti sebelum main
+      a: 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Absenin Aja.',
+      verifikasi: true, // masih rencana, keputusan pemilik 28 Nov 2026
     },
   ],
 };
