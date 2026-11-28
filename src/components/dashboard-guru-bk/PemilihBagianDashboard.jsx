@@ -32,7 +32,7 @@ const PemilihBagianDashboard = ({ bagianList, value, onChange, penanda = {} }) =
           <Icon size={24} />
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography variant="subtitle1" fontWeight={600} color="inherit">{b.label}</Typography>
-            <Typography variant="caption" sx={{ color: 'inherit', opacity: 0.8 }}>{b.keterangan}</Typography>
+            <Typography variant="caption" sx={{ color: 'inherit', opacity: aktif ? 1 : 0.8 }}>{b.keterangan}</Typography>
           </Box>
           {penanda[b.kode] && <Chip size="small" color="error" label={penanda[b.kode]} />}
         </ButtonBase>
