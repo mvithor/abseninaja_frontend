@@ -434,7 +434,9 @@ function FormulirIsian({
             </Box>
           </Box>
 
-          <DaftarJaminan jaminan={jaminan} />
+          {/* Tautan Kebijakan Privasi sudah ada di kalimat privasi di atas, jadi
+              jaminan tampil tanpa tautan: satu tautan saja per kartu. */}
+          <DaftarJaminan jaminan={jaminan.map((j) => ({ ...j, tautan: undefined }))} />
         </Box>
       )}
 
@@ -478,7 +480,8 @@ AjakanWhatsapp.propTypes = propsAjakan;
 //  teksKirim  : teks tombol pada keadaan isian
 //  terkirim   : { sub, langkah? }
 //  jaminan    : [{ ikon, label, tautan?, verifikasi? }] baris keterangan di bawah tombol;
-//               `tautan` = { label, rute } (kunci REGISTRI_RUTE) di sisi label;
+//               `tautan` = { label, rute } (kunci REGISTRI_RUTE) di sisi label, hanya
+//               di kartu ajakan (isian formulir sudah menaut Kebijakan Privasi);
 //               `verifikasi` (true atau teks label) = penanda desain di sisi label
 //  ajakan     : kalimat kartu ajakan WhatsApp (tidak aktif)
 //  pesanWa    : pesan awal tautan WhatsApp (tidak aktif)

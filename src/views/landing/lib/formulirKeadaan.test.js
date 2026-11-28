@@ -272,10 +272,10 @@ describe('formulir tidak aktif (produksi tanpa endpoint)', () => {
     });
   }
 
-  it('jaminan guru tetap bertautan ke Kebijakan Privasi', async () => {
+  it('kartu ajakan guru punya tepat satu tautan Kebijakan Privasi', async () => {
     const app = await muat();
     const { html } = await renderKartu(app, 'guru');
-    assert.ok(tag(html, 'a').some((a) => a.includes('href="/privacy-policy"')), teksDari(html));
+    assert.equal(tag(html, 'a').filter((a) => a.includes('href="/privacy-policy"')).length, 1, teksDari(html));
   });
 
   for (const nama of Object.keys(HALAMAN)) {
@@ -396,6 +396,15 @@ describe('formulir aktif (endpoint sah atau DEV)', () => {
         for (const t of [f.judul, f.teksKirim, 'Kolom bertanda * wajib diisi.', 'Baca Kebijakan Privasi.']) {
           assert.ok(teks.includes(t), `${jenis}: ${t}`);
         }
+      }
+    });
+
+    it(`${nama}: tiap formulir punya tepat satu tautan Kebijakan Privasi, jaminan tetap ada`, async () => {
+      const app = await muat(env);
+      for (const jenis of Object.keys(JENIS)) {
+        const { html, f } = await renderKartu(app, jenis);
+        assert.equal(tag(html, 'a').filter((a) => a.includes('href="/privacy-policy"')).length, 1, `${jenis}: ${teksDari(html)}`);
+        for (const j of f.jaminan) assert.ok(teksDari(html).includes(j.label), `${jenis}: jaminan ${j.label}`);
       }
     });
 
