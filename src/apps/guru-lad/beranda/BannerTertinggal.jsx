@@ -24,7 +24,8 @@ export default function BannerTertinggal({ daftar, onBuka }) {
         bgcolor: w.bgPeringatan, borderRadius: '7px', px: 2, py: 1.5, display: 'flex', gap: 1.5, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.5, color: w.ink, ...CETAK,
       }}
     >
-      <Box component="span" aria-hidden="true" sx={{ display: 'flex', mt: '1px', color: tema.palette.warning.dark, flex: 'none' }}>
+      {/* Mode terang memakai amber tua: `warning.dark` terlalu muda di atas latar peringatan yang terang. */}
+      <Box component="span" aria-hidden="true" sx={{ display: 'flex', mt: '1px', color: w.gelap ? tema.palette.warning.dark : w.sebagianTua, flex: 'none' }}>
         <IconAlertTriangle size={22} />
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>

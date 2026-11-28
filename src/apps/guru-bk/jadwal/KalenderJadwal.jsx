@@ -50,6 +50,9 @@ const KalenderJadwal = ({ jadwalList, tampilBk, tanggal, view, onNavigate, onVie
       tidak_hadir: theme.palette.error.main,
       dibatalkan: theme.palette.grey[400],
     }[kode];
+    // Pada mode gelap, memudarkan isian primer membuat tulisannya tak terbaca; penandanya garis putus-putus berwarna tulisan.
+    const isianGelap = kode === 'terjadwal' && theme.palette.mode === 'dark';
+    const pembeda = isianGelap ? { borderColor: theme.palette.primary.contrastText } : { opacity: 0.7 };
     return {
       style: {
         backgroundColor: kode === 'terjadwal' ? warna : theme.palette.background.paper,
@@ -58,8 +61,8 @@ const KalenderJadwal = ({ jadwalList, tampilBk, tanggal, view, onNavigate, onVie
         borderLeft: `4px solid ${warna}`,
         borderRadius: 4,
         textDecoration: kode === 'dibatalkan' ? 'line-through' : 'none',
-        // Jadwal BK lain (mode Semua BK): garis putus-putus & lebih pudar, tidak bisa diubah.
-        ...(event.resource.bisa_ubah === false ? { borderStyle: 'dashed', opacity: 0.7 } : {}),
+        // Jadwal BK lain (mode Semua BK): garis putus-putus & lebih pudar (kecuali isian mode gelap), tidak bisa diubah.
+        ...(event.resource.bisa_ubah === false ? { borderStyle: 'dashed', ...pembeda } : {}),
         fontSize: '0.8rem',
       },
     };

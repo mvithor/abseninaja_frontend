@@ -406,7 +406,7 @@ const IndustryRecommendationCard = ({ rec, riskLabel, isPlacedHere, studentPlace
           variant="contained"
           disableElevation
           startIcon={<IconCheck size={18} />}
-          sx={{ mt: 1.75, height: 44, borderRadius: '10px', textTransform: 'none', fontWeight: 700, backgroundColor: T.success, '&:hover': { backgroundColor: '#15803D' }, '&.Mui-disabled': { backgroundColor: T.success, color: '#fff', opacity: 0.9 } }}
+          sx={{ mt: 1.75, height: 44, borderRadius: '10px', textTransform: 'none', fontWeight: 700, color: '#fff', backgroundColor: T.success, '&:hover': { backgroundColor: '#15803D' }, '&.Mui-disabled': { backgroundColor: T.success, color: '#fff', opacity: 0.9 } }}
           disabled
         >
           Ditempatkan di sini
@@ -849,7 +849,7 @@ const PenempatanPklPanel = () => {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setConfirmDialog(null)} disabled={placeMutation.isPending} sx={{ textTransform: 'none', color: T.textMuted }}>Batal</Button>
-          <Button onClick={commitPlacement} disabled={placeMutation.isPending} variant="contained" sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px', backgroundColor: T.primary600, '&:hover': { backgroundColor: T.primary700 } }}>
+          <Button onClick={commitPlacement} disabled={placeMutation.isPending} variant="contained" sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px', color: '#fff', backgroundColor: T.primary600, '&:hover': { backgroundColor: T.primary700 } }}>
             {placeMutation.isPending ? <><CircularProgress size={16} sx={{ mr: 1, color: '#fff' }} /> Menempatkan…</> : 'Tetapkan Penempatan'}
           </Button>
         </DialogActions>

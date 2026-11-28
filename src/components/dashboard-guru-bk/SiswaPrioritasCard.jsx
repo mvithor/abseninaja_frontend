@@ -25,7 +25,7 @@ const SiswaPrioritasCard = ({ siswaList, isLoading, onDetail, onLihatSemua }) =>
         </Stack>
       ) : siswaList.length === 0 ? (
         <Box sx={{ textAlign: 'center', py: 3 }}>
-          <IconMoodHappy size={40} color="#13DEB9" />
+          <Box component={IconMoodHappy} size={40} sx={{ color: 'success.main' }} />
           <Typography variant="subtitle1" sx={{ mt: 1 }}>
             Tidak ada siswa dengan 2 faktor perhatian atau lebih
           </Typography>

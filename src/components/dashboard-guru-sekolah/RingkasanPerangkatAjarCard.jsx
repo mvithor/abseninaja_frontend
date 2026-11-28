@@ -3,6 +3,7 @@ import { Box, Button, LinearProgress, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { IconArrowRight } from '@tabler/icons-react';
 import DashboardCard from 'src/components/shared/DashboardCard';
+import { teksDiLatarMuda } from 'src/theme/kontras';
 
 const TILE = [
   { key: 'disetujui', label: 'Disetujui', color: 'success' },
@@ -28,8 +29,8 @@ const RingkasanPerangkatAjarCard = ({ ringkasan, semesterLabel, onLihatSemua }) 
         {TILE.map((t) => (
           <Grid key={t.key} size={{ xs: 6, md: 3 }}>
             <Box sx={{ p: 2, borderRadius: 2, bgcolor: `${t.color}.light`, textAlign: 'center', height: '100%' }}>
-              <Typography variant="h3" color={`${t.color}.main`}>{jumlah[t.key] || 0}</Typography>
-              <Typography variant="subtitle2" color={`${t.color}.dark`}>{t.label}</Typography>
+              <Typography variant="h3" sx={{ color: teksDiLatarMuda(t.color) }}>{jumlah[t.key] || 0}</Typography>
+              <Typography variant="subtitle2" sx={{ color: teksDiLatarMuda(t.color, 'dark') }}>{t.label}</Typography>
             </Box>
           </Grid>
         ))}

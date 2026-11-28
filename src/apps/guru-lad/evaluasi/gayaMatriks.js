@@ -90,7 +90,7 @@ export const gayaMatriks = (theme) => {
     '& td.tidak-kumpul': { backgroundColor: w.selGalat },
     '& td.kosong': { color: theme.palette.text.secondary },
     '& td.kelompok': { fontStyle: 'italic', color: theme.palette.text.secondary },
-    '& td.alpa-tanda': { fontWeight: 700, color: theme.palette.error.dark },
+    '& td.alpa-tanda': { fontWeight: 700, color: theme.palette.mode === 'dark' ? theme.palette.error.main : theme.palette.error.dark },
     '& tr.rata td': {
       background: gelap ? theme.palette.action.hover : '#F6F9FC', textAlign: 'center', height: 58, lineHeight: 1.3,
     },

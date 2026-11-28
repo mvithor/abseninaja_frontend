@@ -67,7 +67,7 @@ export default function PertemuanFormDialog({
             inputProps={{ max: hariIni || undefined }}
             galat={tampilGalat ? hasil.galat : undefined}
             bantuan={peringatanSaja
-              ? <Box component="span" sx={{ color: 'warning.dark' }}>{bantuan}</Box>
+              ? <Box component="span" sx={{ color: 'text.primary' }}>{bantuan}</Box>
               : bantuan}
             wajib
           />

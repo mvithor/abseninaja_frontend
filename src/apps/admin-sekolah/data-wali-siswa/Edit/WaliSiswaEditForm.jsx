@@ -151,7 +151,7 @@ const WalisSiswaEditForm = ({
             )}
           />
           {muridTerpilihTidakAktif && (
-            <FormHelperText sx={{ color: 'warning.dark', mx: 0 }}>
+            <FormHelperText sx={{ color: 'text.primary', mx: 0 }}>
               Murid tertaut ini tidak lagi aktif di sekolah. Data wali tetap dapat diperbarui selama tautan murid tidak dipindahkan; memindahkan tautan ke murid tidak aktif akan ditolak.
             </FormHelperText>
           )}

@@ -484,7 +484,7 @@ function LangkahPratinjau({
             {' '}{ringkas.nonKbm.sudahAda} sudah ada, {ringkas.nonKbm.ditolak} ditolak.
           </Typography>
         ) : (
-          <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>
+          <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
             Jadwal dan kegiatan non-KBM tidak disalin: tidak ada jadwal yang dibuat.
             {ringkas.diadopsiBatasAtas
               ? ' Mata pelajaran yang sudah ada di tujuan hanya dilengkapi bila mendapat guru pengampu aktif.'
@@ -587,7 +587,7 @@ function KartuKelas({ kelas, ringkas, dipilih, kosongDipilih, terkunci, onPilihK
             <Chip size="small" variant="outlined" label={ringkas.statusPasti ? statusTeks : `${statusTeks} (belum pasti)`} />
           </Box>
           {tanpaMurid && (
-            <Typography variant="caption" color="warning.main" component="div">
+            <Typography variant="caption" color="text.primary" component="div">
               Kelas ini belum punya murid aktif; mungkin murid belum ditempatkan. Kelas tetap boleh disalin.
             </Typography>
           )}
@@ -663,7 +663,7 @@ function HasilSalin({ hasil, target }) {
           <Angka label="Jadwal ditolak" nilai={r.jadwal.ditolak} />
         </Stack>
         {!r.sertakanJadwal && (
-          <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>
+          <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
             Jadwal tidak ikut disalin. Menyalin ulang dengan jadwal tidak akan menambah jadwal; tambahkan jadwal manual.
           </Typography>
         )}

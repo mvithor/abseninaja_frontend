@@ -30,7 +30,7 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
     >
       {tampil.length === 0 ? (
         <Box sx={{ textAlign: 'center', py: 3 }}>
-          <IconCircleCheck size={40} color="#13DEB9" />
+          <Box component={IconCircleCheck} size={40} sx={{ color: 'success.main' }} />
           <Typography variant="subtitle1" sx={{ mt: 1 }}>Tidak ada yang perlu diunggah saat ini</Typography>
         </Box>
       ) : (

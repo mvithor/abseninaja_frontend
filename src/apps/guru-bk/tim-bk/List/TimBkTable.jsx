@@ -74,7 +74,7 @@ const TimBkTable = ({ timList, bolehKelola, idSaya, onAturKelas, onToggleAktif, 
                               {t.kelas.map((k) => <Chip key={k.id} size="small" label={k.nama} />)}
                             </Box>
                           ) : (
-                            <Typography variant="body2" color="warning.dark">Belum ada kelas</Typography>
+                            <Typography variant="body2" color="text.primary">Belum ada kelas</Typography>
                           )}
                         </TableCell>
                         <TableCell align='center'>

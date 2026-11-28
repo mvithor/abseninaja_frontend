@@ -89,7 +89,7 @@ const PerizinanSiswaWidget = () => {
               <Box key={item.id}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
                   <Avatar
-                    sx={{ width: 32, height: 32, fontSize: '0.7rem', backgroundColor: 'primary.main', flexShrink: 0 }}
+                    sx={{ width: 32, height: 32, fontSize: '0.7rem', backgroundColor: 'primary.main', color: 'primary.contrastText', flexShrink: 0 }}
                   >
                     {initials(item.nama_siswa)}
                   </Avatar>

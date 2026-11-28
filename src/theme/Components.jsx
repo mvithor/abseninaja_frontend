@@ -1,3 +1,52 @@
+import { warnaTeksStatus } from './kontras.js';
+
+const BERSTATUS = ['success', 'error', 'info', 'warning'];
+const PILIHAN_AKSI = '& .MuiAlert-action .MuiButton-root:not(.MuiButton-contained):not(:hover)';
+const huruf = (nama) => nama[0].toUpperCase() + nama.slice(1);
+
+// Tombol text dan outlined diisi warna utama saat hover, sehingga tulisannya mengikuti `contrastText`.
+function gayaTombol(palette) {
+  const latarHalaman = [palette.background.paper, palette.background.default];
+  const gaya = {};
+  for (const c of ['primary', 'secondary', ...BERSTATUS]) {
+    const { main, light, contrastText } = palette[c];
+    const hover = { '&:hover': { backgroundColor: main, color: contrastText } };
+    gaya[`text${huruf(c)}`] = { backgroundColor: light, ...hover };
+    gaya[`outlined${huruf(c)}`] = { ...hover };
+    if (BERSTATUS.includes(c)) {
+      gaya[`text${huruf(c)}`].color = warnaTeksStatus(palette, c, [light]);
+      gaya[`outlined${huruf(c)}`].color = warnaTeksStatus(palette, c, latarHalaman);
+    }
+  }
+  gaya.textWarning.color = palette.text.primary;
+  gaya.outlinedWarning.color = palette.text.primary;
+  return gaya;
+}
+
+function gayaChipBergaris(palette) {
+  const latarHalaman = [palette.background.paper, palette.background.default];
+  return Object.fromEntries(
+    BERSTATUS.map((c) => [`outlined${huruf(c)}`, { color: warnaTeksStatus(palette, c, latarHalaman) }]),
+  );
+}
+
+function gayaAlert(palette) {
+  const latarHalaman = [palette.background.paper, palette.background.default];
+  const gaya = {};
+  for (const c of BERSTATUS) {
+    const { main, light, contrastText } = palette[c];
+    gaya[`filled${huruf(c)}`] = { color: contrastText };
+    gaya[`standard${huruf(c)}`] = { backgroundColor: light, color: warnaTeksStatus(palette, c, [light]) };
+    gaya[`outlined${huruf(c)}`] = { borderColor: main, color: warnaTeksStatus(palette, c, latarHalaman) };
+  }
+  // Peringatan memakai warna teks biasa pada kedua mode; amber tinggal pada ikon dan garis.
+  for (const slot of ['standardWarning', 'outlinedWarning']) {
+    gaya[slot].color = palette.text.primary;
+    gaya[slot][PILIHAN_AKSI] = { color: palette.text.primary };
+  }
+  return gaya;
+}
+
 export default function components(theme) {
     return {
       MuiCssBaseline: {
@@ -66,6 +115,10 @@ export default function components(theme) {
           },
           '.MuiAlert-root .MuiAlert-icon': {
             color: 'inherit!important',
+          },
+          // Tulisan peringatan memakai warna teks biasa; ikonnya tetap amber.
+          '.MuiAlert-root.MuiAlert-colorWarning:not(.MuiAlert-filled) .MuiAlert-icon': {
+            color: `${theme.palette.warning.main}!important`,
           },
           '.MuiTimelineConnector-root': {
             width: '1px !important',
@@ -138,84 +191,7 @@ export default function components(theme) {
           text: {
             padding: '5px 15px',
           },
-          textPrimary: {
-            backgroundColor: theme.palette.primary.light,
-            '&:hover': {
-              backgroundColor: theme.palette.primary.main,
-              color: 'white',
-            },
-          },
-          textSecondary: {
-            backgroundColor: theme.palette.secondary.light,
-            '&:hover': {
-              backgroundColor: theme.palette.secondary.main,
-              color: 'white',
-            },
-          },
-          textSuccess: {
-            backgroundColor: theme.palette.success.light,
-            '&:hover': {
-              backgroundColor: theme.palette.success.main,
-              color: 'white',
-            },
-          },
-          textError: {
-            backgroundColor: theme.palette.error.light,
-            '&:hover': {
-              backgroundColor: theme.palette.error.main,
-              color: 'white',
-            },
-          },
-          textInfo: {
-            backgroundColor: theme.palette.info.light,
-            '&:hover': {
-              backgroundColor: theme.palette.info.main,
-              color: 'white',
-            },
-          },
-          textWarning: {
-            backgroundColor: theme.palette.warning.light,
-            '&:hover': {
-              backgroundColor: theme.palette.warning.main,
-              color: 'white',
-            },
-          },
-          outlinedPrimary: {
-            '&:hover': {
-              backgroundColor: theme.palette.primary.main,
-              color: 'white',
-            },
-          },
-          outlinedSecondary: {
-            '&:hover': {
-              backgroundColor: theme.palette.secondary.main,
-              color: 'white',
-            },
-          },
-          outlinedError: {
-            '&:hover': {
-              backgroundColor: theme.palette.error.main,
-              color: 'white',
-            },
-          },
-          outlinedSuccess: {
-            '&:hover': {
-              backgroundColor: theme.palette.success.main,
-              color: 'white',
-            },
-          },
-          outlinedInfo: {
-            '&:hover': {
-              backgroundColor: theme.palette.info.main,
-              color: 'white',
-            },
-          },
-          outlinedWarning: {
-            '&:hover': {
-              backgroundColor: theme.palette.warning.main,
-              color: 'white',
-            },
-          },
+          ...gayaTombol(theme.palette),
         },
       },
       MuiCardHeader: {
@@ -297,54 +273,12 @@ export default function components(theme) {
             fontWeight: 600,
             fontSize: '0.75rem',
           },
+          ...gayaChipBergaris(theme.palette),
         },
       },
       MuiAlert: {
         styleOverrides: {
-          filledSuccess: {
-            color: 'white',
-          },
-          filledInfo: {
-            color: 'white',
-          },
-          filledError: {
-            color: 'white',
-          },
-          filledWarning: {
-            color: 'white',
-          },
-          standardSuccess: {
-            backgroundColor: theme.palette.success.light,
-            color: theme.palette.success.main,
-          },
-          standardError: {
-            backgroundColor: theme.palette.error.light,
-            color: theme.palette.error.main,
-          },
-          standardWarning: {
-            backgroundColor: theme.palette.warning.light,
-            color: theme.palette.warning.main,
-          },
-          standardInfo: {
-            backgroundColor: theme.palette.info.light,
-            color: theme.palette.info.main,
-          },
-          outlinedSuccess: {
-            borderColor: theme.palette.success.main,
-            color: theme.palette.success.main,
-          },
-          outlinedWarning: {
-            borderColor: theme.palette.warning.main,
-            color: theme.palette.warning.main,
-          },
-          outlinedError: {
-            borderColor: theme.palette.error.main,
-            color: theme.palette.error.main,
-          },
-          outlinedInfo: {
-            borderColor: theme.palette.info.main,
-            color: theme.palette.info.main,
-          },
+          ...gayaAlert(theme.palette),
           successIcon: {
             color: theme.palette.info.main,
           },

@@ -7,7 +7,8 @@
 
 import { RENTANG } from '../rentang.js';
 
-// Warna pendamping yang tidak ada di palet tema: sisi gelap tiap warna status untuk garis tepi, titik, dan ikon.
+// Warna pendamping untuk garis tepi, titik, dan ikon pada mode gelap. Mode terang memakai `dark` palet tema, kecuali
+// `sebagian`: amber `warning.dark` terlalu muda untuk garis di atas putih.
 const TUA = {
   seluruh: '#F3704D',
   sebagian: '#AE8E59',
@@ -27,16 +28,19 @@ export function warnaRingkasan(theme) {
     primer: p.primary.main,
     primerMuda: p.primary.light,
     primerTua: p.primary.dark,
-    tautan: p.primary.main,
+    diPrimer: p.primary.contrastText,
+    // Pada mode gelap tautan duduk di kartu berwarna, jadi memakai warna teks; garis bawah menandai tautan.
+    tautan: gelap ? p.text.primary : p.primary.main,
+    tautanHover: gelap ? p.text.primary : p.primary.dark,
     // Segmen dan ikon rentang. Mencapai = biru (info), pengayaan = hijau (success), sesuai desain.
     seluruh: p.error.main,
-    seluruhTua: TUA.seluruh,
+    seluruhTua: gelap ? TUA.seluruh : p.error.dark,
     sebagian: p.warning.main,
     sebagianTua: TUA.sebagian,
     mencapai: p.info.main,
-    mencapaiTua: TUA.mencapai,
+    mencapaiTua: gelap ? TUA.mencapai : p.info.dark,
     pengayaan: p.success.main,
-    pengayaanTua: TUA.pengayaan,
+    pengayaanTua: gelap ? TUA.pengayaan : p.success.dark,
     galat: TUA.galat,
     // Putih untuk lencana angka di atas segmen berwarna.
     putih: '#ffffff',
@@ -154,7 +158,7 @@ export function gayaChip(w, utama) {
     fontWeight: 600,
     border: 0,
     bgcolor: utama ? w.primer : w.latar,
-    color: utama ? '#ffffff' : w.ink,
+    color: utama ? w.diPrimer : w.ink,
     whiteSpace: 'nowrap',
     boxShadow: 'none',
     ...CETAK,
@@ -179,7 +183,7 @@ export function gayaTautan(w) {
     minHeight: 40,
     cursor: 'pointer',
     textAlign: 'left',
-    '&:hover': { color: w.primerTua },
+    '&:hover': { color: w.tautanHover },
     '&:focus-visible': { outline: `2px solid ${w.tautan}`, outlineOffset: 2, borderRadius: '2px' },
   };
 }
@@ -196,14 +200,14 @@ export function gayaTombol(w, { isi = false, garis = false } = {}) {
     border: garis ? `1px solid ${alphaPrimer}` : 0,
     borderRadius: '7px',
     bgcolor: isi ? w.primer : garis ? 'transparent' : w.primerMuda,
-    color: isi ? '#ffffff' : w.primer,
+    color: isi ? w.diPrimer : w.primer,
     font: 'inherit',
     fontSize: 14,
     fontWeight: 600,
     textDecoration: 'none',
     cursor: 'pointer',
     whiteSpace: 'nowrap',
-    '&:hover': garis ? { bgcolor: w.primerMuda, color: w.primer } : { bgcolor: isi ? w.primerTua : w.primer, color: '#ffffff' },
+    '&:hover': garis ? { bgcolor: w.primerMuda, color: w.primer } : { bgcolor: isi ? w.primerTua : w.primer, color: w.diPrimer },
     '&:focus-visible': { outline: `2px solid ${w.primer}`, outlineOffset: 2 },
   };
 }

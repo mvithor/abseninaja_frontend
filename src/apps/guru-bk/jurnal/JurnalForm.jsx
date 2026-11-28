@@ -142,7 +142,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
           <CustomFormLabel sx={{ mt: 1.85 }}>Siswa</CustomFormLabel>
           <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
           {form.siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
-            <Typography variant="caption" color="warning.dark">
+            <Typography variant="caption" color="text.primary">
               Lebih dari satu siswa: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
             </Typography>
           )}

@@ -104,7 +104,7 @@ const KelasDetail = () => {
               <Chip label={`${selectedIds.length} terpilih`} color="primary" variant="outlined" />
             )}
             <Button
-              sx={{ backgroundColor: "#2F327D", "&:hover": { backgroundColor: "#280274" } }}
+              sx={{ color: "#fff", backgroundColor: "#2F327D", "&:hover": { backgroundColor: "#280274" } }}
               variant="contained"
               color="secondary"
               type="button"

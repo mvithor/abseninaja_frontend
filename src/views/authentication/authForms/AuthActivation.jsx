@@ -195,7 +195,7 @@ const AuthActivation = ({ title, subtext }) => {
             disabled={mutation.isPending}
             sx={{
               mt: 3,
-              backgroundColor: '#973BE0',
+              color: '#fff', backgroundColor: '#973BE0',
               '&:hover': { backgroundColor: '#2A85FF' },
             }}
           >

@@ -81,7 +81,7 @@ const DashboardGuruBk = () => {
             {konteks?.kelas?.length ? (
               konteks.kelas.map((k) => <Chip key={k.id} size="small" label={k.nama} />)
             ) : (
-              <Typography variant="body2" color="warning.dark">belum ada</Typography>
+              <Typography variant="body2" color="text.primary">belum ada</Typography>
             )}
           </Box>
         </Box>

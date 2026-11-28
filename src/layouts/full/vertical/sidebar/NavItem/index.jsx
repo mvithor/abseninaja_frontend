@@ -44,13 +44,13 @@ const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
     },
     '&.Mui-selected': item.href
       ? {
-          color: 'white',
+          color: level > 1 ? theme.palette.primary.main : theme.palette.primary.contrastText,
           backgroundColor: theme.palette.primary.main,
           paddingTop: '8px',
           paddingBottom: '8px',
           '&:hover': {
             backgroundColor: theme.palette.primary.main,
-            color: 'white',
+            color: level > 1 ? theme.palette.primary.main : theme.palette.primary.contrastText,
           },
         }
       : {},

@@ -49,7 +49,7 @@ const PanelLogoSekolah = ({
       </Box>
       {berkas ? (
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" color="warning.main" display="block" sx={{ mb: 0.5 }}>
+          <Typography variant="caption" color="text.primary" display="block" sx={{ mb: 0.5 }}>
             Dipilih, belum diunggah
           </Typography>
           {berkasUrl ? <Gambar src={berkasUrl} alt="Logo dipilih, belum diunggah" /> : null}

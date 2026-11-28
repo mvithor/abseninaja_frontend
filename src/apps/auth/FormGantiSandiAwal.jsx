@@ -98,7 +98,7 @@ const FormGantiSandiAwal = ({ tiket, onSelesai, onTiketHabis, onBatal }) => {
               borderRadius: 2,
               fontWeight: 600,
               fontSize: 16,
-              background: 'linear-gradient(135deg, #5E5CE6 0%, #2F327D 100%)',
+              color: '#fff', background: 'linear-gradient(135deg, #5E5CE6 0%, #2F327D 100%)',
               boxShadow: '0 12px 24px -12px rgba(94, 92, 230, 0.6)',
               '&:hover': { background: 'linear-gradient(135deg, #4B49CF 0%, #2A2C6E 100%)' },
             }}

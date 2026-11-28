@@ -51,7 +51,7 @@ const PengaduanInbox = ({ rows, isLoading, isError, errorMessage, emptyMessage, 
                   {p.tingkat && <Typography variant="caption">Tingkat {p.tingkat}</Typography>}
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <IconUser size={13} />
-                    <Typography variant="caption" color={p.ditugaskan_ke ? 'text.secondary' : 'warning.dark'}>
+                    <Typography variant="caption" color={p.ditugaskan_ke ? 'text.secondary' : 'text.primary'}>
                       {p.ditugaskan_ke?.nama || 'Belum ditugaskan'}
                     </Typography>
                   </Box>

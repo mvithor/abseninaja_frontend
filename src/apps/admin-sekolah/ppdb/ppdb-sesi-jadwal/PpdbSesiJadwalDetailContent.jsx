@@ -698,7 +698,7 @@ const PpdbSesiJadwalDetailContent = ({
                 </Tooltip>
 
                 {String(cancelReason || "").trim().length > 0 && String(cancelReason || "").trim().length < 3 ? (
-                  <Typography sx={{ mt: 0.75, color: "warning.main", fontSize: 12 }}>
+                  <Typography sx={{ mt: 0.75, color: "text.primary", fontSize: 12 }}>
                     cancelled_reason minimal 3 karakter
                   </Typography>
                 ) : null}

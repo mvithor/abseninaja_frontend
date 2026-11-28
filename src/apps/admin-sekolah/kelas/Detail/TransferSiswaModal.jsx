@@ -153,7 +153,7 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
           onClick={handleSubmit}
           variant="contained"
           disabled={!kelasTujuan?.id || !selectedIds?.length || mutation.isPending || isKelasLoading}
-          sx={{ backgroundColor: '#2F327D', '&:hover': { backgroundColor: '#280274' } }}
+          sx={{ color: '#fff', backgroundColor: '#2F327D', '&:hover': { backgroundColor: '#280274' } }}
           startIcon={mutation.isPending ? <CircularProgress size={16} /> : null}
         >
           {mutation.isPending ? 'Memproses…' : 'Transfer'}
