@@ -794,6 +794,13 @@ describe('keputusan pemilik 28 Nov 2026', () => {
     teksTampil().forEach((t) => assert.doesNotMatch(t, /jurnal[^.]*\bdi sistem\b|pusat unduh guru/i, t));
   });
 
+  it('wali kelas hanya melihat jurnal kelas di aplikasi ponsel', () => {
+    assert.deepEqual(kartu(IDX.guru, 'Wali kelas dan piket').deskripsi, {
+      web: 'Wali kelas melihat jurnal kelas di aplikasi ponsel. Ada piket dan profil murid binaan.',
+      mobile: 'Piket, murid binaan, lihat jurnal kelas di ponsel.',
+    });
+  });
+
   it('C3 dan D3: kabar kehadiran dikirim ke aplikasi wali, tanpa kata "otomatis"', () => {
     assert.deepEqual(kartu(IDX.wali, 'Kabar kehadiran ke wali').deskripsi, {
       web: 'Kabar kehadiran dikirim ke aplikasi wali.',

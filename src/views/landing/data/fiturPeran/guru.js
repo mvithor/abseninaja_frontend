@@ -67,7 +67,7 @@ export const PERAN_GURU = {
           grup: 'Pembelajaran',
           ikon: IconUserCheck,
           judul: 'Wali kelas dan piket',
-          deskripsi: { web: 'Jurnal kelas, piket, dan profil murid binaan untuk wali kelas.', mobile: 'Jurnal kelas, piket, dan murid binaan.' },
+          deskripsi: { web: 'Wali kelas melihat jurnal kelas di aplikasi ponsel. Ada piket dan profil murid binaan.', mobile: 'Piket, murid binaan, lihat jurnal kelas di ponsel.' },
           tag: ['Jurnal kelas', 'Piket', 'Murid binaan'],
         },
         {

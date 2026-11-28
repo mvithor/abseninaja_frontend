@@ -14,7 +14,8 @@
 // Penyimpangan kedua (keputusan pemilik 28 Nov 2026): jurnal harian dan unduhannya
 // disebut di aplikasi ponsel; kabar kehadiran "dikirim ke aplikasi wali" tanpa kata
 // otomatis; notifikasi tugas, penilaian, kotak masuk, dan pengingat mengajar belum
-// diuji di perangkat, jadi berchip Segera dan berbentuk rencana.
+// diuji di perangkat, jadi berchip Segera dan berbentuk rencana. Wali kelas hanya
+// melihat jurnal kelas (riwayat dan rincian) di aplikasi ponsel, bukan mengisinya.
 // Mengubah naskah berarti memperbarui berkas ini, lalu data/fiturPeran/*.js.
 export const GOLDEN = [
   {
@@ -53,7 +54,7 @@ export const GOLDEN = [
           ['Jadwal', 'Jadwal mengajar', 'Guru melihat jadwal mengajar hari ini, kelas hari ini, dan mingguan.', 'Jadwal mengajar harian dan mingguan.', ['Hari ini', 'Kelas', 'Mingguan'], null, []],
           ['Pembelajaran', 'Jurnal harian mengajar', 'Guru mencatat jurnal mengajar harian di aplikasi ponsel.', 'Jurnal mengajar harian di aplikasi ponsel.', ['Jurnal', 'Harian'], null, ['H-4']],
           ['Pembelajaran', 'Tugas', 'Guru memberi tugas per mapel, murid mengumpulkannya lewat aplikasi.', 'Tugas per mapel dan pengumpulannya.', ['Tugas', 'Pengumpulan'], null, []],
-          ['Pembelajaran', 'Wali kelas dan piket', 'Jurnal kelas, piket, dan profil murid binaan untuk wali kelas.', 'Jurnal kelas, piket, dan murid binaan.', ['Jurnal kelas', 'Piket', 'Murid binaan'], null, []],
+          ['Pembelajaran', 'Wali kelas dan piket', 'Wali kelas melihat jurnal kelas di aplikasi ponsel. Ada piket dan profil murid binaan.', 'Piket, murid binaan, lihat jurnal kelas di ponsel.', ['Jurnal kelas', 'Piket', 'Murid binaan'], null, []],
           ['Pembelajaran', 'Ringkasan mengajar', 'Guru melihat ringkasan kegiatan mengajarnya sendiri.', 'Ringkasan mengajar untuk guru sendiri.', ['Ringkasan'], null, ['H-4']],
           ['Pembelajaran', 'LAKSANA, analitik pembelajaran untuk guru', 'Guru akan melihat penanda dari nilai dan kehadiran. Analitik untuk guru, bukan tentang guru.', 'Guru akan dapat penanda, keputusan tetap di guru.', ['Impor dari Excel', 'Nilai per tujuan', 'Saran tindak lanjut'], 'segera', ['H-5']],
           ['Penilaian', 'Penilaian langsung', 'Penilaian langsung dicatat guru di sistem.', 'Penilaian langsung dicatat guru.', ['Penilaian langsung'], null, []],
