@@ -26,6 +26,7 @@ import * as untukSekolah from '../data/untukSekolah.js';
 import * as paket from '../data/paket.js';
 import * as beranda from '../data/beranda.js';
 import * as analitik from '../data/analitik.js';
+import * as guruMandiri from '../data/guruMandiri.js';
 
 // "Verifikasi H-2, H-5" -> ['H-2', 'H-5']; tanpa penanda -> [].
 const kode = (v) => (typeof v === 'string' ? [...v.matchAll(/H-\d+/g)].map((m) => m[0]) : []);
@@ -517,7 +518,7 @@ describe('koreksi klaim G3: Paket', () => {
     assert.equal(modul('Perizinan').deskripsi, 'Izin tercatat, rekap bisa diunduh.');
     assert.equal(modul('Keuangan dan SPP'), undefined);
     assert.equal(modul('Kabar wali murid').deskripsi, 'Notifikasi di aplikasi wali.');
-    assert.equal(modul('Data murid dan pegawai').deskripsi, 'Satu data untuk semua fitur.');
+    assert.equal(modul('Data murid dan pegawai').deskripsi, 'Dipakai bersama antarfitur.');
     const a = modul('Analitik pembelajaran');
     assert.equal(a.deskripsi, 'Segera dipakai guru.');
     assert.equal(a.chip, 'segera');
@@ -566,12 +567,13 @@ describe('koreksi klaim G4: Beranda', () => {
     ]);
     assert.deepEqual(beranda.SEBELUM_SESUDAH.sesudah.butir, [
       'Absensi QR langsung masuk rekap',
-      'Jurnal mengajar dicatat di sistem',
+      'Jurnal mengajar dicatat di aplikasi ponsel',
       'Jadwal sekolah di satu tempat',
-      'Wali menerima kabar otomatis',
+      'Kabar kehadiran dikirim ke aplikasi wali',
     ]);
     assert.equal(beranda.SEBELUM_SESUDAH.sebelum.verifikasi, 'Verifikasi H-25');
-    assert.equal(beranda.SEBELUM_SESUDAH.sub.mobile, 'Dicatat sekali, dipakai di semua fitur.');
+    assert.equal(beranda.SEBELUM_SESUDAH.sub.mobile, 'Data murid dan pegawai dipakai bersama.');
+    assert.equal(beranda.HERO.judul, 'Dari gerbang sampai ruang kelas, *data murid dan pegawai dipakai bersama.*');
   });
 
   it('fitur: judul, kartu, chip Segera, dan banner analitik', () => {
@@ -592,10 +594,10 @@ describe('koreksi klaim G4: Beranda', () => {
   });
 
   it('komunikasi, FAQ, dan peraga', () => {
-    assert.equal(beranda.KOMUNIKASI.judul, 'Wali murid menerima *kabar kehadiran di aplikasi*');
-    assert.equal(beranda.KOMUNIKASI.sub.web, 'Kabar kehadiran sampai ke wali lewat notifikasi di aplikasi.');
+    assert.equal(beranda.KOMUNIKASI.judul, 'Kabar kehadiran dikirim ke *aplikasi wali*');
+    assert.equal(beranda.KOMUNIKASI.sub.web, 'Dikirim sebagai notifikasi di aplikasi wali murid.');
     assert.equal(beranda.KOMUNIKASI.sub.mobile, 'Kabar kehadiran lewat notifikasi aplikasi.');
-    assert.deepEqual(beranda.KOMUNIKASI.kanal, ['Aplikasi wali', 'Notifikasi otomatis']);
+    assert.deepEqual(beranda.KOMUNIKASI.kanal, ['Aplikasi wali', 'Notifikasi aplikasi']);
     const faq = beranda.FAQ.kelompok.flatMap((k) => k.butir);
     const jawab = (q) => faq.find((b) => b.q === q);
     assert.equal(jawab('Apa itu Absenin Aja?').a, 'Sistem sekolah untuk absensi QR, jadwal, jurnal guru, dan kabar kehadiran wali murid.');
@@ -748,4 +750,80 @@ describe('audit angka hitungan pada data landing', () => {
     assert.equal(analitik.FITUR.sub.mobile, '12 fitur dalam 4 kelompok');
   });
 
+});
+
+describe('keputusan pemilik 28 Nov 2026', () => {
+  const kartu = (i, judul) => kartuPeran(i).find((x) => x.judul === judul);
+  const teksTampil = () => kumpulkanTeks([...Object.values(beranda), ...Object.values(paket), ...Object.values(guruMandiri), PERAN]);
+
+  it('B1: gratis 3 bulan, khusus dasbor Analitik Pembelajaran', () => {
+    const butir = guruMandiri.FAQ.butir.find((b) => b.q === 'Apakah akun guru mandiri gratis?');
+    assert.equal(
+      butir.a,
+      'Akun guru mandiri gratis selama 3 bulan, khusus untuk dasbor Analitik Pembelajaran. Ketentuan selanjutnya dijelaskan saat permintaan akun disetujui.',
+    );
+    assert.doesNotMatch(readFileSync(fileURLToPath(new URL('../data/guruMandiri.js', import.meta.url)), 'utf8'), /masa percobaan/i);
+  });
+
+  it('B3: jawaban penghubungan ke sekolah tidak diubah dan tetap bertanda', () => {
+    const butir = guruMandiri.FAQ.butir.find((b) => b.q === 'Bisakah nanti dihubungkan ke sekolah?');
+    assert.equal(butir.a, 'Bisa. Jika sekolah Anda kelak memakai Absenin Aja, akun dan data Anda dapat dihubungkan.');
+    assert.equal(butir.verifikasi, true);
+  });
+
+  it('B4: jaminan data bertautan ke Kebijakan Privasi', () => {
+    const [jaminan] = guruMandiri.AKUN.formulir.jaminan;
+    assert.equal(jaminan.label, 'Data dipakai hanya untuk membuat akun');
+    assert.deepEqual(jaminan.tautan, { label: 'Kebijakan Privasi', rute: 'kebijakanPrivasi' });
+  });
+
+  it('B6: peraga Perlu perhatian guru mandiri berlabel "Contoh tampilan"', () => {
+    assert.equal(guruMandiri.APA.mock.label, 'Contoh tampilan');
+  });
+
+  it('C2: jurnal harian guru dan unduhannya disebut di aplikasi ponsel', () => {
+    assert.deepEqual(kartu(IDX.guru, 'Jurnal harian mengajar').deskripsi, {
+      web: 'Guru mencatat jurnal mengajar harian di aplikasi ponsel.',
+      mobile: 'Jurnal mengajar harian di aplikasi ponsel.',
+    });
+    assert.deepEqual(kartu(IDX.guru, 'Unduh jurnal dan rekap mapel').deskripsi, {
+      web: 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh di aplikasi ponsel.',
+      mobile: 'PDF jurnal, absensi, dan nilai di ponsel.',
+    });
+    teksTampil().forEach((t) => assert.doesNotMatch(t, /jurnal[^.]*\bdi sistem\b|pusat unduh guru/i, t));
+  });
+
+  it('C3 dan D3: kabar kehadiran dikirim ke aplikasi wali, tanpa kata "otomatis"', () => {
+    assert.deepEqual(kartu(IDX.wali, 'Kabar kehadiran ke wali').deskripsi, {
+      web: 'Kabar kehadiran dikirim ke aplikasi wali.',
+      mobile: 'Kabar kehadiran dikirim ke aplikasi wali.',
+    });
+    assert.equal(kartu(IDX.wali, 'Kabar kehadiran ke wali').chip, undefined);
+    assert.equal(PERAN[IDX.wali].deskripsi.web, 'Kabar kehadiran dikirim ke aplikasi wali, dan data anak dilihat di sana. Beberapa fitur berstatus Segera.');
+    teksTampil().forEach((t) => assert.doesNotMatch(t, /(kabar|notifikasi|pengingat)[^.]*otomatis|menerima kabar/i, t));
+  });
+
+  it('C3: notifikasi tugas, penilaian, kotak masuk, dan pengingat mengajar berchip Segera dalam bentuk rencana', () => {
+    [
+      [IDX.wali, 'Notifikasi tugas', 'Wali akan menerima notifikasi saat guru memberi tugas untuk anak.'],
+      [IDX.wali, 'Notifikasi penilaian', 'Wali akan menerima notifikasi saat nilai anak dicatat guru.'],
+      [IDX.guru, 'Notifikasi', 'Guru akan menerima notifikasi di kotak masuk, termasuk pengingat mengajar.'],
+      [IDX.murid, 'Notifikasi', 'Murid akan menerima notifikasi di kotak masuk aplikasi.'],
+    ].forEach(([i, judul, web]) => {
+      assert.equal(kartu(i, judul).chip, 'segera', judul);
+      assert.equal(kartu(i, judul).deskripsi.web, web);
+    });
+  });
+
+  it('D1: klaim mutlak lama tidak kembali', () => {
+    teksTampil().forEach((t) => assert.doesNotMatch(t, /semua tercatat|satu data untuk semua|dipakai di semua fitur/i, t));
+  });
+
+  it('E2: index.html berbahasa Indonesia dengan deskripsi tanpa klaim mutlak', () => {
+    const html = readFileSync(fileURLToPath(new URL('../../../../index.html', import.meta.url)), 'utf8');
+    assert.match(html, /<html lang="id">/);
+    const [, deskripsi] = html.match(/<meta name="description" content="([^"]*)"/);
+    assert.equal(deskripsi, 'Absensi QR, jadwal sekolah, serta data murid dan pegawai. Kabar kehadiran dikirim ke aplikasi wali.');
+    assert.doesNotMatch(deskripsi, /semua|satu sistem|otomatis|\banda\b/i);
+  });
 });

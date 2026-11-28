@@ -52,7 +52,7 @@ export const PERAN_GURU = {
           grup: 'Pembelajaran',
           ikon: IconBook,
           judul: 'Jurnal harian mengajar',
-          deskripsi: { web: 'Guru mencatat jurnal mengajar harian di sistem.', mobile: 'Jurnal mengajar harian di sistem.' },
+          deskripsi: { web: 'Guru mencatat jurnal mengajar harian di aplikasi ponsel.', mobile: 'Jurnal mengajar harian di aplikasi ponsel.' },
           tag: ['Jurnal', 'Harian'],
           verifikasi: 'Verifikasi H-4',
         },
@@ -105,7 +105,7 @@ export const PERAN_GURU = {
           grup: 'Layanan',
           ikon: IconDownload,
           judul: 'Unduh jurnal dan rekap mapel',
-          deskripsi: { web: 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh dari pusat unduh guru.', mobile: 'Unduh PDF jurnal, absensi, dan rekap nilai.' },
+          deskripsi: { web: 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh di aplikasi ponsel.', mobile: 'PDF jurnal, absensi, dan nilai di ponsel.' },
           tag: ['Jurnal', 'Absensi mapel', 'Rekap nilai'],
         },
         {
@@ -120,8 +120,9 @@ export const PERAN_GURU = {
           grup: 'Komunikasi',
           ikon: IconBell,
           judul: 'Notifikasi',
-          deskripsi: { web: 'Guru menerima notifikasi di kotak masuk, termasuk pengingat mengajar otomatis.', mobile: 'Kotak masuk dan pengingat mengajar.' },
+          deskripsi: { web: 'Guru akan menerima notifikasi di kotak masuk, termasuk pengingat mengajar.', mobile: 'Kotak masuk dan pengingat mengajar.' },
           tag: ['Kotak masuk', 'Pengingat mengajar'],
+          chip: 'segera',
           verifikasi: 'Verifikasi H-22',
         },
         {

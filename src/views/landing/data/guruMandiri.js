@@ -7,11 +7,15 @@
 // `verifikasi` (true atau teks label) = klaim yang belum diverifikasi. Penandanya
 // tampil hanya bila flags.tampilkanPenandaDesain menyala.
 //
+// Dikonfirmasi pemilik 28 Nov 2026:
+//  - "Data nilai aman" dan jawaban FAQ "data nilai hanya terlihat akun sendiri"
+//  - "Data dipakai hanya untuk membuat akun", bertautan ke Kebijakan Privasi
+//  - gratis selama 3 bulan, khusus dasbor Analitik Pembelajaran
+//  - peraga "Perlu perhatian" tetap berisi angka dan nama murid contoh, berlabel
+//    "Contoh tampilan"
+//
 // DUMMY wajib diganti sebelum main (klaim contoh dari desain, belum terbukti):
-//  - "Data nilai aman", "Data dipakai hanya untuk membuat akun"
-//  - peraga "Perlu perhatian" (angka dan nama murid contoh)
-//  - tiga jawaban FAQ (gratis selama masa percobaan, data nilai hanya terlihat akun sendiri,
-//    bisa dihubungkan ke sekolah)
+//  - jawaban FAQ "bisa dihubungkan ke sekolah" (menunggu keputusan pemilik)
 //  - "Akun dibuat setelah tim memeriksa permintaan"
 import { IconChartLine, IconFileCheck, IconLock, IconSparkles, IconUserPlus } from '@tabler/icons-react';
 
@@ -34,7 +38,7 @@ export const HERO = {
     { ikon: IconFileCheck, label: 'Impor dari Excel' },
     { ikon: IconChartLine, label: 'Nilai per tujuan' },
     { ikon: IconSparkles, label: 'Saran tindak lanjut' },
-    { ikon: IconLock, label: 'Data nilai aman' }, // DUMMY wajib diganti sebelum main
+    { ikon: IconLock, label: 'Data nilai aman' }, // dikonfirmasi pemilik 28 Nov 2026
   ],
 };
 
@@ -50,7 +54,8 @@ export const APA = {
   // Data dummy peraga (dua baris, sesuai desain; MOCK_PERHATIAN di data/fitur.js memuat tiga).
   mock: {
     judul: 'Perlu perhatian',
-    verifikasi: 'Data contoh', // DUMMY wajib diganti sebelum main
+    label: 'Contoh tampilan',
+    verifikasi: 'Data contoh', // contoh berlabel, dikonfirmasi pemilik 28 Nov 2026
     ringkasan: [
       { label: 'Kelas', nilai: '5' },
       { label: 'Hadir rata-rata', nilai: '92%' },
@@ -104,7 +109,13 @@ export const AKUN = {
         mobile: 'Akun dibuat setelah permintaan diperiksa.',
       },
     },
-    jaminan: [{ ikon: IconLock, label: 'Data dipakai hanya untuk membuat akun' }], // DUMMY wajib diganti sebelum main
+    jaminan: [
+      {
+        ikon: IconLock,
+        label: 'Data dipakai hanya untuk membuat akun', // dikonfirmasi pemilik 28 Nov 2026
+        tautan: { label: 'Kebijakan Privasi', rute: 'kebijakanPrivasi' },
+      },
+    ],
   },
 };
 
@@ -115,13 +126,13 @@ export const FAQ = {
   butir: [
     {
       q: 'Apakah akun guru mandiri gratis?',
-      a: 'Akun guru mandiri disediakan tanpa biaya selama masa percobaan. Ketentuannya dijelaskan saat permintaan akun disetujui.',
-      verifikasi: true, // DUMMY wajib diganti sebelum main
+      a: 'Akun guru mandiri gratis selama 3 bulan, khusus untuk dasbor Analitik Pembelajaran. Ketentuan selanjutnya dijelaskan saat permintaan akun disetujui.',
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       q: 'Apakah data nilai saya aman?',
       a: 'Data nilai hanya bisa dilihat oleh akun Anda. Tidak ada guru lain yang dapat membukanya.',
-      verifikasi: true, // DUMMY wajib diganti sebelum main
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       q: 'Bisakah nanti dihubungkan ke sekolah?',

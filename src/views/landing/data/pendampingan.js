@@ -25,7 +25,7 @@ export const HERO = {
     { ikon: IconSchool, label: 'Pelatihan per peran', sub: 'Admin, guru, wali kelas' },
     { ikon: IconHeadset, label: 'Dukungan WhatsApp', sub: 'Jam kerja sekolah' },
   ],
-  // DUMMY: ganti dengan data produksi (rincian layanan belum diverifikasi)
+  // Rincian layanan dikonfirmasi pemilik 28 Nov 2026.
   verifikasi: 'Rincian layanan diverifikasi',
 };
 
@@ -72,7 +72,7 @@ export const ALUR = {
         mobile: 'Kebutuhan dipetakan, modul ditunjukkan.',
       },
       tag: ['Pemetaan kebutuhan', 'Tanpa komitmen'],
-      verifikasi: true, // DUMMY: ganti dengan data produksi (demo gratis tanpa komitmen)
+      verifikasi: true, // demo gratis tanpa komitmen: dikonfirmasi pemilik 28 Nov 2026
     },
     {
       label: 'Bersama tim',
@@ -100,7 +100,7 @@ export const ALUR = {
         mobile: 'Kendala dibantu pada jam kerja.',
       },
       tag: ['Jam kerja sekolah'],
-      verifikasi: true, // DUMMY: ganti dengan data produksi (dukungan WhatsApp jam kerja)
+      verifikasi: true, // dukungan WhatsApp jam kerja: dikonfirmasi pemilik 28 Nov 2026
     },
   ],
 };
@@ -115,7 +115,7 @@ export const BENTUK = {
       judul: 'Online',
       deskripsi: 'Lewat panggilan video atau WhatsApp.',
       tag: ['Termasuk di paket'],
-      verifikasi: true, // DUMMY: ganti dengan data produksi
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       ikon: IconUsers,
@@ -125,7 +125,7 @@ export const BENTUK = {
         mobile: 'Kunjungan untuk penyiapan atau pelatihan.',
       },
       tag: ['Per permintaan'],
-      verifikasi: true, // DUMMY: ganti dengan data produksi
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       ikon: IconTool,
@@ -135,7 +135,7 @@ export const BENTUK = {
         mobile: 'Kebutuhan baru dievaluasi bersama.',
       },
       tag: ['Dievaluasi bersama'],
-      verifikasi: true, // DUMMY: ganti dengan data produksi
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
   ],
 };
@@ -144,17 +144,17 @@ export const FAQ = {
   id: 'tanya-jawab-pendampingan',
   eyebrow: 'Pertanyaan umum',
   judul: 'Yang sering ditanyakan *soal pendampingan*',
-  verifikasi: 'Teks contoh', // DUMMY: ganti dengan data produksi
+  verifikasi: 'Teks contoh', // dikonfirmasi pemilik 28 Nov 2026
   butir: [
     {
       q: 'Apakah pendampingan berbayar?',
       a: 'Pendampingan sudah termasuk di setiap paket tanpa biaya tambahan.',
-      verifikasi: true, // DUMMY: ganti dengan data produksi
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       q: 'Berapa lama sampai sekolah bisa memakai?',
       a: 'Umumnya beberapa hari sampai dua minggu, tergantung kesiapan data murid dan pegawai.',
-      verifikasi: true, // DUMMY: ganti dengan data produksi
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       q: 'Bagaimana jika ada kendala setelah berjalan?',

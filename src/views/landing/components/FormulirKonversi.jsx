@@ -40,6 +40,17 @@ const sxBanner = {
   lineHeight: 1.55,
 };
 
+// Tautan di dalam teks kecil di bawah tombol kirim: bergaris bawah dan setinggi target sentuh.
+const sxTautanTeks = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: layout.targetSentuh,
+  color: colors.accent,
+  fontWeight: 600,
+  textDecoration: 'underline',
+  textUnderlineOffset: '3px',
+};
+
 // Panel sukses: fokus pindah ke judul (tabIndex -1) dan pengumuman lewat
 // region aria-live di kartu. Langkah berikutnya (opsional) berupa daftar bernomor.
 function PanelTerkirim({ judulRef, tingkatJudul = 'h2', sub, langkah = [] }) {
@@ -141,7 +152,8 @@ PanelTerkirim.propTypes = {
 //  judul      : judul kartu (`tingkatJudul`, bawaan h2)
 //  teksKirim  : teks tombol pada keadaan isian
 //  terkirim   : { sub, langkah? }
-//  jaminan    : [{ ikon, label, verifikasi? }] baris keterangan di bawah tombol;
+//  jaminan    : [{ ikon, label, tautan?, verifikasi? }] baris keterangan di bawah tombol;
+//               `tautan` = { label, rute } (kunci REGISTRI_RUTE) di sisi label;
 //               `verifikasi` (true atau teks label) = penanda desain di sisi label
 //  pesanWa    : pesan awal tautan WhatsApp pada keadaan "belum aktif"
 export default function FormulirKonversi({
@@ -357,15 +369,7 @@ export default function FormulirKonversi({
             <Box
               component={RouterLink}
               to={REGISTRI_RUTE.kebijakanPrivasi.to}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: layout.targetSentuh,
-                color: colors.accent,
-                fontWeight: 600,
-                textDecoration: 'underline',
-                textUnderlineOffset: '3px',
-              }}
+              sx={sxTautanTeks}
             >
               {T.privasi.tautan}
             </Box>
@@ -388,9 +392,18 @@ export default function FormulirKonversi({
               }}
             >
               {jaminan.map((j) => (
-                <Box key={j.label} component="li" sx={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                <Box
+                  key={j.label}
+                  component="li"
+                  sx={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px', alignItems: 'center' }}
+                >
                   <j.ikon size={14} stroke={2} aria-hidden="true" style={{ flex: 'none' }} />
                   {j.label}
+                  {j.tautan && (
+                    <Box component={RouterLink} to={REGISTRI_RUTE[j.tautan.rute].to} sx={sxTautanTeks}>
+                      {j.tautan.label}
+                    </Box>
+                  )}
                   <PenandaVerifikasi verifikasi={j.verifikasi} />
                 </Box>
               ))}
@@ -418,6 +431,7 @@ FormulirKonversi.propTypes = {
     PropTypes.shape({
       ikon: PropTypes.elementType,
       label: PropTypes.string,
+      tautan: PropTypes.shape({ label: PropTypes.string.isRequired, rute: PropTypes.string.isRequired }),
       verifikasi: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]),
     }),
   ),
