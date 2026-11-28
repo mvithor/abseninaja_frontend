@@ -25,8 +25,9 @@ const AMBANG = 4.5;
 const DITERIMA = [
   // Primary bawaan #5E5CE6 diputuskan pemilik tidak berubah: 4,44:1 di latar halaman #f0f0f0.
   /^light (BLUE|AQUA|PURPLE|GREEN|CYAN)_THEME: (tulisan|outlined|chip outlined) primary di default( hover)? /,
-  // Info mode gelap diputuskan tetap: 4,46:1 sebagai Typography di latar tema BLUE. Komponen tema sudah
-  // beralih ke warna teks biasa; tidak ada halaman yang menulis teks langsung dengan warna ini.
+  // Info mode gelap diputuskan tetap: 4,46:1 sebagai tulisan langsung di latar tema BLUE. Halaman memang memakai
+  // `color="info"`, tetapi pada Chip (termasuk StatPill) dan Alert, yang beralih ke warna teks biasa lewat
+  // override tema. Uji ini tidak memeriksa pemakaian baru `info` sebagai Typography atau tautan.
   /^dark BLUE_THEME: tulisan info di (paper|default) /,
 ];
 
