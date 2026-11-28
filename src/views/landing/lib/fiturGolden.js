@@ -16,6 +16,7 @@
 // otomatis; notifikasi tugas, penilaian, kotak masuk, dan pengingat mengajar belum
 // diuji di perangkat, jadi berchip Segera dan berbentuk rencana. Wali kelas hanya
 // melihat jurnal kelas (riwayat dan rincian) di aplikasi ponsel, bukan mengisinya.
+// Unduhan rekap nilai tidak disebut karena belum ada di aplikasi baru.
 // Mengubah naskah berarti memperbarui berkas ini, lalu data/fiturPeran/*.js.
 export const GOLDEN = [
   {
@@ -59,7 +60,7 @@ export const GOLDEN = [
           ['Pembelajaran', 'LAKSANA, analitik pembelajaran untuk guru', 'Guru akan melihat penanda dari nilai dan kehadiran. Analitik untuk guru, bukan tentang guru.', 'Guru akan dapat penanda, keputusan tetap di guru.', ['Impor dari Excel', 'Nilai per tujuan', 'Saran tindak lanjut'], 'segera', ['H-5']],
           ['Penilaian', 'Penilaian langsung', 'Penilaian langsung dicatat guru di sistem.', 'Penilaian langsung dicatat guru.', ['Penilaian langsung'], null, []],
           ['Penilaian', 'Nilai per kategori', 'Nilai per kategori dicatat dan direkap guru.', 'Nilai per kategori dicatat guru.', ['Nilai', 'Kategori'], null, []],
-          ['Layanan', 'Unduh jurnal dan rekap mapel', 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh di aplikasi ponsel.', 'PDF jurnal, absensi, dan nilai di ponsel.', ['Jurnal', 'Absensi mapel', 'Rekap nilai'], null, []],
+          ['Layanan', 'Unduh jurnal dan absensi mapel', 'PDF jurnal harian dan absensi mapel diunduh di aplikasi ponsel.', 'PDF jurnal dan absensi mapel di ponsel.', ['Jurnal', 'Absensi mapel'], null, []],
           ['Layanan', 'Perizinan guru', 'Guru mengajukan izin atau sakit dan memantau statusnya.', 'Ajukan izin atau sakit, pantau status.', ['Izin', 'Sakit', 'Status'], null, ['H-3']],
           ['Komunikasi', 'Notifikasi', 'Guru akan menerima notifikasi di kotak masuk, termasuk pengingat mengajar.', 'Kotak masuk dan pengingat mengajar.', ['Kotak masuk', 'Pengingat mengajar'], 'segera', ['H-22']],
           ['Perangkat ajar', 'Perangkat ajar', 'Guru akan mengunggah perangkat ajar dan melihat riwayat serta berkasnya.', 'Unggah perangkat ajar, lihat riwayatnya.', ['Unggah', 'Riwayat', 'Berkas'], 'segera', ['H-13']],

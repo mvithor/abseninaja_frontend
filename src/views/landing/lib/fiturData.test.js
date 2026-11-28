@@ -787,10 +787,13 @@ describe('keputusan pemilik 28 Nov 2026', () => {
       web: 'Guru mencatat jurnal mengajar harian di aplikasi ponsel.',
       mobile: 'Jurnal mengajar harian di aplikasi ponsel.',
     });
-    assert.deepEqual(kartu(IDX.guru, 'Unduh jurnal dan rekap mapel').deskripsi, {
-      web: 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh di aplikasi ponsel.',
-      mobile: 'PDF jurnal, absensi, dan nilai di ponsel.',
+    const unduhan = kartu(IDX.guru, 'Unduh jurnal dan absensi mapel');
+    assert.deepEqual(unduhan?.deskripsi, {
+      web: 'PDF jurnal harian dan absensi mapel diunduh di aplikasi ponsel.',
+      mobile: 'PDF jurnal dan absensi mapel di ponsel.',
     });
+    assert.deepEqual(unduhan.tag, ['Jurnal', 'Absensi mapel']);
+    teksTampil().forEach((t) => assert.doesNotMatch(t, /rekap nilai|(unduh|PDF)[^.]*\bnilai\b/i, t));
     teksTampil().forEach((t) => assert.doesNotMatch(t, /jurnal[^.]*\bdi sistem\b|pusat unduh guru/i, t));
   });
 

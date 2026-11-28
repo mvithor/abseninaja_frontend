@@ -104,9 +104,9 @@ export const PERAN_GURU = {
         {
           grup: 'Layanan',
           ikon: IconDownload,
-          judul: 'Unduh jurnal dan rekap mapel',
-          deskripsi: { web: 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh di aplikasi ponsel.', mobile: 'PDF jurnal, absensi, dan nilai di ponsel.' },
-          tag: ['Jurnal', 'Absensi mapel', 'Rekap nilai'],
+          judul: 'Unduh jurnal dan absensi mapel',
+          deskripsi: { web: 'PDF jurnal harian dan absensi mapel diunduh di aplikasi ponsel.', mobile: 'PDF jurnal dan absensi mapel di ponsel.' },
+          tag: ['Jurnal', 'Absensi mapel'],
         },
         {
           grup: 'Layanan',
