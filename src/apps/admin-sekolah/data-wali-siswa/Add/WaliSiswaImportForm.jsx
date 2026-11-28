@@ -510,6 +510,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
           sx={{
             textTransform: 'none',
             bgcolor: '#973BE0',
+            color: '#fff',
             '&:hover': { bgcolor: '#7d2dbd' },
             '&.Mui-disabled': { bgcolor: '#973BE0', opacity: 0.7, color: '#fff' },
           }}
