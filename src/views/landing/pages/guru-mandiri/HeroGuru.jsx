@@ -1,7 +1,10 @@
 import HeroHalaman from '../../components/HeroHalaman';
 import BarisKartuFakta from '../../components/BarisKartuFakta';
 import { renderTeks } from '../../components/renderTeks';
-import { HERO as D } from '../../data/guruMandiri';
+import { HERO } from '../../data/guruMandiri';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
+
+const D = sesuaiFormulir(HERO);
 
 // Hero Akun Guru Mandiri: dua tombol tautan jangkar (ke formulir dan ke cara
 // memakai) dan empat kartu fakta (seluler: dua kolom tanpa ikon).

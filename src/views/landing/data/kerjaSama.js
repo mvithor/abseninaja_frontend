@@ -80,7 +80,7 @@ export const FORMULIR = {
   formulir: {
     judul: 'Formulir kerja sama',
     teksKirim: 'Kirim Pengajuan',
-    // Teks pada tautan WhatsApp keadaan "Formulir belum aktif". Tidak ada di desain.
+    // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
     pesanWa: 'Halo Absenin Aja, saya ingin mengajukan kerja sama.',
     // Teks keadaan terkirim tidak ada di desain: memakai kalimat proses dari desain
     // (sama dengan sub bagian ini), seperti Akun Guru Mandiri.
@@ -92,6 +92,14 @@ export const FORMULIR = {
     },
     // DUMMY wajib diganti sebelum main: kalimat privasi desain; butuh tinjauan hukum UU PDP.
     jaminan: [{ ikon: IconLock, label: 'Data dipakai hanya untuk membalas', verifikasi: 'Verifikasi kalimat privasi (UU PDP)' }],
+    tanpaFormulir: {
+      judul: 'Ajukan kerja sama lewat WhatsApp',
+      ajakan: 'Kirim pesan ke tim, lalu sebutkan instansi dan bentuk kerja sama.',
+    },
+  },
+  // `tanpaFormulir` = teks pengganti saat formulir tidak aktif (lib/teksFormulir.js).
+  tanpaFormulir: {
+    sub: { web: 'Tim kami membalas lewat WhatsApp.', mobile: 'Dibalas lewat WhatsApp.' },
   },
 };
 
@@ -103,4 +111,8 @@ export const CTA = {
   sub: 'Kami terbuka. Kirim saja pengajuannya.',
   aksiUtama: { label: 'Jadwalkan Demo', rute: 'demo' },
   aksiKedua: { label: 'Ajukan Kerja Sama', href: `#${FORMULIR.id}` },
+  tanpaFormulir: {
+    sub: 'Kami terbuka. Ajukan lewat WhatsApp.',
+    aksiKedua: { label: 'Ajukan lewat WhatsApp', href: `#${FORMULIR.id}` },
+  },
 };

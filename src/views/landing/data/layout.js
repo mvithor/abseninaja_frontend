@@ -22,14 +22,24 @@ export const PROMO_ANALITIK = {
   aksi: { label: 'Minta akun', ...R.akunGuruMandiri },
   aksiSeluler: true,
   labelTutup: PROMO.labelTutup,
+  // Teks pengganti saat formulir tidak aktif (lib/teksFormulir.js). Pendek karena
+  // tautan ini tampil juga di seluler.
+  tanpaFormulir: { aksi: { label: 'Minta lewat WhatsApp', ...R.akunGuruMandiri } },
+};
+
+const AFILIATOR_FOOTER = {
+  judul: 'Kenal sekolah lain yang butuh ini?',
+  deskripsi: 'Perkenalkan Absenin Aja ke jaringan Anda lewat program afiliator.',
+  aksi: { label: 'Daftar Afiliator', ...R.afiliator },
 };
 
 export const FOOTER = {
-  afiliator: {
-    judul: 'Kenal sekolah lain yang butuh ini?',
-    deskripsi: 'Perkenalkan Absenin Aja ke jaringan Anda lewat program afiliator.',
-    aksi: { label: 'Daftar Afiliator', ...R.afiliator },
-  },
+  afiliator: AFILIATOR_FOOTER,
+  // Selama halaman afiliator belum dibuka, tombolnya nonaktif dan labelnya tetap:
+  // tidak ada jalur pendaftaran yang dijanjikan.
+  tanpaFormulir: R.afiliator.tersedia
+    ? { afiliator: { ...AFILIATOR_FOOTER, aksi: { label: 'Daftar lewat WhatsApp', ...R.afiliator } } }
+    : {},
   // Versi seluler dari gen/short.py.
   tagline: { web: 'Absensi dan tata kelola sekolah di satu sistem.', mobile: 'Tata kelola sekolah, satu sistem.' },
   kolom: [

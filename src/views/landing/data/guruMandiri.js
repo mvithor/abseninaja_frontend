@@ -24,6 +24,7 @@ export const META = {
   description: 'Guru bisa memakainya sendiri, dari nilai yang sudah ada.',
 };
 
+// `tanpaFormulir` = teks pengganti saat formulir tidak aktif (lib/teksFormulir.js).
 export const HERO = {
   eyebrow: 'Akun Guru Mandiri',
   judul: 'Analitik pembelajaran, *tanpa menunggu sekolah.*',
@@ -40,6 +41,9 @@ export const HERO = {
     { ikon: IconSparkles, label: 'Saran tindak lanjut' },
     { ikon: IconLock, label: 'Data nilai aman' }, // dikonfirmasi pemilik 28 Nov 2026
   ],
+  tanpaFormulir: {
+    aksiUtama: { label: 'Minta Akun lewat WhatsApp', href: '#minta-akun' },
+  },
 };
 
 export const APA = {
@@ -68,24 +72,35 @@ export const APA = {
   },
 };
 
+const LANGKAH_CARA = [
+  {
+    ikon: IconUserPlus,
+    judul: '1. Minta akun',
+    deskripsi: { web: 'Isi formulir, tim kami menyiapkan akun Anda.', mobile: 'Isi formulir, akun kami siapkan.' },
+    aksen: true,
+  },
+  { ikon: IconFileCheck, judul: '2. Impor nilai', deskripsi: 'Unggah berkas Excel nilai kelas Anda.' },
+  {
+    ikon: IconChartLine,
+    judul: '3. Lihat hasilnya',
+    deskripsi: { web: 'Murid yang perlu perhatian muncul di dasbor.', mobile: 'Murid yang perlu perhatian muncul.' },
+  },
+];
+
 export const CARA = {
   id: 'cara-memakai',
   eyebrow: 'Cara memakai',
   judul: 'Tiga langkah *tanpa sekolah*',
-  langkah: [
-    {
-      ikon: IconUserPlus,
-      judul: '1. Minta akun',
-      deskripsi: { web: 'Isi formulir, tim kami menyiapkan akun Anda.', mobile: 'Isi formulir, akun kami siapkan.' },
-      aksen: true,
-    },
-    { ikon: IconFileCheck, judul: '2. Impor nilai', deskripsi: 'Unggah berkas Excel nilai kelas Anda.' },
-    {
-      ikon: IconChartLine,
-      judul: '3. Lihat hasilnya',
-      deskripsi: { web: 'Murid yang perlu perhatian muncul di dasbor.', mobile: 'Murid yang perlu perhatian muncul.' },
-    },
-  ],
+  langkah: LANGKAH_CARA,
+  tanpaFormulir: {
+    langkah: [
+      {
+        ...LANGKAH_CARA[0],
+        deskripsi: { web: 'Hubungi lewat WhatsApp, tim kami menyiapkan akun.', mobile: 'Hubungi lewat WhatsApp, akun kami siapkan.' },
+      },
+      ...LANGKAH_CARA.slice(1),
+    ],
+  },
 };
 
 export const AKUN = {
@@ -99,7 +114,7 @@ export const AKUN = {
   formulir: {
     judul: 'Formulir permintaan akun',
     teksKirim: 'Kirim Permintaan',
-    // Teks pada tautan WhatsApp keadaan "Formulir belum aktif". Tidak ada di desain.
+    // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
     pesanWa: 'Halo Absenin Aja, saya ingin meminta akun guru mandiri.',
     // Teks keadaan terkirim tidak ada di desain Guru Mandiri: memakai judul bersama
     // formulir dan kalimat proses dari desain (sama dengan sub bagian ini).
@@ -116,6 +131,16 @@ export const AKUN = {
         tautan: { label: 'Kebijakan Privasi', rute: 'kebijakanPrivasi' },
       },
     ],
+    tanpaFormulir: {
+      judul: 'Minta akun lewat WhatsApp',
+      ajakan: 'Kirim pesan ke tim, lalu sebutkan nama sekolah dan mata pelajaran.',
+    },
+  },
+  tanpaFormulir: {
+    sub: {
+      web: 'Permintaan dikirim lewat WhatsApp. Akun dibuat setelah tim memeriksanya.',
+      mobile: 'Lewat WhatsApp, akun dibuat setelah diperiksa.',
+    },
   },
 };
 
@@ -150,4 +175,10 @@ export const CTA = {
   },
   aksiUtama: { label: 'Jadwalkan Demo', rute: 'demo' },
   aksiKedua: { label: 'Lihat Fitur', rute: 'fitur' },
+  tanpaFormulir: {
+    sub: {
+      web: 'Minta akun lewat WhatsApp, impor nilai, dan lihat hasilnya.',
+      mobile: 'Minta akun lewat WhatsApp, impor nilai, lihat hasil.',
+    },
+  },
 };

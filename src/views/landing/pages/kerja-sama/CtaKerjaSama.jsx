@@ -1,7 +1,10 @@
 import BannerCta from '../../components/BannerCta';
 import { renderTeks } from '../../components/renderTeks';
 import { propsAksi } from '../../data/aksi';
-import { CTA as D } from '../../data/kerjaSama';
+import { CTA } from '../../data/kerjaSama';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
+
+const D = sesuaiFormulir(CTA);
 
 // Banner penutup Kerja Sama. Jarak bawah 96 px di semua lebar (desain web dan
 // seluler). Tombol kedua menaut ke jangkar formulir di halaman ini (simpangan dari

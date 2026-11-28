@@ -2,7 +2,10 @@ import { GlobalStyles } from '@mui/material';
 import RelJangkar from './RelJangkar';
 import FabJangkar from './FabJangkar';
 import useBagianAktif from './useBagianAktif';
-import { NAV_JANGKAR as D } from '../../data/analitik';
+import { NAV_JANGKAR } from '../../data/analitik';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
+
+const D = sesuaiFormulir(NAV_JANGKAR);
 
 // Navigasi jangkar di dalam halaman (Cara kerja, Fitur, Penanda, Jalur akun,
 // FAQ). Di desain menu ini ada di header; header milik LandingLayout, jadi

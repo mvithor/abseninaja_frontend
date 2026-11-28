@@ -7,8 +7,11 @@ import PenandaVerifikasi from '../../components/PenandaVerifikasi';
 import { DaftarBlob } from '../../components/Blob';
 import { renderTeks } from '../../components/renderTeks';
 import { propsAksi } from '../../data/aksi';
-import { KELAS_LATIHAN as D } from '../../data/analitik';
+import { KELAS_LATIHAN } from '../../data/analitik';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { blobs, colors, gradients, radius, shadows } from '../../theme/tokens';
+
+const D = sesuaiFormulir(KELAS_LATIHAN);
 
 // Ajakan Kelas latihan: panel gradasi satu baris (teks di kiri, tombol di
 // kanan; menumpuk di seluler). Kelas latihan ada di dalam akun, jadi tombol

@@ -406,10 +406,10 @@ export const flags = {
   // formulir boleh mengirim. Aktif bila VITE_LANDING_FORM_URL berisi endpoint
   // VALID (https; lihat lib/endpoint.js), atau di DEV (mode simulasi, lihat
   // lib/kirimFormulir.js).
-  // Di produksi tanpa endpoint: formulir tampil nonaktif dan jujur, tidak pernah
-  // menampilkan "terkirim". GERBANG RILIS sebelum `main`: endpoint formulir
-  // harus ada (KONTAK_RESMI di data/kontak.js sudah true sehingga panel nonaktif
-  // menautkan WhatsApp resmi).
+  // Di produksi tanpa endpoint: formulir tidak dirender sama sekali; kartunya
+  // diganti ajakan WhatsApp resmi dan teks sekitarnya ikut menyebut WhatsApp
+  // (lib/teksKeadaan.js). Rilis tanpa formulir diputuskan pemilik 28 Nov 2026;
+  // formulir (bersama pilihan jam demo) menyusul Januari 2027.
   formulirAktif:
     endpointValid(import.meta.env.VITE_LANDING_FORM_URL, { dev: import.meta.env.DEV }) !== null || import.meta.env.DEV,
   // Gerbang rilis halaman Analitik Pembelajaran (LAD) tidak ada di sini: sumber

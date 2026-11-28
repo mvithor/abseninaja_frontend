@@ -4,8 +4,12 @@ import JudulSeksi from '../../components/JudulSeksi';
 import BarisKartuFakta from '../../components/BarisKartuFakta';
 import FormulirKonversi from '../../components/FormulirKonversi';
 import { renderTeks } from '../../components/renderTeks';
-import { FORMULIR, HERO as D } from '../../data/jadwalkanDemo';
+import { FORMULIR, HERO } from '../../data/jadwalkanDemo';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { blobs, huruf } from '../../theme/tokens';
+
+const D = sesuaiFormulir(HERO);
+const F = sesuaiFormulir(FORMULIR);
 
 // Hero Jadwalkan Demo: kolom kiri (judul, subjudul, tiga kartu ringkas) dan
 // kolom kanan formulir empat keadaan; satu kolom di bawah md (teks lebih dulu).
@@ -47,11 +51,12 @@ export default function HeroDemo() {
       </Box>
       <FormulirKonversi
         jenis="demo"
-        judul={FORMULIR.judul}
-        teksKirim={FORMULIR.teksKirim}
-        pesanWa={FORMULIR.pesanWa}
-        terkirim={{ sub: renderTeks(FORMULIR.terkirim.sub), langkah: FORMULIR.terkirim.langkah }}
-        jaminan={FORMULIR.jaminan}
+        judul={F.judul}
+        teksKirim={F.teksKirim}
+        pesanWa={F.pesanWa}
+        ajakan={F.ajakan}
+        terkirim={{ sub: renderTeks(F.terkirim.sub), langkah: F.terkirim.langkah }}
+        jaminan={F.jaminan}
       />
     </Seksi>
   );
