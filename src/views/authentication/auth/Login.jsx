@@ -19,10 +19,11 @@ const highlights = [
 const Login = () => {
   const theme = useTheme();
   const gelap = theme.palette.mode === 'dark';
-  // Panel brand bertulisan putih; warna tema mode gelap yang terang digelapkan dulu.
+  // Panel brand kiri bertulisan putih; warna tema mode gelap yang terang digelapkan dulu.
+  // Warna pekat ini khusus panel kiri dan hiasan halaman, jangan dipakai untuk tulisan di panel form.
   const pekat = (warna) => (gelap ? darken(warna, 0.5) : warna);
-  const primary = pekat(theme.palette.primary.main);
-  const secondary = pekat(theme.palette.secondary.main);
+  const brandPrimary = pekat(theme.palette.primary.main);
+  const brandSecondary = pekat(theme.palette.secondary.main);
   const user = useSelector((state) => state.user);
   const location = useLocation();
 
@@ -51,8 +52,8 @@ const Login = () => {
           justifyContent: 'center',
           p: { xs: 2, sm: 4 },
           overflow: 'hidden',
-          background: `linear-gradient(135deg, ${alpha(primary, 0.12)} 0%, #eef2ff 45%, ${alpha(
-            secondary,
+          background: `linear-gradient(135deg, ${alpha(brandPrimary, 0.12)} 0%, #eef2ff 45%, ${alpha(
+            brandSecondary,
             0.14,
           )} 100%)`,
         }}
@@ -66,7 +67,7 @@ const Login = () => {
             width: 460,
             height: 460,
             borderRadius: '50%',
-            background: alpha(primary, 0.55),
+            background: alpha(brandPrimary, 0.55),
             filter: 'blur(130px)',
           }}
         />
@@ -78,7 +79,7 @@ const Login = () => {
             width: 520,
             height: 520,
             borderRadius: '50%',
-            background: alpha(secondary, 0.45),
+            background: alpha(brandSecondary, 0.45),
             filter: 'blur(150px)',
           }}
         />
@@ -107,7 +108,7 @@ const Login = () => {
             borderRadius: 5,
             overflow: 'hidden',
             border: `1px solid ${alpha('#ffffff', 0.6)}`,
-            boxShadow: `0 40px 80px -30px ${alpha(primary, 0.45)}`,
+            boxShadow: `0 40px 80px -30px ${alpha(brandPrimary, 0.45)}`,
             backdropFilter: 'blur(22px)',
             backgroundColor: alpha('#ffffff', 0.55),
           }}
@@ -123,8 +124,8 @@ const Login = () => {
               p: { md: 5, lg: 7 },
               color: '#fff',
               overflow: 'hidden',
-              background: `linear-gradient(135deg, ${alpha(primary, 0.92)} 0%, ${alpha(
-                secondary,
+              background: `linear-gradient(135deg, ${alpha(brandPrimary, 0.92)} 0%, ${alpha(
+                brandSecondary,
                 0.92,
               )} 100%)`,
             }}
@@ -150,7 +151,8 @@ const Login = () => {
                 width: 300,
                 height: 300,
                 borderRadius: '50%',
-                background: alpha('#ffffff', 0.1),
+                // Hiasan ini berada di belakang teks hak cipta, jadi menggelapkan (bukan memutihkan) latarnya.
+                background: alpha('#000000', 0.12),
                 filter: 'blur(6px)',
               }}
             />
@@ -179,7 +181,7 @@ const Login = () => {
               </Stack>
             </Box>
 
-            <Typography sx={{ position: 'relative', zIndex: 1, opacity: 0.75, fontSize: 13 }}>
+            <Typography sx={{ position: 'relative', zIndex: 1, fontSize: 13 }}>
               © {new Date().getFullYear()} Absenin Aja. Seluruh hak cipta dilindungi.
             </Typography>
           </Grid>
@@ -209,7 +211,7 @@ const Login = () => {
                   mb: 4,
                   fontSize: 14,
                   color: 'text.secondary',
-                  '&:hover': { color: primary },
+                  '&:hover': { color: theme.palette.primary.main },
                 }}
               >
                 <IconArrowLeft size={16} /> Kembali ke beranda
