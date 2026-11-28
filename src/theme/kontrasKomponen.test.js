@@ -185,3 +185,23 @@ test('ikon peringatan banner data tertinggal tidak lebih redup daripada warna la
     }
   }
 });
+
+test('sesi kalender BK lain berisian primer tidak dipudarkan pada mode gelap', () => {
+  const berkas = sumber.find((b) => b.nama === 'apps/guru-bk/jadwal/KalenderJadwal.jsx');
+  let badan;
+  telusuri(berkas.pohon, (simpul) => {
+    if (simpul.type === 'VariableDeclarator' && simpul.id.name === 'eventPropGetter') badan = teks(berkas, simpul.init);
+  });
+  assert.ok(badan, 'eventPropGetter tidak ditemukan');
+  for (const namaTema of ['BLUE_THEME', 'AQUA_THEME', 'PURPLE_THEME', 'GREEN_THEME', 'CYAN_THEME', 'ORANGE_THEME']) {
+    const tema = susunTema({ mode: 'dark', namaTema, borderRadius: 7, direction: 'ltr' });
+    // Fungsi gaya dijalankan dengan tema nyata, seperti di komponen.
+    const gaya = new Function('theme', `return ${badan};`)(tema)({ resource: { status: { kode: 'terjadwal' }, bisa_ubah: false } }).style;
+    const alfa = gaya.opacity ?? 1;
+    const latar = tema.palette.background.paper;
+    const rasio = rasioKontras(tumpukWarna(gaya.color, latar, alfa), tumpukWarna(gaya.backgroundColor, latar, alfa));
+    assert.ok(rasio >= 4.5, `${namaTema}: ${rasio.toFixed(2)}`);
+    assert.equal(gaya.borderStyle, 'dashed');
+    assert.notEqual(gaya.borderColor, gaya.backgroundColor);
+  }
+});
