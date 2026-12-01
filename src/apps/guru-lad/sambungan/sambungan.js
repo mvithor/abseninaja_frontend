@@ -1,0 +1,196 @@
+// Sambung kembali kelas dari Abseninaja yang terputus (operasional.MD 28.5). Tanpa React dan tanpa axios supaya
+// aturannya teruji dengan `node --test` (lihat sambungan.test.js).
+//
+// GET tidak menulis apa pun. POST hanya dikirim sesudah guru menyetujui perbedaan yang sedang tampil, dengan penanda
+// perbedaan itu. Satu-satunya galat yang membuat permintaan yang sama dikirim ulang sendiri adalah SAMBUNGAN_SIBUK
+// (tidak ada yang tertulis); selain itu keadaan dibaca ulang dan persetujuan diminta lagi.
+
+import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+
+/** Banyak pengiriman ulang otomatis sesudah SAMBUNGAN_SIBUK; sesudahnya guru yang menekan tombol lagi. */
+export const MAKS_ULANG_SIBUK = 2;
+/** Jeda bila `Retry-After` tidak ada atau bukan bilangan (28.1). */
+const JEDA_TANPA_HEADER = [5, 15];
+const JEDA_MAKS_DETIK = 60;
+/** Rincian murid paling banyak (28.5). Hitungan tetap penuh. */
+const MAKS_BARIS_MURID = 100;
+
+export const kelasTerputus = (kelas) => Boolean(kelas?.sambungan?.lepas_pada);
+
+/** Di luar awalan daftar kelas: menyimpan nilai atau memuat ulang daftar tidak mengganti perbedaan yang sedang dibaca. */
+export const kunciSambungan = (userId, kelasId) => ['lad', 'sambungan', userId ?? null, kelasId];
+
+/** Pratinjau tidak disimpan: dibaca lagi setiap kelas dibuka, tanpa ulang otomatis. */
+export function opsiSambungan({ userId, kelasId, baca }) {
+  return {
+    queryKey: kunciSambungan(userId, kelasId),
+    queryFn: () => baca(kelasId),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    networkMode: 'always',
+  };
+}
+
+// ---------------------------------------------------------------- isi layar persetujuan
+
+const LABEL_IDENTITAS = {
+  nama_kelas: 'Nama kelas', mapel: 'Mata pelajaran', semester: 'Semester', tahun_ajaran: 'Tahun ajaran',
+};
+
+const namaNis = (nama, nis) => (nis ? `${nama} (NIS ${nis})` : nama);
+
+function barisMurid(b, perId) {
+  // Baris `kembali` dan sebagian baris `keluar` hanya membawa ID LAD; namanya diambil dari daftar kelas yang tampil.
+  const lokal = perId.get(b.siswa_id);
+  const nama = b.nama ?? lokal?.nama ?? 'Murid tanpa nama';
+  const sekarang = namaNis(nama, b.nama === undefined ? lokal?.nis : b.nis);
+  if (b.jenis === 'ditambah') return { jenis: 'Ditambah', teks: sekarang };
+  if (b.jenis === 'keluar') return { jenis: 'Keluar', teks: sekarang };
+  if (b.kembali) return { jenis: 'Kembali', teks: sekarang };
+  if (b.nama_lama === undefined) return { jenis: 'Diubah', teks: sekarang };
+  return { jenis: 'Diubah', teks: `${namaNis(b.nama_lama, b.nis_lama)} menjadi ${sekarang}` };
+}
+
+/** `perbedaan` dari GET menjadi bentuk yang ditampilkan. `siswa`: daftar murid kelas LAD yang sedang tampil. */
+export function ringkasSambungan(perbedaan, siswa) {
+  const perId = new Map((siswa ?? []).map((s) => [s.id, s]));
+  const murid = perbedaan?.murid ?? {};
+  const jumlah = { ditambah: murid.ditambah ?? 0, diubah: murid.diubah ?? 0, keluar: murid.keluar ?? 0 };
+  const total = jumlah.ditambah + jumlah.diubah + jumlah.keluar;
+  const baris = (murid.daftar ?? []).slice(0, MAKS_BARIS_MURID).map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
+  return {
+    identitas: (perbedaan?.identitas ?? []).map((b) => ({
+      kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,
+    })),
+    murid: {
+      jumlah,
+      baris,
+      terpotong: baris.length < total
+        ? `Menampilkan ${baris.length} dari ${total} perubahan; menyetujui berarti menerapkan semuanya.`
+        : null,
+    },
+    kehadiran: { diisi: perbedaan?.kehadiran?.diisi ?? 0, diubah: perbedaan?.kehadiran?.diubah ?? 0 },
+    sumberBerubah: perbedaan?.sumber_berubah === true,
+  };
+}
+
+// ---------------------------------------------------------------- galat
+
+const KODE_JENIS = {
+  SAMBUNGAN_BERUBAH: 'berubah', SAMBUNGAN_SIBUK: 'sibuk', SINKRON_BERJALAN: 'berjalan', KELAS_LEPAS: 'lepas',
+};
+const STATUS_JENIS = {
+  403: 'ditolak', 404: 'hilang', 422: 'isian', 429: 'penuh',
+};
+
+/** Jenis galat POST. `tidakPasti`: tanpa jawaban atau 5xx, jadi persetujuannya mungkin sudah dijalankan. */
+export function klasifikasiGalatSambung(error) {
+  if (adalahHasilTidakPasti(error)) return 'tidakPasti';
+  const status = error?.response?.status;
+  const kode = error?.response?.data?.kode;
+  if (status === 409 && KODE_JENIS[kode]) return KODE_JENIS[kode];
+  return STATUS_JENIS[status] ?? 'lain';
+}
+
+const detikUlang = (error, ke) => {
+  const nilai = Number(error?.response?.headers?.['retry-after']);
+  if (Number.isFinite(nilai) && nilai > 0) return Math.min(nilai, JEDA_MAKS_DETIK);
+  return JEDA_TANPA_HEADER[Math.min(ke, JEDA_TANPA_HEADER.length) - 1];
+};
+
+/** Jeda yang selesai lebih awal saat `signal` dibatalkan. */
+export const jedaBisaBatal = (detik, signal) => new Promise((selesai) => {
+  if (signal?.aborted) { selesai(); return; }
+  const akhiri = () => { clearTimeout(timer); signal?.removeEventListener('abort', akhiri); selesai(); };
+  const timer = setTimeout(akhiri, detik * 1000);
+  signal?.addEventListener('abort', akhiri, { once: true });
+});
+
+/**
+ * Jalankan satu persetujuan. `signal` membatalkan jeda dan pengiriman ulang (tombol Batalkan, pindah kelas);
+ * `masihSah` false berarti akunnya sudah berganti, jadi apa pun jawabannya diabaikan.
+ *
+ * @returns {Promise<{jenis: string, jawaban?: object, error?: Error}>} jenis: berhasil, dibatalkan, diabaikan, sibukHabis,
+ *   atau jenis dari `klasifikasiGalatSambung`.
+ */
+export async function prosesSambung({
+  penanda, kirim, jeda = jedaBisaBatal, signal, masihSah = () => true, onTunggu,
+}) {
+  const badan = { penanda, setuju: true };
+  for (let percobaan = 1; ; percobaan += 1) {
+    if (!masihSah()) return { jenis: 'diabaikan' };
+    let jawaban;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      jawaban = await kirim(badan);
+    } catch (error) {
+      if (!masihSah()) return { jenis: 'diabaikan' };
+      const jenis = klasifikasiGalatSambung(error);
+      if (jenis !== 'sibuk' && jenis !== 'berjalan') return { jenis, error };
+      if (jenis === 'sibuk' && percobaan > MAKS_ULANG_SIBUK) return { jenis: 'sibukHabis', error };
+      const detik = detikUlang(error, percobaan);
+      onTunggu?.({ alasan: jenis, detik, percobaan });
+      // eslint-disable-next-line no-await-in-loop
+      await jeda(detik, signal);
+      if (!masihSah()) return { jenis: 'diabaikan' };
+      if (signal?.aborted) return { jenis: 'dibatalkan' };
+      // SINKRON_BERJALAN: persetujuan belum dijalankan dan perbedaannya mungkin berubah, jadi tidak dikirim ulang.
+      if (jenis === 'berjalan') return { jenis, error };
+      continue;
+    }
+    if (!masihSah()) return { jenis: 'diabaikan' };
+    // Berhasil hanya bila server sendiri menyatakannya; halaman perantara berstatus 200 bukan bukti.
+    return jawaban?.tersambung === true ? { jenis: 'berhasil', jawaban } : { jenis: 'tidakPasti' };
+  }
+}
+
+const akhiriKalimat = (teks) => (/[.!?]$/.test(teks) ? teks : `${teks}.`);
+
+/** Kalimat untuk pratinjau yang gagal dibaca. */
+export function teksGalatBaca(error) {
+  if (!error?.response) return 'Tidak dapat terhubung ke server atau server terlalu lama menjawab.';
+  if (error.response.status === 404 && error.response.data?.kode === 'TIDAK_DITEMUKAN') {
+    return 'Sambung kembali belum tersedia di server ini.';
+  }
+  return akhiriKalimat(teksServerAman(error.response.data?.msg) ?? 'Server belum dapat memprosesnya');
+}
+
+const BELUM_BERUBAH = {
+  sibukHabis: 'Data kelas masih sedang diubah, jadi belum ada yang berubah. Coba lagi sebentar.',
+  penuh: 'Server sedang sibuk, jadi belum ada yang berubah. Coba lagi sebentar.',
+};
+
+/** Persetujuan untuk jenis ini tetap berlaku: perbedaannya tidak berubah, guru tinggal menekan tombolnya lagi. */
+export const persetujuanBertahan = (jenis) => Object.hasOwn(BELUM_BERUBAH, jenis);
+
+/** Keterangan pada layar persetujuan untuk setiap akhir `prosesSambung` selain berhasil. */
+export function catatanSambung({ jenis, error }) {
+  const pesan = akhiriKalimat(teksServerAman(error?.response?.data?.msg) ?? 'Permintaan ditolak server');
+  if (persetujuanBertahan(jenis)) return { severity: 'warning', teks: BELUM_BERUBAH[jenis] };
+  const teks = {
+    dibatalkan: 'Dibatalkan. Persetujuan belum dijalankan.',
+    berubah: 'Data berubah sejak perbedaan dibaca. Periksa perbedaan terbaru, lalu setujui lagi.',
+    berjalan: 'Persetujuan belum dijalankan karena sinkron sedang berjalan. Periksa perbedaan terbaru, lalu setujui lagi.',
+    lepas: 'Penugasan kelas ini belum kembali di Abseninaja, jadi belum ada yang berubah.',
+    isian: `${pesan} Periksa perbedaan terbaru, lalu setujui lagi.`,
+    hilang: 'Kelas atau layanan sambung kembali tidak ditemukan, jadi belum ada yang berubah.',
+    tidakPasti: 'Belum pasti apakah kelas sudah tersambung. Keadaan dibaca ulang dari server; setujui lagi hanya bila perbedaannya masih tampil.',
+  }[jenis];
+  if (!teks) return { severity: 'error', teks: pesan };
+  return { severity: jenis === 'dibatalkan' ? 'info' : 'warning', teks };
+}
+
+/** Pesan sesudah jawaban 200 yang menyatakan tersambung. */
+export function teksBerhasil(jawaban) {
+  const m = jawaban?.murid;
+  const catatan = (jawaban?.peringatan ?? []).map((p) => (p.jumlah ? `${p.pesan} (${p.jumlah})` : p.pesan));
+  return [
+    'Kelas tersambung kembali.',
+    m ? `Murid: ${m.ditambah} ditambah, ${m.diubah} diubah, ${m.keluar} keluar.` : null,
+    catatan.length ? `Catatan dari Abseninaja: ${catatan.join('; ')}.` : null,
+  ].filter(Boolean).join(' ');
+}
