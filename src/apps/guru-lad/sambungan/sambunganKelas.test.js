@@ -447,6 +447,15 @@ describe('Isi layar persetujuan', () => {
     assert.ok(pohon);
   });
 
+  it('isian yang disamakan, yang dapat diganti kelak, dan milik murid keluar masing-masing diberi keterangan', () => {
+    const { teks, pohon } = layar({ pratinjau: CONTOH_SAMBUNGAN });
+    assert.match(teks, /Mulai mengikuti Abseninaja \(1 isian\).*ikut terhapus kelak/);
+    assert.match(teks, /Disimpan, dapat diganti kelak \(2 isian\).*akan diganti tanpa persetujuan lagi/);
+    assert.match(teks, /1 isian milik murid yang keluar tetap disimpan, tetapi murid itu tidak ikut rekap dan evaluasi/);
+    assert.match(teks, /Titipan Contoh · P2.*murid keluar, tidak ikut rekap dan evaluasi/);
+    assert.ok(pohon);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);

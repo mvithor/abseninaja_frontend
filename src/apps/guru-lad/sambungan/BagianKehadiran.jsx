@@ -20,7 +20,7 @@ Judul.propTypes = { children: PropTypes.node.isRequired };
  */
 function BagianKehadiran({ ringkas }) {
   const {
-    kosong, kelompok, tanggalDipulihkan, pertemuanDibuat, bentrok, lain, ringkasAngka, hitungan, tertahan,
+    kosong, kelompok, tanggalDipulihkan, pertemuanDibuat, bentrok, lain, ringkasAngka, hitungan, tertahan, muridKeluar,
   } = ringkas;
   return (
     <Stack spacing={1.5}>
@@ -46,6 +46,7 @@ function BagianKehadiran({ ringkas }) {
           <DaftarBerhalaman label="Tanggal dengan pertemuan bentrok" baris={bentrok} />
         </Box>
       )}
+      {muridKeluar && <Alert severity="info">{muridKeluar}</Alert>}
       {kelompok.map((k) => {
         const judul = `${k.judul} (${k.baris.length} isian)`;
         return (

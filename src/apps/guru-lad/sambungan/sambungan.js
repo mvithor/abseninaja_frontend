@@ -71,7 +71,13 @@ export function ringkasSambungan(perbedaan, siswa) {
   const identitas = (perbedaan?.identitas ?? []).map((b) => ({
     kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,
   }));
-  const kehadiran = ringkasKehadiran(perbedaan?.kehadiran);
+  // Murid yang sesudah disetujui bertanda keluar: yang sudah keluar dan tidak kembali, serta yang akan dikeluarkan.
+  const keluar = new Set((siswa ?? []).filter((x) => x.keluar_pada).map((x) => x.id));
+  (murid.daftar ?? []).forEach((b) => {
+    if (b.kembali) keluar.delete(b.siswa_id);
+    if (b.jenis === 'keluar') keluar.add(b.siswa_id);
+  });
+  const kehadiran = ringkasKehadiran(perbedaan?.kehadiran, { keluar });
   const sumberBerubah = perbedaan?.sumber_berubah === true;
   return {
     identitas,

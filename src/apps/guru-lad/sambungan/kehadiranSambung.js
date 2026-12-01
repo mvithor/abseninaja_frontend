@@ -26,6 +26,13 @@ export const KALIMAT_KEPUTUSAN = {
   // K3-3.
   pertemuanBuatanGuru: 'Pertemuan buatan guru: tetap ada dan tidak digabung dengan absensi Abseninaja, juga bila tanggalnya '
     + 'sama. Rekap kehadiran menghitung keduanya sampai pertemuan buatan guru dihapus, yang dapat dilakukan sesudah tersambung.',
+  // K3-2 dan K3-5: isian yang nilainya sama, sesudah menjadi salinan.
+  disamakan: 'Nilainya sama dengan Abseninaja. Sesudah disetujui isian ini mengikuti Abseninaja, dan ikut terhapus kelak bila '
+    + 'absensinya dihapus atau diliburkan di sana.',
+  // K3-4: isian tersimpan milik murid yang diberi `keluar_pada`.
+  muridKeluar: 'isian milik murid yang keluar tetap disimpan, tetapi murid itu tidak ikut rekap dan evaluasi. Barisnya '
+    + 'bertanda "murid keluar".',
+  barisMuridKeluar: 'murid keluar, tidak ikut rekap dan evaluasi',
   // K3-3: pada daftar tanggal bentrok.
   bentrok: 'Menyetujui tidak menghapus atau mengubah pertemuan buatan guru maupun isiannya. Sesudah tersambung kedua '
     + 'pertemuan ada dan keduanya dihitung rekap dan evaluasi sampai pertemuan buatan guru dihapus.',
@@ -65,7 +72,7 @@ const KELOMPOK = [
     kunci: 'disamakan',
     judul: 'Mulai mengikuti Abseninaja',
     severity: 'info',
-    keterangan: 'Nilainya sama dengan Abseninaja. Sesudah disetujui isian ini mengikuti Abseninaja, termasuk terhapus bila absensinya dihapus di sana.',
+    keterangan: KALIMAT_KEPUTUSAN.disamakan,
   },
   {
     kunci: 'dihapus', judul: 'Dihapus karena Libur di Abseninaja', severity: 'error', keterangan: KALIMAT_KEPUTUSAN.dihapus,
@@ -199,13 +206,13 @@ const sekaliPerIndeks = (daftar, bentuk) => {
  * isian yang akan diganti tidak dapat ditampilkan seluruhnya. Server berincian mengirim `jumlah`, yang menjadi sumber
  * semua angka (`hitungan`); `diisi` dan `diubah` hanya dipakai untuk server tanpa rincian (`ringkasAngka`).
  */
-export function ringkasKehadiran(kehadiran) {
+export function ringkasKehadiran(kehadiran, { keluar = new Set() } = {}) {
   const diisi = kehadiran?.diisi ?? 0;
   const diubah = kehadiran?.diubah ?? 0;
   const jumlah = kehadiran?.jumlah;
   const kosongan = {
     kelompok: [], tanggalDipulihkan: [], pertemuanDibuat: [], bentrok: [], lain: null, ringkasAngka: null, jumlah: null, hitungan: null, tertahan: null,
-    kosong: false,
+    muridKeluar: null, kosong: false,
   };
 
   if (!jumlah) {
@@ -229,10 +236,16 @@ export function ringkasKehadiran(kehadiran) {
 
   const perKelompok = new Map(KELOMPOK.map((k) => [k.kunci, []]));
   let terbaca = 0;
+  let milikKeluar = 0;
   (kehadiran.isian_guru ?? []).forEach((b, i) => {
     const hasil = baris(b, i, nasibIsian);
     if (!hasil) return;
     terbaca += 1;
+    // Murid buatan guru selalu diberi `keluar_pada` (K3-4), juga bila daftar muridnya tidak memuatnya.
+    if (b.jenis === 'dipertahankan' && (b.alasan === 'MURID_BUATAN_GURU' || keluar.has(murid[b.murid].siswa_id))) {
+      hasil.teks = `${hasil.teks}; ${KALIMAT_KEPUTUSAN.barisMuridKeluar}`;
+      milikKeluar += 1;
+    }
     perKelompok.get(kelompokIsian(b)).push(hasil);
   });
   const harusnya = ['ditimpa', 'disamakan', 'dihapus', 'dipertahankan'].reduce((n, kunci) => n + hitung(jumlah, kunci), 0);
@@ -256,6 +269,7 @@ export function ringkasKehadiran(kehadiran) {
   return {
     ...kosongan,
     kelompok,
+    muridKeluar: milikKeluar > 0 ? `${milikKeluar} ${KALIMAT_KEPUTUSAN.muridKeluar}` : null,
     ...daftar,
     lain,
     jumlah,

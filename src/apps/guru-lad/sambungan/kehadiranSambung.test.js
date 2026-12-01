@@ -56,7 +56,7 @@ test('isian guru dipisah: diganti, mulai mengikuti, disimpan sementara, dan disi
   assert.equal(k.tetap.baris[0].teks, 'Budi Contoh (NIS 0002) · P3 buatan guru, Rabu, 12 Agustus 2026: Sakit disimpan (pertemuan buatan guru)');
   assert.equal(k.ditimpa.severity, 'warning');
   assert.match(k.ditimpa.keterangan, /tidak dapat dikembalikan/);
-  assert.match(k.disamakan.keterangan, /terhapus bila absensinya dihapus/);
+  assert.match(k.disamakan.keterangan, /ikut terhapus kelak bila absensinya dihapus atau diliburkan/);
   assert.equal(k.tertunda.severity, 'warning');
   assert.match(k.tertunda.keterangan, /diganti tanpa persetujuan lagi/);
   assert.match(k.tertunda.keterangan, /tidak dapat diubah atau dihapus/);
@@ -200,6 +200,23 @@ test('daftar pertemuan tidak pernah dipotong', () => {
   const r = ringkasKehadiran({ ...NOL, pertemuan });
   assert.deepEqual([r.pertemuanDibuat.length, r.bentrok.length, r.tanggalDipulihkan.length], [900, 900, 900]);
   assert.equal(new Set(r.bentrok.map((b) => b.kunci)).size, 900);
+});
+
+test('isian tersimpan milik murid yang keluar ditandai tidak ikut rekap; yang diganti atau dihapus tidak', () => {
+  const r = ringkasKehadiran(KONTRAK, { keluar: new Set([502, 501]) });
+  const k = kelompok(r);
+  const tanda = /; murid keluar, tidak ikut rekap dan evaluasi$/;
+  assert.match(k.tetap.baris[0].teks, /^Titipan Contoh · P2.*Alpa disimpan \(murid buatan guru\); murid keluar, tidak ikut rekap dan evaluasi$/);
+  assert.match(k.tetap.baris[1].teks, /^Budi Contoh.*; murid keluar, tidak ikut rekap dan evaluasi$/);
+  assert.match(k.tertunda.baris[1].teks, tanda);
+  assert.doesNotMatch(k.tertunda.baris[0].teks, tanda);
+  for (const baris of [...k.ditimpa.baris, ...k.disamakan.baris, ...k.dihapus.baris]) assert.doesNotMatch(baris.teks, tanda);
+  assert.match(r.muridKeluar, /^3 isian milik murid yang keluar tetap disimpan, tetapi murid itu tidak ikut rekap dan evaluasi\./);
+});
+
+test('murid buatan guru selalu terhitung keluar, juga tanpa daftar murid; tanpa murid keluar tidak ada keterangan', () => {
+  assert.match(ringkasKehadiran(KONTRAK).muridKeluar, /^1 isian milik murid yang keluar/);
+  assert.equal(ringkasKehadiran(CONTOH_KEHADIRAN).muridKeluar, null);
 });
 
 test('server tanpa `jumlah` tidak punya daftar hitungan', () => {

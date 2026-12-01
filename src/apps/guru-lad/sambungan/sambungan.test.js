@@ -212,6 +212,26 @@ test('sumber berubah tetap dilaporkan walau identitas dan murid kosong; bidang y
   assert.equal(lama.kehadiran.kosong, true);
 });
 
+test('murid keluar dikenali dari daftar perubahan dan dari tanda keluar kelas; yang kembali dikecualikan', () => {
+  const kehadiran = {
+    diubah: 0,
+    diisi: 0,
+    jumlah: { dipertahankan: 3 },
+    murid: [{ siswa_id: 1, nama: 'Ahmad' }, { siswa_id: 2, nama: 'Budi' }, { siswa_id: 3, nama: 'Dewi' }],
+    pertemuan: [{ pertemuan_id: 1, nomor: 1, tanggal: '2027-01-04', tanggal_baru: null, buatan_guru: true }],
+    isian_guru: [0, 1, 2].map((murid) => ({
+      murid, pertemuan: 0, jenis: 'dipertahankan', lad: 'H', absenin: null, alasan: 'PERTEMUAN_BUATAN_GURU', dapat_diganti_kelak: false,
+    })),
+  };
+  const r = ringkasSambungan({
+    identitas: [],
+    murid: { ditambah: 0, diubah: 1, keluar: 1, daftar: [{ jenis: 'diubah', siswa_id: 2, kembali: true }, { jenis: 'keluar', siswa_id: 3 }] },
+    kehadiran,
+  }, [{ id: 1, nama: 'Ahmad', keluar_pada: '2027-01-02' }, { id: 2, nama: 'Budi', keluar_pada: '2027-01-02' }, { id: 3, nama: 'Dewi', keluar_pada: null }]);
+  const ditandai = r.kehadiran.kelompok[0].baris.map((b) => /murid keluar/.test(b.teks));
+  assert.deepEqual(ditandai, [true, false, true]);
+});
+
 test('pratinjau selalu dibaca ulang saat kelas dibuka, tanpa ulang otomatis, per akun dan kelas', async () => {
   let dibaca = 0;
   const opsi = opsiSambungan({ userId: 7, kelasId: '31', baca: async (id) => { dibaca += 1; assert.equal(id, '31'); return PRATINJAU; } });
