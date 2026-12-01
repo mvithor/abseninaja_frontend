@@ -40,6 +40,9 @@ import {
   validasiPdfBersamaWord,
 } from 'src/components/perangkat-ajar/lampiranWord';
 
+// Dialog ini juga dibuka dari dashboard, yang tidak punya tombol Lampirkan Word.
+const TOMBOL_LAMPIRKAN = 'tombol Lampirkan Word pada daftar di halaman Perangkat Ajar Saya';
+
 // `target` = { penugasan, dokumen } yang akan diunggah. Dialog dirender ulang (key) per target
 // oleh induknya, jadi state file/progres selalu mulai bersih.
 const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSuccess }) => {
@@ -134,7 +137,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
         return;
       }
       const pesan = badan?.msg || `${label} berhasil diunggah dan menunggu validasi`;
-      const lanjutan = lampiranWordRef.current ? '; gunakan tombol Lampirkan Word pada daftar' : '';
+      const lanjutan = lampiranWordRef.current ? `; gunakan ${TOMBOL_LAMPIRKAN}` : '';
       onSuccess(wordTertunda ? `${pesan}. Word belum terkirim${lanjutan}.` : pesan);
     },
     onError: (err, opsi) => {
@@ -198,6 +201,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
       return;
     }
     setError('');
+    setErrorWord('');
     setGalatUnggah(null);
     setStatusUnggah(null);
     setProgress(0);
@@ -305,16 +309,15 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
               : galatUnggah?.menghentikanKirim
                 ? 'Word tidak terkirim. Baca pesan di bawah, lalu tutup dan periksa daftar.'
                 : `${galatUnggah?.hasilTidakPasti ? 'Word belum dapat dipastikan tersimpan.' : 'Word belum tersimpan.'} `
-                  + 'Kirim Word lagi dari sini tanpa mengunggah PDF, atau tutup lalu gunakan tombol Lampirkan Word pada '
-                  + 'daftar.'}
+                  + `Kirim Word lagi dari sini tanpa mengunggah PDF, atau tutup lalu gunakan ${TOMBOL_LAMPIRKAN}.`}
           </Alert>
         )}
 
         {lampiranWord && !tersimpan && galatUnggah?.duaLangkah
           && (galatUnggah.hasilTidakPasti || galatUnggah.kode === 'SUDAH_DIUNGGAH') && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Bila daftar yang sudah dimuat ulang menunjukkan PDF tersimpan tanpa Word, tutup dialog ini lalu gunakan
-            tombol Lampirkan Word. PDF tidak perlu diunggah lagi.
+            Bila daftar yang sudah dimuat ulang menunjukkan PDF tersimpan tanpa Word, tutup dialog ini lalu gunakan{' '}
+            {TOMBOL_LAMPIRKAN}. PDF tidak perlu diunggah lagi.
           </Alert>
         )}
 

@@ -208,6 +208,37 @@ describe('UnggahPerangkatAjarDialog: paksaan dua langkah', () => {
   }
 });
 
+describe('UnggahPerangkatAjarDialog: pesan lama dan petunjuk pemulihan', () => {
+  const HALAMAN = /Lampirkan Word pada daftar di halaman Perangkat Ajar Saya/;
+
+  it('galat pilihan Word lama dibersihkan saat PDF saja dikirim', async () => {
+    const dialog = pasangUnggah({}, galatServer(422, 'BERKAS_RUSAK'));
+    dialog.pilihPdf();
+    dialog.pilihWord(berkasWord(10, 'lama.doc'));
+    assert.match(dialog.peringatan(), /harus berformat \.docx/);
+    await dialog.tekan('Unggah');
+    assert.doesNotMatch(dialog.peringatan(), /harus berformat \.docx/);
+  });
+
+  it('hasil belum pasti pada dua langkah: menyebut halaman Perangkat Ajar Saya', async () => {
+    const dialog = pasangDuaLangkah(galatJaringan());
+    await dialog.tekan('Unggah');
+    assert.match(dialog.peringatan(), HALAMAN);
+  });
+
+  it('PDF tersimpan, Word gagal: menyebut halaman Perangkat Ajar Saya', async () => {
+    const dialog = pasangDuaLangkah({ data: DOKUMEN_TERSIMPAN }, galatServer(502, 'PENYIMPANAN_GAGAL'));
+    await dialog.tekan('Unggah');
+    assert.match(dialog.peringatan(), HALAMAN);
+  });
+
+  it('jawaban tanpa sasaran lampiran: pesan sukses menyebut halaman Perangkat Ajar Saya', async () => {
+    const dialog = pasangDuaLangkah({ msg: 'Tersimpan' });
+    await dialog.tekan('Unggah');
+    assert.match(dialog.sukses[0], HALAMAN);
+  });
+});
+
 describe('UnggahPerangkatAjarDialog: kemampuan hilang di tengah jalan', () => {
   const hanyaTutup = (dialog) => {
     assert.equal(dialog.pemilih().length, 1);
