@@ -35,17 +35,6 @@ const PenugasanSayaCard = ({
             </Tooltip>
           </>
         )}
-        {bolehLampirkanWord(dok, { lampiranWord, bacaSaja }) && (
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<IconPaperclip size={16} />}
-            onClick={() => onLampirkan(penugasan, dok)}
-            sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
-          >
-            Lampirkan Word
-          </Button>
-        )}
         <Tooltip title={bisaUnggah ? '' : alasan}>
           {/* span agar tooltip tetap muncul pada tombol disabled */}
           <span>
@@ -66,13 +55,30 @@ const PenugasanSayaCard = ({
     );
   };
 
+  // Di bawah nama jenis, bukan di kolom aksi, agar tabel tidak melebar melewati halaman.
+  const renderKeterangan = (dok) => (
+    <KeteranganWord dokumen={dok}>
+      {bolehLampirkanWord(dok, { lampiranWord, bacaSaja }) ? (
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<IconPaperclip size={16} />}
+          onClick={() => onLampirkan(penugasan, dok)}
+          sx={{ textTransform: 'none', whiteSpace: 'nowrap', px: 0.5, mt: 0.5 }}
+        >
+          Lampirkan Word
+        </Button>
+      ) : null}
+    </KeteranganWord>
+  );
+
   return (
     <ChildCard title={labelPenugasan(penugasan)}>
       <DokumenPerangkatTable
         dokumenList={penugasan.dokumen || []}
         timezone={timezone}
         renderAksi={renderAksi}
-        renderKeterangan={lampiranWord ? (dok) => <KeteranganWord dokumen={dok} /> : undefined}
+        renderKeterangan={lampiranWord ? renderKeterangan : undefined}
       />
     </ChildCard>
   );
