@@ -6,9 +6,12 @@ import TombolLanding from '../../components/TombolLanding';
 import { renderTeks } from '../../components/renderTeks';
 import RingkasanKelasMock from '../../mock/lad/RingkasanKelasMock';
 import { propsAksi } from '../../data/aksi';
-import { HERO as D } from '../../data/analitik';
+import { HERO } from '../../data/analitik';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { MOCK_KELAS } from '../../data/analitikMock';
 import { colors } from '../../theme/tokens';
+
+const D = sesuaiFormulir(HERO);
 
 // Hero Analitik Pembelajaran: teks, dua tombol (menumpuk penuh lebar di
 // seluler), dan catatan Kelas latihan di kiri; peraga kartu ringkasan kelas di

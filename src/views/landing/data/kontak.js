@@ -1,6 +1,6 @@
 // Kontak resmi Absenin Aja (WhatsApp dan email sudah resmi).
-//  - KONTAK_RESMI true: footer dan panel "Formulir belum aktif" menautkan
-//    WhatsApp (wa.me) dan email (mailto) resmi.
+//  - KONTAK_RESMI true: footer dan kartu ajakan WhatsApp (pengganti formulir)
+//    menautkan WhatsApp (wa.me) dan email (mailto) resmi.
 //  - Alamat kantor di bawah masih DUMMY dan dipisah dengan bendera ALAMAT_RESMI
 //    agar tidak pernah tampil di produksi selama alamat resmi belum ditetapkan.
 export const KONTAK_RESMI = true;

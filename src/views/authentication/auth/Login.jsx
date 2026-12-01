@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { Box, Grid, Stack, Typography, Link, useTheme, alpha, darken } from '@mui/material';
 import { IconCircleCheck, IconArrowLeft } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import logoLight from 'src/assets/images/logos/light-logo.svg';
+import logoLight from 'src/assets/images/logos/light-logo.png';
 import logoDark from 'src/assets/images/logos/dark-logo.svg';
 import AuthLogin from '../authForms/AuthLogin';
 import { getDefaultPortal } from 'src/portals/registry';
@@ -219,7 +219,7 @@ const Login = () => {
 
               {/* Logo untuk layar kecil */}
               <Box sx={{ display: { xs: 'block', md: 'none' }, mb: 3 }}>
-                <img src={logoDark} alt="Absenin Aja" style={{ height: 30 }} />
+                <img src={gelap ? logoLight : logoDark} alt="Absenin Aja" style={{ height: 30 }} />
               </Box>
 
               <AuthLogin

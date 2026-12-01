@@ -24,7 +24,7 @@ import {
 export const PERAN_WALI = {
   label: { web: 'Wali murid', mobile: 'Wali' },
   judul: 'Wali memantau kehadiran, tugas, nilai, dan jadwal anak dari aplikasi.',
-  deskripsi: { web: 'Kabar dan data anak sampai ke wali lewat aplikasi. Beberapa fitur berstatus Segera.', mobile: 'Data anak di aplikasi wali.' },
+  deskripsi: { web: 'Kabar kehadiran dikirim ke aplikasi wali, dan data anak dilihat di sana. Beberapa fitur berstatus Segera.', mobile: 'Data anak di aplikasi wali.' },
   tata: 'ringkas',
   akordeon: true, // seluler: grup bisa dilipat, hanya grup pertama terbuka
   sub: [
@@ -34,7 +34,7 @@ export const PERAN_WALI = {
           grup: 'Notifikasi',
           ikon: IconBell,
           judul: 'Kabar kehadiran ke wali',
-          deskripsi: { web: 'Kabar kehadiran sampai ke wali lewat notifikasi di aplikasi, otomatis.', mobile: 'Notifikasi otomatis di aplikasi wali.' },
+          deskripsi: { web: 'Kabar kehadiran dikirim ke aplikasi wali.', mobile: 'Kabar kehadiran dikirim ke aplikasi wali.' },
           tag: ['Notifikasi aplikasi', 'Kotak masuk'],
           verifikasi: 'Verifikasi H-6',
         },
@@ -42,16 +42,18 @@ export const PERAN_WALI = {
           grup: 'Notifikasi',
           ikon: IconFileText,
           judul: 'Notifikasi tugas',
-          deskripsi: { web: 'Wali menerima notifikasi saat guru memberi tugas untuk anak.', mobile: 'Notifikasi tugas anak.' },
+          deskripsi: { web: 'Wali akan menerima notifikasi saat guru memberi tugas untuk anak.', mobile: 'Notifikasi tugas anak.' },
           tag: ['Tugas', 'Notifikasi'],
+          chip: 'segera',
           verifikasi: 'Verifikasi H-6',
         },
         {
           grup: 'Notifikasi',
           ikon: IconChartLine,
           judul: 'Notifikasi penilaian',
-          deskripsi: { web: 'Wali menerima notifikasi saat nilai anak dicatat guru.', mobile: 'Notifikasi nilai anak.' },
+          deskripsi: { web: 'Wali akan menerima notifikasi saat nilai anak dicatat guru.', mobile: 'Notifikasi nilai anak.' },
           tag: ['Nilai', 'Notifikasi'],
+          chip: 'segera',
           verifikasi: 'Verifikasi H-6',
         },
         {

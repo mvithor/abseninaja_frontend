@@ -6,10 +6,13 @@ import TombolLanding from '../../components/TombolLanding';
 import PenandaVerifikasi from '../../components/PenandaVerifikasi';
 import { renderTeks } from '../../components/renderTeks';
 import { propsAksi } from '../../data/aksi';
-import { JALUR as D } from '../../data/analitik';
+import { JALUR } from '../../data/analitik';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { colors, gradients, radius, shadows } from '../../theme/tokens';
 import { resetDaftar } from '../../theme/sx';
 import { JARAK_ISI, sxJangkar, sxSubLad } from './gaya';
+
+const D = sesuaiFormulir(JALUR);
 
 // Dua jalur akun: kartu putih (guru sekolah) dan kartu gradasi (guru mandiri),
 // masing-masing empat langkah berurutan (daftar berurutan, nomor di kotak kecil

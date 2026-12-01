@@ -1,7 +1,10 @@
 import HeroHalaman from '../../components/HeroHalaman';
 import BarisKartuFakta from '../../components/BarisKartuFakta';
 import { renderTeks } from '../../components/renderTeks';
-import { HERO as D } from '../../data/afiliator';
+import { HERO } from '../../data/afiliator';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
+
+const D = sesuaiFormulir(HERO);
 
 // Hero Afiliator: dua tombol tautan jangkar (ke formulir dan ke tiga langkah) dan
 // empat kartu fakta (ikon tampil di semua lebar; satu kolom di seluler).

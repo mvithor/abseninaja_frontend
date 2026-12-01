@@ -11,6 +11,12 @@
 // bertanda [V: H-15] di naskah, tetapi pemilik mengonfirmasi rilis Januari 2027 pasti, jadi
 // penanda kartu dihapus (kode: []). Penanda H-15 tetap pada isi dasbor: deskripsi peran
 // (`verifikasiPeran`) dan catatan "Tanpa peringkat guru".
+// Penyimpangan kedua (keputusan pemilik 28 Nov 2026): jurnal harian dan unduhannya
+// disebut di aplikasi ponsel; kabar kehadiran "dikirim ke aplikasi wali" tanpa kata
+// otomatis; notifikasi tugas, penilaian, kotak masuk, dan pengingat mengajar belum
+// diuji di perangkat, jadi berchip Segera dan berbentuk rencana. Wali kelas hanya
+// melihat jurnal kelas (riwayat dan rincian) di aplikasi ponsel, bukan mengisinya.
+// Unduhan rekap nilai tidak disebut karena belum ada di aplikasi baru.
 // Mengubah naskah berarti memperbarui berkas ini, lalu data/fiturPeran/*.js.
 export const GOLDEN = [
   {
@@ -47,16 +53,16 @@ export const GOLDEN = [
           ['Presensi', 'Absensi mata pelajaran', 'Guru mencatat kehadiran tiap jam pelajaran dari aplikasi seluler, lengkap dengan rekap.', 'Absensi per mapel dari aplikasi guru.', ['Aplikasi guru', 'Per mapel', 'Rekap'], null, []],
           ['Presensi', 'Rekapitulasi absensi mapel', 'Guru melihat rekap absensi mapel hari ini, detailnya, dan riwayat.', 'Rekap absensi mapel dan riwayatnya.', ['Hari ini', 'Detail', 'Riwayat'], null, []],
           ['Jadwal', 'Jadwal mengajar', 'Guru melihat jadwal mengajar hari ini, kelas hari ini, dan mingguan.', 'Jadwal mengajar harian dan mingguan.', ['Hari ini', 'Kelas', 'Mingguan'], null, []],
-          ['Pembelajaran', 'Jurnal harian mengajar', 'Guru mencatat jurnal mengajar harian di sistem.', 'Jurnal mengajar harian di sistem.', ['Jurnal', 'Harian'], null, ['H-4']],
+          ['Pembelajaran', 'Jurnal harian mengajar', 'Guru mencatat jurnal mengajar harian di aplikasi ponsel.', 'Jurnal mengajar harian di aplikasi ponsel.', ['Jurnal', 'Harian'], null, ['H-4']],
           ['Pembelajaran', 'Tugas', 'Guru memberi tugas per mapel, murid mengumpulkannya lewat aplikasi.', 'Tugas per mapel dan pengumpulannya.', ['Tugas', 'Pengumpulan'], null, []],
-          ['Pembelajaran', 'Wali kelas dan piket', 'Jurnal kelas, piket, dan profil murid binaan untuk wali kelas.', 'Jurnal kelas, piket, dan murid binaan.', ['Jurnal kelas', 'Piket', 'Murid binaan'], null, []],
+          ['Pembelajaran', 'Wali kelas dan piket', 'Wali kelas melihat jurnal kelas di aplikasi ponsel. Ada piket dan profil murid binaan.', 'Piket, murid binaan, lihat jurnal kelas di ponsel.', ['Jurnal kelas', 'Piket', 'Murid binaan'], null, []],
           ['Pembelajaran', 'Ringkasan mengajar', 'Guru melihat ringkasan kegiatan mengajarnya sendiri.', 'Ringkasan mengajar untuk guru sendiri.', ['Ringkasan'], null, ['H-4']],
           ['Pembelajaran', 'LAKSANA, analitik pembelajaran untuk guru', 'Guru akan melihat penanda dari nilai dan kehadiran. Analitik untuk guru, bukan tentang guru.', 'Guru akan dapat penanda, keputusan tetap di guru.', ['Impor dari Excel', 'Nilai per tujuan', 'Saran tindak lanjut'], 'segera', ['H-5']],
           ['Penilaian', 'Penilaian langsung', 'Penilaian langsung dicatat guru di sistem.', 'Penilaian langsung dicatat guru.', ['Penilaian langsung'], null, []],
           ['Penilaian', 'Nilai per kategori', 'Nilai per kategori dicatat dan direkap guru.', 'Nilai per kategori dicatat guru.', ['Nilai', 'Kategori'], null, []],
-          ['Layanan', 'Unduh jurnal dan rekap mapel', 'PDF jurnal harian, absensi mapel, dan rekap nilai diunduh dari pusat unduh guru.', 'Unduh PDF jurnal, absensi, dan rekap nilai.', ['Jurnal', 'Absensi mapel', 'Rekap nilai'], null, []],
+          ['Layanan', 'Unduh jurnal dan absensi mapel', 'PDF jurnal harian dan absensi mapel diunduh di aplikasi ponsel.', 'PDF jurnal dan absensi mapel di ponsel.', ['Jurnal', 'Absensi mapel'], null, []],
           ['Layanan', 'Perizinan guru', 'Guru mengajukan izin atau sakit dan memantau statusnya.', 'Ajukan izin atau sakit, pantau status.', ['Izin', 'Sakit', 'Status'], null, ['H-3']],
-          ['Komunikasi', 'Notifikasi', 'Guru menerima notifikasi di kotak masuk, termasuk pengingat mengajar otomatis.', 'Kotak masuk dan pengingat mengajar.', ['Kotak masuk', 'Pengingat mengajar'], null, ['H-22']],
+          ['Komunikasi', 'Notifikasi', 'Guru akan menerima notifikasi di kotak masuk, termasuk pengingat mengajar.', 'Kotak masuk dan pengingat mengajar.', ['Kotak masuk', 'Pengingat mengajar'], 'segera', ['H-22']],
           ['Perangkat ajar', 'Perangkat ajar', 'Guru akan mengunggah perangkat ajar dan melihat riwayat serta berkasnya.', 'Unggah perangkat ajar, lihat riwayatnya.', ['Unggah', 'Riwayat', 'Berkas'], 'segera', ['H-13']],
         ],
       },
@@ -65,14 +71,14 @@ export const GOLDEN = [
   {
     label: { web: 'Wali murid', mobile: 'Wali' },
     judul: 'Wali memantau kehadiran, tugas, nilai, dan jadwal anak dari aplikasi.',
-    deskripsi: { web: 'Kabar dan data anak sampai ke wali lewat aplikasi. Beberapa fitur berstatus Segera.', mobile: 'Data anak di aplikasi wali.' },
+    deskripsi: { web: 'Kabar kehadiran dikirim ke aplikasi wali, dan data anak dilihat di sana. Beberapa fitur berstatus Segera.', mobile: 'Data anak di aplikasi wali.' },
     sub: [
       {
         judul: '',
         kartu: [
-          ['Notifikasi', 'Kabar kehadiran ke wali', 'Kabar kehadiran sampai ke wali lewat notifikasi di aplikasi, otomatis.', 'Notifikasi otomatis di aplikasi wali.', ['Notifikasi aplikasi', 'Kotak masuk'], null, ['H-6']],
-          ['Notifikasi', 'Notifikasi tugas', 'Wali menerima notifikasi saat guru memberi tugas untuk anak.', 'Notifikasi tugas anak.', ['Tugas', 'Notifikasi'], null, ['H-6']],
-          ['Notifikasi', 'Notifikasi penilaian', 'Wali menerima notifikasi saat nilai anak dicatat guru.', 'Notifikasi nilai anak.', ['Nilai', 'Notifikasi'], null, ['H-6']],
+          ['Notifikasi', 'Kabar kehadiran ke wali', 'Kabar kehadiran dikirim ke aplikasi wali.', 'Kabar kehadiran dikirim ke aplikasi wali.', ['Notifikasi aplikasi', 'Kotak masuk'], null, ['H-6']],
+          ['Notifikasi', 'Notifikasi tugas', 'Wali akan menerima notifikasi saat guru memberi tugas untuk anak.', 'Notifikasi tugas anak.', ['Tugas', 'Notifikasi'], 'segera', ['H-6']],
+          ['Notifikasi', 'Notifikasi penilaian', 'Wali akan menerima notifikasi saat nilai anak dicatat guru.', 'Notifikasi nilai anak.', ['Nilai', 'Notifikasi'], 'segera', ['H-6']],
           ['Tugas dan nilai', 'Tugas anak', 'Wali melihat tugas anak dari tiap mapel.', 'Tugas anak per mapel.', ['Tugas', 'Per mapel'], null, []],
           ['Tugas dan nilai', 'Nilai anak', 'Wali melihat nilai anak per mapel dan kategori.', 'Nilai anak di aplikasi.', ['Nilai', 'Per mapel'], null, []],
           ['Kehadiran', 'Kehadiran sekolah', 'Wali melihat kehadiran anak di gerbang sekolah.', 'Kehadiran anak di sekolah.', ['Gerbang', 'Datang', 'Pulang'], null, []],
@@ -113,7 +119,7 @@ export const GOLDEN = [
           ['Sekolah', 'Daftar guru', 'Murid melihat daftar guru sekolah.', 'Daftar guru sekolah.', ['Guru'], null, []],
           ['Kehadiran', 'Rekapitulasi kehadiran', 'Murid melihat rekap kehadiran di sekolah dan di tiap mapel.', 'Rekap kehadiran sekolah dan mapel.', ['Sekolah', 'Per mapel'], null, []],
           ['Layanan', 'Perizinan', 'Murid hanya melihat riwayat perizinan.', 'Riwayat perizinan murid.', ['Riwayat'], null, ['H-3']],
-          ['Komunikasi', 'Notifikasi', 'Murid menerima notifikasi di kotak masuk aplikasi.', 'Notifikasi di aplikasi murid.', ['Kotak masuk', 'Notifikasi'], null, []],
+          ['Komunikasi', 'Notifikasi', 'Murid akan menerima notifikasi di kotak masuk aplikasi.', 'Notifikasi di aplikasi murid.', ['Kotak masuk', 'Notifikasi'], 'segera', []],
         ],
       },
     ],

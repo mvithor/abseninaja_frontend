@@ -3,14 +3,17 @@ import Seksi from '../../components/Seksi';
 import JudulSeksi from '../../components/JudulSeksi';
 import FormulirKonversi from '../../components/FormulirKonversi';
 import { renderTeks } from '../../components/renderTeks';
-import { DAFTAR as D } from '../../data/afiliator';
+import { DAFTAR } from '../../data/afiliator';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { sxJangkar, sxSubBukti } from '../../theme/sx';
+
+const D = sesuaiFormulir(DAFTAR);
 
 // Pendaftaran: judul dan catatan (KTP dan rekening tidak diminta) di kiri, formulir
 // empat keadaan di kanan; satu kolom di bawah md. Target jangkar "Daftar Jadi
 // Afiliator" di hero.
 export default function DaftarAfiliator() {
-  const f = D.formulir;
+  const f = sesuaiFormulir(D.formulir);
   return (
     <Seksi
       varian="terang"
@@ -35,6 +38,7 @@ export default function DaftarAfiliator() {
           tingkatJudul="h3"
           teksKirim={f.teksKirim}
           pesanWa={f.pesanWa}
+          ajakan={f.ajakan}
           terkirim={f.terkirim}
           jaminan={f.jaminan}
           sx={{ p: { xs: '24px', md: '32px' } }}

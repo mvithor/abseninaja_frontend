@@ -31,7 +31,7 @@ export const META = {
 
 export const HERO = {
   eyebrow: 'Absensi dan tata kelola sekolah',
-  judul: 'Dari gerbang sampai ruang kelas, *semua tercatat di satu sistem.*',
+  judul: 'Dari gerbang sampai ruang kelas, *data murid dan pegawai dipakai bersama.*',
   sub: {
     web: 'Absensi QR, jadwal, jurnal guru, dan kabar kehadiran untuk wali murid dalam satu sistem.',
     mobile: 'Absensi, jadwal, dan jurnal di satu sistem.',
@@ -52,12 +52,12 @@ export const SEBELUM_SESUDAH = {
   judul: 'Pekerjaan yang dulu diulang, kini *cukup dicatat sekali*',
   sub: {
     web: 'Data dicatat di tempat asalnya, lalu dipakai ulang oleh rekap dan notifikasi.',
-    mobile: 'Dicatat sekali, dipakai di semua fitur.',
+    mobile: 'Data murid dan pegawai dipakai bersama.',
   },
   sebelum: {
     tag: 'Sebelum',
     judul: 'Administrasi manual',
-    verifikasi: 'Verifikasi H-25', // praktik "jurnal ditulis di buku" di sekolah sasaran
+    verifikasi: 'Verifikasi H-25', // praktik "jurnal ditulis di buku" di sekolah sasaran; dikonfirmasi pemilik 28 Nov 2026
     butir: [
       'Rekap absensi dikerjakan manual',
       'Jurnal mengajar ditulis di buku',
@@ -70,9 +70,9 @@ export const SEBELUM_SESUDAH = {
     judul: 'Dengan Absenin Aja',
     butir: [
       'Absensi QR langsung masuk rekap',
-      'Jurnal mengajar dicatat di sistem',
+      'Jurnal mengajar dicatat di aplikasi ponsel',
       'Jadwal sekolah di satu tempat',
-      'Wali menerima kabar otomatis',
+      'Kabar kehadiran dikirim ke aplikasi wali',
     ],
   },
 };
@@ -135,12 +135,12 @@ export const UNTUK_SEKOLAH = {
 
 export const KOMUNIKASI = {
   eyebrow: 'Komunikasi',
-  judul: 'Wali murid menerima *kabar kehadiran di aplikasi*',
+  judul: 'Kabar kehadiran dikirim ke *aplikasi wali*',
   sub: {
-    web: 'Kabar kehadiran sampai ke wali lewat notifikasi di aplikasi.',
+    web: 'Dikirim sebagai notifikasi di aplikasi wali murid.',
     mobile: 'Kabar kehadiran lewat notifikasi aplikasi.',
   },
-  kanal: ['Aplikasi wali', 'Notifikasi otomatis'],
+  kanal: ['Aplikasi wali', 'Notifikasi aplikasi'],
 };
 
 export const PENDAMPINGAN = {

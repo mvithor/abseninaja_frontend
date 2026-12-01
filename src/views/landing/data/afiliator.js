@@ -36,6 +36,7 @@ export const META = {
 export const ID_CARA = 'cara-bergabung';
 export const ID_DAFTAR = 'pendaftaran-afiliator';
 
+// `tanpaFormulir` = teks pengganti saat formulir tidak aktif (lib/teksFormulir.js).
 export const HERO = {
   eyebrow: 'Program Afiliator',
   judul: 'Ajak sekolah bergabung, *dapatkan imbalan.*',
@@ -52,6 +53,9 @@ export const HERO = {
     { ikon: IconChartLine, label: 'Pantau lewat dasbor', verifikasi: 'Verifikasi dasbor afiliator (belum ada)' }, // DUMMY wajib diganti sebelum main
     { ikon: IconFileText, label: 'Bahan promosi siap', verifikasi: 'Verifikasi bahan promosi' }, // DUMMY wajib diganti sebelum main
   ],
+  tanpaFormulir: {
+    aksiUtama: { label: 'Daftar lewat WhatsApp', href: `#${ID_DAFTAR}` },
+  },
 };
 
 export const KEUNTUNGAN = {
@@ -99,29 +103,34 @@ export const KEUNTUNGAN = {
   ],
 };
 
+const LANGKAH_CARA = [
+  { judul: 'Daftar', deskripsi: 'Isi formulir singkat di bawah.' },
+  {
+    judul: 'Bagikan',
+    deskripsi: {
+      web: 'Bagikan tautan atau kenalkan sekolah langsung.',
+      mobile: 'Bagikan tautan atau kenalkan langsung.',
+    },
+    verifikasi: 'Verifikasi tautan referral', // DUMMY wajib diganti sebelum main
+  },
+  {
+    judul: 'Terima imbalan',
+    deskripsi: {
+      web: 'Imbalan dicatat saat sekolah resmi bergabung.',
+      mobile: 'Dicatat saat sekolah resmi bergabung.',
+    },
+    verifikasi: 'Verifikasi aturan pencatatan imbalan', // DUMMY wajib diganti sebelum main
+  },
+];
+
 export const CARA = {
   id: ID_CARA,
   eyebrow: 'Cara bergabung',
   judul: 'Tiga langkah *jadi afiliator*',
-  langkah: [
-    { judul: 'Daftar', deskripsi: 'Isi formulir singkat di bawah.' },
-    {
-      judul: 'Bagikan',
-      deskripsi: {
-        web: 'Bagikan tautan atau kenalkan sekolah langsung.',
-        mobile: 'Bagikan tautan atau kenalkan langsung.',
-      },
-      verifikasi: 'Verifikasi tautan referral', // DUMMY wajib diganti sebelum main
-    },
-    {
-      judul: 'Terima imbalan',
-      deskripsi: {
-        web: 'Imbalan dicatat saat sekolah resmi bergabung.',
-        mobile: 'Dicatat saat sekolah resmi bergabung.',
-      },
-      verifikasi: 'Verifikasi aturan pencatatan imbalan', // DUMMY wajib diganti sebelum main
-    },
-  ],
+  langkah: LANGKAH_CARA,
+  tanpaFormulir: {
+    langkah: [{ ...LANGKAH_CARA[0], deskripsi: 'Hubungi tim lewat WhatsApp.' }, ...LANGKAH_CARA.slice(1)],
+  },
 };
 
 export const DAFTAR = {
@@ -135,13 +144,25 @@ export const DAFTAR = {
   formulir: {
     judul: 'Formulir afiliator',
     teksKirim: 'Kirim Pendaftaran',
-    // Teks pada tautan WhatsApp keadaan "Formulir belum aktif". Tidak ada di desain.
+    // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
     pesanWa: 'Halo Absenin Aja, saya ingin mendaftar sebagai afiliator.',
     // Keadaan terkirim tidak punya kalimat di desain dan tidak ditulis di sini:
     // panel hanya menampilkan judul bersama formulir. Perlu teks dari copywriter.
     terkirim: {},
     // DUMMY wajib diganti sebelum main: kalimat privasi desain; butuh tinjauan hukum UU PDP.
     jaminan: [{ ikon: IconLock, label: 'Data dipakai hanya untuk pendaftaran', verifikasi: 'Verifikasi kalimat privasi (UU PDP)' }],
+    tanpaFormulir: {
+      judul: 'Daftar lewat WhatsApp',
+      ajakan: 'Kirim pesan ke tim, lalu sebutkan nama dan kota.',
+    },
+  },
+  // DUMMY wajib diganti sebelum main: sama dengan kalimat KTP dan rekening di atas,
+  // disesuaikan untuk jalur WhatsApp; belum diverifikasi.
+  tanpaFormulir: {
+    sub: {
+      web: 'KTP dan rekening bank tidak diminta saat mendaftar lewat WhatsApp. Data itu diminta nanti, lewat cara yang aman.',
+      mobile: 'KTP dan rekening tidak diminta lewat WhatsApp.',
+    },
   },
 };
 

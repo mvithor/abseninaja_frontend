@@ -7,6 +7,7 @@ import TombolLanding from '../components/TombolLanding';
 import Teks from '../components/Teks';
 import TautanNav from './TautanNav';
 import { FOOTER } from '../data/layout';
+import { sesuaiFormulir } from '../lib/teksKeadaan';
 import { colors, flags, layout, radius } from '../theme/tokens';
 import { resetDaftar } from '../theme/sx';
 
@@ -36,7 +37,7 @@ const sxTeksBiasa = {
 };
 
 export default function Footer({ tampilkanAfiliator = false }) {
-  const { afiliator } = FOOTER;
+  const { afiliator } = sesuaiFormulir(FOOTER);
   return (
     <Box component="footer" sx={{ color: colors.onDark }}>
       <Kontainer sx={{ pt: tampilkanAfiliator ? { xs: '40px', md: '56px' } : { xs: '32px', md: '64px' }, pb: { xs: '28px', md: '36px' } }}>

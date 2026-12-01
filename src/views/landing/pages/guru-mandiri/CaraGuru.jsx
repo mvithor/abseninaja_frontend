@@ -2,8 +2,11 @@ import { Box } from '@mui/material';
 import PerbandinganGelap from '../../components/PerbandinganGelap';
 import KartuIkon from '../../components/KartuIkon';
 import { renderTeks } from '../../components/renderTeks';
-import { CARA as D } from '../../data/guruMandiri';
+import { CARA } from '../../data/guruMandiri';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { resetDaftar } from '../../theme/sx';
+
+const D = sesuaiFormulir(CARA);
 
 // "Cara memakai": bagian gelap dengan tiga kartu langkah (kaca; kartu pertama
 // berlatar gradasi), tiga kolom di md ke atas. Nomor langkah ada di judul kartu.

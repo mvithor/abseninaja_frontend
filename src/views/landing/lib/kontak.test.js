@@ -92,7 +92,7 @@ describe('kontak resmi dan gerbang alamat (data/kontak.js)', () => {
     );
   });
 
-  it('panel Formulir belum aktif menautkan WhatsApp lewat waLink', () => {
+  it('kartu ajakan pengganti formulir menautkan WhatsApp lewat waLink', () => {
     const form = baca('../components/FormulirKonversi.jsx');
     assert.match(form, /import\s*\{\s*waLink\s*\}\s*from\s*['"]\.\.\/data\/kontak['"]/);
     assert.match(form, /const\s+linkWa\s*=\s*waLink\(pesanWa\)/);
