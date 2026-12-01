@@ -2,7 +2,7 @@
 // sungguhan. Yang dijaga: data milik sekolah pada URL, apa yang terkirim, konfirmasi, galat, dan cache sesudah simpan.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 
 const sekolah = (ubah = {}) => ({
@@ -22,6 +22,8 @@ before(async () => {
     {
       halaman: 'src/views/apps/super-admin/pendaftaran-sekolah/PendaftaranSekolahEdit.jsx',
       form: 'src/apps/super-admin/pendaftaran-sekolah/Edit/PendaftaranEditForm.jsx',
+      panelGalat: 'src/apps/super-admin/pendaftaran-sekolah/Edit/PanelGalatSimpan.jsx',
+      kunci: 'src/utils/hasilTidakPasti.js',
     },
     {
       tiruan: {
@@ -33,6 +35,7 @@ before(async () => {
 });
 
 beforeEach(() => {
+  m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
   klien = { dipanggil: [] };
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   globalThis.__klien = {
@@ -149,10 +152,25 @@ function pasangForm(awal = sekolah()) {
     simpanMati: () => cariSemua(pohon(), (el, n) => n === 'Button' && el.props.type === 'submit')[0].props.disabled,
     simpan: () => cariSemua(pohon(), (el) => el.props.component === 'form')[0].props.onSubmit(peristiwa),
     dialog: () => cariNama(pohon(), 'DialogUbahBentuk')?.props ?? null,
+    panel: () => cariNama(pohon(), 'PanelHasilTidakPasti').props,
+    galat: () => cariNama(pohon(), 'PanelGalatSimpan')?.props.galat ?? null,
+    /** Menjalankan kiriman terakhir seperti TanStack: mutationFn, onSuccess atau onError, lalu onSettled. */
+    async jalankan() {
+      pohon();
+      const isi = keadaan.kiriman.at(-1);
+      const konteks = keadaan.opsi.onMutate(isi);
+      try {
+        const hasil = await keadaan.opsi.mutationFn(isi);
+        await keadaan.opsi.onSuccess(hasil, isi, konteks);
+      } catch (err) {
+        await keadaan.opsi.onError(err, isi, konteks);
+      }
+      keadaan.opsi.onSettled?.();
+    },
     /** Menjalankan mutationFn atas kiriman terakhir dan mengembalikan badan PUT. */
     async badan() {
       const dikirim = [];
-      globalThis.__klien.put = async (url, isi) => { dikirim.push([url, isi]); return { data: { msg: 'ok' } }; };
+      globalThis.__klien.put = async (url, isi) => { dikirim.push([url, isi]); return { data: { msg: 'ok', data: { id: awal.id } } }; };
       await keadaan.opsi.mutationFn(keadaan.kiriman.at(-1));
       return dikirim[0];
     },
@@ -235,5 +253,123 @@ describe('isian dan kiriman', () => {
     assert.equal(f.isian('bentuk_pendidikan_kode').value, 'MTs');
     f.simpan();
     assert.deepEqual((await f.badan())[1], { status_id: 1 });
+  });
+});
+
+const MSG_BENTROK = 'Bentuk pendidikan MTs tidak mendukung fitur yang sedang aktif: jurusan_kompetensi, sga. Nonaktifkan fitur itu lebih dulu.';
+
+const tolak = (status, data) => { globalThis.__klien.put = async () => { throw gagalHttp(status, data); }; };
+
+function kirimStatus(f) {
+  f.pilih('status_id', 1);
+  f.simpan();
+  return f.jalankan();
+}
+
+describe('galat dan kunci kirim', () => {
+  it('409 bentrok fitur menetap dengan pesan, daftar fitur, dan bentuk yang diminta', async () => {
+    const f = pasangForm(sekolah({ bentuk_pendidikan_kode: 'SMK' }));
+    tolak(409, { msg: MSG_BENTROK, kode: 'BENTUK_PENDIDIKAN_BENTROK_FITUR', fitur_bentrok: ['jurusan_kompetensi', 'sga'] });
+    f.pilih('bentuk_pendidikan_kode', 'MTs');
+    f.simpan();
+    f.dialog().onKonfirmasi();
+    await f.jalankan();
+    assert.deepEqual(f.galat(), {
+      pesan: MSG_BENTROK, bentrok: { fitur: ['jurusan_kompetensi', 'sga'], bentuk: 'Madrasah Tsanawiyah (MTs)' },
+    });
+    // Isian tidak dibuang: sesudah fitur dimatikan, simpan dapat ditekan lagi.
+    assert.equal(f.isian('bentuk_pendidikan_kode').value, 'MTs');
+    assert.equal(f.simpanMati(), false);
+  });
+
+  it('panel bentrok memuat langkah dan tautan ke Fitur Tambahan Sekolah; yang bergantung disebut lebih dulu', () => {
+    const r = renderDangkal(m.panelGalat.default, {
+      galat: { pesan: MSG_BENTROK, bentrok: { fitur: ['jurusan_kompetensi', 'sga'], bentuk: 'MTs' } },
+      onTutup: () => {},
+    });
+    const pohon = r.render();
+    const semua = cariSemua(pohon, () => true).map((el) => teksPohon(el)).join('\n');
+    assert.match(semua, /tidak mendukung fitur/);
+    assert.ok(semua.indexOf('Sga (sga)') < semua.indexOf('Jurusan Kompetensi (jurusan_kompetensi)'));
+    assert.match(semua, /jangan matikan fitur/);
+    assert.match(semua, /Matikan hanya fitur yang disebut/);
+    assert.match(semua, /Jangan mengganti bentuk sementara/);
+    assert.doesNotMatch(semua, /\bAnda\b|siswa/i);
+    assert.equal(cariSemua(pohon, (el) => el.props.href === '/dashboard/super-admin/fitur-tambahan').length, 1);
+  });
+
+  for (const [status, kode, msg] of [
+    [422, 'BENTUK_PENDIDIKAN_TIDAK_VALID', 'Bentuk pendidikan harus salah satu dari: SD, MI'],
+    [409, 'SEKOLAH_MANDIRI', 'Sekolah ini berjenis LAD mandiri dan tidak memakai pendaftaran sekolah.'],
+    [422, 'STATUS_PENDAFTARAN_TIDAK_VALID', 'Status pendaftaran tidak terdaftar.'],
+  ]) {
+    it(`${kode}: pesan server menetap sampai ditutup atau dikirim lagi`, async () => {
+      const f = pasangForm();
+      tolak(status, { msg, kode });
+      await kirimStatus(f);
+      assert.deepEqual(f.galat(), { pesan: msg, bentrok: null });
+      assert.equal(f.panel().entri, null);
+      f.simpan();
+      assert.equal(f.galat(), null);
+    });
+  }
+
+  it('dua kali simpan atau konfirmasi dalam satu tik hanya mengirim sekali', () => {
+    const f = pasangForm();
+    f.pilih('status_id', 1);
+    const kirim = cariSemua(f.pohon(), (el) => el.props.component === 'form')[0].props.onSubmit;
+    kirim(peristiwa);
+    kirim(peristiwa);
+    assert.equal(f.keadaan.kiriman.length, 1);
+
+    const g = pasangForm();
+    g.pilih('bentuk_pendidikan_kode', 'MTs');
+    g.simpan();
+    const { onKonfirmasi } = g.dialog();
+    onKonfirmasi();
+    onKonfirmasi();
+    assert.equal(g.keadaan.kiriman.length, 1);
+  });
+
+  it('putus jaringan: terkunci tanpa kirim ulang; terbuka sesudah muat ulang, dan yang sudah tersimpan tidak dikirim lagi', async () => {
+    const f = pasangForm();
+    const lepas = new QueryObserver(qc, {
+      queryKey: ['pendaftaran-sekolah-detail', '12'],
+      queryFn: async () => { f.keadaan.server = sekolah({ status_id: 1 }); return f.keadaan.server; },
+      initialData: sekolah(),
+      staleTime: Infinity,
+    }).subscribe(() => {});
+    globalThis.__klien.put = async () => { throw new Error('Network Error'); };
+    await kirimStatus(f);
+    assert.equal(f.keadaan.opsi.networkMode, 'always');
+    assert.equal(f.keadaan.opsi.retry, false);
+    assert.match(f.panel().entri.pesan, /belum dapat dipastikan/);
+    assert.equal(f.simpanMati(), true);
+    assert.equal(f.isian('status_id').disabled, true);
+    f.simpan();
+    assert.equal(f.keadaan.kiriman.length, 1);
+
+    await f.panel().onMuatUlang();
+    assert.equal(f.panel().entri, null);
+    assert.equal(f.simpanMati(), true);
+    f.simpan();
+    assert.equal(f.keadaan.kiriman.length, 1);
+    lepas();
+  });
+
+  it('200 tanpa data sekolah ini dianggap belum pasti', async () => {
+    const f = pasangForm();
+    globalThis.__klien.put = async () => ({ data: '<html>portal</html>' });
+    await kirimStatus(f);
+    assert.match(f.panel().entri.pesan, /belum dapat dipastikan/);
+  });
+
+  it('sesudah berhasil, formulir terkunci', async () => {
+    const f = pasangForm();
+    globalThis.__klien.put = async () => ({ data: { msg: 'Berhasil diperbarui', data: { id: 12 } } });
+    await kirimStatus(f);
+    assert.equal(f.simpanMati(), true);
+    f.simpan();
+    assert.equal(f.keadaan.kiriman.length, 1);
   });
 });

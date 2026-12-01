@@ -1,19 +1,29 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Box, Button, Typography, Select, MenuItem, FormControl, FormHelperText } from '@mui/material';
+import { useSelector } from 'react-redux';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
+import { Alert, Box, Button, Typography, Select, MenuItem, FormControl, FormHelperText } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CancelButton from 'src/components/button-group/CancelButton';
-import Alerts from 'src/components/alerts/Alerts';
+import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
+import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
+import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
 import axiosInstance from 'src/utils/axiosInstance';
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  penyimpanKunciHasilTidakPasti,
+  useKunciHasilTidakPasti,
+} from 'src/utils/hasilTidakPasti';
+import PanelGalatSimpan from './PanelGalatSimpan';
 import DialogUbahBentuk from './DialogUbahBentuk';
 import { labelBentuk, susunIsian } from './aturanUbahPendaftaran';
 import {
   ambilBentukPendidikan,
   ambilPendaftaran,
   ambilStatusPendaftaran,
+  bacaGalatUbah,
   kirimUbahPendaftaran,
   kunciDetailPendaftaran,
   ulangiMuatPendaftaran,
@@ -33,13 +43,16 @@ const PendaftaranEditForm = ({ id, awal }) => {
     retry: ulangiMuatPendaftaran,
   });
   const tersimpan = terbaru ?? awal;
-  const { data: statusOptions = [] } = useQuery({ queryKey: ['statusPendaftaran'], queryFn: muatStatus });
-  const { data: bentukOptions = [] } = useQuery({ queryKey: ['bentukPendidikanDropdown'], queryFn: muatBentuk });
+  const kueriStatus = useQuery({ queryKey: ['statusPendaftaran'], queryFn: muatStatus });
+  const kueriBentuk = useQuery({ queryKey: ['bentukPendidikanDropdown'], queryFn: muatBentuk });
+  const statusOptions = kueriStatus.data ?? [];
+  const bentukOptions = kueriBentuk.data ?? [];
+  const pilihanGagal = [kueriStatus, kueriBentuk].filter((kueri) => kueri.isError);
 
   const [pilihan, setPilihan] = useState(TANPA_PILIHAN);
   const [konfirmasi, setKonfirmasi] = useState(null);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [galat, setGalat] = useState(null);
+  const [pesanSukses, setPesanSukses] = useState('');
 
   const { status, bentuk, bentukLama, badan } = susunIsian(tersimpan, pilihan);
   const adaPerubahan = Object.keys(badan).length > 0;
@@ -49,18 +62,52 @@ const PendaftaranEditForm = ({ id, awal }) => {
     ? bentukOptions
     : [...bentukOptions, { kode: bentukLama, nama: tersimpan.BentukPendidikan?.nama ?? bentukLama }];
 
+  const userId = useSelector((state) => state.user.userId);
+  const namaKunci = `pendaftaran-sekolah:${userId}:${id}`;
+  const kunci = useKunciHasilTidakPasti(namaKunci, { daftarKunciKueri: [kunciDetailPendaftaran(id)] });
+  const mutationKey = kunciSimpanEdit('pendaftaran-sekolah', id);
+  const kunciKirimRef = useRef(false);
+  const sesiSama = (konteks) => konteks?.sesiKunci === penyimpanKunciHasilTidakPasti.sesi();
+
   const simpan = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationKey,
     mutationFn: (permintaan) => kirimUbahPendaftaran(axiosInstance, permintaan),
-    onSuccess: (hasil) => {
-      setSuccess(hasil.msg);
+    onSuccess: (hasil, _isi, konteks) => {
+      if (!sesiSama(konteks)) return;
+      kunci.catatHasil({ hasilTidakPasti: false, sesi: konteks.sesiKunci });
+      setPesanSukses(hasil.msg || 'Perubahan pendaftaran tersimpan.');
       setTimeout(() => navigate('/dashboard/super-admin/pendaftaran-sekolah'), 3000);
     },
-    onError: (err) => setError(err.response?.data?.msg || 'Terjadi kesalahan saat memperbarui data'),
+    onError: (err, permintaan, konteks) => {
+      if (!sesiSama(konteks)) return;
+      const info = bacaGalatUbah(err);
+      kunci.catatHasil({
+        hasilTidakPasti: info.hasilTidakPasti, pesan: `${tersimpan.nama}: ${info.pesan}`, sesi: konteks.sesiKunci,
+      });
+      if (info.hasilTidakPasti) return;
+      setGalat({
+        pesan: info.pesan,
+        bentrok: info.fiturBentrok
+          ? {
+            fitur: info.fiturBentrok,
+            bentuk: labelBentuk(permintaan.badan.bentuk_pendidikan_kode, bentukOptions, tersimpan),
+          }
+          : null,
+      });
+    },
+    onSettled: () => { kunciKirimRef.current = false; },
   });
 
+  const sedangMenyimpan = useIsMutating({ mutationKey }) > 0 || simpan.isPending;
+  // Sesudah berhasil, formulir tetap terkunci sampai pindah ke daftar.
+  const terkunci = sedangMenyimpan || kunci.terkunci || Boolean(pesanSukses);
+
   const kirim = (isiBadan) => {
-    setError('');
-    setSuccess('');
+    if (kunciKirimRef.current || terkunci) return;
+    kunciKirimRef.current = true;
+    kunci.tutupCatatan();
+    setGalat(null);
     simpan.mutate({ id, badan: isiBadan });
   };
 
@@ -71,7 +118,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
 
   const tekanSimpan = (e) => {
     e.preventDefault();
-    if (!adaPerubahan || konfirmasi || simpan.isPending) return;
+    if (!adaPerubahan || konfirmasi || terkunci || kunciKirimRef.current) return;
     if (badan.bentuk_pendidikan_kode) {
       setKonfirmasi({ badan, bentukLama });
       return;
@@ -96,7 +143,35 @@ const PendaftaranEditForm = ({ id, awal }) => {
 
   return (
     <Box component="form" onSubmit={tekanSimpan} noValidate>
-      <Alerts error={error} success={success} />
+      <PanelHasilTidakPasti
+        entri={kunci.entri}
+        labelDaftar="data sekolah ini"
+        onMuatUlang={kunci.muatUlang}
+        dinonaktifkan={sedangMenyimpan}
+        sx={{ mb: 2 }}
+      />
+      <CatatanSesudahMuatUlang catatan={kunci.catatan} onTutup={kunci.tutupCatatan} sx={{ mb: 2 }}>
+        <Typography variant="body2">
+          {adaPerubahan
+            ? 'Isian belum sama dengan data server. Tekan Simpan bila masih diperlukan.'
+            : 'Isian sama dengan data server.'}
+        </Typography>
+      </CatatanSesudahMuatUlang>
+      <PanelGalatSimpan galat={galat} onTutup={() => setGalat(null)} />
+      {pesanSukses ? <Alert severity="success" sx={{ mb: 2 }}>{pesanSukses}</Alert> : null}
+      {pilihanGagal.length > 0 ? (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2 }}
+          action={(
+            <Button color="inherit" size="small" onClick={() => pilihanGagal.forEach((kueri) => kueri.refetch())}>
+              Coba Lagi
+            </Button>
+          )}
+        >
+          Daftar pilihan belum dapat dimuat.
+        </Alert>
+      ) : null}
 
       <Typography variant="h6" gutterBottom>Informasi Sekolah</Typography>
       <Grid container spacing={2} rowSpacing={1} sx={{ mb: 4 }}>
@@ -120,6 +195,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
               name="status_id"
               value={namaStatus(status) ? Number(status) : ''}
               onChange={ubah}
+              disabled={terkunci}
               displayEmpty
             >
               <MenuItem value="" disabled>Pilih status...</MenuItem>
@@ -139,6 +215,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
               name="bentuk_pendidikan_kode"
               value={bentuk}
               onChange={ubah}
+              disabled={terkunci}
               displayEmpty
             >
               {/* Pilihan kosong hanya dapat dipakai kembali selama bentuk memang belum tersimpan. */}
@@ -160,8 +237,8 @@ const PendaftaranEditForm = ({ id, awal }) => {
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
         {/* Bukan `SubmitButton`: komponen itu tidak meneruskan `disabled`. */}
-        <Button type="submit" variant="contained" disabled={!adaPerubahan || simpan.isPending}>
-          {simpan.isPending ? 'Menyimpan...' : 'Simpan'}
+        <Button type="submit" variant="contained" disabled={!adaPerubahan || terkunci}>
+          {sedangMenyimpan ? 'Menyimpan...' : 'Simpan'}
         </Button>
         <CancelButton onClick={() => navigate(-1)} />
       </Box>
