@@ -317,6 +317,7 @@ export default function LadKelas() {
                 terkunci={kelas.kunci?.kehadiran === true}
                 kehadiranTersedia={Boolean(akses.kemampuan?.includes('kehadiran'))}
                 onBerubah={muatUlang}
+                onAksesBerubah={() => qc.invalidateQueries({ queryKey: kunciLad.akses })}
               />
             )}
             {tab === 'perhatian' && (

@@ -186,6 +186,11 @@ export async function simpanKehadiranBanyak(kelasId, muatan) {
   return { berhasil, ringkasan };
 }
 
+// Hapus satu isian guru pada kelas tersambung (28.7, K3-6). Selalu `kode: null`: tidak ada jalan mengubah atau membuat.
+export const hapusIsianKehadiran = (kelasId, pertemuanId, siswaId) => ambil(axiosInstance.put(
+  `${kelasUrl(kelasId)}/pertemuan/${pertemuanId}/kehadiran`, { catatan: [{ siswa_id: siswaId, kode: null }] },
+));
+
 // Salin kehadiran satu kelas dari Abseninaja (28.12.8); hanya membaca sumbernya.
 export const segarkanKehadiran = (kelasId) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/kehadiran/segarkan`, {}));
 

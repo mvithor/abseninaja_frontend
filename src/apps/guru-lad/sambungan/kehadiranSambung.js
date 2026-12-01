@@ -51,6 +51,13 @@ export const KALIMAT_KEPUTUSAN = {
   alasanMenunggu: 'berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti',
   // K3-1 dan K3-2: petunjuk tab Kehadiran kelas yang tersambung.
   isianManualTersambung: 'Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya, kecuali pada pertemuan buatan guru.',
+  // K3-6 dan lanjutan K3-2 (masih ditanyakan): petunjuk yang sama bila isian guru dapat dihapus.
+  isianManualDapatDihapus: 'Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya, kecuali pada pertemuan '
+    + 'buatan guru. Hari yang di Abseninaja menjadi Libur tidak menghapusnya sendiri. Isian manual atau impor dapat dihapus '
+    + 'lewat tombol tempat sampah pada selnya, atau tombol Delete saat sel dipilih.',
+  // K3-6: konfirmasi hapus satu isian guru.
+  akibatHapusIsian: 'Sel menjadi belum dicatat dan tidak dihitung rekap. Isian tidak dapat dibuat atau diubah lagi di sini. '
+    + 'Bila Abseninaja punya absensi untuk sel ini, pada pembaruan berikutnya sel ini diisi dari sana.',
 };
 
 const NAMA_KODE = {
