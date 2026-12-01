@@ -34,8 +34,8 @@ before(async () => {
 
 const SISWA = [{ id: 1, urutan: 1, nama: 'Ahmad' }, { id: 2, urutan: 2, nama: 'Budi' }];
 const PERTEMUAN = [
-  { id: 10, nomor: 1, tanggal: '2027-01-11', lingkup_materi_id: null, sumber: 'ABSENIN' },
-  { id: 11, nomor: 2, tanggal: '2027-01-04', lingkup_materi_id: 5, sumber: 'LAD' },
+  { id: 10, nomor: 1, tanggal: '2027-01-04', lingkup_materi_id: null, sumber: 'ABSENIN' },
+  { id: 11, nomor: 2, tanggal: '2027-01-11', lingkup_materi_id: 5, sumber: 'LAD' },
 ];
 const KEHADIRAN = [
   { pertemuan_id: 10, siswa_id: 1, kode: 'H', sumber: 'ABSENIN' },
@@ -122,6 +122,22 @@ describe('Kelas tersambung', () => {
     assert.deepEqual(tanda, ['manual', 'impor']);
     const kolom = cariSemua(p.pohon(), (e) => e.props?.className === 'asal-kolom').map((e) => teksPohon(e));
     assert.deepEqual(kolom, ['buatan guru']);
+  });
+
+  it('kolom menurut tanggal, karena isian susulan untuk tanggal lama bernomor lebih besar (28.5)', () => {
+    const susulan = [...PERTEMUAN, { id: 12, nomor: 3, tanggal: '2026-12-28', lingkup_materi_id: null, sumber: 'ABSENIN' }];
+    const judul = (ubah) => panel({ pertemuan: susulan, ...ubah }).semua('MenuAksiKolom').map((e) => e.props.judul);
+    assert.deepEqual(judul(), ['Aksi pertemuan 3', 'Aksi pertemuan 1', 'Aksi pertemuan 2']);
+    assert.deepEqual(
+      judul({ terkunci: false, kelolaMurid: true }),
+      ['Aksi pertemuan 1', 'Aksi pertemuan 2', 'Aksi pertemuan 3'],
+      'kelas yang tidak terkunci tetap menurut nomor; urutannya diatur guru',
+    );
+  });
+
+  it('petunjuk menyebut isian manual yang tersisa dapat diganti Abseninaja', () => {
+    const butir = cariNama(panel().pohon(), 'PetunjukTab').props.butir;
+    assert.match(butir.map((b) => teksPohon(b)).join(' '), /Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya/);
   });
 
   it('tanpa kemampuan kehadiran: keterangan bahwa kehadiran dari Abseninaja belum tersedia', () => {

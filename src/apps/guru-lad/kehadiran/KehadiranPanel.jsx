@@ -27,6 +27,7 @@ import {
 } from './kehadiran';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
+import { KALIMAT_KEPUTUSAN } from '../sambungan/kehadiranSambung';
 
 // Tambahan gaya khusus tab ini di atas gayaGrid, mengikuti desain: huruf di tengah sel, latar sel menurut status
 // (huruf tetap tampil, jadi status tidak hanya lewat warna), kolom rekap H S I A, dan baris judul grup lingkup materi.
@@ -91,7 +92,13 @@ export default function KehadiranPanel({
   const [hapus, setHapus] = useState(null);
   const wadah = useRef(null);
 
-  const urut = useMemo(() => [...pertemuan].sort((a, b) => a.nomor - b.nomor), [pertemuan]);
+  // Kelas terkunci diurutkan menurut tanggal: salinan susulan untuk tanggal lama bernomor lebih besar (28.5) dan guru
+  // tidak dapat mengurutkannya sendiri. Selain itu urutan nomor milik guru.
+  const urut = useMemo(() => {
+    if (!terkunci) return [...pertemuan].sort((a, b) => a.nomor - b.nomor);
+    const perId = new Map(pertemuan.map((p) => [p.id, p]));
+    return idKronologis(pertemuan).map((id) => perId.get(id));
+  }, [pertemuan, terkunci]);
   const jumlahKotor = Object.keys(edit).length;
   const perluUrut = useMemo(() => perluUrutKronologis(pertemuan), [pertemuan]);
 
@@ -394,6 +401,7 @@ export default function KehadiranPanel({
           <>Huruf <b>H</b> berarti hadir, <b>S</b> sakit, <b>I</b> izin, dan <b>A</b> alpa. Perbaikan dilakukan pada absensi mapel di Abseninaja.</>,
           <>Sel <b>kosong berarti belum dicatat</b>, bukan alpa, dan tidak dihitung.</>,
           <>Tulisan <b>manual</b> atau <b>impor</b> pada sel menandai catatan yang tidak berasal dari Abseninaja. <b>Buatan guru</b> menandai pertemuan yang dibuat di sini.</>,
+          KALIMAT_KEPUTUSAN.isianManualTersambung,
           'Menu titik tiga di kepala kolom berisi Ubah lingkup materi; pertemuan buatan guru juga dapat dihapus.',
         ] : [
           <>Ketik <b>H</b> (hadir), <b>S</b> (sakit), <b>I</b> (izin), atau <b>A</b> (alpa, tanpa keterangan); kursor turun sendiri.</>,
