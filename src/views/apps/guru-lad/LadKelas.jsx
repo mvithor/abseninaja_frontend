@@ -114,10 +114,9 @@ export default function LadKelas() {
   const sinkron = useSinkronAbsenin(akses, { buka: data?.kelas?.jenis === 'NYATA' });
   const ambilPenyegar = usePenyegarKehadiran(kelasId);
 
-  const muatUlang = () => {
-    qc.invalidateQueries({ queryKey: kunciLad.masukan(kelasId) });
-    qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
-  };
+  // Awalan daftar kelas sudah mencakup masukan, ringkasan, dan evaluasi. Satu panggilan, supaya tiap bacaan dikirim
+  // tepat sekali: panggilan kedua atas kueri yang sama membatalkan yang berjalan lalu mengirim ulang.
+  const muatUlang = () => { qc.invalidateQueries({ queryKey: kunciLad.daftarKelas }); };
 
   if (akses.memuat || (akses.boleh && isLoading)) {
     return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={28} /></Box>;

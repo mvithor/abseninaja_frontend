@@ -2,7 +2,7 @@
 // tiruan. Yang dijaga: tombol apa yang tampil, apa yang dikatakan daftar kosong, dan kapan sinkron dipanggil.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { PESAN_KOSONG_BAWAAN } from './sinkron/sinkron.js';
 
@@ -550,6 +550,32 @@ describe('Kelas yang menunggu persetujuan sambung kembali', () => {
     props.onKelasHilang();
     assert.equal(qc.getQueryState(['lad', 'kelas']).isInvalidated, true);
     assert.deepEqual(tujuan, ['/dashboard/guru-lad']);
+    qc.clear();
+  });
+
+  it('satu tindakan sambung kembali atau tab Kehadiran membaca masukan, ringkasan, dan evaluasi tepat sekali', async () => {
+    const data = {
+      kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', sumber: 'ABSENIN' },
+      siswa: [], lm: [], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [], waktu_sekolah: null,
+    };
+    siapkan(SEKOLAH, { params: { kelasId: '1' }, kueri: { masukan: { data } } });
+    const qc = new QueryClient();
+    const dibaca = { masukan: 0, ringkasan: 0, evaluasi: 0 };
+    const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 5); });
+    const lepas = Object.keys(dibaca).map((nama) => new QueryObserver(qc, {
+      queryKey: ['lad', 'kelas', '1', nama], queryFn: async () => { dibaca[nama] += 1; return {}; },
+    }).subscribe(() => {}));
+    await tunggu();
+    globalThis.__uji.queryClient = qc;
+    globalThis.__uji.location = { pathname: '/', state: { tab: 'kehadiran' } };
+    const pohon = renderDangkal(m.halamanKelas.default).render();
+    for (const nama of ['SambunganKelas', 'KehadiranPanel']) {
+      Object.keys(dibaca).forEach((k) => { dibaca[k] = 0; });
+      cariNama(pohon, nama).props.onBerubah();
+      await tunggu();
+      assert.deepEqual(dibaca, { masukan: 1, ringkasan: 1, evaluasi: 1 }, nama);
+    }
+    lepas.forEach((f) => f());
     qc.clear();
   });
 

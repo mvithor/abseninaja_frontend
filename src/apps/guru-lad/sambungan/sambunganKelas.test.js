@@ -248,6 +248,23 @@ describe('Persetujuan', () => {
     assert.deepEqual(globalThis.__kiriman, [['/api/v1/lad/kelas/31/sambungan', { penanda: CONTOH_TANPA_BEDA.penanda, setuju: true }]]);
   });
 
+  it('jumlah permintaan tidak bertambah mengikuti jumlah baris: satu baca saat dibuka, satu kirim, satu muat ulang', async () => {
+    for (const baris of [1, 30000]) {
+      const k = PERBEDAAN.kehadiran;
+      const kehadiran = {
+        ...k, jumlah: { ...k.jumlah, ditimpa: baris, pertemuan_dibuat: baris },
+        isian_guru: Array.from({ length: baris }, () => k.isian_guru[0]),
+        pertemuan: [...k.pertemuan, ...Array.from({ length: baris }, () => ({ ...k.pertemuan[0], pertemuan_id: null, nomor: null }))],
+      };
+      const p = pasang({ pratinjau: { data: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran } } }, jawaban: [{ tersambung: true }] });
+      p.buka();
+      await p.setujui();
+      assert.equal(p.catatan.ulang, 1, `${baris}: satu GET saat layar dibuka`);
+      assert.equal(globalThis.__kiriman.length, 1, `${baris}: satu POST`);
+      assert.equal(p.catatan.berubah, 1, `${baris}: satu muat ulang`);
+    }
+  });
+
   it('tanpa centang, persetujuan tidak dikirim', async () => {
     const p = pasang();
     p.buka();

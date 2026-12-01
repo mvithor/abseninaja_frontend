@@ -17,8 +17,8 @@ before(async () => {
     {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': `const tulis = (cara) => async (url, badan) => { globalThis.__kiriman.push([cara, url, badan]);
-          if (globalThis.__galat) throw globalThis.__galat; return { data: await (globalThis.__jawabanTulis ?? {}) }; };
-          export default { get: async () => ({ data: {} }), post: tulis('post'), put: tulis('put'), patch: tulis('patch'), delete: tulis('delete') };`,
+          if (globalThis.__galat && globalThis.__kiriman.length >= (globalThis.__galatMulai ?? 1)) throw globalThis.__galat; return { data: await (globalThis.__jawabanTulis ?? {}) }; };
+          export default { get: async (url) => { globalThis.__kiriman.push(['get', url]); return { data: {} }; }, post: tulis('post'), put: tulis('put'), patch: tulis('patch'), delete: tulis('delete') };`,
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
         '^react-router$': `export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: '1' });
@@ -57,6 +57,7 @@ function panel(ubah = {}) {
   globalThis.__kiriman = [];
   globalThis.__galat = null;
   globalThis.__jawabanTulis = undefined;
+  globalThis.__galatMulai = undefined;
   const catatan = { berubah: 0, akses: 0 };
   const props = {
     kelasId: '1', siswa: SISWA, pertemuan: PERTEMUAN, lm: LM, kehadiran: KEHADIRAN, waktuSekolah: { hari_ini: '2027-01-12', zona: 'Asia/Jakarta' },
@@ -223,6 +224,19 @@ describe('Kelas yang terkunci di tengah pengisian', () => {
     const pesan = p.alert().find((a) => /belum disimpan dibuang/.test(a.teks));
     assert.match(pesan.teks, /Kehadiran kelas ini sekarang mengikuti Abseninaja. 1 isian/);
     assert.equal(pesan.durasi, 0);
+  });
+
+  it('simpan yang sebagian berhasil lalu ditolak terkunci memuat ulang data satu kali saja', async () => {
+    const p = terbuka();
+    p.isian()[2].onChange({ target: { value: 'H' } });
+    p.isian()[1].onChange({ target: { value: 'H' } });
+    globalThis.__galat = galatTerkunci();
+    globalThis.__galatMulai = 2;
+    p.semua('BilahSimpan')[0].props.onSimpan();
+    await new Promise((selesai) => { setTimeout(selesai, 0); });
+    assert.equal(globalThis.__kiriman.length, 2, 'satu permintaan per pertemuan yang diubah');
+    assert.equal(p.catatan.berubah, 1);
+    assert.equal(p.alert().some((a) => /Data ini diambil dari Abseninaja/.test(a.teks)), true);
   });
 
   it('409 TERKUNCI_ABSENIN saat menambah pertemuan dan mengurutkan memuat ulang data', async () => {
@@ -429,6 +443,25 @@ describe('Hapus isian guru pada kelas tersambung (K3-6)', () => {
     assert.equal(p.catatan.berubah, 1);
     assert.equal(dialog(p).buka, false);
     assert.match(pesan(p), /success: Isian Ahmad pada P2 dihapus\./);
+  });
+
+  it('jumlah permintaan tidak bertambah mengikuti jumlah baris: satu PUT satu sel dan satu muat ulang', async () => {
+    for (const [murid, jumlahPertemuan] of [[2, 2], [100, 60]]) {
+      const siswa = Array.from({ length: murid }, (_x, i) => ({ id: i + 1, urutan: i + 1, nama: `Murid ${i + 1}` }));
+      const pertemuan = Array.from({ length: jumlahPertemuan }, (_x, i) => ({
+        id: 100 + i, nomor: i + 1, tanggal: new Date(Date.UTC(2026, 6, 1 + i)).toISOString().slice(0, 10), lingkup_materi_id: null, sumber: 'ABSENIN',
+      }));
+      const kehadiran = siswa.flatMap((s) => pertemuan.map((x) => ({ pertemuan_id: x.id, siswa_id: s.id, kode: 'H', sumber: 'MANUAL' })));
+      const p = panel({ siswa, pertemuan, kehadiran });
+      assert.equal(tombolHapus(p).length, murid * jumlahPertemuan);
+      assert.deepEqual(globalThis.__kiriman, [], 'menampilkan tab tidak mengirim apa pun');
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      assert.deepEqual(globalThis.__kiriman, [['put', '/api/v1/lad/kelas/1/pertemuan/100/kehadiran', { catatan: [{ siswa_id: 1, kode: null }] }]]);
+      assert.equal(p.catatan.berubah, 1);
+    }
   });
 
   it('selagi dikirim dialog tidak dapat ditutup dan menyebut keadaannya', async () => {

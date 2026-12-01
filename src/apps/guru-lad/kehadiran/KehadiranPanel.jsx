@@ -184,14 +184,17 @@ export default function KehadiranPanel({
     return () => window.removeEventListener('beforeunload', tahan);
   }, [jumlahKotor]);
 
-  /** 409 TERKUNCI_ABSENIN: tampilkan penolakannya dan muat ulang, supaya `kunci` dan isi mengikuti server. */
-  const tolakTerkunci = (error) => {
+  /**
+   * 409 TERKUNCI_ABSENIN: tampilkan penolakannya dan muat ulang, supaya `kunci` dan isi mengikuti server.
+   * `sudahDimuat`: pemanggil sudah meminta muat ulang untuk tindakan yang sama.
+   */
+  const tolakTerkunci = (error, { sudahDimuat = false } = {}) => {
     if (!ditolakTerkunci(error)) return false;
     const teks = pesanGalat(error).replace(/\.$/, '');
     setPesan({
       jenis: 'warning', tetap: true, terkunci: true, teks: `${teks}.`,
     });
-    onBerubah();
+    if (!sudahDimuat) onBerubah();
     return true;
   };
 
@@ -338,7 +341,7 @@ export default function KehadiranPanel({
         setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !sudah.has(k))));
         onBerubah();
       }
-      if (tolakTerkunci(error)) return;
+      if (tolakTerkunci(error, { sudahDimuat: sudah.size > 0 })) return;
       const peta = {};
       (error.response?.data?.galat ?? []).forEach((g) => {
         const c = typeof g.indeks === 'number' ? error.catatanGagal?.[g.indeks] : null;
