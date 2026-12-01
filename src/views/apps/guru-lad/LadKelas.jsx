@@ -16,6 +16,9 @@ import ProyekPanel from 'src/apps/guru-lad/proyek/ProyekPanel';
 import RemedialPanel from 'src/apps/guru-lad/remedial/RemedialPanel';
 import RemedialDialog from 'src/apps/guru-lad/remedial/RemedialDialog';
 import KehadiranPanel from 'src/apps/guru-lad/kehadiran/KehadiranPanel';
+import SegarkanKehadiran from 'src/apps/guru-lad/kehadiran/SegarkanKehadiran';
+import usePenyegarKehadiran from 'src/apps/guru-lad/kehadiran/usePenyegarKehadiran';
+import { bolehSegarkan } from 'src/apps/guru-lad/kehadiran/segarkan';
 import RingkasanPanel from 'src/apps/guru-lad/ringkasan/RingkasanPanel';
 import TemaLad from 'src/apps/guru-lad/gaya/TemaLad';
 import KartuHalaman from 'src/apps/guru-lad/komponen/KartuHalaman';
@@ -99,6 +102,7 @@ export default function LadKelas() {
 
   // Dipanggil saat kelas dibuka (28.5); kelas contoh tidak punya sumber di Abseninaja.
   const sinkron = useSinkronAbsenin(akses, { buka: data?.kelas?.jenis === 'NYATA' });
+  const ambilPenyegar = usePenyegarKehadiran(kelasId);
 
   const muatUlang = () => {
     qc.invalidateQueries({ queryKey: kunciLad.masukan(kelasId) });
@@ -280,6 +284,9 @@ export default function LadKelas() {
         )}
         {tab === 'remedial' && (
           <RemedialPanel kelas={kelas} siswa={siswa} lm={lm} remedial={remedial} readOnly={readOnly} onBuka={setRemedialAwal} />
+        )}
+        {tab === 'kehadiran' && bolehSegarkan(kelas, akses.kemampuan) && (
+          <SegarkanKehadiran key={kelasId} penyegar={ambilPenyegar()} />
         )}
         {tab === 'kehadiran' && (
           <KehadiranPanel

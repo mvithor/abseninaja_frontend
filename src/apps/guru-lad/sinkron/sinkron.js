@@ -110,6 +110,16 @@ export function opsiSinkron({
   };
 }
 
+/**
+ * Sinkron paksa di luar tombolnya. Sinkron yang sedang berjalan ditunggu dulu: tanpa itu `fetchQuery` memakai
+ * permintaan tersebut bersama dan paksaannya hilang.
+ */
+export async function sinkronPaksa(alat) {
+  const queryKey = kunciSinkron(alat.userId);
+  if (alat.qc.isFetching({ queryKey, exact: true })) await alat.qc.fetchQuery(opsiSinkron(alat)).catch(() => {});
+  return alat.qc.fetchQuery(opsiSinkron({ ...alat, paksa: true }));
+}
+
 /** Isi jawaban yang perlu dibaca guru. */
 export function ringkasHasil(hasil) {
   return {

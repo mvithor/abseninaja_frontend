@@ -186,6 +186,9 @@ export async function simpanKehadiranBanyak(kelasId, muatan) {
   return { berhasil, ringkasan };
 }
 
+// Salin kehadiran satu kelas dari Abseninaja (28.12.8); hanya membaca sumbernya.
+export const segarkanKehadiran = (kelasId) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/kehadiran/segarkan`, {}));
+
 // ---- remedial
 export const tambahRemedial = (kelasId, badan) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/remedial`, badan));
 export const ubahRemedial = (kelasId, remedialId, badan) => ambil(axiosInstance.patch(`${kelasUrl(kelasId)}/remedial/${remedialId}`, badan));
