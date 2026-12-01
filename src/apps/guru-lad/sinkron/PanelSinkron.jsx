@@ -5,6 +5,7 @@ import { IconRefresh } from '@tabler/icons-react';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { teksServerAman } from 'src/utils/hasilTidakPasti';
 import { ringkasHasil } from './sinkron';
+import { KALIMAT_KEPUTUSAN } from '../sambungan/kehadiranSambung';
 
 /** Tombol "Perbarui dari Abseninaja". Selalu memaksa; nonaktif selama permintaan berjalan supaya tidak ganda. */
 export function TombolSinkron({ sinkron, sx }) {
@@ -76,7 +77,7 @@ export default function PanelSinkron({ sinkron, kelasKini, onBukaKelas }) {
     ),
     r.menunggu.length > 0 && alert('menunggu', hasil, 'info', (
       <>
-        Menunggu persetujuan untuk disambung kembali karena berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti:{' '}
+        {`Menunggu persetujuan untuk disambung kembali karena ${KALIMAT_KEPUTUSAN.alasanMenunggu}: `}
         {daftarMenunggu(r.menunggu, kelasKini, onBukaKelas)}
         . Data kelas di sini belum diubah.
       </>

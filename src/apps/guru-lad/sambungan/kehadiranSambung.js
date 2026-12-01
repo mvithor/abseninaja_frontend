@@ -12,7 +12,8 @@ const MAKS_PERUBAHAN = 200;
 
 /**
  * Kalimat yang bergantung pada keputusan pemilik yang belum ada (K3-1 sampai K3-6 pada 28.5.1). Yang tertulis mengikuti
- * perilaku backend yang terpasang. Bila keputusannya berubah, ubah di sini saja.
+ * perilaku pada kontrak. Bila keputusannya berubah, kalimatnya diubah di sini. Di luar berkas ini: K3-6 juga menentukan
+ * tombol hapus pada tab Kehadiran (`aksiKolom` di KehadiranPanel), dan K3-7 batas daftar murid (`sambungan.js`).
  */
 export const KALIMAT_KEPUTUSAN = {
   // K3-1, K3-2, dan K3-6: isian yang disimpan pada pertemuan Abseninaja, termasuk saat belum ada padanan atau Libur.
@@ -24,6 +25,10 @@ export const KALIMAT_KEPUTUSAN = {
   // K3-3.
   pertemuanBuatanGuru: 'Pertemuan buatan guru: tetap ada dan tidak digabung dengan absensi Abseninaja, juga bila tanggalnya '
     + 'sama. Rekap kehadiran menghitung keduanya sampai pertemuan buatan guru dihapus, yang dapat dilakukan sesudah tersambung.',
+  // K3-1, K3-2, dan K3-4: daftar "Yang tidak berubah" pada layar persetujuan.
+  tanpaPadanan: 'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui.',
+  // K3-5: mengapa sebuah kelas menunggu persetujuan (keterangan sinkron).
+  alasanMenunggu: 'berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti',
   // K3-1 dan K3-2: petunjuk tab Kehadiran kelas yang tersambung.
   isianManualTersambung: 'Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya, kecuali pada pertemuan buatan guru.',
 };

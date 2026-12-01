@@ -15,7 +15,7 @@ const TIDAK_BERUBAH = [
   'Nilai TP, nilai proyek, dan remedial.',
   'Struktur: lingkup materi, TP, proyek, batas nilai, dan kaitan pertemuan dengan lingkup materi.',
   KALIMAT_KEPUTUSAN.pertemuanBuatanGuru,
-  'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui.',
+  KALIMAT_KEPUTUSAN.tanpaPadanan,
   'Urutan murid. Tidak ada murid yang dihapus.',
 ];
 
