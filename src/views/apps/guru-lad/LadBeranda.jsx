@@ -171,7 +171,12 @@ export default function LadBeranda() {
             <Alert
               severity="warning"
               action={(
-                <Button color="inherit" onClick={() => ringkasan.refetch()} disabled={ringkasan.isFetching || cadangan.isFetching}>
+                <Button
+                  color="inherit"
+                  onClick={() => ringkasan.refetch()}
+                  disabled={ringkasan.isFetching || cadangan.isFetching}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
                   Coba lagi
                 </Button>
               )}
