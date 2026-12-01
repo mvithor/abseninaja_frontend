@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Box,
   Typography,
@@ -12,78 +15,75 @@ import Grid from '@mui/material/Grid';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
+import Alerts from 'src/components/alerts/Alerts';
+import axiosInstance from 'src/utils/axiosInstance';
 
-const PendaftaranEditForm = ({
-  statusOptions,
-  isLoadingStatus,
-  selectedPendaftaran,
-  handleSubmit,
-  handleCancel,
-}) => {
-  const [status_id, setStatus_id] = useState('');
+const fetchStatusPendaftaran = async () => {
+  const response = await axiosInstance.get('/api/v1/super-admin/pendaftaran/status');
+  return response.data;
+};
+
+const PendaftaranEditForm = ({ id, awal }) => {
+  const navigate = useNavigate();
+  const [status_id, setStatus_id] = useState(awal.status_id || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const { data: statusOptions = [], isLoading: isLoadingStatus } = useQuery({
+    queryKey: ['statusPendaftaran'],
+    queryFn: fetchStatusPendaftaran,
+  });
 
-  useEffect(() => {
-    if (selectedPendaftaran?.status_id) {
-      setStatus_id(selectedPendaftaran.status_id);
-    }
-  }, [selectedPendaftaran]);
-
-  // Backend updatePendaftaranSekolah tidak punya validasi Joi — status_id
-  // dikirim mentah dan langsung dipakai (status_id || pendaftaran.status_id).
-  // Jadi validitas nilai ini murni tanggung jawab FE: pastikan status_id yang
-  // mau dikirim benar-benar ada di daftar statusOptions dari server, bukan
-  // cuma "ada nilai".
   const isValidStatus = statusOptions.some((opt) => opt.id === Number(status_id));
 
   const onSubmit = async (e) => {
     e.preventDefault();
     if (!isValidStatus) return;
     setIsSubmitting(true);
-    await handleSubmit({ status_id: Number(status_id) });
+    try {
+      const response = await axiosInstance.put(`/api/v1/super-admin/pendaftaran/${id}`, {
+        status_id: Number(status_id),
+      });
+      setSuccess(response.data.msg);
+      setError('');
+      setTimeout(() => navigate('/dashboard/super-admin/pendaftaran-sekolah'), 3000);
+    } catch (err) {
+      setError(err.response?.data?.msg || 'Terjadi kesalahan saat memperbarui data');
+    }
     setIsSubmitting(false);
   };
 
-  if (!selectedPendaftaran) {
-    return (
-      <Box sx={{ p: 2 }}>
-        <Skeleton variant="text" width="40%" height={32} />
-        <Skeleton variant="rounded" height={56} sx={{ mt: 2 }} />
-        <Skeleton variant="rounded" height={56} sx={{ mt: 2 }} />
-      </Box>
-    );
-  }
-
   return (
     <Box component="form" onSubmit={onSubmit}>
+      <Alerts error={error} success={success} />
       <Typography variant="h6" gutterBottom>Informasi Sekolah</Typography>
 
       <Grid container spacing={2} rowSpacing={1} sx={{ mb: 4 }}>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel>Nama Sekolah</CustomFormLabel>
           <Typography variant="body1" sx={{ pt: 1, fontWeight: 500 }}>
-            {selectedPendaftaran.nama || '—'}
+            {awal.nama || '—'}
           </Typography>
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel>NPSN</CustomFormLabel>
           <Typography variant="body1" sx={{ pt: 1, fontWeight: 500 }}>
-            {selectedPendaftaran.npsn || '—'}
+            {awal.npsn || '—'}
           </Typography>
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel>Nama Admin</CustomFormLabel>
           <Typography variant="body1" sx={{ pt: 1, fontWeight: 500 }}>
-            {selectedPendaftaran.nama_admin || '—'}
+            {awal.nama_admin || '—'}
           </Typography>
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel>Zona Waktu</CustomFormLabel>
           <Typography variant="body1" sx={{ pt: 1, fontWeight: 500 }}>
-            {selectedPendaftaran.timezone_sekolah || '—'}
+            {awal.timezone_sekolah || '—'}
           </Typography>
         </Grid>
       </Grid>
@@ -118,7 +118,7 @@ const PendaftaranEditForm = ({
             )}
             <FormHelperText>
               Status saat ini:{' '}
-              {statusOptions.find((o) => o.id === selectedPendaftaran.status_id)
+              {statusOptions.find((o) => o.id === awal.status_id)
                 ?.status_pendaftaran || '—'}
             </FormHelperText>
           </FormControl>
@@ -132,10 +132,15 @@ const PendaftaranEditForm = ({
         >
           {isSubmitting ? 'Menyimpan...' : 'Simpan'}
         </SubmitButton>
-        <CancelButton onClick={handleCancel}>Batal</CancelButton>
+        <CancelButton onClick={() => navigate(-1)} />
       </Box>
     </Box>
   );
+};
+
+PendaftaranEditForm.propTypes = {
+  id: PropTypes.string.isRequired,
+  awal: PropTypes.object.isRequired,
 };
 
 export default PendaftaranEditForm;
