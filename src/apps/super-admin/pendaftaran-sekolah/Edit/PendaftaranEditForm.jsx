@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
+import { useDispatch, useSelector } from 'react-redux';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Typography, Select, MenuItem, FormControl, FormHelperText } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
@@ -16,6 +16,7 @@ import {
   penyimpanKunciHasilTidakPasti,
   useKunciHasilTidakPasti,
 } from 'src/utils/hasilTidakPasti';
+import { fetchAllPendaftaranSekolah, getPendaftaranSekolah } from 'src/store/apps/pendaftaran-sekolah';
 import PanelGalatSimpan from './PanelGalatSimpan';
 import DialogUbahBentuk from './DialogUbahBentuk';
 import { labelBentuk, susunIsian } from './aturanUbahPendaftaran';
@@ -32,6 +33,15 @@ import {
 const TANPA_PILIHAN = Object.freeze({ status_id: null, bentuk: null });
 const muatStatus = () => ambilStatusPendaftaran(axiosInstance);
 const muatBentuk = () => ambilBentukPendidikan(axiosInstance);
+
+/** Data daftar yang memuat sekolah ini dibuang, bukan sekadar ditandai usang, agar nilai lama tidak sempat tampil. */
+const buangDaftarLama = (queryClient, dispatch) => {
+  queryClient.removeQueries({ queryKey: ['fitur-tambahan-sekolah-list'] });
+  queryClient.removeQueries({ queryKey: ['fitur-sekolah'] });
+  // Daftar pendaftaran disimpan Redux dan dipersistensi, jadi dikosongkan dulu lalu dimuat ulang.
+  dispatch(getPendaftaranSekolah([]));
+  dispatch(fetchAllPendaftaranSekolah());
+};
 
 /** `awal` adalah data segar sekolah `id`; nilai tersimpan selanjutnya mengikuti cache detail id yang sama. */
 const PendaftaranEditForm = ({ id, awal }) => {
@@ -63,6 +73,17 @@ const PendaftaranEditForm = ({ id, awal }) => {
     : [...bentukOptions, { kode: bentukLama, nama: tersimpan.BentukPendidikan?.nama ?? bentukLama }];
 
   const userId = useSelector((state) => state.user.userId);
+  const queryClient = useQueryClient();
+  const dispatch = useDispatch();
+  const pindahRef = useRef(null);
+  const terpasangRef = useRef(true);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+      clearTimeout(pindahRef.current);
+    };
+  }, []);
   const namaKunci = `pendaftaran-sekolah:${userId}:${id}`;
   const kunci = useKunciHasilTidakPasti(namaKunci, { daftarKunciKueri: [kunciDetailPendaftaran(id)] });
   const mutationKey = kunciSimpanEdit('pendaftaran-sekolah', id);
@@ -76,8 +97,11 @@ const PendaftaranEditForm = ({ id, awal }) => {
     onSuccess: (hasil, _isi, konteks) => {
       if (!sesiSama(konteks)) return;
       kunci.catatHasil({ hasilTidakPasti: false, sesi: konteks.sesiKunci });
+      buangDaftarLama(queryClient, dispatch);
+      // Sudah meninggalkan layar: jangan memindahkan pengguna dari halaman yang sedang dibuka.
+      if (!terpasangRef.current) return;
       setPesanSukses(hasil.msg || 'Perubahan pendaftaran tersimpan.');
-      setTimeout(() => navigate('/dashboard/super-admin/pendaftaran-sekolah'), 3000);
+      pindahRef.current = setTimeout(() => navigate('/dashboard/super-admin/pendaftaran-sekolah'), 3000);
     },
     onError: (err, permintaan, konteks) => {
       if (!sesiSama(konteks)) return;
@@ -85,7 +109,10 @@ const PendaftaranEditForm = ({ id, awal }) => {
       kunci.catatHasil({
         hasilTidakPasti: info.hasilTidakPasti, pesan: `${tersimpan.nama}: ${info.pesan}`, sesi: konteks.sesiKunci,
       });
-      if (info.hasilTidakPasti) return;
+      if (info.hasilTidakPasti) {
+        buangDaftarLama(queryClient, dispatch);
+        return;
+      }
       setGalat({
         pesan: info.pesan,
         bentrok: info.fiturBentrok

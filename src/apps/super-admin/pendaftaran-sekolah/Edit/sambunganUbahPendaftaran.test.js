@@ -125,8 +125,9 @@ const peristiwa = { preventDefault: () => {} };
 
 /** Formulir ubah dengan mutasi tiruan yang mencatat kiriman. `server` meniru isi cache detail sesudah muat ulang. */
 function pasangForm(awal = sekolah()) {
-  const keadaan = { opsi: null, kiriman: [], server: awal };
+  const keadaan = { opsi: null, kiriman: [], server: awal, aksi: [] };
   globalThis.__uji = {
+    dispatch: (aksi) => keadaan.aksi.push(aksi),
     queryClient: qc,
     useQuery: (opsi) => {
       if (opsi.queryKey[0] === 'statusPendaftaran') return { data: STATUS };
@@ -371,5 +372,44 @@ describe('galat dan kunci kirim', () => {
     assert.equal(f.simpanMati(), true);
     f.simpan();
     assert.equal(f.keadaan.kiriman.length, 1);
+  });
+});
+
+describe('sesudah berhasil tidak ada daftar lama', () => {
+  const isiCache = () => {
+    qc.setQueryData(['fitur-tambahan-sekolah-list'], [{ id: 12, bentuk_pendidikan: null }]);
+    qc.setQueryData(['fitur-sekolah', 12], { data: [] });
+  };
+  const cacheFitur = () => [qc.getQueryData(['fitur-tambahan-sekolah-list']), qc.getQueryData(['fitur-sekolah', 12])];
+  const daftarDikosongkanLaluDimuat = (aksi) => {
+    assert.deepEqual(aksi[0], { type: 'pendaftaranSekolah/getPendaftaranSekolah', payload: [] });
+    assert.equal(typeof aksi[1], 'function');
+  };
+
+  it('berhasil: cache fitur tambahan dibuang, daftar pendaftaran dikosongkan lalu dimuat ulang', async () => {
+    const f = pasangForm();
+    isiCache();
+    globalThis.__klien.put = async () => ({ data: { msg: 'ok', data: { id: 12 } } });
+    await kirimStatus(f);
+    assert.deepEqual(cacheFitur(), [undefined, undefined]);
+    daftarDikosongkanLaluDimuat(f.keadaan.aksi);
+  });
+
+  it('hasil belum pasti: daftar juga dianggap usang', async () => {
+    const f = pasangForm();
+    isiCache();
+    globalThis.__klien.put = async () => { throw new Error('Network Error'); };
+    await kirimStatus(f);
+    assert.deepEqual(cacheFitur(), [undefined, undefined]);
+    daftarDikosongkanLaluDimuat(f.keadaan.aksi);
+  });
+
+  it('ditolak server: tidak ada yang dibuang', async () => {
+    const f = pasangForm();
+    isiCache();
+    tolak(422, { msg: 'Status pendaftaran tidak terdaftar.', kode: 'STATUS_PENDAFTARAN_TIDAK_VALID' });
+    await kirimStatus(f);
+    assert.notEqual(cacheFitur()[0], undefined);
+    assert.equal(f.keadaan.aksi.length, 0);
   });
 });
