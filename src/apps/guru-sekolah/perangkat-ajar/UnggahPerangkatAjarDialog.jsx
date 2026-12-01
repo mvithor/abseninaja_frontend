@@ -29,7 +29,7 @@ import {
   validasiFilePdf,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import PilihBerkas from 'src/components/perangkat-ajar/PilihBerkas';
-import { uraiGalatPerangkat } from 'src/components/perangkat-ajar/galatPerangkat';
+import { galatMengunciKirim, uraiGalatPerangkat } from 'src/components/perangkat-ajar/galatPerangkat';
 import { kirimPerangkatAjar } from 'src/components/perangkat-ajar/kirimPerangkatAjar';
 import {
   jelaskanTidakBerubah,
@@ -147,7 +147,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
       if (!terpasangRef.current) return;
       setProgress(0);
       setStatusUnggah(null);
-      setGalatUnggah(info);
+      setGalatUnggah({ ...info, duaLangkah: !satuPermintaan });
     },
   });
 
@@ -194,9 +194,9 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
     mutation.mutate({ duaLangkah: paksa || duaLangkah });
   };
 
-  // Dengan Word, mengganti berkas tidak membuka kunci hasil belum pasti: PDF mungkin sudah tersimpan.
+  // Mengganti berkas tidak membuka kunci: berkas mungkin sudah tersimpan, atau server pasti menolak lagi.
   const bersihkanGalat = () => {
-    setGalatUnggah((lama) => (lampiranWord && lama?.hasilTidakPasti ? lama : null));
+    setGalatUnggah((lama) => (galatMengunciKirim(lama) ? lama : null));
   };
 
   const handleMuatUlang = () => muatUlangDaftarLayar(queryClient, 'perangkatAjar');
@@ -296,7 +296,8 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           </Alert>
         )}
 
-        {duaLangkah && (galatUnggah?.hasilTidakPasti || galatUnggah?.kode === 'SUDAH_DIUNGGAH') && (
+        {lampiranWord && !tersimpan && galatUnggah?.duaLangkah
+          && (galatUnggah.hasilTidakPasti || galatUnggah.kode === 'SUDAH_DIUNGGAH') && (
           <Alert severity="info" sx={{ mt: 2 }}>
             Bila daftar yang sudah dimuat ulang menunjukkan PDF tersimpan tanpa Word, tutup dialog ini lalu gunakan
             tombol Lampirkan Word. PDF tidak perlu diunggah lagi.
@@ -320,7 +321,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           labelDaftar={KONFIG_DAFTAR_UNGGAH.perangkatAjar.labelDaftar}
           daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.perangkatAjar.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
-          onTutup={() => setGalatUnggah(null)}
+          onTutup={galatMengunciKirim(galatUnggah) ? undefined : () => setGalatUnggah(null)}
           onMuatUlang={handleMuatUlang}
           onCobaLagi={() => handleUnggah()}
           onStatusPeriksaBerubah={setSudahPeriksaHasilTidakPasti}

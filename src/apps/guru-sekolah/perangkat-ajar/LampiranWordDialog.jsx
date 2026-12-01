@@ -28,7 +28,7 @@ import {
   STATUS_PERANGKAT,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import PilihBerkas from 'src/components/perangkat-ajar/PilihBerkas';
-import { uraiGalatPerangkat } from 'src/components/perangkat-ajar/galatPerangkat';
+import { galatMengunciKirim, uraiGalatPerangkat } from 'src/components/perangkat-ajar/galatPerangkat';
 import { kirimPerangkatAjar } from 'src/components/perangkat-ajar/kirimPerangkatAjar';
 import { TERIMA_WORD, validasiFileWord } from 'src/components/perangkat-ajar/lampiranWord';
 
@@ -92,8 +92,8 @@ const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }
 
   const handlePilihWord = (terpilih) => {
     const pesan = validasiFileWord(terpilih);
-    // Hasil belum pasti hanya dibuka lewat pemeriksaan daftar, bukan dengan mengganti berkas.
-    setGalatUnggah((lama) => (lama?.hasilTidakPasti ? lama : null));
+    // Kunci hanya dibuka lewat pemeriksaan daftar atau menutup dialog, bukan dengan mengganti berkas.
+    setGalatUnggah((lama) => (galatMengunciKirim(lama) ? lama : null));
     setErrorWord(pesan);
     setWord(pesan ? null : terpilih);
   };
@@ -178,7 +178,7 @@ const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }
           labelDaftar={KONFIG_DAFTAR_UNGGAH.perangkatAjar.labelDaftar}
           daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.perangkatAjar.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
-          onTutup={() => setGalatUnggah(null)}
+          onTutup={galatMengunciKirim(galatUnggah) ? undefined : () => setGalatUnggah(null)}
           onMuatUlang={() => muatUlangDaftarLayar(queryClient, 'perangkatAjar')}
           onCobaLagi={handleKirim}
           onStatusPeriksaBerubah={setSudahPeriksaHasilTidakPasti}

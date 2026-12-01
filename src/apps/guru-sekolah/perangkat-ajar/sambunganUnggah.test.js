@@ -340,6 +340,86 @@ describe('LampiranWordDialog: kemampuan hilang saat terbuka', () => {
   });
 });
 
+describe('peringatan yang mengunci kirim', () => {
+  const KUNCI = [
+    ['hasil belum pasti', galatJaringan],
+    ['409 menghentikan kirim', () => galatServer(409, 'SUDAH_DIUNGGAH')],
+  ];
+  const masihTerkunci = (dialog, label) => {
+    assert.equal(dialog.tombol(label).props.disabled, true);
+    assert.ok(dialog.status().galatUnggah);
+  };
+
+  for (const [nama, galat] of KUNCI) {
+    for (const lampiranWord of [true, false]) {
+      it(`unggah (${lampiranWord ? 'dengan' : 'tanpa'} Word), ${nama}: tidak dapat ditutup atau dibuka`, async () => {
+        const dialog = pasangUnggah({ lampiranWord }, galat());
+        dialog.pilihPdf();
+        if (lampiranWord) dialog.pilihWord();
+        await dialog.tekan('Unggah');
+        assert.equal(dialog.status().onTutup, undefined);
+        dialog.pilihPdf(berkasPdf(600, 'lain.pdf'));
+        masihTerkunci(dialog, 'Unggah');
+        dialog.pilihPdf(berkasPdf(10, 'salah.txt'));
+        assert.ok(dialog.status().galatUnggah);
+        dialog.pilihPdf();
+        if (lampiranWord) {
+          dialog.pilihWord(berkasWord(600, 'lain.docx'));
+          masihTerkunci(dialog, 'Unggah');
+          dialog.tombol('Hapus pilihan Word').props.onClick();
+          masihTerkunci(dialog, 'Unggah');
+        }
+        assert.ok(dialog.tombol('Batal') && !dialog.tombol('Batal').props.disabled, 'dialog tetap dapat ditutup');
+        assert.equal(typeof dialog.status().onMuatUlang, 'function');
+      });
+    }
+
+    it(`lampiran, ${nama}: tidak dapat ditutup atau dibuka`, async () => {
+      const dialog = pasangLampiran(galat());
+      dialog.pilihWord();
+      await dialog.tekan('Lampirkan');
+      assert.equal(dialog.status().onTutup, undefined);
+      dialog.pilihWord(berkasWord(600, 'lain.docx'));
+      masihTerkunci(dialog, 'Lampirkan');
+      dialog.pilihWord(berkasWord(10, 'lama.doc'));
+      assert.ok(dialog.status().galatUnggah);
+      assert.equal(dialog.tombol('Batal').props.disabled, false);
+    });
+  }
+
+  it('hasil belum pasti terbuka hanya sesudah daftar diperiksa, juga sesudah berkas diganti', async () => {
+    const dialog = pasangUnggah({}, galatJaringan(), { msg: 'ok' });
+    dialog.pilihPdf();
+    await dialog.tekan('Unggah');
+    dialog.status().onStatusPeriksaBerubah(true);
+    dialog.pilihPdf(berkasPdf(600, 'lain.pdf'));
+    await dialog.tekan('Unggah');
+    assert.equal(dialog.kiriman.length, 2);
+  });
+
+  it('galat biasa tetap dapat ditutup', async () => {
+    for (const dialog of [pasangUnggah({}, galatServer(422, 'BERKAS_RUSAK'))]) {
+      dialog.pilihPdf();
+      await dialog.tekan('Unggah');
+      assert.equal(typeof dialog.status().onTutup, 'function');
+      dialog.status().onTutup();
+      assert.equal(dialog.status().galatUnggah, null);
+    }
+    const lampiran = pasangLampiran(galatServer(422, 'BERKAS_RUSAK'));
+    lampiran.pilihWord();
+    await lampiran.tekan('Lampirkan');
+    assert.equal(typeof lampiran.status().onTutup, 'function');
+  });
+
+  it('petunjuk pemulihan dua langkah bertahan walau berkas diganti', async () => {
+    const dialog = pasangDuaLangkah(galatJaringan());
+    await dialog.tekan('Unggah');
+    dialog.pilihPdf();
+    dialog.pilihWord();
+    assert.match(dialog.peringatan(), /PDF tidak perlu diunggah lagi/);
+  });
+});
+
 describe('PenugasanSayaCard: tombol Lampirkan Word', () => {
   const dokumen = { ...dokumenLampiran, jenis: { kode: 'kktp' } };
 

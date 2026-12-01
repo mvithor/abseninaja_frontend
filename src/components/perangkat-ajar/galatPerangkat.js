@@ -4,6 +4,12 @@
 const KODE_MENGHENTIKAN_KIRIM = new Set([
   'SUDAH_DIUNGGAH', 'UNGGAHAN_TERKUNCI', 'SEMESTER_ARSIP', 'VERSI_BERUBAH', 'WORD_SUDAH_ADA', 'BELUM_ADA_PDF',
 ]);
+/**
+ * Peringatan yang mengunci kirim: tidak boleh ditutup atau hilang karena berkas diganti, sebab kuncinya ikut
+ * hilang. Jalan keluarnya memuat ulang daftar atau menutup dialog.
+ */
+export const galatMengunciKirim = (galat) => Boolean(galat?.hasilTidakPasti || galat?.menghentikanKirim);
+
 /** Penolakan sementara: guru boleh mencoba lagi, web tidak mengulang sendiri. */
 const KODE_SEDANG_DIPROSES = new Set(['SALIN_SEDANG_DIPROSES', 'SEMESTER_SEDANG_DIPROSES']);
 
