@@ -471,6 +471,33 @@ describe('403, 404, dan 5xx', () => {
     assert.equal(h.opsi().retry(0, galat), false);
   });
 
+  for (const [status, msg, pesan] of [
+    [403, 'Forbidden: Anda tidak memiliki akses yang diperlukan',
+      'Hanya akun super admin yang dapat mengubah pendaftaran sekolah.'],
+    [404, 'Sekolah tidak ditemukan', 'Sekolah tidak ditemukan'],
+  ]) {
+    it(`PUT ${status}: galat menetap tanpa mengunci formulir`, async () => {
+      const f = pasangForm();
+      tolak(status, { msg });
+      await kirimStatus(f);
+      assert.deepEqual(f.galat(), { pesan, bentrok: null });
+      assert.equal(f.panel().entri, null);
+      assert.equal(f.simpanMati(), false);
+    });
+  }
+
+  for (const status of [500, 502]) {
+    it(`PUT ${status}: hasil belum pasti, formulir terkunci, tanpa kirim ulang`, async () => {
+      const f = pasangForm();
+      tolak(status, { msg: 'Internal Server Error' });
+      await kirimStatus(f);
+      assert.match(f.panel().entri.pesan, /belum dapat dipastikan/);
+      assert.equal(f.galat(), null);
+      assert.equal(f.simpanMati(), true);
+      f.simpan();
+      assert.equal(f.keadaan.kiriman.length, 1);
+    });
+  }
 });
 
 describe('sesudah berhasil tidak ada daftar lama', () => {
