@@ -130,6 +130,12 @@ const PendaftaranEditForm = ({ id, awal }) => {
   // Sesudah berhasil, formulir tetap terkunci sampai pindah ke daftar.
   const terkunci = sedangMenyimpan || kunci.terkunci || Boolean(pesanSukses);
 
+  // Tombol Simpan berada di bawah; pada layar sempit hasil di bagian atas digulirkan agar terlihat.
+  const hasilRef = useRef(null);
+  useEffect(() => {
+    if (galat || pesanSukses || kunci.terkunci) hasilRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [galat, pesanSukses, kunci.terkunci]);
+
   const kirim = (isiBadan) => {
     if (kunciKirimRef.current || terkunci) return;
     kunciKirimRef.current = true;
@@ -170,22 +176,25 @@ const PendaftaranEditForm = ({ id, awal }) => {
 
   return (
     <Box component="form" onSubmit={tekanSimpan} noValidate>
-      <PanelHasilTidakPasti
-        entri={kunci.entri}
-        labelDaftar="data sekolah ini"
-        onMuatUlang={kunci.muatUlang}
-        dinonaktifkan={sedangMenyimpan}
-        sx={{ mb: 2 }}
-      />
-      <CatatanSesudahMuatUlang catatan={kunci.catatan} onTutup={kunci.tutupCatatan} sx={{ mb: 2 }}>
-        <Typography variant="body2">
-          {adaPerubahan
-            ? 'Isian belum sama dengan data server. Tekan Simpan bila masih diperlukan.'
-            : 'Isian sama dengan data server.'}
-        </Typography>
-      </CatatanSesudahMuatUlang>
-      <PanelGalatSimpan galat={galat} onTutup={() => setGalat(null)} />
-      {pesanSukses ? <Alert severity="success" sx={{ mb: 2 }}>{pesanSukses}</Alert> : null}
+      {/* Jarak gulir agar panel tidak tertutup bilah atas yang menempel. */}
+      <Box ref={hasilRef} sx={{ scrollMarginTop: '96px' }}>
+        <PanelHasilTidakPasti
+          entri={kunci.entri}
+          labelDaftar="data sekolah ini"
+          onMuatUlang={kunci.muatUlang}
+          dinonaktifkan={sedangMenyimpan}
+          sx={{ mb: 2 }}
+        />
+        <CatatanSesudahMuatUlang catatan={kunci.catatan} onTutup={kunci.tutupCatatan} sx={{ mb: 2 }}>
+          <Typography variant="body2">
+            {adaPerubahan
+              ? 'Isian belum sama dengan data server. Tekan Simpan bila masih diperlukan.'
+              : 'Isian sama dengan data server.'}
+          </Typography>
+        </CatatanSesudahMuatUlang>
+        <PanelGalatSimpan galat={galat} onTutup={() => setGalat(null)} />
+        {pesanSukses ? <Alert severity="success" sx={{ mb: 2 }}>{pesanSukses}</Alert> : null}
+      </Box>
       {pilihanGagal.length > 0 ? (
         <Alert
           severity="warning"
