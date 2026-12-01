@@ -45,6 +45,8 @@ import {
 const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
+  // Penjaga sinkron: klik kedua dapat tiba sebelum render ulang menonaktifkan tombol.
+  const mengirimRef = useRef(false);
   // Kemampuan terkini untuk alur yang sedang berjalan.
   const lampiranWordRef = useRef(lampiranWord);
   lampiranWordRef.current = lampiranWord;
@@ -149,6 +151,9 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
       setStatusUnggah(null);
       setGalatUnggah({ ...info, duaLangkah: !satuPermintaan });
     },
+    onSettled: () => {
+      mengirimRef.current = false;
+    },
   });
 
   const handlePilihPdf = (terpilih) => {
@@ -178,7 +183,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
   const adaBerkas = tersimpan ? Boolean(wordAktif) : Boolean(file);
 
   const handleUnggah = (paksa = false) => {
-    if (tombolUnggahTerkunci || lampiranHilang) return;
+    if (mengirimRef.current || tombolUnggahTerkunci || lampiranHilang) return;
     const pesan = tersimpan ? '' : validasiPdf(file);
     const pesanWord = tersimpan ? validasiFileWord(wordAktif) : '';
     if (pesan || pesanWord) {
@@ -191,6 +196,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
     setStatusUnggah(null);
     setProgress(0);
     if (paksa) setPaksaDuaLangkah(true);
+    mengirimRef.current = true;
     mutation.mutate({ duaLangkah: paksa || duaLangkah });
   };
 

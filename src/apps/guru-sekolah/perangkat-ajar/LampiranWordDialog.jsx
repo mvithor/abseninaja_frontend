@@ -37,6 +37,8 @@ import { TERIMA_WORD, validasiFileWord } from 'src/components/perangkat-ajar/lam
 const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
+  // Penjaga sinkron: klik kedua dapat tiba sebelum render ulang menonaktifkan tombol.
+  const mengirimRef = useRef(false);
   const [word, setWord] = useState(null);
   const [errorWord, setErrorWord] = useState('');
   const [galatUnggah, setGalatUnggah] = useState(null);
@@ -88,6 +90,9 @@ const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }
       setStatusUnggah(null);
       setGalatUnggah(info);
     },
+    onSettled: () => {
+      mengirimRef.current = false;
+    },
   });
 
   const handlePilihWord = (terpilih) => {
@@ -106,7 +111,7 @@ const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }
   }) || Boolean(galatUnggah?.menghentikanKirim);
 
   const handleKirim = () => {
-    if (!lampiranWord || tombolTerkunci) return;
+    if (mengirimRef.current || !lampiranWord || tombolTerkunci) return;
     const pesan = validasiFileWord(word);
     if (pesan) {
       setErrorWord(pesan);
@@ -116,6 +121,7 @@ const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }
     setGalatUnggah(null);
     setStatusUnggah(null);
     setProgress(0);
+    mengirimRef.current = true;
     mutation.mutate();
   };
 

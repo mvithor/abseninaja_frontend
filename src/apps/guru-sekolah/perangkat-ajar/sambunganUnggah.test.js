@@ -420,6 +420,47 @@ describe('peringatan yang mengunci kirim', () => {
   });
 });
 
+describe('klik ganda sebelum render ulang', () => {
+  /** Dua klik pada elemen yang sama: React belum sempat menonaktifkan tombol. */
+  const klikGanda = async (dialog, label) => {
+    const { onClick } = dialog.tombol(label).props;
+    onClick();
+    onClick();
+    await tunggu();
+  };
+
+  it('unggah: satu permintaan; sesudah gagal dapat dikirim lagi', async () => {
+    const dialog = pasangUnggah({}, galatServer(502, 'PENYIMPANAN_GAGAL'), { msg: 'ok' });
+    dialog.pilihPdf();
+    await klikGanda(dialog, 'Unggah');
+    assert.equal(dialog.kiriman.length, 1);
+    await klikGanda(dialog, 'Unggah');
+    assert.equal(dialog.kiriman.length, 2);
+    assert.deepEqual(dialog.sukses, ['ok']);
+  });
+
+  it('unggah: sesudah tidak_berubah, berkas lain dapat dikirim', async () => {
+    const dialog = pasangUnggah(
+      {}, { tidak_berubah: true, msg: 'Sama', data: { status: 'perlu_revisi' } }, { msg: 'ok' },
+    );
+    dialog.pilihPdf();
+    await dialog.tekan('Unggah');
+    dialog.pilihPdf(berkasPdf(700));
+    await dialog.tekan('Unggah');
+    assert.equal(dialog.kiriman.length, 2);
+  });
+
+  it('lampiran: satu permintaan; sesudah gagal dapat dikirim lagi', async () => {
+    const dialog = pasangLampiran(galatServer(502, 'PENYIMPANAN_GAGAL'), { data: {} });
+    dialog.pilihWord();
+    await klikGanda(dialog, 'Lampirkan');
+    assert.equal(dialog.kiriman.length, 1);
+    await klikGanda(dialog, 'Lampirkan');
+    assert.equal(dialog.kiriman.length, 2);
+    assert.equal(dialog.sukses.length, 1);
+  });
+});
+
 describe('PenugasanSayaCard: tombol Lampirkan Word', () => {
   const dokumen = { ...dokumenLampiran, jenis: { kode: 'kktp' } };
 
