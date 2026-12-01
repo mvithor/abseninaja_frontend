@@ -427,6 +427,15 @@ describe('Isi layar persetujuan', () => {
     assert.doesNotMatch(sumber.teks, /Tidak ada perbedaan yang tercatat/);
   });
 
+  it('isian yang akan dihapus tampil sebagai kelompok sendiri, disebut pada persetujuan, dan tidak diaku tetap', () => {
+    const l = layar({ pratinjau: CONTOH_SAMBUNGAN });
+    assert.match(l.teks, /Dihapus karena Libur di Abseninaja \(1 isian\).*hilang saat disetujui/);
+    assert.match(cariNama(l.pohon, 'FormControlLabel').props.label, /dihapus karena hari itu Libur di Abseninaja: 1/);
+    assert.match(l.teks, /tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui, kecuali pada hari yang di Abseninaja Libur/);
+    // Server tanpa rincian: kalimatnya tetap seperti sekarang.
+    assert.doesNotMatch(layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } }).teks, /kecuali pada hari/);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);

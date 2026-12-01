@@ -13,11 +13,12 @@ const TEKS_SUMBER_BERUBAH = 'Kelas atau semester sumber mapel ini di Abseninaja 
 
 const TANPA_PENANDA = 'Server tidak mengirim penanda perbedaan, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
 
-const TIDAK_BERUBAH = [
+/** `rinci`: server mengirim rincian kehadiran, jadi ada isian yang dapat dihapus saat disetujui (K3-2). */
+const tidakBerubah = (rinci) => [
   'Nilai TP, nilai proyek, dan remedial.',
   'Struktur: lingkup materi, TP, proyek, batas nilai, dan kaitan pertemuan dengan lingkup materi.',
   KALIMAT_KEPUTUSAN.pertemuanBuatanGuru,
-  KALIMAT_KEPUTUSAN.tanpaPadanan,
+  rinci ? KALIMAT_KEPUTUSAN.tanpaPadananRinci : KALIMAT_KEPUTUSAN.tanpaPadanan,
   'Urutan murid. Tidak ada murid yang dihapus.',
 ];
 
@@ -80,7 +81,7 @@ const BagianPerbedaan = memo(function BagianPerbedaan({ r }) {
       </Box>
       <Box>
         <Judul>Yang tidak berubah</Judul>
-        <Daftar butir={TIDAK_BERUBAH} />
+        <Daftar butir={tidakBerubah(Boolean(r.kehadiran.jumlah))} />
       </Box>
       <Alert severity="info">
         Sesudah tersambung, nama kelas, daftar murid, dan kehadiran mengikuti Abseninaja. Ketiganya hanya dapat dilihat di sini;

@@ -135,6 +135,26 @@ test('layar memakai `jumlah`: `diubah` dan `diisi` tidak memengaruhi apa pun', (
   assert.doesNotMatch(JSON.stringify(r), /9[89]/);
 });
 
+test('isian yang dihapus karena Libur: kelompok sendiri dengan peringatan tegas, dan disebut pada persetujuan', () => {
+  const r = ringkasKehadiran(KONTRAK);
+  assert.deepEqual(r.kelompok.map((k) => [k.kunci, k.baris.length]), [
+    ['ditimpa', 1], ['disamakan', 1], ['dihapus', 1], ['tertunda', 2], ['tetap', 2],
+  ]);
+  const { dihapus } = kelompok(r);
+  assert.equal(dihapus.judul, 'Dihapus karena Libur di Abseninaja');
+  assert.equal(dihapus.severity, 'error');
+  assert.match(dihapus.keterangan, /hilang saat disetujui karena hari itu Libur di Abseninaja.*tidak dapat dikembalikan/);
+  assert.equal(dihapus.baris[0].teks, 'Rina Contoh (NIS 0001) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Izin dihapus');
+  assert.match(labelPersetujuan(r), /diganti: 1, tidak dapat dikembalikan\. Isian kehadiran guru yang dihapus karena hari itu Libur di Abseninaja: 1, tidak dapat dikembalikan\./);
+  assert.doesNotMatch(labelPersetujuan(ringkasKehadiran(NOL)), /dihapus/);
+  assert.equal(r.tertahan, null);
+});
+
+test('baris yang dihapus kurang dari `jumlah.dihapus` menahan persetujuan', () => {
+  const r = ringkasKehadiran({ ...KONTRAK, isian_guru: KONTRAK.isian_guru.filter((b) => b.jenis !== 'dihapus') });
+  assert.match(r.tertahan, /tidak lengkap/);
+});
+
 test('server tanpa `jumlah` tidak punya daftar hitungan', () => {
   assert.equal(ringkasKehadiran({ diubah: 0, diisi: 3 }).hitungan, null);
 });

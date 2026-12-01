@@ -26,8 +26,12 @@ export const KALIMAT_KEPUTUSAN = {
   // K3-3.
   pertemuanBuatanGuru: 'Pertemuan buatan guru: tetap ada dan tidak digabung dengan absensi Abseninaja, juga bila tanggalnya '
     + 'sama. Rekap kehadiran menghitung keduanya sampai pertemuan buatan guru dihapus, yang dapat dilakukan sesudah tersambung.',
-  // K3-1, K3-2, dan K3-4: daftar "Yang tidak berubah" pada layar persetujuan.
+  // K3-1, K3-2, dan K3-4: daftar "Yang tidak berubah" pada layar persetujuan. `Rinci` untuk server berincian.
   tanpaPadanan: 'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui.',
+  tanpaPadananRinci: 'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat '
+    + 'disetujui, kecuali pada hari yang di Abseninaja Libur.',
+  // K3-2: isian pada sel yang di Abseninaja Libur, saat sambung kembali disetujui.
+  dihapus: 'Isian guru berikut hilang saat disetujui karena hari itu Libur di Abseninaja, dan tidak dapat dikembalikan dari sini.',
   // K3-5: mengapa sebuah kelas menunggu persetujuan (keterangan sinkron).
   alasanMenunggu: 'berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti',
   // K3-1 dan K3-2: petunjuk tab Kehadiran kelas yang tersambung.
@@ -61,6 +65,9 @@ const KELOMPOK = [
     keterangan: 'Nilainya sama dengan Abseninaja. Sesudah disetujui isian ini mengikuti Abseninaja, termasuk terhapus bila absensinya dihapus di sana.',
   },
   {
+    kunci: 'dihapus', judul: 'Dihapus karena Libur di Abseninaja', severity: 'error', keterangan: KALIMAT_KEPUTUSAN.dihapus,
+  },
+  {
     kunci: 'tertunda', judul: 'Disimpan, dapat diganti kelak', severity: 'warning', keterangan: KALIMAT_KEPUTUSAN.tertunda,
   },
   {
@@ -75,7 +82,7 @@ const KELOMPOK = [
 ];
 
 const kelompokIsian = (b) => {
-  if (b.jenis === 'ditimpa' || b.jenis === 'disamakan') return b.jenis;
+  if (b.jenis === 'ditimpa' || b.jenis === 'disamakan' || b.jenis === 'dihapus') return b.jenis;
   if (b.jenis === 'dipertahankan') return b.dapat_diganti_kelak ? 'tertunda' : 'tetap';
   return 'lainnya';
 };
@@ -94,6 +101,7 @@ function teksPertemuan(p) {
 function nasibIsian(b) {
   if (b.jenis === 'ditimpa') return `${namaKode(b.lad)} menjadi ${namaKode(b.absenin)}`;
   if (b.jenis === 'disamakan') return `tetap ${namaKode(b.lad)}`;
+  if (b.jenis === 'dihapus') return `${namaKode(b.lad)} dihapus`;
   if (b.jenis === 'dipertahankan') {
     const alasan = ALASAN[b.alasan];
     return `${namaKode(b.lad)} disimpan${alasan ? ` (${alasan})` : ''}`;
@@ -178,10 +186,10 @@ export function ringkasKehadiran(kehadiran) {
     terbaca += 1;
     perKelompok.get(kelompokIsian(b)).push(hasil);
   });
-  const harusnya = (jumlah.ditimpa ?? 0) + (jumlah.disamakan ?? 0) + (jumlah.dipertahankan ?? 0);
-  // Baris yang diganti diperiksa sendiri: jumlahnya yang disebut pada kalimat persetujuan.
+  const harusnya = ['ditimpa', 'disamakan', 'dihapus', 'dipertahankan'].reduce((n, kunci) => n + hitung(jumlah, kunci), 0);
+  // Baris yang diganti atau dihapus diperiksa sendiri: jumlahnya yang disebut pada kalimat persetujuan.
   const lengkap = Array.isArray(kehadiran.isian_guru) && terbaca === kehadiran.isian_guru.length && terbaca >= harusnya
-    && perKelompok.get('ditimpa').length >= (jumlah.ditimpa ?? 0);
+    && ['ditimpa', 'dihapus'].every((kunci) => perKelompok.get(kunci).length >= hitung(jumlah, kunci));
 
   const tanggalDipulihkan = pertemuan.filter((p) => p.tanggal_baru).map((p, i) => ({
     kunci: i,
@@ -213,17 +221,19 @@ export function ringkasKehadiran(kehadiran) {
 }
 
 /**
- * Kalimat pada centang persetujuan: berapa isian guru yang diganti, dan yang nasibnya masih dapat berubah. Persetujuan
+ * Kalimat pada centang persetujuan: berapa isian guru yang diganti dan dihapus, dan yang nasibnya masih dapat berubah. Persetujuan
  * yang ditahan tidak menyebut angka, karena daftarnya tidak dapat dipercaya.
  */
 export function labelPersetujuan(ringkas) {
   if (ringkas.tertahan) return PERSETUJUAN;
   const banyak = (kunci) => ringkas.kelompok.find((k) => k.kunci === kunci)?.baris.length ?? 0;
   const diganti = hitung(ringkas.jumlah, 'ditimpa');
+  const dihapus = hitung(ringkas.jumlah, 'dihapus');
   const [tertunda, lainnya] = ['tertunda', 'lainnya'].map(banyak);
   return [
     PERSETUJUAN,
     `Isian kehadiran guru yang diganti: ${diganti}${diganti > 0 ? ', tidak dapat dikembalikan' : ''}.`,
+    dihapus > 0 ? `Isian kehadiran guru yang dihapus karena hari itu Libur di Abseninaja: ${dihapus}, tidak dapat dikembalikan.` : null,
     tertunda > 0 ? `Disimpan tetapi dapat diganti kelak tanpa persetujuan lagi: ${tertunda}.` : null,
     lainnya > 0 ? `Isian lain yang perlakuannya belum dikenal aplikasi ini: ${lainnya}.` : null,
   ].filter(Boolean).join(' ');
