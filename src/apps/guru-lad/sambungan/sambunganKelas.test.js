@@ -252,6 +252,64 @@ describe('Persetujuan', () => {
     assert.deepEqual(ditolak.catatan.akses, [['lad', 'akses']]);
   });
 
+  const PULIH = { ...KELAS, sambungan: { disinkron_pada: null, lepas_pada: null } };
+  const SUDAH = /info: Menurut server, kelas ini sudah tersambung/;
+
+  it('hasil belum pasti lalu data kelas lebih dulu menyatakan tersambung: dialog ditutup dengan keterangan menetap', async () => {
+    const p = pasang({ jawaban: [galat(502)] });
+    p.buka();
+    await p.setujui();
+    // GET sambungan belum menjawab, tetapi data kelas sudah dimuat ulang tanpa `lepas_pada`.
+    p.ganti({ data: undefined, isFetching: false });
+    p.gantiKelas(PULIH);
+    assert.match(p.teks(), SUDAH);
+    assert.doesNotMatch(p.teks(), /success|terputus dari Abseninaja sejak/);
+    const keterangan = p.alert().find((a) => SUDAH.test(`info: ${teksPohon(a.props.children)}`));
+    assert.equal(keterangan.props.durasi, 0);
+    assert.equal(p.dialog(), undefined);
+    assert.equal(globalThis.__kiriman.length, 1, 'tidak dikirim ulang');
+  });
+
+  it('data kelas sudah menyatakan tersambung sebelum jawaban POST yang hilang tiba: tetap diberi keterangan', async () => {
+    let tolak;
+    const p = pasang({ jawaban: [new Promise((_s, t) => { tolak = t; })] });
+    p.buka();
+    p.dialog().onCentang(true);
+    const jalan = p.dialog().onSetuju();
+    p.gantiKelas(PULIH);
+    tolak(galat(502));
+    await jalan;
+    assert.match(p.teks(), SUDAH);
+  });
+
+  it('terputus lagi sesudahnya: layar persetujuan tidak terbuka sendiri', async () => {
+    const p = pasang({ jawaban: [galat(502)] });
+    p.buka();
+    await p.setujui();
+    p.gantiKelas(PULIH);
+    p.gantiKelas(KELAS);
+    assert.equal(p.dialog().buka, false);
+    assert.equal(p.dialog().catatan, null);
+  });
+
+  it('berhasil pada percobaan sesudah hasil belum pasti tidak ditimpa keterangan itu', async () => {
+    const p = pasang({ jawaban: [galat(502), { tersambung: true }] });
+    p.buka();
+    await p.setujui();
+    await p.setujui();
+    p.gantiKelas(PULIH);
+    assert.match(p.teks(), /success: Kelas tersambung kembali/);
+    assert.doesNotMatch(p.teks(), SUDAH);
+  });
+
+  it('data kelas tersambung tanpa hasil belum pasti tidak memunculkan keterangan', async () => {
+    const p = pasang({ jawaban: [galat(409, 'SAMBUNGAN_BERUBAH')] });
+    p.buka();
+    await p.setujui();
+    p.gantiKelas(PULIH);
+    assert.equal(p.alert().length, 0);
+  });
+
   it('429: pesan, centang bertahan, tombol dapat ditekan lagi', async () => {
     const p = pasang({ jawaban: [galat(429, 'TERLALU_BANYAK_PERMINTAAN'), { tersambung: true }] });
     p.buka();

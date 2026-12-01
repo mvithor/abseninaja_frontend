@@ -33,6 +33,8 @@ export default function SambunganKelas({
   const [proses, setProses] = useState(null);
   const [catatan, setCatatan] = useState(null);
   const [hasil, setHasil] = useState(null);
+  // Persetujuan yang hasilnya belum pasti: belum ada keterangan apakah server sudah menjalankannya.
+  const [belumPasti, setBelumPasti] = useState(false);
   const berjalan = useRef(null);
 
   // Meninggalkan kelas menghentikan jeda dan pengiriman ulang.
@@ -43,16 +45,27 @@ export default function SambunganKelas({
   const setuju = penanda !== null && setujuUntuk === penanda;
   const sudahTersambung = data?.tersambung === true;
 
-  useEffect(() => {
-    if (!sudahTersambung) return;
+  const nyatakanTersambung = () => {
     setDibuka(false);
     setSetujuUntuk(null);
     setCatatan(null);
+    setBelumPasti(false);
     setHasil({ severity: 'info', teks: SUDAH_TERSAMBUNG });
+  };
+
+  useEffect(() => {
+    if (!sudahTersambung) return;
+    nyatakanTersambung();
     onBerubah();
     // Sekali per jawaban GET; `onBerubah` fungsi baru tiap render induk.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sudahTersambung, kueri.dataUpdatedAt]);
+
+  // Data kelas yang dimuat ulang dapat tiba lebih dulu daripada GET sambungan, yang lalu dimatikan. Tanpa ini layar
+  // persetujuan hilang tanpa memberi tahu nasib persetujuan yang belum pasti.
+  useEffect(() => {
+    if (belumPasti && !terputus) nyatakanTersambung();
+  }, [belumPasti, terputus]);
 
   const kunci = () => ({ queryKey: kunciSambungan(userId, kelasId), exact: true });
 
@@ -64,6 +77,7 @@ export default function SambunganKelas({
     setProses({ tunggu: null });
     setCatatan(null);
     setHasil(null);
+    setBelumPasti(false);
     const akhir = await prosesSambung({
       penanda,
       kirim: (badan) => { setProses({ tunggu: null }); return sambungKelas(kelasId, badan); },
@@ -87,6 +101,7 @@ export default function SambunganKelas({
     setSetujuUntuk(null);
     // Perbedaan lama dibuang dan dibaca lagi; sebelum terbaca, persetujuan tidak ditawarkan.
     qc.resetQueries(kunci());
+    if (akhir.jenis === 'tidakPasti') setBelumPasti(true);
     if (akhir.jenis === 'tidakPasti' || akhir.jenis === 'hilang') onBerubah();
     if (akhir.jenis === 'ditolak') qc.invalidateQueries({ queryKey: kunciLad.akses });
   };
