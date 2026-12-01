@@ -180,6 +180,34 @@ describe('UnggahPerangkatAjarDialog: dua langkah', () => {
   });
 });
 
+describe('UnggahPerangkatAjarDialog: paksaan dua langkah', () => {
+  const GANTI = [
+    ['PDF diganti', (dialog) => dialog.pilihPdf(berkasPdf(600))],
+    ['Word diganti', (dialog) => dialog.pilihWord(berkasWord(600))],
+    ['Word dihapus lalu dipilih lagi', (dialog) => {
+      dialog.tombol('Hapus pilihan Word').props.onClick();
+      dialog.pilihWord();
+    }],
+  ];
+  for (const [nama, gantiBerkas] of GANTI) {
+    it(`${nama}: berkas yang muat kembali dikirim satu permintaan`, async () => {
+      const dialog = pasangUnggah(
+        {},
+        galatServer(413, 'UKURAN_TOTAL_MELEBIHI_BATAS'), galatServer(422, 'BERKAS_RUSAK'), { msg: 'ok' },
+      );
+      dialog.pilihPdf();
+      dialog.pilihWord();
+      await dialog.tekan('Unggah');
+      await dialog.tekan('Kirim dua langkah (PDF dulu, lalu Word)');
+      assert.match(dialog.peringatan(), /dikirim dua langkah/);
+      gantiBerkas(dialog);
+      assert.doesNotMatch(dialog.peringatan(), /dikirim dua langkah/);
+      await dialog.tekan('Unggah');
+      assert.deepEqual(Object.keys(dialog.kiriman[2].isi), ['penugasan_id', 'jenis', 'file', 'sumber']);
+    });
+  }
+});
+
 describe('UnggahPerangkatAjarDialog: kemampuan hilang di tengah jalan', () => {
   const hanyaTutup = (dialog) => {
     assert.equal(dialog.pemilih().length, 1);

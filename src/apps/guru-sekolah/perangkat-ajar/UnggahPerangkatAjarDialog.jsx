@@ -156,9 +156,15 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
     },
   });
 
+  // Pasangan berkas berubah: jawaban lama dan paksaan dua langkah tidak berlaku lagi.
+  const berkasBerubah = () => {
+    setBadanTidakBerubah(null);
+    setPaksaDuaLangkah(false);
+  };
+
   const handlePilihPdf = (terpilih) => {
     const pesan = validasiPdf(terpilih);
-    setBadanTidakBerubah(null);
+    berkasBerubah();
     bersihkanGalat();
     setError(pesan);
     setFile(pesan ? null : terpilih);
@@ -166,7 +172,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
 
   const handlePilihWord = (terpilih) => {
     const pesan = validasiFileWord(terpilih);
-    setBadanTidakBerubah(null);
+    berkasBerubah();
     bersihkanGalat();
     setErrorWord(pesan);
     setWord(pesan ? null : terpilih);
@@ -267,7 +273,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
                 size="small"
                 onClick={() => {
                   setWord(null);
-                  setBadanTidakBerubah(null);
+                  berkasBerubah();
                 }}
                 disabled={mutation.isPending}
               >
