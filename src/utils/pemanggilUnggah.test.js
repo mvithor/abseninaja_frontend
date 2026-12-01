@@ -40,6 +40,11 @@ const lewatMutasi = (isi, urutan = 0) => async (layar) => {
   };
 };
 
+/** Dialog lampiran hanya mengirim berkas Word sah, jadi berkas dipilih dulu seperti pengguna. */
+const pilihBerkasWord = (render) => {
+  cariSemua(render(), (_e, n) => n === 'PilihBerkas')[0].props.onPilih(new File(['PK'], 'kktp.docx'));
+};
+
 const imporLayar = (berkas) => ({ berkas, props: {}, jalankan: lewatTombolImpor });
 
 const LAYAR = {
@@ -70,6 +75,15 @@ const LAYAR = {
   perangkatAjar: {
     berkas: 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
     props: { target: { penugasan: { id: 1 }, dokumen: { jenis: { kode: 'RPP' } } }, onClose: () => {}, onSuccess: () => {} },
+    jalankan: lewatMutasi(undefined),
+  },
+  lampiranWord: {
+    berkas: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
+    props: {
+      target: { penugasan: { id: 1 }, dokumen: { id: 'd-1', versi_terakhir: 1, jenis: { kode: 'kktp' } } },
+      lampiranWord: true, onClose: () => {}, onSuccess: () => {},
+    },
+    siapkan: pilihBerkasWord,
     jalankan: lewatMutasi(undefined),
   },
   periksaBlankoLad: {
@@ -152,6 +166,7 @@ async function jalankanLayar(nama, { gantiSesi }) {
       response: { status: 503, data: { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, headers: { 'retry-after': '1' } },
     });
   });
+  layar.siapkan?.(render);
   const aksi = await layar.jalankan({ render, mutasi, sesiAwal: kunci.sesi() });
   pesan.length = 0;
 
@@ -194,19 +209,21 @@ const LAYAR_MUTASI = {
   tambahEkskul: [0, new FormData()],
   ubahEkskul: [0, { nama_ekskul: 'Pramuka', deskripsi: '', pembina_ids: [] }],
   perangkatAjar: [0, undefined],
+  lampiranWord: [0, undefined],
   periksaBlankoLad: [0, { daftar: [{ file: xlsx }], meta: [] }],
   simpanBlankoLad: [1, { daftar: [{ file: xlsx }], meta: [] }],
 };
 
-describe('sembilan mutasi unggah saat luring', () => {
+describe('sepuluh mutasi unggah saat luring', () => {
   for (const [nama, [urutan, isi]] of Object.entries(LAYAR_MUTASI)) {
     it(`${nama}: gagal seketika tanpa jeda, dan tidak terkirim sendiri ketika daring`, async () => {
       let daring = false;
       const kiriman = [];
-      const { opsi, queryClient } = siapkanLayar(nama, async (config) => {
+      const { layar, render, opsi, queryClient } = siapkanLayar(nama, async (config) => {
         kiriman.push(daring);
         throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', config });
       });
+      layar.siapkan?.(render);
       onlineManager.setOnline(false);
       queryClient.mount();
       try {
@@ -238,6 +255,8 @@ describe('daftar pemanggil', () => {
       .filter((f) => /\.(js|jsx)$/.test(f) && !f.endsWith('.test.js') && f !== 'src/utils/unggah.js')
       .filter((f) => /\bkirimUnggah\(|\bkirim = kirimUnggah\b/.test(readFileSync(AKAR + f.slice(4), 'utf8')));
     const lewatPembantu = {
+      'src/components/perangkat-ajar/kirimPerangkatAjar.js':
+        'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
       'src/apps/guru-lad/api.js': 'src/apps/guru-lad/impor/ImporBlankoDialog.jsx',
       'src/apps/admin-sekolah/identitas-sekolah/logoSekolah.js':
         'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx',

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
 import PageContainer from 'src/components/container/PageContainer';
 import Alerts from 'src/components/alerts/Alerts';
 import RingkasanPerangkatAjarCard from 'src/components/dashboard-guru-sekolah/RingkasanPerangkatAjarCard';
@@ -12,19 +11,11 @@ import DeadlineMendatangCard from 'src/components/dashboard-guru-sekolah/Deadlin
 import { ringkasPerangkatSaya } from 'src/components/dashboard-guru-sekolah/ringkasPerangkatSaya';
 import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog';
 import { useSemesterTerpilih, labelSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { usePerangkatSaya } from 'src/components/perangkat-ajar/usePerangkatSaya';
 import { GURU_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import axiosInstance from 'src/utils/axiosInstance';
 
 const URL_PERANGKAT_AJAR = '/dashboard/guru-sekolah/perangkat-ajar';
-
-// Kunci query sama dengan halaman Perangkat Ajar Saya, jadi data dibagi lewat cache TanStack Query.
-const fetchPerangkatAjarSaya = async (semesterId) => {
-  const res = await axiosInstance.get(`${GURU_API}/perangkat-ajar`, {
-    params: { semester_ajaran_id: semesterId },
-  });
-  return Array.isArray(res.data?.data) ? res.data.data : [];
-};
 
 const DashboardGuruSekolah = () => {
   const user = useSelector((state) => state.user);
@@ -36,11 +27,7 @@ const DashboardGuruSekolah = () => {
   const { options: semesterOptions, semesterId, isLoading: isSemesterLoading } = useSemesterTerpilih(GURU_API);
   const semester = semesterOptions.find((s) => s.id === semesterId);
 
-  const { data: penugasanList = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['guru-perangkat-saya', semesterId],
-    queryFn: () => fetchPerangkatAjarSaya(semesterId),
-    enabled: !!semesterId,
-  });
+  const { penugasanList, lampiranWord, isLoading, isError, error, refetch } = usePerangkatSaya(semesterId);
 
   const ringkasan = useMemo(() => ringkasPerangkatSaya(penugasanList), [penugasanList]);
   const keHalamanPerangkat = () => navigate(`${URL_PERANGKAT_AJAR}${semesterId ? `?semester=${semesterId}` : ''}`);
@@ -108,6 +95,7 @@ const DashboardGuruSekolah = () => {
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
+          lampiranWord={lampiranWord}
           onClose={() => setTargetUnggah(null)}
           onSuccess={handleUnggahSukses}
         />
