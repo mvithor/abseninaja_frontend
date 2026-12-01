@@ -12,6 +12,8 @@ import { detikTunggu } from '../sinkron/sinkron.js';
 /** Sama dengan jeda server per kelas; dipakai bila `coba_lagi_detik` tidak ada. */
 const JEDA_BAWAAN_DETIK = 15;
 const JEDA_MAKS_DETIK = 60;
+/** Jendela yang kembali fokus tidak memicu putaran baru sebelum jarak ini lewat sejak putaran sebelumnya selesai. */
+const JARAK_OTOMATIS_MS = 10_000;
 
 export const bolehSegarkan = (kelas, kemampuan) => Boolean(
   kelas?.jenis === 'NYATA' && kelas.sumber === 'ABSENIN' && !kelas.sambungan?.lepas_pada
@@ -42,6 +44,8 @@ const SEDANG_BERJALAN = 'Pembaruan lain sedang berjalan. Data kelas dimuat ulang
  * - `muatUlang()` memuat ulang data kelas; `aksesBerubah()` membaca ulang ping sesudah 403.
  * - `sesi()` bernomor lain sesudah keluar atau masuk akun; `masihDibuka()` false bila halamannya sudah pindah kelas.
  *   Keduanya diperiksa sesudah setiap tunggu, sehingga jawaban yang terlambat tidak menyentuh apa pun.
+ * - `jalankan({ otomatis: true })`: pemicu dari jendela yang kembali fokus, ditahan `JARAK_OTOMATIS_MS` menurut
+ *   `sekarang()`. Putaran yang jedanya dibatalkan tidak dihitung.
  * - `tinggalkan()` dipanggil saat tab Kehadiran ditinggalkan atau tab peramban disembunyikan; `jalankan()` berikutnya
  *   membatalkan keadaan itu. Muat ulang yang batal karenanya dilakukan pada putaran sesudahnya.
  * - `keadaan()` dan `langgan()` untuk `useSyncExternalStore`: `{ memuat, catatan, disegarkanPada, henti }`. `henti`:
@@ -49,6 +53,7 @@ const SEDANG_BERJALAN = 'Pembaruan lain sedang berjalan. Data kelas dimuat ulang
  */
 export function buatPenyegar({
   kirim, sinkronPaksa, muatUlang: muat, aksesBerubah = () => {}, sesi, masihDibuka = () => true, jeda = jedaBisaBatal,
+  sekarang = Date.now,
 }) {
   let keadaan = {
     memuat: false, catatan: null, disegarkanPada: null, henti: false,
@@ -59,6 +64,9 @@ export function buatPenyegar({
   let pembatal = null;
   /** Data mungkin sudah berubah di server, tetapi muat ulangnya batal bersama jedanya. */
   let belumDimuat = false;
+  /** Saat putaran terakhir yang tuntas selesai; null: belum ada, jadi pemicu otomatis tidak ditahan. */
+  let selesaiPada = null;
+  let dibatalkan = false;
 
   const muatUlang = () => { belumDimuat = false; muat(); };
 
@@ -72,6 +80,7 @@ export function buatPenyegar({
       if (!signal.aborted) return true;
     }
     belumDimuat = true;
+    dibatalkan = true;
     return false;
   };
 
@@ -183,9 +192,11 @@ export function buatPenyegar({
       pembatal?.abort();
     },
     /** Satu putaran. Diabaikan selama putaran sebelumnya belum selesai. */
-    jalankan: async () => {
+    jalankan: async ({ otomatis = false } = {}) => {
       ditinggalkan = false;
       if (keadaan.memuat || keadaan.henti) return;
+      if (otomatis && selesaiPada !== null && sekarang() - selesaiPada < JARAK_OTOMATIS_MS) return;
+      dibatalkan = false;
       const awal = sesi();
       const masihSah = () => sesi() === awal && masihDibuka();
       ubah({ memuat: true });
@@ -194,6 +205,7 @@ export function buatPenyegar({
       } catch (error) {
         if (masihSah()) await tanganiGalat(error, masihSah);
       } finally {
+        selesaiPada = dibatalkan ? null : sekarang();
         ubah({ memuat: false });
       }
     },

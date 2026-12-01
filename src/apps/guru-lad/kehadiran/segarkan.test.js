@@ -307,6 +307,31 @@ test('kembali sebelum jawaban tiba: putaran diteruskan seperti biasa', async () 
   assert.deepEqual([c.kirim, c.jeda, c.muatUlang], [2, [9], 1]);
 });
 
+test('pemicu otomatis ditahan 10 detik sesudah putaran sebelumnya; tombol dan tab yang dibuka tidak', async () => {
+  const { p, c } = pasangJam([hasil()]);
+  await p.jalankan({ otomatis: true });
+  assert.equal(c.kirim, 1, 'putaran pertama tidak ditahan');
+  c.kini += 9_999;
+  await p.jalankan({ otomatis: true });
+  assert.equal(c.kirim, 1);
+  assert.equal(p.keadaan().memuat, false);
+  c.kini += 1;
+  await p.jalankan({ otomatis: true });
+  assert.equal(c.kirim, 2);
+  await p.jalankan();
+  assert.equal(c.kirim, 3);
+});
+
+test('jeda 10 detik juga berlaku sesudah putaran yang gagal, dihitung dari selesainya', async () => {
+  const { p, c } = pasangJam([putus(), hasil()]);
+  await p.jalankan();
+  await p.jalankan({ otomatis: true });
+  assert.equal(c.kirim, 1);
+  c.kini += 10_000;
+  await p.jalankan({ otomatis: true });
+  assert.equal(c.kirim, 2);
+});
+
 // ---------------------------------------------------------------- sinkron paksa memakai kueri sinkron yang sama
 
 function alatSinkron(kirim) {

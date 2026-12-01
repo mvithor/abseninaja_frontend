@@ -11,7 +11,7 @@ const jamSekolah = (iso) => String(iso).slice(11, 16).replace(':', '.');
 
 /**
  * Penyegaran kehadiran pada tab Kehadiran kelas dari Abseninaja (28.12.8). Terpasang berarti tab terbuka: memanggil saat
- * itu dan setiap jendela kembali fokus. Tab ini ditinggalkan atau tab peramban disembunyikan membatalkan jeda yang
+ * itu dan setiap jendela kembali fokus (paling cepat 10 detik sesudah putaran sebelumnya). Tab ini ditinggalkan atau tab peramban disembunyikan membatalkan jeda yang
  * sedang ditunggu. `penyegar` dari `usePenyegarKehadiran` menahan panggilan ganda.
  */
 export default function SegarkanKehadiran({ penyegar }) {
@@ -23,7 +23,7 @@ export default function SegarkanKehadiran({ penyegar }) {
     penyegar.jalankan();
     const kembali = () => {
       if (document.visibilityState === 'hidden') penyegar.tinggalkan();
-      else penyegar.jalankan();
+      else penyegar.jalankan({ otomatis: true });
     };
     window.addEventListener('focus', kembali);
     document.addEventListener('visibilitychange', kembali);

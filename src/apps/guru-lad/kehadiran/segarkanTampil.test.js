@@ -80,6 +80,7 @@ describe('Tampilan penyegaran', () => {
     assert.match(teksPohon(tombol), /Perbarui kehadiran/);
     tombol.props.onClick();
     assert.equal(p.panggil, 4);
+    assert.deepEqual(p.pemicu, [false, true, true, false], 'hanya fokus dan tampil kembali yang otomatis');
   });
 
   it('tab Kehadiran ditinggalkan: penyegar diberi tahu dan pendengarnya dilepas', () => {
