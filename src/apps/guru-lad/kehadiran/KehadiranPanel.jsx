@@ -286,7 +286,12 @@ export default function KehadiranPanel({
   if (siswa.length === 0 || pertemuan.length === 0) {
     return (
       <Stack spacing={2.5} alignItems="flex-start">
-        <JudulTab judul="Kehadiran murid" keterangan="Isi daftar murid dan pertemuan dulu untuk mencatat kehadiran." />
+        <JudulTab
+          judul="Kehadiran murid"
+          keterangan={kelolaMurid
+            ? 'Isi daftar murid dan pertemuan dulu untuk mencatat kehadiran.'
+            : 'Kehadiran dapat dicatat setelah daftar murid dan pertemuan tersedia.'}
+        />
         {peringatanZona}
         <Alert severity="info" sx={{ alignSelf: 'stretch' }}>
           {siswa.length === 0 ? (kelolaMurid ? 'Isi daftar murid dulu di tab Murid. ' : 'Daftar murid diisi admin sekolah di Abseninaja. ') : ''}

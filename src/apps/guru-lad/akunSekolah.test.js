@@ -27,6 +27,7 @@ before(async () => {
       dialogHapus: 'src/apps/guru-lad/beranda/HapusKelasDialog.jsx',
       siswa: 'src/apps/guru-lad/kelas/SiswaPanel.jsx',
       panel: 'src/apps/guru-lad/sinkron/PanelSinkron.jsx',
+      kehadiran: 'src/apps/guru-lad/kehadiran/KehadiranPanel.jsx',
       ringkasanKelas: 'src/apps/guru-lad/ringkasan/RingkasanPanel.jsx',
       susun: 'src/apps/guru-lad/ringkasan/ringkasan.js',
     },
@@ -468,5 +469,25 @@ describe('Keterangan kelas tanpa murid', () => {
     assert.equal(teksPohon(alert(true).action), 'Isi murid');
     assert.equal(teksPohon(alert(true).children), 'Kelas ini belum memiliki murid, jadi belum ada yang dapat diringkas.');
     assert.equal(m.susun.pesanKeadaan(m.susun.KEADAAN.TANPA_SISWA), 'Belum ada murid. Isi daftar murid dulu.');
+  });
+});
+
+describe('Tab Kehadiran tanpa murid atau pertemuan', () => {
+  const kosong = (kelolaMurid, siswa = []) => {
+    siapkan(SEKOLAH);
+    const pohon = renderDangkal(m.kehadiran.default, {
+      kelasId: '1', siswa, pertemuan: [], lm: [], kehadiran: [], waktuSekolah: null, readOnly: false, kelolaMurid, onBerubah: () => {},
+    }).render();
+    return cariNama(pohon, 'JudulTab').props.keterangan;
+  };
+
+  it('akun sekolah: subjudul tidak menyuruh mengisi daftar murid', () => {
+    for (const siswa of [[], [{ id: 1, urutan: 1, nama: 'Ahmad' }]]) {
+      assert.equal(kosong(false, siswa), 'Kehadiran dapat dicatat setelah daftar murid dan pertemuan tersedia.');
+    }
+  });
+
+  it('guru mandiri: subjudul lama', () => {
+    assert.equal(kosong(true), 'Isi daftar murid dan pertemuan dulu untuk mencatat kehadiran.');
   });
 });
