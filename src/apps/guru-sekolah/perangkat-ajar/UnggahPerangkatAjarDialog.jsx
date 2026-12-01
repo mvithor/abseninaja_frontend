@@ -234,6 +234,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           </>
         )}
         <PilihBerkas
+          slot="PDF"
           file={file}
           accept={lampiranWord ? `application/pdf,.pdf,${TERIMA_WORD}` : 'application/pdf,.pdf'}
           ajakan={lampiranWord ? 'Klik untuk memilih PDF' : 'Klik untuk memilih file'}
@@ -251,6 +252,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
               Word .docx {dokumen.jenis?.kode === 'kktp' ? '(diperlukan untuk dibaca sistem)' : '(opsional)'}
             </Typography>
             <PilihBerkas
+              slot="Word"
               file={word}
               accept={TERIMA_WORD}
               ajakan="Klik untuk memilih Word"

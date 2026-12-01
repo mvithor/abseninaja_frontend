@@ -152,6 +152,7 @@ const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }
             )}
 
             <PilihBerkas
+              slot="Word"
               file={word}
               accept={TERIMA_WORD}
               ajakan="Klik untuk memilih Word"

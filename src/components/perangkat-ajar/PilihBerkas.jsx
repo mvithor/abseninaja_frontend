@@ -4,10 +4,16 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import { IconUpload } from '@tabler/icons-react';
 import { formatUkuranFile } from './perangkatAjarConfig';
 
-/** Kotak pilih satu berkas. Validasi dilakukan pemanggil lewat `onPilih`. */
-const PilihBerkas = ({ file, accept, ajakan, keterangan, ikon, warnaIkon, onPilih, terkunci = false }) => {
+/**
+ * Kotak pilih satu berkas. Validasi dilakukan pemanggil lewat `onPilih`. `slot` (mis. "PDF") disebut pada nama
+ * aksesibel agar dua pemilih dapat dibedakan, juga sesudah berkas dipilih.
+ */
+const PilihBerkas = ({ slot, file, accept, ajakan, keterangan, ikon, warnaIkon, onPilih, terkunci = false }) => {
   const Ikon = ikon;
   const inputRef = useRef(null);
+  const nama = file
+    ? `${file.name}, ${formatUkuranFile(file.size)}${terkunci ? '' : '. Klik untuk ganti file'}`
+    : `${ajakan}. ${keterangan}`;
 
   const handleChange = (event) => {
     const terpilih = event.target.files?.[0] || null;
@@ -20,6 +26,7 @@ const PilihBerkas = ({ file, accept, ajakan, keterangan, ikon, warnaIkon, onPili
     <>
       <input ref={inputRef} type="file" accept={accept} hidden onChange={handleChange} />
       <ButtonBase
+        aria-label={`Berkas ${slot}: ${nama}`}
         disabled={terkunci}
         onClick={() => inputRef.current?.click()}
         sx={{
@@ -31,6 +38,8 @@ const PilihBerkas = ({ file, accept, ajakan, keterangan, ikon, warnaIkon, onPili
           p: 3,
           textAlign: 'center',
           '&:hover': { borderColor: 'primary.main' },
+          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+          '&.Mui-disabled': { opacity: 0.6 },
         }}
       >
         {file ? (
@@ -56,6 +65,7 @@ const PilihBerkas = ({ file, accept, ajakan, keterangan, ikon, warnaIkon, onPili
 };
 
 PilihBerkas.propTypes = {
+  slot: PropTypes.string.isRequired,
   file: PropTypes.shape({ name: PropTypes.string, size: PropTypes.number }),
   accept: PropTypes.string.isRequired,
   ajakan: PropTypes.string.isRequired,

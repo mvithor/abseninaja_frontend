@@ -30,6 +30,7 @@ before(async () => {
     lampiran: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
     kartu: 'src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard.jsx',
     halaman: 'src/views/apps/guru-sekolah/perangkat-ajar/PerangkatAjarSaya.jsx',
+    pemilihBerkas: 'src/components/perangkat-ajar/PilihBerkas.jsx',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { request: (c) => globalThis.__uji.server(c) };',
@@ -458,6 +459,42 @@ describe('klik ganda sebelum render ulang', () => {
     await klikGanda(dialog, 'Lampirkan');
     assert.equal(dialog.kiriman.length, 2);
     assert.equal(dialog.sukses.length, 1);
+  });
+});
+
+describe('PilihBerkas: papan ketik dan nama aksesibel', () => {
+  const kotak = (props) => {
+    let pohon;
+    renderDangkal((p) => { pohon = m.pemilihBerkas.default(p); return pohon; }, {
+      slot: 'Word', accept: '.docx', ajakan: 'Klik untuk memilih Word', keterangan: 'Hanya .docx',
+      ikon: () => null, onPilih: () => {}, file: null, ...props,
+    });
+    return cariSemua(pohon, (_e, n) => n === 'ButtonBase')[0].props;
+  };
+
+  it('nama menyebut slot sebelum dan sesudah berkas dipilih', () => {
+    assert.equal(kotak()['aria-label'], 'Berkas Word: Klik untuk memilih Word. Hanya .docx');
+    assert.equal(
+      kotak({ file: berkasWord(2048, 'rpp.docx') })['aria-label'],
+      'Berkas Word: rpp.docx, 2 KB. Klik untuk ganti file',
+    );
+    assert.equal(
+      kotak({ file: berkasPdf(2048, 'rpp.pdf'), slot: 'PDF', terkunci: true })['aria-label'],
+      'Berkas PDF: rpp.pdf, 2 KB',
+    );
+  });
+
+  it('fokus papan ketik dan keadaan nonaktif punya gaya tersendiri', () => {
+    const { sx } = kotak();
+    assert.equal(sx['&.Mui-focusVisible'].outline, '2px solid');
+    assert.equal(sx['&.Mui-focusVisible'].outlineColor, 'primary.main');
+    assert.ok(sx['&.Mui-disabled'].opacity < 1);
+  });
+
+  it('kedua dialog memberi slot pada setiap pemilih', () => {
+    assert.deepEqual(pasangUnggah({}).pemilih().map((p) => p.slot), ['PDF', 'Word']);
+    assert.deepEqual(pasangUnggah({ lampiranWord: false }).pemilih().map((p) => p.slot), ['PDF']);
+    assert.deepEqual(pasangLampiran().pemilih().map((p) => p.slot), ['Word']);
   });
 });
 
