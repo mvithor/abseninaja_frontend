@@ -1,0 +1,206 @@
+// Aturan sinkron dari Abseninaja (operasional.MD 28.5) dengan QueryClient sungguhan: kapan dipanggil, kapan daftar dimuat
+// ulang, apa yang bukan galat, dan bahwa jawaban akun sebelumnya tidak menyentuh akun berikutnya.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import {
+  kunciSinkron, opsiSinkron, perluMuatUlang, perluSinkron, pesanKosongKelas, ringkasHasil, detikTunggu, PESAN_KOSONG_BAWAAN,
+} from './sinkron.js';
+
+const SEKOLAH = { buat_kelas: false, kelola_murid: false };
+const MANDIRI = { buat_kelas: true, kelola_murid: true };
+
+const PENUH = {
+  terhubung: true, alasan: null, dilewati: false, selesai: true, kelas: { dibuat: 1, diperbarui: 0, lepas: 0 },
+  murid: { ditambah: 2, keluar: 0, kembali: 0 }, gagal: [], menunggu_konfirmasi: [], peringatan: [],
+};
+const DILEWATI = { terhubung: true, alasan: null, dilewati: true, disinkron_pada: '2027-01-04T07:15:00+07:00', peringatan: [] };
+
+const galatServer = (status, data = {}, headers = {}) => Object.assign(new Error('x'), {
+  isAxiosError: true, response: { status, data, headers },
+});
+
+test('sinkron hanya bila server menyatakan mampu dan akun bukan guru mandiri', () => {
+  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: SEKOLAH, role: 'pegawai' }), true);
+  assert.equal(perluSinkron({ kemampuan: ['sinkron', 'kehadiran'], izin: undefined, role: 'pegawai' }), true, 'BE-A tanpa aturan akun');
+  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: MANDIRI, role: 'pegawai' }), false);
+  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: MANDIRI, role: 'guru mandiri' }), false);
+  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: undefined, role: 'guru mandiri' }), false);
+  assert.equal(perluSinkron({ kemampuan: [], izin: SEKOLAH, role: 'pegawai' }), false);
+  assert.equal(perluSinkron({ kemampuan: undefined, izin: undefined, role: 'pegawai' }), false, 'backend lama');
+  assert.equal(perluSinkron({ kemampuan: ['kehadiran', 'baru'], izin: SEKOLAH, role: 'pegawai' }), false);
+});
+
+test('daftar dimuat ulang sesudah jawaban penuh, tidak sesudah jawaban yang dilewati', () => {
+  assert.equal(perluMuatUlang(PENUH), true);
+  // Hitungan tidak mencatat perubahan nama atau NIS murid, jadi jawaban penuh tanpa hitungan tetap memuat ulang.
+  assert.equal(perluMuatUlang({ ...PENUH, kelas: { dibuat: 0, diperbarui: 0, lepas: 0 }, murid: { ditambah: 0, keluar: 0, kembali: 0 } }), true);
+  assert.equal(perluMuatUlang(DILEWATI), false);
+  assert.equal(perluMuatUlang({ terhubung: false, alasan: 'TANPA_SEMESTER_AKTIF', dilewati: false, peringatan: [] }), false);
+  assert.equal(perluMuatUlang({ terhubung: false, alasan: 'TANPA_PENUGASAN_BERJADWAL', dilewati: false, kelas: { lepas: 1 } }), true);
+  assert.equal(perluMuatUlang(null), false);
+});
+
+/** Klien kueri dan perekam untuk satu percobaan. */
+function pasang(jawab, { sesi = () => 1 } = {}) {
+  const qc = new QueryClient();
+  const catatan = { kiriman: [], muatUlang: 0, jeda: [] };
+  const asli = qc.invalidateQueries.bind(qc);
+  qc.invalidateQueries = (saringan) => {
+    assert.deepEqual(saringan, { queryKey: ['lad', 'kelas'] });
+    catatan.muatUlang += 1;
+    return asli(saringan);
+  };
+  const alat = {
+    qc,
+    kirim: async (paksa) => { catatan.kiriman.push(paksa); return jawab(paksa); },
+    sesi,
+    jeda: async (detik) => { catatan.jeda.push(detik); },
+  };
+  const opsi = (tambahan = {}) => opsiSinkron({ ...alat, userId: 7, ...tambahan });
+  return { qc, catatan, opsi };
+}
+
+const selesaiSemua = () => new Promise((selesai) => { setTimeout(selesai, 5); });
+
+test('pasang lepas pasang (StrictMode) dan buka halaman lagi hanya memanggil sekali', async () => {
+  const { qc, catatan, opsi } = pasang(() => PENUH);
+  const buka = () => new QueryObserver(qc, opsi()).subscribe(() => {});
+  buka()();
+  const lepasBeranda = buka();
+  await selesaiSemua();
+  lepasBeranda();
+  buka()();
+  buka()();
+  await selesaiSemua();
+  assert.deepEqual(catatan.kiriman, [false]);
+  assert.equal(catatan.muatUlang, 1);
+  qc.clear();
+});
+
+test('fokus jendela dan jaringan kembali tidak memicu sinkron', () => {
+  const { opsi } = pasang(() => PENUH);
+  assert.equal(opsi().refetchOnWindowFocus, false);
+  assert.equal(opsi().refetchOnReconnect, false);
+  assert.equal(opsi().retry, false);
+});
+
+test('tombol Perbarui memakai paksa true walau hasil sebelumnya masih segar', async () => {
+  const { qc, catatan, opsi } = pasang(() => PENUH);
+  await qc.fetchQuery(opsi());
+  await qc.fetchQuery(opsi());
+  await qc.fetchQuery(opsi({ paksa: true }));
+  assert.deepEqual(catatan.kiriman, [false, true]);
+  qc.clear();
+});
+
+test('putaran yang belum selesai dilanjutkan pada pembukaan berikutnya', async () => {
+  const { qc, catatan, opsi } = pasang(() => ({ ...PENUH, selesai: false, gagal: [{ nama_kelas: 'VII D', mapel: 'Fikih', kode: 'SINKRON_KELAS_GAGAL' }] }));
+  await qc.fetchQuery(opsi());
+  await qc.fetchQuery(opsi());
+  assert.deepEqual(catatan.kiriman, [false, false]);
+  qc.clear();
+});
+
+test('409 SINKRON_BERJALAN bukan galat: tunggu Retry-After, muat ulang daftar sekali, tanpa kirim ulang', async () => {
+  const { qc, catatan, opsi } = pasang(() => { throw galatServer(409, { kode: 'SINKRON_BERJALAN', msg: 'Sinkron sedang berjalan' }, { 'retry-after': '10' }); });
+  const hasil = await qc.fetchQuery(opsi());
+  assert.deepEqual(hasil, { berjalan: true });
+  assert.deepEqual(catatan.jeda, [10]);
+  assert.equal(catatan.muatUlang, 1);
+  assert.equal(catatan.kiriman.length, 1);
+  qc.clear();
+});
+
+test('Retry-After kosong atau bukan bilangan: 5 detik, dan tidak pernah lebih dari 60', () => {
+  assert.equal(detikTunggu(galatServer(409)), 5);
+  assert.equal(detikTunggu(galatServer(409, {}, { 'retry-after': 'nanti' })), 5);
+  assert.equal(detikTunggu(galatServer(409, {}, { 'retry-after': '3600' })), 60);
+});
+
+test('rute sinkron 404 (backend lama) diam: tanpa galat dan tanpa muat ulang', async () => {
+  const { qc, catatan, opsi } = pasang(() => { throw galatServer(404, { error: 'Endpoint not found' }); });
+  assert.equal(await qc.fetchQuery(opsi()), null);
+  assert.equal(catatan.muatUlang, 0);
+  qc.clear();
+});
+
+test('jaringan putus, 403, 429, dan 500 tetap galat, tanpa muat ulang dan tanpa ulang otomatis', async () => {
+  for (const galat of [
+    Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }),
+    galatServer(403, { msg: 'Akses ditolak' }),
+    galatServer(429, { kode: 'TERLALU_BANYAK_PERMINTAAN' }),
+    galatServer(409, { kode: 'LAIN' }),
+    galatServer(500),
+  ]) {
+    const { qc, catatan, opsi } = pasang(() => { throw galat; });
+    await assert.rejects(qc.fetchQuery(opsi()));
+    assert.equal(catatan.muatUlang, 0);
+    assert.equal(catatan.kiriman.length, 1);
+    qc.clear();
+  }
+});
+
+test('jawaban yang tiba sesudah ganti akun tidak memuat ulang daftar akun berikutnya', async () => {
+  for (const akhir of [() => PENUH, () => { throw galatServer(409, { kode: 'SINKRON_BERJALAN' }); }]) {
+    let nomor = 1;
+    let lepas;
+    const tahan = new Promise((selesai) => { lepas = selesai; });
+    const { qc, catatan, opsi } = pasang(async () => { await tahan; return akhir(); }, { sesi: () => nomor });
+    const janji = qc.fetchQuery(opsi());
+    nomor = 2; // keluar lalu masuk akun lain
+    lepas();
+    await janji;
+    assert.equal(catatan.muatUlang, 0);
+    qc.clear();
+  }
+});
+
+test('kunci kueri memuat akun dan tidak berawalan daftar kelas (invalidasi daftar tidak mengulang sinkron)', () => {
+  assert.deepEqual(kunciSinkron(7), ['lad', 'sinkron', 7]);
+  assert.notDeepEqual(kunciSinkron(7), kunciSinkron(8));
+});
+
+test('ringkasHasil: gagal, menunggu persetujuan, dan peringatan; bentuk dilewati tidak punya apa pun', () => {
+  assert.deepEqual(ringkasHasil(DILEWATI), { gagal: [], belumSelesai: false, menunggu: [], peringatan: [] });
+  assert.deepEqual(ringkasHasil(null), { gagal: [], belumSelesai: false, menunggu: [], peringatan: [] });
+  const r = ringkasHasil({
+    ...PENUH,
+    selesai: false,
+    gagal: [{ nama_kelas: 'VII D', mapel: 'Akidah Akhlak', kode: 'SINKRON_KELAS_GAGAL' }],
+    menunggu_konfirmasi: [{ kelas_mapel_id: 31, nama_kelas: 'VII A' }],
+    peringatan: [{ kode: 'NIS_GANDA', pesan: 'NIS ganda dikosongkan', jumlah: 2 }, { kode: 'LAIN', pesan: 'Catatan lain' }],
+  });
+  assert.equal(r.belumSelesai, true);
+  assert.deepEqual(r.gagal, ['VII D · Akidah Akhlak']);
+  assert.deepEqual(r.menunggu, [{ id: 31, nama: 'VII A' }]);
+  assert.deepEqual(r.peringatan, ['NIS ganda dikosongkan (2)', 'Catatan lain']);
+});
+
+const TOMBOL_BUAT = /Tambah Kelas|Impor/;
+
+test('pesan daftar kosong: backend lama dan guru mandiri tidak berubah', () => {
+  assert.equal(pesanKosongKelas({ bolehBuat: true, sinkron: false }), PESAN_KOSONG_BAWAAN);
+  assert.equal(PESAN_KOSONG_BAWAAN, 'Belum ada kelas. Pilih Tambah Kelas lalu isi daftar murid, struktur TP, dan nilainya, atau Impor dari Blanko bila nilai sudah ada di Excel.');
+});
+
+test('pesan daftar kosong menurut alasan, tanpa menawarkan tombol yang disembunyikan', () => {
+  const pesan = (alasan, lain = {}) => pesanKosongKelas({ bolehBuat: false, sinkron: true, alasan, ...lain });
+  assert.match(pesan('TANPA_SEMESTER_AKTIF'), /semester aktif/);
+  assert.match(pesan('TANPA_PENUGASAN_BERJADWAL'), /jadwal mengajar/);
+  assert.match(pesan('SEKOLAH_MANDIRI'), /mandiri/);
+  assert.match(pesan('ALASAN_BARU'), /jadwal Abseninaja/);
+  assert.match(pesan(undefined, { memuat: true }), /Mengambil kelas/);
+  assert.match(pesan(undefined, { sinkron: false }), /belum tersedia/);
+  for (const alasan of ['TANPA_SEMESTER_AKTIF', 'TANPA_PENUGASAN_BERJADWAL', 'SEKOLAH_MANDIRI', 'ALASAN_BARU', undefined]) {
+    for (const sinkron of [true, false]) {
+      const teks = pesanKosongKelas({ bolehBuat: false, sinkron, alasan });
+      assert.doesNotMatch(teks, TOMBOL_BUAT, `${alasan} ${sinkron}`);
+      assert.doesNotMatch(teks, /\bAnda\b|siswa/);
+    }
+  }
+});
+
+test('akun yang masih boleh membuat kelas tetap diberi tahu jalannya walau ada alasan sinkron', () => {
+  assert.match(pesanKosongKelas({ bolehBuat: true, sinkron: true, alasan: 'TANPA_PENUGASAN_BERJADWAL' }), /jadwal mengajar.*Tambah Kelas/);
+});
