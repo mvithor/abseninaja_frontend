@@ -78,7 +78,12 @@ export default function LadBeranda() {
     retry: false,
   });
 
-  const kelas = useMemo(() => ringkasan.data?.kelas ?? cadangan.data?.kelas ?? [], [ringkasan.data, cadangan.data]);
+  // Ringkasan yang gagal dimuat ulang masih memegang daftar lamanya; cadangan yang berhasil sesudahnya lebih baru.
+  const pakaiCadangan = ringkasan.isError && cadangan.dataUpdatedAt > ringkasan.dataUpdatedAt;
+  const kelas = useMemo(
+    () => (pakaiCadangan ? cadangan.data?.kelas : ringkasan.data?.kelas ?? cadangan.data?.kelas) ?? [],
+    [pakaiCadangan, ringkasan.data, cadangan.data],
+  );
   // Pada akun yang disinkron, daftar yang sudah tampil tidak diganti pemintal atau galat oleh muat ulang: kegagalannya
   // hanya diberi peringatan di atas daftar lama.
   const pertahankan = sinkron.aktif && kelas.length > 0;
@@ -162,7 +167,7 @@ export default function LadBeranda() {
             </Box>
           </Box>
 
-          <PanelSinkron sinkron={sinkron} />
+          <PanelSinkron sinkron={sinkron} onBukaKelas={bukaKelas} />
 
           {info && <AlertOtomatis severity="success" tombolTutup onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
           {infoPeringatan && <Alert severity="warning" onClose={() => setInfoPeringatan('')}>{infoPeringatan}</Alert>}

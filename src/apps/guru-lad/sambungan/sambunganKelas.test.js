@@ -1,0 +1,581 @@
+// Layar sambung kembali yang sungguhan dijalankan dengan hook tiruan: kapan GET dipanggil, apa yang tampil sebelum
+// guru setuju, bahwa tidak ada centang bawaan, dan apa yang terjadi sesudah tiap jawaban POST.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+
+let m;
+before(async () => {
+  m = await muatModulUji(
+    {
+      layar: 'src/apps/guru-lad/sambungan/SambunganKelas.jsx',
+      halaman: 'src/apps/guru-lad/sambungan/DaftarBerhalaman.jsx',
+      dialog: 'src/apps/guru-lad/sambungan/DialogSambungan.jsx',
+      kunci: 'src/utils/hasilTidakPasti.js',
+    },
+    {
+      tiruan: {
+        '(^|/)axiosInstance(\\.js)?$': `export default {
+          get: async (url) => ({ data: { url } }),
+          post: async (url, badan) => { globalThis.__kiriman.push([url, badan]); const j = globalThis.__jawaban.shift();
+            if (j instanceof Error) throw j; return { data: await j }; },
+        };`,
+        '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
+        '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
+          export const useTheme = () => ({ palette: { mode: 'light', text: { primary: '#000', secondary: '#444' },
+            background: { paper: '#fff', default: '#fff' }, primary: warna, secondary: warna, error: warna, warning: warna,
+            info: warna, success: warna, grey: {}, divider: '#ccc', action: {} } }); export const alpha = (w) => w;`,
+      },
+    },
+  );
+});
+
+const PENANDA = 'k1:7f3a9c0e5b2d4f6a8c1e3b5d7f9a0c2e';
+const PERBEDAAN = {
+  identitas: [{ kolom: 'nama_kelas', lad: '7A', absenin: 'VII A' }],
+  murid: {
+    ditambah: 1, diubah: 0, keluar: 1,
+    daftar: [{ jenis: 'ditambah', siswa_id: null, nama: 'Citra', nis: '3' }, { jenis: 'keluar', siswa_id: 1 }],
+  },
+  kehadiran: {
+    diubah: 1,
+    diisi: 1,
+    jumlah: {
+      ditimpa: 1, disamakan: 0, dipertahankan: 0, ditambah: 1, salinan_diubah: 0, salinan_dihapus: 0, tanggal_dipulihkan: 0,
+    },
+    murid: [{ siswa_id: 1, nama: 'Ahmad', nis: '1' }],
+    pertemuan: [{ pertemuan_id: 10, nomor: 1, tanggal: '2027-01-04', tanggal_baru: null, jam_mulai: null, jam_selesai: null, buatan_guru: false }],
+    isian_guru: [{ murid: 0, pertemuan: 0, jenis: 'ditimpa', lad: 'I', absenin: 'H', alasan: null, dapat_diganti_kelak: false }],
+    perubahan: [{ murid: 0, pertemuan: 0, jenis: 'ditambah', lad: null, absenin: 'H' }],
+  },
+  sumber_berubah: true,
+};
+const BISA = { bisa_disambung: true, tersambung: false, penanda: PENANDA, perbedaan: PERBEDAAN };
+const KELAS = {
+  id: 31, nama_kelas: '7A', mapel: 'Fikih', jenis: 'NYATA', sumber: 'ABSENIN',
+  sambungan: { disinkron_pada: '2027-01-04T07:15:00+07:00', lepas_pada: '2027-01-10T06:00:00+07:00' },
+};
+const SISWA = [{ id: 1, urutan: 1, nama: 'Ahmad', nis: '1' }];
+const galat = (status, kode, headers = {}) => Object.assign(new Error('x'), {
+  isAxiosError: true, response: { status, headers, data: { msg: 'pesan server', ...(kode ? { kode } : {}) } },
+});
+
+/** Pasang layar; `pratinjau` menjadi hasil kueri GET dan dapat diganti di tengah uji. */
+function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}) {
+  const catatan = {
+    reset: [], hapus: [], berubah: 0, opsi: null, ulang: 0, akses: [],
+  };
+  globalThis.__kiriman = [];
+  globalThis.__jawaban = [...jawaban];
+  let kini = pratinjau;
+  let waktu = 1;
+  globalThis.__uji = {
+    state: { user: { userId: 7 } },
+    queryClient: {
+      resetQueries: (f) => { catatan.reset.push(f.queryKey); },
+      removeQueries: (f) => { catatan.hapus.push(f.queryKey); },
+      invalidateQueries: (f) => { catatan.akses.push(f.queryKey); },
+    },
+    useQuery: (opsi) => {
+      catatan.opsi = opsi;
+      return {
+        data: undefined, error: null, isFetching: false, refetch: () => { catatan.ulang += 1; }, dataUpdatedAt: waktu, ...kini,
+      };
+    },
+  };
+  const props = { kelasId: '31', kelas, siswa: SISWA, onBerubah: () => { catatan.berubah += 1; } };
+  const r = renderDangkal(m.layar.default, props);
+  const pohon = () => r.render();
+  const dialog = () => cariNama(pohon(), 'DialogSambungan')?.props;
+  const alert = () => cariSemua(pohon(), (_e, n) => n === 'AlertOtomatis' || n === 'Alert');
+  return {
+    catatan,
+    pohon,
+    dialog,
+    alert,
+    teks: () => alert().map((a) => `${a.props.severity}: ${teksPohon(a.props.children)}`).join(' | '),
+    ganti: (baru) => { kini = baru; waktu += 1; },
+    gantiKelas: (baru) => r.render({ ...props, kelas: baru }),
+    buka: () => {
+      const tombol = cariSemua(pohon(), (_e, n) => n === 'Button').find((b) => /Periksa perbedaan/.test(teksPohon(b)));
+      tombol.props.onClick();
+    },
+    /** Centang lalu tekan Sambungkan kembali, dan tunggu sampai prosesnya selesai. */
+    setujui: async () => {
+      dialog().onCentang(true);
+      await dialog().onSetuju();
+    },
+  };
+}
+
+describe('Kelas terputus', () => {
+  it('membaca sambungan saat kelas dibuka, tanpa menulis, dan memberi keterangan terputus', () => {
+    const p = pasang();
+    p.pohon();
+    assert.equal(p.catatan.opsi.enabled, true);
+    assert.deepEqual(p.catatan.opsi.queryKey, ['lad', 'sambungan', 7, '31']);
+    assert.match(p.teks(), /terputus dari Abseninaja sejak Minggu, 10 Januari 2027/);
+    assert.equal(globalThis.__kiriman.length, 0);
+    assert.equal(p.dialog().buka, false);
+  });
+
+  it('kelas tersambung tidak membaca apa pun dan tidak menampilkan apa pun', () => {
+    const p = pasang({ kelas: { ...KELAS, sambungan: { disinkron_pada: null, lepas_pada: null } }, pratinjau: {} });
+    p.pohon();
+    assert.equal(p.catatan.opsi.enabled, false);
+    assert.equal(p.alert().length, 0);
+    assert.equal(p.dialog(), undefined);
+  });
+
+  it('belum dapat disambung: keterangan tanpa tombol persetujuan', () => {
+    const p = pasang({ pratinjau: { data: { bisa_disambung: false, tersambung: false, penanda: null, perbedaan: null } } });
+    assert.match(p.teks(), /Belum dapat disambung kembali/);
+    assert.equal(cariSemua(p.pohon(), (_e, n) => n === 'Button').some((b) => /Periksa perbedaan/.test(teksPohon(b))), false);
+  });
+
+  it('pratinjau gagal: pesan dan Coba lagi, tanpa tombol persetujuan', () => {
+    const p = pasang({ pratinjau: { error: Object.assign(new Error('Network Error'), { isAxiosError: true }) } });
+    assert.match(p.teks(), /Tidak dapat terhubung/);
+    const coba = p.alert().find((a) => a.props.action).props.action;
+    assert.equal(teksPohon(coba), 'Coba lagi');
+    coba.props.onClick();
+    assert.equal(p.catatan.ulang, 1);
+  });
+
+  it('server menyatakan sudah tersambung: data kelas dimuat ulang sekali, bukan pesan berhasil', () => {
+    const p = pasang({ pratinjau: { data: { bisa_disambung: false, tersambung: true, penanda: null, perbedaan: null } } });
+    p.pohon();
+    p.pohon();
+    assert.equal(p.catatan.berubah, 1);
+    assert.match(p.teks(), /info: Menurut server, kelas ini sudah tersambung/);
+    assert.doesNotMatch(p.teks(), /success/);
+  });
+});
+
+describe('Persetujuan', () => {
+  it('tombol membuka layar tanpa centang bawaan dan membaca ulang perbedaannya', () => {
+    const p = pasang();
+    p.buka();
+    assert.equal(p.dialog().buka, true);
+    assert.equal(p.dialog().setuju, false);
+    assert.equal(p.catatan.ulang, 1);
+  });
+
+  it('tanpa centang, persetujuan tidak dikirim', async () => {
+    const p = pasang();
+    p.buka();
+    await p.dialog().onSetuju();
+    assert.equal(globalThis.__kiriman.length, 0);
+  });
+
+  it('centang berlaku untuk perbedaan yang tampil saja: penanda baru mengosongkannya', () => {
+    const p = pasang();
+    p.buka();
+    p.dialog().onCentang(true);
+    assert.equal(p.dialog().setuju, true);
+    p.ganti({ data: { ...BISA, penanda: `k1:${'0'.repeat(32)}` } });
+    assert.equal(p.dialog().setuju, false);
+  });
+
+  for (const [nama, penanda] of [['tidak ada', undefined], ['teks kosong', ''], ['bukan teks', 7], ['null', null]]) {
+    it(`penanda ${nama}: tidak dapat disetujui dan tidak ada yang dikirim`, async () => {
+      const p = pasang({ pratinjau: { data: { ...BISA, penanda } } });
+      p.buka();
+      await p.setujui();
+      assert.equal(p.dialog().setuju, false);
+      assert.equal(globalThis.__kiriman.length, 0);
+    });
+  }
+
+  it('menutup layar mengosongkan centang', () => {
+    const p = pasang();
+    p.buka();
+    p.dialog().onCentang(true);
+    p.dialog().onTutup();
+    p.buka();
+    assert.equal(p.dialog().setuju, false);
+  });
+
+  it('selama perbedaan dibaca ulang persetujuan tidak dikirim', async () => {
+    const p = pasang();
+    p.buka();
+    p.dialog().onCentang(true);
+    p.ganti({ data: BISA, isFetching: true });
+    await p.dialog().onSetuju();
+    assert.equal(globalThis.__kiriman.length, 0);
+  });
+
+  it('berhasil: kirim penanda dan setuju true sekali, muat ulang kelas, pesan menetap', async () => {
+    const p = pasang({
+      jawaban: [{
+        msg: 'Kelas tersambung kembali', tersambung: true, murid: { ditambah: 1, diubah: 0, keluar: 1 },
+        peringatan: [{ kode: 'NIS_GANDA', pesan: 'NIS ganda dikosongkan', jumlah: 2 }],
+      }],
+    });
+    p.buka();
+    p.dialog().onCentang(true);
+    const pertama = p.dialog().onSetuju();
+    const kedua = p.dialog().onSetuju();
+    await Promise.all([pertama, kedua]);
+    assert.deepEqual(globalThis.__kiriman, [['/api/v1/lad/kelas/31/sambungan', { penanda: PENANDA, setuju: true }]]);
+    assert.equal(p.catatan.berubah, 1);
+    assert.equal(p.dialog().buka, false);
+    const sukses = p.alert().find((a) => a.props.severity === 'success');
+    assert.equal(sukses.props.durasi, 0);
+    assert.match(teksPohon(sukses.props.children), /Kelas tersambung kembali.*1 ditambah, 0 diubah, 1 keluar.*NIS ganda dikosongkan \(2\)/);
+    // Pesan berhasil bertahan sesudah data kelas yang dimuat ulang tidak lagi terputus.
+    p.gantiKelas({ ...KELAS, sambungan: { lepas_pada: null } });
+    assert.match(p.teks(), /success: Kelas tersambung kembali/);
+    assert.doesNotMatch(p.teks(), /terputus dari Abseninaja sejak/);
+  });
+
+  for (const [nama, error, pesan] of [
+    ['SAMBUNGAN_BERUBAH', galat(409, 'SAMBUNGAN_BERUBAH'), /Data berubah sejak perbedaan dibaca/],
+    ['KELAS_LEPAS', galat(409, 'KELAS_LEPAS'), /Penugasan kelas ini belum kembali/],
+    ['422', galat(422, 'ISIAN_TIDAK_SAH'), /pesan server/],
+    ['403', galat(403), /pesan server/],
+    ['404', galat(404), /tidak ditemukan/],
+    ['409 tanpa kode', galat(409), /pesan server/],
+    ['500', galat(500), /Belum pasti apakah kelas sudah tersambung/],
+    ['putus jaringan', Object.assign(new Error('Network Error'), { isAxiosError: true }), /Belum pasti/],
+  ]) {
+    it(`${nama}: perbedaan dibaca ulang, centang kosong, tanpa pesan berhasil`, async () => {
+      const p = pasang({ jawaban: [error] });
+      p.buka();
+      await p.setujui();
+      assert.equal(globalThis.__kiriman.length, 1);
+      assert.deepEqual(p.catatan.reset, [['lad', 'sambungan', 7, '31']]);
+      assert.equal(p.dialog().setuju, false);
+      assert.equal(p.dialog().buka, true);
+      assert.match(p.dialog().catatan.teks, pesan);
+      assert.doesNotMatch(p.teks(), /success/);
+    });
+  }
+
+  it('hasil belum pasti dan 404 juga memuat ulang data kelas; 403 membaca ulang akses', async () => {
+    const putus = pasang({ jawaban: [galat(502)] });
+    putus.buka();
+    await putus.setujui();
+    assert.equal(putus.catatan.berubah, 1);
+    const ditolak = pasang({ jawaban: [galat(403)] });
+    ditolak.buka();
+    await ditolak.setujui();
+    assert.deepEqual(ditolak.catatan.akses, [['lad', 'akses']]);
+  });
+
+  const PULIH = { ...KELAS, sambungan: { disinkron_pada: null, lepas_pada: null } };
+  const SUDAH = /info: Menurut server, kelas ini sudah tersambung/;
+
+  it('hasil belum pasti lalu data kelas lebih dulu menyatakan tersambung: dialog ditutup dengan keterangan menetap', async () => {
+    const p = pasang({ jawaban: [galat(502)] });
+    p.buka();
+    await p.setujui();
+    // GET sambungan belum menjawab, tetapi data kelas sudah dimuat ulang tanpa `lepas_pada`.
+    p.ganti({ data: undefined, isFetching: false });
+    p.gantiKelas(PULIH);
+    assert.match(p.teks(), SUDAH);
+    assert.doesNotMatch(p.teks(), /success|terputus dari Abseninaja sejak/);
+    const keterangan = p.alert().find((a) => SUDAH.test(`info: ${teksPohon(a.props.children)}`));
+    assert.equal(keterangan.props.durasi, 0);
+    assert.equal(p.dialog(), undefined);
+    assert.equal(globalThis.__kiriman.length, 1, 'tidak dikirim ulang');
+  });
+
+  it('data kelas sudah menyatakan tersambung sebelum jawaban POST yang hilang tiba: tetap diberi keterangan', async () => {
+    let tolak;
+    const p = pasang({ jawaban: [new Promise((_s, t) => { tolak = t; })] });
+    p.buka();
+    p.dialog().onCentang(true);
+    const jalan = p.dialog().onSetuju();
+    p.gantiKelas(PULIH);
+    tolak(galat(502));
+    await jalan;
+    assert.match(p.teks(), SUDAH);
+  });
+
+  it('terputus lagi sesudahnya: layar persetujuan tidak terbuka sendiri', async () => {
+    const p = pasang({ jawaban: [galat(502)] });
+    p.buka();
+    await p.setujui();
+    p.gantiKelas(PULIH);
+    p.gantiKelas(KELAS);
+    assert.equal(p.dialog().buka, false);
+    assert.equal(p.dialog().catatan, null);
+  });
+
+  it('berhasil pada percobaan sesudah hasil belum pasti tidak ditimpa keterangan itu', async () => {
+    const p = pasang({ jawaban: [galat(502), { tersambung: true }] });
+    p.buka();
+    await p.setujui();
+    await p.setujui();
+    p.gantiKelas(PULIH);
+    assert.match(p.teks(), /success: Kelas tersambung kembali/);
+    assert.doesNotMatch(p.teks(), SUDAH);
+  });
+
+  it('data kelas tersambung tanpa hasil belum pasti tidak memunculkan keterangan', async () => {
+    const p = pasang({ jawaban: [galat(409, 'SAMBUNGAN_BERUBAH')] });
+    p.buka();
+    await p.setujui();
+    p.gantiKelas(PULIH);
+    assert.equal(p.alert().length, 0);
+  });
+
+  it('429: pesan, centang bertahan, tombol dapat ditekan lagi', async () => {
+    const p = pasang({ jawaban: [galat(429, 'TERLALU_BANYAK_PERMINTAAN'), { tersambung: true }] });
+    p.buka();
+    await p.setujui();
+    assert.match(p.dialog().catatan.teks, /belum ada yang berubah/);
+    assert.equal(p.dialog().setuju, true);
+    assert.deepEqual(p.catatan.reset, []);
+    await p.dialog().onSetuju();
+    assert.equal(globalThis.__kiriman.length, 2);
+  });
+
+  it('SAMBUNGAN_SIBUK: layar menyebut jeda dan Batalkan menghentikan pengiriman ulang', async () => {
+    const p = pasang({ jawaban: [galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '30' }), { tersambung: true }] });
+    p.buka();
+    p.dialog().onCentang(true);
+    const jalan = p.dialog().onSetuju();
+    await new Promise((selesai) => { setTimeout(selesai, 0); });
+    assert.deepEqual(p.dialog().proses.tunggu, { alasan: 'sibuk', detik: 30, percobaan: 1 });
+    p.dialog().onBatalkan();
+    await jalan;
+    assert.equal(globalThis.__kiriman.length, 1);
+    assert.equal(p.dialog().proses, null);
+    assert.match(p.dialog().catatan.teks, /Dibatalkan.*belum dijalankan/);
+    assert.equal(p.dialog().setuju, false);
+  });
+
+  it('akun berganti selagi dikirim: jawaban diabaikan', async () => {
+    let lepas;
+    const p = pasang({ jawaban: [new Promise((selesai) => { lepas = selesai; })] });
+    p.buka();
+    p.dialog().onCentang(true);
+    const jalan = p.dialog().onSetuju();
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    lepas({ tersambung: true });
+    await jalan;
+    assert.equal(p.catatan.berubah, 0);
+    assert.doesNotMatch(p.teks(), /success/);
+  });
+});
+
+describe('Isi layar persetujuan', () => {
+  const layar = (ubah = {}) => {
+    globalThis.__uji = { state: { user: {} } };
+    const panggil = { centang: [], setuju: 0 };
+    const pohon = renderDangkal(m.dialog.default, {
+      buka: true, kelas: KELAS, siswa: SISWA, pratinjau: BISA, memuat: false, galatBaca: null, setuju: false, proses: null,
+      catatan: null, onCentang: (v) => panggil.centang.push(v), onSetuju: () => { panggil.setuju += 1; }, onTutup: () => {},
+      onBatalkan: () => {}, onCobaLagi: () => {}, onTutupCatatan: () => {}, ...ubah,
+    }).render();
+    const tombol = cariSemua(pohon, (_e, n) => n === 'Button');
+    return {
+      pohon,
+      panggil,
+      teks: semuaTeks(pohon),
+      kirim: tombol.find((b) => /Sambungkan kembali|Menyambungkan/.test(teksPohon(b)))?.props,
+      tombol: tombol.map((b) => teksPohon(b)),
+      centang: cariNama(pohon, 'FormControlLabel')?.props.control.props,
+    };
+  };
+
+  it('memuat identitas, murid, kehadiran, sumber berubah, dan yang tidak berubah', () => {
+    const { teks } = layar();
+    assert.match(teks, /Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang/);
+    assert.match(teks, /Nama kelas.*7A.*VII A/);
+    assert.match(teks, /1 ditambah, 0 diubah, 1 keluar/);
+    assert.match(teks, /Citra \(NIS 3\)/);
+    assert.match(teks, /Ahmad \(NIS 1\)/);
+    assert.match(teks, /Diganti nilai Abseninaja \(1 isian\).*tidak dapat dikembalikan/);
+    assert.match(teks, /Ahmad \(NIS 1\) · P1, Senin, 4 Januari 2027: Izin menjadi Hadir/);
+    assert.match(teks, /1 isian ditambahkan\./);
+    assert.match(teks, /Yang tidak berubah.*Nilai.*lingkup materi.*Pertemuan buatan guru.*juga bila tanggalnya sama.*tidak punya padanan/);
+    assert.match(teks, /hanya dapat dilihat/);
+  });
+
+  it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
+    const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
+    assert.match(teks, /Tidak ada perbedaan kehadiran/);
+    assert.doesNotMatch(teks, /Diganti nilai Abseninaja/);
+  });
+
+  it('centang tidak terisi dan tombol mati sampai dicentang', () => {
+    const awal = layar();
+    assert.equal(awal.centang.checked, false);
+    assert.equal(awal.kirim.disabled, true);
+    awal.centang.onChange({ target: { checked: true } });
+    assert.deepEqual(awal.panggil.centang, [true]);
+    assert.equal(layar({ setuju: true }).kirim.disabled, false);
+    assert.equal(layar({ setuju: true, memuat: true }).kirim, undefined);
+  });
+
+  it('selama menunggu: tombol Batalkan menggantikan Tutup dan centang terkunci', () => {
+    const l = layar({ setuju: true, proses: { tunggu: { alasan: 'sibuk', detik: 5, percobaan: 1 } } });
+    assert.match(l.teks, /Data kelas sedang diubah. Mengirim ulang persetujuan dalam 5 detik/);
+    assert.ok(l.tombol.includes('Batalkan'));
+    assert.equal(l.kirim.disabled, true);
+    assert.equal(l.centang.disabled, true);
+    const kirim = layar({ setuju: true, proses: { tunggu: null } });
+    assert.equal(kirim.tombol.includes('Batalkan'), false);
+    const jalan = layar({ setuju: true, proses: { tunggu: { alasan: 'berjalan', detik: 10, percobaan: 1 } } });
+    assert.match(jalan.teks, /Persetujuan belum dijalankan.*10 detik/);
+  });
+
+  it('penanda yang tidak sah: disebut, dan centang serta tombol kirim mati', () => {
+    const l = layar({ setuju: false, pratinjau: { ...BISA, penanda: '' } });
+    assert.match(l.teks, /Server tidak mengirim penanda perbedaan, jadi sambung kembali belum dapat disetujui di sini/);
+    assert.equal(l.centang.disabled, true);
+    assert.equal(l.kirim.disabled, true);
+    assert.doesNotMatch(layar().teks, /penanda perbedaan/);
+  });
+
+  it('selagi dikirim layar tidak dapat ditutup lewat Escape atau latar', () => {
+    const onTutup = () => {};
+    const tutup = (ubah) => cariNama(layar({ onTutup, ...ubah }).pohon, 'Dialog').props.onClose;
+    assert.equal(tutup({}), onTutup);
+    assert.equal(tutup({ setuju: true, proses: { tunggu: null } }), undefined);
+  });
+
+  it('belum dapat disambung di tengah jalan: tanpa centang dan tanpa tombol kirim', () => {
+    const l = layar({ pratinjau: { bisa_disambung: false, tersambung: false, penanda: null, perbedaan: null } });
+    assert.equal(l.centang, undefined);
+    assert.equal(l.kirim, undefined);
+    assert.match(l.teks, /Belum dapat disambung kembali/);
+  });
+
+  const banyakIsian = (n) => ({
+    ...BISA,
+    perbedaan: {
+      ...PERBEDAAN,
+      kehadiran: {
+        ...PERBEDAAN.kehadiran,
+        jumlah: { ...PERBEDAAN.kehadiran.jumlah, ditimpa: n },
+        isian_guru: Array.from({ length: n }, () => PERBEDAAN.kehadiran.isian_guru[0]),
+      },
+    },
+  });
+
+  const PROPS = {
+    buka: true, kelas: KELAS, siswa: SISWA, memuat: false, galatBaca: null, setuju: true, proses: null, catatan: null,
+    onCentang: () => {}, onSetuju: () => {}, onTutup: () => {}, onBatalkan: () => {}, onCobaLagi: () => {}, onTutupCatatan: () => {},
+  };
+
+  it('banyak isian guru: persetujuan tidak menunggu halaman dibuka, kalimatnya menyebut jumlah yang diganti', () => {
+    const l = layar({ setuju: true, pratinjau: banyakIsian(30000) });
+    assert.equal(l.centang.disabled, false);
+    assert.equal(l.kirim.disabled, false);
+    assert.match(l.teks, /Isian guru menurut kelompok: Diganti nilai Abseninaja 30000\./);
+    assert.match(l.teks, /Diganti nilai Abseninaja \(30000 isian\)/);
+    assert.match(l.teks, /Baris 1 sampai 100 dari 30000 \(halaman 1 dari 300\)/);
+    assert.match(cariNama(l.pohon, 'FormControlLabel').props.label, /yang diganti: 30000, tidak dapat dikembalikan/);
+    assert.doesNotMatch(l.teks, /Tampilkan semua/);
+  });
+
+  it('centang dan proses kirim tidak merender ulang daftar: prop bagian perbedaan tidak berubah', () => {
+    globalThis.__uji = { state: { user: {} } };
+    const pratinjau = banyakIsian(230);
+    const r = renderDangkal(m.dialog.default, { ...PROPS, pratinjau, setuju: false });
+    const bagian = (ubah) => cariNama(r.render({ ...PROPS, pratinjau, ...ubah }), 'BagianPerbedaan');
+    const awal = bagian({ setuju: false });
+    assert.equal(awal.type.$$typeof, Symbol.for('react.memo'));
+    for (const ubah of [{ setuju: true }, { setuju: true, proses: { tunggu: null } }, { catatan: { severity: 'warning', teks: 'x' } }]) {
+      const kini = bagian({ onCentang: () => {}, onTutup: () => {}, ...ubah });
+      assert.deepEqual(Object.keys(kini.props), Object.keys(awal.props));
+      assert.ok(Object.keys(kini.props).every((k) => Object.is(kini.props[k], awal.props[k])), JSON.stringify(ubah));
+      assert.equal(kini.key, awal.key);
+    }
+  });
+
+  it('perbedaan dengan penanda baru memulai halaman dari awal', () => {
+    globalThis.__uji = { state: { user: {} } };
+    const r = renderDangkal(m.dialog.default, { ...PROPS, pratinjau: banyakIsian(230) });
+    const kunci = (pratinjau) => cariNama(r.render({ ...PROPS, pratinjau }), 'BagianPerbedaan').key;
+    const awal = kunci(banyakIsian(230));
+    assert.notEqual(kunci({ ...banyakIsian(230), penanda: 'k1:ffffffffffffffffffffffffffffffff' }), awal);
+  });
+
+  it('server tanpa rincian isian yang diganti: persetujuan ditahan', () => {
+    const l = layar({ setuju: true, pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 4, diisi: 12 } } } });
+    assert.match(l.teks, /12 isian kehadiran ditambahkan dari Abseninaja dan 4 diganti/);
+    assert.match(l.teks, /belum mengirim rincian/);
+    assert.equal(l.centang.disabled, true);
+    assert.equal(l.kirim.disabled, true);
+  });
+
+  /** Teks seluruh pohon, termasuk isi komponen bagian lokal. */
+  function semuaTeks(pohon) {
+    if (Array.isArray(pohon)) return pohon.map(semuaTeks).join('');
+    if (typeof pohon === 'string' || typeof pohon === 'number') return String(pohon);
+    if (!pohon?.$$typeof) return '';
+    const tipe = pohon.type?.type ?? pohon.type;
+    if (typeof tipe === 'function' && tipe.name === 'DaftarBerhalaman') return semuaTeks(renderDangkal(tipe, pohon.props).render());
+    if (typeof tipe === 'function' && /^(Bagian|Daftar)/.test(tipe.name)) return semuaTeks(tipe(pohon.props));
+    return `${semuaTeks(pohon.props.label)}${semuaTeks(pohon.props.children)}`;
+  }
+});
+
+describe('Daftar berhalaman', () => {
+  const baris = Array.from({ length: 30000 }, (_x, i) => ({ kunci: i, teks: `isian ${i + 1}` }));
+  const pasangDaftar = (isi = baris) => {
+    globalThis.__uji = { state: { user: {} } };
+    const r = renderDangkal(m.halaman.default, { label: 'Diganti (30000 isian)', baris: isi });
+    const pohon = () => r.render();
+    const tombol = (teks) => cariSemua(pohon(), (_e, n) => n === 'Button').find((b) => teksPohon(b) === teks)?.props;
+    return {
+      tombol,
+      baris: () => cariSemua(pohon(), (e) => e.type === 'li').map((e) => teksPohon(e)),
+      teks: () => cariSemua(pohon(), (_e, n) => n === 'Typography').map((e) => teksPohon(e)).join(' '),
+      isian: () => cariNama(pohon(), 'TextField').props,
+      kirim: () => cariSemua(pohon(), (e) => e.props?.component === 'form')[0].props.onSubmit({ preventDefault: () => {} }),
+      ganti: (lain) => r.render({ label: 'x', baris: lain }),
+    };
+  };
+
+  it('hanya satu halaman yang dipasang, dengan baris polos', () => {
+    const d = pasangDaftar();
+    assert.equal(d.baris().length, 100);
+    assert.deepEqual([d.baris()[0], d.baris().at(-1)], ['isian 1', 'isian 100']);
+    assert.equal(d.tombol('Pertama').disabled, true);
+    assert.equal(d.tombol('Sebelumnya').disabled, true);
+    assert.equal(d.tombol('Terakhir').disabled, false);
+  });
+
+  it('berikutnya, terakhir, sebelumnya, dan pertama', () => {
+    const d = pasangDaftar();
+    d.tombol('Berikutnya').onClick();
+    assert.equal(d.baris()[0], 'isian 101');
+    d.tombol('Terakhir').onClick();
+    assert.deepEqual([d.baris()[0], d.baris().at(-1)], ['isian 29901', 'isian 30000']);
+    assert.equal(d.tombol('Berikutnya').disabled, true);
+    d.tombol('Sebelumnya').onClick();
+    assert.match(d.teks(), /halaman 299 dari 300/);
+    d.tombol('Pertama').onClick();
+    assert.equal(d.baris()[0], 'isian 1');
+  });
+
+  it('lompat ke halaman mana pun; isian di luar rentang dijepit, isian kosong diabaikan', () => {
+    const d = pasangDaftar();
+    const ke = (nilai) => { d.isian().onChange({ target: { value: nilai } }); d.kirim(); };
+    ke('150');
+    assert.equal(d.baris()[0], 'isian 14901');
+    assert.equal(d.isian().value, '');
+    ke('');
+    assert.equal(d.baris()[0], 'isian 14901');
+    ke('999');
+    assert.match(d.teks(), /halaman 300 dari 300/);
+    ke('-4');
+    assert.match(d.teks(), /halaman 1 dari 300/);
+  });
+
+  it('daftar satu halaman tanpa tombol halaman; daftar yang menyusut dijepit', () => {
+    const kecil = pasangDaftar(baris.slice(0, 3));
+    assert.equal(kecil.baris().length, 3);
+    assert.equal(kecil.tombol('Berikutnya'), undefined);
+    const d = pasangDaftar();
+    d.tombol('Terakhir').onClick();
+    d.ganti(baris.slice(0, 150));
+    assert.equal(d.baris()[0], 'isian 101');
+  });
+});

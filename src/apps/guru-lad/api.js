@@ -36,6 +36,10 @@ export const ubahProfil = (badan) => ambil(axiosInstance.put(`${DASAR}/profil`, 
 // Sinkron kelas dan murid dari Abseninaja (28.5). `paksa` hanya untuk tombol "Perbarui dari Abseninaja".
 export const sinkronAbsenin = (paksa) => ambil(axiosInstance.post(`${DASAR}/absenin/sinkron`, { paksa }));
 
+// Sambung kembali kelas dari Abseninaja yang terputus (28.5). GET tidak menulis; POST `{ penanda, setuju: true }`.
+export const bacaSambungan = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/sambungan`));
+export const sambungKelas = (kelasId, badan) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/sambungan`, badan));
+
 export const daftarKelas = () => ambil(axiosInstance.get(`${DASAR}/kelas`));
 export const buatKelas = (badan) => ambil(axiosInstance.post(`${DASAR}/kelas`, badan));
 export const ubahKelas = (kelasId, badan) => ambil(axiosInstance.patch(kelasUrl(kelasId), badan));
@@ -181,6 +185,9 @@ export async function simpanKehadiranBanyak(kelasId, muatan) {
   }
   return { berhasil, ringkasan };
 }
+
+// Salin kehadiran satu kelas dari Abseninaja (28.12.8); hanya membaca sumbernya.
+export const segarkanKehadiran = (kelasId) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/kehadiran/segarkan`, {}));
 
 // ---- remedial
 export const tambahRemedial = (kelasId, badan) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/remedial`, badan));

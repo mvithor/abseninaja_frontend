@@ -12,6 +12,7 @@ import { rentangNilai, RENTANG } from '../rentang';
 import { judulLm, labelTp } from '../label';
 import IkonRentang from '../komponen/IkonRentang';
 import JudulTab from '../komponen/JudulTab';
+import TandaKeluar from '../komponen/TandaKeluar';
 import PetunjukTab from '../komponen/PetunjukTab';
 import BilahSimpan from '../komponen/BilahSimpan';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
@@ -238,7 +239,7 @@ export default function NilaiTpGrid({
             {siswa.map((s, r) => (
               <tr key={s.id}>
                 <td className="no">{s.urutan}</td>
-                <td className="nama" title={s.nama}>{s.nama}</td>
+                <td className="nama" title={s.nama}>{s.nama}<TandaKeluar tanggal={s.keluar_pada} /></td>
                 {tpList.map((t, c) => {
                   const k = kunci(s.id, t.id);
                   const diEdit = k in edit;

@@ -7,6 +7,7 @@ import KolomIsian from '../komponen/KolomIsian';
 import { tambahRemedial, ubahRemedial, hapusRemedial, pesanGalat } from '../api';
 import { tampilNilai } from '../nilai/tempel';
 import { tampilAngka } from '../rentang';
+import { tanggalRingkas } from '../kehadiran/kehadiran';
 import {
   kunciRemedial, kelompokkanRemedial, mencapaiKktp, catatanBatas, periksaSkor, periksaTanggal, tanggalLokal,
   tpUntukRemedial,
@@ -154,7 +155,11 @@ export default function RemedialDialog({
             disabled={editId !== null || sibuk}
           >
             <MenuItem value="" disabled>Pilih murid</MenuItem>
-            {siswa.map((s) => <MenuItem key={s.id} value={s.id}>{`${s.urutan}. ${s.nama}`}</MenuItem>)}
+            {siswa.map((s) => (
+              <MenuItem key={s.id} value={s.id}>
+                {`${s.urutan}. ${s.nama}${s.keluar_pada ? ` (keluar ${tanggalRingkas(s.keluar_pada)})` : ''}`}
+              </MenuItem>
+            ))}
           </KolomIsian>
           <KolomIsian
             id="remedial-tp"

@@ -9,6 +9,7 @@ import AddButton from 'src/components/button-group/AddButton';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import JudulTab from '../komponen/JudulTab';
 import PetunjukTab from '../komponen/PetunjukTab';
+import TandaKeluar from '../komponen/TandaKeluar';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import { tampilNilai } from '../nilai/tempel';
 import { tampilAngka } from '../rentang';
@@ -52,6 +53,7 @@ export default function RemedialPanel({
   const w = warnaRingkasan(useTheme());
   const baris = useMemo(() => barisRemedial({ remedial, siswa, lm }), [remedial, siswa, lm]);
   const kktp = tampilAngka(Number(kelas.kktp));
+  const keluar = useMemo(() => new Map(siswa.map((s) => [s.id, s.keluar_pada])), [siswa]);
   const [halaman, setHalaman] = useState(0);
   const [perHalaman, setPerHalaman] = useState(5);
   const maks = Math.max(0, Math.ceil(baris.length / perHalaman) - 1);
@@ -100,6 +102,7 @@ export default function RemedialPanel({
                     <TableCell sx={{ pl: 2 }}>{hal * perHalaman + i + 1}</TableCell>
                     <TableCell sx={{ minWidth: 200 }}>
                       <Typography sx={{ fontWeight: 600, fontSize: '1rem', lineHeight: '1.5rem' }}>{b.nama}</Typography>
+                      <TandaKeluar tanggal={keluar.get(b.siswaId)} />
                       <Typography sx={{ fontSize: 13, lineHeight: '1.25rem', color: w.sekunder }}>{b.labelTp}</Typography>
                     </TableCell>
                     <TableCell align="center">{tampilNilai(b.nilaiAwal) || '-'}</TableCell>
@@ -143,6 +146,7 @@ export default function RemedialPanel({
               >
                 <Box sx={{ borderRadius: 0 }}>
                   <Typography sx={{ fontSize: '1.0625rem', fontWeight: 700, lineHeight: '1.5rem', color: w.ink }}>{b.nama}</Typography>
+                  <TandaKeluar tanggal={keluar.get(b.siswaId)} />
                   <Typography sx={{ fontSize: '0.9375rem', lineHeight: '1.375rem', color: w.sekunder }}>{`${b.labelTp} · ${tanggalRingkas(b.tanggal)}`}</Typography>
                 </Box>
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.5, borderRadius: 0 }}>

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { Fragment, useState, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,6 +16,9 @@ import ProyekPanel from 'src/apps/guru-lad/proyek/ProyekPanel';
 import RemedialPanel from 'src/apps/guru-lad/remedial/RemedialPanel';
 import RemedialDialog from 'src/apps/guru-lad/remedial/RemedialDialog';
 import KehadiranPanel from 'src/apps/guru-lad/kehadiran/KehadiranPanel';
+import SegarkanKehadiran from 'src/apps/guru-lad/kehadiran/SegarkanKehadiran';
+import usePenyegarKehadiran from 'src/apps/guru-lad/kehadiran/usePenyegarKehadiran';
+import { bolehSegarkan } from 'src/apps/guru-lad/kehadiran/segarkan';
 import RingkasanPanel from 'src/apps/guru-lad/ringkasan/RingkasanPanel';
 import TemaLad from 'src/apps/guru-lad/gaya/TemaLad';
 import KartuHalaman from 'src/apps/guru-lad/komponen/KartuHalaman';
@@ -28,6 +31,7 @@ import { ringkasAmbang } from 'src/apps/guru-lad/rentang';
 import { bolehKelolaMuridKelas } from 'src/apps/guru-lad/izin';
 import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
+import SambunganKelas from 'src/apps/guru-lad/sambungan/SambunganKelas';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -79,6 +83,16 @@ export default function LadKelas() {
   // Tab awal ditentukan sekali, dari keadaan kelas saat pertama dibuka. Bila dihitung ulang setiap data
   // berubah, menambah siswa pada kelas kosong melempar guru ke tab lain sebelum ia sempat melihat hasilnya.
   const tabAwalRef = useRef(null);
+  // Berpindah kelas lewat tautan tidak membongkar halaman ini, jadi pilihan di atas diatur ulang di sini, sedangkan
+  // panel dan dialog di bawah diberi `key={kelasId}`: tidak ada isian, pesan, atau pilihan kelas lama yang terbawa.
+  const [kelasDibuka, setKelasDibuka] = useState(kelasId);
+  if (kelasDibuka !== kelasId) {
+    setKelasDibuka(kelasId);
+    setTabPilihan(null);
+    setSorotTp(null);
+    setRemedialAwal(null);
+    tabAwalRef.current = null;
+  }
 
   const { data, isLoading, error } = useQuery({
     queryKey: kunciLad.masukan(kelasId),
@@ -98,6 +112,7 @@ export default function LadKelas() {
 
   // Dipanggil saat kelas dibuka (28.5); kelas contoh tidak punya sumber di Abseninaja.
   const sinkron = useSinkronAbsenin(akses, { buka: data?.kelas?.jenis === 'NYATA' });
+  const ambilPenyegar = usePenyegarKehadiran(kelasId);
 
   const muatUlang = () => {
     qc.invalidateQueries({ queryKey: kunciLad.masukan(kelasId) });
@@ -193,7 +208,14 @@ export default function LadKelas() {
               <TombolSinkron sinkron={sinkron} sx={{ width: { xs: '100%', sm: 'auto' } }} />
             </Box>
           )}
-          <PanelSinkron sinkron={sinkron} />
+          <PanelSinkron
+            sinkron={sinkron}
+            kelasKini={kelas.id}
+            onBukaKelas={(id) => navigate(`${DASAR}/kelas/${id}`)}
+          />
+          {!readOnly && kelas.sumber === 'ABSENIN' && (
+            <SambunganKelas key={kelasId} kelasId={kelasId} kelas={kelas} siswa={siswa} onBerubah={muatUlang} />
+          )}
           <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
             <Typography sx={{ fontSize: 14, color: w.sekunder }}>{meta}</Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', fontSize: 14, color: w.sekunder }}>
@@ -232,80 +254,86 @@ export default function LadKelas() {
             <Tab value="siswa" label={`Murid (${siswa.length})`} />
           </Tabs>
 
-          {tab === 'ringkasan' && (
-          <RingkasanPanel
-            ringkasan={ringkasan}
-            siswa={siswa}
-            lm={lm}
-            nilaiTp={nilaiTp}
-            onPindah={pindah}
-            onBukaProfil={bukaProfil}
-            kelolaMurid={kelolaMurid || readOnly}
-          />
-        )}
-
-
-        {tab === 'nilai' && (
-          <NilaiTpGrid
-            kelasId={kelasId}
-            kelas={kelas}
-            siswa={siswa}
-            lm={lm}
-            nilaiTp={nilaiTp}
-            readOnly={readOnly}
-            kelolaMurid={kelolaMurid || readOnly}
-            onTersimpan={muatUlang}
-            sorot={sorotTp}
-            onHapusSorot={() => setSorotTp(null)}
-          />
-        )}
-        {tab === 'proyek' && (
-          <ProyekPanel
-            kelasId={kelasId}
-            siswa={siswa}
-            proyek={proyek}
-            nilaiProyek={nilaiProyek}
-            readOnly={readOnly}
-            kelolaMurid={kelolaMurid || readOnly}
-            onBerubah={muatUlang}
-          />
-        )}
-        {tab === 'remedial' && (
-          <RemedialPanel kelas={kelas} siswa={siswa} lm={lm} remedial={remedial} readOnly={readOnly} onBuka={setRemedialAwal} />
-        )}
-        {tab === 'kehadiran' && (
-          <KehadiranPanel
-            kelasId={kelasId}
-            siswa={siswa}
-            pertemuan={pertemuan}
-            lm={lm}
-            kehadiran={kehadiran}
-            waktuSekolah={waktuSekolah}
-            kelolaMurid={kelolaMurid || readOnly}
-            readOnly={readOnly}
-            onBerubah={muatUlang}
-          />
-        )}
-        {tab === 'perhatian' && (
-          <EvaluasiPanel
-            kelasId={kelasId}
-            kelas={kelas}
-            siswa={siswa}
-            lm={lm}
-            nilaiTp={nilaiTp}
-            proyek={proyek}
-            nilaiProyek={nilaiProyek}
-            remedial={remedial}
-            pertemuan={pertemuan}
-            kehadiran={kehadiran}
-          />
-        )}
-        {tab === 'struktur' && <StrukturPanel kelas={kelas} lm={lm} readOnly={readOnly} onBerubah={muatUlang} />}
-        {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} kelolaMurid={kelolaMurid} onBerubah={muatUlang} />}
+          <Fragment key={`panel-${kelasId}`}>
+            {tab === 'ringkasan' && (
+              <RingkasanPanel
+                ringkasan={ringkasan}
+                siswa={siswa}
+                lm={lm}
+                nilaiTp={nilaiTp}
+                onPindah={pindah}
+                onBukaProfil={bukaProfil}
+                kelolaMurid={kelolaMurid || readOnly}
+              />
+            )}
+            {tab === 'nilai' && (
+              <NilaiTpGrid
+                kelasId={kelasId}
+                kelas={kelas}
+                siswa={siswa}
+                lm={lm}
+                nilaiTp={nilaiTp}
+                readOnly={readOnly}
+                kelolaMurid={kelolaMurid || readOnly}
+                onTersimpan={muatUlang}
+                sorot={sorotTp}
+                onHapusSorot={() => setSorotTp(null)}
+              />
+            )}
+            {tab === 'proyek' && (
+              <ProyekPanel
+                kelasId={kelasId}
+                siswa={siswa}
+                proyek={proyek}
+                nilaiProyek={nilaiProyek}
+                readOnly={readOnly}
+                kelolaMurid={kelolaMurid || readOnly}
+                onBerubah={muatUlang}
+              />
+            )}
+            {tab === 'remedial' && (
+              <RemedialPanel kelas={kelas} siswa={siswa} lm={lm} remedial={remedial} readOnly={readOnly} onBuka={setRemedialAwal} />
+            )}
+            {tab === 'kehadiran' && bolehSegarkan(kelas, akses.kemampuan) && (
+              <SegarkanKehadiran penyegar={ambilPenyegar()} />
+            )}
+            {tab === 'kehadiran' && (
+              <KehadiranPanel
+                kelasId={kelasId}
+                siswa={siswa}
+                pertemuan={pertemuan}
+                lm={lm}
+                kehadiran={kehadiran}
+                waktuSekolah={waktuSekolah}
+                kelolaMurid={kelolaMurid || readOnly}
+                readOnly={readOnly}
+                terkunci={kelas.kunci?.kehadiran === true}
+                kehadiranTersedia={Boolean(akses.kemampuan?.includes('kehadiran'))}
+                onBerubah={muatUlang}
+              />
+            )}
+            {tab === 'perhatian' && (
+              <EvaluasiPanel
+                kelasId={kelasId}
+                kelas={kelas}
+                siswa={siswa}
+                lm={lm}
+                nilaiTp={nilaiTp}
+                proyek={proyek}
+                nilaiProyek={nilaiProyek}
+                remedial={remedial}
+                pertemuan={pertemuan}
+                kehadiran={kehadiran}
+              />
+            )}
+            {tab === 'struktur' && <StrukturPanel kelas={kelas} lm={lm} readOnly={readOnly} onBerubah={muatUlang} />}
+            {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} kelolaMurid={kelolaMurid} onBerubah={muatUlang} />}
+          </Fragment>
         </KartuHalaman>
 
         {!readOnly && (
           <RemedialDialog
+            key={kelasId}
             buka={remedialAwal !== null}
             awal={remedialAwal ?? undefined}
             kelasId={kelasId}

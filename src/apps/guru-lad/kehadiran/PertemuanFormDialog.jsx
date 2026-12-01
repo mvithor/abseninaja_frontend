@@ -13,7 +13,7 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
  * MENURUT SEKOLAH dari server, dipakai sebagai tanggal bawaan dan batas atas; jam peramban tidak dipakai.
  */
 export default function PertemuanFormDialog({
-  buka, judul, awal, hariIni, zona, pertemuan, kecualiId, lm, onSimpan, onTutup,
+  buka, judul, awal, hariIni, zona, pertemuan, kecualiId, lm, hanyaLm = false, onSimpan, onTutup,
 }) {
   const [tanggal, setTanggal] = useState('');
   const [lmId, setLmId] = useState('');
@@ -32,7 +32,8 @@ export default function PertemuanFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buka]);
 
-  const hasil = periksaTanggalPertemuan(tanggal, hariIni, pertemuan, kecualiId);
+  // `hanyaLm`: pertemuan kelas yang tersambung ke Abseninaja; tanggalnya tidak diperiksa dan tidak dikirim.
+  const hasil = hanyaLm ? {} : periksaTanggalPertemuan(tanggal, hariIni, pertemuan, kecualiId);
 
   const kirim = async () => {
     setSentuh(true);
@@ -40,7 +41,8 @@ export default function PertemuanFormDialog({
     setSibuk(true);
     setGalat('');
     try {
-      await onSimpan({ tanggal, lingkup_materi_id: lmId === '' ? null : lmId });
+      const lingkup = { lingkup_materi_id: lmId === '' ? null : lmId };
+      await onSimpan(hanyaLm ? lingkup : { tanggal, ...lingkup });
       onTutup();
     } catch (error) {
       setGalat(pesanGalat(error));
@@ -61,19 +63,21 @@ export default function PertemuanFormDialog({
       <DialogTitle>{judul}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
-          <KolomIsian
-            id="pertemuan-tanggal"
-            tipe="date"
-            label="Tanggal pertemuan"
-            value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
-            inputProps={{ max: hariIni || undefined }}
-            galat={tampilGalat ? hasil.galat : undefined}
-            bantuan={peringatanSaja
-              ? <Box component="span" sx={{ color: 'text.primary' }}>{bantuan}</Box>
-              : bantuan}
-            wajib
-          />
+          {!hanyaLm && (
+            <KolomIsian
+              id="pertemuan-tanggal"
+              tipe="date"
+              label="Tanggal pertemuan"
+              value={tanggal}
+              onChange={(e) => setTanggal(e.target.value)}
+              inputProps={{ max: hariIni || undefined }}
+              galat={tampilGalat ? hasil.galat : undefined}
+              bantuan={peringatanSaja
+                ? <Box component="span" sx={{ color: 'text.primary' }}>{bantuan}</Box>
+                : bantuan}
+              wajib
+            />
+          )}
           <KolomIsian
             id="pertemuan-lingkup-materi"
             pilih
@@ -107,6 +111,7 @@ PertemuanFormDialog.propTypes = {
   pertemuan: PropTypes.array.isRequired,
   kecualiId: PropTypes.number,
   lm: PropTypes.array.isRequired,
+  hanyaLm: PropTypes.bool,
   onSimpan: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };
