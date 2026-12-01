@@ -19,7 +19,7 @@ const galatMuat = (pesan, { tanpaUlang = false } = {}) => (
   Object.assign(new Error(pesan), { pesanPengguna: pesan, tanpaUlang })
 );
 
-/** 404 dan jawaban untuk sekolah lain tidak berubah bila dicoba lagi. */
+/** 403, 404, dan jawaban untuk sekolah lain tidak berubah bila dicoba lagi. */
 export const ulangiMuatPendaftaran = (jumlahGagal, galat) => !galat?.tanpaUlang && jumlahGagal < 2;
 
 /** Hanya mengembalikan baris sekolah dengan id yang diminta; selain itu melempar galat berpesan. */
@@ -29,6 +29,8 @@ export async function ambilPendaftaran(klien, id) {
     respons = await klien.get(`${JALUR_PENDAFTARAN}/${id}`);
   } catch (err) {
     if (err?.response?.status === 404) throw galatMuat(PESAN_TIDAK_DITEMUKAN, { tanpaUlang: true });
+    // Teks 403 dari server memuat sapaan; dipakai teks sendiri.
+    if (err?.response?.status === 403) throw galatMuat(PESAN_BUKAN_SUPER_ADMIN, { tanpaUlang: true });
     throw galatMuat(teksServerAman(err?.response?.data?.msg) ?? PESAN_MUAT_GAGAL);
   }
   const data = respons?.data;

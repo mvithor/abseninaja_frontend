@@ -436,6 +436,19 @@ describe('data server berganti selagi dialog terbuka', () => {
   });
 });
 
+describe('403, 404, dan 5xx', () => {
+  it('GET detail 403: teks sendiri tanpa sapaan, dan tidak diulang otomatis', async () => {
+    const h = pasangHalaman('12');
+    globalThis.__klien.get = async () => {
+      throw gagalHttp(403, { msg: 'Forbidden: Anda tidak memiliki akses yang diperlukan' });
+    };
+    const galat = await h.opsi().queryFn().catch((e) => e);
+    assert.equal(galat.pesanPengguna, 'Hanya akun super admin yang dapat mengubah pendaftaran sekolah.');
+    assert.equal(h.opsi().retry(0, galat), false);
+  });
+
+});
+
 describe('sesudah berhasil tidak ada daftar lama', () => {
   const isiCache = () => {
     qc.setQueryData(['fitur-tambahan-sekolah-list'], [{ id: 12, bentuk_pendidikan: null }]);
