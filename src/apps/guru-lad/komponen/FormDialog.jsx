@@ -20,7 +20,10 @@ export default function FormDialog({
 
   useEffect(() => {
     if (buka) { setNilai(awal ?? {}); setGalat(''); }
-  }, [buka, awal]);
+    // Isian diatur ulang hanya saat dialog dibuka. `awal` objek baru tiap render induk (mis. sesudah sinkron memuat
+    // ulang kelas) tidak boleh menghapus ketikan guru.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buka]);
 
   const kirim = async () => {
     setSibuk(true);

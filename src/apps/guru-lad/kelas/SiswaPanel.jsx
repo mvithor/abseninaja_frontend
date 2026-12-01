@@ -17,12 +17,18 @@ import HapusDialog from '../komponen/HapusDialog';
 import JudulTab from '../komponen/JudulTab';
 import KolomIsian from '../komponen/KolomIsian';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
+import useSegarkanIzin from '../useSegarkanIzin';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 
+/**
+ * `readOnly`: kelas contoh. `kelolaMurid` false: identitas murid dikelola Abseninaja (akun sekolah atau kelas terkunci),
+ * jadi tanpa tambah, ubah, dan hapus; daftar tetap dapat dibaca.
+ */
 export default function SiswaPanel({
-  kelasId, siswa, readOnly, onBerubah,
+  kelasId, siswa, readOnly, kelolaMurid = true, onBerubah,
 }) {
   const w = warnaRingkasan(useTheme());
+  const bisaTulis = !readOnly && kelolaMurid;
   const [teks, setTeks] = useState('');
   const [galat, setGalat] = useState('');
   const [ubah, setUbah] = useState(null);
@@ -32,13 +38,18 @@ export default function SiswaPanel({
   const pilah = useMemo(() => pisahDuplikat(hasil.rincian, siswa), [hasil, siswa]);
   const baru = useMemo(() => kePayloadSiswa(pilah.tambah), [pilah]);
 
+  const segarkanIzin = useSegarkanIzin();
+  // Galat dialog tetap diteruskan ke dialognya.
+  const tolak = (error) => { segarkanIzin(error); throw error; };
+
   const tambah = useMutation({
     mutationFn: () => tambahSiswa(kelasId, baru),
     onSuccess: () => { setTeks(''); setGalat(''); onBerubah(); },
-    onError: (error) => setGalat(pesanGalat(error)),
+    onError: (error) => { segarkanIzin(error); setGalat(pesanGalat(error)); },
   });
 
   const terlaluBanyak = siswa.length + baru.length > MAKS_SISWA_PER_PERMINTAAN;
+  const pesanTambah = galat && <AlertOtomatis severity="error" onTutup={() => setGalat('')}>{galat}</AlertOtomatis>;
 
   return (
     <Stack spacing={3}>
@@ -46,9 +57,11 @@ export default function SiswaPanel({
         judul="Daftar murid"
         keterangan={readOnly
           ? 'Murid di kelas ini. Kelas kasus hanya dapat dilihat.'
-          : 'Murid di kelas ini. Nomor urut menjadi nomor absen di semua tab.'}
+          : kelolaMurid
+            ? 'Murid di kelas ini. Nomor urut menjadi nomor absen di semua tab.'
+            : 'Murid di kelas ini. Daftar murid berasal dari Abseninaja dan diubah admin sekolah. Nomor urut menjadi nomor absen di semua tab.'}
       />
-      {!readOnly && (
+      {bisaTulis && (
         <Box sx={{ ...gayaKartu(w), p: { xs: 2, md: '20px 24px' }, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Box sx={{ borderRadius: 0 }}>
             <Typography component="h3" sx={{ fontSize: '1.125rem', fontWeight: 600, lineHeight: 1.5, color: w.ink }}>Tambah murid</Typography>
@@ -107,9 +120,12 @@ export default function SiswaPanel({
               )}
             </Alert>
           )}
-          {galat && <AlertOtomatis severity="error" onTutup={() => setGalat('')}>{galat}</AlertOtomatis>}
+          {pesanTambah}
         </Box>
       )}
+
+      {/* Izin yang baru dibaca ulang menyembunyikan formulirnya; pesan penolakannya tidak ikut hilang. */}
+      {!bisaTulis && pesanTambah}
 
       <Box>
         {siswa.length === 0 ? (
@@ -123,7 +139,7 @@ export default function SiswaPanel({
                     <TableCell sx={{ width: { xs: 48, sm: 72 } }}>No</TableCell>
                     <TableCell>Nama</TableCell>
                     <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>NIS</TableCell>
-                    {!readOnly && <TableCell align="center" sx={{ width: { xs: 96, sm: 112 }, whiteSpace: 'nowrap' }}>Aksi</TableCell>}
+                    {bisaTulis && <TableCell align="center" sx={{ width: { xs: 96, sm: 112 }, whiteSpace: 'nowrap' }}>Aksi</TableCell>}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -140,7 +156,7 @@ export default function SiswaPanel({
                         )}
                       </TableCell>
                       <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>{s.nis ?? ''}</TableCell>
-                      {!readOnly && (
+                      {bisaTulis && (
                         <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
                           <Tooltip title="Ubah">
                             <IconButton size="small" aria-label={`Ubah ${s.nama}`} onClick={() => setUbah(s)}>
@@ -163,6 +179,8 @@ export default function SiswaPanel({
         )}
       </Box>
 
+      {/* Dialog yang sedang terbuka tidak dilepas saat izin berubah, supaya pesan penolakannya terbaca. */}
+      {(bisaTulis || ubah) && (
       <FormDialog
         buka={Boolean(ubah)}
         judul="Ubah murid"
@@ -170,20 +188,23 @@ export default function SiswaPanel({
         awal={ubah ? { nama: ubah.nama, nis: ubah.nis ?? '' } : undefined}
         onTutup={() => setUbah(null)}
         onSimpan={async (n) => {
-          await ubahSiswa(kelasId, ubah.id, { nama: n.nama, nis: String(n.nis ?? '').trim() === '' ? null : n.nis });
+          await ubahSiswa(kelasId, ubah.id, { nama: n.nama, nis: String(n.nis ?? '').trim() === '' ? null : n.nis }).catch(tolak);
           onBerubah();
         }}
       />
+      )}
+      {(bisaTulis || hapus) && (
       <HapusDialog
         buka={Boolean(hapus)}
         judul="Hapus murid"
         uraian={hapus ? `Hapus ${hapus.nama} dari kelas ini?` : ''}
         onTutup={() => setHapus(null)}
         onHapus={async (konfirmasi) => {
-          await hapusSiswa(kelasId, hapus.id, konfirmasi);
+          await hapusSiswa(kelasId, hapus.id, konfirmasi).catch(tolak);
           onBerubah();
         }}
       />
+      )}
     </Stack>
   );
 }
@@ -192,5 +213,6 @@ SiswaPanel.propTypes = {
   kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   siswa: PropTypes.array.isRequired,
   readOnly: PropTypes.bool,
+  kelolaMurid: PropTypes.bool,
   onBerubah: PropTypes.func.isRequired,
 };

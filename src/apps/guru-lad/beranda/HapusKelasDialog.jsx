@@ -20,9 +20,10 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
  *  2. Tombol Hapus kelas baru aktif setelah nama kelas diketik, lalu DELETE diulang dengan konfirmasi.
  * `kelas` null = dialog tertutup. `onSelesai(kelas)` dipanggil setelah kelas terhapus; `onTidakAda(kelas)` bila server
  * tidak menemukan kelas itu (404), yang tidak boleh dibaca sebagai berhasil.
+ * `dariAbsenin`: akun sekolah atau kelas terputus; peringatan tambahan membedakan data LAD dari data Abseninaja.
  */
 export default function HapusKelasDialog({
-  kelas, onTutup, onSelesai, onTidakAda,
+  kelas, dariAbsenin = false, onTutup, onSelesai, onTidakAda,
 }) {
   const w = warnaRingkasan(useTheme());
   const [isian, setIsian] = useState(null);
@@ -111,6 +112,12 @@ export default function HapusKelasDialog({
           Menghapus kelas akan menghapus semua data yang sudah ada di dalamnya. Tindakan ini tidak bisa dibatalkan.
         </DialogContentText>
 
+        {dariAbsenin && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            Daftar murid dan nilai kelas ini di Analitik Pembelajaran terhapus permanen. Data murid di Abseninaja tidak berubah.
+          </Alert>
+        )}
+
         {memuat && (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, py: 2 }} role="status">
             <CircularProgress size={20} />
@@ -197,6 +204,7 @@ export default function HapusKelasDialog({
 
 HapusKelasDialog.propTypes = {
   kelas: PropTypes.shape({ id: PropTypes.number, nama_kelas: PropTypes.string, mapel: PropTypes.string }),
+  dariAbsenin: PropTypes.bool,
   onTutup: PropTypes.func.isRequired,
   onSelesai: PropTypes.func.isRequired,
   onTidakAda: PropTypes.func.isRequired,

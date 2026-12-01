@@ -33,6 +33,9 @@ export const cekAkses = () => ambil(axiosInstance.get(`${DASAR}/ping`));
 export const bacaProfil = () => ambil(axiosInstance.get(`${DASAR}/profil`));
 export const ubahProfil = (badan) => ambil(axiosInstance.put(`${DASAR}/profil`, badan));
 
+// Sinkron kelas dan murid dari Abseninaja (28.5). `paksa` hanya untuk tombol "Perbarui dari Abseninaja".
+export const sinkronAbsenin = (paksa) => ambil(axiosInstance.post(`${DASAR}/absenin/sinkron`, { paksa }));
+
 export const daftarKelas = () => ambil(axiosInstance.get(`${DASAR}/kelas`));
 export const buatKelas = (badan) => ambil(axiosInstance.post(`${DASAR}/kelas`, badan));
 export const ubahKelas = (kelasId, badan) => ambil(axiosInstance.patch(kelasUrl(kelasId), badan));

@@ -30,7 +30,7 @@ import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
 const kunci = (siswaId, proyekId) => `${siswaId}:${proyekId}`;
 
 export default function ProyekPanel({
-  kelasId, siswa, proyek, nilaiProyek, readOnly, onBerubah,
+  kelasId, siswa, proyek, nilaiProyek, readOnly, kelolaMurid = true, onBerubah,
 }) {
   const w = warnaRingkasan(useTheme());
   const server = useMemo(() => {
@@ -182,7 +182,7 @@ export default function ProyekPanel({
     return (
       <Stack spacing={2.5}>
         <Alert severity="info">
-          {siswa.length === 0 ? 'Isi daftar murid dulu di tab Murid. ' : ''}
+          {siswa.length === 0 ? (kelolaMurid ? 'Isi daftar murid dulu di tab Murid. ' : 'Daftar murid diisi admin sekolah di Abseninaja. ') : ''}
           {proyek.length === 0
             ? (readOnly ? 'Kelas ini belum memiliki proyek.' : 'Belum ada proyek. Tambahkan proyek (Latihan Materi) untuk mulai mengisi nilainya.')
             : ''}
@@ -336,5 +336,6 @@ ProyekPanel.propTypes = {
   proyek: PropTypes.array.isRequired,
   nilaiProyek: PropTypes.array.isRequired,
   readOnly: PropTypes.bool,
+  kelolaMurid: PropTypes.bool,
   onBerubah: PropTypes.func.isRequired,
 };

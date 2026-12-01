@@ -25,6 +25,9 @@ import {
   bacaMasukan, bacaRingkasan, kunciLad, pesanGalat,
 } from 'src/apps/guru-lad/api';
 import { ringkasAmbang } from 'src/apps/guru-lad/rentang';
+import { bolehKelolaMuridKelas } from 'src/apps/guru-lad/izin';
+import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
+import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -93,6 +96,9 @@ export default function LadKelas() {
     retry: false,
   });
 
+  // Dipanggil saat kelas dibuka (28.5); kelas contoh tidak punya sumber di Abseninaja.
+  const sinkron = useSinkronAbsenin(akses, { buka: data?.kelas?.jenis === 'NYATA' });
+
   const muatUlang = () => {
     qc.invalidateQueries({ queryKey: kunciLad.masukan(kelasId) });
     qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
@@ -126,11 +132,12 @@ export default function LadKelas() {
     pertemuan, kehadiran, waktu_sekolah: waktuSekolah,
   } = data;
   const readOnly = kelas.jenis !== 'NYATA';
+  const kelolaMurid = bolehKelolaMuridKelas(akses.izin, kelas);
   if (tabAwalRef.current === null) {
     // Kembali dari profil siswa membuka tab yang tadi dipakai.
     const dariProfil = typeof lokasi.state?.tab === 'string' ? lokasi.state.tab : null;
     if (dariProfil) tabAwalRef.current = dariProfil;
-    else if (siswa.length === 0 && !readOnly) tabAwalRef.current = 'siswa';
+    else if (siswa.length === 0 && kelolaMurid) tabAwalRef.current = 'siswa';
     else if (lm.length === 0 && !readOnly) tabAwalRef.current = 'struktur';
     else tabAwalRef.current = 'ringkasan';
   }
@@ -181,6 +188,12 @@ export default function LadKelas() {
           ) : undefined}
         >
           {readOnly && <Alert severity="info">Kelas kasus hanya dapat dilihat, tidak dapat diubah.</Alert>}
+          {sinkron.aktif && (
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <TombolSinkron sinkron={sinkron} sx={{ width: { xs: '100%', sm: 'auto' } }} />
+            </Box>
+          )}
+          <PanelSinkron sinkron={sinkron} />
           <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
             <Typography sx={{ fontSize: 14, color: w.sekunder }}>{meta}</Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', fontSize: 14, color: w.sekunder }}>
@@ -227,6 +240,7 @@ export default function LadKelas() {
             nilaiTp={nilaiTp}
             onPindah={pindah}
             onBukaProfil={bukaProfil}
+            kelolaMurid={kelolaMurid || readOnly}
           />
         )}
 
@@ -239,6 +253,7 @@ export default function LadKelas() {
             lm={lm}
             nilaiTp={nilaiTp}
             readOnly={readOnly}
+            kelolaMurid={kelolaMurid || readOnly}
             onTersimpan={muatUlang}
             sorot={sorotTp}
             onHapusSorot={() => setSorotTp(null)}
@@ -251,6 +266,7 @@ export default function LadKelas() {
             proyek={proyek}
             nilaiProyek={nilaiProyek}
             readOnly={readOnly}
+            kelolaMurid={kelolaMurid || readOnly}
             onBerubah={muatUlang}
           />
         )}
@@ -265,6 +281,7 @@ export default function LadKelas() {
             lm={lm}
             kehadiran={kehadiran}
             waktuSekolah={waktuSekolah}
+            kelolaMurid={kelolaMurid || readOnly}
             readOnly={readOnly}
             onBerubah={muatUlang}
           />
@@ -284,7 +301,7 @@ export default function LadKelas() {
           />
         )}
         {tab === 'struktur' && <StrukturPanel kelas={kelas} lm={lm} readOnly={readOnly} onBerubah={muatUlang} />}
-        {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} onBerubah={muatUlang} />}
+        {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} kelolaMurid={kelolaMurid} onBerubah={muatUlang} />}
         </KartuHalaman>
 
         {!readOnly && (

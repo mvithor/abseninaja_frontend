@@ -1,0 +1,145 @@
+// Sinkron kelas dan murid dari Abseninaja (operasional.MD 28.5). Tanpa React dan tanpa axios supaya aturannya teruji
+// dengan `node --test` memakai QueryClient sungguhan (lihat sinkron.test.js).
+//
+// Satu kueri TanStack per akun menjadi satu-satunya jalan memanggil sinkron: permintaan yang sedang berjalan dipakai
+// bersama (pasang ulang StrictMode, pindah halaman), hasilnya segar selama jeda server (5 menit), dan fokus jendela atau
+// jaringan kembali tidak memicunya. Muat ulang daftar dilakukan di `queryFn`, jadi tepat sekali per jawaban.
+
+/** Sama dengan pembatas server: pemanggilan biasa di bawah umur ini hanya dijawab `dilewati`. */
+const UMUR_SEGAR_MS = 5 * 60 * 1000;
+const TUNGGU_BAWAAN_DETIK = 5;
+const TUNGGU_MAKS_DETIK = 60;
+
+const KUNCI_DAFTAR = ['lad', 'kelas'];
+
+/** Sengaja di luar awalan daftar kelas: memuat ulang daftar tidak boleh mengulang sinkron. */
+export const kunciSinkron = (userId) => ['lad', 'sinkron', userId ?? null];
+
+/**
+ * Perlu memanggil sinkron? Server harus menyatakan `sinkron`, dan tidak menyatakan `izin.buat_kelas: true` (hanya guru
+ * mandiri yang mendapatnya, 28.7.1). Peran tidak dilihat: tanpa `izin`, jawaban sinkron yang menentukan.
+ */
+export const perluSinkron = ({ kemampuan, izin }) => (
+  Array.isArray(kemampuan)
+  && kemampuan.includes('sinkron')
+  && izin?.buat_kelas !== true
+);
+
+const bukanSekolahAbsenin = (hasil) => hasil?.terhubung === false && hasil.alasan === 'SEKOLAH_MANDIRI';
+
+/**
+ * Tombol dan keterangan sinkron boleh tampil? Selalu pada akun yang dinyatakan server tidak boleh membuat kelas. Tanpa
+ * pernyataan itu akunnya dapat saja guru mandiri, jadi menunggu jawaban yang bukan `SEKOLAH_MANDIRI`, atau kegagalan
+ * (supaya terbaca dan dapat dicoba lagi).
+ */
+export const tampilkanSinkron = ({ izin, hasil, pernahGagal }) => (
+  izin?.buat_kelas === false
+  || (!bukanSekolahAbsenin(hasil) && (Boolean(hasil) || pernahGagal))
+);
+
+/**
+ * Jawaban penuh selalu memuat ulang daftar: hitungannya tidak mencatat perubahan nama atau NIS murid maupun kelas yang
+ * tersambung lagi. Jawaban `dilewati` dan tidak terhubung tanpa rincian kelas tidak mengubah apa pun.
+ */
+export const perluMuatUlang = (hasil) => Boolean(
+  hasil && hasil.dilewati === false && (hasil.terhubung || hasil.kelas),
+);
+
+/** Lama menunggu menurut `Retry-After` (detik). */
+export function detikTunggu(error) {
+  const nilai = Number(error?.response?.headers?.['retry-after']);
+  if (!Number.isFinite(nilai) || nilai <= 0) return TUNGGU_BAWAAN_DETIK;
+  return Math.min(nilai, TUNGGU_MAKS_DETIK);
+}
+
+const sedangBerjalan = (error) => error?.response?.status === 409 && error.response.data?.kode === 'SINKRON_BERJALAN';
+
+const tungguDetik = (detik) => new Promise((selesai) => { setTimeout(selesai, detik * 1000); });
+
+/**
+ * Opsi kueri sinkron. `kirim(paksa)` memanggil rute; `sesi()` bernomor lain sesudah keluar atau masuk akun, sehingga
+ * jawaban yang terlambat tidak menyentuh daftar akun berikutnya.
+ *
+ * Hasil: badan jawaban server; `{ berjalan: true }` bila sinkron lain sedang berjalan; `null` bila rutenya tidak ada.
+ */
+export function opsiSinkron({
+  qc, userId, kirim, sesi, paksa = false, jeda = tungguDetik,
+}) {
+  return {
+    queryKey: kunciSinkron(userId),
+    queryFn: async () => {
+      const awal = sesi();
+      // Bacaan daftar yang masih berjalan dibatalkan dulu: tanpa itu muat pertama (belum berdata) dipakai lagi oleh
+      // invalidasi, padahal ia dapat dibaca sebelum sinkron menulis.
+      const muatUlang = async () => {
+        if (sesi() !== awal) return;
+        await qc.cancelQueries({ queryKey: KUNCI_DAFTAR });
+        qc.invalidateQueries({ queryKey: KUNCI_DAFTAR });
+      };
+      try {
+        const hasil = await kirim(paksa);
+        if (perluMuatUlang(hasil)) await muatUlang();
+        return hasil;
+      } catch (error) {
+        // Server yang tidak punya rutenya, atau sumbernya gagal dipasang: sama seperti tanpa kemampuan sinkron.
+        if (error?.response?.status === 404) return null;
+        if (!sedangBerjalan(error)) {
+          // Habis waktu di klien: server mungkin sudah menulis sebagian atau seluruhnya (28.5), jadi daftar dibaca lagi.
+          if (error?.code === 'ECONNABORTED') await muatUlang();
+          throw error;
+        }
+        // Bukan galat bagi guru: tunggu sinkron yang lain, lalu baca daftarnya. Rute sinkron tidak dikirim ulang.
+        await jeda(detikTunggu(error));
+        await muatUlang();
+        return { berjalan: true };
+      }
+    },
+    // Putaran yang belum selesai dilanjutkan pada pembukaan berikutnya (server juga tidak membatasinya). Sekolah
+    // mandiri tidak berubah selama sesi, jadi tidak ditanyakan lagi.
+    staleTime: paksa ? 0 : (query) => {
+      const data = query.state.data;
+      if (bukanSekolahAbsenin(data)) return Infinity;
+      return data?.berjalan || data?.selesai === false ? 0 : UMUR_SEGAR_MS;
+    },
+    gcTime: Infinity,
+    retry: false,
+    // Saat luring permintaan gagal dan diberitahukan, tidak dijeda lalu terkirim sendiri.
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  };
+}
+
+/** Isi jawaban yang perlu dibaca guru. */
+export function ringkasHasil(hasil) {
+  return {
+    belumSelesai: hasil?.selesai === false,
+    gagal: (hasil?.gagal ?? []).map((g) => [g.nama_kelas, g.mapel].filter(Boolean).join(' · ')),
+    menunggu: (hasil?.menunggu_konfirmasi ?? []).map((k) => ({ id: k.kelas_mapel_id, nama: k.nama_kelas })),
+    peringatan: (hasil?.peringatan ?? []).map((p) => (p.jumlah ? `${p.pesan} (${p.jumlah})` : p.pesan)),
+  };
+}
+
+export const PESAN_KOSONG_BAWAAN = 'Belum ada kelas. Pilih Tambah Kelas lalu isi daftar murid, struktur TP, dan nilainya, atau Impor dari Blanko bila nilai sudah ada di Excel.';
+
+const PESAN_ALASAN = {
+  SEKOLAH_MANDIRI: 'Belum ada kelas. Sekolah ini memakai layanan mandiri, jadi tidak ada kelas yang diambil dari Abseninaja.',
+  TANPA_SEMESTER_AKTIF: 'Belum ada kelas. Di Abseninaja belum ada semester aktif. Kelas muncul setelah admin sekolah mengaktifkan semester.',
+  TANPA_PENUGASAN_BERJADWAL: 'Belum ada kelas. Pada semester aktif belum ada jadwal mengajar untuk akun ini. Kelas muncul setelah admin sekolah mengisi jadwal di Abseninaja.',
+};
+
+/**
+ * Keterangan Beranda tanpa kelas. `bolehBuat`: tombol Tambah Kelas dan Impor tampil; `sinkron`: akun ini mengambil kelas
+ * dari Abseninaja. Tombol yang disembunyikan tidak pernah disebut.
+ */
+export function pesanKosongKelas({
+  bolehBuat, sinkron, alasan, memuat = false,
+}) {
+  if (sinkron && memuat) return 'Mengambil kelas dari Abseninaja.';
+  const khusus = sinkron ? PESAN_ALASAN[alasan] : undefined;
+  if (bolehBuat) return khusus ? `${khusus} Kelas juga dapat dibuat lewat Tambah Kelas.` : PESAN_KOSONG_BAWAAN;
+  if (khusus) return khusus;
+  return sinkron
+    ? 'Belum ada kelas. Kelas dibuat otomatis dari jadwal Abseninaja.'
+    : 'Belum ada kelas. Kelas dibuat otomatis dari jadwal Abseninaja, tetapi pengambilan jadwal belum tersedia di server ini.';
+}
