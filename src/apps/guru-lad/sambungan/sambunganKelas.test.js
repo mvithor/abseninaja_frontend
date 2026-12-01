@@ -583,6 +583,28 @@ describe('Isi layar persetujuan', () => {
     assert.doesNotMatch(lama, /dapat dihapus per sel/);
   });
 
+  it('backend lama (tanpa `jumlah`, daftar murid dipotong 100): layar tetap seperti sebelumnya', () => {
+    const daftar = Array.from({ length: 100 }, (_x, i) => ({ jenis: 'ditambah', siswa_id: null, nama: `Murid ${i + 1}`, nis: null }));
+    const pratinjau = {
+      ...BISA,
+      perbedaan: {
+        identitas: [], sumber_berubah: false, murid: { ditambah: 240, diubah: 0, keluar: 0, daftar }, kehadiran: { diubah: 0, diisi: 0 },
+      },
+    };
+    const l = layar({ setuju: true, pratinjau });
+    assert.match(l.teks, /Menampilkan 100 dari 240 perubahan; menyetujui berarti menerapkan semuanya\./);
+    assert.match(l.teks, /Tidak ada perbedaan kehadiran/);
+    assert.match(l.teks, /Pertemuan buatan guru: tetap ada.*tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui\.Urutan murid/);
+    assert.match(l.teks, /Ketiganya hanya dapat dilihat di sini; kaitan lingkup materi/);
+    assert.doesNotMatch(l.teks, /Isian guru\.|Dihapus|Bentrok tanggal|Libur|dapat dihapus per sel|Tidak ada perbedaan yang tercatat|Baris 1 sampai/);
+    assert.equal(l.centang.disabled, false);
+    assert.equal(l.kirim.disabled, false);
+    assert.equal(
+      cariNama(l.pohon, 'FormControlLabel').props.label,
+      'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja. Isian kehadiran guru yang diganti: 0.',
+    );
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);
