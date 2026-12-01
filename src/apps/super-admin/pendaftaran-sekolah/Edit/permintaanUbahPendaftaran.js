@@ -29,3 +29,13 @@ export async function ambilPendaftaran(klien, id) {
   if (String(data?.id) !== String(id)) throw galatMuat(PESAN_MUAT_GAGAL, { tanpaUlang: true });
   return data;
 }
+
+export const ambilStatusPendaftaran = async (klien) => (await klien.get(`${JALUR_PENDAFTARAN}/status`)).data;
+
+export const ambilBentukPendidikan = async (klien) => (
+  await klien.get(`${JALUR_PENDAFTARAN}/bentuk-pendidikan`)
+).data;
+
+export const kirimUbahPendaftaran = async (klien, { id, badan }) => (
+  await klien.put(`${JALUR_PENDAFTARAN}/${id}`, badan)
+).data;
