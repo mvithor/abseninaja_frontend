@@ -114,14 +114,20 @@ describe('kirimPerangkatAjar: dua langkah', () => {
     assert.deepEqual(hasil, { badan: { msg: 'ok' }, wordTertunda: true });
   });
 
-  it('sesi berganti sesudah PDF: Word tidak dikirim atas nama sesi baru', async () => {
-    const s = server({ data: DOKUMEN });
+  it('sesi berganti selagi PDF terkirim: tidak dilaporkan tersimpan dan Word tidak dikirim', async () => {
+    const s = server({ data: DOKUMEN }, { data: {} });
+    // Jawaban sukses tetap diteruskan `kirimUnggah` walau sesi sudah berganti.
+    const kirim = async (opsi) => {
+      const jawaban = await s.kirim(opsi);
+      penyimpanKunciHasilTidakPasti.bersihkan();
+      return jawaban;
+    };
+    const tersimpan = [];
     await assert.rejects(
-      kirimPerangkatAjar({
-        ...dasar, duaLangkah: true, kirim: s.kirim, onTersimpan: () => penyimpanKunciHasilTidakPasti.bersihkan(),
-      }),
+      kirimPerangkatAjar({ ...dasar, duaLangkah: true, onTersimpan: (t) => tersimpan.push(t), kirim }),
       { name: 'AbortError' },
     );
     assert.equal(s.kiriman.length, 1);
+    assert.deepEqual(tersimpan, []);
   });
 });

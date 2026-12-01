@@ -42,9 +42,9 @@ export async function kirimPerangkatAjar({
     const dokumen = res.data?.data;
     if (!dokumen?.id || !dokumen.versi_terakhir) return { badan: res.data, wordTertunda: true };
     sasaran = { dokumenId: dokumen.id, versi: dokumen.versi_terakhir };
-    onTersimpan?.(sasaran);
-    // Berkas milik sesi yang memilihnya: akun yang masuk sesudahnya tidak boleh mengirimkannya.
+    // Berkas milik sesi yang memilihnya: akun yang masuk sesudahnya tidak diberi tahu dan tidak mengirimkannya.
     if (penyimpanKunciHasilTidakPasti.sesi() !== sesi) throw galatSesiBerganti();
+    onTersimpan?.(sasaran);
     if (!wordMasihTersedia()) return { lampiranTidakTersedia: true };
   }
 
