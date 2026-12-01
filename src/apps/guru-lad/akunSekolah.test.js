@@ -201,6 +201,73 @@ describe('Beranda: server mampu sinkron tetapi tidak mengirim izin', () => {
   });
 });
 
+describe('Beranda: muat ulang daftar gagal', () => {
+  const galat = Object.assign(new Error('Network Error'), { isAxiosError: true });
+  const gagal = (akses, { ringkasan = {}, daftar = {}, role } = {}) => {
+    let diulang = 0;
+    const b = beranda(akses, {
+      role,
+      kueri: {
+        ringkasanSemua: {
+          data: { kelas: [kelas(1)] }, isError: true, error: galat, refetch: () => { diulang += 1; }, ...ringkasan,
+        },
+        daftar: { isError: true, error: galat, ...daftar },
+      },
+    });
+    const alert = cariSemua(b.pohon, (_e, n) => n === 'Alert');
+    return { ...b, alert, diulang: () => diulang };
+  };
+
+  it('akun yang disinkron: peringatan dengan Coba lagi di atas daftar lama', () => {
+    const b = gagal(SEKOLAH);
+    assert.equal(b.tabel.kelas.length, 1);
+    assert.equal(b.alert.length, 1);
+    assert.equal(b.alert[0].props.severity, 'warning');
+    assert.match(teksPohon(b.alert[0].props.children), /Daftar kelas belum dapat dimuat ulang/);
+    assert.equal(teksPohon(b.alert[0].props.action), 'Coba lagi');
+    b.alert[0].props.action.props.onClick();
+    assert.equal(b.diulang(), 1);
+    const urutan = cariSemua(b.pohon, (_e, n) => n === 'Alert' || n === 'KelasTable');
+    assert.equal(urutan[0], b.alert[0]);
+  });
+
+  it('akun yang disinkron: daftar tidak diganti pemintal selama cadangan masih dibaca', () => {
+    const b = gagal(SEKOLAH, { daftar: { isError: false, error: null, isLoading: true, isFetching: true } });
+    assert.equal(b.tabel.memuat, false);
+    assert.equal(b.tabel.kelas.length, 1);
+  });
+
+  it('akun yang disinkron: daftar tetap tampil saat Coba lagi sedang membaca ringkasan', () => {
+    const b = gagal(SEKOLAH, {
+      ringkasan: { data: undefined, isError: false, error: null, isLoading: true, isFetching: true },
+      daftar: { data: { kelas: [kelas(1)] }, isError: false, error: null },
+    });
+    assert.equal(b.tabel.memuat, false);
+    assert.equal(b.tabel.kelas.length, 1);
+  });
+
+  it('tombol Coba lagi nonaktif selama membaca', () => {
+    const b = gagal(SEKOLAH, { ringkasan: { isFetching: true } });
+    assert.equal(b.alert[0].props.action.props.disabled, true);
+  });
+
+  it('akun yang disinkron tanpa daftar lama: galat penuh seperti akun lain', () => {
+    const b = gagal(SEKOLAH, { ringkasan: { data: undefined } });
+    assert.equal(b.punya('KelasTable'), false);
+    assert.deepEqual(b.alert.map((a) => a.props.severity), ['error']);
+  });
+
+  it('akun tanpa sinkron tidak berubah: galat tampil dan tabel disembunyikan', () => {
+    for (const akses of [LAMA, MANDIRI]) {
+      const b = gagal(akses);
+      assert.equal(b.punya('KelasTable'), false);
+      assert.deepEqual(b.alert.map((a) => a.props.severity), ['error']);
+    }
+    const memuat = gagal(LAMA, { daftar: { isError: false, error: null, isLoading: true } });
+    assert.equal(memuat.tabel.memuat, true);
+  });
+});
+
 describe('Tabel kelas: ikon hapus', () => {
   const ikonHapus = (daftar) => {
     siapkan(SEKOLAH);

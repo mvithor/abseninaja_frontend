@@ -79,9 +79,12 @@ export default function LadBeranda() {
   });
 
   const kelas = useMemo(() => ringkasan.data?.kelas ?? cadangan.data?.kelas ?? [], [ringkasan.data, cadangan.data]);
-  const memuat = ringkasan.isLoading || (ringkasan.isError && cadangan.isLoading);
-  // Pada akun yang disinkron, daftar yang sudah tampil tidak dikosongkan oleh muat ulang yang gagal.
-  const galat = ringkasan.isError && cadangan.isError && !(sinkron.aktif && kelas.length > 0) ? cadangan.error : null;
+  // Pada akun yang disinkron, daftar yang sudah tampil tidak diganti pemintal atau galat oleh muat ulang: kegagalannya
+  // hanya diberi peringatan di atas daftar lama.
+  const pertahankan = sinkron.aktif && kelas.length > 0;
+  const memuat = !pertahankan && (ringkasan.isLoading || (ringkasan.isError && cadangan.isLoading));
+  const gagalDaftar = ringkasan.isError && cadangan.isError;
+  const galat = gagalDaftar && !pertahankan ? cadangan.error : null;
   const tanpaRingkasan = ringkasan.isError && !cadangan.isError;
 
   const kelasTampil = useMemo(() => {
@@ -164,6 +167,18 @@ export default function LadBeranda() {
           {info && <AlertOtomatis severity="success" tombolTutup onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
           {infoPeringatan && <Alert severity="warning" onClose={() => setInfoPeringatan('')}>{infoPeringatan}</Alert>}
           {galat && <Alert severity="error">{pesanGalat(galat)}</Alert>}
+          {gagalDaftar && pertahankan && (
+            <Alert
+              severity="warning"
+              action={(
+                <Button color="inherit" onClick={() => ringkasan.refetch()} disabled={ringkasan.isFetching || cadangan.isFetching}>
+                  Coba lagi
+                </Button>
+              )}
+            >
+              {`Daftar kelas belum dapat dimuat ulang (${pesanGalat(cadangan.error, 'terjadi kesalahan').replace(/\.$/, '')}). Yang tampil adalah daftar sebelumnya.`}
+            </Alert>
+          )}
           {tanpaRingkasan && (
             <Alert
               severity="warning"
