@@ -50,10 +50,13 @@ beforeEach(() => {
 function penyegarTiruan(keadaan = {}) {
   const p = {
     panggil: 0,
+    pemicu: [],
+    ditinggal: 0,
     nilai: {
       memuat: false, catatan: null, disegarkanPada: null, henti: false, ...keadaan,
     },
-    jalankan: async () => { p.panggil += 1; },
+    jalankan: async (opsi) => { p.panggil += 1; p.pemicu.push(opsi?.otomatis === true); },
+    tinggalkan: () => { p.ditinggal += 1; },
     keadaan: () => p.nilai,
     langgan: () => () => {},
     tutupCatatan: () => {},
@@ -72,10 +75,19 @@ describe('Tampilan penyegaran', () => {
     globalThis.document.visibilityState = 'hidden';
     pendengar.get('document:visibilitychange')();
     assert.equal(p.panggil, 3, 'tab peramban yang disembunyikan tidak memicu');
+    assert.equal(p.ditinggal, 1, 'jeda yang sedang ditunggu dibatalkan');
     const tombol = cariNama(pohon, 'Button');
     assert.match(teksPohon(tombol), /Perbarui kehadiran/);
     tombol.props.onClick();
     assert.equal(p.panggil, 4);
+  });
+
+  it('tab Kehadiran ditinggalkan: penyegar diberi tahu dan pendengarnya dilepas', () => {
+    const p = penyegarTiruan();
+    const baru = penyegarTiruan();
+    renderDangkal(m.tampil.default, { penyegar: p }).render({ penyegar: baru });
+    assert.equal(p.ditinggal, 1);
+    assert.equal(baru.ditinggal, 0);
   });
 
   it('tombol nonaktif selama berjalan; waktu penyegaran memakai jam sekolah', () => {

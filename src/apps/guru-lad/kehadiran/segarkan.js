@@ -2,9 +2,11 @@
 // aturannya teruji dengan `node --test` (lihat segarkan.test.js).
 //
 // Satu putaran paling banyak mengirim dua permintaan (yang kedua hanya sesudah `dilewati`), dan tidak ada galat yang
-// dikirim ulang sendiri. Putaran berikutnya hanya lahir dari tab dibuka, jendela kembali fokus, atau tombol.
+// dikirim ulang sendiri. Putaran berikutnya hanya lahir dari tab dibuka, jendela kembali fokus, atau tombol. Tab yang
+// ditinggalkan atau disembunyikan membatalkan jeda yang sedang ditunggu beserta kelanjutannya.
 
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+import { jedaBisaBatal } from '../sambungan/sambungan.js';
 import { detikTunggu } from '../sinkron/sinkron.js';
 
 /** Sama dengan jeda server per kelas; dipakai bila `coba_lagi_detik` tidak ada. */
@@ -21,8 +23,6 @@ const detikCoba = (nilai) => {
   if (!Number.isFinite(n)) return JEDA_BAWAAN_DETIK;
   return Math.min(Math.max(n, 1), JEDA_MAKS_DETIK);
 };
-
-const tungguDetik = (detik) => new Promise((selesai) => { setTimeout(selesai, detik * 1000); });
 
 const akhiriKalimat = (teks) => (/[.!?]$/.test(teks) ? teks : `${teks}.`);
 const pesanServer = (error, cadangan = 'Server belum dapat memprosesnya') => (
@@ -42,17 +42,38 @@ const SEDANG_BERJALAN = 'Pembaruan lain sedang berjalan. Data kelas dimuat ulang
  * - `muatUlang()` memuat ulang data kelas; `aksesBerubah()` membaca ulang ping sesudah 403.
  * - `sesi()` bernomor lain sesudah keluar atau masuk akun; `masihDibuka()` false bila halamannya sudah pindah kelas.
  *   Keduanya diperiksa sesudah setiap tunggu, sehingga jawaban yang terlambat tidak menyentuh apa pun.
+ * - `tinggalkan()` dipanggil saat tab Kehadiran ditinggalkan atau tab peramban disembunyikan; `jalankan()` berikutnya
+ *   membatalkan keadaan itu. Muat ulang yang batal karenanya dilakukan pada putaran sesudahnya.
  * - `keadaan()` dan `langgan()` untuk `useSyncExternalStore`: `{ memuat, catatan, disegarkanPada, henti }`. `henti`:
  *   jawaban server menyatakan kelas ini tidak dapat disegarkan, jadi tidak dipanggil lagi.
  */
 export function buatPenyegar({
-  kirim, sinkronPaksa, muatUlang, aksesBerubah = () => {}, sesi, masihDibuka = () => true, jeda = tungguDetik,
+  kirim, sinkronPaksa, muatUlang: muat, aksesBerubah = () => {}, sesi, masihDibuka = () => true, jeda = jedaBisaBatal,
 }) {
   let keadaan = {
     memuat: false, catatan: null, disegarkanPada: null, henti: false,
   };
   const pendengar = new Set();
   let sudahSinkron = false;
+  let ditinggalkan = false;
+  let pembatal = null;
+  /** Data mungkin sudah berubah di server, tetapi muat ulangnya batal bersama jedanya. */
+  let belumDimuat = false;
+
+  const muatUlang = () => { belumDimuat = false; muat(); };
+
+  /** Tunggu `detik`; false bila tabnya ditinggalkan atau disembunyikan, sebelum atau selagi menunggu. */
+  const tunggu = async (detik) => {
+    if (!ditinggalkan) {
+      pembatal = new AbortController();
+      const { signal } = pembatal;
+      await jeda(detik, signal);
+      pembatal = null;
+      if (!signal.aborted) return true;
+    }
+    belumDimuat = true;
+    return false;
+  };
 
   const ubah = (bagian) => {
     keadaan = { ...keadaan, ...bagian };
@@ -96,7 +117,10 @@ export function buatPenyegar({
     const kode = error?.response?.data?.kode;
     if (status === 409 && kode === 'SINKRON_BERJALAN') {
       ubah({ catatan: info(SEDANG_BERJALAN) });
-      await jeda(detikTunggu(error));
+      if (!await tunggu(detikTunggu(error))) {
+        ubah({ catatan: null });
+        return;
+      }
       if (masihSah()) muatUlang();
       return;
     }
@@ -124,7 +148,7 @@ export function buatPenyegar({
     if (!masihSah()) return;
     const pernahDilewati = jawaban?.dilewati === true;
     if (pernahDilewati) {
-      await jeda(detikCoba(jawaban.coba_lagi_detik));
+      if (!await tunggu(detikCoba(jawaban.coba_lagi_detik))) return;
       if (!masihSah()) return;
       jawaban = await kirim();
       if (!masihSah()) return;
@@ -144,7 +168,7 @@ export function buatPenyegar({
       disegarkanPada: jawaban.disegarkan_pada ?? null,
       catatan: daftar.length ? info(`Catatan dari Abseninaja: ${daftar.join('; ')}.`) : null,
     });
-    if (pernahDilewati || jawaban.pertemuan_dibuat || jawaban.disimpan || jawaban.dihapus) muatUlang();
+    if (belumDimuat || pernahDilewati || jawaban.pertemuan_dibuat || jawaban.disimpan || jawaban.dihapus) muatUlang();
     if (jawaban.murid_belum_tersalin > 0) {
       await sinkronSekali(`${jawaban.murid_belum_tersalin} murid punya isian di Abseninaja yang belum tersalin.`, 'info', masihSah);
     }
@@ -154,8 +178,13 @@ export function buatPenyegar({
     keadaan: () => keadaan,
     langgan: (fn) => { pendengar.add(fn); return () => { pendengar.delete(fn); }; },
     tutupCatatan: () => ubah({ catatan: null }),
+    tinggalkan: () => {
+      ditinggalkan = true;
+      pembatal?.abort();
+    },
     /** Satu putaran. Diabaikan selama putaran sebelumnya belum selesai. */
     jalankan: async () => {
+      ditinggalkan = false;
       if (keadaan.memuat || keadaan.henti) return;
       const awal = sesi();
       const masihSah = () => sesi() === awal && masihDibuka();

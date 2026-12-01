@@ -243,6 +243,70 @@ test('pendengar diberi tahu dan dapat berhenti berlangganan', async () => {
   assert.equal(kali, sebelum);
 });
 
+// ---------------------------------------------------------------- tab ditinggalkan dan pemicu otomatis
+
+/** Penyegar dengan jeda sungguhan (dapat dibatalkan) dan jam tiruan. */
+function pasangJam(jawaban) {
+  const c = { kirim: 0, muatUlang: 0, kini: 1_000_000 };
+  const p = buatPenyegar({
+    kirim: async () => {
+      c.kirim += 1;
+      const ini = jawaban[Math.min(c.kirim - 1, jawaban.length - 1)];
+      if (ini instanceof Error) throw ini;
+      return ini;
+    },
+    sinkronPaksa: async () => ({ terhubung: true }),
+    muatUlang: () => { c.muatUlang += 1; },
+    sesi: () => 1,
+    sekarang: () => c.kini,
+  });
+  return { p, c };
+}
+const sebentar = () => new Promise((s) => { setTimeout(s, 0); });
+/** Jeda yang tidak dibatalkan akan menunggu 15 detik; uji gagal jauh sebelum itu. */
+const harusSelesai = (janji) => Promise.race([
+  janji.then(() => 'selesai'),
+  new Promise((s) => { setTimeout(s, 500, 'masih menunggu').unref(); }),
+]);
+
+for (const [nama, jawab] of [['dilewati', lewati(15)], ['SINKRON_BERJALAN', galat(409, 'SINKRON_BERJALAN', { 'retry-after': '15' })]]) {
+  test(`${nama}: tab ditinggalkan selagi menunggu membatalkan jeda, panggilan kedua, dan muat ulang`, async () => {
+    const { p, c } = pasangJam([jawab, hasil()]);
+    const janji = p.jalankan();
+    await sebentar();
+    p.tinggalkan();
+    assert.equal(await harusSelesai(janji), 'selesai');
+    assert.deepEqual([c.kirim, c.muatUlang], [1, 0]);
+    assert.deepEqual([p.keadaan().memuat, p.keadaan().catatan], [false, null]);
+    // Kembali: pemicu otomatis tidak ditahan jeda minimal, dan data yang belum sempat dimuat ulang dimuat sekarang.
+    await p.jalankan({ otomatis: true });
+    assert.deepEqual([c.kirim, c.muatUlang], [2, 1]);
+  });
+}
+
+test('tab ditinggalkan selagi permintaan terkirim: jawaban dilewati tidak ditunggu dan tidak dikirim lagi', async () => {
+  let lepas;
+  const { p, c } = pasang([lewati(9), hasil()], { saatKirim: () => new Promise((s) => { lepas = s; }) });
+  const janji = p.jalankan();
+  p.tinggalkan();
+  lepas();
+  await janji;
+  assert.deepEqual([c.kirim, c.jeda, c.muatUlang], [1, [], 0]);
+});
+
+test('kembali sebelum jawaban tiba: putaran diteruskan seperti biasa', async () => {
+  const tunda = [];
+  const { p, c } = pasang([lewati(9), hasil()], { saatKirim: () => new Promise((s) => { tunda.push(s); }) });
+  const janji = p.jalankan();
+  p.tinggalkan();
+  p.jalankan({ otomatis: true });
+  tunda[0]();
+  await sebentar();
+  tunda[1]();
+  await janji;
+  assert.deepEqual([c.kirim, c.jeda, c.muatUlang], [2, [9], 1]);
+});
+
 // ---------------------------------------------------------------- sinkron paksa memakai kueri sinkron yang sama
 
 function alatSinkron(kirim) {
