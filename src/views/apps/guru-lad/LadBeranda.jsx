@@ -221,7 +221,8 @@ export default function LadBeranda() {
         )}
       </Box>
 
-      {bolehBuat && (
+      {/* Dialog yang sedang terbuka tidak dilepas saat izin berubah, supaya pesan penolakannya terbaca. */}
+      {(bolehBuat || dialog) && (
         <BuatKelasDialog
           buka={dialog}
           kelasAda={kelas}
@@ -242,7 +243,7 @@ export default function LadBeranda() {
         onTidakAda={kelasTidakAda}
       />
 
-      {bolehBuat && (
+      {(bolehBuat || dialogImpor) && (
         <ImporBlankoDialog
           buka={dialogImpor}
           onTutup={() => setDialogImpor(false)}

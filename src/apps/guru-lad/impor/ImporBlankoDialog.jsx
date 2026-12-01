@@ -9,6 +9,7 @@ import { IconFileSpreadsheet } from '@tabler/icons-react';
 import { pratinjauImpor, simpanImpor } from '../api';
 import KolomIsian from '../komponen/KolomIsian';
 import KartuBerkasImpor from './KartuBerkasImpor';
+import useSegarkanIzin from '../useSegarkanIzin';
 import {
   analisisGalatImporBlanko, butirBaru, isiDariLaporan, periksaPilihan, susunMeta,
   tahunAjaranSekarang, tandaPermintaan, validasiDaftarBlankoImpor,
@@ -26,6 +27,7 @@ const BERSAMA_AWAL = () => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(),
  */
 export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   const queryClient = useQueryClient();
+  const segarkanIzin = useSegarkanIzin();
   const layarKecil = useMediaQuery((tema) => tema.breakpoints.down('sm'));
   const [butir, setButir] = useState([]);
   const [bersama, setBersama] = useState(BERSAMA_AWAL);
@@ -85,6 +87,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
       setStatusUnggah(null);
     },
     onError: (error) => {
+      segarkanIzin(error);
       if (!terpasangRef.current) return;
       const info = analisisGalatImporBlanko(error, { adalahSimpan: false });
       if (info.dibatalkan) return;
@@ -107,6 +110,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
       onSukses(hasil);
     },
     onError: (error, { daftar }) => {
+      segarkanIzin(error);
       if (!terpasangRef.current) return;
       const info = analisisGalatImporBlanko(error, { adalahSimpan: true });
       if (info.dibatalkan) return;

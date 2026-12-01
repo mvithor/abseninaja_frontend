@@ -17,6 +17,7 @@ import HapusDialog from '../komponen/HapusDialog';
 import JudulTab from '../komponen/JudulTab';
 import KolomIsian from '../komponen/KolomIsian';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
+import useSegarkanIzin from '../useSegarkanIzin';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 
 /**
@@ -37,13 +38,18 @@ export default function SiswaPanel({
   const pilah = useMemo(() => pisahDuplikat(hasil.rincian, siswa), [hasil, siswa]);
   const baru = useMemo(() => kePayloadSiswa(pilah.tambah), [pilah]);
 
+  const segarkanIzin = useSegarkanIzin();
+  // Galat dialog tetap diteruskan ke dialognya.
+  const tolak = (error) => { segarkanIzin(error); throw error; };
+
   const tambah = useMutation({
     mutationFn: () => tambahSiswa(kelasId, baru),
     onSuccess: () => { setTeks(''); setGalat(''); onBerubah(); },
-    onError: (error) => setGalat(pesanGalat(error)),
+    onError: (error) => { segarkanIzin(error); setGalat(pesanGalat(error)); },
   });
 
   const terlaluBanyak = siswa.length + baru.length > MAKS_SISWA_PER_PERMINTAAN;
+  const pesanTambah = galat && <AlertOtomatis severity="error" onTutup={() => setGalat('')}>{galat}</AlertOtomatis>;
 
   return (
     <Stack spacing={3}>
@@ -114,9 +120,12 @@ export default function SiswaPanel({
               )}
             </Alert>
           )}
-          {galat && <AlertOtomatis severity="error" onTutup={() => setGalat('')}>{galat}</AlertOtomatis>}
+          {pesanTambah}
         </Box>
       )}
+
+      {/* Izin yang baru dibaca ulang menyembunyikan formulirnya; pesan penolakannya tidak ikut hilang. */}
+      {!bisaTulis && pesanTambah}
 
       <Box>
         {siswa.length === 0 ? (
@@ -170,8 +179,8 @@ export default function SiswaPanel({
         )}
       </Box>
 
-      {bisaTulis && (
-      <>
+      {/* Dialog yang sedang terbuka tidak dilepas saat izin berubah, supaya pesan penolakannya terbaca. */}
+      {(bisaTulis || ubah) && (
       <FormDialog
         buka={Boolean(ubah)}
         judul="Ubah murid"
@@ -179,21 +188,22 @@ export default function SiswaPanel({
         awal={ubah ? { nama: ubah.nama, nis: ubah.nis ?? '' } : undefined}
         onTutup={() => setUbah(null)}
         onSimpan={async (n) => {
-          await ubahSiswa(kelasId, ubah.id, { nama: n.nama, nis: String(n.nis ?? '').trim() === '' ? null : n.nis });
+          await ubahSiswa(kelasId, ubah.id, { nama: n.nama, nis: String(n.nis ?? '').trim() === '' ? null : n.nis }).catch(tolak);
           onBerubah();
         }}
       />
+      )}
+      {(bisaTulis || hapus) && (
       <HapusDialog
         buka={Boolean(hapus)}
         judul="Hapus murid"
         uraian={hapus ? `Hapus ${hapus.nama} dari kelas ini?` : ''}
         onTutup={() => setHapus(null)}
         onHapus={async (konfirmasi) => {
-          await hapusSiswa(kelasId, hapus.id, konfirmasi);
+          await hapusSiswa(kelasId, hapus.id, konfirmasi).catch(tolak);
           onBerubah();
         }}
       />
-      </>
       )}
     </Stack>
   );
