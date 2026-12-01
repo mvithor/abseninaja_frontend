@@ -149,6 +149,27 @@ test('habis waktu di klien memuat ulang daftar karena server mungkin sudah menul
   qc.clear();
 });
 
+test('muat pertama daftar yang masih berjalan dibuang: yang dibaca sebelum sinkron selesai tidak boleh tersisa', async () => {
+  const { qc, opsi } = pasang(() => PENUH);
+  let bacaan = 0;
+  let lepasPertama;
+  const lepas = new QueryObserver(qc, {
+    queryKey: ['lad', 'kelas', 'ringkasan'],
+    queryFn: () => {
+      bacaan += 1;
+      if (bacaan === 1) return new Promise((selesai) => { lepasPertama = () => selesai('sebelum sinkron'); });
+      return 'sesudah sinkron';
+    },
+  }).subscribe(() => {});
+  await qc.fetchQuery(opsi());
+  lepasPertama();
+  await selesaiSemua();
+  assert.equal(bacaan, 2);
+  assert.equal(qc.getQueryData(['lad', 'kelas', 'ringkasan']), 'sesudah sinkron');
+  lepas();
+  qc.clear();
+});
+
 test('jawaban yang tiba sesudah ganti akun tidak memuat ulang daftar akun berikutnya', async () => {
   for (const akhir of [() => PENUH, () => { throw galatServer(409, { kode: 'SINKRON_BERJALAN' }); }]) {
     let nomor = 1;

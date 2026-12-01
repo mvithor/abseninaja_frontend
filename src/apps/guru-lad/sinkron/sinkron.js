@@ -58,22 +58,28 @@ export function opsiSinkron({
     queryKey: kunciSinkron(userId),
     queryFn: async () => {
       const awal = sesi();
-      const muatUlang = () => { if (sesi() === awal) qc.invalidateQueries({ queryKey: KUNCI_DAFTAR }); };
+      // Bacaan daftar yang masih berjalan dibatalkan dulu: tanpa itu muat pertama (belum berdata) dipakai lagi oleh
+      // invalidasi, padahal ia dapat dibaca sebelum sinkron menulis.
+      const muatUlang = async () => {
+        if (sesi() !== awal) return;
+        await qc.cancelQueries({ queryKey: KUNCI_DAFTAR });
+        qc.invalidateQueries({ queryKey: KUNCI_DAFTAR });
+      };
       try {
         const hasil = await kirim(paksa);
-        if (perluMuatUlang(hasil)) muatUlang();
+        if (perluMuatUlang(hasil)) await muatUlang();
         return hasil;
       } catch (error) {
         // Server yang tidak punya rutenya, atau sumbernya gagal dipasang: sama seperti tanpa kemampuan sinkron.
         if (error?.response?.status === 404) return null;
         if (!sedangBerjalan(error)) {
           // Habis waktu di klien: server mungkin sudah menulis sebagian atau seluruhnya (28.5), jadi daftar dibaca lagi.
-          if (error?.code === 'ECONNABORTED') muatUlang();
+          if (error?.code === 'ECONNABORTED') await muatUlang();
           throw error;
         }
         // Bukan galat bagi guru: tunggu sinkron yang lain, lalu baca daftarnya. Rute sinkron tidak dikirim ulang.
         await jeda(detikTunggu(error));
-        muatUlang();
+        await muatUlang();
         return { berjalan: true };
       }
     },
