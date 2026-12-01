@@ -74,8 +74,7 @@ const BagianPerbedaan = memo(function BagianPerbedaan({ r }) {
         <Daftar butir={tidakBerubah(Boolean(r.kehadiran.jumlah))} />
       </Box>
       <Alert severity="info">
-        Sesudah tersambung, nama kelas, daftar murid, dan kehadiran mengikuti Abseninaja. Ketiganya hanya dapat dilihat di sini;
-        kaitan lingkup materi pada pertemuan tetap dapat diubah. Isian kehadiran yang belum disimpan dibuang.
+        {r.kehadiran.jumlah ? KALIMAT_KEPUTUSAN.sesudahTersambungRinci : KALIMAT_KEPUTUSAN.sesudahTersambung}
       </Alert>
     </Stack>
   );

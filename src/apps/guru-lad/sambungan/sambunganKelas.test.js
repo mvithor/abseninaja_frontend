@@ -576,6 +576,13 @@ describe('Isi layar persetujuan', () => {
     assert.doesNotMatch(layar({ pratinjau: CONTOH_SAMBUNGAN }).teks, /perubahan; menyetujui/);
   });
 
+  it('sesudah tersambung: penghapusan isian tersimpan disebut hanya bila server berincian', () => {
+    assert.match(layar({ pratinjau: CONTOH_SAMBUNGAN }).teks, /Sesudah tersambung.*isian kehadiran manual atau impor yang disimpan dapat dihapus per sel/);
+    const lama = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } }).teks;
+    assert.match(lama, /Ketiganya hanya dapat dilihat di sini; kaitan lingkup materi/);
+    assert.doesNotMatch(lama, /dapat dihapus per sel/);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);

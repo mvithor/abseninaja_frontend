@@ -59,7 +59,7 @@ test('isian guru dipisah: diganti, mulai mengikuti, disimpan sementara, dan disi
   assert.match(k.disamakan.keterangan, /ikut terhapus kelak bila absensinya dihapus atau diliburkan/);
   assert.equal(k.tertunda.severity, 'warning');
   assert.match(k.tertunda.keterangan, /diganti tanpa persetujuan lagi/);
-  assert.match(k.tertunda.keterangan, /tidak dapat diubah atau dihapus/);
+  assert.match(k.tertunda.keterangan, /tidak dapat diubah, tetapi dapat dihapus per sel/);
   assert.equal(r.tertahan, null);
   assert.equal(r.kosong, false);
 });
@@ -242,6 +242,15 @@ test('bentrok dihitung dari pertemuan buatan guru, dan daftar pertemuan yang tid
   const tanpaBuatanGuru = KONTRAK.pertemuan.map((p) => (p.buatan_guru ? { ...p, bentrok_tanggal: false } : p));
   assert.match(ringkasKehadiran({ ...KONTRAK, pertemuan: tanpaBuatanGuru }).tertahan, /tidak lengkap/);
   assert.match(ringkasKehadiran({ ...NOL, jumlah: { ...NOL.jumlah, pertemuan_dibuat: 1 }, pertemuan: undefined }).tertahan, /tidak lengkap/);
+});
+
+test('isian yang disimpan: dapat dihapus sesudah tersambung, tidak dapat diubah, tanpa janji hapus otomatis', () => {
+  const { tetap, tertunda } = kelompok(ringkasKehadiran(KONTRAK));
+  for (const k of [tetap, tertunda]) {
+    assert.match(k.keterangan, /tidak dapat diubah, tetapi dapat dihapus per sel di tab Kehadiran/);
+    assert.doesNotMatch(k.keterangan, /tidak dapat diubah atau dihapus|otomatis/);
+  }
+  assert.match(tetap.keterangan, /pertemuan buatan guru.*ikut terhapus bila pertemuannya dihapus/);
 });
 
 test('server tanpa `jumlah` tidak punya daftar hitungan', () => {

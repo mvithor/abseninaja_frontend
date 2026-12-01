@@ -19,10 +19,10 @@ const MAKS_PERUBAHAN = 200;
 export const KALIMAT_KEPUTUSAN = {
   // K3-1, K3-2, dan K3-6: isian yang disimpan pada pertemuan Abseninaja, termasuk saat belum ada padanan atau Libur.
   tertunda: 'Isian ini disimpan sekarang, tetapi akan diganti tanpa persetujuan lagi begitu Abseninaja punya absensinya. '
-    + 'Selama tersambung isian ini tidak dapat diubah atau dihapus di sini.',
+    + 'Selama tersambung isian ini tidak dapat diubah, tetapi dapat dihapus per sel di tab Kehadiran.',
   // K3-4 dan K3-6.
-  tetap: 'Isian ini tidak diganti. Pada pertemuan buatan guru isinya ikut terhapus bila pertemuannya dihapus; pada pertemuan '
-    + 'dari Abseninaja isinya tidak dapat diubah atau dihapus di sini.',
+  tetap: 'Isian ini tidak diganti. Selama tersambung isian ini tidak dapat diubah, tetapi dapat dihapus per sel di tab '
+    + 'Kehadiran; pada pertemuan buatan guru isinya juga ikut terhapus bila pertemuannya dihapus.',
   // K3-3.
   pertemuanBuatanGuru: 'Pertemuan buatan guru: tetap ada dan tidak digabung dengan absensi Abseninaja, juga bila tanggalnya '
     + 'sama. Rekap kehadiran menghitung keduanya sampai pertemuan buatan guru dihapus, yang dapat dilakukan sesudah tersambung.',
@@ -47,8 +47,17 @@ export const KALIMAT_KEPUTUSAN = {
     + 'disetujui, kecuali pada hari yang di Abseninaja Libur.',
   // K3-2: isian pada sel yang di Abseninaja Libur, saat sambung kembali disetujui.
   dihapus: 'Isian guru berikut hilang saat disetujui karena hari itu Libur di Abseninaja, dan tidak dapat dikembalikan dari sini.',
-  // K3-5: mengapa sebuah kelas menunggu persetujuan (keterangan sinkron).
+  // K3-2, K3-3, dan K3-5: mengapa sebuah kelas menunggu persetujuan (keterangan sinkron). `Rinci` untuk server yang
+  // menyalin kehadiran.
   alasanMenunggu: 'berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti',
+  alasanMenungguRinci: 'berbeda dengan Abseninaja, punya isian kehadiran manual yang akan dihapus atau dapat diganti, atau '
+    + 'punya pertemuan yang bentrok tanggal',
+  // K3-6: penutup layar persetujuan. `Rinci` untuk server berincian, yang menerima penghapusan isian guru.
+  sesudahTersambung: 'Sesudah tersambung, nama kelas, daftar murid, dan kehadiran mengikuti Abseninaja. Ketiganya hanya dapat '
+    + 'dilihat di sini; kaitan lingkup materi pada pertemuan tetap dapat diubah. Isian kehadiran yang belum disimpan dibuang.',
+  sesudahTersambungRinci: 'Sesudah tersambung, nama kelas, daftar murid, dan kehadiran mengikuti Abseninaja. Ketiganya hanya '
+    + 'dapat dilihat di sini, kecuali isian kehadiran manual atau impor yang disimpan dapat dihapus per sel; kaitan lingkup '
+    + 'materi pada pertemuan tetap dapat diubah. Isian kehadiran yang belum disimpan dibuang.',
   // K3-1 dan K3-2: petunjuk tab Kehadiran kelas yang tersambung.
   isianManualTersambung: 'Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya, kecuali pada pertemuan buatan guru.',
   // K3-6 dan lanjutan K3-2 (masih ditanyakan): petunjuk yang sama bila isian guru dapat dihapus.

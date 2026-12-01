@@ -505,6 +505,19 @@ describe('Kelas yang menunggu persetujuan sambung kembali', () => {
     assert.deepEqual(t.dibuka, [32]);
   });
 
+  it('alasan menunggu menyebut isian yang akan dihapus dan bentrok hanya bila server menyalin kehadiran', () => {
+    assert.match(tombol({}).teks, /karena berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti: /);
+    siapkan(SEKOLAH);
+    const pohon = renderDangkal(m.panel.default, {
+      sinkron: { aktif: true, hasil: { ...hasil, kehadiran: { disimpan: 0 } }, galat: null, memuat: false, perbarui: () => {} },
+      onBukaKelas: () => {},
+    }).render();
+    assert.match(
+      teksPohon(cariNama(pohon, 'AlertOtomatis').props.children),
+      /karena berbeda dengan Abseninaja, punya isian kehadiran manual yang akan dihapus atau dapat diganti, atau punya pertemuan yang bentrok tanggal: /,
+    );
+  });
+
   it('kelas yang sedang dibuka tidak menaut ke dirinya sendiri', () => {
     const t = tombol({ kelasKini: 31 });
     assert.deepEqual(t.tautan.map((x) => teksPohon(x)), ['VII B']);
