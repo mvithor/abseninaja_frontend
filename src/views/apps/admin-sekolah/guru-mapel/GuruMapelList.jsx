@@ -21,6 +21,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import GuruMapelTable from "src/apps/admin-sekolah/guru-mapel/List/GuruMapelTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
@@ -171,7 +172,13 @@ const GuruMapelList = () => {
       setSuccess(resp?.msg || "Guru mata pelajaran berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
     },
+    // Dikosongkan dulu supaya pesan yang sama muncul lagi pada percobaan berikutnya.
+    onMutate: () => setError(""),
     onError: (error) => {
+      if (sedangDiproses(error)) {
+        setError(PESAN_HAPUS_SEDANG_DIPROSES);
+        return;
+      }
       const details = error.response?.data?.errors || [];
       const msg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus data pegawai';
       setError(details.length ? details.join(', ') : msg);

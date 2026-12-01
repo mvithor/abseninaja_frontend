@@ -19,6 +19,7 @@ import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import MataPelajaranTableDetail from "src/apps/admin-sekolah/mata-pelajaran/Detail/MataPelajaranTableDetail";
+import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
 
 const fetchMataPelajaranDetailById = async (mapelId) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/detail`);
@@ -67,7 +68,13 @@ const MataPelajaranDetail = () => {
       setSuccess(res?.msg || "Offering berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
     },
+    // Dikosongkan dulu supaya pesan yang sama muncul lagi pada percobaan berikutnya.
+    onMutate: () => setError(""),
     onError: (err) => {
+      if (sedangDiproses(err)) {
+        setError(PESAN_HAPUS_SEDANG_DIPROSES);
+        return;
+      }
       const details = err.response?.data?.errors || [];
       const msg = err.response?.data?.msg || "Gagal menghapus offering";
       setError(details.length ? details.join(", ") : msg);
