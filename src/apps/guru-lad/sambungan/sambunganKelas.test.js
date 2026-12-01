@@ -3,7 +3,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { CONTOH_SAMBUNGAN } from './contohKontrak.js';
+import { CONTOH_SAMBUNGAN, CONTOH_TANPA_BEDA } from './contohKontrak.js';
 
 let m;
 before(async () => {
@@ -160,6 +160,14 @@ describe('Persetujuan', () => {
     assert.equal(p.dialog().buka, true);
     assert.equal(p.dialog().setuju, false);
     assert.equal(p.catatan.ulang, 1);
+  });
+
+  it('tanpa beda apa pun: tombol tetap ditawarkan dan persetujuan mengirim penandanya', async () => {
+    const p = pasang({ pratinjau: { data: CONTOH_TANPA_BEDA }, jawaban: [{ tersambung: true }] });
+    p.buka();
+    assert.equal(p.dialog().buka, true);
+    await p.setujui();
+    assert.deepEqual(globalThis.__kiriman, [['/api/v1/lad/kelas/31/sambungan', { penanda: CONTOH_TANPA_BEDA.penanda, setuju: true }]]);
   });
 
   it('tanpa centang, persetujuan tidak dikirim', async () => {
@@ -402,6 +410,21 @@ describe('Isi layar persetujuan', () => {
       'Diganti: 1', 'Mulai mengikuti Abseninaja: 1', 'Dihapus: 1', 'Disimpan: 4', 'Ditambahkan: 3', 'Salinan diperbarui: 1',
       'Salinan dihapus: 1', 'Tanggal dipulihkan: 1', 'Dibuat: 1', 'Bentrok tanggal: 1',
     ]) assert.ok(teks.includes(butir), butir);
+  });
+
+  it('bisa_disambung tanpa beda apa pun: layar persetujuan tetap tampil lengkap dan dapat disetujui', () => {
+    const l = layar({ pratinjau: CONTOH_TANPA_BEDA });
+    assert.match(l.teks, /Tidak ada perbedaan yang tercatat\. Kelas tetap terputus sampai disambungkan\./);
+    assert.match(l.teks, /Tidak ada perbedaan identitas/);
+    assert.match(l.teks, /0 ditambah, 0 diubah, 0 keluar/);
+    assert.match(l.teks, /Diganti: 0.*Bentrok tanggal: 0/);
+    assert.match(l.teks, /Tidak ada perbedaan kehadiran/);
+    assert.equal(l.centang.disabled, false);
+    assert.equal(layar({ pratinjau: CONTOH_TANPA_BEDA, setuju: true }).kirim.disabled, false);
+    assert.doesNotMatch(layar().teks, /Tidak ada perbedaan yang tercatat/);
+    // Sumber yang berubah adalah perbedaan, walau daftar lainnya kosong.
+    const sumber = layar({ pratinjau: { ...CONTOH_TANPA_BEDA, perbedaan: { ...CONTOH_TANPA_BEDA.perbedaan, sumber_berubah: true } } });
+    assert.doesNotMatch(sumber.teks, /Tidak ada perbedaan yang tercatat/);
   });
 
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {

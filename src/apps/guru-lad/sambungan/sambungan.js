@@ -68,10 +68,13 @@ export function ringkasSambungan(perbedaan, siswa) {
   const jumlah = { ditambah: murid.ditambah ?? 0, diubah: murid.diubah ?? 0, keluar: murid.keluar ?? 0 };
   const total = jumlah.ditambah + jumlah.diubah + jumlah.keluar;
   const baris = (murid.daftar ?? []).slice(0, MAKS_BARIS_MURID).map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
+  const identitas = (perbedaan?.identitas ?? []).map((b) => ({
+    kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,
+  }));
+  const kehadiran = ringkasKehadiran(perbedaan?.kehadiran);
+  const sumberBerubah = perbedaan?.sumber_berubah === true;
   return {
-    identitas: (perbedaan?.identitas ?? []).map((b) => ({
-      kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,
-    })),
+    identitas,
     murid: {
       jumlah,
       baris,
@@ -79,8 +82,10 @@ export function ringkasSambungan(perbedaan, siswa) {
         ? `Menampilkan ${baris.length} dari ${total} perubahan; menyetujui berarti menerapkan semuanya.`
         : null,
     },
-    kehadiran: ringkasKehadiran(perbedaan?.kehadiran),
-    sumberBerubah: perbedaan?.sumber_berubah === true,
+    kehadiran,
+    sumberBerubah,
+    // Hanya dapat dikatakan bila server mengirim rincian; persetujuan tetap ditawarkan (28.5.1).
+    tanpaPerbedaan: Boolean(kehadiran.jumlah) && kehadiran.kosong && !sumberBerubah && identitas.length === 0 && total === 0,
   };
 }
 

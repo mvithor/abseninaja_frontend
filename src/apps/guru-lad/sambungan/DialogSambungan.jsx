@@ -45,6 +45,7 @@ const BagianPerbedaan = memo(function BagianPerbedaan({ r }) {
   return (
     <Stack spacing={2.5}>
       {r.sumberBerubah && <Alert severity="warning">{TEKS_SUMBER_BERUBAH}</Alert>}
+      {r.tanpaPerbedaan && <Alert severity="info">Tidak ada perbedaan yang tercatat. Kelas tetap terputus sampai disambungkan.</Alert>}
       <Box>
         <Judul>Identitas kelas</Judul>
         {r.identitas.length === 0
