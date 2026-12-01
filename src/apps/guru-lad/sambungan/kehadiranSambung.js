@@ -29,6 +29,11 @@ export const KALIMAT_KEPUTUSAN = {
   // K3-2 dan K3-5: isian yang nilainya sama, sesudah menjadi salinan.
   disamakan: 'Nilainya sama dengan Abseninaja. Sesudah disetujui isian ini mengikuti Abseninaja, dan ikut terhapus kelak bila '
     + 'absensinya dihapus atau diliburkan di sana.',
+  // Alasan yang belum dikenal web (28.5.1), menurut `dapat_diganti_kelak`.
+  alasanLainKelak: 'sekarang disimpan, dapat diganti kelak',
+  alasanLainTetap: 'tidak diganti',
+  // Jenis yang belum dikenal web, pada isian guru maupun perubahan lain.
+  jenisLain: 'akan berubah saat disetujui',
   // K3-4: isian tersimpan milik murid yang diberi `keluar_pada`.
   muridKeluar: 'isian milik murid yang keluar tetap disimpan, tetapi murid itu tidak ikut rekap dan evaluasi. Barisnya '
     + 'bertanda "murid keluar".',
@@ -85,9 +90,9 @@ const KELOMPOK = [
   },
   {
     kunci: 'lainnya',
-    judul: 'Isian guru lainnya',
+    judul: 'Akan berubah saat disetujui',
     severity: 'warning',
-    keterangan: 'Aplikasi web ini belum mengenal perlakuan untuk isian berikut. Periksa nilainya sebelum menyetujui.',
+    keterangan: 'Aplikasi web ini belum mengenal rincian perlakuan isian berikut. Periksa nilainya sebelum menyetujui.',
   },
 ];
 
@@ -159,16 +164,18 @@ function nasibIsian(b) {
   if (b.jenis === 'disamakan') return `tetap ${namaKode(b.lad)}`;
   if (b.jenis === 'dihapus') return `${namaKode(b.lad)} dihapus`;
   if (b.jenis === 'dipertahankan') {
-    const alasan = ALASAN[b.alasan];
-    return `${namaKode(b.lad)} disimpan${alasan ? ` (${alasan})` : ''}`;
+    const umum = b.dapat_diganti_kelak ? KALIMAT_KEPUTUSAN.alasanLainKelak : KALIMAT_KEPUTUSAN.alasanLainTetap;
+    return `${namaKode(b.lad)} disimpan (${Object.hasOwn(ALASAN, b.alasan) ? ALASAN[b.alasan] : umum})`;
   }
-  return `isian guru ${namaKode(b.lad)}, menurut Abseninaja ${b.absenin ? namaKode(b.absenin) : 'tidak ada'}`;
+  const absenin = b.absenin ? ` (menurut Abseninaja ${namaKode(b.absenin)})` : '';
+  return `${namaKode(b.lad)} ${KALIMAT_KEPUTUSAN.jenisLain}${absenin}`;
 }
 
 function nasibPerubahan(b) {
   if (b.jenis === 'ditambah') return `${namaKode(b.absenin)} ditambahkan`;
   if (b.jenis === 'salinan_dihapus') return `${namaKode(b.lad)} dihapus`;
-  return `${namaKode(b.lad)} menjadi ${namaKode(b.absenin)}`;
+  if (b.jenis === 'salinan_diubah') return `${namaKode(b.lad)} menjadi ${namaKode(b.absenin)}`;
+  return KALIMAT_KEPUTUSAN.jenisLain;
 }
 
 const JUMLAH_PERUBAHAN = [
@@ -229,6 +236,7 @@ export function ringkasKehadiran(kehadiran, { keluar = new Set() } = {}) {
   const labelMurid = sekaliPerIndeks(murid, teksMurid);
   const labelPertemuan = sekaliPerIndeks(pertemuan, teksPertemuan);
   const baris = (b, i, nasib) => {
+    if (!b) return null;
     const m = labelMurid(b.murid);
     const p = labelPertemuan(b.pertemuan);
     return m && p ? { kunci: i, teks: `${m} · ${p}: ${nasib(b)}` } : null;
@@ -295,7 +303,7 @@ export function labelPersetujuan(ringkas) {
     `Isian kehadiran guru yang diganti: ${diganti}${diganti > 0 ? ', tidak dapat dikembalikan' : ''}.`,
     dihapus > 0 ? `Isian kehadiran guru yang dihapus karena hari itu Libur di Abseninaja: ${dihapus}, tidak dapat dikembalikan.` : null,
     tertunda > 0 ? `Disimpan tetapi dapat diganti kelak tanpa persetujuan lagi: ${tertunda}.` : null,
-    lainnya > 0 ? `Isian lain yang perlakuannya belum dikenal aplikasi ini: ${lainnya}.` : null,
+    lainnya > 0 ? `Isian guru lain yang ${KALIMAT_KEPUTUSAN.jenisLain}: ${lainnya}.` : null,
   ].filter(Boolean).join(' ');
 }
 

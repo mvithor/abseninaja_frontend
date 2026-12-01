@@ -56,6 +56,7 @@ function barisMurid(b, perId) {
   const sekarang = namaNis(nama, b.nama === undefined ? lokal?.nis : b.nis);
   if (b.jenis === 'ditambah') return { jenis: 'Ditambah', teks: sekarang };
   if (b.jenis === 'keluar') return { jenis: 'Keluar', teks: sekarang };
+  if (b.jenis !== 'diubah') return { jenis: 'Akan berubah saat disetujui', teks: sekarang };
   if (b.kembali) return { jenis: 'Kembali', teks: sekarang };
   if (b.nama_lama === undefined) return { jenis: 'Diubah', teks: sekarang };
   return { jenis: 'Diubah', teks: `${namaNis(b.nama_lama, b.nis_lama)} menjadi ${sekarang}` };
@@ -67,13 +68,14 @@ export function ringkasSambungan(perbedaan, siswa) {
   const murid = perbedaan?.murid ?? {};
   const jumlah = { ditambah: murid.ditambah ?? 0, diubah: murid.diubah ?? 0, keluar: murid.keluar ?? 0 };
   const total = jumlah.ditambah + jumlah.diubah + jumlah.keluar;
-  const baris = (murid.daftar ?? []).slice(0, MAKS_BARIS_MURID).map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
-  const identitas = (perbedaan?.identitas ?? []).map((b) => ({
+  const daftar = (murid.daftar ?? []).filter(Boolean);
+  const baris = daftar.slice(0, MAKS_BARIS_MURID).map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
+  const identitas = (perbedaan?.identitas ?? []).filter(Boolean).map((b) => ({
     kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,
   }));
   // Murid yang sesudah disetujui bertanda keluar: yang sudah keluar dan tidak kembali, serta yang akan dikeluarkan.
   const keluar = new Set((siswa ?? []).filter((x) => x.keluar_pada).map((x) => x.id));
-  (murid.daftar ?? []).forEach((b) => {
+  daftar.forEach((b) => {
     if (b.kembali) keluar.delete(b.siswa_id);
     if (b.jenis === 'keluar') keluar.add(b.siswa_id);
   });

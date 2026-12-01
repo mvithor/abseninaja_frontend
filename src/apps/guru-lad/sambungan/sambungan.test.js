@@ -232,6 +232,16 @@ test('murid keluar dikenali dari daftar perubahan dan dari tanda keluar kelas; y
   assert.deepEqual(ditandai, [true, false, true]);
 });
 
+test('jenis perubahan murid yang belum dikenal tidak disebut diubah; baris rusak dilewati', () => {
+  const r = ringkasSambungan({
+    identitas: [null],
+    murid: { ditambah: 0, diubah: 1, keluar: 0, daftar: [null, { jenis: 'jenis_baru', siswa_id: 1, nama: 'Ahmad', nis: '9' }] },
+    kehadiran: { diubah: 0, diisi: 0 },
+  }, SISWA);
+  assert.deepEqual(r.identitas, []);
+  assert.deepEqual(r.murid.baris.map((b) => [b.jenis, b.teks]), [['Akan berubah saat disetujui', 'Ahmad (NIS 9)']]);
+});
+
 test('pratinjau selalu dibaca ulang saat kelas dibuka, tanpa ulang otomatis, per akun dan kelas', async () => {
   let dibaca = 0;
   const opsi = opsiSambungan({ userId: 7, kelasId: '31', baca: async (id) => { dibaca += 1; assert.equal(id, '31'); return PRATINJAU; } });

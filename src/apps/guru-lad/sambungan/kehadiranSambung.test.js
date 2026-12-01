@@ -242,7 +242,7 @@ test('tanpa penggantian kalimat persetujuan menyebut nol; isian yang belum diken
     jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditimpa: 0, disamakan: 0, dipertahankan: 0 },
     isian_guru: [{ murid: 0, pertemuan: 1, jenis: 'jenis_baru', lad: 'H', absenin: 'S', alasan: null, dapat_diganti_kelak: false }],
   });
-  assert.match(labelPersetujuan(r), /yang diganti: 0\. Isian lain yang perlakuannya belum dikenal aplikasi ini: 1\.$/);
+  assert.match(labelPersetujuan(r), /yang diganti: 0\. Isian guru lain yang akan berubah saat disetujui: 1\.$/);
 });
 
 test('persetujuan yang ditahan tidak menyebut angka dari daftar yang tidak lengkap', () => {
@@ -283,18 +283,54 @@ test('tanpa beda angka tetapi ada isian guru tetap ditampilkan', () => {
   assert.equal(r.lain, null);
 });
 
-test('nilai enum yang belum dikenal tetap tampil: alasan memakai dapat_diganti_kelak, jenis memakai kelompok lain', () => {
+const isian = (ubah) => ({
+  murid: 0, pertemuan: 0, jenis: 'dipertahankan', lad: 'H', absenin: null, alasan: null, dapat_diganti_kelak: false, ...ubah,
+});
+
+test('jenis yang belum dikenal: "akan berubah saat disetujui", tidak pernah terhitung tidak diganti', () => {
   const r = ringkasKehadiran({
     ...CONTOH_KEHADIRAN,
-    jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditimpa: 0, disamakan: 0, dipertahankan: 2 },
+    jumlah: { ditimpa: 0, disamakan: 0, dihapus: 0, dipertahankan: 0 },
+    isian_guru: [isian({ jenis: 'jenis_baru', absenin: 'S' }), isian({ jenis: 'constructor' }), isian({ jenis: undefined })],
+  });
+  assert.deepEqual(r.kelompok.map((k) => [k.kunci, k.judul, k.baris.length]), [['lainnya', 'Akan berubah saat disetujui', 3]]);
+  assert.match(r.kelompok[0].baris[0].teks, /: Hadir akan berubah saat disetujui \(menurut Abseninaja Sakit\)$/);
+  assert.match(r.kelompok[0].baris[1].teks, /: Hadir akan berubah saat disetujui$/);
+  assert.match(labelPersetujuan(r), /yang diganti: 0\. Isian guru lain yang akan berubah saat disetujui: 3\.$/);
+  assert.equal(r.tertahan, null);
+});
+
+test('alasan yang belum dikenal memakai kalimat umum menurut dapat_diganti_kelak', () => {
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN,
+    jumlah: { dipertahankan: 3 },
     isian_guru: [
-      { murid: 0, pertemuan: 0, jenis: 'dipertahankan', lad: 'H', absenin: null, alasan: 'ALASAN_BARU', dapat_diganti_kelak: true },
-      { murid: 0, pertemuan: 1, jenis: 'jenis_baru', lad: 'H', absenin: 'S', alasan: null, dapat_diganti_kelak: false },
+      isian({ alasan: 'ALASAN_BARU', dapat_diganti_kelak: true }),
+      isian({ alasan: 'ALASAN_BARU' }),
+      isian({ alasan: 'toString' }),
     ],
   });
   const k = kelompok(r);
-  assert.match(k.tertunda.baris[0].teks, /: Hadir disimpan$/);
-  assert.match(k.lainnya.baris[0].teks, /: isian guru Hadir, menurut Abseninaja Sakit$/);
+  assert.match(k.tertunda.baris[0].teks, /: Hadir disimpan \(sekarang disimpan, dapat diganti kelak\)$/);
+  assert.match(k.tetap.baris[0].teks, /: Hadir disimpan \(tidak diganti\)$/);
+  assert.match(k.tetap.baris[1].teks, /: Hadir disimpan \(tidak diganti\)$/);
+});
+
+test('kunci jumlah yang belum dikenal diabaikan; jenis perubahan baru dan baris rusak tidak menggagalkan tampilan', () => {
+  const kontrak = ringkasKehadiran(KONTRAK);
+  const tambah = ringkasKehadiran({ ...KONTRAK, jumlah: { ...KONTRAK.jumlah, kunci_baru: 9 } });
+  assert.deepEqual(tambah.hitungan, kontrak.hitungan);
+  assert.equal(tambah.lain.terpotong, kontrak.lain.terpotong);
+  assert.equal(tambah.tertahan, null);
+  const rusak = ringkasKehadiran({
+    ...KONTRAK,
+    isian_guru: [null, ...KONTRAK.isian_guru],
+    perubahan: [null, { murid: 0, pertemuan: 0, jenis: 'perubahan_baru', lad: 'H', absenin: 'A' }],
+    pertemuan: [...KONTRAK.pertemuan, null],
+  });
+  assert.match(rusak.lain.baris[0].teks, /: akan berubah saat disetujui$/);
+  assert.equal(rusak.lain.baris.length, 1);
+  assert.match(rusak.tertahan, /tidak lengkap/, 'baris yang tidak terbaca tidak boleh diam-diam hilang');
 });
 
 test('rincian yang tidak lengkap menahan persetujuan: tidak ada isian guru yang diganti tanpa tampil', () => {
