@@ -64,7 +64,7 @@ const galat = (status, kode, headers = {}) => Object.assign(new Error('x'), {
 /** Pasang layar; `pratinjau` menjadi hasil kueri GET dan dapat diganti di tengah uji. */
 function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}) {
   const catatan = {
-    reset: [], hapus: [], berubah: 0, opsi: null, ulang: 0, akses: [],
+    reset: [], hapus: [], berubah: 0, opsi: null, ulang: 0, akses: [], keDaftar: 0,
   };
   globalThis.__kiriman = [];
   globalThis.__jawaban = [...jawaban];
@@ -84,7 +84,9 @@ function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}
       };
     },
   };
-  const props = { kelasId: '31', kelas, siswa: SISWA, onBerubah: () => { catatan.berubah += 1; } };
+  const props = {
+    kelasId: '31', kelas, siswa: SISWA, onBerubah: () => { catatan.berubah += 1; }, onKelasHilang: () => { catatan.keDaftar += 1; },
+  };
   const r = renderDangkal(m.layar.default, props);
   const pohon = () => r.render();
   const dialog = () => cariNama(pohon(), 'DialogSambungan')?.props;
@@ -150,6 +152,82 @@ describe('Kelas terputus', () => {
     assert.equal(p.catatan.berubah, 1);
     assert.match(p.teks(), /info: Menurut server, kelas ini sudah tersambung/);
     assert.doesNotMatch(p.teks(), /success/);
+  });
+});
+
+describe('Jawaban yang mengakhiri sambung kembali', () => {
+  const tombolBuka = (p) => cariSemua(p.pohon(), (_e, n) => n === 'Button').some((b) => /Periksa perbedaan/.test(teksPohon(b)));
+  const KASUS = Object.assign(galat(409), { response: { status: 409, headers: {}, data: { msg: 'Kelas kasus tidak dapat diubah' } } });
+  const KELAS_HILANG = Object.assign(galat(404), { response: { status: 404, headers: {}, data: { msg: 'Kelas tidak ditemukan' } } });
+
+  it('GET 404 kelas tidak ditemukan: kembali ke daftar kelas, sekali', () => {
+    const p = pasang({ pratinjau: { error: KELAS_HILANG } });
+    p.pohon();
+    p.pohon();
+    assert.equal(p.catatan.keDaftar, 1);
+  });
+
+  it('POST 404 kelas tidak ditemukan: kembali ke daftar kelas', async () => {
+    const p = pasang({ jawaban: [KELAS_HILANG] });
+    p.buka();
+    await p.setujui();
+    p.pohon();
+    assert.equal(p.catatan.keDaftar, 1);
+  });
+
+  it('GET TIDAK_DITEMUKAN: sambung kembali disembunyikan, keterangan terputus tetap', () => {
+    const p = pasang({ pratinjau: { error: galat(404, 'TIDAK_DITEMUKAN') } });
+    assert.match(p.teks(), /terputus dari Abseninaja sejak/);
+    assert.doesNotMatch(p.teks(), /sambung|Perbedaan|Memeriksa/i);
+    assert.equal(p.alert().some((a) => a.props.action), false);
+    assert.equal(tombolBuka(p), false);
+    assert.equal(p.dialog(), undefined);
+    assert.equal(p.catatan.keDaftar, 0);
+  });
+
+  it('POST TIDAK_DITEMUKAN: layar ditutup dan sambung kembali disembunyikan', async () => {
+    const p = pasang({ jawaban: [galat(404, 'TIDAK_DITEMUKAN')] });
+    p.buka();
+    await p.setujui();
+    assert.equal(p.dialog(), undefined);
+    assert.equal(tombolBuka(p), false);
+    assert.match(p.teks(), /terputus dari Abseninaja sejak/);
+    assert.doesNotMatch(p.teks(), /success/);
+  });
+
+  for (const [nama, error] of [['KELAS_MANUAL', galat(409, 'KELAS_MANUAL')], ['kelas kasus', KASUS]]) {
+    it(`${nama}: sambungan tidak ditampilkan sama sekali`, async () => {
+      assert.equal(pasang({ pratinjau: { error } }).pohon(), null);
+      const p = pasang({ jawaban: [error] });
+      p.buka();
+      await p.setujui();
+      assert.equal(p.pohon(), null);
+      assert.equal(p.catatan.berubah, 1, 'data kelas dimuat ulang');
+    });
+  }
+
+  it('GET 429: Coba lagi baru aktif sesudah jeda dari server', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const p = pasang({ pratinjau: { error: galat(429, 'TERLALU_BANYAK_PERMINTAAN', { 'retry-after': '5' }), errorUpdatedAt: 5 } });
+    const coba = () => p.alert().find((a) => a.props.action).props.action.props;
+    assert.equal(coba().disabled, true);
+    assert.equal(p.dialog().cobaDitunda, true);
+    t.mock.timers.tick(4999);
+    assert.equal(coba().disabled, true);
+    t.mock.timers.tick(1);
+    assert.equal(coba().disabled, false);
+    assert.equal(p.dialog().cobaDitunda, false);
+    // Jawaban 429 berikutnya menunggu lagi.
+    p.ganti({ error: galat(429, 'TERLALU_BANYAK_PERMINTAAN', { 'retry-after': '5' }), errorUpdatedAt: 9 });
+    assert.equal(coba().disabled, true);
+  });
+
+  it('GET 403 dan 500: pesan dan Coba lagi yang langsung aktif', () => {
+    for (const status of [403, 500]) {
+      const p = pasang({ pratinjau: { error: galat(status) } });
+      assert.match(p.teks(), /pesan server/);
+      assert.equal(p.alert().find((a) => a.props.action).props.action.props.disabled, false);
+    }
   });
 });
 
@@ -243,9 +321,8 @@ describe('Persetujuan', () => {
     ['KELAS_LEPAS', galat(409, 'KELAS_LEPAS'), /Penugasan kelas ini belum kembali/],
     ['422', galat(422, 'ISIAN_TIDAK_SAH'), /pesan server/],
     ['403', galat(403), /pesan server/],
-    ['404', galat(404), /tidak ditemukan/],
-    ['409 tanpa kode', galat(409), /pesan server/],
-    ['500', galat(500), /Belum pasti apakah kelas sudah tersambung/],
+    ['400', galat(400), /pesan server/],
+    ['502', galat(502), /Belum pasti apakah kelas sudah tersambung/],
     ['putus jaringan', Object.assign(new Error('Network Error'), { isAxiosError: true }), /Belum pasti/],
   ]) {
     it(`${nama}: perbedaan dibaca ulang, centang kosong, tanpa pesan berhasil`, async () => {
@@ -330,24 +407,35 @@ describe('Persetujuan', () => {
     assert.equal(p.alert().length, 0);
   });
 
-  it('429: pesan, centang bertahan, tombol dapat ditekan lagi', async () => {
-    const p = pasang({ jawaban: [galat(429, 'TERLALU_BANYAK_PERMINTAAN'), { tersambung: true }] });
-    p.buka();
-    await p.setujui();
-    assert.match(p.dialog().catatan.teks, /belum ada yang berubah/);
-    assert.equal(p.dialog().setuju, true);
-    assert.deepEqual(p.catatan.reset, []);
-    await p.dialog().onSetuju();
-    assert.equal(globalThis.__kiriman.length, 2);
-  });
+  for (const [nama, error, pesan] of [
+    ['SAMBUNGAN_SIBUK', galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '0.01' }), /Data kelas sedang diubah, jadi belum ada yang berubah/],
+    ['429', galat(429, 'TERLALU_BANYAK_PERMINTAAN', { 'retry-after': '0.01' }), /Server sedang sibuk, jadi belum ada yang berubah/],
+    ['500', galat(500), /pesan server\. Belum ada yang berubah/],
+  ]) {
+    it(`${nama}: centang bertahan, Coba lagi mengirim badan yang sama tanpa membaca ulang perbedaan`, async () => {
+      const p = pasang({ jawaban: [error, { tersambung: true }] });
+      p.buka();
+      await p.setujui();
+      assert.equal(globalThis.__kiriman.length, 1, 'tidak dikirim ulang sendiri');
+      assert.match(p.dialog().catatan.teks, pesan);
+      assert.equal(p.dialog().catatan.ulang, true);
+      assert.equal(p.dialog().setuju, true);
+      assert.equal(p.dialog().proses, null);
+      assert.deepEqual(p.catatan.reset, []);
+      assert.equal(p.catatan.ulang, 1, 'hanya saat layar dibuka');
+      await p.dialog().onSetuju();
+      assert.deepEqual(globalThis.__kiriman[1], globalThis.__kiriman[0]);
+      assert.match(p.teks(), /success: Kelas tersambung kembali/);
+    });
+  }
 
-  it('SAMBUNGAN_SIBUK: layar menyebut jeda dan Batalkan menghentikan pengiriman ulang', async () => {
+  it('SAMBUNGAN_SIBUK: layar menyebut jeda dan Batalkan menghentikannya', async () => {
     const p = pasang({ jawaban: [galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '30' }), { tersambung: true }] });
     p.buka();
     p.dialog().onCentang(true);
     const jalan = p.dialog().onSetuju();
     await new Promise((selesai) => { setTimeout(selesai, 0); });
-    assert.deepEqual(p.dialog().proses.tunggu, { alasan: 'sibuk', detik: 30, percobaan: 1 });
+    assert.deepEqual(p.dialog().proses.tunggu, { alasan: 'sibuk', detik: 30 });
     p.dialog().onBatalkan();
     await jalan;
     assert.equal(globalThis.__kiriman.length, 1);
@@ -384,7 +472,7 @@ describe('Isi layar persetujuan', () => {
       pohon,
       panggil,
       teks: semuaTeks(pohon),
-      kirim: tombol.find((b) => /Sambungkan kembali|Menyambungkan/.test(teksPohon(b)))?.props,
+      kirim: tombol.find((b) => /Sambungkan kembali|Menyambungkan|^Coba lagi$/.test(teksPohon(b)) && b.props.variant === 'contained')?.props,
       tombol: tombol.map((b) => teksPohon(b)),
       centang: cariNama(pohon, 'FormControlLabel')?.props.control.props,
     };
@@ -506,7 +594,7 @@ describe('Isi layar persetujuan', () => {
 
   it('selama menunggu: tombol Batalkan menggantikan Tutup dan centang terkunci', () => {
     const l = layar({ setuju: true, proses: { tunggu: { alasan: 'sibuk', detik: 5, percobaan: 1 } } });
-    assert.match(l.teks, /Data kelas sedang diubah. Mengirim ulang persetujuan dalam 5 detik/);
+    assert.match(l.teks, /Data kelas sedang diubah, jadi belum ada yang berubah\. Coba lagi dapat dipilih dalam 5 detik/);
     assert.ok(l.tombol.includes('Batalkan'));
     assert.equal(l.kirim.disabled, true);
     assert.equal(l.centang.disabled, true);
@@ -522,6 +610,25 @@ describe('Isi layar persetujuan', () => {
     assert.equal(l.centang.disabled, true);
     assert.equal(l.kirim.disabled, true);
     assert.doesNotMatch(layar().teks, /penanda perbedaan/);
+  });
+
+  it('jeda dan pengiriman ulang pada tombol: Coba lagi sesudah SAMBUNGAN_SIBUK, 429, atau 500', () => {
+    const catatan = { severity: 'warning', teks: 'x', ulang: true };
+    const siap = layar({ setuju: true, catatan });
+    assert.ok(siap.tombol.includes('Coba lagi'));
+    assert.equal(siap.tombol.includes('Sambungkan kembali'), false);
+    for (const alasan of ['sibuk', 'penuh']) {
+      const l = layar({ setuju: true, proses: { tunggu: { alasan, detik: 7 } } });
+      assert.match(l.teks, /belum ada yang berubah\. Coba lagi dapat dipilih dalam 7 detik/);
+      assert.ok(l.tombol.includes('Coba lagi') && l.tombol.includes('Batalkan'));
+    }
+  });
+
+  it('pratinjau yang ditunda: Coba lagi di layar persetujuan belum aktif', () => {
+    const coba = (cobaDitunda) => cariSemua(layar({ galatBaca: 'x.', cobaDitunda }).pohon, (_e, n) => n === 'Alert')
+      .find((a) => a.props.action).props.action.props.disabled;
+    assert.equal(coba(true), true);
+    assert.equal(coba(false), false);
   });
 
   it('selagi dikirim layar tidak dapat ditutup lewat Escape atau latar', () => {

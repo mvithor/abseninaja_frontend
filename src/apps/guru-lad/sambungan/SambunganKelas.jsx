@@ -9,8 +9,8 @@ import { bacaSambungan, sambungKelas, kunciLad } from '../api';
 import { tanggalPanjang } from '../kehadiran/kehadiran';
 import DialogSambungan from './DialogSambungan';
 import {
-  catatanSambung, kelasTerputus, kunciSambungan, opsiSambungan, penandaSah, persetujuanBertahan, prosesSambung, teksBerhasil,
-  teksGalatBaca,
+  catatanSambung, detikUlang, kelasTerputus, kunciSambungan, opsiSambungan, penandaSah, persetujuanBertahan, prosesSambung,
+  teksBerhasil, teksGalatBaca, tindakanGalat,
 } from './sambungan';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
@@ -22,7 +22,7 @@ const SUDAH_TERSAMBUNG = 'Menurut server, kelas ini sudah tersambung. Data kelas
  * (`key={kelasId}`) pada setiap kelas dari Abseninaja, supaya pesan hasilnya bertahan sesudah data kelas dimuat ulang.
  */
 export default function SambunganKelas({
-  kelasId, kelas, siswa, onBerubah,
+  kelasId, kelas, siswa, onBerubah, onKelasHilang,
 }) {
   const qc = useQueryClient();
   const userId = useSelector((state) => state.user?.userId);
@@ -37,6 +37,15 @@ export default function SambunganKelas({
   // Persetujuan yang hasilnya belum pasti: belum ada keterangan apakah server sudah menjalankannya.
   const [belumPasti, setBelumPasti] = useState(false);
   const berjalan = useRef(null);
+  // Kiriman berturut-turut atas persetujuan yang sama, untuk jeda tanpa `Retry-After` (28.1).
+  const percobaan = useRef(0);
+  // Jawaban POST yang mengakhiri sambung kembali; jawaban GET dibaca dari kuerinya.
+  const [akhirPost, setAkhirPost] = useState(null);
+  const tindakan = akhirPost ?? (terputus && kueri.error ? tindakanGalat(kueri.error) : null);
+  // GET yang dijawab 429: Coba lagi baru aktif sesudah jedanya lewat.
+  const galatPenuh = terputus && kueri.error?.response?.status === 429 ? kueri.errorUpdatedAt || 1 : 0;
+  const [jedaLewat, setJedaLewat] = useState(0);
+  const cobaDitunda = galatPenuh !== 0 && jedaLewat !== galatPenuh;
 
   // Meninggalkan kelas menghentikan jeda dan pengiriman ulang.
   useEffect(() => () => berjalan.current?.abort(), []);
@@ -45,6 +54,20 @@ export default function SambunganKelas({
   const penanda = data?.bisa_disambung ? penandaSah(data) : null;
   const setuju = penanda !== null && setujuUntuk === penanda;
   const sudahTersambung = data?.tersambung === true;
+
+  useEffect(() => {
+    if (tindakan === 'kelasHilang') onKelasHilang();
+    // Sekali per kelas yang hilang; `onKelasHilang` fungsi baru tiap render induk.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tindakan]);
+
+  useEffect(() => {
+    if (!galatPenuh) return undefined;
+    const timer = setTimeout(() => setJedaLewat(galatPenuh), detikUlang(kueri.error) * 1000);
+    return () => clearTimeout(timer);
+    // Sekali per jawaban 429; galatnya sama selama `galatPenuh` sama.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [galatPenuh]);
 
   const nyatakanTersambung = () => {
     setDibuka(false);
@@ -79,8 +102,10 @@ export default function SambunganKelas({
     setCatatan(null);
     setHasil(null);
     setBelumPasti(false);
+    percobaan.current += 1;
     const akhir = await prosesSambung({
       penanda,
+      percobaan: percobaan.current,
       kirim: (badan) => { setProses({ tunggu: null }); return sambungKelas(kelasId, badan); },
       signal: pembatal.signal,
       masihSah: () => sesi() === awal,
@@ -89,6 +114,14 @@ export default function SambunganKelas({
     berjalan.current = null;
     setProses(null);
     if (akhir.jenis === 'diabaikan') return;
+    const penutup = akhir.error ? tindakanGalat(akhir.error) : null;
+    if (penutup) {
+      setDibuka(false);
+      setSetujuUntuk(null);
+      setAkhirPost(penutup);
+      if (penutup === 'bukanSambungan') onBerubah();
+      return;
+    }
     if (akhir.jenis === 'berhasil') {
       setDibuka(false);
       setSetujuUntuk(null);
@@ -99,6 +132,7 @@ export default function SambunganKelas({
     }
     setCatatan(catatanSambung(akhir));
     if (persetujuanBertahan(akhir.jenis)) return;
+    percobaan.current = 0;
     setSetujuUntuk(null);
     // Perbedaan lama dibuang dan dibaca lagi; sebelum terbaca, persetujuan tidak ditawarkan.
     qc.resetQueries(kunci());
@@ -108,6 +142,7 @@ export default function SambunganKelas({
   };
 
   const buka = () => {
+    percobaan.current = 0;
     setSetujuUntuk(null);
     setCatatan(null);
     setDibuka(true);
@@ -128,10 +163,15 @@ export default function SambunganKelas({
   else if (data && !sudahTersambung) keadaan = ' Belum dapat disambung kembali: penugasan mengajar kelas ini belum kembali di Abseninaja.';
   let aksi;
   if (galatBaca) {
-    aksi = <Button color="inherit" onClick={() => kueri.refetch()} sx={{ whiteSpace: 'nowrap' }}>Coba lagi</Button>;
+    aksi = (
+      <Button color="inherit" disabled={cobaDitunda} onClick={() => kueri.refetch()} sx={{ whiteSpace: 'nowrap' }}>Coba lagi</Button>
+    );
   }
+  // Tanpa layanan sambungan hanya keadaan terputusnya yang disebut.
+  const tanpaLayanan = tindakan === 'tanpaLayanan';
+  if (tanpaLayanan) { keadaan = ''; aksi = undefined; }
 
-  if (!terputus && !hasil) return null;
+  if (tindakan === 'bukanSambungan' || (!terputus && !hasil)) return null;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {hasil && (
@@ -142,14 +182,14 @@ export default function SambunganKelas({
           <Alert severity="warning" action={aksi}>
             {`Kelas ini terputus dari Abseninaja sejak ${sejak}, jadi isinya tidak lagi diperbarui dari sana.${keadaan}`}
           </Alert>
-          {data?.bisa_disambung && !galatBaca && (
+          {data?.bisa_disambung && !galatBaca && !tanpaLayanan && (
             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
               <Button variant="contained" onClick={buka} sx={{ minHeight: 40, textTransform: 'none', width: { xs: '100%', sm: 'auto' } }}>
                 Periksa perbedaan dan sambungkan
               </Button>
             </Box>
           )}
-          <DialogSambungan
+          {!tanpaLayanan && <DialogSambungan
             buka={dibuka}
             kelas={kelas}
             siswa={siswa}
@@ -165,7 +205,8 @@ export default function SambunganKelas({
             onTutup={tutup}
             onCobaLagi={() => kueri.refetch()}
             onTutupCatatan={() => setCatatan(null)}
-          />
+            cobaDitunda={cobaDitunda}
+          />}
         </>
       )}
     </Box>
@@ -177,4 +218,5 @@ SambunganKelas.propTypes = {
   kelas: PropTypes.object.isRequired,
   siswa: PropTypes.array.isRequired,
   onBerubah: PropTypes.func.isRequired,
+  onKelasHilang: PropTypes.func.isRequired,
 };

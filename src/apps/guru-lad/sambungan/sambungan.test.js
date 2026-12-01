@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import {
-  MAKS_ULANG_SIBUK, jedaBisaBatal, kelasTerputus, klasifikasiGalatSambung, opsiSambungan, prosesSambung, ringkasSambungan,
+  jedaBisaBatal, kelasTerputus, klasifikasiGalatSambung, opsiSambungan, prosesSambung, ringkasSambungan, tindakanGalat,
   teksGalatBaca,
 } from './sambungan.js';
 import { CONTOH_SAMBUNGAN } from './contohKontrak.js';
@@ -35,6 +35,7 @@ function jalankan(jawaban, opsi = {}) {
     onTunggu: (t) => tunggu.push(t),
     signal: opsi.signal,
     masihSah: opsi.masihSah,
+    percobaan: opsi.percobaan,
   });
   return {
     hasil, kiriman, jeda, tunggu,
@@ -61,35 +62,44 @@ test('berhasil hanya bila jawaban 200 menyatakan tersambung', async () => {
   }
 });
 
-test('SAMBUNGAN_SIBUK: permintaan yang sama diulang sesudah Retry-After', async () => {
-  const j = jalankan([galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '5' }), BERHASIL]);
-  assert.equal((await j.hasil).jenis, 'berhasil');
-  assert.deepEqual(j.kiriman, [{ penanda: PENANDA, setuju: true }, { penanda: PENANDA, setuju: true }]);
-  assert.deepEqual(j.jeda, [5]);
-  assert.deepEqual(j.tunggu, [{ alasan: 'sibuk', detik: 5, percobaan: 1 }]);
+test('SAMBUNGAN_SIBUK dan 429: menunggu Retry-After lalu berhenti; tidak dikirim ulang sendiri', async () => {
+  for (const [error, jenis] of [
+    [galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '7' }), 'sibuk'],
+    [galat(429, 'TERLALU_BANYAK_PERMINTAAN', { 'retry-after': '7' }), 'penuh'],
+  ]) {
+    const j = jalankan([error, BERHASIL]);
+    assert.deepEqual(await j.hasil, { jenis, error });
+    assert.equal(j.kiriman.length, 1, jenis);
+    assert.deepEqual(j.jeda, [7]);
+    assert.deepEqual(j.tunggu, [{ alasan: jenis, detik: 7 }]);
+  }
 });
 
-test('SAMBUNGAN_SIBUK terus: berhenti sesudah batas percobaan, tanpa lingkaran', async () => {
-  const j = jalankan([galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '5' })]);
-  assert.equal((await j.hasil).jenis, 'sibukHabis');
-  assert.equal(MAKS_ULANG_SIBUK, 2);
-  assert.equal(j.kiriman.length, 3);
-  assert.deepEqual(j.jeda, [5, 5]);
+test('tanpa Retry-After yang berupa bilangan: 5 detik pada percobaan pertama, 15 detik sesudahnya (28.1)', async () => {
+  for (const [percobaan, detik] of [[undefined, 5], [1, 5], [2, 15], [9, 15]]) {
+    for (const headers of [{}, { 'retry-after': 'nanti' }]) {
+      const j = jalankan([galat(409, 'SAMBUNGAN_SIBUK', headers)], { percobaan });
+      await j.hasil;
+      assert.deepEqual(j.jeda, [detik], `percobaan ${percobaan}`);
+    }
+  }
 });
 
-test('SAMBUNGAN_SIBUK tanpa Retry-After yang berupa bilangan: 5 detik lalu 15 detik (28.1)', async () => {
-  const j = jalankan([galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': 'nanti' }), galat(409, 'SAMBUNGAN_SIBUK'), BERHASIL]);
-  assert.equal((await j.hasil).jenis, 'berhasil');
-  assert.deepEqual(j.jeda, [5, 15]);
+test('coba lagi sesudah SAMBUNGAN_SIBUK mengirim badan yang sama', async () => {
+  const pertama = jalankan([galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '5' })]);
+  await pertama.hasil;
+  const kedua = jalankan([BERHASIL], { percobaan: 2 });
+  assert.equal((await kedua.hasil).jenis, 'berhasil');
+  assert.deepEqual(kedua.kiriman, pertama.kiriman);
 });
 
-test('SAMBUNGAN_SIBUK dibatalkan selagi menunggu: tidak dikirim lagi', async () => {
-  const pembatal = new AbortController();
-  const j = jalankan([galat(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '5' }), BERHASIL], {
-    signal: pembatal.signal, saatJeda: () => pembatal.abort(),
-  });
-  assert.equal((await j.hasil).jenis, 'dibatalkan');
-  assert.equal(j.kiriman.length, 1);
+test('jeda yang dibatalkan: persetujuan dinyatakan batal', async () => {
+  for (const error of [galat(409, 'SAMBUNGAN_SIBUK'), galat(429, 'TERLALU_BANYAK_PERMINTAAN')]) {
+    const pembatal = new AbortController();
+    const j = jalankan([error, BERHASIL], { signal: pembatal.signal, saatJeda: () => pembatal.abort() });
+    assert.equal((await j.hasil).jenis, 'dibatalkan');
+    assert.equal(j.kiriman.length, 1);
+  }
 });
 
 test('SINKRON_BERJALAN: menunggu lalu minta persetujuan lagi, POST tidak diulang', async () => {
@@ -97,7 +107,7 @@ test('SINKRON_BERJALAN: menunggu lalu minta persetujuan lagi, POST tidak diulang
   assert.equal((await j.hasil).jenis, 'berjalan');
   assert.equal(j.kiriman.length, 1);
   assert.deepEqual(j.jeda, [10]);
-  assert.deepEqual(j.tunggu, [{ alasan: 'berjalan', detik: 10, percobaan: 1 }]);
+  assert.deepEqual(j.tunggu, [{ alasan: 'berjalan', detik: 10 }]);
 });
 
 test('SINKRON_BERJALAN yang ditunggu dapat dibatalkan', async () => {
@@ -114,10 +124,10 @@ test('galat lain tidak pernah diulang otomatis', async () => {
     [galat(422, 'ISIAN_TIDAK_SAH'), 'isian'],
     [galat(403), 'ditolak'],
     [galat(404), 'hilang'],
-    [galat(429, 'TERLALU_BANYAK_PERMINTAAN', { 'retry-after': '5' }), 'penuh'],
     [galat(409, 'KELAS_MANUAL'), 'lain'],
     [galat(409), 'lain'],
-    [galat(500), 'tidakPasti'],
+    // Menurut tabel 28.5.1, 500 pada POST sambungan tidak menulis apa pun.
+    [galat(500), 'galatServer'],
     [galat(503), 'tidakPasti'],
     [galat(504), 'tidakPasti'],
     [putus(), 'tidakPasti'],
@@ -273,6 +283,18 @@ test('pratinjau selalu dibaca ulang saat kelas dibuka, tanpa ulang otomatis, per
   await qc.fetchQuery(opsi);
   assert.equal(dibaca, 1);
   qc.clear();
+});
+
+test('tindakan menurut tabel jawaban 28.5.1: daftar kelas, layanan disembunyikan, atau bukan sambungan', () => {
+  assert.equal(tindakanGalat(galat(404, undefined, {}, 'Kelas tidak ditemukan')), 'kelasHilang');
+  assert.equal(tindakanGalat(galat(404, 'TIDAK_DITEMUKAN')), 'tanpaLayanan');
+  assert.equal(tindakanGalat(galat(409, 'KELAS_MANUAL')), 'bukanSambungan');
+  assert.equal(tindakanGalat(galat(409, undefined, {}, 'Kelas kasus tidak dapat diubah')), 'bukanSambungan');
+  for (const error of [
+    // Rute yang tidak ada atau halaman perantara bukan bukti kelasnya hilang.
+    galat(404, undefined, {}, 'Endpoint not found'), galat(404, undefined, {}, null), galat(404, 'KODE_LAIN'),
+    galat(409, 'KELAS_LEPAS'), galat(409, 'SAMBUNGAN_BERUBAH'), galat(403), galat(400), galat(500), putus(), undefined,
+  ]) assert.equal(tindakanGalat(error), null, `${error?.response?.status} ${error?.response?.data?.msg}`);
 });
 
 test('galat baca pratinjau memakai kalimat yang dapat dipahami', () => {

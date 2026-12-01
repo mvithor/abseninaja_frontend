@@ -2,14 +2,12 @@
 // aturannya teruji dengan `node --test` (lihat sambungan.test.js).
 //
 // GET tidak menulis apa pun. POST hanya dikirim sesudah guru menyetujui perbedaan yang sedang tampil, dengan penanda
-// perbedaan itu. Satu-satunya galat yang membuat permintaan yang sama dikirim ulang sendiri adalah SAMBUNGAN_SIBUK
-// (tidak ada yang tertulis); selain itu keadaan dibaca ulang dan persetujuan diminta lagi.
+// perbedaan itu, dan tidak pernah dikirim ulang sendiri (28.1). Bila tidak ada yang tertulis (SAMBUNGAN_SIBUK, 429,
+// 500) persetujuannya bertahan dan guru memilih Coba lagi; selain itu keadaan dibaca ulang dan persetujuan diminta lagi.
 
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
 import { ringkasKehadiran } from './kehadiranSambung.js';
 
-/** Banyak pengiriman ulang otomatis sesudah SAMBUNGAN_SIBUK; sesudahnya guru yang menekan tombol lagi. */
-export const MAKS_ULANG_SIBUK = 2;
 /** Jeda bila `Retry-After` tidak ada atau bukan bilangan (28.1). */
 const JEDA_TANPA_HEADER = [5, 15];
 const JEDA_MAKS_DETIK = 60;
@@ -106,8 +104,12 @@ const STATUS_JENIS = {
   403: 'ditolak', 404: 'hilang', 422: 'isian', 429: 'penuh',
 };
 
-/** Jenis galat POST. `tidakPasti`: tanpa jawaban atau 5xx, jadi persetujuannya mungkin sudah dijalankan. */
+/**
+ * Jenis galat POST. `galatServer`: 500, yang menurut tabel 28.5.1 tidak menulis apa pun. `tidakPasti`: tanpa jawaban
+ * atau 5xx lain (misalnya dari gerbang), jadi persetujuannya mungkin sudah dijalankan.
+ */
 export function klasifikasiGalatSambung(error) {
+  if (error?.response?.status === 500) return 'galatServer';
   if (adalahHasilTidakPasti(error)) return 'tidakPasti';
   const status = error?.response?.status;
   const kode = error?.response?.data?.kode;
@@ -115,7 +117,26 @@ export function klasifikasiGalatSambung(error) {
   return STATUS_JENIS[status] ?? 'lain';
 }
 
-const detikUlang = (error, ke) => {
+/**
+ * Jawaban GET maupun POST yang mengakhiri sambung kembali (tabel 28.5.1), atau `null`. Galat tanpa `kode` datang dari
+ * penjaga kelas pada jalur, jadi dibedakan menurut status (28.1).
+ * - `kelasHilang`: kembali ke daftar kelas.
+ * - `tanpaLayanan`: sumber Abseninaja tidak terpasang; sambung kembali disembunyikan.
+ * - `bukanSambungan`: kelas manual atau kasus; sambungan tidak ditampilkan.
+ */
+export function tindakanGalat(error) {
+  const status = error?.response?.status;
+  const { kode, msg } = error?.response?.data ?? {};
+  if (status === 404) {
+    if (kode === 'TIDAK_DITEMUKAN') return 'tanpaLayanan';
+    return !kode && teksServerAman(msg) ? 'kelasHilang' : null;
+  }
+  if (status === 409 && (kode === 'KELAS_MANUAL' || !kode)) return 'bukanSambungan';
+  return null;
+}
+
+/** Detik jeda dari `Retry-After`; tanpa bilangan: 5 pada percobaan pertama, 15 sesudahnya (28.1). */
+export const detikUlang = (error, ke = 1) => {
   const nilai = Number(error?.response?.headers?.['retry-after']);
   if (Number.isFinite(nilai) && nilai > 0) return Math.min(nilai, JEDA_MAKS_DETIK);
   return JEDA_TANPA_HEADER[Math.min(ke, JEDA_TANPA_HEADER.length) - 1];
@@ -129,40 +150,37 @@ export const jedaBisaBatal = (detik, signal) => new Promise((selesai) => {
   signal?.addEventListener('abort', akhiri, { once: true });
 });
 
+/** Jawaban yang menunggu `Retry-After` dulu sebelum guru dapat bertindak lagi. */
+const BERJEDA = ['sibuk', 'penuh', 'berjalan'];
+
 /**
- * Jalankan satu persetujuan. `signal` membatalkan jeda dan pengiriman ulang (tombol Batalkan, pindah kelas);
+ * Jalankan satu persetujuan: satu permintaan, lalu jeda bila jawabannya meminta menunggu. `percobaan` menghitung
+ * kiriman berturut-turut atas persetujuan yang sama. `signal` membatalkan jeda (tombol Batalkan, pindah kelas);
  * `masihSah` false berarti akunnya sudah berganti, jadi apa pun jawabannya diabaikan.
  *
- * @returns {Promise<{jenis: string, jawaban?: object, error?: Error}>} jenis: berhasil, dibatalkan, diabaikan, sibukHabis,
- *   atau jenis dari `klasifikasiGalatSambung`.
+ * @returns {Promise<{jenis: string, jawaban?: object, error?: Error}>} jenis: berhasil, dibatalkan, diabaikan, atau
+ *   jenis dari `klasifikasiGalatSambung`.
  */
 export async function prosesSambung({
-  penanda, kirim, jeda = jedaBisaBatal, signal, masihSah = () => true, onTunggu,
+  penanda, kirim, jeda = jedaBisaBatal, signal, masihSah = () => true, onTunggu, percobaan = 1,
 }) {
-  const badan = { penanda, setuju: true };
-  for (let percobaan = 1; ; percobaan += 1) {
+  if (!masihSah()) return { jenis: 'diabaikan' };
+  let jawaban;
+  try {
+    jawaban = await kirim({ penanda, setuju: true });
+  } catch (error) {
     if (!masihSah()) return { jenis: 'diabaikan' };
-    let jawaban;
-    try {
-      jawaban = await kirim(badan);
-    } catch (error) {
-      if (!masihSah()) return { jenis: 'diabaikan' };
-      const jenis = klasifikasiGalatSambung(error);
-      if (jenis !== 'sibuk' && jenis !== 'berjalan') return { jenis, error };
-      if (jenis === 'sibuk' && percobaan > MAKS_ULANG_SIBUK) return { jenis: 'sibukHabis', error };
-      const detik = detikUlang(error, percobaan);
-      onTunggu?.({ alasan: jenis, detik, percobaan });
-      await jeda(detik, signal);
-      if (!masihSah()) return { jenis: 'diabaikan' };
-      if (signal?.aborted) return { jenis: 'dibatalkan' };
-      // SINKRON_BERJALAN: persetujuan belum dijalankan dan perbedaannya mungkin berubah, jadi tidak dikirim ulang.
-      if (jenis === 'berjalan') return { jenis, error };
-      continue;
-    }
+    const jenis = klasifikasiGalatSambung(error);
+    if (!BERJEDA.includes(jenis)) return { jenis, error };
+    const detik = detikUlang(error, percobaan);
+    onTunggu?.({ alasan: jenis, detik });
+    await jeda(detik, signal);
     if (!masihSah()) return { jenis: 'diabaikan' };
-    // Berhasil hanya bila server sendiri menyatakannya; halaman perantara berstatus 200 bukan bukti.
-    return jawaban?.tersambung === true ? { jenis: 'berhasil', jawaban } : { jenis: 'tidakPasti' };
+    return signal?.aborted ? { jenis: 'dibatalkan' } : { jenis, error };
   }
+  if (!masihSah()) return { jenis: 'diabaikan' };
+  // Berhasil hanya bila server sendiri menyatakannya; halaman perantara berstatus 200 bukan bukti.
+  return jawaban?.tersambung === true ? { jenis: 'berhasil', jawaban } : { jenis: 'tidakPasti' };
 }
 
 const akhiriKalimat = (teks) => (/[.!?]$/.test(teks) ? teks : `${teks}.`);
@@ -176,9 +194,11 @@ export function teksGalatBaca(error) {
   return akhiriKalimat(teksServerAman(error.response.data?.msg) ?? 'Server belum dapat memprosesnya');
 }
 
+const ULANGI = 'Pilih Coba lagi untuk mengirim persetujuan yang sama.';
 const BELUM_BERUBAH = {
-  sibukHabis: 'Data kelas masih sedang diubah, jadi belum ada yang berubah. Coba lagi sebentar.',
-  penuh: 'Server sedang sibuk, jadi belum ada yang berubah. Coba lagi sebentar.',
+  sibuk: () => `Data kelas sedang diubah, jadi belum ada yang berubah. ${ULANGI}`,
+  penuh: () => `Server sedang sibuk, jadi belum ada yang berubah. ${ULANGI}`,
+  galatServer: (pesan) => `${pesan} Belum ada yang berubah. ${ULANGI}`,
 };
 
 /** Persetujuan untuk jenis ini tetap berlaku: perbedaannya tidak berubah, guru tinggal menekan tombolnya lagi. */
@@ -186,8 +206,11 @@ export const persetujuanBertahan = (jenis) => Object.hasOwn(BELUM_BERUBAH, jenis
 
 /** Keterangan pada layar persetujuan untuk setiap akhir `prosesSambung` selain berhasil. */
 export function catatanSambung({ jenis, error }) {
-  const pesan = akhiriKalimat(teksServerAman(error?.response?.data?.msg) ?? 'Permintaan ditolak server');
-  if (persetujuanBertahan(jenis)) return { severity: 'warning', teks: BELUM_BERUBAH[jenis] };
+  const cadangan = jenis === 'galatServer' ? 'Server mengalami galat' : 'Permintaan ditolak server';
+  const pesan = akhiriKalimat(teksServerAman(error?.response?.data?.msg) ?? cadangan);
+  if (persetujuanBertahan(jenis)) {
+    return { severity: jenis === 'galatServer' ? 'error' : 'warning', teks: BELUM_BERUBAH[jenis](pesan), ulang: true };
+  }
   const teks = {
     dibatalkan: 'Dibatalkan. Persetujuan belum dijalankan.',
     berubah: 'Data berubah sejak perbedaan dibaca. Periksa perbedaan terbaru, lalu setujui lagi.',

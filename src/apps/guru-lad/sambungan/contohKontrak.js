@@ -1,7 +1,6 @@
 // Contoh jawaban GET sambungan, disalin apa adanya dari operasional.MD 28.5.1 (backend d9321c1, data tiruan). Hanya
 // dipakai berkas uji.
 
-/* eslint-disable */
 export const CONTOH_SAMBUNGAN = { "bisa_disambung": true, "tersambung": false, "penanda": "k1:7f3a9c0e5b2d4f6a8c1e3b5d7f9a0c2e",
   "perbedaan": {
     "identitas": [],

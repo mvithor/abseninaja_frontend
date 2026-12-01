@@ -82,14 +82,22 @@ const BagianPerbedaan = memo(function BagianPerbedaan({ r }) {
 });
 BagianPerbedaan.propTypes = { r: PropTypes.object.isRequired };
 
-const teksTunggu = ({ alasan, detik }) => (alasan === 'sibuk'
-  ? `Data kelas sedang diubah. Mengirim ulang persetujuan dalam ${detik} detik.`
-  : `Persetujuan belum dijalankan karena sinkron sedang berjalan. Perbedaan dibaca ulang dalam ${detik} detik.`);
+const SEBAB_TUNGGU = { sibuk: 'Data kelas sedang diubah', penuh: 'Server sedang sibuk' };
+
+const teksTunggu = ({ alasan, detik }) => (alasan === 'berjalan'
+  ? `Persetujuan belum dijalankan karena sinkron sedang berjalan. Perbedaan dibaca ulang dalam ${detik} detik.`
+  : `${SEBAB_TUNGGU[alasan]}, jadi belum ada yang berubah. Coba lagi dapat dipilih dalam ${detik} detik.`);
+
+/** Label tombol kirim: persetujuan yang sama dikirim lagi sesudah jawaban yang tidak menulis apa pun. */
+const labelKirim = (proses, catatan) => {
+  if (proses) return SEBAB_TUNGGU[proses.tunggu?.alasan] ? 'Coba lagi' : 'Menyambungkan...';
+  return catatan?.ulang ? 'Coba lagi' : 'Sambungkan kembali';
+};
 
 /** Layar persetujuan. Tanpa centang bawaan; tombol kirim baru aktif sesudah dicentang. */
 export default function DialogSambungan({
   buka, kelas, siswa, pratinjau, memuat, galatBaca, setuju, proses, catatan,
-  onCentang, onSetuju, onBatalkan, onTutup, onCobaLagi, onTutupCatatan,
+  onCentang, onSetuju, onBatalkan, onTutup, onCobaLagi, onTutupCatatan, cobaDitunda = false,
 }) {
   const tampil = !memuat && !galatBaca && pratinjau?.bisa_disambung;
   const belumBisa = !memuat && !galatBaca && pratinjau && !pratinjau.bisa_disambung && !pratinjau.tersambung;
@@ -122,7 +130,10 @@ export default function DialogSambungan({
             </Box>
           )}
           {!memuat && galatBaca && (
-            <Alert severity="error" action={<Button color="inherit" onClick={onCobaLagi} sx={{ whiteSpace: 'nowrap' }}>Coba lagi</Button>}>
+            <Alert
+              severity="error"
+              action={<Button color="inherit" disabled={cobaDitunda} onClick={onCobaLagi} sx={{ whiteSpace: 'nowrap' }}>Coba lagi</Button>}
+            >
               {`Perbedaan belum dapat dibaca. ${galatBaca}`}
             </Alert>
           )}
@@ -155,7 +166,7 @@ export default function DialogSambungan({
           : <Button onClick={onTutup} disabled={sibuk}>Tutup</Button>}
         {tampil && (
           <Button variant="contained" onClick={onSetuju} disabled={!setuju || sibuk || belumBolehSetuju}>
-            {sibuk ? 'Menyambungkan...' : 'Sambungkan kembali'}
+            {labelKirim(proses, catatan)}
           </Button>
         )}
       </DialogActions>
@@ -172,7 +183,8 @@ DialogSambungan.propTypes = {
   galatBaca: PropTypes.string,
   setuju: PropTypes.bool.isRequired,
   proses: PropTypes.shape({ tunggu: PropTypes.object }),
-  catatan: PropTypes.shape({ severity: PropTypes.string, teks: PropTypes.string }),
+  catatan: PropTypes.shape({ severity: PropTypes.string, teks: PropTypes.string, ulang: PropTypes.bool }),
+  cobaDitunda: PropTypes.bool,
   onCentang: PropTypes.func.isRequired,
   onSetuju: PropTypes.func.isRequired,
   onBatalkan: PropTypes.func.isRequired,

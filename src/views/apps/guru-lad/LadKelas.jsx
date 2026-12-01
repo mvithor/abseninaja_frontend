@@ -214,7 +214,14 @@ export default function LadKelas() {
             onBukaKelas={(id) => navigate(`${DASAR}/kelas/${id}`)}
           />
           {!readOnly && kelas.sumber === 'ABSENIN' && (
-            <SambunganKelas key={kelasId} kelasId={kelasId} kelas={kelas} siswa={siswa} onBerubah={muatUlang} />
+            <SambunganKelas
+              key={kelasId}
+              kelasId={kelasId}
+              kelas={kelas}
+              siswa={siswa}
+              onBerubah={muatUlang}
+              onKelasHilang={() => { muatUlang(); navigate(DASAR); }}
+            />
           )}
           <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
             <Typography sx={{ fontSize: 14, color: w.sekunder }}>{meta}</Typography>

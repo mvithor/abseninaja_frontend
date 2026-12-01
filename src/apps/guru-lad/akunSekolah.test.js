@@ -2,6 +2,7 @@
 // tiruan. Yang dijaga: tombol apa yang tampil, apa yang dikatakan daftar kosong, dan kapan sinkron dipanggil.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { PESAN_KOSONG_BAWAAN } from './sinkron/sinkron.js';
 
@@ -35,7 +36,7 @@ before(async () => {
       tiruan: {
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
         '^react-router$': `const u = () => globalThis.__uji;
-          export const useNavigate = () => () => {}; export const useParams = () => u().params ?? {};
+          export const useNavigate = () => u().navigate ?? (() => {}); export const useParams = () => u().params ?? {};
           export const useLocation = () => u().location ?? { pathname: '/', state: null };`,
         // Token warna halaman LAD membaca palet tema; nilainya tidak diuji.
         '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
@@ -513,6 +514,30 @@ describe('Kelas yang menunggu persetujuan sambung kembali', () => {
   it('halaman kelas dan Beranda memberi jalan membuka kelas', () => {
     const b = beranda(SEKOLAH);
     assert.equal(typeof cariNama(b.pohon, 'PanelSinkron').props.onBukaKelas, 'function');
+  });
+
+  it('sambung kembali memuat ulang kelas, ringkasan, dan evaluasi; kelas yang hilang kembali ke daftar', () => {
+    const data = {
+      kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', sumber: 'ABSENIN' },
+      siswa: [], lm: [], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [], waktu_sekolah: null,
+    };
+    siapkan(SEKOLAH, { params: { kelasId: '1' }, kueri: { masukan: { data } } });
+    const qc = new QueryClient();
+    const kunci = [['lad', 'kelas', '1', 'masukan'], ['lad', 'kelas', '1', 'ringkasan'], ['lad', 'kelas', '1', 'evaluasi'], ['lad', 'kelas']];
+    kunci.forEach((k) => qc.setQueryData(k, {}));
+    const tujuan = [];
+    globalThis.__uji.queryClient = qc;
+    globalThis.__uji.navigate = (ke) => tujuan.push(ke);
+    const { props } = cariNama(renderDangkal(m.halamanKelas.default).render(), 'SambunganKelas');
+    const basi = () => kunci.map((k) => qc.getQueryState(k).isInvalidated);
+    props.onBerubah();
+    assert.deepEqual(basi(), [true, true, true, true]);
+    assert.deepEqual(tujuan, []);
+    kunci.forEach((k) => qc.setQueryData(k, {}));
+    props.onKelasHilang();
+    assert.equal(qc.getQueryState(['lad', 'kelas']).isInvalidated, true);
+    assert.deepEqual(tujuan, ['/dashboard/guru-lad']);
+    qc.clear();
   });
 
   it('layar sambung kembali dipasang per kelas pada kelas dari Abseninaja saja', () => {
