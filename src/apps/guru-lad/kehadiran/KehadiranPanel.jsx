@@ -23,7 +23,7 @@ import PertemuanFormDialog from './PertemuanFormDialog';
 import {
   KODE_HADIR, TEKS_KODE, bacaKodeSel, kunciSel, petaKehadiran, kodeEfektif, rekapSiswa,
   selUntukSemuaHadir, terapkanIsian, hitungPengosonganKode, susunMuatanSimpan, tanggalPanjang, tanggalPendek,
-  idKronologis, perluUrutKronologis, kelompokLm,
+  idKronologis, perluUrutKronologis, kelompokLm, ditolakTerkunci, asalCatatan, petaAsal,
 } from './kehadiran';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
@@ -56,16 +56,29 @@ const gayaKehadiran = [
       '& td.kotor': { outline: `2px dashed ${w.sekunder}`, outlineOffset: -2, boxShadow: 'none' },
       '& td.salah': { background: theme.palette.error.light, outline: `2px solid ${theme.palette.error.main}`, outlineOffset: -2, boxShadow: 'none' },
       '& .rekap': { minWidth: 56, textAlign: 'center', color: w.ink },
+      // Asal catatan ditulis, bukan hanya diwarnai.
+      '& .sel .isi': { position: 'relative' },
+      '& .asal': { position: 'absolute', right: 4, bottom: 2, fontSize: 11, lineHeight: '14px', color: w.ink, pointerEvents: 'none' },
+      '& .asal-kolom': { display: 'block', fontSize: 12, fontWeight: 600, color: w.ink, lineHeight: 1.3 },
+      '& .sel input:read-only': { cursor: 'default' },
       '& .rekap.alpa': { background: 'rgba(250,137,107,.24)', fontWeight: 700 },
       '& tbody tr:hover td:not(.sel):not(.alpa)': { background: w.barisHover },
     };
   },
 ];
 
+/**
+ * `readOnly`: kelas contoh. `terkunci` (`kunci.kehadiran` dari server): kehadiran berasal dari Abseninaja, jadi hanya
+ * dilihat; kaitan lingkup materi tetap dapat diubah dan pertemuan buatan guru dapat dihapus (28.7).
+ * `kehadiranTersedia`: server menyatakan mampu menyalin kehadiran (`ping.kemampuan`).
+ */
 export default function KehadiranPanel({
-  kelasId, siswa, pertemuan, lm, kehadiran, waktuSekolah, readOnly, kelolaMurid = true, onBerubah,
+  kelasId, siswa, pertemuan, lm, kehadiran, waktuSekolah, readOnly, kelolaMurid = true, terkunci = false,
+  kehadiranTersedia = true, onBerubah,
 }) {
+  const bisaIsi = !readOnly && !terkunci;
   const server = useMemo(() => petaKehadiran(kehadiran), [kehadiran]);
+  const asal = useMemo(() => petaAsal(kehadiran), [kehadiran]);
   const hariIni = waktuSekolah?.hari_ini;
   const zona = waktuSekolah?.zona;
 
@@ -95,12 +108,37 @@ export default function KehadiranPanel({
     });
   }, [pertemuan, siswa]);
 
+  // Kelas yang menjadi terkunci selagi diisi (tersambung lagi, atau 409 saat menyimpan): isiannya tidak dapat disimpan
+  // lagi, jadi dibuang dengan keterangan. Pesan penolakan server yang sedang tampil dipertahankan.
+  useEffect(() => {
+    if (!terkunci || jumlahKotor === 0) return;
+    setEdit({});
+    setGalatServer({});
+    setKonfirmasiKosong(0);
+    setPesan((lama) => ({
+      jenis: 'warning',
+      tetap: true,
+      teks: `${lama?.terkunci ? lama.teks : 'Kehadiran kelas ini sekarang mengikuti Abseninaja.'} ${jumlahKotor} isian yang belum disimpan dibuang.`,
+    }));
+  }, [terkunci, jumlahKotor]);
+
   useEffect(() => {
     if (jumlahKotor === 0) return undefined;
     const tahan = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', tahan);
     return () => window.removeEventListener('beforeunload', tahan);
   }, [jumlahKotor]);
+
+  /** 409 TERKUNCI_ABSENIN: tampilkan penolakannya dan muat ulang, supaya `kunci` dan isi mengikuti server. */
+  const tolakTerkunci = (error) => {
+    if (!ditolakTerkunci(error)) return false;
+    const teks = pesanGalat(error).replace(/\.$/, '');
+    setPesan({
+      jenis: 'warning', tetap: true, terkunci: true, teks: `${teks}.`,
+    });
+    onBerubah();
+    return true;
+  };
 
   const bersihkanGalat = (k) => setGalatServer((prev) => {
     if (!(k in prev)) return prev;
@@ -115,6 +153,7 @@ export default function KehadiranPanel({
   };
 
   const ubahSel = (k, teks, r, c) => {
+    if (!bisaIsi) return;
     setEdit((prev) => terapkanIsian(prev, k, teks, server));
     bersihkanGalat(k);
     setPesan(null); // pesan hasil aksi sebelumnya sudah basi begitu guru mengubah sel lagi
@@ -129,6 +168,7 @@ export default function KehadiranPanel({
   };
 
   const tempel = (e, r, c) => {
+    if (!bisaIsi) return;
     const data = uraiTempel(e.clipboardData.getData('text'));
     if (data.length === 0 || (data.length === 1 && data[0].length === 1)) return;
     e.preventDefault();
@@ -195,6 +235,7 @@ export default function KehadiranPanel({
         setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !sudah.has(k))));
         onBerubah();
       }
+      if (tolakTerkunci(error)) return;
       const peta = {};
       (error.response?.data?.galat ?? []).forEach((g) => {
         const c = typeof g.indeks === 'number' ? error.catatanGagal?.[g.indeks] : null;
@@ -219,28 +260,36 @@ export default function KehadiranPanel({
       onBerubah();
       setPesan({ jenis: 'success', teks: 'Pertemuan diurutkan menurut tanggal.' });
     } catch (error) {
-      setPesan({ jenis: 'error', teks: pesanGalat(error, 'Urutan belum tersimpan. Coba lagi.') });
+      if (!tolakTerkunci(error)) setPesan({ jenis: 'error', teks: pesanGalat(error, 'Urutan belum tersimpan. Coba lagi.') });
     } finally {
       setSibuk(false);
     }
   };
 
+  // Galat dialog tetap diteruskan ke dialognya.
+  const muatUlangBilaTerkunci = (error) => { tolakTerkunci(error); throw error; };
+
   const simpanForm = async (n) => {
-    if (form.pertemuan) await ubahPertemuan(kelasId, form.pertemuan.id, n);
-    else await tambahPertemuan(kelasId, n);
+    if (form.pertemuan) await ubahPertemuan(kelasId, form.pertemuan.id, n).catch(muatUlangBilaTerkunci);
+    else await tambahPertemuan(kelasId, n).catch(muatUlangBilaTerkunci);
     onBerubah();
   };
+  // Pertemuan yang diubah pada kelas terkunci hanya menerima kaitan lingkup materi.
+  const hanyaLm = terkunci && Boolean(form?.pertemuan);
 
   const dialogForm = !readOnly && (
     <PertemuanFormDialog
       buka={Boolean(form)}
-      judul={form?.pertemuan ? `Ubah pertemuan P${form.pertemuan.nomor}` : 'Tambah pertemuan'}
+      judul={form?.pertemuan
+        ? `Ubah ${hanyaLm ? 'lingkup materi' : 'pertemuan'} P${form.pertemuan.nomor}`
+        : 'Tambah pertemuan'}
       awal={form?.pertemuan ? { tanggal: form.pertemuan.tanggal, lingkup_materi_id: form.pertemuan.lingkup_materi_id } : undefined}
       hariIni={hariIni}
       zona={zona}
       pertemuan={pertemuan}
       kecualiId={form?.pertemuan?.id}
       lm={lm}
+      hanyaLm={hanyaLm}
       onSimpan={simpanForm}
       onTutup={() => setForm(null)}
     />
@@ -252,14 +301,37 @@ export default function KehadiranPanel({
       uraian={hapus ? `Hapus pertemuan P${hapus.nomor} (${tanggalPanjang(hapus.tanggal)})? Nomor pertemuan sesudahnya bergeser satu.` : ''}
       onTutup={() => setHapus(null)}
       onHapus={async (konfirmasi) => {
-        await hapusPertemuan(kelasId, hapus.id, konfirmasi);
+        await hapusPertemuan(kelasId, hapus.id, konfirmasi).catch(muatUlangBilaTerkunci);
         onBerubah();
       }}
     />
   );
 
-  const keterangan = `Rekap dihitung dari ${pertemuan.length} pertemuan yang dicatat. Perubahan baru tersimpan setelah tombol Simpan kehadiran ditekan.`;
-  const aksiHeader = !readOnly && (
+  // Hapus hanya untuk pertemuan buatan guru bila kelasnya terkunci; server menolak yang berasal dari Abseninaja.
+  const aksiKolom = (p) => [
+    bisaIsi && { kunci: 'semua-hadir', teks: 'Semua hadir', ikon: <IconChecks size={20} />, onPilih: () => semuaHadir(p.id) },
+    {
+      kunci: 'ubah', teks: terkunci ? 'Ubah lingkup materi' : 'Ubah pertemuan', ikon: <IconPencil size={20} />, onPilih: () => setForm({ pertemuan: p }),
+    },
+    (!terkunci || p.sumber === 'LAD') && {
+      kunci: 'hapus', teks: 'Hapus pertemuan', ikon: <IconTrash size={20} />, onPilih: () => setHapus(p), bahaya: true,
+    },
+  ].filter(Boolean);
+
+  const keterangan = terkunci
+    ? `Kehadiran kelas ini berasal dari Abseninaja dan hanya dapat dilihat di sini. Rekap dihitung dari ${pertemuan.length} pertemuan yang tercatat.`
+    : `Rekap dihitung dari ${pertemuan.length} pertemuan yang dicatat. Perubahan baru tersimpan setelah tombol Simpan kehadiran ditekan.`;
+  const belumTersedia = terkunci && !kehadiranTersedia && (
+    <Alert severity="info" sx={{ alignSelf: 'stretch' }}>
+      Kehadiran dari Abseninaja belum tersedia di server ini. Absensi tetap dicatat di Abseninaja; tab ini hanya dapat dilihat.
+    </Alert>
+  );
+  const pesanPanel = pesan && (
+    <AlertOtomatis severity={pesan.jenis} pemicu={pesan} durasi={pesan.tetap ? 0 : undefined} tombolTutup onTutup={() => setPesan(null)} sx={{ alignSelf: 'stretch' }}>
+      {pesan.teks}
+    </AlertOtomatis>
+  );
+  const aksiHeader = bisaIsi && (
     <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap">
       <Button variant="outlined" startIcon={<IconPlus size={20} />} onClick={() => setForm({ baru: true })} sx={gayaTombol(w, { garis: true })}>
         Tambah pertemuan
@@ -284,22 +356,25 @@ export default function KehadiranPanel({
   );
 
   if (siswa.length === 0 || pertemuan.length === 0) {
+    let subjudul = kelolaMurid
+      ? 'Isi daftar murid dan pertemuan dulu untuk mencatat kehadiran.'
+      : 'Kehadiran dapat dicatat setelah daftar murid dan pertemuan tersedia.';
+    if (terkunci) subjudul = 'Kehadiran kelas ini berasal dari Abseninaja dan hanya dapat dilihat di sini.';
+    let kosong = readOnly
+      ? 'Kelas ini belum memiliki pertemuan.'
+      : 'Belum ada pertemuan. Tambahkan pertemuan pada tanggal berlangsungnya, lalu catat kehadiran murid.';
+    if (terkunci) kosong = 'Belum ada kehadiran yang tersalin dari absensi mapel di Abseninaja.';
     return (
       <Stack spacing={2.5} alignItems="flex-start">
-        <JudulTab
-          judul="Kehadiran murid"
-          keterangan={kelolaMurid
-            ? 'Isi daftar murid dan pertemuan dulu untuk mencatat kehadiran.'
-            : 'Kehadiran dapat dicatat setelah daftar murid dan pertemuan tersedia.'}
-        />
+        <JudulTab judul="Kehadiran murid" keterangan={subjudul} />
         {peringatanZona}
+        {belumTersedia}
+        {pesan?.tetap && pesanPanel}
         <Alert severity="info" sx={{ alignSelf: 'stretch' }}>
           {siswa.length === 0 ? (kelolaMurid ? 'Isi daftar murid dulu di tab Murid. ' : 'Daftar murid diisi admin sekolah di Abseninaja. ') : ''}
-          {pertemuan.length === 0
-            ? (readOnly ? 'Kelas ini belum memiliki pertemuan.' : 'Belum ada pertemuan. Tambahkan pertemuan pada tanggal berlangsungnya, lalu catat kehadiran murid.')
-            : ''}
+          {pertemuan.length === 0 ? kosong : ''}
         </Alert>
-        {!readOnly && (
+        {bisaIsi && (
           <Button variant="contained" startIcon={<IconPlus size={20} />} onClick={() => setForm({ baru: true })}>
             Tambah pertemuan
           </Button>
@@ -313,15 +388,21 @@ export default function KehadiranPanel({
     <Stack spacing={3}>
       <JudulTab judul="Kehadiran murid" keterangan={keterangan} aksi={aksiHeader || undefined} />
       {peringatanZona}
+      {belumTersedia}
       <PetunjukTab
-        butir={[
+        butir={terkunci ? [
+          <>Huruf <b>H</b> berarti hadir, <b>S</b> sakit, <b>I</b> izin, dan <b>A</b> alpa. Perbaikan dilakukan pada absensi mapel di Abseninaja.</>,
+          <>Sel <b>kosong berarti belum dicatat</b>, bukan alpa, dan tidak dihitung.</>,
+          <>Tulisan <b>manual</b> atau <b>impor</b> pada sel menandai catatan yang tidak berasal dari Abseninaja. <b>Buatan guru</b> menandai pertemuan yang dibuat di sini.</>,
+          'Menu titik tiga di kepala kolom berisi Ubah lingkup materi; pertemuan buatan guru juga dapat dihapus.',
+        ] : [
           <>Ketik <b>H</b> (hadir), <b>S</b> (sakit), <b>I</b> (izin), atau <b>A</b> (alpa, tanpa keterangan); kursor turun sendiri.</>,
           <>Sel <b>kosong berarti belum dicatat</b>, bukan alpa, dan tidak dihitung.</>,
           'Menu titik tiga di kepala kolom berisi Semua hadir (hanya mengisi sel yang kosong), Ubah, dan Hapus pertemuan.',
           'Kolom H S I A di kiri menghitung dari isian yang tampil.',
         ]}
       />
-      {pesan && <AlertOtomatis severity={pesan.jenis} pemicu={pesan} tombolTutup onTutup={() => setPesan(null)}>{pesan.teks}</AlertOtomatis>}
+      {pesanPanel}
       {adaGalatLokal && !pesan && (
         <Alert severity="warning">Ada sel dengan isian tidak sah (ditandai !). Perbaiki dulu sebelum menyimpan.</Alert>
       )}
@@ -348,22 +429,15 @@ export default function KehadiranPanel({
                     <Box>
                       <Box component="span" sx={{ display: 'block', fontWeight: 600, fontSize: 15, lineHeight: 1.25 }} title={`Pertemuan ke-${p.nomor}, ${tanggalPanjang(p.tanggal)}`}>{`P${p.nomor}`}</Box>
                       <Box component="span" sx={{ display: 'block', fontSize: 13, fontWeight: 400, color: w.sekunder, lineHeight: 1.3 }}>{tanggalPendek(p.tanggal)}</Box>
+                      {terkunci && p.sumber === 'LAD' && <span className="asal-kolom">buatan guru</span>}
                     </Box>
                     {!readOnly && (
                       <MenuAksiKolom
-                        label={`Aksi pertemuan ${p.nomor}: semua hadir, ubah, hapus`}
+                        label={terkunci
+                          ? `Aksi pertemuan ${p.nomor}: ubah lingkup materi${p.sumber === 'LAD' ? ', hapus' : ''}`
+                          : `Aksi pertemuan ${p.nomor}: semua hadir, ubah, hapus`}
                         judul={`Aksi pertemuan ${p.nomor}`}
-                        item={[
-                          {
-                            kunci: 'semua-hadir', teks: 'Semua hadir', ikon: <IconChecks size={20} />, onPilih: () => semuaHadir(p.id),
-                          },
-                          {
-                            kunci: 'ubah', teks: 'Ubah pertemuan', ikon: <IconPencil size={20} />, onPilih: () => setForm({ pertemuan: p }),
-                          },
-                          {
-                            kunci: 'hapus', teks: 'Hapus pertemuan', ikon: <IconTrash size={20} />, onPilih: () => setHapus(p), bahaya: true,
-                          },
-                        ]}
+                        item={aksiKolom(p)}
                       />
                     )}
                   </Stack>
@@ -395,6 +469,9 @@ export default function KehadiranPanel({
                     if (awalGrup.has(c) && c > 0) kelasSel += ' awal-lm';
                     let judulSel = kode ? TEKS_KODE[kode] : 'Belum dicatat';
                     if (galat) judulSel = galat; else if (diEdit) judulSel = `${judulSel} (belum disimpan)`;
+                    // Asal catatan hanya relevan pada kelas dari Abseninaja yang tersambung.
+                    const catatanAsal = terkunci && kode ? asalCatatan(asal.get(k)) : null;
+                    if (catatanAsal) judulSel = `${judulSel}, ${catatanAsal.teks}`;
                     return (
                       <td key={p.id} className={kelasSel} title={judulSel}>
                         <div className="isi">
@@ -402,16 +479,17 @@ export default function KehadiranPanel({
                             value={teks}
                             data-r={r}
                             data-c={c}
-                            readOnly={readOnly}
+                            readOnly={!bisaIsi}
                             autoComplete="off"
-                            aria-label={`Kehadiran ${s.nama}, pertemuan ${p.nomor}, ${tanggalPanjang(p.tanggal)}${kode ? `: ${TEKS_KODE[kode]}` : ': belum dicatat'}`}
+                            aria-label={`Kehadiran ${s.nama}, pertemuan ${p.nomor}, ${tanggalPanjang(p.tanggal)}${kode ? `: ${TEKS_KODE[kode]}` : ': belum dicatat'}${catatanAsal ? `, ${catatanAsal.teks}` : ''}`}
                             aria-invalid={galat ? 'true' : undefined}
                             onChange={(e) => ubahSel(k, e.target.value, r, c)}
                             onBlur={(e) => rapikanSel(k, e.target.value)}
-                            onPaste={(e) => !readOnly && tempel(e, r, c)}
+                            onPaste={(e) => tempel(e, r, c)}
                             onKeyDown={(e) => tombol(e, r, c)}
                           />
                           <span className="tanda">{galat && <span aria-hidden="true">!</span>}</span>
+                          {catatanAsal?.tanda && <span className="asal" aria-hidden="true">{catatanAsal.tanda}</span>}
                         </div>
                       </td>
                     );
@@ -423,7 +501,7 @@ export default function KehadiranPanel({
         </table>
       </Box>
 
-      {!readOnly && (
+      {bisaIsi && (
         <BilahSimpan
           jumlahKotor={jumlahKotor}
           sibuk={sibuk}
@@ -467,5 +545,7 @@ KehadiranPanel.propTypes = {
   }),
   readOnly: PropTypes.bool,
   kelolaMurid: PropTypes.bool,
+  terkunci: PropTypes.bool,
+  kehadiranTersedia: PropTypes.bool,
   onBerubah: PropTypes.func.isRequired,
 };

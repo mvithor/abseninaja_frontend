@@ -291,6 +291,8 @@ export default function LadKelas() {
             waktuSekolah={waktuSekolah}
             kelolaMurid={kelolaMurid || readOnly}
             readOnly={readOnly}
+            terkunci={kelas.kunci?.kehadiran === true}
+            kehadiranTersedia={Boolean(akses.kemampuan?.includes('kehadiran'))}
             onBerubah={muatUlang}
           />
         )}
