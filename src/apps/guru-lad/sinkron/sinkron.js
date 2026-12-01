@@ -66,7 +66,11 @@ export function opsiSinkron({
       } catch (error) {
         // Server yang tidak punya rutenya, atau sumbernya gagal dipasang: sama seperti tanpa kemampuan sinkron.
         if (error?.response?.status === 404) return null;
-        if (!sedangBerjalan(error)) throw error;
+        if (!sedangBerjalan(error)) {
+          // Habis waktu di klien: server mungkin sudah menulis sebagian atau seluruhnya (28.5), jadi daftar dibaca lagi.
+          if (error?.code === 'ECONNABORTED') muatUlang();
+          throw error;
+        }
         // Bukan galat bagi guru: tunggu sinkron yang lain, lalu baca daftarnya. Rute sinkron tidak dikirim ulang.
         await jeda(detikTunggu(error));
         muatUlang();

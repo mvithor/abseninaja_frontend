@@ -24,5 +24,8 @@ export default function useAksesLad() {
     ditolak: status === 403,
     pesan: error?.response?.data?.msg,
     aturanVersi: data?.aturan_versi,
+    // Tombol yang boleh tampil bagi akun ini (28.7.1) dan paket yang terpasang. Backend lama tidak mengirim keduanya.
+    izin: data?.izin,
+    kemampuan: data?.kemampuan,
   };
 }

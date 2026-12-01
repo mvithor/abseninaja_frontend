@@ -141,6 +141,14 @@ test('jaringan putus, 403, 429, dan 500 tetap galat, tanpa muat ulang dan tanpa 
   }
 });
 
+test('habis waktu di klien memuat ulang daftar karena server mungkin sudah menulis, tanpa kirim ulang', async () => {
+  const { qc, catatan, opsi } = pasang(() => { throw Object.assign(new Error('timeout'), { isAxiosError: true, code: 'ECONNABORTED' }); });
+  await assert.rejects(qc.fetchQuery(opsi()));
+  assert.equal(catatan.muatUlang, 1);
+  assert.equal(catatan.kiriman.length, 1);
+  qc.clear();
+});
+
 test('jawaban yang tiba sesudah ganti akun tidak memuat ulang daftar akun berikutnya', async () => {
   for (const akhir of [() => PENUH, () => { throw galatServer(409, { kode: 'SINKRON_BERJALAN' }); }]) {
     let nomor = 1;
