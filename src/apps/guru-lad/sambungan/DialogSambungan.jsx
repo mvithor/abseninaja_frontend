@@ -5,11 +5,13 @@ import {
   Stack, Typography,
 } from '@mui/material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
-import { ringkasSambungan } from './sambungan';
+import { penandaSah, ringkasSambungan } from './sambungan';
 import { KALIMAT_KEPUTUSAN, adaYangBelumTampil } from './kehadiranSambung';
 import BagianKehadiran from './BagianKehadiran';
 
 const TEKS_SUMBER_BERUBAH = 'Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang.';
+
+const TANPA_PENANDA = 'Server tidak mengirim penanda perbedaan, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
 
 const TIDAK_BERUBAH = [
   'Nilai TP, nilai proyek, dan remedial.',
@@ -110,7 +112,8 @@ export default function DialogSambungan({
   const tampilkan = (kelompok, banyak) => setTerlihat({ penanda, batas: { ...batas, [kelompok]: banyak } });
   const tertahan = Boolean(ringkas?.kehadiran.tertahan);
   const belumSemua = Boolean(ringkas) && adaYangBelumTampil(ringkas.kehadiran, batas);
-  const belumBolehSetuju = tertahan || belumSemua;
+  const tanpaPenanda = penandaSah(pratinjau) === null;
+  const belumBolehSetuju = tertahan || belumSemua || tanpaPenanda;
   return (
     <Dialog
       open={buka}
@@ -141,6 +144,7 @@ export default function DialogSambungan({
             <Alert severity="info">Belum dapat disambung kembali: penugasan mengajar kelas ini belum kembali di Abseninaja.</Alert>
           )}
           {tampil && <BagianPerbedaan r={ringkas} batas={batas} onTampilkan={tampilkan} />}
+          {tampil && tanpaPenanda && <Alert severity="error">{TANPA_PENANDA}</Alert>}
           {tampil && belumSemua && !tertahan && (
             <Alert severity="info">Tampilkan semua isian guru di atas sebelum menyetujui.</Alert>
           )}

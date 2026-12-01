@@ -176,6 +176,16 @@ describe('Persetujuan', () => {
     assert.equal(p.dialog().setuju, false);
   });
 
+  for (const [nama, penanda] of [['tidak ada', undefined], ['teks kosong', ''], ['bukan teks', 7], ['null', null]]) {
+    it(`penanda ${nama}: tidak dapat disetujui dan tidak ada yang dikirim`, async () => {
+      const p = pasang({ pratinjau: { data: { ...BISA, penanda } } });
+      p.buka();
+      await p.setujui();
+      assert.equal(p.dialog().setuju, false);
+      assert.equal(globalThis.__kiriman.length, 0);
+    });
+  }
+
   it('menutup layar mengosongkan centang', () => {
     const p = pasang();
     p.buka();
@@ -410,6 +420,21 @@ describe('Isi layar persetujuan', () => {
     assert.equal(kirim.tombol.includes('Batalkan'), false);
     const jalan = layar({ setuju: true, proses: { tunggu: { alasan: 'berjalan', detik: 10, percobaan: 1 } } });
     assert.match(jalan.teks, /Persetujuan belum dijalankan.*10 detik/);
+  });
+
+  it('penanda yang tidak sah: disebut, dan centang serta tombol kirim mati', () => {
+    const l = layar({ setuju: false, pratinjau: { ...BISA, penanda: '' } });
+    assert.match(l.teks, /Server tidak mengirim penanda perbedaan, jadi sambung kembali belum dapat disetujui di sini/);
+    assert.equal(l.centang.disabled, true);
+    assert.equal(l.kirim.disabled, true);
+    assert.doesNotMatch(layar().teks, /penanda perbedaan/);
+  });
+
+  it('selagi dikirim layar tidak dapat ditutup lewat Escape atau latar', () => {
+    const onTutup = () => {};
+    const tutup = (ubah) => cariNama(layar({ onTutup, ...ubah }).pohon, 'Dialog').props.onClose;
+    assert.equal(tutup({}), onTutup);
+    assert.equal(tutup({ setuju: true, proses: { tunggu: null } }), undefined);
   });
 
   it('belum dapat disambung di tengah jalan: tanpa centang dan tanpa tombol kirim', () => {

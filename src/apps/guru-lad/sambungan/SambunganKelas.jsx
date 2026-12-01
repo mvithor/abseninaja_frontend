@@ -9,7 +9,8 @@ import { bacaSambungan, sambungKelas, kunciLad } from '../api';
 import { tanggalPanjang } from '../kehadiran/kehadiran';
 import DialogSambungan from './DialogSambungan';
 import {
-  catatanSambung, kelasTerputus, kunciSambungan, opsiSambungan, persetujuanBertahan, prosesSambung, teksBerhasil, teksGalatBaca,
+  catatanSambung, kelasTerputus, kunciSambungan, opsiSambungan, penandaSah, persetujuanBertahan, prosesSambung, teksBerhasil,
+  teksGalatBaca,
 } from './sambungan';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
@@ -41,7 +42,7 @@ export default function SambunganKelas({
   useEffect(() => () => berjalan.current?.abort(), []);
 
   const data = terputus ? kueri.data : undefined;
-  const penanda = data?.bisa_disambung ? data.penanda : null;
+  const penanda = data?.bisa_disambung ? penandaSah(data) : null;
   const setuju = penanda !== null && setujuUntuk === penanda;
   const sudahTersambung = data?.tersambung === true;
 

@@ -38,6 +38,11 @@ export function opsiSambungan({ userId, kelasId, baca }) {
 
 // ---------------------------------------------------------------- isi layar persetujuan
 
+/** Penanda perbedaan yang dapat disetujui: teks tidak kosong; selain itu `null` (tidak ada yang boleh dikirim). */
+export const penandaSah = (pratinjau) => (
+  typeof pratinjau?.penanda === 'string' && pratinjau.penanda.trim() !== '' ? pratinjau.penanda : null
+);
+
 const LABEL_IDENTITAS = {
   nama_kelas: 'Nama kelas', mapel: 'Mata pelajaran', semester: 'Semester', tahun_ajaran: 'Tahun ajaran',
 };
