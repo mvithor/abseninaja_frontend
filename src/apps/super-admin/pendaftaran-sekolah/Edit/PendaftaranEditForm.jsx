@@ -61,6 +61,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
 
   const [pilihan, setPilihan] = useState(TANPA_PILIHAN);
   const [konfirmasi, setKonfirmasi] = useState(null);
+  const [dataBerganti, setDataBerganti] = useState(false);
   const [galat, setGalat] = useState(null);
   const [pesanSukses, setPesanSukses] = useState('');
 
@@ -130,17 +131,29 @@ const PendaftaranEditForm = ({ id, awal }) => {
   // Sesudah berhasil, formulir tetap terkunci sampai pindah ke daftar.
   const terkunci = sedangMenyimpan || kunci.terkunci || Boolean(pesanSukses);
 
+  // Nilai tersimpan berganti selagi dialog terbuka: konfirmasi atas nilai lama tidak berlaku.
+  const dialogBerlaku = konfirmasi
+    && konfirmasi.bentukLama === bentukLama
+    && (konfirmasi.badan.status_id === undefined || konfirmasi.statusLama === tersimpan.status_id);
+  // Konfirmasi usang dibuang agar Simpan tidak buntu; tidak ada kiriman otomatis.
+  useEffect(() => {
+    if (!konfirmasi || dialogBerlaku) return;
+    setKonfirmasi(null);
+    setDataBerganti(true);
+  }, [konfirmasi, dialogBerlaku]);
+
   // Tombol Simpan berada di bawah; pada layar sempit hasil di bagian atas digulirkan agar terlihat.
   const hasilRef = useRef(null);
   useEffect(() => {
-    if (galat || pesanSukses || kunci.terkunci) hasilRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [galat, pesanSukses, kunci.terkunci]);
+    if (galat || pesanSukses || kunci.terkunci || dataBerganti) hasilRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [galat, pesanSukses, kunci.terkunci, dataBerganti]);
 
   const kirim = (isiBadan) => {
     if (kunciKirimRef.current || terkunci) return;
     kunciKirimRef.current = true;
     kunci.tutupCatatan();
     setGalat(null);
+    setDataBerganti(false);
     simpan.mutate({ id, badan: isiBadan });
   };
 
@@ -151,9 +164,10 @@ const PendaftaranEditForm = ({ id, awal }) => {
 
   const tekanSimpan = (e) => {
     e.preventDefault();
-    if (!adaPerubahan || konfirmasi || terkunci || kunciKirimRef.current) return;
+    if (!adaPerubahan || dialogBerlaku || terkunci || kunciKirimRef.current) return;
     if (badan.bentuk_pendidikan_kode) {
-      setKonfirmasi({ badan, bentukLama });
+      setDataBerganti(false);
+      setKonfirmasi({ badan, bentukLama, statusLama: tersimpan.status_id });
       return;
     }
     kirim(badan);
@@ -163,9 +177,6 @@ const PendaftaranEditForm = ({ id, awal }) => {
     setKonfirmasi(null);
     kirim(konfirmasi.badan);
   };
-
-  // Nilai tersimpan berganti selagi dialog terbuka: konfirmasi atas nilai lama tidak berlaku.
-  const dialogBerlaku = konfirmasi && konfirmasi.bentukLama === bentukLama;
 
   const rincian = [
     ['Nama Sekolah', tersimpan.nama],
@@ -192,6 +203,15 @@ const PendaftaranEditForm = ({ id, awal }) => {
               : 'Isian sama dengan data server.'}
           </Typography>
         </CatatanSesudahMuatUlang>
+        {dataBerganti ? (
+          <Alert severity="warning" role="alert" onClose={() => setDataBerganti(false)} sx={{ mb: 2 }}>
+            {adaPerubahan
+              ? 'Data server berubah selagi konfirmasi terbuka, sehingga belum ada yang dikirim. Periksa nilai '
+                + 'tersimpan di bawah isian, lalu tekan Simpan lagi.'
+              : 'Data server berubah selagi konfirmasi terbuka. Isian sudah sama dengan data server; tidak ada yang '
+                + 'perlu disimpan.'}
+          </Alert>
+        ) : null}
         <PanelGalatSimpan galat={galat} onTutup={() => setGalat(null)} />
         {pesanSukses ? <Alert severity="success" sx={{ mb: 2 }}>{pesanSukses}</Alert> : null}
       </Box>

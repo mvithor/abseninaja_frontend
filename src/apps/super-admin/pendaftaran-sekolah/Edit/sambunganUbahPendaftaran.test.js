@@ -375,6 +375,67 @@ describe('galat dan kunci kirim', () => {
   });
 });
 
+describe('data server berganti selagi dialog terbuka', () => {
+  const bukaDialog = (f) => {
+    f.pilih('bentuk_pendidikan_kode', 'MTs');
+    f.simpan();
+    assert.notEqual(f.dialog(), null);
+  };
+
+  it('bentuk berganti: konfirmasi dibuang, pengguna diberi tahu, tanpa kiriman; Simpan membuka konfirmasi baru', () => {
+    const f = pasangForm();
+    bukaDialog(f);
+    f.keadaan.server = sekolah({ bentuk_pendidikan_kode: 'SMK' });
+    assert.equal(f.dialog(), null);
+    assert.match(f.teks(), /Data server berubah/);
+    assert.match(f.teks(), /tekan Simpan lagi/);
+    assert.equal(f.keadaan.kiriman.length, 0);
+    assert.equal(f.simpanMati(), false);
+    f.simpan();
+    assert.equal(f.dialog().bentukLama, 'Sekolah Menengah Kejuruan (SMK)');
+    assert.doesNotMatch(f.teks(), /Data server berubah/);
+    f.dialog().onKonfirmasi();
+    assert.equal(f.keadaan.kiriman.length, 1);
+  });
+
+  it('nilai server kembali ke semula sesudah dibatalkan: dialog lama tidak muncul lagi sendiri', () => {
+    const f = pasangForm();
+    bukaDialog(f);
+    f.keadaan.server = sekolah({ bentuk_pendidikan_kode: 'SMK' });
+    f.pohon();
+    f.keadaan.server = sekolah();
+    assert.equal(f.dialog(), null);
+  });
+
+  it('bentuk server sudah sama dengan pilihan: dinyatakan tidak ada yang perlu disimpan', () => {
+    const f = pasangForm();
+    bukaDialog(f);
+    f.keadaan.server = sekolah({ bentuk_pendidikan_kode: 'MTs' });
+    assert.equal(f.dialog(), null);
+    assert.match(f.teks(), /Data server berubah/);
+    assert.match(f.teks(), /tidak ada yang perlu disimpan/);
+    assert.equal(f.simpanMati(), true);
+  });
+
+  it('status berganti saat kiriman memuat status: konfirmasi dibuang', () => {
+    const f = pasangForm();
+    f.pilih('status_id', 1);
+    bukaDialog(f);
+    f.keadaan.server = sekolah({ status_id: 2 });
+    assert.equal(f.dialog(), null);
+    assert.match(f.teks(), /Data server berubah/);
+    assert.equal(f.keadaan.kiriman.length, 0);
+  });
+
+  it('status berganti saat kiriman tidak memuat status: konfirmasi tetap berlaku', () => {
+    const f = pasangForm();
+    bukaDialog(f);
+    f.keadaan.server = sekolah({ status_id: 1 });
+    assert.notEqual(f.dialog(), null);
+    assert.doesNotMatch(f.teks(), /Data server berubah/);
+  });
+});
+
 describe('sesudah berhasil tidak ada daftar lama', () => {
   const isiCache = () => {
     qc.setQueryData(['fitur-tambahan-sekolah-list'], [{ id: 12, bentuk_pendidikan: null }]);
