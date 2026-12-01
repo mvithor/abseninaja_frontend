@@ -481,6 +481,55 @@ describe('Panel sinkron', () => {
   });
 });
 
+describe('Kelas yang menunggu persetujuan sambung kembali', () => {
+  const hasil = {
+    selesai: true, gagal: [], peringatan: [],
+    menunggu_konfirmasi: [{ kelas_mapel_id: 31, nama_kelas: 'VII A' }, { kelas_mapel_id: 32, nama_kelas: 'VII B' }],
+  };
+  const tombol = (props) => {
+    siapkan(SEKOLAH);
+    const dibuka = [];
+    const pohon = renderDangkal(m.panel.default, {
+      sinkron: { aktif: true, hasil, galat: null, memuat: false, perbarui: () => {} },
+      onBukaKelas: (id) => dibuka.push(id), ...props,
+    }).render();
+    const alert = cariNama(pohon, 'AlertOtomatis');
+    return { dibuka, tautan: cariSemua(alert, (_e, n) => n === 'Link'), teks: teksPohon(alert.props.children) };
+  };
+
+  it('tiap nama kelas menaut ke kelasnya', () => {
+    const t = tombol({});
+    assert.deepEqual(t.tautan.map((x) => teksPohon(x)), ['VII A', 'VII B']);
+    t.tautan[1].props.onClick();
+    assert.deepEqual(t.dibuka, [32]);
+  });
+
+  it('kelas yang sedang dibuka tidak menaut ke dirinya sendiri', () => {
+    const t = tombol({ kelasKini: 31 });
+    assert.deepEqual(t.tautan.map((x) => teksPohon(x)), ['VII B']);
+    assert.match(t.teks, /VII A \(kelas ini\)/);
+  });
+
+  it('halaman kelas dan Beranda memberi jalan membuka kelas', () => {
+    const b = beranda(SEKOLAH);
+    assert.equal(typeof cariNama(b.pohon, 'PanelSinkron').props.onBukaKelas, 'function');
+  });
+
+  it('layar sambung kembali dipasang per kelas pada kelas dari Abseninaja saja', () => {
+    const pasangan = (kelasUbah) => {
+      const data = {
+        kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', ...kelasUbah },
+        siswa: [], lm: [], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [], waktu_sekolah: null,
+      };
+      siapkan(SEKOLAH, { params: { kelasId: '1' }, kueri: { masukan: { data } } });
+      return cariNama(renderDangkal(m.halamanKelas.default).render(), 'SambunganKelas');
+    };
+    assert.equal(pasangan({ sumber: 'ABSENIN' }).key, '1');
+    assert.equal(pasangan({ sumber: 'LAD' }), null);
+    assert.equal(pasangan({}), null);
+  });
+});
+
 describe('Keterangan kelas tanpa murid', () => {
   const ringkasan = {
     data: { struktur_kosong: false, galat: [], kartu: { jumlah_siswa: 0 } }, isLoading: false, error: null,

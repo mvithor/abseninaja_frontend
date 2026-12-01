@@ -162,7 +162,7 @@ export default function LadBeranda() {
             </Box>
           </Box>
 
-          <PanelSinkron sinkron={sinkron} />
+          <PanelSinkron sinkron={sinkron} onBukaKelas={bukaKelas} />
 
           {info && <AlertOtomatis severity="success" tombolTutup onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
           {infoPeringatan && <Alert severity="warning" onClose={() => setInfoPeringatan('')}>{infoPeringatan}</Alert>}

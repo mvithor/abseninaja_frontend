@@ -125,7 +125,6 @@ export async function prosesSambung({
     if (!masihSah()) return { jenis: 'diabaikan' };
     let jawaban;
     try {
-      // eslint-disable-next-line no-await-in-loop
       jawaban = await kirim(badan);
     } catch (error) {
       if (!masihSah()) return { jenis: 'diabaikan' };
@@ -134,7 +133,6 @@ export async function prosesSambung({
       if (jenis === 'sibuk' && percobaan > MAKS_ULANG_SIBUK) return { jenis: 'sibukHabis', error };
       const detik = detikUlang(error, percobaan);
       onTunggu?.({ alasan: jenis, detik, percobaan });
-      // eslint-disable-next-line no-await-in-loop
       await jeda(detik, signal);
       if (!masihSah()) return { jenis: 'diabaikan' };
       if (signal?.aborted) return { jenis: 'dibatalkan' };

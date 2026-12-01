@@ -28,6 +28,7 @@ import { ringkasAmbang } from 'src/apps/guru-lad/rentang';
 import { bolehKelolaMuridKelas } from 'src/apps/guru-lad/izin';
 import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
+import SambunganKelas from 'src/apps/guru-lad/sambungan/SambunganKelas';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -193,7 +194,14 @@ export default function LadKelas() {
               <TombolSinkron sinkron={sinkron} sx={{ width: { xs: '100%', sm: 'auto' } }} />
             </Box>
           )}
-          <PanelSinkron sinkron={sinkron} />
+          <PanelSinkron
+            sinkron={sinkron}
+            kelasKini={kelas.id}
+            onBukaKelas={(id) => navigate(`${DASAR}/kelas/${id}`)}
+          />
+          {!readOnly && kelas.sumber === 'ABSENIN' && (
+            <SambunganKelas key={kelasId} kelasId={kelasId} kelas={kelas} siswa={siswa} onBerubah={muatUlang} />
+          )}
           <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
             <Typography sx={{ fontSize: 14, color: w.sekunder }}>{meta}</Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', fontSize: 14, color: w.sekunder }}>

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Box, Button, CircularProgress, Link } from '@mui/material';
 import { IconRefresh } from '@tabler/icons-react';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { teksServerAman } from 'src/utils/hasilTidakPasti';
@@ -30,12 +30,23 @@ const alasanGalat = (error) => {
 
 const sambung = (teks) => (/[.!?]$/.test(teks) ? teks : `${teks}.`);
 
+/** Nama kelas yang menunggu persetujuan, masing-masing menaut ke kelasnya; persetujuannya ada di halaman kelas itu. */
+const daftarMenunggu = (daftar, kelasKini, onBukaKelas) => daftar.map((k, i) => (
+  <Fragment key={k.id}>
+    {i > 0 && ', '}
+    {k.id === kelasKini ? `${k.nama} (kelas ini)` : (
+      <Link component="button" type="button" onClick={() => onBukaKelas(k.id)} sx={{ font: 'inherit', fontWeight: 700, verticalAlign: 'baseline' }}>
+        {k.nama}
+      </Link>
+    )}
+  </Fragment>
+));
+
 /**
  * Keterangan hasil sinkron. Semuanya menetap (durasi 0) karena berisi hal yang perlu dibaca atau dilanjutkan; masing-
- * masing dapat ditutup dan muncul lagi bila ada jawaban baru. Persetujuan sambung kembali belum ada di web ini, jadi
- * kelas yang menunggu hanya disebut.
+ * masing dapat ditutup dan muncul lagi bila ada jawaban baru. `kelasKini`: ID kelas yang sedang dibuka.
  */
-export default function PanelSinkron({ sinkron }) {
+export default function PanelSinkron({ sinkron, kelasKini, onBukaKelas }) {
   const [ditutup, setDitutup] = useState({});
   if (!sinkron.aktif) return null;
   const { hasil, galat, memuat } = sinkron;
@@ -63,11 +74,19 @@ export default function PanelSinkron({ sinkron }) {
       `Pembaruan belum selesai.${r.gagal.length ? ` Belum tersalin: ${r.gagal.join(', ')}.` : ''} Kelas lain sudah tersimpan.`,
       <Button color="inherit" onClick={sinkron.perbarui} disabled={memuat}>Lanjutkan pembaruan</Button>,
     ),
-    r.menunggu.length > 0 && alert('menunggu', hasil, 'info', `Belum disambung kembali karena isinya berbeda dengan Abseninaja: ${r.menunggu.map((k) => k.nama).join(', ')}. Data kelas di sini tidak diubah.`),
+    r.menunggu.length > 0 && alert('menunggu', hasil, 'info', (
+      <>
+        Menunggu persetujuan untuk disambung kembali karena berbeda dengan Abseninaja:{' '}
+        {daftarMenunggu(r.menunggu, kelasKini, onBukaKelas)}
+        . Data kelas di sini belum diubah.
+      </>
+    )),
     r.peringatan.length > 0 && alert('peringatan', hasil, 'info', `Catatan dari Abseninaja: ${r.peringatan.join('; ')}.`),
   ].filter(Boolean);
 
   if (daftar.length === 0) return null;
   return <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>{daftar}</Box>;
 }
-PanelSinkron.propTypes = { sinkron: PropTypes.object.isRequired };
+PanelSinkron.propTypes = {
+  sinkron: PropTypes.object.isRequired, kelasKini: PropTypes.number, onBukaKelas: PropTypes.func.isRequired,
+};

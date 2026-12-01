@@ -258,7 +258,7 @@ describe('Persetujuan', () => {
     p.buka();
     p.dialog().onCentang(true);
     const jalan = p.dialog().onSetuju();
-    await new Promise((selesai) => { setImmediate(selesai); });
+    await new Promise((selesai) => { setTimeout(selesai, 0); });
     assert.deepEqual(p.dialog().proses.tunggu, { alasan: 'sibuk', detik: 30, percobaan: 1 });
     p.dialog().onBatalkan();
     await jalan;
