@@ -95,6 +95,13 @@ describe('Kelas tersambung', () => {
     assert.deepEqual(p.alert().filter((a) => a.severity === 'warning'), [], 'tanpa peringatan isian dibuang');
   });
 
+  it('meninggalkan sel berisi kata penuh tidak membuat isian', () => {
+    const p = panel();
+    p.isian()[0].onBlur({ target: { value: 'sakit' } });
+    assert.equal(p.isian()[0].value, 'H');
+    assert.deepEqual(p.alert().filter((a) => a.severity === 'warning'), []);
+  });
+
   it('hapus hanya pada pertemuan buatan guru; kaitan lingkup materi pada keduanya', () => {
     const p = panel();
     assert.deepEqual(p.menu(1).item.map((x) => x.teks), ['Ubah lingkup materi']);

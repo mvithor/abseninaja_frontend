@@ -188,6 +188,7 @@ export default function KehadiranPanel({
   };
 
   const rapikanSel = (k, teks) => {
+    if (!bisaIsi) return;
     // Kata penuh ("Sakit", "TK") dijadikan kode baku saat sel ditinggalkan.
     const b = bacaKodeSel(teks);
     if (!b.galat && b.kode !== null && teks !== b.kode) setEdit((prev) => terapkanIsian(prev, k, b.kode, server));
