@@ -13,6 +13,7 @@ const PESAN_BUKAN_DOCX = 'Berkas Word harus berformat .docx';
 export const validasiFileWord = (file) => {
   if (!file) return 'Pilih berkas Word (.docx) terlebih dahulu';
   if (!/\.docx$/i.test(file.name || '')) return PESAN_BUKAN_DOCX;
+  if (file.size === 0) return 'Berkas Word kosong (0 byte). Pilih berkas lain.';
   const hasil = validasiSatuBerkasUnggah(file, { formatDiizinkan: ['docx'], batasDokumenByte: MAX_PDF_SIZE });
   if (hasil.valid) return '';
   return hasil.galat[0].kode === 'TIPE_TIDAK_DIDUKUNG' ? PESAN_BUKAN_DOCX : hasil.pesan;
@@ -56,14 +57,12 @@ export const perluDuaLangkah = (pdf, word) =>
   Boolean(pdf && word) && pdf.size + word.size > BATAS_BADAN_BYTE - CADANGAN_FORMULIR_BYTE;
 
 /** Jawaban 200 `tidak_berubah`: tidak ada versi baru, jadi status yang disebut hanya yang dikirim server. */
-export const jelaskanTidakBerubah = (badan) => {
+export const jelaskanTidakBerubah = (badan, { denganWord = true } = {}) => {
   const pesan = `${(badan?.msg || 'Berkas sudah tersimpan, tidak ada yang berubah').replace(/\.$/, '')}.`;
   const status = badan?.data?.status;
   if (status === STATUS_PERANGKAT.PERLU_REVISI) {
-    return {
-      severity: 'warning',
-      pesan: `${pesan} Status tetap Perlu Revisi. Ubah salah satu berkas (PDF atau Word), lalu unggah lagi.`,
-    };
+    const yangDiubah = denganWord ? 'salah satu berkas (PDF atau Word)' : 'berkas PDF';
+    return { severity: 'warning', pesan: `${pesan} Status tetap Perlu Revisi. Ubah ${yangDiubah}, lalu unggah lagi.` };
   }
   const label = STATUS_CONFIG[status]?.label;
   return { severity: 'info', pesan: label ? `${pesan} Status dokumen: ${label}.` : pesan };

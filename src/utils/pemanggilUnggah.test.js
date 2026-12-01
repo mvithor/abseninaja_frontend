@@ -40,6 +40,11 @@ const lewatMutasi = (isi, urutan = 0) => async (layar) => {
   };
 };
 
+/** Dialog lampiran hanya mengirim berkas Word sah, jadi berkas dipilih dulu seperti pengguna. */
+const pilihBerkasWord = (render) => {
+  cariSemua(render(), (_e, n) => n === 'PilihBerkas')[0].props.onPilih(new File(['PK'], 'kktp.docx'));
+};
+
 const imporLayar = (berkas) => ({ berkas, props: {}, jalankan: lewatTombolImpor });
 
 const LAYAR = {
@@ -76,8 +81,9 @@ const LAYAR = {
     berkas: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
     props: {
       target: { penugasan: { id: 1 }, dokumen: { id: 'd-1', versi_terakhir: 1, jenis: { kode: 'kktp' } } },
-      onClose: () => {}, onSuccess: () => {},
+      lampiranWord: true, onClose: () => {}, onSuccess: () => {},
     },
+    siapkan: pilihBerkasWord,
     jalankan: lewatMutasi(undefined),
   },
   periksaBlankoLad: {
@@ -160,6 +166,7 @@ async function jalankanLayar(nama, { gantiSesi }) {
       response: { status: 503, data: { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, headers: { 'retry-after': '1' } },
     });
   });
+  layar.siapkan?.(render);
   const aksi = await layar.jalankan({ render, mutasi, sesiAwal: kunci.sesi() });
   pesan.length = 0;
 
@@ -212,10 +219,11 @@ describe('sepuluh mutasi unggah saat luring', () => {
     it(`${nama}: gagal seketika tanpa jeda, dan tidak terkirim sendiri ketika daring`, async () => {
       let daring = false;
       const kiriman = [];
-      const { opsi, queryClient } = siapkanLayar(nama, async (config) => {
+      const { layar, render, opsi, queryClient } = siapkanLayar(nama, async (config) => {
         kiriman.push(daring);
         throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', config });
       });
+      layar.siapkan?.(render);
       onlineManager.setOnline(false);
       queryClient.mount();
       try {

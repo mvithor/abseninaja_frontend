@@ -29,8 +29,16 @@ before(async () => {
     unggah: 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
     lampiran: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
     kartu: 'src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard.jsx',
+    halaman: 'src/views/apps/guru-sekolah/perangkat-ajar/PerangkatAjarSaya.jsx',
   }, {
-    tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { request: (c) => globalThis.__uji.server(c) };' },
+    tiruan: {
+      '(^|/)axiosInstance(\\.js)?$': 'export default { request: (c) => globalThis.__uji.server(c) };',
+      'useSemesterTerpilih$': 'export const useSemesterTerpilih = () => ({ options: [], semesterId: "s-1" });'
+        + 'export const labelSemester = () => "";',
+      'usePerangkatSaya$': 'export const usePerangkatSaya = () => globalThis.__uji.perangkat;',
+      'useSchoolTimezone$': 'export const useSchoolTimezone = () => "Asia/Jakarta";',
+      '(PdfPreviewDialog|RiwayatVersiDialog)$': 'export default function Tiruan() { return null; }',
+    },
   });
 });
 
@@ -171,6 +179,82 @@ describe('UnggahPerangkatAjarDialog: dua langkah', () => {
   });
 });
 
+describe('UnggahPerangkatAjarDialog: kemampuan hilang di tengah jalan', () => {
+  const hanyaTutup = (dialog) => {
+    assert.equal(dialog.pemilih().length, 1);
+    assert.equal(dialog.tombol('Kirim Word'), null);
+    assert.equal(dialog.tombol('Unggah'), null);
+    assert.ok(dialog.tombol('Tutup'));
+    assert.match(dialog.peringatan(), /PDF sudah tersimpan sebagai versi 3/);
+    assert.match(dialog.peringatan(), /Lampiran Word tidak tersedia/);
+    assert.doesNotMatch(dialog.peringatan(), /Lampirkan Word|Kirim Word/);
+    assert.equal(dialog.status().galatUnggah, null);
+  };
+
+  it('keadaan tersimpan: keterangan jujur, tanpa tombol kirim, tanpa permintaan lanjutan', async () => {
+    const dialog = pasangDuaLangkah({ data: DOKUMEN_TERSIMPAN }, galatServer(409, 'FITUR_TIDAK_TERSEDIA'));
+    await dialog.tekan('Unggah');
+    dialog.ubahProps({ lampiranWord: false });
+    hanyaTutup(dialog);
+    assert.match(dialog.peringatan(), /Word tidak dikirim/);
+    dialog.status().onCobaLagi();
+    await tunggu();
+    assert.equal(dialog.kiriman.length, 2);
+  });
+
+  it('keadaan tersimpan sesudah putus jaringan: Word disebut belum dapat dipastikan', async () => {
+    const dialog = pasangDuaLangkah({ data: DOKUMEN_TERSIMPAN }, galatJaringan());
+    await dialog.tekan('Unggah');
+    dialog.ubahProps({ lampiranWord: false });
+    hanyaTutup(dialog);
+    assert.match(dialog.peringatan(), /belum dapat dipastikan/);
+  });
+
+  it('hilang selagi PDF terkirim: Word tidak menyusul', async () => {
+    let selesai;
+    const dialog = pasangDuaLangkah(() => new Promise((jawab) => { selesai = jawab; }), { data: {} });
+    await dialog.tekan('Unggah');
+    dialog.ubahProps({ lampiranWord: false });
+    selesai({ data: DOKUMEN_TERSIMPAN });
+    await tunggu();
+    assert.deepEqual(dialog.kiriman.map((k) => k.url), [URL_UNGGAH]);
+    assert.deepEqual(dialog.sukses, []);
+    hanyaTutup(dialog);
+  });
+
+  it('sebelum langkah pertama: tanpa peringatan 10 MiB', () => {
+    const dialog = pasangDuaLangkah();
+    dialog.ubahProps({ lampiranWord: false });
+    assert.doesNotMatch(dialog.peringatan(), /10 MiB|dua langkah|Word/);
+  });
+
+  it('tawaran dua langkah dan pesan batas gabungan ikut hilang', async () => {
+    const tawaran = 'Kirim dua langkah (PDF dulu, lalu Word)';
+    const dialog = pasangUnggah({}, galatServer(413, 'UKURAN_TOTAL_MELEBIHI_BATAS'), { msg: 'ok' });
+    dialog.pilihPdf();
+    dialog.pilihWord();
+    await dialog.tekan('Unggah');
+    assert.ok(dialog.tombol(tawaran));
+    dialog.ubahProps({ lampiranWord: false });
+    assert.equal(dialog.tombol(tawaran), null);
+    assert.equal(dialog.status().galatUnggah, null);
+    await dialog.tekan('Unggah');
+    assert.deepEqual(Object.keys(dialog.kiriman[1].isi), ['penugasan_id', 'jenis', 'file']);
+  });
+
+  it('keterangan tidak_berubah tidak lagi menyebut Word', async () => {
+    const dialog = pasangUnggah(
+      { dokumen: { status: 'perlu_revisi' } },
+      { tidak_berubah: true, msg: 'Berkas sama', data: { status: 'perlu_revisi' } },
+    );
+    dialog.pilihPdf();
+    await dialog.tekan('Unggah');
+    dialog.ubahProps({ lampiranWord: false });
+    assert.match(dialog.peringatan(), /Status tetap Perlu Revisi/);
+    assert.doesNotMatch(dialog.peringatan(), /Word/);
+  });
+});
+
 describe('UnggahPerangkatAjarDialog: jawaban server', () => {
   it('tidak_berubah: dialog tetap terbuka, status asli ditampilkan, kirim ulang terkunci', async () => {
     const dialog = pasangUnggah(
@@ -221,6 +305,38 @@ describe('LampiranWordDialog', () => {
     assert.equal(dialog.tombol('Lampirkan').props.disabled, true);
     assert.ok(dialog.usang.includes('guru-perangkat-saya'));
     assert.deepEqual(dialog.sukses, []);
+  });
+});
+
+describe('LampiranWordDialog: kemampuan hilang saat terbuka', () => {
+  it('pemilih, tombol kirim, dan permintaan mati; PDF disebut tetap tersimpan', async () => {
+    const dialog = pasangLampiran(galatServer(502, 'PENYIMPANAN_GAGAL'), { data: {} });
+    dialog.pilihWord();
+    await dialog.tekan('Lampirkan');
+    dialog.ubahProps({ lampiranWord: false });
+    assert.equal(dialog.pemilih().length, 0);
+    assert.equal(dialog.tombol('Lampirkan'), null);
+    assert.ok(dialog.tombol('Tutup'));
+    assert.match(dialog.peringatan(), /Lampiran Word tidak tersedia/);
+    assert.match(dialog.peringatan(), /PDF versi 3 tetap tersimpan/);
+    assert.equal(dialog.status().galatUnggah, null);
+    dialog.status().onCobaLagi();
+    await tunggu();
+    assert.equal(dialog.kiriman.length, 1);
+  });
+
+  it('halaman meneruskan kemampuan terkini ke dialog lampiran', () => {
+    const perangkat = { penugasanList: [{ id: 7, dokumen: [] }], lampiranWord: true, isLoading: false };
+    globalThis.__uji = { perangkat };
+    let pohon;
+    const dangkal = renderDangkal(() => { pohon = m.halaman.default(); return pohon; });
+    const cari = (nama) => cariSemua(pohon, (_e, n) => n === nama)[0]?.props;
+    cari('PenugasanSayaCard').onLampirkan({ id: 7 }, { id: 'd-1' });
+    dangkal.render();
+    assert.equal(cari('LampiranWordDialog').lampiranWord, true);
+    globalThis.__uji.perangkat = { ...perangkat, lampiranWord: false };
+    dangkal.render();
+    assert.equal(cari('LampiranWordDialog').lampiranWord, false);
   });
 });
 

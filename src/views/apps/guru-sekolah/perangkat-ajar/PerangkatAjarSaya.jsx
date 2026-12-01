@@ -211,6 +211,7 @@ const PerangkatAjarSaya = () => {
         <LampiranWordDialog
           key={targetLampiran.dokumen.id}
           target={targetLampiran}
+          lampiranWord={lampiranWord}
           onClose={() => setTargetLampiran(null)}
           onSuccess={handleUnggahSukses}
         />

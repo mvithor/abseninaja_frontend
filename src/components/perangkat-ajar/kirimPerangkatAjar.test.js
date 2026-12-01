@@ -40,6 +40,31 @@ describe('kirimPerangkatAjar: satu langkah', () => {
   });
 });
 
+describe('kirimPerangkatAjar: lampiran hanya dengan Word sah', () => {
+  const sasaran = { dokumenId: 'd-1', versi: 3 };
+  for (const [nama, berkas] of [
+    ['kosong', null], ['bukan .docx', new File(['x'], 'lama.doc')], ['0 byte', new File([], 'kosong.docx')],
+  ]) {
+    it(`Word ${nama}: ditolak tanpa permintaan, bukan sebagai hasil belum pasti`, async () => {
+      const s = server({ data: {} });
+      await assert.rejects(
+        kirimPerangkatAjar({ word: berkas, tersimpan: sasaran, kirim: s.kirim }),
+        (err) => err.response?.status === 422 && Boolean(err.response.data.msg),
+      );
+      assert.equal(s.kiriman.length, 0);
+    });
+  }
+
+  it('lampiran tidak lagi tersedia sesudah PDF: Word tidak dikirim', async () => {
+    const s = server({ data: DOKUMEN }, { data: {} });
+    const hasil = await kirimPerangkatAjar({
+      ...dasar, duaLangkah: true, wordMasihTersedia: () => false, kirim: s.kirim,
+    });
+    assert.equal(s.kiriman.length, 1);
+    assert.deepEqual(hasil, { lampiranTidakTersedia: true });
+  });
+});
+
 describe('kirimPerangkatAjar: dua langkah', () => {
   it('PDF dulu, lalu Word pada versi hasil unggah', async () => {
     const s = server({ msg: 'ok', data: DOKUMEN }, { data: { sumber_word: { versi: 3 } } });

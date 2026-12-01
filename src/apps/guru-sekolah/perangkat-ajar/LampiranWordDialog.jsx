@@ -34,7 +34,7 @@ import { TERIMA_WORD, validasiFileWord } from 'src/components/perangkat-ajar/lam
 
 // Lampiran Word pertama pada versi yang sudah ber-PDF: tidak membuat versi dan tidak mengubah status.
 // `target` = { penugasan, dokumen }; induk memberi `key` per dokumen.
-const LampiranWordDialog = ({ target, onClose, onSuccess }) => {
+const LampiranWordDialog = ({ target, lampiranWord = false, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
   const [word, setWord] = useState(null);
@@ -106,7 +106,7 @@ const LampiranWordDialog = ({ target, onClose, onSuccess }) => {
   }) || Boolean(galatUnggah?.menghentikanKirim);
 
   const handleKirim = () => {
-    if (tombolTerkunci) return;
+    if (!lampiranWord || tombolTerkunci) return;
     const pesan = validasiFileWord(word);
     if (pesan) {
       setErrorWord(pesan);
@@ -131,29 +131,39 @@ const LampiranWordDialog = ({ target, onClose, onSuccess }) => {
         <Typography variant="body2" color="text.secondary">{labelPenugasan(penugasan)}</Typography>
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant="body2" sx={{ mb: 2, wordBreak: 'break-word' }}>
-          Word ditempelkan pada versi {versi}{dokumen.file?.nama ? ` (${dokumen.file.nama})` : ''} tanpa membuat versi
-          baru dan tanpa mengubah status. Pastikan isinya sama dengan PDF: sesudah terlampir, Word terkunci dan hanya
-          dapat diganti bersama PDF baru sesudah ada permintaan revisi.
-        </Typography>
-        {dokumen.status === STATUS_PERANGKAT.PERLU_REVISI && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            Dokumen ini perlu revisi. Perbaikan dikirim lewat Unggah Ulang dengan PDF baru; Word yang dilampirkan di sini
-            tidak ikut ke versi baru.
+        {lampiranWord ? (
+          <>
+            <Typography variant="body2" sx={{ mb: 2, wordBreak: 'break-word' }}>
+              Word ditempelkan pada versi {versi}{dokumen.file?.nama ? ` (${dokumen.file.nama})` : ''} tanpa membuat
+              versi baru dan tanpa mengubah status. Pastikan isinya sama dengan PDF: sesudah terlampir, Word terkunci dan
+              hanya dapat diganti bersama PDF baru sesudah ada permintaan revisi.
+            </Typography>
+            {dokumen.status === STATUS_PERANGKAT.PERLU_REVISI && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                Dokumen ini perlu revisi. Perbaikan dikirim lewat Unggah Ulang dengan PDF baru; Word yang dilampirkan di
+                sini tidak ikut ke versi baru.
+              </Alert>
+            )}
+
+            <PilihBerkas
+              file={word}
+              accept={TERIMA_WORD}
+              ajakan="Klik untuk memilih Word"
+              keterangan={`Hanya .docx, maksimal ${MAX_PDF_SIZE_LABEL}`}
+              ikon={IconFileTypeDocx}
+              warnaIkon="#1565C0"
+              onPilih={handlePilihWord}
+              terkunci={mutation.isPending}
+            />
+            {errorWord && <Alert severity="error" sx={{ mt: 1 }}>{errorWord}</Alert>}
+          </>
+        ) : (
+          <Alert severity="warning">
+            Lampiran Word tidak tersedia saat ini, sehingga {galatUnggah?.hasilTidakPasti
+              ? 'Word belum dapat dipastikan tersimpan' : 'Word tidak dapat dikirim dari sini'}. PDF versi {versi} tetap
+            tersimpan. Tutup dialog ini.
           </Alert>
         )}
-
-        <PilihBerkas
-          file={word}
-          accept={TERIMA_WORD}
-          ajakan="Klik untuk memilih Word"
-          keterangan={`Hanya .docx, maksimal ${MAX_PDF_SIZE_LABEL}`}
-          ikon={IconFileTypeDocx}
-          warnaIkon="#1565C0"
-          onPilih={handlePilihWord}
-          terkunci={mutation.isPending}
-        />
-        {errorWord && <Alert severity="error" sx={{ mt: 1 }}>{errorWord}</Alert>}
 
         {mutation.isPending && (
           <Box sx={{ mt: 2 }}>
@@ -164,7 +174,7 @@ const LampiranWordDialog = ({ target, onClose, onSuccess }) => {
 
         <AlertStatusUnggah
           statusUnggah={statusUnggah}
-          galatUnggah={galatUnggah}
+          galatUnggah={lampiranWord ? galatUnggah : null}
           labelDaftar={KONFIG_DAFTAR_UNGGAH.perangkatAjar.labelDaftar}
           daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.perangkatAjar.daftarAktifDiHalaman}
           sedangMengirim={mutation.isPending}
@@ -176,15 +186,17 @@ const LampiranWordDialog = ({ target, onClose, onSuccess }) => {
         />
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleClose} disabled={mutation.isPending}>Batal</Button>
-        <Button
-          onClick={handleKirim}
-          variant="contained"
-          startIcon={<IconUpload size={16} />}
-          disabled={!word || tombolTerkunci}
-        >
-          {mutation.isPending ? 'Mengunggah...' : 'Lampirkan'}
-        </Button>
+        <Button onClick={handleClose} disabled={mutation.isPending}>{lampiranWord ? 'Batal' : 'Tutup'}</Button>
+        {(lampiranWord || mutation.isPending) && (
+          <Button
+            onClick={handleKirim}
+            variant="contained"
+            startIcon={<IconUpload size={16} />}
+            disabled={!word || tombolTerkunci}
+          >
+            {mutation.isPending ? 'Mengunggah...' : 'Lampirkan'}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );
@@ -195,6 +207,7 @@ LampiranWordDialog.propTypes = {
     penugasan: PropTypes.object.isRequired,
     dokumen: PropTypes.object.isRequired,
   }).isRequired,
+  lampiranWord: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
 };

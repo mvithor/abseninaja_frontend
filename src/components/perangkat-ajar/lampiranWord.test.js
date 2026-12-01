@@ -129,3 +129,10 @@ describe('bolehLampirkanWord', () => {
     assert.equal(bolehLampirkanWord(dok(), { lampiranWord: false }), false);
   });
 });
+
+describe('jelaskanTidakBerubah tanpa kemampuan Word', () => {
+  it('perlu revisi: hanya PDF yang disebut', () => {
+    const hasil = jelaskanTidakBerubah({ msg: 'Sama', data: { status: 'perlu_revisi' } }, { denganWord: false });
+    assert.equal(hasil.pesan, 'Sama. Status tetap Perlu Revisi. Ubah berkas PDF, lalu unggah lagi.');
+  });
+});
