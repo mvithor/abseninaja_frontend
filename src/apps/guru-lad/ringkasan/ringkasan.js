@@ -594,11 +594,11 @@ export function kelasTertinggal(daftar, sekarang = new Date()) {
 }
 
 /** Pesan untuk kelas yang angkanya tidak bisa dibaca. Tidak pernah tampil sebagai angka 0. */
-export function pesanKeadaan(keadaan) {
+export function pesanKeadaan(keadaan, { kelolaMurid = true } = {}) {
   switch (keadaan) {
     case KEADAAN.TANPA_RINGKASAN: return 'Ringkasan kelas ini belum dapat dimuat. Buka kelasnya untuk melihat datanya.';
     case KEADAAN.GALAT: return 'Ringkasan tidak tersedia karena batas nilai kelas ini tidak sah. Perbaiki di tab Struktur.';
-    case KEADAAN.TANPA_SISWA: return 'Belum ada murid. Isi daftar murid dulu.';
+    case KEADAAN.TANPA_SISWA: return kelolaMurid ? 'Belum ada murid. Isi daftar murid dulu.' : 'Belum ada murid. Daftar murid diisi admin sekolah di Abseninaja.';
     case KEADAAN.TANPA_STRUKTUR: return 'Struktur lingkup materi dan TP belum diisi.';
     default: return '';
   }

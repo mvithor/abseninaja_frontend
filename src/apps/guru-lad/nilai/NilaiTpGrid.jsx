@@ -24,7 +24,7 @@ const kunci = (siswaId, tpId) => `${siswaId}:${tpId}`;
 const potongJudul = (teks) => (teks.length > 28 ? `${teks.slice(0, 27)}…` : teks);
 
 export default function NilaiTpGrid({
-  kelasId, kelas, siswa, lm, nilaiTp, readOnly, onTersimpan, sorot, onHapusSorot,
+  kelasId, kelas, siswa, lm, nilaiTp, readOnly, kelolaMurid = true, onTersimpan, sorot, onHapusSorot,
 }) {
   const tpList = useMemo(
     () => lm.flatMap((m) => m.tp.map((t) => ({ ...t, lmId: m.id }))),
@@ -167,7 +167,7 @@ export default function NilaiTpGrid({
   if (siswa.length === 0 || tpList.length === 0) {
     return (
       <Alert severity="info">
-        {siswa.length === 0 ? 'Isi daftar murid dulu di tab Murid. ' : ''}
+        {siswa.length === 0 ? (kelolaMurid ? 'Isi daftar murid dulu di tab Murid. ' : 'Daftar murid diisi admin sekolah di Abseninaja. ') : ''}
         {tpList.length === 0 ? 'Tambahkan lingkup materi dan TP dulu di tab Struktur.' : ''}
       </Alert>
     );
@@ -310,6 +310,7 @@ NilaiTpGrid.propTypes = {
   kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   kelas: PropTypes.object.isRequired,
   siswa: PropTypes.array.isRequired,
+  kelolaMurid: PropTypes.bool,
   lm: PropTypes.array.isRequired,
   nilaiTp: PropTypes.array.isRequired,
   readOnly: PropTypes.bool,
