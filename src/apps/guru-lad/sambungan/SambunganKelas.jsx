@@ -26,7 +26,10 @@ export default function SambunganKelas({
 }) {
   const qc = useQueryClient();
   const userId = useSelector((state) => state.user?.userId);
-  const terputus = kelasTerputus(kelas);
+  // `lepas_pada` yang sudah dijawab tersambung oleh POST. Data kelas lama masih tampil sampai muat ulangnya tiba; tanpa
+  // ini pratinjau dibaca lagi, dan jawaban "sudah tersambung" menimpa hasil persetujuan beserta peringatannya.
+  const [disambung, setDisambung] = useState(null);
+  const terputus = kelasTerputus(kelas) && kelas.sambungan.lepas_pada !== disambung;
   const kueri = useQuery({ ...opsiSambungan({ userId, kelasId, baca: bacaSambungan }), enabled: terputus });
   const [dibuka, setDibuka] = useState(false);
   // Persetujuan disimpan sebagai penanda yang dicentang: perbedaan yang berganti otomatis belum disetujui.
@@ -125,6 +128,7 @@ export default function SambunganKelas({
     if (akhir.jenis === 'berhasil') {
       setDibuka(false);
       setSetujuUntuk(null);
+      setDisambung(kelas.sambungan.lepas_pada);
       setHasil({ severity: 'success', teks: teksBerhasil(akhir.jawaban) });
       qc.removeQueries(kunci());
       onBerubah();

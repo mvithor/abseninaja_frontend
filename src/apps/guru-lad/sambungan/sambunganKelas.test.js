@@ -323,7 +323,7 @@ describe('Persetujuan', () => {
     await Promise.all([pertama, kedua]);
     assert.deepEqual(globalThis.__kiriman, [['/api/v1/lad/kelas/31/sambungan', { penanda: PENANDA, setuju: true }]]);
     assert.equal(p.catatan.berubah, 1);
-    assert.equal(p.dialog().buka, false);
+    assert.equal(p.dialog(), undefined, 'layar persetujuan dilepas bersama keterangan terputus');
     const sukses = p.alert().find((a) => a.props.severity === 'success');
     assert.equal(sukses.props.durasi, 0);
     assert.match(teksPohon(sukses.props.children), /Kelas tersambung kembali.*1 ditambah, 0 diubah, 1 keluar.*NIS ganda dikosongkan \(2\)/);
@@ -331,6 +331,24 @@ describe('Persetujuan', () => {
     p.gantiKelas({ ...KELAS, sambungan: { lepas_pada: null } });
     assert.match(p.teks(), /success: Kelas tersambung kembali/);
     assert.doesNotMatch(p.teks(), /terputus dari Abseninaja sejak/);
+  });
+
+  it('berhasil: pratinjau tidak dibaca lagi selagi data kelas lama masih tampil, jadi pesan dan peringatan bertahan', async () => {
+    const p = pasang({ jawaban: [{ tersambung: true, peringatan: [{ kode: 'NIS_GANDA', pesan: 'NIS ganda dikosongkan', jumlah: 2 }] }] });
+    p.buka();
+    await p.setujui();
+    p.pohon();
+    assert.equal(p.catatan.opsi.enabled, false, 'GET sambungan dimatikan sebelum data kelas yang baru tiba');
+    // Jawaban GET susulan, bila sampai terkirim, tidak boleh menggantikan hasil persetujuan atau memuat ulang lagi.
+    p.ganti({ data: { bisa_disambung: false, tersambung: true, penanda: null, perbedaan: null } });
+    assert.match(p.teks(), /success: Kelas tersambung kembali.*NIS ganda dikosongkan \(2\)/);
+    assert.doesNotMatch(p.teks(), /Menurut server|terputus dari Abseninaja sejak/);
+    assert.equal(p.catatan.berubah, 1);
+    // Terputus lagi sesudahnya adalah keadaan baru dan dibaca seperti biasa.
+    p.ganti({ data: BISA });
+    p.gantiKelas({ ...KELAS, sambungan: { lepas_pada: '2027-02-01T06:00:00+07:00' } });
+    assert.equal(p.catatan.opsi.enabled, true);
+    assert.match(p.teks(), /terputus dari Abseninaja sejak Senin, 1 Februari 2027/);
   });
 
   for (const [nama, error, pesan] of [
