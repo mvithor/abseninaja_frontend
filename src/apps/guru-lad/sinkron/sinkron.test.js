@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
-  kunciSinkron, opsiSinkron, perluMuatUlang, perluSinkron, pesanKosongKelas, ringkasHasil, detikTunggu, PESAN_KOSONG_BAWAAN,
+  kunciSinkron, opsiSinkron, perluMuatUlang, perluSinkron, pesanKosongKelas, ringkasHasil, detikTunggu, tampilkanSinkron,
+  PESAN_KOSONG_BAWAAN,
 } from './sinkron.js';
 
 const SEKOLAH = { buat_kelas: false, kelola_murid: false };
@@ -20,15 +21,52 @@ const galatServer = (status, data = {}, headers = {}) => Object.assign(new Error
   isAxiosError: true, response: { status, data, headers },
 });
 
-test('sinkron hanya bila server menyatakan mampu dan akun bukan guru mandiri', () => {
-  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: SEKOLAH, role: 'pegawai' }), true);
-  assert.equal(perluSinkron({ kemampuan: ['sinkron', 'kehadiran'], izin: undefined, role: 'pegawai' }), true, 'BE-A tanpa aturan akun');
-  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: MANDIRI, role: 'pegawai' }), false);
-  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: MANDIRI, role: 'guru mandiri' }), false);
-  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: undefined, role: 'guru mandiri' }), false);
-  assert.equal(perluSinkron({ kemampuan: [], izin: SEKOLAH, role: 'pegawai' }), false);
-  assert.equal(perluSinkron({ kemampuan: undefined, izin: undefined, role: 'pegawai' }), false, 'backend lama');
-  assert.equal(perluSinkron({ kemampuan: ['kehadiran', 'baru'], izin: SEKOLAH, role: 'pegawai' }), false);
+test('sinkron hanya bila server menyatakan mampu dan akun tidak dinyatakan boleh membuat kelas', () => {
+  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: SEKOLAH }), true);
+  assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: MANDIRI }), false);
+  assert.equal(perluSinkron({ kemampuan: [], izin: SEKOLAH }), false);
+  assert.equal(perluSinkron({ kemampuan: undefined, izin: undefined }), false, 'backend lama');
+  assert.equal(perluSinkron({ kemampuan: ['kehadiran', 'baru'], izin: SEKOLAH }), false);
+});
+
+test('peran tidak ikut menentukan: tanpa izin tetap dipanggil, juga pada peran guru mandiri', () => {
+  for (const role of ['pegawai', 'guru mandiri', undefined]) {
+    assert.equal(perluSinkron({ kemampuan: ['sinkron', 'kehadiran'], izin: undefined, role }), true, String(role));
+    assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: SEKOLAH, role }), true, String(role));
+    assert.equal(perluSinkron({ kemampuan: ['sinkron'], izin: MANDIRI, role }), false, String(role));
+  }
+});
+
+const SEKOLAH_MANDIRI = {
+  terhubung: false, alasan: 'SEKOLAH_MANDIRI', dilewati: false, disinkron_pada: null, peringatan: [],
+};
+
+test('tanpa izin, sinkron baru terlihat sesudah jawabannya bukan sekolah mandiri', () => {
+  const terlihat = (hasil, pernahGagal = false, izin = undefined) => tampilkanSinkron({ izin, hasil, pernahGagal });
+  assert.equal(terlihat(undefined), false, 'jawaban belum ada');
+  assert.equal(terlihat(null), false, 'rutenya tidak ada');
+  assert.equal(terlihat(SEKOLAH_MANDIRI), false);
+  assert.equal(terlihat(SEKOLAH_MANDIRI, true), false);
+  assert.equal(terlihat(PENUH), true);
+  assert.equal(terlihat(DILEWATI), true);
+  assert.equal(terlihat({ terhubung: false, alasan: 'TANPA_SEMESTER_AKTIF' }), true);
+  assert.equal(terlihat({ berjalan: true }), true);
+  assert.equal(terlihat(undefined, true), true, 'gagal: guru perlu tahu dan dapat mencoba lagi');
+});
+
+test('akun sekolah yang dinyatakan server: sinkron selalu terlihat', () => {
+  for (const hasil of [undefined, null, PENUH, SEKOLAH_MANDIRI]) {
+    assert.equal(tampilkanSinkron({ izin: SEKOLAH, hasil, pernahGagal: false }), true);
+  }
+});
+
+test('jawaban sekolah mandiri: daftar tidak dimuat ulang dan tidak dipanggil lagi selama sesi', async () => {
+  const { qc, catatan, opsi } = pasang(() => SEKOLAH_MANDIRI);
+  await qc.fetchQuery(opsi());
+  assert.equal(catatan.muatUlang, 0);
+  assert.equal(opsi().staleTime({ state: { data: SEKOLAH_MANDIRI } }), Infinity);
+  assert.equal(opsi().staleTime({ state: { data: PENUH } }), 5 * 60 * 1000);
+  qc.clear();
 });
 
 test('daftar dimuat ulang sesudah jawaban penuh, tidak sesudah jawaban yang dilewati', () => {

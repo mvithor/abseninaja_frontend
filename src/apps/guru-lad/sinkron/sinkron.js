@@ -16,14 +16,25 @@ const KUNCI_DAFTAR = ['lad', 'kelas'];
 export const kunciSinkron = (userId) => ['lad', 'sinkron', userId ?? null];
 
 /**
- * Perlu memanggil sinkron? Server harus menyatakan `sinkron`, dan akun bukan guru mandiri. Menurut 28.7.1 hanya guru
- * mandiri yang mendapat `izin.buat_kelas: true`; peran `guru mandiri` menutup backend yang belum mengirim `izin`.
+ * Perlu memanggil sinkron? Server harus menyatakan `sinkron`, dan tidak menyatakan `izin.buat_kelas: true` (hanya guru
+ * mandiri yang mendapatnya, 28.7.1). Peran tidak dilihat: tanpa `izin`, jawaban sinkron yang menentukan.
  */
-export const perluSinkron = ({ kemampuan, izin, role }) => (
+export const perluSinkron = ({ kemampuan, izin }) => (
   Array.isArray(kemampuan)
   && kemampuan.includes('sinkron')
-  && role !== 'guru mandiri'
   && izin?.buat_kelas !== true
+);
+
+const bukanSekolahAbsenin = (hasil) => hasil?.terhubung === false && hasil.alasan === 'SEKOLAH_MANDIRI';
+
+/**
+ * Tombol dan keterangan sinkron boleh tampil? Selalu pada akun yang dinyatakan server tidak boleh membuat kelas. Tanpa
+ * pernyataan itu akunnya dapat saja guru mandiri, jadi menunggu jawaban yang bukan `SEKOLAH_MANDIRI`, atau kegagalan
+ * (supaya terbaca dan dapat dicoba lagi).
+ */
+export const tampilkanSinkron = ({ izin, hasil, pernahGagal }) => (
+  izin?.buat_kelas === false
+  || (!bukanSekolahAbsenin(hasil) && (Boolean(hasil) || pernahGagal))
 );
 
 /**
@@ -83,9 +94,11 @@ export function opsiSinkron({
         return { berjalan: true };
       }
     },
-    // Putaran yang belum selesai dilanjutkan pada pembukaan berikutnya (server juga tidak membatasinya).
+    // Putaran yang belum selesai dilanjutkan pada pembukaan berikutnya (server juga tidak membatasinya). Sekolah
+    // mandiri tidak berubah selama sesi, jadi tidak ditanyakan lagi.
     staleTime: paksa ? 0 : (query) => {
       const data = query.state.data;
+      if (bukanSekolahAbsenin(data)) return Infinity;
       return data?.berjalan || data?.selesai === false ? 0 : UMUR_SEGAR_MS;
     },
     gcTime: Infinity,

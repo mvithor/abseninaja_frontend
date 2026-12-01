@@ -164,6 +164,43 @@ describe('Beranda: backend lama pada akun sekolah', () => {
   });
 });
 
+describe('Beranda: server mampu sinkron tetapi tidak mengirim izin', () => {
+  const TANPA_IZIN = { boleh: true, kemampuan: ['sinkron'] };
+  const jawab = (isi) => beranda(TANPA_IZIN, { role: 'guru mandiri', kueri: { sinkron: isi } });
+  const senyap = (b) => {
+    assert.equal(b.tombol.aktif, false);
+    assert.equal(b.tabel.pesanKosong, PESAN_KOSONG_BAWAAN);
+    assert.equal(renderDangkal(m.panel.TombolSinkron, { sinkron: b.tombol }).render(), null);
+    assert.equal(renderDangkal(m.panel.default, { sinkron: b.tombol }).render(), null);
+  };
+
+  it('tetap memanggil sinkron tanpa melihat peran', () => {
+    for (const role of ['pegawai', 'guru mandiri']) {
+      assert.equal(beranda(TANPA_IZIN, { role }).opsi.sinkron.enabled, true, role);
+    }
+  });
+
+  it('selama jawaban belum ada: tanpa tombol maupun keterangan', () => {
+    senyap(jawab({ isFetching: true }));
+  });
+
+  it('jawaban SEKOLAH_MANDIRI diabaikan diam', () => {
+    senyap(jawab({ data: { terhubung: false, alasan: 'SEKOLAH_MANDIRI', dilewati: false, peringatan: [] } }));
+  });
+
+  it('jawaban akun sekolah: tombol dan keterangan alasan tampil', () => {
+    const b = jawab({ data: { terhubung: false, alasan: 'TANPA_SEMESTER_AKTIF', dilewati: false, peringatan: [] } });
+    assert.equal(b.tombol.aktif, true);
+    assert.match(b.tabel.pesanKosong, /semester aktif/);
+  });
+
+  it('sinkron yang gagal: peringatan dan tombol tampil supaya dapat dicoba lagi', () => {
+    const b = jawab({ error: Object.assign(new Error('Network Error'), { isAxiosError: true }), errorUpdatedAt: 1 });
+    assert.equal(b.tombol.aktif, true);
+    assert.notEqual(b.tombol.galat, null);
+  });
+});
+
 describe('Tabel kelas: ikon hapus', () => {
   const ikonHapus = (daftar) => {
     siapkan(SEKOLAH);
