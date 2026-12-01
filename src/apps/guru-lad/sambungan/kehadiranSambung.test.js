@@ -155,6 +155,53 @@ test('baris yang dihapus kurang dari `jumlah.dihapus` menahan persetujuan', () =
   assert.match(r.tertahan, /tidak lengkap/);
 });
 
+test('pertemuan yang dibuat disaring dari `pertemuan[]`, juga yang tidak dirujuk baris mana pun', () => {
+  const r = ringkasKehadiran({ ...NOL, jumlah: { ...NOL.jumlah, pertemuan_dibuat: 2 }, pertemuan: [
+    { pertemuan_id: null, nomor: null, tanggal: '2026-08-31', tanggal_baru: null, jam_mulai: null, jam_selesai: null, buatan_guru: false, bentrok_tanggal: false },
+    KONTRAK.pertemuan[0],
+    KONTRAK.pertemuan[4],
+  ] });
+  assert.deepEqual(r.pertemuanDibuat.map((b) => b.teks), [
+    'Senin, 24 Agustus 2026, 07.00 sampai 08.20', 'Senin, 31 Agustus 2026',
+  ]);
+  assert.equal(r.kosong, false);
+});
+
+test('bentrok tanggal: kedua pertemuan disebut pada satu baris per tanggal', () => {
+  const r = ringkasKehadiran(KONTRAK);
+  assert.deepEqual(r.bentrok.map((b) => b.teks), [
+    'Senin, 10 Agustus 2026: P2 dari Abseninaja, 07.00 sampai 08.20; P4 buatan guru',
+  ]);
+});
+
+test('pasangan bentrok dikenali dari tanggal yang berlaku sesudah disetujui', () => {
+  const p = (ubah) => ({ jam_mulai: null, jam_selesai: null, tanggal_baru: null, buatan_guru: false, bentrok_tanggal: true, ...ubah });
+  const r = ringkasKehadiran({ ...NOL, pertemuan: [
+    p({ pertemuan_id: 9, nomor: 6, tanggal: '2026-09-07', buatan_guru: true }),
+    p({ pertemuan_id: 3, nomor: 3, tanggal: '2026-08-18', tanggal_baru: '2026-08-17' }),
+    p({ pertemuan_id: null, nomor: null, tanggal: '2026-09-07', jam_mulai: '07:00', jam_selesai: '07:40' }),
+    p({ pertemuan_id: 8, nomor: 5, tanggal: '2026-08-17', buatan_guru: true }),
+  ] });
+  assert.deepEqual(r.bentrok.map((b) => b.teks), [
+    'Senin, 17 Agustus 2026: P3 dari Abseninaja (tanggal sekarang Selasa, 18 Agustus 2026); P5 buatan guru',
+    'Senin, 7 September 2026: pertemuan baru dari Abseninaja, 07.00 sampai 07.40; P6 buatan guru',
+  ]);
+});
+
+test('daftar pertemuan tidak pernah dipotong', () => {
+  const pertemuan = Array.from({ length: 900 }, (_x, i) => {
+    const tanggal = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    return [
+      { pertemuan_id: null, nomor: null, tanggal, tanggal_baru: null, buatan_guru: false, bentrok_tanggal: true },
+      { pertemuan_id: i + 1, nomor: i + 1, tanggal, tanggal_baru: null, buatan_guru: true, bentrok_tanggal: true },
+      { pertemuan_id: 5000 + i, nomor: 5000 + i, tanggal, tanggal_baru: tanggal, buatan_guru: false, bentrok_tanggal: false },
+    ];
+  }).flat();
+  const r = ringkasKehadiran({ ...NOL, pertemuan });
+  assert.deepEqual([r.pertemuanDibuat.length, r.bentrok.length, r.tanggalDipulihkan.length], [900, 900, 900]);
+  assert.equal(new Set(r.bentrok.map((b) => b.kunci)).size, 900);
+});
+
 test('server tanpa `jumlah` tidak punya daftar hitungan', () => {
   assert.equal(ringkasKehadiran({ diubah: 0, diisi: 3 }).hitungan, null);
 });

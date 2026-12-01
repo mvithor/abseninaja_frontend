@@ -436,6 +436,17 @@ describe('Isi layar persetujuan', () => {
     assert.doesNotMatch(layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } }).teks, /kecuali pada hari/);
   });
 
+  it('pertemuan dipulihkan, dibuat, dan bentrok terjangkau; bentrok disertai akibat persetujuannya', () => {
+    const { teks, pohon } = layar({ pratinjau: CONTOH_SAMBUNGAN });
+    assert.match(teks, /Tanggal pertemuan dipulihkan \(1\).*P3: Selasa, 18 Agustus 2026 kembali menjadi Senin, 17 Agustus 2026/);
+    assert.match(teks, /Pertemuan yang dibuat dari Abseninaja \(1\).*Senin, 24 Agustus 2026, 07\.00 sampai 08\.20/);
+    assert.match(teks, /Bentrok tanggal \(1 tanggal\)/);
+    assert.match(teks, /Menyetujui tidak menghapus atau mengubah pertemuan buatan guru.*keduanya dihitung rekap dan evaluasi sampai pertemuan buatan guru dihapus/);
+    assert.match(teks, /P2 dari Abseninaja, 07\.00 sampai 08\.20; P4 buatan guru/);
+    assert.doesNotMatch(layar({ pratinjau: CONTOH_TANPA_BEDA }).teks, /Bentrok tanggal \(|Pertemuan yang dibuat dari/);
+    assert.ok(pohon);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);

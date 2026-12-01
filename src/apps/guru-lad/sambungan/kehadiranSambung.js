@@ -26,6 +26,9 @@ export const KALIMAT_KEPUTUSAN = {
   // K3-3.
   pertemuanBuatanGuru: 'Pertemuan buatan guru: tetap ada dan tidak digabung dengan absensi Abseninaja, juga bila tanggalnya '
     + 'sama. Rekap kehadiran menghitung keduanya sampai pertemuan buatan guru dihapus, yang dapat dilakukan sesudah tersambung.',
+  // K3-3: pada daftar tanggal bentrok.
+  bentrok: 'Menyetujui tidak menghapus atau mengubah pertemuan buatan guru maupun isiannya. Sesudah tersambung kedua '
+    + 'pertemuan ada dan keduanya dihitung rekap dan evaluasi sampai pertemuan buatan guru dihapus.',
   // K3-1, K3-2, dan K3-4: daftar "Yang tidak berubah" pada layar persetujuan. `Rinci` untuk server berincian.
   tanpaPadanan: 'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui.',
   tanpaPadananRinci: 'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat '
@@ -91,11 +94,57 @@ const teksMurid = (m) => (m.nis ? `${m.nama} (NIS ${m.nis})` : String(m.nama ?? 
 
 const jam = (teks) => String(teks).replace(':', '.');
 
+const namaPertemuan = (p) => (p.nomor ? `P${p.nomor}` : 'pertemuan baru');
+
+const waktuPertemuan = (p) => (p.jam_mulai && p.jam_selesai ? `, ${jam(p.jam_mulai)} sampai ${jam(p.jam_selesai)}` : '');
+
 function teksPertemuan(p) {
-  let nama = p.nomor ? `P${p.nomor}` : 'pertemuan baru';
-  if (p.buatan_guru) nama = `${nama} buatan guru`;
-  const waktu = p.jam_mulai && p.jam_selesai ? `, ${jam(p.jam_mulai)} sampai ${jam(p.jam_selesai)}` : '';
-  return `${nama}, ${tanggalPanjang(p.tanggal)}${waktu}`;
+  const nama = p.buatan_guru ? `${namaPertemuan(p)} buatan guru` : namaPertemuan(p);
+  return `${nama}, ${tanggalPanjang(p.tanggal)}${waktuPertemuan(p)}`;
+}
+
+/** Tanggal pertemuan sesudah persetujuan diterapkan. */
+const tanggalBerlaku = (p) => String(p.tanggal_baru ?? p.tanggal);
+
+/** Urutan tampil: tanggal sekarang, jam (tanpa jam paling akhir), lalu nomor; `pertemuan[]` sendiri tidak berurutan. */
+const bandingPertemuan = (a, b) => (
+  String(a.tanggal).localeCompare(String(b.tanggal))
+  || String(a.jam_mulai ?? '99:99').localeCompare(String(b.jam_mulai ?? '99:99'))
+  || (a.nomor ?? Number.MAX_SAFE_INTEGER) - (b.nomor ?? Number.MAX_SAFE_INTEGER)
+);
+
+function sisiBentrok(p) {
+  const asal = p.buatan_guru ? 'buatan guru' : 'dari Abseninaja';
+  const pindah = p.tanggal_baru && p.tanggal_baru !== p.tanggal ? ` (tanggal sekarang ${tanggalPanjang(p.tanggal)})` : '';
+  return `${namaPertemuan(p)} ${asal}${waktuPertemuan(p)}${pindah}`;
+}
+
+/**
+ * Daftar pertemuan yang dipulihkan, dibuat, dan bentrok, disaring dari seluruh `pertemuan[]` karena dapat tidak dirujuk
+ * baris mana pun (28.5.1). Bentrok satu baris per tanggal, sisi Abseninaja lebih dulu.
+ */
+function daftarPertemuan(pertemuan) {
+  const urut = pertemuan.filter(Boolean).sort(bandingPertemuan);
+  const bernomor = (daftar) => daftar.map((teks, i) => ({ kunci: i, teks }));
+  const perTanggal = new Map();
+  urut.filter((p) => p.bentrok_tanggal).forEach((p) => {
+    const t = tanggalBerlaku(p);
+    if (!perTanggal.has(t)) perTanggal.set(t, []);
+    perTanggal.get(t).push(p);
+  });
+  return {
+    tanggalDipulihkan: bernomor(urut.filter((p) => p.tanggal_baru).map((p) => (
+      `${p.nomor ? `P${p.nomor}` : 'Pertemuan'}: ${tanggalPanjang(p.tanggal)} kembali menjadi ${tanggalPanjang(p.tanggal_baru)}`
+    ))),
+    pertemuanDibuat: bernomor(urut.filter((p) => p.pertemuan_id === null && !p.buatan_guru).map((p) => (
+      `${tanggalPanjang(p.tanggal)}${waktuPertemuan(p)}`
+    ))),
+    bentrok: [...perTanggal.keys()].sort().map((t) => ({
+      kunci: t,
+      teks: `${tanggalPanjang(t)}: ${[...perTanggal.get(t)].sort((a, b) => Number(a.buatan_guru) - Number(b.buatan_guru))
+        .map(sisiBentrok).join('; ')}`,
+    })),
+  };
 }
 
 function nasibIsian(b) {
@@ -155,7 +204,7 @@ export function ringkasKehadiran(kehadiran) {
   const diubah = kehadiran?.diubah ?? 0;
   const jumlah = kehadiran?.jumlah;
   const kosongan = {
-    kelompok: [], tanggalDipulihkan: [], lain: null, ringkasAngka: null, jumlah: null, hitungan: null, tertahan: null,
+    kelompok: [], tanggalDipulihkan: [], pertemuanDibuat: [], bentrok: [], lain: null, ringkasAngka: null, jumlah: null, hitungan: null, tertahan: null,
     kosong: false,
   };
 
@@ -191,10 +240,7 @@ export function ringkasKehadiran(kehadiran) {
   const lengkap = Array.isArray(kehadiran.isian_guru) && terbaca === kehadiran.isian_guru.length && terbaca >= harusnya
     && ['ditimpa', 'dihapus'].every((kunci) => perKelompok.get(kunci).length >= hitung(jumlah, kunci));
 
-  const tanggalDipulihkan = pertemuan.filter((p) => p.tanggal_baru).map((p, i) => ({
-    kunci: i,
-    teks: `${p.nomor ? `P${p.nomor}` : 'Pertemuan'}: ${tanggalPanjang(p.tanggal)} kembali menjadi ${tanggalPanjang(p.tanggal_baru)}`,
-  }));
+  const daftar = daftarPertemuan(pertemuan);
 
   const total = JUMLAH_PERUBAHAN.reduce((n, [kunci]) => n + hitung(jumlah, kunci), 0);
   const barisLain = (kehadiran.perubahan ?? []).slice(0, MAKS_PERUBAHAN).map((b, i) => baris(b, i, nasibPerubahan)).filter(Boolean);
@@ -210,12 +256,12 @@ export function ringkasKehadiran(kehadiran) {
   return {
     ...kosongan,
     kelompok,
-    tanggalDipulihkan,
+    ...daftar,
     lain,
     jumlah,
     hitungan: HITUNGAN.map(([judul, butir]) => ({ judul, butir: butir.map(([kunci, teks]) => `${teks}: ${hitung(jumlah, kunci)}`) })),
     tertahan: lengkap ? null : TIDAK_LENGKAP,
-    kosong: lengkap && kelompok.length === 0 && !lain && tanggalDipulihkan.length === 0
+    kosong: lengkap && kelompok.length === 0 && !lain && Object.values(daftar).every((d) => d.length === 0)
       && HITUNGAN.every(([, butir]) => butir.every(([kunci]) => hitung(jumlah, kunci) === 0)),
   };
 }

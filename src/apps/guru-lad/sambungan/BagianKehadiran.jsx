@@ -4,6 +4,7 @@ import {
   Alert, Box, Stack, Typography,
 } from '@mui/material';
 import DaftarBerhalaman from './DaftarBerhalaman';
+import { KALIMAT_KEPUTUSAN } from './kehadiranSambung';
 
 const Teks = ({ children }) => <Typography sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>{children}</Typography>;
 Teks.propTypes = { children: PropTypes.node.isRequired };
@@ -19,7 +20,7 @@ Judul.propTypes = { children: PropTypes.node.isRequired };
  */
 function BagianKehadiran({ ringkas }) {
   const {
-    kosong, kelompok, tanggalDipulihkan, lain, ringkasAngka, hitungan, tertahan,
+    kosong, kelompok, tanggalDipulihkan, pertemuanDibuat, bentrok, lain, ringkasAngka, hitungan, tertahan,
   } = ringkas;
   return (
     <Stack spacing={1.5}>
@@ -36,6 +37,15 @@ function BagianKehadiran({ ringkas }) {
         </Box>
       )}
       {tertahan && <Alert severity="error">{tertahan}</Alert>}
+      {bentrok.length > 0 && (
+        <Box>
+          <Alert severity="warning">
+            <b>{`Bentrok tanggal (${bentrok.length} tanggal). `}</b>
+            {KALIMAT_KEPUTUSAN.bentrok}
+          </Alert>
+          <DaftarBerhalaman label="Tanggal dengan pertemuan bentrok" baris={bentrok} />
+        </Box>
+      )}
       {kelompok.map((k) => {
         const judul = `${k.judul} (${k.baris.length} isian)`;
         return (
@@ -53,6 +63,12 @@ function BagianKehadiran({ ringkas }) {
           <Judul>{`Tanggal pertemuan dipulihkan (${tanggalDipulihkan.length})`}</Judul>
           <Teks>Tanggal yang diubah di sini kembali mengikuti Abseninaja.</Teks>
           <DaftarBerhalaman label="Tanggal pertemuan yang dipulihkan" baris={tanggalDipulihkan} />
+        </Box>
+      )}
+      {pertemuanDibuat.length > 0 && (
+        <Box>
+          <Judul>{`Pertemuan yang dibuat dari Abseninaja (${pertemuanDibuat.length})`}</Judul>
+          <DaftarBerhalaman label="Pertemuan yang dibuat dari Abseninaja" baris={pertemuanDibuat} />
         </Box>
       )}
       {lain && (
