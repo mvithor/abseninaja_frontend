@@ -68,3 +68,16 @@ export const jelaskanTidakBerubah = (badan) => {
   const label = STATUS_CONFIG[status]?.label;
   return { severity: 'info', pesan: label ? `${pesan} Status dokumen: ${label}.` : pesan };
 };
+
+const STATUS_BOLEH_LAMPIRAN = new Set([
+  STATUS_PERANGKAT.MENUNGGU_VALIDASI, STATUS_PERANGKAT.DISETUJUI, STATUS_PERANGKAT.PERLU_REVISI,
+]);
+
+/**
+ * Hanya lampiran Word PERTAMA pada versi yang sudah ber-PDF. Word yang sudah ada terkunci: gantinya hanya bersama PDF
+ * baru sesudah permintaan revisi (keputusan pemilik).
+ */
+export const bolehLampirkanWord = (dokumen, { lampiranWord, bacaSaja = false }) => Boolean(
+  lampiranWord && !bacaSaja && dokumen?.id && dokumen.versi_terakhir && !dokumen.sumber_word
+    && STATUS_BOLEH_LAMPIRAN.has(dokumen.status),
+);

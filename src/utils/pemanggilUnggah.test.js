@@ -72,6 +72,14 @@ const LAYAR = {
     props: { target: { penugasan: { id: 1 }, dokumen: { jenis: { kode: 'RPP' } } }, onClose: () => {}, onSuccess: () => {} },
     jalankan: lewatMutasi(undefined),
   },
+  lampiranWord: {
+    berkas: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
+    props: {
+      target: { penugasan: { id: 1 }, dokumen: { id: 'd-1', versi_terakhir: 1, jenis: { kode: 'kktp' } } },
+      onClose: () => {}, onSuccess: () => {},
+    },
+    jalankan: lewatMutasi(undefined),
+  },
   periksaBlankoLad: {
     berkas: 'src/apps/guru-lad/impor/ImporBlankoDialog.jsx', props: { buka: true },
     jalankan: lewatMutasi({ daftar: [{ file: xlsx }], meta: [] }, 0),
@@ -194,11 +202,12 @@ const LAYAR_MUTASI = {
   tambahEkskul: [0, new FormData()],
   ubahEkskul: [0, { nama_ekskul: 'Pramuka', deskripsi: '', pembina_ids: [] }],
   perangkatAjar: [0, undefined],
+  lampiranWord: [0, undefined],
   periksaBlankoLad: [0, { daftar: [{ file: xlsx }], meta: [] }],
   simpanBlankoLad: [1, { daftar: [{ file: xlsx }], meta: [] }],
 };
 
-describe('sembilan mutasi unggah saat luring', () => {
+describe('sepuluh mutasi unggah saat luring', () => {
   for (const [nama, [urutan, isi]] of Object.entries(LAYAR_MUTASI)) {
     it(`${nama}: gagal seketika tanpa jeda, dan tidak terkirim sendiri ketika daring`, async () => {
       let daring = false;

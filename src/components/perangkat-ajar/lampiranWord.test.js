@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { jelaskanTidakBerubah, perluDuaLangkah, petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
+import { bolehLampirkanWord, jelaskanTidakBerubah, perluDuaLangkah, petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const berkas = (name, size = 1000, type = '') => ({ name, size, type });
@@ -101,5 +101,31 @@ describe('jelaskanTidakBerubah', () => {
 
   it('status tidak dikenal: hanya pesan server', () => {
     assert.equal(jelaskanTidakBerubah({ msg }).pesan, `${msg}.`);
+  });
+});
+
+describe('bolehLampirkanWord', () => {
+  const dok = (ubah) => ({ id: 'd-1', versi_terakhir: 2, status: 'menunggu_validasi', sumber_word: null, ...ubah });
+  const boleh = (d, opsi = {}) => bolehLampirkanWord(d, { lampiranWord: true, ...opsi });
+
+  it('lampiran pertama pada menunggu validasi, disetujui, dan perlu revisi', () => {
+    for (const status of ['menunggu_validasi', 'disetujui', 'perlu_revisi']) {
+      assert.equal(boleh(dok({ status })), true, status);
+    }
+  });
+
+  it('Word yang sudah ada tidak pernah diganti', () => {
+    for (const status of ['menunggu_validasi', 'disetujui', 'perlu_revisi']) {
+      assert.equal(boleh(dok({ status, sumber_word: { nama: 'a.docx' } })), false, status);
+    }
+  });
+
+  it('tanpa PDF, status lain, semester arsip, atau backend lama: tidak ada tombol', () => {
+    assert.equal(boleh(dok({ status: 'belum_unggah', versi_terakhir: null })), false);
+    assert.equal(boleh(dok({ versi_terakhir: null })), false);
+    assert.equal(boleh(dok({ id: null })), false);
+    assert.equal(boleh(dok({ status: 'status_baru' })), false);
+    assert.equal(boleh(dok(), { bacaSaja: true }), false);
+    assert.equal(bolehLampirkanWord(dok(), { lampiranWord: false }), false);
   });
 });

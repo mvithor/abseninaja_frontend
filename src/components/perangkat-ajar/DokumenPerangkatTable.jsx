@@ -4,8 +4,9 @@ import StatusPerangkatChip from './StatusPerangkatChip';
 import { formatTanggalWaktu, isKunciDibuka, statusUnggah, STATUS_PERANGKAT } from './perangkatAjarConfig';
 
 // Tabel dokumen per jenis untuk satu penugasan (mapel × kelas).
-// Dipakai portal Waka (aksi pratinjau/unduh) dan Guru (aksi unggah). Kolom aksi lewat `renderAksi`.
-const DokumenPerangkatTable = ({ dokumenList, timezone, renderAksi }) => (
+// Dipakai portal Waka (aksi pratinjau/unduh) dan Guru (aksi unggah). Kolom aksi lewat `renderAksi`; `renderKeterangan`
+// (opsional) menambah isi di bawah nama jenis.
+const DokumenPerangkatTable = ({ dokumenList, timezone, renderAksi, renderKeterangan }) => (
   <Box sx={{ overflowX: 'auto' }}>
     <Table size="small">
       <TableHead>
@@ -34,6 +35,7 @@ const DokumenPerangkatTable = ({ dokumenList, timezone, renderAksi }) => (
               <TableRow key={dok.id || dok.jenis?.kode}>
                 <TableCell>
                   <Typography variant="body1" fontWeight={600}>{dok.jenis?.label || '-'}</Typography>
+                  {renderKeterangan?.(dok)}
                   {feedback?.catatan && (
                     <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5, whiteSpace: 'pre-line' }}>
                       Catatan revisi: {feedback.catatan}
@@ -73,6 +75,7 @@ DokumenPerangkatTable.propTypes = {
   dokumenList: PropTypes.array.isRequired,
   timezone: PropTypes.string,
   renderAksi: PropTypes.func.isRequired,
+  renderKeterangan: PropTypes.func,
 };
 
 export default DokumenPerangkatTable;

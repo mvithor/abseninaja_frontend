@@ -6,6 +6,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import SearchButton from "src/components/button-group/SearchButton";
 import PenugasanSayaCard from "src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard";
 import UnggahPerangkatAjarDialog from "src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog";
+import LampiranWordDialog from "src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog";
 import PemilihSemester from "src/components/perangkat-ajar/PemilihSemester";
 import FilterVerifikasi from "src/components/perangkat-ajar/FilterVerifikasi";
 import PdfPreviewDialog from "src/components/perangkat-ajar/PdfPreviewDialog";
@@ -64,6 +65,7 @@ const PerangkatAjarSaya = () => {
   const [search, setSearch] = useState("");
   const [verifikasi, setVerifikasi] = useState(VERIFIKASI.SEMUA);
   const [targetUnggah, setTargetUnggah] = useState(null);
+  const [targetLampiran, setTargetLampiran] = useState(null);
   const [pratinjau, setPratinjau] = useState(null);
   const [riwayat, setRiwayat] = useState(null);
 
@@ -93,6 +95,7 @@ const PerangkatAjarSaya = () => {
 
   const handleUnggahSukses = (msg) => {
     setTargetUnggah(null);
+    setTargetLampiran(null);
     setSuccess(msg);
     setTimeout(() => setSuccess(""), 4000);
   };
@@ -185,6 +188,8 @@ const PerangkatAjarSaya = () => {
                 onUnggah={handleUnggah}
                 onPratinjau={handlePratinjau}
                 onRiwayat={handleRiwayat}
+                onLampirkan={(p, dokumen) => setTargetLampiran({ penugasan: p, dokumen })}
+                lampiranWord={lampiranWord}
                 bacaSaja={isArsip}
               />
             ))}
@@ -198,6 +203,15 @@ const PerangkatAjarSaya = () => {
           target={targetUnggah}
           lampiranWord={lampiranWord}
           onClose={() => setTargetUnggah(null)}
+          onSuccess={handleUnggahSukses}
+        />
+      )}
+
+      {targetLampiran && (
+        <LampiranWordDialog
+          key={targetLampiran.dokumen.id}
+          target={targetLampiran}
+          onClose={() => setTargetLampiran(null)}
           onSuccess={handleUnggahSukses}
         />
       )}
