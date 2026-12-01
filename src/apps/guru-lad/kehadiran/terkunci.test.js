@@ -322,6 +322,35 @@ describe('Dialog yang terbuka saat kelas menjadi terkunci', () => {
     assert.notEqual(kunci(), pertama);
   });
 
+  it('setiap pembukaan dialog pertemuan memakai instans baru, dari ketiga pintunya', () => {
+    const p = lepas();
+    const kunci = () => p.semua('PertemuanFormDialog')[0].key;
+    const dipakai = [kunci()];
+    tambah(p);
+    dipakai.push(kunci());
+    p.pohon({ terkunci: true });
+    assert.equal(kunci(), dipakai.at(-1), 'ditutup biasa, bukan dibongkar');
+    p.menu(1).item[0].onPilih();
+    dipakai.push(kunci());
+    assert.equal(new Set(dipakai).size, 3);
+    const kosong = panel({ terkunci: false, pertemuan: [], kehadiran: [] });
+    const awal = kosong.semua('PertemuanFormDialog')[0].key;
+    kosong.semua('Button')[0].props.onClick();
+    assert.notEqual(kosong.semua('PertemuanFormDialog')[0].key, awal);
+  });
+
+  it('penutupan terlambat dari dialog pertemuan lama tidak menutup yang baru dibuka', () => {
+    const p = lepas();
+    tambah(p);
+    const lama = form(p).onTutup;
+    p.pohon({ terkunci: true });
+    p.menu(1).item[0].onPilih();
+    lama();
+    assert.equal(form(p).buka, true);
+    form(p).onTutup();
+    assert.equal(form(p).buka, false);
+  });
+
   it('penutupan terlambat dari dialog lama tidak menutup dialog yang baru dibuka', () => {
     const p = lepas();
     p.menu(1).item[2].onPilih();

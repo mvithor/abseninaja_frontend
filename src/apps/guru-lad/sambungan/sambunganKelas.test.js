@@ -639,6 +639,8 @@ describe('Isi layar persetujuan', () => {
     assert.equal(l.centang.disabled, true);
     assert.equal(l.kirim.disabled, true);
     assert.doesNotMatch(layar().teks, /penanda perbedaan/);
+    assert.equal(layar({ setuju: true, pratinjau: { ...BISA, penanda: '' } }).centang.checked, false);
+    assert.equal(layar({ setuju: true }).centang.checked, true);
   });
 
   it('jeda dan pengiriman ulang pada tombol: Coba lagi sesudah SAMBUNGAN_SIBUK, 429, atau 500', () => {
@@ -730,6 +732,7 @@ describe('Isi layar persetujuan', () => {
     assert.match(l.teks, /12 isian kehadiran ditambahkan dari Abseninaja dan 4 diganti/);
     assert.match(l.teks, /belum mengirim rincian/);
     assert.equal(l.centang.disabled, true);
+    assert.equal(l.centang.checked, false, 'centang lama tidak tampil terisi selagi persetujuan ditahan');
     assert.equal(l.kirim.disabled, true);
   });
 

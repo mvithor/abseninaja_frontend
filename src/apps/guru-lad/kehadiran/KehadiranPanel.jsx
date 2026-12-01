@@ -98,7 +98,9 @@ export default function KehadiranPanel({
   const [konfirmasiKosong, setKonfirmasiKosong] = useState(0);
   const [form, setForm] = useState(null); // { baru: true } | { pertemuan }
   const [hapus, setHapus] = useState(null);
-  // Setiap pembukaan dialog Hapus memakai instans baru, sehingga isian atau galat dialog sebelumnya tidak terbawa.
+  // Setiap pembukaan dialog pertemuan dan dialog Hapus memakai instans baru, sehingga isian, kiriman yang masih berjalan,
+  // atau galat dialog sebelumnya tidak terbawa.
+  const [formKe, setFormKe] = useState(0);
   const [hapusKe, setHapusKe] = useState(0);
   const wadah = useRef(null);
   // Hapus isian guru pada kelas tersambung: `sasaran` bertahan selama dialognya menutup.
@@ -380,6 +382,7 @@ export default function KehadiranPanel({
 
   const dialogForm = !readOnly && (
     <PertemuanFormDialog
+      key={formKe}
       buka={Boolean(form)}
       judul={form?.pertemuan
         ? `Ubah ${hanyaLm ? 'lingkup materi' : 'pertemuan'} P${form.pertemuan.nomor}`
@@ -392,7 +395,7 @@ export default function KehadiranPanel({
       lm={lm}
       hanyaLm={hanyaLm}
       onSimpan={simpanForm}
-      onTutup={() => setForm(null)}
+      onTutup={() => setForm((kini) => (kini === form ? null : kini))}
     />
   );
   const dialogHapus = !readOnly && (
@@ -409,13 +412,14 @@ export default function KehadiranPanel({
     />
   );
 
+  const bukaForm = (isi) => { setFormKe((n) => n + 1); setForm(isi); };
   const bukaHapus = (p) => { setHapusKe((n) => n + 1); setHapus(p); };
 
   // Hapus hanya untuk pertemuan buatan guru bila kelasnya terkunci; server menolak yang berasal dari Abseninaja.
   const aksiKolom = (p) => [
     bisaIsi && { kunci: 'semua-hadir', teks: 'Semua hadir', ikon: <IconChecks size={20} />, onPilih: () => semuaHadir(p.id) },
     {
-      kunci: 'ubah', teks: terkunci ? 'Ubah lingkup materi' : 'Ubah pertemuan', ikon: <IconPencil size={20} />, onPilih: () => setForm({ pertemuan: p }),
+      kunci: 'ubah', teks: terkunci ? 'Ubah lingkup materi' : 'Ubah pertemuan', ikon: <IconPencil size={20} />, onPilih: () => bukaForm({ pertemuan: p }),
     },
     (!terkunci || p.sumber === 'LAD') && {
       kunci: 'hapus', teks: 'Hapus pertemuan', ikon: <IconTrash size={20} />, onPilih: () => bukaHapus(p), bahaya: true,
@@ -441,7 +445,7 @@ export default function KehadiranPanel({
   );
   const aksiHeader = bisaIsi && (
     <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap">
-      <Button variant="outlined" startIcon={<IconPlus size={20} />} onClick={() => setForm({ baru: true })} sx={gayaTombol(w, { garis: true })}>
+      <Button variant="outlined" startIcon={<IconPlus size={20} />} onClick={() => bukaForm({ baru: true })} sx={gayaTombol(w, { garis: true })}>
         Tambah pertemuan
       </Button>
       <Button
@@ -483,7 +487,7 @@ export default function KehadiranPanel({
           {pertemuan.length === 0 ? kosong : ''}
         </Alert>
         {bisaIsi && (
-          <Button variant="contained" startIcon={<IconPlus size={20} />} onClick={() => setForm({ baru: true })}>
+          <Button variant="contained" startIcon={<IconPlus size={20} />} onClick={() => bukaForm({ baru: true })}>
             Tambah pertemuan
           </Button>
         )}
