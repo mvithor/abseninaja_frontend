@@ -184,7 +184,7 @@ describe('isian dan kiriman', () => {
     const f = pasangForm();
     assert.match(f.teks(), /MTs Contoh/);
     assert.match(f.teks(), /10800012/);
-    assert.match(f.teks(), /Belum diisi; fitur tambahan tidak dapat dinyalakan/);
+    assert.match(f.teks(), /Tersimpan: belum diisi; fitur tambahan tidak dapat dinyalakan/);
     assert.equal(f.isian('bentuk_pendidikan_kode').value, '');
     assert.equal(f.simpanMati(), true);
     f.simpan();
@@ -195,7 +195,7 @@ describe('isian dan kiriman', () => {
     const f = pasangForm(sekolah({ bentuk_pendidikan_kode: 'MTs' }));
     assert.equal(f.isian('bentuk_pendidikan_kode').value, 'MTs');
     assert.equal(f.isian('status_id').value, 3);
-    assert.doesNotMatch(f.teks(), /Belum diisi/);
+    assert.doesNotMatch(f.teks(), /belum diisi/i);
   });
 
   it('hanya status yang berubah: hanya status_id terkirim, tanpa konfirmasi', async () => {
@@ -433,6 +433,30 @@ describe('data server berganti selagi dialog terbuka', () => {
     f.keadaan.server = sekolah({ status_id: 1 });
     assert.notEqual(f.dialog(), null);
     assert.doesNotMatch(f.teks(), /Data server berubah/);
+  });
+});
+
+describe('keterangan nilai tersimpan', () => {
+  it('pilihan belum disimpan: nilai tersimpan tetap disebut, disertai ajakan menekan Simpan', () => {
+    const f = pasangForm();
+    assert.match(f.teks(), /Tersimpan: belum diisi; fitur tambahan tidak dapat dinyalakan/);
+    assert.doesNotMatch(f.teks(), /belum disimpan/);
+    f.pilih('bentuk_pendidikan_kode', 'MTs');
+    assert.match(f.teks(), /Tersimpan: belum diisi.*Pilihan belum disimpan; tekan Simpan/);
+
+    const g = pasangForm(sekolah({ bentuk_pendidikan_kode: 'SMK' }));
+    g.pilih('bentuk_pendidikan_kode', 'MTs');
+    assert.match(g.teks(), /Tersimpan: Sekolah Menengah Kejuruan \(SMK\).*Pilihan belum disimpan; tekan Simpan/);
+  });
+
+  it('sesudah berhasil, nilai lama tidak disebut tersimpan', async () => {
+    const f = pasangForm();
+    globalThis.__klien.put = async () => ({ data: { msg: 'ok', data: { id: 12 } } });
+    f.pilih('bentuk_pendidikan_kode', 'MTs');
+    f.simpan();
+    f.dialog().onKonfirmasi();
+    await f.jalankan();
+    assert.doesNotMatch(f.teks(), /Tersimpan:|belum disimpan/);
   });
 });
 

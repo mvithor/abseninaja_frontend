@@ -282,11 +282,15 @@ const PendaftaranEditForm = ({ id, awal }) => {
                 </MenuItem>
               ))}
             </Select>
-            <FormHelperText>
-              {bentukLama
-                ? `Tersimpan: ${labelBentuk(bentukLama, bentukOptions, tersimpan)}`
-                : 'Belum diisi; fitur tambahan tidak dapat dinyalakan'}
-            </FormHelperText>
+            {/* Sesudah berhasil, nilai di layar belum dimuat ulang sehingga tidak disebut tersimpan. */}
+            {pesanSukses ? null : (
+              <FormHelperText>
+                {bentukLama
+                  ? `Tersimpan: ${labelBentuk(bentukLama, bentukOptions, tersimpan)}`
+                  : 'Tersimpan: belum diisi; fitur tambahan tidak dapat dinyalakan'}
+                {badan.bentuk_pendidikan_kode && !terkunci ? '. Pilihan belum disimpan; tekan Simpan.' : ''}
+              </FormHelperText>
+            )}
           </FormControl>
         </Grid>
       </Grid>
