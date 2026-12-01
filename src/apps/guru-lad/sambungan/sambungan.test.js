@@ -7,6 +7,7 @@ import {
   MAKS_ULANG_SIBUK, jedaBisaBatal, kelasTerputus, klasifikasiGalatSambung, opsiSambungan, prosesSambung, ringkasSambungan,
   teksGalatBaca,
 } from './sambungan.js';
+import { CONTOH_SAMBUNGAN } from './contohKontrak.js';
 
 const PENANDA = 'k1:7f3a9c0e5b2d4f6a8c1e3b5d7f9a0c2e';
 const galat = (status, kode, headers = {}, msg = 'pesan server') => Object.assign(new Error('x'), {
@@ -190,16 +191,33 @@ test('ringkasan perbedaan: identitas, murid dengan nama dari daftar kelas, dan k
   assert.equal(r.sumberBerubah, false);
 });
 
-test('daftar murid paling banyak 100 baris; jumlah tetap penuh dan potongannya disebut', () => {
+test('daftar murid lengkap ditampilkan semuanya, tanpa potongan di web', () => {
+  const daftar = Array.from({ length: 240 }, (_, i) => ({ jenis: 'ditambah', siswa_id: null, nama: `M${i}`, nis: null }));
+  const r = ringkasSambungan({ ...PRATINJAU.perbedaan, murid: { ditambah: 200, diubah: 30, keluar: 10, daftar } }, []);
+  assert.equal(r.murid.baris.length, 240);
+  assert.deepEqual(r.murid.tampil.at(-1), { kunci: 239, teks: 'Ditambah: M239' });
+  assert.equal(r.murid.terpotong, null);
+});
+
+test('daftar murid yang dipotong server: jumlahnya disebut dari hitungan', () => {
   const daftar = Array.from({ length: 100 }, (_, i) => ({ jenis: 'ditambah', siswa_id: null, nama: `M${i}`, nis: null }));
   const r = ringkasSambungan({ ...PRATINJAU.perbedaan, murid: { ditambah: 200, diubah: 30, keluar: 10, daftar } }, []);
   assert.equal(r.murid.baris.length, 100);
   assert.deepEqual(r.murid.jumlah, { ditambah: 200, diubah: 30, keluar: 10 });
   assert.equal(r.murid.terpotong, 'Menampilkan 100 dari 240 perubahan; menyetujui berarti menerapkan semuanya.');
-  // Server yang mengirim lebih dari batas tetap ditampilkan paling banyak 100.
-  const lebih = ringkasSambungan({ ...PRATINJAU.perbedaan, murid: { ditambah: 101, diubah: 0, keluar: 0, daftar: [...daftar, daftar[0]] } }, []);
-  assert.equal(lebih.murid.baris.length, 100);
-  assert.match(lebih.murid.terpotong, /100 dari 101/);
+});
+
+test('baris murid yang kembali menampilkan nama dan NIS dari server, juga bila sekaligus berganti', () => {
+  const r = ringkasSambungan({
+    ...PRATINJAU.perbedaan,
+    murid: { ditambah: 0, diubah: 2, keluar: 0, daftar: [
+      CONTOH_SAMBUNGAN.perbedaan.murid.daftar[1],
+      { jenis: 'diubah', siswa_id: 1, nama: 'Ahmad F', nis: '1', nama_lama: 'Ahmad', nis_lama: '9', kembali: true },
+    ] },
+  }, SISWA);
+  assert.deepEqual(r.murid.tampil.map((b) => b.teks), [
+    'Kembali: Dodi Contoh (NIS 0004)', 'Kembali: Ahmad (NIS 9) menjadi Ahmad F (NIS 1)',
+  ]);
 });
 
 test('sumber berubah tetap dilaporkan walau identitas dan murid kosong; bidang yang belum ada tidak merusak', () => {

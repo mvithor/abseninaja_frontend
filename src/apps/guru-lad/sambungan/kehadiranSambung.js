@@ -12,9 +12,9 @@ export const BARIS_PER_HALAMAN = 100;
 const MAKS_PERUBAHAN = 200;
 
 /**
- * Kalimat yang bergantung pada keputusan pemilik yang belum ada (K3-1 sampai K3-6 pada 28.5.1). Yang tertulis mengikuti
- * perilaku pada kontrak. Bila keputusannya berubah, kalimatnya diubah di sini. Di luar berkas ini: K3-6 juga menentukan
- * tombol hapus pada tab Kehadiran (`aksiKolom` di KehadiranPanel), dan K3-7 batas daftar murid (`sambungan.js`).
+ * Kalimat yang bergantung pada keputusan pemilik (K3-1 sampai K3-7 pada 28.5.1, diputuskan 1 Desember 2026, dan satu
+ * lanjutan K3-2 yang masih ditanyakan). Bila keputusannya berubah, kalimatnya diubah di sini. Di luar berkas ini: K3-6
+ * juga menentukan tombol hapus isian guru pada tab Kehadiran.
  */
 export const KALIMAT_KEPUTUSAN = {
   // K3-1, K3-2, dan K3-6: isian yang disimpan pada pertemuan Abseninaja, termasuk saat belum ada padanan atau Libur.

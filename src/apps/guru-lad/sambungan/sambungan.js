@@ -13,8 +13,6 @@ export const MAKS_ULANG_SIBUK = 2;
 /** Jeda bila `Retry-After` tidak ada atau bukan bilangan (28.1). */
 const JEDA_TANPA_HEADER = [5, 15];
 const JEDA_MAKS_DETIK = 60;
-/** Rincian murid paling banyak (28.5). Hitungan tetap penuh. */
-const MAKS_BARIS_MURID = 100;
 
 export const kelasTerputus = (kelas) => Boolean(kelas?.sambungan?.lepas_pada);
 
@@ -50,16 +48,16 @@ const LABEL_IDENTITAS = {
 const namaNis = (nama, nis) => (nis ? `${nama} (NIS ${nis})` : nama);
 
 function barisMurid(b, perId) {
-  // Baris `kembali` dan sebagian baris `keluar` hanya membawa ID LAD; namanya diambil dari daftar kelas yang tampil.
+  // Server selalu membawa `nama` (28.5); bila tidak ada, diambil dari daftar kelas yang tampil menurut ID LAD.
   const lokal = perId.get(b.siswa_id);
   const nama = b.nama ?? lokal?.nama ?? 'Murid tanpa nama';
   const sekarang = namaNis(nama, b.nama === undefined ? lokal?.nis : b.nis);
   if (b.jenis === 'ditambah') return { jenis: 'Ditambah', teks: sekarang };
   if (b.jenis === 'keluar') return { jenis: 'Keluar', teks: sekarang };
   if (b.jenis !== 'diubah') return { jenis: 'Akan berubah saat disetujui', teks: sekarang };
-  if (b.kembali) return { jenis: 'Kembali', teks: sekarang };
-  if (b.nama_lama === undefined) return { jenis: 'Diubah', teks: sekarang };
-  return { jenis: 'Diubah', teks: `${namaNis(b.nama_lama, b.nis_lama)} menjadi ${sekarang}` };
+  const jenis = b.kembali ? 'Kembali' : 'Diubah';
+  if (b.nama_lama === undefined) return { jenis, teks: sekarang };
+  return { jenis, teks: `${namaNis(b.nama_lama, b.nis_lama)} menjadi ${sekarang}` };
 }
 
 /** `perbedaan` dari GET menjadi bentuk yang ditampilkan. `siswa`: daftar murid kelas LAD yang sedang tampil. */
@@ -69,7 +67,8 @@ export function ringkasSambungan(perbedaan, siswa) {
   const jumlah = { ditambah: murid.ditambah ?? 0, diubah: murid.diubah ?? 0, keluar: murid.keluar ?? 0 };
   const total = jumlah.ditambah + jumlah.diubah + jumlah.keluar;
   const daftar = (murid.daftar ?? []).filter(Boolean);
-  const baris = daftar.slice(0, MAKS_BARIS_MURID).map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
+  // Ditampilkan semuanya, per halaman. Server tanpa kemampuan kehadiran dapat memotongnya pada 100 baris (28.5).
+  const baris = daftar.map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
   const identitas = (perbedaan?.identitas ?? []).filter(Boolean).map((b) => ({
     kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,
   }));
@@ -86,6 +85,7 @@ export function ringkasSambungan(perbedaan, siswa) {
     murid: {
       jumlah,
       baris,
+      tampil: baris.map((b) => ({ kunci: b.kunci, teks: `${b.jenis}: ${b.teks}` })),
       terpotong: baris.length < total
         ? `Menampilkan ${baris.length} dari ${total} perubahan; menyetujui berarti menerapkan semuanya.`
         : null,

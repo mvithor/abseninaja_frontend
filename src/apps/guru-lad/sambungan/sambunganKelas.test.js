@@ -466,6 +466,15 @@ describe('Isi layar persetujuan', () => {
     assert.equal(layar({ setuju: true, pratinjau: CONTOH_SAMBUNGAN }).kirim.disabled, false);
   });
 
+  it('daftar murid yang panjang ditampilkan per halaman dan semuanya terjangkau', () => {
+    const daftar = Array.from({ length: 30000 }, (_x, i) => ({ jenis: 'ditambah', siswa_id: null, nama: `Murid ${i + 1}`, nis: null }));
+    const { teks, pohon } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, murid: { ditambah: 30000, diubah: 0, keluar: 0, daftar } } } });
+    assert.match(teks, /Ditambah: Murid 1D/);
+    assert.match(teks, /Baris 1 sampai 100 dari 30000 \(halaman 1 dari 300\)/);
+    assert.doesNotMatch(teks, /Murid 101D|Menampilkan 30000 dari/);
+    assert.ok(pohon);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);

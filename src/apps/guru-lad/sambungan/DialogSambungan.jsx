@@ -8,6 +8,7 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { penandaSah, ringkasSambungan } from './sambungan';
 import { KALIMAT_KEPUTUSAN, labelPersetujuan } from './kehadiranSambung';
 import BagianKehadiran from './BagianKehadiran';
+import DaftarBerhalaman from './DaftarBerhalaman';
 
 const TEKS_SUMBER_BERUBAH = 'Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang.';
 
@@ -58,18 +59,7 @@ const BagianPerbedaan = memo(function BagianPerbedaan({ r }) {
       <Box>
         <Judul>Murid</Judul>
         <Teks>{`${jumlah.ditambah} ditambah, ${jumlah.diubah} diubah, ${jumlah.keluar} keluar.`}</Teks>
-        {r.murid.baris.length > 0 && (
-          <Box
-            component="ul"
-            tabIndex={0}
-            aria-label="Rincian perubahan murid"
-            sx={{ m: 0, mt: 1, pl: 2.5, maxHeight: 200, overflowY: 'auto' }}
-          >
-            {r.murid.baris.map((b) => (
-              <Typography component="li" key={b.kunci} sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>{`${b.jenis}: ${b.teks}`}</Typography>
-            ))}
-          </Box>
-        )}
+        {r.murid.tampil.length > 0 && <DaftarBerhalaman label="Rincian perubahan murid" baris={r.murid.tampil} />}
         {r.murid.terpotong && <Alert severity="info" sx={{ mt: 1 }}>{r.murid.terpotong}</Alert>}
         {jumlah.keluar > 0 && (
           <Teks>Murid yang keluar tidak dihapus: nilainya tetap tersimpan, diberi tanda keluar, dan tidak ikut ringkasan serta evaluasi.</Teks>
