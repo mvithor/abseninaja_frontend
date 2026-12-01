@@ -112,11 +112,14 @@ export function opsiSinkron({
 
 /**
  * Sinkron paksa di luar tombolnya. Sinkron yang sedang berjalan ditunggu dulu: tanpa itu `fetchQuery` memakai
- * permintaan tersebut bersama dan paksaannya hilang.
+ * permintaan tersebut bersama dan paksaannya hilang. Bila akun keluar atau berganti selama menunggu, paksaannya
+ * dibatalkan (hasil `null`): tidak ada yang dikirim atau ditulis untuk sesi sesudahnya.
  */
 export async function sinkronPaksa(alat) {
   const queryKey = kunciSinkron(alat.userId);
+  const awal = alat.sesi();
   if (alat.qc.isFetching({ queryKey, exact: true })) await alat.qc.fetchQuery(opsiSinkron(alat)).catch(() => {});
+  if (alat.sesi() !== awal) return null;
   return alat.qc.fetchQuery(opsiSinkron({ ...alat, paksa: true }));
 }
 

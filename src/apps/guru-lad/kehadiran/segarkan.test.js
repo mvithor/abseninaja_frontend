@@ -280,3 +280,35 @@ test('sinkron biasa yang sedang berjalan ditunggu dulu, lalu paksaannya tetap di
   berhenti();
   alat.qc.clear();
 });
+
+test('akun keluar atau berganti selagi sinkron pertama ditunggu: sinkron paksa tidak dikirim dan cache tidak ditulis', async () => {
+  for (const jawabanPertama of ['berhasil', 'gagal']) {
+    const kiriman = [];
+    const tunda = [];
+    let sesi = 1;
+    const alat = {
+      ...alatSinkron((paksa) => {
+        kiriman.push(paksa);
+        return new Promise((selesai, tolak) => {
+          tunda.push(() => (jawabanPertama === 'gagal' && !paksa ? tolak(putus()) : selesai({ terhubung: true, dilewati: false })));
+        });
+      }),
+      sesi: () => sesi,
+    };
+    const pertama = alat.qc.fetchQuery(opsiSinkron(alat)).catch(() => {});
+    const janji = sinkronPaksa(alat);
+    await new Promise((s) => { setTimeout(s, 0); });
+    // Keluar: cache dikosongkan dan nomor sesi naik (useLogout).
+    alat.qc.clear();
+    sesi += 1;
+    tunda[0]();
+    await new Promise((s) => { setTimeout(s, 0); });
+    tunda[1]?.();
+    assert.equal(await janji, null, jawabanPertama);
+    await pertama;
+    assert.deepEqual(kiriman, [false], jawabanPertama);
+    assert.equal(alat.qc.getQueryData(kunciSinkron(7)), undefined, jawabanPertama);
+    assert.equal(alat.qc.getQueryCache().getAll().length, 0, jawabanPertama);
+    alat.qc.clear();
+  }
+});
