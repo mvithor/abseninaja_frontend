@@ -1,0 +1,62 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const berkas = (name, size = 1000, type = '') => ({ name, size, type });
+
+describe('validasiFileWord', () => {
+  it('menerima .docx sampai tepat 9,5 MiB', () => {
+    assert.equal(validasiFileWord(berkas('kktp.docx', 9_961_472, DOCX)), '');
+    assert.equal(validasiFileWord(berkas('KKTP.DOCX')), '');
+  });
+
+  it('menolak lebih dari 9,5 MiB', () => {
+    assert.match(validasiFileWord(berkas('kktp.docx', 9_961_473, DOCX)), /9,5 MiB/);
+  });
+
+  it('menolak .doc, .docm, PDF, dan nama .docx bertipe lain', () => {
+    for (const f of [
+      berkas('a.doc', 10, 'application/msword'), berkas('a.docm'), berkas('a.pdf', 10, 'application/pdf'),
+      berkas('a.docx', 10, 'application/pdf'),
+    ]) {
+      assert.match(validasiFileWord(f), /\.docx/, f.name);
+    }
+  });
+});
+
+describe('validasiPdfBersamaWord', () => {
+  it('Word di slot PDF: diminta menyertakan hasil Simpan sebagai PDF', () => {
+    for (const nama of ['kktp.docx', 'kktp.doc']) {
+      assert.match(validasiPdfBersamaWord(berkas(nama)), /Simpan sebagai PDF/);
+    }
+  });
+
+  it('selain Word memakai aturan PDF yang ada', () => {
+    assert.equal(validasiPdfBersamaWord(berkas('a.pdf', 10, 'application/pdf')), '');
+    assert.equal(validasiPdfBersamaWord(berkas('a.png', 10, 'image/png')), 'File harus berformat PDF');
+  });
+});
+
+describe('petunjukWord', () => {
+  it('kktp tanpa Word: peringatan jelas, menyebut yang dibaca dari Word, PDF tetap boleh', () => {
+    const p = petunjukWord({ kode: 'kktp', adaWord: false });
+    assert.match(p.penjelasan, /bab, TP, semester, dan ambang/);
+    assert.match(p.peringatan, /PDF tetap dapat diunggah/);
+  });
+
+  it('kktp dengan Word: tanpa peringatan', () => {
+    assert.equal(petunjukWord({ kode: 'kktp', adaWord: true }).peringatan, '');
+  });
+
+  it('atp disarankan, jenis lain boleh', () => {
+    assert.match(petunjukWord({ kode: 'atp' }).penjelasan, /disarankan/);
+    assert.match(petunjukWord({ kode: 'modul_ajar' }).penjelasan, /boleh/i);
+    assert.equal(petunjukWord({ kode: 'atp' }).peringatan, '');
+  });
+
+  it('revisi tanpa Word baru atas versi yang ber-Word: diingatkan Word lama tidak ikut', () => {
+    const p = petunjukWord({ kode: 'modul_ajar', adaWord: false, revisiBerWord: true });
+    assert.match(p.peringatan, /Word versi sebelumnya tidak ikut/);
+  });
+});

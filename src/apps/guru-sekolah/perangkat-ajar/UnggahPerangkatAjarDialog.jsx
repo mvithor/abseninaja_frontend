@@ -11,7 +11,7 @@ import {
   LinearProgress,
   Typography,
 } from '@mui/material';
-import { IconFileTypePdf, IconUpload } from '@tabler/icons-react';
+import { IconFileTypeDocx, IconFileTypePdf, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
@@ -24,7 +24,6 @@ import {
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
 import {
-  formatUkuranFile,
   GURU_API,
   labelPenugasan,
   MAX_PDF_SIZE_LABEL,
@@ -32,14 +31,22 @@ import {
   STATUS_PERANGKAT,
   validasiFilePdf,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import PilihBerkas from 'src/components/perangkat-ajar/PilihBerkas';
+import {
+  petunjukWord,
+  TERIMA_WORD,
+  validasiFileWord,
+  validasiPdfBersamaWord,
+} from 'src/components/perangkat-ajar/lampiranWord';
 
 // `target` = { penugasan, dokumen } yang akan diunggah. Dialog dirender ulang (key) per target
 // oleh induknya, jadi state file/progres selalu mulai bersih.
-const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
+const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
-  const inputRef = useRef(null);
   const terpasangRef = useRef(true);
   const [file, setFile] = useState(null);
+  const [word, setWord] = useState(null);
+  const [errorWord, setErrorWord] = useState('');
   const [error, setError] = useState('');
   const [galatUnggah, setGalatUnggah] = useState(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
@@ -55,6 +62,14 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
 
   const { penugasan, dokumen } = target;
   const isRevisi = dokumen?.status === STATUS_PERANGKAT.PERLU_REVISI;
+  const validasiPdf = lampiranWord ? validasiPdfBersamaWord : validasiFilePdf;
+  const petunjuk = lampiranWord
+    ? petunjukWord({
+      kode: dokumen.jenis?.kode,
+      adaWord: Boolean(word),
+      revisiBerWord: isRevisi && Boolean(dokumen.sumber_word),
+    })
+    : null;
 
   const mutation = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
@@ -64,6 +79,8 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
       formData.append('penugasan_id', penugasan.id);
       formData.append('jenis', dokumen.jenis?.kode);
       formData.append('file', file);
+      // Backend tanpa kemampuan lampiran_word menolak field `sumber`; `word` hanya dapat terisi bila kemampuannya ada.
+      if (word) formData.append('sumber', word);
       const res = await kirimUnggah({
         metode: 'post',
         url: `${GURU_API}/perangkat-ajar/unggah`,
@@ -100,15 +117,18 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
     },
   });
 
-  const handleFileChange = (event) => {
-    const terpilih = event.target.files?.[0] || null;
-    // Reset value supaya memilih file yang sama lagi tetap memicu onChange
-    event.target.value = '';
-    if (!terpilih) return;
-    const pesan = validasiFilePdf(terpilih);
+  const handlePilihPdf = (terpilih) => {
+    const pesan = validasiPdf(terpilih);
     setGalatUnggah(null);
     setError(pesan);
     setFile(pesan ? null : terpilih);
+  };
+
+  const handlePilihWord = (terpilih) => {
+    const pesan = validasiFileWord(terpilih);
+    setGalatUnggah(null);
+    setErrorWord(pesan);
+    setWord(pesan ? null : terpilih);
   };
 
   const tombolUnggahTerkunci = apakahKirimTerkunci({
@@ -120,7 +140,7 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
 
   const handleUnggah = () => {
     if (tombolUnggahTerkunci) return;
-    const pesan = validasiFilePdf(file);
+    const pesan = validasiPdf(file);
     if (pesan) {
       setError(pesan);
       return;
@@ -154,35 +174,49 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
           </Alert>
         )}
 
-        <Box
-          onClick={() => !mutation.isPending && inputRef.current?.click()}
-          sx={{
-            border: '2px dashed',
-            borderColor: file ? 'primary.main' : 'divider',
-            borderRadius: 2,
-            p: 3,
-            textAlign: 'center',
-            cursor: mutation.isPending ? 'default' : 'pointer',
-            '&:hover': { borderColor: 'primary.main' },
-          }}
-        >
-          <input ref={inputRef} type="file" accept="application/pdf,.pdf" hidden onChange={handleFileChange} />
-          {file ? (
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-              <IconFileTypePdf size={32} color="#E53935" />
-              <Box sx={{ textAlign: 'left', minWidth: 0 }}>
-                <Typography variant="subtitle1" noWrap>{file.name}</Typography>
-                <Typography variant="caption" color="text.secondary">{formatUkuranFile(file.size)} · klik untuk ganti file</Typography>
-              </Box>
-            </Box>
-          ) : (
-            <>
-              <IconUpload size={32} />
-              <Typography variant="subtitle1" sx={{ mt: 1 }}>Klik untuk memilih file</Typography>
-              <Typography variant="caption" color="text.secondary">Hanya PDF, maksimal {MAX_PDF_SIZE_LABEL}</Typography>
-            </>
-          )}
-        </Box>
+        {petunjuk && (
+          <>
+            <Typography variant="body2" sx={{ mb: 2 }}>{petunjuk.penjelasan}</Typography>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>PDF (wajib)</Typography>
+          </>
+        )}
+        <PilihBerkas
+          file={file}
+          accept={lampiranWord ? `application/pdf,.pdf,${TERIMA_WORD}` : 'application/pdf,.pdf'}
+          ajakan={lampiranWord ? 'Klik untuk memilih PDF' : 'Klik untuk memilih file'}
+          keterangan={`Hanya PDF, maksimal ${MAX_PDF_SIZE_LABEL}`}
+          ikon={IconFileTypePdf}
+          warnaIkon="#E53935"
+          onPilih={handlePilihPdf}
+          terkunci={mutation.isPending}
+        />
+        {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
+
+        {petunjuk && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+              Word .docx {dokumen.jenis?.kode === 'kktp' ? '(diperlukan untuk dibaca sistem)' : '(opsional)'}
+            </Typography>
+            <PilihBerkas
+              file={word}
+              accept={TERIMA_WORD}
+              ajakan="Klik untuk memilih Word"
+              keterangan={`Hanya .docx, maksimal ${MAX_PDF_SIZE_LABEL}`}
+              ikon={IconFileTypeDocx}
+              warnaIkon="#1565C0"
+              onPilih={handlePilihWord}
+              terkunci={mutation.isPending}
+            />
+            {word && (
+              <Button size="small" onClick={() => setWord(null)} disabled={mutation.isPending}>Hapus pilihan Word</Button>
+            )}
+            {errorWord && <Alert severity="error" sx={{ mt: 1 }}>{errorWord}</Alert>}
+            {petunjuk.peringatan && <Alert severity="warning" sx={{ mt: 1 }}>{petunjuk.peringatan}</Alert>}
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              Hanya punya Word? Pilih &quot;Simpan sebagai PDF&quot; di aplikasi pengolah kata, lalu sertakan PDF-nya.
+            </Typography>
+          </Box>
+        )}
 
         {mutation.isPending && (
           <Box sx={{ mt: 2 }}>
@@ -190,8 +224,6 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
             <Typography variant="caption" color="text.secondary">Mengunggah... {progress}%</Typography>
           </Box>
         )}
-
-        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
         <AlertStatusUnggah
           statusUnggah={statusUnggah}
@@ -207,8 +239,8 @@ const UnggahPerangkatAjarDialog = ({ target, onClose, onSuccess }) => {
         />
 
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          Setelah diunggah, dokumen menunggu validasi Waka Kurikulum. Anda baru bisa mengunggah ulang
-          bila Waka Kurikulum meminta revisi.
+          Setelah diunggah, dokumen menunggu validasi Waka Kurikulum. Unggah ulang hanya bisa dilakukan bila Waka
+          Kurikulum meminta revisi.{lampiranWord ? ' Word yang sudah terkirim tidak dapat diganti selain lewat unggah ulang itu.' : ''}
         </Typography>
       </DialogContent>
       <DialogActions>
@@ -231,6 +263,7 @@ UnggahPerangkatAjarDialog.propTypes = {
     penugasan: PropTypes.object.isRequired,
     dokumen: PropTypes.object.isRequired,
   }).isRequired,
+  lampiranWord: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
 };

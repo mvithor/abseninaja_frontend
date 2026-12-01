@@ -27,7 +27,7 @@ const DashboardGuruSekolah = () => {
   const { options: semesterOptions, semesterId, isLoading: isSemesterLoading } = useSemesterTerpilih(GURU_API);
   const semester = semesterOptions.find((s) => s.id === semesterId);
 
-  const { penugasanList, isLoading, isError, error, refetch } = usePerangkatSaya(semesterId);
+  const { penugasanList, lampiranWord, isLoading, isError, error, refetch } = usePerangkatSaya(semesterId);
 
   const ringkasan = useMemo(() => ringkasPerangkatSaya(penugasanList), [penugasanList]);
   const keHalamanPerangkat = () => navigate(`${URL_PERANGKAT_AJAR}${semesterId ? `?semester=${semesterId}` : ''}`);
@@ -95,6 +95,7 @@ const DashboardGuruSekolah = () => {
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
+          lampiranWord={lampiranWord}
           onClose={() => setTargetUnggah(null)}
           onSuccess={handleUnggahSukses}
         />

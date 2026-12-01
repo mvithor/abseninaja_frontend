@@ -75,7 +75,7 @@ const PerangkatAjarSaya = () => {
     isLoading: isSemesterLoading,
   } = useSemesterTerpilih(GURU_API);
 
-  const { penugasanList, isLoading, isError, error: queryError } = usePerangkatSaya(semesterId, {
+  const { penugasanList, lampiranWord, isLoading, isError, error: queryError } = usePerangkatSaya(semesterId, {
     refetchOnWindowFocus: false,
   });
 
@@ -114,7 +114,8 @@ const PerangkatAjarSaya = () => {
 
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 3 }}>
           <Typography variant="body2" color="text.secondary">
-            Unggah perangkat ajar dalam format PDF. Unggahan terkunci otomatis setelah deadline.
+            {lampiranWord ? "Unggah perangkat ajar dalam format PDF; Word (.docx) dapat disertakan." : "Unggah perangkat ajar dalam format PDF."}{" "}
+            Unggahan terkunci otomatis setelah deadline.
           </Typography>
           <PemilihSemester
             options={semesterOptions}
@@ -195,6 +196,7 @@ const PerangkatAjarSaya = () => {
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
+          lampiranWord={lampiranWord}
           onClose={() => setTargetUnggah(null)}
           onSuccess={handleUnggahSukses}
         />
