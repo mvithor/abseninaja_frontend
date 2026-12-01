@@ -196,7 +196,8 @@ const HITUNGAN = [
 const hitung = (jumlah, kunci) => Number(jumlah?.[kunci]) || 0;
 
 const TANPA_RINCIAN = 'Server belum mengirim rincian isian kehadiran yang akan diganti, jadi sambung kembali belum dapat disetujui di sini.';
-const TIDAK_LENGKAP = 'Daftar isian guru dari server tidak lengkap, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
+const TIDAK_LENGKAP = 'Daftar isian guru atau pertemuan dari server tidak lengkap, jadi sambung kembali belum dapat disetujui di sini. '
+  + 'Tutup layar ini lalu buka lagi.';
 const PERSETUJUAN = 'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja.';
 
 /** Isi tiap indeks dihitung sekali: puluhan ribu baris merujuk murid dan pertemuan yang sama. */
@@ -210,7 +211,7 @@ const sekaliPerIndeks = (daftar, bentuk) => {
 
 /**
  * `perbedaan.kehadiran` menjadi isi layar. `tertahan` berisi kalimat bila persetujuan tidak boleh ditawarkan karena
- * isian yang akan diganti tidak dapat ditampilkan seluruhnya. Server berincian mengirim `jumlah`, yang menjadi sumber
+ * isian guru atau pertemuan yang terdampak tidak dapat ditampilkan seluruhnya. Server berincian mengirim `jumlah`, yang menjadi sumber
  * semua angka (`hitungan`); `diisi` dan `diubah` hanya dipakai untuk server tanpa rincian (`ringkasAngka`).
  */
 export function ringkasKehadiran(kehadiran, { keluar = new Set() } = {}) {
@@ -256,12 +257,19 @@ export function ringkasKehadiran(kehadiran, { keluar = new Set() } = {}) {
     }
     perKelompok.get(kelompokIsian(b)).push(hasil);
   });
-  const harusnya = ['ditimpa', 'disamakan', 'dihapus', 'dipertahankan'].reduce((n, kunci) => n + hitung(jumlah, kunci), 0);
-  // Baris yang diganti atau dihapus diperiksa sendiri: jumlahnya yang disebut pada kalimat persetujuan.
-  const lengkap = Array.isArray(kehadiran.isian_guru) && terbaca === kehadiran.isian_guru.length && terbaca >= harusnya
-    && ['ditimpa', 'dihapus'].every((kunci) => perKelompok.get(kunci).length >= hitung(jumlah, kunci));
-
   const daftar = daftarPertemuan(pertemuan);
+  // Setiap kelompok dan daftar pertemuan diperiksa sendiri terhadap hitungannya; kelompok lain tidak menutupi kekurangan.
+  const tampil = {
+    ditimpa: perKelompok.get('ditimpa').length,
+    disamakan: perKelompok.get('disamakan').length,
+    dihapus: perKelompok.get('dihapus').length,
+    dipertahankan: perKelompok.get('tertunda').length + perKelompok.get('tetap').length,
+    tanggal_dipulihkan: daftar.tanggalDipulihkan.length,
+    pertemuan_dibuat: daftar.pertemuanDibuat.length,
+    pertemuan_bentrok: pertemuan.filter((p) => p?.bentrok_tanggal && p.buatan_guru).length,
+  };
+  const lengkap = Array.isArray(kehadiran.isian_guru) && terbaca === kehadiran.isian_guru.length
+    && Object.entries(tampil).every(([kunci, n]) => n >= hitung(jumlah, kunci));
 
   const total = JUMLAH_PERUBAHAN.reduce((n, [kunci]) => n + hitung(jumlah, kunci), 0);
   const barisLain = (kehadiran.perubahan ?? []).slice(0, MAKS_PERUBAHAN).map((b, i) => baris(b, i, nasibPerubahan)).filter(Boolean);

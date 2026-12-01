@@ -219,6 +219,31 @@ test('murid buatan guru selalu terhitung keluar, juga tanpa daftar murid; tanpa 
   assert.equal(ringkasKehadiran(CONTOH_KEHADIRAN).muridKeluar, null);
 });
 
+test('contoh kontrak lengkap, jadi tidak ditahan', () => {
+  assert.equal(ringkasKehadiran(KONTRAK).tertahan, null);
+  assert.equal(ringkasKehadiran(NOL).tertahan, null);
+});
+
+for (const kunci of ['ditimpa', 'disamakan', 'dihapus', 'dipertahankan', 'tanggal_dipulihkan', 'pertemuan_dibuat', 'pertemuan_bentrok']) {
+  test(`daftar yang kurang dari jumlah.${kunci} menahan persetujuan`, () => {
+    const r = ringkasKehadiran({ ...KONTRAK, jumlah: { ...KONTRAK.jumlah, [kunci]: KONTRAK.jumlah[kunci] + 1 } });
+    assert.match(r.tertahan, /tidak lengkap/);
+  });
+}
+
+test('kelompok yang kurang menahan persetujuan walau jumlah seluruh barisnya cukup', () => {
+  for (const [kurang, lebih] of [['disamakan', 'dipertahankan'], ['dipertahankan', 'disamakan']]) {
+    const jumlah = { ...KONTRAK.jumlah, [kurang]: KONTRAK.jumlah[kurang] + 1, [lebih]: KONTRAK.jumlah[lebih] - 1 };
+    assert.match(ringkasKehadiran({ ...KONTRAK, jumlah }).tertahan, /tidak lengkap/, kurang);
+  }
+});
+
+test('bentrok dihitung dari pertemuan buatan guru, dan daftar pertemuan yang tidak ada menahan persetujuan', () => {
+  const tanpaBuatanGuru = KONTRAK.pertemuan.map((p) => (p.buatan_guru ? { ...p, bentrok_tanggal: false } : p));
+  assert.match(ringkasKehadiran({ ...KONTRAK, pertemuan: tanpaBuatanGuru }).tertahan, /tidak lengkap/);
+  assert.match(ringkasKehadiran({ ...NOL, jumlah: { ...NOL.jumlah, pertemuan_dibuat: 1 }, pertemuan: undefined }).tertahan, /tidak lengkap/);
+});
+
 test('server tanpa `jumlah` tidak punya daftar hitungan', () => {
   assert.equal(ringkasKehadiran({ diubah: 0, diisi: 3 }).hitungan, null);
 });

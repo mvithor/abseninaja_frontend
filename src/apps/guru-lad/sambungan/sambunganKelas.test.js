@@ -456,6 +456,16 @@ describe('Isi layar persetujuan', () => {
     assert.ok(pohon);
   });
 
+  it('daftar pertemuan yang kurang dari hitungannya: persetujuan ditahan dan keadaannya disebut', () => {
+    const k = CONTOH_SAMBUNGAN.perbedaan.kehadiran;
+    const l = layar({ setuju: true, pratinjau: { ...CONTOH_SAMBUNGAN, perbedaan: { ...CONTOH_SAMBUNGAN.perbedaan, kehadiran: { ...k, pertemuan: k.pertemuan.slice(0, 4) } } } });
+    assert.match(l.teks, /Daftar isian guru atau pertemuan dari server tidak lengkap/);
+    assert.equal(l.centang.disabled, true);
+    assert.equal(l.centang.checked, false);
+    assert.equal(l.kirim.disabled, true);
+    assert.equal(layar({ setuju: true, pratinjau: CONTOH_SAMBUNGAN }).kirim.disabled, false);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);
