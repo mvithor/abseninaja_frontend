@@ -92,6 +92,7 @@ describe('Kelas tersambung', () => {
     p.isian()[0].onPaste({ preventDefault: () => {}, clipboardData: { getData: () => 'A\tA\nA\tA' } });
     p.isian()[0].onChange({ target: { value: 'A' } });
     assert.equal(p.isian()[0].value, 'H');
+    assert.deepEqual(p.alert().filter((a) => a.severity === 'warning'), [], 'tanpa peringatan isian dibuang');
   });
 
   it('hapus hanya pada pertemuan buatan guru; kaitan lingkup materi pada keduanya', () => {
@@ -223,6 +224,104 @@ describe('Kelas yang terkunci di tengah pengisian', () => {
     await assert.rejects(p.semua('PertemuanFormDialog')[0].props.onSimpan({ tanggal: '2027-01-05', lingkup_materi_id: null }));
     await aksi(/Urutkan/).onClick();
     assert.equal(p.catatan.berubah, 2);
+  });
+});
+
+describe('Dialog yang terbuka saat kelas menjadi terkunci', () => {
+  const lepas = () => panel({ terkunci: false, kelolaMurid: true });
+  const tambah = (p) => cariSemua(cariNama(p.pohon(), 'JudulTab').props.aksi, (_e, n) => n === 'Button')
+    .find((b) => /Tambah pertemuan/.test(teksPohon(b))).props.onClick();
+  const form = (p) => p.semua('PertemuanFormDialog')[0].props;
+  const hapus = (p) => p.semua('HapusDialog')[0].props;
+  const peringatan = (p) => p.alert().filter((a) => a.severity === 'warning');
+
+  it('Tambah pertemuan ditutup dengan keterangan yang menetap', () => {
+    const p = lepas();
+    tambah(p);
+    assert.equal(form(p).buka, true);
+    p.pohon({ terkunci: true });
+    assert.equal(form(p).buka, false);
+    const [pesan, ...lain] = peringatan(p);
+    assert.equal(lain.length, 0);
+    assert.equal(pesan.durasi, 0);
+    assert.equal(pesan.teks, 'Kehadiran kelas ini sekarang mengikuti Abseninaja. Dialog Tambah pertemuan ditutup; pertemuan tidak dapat ditambah di sini.');
+    assert.deepEqual(globalThis.__kiriman, []);
+  });
+
+  it('Hapus pertemuan dari Abseninaja ditutup dengan keterangan yang menetap', () => {
+    const p = lepas();
+    p.menu(1).item[2].onPilih();
+    assert.equal(hapus(p).buka, true);
+    p.pohon({ terkunci: true });
+    assert.equal(hapus(p).buka, false);
+    const [pesan, ...lain] = peringatan(p);
+    assert.equal(lain.length, 0);
+    assert.equal(pesan.durasi, 0);
+    assert.match(pesan.teks, /Dialog Hapus pertemuan P1 ditutup; pertemuan dari Abseninaja tidak dapat dihapus di sini\./);
+    assert.doesNotMatch(pesan.teks, /dibuang/);
+  });
+
+  it('isian yang dibuang dan dialog yang ditutup disebut dalam satu keterangan', () => {
+    const p = lepas();
+    p.isian()[2].onChange({ target: { value: 'H' } });
+    tambah(p);
+    p.pohon({ terkunci: true });
+    assert.equal(peringatan(p).length, 1);
+    assert.match(peringatan(p)[0].teks, /1 isian yang belum disimpan dibuang\. Dialog Tambah pertemuan ditutup/);
+  });
+
+  it('Hapus pertemuan buatan guru dan ubah pertemuan tetap terbuka tanpa peringatan', () => {
+    const p = lepas();
+    p.menu(2).item[2].onPilih();
+    p.pohon({ terkunci: true });
+    assert.equal(hapus(p).buka, true);
+    assert.deepEqual(peringatan(p), []);
+    const q = lepas();
+    q.menu(1).item[1].onPilih();
+    q.pohon({ terkunci: true });
+    assert.equal(form(q).buka, true);
+    assert.equal(form(q).hanyaLm, true);
+    assert.deepEqual(peringatan(q), []);
+  });
+
+  it('tanpa isian dan dialog terbuka, menjadi terkunci tidak memunculkan peringatan', () => {
+    const p = lepas();
+    p.pohon({ terkunci: true });
+    assert.deepEqual(peringatan(p), []);
+  });
+
+  it('409 dari dialog Tambah: pesan server tetap terbaca dan dialognya ditutup', async () => {
+    const p = lepas();
+    tambah(p);
+    globalThis.__galat = galatTerkunci();
+    await assert.rejects(form(p).onSimpan({ tanggal: '2027-01-05', lingkup_materi_id: null }));
+    p.pohon({ terkunci: true });
+    assert.equal(form(p).buka, false);
+    assert.equal(peringatan(p).length, 1);
+    assert.match(peringatan(p)[0].teks, /^Data ini diambil dari Abseninaja.*Dialog Tambah pertemuan ditutup/);
+  });
+
+  it('dialog Hapus berikutnya tidak membawa isian atau galat dari dialog yang ditutup paksa', () => {
+    const p = lepas();
+    const kunci = () => p.semua('HapusDialog')[0].key;
+    p.menu(1).item[2].onPilih();
+    const pertama = kunci();
+    p.pohon({ terkunci: true });
+    assert.equal(kunci(), pertama, 'ditutup biasa, bukan dibongkar');
+    p.menu(2).item[1].onPilih();
+    assert.notEqual(kunci(), pertama);
+  });
+
+  it('penutupan terlambat dari dialog lama tidak menutup dialog yang baru dibuka', () => {
+    const p = lepas();
+    p.menu(1).item[2].onPilih();
+    const lama = hapus(p).onTutup;
+    p.pohon({ terkunci: true });
+    p.menu(2).item[1].onPilih();
+    lama();
+    assert.equal(hapus(p).buka, true);
+    hapus(p).onTutup();
+    assert.equal(hapus(p).buka, false);
   });
 });
 

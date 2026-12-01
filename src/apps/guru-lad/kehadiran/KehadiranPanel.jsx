@@ -91,6 +91,8 @@ export default function KehadiranPanel({
   const [konfirmasiKosong, setKonfirmasiKosong] = useState(0);
   const [form, setForm] = useState(null); // { baru: true } | { pertemuan }
   const [hapus, setHapus] = useState(null);
+  // Setiap pembukaan dialog Hapus memakai instans baru, sehingga isian atau galat dialog sebelumnya tidak terbawa.
+  const [hapusKe, setHapusKe] = useState(0);
   const wadah = useRef(null);
 
   // Kelas terkunci diurutkan menurut tanggal: salinan susulan untuk tanggal lama bernomor lebih besar (28.5) dan guru
@@ -116,19 +118,35 @@ export default function KehadiranPanel({
     });
   }, [pertemuan, siswa]);
 
-  // Kelas yang menjadi terkunci selagi diisi (tersambung lagi, atau 409 saat menyimpan): isiannya tidak dapat disimpan
-  // lagi, jadi dibuang dengan keterangan. Pesan penolakan server yang sedang tampil dipertahankan.
+  // Kelas yang menjadi terkunci selagi dipakai (tersambung lagi, atau 409 saat menyimpan): isian yang belum disimpan
+  // dibuang dan dialog yang aksinya tidak berlaku lagi ditutup, dengan keterangan. Pesan penolakan server yang sedang
+  // tampil dipertahankan.
   useEffect(() => {
-    if (!terkunci || jumlahKotor === 0) return;
-    setEdit({});
-    setGalatServer({});
-    setKonfirmasiKosong(0);
+    if (!terkunci) return;
+    const tutupTambah = Boolean(form?.baru);
+    const tutupHapus = Boolean(hapus) && hapus.sumber !== 'LAD';
+    if (jumlahKotor === 0 && !tutupTambah && !tutupHapus) return;
+    const akibat = [];
+    if (jumlahKotor > 0) {
+      setEdit({});
+      setGalatServer({});
+      setKonfirmasiKosong(0);
+      akibat.push(`${jumlahKotor} isian yang belum disimpan dibuang.`);
+    }
+    if (tutupTambah) {
+      setForm(null);
+      akibat.push('Dialog Tambah pertemuan ditutup; pertemuan tidak dapat ditambah di sini.');
+    }
+    if (tutupHapus) {
+      setHapus(null);
+      akibat.push(`Dialog Hapus pertemuan P${hapus.nomor} ditutup; pertemuan dari Abseninaja tidak dapat dihapus di sini.`);
+    }
     setPesan((lama) => ({
       jenis: 'warning',
       tetap: true,
-      teks: `${lama?.terkunci ? lama.teks : 'Kehadiran kelas ini sekarang mengikuti Abseninaja.'} ${jumlahKotor} isian yang belum disimpan dibuang.`,
+      teks: `${lama?.terkunci ? lama.teks : 'Kehadiran kelas ini sekarang mengikuti Abseninaja.'} ${akibat.join(' ')}`,
     }));
-  }, [terkunci, jumlahKotor]);
+  }, [terkunci, jumlahKotor, form, hapus]);
 
   useEffect(() => {
     if (jumlahKotor === 0) return undefined;
@@ -304,16 +322,19 @@ export default function KehadiranPanel({
   );
   const dialogHapus = !readOnly && (
     <HapusDialog
+      key={hapusKe}
       buka={Boolean(hapus)}
       judul="Hapus pertemuan"
       uraian={hapus ? `Hapus pertemuan P${hapus.nomor} (${tanggalPanjang(hapus.tanggal)})? Nomor pertemuan sesudahnya bergeser satu.` : ''}
-      onTutup={() => setHapus(null)}
+      onTutup={() => setHapus((kini) => (kini === hapus ? null : kini))}
       onHapus={async (konfirmasi) => {
         await hapusPertemuan(kelasId, hapus.id, konfirmasi).catch(muatUlangBilaTerkunci);
         onBerubah();
       }}
     />
   );
+
+  const bukaHapus = (p) => { setHapusKe((n) => n + 1); setHapus(p); };
 
   // Hapus hanya untuk pertemuan buatan guru bila kelasnya terkunci; server menolak yang berasal dari Abseninaja.
   const aksiKolom = (p) => [
@@ -322,7 +343,7 @@ export default function KehadiranPanel({
       kunci: 'ubah', teks: terkunci ? 'Ubah lingkup materi' : 'Ubah pertemuan', ikon: <IconPencil size={20} />, onPilih: () => setForm({ pertemuan: p }),
     },
     (!terkunci || p.sumber === 'LAD') && {
-      kunci: 'hapus', teks: 'Hapus pertemuan', ikon: <IconTrash size={20} />, onPilih: () => setHapus(p), bahaya: true,
+      kunci: 'hapus', teks: 'Hapus pertemuan', ikon: <IconTrash size={20} />, onPilih: () => bukaHapus(p), bahaya: true,
     },
   ].filter(Boolean);
 
