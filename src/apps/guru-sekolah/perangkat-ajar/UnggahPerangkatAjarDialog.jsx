@@ -22,9 +22,7 @@ import {
   muatUlangDaftarLayar,
 } from 'src/components/berkas/muatUlangDaftar';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
-import { kirimUnggah } from 'src/utils/unggah';
 import {
-  GURU_API,
   labelPenugasan,
   MAX_PDF_SIZE_LABEL,
   isKonflik,
@@ -32,7 +30,9 @@ import {
   validasiFilePdf,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import PilihBerkas from 'src/components/perangkat-ajar/PilihBerkas';
+import { kirimPerangkatAjar } from 'src/components/perangkat-ajar/kirimPerangkatAjar';
 import {
+  perluDuaLangkah,
   petunjukWord,
   TERIMA_WORD,
   validasiFileWord,
@@ -47,6 +47,8 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
   const [file, setFile] = useState(null);
   const [word, setWord] = useState(null);
   const [errorWord, setErrorWord] = useState('');
+  // Terisi bila PDF sudah tersimpan lewat langkah pertama dan Word belum; yang tersisa hanya Word.
+  const [tersimpan, setTersimpan] = useState(null);
   const [error, setError] = useState('');
   const [galatUnggah, setGalatUnggah] = useState(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
@@ -74,34 +76,38 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
   const mutation = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: ['unggahPerangkatAjar'],
-    mutationFn: async () => {
-      const formData = new FormData();
-      formData.append('penugasan_id', penugasan.id);
-      formData.append('jenis', dokumen.jenis?.kode);
-      formData.append('file', file);
-      // Backend tanpa kemampuan lampiran_word menolak field `sumber`; `word` hanya dapat terisi bila kemampuannya ada.
-      if (word) formData.append('sumber', word);
-      const res = await kirimUnggah({
-        metode: 'post',
-        url: `${GURU_API}/perangkat-ajar/unggah`,
-        data: formData,
-        onStatus: (status) => {
-          if (terpasangRef.current) setStatusUnggah(status);
-        },
-        onUploadProgress: (e) => {
-          if (terpasangRef.current && e.total) {
-            setProgress(Math.round((e.loaded * 100) / e.total));
-          }
-        },
-      });
-      return res.data;
-    },
-    onSuccess: (data) => {
+    mutationFn: () => kirimPerangkatAjar({
+      penugasanId: penugasan.id,
+      jenis: dokumen.jenis?.kode,
+      pdf: file,
+      word,
+      duaLangkah: perluDuaLangkah(file, word),
+      tersimpan,
+      onTersimpan: (sasaran) => {
+        invalidasiDaftarUnggah(queryClient, 'perangkatAjar');
+        if (terpasangRef.current) setTersimpan(sasaran);
+      },
+      onStatus: (status) => {
+        if (terpasangRef.current) setStatusUnggah(status);
+      },
+      onUploadProgress: (e) => {
+        if (terpasangRef.current && e.total) {
+          setProgress(Math.round((e.loaded * 100) / e.total));
+        }
+      },
+    }),
+    onSuccess: ({ badan, lampiranVersi, wordTertunda }) => {
       invalidasiDaftarUnggah(queryClient, 'perangkatAjar');
       if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
-      onSuccess(data?.msg || `${dokumen.jenis?.label || 'Perangkat ajar'} berhasil diunggah dan menunggu validasi`);
+      const label = dokumen.jenis?.label || 'Perangkat ajar';
+      if (lampiranVersi) {
+        onSuccess(`${label} berhasil diunggah dan menunggu validasi. Word terlampir pada versi ${lampiranVersi}.`);
+        return;
+      }
+      const pesan = badan?.msg || `${label} berhasil diunggah dan menunggu validasi`;
+      onSuccess(wordTertunda ? `${pesan}. Word belum terkirim; gunakan tombol Lampirkan Word pada daftar.` : pesan);
     },
     onError: (err) => {
       const info = ekstrakInfoGalatUnggah(err);
@@ -138,11 +144,16 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
     sudahPeriksaHasilTidakPasti,
   });
 
+  const duaLangkah = !tersimpan && perluDuaLangkah(file, word);
+  const adaBerkas = tersimpan ? Boolean(word) : Boolean(file);
+
   const handleUnggah = () => {
     if (tombolUnggahTerkunci) return;
-    const pesan = validasiPdf(file);
-    if (pesan) {
+    const pesan = tersimpan ? '' : validasiPdf(file);
+    const pesanWord = tersimpan ? validasiFileWord(word) : '';
+    if (pesan || pesanWord) {
       setError(pesan);
+      setErrorWord(pesanWord);
       return;
     }
     setError('');
@@ -188,7 +199,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           ikon={IconFileTypePdf}
           warnaIkon="#E53935"
           onPilih={handlePilihPdf}
-          terkunci={mutation.isPending}
+          terkunci={mutation.isPending || Boolean(tersimpan)}
         />
         {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
 
@@ -218,10 +229,34 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           </Box>
         )}
 
+        {duaLangkah && (
+          <Alert severity="info" sx={{ mt: 2 }}>
+            Gabungan PDF dan Word melebihi batas 10 MiB per kiriman, jadi dikirim dua langkah: PDF dulu, lalu Word. Bila
+            Word gagal, PDF tetap tersimpan dan menunggu validasi.
+          </Alert>
+        )}
+
+        {tersimpan && !mutation.isPending && (
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            PDF sudah tersimpan sebagai versi {tersimpan.versi} dan menunggu validasi.{' '}
+            {galatUnggah?.hasilTidakPasti ? 'Word belum dapat dipastikan tersimpan.' : 'Word belum tersimpan.'} Kirim Word
+            lagi dari sini tanpa mengunggah PDF, atau tutup lalu gunakan tombol Lampirkan Word pada daftar.
+          </Alert>
+        )}
+
+        {duaLangkah && galatUnggah?.hasilTidakPasti && (
+          <Alert severity="info" sx={{ mt: 2 }}>
+            Bila sesudah dimuat ulang daftar menunjukkan PDF sudah tersimpan, tutup dialog ini lalu gunakan tombol
+            Lampirkan Word. PDF tidak perlu diunggah lagi.
+          </Alert>
+        )}
+
         {mutation.isPending && (
           <Box sx={{ mt: 2 }}>
             <LinearProgress variant="determinate" value={progress} sx={{ height: 8, borderRadius: 4 }} />
-            <Typography variant="caption" color="text.secondary">Mengunggah... {progress}%</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Mengunggah{tersimpan ? ' Word' : duaLangkah ? ' PDF' : ''}... {progress}%
+            </Typography>
           </Box>
         )}
 
@@ -244,14 +279,14 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
         </Typography>
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleClose} disabled={mutation.isPending}>Batal</Button>
+        <Button onClick={handleClose} disabled={mutation.isPending}>{tersimpan ? 'Tutup' : 'Batal'}</Button>
         <Button
           onClick={handleUnggah}
           variant="contained"
           startIcon={<IconUpload size={16} />}
-          disabled={!file || tombolUnggahTerkunci}
+          disabled={!adaBerkas || tombolUnggahTerkunci}
         >
-          {mutation.isPending ? 'Mengunggah...' : 'Unggah'}
+          {mutation.isPending ? 'Mengunggah...' : tersimpan ? 'Kirim Word' : 'Unggah'}
         </Button>
       </DialogActions>
     </Dialog>

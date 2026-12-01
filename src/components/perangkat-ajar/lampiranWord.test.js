@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
+import { perluDuaLangkah, petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const berkas = (name, size = 1000, type = '') => ({ name, size, type });
@@ -58,5 +58,23 @@ describe('petunjukWord', () => {
   it('revisi tanpa Word baru atas versi yang ber-Word: diingatkan Word lama tidak ikut', () => {
     const p = petunjukWord({ kode: 'modul_ajar', adaWord: false, revisiBerWord: true });
     assert.match(p.peringatan, /Word versi sebelumnya tidak ikut/);
+  });
+});
+
+describe('perluDuaLangkah', () => {
+  const MIB = 1024 * 1024;
+
+  it('total jauh di bawah 10 MiB: satu permintaan', () => {
+    assert.equal(perluDuaLangkah(berkas('a.pdf', 5 * MIB), berkas('a.docx', 4 * MIB)), false);
+  });
+
+  it('total berkas mendekati 10 MiB belum menyisakan ruang formulir: dua langkah', () => {
+    assert.equal(perluDuaLangkah(berkas('a.pdf', 5 * MIB), berkas('a.docx', 5 * MIB - 100)), true);
+    assert.equal(perluDuaLangkah(berkas('a.pdf', 9 * MIB), berkas('a.docx', 2 * MIB)), true);
+  });
+
+  it('tanpa salah satu berkas tidak pernah dua langkah', () => {
+    assert.equal(perluDuaLangkah(berkas('a.pdf', 9 * MIB), null), false);
+    assert.equal(perluDuaLangkah(null, null), false);
   });
 });

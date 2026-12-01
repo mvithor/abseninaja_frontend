@@ -43,3 +43,12 @@ export const petunjukWord = ({ kode, adaWord = false, revisiBerWord = false }) =
   }
   return { penjelasan: PENJELASAN[kode] || PENJELASAN_LAIN, peringatan: peringatan.join(' ') };
 };
+
+// Batas total badan satu permintaan (10 MiB) mencakup pembungkus multipart dan bidang teks, jadi sebagian ruang
+// disisakan. Terlalu hati-hati hanya berakibat dikirim dua langkah.
+const BATAS_BADAN_BYTE = 10 * 1024 * 1024;
+const CADANGAN_FORMULIR_BYTE = 8 * 1024;
+
+/** PDF dan Word tidak muat dalam satu permintaan: PDF dulu, lalu Word dilampirkan pada versi hasil unggah. */
+export const perluDuaLangkah = (pdf, word) =>
+  Boolean(pdf && word) && pdf.size + word.size > BATAS_BADAN_BYTE - CADANGAN_FORMULIR_BYTE;

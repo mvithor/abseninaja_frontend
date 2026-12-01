@@ -238,6 +238,8 @@ describe('daftar pemanggil', () => {
       .filter((f) => /\.(js|jsx)$/.test(f) && !f.endsWith('.test.js') && f !== 'src/utils/unggah.js')
       .filter((f) => /\bkirimUnggah\(|\bkirim = kirimUnggah\b/.test(readFileSync(AKAR + f.slice(4), 'utf8')));
     const lewatPembantu = {
+      'src/components/perangkat-ajar/kirimPerangkatAjar.js':
+        'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
       'src/apps/guru-lad/api.js': 'src/apps/guru-lad/impor/ImporBlankoDialog.jsx',
       'src/apps/admin-sekolah/identitas-sekolah/logoSekolah.js':
         'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx',
