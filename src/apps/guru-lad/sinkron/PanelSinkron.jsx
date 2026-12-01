@@ -76,7 +76,7 @@ export default function PanelSinkron({ sinkron, kelasKini, onBukaKelas }) {
     ),
     r.menunggu.length > 0 && alert('menunggu', hasil, 'info', (
       <>
-        Menunggu persetujuan untuk disambung kembali karena berbeda dengan Abseninaja:{' '}
+        Menunggu persetujuan untuk disambung kembali karena berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti:{' '}
         {daftarMenunggu(r.menunggu, kelasKini, onBukaKelas)}
         . Data kelas di sini belum diubah.
       </>

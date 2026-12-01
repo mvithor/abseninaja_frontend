@@ -36,7 +36,17 @@ const PERBEDAAN = {
     ditambah: 1, diubah: 0, keluar: 1,
     daftar: [{ jenis: 'ditambah', siswa_id: null, nama: 'Citra', nis: '3' }, { jenis: 'keluar', siswa_id: 1 }],
   },
-  kehadiran: { diubah: 4, diisi: 12 },
+  kehadiran: {
+    diubah: 1,
+    diisi: 1,
+    jumlah: {
+      ditimpa: 1, disamakan: 0, dipertahankan: 0, ditambah: 1, salinan_diubah: 0, salinan_dihapus: 0, tanggal_dipulihkan: 0,
+    },
+    murid: [{ siswa_id: 1, nama: 'Ahmad', nis: '1' }],
+    pertemuan: [{ pertemuan_id: 10, nomor: 1, tanggal: '2027-01-04', tanggal_baru: null, jam_mulai: null, jam_selesai: null, buatan_guru: false }],
+    isian_guru: [{ murid: 0, pertemuan: 0, jenis: 'ditimpa', lad: 'I', absenin: 'H', alasan: null, dapat_diganti_kelak: false }],
+    perubahan: [{ murid: 0, pertemuan: 0, jenis: 'ditambah', lad: null, absenin: 'H' }],
+  },
   sumber_berubah: true,
 };
 const BISA = { bisa_disambung: true, tersambung: false, penanda: PENANDA, perbedaan: PERBEDAAN };
@@ -309,17 +319,17 @@ describe('Isi layar persetujuan', () => {
     assert.match(teks, /1 ditambah, 0 diubah, 1 keluar/);
     assert.match(teks, /Citra \(NIS 3\)/);
     assert.match(teks, /Ahmad \(NIS 1\)/);
-    assert.match(teks, /12 isian kehadiran ditambahkan/);
-    assert.match(teks, /4 isian kehadiran diganti/);
-    assert.match(teks, /isian manual yang berbeda/i);
-    assert.match(teks, /Yang tidak berubah.*Nilai.*lingkup materi.*Pertemuan buatan guru yang tidak punya padanan/);
+    assert.match(teks, /Diganti nilai Abseninaja \(1 isian\).*tidak dapat dikembalikan/);
+    assert.match(teks, /Ahmad \(NIS 1\) · P1, Senin, 4 Januari 2027: Izin menjadi Hadir/);
+    assert.match(teks, /1 isian ditambahkan\./);
+    assert.match(teks, /Yang tidak berubah.*Nilai.*lingkup materi.*Pertemuan buatan guru.*juga bila tanggalnya sama.*tidak punya padanan/);
     assert.match(teks, /hanya dapat dilihat/);
   });
 
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);
-    assert.doesNotMatch(teks, /isian kehadiran diganti/);
+    assert.doesNotMatch(teks, /Diganti nilai Abseninaja/);
   });
 
   it('centang tidak terisi dan tombol mati sampai dicentang', () => {
@@ -349,6 +359,58 @@ describe('Isi layar persetujuan', () => {
     assert.equal(l.centang, undefined);
     assert.equal(l.kirim, undefined);
     assert.match(l.teks, /Belum dapat disambung kembali/);
+  });
+
+  const banyakIsian = (n) => ({
+    ...BISA,
+    perbedaan: {
+      ...PERBEDAAN,
+      kehadiran: {
+        ...PERBEDAAN.kehadiran,
+        jumlah: { ...PERBEDAAN.kehadiran.jumlah, ditimpa: n },
+        isian_guru: Array.from({ length: n }, () => PERBEDAAN.kehadiran.isian_guru[0]),
+      },
+    },
+  });
+
+  it('isian guru lebih dari satu tahap: persetujuan menunggu semuanya ditampilkan, per penanda', () => {
+    globalThis.__uji = { state: { user: {} } };
+    const props = {
+      buka: true, kelas: KELAS, siswa: SISWA, pratinjau: banyakIsian(230), memuat: false, galatBaca: null, setuju: true,
+      proses: null, catatan: null, onCentang: () => {}, onSetuju: () => {}, onTutup: () => {}, onBatalkan: () => {},
+      onCobaLagi: () => {}, onTutupCatatan: () => {},
+    };
+    const r = renderDangkal(m.dialog.default, props);
+    const baca = (ubah) => {
+      const pohon = r.render(ubah ? { ...props, ...ubah } : undefined);
+      return {
+        teks: semuaTeks(pohon),
+        isi: cariNama(pohon, 'BagianPerbedaan').props,
+        centang: cariNama(pohon, 'FormControlLabel').props.control.props,
+        kirim: cariSemua(pohon, (_e, n) => n === 'Button').find((b) => /Sambungkan kembali/.test(teksPohon(b))).props,
+      };
+    };
+    const awal = baca();
+    assert.match(awal.teks, /100 dari 230 ditampilkan/);
+    assert.match(awal.teks, /Tampilkan semua isian guru di atas sebelum menyetujui/);
+    assert.equal(awal.centang.disabled, true);
+    assert.equal(awal.centang.checked, false);
+    assert.equal(awal.kirim.disabled, true);
+    awal.isi.onTampilkan('ditimpa', 200);
+    assert.equal(baca().kirim.disabled, true);
+    baca().isi.onTampilkan('ditimpa', 230);
+    assert.equal(baca().centang.disabled, false);
+    assert.equal(baca().kirim.disabled, false);
+    const baru = { ...banyakIsian(230), penanda: 'k1:ffffffffffffffffffffffffffffffff' };
+    assert.equal(baca({ pratinjau: baru }).kirim.disabled, true);
+  });
+
+  it('server tanpa rincian isian yang diganti: persetujuan ditahan', () => {
+    const l = layar({ setuju: true, pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 4, diisi: 12 } } } });
+    assert.match(l.teks, /12 isian kehadiran ditambahkan dari Abseninaja dan 4 diganti/);
+    assert.match(l.teks, /belum mengirim rincian/);
+    assert.equal(l.centang.disabled, true);
+    assert.equal(l.kirim.disabled, true);
   });
 
   /** Teks seluruh pohon, termasuk isi komponen bagian lokal. */

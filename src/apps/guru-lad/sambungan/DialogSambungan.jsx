@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
@@ -5,14 +6,16 @@ import {
 } from '@mui/material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { ringkasSambungan } from './sambungan';
+import { KALIMAT_KEPUTUSAN, adaYangBelumTampil } from './kehadiranSambung';
+import BagianKehadiran from './BagianKehadiran';
 
 const TEKS_SUMBER_BERUBAH = 'Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang.';
 
 const TIDAK_BERUBAH = [
   'Nilai TP, nilai proyek, dan remedial.',
   'Struktur: lingkup materi, TP, proyek, batas nilai, dan kaitan pertemuan dengan lingkup materi.',
-  'Pertemuan buatan guru yang tidak punya padanan di Abseninaja: tetap ada, bertanda manual, dan dapat dihapus sesudah tersambung.',
-  'Catatan kehadiran manual yang tidak punya padanan di Abseninaja: tetap ada dan bertanda manual.',
+  KALIMAT_KEPUTUSAN.pertemuanBuatanGuru,
+  'Isian kehadiran guru yang tidak punya padanan di Abseninaja: tidak dihapus dan tidak diubah saat disetujui.',
   'Urutan murid. Tidak ada murid yang dihapus.',
 ];
 
@@ -32,9 +35,8 @@ const Teks = ({ children }) => <Typography sx={{ fontSize: 14, overflowWrap: 'an
 Teks.propTypes = { children: PropTypes.node.isRequired };
 
 /** Isi perbedaan. Ditulis sebagai teks, bukan tabel lebar, supaya terbaca di layar ponsel. */
-function BagianPerbedaan({ r }) {
+function BagianPerbedaan({ r, batas, onTampilkan }) {
   const { jumlah } = r.murid;
-  const { diisi, diubah } = r.kehadiran;
   return (
     <Stack spacing={2.5}>
       {r.sumberBerubah && <Alert severity="warning">{TEKS_SUMBER_BERUBAH}</Alert>}
@@ -68,14 +70,7 @@ function BagianPerbedaan({ r }) {
       </Box>
       <Box>
         <Judul>Kehadiran</Judul>
-        {diisi === 0 && diubah === 0 && <Teks>Tidak ada perbedaan kehadiran.</Teks>}
-        {diisi > 0 && <Teks>{`${diisi} isian kehadiran ditambahkan dari Abseninaja.`}</Teks>}
-        {diubah > 0 && (
-          <Alert severity="warning" sx={{ mt: 0.5 }}>
-            {`${diubah} isian kehadiran diganti mengikuti Abseninaja. Isian manual yang berbeda diganti sesudah disetujui dan tidak dapat dikembalikan dari sini. `
-              + 'Hitungan ini juga memuat salinan Abseninaja yang sudah tidak ada di sumber (dihapus) dan isian pada pertemuan yang tanggalnya dipulihkan.'}
-          </Alert>
-        )}
+        <BagianKehadiran ringkas={r.kehadiran} batas={batas} onTampilkan={onTampilkan} />
       </Box>
       <Box>
         <Judul>Yang tidak berubah</Judul>
@@ -88,7 +83,9 @@ function BagianPerbedaan({ r }) {
     </Stack>
   );
 }
-BagianPerbedaan.propTypes = { r: PropTypes.object.isRequired };
+BagianPerbedaan.propTypes = {
+  r: PropTypes.object.isRequired, batas: PropTypes.object.isRequired, onTampilkan: PropTypes.func.isRequired,
+};
 
 const teksTunggu = ({ alasan, detik }) => (alasan === 'sibuk'
   ? `Data kelas sedang diubah. Mengirim ulang persetujuan dalam ${detik} detik.`
@@ -102,6 +99,18 @@ export default function DialogSambungan({
   const tampil = !memuat && !galatBaca && pratinjau?.bisa_disambung;
   const belumBisa = !memuat && !galatBaca && pratinjau && !pratinjau.bisa_disambung && !pratinjau.tersambung;
   const sibuk = Boolean(proses);
+  const ringkas = useMemo(
+    () => (pratinjau?.perbedaan ? ringkasSambungan(pratinjau.perbedaan, siswa) : null),
+    [pratinjau, siswa],
+  );
+  // Isian guru yang sudah ditampilkan, untuk perbedaan yang sedang tampil saja: penanda baru mulai dari awal.
+  const penanda = pratinjau?.penanda ?? null;
+  const [terlihat, setTerlihat] = useState({ penanda: null, batas: {} });
+  const batas = terlihat.penanda === penanda ? terlihat.batas : {};
+  const tampilkan = (kelompok, banyak) => setTerlihat({ penanda, batas: { ...batas, [kelompok]: banyak } });
+  const tertahan = Boolean(ringkas?.kehadiran.tertahan);
+  const belumSemua = Boolean(ringkas) && adaYangBelumTampil(ringkas.kehadiran, batas);
+  const belumBolehSetuju = tertahan || belumSemua;
   return (
     <Dialog
       open={buka}
@@ -131,11 +140,21 @@ export default function DialogSambungan({
           {belumBisa && (
             <Alert severity="info">Belum dapat disambung kembali: penugasan mengajar kelas ini belum kembali di Abseninaja.</Alert>
           )}
-          {tampil && <BagianPerbedaan r={ringkasSambungan(pratinjau.perbedaan, siswa)} />}
+          {tampil && <BagianPerbedaan r={ringkas} batas={batas} onTampilkan={tampilkan} />}
+          {tampil && belumSemua && !tertahan && (
+            <Alert severity="info">Tampilkan semua isian guru di atas sebelum menyetujui.</Alert>
+          )}
           {tampil && (
             <FormControlLabel
               sx={{ alignItems: 'flex-start', mx: 0 }}
-              control={<Checkbox checked={setuju} disabled={sibuk} onChange={(e) => onCentang(e.target.checked)} sx={{ mt: -1, ml: -1 }} />}
+              control={(
+                <Checkbox
+                  checked={setuju && !belumBolehSetuju}
+                  disabled={sibuk || belumBolehSetuju}
+                  onChange={(e) => onCentang(e.target.checked)}
+                  sx={{ mt: -1, ml: -1 }}
+                />
+              )}
               label="Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja."
             />
           )}
@@ -147,7 +166,7 @@ export default function DialogSambungan({
           ? <Button onClick={onBatalkan}>Batalkan</Button>
           : <Button onClick={onTutup} disabled={sibuk}>Tutup</Button>}
         {tampil && (
-          <Button variant="contained" onClick={onSetuju} disabled={!setuju || sibuk}>
+          <Button variant="contained" onClick={onSetuju} disabled={!setuju || sibuk || belumBolehSetuju}>
             {sibuk ? 'Menyambungkan...' : 'Sambungkan kembali'}
           </Button>
         )}

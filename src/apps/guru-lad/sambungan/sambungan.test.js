@@ -186,7 +186,7 @@ test('ringkasan perbedaan: identitas, murid dengan nama dari daftar kelas, dan k
     ['Keluar', 'Dewi'],
   ]);
   assert.equal(r.murid.terpotong, null);
-  assert.deepEqual(r.kehadiran, { diisi: 12, diubah: 4 });
+  assert.equal(r.kehadiran.ringkasAngka, '12 isian kehadiran ditambahkan dari Abseninaja dan 4 diganti.');
   assert.equal(r.sumberBerubah, false);
 });
 
@@ -209,7 +209,7 @@ test('sumber berubah tetap dilaporkan walau identitas dan murid kosong; bidang y
   assert.equal(r.sumberBerubah, true);
   const lama = ringkasSambungan({ identitas: [], murid: { ditambah: 0, diubah: 0, keluar: 0, daftar: [] } }, []);
   assert.equal(lama.sumberBerubah, false);
-  assert.deepEqual(lama.kehadiran, { diisi: 0, diubah: 0 });
+  assert.equal(lama.kehadiran.kosong, true);
 });
 
 test('pratinjau selalu dibaca ulang saat kelas dibuka, tanpa ulang otomatis, per akun dan kelas', async () => {

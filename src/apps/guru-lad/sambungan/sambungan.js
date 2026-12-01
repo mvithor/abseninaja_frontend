@@ -6,6 +6,7 @@
 // (tidak ada yang tertulis); selain itu keadaan dibaca ulang dan persetujuan diminta lagi.
 
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+import { ringkasKehadiran } from './kehadiranSambung.js';
 
 /** Banyak pengiriman ulang otomatis sesudah SAMBUNGAN_SIBUK; sesudahnya guru yang menekan tombol lagi. */
 export const MAKS_ULANG_SIBUK = 2;
@@ -73,7 +74,7 @@ export function ringkasSambungan(perbedaan, siswa) {
         ? `Menampilkan ${baris.length} dari ${total} perubahan; menyetujui berarti menerapkan semuanya.`
         : null,
     },
-    kehadiran: { diisi: perbedaan?.kehadiran?.diisi ?? 0, diubah: perbedaan?.kehadiran?.diubah ?? 0 },
+    kehadiran: ringkasKehadiran(perbedaan?.kehadiran),
     sumberBerubah: perbedaan?.sumber_berubah === true,
   };
 }

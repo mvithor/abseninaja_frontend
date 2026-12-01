@@ -1,0 +1,156 @@
+// Rincian kehadiran pada layar persetujuan sambung kembali (operasional.MD 28.5.1). Data uji adalah contoh pada
+// kontrak (tiruan), jadi angka dan urutannya tidak diturunkan dari kode yang diuji.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BARIS_PER_TAHAP, adaYangBelumTampil, ringkasKehadiran } from './kehadiranSambung.js';
+
+export const CONTOH_KEHADIRAN = {
+  diubah: 2,
+  diisi: 2,
+  jumlah: {
+    ditimpa: 1, disamakan: 1, dipertahankan: 2, ditambah: 2, salinan_diubah: 1, salinan_dihapus: 0, tanggal_dipulihkan: 0,
+  },
+  murid: [
+    { siswa_id: 501, nama: 'Rina Contoh', nis: '0001' },
+    { siswa_id: 502, nama: 'Budi Contoh', nis: '0002' },
+    { siswa_id: null, nama: 'Citra Contoh', nis: '0003' },
+  ],
+  pertemuan: [
+    { pertemuan_id: 77, nomor: 1, tanggal: '2026-08-03', tanggal_baru: null, jam_mulai: '07:00', jam_selesai: '08:20', buatan_guru: false },
+    { pertemuan_id: 78, nomor: 2, tanggal: '2026-08-10', tanggal_baru: null, jam_mulai: '07:00', jam_selesai: '08:20', buatan_guru: false },
+    { pertemuan_id: 80, nomor: 3, tanggal: '2026-08-12', tanggal_baru: null, jam_mulai: null, jam_selesai: null, buatan_guru: true },
+    { pertemuan_id: null, nomor: null, tanggal: '2026-08-17', tanggal_baru: null, jam_mulai: '07:00', jam_selesai: '08:20', buatan_guru: false },
+  ],
+  isian_guru: [
+    { murid: 0, pertemuan: 0, jenis: 'ditimpa', lad: 'I', absenin: 'H', alasan: null, dapat_diganti_kelak: false },
+    { murid: 1, pertemuan: 0, jenis: 'disamakan', lad: 'S', absenin: 'S', alasan: null, dapat_diganti_kelak: false },
+    { murid: 0, pertemuan: 1, jenis: 'dipertahankan', lad: 'I', absenin: null, alasan: 'BELUM_ADA_DI_ABSENIN', dapat_diganti_kelak: true },
+    { murid: 1, pertemuan: 2, jenis: 'dipertahankan', lad: 'S', absenin: null, alasan: 'PERTEMUAN_BUATAN_GURU', dapat_diganti_kelak: false },
+  ],
+  perubahan: [
+    { murid: 1, pertemuan: 1, jenis: 'salinan_diubah', lad: 'H', absenin: 'A' },
+    { murid: 1, pertemuan: 3, jenis: 'ditambah', lad: null, absenin: 'H' },
+    { murid: 2, pertemuan: 3, jenis: 'ditambah', lad: null, absenin: 'H' },
+  ],
+};
+
+const kelompok = (r) => Object.fromEntries(r.kelompok.map((k) => [k.kunci, k]));
+
+test('isian guru dipisah: diganti, mulai mengikuti, disimpan sementara, dan disimpan tetap', () => {
+  const r = ringkasKehadiran(CONTOH_KEHADIRAN);
+  assert.deepEqual(r.kelompok.map((k) => [k.kunci, k.baris.length]), [['ditimpa', 1], ['disamakan', 1], ['tertunda', 1], ['tetap', 1]]);
+  const k = kelompok(r);
+  assert.equal(k.ditimpa.baris[0].teks, 'Rina Contoh (NIS 0001) · P1, Senin, 3 Agustus 2026, 07.00 sampai 08.20: Izin menjadi Hadir');
+  assert.equal(k.disamakan.baris[0].teks, 'Budi Contoh (NIS 0002) · P1, Senin, 3 Agustus 2026, 07.00 sampai 08.20: tetap Sakit');
+  assert.equal(
+    k.tertunda.baris[0].teks,
+    'Rina Contoh (NIS 0001) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Izin disimpan (belum ada absensi mapelnya)',
+  );
+  assert.equal(k.tetap.baris[0].teks, 'Budi Contoh (NIS 0002) · P3 buatan guru, Rabu, 12 Agustus 2026: Sakit disimpan (pertemuan buatan guru)');
+  assert.equal(k.ditimpa.severity, 'warning');
+  assert.match(k.ditimpa.keterangan, /tidak dapat dikembalikan/);
+  assert.match(k.disamakan.keterangan, /terhapus bila absensinya dihapus/);
+  assert.equal(k.tertunda.severity, 'warning');
+  assert.match(k.tertunda.keterangan, /diganti tanpa persetujuan lagi/);
+  assert.match(k.tertunda.keterangan, /tidak dapat diubah atau dihapus/);
+  assert.equal(r.tertahan, null);
+  assert.equal(r.kosong, false);
+});
+
+test('perubahan lain memakai hitungan penuh `jumlah`, bukan `diubah` dan `diisi`', () => {
+  const r = ringkasKehadiran({ ...CONTOH_KEHADIRAN, diubah: 99 });
+  assert.equal(r.lain.ringkasan, '2 isian ditambahkan, 1 salinan Abseninaja diperbarui.');
+  assert.deepEqual(r.lain.baris.map((b) => b.teks), [
+    'Budi Contoh (NIS 0002) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Hadir menjadi Alpa',
+    'Budi Contoh (NIS 0002) · pertemuan baru, Senin, 17 Agustus 2026, 07.00 sampai 08.20: Hadir ditambahkan',
+    'Citra Contoh (NIS 0003) · pertemuan baru, Senin, 17 Agustus 2026, 07.00 sampai 08.20: Hadir ditambahkan',
+  ]);
+  assert.equal(r.lain.terpotong, null);
+});
+
+test('perubahan paling banyak 200 baris; potongannya disebut', () => {
+  const perubahan = Array.from({ length: 200 }, () => ({ murid: 0, pertemuan: 0, jenis: 'salinan_dihapus', lad: 'H', absenin: null }));
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN, jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditambah: 300, salinan_diubah: 0, salinan_dihapus: 240 }, perubahan,
+  });
+  assert.equal(r.lain.baris.length, 200);
+  assert.equal(r.lain.terpotong, 'Menampilkan 200 dari 540 perubahan; menyetujui berarti menerapkan semuanya.');
+  assert.equal(r.lain.ringkasan, '300 isian ditambahkan, 240 salinan dihapus karena tidak ada di Abseninaja.');
+});
+
+test('isian guru tidak pernah dipotong', () => {
+  const isian = Array.from({ length: 1234 }, () => ({ murid: 0, pertemuan: 0, jenis: 'ditimpa', lad: 'I', absenin: 'H', alasan: null, dapat_diganti_kelak: false }));
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN, jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditimpa: 1234, disamakan: 0, dipertahankan: 0 }, isian_guru: isian,
+  });
+  assert.equal(kelompok(r).ditimpa.baris.length, 1234);
+  assert.equal(r.tertahan, null);
+  assert.equal(adaYangBelumTampil(r, {}), true);
+  assert.equal(adaYangBelumTampil(r, { ditimpa: 1233 }), true);
+  assert.equal(adaYangBelumTampil(r, { ditimpa: 1234 }), false);
+});
+
+test('daftar yang muat satu tahap tidak menahan persetujuan', () => {
+  assert.equal(BARIS_PER_TAHAP, 100);
+  assert.equal(adaYangBelumTampil(ringkasKehadiran(CONTOH_KEHADIRAN), {}), false);
+});
+
+test('tanggal yang dipulihkan ditampilkan semuanya', () => {
+  const pertemuan = CONTOH_KEHADIRAN.pertemuan.map((p, i) => (i === 1 ? { ...p, tanggal: '2026-08-11', tanggal_baru: '2026-08-10' } : p));
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN, pertemuan, jumlah: { ...CONTOH_KEHADIRAN.jumlah, tanggal_dipulihkan: 1 },
+  });
+  assert.deepEqual(r.tanggalDipulihkan.map((b) => b.teks), ['P2: Selasa, 11 Agustus 2026 kembali menjadi Senin, 10 Agustus 2026']);
+});
+
+test('tanpa beda angka tetapi ada isian guru tetap ditampilkan', () => {
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN,
+    diubah: 0,
+    diisi: 0,
+    jumlah: {
+      ditimpa: 0, disamakan: 0, dipertahankan: 1, ditambah: 0, salinan_diubah: 0, salinan_dihapus: 0, tanggal_dipulihkan: 0,
+    },
+    isian_guru: [CONTOH_KEHADIRAN.isian_guru[2]],
+    perubahan: [],
+  });
+  assert.equal(r.kosong, false);
+  assert.deepEqual(r.kelompok.map((k) => k.kunci), ['tertunda']);
+  assert.equal(r.lain, null);
+});
+
+test('nilai enum yang belum dikenal tetap tampil: alasan memakai dapat_diganti_kelak, jenis memakai kelompok lain', () => {
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN,
+    jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditimpa: 0, disamakan: 0, dipertahankan: 2 },
+    isian_guru: [
+      { murid: 0, pertemuan: 0, jenis: 'dipertahankan', lad: 'H', absenin: null, alasan: 'ALASAN_BARU', dapat_diganti_kelak: true },
+      { murid: 0, pertemuan: 1, jenis: 'jenis_baru', lad: 'H', absenin: 'S', alasan: null, dapat_diganti_kelak: false },
+    ],
+  });
+  const k = kelompok(r);
+  assert.match(k.tertunda.baris[0].teks, /: Hadir disimpan$/);
+  assert.match(k.lainnya.baris[0].teks, /: isian guru Hadir, menurut Abseninaja Sakit$/);
+});
+
+test('rincian yang tidak lengkap menahan persetujuan: tidak ada isian guru yang diganti tanpa tampil', () => {
+  const kurang = ringkasKehadiran({ ...CONTOH_KEHADIRAN, isian_guru: CONTOH_KEHADIRAN.isian_guru.slice(1) });
+  assert.match(kurang.tertahan, /tidak lengkap/);
+  const rujukan = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN, isian_guru: [...CONTOH_KEHADIRAN.isian_guru.slice(1), { ...CONTOH_KEHADIRAN.isian_guru[0], murid: 9 }],
+  });
+  assert.match(rujukan.tertahan, /tidak lengkap/);
+  const lama = ringkasKehadiran({ diubah: 4, diisi: 12 });
+  assert.match(lama.tertahan, /belum mengirim rincian/);
+  assert.equal(lama.ringkasAngka, '12 isian kehadiran ditambahkan dari Abseninaja dan 4 diganti.');
+});
+
+test('server tanpa rincian dan tanpa penggantian tidak ditahan', () => {
+  const nol = ringkasKehadiran({ diubah: 0, diisi: 0 });
+  assert.equal(nol.kosong, true);
+  assert.equal(nol.tertahan, null);
+  assert.equal(ringkasKehadiran(undefined).kosong, true);
+  const tambah = ringkasKehadiran({ diubah: 0, diisi: 3 });
+  assert.equal(tambah.tertahan, null);
+  assert.equal(tambah.ringkasAngka, '3 isian kehadiran ditambahkan dari Abseninaja.');
+});
