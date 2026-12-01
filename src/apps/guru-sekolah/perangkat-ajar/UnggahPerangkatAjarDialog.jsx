@@ -32,6 +32,7 @@ import {
 import PilihBerkas from 'src/components/perangkat-ajar/PilihBerkas';
 import { kirimPerangkatAjar } from 'src/components/perangkat-ajar/kirimPerangkatAjar';
 import {
+  jelaskanTidakBerubah,
   perluDuaLangkah,
   petunjukWord,
   TERIMA_WORD,
@@ -53,6 +54,8 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
   const [galatUnggah, setGalatUnggah] = useState(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [progress, setProgress] = useState(0);
+  // Jawaban `tidak_berubah`: tetap di dialog sampai guru memilih berkas lain atau menutupnya.
+  const [tidakBerubah, setTidakBerubah] = useState(null);
   const [sudahPeriksaHasilTidakPasti, setSudahPeriksaHasilTidakPasti] = useState(false);
 
   useEffect(() => {
@@ -101,6 +104,13 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
       if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setGalatUnggah(null);
+      if (badan?.tidak_berubah) {
+        // Form dibuka kembali agar berkas yang diubah dapat dikirim.
+        mutation.reset();
+        setProgress(0);
+        setTidakBerubah(jelaskanTidakBerubah(badan));
+        return;
+      }
       const label = dokumen.jenis?.label || 'Perangkat ajar';
       if (lampiranVersi) {
         onSuccess(`${label} berhasil diunggah dan menunggu validasi. Word terlampir pada versi ${lampiranVersi}.`);
@@ -125,6 +135,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
 
   const handlePilihPdf = (terpilih) => {
     const pesan = validasiPdf(terpilih);
+    setTidakBerubah(null);
     setGalatUnggah(null);
     setError(pesan);
     setFile(pesan ? null : terpilih);
@@ -132,6 +143,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
 
   const handlePilihWord = (terpilih) => {
     const pesan = validasiFileWord(terpilih);
+    setTidakBerubah(null);
     setGalatUnggah(null);
     setErrorWord(pesan);
     setWord(pesan ? null : terpilih);
@@ -219,7 +231,16 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
               terkunci={mutation.isPending}
             />
             {word && (
-              <Button size="small" onClick={() => setWord(null)} disabled={mutation.isPending}>Hapus pilihan Word</Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  setWord(null);
+                  setTidakBerubah(null);
+                }}
+                disabled={mutation.isPending}
+              >
+                Hapus pilihan Word
+              </Button>
             )}
             {errorWord && <Alert severity="error" sx={{ mt: 1 }}>{errorWord}</Alert>}
             {petunjuk.peringatan && <Alert severity="warning" sx={{ mt: 1 }}>{petunjuk.peringatan}</Alert>}
@@ -251,6 +272,8 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           </Alert>
         )}
 
+        {tidakBerubah && <Alert severity={tidakBerubah.severity} sx={{ mt: 2 }}>{tidakBerubah.pesan}</Alert>}
+
         {mutation.isPending && (
           <Box sx={{ mt: 2 }}>
             <LinearProgress variant="determinate" value={progress} sx={{ height: 8, borderRadius: 4 }} />
@@ -279,12 +302,12 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
         </Typography>
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleClose} disabled={mutation.isPending}>{tersimpan ? 'Tutup' : 'Batal'}</Button>
+        <Button onClick={handleClose} disabled={mutation.isPending}>{tersimpan || tidakBerubah ? 'Tutup' : 'Batal'}</Button>
         <Button
           onClick={handleUnggah}
           variant="contained"
           startIcon={<IconUpload size={16} />}
-          disabled={!adaBerkas || tombolUnggahTerkunci}
+          disabled={!adaBerkas || Boolean(tidakBerubah) || tombolUnggahTerkunci}
         >
           {mutation.isPending ? 'Mengunggah...' : tersimpan ? 'Kirim Word' : 'Unggah'}
         </Button>

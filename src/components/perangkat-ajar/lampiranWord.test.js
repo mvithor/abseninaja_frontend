@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { perluDuaLangkah, petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
+import { jelaskanTidakBerubah, perluDuaLangkah, petunjukWord, validasiFileWord, validasiPdfBersamaWord } from './lampiranWord.js';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const berkas = (name, size = 1000, type = '') => ({ name, size, type });
@@ -76,5 +76,30 @@ describe('perluDuaLangkah', () => {
   it('tanpa salah satu berkas tidak pernah dua langkah', () => {
     assert.equal(perluDuaLangkah(berkas('a.pdf', 9 * MIB), null), false);
     assert.equal(perluDuaLangkah(null, null), false);
+  });
+});
+
+describe('jelaskanTidakBerubah', () => {
+  const msg = 'KKTP sudah tersimpan, tidak ada yang berubah';
+
+  it('sesudah permintaan revisi: status tetap Perlu Revisi dan salah satu berkas harus diubah', () => {
+    const p = jelaskanTidakBerubah({ msg, tidak_berubah: true, data: { status: 'perlu_revisi' } });
+    assert.equal(p.severity, 'warning');
+    assert.ok(p.pesan.startsWith(msg));
+    assert.match(p.pesan, /tetap Perlu Revisi/);
+    assert.match(p.pesan, /Ubah salah satu berkas/);
+    assert.doesNotMatch(p.pesan, /menunggu validasi/i);
+  });
+
+  it('kiriman ulang pada status lain menyebut status dari server apa adanya', () => {
+    for (const [status, label] of [['menunggu_validasi', 'Menunggu Validasi'], ['disetujui', 'Disetujui']]) {
+      const p = jelaskanTidakBerubah({ msg, data: { status } });
+      assert.equal(p.severity, 'info');
+      assert.equal(p.pesan, `${msg}. Status dokumen: ${label}.`);
+    }
+  });
+
+  it('status tidak dikenal: hanya pesan server', () => {
+    assert.equal(jelaskanTidakBerubah({ msg }).pesan, `${msg}.`);
   });
 });

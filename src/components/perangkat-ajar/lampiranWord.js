@@ -1,7 +1,9 @@
 // Aturan lampiran Word Perangkat Ajar (operasional.MD 28.3). Murni; teks untuk guru ada di sini agar teruji.
 
 import { validasiSatuBerkasUnggah } from '../../utils/galatUnggah.js';
-import { MAX_PDF_SIZE, validasiFilePdf } from './perangkatAjarConfig.js';
+import {
+  MAX_PDF_SIZE, STATUS_CONFIG, STATUS_PERANGKAT, validasiFilePdf,
+} from './perangkatAjarConfig.js';
 
 export const TERIMA_WORD = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -52,3 +54,17 @@ const CADANGAN_FORMULIR_BYTE = 8 * 1024;
 /** PDF dan Word tidak muat dalam satu permintaan: PDF dulu, lalu Word dilampirkan pada versi hasil unggah. */
 export const perluDuaLangkah = (pdf, word) =>
   Boolean(pdf && word) && pdf.size + word.size > BATAS_BADAN_BYTE - CADANGAN_FORMULIR_BYTE;
+
+/** Jawaban 200 `tidak_berubah`: tidak ada versi baru, jadi status yang disebut hanya yang dikirim server. */
+export const jelaskanTidakBerubah = (badan) => {
+  const pesan = `${(badan?.msg || 'Berkas sudah tersimpan, tidak ada yang berubah').replace(/\.$/, '')}.`;
+  const status = badan?.data?.status;
+  if (status === STATUS_PERANGKAT.PERLU_REVISI) {
+    return {
+      severity: 'warning',
+      pesan: `${pesan} Status tetap Perlu Revisi. Ubah salah satu berkas (PDF atau Word), lalu unggah lagi.`,
+    };
+  }
+  const label = STATUS_CONFIG[status]?.label;
+  return { severity: 'info', pesan: label ? `${pesan} Status dokumen: ${label}.` : pesan };
+};
