@@ -85,7 +85,8 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
       penugasanId: penugasan.id,
       jenis: dokumen.jenis?.kode,
       pdf: file,
-      word,
+      // Field `sumber` tidak boleh sampai ke backend tanpa kemampuan lampiran_word.
+      word: lampiranWord ? word : null,
       duaLangkah: opsi?.duaLangkah ?? perluDuaLangkah(file, word),
       tersimpan,
       onTersimpan: (sasaran) => {
@@ -277,10 +278,10 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
           </Alert>
         )}
 
-        {duaLangkah && galatUnggah?.hasilTidakPasti && (
+        {duaLangkah && (galatUnggah?.hasilTidakPasti || galatUnggah?.kode === 'SUDAH_DIUNGGAH') && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Bila sesudah dimuat ulang daftar menunjukkan PDF sudah tersimpan, tutup dialog ini lalu gunakan tombol
-            Lampirkan Word. PDF tidak perlu diunggah lagi.
+            Bila daftar yang sudah dimuat ulang menunjukkan PDF tersimpan tanpa Word, tutup dialog ini lalu gunakan
+            tombol Lampirkan Word. PDF tidak perlu diunggah lagi.
           </Alert>
         )}
 
