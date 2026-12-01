@@ -622,6 +622,12 @@ describe('Isi layar persetujuan', () => {
     );
   });
 
+  it('sel yang dikosongkan guru: layar menyebut bahwa isinya kembali terhitung ditambahkan', () => {
+    const kalimat = /Sel yang dikosongkan selama kelas terputus tidak dapat dibedakan dari sel yang belum pernah diisi: isinya kembali dan terhitung ditambahkan\./;
+    assert.match(layar({ pratinjau: CONTOH_SAMBUNGAN }).teks, kalimat);
+    assert.doesNotMatch(layar({ pratinjau: CONTOH_TANPA_BEDA }).teks, kalimat);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);

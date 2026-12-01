@@ -65,7 +65,8 @@ export function ringkasSambungan(perbedaan, siswa) {
   const jumlah = { ditambah: murid.ditambah ?? 0, diubah: murid.diubah ?? 0, keluar: murid.keluar ?? 0 };
   const total = jumlah.ditambah + jumlah.diubah + jumlah.keluar;
   const daftar = (murid.daftar ?? []).filter(Boolean);
-  // Ditampilkan semuanya, per halaman. Server tanpa kemampuan kehadiran dapat memotongnya pada 100 baris (28.5).
+  // Ditampilkan semuanya, per halaman. Server yang belum memuat daftar lengkap (K3-7) memotongnya pada 100 baris;
+  // karena itu potongannya tetap disebut bila daftarnya kurang dari hitungan (28.5).
   const baris = daftar.map((b, i) => ({ kunci: i, ...barisMurid(b, perId) }));
   const identitas = (perbedaan?.identitas ?? []).filter(Boolean).map((b) => ({
     kolom: b.kolom, label: LABEL_IDENTITAS[b.kolom] ?? String(b.kolom).replace(/_/g, ' '), lad: b.lad, absenin: b.absenin,

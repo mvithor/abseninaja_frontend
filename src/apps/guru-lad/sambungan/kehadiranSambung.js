@@ -1,4 +1,4 @@
-// Rincian `perbedaan.kehadiran` dari GET sambungan (operasional.MD 28.5.1, backend 4fc4c9a): apa yang terjadi pada
+// Rincian `perbedaan.kehadiran` dari GET sambungan (operasional.MD 28.5.1, backend f6eada7): apa yang terjadi pada
 // setiap isian guru bila disetujui. Tanpa React supaya aturannya teruji dengan `node --test`.
 //
 // Aturan yang dijaga: tidak ada isian guru yang diganti atau hilang tanpa ikut pada pratinjau yang disetujui.
@@ -12,9 +12,9 @@ export const BARIS_PER_HALAMAN = 100;
 const MAKS_PERUBAHAN = 200;
 
 /**
- * Kalimat yang bergantung pada keputusan pemilik (K3-1 sampai K3-7 pada 28.5.1, diputuskan 1 Desember 2026, dan satu
- * lanjutan K3-2 yang masih ditanyakan). Bila keputusannya berubah, kalimatnya diubah di sini. Di luar berkas ini: K3-6
- * juga menentukan tombol hapus isian guru pada tab Kehadiran.
+ * Kalimat yang bergantung pada keputusan pemilik (K3-1 sampai K3-7 pada 28.5.1, diputuskan 1 Desember 2026, beserta
+ * lanjutan K3-2: isian pada hari yang baru menjadi Libur sesudah tersambung tidak dihapus otomatis). Bila keputusannya
+ * berubah, kalimatnya diubah di sini. Di luar berkas ini: K3-6 juga menentukan tombol hapus isian guru pada tab Kehadiran.
  */
 export const KALIMAT_KEPUTUSAN = {
   // K3-1, K3-2, dan K3-6: isian yang disimpan pada pertemuan Abseninaja, termasuk saat belum ada padanan atau Libur.
@@ -34,6 +34,9 @@ export const KALIMAT_KEPUTUSAN = {
   alasanLainTetap: 'tidak diganti',
   // Jenis yang belum dikenal web, pada isian guru maupun perubahan lain.
   jenisLain: 'akan berubah saat disetujui',
+  // Keterbatasan pada 28.5.1: sel yang dikosongkan guru tampil sebagai `ditambah`.
+  selDikosongkan: 'Sel yang dikosongkan selama kelas terputus tidak dapat dibedakan dari sel yang belum pernah diisi: isinya '
+    + 'kembali dan terhitung ditambahkan.',
   // K3-4: isian tersimpan milik murid yang diberi `keluar_pada`.
   muridKeluar: 'isian milik murid yang keluar tetap disimpan, tetapi murid itu tidak ikut rekap dan evaluasi. Barisnya '
     + 'bertanda "murid keluar".',
@@ -60,7 +63,7 @@ export const KALIMAT_KEPUTUSAN = {
     + 'materi pada pertemuan tetap dapat diubah. Isian kehadiran yang belum disimpan dibuang.',
   // K3-1 dan K3-2: petunjuk tab Kehadiran kelas yang tersambung.
   isianManualTersambung: 'Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya, kecuali pada pertemuan buatan guru.',
-  // K3-6 dan lanjutan K3-2 (masih ditanyakan): petunjuk yang sama bila isian guru dapat dihapus.
+  // K3-6 dan lanjutan K3-2: petunjuk yang sama bila isian guru dapat dihapus. Tidak menjanjikan penghapusan otomatis.
   isianManualDapatDihapus: 'Isian manual yang tersisa diganti sendiri begitu Abseninaja punya absensinya, kecuali pada pertemuan '
     + 'buatan guru. Hari yang di Abseninaja menjadi Libur tidak menghapusnya sendiri. Isian manual atau impor dapat dihapus '
     + 'lewat tombol tempat sampah pada selnya, atau tombol Delete saat sel dipilih.',
@@ -292,6 +295,7 @@ export function ringkasKehadiran(kehadiran, { keluar = new Set() } = {}) {
   const lain = total === 0 ? null : {
     ringkasan: `${JUMLAH_PERUBAHAN.filter(([kunci]) => jumlah[kunci] > 0).map(([kunci, teks]) => `${jumlah[kunci]} ${teks}`).join(', ')}.`,
     baris: barisLain,
+    dikosongkan: hitung(jumlah, 'ditambah') > 0 ? KALIMAT_KEPUTUSAN.selDikosongkan : null,
     terpotong: barisLain.length < total
       ? `Menampilkan ${barisLain.length} dari ${total} perubahan; menyetujui berarti menerapkan semuanya.`
       : null,

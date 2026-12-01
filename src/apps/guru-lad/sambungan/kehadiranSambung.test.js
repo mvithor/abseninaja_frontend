@@ -1,4 +1,4 @@
-// Rincian kehadiran pada layar persetujuan sambung kembali (operasional.MD 28.5.1). Data uji adalah contoh pada
+// Rincian kehadiran pada layar persetujuan sambung kembali (operasional.MD 28.5.1, backend f6eada7). Data uji adalah contoh pada
 // kontrak (tiruan), jadi angka dan urutannya tidak diturunkan dari kode yang diuji.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -251,6 +251,20 @@ test('isian yang disimpan: dapat dihapus sesudah tersambung, tidak dapat diubah,
     assert.doesNotMatch(k.keterangan, /tidak dapat diubah atau dihapus|otomatis/);
   }
   assert.match(tetap.keterangan, /pertemuan buatan guru.*ikut terhapus bila pertemuannya dihapus/);
+});
+
+test('tanggal dipulihkan pada blok tanpa absensi: tanpa jam dan tanpa baris yang merujuknya tetap tampil dan lengkap', () => {
+  const r = ringkasKehadiran({
+    ...NOL,
+    jumlah: { ...NOL.jumlah, tanggal_dipulihkan: 1 },
+    pertemuan: [{
+      pertemuan_id: 79, nomor: 3, tanggal: '2026-08-18', tanggal_baru: '2026-08-17', jam_mulai: null, jam_selesai: null,
+      buatan_guru: false, bentrok_tanggal: false,
+    }],
+  });
+  assert.deepEqual(r.tanggalDipulihkan.map((b) => b.teks), ['P3: Selasa, 18 Agustus 2026 kembali menjadi Senin, 17 Agustus 2026']);
+  assert.equal(r.tertahan, null);
+  assert.equal(r.kosong, false);
 });
 
 test('server tanpa `jumlah` tidak punya daftar hitungan', () => {

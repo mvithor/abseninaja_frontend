@@ -76,6 +76,7 @@ function BagianKehadiran({ ringkas }) {
         <Box>
           <Judul>Perubahan kehadiran lainnya</Judul>
           <Teks>{lain.ringkasan}</Teks>
+          {lain.dikosongkan && <Teks>{lain.dikosongkan}</Teks>}
           {lain.baris.length > 0 && <DaftarBerhalaman label="Rincian perubahan kehadiran lainnya" baris={lain.baris} />}
           {lain.terpotong && <Alert severity="info" sx={{ mt: 1 }}>{lain.terpotong}</Alert>}
         </Box>
