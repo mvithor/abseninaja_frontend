@@ -574,3 +574,28 @@ describe('Tab Kehadiran tanpa murid atau pertemuan', () => {
     assert.equal(kosong(true), 'Isi daftar murid dan pertemuan dulu untuk mencatat kehadiran.');
   });
 });
+
+describe('Beranda memakai daftar kelas yang terbaru', () => {
+  const nama = (ringkasanSemua, daftar) => {
+    const h = beranda(SEKOLAH, { kueri: { ringkasanSemua, daftar } });
+    return cariNama(h.pohon, 'KelasTable').props.kelas.map((k) => k.nama_kelas);
+  };
+  const lama = { data: { kelas: [kelas(1)] }, dataUpdatedAt: 1000 };
+  const baru = { data: { kelas: [kelas(1), kelas(2)] }, dataUpdatedAt: 2000 };
+
+  it('ringkasan gagal dimuat ulang: cadangan yang lebih baru berhasil menggantikan daftar ringkasan lama', () => {
+    assert.deepEqual(nama({ ...lama, isError: true }, baru), ['81', '82']);
+  });
+
+  it('cadangan yang lebih lama tidak menimpa ringkasan', () => {
+    assert.deepEqual(nama({ ...lama, dataUpdatedAt: 3000, isError: true }, baru), ['81']);
+  });
+
+  it('ringkasan yang berhasil selalu dipakai', () => {
+    assert.deepEqual(nama(lama, baru), ['81']);
+  });
+
+  it('tanpa ringkasan sama sekali memakai cadangan', () => {
+    assert.deepEqual(nama({ data: undefined, isError: true, dataUpdatedAt: 0 }, baru), ['81', '82']);
+  });
+});
