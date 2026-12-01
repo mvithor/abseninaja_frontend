@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Alert, Box, CircularProgress, Stack, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
@@ -12,6 +11,7 @@ import FilterVerifikasi from "src/components/perangkat-ajar/FilterVerifikasi";
 import PdfPreviewDialog from "src/components/perangkat-ajar/PdfPreviewDialog";
 import RiwayatVersiDialog from "src/components/perangkat-ajar/RiwayatVersiDialog";
 import { useSemesterTerpilih } from "src/components/perangkat-ajar/useSemesterTerpilih";
+import { usePerangkatSaya } from "src/components/perangkat-ajar/usePerangkatSaya";
 import {
   formatTanggalWaktu,
   GURU_API,
@@ -25,16 +25,8 @@ import {
   VERIFIKASI,
 } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
-import axiosInstance from "src/utils/axiosInstance";
 
 const TIGA_HARI_MS = 3 * 24 * 60 * 60 * 1000;
-
-const fetchPerangkatAjarSaya = async (semesterId) => {
-  const res = await axiosInstance.get(`${GURU_API}/perangkat-ajar`, {
-    params: { semester_ajaran_id: semesterId },
-  });
-  return Array.isArray(res.data?.data) ? res.data.data : [];
-};
 
 const judulDokumen = (penugasan, dok) => `${dok.jenis?.label || "Dokumen"} · ${labelPenugasan(penugasan)}`;
 
@@ -83,10 +75,7 @@ const PerangkatAjarSaya = () => {
     isLoading: isSemesterLoading,
   } = useSemesterTerpilih(GURU_API);
 
-  const { data: penugasanList = [], isLoading, isError, error: queryError } = useQuery({
-    queryKey: ["guru-perangkat-saya", semesterId],
-    queryFn: () => fetchPerangkatAjarSaya(semesterId),
-    enabled: !!semesterId,
+  const { penugasanList, isLoading, isError, error: queryError } = usePerangkatSaya(semesterId, {
     refetchOnWindowFocus: false,
   });
 
