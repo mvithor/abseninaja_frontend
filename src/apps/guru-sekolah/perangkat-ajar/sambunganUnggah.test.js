@@ -1,0 +1,268 @@
+// Sambungan dialog unggah, dialog lampiran Word, dan kartu penugasan: komponen dijalankan sungguhan sampai
+// `kirimUnggah`, dengan mutasi TanStack sungguhan dan server tiruan.
+import { before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
+import { MutationObserver, QueryClient } from '@tanstack/react-query';
+import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+
+const MIB = 1024 * 1024;
+const berkasPdf = (ukuran = 500, nama = 'modul.pdf') =>
+  new File([new Uint8Array(ukuran)], nama, { type: 'application/pdf' });
+const berkasWord = (ukuran = 500, nama = 'modul.docx') => new File([new Uint8Array(ukuran)], nama);
+
+const URL_UNGGAH = '/api/v1/guru/perangkat-ajar/unggah';
+const URL_SUMBER = '/api/v1/guru/perangkat-ajar/dokumen/d-1/sumber';
+const DOKUMEN_TERSIMPAN = { id: 'd-1', versi_terakhir: 3, status: 'menunggu_validasi' };
+
+const galatServer = (status, kode, msg = 'Ditolak server') =>
+  Object.assign(new Error(msg), { response: { status, data: { kode, msg }, headers: {} } });
+const galatJaringan = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
+
+let m;
+
+before(async () => {
+  globalThis.window = { location: { pathname: '/dashboard', search: '' } };
+  globalThis.document = { getElementById: () => null };
+  m = await muatModulUji({
+    kunci: 'src/utils/hasilTidakPasti.js',
+    unggah: 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
+    lampiran: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
+    kartu: 'src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard.jsx',
+  }, {
+    tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { request: (c) => globalThis.__uji.server(c) };' },
+  });
+});
+
+beforeEach(() => m.kunci.penyimpanKunciHasilTidakPasti.bersihkan());
+
+const tunggu = async () => {
+  for (let i = 0; i < 10; i += 1) await giliranBerikut();
+};
+
+/**
+ * Merender dialog. `jawaban` dipakai berurutan oleh server tiruan: galat dilempar, fungsi dipanggil (boleh
+ * mengembalikan janji), selain itu menjadi badan jawaban.
+ */
+function pasang(komponen, props, ...jawaban) {
+  const queryClient = new QueryClient();
+  const kiriman = [];
+  const sukses = [];
+  const usang = [];
+  const invalidasiAsli = queryClient.invalidateQueries.bind(queryClient);
+  queryClient.invalidateQueries = (saring, opsi) => {
+    usang.push(saring?.queryKey?.[0]);
+    return invalidasiAsli(saring, opsi);
+  };
+  let pengamat = null;
+  globalThis.__uji = {
+    queryClient,
+    useMutation: (opsi) => {
+      if (pengamat) pengamat.setOptions(opsi);
+      else pengamat = new MutationObserver(queryClient, opsi);
+      const hasil = pengamat.getCurrentResult();
+      return {
+        mutate: (isi) => { pengamat.mutate(isi).catch(() => {}); },
+        reset: () => pengamat.reset(),
+        isPending: hasil.isPending,
+        isSuccess: hasil.isSuccess,
+      };
+    },
+    server: async (config) => {
+      kiriman.push({ url: config.url, isi: Object.fromEntries(config.data.entries()) });
+      let hasil = jawaban[kiriman.length - 1];
+      if (typeof hasil === 'function') hasil = await hasil();
+      if (hasil instanceof Error) throw hasil;
+      return { data: hasil ?? { msg: 'ok' } };
+    },
+  };
+
+  const dangkal = renderDangkal(komponen, { onClose: () => {}, onSuccess: (p) => sukses.push(p), ...props });
+  const pohon = () => dangkal.render();
+  const semua = (nama) => cariSemua(pohon(), (_e, n) => n === nama);
+  const tombol = (label) => semua('Button').find((t) => teksPohon(t) === label) ?? null;
+  const pemilih = () => semua('PilihBerkas').map((e) => e.props);
+
+  return {
+    kiriman,
+    sukses,
+    usang,
+    pemilih,
+    tombol,
+    ubahProps: (baru) => dangkal.render({ onClose: () => {}, onSuccess: (p) => sukses.push(p), ...props, ...baru }),
+    status: () => semua('AlertStatusUnggah')[0]?.props ?? null,
+    peringatan: () => semua('Alert').map((a) => teksPohon(a)).join('\n'),
+    teks: () => teksPohon(pohon()),
+    pilihPdf: (berkas = berkasPdf()) => pemilih()[0].onPilih(berkas),
+    pilihWord: (berkas = berkasWord()) => pemilih().at(-1).onPilih(berkas),
+    /** Tekan tombol seperti pengguna: tombol nonaktif tidak bereaksi. */
+    async tekan(label) {
+      const sasaran = tombol(label);
+      assert.ok(sasaran, `tombol "${label}" tidak tampil`);
+      assert.ok(!sasaran.props.disabled, `tombol "${label}" nonaktif`);
+      sasaran.props.onClick();
+      await tunggu();
+    },
+  };
+}
+
+const target = (dokumen = {}) => ({
+  penugasan: { id: 7 },
+  dokumen: { jenis: { kode: 'kktp', label: 'KKTP' }, ...dokumen },
+});
+
+const pasangUnggah = (opsi, ...jawaban) =>
+  pasang(m.unggah.default, { target: target(opsi.dokumen), lampiranWord: opsi.lampiranWord ?? true }, ...jawaban);
+
+const dokumenLampiran = { id: 'd-1', versi_terakhir: 3, status: 'menunggu_validasi' };
+const pasangLampiran = (...jawaban) =>
+  pasang(m.lampiran.default, { target: target(dokumenLampiran), lampiranWord: true }, ...jawaban);
+
+/** Dialog unggah dengan PDF dan Word yang bersama-sama melewati batas satu permintaan. */
+const pasangDuaLangkah = (...jawaban) => {
+  const dialog = pasangUnggah({}, ...jawaban);
+  dialog.pilihPdf(berkasPdf(6 * MIB));
+  dialog.pilihWord(berkasWord(5 * MIB));
+  return dialog;
+};
+
+describe('UnggahPerangkatAjarDialog: kemampuan lampiran_word', () => {
+  it('tanpa kemampuan: satu pemilih berkas dan field sumber tidak dikirim', async () => {
+    const dialog = pasangUnggah({ lampiranWord: false }, { msg: 'ok' });
+    assert.equal(dialog.pemilih().length, 1);
+    dialog.pilihPdf();
+    await dialog.tekan('Unggah');
+    assert.deepEqual(dialog.kiriman.map((k) => Object.keys(k.isi)), [['penugasan_id', 'jenis', 'file']]);
+  });
+
+  it('dengan kemampuan: PDF dan Word dikirim dalam satu permintaan', async () => {
+    const dialog = pasangUnggah({}, { msg: 'ok' });
+    dialog.pilihPdf();
+    dialog.pilihWord();
+    await dialog.tekan('Unggah');
+    assert.deepEqual(dialog.kiriman.map((k) => Object.keys(k.isi)), [['penugasan_id', 'jenis', 'file', 'sumber']]);
+    assert.deepEqual(dialog.sukses, ['ok']);
+  });
+
+  it('kemampuan hilang sesudah Word dipilih: Word tidak ikut terkirim', async () => {
+    const dialog = pasangUnggah({}, { msg: 'ok' });
+    dialog.pilihPdf();
+    dialog.pilihWord();
+    dialog.ubahProps({ lampiranWord: false });
+    assert.equal(dialog.pemilih().length, 1);
+    await dialog.tekan('Unggah');
+    assert.deepEqual(dialog.kiriman.map((k) => Object.keys(k.isi)), [['penugasan_id', 'jenis', 'file']]);
+  });
+});
+
+describe('UnggahPerangkatAjarDialog: dua langkah', () => {
+  it('Word gagal sesudah PDF: kiriman berikutnya hanya Word', async () => {
+    const dialog = pasangDuaLangkah(
+      { data: DOKUMEN_TERSIMPAN }, galatServer(502, 'PENYIMPANAN_GAGAL'), { data: {} },
+    );
+    assert.match(dialog.peringatan(), /dikirim dua langkah/);
+    await dialog.tekan('Unggah');
+    assert.match(dialog.peringatan(), /PDF sudah tersimpan sebagai versi 3/);
+    assert.equal(dialog.pemilih()[0].terkunci, true);
+    await dialog.tekan('Kirim Word');
+    assert.deepEqual(dialog.kiriman.map((k) => k.url), [URL_UNGGAH, URL_SUMBER, URL_SUMBER]);
+    assert.deepEqual(Object.keys(dialog.kiriman[2].isi), ['file', 'versi']);
+    assert.match(dialog.sukses[0], /Word terlampir pada versi 3/);
+  });
+});
+
+describe('UnggahPerangkatAjarDialog: jawaban server', () => {
+  it('tidak_berubah: dialog tetap terbuka, status asli ditampilkan, kirim ulang terkunci', async () => {
+    const dialog = pasangUnggah(
+      { dokumen: { status: 'perlu_revisi' } },
+      { tidak_berubah: true, msg: 'Berkas sama', data: { status: 'perlu_revisi' } },
+    );
+    dialog.pilihPdf();
+    await dialog.tekan('Unggah');
+    assert.deepEqual(dialog.sukses, []);
+    assert.match(dialog.peringatan(), /Status tetap Perlu Revisi/);
+    assert.equal(dialog.tombol('Unggah').props.disabled, true);
+  });
+
+  it('409 yang menghentikan kirim: tombol terkunci dan daftar dimuat ulang', async () => {
+    const dialog = pasangUnggah({}, galatServer(409, 'SUDAH_DIUNGGAH'));
+    dialog.pilihPdf();
+    await dialog.tekan('Unggah');
+    assert.equal(dialog.tombol('Unggah').props.disabled, true);
+    assert.ok(dialog.usang.includes('guru-perangkat-saya'));
+    assert.equal(dialog.status().galatUnggah.kode, 'SUDAH_DIUNGGAH');
+  });
+});
+
+describe('LampiranWordDialog', () => {
+  it('mengirim Word dan versi ke dokumen itu lalu melapor selesai', async () => {
+    const dialog = pasangLampiran({ data: {} });
+    assert.equal(dialog.tombol('Lampirkan').props.disabled, true);
+    dialog.pilihWord();
+    await dialog.tekan('Lampirkan');
+    assert.deepEqual(dialog.kiriman.map((k) => [k.url, Object.keys(k.isi), k.isi.versi]), [
+      [URL_SUMBER, ['file', 'versi'], '3'],
+    ]);
+    assert.deepEqual(dialog.sukses, ['Word KKTP terlampir pada versi 3.']);
+  });
+
+  it('berkas bukan .docx ditolak tanpa permintaan', () => {
+    const dialog = pasangLampiran();
+    dialog.pilihWord(berkasWord(10, 'lama.doc'));
+    assert.match(dialog.peringatan(), /\.docx/);
+    assert.equal(dialog.tombol('Lampirkan').props.disabled, true);
+    assert.equal(dialog.kiriman.length, 0);
+  });
+
+  it('409 yang menghentikan kirim: tombol terkunci dan daftar dimuat ulang', async () => {
+    const dialog = pasangLampiran(galatServer(409, 'VERSI_BERUBAH'));
+    dialog.pilihWord();
+    await dialog.tekan('Lampirkan');
+    assert.equal(dialog.tombol('Lampirkan').props.disabled, true);
+    assert.ok(dialog.usang.includes('guru-perangkat-saya'));
+    assert.deepEqual(dialog.sukses, []);
+  });
+});
+
+describe('PenugasanSayaCard: tombol Lampirkan Word', () => {
+  const dokumen = { ...dokumenLampiran, jenis: { kode: 'kktp' } };
+
+  const kartu = (props = {}) => {
+    const diminta = [];
+    let pohon;
+    const dangkal = renderDangkal((p) => { pohon = m.kartu.default(p); return pohon; }, {
+      penugasan: { id: 7, dokumen: [dokumen] },
+      onUnggah: () => {},
+      onPratinjau: () => {},
+      onRiwayat: () => {},
+      onLampirkan: (p, d) => diminta.push([p.id, d.id]),
+      lampiranWord: true,
+      ...props,
+    });
+    dangkal.render();
+    const tabel = cariSemua(pohon, (_e, n) => n === 'DokumenPerangkatTable')[0].props;
+    const tombol = (dok) => cariSemua(tabel.renderKeterangan?.(dok), (_e, n) => n === 'Button')
+      .filter((t) => teksPohon(t) === 'Lampirkan Word');
+    return { tabel, tombol, diminta };
+  };
+
+  it('tampil pada versi ber-PDF yang belum punya Word, dan meminta lampiran untuk dokumen itu', () => {
+    const { tombol, diminta } = kartu();
+    assert.equal(tombol(dokumen).length, 1);
+    tombol(dokumen)[0].props.onClick();
+    assert.deepEqual(diminta, [[7, 'd-1']]);
+  });
+
+  it('tersembunyi bila Word sudah ada', () => {
+    const { tombol } = kartu();
+    assert.equal(tombol({ ...dokumen, sumber_word: { nama: 'a.docx', ukuran: 10, versi: 3 } }).length, 0);
+  });
+
+  it('tersembunyi pada semester arsip', () => {
+    assert.equal(kartu({ bacaSaja: true }).tombol(dokumen).length, 0);
+  });
+
+  it('tanpa kemampuan: tabel tidak menerima keterangan Word sama sekali', () => {
+    assert.equal(kartu({ lampiranWord: false }).tabel.renderKeterangan, undefined);
+  });
+});
