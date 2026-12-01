@@ -14,7 +14,8 @@ const PESAN_TOTAL = 'Ukuran unggahan melebihi batas 10 MiB per permintaan.';
  * @param {{ gabungan?: boolean }} [opsi] `gabungan`: PDF dan Word dikirim dalam satu permintaan.
  */
 export const uraiGalatPerangkat = (info, { gabungan = false } = {}) => {
-  const totalTerlampaui = info.status === 413 && info.kode !== 'BATAS_FORMULIR_TERLAMPAUI';
+  // Tanpa `kode` berarti ditolak proksi karena ukuran badan. 413 berkode lain (satu berkas, formulir) bukan batas total.
+  const totalTerlampaui = info.status === 413 && (!info.kode || info.kode === 'UKURAN_TOTAL_MELEBIHI_BATAS');
   return {
     ...info,
     // Batas bawaan pembantu bersama (30 MiB) bukan batas rute ini.

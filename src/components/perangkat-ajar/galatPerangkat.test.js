@@ -64,6 +64,12 @@ describe('uraiGalatPerangkat', () => {
     assert.equal(urai(413, { kode: 'BATAS_FORMULIR_TERLAMPAUI', msg }, { gabungan: true }).tawarkanDuaLangkah, false);
   });
 
+  it('413 untuk satu berkas yang terlalu besar bukan batas total: tanpa tawaran dua langkah', () => {
+    const g = urai(413, { kode: 'UKURAN_MELEBIHI_BATAS', msg: 'Ukuran berkas melebihi batas.' }, { gabungan: true });
+    assert.equal(g.tawarkanDuaLangkah, false);
+    assert.equal(g.pesan, 'Ukuran berkas melebihi batas.');
+  });
+
   it('429, 502, dan 503 mengikuti pembantu unggah bersama', () => {
     const sibuk = urai(429, { kode: 'UNGGAHAN_TERLALU_BANYAK', msg: 'Masih ada unggahan.' }, {}, { 'retry-after': '7' });
     assert.match(sibuk.pesan, /7 detik/);
