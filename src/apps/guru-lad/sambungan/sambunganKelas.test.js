@@ -475,6 +475,19 @@ describe('Isi layar persetujuan', () => {
     assert.ok(pohon);
   });
 
+  it('perubahan lain yang dipotong server disebut: 200 dari 540, dan menyetujui menerapkan semuanya', () => {
+    const k = CONTOH_SAMBUNGAN.perbedaan.kehadiran;
+    const kehadiran = {
+      ...k,
+      jumlah: { ...k.jumlah, salinan_dihapus: 40, salinan_diubah: 200, ditambah: 300 },
+      perubahan: Array.from({ length: 200 }, () => k.perubahan[0]),
+    };
+    const { teks } = layar({ pratinjau: { ...CONTOH_SAMBUNGAN, perbedaan: { ...CONTOH_SAMBUNGAN.perbedaan, kehadiran } } });
+    assert.match(teks, /Menampilkan 200 dari 540 perubahan; menyetujui berarti menerapkan semuanya\./);
+    assert.match(teks, /Baris 1 sampai 100 dari 200/);
+    assert.doesNotMatch(layar({ pratinjau: CONTOH_SAMBUNGAN }).teks, /perubahan; menyetujui/);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);
