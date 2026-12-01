@@ -113,6 +113,17 @@ const JUMLAH_PERUBAHAN = [
   ['salinan_dihapus', 'salinan dihapus karena tidak ada di Abseninaja'],
 ];
 
+/** Hitungan tiap kelompok pada layar persetujuan, selalu dari `jumlah` (28.5.1). Kunci lain pada `jumlah` diabaikan. */
+const HITUNGAN = [
+  ['Isian guru', [
+    ['ditimpa', 'Diganti'], ['disamakan', 'Mulai mengikuti Abseninaja'], ['dihapus', 'Dihapus'], ['dipertahankan', 'Disimpan'],
+  ]],
+  ['Catatan Abseninaja', [['ditambah', 'Ditambahkan'], ['salinan_diubah', 'Salinan diperbarui'], ['salinan_dihapus', 'Salinan dihapus']]],
+  ['Pertemuan', [['tanggal_dipulihkan', 'Tanggal dipulihkan'], ['pertemuan_dibuat', 'Dibuat'], ['pertemuan_bentrok', 'Bentrok tanggal']]],
+];
+
+const hitung = (jumlah, kunci) => Number(jumlah?.[kunci]) || 0;
+
 const TANPA_RINCIAN = 'Server belum mengirim rincian isian kehadiran yang akan diganti, jadi sambung kembali belum dapat disetujui di sini.';
 const TIDAK_LENGKAP = 'Daftar isian guru dari server tidak lengkap, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
 const PERSETUJUAN = 'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja.';
@@ -128,15 +139,16 @@ const sekaliPerIndeks = (daftar, bentuk) => {
 
 /**
  * `perbedaan.kehadiran` menjadi isi layar. `tertahan` berisi kalimat bila persetujuan tidak boleh ditawarkan karena
- * isian yang akan diganti tidak dapat ditampilkan seluruhnya. `ringkasAngka` hanya untuk server tanpa rincian; `rekap`
- * jumlah isian guru per kelompok.
+ * isian yang akan diganti tidak dapat ditampilkan seluruhnya. Server berincian mengirim `jumlah`, yang menjadi sumber
+ * semua angka (`hitungan`); `diisi` dan `diubah` hanya dipakai untuk server tanpa rincian (`ringkasAngka`).
  */
 export function ringkasKehadiran(kehadiran) {
   const diisi = kehadiran?.diisi ?? 0;
   const diubah = kehadiran?.diubah ?? 0;
   const jumlah = kehadiran?.jumlah;
   const kosongan = {
-    kelompok: [], tanggalDipulihkan: [], lain: null, ringkasAngka: null, rekap: null, tertahan: null, kosong: false,
+    kelompok: [], tanggalDipulihkan: [], lain: null, ringkasAngka: null, jumlah: null, hitungan: null, tertahan: null,
+    kosong: false,
   };
 
   if (!jumlah) {
@@ -176,7 +188,7 @@ export function ringkasKehadiran(kehadiran) {
     teks: `${p.nomor ? `P${p.nomor}` : 'Pertemuan'}: ${tanggalPanjang(p.tanggal)} kembali menjadi ${tanggalPanjang(p.tanggal_baru)}`,
   }));
 
-  const total = JUMLAH_PERUBAHAN.reduce((n, [kunci]) => n + (jumlah[kunci] ?? 0), 0);
+  const total = JUMLAH_PERUBAHAN.reduce((n, [kunci]) => n + hitung(jumlah, kunci), 0);
   const barisLain = (kehadiran.perubahan ?? []).slice(0, MAKS_PERUBAHAN).map((b, i) => baris(b, i, nasibPerubahan)).filter(Boolean);
   const lain = total === 0 ? null : {
     ringkasan: `${JUMLAH_PERUBAHAN.filter(([kunci]) => jumlah[kunci] > 0).map(([kunci, teks]) => `${jumlah[kunci]} ${teks}`).join(', ')}.`,
@@ -192,9 +204,11 @@ export function ringkasKehadiran(kehadiran) {
     kelompok,
     tanggalDipulihkan,
     lain,
-    rekap: kelompok.length ? `Isian guru menurut kelompok: ${kelompok.map((k) => `${k.judul} ${k.baris.length}`).join(', ')}.` : null,
+    jumlah,
+    hitungan: HITUNGAN.map(([judul, butir]) => ({ judul, butir: butir.map(([kunci, teks]) => `${teks}: ${hitung(jumlah, kunci)}`) })),
     tertahan: lengkap ? null : TIDAK_LENGKAP,
-    kosong: lengkap && kelompok.length === 0 && !lain && tanggalDipulihkan.length === 0 && diisi === 0 && diubah === 0,
+    kosong: lengkap && kelompok.length === 0 && !lain && tanggalDipulihkan.length === 0
+      && HITUNGAN.every(([, butir]) => butir.every(([kunci]) => hitung(jumlah, kunci) === 0)),
   };
 }
 
@@ -205,7 +219,8 @@ export function ringkasKehadiran(kehadiran) {
 export function labelPersetujuan(ringkas) {
   if (ringkas.tertahan) return PERSETUJUAN;
   const banyak = (kunci) => ringkas.kelompok.find((k) => k.kunci === kunci)?.baris.length ?? 0;
-  const [diganti, tertunda, lainnya] = ['ditimpa', 'tertunda', 'lainnya'].map(banyak);
+  const diganti = hitung(ringkas.jumlah, 'ditimpa');
+  const [tertunda, lainnya] = ['tertunda', 'lainnya'].map(banyak);
   return [
     PERSETUJUAN,
     `Isian kehadiran guru yang diganti: ${diganti}${diganti > 0 ? ', tidak dapat dikembalikan' : ''}.`,

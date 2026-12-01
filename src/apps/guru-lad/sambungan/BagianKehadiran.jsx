@@ -19,13 +19,22 @@ Judul.propTypes = { children: PropTypes.node.isRequired };
  */
 function BagianKehadiran({ ringkas }) {
   const {
-    kosong, kelompok, tanggalDipulihkan, lain, ringkasAngka, rekap, tertahan,
+    kosong, kelompok, tanggalDipulihkan, lain, ringkasAngka, hitungan, tertahan,
   } = ringkas;
   return (
     <Stack spacing={1.5}>
       {kosong && <Teks>Tidak ada perbedaan kehadiran.</Teks>}
       {ringkasAngka && <Teks>{ringkasAngka}</Teks>}
-      {rekap && <Teks>{rekap}</Teks>}
+      {hitungan && (
+        <Box component="ul" aria-label="Hitungan perubahan kehadiran" sx={{ m: 0, pl: 2.5 }}>
+          {hitungan.map((h) => (
+            <Typography component="li" key={h.judul} sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>
+              <b>{`${h.judul}. `}</b>
+              {`${h.butir.join(', ')}.`}
+            </Typography>
+          ))}
+        </Box>
+      )}
       {tertahan && <Alert severity="error">{tertahan}</Alert>}
       {kelompok.map((k) => {
         const judul = `${k.judul} (${k.baris.length} isian)`;

@@ -3,6 +3,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { CONTOH_SAMBUNGAN } from './contohKontrak.js';
 
 let m;
 before(async () => {
@@ -395,6 +396,14 @@ describe('Isi layar persetujuan', () => {
     assert.match(teks, /hanya dapat dilihat/);
   });
 
+  it('hitungan tiap kelompok dari `jumlah` tampil pada layar', () => {
+    const { teks } = layar({ pratinjau: CONTOH_SAMBUNGAN });
+    for (const butir of [
+      'Diganti: 1', 'Mulai mengikuti Abseninaja: 1', 'Dihapus: 1', 'Disimpan: 4', 'Ditambahkan: 3', 'Salinan diperbarui: 1',
+      'Salinan dihapus: 1', 'Tanggal dipulihkan: 1', 'Dibuat: 1', 'Bentrok tanggal: 1',
+    ]) assert.ok(teks.includes(butir), butir);
+  });
+
   it('kehadiran tanpa selisih disebut tanpa peringatan penggantian', () => {
     const { teks } = layar({ pratinjau: { ...BISA, perbedaan: { ...PERBEDAAN, kehadiran: { diubah: 0, diisi: 0 } } } });
     assert.match(teks, /Tidak ada perbedaan kehadiran/);
@@ -466,7 +475,7 @@ describe('Isi layar persetujuan', () => {
     const l = layar({ setuju: true, pratinjau: banyakIsian(30000) });
     assert.equal(l.centang.disabled, false);
     assert.equal(l.kirim.disabled, false);
-    assert.match(l.teks, /Isian guru menurut kelompok: Diganti nilai Abseninaja 30000\./);
+    assert.match(l.teks, /Isian guru.*Diganti: 30000/);
     assert.match(l.teks, /Diganti nilai Abseninaja \(30000 isian\)/);
     assert.match(l.teks, /Baris 1 sampai 100 dari 30000 \(halaman 1 dari 300\)/);
     assert.match(cariNama(l.pohon, 'FormControlLabel').props.label, /yang diganti: 30000, tidak dapat dikembalikan/);

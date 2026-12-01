@@ -5,6 +5,11 @@ import assert from 'node:assert/strict';
 import {
   BARIS_PER_HALAMAN, labelPersetujuan, potongHalaman, ringkasKehadiran,
 } from './kehadiranSambung.js';
+import { CONTOH_SAMBUNGAN, CONTOH_TANPA_BEDA } from './contohKontrak.js';
+
+const KONTRAK = CONTOH_SAMBUNGAN.perbedaan.kehadiran;
+const NOL = CONTOH_TANPA_BEDA.perbedaan.kehadiran;
+const teksHitungan = (r) => r.hitungan.map((k) => `${k.judul}: ${k.butir.join(', ')}`);
 
 export const CONTOH_KEHADIRAN = {
   diubah: 2,
@@ -109,12 +114,33 @@ test('halaman: setiap baris terjangkau tepat sekali, dan nomor di luar rentang d
   assert.deepEqual(potongHalaman(0, 1), { nomor: 1, jumlahHalaman: 1, awal: 0, akhir: 0 });
 });
 
-test('jumlah per kelompok diringkas, dan kalimat persetujuan menyebut yang diganti', () => {
+test('hitungan setiap kelompok tampil dari `jumlah`, termasuk pertemuan dibuat dan bentrok', () => {
+  assert.deepEqual(teksHitungan(ringkasKehadiran(KONTRAK)), [
+    'Isian guru: Diganti: 1, Mulai mengikuti Abseninaja: 1, Dihapus: 1, Disimpan: 4',
+    'Catatan Abseninaja: Ditambahkan: 3, Salinan diperbarui: 1, Salinan dihapus: 1',
+    'Pertemuan: Tanggal dipulihkan: 1, Dibuat: 1, Bentrok tanggal: 1',
+  ]);
+});
+
+test('layar memakai `jumlah`: `diubah` dan `diisi` tidak memengaruhi apa pun', () => {
+  const r = ringkasKehadiran({ ...NOL, diubah: 99, diisi: 98 });
+  assert.equal(r.kosong, true);
+  assert.equal(r.tertahan, null);
+  assert.equal(r.ringkasAngka, null);
+  assert.deepEqual(teksHitungan(r), [
+    'Isian guru: Diganti: 0, Mulai mengikuti Abseninaja: 0, Dihapus: 0, Disimpan: 0',
+    'Catatan Abseninaja: Ditambahkan: 0, Salinan diperbarui: 0, Salinan dihapus: 0',
+    'Pertemuan: Tanggal dipulihkan: 0, Dibuat: 0, Bentrok tanggal: 0',
+  ]);
+  assert.doesNotMatch(JSON.stringify(r), /9[89]/);
+});
+
+test('server tanpa `jumlah` tidak punya daftar hitungan', () => {
+  assert.equal(ringkasKehadiran({ diubah: 0, diisi: 3 }).hitungan, null);
+});
+
+test('kalimat persetujuan menyebut yang diganti dan yang masih dapat berubah', () => {
   const r = ringkasKehadiran(CONTOH_KEHADIRAN);
-  assert.equal(
-    r.rekap,
-    'Isian guru menurut kelompok: Diganti nilai Abseninaja 1, Mulai mengikuti Abseninaja 1, Disimpan, dapat diganti kelak 1, Disimpan sebagai isian manual 1.',
-  );
   assert.equal(
     labelPersetujuan(r),
     'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja. Isian kehadiran guru yang diganti: 1, tidak dapat '
