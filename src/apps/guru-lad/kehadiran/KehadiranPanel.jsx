@@ -15,6 +15,7 @@ import { gayaGrid } from '../nilai/gayaGrid';
 import HapusDialog from '../komponen/HapusDialog';
 import MenuAksiKolom from '../komponen/MenuAksiKolom';
 import JudulTab from '../komponen/JudulTab';
+import TandaKeluar from '../komponen/TandaKeluar';
 import PetunjukTab from '../komponen/PetunjukTab';
 import BilahSimpan from '../komponen/BilahSimpan';
 import { useTheme } from '@mui/material/styles';
@@ -459,7 +460,7 @@ export default function KehadiranPanel({
               return (
                 <tr key={s.id}>
                   <td className="no">{s.urutan}</td>
-                  <td className="nama" title={s.nama}>{s.nama}</td>
+                  <td className="nama" title={s.nama}>{s.nama}<TandaKeluar tanggal={s.keluar_pada} /></td>
                   {KODE_HADIR.map((kode) => (
                     <td key={kode} className={`rekap${kode === 'A' && rs.A > 0 ? ' alpa' : ''}`} aria-label={`${TEKS_KODE[kode]}: ${rs[kode]} dari ${rs.tercatat} tercatat`}>
                       {rs[kode]}

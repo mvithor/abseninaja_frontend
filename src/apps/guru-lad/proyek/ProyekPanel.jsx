@@ -9,6 +9,7 @@ import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import AddButton from 'src/components/button-group/AddButton';
 import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import JudulTab from '../komponen/JudulTab';
+import TandaKeluar from '../komponen/TandaKeluar';
 import PetunjukTab from '../komponen/PetunjukTab';
 import BilahSimpan from '../komponen/BilahSimpan';
 import {
@@ -259,7 +260,7 @@ export default function ProyekPanel({
             {siswa.map((s, r) => (
               <tr key={s.id}>
                 <td className="no">{s.urutan}</td>
-                <td className="nama" title={s.nama}>{s.nama}</td>
+                <td className="nama" title={s.nama}>{s.nama}<TandaKeluar tanggal={s.keluar_pada} /></td>
                 {proyek.map((p, c) => {
                   const k = kunci(s.id, p.id);
                   const diEdit = k in edit;

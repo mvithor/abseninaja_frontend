@@ -16,6 +16,7 @@ import FormDialog from '../komponen/FormDialog';
 import HapusDialog from '../komponen/HapusDialog';
 import JudulTab from '../komponen/JudulTab';
 import KolomIsian from '../komponen/KolomIsian';
+import TandaKeluar from '../komponen/TandaKeluar';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import useSegarkanIzin from '../useSegarkanIzin';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
@@ -148,6 +149,7 @@ export default function SiswaPanel({
                       <TableCell sx={{ color: w.sekunder }}>{s.urutan}</TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>
                         {s.nama}
+                        <TandaKeluar tanggal={s.keluar_pada} />
                         {/* Di ponsel kolom NIS disembunyikan; NIS tampil di bawah nama. */}
                         {s.nis && (
                           <Typography component="span" sx={{ display: { xs: 'block', sm: 'none' }, fontSize: '0.9375rem', fontWeight: 400, color: w.sekunder }}>
