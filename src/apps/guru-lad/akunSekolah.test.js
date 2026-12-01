@@ -131,6 +131,18 @@ describe('Beranda: akun sekolah', () => {
     const b = beranda(SEKOLAH);
     assert.equal(cariNama(b.pohon, 'HapusKelasDialog').props.dariAbsenin, true);
   });
+
+  it('tanpa izin, kelas bersumber ABSENIN tetap diperingatkan saat dihapus; kelas lain tidak', () => {
+    siapkan({ boleh: true, kemampuan: ['sinkron'] }, { kueri: { ringkasanSemua: { data: { kelas: [] } } } });
+    const r = renderDangkal(m.beranda.default);
+    const pilih = (k) => {
+      cariNama(r.render(), 'KelasTable').props.onHapus(k);
+      return cariNama(r.render(), 'HapusKelasDialog').props;
+    };
+    assert.equal(pilih(kelas(1, { sumber: 'ABSENIN' })).dariAbsenin, true);
+    assert.equal(pilih(kelas(2, { sumber: 'LAD' })).dariAbsenin, false);
+    assert.equal(pilih(kelas(3)).dariAbsenin, false);
+  });
 });
 
 describe('Beranda: guru mandiri tidak berubah', () => {
@@ -388,6 +400,28 @@ describe('Halaman kelas', () => {
   it('kelas tanpa murid pada akun sekolah tidak membuka tab Murid untuk diisi', () => {
     assert.equal(halaman(MANDIRI).tab, 'siswa');
     assert.equal(halaman(SEKOLAH).tab, 'struktur');
+  });
+
+  it('keempat tab data menerima kelolaMurid menurut akun dan jenis kelas', () => {
+    const PANEL = {
+      ringkasan: 'RingkasanPanel', nilai: 'NilaiTpGrid', proyek: 'ProyekPanel', kehadiran: 'KehadiranPanel',
+    };
+    const propPanel = (tab, akses, kelasUbah = {}) => {
+      const data = {
+        kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', ...kelasUbah },
+        siswa: [], lm: [], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [], waktu_sekolah: null,
+      };
+      siapkan(akses, { params: { kelasId: '1' }, kueri: { masukan: { data } } });
+      globalThis.__uji.location = { state: { tab } };
+      return cariNama(renderDangkal(m.halamanKelas.default).render(), PANEL[tab]).props;
+    };
+    for (const tab of Object.keys(PANEL)) {
+      assert.equal(propPanel(tab, SEKOLAH).kelolaMurid, false, `${tab}: akun sekolah`);
+      assert.equal(propPanel(tab, LAMA, { kunci: { murid: true } }).kelolaMurid, false, `${tab}: kelas terkunci`);
+      assert.equal(propPanel(tab, MANDIRI).kelolaMurid, true, `${tab}: guru mandiri`);
+      // Kelas contoh sudah diberi keterangan hanya baca; teks akun sekolah tidak dipakai.
+      assert.equal(propPanel(tab, SEKOLAH, { jenis: 'KASUS' }).kelolaMurid, true, `${tab}: kelas contoh`);
+    }
   });
 
   it('sinkron dipanggil saat kelas akun sekolah dibuka; tidak untuk kelas contoh maupun guru mandiri', () => {
