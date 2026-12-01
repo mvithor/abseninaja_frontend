@@ -1,8 +1,9 @@
+import { memo } from 'react';
 import PropTypes from 'prop-types';
 import {
-  Alert, Box, Button, Stack, Typography,
+  Alert, Box, Stack, Typography,
 } from '@mui/material';
-import { BARIS_PER_TAHAP } from './kehadiranSambung';
+import DaftarBerhalaman from './DaftarBerhalaman';
 
 const Teks = ({ children }) => <Typography sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>{children}</Typography>;
 Teks.propTypes = { children: PropTypes.node.isRequired };
@@ -12,34 +13,21 @@ const Judul = ({ children }) => (
 );
 Judul.propTypes = { children: PropTypes.node.isRequired };
 
-/** Daftar baris dalam kotak bergulir yang dapat difokus, supaya terbaca juga dengan papan ketik. */
-const DaftarBaris = ({ label, baris }) => (
-  <Box component="ul" tabIndex={0} aria-label={label} sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 220, overflowY: 'auto' }}>
-    {baris.map((b) => (
-      <Typography component="li" key={b.kunci} sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>{b.teks}</Typography>
-    ))}
-  </Box>
-);
-DaftarBaris.propTypes = { label: PropTypes.string.isRequired, baris: PropTypes.array.isRequired };
-
-const gayaTombolBaris = { textTransform: 'none', minHeight: 40 };
-
 /**
- * Kehadiran pada layar persetujuan (28.5.1). `ringkas` hasil `ringkasKehadiran`; `batas`: banyak baris isian guru yang
- * sudah ditampilkan per kelompok; `onTampilkan(kelompok, banyak)` menambahnya. Tanpa hook.
+ * Kehadiran pada layar persetujuan (28.5.1). `ringkas` hasil `ringkasKehadiran`. Setiap daftar ditampilkan per halaman;
+ * di-memo supaya mencentang persetujuan tidak merendernya ulang.
  */
-export default function BagianKehadiran({ ringkas, batas, onTampilkan }) {
+function BagianKehadiran({ ringkas }) {
   const {
-    kosong, kelompok, tanggalDipulihkan, lain, ringkasAngka, tertahan,
+    kosong, kelompok, tanggalDipulihkan, lain, ringkasAngka, rekap, tertahan,
   } = ringkas;
   return (
     <Stack spacing={1.5}>
       {kosong && <Teks>Tidak ada perbedaan kehadiran.</Teks>}
       {ringkasAngka && <Teks>{ringkasAngka}</Teks>}
+      {rekap && <Teks>{rekap}</Teks>}
       {tertahan && <Alert severity="error">{tertahan}</Alert>}
       {kelompok.map((k) => {
-        const tampil = batas[k.kunci] ?? BARIS_PER_TAHAP;
-        const sisa = k.baris.length - tampil;
         const judul = `${k.judul} (${k.baris.length} isian)`;
         return (
           <Box key={k.kunci}>
@@ -47,18 +35,7 @@ export default function BagianKehadiran({ ringkas, batas, onTampilkan }) {
               <b>{`${judul}. `}</b>
               {k.keterangan}
             </Alert>
-            <DaftarBaris label={judul} baris={k.baris.slice(0, tampil)} />
-            {sisa > 0 && (
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mt: 0.5 }}>
-                <Teks>{`${tampil} dari ${k.baris.length} ditampilkan.`}</Teks>
-                <Button variant="outlined" onClick={() => onTampilkan(k.kunci, tampil + BARIS_PER_TAHAP)} sx={gayaTombolBaris}>
-                  {`Tampilkan ${Math.min(sisa, BARIS_PER_TAHAP)} berikutnya`}
-                </Button>
-                <Button onClick={() => onTampilkan(k.kunci, k.baris.length)} sx={gayaTombolBaris}>
-                  {`Tampilkan semua (${k.baris.length})`}
-                </Button>
-              </Stack>
-            )}
+            <DaftarBerhalaman label={judul} baris={k.baris} />
           </Box>
         );
       })}
@@ -66,14 +43,14 @@ export default function BagianKehadiran({ ringkas, batas, onTampilkan }) {
         <Box>
           <Judul>{`Tanggal pertemuan dipulihkan (${tanggalDipulihkan.length})`}</Judul>
           <Teks>Tanggal yang diubah di sini kembali mengikuti Abseninaja.</Teks>
-          <DaftarBaris label="Tanggal pertemuan yang dipulihkan" baris={tanggalDipulihkan} />
+          <DaftarBerhalaman label="Tanggal pertemuan yang dipulihkan" baris={tanggalDipulihkan} />
         </Box>
       )}
       {lain && (
         <Box>
           <Judul>Perubahan kehadiran lainnya</Judul>
           <Teks>{lain.ringkasan}</Teks>
-          {lain.baris.length > 0 && <DaftarBaris label="Rincian perubahan kehadiran lainnya" baris={lain.baris} />}
+          {lain.baris.length > 0 && <DaftarBerhalaman label="Rincian perubahan kehadiran lainnya" baris={lain.baris} />}
           {lain.terpotong && <Alert severity="info" sx={{ mt: 1 }}>{lain.terpotong}</Alert>}
         </Box>
       )}
@@ -81,8 +58,6 @@ export default function BagianKehadiran({ ringkas, batas, onTampilkan }) {
   );
 }
 
-BagianKehadiran.propTypes = {
-  ringkas: PropTypes.object.isRequired,
-  batas: PropTypes.object.isRequired,
-  onTampilkan: PropTypes.func.isRequired,
-};
+BagianKehadiran.propTypes = { ringkas: PropTypes.object.isRequired };
+
+export default memo(BagianKehadiran);

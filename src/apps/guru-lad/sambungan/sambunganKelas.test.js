@@ -9,6 +9,7 @@ before(async () => {
   m = await muatModulUji(
     {
       layar: 'src/apps/guru-lad/sambungan/SambunganKelas.jsx',
+      halaman: 'src/apps/guru-lad/sambungan/DaftarBerhalaman.jsx',
       dialog: 'src/apps/guru-lad/sambungan/DialogSambungan.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
     },
@@ -456,36 +457,43 @@ describe('Isi layar persetujuan', () => {
     },
   });
 
-  it('isian guru lebih dari satu tahap: persetujuan menunggu semuanya ditampilkan, per penanda', () => {
+  const PROPS = {
+    buka: true, kelas: KELAS, siswa: SISWA, memuat: false, galatBaca: null, setuju: true, proses: null, catatan: null,
+    onCentang: () => {}, onSetuju: () => {}, onTutup: () => {}, onBatalkan: () => {}, onCobaLagi: () => {}, onTutupCatatan: () => {},
+  };
+
+  it('banyak isian guru: persetujuan tidak menunggu halaman dibuka, kalimatnya menyebut jumlah yang diganti', () => {
+    const l = layar({ setuju: true, pratinjau: banyakIsian(30000) });
+    assert.equal(l.centang.disabled, false);
+    assert.equal(l.kirim.disabled, false);
+    assert.match(l.teks, /Isian guru menurut kelompok: Diganti nilai Abseninaja 30000\./);
+    assert.match(l.teks, /Diganti nilai Abseninaja \(30000 isian\)/);
+    assert.match(l.teks, /Baris 1 sampai 100 dari 30000 \(halaman 1 dari 300\)/);
+    assert.match(cariNama(l.pohon, 'FormControlLabel').props.label, /yang diganti: 30000, tidak dapat dikembalikan/);
+    assert.doesNotMatch(l.teks, /Tampilkan semua/);
+  });
+
+  it('centang dan proses kirim tidak merender ulang daftar: prop bagian perbedaan tidak berubah', () => {
     globalThis.__uji = { state: { user: {} } };
-    const props = {
-      buka: true, kelas: KELAS, siswa: SISWA, pratinjau: banyakIsian(230), memuat: false, galatBaca: null, setuju: true,
-      proses: null, catatan: null, onCentang: () => {}, onSetuju: () => {}, onTutup: () => {}, onBatalkan: () => {},
-      onCobaLagi: () => {}, onTutupCatatan: () => {},
-    };
-    const r = renderDangkal(m.dialog.default, props);
-    const baca = (ubah) => {
-      const pohon = r.render(ubah ? { ...props, ...ubah } : undefined);
-      return {
-        teks: semuaTeks(pohon),
-        isi: cariNama(pohon, 'BagianPerbedaan').props,
-        centang: cariNama(pohon, 'FormControlLabel').props.control.props,
-        kirim: cariSemua(pohon, (_e, n) => n === 'Button').find((b) => /Sambungkan kembali/.test(teksPohon(b))).props,
-      };
-    };
-    const awal = baca();
-    assert.match(awal.teks, /100 dari 230 ditampilkan/);
-    assert.match(awal.teks, /Tampilkan semua isian guru di atas sebelum menyetujui/);
-    assert.equal(awal.centang.disabled, true);
-    assert.equal(awal.centang.checked, false);
-    assert.equal(awal.kirim.disabled, true);
-    awal.isi.onTampilkan('ditimpa', 200);
-    assert.equal(baca().kirim.disabled, true);
-    baca().isi.onTampilkan('ditimpa', 230);
-    assert.equal(baca().centang.disabled, false);
-    assert.equal(baca().kirim.disabled, false);
-    const baru = { ...banyakIsian(230), penanda: 'k1:ffffffffffffffffffffffffffffffff' };
-    assert.equal(baca({ pratinjau: baru }).kirim.disabled, true);
+    const pratinjau = banyakIsian(230);
+    const r = renderDangkal(m.dialog.default, { ...PROPS, pratinjau, setuju: false });
+    const bagian = (ubah) => cariNama(r.render({ ...PROPS, pratinjau, ...ubah }), 'BagianPerbedaan');
+    const awal = bagian({ setuju: false });
+    assert.equal(awal.type.$$typeof, Symbol.for('react.memo'));
+    for (const ubah of [{ setuju: true }, { setuju: true, proses: { tunggu: null } }, { catatan: { severity: 'warning', teks: 'x' } }]) {
+      const kini = bagian({ onCentang: () => {}, onTutup: () => {}, ...ubah });
+      assert.deepEqual(Object.keys(kini.props), Object.keys(awal.props));
+      assert.ok(Object.keys(kini.props).every((k) => Object.is(kini.props[k], awal.props[k])), JSON.stringify(ubah));
+      assert.equal(kini.key, awal.key);
+    }
+  });
+
+  it('perbedaan dengan penanda baru memulai halaman dari awal', () => {
+    globalThis.__uji = { state: { user: {} } };
+    const r = renderDangkal(m.dialog.default, { ...PROPS, pratinjau: banyakIsian(230) });
+    const kunci = (pratinjau) => cariNama(r.render({ ...PROPS, pratinjau }), 'BagianPerbedaan').key;
+    const awal = kunci(banyakIsian(230));
+    assert.notEqual(kunci({ ...banyakIsian(230), penanda: 'k1:ffffffffffffffffffffffffffffffff' }), awal);
   });
 
   it('server tanpa rincian isian yang diganti: persetujuan ditahan', () => {
@@ -501,7 +509,73 @@ describe('Isi layar persetujuan', () => {
     if (Array.isArray(pohon)) return pohon.map(semuaTeks).join('');
     if (typeof pohon === 'string' || typeof pohon === 'number') return String(pohon);
     if (!pohon?.$$typeof) return '';
-    if (typeof pohon.type === 'function' && /^(Bagian|Daftar)/.test(pohon.type.name)) return semuaTeks(pohon.type(pohon.props));
+    const tipe = pohon.type?.type ?? pohon.type;
+    if (typeof tipe === 'function' && tipe.name === 'DaftarBerhalaman') return semuaTeks(renderDangkal(tipe, pohon.props).render());
+    if (typeof tipe === 'function' && /^(Bagian|Daftar)/.test(tipe.name)) return semuaTeks(tipe(pohon.props));
     return `${semuaTeks(pohon.props.label)}${semuaTeks(pohon.props.children)}`;
   }
+});
+
+describe('Daftar berhalaman', () => {
+  const baris = Array.from({ length: 30000 }, (_x, i) => ({ kunci: i, teks: `isian ${i + 1}` }));
+  const pasangDaftar = (isi = baris) => {
+    globalThis.__uji = { state: { user: {} } };
+    const r = renderDangkal(m.halaman.default, { label: 'Diganti (30000 isian)', baris: isi });
+    const pohon = () => r.render();
+    const tombol = (teks) => cariSemua(pohon(), (_e, n) => n === 'Button').find((b) => teksPohon(b) === teks)?.props;
+    return {
+      tombol,
+      baris: () => cariSemua(pohon(), (e) => e.type === 'li').map((e) => teksPohon(e)),
+      teks: () => cariSemua(pohon(), (_e, n) => n === 'Typography').map((e) => teksPohon(e)).join(' '),
+      isian: () => cariNama(pohon(), 'TextField').props,
+      kirim: () => cariSemua(pohon(), (e) => e.props?.component === 'form')[0].props.onSubmit({ preventDefault: () => {} }),
+      ganti: (lain) => r.render({ label: 'x', baris: lain }),
+    };
+  };
+
+  it('hanya satu halaman yang dipasang, dengan baris polos', () => {
+    const d = pasangDaftar();
+    assert.equal(d.baris().length, 100);
+    assert.deepEqual([d.baris()[0], d.baris().at(-1)], ['isian 1', 'isian 100']);
+    assert.equal(d.tombol('Pertama').disabled, true);
+    assert.equal(d.tombol('Sebelumnya').disabled, true);
+    assert.equal(d.tombol('Terakhir').disabled, false);
+  });
+
+  it('berikutnya, terakhir, sebelumnya, dan pertama', () => {
+    const d = pasangDaftar();
+    d.tombol('Berikutnya').onClick();
+    assert.equal(d.baris()[0], 'isian 101');
+    d.tombol('Terakhir').onClick();
+    assert.deepEqual([d.baris()[0], d.baris().at(-1)], ['isian 29901', 'isian 30000']);
+    assert.equal(d.tombol('Berikutnya').disabled, true);
+    d.tombol('Sebelumnya').onClick();
+    assert.match(d.teks(), /halaman 299 dari 300/);
+    d.tombol('Pertama').onClick();
+    assert.equal(d.baris()[0], 'isian 1');
+  });
+
+  it('lompat ke halaman mana pun; isian di luar rentang dijepit, isian kosong diabaikan', () => {
+    const d = pasangDaftar();
+    const ke = (nilai) => { d.isian().onChange({ target: { value: nilai } }); d.kirim(); };
+    ke('150');
+    assert.equal(d.baris()[0], 'isian 14901');
+    assert.equal(d.isian().value, '');
+    ke('');
+    assert.equal(d.baris()[0], 'isian 14901');
+    ke('999');
+    assert.match(d.teks(), /halaman 300 dari 300/);
+    ke('-4');
+    assert.match(d.teks(), /halaman 1 dari 300/);
+  });
+
+  it('daftar satu halaman tanpa tombol halaman; daftar yang menyusut dijepit', () => {
+    const kecil = pasangDaftar(baris.slice(0, 3));
+    assert.equal(kecil.baris().length, 3);
+    assert.equal(kecil.tombol('Berikutnya'), undefined);
+    const d = pasangDaftar();
+    d.tombol('Terakhir').onClick();
+    d.ganti(baris.slice(0, 150));
+    assert.equal(d.baris()[0], 'isian 101');
+  });
 });

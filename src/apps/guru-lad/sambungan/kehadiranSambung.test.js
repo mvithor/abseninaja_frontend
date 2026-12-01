@@ -2,7 +2,9 @@
 // kontrak (tiruan), jadi angka dan urutannya tidak diturunkan dari kode yang diuji.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BARIS_PER_TAHAP, adaYangBelumTampil, ringkasKehadiran } from './kehadiranSambung.js';
+import {
+  BARIS_PER_HALAMAN, labelPersetujuan, potongHalaman, ringkasKehadiran,
+} from './kehadiranSambung.js';
 
 export const CONTOH_KEHADIRAN = {
   diubah: 2,
@@ -85,14 +87,66 @@ test('isian guru tidak pernah dipotong', () => {
   });
   assert.equal(kelompok(r).ditimpa.baris.length, 1234);
   assert.equal(r.tertahan, null);
-  assert.equal(adaYangBelumTampil(r, {}), true);
-  assert.equal(adaYangBelumTampil(r, { ditimpa: 1233 }), true);
-  assert.equal(adaYangBelumTampil(r, { ditimpa: 1234 }), false);
 });
 
-test('daftar yang muat satu tahap tidak menahan persetujuan', () => {
-  assert.equal(BARIS_PER_TAHAP, 100);
-  assert.equal(adaYangBelumTampil(ringkasKehadiran(CONTOH_KEHADIRAN), {}), false);
+test('halaman: setiap baris terjangkau tepat sekali, dan nomor di luar rentang dijepit', () => {
+  assert.equal(BARIS_PER_HALAMAN, 100);
+  for (const total of [0, 1, 100, 101, 1234, 30000]) {
+    const { jumlahHalaman } = potongHalaman(total, 1);
+    let lanjut = 0;
+    for (let n = 1; n <= jumlahHalaman; n += 1) {
+      const h = potongHalaman(total, n);
+      assert.equal(h.awal, lanjut, `${total} halaman ${n}`);
+      assert.ok(h.akhir - h.awal <= 100);
+      lanjut = h.akhir;
+    }
+    assert.equal(lanjut, total);
+  }
+  assert.deepEqual(potongHalaman(230, 99), { nomor: 3, jumlahHalaman: 3, awal: 200, akhir: 230 });
+  assert.deepEqual(potongHalaman(230, 0), { nomor: 1, jumlahHalaman: 3, awal: 0, akhir: 100 });
+  assert.deepEqual(potongHalaman(230, 2.7), { nomor: 2, jumlahHalaman: 3, awal: 100, akhir: 200 });
+  assert.deepEqual(potongHalaman(230, Number.NaN), { nomor: 1, jumlahHalaman: 3, awal: 0, akhir: 100 });
+  assert.deepEqual(potongHalaman(0, 1), { nomor: 1, jumlahHalaman: 1, awal: 0, akhir: 0 });
+});
+
+test('jumlah per kelompok diringkas, dan kalimat persetujuan menyebut yang diganti', () => {
+  const r = ringkasKehadiran(CONTOH_KEHADIRAN);
+  assert.equal(
+    r.rekap,
+    'Isian guru menurut kelompok: Diganti nilai Abseninaja 1, Mulai mengikuti Abseninaja 1, Disimpan, dapat diganti kelak 1, Disimpan sebagai isian manual 1.',
+  );
+  assert.equal(
+    labelPersetujuan(r),
+    'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja. Isian kehadiran guru yang diganti: 1, tidak dapat '
+      + 'dikembalikan. Disimpan tetapi dapat diganti kelak tanpa persetujuan lagi: 1.',
+  );
+});
+
+test('tanpa penggantian kalimat persetujuan menyebut nol; isian yang belum dikenal ikut disebut', () => {
+  assert.equal(
+    labelPersetujuan(ringkasKehadiran({ diubah: 0, diisi: 3 })),
+    'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja. Isian kehadiran guru yang diganti: 0.',
+  );
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN,
+    jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditimpa: 0, disamakan: 0, dipertahankan: 0 },
+    isian_guru: [{ murid: 0, pertemuan: 1, jenis: 'jenis_baru', lad: 'H', absenin: 'S', alasan: null, dapat_diganti_kelak: false }],
+  });
+  assert.match(labelPersetujuan(r), /yang diganti: 0\. Isian lain yang perlakuannya belum dikenal aplikasi ini: 1\.$/);
+});
+
+test('persetujuan yang ditahan tidak menyebut angka dari daftar yang tidak lengkap', () => {
+  assert.equal(
+    labelPersetujuan(ringkasKehadiran({ diubah: 4, diisi: 12 })),
+    'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja.',
+  );
+});
+
+test('baris yang diganti kurang dari hitungannya menahan persetujuan walau jumlah barisnya cukup', () => {
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN, jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditimpa: 2, disamakan: 0, dipertahankan: 2 },
+  });
+  assert.match(r.tertahan, /tidak lengkap/);
 });
 
 test('tanggal yang dipulihkan ditampilkan semuanya', () => {

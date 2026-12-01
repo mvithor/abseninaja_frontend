@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { penandaSah, ringkasSambungan } from './sambungan';
-import { KALIMAT_KEPUTUSAN, adaYangBelumTampil } from './kehadiranSambung';
+import { KALIMAT_KEPUTUSAN, labelPersetujuan } from './kehadiranSambung';
 import BagianKehadiran from './BagianKehadiran';
 
 const TEKS_SUMBER_BERUBAH = 'Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang.';
@@ -36,8 +36,11 @@ Judul.propTypes = { children: PropTypes.node.isRequired };
 const Teks = ({ children }) => <Typography sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>{children}</Typography>;
 Teks.propTypes = { children: PropTypes.node.isRequired };
 
-/** Isi perbedaan. Ditulis sebagai teks, bukan tabel lebar, supaya terbaca di layar ponsel. */
-function BagianPerbedaan({ r, batas, onTampilkan }) {
+/**
+ * Isi perbedaan. Ditulis sebagai teks, bukan tabel lebar, supaya terbaca di layar ponsel. Hanya bergantung pada `r`, jadi
+ * di-memo: centang dan proses kirim tidak merendernya ulang.
+ */
+const BagianPerbedaan = memo(function BagianPerbedaan({ r }) {
   const { jumlah } = r.murid;
   return (
     <Stack spacing={2.5}>
@@ -72,7 +75,7 @@ function BagianPerbedaan({ r, batas, onTampilkan }) {
       </Box>
       <Box>
         <Judul>Kehadiran</Judul>
-        <BagianKehadiran ringkas={r.kehadiran} batas={batas} onTampilkan={onTampilkan} />
+        <BagianKehadiran ringkas={r.kehadiran} />
       </Box>
       <Box>
         <Judul>Yang tidak berubah</Judul>
@@ -84,10 +87,8 @@ function BagianPerbedaan({ r, batas, onTampilkan }) {
       </Alert>
     </Stack>
   );
-}
-BagianPerbedaan.propTypes = {
-  r: PropTypes.object.isRequired, batas: PropTypes.object.isRequired, onTampilkan: PropTypes.func.isRequired,
-};
+});
+BagianPerbedaan.propTypes = { r: PropTypes.object.isRequired };
 
 const teksTunggu = ({ alasan, detik }) => (alasan === 'sibuk'
   ? `Data kelas sedang diubah. Mengirim ulang persetujuan dalam ${detik} detik.`
@@ -105,15 +106,8 @@ export default function DialogSambungan({
     () => (pratinjau?.perbedaan ? ringkasSambungan(pratinjau.perbedaan, siswa) : null),
     [pratinjau, siswa],
   );
-  // Isian guru yang sudah ditampilkan, untuk perbedaan yang sedang tampil saja: penanda baru mulai dari awal.
-  const penanda = pratinjau?.penanda ?? null;
-  const [terlihat, setTerlihat] = useState({ penanda: null, batas: {} });
-  const batas = terlihat.penanda === penanda ? terlihat.batas : {};
-  const tampilkan = (kelompok, banyak) => setTerlihat({ penanda, batas: { ...batas, [kelompok]: banyak } });
-  const tertahan = Boolean(ringkas?.kehadiran.tertahan);
-  const belumSemua = Boolean(ringkas) && adaYangBelumTampil(ringkas.kehadiran, batas);
   const tanpaPenanda = penandaSah(pratinjau) === null;
-  const belumBolehSetuju = tertahan || belumSemua || tanpaPenanda;
+  const belumBolehSetuju = Boolean(ringkas?.kehadiran.tertahan) || tanpaPenanda;
   return (
     <Dialog
       open={buka}
@@ -143,11 +137,9 @@ export default function DialogSambungan({
           {belumBisa && (
             <Alert severity="info">Belum dapat disambung kembali: penugasan mengajar kelas ini belum kembali di Abseninaja.</Alert>
           )}
-          {tampil && <BagianPerbedaan r={ringkas} batas={batas} onTampilkan={tampilkan} />}
+          {/* Perbedaan dengan penanda lain memulai halaman daftarnya dari awal. */}
+          {tampil && <BagianPerbedaan key={pratinjau.penanda} r={ringkas} />}
           {tampil && tanpaPenanda && <Alert severity="error">{TANPA_PENANDA}</Alert>}
-          {tampil && belumSemua && !tertahan && (
-            <Alert severity="info">Tampilkan semua isian guru di atas sebelum menyetujui.</Alert>
-          )}
           {tampil && (
             <FormControlLabel
               sx={{ alignItems: 'flex-start', mx: 0 }}
@@ -159,7 +151,7 @@ export default function DialogSambungan({
                   sx={{ mt: -1, ml: -1 }}
                 />
               )}
-              label="Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja."
+              label={labelPersetujuan(ringkas.kehadiran)}
             />
           )}
           {proses?.tunggu && <Alert severity="info" role="status">{teksTunggu(proses.tunggu)}</Alert>}

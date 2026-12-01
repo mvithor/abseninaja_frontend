@@ -1,12 +1,13 @@
 // Rincian `perbedaan.kehadiran` dari GET sambungan (operasional.MD 28.5.1, backend 4fc4c9a): apa yang terjadi pada
 // setiap isian guru bila disetujui. Tanpa React supaya aturannya teruji dengan `node --test`.
 //
-// Aturan yang dijaga: tidak ada isian guru yang diganti atau hilang tanpa pernah tampil pada pratinjau yang disetujui.
-// `isian_guru` tidak pernah dipotong; layar boleh menampilkannya bertahap, tetapi persetujuan menunggu semuanya tampil.
+// Aturan yang dijaga: tidak ada isian guru yang diganti atau hilang tanpa ikut pada pratinjau yang disetujui.
+// `isian_guru` tidak pernah dipotong: jumlah per kelompok selalu tampil, setiap baris terjangkau lewat halaman, dan
+// kalimat persetujuan menyebut jumlah yang diganti. Guru tidak diwajibkan membuka semua halaman (28.5.1).
 
 import { tanggalPanjang } from '../kehadiran/kehadiran.js';
 
-export const BARIS_PER_TAHAP = 100;
+export const BARIS_PER_HALAMAN = 100;
 /** Batas `perubahan` (28.5.1). Hitungan `jumlah` tetap penuh. */
 const MAKS_PERUBAHAN = 200;
 
@@ -114,17 +115,28 @@ const JUMLAH_PERUBAHAN = [
 
 const TANPA_RINCIAN = 'Server belum mengirim rincian isian kehadiran yang akan diganti, jadi sambung kembali belum dapat disetujui di sini.';
 const TIDAK_LENGKAP = 'Daftar isian guru dari server tidak lengkap, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
+const PERSETUJUAN = 'Saya sudah membaca perbedaan di atas dan setuju kelas ini mengikuti Abseninaja.';
+
+/** Isi tiap indeks dihitung sekali: puluhan ribu baris merujuk murid dan pertemuan yang sama. */
+const sekaliPerIndeks = (daftar, bentuk) => {
+  const hasil = [];
+  return (i) => {
+    if (hasil[i] === undefined) hasil[i] = daftar[i] ? bentuk(daftar[i]) : null;
+    return hasil[i];
+  };
+};
 
 /**
  * `perbedaan.kehadiran` menjadi isi layar. `tertahan` berisi kalimat bila persetujuan tidak boleh ditawarkan karena
- * isian yang akan diganti tidak dapat ditampilkan seluruhnya. `ringkasAngka` hanya untuk server tanpa rincian.
+ * isian yang akan diganti tidak dapat ditampilkan seluruhnya. `ringkasAngka` hanya untuk server tanpa rincian; `rekap`
+ * jumlah isian guru per kelompok.
  */
 export function ringkasKehadiran(kehadiran) {
   const diisi = kehadiran?.diisi ?? 0;
   const diubah = kehadiran?.diubah ?? 0;
   const jumlah = kehadiran?.jumlah;
   const kosongan = {
-    kelompok: [], tanggalDipulihkan: [], lain: null, ringkasAngka: null, tertahan: null, kosong: false,
+    kelompok: [], tanggalDipulihkan: [], lain: null, ringkasAngka: null, rekap: null, tertahan: null, kosong: false,
   };
 
   if (!jumlah) {
@@ -138,10 +150,12 @@ export function ringkasKehadiran(kehadiran) {
 
   const murid = kehadiran.murid ?? [];
   const pertemuan = kehadiran.pertemuan ?? [];
+  const labelMurid = sekaliPerIndeks(murid, teksMurid);
+  const labelPertemuan = sekaliPerIndeks(pertemuan, teksPertemuan);
   const baris = (b, i, nasib) => {
-    const m = murid[b.murid];
-    const p = pertemuan[b.pertemuan];
-    return m && p ? { kunci: i, teks: `${teksMurid(m)} · ${teksPertemuan(p)}: ${nasib(b)}` } : null;
+    const m = labelMurid(b.murid);
+    const p = labelPertemuan(b.pertemuan);
+    return m && p ? { kunci: i, teks: `${m} · ${p}: ${nasib(b)}` } : null;
   };
 
   const perKelompok = new Map(KELOMPOK.map((k) => [k.kunci, []]));
@@ -153,7 +167,9 @@ export function ringkasKehadiran(kehadiran) {
     perKelompok.get(kelompokIsian(b)).push(hasil);
   });
   const harusnya = (jumlah.ditimpa ?? 0) + (jumlah.disamakan ?? 0) + (jumlah.dipertahankan ?? 0);
-  const lengkap = Array.isArray(kehadiran.isian_guru) && terbaca === kehadiran.isian_guru.length && terbaca >= harusnya;
+  // Baris yang diganti diperiksa sendiri: jumlahnya yang disebut pada kalimat persetujuan.
+  const lengkap = Array.isArray(kehadiran.isian_guru) && terbaca === kehadiran.isian_guru.length && terbaca >= harusnya
+    && perKelompok.get('ditimpa').length >= (jumlah.ditimpa ?? 0);
 
   const tanggalDipulihkan = pertemuan.filter((p) => p.tanggal_baru).map((p, i) => ({
     kunci: i,
@@ -176,12 +192,37 @@ export function ringkasKehadiran(kehadiran) {
     kelompok,
     tanggalDipulihkan,
     lain,
+    rekap: kelompok.length ? `Isian guru menurut kelompok: ${kelompok.map((k) => `${k.judul} ${k.baris.length}`).join(', ')}.` : null,
     tertahan: lengkap ? null : TIDAK_LENGKAP,
     kosong: lengkap && kelompok.length === 0 && !lain && tanggalDipulihkan.length === 0 && diisi === 0 && diubah === 0,
   };
 }
 
-/** Masih ada isian guru yang belum tampil? `batas`: banyak baris yang sudah ditampilkan per kelompok. */
-export const adaYangBelumTampil = (ringkas, batas) => ringkas.kelompok.some(
-  (k) => k.baris.length > (batas[k.kunci] ?? BARIS_PER_TAHAP),
-);
+/**
+ * Kalimat pada centang persetujuan: berapa isian guru yang diganti, dan yang nasibnya masih dapat berubah. Persetujuan
+ * yang ditahan tidak menyebut angka, karena daftarnya tidak dapat dipercaya.
+ */
+export function labelPersetujuan(ringkas) {
+  if (ringkas.tertahan) return PERSETUJUAN;
+  const banyak = (kunci) => ringkas.kelompok.find((k) => k.kunci === kunci)?.baris.length ?? 0;
+  const [diganti, tertunda, lainnya] = ['ditimpa', 'tertunda', 'lainnya'].map(banyak);
+  return [
+    PERSETUJUAN,
+    `Isian kehadiran guru yang diganti: ${diganti}${diganti > 0 ? ', tidak dapat dikembalikan' : ''}.`,
+    tertunda > 0 ? `Disimpan tetapi dapat diganti kelak tanpa persetujuan lagi: ${tertunda}.` : null,
+    lainnya > 0 ? `Isian lain yang perlakuannya belum dikenal aplikasi ini: ${lainnya}.` : null,
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * Potongan satu halaman dari `total` baris: `awal` sampai sebelum `akhir`. `nomor` di luar rentang atau bukan bilangan
+ * dijepit ke halaman yang ada.
+ */
+export function potongHalaman(total, nomor, per = BARIS_PER_HALAMAN) {
+  const jumlahHalaman = Math.max(1, Math.ceil(total / per));
+  const kini = Math.min(Math.max(Math.trunc(Number(nomor)) || 1, 1), jumlahHalaman);
+  const awal = (kini - 1) * per;
+  return {
+    nomor: kini, jumlahHalaman, awal, akhir: Math.min(awal + per, total),
+  };
+}
