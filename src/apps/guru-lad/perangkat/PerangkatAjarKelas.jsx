@@ -4,13 +4,17 @@ import { Box, Button } from '@mui/material';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { bacaPerangkatAjar } from '../api';
 import DialogPerangkat from './DialogPerangkat';
-import { perangkatTersedia } from './perangkat';
+import { pratinjauSah, perangkatTersedia, tafsirGalatBaca } from './perangkat';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
 
+/** Keadaan satu pembacaan pratinjau; diatur ulang setiap pratinjau diminta lagi. */
+const BACAAN = Object.freeze({ memuat: false, data: null, galatBaca: null });
 const AWAL = Object.freeze({
-  id: null, buka: false, memuat: false, data: null,
+  id: null, buka: false, versiDiminta: null, jeda: null, sembunyi: false, ...BACAAN,
 });
+
+const JAWABAN_TIDAK_TERBACA = Object.freeze({ severity: 'error', teks: 'Jawaban server tidak dapat dibaca.', ulang: 'sama' });
 
 /**
  * "Gunakan perangkat ajar" pada satu kelas dari Abseninaja (28.4). GET pratinjau mengurai berkas di server, jadi hanya
@@ -19,41 +23,94 @@ const AWAL = Object.freeze({
  * `tampil`: tombolnya ditampilkan (tab Struktur, atau kelas yang strukturnya masih kosong).
  */
 export default function PerangkatAjarKelas({
-  kelasId, kelas, kemampuan, tampil,
+  kelasId, kelas, kemampuan, tampil, onBerubah, onAksesBerubah, onIsiManual,
 }) {
   // Seluruh keadaan menempel pada kelas yang dibuka (`id`): kelas lain mulai dari awal.
   const [status, setStatus] = useState({ ...AWAL, id: kelasId });
   const s = status.id === kelasId ? status : { ...AWAL, id: kelasId };
   const ubah = (id, perubahan) => setStatus((lama) => (lama.id === id ? { ...lama, ...perubahan } : lama));
-  /** Permintaan GET yang jawabannya sedang ditunggu layar. */
+  /** GET yang masih berjalan; dibuka lagi selagi berjalan memakai yang sama (server memegang satu pekerjaan per guru). */
+  const berjalan = useRef(null);
+  /** GET yang jawabannya sedang ditunggu layar. */
   const diminta = useRef(null);
+  /** Jawaban sibuk berturut-turut, untuk jeda tanpa `Retry-After` (28.1). */
+  const sibukKe = useRef(0);
+  const nomorJeda = useRef(0);
 
   useEffect(() => {
+    diminta.current = null;
+    sibukKe.current = 0;
     setStatus((lama) => (lama.id === kelasId ? lama : { ...AWAL, id: kelasId }));
   }, [kelasId]);
 
-  if (!perangkatTersedia(kelas, kemampuan)) return null;
+  // Jeda `Retry-After`: sesudah lewat tombol coba lagi aktif. Tidak ada pengiriman ulang otomatis.
+  useEffect(() => {
+    if (!s.jeda) return undefined;
+    const timer = setTimeout(() => ubah(kelasId, { jeda: null }), s.jeda.detik * 1000);
+    return () => clearTimeout(timer);
+    // Sekali per jeda; `ubah` fungsi baru tiap render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.jeda?.nomor]);
+
+  const jedaBaru = (detik) => {
+    if (!detik) return null;
+    nomorJeda.current += 1;
+    return { nomor: nomorJeda.current, detik };
+  };
 
   const muat = (versiId) => {
     const id = kelasId;
-    const permintaan = { id, versiId, sesi: sesi() };
+    const awal = sesi();
+    const lama = berjalan.current;
+    const sama = lama && lama.id === id && lama.versiId === versiId && lama.sesi === awal;
+    if (sama && diminta.current === lama) return;
+    const permintaan = sama ? lama : { id, versiId, sesi: awal };
     diminta.current = permintaan;
-    ubah(id, { memuat: true, data: null });
-    bacaPerangkatAjar(id, versiId).then((data) => ubah(id, { memuat: false, data }), () => ubah(id, { memuat: false }));
+    ubah(id, { ...BACAAN, memuat: true, versiDiminta: versiId, jeda: null });
+    if (sama) return;
+    berjalan.current = permintaan;
+
+    // Jawaban untuk layar yang sudah ditutup, pilihan lain, kelas lain, atau sesi lain dibuang.
+    const sah = () => {
+      if (berjalan.current === permintaan) berjalan.current = null;
+      if (diminta.current !== permintaan || sesi() !== awal) return false;
+      diminta.current = null;
+      return true;
+    };
+    const gagal = (error) => {
+      const t = error ? tafsirGalatBaca(error, { versiId, ke: sibukKe.current + 1 }) : JAWABAN_TIDAK_TERBACA;
+      sibukKe.current = t.detik ? sibukKe.current + 1 : 0;
+      ubah(id, { memuat: false, galatBaca: t, jeda: jedaBaru(t.detik) });
+      if (t.muatKelas) onBerubah();
+      if (t.akses) onAksesBerubah();
+    };
+    bacaPerangkatAjar(id, versiId).then(
+      (data) => {
+        if (!sah()) return;
+        if (!pratinjauSah(data)) { gagal(null); return; }
+        sibukKe.current = 0;
+        ubah(id, { memuat: false, data });
+      },
+      (error) => { if (sah()) gagal(error); },
+    );
   };
 
+  if (!perangkatTersedia(kelas, kemampuan)) return null;
+
   const buka = () => {
-    // Ref, bukan state: dua ketukan sebelum render ulang tetap satu permintaan.
-    if (diminta.current?.id === kelasId) return;
+    if (s.buka) return;
     ubah(kelasId, { buka: true });
+    // Masih dalam jeda dari jawaban sibuk: tampilkan keterangannya, tanpa permintaan sebelum jedanya lewat.
+    if (s.jeda && s.galatBaca) return;
     muat(null);
   };
   const tutup = () => {
     diminta.current = null;
-    ubah(kelasId, { ...AWAL });
+    const sembunyi = s.sembunyi || s.data?.keadaan === 'tidak_berlaku';
+    ubah(kelasId, { ...AWAL, id: kelasId, sembunyi, ...(s.jeda ? { jeda: s.jeda, galatBaca: s.galatBaca, versiDiminta: s.versiDiminta } : {}) });
   };
 
-  if (!tampil && !s.buka) return null;
+  if ((!tampil && !s.buka) || (s.sembunyi && !s.buka)) return null;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -61,7 +118,15 @@ export default function PerangkatAjarKelas({
           Gunakan perangkat ajar
         </Button>
       </Box>
-      <DialogPerangkat buka={s.buka} kelas={kelas} keadaan={s} onTutup={tutup} />
+      <DialogPerangkat
+        buka={s.buka}
+        kelas={kelas}
+        keadaan={s}
+        onTutup={tutup}
+        onPilihBerkas={(versiId) => muat(versiId)}
+        onCobaLagi={() => { if (!s.jeda) muat(s.galatBaca?.ulang === 'bawaan' ? null : s.versiDiminta); }}
+        onIsiManual={() => { tutup(); onIsiManual(); }}
+      />
     </Box>
   );
 }
@@ -71,4 +136,7 @@ PerangkatAjarKelas.propTypes = {
   kelas: PropTypes.object.isRequired,
   kemampuan: PropTypes.arrayOf(PropTypes.string),
   tampil: PropTypes.bool.isRequired,
+  onBerubah: PropTypes.func.isRequired,
+  onAksesBerubah: PropTypes.func.isRequired,
+  onIsiManual: PropTypes.func.isRequired,
 };
