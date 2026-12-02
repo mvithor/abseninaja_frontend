@@ -12,6 +12,7 @@ import DaftarBerhalaman from './DaftarBerhalaman';
 
 const TEKS_SUMBER_BERUBAH = 'Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang.';
 
+const TANPA_RINCIAN = 'Server tidak mengirim rincian perbedaan, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
 const TANPA_PENANDA = 'Server tidak mengirim penanda perbedaan, jadi sambung kembali belum dapat disetujui di sini. Tutup layar ini lalu buka lagi.';
 
 /** `rinci`: server mengirim rincian kehadiran, jadi ada isian yang dapat dihapus saat disetujui (K3-2). */
@@ -98,13 +99,16 @@ export default function DialogSambungan({
   buka, kelas, siswa, pratinjau, memuat, galatBaca, setuju, proses, catatan,
   onCentang, onSetuju, onBatalkan, onTutup, onCobaLagi, onTutupCatatan, cobaDitunda = false,
 }) {
-  const tampil = !memuat && !galatBaca && pratinjau?.bisa_disambung;
+  const bisaDisambung = !memuat && !galatBaca && pratinjau?.bisa_disambung;
   const belumBisa = !memuat && !galatBaca && pratinjau && !pratinjau.bisa_disambung && !pratinjau.tersambung;
   const sibuk = Boolean(proses);
   const ringkas = useMemo(
     () => (pratinjau?.perbedaan ? ringkasSambungan(pratinjau.perbedaan, siswa) : null),
     [pratinjau, siswa],
   );
+  // Tanpa rincian perbedaan tidak ada yang dapat disetujui: layar menahan persetujuan, bukan runtuh.
+  const tanpaRincian = Boolean(bisaDisambung) && !ringkas;
+  const tampil = Boolean(bisaDisambung) && Boolean(ringkas);
   const tanpaPenanda = penandaSah(pratinjau) === null;
   const belumBolehSetuju = Boolean(ringkas?.kehadiran.tertahan) || tanpaPenanda;
   return (
@@ -140,6 +144,7 @@ export default function DialogSambungan({
             <Alert severity="info">Belum dapat disambung kembali: penugasan mengajar kelas ini belum kembali di Abseninaja.</Alert>
           )}
           {/* Perbedaan dengan penanda lain memulai halaman daftarnya dari awal. */}
+          {tanpaRincian && <Alert severity="error">{TANPA_RINCIAN}</Alert>}
           {tampil && <BagianPerbedaan key={pratinjau.penanda} r={ringkas} />}
           {tampil && tanpaPenanda && <Alert severity="error">{TANPA_PENANDA}</Alert>}
           {tampil && (

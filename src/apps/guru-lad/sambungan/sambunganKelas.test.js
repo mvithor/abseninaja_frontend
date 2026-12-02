@@ -717,6 +717,16 @@ describe('Isi layar persetujuan', () => {
     assert.match(l.teks, /Belum dapat disambung kembali/);
   });
 
+  it('bisa_disambung tanpa perbedaan: layar tidak runtuh, persetujuan ditahan dengan peringatan', () => {
+    for (const perbedaan of [null, undefined]) {
+      const l = layar({ setuju: true, pratinjau: { ...BISA, perbedaan } });
+      assert.equal(l.centang, undefined);
+      assert.equal(l.kirim, undefined);
+      assert.match(l.teks, /Server tidak mengirim rincian perbedaan, jadi sambung kembali belum dapat disetujui di sini/);
+      assert.ok(cariSemua(l.pohon, (_e, n) => n === 'Alert').some((a) => a.props.severity === 'error'));
+    }
+  });
+
   const banyakIsian = (n) => ({
     ...BISA,
     perbedaan: {
