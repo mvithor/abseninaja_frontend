@@ -123,6 +123,24 @@ export async function sinkronPaksa(alat) {
   return alat.qc.fetchQuery(opsiSinkron({ ...alat, paksa: true }));
 }
 
+/**
+ * Kelas yang sudah tersambung kembali keluar dari daftar `menunggu_konfirmasi` pada jawaban sinkron yang tersimpan, supaya
+ * keterangan "Menunggu persetujuan" tidak tampil berdampingan dengan hasil sambung kembali. Hanya menulis cache (tanpa
+ * permintaan, tanpa memicu sinkron lagi): kelas lain yang masih menunggu tetap tercatat. Jawaban yang belum ada atau tidak
+ * memuat daftar itu dibiarkan, dan `masihSah` false (sesi sudah berganti) berarti tidak menulis apa pun.
+ */
+export function keluarkanDariMenunggu({
+  qc, userId, kelasId, masihSah = () => true,
+}) {
+  if (!masihSah()) return;
+  qc.setQueryData(kunciSinkron(userId), (lama) => {
+    const daftar = lama?.menunggu_konfirmasi;
+    if (!Array.isArray(daftar)) return lama;
+    const sisa = daftar.filter((k) => Number(k?.kelas_mapel_id) !== Number(kelasId));
+    return sisa.length === daftar.length ? lama : { ...lama, menunggu_konfirmasi: sisa };
+  });
+}
+
 /** Isi jawaban yang perlu dibaca guru. */
 export function ringkasHasil(hasil) {
   return {

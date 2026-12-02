@@ -65,6 +65,9 @@ const galat = (status, kode, headers = {}) => Object.assign(new Error('x'), {
 function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}) {
   const catatan = {
     reset: [], hapus: [], berubah: 0, opsi: null, ulang: 0, akses: [], keDaftar: 0,
+    // Jawaban sinkron yang tersimpan untuk akun 7: dua kelas menunggu persetujuan (31 ini dan 32).
+    sinkron: { dilewati: false, menunggu_konfirmasi: [{ kelas_mapel_id: 31, nama_kelas: '7A' }, { kelas_mapel_id: 32, nama_kelas: '7B' }] },
+    tulisSinkron: 0,
   };
   globalThis.__kiriman = [];
   globalThis.__jawaban = [...jawaban];
@@ -76,6 +79,11 @@ function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}
       resetQueries: (f) => { catatan.reset.push(f.queryKey); },
       removeQueries: (f) => { catatan.hapus.push(f.queryKey); },
       invalidateQueries: (f) => { catatan.akses.push(f.queryKey); },
+      setQueryData: (kunci, ubah) => {
+        assert.deepEqual(kunci, ['lad', 'sinkron', 7]);
+        catatan.tulisSinkron += 1;
+        catatan.sinkron = ubah(catatan.sinkron);
+      },
     },
     useQuery: (opsi) => {
       catatan.opsi = opsi;
@@ -152,6 +160,95 @@ describe('Kelas terputus', () => {
     assert.equal(p.catatan.berubah, 1);
     assert.match(p.teks(), /info: Menurut server, kelas ini sudah tersambung/);
     assert.doesNotMatch(p.teks(), /success/);
+  });
+});
+
+describe('Daftar menunggu persetujuan pada jawaban sinkron', () => {
+  const menunggu = (p) => p.catatan.sinkron.menunggu_konfirmasi.map((k) => k.kelas_mapel_id);
+  const KELAS_HILANG = Object.assign(galat(404), { response: { status: 404, headers: {}, data: { msg: 'Kelas tidak ditemukan' } } });
+
+  it('kelas terputus yang belum disetujui tetap tercatat menunggu', () => {
+    const p = pasang();
+    p.pohon();
+    assert.deepEqual(menunggu(p), [31, 32]);
+    assert.equal(p.catatan.tulisSinkron, 0);
+  });
+
+  it('persetujuan berhasil: kelas ini keluar dari daftar menunggu, kelas lain tetap, tanpa permintaan tambahan', async () => {
+    const p = pasang({ jawaban: [{ tersambung: true }] });
+    p.buka();
+    await p.setujui();
+    p.pohon();
+    assert.deepEqual(menunggu(p), [32]);
+    assert.equal(p.catatan.tulisSinkron, 1);
+    assert.equal(globalThis.__kiriman.length, 1, 'hanya POST persetujuan');
+    assert.equal(p.catatan.akses.some((k) => k.includes('sinkron')), false, 'sinkron tidak dipicu ulang');
+    assert.deepEqual(p.catatan.reset, [], 'tanpa muat ulang pratinjau');
+  });
+
+  it('jawaban sinkron lain pada kelas yang sama tidak diubah dua kali', async () => {
+    const p = pasang({ jawaban: [{ tersambung: true }] });
+    p.buka();
+    await p.setujui();
+    p.pohon();
+    p.pohon();
+    assert.equal(p.catatan.tulisSinkron, 1);
+  });
+
+  it('server menyatakan sudah tersambung: kelas ini keluar dari daftar menunggu', () => {
+    const p = pasang({ pratinjau: { data: { bisa_disambung: false, tersambung: true, penanda: null, perbedaan: null } } });
+    p.pohon();
+    assert.deepEqual(menunggu(p), [32]);
+  });
+
+  it('hasil belum pasti yang ternyata tersambung: kelas ini keluar dari daftar menunggu', async () => {
+    const p = pasang({ jawaban: [galat(502)] });
+    p.buka();
+    await p.setujui();
+    p.pohon();
+    assert.deepEqual(menunggu(p), [31, 32], 'belum pasti: masih tercatat menunggu');
+    p.gantiKelas({ ...KELAS, sambungan: { lepas_pada: null } });
+    assert.deepEqual(menunggu(p), [32]);
+  });
+
+  for (const [nama, kasus] of [
+    ['kelas tidak ditemukan (POST 404)', { jawaban: [KELAS_HILANG] }],
+    ['kelas manual (POST 409 KELAS_MANUAL)', { jawaban: [galat(409, 'KELAS_MANUAL')] }],
+    ['kelas tidak ditemukan (GET 404)', { pratinjau: { error: KELAS_HILANG } }],
+    ['kelas manual (GET 409 KELAS_MANUAL)', { pratinjau: { error: galat(409, 'KELAS_MANUAL') } }],
+  ]) {
+    it(`${nama}: kelas ini keluar dari daftar menunggu karena tidak dapat disambung`, async () => {
+      const p = pasang(kasus);
+      if (kasus.jawaban) { p.buka(); await p.setujui(); }
+      p.pohon();
+      assert.deepEqual(menunggu(p), [32]);
+    });
+  }
+
+  for (const [nama, error] of [
+    ['SAMBUNGAN_BERUBAH', galat(409, 'SAMBUNGAN_BERUBAH')], ['KELAS_LEPAS', galat(409, 'KELAS_LEPAS')], ['422', galat(422, 'ISIAN_TIDAK_SAH')],
+    ['500', galat(500)],
+  ]) {
+    it(`${nama}: kelas belum tersambung, jadi tetap tercatat menunggu`, async () => {
+      const p = pasang({ jawaban: [error] });
+      p.buka();
+      await p.setujui();
+      p.pohon();
+      assert.deepEqual(menunggu(p), [31, 32]);
+      assert.equal(p.catatan.tulisSinkron, 0);
+    });
+  }
+
+  it('sesi berganti selagi persetujuan dikirim: cache sinkron tidak ditulis', async () => {
+    const p = pasang({ jawaban: [{ tersambung: true }] });
+    p.buka();
+    p.dialog().onCentang(true);
+    const jalan = p.dialog().onSetuju();
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    await jalan;
+    p.pohon();
+    assert.deepEqual(menunggu(p), [31, 32]);
+    assert.equal(p.catatan.tulisSinkron, 0);
   });
 });
 

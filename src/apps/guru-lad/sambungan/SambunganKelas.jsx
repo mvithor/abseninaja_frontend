@@ -7,6 +7,7 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { bacaSambungan, sambungKelas, kunciLad } from '../api';
 import { tanggalPanjang } from '../kehadiran/kehadiran';
+import { keluarkanDariMenunggu } from '../sinkron/sinkron';
 import DialogSambungan from './DialogSambungan';
 import {
   catatanSambung, detikUlang, kelasTerputus, kunciSambungan, opsiSambungan, penandaSah, persetujuanBertahan, prosesSambung,
@@ -40,6 +41,13 @@ export default function SambunganKelas({
   // Persetujuan yang hasilnya belum pasti: belum ada keterangan apakah server sudah menjalankannya.
   const [belumPasti, setBelumPasti] = useState(false);
   const berjalan = useRef(null);
+  // Sesi saat kelas ini dibuka: keterangan "menunggu persetujuan" milik akun yang lain tidak ditulis ulang.
+  const sesiBuka = useRef(sesi());
+  // Kelas yang tidak lagi menunggu persetujuan (tersambung, hilang, atau bukan kelas sambungan) keluar dari jawaban sinkron
+  // yang tersimpan, tanpa permintaan; tanpa ini keterangan "Menunggu persetujuan" tampil berdampingan dengan hasilnya.
+  const tidakMenunggu = (masihSah = () => sesi() === sesiBuka.current) => keluarkanDariMenunggu({
+    qc, userId, kelasId, masihSah,
+  });
   // Kiriman berturut-turut atas persetujuan yang sama, untuk jeda tanpa `Retry-After` (28.1).
   const percobaan = useRef(0);
   // Jawaban POST yang mengakhiri sambung kembali; jawaban GET dibaca dari kuerinya.
@@ -59,6 +67,7 @@ export default function SambunganKelas({
   const sudahTersambung = data?.tersambung === true;
 
   useEffect(() => {
+    if (tindakan === 'kelasHilang' || tindakan === 'bukanSambungan') tidakMenunggu();
     if (tindakan === 'kelasHilang') onKelasHilang();
     // Sekali per kelas yang hilang; `onKelasHilang` fungsi baru tiap render induk.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,6 +87,7 @@ export default function SambunganKelas({
     setCatatan(null);
     setBelumPasti(false);
     setHasil({ severity: 'info', teks: SUDAH_TERSAMBUNG });
+    tidakMenunggu();
   };
 
   useEffect(() => {
@@ -92,6 +102,8 @@ export default function SambunganKelas({
   // persetujuan hilang tanpa memberi tahu nasib persetujuan yang belum pasti.
   useEffect(() => {
     if (belumPasti && !terputus) nyatakanTersambung();
+    // Hanya saat salah satunya berubah; `nyatakanTersambung` fungsi baru tiap render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [belumPasti, terputus]);
 
   const kunci = () => ({ queryKey: kunciSambungan(userId, kelasId), exact: true });
@@ -130,6 +142,7 @@ export default function SambunganKelas({
       setSetujuUntuk(null);
       setDisambung(kelas.sambungan.lepas_pada);
       setHasil({ severity: 'success', teks: teksBerhasil(akhir.jawaban) });
+      tidakMenunggu(() => sesi() === awal);
       qc.removeQueries(kunci());
       onBerubah();
       return;

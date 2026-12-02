@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
-  kunciSinkron, opsiSinkron, perluMuatUlang, perluSinkron, pesanKosongKelas, ringkasHasil, detikTunggu, tampilkanSinkron,
+  keluarkanDariMenunggu, kunciSinkron, opsiSinkron, perluMuatUlang, perluSinkron, pesanKosongKelas, ringkasHasil, detikTunggu, tampilkanSinkron,
   PESAN_KOSONG_BAWAAN,
 } from './sinkron.js';
 
@@ -270,4 +270,48 @@ test('pesan daftar kosong menurut alasan, tanpa menawarkan tombol yang disembuny
 
 test('akun yang masih boleh membuat kelas tetap diberi tahu jalannya walau ada alasan sinkron', () => {
   assert.match(pesanKosongKelas({ bolehBuat: true, sinkron: true, alasan: 'TANPA_PENUGASAN_BERJADWAL' }), /jadwal mengajar.*Tambah Kelas/);
+});
+
+test('kelas yang sudah tersambung keluar dari daftar menunggu tanpa permintaan, kelas lain tetap menunggu', async () => {
+  const qc = new QueryClient();
+  let dikirim = 0;
+  const alat = {
+    qc, userId: 7, kirim: async () => { dikirim += 1; return { ...PENUH, menunggu_konfirmasi: [{ kelas_mapel_id: 31, nama_kelas: 'VII A' }, { kelas_mapel_id: 32, nama_kelas: 'VII B' }], peringatan: [{ pesan: 'x' }] }; },
+    sesi: () => 1,
+  };
+  await qc.fetchQuery(opsiSinkron(alat));
+  const awal = qc.getQueryData(kunciSinkron(7));
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: '31' });
+  const sesudah = qc.getQueryData(kunciSinkron(7));
+  assert.deepEqual(sesudah.menunggu_konfirmasi, [{ kelas_mapel_id: 32, nama_kelas: 'VII B' }]);
+  assert.deepEqual(ringkasHasil(sesudah).menunggu, [{ id: 32, nama: 'VII B' }]);
+  assert.deepEqual(sesudah.peringatan, awal.peringatan, 'bagian lain jawaban tidak berubah');
+  assert.equal(sesudah.dilewati, false);
+  assert.equal(dikirim, 1, 'tidak ada permintaan tambahan');
+  // Kelas yang tidak menunggu: objek yang sama, tanpa menyiarkan perubahan.
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 99 });
+  assert.equal(qc.getQueryData(kunciSinkron(7)), sesudah);
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 32 });
+  assert.deepEqual(ringkasHasil(qc.getQueryData(kunciSinkron(7))).menunggu, []);
+  assert.equal(dikirim, 1);
+});
+
+test('keluar dari daftar menunggu tidak membuat cache baru, tidak menyentuh akun lain, dan mengikuti sesi', async () => {
+  const qc = new QueryClient();
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  assert.equal(qc.getQueryData(kunciSinkron(7)), undefined, 'tanpa jawaban sinkron tidak ada yang dibuat');
+  const ada = { ...PENUH, menunggu_konfirmasi: [{ kelas_mapel_id: 31, nama_kelas: 'VII A' }] };
+  qc.setQueryData(kunciSinkron(7), ada);
+  qc.setQueryData(kunciSinkron(8), ada);
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31, masihSah: () => false });
+  assert.equal(qc.getQueryData(kunciSinkron(7)), ada, 'sesi sudah berganti: tidak menulis');
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  assert.deepEqual(qc.getQueryData(kunciSinkron(7)).menunggu_konfirmasi, []);
+  assert.equal(qc.getQueryData(kunciSinkron(8)), ada, 'akun lain tidak tersentuh');
+  // Jawaban tanpa daftar menunggu (dilewati, berjalan, null) dibiarkan.
+  [DILEWATI, { berjalan: true }, null].forEach((bentuk, i) => {
+    qc.setQueryData(kunciSinkron(20 + i), bentuk);
+    keluarkanDariMenunggu({ qc, userId: 20 + i, kelasId: 31 });
+    assert.equal(qc.getQueryData(kunciSinkron(20 + i)), bentuk);
+  });
 });
