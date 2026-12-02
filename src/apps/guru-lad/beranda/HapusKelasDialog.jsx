@@ -80,7 +80,7 @@ export default function HapusKelasDialog({
         if (t.jenis === 'tidak_ada') onTidakAda(kelas);
         else if (t.jenis === 'isian') ubah(kelasId, { isian: t.isian, kelasServer: t.kelas });
         else {
-          ubah(kelasId, { galatMuat: t.pesan });
+          ubah(kelasId, { galatMuat: t.tolak ? t.pesan : `Isi kelas belum bisa dihitung: ${t.pesan}` });
           // Terkunci: keadaan kelas di server tidak sama dengan daftar, dan mengulang tidak akan mengubah jawabannya.
           if (t.jenis === 'terkunci') { ubah(kelasId, { bisaUlang: false }); onMuatUlang?.(); }
         }
@@ -160,7 +160,7 @@ export default function HapusKelasDialog({
             severity="error"
             action={bisaUlang ? <Button color="inherit" size="small" onClick={() => setPercobaan((x) => x + 1)}>Coba lagi</Button> : undefined}
           >
-            {`Isi kelas belum bisa dihitung: ${galatMuat}`}
+            {galatMuat}
           </Alert>
         )}
 

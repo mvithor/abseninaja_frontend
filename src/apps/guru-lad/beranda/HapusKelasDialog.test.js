@@ -379,17 +379,19 @@ describe('Dialog hapus kelas: galat pada pratinjau', () => {
     await tunggu();
     assert.equal(d.catat.muatUlang, 1);
     assert.match(d.teks(), /Kelas ini tersambung ke Abseninaja/);
+    assert.doesNotMatch(d.teks(), /Isi kelas belum bisa dihitung/, 'penolakan punya pesan sendiri, bukan galat penghitungan');
     assert.doesNotMatch(d.teks(), /Coba lagi/);
     assert.equal(d.tombolHapus().disabled, true);
     assert.equal(permintaan.length, 1);
   });
 
-  it('409 kelas contoh: pesan server tanpa Coba lagi dan tanpa muat ulang daftar', async () => {
+  it('409 kelas contoh: pesan server sendiri (tanpa awalan galat hitung) dan tanpa muat ulang daftar', async () => {
     const d = pasang();
     permintaan[0].gagal(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' }));
     await tunggu();
     assert.equal(d.catat.muatUlang, 0);
     assert.match(d.teks(), /Kelas contoh tidak dapat dihapus/);
+    assert.doesNotMatch(d.teks(), /Isi kelas belum bisa dihitung/, 'penolakan punya pesan sendiri, bukan galat penghitungan');
     assert.equal(d.tombolHapus().disabled, true);
   });
 
@@ -405,7 +407,7 @@ describe('Dialog hapus kelas: galat pada pratinjau', () => {
     const d = pasang();
     permintaan[0].gagal(galatHttp(502, '<html>'));
     await tunggu();
-    assert.match(d.teks(), /Isi kelas belum bisa dihitung/);
+    assert.match(d.teks(), /Isi kelas belum bisa dihitung: Terjadi kesalahan/);
     const coba = cariSemua(d.pohon(), (el, n) => n === 'Button' && /Coba lagi/.test(teksPohon(el)))[0];
     coba.props.onClick();
     d.pohon();

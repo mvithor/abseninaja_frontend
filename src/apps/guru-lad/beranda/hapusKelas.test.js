@@ -24,7 +24,7 @@ test('kalimat peringatan kelas kosong sama dengan kalimat contoh kontrak kata pe
   assert.equal(kalimatPeringatan(KELAS, {}), KONTRAK_KOSONG);
 });
 
-test('barisIsian: semua sebutan tabel kontrak, hanya yang lebih dari 0, kunci tak dikenal diabaikan, kunci hilang dianggap 0', () => {
+test('barisIsian: sebutan mengikuti kalimat contoh kontrak 28.7.1 (mis. "bab", bukan "bab (lingkup materi)" pada tabel), hanya yang lebih dari 0, kunci tak dikenal diabaikan, kunci hilang dianggap 0', () => {
   const satu = (kunci, angka = 7) => barisIsian({ ...KOSONG, [kunci]: angka }).map((b) => b.teks);
   assert.deepEqual(satu('siswa'), ['7 murid']);
   assert.deepEqual(satu('lingkup_materi'), ['7 bab']);
@@ -152,7 +152,10 @@ test('tafsirPratinjau: terkunci, tidak ada, kelas contoh, dan galat lain dibedak
   assert.equal(terkunci.jenis, 'terkunci');
   assert.equal(terkunci.pesan, 'Kelas tersambung.');
   assert.equal(tafsirPratinjau(galatHttp(404, { msg: 'tidak ada' })).jenis, 'tidak_ada');
-  assert.deepEqual(tafsirPratinjau(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' })), { jenis: 'galat', pesan: 'Kelas contoh tidak dapat dihapus.' });
+  assert.deepEqual(tafsirPratinjau(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' })), { jenis: 'galat', pesan: 'Kelas contoh tidak dapat dihapus.', tolak: true });
+  assert.equal(terkunci.tolak, true);
+  assert.equal(tafsirPratinjau(galatHttp(500, {})).tolak, undefined);
+  assert.equal(tafsirPratinjau(new Error('Network Error')).tolak, undefined);
   assert.equal(tafsirPratinjau(galatHttp(500, {})).jenis, 'galat');
   assert.equal(tafsirPratinjau(new Error('Network Error')).pesan, 'Tidak dapat terhubung ke server.');
 });
@@ -165,6 +168,10 @@ test('tafsirHapus: 404, terkunci (muat ulang daftar), kelas contoh, belum pasti,
   assert.match(terkunci.pesan, /^Kelas ini tersambung ke Abseninaja\. Daftar kelas diperbarui\./);
   const contoh = tafsirHapus(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' }));
   assert.deepEqual(contoh, { jenis: 'galat', pesan: 'Kelas contoh tidak dapat dihapus.', muatUlang: false });
+  // msg server tanpa titik akhir (mis. msg kontrak 28.7) tidak boleh menempel pada kalimat berikutnya.
+  const tanpaTitik = tafsirHapus(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas ini tidak dapat diubah di sini' }));
+  assert.equal(tanpaTitik.pesan, 'Kelas ini tidak dapat diubah di sini. Daftar kelas diperbarui.');
+  assert.equal(tafsirHapus(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas terkunci!  ' })).pesan, 'Kelas terkunci! Daftar kelas diperbarui.');
   assert.equal(tafsirHapus(galatHttp(409, {})).pesan, 'Kelas contoh tidak dapat dihapus.');
   for (const e of [new Error('Network Error'), galatHttp(500, {}), galatHttp(502, '<html>'), { code: 'ECONNABORTED' }]) {
     const t = tafsirHapus(e);

@@ -128,6 +128,8 @@ export const pesanKelasTidakDitemukan = (k) => `Kelas ${k.nama_kelas} · ${k.map
 const pesanGalatHapus = (error) => (error?.response?.data
   ? pesanDariRespons(error.response.data)
   : (error?.message === 'Network Error' ? 'Tidak dapat terhubung ke server.' : 'Terjadi kesalahan. Coba lagi.'));
+// Pesan server (msg kontrak 28.7) boleh tanpa titik akhir; kalimat berikutnya tidak boleh menempel padanya.
+const akhiriKalimat = (teks) => { const t = String(teks).trim(); return /[.!?]$/.test(t) ? t : `${t}.`; };
 const PESAN_KELAS_CONTOH = 'Kelas contoh tidak dapat dihapus.';
 const terkunciAbsenin = (error) => error?.response?.status === 409 && error.response.data?.kode === 'TERKUNCI_ABSENIN';
 
@@ -141,8 +143,9 @@ export function tafsirPratinjau(error) {
   if (r?.status === 409 && r.data?.isian_terhapus && typeof r.data.isian_terhapus === 'object') {
     return { jenis: 'isian', isian: r.data.isian_terhapus, kelas: r.data.kelas ?? null };
   }
-  if (terkunciAbsenin(error)) return { jenis: 'terkunci', pesan: pesanGalatHapus(error) };
-  if (r?.status === 409) return { jenis: 'galat', pesan: r.data?.msg || PESAN_KELAS_CONTOH };
+  // `tolak`: penolakan dengan pesan sendiri, bukan galat saat menghitung isi kelas.
+  if (terkunciAbsenin(error)) return { jenis: 'terkunci', pesan: pesanGalatHapus(error), tolak: true };
+  if (r?.status === 409) return { jenis: 'galat', pesan: r.data?.msg || PESAN_KELAS_CONTOH, tolak: true };
   return { jenis: 'galat', pesan: pesanGalatHapus(error) };
 }
 
@@ -155,7 +158,7 @@ export function tafsirHapus(error) {
   const r = error?.response;
   if (r?.status === 404) return { jenis: 'tidak_ada', muatUlang: true };
   if (terkunciAbsenin(error)) {
-    return { jenis: 'terkunci', pesan: `${pesanGalatHapus(error)} Daftar kelas diperbarui.`, muatUlang: true };
+    return { jenis: 'terkunci', pesan: `${akhiriKalimat(pesanGalatHapus(error))} Daftar kelas diperbarui.`, muatUlang: true };
   }
   if (r?.status === 409) return { jenis: 'galat', pesan: r.data?.msg || PESAN_KELAS_CONTOH, muatUlang: false };
   if (!r || typeof r.status !== 'number' || r.status >= 500) {
