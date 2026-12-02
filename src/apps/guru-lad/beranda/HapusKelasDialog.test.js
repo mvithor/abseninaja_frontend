@@ -14,7 +14,7 @@ const KELAS = { id: 1, nama_kelas: '8A', mapel: 'Fikih' };
 const ISIAN = { siswa: 3, nilai_tp: 10 };
 
 const galatHttp = (status, data) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data } });
-const tunggu = () => new Promise((selesai) => { setImmediate(selesai); });
+const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 0); });
 
 before(async () => {
   globalThis.window = { location: { pathname: '/dashboard', href: '' } };
@@ -60,12 +60,18 @@ function pasang(ubah = {}) {
     onMuatUlang: () => { catat.muatUlang += 1; },
     ...ubah,
   };
-  const r = renderDangkal(m.dialog.default, props);
+  // Semua keluaran render dicatat, termasuk render sebelum efek pasif berjalan (yang tidak terlihat dari luar).
+  const semuaRender = [];
+  const r = renderDangkal((p) => {
+    const keluar = m.dialog.default(p);
+    semuaRender.push(keluar);
+    return keluar;
+  }, props);
   const pohon = () => r.render();
   const tombolHapus = () => cariSemua(pohon(), (el, n) => n === 'Button' && /^(Hapus kelas|Menghapus)$/.test(teksPohon(el)))[0].props;
   const kolom = () => cariNama(pohon(), 'KolomIsian')?.props;
   return {
-    r, props, catat, pohon, tombolHapus, kolom,
+    r, props, catat, pohon, tombolHapus, kolom, semuaRender,
     teks: () => teksPohon(pohon()),
     ketik: (nilai) => { kolom().onChange({ target: { value: nilai } }); },
     enter: (acara = {}) => { kolom().onKeyDown({ key: 'Enter', preventDefault() {}, ...acara }); },
@@ -170,5 +176,109 @@ describe('Dialog hapus kelas: pergantian kelas saat menghapus', () => {
     assert.equal(teksPohon(cariNama(d.pohon(), 'DialogActions')).includes('Menghapus'), true);
     d.ubahProps({ kelas: { id: 2, nama_kelas: '8B', mapel: 'Akidah' } });
     assert.doesNotMatch(teksPohon(cariNama(d.pohon(), 'DialogActions')), /Menghapus/);
+  });
+});
+
+const DELETE_KONFIRMASI = () => permintaan.filter((p) => p.params?.konfirmasi === 'hapus');
+const DELETE_PRATINJAU = () => permintaan.filter((p) => !p.params);
+
+describe('Dialog hapus kelas: satu DELETE konfirmasi (Temuan 2a)', () => {
+  it('Enter dua kali sebelum render ulang hanya mengirim satu DELETE konfirmasi', async () => {
+    const d = await siap();
+    const { onKeyDown } = d.kolom();
+    onKeyDown({ key: 'Enter', preventDefault() {} });
+    onKeyDown({ key: 'Enter', preventDefault() {} });
+    assert.equal(DELETE_KONFIRMASI().length, 1);
+  });
+
+  it('Enter lalu klik Hapus kelas sebelum render ulang hanya mengirim satu DELETE konfirmasi', async () => {
+    const d = await siap();
+    const { onKeyDown } = d.kolom();
+    const { onClick } = d.tombolHapus();
+    onKeyDown({ key: 'Enter', preventDefault() {} });
+    onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 1);
+  });
+
+  it('dua klik cepat hanya mengirim satu DELETE konfirmasi', async () => {
+    const d = await siap();
+    const { onClick } = d.tombolHapus();
+    onClick();
+    onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 1);
+  });
+
+  it('Enter yang ditahan (repeat) atau saat menyusun huruf (composing) tidak menghapus', async () => {
+    const d = await siap();
+    d.enter({ repeat: true });
+    d.enter({ nativeEvent: { isComposing: true } });
+    d.enter({ isComposing: true });
+    assert.equal(DELETE_KONFIRMASI().length, 0);
+    d.enter();
+    assert.equal(DELETE_KONFIRMASI().length, 1);
+  });
+
+  it('kunci dilepas setelah galat biasa, sehingga guru boleh mencoba lagi', async () => {
+    const d = await siap();
+    d.tombolHapus().onClick();
+    permintaan[1].gagal(galatHttp(502, '<html>'));
+    await tunggu();
+    d.pohon();
+    d.tombolHapus().onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 2);
+  });
+
+  it('tanpa pratinjau, atau nama belum cocok, tidak ada DELETE konfirmasi', async () => {
+    const d = pasang();
+    assert.equal(d.tombolHapus().disabled, true);
+    d.tombolHapus().onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 0);
+    await jawabPratinjau(0);
+    d.ketik('8');
+    d.enter();
+    d.tombolHapus().onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 0);
+    assert.equal(DELETE_PRATINJAU().length, 1);
+  });
+});
+
+describe('Dialog hapus kelas: pratinjau dan ketikan terikat pada kelasnya (Temuan 2b)', () => {
+  const SAMA_NAMA = { id: 2, nama_kelas: '8A', mapel: 'Akidah' };
+
+  it('kelas lain bernama sama tidak membawa pratinjau dan ketikan kelas sebelumnya, bahkan pada render pertamanya', async () => {
+    const d = await siap();
+    const sebelum = d.semuaRender.length;
+    d.ubahProps({ kelas: SAMA_NAMA });
+    const pertama = d.semuaRender[sebelum];
+    assert.doesNotMatch(teksPohon(pertama), /Isi kelas ini/);
+    const tombol = cariSemua(pertama, (el, n) => n === 'Button' && /^(Hapus kelas|Menghapus)$/.test(teksPohon(el)))[0];
+    assert.equal(tombol.props.disabled, true);
+    assert.equal(cariNama(pertama, 'KolomIsian'), null);
+    // Sesudah efek: pratinjau baru diminta untuk kelas 2, dan ketikan lama hilang.
+    assert.equal(DELETE_PRATINJAU().length, 2);
+    await jawabPratinjau(1, { siswa: 9 });
+    d.pohon();
+    assert.equal(d.kolom().value, '');
+    assert.equal(d.tombolHapus().disabled, true);
+  });
+
+  it('menutup lalu membuka kelas lain bernama sama: pratinjau dan ketikan sudah bersih, tombol tetap mati', async () => {
+    const d = await siap();
+    d.ubahProps({ kelas: null });
+    const sebelum = d.semuaRender.length;
+    d.ubahProps({ kelas: SAMA_NAMA });
+    assert.equal(cariNama(d.semuaRender[sebelum], 'KolomIsian'), null);
+    const tombol = cariSemua(d.semuaRender[sebelum], (el, n) => n === 'Button' && /^(Hapus kelas|Menghapus)$/.test(teksPohon(el)))[0];
+    assert.equal(tombol.props.disabled, true);
+    tombol.props.onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 0, 'tanpa pratinjau kelas ini tidak ada yang boleh dihapus');
+  });
+
+  it('hapus() dari penutup yang basi (kelas sudah berganti) tidak mengirim DELETE konfirmasi', async () => {
+    const d = await siap();
+    const lama = d.tombolHapus();
+    d.ubahProps({ kelas: SAMA_NAMA });
+    lama.onClick();
+    assert.equal(DELETE_KONFIRMASI().length, 0);
   });
 });

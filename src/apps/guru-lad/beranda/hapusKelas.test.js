@@ -182,6 +182,6 @@ test('jangan N+1: dialog hanya punya dua pemanggilan hapusKelas (pratinjau dan h
   const panggilan = sumber.match(/\bhapusKelas\(/g) ?? [];
   assert.equal(panggilan.length, 2);
   assert.match(sumber, /hapusKelas\(kelasId, false\)/);
-  assert.match(sumber, /hapusKelas\(kelas\.id, true\)/);
+  assert.match(sumber, /hapusKelas\(idAwal, true\)/);
   assert.doesNotMatch(sumber, /Promise\.all|axios|\bfetch\(/);
 });
