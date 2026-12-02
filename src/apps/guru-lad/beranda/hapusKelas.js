@@ -5,6 +5,7 @@
 // `isian_terhapus` (pratinjau tanpa menghapus). Berkas ini hanya menyusun kalimatnya.
 
 import { URUTAN_PRIORITAS, POLA_INFO } from '../evaluasi/penjelasan.js';
+import { pesanDariRespons } from '../galat.js';
 
 const n = (x) => Number(x) || 0;
 
@@ -119,6 +120,49 @@ export function pesanKelasDihapus(k, dihapus, pratinjau) {
 export const kelasTidakDitemukan = (error) => error?.response?.status === 404;
 
 export const pesanKelasTidakDitemukan = (k) => `Kelas ${k.nama_kelas} · ${k.mapel} tidak ditemukan di server. Daftar kelas sudah diperbarui.`;
+
+const pesanGalatHapus = (error) => (error?.response?.data
+  ? pesanDariRespons(error.response.data)
+  : (error?.message === 'Network Error' ? 'Tidak dapat terhubung ke server.' : 'Terjadi kesalahan. Coba lagi.'));
+const PESAN_KELAS_CONTOH = 'Kelas contoh tidak dapat dihapus.';
+const terkunciAbsenin = (error) => error?.response?.status === 409 && error.response.data?.kode === 'TERKUNCI_ABSENIN';
+
+/**
+ * Arti galat pada langkah PRATINJAU (DELETE tanpa konfirmasi). Pratinjau yang berhasil justru 409 beserta
+ * `isian_terhapus` (dan `kelas` pada backend baru); 409 tanpa itu adalah penolakan (kelas contoh, atau terkunci).
+ */
+export function tafsirPratinjau(error) {
+  const r = error?.response;
+  if (r?.status === 404) return { jenis: 'tidak_ada' };
+  if (r?.status === 409 && r.data?.isian_terhapus && typeof r.data.isian_terhapus === 'object') {
+    return { jenis: 'isian', isian: r.data.isian_terhapus, kelas: r.data.kelas ?? null };
+  }
+  if (terkunciAbsenin(error)) return { jenis: 'terkunci', pesan: pesanGalatHapus(error) };
+  if (r?.status === 409) return { jenis: 'galat', pesan: r.data?.msg || PESAN_KELAS_CONTOH };
+  return { jenis: 'galat', pesan: pesanGalatHapus(error) };
+}
+
+/**
+ * Arti galat pada langkah HAPUS (DELETE?konfirmasi=hapus). `muatUlang`: daftar kelas perlu dimuat ulang. 403
+ * `DIKELOLA_ABSENINAJA` tidak berlaku pada hapus kelas (28.7.1), jadi tidak dibedakan di sini.
+ * Tanpa jawaban atau 5xx berarti hasil belum pasti: permintaan bisa saja sudah sampai dan menghapus kelas.
+ */
+export function tafsirHapus(error) {
+  const r = error?.response;
+  if (r?.status === 404) return { jenis: 'tidak_ada', muatUlang: true };
+  if (terkunciAbsenin(error)) {
+    return { jenis: 'terkunci', pesan: `${pesanGalatHapus(error)} Daftar kelas diperbarui.`, muatUlang: true };
+  }
+  if (r?.status === 409) return { jenis: 'galat', pesan: r.data?.msg || PESAN_KELAS_CONTOH, muatUlang: false };
+  if (!r || typeof r.status !== 'number' || r.status >= 500) {
+    return {
+      jenis: 'belum_pasti',
+      pesan: 'Hasil penghapusan belum pasti: permintaan mungkin sudah sampai ke server. Daftar kelas dimuat ulang; bila kelas ini masih ada, Hapus kelas boleh dicoba lagi.',
+      muatUlang: true,
+    };
+  }
+  return { jenis: 'galat', pesan: pesanGalatHapus(error), muatUlang: false };
+}
 
 // Nama pola yang dipendekkan untuk kolom "Pola yang muncul" di Beranda. Tab Perlu Perhatian tetap memakai nama penuh
 // (POLA_INFO), karena di sana ada ruang dan pembaca memerlukan arti lengkapnya.

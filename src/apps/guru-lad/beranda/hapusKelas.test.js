@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   barisIsian, judulHapusKelas, kalimatLepas, kalimatMuridSekolah, kalimatPeringatan, kelasDialog, kelasTidakDitemukan, namaCocok,
-  pesanKelasDihapus, pesanKelasTidakDitemukan, polaMuncul,
+  pesanKelasDihapus, pesanKelasTidakDitemukan, polaMuncul, tafsirHapus, tafsirPratinjau,
 } from './hapusKelas.js';
 
 // Hitungan contoh pada kalimat kontrak 28.7.1 (operasional.MD, "Kalimat contoh"). `proyek` 0 karena contoh tidak menyebutnya.
@@ -136,4 +136,42 @@ test('polaMuncul: urutan prioritas, nama pendek di Beranda, pola 0 dan pengayaan
 test('polaMuncul: jumlah semua chip sama dengan angka perhatian kelas contoh di desain (8A: 2+2+3+2 = 9)', () => {
   const kartu = { perhatian: 9, perhatian_per_pola_utama: { P2: 2, P3: 2, P1: 3, P4: 2 } };
   assert.equal(polaMuncul(kartu).reduce((s, p) => s + p.jumlah, 0), kartu.perhatian);
+});
+
+const galatHttp = (status, data) => ({ response: { status, data } });
+
+test('tafsirPratinjau: 409 dengan isian_terhapus adalah pratinjau; kelas dari jawaban dibawa', () => {
+  const isian = { siswa: 2 };
+  const kelas = { id: 5, nama_kelas: 'VII Lepas', mapel: 'Fikih' };
+  assert.deepEqual(tafsirPratinjau(galatHttp(409, { msg: 'x', kelas, isian_terhapus: isian })), { jenis: 'isian', isian, kelas });
+  assert.deepEqual(tafsirPratinjau(galatHttp(409, { msg: 'x', isian_terhapus: isian })), { jenis: 'isian', isian, kelas: null });
+});
+
+test('tafsirPratinjau: terkunci, tidak ada, kelas contoh, dan galat lain dibedakan', () => {
+  const terkunci = tafsirPratinjau(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas tersambung.' }));
+  assert.equal(terkunci.jenis, 'terkunci');
+  assert.equal(terkunci.pesan, 'Kelas tersambung.');
+  assert.equal(tafsirPratinjau(galatHttp(404, { msg: 'tidak ada' })).jenis, 'tidak_ada');
+  assert.deepEqual(tafsirPratinjau(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' })), { jenis: 'galat', pesan: 'Kelas contoh tidak dapat dihapus.' });
+  assert.equal(tafsirPratinjau(galatHttp(500, {})).jenis, 'galat');
+  assert.equal(tafsirPratinjau(new Error('Network Error')).pesan, 'Tidak dapat terhubung ke server.');
+});
+
+test('tafsirHapus: 404, terkunci (muat ulang daftar), kelas contoh, belum pasti, dan galat biasa', () => {
+  assert.equal(tafsirHapus(galatHttp(404, {})).jenis, 'tidak_ada');
+  const terkunci = tafsirHapus(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas ini tersambung ke Abseninaja.' }));
+  assert.equal(terkunci.jenis, 'terkunci');
+  assert.equal(terkunci.muatUlang, true);
+  assert.match(terkunci.pesan, /^Kelas ini tersambung ke Abseninaja\. Daftar kelas diperbarui\./);
+  const contoh = tafsirHapus(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' }));
+  assert.deepEqual(contoh, { jenis: 'galat', pesan: 'Kelas contoh tidak dapat dihapus.', muatUlang: false });
+  assert.equal(tafsirHapus(galatHttp(409, {})).pesan, 'Kelas contoh tidak dapat dihapus.');
+  for (const e of [new Error('Network Error'), galatHttp(500, {}), galatHttp(502, '<html>'), { code: 'ECONNABORTED' }]) {
+    const t = tafsirHapus(e);
+    assert.equal(t.jenis, 'belum_pasti');
+    assert.equal(t.muatUlang, true);
+    assert.match(t.pesan, /belum pasti/);
+  }
+  const lain = tafsirHapus(galatHttp(403, { msg: 'Akses ditolak.' }));
+  assert.deepEqual(lain, { jenis: 'galat', pesan: 'Akses ditolak.', muatUlang: false });
 });

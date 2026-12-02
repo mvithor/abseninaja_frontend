@@ -123,11 +123,12 @@ export default function LadBeranda() {
     qc.removeQueries({ queryKey: ['lad', 'kelas', id] });
     qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
   };
-  const selesaiHapus = (k) => {
+  // `rincian`: angka `dihapus` dari jawaban 200 dan pratinjau yang dilihat guru; bila berbeda, pesan memuat angka dari 200.
+  const selesaiHapus = (k, rincian) => {
     setHapus(null);
     bersihkanCacheKelas(k.id);
     setInfoPeringatan('');
-    setInfo(pesanKelasDihapus(k));
+    setInfo(pesanKelasDihapus(k, rincian?.dihapus, rincian?.pratinjau));
   };
   // 404: server tidak menemukan kelas itu. Bukan "berhasil dihapus" (bisa juga server belum diperbarui), jadi
   // pesannya netral dan daftar dimuat ulang supaya yang tampil sesuai server.
@@ -247,10 +248,11 @@ export default function LadBeranda() {
 
       <HapusKelasDialog
         kelas={hapus}
-        dariAbsenin={akunSekolah(akses.izin) || hapus?.sumber === 'ABSENIN'}
+        akunSekolah={akunSekolah(akses.izin)}
         onTutup={() => setHapus(null)}
         onSelesai={selesaiHapus}
         onTidakAda={kelasTidakAda}
+        onMuatUlang={() => qc.invalidateQueries({ queryKey: kunciLad.daftarKelas })}
       />
 
       {(bolehBuat || dialogImpor) && (
