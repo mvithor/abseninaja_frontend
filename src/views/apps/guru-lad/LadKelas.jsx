@@ -32,6 +32,7 @@ import { bolehKelolaMuridKelas } from 'src/apps/guru-lad/izin';
 import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
 import SambunganKelas from 'src/apps/guru-lad/sambungan/SambunganKelas';
+import PerangkatAjarKelas from 'src/apps/guru-lad/perangkat/PerangkatAjarKelas';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -259,6 +260,18 @@ export default function LadKelas() {
             <Tab value="struktur" label={`Struktur (${lm.length})`} />
             <Tab value="siswa" label={`Murid (${siswa.length})`} />
           </Tabs>
+
+          {/* Satu pasangan per kelas: tombolnya di tab Struktur dan pada kelas kosong, pesan hasilnya bertahan antar tab. */}
+          <PerangkatAjarKelas
+            key={`perangkat-${kelasId}`}
+            kelasId={kelasId}
+            kelas={kelas}
+            kemampuan={akses.kemampuan}
+            tampil={tab === 'struktur' || lm.length === 0}
+            onBerubah={muatUlang}
+            onAksesBerubah={() => qc.invalidateQueries({ queryKey: kunciLad.akses })}
+            onIsiManual={() => pindah('struktur')}
+          />
 
           <Fragment key={`panel-${kelasId}`}>
             {tab === 'ringkasan' && (
