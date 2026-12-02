@@ -4,6 +4,7 @@
 
 import { teksServerAman } from '../../../utils/hasilTidakPasti.js';
 import { tanggalPanjang } from '../kehadiran/kehadiran.js';
+import { tampilAngka } from '../rentang.js';
 import { detikUlang } from '../sambungan/sambungan.js';
 
 /**
@@ -137,6 +138,101 @@ export function ringkasIsi(isi) {
   const lm = daftar(isi?.lingkup_materi);
   return `${lm.length} lingkup materi, ${lm.reduce((n, x) => n + daftar(x.tp).length, 0)} tujuan pembelajaran (TP).`;
 }
+
+// ---------------------------------------------------------------- sasaran dan persetujuan
+
+/** Batas `sasaran` pada terapkan (28.1), termasuk kelas pada jalur. */
+export const MAKS_SASARAN = 30;
+
+const ALASAN_SASARAN = {
+  KELAS_LEPAS: 'Tidak lagi tersambung ke Abseninaja',
+  MAPEL_TINGKAT_BEDA: 'Mata pelajaran, tingkat, atau tahun ajaran berbeda',
+  STRUKTUR_SUDAH_DINILAI: 'Sudah berisi nilai; sunting strukturnya secara manual',
+};
+const alasanSasaran = (kode) => ALASAN_SASARAN[kode] ?? 'Tidak dapat diterapkan pada kelas ini';
+
+const ambangTeks = (a) => {
+  const nilai = [a?.ambang_bagian, a?.kktp, a?.ambang_pengayaan];
+  return nilai.every((x) => x !== null && x !== undefined) ? nilai.map((x) => tampilAngka(Number(x))).join(' / ') : null;
+};
+
+const jalurnya = (x, kelasId) => Number(x.kelas_mapel_id) === Number(kelasId);
+
+/** Sasaran yang akan dikirim, urut seperti pratinjau: kelas pada jalur, lalu yang dicentang dan `boleh`. */
+export const sasaranTerpilih = (data, kelasId, pilih) => daftar(data?.sasaran)
+  .filter((x) => x.boleh === true && (jalurnya(x, kelasId) || pilih.includes(x.kelas_mapel_id)));
+
+export function ubahPilihan(data, kelasId, pilih, id, nyala) {
+  const tanpa = pilih.filter((x) => x !== id);
+  if (!nyala) return tanpa;
+  return sasaranTerpilih(data, kelasId, tanpa).length < MAKS_SASARAN ? [...tanpa, id] : pilih;
+}
+
+export function barisSasaran(data, kelasId, pilih) {
+  const penuh = sasaranTerpilih(data, kelasId, pilih).length >= MAKS_SASARAN;
+  return daftar(data?.sasaran).map((x) => {
+    const jalur = jalurnya(x, kelasId);
+    const boleh = x.boleh === true;
+    const dicentang = boleh && (jalur || pilih.includes(x.kelas_mapel_id));
+    const ambang = ambangTeks(x.ambang_sekarang);
+    return {
+      id: x.kelas_mapel_id,
+      nama: x.nama_kelas,
+      jalur,
+      dicentang,
+      nonaktif: !boleh || jalur || (!dicentang && penuh),
+      keterangan: [
+        jalur ? 'Kelas yang sedang dibuka, wajib ikut.' : null,
+        boleh ? null : `${alasanSasaran(x.alasan)}.`,
+        boleh && x.sudah_sama ? 'Sudah memakai versi ini; tidak akan diubah.' : null,
+        boleh && x.perlu_ganti ? 'Struktur atau batas nilai lama akan diganti, sesudah dikonfirmasi.' : null,
+        ambang ? `Batas nilai sekarang: ${ambang}.` : null,
+      ].filter(Boolean),
+    };
+  });
+}
+
+const terisi = (teks) => typeof teks === 'string' && teks !== '';
+
+/** Pratinjau yang keadaannya menawarkan terapkan. */
+export const tawarkanTerapkan = (data) => Boolean(data) && tampilanPratinjau(data).terapkan;
+
+/** Kalimat mengapa Terapkan belum boleh, atau `null`. Tidak ada penerapan sebagian dan tidak ada yang bawaan. */
+export function halanganTerapkan(data, kelasId, { pilih, diperiksa, revisi }) {
+  if (!tawarkanTerapkan(data)) return 'Pratinjau ini tidak dapat diterapkan.';
+  if (!data.isi || !terisi(data.sumber?.versi_id) || !terisi(data.sumber?.sha256)) {
+    return 'Isi perangkat ajar tidak lengkap, jadi tidak dapat diterapkan.';
+  }
+  if (adaPenghalang(data)) return 'Ada peringatan yang menghalangi penerapan. Perbaiki dokumen, atau isi struktur secara manual.';
+  const jalur = daftar(data.sasaran).find((x) => jalurnya(x, kelasId));
+  if (!jalur) return 'Kelas ini tidak ada pada daftar sasaran, jadi tidak dapat diterapkan.';
+  if (jalur.boleh !== true) return `Kelas ini tidak dapat diterapkan: ${alasanSasaran(jalur.alasan)}.`;
+  const terpilih = sasaranTerpilih(data, kelasId, pilih);
+  if (terpilih.length > MAKS_SASARAN) return `Paling banyak ${MAKS_SASARAN} kelas sekali terapkan.`;
+  if (!terpilih.every((x) => terisi(x.penanda_struktur))) return 'Data kelas sasaran tidak lengkap. Muat ulang pratinjau.';
+  if (perluRevisi(data) && !revisi) return 'Centang bahwa catatan revisi Waka sudah dibaca.';
+  if (!diperiksa) return 'Centang bahwa isi sudah diperiksa.';
+  return null;
+}
+
+/** Badan terapkan, tepat bidang kontrak. Isi struktur tidak pernah dikirim; server mengurai ulang berkasnya. */
+export const susunBadan = (data, kelasId, { pilih, diperiksa, revisi }, ganti) => ({
+  versi_id: data.sumber.versi_id,
+  sha256: data.sumber.sha256,
+  sasaran: sasaranTerpilih(data, kelasId, pilih).map((x) => ({ kelas_mapel_id: x.kelas_mapel_id, penanda_struktur: x.penanda_struktur })),
+  sudah_diperiksa: diperiksa === true,
+  ganti: ganti === true,
+  revisi_diketahui: perluRevisi(data) && revisi === true,
+});
+
+/** Isi kotak konfirmasi: kelas terpilih yang `perlu_ganti`, dengan ambang lama dan baru (`null`: tidak diubah). */
+export const daftarGanti = (data, terpilih) => terpilih.filter((x) => x.perlu_ganti === true).map((x) => ({
+  id: x.kelas_mapel_id,
+  nama: x.nama_kelas,
+  lama: ambangTeks(x.ambang_sekarang) ?? 'belum diketahui',
+  baru: ambangTeks(data.isi?.ambang),
+  struktur: x.punya_struktur === true,
+}));
 
 // ---------------------------------------------------------------- galat GET pratinjau
 

@@ -3,20 +3,28 @@ import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography,
 } from '@mui/material';
 import IsiPratinjau from './IsiPratinjau';
+import DaftarSasaran from './DaftarSasaran';
+import KonfirmasiGanti from './KonfirmasiGanti';
+import {
+  barisSasaran, daftarGanti, halanganTerapkan, perluRevisi, sasaranTerpilih, tawarkanTerapkan,
+} from './perangkat';
 
 const LABEL_ULANG = { sama: 'Coba lagi', bawaan: 'Muat ulang pratinjau' };
 
 /** Dialog pratinjau perangkat ajar satu kelas. Seluruh keadaannya milik pemanggil. */
 export default function DialogPerangkat({
-  buka, kelas, keadaan, onTutup, onPilihBerkas, onCobaLagi, onIsiManual,
+  buka, kelasId, kelas, keadaan, onTutup, onPilihBerkas, onCobaLagi, onIsiManual,
+  onCentangSasaran, onDiperiksa, onRevisi, onTerapkan, onSetujuGanti, onBatalGanti,
 }) {
   const {
-    memuat, data, galatBaca, jeda,
+    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, konfirmasi, sibuk,
   } = keadaan;
+  const tampilTerapkan = !memuat && tawarkanTerapkan(data);
+  const halangan = tampilTerapkan ? halanganTerapkan(data, kelasId, keadaan) : null;
   return (
     <Dialog
       open={buka}
-      onClose={onTutup}
+      onClose={sibuk ? undefined : onTutup}
       maxWidth="md"
       fullWidth
       aria-labelledby="judul-perangkat"
@@ -46,23 +54,56 @@ export default function DialogPerangkat({
             </Alert>
           )}
           {!memuat && data && (
-            <IsiPratinjau data={data} onPilihBerkas={onPilihBerkas} onIsiManual={onIsiManual} />
+            <IsiPratinjau data={data} nonaktif={sibuk} onPilihBerkas={onPilihBerkas} onIsiManual={onIsiManual} />
           )}
+          {tampilTerapkan && (
+            <DaftarSasaran
+              baris={barisSasaran(data, kelasId, pilih)}
+              diperiksa={diperiksa}
+              perluRevisi={perluRevisi(data)}
+              revisi={revisi}
+              nonaktif={sibuk}
+              onCentang={onCentangSasaran}
+              onDiperiksa={onDiperiksa}
+              onRevisi={onRevisi}
+            />
+          )}
+          {halangan && <Typography id="halangan-terapkan" sx={{ fontSize: 14 }}>{halangan}</Typography>}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: { xs: 2, sm: 3 } }}>
-        <Button onClick={onTutup}>Tutup</Button>
+        <Button onClick={onTutup} disabled={sibuk}>Tutup</Button>
+        {tampilTerapkan && (
+          <Button variant="contained" onClick={onTerapkan} disabled={sibuk || Boolean(halangan)} aria-describedby={halangan ? 'halangan-terapkan' : undefined}>
+            {sibuk ? 'Menerapkan' : 'Terapkan'}
+          </Button>
+        )}
       </DialogActions>
+      {tampilTerapkan && (
+        <KonfirmasiGanti
+          buka={konfirmasi}
+          daftar={daftarGanti(data, sasaranTerpilih(data, kelasId, pilih))}
+          onSetuju={onSetujuGanti}
+          onBatal={onBatalGanti}
+        />
+      )}
     </Dialog>
   );
 }
 
 DialogPerangkat.propTypes = {
   buka: PropTypes.bool.isRequired,
+  kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   kelas: PropTypes.object.isRequired,
   keadaan: PropTypes.object.isRequired,
   onTutup: PropTypes.func.isRequired,
   onPilihBerkas: PropTypes.func.isRequired,
   onCobaLagi: PropTypes.func.isRequired,
   onIsiManual: PropTypes.func.isRequired,
+  onCentangSasaran: PropTypes.func.isRequired,
+  onDiperiksa: PropTypes.func.isRequired,
+  onRevisi: PropTypes.func.isRequired,
+  onTerapkan: PropTypes.func.isRequired,
+  onSetujuGanti: PropTypes.func.isRequired,
+  onBatalGanti: PropTypes.func.isRequired,
 };

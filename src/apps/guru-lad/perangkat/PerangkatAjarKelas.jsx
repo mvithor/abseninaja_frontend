@@ -2,16 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button } from '@mui/material';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
-import { bacaPerangkatAjar } from '../api';
+import { bacaPerangkatAjar, terapkanPerangkatAjar } from '../api';
 import DialogPerangkat from './DialogPerangkat';
-import { pratinjauSah, perangkatTersedia, tafsirGalatBaca } from './perangkat';
+import {
+  daftarGanti, halanganTerapkan, pratinjauSah, perangkatTersedia, sasaranTerpilih, susunBadan, tafsirGalatBaca, ubahPilihan,
+} from './perangkat';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
 
-/** Keadaan satu pembacaan pratinjau; diatur ulang setiap pratinjau diminta lagi. */
-const BACAAN = Object.freeze({ memuat: false, data: null, galatBaca: null });
+/**
+ * Keadaan satu pembacaan pratinjau beserta pilihan guru atasnya; diatur ulang setiap pratinjau diminta lagi, sehingga
+ * centang tidak pernah terbawa ke versi, sidik, atau penanda lain.
+ */
+const BACAAN = Object.freeze({
+  memuat: false, data: null, galatBaca: null, pilih: Object.freeze([]), diperiksa: false, revisi: false, konfirmasi: false,
+});
 const AWAL = Object.freeze({
-  id: null, buka: false, versiDiminta: null, jeda: null, sembunyi: false, ...BACAAN,
+  id: null, buka: false, versiDiminta: null, jeda: null, sembunyi: false, sibuk: false, ...BACAAN,
 });
 
 const JAWABAN_TIDAK_TERBACA = Object.freeze({ severity: 'error', teks: 'Jawaban server tidak dapat dibaca.', ulang: 'sama' });
@@ -36,6 +43,8 @@ export default function PerangkatAjarKelas({
   /** Jawaban sibuk berturut-turut, untuk jeda tanpa `Retry-After` (28.1). */
   const sibukKe = useRef(0);
   const nomorJeda = useRef(0);
+  /** Kunci sinkron POST: klik atau Enter ganda terjadi sebelum React mengomit `sibuk`. Berisi id kelasnya. */
+  const mengirim = useRef(null);
 
   useEffect(() => {
     diminta.current = null;
@@ -104,10 +113,37 @@ export default function PerangkatAjarKelas({
     if (s.jeda && s.galatBaca) return;
     muat(null);
   };
+  const sedangKirim = () => mengirim.current === kelasId;
+
   const tutup = () => {
+    if (sedangKirim()) return;
     diminta.current = null;
     const sembunyi = s.sembunyi || s.data?.keadaan === 'tidak_berlaku';
     ubah(kelasId, { ...AWAL, id: kelasId, sembunyi, ...(s.jeda ? { jeda: s.jeda, galatBaca: s.galatBaca, versiDiminta: s.versiDiminta } : {}) });
+  };
+
+  const pilihanGuru = (perubahan) => { if (!sedangKirim()) ubah(kelasId, perubahan); };
+
+  const kirim = async (ganti) => {
+    if (sedangKirim() || halanganTerapkan(s.data, kelasId, s)) return;
+    const id = kelasId;
+    const badan = susunBadan(s.data, id, s, ganti);
+    mengirim.current = id;
+    ubah(id, { sibuk: true, konfirmasi: false });
+    try {
+      await terapkanPerangkatAjar(id, badan);
+    } finally {
+      mengirim.current = null;
+    }
+    ubah(id, { ...AWAL, id });
+    onBerubah();
+  };
+
+  const terapkan = () => {
+    if (sedangKirim() || halanganTerapkan(s.data, kelasId, s)) return;
+    // Ada kelas yang strukturnya akan diganti: minta persetujuan dulu; baru sesudahnya `ganti: true`.
+    if (daftarGanti(s.data, sasaranTerpilih(s.data, kelasId, s.pilih)).length) ubah(kelasId, { konfirmasi: true });
+    else kirim(false);
   };
 
   if ((!tampil && !s.buka) || (s.sembunyi && !s.buka)) return null;
@@ -120,12 +156,19 @@ export default function PerangkatAjarKelas({
       </Box>
       <DialogPerangkat
         buka={s.buka}
+        kelasId={kelasId}
         kelas={kelas}
         keadaan={s}
         onTutup={tutup}
         onPilihBerkas={(versiId) => muat(versiId)}
         onCobaLagi={() => { if (!s.jeda) muat(s.galatBaca?.ulang === 'bawaan' ? null : s.versiDiminta); }}
-        onIsiManual={() => { tutup(); onIsiManual(); }}
+        onIsiManual={() => { if (!sedangKirim()) { tutup(); onIsiManual(); } }}
+        onCentangSasaran={(sasaranId, nyala) => pilihanGuru({ pilih: ubahPilihan(s.data, kelasId, s.pilih, sasaranId, nyala) })}
+        onDiperiksa={(diperiksa) => pilihanGuru({ diperiksa })}
+        onRevisi={(revisi) => pilihanGuru({ revisi })}
+        onTerapkan={terapkan}
+        onSetujuGanti={() => { if (s.konfirmasi) kirim(true); }}
+        onBatalGanti={() => ubah(kelasId, { konfirmasi: false })}
       />
     </Box>
   );

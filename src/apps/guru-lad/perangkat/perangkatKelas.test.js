@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
-import { CONTOH_KEADAAN, CONTOH_SIAP } from './contohKontrak.js';
+import {
+  CONTOH_BADAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP,
+} from './contohKontrak.js';
 import {
   TIRUAN, galat, luaskan, semuaTeks, tombolBernama, tunggu,
 } from './ujiPerangkat.js';
@@ -18,6 +20,7 @@ before(async () => {
     {
       layar: 'src/apps/guru-lad/perangkat/PerangkatAjarKelas.jsx',
       dialog: 'src/apps/guru-lad/perangkat/DialogPerangkat.jsx',
+      ganti: 'src/apps/guru-lad/perangkat/KonfirmasiGanti.jsx',
       penyimpan: 'src/utils/hasilTidakPasti.js',
     },
     { tiruan: TIRUAN },
@@ -55,6 +58,10 @@ function pasang(ubah = {}) {
     keadaan: () => cariNama(pohon(), 'DialogPerangkat').props.keadaan,
     // Layar dialog seperti yang dilihat guru, dengan komponen lokalnya diperluas.
     layar: () => luaskan(renderDangkal(m.dialog.default, cariNama(pohon(), 'DialogPerangkat').props).render()),
+    centang: (label) => cariSemua(luaskan(renderDangkal(m.dialog.default, cariNama(pohon(), 'DialogPerangkat').props).render()), (el, n) => n === 'FormControlLabel' && semuaTeks(el).includes(label))[0]?.props.control.props,
+    konfirmasi: () => luaskan(renderDangkal(m.ganti.default, cariNama(renderDangkal(m.dialog.default, cariNama(pohon(), 'DialogPerangkat').props).render(), 'KonfirmasiGanti').props).render()),
+    periksa: () => { cariNama(pohon(), 'DialogPerangkat').props.onDiperiksa(true); },
+    kiriman: () => permintaan.filter((x) => x.cara === 'post'),
     buka: () => tombol('Gunakan perangkat ajar').onClick(),
     ubahProps: (baru) => r.render({ ...props, ...baru }),
   };
@@ -293,5 +300,141 @@ describe('Butir 4: isi pratinjau', () => {
     assert.match(semuaTeks(layar), /Rumusan 30\.30 selesai/);
     assert.equal(cariSemua(layar, (el) => el.props?.component === 'details').length, 30);
     assert.ok(cariSemua(layar, (el) => el.props?.['aria-label'] === 'Lingkup materi dan tujuan pembelajaran' && el.props.tabIndex === 0).length === 1);
+  });
+});
+
+const PERIKSA = 'sudah diperiksa';
+const sasaran = (id, ubah = {}) => ({
+  kelas_mapel_id: id, nama_kelas: `K${id}`, penanda_struktur: `s1:${id.toString(16)}`, ambang_sekarang: { ambang_bagian: 41, kktp: 66, ambang_pengayaan: 86 },
+  punya_struktur: false, punya_nilai: false, sudah_sama: false, perlu_ganti: false, boleh: true, alasan: null, ...ubah,
+});
+const BANYAK = { ...CONTOH_SIAP, sasaran: Array.from({ length: 30 }, (_x, i) => sasaran(31 + i)) };
+const PERLU_GANTI = { ...CONTOH_SIAP, sasaran: [sasaran(31), sasaran(32, { perlu_ganti: true, punya_struktur: true, ambang_sekarang: { ambang_bagian: 41, kktp: 70, ambang_pengayaan: 90 } })] };
+const terapkan = (p) => tombolBernama(p.layar(), 'Terapkan');
+
+describe('Butir 5: sasaran, persetujuan, dan konfirmasi di layar', () => {
+  it('tanpa centang bawaan; Terapkan mati dan tidak mengirim apa pun sebelum isi dinyatakan diperiksa', async () => {
+    const p = await terbuka();
+    assert.equal(p.centang(PERIKSA).checked, false);
+    assert.equal(terapkan(p).disabled, true);
+    p.dialog().onTerapkan();
+    p.dialog().onSetujuGanti();
+    assert.equal(p.kiriman().length, 0);
+    p.centang(PERIKSA).onChange({ target: { checked: true } });
+    assert.equal(terapkan(p).disabled, false);
+  });
+
+  it('kelas jalur wajib ikut; yang tidak boleh tidak dapat dicentang dan alasannya tampil', async () => {
+    const p = await terbuka();
+    assert.deepEqual([p.centang('VII A').checked, p.centang('VII A').disabled], [true, true]);
+    assert.deepEqual([p.centang('VII B').checked, p.centang('VII B').disabled], [false, true]);
+    assert.match(semuaTeks(p.layar()), /Sudah berisi nilai/);
+  });
+
+  it('perlu_revisi: butuh centang revisi tersendiri yang tidak pernah bawaan', async () => {
+    const p = await terbuka(CONTOH_KEADAAN.usang);
+    p.periksa();
+    assert.equal(p.centang('revisi Waka').checked, false);
+    assert.equal(terapkan(p).disabled, true);
+    p.centang('revisi Waka').onChange({ target: { checked: true } });
+    assert.equal(terapkan(p).disabled, false);
+  });
+
+  it('peringatan menghalangi mematikan Terapkan', async () => {
+    const p = await terbuka({ ...CONTOH_SIAP, peringatan: [{ kode: 'TEKS_TERLALU_PANJANG', tingkat: 'menghalangi', pesan: 'Teks terlalu panjang' }] });
+    p.periksa();
+    p.dialog().onTerapkan();
+    assert.equal(terapkan(p).disabled, true);
+    assert.equal(p.kiriman().length, 0);
+  });
+
+  it('perlu_ganti: Terapkan membuka konfirmasi berisi ambang lama dan baru; batal berarti tidak ada permintaan', async () => {
+    const p = await terbuka(PERLU_GANTI);
+    p.dialog().onCentangSasaran(32, true);
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.kiriman().length, 0);
+    assert.equal(p.keadaan().konfirmasi, true);
+    const teks = semuaTeks(p.konfirmasi());
+    assert.match(teks, /K32/);
+    assert.match(teks, /41 \/ 70 \/ 90/);
+    assert.match(teks, /41 \/ 66 \/ 86/);
+    assert.match(teks, /Lingkup materi dan TP lama diganti/);
+    tombolBernama(p.konfirmasi(), 'Batal').onClick();
+    assert.equal(p.keadaan().konfirmasi, false);
+    assert.equal(p.kiriman().length, 0);
+    assert.equal(permintaan.length, 1);
+    assert.equal(p.keadaan().diperiksa, true, 'pilihan tidak berubah');
+  });
+
+  it('perlu_ganti disetujui: satu POST dengan ganti true', async () => {
+    const p = await terbuka(PERLU_GANTI);
+    p.dialog().onCentangSasaran(32, true);
+    p.periksa();
+    terapkan(p).onClick();
+    const setuju = tombolBernama(p.konfirmasi(), 'Ganti dan terapkan');
+    setuju.onClick();
+    setuju.onClick();
+    assert.equal(p.kiriman().length, 1);
+    assert.equal(p.kiriman()[0].badan.ganti, true);
+    assert.deepEqual(p.kiriman()[0].badan.sasaran.map((x) => x.kelas_mapel_id), [31, 32]);
+  });
+
+  it('kelas perlu_ganti yang tidak dipilih tidak memunculkan konfirmasi', async () => {
+    const p = await terbuka(PERLU_GANTI);
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.kiriman().length, 1);
+    assert.equal(p.kiriman()[0].badan.ganti, false);
+  });
+
+  it('memilih berkas lain mengosongkan semua centang', async () => {
+    const p = await terbuka({ ...PERLU_GANTI, pilihan: CONTOH_KEADAAN.perlu_memilih.pilihan });
+    p.dialog().onCentangSasaran(32, true);
+    p.periksa();
+    p.dialog().onPilihBerkas('c8e4d3b2-4444-4a77-8b88-000000000004');
+    permintaan[1].ok(PERLU_GANTI);
+    await tunggu();
+    assert.deepEqual([p.keadaan().pilih, p.keadaan().diperiksa, p.keadaan().revisi], [[], false, false]);
+  });
+});
+
+describe('Butir 6: satu POST untuk semua sasaran', () => {
+  it('badan sama persis dengan contoh kontrak', async () => {
+    const p = await terbuka();
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.kiriman()[0].url, '/api/v1/lad/kelas/31/perangkat-ajar/terapkan');
+    assert.deepEqual(p.kiriman()[0].badan, CONTOH_BADAN);
+  });
+
+  it('30 sasaran: 1 GET, 1 POST, 1 muat ulang; klik ganda tidak menambah', async () => {
+    const p = await terbuka(BANYAK);
+    for (const x of BANYAK.sasaran) p.dialog().onCentangSasaran(x.kelas_mapel_id, true);
+    p.periksa();
+    const { onClick } = terapkan(p);
+    onClick();
+    onClick();
+    p.dialog().onTerapkan();
+    assert.equal(permintaan.length, 2);
+    assert.equal(p.kiriman()[0].badan.sasaran.length, 30);
+    p.kiriman()[0].ok({ msg: 'Struktur diterapkan', hasil: BANYAK.sasaran.map((x) => ({ kelas_mapel_id: x.kelas_mapel_id, hasil: 'diterapkan', lingkup_materi: 1, tp: 1, pertemuan_ditautkan: 0, pertemuan_dilepas: 0 })) });
+    await tunggu();
+    p.pohon();
+    assert.equal(permintaan.length, 2, 'tanpa permintaan per kelas');
+    assert.equal(p.catat.berubah, 1);
+  });
+
+  it('selagi mengirim: dialog tidak dapat ditutup dan pilihan tidak dapat diubah', async () => {
+    const p = await terbuka(BANYAK);
+    p.periksa();
+    terapkan(p).onClick();
+    p.dialog().onTutup();
+    assert.equal(p.dialog().buka, true);
+    p.dialog().onCentangSasaran(32, true);
+    assert.deepEqual(p.keadaan().pilih, []);
+    assert.equal(p.centang('K32').disabled, true);
+    assert.equal(tombolBernama(p.layar(), 'Menerapkan').disabled, true);
+    assert.equal(tombolBernama(p.layar(), 'Tutup').disabled, true);
   });
 });

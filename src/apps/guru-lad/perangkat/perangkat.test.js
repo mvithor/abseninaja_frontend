@@ -3,8 +3,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adaPenghalang, labelValidasi, perluRevisi, daftarPeringatan, tampilanPratinjau, tafsirGalatBaca,
+  barisSasaran, daftarGanti, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan,
 } from './perangkat.js';
-import { CONTOH_KEADAAN, CONTOH_SIAP } from './contohKontrak.js';
+import { CONTOH_BADAN, CONTOH_KEADAAN, CONTOH_SIAP } from './contohKontrak.js';
 
 const galat = (status, kode, headers = {}, lain = {}) => Object.assign(new Error('x'), {
   response: { status, headers, data: { msg: 'pesan server', ...(kode ? { kode } : {}), ...lain } },
@@ -157,5 +158,84 @@ describe('Butir 4: label validasi dan peringatan', () => {
     );
     assert.equal(adaPenghalang(CONTOH_SIAP), false);
     assert.equal(adaPenghalang({ peringatan: [{ kode: 'TEKS_TERLALU_PANJANG', tingkat: 'menghalangi' }] }), true);
+  });
+});
+
+const sasaran = (id, ubah = {}) => ({
+  kelas_mapel_id: id, nama_kelas: `K${id}`, penanda_struktur: `s1:${id.toString(16)}`, ambang_sekarang: { ambang_bagian: 41, kktp: 66, ambang_pengayaan: 86 },
+  punya_struktur: false, punya_nilai: false, sudah_sama: false, perlu_ganti: false, boleh: true, alasan: null, ...ubah,
+});
+const banyak = (n) => ({ ...CONTOH_SIAP, sasaran: Array.from({ length: n }, (_x, i) => sasaran(31 + i)) });
+
+describe('Butir 5: sasaran dan persetujuan', () => {
+  it('bawaan hanya kelas pada jalur; yang boleh false tidak pernah ikut walau dipilih, alasannya tampil', () => {
+    const baris = barisSasaran(CONTOH_SIAP, '31', []);
+    assert.deepEqual(baris.map((b) => [b.id, b.jalur, b.dicentang, b.nonaktif]), [[31, true, true, true], [32, false, false, true]]);
+    assert.match(baris[0].keterangan.join(' '), /wajib ikut/);
+    assert.match(baris[1].keterangan.join(' '), /Sudah berisi nilai/);
+    assert.deepEqual(sasaranTerpilih(CONTOH_SIAP, '31', [32]).map((x) => x.kelas_mapel_id), [31]);
+  });
+
+  it('sudah_sama dan perlu_ganti ditandai; alasan yang belum dikenal memakai kalimat umum', () => {
+    const data = { ...CONTOH_SIAP, sasaran: [sasaran(31, { sudah_sama: true }), sasaran(32, { perlu_ganti: true }), sasaran(33, { boleh: false, alasan: 'ALASAN_BARU' })] };
+    const teks = barisSasaran(data, 31, []).map((b) => b.keterangan.join(' '));
+    assert.match(teks[0], /Sudah memakai versi ini/);
+    assert.match(teks[1], /Struktur atau batas nilai lama akan diganti/);
+    assert.match(teks[2], /Tidak dapat diterapkan pada kelas ini/);
+  });
+
+  it('paling banyak 30 sasaran termasuk kelas pada jalur', () => {
+    const data = banyak(32);
+    let pilih = [];
+    for (let id = 32; id <= 62; id += 1) pilih = ubahPilihan(data, 31, pilih, id, true);
+    assert.equal(sasaranTerpilih(data, 31, pilih).length, 30);
+    assert.equal(barisSasaran(data, 31, pilih).filter((b) => !b.dicentang).every((b) => b.nonaktif), true);
+    pilih = ubahPilihan(data, 31, pilih, 32, false);
+    assert.equal(sasaranTerpilih(data, 31, pilih).length, 29);
+  });
+
+  it('halangan terapkan: belum diperiksa, revisi belum diketahui, peringatan menghalangi, jalur tidak boleh', () => {
+    const siap = { pilih: [], diperiksa: true, revisi: false };
+    assert.equal(halanganTerapkan(CONTOH_SIAP, 31, siap), null);
+    assert.match(halanganTerapkan(CONTOH_SIAP, 31, { ...siap, diperiksa: false }), /sudah diperiksa/);
+    assert.match(halanganTerapkan(CONTOH_KEADAAN.usang, 31, siap), /revisi/);
+    assert.equal(halanganTerapkan(CONTOH_KEADAAN.usang, 31, { ...siap, revisi: true }), null);
+    assert.match(halanganTerapkan({ ...CONTOH_SIAP, peringatan: [{ kode: 'TEKS_TERLALU_PANJANG', tingkat: 'menghalangi' }] }, 31, siap), /menghalangi/);
+    assert.match(halanganTerapkan(CONTOH_SIAP, 32, siap), /Sudah berisi nilai/);
+    assert.match(halanganTerapkan(CONTOH_SIAP, 99, siap), /tidak ada pada daftar/);
+    for (const rusak of [{ isi: null }, { sumber: null }, { sumber: { ...CONTOH_SIAP.sumber, sha256: null } }]) {
+      assert.ok(halanganTerapkan({ ...CONTOH_SIAP, ...rusak }, 31, siap));
+    }
+    for (const k of Object.keys(CONTOH_KEADAAN).filter((x) => x !== 'usang')) {
+      assert.ok(halanganTerapkan(CONTOH_KEADAAN[k], 31, { ...siap, revisi: true }), k);
+    }
+    assert.ok(halanganTerapkan({ ...CONTOH_SIAP, keadaan: 'nilai_baru' }, 31, siap));
+  });
+
+  it('konfirmasi ganti memuat ambang lama dan baru tiap kelas yang perlu_ganti saja', () => {
+    const data = { ...CONTOH_SIAP, sasaran: [sasaran(31), sasaran(32, { perlu_ganti: true, punya_struktur: true, ambang_sekarang: { ambang_bagian: 41, kktp: 70, ambang_pengayaan: 90 } }), sasaran(33, { perlu_ganti: true })] };
+    assert.deepEqual(daftarGanti(data, sasaranTerpilih(data, 31, [32])), [
+      { id: 32, nama: 'K32', lama: '41 / 70 / 90', baru: '41 / 66 / 86', struktur: true },
+    ]);
+    const usang = daftarGanti(CONTOH_KEADAAN.usang, sasaranTerpilih(CONTOH_KEADAAN.usang, 31, []));
+    assert.deepEqual(usang, [{ id: 31, nama: 'VII A', lama: '41 / 66 / 86', baru: null, struktur: true }]);
+  });
+});
+
+describe('Butir 6: badan terapkan tepat kontrak', () => {
+  it('sama persis dengan contoh kontrak, tanpa bidang lain dan tanpa isi struktur', () => {
+    assert.deepEqual(susunBadan(CONTOH_SIAP, 31, { pilih: [], diperiksa: true, revisi: false }, false), CONTOH_BADAN);
+  });
+
+  it('revisi_diketahui hanya true bila calonnya perlu_revisi dan dicentang', () => {
+    assert.equal(susunBadan(CONTOH_SIAP, 31, { pilih: [], diperiksa: true, revisi: true }, false).revisi_diketahui, false);
+    assert.equal(susunBadan(CONTOH_KEADAAN.usang, 31, { pilih: [], diperiksa: true, revisi: true }, true).revisi_diketahui, true);
+  });
+
+  it('sudah_diperiksa mengikuti centang, tidak pernah bawaan; penanda apa adanya', () => {
+    const data = banyak(30);
+    const b = susunBadan(data, 31, { pilih: data.sasaran.map((x) => x.kelas_mapel_id), diperiksa: false, revisi: false }, false);
+    assert.equal(b.sudah_diperiksa, false);
+    assert.deepEqual(b.sasaran, data.sasaran.map((x) => ({ kelas_mapel_id: x.kelas_mapel_id, penanda_struktur: x.penanda_struktur })));
   });
 });
