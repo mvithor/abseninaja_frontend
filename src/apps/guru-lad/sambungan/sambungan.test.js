@@ -303,3 +303,26 @@ test('galat baca pratinjau memakai kalimat yang dapat dipahami', () => {
   assert.equal(teksGalatBaca(galat(403, undefined, {}, 'Akses ditolak')), 'Akses ditolak.');
   assert.match(teksGalatBaca(galat(500, undefined, {}, 'Internal Server Error')), /Server belum dapat/);
 });
+
+test('baris perubahan ber-jenis baru mencegah penilaian tanpa perbedaan', () => {
+  const kehadiran = CONTOH_SAMBUNGAN.perbedaan.kehadiran;
+  const perbedaan = {
+    ...CONTOH_SAMBUNGAN.perbedaan,
+    identitas: [],
+    sumber_berubah: false,
+    murid: { ditambah: 0, diubah: 0, keluar: 0, daftar: [] },
+    kehadiran: {
+      ...kehadiran,
+      jumlah: Object.fromEntries(Object.keys(kehadiran.jumlah).map((k) => [k, 0])),
+      isian_guru: [],
+      murid: kehadiran.murid.slice(0, 1),
+      pertemuan: kehadiran.pertemuan.slice(0, 1).map((p) => ({ ...p, tanggal_baru: null, buatan_guru: false })),
+      perubahan: [{ murid: 0, pertemuan: 0, jenis: 'jenis_baru', lad: 'H', absenin: 'A' }],
+    },
+  };
+  const ringkas = ringkasSambungan(perbedaan);
+  assert.equal(ringkas.tanpaPerbedaan, false);
+  assert.equal(ringkas.kehadiran.lain.baris.length, 1);
+  const kosong = ringkasSambungan({ ...perbedaan, kehadiran: { ...perbedaan.kehadiran, perubahan: [] } });
+  assert.equal(kosong.tanpaPerbedaan, true);
+});

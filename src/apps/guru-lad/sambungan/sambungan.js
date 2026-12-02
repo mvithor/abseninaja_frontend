@@ -92,7 +92,7 @@ export function ringkasSambungan(perbedaan, siswa) {
     kehadiran,
     sumberBerubah,
     // Hanya dapat dikatakan bila server mengirim rincian; persetujuan tetap ditawarkan (28.5.1).
-    tanpaPerbedaan: Boolean(kehadiran.jumlah) && kehadiran.kosong && !sumberBerubah && identitas.length === 0 && total === 0,
+    tanpaPerbedaan: Boolean(kehadiran.jumlah) && kehadiran.kosong && !kehadiran.lain && !sumberBerubah && identitas.length === 0 && total === 0,
   };
 }
 

@@ -402,3 +402,36 @@ test('server tanpa rincian dan tanpa penggantian tidak ditahan', () => {
   assert.equal(tambah.tertahan, null);
   assert.equal(tambah.ringkasAngka, '3 isian kehadiran ditambahkan dari Abseninaja.');
 });
+
+test('baris perubahan ber-jenis baru tetap tampil walau ketiga hitungan lama nol', () => {
+  const baru = {
+    ...CONTOH_KEHADIRAN,
+    jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditambah: 0, salinan_diubah: 0, salinan_dihapus: 0, jenis_baru: 2 },
+    perubahan: [
+      { murid: 0, pertemuan: 0, jenis: 'jenis_baru', lad: 'H', absenin: 'A' },
+      { murid: 1, pertemuan: 1, jenis: 'jenis_lain_lagi', lad: null, absenin: null },
+    ],
+  };
+  const r = ringkasKehadiran(baru);
+  assert.ok(r.lain, 'kelompok lainnya ada');
+  assert.equal(r.kosong, false);
+  assert.equal(r.lain.baris.length, 2);
+  assert.match(r.lain.baris[0].teks, /akan berubah saat disetujui/);
+  assert.match(r.lain.ringkasan, /akan berubah saat disetujui/);
+  assert.equal(r.lain.dikosongkan, null);
+  assert.equal(r.lain.terpotong, null);
+  // Tanpa baris, hitungan nol tetap tidak menampilkan kelompok lainnya.
+  const tanpa = ringkasKehadiran({ ...baru, perubahan: [] });
+  assert.equal(tanpa.lain, null);
+});
+
+test('lebih banyak baris perubahan baru daripada yang ditampilkan disebut terpotong', () => {
+  const banyak = Array.from({ length: 250 }, () => ({ murid: 0, pertemuan: 0, jenis: 'jenis_baru', lad: null, absenin: null }));
+  const r = ringkasKehadiran({
+    ...CONTOH_KEHADIRAN,
+    jumlah: { ...CONTOH_KEHADIRAN.jumlah, ditambah: 0, salinan_diubah: 0, salinan_dihapus: 0 },
+    perubahan: banyak,
+  });
+  assert.equal(r.lain.baris.length, 200);
+  assert.match(r.lain.terpotong, /Menampilkan 200 dari 250 perubahan/);
+});

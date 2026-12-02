@@ -291,13 +291,18 @@ export function ringkasKehadiran(kehadiran, { keluar = new Set() } = {}) {
     && Object.entries(tampil).every(([kunci, n]) => n >= hitung(jumlah, kunci));
 
   const total = JUMLAH_PERUBAHAN.reduce((n, [kunci]) => n + hitung(jumlah, kunci), 0);
-  const barisLain = (kehadiran.perubahan ?? []).slice(0, MAKS_PERUBAHAN).map((b, i) => baris(b, i, nasibPerubahan)).filter(Boolean);
-  const lain = total === 0 ? null : {
-    ringkasan: `${JUMLAH_PERUBAHAN.filter(([kunci]) => jumlah[kunci] > 0).map(([kunci, teks]) => `${jumlah[kunci]} ${teks}`).join(', ')}.`,
+  const semuaPerubahan = Array.isArray(kehadiran.perubahan) ? kehadiran.perubahan : [];
+  const barisLain = semuaPerubahan.slice(0, MAKS_PERUBAHAN).map((b, i) => baris(b, i, nasibPerubahan)).filter(Boolean);
+  // Baris `perubahan[]` dengan `jenis` yang belum dikenal tetap ditampilkan walau ketiga hitungan lama nol (28.5.1, "Nilai baru").
+  const banyakPerubahan = Math.max(total, semuaPerubahan.length);
+  const lain = banyakPerubahan === 0 ? null : {
+    ringkasan: total > 0
+      ? `${JUMLAH_PERUBAHAN.filter(([kunci]) => jumlah[kunci] > 0).map(([kunci, teks]) => `${jumlah[kunci]} ${teks}`).join(', ')}.`
+      : `Ada perubahan kehadiran yang ${KALIMAT_KEPUTUSAN.jenisLain}.`,
     baris: barisLain,
     dikosongkan: hitung(jumlah, 'ditambah') > 0 ? KALIMAT_KEPUTUSAN.selDikosongkan : null,
-    terpotong: barisLain.length < total
-      ? `Menampilkan ${barisLain.length} dari ${total} perubahan; menyetujui berarti menerapkan semuanya.`
+    terpotong: barisLain.length < banyakPerubahan
+      ? `Menampilkan ${barisLain.length} dari ${banyakPerubahan} perubahan; menyetujui berarti menerapkan semuanya.`
       : null,
   };
 
