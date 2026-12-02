@@ -282,3 +282,189 @@ describe('Dialog hapus kelas: pratinjau dan ketikan terikat pada kelasnya (Temua
     assert.equal(DELETE_KONFIRMASI().length, 0);
   });
 });
+
+const KOSONG = {
+  siswa: 0, lingkup_materi: 0, tp: 0, proyek: 0, nilai_tp: 0, nilai_proyek: 0, pertemuan: 0, kehadiran: 0, remedial: 0, keputusan_saran: 0,
+};
+const tombolHapusDari = (pohon) => cariSemua(pohon, (el, n) => n === 'Button' && /^(Hapus kelas|Menghapus)$/.test(teksPohon(el)))[0].props;
+
+describe('Dialog hapus kelas: jumlah permintaan (jangan N+1)', () => {
+  it('membuka dialog mengirim tepat satu pratinjau, juga sesudah banyak render ulang dan induk yang membuat props baru', async () => {
+    const d = pasang();
+    d.pohon();
+    d.ubahProps({ onTutup: () => {} });
+    d.ubahProps({ kelas: { ...KELAS } });
+    await jawabPratinjau(0);
+    d.pohon();
+    assert.equal(permintaan.length, 1);
+    assert.deepEqual(permintaan[0].params, undefined);
+  });
+
+  it('alur lengkap: 1 pratinjau + 1 DELETE konfirmasi, lalu onSelesai sekali dengan angka dihapus dan pratinjau', async () => {
+    const d = await siap();
+    d.tombolHapus().onClick();
+    const dihapus = { siswa: 4, nilai_tp: 10 };
+    permintaan[1].ok({ data: { dihapus } });
+    await tunggu();
+    assert.equal(permintaan.length, 2);
+    assert.deepEqual(permintaan.map((p) => p.params), [undefined, { konfirmasi: 'hapus' }]);
+    assert.ok(permintaan.every((p) => p.url === '/api/v1/lad/kelas/1'));
+    assert.equal(d.catat.selesai.length, 1);
+    assert.deepEqual(d.catat.selesai[0][1], { dihapus, pratinjau: ISIAN });
+    assert.equal(d.catat.selesai[0][0].id, 1);
+    assert.equal(d.catat.muatUlang, 0);
+    assert.equal(d.catat.tidakAda.length, 0);
+  });
+
+  it('jawaban 200 tanpa badan dihapus (backend lama) tetap menyelesaikan tanpa galat', async () => {
+    const d = await siap();
+    d.tombolHapus().onClick();
+    permintaan[1].ok({ data: {} });
+    await tunggu();
+    assert.equal(d.catat.selesai.length, 1);
+    assert.equal(d.catat.selesai[0][1].dihapus, undefined);
+  });
+});
+
+describe('Dialog hapus kelas: tombol Hapus kelas', () => {
+  it('mati sebelum pratinjau tiba, dan kolom nama belum ada', async () => {
+    const d = pasang();
+    assert.equal(d.tombolHapus().disabled, true);
+    assert.equal(d.kolom(), undefined);
+    d.tombolHapus().onClick();
+    assert.equal(permintaan.length, 1);
+  });
+
+  it('mati sesudah pratinjau tiba tetapi nama belum cocok, aktif saat cocok (abaikan spasi dan huruf besar)', async () => {
+    const d = pasang();
+    await jawabPratinjau(0);
+    assert.equal(d.tombolHapus().disabled, true);
+    d.ketik('8');
+    assert.equal(d.tombolHapus().disabled, true);
+    d.ketik('  8a ');
+    assert.equal(d.tombolHapus().disabled, false);
+    d.ketik('8AB');
+    assert.equal(d.tombolHapus().disabled, true);
+  });
+
+  it('kelas kosong (semua hitungan 0): kalimat kelas kosong tampil dan tombol tetap menunggu nama cocok', async () => {
+    const d = pasang();
+    await jawabPratinjau(0, KOSONG);
+    assert.match(d.teks(), /belum berisi apa pun/);
+    assert.equal(d.tombolHapus().disabled, true);
+    d.ketik('8A');
+    assert.equal(d.tombolHapus().disabled, false);
+  });
+
+  it('mati selama menghapus dan berlabel Menghapus', async () => {
+    const d = await siap();
+    d.tombolHapus().onClick();
+    assert.equal(d.tombolHapus().disabled, true);
+    assert.equal(teksPohon(cariSemua(d.pohon(), (el, n) => n === 'Button' && /Menghapus/.test(teksPohon(el)))[0]), 'Menghapus');
+  });
+
+  it('pratinjau gagal: tombol tetap mati walau nama cocok tidak mungkin diketik', async () => {
+    const d = pasang();
+    permintaan[0].gagal(galatHttp(500, {}));
+    await tunggu();
+    assert.equal(tombolHapusDari(d.pohon()).disabled, true);
+    assert.equal(d.kolom(), undefined);
+  });
+});
+
+describe('Dialog hapus kelas: galat pada pratinjau', () => {
+  it('409 TERKUNCI_ABSENIN: pesan server tanpa Coba lagi, daftar dimuat ulang satu kali, tombol mati', async () => {
+    const d = pasang();
+    permintaan[0].gagal(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas ini tersambung ke Abseninaja.' }));
+    await tunggu();
+    assert.equal(d.catat.muatUlang, 1);
+    assert.match(d.teks(), /Kelas ini tersambung ke Abseninaja/);
+    assert.doesNotMatch(d.teks(), /Coba lagi/);
+    assert.equal(d.tombolHapus().disabled, true);
+    assert.equal(permintaan.length, 1);
+  });
+
+  it('409 kelas contoh: pesan server tanpa Coba lagi dan tanpa muat ulang daftar', async () => {
+    const d = pasang();
+    permintaan[0].gagal(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' }));
+    await tunggu();
+    assert.equal(d.catat.muatUlang, 0);
+    assert.match(d.teks(), /Kelas contoh tidak dapat dihapus/);
+    assert.equal(d.tombolHapus().disabled, true);
+  });
+
+  it('404: onTidakAda sekali, tanpa menyatakan berhasil', async () => {
+    const d = pasang();
+    permintaan[0].gagal(galatHttp(404, { msg: 'tidak ada' }));
+    await tunggu();
+    assert.equal(d.catat.tidakAda.length, 1);
+    assert.equal(d.catat.selesai.length, 0);
+  });
+
+  it('502 pada pratinjau: pesan galat dengan Coba lagi yang mengulang satu pratinjau', async () => {
+    const d = pasang();
+    permintaan[0].gagal(galatHttp(502, '<html>'));
+    await tunggu();
+    assert.match(d.teks(), /Isi kelas belum bisa dihitung/);
+    const coba = cariSemua(d.pohon(), (el, n) => n === 'Button' && /Coba lagi/.test(teksPohon(el)))[0];
+    coba.props.onClick();
+    d.pohon();
+    assert.equal(permintaan.length, 2);
+    assert.equal(d.catat.muatUlang, 0);
+  });
+});
+
+describe('Dialog hapus kelas: galat pada DELETE konfirmasi', () => {
+  const galatSaatHapus = async (galat) => {
+    const d = await siap();
+    d.tombolHapus().onClick();
+    permintaan[1].gagal(galat);
+    await tunggu();
+    return d;
+  };
+
+  it('409 TERKUNCI_ABSENIN: pesan server dan Daftar kelas diperbarui, muat ulang satu kali, dialog tetap terbuka', async () => {
+    const d = await galatSaatHapus(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas ini tersambung ke Abseninaja.' }));
+    assert.match(d.teks(), /Kelas ini tersambung ke Abseninaja\. Daftar kelas diperbarui\./);
+    assert.equal(d.catat.muatUlang, 1);
+    assert.equal(d.catat.selesai.length, 0);
+    assert.equal(d.catat.tutup, 0);
+  });
+
+  it('409 kelas contoh: pesan server, tanpa muat ulang, tombol aktif lagi', async () => {
+    const d = await galatSaatHapus(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' }));
+    assert.match(d.teks(), /Kelas contoh tidak dapat dihapus/);
+    assert.equal(d.catat.muatUlang, 0);
+    assert.equal(d.tombolHapus().disabled, false);
+  });
+
+  it('404: onTidakAda sekali dengan kelasnya, tanpa onSelesai dan tanpa galat di dialog', async () => {
+    const d = await galatSaatHapus(galatHttp(404, { msg: 'tidak ada' }));
+    assert.equal(d.catat.tidakAda.length, 1);
+    assert.equal(d.catat.tidakAda[0].id, 1);
+    assert.equal(d.catat.selesai.length, 0);
+    assert.equal(d.catat.muatUlang, 0);
+  });
+
+  it('502: Hasil penghapusan belum pasti, muat ulang satu kali, Hapus kelas boleh dicoba lagi', async () => {
+    const d = await galatSaatHapus(galatHttp(502, '<html>'));
+    assert.match(d.teks(), /Hasil penghapusan belum pasti/);
+    assert.equal(d.catat.muatUlang, 1);
+    assert.equal(d.catat.selesai.length, 0);
+    assert.equal(d.tombolHapus().disabled, false);
+  });
+
+  it('putus jaringan (tanpa jawaban): Hasil penghapusan belum pasti dan muat ulang satu kali', async () => {
+    const d = await galatSaatHapus(new Error('Network Error'));
+    assert.match(d.teks(), /Hasil penghapusan belum pasti/);
+    assert.equal(d.catat.muatUlang, 1);
+  });
+
+  it('403: pesan server, tanpa muat ulang, tanpa onSelesai', async () => {
+    const d = await galatSaatHapus(galatHttp(403, { msg: 'Akses ditolak.' }));
+    assert.match(d.teks(), /Akses ditolak/);
+    assert.equal(d.catat.muatUlang, 0);
+    assert.equal(d.catat.selesai.length, 0);
+    assert.equal(d.catat.tidakAda.length, 0);
+  });
+});

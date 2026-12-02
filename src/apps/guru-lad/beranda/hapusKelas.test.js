@@ -176,12 +176,5 @@ test('tafsirHapus: 404, terkunci (muat ulang daftar), kelas contoh, belum pasti,
   assert.deepEqual(lain, { jenis: 'galat', pesan: 'Akses ditolak.', muatUlang: false });
 });
 
-test('jangan N+1: dialog hanya punya dua pemanggilan hapusKelas (pratinjau dan hapus), tanpa permintaan per kunci atau baris', async () => {
-  const { readFileSync } = await import('node:fs');
-  const sumber = readFileSync(new URL('./HapusKelasDialog.jsx', import.meta.url), 'utf8');
-  const panggilan = sumber.match(/\bhapusKelas\(/g) ?? [];
-  assert.equal(panggilan.length, 2);
-  assert.match(sumber, /hapusKelas\(kelasId, false\)/);
-  assert.match(sumber, /hapusKelas\(idAwal, true\)/);
-  assert.doesNotMatch(sumber, /Promise\.all|axios|\bfetch\(/);
-});
+// Jaminan "jangan N+1" (1 pratinjau + 1 DELETE konfirmasi + 1 muat ulang daftar) diuji lewat perilaku komponen di
+// HapusKelasDialog.test.js dan berandaHapus.test.js, bukan lewat teks sumber.
