@@ -17,7 +17,7 @@ import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
 
 const AWAL = Object.freeze({
-  id: null, isian: null, kelasServer: null, memuat: false, galatMuat: '', bisaUlang: true, ketik: '', sibuk: false, galat: '',
+  id: null, isian: null, kelasServer: null, memuat: false, galatMuat: '', bisaUlang: true, ketik: '', sibuk: false, galat: '', galatMenetap: false,
 });
 
 /**
@@ -42,7 +42,7 @@ export default function HapusKelasDialog({
   const [percobaan, setPercobaan] = useState(0);
   const s = status.id === kelasId ? status : { ...AWAL, id: kelasId, memuat: kelasId !== null };
   const {
-    isian, kelasServer, memuat, galatMuat, bisaUlang, ketik, sibuk, galat,
+    isian, kelasServer, memuat, galatMuat, bisaUlang, ketik, sibuk, galat, galatMenetap,
   } = s;
   // Ubah keadaan hanya bila masih milik kelas `id` itu.
   const ubah = (id, perubahan) => setStatus((lama) => (lama.id === id ? { ...lama, ...perubahan } : lama));
@@ -104,7 +104,7 @@ export default function HapusKelasDialog({
     const sesiAwal = sesi();
     const masihSah = () => terpasang.current && kelasIdKini.current === idAwal && sesi() === sesiAwal;
     sedangHapus.current = idAwal;
-    ubah(idAwal, { sibuk: true, galat: '' });
+    ubah(idAwal, { sibuk: true, galat: '', galatMenetap: false });
     try {
       const hasil = await hapusKelas(idAwal, true);
       if (masihSah()) onSelesai({ ...kelas, ...tampil }, { dihapus: hasil?.dihapus, pratinjau: isian });
@@ -113,7 +113,8 @@ export default function HapusKelasDialog({
       const t = tafsirHapus(error);
       if (t.jenis === 'tidak_ada') onTidakAda({ ...kelas, ...tampil });
       else {
-        ubah(idAwal, { galat: t.pesan });
+        // Hasil belum pasti dan penolakan terkunci menentukan langkah guru berikutnya: tidak boleh lenyap sendiri.
+        ubah(idAwal, { galat: t.pesan, galatMenetap: t.jenis === 'belum_pasti' || t.jenis === 'terkunci' });
         if (t.muatUlang) onMuatUlang?.();
       }
     } finally {
@@ -208,7 +209,17 @@ export default function HapusKelasDialog({
           </>
         )}
 
-        {galat && <AlertOtomatis severity="error" sx={{ mt: 2 }} onTutup={() => ubah(kelasId, { galat: '' })}>{galat}</AlertOtomatis>}
+        {galat && (
+          <AlertOtomatis
+            severity="error"
+            sx={{ mt: 2 }}
+            durasi={galatMenetap ? 0 : undefined}
+            tombolTutup={galatMenetap}
+            onTutup={() => ubah(kelasId, { galat: '', galatMenetap: false })}
+          >
+            {galat}
+          </AlertOtomatis>
+        )}
       </DialogContent>
       <DialogActions sx={{ justifyContent: 'center', gap: 1.5, px: 3, pb: 4, pt: 1 }}>
         <Button variant="outlined" color="inherit" onClick={tutup} disabled={sibuk} sx={{ borderColor: '#D1D5DB', color: '#374151', ml: 0 }}>Batal</Button>

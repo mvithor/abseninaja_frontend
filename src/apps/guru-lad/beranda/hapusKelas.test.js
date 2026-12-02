@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   barisIsian, judulHapusKelas, kalimatLepas, kalimatMuridSekolah, kalimatPeringatan, kelasDialog, kelasTidakDitemukan, namaCocok,
-  pesanKelasDihapus, pesanKelasTidakDitemukan, polaMuncul, tafsirHapus, tafsirPratinjau,
+  pesanKelasDihapus, pesanKelasTidakDitemukan, polaMuncul, selisihHapus, tafsirHapus, tafsirPratinjau,
 } from './hapusKelas.js';
 
 // Hitungan contoh pada kalimat kontrak 28.7.1 (operasional.MD, "Kalimat contoh"). `proyek` 0 karena contoh tidak menyebutnya.
@@ -178,3 +178,11 @@ test('tafsirHapus: 404, terkunci (muat ulang daftar), kelas contoh, belum pasti,
 
 // Jaminan "jangan N+1" (1 pratinjau + 1 DELETE konfirmasi + 1 muat ulang daftar) diuji lewat perilaku komponen di
 // HapusKelasDialog.test.js dan berandaHapus.test.js, bukan lewat teks sumber.
+
+test('selisihHapus: hanya benar bila angka dihapus berbeda dari pratinjau', () => {
+  assert.equal(selisihHapus({ siswa: 3 }, { siswa: 3 }), false);
+  assert.equal(selisihHapus({ siswa: 4 }, { siswa: 3 }), true);
+  assert.equal(selisihHapus({ siswa: 3, pengaturan_nilai: 1 }, { siswa: 3 }), true);
+  assert.equal(selisihHapus(undefined, { siswa: 3 }), false);
+  assert.equal(selisihHapus({ siswa: 3 }, null), false);
+});

@@ -103,13 +103,17 @@ export function namaCocok(diketik, namaKelas) {
  */
 export function pesanKelasDihapus(k, dihapus, pratinjau) {
   const dasar = `Kelas ${k.nama_kelas} · ${k.mapel} dihapus.`;
-  if (!dihapus || !pratinjau || typeof dihapus !== 'object') return dasar;
-  const beda = [...SEBUTAN_ISIAN.map(([kunci]) => kunci), 'pengaturan_nilai']
-    .some((kunci) => jumlah(dihapus[kunci]) !== jumlah(pratinjau[kunci]));
-  if (!beda) return dasar;
+  if (!selisihHapus(dihapus, pratinjau)) return dasar;
   const baris = barisIsian(dihapus);
   const isi = baris.length ? gabung(baris.map((b) => b.teks)) : 'tidak ada isian';
   return `${dasar} Angka yang benar-benar terhapus, berbeda dari pratinjau karena kelas berubah di antaranya: ${isi}.`;
+}
+
+/** Benar bila angka `dihapus` dari jawaban 200 berbeda dari pratinjau, sehingga pesan sukses memuat angka dan tidak boleh lenyap sendiri. */
+export function selisihHapus(dihapus, pratinjau) {
+  if (!dihapus || !pratinjau || typeof dihapus !== 'object') return false;
+  return [...SEBUTAN_ISIAN.map(([kunci]) => kunci), 'pengaturan_nilai']
+    .some((kunci) => jumlah(dihapus[kunci]) !== jumlah(pratinjau[kunci]));
 }
 
 /**

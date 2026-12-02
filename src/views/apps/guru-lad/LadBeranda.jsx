@@ -19,7 +19,7 @@ import KartuHalaman from 'src/apps/guru-lad/komponen/KartuHalaman';
 import TemaLad from 'src/apps/guru-lad/gaya/TemaLad';
 import ImporBlankoDialog from 'src/apps/guru-lad/impor/ImporBlankoDialog';
 import { ringkasHasilSimpan } from 'src/apps/guru-lad/impor/impor';
-import { pesanKelasDihapus, pesanKelasTidakDitemukan } from 'src/apps/guru-lad/beranda/hapusKelas';
+import { pesanKelasDihapus, pesanKelasTidakDitemukan, selisihHapus } from 'src/apps/guru-lad/beranda/hapusKelas';
 import { warnaRingkasan } from 'src/apps/guru-lad/ringkasan/gayaRingkasan';
 import { kelasTertinggal, pisahKelas } from 'src/apps/guru-lad/ringkasan/ringkasan';
 import {
@@ -54,6 +54,8 @@ export default function LadBeranda() {
   const [dialogImpor, setDialogImpor] = useState(false);
   // Pemberitahuan sukses di atas daftar: hasil impor blanko atau kelas yang baru dihapus.
   const [info, setInfo] = useState('');
+  // Pesan hapus kelas yang memuat selisih angka dari server tidak boleh hilang sendiri sebelum terbaca.
+  const [infoMenetap, setInfoMenetap] = useState(false);
   const [infoPeringatan, setInfoPeringatan] = useState('');
   // Kelas yang sedang akan dihapus (membuka dialog hapus); null = dialog tertutup.
   const [hapus, setHapus] = useState(null);
@@ -133,6 +135,7 @@ export default function LadBeranda() {
     bersihkanCacheKelas(k.id);
     setInfoPeringatan('');
     setInfo(pesanKelasDihapus(k, rincian?.dihapus, rincian?.pratinjau));
+    setInfoMenetap(selisihHapus(rincian?.dihapus, rincian?.pratinjau));
   };
   // 404: server tidak menemukan kelas itu. Bukan "berhasil dihapus" (bisa juga server belum diperbarui), jadi
   // pesannya netral dan daftar dimuat ulang supaya yang tampil sesuai server.
@@ -174,7 +177,7 @@ export default function LadBeranda() {
 
           <PanelSinkron sinkron={sinkron} onBukaKelas={bukaKelas} />
 
-          {info && <AlertOtomatis severity="success" tombolTutup onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
+          {info && <AlertOtomatis severity="success" tombolTutup durasi={infoMenetap ? 0 : undefined} onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
           {infoPeringatan && <Alert severity="warning" onClose={() => setInfoPeringatan('')}>{infoPeringatan}</Alert>}
           {galat && <Alert severity="error">{pesanGalat(galat)}</Alert>}
           {gagalDaftar && pertahankan && (
@@ -267,7 +270,7 @@ export default function LadBeranda() {
             setDialogImpor(false);
             qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
             if (hasil?.kelas?.length === 1) navigate(`/dashboard/guru-lad/kelas/${hasil.kelas[0].id}`);
-            else setInfo(ringkasHasilSimpan(hasil));
+            else { setInfo(ringkasHasilSimpan(hasil)); setInfoMenetap(false); }
           }}
         />
       )}

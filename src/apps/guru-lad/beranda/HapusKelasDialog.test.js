@@ -468,3 +468,52 @@ describe('Dialog hapus kelas: galat pada DELETE konfirmasi', () => {
     assert.equal(d.catat.tidakAda.length, 0);
   });
 });
+
+describe('Dialog hapus kelas: pesan hasil belum pasti dan terkunci menetap (Temuan 4)', () => {
+  const alertGalat = (d) => cariSemua(d.pohon(), (_el, n) => n === 'AlertOtomatis')[0]?.props;
+  const galatSaatHapus = async (galat) => {
+    const d = await siap();
+    d.tombolHapus().onClick();
+    permintaan[1].gagal(galat);
+    await tunggu();
+    return d;
+  };
+
+  it('502 pada DELETE: pesan belum pasti tidak hilang sendiri (durasi 0) dan punya tombol tutup', async () => {
+    const d = await galatSaatHapus(galatHttp(502, '<html>'));
+    const a = alertGalat(d);
+    assert.equal(a.durasi, 0);
+    assert.equal(a.tombolTutup, true);
+    assert.match(teksPohon(cariNama(d.pohon(), 'AlertOtomatis')), /belum pasti/);
+  });
+
+  it('putus jaringan pada DELETE: pesan belum pasti menetap', async () => {
+    const d = await galatSaatHapus(new Error('Network Error'));
+    assert.equal(alertGalat(d).durasi, 0);
+  });
+
+  it('409 TERKUNCI_ABSENIN pada DELETE: pesan menetap dengan tombol tutup', async () => {
+    const d = await galatSaatHapus(galatHttp(409, { kode: 'TERKUNCI_ABSENIN', msg: 'Kelas ini tersambung ke Abseninaja.' }));
+    const a = alertGalat(d);
+    assert.equal(a.durasi, 0);
+    assert.equal(a.tombolTutup, true);
+  });
+
+  it('galat biasa (403, kelas contoh) tetap hilang sendiri menurut durasi bawaan', async () => {
+    const d = await galatSaatHapus(galatHttp(403, { msg: 'Akses ditolak.' }));
+    assert.equal(alertGalat(d).durasi, undefined);
+    permintaan.length = 0;
+    const e = await galatSaatHapus(galatHttp(409, { msg: 'Kelas contoh tidak dapat dihapus.' }));
+    assert.equal(alertGalat(e).durasi, undefined);
+  });
+
+  it('tombol tutup menghapus pesan, dan mencoba lagi menghapus pesan lama', async () => {
+    const d = await galatSaatHapus(galatHttp(502, '<html>'));
+    alertGalat(d).onTutup();
+    assert.equal(alertGalat(d), undefined);
+    permintaan.length = 0;
+    const e = await galatSaatHapus(galatHttp(502, '<html>'));
+    e.tombolHapus().onClick();
+    assert.equal(alertGalat(e), undefined);
+  });
+});

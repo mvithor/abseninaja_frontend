@@ -120,6 +120,19 @@ describe('Beranda: penerusan hasil hapus kelas', () => {
     assert.match(teks, /5 murid/);
   });
 
+  it('pesan dengan selisih angka tidak hilang sendiri (durasi 0) dan punya tombol tutup; pesan biasa tetap hilang sendiri', () => {
+    const b = pasang();
+    b.bukaDialog();
+    b.dialog().onSelesai(KELAS, { dihapus: { siswa: 5, nilai_tp: 10, kehadiran: 20 }, pratinjau: PRATINJAU });
+    const beda = pesanSukses(b).props;
+    assert.equal(beda.durasi, 0);
+    assert.equal(beda.tombolTutup, true);
+    b.bukaDialog();
+    b.dialog().onSelesai(KELAS, { dihapus: { ...PRATINJAU }, pratinjau: PRATINJAU });
+    assert.equal(pesanSukses(b).props.durasi, undefined);
+    assert.equal(pesanSukses(b).props.tombolTutup, true);
+  });
+
   it('onSelesai tanpa rincian (pratinjau 200, backend lama) memberi pesan biasa', () => {
     const b = pasang();
     b.bukaDialog();
