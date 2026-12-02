@@ -27,7 +27,7 @@ before(async () => {
         };`,
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
-        '^react-router$': `export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: '1' });
+        '^react-router$': `export const Link = () => null; export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: '1' });
           export const useLocation = () => ({ pathname: '/', state: { tab: globalThis.__tab } });`,
         '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
           export const useTheme = () => ({ palette: { mode: 'light', text: { primary: '#000', secondary: '#444' },

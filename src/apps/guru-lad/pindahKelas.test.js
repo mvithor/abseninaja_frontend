@@ -13,7 +13,7 @@ before(async () => {
         '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
-        '^react-router$': `export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: globalThis.__kelasId });
+        '^react-router$': `export const Link = () => null; export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: globalThis.__kelasId });
           export const useLocation = () => ({ pathname: '/', state: globalThis.__lokasi });`,
         '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
           export const useTheme = () => ({ palette: { mode: 'light', text: { primary: '#000', secondary: '#444' },
