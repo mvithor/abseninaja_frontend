@@ -130,19 +130,29 @@ describe('Beranda: akun sekolah', () => {
 
   it('dialog hapus diberi tahu bahwa ini akun sekolah', () => {
     const b = beranda(SEKOLAH);
-    assert.equal(cariNama(b.pohon, 'HapusKelasDialog').props.dariAbsenin, true);
+    assert.equal(cariNama(b.pohon, 'HapusKelasDialog').props.akunSekolah, true);
   });
 
-  it('tanpa izin, kelas bersumber ABSENIN tetap diperingatkan saat dihapus; kelas lain tidak', () => {
+  it('tanpa izin (backend lama) bukan akun sekolah: sumber kelas tidak ditebak, kelas lepas dijaga kalimat dari sambungan', () => {
     siapkan({ boleh: true, kemampuan: ['sinkron'] }, { kueri: { ringkasanSemua: { data: { kelas: [] } } } });
     const r = renderDangkal(m.beranda.default);
     const pilih = (k) => {
       cariNama(r.render(), 'KelasTable').props.onHapus(k);
       return cariNama(r.render(), 'HapusKelasDialog').props;
     };
-    assert.equal(pilih(kelas(1, { sumber: 'ABSENIN' })).dariAbsenin, true);
-    assert.equal(pilih(kelas(2, { sumber: 'LAD' })).dariAbsenin, false);
-    assert.equal(pilih(kelas(3)).dariAbsenin, false);
+    assert.equal(pilih(kelas(1, { sumber: 'ABSENIN' })).akunSekolah, false);
+    assert.equal(pilih(kelas(2, { sumber: 'LAD' })).akunSekolah, false);
+    assert.equal(pilih(kelas(3)).akunSekolah, false);
+  });
+
+  it('dialog hapus menerima kelas utuh (termasuk sambungan.lepas_pada) dan memuat ulang daftar lewat onMuatUlang', () => {
+    siapkan(SEKOLAH, { kueri: { ringkasanSemua: { data: { kelas: [] } } } });
+    const r = renderDangkal(m.beranda.default);
+    const lepas = kelas(4, { sumber: 'ABSENIN', sambungan: { lepas_pada: '2027-01-10T06:00:00+07:00' } });
+    cariNama(r.render(), 'KelasTable').props.onHapus(lepas);
+    const p = cariNama(r.render(), 'HapusKelasDialog').props;
+    assert.equal(p.kelas.sambungan.lepas_pada, '2027-01-10T06:00:00+07:00');
+    assert.equal(typeof p.onMuatUlang, 'function');
   });
 });
 
@@ -158,7 +168,7 @@ describe('Beranda: guru mandiri tidak berubah', () => {
       assert.equal(b.tabel.kelolaMurid, true);
       assert.equal(b.opsi.sinkron.enabled, false);
       assert.equal(b.tombol.aktif, false);
-      assert.equal(cariNama(b.pohon, 'HapusKelasDialog').props.dariAbsenin, false);
+      assert.equal(cariNama(b.pohon, 'HapusKelasDialog').props.akunSekolah, false);
     });
   }
 
@@ -300,20 +310,21 @@ describe('Tabel kelas: ikon hapus', () => {
 });
 
 describe('Dialog hapus kelas', () => {
-  const teksDialog = (dariAbsenin) => {
+  const teksDialog = (akunSekolah) => {
     siapkan(SEKOLAH);
     const r = renderDangkal(m.dialogHapus.default, {
-      kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih' }, dariAbsenin, onTutup: () => {}, onSelesai: () => {}, onTidakAda: () => {},
+      kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih' }, akunSekolah, onTutup: () => {}, onSelesai: () => {}, onTidakAda: () => {},
     });
     return teksPohon(r.render());
   };
 
-  it('memperingatkan bahwa data LAD terhapus permanen dan data murid di Abseninaja tidak berubah', () => {
-    assert.match(teksDialog(true), /Daftar murid dan nilai kelas ini di Analitik Pembelajaran terhapus permanen/);
-    assert.match(teksDialog(true), /Data murid di Abseninaja tidak berubah/);
+  it('judul memakai kalimat kontrak; peringatan lama "dariAbsenin" tidak ada lagi supaya tidak berulang', () => {
+    assert.match(teksDialog(true), /Hapus kelas 8A \(Fikih\)\?/);
+    assert.doesNotMatch(teksDialog(true), /Daftar murid dan nilai kelas ini di Analitik Pembelajaran terhapus permanen/);
+    assert.doesNotMatch(teksDialog(true), /tidak bisa dibatalkan/);
   });
 
-  it('tidak menyebut Abseninaja pada guru mandiri', () => {
+  it('tidak menyebut Abseninaja sebelum pratinjau tiba, juga pada guru mandiri', () => {
     assert.doesNotMatch(teksDialog(false), /Abseninaja/);
   });
 });
