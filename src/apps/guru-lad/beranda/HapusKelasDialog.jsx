@@ -148,7 +148,7 @@ export default function HapusKelasDialog({
               sx={{ borderRadius: '7px', p: 2.5, mb: 3, bgcolor: w.latar, boxShadow: 'none' }}
             >
               <Typography component="h3" id="judul-isian-terhapus" sx={{ fontSize: 15, fontWeight: 600, mb: 1 }}>
-                Yang akan hilang dari kelas ini
+                Isi kelas ini
               </Typography>
               {/* Angkanya ditebalkan supaya jumlah yang ikut hilang terbaca sekilas. */}
               <Typography sx={{ fontSize: 15, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
