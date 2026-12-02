@@ -57,6 +57,26 @@ const sedangBerjalan = (error) => error?.response?.status === 409 && error.respo
 const tungguDetik = (detik) => new Promise((selesai) => { setTimeout(selesai, detik * 1000); });
 
 /**
+ * Putaran sinkron yang sedang menunggu jawaban server, per QueryClient lalu per akun. Hanya hidup selama permintaannya
+ * berjalan: begitu jawabannya tiba (atau gagal) putaran itu dibuang, jadi tidak ada yang menumpuk. Kelas yang keluar dari
+ * daftar menunggu saat putaran berjalan dicatat di putarannya, supaya jawaban yang tiba belakangan tidak
+ * menghidupkannya lagi. Sinkron yang dimulai sesudahnya memakai putaran baru yang kosong, jadi kelas yang terputus lagi tetap
+ * dapat dilaporkan.
+ */
+const putaranAktif = new WeakMap();
+
+const putaranAkun = (qc, userId, buat = false) => {
+  let peta = putaranAktif.get(qc);
+  if (!peta && buat) { peta = new Map(); putaranAktif.set(qc, peta); }
+  const kunci = userId ?? null;
+  let himpunan = peta?.get(kunci);
+  if (!himpunan && buat) { himpunan = new Set(); peta.set(kunci, himpunan); }
+  return { peta, kunci, himpunan };
+};
+
+const tanpaKelas = (daftar, kelasId) => daftar.filter((k) => Number(k?.kelas_mapel_id) !== Number(kelasId));
+
+/**
  * Opsi kueri sinkron. `kirim(paksa)` memanggil rute; `sesi()` bernomor lain sesudah keluar atau masuk akun, sehingga
  * jawaban yang terlambat tidak menyentuh daftar akun berikutnya.
  *
@@ -76,10 +96,13 @@ export function opsiSinkron({
         await qc.cancelQueries({ queryKey: KUNCI_DAFTAR });
         qc.invalidateQueries({ queryKey: KUNCI_DAFTAR });
       };
+      // Kelas yang dikeluarkan dari daftar menunggu selagi permintaan ini berjalan (lihat `keluarkanDariMenunggu`).
+      const putaran = { dikeluarkan: new Set() };
+      putaranAkun(qc, userId, true).himpunan.add(putaran);
       try {
         const hasil = await kirim(paksa);
         if (perluMuatUlang(hasil)) await muatUlang();
-        return hasil;
+        return sesi() === awal ? saringDikeluarkan(hasil, putaran.dikeluarkan) : hasil;
       } catch (error) {
         // Server yang tidak punya rutenya, atau sumbernya gagal dipasang: sama seperti tanpa kemampuan sinkron.
         if (error?.response?.status === 404) return null;
@@ -92,6 +115,10 @@ export function opsiSinkron({
         await jeda(detikTunggu(error));
         await muatUlang();
         return { berjalan: true };
+      } finally {
+        const { peta, kunci, himpunan } = putaranAkun(qc, userId);
+        himpunan?.delete(putaran);
+        if (himpunan?.size === 0) peta.delete(kunci);
       }
     },
     // Putaran yang belum selesai dilanjutkan pada pembukaan berikutnya (server juga tidak membatasinya). Sekolah
@@ -108,6 +135,14 @@ export function opsiSinkron({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   };
+}
+
+/** Jawaban tanpa kelas yang dikeluarkan selama putarannya berjalan; objek yang sama bila tidak ada yang terbuang. */
+function saringDikeluarkan(hasil, dikeluarkan) {
+  const daftar = hasil?.menunggu_konfirmasi;
+  if (!dikeluarkan.size || !Array.isArray(daftar)) return hasil;
+  const sisa = daftar.filter((k) => !dikeluarkan.has(Number(k?.kelas_mapel_id)));
+  return sisa.length === daftar.length ? hasil : { ...hasil, menunggu_konfirmasi: sisa };
 }
 
 /**
@@ -128,15 +163,19 @@ export async function sinkronPaksa(alat) {
  * keterangan "Menunggu persetujuan" tidak tampil berdampingan dengan hasil sambung kembali. Hanya menulis cache (tanpa
  * permintaan, tanpa memicu sinkron lagi): kelas lain yang masih menunggu tetap tercatat. Jawaban yang belum ada atau tidak
  * memuat daftar itu dibiarkan, dan `masihSah` false (sesi sudah berganti) berarti tidak menulis apa pun.
+ *
+ * Sinkron yang sedang berjalan (jawabannya diambil sebelum kelas ini tersambung) mencatat kelas ini juga, dan menyaringnya
+ * dari jawabannya sendiri saat tiba; tanpa itu jawaban yang terlambat menimpa penghapusan di atas.
  */
 export function keluarkanDariMenunggu({
   qc, userId, kelasId, masihSah = () => true,
 }) {
   if (!masihSah()) return;
+  if (Number.isFinite(Number(kelasId))) putaranAkun(qc, userId).himpunan?.forEach((putaran) => putaran.dikeluarkan.add(Number(kelasId)));
   qc.setQueryData(kunciSinkron(userId), (lama) => {
     const daftar = lama?.menunggu_konfirmasi;
     if (!Array.isArray(daftar)) return lama;
-    const sisa = daftar.filter((k) => Number(k?.kelas_mapel_id) !== Number(kelasId));
+    const sisa = tanpaKelas(daftar, kelasId);
     return sisa.length === daftar.length ? lama : { ...lama, menunggu_konfirmasi: sisa };
   });
 }

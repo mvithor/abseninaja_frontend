@@ -315,3 +315,102 @@ test('keluar dari daftar menunggu tidak membuat cache baru, tidak menyentuh akun
     assert.equal(qc.getQueryData(kunciSinkron(20 + i)), bentuk);
   });
 });
+
+// Sinkron yang sudah berjalan sebelum kelas tersambung kembali dan jawabannya tiba belakangan (LadKelas memasang sinkron
+// dan sambungan bersamaan): jawaban itu masih memuat kelas yang baru tersambung.
+const MENUNGGU_DUA = [{ kelas_mapel_id: 31, nama_kelas: 'VII A' }, { kelas_mapel_id: 32, nama_kelas: 'VII B' }];
+const jawabanMenunggu = () => ({ ...PENUH, menunggu_konfirmasi: MENUNGGU_DUA.map((k) => ({ ...k })), peringatan: [{ pesan: 'x' }] });
+const tahan = () => {
+  let lepas;
+  const janji = new Promise((selesai) => { lepas = selesai; });
+  return { janji, lepas };
+};
+const menungguDi = (qc, userId = 7) => ringkasHasil(qc.getQueryData(kunciSinkron(userId))).menunggu.map((k) => k.id);
+
+test('sinkron yang sedang berjalan tidak menghidupkan lagi kelas yang dikeluarkan sebelum jawabannya tiba', async () => {
+  const qc = new QueryClient();
+  const tertahan = tahan();
+  let dikirim = 0;
+  const alat = { qc, userId: 7, kirim: async () => { dikirim += 1; await tertahan.janji; return jawabanMenunggu(); }, sesi: () => 1 };
+  const berjalan = qc.fetchQuery(opsiSinkron(alat));
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  assert.equal(qc.getQueryData(kunciSinkron(7)), undefined, 'belum ada jawaban: tidak ada cache yang dibuat');
+  tertahan.lepas();
+  const hasil = await berjalan;
+  assert.deepEqual(menungguDi(qc), [32], 'kelas 31 tidak hidup lagi, kelas lain tetap menunggu');
+  assert.deepEqual(hasil.menunggu_konfirmasi.map((k) => k.kelas_mapel_id), [32]);
+  assert.deepEqual(hasil.peringatan, [{ pesan: 'x' }], 'bagian lain jawaban tidak berubah');
+  assert.equal(dikirim, 1, 'tanpa permintaan tambahan');
+});
+
+test('kelas yang dikeluarkan saat jawaban lama tersimpan dan sinkron paksa sedang berjalan juga disaring', async () => {
+  const qc = new QueryClient();
+  qc.setQueryData(kunciSinkron(7), jawabanMenunggu());
+  const tertahan = tahan();
+  const alat = { qc, userId: 7, kirim: async () => { await tertahan.janji; return jawabanMenunggu(); }, sesi: () => 1 };
+  const berjalan = qc.fetchQuery({ ...opsiSinkron(alat), staleTime: 0 });
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  assert.deepEqual(menungguDi(qc), [32], 'jawaban tersimpan langsung disaring');
+  tertahan.lepas();
+  await berjalan;
+  assert.deepEqual(menungguDi(qc), [32]);
+});
+
+test('sinkron baru sesudah kelas dikeluarkan tetap dapat melaporkan kelas itu bila terputus lagi', async () => {
+  const qc = new QueryClient();
+  const tertahan = tahan();
+  const alat = { qc, userId: 7, kirim: async () => { await tertahan.janji; return jawabanMenunggu(); }, sesi: () => 1 };
+  const lama = qc.fetchQuery(opsiSinkron(alat));
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  tertahan.lepas();
+  await lama;
+  assert.deepEqual(menungguDi(qc), [32]);
+  await qc.fetchQuery(opsiSinkron({ ...alat, kirim: async () => jawabanMenunggu(), paksa: true }));
+  assert.deepEqual(menungguDi(qc), [31, 32], 'putaran baru tidak membawa pengecualian putaran lama');
+});
+
+test('pengecualian tidak bocor ke akun lain, ke sesi lain, dan tidak tersisa sesudah putaran selesai', async () => {
+  const qc = new QueryClient();
+  const tertahan = tahan();
+  const jawab = async () => { await tertahan.janji; return jawabanMenunggu(); };
+  let sesiKini = 1;
+  const akun7 = qc.fetchQuery(opsiSinkron({ qc, userId: 7, kirim: jawab, sesi: () => sesiKini }));
+  const akun8 = qc.fetchQuery(opsiSinkron({ qc, userId: 8, kirim: jawab, sesi: () => 1 }));
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  // Sesi berganti selagi putaran akun 7 berjalan: jawabannya milik akun lama dan tidak disaring atau dinilai ulang.
+  sesiKini = 2;
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 32, masihSah: () => false });
+  tertahan.lepas();
+  const hasil7 = await akun7;
+  await akun8;
+  assert.deepEqual(menungguDi(qc, 8), [31, 32], 'akun lain tidak tersentuh');
+  assert.deepEqual(hasil7.menunggu_konfirmasi.map((k) => k.kelas_mapel_id), [31, 32], 'jawaban sesi lama tidak disaring dengan catatan sesi baru');
+  assert.equal(qc.getQueryData(kunciSinkron(7)).menunggu_konfirmasi.length, 2);
+  // Sesi tidak sah tidak mencatat: putaran sesudahnya yang berjalan tidak kehilangan kelas 32.
+  const kedua = tahan();
+  const baru = qc.fetchQuery({ ...opsiSinkron({ qc, userId: 7, kirim: async () => { await kedua.janji; return jawabanMenunggu(); }, sesi: () => 2, paksa: true }) });
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 32, masihSah: () => false });
+  kedua.lepas();
+  await baru;
+  assert.deepEqual(menungguDi(qc), [31, 32], 'keluarkanDariMenunggu yang tidak sah tidak mencatat apa pun');
+  // Tanpa putaran berjalan, mengeluarkan kelas tidak menyisakan catatan apa pun yang dapat menyaring putaran berikutnya.
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  await qc.fetchQuery(opsiSinkron({ qc, userId: 7, kirim: async () => jawabanMenunggu(), sesi: () => 2, paksa: true }));
+  assert.deepEqual(menungguDi(qc), [31, 32], 'putaran baru tidak membawa catatan apa pun');
+});
+
+test('putaran yang gagal atau sinkron lain yang berjalan juga dilepas, dan jawaban tanpa daftar dibiarkan', async () => {
+  const qc = new QueryClient();
+  const gagal = qc.fetchQuery(opsiSinkron({ qc, userId: 7, kirim: async () => { throw galatServer(500); }, sesi: () => 1 })).catch((e) => e);
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  assert.equal((await gagal).response.status, 500);
+  const dilewati = await qc.fetchQuery(opsiSinkron({ qc, userId: 7, kirim: async () => DILEWATI, sesi: () => 1, paksa: true }));
+  assert.equal(dilewati, DILEWATI, 'objek yang sama bila tidak ada yang disaring');
+  const berjalan = tahan();
+  const sibuk = qc.fetchQuery(opsiSinkron({
+    qc, userId: 7, paksa: true, sesi: () => 1, kirim: async () => { throw galatServer(409, { kode: 'SINKRON_BERJALAN' }); }, jeda: () => berjalan.janji,
+  }));
+  keluarkanDariMenunggu({ qc, userId: 7, kelasId: 31 });
+  berjalan.lepas();
+  assert.deepEqual(await sibuk, { berjalan: true });
+});

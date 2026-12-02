@@ -2,6 +2,7 @@
 // guru setuju, bahwa tidak ada centang bawaan, dan apa yang terjadi sesudah tiap jawaban POST.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { CONTOH_SAMBUNGAN, CONTOH_TANPA_BEDA } from './contohKontrak.js';
 
@@ -13,6 +14,7 @@ before(async () => {
       halaman: 'src/apps/guru-lad/sambungan/DaftarBerhalaman.jsx',
       dialog: 'src/apps/guru-lad/sambungan/DialogSambungan.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
+      sinkron: 'src/apps/guru-lad/sinkron/sinkron.js',
     },
     {
       tiruan: {
@@ -62,7 +64,9 @@ const galat = (status, kode, headers = {}) => Object.assign(new Error('x'), {
 });
 
 /** Pasang layar; `pratinjau` menjadi hasil kueri GET dan dapat diganti di tengah uji. */
-function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}) {
+function pasang({
+  pratinjau = { data: BISA }, kelas = KELAS, jawaban = [], queryClient = null,
+} = {}) {
   const catatan = {
     reset: [], hapus: [], berubah: 0, opsi: null, ulang: 0, akses: [], keDaftar: 0,
     // Jawaban sinkron yang tersimpan untuk akun 7: dua kelas menunggu persetujuan (31 ini dan 32).
@@ -75,7 +79,7 @@ function pasang({ pratinjau = { data: BISA }, kelas = KELAS, jawaban = [] } = {}
   let waktu = 1;
   globalThis.__uji = {
     state: { user: { userId: 7 } },
-    queryClient: {
+    queryClient: queryClient ?? {
       resetQueries: (f) => { catatan.reset.push(f.queryKey); },
       removeQueries: (f) => { catatan.hapus.push(f.queryKey); },
       invalidateQueries: (f) => { catatan.akses.push(f.queryKey); },
@@ -184,6 +188,29 @@ describe('Daftar menunggu persetujuan pada jawaban sinkron', () => {
     assert.equal(globalThis.__kiriman.length, 1, 'hanya POST persetujuan');
     assert.equal(p.catatan.akses.some((k) => k.includes('sinkron')), false, 'sinkron tidak dipicu ulang');
     assert.deepEqual(p.catatan.reset, [], 'tanpa muat ulang pratinjau');
+  });
+
+  it('sinkron yang sudah berjalan dan jawabannya tiba sesudah persetujuan tidak menghidupkan lagi banner kelas ini', async () => {
+    const qc = new QueryClient();
+    let lepas;
+    const tertahan = new Promise((selesai) => { lepas = selesai; });
+    const jawabanSinkron = () => ({
+      dilewati: false, selesai: true, terhubung: true, menunggu_konfirmasi: [{ kelas_mapel_id: 31, nama_kelas: '7A' }, { kelas_mapel_id: 32, nama_kelas: '7B' }],
+    });
+    const berjalan = qc.fetchQuery(m.sinkron.opsiSinkron({
+      qc, userId: 7, kirim: async () => { await tertahan; return jawabanSinkron(); }, sesi: () => 1,
+    }));
+    const p = pasang({ jawaban: [{ tersambung: true }], queryClient: qc });
+    p.buka();
+    await p.setujui();
+    lepas();
+    await berjalan;
+    const sisa = m.sinkron.ringkasHasil(qc.getQueryData(m.sinkron.kunciSinkron(7))).menunggu.map((k) => k.id);
+    assert.deepEqual(sisa, [32], 'kelas 31 tidak muncul lagi, kelas 32 tetap menunggu');
+    assert.equal(globalThis.__kiriman.length, 1, 'hanya POST persetujuan');
+    // Sinkron baru sesudahnya yang memuat kelas itu lagi (terputus lagi) tampil.
+    await qc.fetchQuery(m.sinkron.opsiSinkron({ qc, userId: 7, kirim: async () => jawabanSinkron(), sesi: () => 1, paksa: true }));
+    assert.deepEqual(m.sinkron.ringkasHasil(qc.getQueryData(m.sinkron.kunciSinkron(7))).menunggu.map((k) => k.id), [31, 32]);
   });
 
   it('jawaban sinkron lain pada kelas yang sama tidak diubah dua kali', async () => {
