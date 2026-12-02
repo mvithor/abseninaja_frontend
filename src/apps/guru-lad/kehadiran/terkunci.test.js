@@ -506,6 +506,66 @@ describe('Hapus isian guru pada kelas tersambung (K3-6)', () => {
     });
   }
 
+  describe('pemulihan fokus sesudah dialog hapus isian tertutup', () => {
+    // Render dangkal tidak punya DOM: wadah tabel dan wadah pesan diberi tiruan yang mencatat pemanggilan fokus.
+    const denganFokus = (p) => {
+      const catatan = { sel: [], pesan: 0, dipilih: 0 };
+      const pohon = p.pohon();
+      cariSemua(pohon, (e) => e.props?.role === 'region' && e.props?.ref).forEach((e) => {
+        e.props.ref.current = { querySelector: (pilih) => { catatan.sel.push(pilih); return { focus: () => { catatan.sel.push('fokus'); }, select: () => { catatan.dipilih += 1; } }; } };
+      });
+      const pasangPesan = () => cariSemua(p.pohon(), (e) => e.props?.tabIndex === -1 && e.props?.ref && e.props?.role !== 'region')
+        .forEach((e) => { e.props.ref.current = { focus: () => { catatan.pesan += 1; } }; });
+      pasangPesan();
+      return { catatan, pasangPesan };
+    };
+    const SEL = 'input[data-r="0"][data-c="1"]';
+
+    it('sesudah hapus berhasil fokus kembali ke sel yang dihapus isiannya, bukan ke pesan', async () => {
+      const p = panel();
+      const f = denganFokus(p);
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      assert.deepEqual(f.catatan.sel, [SEL, 'fokus']);
+      assert.equal(f.catatan.dipilih, 1);
+      assert.equal(f.catatan.pesan, 0);
+    });
+
+    it('sesudah galat fokus pindah ke wadah pesan supaya peringatan terbaca, bukan ke sel', async () => {
+      const p = panel();
+      const f = denganFokus(p);
+      tombolHapus(p)[0].onClick();
+      globalThis.__galat = galatTerkunci();
+      await dialog(p).onHapus();
+      await tunggu();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      assert.equal(f.catatan.pesan, 1);
+      assert.deepEqual(f.catatan.sel, []);
+    });
+
+    it('sesudah batal tidak ada yang difokuskan, juga bila aksi sebelumnya berhasil (fokus kembali ke pemicunya)', async () => {
+      const p = panel();
+      const f = denganFokus(p);
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      const sebelum = [f.catatan.sel.length, f.catatan.pesan];
+      tombolHapus(p)[0].onClick();
+      dialog(p).onTutup();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      assert.deepEqual([f.catatan.sel.length, f.catatan.pesan], sebelum);
+    });
+  });
+
   describe('jawaban yang terlambat sesudah sesi berganti atau halaman dilepas', () => {
     const tertunda = () => {
       const p = panel();
