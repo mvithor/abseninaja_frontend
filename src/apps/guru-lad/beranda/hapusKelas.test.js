@@ -175,3 +175,13 @@ test('tafsirHapus: 404, terkunci (muat ulang daftar), kelas contoh, belum pasti,
   const lain = tafsirHapus(galatHttp(403, { msg: 'Akses ditolak.' }));
   assert.deepEqual(lain, { jenis: 'galat', pesan: 'Akses ditolak.', muatUlang: false });
 });
+
+test('jangan N+1: dialog hanya punya dua pemanggilan hapusKelas (pratinjau dan hapus), tanpa permintaan per kunci atau baris', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sumber = readFileSync(new URL('./HapusKelasDialog.jsx', import.meta.url), 'utf8');
+  const panggilan = sumber.match(/\bhapusKelas\(/g) ?? [];
+  assert.equal(panggilan.length, 2);
+  assert.match(sumber, /hapusKelas\(kelasId, false\)/);
+  assert.match(sumber, /hapusKelas\(kelas\.id, true\)/);
+  assert.doesNotMatch(sumber, /Promise\.all|axios|\bfetch\(/);
+});
