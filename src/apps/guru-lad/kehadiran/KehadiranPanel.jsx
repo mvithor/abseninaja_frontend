@@ -50,8 +50,10 @@ const gayaKehadiran = [
       },
       '& thead th.grup span': { fontWeight: 400, color: w.sekunder, marginLeft: 8, fontSize: 13 },
       '& .awal-lm': { borderLeft: `1px solid ${w.garis}` },
-      '& .nama': { fontWeight: 600, minWidth: 200 },
-      '& .sel': { minWidth: 116, height: 54 },
+      // Lebar minimum nama hanya di layar lebar: di layar sempit `gayaGrid` menyempitkannya (140 px) supaya jendela gulir
+      // ke kolom pertemuan tetap lebar dan tombol hapus isian terjangkau.
+      '& .nama': { fontWeight: 600, [theme.breakpoints.up('sm')]: { minWidth: 200 } },
+      '& .sel': { minWidth: 116, height: 54, [theme.breakpoints.down('sm')]: { minWidth: 136 } },
       '& .isi': { height: 54 },
       '& .sel input': { height: 52, width: 52, textAlign: 'center', fontWeight: 400, textTransform: 'uppercase' },
       '& .sel.kode-S': { background: 'rgba(83,155,255,.2)' },
@@ -64,10 +66,17 @@ const gayaKehadiran = [
       '& .rekap': { minWidth: 56, textAlign: 'center', color: w.ink },
       // Asal catatan ditulis, bukan hanya diwarnai.
       '& .sel .isi': { position: 'relative' },
-      '& .asal': { position: 'absolute', right: 4, bottom: 2, fontSize: 11, lineHeight: '14px', color: w.ink, pointerEvents: 'none' },
+      '& .asal': {
+        position: 'absolute', right: 4, bottom: 2, fontSize: 11, lineHeight: '14px', color: w.ink, pointerEvents: 'none',
+        [theme.breakpoints.down('sm')]: { bottom: 0 },
+      },
       '& .asal-kolom': { display: 'block', fontSize: 12, fontWeight: 600, color: w.ink, lineHeight: 1.3 },
       // Di sebelah kanan isian (kolom paling sempit 116px), di atas tulisan asalnya.
-      '& .hapus-isian': { position: 'absolute', right: 0, top: 0, width: 32, height: 32, color: w.ink },
+      // Di layar sempit target ketuk 40 px; sel dilebarkan 20 px supaya tombol tidak menimpa isian.
+      '& .hapus-isian': {
+        position: 'absolute', right: 0, top: 0, width: 32, height: 32, color: w.ink,
+        [theme.breakpoints.down('sm')]: { width: 40, height: 40 },
+      },
       '& .sel input:read-only': { cursor: 'default' },
       '& .rekap.alpa': { background: 'rgba(250,137,107,.24)', fontWeight: 700 },
       '& tbody tr:hover td:not(.sel):not(.alpa)': { background: w.barisHover },
