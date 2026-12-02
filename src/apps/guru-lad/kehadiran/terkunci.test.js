@@ -13,6 +13,7 @@ before(async () => {
       form: 'src/apps/guru-lad/kehadiran/PertemuanFormDialog.jsx',
       dialogIsian: 'src/apps/guru-lad/kehadiran/HapusIsianDialog.jsx',
       halaman: 'src/views/apps/guru-lad/LadKelas.jsx',
+      hasil: 'src/utils/hasilTidakPasti.js',
     },
     {
       tiruan: {
@@ -74,7 +75,7 @@ function panel(ubah = {}) {
     return [...cariSemua(pohon(), (_e, n) => n === 'Button'), ...cariSemua(judul.aksi, (_e, n) => n === 'Button')].map((b) => teksPohon(b));
   };
   return {
-    catatan, props, pohon, semua, isian, menu, tombol,
+    catatan, props, pohon, semua, isian, menu, tombol, bongkar: r.bongkar,
     keterangan: () => cariNama(pohon(), 'JudulTab').props.keterangan,
     alert: () => cariSemua(pohon(), (_e, n) => n === 'Alert' || n === 'AlertOtomatis').map((a) => ({ ...a.props, teks: teksPohon(a.props.children) })),
   };
@@ -504,6 +505,70 @@ describe('Hapus isian guru pada kelas tersambung (K3-6)', () => {
       assert.equal(p.alert().find((a) => a.severity === 'warning').durasi, 0);
     });
   }
+
+  describe('jawaban yang terlambat sesudah sesi berganti atau halaman dilepas', () => {
+    const tertunda = () => {
+      const p = panel();
+      tombolHapus(p)[0].onClick();
+      let selesai;
+      let gagal;
+      globalThis.__jawabanTulis = new Promise((ya, tidak) => { selesai = ya; gagal = tidak; });
+      return { p, jalan: dialog(p).onHapus(), selesai, gagal };
+    };
+
+    it('sesi berganti selagi dikirim: tanpa memuat ulang, pesan, atau pesan berhasil; dialog dan tombol dilepas', async () => {
+      const { p, jalan, selesai } = tertunda();
+      await tunggu();
+      m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+      selesai({ dihapus: 1 });
+      await jalan;
+      assert.equal(p.catatan.berubah, 0);
+      assert.equal(p.catatan.akses, 0);
+      assert.equal(pesan(p), '');
+      assert.equal(dialog(p).buka, false);
+      assert.equal(dialog(p).sibuk, false);
+      // Sesudahnya masih dapat dipakai: kiriman berikutnya tidak tertahan.
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      assert.equal(p.catatan.berubah, 1);
+    });
+
+    it('sesi berganti dan jawabannya 403: akses tidak dinyatakan berubah dan pesan tidak ditulis', async () => {
+      const { p, jalan, gagal } = tertunda();
+      await tunggu();
+      m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+      gagal(galat(403));
+      await jalan;
+      assert.equal(p.catatan.akses, 0);
+      assert.equal(p.catatan.berubah, 0);
+      assert.equal(pesan(p), '');
+    });
+
+    it('halaman dilepas selagi dikirim: tanpa memuat ulang atau menyatakan akses berubah', async () => {
+      for (const kejadian of ['berhasil', 'galat 403', 'galat 500']) {
+        const { p, jalan, selesai, gagal } = tertunda();
+        await tunggu();
+        p.bongkar();
+        if (kejadian === 'berhasil') selesai({ dihapus: 1 });
+        else gagal(galat(kejadian === 'galat 403' ? 403 : 500));
+        await jalan;
+        assert.equal(p.catatan.berubah, 0, kejadian);
+        assert.equal(p.catatan.akses, 0, kejadian);
+        assert.equal(pesan(p), '', kejadian);
+      }
+    });
+
+    it('tanpa pergantian sesi dan masih terpasang, jawaban tetap diproses seperti biasa', async () => {
+      const { p, jalan, selesai } = tertunda();
+      await tunggu();
+      selesai({ dihapus: 1 });
+      await jalan;
+      assert.equal(p.catatan.berubah, 1);
+      assert.match(pesan(p), /success: Isian Ahmad pada P2 dihapus\./);
+    });
+  });
 
   it('sel yang ternyata sudah kosong disebut apa adanya; jawaban 200 yang tidak dikenal dianggap belum pasti', async () => {
     const kosong = panel();

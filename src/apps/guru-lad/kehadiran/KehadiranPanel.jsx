@@ -33,6 +33,7 @@ import {
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
 import { KALIMAT_KEPUTUSAN } from '../sambungan/kehadiranSambung';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 // Tambahan gaya khusus tab ini di atas gayaGrid, mengikuti desain: huruf di tengah sel, latar sel menurut status
 // (huruf tetap tampil, jadi status tidak hanya lewat warna), kolom rekap H S I A, dan baris judul grup lingkup materi.
@@ -120,6 +121,12 @@ export default function KehadiranPanel({
   // Ke mana fokus pindah sesudah dialog hapus isian tertutup: `sel`, `pesan`, atau `null` (kembali ke pemicunya).
   const fokusSesudah = useRef(null);
   const wadahPesan = useRef(null);
+  // Jawaban hapus isian yang tiba sesudah halaman dilepas atau sesi berganti tidak boleh menyentuh layar maupun cache.
+  const terpasang = useRef(true);
+  useEffect(() => {
+    terpasang.current = true;
+    return () => { terpasang.current = false; };
+  }, []);
 
   // Kelas terkunci diurutkan menurut tanggal: salinan susulan untuk tanggal lama bernomor lebih besar (28.5) dan guru
   // tidak dapat mengurutkannya sendiri. Selain itu urutan nomor milik guru.
@@ -279,19 +286,24 @@ export default function KehadiranPanel({
     if (kirimanIsian.current || !konfirmasiIsian.buka) return;
     kirimanIsian.current = true;
     const { sasaran } = konfirmasiIsian;
+    const sesiAwal = penyimpanKunciHasilTidakPasti.sesi();
+    const masihSah = () => terpasang.current && penyimpanKunciHasilTidakPasti.sesi() === sesiAwal;
     setMenghapusIsian(true);
     let akhir;
     try {
       akhir = hasilHapusIsian(sasaran, await hapusIsianKehadiran(kelasId, sasaran.pertemuanId, sasaran.siswaId));
     } catch (error) {
-      if (error.response?.status === 403) onAksesBerubah();
+      if (masihSah() && error.response?.status === 403) onAksesBerubah();
       akhir = galatHapusIsian(sasaran, error, pesanGalat(error));
     }
     kirimanIsian.current = false;
-    fokusSesudah.current = akhir.jenis === 'warning' ? 'pesan' : 'sel';
+    if (!terpasang.current) return;
     setKonfirmasiIsian((lama) => ({ ...lama, buka: false }));
-    setPesan(akhir);
     setMenghapusIsian(false);
+    // Sesi berganti: jawaban akun lama tidak ditulis ke layar dan tidak memuat ulang cache sesi baru.
+    if (!masihSah()) return;
+    fokusSesudah.current = akhir.jenis === 'warning' ? 'pesan' : 'sel';
+    setPesan(akhir);
     // Apa pun jawabannya, isi layar mengikuti yang tersimpan.
     onBerubah();
   };
