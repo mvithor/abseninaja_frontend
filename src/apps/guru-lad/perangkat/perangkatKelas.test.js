@@ -6,10 +6,10 @@ import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
 import {
-  CONTOH_BADAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP,
+  CONTOH_BADAN, CONTOH_BANYAK_SASARAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP, CONTOH_STRUKTUR_BERUBAH,
 } from './contohKontrak.js';
 import {
-  TIRUAN, galat, luaskan, semuaTeks, tombolBernama, tunggu,
+  TIRUAN, galat, luaskan, putus, semuaTeks, tombolBernama, tunggu,
 } from './ujiPerangkat.js';
 
 let m;
@@ -62,6 +62,8 @@ function pasang(ubah = {}) {
     konfirmasi: () => luaskan(renderDangkal(m.ganti.default, cariNama(renderDangkal(m.dialog.default, cariNama(pohon(), 'DialogPerangkat').props).render(), 'KonfirmasiGanti').props).render()),
     periksa: () => { cariNama(pohon(), 'DialogPerangkat').props.onDiperiksa(true); },
     kiriman: () => permintaan.filter((x) => x.cara === 'post'),
+    /** Pesan hasil di luar dialog (menetap sampai ditutup guru). */
+    pesanLuar: () => cariSemua(pohon(), (_e, n) => n === 'AlertOtomatis'),
     buka: () => tombol('Gunakan perangkat ajar').onClick(),
     ubahProps: (baru) => r.render({ ...props, ...baru }),
   };
@@ -436,5 +438,339 @@ describe('Butir 6: satu POST untuk semua sasaran', () => {
     assert.equal(p.centang('K32').disabled, true);
     assert.equal(tombolBernama(p.layar(), 'Menerapkan').disabled, true);
     assert.equal(tombolBernama(p.layar(), 'Tutup').disabled, true);
+  });
+});
+
+/** Nyatakan diperiksa, tekan Terapkan, kembalikan permintaan POST-nya. */
+async function dikirim(data = CONTOH_SIAP) {
+  const p = await terbuka(data);
+  p.periksa();
+  terapkan(p).onClick();
+  return { p, post: p.kiriman().at(-1) };
+}
+const balas = async (post, error) => { post.gagal(error); await tunggu(); };
+const getKe = () => permintaan.filter((x) => x.cara === 'get');
+
+describe('Butir 7 dan 8: sesudah jawaban terapkan', () => {
+  it('200: dialog tertutup, pesan menetap menyebut tiap kelas, satu muat ulang, tanpa membaca pratinjau lagi', async () => {
+    const { p, post } = await dikirim();
+    post.ok(CONTOH_BERHASIL);
+    await tunggu();
+    assert.equal(p.dialog().buka, false);
+    const [pesan] = p.pesanLuar();
+    assert.equal(pesan.props.severity, 'success');
+    assert.equal(pesan.props.durasi, 0);
+    assert.match(semuaTeks(pesan), /Struktur diterapkan pada 1 kelas/);
+    assert.match(semuaTeks(pesan), /VII A: diterapkan, 4 lingkup materi dan 16 TP; pertemuan ditautkan 0, dilepas 0/);
+    assert.equal(p.catat.berubah, 1);
+    assert.equal(getKe().length, 1);
+  });
+
+  it('pesan berhasil bertahan sesudah data kelas dimuat ulang, juga di tab lain', async () => {
+    const { p, post } = await dikirim();
+    post.ok(CONTOH_BERHASIL);
+    await tunggu();
+    p.ubahProps({ kelas: { ...KELAS, struktur: { asal: 'perangkat_ajar', diubah_manual: false } }, tampil: false });
+    p.pohon();
+    assert.match(semuaTeks(p.pesanLuar()[0]), /Struktur diterapkan/);
+    assert.equal(permintaan.length, 2);
+    p.pesanLuar()[0].props.onTutup();
+    assert.equal(p.pesanLuar().length, 0);
+  });
+
+  it('membuka lagi sesudah berhasil: pesan lama dibersihkan dan pratinjau dibaca sekali', async () => {
+    const { p, post } = await dikirim();
+    post.ok(CONTOH_BERHASIL);
+    await tunggu();
+    p.buka();
+    assert.equal(p.pesanLuar().length, 0);
+    assert.equal(getKe().length, 2);
+    assert.equal(p.keadaan().diperiksa, false);
+  });
+
+  for (const [kode, versi] of [['STRUKTUR_BERUBAH', undefined], ['VERSI_BERUBAH', undefined], ['STRUKTUR_SUDAH_DINILAI', undefined], ['STRUKTUR_SUDAH_ADA', undefined], ['PERLU_KONFIRMASI_REVISI', undefined], ['MAPEL_TINGKAT_BEDA', undefined]]) {
+    it(`${kode}: pratinjau dimuat ulang sekali, centang dikosongkan, pesan tetap tampil sesudah pratinjau baru tiba`, async () => {
+      const { p, post } = await dikirim();
+      await balas(post, galat(409, kode, { sasaran: [{ kelas_mapel_id: 32, kode }] }));
+      assert.equal(getKe().length, 2);
+      assert.equal(getKe()[1].params, versi);
+      getKe()[1].ok(CONTOH_SIAP);
+      await tunggu();
+      assert.equal(p.keadaan().diperiksa, false);
+      assert.deepEqual(p.keadaan().pilih, []);
+      assert.match(semuaTeks(p.layar()), /VII B/);
+      assert.equal(p.keadaan().catatan.severity, 'warning');
+      assert.equal(p.catat.berubah, 0);
+      assert.equal(p.kiriman().length, 1, 'tidak dikirim ulang sendiri');
+    });
+  }
+
+  it('sesudah memilih berkas: STRUKTUR_BERUBAH membaca ulang berkas yang sama, VERSI_BERUBAH tanpa versi_id', async () => {
+    for (const [kode, params] of [['STRUKTUR_BERUBAH', { versi_id: 'v-pilih' }], ['VERSI_BERUBAH', undefined]]) {
+      const p = await terbuka(CONTOH_KEADAAN.perlu_memilih);
+      p.dialog().onPilihBerkas('v-pilih');
+      getKe().at(-1).ok(CONTOH_SIAP);
+      await tunggu();
+      p.periksa();
+      terapkan(p).onClick();
+      await balas(p.kiriman().at(-1), galat(409, kode));
+      assert.deepEqual(getKe().at(-1).params, params, kode);
+    }
+  });
+
+  it('KELAS_LEPAS: pratinjau dan data kelas dimuat ulang masing-masing sekali', async () => {
+    const { p, post } = await dikirim();
+    await balas(post, galat(409, 'KELAS_LEPAS'));
+    assert.equal(getKe().length, 2);
+    assert.equal(p.catat.berubah, 1);
+  });
+
+  it('TIDAK_DIKENALI: pesan apa adanya, Terapkan mati, tidak ada permintaan lagi', async () => {
+    const pesan = CONTOH_KEADAAN.tidak_dikenali.pesan;
+    const { p, post } = await dikirim();
+    await balas(post, galat(422, 'TIDAK_DIKENALI', { sebab: 'KEPALA_BEDA', pesan }));
+    assert.equal(p.keadaan().catatan.teks, pesan);
+    assert.equal(terapkan(p).disabled, true);
+    p.dialog().onTerapkan();
+    assert.equal(permintaan.length, 2);
+    assert.ok(tombolBernama(p.layar(), 'Isi struktur manual'));
+  });
+
+  it('429: jeda Retry-After, tidak dikirim sendiri, lalu Coba lagi mengirim badan yang sama sekali', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { p, post } = await dikirim();
+    await balas(post, galat(429, 'TERLALU_BANYAK_PERMINTAAN', { headers: { 'retry-after': '30' } }));
+    const coba = () => tombolBernama(p.layar(), 'Coba lagi');
+    assert.equal(coba().disabled, true);
+    assert.equal(terapkan(p), undefined, 'hanya badan yang sama yang ditawarkan');
+    p.dialog().onUlangKirim();
+    p.dialog().onTerapkan();
+    t.mock.timers.tick(29_999);
+    assert.equal(coba().disabled, true);
+    t.mock.timers.tick(1);
+    assert.equal(p.kiriman().length, 1);
+    p.dialog().onCentangSasaran(32, true);
+    p.dialog().onDiperiksa(false);
+    assert.equal(p.keadaan().diperiksa, true, 'pilihan terkunci selama menunggu kirim ulang');
+    const { onClick } = coba();
+    onClick();
+    onClick();
+    assert.equal(p.kiriman().length, 2);
+    assert.deepEqual(p.kiriman()[1].badan, p.kiriman()[0].badan);
+    assert.equal(p.catat.berubah, 0);
+  });
+
+  it('PENGURAIAN_SIBUK tanpa Retry-After: 5 lalu 15 detik', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { p, post } = await dikirim();
+    await balas(post, galat(503, 'PENGURAIAN_SIBUK'));
+    p.pohon();
+    t.mock.timers.tick(5000);
+    tombolBernama(p.layar(), 'Coba lagi').onClick();
+    await balas(p.kiriman()[1], galat(503, 'PENGURAIAN_SIBUK'));
+    p.pohon();
+    t.mock.timers.tick(14_999);
+    assert.equal(tombolBernama(p.layar(), 'Coba lagi').disabled, true);
+    t.mock.timers.tick(1);
+    assert.equal(tombolBernama(p.layar(), 'Coba lagi').disabled, false);
+  });
+
+  for (const [nama, buat] of [['jaringan putus', () => putus()], ['502 gerbang', () => galat(502)], ['200 bukan JSON', null]]) {
+    it(`${nama}: belum pasti, satu muat ulang per kiriman, Kirim ulang dengan badan sama, tanpa menyatakan gagal atau berhasil`, async () => {
+      const { p, post } = await dikirim();
+      if (buat) post.gagal(buat()); else post.ok('<html>gerbang</html>');
+      await tunggu();
+      assert.equal(p.catat.berubah, 1);
+      assert.match(p.keadaan().catatan.teks, /Belum pasti/);
+      assert.equal(p.dialog().buka, true);
+      assert.equal(p.pesanLuar().length, 0);
+      assert.equal(getKe().length, 1, 'pratinjau tidak dibaca ulang');
+      tombolBernama(p.layar(), 'Kirim ulang').onClick();
+      assert.deepEqual(p.kiriman()[1].badan, p.kiriman()[0].badan);
+      p.kiriman()[1].ok({ msg: 'Struktur diterapkan', hasil: [{ kelas_mapel_id: 31, hasil: 'tidak_berubah' }] });
+      await tunggu();
+      assert.match(semuaTeks(p.pesanLuar()[0]), /Tidak ada yang berubah/);
+      assert.equal(p.catat.berubah, 2);
+    });
+  }
+
+  it('belum pasti lalu dialog ditutup: peringatan tetap tampil di halaman, menetap', async () => {
+    const { p, post } = await dikirim();
+    await balas(post, putus());
+    p.dialog().onTutup();
+    const [pesan] = p.pesanLuar();
+    assert.equal(pesan.props.severity, 'warning');
+    assert.equal(pesan.props.durasi, 0);
+    assert.match(semuaTeks(pesan), /Belum pasti/);
+  });
+
+  it('404 tanpa kode: data kelas dimuat ulang sekali; 403: akses dibaca ulang', async () => {
+    const a = await dikirim();
+    await balas(a.post, galat(404));
+    assert.equal(a.p.catat.berubah, 1);
+    assert.equal(terapkan(a.p).disabled, true);
+    const b = await dikirim();
+    await balas(b.post, galat(403));
+    assert.equal(b.p.catat.akses, 1);
+    assert.equal(b.p.catat.berubah, 0);
+  });
+
+  it('404 berkode: pratinjau dimuat ulang tanpa versi_id', async () => {
+    const { post } = await dikirim();
+    await balas(post, galat(404, 'TIDAK_DITEMUKAN'));
+    assert.equal(getKe().length, 2);
+    assert.equal(getKe()[1].params, undefined);
+  });
+
+  it('galat banyak sasaran tampil per kelas', async () => {
+    const { p, post } = await dikirim();
+    await balas(post, Object.assign(galat(409), { response: { status: 409, headers: {}, data: CONTOH_BANYAK_SASARAN } }));
+    getKe()[1].ok(CONTOH_SIAP);
+    await tunggu();
+    assert.match(semuaTeks(p.layar()), /VII B: sudah berisi nilai/);
+    assert.match(semuaTeks(p.layar()), /Kelas 33: sudah berisi bab atau ambang khusus/);
+    assert.ok(CONTOH_STRUKTUR_BERUBAH);
+  });
+});
+
+describe('Butir 7: kiriman ulang sesudah hasil belum pasti tidak mengklaim belum ada yang diterapkan', () => {
+  const belumPasti = async () => {
+    const x = await dikirim();
+    await balas(x.post, putus());
+    tombolBernama(x.p.layar(), 'Kirim ulang').onClick();
+    return x.p;
+  };
+
+  it('429 atas kiriman ulang (kiriman pertama mungkin masih diproses): tetap belum pasti, juga sesudah dialog ditutup', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const p = await belumPasti();
+    await balas(p.kiriman()[1], galat(429, 'TERLALU_BANYAK_PERMINTAAN', { headers: { 'retry-after': '5' } }));
+    assert.match(p.keadaan().catatan.teks, /Belum pasti/);
+    assert.doesNotMatch(p.keadaan().catatan.teks, /belum ada yang diterapkan/);
+    assert.equal(tombolBernama(p.layar(), 'Kirim ulang').disabled, true);
+    t.mock.timers.tick(5000);
+    assert.equal(tombolBernama(p.layar(), 'Kirim ulang').disabled, false);
+    assert.equal(p.catat.berubah, 1, 'jawaban sibuk tidak memuat ulang lagi');
+    p.dialog().onTutup();
+    assert.match(semuaTeks(p.pesanLuar()[0]), /Belum pasti/);
+  });
+
+  it('KELAS_LEPAS atau 404 atas kiriman ulang diperiksa lebih dulu daripada "sudah diterapkan": tanpa klaim', async () => {
+    for (const error of [galat(409, 'KELAS_LEPAS'), galat(404, 'TIDAK_DITEMUKAN')]) {
+      const p = await belumPasti();
+      await balas(p.kiriman().at(-1), error);
+      assert.match(p.keadaan().catatan.teks, /Belum pasti/);
+      assert.doesNotMatch(p.keadaan().catatan.teks, /belum ada yang diterapkan/);
+    }
+  });
+
+  it('STRUKTUR_BERUBAH atas kiriman ulang diperiksa sesudahnya: memang belum diterapkan', async () => {
+    const p = await belumPasti();
+    await balas(p.kiriman()[1], galat(409, 'STRUKTUR_BERUBAH'));
+    assert.match(p.keadaan().catatan.teks, /belum ada yang diterapkan/);
+    assert.equal(getKe().length, 2);
+  });
+});
+
+const KELAS_LAIN = { ...KELAS, id: 32, nama_kelas: 'VII B' };
+const gantiSesi = () => m.penyimpan.penyimpanKunciHasilTidakPasti.bersihkan();
+
+describe('Butir 9: jawaban terlambat dibuang', () => {
+  const PENYELA = {
+    'sesi berganti': () => gantiSesi(),
+    'komponen terbongkar': (p) => p.r.bongkar(),
+    'kelas berganti': (p) => p.ubahProps({ kelasId: '32', kelas: KELAS_LAIN }),
+  };
+
+  for (const [nama, sela] of Object.entries(PENYELA)) {
+    it(`${nama} selagi GET berjalan: jawaban dan galatnya tidak menyentuh apa pun`, async () => {
+      for (const jawab of [(x) => x.ok(CONTOH_SIAP), (x) => x.gagal(galat(404)), (x) => x.gagal(galat(403))]) {
+        permintaan.length = 0;
+        const p = pasang();
+        p.buka();
+        sela(p);
+        jawab(permintaan[0]);
+        await tunggu();
+        assert.equal(p.catat.berubah + p.catat.akses, 0);
+        if (nama !== 'komponen terbongkar') assert.equal(p.dialog()?.keadaan.data ?? null, null);
+      }
+    });
+
+    it(`${nama} selagi POST berjalan: tanpa pesan, tanpa muat ulang, tanpa baca pratinjau`, async () => {
+      for (const jawab of [(x) => x.ok(CONTOH_BERHASIL), (x) => x.gagal(putus()), (x) => x.gagal(galat(409, 'STRUKTUR_BERUBAH'))]) {
+        permintaan.length = 0;
+        const { p, post } = await dikirim();
+        sela(p);
+        jawab(post);
+        await tunggu();
+        assert.equal(p.catat.berubah, 0);
+        assert.equal(permintaan.length, 2);
+        if (nama !== 'komponen terbongkar') assert.equal(p.pesanLuar().length, 0);
+      }
+    });
+  }
+
+  it('kelas berganti: kelas baru mulai bersih dan tidak ikut terkunci oleh POST kelas lama', async () => {
+    const { p } = await dikirim();
+    p.ubahProps({ kelasId: '32', kelas: KELAS_LAIN });
+    assert.equal(p.dialog().buka, false);
+    p.buka();
+    assert.equal(permintaan.at(-1).url, '/api/v1/lad/kelas/32/perangkat-ajar');
+    permintaan.at(-1).ok({ ...CONTOH_SIAP, sasaran: [sasaran(32)] });
+    await tunggu();
+    assert.equal(p.keadaan().diperiksa, false);
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.kiriman().length, 2);
+    assert.equal(p.kiriman()[1].url, '/api/v1/lad/kelas/32/perangkat-ajar/terapkan');
+  });
+
+  it('pilihan berkas: jawaban pilihan lama yang tiba belakangan tidak menimpa yang baru', async () => {
+    const p = await terbuka(CONTOH_KEADAAN.perlu_memilih);
+    p.dialog().onPilihBerkas('v-a');
+    p.dialog().onPilihBerkas('v-b');
+    permintaan[2].ok(CONTOH_SIAP);
+    await tunggu();
+    permintaan[1].ok(CONTOH_KEADAAN.manual);
+    await tunggu();
+    assert.equal(p.keadaan().data, CONTOH_SIAP);
+  });
+
+  it('ditutup lalu dibuka lagi selagi GET berjalan: tidak ada GET kedua, jawabannya dipakai sekali', async () => {
+    const p = pasang();
+    p.buka();
+    p.dialog().onTutup();
+    p.buka();
+    assert.equal(permintaan.length, 1);
+    permintaan[0].ok(CONTOH_SIAP);
+    await tunggu();
+    assert.equal(p.keadaan().data, CONTOH_SIAP);
+  });
+
+  it('ditutup selagi GET berjalan: jawabannya dibuang, pembukaan berikutnya membaca lagi', async () => {
+    const p = pasang();
+    p.buka();
+    p.dialog().onTutup();
+    permintaan[0].gagal(galat(404));
+    await tunggu();
+    assert.equal(p.catat.berubah, 0);
+    p.buka();
+    assert.equal(permintaan.length, 2);
+  });
+
+  it('akun berganti sesudah pratinjau tiba: Terapkan tidak mengirim pilihan akun sebelumnya', async () => {
+    const p = await terbuka();
+    p.periksa();
+    gantiSesi();
+    p.dialog().onTerapkan();
+    assert.equal(p.kiriman().length, 0);
+  });
+
+  it('akun berganti sesudah hasil belum pasti: badan akun sebelumnya tidak dikirim ulang', async () => {
+    const { p, post } = await dikirim();
+    await balas(post, putus());
+    gantiSesi();
+    p.dialog().onUlangKirim();
+    assert.equal(p.kiriman().length, 1);
   });
 });

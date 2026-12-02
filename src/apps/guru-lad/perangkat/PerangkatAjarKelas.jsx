@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Button } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { bacaPerangkatAjar, terapkanPerangkatAjar } from '../api';
 import DialogPerangkat from './DialogPerangkat';
 import {
-  daftarGanti, halanganTerapkan, pratinjauSah, perangkatTersedia, sasaranTerpilih, susunBadan, tafsirGalatBaca, ubahPilihan,
+  BELUM_PASTI_DITUTUP, GALAT_BELUM_PASTI, daftarGanti, halanganTerapkan, hasilSah, pratinjauSah, perangkatTersedia, ringkasHasil,
+  sasaranTerpilih, susunBadan, tafsirGalatBaca, tafsirGalatTerapkan, ubahPilihan,
 } from './perangkat';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
@@ -16,9 +18,12 @@ const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
  */
 const BACAAN = Object.freeze({
   memuat: false, data: null, galatBaca: null, pilih: Object.freeze([]), diperiksa: false, revisi: false, konfirmasi: false,
+  // Akhir kiriman atas pratinjau ini: keterangannya, badan yang menunggu dikirim ulang, dan apakah buntu.
+  catatan: null, tertunda: null, buntu: false,
 });
+// `hasil`: pesan di halaman, di luar dialog. Tidak ikut diatur ulang oleh pemuatan data kelas.
 const AWAL = Object.freeze({
-  id: null, buka: false, versiDiminta: null, jeda: null, sembunyi: false, sibuk: false, ...BACAAN,
+  id: null, buka: false, versiDiminta: null, jeda: null, sembunyi: false, sibuk: false, hasil: null, ...BACAAN,
 });
 
 const JAWABAN_TIDAK_TERBACA = Object.freeze({ severity: 'error', teks: 'Jawaban server tidak dapat dibaca.', ulang: 'sama' });
@@ -43,13 +48,16 @@ export default function PerangkatAjarKelas({
   /** Jawaban sibuk berturut-turut, untuk jeda tanpa `Retry-After` (28.1). */
   const sibukKe = useRef(0);
   const nomorJeda = useRef(0);
-  /** Kunci sinkron POST: klik atau Enter ganda terjadi sebelum React mengomit `sibuk`. Berisi id kelasnya. */
+  /** Penanda kelas yang sedang tampil: berganti bersama kelasnya, `null` sesudah komponen terbongkar. */
+  const tampilan = useRef(null);
+  /** Kunci sinkron POST: klik atau Enter ganda terjadi sebelum React mengomit `sibuk`. Berisi penanda tampilannya. */
   const mengirim = useRef(null);
 
   useEffect(() => {
-    diminta.current = null;
+    tampilan.current = {};
     sibukKe.current = 0;
     setStatus((lama) => (lama.id === kelasId ? lama : { ...AWAL, id: kelasId }));
+    return () => { tampilan.current = null; diminta.current = null; };
   }, [kelasId]);
 
   // Jeda `Retry-After`: sesudah lewat tombol coba lagi aktif. Tidak ada pengiriman ulang otomatis.
@@ -67,7 +75,7 @@ export default function PerangkatAjarKelas({
     return { nomor: nomorJeda.current, detik };
   };
 
-  const muat = (versiId) => {
+  const muat = (versiId, bawa) => {
     const id = kelasId;
     const awal = sesi();
     const lama = berjalan.current;
@@ -75,7 +83,7 @@ export default function PerangkatAjarKelas({
     if (sama && diminta.current === lama) return;
     const permintaan = sama ? lama : { id, versiId, sesi: awal };
     diminta.current = permintaan;
-    ubah(id, { ...BACAAN, memuat: true, versiDiminta: versiId, jeda: null });
+    ubah(id, { ...BACAAN, memuat: true, versiDiminta: versiId, jeda: null, ...bawa });
     if (sama) return;
     berjalan.current = permintaan;
 
@@ -98,7 +106,7 @@ export default function PerangkatAjarKelas({
         if (!sah()) return;
         if (!pratinjauSah(data)) { gagal(null); return; }
         sibukKe.current = 0;
-        ubah(id, { memuat: false, data });
+        ubah(id, { memuat: false, data, sesiData: awal });
       },
       (error) => { if (sah()) gagal(error); },
     );
@@ -108,45 +116,91 @@ export default function PerangkatAjarKelas({
 
   const buka = () => {
     if (s.buka) return;
-    ubah(kelasId, { buka: true });
+    ubah(kelasId, { buka: true, hasil: null });
     // Masih dalam jeda dari jawaban sibuk: tampilkan keterangannya, tanpa permintaan sebelum jedanya lewat.
     if (s.jeda && s.galatBaca) return;
     muat(null);
   };
-  const sedangKirim = () => mengirim.current === kelasId;
+  const sedangKirim = () => mengirim.current !== null && mengirim.current === tampilan.current;
 
   const tutup = () => {
     if (sedangKirim()) return;
     diminta.current = null;
     const sembunyi = s.sembunyi || s.data?.keadaan === 'tidak_berlaku';
-    ubah(kelasId, { ...AWAL, id: kelasId, sembunyi, ...(s.jeda ? { jeda: s.jeda, galatBaca: s.galatBaca, versiDiminta: s.versiDiminta } : {}) });
+    // Menutup dialog tidak menghapus kabar bahwa nasib kiriman belum diketahui.
+    const hasil = s.tertunda?.belumPasti ? { severity: 'warning', judul: BELUM_PASTI_DITUTUP, baris: [] } : s.hasil;
+    const sisaJeda = s.jeda ? { jeda: s.jeda, galatBaca: s.galatBaca, versiDiminta: s.versiDiminta } : {};
+    ubah(kelasId, { ...AWAL, id: kelasId, sembunyi, hasil, ...sisaJeda });
   };
 
-  const pilihanGuru = (perubahan) => { if (!sedangKirim()) ubah(kelasId, perubahan); };
+  /** Pilihan tidak berubah selagi mengirim, atau selagi badan yang sama menunggu dikirim ulang. */
+  const pilihanGuru = (perubahan) => { if (!sedangKirim() && !s.tertunda) ubah(kelasId, perubahan); };
 
-  const kirim = async (ganti) => {
-    if (sedangKirim() || halanganTerapkan(s.data, kelasId, s)) return;
+  const kirim = async (badan) => {
+    if (sedangKirim()) return;
     const id = kelasId;
-    const badan = susunBadan(s.data, id, s, ganti);
-    mengirim.current = id;
-    ubah(id, { sibuk: true, konfirmasi: false });
+    const bacaan = s;
+    const milik = tampilan.current;
+    const awal = sesi();
+    mengirim.current = milik;
+    ubah(id, { sibuk: true, konfirmasi: false, catatan: null, tertunda: null, jeda: null });
+    let jawaban;
+    let error = null;
     try {
-      await terapkanPerangkatAjar(id, badan);
+      jawaban = await terapkanPerangkatAjar(id, badan);
+    } catch (e) {
+      error = e;
     } finally {
-      mengirim.current = null;
+      if (mengirim.current === milik) mengirim.current = null;
     }
-    ubah(id, { ...AWAL, id });
-    onBerubah();
+    // Jawaban terlambat: komponen terbongkar, kelas berganti, atau akun berganti selagi mengirim.
+    if (tampilan.current !== milik || sesi() !== awal) return;
+    if (!error && hasilSah(jawaban)) {
+      sibukKe.current = 0;
+      ubah(id, { ...AWAL, id, hasil: ringkasHasil(jawaban, bacaan.data?.sasaran) });
+      onBerubah();
+      return;
+    }
+    // Badan yang sama dikirim lagi sesudah hasil belum pasti: jawabannya belum tentu menjelaskan kiriman pertama.
+    const sesudahBelumPasti = bacaan.tertunda?.belumPasti === true;
+    const t = error
+      ? tafsirGalatTerapkan(error, { ke: sibukKe.current + 1, sasaran: bacaan.data?.sasaran, sesudahBelumPasti })
+      : GALAT_BELUM_PASTI;
+    sibukKe.current = t.detik ? sibukKe.current + 1 : 0;
+    const catatan = { severity: t.severity, teks: t.teks, rincian: t.rincian };
+    if (t.akses) onAksesBerubah();
+    if (t.muatKelas) onBerubah();
+    if (t.jenis === 'muatSama' || t.jenis === 'muatBawaan') {
+      ubah(id, { sibuk: false });
+      muat(t.jenis === 'muatSama' ? bacaan.versiDiminta : null, { catatan });
+      return;
+    }
+    const baruBelumPasti = t.jenis === 'belumPasti';
+    ubah(id, {
+      sibuk: false,
+      catatan,
+      buntu: t.jenis === 'buntu',
+      tertunda: baruBelumPasti || t.jenis === 'ulang' ? { badan, belumPasti: baruBelumPasti || sesudahBelumPasti } : null,
+      jeda: jedaBaru(t.detik),
+    });
+    // Mungkin sudah tersimpan: data kelas dibaca lagi, pratinjau dan badannya dibiarkan untuk dikirim ulang.
+    if (baruBelumPasti) onBerubah();
   };
+
+  // Pratinjau dan pilihan milik akun yang membacanya; sesudah akun berganti tidak pernah dikirim.
+  const milikSesi = () => s.sesiData === sesi();
+  const bolehTerapkan = () => !sedangKirim() && !s.tertunda && !s.buntu && milikSesi() && !halanganTerapkan(s.data, kelasId, s);
 
   const terapkan = () => {
-    if (sedangKirim() || halanganTerapkan(s.data, kelasId, s)) return;
+    if (!bolehTerapkan()) return;
     // Ada kelas yang strukturnya akan diganti: minta persetujuan dulu; baru sesudahnya `ganti: true`.
     if (daftarGanti(s.data, sasaranTerpilih(s.data, kelasId, s.pilih)).length) ubah(kelasId, { konfirmasi: true });
-    else kirim(false);
+    else kirim(susunBadan(s.data, kelasId, s, false));
   };
+  const setujuiGanti = () => { if (s.konfirmasi && bolehTerapkan()) kirim(susunBadan(s.data, kelasId, s, true)); };
+  const ulangKirim = () => { if (s.tertunda && !s.jeda && milikSesi()) kirim(s.tertunda.badan); };
 
-  if ((!tampil && !s.buka) || (s.sembunyi && !s.buka)) return null;
+  if ((!tampil && !s.buka && !s.hasil) || (s.sembunyi && !s.buka)) return null;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -154,6 +208,16 @@ export default function PerangkatAjarKelas({
           Gunakan perangkat ajar
         </Button>
       </Box>
+      {s.hasil && (
+        <AlertOtomatis severity={s.hasil.severity} durasi={0} tombolTutup pemicu={s.hasil} onTutup={() => ubah(kelasId, { hasil: null })}>
+          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{s.hasil.judul}</Typography>
+          {s.hasil.baris.length > 0 && (
+            <Box component="ul" tabIndex={0} aria-label="Hasil tiap kelas" sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 200, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+              {s.hasil.baris.map((b) => <li key={b}>{b}</li>)}
+            </Box>
+          )}
+        </AlertOtomatis>
+      )}
       <DialogPerangkat
         buka={s.buka}
         kelasId={kelasId}
@@ -167,7 +231,9 @@ export default function PerangkatAjarKelas({
         onDiperiksa={(diperiksa) => pilihanGuru({ diperiksa })}
         onRevisi={(revisi) => pilihanGuru({ revisi })}
         onTerapkan={terapkan}
-        onSetujuGanti={() => { if (s.konfirmasi) kirim(true); }}
+        onSetujuGanti={setujuiGanti}
+        onUlangKirim={ulangKirim}
+        onTutupCatatan={() => ubah(kelasId, { catatan: null })}
         onBatalGanti={() => ubah(kelasId, { konfirmasi: false })}
       />
     </Box>

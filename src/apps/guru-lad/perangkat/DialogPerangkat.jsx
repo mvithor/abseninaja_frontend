@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography,
 } from '@mui/material';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import IsiPratinjau from './IsiPratinjau';
 import DaftarSasaran from './DaftarSasaran';
 import KonfirmasiGanti from './KonfirmasiGanti';
@@ -14,13 +15,14 @@ const LABEL_ULANG = { sama: 'Coba lagi', bawaan: 'Muat ulang pratinjau' };
 /** Dialog pratinjau perangkat ajar satu kelas. Seluruh keadaannya milik pemanggil. */
 export default function DialogPerangkat({
   buka, kelasId, kelas, keadaan, onTutup, onPilihBerkas, onCobaLagi, onIsiManual,
-  onCentangSasaran, onDiperiksa, onRevisi, onTerapkan, onSetujuGanti, onBatalGanti,
+  onCentangSasaran, onDiperiksa, onRevisi, onTerapkan, onSetujuGanti, onBatalGanti, onUlangKirim, onTutupCatatan,
 }) {
   const {
-    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, konfirmasi, sibuk,
+    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, konfirmasi, sibuk, catatan, tertunda, buntu,
   } = keadaan;
   const tampilTerapkan = !memuat && tawarkanTerapkan(data);
-  const halangan = tampilTerapkan ? halanganTerapkan(data, kelasId, keadaan) : null;
+  const halangan = tampilTerapkan && !tertunda && !buntu ? halanganTerapkan(data, kelasId, keadaan) : null;
+  const labelUlang = tertunda?.belumPasti ? 'Kirim ulang' : 'Coba lagi';
   return (
     <Dialog
       open={buka}
@@ -33,6 +35,29 @@ export default function DialogPerangkat({
       <DialogTitle id="judul-perangkat" sx={{ overflowWrap: 'anywhere' }}>{`Gunakan perangkat ajar untuk ${kelas.nama_kelas} · ${kelas.mapel}`}</DialogTitle>
       <DialogContent dividers sx={{ px: { xs: 2, sm: 3 } }}>
         <Stack spacing={2}>
+          {catatan && (
+            <AlertOtomatis
+              severity={catatan.severity}
+              durasi={0}
+              tombolTutup
+              pemicu={catatan}
+              onTutup={onTutupCatatan}
+              sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}
+            >
+              <Typography sx={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{catatan.teks}</Typography>
+              {catatan.rincian.length > 0 && (
+                <Box component="ul" tabIndex={0} aria-label="Kelas yang bermasalah" sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 160, overflowY: 'auto' }}>
+                  {catatan.rincian.map((r) => <li key={r}>{r}</li>)}
+                </Box>
+              )}
+              {jeda && tertunda && <Typography sx={{ fontSize: 14, mt: 0.5 }}>{`${labelUlang} dapat dipilih dalam ${jeda.detik} detik.`}</Typography>}
+            </AlertOtomatis>
+          )}
+          {buntu && (
+            <Box>
+              <Button variant="outlined" onClick={onIsiManual} sx={{ minHeight: 40, textTransform: 'none' }}>Isi struktur manual</Button>
+            </Box>
+          )}
           {memuat && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }} role="status">
               <CircularProgress size={20} />
@@ -62,7 +87,7 @@ export default function DialogPerangkat({
               diperiksa={diperiksa}
               perluRevisi={perluRevisi(data)}
               revisi={revisi}
-              nonaktif={sibuk}
+              nonaktif={sibuk || Boolean(tertunda)}
               onCentang={onCentangSasaran}
               onDiperiksa={onDiperiksa}
               onRevisi={onRevisi}
@@ -73,8 +98,11 @@ export default function DialogPerangkat({
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: { xs: 2, sm: 3 } }}>
         <Button onClick={onTutup} disabled={sibuk}>Tutup</Button>
-        {tampilTerapkan && (
-          <Button variant="contained" onClick={onTerapkan} disabled={sibuk || Boolean(halangan)} aria-describedby={halangan ? 'halangan-terapkan' : undefined}>
+        {tertunda && (
+          <Button variant="contained" onClick={onUlangKirim} disabled={Boolean(jeda)}>{labelUlang}</Button>
+        )}
+        {tampilTerapkan && !tertunda && (
+          <Button variant="contained" onClick={onTerapkan} disabled={sibuk || buntu || Boolean(halangan)} aria-describedby={halangan ? 'halangan-terapkan' : undefined}>
             {sibuk ? 'Menerapkan' : 'Terapkan'}
           </Button>
         )}
@@ -106,4 +134,6 @@ DialogPerangkat.propTypes = {
   onTerapkan: PropTypes.func.isRequired,
   onSetujuGanti: PropTypes.func.isRequired,
   onBatalGanti: PropTypes.func.isRequired,
+  onUlangKirim: PropTypes.func.isRequired,
+  onTutupCatatan: PropTypes.func.isRequired,
 };

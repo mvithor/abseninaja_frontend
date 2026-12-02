@@ -3,9 +3,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adaPenghalang, labelValidasi, perluRevisi, daftarPeringatan, tampilanPratinjau, tafsirGalatBaca,
-  barisSasaran, daftarGanti, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan,
+  barisSasaran, daftarGanti, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan, ringkasHasil, hasilSah, tafsirGalatTerapkan,
 } from './perangkat.js';
-import { CONTOH_BADAN, CONTOH_KEADAAN, CONTOH_SIAP } from './contohKontrak.js';
+import {
+  CONTOH_BADAN, CONTOH_BANYAK_SASARAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP, CONTOH_STRUKTUR_BERUBAH,
+} from './contohKontrak.js';
 
 const galat = (status, kode, headers = {}, lain = {}) => Object.assign(new Error('x'), {
   response: { status, headers, data: { msg: 'pesan server', ...(kode ? { kode } : {}), ...lain } },
@@ -237,5 +239,99 @@ describe('Butir 6: badan terapkan tepat kontrak', () => {
     const b = susunBadan(data, 31, { pilih: data.sasaran.map((x) => x.kelas_mapel_id), diperiksa: false, revisi: false }, false);
     assert.equal(b.sudah_diperiksa, false);
     assert.deepEqual(b.sasaran, data.sasaran.map((x) => ({ kelas_mapel_id: x.kelas_mapel_id, penanda_struktur: x.penanda_struktur })));
+  });
+});
+
+const NAMA = [{ kelas_mapel_id: 31, nama_kelas: 'VII A' }, { kelas_mapel_id: 32, nama_kelas: 'VII B' }, { kelas_mapel_id: 33, nama_kelas: 'VII C' }];
+const dari = (status, badan, headers = {}) => Object.assign(new Error('x'), { response: { status, headers, data: badan } });
+const tafsir = (status, kode, lain = {}) => tafsirGalatTerapkan(dari(status, { msg: 'Anda salah', ...(kode ? { kode } : {}), ...lain }), { sasaran: NAMA });
+
+describe('Butir 7: jawaban 200', () => {
+  it('contoh kontrak: diterapkan, tidak berubah, pertemuan ditautkan dan dilepas disebut', () => {
+    const r = ringkasHasil(CONTOH_BERHASIL, NAMA);
+    assert.equal(r.severity, 'success');
+    assert.equal(r.judul, 'Struktur diterapkan pada 1 kelas.');
+    assert.deepEqual(r.baris, [
+      'VII A: diterapkan, 4 lingkup materi dan 16 TP; pertemuan ditautkan 0, dilepas 0.',
+      'VII C: tidak berubah, sudah memakai versi ini.',
+    ]);
+    const dilepas = ringkasHasil({ hasil: [{ ...CONTOH_BERHASIL.hasil[0], pertemuan_ditautkan: 9, pertemuan_dilepas: 3 }] }, NAMA);
+    assert.match(dilepas.baris[0], /pertemuan ditautkan 9, dilepas 3/);
+  });
+
+  it('semua tidak berubah: bukan pesan diterapkan; hasil yang belum dikenal dan kelas tanpa nama tetap tampil', () => {
+    const sama = ringkasHasil({ hasil: [{ kelas_mapel_id: 31, hasil: 'tidak_berubah' }] }, NAMA);
+    assert.equal(sama.severity, 'info');
+    assert.match(sama.judul, /Tidak ada yang berubah/);
+    assert.deepEqual(ringkasHasil({ hasil: [{ kelas_mapel_id: 99, hasil: 'nilai_baru' }] }, NAMA).baris, ['Kelas 99: selesai diproses.']);
+  });
+
+  it('hanya jawaban berbentuk kontrak yang dianggap berhasil', () => {
+    assert.equal(hasilSah(CONTOH_BERHASIL), true);
+    for (const x of ['<html>', null, undefined, {}, { msg: 'Struktur diterapkan' }, { hasil: [] }, { hasil: [null] }, { hasil: [{ kelas_mapel_id: 31 }] }]) {
+      assert.equal(hasilSah(x), false, JSON.stringify(x));
+    }
+  });
+});
+
+describe('Butir 7: setiap baris galat terapkan', () => {
+  it('409 yang membuat pratinjau usang memuat ulang pratinjau; VERSI_BERUBAH tanpa versi_id lama', () => {
+    assert.equal(tafsir(409, 'VERSI_BERUBAH').jenis, 'muatBawaan');
+    for (const kode of ['STRUKTUR_BERUBAH', 'STRUKTUR_SUDAH_DINILAI', 'STRUKTUR_SUDAH_ADA', 'PERLU_KONFIRMASI_REVISI', 'MAPEL_TINGKAT_BEDA', 'KELAS_MANUAL', 'KELAS_LEPAS']) {
+      const t = tafsir(409, kode);
+      assert.equal(t.jenis, 'muatSama', kode);
+      assert.equal(t.muatKelas, ['KELAS_MANUAL', 'KELAS_LEPAS'].includes(kode), kode);
+      assert.doesNotMatch(t.teks, /Anda/, kode);
+    }
+  });
+
+  it('`sasaran` pada galat menyebut kelas yang bermasalah', () => {
+    const satu = tafsirGalatTerapkan(dari(409, CONTOH_STRUKTUR_BERUBAH), { sasaran: NAMA });
+    assert.deepEqual(satu.rincian, ['VII B: struktur berubah sejak pratinjau']);
+    const dua = tafsirGalatTerapkan(dari(409, CONTOH_BANYAK_SASARAN), { sasaran: NAMA });
+    assert.match(dua.teks, /nilai/);
+    assert.deepEqual(dua.rincian, ['VII B: sudah berisi nilai', 'VII C: sudah berisi bab atau ambang khusus']);
+    assert.deepEqual(tafsir(409, 'KODE_BARU', { sasaran: [{ kelas_mapel_id: 99, kode: 'KODE_BARU' }] }).rincian, ['Kelas 99: bermasalah']);
+  });
+
+  it('422 TIDAK_DIKENALI menampilkan `pesan` apa adanya; ISI_MELEBIHI_BATAS buntu; isian dan pernyataan', () => {
+    const pesan = CONTOH_KEADAAN.tidak_dikenali.pesan;
+    const t = tafsir(422, 'TIDAK_DIKENALI', { sebab: 'X', pesan });
+    assert.deepEqual([t.jenis, t.teks], ['buntu', pesan]);
+    assert.match(tafsir(422, 'TIDAK_DIKENALI').teks, /tidak dikenali/);
+    assert.equal(tafsir(422, 'ISI_MELEBIHI_BATAS').jenis, 'buntu');
+    assert.match(tafsir(422, 'PERNYATAAN_WAJIB').teks, /sudah diperiksa/);
+    assert.match(tafsir(422, 'ISIAN_TIDAK_SAH', { galat: [{ kolom: 'sasaran', pesan: 'ganda' }] }).teks, /ganda/);
+  });
+
+  it('404 berkode memuat ulang pratinjau; 404 tanpa kode berarti kelasnya hilang; 403 membaca ulang akses', () => {
+    assert.equal(tafsir(404, 'TIDAK_DITEMUKAN').jenis, 'muatBawaan');
+    const hilang = tafsir(404);
+    assert.deepEqual([hilang.jenis, hilang.muatKelas], ['buntu', true]);
+    assert.deepEqual([tafsir(403).jenis, tafsir(403).akses], ['lain', true]);
+  });
+
+  it('429, PENGURAIAN_SIBUK, dan PENYIMPANAN_GAGAL: belum ada yang diterapkan, coba lagi dengan badan sama', () => {
+    const penuh = tafsirGalatTerapkan(dari(429, { kode: 'TERLALU_BANYAK_PERMINTAAN' }, { 'retry-after': '30' }), {});
+    assert.deepEqual([penuh.jenis, penuh.detik], ['ulang', 30]);
+    assert.equal(tafsirGalatTerapkan(dari(503, { kode: 'PENGURAIAN_SIBUK' }), { ke: 2 }).detik, 15);
+    const gudang = tafsir(502, 'PENYIMPANAN_GAGAL');
+    assert.deepEqual([gudang.jenis, gudang.detik], ['ulang', 0]);
+    for (const t of [penuh, gudang]) assert.match(t.teks, /belum ada yang diterapkan/);
+  });
+
+  it('jaringan putus, 500, 502 sampai 504 tanpa kode kontrak, dan badan bukan JSON: hasil belum pasti', () => {
+    for (const e of [Object.assign(new Error('Network Error'), {}), dari(500, { msg: 'x' }), dari(502, '<html>'), dari(503, '<html>'), dari(504, '')]) {
+      const t = tafsirGalatTerapkan(e, {});
+      assert.equal(t.jenis, 'belumPasti');
+      assert.match(t.teks, /Belum pasti/);
+      assert.doesNotMatch(t.teks, /gagal|berhasil/i);
+    }
+  });
+
+  it('galat lain memakai pesan server yang aman tanpa memutuskan perilaku dari teksnya', () => {
+    const t = tafsirGalatTerapkan(dari(409, { msg: 'Kelas kasus tidak dapat diubah' }), {});
+    assert.deepEqual([t.jenis, t.teks], ['lain', 'Kelas kasus tidak dapat diubah.']);
+    assert.equal(tafsirGalatTerapkan(dari(413, { error: 'x' }), {}).jenis, 'lain');
   });
 });
