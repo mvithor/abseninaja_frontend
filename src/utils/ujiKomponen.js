@@ -225,7 +225,9 @@ export function renderDangkal(komponen, props = {}) {
     return pohon;
   };
   render();
-  return { render };
+  // Membongkar komponen: menjalankan pembersih semua efek, seperti saat halaman dilepas.
+  const bongkar = () => { slot.forEach((isi) => { if (isi && typeof isi.bersih === 'function') { isi.bersih(); isi.bersih = undefined; } }); };
+  return { render, bongkar };
 }
 
 const adalahElemen = (nilai) => Boolean(nilai) && typeof nilai === 'object' && Boolean(nilai.$$typeof);

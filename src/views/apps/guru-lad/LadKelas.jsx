@@ -114,10 +114,9 @@ export default function LadKelas() {
   const sinkron = useSinkronAbsenin(akses, { buka: data?.kelas?.jenis === 'NYATA' });
   const ambilPenyegar = usePenyegarKehadiran(kelasId);
 
-  const muatUlang = () => {
-    qc.invalidateQueries({ queryKey: kunciLad.masukan(kelasId) });
-    qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
-  };
+  // Awalan daftar kelas sudah mencakup masukan, ringkasan, dan evaluasi. Satu panggilan, supaya tiap bacaan dikirim
+  // tepat sekali: panggilan kedua atas kueri yang sama membatalkan yang berjalan lalu mengirim ulang.
+  const muatUlang = () => { qc.invalidateQueries({ queryKey: kunciLad.daftarKelas }); };
 
   if (akses.memuat || (akses.boleh && isLoading)) {
     return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
@@ -214,7 +213,14 @@ export default function LadKelas() {
             onBukaKelas={(id) => navigate(`${DASAR}/kelas/${id}`)}
           />
           {!readOnly && kelas.sumber === 'ABSENIN' && (
-            <SambunganKelas key={kelasId} kelasId={kelasId} kelas={kelas} siswa={siswa} onBerubah={muatUlang} />
+            <SambunganKelas
+              key={kelasId}
+              kelasId={kelasId}
+              kelas={kelas}
+              siswa={siswa}
+              onBerubah={muatUlang}
+              onKelasHilang={() => { muatUlang(); navigate(DASAR); }}
+            />
           )}
           <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', flexWrap: 'wrap' }}>
             <Typography sx={{ fontSize: 14, color: w.sekunder }}>{meta}</Typography>
@@ -310,6 +316,7 @@ export default function LadKelas() {
                 terkunci={kelas.kunci?.kehadiran === true}
                 kehadiranTersedia={Boolean(akses.kemampuan?.includes('kehadiran'))}
                 onBerubah={muatUlang}
+                onAksesBerubah={() => qc.invalidateQueries({ queryKey: kunciLad.akses })}
               />
             )}
             {tab === 'perhatian' && (

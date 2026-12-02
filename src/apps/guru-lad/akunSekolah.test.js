@@ -2,6 +2,7 @@
 // tiruan. Yang dijaga: tombol apa yang tampil, apa yang dikatakan daftar kosong, dan kapan sinkron dipanggil.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { PESAN_KOSONG_BAWAAN } from './sinkron/sinkron.js';
 
@@ -35,7 +36,7 @@ before(async () => {
       tiruan: {
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
         '^react-router$': `const u = () => globalThis.__uji;
-          export const useNavigate = () => () => {}; export const useParams = () => u().params ?? {};
+          export const useNavigate = () => u().navigate ?? (() => {}); export const useParams = () => u().params ?? {};
           export const useLocation = () => u().location ?? { pathname: '/', state: null };`,
         // Token warna halaman LAD membaca palet tema; nilainya tidak diuji.
         '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
@@ -504,6 +505,19 @@ describe('Kelas yang menunggu persetujuan sambung kembali', () => {
     assert.deepEqual(t.dibuka, [32]);
   });
 
+  it('alasan menunggu menyebut isian yang akan dihapus dan bentrok hanya bila server menyalin kehadiran', () => {
+    assert.match(tombol({}).teks, /karena berbeda dengan Abseninaja atau punya isian kehadiran manual yang dapat diganti: /);
+    siapkan(SEKOLAH);
+    const pohon = renderDangkal(m.panel.default, {
+      sinkron: { aktif: true, hasil: { ...hasil, kehadiran: { disimpan: 0 } }, galat: null, memuat: false, perbarui: () => {} },
+      onBukaKelas: () => {},
+    }).render();
+    assert.match(
+      teksPohon(cariNama(pohon, 'AlertOtomatis').props.children),
+      /karena berbeda dengan Abseninaja, punya isian kehadiran manual yang akan dihapus atau dapat diganti, atau punya pertemuan yang bentrok tanggal: /,
+    );
+  });
+
   it('kelas yang sedang dibuka tidak menaut ke dirinya sendiri', () => {
     const t = tombol({ kelasKini: 31 });
     assert.deepEqual(t.tautan.map((x) => teksPohon(x)), ['VII B']);
@@ -513,6 +527,56 @@ describe('Kelas yang menunggu persetujuan sambung kembali', () => {
   it('halaman kelas dan Beranda memberi jalan membuka kelas', () => {
     const b = beranda(SEKOLAH);
     assert.equal(typeof cariNama(b.pohon, 'PanelSinkron').props.onBukaKelas, 'function');
+  });
+
+  it('sambung kembali memuat ulang kelas, ringkasan, dan evaluasi; kelas yang hilang kembali ke daftar', () => {
+    const data = {
+      kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', sumber: 'ABSENIN' },
+      siswa: [], lm: [], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [], waktu_sekolah: null,
+    };
+    siapkan(SEKOLAH, { params: { kelasId: '1' }, kueri: { masukan: { data } } });
+    const qc = new QueryClient();
+    const kunci = [['lad', 'kelas', '1', 'masukan'], ['lad', 'kelas', '1', 'ringkasan'], ['lad', 'kelas', '1', 'evaluasi'], ['lad', 'kelas']];
+    kunci.forEach((k) => qc.setQueryData(k, {}));
+    const tujuan = [];
+    globalThis.__uji.queryClient = qc;
+    globalThis.__uji.navigate = (ke) => tujuan.push(ke);
+    const { props } = cariNama(renderDangkal(m.halamanKelas.default).render(), 'SambunganKelas');
+    const basi = () => kunci.map((k) => qc.getQueryState(k).isInvalidated);
+    props.onBerubah();
+    assert.deepEqual(basi(), [true, true, true, true]);
+    assert.deepEqual(tujuan, []);
+    kunci.forEach((k) => qc.setQueryData(k, {}));
+    props.onKelasHilang();
+    assert.equal(qc.getQueryState(['lad', 'kelas']).isInvalidated, true);
+    assert.deepEqual(tujuan, ['/dashboard/guru-lad']);
+    qc.clear();
+  });
+
+  it('satu tindakan sambung kembali atau tab Kehadiran membaca masukan, ringkasan, dan evaluasi tepat sekali', async () => {
+    const data = {
+      kelas: { id: 1, nama_kelas: '8A', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', sumber: 'ABSENIN' },
+      siswa: [], lm: [], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [], waktu_sekolah: null,
+    };
+    siapkan(SEKOLAH, { params: { kelasId: '1' }, kueri: { masukan: { data } } });
+    const qc = new QueryClient();
+    const dibaca = { masukan: 0, ringkasan: 0, evaluasi: 0 };
+    const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 5); });
+    const lepas = Object.keys(dibaca).map((nama) => new QueryObserver(qc, {
+      queryKey: ['lad', 'kelas', '1', nama], queryFn: async () => { dibaca[nama] += 1; return {}; },
+    }).subscribe(() => {}));
+    await tunggu();
+    globalThis.__uji.queryClient = qc;
+    globalThis.__uji.location = { pathname: '/', state: { tab: 'kehadiran' } };
+    const pohon = renderDangkal(m.halamanKelas.default).render();
+    for (const nama of ['SambunganKelas', 'KehadiranPanel']) {
+      Object.keys(dibaca).forEach((k) => { dibaca[k] = 0; });
+      cariNama(pohon, nama).props.onBerubah();
+      await tunggu();
+      assert.deepEqual(dibaca, { masukan: 1, ringkasan: 1, evaluasi: 1 }, nama);
+    }
+    lepas.forEach((f) => f());
+    qc.clear();
   });
 
   it('layar sambung kembali dipasang per kelas pada kelas dari Abseninaja saja', () => {

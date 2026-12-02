@@ -11,13 +11,15 @@ before(async () => {
     {
       panel: 'src/apps/guru-lad/kehadiran/KehadiranPanel.jsx',
       form: 'src/apps/guru-lad/kehadiran/PertemuanFormDialog.jsx',
+      dialogIsian: 'src/apps/guru-lad/kehadiran/HapusIsianDialog.jsx',
       halaman: 'src/views/apps/guru-lad/LadKelas.jsx',
+      hasil: 'src/utils/hasilTidakPasti.js',
     },
     {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': `const tulis = (cara) => async (url, badan) => { globalThis.__kiriman.push([cara, url, badan]);
-          if (globalThis.__galat) throw globalThis.__galat; return { data: {} }; };
-          export default { get: async () => ({ data: {} }), post: tulis('post'), put: tulis('put'), patch: tulis('patch'), delete: tulis('delete') };`,
+          if (globalThis.__galat && globalThis.__kiriman.length >= (globalThis.__galatMulai ?? 1)) throw globalThis.__galat; return { data: await (globalThis.__jawabanTulis ?? {}) }; };
+          export default { get: async (url) => { globalThis.__kiriman.push(['get', url]); return { data: {} }; }, post: tulis('post'), put: tulis('put'), patch: tulis('patch'), delete: tulis('delete') };`,
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
         '^react-router$': `export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: '1' });
@@ -55,10 +57,13 @@ const galatTerkunci = () => Object.assign(new Error('x'), {
 function panel(ubah = {}) {
   globalThis.__kiriman = [];
   globalThis.__galat = null;
-  const catatan = { berubah: 0 };
+  globalThis.__jawabanTulis = undefined;
+  globalThis.__galatMulai = undefined;
+  const catatan = { berubah: 0, akses: 0 };
   const props = {
     kelasId: '1', siswa: SISWA, pertemuan: PERTEMUAN, lm: LM, kehadiran: KEHADIRAN, waktuSekolah: { hari_ini: '2027-01-12', zona: 'Asia/Jakarta' },
-    readOnly: false, kelolaMurid: false, terkunci: true, kehadiranTersedia: true, onBerubah: () => { catatan.berubah += 1; }, ...ubah,
+    readOnly: false, kelolaMurid: false, terkunci: true, kehadiranTersedia: true, onBerubah: () => { catatan.berubah += 1; },
+    onAksesBerubah: () => { catatan.akses += 1; }, ...ubah,
   };
   const r = renderDangkal(m.panel.default, props);
   const pohon = (baru) => r.render(baru ? { ...props, ...baru } : undefined);
@@ -70,7 +75,7 @@ function panel(ubah = {}) {
     return [...cariSemua(pohon(), (_e, n) => n === 'Button'), ...cariSemua(judul.aksi, (_e, n) => n === 'Button')].map((b) => teksPohon(b));
   };
   return {
-    catatan, props, pohon, semua, isian, menu, tombol,
+    catatan, props, pohon, semua, isian, menu, tombol, bongkar: r.bongkar,
     keterangan: () => cariNama(pohon(), 'JudulTab').props.keterangan,
     alert: () => cariSemua(pohon(), (_e, n) => n === 'Alert' || n === 'AlertOtomatis').map((a) => ({ ...a.props, teks: teksPohon(a.props.children) })),
   };
@@ -222,6 +227,19 @@ describe('Kelas yang terkunci di tengah pengisian', () => {
     assert.equal(pesan.durasi, 0);
   });
 
+  it('simpan yang sebagian berhasil lalu ditolak terkunci memuat ulang data satu kali saja', async () => {
+    const p = terbuka();
+    p.isian()[2].onChange({ target: { value: 'H' } });
+    p.isian()[1].onChange({ target: { value: 'H' } });
+    globalThis.__galat = galatTerkunci();
+    globalThis.__galatMulai = 2;
+    p.semua('BilahSimpan')[0].props.onSimpan();
+    await new Promise((selesai) => { setTimeout(selesai, 0); });
+    assert.equal(globalThis.__kiriman.length, 2, 'satu permintaan per pertemuan yang diubah');
+    assert.equal(p.catatan.berubah, 1);
+    assert.equal(p.alert().some((a) => /Data ini diambil dari Abseninaja/.test(a.teks)), true);
+  });
+
   it('409 TERKUNCI_ABSENIN saat menambah pertemuan dan mengurutkan memuat ulang data', async () => {
     const p = panel({ terkunci: false, pertemuan: [PERTEMUAN[0], PERTEMUAN[1]] });
     globalThis.__galat = galatTerkunci();
@@ -319,6 +337,35 @@ describe('Dialog yang terbuka saat kelas menjadi terkunci', () => {
     assert.notEqual(kunci(), pertama);
   });
 
+  it('setiap pembukaan dialog pertemuan memakai instans baru, dari ketiga pintunya', () => {
+    const p = lepas();
+    const kunci = () => p.semua('PertemuanFormDialog')[0].key;
+    const dipakai = [kunci()];
+    tambah(p);
+    dipakai.push(kunci());
+    p.pohon({ terkunci: true });
+    assert.equal(kunci(), dipakai.at(-1), 'ditutup biasa, bukan dibongkar');
+    p.menu(1).item[0].onPilih();
+    dipakai.push(kunci());
+    assert.equal(new Set(dipakai).size, 3);
+    const kosong = panel({ terkunci: false, pertemuan: [], kehadiran: [] });
+    const awal = kosong.semua('PertemuanFormDialog')[0].key;
+    kosong.semua('Button')[0].props.onClick();
+    assert.notEqual(kosong.semua('PertemuanFormDialog')[0].key, awal);
+  });
+
+  it('penutupan terlambat dari dialog pertemuan lama tidak menutup yang baru dibuka', () => {
+    const p = lepas();
+    tambah(p);
+    const lama = form(p).onTutup;
+    p.pohon({ terkunci: true });
+    p.menu(1).item[0].onPilih();
+    lama();
+    assert.equal(form(p).buka, true);
+    form(p).onTutup();
+    assert.equal(form(p).buka, false);
+  });
+
   it('penutupan terlambat dari dialog lama tidak menutup dialog yang baru dibuka', () => {
     const p = lepas();
     p.menu(1).item[2].onPilih();
@@ -329,6 +376,327 @@ describe('Dialog yang terbuka saat kelas menjadi terkunci', () => {
     assert.equal(hapus(p).buka, true);
     hapus(p).onTutup();
     assert.equal(hapus(p).buka, false);
+  });
+});
+
+describe('Hapus isian guru pada kelas tersambung (K3-6)', () => {
+  const tombolHapus = (p) => cariSemua(p.pohon(), (e) => e.props?.className === 'hapus-isian').map((e) => e.props);
+  const dialog = (p) => cariNama(p.pohon(), 'HapusIsianDialog')?.props;
+  const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 0); });
+  const pesan = (p) => p.alert().filter((a) => !/Zona/.test(a.teks)).map((a) => `${a.severity}: ${a.teks}`).join(' | ');
+  const galat = (status, kode, data = {}) => Object.assign(new Error('x'), {
+    isAxiosError: true, response: { status, headers: {}, data: { msg: 'pesan server', ...(kode ? { kode } : {}), ...data } },
+  });
+
+  it('ditawarkan hanya pada sel MANUAL atau IMPOR, dengan nama yang menyebut sasarannya', () => {
+    assert.deepEqual(tombolHapus(panel()).map((b) => b['aria-label']), [
+      'Hapus isian manual: Ahmad, pertemuan 2, Senin, 11 Januari 2027',
+      'Hapus isian dari impor: Budi, pertemuan 2, Senin, 11 Januari 2027',
+    ]);
+  });
+
+  it('tidak ditawarkan tanpa kemampuan kehadiran, pada kelas tidak terkunci, atau kelas contoh', () => {
+    for (const ubah of [{ kehadiranTersedia: false }, { terkunci: false, kelolaMurid: true }, { readOnly: true }]) {
+      const p = panel(ubah);
+      assert.equal(tombolHapus(p).length, 0, JSON.stringify(ubah));
+      p.isian()[1].onKeyDown({ key: 'Delete', preventDefault: () => {} });
+      assert.equal(dialog(p)?.sasaran ?? null, null, JSON.stringify(ubah));
+    }
+  });
+
+  it('meminta konfirmasi lebih dulu; membatalkan tidak mengirim apa pun', () => {
+    const p = panel();
+    assert.equal(dialog(p).sasaran, null);
+    tombolHapus(p)[0].onClick();
+    assert.deepEqual(
+      { ...dialog(p).sasaran },
+      { siswaId: 1, pertemuanId: 11, nama: 'Ahmad', nomor: 2, tanggal: '2027-01-11', kode: 'S', asal: 'MANUAL' },
+    );
+    assert.equal(dialog(p).buka, true);
+    assert.deepEqual(globalThis.__kiriman, []);
+    dialog(p).onTutup();
+    assert.equal(dialog(p).buka, false);
+    assert.deepEqual(globalThis.__kiriman, []);
+  });
+
+  it('tombol Delete atau Backspace pada sel membuka konfirmasi; sel salinan Abseninaja tidak', () => {
+    for (const key of ['Delete', 'Backspace']) {
+      const p = panel();
+      let dicegah = 0;
+      p.isian()[0].onKeyDown({ key, preventDefault: () => { dicegah += 1; } });
+      assert.equal(dialog(p).buka, false, 'sel ABSENIN');
+      p.isian()[2].onKeyDown({ key, preventDefault: () => { dicegah += 1; } });
+      assert.equal(dialog(p).buka, false, 'sel kosong');
+      p.isian()[1].onKeyDown({ key, preventDefault: () => { dicegah += 1; } });
+      assert.equal(dialog(p).buka, true);
+      assert.equal(dicegah, 1);
+    }
+  });
+
+  it('mengirim hanya kode null untuk sel itu, sekali, lalu memuat ulang data', async () => {
+    const p = panel();
+    tombolHapus(p)[0].onClick();
+    globalThis.__jawabanTulis = { disimpan: 0, tidak_berubah: 0, dihapus: 1, catatan_diterima: 1 };
+    const { onHapus } = dialog(p);
+    await Promise.all([onHapus(), onHapus()]);
+    await tunggu();
+    assert.deepEqual(globalThis.__kiriman, [['put', '/api/v1/lad/kelas/1/pertemuan/11/kehadiran', { catatan: [{ siswa_id: 1, kode: null }] }]]);
+    assert.equal(p.catatan.berubah, 1);
+    assert.equal(dialog(p).buka, false);
+    assert.match(pesan(p), /success: Isian Ahmad pada P2 dihapus\./);
+  });
+
+  it('jumlah permintaan tidak bertambah mengikuti jumlah baris: satu PUT satu sel dan satu muat ulang', async () => {
+    for (const [murid, jumlahPertemuan] of [[2, 2], [100, 60]]) {
+      const siswa = Array.from({ length: murid }, (_x, i) => ({ id: i + 1, urutan: i + 1, nama: `Murid ${i + 1}` }));
+      const pertemuan = Array.from({ length: jumlahPertemuan }, (_x, i) => ({
+        id: 100 + i, nomor: i + 1, tanggal: new Date(Date.UTC(2026, 6, 1 + i)).toISOString().slice(0, 10), lingkup_materi_id: null, sumber: 'ABSENIN',
+      }));
+      const kehadiran = siswa.flatMap((s) => pertemuan.map((x) => ({ pertemuan_id: x.id, siswa_id: s.id, kode: 'H', sumber: 'MANUAL' })));
+      const p = panel({ siswa, pertemuan, kehadiran });
+      assert.equal(tombolHapus(p).length, murid * jumlahPertemuan);
+      assert.deepEqual(globalThis.__kiriman, [], 'menampilkan tab tidak mengirim apa pun');
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      assert.deepEqual(globalThis.__kiriman, [['put', '/api/v1/lad/kelas/1/pertemuan/100/kehadiran', { catatan: [{ siswa_id: 1, kode: null }] }]]);
+      assert.equal(p.catatan.berubah, 1);
+    }
+  });
+
+  it('selagi dikirim dialog tidak dapat ditutup dan menyebut keadaannya', async () => {
+    const p = panel();
+    tombolHapus(p)[0].onClick();
+    let lepas;
+    globalThis.__jawabanTulis = new Promise((selesai) => { lepas = selesai; });
+    const jalan = dialog(p).onHapus();
+    await tunggu();
+    assert.equal(dialog(p).sibuk, true);
+    dialog(p).onTutup();
+    p.pohon({ kehadiran: [] });
+    assert.equal(dialog(p).buka, true, 'muat ulang di tengah kiriman tidak menutupnya');
+    lepas({ dihapus: 1 });
+    await jalan;
+    assert.equal(dialog(p).buka, false);
+  });
+
+  for (const [nama, galatnya, harapan, akses] of [
+    ['409 TERKUNCI_ABSENIN', galatTerkunci(), /warning: Data ini diambil dari Abseninaja dan tidak dapat diubah di sini\. Tidak ada yang terhapus\./, 0],
+    ['404', galat(404, null, { msg: 'Pertemuan tidak ditemukan' }), /warning: Pertemuan tidak ditemukan\. Tidak ada yang terhapus\./, 0],
+    ['422', galat(422, 'ISIAN_TIDAK_SAH', { galat: [{ kolom: 'catatan[0].siswa_id', pesan: 'murid bukan anggota kelas' }] }), /warning: .*murid bukan anggota kelas.*Tidak ada yang terhapus\./, 0],
+    ['403', galat(403), /warning: pesan server\. Tidak ada yang terhapus\./, 1],
+    ['429', galat(429, 'TERLALU_BANYAK_PERMINTAAN'), /warning: pesan server\. Tidak ada yang terhapus\./, 0],
+    ['500', galat(500), /warning: Belum pasti apakah isian Ahmad pada P2 terhapus/, 0],
+    ['putus jaringan', Object.assign(new Error('Network Error'), { isAxiosError: true }), /warning: Belum pasti apakah isian Ahmad pada P2 terhapus/, 0],
+  ]) {
+    it(`${nama}: pesan menetap, data dimuat ulang, tidak dikirim ulang, tanpa pesan berhasil`, async () => {
+      const p = panel();
+      tombolHapus(p)[0].onClick();
+      globalThis.__galat = galatnya;
+      await dialog(p).onHapus();
+      await tunggu();
+      assert.equal(globalThis.__kiriman.length, 1);
+      assert.equal(p.catatan.berubah, 1);
+      assert.equal(p.catatan.akses, akses);
+      assert.equal(dialog(p).buka, false);
+      assert.match(pesan(p), harapan);
+      assert.doesNotMatch(pesan(p), /success/);
+      assert.equal(p.alert().find((a) => a.severity === 'warning').durasi, 0);
+    });
+  }
+
+  describe('pemulihan fokus sesudah dialog hapus isian tertutup', () => {
+    // Render dangkal tidak punya DOM: wadah tabel dan wadah pesan diberi tiruan yang mencatat pemanggilan fokus.
+    const denganFokus = (p) => {
+      const catatan = { sel: [], pesan: 0, dipilih: 0 };
+      const pohon = p.pohon();
+      cariSemua(pohon, (e) => e.props?.role === 'region' && e.props?.ref).forEach((e) => {
+        e.props.ref.current = { querySelector: (pilih) => { catatan.sel.push(pilih); return { focus: () => { catatan.sel.push('fokus'); }, select: () => { catatan.dipilih += 1; } }; } };
+      });
+      const pasangPesan = () => cariSemua(p.pohon(), (e) => e.props?.tabIndex === -1 && e.props?.ref && e.props?.role !== 'region')
+        .forEach((e) => { e.props.ref.current = { focus: () => { catatan.pesan += 1; } }; });
+      pasangPesan();
+      return { catatan, pasangPesan };
+    };
+    const SEL = 'input[data-r="0"][data-c="1"]';
+
+    it('sesudah hapus berhasil fokus kembali ke sel yang dihapus isiannya, bukan ke pesan', async () => {
+      const p = panel();
+      const f = denganFokus(p);
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      assert.deepEqual(f.catatan.sel, [SEL, 'fokus']);
+      assert.equal(f.catatan.dipilih, 1);
+      assert.equal(f.catatan.pesan, 0);
+    });
+
+    it('sesudah galat fokus pindah ke wadah pesan supaya peringatan terbaca, bukan ke sel', async () => {
+      const p = panel();
+      const f = denganFokus(p);
+      tombolHapus(p)[0].onClick();
+      globalThis.__galat = galatTerkunci();
+      await dialog(p).onHapus();
+      await tunggu();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      assert.equal(f.catatan.pesan, 1);
+      assert.deepEqual(f.catatan.sel, []);
+    });
+
+    it('sesudah batal tidak ada yang difokuskan, juga bila aksi sebelumnya berhasil (fokus kembali ke pemicunya)', async () => {
+      const p = panel();
+      const f = denganFokus(p);
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      const sebelum = [f.catatan.sel.length, f.catatan.pesan];
+      tombolHapus(p)[0].onClick();
+      dialog(p).onTutup();
+      f.pasangPesan();
+      dialog(p).onSelesaiTutup();
+      assert.deepEqual([f.catatan.sel.length, f.catatan.pesan], sebelum);
+    });
+  });
+
+  describe('jawaban yang terlambat sesudah sesi berganti atau halaman dilepas', () => {
+    const tertunda = () => {
+      const p = panel();
+      tombolHapus(p)[0].onClick();
+      let selesai;
+      let gagal;
+      globalThis.__jawabanTulis = new Promise((ya, tidak) => { selesai = ya; gagal = tidak; });
+      return { p, jalan: dialog(p).onHapus(), selesai, gagal };
+    };
+
+    it('sesi berganti selagi dikirim: tanpa memuat ulang, pesan, atau pesan berhasil; dialog dan tombol dilepas', async () => {
+      const { p, jalan, selesai } = tertunda();
+      await tunggu();
+      m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+      selesai({ dihapus: 1 });
+      await jalan;
+      assert.equal(p.catatan.berubah, 0);
+      assert.equal(p.catatan.akses, 0);
+      assert.equal(pesan(p), '');
+      assert.equal(dialog(p).buka, false);
+      assert.equal(dialog(p).sibuk, false);
+      // Sesudahnya masih dapat dipakai: kiriman berikutnya tidak tertahan.
+      tombolHapus(p)[0].onClick();
+      globalThis.__jawabanTulis = { dihapus: 1 };
+      await dialog(p).onHapus();
+      await tunggu();
+      assert.equal(p.catatan.berubah, 1);
+    });
+
+    it('sesi berganti dan jawabannya 403: akses tidak dinyatakan berubah dan pesan tidak ditulis', async () => {
+      const { p, jalan, gagal } = tertunda();
+      await tunggu();
+      m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+      gagal(galat(403));
+      await jalan;
+      assert.equal(p.catatan.akses, 0);
+      assert.equal(p.catatan.berubah, 0);
+      assert.equal(pesan(p), '');
+    });
+
+    it('halaman dilepas selagi dikirim: tanpa memuat ulang atau menyatakan akses berubah', async () => {
+      for (const kejadian of ['berhasil', 'galat 403', 'galat 500']) {
+        const { p, jalan, selesai, gagal } = tertunda();
+        await tunggu();
+        p.bongkar();
+        if (kejadian === 'berhasil') selesai({ dihapus: 1 });
+        else gagal(galat(kejadian === 'galat 403' ? 403 : 500));
+        await jalan;
+        assert.equal(p.catatan.berubah, 0, kejadian);
+        assert.equal(p.catatan.akses, 0, kejadian);
+        assert.equal(pesan(p), '', kejadian);
+      }
+    });
+
+    it('tanpa pergantian sesi dan masih terpasang, jawaban tetap diproses seperti biasa', async () => {
+      const { p, jalan, selesai } = tertunda();
+      await tunggu();
+      selesai({ dihapus: 1 });
+      await jalan;
+      assert.equal(p.catatan.berubah, 1);
+      assert.match(pesan(p), /success: Isian Ahmad pada P2 dihapus\./);
+    });
+  });
+
+  it('sel yang ternyata sudah kosong disebut apa adanya; jawaban 200 yang tidak dikenal dianggap belum pasti', async () => {
+    const kosong = panel();
+    globalThis.__galat = null;
+    tombolHapus(kosong)[0].onClick();
+    globalThis.__jawabanTulis = { disimpan: 0, tidak_berubah: 0, dihapus: 0, catatan_diterima: 1 };
+    await dialog(kosong).onHapus();
+    await tunggu();
+    assert.match(pesan(kosong), /info: Sel Ahmad pada P2 sudah kosong/);
+    const aneh = panel();
+    tombolHapus(aneh)[0].onClick();
+    globalThis.__jawabanTulis = '<!doctype html>';
+    await dialog(aneh).onHapus();
+    await tunggu();
+    assert.match(pesan(aneh), /warning: Belum pasti/);
+    assert.equal(aneh.catatan.berubah, 1);
+  });
+
+  it('muat ulang yang menjadikan sel salinan, menghapusnya, atau melepas kelas menutup dialog dengan keterangan', () => {
+    for (const [ubah, harapan] of [
+      [{ kehadiran: [{ pertemuan_id: 11, siswa_id: 1, kode: 'H', sumber: 'ABSENIN' }] }, /Isian Ahmad pada P2 sekarang berasal dari Abseninaja/],
+      [{ kehadiran: [] }, /Sel Ahmad pada P2 sudah kosong/],
+      [{ terkunci: false }, /Keadaan kehadiran kelas ini berubah/],
+    ]) {
+      const p = panel();
+      tombolHapus(p)[0].onClick();
+      p.pohon(ubah);
+      assert.equal(dialog(p).buka, false, JSON.stringify(ubah));
+      assert.match(pesan(p), harapan);
+      assert.deepEqual(globalThis.__kiriman, []);
+    }
+  });
+
+  it('keterangan dan petunjuk menyebut penghapusan tanpa menjanjikan penghapusan otomatis', () => {
+    const p = panel();
+    assert.match(p.keterangan(), /isian manual atau impor yang tersimpan dapat dihapus per sel/);
+    const butir = cariNama(p.pohon(), 'PetunjukTab').props.butir.map((b) => teksPohon(b)).join(' ');
+    assert.match(butir, /tombol tempat sampah.*Delete/);
+    assert.match(butir, /menjadi Libur tidak menghapusnya sendiri/);
+    const lama = panel({ kehadiranTersedia: false });
+    assert.doesNotMatch(lama.keterangan(), /dihapus/);
+    assert.doesNotMatch(cariNama(lama.pohon(), 'PetunjukTab').props.butir.map((b) => teksPohon(b)).join(' '), /tempat sampah|Libur/);
+    assert.doesNotMatch(panel({ kehadiran: [KEHADIRAN[0]] }).keterangan(), /dapat dihapus/);
+  });
+});
+
+describe('Dialog hapus isian', () => {
+  const SASARAN = { siswaId: 1, pertemuanId: 11, nama: 'Ahmad', nomor: 2, tanggal: '2027-01-11', kode: 'S', asal: 'MANUAL' };
+  const pohon = (ubah = {}) => renderDangkal(m.dialogIsian.default, {
+    buka: true, sasaran: SASARAN, sibuk: false, onHapus: () => {}, onTutup: () => {}, onSelesaiTutup: () => {}, ...ubah,
+  }).render();
+
+  it('menyebut murid, pertemuan, nilai, dan akibatnya; Batal difokuskan lebih dulu', () => {
+    const p = pohon();
+    const teks = cariSemua(p, (_e, n) => n === 'DialogContentText').map((e) => teksPohon(e)).join(' ');
+    assert.match(teks, /Isian manual Ahmad pada P2, Senin, 11 Januari 2027: Sakit\./);
+    assert.match(teks, /belum dicatat dan tidak dihitung rekap.*tidak dapat dibuat atau diubah lagi di sini.*punya absensi.*diisi dari sana/);
+    const [batal, ya] = cariSemua(p, (_e, n) => n === 'Button').map((e) => e.props);
+    assert.equal(batal.autoFocus, true);
+    assert.equal(teksPohon(batal.children), 'Batal');
+    assert.equal(teksPohon(ya.children), 'Hapus isian');
+    assert.equal(cariNama(p, 'Dialog').props.fullWidth, true);
+  });
+
+  it('selagi dikirim tombolnya mati dan Escape tidak menutup', () => {
+    const p = pohon({ sibuk: true });
+    assert.equal(cariSemua(p, (_e, n) => n === 'Button').every((b) => b.props.disabled), true);
+    assert.equal(cariNama(p, 'Dialog').props.onClose, undefined);
   });
 });
 
@@ -385,6 +753,14 @@ describe('Halaman kelas meneruskan kunci dari server', () => {
     assert.equal(prop({ sumber: 'ABSENIN', kunci: { kehadiran: false } }).terkunci, false, 'kelas terputus');
     assert.equal(prop({ sumber: 'LAD', kunci: { kehadiran: true } }).terkunci, true);
     assert.equal(prop({ sumber: 'ABSENIN' }).terkunci, false);
+  });
+
+  it('403 saat menghapus isian membaca ulang akses', () => {
+    const p = prop({ sumber: 'ABSENIN', kunci: { kehadiran: true } });
+    const dibaca = [];
+    globalThis.__uji.queryClient.invalidateQueries = (f) => dibaca.push(f.queryKey);
+    p.onAksesBerubah();
+    assert.deepEqual(dibaca, [['lad', 'akses']]);
   });
 
   it('kemampuan kehadiran diambil dari ping', () => {

@@ -52,6 +52,8 @@ export default function PanelSinkron({ sinkron, kelasKini, onBukaKelas }) {
   if (!sinkron.aktif) return null;
   const { hasil, galat, memuat } = sinkron;
   const r = ringkasHasil(hasil);
+  // Hitungan kehadiran pada jawaban penuh hanya dikirim server yang menyalin kehadiran (28.5).
+  const alasanMenunggu = hasil?.kehadiran ? KALIMAT_KEPUTUSAN.alasanMenungguRinci : KALIMAT_KEPUTUSAN.alasanMenunggu;
 
   const alert = (jenis, sumber, severity, isi, aksi) => (ditutup[jenis] === sumber ? null : (
     <AlertOtomatis
@@ -77,7 +79,7 @@ export default function PanelSinkron({ sinkron, kelasKini, onBukaKelas }) {
     ),
     r.menunggu.length > 0 && alert('menunggu', hasil, 'info', (
       <>
-        {`Menunggu persetujuan untuk disambung kembali karena ${KALIMAT_KEPUTUSAN.alasanMenunggu}: `}
+        {`Menunggu persetujuan untuk disambung kembali karena ${alasanMenunggu}: `}
         {daftarMenunggu(r.menunggu, kelasKini, onBukaKelas)}
         . Data kelas di sini belum diubah.
       </>
