@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -26,6 +26,7 @@ import {
   bacaRingkasanSemuaKelas, daftarKelas, kunciLad, pesanGalat,
 } from 'src/apps/guru-lad/api';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { akunSekolah, bolehBuatKelas, bolehKelolaMurid } from 'src/apps/guru-lad/izin';
 import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
@@ -56,6 +57,9 @@ export default function LadBeranda() {
   const [infoPeringatan, setInfoPeringatan] = useState('');
   // Kelas yang sedang akan dihapus (membuka dialog hapus); null = dialog tertutup.
   const [hapus, setHapus] = useState(null);
+  // Keluar lalu akun lain masuk tanpa muat ulang halaman: kelas akun lama tidak boleh tertinggal di dialog akun berikutnya.
+  const nomorSesi = useSyncExternalStore(penyimpanKunciHasilTidakPasti.langgan, penyimpanKunciHasilTidakPasti.sesi);
+  useEffect(() => { setHapus(null); }, [nomorSesi]);
   const [cari, setCari] = useState('');
   const sinkron = useSinkronAbsenin(akses);
   // Disembunyikan hanya bila server menyebut false (28.7.1).

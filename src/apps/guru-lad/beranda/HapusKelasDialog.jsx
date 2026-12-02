@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography,
@@ -12,6 +12,9 @@ import {
   judulHapusKelas, kalimatHilang, kalimatKetik, kalimatLepas, kalimatMuridSekolah, kelasDialog, namaCocok, tafsirHapus, tafsirPratinjau,
 } from './hapusKelas';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+
+const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
 
 /**
  * Dialog hapus kelas (desain "1b"). Dua langkah, sengaja:
@@ -39,14 +42,26 @@ export default function HapusKelasDialog({
   const [percobaan, setPercobaan] = useState(0);
 
   const kelasId = kelas?.id ?? null;
+  // Jawaban terlambat hanya boleh bekerja bila komponen masih terpasang, sesi login sama, dan kelas yang ditampilkan
+  // masih kelas yang ditanyakan (pola KehadiranPanel). Selain itu ia dibuang tanpa menyentuh state atau induk.
+  const terpasang = useRef(true);
+  const kelasIdKini = useRef(kelasId);
+  kelasIdKini.current = kelasId;
+  useEffect(() => {
+    terpasang.current = true;
+    return () => { terpasang.current = false; };
+  }, []);
 
   // Pratinjau isian. Bergantung pada id kelas dan penghitung percobaan; `kelas`, `onSelesai`, dan `onTidakAda` sengaja
   // tidak jadi dependensi supaya render ulang induk tidak mengirim ulang permintaan.
   useEffect(() => {
     if (kelasId === null) return undefined;
     let batal = false;
+    const sesiAwal = sesi();
+    const sah = () => !batal && sesi() === sesiAwal;
     setIsian(null);
     setKelasServer(null);
+    setSibuk(false);
     setGalatMuat('');
     setBisaUlang(true);
     setGalat('');
@@ -55,10 +70,10 @@ export default function HapusKelasDialog({
     hapusKelas(kelasId, false)
       .then(() => {
         // Server tidak pernah membalas 200 tanpa konfirmasi. Bila ini terjadi, kelas sudah terhapus: jangan pura-pura belum.
-        if (!batal) onSelesai(kelas, null);
+        if (sah()) onSelesai(kelas, null);
       })
       .catch((error) => {
-        if (batal) return;
+        if (!sah()) return;
         const t = tafsirPratinjau(error);
         if (t.jenis === 'tidak_ada') onTidakAda(kelas);
         else if (t.jenis === 'isian') { setIsian(t.isian); setKelasServer(t.kelas); }
@@ -68,7 +83,7 @@ export default function HapusKelasDialog({
           if (t.jenis === 'terkunci') { setBisaUlang(false); onMuatUlang?.(); }
         }
       })
-      .finally(() => { if (!batal) setMemuat(false); });
+      .finally(() => { if (sah()) setMemuat(false); });
     return () => { batal = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kelasId, percobaan]);
@@ -82,12 +97,16 @@ export default function HapusKelasDialog({
 
   const hapus = async () => {
     if (!cocok || sibuk) return;
+    const idAwal = kelas.id;
+    const sesiAwal = sesi();
+    const masihSah = () => terpasang.current && kelasIdKini.current === idAwal && sesi() === sesiAwal;
     setSibuk(true);
     setGalat('');
     try {
-      const hasil = await hapusKelas(kelas.id, true);
-      onSelesai({ ...kelas, ...tampil }, { dihapus: hasil?.dihapus, pratinjau: isian });
+      const hasil = await hapusKelas(idAwal, true);
+      if (masihSah()) onSelesai({ ...kelas, ...tampil }, { dihapus: hasil?.dihapus, pratinjau: isian });
     } catch (error) {
+      if (!masihSah()) return;
       const t = tafsirHapus(error);
       if (t.jenis === 'tidak_ada') onTidakAda({ ...kelas, ...tampil });
       else {
@@ -95,7 +114,7 @@ export default function HapusKelasDialog({
         if (t.muatUlang) onMuatUlang?.();
       }
     } finally {
-      setSibuk(false);
+      if (masihSah()) setSibuk(false);
     }
   };
 
