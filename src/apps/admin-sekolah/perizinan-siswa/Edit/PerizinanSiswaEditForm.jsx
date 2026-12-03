@@ -41,6 +41,7 @@ const PerizinanSiswaEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
+  tombolNonaktif = false,
   perizinanId,
 }) => {
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -366,7 +367,7 @@ const PerizinanSiswaEditForm = ({
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton type="submit">Simpan</SubmitButton>
+        <SubmitButton type="submit" disabled={tombolNonaktif}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
       <Dialog

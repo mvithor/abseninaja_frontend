@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
+import AlertOtomatis from "src/components/alerts/AlertOtomatis";
+import useKeputusanIzin, { analisisGalatKeputusan } from "src/hooks/useKeputusanIzin";
 import PerizinanSiswaEditForm from "src/apps/admin-sekolah/perizinan-siswa/Edit/PerizinanSiswaEditForm";
 
 const fetchPerizinanSiswaById = async (id) => {
@@ -19,8 +21,7 @@ const fetchPerizinanSiswaById = async (id) => {
     }
 };
 
-const PerizinanSiswaEdit = () => {
-  const { id } = useParams();
+const IsiPerizinanSiswaEdit = ({ id }) => {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -67,10 +68,16 @@ const PerizinanSiswaEdit = () => {
     }
   }, [data]);
 
+  const keputusan = useKeputusanIzin();
+  const timerGalatRef = useRef(null);
+
   const mutation = useMutation({
     mutationFn: async (payload) => {
       return await axiosInstance.put(`/api/v1/admin-sekolah/perizinan-siswa/${id}`, payload);
     },
+    // Luring langsung gagal, bukan dijeda lalu terkirim sendiri saat daring.
+    networkMode: 'always',
+    retry: false,
     onSuccess: (response) => {
       setSuccess(response.data.msg || 'Perizinan berhasil diperbarui');
       queryClient.invalidateQueries({ queryKey: ['perizinanSiswa'] });
@@ -80,15 +87,19 @@ const PerizinanSiswaEdit = () => {
       }, 3000);
     },
     onError: (err) => {
-      const errorDetails = err.response?.data?.errors || [];
-      const errorMsg = err.response?.data?.msg || 'Terjadi kesalahan saat memperbarui data perizinan';
-      if (Array.isArray(errorDetails) && errorDetails.length > 0) {
-        setError(errorDetails.join(', '));
-      } else {
-        setError(errorMsg);
+      const hasil = analisisGalatKeputusan(err);
+      if (hasil.jenis === 'ditolak') {
+        setError(hasil.teks);
+        timerGalatRef.current = setTimeout(() => setError(''), 3000);
+        return;
       }
-      setTimeout(() => setError(''), 3000);
-    }
+      // Hanya daftarnya: memuat ulang detail akan menimpa isian status dan catatan admin.
+      if (hasil.jenis === 'belum_pasti') {
+        queryClient.invalidateQueries({ queryKey: ['perizinanSiswa'], exact: true, refetchType: 'all' });
+      }
+      keputusan.catat(hasil);
+    },
+    onSettled: keputusan.selesai,
   });
 
   const handleChange = (event) => {
@@ -105,6 +116,10 @@ const PerizinanSiswaEdit = () => {
       status: perizinanData.status,
       catatan_admin: perizinanData.catatan_admin ?? '',
     };
+    if (!keputusan.mulai()) return;
+    // Galat percobaan sebelumnya beserta timernya tidak boleh menyentuh percobaan ini.
+    clearTimeout(timerGalatRef.current);
+    setError('');
     mutation.mutate(payload);
   };
 
@@ -118,6 +133,11 @@ const PerizinanSiswaEdit = () => {
     <PageContainer title="Edit Perizinan Siswa" description="Edit Perizinan Siswa">
         <ParentCard title="Edit Perizinan Siswa">
             <Alerts error={error || (isError && queryError?.message)} success={success} />
+            {keputusan.pesan && (
+              <AlertOtomatis severity="warning" durasi={0} tombolTutup onTutup={keputusan.tutup} sx={{ mb: 5 }}>
+                {keputusan.pesan.teks}
+              </AlertOtomatis>
+            )}
             <PerizinanSiswaEditForm
                 perizinanData={perizinanData}
                 berkas={berkasLampiran}
@@ -125,11 +145,18 @@ const PerizinanSiswaEdit = () => {
                 handleSubmit={handleSubmit}
                 handleCancel={handleCancel}
                 isLoading={isFetching || mutation.isPending}
+                tombolNonaktif={keputusan.dijeda}
                 perizinanId={id} 
             />
         </ParentCard>
     </PageContainer>
   );
+};
+
+const PerizinanSiswaEdit = () => {
+  const { id } = useParams();
+  // Isi diikat pada id: pesan, jeda, dan isian satu izin tidak terbawa ke izin lain.
+  return <IsiPerizinanSiswaEdit key={id} id={id} />;
 };
 
 export default PerizinanSiswaEdit;

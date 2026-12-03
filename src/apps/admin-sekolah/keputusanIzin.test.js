@@ -47,8 +47,9 @@ ${[
 
 before(async () => {
   const modul = {};
-  for (const { Nama } of JENIS) {
+  for (const { Nama, jenis } of JENIS) {
     modul[`widget${Nama}`] = `src/components/dashboards-admin-sekolah/Perizinan${Nama}Widget.jsx`;
+    modul[`edit${Nama}`] = `src/views/apps/admin-sekolah/perizinan-${jenis}/Perizinan${Nama}Edit.jsx`;
   }
   m = await muatModulUji(modul, {
     tiruan: {
@@ -129,8 +130,9 @@ function pasang(komponen, props = {}, params = {}) {
 const pesanMenetap = (pohon) => cariNama(pohon, 'AlertOtomatis');
 const teksPesan = (pohon) => (pesanMenetap(pohon) ? teksPohon(pesanMenetap(pohon)) : '');
 
-for (const { jenis, Nama } of JENIS) {
+for (const { jenis, Nama, kunci } of JENIS) {
   const jalur = `/api/v1/admin-sekolah/perizinan-${jenis}`;
+  const jalurHalaman = `/dashboard/admin-sekolah/perizinan-${jenis}`;
   const getDaftar = () => get.filter((url) => url === jalur).length;
 
   describe(`Widget perizinan ${jenis}`, () => {
@@ -265,5 +267,137 @@ for (const { jenis, Nama } of JENIS) {
       await tunggu();
       assert.equal(pasangTimer.mock.calls.filter((c) => c.arguments[1] === 5000).length, 0);
     });
+  });
+
+  describe(`Halaman edit perizinan ${jenis}`, () => {
+    async function siap(id = '1') {
+      // Daftar sudah tersimpan di cache (admin datang dari daftar), jadi muat ulangnya terhitung.
+      await queryClient.fetchQuery({
+        queryKey: [kunci],
+        queryFn: async () => { get.push(jalur); return []; },
+      });
+      const luar = pasang(m[`edit${Nama}`].default, {}, { id });
+      const isi = luar.pohon();
+      luar.bongkar();
+      // Halaman tanpa pembungkus ber-`key` dirender langsung, supaya perilakunya tetap teruji apa adanya.
+      const h = isi.key === null ? pasang(m[`edit${Nama}`].default, {}, { id }) : pasang(isi.type, isi.props, { id });
+      await tunggu();
+      const form = () => cariNama(h.pohon(), `Perizinan${Nama}EditForm`).props;
+      const alerts = () => cariNama(h.pohon(), 'Alerts').props;
+      const ubah = (name, value) => form().handleChange({ target: { name, value } });
+      const kirim = () => form().handleSubmit({ preventDefault() {} });
+      ubah('status', 'Ditolak');
+      ubah('catatan_admin', 'Lampiran kurang jelas');
+      return { ...h, kunciElemen: isi.key, form, alerts, ubah, kirim };
+    }
+    const jawab = async (h, hasil, berhasil = false) => {
+      h.kirim();
+      await tunggu();
+      if (berhasil) put.at(-1).ok(hasil);
+      else put.at(-1).gagal(hasil);
+      await tunggu();
+    };
+    const isianUtuh = (h) => {
+      assert.equal(h.form().perizinanData.status, 'Ditolak');
+      assert.equal(h.form().perizinanData.catatan_admin, 'Lampiran kurang jelas');
+    };
+
+    it('429: msg server menetap, tanpa pesan berhasil, tanpa pindah halaman, isian utuh', async () => {
+      const h = await siap();
+      const sebelum = get.length;
+      await jawab(h, sibuk());
+      mock.timers.tick(60000);
+      await tunggu();
+      assert.equal(teksPesan(h.pohon()), PESAN_SERVER);
+      assert.equal(pesanMenetap(h.pohon()).props.durasi, 0);
+      assert.ok(!h.alerts().success);
+      assert.ok(!h.alerts().error);
+      assert.deepEqual(h.navigasi, []);
+      assert.equal(get.length, sebelum);
+      isianUtuh(h);
+    });
+
+    it('429: Simpan mati selama Retry-After, lalu ulang oleh pengguna berhasil seperti biasa', async () => {
+      const h = await siap();
+      await jawab(h, sibuk({ 'retry-after': '7' }));
+      assert.equal(h.form().tombolNonaktif, true);
+      mock.timers.tick(6999);
+      h.kirim();
+      await tunggu();
+      assert.equal(put.length, 1);
+      assert.equal(h.form().tombolNonaktif, true);
+      mock.timers.tick(1);
+      assert.equal(h.form().tombolNonaktif, false);
+      mock.timers.tick(60000);
+      await tunggu();
+      assert.equal(put.length, 1);
+
+      h.kirim();
+      assert.equal(pesanMenetap(h.pohon()), null);
+      await tunggu();
+      assert.equal(put.length, 2);
+      assert.deepEqual(put[1].badan, { status: 'Ditolak', catatan_admin: 'Lampiran kurang jelas' });
+      put[1].ok({ data: { msg: 'Perizinan disimpan' } });
+      await tunggu();
+      assert.equal(h.alerts().success, 'Perizinan disimpan');
+      mock.timers.tick(3000);
+      assert.deepEqual(h.navigasi, [jalurHalaman]);
+    });
+
+    it('422 dengan errors[] tetap seperti sekarang: tampil lalu hilang sesudah 3 detik', async () => {
+      const h = await siap();
+      await jawab(h, galatHttp(422, { errors: ['Status wajib', 'Catatan terlalu panjang'] }));
+      assert.equal(h.alerts().error, 'Status wajib, Catatan terlalu panjang');
+      assert.equal(pesanMenetap(h.pohon()), null);
+      assert.equal(h.form().tombolNonaktif, false);
+      mock.timers.tick(3000);
+      assert.ok(!h.alerts().error);
+      isianUtuh(h);
+    });
+
+    for (const [judul, galat] of [
+      ['tanpa jawaban', new Error('Network Error')],
+      ['504', galatHttp(504, '')],
+    ]) {
+      it(`hasil belum pasti (${judul}): pesan netral menetap, daftar dimuat ulang sekali, isian utuh`, async () => {
+        const h = await siap();
+        const daftar = getDaftar();
+        const semua = get.length;
+        await jawab(h, galat);
+        mock.timers.tick(60000);
+        await tunggu();
+        assert.equal(teksPesan(h.pohon()), PESAN_BELUM_PASTI);
+        assert.ok(!h.alerts().error);
+        assert.ok(!h.alerts().success);
+        assert.deepEqual(h.navigasi, []);
+        assert.equal(getDaftar(), daftar + 1);
+        assert.equal(get.length, semua + 1);
+        assert.equal(put.length, 1);
+        isianUtuh(h);
+      });
+    }
+
+    it('kirim ganda sebelum jawaban hanya mengirim satu PUT', async () => {
+      const h = await siap();
+      const { handleSubmit } = h.form();
+      handleSubmit({ preventDefault() {} });
+      handleSubmit({ preventDefault() {} });
+      h.kirim();
+      await tunggu();
+      assert.equal(put.length, 1);
+      assert.equal(put[0].url, `${jalur}/1`);
+    });
+
+    it('isi halaman diikat pada id, jadi pesan dan jeda tidak terbawa ke izin lain', async () => {
+      const h = await siap('1');
+      assert.equal(h.kunciElemen, '1');
+      await jawab(h, sibuk());
+      h.bongkar();
+      const lain = await siap('2');
+      assert.equal(lain.kunciElemen, '2');
+      assert.equal(pesanMenetap(lain.pohon()), null);
+      assert.equal(lain.form().tombolNonaktif, false);
+    });
+
   });
 }
