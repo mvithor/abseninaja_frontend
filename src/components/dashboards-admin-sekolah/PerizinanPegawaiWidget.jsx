@@ -6,6 +6,8 @@ import {
 import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import useKeputusanIzin, { analisisGalatKeputusan } from 'src/hooks/useKeputusanIzin';
 
 const fetchPerizinanPegawai = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/perizinan-pegawai');
@@ -38,12 +40,28 @@ const PerizinanPegawaiWidget = () => {
   const pending = all.filter((d) => d.status === 'Menunggu').slice(0, 3);
   const pendingTotal = all.filter((d) => d.status === 'Menunggu').length;
 
+  const keputusan = useKeputusanIzin();
+
   const mutation = useMutation({
     mutationFn: updateStatus,
+    // Luring langsung gagal, bukan dijeda lalu terkirim sendiri saat daring.
+    networkMode: 'always',
+    retry: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['perizinanPegawai'] });
     },
+    onError: (err) => {
+      const hasil = analisisGalatKeputusan(err);
+      if (hasil.jenis === 'belum_pasti') qc.invalidateQueries({ queryKey: ['perizinanPegawai'] });
+      keputusan.catat(hasil);
+    },
+    onSettled: keputusan.selesai,
   });
+
+  const putuskan = (id, status) => {
+    if (keputusan.mulai()) mutation.mutate({ id, status });
+  };
+  const tombolNonaktif = mutation.isPending || keputusan.dijeda;
 
   const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
 
@@ -71,6 +89,18 @@ const PerizinanPegawaiWidget = () => {
           )}
         </Box>
       </Box>
+
+      {keputusan.pesan && (
+        <AlertOtomatis
+          severity={keputusan.pesan.jenis === 'ditolak' ? 'error' : 'warning'}
+          durasi={0}
+          tombolTutup
+          onTutup={keputusan.tutup}
+          sx={{ mb: 1.5 }}
+        >
+          {keputusan.pesan.teks}
+        </AlertOtomatis>
+      )}
 
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
@@ -115,8 +145,8 @@ const PerizinanPegawaiWidget = () => {
                   <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
                     <IconButton
                       size="small"
-                      disabled={mutation.isPending}
-                      onClick={() => mutation.mutate({ id: item.id, status: 'Disetujui' })}
+                      disabled={tombolNonaktif}
+                      onClick={() => putuskan(item.id, 'Disetujui')}
                       sx={{
                         backgroundColor: '#D1FAE5', color: '#065F46', borderRadius: '6px',
                         px: 1, py: 0.5,
@@ -128,8 +158,8 @@ const PerizinanPegawaiWidget = () => {
                     </IconButton>
                     <IconButton
                       size="small"
-                      disabled={mutation.isPending}
-                      onClick={() => mutation.mutate({ id: item.id, status: 'Ditolak' })}
+                      disabled={tombolNonaktif}
+                      onClick={() => putuskan(item.id, 'Ditolak')}
                       sx={{
                         backgroundColor: '#FEE2E2', color: '#991B1B', borderRadius: '6px',
                         '&:hover': { backgroundColor: '#FECACA' },
