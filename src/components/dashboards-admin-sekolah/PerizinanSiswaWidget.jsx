@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Box, Typography, Chip, CircularProgress, IconButton,
@@ -32,23 +33,31 @@ const PerizinanSiswaWidget = () => {
   const isDark = theme.palette.mode === 'dark';
   const qc = useQueryClient();
 
-  const { data: all = [], isLoading } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['perizinanSiswa'],
     queryFn: fetchPerizinanSiswa,
     staleTime: 30000,
   });
 
-  const pending = all.filter((d) => d.status === 'Menunggu').slice(0, 4);
-  const pendingTotal = all.filter((d) => d.status === 'Menunggu').length;
+  const menunggu = (data ?? []).filter((d) => d.status === 'Menunggu');
+  const pending = menunggu.slice(0, 4);
+  const pendingTotal = menunggu.length;
 
   const keputusan = useKeputusanIzin();
+  const { lepasSelain } = keputusan;
+
+  // Baris yang sudah diputuskan (200) baru dibuka lagi bila daftar termuat dan baris itu tidak lagi Menunggu.
+  useEffect(() => {
+    if (data) lepasSelain(new Set(data.filter((d) => d.status === 'Menunggu').map((d) => d.id)));
+  }, [data, lepasSelain]);
 
   const mutation = useMutation({
     mutationFn: updateStatus,
     // Luring langsung gagal, bukan dijeda lalu terkirim sendiri saat daring.
     networkMode: 'always',
     retry: false,
-    onSuccess: () => {
+    onSuccess: (_jawaban, { id }) => {
+      keputusan.berhasil(id);
       qc.invalidateQueries({ queryKey: ['perizinanSiswa'] });
     },
     onError: (err) => {
@@ -60,7 +69,7 @@ const PerizinanSiswaWidget = () => {
   });
 
   const putuskan = (id, status) => {
-    if (keputusan.mulai()) mutation.mutate({ id, status });
+    if (keputusan.mulai(id)) mutation.mutate({ id, status });
   };
   const tombolNonaktif = mutation.isPending || keputusan.dijeda;
 
@@ -147,7 +156,7 @@ const PerizinanSiswaWidget = () => {
                   <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
                     <IconButton
                       size="small"
-                      disabled={tombolNonaktif}
+                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
                       onClick={() => putuskan(item.id, 'Disetujui')}
                       sx={{
                         backgroundColor: '#D1FAE5', color: '#065F46', borderRadius: '6px',
@@ -161,7 +170,7 @@ const PerizinanSiswaWidget = () => {
                     </IconButton>
                     <IconButton
                       size="small"
-                      disabled={tombolNonaktif}
+                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
                       onClick={() => putuskan(item.id, 'Ditolak')}
                       sx={{
                         backgroundColor: '#FEE2E2', color: '#991B1B', borderRadius: '6px',

@@ -58,7 +58,7 @@ before(async () => {
         export const useParams = () => globalThis.__uji.params;
         export const useNavigate = () => globalThis.__uji.navigate;`,
       '(^|/)axiosInstance(\\.js)?$': `export default {
-        get: async (url) => { globalThis.__get.push(url); return { data: { data: globalThis.__baris(url) } }; },
+        get: async (url) => { globalThis.__get.push(url); return { data: { data: await globalThis.__baris(url) } }; },
         put: (url, badan) => new Promise((ok, gagal) => { globalThis.__put.push({ url, badan, ok, gagal }); }),
       };`,
     },
@@ -254,6 +254,72 @@ for (const { jenis, Nama, kunci } of JENIS) {
       assert.equal(pesanMenetap(w.pohon()), null);
     });
 
+    /** Muat ulang daftar berikutnya ditahan sampai uji melepasnya (`lepas(baris)` atau `gagalkan()`). */
+    const tahanDaftar = () => {
+      const asli = globalThis.__baris;
+      const tahan = {};
+      globalThis.__baris = (url) => (url === jalur
+        ? new Promise((ok, gagal) => { tahan.lepas = ok; tahan.gagalkan = () => gagal(new Error('Network Error')); })
+        : asli(url));
+      return tahan;
+    };
+    const barisMati = (w, i) => w.tombol()[i * 2].disabled && w.tombol()[i * 2 + 1].disabled;
+    const barisHidup = (w, i) => !w.tombol()[i * 2].disabled && !w.tombol()[i * 2 + 1].disabled;
+
+    it('sesudah 200 baris itu tetap terkunci selagi daftar belum termuat: klik Tolak tidak mengirim PUT kedua', async () => {
+      const w = await siap();
+      w.setujui(0);
+      await tunggu();
+      const tahan = tahanDaftar();
+      put[0].ok({ data: {} });
+      await tunggu();
+      assert.equal(getDaftar(), 2);
+      assert.ok(barisMati(w, 0));
+      assert.ok(barisHidup(w, 1) && barisHidup(w, 2));
+      w.tombol()[1].onClick();
+      w.tombol()[0].onClick();
+      await tunggu();
+      assert.equal(put.length, 1);
+
+      tahan.lepas([{ id: '1', status: 'Disetujui' }, ...['2', '3'].map((id) => ({ id, status: 'Menunggu', jenis_izin: 'Sakit' }))]);
+      await tunggu();
+      assert.equal(w.tombol().length, 4);
+      assert.ok(semuaHidup(w));
+      assert.equal(getDaftar(), 2);
+      assert.equal(put.length, 1);
+    });
+
+    it('sesudah 200 baris lain tetap dapat diputuskan dengan satu PUT', async () => {
+      const w = await siap();
+      w.setujui(0);
+      await tunggu();
+      tahanDaftar();
+      put[0].ok({ data: {} });
+      await tunggu();
+      w.setujui(1);
+      await tunggu();
+      assert.equal(put.length, 2);
+      assert.equal(put[1].url, `${jalur}/2`);
+    });
+
+    it('muat ulang daftar gagal sesudah 200: baris yang diputuskan tetap terkunci', async () => {
+      const w = await siap();
+      w.setujui(0);
+      await tunggu();
+      const tahan = tahanDaftar();
+      put[0].ok({ data: {} });
+      await tunggu();
+      tahan.gagalkan();
+      await tunggu();
+      assert.equal(getDaftar(), 2);
+      assert.equal(w.tombol().length, 6);
+      assert.ok(barisMati(w, 0));
+      assert.ok(barisHidup(w, 1));
+      w.tombol()[1].onClick();
+      await tunggu();
+      assert.equal(put.length, 1);
+    });
+
     it('bongkar selagi jeda membersihkan timer; 429 sesudah bongkar tidak memasang timer', async () => {
       const bersih = mock.method(globalThis, 'clearTimeout');
       const w = await siap();
@@ -382,6 +448,20 @@ for (const { jenis, Nama, kunci } of JENIS) {
         isianUtuh(h);
       });
     }
+
+    it('sesudah 200 Simpan tetap mati sampai halaman dibongkar; kirim lagi tidak mengirim PUT kedua', async () => {
+      const h = await siap();
+      await jawab(h, { data: { msg: 'Perizinan disimpan' } }, true);
+      assert.equal(h.form().tombolNonaktif, true);
+      h.ubah('status', 'Disetujui');
+      h.kirim();
+      mock.timers.tick(2999);
+      await tunggu();
+      assert.equal(h.form().tombolNonaktif, true);
+      h.kirim();
+      await tunggu();
+      assert.equal(put.length, 1);
+    });
 
     it('kirim ganda sebelum jawaban hanya mengirim satu PUT', async () => {
       const h = await siap();

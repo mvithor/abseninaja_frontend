@@ -79,6 +79,8 @@ const IsiPerizinanSiswaEdit = ({ id }) => {
     networkMode: 'always',
     retry: false,
     onSuccess: (response) => {
+      // Simpan tetap mati sampai halaman dibongkar: kiriman kedua dapat membalik keputusan dan notifikasinya.
+      keputusan.berhasil(id);
       setSuccess(response.data.msg || 'Perizinan berhasil diperbarui');
       queryClient.invalidateQueries({ queryKey: ['perizinanSiswa'] });
       queryClient.invalidateQueries({ queryKey: ['perizinanSiswa', id] });
@@ -116,7 +118,7 @@ const IsiPerizinanSiswaEdit = ({ id }) => {
       status: perizinanData.status,
       catatan_admin: perizinanData.catatan_admin ?? '',
     };
-    if (!keputusan.mulai()) return;
+    if (!keputusan.mulai(id)) return;
     // Galat percobaan sebelumnya beserta timernya tidak boleh menyentuh percobaan ini.
     clearTimeout(timerGalatRef.current);
     setError('');
@@ -145,7 +147,7 @@ const IsiPerizinanSiswaEdit = ({ id }) => {
                 handleSubmit={handleSubmit}
                 handleCancel={handleCancel}
                 isLoading={isFetching || mutation.isPending}
-                tombolNonaktif={keputusan.dijeda}
+                tombolNonaktif={keputusan.dijeda || keputusan.tersimpan(id)}
                 perizinanId={id} 
             />
         </ParentCard>

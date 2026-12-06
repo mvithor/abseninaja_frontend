@@ -1,6 +1,6 @@
 // Satu aturan untuk keputusan izin murid dan pegawai (`PUT .../perizinan-siswa|pegawai/:id`): satu PUT sekaligus,
 // jeda sesudah 429, dan pesan yang menetap. Tidak pernah mengirim ulang sendiri.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { bacaRetryAfterDetik, JEDA_ULANG_BAWAAN_DETIK } from '../utils/galatUnggah.js';
 import { klasifikasiHasilTidakPasti, teksServerAman } from '../utils/hasilTidakPasti.js';
 
@@ -38,6 +38,10 @@ export default function useKeputusanIzin() {
   const memprosesRef = useRef(false);
   const timerRef = useRef(null);
   const terpasangRef = useRef(true);
+  // Sasaran (id izin) yang keputusannya sudah dijawab 200. Tetap terkunci sampai pemanggil melepasnya, supaya
+  // klik sebelum daftar atau halaman berganti tidak membalik keputusan dan mengirim notifikasi kedua.
+  const tersimpanRef = useRef(new Set());
+  const [, setVersiTersimpan] = useState(0);
 
   useEffect(() => {
     terpasangRef.current = true;
@@ -47,15 +51,33 @@ export default function useKeputusanIzin() {
     };
   }, []);
 
-  /** `false` bila kiriman lain masih berjalan atau jeda belum habis. */
-  const mulai = () => {
-    if (memprosesRef.current || timerRef.current !== null) return false;
+  /** `false` bila kiriman lain masih berjalan, jeda belum habis, atau keputusan untuk `sasaran` sudah tersimpan. */
+  const mulai = (sasaran) => {
+    if (memprosesRef.current || timerRef.current !== null || tersimpanRef.current.has(sasaran)) return false;
     memprosesRef.current = true;
     setPesan(null);
     return true;
   };
 
   const selesai = () => { memprosesRef.current = false; };
+
+  /** Dipanggil pada jawaban 200: `sasaran` terkunci sampai `lepasSelain` tidak lagi menemukannya. */
+  const berhasil = (sasaran) => {
+    tersimpanRef.current.add(sasaran);
+    if (terpasangRef.current) setVersiTersimpan((v) => v + 1);
+  };
+
+  /** Melepas kunci sasaran yang tidak ada di `masih` (mis. izin yang sudah keluar dari daftar Menunggu). */
+  const lepasSelain = useCallback((masih) => {
+    let berubah = false;
+    tersimpanRef.current.forEach((sasaran) => {
+      if (!masih.has(sasaran)) {
+        tersimpanRef.current.delete(sasaran);
+        berubah = true;
+      }
+    });
+    if (berubah && terpasangRef.current) setVersiTersimpan((v) => v + 1);
+  }, []);
 
   /** Menampilkan pesan menetap untuk hasil `analisisGalatKeputusan`; 429 sekaligus memulai jeda. */
   const catat = (hasil) => {
@@ -74,6 +96,9 @@ export default function useKeputusanIzin() {
     dijeda,
     mulai,
     selesai,
+    berhasil,
+    tersimpan: (sasaran) => tersimpanRef.current.has(sasaran),
+    lepasSelain,
     catat,
     tutup: () => setPesan(null),
     terpasang: () => terpasangRef.current,
