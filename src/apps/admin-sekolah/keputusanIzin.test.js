@@ -463,6 +463,26 @@ for (const { jenis, Nama, kunci } of JENIS) {
       assert.equal(put.length, 1);
     });
 
+    it('200 lalu halaman ditinggalkan sebelum 3 detik: timer pindah halaman dibersihkan', async () => {
+      const h = await siap();
+      await jawab(h, { data: { msg: 'Perizinan disimpan' } }, true);
+      mock.timers.tick(1000);
+      h.bongkar();
+      mock.timers.tick(60000);
+      assert.deepEqual(h.navigasi, []);
+    });
+
+    it('200 yang tiba sesudah halaman ditinggalkan tidak menjadwalkan pindah halaman', async () => {
+      const h = await siap();
+      h.kirim();
+      await tunggu();
+      h.bongkar();
+      put[0].ok({ data: { msg: 'Perizinan disimpan' } });
+      await tunggu();
+      mock.timers.tick(60000);
+      assert.deepEqual(h.navigasi, []);
+    });
+
     it('kirim ganda sebelum jawaban hanya mengirim satu PUT', async () => {
       const h = await siap();
       const { handleSubmit } = h.form();

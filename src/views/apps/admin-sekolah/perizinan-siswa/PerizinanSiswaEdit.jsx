@@ -70,6 +70,12 @@ const IsiPerizinanSiswaEdit = ({ id }) => {
 
   const keputusan = useKeputusanIzin();
   const timerGalatRef = useRef(null);
+  const timerPindahRef = useRef(null);
+
+  useEffect(() => () => {
+    clearTimeout(timerGalatRef.current);
+    clearTimeout(timerPindahRef.current);
+  }, []);
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
@@ -84,7 +90,9 @@ const IsiPerizinanSiswaEdit = ({ id }) => {
       setSuccess(response.data.msg || 'Perizinan berhasil diperbarui');
       queryClient.invalidateQueries({ queryKey: ['perizinanSiswa'] });
       queryClient.invalidateQueries({ queryKey: ['perizinanSiswa', id] });
-      setTimeout(() => {
+      // Jawaban yang tiba sesudah halaman ditinggalkan tidak boleh menarik admin kembali ke daftar.
+      if (!keputusan.terpasang()) return;
+      timerPindahRef.current = setTimeout(() => {
         navigate('/dashboard/admin-sekolah/perizinan-siswa');
       }, 3000);
     },
