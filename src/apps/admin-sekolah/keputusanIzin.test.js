@@ -3,7 +3,9 @@
 // PUT dan paling banyak satu muat ulang daftar, jeda sesudah 429, pesan yang menetap, dan isian yang tidak hilang.
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/query-core';
+import {
+  MutationObserver, QueryClient, QueryObserver, onlineManager,
+} from '@tanstack/query-core';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../utils/ujiKomponen.js';
@@ -50,6 +52,7 @@ before(async () => {
   for (const { Nama, jenis } of JENIS) {
     modul[`widget${Nama}`] = `src/components/dashboards-admin-sekolah/Perizinan${Nama}Widget.jsx`;
     modul[`edit${Nama}`] = `src/views/apps/admin-sekolah/perizinan-${jenis}/Perizinan${Nama}Edit.jsx`;
+    modul[`form${Nama}`] = `src/apps/admin-sekolah/perizinan-${jenis}/Edit/Perizinan${Nama}EditForm.jsx`;
   }
   m = await muatModulUji(modul, {
     tiruan: {
@@ -83,6 +86,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   terpasang.forEach((bongkar) => bongkar());
   queryClient.clear();
   mock.timers.reset();
@@ -128,6 +132,13 @@ function pasang(komponen, props = {}, params = {}) {
 }
 
 const pesanMenetap = (pohon) => cariNama(pohon, 'AlertOtomatis');
+
+/** Prop `Button` yang benar-benar dirender: form sungguhan, lalu `SubmitButton` sungguhan dengan prop dari form itu. */
+function tombolSimpan(Formulir, propsForm) {
+  const formulir = renderDangkal(Formulir, propsForm).render();
+  const kirim = cariNama(formulir, 'SubmitButton');
+  return cariNama(renderDangkal(kirim.type, kirim.props).render(), 'Button').props;
+}
 const teksPesan = (pohon) => (pesanMenetap(pohon) ? teksPohon(pesanMenetap(pohon)) : '');
 
 for (const { jenis, Nama, kunci } of JENIS) {
@@ -289,6 +300,28 @@ for (const { jenis, Nama, kunci } of JENIS) {
       assert.equal(put.length, 1);
     });
 
+    it('kunci baris dilepas begitu baris keluar dari Menunggu, jadi baris yang kemudian kembali Menunggu dapat diputuskan', async () => {
+      const w = await siap();
+      const asli = globalThis.__baris;
+      w.setujui(0);
+      await tunggu();
+      const tahan = tahanDaftar();
+      put[0].ok({ data: {} });
+      await tunggu();
+      tahan.lepas([{ id: '1', status: 'Disetujui' }, { id: '2', status: 'Menunggu', jenis_izin: 'Sakit' }]);
+      await tunggu();
+      assert.equal(w.tombol().length, 2);
+      globalThis.__baris = asli;
+      queryClient.invalidateQueries({ queryKey: [kunci] });
+      await tunggu();
+      assert.equal(w.tombol().length, 6);
+      assert.ok(semuaHidup(w));
+      w.setujui(0);
+      await tunggu();
+      assert.equal(put.length, 2);
+      assert.equal(put[1].url, `${jalur}/1`);
+    });
+
     it('sesudah 200 baris lain tetap dapat diputuskan dengan satu PUT', async () => {
       const w = await siap();
       w.setujui(0);
@@ -316,6 +349,20 @@ for (const { jenis, Nama, kunci } of JENIS) {
       assert.ok(barisMati(w, 0));
       assert.ok(barisHidup(w, 1));
       w.tombol()[1].onClick();
+      await tunggu();
+      assert.equal(put.length, 1);
+    });
+
+    it('luring: PUT langsung terkirim (tidak dijeda TanStack), tanpa jawaban menjadi belum pasti, tidak terkirim lagi saat daring', async () => {
+      const w = await siap();
+      onlineManager.setOnline(false);
+      w.setujui();
+      await tunggu();
+      assert.equal(put.length, 1);
+      put[0].gagal(new Error('Network Error'));
+      await tunggu();
+      assert.equal(teksPesan(w.pohon()), PESAN_BELUM_PASTI);
+      onlineManager.setOnline(true);
       await tunggu();
       assert.equal(put.length, 1);
     });
@@ -481,6 +528,33 @@ for (const { jenis, Nama, kunci } of JENIS) {
       await tunggu();
       mock.timers.tick(60000);
       assert.deepEqual(h.navigasi, []);
+    });
+
+    it('Simpan pada form sungguhan: mati selama jeda 429, hidup sesudahnya, mati lagi sesudah 200', async () => {
+      const h = await siap();
+      const Formulir = m[`form${Nama}`].default;
+      const daftar = getDaftar();
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, false);
+      await jawab(h, sibuk({ 'retry-after': '4' }));
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, true);
+      mock.timers.tick(4000);
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, false);
+      await jawab(h, { data: { msg: 'Perizinan disimpan' } }, true);
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, true);
+      assert.equal(put.length, 2);
+      assert.ok(getDaftar() - daftar <= 1);
+    });
+
+    it('luring: Simpan langsung mengirim PUT (tidak dijeda TanStack) dan tanpa jawaban menjadi belum pasti', async () => {
+      const h = await siap();
+      onlineManager.setOnline(false);
+      h.kirim();
+      await tunggu();
+      assert.equal(put.length, 1);
+      put[0].gagal(new Error('Network Error'));
+      await tunggu();
+      assert.equal(teksPesan(h.pohon()), PESAN_BELUM_PASTI);
+      isianUtuh(h);
     });
 
     it('kirim ganda sebelum jawaban hanya mengirim satu PUT', async () => {
