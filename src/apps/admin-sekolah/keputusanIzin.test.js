@@ -205,7 +205,7 @@ for (const { jenis, Nama, kunci } of JENIS) {
 
     for (const [judul, galat, pesan] of [
       ['404 dengan msg', galatHttp(404, { msg: 'Data izin tidak ditemukan' }), 'Data izin tidak ditemukan'],
-      ['500 berteks bawaan', galatHttp(500, { msg: 'Internal Server Error' }), PESAN_UMUM],
+      ['403 berteks bawaan', galatHttp(403, { msg: 'Internal Server Error' }), PESAN_UMUM],
       ['422 dengan errors[]', galatHttp(422, { errors: ['Status wajib', 'Catatan terlalu panjang'] }), 'Status wajib, Catatan terlalu panjang'],
     ]) {
       it(`galat lain (${judul}) tampil dan tombol aktif kembali`, async () => {
@@ -220,6 +220,10 @@ for (const { jenis, Nama, kunci } of JENIS) {
 
     for (const [judul, galat] of [
       ['tanpa jawaban', new Error('Network Error')],
+      // 500 dapat dikirim sesudah commit (kueri `findOne` sesudah keputusan tersimpan), jadi bukan "gagal".
+      ['500 berteks bawaan', galatHttp(500, { msg: 'Internal Server Error' })],
+      ['500 dengan msg', galatHttp(500, { msg: 'Gagal memuat ulang data izin' })],
+      ['501', galatHttp(501, {})],
       ['502', galatHttp(502, '<html>')],
       ['503', galatHttp(503, { msg: 'Service Unavailable' })],
       ['504', galatHttp(504, '')],
@@ -357,6 +361,8 @@ for (const { jenis, Nama, kunci } of JENIS) {
 
     for (const [judul, galat] of [
       ['tanpa jawaban', new Error('Network Error')],
+      ['500 berteks bawaan', galatHttp(500, { msg: 'Internal Server Error' })],
+      ['500 dengan msg', galatHttp(500, { msg: 'Gagal memuat ulang data izin' })],
       ['504', galatHttp(504, '')],
     ]) {
       it(`hasil belum pasti (${judul}): pesan netral menetap, daftar dimuat ulang sekali, isian utuh`, async () => {
