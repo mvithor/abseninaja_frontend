@@ -13,6 +13,10 @@ export const TIRUAN = {
     });
     export default { get: kirim('get'), post: kirim('post'), put: kirim('put'), patch: kirim('patch'), delete: kirim('delete') };`,
   '^react-router$': 'export const Link = function Link() { return null; };',
+  // Pembantu unduh bersama: tiap unduhan dicatat dan diselesaikan uji.
+  '(^|/)perangkatAjarApi(\\.js)?$': `export const unduhFile = (url, nama) => new Promise((ok, gagal) => {
+      globalThis.__unduhan.push({ url, nama, ok, gagal });
+    });`,
 };
 
 // Dengan jam tiruan, `setTimeout` tidak maju sendiri; mikrotugas cukup untuk menyelesaikan jawaban axios tiruan.
@@ -24,7 +28,7 @@ export const galat = (status, kode, { headers = {}, ...lain } = {}) => Object.as
 export const putus = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 
 /** Komponen lokal tanpa hook yang ikut diperluas supaya teks dan tombolnya terbaca. */
-const LOKAL = ['IsiPratinjau', 'IsiKktp', 'BarisTp', 'Peringatan', 'DaftarBerkas', 'DaftarSasaran', 'Catatan'];
+const LOKAL = ['IsiPratinjau', 'IsiKktp', 'BarisTp', 'Peringatan', 'DokumenAsli', 'DaftarBerkas', 'DaftarSasaran', 'Catatan'];
 
 export function luaskan(pohon) {
   if (Array.isArray(pohon)) return pohon.map(luaskan);

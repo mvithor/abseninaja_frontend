@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, Typography } from '@mui/material';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { unduhFile } from 'src/components/perangkat-ajar/perangkatAjarApi';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { bacaPerangkatAjar, terapkanPerangkatAjar } from '../api';
 import DialogPerangkat from './DialogPerangkat';
 import {
   BELUM_PASTI_DITUTUP, GALAT_BELUM_PASTI, daftarGanti, halanganTerapkan, hasilSah, pratinjauSah, perangkatTersedia, ringkasHasil,
-  sasaranTerpilih, susunBadan, tafsirGalatBaca, tafsirGalatTerapkan, ubahPilihan,
+  sasaranTerpilih, susunBadan, tafsirGalatBaca, tafsirGalatTerapkan, ubahPilihan, urlWordAsli,
 } from './perangkat';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
@@ -20,6 +21,8 @@ const BACAAN = Object.freeze({
   memuat: false, data: null, galatBaca: null, pilih: Object.freeze([]), diperiksa: false, revisi: false, pakaiAmbang: false, konfirmasi: false,
   // Akhir kiriman atas pratinjau ini: keterangannya, badan yang menunggu dikirim ulang, dan apakah buntu.
   catatan: null, tertunda: null, buntu: false,
+  // Unduhan Word asli atas pratinjau ini gagal.
+  galatWord: false,
 });
 // `hasil`: pesan di halaman, di luar dialog. Tidak ikut diatur ulang oleh pemuatan data kelas.
 const AWAL = Object.freeze({
@@ -52,6 +55,9 @@ export default function PerangkatAjarKelas({
   const tampilan = useRef(null);
   /** Kunci sinkron POST: klik atau Enter ganda terjadi sebelum React mengomit `sibuk`. Berisi penanda tampilannya. */
   const mengirim = useRef(null);
+  /** Satu unduhan Word sekaligus, juga bila dialog ditutup dan dibuka lagi selagi berjalan. */
+  const unduhJalan = useRef(false);
+  const [mengunduh, setMengunduh] = useState(false);
 
   useEffect(() => {
     tampilan.current = {};
@@ -200,6 +206,25 @@ export default function PerangkatAjarKelas({
   const setujuiGanti = () => { if (s.konfirmasi && bolehTerapkan()) kirim(susunBadan(s.data, kelasId, s, true)); };
   const ulangKirim = () => { if (s.tertunda && !s.jeda && milikSesi()) kirim(s.tertunda.badan); };
 
+  const bukaWord = async () => {
+    const url = urlWordAsli(s.data?.sumber);
+    if (!url || unduhJalan.current || !milikSesi()) return;
+    const id = kelasId;
+    const { data } = s;
+    unduhJalan.current = true;
+    setMengunduh(true);
+    ubah(id, { galatWord: false });
+    try {
+      await unduhFile(url, data.sumber.nama_word ?? 'kktp.docx');
+    } catch {
+      // Hanya pratinjau yang meminta unduhan itu yang menampilkan galatnya.
+      setStatus((lama) => (lama.id === id && lama.data === data ? { ...lama, galatWord: true } : lama));
+    } finally {
+      unduhJalan.current = false;
+      setMengunduh(false);
+    }
+  };
+
   if ((!tampil && !s.buka && !s.hasil) || (s.sembunyi && !s.buka)) return null;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -223,6 +248,8 @@ export default function PerangkatAjarKelas({
         kelasId={kelasId}
         kelas={kelas}
         keadaan={s}
+        mengunduh={mengunduh}
+        onBukaWord={bukaWord}
         onTutup={tutup}
         onPilihBerkas={(versiId) => muat(versiId)}
         onCobaLagi={() => { if (!s.jeda) muat(s.galatBaca?.ulang === 'bawaan' ? null : s.versiDiminta); }}

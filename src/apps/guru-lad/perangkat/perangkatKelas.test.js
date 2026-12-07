@@ -27,7 +27,13 @@ before(async () => {
   );
 });
 
-beforeEach(() => { permintaan = []; globalThis.__permintaan = permintaan; });
+let unduhan;
+beforeEach(() => {
+  permintaan = [];
+  unduhan = [];
+  globalThis.__permintaan = permintaan;
+  globalThis.__unduhan = unduhan;
+});
 
 const KELAS = {
   id: 31, nama_kelas: 'VII A', mapel: 'Akidah', jenis: 'NYATA', sumber: 'ABSENIN',
@@ -948,5 +954,112 @@ describe('Kontrak final butir 5: peringatan', () => {
     q.periksa();
     assert.equal(terapkan(q).disabled, true);
     assert.match(semuaTeks(barisTp(q.layar(), '1.2')), /Menghalangi.*Terlalu panjang/s);
+  });
+});
+
+const KALIMAT = 'Periksa dokumen Word aslinya sebelum menerapkan. Pratinjau ini hanya menampilkan isi tabel KKTP; kop, catatan, dan tulisan lain di dokumen tidak ditampilkan.';
+const kali = (teks, bagian) => teks.split(bagian).length - 1;
+
+describe('Kontrak final butir 1: kalimat tetap pada setiap dokumen yang dipratinjau', () => {
+  const BERISI = {
+    'siap tanpa peringatan': CONTOH_SIAP,
+    'siap berperingatan': { ...CONTOH_SIAP, peringatan: CONTOH_PERINGATAN },
+    usang: CONTOH_KEADAAN.usang,
+    'sudah_diterapkan berisi': { ...CONTOH_KEADAAN.sudah_diterapkan, isi: CONTOH_SIAP.isi, sasaran: [...CONTOH_KEADAAN.sudah_diterapkan.sasaran, sasaran(32)] },
+  };
+  for (const [nama, data] of Object.entries(BERISI)) {
+    it(`${nama}: teks persis, sekali, sesudah daftar kelas di dekat Terapkan`, async () => {
+      const teks = semuaTeks((await terbuka(data)).layar());
+      assert.equal(kali(teks, KALIMAT), 1);
+      assert.ok(teks.indexOf(KALIMAT) > teks.indexOf('Kelas yang diterapkan'));
+      assert.ok(teks.indexOf(KALIMAT) < teks.indexOf('Terapkan', teks.indexOf(KALIMAT)));
+    });
+  }
+
+  it('TEKS_LAIN_DI_DOKUMEN diulang di dekat Terapkan, di samping kalimat tetap', async () => {
+    const layar = (await terbuka(BERISI['siap berperingatan'])).layar();
+    const pesan = CONTOH_PERINGATAN[1].pesan;
+    const teks = semuaTeks(layar);
+    assert.equal(kali(teks, pesan), 2);
+    assert.ok(teks.lastIndexOf(pesan) > teks.indexOf('Kelas yang diterapkan'));
+  });
+
+  it('tanpa isi (belum ada pratinjau tabel): kalimat dan tombol buka dokumen tidak ada', async () => {
+    const layar = (await terbuka(CONTOH_KEADAAN.sudah_diterapkan)).layar();
+    assert.equal(kali(semuaTeks(layar), KALIMAT), 0);
+    assert.equal(tombolBernama(layar, 'Buka dokumen Word asli'), undefined);
+  });
+});
+
+describe('Kontrak final butir 2: membuka dokumen Word asli', () => {
+  const GAGAL = 'Dokumen Word asli belum dapat dibuka dari sini. Periksa berkas Word di menu Perangkat Ajar.';
+  const buka = (p) => tombolBernama(p.layar(), 'Buka dokumen Word asli') ?? tombolBernama(p.layar(), 'Mengunduh dokumen');
+
+  it('satu unduhan per klik lewat rute arsip dengan dokumen dan versi sumber; klik ganda tidak menambah', async () => {
+    const p = await terbuka();
+    assert.equal(unduhan.length, 0, 'tidak diunduh otomatis');
+    const { onClick } = buka(p);
+    onClick();
+    onClick();
+    assert.equal(unduhan.length, 1);
+    assert.equal(unduhan[0].url, '/api/v1/guru/perangkat-ajar/arsip/6f0c0e0a-1111-4a22-9c33-000000000001/word?versi=1');
+    assert.equal(unduhan[0].nama, 'kktp-akidah-vii.docx');
+    assert.equal(buka(p)['aria-disabled'], true);
+    unduhan[0].ok();
+    await tunggu();
+    assert.equal(buka(p)['aria-disabled'], false);
+    buka(p).onClick();
+    assert.equal(unduhan.length, 2);
+    assert.equal(permintaan.length, 1, 'tanpa permintaan lain');
+  });
+
+  for (const [nama, error] of [['404', galat(404, 'TIDAK_DITEMUKAN')], ['403', galat(403)], ['502', galat(502, 'PENYIMPANAN_GAGAL')], ['jaringan putus', putus()]]) {
+    it(`galat ${nama}: pesan pada tombol itu saja; Terapkan tidak terkunci dan kalimat tetap tampil`, async () => {
+      const p = await terbuka();
+      p.periksa();
+      buka(p).onClick();
+      unduhan[0].gagal(error);
+      await tunggu();
+      const teks = semuaTeks(p.layar());
+      assert.equal(kali(teks, GAGAL), 1);
+      assert.equal(kali(teks, KALIMAT), 1);
+      assert.equal(terapkan(p).disabled, false);
+      assert.equal(p.catat.akses + p.catat.berubah, 0);
+      buka(p).onClick();
+      assert.equal(kali(semuaTeks(p.layar()), GAGAL), 0, 'pesan lama hilang saat dicoba lagi');
+      assert.equal(unduhan.length, 2);
+    });
+  }
+
+  it('ditutup selagi mengunduh: tetap satu unduhan sekaligus, dan galat lamanya tidak menempel pada pratinjau baru', async () => {
+    const p = await terbuka();
+    buka(p).onClick();
+    p.dialog().onTutup();
+    p.buka();
+    permintaan[1].ok(CONTOH_KEADAAN.usang);
+    await tunggu();
+    buka(p).onClick();
+    assert.equal(unduhan.length, 1);
+    unduhan[0].gagal(putus());
+    await tunggu();
+    assert.equal(kali(semuaTeks(p.layar()), GAGAL), 0);
+    buka(p).onClick();
+    assert.equal(unduhan[1].url, '/api/v1/guru/perangkat-ajar/arsip/6f0c0e0a-1111-4a22-9c33-000000000001/word?versi=2');
+  });
+
+  it('sumber tanpa dokumen_id atau versi: tanpa tombol, kalimat tetap tampil', async () => {
+    for (const ubah of [{ dokumen_id: null }, { versi: null }]) {
+      const layar = (await terbuka({ ...CONTOH_SIAP, sumber: { ...CONTOH_SIAP.sumber, ...ubah } })).layar();
+      assert.equal(tombolBernama(layar, 'Buka dokumen Word asli'), undefined);
+      assert.equal(kali(semuaTeks(layar), KALIMAT), 1);
+    }
+  });
+
+  it('akun berganti sesudah pratinjau tiba: dokumen akun sebelumnya tidak diminta', async () => {
+    const p = await terbuka();
+    const { onClick } = buka(p);
+    m.penyimpan.penyimpanKunciHasilTidakPasti.bersihkan();
+    onClick();
+    assert.equal(unduhan.length, 0);
   });
 });

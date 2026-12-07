@@ -20,6 +20,22 @@ const teksTerisi = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' 
 const daftar = (nilai) => (Array.isArray(nilai) ? nilai.filter(Boolean) : []);
 const tanggal = (iso) => tanggalPanjang(String(iso ?? '').slice(0, 10));
 
+// ---------------------------------------------------------------- dokumen asli
+
+/** Kalimat wajib pada setiap pratinjau (28.4 "Kewajiban web"); teksnya tidak boleh diubah. */
+export const KALIMAT_PERIKSA_DOKUMEN = 'Periksa dokumen Word aslinya sebelum menerapkan. Pratinjau ini hanya menampilkan isi tabel KKTP; kop, catatan, dan tulisan lain di dokumen tidak ditampilkan.';
+export const GALAT_BUKA_WORD = 'Dokumen Word asli belum dapat dibuka dari sini. Periksa berkas Word di menu Perangkat Ajar.';
+
+/**
+ * Word asli versi yang dipratinjau (28.11, Arsip guru). Bukan `dokumen/:id/file`, yang mengalirkan PDF. Tanpa dokumen
+ * atau versi tidak ada alamatnya: tanpa `versi` server memberi versi terakhir, yang belum tentu yang dipratinjau.
+ */
+export function urlWordAsli(sumber) {
+  const { dokumen_id: id, versi } = sumber ?? {};
+  if (typeof id !== 'string' || id === '' || !Number.isInteger(versi) || versi < 1) return null;
+  return `/api/v1/guru/perangkat-ajar/arsip/${encodeURIComponent(id)}/word?versi=${versi}`;
+}
+
 // ---------------------------------------------------------------- label validasi dan peringatan
 
 const LABEL_VALIDASI = {

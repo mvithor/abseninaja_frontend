@@ -6,19 +6,21 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import IsiPratinjau from './IsiPratinjau';
 import DaftarSasaran from './DaftarSasaran';
 import KonfirmasiGanti from './KonfirmasiGanti';
+import DokumenAsli from './DokumenAsli';
 import {
-  ambangDokumen, barisAmbang, barisSasaran, daftarGanti, halanganTerapkan, perluRevisi, sasaranTerpilih, tawarkanAmbang, tawarkanTerapkan,
+  TEKS_LAIN, ambangDokumen, barisAmbang, barisSasaran, daftarGanti, daftarPeringatan, halanganTerapkan, perluRevisi,
+  sasaranTerpilih, tawarkanAmbang, tawarkanTerapkan, urlWordAsli,
 } from './perangkat';
 
 const LABEL_ULANG = { sama: 'Coba lagi', bawaan: 'Muat ulang pratinjau' };
 
 /** Dialog pratinjau perangkat ajar satu kelas. Seluruh keadaannya milik pemanggil. */
 export default function DialogPerangkat({
-  buka, kelasId, kelas, keadaan, onTutup, onPilihBerkas, onCobaLagi, onIsiManual,
+  buka, kelasId, kelas, keadaan, mengunduh, onBukaWord, onTutup, onPilihBerkas, onCobaLagi, onIsiManual,
   onCentangSasaran, onDiperiksa, onRevisi, onPakaiAmbang, onTerapkan, onSetujuGanti, onBatalGanti, onUlangKirim, onTutupCatatan,
 }) {
   const {
-    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, pakaiAmbang, konfirmasi, sibuk, catatan, tertunda, buntu,
+    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, pakaiAmbang, konfirmasi, sibuk, catatan, tertunda, buntu, galatWord,
   } = keadaan;
   const tampilTerapkan = !memuat && tawarkanTerapkan(data);
   const halangan = tampilTerapkan && !tertunda && !buntu ? halanganTerapkan(data, kelasId, keadaan) : null;
@@ -96,6 +98,15 @@ export default function DialogPerangkat({
               onRevisi={onRevisi}
             />
           )}
+          {!memuat && data?.isi && (
+            <DokumenAsli
+              teksLain={daftarPeringatan(data.peringatan).filter((p) => p.kode === TEKS_LAIN)}
+              bisaDibuka={Boolean(urlWordAsli(data.sumber))}
+              mengunduh={mengunduh}
+              galat={galatWord}
+              onBuka={onBukaWord}
+            />
+          )}
           {halangan && <Typography id="halangan-terapkan" sx={{ fontSize: 14 }}>{halangan}</Typography>}
         </Stack>
       </DialogContent>
@@ -127,6 +138,8 @@ DialogPerangkat.propTypes = {
   kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   kelas: PropTypes.object.isRequired,
   keadaan: PropTypes.object.isRequired,
+  mengunduh: PropTypes.bool.isRequired,
+  onBukaWord: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
   onPilihBerkas: PropTypes.func.isRequired,
   onCobaLagi: PropTypes.func.isRequired,
