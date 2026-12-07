@@ -2,6 +2,8 @@ import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const fetchCompliance = async () => {
@@ -75,7 +77,7 @@ const ComplianceMapelGuru = () => {
   const isDark = theme.palette.mode === 'dark';
   const timezone = useSchoolTimezone();
 
-  const { data: slots = [], isLoading, isError } = useQuery({
+  const { data: slots = [], isLoading, isError, error } = useQuery({
     queryKey: ['complianceMapelGuru'],
     queryFn: fetchCompliance,
     staleTime: 60000,
@@ -112,7 +114,9 @@ const ComplianceMapelGuru = () => {
         </Box>
       )}
 
-      {(isError || (!isLoading && slots.length === 0)) ? (
+      {adalahTanpaSemesterAktif(error) ? (
+        <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />
+      ) : (isError || (!isLoading && slots.length === 0)) ? (
         <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
           <Typography variant="caption">
             {isError ? 'Gagal memuat data compliance' : 'Belum ada jadwal mapel hari ini'}

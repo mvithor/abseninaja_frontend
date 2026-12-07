@@ -1,0 +1,58 @@
+// Dasbor admin sekolah saat libur semester: keadaan kosong (bukan galat) di halaman dan widget.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
+import { cariSemua, muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
+
+let m;
+before(async () => {
+  m = await muatModulUji({
+    halaman: 'src/views/dashboard/AdminSekolah.jsx',
+    alpha: 'src/components/dashboards-admin-sekolah/AlphaPerKelas.jsx',
+    izin: 'src/components/dashboards-admin-sekolah/PerizinanSiswaWidget.jsx',
+  }, { tiruan: { 'utils/axiosInstance$': 'export default { get() {}, put() {} };' } });
+});
+
+const galatSemester = { response: { status: 400, data: { msg: 'Semester aktif belum diatur.', kode: 'SEMESTER_AKTIF_BELUM_DIATUR' } } };
+const galat500 = { response: { status: 500, data: {} } };
+
+const jalankan = (komponen, galat) => {
+  globalThis.__uji = {
+    queryClient: new QueryClient(),
+    useQuery: () => ({ data: undefined, isLoading: false, isError: Boolean(galat), error: galat ?? null }),
+    useMutation: () => ({ mutate: () => {}, isPending: false }),
+  };
+  let pohon;
+  renderDangkal(() => { pohon = komponen(); return pohon; });
+  return pohon;
+};
+const kosong = (pohon) => cariSemua(pohon, (_el, nama) => nama === 'SemesterKosong');
+const teks = (pohon) => JSON.stringify(pohon, (k, v) => (k === '_owner' || k === '_store' ? undefined : v));
+
+describe('dasbor admin sekolah tanpa semester aktif', () => {
+  it('halaman: satu keadaan kosong lengkap untuk admin', () => {
+    const hasil = kosong(jalankan(m.halaman.default, galatSemester));
+    assert.equal(hasil.length, 1);
+    assert.equal(hasil[0].props.peran, 'admin');
+    assert.notEqual(hasil[0].props.ringkas, true);
+  });
+
+  it('halaman: galat lain tidak menampilkan keadaan semester', () => {
+    assert.equal(kosong(jalankan(m.halaman.default, galat500)).length, 0);
+  });
+
+  it('widget alpha: keadaan kosong ringkas menggantikan "Gagal memuat"', () => {
+    const pohon = jalankan(m.alpha.default, galatSemester);
+    const hasil = kosong(pohon);
+    assert.equal(hasil.length, 1);
+    assert.equal(hasil[0].props.ringkas, true);
+    assert.doesNotMatch(teks(pohon), /Gagal memuat/);
+    assert.match(teks(jalankan(m.alpha.default, galat500)), /Gagal memuat data alpha/);
+  });
+
+  it('widget perizinan murid: keadaan kosong, bukan "Tidak ada perizinan menunggu"', () => {
+    const pohon = jalankan(m.izin.default, galatSemester);
+    assert.equal(kosong(pohon).length, 1);
+    assert.doesNotMatch(teks(pohon), /Tidak ada perizinan menunggu/);
+  });
+});
