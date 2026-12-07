@@ -56,7 +56,7 @@ export const normalisasiDaftarPersona = (daftar) => {
 export const hasPersona = (user, persona) => {
   if (!user) return false;
   if (Array.isArray(user.daftarPersona)) {
-    return user.daftarPersona.some((p) => p.kode === persona);
+    return user.daftarPersona.some((p) => p?.kode === persona);
   }
   if (HANYA_DARI_SERVER.includes(persona)) return false;
   if (Array.isArray(user.personas)) return user.personas.includes(persona);

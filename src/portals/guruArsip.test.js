@@ -99,3 +99,20 @@ describe('pindah antara guru_mapel dan guru_arsip', () => {
     assert.equal(tujuanSaatDitolak(pegawai(), '/dashboard/guru-arsip'), '/forbidden');
   });
 });
+
+describe('daftarPersona hasil pemulihan yang rusak', () => {
+  it('entri null atau undefined tidak melempar dan tidak membuka portal', () => {
+    for (const daftarPersona of [[null], [undefined], [null, undefined]]) {
+      const user = { role: 'pegawai', daftarPersona, personas: ['guru_mapel'] };
+      assert.deepEqual(kunci(user), []);
+      assert.equal(hanyaPortalArsip(user), false);
+      assert.equal(tujuanSaatDitolak(user, '/dashboard/guru-lad'), '/forbidden');
+    }
+  });
+
+  it('entri utuh di sampingnya tetap terbaca, tanpa menambah akses', () => {
+    assert.deepEqual(kunci({ role: 'pegawai', daftarPersona: [null, ...daftar('guru_mapel'), undefined] }), ['guru']);
+    assert.deepEqual(kunci({ role: 'guru mandiri', daftarPersona: [null, ...daftar('guru_arsip')] }), []);
+    assert.deepEqual(kunci({ role: 'admin sekolah', daftarPersona: [null] }), ['admin-sekolah']);
+  });
+});
