@@ -26,6 +26,7 @@ const PerizinanPegawaiEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
+  tombolNonaktif = false,
 }) => {
   const berkasLampiran = berkas ?? perizinanData?.berkas ?? null;
   if (isLoading) {
@@ -177,7 +178,7 @@ const PerizinanPegawaiEditForm = ({
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton type="submit">Simpan</SubmitButton>
+        <SubmitButton type="submit" disabled={tombolNonaktif}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>

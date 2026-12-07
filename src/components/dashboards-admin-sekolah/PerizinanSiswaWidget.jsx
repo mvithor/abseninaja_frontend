@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Box, Typography, Chip, CircularProgress, IconButton,
@@ -6,6 +7,8 @@ import {
 import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import useKeputusanIzin, { analisisGalatKeputusan } from 'src/hooks/useKeputusanIzin';
 
 const fetchPerizinanSiswa = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/perizinan-siswa');
@@ -30,21 +33,45 @@ const PerizinanSiswaWidget = () => {
   const isDark = theme.palette.mode === 'dark';
   const qc = useQueryClient();
 
-  const { data: all = [], isLoading } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['perizinanSiswa'],
     queryFn: fetchPerizinanSiswa,
     staleTime: 30000,
   });
 
-  const pending = all.filter((d) => d.status === 'Menunggu').slice(0, 4);
-  const pendingTotal = all.filter((d) => d.status === 'Menunggu').length;
+  const menunggu = (data ?? []).filter((d) => d.status === 'Menunggu');
+  const pending = menunggu.slice(0, 4);
+  const pendingTotal = menunggu.length;
+
+  const keputusan = useKeputusanIzin();
+  const { lepasSelain } = keputusan;
+
+  // Baris yang sudah diputuskan (200) baru dibuka lagi bila daftar termuat dan baris itu tidak lagi Menunggu.
+  useEffect(() => {
+    if (data) lepasSelain(new Set(data.filter((d) => d.status === 'Menunggu').map((d) => d.id)));
+  }, [data, lepasSelain]);
 
   const mutation = useMutation({
     mutationFn: updateStatus,
-    onSuccess: () => {
+    // Luring langsung gagal, bukan dijeda lalu terkirim sendiri saat daring.
+    networkMode: 'always',
+    retry: false,
+    onSuccess: (_jawaban, { id }) => {
+      keputusan.berhasil(id);
       qc.invalidateQueries({ queryKey: ['perizinanSiswa'] });
     },
+    onError: (err) => {
+      const hasil = analisisGalatKeputusan(err);
+      if (hasil.jenis === 'belum_pasti') qc.invalidateQueries({ queryKey: ['perizinanSiswa'] });
+      keputusan.catat(hasil);
+    },
+    onSettled: keputusan.selesai,
   });
+
+  const putuskan = (id, status) => {
+    if (keputusan.mulai(id)) mutation.mutate({ id, status });
+  };
+  const tombolNonaktif = mutation.isPending || keputusan.dijeda;
 
   const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
 
@@ -72,6 +99,18 @@ const PerizinanSiswaWidget = () => {
           )}
         </Box>
       </Box>
+
+      {keputusan.pesan && (
+        <AlertOtomatis
+          severity={keputusan.pesan.jenis === 'ditolak' ? 'error' : 'warning'}
+          durasi={0}
+          tombolTutup
+          onTutup={keputusan.tutup}
+          sx={{ mb: 1.5 }}
+        >
+          {keputusan.pesan.teks}
+        </AlertOtomatis>
+      )}
 
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
@@ -117,8 +156,8 @@ const PerizinanSiswaWidget = () => {
                   <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
                     <IconButton
                       size="small"
-                      disabled={mutation.isPending}
-                      onClick={() => mutation.mutate({ id: item.id, status: 'Disetujui' })}
+                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
+                      onClick={() => putuskan(item.id, 'Disetujui')}
                       sx={{
                         backgroundColor: '#D1FAE5', color: '#065F46', borderRadius: '6px',
                         px: 1, py: 0.5,
@@ -131,8 +170,8 @@ const PerizinanSiswaWidget = () => {
                     </IconButton>
                     <IconButton
                       size="small"
-                      disabled={mutation.isPending}
-                      onClick={() => mutation.mutate({ id: item.id, status: 'Ditolak' })}
+                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
+                      onClick={() => putuskan(item.id, 'Ditolak')}
                       sx={{
                         backgroundColor: '#FEE2E2', color: '#991B1B', borderRadius: '6px',
                         '&:hover': { backgroundColor: '#FECACA' },
