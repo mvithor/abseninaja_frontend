@@ -156,3 +156,63 @@ describe('butir 3: wajib tanggal ditahan di layar tanpa permintaan', () => {
     assert.equal(terkirim.length, 1);
   });
 });
+
+const galatTanpaOffering = () => Object.assign(new Error('409'), {
+  response: { status: 409, data: { kode: 'SEMESTER_TANPA_OFFERING', msg: 'x' } },
+});
+const LENGKAP = Object.freeze({
+  semester: 'ganjil', tahun_ajaran_id: 'ta-1', is_aktif: 'true', tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19',
+});
+
+describe('butir 4: konfirmasi lama semester sebelum mengirim', () => {
+  it('tambah: Simpan hanya membuka konfirmasi; Batal tidak mengirim dan isian tetap; Ya mengirim satu kali', () => {
+    const f = formTambah();
+    f.isi(LENGKAP);
+    f.simpan();
+    assert.equal(terkirim.length, 0);
+    assert.equal(f.cari('DialogKonfirmasiTanggal').props.ringkasan.minggu, 23);
+    f.cari('DialogKonfirmasiTanggal').props.onBatal();
+    assert.equal(f.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
+    assert.equal(terkirim.length, 0);
+    assert.equal(f.cari('IsianTanggalSemester').props.nilai.tanggal_selesai, '2026-12-19');
+
+    f.simpan();
+    const ya = f.cari('DialogKonfirmasiTanggal').props.onKonfirmasi;
+    ya();
+    ya();
+    assert.equal(terkirim.length, 1, 'klik ganda tetap satu permintaan');
+    assert.equal(terkirim[0].data.tanggal_mulai, '2026-07-13');
+    assert.equal(f.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
+  });
+
+  it('tambah: kirim ulang tanpa offering membawa tanggal dan tidak menanyakannya lagi', () => {
+    const f = formTambah();
+    f.isi(LENGKAP);
+    f.simpan();
+    f.cari('DialogKonfirmasiTanggal').props.onKonfirmasi();
+    f.r.render();
+    opsiMutasi.onError(galatTanpaOffering(), terkirim[0]);
+    opsiMutasi.onSettled();
+    f.cari('DialogKonfirmasiTanpaOffering').props.onKonfirmasi();
+    assert.equal(terkirim.length, 2);
+    assert.equal(terkirim[1].data.konfirmasi_tanpa_offering, true);
+    assert.equal(terkirim[1].data.tanggal_selesai, '2026-12-19');
+    assert.equal(f.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
+  });
+
+  it('ubah: aktivasi dengan tanggal baru dikonfirmasi dulu, lalu dialog tanpa offering tanpa tanya tanggal lagi', () => {
+    const u = layarUbah(DETAIL);
+    u.isi({ is_aktif: 'true', tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19' });
+    u.simpan();
+    assert.equal(terkirim.length, 0);
+    u.cari('DialogKonfirmasiTanggal').props.onKonfirmasi();
+    u.r.render();
+    assert.equal(terkirim.length, 1);
+    opsiMutasi.onError(galatTanpaOffering(), terkirim[0]);
+    opsiMutasi.onSettled();
+    u.cari('DialogKonfirmasiTanpaOffering').props.onKonfirmasi();
+    assert.equal(terkirim.length, 2);
+    assert.equal(terkirim[1].data.tanggal_mulai, '2026-07-13');
+    assert.equal(u.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
+  });
+});

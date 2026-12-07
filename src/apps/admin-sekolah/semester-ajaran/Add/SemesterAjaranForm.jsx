@@ -28,6 +28,7 @@ import {
   reducerKonfirmasiSemester,
 } from "../aktivasiSemester";
 import IsianTanggalSemester from "../IsianTanggalSemester";
+import DialogKonfirmasiTanggal from "../DialogKonfirmasiTanggal";
 import { keteranganTanggal, rencanaSimpanTanggal } from "../tanggalSemester";
 
 const semesterOptions = [
@@ -61,6 +62,8 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
 
   const [localError, setLocalError] = useState("");
   const [galatTanggal, setGalatTanggal] = useState("");
+  // permintaan yang menunggu persetujuan lama semester: { ringkasan, permintaan }
+  const [tanggalTertunda, setTanggalTertunda] = useState(null);
   const kunciKirimRef = useRef(false);
 
   const {
@@ -192,6 +195,18 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     }));
   };
 
+  const kirim = (permintaan) => {
+    kunciKirimRef.current = true;
+    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
+    mutation.mutate(permintaan);
+  };
+
+  const handleKonfirmasiTanggal = () => {
+    if (terkunci() || !tanggalTertunda) return;
+    setTanggalTertunda(null);
+    kirim(tanggalTertunda.permintaan);
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     if (terkunci()) return;
@@ -220,10 +235,12 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       return;
     }
 
-    kunciKirimRef.current = true;
-    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
     const permintaan = buatPermintaanTambahSemester(rencana.isian);
-    mutation.mutate(permintaan);
+    if (rencana.konfirmasi) {
+      setTanggalTertunda({ ringkasan: rencana.konfirmasi, permintaan });
+      return;
+    }
+    kirim(permintaan);
   };
 
   // satu jalur kirim ulang dari dialog tanpa offering: tetap aktifkan, atau simpan nonaktif lalu salin
@@ -347,6 +364,11 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
           </CancelButton>
         </Grid>
       </Grid>
+      <DialogKonfirmasiTanggal
+        ringkasan={tanggalTertunda?.ringkasan ?? null}
+        onBatal={() => setTanggalTertunda(null)}
+        onKonfirmasi={handleKonfirmasiTanggal}
+      />
       <DialogKonfirmasiTanpaOffering
         open={konfirmasi.terbuka}
         pesan={konfirmasi.pesan}

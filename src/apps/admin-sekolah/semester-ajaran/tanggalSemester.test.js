@@ -12,7 +12,15 @@ import {
   reducerKonfirmasiSemester,
 } from './aktivasiSemester.js';
 import { isiAwalFormEditSemester } from './Edit/formEditSemester.js';
-import { bacaTanggal, keteranganTanggal, rencanaSimpanTanggal, serverTanpaTanggal } from './tanggalSemester.js';
+import {
+  bacaTanggal,
+  formatRentangTanggal,
+  jumlahMingguSemester,
+  keteranganTanggal,
+  rencanaSimpanTanggal,
+  ringkasanKonfirmasiTanggal,
+  serverTanpaTanggal,
+} from './tanggalSemester.js';
 
 const ISIAN = Object.freeze({ tahun_ajaran_id: 'ta-1', semester: 'ganjil', is_aktif: 'false', is_locked: 'false' });
 const BERTANGGAL = Object.freeze({ ...ISIAN, tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19' });
@@ -121,5 +129,62 @@ describe('W9-1 butir 3: tanggal wajib saat membuat semester aktif atau mengaktif
     assert.match(keteranganTanggal({ aktif: true }), /Wajib diisi/);
     assert.match(keteranganTanggal({ aktif: true, sudahAktif: true }), /belum bertanggal/);
     assert.doesNotMatch(keteranganTanggal({ aktif: false }), /Wajib|belum bertanggal/);
+  });
+});
+
+// tanggal ke-`hari` rentang yang mulai 2026-01-01 (hari pertama = 1), dihitung tanpa zona waktu perangkat
+const selesaiSesudah = (hari) => new Date(Date.UTC(2026, 0, hari)).toISOString().slice(0, 10);
+
+describe('W9-1 butir 4: lama semester dan konfirmasinya', () => {
+  it('minggu = hari kalender termasuk kedua ujung dibagi 7, dibulatkan ke terdekat; batas 14 dan 30', () => {
+    for (const [hari, minggu, janggal] of [
+      [94, 13, true], [95, 14, false], [98, 14, false], [101, 14, false], [102, 15, false],
+      [206, 29, false], [207, 30, false], [213, 30, false], [214, 31, true],
+    ]) {
+      const ringkas = ringkasanKonfirmasiTanggal('2026-01-01', selesaiSesudah(hari));
+      assert.equal(ringkas.minggu, minggu, `${hari} hari`);
+      assert.equal(ringkas.janggal, janggal, `${hari} hari`);
+      assert.equal(Boolean(ringkas.peringatan), janggal, `${hari} hari`);
+    }
+  });
+
+  it('peringatan menyebut arah janggalnya', () => {
+    assert.match(ringkasanKonfirmasiTanggal('2026-01-01', selesaiSesudah(30)).peringatan, /kurang dari 14 minggu/);
+    assert.match(ringkasanKonfirmasiTanggal('2026-01-01', selesaiSesudah(300)).peringatan, /lebih dari 30 minggu/);
+  });
+
+  it('sama di Asia/Jakarta, Asia/Jayapura, dan America/Los_Angeles (termasuk pergantian jam musim)', () => {
+    const asal = process.env.TZ;
+    const selisih = new Set();
+    try {
+      for (const zona of ['Asia/Jakarta', 'Asia/Jayapura', 'America/Los_Angeles']) {
+        process.env.TZ = zona;
+        selisih.add(new Date(2026, 0, 1).getTimezoneOffset());
+        assert.equal(
+          ringkasanKonfirmasiTanggal('2026-07-13', '2026-12-19').pesan,
+          'Semester berlangsung 23 minggu (13 Juli – 19 Desember 2026). Benar?',
+          zona,
+        );
+        assert.equal(jumlahMingguSemester('2026-03-01', '2026-06-06'), 14, `${zona}: 98 hari lewat 8 Maret`);
+        assert.equal(formatRentangTanggal('2026-01-01', '2026-12-31'), '1 Januari – 31 Desember 2026', zona);
+        assert.deepEqual(bacaTanggal('2026-03-08'), { tahun: 2026, bulan: 3, hari: 8 }, zona);
+      }
+    } finally {
+      if (asal === undefined) delete process.env.TZ;
+      else process.env.TZ = asal;
+    }
+    assert.equal(selisih.size, 3, 'zona waktu uji benar-benar berganti');
+  });
+
+  it('beda tahun menulis kedua tahun', () => {
+    assert.equal(formatRentangTanggal('2026-12-28', '2027-06-19'), '28 Desember 2026 – 19 Juni 2027');
+  });
+
+  it('konfirmasi hanya untuk tanggal baru atau berubah', () => {
+    assert.equal(rencanaSimpanTanggal(KOSONG).konfirmasi, null);
+    assert.equal(rencanaSimpanTanggal(BERTANGGAL, { tersimpan: TERSIMPAN }).konfirmasi, null);
+    assert.equal(rencanaSimpanTanggal(BERTANGGAL).konfirmasi.minggu, 23);
+    const geser = { ...BERTANGGAL, tanggal_mulai: '2026-07-14' };
+    assert.ok(rencanaSimpanTanggal(geser, { tersimpan: TERSIMPAN }).konfirmasi);
   });
 });

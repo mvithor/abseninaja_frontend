@@ -41,6 +41,7 @@ import {
   serverTanpaTanggal,
   tanggalTersimpan,
 } from "src/apps/admin-sekolah/semester-ajaran/tanggalSemester";
+import DialogKonfirmasiTanggal from "src/apps/admin-sekolah/semester-ajaran/DialogKonfirmasiTanggal";
 
 const DAFTAR_SEMESTER = "/dashboard/admin-sekolah/semester-ajaran";
 
@@ -134,6 +135,8 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
   const [success, setSuccess] = useState("");
   const [localError, setLocalError] = useState("");
   const [galatTanggal, setGalatTanggal] = useState("");
+  // permintaan yang menunggu persetujuan lama semester: { ringkasan, permintaan }
+  const [tanggalTertunda, setTanggalTertunda] = useState(null);
   const tersimpan = useMemo(() => tanggalTersimpan(awal), [awal]);
   // sesudah kirim tanggal yang hasilnya belum pasti, nilai tersimpan tidak lagi diketahui: kirim tanggal apa adanya
   const [tanggalDiragukan, setTanggalDiragukan] = useState(false);
@@ -218,6 +221,18 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
     }));
   };
 
+  const kirim = (permintaan) => {
+    kunciKirimRef.current = true;
+    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
+    mutation.mutate(permintaan);
+  };
+
+  const handleKonfirmasiTanggal = () => {
+    if (terkunci() || !tanggalTertunda) return;
+    setTanggalTertunda(null);
+    kirim(tanggalTertunda.permintaan);
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     if (terkunci()) return;
@@ -253,10 +268,12 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
       return;
     }
 
-    kunciKirimRef.current = true;
-    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
     const permintaan = buatPermintaanUbahSemester(id, rencana.isian);
-    mutation.mutate(permintaan);
+    if (rencana.konfirmasi) {
+      setTanggalTertunda({ ringkasan: rencana.konfirmasi, permintaan });
+      return;
+    }
+    kirim(permintaan);
   };
 
   const handleKonfirmasiTanpaOffering = () => {
@@ -311,6 +328,11 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
           sudahAktif: awal?.is_aktif === true,
         })}
         galatTanggal={galatTanggal}
+      />
+      <DialogKonfirmasiTanggal
+        ringkasan={tanggalTertunda?.ringkasan ?? null}
+        onBatal={() => setTanggalTertunda(null)}
+        onKonfirmasi={handleKonfirmasiTanggal}
       />
       <DialogKonfirmasiTanpaOffering
         open={konfirmasi.terbuka}

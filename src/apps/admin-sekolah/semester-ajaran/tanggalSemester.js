@@ -39,6 +39,47 @@ export function formatRentangTanggal(mulai, selesai) {
   return `${awal} – ${hariBulan(b)} ${b.tahun}`;
 }
 
+export const MINGGU_WAJAR_MIN = 14;
+export const MINGGU_WAJAR_MAKS = 30;
+const MS_PER_HARI = 86_400_000;
+
+// nomor hari kalender di UTC (tanpa jam musim), hanya untuk menghitung selisih
+const nomorHari = (t) => {
+  const utc = new Date(Date.UTC(2000, 0, 1));
+  utc.setUTCFullYear(t.tahun, t.bulan - 1, t.hari);
+  return utc.getTime() / MS_PER_HARI;
+};
+
+/**
+ * Lama semester dalam minggu. Definisi: banyaknya hari kalender TERMASUK kedua ujung (sama dengan server) dibagi 7,
+ * dibulatkan ke bilangan bulat TERDEKAT (sisa 4 hari atau lebih naik). Jadi 95-101 hari = 14 minggu, 207-213 hari = 30.
+ * Null bila salah satu tanggal tidak sah.
+ */
+export function jumlahMingguSemester(mulai, selesai) {
+  const a = bacaTanggal(mulai);
+  const b = bacaTanggal(selesai);
+  if (!a || !b) return null;
+  return Math.round((nomorHari(b) - nomorHari(a) + 1) / 7);
+}
+
+/** Isi dialog konfirmasi; `janggal` bila lamanya (angka yang ditampilkan) di luar 14-30 minggu. */
+export function ringkasanKonfirmasiTanggal(mulai, selesai) {
+  const minggu = jumlahMingguSemester(mulai, selesai);
+  const lama = minggu < 1 ? 'kurang dari 1 minggu' : `${minggu} minggu`;
+  let arah = '';
+  if (minggu < MINGGU_WAJAR_MIN) arah = `kurang dari ${MINGGU_WAJAR_MIN} minggu`;
+  else if (minggu > MINGGU_WAJAR_MAKS) arah = `lebih dari ${MINGGU_WAJAR_MAKS} minggu`;
+  return {
+    minggu,
+    pesan: `Semester berlangsung ${lama} (${formatRentangTanggal(mulai, selesai)}). Benar?`,
+    janggal: Boolean(arah),
+    peringatan: arah
+      ? `Lama semester ini ${arah}, tidak seperti biasanya. Rekap guru mengikuti tanggal ini, `
+        + 'sehingga tanggal yang salah membuat rekap terpotong atau keliru.'
+      : '',
+  };
+}
+
 const teks = (nilai) => (typeof nilai === 'string' ? nilai.trim() : '');
 
 /** Tanggal tersimpan dari detail/baris semester; `''` untuk null maupun server lama yang tidak mengirim bidangnya. */
@@ -53,7 +94,7 @@ export const serverTanpaTanggal = (detail) => Boolean(detail) && detail.tanggal_
 
 /**
  * Rencana simpan dari isian form: `galat` terisi = ditahan tanpa permintaan; selain itu `isian` adalah isian yang boleh
- * dibangun menjadi badan permintaan. Tanggal yang tidak berubah dari yang tersimpan tidak ikut dikirim (server
+ * dibangun menjadi badan permintaan, dan `konfirmasi` (hanya tanggal baru atau berubah) wajib disetujui lebih dulu. Tanggal yang tidak berubah dari yang tersimpan tidak ikut dikirim (server
  * mempertahankannya), sehingga simpan hal lain tidak menimpa tanggal.
  */
 export function rencanaSimpanTanggal(isian, {
@@ -61,7 +102,7 @@ export function rencanaSimpanTanggal(isian, {
 } = {}) {
   const mulai = teks(isian?.tanggal_mulai);
   const selesai = teks(isian?.tanggal_selesai);
-  const tahan = (galat) => ({ galat, isian: null });
+  const tahan = (galat) => ({ galat, isian: null, konfirmasi: null });
 
   if (!mulai && !selesai && (tersimpan.mulai || tersimpan.selesai)) {
     const rentang = formatRentangTanggal(tersimpan.mulai, tersimpan.selesai);
@@ -86,6 +127,7 @@ export function rencanaSimpanTanggal(isian, {
   return {
     galat: '',
     isian: { ...isian, tanggal_mulai: berubah ? mulai : '', tanggal_selesai: berubah ? selesai : '' },
+    konfirmasi: berubah ? ringkasanKonfirmasiTanggal(mulai, selesai) : null,
   };
 }
 
