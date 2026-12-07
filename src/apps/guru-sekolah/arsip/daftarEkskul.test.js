@@ -3,7 +3,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, renderDangkal } from '../../../utils/ujiKomponen.js';
 import {
-  daftarEkskul, galatHttp, muatArsipEkskul, pasang, TA_AKTIF, TA_LALU, tunggu,
+  daftarEkskul, galatHttp, muatArsipEkskul, pasang, TA_AKTIF, TA_LALU, TAHUN, tunggu,
 } from './ujiArsip.js';
 
 const URL_DAFTAR = '/api/v1/guru/arsip/ekskul';
@@ -101,7 +101,8 @@ describe('daftar rekap ekskul', () => {
   });
 
   it('jawaban berbentuk tidak terduga tidak melempar galat yang menjatuhkan halaman', async () => {
-    for (const badan of [{ tahun_ajaran: {}, data: {} }, '<!doctype html>', null]) {
+    // `data` berupa teks punya `length` tetapi bukan larik: tanpa pengaman, pengelompokan semester melempar.
+    for (const badan of [{ tahun_ajaran: {}, data: {} }, { tahun_ajaran: TAHUN, data: 'rusak' }, '<!doctype html>', null]) {
       const h = buka(() => ok(badan));
       await tunggu();
       assert.doesNotThrow(() => h.teks(), JSON.stringify(badan));
