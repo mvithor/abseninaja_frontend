@@ -9,6 +9,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import IsianTanggalSemester from "../IsianTanggalSemester";
 
 const semesterOptions = [
   { value: "ganjil", label: "Ganjil" },
@@ -37,6 +38,9 @@ const SemesterAjaranEditForm = ({
   handleCancel,
   isLoading,
   isSubmitting = false,
+  keteranganTanggal = "",
+  galatTanggal = "",
+  tanggalTerkunci = false,
 }) => {
   const isLocked = convertBooleanToString(semesterData.is_locked) === "true";
 
@@ -194,6 +198,18 @@ const SemesterAjaranEditForm = ({
             ))}
           </CustomSelect>
         </Grid>
+
+        {/* Tanggal semester */}
+        <IsianTanggalSemester
+          nilai={{
+            tanggal_mulai: semesterData.tanggal_mulai,
+            tanggal_selesai: semesterData.tanggal_selesai,
+          }}
+          onChange={handleLocalChange}
+          disabled={isLocked || tanggalTerkunci || isSubmitting}
+          keterangan={keteranganTanggal}
+          galat={galatTanggal}
+        />
 
         {/* Tombol */}
         <Grid size={{ xs: 12 }}>

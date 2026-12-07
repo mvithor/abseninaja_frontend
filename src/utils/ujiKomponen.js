@@ -21,7 +21,7 @@ const AKAR_SRC = fileURLToPath(new URL('..', import.meta.url));
 const wajib = createRequire(import.meta.url);
 
 const KAIT_REACT = [
-  'useState', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useLayoutEffect', 'useId', 'useSyncExternalStore',
+  'useState', 'useReducer', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useLayoutEffect', 'useId', 'useSyncExternalStore',
 ];
 
 const sumberReact = () => `
@@ -175,6 +175,13 @@ export function renderDangkal(komponen, props = {}) {
         slot[n] = isi;
       }
       return [slot[n].nilai, slot[n].setel];
+    },
+    useReducer(reducer, awal, init) {
+      const n = urut;
+      const [nilai, setel] = kait.useState(init ? () => init(awal) : awal);
+      slot[n].reducer = reducer;
+      slot[n].kirim ??= (aksi) => setel((lama) => slot[n].reducer(lama, aksi));
+      return [nilai, slot[n].kirim];
     },
     useRef(awal) {
       const n = urut++;

@@ -82,6 +82,8 @@ export function isiAwalFormEditSemester(detail, { opsiTahun = TAHUN_AJARAN_KOSON
       tahun_ajaran_id: kosongkan ? '' : tahunId,
       is_aktif: detail?.is_aktif === true ? 'true' : 'false',
       is_locked: terkunci ? 'true' : 'false',
+      tanggal_mulai: detail?.tanggal_mulai || '',
+      tanggal_selesai: detail?.tanggal_selesai || '',
     },
     catatanTahun: kosongkan ? CATATAN_TAHUN_TERKUNCI : '',
   };

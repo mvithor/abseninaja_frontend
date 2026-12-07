@@ -18,8 +18,10 @@ import {
 } from '@mui/material';
 import { IconCopy, IconEdit } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import { statusBarisSemester } from './barisSemester';
+import { periodeBaris, statusBarisSemester } from './barisSemester';
 import { bolehSalinKe } from '../salin/salinSemester';
+
+const JUMLAH_KOLOM = 7;
 
 const SemesterAjaranTable = ({
   semester,
@@ -58,6 +60,11 @@ const SemesterAjaranTable = ({
               </TableCell>
               <TableCell align="center">
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>
+                  Periode
+                </Typography>
+              </TableCell>
+              <TableCell align="center">
+                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
                   Status Semester
                 </Typography>
               </TableCell>
@@ -77,7 +84,7 @@ const SemesterAjaranTable = ({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={JUMLAH_KOLOM}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -92,7 +99,7 @@ const SemesterAjaranTable = ({
               </TableRow>
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={JUMLAH_KOLOM}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -109,7 +116,7 @@ const SemesterAjaranTable = ({
               </TableRow>
             ) : semester.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={JUMLAH_KOLOM}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -133,6 +140,7 @@ const SemesterAjaranTable = ({
               ).map((item, index) => {
                 const tahunAjaranLabel = item?.TahunAjaran?.tahun_ajaran || 'Tidak ditemukan';
                 const status = statusBarisSemester(item);
+                const periode = periodeBaris(item);
                 const bolehSalin = adaSemesterLain && bolehSalinKe(item);
                 let petunjukSalin = 'Salin dari semester lain';
                 if (!adaSemesterLain) petunjukSalin = 'Belum ada semester lain untuk disalin';
@@ -156,6 +164,23 @@ const SemesterAjaranTable = ({
                       <Typography sx={{ fontSize: '1rem' }}>
                         {tahunAjaranLabel}
                       </Typography>
+                    </TableCell>
+
+                    <TableCell align="center" sx={{ minWidth: 180 }}>
+                      <Typography sx={{ fontSize: '1rem' }}>
+                        {periode.teks}
+                      </Typography>
+                      {periode.perluDiisi && (
+                        <Tooltip title="Semester aktif belum bertanggal; rekap mengikuti tanggal ini" placement="bottom">
+                          <Chip
+                            label="Isi tanggal"
+                            color="warning"
+                            size="small"
+                            onClick={() => handleEdit(item.id)}
+                            sx={{ mt: 0.5, fontWeight: 600 }}
+                          />
+                        </Tooltip>
+                      )}
                     </TableCell>
 
                     <TableCell align="center">
@@ -221,7 +246,7 @@ const SemesterAjaranTable = ({
             <TableRow>
               <TablePagination
                 rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
-                colSpan={6}
+                colSpan={JUMLAH_KOLOM}
                 count={semester.length}
                 rowsPerPage={rowsPerPage}
                 page={page}

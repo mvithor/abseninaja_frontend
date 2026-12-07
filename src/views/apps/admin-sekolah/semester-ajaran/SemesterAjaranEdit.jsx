@@ -21,6 +21,7 @@ import {
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
+  galatDiIsianTanggal,
   pesanGalatPengguna,
   reducerKonfirmasiSemester,
 } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
@@ -35,6 +36,13 @@ import {
   statusTungguEditSemester,
   tahunAjaranSegar,
 } from "src/apps/admin-sekolah/semester-ajaran/Edit/formEditSemester";
+import {
+  keteranganTanggal,
+  rencanaSimpanTanggal,
+  serverTanpaTanggal,
+  tanggalTersimpan,
+} from "src/apps/admin-sekolah/semester-ajaran/tanggalSemester";
+import DialogKonfirmasiTanggal from "src/apps/admin-sekolah/semester-ajaran/DialogKonfirmasiTanggal";
 
 const DAFTAR_SEMESTER = "/dashboard/admin-sekolah/semester-ajaran";
 
@@ -127,6 +135,12 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [localError, setLocalError] = useState("");
+  const [galatTanggal, setGalatTanggal] = useState("");
+  // permintaan yang menunggu persetujuan lama semester: { ringkasan, permintaan }
+  const [tanggalTertunda, setTanggalTertunda] = useState(null);
+  const tersimpan = useMemo(() => tanggalTersimpan(awal), [awal]);
+  // sesudah kirim tanggal yang hasilnya belum pasti, nilai tersimpan tidak lagi diketahui: kirim tanggal apa adanya
+  const [tanggalDiragukan, setTanggalDiragukan] = useState(false);
   const kunciKirimRef = useRef(false);
   const [konfirmasi, dispatchKonfirmasi] = useReducer(
     reducerKonfirmasiSemester,
@@ -153,6 +167,7 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
       setSuccess(response?.msg || "Semester berhasil diperbarui");
       setError("");
       setLocalError("");
+      setGalatTanggal("");
       queryClient.invalidateQueries({ queryKey: ["semester"] });
     },
     onError: (err, variables) => {
@@ -167,7 +182,10 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
         return;
       }
       dispatchKonfirmasi({ type: "SELESAI" });
-      setError(info.pesan);
+      if (info.jenis === "HASIL_TIDAK_PASTI" && variables?.data?.tanggal_mulai) setTanggalDiragukan(true);
+      const diIsian = galatDiIsianTanggal(info);
+      setGalatTanggal(diIsian ? info.pesan : "");
+      setError(diIsian ? "" : info.pesan);
       setSuccess("");
       setLocalError("");
     },
@@ -199,6 +217,9 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
+    setGalatTanggal("");
+    // persetujuan lama semester hanya berlaku untuk isian saat ditanyakan
+    setTanggalTertunda(null);
     if (name === "tahun_ajaran_id") setCatatanTahun("");
     setSemesterData((prevState) => ({
       ...prevState,
@@ -206,11 +227,24 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
     }));
   };
 
+  const kirim = (permintaan) => {
+    kunciKirimRef.current = true;
+    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
+    mutation.mutate(permintaan);
+  };
+
+  const handleKonfirmasiTanggal = () => {
+    if (terkunci() || !tanggalTertunda) return;
+    setTanggalTertunda(null);
+    kirim(tanggalTertunda.permintaan);
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     if (terkunci()) return;
 
     setLocalError("");
+    setGalatTanggal("");
     setError("");
 
     if (!semesterData.semester) {
@@ -228,10 +262,24 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
       return;
     }
 
-    kunciKirimRef.current = true;
-    dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
-    const permintaan = buatPermintaanUbahSemester(id, semesterData);
-    mutation.mutate(permintaan);
+    const rencana = rencanaSimpanTanggal(semesterData, {
+      tersimpan,
+      diragukan: tanggalDiragukan,
+      sudahAktif: awal?.is_aktif === true,
+      terkunciTersimpan: awal?.is_locked === true,
+      serverLama: serverTanpaTanggal(awal),
+    });
+    if (rencana.galat) {
+      setGalatTanggal(rencana.galat);
+      return;
+    }
+
+    const permintaan = buatPermintaanUbahSemester(id, rencana.isian);
+    if (rencana.konfirmasi) {
+      setTanggalTertunda({ ringkasan: rencana.konfirmasi, permintaan });
+      return;
+    }
+    kirim(permintaan);
   };
 
   const handleKonfirmasiTanpaOffering = () => {
@@ -280,6 +328,19 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
         handleCancel={handleCancel}
         isLoading={false}
         isSubmitting={tampilTerkunci}
+        keteranganTanggal={keteranganTanggal({
+          tersimpan,
+          aktif: semesterData.is_aktif === "true",
+          sudahAktif: awal?.is_aktif === true,
+          terkunci: awal?.is_locked === true,
+        })}
+        tanggalTerkunci={awal?.is_locked === true}
+        galatTanggal={galatTanggal}
+      />
+      <DialogKonfirmasiTanggal
+        ringkasan={tanggalTertunda?.ringkasan ?? null}
+        onBatal={() => setTanggalTertunda(null)}
+        onKonfirmasi={handleKonfirmasiTanggal}
       />
       <DialogKonfirmasiTanpaOffering
         open={konfirmasi.terbuka}

@@ -6,6 +6,19 @@
 export const KODE_GALAT_SEMESTER = Object.freeze({
   TANPA_OFFERING: 'SEMESTER_TANPA_OFFERING',
   SEDANG_DIPROSES: 'SEMESTER_SEDANG_DIPROSES',
+  TANGGAL_WAJIB: 'SEMESTER_TANGGAL_WAJIB',
+  TANGGAL_TUMPANG_TINDIH: 'SEMESTER_TANGGAL_TUMPANG_TINDIH',
+});
+
+// W9-1: teks web untuk 409 tanggal; selalu ditampilkan menetap dan isian form tidak diubah.
+const PESAN_GALAT_TANGGAL = Object.freeze({
+  [KODE_GALAT_SEMESTER.TANGGAL_WAJIB]: (
+    'Isi tanggal mulai dan tanggal selesai semester sebelum mengaktifkannya. Belum ada yang disimpan.'
+  ),
+  [KODE_GALAT_SEMESTER.TANGGAL_TUMPANG_TINDIH]: (
+    'Rentang tanggal bertumpang tindih dengan semester lain (tanggal ujung yang sama juga dihitung). '
+    + 'Periksa kolom Periode di daftar semester, lalu ubah tanggalnya. Belum ada yang disimpan.'
+  ),
 });
 
 export const PESAN_SEMESTER_SEDANG_DIPROSES = 'Semester sedang diproses, coba lagi sebentar';
@@ -41,6 +54,8 @@ export const KEADAAN_AWAL_FORM_TAMBAH_SEMESTER = Object.freeze({
   tahun_ajaran_id: '',
   is_aktif: 'false',
   is_locked: 'false',
+  tanggal_mulai: '',
+  tanggal_selesai: '',
 });
 
 export const KEADAAN_AWAL_KONFIRMASI_SEMESTER = Object.freeze({
@@ -88,6 +103,14 @@ export function bangunPayloadSemester(formState, { konfirmasiTanpaOffering = fal
     is_locked: isLocked,
   };
 
+  // W9-1: selalu berpasangan; server menolak null/teks kosong, jadi tanpa pasangan kedua kunci tidak dikirim.
+  const mulai = teksTerisi(formState?.tanggal_mulai);
+  const selesai = teksTerisi(formState?.tanggal_selesai);
+  if (mulai && selesai) {
+    payload.tanggal_mulai = mulai;
+    payload.tanggal_selesai = selesai;
+  }
+
   if (konfirmasiTanpaOffering === true && isAktif) {
     payload.konfirmasi_tanpa_offering = true;
   }
@@ -106,6 +129,9 @@ const rangkumDaftarGalat = (errors) => {
     .filter(Boolean);
   return bagian.length > 0 ? bagian.join(', ') : null;
 };
+
+/** Galat tentang tanggal ditampilkan di dekat isian tanggal (di ponsel, bagian atas kartu tidak terlihat saat menyimpan). */
+export const galatDiIsianTanggal = (info) => Object.hasOwn(PESAN_GALAT_TANGGAL, info?.kode ?? '');
 
 /**
  * Mengklasifikasikan galat penyimpanan semester ajaran:
@@ -139,6 +165,10 @@ export function klasifikasiGalatSemester(
       kode,
       pesan: PESAN_SEMESTER_SEDANG_DIPROSES,
     };
+  }
+
+  if (status === 409 && Object.hasOwn(PESAN_GALAT_TANGGAL, kode ?? '')) {
+    return { jenis: 'GALAT', status, kode, pesan: PESAN_GALAT_TANGGAL[kode] };
   }
 
   // Tanpa respons (luring, jaringan putus, batas waktu) atau 5xx tanpa badan JSON (gateway):
