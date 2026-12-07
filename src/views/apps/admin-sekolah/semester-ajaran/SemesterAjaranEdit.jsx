@@ -326,7 +326,9 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
           tersimpan,
           aktif: semesterData.is_aktif === "true",
           sudahAktif: awal?.is_aktif === true,
+          terkunci: awal?.is_locked === true,
         })}
+        tanggalTerkunci={awal?.is_locked === true}
         galatTanggal={galatTanggal}
       />
       <DialogKonfirmasiTanggal

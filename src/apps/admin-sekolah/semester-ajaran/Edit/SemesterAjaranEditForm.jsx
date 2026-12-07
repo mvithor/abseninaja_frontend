@@ -40,6 +40,7 @@ const SemesterAjaranEditForm = ({
   isSubmitting = false,
   keteranganTanggal = "",
   galatTanggal = "",
+  tanggalTerkunci = false,
 }) => {
   const isLocked = convertBooleanToString(semesterData.is_locked) === "true";
 
@@ -205,7 +206,7 @@ const SemesterAjaranEditForm = ({
             tanggal_selesai: semesterData.tanggal_selesai,
           }}
           onChange={handleLocalChange}
-          disabled={isSubmitting}
+          disabled={isLocked || tanggalTerkunci || isSubmitting}
           keterangan={keteranganTanggal}
           galat={galatTanggal}
         />

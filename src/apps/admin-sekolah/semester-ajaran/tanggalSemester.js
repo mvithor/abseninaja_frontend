@@ -134,7 +134,12 @@ export function rencanaSimpanTanggal(isian, {
 export const KETERANGAN_TANGGAL = 'Rekap guru mengikuti tanggal ini.';
 
 /** Keterangan di bawah isian tanggal. */
-export function keteranganTanggal({ tersimpan = TANPA_TANGGAL, aktif = false, sudahAktif = false } = {}) {
+export function keteranganTanggal({
+  tersimpan = TANPA_TANGGAL, aktif = false, sudahAktif = false, terkunci = false,
+} = {}) {
+  if (terkunci) {
+    return 'Semester terkunci, sehingga tanggal tidak dapat diubah. Buka kunci lalu simpan lebih dulu.';
+  }
   const bagian = [KETERANGAN_TANGGAL];
   if (!tersimpan.mulai && aktif) {
     bagian.push(sudahAktif

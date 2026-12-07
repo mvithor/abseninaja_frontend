@@ -216,3 +216,48 @@ describe('butir 4: konfirmasi lama semester sebelum mengirim', () => {
     assert.equal(u.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
   });
 });
+
+describe('butir 5: galat menetap, semester terkunci, server lama', () => {
+  it('409 tumpang tindih tidak menghapus isian', () => {
+    const f = formTambah();
+    f.isi(LENGKAP);
+    f.simpan();
+    f.cari('DialogKonfirmasiTanggal').props.onKonfirmasi();
+    opsiMutasi.onError(Object.assign(new Error('409'), {
+      response: { status: 409, data: { kode: 'SEMESTER_TANGGAL_TUMPANG_TINDIH', msg: 'x' } },
+    }), terkirim[0]);
+    opsiMutasi.onSettled();
+    assert.match(f.alerts.at(-1), /bertumpang tindih/);
+    assert.deepEqual(f.cari('IsianTanggalSemester').props.nilai, {
+      tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19',
+    });
+  });
+
+  it('semester terkunci: isian tanggal nonaktif dengan keterangan, juga sesudah memilih Terbuka', () => {
+    const u = layarUbah({ ...DETAIL, is_locked: true });
+    assert.equal(u.form().tanggalTerkunci, true);
+    assert.match(u.form().keteranganTanggal, /Semester terkunci/);
+    u.isi({ is_locked: 'false' });
+    assert.equal(u.form().tanggalTerkunci, true, 'server menolak tanggal selama tersimpan terkunci');
+  });
+
+  it('form ubah menonaktifkan isian bila terkunci tersimpan atau dipilih terkunci', () => {
+    const nonaktif = (props, is_locked) => cariNama(m.formUbah.default({
+      semesterData: { is_aktif: 'false', is_locked }, tahunOptions: [],
+      handleChange: () => {}, handleSubmit: () => {}, handleCancel: () => {}, ...props,
+    }), 'IsianTanggalSemester').props.disabled;
+    assert.equal(nonaktif({}, 'false'), false);
+    assert.equal(nonaktif({}, 'true'), true);
+    assert.equal(nonaktif({ tanggalTerkunci: true }, 'false'), true);
+  });
+
+  it('server lama tanpa bidang tanggal: layar terbuka dan mengaktifkan tidak mengirim kunci tanggal', () => {
+    const { tanggal_mulai: _a, tanggal_selesai: _b, ...lama } = DETAIL;
+    const u = layarUbah(lama);
+    assert.equal(u.form().semesterData.tanggal_mulai, '');
+    u.isi({ is_aktif: 'true' });
+    u.simpan();
+    assert.equal(terkirim.length, 1);
+    assert.equal(Object.hasOwn(terkirim[0].data, 'tanggal_mulai'), false);
+  });
+});
