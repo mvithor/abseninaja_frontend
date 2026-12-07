@@ -38,6 +38,8 @@ describe('pesan galat unduhan', () => {
     ['400 jurnal terlalu panjang', blobJson(400, { message: 'Jurnal melebihi 700 baris.' }), /Jurnal melebihi 700 baris\./],
     ['403', blobJson(403, { msg: 'Pegawai tidak aktif.' }), /Pegawai tidak aktif\./],
     ['500 teks bawaan', blobJson(500, { msg: 'Internal Server Error' }), /Berkas gagal diunduh\. Coba lagi\./],
+    ['503 tanpa ARSIP_SIBUK tidak menjeda', blobJson(503, { message: 'Layanan sedang dipelihara.' }, { 'retry-after': '30' }),
+      /: Layanan sedang dipelihara\.$/],
     ['jaringan', new Error('Network Error'), /Gagal terhubung ke server/],
     ['batas waktu', Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }), /melebihi batas waktu/],
   ];
