@@ -126,6 +126,22 @@ describe('ambilBlobBerkas', () => {
     assert.equal(hasil.nama, 'foto.heic');
   });
 
+  it('namaDariHeader: nama dari header tetap dibersihkan; nilai kosong jatuh ke nama berkas', async () => {
+    const headers = { 'content-disposition': 'x' };
+    const klien = { async get() { return { data: new Blob(['%PDF']), headers }; } };
+    const terima = [];
+    const ambil = (nama) => ambilBlobBerkas(buatBerkas(), {
+      klien,
+      namaDariHeader: (h) => { terima.push(h); return nama; },
+    });
+
+    assert.equal((await ambil('../../etc/Rekap\u202E\u0007 A.pdf')).nama, 'etc_Rekap A.pdf');
+    assert.equal((await ambil('..\\x\\b.pdf')).nama, 'x_b.pdf');
+    assert.equal((await ambil('')).nama, 'Lampiran Izin.pdf');
+    assert.equal((await ambil(null)).nama, 'Lampiran Izin.pdf');
+    assert.ok(terima.every((h) => h === headers), 'header respons diteruskan apa adanya');
+  });
+
   it('langsung menolak tanpa panggilan HTTP bila AbortSignal sudah dibatalkan', async () => {
     let dipanggil = 0;
     const klien = {
