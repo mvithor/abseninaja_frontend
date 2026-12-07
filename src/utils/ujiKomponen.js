@@ -66,6 +66,7 @@ export const useNavigate = () => u().navigate || (() => {});
 export const useParams = () => u().params || {};
 export const useLocation = () => u().location || { pathname: '/', search: '' };
 export const Navigate = () => null;
+export const Link = function Link() { return null; };
 `;
 
 const SUMBER_REDUX = `
