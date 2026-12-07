@@ -10,6 +10,8 @@ import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import MitraIndustriTable from "src/apps/kepala-jurusan/mitra-industri/List/MitraIndustriTable";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -46,6 +48,8 @@ const MitraIndustriList = () => {
     queryFn: fetchMitraIndustriList,
     refetchOnWindowFocus: false,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
   const rawList = useMemo(() => data ?? [], [data]);
 
@@ -121,7 +125,7 @@ const MitraIndustriList = () => {
   return (
     <PageContainer title="Mitra Industri" description="Kelola Mitra Industri PKL">
       <ParentCard title="Mitra Industri">
-        <Alerts error={isError && queryError?.message} />
+        {semesterKosong ? <SemesterKosong peran="kepala-jurusan" sx={{ mb: 3 }} /> : <Alerts error={isError && queryError?.message} />}
         <Box
           sx={{
             display: "flex",
@@ -145,18 +149,21 @@ const MitraIndustriList = () => {
           </Box>
         </Box>
 
-        <MitraIndustriTable
-          mitraIndustriList={pagedList}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={totalCount}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleEdit={handleEdit}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-        />
+        {!semesterKosong && (
+          <MitraIndustriTable
+            mitraIndustriList={pagedList}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={totalCount}
+            handleChangePage={handleChangePage}
+            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            handleEdit={handleEdit}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+          />
+
+        )}
       </ParentCard>
 
       <Dialog open={filterOpen} onClose={closeFilter} fullWidth maxWidth="sm">
