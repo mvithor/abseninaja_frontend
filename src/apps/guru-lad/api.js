@@ -40,6 +40,14 @@ export const sinkronAbsenin = (paksa) => ambil(axiosInstance.post(`${DASAR}/abse
 export const bacaSambungan = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/sambungan`));
 export const sambungKelas = (kelasId, badan) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/sambungan`, badan));
 
+// Gunakan perangkat ajar (28.4). GET mengurai berkas tersimpan di server dan tidak menulis apa pun; `versiId` memilih
+// salah satu calon. POST tidak pernah membawa isi struktur.
+const perangkatUrl = (kelasId) => `${kelasUrl(kelasId)}/perangkat-ajar`;
+export const bacaPerangkatAjar = (kelasId, versiId) => ambil(
+  axiosInstance.get(perangkatUrl(kelasId), { params: versiId ? { versi_id: versiId } : undefined }),
+);
+export const terapkanPerangkatAjar = (kelasId, badan) => ambil(axiosInstance.post(`${perangkatUrl(kelasId)}/terapkan`, badan));
+
 export const daftarKelas = () => ambil(axiosInstance.get(`${DASAR}/kelas`));
 export const buatKelas = (badan) => ambil(axiosInstance.post(`${DASAR}/kelas`, badan));
 export const ubahKelas = (kelasId, badan) => ambil(axiosInstance.patch(kelasUrl(kelasId), badan));

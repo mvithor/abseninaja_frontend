@@ -35,7 +35,7 @@ before(async () => {
     {
       tiruan: {
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
-        '^react-router$': `const u = () => globalThis.__uji;
+        '^react-router$': `export const Link = () => null; const u = () => globalThis.__uji;
           export const useNavigate = () => u().navigate ?? (() => {}); export const useParams = () => u().params ?? {};
           export const useLocation = () => u().location ?? { pathname: '/', state: null };`,
         // Token warna halaman LAD membaca palet tema; nilainya tidak diuji.
