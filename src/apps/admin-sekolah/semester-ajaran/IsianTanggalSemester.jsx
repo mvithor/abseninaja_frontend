@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -11,6 +12,11 @@ const KOLOM = [
 
 /** Dua isian tanggal semester (item Grid) beserta keterangan dan pesan penahan yang menetap. */
 export default function IsianTanggalSemester({ nilai, onChange, disabled = false, keterangan = '', galat = '' }) {
+  const galatRef = useRef(null);
+  useEffect(() => {
+    if (galat) galatRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [galat]);
+
   return (
     <>
       {KOLOM.map(({ name, label }) => (
@@ -34,7 +40,7 @@ export default function IsianTanggalSemester({ nilai, onChange, disabled = false
       )}
       {galat && (
         <Grid size={{ xs: 12 }}>
-          <Alert severity="error">{galat}</Alert>
+          <Alert ref={galatRef} severity="error">{galat}</Alert>
         </Grid>
       )}
     </>
