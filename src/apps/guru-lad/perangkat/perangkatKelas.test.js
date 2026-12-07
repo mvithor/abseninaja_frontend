@@ -704,6 +704,72 @@ describe('Selagi kiriman menunggu dikirim ulang, berkas lain tidak dapat dipakai
   }
 });
 
+describe('Jeda dari terapkan bertahan sesudah dialog ditutup dan dibuka lagi', () => {
+  const sibuk = () => galat(429, 'TERLALU_BANYAK_PERMINTAAN', { headers: { 'retry-after': '30' } });
+  const coba = (p) => tombolBernama(p.layar(), 'Coba lagi');
+
+  for (const [nama, error] of [['429', sibuk], ['503 PENGURAIAN_SIBUK', () => galat(503, 'PENGURAIAN_SIBUK', { headers: { 'retry-after': '30' } })]]) {
+    it(`POST ${nama}: dibuka lagi sebelum jeda habis tidak membaca; sesudahnya Coba lagi membaca sekali`, async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const { p, post } = await dikirim();
+      await balas(post, error());
+      p.pohon();
+      p.dialog().onTutup();
+      p.buka();
+      assert.equal(p.dialog().buka, true);
+      assert.equal(getKe().length, 1, 'tanpa GET selama jeda');
+      assert.match(semuaTeks(p.layar()), /Server sedang sibuk\. Coba lagi dapat dipilih dalam 30 detik\./);
+      assert.doesNotMatch(semuaTeks(p.layar()), /Belum pasti/);
+      assert.equal(coba(p).disabled, true);
+      p.dialog().onCobaLagi();
+      t.mock.timers.tick(29_999);
+      assert.equal(coba(p).disabled, true);
+      assert.equal(getKe().length, 1);
+      t.mock.timers.tick(1);
+      assert.equal(getKe().length, 1, 'tidak membaca sendiri');
+      coba(p).onClick();
+      assert.equal(getKe().length, 2);
+      assert.equal(getKe()[1].params, undefined);
+    });
+  }
+
+  it('jeda habis selagi dialog tertutup: dibuka lagi langsung membaca', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { p, post } = await dikirim();
+    await balas(post, sibuk());
+    p.pohon();
+    p.dialog().onTutup();
+    p.pohon();
+    t.mock.timers.tick(30_000);
+    p.pohon();
+    p.buka();
+    assert.equal(getKe().length, 2);
+  });
+
+  it('kiriman ulang belum pasti lalu 429: kabarnya tetap di dialog dan di halaman, juga sesudah ditutup dua kali', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { p, post } = await dikirim();
+    await balas(post, putus());
+    tombolBernama(p.layar(), 'Kirim ulang').onClick();
+    await balas(p.kiriman()[1], sibuk());
+    p.pohon();
+    for (let i = 0; i < 2; i += 1) {
+      p.dialog().onTutup();
+      assert.match(semuaTeks(p.pesanLuar()[0]), /Belum pasti/, `ditutup ke-${i + 1}`);
+      p.buka();
+      assert.match(semuaTeks(p.layar()), /Belum pasti apakah struktur sudah diterapkan\. Server sedang sibuk\./);
+      assert.match(semuaTeks(p.pesanLuar()[0]), /Belum pasti/, `dibuka ke-${i + 1}`);
+      assert.equal(p.pesanLuar()[0].props.durasi, 0);
+    }
+    assert.equal(getKe().length, 1);
+    t.mock.timers.tick(30_000);
+    coba(p).onClick();
+    getKe()[1].ok(CONTOH_SIAP);
+    await tunggu();
+    assert.match(semuaTeks(p.pesanLuar()[0]), /Belum pasti/, 'tetap sampai ditutup guru atau dibuka lagi');
+  });
+});
+
 const KELAS_LAIN = { ...KELAS, id: 32, nama_kelas: 'VII B' };
 const gantiSesi = () => m.penyimpan.penyimpanKunciHasilTidakPasti.bersihkan();
 

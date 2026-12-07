@@ -31,6 +31,13 @@ const AWAL = Object.freeze({
 
 const JAWABAN_TIDAK_TERBACA = Object.freeze({ severity: 'error', teks: 'Jawaban server tidak dapat dibaca.', ulang: 'sama' });
 
+/** Keterangan jeda dari terapkan untuk dialog yang dibuka lagi: pratinjaunya sudah dibuang dan belum boleh dibaca. */
+const jedaKiriman = (belumPasti) => ({
+  severity: 'warning',
+  teks: `${belumPasti ? 'Belum pasti apakah struktur sudah diterapkan. ' : ''}Server sedang sibuk.`,
+  ulang: 'sama',
+});
+
 /**
  * "Gunakan perangkat ajar" pada satu kelas dari Abseninaja (28.4). GET pratinjau mengurai berkas di server, jadi hanya
  * dikirim oleh tindakan guru: tidak oleh render, fokus jendela, atau pemuatan ulang data kelas.
@@ -122,9 +129,10 @@ export default function PerangkatAjarKelas({
 
   const buka = () => {
     if (s.buka) return;
-    ubah(kelasId, { buka: true, hasil: null });
-    // Masih dalam jeda dari jawaban sibuk: tampilkan keterangannya, tanpa permintaan sebelum jedanya lewat.
-    if (s.jeda && s.galatBaca) return;
+    // Masih dalam jeda dari jawaban sibuk: tampilkan keterangannya, tanpa permintaan sebelum jedanya lewat. Pesan di
+    // halaman dibiarkan, karena belum ada pratinjau baru yang menjawabnya.
+    ubah(kelasId, { buka: true, hasil: s.jeda ? s.hasil : null });
+    if (s.jeda) return;
     muat(null);
   };
   const sedangKirim = () => mengirim.current !== null && mengirim.current === tampilan.current;
@@ -135,7 +143,9 @@ export default function PerangkatAjarKelas({
     const sembunyi = s.sembunyi || s.data?.keadaan === 'tidak_berlaku';
     // Menutup dialog tidak menghapus kabar bahwa nasib kiriman belum diketahui.
     const hasil = s.tertunda?.belumPasti ? { severity: 'warning', judul: BELUM_PASTI_DITUTUP, baris: [] } : s.hasil;
-    const sisaJeda = s.jeda ? { jeda: s.jeda, galatBaca: s.galatBaca, versiDiminta: s.versiDiminta } : {};
+    const sisaJeda = s.jeda
+      ? { jeda: s.jeda, galatBaca: s.galatBaca ?? jedaKiriman(s.tertunda?.belumPasti), versiDiminta: s.versiDiminta }
+      : {};
     ubah(kelasId, { ...AWAL, id: kelasId, sembunyi, hasil, ...sisaJeda });
   };
 
