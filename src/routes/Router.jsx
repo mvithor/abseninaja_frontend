@@ -359,6 +359,7 @@ const LadSiswa = Loadable(lazy(() => import('../views/apps/guru-lad/LadSiswa')))
 const LadProfil = Loadable(lazy(() => import('../views/apps/guru-lad/LadProfil')));
 // Perangkat Ajar (Guru)
 const PerangkatAjarSaya = Loadable(lazy(() => import('../views/apps/guru-sekolah/perangkat-ajar/PerangkatAjarSaya')));
+const ArsipGuru = Loadable(lazy(() => import('../views/apps/guru-sekolah/arsip/ArsipGuru')));
 
 // DASHBOARD WAKA KURIKULUM
 // Perangkat Ajar
@@ -721,6 +722,8 @@ const Router = [
                     { path: '', element: <DashboardGuruSekolah /> },
                     // Perangkat Ajar
                     { path: 'perangkat-ajar', element: <PerangkatAjarSaya/> },
+                    // Arsip
+                    { path: 'arsip', element: <ArsipGuru/> },
                 ]
             },
             {
