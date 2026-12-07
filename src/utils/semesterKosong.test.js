@@ -57,3 +57,11 @@ test('ulangKueri: kode semester kosong tidak diulang, galat lain tetap diulang s
   assert.equal(ulangKueri(3, new Error('Network Error')), false);
   assert.equal(ulangKueri(0, galatHttp(400, { msg: 'lain' })), true);
 });
+
+test('form unggah (tulis): galat semester kosong tampil dengan pesan yang sama, tidak diulang otomatis', async () => {
+  const { ekstrakInfoGalatUnggah } = await import('./galatUnggah.js');
+  const info = ekstrakInfoGalatUnggah({ response: { status: 400, data: badan, headers: {} } });
+  assert.equal(info.pesan, PESAN_SEMESTER_KOSONG);
+  assert.equal(info.ulangOtomatis, false);
+  assert.equal(info.hasilTidakPasti, false);
+});
