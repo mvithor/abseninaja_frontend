@@ -14,6 +14,8 @@ import { useSemesterTerpilih, labelSemester } from 'src/components/perangkat-aja
 import { usePerangkatSaya } from 'src/components/perangkat-ajar/usePerangkatSaya';
 import { GURU_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const URL_PERANGKAT_AJAR = '/dashboard/guru-sekolah/perangkat-ajar';
 
@@ -39,6 +41,8 @@ const DashboardGuruSekolah = () => {
   };
 
   const memuat = isLoading || isSemesterLoading;
+  // Libur semester: daftar semester kosong (200) atau rute perangkat menjawab 400 SEMESTER_AKTIF_BELUM_DIATUR.
+  const semesterKosong = !semesterId || (isError && adalahTanpaSemesterAktif(error));
 
   return (
     <PageContainer title="Dashboard Guru Sekolah" description="Dashboard Guru Sekolah">
@@ -55,6 +59,8 @@ const DashboardGuruSekolah = () => {
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 240 }}>
           <CircularProgress />
         </Box>
+      ) : semesterKosong ? (
+        <SemesterKosong peran="guru" />
       ) : isError ? (
         <Alert
           severity="error"
@@ -62,11 +68,9 @@ const DashboardGuruSekolah = () => {
         >
           {error?.response?.data?.msg || 'Data perangkat ajar gagal dimuat.'}
         </Alert>
-      ) : !semesterId || penugasanList.length === 0 ? (
+      ) : penugasanList.length === 0 ? (
         <Alert severity="info">
-          {semesterId
-            ? 'Anda belum memiliki penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.'
-            : 'Belum ada semester ajaran aktif.'}
+          Anda belum memiliki penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.
         </Alert>
       ) : (
         <Grid container spacing={3}>
