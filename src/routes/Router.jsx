@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "src/components/protected-route/ProtectedRoutes";
+import GerbangMasukLad from "src/components/protected-route/GerbangMasukLad";
 import GerbangKonteksBk from "src/components/pemetaan-siswa/GerbangKonteksBk";
 import GerbangKonteksKantin from "src/apps/admin-kantin/GerbangKonteksKantin";
 import Loadable from "src/layouts/full/shared/loadable/Loadable";
@@ -731,10 +732,23 @@ const Router = [
                 path: 'dashboard/guru-lad',
                 element: <ProtectedRoute allowedRoles={PERAN_GURU_LAD} />,
                 children: [
+                  {
+                    element: <GerbangMasukLad />,
+                    children: [
                     { path: '', element: <LadBeranda /> },
                     { path: 'kelas/:kelasId', element: <LadKelas /> },
                     { path: 'kelas/:kelasId/siswa/:siswaId', element: <LadSiswa /> },
                     { path: 'profil', element: <LadProfil /> },
+                    ],
+                  },
+                ]
+            },
+            {
+                // Portal yang hanya berisi Arsip (28.11.1). Halamannya sama dengan Arsip pada portal guru.
+                path: 'dashboard/guru-arsip',
+                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="guru-arsip" />,
+                children: [
+                    { path: '', element: <ArsipGuru/> },
                 ]
             },
             {

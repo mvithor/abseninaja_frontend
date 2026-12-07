@@ -4,13 +4,14 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import { toggleMobileSidebar } from 'src/store/customizer/CustomizerSlice';
 import axiosInstance from 'src/utils/axiosInstance';
-import { getUserPortals } from 'src/portals/registry';
+import { getUserPortals, hanyaPortalArsip } from 'src/portals/registry';
 import MenuitemsSuperAdmin from './MenuItemsSuperAdmin';
 import MenuitemsAdminSekolah from './MenuItemsAdminSekolah';
 import MenuitemsKepalaJurusan from './MenuItemsKepalaJurusan';
 import MenuitemsAdminMitraIndustri from './MenuItemsAdminMitraIndustri';
 import MenuitemsGuruSekolah from './MenuItemsGuruSekolah';
 import MenuitemsGuruLad from './MenuItemsGuruLad';
+import MenuitemsGuruArsip from './MenuItemsGuruArsip';
 import MenuitemsKepalaSekolah from './MenuItemsKepalaSekolah';
 import MenuitemsWakaKurikulum from './MenuItemsWakaKurikulum';
 import MenuitemsGuruBk from './MenuItemsGuruBk';
@@ -31,6 +32,7 @@ const MENU_BY_PORTAL = {
   'kepala-jurusan': MenuitemsKepalaJurusan,
   'guru': MenuitemsGuruSekolah,
   'guru-lad': MenuitemsGuruLad,
+  'guru-arsip': MenuitemsGuruArsip,
   'admin-mitra-industri': MenuitemsAdminMitraIndustri,
   'kepala-sekolah': MenuitemsKepalaSekolah,
   'waka-kurikulum': MenuitemsWakaKurikulum,
@@ -80,7 +82,10 @@ const SidebarItems = () => {
   // Menu LAD sekarang berasal dari portal `guru-lad` bila persona guru_lad sudah dikenal sesi ini. Untuk sesi yang
   // belum membawa persona itu (mis. daftar persona dari server belum menyegarkan), probe /lad/ping tetap menambahkan
   // menu LAD seperti dulu, tetapi tidak pernah dobel dengan menu dari portal.
-  const { boleh: bolehLad } = useAksesLad();
+  // Akun yang hanya punya portal Arsip tidak di-probe dan tidak pernah mendapat menu LAD.
+  const hanyaArsip = hanyaPortalArsip(user);
+  const { boleh } = useAksesLad({ aktif: !hanyaArsip });
+  const bolehLad = boleh && !hanyaArsip;
   const adaPortalLad = getUserPortals(user).some((portal) => portal.key === 'guru-lad');
   const menuItems = gabungMenuLad(menuPortal, MenuitemsGuruLad, { bolehLad, adaPortalLad });
 

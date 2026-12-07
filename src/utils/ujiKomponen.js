@@ -68,7 +68,8 @@ const u = () => globalThis.__uji || {};
 export const useNavigate = () => u().navigate || (() => {});
 export const useParams = () => u().params || {};
 export const useLocation = () => u().location || { pathname: '/', search: '' };
-export const Navigate = () => null;
+export const Navigate = function Navigate() { return null; };
+export const Outlet = function Outlet() { return null; };
 export const Link = function Link() { return null; };
 `;
 

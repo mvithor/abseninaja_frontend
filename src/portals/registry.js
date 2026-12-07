@@ -12,6 +12,7 @@
 //                           `null`/tidak ada = belum diketahui. Array kosong = diketahui, tidak punya.
 //   2. user.personas / isKepalaJurusan / isGuruMapel : klaim token (hanya kode lama) untuk sesi lama
 //                           atau saat server belum bisa ditanya.
+// `guru_arsip` HANYA dari sumber 1 (operasional.MD 28.11.1).
 
 export const PERSONA = Object.freeze({
   KEPALA_JURUSAN: 'kepala_jurusan',
@@ -23,7 +24,12 @@ export const PERSONA = Object.freeze({
   // Diberikan Admin Sekolah. Anggota Tim BK lain mendapat `guru_bk` otomatis saat ditambahkan
   // koordinator, jadi admin tidak lagi memberi persona Guru BK secara langsung.
   KOORDINATOR_BK: 'koordinator_bk',
+  // Turunan: pernah mengajar atau membina tetapi tanpa `guru_mapel`. Hanya membuka Arsip.
+  GURU_ARSIP: 'guru_arsip',
 });
+
+// Tidak pernah ada di klaim token atau boolean lama: klaim semacam itu diabaikan.
+const HANYA_DARI_SERVER = Object.freeze([PERSONA.GURU_ARSIP]);
 
 // Sesi lama (token terbit sebelum klaim `personas` ada) hanya membawa boolean.
 const LEGACY_PERSONA_FLAG = {
@@ -50,8 +56,9 @@ export const normalisasiDaftarPersona = (daftar) => {
 export const hasPersona = (user, persona) => {
   if (!user) return false;
   if (Array.isArray(user.daftarPersona)) {
-    return user.daftarPersona.some((p) => p.kode === persona);
+    return user.daftarPersona.some((p) => p?.kode === persona);
   }
+  if (HANYA_DARI_SERVER.includes(persona)) return false;
   if (Array.isArray(user.personas)) return user.personas.includes(persona);
   const flag = LEGACY_PERSONA_FLAG[persona];
   return flag ? Boolean(user[flag]) : false;
@@ -69,7 +76,7 @@ const isGuruLad = (user) => PERAN_GURU_LAD.includes(user?.role) && hasPersona(us
 // Hanya menentukan halaman pertama dan urutan grup menu; BUKAN pagar akses.
 // Aturan urutan: peran yang lebih berwenang atau lebih khusus mengalahkan yang umum.
 // Yang bisa bersaing hanya persona pegawai (satu akun pegawai bisa merangkap), urutannya:
-//   kepala sekolah > kepala jurusan > waka kurikulum > guru BK > guru mapel.
+//   kepala sekolah > kepala jurusan > waka kurikulum > guru BK > guru mapel > guru LAD > guru arsip.
 // Super admin, admin sekolah, admin mitra industri, dan admin kantin adalah akun tersendiri
 // yang tidak digabung dengan peran pegawai, jadi angkanya tidak pernah beradu.
 export const PORTALS = [
@@ -134,6 +141,15 @@ export const PORTALS = [
     isAllowed: isGuruLad,
   },
   {
+    // Portal yang hanya berisi Arsip. Prioritas terbawah di antara portal pegawai. Bukan pagar data: rute Arsip
+    // di server memeriksa pegawai aktif per permintaan.
+    key: 'guru-arsip',
+    label: 'Guru Arsip',
+    path: '/dashboard/guru-arsip',
+    priority: 63,
+    isAllowed: isPegawaiDengan(PERSONA.GURU_ARSIP),
+  },
+  {
     key: 'admin-mitra-industri',
     label: 'Admin Mitra Industri',
     path: '/dashboard/admin-mitra-industri',
@@ -157,6 +173,12 @@ export const getDefaultPortal = (user) => getUserPortals(user)[0] || null;
 
 export const canAccessPortal = (user, key) =>
   getUserPortals(user).some((portal) => portal.key === key);
+
+/** Akun yang satu-satunya portalnya Arsip: tidak diberi menu atau halaman portal lain. */
+export const hanyaPortalArsip = (user) => {
+  const portals = getUserPortals(user);
+  return portals.length === 1 && portals[0].key === 'guru-arsip';
+};
 
 /**
  * Portal utama selain `key`. Dipakai saat server menolak sebuah portal padahal persona di browser
