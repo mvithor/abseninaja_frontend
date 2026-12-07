@@ -392,6 +392,17 @@ describe('satu kiriman, dialog, dan jawaban terlambat', () => {
     assert.equal(u.dialog().open, false);
   });
 
+  it('sesudah Batal, selama animasi tutup, Simpan tidak tersedia dan tidak ada kiriman', () => {
+    const u = pasang();
+    u.buka();
+    u.isi('kepala_sekolah', 'Pak Budi');
+    u.dialog().onTutup();
+    assert.equal(u.dialog().open, false);
+    assert.equal(u.dialog().adaPerubahan, false);
+    u.kirim();
+    assert.equal(u.kiriman.length, 0);
+  });
+
   it('simpanan dari kunjungan sebelumnya yang masih berjalan menutup jalan kirim', () => {
     const u = pasang();
     globalThis.__uji.useIsMutating = ({ mutationKey }) => (mutationKey[1] === 'potret-semester' ? 1 : 0);

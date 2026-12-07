@@ -138,8 +138,8 @@ const KartuPotretSemester = ({ userId }) => {
     onSettled: () => { kunciKirimRef.current = false; },
   });
 
-  /** Semester yang tidak lagi bisa dikoreksi atau hasil yang belum diperiksa menutup jalan kirim. */
-  const bolehSimpan = Boolean(butirDialog?.bisa_dikoreksi) && !kunci.terkunci && !adaSimpanan;
+  /** Dialog yang sedang menutup, semester yang tidak lagi bisa dikoreksi, atau hasil yang belum diperiksa menutup jalan kirim. */
+  const bolehSimpan = terbuka && Boolean(butirDialog?.bisa_dikoreksi) && !kunci.terkunci && !adaSimpanan;
 
   const tutup = () => {
     if (!kunciKirimRef.current && !simpan.isPending) setTerbuka(false);
@@ -166,7 +166,7 @@ const KartuPotretSemester = ({ userId }) => {
   }));
 
   const selesaiTutup = () => {
-    (document.getElementById(`potret-ubah-${dialog.id}`) ?? document.getElementById('potret-semester-keterangan'))?.focus();
+    (document.getElementById(`potret-ubah-${dialog?.id}`) ?? document.getElementById('potret-semester-keterangan'))?.focus();
     setDialog(null);
   };
 
