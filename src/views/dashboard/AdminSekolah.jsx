@@ -47,13 +47,13 @@ const AdminSekolah = () => {
     staleTime: 30000,
   });
 
-  const { data: perizinanPegawai = [] } = useQuery({
+  const { data: perizinanPegawai = [], error: galatPerizinanPegawai } = useQuery({
     queryKey: ['perizinanPegawai'],
     queryFn: fetchPerizinanPegawai,
     staleTime: 30000,
   });
 
-  const { data: complianceSlots = [] } = useQuery({
+  const { data: complianceSlots = [], error: galatCompliance } = useQuery({
     queryKey: ['complianceMapelGuru'],
     queryFn: fetchCompliance,
     staleTime: 60000,
@@ -66,11 +66,13 @@ const AdminSekolah = () => {
     .filter((s) => hitungIsLewat(s.jam_selesai) && (s.belum_diisi ?? 0) > 0)
     .reduce((sum, s) => sum + (s.belum_diisi ?? 0), 0);
   const pendingTotal = siswaCount + pegawaiCount;
+  // Cukup satu kueri dasbor menjawab kode semester agar kartu lengkap (bertautan) tampil.
+  const semesterKosong = [galatPerizinanSiswa, galatPerizinanPegawai, galatCompliance].some(adalahTanpaSemesterAktif);
 
   return (
     <Box sx={{ pb: 4 }}>
       {/* Libur semester: satu keterangan dengan tautan ke menu semester; widget menampilkan versi ringkas */}
-      {adalahTanpaSemesterAktif(galatPerizinanSiswa) && <SemesterKosong peran="admin" sx={{ mb: 2 }} />}
+      {semesterKosong && <SemesterKosong peran="admin" sx={{ mb: 2 }} />}
 
       {/* Alert tindakan */}
       <AlertBanner

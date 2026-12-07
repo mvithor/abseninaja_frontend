@@ -16,10 +16,15 @@ before(async () => {
 const galatSemester = { response: { status: 400, data: { msg: 'Semester aktif belum diatur.', kode: 'SEMESTER_AKTIF_BELUM_DIATUR' } } };
 const galat500 = { response: { status: 500, data: {} } };
 
+// `galat` berupa fungsi menerima queryKey sehingga tiap kueri bisa menerima galat berbeda.
 const jalankan = (komponen, galat) => {
+  const galatUntuk = typeof galat === 'function' ? galat : () => galat;
   globalThis.__uji = {
     queryClient: new QueryClient(),
-    useQuery: () => ({ data: undefined, isLoading: false, isError: Boolean(galat), error: galat ?? null }),
+    useQuery: ({ queryKey } = {}) => {
+      const g = galatUntuk(queryKey?.[0]) ?? null;
+      return { data: undefined, isLoading: false, isError: Boolean(g), error: g };
+    },
     useMutation: () => ({ mutate: () => {}, isPending: false }),
   };
   let pohon;
@@ -35,6 +40,14 @@ describe('dasbor admin sekolah tanpa semester aktif', () => {
     assert.equal(hasil.length, 1);
     assert.equal(hasil[0].props.peran, 'admin');
     assert.notEqual(hasil[0].props.ringkas, true);
+  });
+
+  it('halaman: satu kartu lengkap bila salah satu kueri dasbor mendapat kode semester', () => {
+    for (const kunci of ['perizinanSiswa', 'perizinanPegawai', 'complianceMapelGuru']) {
+      const hasil = kosong(jalankan(m.halaman.default, (k) => (k === kunci ? galatSemester : galat500)));
+      assert.equal(hasil.length, 1, kunci);
+      assert.equal(hasil[0].props.peran, 'admin');
+    }
   });
 
   it('halaman: galat lain tidak menampilkan keadaan semester', () => {
