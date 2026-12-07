@@ -72,12 +72,42 @@ export const muatArsip = () => muatModulUji({
   },
 });
 
+export const ekskul = (id, semester, nama, lain = {}) => ({
+  ekskul_id: id,
+  semester_ajaran_id: `sem-${semester}`,
+  semester,
+  nama_ekskul: nama,
+  tersedia: { jurnal: true, absensi: true },
+  ...lain,
+});
+
+export const EKSKUL_PRAMUKA = ekskul('bbbbbbbb-0000-4000-8000-000000000001', 'ganjil', 'Pramuka', {
+  tersedia: { jurnal: true, absensi: false },
+});
+export const EKSKUL_PMR = ekskul('bbbbbbbb-0000-4000-8000-000000000002', 'genap', 'PMR');
+
+export const daftarEkskul = (lain = {}) => ({
+  tahun_ajaran: TAHUN, tahun_ajaran_dipilih: TA_AKTIF, data: [EKSKUL_PRAMUKA, EKSKUL_PMR], ...lain,
+});
+
+export const muatArsipEkskul = () => muatModulUji({
+  rekap: 'src/apps/guru-sekolah/arsip/RekapArsip.jsx',
+  sumber: 'src/apps/guru-sekolah/arsip/arsipEkskul.js',
+  halaman: 'src/views/apps/guru-sekolah/arsip/ArsipGuru.jsx',
+  sesi: 'src/utils/hasilTidakPasti.js',
+  pembatas: 'src/apps/guru-sekolah/arsip/pembatasUnduhArsip.js',
+}, {
+  tiruan: {
+    '(^|/)axiosInstance(\\.js)?$': 'export default { get: (url, cfg) => globalThis.__uji.get(url, cfg) };',
+  },
+});
+
 export const tunggu = async () => {
   for (let i = 0; i < 12; i += 1) await giliranBerikut();
 };
 
 // Komponen lokal tanpa hook diperluas supaya tombol di dalam kartu ikut terbaca.
-const LOKAL = new Set(['KartuOffering', 'Kosong']);
+const LOKAL = new Set(['KartuRekap', 'Kosong']);
 const perluas = (nilai) => {
   if (Array.isArray(nilai)) return nilai.map(perluas);
   if (!nilai || typeof nilai !== 'object' || !nilai.$$typeof) return nilai;
@@ -89,7 +119,7 @@ const perluas = (nilai) => {
 /**
  * Merender bagian Rekap. `jawab(url, cfg, ke)` mengembalikan respons axios, galat (dilempar), atau janji.
  */
-export function pasang(m, jawab, { queryClient = new QueryClient() } = {}) {
+export function pasang(m, jawab, { queryClient = new QueryClient(), props } = {}) {
   const permintaan = [];
   let pengamat = null;
   globalThis.__uji = {
@@ -112,7 +142,7 @@ export function pasang(m, jawab, { queryClient = new QueryClient() } = {}) {
     },
   };
 
-  const dangkal = renderDangkal(m.rekap.default);
+  const dangkal = renderDangkal(m.rekap.default, props);
   const pohon = () => perluas(dangkal.render());
   const semua = (nama) => cariSemua(pohon(), (_e, n) => n === nama);
   const teks = () => {
@@ -128,6 +158,7 @@ export function pasang(m, jawab, { queryClient = new QueryClient() } = {}) {
   return {
     permintaan,
     queryClient,
+    pohon,
     semua,
     teks,
     teksTombol: (el) => teksPohon(el),

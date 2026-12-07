@@ -1,28 +1,31 @@
-// Satu offering dengan tiga unduhan. Tanpa hook: seluruh keadaan dipegang RekapArsip.
+// Satu butir arsip (offering mapel atau ekskul per semester) dengan tombol unduhnya. Tanpa hook: seluruh keadaan
+// dipegang RekapArsip.
 import PropTypes from 'prop-types';
 import { Box, Button, Card, CardContent, CircularProgress, Typography } from '@mui/material';
 import { IconDownload } from '@tabler/icons-react';
-import { JENIS_REKAP, kunciUnduhRekap, labelSemesterRekap } from './arsipRekap';
 
-const KartuOffering = ({ offering, berjalan, dikunci, onUnduh, pemberitahuan }) => {
-  const idKeterangan = `arsip-kosong-${offering.offering_id}`;
-  const kosong = JENIS_REKAP.filter((jenis) => !offering.tersedia?.[jenis.kunci]);
-  const sasaran = `${offering.nama_mapel} kelas ${offering.nama_kelas} semester ${labelSemesterRekap(offering.semester)}`;
+const KartuRekap = ({ butir, sumber, berjalan, dikunci, onUnduh, pemberitahuan }) => {
+  const idKeterangan = `arsip-kosong-${sumber.idButir(butir)}`;
+  const kosong = sumber.jenis.filter((jenis) => !butir.tersedia?.[jenis.kunci]);
+  const sasaran = sumber.sasaran(butir);
+  const rincian = sumber.rincianKartu?.(butir);
 
   return (
     <Card variant="outlined">
       <CardContent>
-        <Typography variant="subtitle1" component="h4" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-          {offering.nama_mapel}
+        <Typography variant="subtitle1" component="h4" sx={{ fontWeight: 600, overflowWrap: 'anywhere', mb: rincian ? 0 : 1.5 }}>
+          {sumber.judulKartu(butir)}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, overflowWrap: 'anywhere' }}>
-          {[`Kelas ${offering.nama_kelas}`, offering.kode_offering].filter(Boolean).join(' · ')}
-        </Typography>
+        {rincian && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, overflowWrap: 'anywhere' }}>
+            {rincian}
+          </Typography>
+        )}
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          {JENIS_REKAP.map((jenis) => {
-            const tersedia = Boolean(offering.tersedia?.[jenis.kunci]);
+          {sumber.jenis.map((jenis) => {
+            const tersedia = Boolean(butir.tersedia?.[jenis.kunci]);
             // Tombol yang berjalan tidak di-`disabled` supaya fokus papan ketik tetap; klik ulang ditolak pembatas.
-            const sedang = berjalan === kunciUnduhRekap(offering.offering_id, jenis.kunci);
+            const sedang = berjalan === sumber.kunciUnduh(butir, jenis.kunci);
             const teks = sedang ? `Mengunduh ${jenis.label}` : jenis.label;
             return (
               <Button
@@ -33,7 +36,7 @@ const KartuOffering = ({ offering, berjalan, dikunci, onUnduh, pemberitahuan }) 
                 startIcon={sedang ? <CircularProgress size={16} /> : <IconDownload size={16} />}
                 disabled={!tersedia || (dikunci && !sedang)}
                 aria-disabled={sedang || undefined}
-                onClick={() => onUnduh(offering, jenis.kunci)}
+                onClick={() => onUnduh(butir, jenis.kunci)}
                 aria-label={`${sedang ? 'Mengunduh' : 'Unduh'} ${jenis.label} ${sasaran}${tersedia ? '' : ', belum ada data'}`}
                 aria-describedby={tersedia ? undefined : idKeterangan}
               >
@@ -53,14 +56,15 @@ const KartuOffering = ({ offering, berjalan, dikunci, onUnduh, pemberitahuan }) 
   );
 };
 
-KartuOffering.propTypes = {
-  offering: PropTypes.shape({
-    offering_id: PropTypes.string.isRequired,
-    semester: PropTypes.string,
-    nama_mapel: PropTypes.string,
-    nama_kelas: PropTypes.string,
-    kode_offering: PropTypes.string,
-    tersedia: PropTypes.object,
+KartuRekap.propTypes = {
+  butir: PropTypes.shape({ tersedia: PropTypes.object }).isRequired,
+  sumber: PropTypes.shape({
+    jenis: PropTypes.array.isRequired,
+    idButir: PropTypes.func.isRequired,
+    judulKartu: PropTypes.func.isRequired,
+    rincianKartu: PropTypes.func,
+    sasaran: PropTypes.func.isRequired,
+    kunciUnduh: PropTypes.func.isRequired,
   }).isRequired,
   berjalan: PropTypes.string,
   dikunci: PropTypes.bool.isRequired,
@@ -68,4 +72,4 @@ KartuOffering.propTypes = {
   pemberitahuan: PropTypes.node,
 };
 
-export default KartuOffering;
+export default KartuRekap;
