@@ -227,10 +227,24 @@ describe('butir 5: galat menetap, semester terkunci, server lama', () => {
       response: { status: 409, data: { kode: 'SEMESTER_TANGGAL_TUMPANG_TINDIH', msg: 'x' } },
     }), terkirim[0]);
     opsiMutasi.onSettled();
-    assert.match(f.alerts.at(-1), /bertumpang tindih/);
+    assert.match(f.cari('IsianTanggalSemester').props.galat, /bertumpang tindih/, 'tampil di dekat isian tanggal');
+    assert.equal(f.alerts.at(-1), '', 'tidak digandakan di atas kartu');
     assert.deepEqual(f.cari('IsianTanggalSemester').props.nilai, {
       tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19',
     });
+  });
+
+  it('layar ubah: 409 tanggal tampil di dekat isian; galat lain tetap di atas', () => {
+    const u = layarUbah(DETAIL);
+    const jawab = (data) => {
+      opsiMutasi.onError(Object.assign(new Error('409'), { response: { status: 409, data } }), { data: {} });
+      u.r.render();
+    };
+    jawab({ kode: 'SEMESTER_TANGGAL_WAJIB', msg: 'x' });
+    assert.match(u.form().galatTanggal, /sebelum mengaktifkannya/);
+    assert.equal(u.cari('AlertOtomatis'), null);
+    jawab({ msg: 'Semester ganjil untuk tahun ajaran ini sudah ada' });
+    assert.equal(u.cari('AlertOtomatis').props.durasi, 0);
   });
 
   it('semester terkunci: isian tanggal nonaktif dengan keterangan, juga sesudah memilih Terbuka', () => {

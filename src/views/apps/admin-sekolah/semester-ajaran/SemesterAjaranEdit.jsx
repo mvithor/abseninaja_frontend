@@ -21,6 +21,7 @@ import {
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
+  galatDiIsianTanggal,
   pesanGalatPengguna,
   reducerKonfirmasiSemester,
 } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
@@ -181,7 +182,9 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
       }
       dispatchKonfirmasi({ type: "SELESAI" });
       if (info.jenis === "HASIL_TIDAK_PASTI" && variables?.data?.tanggal_mulai) setTanggalDiragukan(true);
-      setError(info.pesan);
+      const diIsian = galatDiIsianTanggal(info);
+      setGalatTanggal(diIsian ? info.pesan : "");
+      setError(diIsian ? "" : info.pesan);
       setSuccess("");
       setLocalError("");
     },

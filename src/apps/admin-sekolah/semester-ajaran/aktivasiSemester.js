@@ -130,6 +130,9 @@ const rangkumDaftarGalat = (errors) => {
   return bagian.length > 0 ? bagian.join(', ') : null;
 };
 
+/** Galat tentang tanggal ditampilkan di dekat isian tanggal (di ponsel, bagian atas kartu tidak terlihat saat menyimpan). */
+export const galatDiIsianTanggal = (info) => Object.hasOwn(PESAN_GALAT_TANGGAL, info?.kode ?? '');
+
 /**
  * Mengklasifikasikan galat penyimpanan semester ajaran:
  * - 409 `SEMESTER_TANPA_OFFERING`: butuh dialog konfirmasi menetap memakai teks web sendiri (bukan istilah teknis server);

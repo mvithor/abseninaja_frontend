@@ -23,6 +23,7 @@ import {
   OPSI_MUTASI_SEMESTER,
   kirimSemesterTerkunci,
   klasifikasiGalatSemester,
+  galatDiIsianTanggal,
   navigasiSesudahTambahSemester,
   pesanGalatPengguna,
   reducerKonfirmasiSemester,
@@ -133,7 +134,9 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         return;
       }
       dispatchKonfirmasi({ type: "SELESAI" });
-      setError(info.pesan);
+      const diIsian = galatDiIsianTanggal(info);
+      setGalatTanggal(diIsian ? info.pesan : "");
+      setError(diIsian ? "" : info.pesan);
       setSuccess("");
       setLocalError("");
     },
