@@ -15,6 +15,7 @@ import { putuskanHapusSederhana } from 'src/components/hapus/keadaanHapusSederha
 import useObjectUrl from 'src/hooks/useObjectUrl';
 import { bisaPratinjauGambarLokal } from 'src/apps/admin-sekolah/prestasi-siswa/prestasiHelper';
 import FormIdentitasSekolah from 'src/apps/admin-sekolah/identitas-sekolah/Edit/FormIdentitasSekolah';
+import KartuPotretSemester from 'src/apps/admin-sekolah/identitas-sekolah/Edit/KartuPotretSemester';
 import PanelLogoSekolah from 'src/apps/admin-sekolah/identitas-sekolah/Edit/PanelLogoSekolah';
 import PratinjauKop from 'src/apps/admin-sekolah/identitas-sekolah/Edit/PratinjauKop';
 import {
@@ -372,6 +373,9 @@ const HalamanIdentitas = ({ userId }) => {
   return (
     <PageContainer title="Identitas Sekolah" description="Identitas sekolah dan kop surat">
       <ParentCard title="Identitas Sekolah">{isi}</ParentCard>
+      <Box sx={{ mt: 3 }}>
+        <KartuPotretSemester userId={userId} />
+      </Box>
     </PageContainer>
   );
 };
