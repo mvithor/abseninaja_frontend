@@ -180,7 +180,7 @@ Peringatan.propTypes = { p: PropTypes.object.isRequired };
 
 /** Satu jawaban pratinjau: keterangan keadaan, sumber, validasi, peringatan, isi, dan pilihan berkas. */
 export default function IsiPratinjau({
-  data, nonaktif, onPilihBerkas, onIsiManual,
+  data, nonaktif, berkasTerkunci, onPilihBerkas, onIsiManual,
 }) {
   const t = tampilanPratinjau(data);
   const { sumber } = data;
@@ -204,7 +204,7 @@ export default function IsiPratinjau({
       )}
       {atas.map((p) => <Peringatan key={p.kunci} p={p} />)}
       {data.isi && <IsiKktp isi={data.isi} bukti={data.bukti} perTp={perTp} />}
-      {pilihan.length > 0 && <DaftarBerkas pilihan={pilihan} dipakai={sumber?.versi_id} nonaktif={nonaktif} onPilih={onPilihBerkas} />}
+      {pilihan.length > 0 && <DaftarBerkas pilihan={pilihan} dipakai={sumber?.versi_id} nonaktif={nonaktif || berkasTerkunci} onPilih={onPilihBerkas} />}
       {(t.tautanPerangkat || t.manual) && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           {t.tautanPerangkat && <Button component={Link} to={PERANGKAT_SAYA} variant="outlined" sx={gayaTombol}>Buka Perangkat Ajar Saya</Button>}
@@ -217,6 +217,8 @@ export default function IsiPratinjau({
 IsiPratinjau.propTypes = {
   data: PropTypes.object.isRequired,
   nonaktif: PropTypes.bool,
+  /** Hanya pilihan berkas yang terkunci; jalan isi manual tetap terbuka. */
+  berkasTerkunci: PropTypes.bool,
   onPilihBerkas: PropTypes.func.isRequired,
   onIsiManual: PropTypes.func.isRequired,
 };

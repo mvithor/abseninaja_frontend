@@ -251,7 +251,7 @@ export default function PerangkatAjarKelas({
         mengunduh={mengunduh}
         onBukaWord={bukaWord}
         onTutup={tutup}
-        onPilihBerkas={(versiId) => muat(versiId)}
+        onPilihBerkas={(versiId) => { if (!sedangKirim() && !s.tertunda) muat(versiId); }}
         onCobaLagi={() => { if (!s.jeda) muat(s.galatBaca?.ulang === 'bawaan' ? null : s.versiDiminta); }}
         onIsiManual={() => { if (!sedangKirim()) { tutup(); onIsiManual(); } }}
         onCentangSasaran={(sasaranId, nyala) => pilihanGuru({ pilih: ubahPilihan(s.data, kelasId, s.pilih, sasaranId, nyala) })}

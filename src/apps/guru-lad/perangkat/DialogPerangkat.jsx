@@ -91,7 +91,7 @@ export default function DialogPerangkat({
             </Alert>
           )}
           {!memuat && data && (
-            <IsiPratinjau data={data} nonaktif={sibuk} onPilihBerkas={onPilihBerkas} onIsiManual={onIsiManual} />
+            <IsiPratinjau data={data} nonaktif={sibuk} berkasTerkunci={Boolean(tertunda)} onPilihBerkas={onPilihBerkas} onIsiManual={onIsiManual} />
           )}
           {tampilTerapkan && (
             <DaftarSasaran

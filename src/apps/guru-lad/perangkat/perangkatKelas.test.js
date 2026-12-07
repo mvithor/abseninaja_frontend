@@ -677,6 +677,33 @@ describe('Butir 7: kiriman ulang sesudah hasil belum pasti tidak mengklaim belum
   });
 });
 
+describe('Selagi kiriman menunggu dikirim ulang, berkas lain tidak dapat dipakai', () => {
+  const BERPILIHAN = { ...CONTOH_SIAP, pilihan: CONTOH_KEADAAN.perlu_memilih.pilihan };
+  const berkas = (p) => cariSemua(p.layar(), (el, n) => n === 'Button' && teksPohon(el) === 'Pakai berkas ini')[0].props;
+
+  for (const [nama, error] of [['hasil belum pasti', () => putus()], ['jeda 429', () => galat(429, 'TERLALU_BANYAK_PERMINTAAN', { headers: { 'retry-after': '30' } })], ['jeda 503', () => galat(503, 'PENGURAIAN_SIBUK')], ['penyimpanan gagal', () => galat(502, 'PENYIMPANAN_GAGAL')]]) {
+    it(`${nama}: "Pakai berkas ini" mati dan tidak membaca; "Isi struktur manual" tetap bisa`, async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const p = await terbuka({ ...BERPILIHAN, keadaan: 'usang' });
+      p.periksa();
+      assert.equal(berkas(p).disabled, false);
+      terapkan(p).onClick();
+      p.kiriman()[0].gagal(error());
+      await tunggu();
+      const { catatan } = p.keadaan();
+      assert.equal(berkas(p).disabled, true);
+      berkas(p).onClick();
+      assert.equal(getKe().length, 1, 'tidak membaca berkas lain');
+      assert.equal(p.keadaan().catatan, catatan, 'keterangan kiriman tetap ada');
+      const manual = tombolBernama(p.layar(), 'Isi struktur manual');
+      assert.equal(Boolean(manual.disabled), false);
+      manual.onClick();
+      assert.equal(p.catat.manual, 1);
+      assert.equal(p.dialog().buka, false);
+    });
+  }
+});
+
 const KELAS_LAIN = { ...KELAS, id: 32, nama_kelas: 'VII B' };
 const gantiSesi = () => m.penyimpan.penyimpanKunciHasilTidakPasti.bersihkan();
 
