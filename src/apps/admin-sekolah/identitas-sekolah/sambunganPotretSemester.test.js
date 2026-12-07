@@ -448,3 +448,32 @@ describe('satu kiriman, dialog, dan jawaban terlambat', () => {
     h.lepas();
   });
 });
+
+describe('fokus sesudah dialog keluar', () => {
+  const fokus = (ada) => {
+    const dituju = [];
+    globalThis.document = {
+      getElementById: (id) => (ada.includes(id) ? { focus: () => dituju.push(id) } : null),
+    };
+    return dituju;
+  };
+
+  it('kembali ke tombol pemicu, lalu isian dialog dibuang', () => {
+    const u = pasang();
+    u.buka();
+    u.dialog().onTutup();
+    const dituju = fokus(['potret-ubah-s-lama', 'potret-semester-keterangan']);
+    u.dialog().onSelesaiTutup();
+    assert.deepEqual(dituju, ['potret-ubah-s-lama']);
+    assert.equal(u.dialog(), undefined);
+  });
+
+  it('bila tombolnya sudah tidak ada, fokus pindah ke keterangan kartu', () => {
+    const u = pasang();
+    u.buka();
+    const dituju = fokus(['potret-semester-keterangan']);
+    u.dialog().onSelesaiTutup();
+    assert.deepEqual(dituju, ['potret-semester-keterangan']);
+    assert.ok(cariSemua(u.render(), (e) => e.props.id === 'potret-semester-keterangan' && e.props.tabIndex === -1)[0]);
+  });
+});

@@ -165,6 +165,11 @@ const KartuPotretSemester = ({ userId }) => {
     galat: { ...lama.galat, [bidang]: '' },
   }));
 
+  const selesaiTutup = () => {
+    (document.getElementById(`potret-ubah-${dialog.id}`) ?? document.getElementById('potret-semester-keterangan'))?.focus();
+    setDialog(null);
+  };
+
   const kirim = (e) => {
     e.preventDefault();
     if (kunciKirimRef.current || !bolehSimpan) return;
@@ -259,7 +264,7 @@ const KartuPotretSemester = ({ userId }) => {
 
   return (
     <ParentCard title="Tanda tangan rekap per semester">
-      <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+      <Typography id="potret-semester-keterangan" tabIndex={-1} variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         Nama dan NIP kepala sekolah pada tanda tangan rekap semester yang sudah berlalu.
       </Typography>
       {pesanSukses ? (
@@ -281,6 +286,7 @@ const KartuPotretSemester = ({ userId }) => {
           onUbah={ubah}
           onKirim={kirim}
           onTutup={tutup}
+          onSelesaiTutup={selesaiTutup}
         >
           {keteranganHasil}
           {dialog.galatSimpan ? (

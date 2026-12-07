@@ -19,6 +19,7 @@ const DialogPotretSemester = ({
   onUbah,
   onKirim,
   onTutup,
+  onSelesaiTutup,
 }) => {
   const idJudul = useId();
   const isiTeks = (bidang, props) => (
@@ -43,7 +44,10 @@ const DialogPotretSemester = ({
       maxWidth="sm"
       fullWidth
       aria-labelledby={idJudul}
-      slotProps={{ paper: { component: 'form', onSubmit: onKirim, noValidate: true } }}
+      slotProps={{
+        paper: { component: 'form', onSubmit: onKirim, noValidate: true },
+        transition: { onExited: onSelesaiTutup },
+      }}
     >
       <DialogTitle id={idJudul} sx={{ fontWeight: 600 }}>{judul}</DialogTitle>
       <DialogContent>
@@ -81,6 +85,7 @@ DialogPotretSemester.propTypes = {
   onUbah: PropTypes.func.isRequired,
   onKirim: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
+  onSelesaiTutup: PropTypes.func.isRequired,
 };
 
 export default DialogPotretSemester;
