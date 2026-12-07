@@ -50,7 +50,7 @@ export default function DaftarSasaran({
           <Box component="ul" tabIndex={0} aria-label="Batas nilai sekarang tiap kelas" sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 160, overflowY: 'auto' }}>
             {ambang.baris.map((k) => (
               <Box component="li" key={k.id} sx={{ ...gayaTeks, fontWeight: k.berubah ? 600 : 400 }}>
-                {`${k.nama}: sekarang ${k.lama}, ${k.berubah ? 'akan berubah bila dicentang' : 'sama dengan dokumen'}.`}
+                {`${k.nama}: sekarang ${k.lama}, ${k.berubah ? 'berbeda dari dokumen' : 'sama dengan dokumen'}.`}
               </Box>
             ))}
           </Box>

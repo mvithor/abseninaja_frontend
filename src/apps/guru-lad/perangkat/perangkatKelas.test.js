@@ -795,7 +795,10 @@ describe('Kontrak final butir 6: kotak ambang di layar', () => {
     assert.equal(p.centang(AMBANG).checked, false);
     const teks = semuaTeks(p.layar());
     assert.match(teks, /Batas nilai dalam dokumen: 56 \/ 71 \/ 86/);
-    assert.match(teks, /K32: sekarang 45 \/ 70 \/ 90, akan berubah/);
+    assert.match(teks, /K32: sekarang 45 \/ 70 \/ 90, berbeda dari dokumen\./);
+    p.centang(AMBANG).onChange({ target: { checked: true } });
+    assert.doesNotMatch(semuaTeks(p.layar()), /bila dicentang/);
+    p.centang(AMBANG).onChange({ target: { checked: false } });
     p.dialog().onCentangSasaran(32, true);
     p.periksa();
     terapkan(p).onClick();
