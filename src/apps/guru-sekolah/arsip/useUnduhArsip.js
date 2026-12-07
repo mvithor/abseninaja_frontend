@@ -1,5 +1,6 @@
 // Unduhan PDF Arsip. Dipakai bersama bagian Arsip mana pun di bawah /api/v1/guru/arsip.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import axiosInstance from '../../../utils/axiosInstance';
 import { penyimpanKunciHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
 import { ambilBlobBerkas, ekstrakGalatUnduh, picuUnduhBlob } from '../../../utils/unduhBerkas.js';
@@ -20,6 +21,7 @@ export default function useUnduhArsip() {
   const jedaSampai = useSyncExternalStore(pembatasUnduhArsip.langgan, pembatasUnduhArsip.jedaSampai);
   const [galat, setGalat] = useState(null);
   const [, setDetak] = useState(0);
+  const queryClient = useQueryClient();
   const aktifRef = useRef(null);
 
   useEffect(() => () => batalkanAktif(aktifRef), []);
@@ -67,6 +69,8 @@ export default function useUnduhArsip() {
       const { pesan, jedaDetik } = galatUnduhArsip(info, error?.response?.headers);
       if (jedaDetik) pembatasUnduhArsip.tunda(tiket, jedaDetik);
       if (berlaku()) setGalat({ asal, pesan: `${judul}: ${pesan}` });
+      // Akses dicabut di tengah sesi (lihat RekapArsip).
+      if (berlaku() && info.status === 403) queryClient.invalidateQueries({ queryKey: ['konteks'] });
     } finally {
       pembatasUnduhArsip.selesai(tiket);
     }

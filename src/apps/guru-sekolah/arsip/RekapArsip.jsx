@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,6 +42,12 @@ const RekapArsip = () => {
     retry: false,
     networkMode: 'always',
   });
+
+  // 403 = akses dicabut: persona disegarkan, lalu pagar rute mengarahkan ke portal yang masih dipegang.
+  const ditolak = isError && error?.response?.status === 403;
+  useEffect(() => {
+    if (ditolak) queryClient.invalidateQueries({ queryKey: ['konteks'] });
+  }, [ditolak, queryClient]);
 
   // Disimpan terpisah supaya pemilih tahun tidak hilang selama memuat atau saat galat.
   if (data?.tahun_ajaran && data.tahun_ajaran !== daftarTahun) setDaftarTahun(data.tahun_ajaran);
