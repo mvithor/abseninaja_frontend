@@ -87,7 +87,9 @@ describe('isiAwalFormEditSemester: hasil sama untuk semua urutan kedatangan (W-1
     const r = isiAwalFormEditSemester({ semester: 'ganjil', TahunAjaran: { id: T1 }, is_aktif: 'true' }, {
       opsiTahun: [{ value: T1, label: '' }], tahunBerhasil: true,
     });
-    assert.deepEqual(r.semesterData, { semester: 'ganjil', tahun_ajaran_id: T1, is_aktif: 'false', is_locked: 'false' });
+    assert.deepEqual(r.semesterData, {
+      semester: 'ganjil', tahun_ajaran_id: T1, is_aktif: 'false', is_locked: 'false', tanggal_mulai: '', tanggal_selesai: '',
+    });
   });
 });
 

@@ -27,6 +27,8 @@ import {
   pesanGalatPengguna,
   reducerKonfirmasiSemester,
 } from "../aktivasiSemester";
+import IsianTanggalSemester from "../IsianTanggalSemester";
+import { keteranganTanggal, rencanaSimpanTanggal } from "../tanggalSemester";
 
 const semesterOptions = [
   { value: "ganjil", label: "Ganjil" },
@@ -58,6 +60,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
   );
 
   const [localError, setLocalError] = useState("");
+  const [galatTanggal, setGalatTanggal] = useState("");
   const kunciKirimRef = useRef(false);
 
   const {
@@ -162,6 +165,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     const { name, value } = event.target;
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
+    setGalatTanggal("");
 
     // Guard: tidak boleh aktif + terkunci
     if (name === "is_aktif") {
@@ -192,6 +196,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     event.preventDefault();
     if (terkunci()) return;
     setLocalError("");
+    setGalatTanggal("");
     setError("");
 
     if (!formState.tahun_ajaran_id) {
@@ -209,9 +214,15 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       return;
     }
 
+    const rencana = rencanaSimpanTanggal(formState);
+    if (rencana.galat) {
+      setGalatTanggal(rencana.galat);
+      return;
+    }
+
     kunciKirimRef.current = true;
     dispatchKonfirmasi({ type: "MULAI_KIRIM_NORMAL" });
-    const permintaan = buatPermintaanTambahSemester(formState);
+    const permintaan = buatPermintaanTambahSemester(rencana.isian);
     mutation.mutate(permintaan);
   };
 
@@ -318,6 +329,14 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
             ))}
           </CustomSelect>
         </Grid>
+
+        <IsianTanggalSemester
+          nilai={{ tanggal_mulai: formState.tanggal_mulai, tanggal_selesai: formState.tanggal_selesai }}
+          onChange={handleChange}
+          disabled={tampilTerkunci}
+          keterangan={keteranganTanggal()}
+          galat={galatTanggal}
+        />
 
         <Grid size={{ xs: 12 }} sx={{ display: 'flex', gap: 2, mt: 2 }}>
           <SubmitButton type="submit" isLoading={tampilTerkunci}>

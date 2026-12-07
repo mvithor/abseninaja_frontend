@@ -41,6 +41,8 @@ export const KEADAAN_AWAL_FORM_TAMBAH_SEMESTER = Object.freeze({
   tahun_ajaran_id: '',
   is_aktif: 'false',
   is_locked: 'false',
+  tanggal_mulai: '',
+  tanggal_selesai: '',
 });
 
 export const KEADAAN_AWAL_KONFIRMASI_SEMESTER = Object.freeze({
@@ -87,6 +89,14 @@ export function bangunPayloadSemester(formState, { konfirmasiTanpaOffering = fal
     is_aktif: isAktif,
     is_locked: isLocked,
   };
+
+  // W9-1: selalu berpasangan; server menolak null/teks kosong, jadi tanpa pasangan kedua kunci tidak dikirim.
+  const mulai = teksTerisi(formState?.tanggal_mulai);
+  const selesai = teksTerisi(formState?.tanggal_selesai);
+  if (mulai && selesai) {
+    payload.tanggal_mulai = mulai;
+    payload.tanggal_selesai = selesai;
+  }
 
   if (konfirmasiTanpaOffering === true && isAktif) {
     payload.konfirmasi_tanpa_offering = true;
