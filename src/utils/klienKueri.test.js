@@ -12,12 +12,13 @@ const galatHttp = (status, data) => Object.assign(new Error(`Request failed with
 });
 const semesterKosong = () => galatHttp(400, { message: 'Semester aktif belum diatur.', msg: 'Semester aktif belum diatur.', kode: KODE_SEMESTER_KOSONG });
 
-const jalankanKueri = (klien, buatGalat) => new Promise((selesai) => {
+const jalankanKueri = (klien, buatGalat, opsi = {}) => new Promise((selesai) => {
   let panggilan = 0;
   const pengamat = new QueryObserver(klien, {
     queryKey: ['uji', Math.random()],
     queryFn: async () => { panggilan += 1; throw buatGalat(); },
     retryDelay: 0,
+    ...opsi,
   });
   const lepas = pengamat.subscribe((hasil) => {
     if (hasil.status === 'error') { lepas(); selesai({ panggilan, galat: hasil.error }); }
@@ -36,6 +37,15 @@ test('buatKlienKueri: galat 500 tetap diulang seperti bawaan (1 + 3 ulangan)', a
   const klien = buatKlienKueri();
   const { panggilan } = await jalankanKueri(klien, () => galatHttp(500, {}));
   assert.equal(panggilan, 4);
+  klien.clear();
+});
+
+test('buatKlienKueri: retry milik kueri tetap menang atas bawaan', async () => {
+  const klien = buatKlienKueri();
+  for (const [retry, harapan] of [[false, 1], [0, 1], [1, 2]]) {
+    const { panggilan } = await jalankanKueri(klien, () => galatHttp(500, {}), { retry });
+    assert.equal(panggilan, harapan, `retry: ${retry}`);
+  }
   klien.clear();
 });
 

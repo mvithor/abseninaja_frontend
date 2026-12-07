@@ -10,6 +10,11 @@ before(async () => {
     halaman: 'src/views/dashboard/AdminSekolah.jsx',
     alpha: 'src/components/dashboards-admin-sekolah/AlphaPerKelas.jsx',
     izin: 'src/components/dashboards-admin-sekolah/PerizinanSiswaWidget.jsx',
+    ringkasan: 'src/components/dashboards-admin-sekolah/RingkasanKehadiran.jsx',
+    compliance: 'src/components/dashboards-admin-sekolah/ComplianceMapelGuru.jsx',
+    sesi: 'src/components/dashboards-admin-sekolah/AbsensiMapelPerSesi.jsx',
+    tren: 'src/components/dashboards-admin-sekolah/TrenKehadiran.jsx',
+    izinPegawai: 'src/components/dashboards-admin-sekolah/PerizinanPegawaiWidget.jsx',
   }, { tiruan: { 'utils/axiosInstance$': 'export default { get() {}, put() {} };' } });
 });
 
@@ -68,4 +73,13 @@ describe('dasbor admin sekolah tanpa semester aktif', () => {
     assert.equal(kosong(pohon).length, 1);
     assert.doesNotMatch(teks(pohon), /Tidak ada perizinan menunggu/);
   });
+
+  for (const kunci of ['ringkasan', 'compliance', 'sesi', 'tren', 'izinPegawai']) {
+    it(`widget ${kunci}: keadaan kosong ringkas hanya untuk kode semester`, () => {
+      const hasil = kosong(jalankan(m[kunci].default, galatSemester));
+      assert.equal(hasil.length, 1);
+      assert.equal(hasil[0].props.ringkas, true);
+      assert.equal(kosong(jalankan(m[kunci].default, galat500)).length, 0);
+    });
+  }
 });
