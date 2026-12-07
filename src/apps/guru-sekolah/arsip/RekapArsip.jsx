@@ -12,6 +12,8 @@ import KartuRekap from './KartuRekap';
 import useUnduhArsip from './useUnduhArsip';
 
 const LARIK_KOSONG = Object.freeze([]);
+// `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
+const TAHUN_BAWAAN = Object.freeze({ id: null, bawaan: null });
 const larik = (nilai) => (Array.isArray(nilai) ? nilai : LARIK_KOSONG);
 
 const Kosong = ({ children }) => (
@@ -27,9 +29,12 @@ Kosong.propTypes = { children: PropTypes.node };
 const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
-  // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
-  const [pilihan, setPilihan] = useState({ id: null, bawaan: null });
-  const [daftarTahun, setDaftarTahun] = useState([]);
+  // Keduanya milik satu akun: bila akun berganti selagi halaman terpasang, isinya tidak dipakai lagi.
+  const [pilihanTersimpan, setPilihanTersimpan] = useState({ pemilik: userId, ...TAHUN_BAWAAN });
+  const [tahunTersimpan, setTahunTersimpan] = useState({ pemilik: userId, isi: LARIK_KOSONG });
+  const pilihan = pilihanTersimpan.pemilik === userId ? pilihanTersimpan : TAHUN_BAWAAN;
+  const daftarTahun = tahunTersimpan.pemilik === userId ? tahunTersimpan.isi : LARIK_KOSONG;
+  const setPilihan = (isi) => setPilihanTersimpan({ pemilik: userId, ...isi });
   const {
     berjalan, dikunci, sisaJeda, galat, tutupGalat, batalkan, unduh,
   } = useUnduhArsip();
@@ -53,7 +58,9 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
   }, [ditolak, queryClient]);
 
   // Disimpan terpisah supaya pemilih tahun tidak hilang selama memuat atau saat galat.
-  if (Array.isArray(data?.tahun_ajaran) && data.tahun_ajaran !== daftarTahun) setDaftarTahun(data.tahun_ajaran);
+  if (Array.isArray(data?.tahun_ajaran) && data.tahun_ajaran !== daftarTahun) {
+    setTahunTersimpan({ pemilik: userId, isi: data.tahun_ajaran });
+  }
   const butirTampil = isPending || isError ? LARIK_KOSONG : larik(data?.data);
 
   const tahunTampil = pilihan.id ?? data?.tahun_ajaran_dipilih ?? '';
@@ -83,7 +90,7 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
 
   const kembaliKeBawaan = () => {
     queryClient.removeQueries({ queryKey: [sumber.kunciKueri] });
-    setPilihan({ id: null, bawaan: null });
+    setPilihan(TAHUN_BAWAAN);
   };
 
   const isi = () => {
