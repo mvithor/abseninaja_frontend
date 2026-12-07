@@ -122,6 +122,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
       setSuccess(data?.msg || "Semester berhasil ditambahkan");
       setError("");
       setLocalError("");
+      setGalatTanggal("");
     },
     onError: (err, variables) => {
       const info = klasifikasiGalatSemester(err, {

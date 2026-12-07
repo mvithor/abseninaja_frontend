@@ -176,10 +176,11 @@ export function renderDangkal(komponen, props = {}) {
       }
       return [slot[n].nilai, slot[n].setel];
     },
-    useReducer(reducer, awal) {
+    useReducer(reducer, awal, init) {
       const n = urut;
-      const [nilai, setel] = kait.useState(awal);
-      slot[n].kirim ??= (aksi) => setel((lama) => reducer(lama, aksi));
+      const [nilai, setel] = kait.useState(init ? () => init(awal) : awal);
+      slot[n].reducer = reducer;
+      slot[n].kirim ??= (aksi) => setel((lama) => slot[n].reducer(lama, aksi));
       return [nilai, slot[n].kirim];
     },
     useRef(awal) {

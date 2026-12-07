@@ -336,3 +336,26 @@ describe('layar ubah: tombol dialog konfirmasi tanggal', () => {
     assert.equal(u.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
   });
 });
+
+describe('sukses mengosongkan pesan di dekat isian tanggal', () => {
+  const sukses = () => opsiMutasi.onSuccess({ msg: 'ok' }, { data: {} });
+
+  it('tambah', () => {
+    const f = formTambah();
+    f.isi({ semester: 'ganjil', tahun_ajaran_id: 'ta-1', tanggal_mulai: '2026-07-13' });
+    f.simpan();
+    assert.notEqual(f.cari('IsianTanggalSemester').props.galat, '');
+    sukses();
+    assert.equal(f.cari('IsianTanggalSemester').props.galat, '');
+  });
+
+  it('ubah', () => {
+    const u = layarUbah(DETAIL);
+    u.isi({ tanggal_mulai: '2026-07-13' });
+    u.simpan();
+    assert.notEqual(u.form().galatTanggal, '');
+    sukses();
+    u.r.render();
+    assert.equal(u.form().galatTanggal, '');
+  });
+});

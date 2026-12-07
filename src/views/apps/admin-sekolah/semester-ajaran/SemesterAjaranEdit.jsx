@@ -167,6 +167,7 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
       setSuccess(response?.msg || "Semester berhasil diperbarui");
       setError("");
       setLocalError("");
+      setGalatTanggal("");
       queryClient.invalidateQueries({ queryKey: ["semester"] });
     },
     onError: (err, variables) => {
