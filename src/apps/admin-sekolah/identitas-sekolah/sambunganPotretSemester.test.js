@@ -369,3 +369,82 @@ describe('galat simpan tanda tangan', () => {
     h.lepas();
   });
 });
+
+describe('satu kiriman, dialog, dan jawaban terlambat', () => {
+  const baru = () => butir({ potret: { ...butir().potret, kepala_sekolah: 'Pak Budi' } });
+  const sukses = (u, sesi) => u.opsi.onSuccess({ pesan: 'ok', data: baru() }, u.kiriman[0], sesi);
+
+  it('kirim dua kali sebelum render ulang hanya mengirim sekali, dan terbuka lagi sesudah selesai', () => {
+    const u = isiLaluKirim();
+    u.kirim();
+    assert.equal(u.kiriman.length, 1);
+    u.opsi.onSettled();
+    u.kirim();
+    assert.equal(u.kiriman.length, 2);
+  });
+
+  it('selagi mengirim dialog tidak dapat ditutup', () => {
+    const u = isiLaluKirim();
+    u.dialog().onTutup();
+    assert.equal(u.dialog().open, true);
+    u.opsi.onSettled();
+    u.dialog().onTutup();
+    assert.equal(u.dialog().open, false);
+  });
+
+  it('simpanan dari kunjungan sebelumnya yang masih berjalan menutup jalan kirim', () => {
+    const u = pasang();
+    globalThis.__uji.useIsMutating = ({ mutationKey }) => (mutationKey[1] === 'potret-semester' ? 1 : 0);
+    u.buka();
+    u.isi('kepala_sekolah', 'Pak Budi');
+    u.kirim();
+    assert.equal(u.kiriman.length, 0);
+    assert.equal(u.dialog().adaPerubahan, false);
+  });
+
+  it('muat ulang sesudah hasil belum pasti tidak menahan status mengirim', () => {
+    const u = isiLaluKirim();
+    const h = amati(() => new Promise(() => {}));
+    assert.equal(u.opsi.onError(new Error('Network Error'), u.kiriman[0], u.sesi()), undefined);
+    h.lepas();
+  });
+
+  it('jawaban dari sesi akun sebelumnya dibuang seluruhnya', async () => {
+    const u = isiLaluKirim();
+    const lama = u.sesi();
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    const h = amati(() => ({ daftar: [butir()] }));
+    await sukses(u, lama);
+    u.opsi.onError(new Error('Network Error'), u.kiriman[0], lama);
+    u.opsi.onError(jawaban(409, 'SEMESTER_AKTIF'), u.kiriman[0], lama);
+    await tunggu();
+    assert.equal(h.muat, 0);
+    assert.equal(qc.getQueryData(KUNCI).daftar[0].potret.kepala_sekolah, 'Bu Sari');
+    assert.equal(m.kunci.penyimpanKunciHasilTidakPasti.ambil('potret-semester:7'), null);
+    assert.equal(u.dialog().galatSimpan, undefined);
+    assert.equal(u.dialog().open, true);
+    assert.equal(cariNama(u.render(), 'AlertOtomatis'), null);
+    h.lepas();
+  });
+
+  it('sesi berganti di tengah pembatalan muat ulang: cache akun berikutnya tidak ditulis', async () => {
+    const u = isiLaluKirim();
+    const lama = u.sesi();
+    const janji = sukses(u, lama);
+    m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    await janji;
+    assert.equal(qc.getQueryData(KUNCI).daftar[0].potret.kepala_sekolah, 'Bu Sari');
+  });
+
+  it('sesudah pindah halaman: tidak ada muat ulang, tetapi hasil belum pasti tetap tercatat', async () => {
+    const u = isiLaluKirim();
+    const h = amati(() => ({ daftar: [butir()] }));
+    u.bongkar();
+    u.opsi.onError(jawaban(409, 'SEMESTER_AKTIF'), u.kiriman[0], u.sesi());
+    u.opsi.onError(new Error('Network Error'), u.kiriman[0], u.sesi());
+    await tunggu();
+    assert.equal(h.muat, 0);
+    assert.ok(m.kunci.penyimpanKunciHasilTidakPasti.ambil('potret-semester:7'));
+    h.lepas();
+  });
+});

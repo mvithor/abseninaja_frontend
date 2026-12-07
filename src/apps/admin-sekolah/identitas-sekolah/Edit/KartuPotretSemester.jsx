@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material';
 import ParentCard from 'src/components/shared/ParentCard';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
@@ -11,6 +11,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import {
   OPSI_MUTASI_TANPA_JEDA,
   PESAN_LAYANAN_BELUM_TERSEDIA,
+  penyimpanKunciHasilTidakPasti,
   useKunciHasilTidakPasti,
 } from 'src/utils/hasilTidakPasti';
 import { LABEL_BIDANG } from '../identitasSekolah';
@@ -89,21 +90,36 @@ const KartuPotretSemester = ({ userId }) => {
     ));
   }, [dialog?.id, adaButir, namaServer, nipServer]);
 
+  const terpasangRef = useRef(true);
+  const kunciKirimRef = useRef(false);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => { terpasangRef.current = false; };
+  }, []);
+  const sesiSama = (konteks) => konteks?.sesiKunci === penyimpanKunciHasilTidakPasti.sesi();
+
+  const mutationKey = kunciSimpanEdit('potret-semester', userId);
+  const adaSimpanan = useIsMutating({ mutationKey }) > 0;
   const simpan = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
-    mutationKey: kunciSimpanEdit('potret-semester', userId),
+    mutationKey,
     mutationFn: ({ semesterId, badan }) => simpanPotret(axiosInstance, semesterId, badan),
-    onSuccess: async (hasil) => {
+    onSuccess: async (hasil, _isi, konteks) => {
+      if (!sesiSama(konteks)) return;
+      kunci.catatHasil({ hasilTidakPasti: false, sesi: konteks.sesiKunci });
       // Muat ulang yang sedang berjalan dibatalkan agar tidak menimpa jawaban simpan.
       await queryClient.cancelQueries({ queryKey, exact: true });
+      if (!sesiSama(konteks)) return;
       queryClient.setQueryData(queryKey, (lama) => lama?.daftar && {
         daftar: lama.daftar.map((satu) => (satu.semester_ajaran_id === hasil.data.semester_ajaran_id ? hasil.data : satu)),
       });
+      if (!terpasangRef.current) return;
       setTerbuka(false);
       setPesanSukses(`${labelSemester(hasil.data)}: ${hasil.pesan}`);
-      kunci.catatHasil({ hasilTidakPasti: false });
     },
-    onError: async (err, isi, konteks) => {
+    // Muat ulang tidak ditunggu agar dialog tidak tertahan dalam status mengirim.
+    onError: (err, isi, konteks) => {
+      if (!sesiSama(konteks)) return;
       const info = bacaGalatPotret(err);
       kunci.catatHasil({
         hasilTidakPasti: info.hasilTidakPasti,
@@ -111,17 +127,23 @@ const KartuPotretSemester = ({ userId }) => {
         konteks: { semesterId: isi.semesterId, label: isi.label },
         sesi: konteks.sesiKunci,
       });
+      if (!terpasangRef.current) return;
       if (info.hasilTidakPasti) {
-        await kunci.muatUlang();
+        kunci.muatUlang();
         return;
       }
       setDialog((lama) => lama && { ...lama, galat: info.bidang, galatSimpan: info.pesan });
-      if (info.muatUlang) await queryClient.invalidateQueries({ queryKey, exact: true });
+      if (info.muatUlang) queryClient.invalidateQueries({ queryKey, exact: true });
     },
+    onSettled: () => { kunciKirimRef.current = false; },
   });
 
   /** Semester yang tidak lagi bisa dikoreksi atau hasil yang belum diperiksa menutup jalan kirim. */
-  const bolehSimpan = Boolean(butirDialog?.bisa_dikoreksi) && !kunci.terkunci;
+  const bolehSimpan = Boolean(butirDialog?.bisa_dikoreksi) && !kunci.terkunci && !adaSimpanan;
+
+  const tutup = () => {
+    if (!kunciKirimRef.current && !simpan.isPending) setTerbuka(false);
+  };
 
   const buka = (butir) => {
     const isian = isianDariPotret(butir);
@@ -145,13 +167,14 @@ const KartuPotretSemester = ({ userId }) => {
 
   const kirim = (e) => {
     e.preventDefault();
-    if (!bolehSimpan) return;
+    if (kunciKirimRef.current || !bolehSimpan) return;
     const badan = susunBadanPotret(dialog.dasar, dialog.isian);
     if (Object.keys(badan).length === 0) return;
     const hasil = validasiPotret(dialog.dasar, dialog.isian);
     setDialog((lama) => ({ ...lama, galat: hasil.galat, galatSimpan: '' }));
     if (!hasil.sah) return;
     kunci.tutupCatatan();
+    kunciKirimRef.current = true;
     simpan.mutate({ semesterId: dialog.id, label: dialog.label, badan });
   };
 
@@ -254,10 +277,10 @@ const KartuPotretSemester = ({ userId }) => {
           isian={dialog.isian}
           galat={dialog.galat}
           mengirim={simpan.isPending}
-          adaPerubahan={bolehSimpan && bidangPotretBerubah(dialog.dasar, dialog.isian).length > 0}
+          adaPerubahan={(simpan.isPending || bolehSimpan) && bidangPotretBerubah(dialog.dasar, dialog.isian).length > 0}
           onUbah={ubah}
           onKirim={kirim}
-          onTutup={() => setTerbuka(false)}
+          onTutup={tutup}
         >
           {keteranganHasil}
           {dialog.galatSimpan ? (

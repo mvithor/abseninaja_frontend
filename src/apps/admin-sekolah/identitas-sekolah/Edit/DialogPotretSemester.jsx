@@ -39,6 +39,7 @@ const DialogPotretSemester = ({
     <Dialog
       open={open}
       onClose={onTutup}
+      disableEscapeKeyDown={mengirim}
       maxWidth="sm"
       fullWidth
       aria-labelledby={idJudul}
