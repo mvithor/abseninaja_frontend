@@ -2,7 +2,11 @@
  * Aturan murni tanda tangan rekap per semester (backend operasional.MD 33.3), tanpa React, MUI, atau axios.
  */
 
-import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
+import {
+  PESAN_LAYANAN_BELUM_TERSEDIA,
+  adalahEndpointBelumAda,
+  klasifikasiHasilTidakPasti,
+} from '../../../utils/hasilTidakPasti.js';
 import { JALUR_IDENTITAS, panjangKarakter, periksaBidang, pesanServer } from './identitasSekolah.js';
 
 export const JALUR_POTRET = `${JALUR_IDENTITAS}/potret-semester`;
@@ -33,6 +37,8 @@ export async function ambilPotretSemester(klien) {
     respons = await klien.get(JALUR_POTRET);
   } catch (err) {
     if (adalahEndpointBelumAda(err)) return { belumTersedia: true };
+    // Pesan 403 middleware tidak diteruskan: isinya bukan teks halaman ini.
+    if (err?.response?.status === 403) throw galatMuat('Akun ini tidak memiliki akses ke daftar tanda tangan semester.');
     throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_POTRET);
   }
   const daftar = respons?.data?.data;
@@ -81,4 +87,52 @@ export async function simpanPotret(klien, semesterId, badan) {
     throw new Error('Jawaban server atas perubahan tanda tangan semester tidak dikenali.');
   }
   return { pesan: pesanServer(respons.data) ?? 'Identitas semester berhasil disimpan.', data };
+}
+
+export const gabungPotretSesudahMuatUlang = (dasarLama, isian, dasarBaru) => {
+  const diubah = bidangPotretBerubah(dasarLama, isian);
+  return Object.fromEntries(
+    BIDANG_POTRET.map((bidang) => [bidang, diubah.includes(bidang) ? isian[bidang] : dasarBaru[bidang]]),
+  );
+};
+
+export const PESAN_HASIL_TIDAK_PASTI_POTRET = (
+  'Koneksi terputus atau server tidak menjawab dengan pasti. Hasil penyimpanan tanda tangan semester belum dapat dipastikan.'
+);
+
+const PESAN_KODE = Object.freeze({
+  SEMESTER_TIDAK_DITEMUKAN: 'Semester ini tidak ditemukan. Daftar semester dimuat ulang.',
+  SEMESTER_AKTIF: 'Semester ini sedang aktif sehingga memakai identitas sekolah saat ini. Ubah nama atau NIP pada formulir identitas.',
+  SEMESTER_BELUM_BERJALAN: 'Semester ini belum pernah berjalan sehingga tanda tangannya belum dapat diisi.',
+  NAMA_SEKOLAH_KOSONG: 'Nama sekolah belum diisi sehingga tanda tangan semester belum dapat disimpan. Hubungi pengelola layanan.',
+  SEMESTER_SEDANG_DIPROSES: 'Semester sekolah sedang diproses. Tunggu sebentar lalu tekan Simpan lagi.',
+});
+
+/** Penolakan yang berarti daftar di layar sudah tidak sesuai dengan server. */
+const KODE_KEADAAN_BERUBAH = new Set(['SEMESTER_TIDAK_DITEMUKAN', 'SEMESTER_AKTIF', 'SEMESTER_BELUM_BERJALAN']);
+
+export function bacaGalatPotret(galat) {
+  const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
+  const hasil = { hasilTidakPasti, pesan: '', bidang: {}, muatUlang: KODE_KEADAAN_BERUBAH.has(kode) };
+  if (hasilTidakPasti) return { ...hasil, pesan: PESAN_HASIL_TIDAK_PASTI_POTRET, muatUlang: true };
+  if (adalahEndpointBelumAda(galat)) return { ...hasil, pesan: PESAN_LAYANAN_BELUM_TERSEDIA };
+  if (Object.hasOwn(PESAN_KODE, kode ?? '')) return { ...hasil, pesan: PESAN_KODE[kode] };
+  if (status === 403) return { ...hasil, pesan: 'Akun ini tidak memiliki akses untuk mengubah tanda tangan semester.' };
+  const pesan = pesanServer(data) ?? 'Tanda tangan semester tidak dapat disimpan. Periksa isian lalu coba lagi.';
+  const bidang = status !== 422 ? null
+    : /^Nama kepala sekolah /.test(pesan) ? 'kepala_sekolah'
+      : /^NIP kepala sekolah /.test(pesan) ? 'nip_kepala_sekolah' : null;
+  return { ...hasil, pesan, bidang: bidang ? { [bidang]: pesan } : {} };
+}
+
+/** Keterangan sesudah daftar dimuat ulang: hanya menyebut isi server, bukan nasib kiriman. */
+export function ringkasanPotretSesudahMuatUlang({ semesterId, label }, daftar = []) {
+  const butir = daftar.find((satu) => satu.semester_ajaran_id === semesterId);
+  let isi = 'semester tersebut tidak ada lagi di daftar.';
+  if (butir?.aktif) isi = 'semester tersebut sedang aktif dan memakai identitas sekolah saat ini.';
+  else if (butir && !butir.potret) isi = 'belum ada tanda tangan tersimpan.';
+  else if (butir) {
+    isi = `nama ${butir.potret.kepala_sekolah || 'dikosongkan'}, NIP ${butir.potret.nip_kepala_sekolah || 'dikosongkan'}.`;
+  }
+  return `Hasil penyimpanan ${label} sebelumnya belum dapat dipastikan. Data server saat ini: ${isi}`;
 }

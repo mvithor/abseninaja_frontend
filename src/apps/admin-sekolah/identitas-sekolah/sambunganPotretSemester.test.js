@@ -2,7 +2,7 @@
 // kunci dan QueryClient sungguhan. Yang dijaga: apa yang tampil, apa yang terkirim, dan nasib jawaban.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 
 let m;
@@ -187,7 +187,7 @@ describe('ubah tanda tangan semester', () => {
       u.buka();
       u.isi(bidang, nilai);
       u.kirim();
-      assert.deepEqual(u.kiriman, [{ semesterId: 's-lama', badan }]);
+      assert.deepEqual(u.kiriman, [{ semesterId: 's-lama', label: 'Semester Ganjil 2025/2026', badan }]);
     }
   });
 
@@ -220,7 +220,7 @@ describe('ubah tanda tangan semester', () => {
     u.buka();
     u.isi('nip_kepala_sekolah', '');
     u.kirim();
-    assert.deepEqual(u.kiriman, [{ semesterId: 's-lama', badan: { nip_kepala_sekolah: null } }]);
+    assert.deepEqual(u.kiriman.map((isi) => isi.badan), [{ nip_kepala_sekolah: null }]);
   });
 
   it('PUT ke alamat semester; 200 tanpa butir semester yang sama bukan sukses', async () => {
@@ -249,5 +249,123 @@ describe('ubah tanda tangan semester', () => {
     assert.equal(u.opsi.networkMode, 'always');
     assert.equal(u.opsi.retry, false);
     assert.deepEqual(u.opsi.mutationKey, ['simpan-edit', 'potret-semester', '7']);
+  });
+});
+
+const jawaban = (status, kode, msg = 'x') => ({ response: { status, data: { msg, message: msg, kode } } });
+
+/** Kueri aktif sungguhan supaya muat ulang benar-benar berjalan dan terhitung. */
+const amati = (muat) => {
+  const hitung = { muat: 0 };
+  const pengamat = new QueryObserver(qc, {
+    queryKey: KUNCI, queryFn: async () => { hitung.muat += 1; return muat(); }, staleTime: Infinity,
+  });
+  hitung.lepas = pengamat.subscribe(() => {});
+  return hitung;
+};
+const tunggu = () => new Promise((r) => setTimeout(r, 5));
+
+const isiLaluKirim = () => {
+  const u = pasang();
+  u.buka();
+  u.isi('kepala_sekolah', 'Pak Budi');
+  u.kirim();
+  u.gagal = async (err) => {
+    await u.opsi.onError(err, u.kiriman.at(-1), u.sesi());
+    u.opsi.onSettled?.();
+    await tunggu();
+  };
+  return u;
+};
+const dalamDialog = (u, nama) => cariNama(u.dialog().children, nama)?.props;
+const pesanDialog = (u) => {
+  const alert = dalamDialog(u, 'AlertOtomatis');
+  assert.equal(alert.durasi, 0);
+  return alert.children;
+};
+
+describe('galat simpan tanda tangan', () => {
+  for (const [nama, galat, pola, muat] of [
+    ['404', jawaban(404, 'SEMESTER_TIDAK_DITEMUKAN'), /tidak ditemukan/, 1],
+    ['409 aktif', jawaban(409, 'SEMESTER_AKTIF'), /sedang aktif/, 1],
+    ['409 belum berjalan', jawaban(409, 'SEMESTER_BELUM_BERJALAN'), /belum pernah berjalan/, 1],
+    ['409 nama kosong', jawaban(409, 'NAMA_SEKOLAH_KOSONG'), /Nama sekolah belum diisi/, 0],
+    ['409 diproses', jawaban(409, 'SEMESTER_SEDANG_DIPROSES'), /lalu tekan Simpan lagi/, 0],
+    ['403', jawaban(403, 'LINGKUP_SEKOLAH_WAJIB', 'Anda ditolak'), /tidak memiliki akses/, 0],
+  ]) {
+    it(`${nama}: isian utuh, pesan menetap, muat ulang ${muat} kali`, async () => {
+      const u = isiLaluKirim();
+      const h = amati(() => ({ daftar: [butir()] }));
+      await u.gagal(galat);
+      assert.equal(u.dialog().open, true);
+      assert.equal(u.dialog().isian.kepala_sekolah, 'Pak Budi');
+      assert.match(pesanDialog(u), pola);
+      assert.doesNotMatch(pesanDialog(u), /Anda/);
+      assert.equal(h.muat, muat);
+      assert.equal(dalamDialog(u, 'PanelHasilTidakPasti').entri, null);
+      h.lepas();
+    });
+  }
+
+  it('422 menaruh pesan pada bidangnya', async () => {
+    const u = isiLaluKirim();
+    const msg = 'Nama kepala sekolah harus berupa teks tanpa karakter kontrol dan maksimal 100 karakter.';
+    await u.gagal(jawaban(422, 'MASUKAN_TIDAK_SAH', msg));
+    assert.equal(u.dialog().galat.kepala_sekolah, msg);
+    assert.equal(pesanDialog(u), msg);
+    assert.equal(u.dialog().isian.kepala_sekolah, 'Pak Budi');
+  });
+
+  it('sesudah 409 aktif dan daftar segar, simpan tidak lagi tersedia dan isian tetap', async () => {
+    const u = isiLaluKirim();
+    const h = amati(() => ({ daftar: [butir({ aktif: true, bisa_dikoreksi: false })] }));
+    await u.gagal(jawaban(409, 'SEMESTER_AKTIF'));
+    assert.equal(u.dialog().adaPerubahan, false);
+    assert.equal(u.dialog().isian.kepala_sekolah, 'Pak Budi');
+    h.lepas();
+  });
+
+  for (const [nama, galat] of [['tanpa jawaban', new Error('Network Error')], ['500 IDENTITAS_GAGAL', jawaban(500, 'IDENTITAS_GAGAL')]]) {
+    it(`${nama}: belum pasti, daftar dimuat ulang satu kali, tanpa klaim gagal atau berhasil`, async () => {
+      const u = isiLaluKirim();
+      const h = amati(() => ({ daftar: [butir()] }));
+      await u.gagal(galat);
+      assert.equal(h.muat, 1);
+      assert.equal(u.dialog().open, true);
+      assert.equal(u.dialog().isian.kepala_sekolah, 'Pak Budi');
+      assert.equal(dalamDialog(u, 'AlertOtomatis'), undefined);
+      const catatan = dalamDialog(u, 'CatatanSesudahMuatUlang');
+      assert.ok(catatan.catatan);
+      assert.match(teksPohon(catatan.children), /belum dapat dipastikan.*Bu Sari/);
+      assert.doesNotMatch(teksPohon(catatan.children), /gagal|berhasil/);
+      assert.equal(u.dialog().adaPerubahan, true);
+      h.lepas();
+    });
+  }
+
+  it('belum pasti padahal tersimpan: sesudah muat ulang tidak ada yang perlu dikirim lagi', async () => {
+    const u = isiLaluKirim();
+    const h = amati(() => ({ daftar: [butir({ potret: { ...butir().potret, kepala_sekolah: 'Pak Budi' } })] }));
+    await u.gagal(new Error('Network Error'));
+    assert.equal(u.dialog().adaPerubahan, false);
+    u.kirim();
+    assert.equal(u.kiriman.length, 1);
+    h.lepas();
+  });
+
+  it('muat ulang gagal: kirim tetap terkunci, juga sesudah dialog ditutup lalu dibuka', async () => {
+    const u = isiLaluKirim();
+    const h = amati(() => { throw new Error('putus'); });
+    await u.gagal(new Error('Network Error'));
+    assert.match(dalamDialog(u, 'PanelHasilTidakPasti').entri.pesan, /belum dapat dipastikan/);
+    u.kirim();
+    u.dialog().onTutup();
+    assert.ok(cariNama(u.render(), 'PanelHasilTidakPasti').props.entri);
+    u.buka();
+    u.isi('kepala_sekolah', 'Pak Lain');
+    assert.equal(u.dialog().adaPerubahan, false);
+    u.kirim();
+    assert.equal(u.kiriman.length, 1);
+    h.lepas();
   });
 });

@@ -1,20 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material';
 import ParentCard from 'src/components/shared/ParentCard';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
+import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
 import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
 import axiosInstance from 'src/utils/axiosInstance';
-import { OPSI_MUTASI_TANPA_JEDA, PESAN_LAYANAN_BELUM_TERSEDIA } from 'src/utils/hasilTidakPasti';
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  PESAN_LAYANAN_BELUM_TERSEDIA,
+  useKunciHasilTidakPasti,
+} from 'src/utils/hasilTidakPasti';
 import { LABEL_BIDANG } from '../identitasSekolah';
 import {
   PESAN_MUAT_POTRET,
   ambilPotretSemester,
+  bacaGalatPotret,
   bidangPotretBerubah,
+  gabungPotretSesudahMuatUlang,
   isianDariPotret,
   kunciKueriPotret,
   labelSemester,
+  ringkasanPotretSesudahMuatUlang,
   simpanPotret,
   susunBadanPotret,
   validasiPotret,
@@ -63,6 +72,22 @@ const KartuPotretSemester = ({ userId }) => {
   const [dialog, setDialog] = useState(null);
   const [terbuka, setTerbuka] = useState(false);
   const [pesanSukses, setPesanSukses] = useState('');
+  const kunci = useKunciHasilTidakPasti(`potret-semester:${userId}`, { daftarKunciKueri: [queryKey] });
+
+  const butirDialog = data?.daftar?.find((satu) => satu.semester_ajaran_id === dialog?.id);
+  const adaButir = Boolean(butirDialog);
+  const namaServer = butirDialog?.potret?.kepala_sekolah ?? '';
+  const nipServer = butirDialog?.potret?.nip_kepala_sekolah ?? '';
+  // Data server berganti selagi dialog terbuka: bidang yang tidak disentuh mengikuti server, ketikan dipertahankan.
+  useEffect(() => {
+    if (!adaButir) return;
+    const dasar = { kepala_sekolah: namaServer, nip_kepala_sekolah: nipServer };
+    setDialog((lama) => (
+      !lama || (lama.dasar.kepala_sekolah === namaServer && lama.dasar.nip_kepala_sekolah === nipServer)
+        ? lama
+        : { ...lama, dasar, isian: gabungPotretSesudahMuatUlang(lama.dasar, lama.isian, dasar) }
+    ));
+  }, [dialog?.id, adaButir, namaServer, nipServer]);
 
   const simpan = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
@@ -76,18 +101,37 @@ const KartuPotretSemester = ({ userId }) => {
       });
       setTerbuka(false);
       setPesanSukses(`${labelSemester(hasil.data)}: ${hasil.pesan}`);
+      kunci.catatHasil({ hasilTidakPasti: false });
+    },
+    onError: async (err, isi, konteks) => {
+      const info = bacaGalatPotret(err);
+      kunci.catatHasil({
+        hasilTidakPasti: info.hasilTidakPasti,
+        pesan: info.pesan,
+        konteks: { semesterId: isi.semesterId, label: isi.label },
+        sesi: konteks.sesiKunci,
+      });
+      if (info.hasilTidakPasti) {
+        await kunci.muatUlang();
+        return;
+      }
+      setDialog((lama) => lama && { ...lama, galat: info.bidang, galatSimpan: info.pesan });
+      if (info.muatUlang) await queryClient.invalidateQueries({ queryKey, exact: true });
     },
   });
+
+  /** Semester yang tidak lagi bisa dikoreksi atau hasil yang belum diperiksa menutup jalan kirim. */
+  const bolehSimpan = Boolean(butirDialog?.bisa_dikoreksi) && !kunci.terkunci;
 
   const buka = (butir) => {
     const isian = isianDariPotret(butir);
     setDialog({
       id: butir.semester_ajaran_id,
       label: labelSemester(butir),
-      belumAda: !butir.potret,
       dasar: isian,
       isian,
       galat: {},
+      galatSimpan: '',
     });
     setPesanSukses('');
     setTerbuka(true);
@@ -101,12 +145,14 @@ const KartuPotretSemester = ({ userId }) => {
 
   const kirim = (e) => {
     e.preventDefault();
+    if (!bolehSimpan) return;
     const badan = susunBadanPotret(dialog.dasar, dialog.isian);
     if (Object.keys(badan).length === 0) return;
     const hasil = validasiPotret(dialog.dasar, dialog.isian);
-    setDialog((lama) => ({ ...lama, galat: hasil.galat }));
+    setDialog((lama) => ({ ...lama, galat: hasil.galat, galatSimpan: '' }));
     if (!hasil.sah) return;
-    simpan.mutate({ semesterId: dialog.id, badan });
+    kunci.tutupCatatan();
+    simpan.mutate({ semesterId: dialog.id, label: dialog.label, badan });
   };
 
   const tombolCobaLagi = (
@@ -177,6 +223,17 @@ const KartuPotretSemester = ({ userId }) => {
     );
   }
 
+  const keteranganHasil = (
+    <>
+      <PanelHasilTidakPasti entri={kunci.entri} labelDaftar="daftar semester" onMuatUlang={kunci.muatUlang} />
+      <CatatanSesudahMuatUlang catatan={kunci.catatan} onTutup={kunci.tutupCatatan}>
+        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+          {kunci.catatan ? ringkasanPotretSesudahMuatUlang(kunci.catatan.konteks, data?.daftar) : null}
+        </Typography>
+      </CatatanSesudahMuatUlang>
+    </>
+  );
+
   return (
     <ParentCard title="Tanda tangan rekap per semester">
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
@@ -187,20 +244,33 @@ const KartuPotretSemester = ({ userId }) => {
           {pesanSukses}
         </AlertOtomatis>
       ) : null}
+      {!terbuka && (kunci.entri || kunci.catatan) ? <Stack spacing={1.5} sx={{ mb: 2 }}>{keteranganHasil}</Stack> : null}
       {isi}
       {dialog ? (
         <DialogPotretSemester
           open={terbuka}
           judul={`Ubah tanda tangan: ${dialog.label}`}
-          belumAda={dialog.belumAda}
+          belumAda={adaButir && !butirDialog.potret}
           isian={dialog.isian}
           galat={dialog.galat}
           mengirim={simpan.isPending}
-          adaPerubahan={bidangPotretBerubah(dialog.dasar, dialog.isian).length > 0}
+          adaPerubahan={bolehSimpan && bidangPotretBerubah(dialog.dasar, dialog.isian).length > 0}
           onUbah={ubah}
           onKirim={kirim}
           onTutup={() => setTerbuka(false)}
-        />
+        >
+          {keteranganHasil}
+          {dialog.galatSimpan ? (
+            <AlertOtomatis
+              severity="error"
+              durasi={0}
+              tombolTutup
+              onTutup={() => setDialog((lama) => ({ ...lama, galatSimpan: '' }))}
+            >
+              {dialog.galatSimpan}
+            </AlertOtomatis>
+          ) : null}
+        </DialogPotretSemester>
       ) : null}
     </ParentCard>
   );
