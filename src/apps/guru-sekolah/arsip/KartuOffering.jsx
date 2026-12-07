@@ -4,7 +4,7 @@ import { Box, Button, Card, CardContent, CircularProgress, Typography } from '@m
 import { IconDownload } from '@tabler/icons-react';
 import { JENIS_REKAP, kunciUnduhRekap, labelSemesterRekap } from './arsipRekap';
 
-const KartuOffering = ({ offering, berjalan, dikunci, onUnduh }) => {
+const KartuOffering = ({ offering, berjalan, dikunci, onUnduh, pemberitahuan }) => {
   const idKeterangan = `arsip-kosong-${offering.offering_id}`;
   const kosong = JENIS_REKAP.filter((jenis) => !offering.tersedia?.[jenis.kunci]);
   const sasaran = `${offering.nama_mapel} kelas ${offering.nama_kelas} semester ${labelSemesterRekap(offering.semester)}`;
@@ -47,6 +47,7 @@ const KartuOffering = ({ offering, berjalan, dikunci, onUnduh }) => {
             {`Belum ada data: ${kosong.map((jenis) => jenis.label).join(', ')}.`}
           </Typography>
         )}
+        {pemberitahuan}
       </CardContent>
     </Card>
   );
@@ -64,6 +65,7 @@ KartuOffering.propTypes = {
   berjalan: PropTypes.string,
   dikunci: PropTypes.bool.isRequired,
   onUnduh: PropTypes.func.isRequired,
+  pemberitahuan: PropTypes.node,
 };
 
 export default KartuOffering;

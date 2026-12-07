@@ -3,6 +3,7 @@ import {
   adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, teksServerAman,
 } from '../../../utils/hasilTidakPasti.js';
 import { bersihkanNamaBerkas } from '../../../utils/berkas.js';
+import { bacaRetryAfterDetik, formatWaktuTunggu } from '../../admin-sekolah/data-wali-siswa/tautanAktivasiWali.js';
 
 export const URL_ARSIP_REKAP = '/api/v1/guru/arsip/rekap';
 
@@ -72,4 +73,30 @@ export function namaDariDisposition(headers) {
   if (!nama) return null;
   const bersih = bersihkanNamaBerkas(nama);
   return /\.pdf$/i.test(bersih) ? bersih : null;
+}
+
+const JEDA_BAWAAN_DETIK = 5;
+const JEDA_MAKS_DETIK = 300;
+const PESAN_UNDUH_GAGAL = 'Berkas gagal diunduh. Coba lagi.';
+
+export const judulUnduhRekap = (jenis, offering) => {
+  const label = JENIS_REKAP.find((j) => j.kunci === jenis)?.label ?? 'Rekap';
+  return `${label} ${offering.nama_mapel} kelas ${offering.nama_kelas} (${labelSemesterRekap(offering.semester)})`;
+};
+
+/**
+ * @param {{ status: number|null, kode: string|null, pesan: string }} info hasil `ekstrakGalatUnduh`
+ * @returns {{ pesan: string, jedaDetik: number }} `jedaDetik` 0 = tidak ada jeda
+ */
+export function galatUnduhArsip(info, headers) {
+  const { status, kode } = info;
+  const pesan = teksServerAman(info.pesan) || PESAN_UNDUH_GAGAL;
+  if (status === 404 && kode === 'TIDAK_DITEMUKAN') {
+    return { pesan: `${pesan} Penugasan mungkin sudah berubah; muat ulang halaman.`, jedaDetik: 0 };
+  }
+  if (status === 429 || (status === 503 && kode === 'ARSIP_SIBUK')) {
+    const jedaDetik = Math.min(bacaRetryAfterDetik(headers) ?? JEDA_BAWAAN_DETIK, JEDA_MAKS_DETIK);
+    return { pesan: `${pesan} Tombol unduh aktif lagi setelah ${formatWaktuTunggu(jedaDetik)}.`, jedaDetik };
+  }
+  return { pesan, jedaDetik: 0 };
 }

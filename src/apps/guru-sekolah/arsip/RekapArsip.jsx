@@ -6,8 +6,9 @@ import {
   Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import {
-  galatDaftarRekap, jalurUnduhRekap, kelompokPerSemester, kunciUnduhRekap, namaCadanganRekap, URL_ARSIP_REKAP,
+  galatDaftarRekap, jalurUnduhRekap, kelompokPerSemester, kunciUnduhRekap, judulUnduhRekap, namaCadanganRekap, URL_ARSIP_REKAP,
 } from './arsipRekap';
 import KartuOffering from './KartuOffering';
 import useUnduhArsip from './useUnduhArsip';
@@ -26,7 +27,7 @@ const RekapArsip = () => {
   // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
   const [pilihan, setPilihan] = useState({ id: null, bawaan: null });
   const [daftarTahun, setDaftarTahun] = useState([]);
-  const { berjalan, dikunci, unduh } = useUnduhArsip();
+  const { berjalan, dikunci, sisaJeda, galat, tutupGalat, unduh } = useUnduhArsip();
 
   const { data, error, isError, isPending, refetch } = useQuery({
     queryKey: [KUNCI_DAFTAR, userId, pilihan.id],
@@ -52,9 +53,20 @@ const RekapArsip = () => {
 
   const unduhRekap = (offering, jenis) => unduh({
     kunci: kunciUnduhRekap(offering.offering_id, jenis),
+    asal: offering.offering_id,
+    judul: judulUnduhRekap(jenis, offering),
     jalur: jalurUnduhRekap(offering.offering_id, jenis),
     namaCadangan: namaCadanganRekap(jenis, offering),
   });
+
+  // Pesan tampil di kartu asalnya; bila kartunya tidak sedang tampil (tahun lain), di atas daftar.
+  const pemberitahuan = galat && (
+    <AlertOtomatis severity="error" durasi={0} tombolTutup onTutup={tutupGalat} sx={{ mt: 1.5 }}>
+      {galat.pesan}
+    </AlertOtomatis>
+  );
+  const adaKartuAsal = Boolean(galat) && !isPending && !isError
+    && Boolean(data.data?.some((o) => o.offering_id === galat.asal));
 
   const kembaliKeBawaan = () => {
     queryClient.removeQueries({ queryKey: [KUNCI_DAFTAR] });
@@ -108,6 +120,7 @@ const RekapArsip = () => {
                   berjalan={berjalan}
                   dikunci={dikunci}
                   onUnduh={unduhRekap}
+                  pemberitahuan={adaKartuAsal && galat.asal === offering.offering_id ? pemberitahuan : null}
                 />
               ))}
             </Stack>
@@ -143,6 +156,12 @@ const RekapArsip = () => {
           </TextField>
         )}
       </Box>
+      {sisaJeda > 0 && (
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          {`Tombol unduh dijeda, aktif lagi dalam ${sisaJeda} detik.`}
+        </Typography>
+      )}
+      {!adaKartuAsal && pemberitahuan}
       {isi()}
     </Box>
   );
