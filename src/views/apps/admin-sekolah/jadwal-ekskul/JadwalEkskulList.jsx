@@ -19,12 +19,15 @@ import ParentCard from "src/components/shared/ParentCard";
 import JadwalEkskulTable from "src/apps/admin-sekolah/jadwal-ekskul/List/JadwalEkskulTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 
 const fetchJadwalEkskul = async () => {
     try {
         const response = await axiosInstance.get('/api/v1/admin-sekolah/jadwal-ekskul');
         return response.data.data;
     } catch (error) {
+        if (adalahTanpaSemesterAktif(error)) throw error;
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching ekskul:', error);
         }
@@ -47,6 +50,8 @@ const JadawalEkskulList = () => {
         queryKey: ['jadwalEkskul'],
         queryFn: fetchJadwalEkskul
     });
+    // Libur semester: keadaan kosong, bukan galat.
+    const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
     const deleteMutation = useMutation({
         mutationFn: async (id) => {
@@ -146,18 +151,22 @@ const JadawalEkskulList = () => {
                 </AddButton>
                 <FilterButton/>
                 </Box>
-                <JadwalEkskulTable
-                    jadwalEkskul={filteredJadwalEkskul}
-                    page={page}
-                    rowsPerPage={rowsPerPage}
-                    handleChangePage={handleChangePage}
-                    handleChangeRowsPerPage={handleRowsPerPageChange}
-                    handleEdit={handleEdit}
-                    handleDelete={handleOpenConfirmDialog}
-                    isLoading={isLoading}
-                    isError={isError}
-                    errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
-                />
+                {semesterKosong ? (
+                  <SemesterKosong peran="admin" />
+                ) : (
+                  <JadwalEkskulTable
+                      jadwalEkskul={filteredJadwalEkskul}
+                      page={page}
+                      rowsPerPage={rowsPerPage}
+                      handleChangePage={handleChangePage}
+                      handleChangeRowsPerPage={handleRowsPerPageChange}
+                      handleEdit={handleEdit}
+                      handleDelete={handleOpenConfirmDialog}
+                      isLoading={isLoading}
+                      isError={isError}
+                      errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
+                  />
+                )}
             </ParentCard>
             <Dialog
                 open={confirmDialogOpen}

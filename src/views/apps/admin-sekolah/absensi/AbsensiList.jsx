@@ -30,6 +30,8 @@ import AbsensiTable from "src/apps/admin-sekolah/absensi/List/AbsenstiTable";
 import { useQuery } from "@tanstack/react-query";
 import moment from "moment-timezone";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 
 // ===========================================================================
@@ -65,6 +67,7 @@ const fetchAbsensi = async ({ queryKey }) => {
     const response = await axiosInstance.get(`/api/v1/admin-sekolah/absensi?${params}`);
     return response.data.data;
   } catch (error) {
+    if (adalahTanpaSemesterAktif(error)) throw error;
     if (process.env.NODE_ENV !== 'production') {
       console.error('Error fetching absensi:', error);
     }
@@ -132,6 +135,8 @@ const AbsensiList = () => {
     ],
     queryFn: fetchAbsensi,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
   const handleSearchChange = (event) => {
     setSearchQuery(event.target.value);
@@ -279,18 +284,22 @@ const AbsensiList = () => {
           </Box>
         </Box>
 
-        <AbsensiTable
-          absensi={filteredAbsensi}
-          page={page}
-          handleAdd={handleAdd}
-          rowsPerPage={rowsPerPage}
-          handleChangePage={handleChangePage}
-          handleEdit={handleEdit}
-          handleChangeRowsPerPage={handleRowsPerPageChange}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-        />
+        {semesterKosong ? (
+          <SemesterKosong peran="admin" />
+        ) : (
+          <AbsensiTable
+            absensi={filteredAbsensi}
+            page={page}
+            handleAdd={handleAdd}
+            rowsPerPage={rowsPerPage}
+            handleChangePage={handleChangePage}
+            handleEdit={handleEdit}
+            handleChangeRowsPerPage={handleRowsPerPageChange}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+          />
+        )}
       </ParentCard>
 
       {/* ===== Filter Dialog ===== */}
