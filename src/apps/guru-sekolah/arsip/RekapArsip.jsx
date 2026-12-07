@@ -7,7 +7,7 @@ import {
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
-  galatDaftarRekap, jalurUnduhRekap, kelompokPerSemester, namaCadanganRekap, URL_ARSIP_REKAP,
+  galatDaftarRekap, jalurUnduhRekap, kelompokPerSemester, kunciUnduhRekap, namaCadanganRekap, URL_ARSIP_REKAP,
 } from './arsipRekap';
 import KartuOffering from './KartuOffering';
 import useUnduhArsip from './useUnduhArsip';
@@ -26,7 +26,7 @@ const RekapArsip = () => {
   // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
   const [pilihan, setPilihan] = useState({ id: null, bawaan: null });
   const [daftarTahun, setDaftarTahun] = useState([]);
-  const { unduh } = useUnduhArsip();
+  const { berjalan, dikunci, unduh } = useUnduhArsip();
 
   const { data, error, isError, isPending, refetch } = useQuery({
     queryKey: [KUNCI_DAFTAR, userId, pilihan.id],
@@ -51,6 +51,7 @@ const RekapArsip = () => {
   };
 
   const unduhRekap = (offering, jenis) => unduh({
+    kunci: kunciUnduhRekap(offering.offering_id, jenis),
     jalur: jalurUnduhRekap(offering.offering_id, jenis),
     namaCadangan: namaCadanganRekap(jenis, offering),
   });
@@ -101,7 +102,13 @@ const RekapArsip = () => {
             <Typography variant="h6" component="h3" sx={{ mb: 1 }}>{kelompok.judul}</Typography>
             <Stack spacing={2}>
               {kelompok.offering.map((offering) => (
-                <KartuOffering key={offering.offering_id} offering={offering} onUnduh={unduhRekap} />
+                <KartuOffering
+                  key={offering.offering_id}
+                  offering={offering}
+                  berjalan={berjalan}
+                  dikunci={dikunci}
+                  onUnduh={unduhRekap}
+                />
               ))}
             </Stack>
           </Box>

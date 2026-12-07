@@ -1,10 +1,10 @@
 // Satu offering dengan tiga unduhan. Tanpa hook: seluruh keadaan dipegang RekapArsip.
 import PropTypes from 'prop-types';
-import { Box, Button, Card, CardContent, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, CircularProgress, Typography } from '@mui/material';
 import { IconDownload } from '@tabler/icons-react';
-import { JENIS_REKAP, labelSemesterRekap } from './arsipRekap';
+import { JENIS_REKAP, kunciUnduhRekap, labelSemesterRekap } from './arsipRekap';
 
-const KartuOffering = ({ offering, onUnduh }) => {
+const KartuOffering = ({ offering, berjalan, dikunci, onUnduh }) => {
   const idKeterangan = `arsip-kosong-${offering.offering_id}`;
   const kosong = JENIS_REKAP.filter((jenis) => !offering.tersedia?.[jenis.kunci]);
   const sasaran = `${offering.nama_mapel} kelas ${offering.nama_kelas} semester ${labelSemesterRekap(offering.semester)}`;
@@ -21,19 +21,23 @@ const KartuOffering = ({ offering, onUnduh }) => {
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           {JENIS_REKAP.map((jenis) => {
             const tersedia = Boolean(offering.tersedia?.[jenis.kunci]);
+            // Tombol yang berjalan tidak di-`disabled` supaya fokus papan ketik tetap; klik ulang ditolak pembatas.
+            const sedang = berjalan === kunciUnduhRekap(offering.offering_id, jenis.kunci);
+            const teks = sedang ? `Mengunduh ${jenis.label}` : jenis.label;
             return (
               <Button
                 key={jenis.kunci}
                 data-unduh={jenis.kunci}
                 size="small"
                 variant="outlined"
-                startIcon={<IconDownload size={16} />}
-                disabled={!tersedia}
+                startIcon={sedang ? <CircularProgress size={16} /> : <IconDownload size={16} />}
+                disabled={!tersedia || (dikunci && !sedang)}
+                aria-disabled={sedang || undefined}
                 onClick={() => onUnduh(offering, jenis.kunci)}
-                aria-label={`Unduh ${jenis.label} ${sasaran}${tersedia ? '' : ', belum ada data'}`}
+                aria-label={`${sedang ? 'Mengunduh' : 'Unduh'} ${jenis.label} ${sasaran}${tersedia ? '' : ', belum ada data'}`}
                 aria-describedby={tersedia ? undefined : idKeterangan}
               >
-                {jenis.label}
+                {teks}
               </Button>
             );
           })}
@@ -57,6 +61,8 @@ KartuOffering.propTypes = {
     kode_offering: PropTypes.string,
     tersedia: PropTypes.object,
   }).isRequired,
+  berjalan: PropTypes.string,
+  dikunci: PropTypes.bool.isRequired,
   onUnduh: PropTypes.func.isRequired,
 };
 

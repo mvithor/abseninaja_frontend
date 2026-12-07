@@ -54,9 +54,17 @@ export function pasangDokumenTiruan() {
   return terunduh;
 }
 
+export const tertunda = () => {
+  let selesai;
+  let gagal;
+  const janji = new Promise((a, b) => { selesai = a; gagal = b; });
+  return { janji, selesai, gagal };
+};
+
 export const muatArsip = () => muatModulUji({
   rekap: 'src/apps/guru-sekolah/arsip/RekapArsip.jsx',
   sesi: 'src/utils/hasilTidakPasti.js',
+  pembatas: 'src/apps/guru-sekolah/arsip/pembatasUnduhArsip.js',
 }, {
   tiruan: {
     '(^|/)axiosInstance(\\.js)?$': 'export default { get: (url, cfg) => globalThis.__uji.get(url, cfg) };',

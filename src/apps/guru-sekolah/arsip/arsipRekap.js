@@ -44,6 +44,8 @@ export const jalurUnduhRekap = (offeringId, jenis) => (
   `${URL_ARSIP_REKAP}/${encodeURIComponent(offeringId)}/${encodeURIComponent(jenis)}`
 );
 
+export const kunciUnduhRekap = (offeringId, jenis) => `rekap:${offeringId}:${jenis}`;
+
 export function namaCadanganRekap(jenis, offering) {
   const label = JENIS_REKAP.find((j) => j.kunci === jenis)?.label ?? 'Rekap';
   const pangkal = [label, offering.nama_mapel, offering.nama_kelas, labelSemesterRekap(offering.semester)]
