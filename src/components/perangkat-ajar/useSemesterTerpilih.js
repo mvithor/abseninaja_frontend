@@ -9,7 +9,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 export const useSemesterTerpilih = (apiBase) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: options = [], isLoading, isError } = useQuery({
+  const { data: options = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['perangkat-ajar-semester-options', apiBase],
     queryFn: async () => {
       const res = await axiosInstance.get(`${apiBase}/referensi/semester`);
@@ -43,7 +43,7 @@ export const useSemesterTerpilih = (apiBase) => {
     [setSearchParams],
   );
 
-  return { options, semesterId, semesterTerpilih, isArsip, setSemesterId, isLoading, isError };
+  return { options, semesterId, semesterTerpilih, isArsip, setSemesterId, isLoading, isError, error, refetch };
 };
 
 /** "Ganjil 2026/2027". Server mengirim `label` bila ada; selain itu dirakit dari field mentah. */
