@@ -12,7 +12,7 @@ import {
   reducerKonfirmasiSemester,
 } from './aktivasiSemester.js';
 import { isiAwalFormEditSemester } from './Edit/formEditSemester.js';
-import { bacaTanggal, rencanaSimpanTanggal } from './tanggalSemester.js';
+import { bacaTanggal, keteranganTanggal, rencanaSimpanTanggal, serverTanpaTanggal } from './tanggalSemester.js';
 
 const ISIAN = Object.freeze({ tahun_ajaran_id: 'ta-1', semester: 'ganjil', is_aktif: 'false', is_locked: 'false' });
 const BERTANGGAL = Object.freeze({ ...ISIAN, tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19' });
@@ -89,5 +89,37 @@ describe('W9-1 butir 2: tanggal ikut di setiap pembangun badan, selalu berpasang
     assert.ok(tanpaKunci(bangunPayloadSemester(tetap.isian)));
     const ubah = rencanaSimpanTanggal({ ...BERTANGGAL, tanggal_selesai: '2026-12-24' }, { tersimpan: TERSIMPAN });
     assert.deepEqual(pasangan(bangunPayloadSemester(ubah.isian)), ['2026-07-13', '2026-12-24']);
+  });
+});
+
+describe('W9-1 butir 3: tanggal wajib saat membuat semester aktif atau mengaktifkan', () => {
+  const AKTIF = { ...KOSONG, is_aktif: 'true' };
+
+  it('tambah aktif atau mengaktifkan semester belum bertanggal: ditahan', () => {
+    assert.match(rencanaSimpanTanggal(AKTIF).galat, /wajib diisi/);
+    assert.match(rencanaSimpanTanggal({ ...AKTIF, is_aktif: true }, { sudahAktif: false }).galat, /wajib diisi/);
+  });
+
+  it('nonaktif, sudah aktif, dan sudah bertanggal: tidak ditahan', () => {
+    assert.equal(rencanaSimpanTanggal(KOSONG).galat, '');
+    assert.equal(rencanaSimpanTanggal(AKTIF, { sudahAktif: true }).galat, '');
+    assert.equal(rencanaSimpanTanggal({ ...BERTANGGAL, is_aktif: 'true' }, { tersimpan: TERSIMPAN }).galat, '');
+  });
+
+  it('server lama (detail tanpa bidang tanggal) tidak ditahan, agar aktivasi tetap berjalan seperti sebelumnya', () => {
+    assert.equal(serverTanpaTanggal({ id: 's1' }), true);
+    assert.equal(serverTanpaTanggal({ tanggal_mulai: null, tanggal_selesai: null }), false);
+    assert.equal(rencanaSimpanTanggal(AKTIF, { serverLama: true }).galat, '');
+  });
+
+  it('semester tersimpan terkunci: diarahkan membuka kunci lebih dulu', () => {
+    assert.match(rencanaSimpanTanggal(AKTIF, { terkunciTersimpan: true }).galat, /Buka kunci/);
+    assert.equal(rencanaSimpanTanggal(KOSONG, { terkunciTersimpan: true }).galat, '');
+  });
+
+  it('keterangan menyebut wajib saat akan mengaktifkan, dan mengajak melengkapi pada semester aktif tanpa tanggal', () => {
+    assert.match(keteranganTanggal({ aktif: true }), /Wajib diisi/);
+    assert.match(keteranganTanggal({ aktif: true, sudahAktif: true }), /belum bertanggal/);
+    assert.doesNotMatch(keteranganTanggal({ aktif: false }), /Wajib|belum bertanggal/);
   });
 });

@@ -31,14 +31,9 @@ const TAHUN = [{ id: 'ta-1', tahun_ajaran: '2026/2027', is_locked: false }];
 
 beforeEach(() => {
   terkirim = [];
-  let bacaCache = 0;
   globalThis.__uji = {
     params: { id: 's1' },
-    queryClient: {
-      // pembacaan pertama = batas saat dipasang; sesudahnya daftar tahun ajaran sudah dimuat ulang
-      getQueryState: () => ({ dataUpdateCount: bacaCache++ ? 1 : 0, errorUpdateCount: 0 }),
-      invalidateQueries: () => {},
-    },
+    queryClient: { invalidateQueries: () => {} },
     useQuery: () => ({ status: 'success', fetchStatus: 'idle', data: TAHUN }),
     useMutation: (opsi) => {
       opsiMutasi = opsi;
@@ -67,6 +62,9 @@ function formTambah() {
 /** Layar ubah: komponen isi form diambil dari pembungkus dengan detail yang diberikan. */
 function layarUbah(detail) {
   globalThis.__uji.detail = detail;
+  // pembacaan pertama = batas saat dipasang; sesudahnya daftar tahun ajaran sudah dimuat ulang
+  let bacaCache = 0;
+  globalThis.__uji.queryClient.getQueryState = () => ({ dataUpdateCount: bacaCache++ ? 1 : 0, errorUpdateCount: 0 });
   const pembungkus = renderDangkal(m.layarUbah.default);
   const el = cariNama(pembungkus.render(), 'IsiSemesterAjaranEdit');
   const r = renderDangkal(el.type, el.props);
@@ -133,5 +131,28 @@ describe('butir 2: sesudah hasil belum pasti, tanggal dikirim apa adanya', () =>
     if (konfirmasi?.props.ringkasan) konfirmasi.props.onKonfirmasi();
     assert.equal(terkirim.length, 1);
     assert.equal(terkirim[0].data.tanggal_mulai, '2026-07-13');
+  });
+});
+
+describe('butir 3: wajib tanggal ditahan di layar tanpa permintaan', () => {
+  it('tambah semester aktif tanpa tanggal', () => {
+    const f = formTambah();
+    f.isi({ semester: 'ganjil', tahun_ajaran_id: 'ta-1', is_aktif: 'true' });
+    f.simpan();
+    assert.equal(terkirim.length, 0);
+    assert.match(f.cari('IsianTanggalSemester').props.galat, /wajib diisi/);
+  });
+
+  it('ubah: mengaktifkan tanpa tanggal ditahan; semester yang sudah aktif tetap boleh disimpan', () => {
+    const nonaktif = layarUbah(DETAIL);
+    nonaktif.isi({ is_aktif: 'true' });
+    nonaktif.simpan();
+    assert.equal(terkirim.length, 0);
+    assert.match(nonaktif.form().galatTanggal, /wajib diisi/);
+
+    const aktif = layarUbah({ ...DETAIL, is_aktif: true });
+    aktif.isi({ semester: 'genap' });
+    aktif.simpan();
+    assert.equal(terkirim.length, 1);
   });
 });

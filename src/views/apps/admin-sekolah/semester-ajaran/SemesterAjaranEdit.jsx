@@ -38,6 +38,7 @@ import {
 import {
   keteranganTanggal,
   rencanaSimpanTanggal,
+  serverTanpaTanggal,
   tanggalTersimpan,
 } from "src/apps/admin-sekolah/semester-ajaran/tanggalSemester";
 
@@ -240,7 +241,13 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
       return;
     }
 
-    const rencana = rencanaSimpanTanggal(semesterData, { tersimpan, diragukan: tanggalDiragukan });
+    const rencana = rencanaSimpanTanggal(semesterData, {
+      tersimpan,
+      diragukan: tanggalDiragukan,
+      sudahAktif: awal?.is_aktif === true,
+      terkunciTersimpan: awal?.is_locked === true,
+      serverLama: serverTanpaTanggal(awal),
+    });
     if (rencana.galat) {
       setGalatTanggal(rencana.galat);
       return;
@@ -298,7 +305,11 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
         handleCancel={handleCancel}
         isLoading={false}
         isSubmitting={tampilTerkunci}
-        keteranganTanggal={keteranganTanggal({ tersimpan })}
+        keteranganTanggal={keteranganTanggal({
+          tersimpan,
+          aktif: semesterData.is_aktif === "true",
+          sudahAktif: awal?.is_aktif === true,
+        })}
         galatTanggal={galatTanggal}
       />
       <DialogKonfirmasiTanpaOffering

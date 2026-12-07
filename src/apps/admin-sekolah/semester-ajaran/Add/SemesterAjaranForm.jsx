@@ -334,7 +334,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
           nilai={{ tanggal_mulai: formState.tanggal_mulai, tanggal_selesai: formState.tanggal_selesai }}
           onChange={handleChange}
           disabled={tampilTerkunci}
-          keterangan={keteranganTanggal()}
+          keterangan={keteranganTanggal({ aktif: formState.is_aktif === "true" })}
           galat={galatTanggal}
         />
 

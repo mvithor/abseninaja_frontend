@@ -12,6 +12,10 @@ const NAMA_BULAN = [
 export const PESAN_TANGGAL_BERPASANGAN = 'Isi tanggal mulai dan tanggal selesai berpasangan, atau kosongkan keduanya.';
 export const PESAN_TANGGAL_TIDAK_SAH = 'Tanggal semester tidak sah. Periksa hari, bulan, dan tahunnya.';
 export const PESAN_TANGGAL_URUTAN = 'Tanggal selesai harus sesudah tanggal mulai.';
+export const PESAN_TANGGAL_WAJIB = 'Tanggal mulai dan tanggal selesai wajib diisi untuk mengaktifkan semester.';
+export const PESAN_TANGGAL_TERKUNCI = (
+  'Semester terkunci. Buka kunci lalu simpan lebih dulu, kemudian isi tanggal dan aktifkan semester.'
+);
 
 /** `{ tahun, bulan, hari }` dari teks `YYYY-MM-DD` yang merupakan tanggal nyata, selain itu null. */
 export function bacaTanggal(teks) {
@@ -44,12 +48,17 @@ export function tanggalTersimpan(detail) {
 
 const TANPA_TANGGAL = Object.freeze({ mulai: '', selesai: '' });
 
+/** Detail dari server lama: bidang tanggal tidak dikirim sama sekali (server baru mengirim `null` bila belum diisi). */
+export const serverTanpaTanggal = (detail) => Boolean(detail) && detail.tanggal_mulai === undefined;
+
 /**
  * Rencana simpan dari isian form: `galat` terisi = ditahan tanpa permintaan; selain itu `isian` adalah isian yang boleh
  * dibangun menjadi badan permintaan. Tanggal yang tidak berubah dari yang tersimpan tidak ikut dikirim (server
  * mempertahankannya), sehingga simpan hal lain tidak menimpa tanggal.
  */
-export function rencanaSimpanTanggal(isian, { tersimpan = TANPA_TANGGAL, diragukan = false } = {}) {
+export function rencanaSimpanTanggal(isian, {
+  tersimpan = TANPA_TANGGAL, diragukan = false, sudahAktif = false, terkunciTersimpan = false, serverLama = false,
+} = {}) {
   const mulai = teks(isian?.tanggal_mulai);
   const selesai = teks(isian?.tanggal_selesai);
   const tahan = (galat) => ({ galat, isian: null });
@@ -62,6 +71,11 @@ export function rencanaSimpanTanggal(isian, { tersimpan = TANPA_TANGGAL, diraguk
     );
   }
   if (Boolean(mulai) !== Boolean(selesai)) return tahan(PESAN_TANGGAL_BERPASANGAN);
+  // W9-1: wajib hanya saat membuat semester aktif atau mengubah nonaktif menjadi aktif (sama dengan server).
+  const akanAktif = isian?.is_aktif === true || isian?.is_aktif === 'true';
+  if (!mulai && akanAktif && !sudahAktif && !serverLama) {
+    return tahan(terkunciTersimpan ? PESAN_TANGGAL_TERKUNCI : PESAN_TANGGAL_WAJIB);
+  }
   if (mulai) {
     if (!bacaTanggal(mulai) || !bacaTanggal(selesai)) return tahan(PESAN_TANGGAL_TIDAK_SAH);
     // teks YYYY-MM-DD yang sah urut sama dengan urut tanggalnya
@@ -78,8 +92,13 @@ export function rencanaSimpanTanggal(isian, { tersimpan = TANPA_TANGGAL, diraguk
 export const KETERANGAN_TANGGAL = 'Rekap guru mengikuti tanggal ini.';
 
 /** Keterangan di bawah isian tanggal. */
-export function keteranganTanggal({ tersimpan = TANPA_TANGGAL } = {}) {
+export function keteranganTanggal({ tersimpan = TANPA_TANGGAL, aktif = false, sudahAktif = false } = {}) {
   const bagian = [KETERANGAN_TANGGAL];
+  if (!tersimpan.mulai && aktif) {
+    bagian.push(sudahAktif
+      ? 'Semester aktif ini belum bertanggal; lengkapi agar rekap sesuai.'
+      : 'Wajib diisi untuk mengaktifkan semester.');
+  }
   if (tersimpan.mulai) bagian.push('Tanggal yang sudah tersimpan dapat diganti, tetapi belum dapat dikosongkan.');
   return bagian.join(' ');
 }
