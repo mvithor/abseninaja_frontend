@@ -50,8 +50,12 @@ export const BATAS_NAMA_POTRET = 100;
 export const BIDANG_POTRET = Object.freeze(['kepala_sekolah', 'nip_kepala_sekolah']);
 const PESAN_NAMA = `Nama kepala sekolah harus berupa teks tanpa karakter kontrol dan maksimal ${BATAS_NAMA_POTRET} karakter.`;
 
+/** Nilai bukan teks dari jawaban rusak dibaca sebagai kosong agar `.trim()` tidak jatuh. */
 export const isianDariPotret = (butir) => Object.fromEntries(
-  BIDANG_POTRET.map((bidang) => [bidang, butir?.potret?.[bidang] ?? '']),
+  BIDANG_POTRET.map((bidang) => {
+    const nilai = butir?.potret?.[bidang];
+    return [bidang, typeof nilai === 'string' ? nilai : ''];
+  }),
 );
 
 export const bidangPotretBerubah = (dasar, isian) => BIDANG_POTRET

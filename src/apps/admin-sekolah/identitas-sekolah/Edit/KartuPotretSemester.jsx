@@ -77,8 +77,7 @@ const KartuPotretSemester = ({ userId }) => {
 
   const butirDialog = data?.daftar?.find((satu) => satu.semester_ajaran_id === dialog?.id);
   const adaButir = Boolean(butirDialog);
-  const namaServer = butirDialog?.potret?.kepala_sekolah ?? '';
-  const nipServer = butirDialog?.potret?.nip_kepala_sekolah ?? '';
+  const { kepala_sekolah: namaServer, nip_kepala_sekolah: nipServer } = isianDariPotret(butirDialog);
   // Data server berganti selagi dialog terbuka: bidang yang tidak disentuh mengikuti server, ketikan dipertahankan.
   useEffect(() => {
     if (!adaButir) return;
@@ -253,7 +252,12 @@ const KartuPotretSemester = ({ userId }) => {
 
   const keteranganHasil = (
     <>
-      <PanelHasilTidakPasti entri={kunci.entri} labelDaftar="daftar semester" onMuatUlang={kunci.muatUlang} />
+      <PanelHasilTidakPasti
+        entri={kunci.entri}
+        labelDaftar="daftar semester"
+        onMuatUlang={kunci.muatUlang}
+        dinonaktifkan={adaSimpanan || simpan.isPending}
+      />
       <CatatanSesudahMuatUlang catatan={kunci.catatan} onTutup={kunci.tutupCatatan}>
         <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
           {kunci.catatan ? ringkasanPotretSesudahMuatUlang(kunci.catatan.konteks, data?.daftar) : null}

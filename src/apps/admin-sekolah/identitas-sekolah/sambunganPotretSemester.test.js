@@ -238,6 +238,12 @@ describe('ubah tanda tangan semester', () => {
     }
   });
 
+  it('nilai potret bukan teks dari jawaban rusak tidak menjatuhkan dialog', () => {
+    const u = pasang([butir({ potret: { ...butir().potret, kepala_sekolah: 123, nip_kepala_sekolah: {} } })]);
+    u.buka();
+    assert.deepEqual(u.dialog().isian, { kepala_sekolah: '', nip_kepala_sekolah: '' });
+  });
+
   it('dialog terikat ke id semester walau urutan daftar berubah selagi terbuka', () => {
     const u = pasang([butir({ semester_ajaran_id: 'x', bisa_dikoreksi: false, potret: null }), butir()]);
     u.buka();
@@ -441,6 +447,15 @@ describe('satu kiriman, dialog, dan jawaban terlambat', () => {
     assert.equal(u.dialog().adaPerubahan, false);
     u.kirim();
     assert.equal(u.kiriman.length, 0);
+  });
+
+  it('selagi simpanan berjalan, tombol muat ulang hasil belum pasti dinonaktifkan', () => {
+    m.kunci.penyimpanKunciHasilTidakPasti.pasang('potret-semester:7', { pesan: 'x', konteks: { semesterId: 's-lama', label: 'L' } });
+    const u = pasang();
+    assert.equal(cariNama(u.render(), 'PanelHasilTidakPasti').props.dinonaktifkan, false);
+    globalThis.__uji.useIsMutating = () => 1;
+    assert.equal(cariNama(u.render(), 'PanelHasilTidakPasti').props.dinonaktifkan, true);
+    delete globalThis.__uji.useIsMutating;
   });
 
   it('simpanan dari kunjungan sebelumnya yang masih berjalan menutup jalan kirim', () => {
