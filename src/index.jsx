@@ -28,11 +28,12 @@ mulaiTelemetri({ store, klienHttp: axiosInstance, rute: Router });
 
 
 //Import React Query client and Devtols
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { buatKlienKueri } from './utils/klienKueri';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
-// instance query client
-const queryClient = new QueryClient();
+// instance query client: semester aktif belum diatur tidak diulang otomatis
+const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
 pasangPembersihCacheSesi({ store, queryClient });
 const root = ReactDOM.createRoot(document.getElementById('root'));
