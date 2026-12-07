@@ -10,7 +10,8 @@ import {
 
 /**
  * Keadaan kosong saat sekolah belum punya semester aktif (`adalahTanpaSemesterAktif`). Bukan galat:
- * tampil netral, bukan Alert merah. `ringkas` untuk kartu widget yang sempit.
+ * tampil netral, bukan Alert merah. `ringkas` untuk widget dasbor: hanya judul, karena keterangan dan tautan
+ * sudah tampil sekali di kartu halaman.
  */
 export default function SemesterKosong({ peran, ringkas = false, sx }) {
   const keterangan = keteranganSemesterKosong(peran);
@@ -32,13 +33,15 @@ export default function SemesterKosong({ peran, ringkas = false, sx }) {
       <Typography variant={ringkas ? 'body2' : 'subtitle1'} fontWeight={600} sx={{ color: 'text.primary', mt: ringkas ? 0 : 1 }}>
         {PESAN_SEMESTER_KOSONG}
       </Typography>
-      <Typography variant={ringkas ? 'caption' : 'body2'} component="p" sx={{ mt: 0.5 }}>
-        {peran === 'admin' ? (
-          <Link component={RouterLink} to={RUTE_SEMESTER_AJARAN} underline="hover">
-            {keterangan}
-          </Link>
-        ) : keterangan}
-      </Typography>
+      {!ringkas && (
+        <Typography variant="body2" component="p" sx={{ mt: 0.5 }}>
+          {peran === 'admin' ? (
+            <Link component={RouterLink} to={RUTE_SEMESTER_AJARAN} underline="hover">
+              {keterangan}
+            </Link>
+          ) : keterangan}
+        </Typography>
+      )}
     </Box>
   );
 }

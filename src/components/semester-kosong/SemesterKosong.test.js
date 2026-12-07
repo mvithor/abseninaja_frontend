@@ -38,9 +38,15 @@ describe('SemesterKosong', () => {
     assert.equal(cariSemua(pohon, (_el, nama) => nama === 'Alert').length, 0);
   });
 
+  it('ringkas (widget dasbor): hanya judul, tanpa keterangan dan tautan yang berulang', () => {
+    const pohon = render({ peran: 'admin', ringkas: true });
+    assert.equal(teksPohon(pohon).trim(), 'Semester aktif belum diatur.');
+    assert.equal(cariSemua(pohon, (el) => el.props?.to !== undefined).length, 0);
+  });
+
   for (const peran of ['guru', 'kepala-jurusan']) {
     it(`${peran}: menunggu admin sekolah, tanpa tautan`, () => {
-      const pohon = render({ peran, ringkas: true });
+      const pohon = render({ peran });
       const teks = teksPohon(pohon);
       assert.match(teks, /Semester aktif belum diatur\./);
       assert.match(teks, /Data muncul setelah admin sekolah mengaktifkan semester\./);
