@@ -139,3 +139,115 @@ describe('daftar semester pada kartu', () => {
     assert.match(semuaTeks(pohon), /belum dapat diperbarui/);
   });
 });
+
+const peristiwa = { preventDefault: () => {}, stopPropagation: () => {} };
+const KUNCI = ['potret-semester-identitas', 7];
+
+/** Kartu dengan cache sungguhan: `useQuery` membaca isi QueryClient. */
+const pasang = (daftar = [butir()]) => {
+  qc.setQueryData(KUNCI, { daftar });
+  const u = { kiriman: [], opsi: null, isPending: false };
+  globalThis.__uji = {
+    queryClient: qc,
+    useQuery: () => ({ data: qc.getQueryData(KUNCI), isError: false, error: null, isFetching: false, refetch: () => {} }),
+    useMutation: (opsi) => {
+      u.opsi = opsi;
+      return { mutate: (isi) => u.kiriman.push(isi), isPending: u.isPending };
+    },
+  };
+  const { render, bongkar } = renderDangkal(m.kartu.default, { userId: 7 });
+  u.render = render;
+  u.bongkar = bongkar;
+  u.tombolUbah = () => cariSemua(render(), (e, nama) => nama === 'Button' && teksPohon(e) === 'Ubah');
+  u.dialog = () => cariNama(render(), 'DialogPotretSemester')?.props;
+  u.buka = () => u.tombolUbah()[0].props.onClick();
+  u.isi = (bidang, nilai) => u.dialog().onUbah(bidang, nilai);
+  u.kirim = () => u.dialog().onKirim(peristiwa);
+  u.sesi = () => ({ sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() });
+  return u;
+};
+
+describe('ubah tanda tangan semester', () => {
+  it('tombol ubah hanya pada semester yang bisa dikoreksi', () => {
+    const u = pasang([butir(), butir({ semester_ajaran_id: 'x', bisa_dikoreksi: false, potret: null })]);
+    assert.equal(u.tombolUbah().length, 1);
+    assert.equal(u.dialog(), undefined);
+    u.buka();
+    assert.equal(u.dialog().open, true);
+    assert.match(u.dialog().judul, /Semester Ganjil 2025\/2026/);
+    assert.deepEqual(u.dialog().isian, { kepala_sekolah: 'Bu Sari', nip_kepala_sekolah: '198001012005012001' });
+  });
+
+  it('badan hanya berisi bidang yang diubah; mengosongkan dikirim sebagai null', () => {
+    for (const [bidang, nilai, badan] of [
+      ['kepala_sekolah', ' Pak Budi ', { kepala_sekolah: 'Pak Budi' }],
+      ['nip_kepala_sekolah', '', { nip_kepala_sekolah: null }],
+    ]) {
+      const u = pasang();
+      u.buka();
+      u.isi(bidang, nilai);
+      u.kirim();
+      assert.deepEqual(u.kiriman, [{ semesterId: 's-lama', badan }]);
+    }
+  });
+
+  it('tanpa perubahan tidak ada kiriman', () => {
+    const u = pasang();
+    u.buka();
+    u.isi('kepala_sekolah', 'Bu Sari ');
+    assert.equal(u.dialog().adaPerubahan, false);
+    u.kirim();
+    assert.equal(u.kiriman.length, 0);
+  });
+
+  it('nama di atas 100 karakter, karakter kontrol, dan NIP tidak sah tidak dikirim', () => {
+    for (const [bidang, nilai, pesan] of [
+      ['kepala_sekolah', 'a'.repeat(101), /100 karakter/],
+      ['kepala_sekolah', 'Bu\u0007Sari', /karakter kontrol/],
+      ['nip_kepala_sekolah', '123', /18 digit/],
+    ]) {
+      const u = pasang();
+      u.buka();
+      u.isi(bidang, nilai);
+      u.kirim();
+      assert.equal(u.kiriman.length, 0, bidang);
+      assert.match(u.dialog().galat[bidang], pesan);
+    }
+  });
+
+  it('nilai lama yang melewati batas tidak menghalangi perubahan bidang lain', () => {
+    const u = pasang([butir({ potret: { ...butir().potret, kepala_sekolah: 'a'.repeat(150) } })]);
+    u.buka();
+    u.isi('nip_kepala_sekolah', '');
+    u.kirim();
+    assert.deepEqual(u.kiriman, [{ semesterId: 's-lama', badan: { nip_kepala_sekolah: null } }]);
+  });
+
+  it('PUT ke alamat semester; 200 tanpa butir semester yang sama bukan sukses', async () => {
+    const panggilan = [];
+    const klien = (data) => ({ put: async (...a) => { panggilan.push(a); return { data }; } });
+    const hasil = await m.potret.simpanPotret(klien({ msg: 'Identitas semester berhasil disimpan.', data: butir() }), 's-lama', { kepala_sekolah: 'X' });
+    assert.equal(hasil.pesan, 'Identitas semester berhasil disimpan.');
+    assert.deepEqual(panggilan[0], ['/api/v1/admin-sekolah/identitas-sekolah/potret-semester/s-lama', { kepala_sekolah: 'X' }]);
+    for (const data of ['<html>', { data: butir({ semester_ajaran_id: 'lain' }) }]) {
+      await assert.rejects(m.potret.simpanPotret(klien(data), 's-lama', {}), (e) => e.response === undefined);
+    }
+  });
+
+  it('sukses memperbarui butir di daftar dari jawaban, menutup dialog, dan menampilkan pesan menetap', async () => {
+    const u = pasang([butir(), butir({ semester_ajaran_id: 'x' })]);
+    u.buka();
+    u.isi('kepala_sekolah', 'Pak Budi');
+    u.kirim();
+    const baru = butir({ potret: { ...butir().potret, kepala_sekolah: 'Pak Budi' } });
+    await u.opsi.onSuccess({ pesan: 'Identitas semester berhasil disimpan.', data: baru }, u.kiriman[0], u.sesi());
+    assert.deepEqual(qc.getQueryData(KUNCI).daftar.map((b) => b.potret.kepala_sekolah), ['Pak Budi', 'Bu Sari']);
+    assert.equal(u.dialog().open, false);
+    const alert = cariNama(u.render(), 'AlertOtomatis');
+    assert.equal(alert.props.durasi, 0);
+    assert.match(teksPohon(alert), /berhasil disimpan/);
+    assert.equal(u.opsi.networkMode, 'always');
+    assert.equal(u.opsi.retry, false);
+    assert.deepEqual(u.opsi.mutationKey, ['simpan-edit', 'potret-semester', '7']);
+  });
+});
