@@ -1,4 +1,4 @@
-// Gunakan perangkat ajar (KKTP) di LAD (operasional.MD 28.4, backend 2cf04f91). Tanpa React dan tanpa axios supaya
+// Gunakan perangkat ajar (KKTP) di LAD (operasional.MD 28.4, kontrak final backend e8cb4125). Tanpa React dan tanpa axios supaya
 // aturannya teruji dengan `node --test` (lihat perangkat.test.js). Perilaku diputuskan dari `keadaan`, `alasan`, dan
 // `kode`, tidak pernah dari teks `msg`; nilai yang belum dikenal selalu mendapat tampilan umum.
 
@@ -73,12 +73,16 @@ const DASAR = {
   severity: 'info', teks: null, spanduk: null, catatan: [], tautanPerangkat: false, manual: false, terapkan: false, sembunyikanTombol: false,
 };
 
+/** Sasaran yang benar-benar akan ditulis bila dipilih: boleh, dan belum memakai versi ini. */
+const dapatDitulis = (data) => daftar(data?.sasaran).filter((x) => x.boleh === true && x.sudah_sama !== true);
+
 function catatanSudahDiterapkan(data) {
-  const lain = daftar(data.sasaran).filter((x) => x.boleh === true && x.sudah_sama !== true).map((x) => x.nama_kelas);
+  const lain = dapatDitulis(data).map((x) => x.nama_kelas);
+  const arahan = data.isi ? 'Centang kelas itu di bawah untuk menerapkannya.' : 'Buka kelas itu untuk melihat pratinjau dan menerapkannya.';
   return [
     data.diterapkan?.pada ? `Diterapkan ${tanggal(data.diterapkan.pada)}.` : null,
     data.diterapkan?.diubah_manual ? 'Struktur kelas ini sudah disunting sesudah diterapkan.' : null,
-    lain.length ? `Belum memakai versi ini: ${lain.join(', ')}. Buka kelas itu untuk melihat pratinjau dan menerapkannya.` : null,
+    lain.length ? `Belum memakai versi ini: ${lain.join(', ')}. ${arahan}` : null,
   ].filter(Boolean);
 }
 
@@ -109,8 +113,12 @@ const KEADAAN = {
   }),
   // `pesan` sudah memuat alasan dan jalan keluar; ditampilkan apa adanya, tanpa memetakan `sebab`.
   tidak_dikenali: (data) => ({ severity: 'warning', teks: teksTerisi(data.pesan) ?? TIDAK_DIKENALI_UMUM, manual: true }),
+  // `isi` terisi hanya bila ada kelas paralel yang belum menerapkan versi ini (28.4).
   sudah_diterapkan: (data) => ({
-    severity: 'success', teks: 'Struktur sudah dari versi ini.', catatan: catatanSudahDiterapkan(data),
+    severity: 'success',
+    teks: 'Struktur sudah dari versi ini.',
+    catatan: catatanSudahDiterapkan(data),
+    terapkan: Boolean(data.isi) && dapatDitulis(data).length > 0,
   }),
   usang: (data) => ({
     spanduk: draf(data) ? 'Ada KKTP versi baru (belum dikirim)' : 'Ada KKTP versi baru',
@@ -169,7 +177,7 @@ export function ubahPilihan(data, kelasId, pilih, id, nyala) {
   return sasaranTerpilih(data, kelasId, tanpa).length < MAKS_SASARAN ? [...tanpa, id] : pilih;
 }
 
-export function barisSasaran(data, kelasId, pilih) {
+export function barisSasaran(data, kelasId, pilih, pakai = false) {
   const penuh = sasaranTerpilih(data, kelasId, pilih).length >= MAKS_SASARAN;
   return daftar(data?.sasaran).map((x) => {
     const jalur = jalurnya(x, kelasId);
@@ -186,7 +194,8 @@ export function barisSasaran(data, kelasId, pilih) {
         jalur ? 'Kelas yang sedang dibuka, wajib ikut.' : null,
         boleh ? null : `${alasanSasaran(x.alasan)}.`,
         boleh && x.sudah_sama ? 'Sudah memakai versi ini; tidak akan diubah.' : null,
-        boleh && x.perlu_ganti ? 'Struktur atau batas nilai lama akan diganti, sesudah dikonfirmasi.' : null,
+        boleh && !x.sudah_sama && x.perlu_ganti ? 'Struktur lama akan diganti, sesudah dikonfirmasi.' : null,
+        boleh && !x.sudah_sama && pakai && x.ganti_wajib_bila_pakai_ambang ? 'Batas nilai khusus akan diganti, sesudah dikonfirmasi.' : null,
         ambang ? `Batas nilai sekarang: ${ambang}.` : null,
       ].filter(Boolean),
     };
@@ -197,6 +206,26 @@ const terisi = (teks) => typeof teks === 'string' && teks !== '';
 
 /** Pratinjau yang keadaannya menawarkan terapkan. */
 export const tawarkanTerapkan = (data) => Boolean(data) && tampilanPratinjau(data).terapkan;
+
+// ---------------------------------------------------------------- ambang dari dokumen
+
+/** Kotak "pakai ambang dari dokumen" (28.4): hanya bila ambangnya terbaca dan ada kelas yang dapat ditulis. */
+export const tawarkanAmbang = (data) => Boolean(
+  tawarkanTerapkan(data) && ambangTeks(data.isi?.ambang) && dapatDitulis(data).length > 0,
+);
+
+export const ambangDokumen = (data) => ambangTeks(data?.isi?.ambang);
+
+/** Ambang lama tiap kelas yang dapat ditulis, ditandai bila ambang dokumen berbeda. */
+export const barisAmbang = (data) => dapatDitulis(data).map((x) => ({
+  id: x.kelas_mapel_id,
+  nama: x.nama_kelas,
+  lama: ambangTeks(x.ambang_sekarang) ?? 'belum diketahui',
+  berubah: x.ambang_akan_berubah === true,
+}));
+
+/** Centang guru berlaku hanya bila kotaknya memang ditawarkan pratinjau ini. */
+const pakaiDariPilihan = (data, pakaiAmbang) => pakaiAmbang === true && tawarkanAmbang(data);
 
 /** Kalimat mengapa Terapkan belum boleh, atau `null`. Tidak ada penerapan sebagian dan tidak ada yang bawaan. */
 export function halanganTerapkan(data, kelasId, { pilih, diperiksa, revisi }) {
@@ -211,29 +240,42 @@ export function halanganTerapkan(data, kelasId, { pilih, diperiksa, revisi }) {
   const terpilih = sasaranTerpilih(data, kelasId, pilih);
   if (terpilih.length > MAKS_SASARAN) return `Paling banyak ${MAKS_SASARAN} kelas sekali terapkan.`;
   if (!terpilih.every((x) => terisi(x.penanda_struktur))) return 'Data kelas sasaran tidak lengkap. Muat ulang pratinjau.';
+  if (terpilih.every((x) => x.sudah_sama === true)) return 'Pilih paling sedikit satu kelas yang belum memakai versi ini.';
   if (perluRevisi(data) && !revisi) return 'Centang bahwa catatan revisi Waka sudah dibaca.';
   if (!diperiksa) return 'Centang bahwa isi sudah diperiksa.';
   return null;
 }
 
 /** Badan terapkan, tepat bidang kontrak. Isi struktur tidak pernah dikirim; server mengurai ulang berkasnya. */
-export const susunBadan = (data, kelasId, { pilih, diperiksa, revisi }, ganti) => ({
+export const susunBadan = (data, kelasId, {
+  pilih, diperiksa, revisi, pakaiAmbang,
+}, ganti) => ({
   versi_id: data.sumber.versi_id,
   sha256: data.sumber.sha256,
   sasaran: sasaranTerpilih(data, kelasId, pilih).map((x) => ({ kelas_mapel_id: x.kelas_mapel_id, penanda_struktur: x.penanda_struktur })),
   sudah_diperiksa: diperiksa === true,
   ganti: ganti === true,
   revisi_diketahui: perluRevisi(data) && revisi === true,
+  pakai_ambang: pakaiDariPilihan(data, pakaiAmbang),
 });
 
-/** Isi kotak konfirmasi: kelas terpilih yang `perlu_ganti`, dengan ambang lama dan baru (`null`: tidak diubah). */
-export const daftarGanti = (data, terpilih) => terpilih.filter((x) => x.perlu_ganti === true).map((x) => ({
-  id: x.kelas_mapel_id,
-  nama: x.nama_kelas,
-  lama: ambangTeks(x.ambang_sekarang) ?? 'belum diketahui',
-  baru: ambangTeks(data.isi?.ambang),
-  struktur: x.punya_struktur === true,
-}));
+/**
+ * Isi kotak konfirmasi sebelum `ganti: true` (penegasan 28.4): kelas terpilih yang `perlu_ganti`, atau, bila ambang
+ * dokumen dipakai, yang `ganti_wajib_bila_pakai_ambang`. Kelas `sudah_sama` tidak pernah ditulis. `baru` `null`:
+ * batas nilainya tetap.
+ */
+export const daftarGanti = (data, terpilih, pakaiAmbang = false) => {
+  const pakai = pakaiDariPilihan(data, pakaiAmbang);
+  return terpilih
+    .filter((x) => x.sudah_sama !== true && (x.perlu_ganti === true || (pakai && x.ganti_wajib_bila_pakai_ambang === true)))
+    .map((x) => ({
+      id: x.kelas_mapel_id,
+      nama: x.nama_kelas,
+      lama: ambangTeks(x.ambang_sekarang) ?? 'belum diketahui',
+      baru: pakai ? ambangDokumen(data) : null,
+      struktur: x.punya_struktur === true,
+    }));
+};
 
 // ---------------------------------------------------------------- galat GET pratinjau
 
@@ -299,7 +341,9 @@ export function ringkasHasil(jawaban, sasaran) {
     judul,
     baris: jawaban.hasil.map((x) => {
       if (x.hasil === 'diterapkan') {
-        return `${nama(x.kelas_mapel_id)}: diterapkan, ${x.lingkup_materi} lingkup materi dan ${x.tp} TP; pertemuan ditautkan ${x.pertemuan_ditautkan}, dilepas ${x.pertemuan_dilepas}.`;
+        const ambang = typeof x.ambang_diterapkan === 'boolean'
+          ? `; ${x.ambang_diterapkan ? 'batas nilai ikut diganti' : 'batas nilai kelas tetap'}` : '';
+        return `${nama(x.kelas_mapel_id)}: diterapkan, ${x.lingkup_materi} lingkup materi dan ${x.tp} TP; pertemuan ditautkan ${x.pertemuan_ditautkan}, dilepas ${x.pertemuan_dilepas}${ambang}.`;
       }
       return `${nama(x.kelas_mapel_id)}: ${x.hasil === 'tidak_berubah' ? 'tidak berubah, sudah memakai versi ini' : 'selesai diproses'}.`;
     }),
@@ -336,6 +380,7 @@ const KENDALA_KELAS = {
   KELAS_LEPAS: 'tidak lagi tersambung ke Abseninaja',
   TIDAK_DIKENALI: 'dokumen tidak dikenali',
   ISI_MELEBIHI_BATAS: 'isi melebihi batas LAD',
+  AMBANG_TIDAK_TERSEDIA: 'batas nilai tidak tersedia di dokumen',
 };
 
 const GALAT_TERAPKAN = {
@@ -370,7 +415,7 @@ export function tafsirGalatTerapkan(error, { ke = 1, sasaran = [], sesudahBelumP
  * membuktikan kiriman sebelumnya tidak tersimpan. Jawaban lain (429, urutan 1 sampai 4, penyimpanan) tidak.
  */
 const DIPERIKSA_SESUDAH_TERSIMPAN = [
-  'VERSI_BERUBAH', 'PERLU_KONFIRMASI_REVISI', 'TIDAK_DIKENALI', 'ISI_MELEBIHI_BATAS', 'STRUKTUR_BERUBAH', 'STRUKTUR_SUDAH_DINILAI', 'STRUKTUR_SUDAH_ADA',
+  'VERSI_BERUBAH', 'PERLU_KONFIRMASI_REVISI', 'TIDAK_DIKENALI', 'ISI_MELEBIHI_BATAS', 'AMBANG_TIDAK_TERSEDIA', 'STRUKTUR_BERUBAH', 'STRUKTUR_SUDAH_DINILAI', 'STRUKTUR_SUDAH_ADA',
 ];
 
 function tafsirSatuKiriman(error, ke, sasaran) {
@@ -399,6 +444,11 @@ function tafsirSatuKiriman(error, ke, sasaran) {
   }
   if (status === 422 && kode === 'ISI_MELEBIHI_BATAS') {
     return buat({ jenis: 'buntu', teks: `Isi dokumen melebihi batas LAD, ${BELUM} Isi struktur kelas secara manual.` });
+  }
+  if (status === 422 && kode === 'AMBANG_TIDAK_TERSEDIA') {
+    return buat({
+      teks: `${akhiriKalimat(teksTerisi(data?.pesan) ?? 'Batas nilai tidak tersedia di dokumen')} Belum ada yang diterapkan. Lepas centang "Pakai ambang dari dokumen" untuk menerapkan struktur saja.`,
+    });
   }
   if (status === 422 && kode === 'PERNYATAAN_WAJIB') return buat({ teks: `Isi belum dinyatakan sudah diperiksa, ${BELUM}` });
   if (status === 422) return buat({ teks: akhiriKalimat(pesanDariRespons(data, 'Isian tidak sah')) });

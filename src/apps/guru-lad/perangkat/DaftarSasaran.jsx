@@ -10,7 +10,7 @@ const gayaCentang = { mt: -1, ml: -1 };
 
 /** Kelas sasaran dengan centang, lalu pernyataan sadar guru. Tidak ada centang bawaan selain kelas pada jalur. */
 export default function DaftarSasaran({
-  baris, diperiksa, perluRevisi, revisi, nonaktif, onCentang, onDiperiksa, onRevisi,
+  baris, diperiksa, perluRevisi, revisi, ambang, pakaiAmbang, nonaktif, onCentang, onDiperiksa, onRevisi, onPakaiAmbang,
 }) {
   const dipilih = baris.filter((b) => b.dicentang).length;
   return (
@@ -39,6 +39,23 @@ export default function DaftarSasaran({
           />
         ))}
       </Box>
+      {ambang && (
+        <Box sx={{ mt: 2, pl: 1, pt: 1 }}>
+          <FormControlLabel
+            sx={gayaBaris}
+            control={<Checkbox checked={pakaiAmbang} disabled={nonaktif} onChange={(e) => onPakaiAmbang(e.target.checked)} sx={gayaCentang} />}
+            label={<Typography sx={{ ...gayaTeks, fontWeight: 600 }}>Pakai ambang dari dokumen</Typography>}
+          />
+          <Typography sx={gayaTeks}>{`Batas nilai dalam dokumen: ${ambang.baru} (remedial bagian tertentu / KKTP / pengayaan). Tanpa centang, batas nilai tiap kelas tetap.`}</Typography>
+          <Box component="ul" tabIndex={0} aria-label="Batas nilai sekarang tiap kelas" sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 160, overflowY: 'auto' }}>
+            {ambang.baris.map((k) => (
+              <Box component="li" key={k.id} sx={{ ...gayaTeks, fontWeight: k.berubah ? 600 : 400 }}>
+                {`${k.nama}: sekarang ${k.lama}, ${k.berubah ? 'akan berubah bila dicentang' : 'sama dengan dokumen'}.`}
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      )}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 2, pl: 1, pt: 1 }}>
         {perluRevisi && (
           <FormControlLabel
@@ -62,6 +79,9 @@ DaftarSasaran.propTypes = {
   diperiksa: PropTypes.bool.isRequired,
   perluRevisi: PropTypes.bool.isRequired,
   revisi: PropTypes.bool.isRequired,
+  ambang: PropTypes.shape({ baru: PropTypes.string.isRequired, baris: PropTypes.array.isRequired }),
+  pakaiAmbang: PropTypes.bool.isRequired,
+  onPakaiAmbang: PropTypes.func.isRequired,
   nonaktif: PropTypes.bool.isRequired,
   onCentang: PropTypes.func.isRequired,
   onDiperiksa: PropTypes.func.isRequired,

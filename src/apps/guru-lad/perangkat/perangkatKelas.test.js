@@ -269,16 +269,15 @@ describe('Butir 4: isi pratinjau', () => {
   it('ambang, lingkup materi, TP lengkap, peringatan, validasi, dan sumber tampil', async () => {
     const p = await terbuka();
     const teks = semuaTeks(p.layar());
-    assert.match(teks, /Remedial bagian tertentu mulai 41/);
-    assert.match(teks, /KKTP mulai 66/);
+    assert.match(teks, /Remedial bagian tertentu mulai 56/);
+    assert.match(teks, /KKTP mulai 71/);
     assert.match(teks, /Pengayaan mulai 86/);
     assert.match(teks, /Bab 1 : Akhlak Terpuji \(contoh\)/);
     assert.match(teks, /1\.1/);
     assert.match(teks, /Peserta didik mampu menjelaskan contoh akhlak terpuji\./);
-    assert.match(teks, /Nama mata pelajaran pada dokumen berbeda dari kelas ini/);
     assert.match(teks, /Menunggu validasi Waka/);
     assert.match(teks, /kktp-akidah-vii\.docx/);
-    assert.match(teks, /1 lingkup materi, 1 tujuan pembelajaran/);
+    assert.match(teks, /1 lingkup materi, 2 tujuan pembelajaran/);
   });
 
   it('usang perlu_revisi: spanduk, catatan Waka, ambang tidak diubah', async () => {
@@ -360,7 +359,7 @@ describe('Butir 5: sasaran, persetujuan, dan konfirmasi di layar', () => {
     const teks = semuaTeks(p.konfirmasi());
     assert.match(teks, /K32/);
     assert.match(teks, /41 \/ 70 \/ 90/);
-    assert.match(teks, /41 \/ 66 \/ 86/);
+    assert.match(teks, /Batas nilai tetap/);
     assert.match(teks, /Lingkup materi dan TP lama diganti/);
     tombolBernama(p.konfirmasi(), 'Batal').onClick();
     assert.equal(p.keadaan().konfirmasi, false);
@@ -628,7 +627,7 @@ describe('Butir 7 dan 8: sesudah jawaban terapkan', () => {
     getKe()[1].ok(CONTOH_SIAP);
     await tunggu();
     assert.match(semuaTeks(p.layar()), /VII B: sudah berisi nilai/);
-    assert.match(semuaTeks(p.layar()), /Kelas 33: sudah berisi bab atau ambang khusus/);
+    assert.match(semuaTeks(p.layar()), /VII C: sudah berisi bab atau ambang khusus/);
     assert.ok(CONTOH_STRUKTUR_BERUBAH);
   });
 });
@@ -772,5 +771,87 @@ describe('Butir 9: jawaban terlambat dibuang', () => {
     gantiSesi();
     p.dialog().onUlangKirim();
     assert.equal(p.kiriman().length, 1);
+  });
+});
+
+const AMBANG = 'Pakai ambang dari dokumen';
+const KHUSUS = {
+  ...CONTOH_SIAP,
+  sasaran: [
+    sasaran(31, { ambang_akan_berubah: true }),
+    sasaran(32, { ambang_akan_berubah: true, ganti_wajib_bila_pakai_ambang: true, ambang_sekarang: { ambang_bagian: 45, kktp: 70, ambang_pengayaan: 90 } }),
+  ],
+};
+
+describe('Kontrak final butir 6: kotak ambang di layar', () => {
+  it('tidak tercentang bawaan, menampilkan ambang baru dan lama, kirim pakai_ambang false tanpa konfirmasi', async () => {
+    const p = await terbuka(KHUSUS);
+    assert.equal(p.centang(AMBANG).checked, false);
+    const teks = semuaTeks(p.layar());
+    assert.match(teks, /Batas nilai dalam dokumen: 56 \/ 71 \/ 86/);
+    assert.match(teks, /K32: sekarang 45 \/ 70 \/ 90, akan berubah/);
+    p.dialog().onCentangSasaran(32, true);
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.keadaan().konfirmasi, false);
+    assert.equal(p.kiriman()[0].badan.pakai_ambang, false);
+    assert.equal(p.kiriman()[0].badan.ganti, false);
+  });
+
+  it('dicentang: konfirmasi untuk ambang khusus, lalu pakai_ambang dan ganti true', async () => {
+    const p = await terbuka(KHUSUS);
+    p.centang(AMBANG).onChange({ target: { checked: true } });
+    p.dialog().onCentangSasaran(32, true);
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.kiriman().length, 0);
+    const teks = semuaTeks(p.konfirmasi());
+    assert.match(teks, /K32/);
+    assert.match(teks, /Batas nilai sekarang: 45 \/ 70 \/ 90/);
+    assert.match(teks, /Batas nilai baru: 56 \/ 71 \/ 86/);
+    tombolBernama(p.konfirmasi(), 'Ganti dan terapkan').onClick();
+    assert.equal(p.kiriman().length, 1);
+    assert.deepEqual([p.kiriman()[0].badan.pakai_ambang, p.kiriman()[0].badan.ganti], [true, true]);
+  });
+
+  it('isi.ambang null: tanpa kotak, dengan keterangan ambang kelas tetap', async () => {
+    const p = await terbuka({ ...KHUSUS, isi: { ...KHUSUS.isi, ambang: null } });
+    assert.equal(p.centang(AMBANG), undefined);
+    assert.match(semuaTeks(p.layar()), /ambang kelas tidak diubah/);
+  });
+
+  it('memuat ulang pratinjau melepas centang; selagi mengirim centang tidak dapat diubah', async () => {
+    const p = await terbuka(KHUSUS);
+    p.centang(AMBANG).onChange({ target: { checked: true } });
+    p.periksa();
+    terapkan(p).onClick();
+    assert.equal(p.centang(AMBANG).disabled, true);
+    p.dialog().onPakaiAmbang(false);
+    assert.equal(p.keadaan().pakaiAmbang, true);
+    p.kiriman()[0].gagal(galat(409, 'STRUKTUR_BERUBAH'));
+    await tunggu();
+    permintaan.at(-1).ok(KHUSUS);
+    await tunggu();
+    assert.equal(p.centang(AMBANG).checked, false);
+  });
+});
+
+describe('Kontrak final butir 7: hasil dan kelas paralel di layar', () => {
+  const paralel = { ...CONTOH_KEADAAN.sudah_diterapkan, isi: CONTOH_SIAP.isi, sasaran: [...CONTOH_KEADAAN.sudah_diterapkan.sasaran, sasaran(32)] };
+
+  it('sudah_diterapkan berisi: pilih kelas paralel, satu POST berisi kelas jalur dan kelas itu', async () => {
+    const p = await terbuka(paralel);
+    p.periksa();
+    assert.equal(terapkan(p).disabled, true);
+    p.dialog().onCentangSasaran(32, true);
+    terapkan(p).onClick();
+    assert.equal(p.kiriman().length, 1);
+    assert.deepEqual(p.kiriman()[0].badan.sasaran.map((x) => x.kelas_mapel_id), [31, 32]);
+    assert.equal(p.kiriman()[0].badan.ganti, false);
+  });
+
+  it('sudah_diterapkan dengan isi null: tanpa tombol Terapkan', async () => {
+    const p = await terbuka(CONTOH_KEADAAN.sudah_diterapkan);
+    assert.equal(terapkan(p), undefined);
   });
 });

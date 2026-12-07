@@ -7,7 +7,7 @@ import IsiPratinjau from './IsiPratinjau';
 import DaftarSasaran from './DaftarSasaran';
 import KonfirmasiGanti from './KonfirmasiGanti';
 import {
-  barisSasaran, daftarGanti, halanganTerapkan, perluRevisi, sasaranTerpilih, tawarkanTerapkan,
+  ambangDokumen, barisAmbang, barisSasaran, daftarGanti, halanganTerapkan, perluRevisi, sasaranTerpilih, tawarkanAmbang, tawarkanTerapkan,
 } from './perangkat';
 
 const LABEL_ULANG = { sama: 'Coba lagi', bawaan: 'Muat ulang pratinjau' };
@@ -15,10 +15,10 @@ const LABEL_ULANG = { sama: 'Coba lagi', bawaan: 'Muat ulang pratinjau' };
 /** Dialog pratinjau perangkat ajar satu kelas. Seluruh keadaannya milik pemanggil. */
 export default function DialogPerangkat({
   buka, kelasId, kelas, keadaan, onTutup, onPilihBerkas, onCobaLagi, onIsiManual,
-  onCentangSasaran, onDiperiksa, onRevisi, onTerapkan, onSetujuGanti, onBatalGanti, onUlangKirim, onTutupCatatan,
+  onCentangSasaran, onDiperiksa, onRevisi, onPakaiAmbang, onTerapkan, onSetujuGanti, onBatalGanti, onUlangKirim, onTutupCatatan,
 }) {
   const {
-    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, konfirmasi, sibuk, catatan, tertunda, buntu,
+    memuat, data, galatBaca, jeda, pilih, diperiksa, revisi, pakaiAmbang, konfirmasi, sibuk, catatan, tertunda, buntu,
   } = keadaan;
   const tampilTerapkan = !memuat && tawarkanTerapkan(data);
   const halangan = tampilTerapkan && !tertunda && !buntu ? halanganTerapkan(data, kelasId, keadaan) : null;
@@ -83,7 +83,10 @@ export default function DialogPerangkat({
           )}
           {tampilTerapkan && (
             <DaftarSasaran
-              baris={barisSasaran(data, kelasId, pilih)}
+              baris={barisSasaran(data, kelasId, pilih, pakaiAmbang)}
+              ambang={tawarkanAmbang(data) ? { baru: ambangDokumen(data), baris: barisAmbang(data) } : null}
+              pakaiAmbang={pakaiAmbang}
+              onPakaiAmbang={onPakaiAmbang}
               diperiksa={diperiksa}
               perluRevisi={perluRevisi(data)}
               revisi={revisi}
@@ -110,7 +113,7 @@ export default function DialogPerangkat({
       {tampilTerapkan && (
         <KonfirmasiGanti
           buka={konfirmasi}
-          daftar={daftarGanti(data, sasaranTerpilih(data, kelasId, pilih))}
+          daftar={daftarGanti(data, sasaranTerpilih(data, kelasId, pilih), pakaiAmbang)}
           onSetuju={onSetujuGanti}
           onBatal={onBatalGanti}
         />
@@ -131,6 +134,7 @@ DialogPerangkat.propTypes = {
   onCentangSasaran: PropTypes.func.isRequired,
   onDiperiksa: PropTypes.func.isRequired,
   onRevisi: PropTypes.func.isRequired,
+  onPakaiAmbang: PropTypes.func.isRequired,
   onTerapkan: PropTypes.func.isRequired,
   onSetujuGanti: PropTypes.func.isRequired,
   onBatalGanti: PropTypes.func.isRequired,

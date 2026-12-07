@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adaPenghalang, labelValidasi, perluRevisi, daftarPeringatan, tampilanPratinjau, tafsirGalatBaca,
-  barisSasaran, daftarGanti, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan, ringkasHasil, hasilSah, tafsirGalatTerapkan,
+  barisAmbang, barisSasaran, daftarGanti, tawarkanAmbang, tawarkanTerapkan, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan, ringkasHasil, hasilSah, tafsirGalatTerapkan,
 } from './perangkat.js';
 import {
   CONTOH_BADAN, CONTOH_BANYAK_SASARAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP, CONTOH_STRUKTUR_BERUBAH,
@@ -172,9 +172,9 @@ const banyak = (n) => ({ ...CONTOH_SIAP, sasaran: Array.from({ length: n }, (_x,
 describe('Butir 5: sasaran dan persetujuan', () => {
   it('bawaan hanya kelas pada jalur; yang boleh false tidak pernah ikut walau dipilih, alasannya tampil', () => {
     const baris = barisSasaran(CONTOH_SIAP, '31', []);
-    assert.deepEqual(baris.map((b) => [b.id, b.jalur, b.dicentang, b.nonaktif]), [[31, true, true, true], [32, false, false, true]]);
+    assert.deepEqual(baris.map((b) => [b.id, b.jalur, b.dicentang, b.nonaktif]), [[31, true, true, true], [33, false, false, false], [32, false, false, true]]);
     assert.match(baris[0].keterangan.join(' '), /wajib ikut/);
-    assert.match(baris[1].keterangan.join(' '), /Sudah berisi nilai/);
+    assert.match(baris[2].keterangan.join(' '), /Sudah berisi nilai/);
     assert.deepEqual(sasaranTerpilih(CONTOH_SIAP, '31', [32]).map((x) => x.kelas_mapel_id), [31]);
   });
 
@@ -182,7 +182,7 @@ describe('Butir 5: sasaran dan persetujuan', () => {
     const data = { ...CONTOH_SIAP, sasaran: [sasaran(31, { sudah_sama: true }), sasaran(32, { perlu_ganti: true }), sasaran(33, { boleh: false, alasan: 'ALASAN_BARU' })] };
     const teks = barisSasaran(data, 31, []).map((b) => b.keterangan.join(' '));
     assert.match(teks[0], /Sudah memakai versi ini/);
-    assert.match(teks[1], /Struktur atau batas nilai lama akan diganti/);
+    assert.match(teks[1], /Struktur lama akan diganti/);
     assert.match(teks[2], /Tidak dapat diterapkan pada kelas ini/);
   });
 
@@ -217,7 +217,7 @@ describe('Butir 5: sasaran dan persetujuan', () => {
   it('konfirmasi ganti memuat ambang lama dan baru tiap kelas yang perlu_ganti saja', () => {
     const data = { ...CONTOH_SIAP, sasaran: [sasaran(31), sasaran(32, { perlu_ganti: true, punya_struktur: true, ambang_sekarang: { ambang_bagian: 41, kktp: 70, ambang_pengayaan: 90 } }), sasaran(33, { perlu_ganti: true })] };
     assert.deepEqual(daftarGanti(data, sasaranTerpilih(data, 31, [32])), [
-      { id: 32, nama: 'K32', lama: '41 / 70 / 90', baru: '41 / 66 / 86', struktur: true },
+      { id: 32, nama: 'K32', lama: '41 / 70 / 90', baru: null, struktur: true },
     ]);
     const usang = daftarGanti(CONTOH_KEADAAN.usang, sasaranTerpilih(CONTOH_KEADAAN.usang, 31, []));
     assert.deepEqual(usang, [{ id: 31, nama: 'VII A', lama: '41 / 66 / 86', baru: null, struktur: true }]);
@@ -252,7 +252,7 @@ describe('Butir 7: jawaban 200', () => {
     assert.equal(r.severity, 'success');
     assert.equal(r.judul, 'Struktur diterapkan pada 1 kelas.');
     assert.deepEqual(r.baris, [
-      'VII A: diterapkan, 4 lingkup materi dan 16 TP; pertemuan ditautkan 0, dilepas 0.',
+      'VII A: diterapkan, 4 lingkup materi dan 16 TP; pertemuan ditautkan 0, dilepas 0; batas nilai kelas tetap.',
       'VII C: tidak berubah, sudah memakai versi ini.',
     ]);
     const dilepas = ringkasHasil({ hasil: [{ ...CONTOH_BERHASIL.hasil[0], pertemuan_ditautkan: 9, pertemuan_dilepas: 3 }] }, NAMA);
@@ -333,5 +333,92 @@ describe('Butir 7: setiap baris galat terapkan', () => {
     const t = tafsirGalatTerapkan(dari(409, { msg: 'Kelas kasus tidak dapat diubah' }), {});
     assert.deepEqual([t.jenis, t.teks], ['lain', 'Kelas kasus tidak dapat diubah.']);
     assert.equal(tafsirGalatTerapkan(dari(413, { error: 'x' }), {}).jenis, 'lain');
+  });
+});
+
+describe('Kontrak final butir 6 dan 8: kotak "pakai ambang dari dokumen"', () => {
+  const khusus = { ambang_bagian: 45, kktp: 70, ambang_pengayaan: 90 };
+  const data = {
+    ...CONTOH_SIAP,
+    sasaran: [
+      sasaran(31, { ambang_akan_berubah: true }),
+      sasaran(33, { ambang_akan_berubah: true, ganti_wajib_bila_pakai_ambang: true, ambang_sekarang: khusus }),
+      sasaran(34, { sudah_sama: true, perlu_ganti: true, ganti_wajib_bila_pakai_ambang: true }),
+      sasaran(35, { boleh: false, alasan: 'STRUKTUR_SUDAH_DINILAI' }),
+    ],
+  };
+  const pilih = [33, 34];
+
+  it('hanya ditawarkan bila isi.ambang ada dan ada sasaran boleh yang belum sudah_sama', () => {
+    assert.equal(tawarkanAmbang(data), true);
+    assert.equal(tawarkanAmbang({ ...data, isi: { ...data.isi, ambang: null } }), false);
+    assert.equal(tawarkanAmbang({ ...data, sasaran: [sasaran(31, { sudah_sama: true }), sasaran(35, { boleh: false })] }), false);
+    assert.equal(tawarkanAmbang(CONTOH_KEADAAN.usang), false);
+    assert.equal(tawarkanAmbang(CONTOH_KEADAAN.sudah_diterapkan), false);
+    assert.equal(tawarkanAmbang(null), false);
+  });
+
+  it('baris ambang: ambang lama tiap kelas yang dapat berubah, ditandai bila akan berubah', () => {
+    assert.deepEqual(barisAmbang(data), [
+      { id: 31, nama: 'K31', lama: '41 / 66 / 86', berubah: true },
+      { id: 33, nama: 'K33', lama: '45 / 70 / 90', berubah: true },
+    ]);
+  });
+
+  it('pakai_ambang selalu dikirim eksplisit; true hanya bila dicentang dan kotaknya memang ada', () => {
+    const dasar = { pilih, diperiksa: true, revisi: false };
+    assert.equal(susunBadan(data, 31, dasar, false).pakai_ambang, false);
+    assert.equal(susunBadan(data, 31, { ...dasar, pakaiAmbang: true }, false).pakai_ambang, true);
+    assert.equal(susunBadan({ ...data, isi: { ...data.isi, ambang: null } }, 31, { ...dasar, pakaiAmbang: true }, false).pakai_ambang, false);
+  });
+
+  it('tanpa centang hanya perlu_ganti yang minta konfirmasi; dengan centang juga ganti_wajib_bila_pakai_ambang; sudah_sama tidak pernah', () => {
+    const terpilih = sasaranTerpilih(data, 31, pilih);
+    assert.deepEqual(daftarGanti(data, terpilih, false), []);
+    assert.deepEqual(daftarGanti(data, terpilih, true), [
+      { id: 33, nama: 'K33', lama: '45 / 70 / 90', baru: '56 / 71 / 86', struktur: false },
+    ]);
+  });
+
+  it('keterangan kelas menyebut batas nilai khusus yang akan diganti hanya sesudah dicentang', () => {
+    const teks = (pakai) => barisSasaran(data, 31, pilih, pakai).map((b) => b.keterangan.join(' '));
+    assert.doesNotMatch(teks(false).join(' '), /akan diganti/);
+    assert.match(teks(true)[1], /Batas nilai khusus akan diganti, sesudah dikonfirmasi/);
+    assert.doesNotMatch(teks(true)[2], /akan diganti/);
+  });
+
+  it('422 AMBANG_TIDAK_TERSEDIA punya pesan sendiri dan membawa pesan server', () => {
+    const t = tafsirGalatTerapkan(galat(422, 'AMBANG_TIDAK_TERSEDIA', {}, { sebab: 'AMBANG_TIDAK_TERSEDIA', pesan: 'Skala dokumen tidak terbaca' }));
+    assert.equal(t.jenis, 'lain');
+    assert.match(t.teks, /^Skala dokumen tidak terbaca\. Belum ada yang diterapkan\. Lepas centang "Pakai ambang dari dokumen"/);
+    assert.match(tafsirGalatTerapkan(galat(422, 'AMBANG_TIDAK_TERSEDIA')).teks, /^Batas nilai tidak tersedia di dokumen\. /);
+  });
+});
+
+describe('Kontrak final butir 7: hasil POST dan sudah_diterapkan', () => {
+  it('ringkasan menyebut apakah batas nilai ikut diganti', () => {
+    const hasil = (ambang) => ringkasHasil({ hasil: [{ ...CONTOH_BERHASIL.hasil[0], ambang_diterapkan: ambang }] }, CONTOH_SIAP.sasaran).baris[0];
+    assert.match(hasil(true), /batas nilai ikut diganti\.$/);
+    assert.match(hasil(false), /batas nilai kelas tetap\.$/);
+    assert.doesNotMatch(hasil(undefined), /batas nilai/);
+  });
+
+  const paralel = {
+    ...CONTOH_KEADAAN.sudah_diterapkan,
+    isi: CONTOH_SIAP.isi,
+    sasaran: [...CONTOH_KEADAAN.sudah_diterapkan.sasaran, sasaran(32)],
+  };
+
+  it('sudah_diterapkan berisi dan ada kelas paralel belum menerapkan: Terapkan ditawarkan untuk kelas itu', () => {
+    assert.equal(tawarkanTerapkan(paralel), true);
+    assert.match(tampilanPratinjau(paralel).catatan.join(' '), /Belum memakai versi ini: K32\. Centang kelas itu di bawah/);
+    const dasar = { pilih: [], diperiksa: true, revisi: false };
+    assert.match(halanganTerapkan(paralel, 31, dasar), /Pilih paling sedikit satu kelas yang belum memakai versi ini/);
+    assert.equal(halanganTerapkan(paralel, 31, { ...dasar, pilih: [32] }), null);
+  });
+
+  it('isi null atau semua kelas sudah sama: tanpa Terapkan', () => {
+    assert.equal(tawarkanTerapkan({ ...paralel, isi: null }), false);
+    assert.equal(tawarkanTerapkan({ ...paralel, sasaran: CONTOH_KEADAAN.sudah_diterapkan.sasaran }), false);
   });
 });

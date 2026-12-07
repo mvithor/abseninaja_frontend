@@ -5,13 +5,13 @@ import {
 
 const gayaTeks = { fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' };
 
-/** Kotak konfirmasi sebelum `ganti: true` (28.4): ambang lama dan baru tiap kelas. Batal tidak mengirim apa pun. */
+/** Kotak konfirmasi sebelum `ganti: true` (28.4): batas nilai lama dan baru tiap kelas. Batal tidak mengirim apa pun. */
 export default function KonfirmasiGanti({
   buka, daftar, onSetuju, onBatal,
 }) {
   return (
     <Dialog open={buka} onClose={onBatal} maxWidth="sm" fullWidth aria-labelledby="judul-ganti-struktur" aria-describedby="uraian-ganti-struktur">
-      <DialogTitle id="judul-ganti-struktur">Ganti struktur lama?</DialogTitle>
+      <DialogTitle id="judul-ganti-struktur">Ganti struktur atau batas nilai lama?</DialogTitle>
       <DialogContent dividers>
         <Typography id="uraian-ganti-struktur" sx={gayaTeks}>
           Struktur atau batas nilai lama pada kelas berikut diganti dengan isi KKTP. Urutan batas nilai: remedial bagian tertentu / KKTP / pengayaan.
@@ -22,7 +22,7 @@ export default function KonfirmasiGanti({
               <Typography sx={{ ...gayaTeks, fontWeight: 600 }}>{k.nama}</Typography>
               <Typography sx={gayaTeks}>{`Batas nilai sekarang: ${k.lama}.`}</Typography>
               <Typography sx={gayaTeks}>
-                {k.baru ? `Batas nilai baru: ${k.baru}.` : 'Batas nilai tetap, karena dokumen tidak memuat ambang.'}
+                {k.baru ? `Batas nilai baru: ${k.baru}.` : 'Batas nilai tetap.'}
               </Typography>
               {k.struktur && <Typography sx={gayaTeks}>Lingkup materi dan TP lama diganti.</Typography>}
             </li>

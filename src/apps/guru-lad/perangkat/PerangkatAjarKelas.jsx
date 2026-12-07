@@ -17,7 +17,7 @@ const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
  * centang tidak pernah terbawa ke versi, sidik, atau penanda lain.
  */
 const BACAAN = Object.freeze({
-  memuat: false, data: null, galatBaca: null, pilih: Object.freeze([]), diperiksa: false, revisi: false, konfirmasi: false,
+  memuat: false, data: null, galatBaca: null, pilih: Object.freeze([]), diperiksa: false, revisi: false, pakaiAmbang: false, konfirmasi: false,
   // Akhir kiriman atas pratinjau ini: keterangannya, badan yang menunggu dikirim ulang, dan apakah buntu.
   catatan: null, tertunda: null, buntu: false,
 });
@@ -194,7 +194,7 @@ export default function PerangkatAjarKelas({
   const terapkan = () => {
     if (!bolehTerapkan()) return;
     // Ada kelas yang strukturnya akan diganti: minta persetujuan dulu; baru sesudahnya `ganti: true`.
-    if (daftarGanti(s.data, sasaranTerpilih(s.data, kelasId, s.pilih)).length) ubah(kelasId, { konfirmasi: true });
+    if (daftarGanti(s.data, sasaranTerpilih(s.data, kelasId, s.pilih), s.pakaiAmbang).length) ubah(kelasId, { konfirmasi: true });
     else kirim(susunBadan(s.data, kelasId, s, false));
   };
   const setujuiGanti = () => { if (s.konfirmasi && bolehTerapkan()) kirim(susunBadan(s.data, kelasId, s, true)); };
@@ -230,6 +230,7 @@ export default function PerangkatAjarKelas({
         onCentangSasaran={(sasaranId, nyala) => pilihanGuru({ pilih: ubahPilihan(s.data, kelasId, s.pilih, sasaranId, nyala) })}
         onDiperiksa={(diperiksa) => pilihanGuru({ diperiksa })}
         onRevisi={(revisi) => pilihanGuru({ revisi })}
+        onPakaiAmbang={(pakaiAmbang) => pilihanGuru({ pakaiAmbang })}
         onTerapkan={terapkan}
         onSetujuGanti={setujuiGanti}
         onUlangKirim={ulangKirim}
