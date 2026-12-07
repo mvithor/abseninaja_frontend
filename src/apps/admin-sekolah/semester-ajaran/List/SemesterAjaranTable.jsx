@@ -167,10 +167,7 @@ const SemesterAjaranTable = ({
                     </TableCell>
 
                     <TableCell align="center" sx={{ minWidth: 180 }}>
-                      <Typography
-                        sx={{ fontSize: '1rem' }}
-                        color={periode.perluDiisi ? 'warning.dark' : 'textPrimary'}
-                      >
+                      <Typography sx={{ fontSize: '1rem' }}>
                         {periode.teks}
                       </Typography>
                       {periode.perluDiisi && (
