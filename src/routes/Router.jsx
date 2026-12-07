@@ -84,6 +84,7 @@ const QrCodeGenerateList = Loadable(lazy(() => import('../views/apps/admin-sekol
 const EkskulList = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/EkskulList')));
 const EkskulAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/EkskulAdd')));
 const EkskulEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/EkskulEdit')));
+const RekapEkskul = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/RekapEkskul')));
 // Anggota Ekskul
 const EkskulSiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/anggota-ekskul/EkskulSiswaList')));
 const EkskulSiswaDetail = Loadable(lazy(() => import('../views/apps/admin-sekolah/anggota-ekskul/EkskulSiswaDetail')));
@@ -524,6 +525,7 @@ const Router = [
                     { path: 'ekskul', element: <EkskulList/> },
                     { path: 'ekskul/tambah-ekskul', element: <EkskulAdd/> },
                     { path: 'ekskul/edit/:id', element: <EkskulEdit/> },
+                    { path: 'ekskul/rekap', element: <RekapEkskul/> },
                     // Anggota Ekskul
                     { path: 'anggota-ekskul', element: <EkskulSiswaList/> },
                     { path: 'anggota-ekskul/detail/:id', element: <EkskulSiswaDetail/> },

@@ -1,8 +1,10 @@
-// Rekap ekskul pada Arsip (kontrak backend 32.5). Aturan murni, tanpa impor store atau env.
+// Rekap ekskul pada Arsip guru dan halaman admin sekolah (kontrak backend 32.5). Aturan murni, tanpa impor store
+// atau env.
 import { bersihkanNamaBerkas } from '../../../utils/berkas.js';
 import { labelSemesterRekap } from './arsipRekap.js';
 
 export const URL_ARSIP_EKSKUL = '/api/v1/guru/arsip/ekskul';
+export const URL_ARSIP_EKSKUL_ADMIN = '/api/v1/admin-sekolah/ekskul/arsip-rekap';
 
 export const JENIS_EKSKUL = Object.freeze([
   { kunci: 'jurnal', label: 'Jurnal' },
@@ -58,4 +60,19 @@ export const SUMBER_EKSKUL_GURU = Object.freeze({
   tanpaTahun: 'Belum ada rekap ekskul yang dapat diunduh.',
   // Server lama: bagian ini tidak ditampilkan, rekap mapel di atasnya tetap utuh.
   sembunyiBilaBelumAda: true,
+});
+
+export const SUMBER_EKSKUL_ADMIN = Object.freeze({
+  ...ISI_EKSKUL,
+  url: URL_ARSIP_EKSKUL_ADMIN,
+  jalurUnduh: (butir, jenis) => jalurUnduhEkskul(URL_ARSIP_EKSKUL_ADMIN, butir, jenis),
+  kunciKueri: 'admin-ekskul-arsip-rekap',
+  idJudul: 'judul-rekap-ekskul-admin',
+  judul: 'Unduh rekap',
+  keterangan: 'Rekap jurnal dan absensi per ekskul dan semester dalam bentuk PDF, antara lain untuk dibagikan kepada '
+    + 'pembina yang tidak dapat masuk web.',
+  labelTahun: 'Tahun ajaran',
+  tanpaTahun: 'Belum ada ekskul yang punya pembina, kegiatan, atau anggota, jadi belum ada rekap.',
+  // Server lama membaca "arsip-rekap" sebagai id pada rute detail ekskul dan menjawab 400.
+  belumAda: (error) => error?.response?.status === 400 || ruteBelumAda(error),
 });
