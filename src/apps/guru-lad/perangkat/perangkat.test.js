@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adaPenghalang, labelValidasi, perluRevisi, daftarPeringatan, tampilanPratinjau, tafsirGalatBaca,
-  barisAmbang, barisSasaran, daftarGanti, tawarkanAmbang, tawarkanTerapkan, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan, ringkasHasil, hasilSah, tafsirGalatTerapkan,
+  barisAmbang, barisSasaran, daftarGanti, tawarkanAmbang, tawarkanTerapkan, halanganTerapkan, sasaranTerpilih, susunBadan, ubahPilihan, ringkasHasil, hasilSah, tafsirGalatTerapkan, urlWordAsli,
 } from './perangkat.js';
 import {
   CONTOH_BADAN, CONTOH_BANYAK_SASARAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP, CONTOH_STRUKTUR_BERUBAH,
@@ -434,5 +434,43 @@ describe('Kontrak final butir 7: hasil POST dan sudah_diterapkan', () => {
   it('isi null atau semua kelas sudah sama: tanpa Terapkan', () => {
     assert.equal(tawarkanTerapkan({ ...paralel, isi: null }), false);
     assert.equal(tawarkanTerapkan({ ...paralel, sasaran: CONTOH_KEADAAN.sudah_diterapkan.sasaran }), false);
+  });
+});
+
+describe('Alamat Word asli (28.11)', () => {
+  it('dokumen_id di-encode sehingga tidak dapat mengubah jalur atau parameter', () => {
+    assert.equal(
+      urlWordAsli({ dokumen_id: '../a b/?versi=9#x', versi: 2 }),
+      '/api/v1/guru/perangkat-ajar/arsip/..%2Fa%20b%2F%3Fversi%3D9%23x/word?versi=2',
+    );
+  });
+
+  it('tanpa alamat bila versi bukan bilangan bulat 1 ke atas, atau dokumen_id tidak ada', () => {
+    for (const versi of [0, -1, 1.5, '1', null, undefined, Number.NaN]) assert.equal(urlWordAsli({ dokumen_id: 'd', versi }), null, String(versi));
+    for (const id of ['', null, undefined, 7]) assert.equal(urlWordAsli({ dokumen_id: id, versi: 1 }), null, String(id));
+    assert.equal(urlWordAsli(null), null);
+  });
+});
+
+describe('Kiriman ulang sesudah hasil belum pasti, menurut urutan pemeriksaan 28.4', () => {
+  const ulang = (status, kode, headers) => tafsirGalatTerapkan(galat(status, kode, headers), { sesudahBelumPasti: true }).teks;
+
+  it('urutan 6 ke atas diperiksa sesudah "sudah diterapkan": tidak lagi disebut belum pasti', () => {
+    for (const [status, kode] of [
+      [409, 'VERSI_BERUBAH'], [409, 'PERLU_KONFIRMASI_REVISI'], [422, 'TIDAK_DIKENALI'], [422, 'ISI_MELEBIHI_BATAS'],
+      [422, 'AMBANG_TIDAK_TERSEDIA'], [409, 'STRUKTUR_BERUBAH'], [409, 'STRUKTUR_SUDAH_DINILAI'], [409, 'STRUKTUR_SUDAH_ADA'],
+    ]) {
+      assert.equal(ulang(status, kode), tafsirGalatTerapkan(galat(status, kode), {}).teks, kode);
+      assert.doesNotMatch(ulang(status, kode), /Belum pasti/, kode);
+    }
+  });
+
+  it('429, urutan 1 sampai 4, dan penyimpanan gagal tidak menjelaskan kiriman pertama: tetap belum pasti', () => {
+    for (const [status, kode] of [
+      [429, 'TERLALU_BANYAK_PERMINTAAN'], [422, 'ISIAN_TIDAK_SAH'], [422, 'PERNYATAAN_WAJIB'], [404, 'TIDAK_DITEMUKAN'],
+      [409, 'KELAS_MANUAL'], [409, 'KELAS_LEPAS'], [409, 'MAPEL_TINGKAT_BEDA'], [502, 'PENYIMPANAN_GAGAL'], [503, 'PENGURAIAN_SIBUK'],
+    ]) {
+      assert.match(ulang(status, kode), /^Belum pasti apakah kiriman sebelumnya sudah diterapkan\./, kode);
+    }
   });
 });
