@@ -36,6 +36,24 @@ export const galatHttp = (status, data, headers = {}) => Object.assign(new Error
   response: { status, data, headers },
 });
 
+export const pdf = (disposition) => ({
+  data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+  headers: disposition ? { 'content-disposition': disposition } : {},
+});
+
+/** `document` minimum untuk `picuUnduhBlob`; mengembalikan daftar nama berkas yang terunduh. */
+export function pasangDokumenTiruan() {
+  const terunduh = [];
+  globalThis.document = {
+    createElement: () => {
+      const tautan = { style: {}, remove: () => {}, click: () => terunduh.push(tautan.download) };
+      return tautan;
+    },
+    body: { appendChild: () => {} },
+  };
+  return terunduh;
+}
+
 export const muatArsip = () => muatModulUji({
   rekap: 'src/apps/guru-sekolah/arsip/RekapArsip.jsx',
   sesi: 'src/utils/hasilTidakPasti.js',

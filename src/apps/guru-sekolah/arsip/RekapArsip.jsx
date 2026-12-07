@@ -6,8 +6,11 @@ import {
   Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import { galatDaftarRekap, kelompokPerSemester, URL_ARSIP_REKAP } from './arsipRekap';
+import {
+  galatDaftarRekap, jalurUnduhRekap, kelompokPerSemester, namaCadanganRekap, URL_ARSIP_REKAP,
+} from './arsipRekap';
 import KartuOffering from './KartuOffering';
+import useUnduhArsip from './useUnduhArsip';
 
 const KUNCI_DAFTAR = 'guru-arsip-rekap';
 
@@ -23,6 +26,7 @@ const RekapArsip = () => {
   // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
   const [pilihan, setPilihan] = useState({ id: null, bawaan: null });
   const [daftarTahun, setDaftarTahun] = useState([]);
+  const { unduh } = useUnduhArsip();
 
   const { data, error, isError, isPending, refetch } = useQuery({
     queryKey: [KUNCI_DAFTAR, userId, pilihan.id],
@@ -45,6 +49,11 @@ const RekapArsip = () => {
     const bawaan = pilihan.bawaan ?? data?.tahun_ajaran_dipilih ?? null;
     setPilihan({ bawaan, id: id === bawaan ? null : id });
   };
+
+  const unduhRekap = (offering, jenis) => unduh({
+    jalur: jalurUnduhRekap(offering.offering_id, jenis),
+    namaCadangan: namaCadanganRekap(jenis, offering),
+  });
 
   const kembaliKeBawaan = () => {
     queryClient.removeQueries({ queryKey: [KUNCI_DAFTAR] });
@@ -92,7 +101,7 @@ const RekapArsip = () => {
             <Typography variant="h6" component="h3" sx={{ mb: 1 }}>{kelompok.judul}</Typography>
             <Stack spacing={2}>
               {kelompok.offering.map((offering) => (
-                <KartuOffering key={offering.offering_id} offering={offering} />
+                <KartuOffering key={offering.offering_id} offering={offering} onUnduh={unduhRekap} />
               ))}
             </Stack>
           </Box>

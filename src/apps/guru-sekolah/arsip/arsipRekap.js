@@ -2,6 +2,7 @@
 import {
   adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, teksServerAman,
 } from '../../../utils/hasilTidakPasti.js';
+import { bersihkanNamaBerkas } from '../../../utils/berkas.js';
 
 export const URL_ARSIP_REKAP = '/api/v1/guru/arsip/rekap';
 
@@ -37,4 +38,36 @@ export function galatDaftarRekap(error) {
     return { jenis: 'umum', pesan: 'Gagal terhubung ke server. Periksa koneksi internet lalu coba lagi.' };
   }
   return { jenis: 'umum', pesan: dariServer || 'Daftar rekap gagal dimuat.' };
+}
+
+export const jalurUnduhRekap = (offeringId, jenis) => (
+  `${URL_ARSIP_REKAP}/${encodeURIComponent(offeringId)}/${encodeURIComponent(jenis)}`
+);
+
+export function namaCadanganRekap(jenis, offering) {
+  const label = JENIS_REKAP.find((j) => j.kunci === jenis)?.label ?? 'Rekap';
+  const pangkal = [label, offering.nama_mapel, offering.nama_kelas, labelSemesterRekap(offering.semester)]
+    .filter(Boolean)
+    .join('_')
+    .replace(/\s+/g, '_');
+  return bersihkanNamaBerkas(`${pangkal}.pdf`);
+}
+
+/** Nama berkas dari Content-Disposition yang sudah dibersihkan; `null` bila tidak terbaca atau bukan `.pdf`. */
+export function namaDariDisposition(headers) {
+  const nilai = headers?.['content-disposition'];
+  if (typeof nilai !== 'string') return null;
+  let nama = null;
+  const berkode = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(nilai);
+  if (berkode) {
+    try {
+      nama = decodeURIComponent(berkode[1].trim());
+    } catch {
+      nama = null;
+    }
+  }
+  nama ??= (/filename\s*=\s*"([^"]*)"/i.exec(nilai) ?? /filename\s*=\s*([^;\s"]+)/i.exec(nilai))?.[1] ?? null;
+  if (!nama) return null;
+  const bersih = bersihkanNamaBerkas(nama);
+  return /\.pdf$/i.test(bersih) ? bersih : null;
 }

@@ -149,10 +149,11 @@ export async function pesanGalatUnduh(error, cadangan) {
 
 /**
  * Mengunduh berkas privat dengan GET ber-Bearer melalui `axiosInstance` (`responseType: 'blob'`).
- * Tidak pernah memakai HEAD dan tidak pernah bergantung pada header Content-Disposition.
+ * Tidak pernah memakai HEAD. Header Content-Disposition hanya dibaca bila pemanggil memberi `namaDariHeader`;
+ * hasil kosong darinya jatuh ke `berkas.nama`, dan nama apa pun tetap dibersihkan.
  */
 export async function ambilBlobBerkas(berkas, opsi = {}) {
-  const { signal, klien, untukPratinjau = false, timeout = BATAS_WAKTU_UNDUH_MS } = opsi;
+  const { signal, klien, namaDariHeader, untukPratinjau = false, timeout = BATAS_WAKTU_UNDUH_MS } = opsi;
 
   if (!berkas || typeof berkas !== 'object' || !adalahJalurUnduhAman(berkas.unduh)) {
     throw buatGalatBerkas('Jalur unduhan berkas tidak valid.', 'JALUR_UNDUH_TIDAK_AMAN');
@@ -192,7 +193,7 @@ export async function ambilBlobBerkas(berkas, opsi = {}) {
 
   return {
     blob: blobAman,
-    nama: bersihkanNamaBerkas(berkas.nama),
+    nama: bersihkanNamaBerkas(namaDariHeader?.(respons.headers) || berkas.nama),
     tipe: blobAman.type,
   };
 }

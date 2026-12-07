@@ -4,7 +4,7 @@ import { Box, Button, Card, CardContent, Typography } from '@mui/material';
 import { IconDownload } from '@tabler/icons-react';
 import { JENIS_REKAP, labelSemesterRekap } from './arsipRekap';
 
-const KartuOffering = ({ offering }) => {
+const KartuOffering = ({ offering, onUnduh }) => {
   const idKeterangan = `arsip-kosong-${offering.offering_id}`;
   const kosong = JENIS_REKAP.filter((jenis) => !offering.tersedia?.[jenis.kunci]);
   const sasaran = `${offering.nama_mapel} kelas ${offering.nama_kelas} semester ${labelSemesterRekap(offering.semester)}`;
@@ -29,6 +29,7 @@ const KartuOffering = ({ offering }) => {
                 variant="outlined"
                 startIcon={<IconDownload size={16} />}
                 disabled={!tersedia}
+                onClick={() => onUnduh(offering, jenis.kunci)}
                 aria-label={`Unduh ${jenis.label} ${sasaran}${tersedia ? '' : ', belum ada data'}`}
                 aria-describedby={tersedia ? undefined : idKeterangan}
               >
@@ -56,6 +57,7 @@ KartuOffering.propTypes = {
     kode_offering: PropTypes.string,
     tersedia: PropTypes.object,
   }).isRequired,
+  onUnduh: PropTypes.func.isRequired,
 };
 
 export default KartuOffering;
