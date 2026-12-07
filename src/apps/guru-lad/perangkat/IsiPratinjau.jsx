@@ -134,7 +134,7 @@ export function IsiKktp({ isi, bukti, perTp }) {
         <Box>
           <Catatan>Label skala dalam dokumen:</Catatan>
           <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-            {skala.map((x) => <Box component="li" key={x.interval} sx={gayaTeks}>{`${x.interval}: ${x.keterangan}`}</Box>)}
+            {skala.map((x, i) => <Box component="li" key={i} sx={gayaTeks}>{`${x.interval}: ${x.keterangan}`}</Box>)}
           </Box>
         </Box>
       )}

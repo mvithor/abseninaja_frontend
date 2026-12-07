@@ -1066,3 +1066,44 @@ describe('Kontrak final butir 2: membuka dokumen Word asli', () => {
     assert.equal(unduhan.length, 0);
   });
 });
+
+describe('Butir 10: layar sempit dan papan ketik', () => {
+  it('dialog selebar layar di xs; kotak bergulir dapat difokus; teks panjang boleh dipatah', async () => {
+    const p = await terbuka({ ...CONTOH_SIAP, peringatan: CONTOH_PERINGATAN });
+    const dialog = renderDangkal(m.dialog.default, p.dialog()).render();
+    assert.equal(dialog.props.PaperProps.sx.width.xs, 'calc(100% - 24px)');
+    const layar = p.layar();
+    const bergulir = cariSemua(layar, (el) => ['Lingkup materi dan tujuan pembelajaran', 'Batas nilai sekarang tiap kelas'].includes(el.props?.['aria-label']));
+    assert.deepEqual(bergulir.map((el) => el.props.tabIndex), [0, 0]);
+    const asli = cariSemua(barisTp(layar, '1.2'), (el) => el.props?.sx?.whiteSpace === 'pre-wrap')[0];
+    assert.equal(asli.props.sx.overflowWrap, 'anywhere');
+    assert.equal(asli.props.sx.minWidth, 0);
+  });
+
+  it('tombol pemicu tetap terpasang sesudah berhasil, juga bila tab tidak lagi memintanya (tujuan fokus kembali)', async () => {
+    const p = await terbuka();
+    p.periksa();
+    terapkan(p).onClick();
+    p.kiriman()[0].ok(CONTOH_BERHASIL);
+    await tunggu();
+    p.ubahProps({ tampil: false });
+    assert.ok(p.tombol('Gunakan perangkat ajar'));
+  });
+});
+
+describe('Kontrak final butir 6: AMBANG_TIDAK_TERSEDIA atas kiriman ulang', () => {
+  it('diperiksa sesudah "sudah diterapkan": kiriman sebelumnya memang tidak tersimpan', async () => {
+    const p = await terbuka();
+    p.centang(AMBANG).onChange({ target: { checked: true } });
+    p.periksa();
+    terapkan(p).onClick();
+    p.kiriman()[0].gagal(putus());
+    await tunggu();
+    tombolBernama(p.layar(), 'Kirim ulang').onClick();
+    p.kiriman()[1].gagal(galat(422, 'AMBANG_TIDAK_TERSEDIA'));
+    await tunggu();
+    const teks = semuaTeks(p.layar());
+    assert.doesNotMatch(teks, /Belum pasti/);
+    assert.match(teks, /Batas nilai tidak tersedia di dokumen\. Belum ada yang diterapkan/);
+  });
+});
