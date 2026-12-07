@@ -24,7 +24,7 @@ export const galat = (status, kode, { headers = {}, ...lain } = {}) => Object.as
 export const putus = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 
 /** Komponen lokal tanpa hook yang ikut diperluas supaya teks dan tombolnya terbaca. */
-const LOKAL = ['IsiPratinjau', 'IsiKktp', 'DaftarBerkas', 'DaftarSasaran', 'Catatan'];
+const LOKAL = ['IsiPratinjau', 'IsiKktp', 'BarisTp', 'Peringatan', 'DaftarBerkas', 'DaftarSasaran', 'Catatan'];
 
 export function luaskan(pohon) {
   if (Array.isArray(pohon)) return pohon.map(luaskan);

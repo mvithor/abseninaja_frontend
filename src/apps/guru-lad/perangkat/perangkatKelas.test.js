@@ -6,7 +6,7 @@ import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
 import {
-  CONTOH_BADAN, CONTOH_BANYAK_SASARAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_SIAP, CONTOH_STRUKTUR_BERUBAH,
+  CONTOH_BADAN, CONTOH_BANYAK_SASARAN, CONTOH_BERHASIL, CONTOH_KEADAAN, CONTOH_PERINGATAN, CONTOH_SIAP, CONTOH_STRUKTUR_BERUBAH,
 } from './contohKontrak.js';
 import {
   TIRUAN, galat, luaskan, putus, semuaTeks, tombolBernama, tunggu,
@@ -853,5 +853,100 @@ describe('Kontrak final butir 7: hasil dan kelas paralel di layar', () => {
   it('sudah_diterapkan dengan isi null: tanpa tombol Terapkan', async () => {
     const p = await terbuka(CONTOH_KEADAAN.sudah_diterapkan);
     assert.equal(terapkan(p), undefined);
+  });
+});
+
+const barisTp = (pohon, kode) => cariSemua(pohon, (el) => el.props?.['data-tp'] === kode)[0];
+
+describe('Kontrak final butir 3: teks_sumber berdampingan', () => {
+  it('beda dari rumusan: keduanya tampil dengan baris dipertahankan; sama persis: sekali saja; tanpa HTML mentah', async () => {
+    const p = await terbuka();
+    const layar = p.layar();
+    const sama = semuaTeks(barisTp(layar, '1.1'));
+    assert.equal(sama.split('menjelaskan contoh akhlak terpuji').length - 1, 1);
+    assert.doesNotMatch(sama, /Teks asli di Word/);
+    const beda = barisTp(layar, '1.2');
+    assert.match(semuaTeks(beda), /Hasil bacaan.*memberi contoh sikap santun.*Teks asli di Word/s);
+    const asli = cariSemua(beda, (el) => el.props?.children === 'Peserta didik mampu memberi contoh\nsikap santun.');
+    assert.equal(asli.length, 1);
+    assert.equal(asli[0].props.sx.whiteSpace, 'pre-wrap');
+    assert.equal(cariSemua(layar, (el) => el.props?.dangerouslySetInnerHTML !== undefined).length, 0);
+    assert.doesNotMatch(semuaTeks(layar), /sebagian teks sumber dipotong/i);
+  });
+
+  it('bukti.terpotong true: keterangan sebagian teks sumber dipotong', async () => {
+    const p = await terbuka({ ...CONTOH_SIAP, bukti: { ...CONTOH_SIAP.bukti, terpotong: true } });
+    assert.match(semuaTeks(p.layar()), /sebagian teks sumber dipotong/i);
+  });
+});
+
+describe('Kontrak final butir 4: label skala', () => {
+  it('label_skala tampil di samping ambang bila tidak kosong', async () => {
+    const p = await terbuka();
+    const teks = semuaTeks(p.layar());
+    assert.match(teks, /0 - 55%: \(label templat kolom 1\)/);
+    assert.match(teks, /86 - 100%: \(label templat kolom 4\)/);
+  });
+
+  it('label_skala kosong: label tidak ditampilkan, ambang tetap dari isi.ambang; kop dan tulisan bebas tidak pernah tampil', async () => {
+    const p = await terbuka({ ...CONTOH_SIAP, bukti: { ...CONTOH_SIAP.bukti, label_skala: [], kop: ['RAHASIA-KOP'], sebelum_tabel: ['RAHASIA-SEBELUM'], sesudah_tabel: ['RAHASIA-SESUDAH'] } });
+    const teks = semuaTeks(p.layar());
+    assert.doesNotMatch(teks, /Label skala/);
+    assert.match(teks, /KKTP mulai 71/);
+    assert.doesNotMatch(teks, /RAHASIA/);
+  });
+});
+
+describe('Kontrak final butir 5: peringatan', () => {
+  const TP_BANYAK = Array.from({ length: 45 }, (_x, i) => ({ kode: `2.${i + 1}`, rumusan: `Rumusan ${i}`, teks_sumber: `Rumusan ${i}` }));
+  const data = {
+    ...CONTOH_SIAP,
+    isi: { ...CONTOH_SIAP.isi, lingkup_materi: [...CONTOH_SIAP.isi.lingkup_materi, { nama: 'Bab 2', tp: TP_BANYAK }, { nama: 'Bab 3', tp: [{ kode: '3.1', rumusan: 'r', teks_sumber: 'r' }] }] },
+    peringatan: [
+      ...CONTOH_PERINGATAN,
+      { kode: 'KODE_BELUM_ADA', tingkat: 'perlu_dicek', pesan: 'Pesan kode baru' },
+      { kode: 'NOMOR_TERCETAK_BEDA', tingkat: 'perlu_dicek', pesan: 'Nomor tercetak berbeda', tp: ['9.9'] },
+    ],
+  };
+  const TEKS_LAIN = CONTOH_PERINGATAN[1].pesan;
+  const alertAtas = (layar) => cariSemua(layar, (el, n) => n === 'Alert').map((a) => semuaTeks(a));
+
+  it('tanpa tp di atas daftar, TEKS_LAIN_DI_DOKUMEN menonjol dan tidak di dalam lipatan', async () => {
+    const p = await terbuka(data);
+    const layar = p.layar();
+    const atas = alertAtas(layar);
+    assert.ok(atas.some((t) => t.includes(TEKS_LAIN)));
+    assert.ok(atas.some((t) => t.includes('Pesan kode baru')));
+    assert.ok(atas.some((t) => t.includes('Nama mata pelajaran pada dokumen berbeda')));
+    assert.ok(atas.some((t) => t.includes('Nomor tercetak berbeda')), 'tp yang tidak ada barisnya tetap tampil di atas');
+    for (const lipatan of cariSemua(layar, (el) => el.props?.component === 'details')) {
+      assert.ok(!semuaTeks(lipatan).includes(TEKS_LAIN));
+    }
+    const menonjol = cariSemua(layar, (el) => el.props?.['data-peringatan'] === 'TEKS_LAIN_DI_DOKUMEN');
+    assert.ok(menonjol.length >= 1);
+    const semua = semuaTeks(layar);
+    assert.ok(semua.indexOf(TEKS_LAIN) < semua.indexOf('Rumusan 0'), 'di atas daftar');
+  });
+
+  it('ber-tp: baris TP yang ditunjuk ditandai dengan pesannya, babnya terbuka, tidak diulang di atas', async () => {
+    const p = await terbuka(data);
+    const layar = p.layar();
+    const pesan = CONTOH_PERINGATAN[2].pesan;
+    assert.match(semuaTeks(barisTp(layar, '1.2')), /Perlu dicek/);
+    assert.ok(semuaTeks(barisTp(layar, '1.2')).includes(pesan));
+    assert.ok(!semuaTeks(barisTp(layar, '1.1')).includes(pesan));
+    assert.ok(!alertAtas(layar).some((t) => t.includes(pesan)));
+    const bab = cariSemua(layar, (el) => el.props?.component === 'details');
+    assert.deepEqual(bab.map((b) => b.props.open), [true, false, false], 'lebih dari 40 TP: hanya bab bertanda yang terbuka');
+  });
+
+  it('menghalangi ber-tp mematikan Terapkan; perlu_dicek dan info tidak', async () => {
+    const p = await terbuka(data);
+    p.periksa();
+    assert.equal(terapkan(p).disabled, false);
+    const q = await terbuka({ ...data, peringatan: [{ kode: 'TEKS_TERLALU_PANJANG', tingkat: 'menghalangi', pesan: 'Terlalu panjang', tp: ['1.2'] }] });
+    q.periksa();
+    assert.equal(terapkan(q).disabled, true);
+    assert.match(semuaTeks(barisTp(q.layar(), '1.2')), /Menghalangi.*Terlalu panjang/s);
   });
 });

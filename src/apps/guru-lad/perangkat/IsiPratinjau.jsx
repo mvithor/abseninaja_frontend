@@ -6,7 +6,7 @@ import {
 import { tampilAngka } from '../rentang';
 import { tanggalPanjang } from '../kehadiran/kehadiran';
 import {
-  daftarPeringatan, labelValidasi, perluRevisi, ringkasIsi, tampilanPratinjau,
+  TEKS_LAIN, labelValidasi, perluRevisi, pisahPeringatan, ringkasIsi, tampilanPratinjau,
 } from './perangkat';
 
 const PERANGKAT_SAYA = '/dashboard/guru-sekolah/perangkat-ajar';
@@ -73,11 +73,55 @@ DaftarBerkas.propTypes = {
   onPilih: PropTypes.func.isRequired,
 };
 
-/** Isi yang akan ditulis: ambang, lingkup materi, dan TP, lengkap dalam kotak bergulir yang dapat difokus. */
-export function IsiKktp({ isi }) {
+const LABEL_TANDA = { error: 'Menghalangi', warning: 'Perlu dicek', info: 'Catatan' };
+const WARNA_TANDA = { error: 'error.main', warning: 'warning.main', info: 'info.main' };
+const gayaAsli = { ...gayaTeks, minWidth: 0 };
+const gayaLabel = { fontSize: 12, fontWeight: 700 };
+
+/**
+ * Satu TP: hasil bacaan (yang akan disimpan) berdampingan dengan teks asli sel Word (`teks_sumber`), sekali saja bila
+ * keduanya sama persis. Peringatan yang menunjuk TP ini ditandai di barisnya.
+ */
+export function BarisTp({ tp, nomor, tanda }) {
+  const asli = typeof tp.teks_sumber === 'string' && tp.teks_sumber !== '' && tp.teks_sumber !== tp.rumusan ? tp.teks_sumber : null;
+  return (
+    <Box
+      component="li"
+      data-tp={tp.kode}
+      sx={{ display: 'flex', gap: 1, py: 0.5, ...(tanda.length && { borderLeft: 3, borderColor: WARNA_TANDA[tanda[0].severity], pl: 1 }) }}
+    >
+      <Box component="span" sx={{ ...gayaTeks, fontWeight: 600, flexShrink: 0 }}>{tp.kode || `TP ${nomor}`}</Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        {asli ? (
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={gayaLabel}>Hasil bacaan</Typography>
+              <Typography sx={gayaAsli}>{tp.rumusan}</Typography>
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={gayaLabel}>Teks asli di Word</Typography>
+              <Typography sx={{ ...gayaAsli, whiteSpace: 'pre-wrap' }}>{asli}</Typography>
+            </Box>
+          </Box>
+        ) : <Typography sx={gayaAsli}>{tp.rumusan}</Typography>}
+        {tanda.map((p) => (
+          <Typography key={p.kunci} sx={{ ...gayaTeks, fontWeight: 600 }}>{`${LABEL_TANDA[p.severity]}: ${p.teks}`}</Typography>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+BarisTp.propTypes = { tp: PropTypes.object.isRequired, nomor: PropTypes.number.isRequired, tanda: PropTypes.array.isRequired };
+
+/**
+ * Isi yang akan ditulis: ambang, lingkup materi, dan TP, lengkap dalam kotak bergulir yang dapat difokus. Dari `bukti`
+ * hanya `label_skala` dan `terpotong` yang dibaca; teks bebas dokumen tidak pernah ditampilkan (28.4).
+ */
+export function IsiKktp({ isi, bukti, perTp }) {
   const lm = isi.lingkup_materi ?? [];
-  const terbuka = lm.reduce((n, x) => n + (x.tp?.length ?? 0), 0) <= TP_TERBUKA;
+  const sedikit = lm.reduce((n, x) => n + (x.tp?.length ?? 0), 0) <= TP_TERBUKA;
   const a = isi.ambang;
+  const skala = bukti?.label_skala ?? [];
   return (
     <Box>
       <Judul>Isi yang akan diterapkan</Judul>
@@ -86,7 +130,16 @@ export function IsiKktp({ isi }) {
           ? `Batas nilai dari dokumen: Remedial bagian tertentu mulai ${tampilAngka(a.ambang_bagian)}, KKTP mulai ${tampilAngka(a.kktp)}, Pengayaan mulai ${tampilAngka(a.ambang_pengayaan)}.`
           : 'Dokumen tidak memuat ambang yang terbaca; ambang kelas tidak diubah.'}
       </Catatan>
+      {skala.length > 0 && (
+        <Box>
+          <Catatan>Label skala dalam dokumen:</Catatan>
+          <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+            {skala.map((x) => <Box component="li" key={x.interval} sx={gayaTeks}>{`${x.interval}: ${x.keterangan}`}</Box>)}
+          </Box>
+        </Box>
+      )}
       <Catatan>{ringkasIsi(isi)}</Catatan>
+      {bukti?.terpotong === true && <Catatan>Keterangan: sebagian teks sumber dipotong. Teks lengkapnya ada di dokumen Word asli.</Catatan>}
       <Box
         tabIndex={0}
         role="region"
@@ -94,18 +147,13 @@ export function IsiKktp({ isi }) {
         sx={{ mt: 1, maxHeight: 320, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: '7px', px: 1.5 }}
       >
         {lm.map((m, i) => (
-          // Urutan adalah identitas bab pada pratinjau; nama dapat sama.
-          <Box component="details" key={i} open={terbuka} sx={{ py: 1, borderBottom: i < lm.length - 1 ? 1 : 0, borderColor: 'divider' }}>
+          // Urutan adalah identitas bab pada pratinjau; nama dapat sama. Bab berisi TP bertanda selalu terbuka.
+          <Box component="details" key={i} open={sedikit || (m.tp ?? []).some((t) => perTp.has(t.kode))} sx={{ py: 1, borderBottom: i < lm.length - 1 ? 1 : 0, borderColor: 'divider' }}>
             <Box component="summary" sx={{ ...gayaTeks, fontWeight: 600, cursor: 'pointer', minHeight: 32 }}>
               {`${m.nama} (${m.tp?.length ?? 0} TP)`}
             </Box>
             <Box component="ul" sx={{ m: 0, mt: 0.5, p: 0, listStyle: 'none' }}>
-              {(m.tp ?? []).map((t, j) => (
-                <Box component="li" key={j} sx={{ ...gayaTeks, display: 'flex', gap: 1, py: 0.25 }}>
-                  <Box component="span" sx={{ fontWeight: 600, flexShrink: 0 }}>{t.kode || `TP ${j + 1}`}</Box>
-                  <Box component="span" sx={{ minWidth: 0 }}>{t.rumusan}</Box>
-                </Box>
-              ))}
+              {(m.tp ?? []).map((t, j) => <BarisTp key={j} tp={t} nomor={j + 1} tanda={perTp.get(t.kode) ?? []} />)}
             </Box>
           </Box>
         ))}
@@ -113,7 +161,22 @@ export function IsiKktp({ isi }) {
     </Box>
   );
 }
-IsiKktp.propTypes = { isi: PropTypes.object.isRequired };
+IsiKktp.propTypes = { isi: PropTypes.object.isRequired, bukti: PropTypes.object, perTp: PropTypes.instanceOf(Map).isRequired };
+
+/** Peringatan tanpa TP. Yang tentang tulisan tak ditampilkan diberi garis tebal. */
+export function Peringatan({ p }) {
+  const menonjol = p.kode === TEKS_LAIN;
+  return (
+    <Alert
+      severity={p.severity}
+      data-peringatan={p.kode}
+      sx={{ ...(menonjol && { border: 2, borderColor: 'warning.main', fontWeight: 700 }), '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}
+    >
+      {p.teks}
+    </Alert>
+  );
+}
+Peringatan.propTypes = { p: PropTypes.object.isRequired };
 
 /** Satu jawaban pratinjau: keterangan keadaan, sumber, validasi, peringatan, isi, dan pilihan berkas. */
 export default function IsiPratinjau({
@@ -122,7 +185,7 @@ export default function IsiPratinjau({
   const t = tampilanPratinjau(data);
   const { sumber } = data;
   const label = data.validasi ? labelValidasi(data.validasi.status, sumber?.terkirim) : null;
-  const peringatan = daftarPeringatan(data.peringatan);
+  const { atas, perTp } = pisahPeringatan(data);
   const pilihan = data.pilihan ?? [];
   return (
     <Stack spacing={2}>
@@ -139,8 +202,8 @@ export default function IsiPratinjau({
       {perluRevisi(data) && data.validasi.catatan && (
         <Alert severity="warning" sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>{`Catatan Waka: ${data.validasi.catatan}`}</Alert>
       )}
-      {peringatan.map((p) => <Alert key={p.kunci} severity={p.severity}>{p.teks}</Alert>)}
-      {data.isi && <IsiKktp isi={data.isi} />}
+      {atas.map((p) => <Peringatan key={p.kunci} p={p} />)}
+      {data.isi && <IsiKktp isi={data.isi} bukti={data.bukti} perTp={perTp} />}
       {pilihan.length > 0 && <DaftarBerkas pilihan={pilihan} dipakai={sumber?.versi_id} nonaktif={nonaktif} onPilih={onPilihBerkas} />}
       {(t.tautanPerangkat || t.manual) && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>

@@ -51,16 +51,42 @@ const PESAN_PERINGATAN = {
   TP_GANDA: 'Ada tujuan pembelajaran yang ganda.',
   TEKS_TERLALU_PANJANG: 'Ada teks yang terlalu panjang untuk LAD.',
   ISI_MELEBIHI_BATAS: 'Isi dokumen melebihi batas LAD.',
+  SKALA_TIDAK_PASTI: 'Skala nilai di dokumen tidak terbaca pasti; batas nilai kelas tetap.',
+  MENYEBUT_SEMESTER: 'Ada teks yang menyebut semester; cocokkan dengan dokumen Word.',
+  MENYEBUT_JUMLAH: 'Ada teks yang diawali jumlah, total, atau rekap; cocokkan dengan dokumen Word.',
+  NOMOR_TERCETAK_BEDA: 'Nomor yang tercetak berbeda dari kode TP.',
+  KOP_DUA_SEMESTER: 'Kop dokumen menyebut dua semester.',
+  TEKS_LAIN_DI_DOKUMEN: 'Dokumen memuat tulisan di luar tabel KKTP yang tidak ditampilkan di sini.',
 };
+/** Peringatan tentang tulisan yang tidak ditampilkan: didahulukan dan ditonjolkan (28.4). */
+export const TEKS_LAIN = 'TEKS_LAIN_DI_DOKUMEN';
 const URUT_SEVERITY = { error: 0, warning: 1, info: 2 };
 
 export const daftarPeringatan = (peringatan) => daftar(peringatan)
   .map((p, i) => ({
     kunci: `${p.kode}-${i}`,
+    kode: p.kode,
     severity: TINGKAT[p.tingkat] ?? 'info',
     teks: teksTerisi(p.pesan) ?? PESAN_PERINGATAN[p.kode] ?? 'Ada peringatan dari server pada dokumen ini.',
+    tp: daftar(p.tp),
   }))
-  .sort((a, b) => URUT_SEVERITY[a.severity] - URUT_SEVERITY[b.severity]);
+  .sort((a, b) => URUT_SEVERITY[a.severity] - URUT_SEVERITY[b.severity] || Number(b.kode === TEKS_LAIN) - Number(a.kode === TEKS_LAIN));
+
+/**
+ * `perTp`: kode TP ke peringatan yang menunjuknya (ditandai pada barisnya). `atas`: peringatan tanpa `tp`, dan yang
+ * `tp`-nya tidak ada di daftar sehingga tidak hilang.
+ */
+export function pisahPeringatan(data) {
+  const ada = new Set(daftar(data?.isi?.lingkup_materi).flatMap((x) => daftar(x.tp).map((t) => t.kode)));
+  const atas = [];
+  const perTp = new Map();
+  for (const p of daftarPeringatan(data?.peringatan)) {
+    const kode = p.tp.filter((k) => ada.has(k));
+    if (!kode.length) atas.push(p);
+    for (const k of kode) perTp.set(k, [...(perTp.get(k) ?? []), p]);
+  }
+  return { atas, perTp };
+}
 
 /** Peringatan `menghalangi`: server akan menolak terapkan (28.1, 28.4), jadi tombolnya dimatikan. */
 export const adaPenghalang = (data) => daftar(data?.peringatan).some((p) => p.tingkat === 'menghalangi');
