@@ -7,6 +7,8 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import SubmitButton from "src/components/button-group/SubmitButton";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 
 
 const CONFIG_ENDPOINT = "/api/v1/kepala-jurusan/konfigurasi-jurusan";
@@ -95,6 +97,8 @@ const KonfigurasiJurusanForm = ({ setSuccess, setError }) => {
   if (isLoading) {
     return <Typography variant="body2" color="text.secondary">Memuat konfigurasi...</Typography>;
   }
+
+  if (adalahTanpaSemesterAktif(queryError)) return <SemesterKosong peran="kepala-jurusan" />;
 
   if (isError) {
     return (

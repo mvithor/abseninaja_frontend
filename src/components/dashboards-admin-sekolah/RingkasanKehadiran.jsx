@@ -3,6 +3,8 @@ import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { IconArrowRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchStats = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/absensi/statistik', {
@@ -36,7 +38,7 @@ const RingkasanKehadiran = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, error } = useQuery({
     queryKey: ['absensiStatistik'],
     queryFn: fetchStats,
     staleTime: 30000,
@@ -85,6 +87,8 @@ const RingkasanKehadiran = () => {
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={24} />
         </Box>
+      ) : adalahTanpaSemesterAktif(error) ? (
+        <SemesterKosong peran="admin" ringkas />
       ) : (
         <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           <StatItem

@@ -21,6 +21,8 @@ import ParentCard from "src/components/shared/ParentCard";
 import GuruMapelTable from "src/apps/admin-sekolah/guru-mapel/List/GuruMapelTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
@@ -137,6 +139,8 @@ const GuruMapelList = () => {
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
   const rows = data?.rows ?? [];
   const meta = data?.meta ?? { page: 1, limit: effectiveLimit, total: 0, total_pages: 0 };
@@ -249,19 +253,23 @@ const GuruMapelList = () => {
           </Box>
         </Box>
 
-        <GuruMapelTable
-          guruMapel={rows}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={totalCount}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleEdit={handleEdit}
-          handleDelete={handleOpenConfirmDialog}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-        />
+        {semesterKosong ? (
+          <SemesterKosong peran="admin" />
+        ) : (
+          <GuruMapelTable
+            guruMapel={rows}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={totalCount}
+            handleChangePage={handleChangePage}
+            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            handleEdit={handleEdit}
+            handleDelete={handleOpenConfirmDialog}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+          />
+        )}
       </ParentCard>
 
       {/* Filter Dialog: Nama + Offering (Mapel—Kelas) + Mapel (ID). Tanpa kelas. */}

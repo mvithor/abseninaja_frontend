@@ -6,6 +6,8 @@ import {
 import { IconArrowRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchAbsensiMapel = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/monitoring/absensi-mapel-hari-ini');
@@ -53,12 +55,14 @@ const AbsensiMapelPerSesi = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: sesi = [], isLoading, isError } = useQuery({
+  const { data: sesi = [], isLoading, isError, error } = useQuery({
     queryKey: ['absensiMapelHariIni'],
     queryFn: fetchAbsensiMapel,
     staleTime: 30000,
     retry: false,
   });
+
+  const semesterKosong = adalahTanpaSemesterAktif(error);
 
   const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
   const headBg = isDark ? theme.palette.grey[900] : theme.palette.grey[50];
@@ -96,7 +100,8 @@ const AbsensiMapelPerSesi = () => {
       )}
 
       {/* ── Kosong / Error ── */}
-      {!isLoading && (isError || sesi.length === 0) && (
+      {!isLoading && semesterKosong && <SemesterKosong peran="admin" ringkas />}
+      {!isLoading && !semesterKosong && (isError || sesi.length === 0) && (
         <Box
           sx={{
             py: 6,

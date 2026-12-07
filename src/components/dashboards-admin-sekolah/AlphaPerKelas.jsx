@@ -1,6 +1,8 @@
 import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchAlpha = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/absensi/alpha-per-kelas');
@@ -13,7 +15,7 @@ const AlphaPerKelas = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: alpha = [], isLoading, isError } = useQuery({
+  const { data: alpha = [], isLoading, isError, error } = useQuery({
     queryKey: ['alphaPerKelas'],
     queryFn: fetchAlpha,
     staleTime: 60000,
@@ -47,7 +49,9 @@ const AlphaPerKelas = () => {
         </Box>
       )}
 
-      {(isError || (!isLoading && top5.length === 0)) ? (
+      {adalahTanpaSemesterAktif(error) ? (
+        <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />
+      ) : (isError || (!isLoading && top5.length === 0)) ? (
         <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
           <Typography variant="caption">
             {isError ? 'Gagal memuat data alpha' : 'Tidak ada siswa alpha hari ini'}

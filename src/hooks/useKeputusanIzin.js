@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bacaRetryAfterDetik, JEDA_ULANG_BAWAAN_DETIK } from '../utils/galatUnggah.js';
 import { klasifikasiHasilTidakPasti, teksServerAman } from '../utils/hasilTidakPasti.js';
+import { adalahTanpaSemesterAktif, PESAN_SEMESTER_KOSONG } from '../utils/semesterKosong.js';
 
 export const PESAN_IZIN_SIBUK = 'Data absensi izin ini sedang diproses permintaan lain. Coba lagi beberapa detik lagi.';
 export const PESAN_IZIN_BELUM_PASTI = 'Hasil keputusan belum dapat dipastikan. Periksa status izin pada daftar sebelum mengirim lagi.';
@@ -26,6 +27,7 @@ export function analisisGalatKeputusan(galat) {
   }
   if (klasifikasiHasilTidakPasti(galat).hasilTidakPasti) return { jenis: 'belum_pasti', teks: PESAN_IZIN_BELUM_PASTI };
   if (!respons) return { jenis: 'ditolak', teks: PESAN_IZIN_GAGAL };
+  if (adalahTanpaSemesterAktif(galat)) return { jenis: 'ditolak', teks: PESAN_SEMESTER_KOSONG };
   const { data } = respons;
   const rincian = Array.isArray(data?.errors) ? data.errors.join(', ') : '';
   return { jenis: 'ditolak', teks: rincian || (teksServerAman(data?.msg) ?? PESAN_IZIN_GAGAL) };

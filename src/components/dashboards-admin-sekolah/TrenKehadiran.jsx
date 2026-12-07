@@ -2,6 +2,8 @@ import { Box, Typography, CircularProgress, Divider, useTheme } from '@mui/mater
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchTren = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/absensi/tren-7-hari');
@@ -25,7 +27,7 @@ const TrenKehadiran = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: tren = [], isLoading, isError } = useQuery({
+  const { data: tren = [], isLoading, isError, error } = useQuery({
     queryKey: ['trenKehadiran7Hari'],
     queryFn: fetchTren,
     staleTime: 120000,
@@ -82,7 +84,8 @@ const TrenKehadiran = () => {
       )}
 
       {/* ── Error / Kosong ── */}
-      {!isLoading && (isError || withPersen.length === 0) && (
+      {!isLoading && adalahTanpaSemesterAktif(error) && <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />}
+      {!isLoading && !adalahTanpaSemesterAktif(error) && (isError || withPersen.length === 0) && (
         <Box sx={{ py: 3, color: 'text.disabled' }}>
           <Typography variant="caption">
             {isError ? 'Gagal memuat data tren kehadiran' : 'Belum ada data tren 7 hari'}

@@ -7,6 +7,8 @@ import {
 import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import useKeputusanIzin, { analisisGalatKeputusan } from 'src/hooks/useKeputusanIzin';
 
@@ -33,7 +35,7 @@ const PerizinanSiswaWidget = () => {
   const isDark = theme.palette.mode === 'dark';
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ['perizinanSiswa'],
     queryFn: fetchPerizinanSiswa,
     staleTime: 30000,
@@ -116,6 +118,8 @@ const PerizinanSiswaWidget = () => {
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={20} />
         </Box>
+      ) : adalahTanpaSemesterAktif(error) ? (
+        <SemesterKosong peran="admin" ringkas />
       ) : pending.length === 0 ? (
         <Typography variant="body2" sx={{ color: 'text.disabled', textAlign: 'center', py: 2 }}>
           Tidak ada perizinan menunggu

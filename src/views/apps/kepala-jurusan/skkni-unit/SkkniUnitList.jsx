@@ -10,6 +10,8 @@ import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import SkkniUnitTable from "src/apps/kepala-jurusan/skkni-unit/List/SkkniUnitTable";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -50,6 +52,8 @@ const SkkniUnitList = () => {
     queryFn: fetchSkkniUnitList,
     refetchOnWindowFocus: false,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
 
   const rawList = useMemo(() => data?.list ?? [], [data]);
@@ -125,7 +129,7 @@ const SkkniUnitList = () => {
   return (
     <PageContainer title="Unit Kompetensi (SKKNI)" description="Kurasi Unit Kompetensi SKKNI Jurusan">
       <ParentCard title="Unit Kompetensi (SKKNI)">
-        <Alerts error={isError && queryError?.message} />
+        {semesterKosong ? <SemesterKosong peran="kepala-jurusan" sx={{ mb: 3 }} /> : <Alerts error={isError && queryError?.message} />}
         <Box
           sx={{
             display: "flex",
@@ -149,19 +153,22 @@ const SkkniUnitList = () => {
           </Box>
         </Box>
 
-        <SkkniUnitTable
-          skkniUnitList={pagedList}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={totalCount}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleEdit={handleEdit}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-          emptyMessage={emptyStateMessage}
-        />
+        {!semesterKosong && (
+          <SkkniUnitTable
+            skkniUnitList={pagedList}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={totalCount}
+            handleChangePage={handleChangePage}
+            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            handleEdit={handleEdit}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+            emptyMessage={emptyStateMessage}
+          />
+
+        )}
       </ParentCard>
 
       <Dialog open={filterOpen} onClose={closeFilter} fullWidth maxWidth="sm">
