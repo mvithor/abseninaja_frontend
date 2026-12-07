@@ -65,6 +65,7 @@ export const muatArsip = () => muatModulUji({
   rekap: 'src/apps/guru-sekolah/arsip/RekapArsip.jsx',
   sesi: 'src/utils/hasilTidakPasti.js',
   pembatas: 'src/apps/guru-sekolah/arsip/pembatasUnduhArsip.js',
+  unduh: 'src/apps/guru-sekolah/arsip/useUnduhArsip.js',
 }, {
   tiruan: {
     '(^|/)axiosInstance(\\.js)?$': 'export default { get: (url, cfg) => globalThis.__uji.get(url, cfg) };',

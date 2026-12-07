@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   daftar, galatHttp, muatArsip, pasang, pasangDokumenTiruan, pdf, tunggu,
 } from './ujiArsip.js';
+import { renderDangkal } from '../../../utils/ujiKomponen.js';
 
 let m;
 let terunduh;
@@ -99,6 +100,29 @@ describe('jeda Retry-After', () => {
       assert.equal(lagi.permintaan.length, 1, 'tidak ada unduhan otomatis');
     });
   }
+
+  it('jeda yang habis di antara render dan efek tidak meninggalkan tombol terkunci', (t) => {
+    mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+    t.after(() => mock.timers.reset());
+    const { pembatasUnduhArsip } = m.pembatas;
+    const tiket = pembatasUnduhArsip.mulai('rekap:x');
+    pembatasUnduhArsip.tunda(tiket, 5);
+    pembatasUnduhArsip.selesai(tiket);
+    mock.timers.tick(4995);
+
+    // Render masih melihat sisa 5 ms; waktu lewat batas jeda sebelum efek berjalan.
+    // Hanya keluaran render terakhir yang dinilai, tanpa render ulang dari luar.
+    let lompat = true;
+    let hasil = null;
+    const hook = renderDangkal(() => {
+      hasil = m.unduh.default();
+      if (lompat) { lompat = false; mock.timers.tick(10); }
+      return null;
+    });
+    assert.equal(hasil.sisaJeda, 0);
+    assert.equal(hasil.dikunci, false);
+    hook.bongkar();
+  });
 
   it('429 tanpa Retry-After memakai jeda 5 detik', async () => {
     const h = await unduhGagal(blobJson(429, { kode: 'TERLALU_BANYAK_PERMINTAAN', message: 'Sabar.' }));

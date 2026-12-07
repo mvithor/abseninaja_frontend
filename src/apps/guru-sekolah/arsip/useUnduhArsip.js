@@ -25,7 +25,12 @@ export default function useUnduhArsip() {
   useEffect(() => () => batalkanAktif(aktifRef), []);
 
   useEffect(() => {
-    if (jedaSampai <= Date.now()) return undefined;
+    if (!jedaSampai) return undefined;
+    // Jeda bisa habis di antara render dan efek: render ulang sekali supaya kunci tampilan ikut lepas.
+    if (jedaSampai <= Date.now()) {
+      setDetak((n) => n + 1);
+      return undefined;
+    }
     const pewaktu = setInterval(() => {
       setDetak((n) => n + 1);
       if (Date.now() >= jedaSampai) clearInterval(pewaktu);
