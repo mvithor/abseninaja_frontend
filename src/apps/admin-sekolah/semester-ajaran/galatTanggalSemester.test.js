@@ -32,6 +32,16 @@ describe('galat tanggal semester', () => {
     assert.equal(klasifikasiGalatSemester(galat(409, { msg: terkunci })).pesan, terkunci);
   });
 
+  it('status bukan 409 berkode tanggal tidak memakai teks 409', () => {
+    const msg = 'Isian tanggal ditolak';
+    for (const kode of [KODE_GALAT_SEMESTER.TANGGAL_WAJIB, KODE_GALAT_SEMESTER.TANGGAL_TUMPANG_TINDIH]) {
+      for (const status of [400, 422]) {
+        assert.equal(klasifikasiGalatSemester(galat(status, { msg, kode })).pesan, msg);
+      }
+      assert.equal(klasifikasiGalatSemester(galat(500, { msg, kode }), { pesanBawaan: 'bawaan' }).pesan, 'bawaan');
+    }
+  });
+
   it('keterangan semester terkunci', () => {
     assert.match(keteranganTanggal({ terkunci: true }), /Buka kunci/);
     assert.doesNotMatch(keteranganTanggal({ terkunci: true, aktif: true }), /Wajib diisi/);

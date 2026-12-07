@@ -315,3 +315,24 @@ describe('persetujuan lama semester batal bila isian berubah', () => {
     tertutupTanpaKirim(u);
   });
 });
+
+describe('layar ubah: tombol dialog konfirmasi tanggal', () => {
+  it('Batal tidak mengirim dan isian tetap; klik ganda Ya tetap satu permintaan', () => {
+    const u = layarUbah(DETAIL);
+    u.isi({ tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19' });
+    u.simpan();
+    const batal = u.cari('DialogKonfirmasiTanggal').props.onBatal;
+    batal();
+    batal();
+    assert.equal(u.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
+    assert.equal(terkirim.length, 0);
+    assert.equal(u.form().semesterData.tanggal_selesai, '2026-12-19');
+
+    u.simpan();
+    const ya = u.cari('DialogKonfirmasiTanggal').props.onKonfirmasi;
+    ya();
+    ya();
+    assert.equal(terkirim.length, 1);
+    assert.equal(u.cari('DialogKonfirmasiTanggal').props.ringkasan, null);
+  });
+});
