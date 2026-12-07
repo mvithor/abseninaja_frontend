@@ -4,7 +4,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import {
-  daftar, galatHttp, muatArsip, OFFERING_MTK, pasang, pasangDokumenTiruan, tunggu,
+  daftar, galatHttp, muatArsip, OFFERING_MTK, pasang, pasangDokumenTiruan, TA_LALU, tertunda, tunggu,
 } from './ujiArsip.js';
 
 let m;
@@ -43,6 +43,28 @@ describe('403 pada Arsip', () => {
     await tunggu();
     assert.match(h.teks(), /Akses ditolak/);
     assert.equal(konteksBasi(queryClient), true);
+  });
+
+  it('unduhan ditolak yang jawabannya sudah basi tidak menyentuh persona sesi sekarang', async () => {
+    pasangDokumenTiruan();
+    const peristiwa = {
+      'ganti akun': () => m.sesi.penyimpanKunciHasilTidakPasti.bersihkan(),
+      'pindah halaman': (h) => h.bongkar(),
+      'ganti tahun': (h) => h.pilihanTahun().props.onChange({ target: { value: TA_LALU } }),
+    };
+    for (const [nama, picu] of Object.entries(peristiwa)) {
+      const queryClient = klien();
+      const jawaban = tertunda();
+      const h = pasang(m, (url) => (url.endsWith('/rekap') ? { data: daftar() } : jawaban.janji), { queryClient });
+      await tunggu();
+      h.tombolUnduh()[0].props.onClick();
+      await tunggu();
+      assert.equal(h.permintaan.length, 2, nama);
+      picu(h);
+      jawaban.gagal(galatHttp(403, new Blob([JSON.stringify({ msg: 'Akses ditolak' })])));
+      await tunggu();
+      assert.equal(konteksBasi(queryClient), false, nama);
+    }
   });
 
   it('galat server atau jaringan tidak menyentuh persona', async () => {
