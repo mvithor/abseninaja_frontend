@@ -27,7 +27,9 @@ const RekapArsip = () => {
   // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
   const [pilihan, setPilihan] = useState({ id: null, bawaan: null });
   const [daftarTahun, setDaftarTahun] = useState([]);
-  const { berjalan, dikunci, sisaJeda, galat, tutupGalat, unduh } = useUnduhArsip();
+  const {
+    berjalan, dikunci, sisaJeda, galat, tutupGalat, batalkan, unduh,
+  } = useUnduhArsip();
 
   const { data, error, isError, isPending, refetch } = useQuery({
     queryKey: [KUNCI_DAFTAR, userId, pilihan.id],
@@ -48,6 +50,7 @@ const RekapArsip = () => {
 
   const pilihTahun = (id) => {
     const bawaan = pilihan.bawaan ?? data?.tahun_ajaran_dipilih ?? null;
+    batalkan();
     setPilihan({ bawaan, id: id === bawaan ? null : id });
   };
 
