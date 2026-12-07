@@ -1089,6 +1089,13 @@ describe('Kontrak final butir 1: kalimat tetap pada setiap dokumen yang dipratin
     assert.ok(teks.lastIndexOf(pesan) > teks.indexOf('Kelas yang diterapkan'));
   });
 
+  it('berisi tetapi tanpa Terapkan: kalimat dan tombol buka dokumen tetap ada, sekali', async () => {
+    const p = await terbuka({ ...CONTOH_KEADAAN.sudah_diterapkan, isi: CONTOH_SIAP.isi });
+    assert.equal(terapkan(p), undefined);
+    assert.equal(kali(semuaTeks(p.layar()), KALIMAT), 1);
+    assert.ok(tombolBernama(p.layar(), 'Buka dokumen Word asli'));
+  });
+
   it('tanpa isi (belum ada pratinjau tabel): kalimat dan tombol buka dokumen tidak ada', async () => {
     const layar = (await terbuka(CONTOH_KEADAAN.sudah_diterapkan)).layar();
     assert.equal(kali(semuaTeks(layar), KALIMAT), 0);
