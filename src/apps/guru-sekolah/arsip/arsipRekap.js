@@ -78,6 +78,7 @@ export function namaDariDisposition(headers) {
 const JEDA_BAWAAN_DETIK = 5;
 const JEDA_MAKS_DETIK = 300;
 const PESAN_UNDUH_GAGAL = 'Berkas gagal diunduh. Coba lagi.';
+const SARAN_PENUGASAN_BERUBAH = 'Penugasan mungkin sudah berubah; muat ulang halaman.';
 
 export const judulUnduhRekap = (jenis, offering) => {
   const label = JENIS_REKAP.find((j) => j.kunci === jenis)?.label ?? 'Rekap';
@@ -86,13 +87,14 @@ export const judulUnduhRekap = (jenis, offering) => {
 
 /**
  * @param {{ status: number|null, kode: string|null, pesan: string }} info hasil `ekstrakGalatUnduh`
+ * @param {string} [saranHilang] saran saat server menyatakan rekapnya tidak ada
  * @returns {{ pesan: string, jedaDetik: number }} `jedaDetik` 0 = tidak ada jeda
  */
-export function galatUnduhArsip(info, headers) {
+export function galatUnduhArsip(info, headers, saranHilang = SARAN_PENUGASAN_BERUBAH) {
   const { status, kode } = info;
   const pesan = teksServerAman(info.pesan) || PESAN_UNDUH_GAGAL;
   if (status === 404 && kode === 'TIDAK_DITEMUKAN') {
-    return { pesan: `${pesan} Penugasan mungkin sudah berubah; muat ulang halaman.`, jedaDetik: 0 };
+    return { pesan: `${pesan} ${saranHilang}`, jedaDetik: 0 };
   }
   if (status === 429 || (status === 503 && kode === 'ARSIP_SIBUK')) {
     const jedaDetik = Math.min(bacaRetryAfterDetik(headers) ?? JEDA_BAWAAN_DETIK, JEDA_MAKS_DETIK);

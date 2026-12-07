@@ -70,6 +70,7 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
     judul: sumber.judulUnduh(jenis, butir),
     jalur: sumber.jalurUnduh(butir, jenis),
     namaCadangan: sumber.namaCadangan(jenis, butir),
+    saranHilang: sumber.saranHilang,
   });
 
   // Pesan tampil di kartu asalnya; bila kartunya tidak sedang tampil (tahun lain), di atas daftar.
