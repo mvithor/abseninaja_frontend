@@ -98,6 +98,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     // kalau opsi tahun ajaran berubah dan id yang dipilih sudah tidak valid, reset
     if (formState.tahun_ajaran_id && !tahunOptions.some((o) => o.value === formState.tahun_ajaran_id)) {
       setFormState((prev) => ({ ...prev, tahun_ajaran_id: "" }));
+      setTanggalTertunda(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tahunOptions]);
@@ -172,6 +173,8 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
     setGalatTanggal("");
+    // persetujuan lama semester hanya berlaku untuk isian saat ditanyakan
+    setTanggalTertunda(null);
 
     // Guard: tidak boleh aktif + terkunci
     if (name === "is_aktif") {

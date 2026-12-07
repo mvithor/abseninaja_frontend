@@ -217,6 +217,8 @@ const IsiSemesterAjaranEdit = ({ id, awal, kueriTahun }) => {
     dispatchKonfirmasi({ type: "ISIAN_DIUBAH" });
     setLocalError("");
     setGalatTanggal("");
+    // persetujuan lama semester hanya berlaku untuk isian saat ditanyakan
+    setTanggalTertunda(null);
     if (name === "tahun_ajaran_id") setCatatanTahun("");
     setSemesterData((prevState) => ({
       ...prevState,

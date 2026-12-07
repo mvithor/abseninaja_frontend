@@ -275,3 +275,43 @@ describe('butir 5: galat menetap, semester terkunci, server lama', () => {
     assert.equal(Object.hasOwn(terkirim[0].data, 'tanggal_mulai'), false);
   });
 });
+
+describe('persetujuan lama semester batal bila isian berubah', () => {
+  const batalSendiri = (layar) => {
+    layar.simpan();
+    const ya = layar.cari('DialogKonfirmasiTanggal').props.onKonfirmasi;
+    assert.notEqual(layar.cari('DialogKonfirmasiTanggal').props.ringkasan, null, 'dialog terbuka');
+    return ya;
+  };
+  const tertutupTanpaKirim = (layar) => {
+    const dialog = layar.cari('DialogKonfirmasiTanggal').props;
+    assert.equal(dialog.ringkasan, null);
+    dialog.onKonfirmasi();
+    assert.equal(terkirim.length, 0);
+  };
+
+  it('tambah: isian diubah selagi dialog terbuka', () => {
+    const f = formTambah();
+    f.isi(LENGKAP);
+    batalSendiri(f);
+    f.isi({ tanggal_selesai: '2026-07-27' });
+    tertutupTanpaKirim(f);
+  });
+
+  it('tambah: tahun ajaran terpilih hilang dari daftar selagi dialog terbuka', () => {
+    const f = formTambah();
+    f.isi(LENGKAP);
+    batalSendiri(f);
+    const kosong = [];
+    globalThis.__uji.useQuery = () => ({ status: 'success', fetchStatus: 'idle', data: kosong });
+    tertutupTanpaKirim(f);
+  });
+
+  it('ubah: isian diubah selagi dialog terbuka', () => {
+    const u = layarUbah(DETAIL);
+    u.isi({ tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19' });
+    batalSendiri(u);
+    u.isi({ tanggal_selesai: '2026-07-27' });
+    tertutupTanpaKirim(u);
+  });
+});
