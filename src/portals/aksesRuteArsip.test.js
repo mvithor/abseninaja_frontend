@@ -126,12 +126,65 @@ describe('pagar LAD tidak berubah untuk akun lain', () => {
   });
 
   it('diputuskan saat masuk: persona yang berubah di tengah halaman LAD tidak membuang isian', () => {
-    pasang(pegawai('guru_arsip', 'guru_lad'), '/dashboard/guru-lad/kelas/9');
-    const pagarLad = matchRoutes(m.rute.default, '/dashboard/guru-lad/kelas/9')
-      .map((c) => c.route.element).find((el) => el && namaElemen(el) === 'GerbangMasukLad');
-    const h = renderDangkal(pagarLad.type, pagarLad.props);
-    globalThis.__uji.state = { user: pegawai('guru_arsip') };
-    assert.equal(namaElemen(h.render()), 'Outlet');
+    const lad = masukLad(pegawai('guru_arsip', 'guru_lad'), '/dashboard/guru-lad/kelas/9');
+    assert.equal(lad.pindah({ user: pegawai('guru_arsip') }), 'tampil');
+    assert.equal(lad.pindah({ user: pegawai('guru_arsip', 'guru_lad') }), 'tampil');
+    assert.equal(lad.pindah({ pathname: '/dashboard/guru-lad/kelas/9/siswa/3' }), 'tampil');
+  });
+});
+
+/** Satu pagar LAD yang tetap terpasang selama persona, akun, atau rute anak berganti. */
+function masukLad(user, pathname) {
+  pasang(user, pathname);
+  const pagar = matchRoutes(m.rute.default, pathname)
+    .map((c) => c.route.element).find((el) => el && namaElemen(el) === 'GerbangMasukLad');
+  const h = renderDangkal(pagar.type, pagar.props);
+  const hasil = () => {
+    const pohon = h.render();
+    return namaElemen(pohon) === 'Navigate' ? pohon.props.to : 'tampil';
+  };
+  return {
+    hasil,
+    pindah: ({ user: akunBaru, pathname: jalur }) => {
+      if (akunBaru) globalThis.__uji.state = { user: akunBaru };
+      if (jalur) globalThis.__uji.location = { pathname: jalur, search: '' };
+      return hasil();
+    },
+  };
+}
+
+describe('pagar LAD menilai ulang keputusannya', () => {
+  const BERANDA = '/dashboard/guru-lad';
+  const PROFIL = '/dashboard/guru-lad/profil';
+  const sesiLama = { role: 'pegawai', accessToken: TOKEN, userId: 7, daftarPersona: null, personas: ['guru_mapel'] };
+
+  it('daftarPersona yang datang terlambat mengalihkan akun hanya-arsip', () => {
+    const lad = masukLad(sesiLama, BERANDA);
+    assert.equal(lad.hasil(), 'tampil');
+    assert.equal(lad.pindah({ user: { ...sesiLama, daftarPersona: [{ kode: 'guru_arsip' }] } }), ARSIP);
+  });
+
+  it('berpindah rute anak LAD sesudah guru_lad dicabut mengalihkan', () => {
+    const lad = masukLad(pegawai('guru_arsip', 'guru_lad'), '/dashboard/guru-lad/kelas/9');
+    assert.equal(lad.pindah({ user: pegawai('guru_arsip') }), 'tampil');
+    assert.equal(lad.pindah({ pathname: PROFIL }), ARSIP);
+  });
+
+  it('akun berganti pada rute yang sama dinilai ulang', () => {
+    const lad = masukLad(pegawai('guru_lad'), BERANDA);
+    assert.equal(lad.pindah({ user: { ...pegawai('guru_arsip'), userId: 8 } }), ARSIP);
+  });
+
+  it('akun yang tidak boleh terdampak tetap di LAD', () => {
+    for (const daftarPersona of [['guru_lad'], ['guru_arsip', 'guru_lad'], ['guru_mapel'], []]) {
+      const lad = masukLad(sesiLama, BERANDA);
+      const user = { ...sesiLama, daftarPersona: daftarPersona.map((kode) => ({ kode })) };
+      assert.equal(lad.pindah({ user }), 'tampil', String(daftarPersona));
+      assert.equal(lad.pindah({ pathname: PROFIL }), 'tampil', String(daftarPersona));
+      assert.equal(lad.pindah({ user: { ...user, userId: 8 } }), 'tampil', String(daftarPersona));
+    }
+    const mandiri = masukLad(akun('guru mandiri', 'guru_lad'), BERANDA);
+    assert.equal(mandiri.pindah({ pathname: PROFIL }), 'tampil');
   });
 });
 
