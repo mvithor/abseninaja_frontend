@@ -81,6 +81,10 @@ describe('ambil daftar potret', () => {
     const tolak = (status, data) => ({ get: async () => { throw { response: { status, data } }; } });
     assert.deepEqual(await m.potret.ambilPotretSemester(tolak(404, { error: 'Endpoint not found' })), { belumTersedia: true });
     await assert.rejects(m.potret.ambilPotretSemester(tolak(500, { msg: 'Internal Server Error' })), (e) => /belum dapat dimuat/.test(e.pesanPengguna));
+    await assert.rejects(
+      m.potret.ambilPotretSemester(tolak(403, { msg: 'Anda tidak berhak (middleware)' })),
+      (e) => e.pesanPengguna === 'Akun ini tidak memiliki akses ke daftar tanda tangan semester.',
+    );
     await assert.rejects(m.potret.ambilPotretSemester({ get: async () => ({ data: '<html>' }) }), (e) => /tidak dikenali/.test(e.pesanPengguna));
   });
 });
@@ -234,6 +238,30 @@ describe('ubah tanda tangan semester', () => {
     }
   });
 
+  it('dialog terikat ke id semester walau urutan daftar berubah selagi terbuka', () => {
+    const u = pasang([butir({ semester_ajaran_id: 'x', bisa_dikoreksi: false, potret: null }), butir()]);
+    u.buka();
+    u.isi('kepala_sekolah', 'Pak Budi');
+    const nipBaru = '197501012000121002';
+    qc.setQueryData(KUNCI, { daftar: [
+      butir({ semester_ajaran_id: 'y', potret: { ...butir().potret, kepala_sekolah: 'Pak Lain', nip_kepala_sekolah: '196001011990031003' } }),
+      butir({ potret: { ...butir().potret, nip_kepala_sekolah: nipBaru } }),
+    ] });
+    assert.equal(u.dialog().adaPerubahan, true);
+    assert.equal(u.dialog().isian.nip_kepala_sekolah, nipBaru);
+    u.kirim();
+    assert.deepEqual(u.kiriman, [{ semesterId: 's-lama', label: 'Semester Ganjil 2025/2026', badan: { kepala_sekolah: 'Pak Budi' } }]);
+  });
+
+  it('daftar dimuat ulang selagi mengetik: ketikan tetap, bidang yang tidak disentuh mengikuti server', () => {
+    const u = pasang();
+    u.buka();
+    u.isi('kepala_sekolah', 'Pak Budi');
+    qc.setQueryData(KUNCI, { daftar: [butir({ potret: { ...butir().potret, kepala_sekolah: 'Bu Rina', nip_kepala_sekolah: '197501012000121002' } })] });
+    assert.deepEqual(u.dialog().isian, { kepala_sekolah: 'Pak Budi', nip_kepala_sekolah: '197501012000121002' });
+    assert.equal(u.dialog().adaPerubahan, true);
+  });
+
   it('sukses memperbarui butir di daftar dari jawaban, menutup dialog, dan menampilkan pesan menetap', async () => {
     const u = pasang([butir(), butir({ semester_ajaran_id: 'x' })]);
     u.buka();
@@ -307,14 +335,18 @@ describe('galat simpan tanda tangan', () => {
     });
   }
 
-  it('422 menaruh pesan pada bidangnya', async () => {
-    const u = isiLaluKirim();
-    const msg = 'Nama kepala sekolah harus berupa teks tanpa karakter kontrol dan maksimal 100 karakter.';
-    await u.gagal(jawaban(422, 'MASUKAN_TIDAK_SAH', msg));
-    assert.equal(u.dialog().galat.kepala_sekolah, msg);
-    assert.equal(pesanDialog(u), msg);
-    assert.equal(u.dialog().isian.kepala_sekolah, 'Pak Budi');
-  });
+  for (const [bidang, msg] of [
+    ['kepala_sekolah', 'Nama kepala sekolah harus berupa teks tanpa karakter kontrol dan maksimal 100 karakter.'],
+    ['nip_kepala_sekolah', 'NIP kepala sekolah harus berupa 18 digit angka yang sah.'],
+  ]) {
+    it(`422 menaruh pesan pada bidangnya: ${bidang}`, async () => {
+      const u = isiLaluKirim();
+      await u.gagal(jawaban(422, 'MASUKAN_TIDAK_SAH', msg));
+      assert.deepEqual(u.dialog().galat, { [bidang]: msg });
+      assert.equal(pesanDialog(u), msg);
+      assert.equal(u.dialog().isian.kepala_sekolah, 'Pak Budi');
+    });
+  }
 
   it('sesudah 409 aktif dan daftar segar, simpan tidak lagi tersedia dan isian tetap', async () => {
     const u = isiLaluKirim();
@@ -350,6 +382,14 @@ describe('galat simpan tanda tangan', () => {
     assert.equal(u.dialog().adaPerubahan, false);
     u.kirim();
     assert.equal(u.kiriman.length, 1);
+    h.lepas();
+  });
+
+  it('500 lalu muat ulang gagal: pesan tetap belum pasti, bukan teks mentah server', async () => {
+    const u = isiLaluKirim();
+    const h = amati(() => { throw new Error('putus'); });
+    await u.gagal(jawaban(500, 'IDENTITAS_GAGAL', 'Internal Server Error'));
+    assert.equal(dalamDialog(u, 'PanelHasilTidakPasti').entri.pesan, m.potret.PESAN_HASIL_TIDAK_PASTI_POTRET);
     h.lepas();
   });
 
@@ -435,6 +475,20 @@ describe('satu kiriman, dialog, dan jawaban terlambat', () => {
     assert.equal(u.dialog().galatSimpan, undefined);
     assert.equal(u.dialog().open, true);
     assert.equal(cariNama(u.render(), 'AlertOtomatis'), null);
+    h.lepas();
+  });
+
+  it('muat ulang lama yang masih berjalan dibatalkan sehingga tidak menimpa jawaban simpan', async () => {
+    const u = isiLaluKirim();
+    let lepasLama;
+    const h = amati(() => new Promise((r) => { lepasLama = () => r({ daftar: [butir()] }); }));
+    qc.refetchQueries({ queryKey: KUNCI, exact: true }).catch(() => {});
+    await tunggu();
+    assert.equal(h.muat, 1);
+    await sukses(u, u.sesi());
+    lepasLama();
+    await tunggu();
+    assert.equal(qc.getQueryData(KUNCI).daftar[0].potret.kepala_sekolah, 'Pak Budi');
     h.lepas();
   });
 
