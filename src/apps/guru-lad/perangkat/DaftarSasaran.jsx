@@ -8,9 +8,12 @@ const gayaTeks = { fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' };
 const gayaBaris = { alignItems: 'flex-start', mx: 0, '& .MuiFormControlLabel-label': { minWidth: 0 } };
 const gayaCentang = { mt: -1, ml: -1 };
 
-/** Kelas sasaran dengan centang, lalu pernyataan sadar guru. Tidak ada centang bawaan selain kelas pada jalur. */
+/**
+ * Kelas sasaran dengan centang, lalu pernyataan sadar guru. Tidak ada centang bawaan selain kelas pada jalur.
+ * `sebelumPernyataan`: yang wajib dilewati guru sebelum sampai pada centang pernyataan.
+ */
 export default function DaftarSasaran({
-  baris, diperiksa, perluRevisi, revisi, ambang, pakaiAmbang, nonaktif, onCentang, onDiperiksa, onRevisi, onPakaiAmbang,
+  baris, diperiksa, perluRevisi, revisi, ambang, pakaiAmbang, nonaktif, sebelumPernyataan, onCentang, onDiperiksa, onRevisi, onPakaiAmbang,
 }) {
   const dipilih = baris.filter((b) => b.dicentang).length;
   return (
@@ -56,6 +59,7 @@ export default function DaftarSasaran({
           </Box>
         </Box>
       )}
+      {sebelumPernyataan && <Box sx={{ mt: 2 }}>{sebelumPernyataan}</Box>}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 2, pl: 1, pt: 1 }}>
         {perluRevisi && (
           <FormControlLabel
@@ -83,6 +87,7 @@ DaftarSasaran.propTypes = {
   pakaiAmbang: PropTypes.bool.isRequired,
   onPakaiAmbang: PropTypes.func.isRequired,
   nonaktif: PropTypes.bool.isRequired,
+  sebelumPernyataan: PropTypes.node,
   onCentang: PropTypes.func.isRequired,
   onDiperiksa: PropTypes.func.isRequired,
   onRevisi: PropTypes.func.isRequired,

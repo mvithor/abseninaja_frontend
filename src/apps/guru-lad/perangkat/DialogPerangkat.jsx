@@ -25,6 +25,16 @@ export default function DialogPerangkat({
   const tampilTerapkan = !memuat && tawarkanTerapkan(data);
   const halangan = tampilTerapkan && !tertunda && !buntu ? halanganTerapkan(data, kelasId, keadaan) : null;
   const labelUlang = tertunda?.belumPasti ? 'Kirim ulang' : 'Coba lagi';
+  // Terapkan selalu terlihat di kaki dialog, jadi bila ada pernyataan, ini diletakkan di atas centangnya.
+  const dokumenAsli = !memuat && data?.isi ? (
+    <DokumenAsli
+      teksLain={daftarPeringatan(data.peringatan).filter((p) => p.kode === TEKS_LAIN)}
+      bisaDibuka={Boolean(urlWordAsli(data.sumber))}
+      mengunduh={mengunduh}
+      galat={galatWord}
+      onBuka={onBukaWord}
+    />
+  ) : null;
   return (
     <Dialog
       open={buka}
@@ -93,20 +103,13 @@ export default function DialogPerangkat({
               perluRevisi={perluRevisi(data)}
               revisi={revisi}
               nonaktif={sibuk || Boolean(tertunda)}
+              sebelumPernyataan={dokumenAsli}
               onCentang={onCentangSasaran}
               onDiperiksa={onDiperiksa}
               onRevisi={onRevisi}
             />
           )}
-          {!memuat && data?.isi && (
-            <DokumenAsli
-              teksLain={daftarPeringatan(data.peringatan).filter((p) => p.kode === TEKS_LAIN)}
-              bisaDibuka={Boolean(urlWordAsli(data.sumber))}
-              mengunduh={mengunduh}
-              galat={galatWord}
-              onBuka={onBukaWord}
-            />
-          )}
+          {!tampilTerapkan && dokumenAsli}
           {halangan && <Typography id="halangan-terapkan" sx={{ fontSize: 14 }}>{halangan}</Typography>}
         </Stack>
       </DialogContent>

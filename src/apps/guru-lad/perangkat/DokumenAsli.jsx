@@ -6,8 +6,8 @@ import { Peringatan } from './IsiPratinjau';
 import { GALAT_BUKA_WORD, KALIMAT_PERIKSA_DOKUMEN } from './perangkat';
 
 /**
- * Di dekat Terapkan, pada setiap pratinjau yang menampilkan isi (28.4): peringatan tentang tulisan yang tidak
- * ditampilkan, kalimat tetap, dan jalan membuka Word aslinya. Tombol ini bukan syarat layar: galatnya hanya di sini
+ * Di dekat Terapkan dan di atas centang pernyataan, pada setiap pratinjau yang menampilkan isi (28.4): peringatan
+ * tentang tulisan yang tidak ditampilkan, kalimat tetap, dan jalan membuka Word aslinya. Tombol ini bukan syarat layar: galatnya hanya di sini
  * dan tidak mengunci Terapkan.
  */
 export default function DokumenAsli({

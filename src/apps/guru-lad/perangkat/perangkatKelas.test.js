@@ -962,20 +962,29 @@ describe('Kontrak final butir 5: peringatan', () => {
 
 const KALIMAT = 'Periksa dokumen Word aslinya sebelum menerapkan. Pratinjau ini hanya menampilkan isi tabel KKTP; kop, catatan, dan tulisan lain di dokumen tidak ditampilkan.';
 const kali = (teks, bagian) => teks.split(bagian).length - 1;
+const PERNYATAAN = 'Isi di atas sudah diperiksa';
+const REVISI = 'Catatan revisi Waka sudah dibaca';
 
 describe('Kontrak final butir 1: kalimat tetap pada setiap dokumen yang dipratinjau', () => {
   const BERISI = {
     'siap tanpa peringatan': CONTOH_SIAP,
     'siap berperingatan': { ...CONTOH_SIAP, peringatan: CONTOH_PERINGATAN },
     usang: CONTOH_KEADAAN.usang,
+    'usang perlu_revisi berperingatan': { ...CONTOH_KEADAAN.usang, peringatan: CONTOH_PERINGATAN },
     'sudah_diterapkan berisi': { ...CONTOH_KEADAAN.sudah_diterapkan, isi: CONTOH_SIAP.isi, sasaran: [...CONTOH_KEADAAN.sudah_diterapkan.sasaran, sasaran(32)] },
   };
   for (const [nama, data] of Object.entries(BERISI)) {
-    it(`${nama}: teks persis, sekali, sesudah daftar kelas di dekat Terapkan`, async () => {
+    it(`${nama}: teks persis, sekali, sesudah daftar kelas dan sebelum setiap centang pernyataan`, async () => {
       const teks = semuaTeks((await terbuka(data)).layar());
       assert.equal(kali(teks, KALIMAT), 1);
       assert.ok(teks.indexOf(KALIMAT) > teks.indexOf('Kelas yang diterapkan'));
-      assert.ok(teks.indexOf(KALIMAT) < teks.indexOf('Terapkan', teks.indexOf(KALIMAT)));
+      // Terapkan selalu terlihat di kaki dialog: yang wajib dilewati guru ada di atas centang yang membukanya.
+      const centang = [PERNYATAAN, ...(data.validasi?.status === 'perlu_revisi' ? [REVISI] : [])];
+      const wajib = [KALIMAT, 'Buka dokumen Word asli', ...(data.peringatan ?? []).filter((x) => x.kode === 'TEKS_LAIN_DI_DOKUMEN').map((x) => x.pesan)];
+      for (const c of centang) {
+        assert.ok(teks.includes(c), `centang "${c}" ada`);
+        for (const w of wajib) assert.ok(teks.lastIndexOf(w) > -1 && teks.lastIndexOf(w) < teks.indexOf(c), `"${w.slice(0, 30)}" sebelum "${c.slice(0, 30)}"`);
+      }
     });
   }
 
