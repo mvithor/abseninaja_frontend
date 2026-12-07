@@ -304,6 +304,20 @@ describe('Butir 7: setiap baris galat terapkan', () => {
     assert.match(tafsir(422, 'ISIAN_TIDAK_SAH', { galat: [{ kolom: 'sasaran', pesan: 'ganda' }] }).teks, /ganda/);
   });
 
+  it('422 ISI_MELEBIHI_BATAS menampilkan `pesan` server apa adanya pada kedua `sebab`; kalimat web hanya cadangan', () => {
+    for (const [sebab, pesan] of [
+      ['ISI_MELEBIHI_BATAS', 'Dokumen terlalu besar untuk dibaca. Perkecil dokumen, atau isi struktur kelas secara manual'],
+      ['ISI_MELEBIHI_BATAS_LAD', 'Ada lebih dari 30 TP pada satu lingkup materi.\nPecah lingkup materi itu, atau isi struktur kelas secara manual.'],
+    ]) {
+      const t = tafsir(422, 'ISI_MELEBIHI_BATAS', { sebab, pesan });
+      assert.deepEqual([t.jenis, t.teks], ['buntu', pesan], sebab);
+    }
+    for (const pesan of [undefined, null, '', '   ', 7]) {
+      const t = tafsir(422, 'ISI_MELEBIHI_BATAS', { sebab: 'ISI_MELEBIHI_BATAS_LAD', pesan });
+      assert.equal(t.teks, 'Isi dokumen melebihi batas LAD, jadi belum ada yang diterapkan. Isi struktur kelas secara manual.', JSON.stringify(pesan));
+    }
+  });
+
   it('404 berkode memuat ulang pratinjau; 404 tanpa kode berarti kelasnya hilang; 403 membaca ulang akses', () => {
     assert.equal(tafsir(404, 'TIDAK_DITEMUKAN').jenis, 'muatBawaan');
     const hilang = tafsir(404);

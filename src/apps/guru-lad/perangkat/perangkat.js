@@ -485,7 +485,7 @@ function tafsirSatuKiriman(error, ke, sasaran) {
     return buat({ jenis: 'buntu', severity: 'warning', teks: teksTerisi(data?.pesan) ?? TIDAK_DIKENALI_UMUM });
   }
   if (status === 422 && kode === 'ISI_MELEBIHI_BATAS') {
-    return buat({ jenis: 'buntu', teks: `Isi dokumen melebihi batas LAD, ${BELUM} Isi struktur kelas secara manual.` });
+    return buat({ jenis: 'buntu', teks: teksTerisi(data?.pesan) ?? `Isi dokumen melebihi batas LAD, ${BELUM} Isi struktur kelas secara manual.` });
   }
   if (status === 422 && kode === 'AMBANG_TIDAK_TERSEDIA') {
     return buat({
