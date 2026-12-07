@@ -43,6 +43,17 @@ describe('pembatas unduhan', () => {
     assert.ok(p.mulai('rekap:a'));
   });
 
+  it('jeda baru yang lebih pendek tidak memangkas jeda yang sedang berjalan', () => {
+    const { p, waktu } = buat();
+    const b = p.mulai('rekap:b');
+    p.tunda(b, 40);
+    p.tunda(b, 5);
+    assert.equal(p.jedaSampai(), 1000 + 40_000);
+    waktu.kini += 10_000;
+    p.tunda(b, 60);
+    assert.equal(p.jedaSampai(), 11_000 + 60_000, 'jeda yang lebih panjang tetap memperpanjang');
+  });
+
   it('ganti sesi membebaskan giliran dan jeda; tiket sesi lama tidak memasang jeda', () => {
     const { p, waktu } = buat();
     const a = p.mulai('rekap:a');

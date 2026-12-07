@@ -32,7 +32,8 @@ export function buatPembatasUnduh({
     },
     tunda(tiket, detik) {
       if (tiket.sesi !== sesi()) return;
-      jeda = { sampai: sekarang() + detik * 1000, sesi: tiket.sesi };
+      // Jawaban yang datang belakangan dengan jeda lebih pendek tidak boleh memangkas jeda yang masih berjalan.
+      jeda = { sampai: Math.max(jedaSampai(), sekarang() + detik * 1000), sesi: tiket.sesi };
       beritahu();
     },
     langgan(fn) {
