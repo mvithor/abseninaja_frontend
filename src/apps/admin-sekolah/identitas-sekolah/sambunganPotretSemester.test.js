@@ -15,6 +15,7 @@ before(async () => {
     {
       halaman: 'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx',
       kartu: 'src/apps/admin-sekolah/identitas-sekolah/Edit/KartuPotretSemester.jsx',
+      dialog: 'src/apps/admin-sekolah/identitas-sekolah/Edit/DialogPotretSemester.jsx',
       potret: 'src/apps/admin-sekolah/identitas-sekolah/potretSemester.js',
       identitas: 'src/apps/admin-sekolah/identitas-sekolah/identitasSekolah.js',
       kunci: 'src/utils/hasilTidakPasti.js',
@@ -555,5 +556,44 @@ describe('fokus sesudah dialog keluar', () => {
     u.dialog().onSelesaiTutup();
     assert.deepEqual(dituju, ['potret-semester-keterangan']);
     assert.ok(cariSemua(u.render(), (e) => e.props.id === 'potret-semester-keterangan' && e.props.tabIndex === -1)[0]);
+  });
+});
+
+describe('isian dialog tanda tangan', () => {
+  const isian = (galat) => {
+    const props = {
+      open: true,
+      isian: { kepala_sekolah: 'Pak Budi', nip_kepala_sekolah: '123' },
+      galat,
+      onUbah: () => {},
+      onKirim: () => {},
+      onTutup: () => {},
+      onSelesaiTutup: () => {},
+    };
+    const pohon = renderDangkal(m.dialog.default, props).render();
+    // Elemen tema tiruan dikenali dari nama fungsinya; displayName-nya milik proksi tiruan.
+    const kolom = cariSemua(pohon, (e) => e.type?.name === 'CustomTextField').map((e) => e.props);
+    const bantuan = cariSemua(pohon, (_e, nama) => nama === 'FormHelperText').map((e) => e.props);
+    return { kolom, bantuan };
+  };
+
+  it('tanpa galat: bantuan menjadi helperText netral tanpa role alert', () => {
+    const { kolom, bantuan } = isian({});
+    assert.equal(kolom[1].helperText, '18 digit. Boleh dikosongkan.');
+    assert.equal(kolom[1].error, false);
+    assert.equal(kolom[1].slotProps.formHelperText.role, undefined);
+    assert.equal('aria-describedby' in kolom[1].slotProps.htmlInput, false);
+    assert.equal(bantuan.length, 0);
+  });
+
+  it('dengan galat: hanya galat yang diumumkan, bantuan tetap tampil terpisah dan menjelaskan isian', () => {
+    const { kolom, bantuan } = isian({ nip_kepala_sekolah: 'NIP harus 18 digit.' });
+    assert.equal(kolom[1].helperText, 'NIP harus 18 digit.');
+    assert.equal(kolom[1].slotProps.formHelperText.role, 'alert');
+    assert.equal(kolom[1].slotProps.htmlInput['aria-describedby'], 'potret-nip_kepala_sekolah-helper-text potret-nip_kepala_sekolah-bantuan');
+    assert.equal(bantuan.length, 1);
+    assert.equal(bantuan[0].id, 'potret-nip_kepala_sekolah-bantuan');
+    assert.equal(teksPohon(bantuan[0].children), '18 digit. Boleh dikosongkan.');
+    assert.equal('aria-describedby' in kolom[0].slotProps.htmlInput, false);
   });
 });
