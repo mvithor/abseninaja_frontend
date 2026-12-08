@@ -20,9 +20,9 @@ const DeadlineMendatangCard = ({ items, timezone }) => (
           const mendesak = item.waktu - Date.now() <= TIGA_HARI_MS;
           const lengkap = item.sisa === 0;
           return (
-            <Box key={item.jenis?.kode} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle1" fontWeight={600}>{item.jenis?.label}</Typography>
+            <Box key={item.jenis?.kode} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, minWidth: 0 }}>
+              <Box sx={{ minWidth: 0, flex: '1 1 160px' }}>
+                <Typography variant="subtitle1" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{item.jenis?.label}</Typography>
                 <Typography variant="caption" color="text.secondary">
                   {formatTanggalWaktu(item.deadline, timezone)} · {sisaWaktuDeadline(item.deadline)}
                 </Typography>
@@ -32,6 +32,7 @@ const DeadlineMendatangCard = ({ items, timezone }) => (
                 label={lengkap ? 'Lengkap' : `${item.sisa} dari ${item.total} belum diunggah`}
                 color={lengkap ? 'success' : mendesak ? 'error' : 'warning'}
                 variant={lengkap ? 'filled' : 'outlined'}
+                sx={{ maxWidth: '100%' }}
               />
             </Box>
           );

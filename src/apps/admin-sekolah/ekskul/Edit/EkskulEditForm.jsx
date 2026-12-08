@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid';
+import { useRef } from "react";
 import PropTypes from "prop-types";
 import {
   Alert,
@@ -45,6 +46,7 @@ const EkskulEditForm = ({
 }) => {
   const logoPratinjau = bisaPratinjauGambarLokal(ekskulData.logo_file) ? ekskulData.logo_file : null;
   const logoLokalUrl = useObjectUrl(logoPratinjau);
+  const logoInputRef = useRef(null);
 
   // Dropdown guru tidak menahan form: pembina awal sudah berasal dari detail ekskul.
   if (isLoading) {
@@ -126,29 +128,36 @@ const EkskulEditForm = ({
           <CustomFormLabel htmlFor="logo" sx={{ mt: 1.85 }}>
             Logo
           </CustomFormLabel>
-          <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1}>
+          <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1} sx={{ minWidth: 0 }}>
             {ekskulData.logo_file ? (
-              logoLokalUrl ? (
-                <PratinjauLogo src={logoLokalUrl} />
-              ) : (
-                <Typography variant="body2">
+              <>
+                {logoLokalUrl && <PratinjauLogo src={logoLokalUrl} />}
+                <Typography variant="body2" sx={{ overflowWrap: "anywhere", maxWidth: "100%" }}>
                   Berkas baru: {ekskulData.logo_file.name}
                 </Typography>
-              )
+              </>
             ) : ekskulData.logo_url ? (
               <PratinjauLogo src={ekskulData.logo_url} />
             ) : null}
-            <Button component="label" variant="outlined" startIcon={<IconPhotoUp size={16} />} disabled={isianTerkunci}>
+            {/* Input tersembunyi dibuka lewat tombol biasa supaya Enter dan Space ikut bekerja. */}
+            <input
+              ref={logoInputRef}
+              id="logo"
+              name="logo"
+              type="file"
+              hidden
+              accept={ACCEPT_FOTO_PRESTASI}
+              onChange={onLogoChange}
+              disabled={isianTerkunci}
+            />
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<IconPhotoUp size={16} />}
+              onClick={() => logoInputRef.current?.click()}
+              disabled={isianTerkunci}
+            >
               {ekskulData.logo_file || ekskulData.logo_url ? "Pilih Logo Pengganti" : "Pilih Logo"}
-              <input
-                id="logo"
-                name="logo"
-                type="file"
-                hidden
-                accept={ACCEPT_FOTO_PRESTASI}
-                onChange={onLogoChange}
-                disabled={isianTerkunci}
-              />
             </Button>
             <Typography variant="caption" color="textSecondary">
               JPEG, PNG, WebP, atau HEIC, paling besar 1 MiB.

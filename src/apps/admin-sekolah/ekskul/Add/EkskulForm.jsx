@@ -36,6 +36,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
+  const logoInputRef = useRef(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
 
@@ -240,34 +241,41 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
           <CustomFormLabel htmlFor="logo_file" sx={{ mt: 1.85 }}>
             Logo
           </CustomFormLabel>
-          <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1}>
-            {formState.logo_file && (
-              logoPreviewUrl ? (
-                <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, width: 140, height: 140 }}>
-                  <Box
-                    component="img"
-                    src={logoPreviewUrl}
-                    alt="Pratinjau logo"
-                    sx={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  />
-                </Box>
-              ) : (
-                <Typography variant="body2">
-                  Berkas baru: {formState.logo_file.name}
-                </Typography>
-              )
+          <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1} sx={{ minWidth: 0 }}>
+            {logoPreviewUrl && (
+              <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, width: 140, height: 140 }}>
+                <Box
+                  component="img"
+                  src={logoPreviewUrl}
+                  alt="Pratinjau logo"
+                  sx={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              </Box>
             )}
-            <Button component="label" variant="outlined" startIcon={<IconPhotoUp size={16} />} disabled={isianTerkunci}>
+            {formState.logo_file && (
+              <Typography variant="body2" sx={{ overflowWrap: "anywhere", maxWidth: "100%" }}>
+                Berkas terpilih: {formState.logo_file.name}
+              </Typography>
+            )}
+            {/* Input tersembunyi dibuka lewat tombol biasa supaya Enter dan Space ikut bekerja. */}
+            <input
+              ref={logoInputRef}
+              id="logo_file"
+              name="logo_file"
+              type="file"
+              hidden
+              accept={ACCEPT_FOTO_PRESTASI}
+              onChange={handleFileChange}
+              disabled={isianTerkunci}
+            />
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<IconPhotoUp size={16} />}
+              onClick={() => logoInputRef.current?.click()}
+              disabled={isianTerkunci}
+            >
               {formState.logo_file ? "Pilih Logo Pengganti" : "Pilih Logo"}
-              <input
-                id="logo_file"
-                name="logo_file"
-                type="file"
-                hidden
-                accept={ACCEPT_FOTO_PRESTASI}
-                onChange={handleFileChange}
-                disabled={isianTerkunci}
-              />
             </Button>
             <Typography variant="caption" color="textSecondary">
               Wajib diisi. JPEG, PNG, WebP, atau HEIC, paling besar 1 MiB.
