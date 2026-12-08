@@ -177,7 +177,7 @@ describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', 
     const daftar = [
       ['src/apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm.jsx', 15],
       ['src/apps/admin-sekolah/prestasi-madrasah/Edit/PrestasiMadrasahEditForm.jsx', 12],
-      ['src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm.jsx', 4],
+      ['src/apps/admin-sekolah/ekskul/Edit/EkskulEditForm.jsx', 5],
     ];
     for (const [berkas, jumlah] of daftar) {
       const kode = baca(berkas);
@@ -191,7 +191,7 @@ describe('layar edit mengisi form dari potret data segar (H-1, M-1, mutan M3)', 
 
 describe('form tambah memakai turunkanKunciKirim dan mengunci isian saat kirim (mutan M6, M-C)', () => {
   const DAFTAR_TAMBAH = [
-    ['src/apps/admin-sekolah/ekskul/Add/EkskulForm.jsx', 4, 3],
+    ['src/apps/admin-sekolah/ekskul/Add/EkskulForm.jsx', 5, 3],
     ['src/apps/admin-sekolah/prestasi-siswa/Add/PrestasiSiswaForm.jsx', 15, 5],
     ['src/apps/admin-sekolah/prestasi-madrasah/Add/PrestasiMadrasahForm.jsx', 12, 4],
   ];

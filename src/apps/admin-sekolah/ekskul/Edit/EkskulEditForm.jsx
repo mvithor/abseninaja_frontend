@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid';
+import PropTypes from "prop-types";
 import {
   Alert,
   Box,
@@ -8,7 +9,7 @@ import {
   Autocomplete,
   Typography,
 } from "@mui/material";
-import { IconBuilding } from "@tabler/icons-react";
+import { IconBuilding, IconPhotoUp } from "@tabler/icons-react";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import SubmitButton from "src/components/button-group/SubmitButton";
@@ -17,6 +18,14 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { ACCEPT_FOTO_PRESTASI, bisaPratinjauGambarLokal } from "src/apps/admin-sekolah/prestasi-siswa/prestasiHelper";
 import { samaPembina } from "src/apps/admin-sekolah/ekskul/pembinaEkskul";
+
+const PratinjauLogo = ({ src }) => (
+  <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, width: 140, height: 140 }}>
+    <Box component="img" src={src} alt="Pratinjau logo" sx={{ width: "100%", height: "100%", objectFit: "contain" }} />
+  </Box>
+);
+
+PratinjauLogo.propTypes = { src: PropTypes.string.isRequired };
 
 const EkskulEditForm = ({
   ekskulData,
@@ -50,7 +59,7 @@ const EkskulEditForm = ({
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4.5 }}>
       <Grid container spacing={2} rowSpacing={1}>
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="nama_ekskul" sx={{ mt: 1.85 }}>Nama</CustomFormLabel>
+          <CustomFormLabel htmlFor="nama_ekskul" sx={{ mt: 1.85 }}>Nama Ekskul</CustomFormLabel>
           <CustomOutlinedInput
             id="nama_ekskul"
             name="nama_ekskul"
@@ -96,7 +105,7 @@ const EkskulEditForm = ({
               onPembinaChange(newValue);
             }}
             renderInput={(params) => (
-              <CustomTextField {...params} placeholder="Pilih Pembina Ekskul" />
+              <CustomTextField {...params} placeholder="Pilih pembina ekskul" />
             )}
           />
           {/* Semester baru dan libur semester: detail datang tanpa pembina, dan server menolak daftar kosong. */}
@@ -117,65 +126,33 @@ const EkskulEditForm = ({
           <CustomFormLabel htmlFor="logo" sx={{ mt: 1.85 }}>
             Logo
           </CustomFormLabel>
-          <Box
-            display="flex"
-            flexDirection="column"
-            alignItems="flex-start"
-            gap={1}
-            mb={1}
-          >
+          <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1}>
             {ekskulData.logo_file ? (
               logoLokalUrl ? (
-                <Box
-                  sx={{
-                    border: '1px solid #E0E0E0',
-                    borderRadius: 2,
-                    p: 1,
-                    backgroundColor: '#FAFAFA',
-                    maxWidth: 140,
-                    maxHeight: 140,
-                    overflow: 'hidden'
-                  }}
-                >
-                  <img
-                    src={logoLokalUrl}
-                    alt="Pratinjau logo"
-                    style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
-                  />
-                </Box>
+                <PratinjauLogo src={logoLokalUrl} />
               ) : (
                 <Typography variant="body2">
                   Berkas baru: {ekskulData.logo_file.name}
                 </Typography>
               )
             ) : ekskulData.logo_url ? (
-              <Box
-                sx={{
-                  border: '1px solid #E0E0E0',
-                  borderRadius: 2,
-                  p: 1,
-                  backgroundColor: '#FAFAFA',
-                  maxWidth: 140,
-                  maxHeight: 140,
-                  overflow: 'hidden'
-                }}
-              >
-                <img
-                  src={ekskulData.logo_url}
-                  alt="Pratinjau logo"
-                  style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
-                />
-              </Box>
+              <PratinjauLogo src={ekskulData.logo_url} />
             ) : null}
-            <CustomOutlinedInput
-              id="logo"
-              name="logo"
-              type="file"
-              inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
-              onChange={onLogoChange}
-              disabled={isianTerkunci}
-              fullWidth
-            />
+            <Button component="label" variant="outlined" startIcon={<IconPhotoUp size={16} />} disabled={isianTerkunci}>
+              {ekskulData.logo_file || ekskulData.logo_url ? "Pilih Logo Pengganti" : "Pilih Logo"}
+              <input
+                id="logo"
+                name="logo"
+                type="file"
+                hidden
+                accept={ACCEPT_FOTO_PRESTASI}
+                onChange={onLogoChange}
+                disabled={isianTerkunci}
+              />
+            </Button>
+            <Typography variant="caption" color="textSecondary">
+              JPEG, PNG, WebP, atau HEIC, paling besar 1 MiB.
+            </Typography>
           </Box>
         </Grid>
       </Grid>
