@@ -19,7 +19,7 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
   return (
     <DashboardCard
       title="Perlu Tindakan"
-      subtitle={items.length ? `${items.length} perangkat ajar menunggu unggahan Anda` : undefined}
+      subtitle={items.length ? `${items.length} dokumen menunggu diunggah` : undefined}
       action={
         items.length > MAKS_ITEM ? (
           <Button size="small" onClick={onLihatSemua} sx={{ textTransform: 'none' }}>
@@ -55,7 +55,7 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
                   )}
                   {batas && (
                     <Typography variant="caption" color="text.secondary">
-                      {dibuka ? 'Dibuka s.d.' : 'Deadline'} {formatTanggalWaktu(batas, timezone)} · {sisaWaktuDeadline(batas)}
+                      {dibuka ? 'Dibuka s.d.' : 'Tenggat'} {formatTanggalWaktu(batas, timezone)} · {sisaWaktuDeadline(batas)}
                     </Typography>
                   )}
                 </Box>

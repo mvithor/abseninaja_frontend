@@ -2,6 +2,7 @@ import Grid from "@mui/material/Grid";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Alert,
   Box,
   Button,
   InputAdornment,
@@ -21,7 +22,7 @@ import {
   muatUlangDaftarLayar,
 } from "src/components/berkas/muatUlangDaftar";
 import useObjectUrl from "src/hooks/useObjectUrl";
-import { IconBuilding } from "@tabler/icons-react";
+import { IconBuilding, IconPhotoUp } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import axiosInstance from "src/utils/axiosInstance";
@@ -35,6 +36,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
+  const logoInputRef = useRef(null);
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
 
@@ -167,14 +169,16 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     navigate(-1);
   };
 
-  if (pegawaiError) return <div>Error loading data...</div>;
+  if (pegawaiError) {
+    return <Alert severity="error">Daftar guru gagal dimuat. Muat ulang halaman untuk mencoba lagi.</Alert>;
+  }
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
       <Grid container spacing={2} rowSpacing={1}>
       <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="nama_ekskul" sx={{ mt:1.85}}>
-            Nama Ekstrakurikuler
+            Nama Ekskul
           </CustomFormLabel>
           <CustomOutlinedInput
             id="nama_ekskul"
@@ -182,7 +186,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             value={formState.nama_ekskul}
             onChange={handleChange}
             disabled={isianTerkunci}
-            placeholder="Masukkan Nama Ekskul"
+            placeholder="Masukkan nama ekskul"
             startAdornment={
               <InputAdornment position="start">
                 <IconBuilding />
@@ -202,12 +206,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
             value={formState.deskripsi}
             onChange={handleChange}
             disabled={isianTerkunci}
-            placeholder="Masukkan Deskripsi Ekstrakurikuler"
-            startAdornment={
-              <InputAdornment position="start">
-                <IconBuilding />
-              </InputAdornment>
-            }
+            placeholder="Masukkan deskripsi ekskul"
             fullWidth
             required
           />
@@ -228,82 +227,60 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
                 setFormState((prev) => ({ ...prev, pembinaTerpilih: newValue }));
             }}
             limitTags={2}
-            size="small"
             renderOption={(props, option) => (
                 <li {...props} key={option.id}>
                 {option.nama}
                 </li>
             )}
             renderInput={(params) => (
-                <CustomTextField
-                {...params}
-                placeholder="Pilih pembina ekskul"
-                sx={{
-                    '& .MuiInputBase-root': {
-                    minHeight: 44,
-                    paddingTop: '2px',
-                    paddingBottom: '2px',
-                    },
-                    '& .MuiChip-root': {
-                    height: 24,
-                    fontSize: 12,
-                    marginTop: 0.5,
-                    },
-                }}
-                />
+                <CustomTextField {...params} placeholder="Pilih pembina ekskul" />
             )}
             />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
-        <CustomFormLabel htmlFor="logo_file" sx={{ mt: 1.85 }}>
-            Logo *
-        </CustomFormLabel>
-        <Box
-            display="flex"
-            flexDirection="column"
-            alignItems="flex-start"
-            gap={1}
-            mb={1}
-        >
-            {formState.logo_file && (
-              logoPreviewUrl ? (
+          <CustomFormLabel htmlFor="logo_file" sx={{ mt: 1.85 }}>
+            Logo
+          </CustomFormLabel>
+          <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1} sx={{ minWidth: 0 }}>
+            {logoPreviewUrl && (
+              <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, width: 140, height: 140 }}>
                 <Box
-                  sx={{
-                    border: '1px solid #E0E0E0',
-                    borderRadius: 2,
-                    p: 1,
-                    backgroundColor: '#FAFAFA',
-                    maxWidth: 140,
-                    maxHeight: 140,
-                    overflow: 'hidden'
-                  }}
-                >
-                  <img
-                    src={logoPreviewUrl}
-                    alt="Preview Logo"
-                    style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
-                  />
-                </Box>
-              ) : (
-                <Typography variant="body2">
-                  File terpilih: {formState.logo_file.name}
-                </Typography>
-              )
+                  component="img"
+                  src={logoPreviewUrl}
+                  alt="Pratinjau logo"
+                  sx={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              </Box>
             )}
-            <CustomOutlinedInput
-            id="logo_file"
-            name="logo_file"
-            type="file"
-            inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
-            onChange={handleFileChange}
-            disabled={isianTerkunci}
-            fullWidth
-            required
+            {formState.logo_file && (
+              <Typography variant="body2" sx={{ overflowWrap: "anywhere", maxWidth: "100%" }}>
+                Berkas terpilih: {formState.logo_file.name}
+              </Typography>
+            )}
+            {/* Input tersembunyi dibuka lewat tombol biasa supaya Enter dan Space ikut bekerja. */}
+            <input
+              ref={logoInputRef}
+              id="logo_file"
+              name="logo_file"
+              type="file"
+              hidden
+              accept={ACCEPT_FOTO_PRESTASI}
+              onChange={handleFileChange}
+              disabled={isianTerkunci}
             />
-            <Typography variant="caption" sx={{ mt: 0.5 }}>
-              Wajib diisi. Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<IconPhotoUp size={16} />}
+              onClick={() => logoInputRef.current?.click()}
+              disabled={isianTerkunci}
+            >
+              {formState.logo_file ? "Pilih Logo Pengganti" : "Pilih Logo"}
+            </Button>
+            <Typography variant="caption" color="textSecondary">
+              Wajib diisi. JPEG, PNG, WebP, atau HEIC, paling besar 1 MiB.
             </Typography>
-        </Box>
+          </Box>
         </Grid>
       </Grid>
       <AlertStatusUnggah

@@ -52,7 +52,7 @@ const RingkasanPerangkatAjarCard = ({ ringkasan, semesterLabel, onLihatSemua }) 
 
       {jumlah.terkunci > 0 && (
         <Typography variant="body2" color="error" sx={{ mt: 2 }}>
-          {jumlah.terkunci} dokumen terkunci karena deadline lewat. Hubungi Waka Kurikulum bila perlu dibuka.
+          {jumlah.terkunci} dokumen terkunci karena tenggat sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka.
         </Typography>
       )}
     </DashboardCard>
