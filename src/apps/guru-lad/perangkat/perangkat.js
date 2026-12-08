@@ -3,6 +3,7 @@
 // `kode`, tidak pernah dari teks `msg`; nilai yang belum dikenal selalu mendapat tampilan umum.
 
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+import { jalurBerkasArsipPerangkat } from '../../guru-sekolah/arsip/arsipPerangkat.js';
 import { pesanDariRespons } from '../galat.js';
 import { tanggalPanjang } from '../kehadiran/kehadiran.js';
 import { tampilAngka } from '../rentang.js';
@@ -32,8 +33,7 @@ export const GALAT_BUKA_WORD = 'Dokumen Word asli belum dapat dibuka dari sini. 
  */
 export function urlWordAsli(sumber) {
   const { dokumen_id: id, versi } = sumber ?? {};
-  if (typeof id !== 'string' || id === '' || !Number.isInteger(versi) || versi < 1) return null;
-  return `/api/v1/guru/perangkat-ajar/arsip/${encodeURIComponent(id)}/word?versi=${versi}`;
+  return jalurBerkasArsipPerangkat(id, versi, 'word');
 }
 
 // ---------------------------------------------------------------- label validasi dan peringatan

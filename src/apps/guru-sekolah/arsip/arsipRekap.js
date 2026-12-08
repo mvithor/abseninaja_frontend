@@ -56,8 +56,11 @@ export function namaCadanganRekap(jenis, offering) {
   return bersihkanNamaBerkas(`${pangkal}.pdf`);
 }
 
-/** Nama berkas dari Content-Disposition yang sudah dibersihkan; `null` bila tidak terbaca atau bukan `.pdf`. */
-export function namaDariDisposition(headers) {
+/**
+ * Nama berkas dari Content-Disposition yang sudah dibersihkan; `null` bila tidak terbaca atau ekstensinya tidak cocok
+ * dengan `pola` (bawaan `.pdf`).
+ */
+export function namaDariDisposition(headers, pola = /\.pdf$/i) {
   const nilai = headers?.['content-disposition'];
   if (typeof nilai !== 'string') return null;
   let nama = null;
@@ -72,7 +75,7 @@ export function namaDariDisposition(headers) {
   nama ??= (/filename\s*=\s*"([^"]*)"/i.exec(nilai) ?? /filename\s*=\s*([^;\s"]+)/i.exec(nilai))?.[1] ?? null;
   if (!nama) return null;
   const bersih = bersihkanNamaBerkas(nama);
-  return /\.pdf$/i.test(bersih) ? bersih : null;
+  return pola.test(bersih) ? bersih : null;
 }
 
 const JEDA_BAWAAN_DETIK = 5;
