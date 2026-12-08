@@ -155,10 +155,10 @@ const SemesterAjaranEditForm = ({
           )}
         </Grid>
 
-        {/* Status Aktif */}
+        {/* Status Semester */}
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>
-            Status Aktif
+            Status Semester
           </CustomFormLabel>
           <CustomSelect
             id="is_aktif"
@@ -214,8 +214,8 @@ const SemesterAjaranEditForm = ({
         {/* Tombol */}
         <Grid size={{ xs: 12 }}>
           <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-            <SubmitButton type="submit" isLoading={isSubmitting}>Simpan</SubmitButton>
-            <CancelButton onClick={handleCancel}>Batal</CancelButton>
+            <SubmitButton isLoading={isSubmitting}>Simpan</SubmitButton>
+            <CancelButton onClick={handleCancel} />
           </Box>
         </Grid>
       </Grid>

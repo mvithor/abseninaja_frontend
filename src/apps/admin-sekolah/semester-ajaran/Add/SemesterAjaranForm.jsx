@@ -317,7 +317,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>Status</CustomFormLabel>
+          <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>Status Semester</CustomFormLabel>
           <CustomSelect
             id="is_aktif"
             name="is_aktif"
@@ -366,9 +366,7 @@ const SemesterAjaranForm = ({ setSuccess, setError }) => {
           <SubmitButton type="submit" isLoading={tampilTerkunci}>
             Simpan
           </SubmitButton>
-          <CancelButton onClick={handleCancel}>
-            Batal
-          </CancelButton>
+          <CancelButton onClick={handleCancel} />
         </Grid>
       </Grid>
       <DialogKonfirmasiTanggal
