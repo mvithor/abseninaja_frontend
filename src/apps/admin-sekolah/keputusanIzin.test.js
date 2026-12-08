@@ -141,7 +141,7 @@ function tombolSimpan(Formulir, propsForm) {
 }
 const teksPesan = (pohon) => (pesanMenetap(pohon) ? teksPohon(pesanMenetap(pohon)) : '');
 
-for (const { jenis, Nama, kunci } of JENIS) {
+for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
   const jalur = `/api/v1/admin-sekolah/perizinan-${jenis}`;
   const jalurHalaman = `/dashboard/admin-sekolah/perizinan-${jenis}`;
   const getDaftar = () => get.filter((url) => url === jalur).length;
@@ -175,6 +175,17 @@ for (const { jenis, Nama, kunci } of JENIS) {
       assert.equal(getDaftar(), 1);
       pesanMenetap(w.pohon()).props.onTutup();
       assert.equal(pesanMenetap(w.pohon()), null);
+    });
+
+    it('nama tombol memuat tanggal izin, jadi dua izin menunggu milik orang yang sama tetap berbeda', async () => {
+      globalThis.__baris = () => ['1', '2'].map((id) => ({
+        id, status: 'Menunggu', [kunciNama]: 'Sama', jenis_izin: 'Sakit', tanggal_izin: `2026-12-0${id}`,
+      }));
+      const w = await siap();
+      assert.deepEqual(w.tombol().map((t) => t['aria-label']), [
+        'Setujui izin Sama 2026-12-01', 'Tolak izin Sama 2026-12-01',
+        'Setujui izin Sama 2026-12-02', 'Tolak izin Sama 2026-12-02',
+      ]);
     });
 
     it('429 tanpa msg memakai kalimat server', async () => {

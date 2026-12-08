@@ -4,7 +4,7 @@ import {
   Box, Button, Typography, Chip, CircularProgress,
   Avatar, useTheme, Divider,
 } from '@mui/material';
-import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
+import { IconArrowRight } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
@@ -23,6 +23,9 @@ const updateStatus = async ({ id, status }) => {
 
 const initials = (name = '') =>
   name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+
+// Nama dan tanggal izin membedakan tombol bila satu orang punya lebih dari satu izin menunggu.
+const labelTombol = (aksi, item) => [aksi, 'izin', item.nama_siswa, item.tanggal_izin].filter(Boolean).join(' ');
 
 const JENIS_COLOR = {
   Sakit: { bg: '#FEE2E2', color: '#991B1B' },
@@ -140,7 +143,7 @@ const PerizinanSiswaWidget = () => {
                     <Typography variant="caption" fontWeight={700} noWrap sx={{ display: 'block' }}>
                       {item.nama_siswa || '-'}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap>
+                    <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', overflowWrap: 'anywhere' }}>
                       {item.kelas} ·{' '}
                       <Box
                         component="span"
@@ -157,30 +160,29 @@ const PerizinanSiswaWidget = () => {
                       {item.tanggal_izin}
                     </Typography>
                   </Box>
-                  <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      color="success"
-                      startIcon={<IconCheck size={14} />}
-                      aria-label={`Setujui izin ${item.nama_siswa || ''}`.trim()}
-                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
-                      onClick={() => putuskan(item.id, 'Disetujui')}
-                    >
-                      Setujui
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="inherit"
-                      startIcon={<IconX size={14} />}
-                      aria-label={`Tolak izin ${item.nama_siswa || ''}`.trim()}
-                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
-                      onClick={() => putuskan(item.id, 'Ditolak')}
-                    >
-                      Tolak
-                    </Button>
-                  </Box>
+                </Box>
+                {/* Tombol di baris sendiri di bawah identitas, seperti PermintaanAksesBanner, agar teks tidak terhimpit. */}
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, pl: 5, mt: 0.5 }}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    aria-label={labelTombol('Setujui', item)}
+                    disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
+                    onClick={() => putuskan(item.id, 'Disetujui')}
+                  >
+                    Setujui
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    aria-label={labelTombol('Tolak', item)}
+                    disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
+                    onClick={() => putuskan(item.id, 'Ditolak')}
+                  >
+                    Tolak
+                  </Button>
                 </Box>
                 {i < pending.length - 1 && <Divider sx={{ mt: 0.5 }} />}
               </Box>
