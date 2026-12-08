@@ -127,7 +127,7 @@ describe('pemilih tahun', () => {
   it('label memuat nama dan jumlah; satu GET per tahun; kembali ke bawaan memakai tembolok', async () => {
     const h = pasangPerangkat(m, (_u, cfg) => ok(daftar(cfg.params ? { dokumen: [PROTA] } : {})));
     await tunggu();
-    assert.match(h.teks(), /2026\/2027 \(aktif\), 3 dokumen/);
+    assert.match(h.teks(), /2026\/2027 \(Aktif\), 3 dokumen/);
     assert.match(h.teks(), /2025\/2026, 30 dokumen/);
 
     h.pilihanTahun().props.onChange({ target: { value: TA_LALU } });
@@ -179,7 +179,7 @@ describe('pemilih tahun', () => {
     await tunggu();
     assert.equal(h.permintaan.length, 2);
     assert.equal(h.pilihanTahun(), null, 'selama memuat');
-    assert.doesNotMatch(h.teks(), /2026\/2027 \(aktif\)/);
+    assert.doesNotMatch(h.teks(), /2026\/2027 \(aktif\)/i);
 
     lambat.gagal(galatHttp(500, {}));
     await tunggu();

@@ -97,9 +97,9 @@ export function kelompokPerSemesterPerangkat(dokumen) {
   return [...kelompok.values()];
 }
 
-/** "2026/2027 (aktif), 12 dokumen" untuk pemilih tahun. */
+/** "2026/2027 (Aktif), 12 dokumen" untuk pemilih tahun. */
 export function labelTahunPerangkat(tahun) {
-  const aktif = tahun.aktif ? ' (aktif)' : '';
+  const aktif = tahun.aktif ? ' (Aktif)' : '';
   const jumlah = tahun.jumlah === null ? '' : `, ${tahun.jumlah} dokumen`;
   return `${tahun.nama}${aktif}${jumlah}`;
 }
