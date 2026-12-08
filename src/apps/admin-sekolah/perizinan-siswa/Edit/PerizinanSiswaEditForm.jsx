@@ -12,10 +12,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { IconUser, IconBuilding, IconPhone, IconCategory, IconCategory2, IconClock } from '@tabler/icons-react';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
-import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import CloseIcon from '@mui/icons-material/Close';
+import {
+  IconUser, IconBuilding, IconPhone, IconCategory, IconCategory2, IconClock, IconFileTypePdf, IconPhoto, IconX,
+} from '@tabler/icons-react';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
@@ -280,9 +279,9 @@ const PerizinanSiswaEditForm = ({
                 startAdornment={
                   <InputAdornment position="start">
                     {tampilanLampiran.isPdf ? (
-                      <PictureAsPdfIcon fontSize="small" />
+                      <IconFileTypePdf size={20} />
                     ) : (
-                      <ImageOutlinedIcon fontSize="small" />
+                      <IconPhoto size={20} />
                     )}
                   </InputAdornment>
                 }
@@ -314,9 +313,9 @@ const PerizinanSiswaEditForm = ({
                 startAdornment={
                   <InputAdornment position="start">
                     {isPdf ? (
-                      <PictureAsPdfIcon fontSize="small" />
+                      <IconFileTypePdf size={20} />
                     ) : (
-                      <ImageOutlinedIcon fontSize="small" />
+                      <IconPhoto size={20} />
                     )}
                   </InputAdornment>
                 }
@@ -380,7 +379,7 @@ const PerizinanSiswaEditForm = ({
         <DialogTitle id="preview-lampiran-title" sx={{ pr: 6 }}>
           Pratinjau Lampiran
           <IconButton aria-label="Tutup pratinjau lampiran" onClick={handleClosePreview} sx={{ position: 'absolute', right: 8, top: 8 }}>
-            <CloseIcon />
+            <IconX size={18} />
           </IconButton>
         </DialogTitle>
 
