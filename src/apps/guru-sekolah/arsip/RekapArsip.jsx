@@ -7,13 +7,14 @@ import {
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
-import {
-  galatDaftarRekap, jalurUnduhRekap, kelompokPerSemester, kunciUnduhRekap, judulUnduhRekap, namaCadanganRekap, URL_ARSIP_REKAP,
-} from './arsipRekap';
-import KartuOffering from './KartuOffering';
+import { galatDaftarRekap, kelompokPerSemester, SUMBER_MAPEL } from './arsipRekap';
+import KartuRekap from './KartuRekap';
 import useUnduhArsip from './useUnduhArsip';
 
-const KUNCI_DAFTAR = 'guru-arsip-rekap';
+const LARIK_KOSONG = Object.freeze([]);
+// `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
+const TAHUN_BAWAAN = Object.freeze({ id: null, bawaan: null });
+const larik = (nilai) => (Array.isArray(nilai) ? nilai : LARIK_KOSONG);
 
 const Kosong = ({ children }) => (
   <Typography align="center" sx={{ py: 4 }}>{children}</Typography>
@@ -21,21 +22,28 @@ const Kosong = ({ children }) => (
 
 Kosong.propTypes = { children: PropTypes.node };
 
-const RekapArsip = () => {
+/**
+ * Satu bagian arsip: pemilih tahun, daftar per semester, dan unduhan. Tiap bagian punya kueri, pilihan tahun, dan
+ * pesan galatnya sendiri; yang dibagi hanya pembatas unduhan.
+ */
+const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
-  // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
-  const [pilihan, setPilihan] = useState({ id: null, bawaan: null });
-  const [daftarTahun, setDaftarTahun] = useState([]);
+  // Keduanya milik satu akun: bila akun berganti selagi halaman terpasang, isinya tidak dipakai lagi.
+  const [pilihanTersimpan, setPilihanTersimpan] = useState({ pemilik: userId, ...TAHUN_BAWAAN });
+  const [tahunTersimpan, setTahunTersimpan] = useState({ pemilik: userId, isi: LARIK_KOSONG });
+  const pilihan = pilihanTersimpan.pemilik === userId ? pilihanTersimpan : TAHUN_BAWAAN;
+  const daftarTahun = tahunTersimpan.pemilik === userId ? tahunTersimpan.isi : LARIK_KOSONG;
+  const setPilihan = (isi) => setPilihanTersimpan({ pemilik: userId, ...isi });
   const {
     berjalan, dikunci, sisaJeda, galat, tutupGalat, batalkan, unduh,
   } = useUnduhArsip();
 
   const { data, error, isError, isPending, refetch } = useQuery({
-    queryKey: [KUNCI_DAFTAR, userId, pilihan.id],
+    queryKey: [sumber.kunciKueri, userId, pilihan.id],
     queryFn: async ({ signal }) => {
       const params = pilihan.id ? { tahun_ajaran_id: pilihan.id } : undefined;
-      return (await axiosInstance.get(URL_ARSIP_REKAP, { params, signal })).data;
+      return (await axiosInstance.get(sumber.url, { params, signal })).data;
     },
     staleTime: 60_000,
     refetchOnWindowFocus: false,
@@ -50,7 +58,10 @@ const RekapArsip = () => {
   }, [ditolak, queryClient]);
 
   // Disimpan terpisah supaya pemilih tahun tidak hilang selama memuat atau saat galat.
-  if (data?.tahun_ajaran && data.tahun_ajaran !== daftarTahun) setDaftarTahun(data.tahun_ajaran);
+  if (Array.isArray(data?.tahun_ajaran) && data.tahun_ajaran !== daftarTahun) {
+    setTahunTersimpan({ pemilik: userId, isi: data.tahun_ajaran });
+  }
+  const butirTampil = isPending || isError ? LARIK_KOSONG : larik(data?.data);
 
   const tahunTampil = pilihan.id ?? data?.tahun_ajaran_dipilih ?? '';
 
@@ -60,12 +71,13 @@ const RekapArsip = () => {
     setPilihan({ bawaan, id: id === bawaan ? null : id });
   };
 
-  const unduhRekap = (offering, jenis) => unduh({
-    kunci: kunciUnduhRekap(offering.offering_id, jenis),
-    asal: offering.offering_id,
-    judul: judulUnduhRekap(jenis, offering),
-    jalur: jalurUnduhRekap(offering.offering_id, jenis),
-    namaCadangan: namaCadanganRekap(jenis, offering),
+  const unduhRekap = (butir, jenis) => unduh({
+    kunci: sumber.kunciUnduh(butir, jenis),
+    asal: sumber.idButir(butir),
+    judul: sumber.judulUnduh(jenis, butir),
+    jalur: sumber.jalurUnduh(butir, jenis),
+    namaCadangan: sumber.namaCadangan(jenis, butir),
+    saranHilang: sumber.saranHilang,
   });
 
   // Pesan tampil di kartu asalnya; bila kartunya tidak sedang tampil (tahun lain), di atas daftar.
@@ -74,24 +86,23 @@ const RekapArsip = () => {
       {galat.pesan}
     </AlertOtomatis>
   );
-  const adaKartuAsal = Boolean(galat) && !isPending && !isError
-    && Boolean(data.data?.some((o) => o.offering_id === galat.asal));
+  const adaKartuAsal = Boolean(galat) && butirTampil.some((butir) => sumber.idButir(butir) === galat.asal);
 
   const kembaliKeBawaan = () => {
-    queryClient.removeQueries({ queryKey: [KUNCI_DAFTAR] });
-    setPilihan({ id: null, bawaan: null });
+    queryClient.removeQueries({ queryKey: [sumber.kunciKueri] });
+    setPilihan(TAHUN_BAWAAN);
   };
 
   const isi = () => {
     if (isPending) {
       return (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress aria-label="Memuat daftar rekap" />
+          <CircularProgress aria-label={sumber.labelMemuat} />
         </Box>
       );
     }
     if (isError) {
-      const galat = galatDaftarRekap(error);
+      const galat = galatDaftarRekap(error, { belumAda: sumber.belumAda });
       return (
         <Alert severity="error">
           {galat.pesan}
@@ -110,26 +121,23 @@ const RekapArsip = () => {
         </Alert>
       );
     }
-    if (!data.tahun_ajaran?.length) {
-      return <Kosong>Belum ada penugasan mengajar, jadi belum ada rekap yang dapat diunduh.</Kosong>;
-    }
-    if (!data.data?.length) {
-      return <Kosong>Tidak ada penugasan mengajar pada tahun ajaran ini.</Kosong>;
-    }
+    if (!larik(data?.tahun_ajaran).length) return <Kosong>{sumber.tanpaTahun}</Kosong>;
+    if (!butirTampil.length) return <Kosong>{sumber.tahunKosong}</Kosong>;
     return (
       <Stack spacing={3}>
-        {kelompokPerSemester(data.data).map((kelompok) => (
+        {kelompokPerSemester(butirTampil).map((kelompok) => (
           <Box key={kelompok.id}>
             <Typography variant="h6" component="h3" sx={{ mb: 1 }}>{kelompok.judul}</Typography>
             <Stack spacing={2}>
-              {kelompok.offering.map((offering) => (
-                <KartuOffering
-                  key={offering.offering_id}
-                  offering={offering}
+              {kelompok.butir.map((butir) => (
+                <KartuRekap
+                  key={sumber.idButir(butir)}
+                  butir={butir}
+                  sumber={sumber}
                   berjalan={berjalan}
                   dikunci={dikunci}
                   onUnduh={unduhRekap}
-                  pemberitahuan={adaKartuAsal && galat.asal === offering.offering_id ? pemberitahuan : null}
+                  pemberitahuan={adaKartuAsal && galat.asal === sumber.idButir(butir) ? pemberitahuan : null}
                 />
               ))}
             </Stack>
@@ -139,20 +147,20 @@ const RekapArsip = () => {
     );
   };
 
+  if (isError && sumber.sembunyiBilaBelumAda && sumber.belumAda(error)) return null;
+
   return (
-    <Box component="section" aria-labelledby="judul-arsip-rekap">
+    <Box component="section" aria-labelledby={sumber.idJudul}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Box>
-          <Typography id="judul-arsip-rekap" variant="h5" component="h2">Rekap</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Rekap jurnal, absensi, dan nilai per kelas yang diampu, dalam bentuk PDF.
-          </Typography>
+          <Typography id={sumber.idJudul} variant="h5" component="h2">{sumber.judul}</Typography>
+          <Typography variant="body2" color="text.secondary">{sumber.keterangan}</Typography>
         </Box>
         {daftarTahun.length > 0 && (
           <TextField
             select
             size="small"
-            label="Tahun ajaran"
+            label={sumber.labelTahun}
             value={daftarTahun.some((t) => t.id === tahunTampil) ? tahunTampil : ''}
             onChange={(e) => pilihTahun(e.target.value)}
             sx={{ minWidth: 220, width: { xs: '100%', sm: 'auto' } }}
@@ -165,7 +173,7 @@ const RekapArsip = () => {
           </TextField>
         )}
       </Box>
-      {sisaJeda > 0 && (
+      {sisaJeda > 0 && butirTampil.length > 0 && (
         <Typography variant="body2" sx={{ mb: 2 }}>
           {`Tombol unduh dijeda, aktif lagi dalam ${sisaJeda} detik.`}
         </Typography>
@@ -174,6 +182,10 @@ const RekapArsip = () => {
       {isi()}
     </Box>
   );
+};
+
+RekapArsip.propTypes = {
+  sumber: PropTypes.object,
 };
 
 export default RekapArsip;

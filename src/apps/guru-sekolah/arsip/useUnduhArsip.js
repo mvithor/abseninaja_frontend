@@ -42,7 +42,7 @@ export default function useUnduhArsip() {
 
   const sisaJeda = Math.max(0, Math.ceil((jedaSampai - Date.now()) / 1000));
 
-  const unduh = async ({ kunci, asal, judul, jalur, namaCadangan }) => {
+  const unduh = async ({ kunci, asal, judul, jalur, namaCadangan, saranHilang }) => {
     const tiket = pembatasUnduhArsip.mulai(kunci);
     if (!tiket) return;
     setGalat(null);
@@ -66,9 +66,9 @@ export default function useUnduhArsip() {
       if (berlaku()) picuUnduhBlob(hasil.blob, hasil.nama);
     } catch (error) {
       const info = await ekstrakGalatUnduh(error);
-      const { pesan, jedaDetik } = galatUnduhArsip(info, error?.response?.headers);
+      const { pesan, jedaDetik } = galatUnduhArsip(info, error?.response?.headers, saranHilang);
       if (jedaDetik) pembatasUnduhArsip.tunda(tiket, jedaDetik);
-      if (berlaku()) setGalat({ asal, pesan: `${judul}: ${pesan}` });
+      if (berlaku()) setGalat({ asal, sesi, pesan: `${judul}: ${pesan}` });
       // Akses dicabut di tengah sesi (lihat RekapArsip).
       if (berlaku() && info.status === 403) queryClient.invalidateQueries({ queryKey: ['konteks'] });
     } finally {
@@ -80,7 +80,8 @@ export default function useUnduhArsip() {
     berjalan,
     dikunci: Boolean(berjalan) || sisaJeda > 0,
     sisaJeda,
-    galat,
+    // Pesan milik sesi masuk sebelumnya tidak ditampilkan lagi.
+    galat: galat?.sesi === penyimpanKunciHasilTidakPasti.sesi() ? galat : null,
     tutupGalat: () => setGalat(null),
     batalkan: () => batalkanAktif(aktifRef),
     unduh,

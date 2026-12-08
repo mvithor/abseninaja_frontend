@@ -16,24 +16,24 @@ export const JENIS_REKAP = Object.freeze([
 export const labelSemesterRekap = (semester) => (semester === 'genap' ? 'Genap' : 'Ganjil');
 
 /** Kelompok per semester dengan urutan server dipertahankan. */
-export function kelompokPerSemester(offering) {
+export function kelompokPerSemester(daftar) {
   const kelompok = new Map();
-  (offering ?? []).forEach((butir) => {
+  (daftar ?? []).forEach((butir) => {
     const id = butir.semester_ajaran_id;
     if (!kelompok.has(id)) {
-      kelompok.set(id, { id, judul: `Semester ${labelSemesterRekap(butir.semester)}`, offering: [] });
+      kelompok.set(id, { id, judul: `Semester ${labelSemesterRekap(butir.semester)}`, butir: [] });
     }
-    kelompok.get(id).offering.push(butir);
+    kelompok.get(id).butir.push(butir);
   });
   return [...kelompok.values()];
 }
 
 /** @returns {{ jenis: 'ditolak'|'tahun'|'umum', pesan: string }} */
-export function galatDaftarRekap(error) {
+export function galatDaftarRekap(error, { belumAda = adalahEndpointBelumAda } = {}) {
   const status = error?.response?.status;
   const dariServer = teksServerAman(error?.response?.data?.message) || teksServerAman(error?.response?.data?.msg);
   if (status === 403) return { jenis: 'ditolak', pesan: dariServer || 'Akses ke Arsip ditolak.' };
-  if (adalahEndpointBelumAda(error)) return { jenis: 'umum', pesan: PESAN_LAYANAN_BELUM_TERSEDIA };
+  if (belumAda(error)) return { jenis: 'umum', pesan: PESAN_LAYANAN_BELUM_TERSEDIA };
   if (status === 404) return { jenis: 'tahun', pesan: 'Tahun ajaran itu tidak tersedia di Arsip.' };
   if (!error?.response) {
     return { jenis: 'umum', pesan: 'Gagal terhubung ke server. Periksa koneksi internet lalu coba lagi.' };
@@ -78,6 +78,7 @@ export function namaDariDisposition(headers) {
 const JEDA_BAWAAN_DETIK = 5;
 const JEDA_MAKS_DETIK = 300;
 const PESAN_UNDUH_GAGAL = 'Berkas gagal diunduh. Coba lagi.';
+const SARAN_PENUGASAN_BERUBAH = 'Penugasan mungkin sudah berubah; muat ulang halaman.';
 
 export const judulUnduhRekap = (jenis, offering) => {
   const label = JENIS_REKAP.find((j) => j.kunci === jenis)?.label ?? 'Rekap';
@@ -86,13 +87,14 @@ export const judulUnduhRekap = (jenis, offering) => {
 
 /**
  * @param {{ status: number|null, kode: string|null, pesan: string }} info hasil `ekstrakGalatUnduh`
+ * @param {string} [saranHilang] saran saat server menyatakan rekapnya tidak ada
  * @returns {{ pesan: string, jedaDetik: number }} `jedaDetik` 0 = tidak ada jeda
  */
-export function galatUnduhArsip(info, headers) {
+export function galatUnduhArsip(info, headers, saranHilang = SARAN_PENUGASAN_BERUBAH) {
   const { status, kode } = info;
   const pesan = teksServerAman(info.pesan) || PESAN_UNDUH_GAGAL;
   if (status === 404 && kode === 'TIDAK_DITEMUKAN') {
-    return { pesan: `${pesan} Penugasan mungkin sudah berubah; muat ulang halaman.`, jedaDetik: 0 };
+    return { pesan: `${pesan} ${saranHilang}`, jedaDetik: 0 };
   }
   if (status === 429 || (status === 503 && kode === 'ARSIP_SIBUK')) {
     const jedaDetik = Math.min(bacaRetryAfterDetik(headers) ?? JEDA_BAWAAN_DETIK, JEDA_MAKS_DETIK);
@@ -100,3 +102,29 @@ export function galatUnduhArsip(info, headers) {
   }
   return { pesan, jedaDetik: 0 };
 }
+
+/**
+ * Keterangan satu bagian arsip yang dirender RekapArsip. Bagian rekap ekskul ada di `arsipEkskul.js`.
+ */
+export const SUMBER_MAPEL = Object.freeze({
+  url: URL_ARSIP_REKAP,
+  kunciKueri: 'guru-arsip-rekap',
+  idJudul: 'judul-arsip-rekap',
+  judul: 'Rekap',
+  keterangan: 'Rekap jurnal, absensi, dan nilai per kelas yang diampu, dalam bentuk PDF.',
+  labelTahun: 'Tahun ajaran',
+  labelMemuat: 'Memuat daftar rekap',
+  tanpaTahun: 'Belum ada penugasan mengajar, jadi belum ada rekap yang dapat diunduh.',
+  tahunKosong: 'Tidak ada penugasan mengajar pada tahun ajaran ini.',
+  jenis: JENIS_REKAP,
+  idButir: (offering) => offering.offering_id,
+  judulKartu: (offering) => offering.nama_mapel,
+  rincianKartu: (offering) => [`Kelas ${offering.nama_kelas}`, offering.kode_offering].filter(Boolean).join(' · '),
+  sasaran: (offering) => (
+    `${offering.nama_mapel} kelas ${offering.nama_kelas} semester ${labelSemesterRekap(offering.semester)}`
+  ),
+  kunciUnduh: (offering, jenis) => kunciUnduhRekap(offering.offering_id, jenis),
+  jalurUnduh: (offering, jenis) => jalurUnduhRekap(offering.offering_id, jenis),
+  judulUnduh: (jenis, offering) => judulUnduhRekap(jenis, offering),
+  namaCadangan: (jenis, offering) => namaCadanganRekap(jenis, offering),
+});

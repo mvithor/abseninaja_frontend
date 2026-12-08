@@ -74,6 +74,7 @@ const IsiEkskulEdit = ({ id, awal }) => {
   const [success, setSuccess] = useState("");
   const [statusUnggah, setStatusUnggah] = useState(null);
   const [galatUnggah, setGalatUnggah] = useState(null);
+  const [ditolakTanpaPembina, setDitolakTanpaPembina] = useState(false);
   const [ekskulData, setEkskulData] = useState(() => ({
     nama_ekskul: awal.nama_ekskul || "",
     deskripsi: awal.deskripsi || "",
@@ -157,6 +158,10 @@ const IsiEkskulEdit = ({ id, awal }) => {
 
   const kirimPerubahan = () => {
     if (kunci.tombolSimpanTerkunci) return;
+    if (!ekskulData.pembinaTerpilih.length) {
+      setDitolakTanpaPembina(true);
+      return;
+    }
     if (ekskulData.logo_file) {
       const hasil = validasiBerkasLogoEkskul(ekskulData.logo_file);
       if (!hasil.valid) {
@@ -242,6 +247,7 @@ const IsiEkskulEdit = ({ id, awal }) => {
         disabledSubmit={kunci.terkunciHasilTidakPasti}
         isPegawaiLoading={isPegawaiLoading}
         isPegawaiError={isPegawaiError}
+        pembinaWajib={ditolakTanpaPembina && !ekskulData.pembinaTerpilih.length}
         onPembinaChange={handlePembinaChange}
         onLogoChange={handleLogoChange}
       />

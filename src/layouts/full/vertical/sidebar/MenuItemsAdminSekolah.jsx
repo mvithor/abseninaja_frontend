@@ -197,6 +197,12 @@ import {
                 icon: IconUsersGroup,
                 href: '/dashboard/admin-sekolah/anggota-ekskul',
             },
+            {
+                id: uniqueId(),
+                title: 'Rekap Ekskul',
+                icon: IconFileDownload,
+                href: '/dashboard/admin-sekolah/ekskul/rekap',
+            },
         ],
     },
     {

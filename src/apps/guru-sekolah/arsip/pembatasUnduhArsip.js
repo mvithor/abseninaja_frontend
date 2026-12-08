@@ -1,5 +1,5 @@
-// Cermin pembatas server: satu unduhan serentak per pegawai untuk SEMUA rute /api/v1/guru/arsip (rekap dan,
-// nanti, ekskul), ditambah jeda `Retry-After`. Hidup di luar komponen supaya jeda bertahan saat pindah halaman,
+// Cermin pembatas server: satu unduhan serentak per akun untuk SEMUA unduhan arsip (rekap mapel, rekap ekskul
+// guru, dan rekap ekskul admin sekolah), ditambah jeda `Retry-After`. Hidup di luar komponen supaya jeda bertahan saat pindah halaman,
 // dan terikat pada sesi masuk: ganti akun membebaskannya.
 import { penyimpanKunciHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
 

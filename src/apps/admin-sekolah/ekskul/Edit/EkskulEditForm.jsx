@@ -1,5 +1,6 @@
 import Grid from '@mui/material/Grid';
 import {
+  Alert,
   Box,
   Button,
   InputAdornment,
@@ -29,6 +30,7 @@ const EkskulEditForm = ({
   disabledSubmit = false,
   isPegawaiLoading = false,
   isPegawaiError = false,
+  pembinaWajib = false,
   onPembinaChange,
   onLogoChange,
 }) => {
@@ -97,6 +99,13 @@ const EkskulEditForm = ({
               <CustomTextField {...params} placeholder="Pilih Pembina Ekskul" />
             )}
           />
+          {/* Semester baru dan libur semester: detail datang tanpa pembina, dan server menolak daftar kosong. */}
+          {!ekskulData.pembinaTerpilih?.length && (
+            <Alert severity={pembinaWajib ? "error" : "info"} sx={{ mt: 1 }}>
+              Belum ada pembina untuk semester aktif. Pembina semester aktif perlu dipilih lagi sebelum menyimpan;
+              pembina semester sebelumnya tetap tersimpan sebagai riwayat.
+            </Alert>
+          )}
           {isPegawaiError && (
             <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
               Gagal memuat daftar guru. Pembina yang sudah tercatat tetap dipertahankan.

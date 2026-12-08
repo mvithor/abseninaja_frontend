@@ -3,7 +3,8 @@
 export const KOSAKATA_API = new Set(`
   api v1 v2
   absensi absensi-mapel-hari-ini activation admin admin-kantin admin-mitra-industri admin-sekolah akses aktifkan
-  aktivasi aktivasi-akun aktivasi_wali alpha-per-kelas alumni android anggota applicants approved arsip assign assign-context
+  aktivasi aktivasi-akun aktivasi_wali alpha-per-kelas alumni android anggota applicants approved arsip arsip-rekap assign
+  assign-context
   auth balasan belanja bentuk-pendidikan berkas breakdown-v2 buka-kunci bulk-pulang bulk-verify by-kelas cabut cancel
   catalog catatan classes close compliance-mapel-guru count-siswa dashboard data-siswa-kelas data-wali-siswa deadline
   detail dokumen dompet download dropdown edit ekskul eligible-enrollments evaluasi event-types export file fitur
