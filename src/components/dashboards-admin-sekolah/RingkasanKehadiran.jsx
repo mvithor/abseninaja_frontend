@@ -94,7 +94,7 @@ const RingkasanKehadiran = () => {
           <StatItem
             label="Hadir masuk"
             value={hadir}
-            sub={persen ? `${persen}% siswa aktif` : undefined}
+            sub={persen ? `${persen.replace('.', ',')}% dari murid aktif` : undefined}
             color="#059669"
           />
           <StatItem

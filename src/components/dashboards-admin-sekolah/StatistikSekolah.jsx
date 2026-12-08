@@ -40,7 +40,7 @@ const StatistikSekolah = () => {
   const { data: ta } = useQuery({ queryKey: ['tahunAjaranAktif'], queryFn: fetchTahunAjaran, staleTime: 300000 });
 
   const isLoading = l1 || l2 || l3 || l4 || l5;
-  const labelSesiWa = sesiTerhubung === true ? 'Aktif' : (sesiTerhubung === false ? 'Tidak Aktif' : 'Belum diketahui');
+  const labelSesiWa = sesiTerhubung === true ? 'Aktif' : (sesiTerhubung === false ? 'Tidak aktif' : 'Belum diketahui');
   const warnaSesiWa = sesiTerhubung === true ? '#059669' : '#9CA3AF';
 
   return (
@@ -63,17 +63,17 @@ const StatistikSekolah = () => {
         </Box>
       ) : (
         <Box sx={{ mt: 1 }}>
-          <Row label="Siswa aktif" value={siswa ?? '—'} />
-          <Row label="Kelas" value={kelas ?? '—'} />
-          <Row label="Guru" value={guru ?? '—'} />
-          <Row label="Staf" value={staf ?? '—'} />
-          <Row label="Ekskul" value={ekskul ?? '—'} />
+          <Row label="Murid aktif" value={siswa ?? '-'} />
+          <Row label="Kelas" value={kelas ?? '-'} />
+          <Row label="Guru" value={guru ?? '-'} />
+          <Row label="Staf" value={staf ?? '-'} />
+          <Row label="Ekskul" value={ekskul ?? '-'} />
 
           <Divider sx={{ my: 1 }} />
 
           {!fiturNonaktif && (
             <Row
-              label="Session"
+              label="Sesi WhatsApp"
               valueNode={(
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   <Box
@@ -91,8 +91,8 @@ const StatistikSekolah = () => {
           )}
           {ta && (
             <>
-              <Row label="TA" value={ta.tahun_ajaran || '—'} />
-              <Row label="Semester" value={ta.semester || '—'} />
+              <Row label="Tahun ajaran" value={ta.tahun_ajaran || '-'} />
+              <Row label="Semester" value={ta.semester || '-'} />
             </>
           )}
         </Box>

@@ -76,64 +76,38 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
           border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
         }}
       >
-        {/* Info kiri: tanggal, jam, status WA, pending */}
+        {/* Info kiri: tanggal, jam, status WhatsApp, izin menunggu */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
           <Typography variant="subtitle1" fontWeight={700} sx={{ color: theme.palette.text.primary }}>
             {hari}, {tgl} {bln} {thn}
           </Typography>
 
-          <Chip
-            label={`${jam}.${mnt} ${tzLabel}`}
-            size="small"
-            sx={{ backgroundColor: '#EFF6FF', color: '#1D4ED8', fontWeight: 600, fontSize: '0.75rem' }}
-          />
+          <Chip label={`${jam}.${mnt} ${tzLabel}`} size="small" color="primary" variant="outlined" />
 
           {tampilkanWhatsapp && (
             <Chip
-              label={isWaAktif ? 'WA Aktif' : 'WA Tidak Aktif'}
+              label={isWaAktif ? 'WhatsApp aktif' : 'WhatsApp tidak aktif'}
               size="small"
               icon={<IconBrandWhatsapp size={14} />}
-              sx={{
-                backgroundColor: isWaAktif ? '#D1FAE5' : '#FEE2E2',
-                color: isWaAktif ? '#065F46' : '#991B1B',
-                fontWeight: 600,
-                fontSize: '0.75rem',
-                '& .MuiChip-icon': { color: isWaAktif ? '#065F46' : '#991B1B' },
-              }}
+              color={isWaAktif ? 'success' : 'error'}
+              variant="outlined"
             />
           )}
 
           {pendingCount > 0 && (
-            <Chip
-              label={`${pendingCount} item pending`}
-              size="small"
-              sx={{ backgroundColor: '#FEF3C7', color: '#92400E', fontWeight: 600, fontSize: '0.75rem' }}
-            />
+            <Chip label={`${pendingCount} izin menunggu`} size="small" color="warning" variant="outlined" />
           )}
         </Box>
 
-        {/* Tombol aksi kanan: Export | Scan QR | Absensi Manual | Blast WA */}
+        {/* Tombol aksi kanan, gaya sama dengan TombolBerkas: unduh laporan | Scan QR-Code | absensi manual | WhatsApp */}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Button
             variant="outlined"
             size="small"
             startIcon={<IconFileDownload size={16} />}
             onClick={() => setExportOpen(true)}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              borderRadius: '8px',
-              color: '#4F46E5',
-              borderColor: '#4F46E5',
-              '&:hover': {
-                backgroundColor: '#4F46E5',
-                borderColor: '#4338CA',
-                color: '#FFFFFF',
-                '& .MuiButton-startIcon': { color: '#FFFFFF' },
-              },
-            }}
           >
-            Export Kehadiran
+            Unduh Laporan Kehadiran
           </Button>
 
           <Button
@@ -142,9 +116,8 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
             startIcon={<IconQrcode size={16} />}
             component={Link}
             to="/dashboard/admin-sekolah/absensi"
-            sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '8px' }}
           >
-            Scan QR
+            Scan QR-Code
           </Button>
 
           <Button
@@ -153,7 +126,6 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
             startIcon={<IconPencil size={16} />}
             component={Link}
             to="/dashboard/admin-sekolah/absensi-siswa/tambah"
-            sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '8px' }}
           >
             Absensi Manual
           </Button>
@@ -162,24 +134,12 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
             <Button
               variant="outlined"
               size="small"
+              color="success"
               startIcon={<IconBrandWhatsapp size={16} />}
               component={Link}
               to="/dashboard/admin-sekolah/whatsapp"
-              sx={{
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: '8px',
-                color: '#059669',
-                borderColor: '#059669',
-                '&:hover': {
-                  backgroundColor: '#059669',
-                  borderColor: '#047857',
-                  color: '#FFFFFF',
-                  '& .MuiButton-startIcon': { color: '#FFFFFF' },
-                },
-              }}
             >
-              Blast WA
+              Login WhatsApp
             </Button>
           )}
         </Box>

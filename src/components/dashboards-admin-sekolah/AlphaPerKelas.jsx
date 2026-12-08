@@ -37,10 +37,10 @@ const AlphaPerKelas = () => {
       }}
     >
       <Typography variant="subtitle2" fontWeight={700}>
-        Alpha per kelas hari ini
+        Tanpa keterangan per kelas hari ini
       </Typography>
       <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        top 5 kelas · sorted ↓
+        5 kelas dengan jumlah terbanyak
       </Typography>
 
       {isLoading && (
@@ -54,7 +54,7 @@ const AlphaPerKelas = () => {
       ) : (isError || (!isLoading && top5.length === 0)) ? (
         <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
           <Typography variant="caption">
-            {isError ? 'Gagal memuat data alpha' : 'Tidak ada siswa alpha hari ini'}
+            {isError ? 'Gagal memuat data murid tanpa keterangan' : 'Tidak ada murid tanpa keterangan hari ini'}
           </Typography>
         </Box>
       ) : (

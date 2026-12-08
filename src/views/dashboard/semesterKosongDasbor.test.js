@@ -65,7 +65,7 @@ describe('dasbor admin sekolah tanpa semester aktif', () => {
     assert.equal(hasil.length, 1);
     assert.equal(hasil[0].props.ringkas, true);
     assert.doesNotMatch(teks(pohon), /Gagal memuat/);
-    assert.match(teks(jalankan(m.alpha.default, galat500)), /Gagal memuat data alpha/);
+    assert.match(teks(jalankan(m.alpha.default, galat500)), /Gagal memuat data murid tanpa keterangan/);
   });
 
   it('widget perizinan murid: keadaan kosong, bukan "Tidak ada perizinan menunggu"', () => {

@@ -110,10 +110,10 @@ const AdminSekolah = () => {
           fontWeight={700}
           sx={{ color: 'text.secondary', letterSpacing: 1.5 }}
         >
-          TREN &amp; ANALISIS
+          TREN DAN REKAP
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.disabled', ml: 1.5 }}>
-          data referensi harian
+          tren 7 hari terakhir dan rekap hari ini
         </Typography>
       </Box>
 

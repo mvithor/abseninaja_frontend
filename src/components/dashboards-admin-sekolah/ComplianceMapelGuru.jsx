@@ -1,5 +1,4 @@
-import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
-import { IconAlertTriangle } from '@tabler/icons-react';
+import { Alert, Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
@@ -64,7 +63,7 @@ const SlotRow = ({ jamMulai, jamSelesai, sudahDiisi, total, timezone }) => {
         <>
           <Box sx={{ flex: 1 }} />
           <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem' }}>
-            — blm
+            Belum dihitung
           </Typography>
         </>
       )}
@@ -102,10 +101,10 @@ const ComplianceMapelGuru = () => {
       }}
     >
       <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.5 }}>
-        Compliance absensi mapel guru
+        Pengisian absensi mapel oleh guru
       </Typography>
       <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        % per slot waktu hari ini
+        Persentase terisi per sesi hari ini
       </Typography>
 
       {isLoading && (
@@ -119,7 +118,7 @@ const ComplianceMapelGuru = () => {
       ) : (isError || (!isLoading && slots.length === 0)) ? (
         <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
           <Typography variant="caption">
-            {isError ? 'Gagal memuat data compliance' : 'Belum ada jadwal mapel hari ini'}
+            {isError ? 'Gagal memuat data pengisian absensi mapel' : 'Belum ada jadwal mapel hari ini'}
           </Typography>
         </Box>
       ) : (
@@ -138,12 +137,11 @@ const ComplianceMapelGuru = () => {
           </Box>
 
           {overdueSlot && (
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, mt: 1.5, p: 1, backgroundColor: '#FEE2E2', borderRadius: '6px' }}>
-              <IconAlertTriangle size={12} color="#DC2626" style={{ marginTop: 2, flexShrink: 0 }} />
-              <Typography variant="caption" sx={{ color: '#991B1B', fontSize: '0.65rem' }}>
-                Sesi {overdueSlot.jam_mulai}–{overdueSlot.jam_selesai}: {overdueSlot.belum_diisi} guru belum isi (jam sudah lewat)
+            <Alert severity="error" sx={{ mt: 1.5, py: 0 }}>
+              <Typography variant="caption">
+                Sesi {overdueSlot.jam_mulai} - {overdueSlot.jam_selesai}: {overdueSlot.belum_diisi} guru belum mengisi (jam sudah lewat)
               </Typography>
-            </Box>
+            </Alert>
           )}
         </>
       )}

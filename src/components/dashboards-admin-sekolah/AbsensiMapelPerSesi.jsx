@@ -22,7 +22,7 @@ const COLS = [
   { label: 'Guru',   width: '26%' },
   { label: 'Mapel',  width: '24%' },
   { label: 'Kelas',  width: 52 },
-  { label: 'H/A',    width: 42 },
+  { label: 'Hadir',  width: 52 },
   { label: 'Status', width: '22%' },
 ];
 
@@ -209,10 +209,10 @@ const AbsensiMapelPerSesi = () => {
                       <Typography sx={{ fontSize: '0.75rem' }}>{row.nama_kelas || '-'}</Typography>
                     </TableCell>
 
-                    {/* H/A */}
+                    {/* Hadir dari total murid */}
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                        {row.hadir != null ? `${row.hadir}/${row.total}` : '—'}
+                        {row.hadir != null ? `${row.hadir}/${row.total}` : '-'}
                       </Typography>
                     </TableCell>
 
