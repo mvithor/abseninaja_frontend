@@ -41,7 +41,7 @@ describe('daftar perangkat ajar', () => {
     assert.match(teks, /PDF 209 KiB · Word 48\.1 KiB/);
     assert.match(teks, /PDF 3 MiB · Word 900 B/);
     assert.doesNotMatch(teks, /undefined|null|NaN|\bAnda\b|siswa/i);
-    assert.equal(h.pilihanTahun().props.label, 'Tahun ajaran perangkat ajar');
+    assert.equal(h.labelTahun(), 'Tahun ajaran perangkat ajar');
     assert.equal(h.pilihanTahun().props.value, TA_AKTIF);
   });
 

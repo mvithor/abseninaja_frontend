@@ -36,7 +36,7 @@ describe('daftar rekap ekskul', () => {
     assert.doesNotMatch(teks, /undefined|null|Kelas/);
     assert.deepEqual(h.tombolUnduh().map(h.teksTombol), ['Jurnal', 'Absensi', 'Jurnal', 'Absensi']);
     assert.equal(h.pilihanTahun().props.value, TA_AKTIF);
-    assert.equal(h.pilihanTahun().props.label, 'Tahun ajaran ekskul');
+    assert.equal(h.labelTahun(), 'Tahun ajaran ekskul');
   });
 
   it('nama aksesibel menyebut jenis, ekskul, semester; tersedia false nonaktif dengan keterangan', async () => {

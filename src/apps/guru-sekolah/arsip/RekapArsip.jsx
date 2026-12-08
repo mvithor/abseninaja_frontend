@@ -3,10 +3,12 @@ import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, CircularProgress, MenuItem, Stack, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { galatDaftarRekap, kelompokPerSemester, SUMBER_MAPEL } from './arsipRekap';
 import KartuRekap from './KartuRekap';
 import useUnduhArsip from './useUnduhArsip';
@@ -64,6 +66,9 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
   const butirTampil = isPending || isError ? LARIK_KOSONG : larik(data?.data);
 
   const tahunTampil = pilihan.id ?? data?.tahun_ajaran_dipilih ?? '';
+  // Label di atas pemilih, terhubung lewat `labelId`; id unik per bagian karena satu halaman memuat beberapa bagian.
+  const idTahun = `${sumber.idJudul}-tahun`;
+  const idLabelTahun = `${idTahun}-label`;
 
   const pilihTahun = (id) => {
     const bawaan = pilihan.bawaan ?? data?.tahun_ajaran_dipilih ?? null;
@@ -104,20 +109,20 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
     if (isError) {
       const galat = galatDaftarRekap(error, { belumAda: sumber.belumAda });
       return (
-        <Alert severity="error">
-          {galat.pesan}
-          {galat.jenis !== 'ditolak' && (
-            <Box sx={{ mt: 1 }}>
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                onClick={galat.jenis === 'tahun' ? kembaliKeBawaan : () => refetch()}
-              >
-                {galat.jenis === 'tahun' ? 'Tampilkan tahun bawaan' : 'Coba lagi'}
-              </Button>
-            </Box>
+        <Alert
+          severity="error"
+          action={galat.jenis !== 'ditolak' && (
+            <Button
+              color="inherit"
+              size="small"
+              onClick={galat.jenis === 'tahun' ? kembaliKeBawaan : () => refetch()}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              {galat.jenis === 'tahun' ? 'Tampilkan tahun bawaan' : 'Coba lagi'}
+            </Button>
           )}
+        >
+          {galat.pesan}
         </Alert>
       );
     }
@@ -157,20 +162,23 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
           <Typography variant="body2" color="text.secondary">{sumber.keterangan}</Typography>
         </Box>
         {daftarTahun.length > 0 && (
-          <TextField
-            select
-            size="small"
-            label={sumber.labelTahun}
-            value={daftarTahun.some((t) => t.id === tahunTampil) ? tahunTampil : ''}
-            onChange={(e) => pilihTahun(e.target.value)}
-            sx={{ minWidth: 220, width: { xs: '100%', sm: 'auto' } }}
-          >
-            {daftarTahun.map((tahun) => (
-              <MenuItem key={tahun.id} value={tahun.id}>
-                {tahun.nama}{tahun.is_aktif ? ' (Aktif)' : ''}
-              </MenuItem>
-            ))}
-          </TextField>
+          <Box sx={{ minWidth: 220, width: { xs: '100%', sm: 'auto' } }}>
+            <CustomFormLabel id={idLabelTahun} htmlFor={idTahun} sx={{ mt: 0 }}>{sumber.labelTahun}</CustomFormLabel>
+            <CustomSelect
+              id={idTahun}
+              labelId={idLabelTahun}
+              size="small"
+              fullWidth
+              value={daftarTahun.some((t) => t.id === tahunTampil) ? tahunTampil : ''}
+              onChange={(e) => pilihTahun(e.target.value)}
+            >
+              {daftarTahun.map((tahun) => (
+                <MenuItem key={tahun.id} value={tahun.id}>
+                  {tahun.nama}{tahun.is_aktif ? ' (Aktif)' : ''}
+                </MenuItem>
+              ))}
+            </CustomSelect>
+          </Box>
         )}
       </Box>
       {sisaJeda > 0 && butirTampil.length > 0 && (
