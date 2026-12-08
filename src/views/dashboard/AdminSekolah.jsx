@@ -105,16 +105,18 @@ const AdminSekolah = () => {
       {/* Divider + label tren */}
       <Box sx={{ mb: 2 }}>
         <Divider sx={{ mb: 1.5 }} />
-        <Typography
-          variant="overline"
-          fontWeight={700}
-          sx={{ color: 'text.secondary', letterSpacing: 1.5 }}
-        >
-          TREN DAN REKAP
-        </Typography>
-        <Typography variant="caption" sx={{ color: 'text.disabled', ml: 1.5 }}>
-          tren 7 hari terakhir dan rekap hari ini
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.25 }}>
+          <Typography
+            variant="overline"
+            fontWeight={700}
+            sx={{ color: 'text.secondary', letterSpacing: 1.5 }}
+          >
+            TREN DAN REKAP
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+            tren 7 hari terakhir dan rekap hari ini
+          </Typography>
+        </Box>
       </Box>
 
       {/* Grid 3 kolom seimbang: tren kehadiran | alpha per kelas | compliance guru */}

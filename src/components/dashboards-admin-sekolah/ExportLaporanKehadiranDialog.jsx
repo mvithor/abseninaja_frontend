@@ -8,7 +8,6 @@ import Grid from '@mui/material/Grid';
 import { IconDownload, IconX } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
-import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 
@@ -165,7 +164,9 @@ const ExportLaporanKehadiranDialog = ({ open, onClose }) => {
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-        <CancelButton onClick={handleClose} />
+        <Button variant="outlined" color="secondary" disabled={loading} onClick={handleClose}>
+          Batal
+        </Button>
         <Button
           variant="contained"
           startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <IconDownload size={16} />}

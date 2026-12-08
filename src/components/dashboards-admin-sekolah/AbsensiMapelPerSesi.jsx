@@ -123,9 +123,10 @@ const AbsensiMapelPerSesi = () => {
             sx={{
               maxHeight: TABLE_MAX_H,
               overflowY: 'auto',
+              overflowX: 'auto',
               borderRadius: '8px',
               border: `1px solid ${theme.palette.divider}`,
-              '&::-webkit-scrollbar': { width: 4 },
+              '&::-webkit-scrollbar': { width: 4, height: 4 },
               '&::-webkit-scrollbar-track': { background: 'transparent' },
               '&::-webkit-scrollbar-thumb': {
                 background: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.18)',
@@ -141,6 +142,7 @@ const AbsensiMapelPerSesi = () => {
               stickyHeader
               sx={{
                 tableLayout: 'fixed',
+                minWidth: 520,
                 '& td, & th': { py: '7px', px: '8px', fontSize: '0.75rem', lineHeight: 1.4 },
               }}
             >
