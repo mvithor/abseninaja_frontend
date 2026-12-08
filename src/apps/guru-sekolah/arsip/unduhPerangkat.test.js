@@ -178,10 +178,97 @@ describe('jawaban terlambat', () => {
     assert.ok(h.tombolUnduh().every((b) => b.props.disabled === false));
   });
 
+  it('unduhan lama yang selesai sesudah unduhan baru dimulai tidak melepas kunci unduhan baru', async () => {
+    const jawaban = [];
+    const h = pasangPerangkat(m, dengan(() => {
+      const t = tertunda();
+      jawaban.push(t);
+      return t.janji;
+    }));
+    await tunggu();
+    h.tombolUnduh()[0].props.onClick();
+    await tunggu();
+    peristiwa['ganti tahun'](h);
+    h.teks();
+    await tunggu();
+    h.tombolUnduh()[0].props.onClick();
+    await tunggu();
+    assert.equal(jawaban.length, 2);
+
+    jawaban[0].selesai(pdf());
+    await tunggu();
+    const [sedang, ...lain] = h.tombolUnduh();
+    assert.equal(sedang.props.children, 'Mengunduh PDF');
+    assert.ok(lain.every((b) => b.props.disabled === true));
+    lain[0].props.onClick();
+    await tunggu();
+    assert.equal(jawaban.length, 2, 'unduhan baru masih memegang kunci');
+
+    jawaban[1].selesai(pdf('attachment; filename="v2-baru.pdf"'));
+    await tunggu();
+    assert.deepEqual(terunduh, ['v2-baru.pdf']);
+  });
+
   it('permintaan terikat pada sesi pembuatnya', async () => {
     const { cfg } = await mulaiUnduh();
     assert.equal(cfg.sesiMasihSama(), true);
     m.sesi.penyimpanKunciHasilTidakPasti.bersihkan();
     assert.equal(cfg.sesiMasihSama(), false);
   });
+});
+
+describe('ganti akun selagi unduhan berjalan', () => {
+  const unduhan = (h) => h.permintaan.filter((p) => p.url !== URL_DAFTAR);
+  const cara = {
+    'sesi masuk baru': () => m.sesi.penyimpanKunciHasilTidakPasti.bersihkan(),
+    'userId lain': (h) => { h.gantiAkun('u-2'); h.teks(); },
+    'sesi masuk baru dan userId lain': (h) => {
+      h.gantiAkun('u-2');
+      m.sesi.penyimpanKunciHasilTidakPasti.bersihkan();
+      h.teks();
+    },
+  };
+
+  for (const [nama, gantiAkun] of Object.entries(cara)) {
+    it(`${nama}: unduhan akun lama dibatalkan, tombol akun baru langsung aktif, satu permintaan`, async () => {
+      const lama = tertunda();
+      const baru = tertunda();
+      const h = pasangPerangkat(m, dengan((url) => (url.includes(DOK_KKTP) ? lama.janji : baru.janji)));
+      await tunggu();
+      h.tombolUnduh()[0].props.onClick();
+      await tunggu();
+      const cfgLama = unduhan(h)[0].cfg;
+      assert.equal(cfgLama.signal.aborted, false);
+
+      gantiAkun(h);
+      assert.equal(cfgLama.signal.aborted, true, 'permintaan akun lama dibatalkan');
+      await tunggu();
+      const tombol = h.tombolUnduh();
+      assert.equal(tombol.length, 5);
+      assert.ok(tombol.every((b) => b.props.disabled === false && b.props.children.startsWith('Unduh')));
+
+      h.tombolUnduh()[3].props.onClick();
+      h.tombolUnduh()[3].props.onClick();
+      await tunggu();
+      assert.equal(unduhan(h).length, 2, 'klik akun baru mengirim tepat satu permintaan');
+      assert.equal(unduhan(h)[1].url, `/api/v1/guru/perangkat-ajar/arsip/${DOK_MODUL}/pdf?versi=3`);
+      assert.equal(unduhan(h)[1].cfg.signal.aborted, false);
+
+      // Jawaban akun lama datang belakangan: tidak diunduh dan tidak melepas kunci akun baru.
+      lama.selesai(pdf());
+      await tunggu();
+      assert.deepEqual(terunduh, []);
+      const sesudah = h.tombolUnduh();
+      assert.equal(sesudah[3].props.children, 'Mengunduh PDF');
+      assert.ok(sesudah.filter((_b, i) => i !== 3).every((b) => b.props.disabled === true));
+      sesudah[0].props.onClick();
+      await tunggu();
+      assert.equal(unduhan(h).length, 2);
+
+      baru.selesai(pdf('attachment; filename="v3-modul.pdf"'));
+      await tunggu();
+      assert.deepEqual(terunduh, ['v3-modul.pdf']);
+      assert.ok(h.tombolUnduh().every((b) => b.props.disabled === false));
+    });
+  }
 });

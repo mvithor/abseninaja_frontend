@@ -3,7 +3,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
-import { cariSemua, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariSemua, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { galatHttp, tertunda, tunggu } from './ujiArsip.js';
 import {
   daftar, dokumen, DOK_KKTP, KKTP, muatPerangkat, pasangPerangkat, PROTA, TA_AKTIF, TA_LALU, TAHUN, URL_DAFTAR,
@@ -72,6 +72,20 @@ describe('daftar perangkat ajar', () => {
     assert.deepEqual(h.tombolUnduh(), []);
     assert.match(h.teks(), /Belum ada berkas yang dapat diunduh\..*Belum ada versi terkirim/);
     assert.match(h.teks(), /Belum diunggah/);
+  });
+
+  it('ukuran tidak terbaca: tanpa label format yang menggantung', async () => {
+    const h = pasangPerangkat(m, () => ok(daftar({
+      dokumen: [
+        dokumen(DOK_KKTP, { pdf: { nama: 'a.pdf', ukuran: null }, word: null }),
+        dokumen('d-2', { pdf: { nama: 'b.pdf', ukuran: 'besar' }, word: { nama: 'b.docx', ukuran: 900 } }),
+      ],
+    })));
+    await tunggu();
+
+    assert.equal(h.tombolUnduh().length, 3);
+    const keterangan = h.semua('Typography').filter((t) => t.props.variant === 'caption').map(teksPohon);
+    assert.deepEqual(keterangan, ['Word 900 B']);
   });
 
   it('status asing tampil netral tanpa menjatuhkan; draf diabaikan', async () => {
@@ -154,6 +168,25 @@ describe('pemilih tahun', () => {
     assert.ok(queryClient.getQueryCache().findAll({ queryKey: ['guru-arsip-perangkat', 'u-2'] }).length > 0);
   });
 
+  it('ganti akun: pemilih tahun akun lama tidak tampil selama akun baru memuat atau sesudah gagal', async () => {
+    const lambat = tertunda();
+    const h = pasangPerangkat(m, (_u, _c, ke) => (ke === 1 ? ok(daftar()) : lambat.janji));
+    await tunggu();
+    assert.notEqual(h.pilihanTahun(), null);
+
+    h.gantiAkun('u-2');
+    h.teks();
+    await tunggu();
+    assert.equal(h.permintaan.length, 2);
+    assert.equal(h.pilihanTahun(), null, 'selama memuat');
+    assert.doesNotMatch(h.teks(), /2026\/2027 \(aktif\)/);
+
+    lambat.gagal(galatHttp(500, {}));
+    await tunggu();
+    assert.match(h.teks(), /Daftar perangkat ajar gagal dimuat\./);
+    assert.equal(h.pilihanTahun(), null, 'sesudah gagal');
+  });
+
   it('jawaban daftar terlambat sesudah ganti tahun tidak ditampilkan', async () => {
     const lambat = tertunda();
     const h = pasangPerangkat(m, (_u, cfg) => (cfg.params ? lambat.janji : ok(daftar())));
@@ -188,6 +221,21 @@ describe('galat daftar', () => {
     assert.equal(h.permintaan.length, 2, 'tahun bawaan dari tembolok, tanpa GET tambahan');
   });
 
+  it('404 berkode pada tahun bawaan: pesan dan Coba lagi, tanpa permintaan berulang', async () => {
+    const h = pasangPerangkat(m, (_u, _c, ke) => (ke === 1
+      ? galatHttp(404, { msg: 'Dokumen tidak ditemukan', kode: 'TIDAK_DITEMUKAN' })
+      : ok(daftar())));
+    await tunggu();
+    assert.match(h.teks(), /Tahun ajaran itu tidak tersedia di Arsip perangkat ajar\./);
+    await tunggu();
+    assert.equal(h.permintaan.length, 1);
+
+    h.tombol('Coba lagi').props.onClick();
+    await tunggu();
+    assert.equal(h.permintaan.length, 2);
+    assert.equal(h.tombolUnduh().length, 5);
+  });
+
   it('404 tanpa kode (server lama): bagian ini tersembunyi', async () => {
     for (const badan of [{ error: 'Endpoint not found' }, { message: 'Tidak ditemukan' }, '<html></html>']) {
       const h = pasangPerangkat(m, () => galatHttp(404, badan));
@@ -210,6 +258,21 @@ describe('galat daftar', () => {
     h.tombol('Tampilkan tahun bawaan').props.onClick();
     h.teks();
     await tunggu();
+    assert.equal(h.tombolUnduh().length, 5);
+  });
+
+  it('400 berkode pada tahun bawaan: Coba lagi mengulang satu GET', async () => {
+    const h = pasangPerangkat(m, (_u, _c, ke) => (ke === 1
+      ? galatHttp(400, { message: 'Parameter tidak sah.', kode: 'PARAMETER_ID_TIDAK_VALID' })
+      : ok(daftar())));
+    await tunggu();
+    assert.match(h.teks(), /Parameter tidak sah\./);
+    assert.equal(h.tombol('Tampilkan tahun bawaan'), null);
+
+    h.tombol('Coba lagi').props.onClick();
+    await tunggu();
+    assert.equal(h.permintaan.length, 2);
+    assert.deepEqual(h.permintaan[1].cfg.params, undefined);
     assert.equal(h.tombolUnduh().length, 5);
   });
 
