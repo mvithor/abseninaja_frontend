@@ -40,8 +40,13 @@ const KartuPerangkat = ({ dokumen, berjalan, onUnduh, pemberitahuan }) => {
   const status = tampilanStatus(dokumen.status);
   const format = formatTersedia(dokumen);
   const sasaran = sasaranDokumen(dokumen);
+  // Ukuran yang tidak terbaca tidak ditampilkan sama sekali, bukan label format tanpa angka.
   const ukuran = format
-    .map((f) => [f.label, ukuranTerbaca(dokumen[f.kunci])].filter(Boolean).join(' '))
+    .map((f) => {
+      const besar = ukuranTerbaca(dokumen[f.kunci]);
+      return besar ? `${f.label} ${besar}` : '';
+    })
+    .filter(Boolean)
     .join(' · ');
 
   return (
@@ -121,7 +126,7 @@ const PerangkatArsip = () => {
   const setPilihan = (isi) => setPilihanTersimpan({ pemilik: userId, ...PILIHAN_AWAL, ...isi });
   const {
     berjalan, galat, tutupGalat, batalkan, unduh,
-  } = useUnduhPerangkat();
+  } = useUnduhPerangkat(userId);
 
   const { data, error, isError, isPending, refetch } = useQuery({
     queryKey: [KUNCI_KUERI_PERANGKAT, userId, pilihan.id],
@@ -187,7 +192,8 @@ const PerangkatArsip = () => {
       const tombol = {
         umum: ['Coba lagi', () => refetch()],
         tahun: ['Coba lagi', () => refetch()],
-        parameter: ['Tampilkan tahun bawaan', kembaliKeBawaan],
+        // Permintaan tahun bawaan sendiri yang ditolak: kembali ke bawaan tidak mengubah apa pun, jadi diulang.
+        parameter: pilihan.id === null ? ['Coba lagi', () => refetch()] : ['Tampilkan tahun bawaan', kembaliKeBawaan],
       }[galatDaftar.jenis];
       return (
         <Alert severity="error">
