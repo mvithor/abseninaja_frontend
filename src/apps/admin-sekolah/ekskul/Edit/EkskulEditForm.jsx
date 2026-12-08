@@ -139,13 +139,13 @@ const EkskulEditForm = ({
                 >
                   <img
                     src={logoLokalUrl}
-                    alt="Preview Logo"
+                    alt="Pratinjau logo"
                     style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
                   />
                 </Box>
               ) : (
                 <Typography variant="body2">
-                  File baru: {ekskulData.logo_file.name}
+                  Berkas baru: {ekskulData.logo_file.name}
                 </Typography>
               )
             ) : ekskulData.logo_url ? (
@@ -162,7 +162,7 @@ const EkskulEditForm = ({
               >
                 <img
                   src={ekskulData.logo_url}
-                  alt="Preview Logo"
+                  alt="Pratinjau logo"
                   style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
                 />
               </Box>
