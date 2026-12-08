@@ -105,7 +105,7 @@ describe('unduhan rekap ekskul', () => {
     h.tombolUnduh()[2].props.onClick();
     await tunggu();
 
-    const kartu = h.semua('Card').map((c) => JSON.stringify(c.props.children).includes('Kosong.'));
+    const kartu = h.semua('ChildCard').map((c) => JSON.stringify(c.props.children).includes('Kosong.'));
     assert.deepEqual(kartu, [false, true]);
     assert.equal(pesanTampil(h).length, 1);
   });

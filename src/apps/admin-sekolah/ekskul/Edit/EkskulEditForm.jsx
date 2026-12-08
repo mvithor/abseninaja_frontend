@@ -102,8 +102,8 @@ const EkskulEditForm = ({
           {/* Semester baru dan libur semester: detail datang tanpa pembina, dan server menolak daftar kosong. */}
           {!ekskulData.pembinaTerpilih?.length && (
             <Alert severity={pembinaWajib ? "error" : "info"} sx={{ mt: 1 }}>
-              Belum ada pembina untuk semester aktif. Pembina semester aktif perlu dipilih lagi sebelum menyimpan;
-              pembina semester sebelumnya tetap tersimpan sebagai riwayat.
+              Belum ada pembina untuk semester aktif. Pembina perlu dipilih lagi sebelum menyimpan. Pembina semester
+              sebelumnya tetap tersimpan sebagai riwayat.
             </Alert>
           )}
           {isPegawaiError && (
@@ -139,13 +139,13 @@ const EkskulEditForm = ({
                 >
                   <img
                     src={logoLokalUrl}
-                    alt="Preview Logo"
+                    alt="Pratinjau logo"
                     style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
                   />
                 </Box>
               ) : (
                 <Typography variant="body2">
-                  File baru: {ekskulData.logo_file.name}
+                  Berkas baru: {ekskulData.logo_file.name}
                 </Typography>
               )
             ) : ekskulData.logo_url ? (
@@ -162,7 +162,7 @@ const EkskulEditForm = ({
               >
                 <img
                   src={ekskulData.logo_url}
-                  alt="Preview Logo"
+                  alt="Pratinjau logo"
                   style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
                 />
               </Box>

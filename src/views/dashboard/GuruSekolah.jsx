@@ -60,7 +60,7 @@ const DashboardGuruSekolah = () => {
       <Box sx={{ mb: 3 }}>
         <Typography variant="h4">Selamat datang, {user?.name || 'Guru'}</Typography>
         <Typography variant="body1" color="text.secondary">
-          Pantau dan lengkapi perangkat ajar Anda untuk {semester ? labelSemester(semester) : 'semester aktif'}.
+          Pantau dan lengkapi perangkat ajar untuk {semester ? labelSemester(semester) : 'semester aktif'}.
         </Typography>
       </Box>
 
@@ -88,7 +88,7 @@ const DashboardGuruSekolah = () => {
         </Alert>
       ) : penugasanList.length === 0 ? (
         <Alert severity="info">
-          Anda belum memiliki penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.
+          Belum ada penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.
         </Alert>
       ) : (
         <Grid container spacing={3}>

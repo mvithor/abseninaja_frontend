@@ -51,8 +51,8 @@ const EkskulEdit = () => {
   });
 
   return (
-    <PageContainer title="Edit Ekstrakurikuler" description="Edit Ekstrakurikuler">
-      <ParentCard title=" Form Edit Ekstrakurikuler">
+    <PageContainer title="Edit Ekskul" description="Edit Ekskul">
+      <ParentCard title="Form Edit Ekskul">
         {potret ? (
           <IsiEkskulEdit key={`${potret.id}-${potret.versi}`} id={id} awal={potret.data} />
         ) : (

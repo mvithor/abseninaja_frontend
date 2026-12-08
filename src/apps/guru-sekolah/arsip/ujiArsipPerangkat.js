@@ -101,6 +101,8 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
   const dangkal = renderDangkal(m.perangkat.default);
   const pohon = () => perluas(dangkal.render());
   const semua = (nama) => cariSemua(pohon(), (_e, n) => n === nama);
+  // Elemen tema (`theme-elements/Custom*`) ditiru lewat `styled`, jadi dikenali dari `type.name`.
+  const semuaTema = (nama) => cariSemua(pohon(), (e) => e.type?.name === nama);
   const teks = () => {
     const kumpulan = [];
     cariSemua(pohon(), (el) => {
@@ -120,7 +122,15 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
     gantiAkun: (id) => { globalThis.__uji.state = { user: { userId: id } }; },
     tombolUnduh: () => semua('Button').filter((b) => b.props['data-unduh']),
     tombol: (label) => semua('Button').find((b) => teksPohon(b) === label) ?? null,
-    pilihanTahun: () => semua('TextField')[0] ?? null,
+    pilihanTahun: () => semuaTema('CustomSelect')[0] ?? null,
+    // Nama aksesibel pemilih: label yang `htmlFor`-nya id pemilih dan `id`-nya `labelId` pemilih.
+    labelTahun: () => {
+      const pilih = semuaTema('CustomSelect')[0];
+      const label = semuaTema('CustomFormLabel')
+        .find((l) => Boolean(pilih?.props?.id && pilih?.props?.labelId)
+          && l.props.htmlFor === pilih.props.id && l.props.id === pilih.props.labelId);
+      return label ? teksPohon(label) : null;
+    },
     bongkar: dangkal.bongkar,
   };
 }

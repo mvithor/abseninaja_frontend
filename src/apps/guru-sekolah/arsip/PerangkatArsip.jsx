@@ -5,20 +5,26 @@ import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, Chip, CircularProgress, MenuItem, Stack, Typography,
 } from '@mui/material';
 import { IconDownload } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import ChildCard from 'src/components/shared/ChildCard';
 import {
   formatTersedia, galatDaftarPerangkat, kelompokPerSemesterPerangkat, kunciUnduhPerangkat, labelTahunPerangkat,
   ruteBelumAda, sasaranDokumen, tampilanStatus, tanggalUnggah, ukuranTerbaca, uraiArsipPerangkat,
   URL_ARSIP_PERANGKAT,
 } from './arsipPerangkat';
+import { GAYA_GALAT_DAFTAR } from './gayaGalatDaftar';
 import useUnduhPerangkat from './useUnduhPerangkat';
 
 export const KUNCI_KUERI_PERANGKAT = 'guru-arsip-perangkat';
 const ID_JUDUL = 'judul-arsip-perangkat';
+const ID_TAHUN = 'arsip-perangkat-tahun';
+const ID_LABEL_TAHUN = `${ID_TAHUN}-label`;
 const LARIK_KOSONG = Object.freeze([]);
 // `id` null = tahun bawaan server; memilih tahun bawaan lagi memakai tembolok yang sama.
 const PILIHAN_AWAL = Object.freeze({ id: null, bawaan: null, catatan: null });
@@ -50,53 +56,51 @@ const KartuPerangkat = ({ dokumen, berjalan, onUnduh, pemberitahuan }) => {
     .join(' · ');
 
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography variant="subtitle1" component="h4" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-            {dokumen.jenis}
-          </Typography>
-          <Chip size="small" variant="outlined" color={status.warna} label={status.label} />
-        </Box>
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-          {`${dokumen.mapel} · Kelas ${dokumen.kelas}`}
+    <ChildCard>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography variant="subtitle1" component="h4" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+          {dokumen.jenis}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{rincianVersi(dokumen)}</Typography>
-        {format.length > 0 ? (
-          <>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-              {format.map((f) => {
-                // Tombol yang berjalan tidak di-`disabled` supaya fokus papan ketik tetap; klik ulang diabaikan.
-                const sedang = berjalan === kunciUnduhPerangkat(dokumen, f.kunci);
-                return (
-                  <Button
-                    key={f.kunci}
-                    data-unduh={f.kunci}
-                    size="small"
-                    variant="outlined"
-                    startIcon={sedang ? <CircularProgress size={16} /> : <IconDownload size={16} />}
-                    disabled={Boolean(berjalan) && !sedang}
-                    aria-disabled={sedang || undefined}
-                    onClick={() => onUnduh(dokumen, f.kunci)}
-                    aria-label={`${sedang ? 'Mengunduh' : 'Unduh'} ${f.label} ${sasaran}`}
-                  >
-                    {`${sedang ? 'Mengunduh' : 'Unduh'} ${f.label}`}
-                  </Button>
-                );
-              })}
-            </Box>
-            {ukuran && (
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>{ukuran}</Typography>
-            )}
-          </>
-        ) : (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-            Belum ada berkas yang dapat diunduh.
-          </Typography>
-        )}
-        {pemberitahuan}
-      </CardContent>
-    </Card>
+        <Chip size="small" variant="outlined" color={status.warna} label={status.label} />
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+        {`${dokumen.mapel} · Kelas ${dokumen.kelas}`}
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{rincianVersi(dokumen)}</Typography>
+      {format.length > 0 ? (
+        <>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {format.map((f) => {
+              // Tombol yang berjalan tidak di-`disabled` supaya fokus papan ketik tetap; klik ulang diabaikan.
+              const sedang = berjalan === kunciUnduhPerangkat(dokumen, f.kunci);
+              return (
+                <Button
+                  key={f.kunci}
+                  data-unduh={f.kunci}
+                  size="small"
+                  variant="outlined"
+                  startIcon={sedang ? <CircularProgress size={16} /> : <IconDownload size={16} />}
+                  disabled={Boolean(berjalan) && !sedang}
+                  aria-disabled={sedang || undefined}
+                  onClick={() => onUnduh(dokumen, f.kunci)}
+                  aria-label={`${sedang ? 'Mengunduh' : 'Unduh'} ${f.label} ${sasaran}`}
+                >
+                  {`${sedang ? 'Mengunduh' : 'Unduh'} ${f.label}`}
+                </Button>
+              );
+            })}
+          </Box>
+          {ukuran && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>{ukuran}</Typography>
+          )}
+        </>
+      ) : (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+          Belum ada berkas yang dapat diunduh.
+        </Typography>
+      )}
+      {pemberitahuan}
+    </ChildCard>
   );
 };
 
@@ -196,13 +200,14 @@ const PerangkatArsip = () => {
         parameter: pilihan.id === null ? ['Coba lagi', () => refetch()] : ['Tampilkan tahun bawaan', kembaliKeBawaan],
       }[galatDaftar.jenis];
       return (
-        <Alert severity="error">
+        <Alert
+          severity="error"
+          sx={GAYA_GALAT_DAFTAR}
+          action={tombol ? (
+            <Button color="inherit" size="small" onClick={tombol[1]} sx={{ whiteSpace: 'nowrap' }}>{tombol[0]}</Button>
+          ) : undefined}
+        >
           {galatDaftar.pesan}
-          {tombol && (
-            <Box sx={{ mt: 1 }}>
-              <Button size="small" variant="outlined" color="inherit" onClick={tombol[1]}>{tombol[0]}</Button>
-            </Box>
-          )}
         </Alert>
       );
     }
@@ -240,18 +245,21 @@ const PerangkatArsip = () => {
           </Typography>
         </Box>
         {daftarTahun.length > 0 && (
-          <TextField
-            select
-            size="small"
-            label="Tahun ajaran perangkat ajar"
-            value={daftarTahun.some((t) => t.id === tahunTampil) ? tahunTampil : ''}
-            onChange={(e) => pilihTahun(e.target.value)}
-            sx={{ minWidth: 220, width: { xs: '100%', sm: 'auto' } }}
-          >
-            {daftarTahun.map((tahun) => (
-              <MenuItem key={tahun.id} value={tahun.id}>{labelTahunPerangkat(tahun)}</MenuItem>
-            ))}
-          </TextField>
+          <Box sx={{ minWidth: 220, width: { xs: '100%', sm: 'auto' } }}>
+            <CustomFormLabel id={ID_LABEL_TAHUN} htmlFor={ID_TAHUN} sx={{ mt: 0 }}>Tahun ajaran perangkat ajar</CustomFormLabel>
+            <CustomSelect
+              id={ID_TAHUN}
+              labelId={ID_LABEL_TAHUN}
+              size="small"
+              fullWidth
+              value={daftarTahun.some((t) => t.id === tahunTampil) ? tahunTampil : ''}
+              onChange={(e) => pilihTahun(e.target.value)}
+            >
+              {daftarTahun.map((tahun) => (
+                <MenuItem key={tahun.id} value={tahun.id}>{labelTahunPerangkat(tahun)}</MenuItem>
+              ))}
+            </CustomSelect>
+          </Box>
         )}
       </Box>
       {pilihan.catatan && (

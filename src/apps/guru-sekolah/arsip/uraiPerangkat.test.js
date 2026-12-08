@@ -107,7 +107,7 @@ describe('tampilan', () => {
   });
 
   it('label tahun memuat nama, aktif, dan jumlah', () => {
-    assert.equal(labelTahunPerangkat({ nama: '2026/2027', aktif: true, jumlah: 0 }), '2026/2027 (aktif), 0 dokumen');
+    assert.equal(labelTahunPerangkat({ nama: '2026/2027', aktif: true, jumlah: 0 }), '2026/2027 (Aktif), 0 dokumen');
     assert.equal(labelTahunPerangkat({ nama: '2025/2026', aktif: false, jumlah: null }), '2025/2026');
   });
 });
