@@ -1,13 +1,25 @@
 import { useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, Box, Typography, Switch, FormControlLabel,
-  CircularProgress, Alert, IconButton, Divider,
+  Button, Box, Typography, Switch, FormControlLabel,
+  CircularProgress, IconButton, Divider,
 } from '@mui/material';
-import { IconDownload, IconX, IconCalendar } from '@tabler/icons-react';
+import Grid from '@mui/material/Grid';
+import { IconDownload, IconX } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
+import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+// Isian tanggal memakai CustomFormLabel + CustomTextField seperti IsianTanggalSemester; id dipakai htmlFor.
+const IsianTanggal = ({ id, label, value, onChange }) => (
+  <Grid size={{ xs: 12, sm: 6 }}>
+    <CustomFormLabel htmlFor={id} sx={{ mt: 0 }}>{label}</CustomFormLabel>
+    <CustomTextField id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} size="small" fullWidth />
+  </Grid>
+);
 
 const awalBulanIni = () => {
   const d = new Date();
@@ -31,7 +43,7 @@ const ExportLaporanKehadiranDialog = ({ open, onClose }) => {
       return;
     }
     if (tanggalMulai > tanggalAkhir) {
-      setError('Tanggal mulai tidak boleh lebih besar dari tanggal akhir.');
+      setError('Tanggal mulai tidak boleh sesudah tanggal akhir.');
       return;
     }
     if (withPrev && (!prevMulai || !prevAkhir)) {
@@ -84,60 +96,40 @@ const ExportLaporanKehadiranDialog = ({ open, onClose }) => {
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ pb: 1 }}>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <Box>
-            <Typography variant="subtitle1" fontWeight={700}>
-              Export Laporan Kehadiran Gerbang
-            </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              PDF digenerate langsung dari server · format resmi AbseniNaja
-            </Typography>
-          </Box>
-          <IconButton size="small" onClick={handleClose} disabled={loading} sx={{ mt: -0.5 }}>
-            <IconX size={18} />
-          </IconButton>
-        </Box>
+    <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth aria-labelledby="judul-unduh-laporan-kehadiran">
+      <DialogTitle id="judul-unduh-laporan-kehadiran" sx={{ fontWeight: 600, pb: 0.5, pr: 6 }}>
+        Unduh Laporan Kehadiran Gerbang
       </DialogTitle>
+      <IconButton
+        size="small"
+        aria-label="Tutup"
+        onClick={handleClose}
+        disabled={loading}
+        sx={{ position: 'absolute', right: 12, top: 12 }}
+      >
+        <IconX size={18} />
+      </IconButton>
+      <Typography variant="caption" sx={{ display: 'block', px: 3, pb: 1.5, color: 'text.secondary' }}>
+        Laporan berupa berkas PDF.
+      </Typography>
 
       <Divider />
 
       <DialogContent sx={{ pt: 2.5 }}>
         {error && (
-          <Alert severity="error" sx={{ mb: 2, fontSize: '0.8rem' }} onClose={() => setError('')}>
+          <AlertOtomatis severity="error" durasi={0} tombolTutup onTutup={() => setError('')} sx={{ mb: 2 }}>
             {error}
-          </Alert>
+          </AlertOtomatis>
         )}
 
-        {/* Periode Laporan */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-          <IconCalendar size={16} color="#6366F1" />
-          <Typography variant="subtitle2" fontWeight={700}>
-            Periode Laporan
-          </Typography>
-        </Box>
+        <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+          Periode laporan
+        </Typography>
 
-        <Box sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
-          <TextField
-            label="Tanggal Mulai"
-            type="date"
-            value={tanggalMulai}
-            onChange={(e) => setTanggalMulai(e.target.value)}
-            InputLabelProps={{ shrink: true }}
-            size="small"
-            fullWidth
-          />
-          <TextField
-            label="Tanggal Akhir"
-            type="date"
-            value={tanggalAkhir}
-            onChange={(e) => setTanggalAkhir(e.target.value)}
-            InputLabelProps={{ shrink: true }}
-            size="small"
-            fullWidth
-          />
-        </Box>
+        <Grid container spacing={1.5} sx={{ mb: 2 }}>
+          <IsianTanggal id="laporan-tanggal-mulai" label="Tanggal mulai" value={tanggalMulai} onChange={setTanggalMulai} />
+          <IsianTanggal id="laporan-tanggal-akhir" label="Tanggal akhir" value={tanggalAkhir} onChange={setTanggalAkhir} />
+        </Grid>
 
         <Divider sx={{ mb: 2 }} />
 
@@ -156,7 +148,7 @@ const ExportLaporanKehadiranDialog = ({ open, onClose }) => {
                 Sertakan perbandingan periode sebelumnya
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Menambahkan seksi tren &amp; grafik perbandingan di PDF
+                PDF memuat tambahan tren dan grafik perbandingan.
               </Typography>
             </Box>
           }
@@ -164,56 +156,24 @@ const ExportLaporanKehadiranDialog = ({ open, onClose }) => {
         />
 
         {withPrev && (
-          <Box sx={{ display: 'flex', gap: 1.5, mt: 1 }}>
-            <TextField
-              label="Mulai Pembanding"
-              type="date"
-              value={prevMulai}
-              onChange={(e) => setPrevMulai(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-              fullWidth
-            />
-            <TextField
-              label="Akhir Pembanding"
-              type="date"
-              value={prevAkhir}
-              onChange={(e) => setPrevAkhir(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-              fullWidth
-            />
-          </Box>
+          <Grid container spacing={1.5} sx={{ mt: 1 }}>
+            <IsianTanggal id="laporan-mulai-pembanding" label="Tanggal mulai pembanding" value={prevMulai} onChange={setPrevMulai} />
+            <IsianTanggal id="laporan-akhir-pembanding" label="Tanggal akhir pembanding" value={prevAkhir} onChange={setPrevAkhir} />
+          </Grid>
         )}
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-        <Button
-          onClick={handleClose}
-          disabled={loading}
-          size="small"
-          sx={{ textTransform: 'none', color: 'text.secondary' }}
-        >
+        <Button variant="outlined" color="secondary" disabled={loading} onClick={handleClose}>
           Batal
         </Button>
         <Button
           variant="contained"
-          size="small"
-          startIcon={
-            loading
-              ? <CircularProgress size={13} color="inherit" />
-              : <IconDownload size={15} />
-          }
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <IconDownload size={16} />}
           onClick={handleDownload}
           disabled={loading || !tanggalMulai || !tanggalAkhir}
-          sx={{
-            textTransform: 'none',
-            fontWeight: 600,
-            borderRadius: '8px',
-            minWidth: 130,
-          }}
         >
-          {loading ? 'Mengunduh...' : 'Download PDF'}
+          {loading ? 'Mengunduh...' : 'Unduh PDF'}
         </Button>
       </DialogActions>
     </Dialog>

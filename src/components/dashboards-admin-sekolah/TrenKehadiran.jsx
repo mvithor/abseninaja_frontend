@@ -1,5 +1,4 @@
-import { Box, Typography, CircularProgress, Divider, useTheme } from '@mui/material';
-import { IconAlertTriangle } from '@tabler/icons-react';
+import { Alert, Box, Typography, CircularProgress, Divider, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
@@ -72,7 +71,7 @@ const TrenKehadiran = () => {
           Tren kehadiran 7 hari
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-          % hadir harian
+          Persentase hadir per hari
         </Typography>
       </Box>
 
@@ -173,23 +172,13 @@ const TrenKehadiran = () => {
             ))}
           </Box>
 
-          {/* ── Anomali ── */}
+          {/* ── Jumat di bawah 75% ── */}
           {anomaly && (
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 0.5,
-                p: 1,
-                backgroundColor: isDark ? 'rgba(251,191,36,0.1)' : '#FEF3C7',
-                borderRadius: '6px',
-              }}
-            >
-              <IconAlertTriangle size={12} color="#D97706" style={{ marginTop: 2, flexShrink: 0 }} />
-              <Typography sx={{ fontSize: '0.65rem', color: isDark ? '#FCD34D' : '#92400E' }}>
-                Jumat konsisten {anomaly.persen}% — pola permanen, bukan anomali
+            <Alert severity="warning" sx={{ py: 0 }}>
+              <Typography variant="caption">
+                Kehadiran hari Jumat {anomaly.persen}%, di bawah 75%.
               </Typography>
-            </Box>
+            </Alert>
           )}
         </>
       )}

@@ -21,7 +21,7 @@ const fetchPerizinanSiswa = async () => {
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching perizinan siswa:', error);
         }
-        throw new Error('Terjadi kesalahan saat mengambil data perizinan siswa. Silakan coba lagi'); 
+        throw new Error('Terjadi kesalahan saat mengambil data perizinan murid. Silakan coba lagi.'); 
     }
 };
 
@@ -61,8 +61,8 @@ const PerizinanSiswaList = () => {
     };
 
     return (
-        <PageContainer title="Perizinan Siswa" description="Perizinan Siswa">
-            <ParentCard title="Perizinan Siswa">
+        <PageContainer title="Perizinan Murid" description="Perizinan Murid">
+            <ParentCard title="Perizinan Murid">
                 <Box
                     sx={{
                         display: 'flex',
@@ -76,7 +76,7 @@ const PerizinanSiswaList = () => {
                 <SearchButton
                     value={searchQuery}
                     onChange={handleSearchChange}
-                    placeholder="Cari Siswa"
+                    placeholder="Cari Nama Murid"
                 />
                 <FilterButton/>
                 </Box>

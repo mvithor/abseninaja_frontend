@@ -15,9 +15,9 @@ const fetchPerizinanSiswaById = async (id) => {
         return response.data.data;
     } catch (error) {
         if (process.env.NODE_ENV !== 'production') {
-            console.error('Error fetching perizinan pegawai:', error);
+            console.error('Error fetching perizinan siswa:', error);
           }
-        throw new Error('Terjadi kesalahan saat mengambil data perizinan. Silakan coba lagi');
+        throw new Error('Terjadi kesalahan saat mengambil data perizinan murid. Silakan coba lagi.');
     }
 };
 
@@ -140,8 +140,8 @@ const IsiPerizinanSiswaEdit = ({ id }) => {
   const berkasLampiran = data?.berkas ?? null;
 
   return (
-    <PageContainer title="Edit Perizinan Siswa" description="Edit Perizinan Siswa">
-        <ParentCard title="Edit Perizinan Siswa">
+    <PageContainer title="Edit Perizinan Murid" description="Edit Perizinan Murid">
+        <ParentCard title="Edit Perizinan Murid">
             <Alerts error={error || (isError && queryError?.message)} success={success} />
             {keputusan.pesan && (
               <AlertOtomatis severity="warning" durasi={0} tombolTutup onTutup={keputusan.tutup} sx={{ mb: 5 }}>

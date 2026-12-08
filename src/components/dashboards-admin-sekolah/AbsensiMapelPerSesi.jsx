@@ -22,7 +22,7 @@ const COLS = [
   { label: 'Guru',   width: '26%' },
   { label: 'Mapel',  width: '24%' },
   { label: 'Kelas',  width: 52 },
-  { label: 'H/A',    width: 42 },
+  { label: 'Hadir',  width: 52 },
   { label: 'Status', width: '22%' },
 ];
 
@@ -123,9 +123,10 @@ const AbsensiMapelPerSesi = () => {
             sx={{
               maxHeight: TABLE_MAX_H,
               overflowY: 'auto',
+              overflowX: 'auto',
               borderRadius: '8px',
               border: `1px solid ${theme.palette.divider}`,
-              '&::-webkit-scrollbar': { width: 4 },
+              '&::-webkit-scrollbar': { width: 4, height: 4 },
               '&::-webkit-scrollbar-track': { background: 'transparent' },
               '&::-webkit-scrollbar-thumb': {
                 background: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.18)',
@@ -141,6 +142,7 @@ const AbsensiMapelPerSesi = () => {
               stickyHeader
               sx={{
                 tableLayout: 'fixed',
+                minWidth: 520,
                 '& td, & th': { py: '7px', px: '8px', fontSize: '0.75rem', lineHeight: 1.4 },
               }}
             >
@@ -209,10 +211,10 @@ const AbsensiMapelPerSesi = () => {
                       <Typography sx={{ fontSize: '0.75rem' }}>{row.nama_kelas || '-'}</Typography>
                     </TableCell>
 
-                    {/* H/A */}
+                    {/* Hadir dari total murid */}
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                        {row.hadir != null ? `${row.hadir}/${row.total}` : '—'}
+                        {row.hadir != null ? `${row.hadir}/${row.total}` : '-'}
                       </Typography>
                     </TableCell>
 

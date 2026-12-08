@@ -98,7 +98,8 @@ const PerizinanPegawaiWidget = () => {
             <Chip
               label={`${pendingTotal} menunggu`}
               size="small"
-              sx={{ fontSize: '0.65rem', height: 18, backgroundColor: '#FEE2E2', color: '#991B1B', fontWeight: 600 }}
+              color="error"
+              variant="outlined"
             />
           )}
         </Box>

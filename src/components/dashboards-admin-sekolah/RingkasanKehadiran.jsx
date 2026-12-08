@@ -69,7 +69,7 @@ const RingkasanKehadiran = () => {
         border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
         <Typography variant="overline" fontWeight={700} sx={{ color: 'text.secondary', letterSpacing: 1 }}>
           RINGKASAN KEHADIRAN HARI INI
         </Typography>
@@ -94,7 +94,7 @@ const RingkasanKehadiran = () => {
           <StatItem
             label="Hadir masuk"
             value={hadir}
-            sub={persen ? `${persen}% siswa aktif` : undefined}
+            sub={persen ? `${persen.replace('.', ',')}% dari murid aktif` : undefined}
             color="#059669"
           />
           <StatItem
