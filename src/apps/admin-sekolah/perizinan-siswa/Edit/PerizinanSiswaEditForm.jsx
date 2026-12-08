@@ -12,10 +12,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { IconUser, IconBuilding, IconPhone, IconCategory, IconCategory2, IconClock } from '@tabler/icons-react';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
-import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import CloseIcon from '@mui/icons-material/Close';
+import {
+  IconUser, IconBuilding, IconPhone, IconCategory, IconCategory2, IconClock, IconFileTypePdf, IconPhoto, IconX,
+} from '@tabler/icons-react';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
@@ -153,7 +152,7 @@ const PerizinanSiswaEditForm = ({
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -5 }}>
       <Grid container spacing={2} rowSpacing={1}>
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="nama_siswa" sx={{ mt: 3 }}>Nama Siswa</CustomFormLabel>
+          <CustomFormLabel htmlFor="nama_siswa" sx={{ mt: 3 }}>Nama Murid</CustomFormLabel>
           <CustomOutlinedInput
             id="nama_siswa"
             name="nama_siswa"
@@ -175,7 +174,7 @@ const PerizinanSiswaEditForm = ({
           />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="nama_wali_utama" sx={{ mt: 3 }}>Nama Wali Siswa</CustomFormLabel>
+          <CustomFormLabel htmlFor="nama_wali_utama" sx={{ mt: 3 }}>Nama Wali Murid</CustomFormLabel>
           <CustomOutlinedInput
             id="nama_wali_utama"
             name="nama_wali_utama"
@@ -280,16 +279,16 @@ const PerizinanSiswaEditForm = ({
                 startAdornment={
                   <InputAdornment position="start">
                     {tampilanLampiran.isPdf ? (
-                      <PictureAsPdfIcon fontSize="small" />
+                      <IconFileTypePdf size={20} />
                     ) : (
-                      <ImageOutlinedIcon fontSize="small" />
+                      <IconPhoto size={20} />
                     )}
                   </InputAdornment>
                 }
               />
               <TombolBerkas
                 berkas={tampilanLampiran.berkas}
-                judulDialog="Lampiran Perizinan Siswa"
+                judulDialog="Lampiran Perizinan Murid"
                 tampilkanUkuran
               />
             </Stack>
@@ -303,7 +302,7 @@ const PerizinanSiswaEditForm = ({
                 },
               }}
               role="button"
-              aria-label="Buka preview lampiran"
+              aria-label="Buka pratinjau lampiran"
             >
               <CustomOutlinedInput
                 id="lampiran"
@@ -314,9 +313,9 @@ const PerizinanSiswaEditForm = ({
                 startAdornment={
                   <InputAdornment position="start">
                     {isPdf ? (
-                      <PictureAsPdfIcon fontSize="small" />
+                      <IconFileTypePdf size={20} />
                     ) : (
-                      <ImageOutlinedIcon fontSize="small" />
+                      <IconPhoto size={20} />
                     )}
                   </InputAdornment>
                 }
@@ -337,7 +336,7 @@ const PerizinanSiswaEditForm = ({
                         handleOpenPreview(e);
                       }}
                     >
-                      Preview
+                      Pratinjau
                     </Typography>
                   </InputAdornment>
                 }
@@ -367,8 +366,8 @@ const PerizinanSiswaEditForm = ({
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton type="submit" disabled={tombolNonaktif}>Simpan</SubmitButton>
-        <CancelButton onClick={handleCancel}>Batal</CancelButton>
+        <SubmitButton disabled={tombolNonaktif}>Simpan</SubmitButton>
+        <CancelButton onClick={handleCancel} />
       </Box>
       <Dialog
         open={previewOpen}
@@ -378,9 +377,9 @@ const PerizinanSiswaEditForm = ({
         aria-labelledby="preview-lampiran-title"
       >
         <DialogTitle id="preview-lampiran-title" sx={{ pr: 6 }}>
-          Preview Lampiran
-          <IconButton aria-label="close" onClick={handleClosePreview} sx={{ position: 'absolute', right: 8, top: 8 }}>
-            <CloseIcon />
+          Pratinjau Lampiran
+          <IconButton aria-label="Tutup pratinjau lampiran" onClick={handleClosePreview} sx={{ position: 'absolute', right: 8, top: 8 }}>
+            <IconX size={18} />
           </IconButton>
         </DialogTitle>
 
@@ -394,7 +393,7 @@ const PerizinanSiswaEditForm = ({
               {signedError}
             </AlertOtomatis>
           ) : !signedUrl ? (
-            <Typography variant="body2">URL lampiran tidak tersedia</Typography>
+            <Typography variant="body2">Tautan lampiran tidak tersedia</Typography>
           ) : isPdf ? (
             <Box sx={{ position: 'relative', pt: '56.25%', bgcolor: 'background.default', borderRadius: 1, overflow: 'hidden' }}>
               <iframe
@@ -422,7 +421,7 @@ const PerizinanSiswaEditForm = ({
                 Buka di tab baru
               </MuiLink>
             ) : (
-              'URL lampiran tidak tersedia'
+              'Tautan lampiran tidak tersedia'
             )}
           </Typography>
         </DialogContent>
@@ -431,7 +430,7 @@ const PerizinanSiswaEditForm = ({
         <DialogPratinjauBerkas
           buka={pratinjauBerkasBuka}
           berkas={berkasDariEndpoint}
-          judul="Lampiran Perizinan Siswa"
+          judul="Lampiran Perizinan Murid"
           onTutup={() => setPratinjauBerkasBuka(false)}
         />
       ) : null}

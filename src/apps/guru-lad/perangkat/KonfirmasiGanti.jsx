@@ -31,7 +31,7 @@ export default function KonfirmasiGanti({
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: 3 }}>
         <Button autoFocus onClick={onBatal}>Batal</Button>
-        <Button variant="contained" color="warning" onClick={onSetuju}>Ganti dan terapkan</Button>
+        <Button variant="contained" color="error" onClick={onSetuju}>Ganti dan terapkan</Button>
       </DialogActions>
     </Dialog>
   );

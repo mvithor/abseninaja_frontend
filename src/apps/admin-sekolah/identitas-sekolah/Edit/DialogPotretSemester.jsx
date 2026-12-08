@@ -1,8 +1,9 @@
 import { useId } from 'react';
 import PropTypes from 'prop-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormHelperText, Stack, Typography } from '@mui/material';
 import SubmitButton from 'src/components/button-group/SubmitButton';
-import KolomIsian from 'src/apps/guru-lad/komponen/KolomIsian';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import { LABEL_BIDANG, panjangKarakter } from '../identitasSekolah';
 import { BATAS_NAMA_POTRET } from '../potretSemester';
 
@@ -22,19 +23,37 @@ const DialogPotretSemester = ({
   onSelesaiTutup,
 }) => {
   const idJudul = useId();
-  const isiTeks = (bidang, props) => (
-    <KolomIsian
-      id={`potret-${bidang}`}
-      name={bidang}
-      label={LABEL_BIDANG[bidang]}
-      value={isian[bidang]}
-      // Server menolak karakter kontrol; baris baru dan tab dari tempelan dijadikan spasi.
-      onChange={(e) => onUbah(bidang, e.target.value.replace(/[\r\n\t]+/g, ' '))}
-      galat={galat[bidang]}
-      disabled={mengirim}
-      {...props}
-    />
-  );
+  // Label dan isian sama dengan formulir identitas di atasnya. Galat merah diumumkan pembaca layar;
+  // bantuan tetap netral di bawahnya dan ikut menjelaskan isian, seperti KolomIsian.
+  const isiTeks = (bidang, { bantuan, inputMode, ...props }) => {
+    const id = `potret-${bidang}`;
+    const pesanGalat = galat[bidang];
+    const idBantuan = `${id}-bantuan`;
+    const bantuanTerpisah = Boolean(pesanGalat && bantuan);
+    return (
+      <Box>
+        <CustomFormLabel htmlFor={id} sx={{ mt: 0 }}>{LABEL_BIDANG[bidang]}</CustomFormLabel>
+        <CustomTextField
+          id={id}
+          name={bidang}
+          value={isian[bidang]}
+          // Server menolak karakter kontrol; baris baru dan tab dari tempelan dijadikan spasi.
+          onChange={(e) => onUbah(bidang, e.target.value.replace(/[\r\n\t]+/g, ' '))}
+          disabled={mengirim}
+          error={Boolean(pesanGalat)}
+          helperText={pesanGalat || bantuan}
+          slotProps={{
+            // Kunci hanya diisi saat ada bantuan terpisah; nilai undefined akan menghapus id bantuan bawaan TextField.
+            htmlInput: { inputMode, ...(bantuanTerpisah && { 'aria-describedby': `${id}-helper-text ${idBantuan}` }) },
+            formHelperText: { role: pesanGalat ? 'alert' : undefined },
+          }}
+          fullWidth
+          {...props}
+        />
+        {bantuanTerpisah ? <FormHelperText id={idBantuan} variant="outlined">{bantuan}</FormHelperText> : null}
+      </Box>
+    );
+  };
 
   return (
     <Dialog

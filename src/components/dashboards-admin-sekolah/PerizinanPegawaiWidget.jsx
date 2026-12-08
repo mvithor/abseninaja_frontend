@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Box, Typography, Chip, CircularProgress, IconButton,
+  Box, Button, Typography, Chip, CircularProgress,
   Avatar, useTheme, Divider,
 } from '@mui/material';
-import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
+import { IconArrowRight } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
@@ -23,6 +23,9 @@ const updateStatus = async ({ id, status }) => {
 
 const initials = (name = '') =>
   name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+
+// Nama dan tanggal izin membedakan tombol bila satu orang punya lebih dari satu izin menunggu.
+const labelTombol = (aksi, item) => [aksi, 'izin', item.nama_pegawai, item.tanggal_izin].filter(Boolean).join(' ');
 
 const JENIS_COLOR = {
   Sakit: { bg: '#FEE2E2', color: '#991B1B' },
@@ -93,7 +96,7 @@ const PerizinanPegawaiWidget = () => {
           </Typography>
           {pendingTotal > 0 && (
             <Chip
-              label={`${pendingTotal} pending`}
+              label={`${pendingTotal} menunggu`}
               size="small"
               sx={{ fontSize: '0.65rem', height: 18, backgroundColor: '#FEE2E2', color: '#991B1B', fontWeight: 600 }}
             />
@@ -131,7 +134,7 @@ const PerizinanPegawaiWidget = () => {
               <Box key={item.id}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
                   <Avatar
-                    sx={{ width: 32, height: 32, fontSize: '0.7rem', backgroundColor: '#6366F1', flexShrink: 0 }}
+                    sx={{ width: 32, height: 32, fontSize: '0.7rem', backgroundColor: 'primary.main', color: 'primary.contrastText', flexShrink: 0 }}
                   >
                     {initials(item.nama_pegawai)}
                   </Avatar>
@@ -139,7 +142,7 @@ const PerizinanPegawaiWidget = () => {
                     <Typography variant="caption" fontWeight={700} noWrap sx={{ display: 'block' }}>
                       {item.nama_pegawai || '-'}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap>
+                    <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', overflowWrap: 'anywhere' }}>
                       <Box
                         component="span"
                         sx={{
@@ -155,32 +158,29 @@ const PerizinanPegawaiWidget = () => {
                       · {item.tanggal_izin}
                     </Typography>
                   </Box>
-                  <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
-                    <IconButton
-                      size="small"
-                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
-                      onClick={() => putuskan(item.id, 'Disetujui')}
-                      sx={{
-                        backgroundColor: '#D1FAE5', color: '#065F46', borderRadius: '6px',
-                        px: 1, py: 0.5,
-                        '&:hover': { backgroundColor: '#A7F3D0' },
-                      }}
-                    >
-                      <IconCheck size={13} />
-                      <Typography variant="caption" fontWeight={700} sx={{ ml: 0.3 }}>OK</Typography>
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
-                      onClick={() => putuskan(item.id, 'Ditolak')}
-                      sx={{
-                        backgroundColor: '#FEE2E2', color: '#991B1B', borderRadius: '6px',
-                        '&:hover': { backgroundColor: '#FECACA' },
-                      }}
-                    >
-                      <IconX size={13} />
-                    </IconButton>
-                  </Box>
+                </Box>
+                {/* Tombol di baris sendiri di bawah identitas, seperti PermintaanAksesBanner, agar teks tidak terhimpit. */}
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, pl: 5, mt: 0.5 }}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    aria-label={labelTombol('Setujui', item)}
+                    disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
+                    onClick={() => putuskan(item.id, 'Disetujui')}
+                  >
+                    Setujui
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    aria-label={labelTombol('Tolak', item)}
+                    disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
+                    onClick={() => putuskan(item.id, 'Ditolak')}
+                  >
+                    Tolak
+                  </Button>
                 </Box>
                 {i < pending.length - 1 && <Divider sx={{ mt: 0.5 }} />}
               </Box>
