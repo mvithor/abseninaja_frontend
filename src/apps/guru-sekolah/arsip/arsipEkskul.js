@@ -73,6 +73,9 @@ export const SUMBER_EKSKUL_ADMIN = Object.freeze({
     + 'pembina yang tidak dapat masuk web.',
   labelTahun: 'Tahun ajaran',
   tanpaTahun: 'Belum ada ekskul yang punya pembina, kegiatan, atau anggota, jadi belum ada rekap.',
-  // Server lama membaca "arsip-rekap" sebagai id pada rute detail ekskul dan menjawab 400.
-  belumAda: (error) => error?.response?.status === 400 || ruteBelumAda(error),
+  // Server lama membaca "arsip-rekap" sebagai id pada rute detail ekskul dan menjawab 400 tanpa `kode`; 400 berkode
+  // (mis. PARAMETER_ID_TIDAK_VALID) adalah galat sah yang pesannya tetap ditampilkan.
+  belumAda: (error) => (
+    (error?.response?.status === 400 && !error.response.data?.kode) || ruteBelumAda(error)
+  ),
 });

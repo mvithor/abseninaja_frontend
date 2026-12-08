@@ -81,6 +81,15 @@ describe('halaman admin Rekap Ekskul', () => {
     }
   });
 
+  it('400 berkode dari server baru (mis. PARAMETER_ID_TIDAK_VALID): pesan server tampil, bukan belum tersedia', async () => {
+    const h = buka(() => galatHttp(400, {
+      message: 'tahun_ajaran_id tidak valid', msg: 'tahun_ajaran_id tidak valid', kode: 'PARAMETER_ID_TIDAK_VALID',
+    }));
+    await tunggu();
+    assert.doesNotMatch(h.teks(), /belum tersedia/);
+    assert.match(h.teks(), /tahun_ajaran_id tidak valid/);
+  });
+
   it('sekolah tanpa riwayat ekskul: kalimat kosong', async () => {
     const h = buka(() => ({ data: { tahun_ajaran: [], tahun_ajaran_dipilih: null, data: [] } }));
     await tunggu();
