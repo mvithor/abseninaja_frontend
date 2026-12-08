@@ -9,6 +9,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import { GAYA_GALAT_DAFTAR } from './gayaGalatDaftar';
 import { galatDaftarRekap, kelompokPerSemester, SUMBER_MAPEL } from './arsipRekap';
 import KartuRekap from './KartuRekap';
 import useUnduhArsip from './useUnduhArsip';
@@ -111,7 +112,8 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
       return (
         <Alert
           severity="error"
-          action={galat.jenis !== 'ditolak' && (
+          sx={GAYA_GALAT_DAFTAR}
+          action={galat.jenis !== 'ditolak' ? (
             <Button
               color="inherit"
               size="small"
@@ -120,7 +122,7 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
             >
               {galat.jenis === 'tahun' ? 'Tampilkan tahun bawaan' : 'Coba lagi'}
             </Button>
-          )}
+          ) : undefined}
         >
           {galat.pesan}
         </Alert>
@@ -157,7 +159,7 @@ const RekapArsip = ({ sumber = SUMBER_MAPEL }) => {
   return (
     <Box component="section" aria-labelledby={sumber.idJudul}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Box>
+        <Box sx={{ minWidth: 0 }}>
           <Typography id={sumber.idJudul} variant="h5" component="h2">{sumber.judul}</Typography>
           <Typography variant="body2" color="text.secondary">{sumber.keterangan}</Typography>
         </Box>

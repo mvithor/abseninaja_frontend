@@ -127,7 +127,8 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
     labelTahun: () => {
       const pilih = semuaTema('CustomSelect')[0];
       const label = semuaTema('CustomFormLabel')
-        .find((l) => pilih && l.props.htmlFor === pilih.props.id && l.props.id === pilih.props.labelId);
+        .find((l) => Boolean(pilih?.props?.id && pilih?.props?.labelId)
+          && l.props.htmlFor === pilih.props.id && l.props.id === pilih.props.labelId);
       return label ? teksPohon(label) : null;
     },
     bongkar: dangkal.bongkar,

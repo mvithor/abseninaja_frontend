@@ -18,6 +18,7 @@ import {
   ruteBelumAda, sasaranDokumen, tampilanStatus, tanggalUnggah, ukuranTerbaca, uraiArsipPerangkat,
   URL_ARSIP_PERANGKAT,
 } from './arsipPerangkat';
+import { GAYA_GALAT_DAFTAR } from './gayaGalatDaftar';
 import useUnduhPerangkat from './useUnduhPerangkat';
 
 export const KUNCI_KUERI_PERANGKAT = 'guru-arsip-perangkat';
@@ -201,9 +202,10 @@ const PerangkatArsip = () => {
       return (
         <Alert
           severity="error"
-          action={tombol && (
+          sx={GAYA_GALAT_DAFTAR}
+          action={tombol ? (
             <Button color="inherit" size="small" onClick={tombol[1]} sx={{ whiteSpace: 'nowrap' }}>{tombol[0]}</Button>
-          )}
+          ) : undefined}
         >
           {galatDaftar.pesan}
         </Alert>
