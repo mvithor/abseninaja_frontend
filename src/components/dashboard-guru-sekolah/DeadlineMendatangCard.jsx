@@ -6,13 +6,13 @@ import { formatTanggalWaktu, sisaWaktuDeadline } from 'src/components/perangkat-
 
 const TIGA_HARI_MS = 3 * 24 * 60 * 60 * 1000;
 
-// Deadline per jenis perangkat ajar yang belum lewat, beserta sisa dokumen yang belum diunggah.
+// Tenggat per jenis perangkat ajar yang belum lewat, beserta sisa dokumen yang belum diunggah.
 const DeadlineMendatangCard = ({ items, timezone }) => (
-  <DashboardCard title="Deadline Mendatang">
+  <DashboardCard title="Tenggat Mendatang">
     {items.length === 0 ? (
       <Box sx={{ textAlign: 'center', py: 3 }}>
         <IconCalendarDue size={40} color="#94A3B8" />
-        <Typography variant="subtitle1" sx={{ mt: 1 }}>Tidak ada deadline mendatang</Typography>
+        <Typography variant="subtitle1" sx={{ mt: 1 }}>Tidak ada tenggat mendatang</Typography>
       </Box>
     ) : (
       <Stack divider={<Divider flexItem />} spacing={1.5}>
@@ -29,7 +29,7 @@ const DeadlineMendatangCard = ({ items, timezone }) => (
               </Box>
               <Chip
                 size="small"
-                label={lengkap ? 'Lengkap' : `${item.sisa}/${item.total} belum`}
+                label={lengkap ? 'Lengkap' : `${item.sisa} dari ${item.total} belum diunggah`}
                 color={lengkap ? 'success' : mendesak ? 'error' : 'warning'}
                 variant={lengkap ? 'filled' : 'outlined'}
               />
