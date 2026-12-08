@@ -21,7 +21,7 @@ const fetchPerizinanPegawai = async () => {
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching perizinan pegawai:', error);
         }
-        throw new Error('Terjadi kesalahan saat mengambil data perizinan pegawai. Silakan coba lagi'); 
+        throw new Error('Terjadi kesalahan saat mengambil data perizinan pegawai. Silakan coba lagi.'); 
     }
 };
 
@@ -76,7 +76,7 @@ const PerizinanPegawaiList = () => {
                 <SearchButton
                     value={searchQuery}
                     onChange={handleSearchChange}
-                    placeholder="Cari Pegawai"
+                    placeholder="Cari Nama Pegawai"
                 />
                 <FilterButton/>
                 </Box>

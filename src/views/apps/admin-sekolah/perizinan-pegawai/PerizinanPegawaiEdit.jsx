@@ -17,7 +17,7 @@ const fetchPerizinanPegawaiById = async (id) => {
     if (process.env.NODE_ENV !== 'production') {
       console.error('Error fetching perizinan pegawai:', error);
     }
-    throw new Error('Terjadi kesalahan saat mengambil data perizinan. Silakan coba lagi');
+    throw new Error('Terjadi kesalahan saat mengambil data perizinan pegawai. Silakan coba lagi.');
   }
 };
 
