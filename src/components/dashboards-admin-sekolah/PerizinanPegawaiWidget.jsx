@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Box, Typography, Chip, CircularProgress, IconButton,
+  Box, Button, Typography, Chip, CircularProgress,
   Avatar, useTheme, Divider,
 } from '@mui/material';
 import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
@@ -93,7 +93,7 @@ const PerizinanPegawaiWidget = () => {
           </Typography>
           {pendingTotal > 0 && (
             <Chip
-              label={`${pendingTotal} pending`}
+              label={`${pendingTotal} menunggu`}
               size="small"
               sx={{ fontSize: '0.65rem', height: 18, backgroundColor: '#FEE2E2', color: '#991B1B', fontWeight: 600 }}
             />
@@ -131,7 +131,7 @@ const PerizinanPegawaiWidget = () => {
               <Box key={item.id}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
                   <Avatar
-                    sx={{ width: 32, height: 32, fontSize: '0.7rem', backgroundColor: '#6366F1', flexShrink: 0 }}
+                    sx={{ width: 32, height: 32, fontSize: '0.7rem', backgroundColor: 'primary.main', color: 'primary.contrastText', flexShrink: 0 }}
                   >
                     {initials(item.nama_pegawai)}
                   </Avatar>
@@ -156,30 +156,28 @@ const PerizinanPegawaiWidget = () => {
                     </Typography>
                   </Box>
                   <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
-                    <IconButton
+                    <Button
                       size="small"
+                      variant="contained"
+                      color="success"
+                      startIcon={<IconCheck size={14} />}
+                      aria-label={`Setujui izin ${item.nama_pegawai || ''}`.trim()}
                       disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
                       onClick={() => putuskan(item.id, 'Disetujui')}
-                      sx={{
-                        backgroundColor: '#D1FAE5', color: '#065F46', borderRadius: '6px',
-                        px: 1, py: 0.5,
-                        '&:hover': { backgroundColor: '#A7F3D0' },
-                      }}
                     >
-                      <IconCheck size={13} />
-                      <Typography variant="caption" fontWeight={700} sx={{ ml: 0.3 }}>OK</Typography>
-                    </IconButton>
-                    <IconButton
+                      Setujui
+                    </Button>
+                    <Button
                       size="small"
+                      variant="outlined"
+                      color="inherit"
+                      startIcon={<IconX size={14} />}
+                      aria-label={`Tolak izin ${item.nama_pegawai || ''}`.trim()}
                       disabled={tombolNonaktif || keputusan.tersimpan(item.id)}
                       onClick={() => putuskan(item.id, 'Ditolak')}
-                      sx={{
-                        backgroundColor: '#FEE2E2', color: '#991B1B', borderRadius: '6px',
-                        '&:hover': { backgroundColor: '#FECACA' },
-                      }}
                     >
-                      <IconX size={13} />
-                    </IconButton>
+                      Tolak
+                    </Button>
                   </Box>
                 </Box>
                 {i < pending.length - 1 && <Divider sx={{ mt: 0.5 }} />}

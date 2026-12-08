@@ -150,7 +150,7 @@ for (const { jenis, Nama, kunci } of JENIS) {
     async function siap() {
       const w = pasang(m[`widget${Nama}`].default);
       await tunggu();
-      const tombol = () => cariSemua(w.pohon(), (_el, n) => n === 'IconButton').map((el) => el.props);
+      const tombol = () => cariSemua(w.pohon(), (_el, n) => n === 'Button').map((el) => el.props);
       const setujui = (i = 0) => tombol()[i * 2].onClick();
       return { ...w, tombol, setujui };
     }
