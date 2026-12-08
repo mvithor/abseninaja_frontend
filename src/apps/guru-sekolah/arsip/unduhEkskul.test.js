@@ -110,6 +110,22 @@ describe('unduhan rekap ekskul', () => {
     assert.equal(pesanTampil(h).length, 1);
   });
 
+  it('ekskul yang sama pada dua semester: hanya tombol pada kartu yang diklik berstatus mengunduh', async () => {
+    const jawaban = tertunda();
+    const data = [ekskul('e-1', 'ganjil', 'Pramuka'), ekskul('e-1', 'genap', 'Pramuka')];
+    const h = await buka(() => jawaban.janji, { data });
+    h.tombolUnduh()[0].props.onClick();
+    await tunggu();
+
+    const [jurnalGanjil, , jurnalGenap] = h.tombolUnduh();
+    assert.equal(jurnalGanjil.props['aria-label'], 'Mengunduh Jurnal ekskul Pramuka semester Ganjil');
+    assert.notEqual(jurnalGanjil.props.disabled, true);
+    assert.equal(jurnalGenap.props.disabled, true);
+    assert.doesNotMatch(jurnalGenap.props['aria-label'], /Mengunduh/);
+    jawaban.selesai(pdf());
+    await tunggu();
+  });
+
   it('403 menyegarkan persona', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['konteks', 'u-1'], { persona: [{ kode: 'guru_arsip' }] });
