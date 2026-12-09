@@ -112,7 +112,7 @@ const galatNyata = () => {
     new SyntaxError(`Unexpected token 'Z', "${UMPAN.nama}" is not valid JSON`),
     new SyntaxError(`JSON.parse: unexpected character at line 1 column 3 of the JSON data ${UMPAN.sandi}`),
     new Error(KALIMAT_UMPAN, { cause: new Error(UMPAN.sandi, { cause: UMPAN }) }),
-    new AggregateError([new Error(UMPAN.email), new Error(UMPAN.catatan)], UMPAN.kesehatan),
+    new globalThis.AggregateError([new Error(UMPAN.email), new Error(UMPAN.catatan)], UMPAN.kesehatan),
     Object.assign(new Error(UMPAN.nama), { name: UMPAN.namaGabung, rincian: UMPAN, code: UMPAN.nisn }),
   ];
 };
@@ -397,12 +397,6 @@ const sebagaiTeks = (amplop) => JSON.stringify(amplop);
 const umpanYangMuncul = (amplop) => {
   const teks = sebagaiTeks(amplop);
   return [...SEMUA_UMPAN, ...BENTUK_LAIN].filter((u) => teks.includes(u));
-};
-
-const daunTeks = (nilai, kumpul = []) => {
-  if (typeof nilai === 'string') kumpul.push(nilai);
-  else if (nilai !== null && typeof nilai === 'object') Object.values(nilai).forEach((anak) => daunTeks(anak, kumpul));
-  return kumpul;
 };
 
 const periksaTepat = (objek, kunciBoleh, label) => {
