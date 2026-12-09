@@ -95,3 +95,59 @@ describe('hanyaGalat', () => {
     assert.deepEqual(terkirim, []);
   });
 });
+
+// Pengiriman ke Sentry tidak membawa asal situs dan kredensial. `fetch` global diganti tiruan: tanpa jaringan.
+describe('opsi pengiriman (transport)', () => {
+  const DSN = 'https://publik@sentry.tiruan.test/1';
+  const KONFIGURASI = { dsn: DSN, lingkungan: 'uji', rilis: 'abseninaja-web@0.1.0+abcdef123456' };
+  let fetchAsli;
+  let permintaan;
+
+  before(() => {
+    fetchAsli = globalThis.fetch;
+    permintaan = [];
+    globalThis.fetch = async (alamat, opsi) => { permintaan.push({ alamat, opsi }); return new Response('{}', { status: 200 }); };
+  });
+  after(() => { globalThis.fetch = fetchAsli; });
+
+  /** Menjalankan `pasang` (memasang klien dan menangkap satu galat), lalu mengembalikan permintaan fetch ke host Sentry. */
+  const kirimSatu = async (pasang) => {
+    permintaan.length = 0;
+    pasang();
+    await Sentry.flush(2000);
+    await Sentry.close(500);
+    return permintaan.filter((p) => String(p.alamat).startsWith('https://sentry.tiruan.test/'));
+  };
+
+  it('transport menerima fetchOptions: tanpa Referer dan tanpa kredensial', async () => {
+    let diterima;
+    pasangKlien({
+      konfigurasi: KONFIGURASI,
+      izin: {},
+      transport: (opsi) => { diterima = opsi; return { send: async () => ({ statusCode: 200 }), flush: async () => true }; },
+    });
+    await Sentry.close(500);
+    assert.deepEqual(diterima.fetchOptions, { referrerPolicy: 'no-referrer', credentials: 'omit' });
+  });
+
+  it('permintaan fetch ke Sentry memakai referrerPolicy no-referrer dan credentials omit', async () => {
+    const [kirim, ...sisa] = await kirimSatu(() => {
+      pasangKlien({ konfigurasi: KONFIGURASI, izin: {} }).kirim(new Error(UMPAN), { mekanisme: 'generic', ditangani: true });
+    });
+    assert.deepEqual(sisa, []);
+    assert.ok(kirim, 'tidak ada permintaan ke Sentry: uji tak bermakna');
+    assert.equal(kirim.opsi.method, 'POST');
+    assert.equal(kirim.opsi.referrerPolicy, 'no-referrer');
+    assert.equal(kirim.opsi.credentials, 'omit');
+  });
+
+  it('kendali: tanpa opsi, bawaan SDK adalah referrerPolicy strict-origin dan tanpa credentials', async () => {
+    const [kirim] = await kirimSatu(() => {
+      Sentry.init({ dsn: DSN, defaultIntegrations: false });
+      Sentry.captureException(new Error(UMPAN));
+    });
+    assert.ok(kirim, 'tidak ada permintaan ke Sentry: kendali tak bermakna');
+    assert.equal(kirim.opsi.referrerPolicy, 'strict-origin');
+    assert.equal(kirim.opsi.credentials, undefined);
+  });
+});
