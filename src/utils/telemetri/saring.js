@@ -4,7 +4,7 @@
 // Aturan penyusun: teks yang keluar selalu teks tetap tulisan kami atau anggota daftar tertutup. Teks dari
 // saat berjalan hanya dipakai untuk MEMILIH, tidak disalin. Angka dan id dibatasi rentangnya.
 // Daftar tertutup yang baru diketahui saat aplikasi berjalan dioper lewat `izin`:
-// `{ rute: Set, berkas: Map<url, app:///…>, kode: Set, rilis: string }`. Tanpa isinya, medan itu dibuang.
+// `{ rute: Set, berkas: Map<url, app:///…>, kode: Set, rilis: string, lingkungan: string }`. Tanpa isinya, medan itu dibuang.
 // Aturan data: vault "2026-11-27 Aturan Telemetri Sentry Tiga Repo".
 
 import { pesanKerangka } from './kerangkaPesan.js';
@@ -169,7 +169,8 @@ export function saringEvent(event, petunjuk, izin) {
     timestamp: angkaWaktu(event.timestamp),
     platform: 'javascript',
     level: pilih(event.level, TINGKAT) ?? 'error',
-    environment: DAFTAR_LINGKUNGAN.includes(event.environment) ? event.environment : undefined,
+    // Dari konfigurasi build (`izin.lingkungan`), bukan dari event: event.environment dapat diisi pemanggil mana pun.
+    environment: DAFTAR_LINGKUNGAN.includes(izin?.lingkungan) ? izin.lingkungan : undefined,
     release: POLA_RILIS.test(izin?.rilis ?? '') ? izin.rilis : undefined,
     transaction: rute,
     tags: rapikan({

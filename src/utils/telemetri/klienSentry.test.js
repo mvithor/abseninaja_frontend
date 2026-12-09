@@ -141,6 +141,26 @@ describe('opsi pengiriman (transport)', () => {
     assert.equal(kirim.opsi.credentials, 'omit');
   });
 
+  it('environment keluar dari konfigurasi dan hanya bila anggota daftar tertutup', async () => {
+    const lingkunganKeluar = async (lingkungan, dariEvent) => {
+      const terkirim = [];
+      pasangKlien({
+        konfigurasi: { ...KONFIGURASI, lingkungan },
+        izin: {},
+        transport: () => ({ send: async (isi) => { terkirim.push(isi); return { statusCode: 200 }; }, flush: async () => true }),
+      });
+      Sentry.captureEvent({ environment: dariEvent, exception: { values: [{ type: 'Error', value: 'x' }] } });
+      await Sentry.flush(2000);
+      await Sentry.close(500);
+      assert.equal(terkirim.length, 1, 'event tidak terkirim: uji tak bermakna');
+      return terkirim[0][1][0][1].environment;
+    };
+    assert.equal(await lingkunganKeluar('production', UMPAN), 'production');
+    assert.equal(await lingkunganKeluar('uji', 'production'), 'uji');
+    assert.equal(await lingkunganKeluar(UMPAN, 'uji'), undefined);
+    assert.equal(await lingkunganKeluar(undefined, 'uji'), undefined);
+  });
+
   it('kendali: tanpa opsi, bawaan SDK adalah referrerPolicy strict-origin dan tanpa credentials', async () => {
     const [kirim] = await kirimSatu(() => {
       Sentry.init({ dsn: DSN, defaultIntegrations: false });

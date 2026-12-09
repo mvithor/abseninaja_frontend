@@ -350,6 +350,10 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
     breadcrumbs: [{ category: 'console', message: UMPAN.console }, { category: 'fetch', data: { url: ALAMAT_AKTIVASI } }],
     sdk: { name: UMPAN.nama, version: UMPAN.nik },
   });
+  // environment datang dari konfigurasi: event yang membawa environment lain (sah maupun umpan) tidak mengubahnya.
+  for (const environment of ['production', 'development', UMPAN.nama]) {
+    Sentry.captureEvent({ environment, exception: { values: [{ type: 'Error', value: `lingkungan ${environment}` }] } });
+  }
   // Event bertipe selain galat melewati `beforeSend` SDK (hanya event tanpa `type` yang disaring olehnya).
   for (const type of ['transaction', 'feedback', 'replay_event', 'profile', 'check_in', 'log', 'baru_di_sdk']) {
     Sentry.captureEvent({
@@ -613,6 +617,14 @@ describe('muatan keluar dari penyaring sebenarnya', () => {
 
   it('setiap kunci dan setiap teks pada setiap event anggota daftar tertutup', () => {
     for (const event of kejadianDari(utama.amplop)) periksaEventKeluar(event);
+  });
+
+  it('environment selalu dari konfigurasi: event yang membawa environment lain tidak mengubahnya', () => {
+    const lingkungan = new Set(kejadianDari(utama.amplop).map((e) => e.environment));
+    assert.deepEqual([...lingkungan], ['uji']);
+    // Kendali: tanpa penyaring, environment lain milik event ikut keluar, jadi umpan itu memang sampai ke SDK.
+    const tanpaPenyaring = new Set(kejadianDari(kendaliLepas.amplop).map((e) => e.environment));
+    for (const asing of ['production', 'development', UMPAN.nama]) assert.ok(tanpaPenyaring.has(asing), `environment umpan "${asing}" tidak terjangkau`);
   });
 
   it('kepala amplop dan butir hanya event: tanpa sesi, log, metrik, replay, umpan balik, lampiran, laporan klien, profil, atau jejak tracing', () => {
