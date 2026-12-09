@@ -51,12 +51,16 @@ export const hanyaGalat = (buatTransport, susunanDari = () => undefined) => (ops
   };
 };
 
+const TRANSPORT_FETCH = Object.freeze({
+  fetchOptions: Object.freeze({ referrerPolicy: 'no-referrer', credentials: 'omit' }),
+});
+
 const PENYARING = Object.freeze({ saringEvent, saringBreadcrumb });
 
 export function pasangKlien({
   konfigurasi, izin, transport = makeFetchTransport, penyaring = PENYARING,
 }) {
-  const daftarIzin = { ...izin, kode: KODE_GALAT_DIKENAL, rilis: konfigurasi.rilis };
+  const daftarIzin = { ...izin, kode: KODE_GALAT_DIKENAL, rilis: konfigurasi.rilis, lingkungan: konfigurasi.lingkungan };
   // Event hasil penyusun beserta salinannya saat disusun. Hanya penghuni daftar ini yang diteruskan transport.
   const susunan = new WeakMap();
   init({
@@ -74,6 +78,8 @@ export function pasangKlien({
     enhanceFetchErrorMessages: false,
     maxBreadcrumbs: 20,
     transport: hanyaGalat(transport, (event) => susunan.get(event)),
+    // Pengiriman ke Sentry tidak membawa asal situs (`Referer`) dan tidak membawa cookie atau kredensial lain.
+    transportOptions: TRANSPORT_FETCH,
     // Penyaring yang melempar berarti event atau jejak dibuang, tidak pernah terkirim mentah.
     beforeSend: (event, petunjuk) => {
       try {

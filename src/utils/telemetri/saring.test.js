@@ -14,6 +14,7 @@ const IZIN = {
   berkas: new Map([[BUNDEL, 'app:///assets/index-abc123.js']]),
   kode: new Set(['PENYIMPANAN_GAGAL']),
   rilis: 'abseninaja-web@0.1.0+lokal',
+  lingkungan: 'uji',
 };
 
 // [pesan masukan, kerangka tetap yang keluar]. Setiap slot yang berubah-ubah sudah diganti penanda.
@@ -250,6 +251,18 @@ describe('saringEvent menyusun ulang dari daftar izin', () => {
     );
     assert.equal(hasil.release, 'abseninaja-web@0.1.0+lokal');
     assert.equal(hasil.exception.values[0].mechanism, undefined);
+  });
+
+  it('environment diambil dari konfigurasi (izin.lingkungan), bukan dari event; nilai di luar daftar dibuang', () => {
+    // Event membawa environment lain, bahkan yang ada di daftar tertutup: yang keluar tetap milik konfigurasi.
+    for (const dariEvent of ['production', 'development', 'uji', 'Budi Santoso', '', undefined, 7, { nama: 'Budi' }]) {
+      assert.equal(saringEvent({ environment: dariEvent }, {}, { ...IZIN, lingkungan: 'production' }).environment, 'production', String(dariEvent));
+    }
+    assert.equal(saringEvent({ environment: 'production' }, {}, { ...IZIN, lingkungan: 'development' }).environment, 'development');
+    // Konfigurasi di luar daftar tertutup, atau tidak ada: medan dibuang walau event membawa nilai yang sah.
+    for (const izin of [{ ...IZIN, lingkungan: 'Budi Santoso' }, { ...IZIN, lingkungan: undefined }, { ...IZIN, lingkungan: '' }, { rute: IZIN.rute }, undefined]) {
+      assert.equal(saringEvent({ environment: 'uji' }, {}, izin).environment, undefined, JSON.stringify(izin?.lingkungan));
+    }
   });
 
   it('galat API disusun dari metode, pola jalur, status, dan kode', () => {
