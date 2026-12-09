@@ -12,6 +12,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import axios, { AxiosError } from 'axios';
 import * as Sentry from '@sentry/react';
+import { browserTracingIntegration } from '@sentry/react';
 import { buatTelemetri, sambungkanAplikasi } from './telemetri.js';
 import { hanyaGalat, pasangKlien } from './klienSentry.js';
 import { KODE_TIDAK_DIKENAL, saringBreadcrumb, saringEvent } from './saring.js';
@@ -134,7 +135,7 @@ const kejadianDari = (amplop) => amplop.flatMap(([, butir]) => butir.map(([, isi
 
 // ───────────────────────────── lingkungan peramban tiruan ─────────────────────────────
 const pasangLingkungan = () => {
-  const bacaan = { penyimpanan: 0 };
+  const bacaan = { penyimpanan: 0, lokasi: 0 };
   const penyimpanan = () => new Proxy({ kunci: UMPAN.penyimpanan, isian: UMPAN.isianKolom }, {
     get: (sasaran, kunci) => {
       if (typeof kunci === 'string') bacaan.penyimpanan += 1;
@@ -148,10 +149,12 @@ const pasangLingkungan = () => {
   };
   Object.defineProperty(globalThis, 'localStorage', { value: penyimpanan(), configurable: true, writable: true });
   Object.defineProperty(globalThis, 'sessionStorage', { value: penyimpanan(), configurable: true, writable: true });
+  // Setiap pembacaan `globalThis.location` dihitung (bukan hanya pembacaan propertinya): klien tidak boleh menyentuhnya.
+  const lokasi = { href: ALAMAT_AKTIVASI, search: `?${UMPAN.query}`, hash: `#${UMPAN.hash}`, pathname: `/aktivasi/${UMPAN.aktivasi}` };
   Object.defineProperty(globalThis, 'location', {
-    value: { href: ALAMAT_AKTIVASI, search: `?${UMPAN.query}`, hash: `#${UMPAN.hash}`, pathname: `/aktivasi/${UMPAN.aktivasi}` },
+    get: () => { bacaan.lokasi += 1; return lokasi; },
+    set: () => {},
     configurable: true,
-    writable: true,
   });
   return {
     bacaan,
@@ -193,8 +196,18 @@ const cemariLingkup = () => {
   Sentry.setContext('lokasi', { href: ALAMAT_AKTIVASI });
 };
 
+// Nama header (huruf kecil) pada satu pemanggilan `fetch(masukan, opsi)`, dari `Request` maupun dari `opsi.headers`.
+const kunciHeader = ([masukan, opsi]) => {
+  const dariMasukan = typeof Request !== 'undefined' && masukan instanceof Request ? [...masukan.headers.keys()] : [];
+  const dariOpsi = opsi?.headers ? [...new Headers(opsi.headers).keys()] : [];
+  return [...new Set([...dariMasukan, ...dariOpsi].map((k) => k.toLowerCase()))];
+};
+const HEADER_JEJAK = ['sentry-trace', 'baggage', 'traceparent'];
+
 // ───────────────────────────── skenario ─────────────────────────────
-const klienHttp = axios.create({
+// Satu klien per skenario: interceptor yang dipasang `sambungkanAplikasi` tidak menumpuk lintas skenario dan tidak
+// memanggil klien Sentry skenario lain. Klien ini dipakai hanya selama klien Sentry skenarionya aktif.
+const buatKlienHttp = () => axios.create({
   baseURL: 'https://api.tiruan.test',
   adapter: async (config) => {
     const status = config.url.includes('/ditolak') ? 400 : (config.url.includes('/gerbang') ? 502 : 500);
@@ -215,9 +228,11 @@ const klienHttp = axios.create({
  */
 const jalankanSkenario = async ({ penyaring } = {}) => {
   const perekam = buatPerekam();
+  const klienHttp = buatKlienHttp();
   const jaringan = [];
   const fetchAsli = globalThis.fetch;
-  globalThis.fetch = async (...argumen) => { jaringan.push(argumen); return new Response(null, { status: 200 }); };
+  const fetchTiruan = async (...argumen) => { jaringan.push(argumen); return new Response(null, { status: 200 }); };
+  globalThis.fetch = fetchTiruan;
   const lingkungan = pasangLingkungan();
   bersihkanLingkup();
   // console diredam SEBELUM klien dipasang: bila SDK membungkusnya, pembungkus itu terlihat dan teks umpan masuk jejak.
@@ -252,6 +267,8 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
   });
   await telemetri.siap();
   const klien = Sentry.getClient();
+  // SDK tidak boleh membungkus fetch: yang terpasang tetap persis tiruan kita saat klien Sentry aktif.
+  const fetchUtuh = globalThis.fetch === fetchTiruan;
 
   // Pengguna dengan medan tambahan (nama, email) dari sumber pemanggil.
   telemetri.setPengguna({ id: UUID_PENGGUNA, peran: 'admin sekolah', sekolah_id: 31, name: UMPAN.nama, email: UMPAN.email });
@@ -308,7 +325,16 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
   Sentry.captureMessage(KALIMAT_UMPAN, { extra: UMPAN, tags: { x: UMPAN.nama } });
   Sentry.captureException(new Error(KALIMAT_UMPAN), {
     extra: UMPAN, tags: { n: UMPAN.nama }, user: { email: UMPAN.email }, contexts: { c: UMPAN }, fingerprint: [UMPAN.nama],
-    level: 'fatal', data: { api: { metode: 'GET', jalur: ALAMAT_AKTIVASI, status: 500, kode: UMPAN.sandi }, konteks: { rute: ALAMAT_AKTIVASI } },
+    level: 'fatal',
+  });
+  // Petunjuk aplikasi (`data`) hanya terbaca bila dikirim sebagai petunjuk murni: bersama kunci konteks tangkapan
+  // (`extra`, `tags`, `user`, `level`, dan sebagainya) SDK menganggap seluruh argumen konteks tangkapan dan membuang `data`.
+  Sentry.captureException(new Error(UMPAN.sandi), {
+    data: {
+      api: { metode: 'GET', jalur: ALAMAT_AKTIVASI, status: 500, kode: UMPAN.sandi },
+      // Konteks aplikasi dari kode ceroboh: rute dan pengguna berisi umpan khusus jalur ini.
+      konteks: { rute: UMPAN.slotKonteks, pengguna: { id: UMPAN.slotKonteks, peran: UMPAN.slotKonteks, sekolah_id: UMPAN.slotKonteks, email: UMPAN.email } },
+    },
   });
   Sentry.captureEvent({
     message: KALIMAT_UMPAN,
@@ -342,11 +368,24 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
   Sentry.captureCheckIn?.({ monitorSlug: UMPAN.nama, status: 'ok' });
   Sentry.startSession?.();
   Sentry.captureSession?.(true);
-  // Tracing mati: span tidak merekam, jadi tidak ada transaksi maupun jejak untuk dirambatkan.
+  // Tracing mati: span tidak merekam, jadi tidak ada transaksi maupun jejak untuk dirambatkan. Permintaan sungguhan
+  // (axios lewat adaptor tiruan, `fetch`, dan axios lewat adaptor `fetch`) dikirim di dalam span saat klien AKTIF, lalu
+  // header yang benar-benar sampai ke `fetch` tiruan dibaca.
   let spanMerekam;
+  const header = {};
   await Sentry.startSpan({ name: ALAMAT_AKTIVASI, attributes: { nama: UMPAN.nama } }, async (span) => {
     spanMerekam = span.isRecording();
-    await klienHttp.get('/api/v1/konteks').catch(() => {});
+    const galatKonteks = await klienHttp.get('/api/v1/konteks').catch((e) => e);
+    header.axios = Object.keys(galatKonteks.config.headers.toJSON()).map((k) => k.toLowerCase());
+    const awal = jaringan.length;
+    await globalThis.fetch('https://api.tiruan.test/api/v1/konteks', { headers: { Accept: 'application/json' } });
+    await axios.get('/api/v1/konteks', {
+      baseURL: 'https://api.tiruan.test', adapter: 'fetch', env: { fetch: (...a) => globalThis.fetch(...a) },
+    });
+    // Dua permintaan ini bukan bagian dari `jaringan` yang harus kosong; hanya header-nya yang diperiksa.
+    const [permintaanFetch, permintaanAxiosFetch] = jaringan.splice(awal);
+    header.fetch = kunciHeader(permintaanFetch);
+    header.axiosFetch = kunciHeader(permintaanAxiosFetch);
   });
 
   // amplop yang disodorkan langsung ke klien, di luar beforeSend (galat internal SDK, replay lama, dan sebagainya)
@@ -383,7 +422,10 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
     jaringan,
     konsolDiganti,
     spanMerekam,
+    fetchUtuh,
+    header,
     bacaanPenyimpanan: lingkungan.bacaan.penyimpanan,
+    bacaanLokasi: lingkungan.bacaan.lokasi,
     opsi: klien.getOptions(),
     integrasi: Object.keys(klien.getOptions().integrations ?? {}).length,
   };
@@ -503,6 +545,13 @@ before(async () => {
     penyaring: rusak((hasil, event) => { Object.assign(hasil, { extra: event.extra, contexts: event.contexts, tags: event.tags }); }),
   });
   mutan.alamat = await jalankanSkenario({ penyaring: rusak((hasil, event) => { hasil.request = event.request; hasil.transaction = event.transaction; }) });
+  // Konteks aplikasi (`petunjuk.konteks`, yaitu `data` dari `captureException`) disalin mentah ke event.
+  mutan.konteks = await jalankanSkenario({
+    penyaring: rusak((hasil, _event, petunjuk) => {
+      hasil.transaction = petunjuk?.konteks?.rute;
+      hasil.user = petunjuk?.konteks?.pengguna;
+    }),
+  });
   // Breadcrumb disaring dua kali (saat ditambahkan dan saat event disusun); keduanya dirusak sekaligus.
   mutan.jejak = await jalankanSkenario({
     penyaring: {
@@ -533,6 +582,7 @@ describe('kendali: skenario yang sama tanpa penyaring harus membocorkan', () => 
       tambahan: [UMPAN.tambahan, UMPAN.telepon, UMPAN.catatan],
       alamat: [UMPAN.aktivasi, UMPAN.query],
       jejak: [UMPAN.console, UMPAN.targetKlik],
+      konteks: [UMPAN.slotKonteks],
     };
     for (const [kelompok, daftar] of Object.entries(peta)) {
       const muncul = umpanYangMuncul(mutan[kelompok].amplop);
@@ -617,9 +667,205 @@ describe('muatan keluar dari penyaring sebenarnya', () => {
     assert.ok(!/"(?:function|module|vars|abs_path|context_line|pre_context|post_context)"/.test(sebagaiTeks(utama.amplop)));
   });
 
-  it('tanpa permintaan jaringan selain lewat transport; penyimpanan peramban tidak dibaca', () => {
+  it('tanpa permintaan jaringan selain lewat transport; penyimpanan peramban dan location tidak dibaca', () => {
     assert.deepEqual(utama.jaringan, []);
     assert.equal(utama.bacaanPenyimpanan, 0);
+    assert.equal(utama.bacaanLokasi, 0);
+  });
+});
+
+// ───────────────────────────── umpan serba digit pada medan berpola ─────────────────────────────
+// Medan berpola yang tidak dibatasi daftar tertutup: `user.id`, `user.sekolah_id` (sesi Redux, klaim `sekolahId` hasil
+// `dekode`, dan `telemetri.setPengguna`) serta `lineno`/`colno` bingkai bundel. Nomor induk bukan id: NISN (10 digit),
+// telepon (12 digit), dan NIK (16 digit) tidak boleh lolos, baik bertipe angka maupun teks, baik berawalan nol maupun tidak.
+//
+// BATAS YANG DITERIMA DENGAN SENGAJA (bukan celah): id angka sampai 999.999.999 dan id teks 1 sampai 9 digit tanpa awalan
+// nol lolos, termasuk PIN 6 digit '847291' dan NIS 8 digit '20249917'. Id itu bersumber dari sesi (klaim JWT `userId`
+// dan `sekolahId`, kunci utama basis data) dan diizinkan aturan telemetri bagian 2; bentuknya tidak dapat dibedakan dari
+// id sah. Pembuktiannya ada pada kendali positif di bawah. Begitu pula `lineno` sampai 999.999 dan `colno` sampai
+// 9.999.999 pada bingkai bundel: isinya diurai pustaka dari tumpukan, bukan dari teks pengguna.
+describe('umpan serba digit pada id pengguna, id sekolah, nomor baris, dan nomor kolom', () => {
+  const ID_BERBAHAYA = [
+    ['NISN 10 digit, angka', 1_234_567_890],
+    ['telepon 12 digit, angka', 81_299_887_766],
+    ['NIK 16 digit, angka', 3_201_998_877_665_544],
+    ['NISN 10 digit, teks berawalan nol', UMPAN.nisn],
+    ['NISN 10 digit, teks tanpa awalan nol', '1098877665'],
+    ['telepon 12 digit, teks berawalan nol', UMPAN.telepon],
+    ['NIK 16 digit, teks', UMPAN.nik],
+    ['PIN 6 digit, teks berawalan nol', '0847291'],
+    ['NIS 8 digit, teks berawalan nol', '020249917'],
+    ['nol, teks', '0'],
+  ];
+  // Batas yang diterima (lihat catatan di atas) dan id kecil yang sah.
+  const ID_SAH = [
+    ['UUID', UUID_PENGGUNA],
+    ['id angka pendek', 7],
+    ['id teks pendek', '7'],
+    ['PIN 6 digit, teks tanpa awalan nol (batas diterima)', '847291'],
+    ['NIS 8 digit, teks tanpa awalan nol (batas diterima)', '20249917'],
+    ['PIN 6 digit, angka (batas diterima)', 847_291],
+    ['id angka 9 digit (batas atas)', 999_999_999],
+  ];
+  const TEKS_ANGKA = ID_BERBAHAYA.filter(([, nilai]) => typeof nilai === 'string' && nilai.length >= 10).map(([, nilai]) => nilai);
+
+  let perekam;
+  let telemetri;
+  let nomor = 0;
+  const keadaan = { user: { isLoggedIn: true, userId: UUID_PENGGUNA, role: 'admin sekolah', accessToken: 'token-0' } };
+  const pelanggan = [];
+  let sekolahId = 31;
+
+  before(async () => {
+    perekam = buatPerekam();
+    bersihkanLingkup();
+    telemetri = buatTelemetri({
+      konfigurasi: { dsn: DSN_TIRUAN, lingkungan: 'uji', rilis: RILIS },
+      muatKlien: async () => ({ pasangKlien: (opsi) => pasangKlien({ ...opsi, transport: perekam.transport }) }),
+      peramban: { alamat: () => '/siswa/1', daring: () => true },
+    });
+    sambungkanAplikasi({
+      telemetri,
+      target: new EventTarget(),
+      store: { getState: () => keadaan, subscribe: (fn) => pelanggan.push(fn) },
+      klienHttp: { interceptors: { response: { use: () => {} } } },
+      cocokkanRute: () => '/siswa/:id',
+      dekode: () => ({ sekolahId }),
+      daftarRute: RUTE,
+      berkas: new Map([[BERKAS_UJI, BERKAS_APP]]),
+    });
+    await telemetri.siap();
+  });
+
+  after(async () => { await Sentry.close(500); });
+
+  /** Mengirim satu event lewat jalur aplikasi dan mengembalikan satu-satunya event yang keluar. */
+  const kirimGalatAplikasi = async () => {
+    const awal = perekam.amplop.length;
+    telemetri.tangkap(new Error(`galat digit ${nomor += 1}`));
+    await Sentry.flush(2000);
+    const baru = kejadianDari(perekam.amplop.slice(awal));
+    assert.equal(baru.length, 1, 'event tidak terkirim: uji tak bermakna');
+    return baru[0];
+  };
+
+  /** Sesi Redux berubah (akun lain atau token baru), lalu pelanggan store dipanggil seperti saat `dispatch`. */
+  const ubahSesi = ({ userId, sekolah }) => {
+    keadaan.user = { ...keadaan.user, userId, accessToken: `token-${nomor += 1}` };
+    sekolahId = sekolah;
+    pelanggan.forEach((fn) => fn());
+  };
+
+  const tidakAdaAngka = (event, nilai) => {
+    if (typeof nilai === 'string' && nilai.length >= 10) assert.ok(!JSON.stringify(event).includes(nilai), `${nilai} muncul pada muatan`);
+  };
+
+  it('sesi Redux: userId serba digit 10 sampai 16 digit atau berawalan nol tidak keluar; id sah keluar', async () => {
+    for (const [label, nilai] of ID_BERBAHAYA) {
+      ubahSesi({ userId: nilai, sekolah: 31 });
+      const event = await kirimGalatAplikasi();
+      assert.equal(event.user, undefined, `${label}: lolos sebagai user.id`);
+      tidakAdaAngka(event, nilai);
+    }
+    for (const [label, nilai] of ID_SAH) {
+      ubahSesi({ userId: nilai, sekolah: 31 });
+      assert.deepEqual((await kirimGalatAplikasi()).user, { id: nilai, peran: 'admin sekolah', sekolah_id: 31 }, label);
+    }
+  });
+
+  it('dekode().sekolahId: serba digit 10 sampai 16 digit atau berawalan nol tidak keluar; sekolah_id sah keluar', async () => {
+    for (const [label, nilai] of ID_BERBAHAYA) {
+      ubahSesi({ userId: UUID_PENGGUNA, sekolah: nilai });
+      const event = await kirimGalatAplikasi();
+      assert.deepEqual(event.user, { id: UUID_PENGGUNA, peran: 'admin sekolah' }, `${label}: lolos sebagai user.sekolah_id`);
+      tidakAdaAngka(event, nilai);
+    }
+    for (const [label, nilai] of [['sekolah_id: 31 (angka)', 31], ['sekolah_id teks pendek', '31'], ...ID_SAH.slice(0, 2)]) {
+      ubahSesi({ userId: UUID_PENGGUNA, sekolah: nilai });
+      assert.deepEqual((await kirimGalatAplikasi()).user, { id: UUID_PENGGUNA, peran: 'admin sekolah', sekolah_id: nilai }, label);
+    }
+  });
+
+  it('telemetri.setPengguna: id dan sekolah_id serba digit tidak keluar; id sah keluar', async () => {
+    for (const [label, nilai] of ID_BERBAHAYA) {
+      telemetri.setPengguna({ id: nilai, peran: 'admin sekolah', sekolah_id: 31 });
+      const sebagaiId = await kirimGalatAplikasi();
+      assert.equal(sebagaiId.user, undefined, `${label}: lolos sebagai user.id`);
+      tidakAdaAngka(sebagaiId, nilai);
+
+      telemetri.setPengguna({ id: UUID_PENGGUNA, peran: 'admin sekolah', sekolah_id: nilai, name: UMPAN.nama, email: UMPAN.email });
+      const sebagaiSekolah = await kirimGalatAplikasi();
+      assert.deepEqual(sebagaiSekolah.user, { id: UUID_PENGGUNA, peran: 'admin sekolah' }, `${label}: lolos sebagai user.sekolah_id`);
+      tidakAdaAngka(sebagaiSekolah, nilai);
+    }
+    for (const [label, nilai] of ID_SAH) {
+      telemetri.setPengguna({ id: nilai, peran: 'admin sekolah', sekolah_id: 31 });
+      assert.deepEqual((await kirimGalatAplikasi()).user, { id: nilai, peran: 'admin sekolah', sekolah_id: 31 }, label);
+    }
+    telemetri.setPengguna({ id: UUID_PENGGUNA, peran: 'admin sekolah', sekolah_id: 31 });
+    assert.deepEqual((await kirimGalatAplikasi()).user, { id: UUID_PENGGUNA, peran: 'admin sekolah', sekolah_id: 31 });
+  });
+
+  describe('lineno dan colno pada bingkai bundel', () => {
+    // Angka melewati batas (lineno > 999.999, colno > 9.999.999), angka 10 sampai 16 digit, dan teks bentuk apa pun,
+    // termasuk teks yang tampak seperti nomor baris wajar. Unsur ketiga membatasi pemakaian pada satu properti saja.
+    const BERBAHAYA = [
+      ['NISN 10 digit, angka', 1_234_567_890],
+      ['telepon 12 digit, angka', 81_299_887_766],
+      ['NIK 16 digit, angka', 3_201_998_877_665_544],
+      ['8 digit, angka (di atas kedua batas)', 98_877_665],
+      ['7 digit, angka (di atas batas baris)', 1_000_000, 'lineno'],
+      ['8 digit, angka (di atas batas kolom)', 10_000_000, 'colno'],
+      ['NISN 10 digit, teks berawalan nol', UMPAN.nisn],
+      ['telepon 12 digit, teks', UMPAN.telepon],
+      ['NIK 16 digit, teks', UMPAN.nik],
+      ['teks yang tampak seperti nomor wajar', '120'],
+      ['pecahan', 12.5],
+      ['negatif', -3],
+    ];
+
+    const kirimBingkai = async (bingkai) => {
+      const awal = perekam.amplop.length;
+      Sentry.captureEvent({
+        message: 'bingkai digit',
+        exception: { values: [{ type: 'Error', value: `bingkai digit ${nomor += 1}`, stacktrace: { frames: [{ filename: BERKAS_UJI, in_app: true, ...bingkai }] } }] },
+      });
+      await Sentry.flush(2000);
+      const baru = kejadianDari(perekam.amplop.slice(awal));
+      assert.equal(baru.length, 1, 'event tidak terkirim: uji tak bermakna');
+      const [satu] = baru[0].exception.values[0].stacktrace.frames;
+      tidakAdaAngka(baru[0], bingkai.lineno);
+      tidakAdaAngka(baru[0], bingkai.colno);
+      return satu;
+    };
+
+    it('kendali positif: bingkai bundel dengan nomor wajar keluar utuh, termasuk batas yang diterima', async () => {
+      assert.deepEqual(await kirimBingkai({ lineno: 120, colno: 45 }), { filename: BERKAS_APP, lineno: 120, colno: 45, in_app: true });
+      assert.deepEqual(await kirimBingkai({ lineno: 1, colno: 0 }), { filename: BERKAS_APP, lineno: 1, colno: 0, in_app: true });
+      // Batas yang diterima: lineno 6 digit dan colno 7 digit (angka tumpukan yang diurai pustaka).
+      assert.deepEqual(await kirimBingkai({ lineno: 123_456, colno: 1_234_567 }), { filename: BERKAS_APP, lineno: 123_456, colno: 1_234_567, in_app: true });
+    });
+
+    it('lineno serba digit, di luar batas, atau bertipe teks tidak keluar; bingkai dan kolom wajar tetap keluar', async () => {
+      for (const [label, nilai, hanya] of BERBAHAYA) {
+        if (hanya === 'colno') continue;
+        assert.deepEqual(await kirimBingkai({ lineno: nilai, colno: 45 }), { filename: BERKAS_APP, colno: 45, in_app: true }, `lineno ${label}`);
+      }
+    });
+
+    it('colno serba digit, di luar batas, atau bertipe teks tidak keluar; bingkai dan baris wajar tetap keluar', async () => {
+      for (const [label, nilai, hanya] of BERBAHAYA) {
+        if (hanya === 'lineno') continue;
+        assert.deepEqual(await kirimBingkai({ lineno: 120, colno: nilai }), { filename: BERKAS_APP, lineno: 120, in_app: true }, `colno ${label}`);
+      }
+    });
+  });
+
+  it('seluruh umpan teks 10 sampai 16 digit tidak ada pada muatan keluar mana pun', () => {
+    assert.ok(TEKS_ANGKA.length >= 4);
+    const teks = sebagaiTeks(perekam.amplop);
+    for (const nilai of TEKS_ANGKA) assert.ok(!teks.includes(nilai), nilai);
+    assert.ok(kejadianDari(perekam.amplop).length > 0, 'tidak ada event: uji tak bermakna');
   });
 });
 
@@ -688,11 +934,48 @@ describe('header jejak dan pengaturan SDK (tracing, replay, profiling mati)', ()
     }
   });
 
-  it('klien HTTP tidak mendapat sentry-trace, baggage, atau traceparent, dan fetch global tidak dibungkus SDK', async () => {
-    const galat = await klienHttp.get('/api/v1/konteks').catch((e) => e);
-    const kunci = Object.keys(galat.config.headers.toJSON()).map((k) => k.toLowerCase());
-    assert.deepEqual(kunci.filter((k) => ['sentry-trace', 'baggage', 'traceparent'].includes(k)), []);
+  it('saat klien aktif: fetch global tidak dibungkus SDK, dan axios maupun fetch sungguhan tidak mendapat sentry-trace, baggage, atau traceparent', () => {
+    assert.equal(utama.fetchUtuh, true, 'globalThis.fetch bukan lagi tiruan: SDK membungkusnya');
+    // Setiap permintaan benar-benar teramati (header bawaan terbaca), jadi daftar kosong di bawah bukan karena tidak terbaca.
+    assert.ok(utama.header.axios.includes('accept'), 'header axios tidak terbaca');
+    assert.ok(utama.header.fetch.includes('accept'), 'header fetch tidak terbaca');
+    assert.ok(utama.header.axiosFetch.includes('accept'), 'header axios lewat fetch tidak terbaca');
+    for (const jalur of ['axios', 'fetch', 'axiosFetch']) {
+      assert.deepEqual(utama.header[jalur].filter((k) => HEADER_JEJAK.includes(k)), [], jalur);
+    }
     assert.deepEqual(utama.jaringan, []);
+  });
+
+  it('kendali: klien SDK terpisah dengan browserTracingIntegration membungkus fetch dan menempelkan ketiga header jejak', async () => {
+    const lingkungan = pasangLingkungan();
+    const fetchAsli = globalThis.fetch;
+    const diterima = [];
+    const fetchTiruan = async (...argumen) => { diterima.push(argumen); return new Response(null, { status: 200 }); };
+    globalThis.fetch = fetchTiruan;
+    bersihkanLingkup();
+    try {
+      // Elemen `tracePropagationTargets` bertipe teks dicocokkan sebagai potongan (bukan pola), jadi `'.*'` tidak cocok
+      // dengan apa pun; ungkapan reguler dipakai agar semua alamat cocok.
+      Sentry.init({
+        dsn: DSN_TIRUAN,
+        defaultIntegrations: false,
+        integrations: [browserTracingIntegration({ instrumentPageLoad: false, instrumentNavigation: false, tracePropagationTargets: [/.*/] })],
+        tracePropagationTargets: [/.*/],
+        propagateTraceparent: true,
+        tracesSampleRate: 1,
+        transport: buatPerekam().transport,
+      });
+      assert.notEqual(globalThis.fetch, fetchTiruan, 'SDK tidak membungkus fetch: kendali tak bermakna');
+      await Sentry.startSpan({ name: 'kendali' }, () => globalThis.fetch('https://api.tiruan.test/api/v1/konteks', { headers: { Accept: 'application/json' } }));
+    } finally {
+      await Sentry.close(500);
+      globalThis.fetch = fetchAsli;
+      lingkungan.lepas();
+    }
+    assert.equal(diterima.length, 1);
+    const kunci = kunciHeader(diterima[0]);
+    assert.ok(kunci.includes('accept'));
+    for (const nama of HEADER_JEJAK) assert.ok(kunci.includes(nama), `${nama} tidak menempel: pembacaan header tak bermakna`);
   });
 
   it('kendali: SDK dengan integrasi bawaan membungkus console dan membocorkannya', async () => {
@@ -722,7 +1005,7 @@ describe('header jejak dan pengaturan SDK (tracing, replay, profiling mati)', ()
   it('tidak ada integrasi, transport luring, replay, atau umpan balik di kode sumber aplikasi', () => {
     const akar = fileURLToPath(new URL('../../', import.meta.url));
     const berkas = readdirSync(akar, { recursive: true, withFileTypes: true })
-      .filter((d) => d.isFile() && /\.(?:js|jsx)$/.test(d.name) && !/\.test\.js$/.test(d.name))
+      .filter((d) => d.isFile() && /\.(?:[cm]?js|jsx|ts|tsx)$/.test(d.name) && !/\.test\.(?:[cm]?js|jsx|ts|tsx)$/.test(d.name))
       .map((d) => `${d.parentPath}/${d.name}`);
     const pemakai = berkas.filter((b) => /@sentry\//.test(readFileSync(b, 'utf8')));
     assert.deepEqual(pemakai.map((b) => b.split('/src/').pop()), ['utils/telemetri/klienSentry.js']);
