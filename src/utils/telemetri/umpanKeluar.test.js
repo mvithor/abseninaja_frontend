@@ -342,7 +342,10 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
   Sentry.captureCheckIn?.({ monitorSlug: UMPAN.nama, status: 'ok' });
   Sentry.startSession?.();
   Sentry.captureSession?.(true);
-  await Sentry.startSpan({ name: ALAMAT_AKTIVASI, attributes: { nama: UMPAN.nama } }, async () => {
+  // Tracing mati: span tidak merekam, jadi tidak ada transaksi maupun jejak untuk dirambatkan.
+  let spanMerekam;
+  await Sentry.startSpan({ name: ALAMAT_AKTIVASI, attributes: { nama: UMPAN.nama } }, async (span) => {
+    spanMerekam = span.isRecording();
     await klienHttp.get('/api/v1/konteks').catch(() => {});
   });
 
@@ -379,6 +382,7 @@ const jalankanSkenario = async ({ penyaring } = {}) => {
     amplop: perekam.amplop,
     jaringan,
     konsolDiganti,
+    spanMerekam,
     bacaanPenyimpanan: lingkungan.bacaan.penyimpanan,
     opsi: klien.getOptions(),
     integrasi: Object.keys(klien.getOptions().integrations ?? {}).length,
@@ -664,7 +668,15 @@ describe('header jejak dan pengaturan SDK (tracing, replay, profiling mati)', ()
     assert.equal(opsi.sendDefaultPii, false);
     assert.equal(opsi.sendClientReports, false);
     assert.equal(opsi.defaultIntegrations, false);
-    assert.equal(Sentry.hasSpansEnabled?.() ?? false, false);
+    assert.equal(utama.spanMerekam, false);
+  });
+
+  it('kendali: dengan laju sampel tracing di atas 0 span merekam (uji span di atas bermakna)', async () => {
+    bersihkanLingkup();
+    Sentry.init({ dsn: DSN_TIRUAN, defaultIntegrations: false, tracesSampleRate: 1, transport: buatPerekam().transport });
+    const merekam = Sentry.startSpan({ name: 'kendali' }, (span) => span.isRecording());
+    await Sentry.close(500);
+    assert.equal(merekam, true);
   });
 
   it('integrasi aktif hanya Dedupe: tanpa breadcrumb console/DOM/fetch/xhr/history, GlobalHandlers, HttpContext, LinkedErrors, FunctionToString, replay, umpan balik', () => {
