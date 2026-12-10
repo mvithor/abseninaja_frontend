@@ -1,0 +1,127 @@
+// SATU-SATUNYA tempat pemanggilan API agenda akademik dan libur nasional. Sesuaikan di sini bila kontrak backend
+// berubah. `klien` adalah axiosInstance (di uji: tiruan). Kontrak: rancangan F2b bagian b.
+
+import {
+  PESAN_LAYANAN_BELUM_TERSEDIA,
+  adalahEndpointBelumAda,
+  klasifikasiHasilTidakPasti,
+  teksServerAman,
+} from '../../utils/hasilTidakPasti.js';
+
+export const JALUR = Object.freeze({
+  agendaAdmin: '/api/v1/admin-sekolah/agenda-akademik',
+  kalenderAdmin: '/api/v1/admin-sekolah/kalender-akademik',
+  liburNasional: '/api/v1/super-admin/libur-nasional',
+  agendaGuru: '/api/v1/guru/agenda-akademik',
+});
+
+// Kunci kueri memuat id akun agar data tidak terbaca sesi lain.
+export const kunciAgendaAdmin = (userId, ...sisa) => ['agenda-akademik', userId, ...sisa];
+export const kunciKalenderAdmin = (userId, ...sisa) => ['kalender-akademik', userId, ...sisa];
+export const kunciLiburNasional = (userId, ...sisa) => ['libur-nasional', userId, ...sisa];
+export const kunciAgendaGuru = (userId, ...sisa) => ['agenda-akademik-guru', userId, ...sisa];
+
+export const PESAN_MUAT_GAGAL = 'Data belum dapat dimuat. Periksa koneksi lalu coba lagi.';
+export const PESAN_BENTUK_ASING = 'Jawaban server tidak dikenali. Coba muat lagi.';
+export const PESAN_TANPA_AKSES = 'Akun ini tidak punya akses ke data tersebut.';
+export const PESAN_SIMPAN_GAGAL = 'Perubahan belum dapat disimpan. Periksa isian lalu coba lagi.';
+export const PESAN_HASIL_TIDAK_PASTI = (
+  'Koneksi terputus atau server tidak menjawab dengan pasti, jadi perubahan mungkin sudah tersimpan. '
+  + 'Muat ulang data lalu periksa daftarnya.'
+);
+
+// Kode yang pesannya diganti agar menyebut langkah berikutnya.
+const PESAN_KODE = Object.freeze({
+  AGENDA_BERUBAH: 'Agenda ini sudah diubah dari tempat lain. Daftar dimuat ulang; buka lagi agendanya lalu ulangi.',
+  AGENDA_TIDAK_DITEMUKAN: 'Agenda ini sudah tidak ada. Daftar dimuat ulang.',
+  LIBUR_NASIONAL_TIDAK_DITEMUKAN: 'Libur ini sudah tidak ada. Daftar dimuat ulang.',
+});
+const PESAN_KODE_CADANGAN = Object.freeze({
+  LIBUR_NASIONAL_SUDAH_ADA: 'Sudah ada libur dengan tanggal, jenis, dan cakupan yang sama.',
+});
+const KODE_DAFTAR_USANG = Object.freeze(Object.keys(PESAN_KODE));
+
+const pesanServer = (data) => teksServerAman(data?.msg) ?? teksServerAman(data?.message);
+const galatMuat = (pesan, tanpaUlang) => Object.assign(new Error(pesan), { pesanPengguna: pesan, tanpaUlang });
+
+/** `retry` kueri: jawaban 4xx dan bentuk asing tidak berubah bila diulang. */
+export const ulangiMuat = (jumlahGagal, galat) => !galat?.tanpaUlang && jumlahGagal < 3;
+
+/** Mengembalikan badan jawaban yang `data`-nya pasti array. */
+async function ambilDaftar(klien, jalur, params) {
+  let respons;
+  try {
+    respons = await klien.get(jalur, { params });
+  } catch (err) {
+    const status = err?.response?.status;
+    if (adalahEndpointBelumAda(err)) throw galatMuat(PESAN_LAYANAN_BELUM_TERSEDIA, true);
+    if (status === 403) throw galatMuat(PESAN_TANPA_AKSES, true);
+    throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_GAGAL, status >= 400 && status < 500);
+  }
+  if (!Array.isArray(respons?.data?.data)) throw galatMuat(PESAN_BENTUK_ASING, true);
+  return respons.data;
+}
+
+async function tulis(permintaan) {
+  const isi = (await permintaan)?.data;
+  // 2xx tanpa `msg` maupun `data` (mis. halaman portal jaringan) tidak membuktikan apa pun: hasil belum pasti.
+  if (!isi || typeof isi !== 'object' || (!isi.msg && !isi.data)) throw new Error(PESAN_BENTUK_ASING);
+  return { pesan: teksServerAman(isi.msg), data: isi.data ?? null, dampak: isi.dampak ?? null };
+}
+
+const satu = (jalur, id) => `${jalur}/${encodeURIComponent(id)}`;
+
+// Admin sekolah
+export const ambilAgenda = async (klien, { dari, sampai }) => (
+  (await ambilDaftar(klien, JALUR.agendaAdmin, { dari, sampai })).data
+);
+
+export const ambilKalender = async (klien, { dari, sampai }) => {
+  const { data, peringatan } = await ambilDaftar(klien, JALUR.kalenderAdmin, { dari, sampai });
+  return { hari: data, peringatan: Array.isArray(peringatan) ? peringatan : [] };
+};
+
+export const tambahAgenda = (klien, badan) => tulis(klien.post(JALUR.agendaAdmin, badan));
+export const ubahAgenda = (klien, id, badan) => tulis(klien.put(satu(JALUR.agendaAdmin, id), badan));
+/** `konfirmasi` ({ konfirmasi_lampau, alasan }) dikirim sebagai badan DELETE untuk tanggal lampau. */
+export const hapusAgenda = (klien, id, konfirmasi) => (
+  tulis(klien.delete(satu(JALUR.agendaAdmin, id), konfirmasi ? { data: konfirmasi } : undefined))
+);
+
+// Super admin
+export const ambilLiburNasional = async (klien, tahun) => (
+  (await ambilDaftar(klien, JALUR.liburNasional, { tahun })).data
+);
+export const tambahLiburNasional = (klien, badan) => tulis(klien.post(JALUR.liburNasional, badan));
+// Nama bidang `butir` belum ditetapkan kontrak; samakan dengan backend.
+export const tambahLiburNasionalMassal = (klien, butir) => (
+  tulis(klien.post(`${JALUR.liburNasional}/massal`, { butir }))
+);
+export const ubahLiburNasional = (klien, id, badan) => tulis(klien.put(satu(JALUR.liburNasional, id), badan));
+export const hapusLiburNasional = (klien, id) => tulis(klien.delete(satu(JALUR.liburNasional, id)));
+
+// Guru
+export const ambilAgendaGuru = async (klien, { dari, sampai }) => (
+  (await ambilDaftar(klien, JALUR.agendaGuru, { dari, sampai })).data
+);
+
+/** Membaca galat simpan atau hapus menjadi pesan dan tindak lanjut layar. */
+export function bacaGalatTulis(galat) {
+  const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
+  const hasil = (pesan) => ({
+    hasilTidakPasti,
+    kode,
+    pesan,
+    // Server meminta konfirmasi tanggal lampau yang tidak diperkirakan layar (mis. beda jam).
+    mintaKonfirmasiLampau: Boolean(kode?.includes('LAMPAU')),
+    usang: KODE_DAFTAR_USANG.includes(kode),
+  });
+  if (hasilTidakPasti) return hasil(PESAN_HASIL_TIDAK_PASTI);
+  if (adalahEndpointBelumAda(galat)) return hasil(PESAN_LAYANAN_BELUM_TERSEDIA);
+  if (status === 403) return hasil(PESAN_TANPA_AKSES);
+  if (PESAN_KODE[kode]) return hasil(PESAN_KODE[kode]);
+  const rincian = (Array.isArray(data?.errors) ? data.errors : [])
+    .map((e) => teksServerAman(typeof e === 'string' ? e : e?.message ?? e?.msg))
+    .filter(Boolean);
+  return hasil(rincian.join(' ') || pesanServer(data) || PESAN_KODE_CADANGAN[kode] || PESAN_SIMPAN_GAGAL);
+}

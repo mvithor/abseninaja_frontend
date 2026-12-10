@@ -1,0 +1,172 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  JENIS_AGENDA, agendaTerdekat, formatRentang, formatTanggal, gantiJenis, geserBulan, geserHari, hariIniDiZona,
+  isianAgenda, jarakWaktu, keteranganPilihan, labelBulan, menyentuhLampau, rentangBulan, ringkasDampak,
+  sifatUntukJenis, susunBadanAgenda, tambahKonfirmasiLampau, teksPeringatanPola, validasiAgenda,
+} from './aturanAgenda.js';
+
+const sah = (ubah = {}) => ({
+  jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', judul: 'Libur semester ganjil', keterangan: '',
+  tanggal_mulai: '2026-12-21', tanggal_selesai: '2027-01-02', ...ubah,
+});
+
+describe('pasangan jenis dan sifat hari', () => {
+  it('libur sekolah hanya LIBUR; jenis lain hanya hari masuk; PULANG_CEPAT tidak ditawarkan', () => {
+    for (const { nilai } of JENIS_AGENDA) {
+      const boleh = sifatUntukJenis(nilai);
+      assert.deepEqual(boleh, nilai === 'LIBUR_SEKOLAH' ? ['LIBUR'] : ['MASUK_KBM', 'MASUK_NON_KBM']);
+    }
+  });
+
+  it('mengganti jenis membetulkan sifat yang tidak cocok dan mempertahankan yang cocok', () => {
+    assert.equal(gantiJenis(sah(), 'KEGIATAN').sifat_hari, 'MASUK_KBM');
+    assert.equal(gantiJenis(sah({ jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM' }), 'ADMINISTRASI').sifat_hari, 'MASUK_NON_KBM');
+    assert.equal(gantiJenis(sah({ jenis: 'KEGIATAN', sifat_hari: 'MASUK_KBM' }), 'LIBUR_SEKOLAH').sifat_hari, 'LIBUR');
+  });
+
+  it('keterangan pilihan menyebut akibatnya; agenda biasa menunjuk ke Tetap masuk', () => {
+    assert.match(keteranganPilihan('LIBUR_SEKOLAH', 'LIBUR'), /scan gerbang ditolak/);
+    assert.match(keteranganPilihan('TETAP_MASUK', 'MASUK_KBM'), /Sekolah buka/);
+    assert.match(keteranganPilihan('KEGIATAN', 'MASUK_KBM'), /tidak membuka sekolah/);
+  });
+});
+
+describe('validasi isian agenda', () => {
+  it('isian sah tanpa galat', () => {
+    assert.deepEqual(validasiAgenda(sah()), {});
+  });
+
+  it('isian kosong: judul dan kedua tanggal diminta', () => {
+    assert.deepEqual(Object.keys(validasiAgenda(isianAgenda(null))).sort(), ['judul', 'tanggal_mulai', 'tanggal_selesai']);
+  });
+
+  it('judul 3 sampai 120 huruf sesudah dipangkas; keterangan maksimal 500', () => {
+    assert.ok(validasiAgenda(sah({ judul: '  ab  ' })).judul);
+    assert.equal(validasiAgenda(sah({ judul: 'abc' })).judul, undefined);
+    assert.equal(validasiAgenda(sah({ judul: 'a'.repeat(120) })).judul, undefined);
+    assert.ok(validasiAgenda(sah({ judul: 'a'.repeat(121) })).judul);
+    assert.equal(validasiAgenda(sah({ keterangan: 'a'.repeat(500) })).keterangan, undefined);
+    assert.ok(validasiAgenda(sah({ keterangan: 'a'.repeat(501) })).keterangan);
+  });
+
+  it('satu hari sah; selesai sebelum mulai dan tanggal yang tidak ada ditolak', () => {
+    assert.deepEqual(validasiAgenda(sah({ tanggal_selesai: '2026-12-21' })), {});
+    assert.ok(validasiAgenda(sah({ tanggal_selesai: '2026-12-20' })).tanggal_selesai);
+    assert.ok(validasiAgenda(sah({ tanggal_mulai: '2027-02-30' })).tanggal_mulai);
+  });
+
+  it('batas 93 hari: tepat 93 diterima, 94 ditolak (salah ketik tahun)', () => {
+    const mulai = '2027-01-01';
+    assert.equal(validasiAgenda(sah({ tanggal_mulai: mulai, tanggal_selesai: geserHari(mulai, 92) })).tanggal_selesai, undefined);
+    assert.ok(validasiAgenda(sah({ tanggal_mulai: mulai, tanggal_selesai: geserHari(mulai, 93) })).tanggal_selesai);
+    assert.ok(validasiAgenda(sah({ tanggal_selesai: '2028-01-02' })).tanggal_selesai);
+  });
+});
+
+describe('badan kiriman', () => {
+  it('POST sesuai contoh kontrak; keterangan kosong menjadi null; tanpa bidang tambahan', () => {
+    assert.deepEqual(susunBadanAgenda(sah({ judul: ' Libur semester ganjil ', keterangan: '  ' })), {
+      jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', judul: 'Libur semester ganjil', keterangan: null,
+      tanggal_mulai: '2026-12-21', tanggal_selesai: '2027-01-02',
+    });
+  });
+
+  it('PUT menyertakan diperbarui_pada persis seperti dari server', () => {
+    const badan = susunBadanAgenda(sah(), { diperbarui_pada: '2026-12-12T03:10:00.000Z' });
+    assert.equal(badan.diperbarui_pada, '2026-12-12T03:10:00.000Z');
+  });
+
+  it('konfirmasi lampau menambah konfirmasi_lampau dan alasan', () => {
+    assert.deepEqual(tambahKonfirmasiLampau({ judul: 'x' }, '  salah tanggal  '), {
+      judul: 'x', konfirmasi_lampau: true, alasan: 'salah tanggal',
+    });
+  });
+});
+
+describe('tanggal lampau', () => {
+  const hariIni = '2026-12-11';
+  it('hari ini bukan lampau; kemarin lampau', () => {
+    assert.equal(menyentuhLampau(hariIni, { tanggal_mulai: '2026-12-11' }), false);
+    assert.equal(menyentuhLampau(hariIni, { tanggal_mulai: '2026-12-10' }), true);
+  });
+
+  it('nilai lama ATAU baru yang lampau cukup; null diabaikan', () => {
+    assert.equal(menyentuhLampau(hariIni, { tanggal_mulai: '2026-12-01' }, { tanggal_mulai: '2027-01-01' }), true);
+    assert.equal(menyentuhLampau(hariIni, { tanggal_mulai: '2027-01-01' }, { tanggal_mulai: '2026-12-01' }), true);
+    assert.equal(menyentuhLampau(hariIni, null, { tanggal_mulai: '2027-01-01' }), false);
+  });
+
+  it('hari ini mengikuti zona sekolah', () => {
+    const saat = new Date('2026-12-11T16:30:00Z');
+    assert.equal(hariIniDiZona('Asia/Jakarta', saat), '2026-12-11');
+    assert.equal(hariIniDiZona('Asia/Jayapura', saat), '2026-12-12');
+  });
+});
+
+describe('bulan dan format', () => {
+  it('rentang satu bulan, termasuk Februari kabisat', () => {
+    assert.deepEqual(rentangBulan('2026-12'), { dari: '2026-12-01', sampai: '2026-12-31' });
+    assert.deepEqual(rentangBulan('2028-02'), { dari: '2028-02-01', sampai: '2028-02-29' });
+  });
+
+  it('geser bulan melewati pergantian tahun', () => {
+    assert.equal(geserBulan('2026-12', 1), '2027-01');
+    assert.equal(geserBulan('2027-01', -1), '2026-12');
+    assert.equal(labelBulan('2027-01'), 'Januari 2027');
+  });
+
+  it('tanggal dan rentang berbahasa Indonesia', () => {
+    assert.equal(formatTanggal('2026-12-25'), 'Jumat, 25 Des 2026');
+    assert.equal(formatRentang('2026-12-25', '2026-12-25'), 'Jumat, 25 Des 2026');
+    assert.equal(formatRentang('2026-12-21', '2027-01-02'), '21 Des 2026 sampai 2 Jan 2027');
+    assert.equal(formatTanggal(null), '-');
+  });
+});
+
+describe('peringatan pola mingguan dan dampak', () => {
+  it('sesuai bentuk kontrak', () => {
+    assert.match(teksPeringatanPola([{ kode: 'POLA_MINGGUAN_BELUM_LENGKAP', hari: ['Sabtu'] }]), /hari Sabtu\./);
+    assert.match(teksPeringatanPola([{ kode: 'POLA_MINGGUAN_BELUM_LENGKAP', hari: ['Jumat', 'Sabtu'] }]), /Jumat dan Sabtu/);
+  });
+
+  it('kosong, kode lain, atau bentuk asing tidak menampilkan apa pun', () => {
+    for (const nilai of [undefined, [], [{ kode: 'LAIN', hari: ['Sabtu'] }], [{ kode: 'POLA_MINGGUAN_BELUM_LENGKAP', hari: [] }]]) {
+      assert.equal(teksPeringatanPola(nilai), null);
+    }
+  });
+
+  it('dampak menyebut jumlah dan bahwa catatan tidak diubah', () => {
+    const hasil = ringkasDampak({ alpa_otomatis_sudah_ada: 12, tk_pegawai_otomatis_sudah_ada: 3 });
+    assert.equal(hasil.adaCatatan, true);
+    assert.match(hasil.teks, /12 alpa otomatis murid dan 3 Tanpa Keterangan otomatis pegawai/);
+    assert.match(hasil.teks, /tidak dihapus atau diubah/);
+  });
+
+  it('dampak nol tetap diringkas; tanpa dampak tidak ada ringkasan', () => {
+    assert.equal(ringkasDampak({ alpa_otomatis_sudah_ada: 0, tk_pegawai_otomatis_sudah_ada: 0 }).adaCatatan, false);
+    assert.equal(ringkasDampak(null), null);
+  });
+});
+
+describe('agenda terdekat', () => {
+  const a = (mulai, selesai = mulai) => ({ id: mulai, tanggal_mulai: mulai, tanggal_selesai: selesai });
+  const hariIni = '2026-12-11';
+
+  it('membuang yang sudah selesai, mempertahankan yang sedang berlangsung, urut terdekat, dibatasi', () => {
+    const daftar = [a('2027-01-05'), a('2026-12-01', '2026-12-05'), a('2026-12-10', '2026-12-12'), a('2026-12-11')];
+    assert.deepEqual(agendaTerdekat(daftar, hariIni).map((x) => x.id), ['2026-12-10', '2026-12-11', '2027-01-05']);
+    assert.equal(agendaTerdekat(daftar, hariIni, 1).length, 1);
+  });
+
+  it('butir tanpa tanggal sah diabaikan', () => {
+    assert.deepEqual(agendaTerdekat([{}, null, a('2026-12-20')], hariIni).map((x) => x.id), ['2026-12-20']);
+  });
+
+  it('jarak waktu', () => {
+    assert.equal(jarakWaktu(a('2026-12-11'), hariIni), 'Hari ini');
+    assert.equal(jarakWaktu(a('2026-12-10', '2026-12-12'), hariIni), 'Sedang berlangsung');
+    assert.equal(jarakWaktu(a('2026-12-12'), hariIni), 'Besok');
+    assert.equal(jarakWaktu(a('2026-12-25'), hariIni), '14 hari lagi');
+  });
+});
