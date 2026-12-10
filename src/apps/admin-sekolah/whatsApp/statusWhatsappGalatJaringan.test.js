@@ -7,6 +7,7 @@ import {
   bacaBarisSesiWhatsapp,
   bolehUlangKueriStatusSaatPasang,
   bolehUlangKueriStatusWhatsapp,
+  buatOpsiKueriStatusWhatsapp,
   evaluasiStatusWhatsapp,
 } from './statusWhatsapp.js';
 
@@ -58,8 +59,9 @@ test('aturan ulang kueri: galat jaringan, nonaktif, dan 4xx tidak diulang; galat
   assert.equal(bolehUlangKueriStatusWhatsapp(1, { response: { status: 500 } }), false);
 });
 
-test('pengamat baru tidak memicu ulang kueri yang gagal karena jaringan, tetapi kueri baru dan galat server tetap', () => {
+test('pengamat baru tidak memicu ulang kueri yang gagal karena jaringan atau 503 WHATSAPP_NONAKTIF, tetapi kueri baru dan galat server tetap', () => {
   assert.equal(bolehUlangKueriStatusSaatPasang(galatJaringan), false);
+  assert.equal(bolehUlangKueriStatusSaatPasang(galatNonaktif), false);
   assert.equal(bolehUlangKueriStatusSaatPasang(undefined), true);
   assert.equal(bolehUlangKueriStatusSaatPasang(null), true);
   assert.equal(bolehUlangKueriStatusSaatPasang({ response: { status: 500 } }), true);
@@ -67,10 +69,13 @@ test('pengamat baru tidak memicu ulang kueri yang gagal karena jaringan, tetapi 
 
 test('sambungan hook: satu kunci dan satu staleTime dipakai bersama, aturan ulang dari statusWhatsapp', () => {
   const hook = baca('./useStatusWhatsapp.js');
-  assert.match(hook, /queryKey: QUERY_KEY_WHATSAPP_STATUS/);
-  assert.match(hook, /staleTime: 60000/);
-  assert.match(hook, /retry: bolehUlangKueriStatusWhatsapp/);
-  assert.match(hook, /retryOnMount: bolehUlangKueriStatusSaatPasang\(galatTersimpan\)/);
+  assert.match(hook, /useQuery\(buatOpsiKueriStatusWhatsapp\(\{/);
+  assert.match(hook, /galatTersimpan,/);
+  const opsi = buatOpsiKueriStatusWhatsapp({ queryFn: () => null, galatTersimpan: undefined });
+  assert.equal(opsi.queryKey, QUERY_KEY_WHATSAPP_STATUS);
+  assert.equal(opsi.staleTime, 60000);
+  assert.equal(opsi.retry, bolehUlangKueriStatusWhatsapp);
+  assert.equal(opsi.retryOnMount, true);
   assert.match(hook, /getQueryState\(QUERY_KEY_WHATSAPP_STATUS\)/);
   assert.deepEqual([...QUERY_KEY_WHATSAPP_STATUS], ['waSessionStatus']);
   // Tidak ada komponen yang membuat kueri status WhatsApp sendiri dengan kunci lain.

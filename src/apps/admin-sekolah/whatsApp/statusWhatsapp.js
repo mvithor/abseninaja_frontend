@@ -76,10 +76,31 @@ export function bolehUlangKueriStatusWhatsapp(jumlahGagal, galat) {
 
 /**
  * Apakah pengamat baru (komponen lain pada halaman yang sama) boleh memicu ulang kueri yang sudah gagal saat
- * dipasang. Untuk galat tanpa respons jawabannya tidak: satu halaman memicu satu permintaan, bukan satu per komponen.
+ * dipasang. TanStack Query v5 mengabaikan `staleTime` selama `data` belum ada, sehingga kueri yang gagal dipasang
+ * ulang pada setiap pengamat baru kecuali `retryOnMount` bernilai `false`. Jawabannya tidak untuk galat tanpa
+ * respons (jaringan atau CORS) dan untuk 503 `WHATSAPP_NONAKTIF` (sakelar layanan, bukan galat sementara):
+ * satu halaman memicu satu permintaan, bukan satu per komponen. `invalidateQueries` tetap mengambil ulang.
  */
 export function bolehUlangKueriStatusSaatPasang(galatTersimpan) {
-  return !adalahGalatTanpaRespons(galatTersimpan);
+  return !adalahGalatTanpaRespons(galatTersimpan) && !adalahGalatWhatsappNonaktif(galatTersimpan);
+}
+
+export const STALE_TIME_STATUS_WHATSAPP = 60000;
+
+/**
+ * Opsi kueri status WhatsApp yang dipakai bersama oleh `useStatusWhatsapp` dan uji runtime.
+ * `galatTersimpan` adalah galat kueri yang sudah ada di cache saat pengamat dipasang.
+ */
+export function buatOpsiKueriStatusWhatsapp({ queryFn, galatTersimpan, enabled = true } = {}) {
+  return {
+    queryKey: QUERY_KEY_WHATSAPP_STATUS,
+    queryFn,
+    staleTime: STALE_TIME_STATUS_WHATSAPP,
+    refetchOnWindowFocus: false,
+    retry: bolehUlangKueriStatusWhatsapp,
+    retryOnMount: bolehUlangKueriStatusSaatPasang(galatTersimpan),
+    enabled,
+  };
 }
 
 /**
