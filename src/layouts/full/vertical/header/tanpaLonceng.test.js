@@ -40,10 +40,29 @@ describe('header tanpa lonceng notifikasi templat', () => {
     assert.match(baca('./AppLink.jsx'), /dropdownData\.appsLink/);
   });
 
+  const POLA = /Roman Joined|New Payment|Salma sent you|Congratulate him|Check your earnings|Assign her new tasks|Jolly completed|show 11 new notifications|See all Notifications|\b5 new\b/;
+
+  it('kontrol positif: pola menandai setiap string templat notifikasi lama', () => {
+    for (const s of [
+      'Roman Joined the Team!',
+      'New Payment received',
+      'Salma sent you new message',
+      'Congratulate him',
+      'Check your earnings',
+      'Assign her new tasks',
+      'Jolly completed tasks',
+      'show 11 new notifications',
+      'See all Notifications',
+      'You have 5 new messages',
+    ]) {
+      assert.match(s, POLA, s);
+    }
+    assert.doesNotMatch('Notifikasi mobile dan romanToInt', POLA);
+  });
+
   it('tidak ada string templat notifikasi tersisa di src', () => {
-    const POLA = /Roman Joined|New Payment|Jolly completed|Assign her new tasks|show 11 new notifications|See all Notifications|\b5 new\b/;
     const temuan = semuaSumber(AKAR_SRC)
-      .filter((p) => !p.includes('/src/mocks/'))
+      .filter((p) => !p.replaceAll('\\', '/').includes('/src/mocks/'))
       .filter((p) => POLA.test(readFileSync(p, 'utf8')));
     assert.deepEqual(temuan, []);
   });

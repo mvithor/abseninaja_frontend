@@ -24,9 +24,13 @@ const PROSA = [
   /[A-Za-z]\s+deadline(?![\w/-])/i,
   /(?<![\w.$/-])deadline\s+[A-Za-z{(]/i,
   /(?<![\w.$/-])Deadline-\w+/,
-  /[">]\s*Deadline\s*["<]/,
+  /[">']\s*Deadline\s*["<']/,
+  /^\s*Deadline\s*$/,
 ];
-const buangKomentar = (baris) => baris.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '').replace(/^\s*\*.*$/, '');
+// Komentar `//` tidak boleh memotong `://` pada URL.
+const buangKomentar = (baris) => baris.replace(/(?<!:)\/\/.*$/, '').replace(/\/\*.*?\*\//g, '').replace(/^\s*\*.*$/, '');
+const barisProsa = (baris) => PROSA.some((p) => p.test(buangKomentar(baris)));
+const norm = (p) => p.replaceAll('\\', '/');
 
 describe('teks tampil memakai Tenggat, bukan Deadline', () => {
   it('statusUnggah menjelaskan alasan terkunci dengan kata tenggat', () => {
@@ -48,13 +52,41 @@ describe('teks tampil memakai Tenggat, bukan Deadline', () => {
   it('tidak ada prosa "deadline" tersisa pada teks tampil di src (kecuali mocks dan telemetri)', () => {
     const temuan = [];
     for (const berkas of semuaSumber(AKAR_SRC)) {
-      if (/\/src\/(mocks|utils\/telemetri)\//.test(berkas)) continue;
+      if (/\/src\/(mocks|utils\/telemetri)\//.test(norm(berkas))) continue;
       readFileSync(berkas, 'utf8').split('\n').forEach((baris, i) => {
-        const x = buangKomentar(baris);
-        if (PROSA.some((p) => p.test(x))) temuan.push(`${berkas.replace(AKAR_SRC, 'src/')}:${i + 1}: ${baris.trim()}`);
+        if (barisProsa(baris)) temuan.push(`${norm(berkas).replace(norm(AKAR_SRC), 'src/')}:${i + 1}: ${baris.trim()}`);
       });
     }
     assert.deepEqual(temuan, []);
+  });
+
+  it('kontrol positif: pemindai menandai Deadline mandiri dan petik tunggal, bukan identifier sah', () => {
+    for (const baris of [
+      '              Deadline',
+      "  label: 'Deadline',",
+      '<Typography>Deadline</Typography>',
+      'title="Deadline"',
+    ]) {
+      assert.equal(barisProsa(baris), true, baris);
+    }
+    for (const baris of [
+      'const lewat = isDeadlineLewat(dok);',
+      "  tanggal_deadline: '2026-01-01',",
+      "href: '/dashboard/waka-kurikulum/deadline',",
+      "api.get('/perangkat-ajar/deadline');",
+      '// Deadline hanya komentar',
+      "import DeadlineTabel from './DeadlineTabel.jsx';",
+      'const t = dok.deadline;',
+      "const u = 'https://contoh.test/x'; // tenggat",
+    ]) {
+      assert.equal(barisProsa(baris), false, baris);
+    }
+  });
+
+  it('judul kolom tabel Waka (baris mandiri) memuat Tenggat, bukan Deadline', () => {
+    const s = baca('apps/waka-kurikulum/deadline/List/DeadlinePerangkatAjarTable.jsx');
+    assert.match(s, /^\s*Tenggat\s*$/m);
+    assert.doesNotMatch(s, /^\s*Deadline\s*$/m);
   });
 
   it('judul menu, kolom tabel, dan halaman Waka memuat Tenggat', () => {
