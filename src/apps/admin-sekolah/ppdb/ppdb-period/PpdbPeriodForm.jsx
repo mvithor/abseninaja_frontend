@@ -11,11 +11,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
-// MUI X Pickers
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { TimePicker } from "@mui/x-date-pickers/TimePicker";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
 import dayjs from "dayjs";
 
 const toDayjs = (val) => {
@@ -54,18 +50,6 @@ const mergeDateTimeToIso = (dateVal, timeVal) => {
     .millisecond(0);
 
   return merged.isValid() ? merged.toISOString() : "";
-};
-
-const PICKER_TEXTFIELD_PROPS = {
-  fullWidth: true,
-  variant: "outlined",
-  size: "medium",
-  InputProps: {
-    sx: {
-      height: "46px",
-      paddingHorizontal: 0,
-    },
-  },
 };
 
 const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
@@ -198,7 +182,7 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
   }
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
+    <PenyediaTanggalDayjs>
       <Box component="form" onSubmit={handleSubmit} sx={{ mt: -3 }}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -250,19 +234,16 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Buka</CustomFormLabel>
 
-            <DatePicker
+            <PemilihTanggalDayjs
               value={openDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, openTime);
                 emitChange("open_at", iso);
               }}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal buka",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -278,22 +259,17 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Buka</CustomFormLabel>
 
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(openDate || val, val);
                 emitChange("open_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam buka",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -309,20 +285,17 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Tutup</CustomFormLabel>
 
-            <DatePicker
+            <PemilihTanggalDayjs
               value={closeDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, closeTime);
                 emitChange("close_at", iso);
               }}
-              format="DD MMM YYYY"
               minDate={openDate || undefined}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal tutup",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -338,22 +311,17 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Tutup</CustomFormLabel>
 
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(closeDate || val, val);
                 emitChange("close_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam tutup",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -378,7 +346,7 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
         </Box>
       </Box>
-    </LocalizationProvider>
+    </PenyediaTanggalDayjs>
   );
 };
 
