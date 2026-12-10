@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { hmKeTanggal, jamKeHM, tanggalKeYMD, ymdKeTanggal } from '../../components/forms/pemilih/formatPemilih.js';
 import { tanggalKhususKePemilih } from './Hari/tanggalKhusus.js';
 import { tanggalUntukPemilih } from './semester-ajaran/tanggalUntukPemilih.js';
+import { PENANDA_TANGGAL_TIDAK_SAH, PESAN_TANGGAL_TIDAK_SAH, rencanaSimpanTanggal } from './semester-ajaran/tanggalSemester.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
@@ -41,7 +42,7 @@ const POLA_TERLARANG = [
   ['impor @mui/x-date-pickers', /from\s+['"]@mui\/x-date-pickers/],
   ['Select mentah', /<(Native)?Select\b/],
   ['<select> HTML', /<select\b/],
-  ['TextField select', /<(Custom)?TextField\b[^>]*\bselect\b(?!ed)/s],
+  ['TextField select', /<(Custom)?TextField\b(?:=>|[^>])*\bselect\b(?!ed)/s],
 ];
 
 const temukanPelanggaran = (sumber) =>
@@ -104,16 +105,16 @@ describe('penjaga statis: lingkup admin-sekolah tanpa pemilih dan dropdown menta
 
   // Kontrol positif: mengembalikan tiap berkas ke pemilih lama harus membuat penjaga gagal.
   const KEMBALIKAN = {
-    PemilihTanggal: ['<DatePicker', 'impor @mui/x-date-pickers'],
-    PemilihJam: ['<TimePicker', 'impor @mui/x-date-pickers'],
-    CustomSelect: ['<Select', 'Select mentah'],
+    PemilihTanggal: '<DatePicker',
+    PemilihJam: '<TimePicker',
+    CustomSelect: '<Select',
   };
   for (const [rel, komponen] of Object.entries(DIMIGRASI)) {
     it(`kontrol positif: ${rel} dikembalikan ke pemilih lama akan terdeteksi`, () => {
       const sumber = baca(rel);
       assert.deepEqual(temukanPelanggaran(sumber), [], 'berkas bersih sebelum dimutasi');
       for (const nama of komponen) {
-        const mutasi = sumber.replace(new RegExp(`<${nama}\\b`, 'g'), KEMBALIKAN[nama][0]);
+        const mutasi = sumber.replace(new RegExp(`<${nama}\\b`, 'g'), KEMBALIKAN[nama]);
         assert.notDeepEqual(temukanPelanggaran(mutasi), [], `mutasi ${nama} tidak terdeteksi`);
       }
     });
@@ -134,6 +135,11 @@ describe('penjaga statis: lingkup admin-sekolah tanpa pemilih dan dropdown menta
     for (const [nama] of POLA_TERLARANG) {
       assert.ok(temukanPelanggaran(contoh[nama]).includes(nama), nama);
     }
+  });
+
+  it('TextField select tetap terdeteksi walau ada => pada prop sebelum select', () => {
+    const contoh = '<TextField onChange={(e) => set(e)} select fullWidth />';
+    assert.ok(temukanPelanggaran(contoh).includes('TextField select'));
   });
 
   it('tidak salah menandai CustomSelect, Autocomplete, dan TextField biasa', () => {
@@ -189,10 +195,17 @@ describe('tanggalKhususKePemilih (Hari edit: string dari API ke Date)', () => {
     assert.equal(tanggalKhususKePemilih('2026-02-30'), null);
   });
 
-  it('Date dari pemilih diteruskan apa adanya; Date tidak sah menjadi null', () => {
+  it('Date dari pemilih diteruskan apa adanya, termasuk Invalid Date (ketikan parsial tidak dikosongkan)', () => {
     const d = new Date(2026, 11, 25);
     assert.equal(tanggalKhususKePemilih(d), d);
-    assert.equal(tanggalKhususKePemilih(new Date('x')), null);
+    const takSah = new Date('x');
+    assert.equal(tanggalKhususKePemilih(takSah), takSah);
+  });
+
+  it('string kosong atau sampah dari API tetap null walau Invalid Date dipertahankan', () => {
+    for (const nilai of ['', '   ', 'bukan tanggal', '2026-13-45', undefined, 0, {}]) {
+      assert.equal(tanggalKhususKePemilih(nilai), null, String(nilai));
+    }
   });
 });
 
@@ -211,6 +224,16 @@ describe('tanggalUntukPemilih (semester: string induk ke Date pemilih)', () => {
     const lama = new Date(2026, 6, 13);
     assert.equal(tanggalKeYMD(tanggalUntukPemilih('2026-07-14', lama)), '2026-07-14');
   });
+
+  it('Date tidak sah dipertahankan selama induk menyimpan penanda tidak sah, dan dilepas bila induk berganti', () => {
+    const takSah = new Date('x');
+    assert.equal(tanggalUntukPemilih(PENANDA_TANGGAL_TIDAK_SAH, takSah), takSah);
+    // penanda tanpa Date tertahan (misalnya form dimuat ulang) tidak menghasilkan tanggal
+    assert.equal(tanggalUntukPemilih(PENANDA_TANGGAL_TIDAK_SAH, undefined), null);
+    assert.equal(tanggalUntukPemilih(PENANDA_TANGGAL_TIDAK_SAH, new Date(2026, 6, 13)), null);
+    assert.equal(tanggalKeYMD(tanggalUntukPemilih('2026-07-13', takSah)), '2026-07-13');
+    assert.equal(tanggalUntukPemilih('', takSah), takSah);
+  });
 });
 
 describe('perilaku komponen: yang dikirim ke induk dan ke API', () => {
@@ -223,6 +246,7 @@ describe('perilaku komponen: yang dikirim ke induk dan ke API', () => {
         waktu: 'src/apps/admin-sekolah/waktu/Add/WaktuForm.jsx',
         jadwal: 'src/apps/admin-sekolah/jadwal-ekskul/Add/JadwalEkskulForm.jsx',
         hari: 'src/apps/admin-sekolah/Hari/Add/HariForm.jsx',
+        hariUbah: 'src/apps/admin-sekolah/Hari/Edit/HariEditForm.jsx',
         ubahPeriode: 'src/apps/admin-sekolah/pengaturan-jam/Edit/PengaturanJamEditForm.jsx',
       },
       { tiruan: { '(^|/)axiosInstance$': 'export default {};' } },
@@ -262,14 +286,38 @@ describe('perilaku komponen: yang dikirim ke induk dan ke API', () => {
     ]);
   });
 
-  it('IsianTanggalSemester: tanggal tidak sah yang diketik dikirim sebagai kosong tetapi tetap tampil di pemilih', () => {
+  it('IsianTanggalSemester: tanggal tidak sah yang diketik dikirim sebagai penanda tidak sah dan tetap tampil di pemilih', () => {
     const diterima = [];
     const props = { nilai: { tanggal_mulai: '', tanggal_selesai: '' }, onChange: (e) => diterima.push(e) };
     const r = renderDangkal(m.isian.default, props);
     const takSah = new Date('x');
     pemilih(r.render(), 'tanggal_mulai', 'PemilihTanggal').props.onChange(takSah);
-    assert.deepEqual(diterima, [{ target: { name: 'tanggal_mulai', value: '' } }]);
-    assert.equal(pemilih(r.render(), 'tanggal_mulai', 'PemilihTanggal').props.value, takSah);
+    assert.deepEqual(diterima, [{ target: { name: 'tanggal_mulai', value: PENANDA_TANGGAL_TIDAK_SAH } }]);
+    // induk menyimpan penanda: pemilih tetap menampilkan Date tak sah (teks tidak sah dan status galat)
+    const dengPenanda = { nilai: { tanggal_mulai: PENANDA_TANGGAL_TIDAK_SAH, tanggal_selesai: '' }, onChange: props.onChange };
+    assert.equal(pemilih(r.render(dengPenanda), 'tanggal_mulai', 'PemilihTanggal').props.value, takSah);
+  });
+
+  it('IsianTanggalSemester: dikosongkan tetap dikirim sebagai kosong, bukan penanda', () => {
+    const diterima = [];
+    const r = renderDangkal(m.isian.default, { nilai: {}, onChange: (e) => diterima.push(e) });
+    pemilih(r.render(), 'tanggal_selesai', 'PemilihTanggal').props.onChange(new Date('x'));
+    pemilih(r.render(), 'tanggal_selesai', 'PemilihTanggal').props.onChange(null);
+    assert.deepEqual(diterima.map((e) => e.target.value), [PENANDA_TANGGAL_TIDAK_SAH, '']);
+  });
+
+  it('semester nonaktif: tanggal tidak sah dari pemilih menahan simpan, hasil ujung ke ujung', () => {
+    const isian = { is_aktif: 'false', tanggal_mulai: '', tanggal_selesai: '' };
+    const r = renderDangkal(m.isian.default, {
+      nilai: isian,
+      onChange: ({ target }) => { isian[target.name] = target.value; },
+    });
+    pemilih(r.render(), 'tanggal_mulai', 'PemilihTanggal').props.onChange(new Date('x'));
+    assert.equal(rencanaSimpanTanggal(isian).galat, PESAN_TANGGAL_TIDAK_SAH);
+    // tanggal sah sesudahnya melepas tahanan
+    pemilih(r.render(), 'tanggal_mulai', 'PemilihTanggal').props.onChange(new Date(2026, 6, 13));
+    pemilih(r.render(), 'tanggal_selesai', 'PemilihTanggal').props.onChange(new Date(2026, 11, 19));
+    assert.equal(rencanaSimpanTanggal(isian).galat, '');
   });
 
   it('IsianTanggalSemester: tanpa type="date" dan disabled diteruskan', () => {
@@ -308,6 +356,26 @@ describe('perilaku komponen: yang dikirim ke induk dan ke API', () => {
     assert.equal(pemilih(form(), 'tanggal_khusus', 'PemilihTanggal').props.value, tanggal);
     form().props.onSubmit({ preventDefault() {} });
     assert.equal(terkirim[0].tanggal_khusus, tanggal);
+  });
+
+  it('HariEditForm: Date tidak sah dari pemilih kembali ke pemilih apa adanya, bukan dikosongkan', () => {
+    const takSah = new Date('x');
+    const dasar = {
+      handleChange() {}, handleDateChange() {}, handleSubmit() {}, handleCancel() {}, isLoading: false,
+    };
+    const render = (tanggal) => pemilih(
+      renderDangkal(m.hariUbah.default, { ...dasar, hariData: { tipe_hari: 'Libur Khusus', tanggal_khusus: tanggal } }).render(),
+      'tanggal_khusus', 'PemilihTanggal',
+    );
+    assert.equal(render(takSah).props.value, takSah);
+    assert.equal(render('2026-12-25').props.value.getDate(), 25);
+    assert.equal(render('').props.value, null);
+  });
+
+  it('HariEdit: Date tidak sah tetap lolos pemeriksaan wajib dan terkirim sama seperti sebelum migrasi (serialisasi null)', () => {
+    // perilaku lama DatePicker: Invalid Date truthy disimpan di state dan dikirim; JSON.stringify -> null
+    assert.equal(JSON.stringify({ tanggal_khusus: new Date('x') }), '{"tanggal_khusus":null}');
+    assert.equal(Boolean(new Date('x')), true);
   });
 
   it('PengaturanJamEditForm: nilai dari API dibaca ke Date, perubahan diteruskan ke induk tanpa diubah', () => {

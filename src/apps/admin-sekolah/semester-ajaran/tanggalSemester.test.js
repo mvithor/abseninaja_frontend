@@ -17,6 +17,8 @@ import {
   formatRentangTanggal,
   jumlahMingguSemester,
   keteranganTanggal,
+  PENANDA_TANGGAL_TIDAK_SAH,
+  PESAN_TANGGAL_TIDAK_SAH,
   rencanaSimpanTanggal,
   ringkasanKonfirmasiTanggal,
   serverTanpaTanggal,
@@ -186,5 +188,57 @@ describe('W9-1 butir 4: lama semester dan konfirmasinya', () => {
     assert.equal(rencanaSimpanTanggal(BERTANGGAL).konfirmasi.minggu, 23);
     const geser = { ...BERTANGGAL, tanggal_mulai: '2026-07-14' };
     assert.ok(rencanaSimpanTanggal(geser, { tersimpan: TERSIMPAN }).konfirmasi);
+  });
+});
+
+describe('tanggal tidak sah yang tampak di layar menahan simpan (pengganti validity.badInput)', () => {
+  const X = PENANDA_TANGGAL_TIDAK_SAH;
+  const nonaktif = (mulai, selesai) => ({ ...ISIAN, is_aktif: 'false', tanggal_mulai: mulai, tanggal_selesai: selesai });
+  const aktif = (mulai, selesai) => ({ ...ISIAN, is_aktif: 'true', tanggal_mulai: mulai, tanggal_selesai: selesai });
+
+  it('penanda pasti ditolak bacaTanggal', () => {
+    assert.equal(bacaTanggal(X), null);
+  });
+
+  it('nonaktif: satu kolom tidak sah dan satu kosong ditahan dengan PESAN_TANGGAL_TIDAK_SAH, bukan lolos tanpa tanggal', () => {
+    for (const isian of [nonaktif(X, ''), nonaktif('', X)]) {
+      const hasil = rencanaSimpanTanggal(isian);
+      assert.equal(hasil.galat, PESAN_TANGGAL_TIDAK_SAH, JSON.stringify(pasangan(isian)));
+      assert.equal(hasil.isian, null);
+      assert.equal(hasil.konfirmasi, null);
+    }
+  });
+
+  it('nonaktif: kedua kolom tidak sah ditahan', () => {
+    assert.equal(rencanaSimpanTanggal(nonaktif(X, X)).galat, PESAN_TANGGAL_TIDAK_SAH);
+  });
+
+  it('nonaktif: satu sah dan satu tidak sah ditahan, dengan urutan kolom apa pun', () => {
+    assert.equal(rencanaSimpanTanggal(nonaktif('2026-07-13', X)).galat, PESAN_TANGGAL_TIDAK_SAH);
+    assert.equal(rencanaSimpanTanggal(nonaktif(X, '2026-12-19')).galat, PESAN_TANGGAL_TIDAK_SAH);
+  });
+
+  it('tanggal tersimpan tidak mengubah keputusan: tetap ditahan, tidak dianggap dikosongkan', () => {
+    const hasil = rencanaSimpanTanggal(nonaktif(X, ''), { tersimpan: TERSIMPAN });
+    assert.equal(hasil.galat, PESAN_TANGGAL_TIDAK_SAH);
+  });
+
+  it('semester aktif tidak melonggar: tidak sah tetap ditahan, kosong tetap wajib, berpasangan tetap berlaku', () => {
+    assert.equal(rencanaSimpanTanggal(aktif(X, '')).galat, PESAN_TANGGAL_TIDAK_SAH);
+    assert.equal(rencanaSimpanTanggal(aktif(X, X)).galat, PESAN_TANGGAL_TIDAK_SAH);
+    assert.match(rencanaSimpanTanggal(aktif('', '')).galat, /wajib diisi untuk mengaktifkan/);
+    assert.match(rencanaSimpanTanggal(aktif('2026-07-13', '')).galat, /berpasangan/);
+  });
+
+  it('kontrol positif: kosong yang sah tetap lolos pada nonaktif dan tanggal sah tidak terpengaruh', () => {
+    const lolos = rencanaSimpanTanggal(nonaktif('', ''));
+    assert.equal(lolos.galat, '');
+    assert.deepEqual(pasangan(lolos.isian), ['', '']);
+    const sah = rencanaSimpanTanggal(nonaktif('2026-07-13', '2026-12-19'));
+    assert.equal(sah.galat, '');
+    assert.deepEqual(pasangan(sah.isian), ['2026-07-13', '2026-12-19']);
+    assert.ok(sah.konfirmasi);
+    // teks sampah selain penanda tetap lewat jalur lama
+    assert.equal(rencanaSimpanTanggal(nonaktif('2026-02-30', '2026-12-19')).galat, PESAN_TANGGAL_TIDAK_SAH);
   });
 });
