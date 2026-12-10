@@ -132,14 +132,14 @@ const AdminSekolahTable = ({
                     <TableFooter>
                         <TableRow>
                         <TablePagination
-                            rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                            rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                             colSpan={6}
                             count={admin.length}
                             rowsPerPage={rowsPerPage}
                             page={page}
                             SelectProps={{
                             inputProps: {
-                                'aria-label': 'rows per page',
+                                'aria-label': 'baris per halaman',
                             },
                             native: true,
                             }}

@@ -347,7 +347,6 @@ const TransaksiSekolahPage = () => {
                       setPage(0);
                     }}
                     ActionsComponent={TablePaginationActions}
-                    labelRowsPerPage="Baris per halaman:"
                   />
                 </TableRow>
               </TableFooter>

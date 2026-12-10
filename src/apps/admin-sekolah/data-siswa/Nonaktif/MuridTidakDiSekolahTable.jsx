@@ -182,7 +182,6 @@ const MuridTidakDiSekolahTable = ({
               onPageChange={handleChangePage}
               onRowsPerPageChange={handleChangeRowsPerPage}
               ActionsComponent={TablePaginationActions}
-              labelRowsPerPage="Baris per halaman:"
             />
           </TableRow>
         </TableFooter>

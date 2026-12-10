@@ -374,8 +374,6 @@ const KelasTable = ({
         onPageChange={(_, p) => setHalaman(p)}
         onRowsPerPageChange={(e) => { setBarisPerHalaman(Number(e.target.value)); setHalaman(0); }}
         ActionsComponent={TablePaginationActions}
-        labelRowsPerPage="Baris per halaman:"
-        labelDisplayedRows={({ from, to, count }) => `${from}–${to} dari ${count}`}
         sx={{ borderTop: `1px solid ${w.garis}`, '& .MuiTablePagination-toolbar': { minHeight: 52 } }}
       />
     </Box>
