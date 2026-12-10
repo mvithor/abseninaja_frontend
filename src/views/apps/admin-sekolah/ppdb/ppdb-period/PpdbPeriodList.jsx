@@ -142,7 +142,7 @@ const PpdbPeriodList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus periode PMB ini?
+            Hapus periode PMB ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ color: "text.secondary" }}>
             Catatan: Penghapusan hanya bisa dilakukan jika status masih <b>DRAFT</b> dan belum memiliki konfigurasi Gelombang/Jalur.

@@ -185,7 +185,7 @@ const PpdbProctorList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus Pengawas ini?
+            Hapus pengawas ini?
           </Typography>
           <Typography variant="body1" align="center" sx={{ mt: -1 }}>
             Jika sesi ujian sudah Berjalan/Selesai/Dibatalkan, Sistem akan menolak penghapusan demi keamanan proses ujian.

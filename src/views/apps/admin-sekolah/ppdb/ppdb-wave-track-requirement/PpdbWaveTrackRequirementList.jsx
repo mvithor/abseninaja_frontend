@@ -225,7 +225,7 @@ const PpdbWaveTrackTestRequirementList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus persyaratan ini?
+            Hapus persyaratan ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ opacity: 0.8 }}>
             Catatan: penghapusan hanya valid kalau Period masih DRAFT dan persyaratan belum dipakai.

@@ -190,7 +190,7 @@ const WaTemplateList = () => {
             >
                 <DialogContent>
                     <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                        Apakah Anda yakin ingin menghapus template WhatsApp?
+                        Hapus template WhatsApp ini?
                     </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

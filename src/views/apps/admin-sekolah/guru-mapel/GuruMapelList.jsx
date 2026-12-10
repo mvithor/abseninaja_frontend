@@ -365,7 +365,7 @@ const GuruMapelList = () => {
             {deleteMutation.isPending ? <CircularProgress size={28} /> : null}
           </Box>
           <Box sx={{ textAlign: 'center' }}>
-            Apakah Anda yakin ingin menghapus guru mata pelajaran ?
+            Hapus guru mata pelajaran ini?
           </Box>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

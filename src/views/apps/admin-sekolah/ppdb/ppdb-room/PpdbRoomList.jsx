@@ -197,7 +197,7 @@ const PpdbRoomList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus ruang ini?
+            Hapus ruang ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ opacity: 0.8 }}>
             Catatan: ruang tidak bisa dihapus jika sudah dipakai pada session-room / peserta.

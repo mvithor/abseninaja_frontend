@@ -177,7 +177,7 @@ const KategoriPegawaiDetailList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus Subkategori pegawai?
+            Hapus subkategori pegawai ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
