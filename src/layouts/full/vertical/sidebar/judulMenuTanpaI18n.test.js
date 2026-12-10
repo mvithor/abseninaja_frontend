@@ -45,7 +45,7 @@ test('judul menu NavItem tampil persis seperti judul pada data menu, dan kosong 
   assert.ok(!kumpulkanTeks(diciutkan).includes(judul));
 });
 
-test('judul menu NavCollapse tampil persis seperti judul pada data menu', async () => {
+test('judul menu NavCollapse tampil persis seperti judul pada data menu, dan kosong saat menu diciutkan', async () => {
   const { navCollapse } = await muatModulUji({ navCollapse: 'src/layouts/full/vertical/sidebar/NavCollapse/index.jsx' }, { tiruan: TIRUAN_ROUTER });
   globalThis.__uji = { state: { customizer: { borderRadius: 7 } }, location: { pathname: '/dashboard/admin-sekolah' } };
   const Icon = () => null;
@@ -56,4 +56,9 @@ test('judul menu NavCollapse tampil persis seperti judul pada data menu', async 
     menu, level: 1, pathWithoutLastPart: '/', pathDirect: '/', hideMenu: false,
   }).render();
   assert.ok(kumpulkanTeks(pohon).includes(judul));
+
+  const diciutkan = renderDangkal(navCollapse.default, {
+    menu, level: 1, pathWithoutLastPart: '/', pathDirect: '/', hideMenu: true,
+  }).render();
+  assert.ok(!kumpulkanTeks(diciutkan).includes(judul));
 });
