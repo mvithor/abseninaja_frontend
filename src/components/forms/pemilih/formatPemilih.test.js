@@ -113,4 +113,49 @@ describe('gabungSlotProps', () => {
     assert.deepEqual(dasar, { textField: { fullWidth: true } });
     assert.deepEqual(gabungSlotProps(dasar, undefined), dasar);
   });
+  it('tambahan undefined diabaikan dan bawaan tetap utuh', () => {
+    const dasar = { textField: { fullWidth: true, size: 'medium' } };
+    const hasil = gabungSlotProps(dasar, { textField: undefined });
+    assert.deepEqual(hasil, { textField: { fullWidth: true, size: 'medium' } });
+    assert.deepEqual(gabungSlotProps(dasar, { actionBar: undefined }), dasar);
+  });
+
+  it('kontrol positif: spread biasa menghapus bawaan saat tambahan undefined', () => {
+    const dasar = { textField: { fullWidth: true } };
+    const naif = { ...dasar, ...{ textField: undefined } };
+    assert.equal(naif.textField, undefined);
+    assert.notEqual(gabungSlotProps(dasar, { textField: undefined }).textField, undefined);
+  });
+
+  it('tambahan berupa fungsi dibungkus dan hasilnya digabung ke objek dasar', () => {
+    const dasar = { textField: { fullWidth: true, size: 'medium', error: false } };
+    const diterima = [];
+    const hasil = gabungSlotProps(dasar, {
+      textField: (ownerState) => {
+        diterima.push(ownerState);
+        return { error: true, placeholder: 'Pilih' };
+      },
+    });
+    assert.equal(typeof hasil.textField, 'function');
+    assert.deepEqual(hasil.textField({ nilai: 1 }), {
+      fullWidth: true,
+      size: 'medium',
+      error: true,
+      placeholder: 'Pilih',
+    });
+    assert.deepEqual(diterima, [{ nilai: 1 }]);
+    assert.deepEqual(dasar, { textField: { fullWidth: true, size: 'medium', error: false } });
+  });
+
+  it('kontrol positif: tanpa pembungkus, fungsi menggantikan objek dasar sepenuhnya', () => {
+    const fungsi = () => ({ error: true });
+    const naif = { ...{ textField: { fullWidth: true } }, ...{ textField: fungsi } };
+    assert.equal(naif.textField, fungsi);
+    assert.notEqual(gabungSlotProps({ textField: { fullWidth: true } }, { textField: fungsi }).textField, fungsi);
+  });
+
+  it('fungsi tanpa objek dasar dipakai apa adanya', () => {
+    const fungsi = () => ({ error: true });
+    assert.equal(gabungSlotProps({}, { actionBar: fungsi }).actionBar, fungsi);
+  });
 });

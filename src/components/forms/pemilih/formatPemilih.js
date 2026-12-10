@@ -48,14 +48,22 @@ export function hmKeTanggal(teks) {
 }
 
 // Gabung slotProps bawaan dengan tambahan pemakai: tiap slot digabung dangkal, tambahan menang,
-// dan slot yang hanya ada di salah satu sisi dipertahankan.
+// dan slot yang hanya ada di salah satu sisi dipertahankan. Tambahan undefined diabaikan (bawaan
+// tidak terhapus); tambahan berupa fungsi (ownerState) => objek dibungkus supaya hasilnya digabung
+// ke objek dasar, bukan menggantikannya.
 export function gabungSlotProps(dasar = {}, tambahan = {}) {
   const hasil = { ...dasar };
   for (const [slot, nilai] of Object.entries(tambahan ?? {})) {
+    if (nilai === undefined) continue;
     const nilaiDasar = dasar?.[slot];
-    const keduanyaObjek =
-      nilai && typeof nilai === 'object' && nilaiDasar && typeof nilaiDasar === 'object';
-    hasil[slot] = keduanyaObjek ? { ...nilaiDasar, ...nilai } : nilai;
+    const dasarObjek = nilaiDasar && typeof nilaiDasar === 'object';
+    if (typeof nilai === 'function' && dasarObjek) {
+      hasil[slot] = (...argumen) => ({ ...nilaiDasar, ...nilai(...argumen) });
+    } else if (dasarObjek && nilai && typeof nilai === 'object') {
+      hasil[slot] = { ...nilaiDasar, ...nilai };
+    } else {
+      hasil[slot] = nilai;
+    }
   }
   return hasil;
 }

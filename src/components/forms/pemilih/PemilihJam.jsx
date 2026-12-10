@@ -5,11 +5,12 @@ import { FORMAT_JAM, gabungSlotProps } from './formatPemilih';
 
 // Pemilih jam baku (24 jam, HH:mm). Pola yang dipakai form jam yang sudah ada: ampm dimatikan,
 // dialog mode ponsel di semua lebar layar, isian teks CustomTextField ukuran medium.
-// Bergantung pada LocalizationProvider di src/index.jsx.
+// Bergantung pada LocalizationProvider di src/index.jsx. error hanya diteruskan bila benar, supaya
+// validasi bawaan MUI (minTime, jam tidak sah) tetap tampil.
 const PemilihJam = ({
   value,
   onChange,
-  error = false,
+  error,
   helperText,
   disabled = false,
   required = false,
@@ -30,7 +31,7 @@ const PemilihJam = ({
     disabled={disabled}
     slots={{ textField: CustomTextField, ...lainnya.slots }}
     slotProps={gabungSlotProps(
-      { textField: { id, name, fullWidth, size: 'medium', required, error, helperText } },
+      { textField: { id, name, fullWidth, size: 'medium', required, error: error || undefined, helperText } },
       slotProps,
     )}
   />

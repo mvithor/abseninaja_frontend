@@ -123,6 +123,58 @@ describe('PemilihTanggal', () => {
     assert.doesNotMatch(html, /class="[^"]*MuiFormHelperText-root[^"]*Mui-error/);
   });
 
+  describe('validasi bawaan MUI tetap tampil bila error tidak diberikan atau false', () => {
+    const galat = (html) => {
+      assert.match(inputTag(html), /aria-invalid="true"/);
+      assert.match(html, /class="[^"]*MuiOutlinedInput-root[^"]*Mui-error/);
+    };
+    const sah = (html) => {
+      assert.match(inputTag(html), /aria-invalid="false"/);
+      assert.doesNotMatch(html, /class="[^"]*MuiOutlinedInput-root[^"]*Mui-error/);
+    };
+    const render = (props) => dalamPenyedia(createElement(PemilihTanggal, { onChange() {}, ...props }));
+
+    it('nilai kurang dari minDate, tanpa prop error', () => {
+      galat(render({ value: new Date(2024, 0, 1), minDate: new Date(2025, 0, 1) }));
+    });
+
+    it('nilai lebih dari maxDate, tanpa prop error', () => {
+      galat(render({ value: new Date(2026, 0, 1), maxDate: new Date(2025, 0, 1) }));
+    });
+
+    it('Invalid Date, tanpa prop error', () => {
+      galat(render({ value: new Date('invalid') }));
+    });
+
+    it('error={false} tetap membiarkan validasi MUI tampil (pola error={Boolean(errors.x)})', () => {
+      galat(render({ value: new Date(2024, 0, 1), minDate: new Date(2025, 0, 1), error: false }));
+    });
+
+    it('error={true} memaksa galat walau nilai sah', () => {
+      galat(render({ value: new Date(2025, 2, 5), error: true }));
+    });
+
+    it('error={false} dengan nilai sah tidak galat', () => {
+      sah(render({ value: new Date(2025, 2, 5), minDate: new Date(2025, 0, 1), maxDate: new Date(2025, 11, 31), error: false }));
+    });
+
+    it('kontrol positif: error={false} yang diteruskan ke textField meredam validasi MUI', () => {
+      const html = dalamPenyedia(
+        createElement(DatePicker, {
+          value: new Date(2024, 0, 1),
+          minDate: new Date(2025, 0, 1),
+          enableAccessibleFieldDOMStructure: false,
+          slotProps: { textField: { error: false } },
+        }),
+      );
+      sah(html);
+    });
+
+    it('slotProps pemakai tetap bisa membungkam validasi MUI dengan error: false', () => {
+      sah(render({ value: new Date(2024, 0, 1), minDate: new Date(2025, 0, 1), slotProps: { textField: { error: false } } }));
+    });
+  });
+
   it('fullWidth dapat dimatikan', () => {
     const html = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {}, fullWidth: false }));
     assert.doesNotMatch(html, /MuiFormControl-fullWidth/);
@@ -186,5 +238,31 @@ describe('PemilihJam', () => {
     assert.match(tag, /disabled=""/);
     assert.match(tag, /required=""/);
     assert.deepEqual(atribut(tag, 'id'), ['jam_mulai']);
+  });
+  describe('validasi bawaan MUI tetap tampil bila error tidak diberikan atau false', () => {
+    const galat = (html) => {
+      assert.match(inputTag(html), /aria-invalid="true"/);
+      assert.match(html, /class="[^"]*MuiOutlinedInput-root[^"]*Mui-error/);
+    };
+    const render = (props) => dalamPenyedia(createElement(PemilihJam, { onChange() {}, ...props }));
+    const jamDelapan = new Date(1970, 0, 1, 8, 0);
+
+    it('nilai kurang dari minTime, tanpa prop error', () => {
+      galat(render({ value: new Date(1970, 0, 1, 6, 0), minTime: jamDelapan }));
+    });
+
+    it('error={false} tetap membiarkan validasi MUI tampil', () => {
+      galat(render({ value: new Date(1970, 0, 1, 6, 0), minTime: jamDelapan, error: false }));
+    });
+
+    it('error={true} memaksa galat walau nilai sah', () => {
+      galat(render({ value: new Date(1970, 0, 1, 9, 0), error: true }));
+    });
+
+    it('error={false} dengan nilai sah tidak galat', () => {
+      const html = render({ value: new Date(1970, 0, 1, 9, 0), minTime: jamDelapan, error: false });
+      assert.match(inputTag(html), /aria-invalid="false"/);
+      assert.doesNotMatch(html, /class="[^"]*MuiOutlinedInput-root[^"]*Mui-error/);
+    });
   });
 });
