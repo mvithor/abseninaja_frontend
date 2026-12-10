@@ -3,8 +3,9 @@ import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, Button, Typography, Select, MenuItem, FormControl, FormHelperText } from '@mui/material';
+import { Alert, Box, Button, Typography, MenuItem, FormControl, FormHelperText } from '@mui/material';
 import Grid from '@mui/material/Grid';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CancelButton from 'src/components/button-group/CancelButton';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
@@ -246,7 +247,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="status_id">Status</CustomFormLabel>
           <FormControl fullWidth>
-            <Select
+            <CustomSelect
               id="status_id"
               name="status_id"
               value={namaStatus(status) ? Number(status) : ''}
@@ -258,7 +259,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
               {statusOptions.map((opt) => (
                 <MenuItem key={opt.id} value={opt.id}>{opt.status_pendaftaran}</MenuItem>
               ))}
-            </Select>
+            </CustomSelect>
             <FormHelperText>{`Status saat ini: ${namaStatus(tersimpan.status_id) ?? '—'}`}</FormHelperText>
           </FormControl>
         </Grid>
@@ -266,7 +267,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="bentuk_pendidikan_kode">Bentuk Pendidikan</CustomFormLabel>
           <FormControl fullWidth>
-            <Select
+            <CustomSelect
               id="bentuk_pendidikan_kode"
               name="bentuk_pendidikan_kode"
               value={bentuk}
@@ -281,7 +282,7 @@ const PendaftaranEditForm = ({ id, awal }) => {
                   {`${b.nama} (${b.kode})`}
                 </MenuItem>
               ))}
-            </Select>
+            </CustomSelect>
             {/* Sesudah berhasil, nilai di layar belum dimuat ulang sehingga tidak disebut tersimpan. */}
             {pesanSukses ? null : (
               <FormHelperText>
