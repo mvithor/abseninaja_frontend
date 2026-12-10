@@ -19,7 +19,7 @@ const pasang = (props) => {
     open: true, tindakan: 'keluarkan', nama: 'Budi', onBatal: () => { tutup += 1; }, onKonfirmasi: () => {}, ...props,
   });
   const dialog = () => cariSemua(r.render(), (_el, n) => n === 'Dialog')[0];
-  const alasan = () => cariSemua(r.render(), (el, n) => n === 'TextField' && el.props.select)[0];
+  const alasan = () => cariSemua(r.render(), (el) => el.props.displayEmpty === true && typeof el.props.onChange === 'function')[0];
   const batal = () => cariSemua(r.render(), (el, n) => n === 'Button' && el.props.type === 'button')[0];
   return { r, dialog, alasan, batal, jumlahTutup: () => tutup };
 };

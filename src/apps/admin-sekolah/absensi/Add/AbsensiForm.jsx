@@ -2,10 +2,8 @@ import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, MenuItem } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
-import { TimePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
 import Grid from "@mui/material/Grid";
 import Autocomplete from "@mui/material/Autocomplete";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -204,7 +202,6 @@ const AbsensiForm = ({ setSuccess, setError }) => {
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
-      <LocalizationProvider dateAdapter={AdapterDateFns}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="siswa_id" sx={{ mt: 1.85 }}>Nama Siswa</CustomFormLabel>
@@ -240,40 +237,36 @@ const AbsensiForm = ({ setSuccess, setError }) => {
 
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="tanggal" sx={{ mt: 1.85 }}>Tanggal</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggal
+              id="tanggal"
+              name="tanggal"
               value={formState.tanggal || null}
               onChange={handleDateChange}
-              placeholder="Masukkan Tanggal"
-              enableAccessibleFieldDOMStructure={false}
-              slotProps={{ textField: { fullWidth: true, size: 'medium', required: true, InputProps: { sx: { height: '46px' } } } }}
+              required
             />
           </Grid>
 
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="jam_masuk" sx={{ mt: 1.85 }}>Jam Masuk</CustomFormLabel>
-            <TimePicker
-              ampm={false}
-              disableMaskedInput
+            <PemilihJam
+              id="jam_masuk"
+              name="jam_masuk"
               value={timeToDate(formState.jam_masuk)}
               onChange={(value) => handleTimeChange("jam_masuk", value)}
               disabled={!rules.allowJamMasuk}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
-              slotProps={{ textField: { fullWidth: true, size: "medium", required: rules.requireJamMasuk } }}
+              required={rules.requireJamMasuk}
             />
           </Grid>
 
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="jam_pulang" sx={{ mt: 1.85 }}>Jam Pulang</CustomFormLabel>
-            <TimePicker
-              ampm={false}
-              disableMaskedInput
+            <PemilihJam
+              id="jam_pulang"
+              name="jam_pulang"
               value={timeToDate(formState.jam_pulang)}
               onChange={(value) => handleTimeChange("jam_pulang", value)}
               disabled={!rules.allowJamPulang}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
-              slotProps={{ textField: { fullWidth: true, size: "medium", required: rules.requireJamPulang } }}
+              required={rules.requireJamPulang}
             />
           </Grid>
 
@@ -310,7 +303,6 @@ const AbsensiForm = ({ setSuccess, setError }) => {
           <SubmitButton isLoading={loading}>Simpan</SubmitButton>
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
         </Box>
-      </LocalizationProvider>
     </Box>
   );
 };

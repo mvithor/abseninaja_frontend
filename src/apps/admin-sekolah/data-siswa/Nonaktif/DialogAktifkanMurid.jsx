@@ -10,13 +10,16 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   FormControlLabel,
+  FormHelperText,
   MenuItem,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import {
   perluKonfirmasiAwalAktifkan,
   perluPilihKelasAwalAktifkan,
@@ -196,38 +199,37 @@ export default function DialogAktifkanMurid({
             </Box>
           )}
 
-          <TextField
-            id={idKelas}
-            select
-            fullWidth
-            size="small"
-            required={kelasWajib}
-            label={kelasWajib ? 'Kelas Tujuan (wajib)' : 'Kelas Tujuan (opsional)'}
-            value={kelasId}
-            onChange={(event) => {
-              setKelasId(event.target.value);
-              if (galatLokal) setGalatLokal('');
-            }}
-            disabled={memproses}
-            helperText={
-              kelasWajib
-                ? 'Murid ini tidak memiliki kelas terakhir. Pilih kelas tujuan.'
-                : 'Kosongkan untuk memakai kelas terakhir, atau pilih kelas lain.'
-            }
-            slotProps={{
-              select: { displayEmpty: true },
-              inputLabel: { shrink: true },
-            }}
-          >
-            <MenuItem value="">
-              {kelasWajib ? 'Pilih kelas tujuan' : 'Gunakan kelas terakhir'}
-            </MenuItem>
-            {kelasOptions.map((kelas) => (
-              <MenuItem key={kelas.id} value={String(kelas.id)}>
-                {kelas.nama_kelas}
+          <FormControl fullWidth disabled={memproses}>
+            <CustomFormLabel htmlFor={idKelas} sx={{ mt: 0 }}>
+              {kelasWajib ? 'Kelas Tujuan (wajib)' : 'Kelas Tujuan (opsional)'}
+            </CustomFormLabel>
+            <CustomSelect
+              id={idKelas}
+              required={kelasWajib}
+              fullWidth
+              displayEmpty
+              value={kelasId}
+              onChange={(event) => {
+                setKelasId(event.target.value);
+                if (galatLokal) setGalatLokal('');
+              }}
+              disabled={memproses}
+            >
+              <MenuItem value="">
+                {kelasWajib ? 'Pilih kelas tujuan' : 'Gunakan kelas terakhir'}
               </MenuItem>
-            ))}
-          </TextField>
+              {kelasOptions.map((kelas) => (
+                <MenuItem key={kelas.id} value={String(kelas.id)}>
+                  {kelas.nama_kelas}
+                </MenuItem>
+              ))}
+            </CustomSelect>
+            <FormHelperText>
+              {kelasWajib
+                ? 'Murid ini tidak memiliki kelas terakhir. Pilih kelas tujuan.'
+                : 'Kosongkan untuk memakai kelas terakhir, atau pilih kelas lain.'}
+            </FormHelperText>
+          </FormControl>
 
           {butuhKonfirmasi && (
             <Alert severity="warning">

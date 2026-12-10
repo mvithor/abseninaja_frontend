@@ -18,15 +18,12 @@ import {
   IconId,
   IconBrandTelegram,
 } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import { Visibility, VisibilityOff } from "@mui/icons-material";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
 
@@ -272,22 +269,13 @@ const PegawaiStafForm = ({ setSuccess, setError }) => {
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
                         <CustomFormLabel htmlFor="tanggal_lahir" sx={{ mt: 1.85 }}>Tanggal Lahir</CustomFormLabel>
-                        <LocalizationProvider dateAdapter={AdapterDateFns}>
-                        <DatePicker
-                            value={formState.tanggal_lahir}
+                        <PemilihTanggal
+                            id="tanggal_lahir"
+                            name="tanggal_lahir"
+                            value={formState.tanggal_lahir || null}
                             onChange={handleDateChange}
-                            format="dd/MM/yyyy"
                             disableFuture
-                            enableAccessibleFieldDOMStructure={false}
-                            slots={{ textField: CustomTextField }}
-                            slotProps={{
-                                textField: {
-                                fullWidth: true,
-                                size: 'medium',
-                                },
-                            }}
-                            />
-                        </LocalizationProvider>
+                        />
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
                         <CustomFormLabel htmlFor="alamat" sx={{ mt: 1.85 }}>Alamat</CustomFormLabel>
