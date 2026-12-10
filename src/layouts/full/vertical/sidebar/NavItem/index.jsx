@@ -11,14 +11,12 @@ import {
   Typography,
 } from '@mui/material';
 import { useSelector } from 'react-redux';
-import { useTranslation } from 'react-i18next';
 import React from 'react';
 
 const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
   const customizer = useSelector((state) => state.customizer);
   const Icon = item.icon;
   const theme = useTheme();
-  const { t } = useTranslation();
 
   const itemIcon =
     level > 1 ? <Icon stroke={1.5} size="1rem" /> : <Icon stroke={1.5} size="1.3rem" />;
@@ -100,7 +98,7 @@ const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
         </ListItemIcon>
 
         <ListItemText>
-          {hideMenu ? '' : <>{t(`${item.title}`)}</>}
+          {hideMenu ? '' : <>{item.title}</>}
           <br />
           {item.subtitle ? (
             <Typography variant="caption">{hideMenu ? '' : item.subtitle}</Typography>

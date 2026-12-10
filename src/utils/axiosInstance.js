@@ -7,6 +7,7 @@ import {
   buatResponseErrorInterceptor,
 } from './axiosInterceptors';
 import { penyimpanKunciHasilTidakPasti } from './hasilTidakPasti.js';
+import { logDev } from './konsolDev.js';
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -36,7 +37,7 @@ axiosInstance.interceptors.request.use(
     forceLogout,
   }),
   (error) => {
-    console.error('Request Error:', error.message);
+    logDev.error('Request Error:', error.message);
     return Promise.reject(error);
   }
 );

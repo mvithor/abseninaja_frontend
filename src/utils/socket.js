@@ -1,5 +1,6 @@
 // src/utils/socket.ts
 import { io } from 'socket.io-client'
+import { logDev } from './konsolDev.js'
 
 const SOCKET_URL  = import.meta.env.VITE_SOCKET_URL
 const SOCKET_PATH = import.meta.env.VITE_SOCKET_PATH
@@ -25,8 +26,8 @@ export const socket = io(SOCKET_URL, {
   timeout,
 })
 
-socket.on('connect', () => console.info('[socket] connected', socket.id))
-socket.on('connect_error', (err) => console.error('[socket] connect_error', err.message))
-socket.on('reconnect_attempt', (n) => console.warn('[socket] reconnect_attempt', n))
+socket.on('connect', () => logDev.info('[socket] connected', socket.id))
+socket.on('connect_error', (err) => logDev.error('[socket] connect_error', err.message))
+socket.on('reconnect_attempt', (n) => logDev.warn('[socket] reconnect_attempt', n))
 
 export default socket

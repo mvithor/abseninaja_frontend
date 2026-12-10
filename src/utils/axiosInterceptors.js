@@ -1,5 +1,6 @@
 import { adalahGalat401Bisnis } from './galatSesi.js';
 import { isPublicAuthRequest } from './endpointPublik.js';
+import { logDev } from './konsolDev.js';
 
 // Logout butuh token, tapi 401-nya tidak boleh memicu pengalihan sendiri:
 // useLogout sudah membersihkan sesi lokal dan berpindah ke /login.
@@ -52,7 +53,7 @@ export const buatRequestInterceptor = ({ getAccessToken, isTokenExpired, forceLo
 export const buatResponseErrorInterceptor = ({
   forceLogout,
   getAccessToken,
-  logError = console.error,
+  logError = logDev.error,
 }) =>
   (error) => {
     const isPublicAuthCall = isPublicAuthRequest(error.config?.url);
