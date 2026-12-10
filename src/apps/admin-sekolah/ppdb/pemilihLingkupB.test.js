@@ -162,12 +162,12 @@ describe('berkas yang dimigrasi memakai komponen baku', () => {
   const DATE_FNS = [
     ['src/apps/kepala-jurusan/mitra-industri/Add/MitraIndustriForm.jsx', ['PemilihTanggal', 'CustomSelect']],
     ['src/apps/kepala-jurusan/mitra-industri/Edit/MitraIndustriEditForm.jsx', ['PemilihTanggal', 'CustomSelect', 'bacaTanggalMitra']],
-    ['src/apps/kepala-jurusan/pembekalan-pkl/JadwalSesiForm.jsx', ['PemilihTanggal', 'PemilihJam', 'CustomSelect', 'CustomFormLabel']],
+    ['src/apps/kepala-jurusan/pembekalan-pkl/JadwalSesiForm.jsx', ['IsianTanggalString', 'PemilihJam', 'CustomSelect', 'CustomFormLabel']],
     ['src/apps/kepala-jurusan/pembekalan-pkl/PemateriSelect.jsx', ['CustomSelect']],
     ['src/apps/kepala-jurusan/penempatan-pkl/PenempatanPklPanel.jsx', ['CustomSelect']],
     ['src/apps/kepala-jurusan/skkni-unit/Edit/SkkniEditForm.jsx', ['CustomSelect']],
     ['src/views/apps/kepala-jurusan/pembekalan-pkl/PembekalanPKL.jsx', ['CustomSelect', 'CustomFormLabel']],
-    ['src/views/apps/admin-kantin/TransaksiKantinPage.jsx', ['PemilihTanggal', 'CustomSelect']],
+    ['src/views/apps/admin-kantin/TransaksiKantinPage.jsx', ['IsianTanggalString', 'CustomSelect']],
     ['src/apps/super-admin/pendaftaran-sekolah/Add/PendaftaranSekolahForm.jsx', ['CustomSelect']],
     ['src/apps/super-admin/pendaftaran-sekolah/Edit/PendaftaranEditForm.jsx', ['CustomSelect']],
   ];
@@ -228,13 +228,19 @@ describe('konversi nilai di tepi pemilih: state dan payload tetap string seperti
 
   it('bacaTanggalMitra: string API YYYY-MM-DD dibaca lokal; ISO dan Date tetap dibaca seperti semula', () => {
     assert.equal(tanggalKeYMD(bacaTanggalMitra('2025-03-05')), '2025-03-05');
-    assert.equal(tanggalKeYMD(bacaTanggalMitra('2025-03-05T00:00:00.000Z')), '2025-03-05');
+    // ISO ber-offset dibaca seperti induknya (new Date), apa pun zona waktu mesin penguji
+    assert.equal(
+      tanggalKeYMD(bacaTanggalMitra('2025-03-05T00:00:00.000Z')),
+      tanggalKeYMD(new Date('2025-03-05T00:00:00.000Z')),
+    );
     const date = new Date(2025, 5, 7);
     assert.equal(bacaTanggalMitra(date), date);
     assert.equal(bacaTanggalMitra(null), null);
     assert.equal(bacaTanggalMitra(''), null);
     assert.equal(bacaTanggalMitra('bukan tanggal'), null);
-    assert.equal(bacaTanggalMitra(new Date('x')), null);
+    // Invalid Date dikembalikan apa adanya supaya galat MUI tampil (induk mengirimnya sebagai null)
+    const tidakSah = new Date('x');
+    assert.equal(bacaTanggalMitra(tidakSah), tidakSah);
   });
 
   it('tanggalDariPemilih dan jamDariPemilih: string seperti type="date" dan type="time" lama', () => {
@@ -329,22 +335,35 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
     assert.match(html, /MuiFormControl-fullWidth/);
   });
 
-  it('PPDB (Dayjs): minDate dan minTime bawaan MUI tetap menandai nilai tidak sah', async () => {
-    const { PenyediaTanggalDayjs, PemilihTanggalDayjs } = await vite.ssrLoadModule(
+  it('PPDB (Dayjs): minDate dan minTime bawaan MUI tetap menandai nilai tidak sah, nilai di atas batas tidak', async () => {
+    const { PenyediaTanggalDayjs, PemilihTanggalDayjs, PemilihJamDayjs } = await vite.ssrLoadModule(
       '/src/apps/admin-sekolah/ppdb/pemilihDayjs.jsx',
     );
-    const html = renderToString(
-      createElement(
-        PenyediaTanggalDayjs,
-        null,
-        createElement(PemilihTanggalDayjs, {
-          value: dayjs(new Date(2024, 0, 1)),
-          minDate: dayjs(new Date(2025, 0, 1)),
-          onChange() {},
-        }),
-      ),
+    const render = (anak) => renderToString(createElement(PenyediaTanggalDayjs, null, anak));
+    const tanggalDiBawah = render(
+      createElement(PemilihTanggalDayjs, {
+        value: dayjs(new Date(2024, 0, 1)),
+        minDate: dayjs(new Date(2025, 0, 1)),
+        onChange() {},
+      }),
     );
-    assert.match(semuaInput(html)[0], /aria-invalid="true"/);
+    assert.match(semuaInput(tanggalDiBawah)[0], /aria-invalid="true"/);
+    const jamDiBawah = render(
+      createElement(PemilihJamDayjs, {
+        value: dayjs(new Date(2025, 0, 1, 7, 30)),
+        minTime: dayjs(new Date(2025, 0, 1, 8, 0)),
+        onChange() {},
+      }),
+    );
+    assert.match(semuaInput(jamDiBawah)[0], /aria-invalid="true"/);
+    const jamSesuai = render(
+      createElement(PemilihJamDayjs, {
+        value: dayjs(new Date(2025, 0, 1, 9, 30)),
+        minTime: dayjs(new Date(2025, 0, 1, 8, 0)),
+        onChange() {},
+      }),
+    );
+    assert.match(semuaInput(jamSesuai)[0], /aria-invalid="false"/);
   });
 
   it('JadwalSesiForm: nilai string tampil dd/MM/yyyy dan HH:mm, tanpa isian native', async () => {
