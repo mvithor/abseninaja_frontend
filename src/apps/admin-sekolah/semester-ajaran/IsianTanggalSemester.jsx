@@ -4,7 +4,8 @@ import { Alert, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
-import { tanggalKeYMD } from 'src/components/forms/pemilih/formatPemilih';
+import { adalahTanggalSah, tanggalKeYMD } from 'src/components/forms/pemilih/formatPemilih';
+import { PENANDA_TANGGAL_TIDAK_SAH } from './tanggalSemester.js';
 import { tanggalUntukPemilih } from './tanggalUntukPemilih.js';
 
 const KOLOM = [
@@ -31,7 +32,9 @@ export default function IsianTanggalSemester({ nilai, onChange, disabled = false
             value={tanggalUntukPemilih(nilai[name], mentah[name])}
             onChange={(tanggal) => {
               setMentah((lama) => ({ ...lama, [name]: tanggal }));
-              onChange({ target: { name, value: tanggalKeYMD(tanggal) ?? '' } });
+              // Date tak sah (diketik sebagian atau 31/02) ditandai agar induk menahan simpan; kosong tetap ''.
+              const tidakSah = tanggal instanceof Date && !adalahTanggalSah(tanggal);
+              onChange({ target: { name, value: tidakSah ? PENANDA_TANGGAL_TIDAK_SAH : (tanggalKeYMD(tanggal) ?? '') } });
             }}
             disabled={disabled}
           />

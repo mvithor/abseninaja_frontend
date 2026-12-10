@@ -207,7 +207,7 @@ export default function DialogStatusMurid({
 
           <Box>
             <CustomFormLabel htmlFor={idAlasan} sx={{ mt: 0 }}>
-              Alasan (wajib)
+              Alasan
             </CustomFormLabel>
             <CustomSelect
               id={idAlasan}
