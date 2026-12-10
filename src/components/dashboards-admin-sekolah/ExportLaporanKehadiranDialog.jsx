@@ -9,15 +9,22 @@ import { IconDownload, IconX } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-// Isian tanggal memakai CustomFormLabel + CustomTextField seperti IsianTanggalSemester; id dipakai htmlFor.
+// Isian tanggal memakai CustomFormLabel + PemilihTanggal; id dipakai htmlFor. Nilai tetap string YYYY-MM-DD
+// (kosong = ''), dikonversi ke Date hanya di tepi komponen.
 const IsianTanggal = ({ id, label, value, onChange }) => (
   <Grid size={{ xs: 12, sm: 6 }}>
     <CustomFormLabel htmlFor={id} sx={{ mt: 0 }}>{label}</CustomFormLabel>
-    <CustomTextField id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} size="small" fullWidth />
+    <PemilihTanggal
+      id={id}
+      value={ymdKeTanggal(value)}
+      onChange={(tanggal) => onChange(tanggalKeYMD(tanggal) ?? '')}
+      slotProps={{ textField: { size: 'small' } }}
+    />
   </Grid>
 );
 
