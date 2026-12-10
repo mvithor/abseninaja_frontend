@@ -24,10 +24,12 @@ import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanAlert from 'src/hooks/usePesanAlert';
+import { tanggalFilterDariPemilih } from './nilaiPemilihKantin';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarTransaksi,
@@ -132,28 +134,30 @@ const TransaksiKantinPage = () => {
             <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
           </CustomSelect>
 
-          <CustomTextField
-            size="small"
-            type="date"
-            label="Dari Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={dariTanggal}
-            onChange={(e) => {
-              setDariTanggal(e.target.value);
+          <PemilihTanggal
+            id="filter-dari-tanggal"
+            fullWidth={false}
+            value={ymdKeTanggal(dariTanggal)}
+            onChange={(tanggal) => {
+              const baru = tanggalFilterDariPemilih(tanggal, dariTanggal);
+              if (baru === dariTanggal) return;
+              setDariTanggal(baru);
               setPage(0);
             }}
+            slotProps={{ textField: { size: 'small', label: 'Dari Tanggal', InputLabelProps: { shrink: true } } }}
           />
 
-          <CustomTextField
-            size="small"
-            type="date"
-            label="Sampai Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={sampaiTanggal}
-            onChange={(e) => {
-              setSampaiTanggal(e.target.value);
+          <PemilihTanggal
+            id="filter-sampai-tanggal"
+            fullWidth={false}
+            value={ymdKeTanggal(sampaiTanggal)}
+            onChange={(tanggal) => {
+              const baru = tanggalFilterDariPemilih(tanggal, sampaiTanggal);
+              if (baru === sampaiTanggal) return;
+              setSampaiTanggal(baru);
               setPage(0);
             }}
+            slotProps={{ textField: { size: 'small', label: 'Sampai Tanggal', InputLabelProps: { shrink: true } } }}
           />
 
           {(jenisTransaksi || dariTanggal || sampaiTanggal) && (
