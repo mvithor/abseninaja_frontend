@@ -109,3 +109,50 @@ describe('contoh migrasi PrestasiMadrasahForm', () => {
     assert.doesNotMatch(isi, /<DatePicker|LocalizationProvider|AdapterDateFns/);
   });
 });
+
+describe('sisa paginasi Indonesia: opsi "Semua" dan aria-label', () => {
+  // Pola teks Inggris sisa paginasi: opsi { label: 'All' }, aria-label 'rows per page', dan
+  // aria-label tombol halaman bawaan MUI ('first page', dst.).
+  const POLA_INGGRIS = [
+    /label\s*:\s*['"`]All['"`]/,
+    /rows per page/i,
+    /aria-label\s*=\s*["'{`]+\s*(first|previous|next|last) page/i,
+  ];
+  const cariInggris = (isi) => POLA_INGGRIS.filter((pola) => pola.test(isi));
+  const berkasSumber = () =>
+    readdirSync(akar, { recursive: true }).filter((nama) => /\.jsx?$/.test(nama) && !/\.test\.js$/.test(nama));
+
+  it('tidak ada "All" pada opsi baris per halaman, aria-label "rows per page", atau aria-label halaman Inggris di src', () => {
+    const melanggar = berkasSumber().filter((nama) => cariInggris(baca(nama)).length > 0);
+    assert.deepEqual(melanggar, []);
+  });
+
+  it('kontrol positif: pola menangkap tiap bentuk Inggris dan tidak menangkap teks Indonesia', () => {
+    assert.equal(cariInggris("rowsPerPageOptions={[5, { label: 'All', value: -1 }]}").length, 1);
+    assert.equal(cariInggris('rowsPerPageOptions={[5, { label: "All", value: -1 }]}').length, 1);
+    assert.equal(cariInggris("inputProps: { 'aria-label': 'rows per page' }").length, 1);
+    assert.equal(cariInggris('<IconButton aria-label="first page">').length, 1);
+    assert.equal(cariInggris('<IconButton aria-label="next page">').length, 1);
+    assert.equal(cariInggris("rowsPerPageOptions={[5, { label: 'Semua', value: -1 }]}").length, 0);
+    assert.equal(cariInggris("inputProps: { 'aria-label': 'baris per halaman' }").length, 0);
+    assert.equal(cariInggris('<IconButton aria-label="halaman pertama">').length, 0);
+  });
+
+  it('setiap opsi { label: "Semua" } tetap bernilai -1', () => {
+    let jumlah = 0;
+    for (const nama of berkasSumber()) {
+      for (const cocok of baca(nama).matchAll(/label\s*:\s*['"]Semua['"]\s*,\s*value\s*:\s*(-?\d+)/g)) {
+        jumlah += 1;
+        assert.equal(cocok[1], '-1', nama);
+      }
+    }
+    assert.ok(jumlah >= 70, `opsi "Semua" ditemukan ${jumlah}`);
+  });
+
+  it('TablePaginationActions memakai aria-label Indonesia', () => {
+    const isi = baca('components/table-pagination-actions/TablePaginationActions.jsx');
+    for (const label of ['halaman pertama', 'halaman sebelumnya', 'halaman berikutnya', 'halaman terakhir']) {
+      assert.match(isi, new RegExp(`aria-label="${label}"`));
+    }
+  });
+});
