@@ -25,7 +25,7 @@ const PELANGGARAN = [
   /^[^{}<>=()]*[A-Za-zÀ-ÿ] \?\s*$/,
 ];
 const buangKomentar = (baris) => baris.replace(/(?<!:)\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
-export const barisMelanggar = (baris) => PELANGGARAN.some((p) => p.test(buangKomentar(baris)));
+const barisMelanggar = (baris) => PELANGGARAN.some((p) => p.test(buangKomentar(baris)));
 
 const RUANG_LINGKUP = ['views/apps/admin-sekolah', 'apps/admin-sekolah'];
 
