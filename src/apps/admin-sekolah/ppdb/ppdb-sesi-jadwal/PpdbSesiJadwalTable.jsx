@@ -368,7 +368,6 @@ const PpdbSesiJadwalTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

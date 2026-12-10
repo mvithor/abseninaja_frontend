@@ -127,7 +127,6 @@ const KelasTableDetail = ({
                 onPageChange={(_, newPage) => handleChangePage(newPage)}
                 onRowsPerPageChange={(e) => handleChangeRowsPerPage(e)}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

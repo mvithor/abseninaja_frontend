@@ -1,4 +1,5 @@
 import { warnaTeksStatus } from './kontras.js';
+import { LABEL_BARIS_PER_HALAMAN, labelBarisTampil } from './labelPaginasi.js';
 
 const BERSTATUS = ['success', 'error', 'info', 'warning'];
 const PILIHAN_AKSI = '& .MuiAlert-action .MuiButton-root:not(.MuiButton-contained):not(:hover)';
@@ -301,6 +302,13 @@ export default function components(theme) {
           inputSizeSmall: {
             padding: '8px 14px',
           },
+        },
+      },
+      // Teks paginasi berbahasa Indonesia untuk semua TablePagination; tidak mengubah perilaku paginasi.
+      MuiTablePagination: {
+        defaultProps: {
+          labelRowsPerPage: LABEL_BARIS_PER_HALAMAN,
+          labelDisplayedRows: labelBarisTampil,
         },
       },
       MuiTooltip: {
