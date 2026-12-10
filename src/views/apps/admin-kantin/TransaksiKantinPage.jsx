@@ -24,12 +24,10 @@ import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
-import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanAlert from 'src/hooks/usePesanAlert';
-import { tanggalFilterDariPemilih } from './nilaiPemilihKantin';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarTransaksi,
@@ -60,6 +58,8 @@ const TransaksiKantinPage = () => {
   const [jenisTransaksi, setJenisTransaksi] = useState('');
   const [dariTanggal, setDariTanggal] = useState('');
   const [sampaiTanggal, setSampaiTanggal] = useState('');
+  // Naik saat filter direset dari luar, supaya isian tidak sah yang masih tertahan di pemilih ikut kosong.
+  const [kunciTanggal, setKunciTanggal] = useState(0);
 
   const [trxDetailId, setTrxDetailId] = useState(null);
   const [targetReversal, setTargetReversal] = useState(null);
@@ -134,12 +134,12 @@ const TransaksiKantinPage = () => {
             <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
           </CustomSelect>
 
-          <PemilihTanggal
+          <IsianTanggalString
+            key={`dari-${kunciTanggal}`}
             id="filter-dari-tanggal"
             fullWidth={false}
-            value={ymdKeTanggal(dariTanggal)}
-            onChange={(tanggal) => {
-              const baru = tanggalFilterDariPemilih(tanggal, dariTanggal);
+            nilai={dariTanggal}
+            onChange={(baru) => {
               if (baru === dariTanggal) return;
               setDariTanggal(baru);
               setPage(0);
@@ -147,12 +147,12 @@ const TransaksiKantinPage = () => {
             slotProps={{ textField: { size: 'small', label: 'Dari Tanggal', InputLabelProps: { shrink: true } } }}
           />
 
-          <PemilihTanggal
+          <IsianTanggalString
+            key={`sampai-${kunciTanggal}`}
             id="filter-sampai-tanggal"
             fullWidth={false}
-            value={ymdKeTanggal(sampaiTanggal)}
-            onChange={(tanggal) => {
-              const baru = tanggalFilterDariPemilih(tanggal, sampaiTanggal);
+            nilai={sampaiTanggal}
+            onChange={(baru) => {
               if (baru === sampaiTanggal) return;
               setSampaiTanggal(baru);
               setPage(0);
@@ -168,6 +168,7 @@ const TransaksiKantinPage = () => {
                 setJenisTransaksi('');
                 setDariTanggal('');
                 setSampaiTanggal('');
+                setKunciTanggal((n) => n + 1);
                 setPage(0);
               }}
             >

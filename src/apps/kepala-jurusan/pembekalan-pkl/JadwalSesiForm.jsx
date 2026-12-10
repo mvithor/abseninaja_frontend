@@ -1,13 +1,13 @@
 import PropTypes from 'prop-types';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { Box, Typography, TextField, MenuItem, useTheme } from '@mui/material';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
-import { hmKeTanggal, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
-import { jamDariPemilih, tanggalDariPemilih } from './nilaiPemilihJadwal';
+import { hmKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import { jadwalBerubah, jamDariPemilih } from './nilaiPemilihJadwal';
 
 const SESI_OPTIONS = ['Sesi 1', 'Sesi 2', 'Sesi 3', 'Sesi Gabungan'];
 
@@ -18,7 +18,17 @@ const JadwalSesiForm = ({ jadwal, sesi, lokasi, onChange, disabled }) => {
   const idDasar = useId();
   const j = jadwal || {};
 
-  const setJadwal = (field, value) => onChange('jadwal', { ...j, [field]: value });
+  // Date jam dibuat sekali per nilai string supaya referensinya stabil antar render; pemilih tidak
+  // menimpa ketikan yang belum lengkap hanya karena induk merender ulang.
+  const jamMulaiDate = useMemo(() => hmKeTanggal(j.jamMulai), [j.jamMulai]);
+  const jamSelesaiDate = useMemo(() => hmKeTanggal(j.jamSelesai), [j.jamSelesai]);
+
+  // Tidak memanggil onChange bila string tidak berubah (mis. jam tidak sah yang sedang diketik),
+  // supaya induk tidak merender ulang dan menimpa ketikan.
+  const setJadwal = (field, value) => {
+    const baru = jadwalBerubah(j, field, value);
+    if (baru) onChange('jadwal', baru);
+  };
 
   return (
     <Box>
@@ -30,10 +40,10 @@ const JadwalSesiForm = ({ jadwal, sesi, lokasi, onChange, disabled }) => {
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
         <Box>
           <CustomFormLabel htmlFor={`${idDasar}-tanggal`} sx={{ mt: 0 }}>Tanggal</CustomFormLabel>
-          <PemilihTanggal
+          <IsianTanggalString
             id={`${idDasar}-tanggal`}
-            value={ymdKeTanggal(j.tanggal)}
-            onChange={(tanggal) => setJadwal('tanggal', tanggalDariPemilih(tanggal, j.tanggal || ''))}
+            nilai={j.tanggal || ''}
+            onChange={(tanggal) => setJadwal('tanggal', tanggal)}
             disabled={disabled}
             slotProps={{ textField: { size: 'small' } }}
           />
@@ -59,7 +69,7 @@ const JadwalSesiForm = ({ jadwal, sesi, lokasi, onChange, disabled }) => {
           <CustomFormLabel htmlFor={`${idDasar}-jam-mulai`} sx={{ mt: 0 }}>Jam Mulai</CustomFormLabel>
           <PemilihJam
             id={`${idDasar}-jam-mulai`}
-            value={hmKeTanggal(j.jamMulai)}
+            value={jamMulaiDate}
             onChange={(jam) => setJadwal('jamMulai', jamDariPemilih(jam, j.jamMulai || ''))}
             disabled={disabled}
             slotProps={{ textField: { size: 'small' } }}
@@ -69,7 +79,7 @@ const JadwalSesiForm = ({ jadwal, sesi, lokasi, onChange, disabled }) => {
           <CustomFormLabel htmlFor={`${idDasar}-jam-selesai`} sx={{ mt: 0 }}>Jam Selesai</CustomFormLabel>
           <PemilihJam
             id={`${idDasar}-jam-selesai`}
-            value={hmKeTanggal(j.jamSelesai)}
+            value={jamSelesaiDate}
             onChange={(jam) => setJadwal('jamSelesai', jamDariPemilih(jam, j.jamSelesai || ''))}
             disabled={disabled}
             slotProps={{ textField: { size: 'small' } }}
