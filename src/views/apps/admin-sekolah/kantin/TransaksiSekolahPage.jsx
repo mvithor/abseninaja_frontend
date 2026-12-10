@@ -23,7 +23,8 @@ import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanAlert from 'src/hooks/usePesanAlert';
@@ -157,28 +158,26 @@ const TransaksiSekolahPage = () => {
             <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
           </CustomSelect>
 
-          <CustomTextField
-            size="small"
-            type="date"
+          <PemilihTanggal
             label="Dari Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={dariTanggal}
-            onChange={(e) => {
-              setDariTanggal(e.target.value);
+            value={ymdKeTanggal(dariTanggal)}
+            onChange={(tanggal) => {
+              setDariTanggal(tanggalKeYMD(tanggal) ?? '');
               setPage(0);
             }}
+            fullWidth={false}
+            slotProps={{ textField: { size: 'small', InputLabelProps: { shrink: true } } }}
           />
 
-          <CustomTextField
-            size="small"
-            type="date"
+          <PemilihTanggal
             label="Sampai Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={sampaiTanggal}
-            onChange={(e) => {
-              setSampaiTanggal(e.target.value);
+            value={ymdKeTanggal(sampaiTanggal)}
+            onChange={(tanggal) => {
+              setSampaiTanggal(tanggalKeYMD(tanggal) ?? '');
               setPage(0);
             }}
+            fullWidth={false}
+            slotProps={{ textField: { size: 'small', InputLabelProps: { shrink: true } } }}
           />
 
           {(kantinFilter || jenisTransaksi || dariTanggal || sampaiTanggal) && (
