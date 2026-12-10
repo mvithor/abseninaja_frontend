@@ -146,7 +146,7 @@ const ValidasiDialog = ({ target, timezone, onClose, onSuccess }) => {
               {formatTanggalWaktu(dokumen.diunggah_pada, timezone)}{' '}
               {dokumen.terlambat && <Chip label="Terlambat" color="error" variant="outlined" size="small" sx={{ ml: 0.5 }} />}
             </Info>
-            <Info label="Deadline">{dokumen.deadline ? formatTanggalWaktu(dokumen.deadline, timezone) : 'Belum diatur'}</Info>
+            <Info label="Tenggat">{dokumen.deadline ? formatTanggalWaktu(dokumen.deadline, timezone) : 'Belum diatur'}</Info>
             <Info label="File">{dokumen.file?.nama || '-'}</Info>
 
             {dokumen.versi_terakhir > 1 && (

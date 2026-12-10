@@ -13,7 +13,7 @@ const DokumenPerangkatTable = ({ dokumenList, timezone, renderAksi, renderKetera
         <TableRow>
           <TableCell><Typography variant="subtitle2">Jenis</Typography></TableCell>
           <TableCell align="center"><Typography variant="subtitle2">Status</Typography></TableCell>
-          <TableCell align="center"><Typography variant="subtitle2">Deadline</Typography></TableCell>
+          <TableCell align="center"><Typography variant="subtitle2">Tenggat</Typography></TableCell>
           <TableCell align="center"><Typography variant="subtitle2">Versi</Typography></TableCell>
           <TableCell align="center"><Typography variant="subtitle2">Diunggah</Typography></TableCell>
           <TableCell align="center"><Typography variant="subtitle2">Aksi</Typography></TableCell>

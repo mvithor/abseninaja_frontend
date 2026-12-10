@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import { useSelector, useDispatch } from 'react-redux';
 import { toggleMobileSidebar } from 'src/store/customizer/CustomizerSlice';
 import { IconMenu2 } from '@tabler/icons-react';
-import Notifications from 'src/layouts/full/vertical/header/Notifications';
 import ProfileMenu from '../../vertical/header/ProfileMenu';
 import SearchAdminSekolah from 'src/layouts/full/vertical/header/SearchAdminSekolah';
 import Navigation from 'src/layouts/full/vertical/header/Navigation';
@@ -74,8 +73,6 @@ const Header = () => {
         ) : null}
         <Box flexGrow={1} />
         <Stack spacing={1} direction="row" alignItems="center">
-
-          <Notifications />
           <ProfileMenu />
         </Stack>
       </ToolbarStyled>
