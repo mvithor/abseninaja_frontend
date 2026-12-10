@@ -13,8 +13,7 @@ import {
 import { IconUser, IconMail, IconLock, IconIdBadge2 } from '@tabler/icons-react';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
@@ -299,25 +298,13 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="tanggal_lahir" sx={{ mt: 1.85 }}>Tanggal Lahir</CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={formState.tanggal_lahir || null}
-              onChange={handleDateChange}
-              disabled={terkunci}
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  size: 'medium',
-                  InputProps: {
-                    sx: {
-                      height: '46px',
-                      paddingHorizontal: 0,
-                    },
-                  },
-                },
-              }}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal_lahir"
+            name="tanggal_lahir"
+            value={formState.tanggal_lahir || null}
+            onChange={handleDateChange}
+            disabled={terkunci}
+          />
         </Grid>
       </Grid>
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
