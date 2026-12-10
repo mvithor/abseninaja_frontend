@@ -11,3 +11,13 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Header keamanan dasar untuk semua jalur. Sengaja tanpa Content-Security-Policy, Permissions-Policy, dan Cross-Origin-*
+# (belum diuji terhadap SDK, unggah, pratinjau, kamera, lokasi, dan mikrofon). Strict-Transport-Security sudah dikirim Netlify.
+# Satu sumber saja: jangan menambah public/_headers.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"
