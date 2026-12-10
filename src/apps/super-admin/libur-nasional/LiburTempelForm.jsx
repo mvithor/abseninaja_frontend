@@ -7,24 +7,27 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
-import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
+import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
-import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { formatTanggal, hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import {
-  BUTIR_MASSAL_MAKS, labelJenisLibur, labelNaungan, peringatanTanggal, uraiTempelan,
+  BUTIR_MASSAL_MAKS, ZONA_LIBUR, labelJenisLibur, labelNaungan, peringatanTanggal, uraiTempelan,
 } from 'src/apps/agenda-akademik/aturanLiburNasional';
 import useSimpanLibur from './useSimpanLibur';
 
 const LiburTempelForm = ({ userId }) => {
   const navigate = useNavigate();
-  const hariIni = hariIniDiZona(useSchoolTimezone());
+  const hariIni = hariIniDiZona(ZONA_LIBUR);
   const [teks, setTeks] = useState('');
   const [galat, setGalat] = useState('');
   const [konfirmasi, setKonfirmasi] = useState(null);
   const { kirim, mengirim, kunci, keDaftar } = useSimpanLibur({
     userId,
     onGalat: (pesan) => { setKonfirmasi(null); setGalat(pesan); },
+    onMintaAlasan: (permintaan) => setKonfirmasi({
+      permintaan,
+      peringatan: 'Server meminta konfirmasi untuk tanggal ini. Perubahan langsung berlaku di semua sekolah yang tercakup.',
+    }),
   });
   const { butir, galat: salah } = uraiTempelan(teks);
   const siap = butir.length > 0 && salah.length === 0;
@@ -85,13 +88,11 @@ const LiburTempelForm = ({ userId }) => {
       </Box>
 
       {konfirmasi ? (
-        <DialogKonfirmasi
-          buka
+        <DialogAlasanLampau
           judul="Periksa tanggalnya"
           isi={konfirmasi.peringatan}
-          tombol="Simpan"
           sibuk={mengirim}
-          onKonfirmasi={() => kirim(konfirmasi.permintaan)}
+          onKonfirmasi={(alasan) => kirim({ ...konfirmasi.permintaan, alasan })}
           onTutup={() => setKonfirmasi(null)}
         />
       ) : null}

@@ -13,28 +13,27 @@ import AddButton from 'src/components/button-group/AddButton';
 import SearchButton from 'src/components/button-group/SearchButton';
 import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
-import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import useSimpanTerkunci from 'src/apps/agenda-akademik/useSimpanTerkunci';
-import {
-  ambilLiburNasional, hapusLiburNasional, kunciLiburNasional, ulangiMuat,
-} from 'src/apps/agenda-akademik/apiAgendaAkademik';
-import { formatTanggal, hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
-import { peringatanTanggal } from 'src/apps/agenda-akademik/aturanLiburNasional';
+import { ambilLiburNasional, kirimLibur, kunciLiburNasional, ulangiMuat } from 'src/apps/agenda-akademik/apiAgendaAkademik';
+import { formatTanggal, hariIniDiZona, ringkasDampak } from 'src/apps/agenda-akademik/aturanAgenda';
+import { ZONA_LIBUR, batasTahun, peringatanTanggal } from 'src/apps/agenda-akademik/aturanLiburNasional';
 import { URL_LIBUR_NASIONAL, namaKunciLibur } from 'src/apps/agenda-akademik/rute';
 import LiburTable from 'src/apps/super-admin/libur-nasional/LiburTable';
+import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 
 export const DaftarLibur = ({ userId }) => {
   const navigate = useNavigate();
   const titipan = useLocation().state;
-  const hariIni = hariIniDiZona(useSchoolTimezone());
+  const hariIni = hariIniDiZona(ZONA_LIBUR);
+  const batas = batasTahun(hariIni);
   const [tahun, setTahun] = useState(titipan?.tahun ?? Number(hariIni.slice(0, 4)));
   const [cari, setCari] = useState('');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [sukses, setSukses] = useState(titipan?.pesan ?? '');
+  const [hasil, setHasil] = useState(titipan?.hasil ?? null);
   const [galat, setGalat] = useState(titipan?.galat ?? '');
-  const [akanDihapus, setAkanDihapus] = useState(null);
+  const [akanDihapus, setAkanDihapus] = useState(null); // { libur, peringatan }; peringatan berarti wajib beralasan
 
   const daftar = useQuery({
     queryKey: kunciLiburNasional(userId, tahun),
@@ -44,12 +43,18 @@ export const DaftarLibur = ({ userId }) => {
   const { kirim, mengirim, kunci } = useSimpanTerkunci({
     namaKunci: namaKunciLibur(userId),
     daftarKunciKueri: [kunciLiburNasional(userId)],
-    mutationFn: (id) => hapusLiburNasional(axiosInstance, id),
+    mutationFn: (permintaan) => kirimLibur(axiosInstance, permintaan),
     onBerhasil: (jawaban) => {
       setAkanDihapus(null);
-      setSukses(jawaban.pesan ?? 'Libur nasional dihapus.');
+      setHasil({ pesan: jawaban.pesan ?? 'Libur nasional dihapus.', dampak: ringkasDampak(jawaban.dampak) });
     },
-    onGagal: (info) => {
+    onGagal: (info, permintaan) => {
+      if (info.mintaKonfirmasiLampau && !permintaan.alasan) {
+        setAkanDihapus((lama) => lama && {
+          ...lama, peringatan: 'Server meminta konfirmasi untuk tanggal ini.',
+        });
+        return;
+      }
       setAkanDihapus(null);
       if (!info.hasilTidakPasti) setGalat(info.pesan);
     },
@@ -60,12 +65,23 @@ export const DaftarLibur = ({ userId }) => {
   const tersaring = [...(daftar.data ?? [])]
     .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
     .filter((l) => String(l.nama).toLowerCase().includes(kata));
-  const peringatanHapus = akanDihapus ? peringatanTanggal([akanDihapus.tanggal], hariIni) : null;
+  const mintaHapus = (libur) => {
+    setHasil(null);
+    setGalat('');
+    setAkanDihapus({ libur, peringatan: peringatanTanggal([libur.tanggal], hariIni) });
+  };
+  const hapus = (alasan) => kirim({ aksi: 'hapus', id: akanDihapus.libur.id, ...(alasan ? { alasan } : {}) });
+  const sebutan = akanDihapus ? `${akanDihapus.libur.nama}, ${formatTanggal(akanDihapus.libur.tanggal)}.` : '';
 
   return (
     <PageContainer title="Libur Nasional" description="Libur Nasional">
       <ParentCard title="Libur Nasional">
-        <Alerts error={galat} success={sukses} />
+        <Alerts error={galat} />
+        {hasil ? (
+          <Alert severity={hasil.dampak?.adaCatatan ? 'warning' : 'success'} onClose={() => setHasil(null)} sx={{ mb: 2 }}>
+            {hasil.dampak ? `${hasil.pesan} ${hasil.dampak.teks}` : hasil.pesan}
+          </Alert>
+        ) : null}
         <PanelHasilTidakPasti
           entri={kunci.entri}
           labelDaftar="daftar libur nasional"
@@ -82,15 +98,19 @@ export const DaftarLibur = ({ userId }) => {
           <SearchButton value={cari} onChange={(e) => { setCari(e.target.value); setPage(0); }} placeholder="Cari Libur" />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Tooltip title="Tahun sebelumnya">
-              <IconButton aria-label="Tahun sebelumnya" onClick={() => pindahTahun(tahun - 1)}>
-                <IconChevronLeft size={18} />
-              </IconButton>
+              <span>
+                <IconButton aria-label="Tahun sebelumnya" onClick={() => pindahTahun(tahun - 1)} disabled={tahun <= batas.min}>
+                  <IconChevronLeft size={18} />
+                </IconButton>
+              </span>
             </Tooltip>
             <Typography variant="subtitle1" fontWeight={600} aria-live="polite">{tahun}</Typography>
             <Tooltip title="Tahun berikutnya">
-              <IconButton aria-label="Tahun berikutnya" onClick={() => pindahTahun(tahun + 1)}>
-                <IconChevronRight size={18} />
-              </IconButton>
+              <span>
+                <IconButton aria-label="Tahun berikutnya" onClick={() => pindahTahun(tahun + 1)} disabled={tahun >= batas.maks}>
+                  <IconChevronRight size={18} />
+                </IconButton>
+              </span>
             </Tooltip>
           </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, ml: 'auto' }}>
@@ -118,7 +138,7 @@ export const DaftarLibur = ({ userId }) => {
           handleChangePage={(_e, baru) => setPage(baru)}
           handleChangeRowsPerPage={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
           handleEdit={(libur) => navigate(`${URL_LIBUR_NASIONAL}/edit/${libur.id}?tahun=${String(libur.tanggal).slice(0, 4)}`)}
-          handleDelete={(libur) => { setSukses(''); setGalat(''); setAkanDihapus(libur); }}
+          handleDelete={mintaHapus}
           isLoading={!daftar.data && !daftar.isError}
           errorMessage={daftar.isError ? daftar.error.message : ''}
           onCobaLagi={() => daftar.refetch()}
@@ -127,14 +147,23 @@ export const DaftarLibur = ({ userId }) => {
         />
       </ParentCard>
 
-      {akanDihapus ? (
+      {akanDihapus?.peringatan ? (
+        <DialogAlasanLampau
+          hapus
+          judul="Hapus libur ini?"
+          isi={`${sebutan} ${akanDihapus.peringatan}`}
+          sibuk={mengirim}
+          onKonfirmasi={hapus}
+          onTutup={() => setAkanDihapus(null)}
+        />
+      ) : akanDihapus ? (
         <DialogKonfirmasi
           buka
           judul="Hapus libur ini?"
-          isi={`${akanDihapus.nama}, ${formatTanggal(akanDihapus.tanggal)}. ${peringatanHapus ?? 'Penghapusan berlaku di semua sekolah yang tercakup.'}`}
+          isi={`${sebutan} Penghapusan berlaku di semua sekolah yang tercakup.`}
           tombol="Hapus"
           sibuk={mengirim}
-          onKonfirmasi={() => kirim(akanDihapus.id)}
+          onKonfirmasi={() => hapus()}
           onTutup={() => setAkanDihapus(null)}
         />
       ) : null}

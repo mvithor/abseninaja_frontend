@@ -17,7 +17,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import useSimpanTerkunci from 'src/apps/agenda-akademik/useSimpanTerkunci';
 import { kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin } from 'src/apps/agenda-akademik/apiAgendaAkademik';
 import {
-  JENIS_AGENDA, LABEL_SIFAT, PANJANG_JUDUL, PANJANG_KETERANGAN_MAKS, gantiJenis, hariIniDiZona, isianAgenda,
+  JENIS_AGENDA, LABEL_SIFAT, PANJANG_JUDUL, gantiJenis, hariIniDiZona, isianAgenda,
   keteranganPilihan, menyentuhLampau, sifatUntukJenis, susunBadanAgenda, susunHasil, validasiAgenda,
 } from 'src/apps/agenda-akademik/aturanAgenda';
 import { URL_AGENDA, namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
@@ -159,21 +159,6 @@ const AgendaForm = ({ userId, agenda = null }) => {
               helperText={galatBidang.tanggal_selesai ?? 'Untuk satu hari, samakan dengan tanggal mulai.'}
               required
             />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <CustomFormLabel htmlFor="keterangan" sx={SX_LABEL}>Keterangan (boleh kosong)</CustomFormLabel>
-            <CustomOutlinedInput
-              id="keterangan"
-              name="keterangan"
-              value={isian.keterangan}
-              onChange={ubahDariPeristiwa('keterangan')}
-              inputProps={{ maxLength: PANJANG_KETERANGAN_MAKS }}
-              error={Boolean(galatBidang.keterangan)}
-              multiline
-              rows={3}
-              fullWidth
-            />
-            {galatBidang.keterangan ? <FormHelperText error>{galatBidang.keterangan}</FormHelperText> : null}
           </Grid>
         </Grid>
         <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 3 }}>

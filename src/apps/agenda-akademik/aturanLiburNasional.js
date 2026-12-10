@@ -18,7 +18,16 @@ export const NAUNGAN = Object.freeze([
 export const labelJenisLibur = (jenis) => JENIS_LIBUR.find((j) => j.nilai === jenis)?.label ?? jenis;
 export const labelNaungan = (naungan) => NAUNGAN.find((n) => n.nilai === (naungan ?? ''))?.label ?? naungan;
 
-export const PANJANG_NAMA_MAKS = 200;
+export const PANJANG_NAMA = Object.freeze({ min: 3, maks: 200 });
+export const PANJANG_SUMBER_MAKS = 100;
+// Server menghitung "hari ini" untuk konfirmasi libur nasional di zona paling timur.
+export const ZONA_LIBUR = 'Asia/Jayapura';
+
+/** Tahun yang diterima server: tahun lalu sampai dua tahun ke depan. */
+export const batasTahun = (hariIni) => {
+  const tahun = Number(hariIni.slice(0, 4));
+  return { min: tahun - 1, maks: tahun + 2 };
+};
 export const BUTIR_MASSAL_MAKS = 60;
 export const HARI_DEKAT = 7;
 
@@ -28,6 +37,7 @@ export function isianLibur(libur) {
     jenis: libur?.jenis ?? 'LIBUR_NASIONAL',
     nama: libur?.nama ?? '',
     berlaku_naungan: libur?.berlaku_naungan ?? '',
+    sumber: libur?.sumber ?? '',
   };
 }
 
@@ -35,18 +45,21 @@ export function validasiLibur(isian) {
   const galat = {};
   if (!adalahYMD(isian.tanggal)) galat.tanggal = 'Isi tanggal libur.';
   const nama = isian.nama.trim();
-  if (!nama) galat.nama = 'Isi nama libur.';
-  else if (nama.length > PANJANG_NAMA_MAKS) galat.nama = `Nama maksimal ${PANJANG_NAMA_MAKS} huruf.`;
+  if (nama.length < PANJANG_NAMA.min) galat.nama = `Nama libur minimal ${PANJANG_NAMA.min} huruf.`;
+  else if (nama.length > PANJANG_NAMA.maks) galat.nama = `Nama maksimal ${PANJANG_NAMA.maks} huruf.`;
   if (!JENIS_LIBUR.some((j) => j.nilai === isian.jenis)) galat.jenis = 'Pilih jenis libur.';
   return galat;
 }
 
 export function susunBadanLibur(isian) {
+  const sumber = isian.sumber?.trim();
   return {
     tanggal: isian.tanggal,
     jenis: isian.jenis,
     nama: isian.nama.trim(),
     berlaku_naungan: isian.berlaku_naungan || null,
+    // PUT tanpa `sumber` mengembalikannya ke bawaan server, jadi nilai yang ada selalu ikut dikirim.
+    ...(sumber ? { sumber } : {}),
   };
 }
 
@@ -94,8 +107,8 @@ export function uraiTempelan(teks) {
     const jenis = KATA_JENIS[kataBaku(teksJenis)];
     const naungan = KATA_NAUNGAN[kataBaku(teksNaungan)];
     if (!tanggal) { salah(`tanggal "${teksTanggal}" tidak dikenali. Contoh: 2027-01-01 atau 01/01/2027.`); return; }
-    if (!nama) { salah('nama libur kosong.'); return; }
-    if (nama.length > PANJANG_NAMA_MAKS) { salah(`nama maksimal ${PANJANG_NAMA_MAKS} huruf.`); return; }
+    if (nama.length < PANJANG_NAMA.min) { salah(`nama libur minimal ${PANJANG_NAMA.min} huruf.`); return; }
+    if (nama.length > PANJANG_NAMA.maks) { salah(`nama maksimal ${PANJANG_NAMA.maks} huruf.`); return; }
     if (jenis === undefined) { salah(`jenis "${teksJenis}" tidak dikenali. Isi libur nasional atau cuti bersama.`); return; }
     if (naungan === undefined) { salah(`cakupan "${teksNaungan}" tidak dikenali. Isi semua, kemendikbud, atau kemenag.`); return; }
 

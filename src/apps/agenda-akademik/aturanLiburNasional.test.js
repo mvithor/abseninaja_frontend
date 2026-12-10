@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BUTIR_MASSAL_MAKS, isianLibur, peringatanTanggal, susunBadanLibur, uraiTempelan, validasiLibur,
+  BUTIR_MASSAL_MAKS, batasTahun, isianLibur, peringatanTanggal, susunBadanLibur, uraiTempelan, validasiLibur,
 } from './aturanLiburNasional.js';
 import { geserHari } from './aturanAgenda.js';
 
@@ -17,6 +17,16 @@ describe('isian satu libur', () => {
       tanggal: '2026-12-25', jenis: 'LIBUR_NASIONAL', nama: 'Hari Raya Natal', berlaku_naungan: null,
     });
     assert.equal(susunBadanLibur({ ...isian, berlaku_naungan: 'KEMENAG' }).berlaku_naungan, 'KEMENAG');
+  });
+
+  it('sumber yang sudah ada ikut dikirim saat edit; nama minimal 3 huruf', () => {
+    const isian = isianLibur({ tanggal: '2026-12-25', nama: 'Natal', jenis: 'LIBUR_NASIONAL', sumber: 'SKB 3 Menteri' });
+    assert.equal(susunBadanLibur(isian).sumber, 'SKB 3 Menteri');
+    assert.ok(validasiLibur({ ...isian, nama: 'ab' }).nama);
+  });
+
+  it('tahun yang diterima: tahun lalu sampai dua tahun ke depan', () => {
+    assert.deepEqual(batasTahun('2026-12-11'), { min: 2025, maks: 2028 });
   });
 });
 
@@ -45,14 +55,14 @@ describe('tempel massal', () => {
       '2027-01-02; ',
       '2027-01-03; Nama; libur daerah',
       '2027-01-04; Nama; cuti; swasta',
-      '2027-01-05; a; cuti; semua; lebih',
+      '2027-01-05; Nama; cuti; semua; lebih',
     ].join('\n'));
     assert.deepEqual(galat.map((g) => g.split(':')[0]), ['Baris 2', 'Baris 3', 'Baris 4', 'Baris 5', 'Baris 6', 'Baris 7']);
   });
 
   it('baris kembar (tanggal, jenis, cakupan sama) ditolak; beda cakupan boleh', () => {
-    assert.equal(uraiTempelan('2027-01-01; A\n2027-01-01; B').galat.length, 1);
-    assert.equal(uraiTempelan('2027-01-01; A\n2027-01-01; B; libur; kemenag').galat.length, 0);
+    assert.equal(uraiTempelan('2027-01-01; Satu\n2027-01-01; Dua').galat.length, 1);
+    assert.equal(uraiTempelan('2027-01-01; Satu\n2027-01-01; Dua; libur; kemenag').galat.length, 0);
   });
 
   it(`maksimal ${BUTIR_MASSAL_MAKS} butir`, () => {

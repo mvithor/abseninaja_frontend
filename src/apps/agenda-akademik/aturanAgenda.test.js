@@ -7,16 +7,22 @@ import {
 } from './aturanAgenda.js';
 
 const sah = (ubah = {}) => ({
-  jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', judul: 'Libur semester ganjil', keterangan: '',
+  jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', judul: 'Libur semester ganjil',
   tanggal_mulai: '2026-12-21', tanggal_selesai: '2027-01-02', ...ubah,
 });
 
 describe('pasangan jenis dan sifat hari', () => {
-  it('libur sekolah hanya LIBUR; jenis lain hanya hari masuk; PULANG_CEPAT tidak ditawarkan', () => {
+  it('libur sekolah hanya LIBUR; tetap masuk hanya ada pelajaran; jenis lain hari masuk', () => {
+    const khusus = { LIBUR_SEKOLAH: ['LIBUR'], TETAP_MASUK: ['MASUK_KBM'] };
     for (const { nilai } of JENIS_AGENDA) {
-      const boleh = sifatUntukJenis(nilai);
-      assert.deepEqual(boleh, nilai === 'LIBUR_SEKOLAH' ? ['LIBUR'] : ['MASUK_KBM', 'MASUK_NON_KBM']);
+      assert.deepEqual(sifatUntukJenis(nilai), khusus[nilai] ?? ['MASUK_KBM', 'MASUK_NON_KBM']);
     }
+  });
+
+  it('tetap masuk hanya satu tanggal', () => {
+    const tetap = sah({ jenis: 'TETAP_MASUK', sifat_hari: 'MASUK_KBM' });
+    assert.ok(validasiAgenda(tetap).tanggal_selesai);
+    assert.deepEqual(validasiAgenda({ ...tetap, tanggal_selesai: tetap.tanggal_mulai }), {});
   });
 
   it('mengganti jenis membetulkan sifat yang tidak cocok dan mempertahankan yang cocok', () => {
@@ -41,13 +47,11 @@ describe('validasi isian agenda', () => {
     assert.deepEqual(Object.keys(validasiAgenda(isianAgenda(null))).sort(), ['judul', 'tanggal_mulai', 'tanggal_selesai']);
   });
 
-  it('judul 3 sampai 120 huruf sesudah dipangkas; keterangan maksimal 500', () => {
+  it('judul 3 sampai 120 huruf sesudah dipangkas', () => {
     assert.ok(validasiAgenda(sah({ judul: '  ab  ' })).judul);
     assert.equal(validasiAgenda(sah({ judul: 'abc' })).judul, undefined);
     assert.equal(validasiAgenda(sah({ judul: 'a'.repeat(120) })).judul, undefined);
     assert.ok(validasiAgenda(sah({ judul: 'a'.repeat(121) })).judul);
-    assert.equal(validasiAgenda(sah({ keterangan: 'a'.repeat(500) })).keterangan, undefined);
-    assert.ok(validasiAgenda(sah({ keterangan: 'a'.repeat(501) })).keterangan);
   });
 
   it('satu hari sah; selesai sebelum mulai dan tanggal yang tidak ada ditolak', () => {
@@ -65,8 +69,8 @@ describe('validasi isian agenda', () => {
 });
 
 describe('badan kiriman', () => {
-  it('POST sesuai contoh kontrak; keterangan kosong menjadi null; tanpa bidang tambahan', () => {
-    assert.deepEqual(susunBadanAgenda(sah({ judul: ' Libur semester ganjil ', keterangan: '  ' })), {
+  it('POST sesuai contoh kontrak; keterangan selalu null; tanpa bidang tambahan', () => {
+    assert.deepEqual(susunBadanAgenda(sah({ judul: ' Libur semester ganjil ' })), {
       jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', judul: 'Libur semester ganjil', keterangan: null,
       tanggal_mulai: '2026-12-21', tanggal_selesai: '2027-01-02',
     });
@@ -125,13 +129,16 @@ describe('bulan dan format', () => {
 });
 
 describe('peringatan pola mingguan dan dampak', () => {
-  it('sesuai bentuk kontrak', () => {
-    assert.match(teksPeringatanPola([{ kode: 'POLA_MINGGUAN_BELUM_LENGKAP', hari: ['Sabtu'] }]), /hari Sabtu\./);
-    assert.match(teksPeringatanPola([{ kode: 'POLA_MINGGUAN_BELUM_LENGKAP', hari: ['Jumat', 'Sabtu'] }]), /Jumat dan Sabtu/);
+  it('sesuai kode kontrak backend', () => {
+    assert.match(teksPeringatanPola([{ kode: 'POLA_TIDAK_LENGKAP', hari: ['Sabtu'] }]), /hari Sabtu\./);
+    assert.match(teksPeringatanPola([{ kode: 'POLA_TIDAK_LENGKAP', hari: ['Jumat', 'Sabtu'] }]), /Jumat dan Sabtu/);
+    assert.match(teksPeringatanPola([{ kode: 'POLA_BERTENTANGAN', hari: ['Jumat'] }]), /masuk sekaligus libur/);
+    assert.match(teksPeringatanPola([{ kode: 'POLA_BELUM_DIATUR' }]), /belum diatur/);
+    assert.match(teksPeringatanPola([{ kode: 'NAMA_HARI_TIDAK_DIKENAL' }]), /tidak dikenali/);
   });
 
   it('kosong, kode lain, atau bentuk asing tidak menampilkan apa pun', () => {
-    for (const nilai of [undefined, [], [{ kode: 'LAIN', hari: ['Sabtu'] }], [{ kode: 'POLA_MINGGUAN_BELUM_LENGKAP', hari: [] }]]) {
+    for (const nilai of [undefined, [], [{ kode: 'SEMESTER_TANPA_TANGGAL' }], [{ kode: 'POLA_TIDAK_LENGKAP', hari: [] }]]) {
       assert.equal(teksPeringatanPola(nilai), null);
     }
   });

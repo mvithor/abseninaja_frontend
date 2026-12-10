@@ -11,12 +11,12 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
-import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
+import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
-import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import {
-  JENIS_LIBUR, NAUNGAN, PANJANG_NAMA_MAKS, isianLibur, peringatanTanggal, susunBadanLibur, validasiLibur,
+  JENIS_LIBUR, NAUNGAN, PANJANG_NAMA, PANJANG_SUMBER_MAKS, ZONA_LIBUR, isianLibur, peringatanTanggal,
+  susunBadanLibur, validasiLibur,
 } from 'src/apps/agenda-akademik/aturanLiburNasional';
 import useSimpanLibur from './useSimpanLibur';
 
@@ -24,7 +24,7 @@ const SX_LABEL = { mt: 1.85 };
 
 const LiburForm = ({ userId, libur = null }) => {
   const navigate = useNavigate();
-  const hariIni = hariIniDiZona(useSchoolTimezone());
+  const hariIni = hariIniDiZona(ZONA_LIBUR);
   const [dasar] = useState(libur);
   const [isian, setIsian] = useState(() => isianLibur(libur));
   const [galatBidang, setGalatBidang] = useState({});
@@ -33,6 +33,10 @@ const LiburForm = ({ userId, libur = null }) => {
   const { kirim, mengirim, kunci, keDaftar } = useSimpanLibur({
     userId,
     onGalat: (pesan) => { setKonfirmasi(null); setGalat(pesan); },
+    onMintaAlasan: (permintaan) => setKonfirmasi({
+      permintaan,
+      peringatan: 'Server meminta konfirmasi untuk tanggal ini. Perubahan langsung berlaku di semua sekolah yang tercakup.',
+    }),
   });
 
   const ubah = (bidang) => (nilai) => {
@@ -87,7 +91,7 @@ const LiburForm = ({ userId, libur = null }) => {
               onChange={ubahDariPeristiwa('nama')}
               placeholder="Contoh: Hari Raya Natal"
               startAdornment={<InputAdornment position="start"><IconCalendarEvent /></InputAdornment>}
-              inputProps={{ maxLength: PANJANG_NAMA_MAKS }}
+              inputProps={{ maxLength: PANJANG_NAMA.maks }}
               error={Boolean(galatBidang.nama)}
               fullWidth
               required
@@ -113,6 +117,18 @@ const LiburForm = ({ userId, libur = null }) => {
               {NAUNGAN.map((n) => <MenuItem key={n.nilai} value={n.nilai}>{n.label}</MenuItem>)}
             </CustomSelect>
           </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <CustomFormLabel htmlFor="sumber" sx={SX_LABEL}>Sumber (boleh kosong)</CustomFormLabel>
+            <CustomOutlinedInput
+              id="sumber"
+              name="sumber"
+              value={isian.sumber}
+              onChange={ubahDariPeristiwa('sumber')}
+              placeholder="Contoh: nomor SKB 3 Menteri"
+              inputProps={{ maxLength: PANJANG_SUMBER_MAKS }}
+              fullWidth
+            />
+          </Grid>
         </Grid>
         <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 3 }}>
           <SubmitButton isLoading={mengirim} disabled={kunci.terkunci}>Simpan</SubmitButton>
@@ -121,13 +137,11 @@ const LiburForm = ({ userId, libur = null }) => {
       </Box>
 
       {konfirmasi ? (
-        <DialogKonfirmasi
-          buka
+        <DialogAlasanLampau
           judul="Periksa tanggalnya"
           isi={konfirmasi.peringatan}
-          tombol="Simpan"
           sibuk={mengirim}
-          onKonfirmasi={() => kirim(konfirmasi.permintaan)}
+          onKonfirmasi={(alasan) => kirim({ ...konfirmasi.permintaan, alasan })}
           onTutup={() => setKonfirmasi(null)}
         />
       ) : null}

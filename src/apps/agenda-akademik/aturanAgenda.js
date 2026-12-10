@@ -34,10 +34,12 @@ export const labelJenis = (jenis) => (
   ?? 'Agenda'
 );
 
-/** Pasangan sah menurut kontrak: libur sekolah hanya LIBUR, jenis lain hari masuk. */
-export const sifatUntukJenis = (jenis) => (
-  jenis === 'LIBUR_SEKOLAH' ? ['LIBUR'] : ['MASUK_KBM', 'MASUK_NON_KBM']
-);
+/** Pasangan sah menurut kontrak backend (operasional bagian 35.3). */
+export const sifatUntukJenis = (jenis) => {
+  if (jenis === 'LIBUR_SEKOLAH') return ['LIBUR'];
+  if (jenis === 'TETAP_MASUK') return ['MASUK_KBM'];
+  return ['MASUK_KBM', 'MASUK_NON_KBM'];
+};
 
 /** Penjelasan akibat pilihan, ditampilkan di bawah isian. */
 export function keteranganPilihan(jenis, sifat) {
@@ -48,8 +50,7 @@ export function keteranganPilihan(jenis, sifat) {
 }
 
 export const PANJANG_JUDUL = Object.freeze({ min: 3, maks: 120 });
-export const PANJANG_KETERANGAN_MAKS = 500;
-export const PANJANG_ALASAN = Object.freeze({ min: 5, maks: 500 });
+export const PANJANG_ALASAN = Object.freeze({ min: 3, maks: 300 });
 /** Batas satu agenda agar salah ketik tahun tidak meliburkan sekolah setahun. */
 export const HARI_AGENDA_MAKS = 93;
 
@@ -118,7 +119,6 @@ export function isianAgenda(agenda) {
     jenis: agenda?.jenis ?? 'LIBUR_SEKOLAH',
     sifat_hari: agenda?.sifat_hari ?? 'LIBUR',
     judul: agenda?.judul ?? '',
-    keterangan: agenda?.keterangan ?? '',
     tanggal_mulai: agenda?.tanggal_mulai ?? '',
     tanggal_selesai: agenda?.tanggal_selesai ?? '',
   };
@@ -140,15 +140,15 @@ export function validasiAgenda(isian) {
   const judul = isian.judul.trim();
   if (judul.length < PANJANG_JUDUL.min) galat.judul = `Judul minimal ${PANJANG_JUDUL.min} huruf.`;
   else if (judul.length > PANJANG_JUDUL.maks) galat.judul = `Judul maksimal ${PANJANG_JUDUL.maks} huruf.`;
-  if (isian.keterangan.trim().length > PANJANG_KETERANGAN_MAKS) {
-    galat.keterangan = `Keterangan maksimal ${PANJANG_KETERANGAN_MAKS} huruf.`;
-  }
   if (!adalahYMD(isian.tanggal_mulai)) galat.tanggal_mulai = 'Isi tanggal mulai.';
   if (!adalahYMD(isian.tanggal_selesai)) {
     galat.tanggal_selesai = 'Isi tanggal selesai. Untuk satu hari, samakan dengan tanggal mulai.';
   } else if (!galat.tanggal_mulai) {
     const jarak = selisihHari(isian.tanggal_mulai, isian.tanggal_selesai);
     if (jarak < 0) galat.tanggal_selesai = 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
+    else if (isian.jenis === 'TETAP_MASUK' && jarak > 0) {
+      galat.tanggal_selesai = 'Tetap masuk hanya untuk satu tanggal. Samakan dengan tanggal mulai.';
+    }
     else if (jarak + 1 > HARI_AGENDA_MAKS) {
       galat.tanggal_selesai = `Satu agenda maksimal ${HARI_AGENDA_MAKS} hari. Periksa tahunnya.`;
     }
@@ -162,7 +162,8 @@ export function susunBadanAgenda(isian, agendaLama = null) {
     jenis: isian.jenis,
     sifat_hari: isian.sifat_hari,
     judul: isian.judul.trim(),
-    keterangan: isian.keterangan.trim() || null,
+    // Tabel tidak punya kolom keterangan; API hanya menerima null.
+    keterangan: null,
     tanggal_mulai: isian.tanggal_mulai,
     tanggal_selesai: isian.tanggal_selesai,
     ...(agendaLama ? { diperbarui_pada: agendaLama.diperbarui_pada } : {}),
@@ -182,15 +183,25 @@ const gabungNama = (daftar) => (
   daftar.length > 1 ? `${daftar.slice(0, -1).join(', ')} dan ${daftar.at(-1)}` : daftar[0]
 );
 
+// Kode peringatan kalender yang diperbaiki di menu Hari. SEMESTER_TANPA_TANGGAL sengaja tidak ditampilkan di sini.
+const PERINGATAN_POLA = {
+  POLA_BELUM_DIATUR: () => 'Pola mingguan belum diatur. Isi hari masuk dan libur di menu Hari.',
+  POLA_TIDAK_LENGKAP: (hari) => hari && (
+    `Pola mingguan belum lengkap untuk hari ${hari}. Lengkapi di menu Hari agar sistem tahu hari itu masuk atau libur.`
+  ),
+  POLA_BERTENTANGAN: (hari) => hari && (
+    `Hari ${hari} tercatat masuk sekaligus libur. Rapikan di menu Hari.`
+  ),
+  NAMA_HARI_TIDAK_DIKENAL: () => 'Ada nama hari di menu Hari yang tidak dikenali. Periksa ejaannya.',
+};
+
 /** Kalimat peringatan pola mingguan dari `peringatan` kalender akademik; null bila tidak ada. */
 export function teksPeringatanPola(peringatan) {
   if (!Array.isArray(peringatan)) return null;
-  const hari = [...new Set(peringatan
-    .filter((p) => p?.kode === 'POLA_MINGGUAN_BELUM_LENGKAP' && Array.isArray(p.hari))
-    .flatMap((p) => p.hari))];
-  if (hari.length === 0) return null;
-  return `Pola mingguan belum lengkap untuk hari ${gabungNama(hari)}. `
-    + 'Lengkapi di menu Hari agar sistem tahu hari itu masuk atau libur.';
+  const kalimat = peringatan
+    .map((p) => PERINGATAN_POLA[p?.kode]?.(Array.isArray(p.hari) && p.hari.length > 0 ? gabungNama(p.hari) : ''))
+    .filter(Boolean);
+  return kalimat.length > 0 ? kalimat.join(' ') : null;
 }
 
 /**
@@ -205,11 +216,11 @@ export function ringkasDampak(dampak) {
   if (murid > 0) bagian.push(`${murid} alpa otomatis murid`);
   if (pegawai > 0) bagian.push(`${pegawai} Tanpa Keterangan otomatis pegawai`);
   if (bagian.length === 0) {
-    return { adaCatatan: false, teks: 'Tidak ada alpa atau Tanpa Keterangan otomatis pada tanggal agenda ini.' };
+    return { adaCatatan: false, teks: 'Tidak ada alpa atau Tanpa Keterangan otomatis pada tanggal ini.' };
   }
   return {
     adaCatatan: true,
-    teks: `Pada tanggal agenda ini sudah tercatat ${bagian.join(' dan ')}. Catatan itu tidak dihapus atau diubah.`,
+    teks: `Pada tanggal ini sudah tercatat ${bagian.join(' dan ')}. Catatan itu tidak dihapus atau diubah.`,
   };
 }
 

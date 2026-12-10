@@ -1,9 +1,9 @@
-// Pemanggilan API dengan klien tiruan: jalur, metode, badan, dan pembacaan jawaban menurut kontrak F2b bagian b.
+// Pemanggilan API dengan klien tiruan: jalur, metode, badan, dan pembacaan jawaban menurut kontrak backend bagian 35.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PESAN_BENTUK_ASING, PESAN_HASIL_TIDAK_PASTI, PESAN_TANPA_AKSES, ambilAgenda, ambilAgendaGuru, ambilKalender,
-  ambilLiburNasional, bacaGalatTulis, hapusAgenda, hapusLiburNasional, tambahAgenda, tambahLiburNasional,
+  ambilLiburNasional, bacaGalatTulis, hapusAgenda, hapusLiburNasional, kirimLibur, tambahAgenda, tambahLiburNasional,
   tambahLiburNasionalMassal, ubahAgenda, ubahLiburNasional, ulangiMuat,
 } from './apiAgendaAkademik.js';
 import { PESAN_LAYANAN_BELUM_TERSEDIA } from '../../utils/hasilTidakPasti.js';
@@ -60,7 +60,23 @@ describe('jalur dan badan permintaan', () => {
       ['post', '/api/v1/super-admin/libur-nasional', { nama: 'a' }],
       ['post', '/api/v1/super-admin/libur-nasional/massal', { butir: [{ nama: 'a' }] }],
       ['put', '/api/v1/super-admin/libur-nasional/3', { nama: 'b' }],
-      ['delete', '/api/v1/super-admin/libur-nasional/3'],
+      ['delete', '/api/v1/super-admin/libur-nasional/3', undefined],
+    ]);
+  });
+
+  it('libur lampau atau dekat membawa konfirmasi_lampau dan alasan; DELETE lewat badan', async () => {
+    const klien = klienTiruan();
+    const konfirmasi = { konfirmasi_lampau: true, alasan: 'ralat SKB' };
+    const alasan = 'ralat SKB';
+    await kirimLibur(klien, { aksi: 'tambah', badan: { nama: 'a' }, alasan });
+    await kirimLibur(klien, { aksi: 'massal', badan: [{ nama: 'a' }], alasan });
+    await kirimLibur(klien, { aksi: 'ubah', id: 'u1', badan: { nama: 'b' }, alasan });
+    await kirimLibur(klien, { aksi: 'hapus', id: 'u1', alasan });
+    assert.deepEqual(klien.catatan.map(([, , badan]) => badan), [
+      { nama: 'a', ...konfirmasi },
+      { butir: [{ nama: 'a' }], ...konfirmasi },
+      { nama: 'b', ...konfirmasi },
+      { data: konfirmasi },
     ]);
   });
 });

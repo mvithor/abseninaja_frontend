@@ -1,5 +1,5 @@
 // SATU-SATUNYA tempat pemanggilan API agenda akademik dan libur nasional. Sesuaikan di sini bila kontrak backend
-// berubah. `klien` adalah axiosInstance (di uji: tiruan). Kontrak: rancangan F2b bagian b.
+// berubah. `klien` adalah axiosInstance (di uji: tiruan). Kontrak: operasional.MD backend bagian 35.
 
 import {
   PESAN_LAYANAN_BELUM_TERSEDIA,
@@ -117,12 +117,22 @@ export const ambilLiburNasional = async (klien, tahun) => (
   (await ambilDaftar(klien, JALUR.liburNasional, { tahun })).data
 );
 export const tambahLiburNasional = (klien, badan) => tulis(klien.post(JALUR.liburNasional, badan));
-// Nama bidang `butir` belum ditetapkan kontrak; samakan dengan backend.
-export const tambahLiburNasionalMassal = (klien, butir) => (
-  tulis(klien.post(`${JALUR.liburNasional}/massal`, { butir }))
+export const tambahLiburNasionalMassal = (klien, butir, konfirmasi) => (
+  tulis(klien.post(`${JALUR.liburNasional}/massal`, { butir, ...konfirmasi }))
 );
 export const ubahLiburNasional = (klien, id, badan) => tulis(klien.put(satu(JALUR.liburNasional, id), badan));
-export const hapusLiburNasional = (klien, id) => tulis(klien.delete(satu(JALUR.liburNasional, id)));
+export const hapusLiburNasional = (klien, id, konfirmasi) => (
+  tulis(klien.delete(satu(JALUR.liburNasional, id), konfirmasi ? { data: konfirmasi } : undefined))
+);
+
+/** `alasan` hanya ada untuk tanggal lampau atau dekat yang sudah dikonfirmasi. */
+export function kirimLibur(klien, { aksi, id, badan, alasan }) {
+  const konfirmasi = alasan ? { konfirmasi_lampau: true, alasan } : undefined;
+  if (aksi === 'massal') return tambahLiburNasionalMassal(klien, badan, konfirmasi);
+  if (aksi === 'ubah') return ubahLiburNasional(klien, id, { ...badan, ...konfirmasi });
+  if (aksi === 'hapus') return hapusLiburNasional(klien, id, konfirmasi);
+  return tambahLiburNasional(klien, { ...badan, ...konfirmasi });
+}
 
 // Guru
 export const ambilAgendaGuru = async (klien, { dari, sampai }) => (

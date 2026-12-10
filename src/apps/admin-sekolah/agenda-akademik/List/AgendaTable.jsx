@@ -68,9 +68,6 @@ const AgendaTable = ({
                   </TableCell>
                   <TableCell align="center" sx={{ overflowWrap: 'anywhere' }}>
                     <Typography sx={SX_ISI}>{butir.judul}</Typography>
-                    {butir.keterangan ? (
-                      <Typography variant="body2" color="text.secondary">{butir.keterangan}</Typography>
-                    ) : null}
                   </TableCell>
                   <TableCell align="center">
                     <Typography sx={SX_ISI}>{labelJenis(butir.jenis)}</Typography>
