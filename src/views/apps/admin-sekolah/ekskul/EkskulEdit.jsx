@@ -5,6 +5,7 @@ import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
 import { kirimUnggah } from "src/utils/unggah";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
@@ -204,6 +205,7 @@ const IsiEkskulEdit = ({ id, awal }) => {
     }
     const hasil = validasiBerkasLogoEkskul(file);
     if (!hasil.valid) {
+      kosongkanBilaDitolak(e.target, hasil);
       setError(hasil.pesan);
       setEkskulData((prev) => ({ ...prev, logo_file: null }));
       return;

@@ -18,6 +18,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import TombolBerkas from "src/components/berkas/TombolBerkas";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { pilihSumberBerkas } from "src/utils/berkas";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { DatePicker } from "@mui/x-date-pickers";
@@ -353,7 +354,7 @@ const PrestasiMadrasahEditForm = ({
                 inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("bukti_sertifikat", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("bukti_sertifikat", file));
                 }}
                 fullWidth
                 disabled={isianTerkunci}
@@ -435,7 +436,7 @@ const PrestasiMadrasahEditForm = ({
                 inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("foto_kegiatan", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("foto_kegiatan", file));
                 }}
                 fullWidth
                 disabled={isianTerkunci}

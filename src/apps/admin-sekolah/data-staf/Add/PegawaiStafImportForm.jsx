@@ -38,6 +38,7 @@ import {
 import axiosInstance from 'src/utils/axiosInstance';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
+import { kosongkanBilaDitolak } from 'src/utils/pilihanBerkas';
 import { validasiBerkasImporExcel } from '../../data-siswa/Add/imporExcelHelper';
 
 const PegawaiStafImportForm = ({ setSuccess, setError }) => {
@@ -107,7 +108,9 @@ const PegawaiStafImportForm = ({ setSuccess, setError }) => {
     setError('');
     setGalatUnggah(null);
     setImportResult(null);
-    if (validateFile(selectedFile)) setFile(selectedFile);
+    const sah = validateFile(selectedFile);
+    if (sah) setFile(selectedFile);
+    return sah;
   };
 
   const handleDrop = (e) => {
@@ -383,7 +386,7 @@ const PegawaiStafImportForm = ({ setSuccess, setError }) => {
             type="file"
             accept=".xlsx,.xls"
             style={{ display: 'none' }}
-            onChange={(e) => handleFileSelect(e.target.files[0])}
+            onChange={(e) => kosongkanBilaDitolak(e.target, handleFileSelect(e.target.files[0]))}
           />
           {file ? (
             <Box display="flex" alignItems="center" justifyContent="center" gap={1}>
