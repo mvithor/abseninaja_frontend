@@ -26,14 +26,12 @@ import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
 import { format } from 'date-fns';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import RekapAbsensiGlobalTable from 'src/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalTable';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import { LOCALE_TEKS_DATAGRID } from './localeTeksDataGrid';
 
 // Fungsi untuk mendapatkan tanggal awal dan akhir bulan ini
 const getStartOfMonth = () => {
@@ -104,7 +102,7 @@ const RekapAbsensiList = () => {
       const response = await axiosInstance.get('/api/v1/admin-sekolah/rekap/laporan', { params });
       setSiswaData(response.data.data || []);
       setNamaSekolah(response.data.namaSekolah || "Nama Sekolah Tidak Diketahui");
-    } catch (error) {
+    } catch {
       setError('Gagal mengambil data laporan.');
       setTimeout(() => setError(''), 3000);
     } finally {
@@ -125,7 +123,7 @@ const RekapAbsensiList = () => {
       const response = await axiosInstance.get('/api/v1/admin-sekolah/rekap/generate-absensi-tanggal', { params });
       setTanggalArray(response.data?.tanggalArray || []);
       setSiswaData(response.data?.rekap || []);
-    } catch (error) {
+    } catch {
       setError('Gagal mengambil data absensi.');
       setTimeout(() => setError(''), 3000);
     } finally {
@@ -339,23 +337,11 @@ const RekapAbsensiList = () => {
               <Grid container spacing={2} alignItems="center" mb={4} mt={2}>
                 <Grid size={{ xs: 12, sm: 3 , md: 3 }}>
                   <CustomFormLabel sx={{ mt: 1 }}>Tanggal Mulai</CustomFormLabel>
-                  <LocalizationProvider dateAdapter={AdapterDateFns}>
-                    <DatePicker
-                      renderInput={(props) => <CustomTextField {...props} fullWidth />}
-                      value={startDate}
-                      onChange={(newValue) => setStartDate(newValue)}
-                    />
-                  </LocalizationProvider>
+                  <PemilihTanggal value={startDate} onChange={setStartDate} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 3 , md: 3 }}>
                   <CustomFormLabel sx={{ mt: 1 }}>Tanggal Akhir</CustomFormLabel>
-                  <LocalizationProvider dateAdapter={AdapterDateFns}>
-                    <DatePicker
-                      renderInput={(props) => <CustomTextField {...props} fullWidth />}
-                      value={endDate}
-                      onChange={(newValue) => setEndDate(newValue)}
-                    />
-                  </LocalizationProvider>
+                  <PemilihTanggal value={endDate} onChange={setEndDate} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 2 , md: 2 }} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <CustomFormLabel sx={{ mt: 1 }}>Pilih Format</CustomFormLabel>
@@ -441,23 +427,11 @@ const RekapAbsensiList = () => {
               <Grid container spacing={2} mb={2}>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <CustomFormLabel>Tanggal Mulai</CustomFormLabel>
-                  <LocalizationProvider dateAdapter={AdapterDateFns}>
-                    <DatePicker
-                      renderInput={(props) => <CustomTextField {...props} fullWidth />}
-                      value={startDate}
-                      onChange={(newValue) => setStartDate(newValue)}
-                    />
-                  </LocalizationProvider>
+                  <PemilihTanggal value={startDate} onChange={setStartDate} />
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <CustomFormLabel>Tanggal Akhir</CustomFormLabel>
-                  <LocalizationProvider dateAdapter={AdapterDateFns}>
-                    <DatePicker
-                      renderInput={(props) => <CustomTextField {...props} fullWidth />}
-                      value={endDate}
-                      onChange={(newValue) => setEndDate(newValue)}
-                    />
-                  </LocalizationProvider>
+                  <PemilihTanggal value={endDate} onChange={setEndDate} />
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <Button
@@ -477,6 +451,7 @@ const RekapAbsensiList = () => {
               ) : (
                 <div style={{ height: 500, width: '100%' }}>
                   <DataGrid
+                    localeText={LOCALE_TEKS_DATAGRID}
                     rows={(siswaData || []).map((siswa, idx) => {
                       const row = { id: idx, nama_siswa: siswa.nama_siswa };
                       const absensi = Array.isArray(siswa.absensi) ? siswa.absensi : [];
