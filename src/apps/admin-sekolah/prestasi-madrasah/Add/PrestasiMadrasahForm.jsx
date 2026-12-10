@@ -14,9 +14,7 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
@@ -418,25 +416,13 @@ const PrestasiMadrasahForm = ({ setSuccess, setError }) => {
           <CustomFormLabel htmlFor="tanggal_pencapaian" sx={{ mt: 1.85 }}>
             Tanggal Pencapaian
           </CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={formState.tanggal_pencapaian || null}
-              onChange={handleDateChange}
-              disabled={isianTerkunci}
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  size: "medium",
-                  InputProps: {
-                    sx: {
-                      height: "46px",
-                      paddingHorizontal: 0,
-                    },
-                  },
-                },
-              }}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal_pencapaian"
+            name="tanggal_pencapaian"
+            value={formState.tanggal_pencapaian || null}
+            onChange={handleDateChange}
+            disabled={isianTerkunci}
+          />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="lokasi" sx={{ mt: 1.85 }}>

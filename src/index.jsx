@@ -1,8 +1,9 @@
-/* eslint-disable no-undef */
 import { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { id as localeTanggalIndonesia } from 'date-fns/locale/id';
+import { LOCALE_TEKS_INDONESIA } from './components/forms/pemilih/localeTeksIndonesia';
 import App from './App';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
@@ -45,7 +46,11 @@ root.render(
       <BrowserRouter>
           <PelacakRute />
           <QueryClientProvider client={queryClient}>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
+            <LocalizationProvider
+              dateAdapter={AdapterDateFns}
+              adapterLocale={localeTanggalIndonesia}
+              localeText={LOCALE_TEKS_INDONESIA}
+            >
               <App />
               </LocalizationProvider>
                 {process.env.NODE_ENV === 'development' && (
