@@ -818,46 +818,55 @@ const PpdbPesertaTesList = () => {
               <Box sx={{ mt: 2 }}>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12 }}>
-                    <TextField
-                      select
+                    <CustomFormLabel htmlFor="reschedule_sesi_tujuan" sx={{ mt: 0 }}>
+                      Sesi tujuan
+                    </CustomFormLabel>
+                    <CustomSelect
+                      id="reschedule_sesi_tujuan"
+                      name="reschedule_sesi_tujuan"
                       fullWidth
                       size="small"
-                      label="Sesi tujuan"
+                      displayEmpty
                       value={targetSessionId}
                       onChange={(e) => {
                         setTargetSessionId(e.target.value);
                         setTargetRoomId('');
                       }}
                       disabled={!gateForParticipant.ok || isMutating}
-                      helperText="Boleh pindah sesi (opsional). Default tetap sesi yang sama."
+                      MenuProps={MENU_PROPS}
                     >
+                      <MenuItem value="" disabled>
+                        Pilih sesi tujuan
+                      </MenuItem>
                       {sessionOptions.map((s) => (
                         <MenuItem key={s.id} value={s.id}>
                           {s.title} — {String(s.mode || '').toUpperCase()} · {String(s.status || '').toUpperCase()}
                         </MenuItem>
                       ))}
-                    </TextField>
+                    </CustomSelect>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Boleh pindah sesi (opsional). Default tetap sesi yang sama.
+                    </Typography>
                   </Grid>
 
                   <Grid size={{ xs: 12 }}>
-                    <TextField
-                      select
+                    <CustomFormLabel htmlFor="reschedule_room_tujuan" sx={{ mt: 0 }}>
+                      Room tujuan
+                    </CustomFormLabel>
+                    <CustomSelect
+                      id="reschedule_room_tujuan"
+                      name="reschedule_room_tujuan"
                       fullWidth
                       size="small"
-                      label="Room tujuan"
+                      displayEmpty
                       value={targetRoomId}
                       onChange={(e) => setTargetRoomId(e.target.value)}
                       disabled={!gateForParticipant.ok || isMutating || !targetSessionId || isLoadingRescheduleRooms}
-                      helperText={
-                        !targetSessionId
-                          ? 'Pilih sesi dulu.'
-                          : isLoadingRescheduleRooms
-                            ? 'Memuat room...'
-                            : isErrorRescheduleRooms
-                              ? (rescheduleRoomError?.response?.data?.msg || rescheduleRoomError?.message || 'Gagal memuat room')
-                              : 'Wajib pilih room tujuan.'
-                      }
+                      MenuProps={MENU_PROPS}
                     >
+                      <MenuItem value="" disabled>
+                        Pilih room tujuan
+                      </MenuItem>
                       {rescheduleRooms.map((r) => {
                         const label =
                           r?.label ||
@@ -873,7 +882,16 @@ const PpdbPesertaTesList = () => {
                           </MenuItem>
                         );
                       })}
-                    </TextField>
+                    </CustomSelect>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      {!targetSessionId
+                        ? 'Pilih sesi dulu.'
+                        : isLoadingRescheduleRooms
+                          ? 'Memuat room...'
+                          : isErrorRescheduleRooms
+                            ? (rescheduleRoomError?.response?.data?.msg || rescheduleRoomError?.message || 'Gagal memuat room')
+                            : 'Wajib pilih room tujuan.'}
+                    </Typography>
                   </Grid>
 
                   <Grid size={{ xs: 12, md: 6 }}>
