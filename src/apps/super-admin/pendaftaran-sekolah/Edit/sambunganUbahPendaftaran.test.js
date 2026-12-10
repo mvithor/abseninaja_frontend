@@ -142,7 +142,8 @@ function pasangForm(awal = sekolah()) {
   };
   const r = renderDangkal(m.form.default, { id: String(awal.id), awal });
   const pohon = () => r.render();
-  const isian = (nama) => cariSemua(pohon(), (el, n) => n === 'Select' && el.props.name === nama)[0].props;
+  // CustomSelect ditiruan harness sebagai fungsi bernama CustomSelect; nama tampilannya bukan nama tipe, jadi dibaca dari type.name.
+  const isian = (nama) => cariSemua(pohon(), (el) => el.type?.name === 'CustomSelect' && el.props.name === nama)[0].props;
   const form = {
     keadaan,
     pohon,

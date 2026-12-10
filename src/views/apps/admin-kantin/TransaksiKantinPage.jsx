@@ -24,7 +24,7 @@ import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanAlert from 'src/hooks/usePesanAlert';
@@ -58,6 +58,8 @@ const TransaksiKantinPage = () => {
   const [jenisTransaksi, setJenisTransaksi] = useState('');
   const [dariTanggal, setDariTanggal] = useState('');
   const [sampaiTanggal, setSampaiTanggal] = useState('');
+  // Naik saat filter direset dari luar, supaya isian tidak sah yang masih tertahan di pemilih ikut kosong.
+  const [kunciTanggal, setKunciTanggal] = useState(0);
 
   const [trxDetailId, setTrxDetailId] = useState(null);
   const [targetReversal, setTargetReversal] = useState(null);
@@ -132,28 +134,30 @@ const TransaksiKantinPage = () => {
             <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
           </CustomSelect>
 
-          <CustomTextField
-            size="small"
-            type="date"
-            label="Dari Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={dariTanggal}
-            onChange={(e) => {
-              setDariTanggal(e.target.value);
+          <IsianTanggalString
+            key={`dari-${kunciTanggal}`}
+            id="filter-dari-tanggal"
+            fullWidth={false}
+            nilai={dariTanggal}
+            onChange={(baru) => {
+              if (baru === dariTanggal) return;
+              setDariTanggal(baru);
               setPage(0);
             }}
+            slotProps={{ textField: { size: 'small', label: 'Dari Tanggal', InputLabelProps: { shrink: true } } }}
           />
 
-          <CustomTextField
-            size="small"
-            type="date"
-            label="Sampai Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={sampaiTanggal}
-            onChange={(e) => {
-              setSampaiTanggal(e.target.value);
+          <IsianTanggalString
+            key={`sampai-${kunciTanggal}`}
+            id="filter-sampai-tanggal"
+            fullWidth={false}
+            nilai={sampaiTanggal}
+            onChange={(baru) => {
+              if (baru === sampaiTanggal) return;
+              setSampaiTanggal(baru);
               setPage(0);
             }}
+            slotProps={{ textField: { size: 'small', label: 'Sampai Tanggal', InputLabelProps: { shrink: true } } }}
           />
 
           {(jenisTransaksi || dariTanggal || sampaiTanggal) && (
@@ -164,6 +168,7 @@ const TransaksiKantinPage = () => {
                 setJenisTransaksi('');
                 setDariTanggal('');
                 setSampaiTanggal('');
+                setKunciTanggal((n) => n + 1);
                 setPage(0);
               }}
             >

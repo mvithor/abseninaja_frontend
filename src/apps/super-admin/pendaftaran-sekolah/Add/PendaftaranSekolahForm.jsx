@@ -6,7 +6,6 @@ import {
   Box,
   InputAdornment,
   Typography,
-  Select,
   MenuItem,
   FormHelperText,
   FormControl,
@@ -25,6 +24,7 @@ import {
   IconCertificate,
 } from '@tabler/icons-react';
 import Grid from '@mui/material/Grid';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import SubmitButton from 'src/components/button-group/SubmitButton';
@@ -324,7 +324,7 @@ const PendaftaranSekolahForm = ({ setSuccess, setError }) => {
             </CustomFormLabel>
 
             <FormControl fullWidth required>
-              <Select
+              <CustomSelect
                 id="bentuk_pendidikan_kode"
                 name="bentuk_pendidikan_kode"
                 value={formState.bentuk_pendidikan_kode}
@@ -336,9 +336,6 @@ const PendaftaranSekolahForm = ({ setSuccess, setError }) => {
                     <IconCertificate size={20} />
                   </InputAdornment>
                 }
-                sx={{
-                  '& .MuiSelect-select': { py: '10.5px' },
-                }}
               >
                 <MenuItem value="" disabled>
                   {isLoadingBentuk ? 'Memuat...' : 'Pilih Bentuk Pendidikan'}
@@ -358,7 +355,7 @@ const PendaftaranSekolahForm = ({ setSuccess, setError }) => {
                     </Box>
                   </MenuItem>
                 ))}
-              </Select>
+              </CustomSelect>
               {selectedBentuk && (
                 <FormHelperText>
                   {selectedBentuk.jenjang}{selectedBentuk.naungan ? ` • ${selectedBentuk.naungan}` : ''}
@@ -373,7 +370,7 @@ const PendaftaranSekolahForm = ({ setSuccess, setError }) => {
             </CustomFormLabel>
 
             <FormControl fullWidth>
-              <Select
+              <CustomSelect
                 id="timezone_sekolah"
                 name="timezone_sekolah"
                 value={formState.timezone_sekolah}
@@ -384,9 +381,6 @@ const PendaftaranSekolahForm = ({ setSuccess, setError }) => {
                     <IconClock size={20} />
                   </InputAdornment>
                 }
-                sx={{
-                  '& .MuiSelect-select': { py: '10.5px' },
-                }}
               >
                 {TIMEZONE_OPTIONS.map((tz) => (
                   <MenuItem key={tz.value} value={tz.value}>
@@ -403,7 +397,7 @@ const PendaftaranSekolahForm = ({ setSuccess, setError }) => {
                     </Box>
                   </MenuItem>
                 ))}
-              </Select>
+              </CustomSelect>
               {selectedTimezone && (
                 <FormHelperText>
                   {selectedTimezone.sublabel}

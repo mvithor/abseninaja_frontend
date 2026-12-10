@@ -15,11 +15,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 
-// MUI X Pickers
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { TimePicker } from "@mui/x-date-pickers/TimePicker";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
 import dayjs from "dayjs";
 
 const upper = (v) => String(v || "").trim().toUpperCase();
@@ -58,18 +54,6 @@ const mergeDateTimeToIso = (dateVal, timeVal) => {
     .millisecond(0);
 
   return merged.isValid() ? merged.toISOString() : "";
-};
-
-const PICKER_TEXTFIELD_PROPS = {
-  fullWidth: true,
-  variant: "outlined",
-  size: "medium",
-  InputProps: {
-    sx: {
-      height: "46px",
-      paddingHorizontal: 0,
-    },
-  },
 };
 
 const PpdbPeriodEditForm = ({
@@ -122,7 +106,7 @@ const PpdbPeriodEditForm = ({
   }
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
+    <PenyediaTanggalDayjs>
       <Box component="form" onSubmit={handleSubmit} sx={{ mt: -3 }}>
         {!canSubmit && (
           <Alert severity="warning" sx={{ mb: 2 }}>
@@ -193,20 +177,17 @@ const PpdbPeriodEditForm = ({
               Tanggal Buka
             </CustomFormLabel>
 
-            <DatePicker
+            <PemilihTanggalDayjs
               value={openDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, openTime);
                 emitChange("open_at", iso);
               }}
-              format="DD MMM YYYY"
               disabled={!canEditOpenAt}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal buka",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -224,8 +205,7 @@ const PpdbPeriodEditForm = ({
               Jam Buka
             </CustomFormLabel>
 
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
@@ -233,14 +213,10 @@ const PpdbPeriodEditForm = ({
                 emitChange("open_at", iso);
               }}
               disabled={!canEditOpenAt}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam buka",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -258,21 +234,18 @@ const PpdbPeriodEditForm = ({
               Tanggal Tutup
             </CustomFormLabel>
 
-            <DatePicker
+            <PemilihTanggalDayjs
               value={closeDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, closeTime);
                 emitChange("close_at", iso);
               }}
-              format="DD MMM YYYY"
               minDate={openDate || undefined}
               disabled={!canEditCloseAt}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal tutup",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -290,8 +263,7 @@ const PpdbPeriodEditForm = ({
               Jam Tutup
             </CustomFormLabel>
 
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
@@ -299,14 +271,10 @@ const PpdbPeriodEditForm = ({
                 emitChange("close_at", iso);
               }}
               disabled={!canEditCloseAt}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam tutup",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -331,7 +299,7 @@ const PpdbPeriodEditForm = ({
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
         </Box>
       </Box>
-    </LocalizationProvider>
+    </PenyediaTanggalDayjs>
   );
 };
 
