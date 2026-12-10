@@ -4,13 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box, Typography, Button, Skeleton, Dialog, DialogTitle,
   DialogContent, DialogActions, Snackbar, Alert, CircularProgress,
-  useTheme, useMediaQuery, IconButton, Tooltip, Select, MenuItem, FormControl, TextField,
+  useTheme, useMediaQuery, IconButton, Tooltip, MenuItem, FormControl, TextField,
 } from '@mui/material';
 import {
   IconInfoCircle, IconMapPin, IconAlertTriangle,
   IconX, IconCheck, IconArrowLeft, IconRefresh,
 } from '@tabler/icons-react';
 import UserIcon from 'src/assets/images/svgs/user.svg?react';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import {
   fetchClassOptions, fetchClassDashboard, fetchRecommendations,
   createPlacement, cancelPlacement,
@@ -729,7 +730,7 @@ const PenempatanPklPanel = () => {
           <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, color: T.textStrong, whiteSpace: 'nowrap' }}>Penempatan PKL</Typography>
           <Typography sx={{ color: T.textFaint }}>·</Typography>
           <FormControl size="small" sx={{ minWidth: 160 }}>
-            <Select
+            <CustomSelect
               value={classOptions.some((k) => k.id === classId) ? classId : ''}
               displayEmpty
               onChange={(e) => setClassId(e.target.value)}
@@ -740,7 +741,7 @@ const PenempatanPklPanel = () => {
               {classOptions.map((k) => (
                 <MenuItem key={k.id} value={k.id}>{k.nama_kelas}</MenuItem>
               ))}
-            </Select>
+            </CustomSelect>
           </FormControl>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
