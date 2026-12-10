@@ -30,6 +30,11 @@ const FiturTambahanSekolahEdit = Loadable(lazy(() => import('../views/apps/super
 // Guru Mandiri (LAD standalone)
 const GuruMandiriList = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriList')));
 const GuruMandiriAdd = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriAdd')));
+// Libur Nasional
+const LiburNasionalList = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalList')));
+const LiburNasionalAdd = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalAdd')));
+const LiburNasionalEdit = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalEdit')));
+const LiburNasionalTempel = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalTempel')));
 /* Versi Aplikasi Mobile */
 const VersiAplikasi = Loadable(lazy(() => import('../views/apps/super-admin/versi-aplikasi/VersiAplikasi')));
 
@@ -684,6 +689,11 @@ const Router = [
                     // Guru Mandiri
                     { path: 'guru-mandiri', element: <GuruMandiriList /> },
                     { path: 'guru-mandiri/tambah', element: <GuruMandiriAdd /> },
+                    // Libur Nasional
+                    { path: 'libur-nasional', element: <LiburNasionalList /> },
+                    { path: 'libur-nasional/tambah', element: <LiburNasionalAdd /> },
+                    { path: 'libur-nasional/tempel', element: <LiburNasionalTempel /> },
+                    { path: 'libur-nasional/edit/:id', element: <LiburNasionalEdit /> },
                     // Versi Aplikasi Mobile
                     { path: 'versi-aplikasi', element: <VersiAplikasi /> },
                 ]

@@ -6,6 +6,7 @@ import {
     IconDashboard,
     IconSchool,
     IconDeviceMobile,
+    IconCalendarOff,
   } from '@tabler/icons-react';
   
 import { uniqueId } from 'lodash';
@@ -65,6 +66,12 @@ import { uniqueId } from 'lodash';
         title: 'Guru Mandiri',
         icon: IconSchool,
         href: '/dashboard/super-admin/guru-mandiri',
+    },
+    {
+        id: uniqueId(),
+        title: 'Libur Nasional',
+        icon: IconCalendarOff,
+        href: '/dashboard/super-admin/libur-nasional',
     },
     {
         id: uniqueId(),
