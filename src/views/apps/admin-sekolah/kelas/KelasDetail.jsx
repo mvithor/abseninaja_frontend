@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import axiosInstance from "src/utils/axiosInstance";
 import { useNavigate, useParams } from "react-router-dom";
 import { Box, Button, Stack, Chip } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
 import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
@@ -10,6 +10,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import KelasTableDetail from "src/apps/admin-sekolah/kelas/Detail/KelasTableDetail";
 import TransferSiswaModal from "src/apps/admin-sekolah/kelas/Detail/TransferSiswaModal";
+import { judulDetailKelas, tentukanNamaKelas } from "./judulDetailKelas";
 
 const fetchKelasBySiswa = async (id) => {
   const response = await axiosInstance.get(`/api/v2/admin-sekolah/siswa/${id}`);
@@ -36,7 +37,13 @@ const KelasDetail = () => {
     queryFn: () => fetchKelasBySiswa(id),
   });
 
-  const namaKelas = data?.nama_kelas || "Tidak Diketahui";
+  const queryClient = useQueryClient();
+  // Kelas tanpa murid tidak membawa nama_kelas di respons: pakai daftar kelas yang sudah ada di cache (tanpa permintaan baru).
+  const namaKelas = tentukanNamaKelas({
+    namaDariRespons: data?.nama_kelas,
+    daftarKelas: queryClient.getQueryData(["kelas"]),
+    id,
+  });
   const dataKelasDetail = data?.siswa || [];
 
   // ---- SEARCH & SORT: hanya filter nama siswa (User.name) ----
@@ -88,7 +95,7 @@ const KelasDetail = () => {
 
   return (
     <PageContainer title="Detail Kelas" description="Detail Kelas">
-      <ParentCard title={`Detail Kelas: ${namaKelas}`}>
+      <ParentCard title={judulDetailKelas(namaKelas)}>
         <Alerts error={isError && (queryError?.response?.data?.msg || queryError?.message)} success={success} />
 
         <Box
