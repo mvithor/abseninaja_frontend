@@ -645,6 +645,12 @@ import {
     },
     {
         id: uniqueId(),
+        title: 'Agenda Akademik',
+        icon: IconCalendarEvent,
+        href: '/dashboard/admin-sekolah/agenda-akademik',
+    },
+    {
+        id: uniqueId(),
         title: 'Periode Akademik',
         icon: IconCalendarClock,
         href: '',

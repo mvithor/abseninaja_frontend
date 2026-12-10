@@ -145,6 +145,10 @@ const NotifikasiTemplateEdit = Loadable(lazy(() => import('../views/apps/admin-s
 // Pengaturan Jam
 const PengaturanJamList = Loadable(lazy(() => import('../views/apps/admin-sekolah/pengaturan-jam/PengaturanJamList')));
 const PengaturanJamEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/pengaturan-jam/PengaturanJamEdit')));
+// Agenda Akademik
+const AgendaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaList')));
+const AgendaAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaAdd')));
+const AgendaEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaEdit')));
 // Hari
 const HariList = Loadable(lazy(() => import('../views/apps/admin-sekolah/hari/HariList')));
 const HariAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/hari/HariAdd')));
@@ -552,6 +556,10 @@ const Router = [
                     { path: 'prestasi-Institusi', element: <PrestasiMadrasahList/> },
                     { path: 'prestasi-Institusi/tambah-prestasi', element: <PrestasiMadrasahAdd/> },
                     { path: 'prestasi-Institusi/edit/:id', element: <PrestasiMadrasahEdit/> },
+                    // Agenda Akademik
+                    { path: 'agenda-akademik', element: <AgendaList/> },
+                    { path: 'agenda-akademik/tambah', element: <AgendaAdd/> },
+                    { path: 'agenda-akademik/edit/:id', element: <AgendaEdit/> },
                     // Hari
                     { path: 'hari', element: <HariList/> },
                     { path: 'hari/tambah-hari', element: <HariAdd/> },

@@ -213,6 +213,14 @@ export function ringkasDampak(dampak) {
   };
 }
 
+const PESAN_BERHASIL = { tambah: 'Agenda ditambahkan.', ubah: 'Agenda diperbarui.', hapus: 'Agenda dihapus.' };
+
+/** Isi pemberitahuan sesudah tulis berhasil: pesan server dan ringkasan dampak. */
+export const susunHasil = (jawaban, aksi) => ({
+  pesan: jawaban.pesan ?? PESAN_BERHASIL[aksi],
+  dampak: ringkasDampak(jawaban.dampak),
+});
+
 /** Libur nasional pada kalender sekolah (sudah disaring server menurut naungan). */
 export const liburNasionalDariKalender = (hari) => (
   Array.isArray(hari) ? hari.filter((h) => h?.sumber === 'LIBUR_NASIONAL') : []

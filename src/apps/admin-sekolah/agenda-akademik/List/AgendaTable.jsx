@@ -1,0 +1,138 @@
+// Bentuknya meniru HariTable.
+import PropTypes from 'prop-types';
+import {
+  Box, Button, CircularProgress, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableFooter,
+  TableHead, TablePagination, TableRow, Tooltip, Typography,
+} from '@mui/material';
+import { IconEdit, IconTrash } from '@tabler/icons-react';
+import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { LABEL_SIFAT, formatRentang, labelJenis } from 'src/apps/agenda-akademik/aturanAgenda';
+
+const JUDUL_KOLOM = ['No', 'Tanggal', 'Agenda', 'Jenis', 'Pada Hari Itu', 'Aksi'];
+const SX_ISI = { fontSize: '1rem' };
+
+const BarisPenuh = ({ children }) => (
+  <TableRow>
+    <TableCell colSpan={JUDUL_KOLOM.length}>
+      <Box
+        sx={{
+          display: 'flex', flexDirection: 'column', gap: 1, justifyContent: 'center', alignItems: 'center',
+          minHeight: '100px', textAlign: 'center',
+        }}
+      >
+        {children}
+      </Box>
+    </TableCell>
+  </TableRow>
+);
+
+BarisPenuh.propTypes = { children: PropTypes.node };
+
+const AgendaTable = ({
+  agenda, page, rowsPerPage, handleChangePage, handleChangeRowsPerPage, handleEdit, handleDelete,
+  isLoading, errorMessage = '', onCobaLagi, pesanKosong, nonaktif = false,
+}) => {
+  const tampil = rowsPerPage > 0 ? agenda.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : agenda;
+
+  return (
+    <Paper variant="outlined">
+      <TableContainer>
+        <Table>
+          <TableHead>
+            <TableRow>
+              {JUDUL_KOLOM.map((judul) => (
+                <TableCell key={judul} align={judul === 'No' ? 'left' : 'center'}>
+                  <Typography variant="h6" sx={SX_ISI}>{judul}</Typography>
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {isLoading ? (
+              <BarisPenuh><CircularProgress aria-label="Memuat agenda" /></BarisPenuh>
+            ) : errorMessage ? (
+              <BarisPenuh>
+                <Typography color="error" variant="h6">{errorMessage}</Typography>
+                <Button size="small" onClick={onCobaLagi}>Coba lagi</Button>
+              </BarisPenuh>
+            ) : agenda.length === 0 ? (
+              <BarisPenuh><Typography variant="h6">{pesanKosong}</Typography></BarisPenuh>
+            ) : (
+              tampil.map((butir, indeks) => (
+                <TableRow key={butir.id}>
+                  <TableCell>
+                    <Typography sx={SX_ISI}>{page * Math.max(rowsPerPage, 0) + indeks + 1}</Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography sx={SX_ISI}>{formatRentang(butir.tanggal_mulai, butir.tanggal_selesai)}</Typography>
+                  </TableCell>
+                  <TableCell align="center" sx={{ overflowWrap: 'anywhere' }}>
+                    <Typography sx={SX_ISI}>{butir.judul}</Typography>
+                    {butir.keterangan ? (
+                      <Typography variant="body2" color="text.secondary">{butir.keterangan}</Typography>
+                    ) : null}
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography sx={SX_ISI}>{labelJenis(butir.jenis)}</Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography sx={SX_ISI}>{LABEL_SIFAT[butir.sifat_hari] ?? butir.sifat_hari}</Typography>
+                  </TableCell>
+                  <TableCell>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                      <Tooltip title="Edit" placement="bottom">
+                        <span>
+                          <IconButton aria-label={`Edit ${butir.judul}`} onClick={() => handleEdit(butir.id)} disabled={nonaktif}>
+                            <IconEdit width={18} />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                      <Tooltip title="Hapus" placement="bottom">
+                        <span>
+                          <IconButton aria-label={`Hapus ${butir.judul}`} onClick={() => handleDelete(butir)} disabled={nonaktif}>
+                            <IconTrash width={18} />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TablePagination
+                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
+                colSpan={JUDUL_KOLOM.length}
+                count={agenda.length}
+                rowsPerPage={rowsPerPage}
+                page={page}
+                onPageChange={handleChangePage}
+                onRowsPerPageChange={handleChangeRowsPerPage}
+                ActionsComponent={TablePaginationActions}
+              />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </TableContainer>
+    </Paper>
+  );
+};
+
+AgendaTable.propTypes = {
+  agenda: PropTypes.array.isRequired,
+  page: PropTypes.number.isRequired,
+  rowsPerPage: PropTypes.number.isRequired,
+  handleChangePage: PropTypes.func.isRequired,
+  handleChangeRowsPerPage: PropTypes.func.isRequired,
+  handleEdit: PropTypes.func.isRequired,
+  handleDelete: PropTypes.func.isRequired,
+  isLoading: PropTypes.bool.isRequired,
+  errorMessage: PropTypes.string,
+  onCobaLagi: PropTypes.func.isRequired,
+  pesanKosong: PropTypes.string.isRequired,
+  nonaktif: PropTypes.bool,
+};
+
+export default AgendaTable;

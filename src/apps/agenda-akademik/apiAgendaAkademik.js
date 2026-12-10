@@ -7,6 +7,7 @@ import {
   klasifikasiHasilTidakPasti,
   teksServerAman,
 } from '../../utils/hasilTidakPasti.js';
+import { tambahKonfirmasiLampau } from './aturanAgenda.js';
 
 export const JALUR = Object.freeze({
   agendaAdmin: '/api/v1/admin-sekolah/agenda-akademik',
@@ -76,6 +77,21 @@ export const ambilAgenda = async (klien, { dari, sampai }) => (
   (await ambilDaftar(klien, JALUR.agendaAdmin, { dari, sampai })).data
 );
 
+export async function ambilSatuAgenda(klien, id) {
+  let respons;
+  try {
+    respons = await klien.get(satu(JALUR.agendaAdmin, id));
+  } catch (err) {
+    const status = err?.response?.status;
+    if (adalahEndpointBelumAda(err)) throw galatMuat(PESAN_LAYANAN_BELUM_TERSEDIA, true);
+    if (status === 403) throw galatMuat(PESAN_TANPA_AKSES, true);
+    throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_GAGAL, status >= 400 && status < 500);
+  }
+  const data = respons?.data?.data;
+  if (!data?.tanggal_mulai) throw galatMuat(PESAN_BENTUK_ASING, true);
+  return data;
+}
+
 export const ambilKalender = async (klien, { dari, sampai }) => {
   const { data, peringatan } = await ambilDaftar(klien, JALUR.kalenderAdmin, { dari, sampai });
   return { hari: data, peringatan: Array.isArray(peringatan) ? peringatan : [] };
@@ -87,6 +103,14 @@ export const ubahAgenda = (klien, id, badan) => tulis(klien.put(satu(JALUR.agend
 export const hapusAgenda = (klien, id, konfirmasi) => (
   tulis(klien.delete(satu(JALUR.agendaAdmin, id), konfirmasi ? { data: konfirmasi } : undefined))
 );
+
+/** `alasan` hanya ada bila perubahan menyentuh tanggal lampau dan sudah dikonfirmasi. */
+export function kirimAgenda(klien, { aksi, id, badan, alasan }) {
+  const isi = alasan ? tambahKonfirmasiLampau(badan ?? {}, alasan) : badan;
+  if (aksi === 'tambah') return tambahAgenda(klien, isi);
+  if (aksi === 'ubah') return ubahAgenda(klien, id, isi);
+  return hapusAgenda(klien, id, isi);
+}
 
 // Super admin
 export const ambilLiburNasional = async (klien, tahun) => (
