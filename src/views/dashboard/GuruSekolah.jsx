@@ -8,6 +8,7 @@ import Alerts from 'src/components/alerts/Alerts';
 import RingkasanPerangkatAjarCard from 'src/components/dashboard-guru-sekolah/RingkasanPerangkatAjarCard';
 import PerluTindakanCard from 'src/components/dashboard-guru-sekolah/PerluTindakanCard';
 import DeadlineMendatangCard from 'src/components/dashboard-guru-sekolah/DeadlineMendatangCard';
+import AgendaTerdekatCard from 'src/components/dashboard-guru-sekolah/AgendaTerdekatCard';
 import { ringkasPerangkatSaya } from 'src/components/dashboard-guru-sekolah/ringkasPerangkatSaya';
 import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog';
 import { useSemesterTerpilih, labelSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
@@ -112,6 +113,13 @@ const DashboardGuruSekolah = () => {
           </Grid>
         </Grid>
       )}
+
+      {/* Di luar cabang di atas agar tetap tampil saat semester kosong atau belum ada penugasan. */}
+      <Grid container spacing={3} sx={{ mt: 0 }}>
+        <Grid size={{ xs: 12 }} sx={{ mt: 3 }}>
+          <AgendaTerdekatCard />
+        </Grid>
+      </Grid>
 
       {targetUnggah && (
         <UnggahPerangkatAjarDialog
