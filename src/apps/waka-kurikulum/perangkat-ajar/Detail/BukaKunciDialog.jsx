@@ -1,5 +1,5 @@
 import Grid from '@mui/material/Grid';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
@@ -58,6 +58,8 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
   const [jam, setJam] = useState('23:59');
   const [alasan, setAlasan] = useState('');
   const [error, setError] = useState('');
+  // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
+  const jamBatas = useMemo(() => hmKeTanggal(jam), [jam]);
 
   const mutation = useMutation({
     mutationKey: ['bukaKunciPerangkatAjar'],
@@ -116,7 +118,7 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
             <PemilihJam
               id="jam_batas"
               name="jam_batas"
-              value={hmKeTanggal(jam)}
+              value={jamBatas}
               onChange={(nilai) => setJam(jamKeHM(nilai) ?? '')}
             />
           </Grid>

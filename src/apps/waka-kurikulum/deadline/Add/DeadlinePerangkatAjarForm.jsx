@@ -1,5 +1,5 @@
 import Grid from "@mui/material/Grid";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, InputAdornment, MenuItem } from "@mui/material";
 import { IconNotes } from "@tabler/icons-react";
@@ -55,6 +55,8 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
   });
   const jenisSudahAda = new Set(deadlineSemester.map((d) => d.jenis?.kode));
   const jenisTerpilih = jenisSudahAda.has(formState.jenis) ? "" : formState.jenis;
+  // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
+  const jamDeadline = useMemo(() => hmKeTanggal(formState.jam_deadline), [formState.jam_deadline]);
 
   const mutation = useMutation({
     mutationKey: ["tambahDeadlinePerangkatAjar"],
@@ -163,7 +165,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
           <PemilihJam
             id="jam_deadline"
             name="jam_deadline"
-            value={hmKeTanggal(formState.jam_deadline)}
+            value={jamDeadline}
             onChange={(jam) => setFormState((prev) => ({ ...prev, jam_deadline: jamKeHM(jam) ?? "" }))}
             required
           />

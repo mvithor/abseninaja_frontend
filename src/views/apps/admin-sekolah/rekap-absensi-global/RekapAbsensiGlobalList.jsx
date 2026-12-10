@@ -305,8 +305,8 @@ const RekapAbsensiList = () => {
     setModalOpen(false);
     setSiswaData([]);
     setTanggalArray([]);
-    setStartDate('');
-    setEndDate('');
+    setStartDate(getStartOfMonth());
+    setEndDate(getEndOfMonth());
   };
 
   return (

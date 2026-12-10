@@ -1,5 +1,5 @@
 import Grid from '@mui/material/Grid';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
@@ -49,6 +49,9 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
   }));
   const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+  // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
+  const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
+  const jamSelesai = useMemo(() => hmKeTanggal(form.jam_selesai), [form.jam_selesai]);
 
   const mutation = useMutation({
     mutationFn: async (payload) =>
@@ -99,7 +102,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
           <Grid size={{ xs: 6, sm: 3 }}>
             <CustomFormLabel sx={{ mt: 0 }}>Mulai</CustomFormLabel>
             <PemilihJam
-              value={hmKeTanggal(form.jam_mulai)}
+              value={jamMulai}
               onChange={(jam) => {
                 const mulai = jamKeHM(jam) ?? '';
                 // Pertahankan durasi 45 menit bila jam selesai belum disesuaikan.
@@ -111,7 +114,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
           <Grid size={{ xs: 6, sm: 3 }}>
             <CustomFormLabel sx={{ mt: 0 }}>Selesai</CustomFormLabel>
             <PemilihJam
-              value={hmKeTanggal(form.jam_selesai)}
+              value={jamSelesai}
               onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
               slotProps={{ textField: { size: 'small' } }}
             />

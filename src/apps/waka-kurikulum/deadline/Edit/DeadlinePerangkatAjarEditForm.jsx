@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import Grid from '@mui/material/Grid';
 import { Alert, Box, CircularProgress, InputAdornment } from '@mui/material';
 import { IconCalendar, IconFileText, IconNotes } from '@tabler/icons-react';
@@ -22,6 +23,9 @@ const DeadlinePerangkatAjarEditForm = ({
   sudahLewat,
   bacaSaja = false,
 }) => {
+  // Hook dipanggil sebelum return dini. Referensi Date stabil antar render selama jamnya sama.
+  const jamDeadline = useMemo(() => hmKeTanggal(deadlineData?.jam_deadline || ''), [deadlineData?.jam_deadline]);
+
   if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
@@ -82,7 +86,7 @@ const DeadlinePerangkatAjarEditForm = ({
           <PemilihJam
             id="jam_deadline"
             name="jam_deadline"
-            value={hmKeTanggal(deadlineData.jam_deadline || '')}
+            value={jamDeadline}
             onChange={(jam) => handleChange({ target: { name: 'jam_deadline', value: jamKeHM(jam) ?? '' } })}
             required
           />

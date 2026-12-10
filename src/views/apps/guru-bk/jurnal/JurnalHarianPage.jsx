@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Box,
@@ -73,6 +73,9 @@ const JurnalHarianPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const dari = searchParams.get("dari") || hariIni;
   const sampai = searchParams.get("sampai") || dari;
+  // Referensi Date stabil antar render selama tanggalnya sama (MUI membandingkan prop value dengan ===).
+  const dariTanggal = useMemo(() => parseTanggalYMD(dari), [dari]);
+  const sampaiTanggal = useMemo(() => parseTanggalYMD(sampai), [sampai]);
   const lingkup = searchParams.get("lingkup") || LINGKUP.SAYA;
   const penulis = searchParams.get("penulis") || "";
   const filters = {
@@ -192,9 +195,9 @@ const JurnalHarianPage = () => {
                 </IconButton>
               </Tooltip>
             )}
-            <PemilihTanggal value={parseTanggalYMD(dari)} onChange={(d) => setRentang("dari", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
+            <PemilihTanggal value={dariTanggal} onChange={(d) => setRentang("dari", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
             <Typography variant="body2" color="text.secondary">s.d.</Typography>
-            <PemilihTanggal value={parseTanggalYMD(sampai)} onChange={(d) => setRentang("sampai", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
+            <PemilihTanggal value={sampaiTanggal} onChange={(d) => setRentang("sampai", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
             {satuHari && (
               <Tooltip title="Hari berikutnya">
                 <span>

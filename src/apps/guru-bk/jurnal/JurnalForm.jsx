@@ -1,5 +1,5 @@
 import Grid from '@mui/material/Grid';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
 import SubmitButton from 'src/components/button-group/SubmitButton';
@@ -50,7 +50,11 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
   // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
-  const hariIniSekolah = parseTanggalYMD(hariIniDi(useSchoolTimezone()));
+  const hariIniYMD = hariIniDi(useSchoolTimezone());
+  const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
+  // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
+  const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
+  const jamSelesai = useMemo(() => hmKeTanggal(form.jam_selesai), [form.jam_selesai]);
 
   const set = (name, value) => setForm((p) => ({ ...p, [name]: value }));
   const handleChange = (e) => set(e.target.name, e.target.value);
@@ -107,7 +111,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
           <PemilihJam
             id="jam_mulai"
             name="jam_mulai"
-            value={hmKeTanggal(form.jam_mulai)}
+            value={jamMulai}
             onChange={(jam) => set('jam_mulai', jamKeHM(jam) ?? '')}
             error={tandai('jam_mulai')}
           />
@@ -117,7 +121,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
           <PemilihJam
             id="jam_selesai"
             name="jam_selesai"
-            value={hmKeTanggal(form.jam_selesai)}
+            value={jamSelesai}
             onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
           />
         </Grid>
@@ -209,7 +213,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
             label="Catatan rahasia"
           />
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-            Isi catatan rahasia hanya dapat dibaca Anda. BK lain hanya melihat ringkasan, kategori, dan status.
+            Isi catatan rahasia hanya dapat dibaca oleh penulisnya. BK lain hanya melihat ringkasan, kategori, dan status.
           </Typography>
         </Grid>
       </Grid>
