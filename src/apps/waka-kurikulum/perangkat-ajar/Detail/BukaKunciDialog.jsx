@@ -8,14 +8,14 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  InputAdornment,
   Typography,
 } from '@mui/material';
-import { IconClock, IconLockOpen } from '@tabler/icons-react';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { IconLockOpen } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
+import { hmKeTanggal, jamKeHM } from 'src/components/forms/pemilih/formatPemilih';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import {
@@ -109,25 +109,15 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, sm: 7 }}>
             <CustomFormLabel htmlFor="tanggal_batas">Dibuka sampai tanggal</CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={tanggal}
-                onChange={setTanggal}
-                format="dd/MM/yyyy"
-                disablePast
-                slotProps={{ textField: { fullWidth: true, InputProps: { sx: { height: '46px' } } } }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal id="tanggal_batas" name="tanggal_batas" value={tanggal} onChange={setTanggal} disablePast />
           </Grid>
           <Grid size={{ xs: 12, sm: 5 }}>
             <CustomFormLabel htmlFor="jam_batas">Jam (waktu sekolah)</CustomFormLabel>
-            <CustomOutlinedInput
+            <PemilihJam
               id="jam_batas"
-              type="time"
-              value={jam}
-              onChange={(e) => setJam(e.target.value)}
-              startAdornment={<InputAdornment position="start"><IconClock /></InputAdornment>}
-              fullWidth
+              name="jam_batas"
+              value={hmKeTanggal(jam)}
+              onChange={(nilai) => setJam(jamKeHM(nilai) ?? '')}
             />
           </Grid>
           <Grid size={{ xs: 12 }}>

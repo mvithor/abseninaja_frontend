@@ -2,12 +2,13 @@ import Grid from "@mui/material/Grid";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, InputAdornment, MenuItem } from "@mui/material";
-import { IconClock, IconNotes } from "@tabler/icons-react";
-import { LocalizationProvider, DatePicker } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { IconNotes } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
+import { hmKeTanggal, jamKeHM } from "src/components/forms/pemilih/formatPemilih";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
@@ -148,32 +149,22 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Tenggat</CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={formState.tanggal_deadline}
-              onChange={(date) => setFormState((prev) => ({ ...prev, tanggal_deadline: date }))}
-              format="dd/MM/yyyy"
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  required: true,
-                  InputProps: { sx: { height: "46px" } },
-                },
-              }}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal_deadline"
+            name="tanggal_deadline"
+            value={formState.tanggal_deadline}
+            onChange={(date) => setFormState((prev) => ({ ...prev, tanggal_deadline: date }))}
+            required
+          />
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Tenggat (waktu sekolah)</CustomFormLabel>
-          <CustomOutlinedInput
+          <PemilihJam
             id="jam_deadline"
             name="jam_deadline"
-            type="time"
-            value={formState.jam_deadline}
-            onChange={handleChange}
-            startAdornment={<InputAdornment position="start"><IconClock /></InputAdornment>}
-            fullWidth
+            value={hmKeTanggal(formState.jam_deadline)}
+            onChange={(jam) => setFormState((prev) => ({ ...prev, jam_deadline: jamKeHM(jam) ?? "" }))}
             required
           />
         </Grid>
