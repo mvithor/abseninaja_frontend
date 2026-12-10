@@ -24,30 +24,34 @@ export const PenyediaTanggalDayjs = ({ children }) => (
 
 PenyediaTanggalDayjs.propTypes = { children: PropTypes.node };
 
-const slotIsian = (slotProps, dasar) => gabungSlotProps({ textField: dasar }, slotProps);
+// error hanya diteruskan bila benar, supaya validasi bawaan MUI (minDate, minTime, nilai tidak sah) tetap tampil.
+const slotIsian = (slotProps, error) =>
+  gabungSlotProps({ textField: { fullWidth: true, size: 'medium', error: error || undefined } }, slotProps);
 
-export const PemilihTanggalDayjs = ({ slotProps, ...lainnya }) => (
+export const PemilihTanggalDayjs = ({ value, error, slotProps, ...lainnya }) => (
   <DatePicker
     {...lainnya}
     format={FORMAT_TANGGAL_DAYJS}
     enableAccessibleFieldDOMStructure={false}
+    value={value ?? null}
     slots={{ textField: CustomTextField, ...lainnya.slots }}
-    slotProps={slotIsian(slotProps, { fullWidth: true, size: 'medium' })}
+    slotProps={slotIsian(slotProps, error)}
   />
 );
 
-PemilihTanggalDayjs.propTypes = { slotProps: PropTypes.object };
+PemilihTanggalDayjs.propTypes = { value: PropTypes.object, error: PropTypes.bool, slotProps: PropTypes.object };
 
-export const PemilihJamDayjs = ({ slotProps, ...lainnya }) => (
+export const PemilihJamDayjs = ({ value, error, slotProps, ...lainnya }) => (
   <TimePicker
     {...lainnya}
     ampm={false}
     format={FORMAT_JAM_DAYJS}
     desktopModeMediaQuery="@media (min-width:9999px)"
     enableAccessibleFieldDOMStructure={false}
+    value={value ?? null}
     slots={{ textField: CustomTextField, ...lainnya.slots }}
-    slotProps={slotIsian(slotProps, { fullWidth: true, size: 'medium' })}
+    slotProps={slotIsian(slotProps, error)}
   />
 );
 
-PemilihJamDayjs.propTypes = { slotProps: PropTypes.object };
+PemilihJamDayjs.propTypes = { value: PropTypes.object, error: PropTypes.bool, slotProps: PropTypes.object };

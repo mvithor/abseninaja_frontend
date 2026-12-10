@@ -332,6 +332,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Mulai</CustomFormLabel>
             <PemilihTanggalDayjs
+              disabled={disableAll}
               value={startDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, startTime);
@@ -340,7 +341,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih tanggal mulai",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -355,6 +355,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Mulai</CustomFormLabel>
             <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
@@ -364,7 +365,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih jam mulai",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -379,6 +379,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Selesai</CustomFormLabel>
             <PemilihTanggalDayjs
+              disabled={disableAll}
               value={endDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, endTime);
@@ -388,7 +389,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih tanggal selesai",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -403,6 +403,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Selesai</CustomFormLabel>
             <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
@@ -412,7 +413,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih jam selesai",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -432,6 +432,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Check-in Dibuka (Opsional)</CustomFormLabel>
             <PemilihTanggalDayjs
+              disabled={disableAll}
               value={checkinOpenDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, checkinOpenTime);
@@ -440,7 +441,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih tanggal check-in dibuka",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -455,6 +455,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Check-in Dibuka (Opsional)</CustomFormLabel>
             <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={checkinOpenTime}
               onChange={(val) => {
@@ -464,7 +465,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih jam check-in dibuka",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -479,6 +479,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Terlambat Setelah (Opsional)</CustomFormLabel>
             <PemilihTanggalDayjs
+              disabled={disableAll}
               value={lateAfterDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, lateAfterTime);
@@ -487,7 +488,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih tanggal late",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -502,6 +502,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Terlambat Setelah (Opsional)</CustomFormLabel>
             <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={lateAfterTime}
               onChange={(val) => {
@@ -511,7 +512,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih jam late",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -526,6 +526,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Check-in Ditutup (Opsional)</CustomFormLabel>
             <PemilihTanggalDayjs
+              disabled={disableAll}
               value={checkinCloseDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, checkinCloseTime);
@@ -534,7 +535,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih tanggal check-in ditutup",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -549,6 +549,7 @@ const PpdbSesiJadwalEditForm = ({
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Check-in Ditutup (Opsional)</CustomFormLabel>
             <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={checkinCloseTime}
               onChange={(val) => {
@@ -558,7 +559,6 @@ const PpdbSesiJadwalEditForm = ({
               slotProps={{
                 textField: {
                   placeholder: "Pilih jam check-in ditutup",
-                  disabled: disableAll,
                   InputProps: {
                     startAdornment: (
                       <InputAdornment position="start">
