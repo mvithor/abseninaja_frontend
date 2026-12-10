@@ -144,9 +144,9 @@ const BERKAS_MIGRASI = {
   'apps/guru-bk/jurnal/JurnalForm.jsx': { tanggal: 2, jam: 2 },
   'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx': { tanggal: 2, jam: 0 },
   'views/apps/admin-sekolah/absensi/AbsensiList.jsx': { tanggal: 3, jam: 1 },
-  'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 2, jam: 0 },
+  'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 0, jam: 0, isian: 2 },
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx': { tanggal: 4, jam: 0 },
-  'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx': { tanggal: 1, jam: 0 },
+  'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx': { tanggal: 0, jam: 0, isian: 1 },
 };
 const hitung = (isi, pola) => (isi.match(pola) ?? []).length;
 
@@ -156,6 +156,12 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
       const isi = baca(jalur);
       assert.equal(hitung(isi, /<PemilihTanggal\b/g), harap.tanggal, 'jumlah <PemilihTanggal');
       assert.equal(hitung(isi, /<PemilihJam\b/g), harap.jam, 'jumlah <PemilihJam');
+      // Isian bernilai string 'YYYY-MM-DD' memakai IsianTanggalString (nilai tidak sah dipertahankan untuk pemilih).
+      assert.equal(hitung(isi, /<IsianTanggalString\b/g), harap.isian ?? 0, 'jumlah <IsianTanggalString');
+      if (harap.isian) {
+        assert.match(isi, /import IsianTanggalString from ['"]src\/components\/forms\/pemilih\/IsianTanggalString['"]/);
+        assert.doesNotMatch(isi, /value=\{ymdKeTanggal\(/, 'string tidak boleh dikonversi langsung ke value pemilih');
+      }
       if (harap.tanggal) {
         assert.match(isi, /import PemilihTanggal from ['"]src\/components\/forms\/pemilih\/PemilihTanggal['"]/);
       }
@@ -181,8 +187,8 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
 
   it('jam yang bernilai string dikonversi di tepi komponen, state dan payload tetap string', () => {
     const jadwal = baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx');
-    assert.match(jadwal, /value=\{hmKeTanggal\(form\.jam_mulai\)\}/);
-    assert.match(jadwal, /value=\{hmKeTanggal\(form\.jam_selesai\)\}/);
+    assert.match(jadwal, /useMemo\(\(\) => hmKeTanggal\(form\.jam_mulai\), \[form\.jam_mulai\]\)/);
+    assert.match(jadwal, /useMemo\(\(\) => hmKeTanggal\(form\.jam_selesai\), \[form\.jam_selesai\]\)/);
     assert.match(jadwal, /jam_mulai: form\.jam_mulai,\s*jam_selesai: form\.jam_selesai,/);
     const jurnal = baca('apps/guru-bk/jurnal/JurnalForm.jsx');
     assert.match(jurnal, /jam_mulai: form\.jam_mulai,\s*jam_selesai: form\.jam_selesai \|\| null,/);
@@ -203,8 +209,8 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
 
   it('kontrol positif: sumber tanpa pemilih baku gagal hitungan', () => {
     const isi = baca('views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx');
-    const mutasi = isi.replaceAll('<PemilihTanggal', '<CustomTextField type="date"');
-    assert.notEqual(hitung(mutasi, /<PemilihTanggal\b/g), BERKAS_MIGRASI['views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx'].tanggal);
+    const mutasi = isi.replaceAll('<IsianTanggalString', '<CustomTextField type="date"');
+    assert.notEqual(hitung(mutasi, /<IsianTanggalString\b/g), BERKAS_MIGRASI['views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx'].isian);
     assert.ok(cariPemilihLama(mutasi).includes('type="date"'));
   });
 });
@@ -460,5 +466,110 @@ describe('render SSR pola gabungan yang dipakai berkas lingkup C', () => {
     );
     assert.match(html, /placeholder="hh\/bb\/tttt"/);
     assert.doesNotMatch(html, /DD\/MM\/YYYY|MM\/DD/);
+  });
+});
+
+describe('Temuan 2: isian tanggal bernilai string mempertahankan nilai tidak sah untuk pemilih', () => {
+  // Kelas galat pada atribut class elemen (selektor CSS emotion di HTML tidak dihitung).
+  const KELAS_GALAT = /class="[^"]*\bMui-error\b/;
+  const bungkus = (anak) =>
+    createElement(
+      LocalizationProvider,
+      { dateAdapter: AdapterDateFns, adapterLocale: localeId, localeText: LOCALE_TEKS_INDONESIA },
+      anak,
+    );
+
+  it('PemilihTanggal yang menerima Invalid Date menampilkan Mui-error, sedangkan null tidak (kontrol positif)', async () => {
+    const { default: PemilihTanggal } = await vite.ssrLoadModule('/src/components/forms/pemilih/PemilihTanggal.jsx');
+    const tidakSah = renderToString(bungkus(createElement(PemilihTanggal, { value: new Date(NaN), onChange() {} })));
+    const kosong = renderToString(bungkus(createElement(PemilihTanggal, { value: null, onChange() {} })));
+    assert.match(tidakSah, KELAS_GALAT);
+    assert.doesNotMatch(kosong, KELAS_GALAT);
+  });
+
+  it('IsianTanggalString: string YYYY-MM-DD tampil dd/MM/yyyy, kosong tampil placeholder, id dan label diteruskan', async () => {
+    const { default: IsianTanggalString } = await vite.ssrLoadModule('/src/components/forms/pemilih/IsianTanggalString.jsx');
+    const terisi = renderToString(
+      bungkus(createElement(IsianTanggalString, { id: 'dari', label: 'Dari Tanggal', nilai: '2026-03-05', onChange() {} })),
+    );
+    assert.match(terisi, /value="05\/03\/2026"/);
+    assert.match(terisi, /id="dari"/);
+    assert.match(terisi, /Dari Tanggal/);
+    assert.doesNotMatch(terisi, KELAS_GALAT);
+    const kosong = renderToString(bungkus(createElement(IsianTanggalString, { nilai: '', onChange() {} })));
+    assert.match(kosong, /placeholder="hh\/bb\/tttt"/);
+    assert.doesNotMatch(kosong, KELAS_GALAT);
+  });
+
+  it('tiga berkas dengan state string memakai IsianTanggalString, bukan konversi langsung ke value', () => {
+    for (const jalur of [
+      'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx',
+      'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx',
+    ]) {
+      const isi = baca(jalur);
+      assert.match(isi, /<IsianTanggalString\b/, jalur);
+      assert.doesNotMatch(isi, /ymdKeTanggal\(|<PemilihTanggal\b/, jalur);
+    }
+  });
+
+  it('kontrol positif: pemetaan lama (string kosong menjadi value null) menyembunyikan galat', async () => {
+    const { default: PemilihTanggal } = await vite.ssrLoadModule('/src/components/forms/pemilih/PemilihTanggal.jsx');
+    const lama = ymdKeTanggal(tanggalKeYMD(new Date(NaN)) ?? '');
+    const html = renderToString(bungkus(createElement(PemilihTanggal, { value: lama, onChange() {} })));
+    assert.equal(lama, null);
+    assert.doesNotMatch(html, KELAS_GALAT);
+  });
+});
+
+describe('Temuan 3 dan 4: referensi Date stabil dan penutupan modal rekap', () => {
+  const BERKAS_MEMO = [
+    'apps/guru-bk/jadwal/JadwalFormDialog.jsx',
+    'apps/guru-bk/jurnal/JurnalForm.jsx',
+    'apps/waka-kurikulum/deadline/Add/DeadlinePerangkatAjarForm.jsx',
+    'apps/waka-kurikulum/deadline/Edit/DeadlinePerangkatAjarEditForm.jsx',
+    'apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx',
+    'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx',
+  ];
+  // Panggilan konversi di dalam JSX membuat Date baru di tiap render.
+  const POLA_DATE_BARU_DI_JSX = /value=\{(?:hmKeTanggal|ymdKeTanggal|parseTanggalYMD)\(/;
+
+  for (const jalur of BERKAS_MEMO) {
+    it(`${jalur}: value pemilih berasal dari useMemo, bukan panggilan konversi di JSX`, () => {
+      const isi = baca(jalur);
+      assert.doesNotMatch(isi, POLA_DATE_BARU_DI_JSX);
+      assert.match(isi, /import \{[^}]*\buseMemo\b[^}]*\} from ['"]react['"]/);
+      assert.match(isi, /useMemo\(\(\) => (?:hmKeTanggal|parseTanggalYMD)\(/);
+    });
+  }
+
+  it('DeadlinePerangkatAjarEditForm memanggil useMemo sebelum return dini (aturan hooks)', () => {
+    const isi = baca('apps/waka-kurikulum/deadline/Edit/DeadlinePerangkatAjarEditForm.jsx');
+    assert.ok(isi.indexOf('useMemo(') < isi.indexOf('if (isLoading)'));
+  });
+
+  it('kontrol positif: pola lama terdeteksi', () => {
+    assert.match('<PemilihJam value={hmKeTanggal(form.jam_mulai)} />', POLA_DATE_BARU_DI_JSX);
+    assert.match('<PemilihTanggal value={parseTanggalYMD(dari)} />', POLA_DATE_BARU_DI_JSX);
+  });
+
+  it('RekapAbsensiGlobalList: closeModal dan handleCloseModal sama-sama mereset ke awal dan akhir bulan', () => {
+    const isi = baca('views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx');
+    const badan = (nama) => new RegExp(`const ${nama} = \\(\\) => \\{([\\s\\S]*?)\\n  \\};`).exec(isi)?.[1] ?? '';
+    for (const nama of ['handleCloseModal', 'closeModal']) {
+      const teks = badan(nama);
+      assert.match(teks, /setStartDate\(getStartOfMonth\(\)\)/, nama);
+      assert.match(teks, /setEndDate\(getEndOfMonth\(\)\)/, nama);
+      assert.doesNotMatch(teks, /set(?:Start|End)Date\(''\)/, nama);
+    }
+    // kontrol positif: pola lama (string kosong) tertangkap
+    assert.match("setStartDate('');", /set(?:Start|End)Date\(''\)/);
+  });
+});
+
+describe('teks tampil JurnalForm tanpa kata Anda', () => {
+  it('catatan rahasia tidak memakai kata Anda', () => {
+    const isi = baca('apps/guru-bk/jurnal/JurnalForm.jsx');
+    assert.doesNotMatch(isi, /\bAnda\b/);
+    assert.match(isi, /Isi catatan rahasia hanya dapat dibaca oleh penulisnya\./);
   });
 });
