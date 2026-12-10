@@ -1,10 +1,11 @@
-import { Box, InputAdornment, CircularProgress, FormControl, Select, MenuItem } from "@mui/material";
+import { Box, InputAdornment, CircularProgress, MenuItem } from "@mui/material";
 import { IconBuildingArch, IconHash } from "@tabler/icons-react";
 import Grid from "@mui/material/Grid";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
 const JurusanEditForm = ({ jurusanData, handleChange, handleSubmit, handleCancel, isLoading }) => {
     if (isLoading) {
@@ -65,20 +66,16 @@ const JurusanEditForm = ({ jurusanData, handleChange, handleSubmit, handleCancel
                     <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>
                         Status
                     </CustomFormLabel>
-                    <FormControl fullWidth>
-                        <Select
-                            id="is_aktif"
-                            name="is_aktif"
-                            value={Boolean(jurusanData?.is_aktif)}
-                            onChange={handleChange}
-                            sx={{
-                                '& .MuiSelect-select': { py: '10.5px' },
-                            }}
-                        >
-                            <MenuItem value={true}>Aktif</MenuItem>
-                            <MenuItem value={false}>Nonaktif</MenuItem>
-                        </Select>
-                    </FormControl>
+                    <CustomSelect
+                        id="is_aktif"
+                        name="is_aktif"
+                        value={Boolean(jurusanData?.is_aktif)}
+                        onChange={handleChange}
+                        fullWidth
+                    >
+                        <MenuItem value={true}>Aktif</MenuItem>
+                        <MenuItem value={false}>Nonaktif</MenuItem>
+                    </CustomSelect>
                 </Grid>
             </Grid>
 
