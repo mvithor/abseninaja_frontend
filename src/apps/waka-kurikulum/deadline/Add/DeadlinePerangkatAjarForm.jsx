@@ -62,7 +62,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
       return res.data;
     },
     onSuccess: (data) => {
-      setSuccess(data?.msg || "Deadline berhasil ditambahkan");
+      setSuccess(data?.msg || "Tenggat berhasil ditambahkan");
       setError("");
       queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-list"] });
@@ -73,7 +73,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
     },
     onError: (error) => {
       if (isKonflik(error)) queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
-      setError(pesanGalat(error, "Terjadi kesalahan saat menambahkan deadline"));
+      setError(pesanGalat(error, "Terjadi kesalahan saat menambahkan tenggat"));
       setSuccess("");
       setTimeout(() => setError(""), 4000);
     },
@@ -88,7 +88,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
     event.preventDefault();
     const tanggal = formatTanggalYMD(formState.tanggal_deadline);
     if (!semesterTerpilih || !jenisTerpilih || !tanggal || !formState.jam_deadline) {
-      setError("Lengkapi semester, jenis perangkat ajar, tanggal, dan jam deadline.");
+      setError("Lengkapi semester, jenis perangkat ajar, tanggal, dan jam tenggat.");
       setTimeout(() => setError(""), 4000);
       return;
     }
@@ -140,14 +140,14 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
             <MenuItem value="" disabled>{isJenisLoading ? "Memuat jenis..." : "Pilih Jenis"}</MenuItem>
             {jenisList.map((j) => (
               <MenuItem key={j.kode} value={j.kode} disabled={jenisSudahAda.has(j.kode)}>
-                {j.label}{jenisSudahAda.has(j.kode) ? " (sudah ada deadline)" : ""}
+                {j.label}{jenisSudahAda.has(j.kode) ? " (sudah ada tenggat)" : ""}
               </MenuItem>
             ))}
           </CustomSelect>
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Deadline</CustomFormLabel>
+          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Tenggat</CustomFormLabel>
           <LocalizationProvider dateAdapter={AdapterDateFns}>
             <DatePicker
               value={formState.tanggal_deadline}
@@ -165,7 +165,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Deadline (waktu sekolah)</CustomFormLabel>
+          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Tenggat (waktu sekolah)</CustomFormLabel>
           <CustomOutlinedInput
             id="jam_deadline"
             name="jam_deadline"

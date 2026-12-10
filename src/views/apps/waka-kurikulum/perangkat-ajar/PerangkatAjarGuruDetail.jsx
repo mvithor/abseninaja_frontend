@@ -259,7 +259,7 @@ const PerangkatAjarGuruDetail = () => {
           </Typography>
           <Typography variant="body2" align="center" color="text.secondary">
             {kunciKembali && judulDokumen(kunciKembali.penugasan, kunciKembali.dokumen)}. Guru tidak bisa lagi mengunggah
-            dokumen ini karena deadline sudah lewat.
+            dokumen ini karena tenggat sudah lewat.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>

@@ -118,7 +118,7 @@ const PerangkatAjarSaya = () => {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 3 }}>
           <Typography variant="body2" color="text.secondary">
             {lampiranWord ? "Unggah perangkat ajar dalam format PDF; Word (.docx) dapat disertakan." : "Unggah perangkat ajar dalam format PDF."}{" "}
-            Unggahan terkunci otomatis setelah deadline.
+            Unggahan terkunci otomatis setelah tenggat.
           </Typography>
           <PemilihSemester
             options={semesterOptions}
@@ -140,19 +140,19 @@ const PerangkatAjarSaya = () => {
         )}
         {!isArsip && dibuka > 0 && (
           <Alert severity="warning" sx={{ mb: 2 }}>
-            Waka Kurikulum membuka akses unggah untuk {dibuka} perangkat ajar yang sudah melewati deadline. Segera
+            Waka Kurikulum membuka akses unggah untuk {dibuka} perangkat ajar yang sudah melewati tenggat. Segera
             unggah sebelum batas waktunya berakhir.
           </Alert>
         )}
         {!isArsip && terdekat && (
           <Alert severity={terdekat.waktu - now.getTime() <= TIGA_HARI_MS ? "warning" : "info"} sx={{ mb: 2 }}>
-            Deadline terdekat: <strong>{terdekat.label}</strong>, {formatTanggalWaktu(terdekat.deadline, timezone)} (
+            Tenggat terdekat: <strong>{terdekat.label}</strong>, {formatTanggalWaktu(terdekat.deadline, timezone)} (
             {sisaWaktuDeadline(terdekat.deadline, now)})
           </Alert>
         )}
         {!isArsip && terkunciBelumUnggah > 0 && (
           <Alert severity="error" variant="outlined" sx={{ mb: 2 }}>
-            {terkunciBelumUnggah} perangkat ajar belum diunggah dan sudah terkunci karena deadline lewat. Hubungi Waka
+            {terkunciBelumUnggah} perangkat ajar belum diunggah dan sudah terkunci karena tenggat lewat. Hubungi Waka
             Kurikulum bila perlu dibuka kembali.
           </Alert>
         )}

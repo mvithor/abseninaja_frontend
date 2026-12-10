@@ -28,7 +28,7 @@ const MenuitemsWakaKurikulum = [
       },
       {
         id: uniqueId(),
-        title: 'Deadline',
+        title: 'Tenggat',
         icon: IconCalendarDue,
         href: '/dashboard/waka-kurikulum/deadline',
       },

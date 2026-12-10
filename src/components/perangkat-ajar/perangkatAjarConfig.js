@@ -128,7 +128,7 @@ export const statusUnggah = (dokumen, now = new Date()) => {
     : status === STATUS_PERANGKAT.BELUM_UNGGAH && isDeadlineLewat(dokumen?.deadline, now) && !isKunciDibuka(dokumen, now);
 
   if (terkunci) {
-    return { bisaUnggah: false, terkunci: true, alasan: 'Terkunci karena deadline sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka.' };
+    return { bisaUnggah: false, terkunci: true, alasan: 'Terkunci karena tenggat sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka.' };
   }
 
   return { bisaUnggah: true, terkunci: false, alasan: '' };

@@ -66,7 +66,7 @@ const DeadlinePerangkatAjarEdit = () => {
   const mutation = useMutation({
     mutationFn: async (payload) => axiosInstance.patch(`${WAKA_API}/perangkat-ajar/deadline/${safeId}`, payload),
     onSuccess: async (response) => {
-      setSuccess(response?.data?.msg || "Deadline berhasil diperbarui");
+      setSuccess(response?.data?.msg || "Tenggat berhasil diperbarui");
       setError("");
       await queryClient.invalidateQueries({ queryKey: ["waka-deadline-detail", safeId] });
       await queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
@@ -76,7 +76,7 @@ const DeadlinePerangkatAjarEdit = () => {
     },
     onError: (err) => {
       if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ["waka-deadline-detail", safeId] });
-      setError(pesanGalat(err, "Terjadi kesalahan saat memperbarui deadline"));
+      setError(pesanGalat(err, "Terjadi kesalahan saat memperbarui tenggat"));
       setTimeout(() => setError(""), 4000);
     },
   });
@@ -94,7 +94,7 @@ const DeadlinePerangkatAjarEdit = () => {
     event.preventDefault();
     const tanggal = formatTanggalYMD(deadlineData.tanggal_deadline);
     if (!tanggal || !deadlineData.jam_deadline) {
-      setError("Tanggal dan jam deadline wajib diisi.");
+      setError("Tanggal dan jam tenggat wajib diisi.");
       setTimeout(() => setError(""), 4000);
       return;
     }
@@ -107,8 +107,8 @@ const DeadlinePerangkatAjarEdit = () => {
   };
 
   return (
-    <PageContainer title="Edit Deadline" description="Edit Deadline Pengumpulan Perangkat Ajar">
-      <ParentCard title="Form Edit Deadline Perangkat Ajar">
+    <PageContainer title="Edit Tenggat" description="Edit Tenggat Pengumpulan Perangkat Ajar">
+      <ParentCard title="Form Edit Tenggat Perangkat Ajar">
         <Alerts error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))} success={success} />
         <DeadlinePerangkatAjarEditForm
           deadlineData={deadlineData}

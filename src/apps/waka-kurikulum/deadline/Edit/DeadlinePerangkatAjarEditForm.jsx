@@ -33,12 +33,12 @@ const DeadlinePerangkatAjarEditForm = ({
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
       {bacaSaja && (
         <Alert severity="info" sx={{ mt: 4 }}>
-          Semester ini sudah diarsipkan. Deadline-nya tidak bisa diubah lagi.
+          Semester ini sudah diarsipkan. Tenggatnya tidak bisa diubah lagi.
         </Alert>
       )}
       {!bacaSaja && sudahLewat && (
         <Alert severity="warning" sx={{ mt: 4 }}>
-          Deadline ini sudah lewat dan unggahan sedang terkunci. Memundurkan deadline akan membuka kembali unggahan,
+          Tenggat ini sudah lewat dan unggahan sedang terkunci. Memundurkan tenggat akan membuka kembali unggahan,
           dan penanda &quot;Terlambat&quot; akan dihitung ulang oleh sistem.
         </Alert>
       )}
@@ -66,7 +66,7 @@ const DeadlinePerangkatAjarEditForm = ({
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Deadline</CustomFormLabel>
+          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Tenggat</CustomFormLabel>
           <LocalizationProvider dateAdapter={AdapterDateFns}>
             <DatePicker
               value={deadlineData.tanggal_deadline}
@@ -84,7 +84,7 @@ const DeadlinePerangkatAjarEditForm = ({
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Deadline (waktu sekolah)</CustomFormLabel>
+          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Tenggat (waktu sekolah)</CustomFormLabel>
           <CustomOutlinedInput
             id="jam_deadline"
             name="jam_deadline"

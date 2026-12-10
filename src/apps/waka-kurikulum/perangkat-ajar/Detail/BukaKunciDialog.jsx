@@ -102,7 +102,7 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
       </DialogTitle>
       <DialogContent dividers>
         <Alert severity="info" sx={{ mb: 1 }}>
-          Deadline {formatTanggalWaktu(dokumen.deadline, timezone)} sudah lewat. Guru akan bisa mengunggah dokumen ini
+          Tenggat {formatTanggalWaktu(dokumen.deadline, timezone)} sudah lewat. Guru akan bisa mengunggah dokumen ini
           sampai batas waktu di bawah. Unggahan tetap ditandai <strong>Terlambat</strong>.
         </Alert>
 
