@@ -23,8 +23,7 @@ import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
-import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanAlert from 'src/hooks/usePesanAlert';
@@ -58,6 +57,8 @@ const TransaksiSekolahPage = () => {
   const [kantinFilter, setKantinFilter] = useState('');
   const [jenisTransaksi, setJenisTransaksi] = useState('');
   const [dariTanggal, setDariTanggal] = useState('');
+  // Naik saat Reset Filter agar isian tanggal tidak sah (mis. 31/02/2026) ikut terpasang ulang kosong.
+  const [kunciTanggal, setKunciTanggal] = useState(0);
   const [sampaiTanggal, setSampaiTanggal] = useState('');
 
   const [trxDetailId, setTrxDetailId] = useState(null);
@@ -158,22 +159,24 @@ const TransaksiSekolahPage = () => {
             <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
           </CustomSelect>
 
-          <PemilihTanggal
+          <IsianTanggalString
+            key={`dari-${kunciTanggal}`}
             label="Dari Tanggal"
-            value={ymdKeTanggal(dariTanggal)}
+            nilai={dariTanggal}
             onChange={(tanggal) => {
-              setDariTanggal(tanggalKeYMD(tanggal) ?? '');
+              setDariTanggal(tanggal);
               setPage(0);
             }}
             fullWidth={false}
             slotProps={{ textField: { size: 'small', InputLabelProps: { shrink: true } } }}
           />
 
-          <PemilihTanggal
+          <IsianTanggalString
+            key={`sampai-${kunciTanggal}`}
             label="Sampai Tanggal"
-            value={ymdKeTanggal(sampaiTanggal)}
+            nilai={sampaiTanggal}
             onChange={(tanggal) => {
-              setSampaiTanggal(tanggalKeYMD(tanggal) ?? '');
+              setSampaiTanggal(tanggal);
               setPage(0);
             }}
             fullWidth={false}
@@ -189,6 +192,7 @@ const TransaksiSekolahPage = () => {
                 setJenisTransaksi('');
                 setDariTanggal('');
                 setSampaiTanggal('');
+                setKunciTanggal((n) => n + 1);
                 setPage(0);
               }}
             >
