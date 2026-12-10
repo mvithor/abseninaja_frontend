@@ -2,6 +2,7 @@ import { Box, Typography, Divider, CircularProgress, useTheme } from '@mui/mater
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
+import { bacaBarisSesiWhatsapp } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 
 const fetchStat = (path) => async () => {
   const res = await axiosInstance.get(path);
@@ -36,12 +37,12 @@ const StatistikSekolah = () => {
   const { data: guru, isLoading: l3 } = useQuery({ queryKey: ['jumlahGuru'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/guru'), staleTime: 300000 });
   const { data: staf, isLoading: l4 } = useQuery({ queryKey: ['jumlahStaf'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/staf'), staleTime: 300000 });
   const { data: ekskul, isLoading: l5 } = useQuery({ queryKey: ['jumlahEkskul'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/ekskul'), staleTime: 300000 });
-  const { fiturNonaktif, sesiTerhubung } = useStatusWhatsapp();
+  const { fiturStatus, sesiTerhubung } = useStatusWhatsapp();
   const { data: ta } = useQuery({ queryKey: ['tahunAjaranAktif'], queryFn: fetchTahunAjaran, staleTime: 300000 });
 
   const isLoading = l1 || l2 || l3 || l4 || l5;
-  const labelSesiWa = sesiTerhubung === true ? 'Aktif' : (sesiTerhubung === false ? 'Tidak aktif' : 'Belum diketahui');
-  const warnaSesiWa = sesiTerhubung === true ? '#059669' : '#9CA3AF';
+  const barisSesiWa = bacaBarisSesiWhatsapp({ fiturStatus, sesiTerhubung });
+  const warnaSesiWa = barisSesiWa?.terhubung ? '#059669' : '#9CA3AF';
 
   return (
     <Box
@@ -71,7 +72,7 @@ const StatistikSekolah = () => {
 
           <Divider sx={{ my: 1 }} />
 
-          {!fiturNonaktif && (
+          {barisSesiWa && (
             <Row
               label="Sesi WhatsApp"
               valueNode={(
@@ -83,7 +84,7 @@ const StatistikSekolah = () => {
                     }}
                   />
                   <Typography variant="body2" fontWeight={700} sx={{ color: warnaSesiWa }}>
-                    {labelSesiWa}
+                    {barisSesiWa.label}
                   </Typography>
                 </Box>
               )}

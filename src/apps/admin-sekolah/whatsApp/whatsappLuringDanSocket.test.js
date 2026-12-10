@@ -19,7 +19,7 @@ before(async () => {
 });
 
 const gerbang = (kueri) => {
-  globalThis.__uji = { queryClient: {}, useQuery: () => kueri };
+  globalThis.__uji = { queryClient: { getQueryState: () => undefined }, useQuery: () => kueri };
   return renderDangkal(m.gerbang.default, { children: 'HALAMAN TEMPLAT' }).render();
 };
 
@@ -37,7 +37,7 @@ test('memuat saat daring tetap putaran; aktif membuka halaman', () => {
 
 test('modul socket gagal dimuat: peringatan menetap tampil, juga di dialog QR', async () => {
   globalThis.__uji = {
-    queryClient: { invalidateQueries: () => {}, setQueryData: () => {} },
+    queryClient: { invalidateQueries: () => {}, setQueryData: () => {}, getQueryState: () => undefined },
     useQuery: () => ({ data: { aktif: true, data: [] }, isPending: false, fetchStatus: 'idle', isError: false }),
   };
   const r = renderDangkal(m.halaman.default, {});

@@ -56,6 +56,44 @@ export function adalahGalatWhatsappNonaktif(galat) {
   return status === 503 && kode === KODE_WHATSAPP_NONAKTIF;
 }
 
+/** Galat tanpa respons server (jaringan putus, batas waktu, atau pemblokiran CORS): status tidak dapat diketahui. */
+export function adalahGalatTanpaRespons(galat) {
+  return Boolean(galat) && !galat.response;
+}
+
+/**
+ * Aturan ulang kueri status WhatsApp: sekali saja untuk galat server sementara. Tidak diulang untuk 503
+ * `WHATSAPP_NONAKTIF`, galat 4xx, maupun galat tanpa respons (jaringan atau CORS) karena ulangan segera
+ * hanya menggandakan permintaan yang sama-sama gagal.
+ */
+export function bolehUlangKueriStatusWhatsapp(jumlahGagal, galat) {
+  if (adalahGalatWhatsappNonaktif(galat)) return false;
+  if (adalahGalatTanpaRespons(galat)) return false;
+  const status = galat?.response?.status;
+  if (status && status >= 400 && status < 500) return false;
+  return jumlahGagal < 1;
+}
+
+/**
+ * Apakah pengamat baru (komponen lain pada halaman yang sama) boleh memicu ulang kueri yang sudah gagal saat
+ * dipasang. Untuk galat tanpa respons jawabannya tidak: satu halaman memicu satu permintaan, bukan satu per komponen.
+ */
+export function bolehUlangKueriStatusSaatPasang(galatTersimpan) {
+  return !adalahGalatTanpaRespons(galatTersimpan);
+}
+
+/**
+ * Baris "Sesi WhatsApp" pada statistik sekolah. `null` berarti baris disembunyikan: layanan nonaktif, atau
+ * status tidak dapat diketahui karena galat (jaringan, CORS, atau galat server). Selama memuat, label bawaan
+ * tetap "Belum diketahui".
+ */
+export function bacaBarisSesiWhatsapp({ fiturStatus, sesiTerhubung = null } = {}) {
+  if (fiturStatus === 'nonaktif' || fiturStatus === 'galat') return null;
+  if (sesiTerhubung === true) return { label: 'Aktif', terhubung: true };
+  if (sesiTerhubung === false) return { label: 'Tidak aktif', terhubung: false };
+  return { label: 'Belum diketahui', terhubung: false };
+}
+
 /** Membaca pesan galat aksi WhatsApp (`msg` -> `message` -> `pesanBawaan`). */
 export function bacaPesanGalatWhatsapp(galat, pesanBawaan = 'Terjadi kesalahan pada layanan WhatsApp.') {
   const data = adalahObjekBiasa(galat?.response?.data) ? galat.response.data : null;

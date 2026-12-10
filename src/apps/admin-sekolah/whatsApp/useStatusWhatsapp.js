@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
   QUERY_KEY_WHATSAPP_STATUS,
-  adalahGalatWhatsappNonaktif,
+  bolehUlangKueriStatusSaatPasang,
+  bolehUlangKueriStatusWhatsapp,
   evaluasiStatusWhatsapp,
   normalisasiResponsSesiWhatsapp,
 } from './statusWhatsapp';
@@ -17,17 +18,16 @@ const fetchStatusWhatsapp = async () => {
  * Menggantikan dua kueri `['waSession']` berbeda bentuk sebelumnya.
  */
 export default function useStatusWhatsapp({ enabled = true } = {}) {
+  const klien = useQueryClient();
+  const galatTersimpan = klien.getQueryState(QUERY_KEY_WHATSAPP_STATUS)?.error;
   const query = useQuery({
     queryKey: QUERY_KEY_WHATSAPP_STATUS,
     queryFn: fetchStatusWhatsapp,
     staleTime: 60000,
     refetchOnWindowFocus: false,
-    retry: (failureCount, err) => {
-      if (adalahGalatWhatsappNonaktif(err)) return false;
-      const status = err?.response?.status;
-      if (status && status >= 400 && status < 500) return false;
-      return failureCount < 1;
-    },
+    retry: bolehUlangKueriStatusWhatsapp,
+    // Galat jaringan atau CORS: komponen lain pada halaman yang sama tidak memicu permintaan ulang saat dipasang.
+    retryOnMount: bolehUlangKueriStatusSaatPasang(galatTersimpan),
     enabled,
   });
 
