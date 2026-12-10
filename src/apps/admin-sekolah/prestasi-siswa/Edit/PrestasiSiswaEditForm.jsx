@@ -13,6 +13,7 @@ import Autocomplete from "@mui/material/Autocomplete";
 import { IconIdBadge2, IconUser } from "@tabler/icons-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
@@ -555,7 +556,7 @@ const PrestasiSiswaEditForm = ({
                 inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("bukti_sertifikat", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("bukti_sertifikat", file));
                 }}
                 fullWidth
                 disabled={isianTerkunci}
@@ -631,7 +632,7 @@ const PrestasiSiswaEditForm = ({
                 inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("foto_kegiatan", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("foto_kegiatan", file));
                 }}
                 fullWidth
                 disabled={isianTerkunci}

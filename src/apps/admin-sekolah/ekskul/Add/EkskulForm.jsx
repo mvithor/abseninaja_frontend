@@ -27,6 +27,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OPSI_MUTASI_TANPA_JEDA } from "src/utils/hasilTidakPasti";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
 import { kirimUnggah } from "src/utils/unggah";
 import { validasiBerkasLogoEkskul } from "src/apps/admin-sekolah/data-siswa/Add/imporExcelHelper";
 import { validasiLogoTambahEkskul } from "src/apps/admin-sekolah/ekskul/pembinaEkskul";
@@ -126,6 +127,7 @@ const TambahEkskulForm = ({ setSuccess, setError }) => {
     }
     const hasil = validasiBerkasLogoEkskul(file);
     if (!hasil.valid) {
+      kosongkanBilaDitolak(event.target, hasil);
       setError(hasil.pesan);
       setFormState((prev) => ({ ...prev, logo_file: null }));
       return;

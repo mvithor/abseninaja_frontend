@@ -188,7 +188,7 @@ const IsiPrestasiSiswaEdit = ({ id, awal }) => {
     if (!hasil.valid) {
       setError(hasil.pesan);
       setFilesState((prev) => ({ ...prev, [fieldName]: null }));
-      return;
+      return hasil;
     }
 
     setError("");
@@ -197,6 +197,7 @@ const IsiPrestasiSiswaEdit = ({ id, awal }) => {
       ...prev,
       [fieldName]: hasil.file,
     }));
+    return hasil;
   };
 
   const kirimPerubahan = () => {

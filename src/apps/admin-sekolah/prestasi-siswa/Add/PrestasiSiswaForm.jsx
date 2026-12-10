@@ -34,6 +34,7 @@ import {
 import useObjectUrl from "src/hooks/useObjectUrl";
 import axiosInstance from "src/utils/axiosInstance";
 import { ekstrakInfoGalatUnggah } from "src/utils/galatUnggah";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
 import { kirimUnggah } from "src/utils/unggah";
 import {
   ACCEPT_FOTO_PRESTASI,
@@ -217,6 +218,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       fotoKegiatanSaatIni: formState.fotoKegiatanFile,
     });
     if (!hasil.valid) {
+      kosongkanBilaDitolak(event.target, hasil);
       setError(hasil.pesan);
       setFormState((prev) => ({ ...prev, buktiSertifikatFile: null }));
       return;
@@ -240,6 +242,7 @@ const PrestasiSiswaForm = ({ setSuccess, setError }) => {
       fotoKegiatanSaatIni: formState.fotoKegiatanFile,
     });
     if (!hasil.valid) {
+      kosongkanBilaDitolak(event.target, hasil);
       setError(hasil.pesan);
       setFormState((prev) => ({ ...prev, fotoKegiatanFile: null }));
       return;

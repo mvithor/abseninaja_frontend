@@ -142,7 +142,7 @@ const PpdbPanitiaList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus petugas PMB ini?
+            Hapus petugas PMB ini?
           </Typography>
           <Typography variant="body1" align="center" sx={{ mt: -1 }}>
             Jika PMB Period sudah berjalan, sistem akan menonaktifkan panitia agar jejak audit tetap aman.

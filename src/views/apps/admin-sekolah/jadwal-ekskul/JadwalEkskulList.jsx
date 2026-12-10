@@ -176,7 +176,7 @@ const JadawalEkskulList = () => {
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus jadwal ekstrakurikuler ?
+                    Hapus jadwal ekstrakurikuler ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

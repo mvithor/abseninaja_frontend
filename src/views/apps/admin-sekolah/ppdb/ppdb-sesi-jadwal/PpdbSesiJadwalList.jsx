@@ -275,7 +275,7 @@ const PpdbSesiJadwalList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus sesi jadwal ini?
+            Hapus sesi jadwal ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ opacity: 0.8 }}>
             Catatan: penghapusan hanya valid kalau sesi masih DRAFT dan belum dipakai (ruangan/participant).

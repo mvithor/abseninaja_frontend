@@ -324,7 +324,7 @@ const WaktuList = () => {
             {deleteMutation.isPending ? <CircularProgress size={28} /> : null}
           </Box>
           <Box sx={{ textAlign: 'center' }}>
-            Apakah Anda yakin ingin menghapus data jam ?
+            Hapus data jam ini?
           </Box>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

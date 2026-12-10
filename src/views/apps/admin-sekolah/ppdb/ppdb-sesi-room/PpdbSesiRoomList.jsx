@@ -235,7 +235,7 @@ const PpdbSesiRoomList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus mapping sesi ruangan tes ini?
+            Hapus mapping sesi ruangan tes ini?
           </Typography>
           <Typography align="center" sx={{ opacity: 0.8 }}>
             Jika sesi ruangan sudah memiliki peserta terdaftar, Sistem akan menolak penghapusan.

@@ -205,7 +205,7 @@ const PpdbWaveTrackList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus mapping jalur pada gelombang ini?
+            Hapus mapping jalur pada gelombang ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
