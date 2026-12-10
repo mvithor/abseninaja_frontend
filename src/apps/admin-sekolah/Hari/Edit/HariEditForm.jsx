@@ -7,6 +7,7 @@ import {
 import { IconCalendar } from "@tabler/icons-react";
 import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import { tanggalKhususKePemilih } from "../tanggalKhusus.js";
+import PemberitahuanAgenda from "../PemberitahuanAgenda";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
@@ -52,6 +53,9 @@ const HariEditForm = ({
     return (
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
             <Grid container spacing={2} rowSpacing={1}>
+                <Grid size={{ xs: 12 }} sx={{ mt: 4 }}>
+                    <PemberitahuanAgenda />
+                </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
                     <CustomFormLabel htmlFor="nama_hari" sx={{ mt: 1.85 }}>Nama Hari</CustomFormLabel>
                     <CustomOutlinedInput

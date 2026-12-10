@@ -11,6 +11,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import PemberitahuanAgenda from "../PemberitahuanAgenda";
 
 const kategoriHariOptions = [
     { value: "KBM", label: "KBM" },
@@ -103,6 +104,9 @@ const HariForm = ({ setSuccess, setError }) => {
     return (
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
             <Grid container spacing={2} rowSpacing={1}>
+                <Grid size={{ xs: 12 }} sx={{ mt: 4 }}>
+                    <PemberitahuanAgenda />
+                </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
                     <CustomFormLabel htmlFor="nama_hari" sx={{ mt: 1.85 }}>Nama Hari</CustomFormLabel>
                     <CustomOutlinedInput
