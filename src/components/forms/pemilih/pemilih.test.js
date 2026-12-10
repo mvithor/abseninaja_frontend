@@ -1,0 +1,190 @@
+// Komponen bersama dirender dengan Vite SSR + react-dom/server (pola formulirKeadaan.test.js),
+// di bawah penyedia lokalisasi yang sama dengan src/index.jsx. Tidak ada port yang dibuka.
+import { describe, it, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createServer } from 'vite';
+import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { id as localeId } from 'date-fns/locale/id';
+import { LOCALE_TEKS_INDONESIA } from './localeTeksIndonesia.js';
+
+const AKAR = fileURLToPath(new URL('../../../../', import.meta.url));
+const vite = await createServer({
+  root: AKAR,
+  configFile: false,
+  envDir: false,
+  cacheDir: join(tmpdir(), `vite-uji-pemilih-${process.pid}`),
+  appType: 'custom',
+  logLevel: 'silent',
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  esbuild: { jsx: 'automatic' },
+  ssr: { resolve: { externalConditions: ['node', 'module-sync'] } },
+  resolve: { alias: { src: join(AKAR, 'src') } },
+});
+after(() => vite.close());
+
+const { default: PemilihTanggal } = await vite.ssrLoadModule('/src/components/forms/pemilih/PemilihTanggal.jsx');
+const { default: PemilihJam } = await vite.ssrLoadModule('/src/components/forms/pemilih/PemilihJam.jsx');
+
+const dalamPenyedia = (anak, { indonesia = true } = {}) =>
+  renderToString(
+    createElement(
+      LocalizationProvider,
+      indonesia
+        ? { dateAdapter: AdapterDateFns, adapterLocale: localeId, localeText: LOCALE_TEKS_INDONESIA }
+        : { dateAdapter: AdapterDateFns },
+      anak,
+    ),
+  );
+const atribut = (html, nama) => [...html.matchAll(new RegExp(`(?:^|\\s)${nama}="([^"]*)"`, 'g'))].map((m) => m[1]);
+const inputTag = (html) => html.match(/<input[^>]*>/)?.[0] ?? '';
+const nilaiInput = (html) => atribut(inputTag(html), 'value')[0];
+
+describe('PemilihTanggal', () => {
+  const tanggal = new Date(2025, 2, 5);
+
+  it('menampilkan dd/MM/yyyy, bukan MM/DD/YYYY bawaan', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {} }));
+    assert.equal(nilaiInput(html), '05/03/2025');
+  });
+
+  it('format tetap dd/MM/yyyy walau penyedia tidak berlokal Indonesia (penyedia bersarang lama)', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {} }), { indonesia: false });
+    assert.equal(nilaiInput(html), '05/03/2025');
+  });
+
+  it('kontrol positif: DatePicker mentah tanpa format baku menampilkan MM/DD/YYYY', () => {
+    const html = dalamPenyedia(
+      createElement(DatePicker, { value: tanggal, enableAccessibleFieldDOMStructure: false }),
+      { indonesia: false },
+    );
+    assert.equal(nilaiInput(html), '03/05/2025');
+  });
+
+  it('kosong: placeholder dan tombol buka kalender berbahasa Indonesia', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {} }));
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['hh/bb/tttt']);
+    assert.match(html, /aria-label="Pilih tanggal"/);
+    assert.doesNotMatch(html, /Choose date|DD\/MM|MM\/DD/);
+  });
+
+  it('kontrol positif: tanpa localeText Indonesia teks kembali Inggris', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {} }), { indonesia: false });
+    assert.match(html, /aria-label="Choose date"/);
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['DD/MM/YYYY']);
+  });
+
+  it('selebar kolom, ukuran medium, error, helperText, disabled, required, id dan name', () => {
+    const html = dalamPenyedia(
+      createElement(PemilihTanggal, {
+        value: tanggal,
+        onChange() {},
+        error: true,
+        helperText: 'Tanggal wajib diisi',
+        disabled: true,
+        required: true,
+        id: 'tanggal_pencapaian',
+        name: 'tanggal_pencapaian',
+      }),
+    );
+    const tag = inputTag(html);
+    assert.match(html, /MuiFormControl-fullWidth/);
+    assert.match(html, /Tanggal wajib diisi/);
+    assert.match(html, /class="[^"]*MuiFormHelperText-root[^"]*Mui-error/);
+    assert.match(tag, /aria-invalid="true"/);
+    assert.match(tag, /disabled=""/);
+    assert.match(tag, /required=""/);
+    assert.deepEqual(atribut(tag, 'id'), ['tanggal_pencapaian']);
+    assert.deepEqual(atribut(tag, 'name'), ['tanggal_pencapaian']);
+    assert.doesNotMatch(html, /MuiInputBase-sizeSmall/);
+  });
+
+  it('slotProps tambahan digabung dengan bawaan, bukan menggantikan', () => {
+    const html = dalamPenyedia(
+      createElement(PemilihTanggal, {
+        value: null,
+        onChange() {},
+        slotProps: { textField: { placeholder: 'Pilih tanggal lahir' } },
+      }),
+    );
+    assert.match(html, /MuiFormControl-fullWidth/);
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['Pilih tanggal lahir']);
+  });
+
+  it('tanpa error: tidak ditandai tidak sah', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {}, helperText: 'Petunjuk' }));
+    assert.match(inputTag(html), /aria-invalid="false"/);
+    assert.doesNotMatch(html, /class="[^"]*MuiFormHelperText-root[^"]*Mui-error/);
+  });
+
+  it('fullWidth dapat dimatikan', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {}, fullWidth: false }));
+    assert.doesNotMatch(html, /MuiFormControl-fullWidth/);
+  });
+
+  it('format tidak dapat ditimpa lewat props lain', () => {
+    const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {}, format: 'MM/dd/yyyy' }));
+    assert.equal(nilaiInput(html), '05/03/2025');
+  });
+});
+
+describe('PemilihJam', () => {
+  // Dialog jam hanya tampil di peramban (tidak ada pada render server), jadi ampm dan mode dialog
+  // dijaga lewat sumber komponen.
+  it('sumber meneruskan ampm={false} dan memaksa dialog mode ponsel', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const sumber = await readFile(new URL('./PemilihJam.jsx', import.meta.url), 'utf8');
+    assert.match(sumber, /ampm=\{false\}/);
+    assert.match(sumber, /format=\{FORMAT_JAM\}/);
+    assert.match(sumber, /desktopModeMediaQuery="@media \(min-width:9999px\)"/);
+  });
+
+  const jam = new Date(1970, 0, 1, 15, 30);
+
+  it('24 jam HH:mm tanpa AM/PM', () => {
+    const html = dalamPenyedia(createElement(PemilihJam, { value: jam, onChange() {} }));
+    assert.equal(nilaiInput(html), '15:30');
+    assert.doesNotMatch(html, /\b(AM|PM)\b/i);
+  });
+
+  it('kontrol positif: TimePicker tanpa ampm={false} memakai 12 jam', async () => {
+    const { TimePicker } = await import('@mui/x-date-pickers');
+    const html = dalamPenyedia(createElement(TimePicker, { value: jam, enableAccessibleFieldDOMStructure: false }), { indonesia: false });
+    assert.equal(nilaiInput(html), '03:30 PM');
+  });
+
+  it('kosong: placeholder dan tombol buka berbahasa Indonesia', () => {
+    const html = dalamPenyedia(createElement(PemilihJam, { value: null, onChange() {} }));
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['jj:mm']);
+    assert.match(html, /aria-label="Pilih jam"/);
+  });
+
+  it('selebar kolom, error, helperText, disabled, required', () => {
+    const html = dalamPenyedia(
+      createElement(PemilihJam, {
+        value: null,
+        onChange() {},
+        error: true,
+        helperText: 'Jam wajib diisi',
+        disabled: true,
+        required: true,
+        id: 'jam_mulai',
+        name: 'jam_mulai',
+      }),
+    );
+    const tag = inputTag(html);
+    assert.match(html, /MuiFormControl-fullWidth/);
+    assert.match(html, /Jam wajib diisi/);
+    assert.match(html, /class="[^"]*MuiFormHelperText-root[^"]*Mui-error/);
+    assert.match(tag, /aria-invalid="true"/);
+    assert.match(tag, /disabled=""/);
+    assert.match(tag, /required=""/);
+    assert.deepEqual(atribut(tag, 'id'), ['jam_mulai']);
+  });
+});

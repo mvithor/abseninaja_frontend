@@ -1,0 +1,56 @@
+import PropTypes from 'prop-types';
+import { DatePicker } from '@mui/x-date-pickers';
+import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import { FORMAT_TANGGAL, gabungSlotProps } from './formatPemilih';
+
+// Pemilih tanggal baku (dd/MM/yyyy). Bentuknya sama dengan DatePicker di PegawaiGuruForm:
+// isian teks CustomTextField, ukuran medium, selebar kolom. Bergantung pada LocalizationProvider
+// di src/index.jsx (adapter date-fns dan teks Indonesia); jangan memasang penyedia lagi di pemakai.
+const PemilihTanggal = ({
+  value,
+  onChange,
+  error = false,
+  helperText,
+  disabled = false,
+  required = false,
+  minDate,
+  maxDate,
+  fullWidth = true,
+  id,
+  name,
+  slotProps,
+  ...lainnya
+}) => (
+  <DatePicker
+    {...lainnya}
+    format={FORMAT_TANGGAL}
+    enableAccessibleFieldDOMStructure={false}
+    value={value ?? null}
+    onChange={onChange}
+    disabled={disabled}
+    minDate={minDate}
+    maxDate={maxDate}
+    slots={{ textField: CustomTextField, ...lainnya.slots }}
+    slotProps={gabungSlotProps(
+      { textField: { id, name, fullWidth, size: 'medium', required, error, helperText } },
+      slotProps,
+    )}
+  />
+);
+
+PemilihTanggal.propTypes = {
+  value: PropTypes.instanceOf(Date),
+  onChange: PropTypes.func,
+  error: PropTypes.bool,
+  helperText: PropTypes.node,
+  disabled: PropTypes.bool,
+  required: PropTypes.bool,
+  minDate: PropTypes.instanceOf(Date),
+  maxDate: PropTypes.instanceOf(Date),
+  fullWidth: PropTypes.bool,
+  id: PropTypes.string,
+  name: PropTypes.string,
+  slotProps: PropTypes.object,
+};
+
+export default PemilihTanggal;
