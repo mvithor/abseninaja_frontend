@@ -12,10 +12,11 @@ import {
   MenuItem,
   TextField,
 } from '@mui/material';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
+import { hmKeTanggal, jamKeHM } from 'src/components/forms/pemilih/formatPemilih';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
@@ -88,33 +89,32 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
         <Grid container spacing={2} rowSpacing={0}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <CustomFormLabel sx={{ mt: 0 }}>Tanggal</CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={form.tanggal}
-                onChange={(d) => set('tanggal', d)}
-                format="dd/MM/yyyy"
-                disablePast
-                slotProps={{ textField: { fullWidth: true, size: 'small' } }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              value={form.tanggal}
+              onChange={(d) => set('tanggal', d)}
+              disablePast
+              slotProps={{ textField: { size: 'small' } }}
+            />
           </Grid>
           <Grid size={{ xs: 6, sm: 3 }}>
             <CustomFormLabel sx={{ mt: 0 }}>Mulai</CustomFormLabel>
-            <CustomOutlinedInput
-              type="time"
-              size="small"
-              value={form.jam_mulai}
-              onChange={(e) => {
-                const mulai = e.target.value;
+            <PemilihJam
+              value={hmKeTanggal(form.jam_mulai)}
+              onChange={(jam) => {
+                const mulai = jamKeHM(jam) ?? '';
                 // Pertahankan durasi 45 menit bila jam selesai belum disesuaikan.
-                setForm((p) => ({ ...p, jam_mulai: mulai, jam_selesai: p.jam_selesai <= mulai ? tambahMenit(mulai, 45) : p.jam_selesai }));
+                setForm((p) => ({ ...p, jam_mulai: mulai, jam_selesai: mulai && p.jam_selesai <= mulai ? tambahMenit(mulai, 45) : p.jam_selesai }));
               }}
-              fullWidth
+              slotProps={{ textField: { size: 'small' } }}
             />
           </Grid>
           <Grid size={{ xs: 6, sm: 3 }}>
             <CustomFormLabel sx={{ mt: 0 }}>Selesai</CustomFormLabel>
-            <CustomOutlinedInput type="time" size="small" value={form.jam_selesai} onChange={(e) => set('jam_selesai', e.target.value)} fullWidth />
+            <PemilihJam
+              value={hmKeTanggal(form.jam_selesai)}
+              onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
+              slotProps={{ textField: { size: 'small' } }}
+            />
           </Grid>
           <Grid size={{ xs: 12 }}>
             <CustomFormLabel>Siswa</CustomFormLabel>

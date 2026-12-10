@@ -17,8 +17,6 @@ import {
 } from "@mui/material";
 import Grid from "@mui/material/Grid";
 import { IconChevronLeft, IconChevronRight, IconPlus } from "@tabler/icons-react";
-import { LocalizationProvider, DatePicker } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
@@ -27,6 +25,7 @@ import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import JurnalHarianList from "src/apps/guru-bk/jurnal/List/JurnalHarianList";
@@ -186,30 +185,28 @@ const JurnalHarianPage = () => {
             >
               {RENTANG_CEPAT.map((r) => <ToggleButton key={r.kode} value={r.kode}>{r.label}</ToggleButton>)}
             </ToggleButtonGroup>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              {satuHari && (
-                <Tooltip title="Hari sebelumnya">
-                  <IconButton onClick={() => setParam({ dari: geserTanggal(dari, -1), sampai: geserTanggal(dari, -1) })}>
-                    <IconChevronLeft size={18} />
+            {satuHari && (
+              <Tooltip title="Hari sebelumnya">
+                <IconButton onClick={() => setParam({ dari: geserTanggal(dari, -1), sampai: geserTanggal(dari, -1) })}>
+                  <IconChevronLeft size={18} />
+                </IconButton>
+              </Tooltip>
+            )}
+            <PemilihTanggal value={parseTanggalYMD(dari)} onChange={(d) => setRentang("dari", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
+            <Typography variant="body2" color="text.secondary">s.d.</Typography>
+            <PemilihTanggal value={parseTanggalYMD(sampai)} onChange={(d) => setRentang("sampai", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
+            {satuHari && (
+              <Tooltip title="Hari berikutnya">
+                <span>
+                  <IconButton
+                    disabled={dari >= hariIni}
+                    onClick={() => setParam({ dari: geserTanggal(dari, 1), sampai: geserTanggal(dari, 1) })}
+                  >
+                    <IconChevronRight size={18} />
                   </IconButton>
-                </Tooltip>
-              )}
-              <DatePicker value={parseTanggalYMD(dari)} onChange={(d) => setRentang("dari", d)} format="dd/MM/yyyy" disableFuture slotProps={sxTanggal} />
-              <Typography variant="body2" color="text.secondary">s.d.</Typography>
-              <DatePicker value={parseTanggalYMD(sampai)} onChange={(d) => setRentang("sampai", d)} format="dd/MM/yyyy" disableFuture slotProps={sxTanggal} />
-              {satuHari && (
-                <Tooltip title="Hari berikutnya">
-                  <span>
-                    <IconButton
-                      disabled={dari >= hariIni}
-                      onClick={() => setParam({ dari: geserTanggal(dari, 1), sampai: geserTanggal(dari, 1) })}
-                    >
-                      <IconChevronRight size={18} />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              )}
-            </LocalizationProvider>
+                </span>
+              </Tooltip>
+            )}
           </Box>
           <AddButton icon={<IconPlus size={20} color="white" />} onClick={() => navigate(`${URL_JURNAL}/tambah`)}>
             Catat Penanganan
