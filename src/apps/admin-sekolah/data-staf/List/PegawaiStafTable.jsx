@@ -182,13 +182,13 @@ const PegawaiStafTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                 colSpan={6}
                 count={(staf || []).length}
                 rowsPerPage={rowsPerPage}
                 page={page}
                 SelectProps={{
-                  inputProps: { 'aria-label': 'rows per page' },
+                  inputProps: { 'aria-label': 'baris per halaman' },
                   native: true,
                 }}
                 onPageChange={handleChangePage}

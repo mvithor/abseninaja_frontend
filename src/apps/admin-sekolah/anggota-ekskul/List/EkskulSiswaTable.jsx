@@ -153,7 +153,7 @@ const EkskulSiswaTable = ({
                     <TableFooter>
                         <TableRow>
                             <TablePagination
-                                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                                 colSpan={4}
                                 count={ekskulSiswa.length}
                                 rowsPerPage={rowsPerPage}

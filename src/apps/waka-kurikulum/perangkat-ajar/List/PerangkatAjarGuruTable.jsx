@@ -177,7 +177,7 @@ const PerangkatAjarGuruTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 20, 25, { label: 'Semua', value: -1 }]}
                 colSpan={colSpan}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}

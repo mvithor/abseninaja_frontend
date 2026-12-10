@@ -114,7 +114,7 @@ const RiwayatSiswaTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[10, 25, 50, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={KOLOM.length}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}

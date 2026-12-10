@@ -241,7 +241,7 @@ const PpdbProctorTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 20, 25, { label: 'Semua', value: -1 }]}
                 colSpan={9}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
