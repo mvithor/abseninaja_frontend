@@ -14,7 +14,6 @@ import {
 } from '@mui/material';
 import NavItem from '../NavItem';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
-import { useTranslation } from 'react-i18next';
 
 // FC Component For Dropdown Menu
 const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hideMenu }) => {
@@ -22,7 +21,6 @@ const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hi
   const Icon = menu.icon;
   const theme = useTheme();
   const { pathname } = useLocation();
-  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const menuIcon =
     level > 1 ? <Icon stroke={1.5} size="1rem" /> : <Icon stroke={1.5} size="1.3rem" />;
@@ -125,7 +123,7 @@ const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hi
             {menuIcon}
           </ListItemIcon>
           <ListItemText color="inherit">
-            {hideMenu ? '' : <>{t(`${menu.title}`)}</>}
+            {hideMenu ? '' : <>{menu.title}</>}
           </ListItemText>
           {!open ? <IconChevronDown size="1rem" /> : <IconChevronUp size="1rem" />}
         </Box>
