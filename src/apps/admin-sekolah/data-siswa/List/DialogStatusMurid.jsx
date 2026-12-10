@@ -15,6 +15,8 @@ import {
   Typography,
 } from '@mui/material';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import {
   AKIBAT_ULANG_TINDAKAN_MURID,
   BATAS_CATATAN_MURID,
@@ -203,33 +205,32 @@ export default function DialogStatusMurid({
             </>
           )}
 
-          <TextField
-            id={idAlasan}
-            select
-            required
-            fullWidth
-            size="small"
-            label="Alasan"
-            value={alasanKode}
-            onChange={(event) => {
-              setAlasanKode(event.target.value);
-              if (galatLokal) setGalatLokal('');
-            }}
-            disabled={memproses}
-            slotProps={{
-              select: { displayEmpty: true },
-              inputLabel: { shrink: true },
-            }}
-          >
-            <MenuItem value="" disabled>
-              Pilih alasan
-            </MenuItem>
-            {pilihanAlasan.map((opsi) => (
-              <MenuItem key={opsi.kode} value={opsi.kode}>
-                {opsi.label}
+          <Box>
+            <CustomFormLabel htmlFor={idAlasan} sx={{ mt: 0 }}>
+              Alasan
+            </CustomFormLabel>
+            <CustomSelect
+              id={idAlasan}
+              required
+              fullWidth
+              displayEmpty
+              value={alasanKode}
+              onChange={(event) => {
+                setAlasanKode(event.target.value);
+                if (galatLokal) setGalatLokal('');
+              }}
+              disabled={memproses}
+            >
+              <MenuItem value="" disabled>
+                Pilih alasan
               </MenuItem>
-            ))}
-          </TextField>
+              {pilihanAlasan.map((opsi) => (
+                <MenuItem key={opsi.kode} value={opsi.kode}>
+                  {opsi.label}
+                </MenuItem>
+              ))}
+            </CustomSelect>
+          </Box>
 
           <TextField
             id={idCatatan}

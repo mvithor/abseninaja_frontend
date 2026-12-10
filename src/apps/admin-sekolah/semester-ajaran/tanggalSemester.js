@@ -10,6 +10,10 @@ const NAMA_BULAN = [
 ];
 
 export const PESAN_TANGGAL_BERPASANGAN = 'Isi tanggal mulai dan tanggal selesai berpasangan, atau kosongkan keduanya.';
+// Penanda yang diteruskan ke induk saat pemilih menahan tanggal yang diketik tetapi tidak sah (31/02/2026,
+// bagian yang terhapus). Bukan 'YYYY-MM-DD' sehingga bacaTanggal pasti menolaknya, dan rencanaSimpanTanggal
+// menahan simpan dengan PESAN_TANGGAL_TIDAK_SAH, seperti validity.badInput pada input date lama.
+export const PENANDA_TANGGAL_TIDAK_SAH = 'tidak-sah';
 export const PESAN_TANGGAL_TIDAK_SAH = 'Tanggal semester tidak sah. Periksa hari, bulan, dan tahunnya.';
 export const PESAN_TANGGAL_URUTAN = 'Tanggal selesai harus sesudah tanggal mulai.';
 export const PESAN_TANGGAL_WAJIB = 'Tanggal mulai dan tanggal selesai wajib diisi untuk mengaktifkan semester.';
@@ -111,6 +115,8 @@ export function rencanaSimpanTanggal(isian, {
       + 'atau ganti dengan tanggal lain.',
     );
   }
+  // Tanggal tidak sah yang tampak di layar menahan simpan lebih dulu, apa pun keadaan pasangannya dan status aktif.
+  if (mulai === PENANDA_TANGGAL_TIDAK_SAH || selesai === PENANDA_TANGGAL_TIDAK_SAH) return tahan(PESAN_TANGGAL_TIDAK_SAH);
   if (Boolean(mulai) !== Boolean(selesai)) return tahan(PESAN_TANGGAL_BERPASANGAN);
   // W9-1: wajib hanya saat membuat semester aktif atau mengubah nonaktif menjadi aktif (sama dengan server).
   const akanAktif = isian?.is_aktif === true || isian?.is_aktif === 'true';

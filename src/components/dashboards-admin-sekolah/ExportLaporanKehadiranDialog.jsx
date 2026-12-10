@@ -9,22 +9,22 @@ import { IconDownload, IconX } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
+import { today, awalBulanIni } from './tanggalLaporan';
 
-const today = () => new Date().toISOString().slice(0, 10);
-
-// Isian tanggal memakai CustomFormLabel + CustomTextField seperti IsianTanggalSemester; id dipakai htmlFor.
+// Isian tanggal memakai CustomFormLabel + PemilihTanggal; id dipakai htmlFor. Nilai tetap string YYYY-MM-DD
+// (kosong = ''), dikonversi ke Date hanya di tepi komponen.
 const IsianTanggal = ({ id, label, value, onChange }) => (
   <Grid size={{ xs: 12, sm: 6 }}>
     <CustomFormLabel htmlFor={id} sx={{ mt: 0 }}>{label}</CustomFormLabel>
-    <CustomTextField id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} size="small" fullWidth />
+    <IsianTanggalString
+      id={id}
+      nilai={value}
+      onChange={onChange}
+      slotProps={{ textField: { size: 'small' } }}
+    />
   </Grid>
 );
-
-const awalBulanIni = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-};
 
 const ExportLaporanKehadiranDialog = ({ open, onClose }) => {
   const [tanggalMulai, setTanggalMulai] = useState(awalBulanIni);

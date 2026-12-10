@@ -23,9 +23,7 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import TombolBerkas from "src/components/berkas/TombolBerkas";
 import useObjectUrl from "src/hooks/useObjectUrl";
 import { pilihSumberBerkas } from "src/utils/berkas";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import {
   ACCEPT_FOTO_PRESTASI,
   ACCEPT_SERTIFIKAT_PRESTASI,
@@ -358,25 +356,13 @@ const PrestasiSiswaEditForm = ({
             <CustomFormLabel htmlFor="tanggal_pencapaian" sx={{ mt: 1.85 }}>
               Tanggal Pencapaian
             </CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={prestasiData.tanggal_pencapaian || null}
-                onChange={handleDateChange}
-                disabled={isianTerkunci}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    size: "medium",
-                    InputProps: {
-                      sx: {
-                        height: "46px",
-                        paddingHorizontal: 0,
-                      },
-                    },
-                  },
-                }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_pencapaian"
+              name="tanggal_pencapaian"
+              value={prestasiData.tanggal_pencapaian || null}
+              onChange={handleDateChange}
+              disabled={isianTerkunci}
+            />
           </Grid>
 
           {/* LOKASI */}

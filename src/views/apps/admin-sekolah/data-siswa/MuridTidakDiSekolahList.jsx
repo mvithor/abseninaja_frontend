@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Button, MenuItem, Stack, TextField } from '@mui/material';
+import { Box, Button, MenuItem, Stack } from '@mui/material';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import Alerts from 'src/components/alerts/Alerts';
 import SearchButton from 'src/components/button-group/SearchButton';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import MuridTidakDiSekolahTable from 'src/apps/admin-sekolah/data-siswa/Nonaktif/MuridTidakDiSekolahTable';
 import DialogAktifkanMurid from 'src/apps/admin-sekolah/data-siswa/Nonaktif/DialogAktifkanMurid';
 import DialogStatusMurid from 'src/apps/admin-sekolah/data-siswa/List/DialogStatusMurid';
@@ -292,7 +294,7 @@ const MuridTidakDiSekolahList = () => {
           sx={{
             display: 'flex',
             flexWrap: 'wrap',
-            alignItems: 'center',
+            alignItems: 'flex-end',
             gap: 1.5,
             mb: 2.5,
           }}
@@ -306,50 +308,54 @@ const MuridTidakDiSekolahList = () => {
             placeholder="Cari nama murid atau NISN"
           />
 
-          <TextField
-            select
-            size="small"
-            label="Status"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(0);
-            }}
-            sx={{ minWidth: 190 }}
-            slotProps={{
-              select: { displayEmpty: true },
-              inputLabel: { shrink: true },
-            }}
-          >
-            {STATUS_FILTER_MURID.map((opsi) => (
-              <MenuItem key={opsi.nilai || 'semua'} value={opsi.nilai}>
-                {opsi.label}
-              </MenuItem>
-            ))}
-          </TextField>
+          <Box>
+            <CustomFormLabel htmlFor="status_murid" sx={{ mt: 0 }}>
+              Status
+            </CustomFormLabel>
+            <CustomSelect
+              id="status_murid"
+              name="status_murid"
+              size="small"
+              displayEmpty
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(0);
+              }}
+              sx={{ minWidth: 190 }}
+            >
+              {STATUS_FILTER_MURID.map((opsi) => (
+                <MenuItem key={opsi.nilai || 'semua'} value={opsi.nilai}>
+                  {opsi.label}
+                </MenuItem>
+              ))}
+            </CustomSelect>
+          </Box>
 
-          <TextField
-            select
-            size="small"
-            label="Kelas Terakhir"
-            value={kelasTerakhirId}
-            onChange={(e) => {
-              setKelasTerakhirId(e.target.value);
-              setPage(0);
-            }}
-            sx={{ minWidth: 190 }}
-            slotProps={{
-              select: { displayEmpty: true },
-              inputLabel: { shrink: true },
-            }}
-          >
-            <MenuItem value="">Semua Kelas</MenuItem>
-            {kelasOptions.map((kelas) => (
-              <MenuItem key={kelas.id} value={String(kelas.id)}>
-                {kelas.nama_kelas}
-              </MenuItem>
-            ))}
-          </TextField>
+          <Box>
+            <CustomFormLabel htmlFor="kelas_terakhir_murid" sx={{ mt: 0 }}>
+              Kelas Terakhir
+            </CustomFormLabel>
+            <CustomSelect
+              id="kelas_terakhir_murid"
+              name="kelas_terakhir_murid"
+              size="small"
+              displayEmpty
+              value={kelasTerakhirId}
+              onChange={(e) => {
+                setKelasTerakhirId(e.target.value);
+                setPage(0);
+              }}
+              sx={{ minWidth: 190 }}
+            >
+              <MenuItem value="">Semua Kelas</MenuItem>
+              {kelasOptions.map((kelas) => (
+                <MenuItem key={kelas.id} value={String(kelas.id)}>
+                  {kelas.nama_kelas}
+                </MenuItem>
+              ))}
+            </CustomSelect>
+          </Box>
 
           {adaSaringanAktif && (
             <Button variant="outlined" color="secondary" size="small" onClick={handleResetSaringan}>

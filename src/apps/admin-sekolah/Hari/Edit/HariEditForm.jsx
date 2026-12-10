@@ -5,16 +5,14 @@ import {
   MenuItem,
 } from "@mui/material";
 import { IconCalendar } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import { tanggalKhususKePemilih } from "../tanggalKhusus.js";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 
 const kategoriHariOptions = [
     { value: "KBM", label: "KBM" },
@@ -109,26 +107,13 @@ const HariEditForm = ({
                 {hariData.tipe_hari === "Libur Khusus" && (
                     <Grid size={{ xs: 12, sm: 6 }}>
                         <CustomFormLabel htmlFor="tanggal_khusus" sx={{ mt: 1.85 }}>Tanggal Khusus</CustomFormLabel>
-                        <LocalizationProvider dateAdapter={AdapterDateFns}>
-                        <DatePicker
-                            value={hariData.tanggal_khusus || null}
+                        <PemilihTanggal
+                            id="tanggal_khusus"
+                            name="tanggal_khusus"
+                            value={tanggalKhususKePemilih(hariData.tanggal_khusus)}
                             onChange={handleDateChange}
-                            placeholder="Tanggal Khusus"
-                            slotProps={{
-                                textField: {
-                                fullWidth: true,
-                                size: 'medium',
-                                required: true,
-                                InputProps: {
-                                    sx: {
-                                    height: '46px',
-                                    paddingHorizontal: 0,
-                                    },
-                                },
-                                },
-                            }}
-                            />
-                        </LocalizationProvider>
+                            required
+                        />
                     </Grid>
                 )}
 

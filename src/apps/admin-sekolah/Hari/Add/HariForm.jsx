@@ -3,16 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { Box, InputAdornment, MenuItem } from "@mui/material";
 import { useMutation } from "@tanstack/react-query";
 import { IconCalendarEvent } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import axiosInstance from "src/utils/axiosInstance";
 
 const kategoriHariOptions = [
@@ -157,25 +154,12 @@ const HariForm = ({ setSuccess, setError }) => {
                 {formState.kategori_hari !== "KBM" && (
                     <Grid size={{ xs: 12, sm: 6 }}>
                         <CustomFormLabel htmlFor="tanggal_khusus" sx={{ mt: 1.85 }}>Tanggal Khusus</CustomFormLabel>
-                        <LocalizationProvider dateAdapter={AdapterDateFns}>
-                        <DatePicker
+                        <PemilihTanggal
+                            id="tanggal_khusus"
+                            name="tanggal_khusus"
                             value={formState.tanggal_khusus || null}
                             onChange={handleDateChange}
-                            placeholder="Tanggal Khusus"
-                            slotProps={{
-                                textField: {
-                                    fullWidth: true,
-                                    size: 'medium',
-                                    InputProps: {
-                                        sx: {
-                                            height: '44px',
-                                            paddingHorizontal: 0,
-                                        },
-                                    },
-                                },
-                            }}
                         />
-                        </LocalizationProvider>
                     </Grid>
                 )}
                 <Grid size={{ xs: 12, md: 6 }}>
