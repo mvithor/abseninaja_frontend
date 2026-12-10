@@ -2,9 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, MenuItem } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { TimePicker } from "@mui/x-date-pickers";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
@@ -108,7 +106,6 @@ const TambahJadwalEkskulForm = ({ setSuccess, setError }) => {
 
     return (
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
                 <Grid container spacing={2} rowSpacing={1}>
                     <Grid size={{ xs: 12, md: 6 }}>
                         <CustomFormLabel htmlFor="ekskul_id" sx={{ mt: 1.85 }}>Nama Ekstrakurikuler</CustomFormLabel>
@@ -196,54 +193,37 @@ const TambahJadwalEkskulForm = ({ setSuccess, setError }) => {
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
                         <CustomFormLabel htmlFor="jam_mulai" sx={{ mt: 1.85 }}>Waktu Mulai</CustomFormLabel>
-                        <TimePicker
-                            ampm={false}
-                            disableMaskedInput
+                        <PemilihJam
+                            id="jam_mulai"
+                            name="jam_mulai"
                             value={
                                 formState.jam_mulai
                                 ? new Date(`1970-01-01T${formState.jam_mulai.replace('.', ':')}:00`)
                                 : null
                             }
                             onChange={(value) => handleTimeChange("jam_mulai", value)}
-                            desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-                            enableAccessibleFieldDOMStructure={false}
-                            slotProps={{
-                                textField: {
-                                fullWidth: true,
-                                size: "medium",
-                                required: true,
-                                },
-                            }}
+                            required
                         />
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
                         <CustomFormLabel htmlFor="jam_selesai" sx={{ mt: 1.85 }}>Waktu Selesai</CustomFormLabel>
-                        <TimePicker
-                            ampm={false}
-                            disableMaskedInput
+                        <PemilihJam
+                            id="jam_selesai"
+                            name="jam_selesai"
                             value={
-                            formState.jam_selesai
+                                formState.jam_selesai
                                 ? new Date(`1970-01-01T${formState.jam_selesai.replace('.', ':')}:00`)
                                 : null
                             }
                             onChange={(value) => handleTimeChange("jam_selesai", value)}
-                            desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-                            enableAccessibleFieldDOMStructure={false}
-                            slotProps={{
-                            textField: {
-                                fullWidth: true,
-                                size: "medium",
-                                required: true,
-                            },
-                            }}
-                        /> 
+                            required
+                        />
                     </Grid>
                 </Grid>
                 <Box sx={{display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }} >
                     <SubmitButton isLoading={loading}>Simpan</SubmitButton>
                     <CancelButton onClick={handleCancel}>Batal</CancelButton>
                 </Box>
-            </LocalizationProvider>
         </Box>
     );
 };
