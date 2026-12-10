@@ -44,7 +44,7 @@ const KelasDetail = () => {
     daftarKelas: queryClient.getQueryData(["kelas"]),
     id,
   });
-  const dataKelasDetail = data?.siswa || [];
+  const dataKelasDetail = useMemo(() => data?.siswa || [], [data?.siswa]);
 
   // ---- SEARCH & SORT: hanya filter nama siswa (User.name) ----
   const filteredKelasBySiswa = useMemo(() => {
