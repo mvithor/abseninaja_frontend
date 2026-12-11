@@ -54,6 +54,12 @@ export function rentangKisi(bulan) {
   return { dari, sampai };
 }
 
+/**
+ * Format tanggal react-big-calendar: nomor tanpa nol di depan ('1', bukan '01'). Nama hari penuh ('Senin') pada lebar
+ * besar, singkatan ('Sen') pada lebar sempit agar kepala kolom tidak terpotong ("Sel...", "Ka...").
+ */
+export const formatKisi = (sempit = false) => ({ dateFormat: 'd', weekdayFormat: sempit ? 'EEE' : 'EEEE' });
+
 /** 'YYYY-MM-DD' menjadi Date 00:00 lokal; tanggal tak sah menjadi null. */
 export const keDate = (ymd) => ymdKeTanggal(ymd);
 export const keYMD = (tanggal) => tanggalKeYMD(tanggal);

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HARI_KISI_MAKS, JENIS_BATANG, hariPekan, isianAwalDialog, isianDariSlot, jumlahHariKisi, keBulan, keDate, keYMD, namaSelTanggal,
+  HARI_KISI_MAKS, JENIS_BATANG, formatKisi, hariPekan, isianAwalDialog, isianDariSlot, jumlahHariKisi, keBulan, keDate, keYMD, namaSelTanggal,
   petaSel, rentangKisi, saringBatang, susunBatang, tampilanSifat, warnaIkon,
 } from './susunKalender.js';
 
@@ -297,5 +297,25 @@ describe('isian awal dialog', () => {
     const awal = isianAwalDialog(null, null);
     assert.equal(awal.tanggal_mulai, '');
     assert.equal(awal.tanggal_selesai, '');
+  });
+});
+
+describe('format kisi tampilan Bulan', () => {
+  it('lebar besar memakai nama hari penuh, lebar sempit singkatan agar tidak terpotong', () => {
+    assert.deepEqual(formatKisi(false), { dateFormat: 'd', weekdayFormat: 'EEEE' });
+    assert.deepEqual(formatKisi(true), { dateFormat: 'd', weekdayFormat: 'EEE' });
+    assert.deepEqual(formatKisi(), formatKisi(false));
+  });
+
+  it('pola date-fns Indonesia menghasilkan Selasa dan Kamis penuh, dan Sel dan Kam singkat (kontrol positif)', async () => {
+    const { format } = await import('date-fns');
+    const { id } = await import('date-fns/locale');
+    const selasa = new Date(2026, 11, 8);
+    const kamis = new Date(2026, 11, 10);
+    assert.equal(format(selasa, formatKisi(false).weekdayFormat, { locale: id }), 'Selasa');
+    assert.equal(format(kamis, formatKisi(false).weekdayFormat, { locale: id }), 'Kamis');
+    assert.equal(format(selasa, formatKisi(true).weekdayFormat, { locale: id }), 'Sel');
+    assert.equal(format(kamis, formatKisi(true).weekdayFormat, { locale: id }), 'Kam');
+    assert.equal(format(new Date(2026, 11, 1), formatKisi(true).dateFormat, { locale: id }), '1');
   });
 });

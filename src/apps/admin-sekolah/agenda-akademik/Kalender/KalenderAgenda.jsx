@@ -2,13 +2,13 @@
 // Komponen ini hanya menggambar dan meneruskan pilihan; data, dialog, dan penyimpanan ada di halaman.
 import { cloneElement, createContext, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Button, CircularProgress, Skeleton, Tooltip, Typography, useTheme } from '@mui/material';
+import { Box, Button, CircularProgress, Skeleton, Tooltip, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { Calendar, dateFnsLocalizer } from 'react-big-calendar';
 import { format, getDay, parse, startOfWeek } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import IkonStatus from './IkonStatus';
-import { isianDariSlot, keDate, keYMD, namaSelTanggal } from './susunKalender';
+import { formatKisi, isianDariSlot, keDate, keYMD, namaSelTanggal } from './susunKalender';
 
 const localizer = dateFnsLocalizer({
   format,
@@ -25,8 +25,9 @@ const PESAN = {
   showMore: (n) => `+${n} lainnya`,
 };
 
-// Nomor tanggal tanpa nol di depan ('1', bukan '01') dan nama hari penuh ('Senin', bukan 'Sen').
-const FORMAT = { dateFormat: 'd', weekdayFormat: 'EEEE' };
+// Nomor tanggal tanpa nol di depan ('1', bukan '01'); nama hari penuh, singkatan di lebar sempit (tidak terpotong).
+const FORMAT_LEBAR = formatKisi(false);
+const FORMAT_SEMPIT = formatKisi(true);
 const TEKS_POLA_CADANGAN = 'Pola mingguan belum lengkap. Lengkapi di menu Hari agar sistem tahu hari itu masuk atau libur.';
 const TINGGI = 680;
 
@@ -126,6 +127,8 @@ const KalenderAgenda = ({
   onCobaLagi, onTambah, onPilihBatang,
 }) => {
   const theme = useTheme();
+  // Hook dipanggil sebelum return dini mana pun agar urutan hook tetap.
+  const sempit = useMediaQuery((t) => t.breakpoints.down('sm'));
   const tanggalKisi = useMemo(() => keDate(`${bulan}-01`), [bulan]);
   const sekarang = useMemo(() => keDate(hariIni) ?? new Date(), [hariIni]);
   const nilaiKonteks = useMemo(
@@ -210,7 +213,7 @@ const KalenderAgenda = ({
           localizer={localizer}
           culture="id"
           messages={PESAN}
-          formats={FORMAT}
+          formats={sempit ? FORMAT_SEMPIT : FORMAT_LEBAR}
           events={batang}
           date={tanggalKisi}
           view="month"
