@@ -35,11 +35,11 @@ export function tahunKisi(bulan, batas) {
 }
 
 /**
- * Tahun yang dimuat untuk tampilan saat ini. Bulan: tahun-tahun kisi. Tabel: satu tahun dari bulan yang dipilih,
- * sama dengan layar tabel sebelumnya (satu panggilan per tahun).
+ * Tahun yang dimuat untuk tampilan saat ini. Bulan: tahun-tahun kisi. Tabel dan Tahun: satu tahun dari bulan yang
+ * dipilih, sama dengan layar tabel sebelumnya (satu panggilan per tahun, kunci kueri yang sama).
  */
 export function tahunUntukTampilan({ tampilan, bulan, batas }) {
-  if (tampilan === 'tabel') return [Number(bulan.slice(0, 4))];
+  if (tampilan === 'tabel' || tampilan === 'tahun') return [Number(bulan.slice(0, 4))];
   return tahunKisi(bulan, batas);
 }
 
@@ -103,6 +103,32 @@ export function saringEventLibur(daftar, kata) {
   return daftar.filter((e) => e.resource.judul.toLowerCase().includes(cari));
 }
 
+/** Entri `petaTahun` (susunTahun) dari chip libur: satu hari, selalu sifat libur. */
+export const entriDariChip = (chip) => (Array.isArray(chip) ? chip : []).map((c) => ({
+  mulai: c.resource.tanggal, selesai: c.resource.tanggal, sifat: 'LIBUR', ref: c,
+}));
+
+/**
+ * Nama aksesibel satu hari di tampilan Tahun: "{hari, tanggal}, Libur nasional: {nama}" (cuti bersama memakai
+ * "Cuti bersama"), beberapa libur dipisah titik koma; tanpa libur "..., tidak ada libur".
+ */
+export function namaHariLibur(ymd, chip) {
+  const daftar = Array.isArray(chip) ? chip : [];
+  if (daftar.length === 0) return `${formatTanggal(ymd)}, tidak ada libur`;
+  return `${formatTanggal(ymd)}, ${daftar.map((c) => `${labelJenisChip(c.resource.jenis)}: ${c.resource.judul}`).join('; ')}`;
+}
+
+/** Butir daftar hari (dialog) dari chip libur; `ref` adalah chip-nya, untuk dibuka sesudah dipilih. */
+export const butirHariLibur = (chip) => (Array.isArray(chip) ? chip : []).map((c) => ({
+  kunci: c.id,
+  judul: c.resource.judul,
+  keterangan: labelJenisChip(c.resource.jenis),
+  nama: c.resource.nama,
+  ikon: c.resource.ikon,
+  warna: c.resource.warna,
+  ref: c,
+}));
+
 /** Peta tanggal ke chip pada tanggal itu. Dipakai untuk menolak klik pada sel yang sudah berisi libur. */
 export function petaTanggalLibur(events) {
   const peta = {};
@@ -134,6 +160,17 @@ export function bulanSesudahSimpan(bulan, tanggal) {
   if (!adalahYMD(tanggal)) return bulan;
   const { dari, sampai } = rentangKisi(bulan);
   return tanggal < dari || tanggal > sampai ? tanggal.slice(0, 7) : bulan;
+}
+
+/**
+ * Bulan yang ditampilkan sesudah simpan di tampilan Tahun: tahun yang sama tetap di tempat; tanggal di tahun lain
+ * (dalam `batas`, yang diterima server) memindahkan kisi ke bulan tanggalnya.
+ */
+export function bulanSesudahSimpanTahun(bulan, tanggal, batas) {
+  if (!adalahYMD(tanggal)) return bulan;
+  const tahun = Number(tanggal.slice(0, 4));
+  if (tahun === Number(bulan.slice(0, 4)) || tahun < batas.min || tahun > batas.maks) return bulan;
+  return tanggal.slice(0, 7);
 }
 
 /** Panah bulan nonaktif di luar `batasTahun()`: tahun lalu sampai dua tahun ke depan. */

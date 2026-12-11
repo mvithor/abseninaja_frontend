@@ -54,6 +54,12 @@ export function rentangKisi(bulan) {
   return { dari, sampai };
 }
 
+/**
+ * Format tanggal react-big-calendar: nomor tanpa nol di depan ('1', bukan '01'). Nama hari penuh ('Senin') pada lebar
+ * besar, singkatan ('Sen') pada lebar sempit agar kepala kolom tidak terpotong ("Sel...", "Ka...").
+ */
+export const formatKisi = (sempit = false) => ({ dateFormat: 'd', weekdayFormat: sempit ? 'EEE' : 'EEEE' });
+
 /** 'YYYY-MM-DD' menjadi Date 00:00 lokal; tanggal tak sah menjadi null. */
 export const keDate = (ymd) => ymdKeTanggal(ymd);
 export const keYMD = (tanggal) => tanggalKeYMD(tanggal);
@@ -62,6 +68,10 @@ export const keBulan = (tanggal) => keYMD(tanggal)?.slice(0, 7) ?? null;
 
 /** Judul dari server; kosong atau hanya spasi diganti nama cadangan agar batang tidak tampil tanpa tulisan. */
 const judulAtauCadangan = (judul, cadangan) => String(judul ?? '').trim() || cadangan;
+
+export const JUDUL_AGENDA_CADANGAN = 'Agenda tanpa judul';
+/** Judul agenda yang berisi dipertahankan apa adanya (tanpa dipangkas); hanya yang kosong diganti cadangan. */
+const judulAgenda = (judul) => (String(judul ?? '').trim() ? String(judul) : JUDUL_AGENDA_CADANGAN);
 
 function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agenda = null, jenisAgenda = null, tampilan = null }) {
   const dari = keDate(mulai);
@@ -98,7 +108,7 @@ export function susunBatang({ agenda, hari }) {
     if (!a || !adalahYMD(a.tanggal_mulai) || !adalahYMD(a.tanggal_selesai)) continue;
     const dibuat = batang({
       id: `agenda:${a.id}`,
-      judul: String(a.judul ?? ''),
+      judul: judulAgenda(a.judul),
       mulai: a.tanggal_mulai,
       selesai: a.tanggal_selesai,
       jenisBatang: JENIS_BATANG.AGENDA,

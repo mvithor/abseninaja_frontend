@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HARI_KISI_MAKS, JENIS_BATANG, hariPekan, isianAwalDialog, isianDariSlot, jumlahHariKisi, keBulan, keDate, keYMD, namaSelTanggal,
+  HARI_KISI_MAKS, JENIS_BATANG, JUDUL_AGENDA_CADANGAN, formatKisi, hariPekan, isianAwalDialog, isianDariSlot, jumlahHariKisi, keBulan, keDate, keYMD, namaSelTanggal,
   petaSel, rentangKisi, saringBatang, susunBatang, tampilanSifat, warnaIkon,
 } from './susunKalender.js';
 
@@ -61,6 +61,26 @@ describe('batang yang bisa diubah', () => {
     assert.equal(b.resource.nama, 'Kegiatan sekolah, Classmeeting, 14 Des 2026 sampai 16 Des 2026');
     const [satuHari] = susunBatang({ agenda: [agenda({ tanggal_selesai: '2026-12-14' })], hari: [] });
     assert.equal(satuHari.resource.nama, 'Kegiatan sekolah, Classmeeting, Senin, 14 Des 2026');
+  });
+
+  it('judul agenda kosong memakai nama cadangan di judul, title, dan nama aksesibel (tanpa koma kosong)', () => {
+    for (const kosong of ['', '   ', '\t', null, undefined]) {
+      const [b] = susunBatang({ agenda: [agenda({ judul: kosong })], hari: [] });
+      assert.equal(JUDUL_AGENDA_CADANGAN, 'Agenda tanpa judul');
+      assert.equal(b.resource.judul, 'Agenda tanpa judul', JSON.stringify(kosong));
+      assert.equal(b.title, 'Agenda tanpa judul');
+      assert.equal(b.resource.nama, 'Kegiatan sekolah, Agenda tanpa judul, 14 Des 2026 sampai 16 Des 2026');
+      assert.doesNotMatch(b.resource.nama, /,\s*,|,\s{2,}/);
+    }
+  });
+
+  it('judul agenda yang berisi tidak diubah, termasuk spasi di tepinya (kontrol positif)', () => {
+    const [b] = susunBatang({ agenda: [agenda({ judul: '  Rapat guru ' })], hari: [] });
+    assert.equal(b.resource.judul, '  Rapat guru ');
+    assert.equal(b.title, '  Rapat guru ');
+    assert.ok(b.resource.nama.startsWith('Kegiatan sekolah,   Rapat guru , 14 Des 2026'));
+    assert.doesNotMatch(b.resource.nama, /Agenda tanpa judul/);
+    assert.equal(susunBatang({ agenda: [agenda({ judul: 'Classmeeting' })], hari: [] })[0].resource.judul, 'Classmeeting');
   });
 
   it('hari bersumber AGENDA tidak digambar ulang, walau agenda_ids cocok atau tidak', () => {
@@ -297,5 +317,25 @@ describe('isian awal dialog', () => {
     const awal = isianAwalDialog(null, null);
     assert.equal(awal.tanggal_mulai, '');
     assert.equal(awal.tanggal_selesai, '');
+  });
+});
+
+describe('format kisi tampilan Bulan', () => {
+  it('lebar besar memakai nama hari penuh, lebar sempit singkatan agar tidak terpotong', () => {
+    assert.deepEqual(formatKisi(false), { dateFormat: 'd', weekdayFormat: 'EEEE' });
+    assert.deepEqual(formatKisi(true), { dateFormat: 'd', weekdayFormat: 'EEE' });
+    assert.deepEqual(formatKisi(), formatKisi(false));
+  });
+
+  it('pola date-fns Indonesia menghasilkan Selasa dan Kamis penuh, dan Sel dan Kam singkat (kontrol positif)', async () => {
+    const { format } = await import('date-fns');
+    const { id } = await import('date-fns/locale');
+    const selasa = new Date(2026, 11, 8);
+    const kamis = new Date(2026, 11, 10);
+    assert.equal(format(selasa, formatKisi(false).weekdayFormat, { locale: id }), 'Selasa');
+    assert.equal(format(kamis, formatKisi(false).weekdayFormat, { locale: id }), 'Kamis');
+    assert.equal(format(selasa, formatKisi(true).weekdayFormat, { locale: id }), 'Sel');
+    assert.equal(format(kamis, formatKisi(true).weekdayFormat, { locale: id }), 'Kam');
+    assert.equal(format(new Date(2026, 11, 1), formatKisi(true).dateFormat, { locale: id }), '1');
   });
 });

@@ -1,12 +1,12 @@
-// Baris kedua halaman: navigasi bulan di kiri, satu kontrol segmen Bulan | Tahun | Tabel di kanan.
-// Dipakai tampilan Bulan dan Tabel; react-big-calendar sendiri dijalankan tanpa toolbar bawaan.
+// Baris kedua halaman: navigasi bulan atau tahun di kiri, satu kontrol segmen Bulan | Tahun | Tabel di kanan.
+// Dipakai tampilan Bulan, Tahun, dan Tabel; react-big-calendar sendiri dijalankan tanpa toolbar bawaan.
 import PropTypes from 'prop-types';
 import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { PILIHAN_TAMPILAN, terimaTampilan } from './tampilan';
 
 const ToolbarKalender = ({
-  label, tampilan, onTampilan, onSebelumnya, onBerikutnya, onHariIni, namaRentang = 'Bulan',
+  label, tampilan, onTampilan, onSebelumnya, onBerikutnya, onHariIni, namaRentang = 'Bulan', refJudul,
   sebelumnyaNonaktif = false, berikutnyaNonaktif = false,
 }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
@@ -19,7 +19,15 @@ const ToolbarKalender = ({
           </IconButton>
         </span>
       </Tooltip>
-      <Typography variant="h6" component="h2" aria-live="polite" sx={{ minWidth: 160, textAlign: 'center' }}>
+      {/* tabIndex -1: judul dapat difokuskan lewat kode (mis. sesudah membuka Bulan dari kartu Tahun), bukan lewat Tab. */}
+      <Typography
+        ref={refJudul}
+        tabIndex={-1}
+        variant="h6"
+        component="h2"
+        aria-live="polite"
+        sx={{ minWidth: 160, textAlign: 'center', '&:focus': { outline: 'none' } }}
+      >
         {label}
       </Typography>
       <Tooltip title={`${namaRentang} berikutnya`}>
@@ -42,28 +50,11 @@ const ToolbarKalender = ({
         if (sah) onTampilan(sah);
       }}
     >
-      {PILIHAN_TAMPILAN.map((p) => {
-        // Yang belum tersedia memakai aria-disabled, bukan disabled: tetap dapat difokus dan disorot kursor,
-        // sehingga alasannya terbaca lewat tooltip dan pembaca layar. Perubahan nilainya ditolak onChange.
-        const tombol = (
-          <ToggleButton
-            key={p.nilai}
-            value={p.nilai}
-            aria-disabled={p.tersedia ? undefined : 'true'}
-            aria-label={p.tersedia ? undefined : `${p.label}, belum tersedia`}
-            sx={{
-              textTransform: 'none',
-              px: 2,
-              '&[aria-disabled="true"]': { color: 'text.disabled', cursor: 'not-allowed', '&:hover': { backgroundColor: 'transparent' } },
-            }}
-          >
-            {p.label}
-          </ToggleButton>
-        );
-        return p.tersedia ? tombol : (
-          <Tooltip key={p.nilai} title="Tampilan Tahun belum tersedia">{tombol}</Tooltip>
-        );
-      })}
+      {PILIHAN_TAMPILAN.map((p) => (
+        <ToggleButton key={p.nilai} value={p.nilai} disabled={!p.tersedia} sx={{ textTransform: 'none', px: 2 }}>
+          {p.label}
+        </ToggleButton>
+      ))}
     </ToggleButtonGroup>
   </Box>
 );
@@ -76,6 +67,7 @@ ToolbarKalender.propTypes = {
   onBerikutnya: PropTypes.func.isRequired,
   onHariIni: PropTypes.func.isRequired,
   namaRentang: PropTypes.string,
+  refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   sebelumnyaNonaktif: PropTypes.bool,
   berikutnyaNonaktif: PropTypes.bool,
 };

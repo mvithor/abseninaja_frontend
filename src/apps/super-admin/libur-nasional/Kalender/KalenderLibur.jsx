@@ -3,13 +3,13 @@
 // Libur nasional dan cuti bersama satu gaya, tanpa gembok (super admin boleh mengubah), tanpa libur mingguan sekolah.
 import { cloneElement, createContext, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Button, CircularProgress, Skeleton, Typography, useTheme } from '@mui/material';
+import { Box, Button, CircularProgress, Skeleton, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { Calendar, dateFnsLocalizer } from 'react-big-calendar';
 import { format, getDay, parse, startOfWeek } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import IkonStatus from 'src/apps/admin-sekolah/agenda-akademik/Kalender/IkonStatus';
-import { keDate, keYMD } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/susunKalender';
+import { formatKisi, keDate, keYMD } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/susunKalender';
 import { isianDariSlotLibur, namaSelTanggalLibur } from './susunLibur';
 
 const localizer = dateFnsLocalizer({
@@ -27,8 +27,9 @@ const PESAN = {
   showMore: (n) => `+${n} lainnya`,
 };
 
-// Nomor tanggal tanpa nol di depan ('1', bukan '01') dan nama hari penuh ('Senin', bukan 'Sen').
-const FORMAT = { dateFormat: 'd', weekdayFormat: 'EEEE' };
+// Nomor tanggal tanpa nol di depan ('1', bukan '01'); nama hari penuh, singkatan di lebar sempit (tidak terpotong).
+const FORMAT_LEBAR = formatKisi(false);
+const FORMAT_SEMPIT = formatKisi(true);
 const TINGGI = 680;
 
 // Konteks dipakai agar komponen sel dan chip tetap satu identitas antar render (react-big-calendar memasang ulang
@@ -118,6 +119,8 @@ const KalenderLibur = ({
   bulan, batang, terisi, hariIni, memuat = false, galat = '', terkunci = false, onCobaLagi, onTambah, onPilihBatang,
 }) => {
   const theme = useTheme();
+  // Hook dipanggil sebelum return dini mana pun agar urutan hook tetap.
+  const sempit = useMediaQuery((t) => t.breakpoints.down('sm'));
   const tanggalKisi = useMemo(() => keDate(`${bulan}-01`), [bulan]);
   const sekarang = useMemo(() => keDate(hariIni) ?? new Date(), [hariIni]);
   const nilaiKonteks = useMemo(() => ({ terisi, terkunci, onTambah }), [terisi, terkunci, onTambah]);
@@ -186,7 +189,7 @@ const KalenderLibur = ({
           localizer={localizer}
           culture="id"
           messages={PESAN}
-          formats={FORMAT}
+          formats={sempit ? FORMAT_SEMPIT : FORMAT_LEBAR}
           events={batang}
           date={tanggalKisi}
           view="month"
