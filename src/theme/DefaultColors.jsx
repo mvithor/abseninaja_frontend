@@ -37,6 +37,9 @@ const baselightTheme = {
         light: '#FEF5E5',
         dark: '#E89A0C',
         contrastText: '#111827',
+        // Tepi dan ikon kuning yang harus terbaca (rancangan kalender agenda, token status/peringatan-garis).
+        // 5,43:1 di atas putih dan 5,01:1 di atas warning.light; amber utama hanya 1,71:1.
+        garis: '#9A5B00',
       },
       grey: {
         100: '#F2F6FA',
@@ -104,6 +107,8 @@ const baselightTheme = {
         light: '#4D3A2A',
         dark: '#E89A0C',
         contrastText: '#111827',
+        // Padanan mode gelap token garis: kuning muda yang terbaca di atas latar gelap dan warning.light.
+        garis: '#FFC857',
       },
       grey: {
         100: '#333F55',

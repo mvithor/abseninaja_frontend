@@ -197,3 +197,27 @@ test('rasio kontras mengikuti WCAG', () => {
   assert.equal(rasioKontras('#000000', '#ffffff').toFixed(1), '21.0');
   assert.equal(rasioKontras('#ffffff', '#ffffff').toFixed(1), '1.0');
 });
+
+test('token warning.garis terbaca (>= 4,5:1) di atas latar halaman dan warning.light pada semua tema dan mode', () => {
+  const gagal = [];
+  for (const mode of MODE) {
+    for (const namaTema of TEMA) {
+      const { palette: p } = susunTema({ mode, namaTema, borderRadius: 7, direction: 'ltr' });
+      assert.match(p.warning.garis ?? '', /^#[0-9a-f]{6}$/i, `${mode} ${namaTema}: warning.garis tidak ada`);
+      for (const [label, latar] of [
+        ['paper', p.background.paper], ['default', p.background.default], ['warning.light', p.warning.light],
+      ]) {
+        const rasio = rasioKontras(p.warning.garis, latar);
+        if (rasio < AMBANG) gagal.push(`${mode} ${namaTema}: garis di ${label} = ${rasio.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(gagal, []);
+});
+
+test('warning.garis mode terang bernilai #9A5B00 dan terbaca di atas putih', () => {
+  const { palette: p } = susunTema({ mode: 'light', namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
+  assert.equal(p.warning.garis, '#9A5B00');
+  assert.ok(rasioKontras(p.warning.garis, '#ffffff') >= AMBANG);
+  assert.ok(rasioKontras(p.warning.garis, p.warning.light) >= AMBANG);
+});
