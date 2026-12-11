@@ -55,7 +55,7 @@ export const PANJANG_ALASAN = Object.freeze({ min: 3, maks: 300 });
 export const HARI_AGENDA_MAKS = 93;
 
 const MS_SEHARI = 24 * 60 * 60 * 1000;
-const NAMA_BULAN = [
+export const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
