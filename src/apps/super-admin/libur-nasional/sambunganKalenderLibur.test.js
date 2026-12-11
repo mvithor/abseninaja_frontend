@@ -1177,3 +1177,72 @@ describe('tampilan Tahun: kueri nyata (QueryClient dan QueryObserver, bukan tiru
     }
   });
 });
+
+describe('perbaikan hasil tinjauan K-C', () => {
+  const tgl = (b, h) => `${TAHUN}-${String(b).padStart(2, '0')}-${String(h).padStart(2, '0')}`;
+  const kisi = (layar) => cariNama(layar.render(), 'KisiTahun').props;
+  const keTahun = (layar) => { toolbarProps(layar).onTampilan('tahun'); layar.render(); return layar; };
+
+  it('klik judul kartu bulan memindahkan fokus ke judul tampilan Bulan, sekali saja; segmen tidak memindahkan fokus', () => {
+    const layar = keTahun(halaman());
+    const judul = { fokus: 0, focus() { this.fokus += 1; } };
+    toolbarProps(layar).refJudul.current = judul;
+    toolbarProps(layar).onTampilan('bulan');
+    layar.render();
+    assert.equal(judul.fokus, 0);
+    toolbarProps(layar).onTampilan('tahun');
+    layar.render();
+    kisi(layar).onBukaBulan(bulan(5));
+    layar.render();
+    assert.equal(toolbarProps(layar).tampilan, 'bulan');
+    assert.equal(judul.fokus, 1);
+    layar.render();
+    toolbarProps(layar).onBerikutnya();
+    layar.render();
+    toolbarProps(layar).onTampilan('tahun');
+    layar.render();
+    toolbarProps(layar).onTampilan('bulan');
+    layar.render();
+    keTabel(layar);
+    layar.render();
+    assert.equal(judul.fokus, 1);
+  });
+
+  it('penangan dan nama hari KisiTahun stabil antar render; berganti hanya saat data berganti', () => {
+    let data = [];
+    const layar = keTahun(halaman(() => ({ data })));
+    const a = kisi(layar);
+    const b = kisi(layar);
+    assert.equal(b.onPilihHari, a.onPilihHari);
+    assert.equal(b.onBukaBulan, a.onBukaBulan);
+    assert.equal(b.namaHari, a.namaHari);
+    assert.equal(b.hari, a.hari);
+    b.onPilihHari(tgl(6, 9));
+    assert.equal(kisi(layar).onPilihHari, a.onPilihHari);
+    assert.equal(kisi(layar).namaHari, a.namaHari);
+    data = [libur(tgl(8, 17), { nama: 'Hari Kemerdekaan' })];
+    assert.notEqual(kisi(layar).namaHari, a.namaHari);
+    assert.match(kisi(layar).namaHari(tgl(8, 17)), /Libur nasional: Hari Kemerdekaan$/);
+  });
+
+  it('penangan stabil memakai keadaan terbaru: menolak klik hari saat mengirim', () => {
+    const layar = keTahun(halaman());
+    const pilih = kisi(layar).onPilihHari;
+    layar.setKirim(true);
+    layar.render();
+    pilih(tgl(6, 9));
+    assert.equal(dialogProps(layar), undefined);
+    layar.setKirim(false);
+    layar.render();
+    pilih(tgl(6, 9));
+    assert.ok(dialogProps(layar));
+  });
+
+  it('tampilan Tabel tetap mengurutkan dan menyaring libur menurut nama', () => {
+    const layar = halaman({ data: [libur(tgl(8, 17), { id: 'b', nama: 'Hari Kemerdekaan' }), libur(tgl(1, 1), { id: 'a', nama: 'Tahun Baru' })] });
+    keTabel(layar);
+    assert.deepEqual(cariNama(layar.render(), 'LiburTable').props.libur.map((l) => l.id), ['a', 'b']);
+    cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'kemerdekaan' } });
+    assert.deepEqual(cariNama(layar.render(), 'LiburTable').props.libur.map((l) => l.id), ['b']);
+  });
+});

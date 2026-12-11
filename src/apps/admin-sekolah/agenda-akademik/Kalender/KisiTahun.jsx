@@ -2,14 +2,18 @@
 // admin (libur). Komponen ini hanya menggambar dan meneruskan pilihan; data, dialog, dan penyimpanan ada di halaman.
 // Hari berisi tampil sebagai kotak berwarna sifat (latar tipis, titik di bawah angka) tanpa garis tepi; informasi
 // tidak hanya lewat warna: titik dan warna dilengkapi jumlah di sudut kartu dan nama aksesibel tiap hari.
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, CircularProgress, Skeleton, Typography } from '@mui/material';
 import IkonStatus from './IkonStatus';
+import { warnaKotakHari } from './gayaTahun';
 import { warnaIkon } from './susunKalender';
 import { HARI_SINGKAT, kisiTahun, warnaSifat } from './susunTahun';
 
-const KOLOM_KARTU = 'repeat(auto-fill, minmax(248px, 1fr))';
+// min(100%, 248px): satu kolom tidak pernah lebih lebar dari wadahnya (lebar sempit, zoom 200%).
+const KOLOM_KARTU = 'repeat(auto-fill, minmax(min(100%, 248px), 1fr))';
+// Satu objek tetap agar prop `sel` bawaan tidak berganti identitas tiap render (kartu di-memo).
+const TANPA_SEL = Object.freeze({});
 
 const gayaHari = (theme, { warna, hariIni, redup, libur }) => ({
   position: 'relative',
@@ -27,13 +31,9 @@ const gayaHari = (theme, { warna, hariIni, redup, libur }) => ({
   fontSize: '0.8125rem',
   lineHeight: 1,
   cursor: 'pointer',
-  backgroundColor: 'transparent',
-  color: libur || redup ? theme.palette.text.secondary : theme.palette.text.primary,
-  ...(redup ? { opacity: 0.65 } : {}),
-  ...(warna ? { backgroundColor: theme.palette[warna].light, color: theme.palette.text.primary, opacity: 1 } : {}),
-  ...(hariIni ? {
-    backgroundColor: theme.palette.primary.main, color: theme.palette.primary.contrastText, fontWeight: 600, opacity: 1,
-  } : {}),
+  // Warna dari gayaTahun.js (kontras diuji). Tanpa opacity: garis fokus dan ikon tidak ikut memudar.
+  ...warnaKotakHari(theme.palette, { warna, hariIni, libur, redup }),
+  ...(hariIni ? { fontWeight: 600 } : {}),
   '&:hover:not(:disabled)': {
     backgroundColor: hariIni ? theme.palette.primary.dark : (warna ? theme.palette[warna].light : theme.palette.action.hover),
     ...(warna && !hariIni ? { filter: 'brightness(0.95)' } : {}),
@@ -64,10 +64,12 @@ const GalatTahun = ({ pesan, onCobaLagi }) => (
 
 GalatTahun.propTypes = { pesan: PropTypes.string, onCobaLagi: PropTypes.func.isRequired };
 
-const KartuBulan = ({
+const KartuBulan = memo(({
   tahun, bulan, hariIni, hari, sel, jumlah, satuan, terkunci, namaHari, onBukaBulan, onPilihHari,
 }) => {
   const idJudul = `judul-bulan-${bulan.bulan}`;
+  // Nama aksesibel dihitung ulang hanya bila fungsinya berganti (tahun atau penanda berubah), bukan tiap render.
+  const namaTanggal = useMemo(() => bulan.hari.map((ymd) => namaHari(ymd)), [bulan, namaHari]);
   return (
     <Box
       component="section"
@@ -112,7 +114,7 @@ const KartuBulan = ({
               component="button"
               type="button"
               disabled={terkunci}
-              aria-label={namaHari(ymd)}
+              aria-label={namaTanggal[i]}
               aria-current={sekarang ? 'date' : undefined}
               onClick={() => onPilihHari(ymd)}
               sx={(theme) => ({
@@ -129,12 +131,18 @@ const KartuBulan = ({
                   aria-hidden="true"
                   sx={{
                     position: 'absolute', bottom: 3, left: '50%', width: 4, height: 4, ml: '-2px', borderRadius: '50%',
-                    bgcolor: sekarang ? 'common.white' : warnaIkon(warna),
+                    bgcolor: sekarang ? 'primary.contrastText' : warnaIkon(warna),
                   }}
                 />
               ) : null}
               {penanda.polaBermasalah ? (
-                <IkonStatus nama="IconAlertTriangle" warna="warning" ukuran={9} sx={{ position: 'absolute', top: 1, right: 1 }} />
+                <IkonStatus
+                  nama="IconAlertTriangle"
+                  warna={sekarang ? undefined : 'warning'}
+                  warnaLangsung={sekarang ? 'primary.contrastText' : undefined}
+                  ukuran={9}
+                  sx={{ position: 'absolute', top: 1, right: 1 }}
+                />
               ) : null}
             </Box>
           );
@@ -142,7 +150,9 @@ const KartuBulan = ({
       </Box>
     </Box>
   );
-};
+});
+
+KartuBulan.displayName = 'KartuBulan';
 
 KartuBulan.propTypes = {
   tahun: PropTypes.number.isRequired,
@@ -165,11 +175,12 @@ KartuBulan.propTypes = {
  * @param jumlahBulan hasil `petaTahun().jumlahBulan`
  * @param sel penanda sel per tanggal (libur mingguan, di luar semester, pola); kosong untuk super admin
  * @param satuan kata di sudut kartu: 'agenda' atau 'libur'
- * @param namaHari fungsi tanggal -> nama aksesibel tombol hari
+ * @param namaHari fungsi tanggal -> nama aksesibel tombol hari; stabilkan (useCallback) agar kartu tidak dirender ulang
+ * @param onBukaBulan dan onPilihHari juga harus stabil
  * @param terkunci seluruh tombol dimatikan (hasil belum pasti atau sedang mengirim)
  */
 const KisiTahun = ({
-  tahun, hariIni, hari, jumlahBulan, sel = {}, satuan = 'agenda', namaHari, terkunci = false, memuat = false, galat = '',
+  tahun, hariIni, hari, jumlahBulan, sel = TANPA_SEL, satuan = 'agenda', namaHari, terkunci = false, memuat = false, galat = '',
   labelMemuat, onCobaLagi, onBukaBulan, onPilihHari,
 }) => {
   const bulan = useMemo(() => kisiTahun(tahun), [tahun]);

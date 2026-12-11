@@ -241,6 +241,15 @@ describe('butir daftar hari', () => {
     assert.equal(butir.length, 2);
     assert.ok(butir.every((b) => b.judul === JUDUL_AGENDA_CADANGAN));
     assert.equal(JUDUL_AGENDA_CADANGAN, 'Agenda tanpa judul');
+    // Nama aksesibel (aria-label tombol) ikut memuat judul cadangan, bukan koma kosong.
+    for (const b of butir) {
+      assert.equal(b.nama, 'Kegiatan sekolah, Agenda tanpa judul, 14 Des 2026 sampai 16 Des 2026');
+      assert.doesNotMatch(b.nama, /,\s*,|,\s{2,}/);
+    }
+    // Kontrol positif: agenda berjudul tetap memakai judulnya di judul dan nama.
+    const [berisi] = butirHariAgenda(susunBatang({ agenda: [agenda({ judul: 'Rapat guru' })], hari: [] }));
+    assert.equal(berisi.judul, 'Rapat guru');
+    assert.equal(berisi.nama, 'Kegiatan sekolah, Rapat guru, 14 Des 2026 sampai 16 Des 2026');
   });
 
   it('memuat nama aksesibel batang, rentang, penanda terkunci, dan merujuk batangnya', () => {

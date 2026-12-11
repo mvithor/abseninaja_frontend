@@ -1,7 +1,9 @@
 // Susunannya meniru HariList; pindah bulan meniru navigasi tanggal JurnalHarianPage.
 // Tiga tampilan atas data yang sama: Bulan (kalender) dan Tahun (12 kartu bulan), keduanya tambah dan ubah lewat
 // dialog, serta Tabel (halaman form).
-import { useMemo, useRef, useState } from 'react';
+import {
+  useCallback, useEffect, useMemo, useRef, useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -19,7 +21,7 @@ import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import useSimpanTerkunci from 'src/apps/agenda-akademik/useSimpanTerkunci';
 import {
-  ambilAgenda, ambilKalender, kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin, ulangiMuat,
+  PESAN_MUAT_GAGAL, ambilAgenda, ambilKalender, kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin, ulangiMuat,
 } from 'src/apps/agenda-akademik/apiAgendaAkademik';
 import {
   formatTanggal, geserBulan, hariIniDiZona, labelBulan, liburNasionalDariKalender, menyentuhLampau, rentangBulan,
@@ -65,6 +67,11 @@ export const DaftarAgenda = ({ userId }) => {
   const [dialog, setDialog] = useState(null);
   // Elemen pemicu dialog (tombol atau batang); fokus dikembalikan ke sana sesudah simpan berhasil.
   const pemicu = useRef(null);
+  // Judul toolbar (h2) dan penanda sekali pakai: sesudah membuka Bulan dari kartu Tahun, fokus pindah ke judulnya.
+  const judulRef = useRef(null);
+  const fokusJudul = useRef(false);
+  // Penangan terbaru untuk KisiTahun; pembungkus tetap (useCallback) menjaga kartu bulan tidak dirender ulang.
+  const terbaru = useRef({});
   const namaBulan = labelBulan(bulan);
   const tampilanBulan = tampilan === 'bulan';
   const tampilanTahun = tampilan === 'tahun';
@@ -154,6 +161,7 @@ export const DaftarAgenda = ({ userId }) => {
 
   // Klik judul kartu bulan di tampilan Tahun: tampilan Bulan pada bulan itu (pilihan tampilan ikut tersimpan).
   const bukaBulan = (tujuan) => {
+    fokusJudul.current = true;
     setBulan(tujuan);
     gantiTampilan('bulan');
   };
@@ -218,9 +226,17 @@ export const DaftarAgenda = ({ userId }) => {
   };
 
   const kata = cari.trim().toLowerCase();
-  const tersaring = urutkanTanggal(daftar.data ?? []).filter((a) => String(a.judul).toLowerCase().includes(kata));
+  const tampilanTabel = tampilan === 'tabel';
+  // Daftar tabel dan banner libur nasional hanya dipakai tampilan Tabel; tidak dihitung di Bulan dan Tahun.
+  const tersaring = useMemo(
+    () => (tampilanTabel ? urutkanTanggal(daftar.data ?? []).filter((a) => String(a.judul).toLowerCase().includes(kata)) : []),
+    [tampilanTabel, daftar.data, kata],
+  );
   const peringatanPola = teksPeringatanPola(kalender.data?.peringatan);
-  const liburNasional = liburNasionalDariKalender(kalender.data?.hari);
+  const liburNasional = useMemo(
+    () => (tampilanTabel ? liburNasionalDariKalender(kalender.data?.hari) : []),
+    [tampilanTabel, kalender.data],
+  );
 
   const semuaBatang = useMemo(
     () => susunBatang({ agenda: daftar.data, hari: kalender.data?.hari }),
@@ -233,6 +249,21 @@ export const DaftarAgenda = ({ userId }) => {
     () => (tampilanTahun ? petaTahun(entriDariBatang(batang), tahun) : { hari: {}, jumlahBulan: {} }),
     [tampilanTahun, batang, tahun],
   );
+
+  terbaru.current = { bukaHari, bukaBulan };
+  const pilihHari = useCallback((ymd) => terbaru.current.bukaHari(ymd), []);
+  const pilihBulan = useCallback((tujuan) => terbaru.current.bukaBulan(tujuan), []);
+  const namaHari = useCallback(
+    (ymd) => namaHariTahun(ymd, penandaTahun.hari[ymd]?.entri.length ?? 0, sel[ymd]),
+    [penandaTahun, sel],
+  );
+  // Sekali saja: hanya saat perpindahan lewat bukaBulan, tidak pada perpindahan tampilan lewat segmen atau render biasa.
+  useEffect(() => {
+    if (tampilan === 'bulan' && fokusJudul.current) {
+      fokusJudul.current = false;
+      judulRef.current?.focus();
+    }
+  }, [tampilan]);
 
   return (
     <PageContainer title="Agenda Akademik" description="Agenda Akademik">
@@ -287,7 +318,7 @@ export const DaftarAgenda = ({ userId }) => {
             placeholder="Cari Agenda"
           />
           <AddButton
-            icon={<IconPlus size={20} color="white" />}
+            icon={<IconPlus size={20} color="white" aria-hidden="true" />}
             onClick={tambahDariTombol}
             disabled={kunci.terkunci || mengirim}
           >
@@ -298,6 +329,7 @@ export const DaftarAgenda = ({ userId }) => {
         <ToolbarKalender
           label={tampilanTahun ? String(tahun) : namaBulan}
           namaRentang={tampilanTahun ? 'Tahun' : 'Bulan'}
+          refJudul={judulRef}
           tampilan={tampilan}
           onTampilan={gantiTampilan}
           onSebelumnya={() => (tampilanTahun ? pindahTahun(-1) : pindahBulan(geserBulan(bulan, -1)))}
@@ -314,22 +346,22 @@ export const DaftarAgenda = ({ userId }) => {
               jumlahBulan={penandaTahun.jumlahBulan}
               sel={sel}
               satuan="agenda"
-              namaHari={(ymd) => namaHariTahun(ymd, penandaTahun.hari[ymd]?.entri.length ?? 0, sel[ymd])}
+              namaHari={namaHari}
               terkunci={kunci.terkunci || mengirim}
               memuat={memuatKalender && !daftar.isError}
-              galat={daftar.isError ? daftar.error.message : ''}
+              galat={daftar.isError ? (daftar.error?.message || PESAN_MUAT_GAGAL) : ''}
               labelMemuat="Memuat agenda"
               onCobaLagi={muatUlangDaftar}
-              onBukaBulan={bukaBulan}
-              onPilihHari={bukaHari}
+              onBukaBulan={pilihBulan}
+              onPilihHari={pilihHari}
             />
             <LegendaKalender />
-            {daftar.data && daftar.data.length === 0 && !kata ? (
+            {daftar.data && daftar.data.length === 0 && !kata && !memuatKalender ? (
               <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
                 {`Belum ada agenda pada ${tahun}.`}
               </Typography>
             ) : null}
-            {kata && daftar.data && batang.length === 0 ? (
+            {kata && daftar.data && !memuatKalender && batang.length === 0 ? (
               <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
                 Tidak ada agenda yang cocok.
               </Typography>
@@ -343,20 +375,20 @@ export const DaftarAgenda = ({ userId }) => {
               sel={sel}
               hariIni={hariIni}
               memuat={memuatKalender && !daftar.isError}
-              galat={daftar.isError ? daftar.error.message : ''}
-              terkunci={kunci.terkunci}
+              galat={daftar.isError ? (daftar.error?.message || PESAN_MUAT_GAGAL) : ''}
+              terkunci={kunci.terkunci || mengirim}
               teksPola={peringatanPola ?? undefined}
               onCobaLagi={muatUlangDaftar}
               onTambah={bukaTambah}
               onPilihBatang={bukaBatang}
             />
             <LegendaKalender />
-            {daftar.data && daftar.data.length === 0 && !kata ? (
+            {daftar.data && daftar.data.length === 0 && !kata && !memuatKalender ? (
               <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
                 {`Belum ada agenda pada ${namaBulan}.`}
               </Typography>
             ) : null}
-            {kata && daftar.data && batang.length === 0 ? (
+            {kata && daftar.data && !memuatKalender && batang.length === 0 ? (
               <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
                 Tidak ada agenda yang cocok.
               </Typography>
@@ -381,7 +413,7 @@ export const DaftarAgenda = ({ userId }) => {
               handleEdit={(id) => navigate(`${URL_AGENDA}/edit/${id}`)}
               handleDelete={mintaHapus}
               isLoading={!daftar.data && !daftar.isError}
-              errorMessage={daftar.isError ? daftar.error.message : ''}
+              errorMessage={daftar.isError ? (daftar.error?.message || PESAN_MUAT_GAGAL) : ''}
               onCobaLagi={muatUlangDaftar}
               pesanKosong={kata ? 'Tidak ada agenda yang cocok' : `Belum ada agenda pada ${namaBulan}`}
               nonaktif={kunci.terkunci || mengirim}

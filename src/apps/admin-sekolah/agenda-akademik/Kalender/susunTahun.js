@@ -6,7 +6,9 @@
 import {
   NAMA_BULAN, adalahYMD, formatRentang, formatTanggal, geserHari, selisihHari,
 } from '../../../agenda-akademik/aturanAgenda.js';
-import { hariPekan, tampilanSifat } from './susunKalender.js';
+import { JUDUL_AGENDA_CADANGAN, hariPekan, tampilanSifat } from './susunKalender.js';
+
+export { JUDUL_AGENDA_CADANGAN };
 
 /** Batas rentang yang diterima server untuk satu panggilan. Setahun (365 atau 366 hari) selalu di bawahnya. */
 export const HARI_RENTANG_MAKS = 400;
@@ -105,13 +107,13 @@ export function namaHariTahun(ymd, jumlah, sel = {}, satuan = 'agenda') {
   return tambahan.length > 0 ? `${dasar}. ${tambahan.join('. ')}` : dasar;
 }
 
-/** Judul dari server; kosong atau hanya spasi diganti nama cadangan agar daftar hari tidak tampil tanpa tulisan. */
-export const JUDUL_AGENDA_CADANGAN = 'Agenda tanpa judul';
-
-/** Butir daftar hari (dialog) dari batang kalender. `ref` adalah batangnya, untuk dibuka sesudah dipilih. */
+/**
+ * Butir daftar hari (dialog) dari batang kalender. `ref` adalah batangnya, untuk dibuka sesudah dipilih. Judul kosong
+ * dari server sudah diganti nama cadangan oleh `susunBatang`, jadi `judul` dan `nama` aksesibel selalu terisi.
+ */
 export const butirHariAgenda = (batang) => (Array.isArray(batang) ? batang : []).map((b) => ({
   kunci: b.id,
-  judul: String(b.resource.judul ?? '').trim() || JUDUL_AGENDA_CADANGAN,
+  judul: b.resource.judul,
   keterangan: `${formatRentang(b.resource.mulai, b.resource.selesai)}${b.resource.terkunci ? ', terkunci' : ''}`,
   nama: b.resource.nama,
   ikon: b.resource.ikon,

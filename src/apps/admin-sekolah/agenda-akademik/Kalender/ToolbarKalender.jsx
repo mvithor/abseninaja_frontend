@@ -6,7 +6,7 @@ import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { PILIHAN_TAMPILAN, terimaTampilan } from './tampilan';
 
 const ToolbarKalender = ({
-  label, tampilan, onTampilan, onSebelumnya, onBerikutnya, onHariIni, namaRentang = 'Bulan',
+  label, tampilan, onTampilan, onSebelumnya, onBerikutnya, onHariIni, namaRentang = 'Bulan', refJudul,
   sebelumnyaNonaktif = false, berikutnyaNonaktif = false,
 }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
@@ -19,7 +19,15 @@ const ToolbarKalender = ({
           </IconButton>
         </span>
       </Tooltip>
-      <Typography variant="h6" component="h2" aria-live="polite" sx={{ minWidth: 160, textAlign: 'center' }}>
+      {/* tabIndex -1: judul dapat difokuskan lewat kode (mis. sesudah membuka Bulan dari kartu Tahun), bukan lewat Tab. */}
+      <Typography
+        ref={refJudul}
+        tabIndex={-1}
+        variant="h6"
+        component="h2"
+        aria-live="polite"
+        sx={{ minWidth: 160, textAlign: 'center', '&:focus': { outline: 'none' } }}
+      >
         {label}
       </Typography>
       <Tooltip title={`${namaRentang} berikutnya`}>
@@ -59,6 +67,7 @@ ToolbarKalender.propTypes = {
   onBerikutnya: PropTypes.func.isRequired,
   onHariIni: PropTypes.func.isRequired,
   namaRentang: PropTypes.string,
+  refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   sebelumnyaNonaktif: PropTypes.bool,
   berikutnyaNonaktif: PropTypes.bool,
 };

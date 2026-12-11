@@ -1,7 +1,9 @@
 // Susunannya sama dengan halaman Agenda Akademik admin sekolah. Tiga tampilan atas data yang sama: Bulan (kalender) dan
 // Tahun (12 kartu bulan), keduanya tambah dan ubah lewat dialog, serta Tabel (halaman form yang ada). Data hanya
 // `ambilLiburNasional`, satu panggilan per tahun.
-import { useMemo, useRef, useState } from 'react';
+import {
+  useCallback, useEffect, useMemo, useRef, useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -68,6 +70,11 @@ export const DaftarLibur = ({ userId }) => {
   const [hariTerbuka, setHariTerbuka] = useState(null);
   // Elemen pemicu dialog (tombol, tanggal, atau chip); fokus dikembalikan ke sana sesudah dialog tertutup.
   const pemicu = useRef(null);
+  // Judul toolbar (h2) dan penanda sekali pakai: sesudah membuka Bulan dari kartu Tahun, fokus pindah ke judulnya.
+  const judulRef = useRef(null);
+  const fokusJudul = useRef(false);
+  // Penangan terbaru untuk KisiTahun; pembungkus tetap (useCallback) menjaga kartu bulan tidak dirender ulang.
+  const terbaru = useRef({});
   const tahun = Number(bulan.slice(0, 4));
   const tampilanBulan = tampilan === 'bulan';
   const tampilanTahun = tampilan === 'tahun';
@@ -161,6 +168,7 @@ export const DaftarLibur = ({ userId }) => {
   };
   // Klik judul kartu bulan di tampilan Tahun: tampilan Bulan pada bulan itu (pilihan tampilan ikut tersimpan).
   const bukaBulan = (tujuan) => {
+    fokusJudul.current = true;
     setBulan(tujuan);
     gantiTampilan('bulan');
   };
@@ -225,9 +233,16 @@ export const DaftarLibur = ({ userId }) => {
   const dataA = tahunMuat.length > 0 ? daftarA.data : undefined;
   const dataB = tahunB === undefined ? undefined : daftarB.data;
   const semuaLibur = useMemo(() => gabungLibur(dataA, dataB), [dataA, dataB]);
-  const tersaring = [...semuaLibur]
-    .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
-    .filter((l) => String(l.nama).toLowerCase().includes(kata));
+  // Daftar tabel hanya dipakai tampilan Tabel; tidak disortir dan disaring di Bulan dan Tahun.
+  const tampilanTabel = tampilan === 'tabel';
+  const tersaring = useMemo(
+    () => (tampilanTabel
+      ? [...semuaLibur]
+        .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
+        .filter((l) => String(l.nama).toLowerCase().includes(kata))
+      : []),
+    [tampilanTabel, semuaLibur, kata],
+  );
   const semuaChip = useMemo(() => susunEventLibur(semuaLibur), [semuaLibur]);
   const chip = useMemo(() => saringEventLibur(semuaChip, cari), [semuaChip, cari]);
   // Dari SEMUA chip, bukan hasil cari: tanggal yang sudah berlibur tetap tidak dapat ditambah ganda saat pencarian aktif.
@@ -238,6 +253,18 @@ export const DaftarLibur = ({ userId }) => {
   );
   const panah = tampilanBulan ? batasPanahBulan(bulan, batas) : batasPanahTahun(tahun, batas);
   const kosongTahunIni = !memuat && !pesanGalat && !semuaLibur.some((l) => String(l.tanggal).startsWith(`${tahun}-`));
+
+  terbaru.current = { bukaHari, bukaBulan };
+  const pilihHari = useCallback((ymd) => terbaru.current.bukaHari(ymd), []);
+  const pilihBulan = useCallback((tujuan) => terbaru.current.bukaBulan(tujuan), []);
+  const namaHari = useCallback((ymd) => namaHariLibur(ymd, penandaTahun.hari[ymd]?.entri), [penandaTahun]);
+  // Sekali saja: hanya saat perpindahan lewat bukaBulan, tidak pada perpindahan tampilan lewat segmen atau render biasa.
+  useEffect(() => {
+    if (tampilan === 'bulan' && fokusJudul.current) {
+      fokusJudul.current = false;
+      judulRef.current?.focus();
+    }
+  }, [tampilan]);
 
   return (
     <PageContainer title="Libur Nasional" description="Libur Nasional">
@@ -290,6 +317,7 @@ export const DaftarLibur = ({ userId }) => {
         <ToolbarKalender
           label={tampilanBulan ? labelBulan(bulan) : String(tahun)}
           namaRentang={tampilanBulan ? 'Bulan' : 'Tahun'}
+          refJudul={judulRef}
           tampilan={tampilan}
           onTampilan={gantiTampilan}
           onSebelumnya={() => (tampilanBulan ? pindahBulan(geserBulan(bulan, -1)) : pindahTahun(tahun - 1))}
@@ -307,14 +335,14 @@ export const DaftarLibur = ({ userId }) => {
               hari={penandaTahun.hari}
               jumlahBulan={penandaTahun.jumlahBulan}
               satuan="libur"
-              namaHari={(ymd) => namaHariLibur(ymd, penandaTahun.hari[ymd]?.entri)}
+              namaHari={namaHari}
               terkunci={kunci.terkunci || mengirim}
               memuat={memuat && !pesanGalat}
               galat={pesanGalat}
               labelMemuat="Memuat libur nasional"
               onCobaLagi={muatUlang}
-              onBukaBulan={bukaBulan}
-              onPilihHari={bukaHari}
+              onBukaBulan={pilihBulan}
+              onPilihHari={pilihHari}
             />
             <LegendaKalender butir={BUTIR_LEGENDA_LIBUR} />
             {kosongTahunIni && !kata ? (
