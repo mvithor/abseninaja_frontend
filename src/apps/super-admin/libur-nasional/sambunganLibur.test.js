@@ -40,6 +40,8 @@ function pasang(komponen, props, kueri = { data: [] }) {
   const r = renderDangkal(komponen, props);
   return { kiriman, render: () => r.render() };
 }
+// Halaman terbuka di tampilan Bulan; uji tabel berpindah dulu lewat kontrol segmen, seperti pengguna.
+const keTabel = (layar) => cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tabel');
 const kirimForm = (layar) => cariSemua(layar.render(), (el) => el.props.component === 'form')[0]
   .props.onSubmit({ preventDefault: () => {} });
 
@@ -80,12 +82,14 @@ describe('layar libur nasional', () => {
   it('hapus: tanggal jauh konfirmasi biasa, tanggal lampau wajib alasan', () => {
     const butir = libur(geserHari(hariIni, 30));
     const jauh = pasang(m.daftar.DaftarLibur, { userId: 1 }, { data: [butir] });
+    keTabel(jauh);
     cariNama(jauh.render(), 'LiburTable').props.handleDelete(butir);
     cariNama(jauh.render(), 'DialogKonfirmasi').props.onKonfirmasi();
     assert.deepEqual(jauh.kiriman, [{ aksi: 'hapus', id: 'l1' }]);
 
     const lama = libur(geserHari(hariIni, -30));
     const lampau = pasang(m.daftar.DaftarLibur, { userId: 1 }, { data: [lama] });
+    keTabel(lampau);
     cariNama(lampau.render(), 'LiburTable').props.handleDelete(lama);
     cariNama(lampau.render(), 'DialogAlasanLampau').props.onKonfirmasi('salah isi');
     assert.deepEqual(lampau.kiriman, [{ aksi: 'hapus', id: 'l1', alasan: 'salah isi' }]);
