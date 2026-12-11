@@ -28,11 +28,19 @@ describe('tampilan tersimpan', () => {
     assert.equal(bacaTampilan(p), 'bulan');
   });
 
-  it('nilai asing atau Tahun (belum ada) diabaikan saat dibaca dan tidak ditulis', () => {
-    assert.equal(bacaTampilan(penyimpanTiruan({ [KUNCI_TAMPILAN]: 'tahun' })), 'bulan');
-    assert.equal(bacaTampilan(penyimpanTiruan({ [KUNCI_TAMPILAN]: '<script>' })), 'bulan');
+  it('mengingat Tahun', () => {
     const p = penyimpanTiruan();
-    assert.equal(simpanTampilan('tahun', p), false);
+    assert.equal(simpanTampilan('tahun', p), true);
+    assert.equal(p.isi[KUNCI_TAMPILAN], 'tahun');
+    assert.equal(bacaTampilan(p), 'tahun');
+  });
+
+  it('nilai asing diabaikan saat dibaca dan tidak ditulis', () => {
+    assert.equal(bacaTampilan(penyimpanTiruan({ [KUNCI_TAMPILAN]: '<script>' })), 'bulan');
+    assert.equal(bacaTampilan(penyimpanTiruan({ [KUNCI_TAMPILAN]: 'minggu' })), 'bulan');
+    assert.equal(bacaTampilan(penyimpanTiruan({ [KUNCI_TAMPILAN]: '' })), 'bulan');
+    const p = penyimpanTiruan();
+    assert.equal(simpanTampilan('minggu', p), false);
     assert.deepEqual(p.isi, {});
   });
 
@@ -49,17 +57,19 @@ describe('tampilan tersimpan', () => {
 });
 
 describe('pilihan tampilan', () => {
-  it('urutan Bulan, Tahun, Tabel; yang tersedia sama dengan yang boleh diingat', () => {
+  it('urutan Bulan, Tahun, Tabel; ketiganya tersedia dan sama dengan yang boleh diingat', () => {
     assert.deepEqual(PILIHAN_TAMPILAN.map((p) => p.label), ['Bulan', 'Tahun', 'Tabel']);
+    assert.ok(PILIHAN_TAMPILAN.every((p) => p.tersedia === true));
+    assert.deepEqual([...TAMPILAN_TERSEDIA], ['bulan', 'tahun', 'tabel']);
     assert.deepEqual(PILIHAN_TAMPILAN.filter((p) => p.tersedia).map((p) => p.nilai), [...TAMPILAN_TERSEDIA]);
   });
 });
 
 describe('menerima pilihan tampilan', () => {
-  it('menerima yang tersedia dan menolak Tahun, nilai asing, dan kosong', () => {
+  it('menerima Bulan, Tahun, dan Tabel; menolak nilai asing dan kosong', () => {
     assert.equal(terimaTampilan('bulan'), 'bulan');
     assert.equal(terimaTampilan('tabel'), 'tabel');
-    assert.equal(terimaTampilan('tahun'), null);
+    assert.equal(terimaTampilan('tahun'), 'tahun');
     assert.equal(terimaTampilan('asing'), null);
     assert.equal(terimaTampilan(null), null);
     assert.equal(terimaTampilan(undefined), null);

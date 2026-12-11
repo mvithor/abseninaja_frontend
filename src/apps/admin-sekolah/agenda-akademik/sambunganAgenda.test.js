@@ -1,10 +1,15 @@
 // Sambungan layar Agenda Akademik: apa yang terkirim, dan kapan alasan tanggal lampau diminta.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
-import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import {
+  cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
+} from '../../../utils/ujiKomponen.js';
 import { geserHari, hariIniDiZona, selisihHari } from '../../agenda-akademik/aturanAgenda.js';
+import { kunciAgendaAdmin, kunciKalenderAdmin } from '../../agenda-akademik/apiAgendaAkademik.js';
 import { rentangKisi } from './Kalender/susunKalender.js';
+import { HARI_RENTANG_MAKS, jumlahHariRentang, rentangTahun } from './Kalender/susunTahun.js';
+import { KUNCI_TAMPILAN } from './Kalender/tampilan.js';
 
 let m;
 before(async () => {
@@ -34,7 +39,7 @@ const agenda = (mulai) => ({
 });
 
 /** Render dengan mutasi tiruan yang mencatat kiriman dan opsi kueri. `kueri` bisa fungsi per opsi kueri. */
-function pasang(komponen, props, kueri = { data: [] }) {
+function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
   const kiriman = [];
   const opsiKueri = [];
   const muatUlang = [];
@@ -52,6 +57,8 @@ function pasang(komponen, props, kueri = { data: [] }) {
       opsiMutasi.push(opsi);
       return { mutate: (isi) => kiriman.push(isi), isPending: sedangKirim };
     },
+    // Terakhir: lingkungan uji boleh mengganti useQuery atau queryClient (mis. dengan observer nyata).
+    ...lingkungan,
   };
   const r = renderDangkal(komponen, props);
   return {
@@ -343,11 +350,13 @@ describe('perbaikan hasil tinjauan', () => {
     assert.equal(cariNama(layar.render(), 'DialogDetailKalender'), null);
   });
 
-  it('kontrol segmen menolak Tahun dan menerima Tabel', () => {
+  it('kontrol segmen menerima Tahun dan Tabel, dan menolak nilai asing', () => {
     const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 });
     const { onTampilan } = cariNama(layar.render(), 'ToolbarKalender').props;
-    onTampilan('tahun');
+    onTampilan('minggu');
     assert.equal(cariNama(layar.render(), 'ToolbarKalender').props.tampilan, 'bulan');
+    onTampilan('tahun');
+    assert.equal(cariNama(layar.render(), 'ToolbarKalender').props.tampilan, 'tahun');
     onTampilan('tabel');
     assert.equal(cariNama(layar.render(), 'ToolbarKalender').props.tampilan, 'tabel');
   });
@@ -399,5 +408,533 @@ describe('dialog Tambah dan Ubah', () => {
     d.ajukan();
     assert.equal(d.kirim.length, 0);
     assert.match(d.isian().galatBidang.tanggal_selesai, /satu tanggal/);
+  });
+});
+
+describe('tampilan Tahun', () => {
+  const TAHUN = Number(hariIni.slice(0, 4));
+  const tgl = (bulan, hari) => `${TAHUN}-${String(bulan).padStart(2, '0')}-${String(hari).padStart(2, '0')}`;
+  const hariKalender = (tanggal, ubah = {}) => ({
+    tanggal, sifat: 'MASUK_KBM', sumber: 'BAWAAN', judul: null, pola: 'BELAJAR', agenda_ids: [], ...ubah,
+  });
+  const butirAgenda = (mulai, selesai, ubah = {}) => ({
+    id: 'a1', jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Classmeeting', keterangan: null,
+    tanggal_mulai: mulai, tanggal_selesai: selesai, diperbarui_pada: '2026-12-01T00:00:00.000Z', ...ubah,
+  });
+  /** Kueri per jenis: daftar agenda untuk 'agenda-akademik', { hari, peringatan } untuk 'kalender-akademik'. */
+  const dataTahun = ({ agenda: a = [], hari: h = [] } = {}) => (opsi) => (
+    opsi.queryKey[0] === 'kalender-akademik' ? { data: { hari: h, peringatan: [] } } : { data: a }
+  );
+  const halamanTahun = (kueri = dataTahun(), lingkungan = {}) => {
+    const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, kueri, lingkungan);
+    cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tahun');
+    layar.render();
+    return layar;
+  };
+  const toolbar = (layar) => cariNama(layar.render(), 'ToolbarKalender').props;
+  const kisi = (layar) => cariNama(layar.render(), 'KisiTahun').props;
+  const dialogAgenda = (layar) => cariNama(layar.render(), 'DialogAgenda')?.props;
+  const dialogHari = (layar) => cariNama(layar.render(), 'DialogHariTahun')?.props;
+  const dialogDetail = (layar) => cariNama(layar.render(), 'DialogDetailKalender')?.props;
+  const teksAlert = (layar) => cariSemua(layar.render(), (_el, n) => n === 'Typography').map((el) => teksPohon(el));
+  const penyimpanTiruan = (isi = {}) => ({
+    isi, getItem: (k) => (k in isi ? isi[k] : null), setItem: (k, v) => { isi[k] = v; },
+  });
+  const denganPenyimpan = (penyimpan, jalankan) => {
+    const asli = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { value: penyimpan, configurable: true, writable: true });
+    try {
+      return jalankan();
+    } finally {
+      if (asli) Object.defineProperty(globalThis, 'localStorage', asli);
+      else delete globalThis.localStorage;
+    }
+  };
+
+  it('Tahun dapat dipilih: kisi 12 kartu menggantikan kalender Bulan dan tabel, dengan legenda dan label tahun', () => {
+    const layar = halamanTahun();
+    assert.equal(toolbar(layar).tampilan, 'tahun');
+    assert.ok(cariNama(layar.render(), 'KisiTahun'));
+    assert.equal(cariNama(layar.render(), 'KalenderAgenda'), null);
+    assert.equal(cariNama(layar.render(), 'AgendaTable'), null);
+    assert.ok(cariNama(layar.render(), 'LegendaKalender'));
+    assert.equal(toolbar(layar).label, String(TAHUN));
+    assert.equal(toolbar(layar).namaRentang, 'Tahun');
+    assert.equal(kisi(layar).tahun, TAHUN);
+    assert.equal(kisi(layar).satuan, 'agenda');
+    assert.equal(kisi(layar).labelMemuat, 'Memuat agenda');
+  });
+
+  it('pilihan Tahun diingat dan dibaca kembali saat halaman dibuka; nilai asing tersimpan diabaikan', () => {
+    const isi = {};
+    denganPenyimpan(penyimpanTiruan(isi), () => {
+      halamanTahun();
+      assert.equal(isi[KUNCI_TAMPILAN], 'tahun');
+      const dibuka = pasang(m.daftar.DaftarAgenda, { userId: 7 });
+      assert.equal(toolbar(dibuka).tampilan, 'tahun');
+    });
+    denganPenyimpan(penyimpanTiruan({ [KUNCI_TAMPILAN]: 'minggu' }), () => {
+      assert.equal(toolbar(pasang(m.daftar.DaftarAgenda, { userId: 7 })).tampilan, 'bulan');
+    });
+  });
+
+  it('tepat dua panggilan 1 Januari sampai 31 Desember (365 atau 366 hari, di bawah 400), kunci per tahun', async () => {
+    const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 });
+    layar.opsiKueri.length = 0;
+    cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tahun');
+    layar.render();
+    const dua = layar.opsiKueri.slice(-2);
+    assert.deepEqual(dua.map((o) => o.queryKey), [
+      ['agenda-akademik', 7, 'tahun', TAHUN], ['kalender-akademik', 7, 'tahun', TAHUN],
+    ]);
+    globalThis.__panggilan = [];
+    for (const opsi of dua) await opsi.queryFn();
+    const tahun = rentangTahun(TAHUN);
+    assert.deepEqual(tahun, { dari: `${TAHUN}-01-01`, sampai: `${TAHUN}-12-31` });
+    assert.deepEqual(globalThis.__panggilan, [
+      { jalur: '/api/v1/admin-sekolah/agenda-akademik', ...tahun },
+      { jalur: '/api/v1/admin-sekolah/kalender-akademik', ...tahun },
+    ]);
+    assert.ok(jumlahHariRentang(tahun) <= HARI_RENTANG_MAKS);
+  });
+
+  it('jumlah kueri tidak naik mengikuti data: banyak agenda tetap dua kueri per render', () => {
+    const banyak = Array.from({ length: 200 }, (_, i) => butirAgenda(tgl(1 + (i % 12), 1 + (i % 28)), tgl(1 + (i % 12), 1 + (i % 28)), { id: `a${i}` }));
+    const layar = halamanTahun(dataTahun({ agenda: banyak }));
+    const awal = layar.opsiKueri.length;
+    layar.render();
+    assert.equal(layar.opsiKueri.length - awal, 2);
+    assert.equal(Object.keys(kisi(layar).hari).length > 0, true);
+  });
+
+  it('panah pindah satu tahun, Hari ini kembali ke tahun berjalan, dan nama panah memakai "Tahun"', () => {
+    const layar = halamanTahun();
+    toolbar(layar).onBerikutnya();
+    assert.equal(toolbar(layar).label, String(TAHUN + 1));
+    assert.equal(kisi(layar).tahun, TAHUN + 1);
+    toolbar(layar).onBerikutnya();
+    toolbar(layar).onSebelumnya();
+    toolbar(layar).onSebelumnya();
+    toolbar(layar).onSebelumnya();
+    assert.equal(toolbar(layar).label, String(TAHUN - 1));
+    assert.equal(layar.opsiKueri.at(-1).queryKey.join('/'), `kalender-akademik/7/tahun/${TAHUN - 1}`);
+    toolbar(layar).onHariIni();
+    assert.equal(toolbar(layar).label, String(TAHUN));
+    assert.equal(toolbar(layar).namaRentang, 'Tahun');
+  });
+
+  it('penanda: agenda, libur nasional, dan baris lama bertanda; jumlah per bulan; libur mingguan bukan penanda agenda', () => {
+    const layar = halamanTahun(dataTahun({
+      agenda: [butirAgenda(tgl(3, 10), tgl(3, 12))],
+      hari: [
+        hariKalender(tgl(8, 17), { sifat: 'LIBUR', sumber: 'LIBUR_NASIONAL', judul: 'Hari Kemerdekaan' }),
+        hariKalender(tgl(3, 15), { sifat: 'LIBUR', sumber: 'POLA_MINGGUAN' }),
+      ],
+    }));
+    const p = kisi(layar);
+    assert.deepEqual(Object.keys(p.hari).sort(), [tgl(3, 10), tgl(3, 11), tgl(3, 12), tgl(8, 17)]);
+    assert.equal(p.hari[tgl(8, 17)].sifat, 'LIBUR');
+    assert.equal(p.hari[tgl(3, 10)].sifat, 'MASUK_NON_KBM');
+    assert.deepEqual(p.jumlahBulan, { [`${TAHUN}-03`]: 1, [`${TAHUN}-08`]: 1 });
+    assert.equal(p.sel[tgl(3, 15)].libur, true);
+    assert.equal(p.namaHari(tgl(3, 10)).endsWith(', 1 agenda'), true);
+    assert.equal(p.namaHari(tgl(3, 14)).endsWith(', tidak ada agenda'), true);
+    assert.match(p.namaHari(tgl(3, 15)), /tidak ada agenda\. Libur mingguan$/);
+  });
+
+  it('cari menyaring penanda menurut judul dan ikut menyaring hitungan', () => {
+    const layar = halamanTahun(dataTahun({
+      agenda: [butirAgenda(tgl(3, 10), tgl(3, 10)), butirAgenda(tgl(4, 1), tgl(4, 1), { id: 'a2', judul: 'Rapat guru' })],
+    }));
+    assert.deepEqual(Object.keys(kisi(layar).hari).sort(), [tgl(3, 10), tgl(4, 1)]);
+    cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'rapat' } });
+    assert.deepEqual(Object.keys(kisi(layar).hari), [tgl(4, 1)]);
+    assert.deepEqual(kisi(layar).jumlahBulan, { [`${TAHUN}-04`]: 1 });
+    cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'tidak ada' } });
+    assert.deepEqual(kisi(layar).hari, {});
+    assert.ok(teksAlert(layar).includes('Tidak ada agenda yang cocok.'));
+  });
+
+  it('klik judul kartu bulan membuka tampilan Bulan pada bulan itu dan menyimpannya', () => {
+    const isi = {};
+    denganPenyimpan(penyimpanTiruan(isi), () => {
+      const layar = halamanTahun();
+      kisi(layar).onBukaBulan(`${TAHUN}-05`);
+      assert.equal(toolbar(layar).tampilan, 'bulan');
+      assert.equal(toolbar(layar).label, `Mei ${TAHUN}`);
+      assert.equal(cariNama(layar.render(), 'KalenderAgenda').props.bulan, `${TAHUN}-05`);
+      assert.equal(cariNama(layar.render(), 'KisiTahun'), null);
+      assert.equal(isi[KUNCI_TAMPILAN], 'bulan');
+    });
+  });
+
+  it('klik hari kosong membuka Tambah (DialogAgenda) dengan tanggal itu; simpan mengirim aksi tambah', () => {
+    const layar = halamanTahun();
+    kisi(layar).onPilihHari(tgl(6, 9));
+    assert.equal(dialogHari(layar), undefined);
+    assert.equal(dialogAgenda(layar).agenda, null);
+    assert.deepEqual(dialogAgenda(layar).awal, { tanggal_mulai: tgl(6, 9), tanggal_selesai: tgl(6, 9) });
+    const badan = { jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Rapat', keterangan: null, tanggal_mulai: tgl(12, 30), tanggal_selesai: tgl(12, 30) };
+    dialogAgenda(layar).onSimpan({ aksi: 'tambah', badan });
+    assert.equal(layar.kiriman.length, 1);
+    assert.equal(layar.kiriman[0].aksi, 'tambah');
+  });
+
+  it('klik hari berisi agenda membuka daftar hari itu; memilih agenda membuka Ubah dengan agenda utuh', () => {
+    const butir = butirAgenda(tgl(3, 10), tgl(3, 12));
+    const layar = halamanTahun(dataTahun({ agenda: [butir] }));
+    kisi(layar).onPilihHari(tgl(3, 11));
+    assert.equal(dialogAgenda(layar), undefined);
+    const hari = dialogHari(layar);
+    assert.equal(hari.ymd, tgl(3, 11));
+    assert.equal(hari.butir.length, 1);
+    assert.equal(hari.butir[0].judul, 'Classmeeting');
+    assert.equal(hari.labelTambah, 'Tambah agenda');
+    hari.onPilih(hari.butir[0]);
+    assert.equal(dialogHari(layar), undefined);
+    assert.equal(dialogAgenda(layar).agenda, butir);
+    // Hapus memakai alur K-A yang sama: dialog tertutup, lalu konfirmasi (agenda lampau: dengan alasan).
+    dialogAgenda(layar).onHapus(butir);
+    assert.equal(dialogAgenda(layar), undefined);
+    cariNama(layar.render(), 'DialogAlasanLampau').props.onKonfirmasi('dobel isi');
+    assert.deepEqual(layar.kiriman, [{ aksi: 'hapus', id: 'a1', alasan: 'dobel isi' }]);
+  });
+
+  it('dari daftar hari, Tambah membuka dialog Tambah pada hari itu, dan Tutup menutup tanpa dialog lain', () => {
+    const layar = halamanTahun(dataTahun({ agenda: [butirAgenda(tgl(3, 10), tgl(3, 12))] }));
+    kisi(layar).onPilihHari(tgl(3, 11));
+    dialogHari(layar).onTambah();
+    assert.equal(dialogHari(layar), undefined);
+    assert.equal(dialogAgenda(layar).agenda, null);
+    assert.deepEqual(dialogAgenda(layar).awal, { tanggal_mulai: tgl(3, 11), tanggal_selesai: tgl(3, 11) });
+    dialogAgenda(layar).onTutup();
+    kisi(layar).onPilihHari(tgl(3, 11));
+    dialogHari(layar).onTutup();
+    assert.equal(dialogHari(layar), undefined);
+    assert.equal(dialogAgenda(layar), undefined);
+  });
+
+  it('hari libur nasional membuka daftar; memilihnya membuka detail terkunci, bukan Ubah', () => {
+    const layar = halamanTahun(dataTahun({
+      hari: [hariKalender(tgl(8, 17), { sifat: 'LIBUR', sumber: 'LIBUR_NASIONAL', judul: 'Hari Kemerdekaan' })],
+    }));
+    kisi(layar).onPilihHari(tgl(8, 17));
+    const hari = dialogHari(layar);
+    assert.equal(hari.butir[0].judul, 'Hari Kemerdekaan');
+    assert.match(hari.butir[0].keterangan, /terkunci$/);
+    hari.onPilih(hari.butir[0]);
+    assert.equal(dialogAgenda(layar), undefined);
+    assert.equal(dialogDetail(layar).batang.judul, 'Hari Kemerdekaan');
+    dialogDetail(layar).onTetapMasuk(tgl(8, 17));
+    assert.deepEqual(dialogAgenda(layar).awal, { jenis: 'TETAP_MASUK', tanggal_mulai: tgl(8, 17), tanggal_selesai: tgl(8, 17) });
+  });
+
+  it('beberapa agenda pada satu hari semuanya tampil di daftar hari', () => {
+    const layar = halamanTahun(dataTahun({
+      agenda: [
+        butirAgenda(tgl(3, 10), tgl(3, 10)),
+        butirAgenda(tgl(3, 10), tgl(3, 11), { id: 'a2', judul: '   ', sifat_hari: 'LIBUR' }),
+      ],
+    }));
+    assert.equal(kisi(layar).hari[tgl(3, 10)].sifat, 'LIBUR');
+    kisi(layar).onPilihHari(tgl(3, 10));
+    assert.deepEqual(dialogHari(layar).butir.map((b) => b.judul), ['Classmeeting', 'Agenda tanpa judul']);
+  });
+
+  it('tombol Tambah Agenda memakai dialog di Tahun (hari ini bila di tahun tampil, selain itu 1 Januari), form di Tabel', () => {
+    const layar = halamanTahun();
+    cariNama(layar.render(), 'AddButton').props.onClick();
+    assert.deepEqual(dialogAgenda(layar).awal, { tanggal_mulai: hariIni, tanggal_selesai: hariIni });
+    dialogAgenda(layar).onTutup();
+    toolbar(layar).onBerikutnya();
+    cariNama(layar.render(), 'AddButton').props.onClick();
+    assert.deepEqual(dialogAgenda(layar).awal, { tanggal_mulai: `${TAHUN + 1}-01-01`, tanggal_selesai: `${TAHUN + 1}-01-01` });
+  });
+
+  it('hasil belum pasti mengunci kisi: klik hari tidak membuka apa pun dan kisi diberi tahu', () => {
+    const penyimpan = m.kunci.penyimpanKunciHasilTidakPasti;
+    penyimpan.pasang('agenda-akademik:7', { pesan: 'Koneksi terputus.' });
+    try {
+      const layar = halamanTahun(dataTahun({ agenda: [butirAgenda(tgl(3, 10), tgl(3, 12))] }));
+      assert.equal(kisi(layar).terkunci, true);
+      kisi(layar).onPilihHari(tgl(3, 11));
+      kisi(layar).onPilihHari(tgl(6, 9));
+      assert.equal(dialogHari(layar), undefined);
+      assert.equal(dialogAgenda(layar), undefined);
+      assert.ok(cariNama(layar.render(), 'PanelHasilTidakPasti'));
+    } finally {
+      penyimpan.bersihkan();
+    }
+  });
+
+  it('saat mengirim, seluruh kisi terkunci dan klik hari tidak membuka dialog', () => {
+    const layar = halamanTahun(dataTahun({ agenda: [butirAgenda(tgl(3, 10), tgl(3, 12))] }));
+    layar.setKirim(true);
+    layar.render();
+    assert.equal(kisi(layar).terkunci, true);
+    kisi(layar).onPilihHari(tgl(3, 11));
+    kisi(layar).onPilihHari(tgl(6, 9));
+    assert.equal(dialogHari(layar), undefined);
+    assert.equal(dialogAgenda(layar), undefined);
+  });
+
+  it('keadaan: memuat (kerangka), kosong (kisi tetap tampil), galat (Coba lagi), galat kalender saja (agenda tetap tampil)', () => {
+    const memuat = halamanTahun({ data: undefined });
+    assert.equal(kisi(memuat).memuat, true);
+    assert.equal(kisi(memuat).galat, '');
+
+    const kosong = halamanTahun(dataTahun());
+    assert.equal(kisi(kosong).memuat, false);
+    assert.deepEqual(kisi(kosong).hari, {});
+    assert.ok(teksAlert(kosong).includes(`Belum ada agenda pada ${TAHUN}.`));
+
+    const gagalAgenda = { data: undefined, isError: true, error: new Error('Data belum dapat dimuat.') };
+    const galat = halamanTahun((opsi) => (opsi.queryKey[0] === 'kalender-akademik' ? { data: undefined, isError: true } : gagalAgenda));
+    assert.equal(kisi(galat).galat, 'Data belum dapat dimuat.');
+    kisi(galat).onCobaLagi();
+    assert.deepEqual(galat.muatUlang.sort(), ['agenda-akademik', 'kalender-akademik']);
+
+    const hanyaKalender = halamanTahun((opsi) => (
+      opsi.queryKey[0] === 'kalender-akademik' ? { data: undefined, isError: true } : { data: [butirAgenda(tgl(3, 10), tgl(3, 10))] }
+    ));
+    assert.equal(kisi(hanyaKalender).galat, '');
+    assert.equal(kisi(hanyaKalender).memuat, false);
+    assert.equal(Object.keys(kisi(hanyaKalender).hari).length, 1);
+    const banner = cariSemua(hanyaKalender.render(), (el, n) => n === 'Alert' && el.props.severity === 'warning');
+    assert.equal(banner.length, 1);
+    assert.match(teksPohon(banner[0]), /Libur nasional dan pemeriksaan pola mingguan belum dapat dimuat/);
+  });
+
+  it('simpan agenda yang jatuh di tahun lain memindahkan tampilan ke tahun mulainya', () => {
+    const layar = halamanTahun();
+    kisi(layar).onPilihHari(tgl(6, 9));
+    const sesiKunci = m.kunci.penyimpanKunciHasilTidakPasti.sesi();
+    const badan = { jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Tahun depan', tanggal_mulai: `${TAHUN + 1}-02-03`, tanggal_selesai: `${TAHUN + 1}-02-03` };
+    layar.opsiMutasi.at(-1).onSuccess({ pesan: 'Agenda ditambahkan.', data: null, dampak: null }, { aksi: 'tambah', badan }, { sesiKunci });
+    assert.equal(toolbar(layar).label, String(TAHUN + 1));
+    assert.equal(toolbar(layar).tampilan, 'tahun');
+    assert.equal(dialogAgenda(layar), undefined);
+  });
+});
+
+describe('tampilan Tahun: fokus kembali ke pemicu', () => {
+  const TAHUN = Number(hariIni.slice(0, 4));
+  const tgl = (bulan, hari) => `${TAHUN}-${String(bulan).padStart(2, '0')}-${String(hari).padStart(2, '0')}`;
+  const butir = {
+    id: 'a1', jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Classmeeting', keterangan: null,
+    tanggal_mulai: tgl(3, 10), tanggal_selesai: tgl(3, 12), diperbarui_pada: '2026-12-01T00:00:00.000Z',
+  };
+  const kueri = (opsi) => (opsi.queryKey[0] === 'kalender-akademik' ? { data: { hari: [], peringatan: [] } } : { data: [butir] });
+  const tombolHari = () => ({
+    tagName: 'BUTTON', isConnected: true, fokus: 0, closest: () => null, focus() { this.fokus += 1; },
+  });
+  const tunggu = () => new Promise((r) => { setTimeout(r, 10); });
+
+  async function denganTombol(jalankan) {
+    const tombol = tombolHari();
+    globalThis.document = { activeElement: tombol };
+    try {
+      const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, kueri);
+      cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tahun');
+      layar.render();
+      await jalankan(layar, tombol);
+    } finally {
+      delete globalThis.document;
+      // Jalur gagal mencatat hasil belum pasti di penyimpan global; dibersihkan agar uji berikutnya tidak terkunci.
+      m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+    }
+  }
+  const kisi = (layar) => cariNama(layar.render(), 'KisiTahun').props;
+  const dialogAgenda = (layar) => cariNama(layar.render(), 'DialogAgenda')?.props;
+  const dialogHari = (layar) => cariNama(layar.render(), 'DialogHariTahun')?.props;
+  const gagal = (layar, galat, isi) => layar.opsiMutasi.at(-1).onError(
+    galat, isi, { sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() },
+  );
+
+  it('tutup daftar hari mengembalikan fokus ke tombol hari', async () => {
+    await denganTombol(async (layar, tombol) => {
+      kisi(layar).onPilihHari(tgl(3, 11));
+      dialogHari(layar).onTutup();
+      await tunggu();
+      assert.equal(tombol.fokus, 1);
+    });
+  });
+
+  it('dari daftar hari ke dialog agenda lalu Batal: fokus tetap kembali ke tombol hari semula', async () => {
+    await denganTombol(async (layar, tombol) => {
+      kisi(layar).onPilihHari(tgl(3, 11));
+      const hari = dialogHari(layar);
+      hari.onPilih(hari.butir[0]);
+      assert.ok(dialogAgenda(layar));
+      dialogAgenda(layar).onTutup();
+      await tunggu();
+      assert.equal(tombol.fokus, 1);
+    });
+  });
+
+  it('tutup dialog Tambah dari hari kosong mengembalikan fokus ke tombol hari', async () => {
+    await denganTombol(async (layar, tombol) => {
+      kisi(layar).onPilihHari(tgl(6, 9));
+      dialogAgenda(layar).onTutup();
+      await tunggu();
+      assert.equal(tombol.fokus, 1);
+    });
+  });
+
+  it('jalur gagal: hasil belum pasti menutup dialog dan fokus kembali ke tombol hari', async () => {
+    await denganTombol(async (layar, tombol) => {
+      kisi(layar).onPilihHari(tgl(6, 9));
+      gagal(layar, new Error('Network Error'), { aksi: 'tambah', badan: {} });
+      assert.equal(dialogAgenda(layar), undefined);
+      await tunggu();
+      assert.equal(tombol.fokus, 1);
+    });
+  });
+
+  it('jalur gagal: hapus yang ditolak server menutup konfirmasi dan fokus kembali; simpan gagal biasa tetap di dialog', async () => {
+    await denganTombol(async (layar, tombol) => {
+      kisi(layar).onPilihHari(tgl(3, 11));
+      const hari = dialogHari(layar);
+      hari.onPilih(hari.butir[0]);
+      gagal(layar, { response: { status: 400, data: { msg: 'Judul bentrok' } } }, { aksi: 'ubah', id: 'a1', badan: {} });
+      assert.ok(dialogAgenda(layar));
+      assert.equal(dialogAgenda(layar).galat, 'Judul bentrok');
+      await tunggu();
+      assert.equal(tombol.fokus, 0);
+      dialogAgenda(layar).onHapus(butir);
+      gagal(layar, { response: { status: 400, data: { msg: 'Tidak dapat dihapus' } } }, { aksi: 'hapus', id: 'a1' });
+      assert.equal(cariNama(layar.render(), 'DialogAlasanLampau'), null);
+      await tunggu();
+      assert.equal(tombol.fokus, 1);
+    });
+  });
+
+  it('simpan berhasil mengembalikan fokus ke tombol hari', async () => {
+    await denganTombol(async (layar, tombol) => {
+      kisi(layar).onPilihHari(tgl(6, 9));
+      const badan = { jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Rapat', tanggal_mulai: tgl(6, 9), tanggal_selesai: tgl(6, 9) };
+      layar.opsiMutasi.at(-1).onSuccess(
+        { pesan: 'Agenda ditambahkan.', data: null, dampak: null }, { aksi: 'tambah', badan },
+        { sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() },
+      );
+      await tunggu();
+      assert.equal(tombol.fokus, 1);
+    });
+  });
+});
+
+describe('tampilan Tahun: kueri nyata (QueryClient dan QueryObserver, bukan tiruan)', () => {
+  // Dua observer berkunci sama berbagi satu Query dan queryFn terakhir menang, jadi kesalahan kunci hanya tampak di sini.
+  // Halaman memanggil tepat dua useQuery per render (agenda lalu kalender); urutannya menentukan pengamat.
+  const TAHUN = Number(hariIni.slice(0, 4));
+  const tunggu = async (klien) => {
+    for (let i = 0; i < 200 && klien.isFetching() > 0; i += 1) await new Promise((r) => { setTimeout(r, 5); });
+  };
+  const sesi = () => ({ sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() });
+
+  function pasangNyata() {
+    const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const pengamat = [];
+    let urut = 0;
+    const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [] }, {
+      queryClient: klien,
+      useQuery: (opsi) => {
+        const n = urut % 2;
+        urut += 1;
+        if (!pengamat[n]) {
+          pengamat[n] = new QueryObserver(klien, opsi);
+          pengamat[n].subscribe(() => {});
+        } else {
+          pengamat[n].setOptions(opsi);
+        }
+        return pengamat[n].getCurrentResult();
+      },
+    });
+    return { klien, layar, bongkar: () => pengamat.forEach((p) => p.destroy()) };
+  }
+  const toolbar = (layar) => cariNama(layar.render(), 'ToolbarKalender').props;
+  const panggilan = () => globalThis.__panggilan.map((p) => `${p.jalur.split('/').pop()}:${p.dari}..${p.sampai}`).sort();
+  const tahunPenuh = (jenis) => `${jenis}:${TAHUN}-01-01..${TAHUN}-12-31`;
+  const kisiBulan = (jenis, bulan) => { const r = rentangKisi(bulan); return `${jenis}:${r.dari}..${r.sampai}`; };
+  const mulaiCatat = async (klien, layar) => { layar.render(); await tunggu(klien); layar.render(); globalThis.__panggilan = []; };
+
+  it('Tahun memuat satu pasang panggilan setahun; invalidasi dan muat ulang selalu membawa rentang yang benar', async () => {
+    globalThis.__panggilan = [];
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      toolbar(layar).onTampilan('tahun');
+      layar.render();
+      await tunggu(klien);
+      // Bulan lebih dulu memuat kisinya (dua panggilan), lalu Tahun memuat setahun (dua panggilan): tidak per bulan atau per hari.
+      assert.deepEqual(panggilan().filter((p) => p.includes('-01-01..') && p.includes('-12-31')), [tahunPenuh('agenda-akademik'), tahunPenuh('kalender-akademik')]);
+      assert.equal(panggilan().length, 4);
+
+      await mulaiCatat(klien, layar);
+      await klien.invalidateQueries({ queryKey: kunciAgendaAdmin(7) });
+      await klien.invalidateQueries({ queryKey: kunciKalenderAdmin(7) });
+      await tunggu(klien);
+      assert.deepEqual(panggilan(), [tahunPenuh('agenda-akademik'), tahunPenuh('kalender-akademik')]);
+
+      await mulaiCatat(klien, layar);
+      await klien.refetchQueries({ queryKey: kunciAgendaAdmin(7), type: 'active' });
+      await klien.refetchQueries({ queryKey: kunciKalenderAdmin(7), type: 'active' });
+      await tunggu(klien);
+      assert.deepEqual(panggilan(), [tahunPenuh('agenda-akademik'), tahunPenuh('kalender-akademik')]);
+
+      // Semua yang ada di cache (kisi Bulan dan Tahun): tiap kunci memanggil dengan rentangnya sendiri, tidak tertukar.
+      await mulaiCatat(klien, layar);
+      await klien.refetchQueries({ queryKey: kunciAgendaAdmin(7) });
+      await klien.refetchQueries({ queryKey: kunciKalenderAdmin(7) });
+      await tunggu(klien);
+      const bulan = hariIni.slice(0, 7);
+      assert.deepEqual(panggilan(), [
+        tahunPenuh('agenda-akademik'), tahunPenuh('kalender-akademik'),
+        kisiBulan('agenda-akademik', bulan), kisiBulan('kalender-akademik', bulan),
+      ].sort());
+    } finally {
+      bongkar();
+    }
+  });
+
+  it('simpan berhasil dari tampilan Tahun menyegarkan kueri Tahun lewat useSimpanTerkunci (kunci per tahun terjangkau)', async () => {
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      toolbar(layar).onTampilan('tahun');
+      layar.render();
+      await tunggu(klien);
+      await mulaiCatat(klien, layar);
+      const badan = { jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Rapat', tanggal_mulai: `${TAHUN}-06-09`, tanggal_selesai: `${TAHUN}-06-09` };
+      layar.opsiMutasi.at(-1).onSuccess({ pesan: 'Agenda ditambahkan.', data: null, dampak: null }, { aksi: 'tambah', badan }, sesi());
+      await tunggu(klien);
+      assert.deepEqual(panggilan(), [tahunPenuh('agenda-akademik'), tahunPenuh('kalender-akademik')]);
+    } finally {
+      bongkar();
+    }
+  });
+
+  it('simpan dari tampilan Bulan membuat Tahun usang: pindah ke Tahun memuat ulang dengan rentang setahun', async () => {
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      toolbar(layar).onTampilan('tahun');
+      layar.render();
+      await tunggu(klien);
+      toolbar(layar).onTampilan('bulan');
+      layar.render();
+      await tunggu(klien);
+      layar.render();
+      globalThis.__panggilan = [];
+      const badan = { jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Rapat', tanggal_mulai: `${hariIni}`, tanggal_selesai: `${hariIni}` };
+      layar.opsiMutasi.at(-1).onSuccess({ pesan: 'Agenda ditambahkan.', data: null, dampak: null }, { aksi: 'tambah', badan }, sesi());
+      await tunggu(klien);
+      // Hanya kisi Bulan yang aktif disegarkan; Tahun menunggu di cache sebagai usang.
+      assert.deepEqual(panggilan(), [kisiBulan('agenda-akademik', hariIni.slice(0, 7)), kisiBulan('kalender-akademik', hariIni.slice(0, 7))].sort());
+      globalThis.__panggilan = [];
+      toolbar(layar).onTampilan('tahun');
+      layar.render();
+      await tunggu(klien);
+      assert.deepEqual(panggilan(), [tahunPenuh('agenda-akademik'), tahunPenuh('kalender-akademik')]);
+    } finally {
+      bongkar();
+    }
   });
 });

@@ -6,9 +6,11 @@ import { rentangKisi, keDate } from '../../../admin-sekolah/agenda-akademik/Kale
 import { KUNCI_TAMPILAN, bacaTampilan, simpanTampilan } from '../../../admin-sekolah/agenda-akademik/Kalender/tampilan.js';
 import {
   BUTIR_LEGENDA_LIBUR, KUNCI_TAMPILAN_LIBUR, NAMA_LIBUR_CADANGAN, batasPanahBulan, batasPanahTahun, bulanAwal,
-  bulanSesudahSimpan, gabungLibur, isianAwalDialogLibur, isianDariSlotLibur, namaChipLibur, namaSelTanggalLibur,
-  petaTanggalLibur, pindahTahunBulan, saringEventLibur, susunEventLibur, tahunKisi, tahunUntukTampilan,
+  bulanSesudahSimpan, bulanSesudahSimpanTahun, butirHariLibur, entriDariChip, gabungLibur, isianAwalDialogLibur, isianDariSlotLibur, namaChipLibur,
+  namaHariLibur, namaSelTanggalLibur, petaTanggalLibur, pindahTahunBulan, saringEventLibur, susunEventLibur, tahunKisi,
+  tahunUntukTampilan,
 } from './susunLibur.js';
+import { petaTahun } from '../../../admin-sekolah/agenda-akademik/Kalender/susunTahun.js';
 
 const libur = (tanggal, ubah = {}) => ({
   id: `l-${tanggal}`, tanggal, jenis: 'LIBUR_NASIONAL', nama: `Libur ${tanggal}`, berlaku_naungan: null, sumber: null, ...ubah,
@@ -58,8 +60,10 @@ describe('tahun yang dimuat untuk satu kisi', () => {
     assert.deepEqual(tahunKisi('2028-12', batas), [2028]);
   });
 
-  it('Tabel selalu satu tahun dari bulan yang dipilih, Bulan mengikuti kisi', () => {
+  it('Tabel dan Tahun selalu satu tahun dari bulan yang dipilih, Bulan mengikuti kisi', () => {
     assert.deepEqual(tahunUntukTampilan({ tampilan: 'tabel', bulan: '2026-12', batas: BATAS }), [2026]);
+    assert.deepEqual(tahunUntukTampilan({ tampilan: 'tahun', bulan: '2026-12', batas: BATAS }), [2026]);
+    assert.deepEqual(tahunUntukTampilan({ tampilan: 'tahun', bulan: '2026-01', batas: BATAS }), [2026]);
     assert.deepEqual(tahunUntukTampilan({ tampilan: 'bulan', bulan: '2026-12', batas: BATAS }), [2026, 2027]);
   });
 });
@@ -290,18 +294,80 @@ describe('pilihan tampilan dan legenda', () => {
     assert.deepEqual(Object.keys(isi).sort(), [KUNCI_TAMPILAN, KUNCI_TAMPILAN_LIBUR].sort());
   });
 
-  it('penyimpanan rusak tidak menjatuhkan halaman; Tahun belum bisa disimpan', () => {
+  it('penyimpanan rusak tidak menjatuhkan halaman; Tahun dapat disimpan, nilai asing tidak', () => {
     const rusak = { getItem() { throw new Error('x'); }, setItem() { throw new Error('y'); } };
     assert.equal(bacaTampilan(rusak, KUNCI_TAMPILAN_LIBUR), 'bulan');
     assert.equal(simpanTampilan('tabel', rusak, KUNCI_TAMPILAN_LIBUR), false);
     const isi = {};
-    assert.equal(simpanTampilan('tahun', { setItem: (k, v) => { isi[k] = v; } }, KUNCI_TAMPILAN_LIBUR), false);
+    assert.equal(simpanTampilan('minggu', { setItem: (k, v) => { isi[k] = v; } }, KUNCI_TAMPILAN_LIBUR), false);
     assert.deepEqual(isi, {});
+    assert.equal(simpanTampilan('tahun', { setItem: (k, v) => { isi[k] = v; } }, KUNCI_TAMPILAN_LIBUR), true);
+    assert.deepEqual(isi, { [KUNCI_TAMPILAN_LIBUR]: 'tahun' });
   });
 
   it('legenda: satu butir teks tanpa libur mingguan sekolah', () => {
     assert.deepEqual(BUTIR_LEGENDA_LIBUR.map((b) => b.teks), ['Libur nasional dan cuti bersama']);
     assert.equal(BUTIR_LEGENDA_LIBUR[0].ikon, 'IconCalendarOff');
     assert.ok(BUTIR_LEGENDA_LIBUR.every((b) => !b.swatch));
+  });
+});
+
+describe('tampilan Tahun: penanda dan nama aksesibel libur', () => {
+  const chip = susunEventLibur([
+    libur('2026-12-25', { id: 'a', nama: 'Hari Raya Natal' }),
+    libur('2026-12-25', { id: 'b', nama: 'Cuti Bersama Natal', jenis: 'CUTI_BERSAMA' }),
+    libur('2026-01-01', { id: 'c', nama: 'Tahun Baru' }),
+    libur('2027-01-01', { id: 'd', nama: 'Tahun Baru 2027' }),
+  ]);
+  const { hari, jumlahBulan } = petaTahun(entriDariChip(chip), 2026);
+
+  it('tiap libur satu hari bersifat libur; jumlah per bulan menghitung libur, bukan hari; tahun lain tidak ikut', () => {
+    assert.deepEqual(Object.keys(hari).sort(), ['2026-01-01', '2026-12-25']);
+    assert.ok(Object.values(hari).every((h) => h.sifat === 'LIBUR'));
+    assert.deepEqual(jumlahBulan, { '2026-01': 1, '2026-12': 2 });
+    assert.equal(hari['2026-12-25'].entri.length, 2);
+  });
+
+  it('nama aksesibel memakai jenis: libur nasional atau cuti bersama, beberapa dipisah titik koma', () => {
+    assert.equal(namaHariLibur('2026-01-01', hari['2026-01-01'].entri), 'Kamis, 1 Jan 2026, Libur nasional: Tahun Baru');
+    assert.equal(
+      namaHariLibur('2026-12-25', hari['2026-12-25'].entri),
+      'Jumat, 25 Des 2026, Libur nasional: Hari Raya Natal; Cuti bersama: Cuti Bersama Natal',
+    );
+    assert.equal(namaHariLibur('2026-12-26', undefined), 'Sabtu, 26 Des 2026, tidak ada libur');
+    assert.equal(namaHariLibur('2026-12-26', []), 'Sabtu, 26 Des 2026, tidak ada libur');
+  });
+
+  it('nama libur kosong dari server memakai nama cadangan di nama aksesibel dan di daftar hari', () => {
+    const kosong = susunEventLibur([libur('2026-03-03', { nama: '   ' })]);
+    assert.equal(namaHariLibur('2026-03-03', kosong), 'Selasa, 3 Mar 2026, Libur nasional: Libur nasional');
+    const [butir] = butirHariLibur(kosong);
+    assert.equal(butir.judul, NAMA_LIBUR_CADANGAN);
+  });
+
+  it('butir daftar hari: judul, jenis, nama aksesibel chip, dan rujukan ke chipnya', () => {
+    const butir = butirHariLibur(hari['2026-12-25'].entri);
+    assert.deepEqual(butir.map((b) => [b.judul, b.keterangan]), [
+      ['Hari Raya Natal', 'Libur nasional'], ['Cuti Bersama Natal', 'Cuti bersama'],
+    ]);
+    assert.equal(butir[0].nama, chip.find((c) => c.id === 'libur:a').resource.nama);
+    assert.equal(butir[1].ref.resource.libur.id, 'b');
+    assert.deepEqual(butirHariLibur(undefined), []);
+    assert.deepEqual(entriDariChip(undefined), []);
+  });
+});
+
+describe('bulan sesudah simpan di tampilan Tahun', () => {
+  it('tahun yang sama tidak berpindah; tahun lain dalam batas pindah ke bulan tanggalnya', () => {
+    assert.equal(bulanSesudahSimpanTahun('2026-03', '2026-12-25', BATAS), '2026-03');
+    assert.equal(bulanSesudahSimpanTahun('2026-03', '2027-02-03', BATAS), '2027-02');
+    assert.equal(bulanSesudahSimpanTahun('2026-03', '2025-12-31', BATAS), '2025-12');
+  });
+
+  it('tahun di luar batas server atau tanggal tidak sah tidak memindahkan', () => {
+    assert.equal(bulanSesudahSimpanTahun('2026-03', '2031-01-01', BATAS), '2026-03');
+    assert.equal(bulanSesudahSimpanTahun('2026-03', '2020-01-01', BATAS), '2026-03');
+    assert.equal(bulanSesudahSimpanTahun('2026-03', 'bukan-tanggal', BATAS), '2026-03');
+    assert.equal(bulanSesudahSimpanTahun('2026-03', undefined, BATAS), '2026-03');
   });
 });
