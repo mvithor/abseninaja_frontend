@@ -7,21 +7,27 @@ import { PILIHAN_TAMPILAN, terimaTampilan } from './tampilan';
 
 const ToolbarKalender = ({
   label, tampilan, onTampilan, onSebelumnya, onBerikutnya, onHariIni, namaRentang = 'Bulan',
+  sebelumnyaNonaktif = false, berikutnyaNonaktif = false,
 }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      {/* Pembungkus span: tooltip tetap bekerja pada tombol yang nonaktif (di batas rentang yang diterima server). */}
       <Tooltip title={`${namaRentang} sebelumnya`}>
-        <IconButton aria-label={`${namaRentang} sebelumnya`} onClick={onSebelumnya}>
-          <IconChevronLeft size={18} aria-hidden="true" />
-        </IconButton>
+        <span>
+          <IconButton aria-label={`${namaRentang} sebelumnya`} onClick={onSebelumnya} disabled={sebelumnyaNonaktif}>
+            <IconChevronLeft size={18} aria-hidden="true" />
+          </IconButton>
+        </span>
       </Tooltip>
       <Typography variant="h6" component="h2" aria-live="polite" sx={{ minWidth: 160, textAlign: 'center' }}>
         {label}
       </Typography>
       <Tooltip title={`${namaRentang} berikutnya`}>
-        <IconButton aria-label={`${namaRentang} berikutnya`} onClick={onBerikutnya}>
-          <IconChevronRight size={18} aria-hidden="true" />
-        </IconButton>
+        <span>
+          <IconButton aria-label={`${namaRentang} berikutnya`} onClick={onBerikutnya} disabled={berikutnyaNonaktif}>
+            <IconChevronRight size={18} aria-hidden="true" />
+          </IconButton>
+        </span>
       </Tooltip>
       <Button variant="outlined" size="small" onClick={onHariIni}>Hari ini</Button>
     </Box>
@@ -70,6 +76,8 @@ ToolbarKalender.propTypes = {
   onBerikutnya: PropTypes.func.isRequired,
   onHariIni: PropTypes.func.isRequired,
   namaRentang: PropTypes.string,
+  sebelumnyaNonaktif: PropTypes.bool,
+  berikutnyaNonaktif: PropTypes.bool,
 };
 
 export default ToolbarKalender;

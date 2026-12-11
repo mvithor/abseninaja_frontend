@@ -23,19 +23,20 @@ export function penyimpanLokal() {
   }
 }
 
-export function bacaTampilan(penyimpan = penyimpanLokal()) {
+/** `kunci` bawaan milik admin sekolah; halaman lain (mis. libur nasional super admin) memakai kuncinya sendiri. */
+export function bacaTampilan(penyimpan = penyimpanLokal(), kunci = KUNCI_TAMPILAN) {
   try {
-    const nilai = penyimpan?.getItem(KUNCI_TAMPILAN);
+    const nilai = penyimpan?.getItem(kunci);
     return TAMPILAN_TERSEDIA.includes(nilai) ? nilai : TAMPILAN_BAWAAN;
   } catch {
     return TAMPILAN_BAWAAN;
   }
 }
 
-export function simpanTampilan(nilai, penyimpan = penyimpanLokal()) {
+export function simpanTampilan(nilai, penyimpan = penyimpanLokal(), kunci = KUNCI_TAMPILAN) {
   if (!TAMPILAN_TERSEDIA.includes(nilai)) return false;
   try {
-    penyimpan?.setItem(KUNCI_TAMPILAN, nilai);
+    penyimpan?.setItem(kunci, nilai);
     return Boolean(penyimpan);
   } catch {
     return false;
