@@ -64,9 +64,7 @@ export default function components(theme) {
           '.theme-timeline .MuiTimelineOppositeContent-root': {
             minWidth: '90px',
           },
-          '.MuiAlert-root .MuiAlert-icon': {
-            color: 'inherit!important',
-          },
+          // Ikon Alert diatur per varian di MuiAlert (warna "*-ink"), bukan diwarisi dari teks.
           '.MuiTimelineConnector-root': {
             width: '1px !important',
           },
@@ -291,11 +289,43 @@ export default function components(theme) {
         },
       },
   
+      // Chip design system: 13px 600, radius 6, tinggi kecil 26px. Teks/garis status memakai `.dark`
+      // ("*-ink") supaya lolos kontras; isian status = varian "soft" (latar .light + teks .dark).
+      // Isian merah tegas (`error.strong`) hanya untuk Darurat.
       MuiChip: {
         styleOverrides: {
-          root: {
-            fontWeight: 600,
-            fontSize: '0.75rem',
+          root: ({ ownerState }) => {
+            const warna = ownerState.color;
+            const status = ['success', 'info', 'warning', 'error'].includes(warna);
+            return {
+              fontWeight: 600,
+              fontSize: '0.8125rem',
+              borderRadius: 6,
+              ...(status && ownerState.variant === 'outlined'
+                ? {
+                    color: theme.palette[warna].dark,
+                    borderColor: theme.palette[warna].dark,
+                    '& .MuiChip-icon': { color: 'inherit' },
+                  }
+                : {}),
+              ...(status && ownerState.variant !== 'outlined' && warna !== 'error'
+                ? {
+                    backgroundColor: theme.palette[warna].light,
+                    color: theme.palette[warna].dark,
+                    '& .MuiChip-icon': { color: 'inherit' },
+                  }
+                : {}),
+              ...(warna === 'error' && ownerState.variant !== 'outlined'
+                ? {
+                    backgroundColor: theme.palette.error.strong,
+                    color: theme.custom.onErrorStrong,
+                    '& .MuiChip-icon': { color: 'inherit' },
+                  }
+                : {}),
+            };
+          },
+          sizeSmall: {
+            height: 26,
           },
         },
       },
@@ -313,40 +343,47 @@ export default function components(theme) {
           filledWarning: {
             color: 'white',
           },
+          // Banner design system: latar "*-soft", teks ink, ikon "*-ink". Warna .main tidak dipakai
+          // untuk teks karena kontrasnya di bawah 3:1.
           standardSuccess: {
             backgroundColor: theme.palette.success.light,
-            color: theme.palette.success.main,
+            color: theme.palette.text.primary,
+            '& .MuiAlert-icon': { color: theme.palette.success.dark },
           },
           standardError: {
             backgroundColor: theme.palette.error.light,
-            color: theme.palette.error.main,
+            color: theme.palette.text.primary,
+            '& .MuiAlert-icon': { color: theme.palette.error.dark },
           },
           standardWarning: {
             backgroundColor: theme.palette.warning.light,
-            color: theme.palette.warning.main,
+            color: theme.palette.text.primary,
+            '& .MuiAlert-icon': { color: theme.palette.warning.dark },
           },
           standardInfo: {
             backgroundColor: theme.palette.info.light,
-            color: theme.palette.info.main,
+            color: theme.palette.text.primary,
+            '& .MuiAlert-icon': { color: theme.palette.info.dark },
           },
           outlinedSuccess: {
-            borderColor: theme.palette.success.main,
-            color: theme.palette.success.main,
+            borderColor: theme.palette.success.dark,
+            color: theme.palette.success.dark,
+            '& .MuiAlert-icon': { color: 'inherit' },
           },
           outlinedWarning: {
-            borderColor: theme.palette.warning.main,
-            color: theme.palette.warning.main,
+            borderColor: theme.palette.warning.dark,
+            color: theme.palette.warning.dark,
+            '& .MuiAlert-icon': { color: 'inherit' },
           },
           outlinedError: {
-            borderColor: theme.palette.error.main,
-            color: theme.palette.error.main,
+            borderColor: theme.palette.error.dark,
+            color: theme.palette.error.dark,
+            '& .MuiAlert-icon': { color: 'inherit' },
           },
           outlinedInfo: {
-            borderColor: theme.palette.info.main,
-            color: theme.palette.info.main,
-          },
-          successIcon: {
-            color: theme.palette.info.main,
+            borderColor: theme.palette.info.dark,
+            color: theme.palette.info.dark,
+            '& .MuiAlert-icon': { color: 'inherit' },
           },
         },
       },

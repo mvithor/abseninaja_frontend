@@ -1,78 +1,230 @@
 import PropTypes from 'prop-types';
-import { Badge, Box, ButtonBase, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
-import { IconAlertOctagon, IconInbox, IconMessage, IconUser } from '@tabler/icons-react';
+import {
+  Box,
+  Chip,
+  CircularProgress,
+  IconButton,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableFooter,
+  TableHead,
+  TablePagination,
+  TableRow,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import { IconAlertOctagon, IconEye, IconInbox, IconMessage, IconUser } from '@tabler/icons-react';
+import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { metaStatusPengaduan, metaUrgensi, waktuRelatif } from 'src/components/pengaduan-bk/pengaduanConfig';
+import { formatTanggalWaktu } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 
-// Kotak masuk pengaduan: satu baris per laporan. Darurat diberi garis kiri & ikon (bukan warna saja).
-const PengaduanInbox = ({ rows, isLoading, isError, errorMessage, emptyMessage, onBuka }) => {
-  if (isLoading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-  if (isError) return <Typography color="error" variant="h6" align="center" sx={{ py: 6 }}>{errorMessage}</Typography>;
-  if (rows.length === 0) {
-    return (
-      <Box sx={{ textAlign: 'center', py: 6 }}>
-        <IconInbox size={44} color="#94A3B8" />
-        <Typography variant="h6" sx={{ mt: 1 }}>{emptyMessage}</Typography>
-      </Box>
-    );
-  }
+const KOLOM = [
+  { judul: 'No', rata: 'left' },
+  { judul: 'Masuk', rata: 'left' },
+  { judul: 'Pengaduan', rata: 'left' },
+  { judul: 'Urgensi', rata: 'center' },
+  { judul: 'Status', rata: 'center' },
+  { judul: 'Penanggung Jawab', rata: 'left' },
+  { judul: 'Pesan', rata: 'center' },
+  { judul: 'Aksi', rata: 'center' },
+];
+
+const potongDuaBaris = {
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+};
+
+// Kotak masuk pengaduan dalam bentuk tabel (urutan dari server: aktif paling mendesak dulu).
+// Darurat ditandai garis kiri tebal + ikon + chip terisi, bukan warna saja. Identitas pelapor tidak pernah ada.
+const PengaduanInbox = ({
+  rows,
+  timezone,
+  page,
+  rowsPerPage,
+  totalCount,
+  handleChangePage,
+  handleChangeRowsPerPage,
+  isLoading,
+  isError,
+  errorMessage,
+  emptyMessage,
+  onBuka,
+}) => {
+  const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
+
+  const barisInfo = (children) => (
+    <TableRow>
+      <TableCell colSpan={KOLOM.length}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100px', textAlign: 'center', gap: 1.5 }}>
+          {children}
+        </Box>
+      </TableCell>
+    </TableRow>
+  );
 
   return (
-    <Stack spacing={1}>
-      {rows.map((p) => {
-        const urgensi = metaUrgensi(p.urgensi?.kode);
-        const status = metaStatusPengaduan(p.status?.kode);
-        const darurat = p.urgensi?.kode === 'darurat';
-        return (
-          <Paper
-            key={p.id}
-            variant="outlined"
-            sx={{ borderLeft: 4, borderLeftColor: darurat ? 'error.main' : p.status?.kode === 'baru' ? 'primary.main' : 'divider' }}
-          >
-            <ButtonBase onClick={() => onBuka(p)} sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, width: '100%', textAlign: 'left', p: 2 }}>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, mb: 0.5 }}>
-                  {darurat && <IconAlertOctagon size={18} color="currentColor" />}
-                  <Typography variant="subtitle1" fontWeight={p.status?.kode === 'baru' ? 700 : 600}>{p.kategori?.label}</Typography>
-                  <Chip size="small" label={urgensi.label} color={urgensi.color} variant={darurat ? 'filled' : 'outlined'} />
-                  <Chip size="small" label={status.label} color={status.color} variant="outlined" />
-                  <Typography variant="caption" color="text.secondary">{p.kode_tiket}</Typography>
-                </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                  {p.cuplikan}
-                </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 0.75, color: 'text.secondary' }}>
-                  <Typography variant="caption">Masuk {waktuRelatif(p.dibuat_pada)}</Typography>
-                  {p.tingkat && <Typography variant="caption">Tingkat {p.tingkat}</Typography>}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <IconUser size={13} />
-                    <Typography variant="caption" color={p.ditugaskan_ke ? 'text.secondary' : 'warning.dark'}>
-                      {p.ditugaskan_ke?.nama || 'Belum ditugaskan'}
-                    </Typography>
-                  </Box>
-                </Box>
-              </Box>
-              <Badge color="error" variant="dot" invisible={!p.menunggu_balasan} sx={{ mt: 0.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: p.menunggu_balasan ? 'error.main' : 'text.secondary' }}>
-                  <IconMessage size={16} />
-                  <Typography variant="caption">{p.jumlah_pesan}</Typography>
-                </Box>
-              </Badge>
-            </ButtonBase>
-          </Paper>
-        );
-      })}
-    </Stack>
+    <Paper variant="outlined">
+      <TableContainer>
+        <Table>
+          <TableHead>
+            <TableRow>
+              {KOLOM.map((k) => (
+                <TableCell key={k.judul} align={k.rata}>
+                  <Typography variant="h6" sx={{ fontSize: '1rem', whiteSpace: 'nowrap' }}>{k.judul}</Typography>
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+
+          <TableBody>
+            {isLoading
+              ? barisInfo(<CircularProgress />)
+              : isError
+                ? barisInfo(<Typography color="error" variant="h6">{errorMessage}</Typography>)
+                : rows.length === 0
+                  ? barisInfo(
+                      <>
+                        <IconInbox size={40} color="#94A3B8" />
+                        <Typography variant="h6" sx={{ maxWidth: 480 }}>{emptyMessage}</Typography>
+                      </>,
+                    )
+                  : rows.map((p, index) => {
+                      const urgensi = metaUrgensi(p.urgensi?.kode);
+                      const status = metaStatusPengaduan(p.status?.kode);
+                      const darurat = p.urgensi?.kode === 'darurat';
+                      const baru = p.status?.kode === 'baru';
+                      return (
+                        <TableRow
+                          key={p.id}
+                          hover
+                          onClick={() => onBuka(p)}
+                          sx={{
+                            cursor: 'pointer',
+                            // Garis kiri: darurat (merah) > baru (primer). Tambahan bagi chip, bukan satu-satunya penanda.
+                            '& > td:first-of-type': {
+                              boxShadow: (theme) =>
+                                darurat
+                                  ? `inset 4px 0 0 ${theme.palette.error.strong}`
+                                  : baru
+                                    ? `inset 4px 0 0 ${theme.palette.primary.main}`
+                                    : 'none',
+                            },
+                          }}
+                        >
+                          <TableCell>
+                            <Typography sx={{ fontSize: '1rem' }}>{baseIndex + index + 1}</Typography>
+                          </TableCell>
+
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <Typography variant="body1" fontWeight={baru ? 700 : 600}>{waktuRelatif(p.dibuat_pada)}</Typography>
+                            <Typography variant="body2" color="text.secondary">{formatTanggalWaktu(p.dibuat_pada, timezone)}</Typography>
+                          </TableCell>
+
+                          <TableCell sx={{ minWidth: 280, maxWidth: 420 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
+                              {darurat && (
+                                <Box component="span" aria-hidden sx={{ display: 'inline-flex', color: 'error.dark' }}>
+                                  <IconAlertOctagon size={18} />
+                                </Box>
+                              )}
+                              <Typography variant="body1" fontWeight={baru ? 700 : 600}>{p.kategori?.label}</Typography>
+                            </Box>
+                            <Typography variant="body2" color="text.secondary" sx={{ ...potongDuaBaris, mt: 0.25 }}>
+                              {p.cuplikan}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                              {p.kode_tiket}
+                              {p.tingkat ? ` · Tingkat ${p.tingkat}` : ''}
+                            </Typography>
+                          </TableCell>
+
+                          <TableCell align="center">
+                            <Chip
+                              size="small"
+                              label={urgensi.label}
+                              color={urgensi.color}
+                              variant={darurat ? 'filled' : 'outlined'}
+                              icon={darurat ? <IconAlertOctagon size={15} /> : undefined}
+                            />
+                          </TableCell>
+
+                          <TableCell align="center">
+                            <Chip size="small" label={status.label} color={status.color} variant="outlined" />
+                          </TableCell>
+
+                          <TableCell sx={{ minWidth: 160 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: p.ditugaskan_ke ? 'text.primary' : 'warning.dark' }}>
+                              <IconUser size={15} />
+                              <Typography variant="body2" sx={{ fontWeight: p.ditugaskan_ke ? 400 : 600, color: 'inherit' }}>
+                                {p.ditugaskan_ke?.nama || 'Belum ditugaskan'}
+                              </Typography>
+                            </Box>
+                          </TableCell>
+
+                          <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
+                              <IconMessage size={16} />
+                              <Typography variant="body2" color="inherit">{p.jumlah_pesan}</Typography>
+                            </Box>
+                            {p.menunggu_balasan && (
+                              <Box sx={{ mt: 0.5 }}>
+                                <Chip size="small" color="error" variant="outlined" label="Pesan baru" />
+                              </Box>
+                            )}
+                          </TableCell>
+
+                          <TableCell align="center">
+                            <Tooltip title="Lihat Detail">
+                              <IconButton
+                                aria-label={`Buka pengaduan ${p.kode_tiket}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onBuka(p);
+                                }}
+                              >
+                                <IconEye width={18} />
+                              </IconButton>
+                            </Tooltip>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+          </TableBody>
+
+          <TableFooter>
+            <TableRow>
+              <TablePagination
+                rowsPerPageOptions={[10, 25, 50, { label: 'All', value: -1 }]}
+                colSpan={KOLOM.length}
+                count={totalCount}
+                rowsPerPage={rowsPerPage}
+                page={page}
+                onPageChange={handleChangePage}
+                onRowsPerPageChange={handleChangeRowsPerPage}
+                ActionsComponent={TablePaginationActions}
+                labelRowsPerPage="Rows per page:"
+              />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </TableContainer>
+    </Paper>
   );
 };
 
 PengaduanInbox.propTypes = {
   rows: PropTypes.array.isRequired,
+  timezone: PropTypes.string,
+  page: PropTypes.number.isRequired,
+  rowsPerPage: PropTypes.number.isRequired,
+  totalCount: PropTypes.number.isRequired,
+  handleChangePage: PropTypes.func.isRequired,
+  handleChangeRowsPerPage: PropTypes.func.isRequired,
   isLoading: PropTypes.bool,
   isError: PropTypes.bool,
   errorMessage: PropTypes.string,

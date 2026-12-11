@@ -12,6 +12,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import { IconShieldLock } from '@tabler/icons-react';
+import { permukaanKacaRingan } from 'src/components/glass/glassGaya';
+import { useGlass } from 'src/components/glass/glassContext';
 import { formatTanggalWaktu } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { formatTanggalPendek, STATUS_AKSES } from './jurnalConfig';
 import { useAksesRahasiaMutations, useDaftarAksesRahasia } from './useAksesRahasia';
@@ -19,6 +22,7 @@ import { useAksesRahasiaMutations, useDaftarAksesRahasia } from './useAksesRahas
 // Pemberitahuan untuk penulis: ada permintaan izin baca catatan rahasia dari koordinator.
 // Tidak tampil bila tidak ada permintaan yang menunggu.
 const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
+  const glass = useGlass();
   const [buka, setBuka] = useState(false);
   const [pesan, setPesan] = useState(null);
   const { data } = useDaftarAksesRahasia();
@@ -35,14 +39,30 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
       {masuk.length > 0 && (
         <Alert
           severity="warning"
-          sx={{ mb: 2 }}
+          icon={<IconShieldLock size={20} />}
+          sx={(theme) => ({
+            mb: 2,
+            alignItems: 'center',
+            fontSize: '0.875rem',
+            // Gaya kaca: nada hangat tetap terbaca sebagai peringatan, tetapi tembus pandang.
+            ...(glass && {
+              borderRadius: '16px',
+              ...permukaanKacaRingan(theme),
+              backgroundColor: theme.palette.mode === 'dark' ? 'rgba(77,58,42,0.78)' : 'rgba(254,245,229,0.9)',
+            }),
+          })}
           action={
-            <Button color="inherit" size="small" onClick={() => { setPesan(null); setBuka(true); }}>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => { setPesan(null); setBuka(true); }}
+              sx={{ minHeight: 34, bgcolor: 'background.paper', borderColor: 'warning.dark', color: 'warning.dark', fontWeight: 600 }}
+            >
               Tinjau
             </Button>
           }
         >
-          Koordinator BK meminta izin membaca {masuk.length} catatan rahasia Anda.
+          Koordinator BK meminta izin membaca <b>{masuk.length} catatan rahasia</b> Anda.
         </Alert>
       )}
 

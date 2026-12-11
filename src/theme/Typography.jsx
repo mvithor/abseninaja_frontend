@@ -23,7 +23,7 @@ const typography = {
     h4: {
       fontWeight: 600,
       fontSize: '1.3125rem',
-      lineHeight: '1.6rem',
+      lineHeight: '1.75rem', // 28px: ruang untuk nama bergelar yang terbungkus dua baris
     },
     h5: {
       fontWeight: 600,
@@ -33,7 +33,7 @@ const typography = {
     h6: {
       fontWeight: 600,
       fontSize: '1rem',
-      lineHeight: '1.2rem',
+      lineHeight: '1.375rem', // 22px
     },
     button: {
       textTransform: 'capitalize',
@@ -44,11 +44,16 @@ const typography = {
       fontWeight: 400,
       lineHeight: '1.334rem',
     },
+    // Batas minimum teks 13px (design system): body2 & caption naik dari 12px.
     body2: {
-      fontSize: '0.75rem',
+      fontSize: '0.8125rem',
       letterSpacing: '0rem',
       fontWeight: 400,
-      lineHeight: '1rem',
+      lineHeight: '1.1875rem',
+    },
+    caption: {
+      fontSize: '0.8125rem',
+      lineHeight: '1.1875rem',
     },
     subtitle1: {
       fontSize: '0.875rem',

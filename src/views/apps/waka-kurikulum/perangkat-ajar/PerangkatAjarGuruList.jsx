@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box, Dialog, DialogTitle, DialogContent, DialogActions, Button, MenuItem } from "@mui/material";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
@@ -41,14 +41,18 @@ const fetchPerangkatAjarGuru = async ({ semesterId, page, rowsPerPage, search, v
 
 const PerangkatAjarGuruList = () => {
   const navigate = useNavigate();
+  // ?status= dipakai tautan dari dashboard (mis. KPI "Menunggu Validasi"); nilai tak dikenal diabaikan.
+  const [searchParams] = useSearchParams();
+  const statusUrl = searchParams.get("status") || "";
+  const statusAwal = STATUS_FILTER_OPTIONS.some((o) => o.value && o.value === statusUrl) ? statusUrl : "";
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [verifikasi, setVerifikasi] = useState(VERIFIKASI.SEMUA);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filters, setFilters] = useState(FILTER_DEFAULT);
-  const [draft, setDraft] = useState(FILTER_DEFAULT);
+  const [filters, setFilters] = useState({ ...FILTER_DEFAULT, status: statusAwal });
+  const [draft, setDraft] = useState({ ...FILTER_DEFAULT, status: statusAwal });
 
   const { options: semesterOptions, semesterId, setSemesterId, isLoading: isSemesterLoading } =
     useSemesterTerpilih(WAKA_API);

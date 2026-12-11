@@ -8,6 +8,7 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const SlotRow = ({
   namaHari,
@@ -559,7 +560,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
 
           return (
             <Grid key={namaHari} size={{ xs: 12 }}>
-              <Box sx={{ border: "1px solid #e0e0e0", borderRadius: 1, p: 2, backgroundColor: "#fff" }}>
+              <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1, p: 2, bgcolor: isiKacaRingan }}>
                 <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                   <Typography variant="h6" fontWeight="bold">{namaHari}</Typography>
                   <Button

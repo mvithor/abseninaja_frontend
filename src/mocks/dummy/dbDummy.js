@@ -165,6 +165,13 @@ const seed = () => {
 
 let cache = null;
 
+// Tab lain (mis. tab validasi Waka) mengubah data: buang cache agar tab ini membaca ulang localStorage.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY || e.key === null) cache = null;
+  });
+}
+
 export const ambilDb = () => {
   if (cache) return cache;
   try {

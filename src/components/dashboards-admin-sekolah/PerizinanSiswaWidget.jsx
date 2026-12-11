@@ -3,6 +3,8 @@ import {
   Box, Typography, Chip, CircularProgress, IconButton,
   Avatar, useTheme, Divider,
 } from '@mui/material';
+import { useGlass } from 'src/components/glass/glassContext';
+import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { IconCheck, IconX, IconArrowRight } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -27,7 +29,7 @@ const JENIS_COLOR = {
 
 const PerizinanSiswaWidget = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
+  const glass = useGlass();
   const qc = useQueryClient();
 
   const { data: all = [], isLoading } = useQuery({
@@ -46,16 +48,11 @@ const PerizinanSiswaWidget = () => {
     },
   });
 
-  const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
-
   return (
     <Box
       sx={{
         p: 2,
-        borderRadius: '10px',
-        backgroundColor: cardBg,
-        boxShadow: theme.shadows[1],
-        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        ...permukaanWidget(theme, glass),
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>

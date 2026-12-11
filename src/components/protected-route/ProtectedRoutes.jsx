@@ -22,15 +22,17 @@ const ProtectedRoute = ({ allowedRoles, requireKepalaJurusan = false, requireGur
     enabled: requireJurusanFiturAktif && role === 'admin sekolah' && !tokenExpired,
   });
 
+  const halamanMasuk = '/login';
+
   if (!accessToken) {
     // Jika tidak ada token, arahkan ke halaman login
-    return <Navigate to="/login" replace />;
+    return <Navigate to={halamanMasuk} replace />;
   }
 
   if (tokenExpired) {
     // Sesi kedaluwarsa yang tersimpan di localStorage: jangan tampilkan halaman,
-    // kirim ke login dengan penanda expired agar AuthLogin membersihkan state.
-    return <Navigate to="/login?expired=true" replace />;
+    // kirim ke login dengan penanda expired agar halaman login membersihkan state.
+    return <Navigate to={`${halamanMasuk}?expired=true`} replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(role)) {

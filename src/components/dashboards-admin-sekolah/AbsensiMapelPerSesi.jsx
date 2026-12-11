@@ -3,6 +3,8 @@ import {
   Box, Typography, Table, TableHead, TableBody, TableRow, TableCell,
   CircularProgress, useTheme,
 } from '@mui/material';
+import { useGlass } from 'src/components/glass/glassContext';
+import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { IconArrowRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -51,6 +53,7 @@ const LEGEND = [
 
 const AbsensiMapelPerSesi = () => {
   const theme = useTheme();
+  const glass = useGlass();
   const isDark = theme.palette.mode === 'dark';
 
   const { data: sesi = [], isLoading, isError } = useQuery({
@@ -59,18 +62,14 @@ const AbsensiMapelPerSesi = () => {
     staleTime: 30000,
     retry: false,
   });
-
-  const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
-  const headBg = isDark ? theme.palette.grey[900] : theme.palette.grey[50];
+  // Opasitas 80% + blur: baris yang di-scroll tersamarkan di bawah header
+  const headBg = isDark ? 'rgba(28,34,48,0.8)' : 'rgba(243,245,248,0.8)';
 
   return (
     <Box
       sx={{
         p: 2,
-        borderRadius: '10px',
-        backgroundColor: cardBg,
-        boxShadow: theme.shadows[1],
-        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        ...permukaanWidget(theme, glass),
         display: 'flex',
         flexDirection: 'column',
         gap: 1,
@@ -151,6 +150,10 @@ const AbsensiMapelPerSesi = () => {
                         color: 'text.secondary',
                         whiteSpace: 'nowrap',
                         backgroundColor: headBg,
+                        backgroundImage: 'none',
+                        backdropFilter: 'blur(8px)',
+                        WebkitBackdropFilter: 'blur(8px)',
+                        zIndex: 2,
                         borderBottom: `1.5px solid ${theme.palette.divider}`,
                       }}
                     >

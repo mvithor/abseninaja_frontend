@@ -1,15 +1,34 @@
 import PropTypes from 'prop-types';
-import { Alert, Box, Button, ButtonBase, Chip, Divider, Skeleton, Stack, Typography } from '@mui/material';
-import { IconInbox } from '@tabler/icons-react';
+import { Alert, Box, Chip, Skeleton } from '@mui/material';
+import { IconAlertOctagon, IconInbox } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import DashboardCard from 'src/components/shared/DashboardCard';
 import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { metaUrgensi, waktuRelatif } from 'src/components/pengaduan-bk/pengaduanConfig';
+import KartuBk from './KartuBk';
+import BarisDaftar from './BarisDaftar';
+import KeadaanKosong from './KeadaanKosong';
+import StatusChipBk from './StatusChipBk';
 
 const MAKS = 4;
 
-// Pengaduan aktif paling mendesak + angka ringkas (baru, belum ditugaskan, menunggu balasan).
+// Garis aksen kiri 4px sebagai petunjuk urgensi tambahan (bukan satu-satunya: chip tetap ada).
+const TandaUrgensi = ({ kode }) => (
+  <Box
+    aria-hidden
+    sx={(theme) => ({
+      width: 4,
+      alignSelf: 'stretch',
+      borderRadius: 2,
+      flexShrink: 0,
+      bgcolor: kode === 'darurat' ? theme.palette.error.strong : kode === 'tinggi' ? 'warning.main' : 'transparent',
+    })}
+  />
+);
+
+TandaUrgensi.propTypes = { kode: PropTypes.string };
+
+// Pengaduan aktif paling mendesak + angka ringkas. Identitas pelapor TIDAK pernah ada di data ini.
 const PengaduanRingkasCard = ({ onBuka, onLihatSemua }) => {
   const params = { kelompok: 'aktif', limit: MAKS };
   const { data, isLoading } = useQuery({
@@ -23,45 +42,53 @@ const PengaduanRingkasCard = ({ onBuka, onLihatSemua }) => {
   const r = data?.ringkasan || {};
 
   return (
-    <DashboardCard
+    <KartuBk
       title="Pengaduan Anonim"
-      subtitle={data ? `${r.aktif || 0} aktif · ${r.baru || 0} baru · ${r.menunggu_balasan || 0} menunggu balasan` : undefined}
-      action={<Button size="small" onClick={onLihatSemua} sx={{ textTransform: 'none' }}>Kotak masuk</Button>}
+      subtitle={
+        data ? (
+          <>
+            <b>{r.aktif || 0}</b> aktif · <b>{r.baru || 0}</b> baru · <b>{r.menunggu_balasan || 0}</b> menunggu balasan
+          </>
+        ) : undefined
+      }
+      actionLabel="Kotak masuk"
+      onAction={onLihatSemua}
     >
       {r.darurat_aktif > 0 && (
-        <Alert severity="error" sx={{ mb: 2 }}>{r.darurat_aktif} pengaduan darurat perlu ditangani hari ini.</Alert>
+        <Alert severity="error" icon={<IconAlertOctagon size={20} />} sx={{ mb: 1.5, '& b': { color: 'error.dark' } }}>
+          <b>{r.darurat_aktif} pengaduan darurat</b> perlu ditangani hari ini.
+        </Alert>
       )}
       {isLoading ? (
-        <Stack spacing={1}>{[1, 2].map((i) => <Skeleton key={i} variant="rounded" height={48} />)}</Stack>
-      ) : !data?.list.length ? (
-        <Box sx={{ textAlign: 'center', py: 3 }}>
-          <IconInbox size={40} color="#94A3B8" />
-          <Typography variant="subtitle1" sx={{ mt: 1 }}>Tidak ada pengaduan aktif</Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {[1, 2].map((i) => <Skeleton key={i} variant="rounded" height={56} />)}
         </Box>
+      ) : !data?.list.length ? (
+        <KeadaanKosong icon={IconInbox} title="Tidak ada pengaduan aktif">
+          Pengaduan yang dikirim siswa secara anonim akan muncul di sini.
+        </KeadaanKosong>
       ) : (
-        <Stack divider={<Divider flexItem />} spacing={1}>
-          {data.list.map((p) => {
-            const u = metaUrgensi(p.urgensi?.kode);
-            return (
-              <ButtonBase
-                key={p.id}
-                onClick={() => onBuka(p)}
-                sx={{ display: 'block', textAlign: 'left', p: 1, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
-                  <Typography variant="subtitle2">{p.kategori?.label}</Typography>
-                  <Chip size="small" label={u.label} color={u.color} variant={p.urgensi?.kode === 'darurat' ? 'filled' : 'outlined'} />
-                  {p.menunggu_balasan && <Chip size="small" label="Pesan baru" color="error" variant="outlined" />}
-                </Box>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-                  {waktuRelatif(p.dibuat_pada)} · {p.ditugaskan_ke?.nama || 'Belum ditugaskan'}
-                </Typography>
-              </ButtonBase>
-            );
-          })}
-        </Stack>
+        data.list.map((p) => {
+          const kode = p.urgensi?.kode || 'normal';
+          return (
+            <BarisDaftar
+              key={p.id}
+              onClick={() => onBuka(p)}
+              ariaLabel={`Pengaduan ${p.kategori?.label}, urgensi ${metaUrgensi(kode).label}. Buka detail`}
+              leading={<TandaUrgensi kode={kode} />}
+              primary={
+                <>
+                  {p.kategori?.label}
+                  {p.menunggu_balasan && <StatusChipBk kind="pesan" value="baru" label="Pesan baru" />}
+                </>
+              }
+              secondary={`${waktuRelatif(p.dibuat_pada)} · ${p.ditugaskan_ke?.nama || 'Belum ditugaskan'}`}
+              trailing={<StatusChipBk kind="urgensi" value={kode} label={metaUrgensi(kode).label} />}
+            />
+          );
+        })
       )}
-    </DashboardCard>
+    </KartuBk>
   );
 };
 

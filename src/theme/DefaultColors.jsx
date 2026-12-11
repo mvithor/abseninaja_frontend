@@ -1,10 +1,12 @@
 const baselightTheme = {
     direction: 'ltr',
     palette: {
+      // Token design system "AbseninAja Guru BK". `.dark` tiap warna status = "*-ink": warna teks/garis
+      // status yang lolos kontras AA. `.main` hanya untuk isian, titik, dan ikon besar (bukan teks).
       primary: {
         main: '#5E5CE6',
         light: '#ECF2FF',
-        dark: '#4570EA',
+        dark: '#4B49D1', // primary-hover: tetap satu rona ungu (dulu biru #4570EA)
         about: '#FFAB00',
         about1: '#5B72EE',
         about2: '#29B9E7',
@@ -17,25 +19,26 @@ const baselightTheme = {
       success: {
         main: '#13DEB9',
         light: '#E6FFFA',
-        dark: '#02b3a9',
+        dark: '#027A6F', // success-ink
         contrastText: '#ffffff',
       },
       info: {
         main: '#539BFF',
         light: '#EBF3FE',
-        dark: '#1682d4',
+        dark: '#1567B8', // info-ink
         contrastText: '#ffffff',
       },
       error: {
         main: '#FA896B',
         light: '#FDEDE8',
-        dark: '#f3704d',
+        dark: '#B93815', // error-ink
+        strong: '#C63E1E', // error-strong: hanya chip Darurat & lencana jumlah darurat
         contrastText: '#ffffff',
       },
       warning: {
         main: '#FFAE1F',
         light: '#FEF5E5',
-        dark: '#ae8e59',
+        dark: '#8A5A00', // warning-ink
         contrastText: '#ffffff',
       },
       grey: {
@@ -52,8 +55,8 @@ const baselightTheme = {
       //   secondary: '#000000',
       // },
       text: {
-        primary: '#2A3547',
-        secondary: '#2A3547',
+        primary: '#2A3547', // ink
+        secondary: '#5A6A85', // ink-secondary: kini benar-benar redup (dulu = primary)
       },
       action: {
         disabledBackground: 'rgba(73,82,88,0.12)',
@@ -84,25 +87,26 @@ const baselightTheme = {
       success: {
         main: '#13DEB9',
         light: '#1B3C48',
-        dark: '#02b3a9',
+        dark: '#4FE3C6', // success-ink (gelap)
         contrastText: '#ffffff',
       },
       info: {
         main: '#539BFF',
         light: '#223662',
-        dark: '#1682d4',
+        dark: '#8CBDFF', // info-ink (gelap)
         contrastText: '#ffffff',
       },
       error: {
         main: '#FA896B',
         light: '#4B313D',
-        dark: '#f3704d',
+        dark: '#FFB4A0', // error-ink (gelap)
+        strong: '#FF8F78', // error-strong (gelap), teks di atasnya #1B1F3B
         contrastText: '#ffffff',
       },
       warning: {
         main: '#FFAE1F',
         light: '#4D3A2A',
-        dark: '#ae8e59',
+        dark: '#FFC861', // warning-ink (gelap)
         contrastText: '#ffffff',
       },
       grey: {
@@ -125,8 +129,8 @@ const baselightTheme = {
       },
       divider: '#333F55',
       background: {
-        default: '#171c23', // Latar belakang utama halaman di dark mode
-        paper: '#1e1e2d',   // Area di bawah `topcards` gelap
+        default: '#212836', // page: terpisah dari paper supaya kartu terlihat
+        paper: '#2A3447',
       },
     },
   };

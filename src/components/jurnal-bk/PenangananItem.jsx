@@ -1,23 +1,13 @@
 import PropTypes from 'prop-types';
 import { Box, Chip, IconButton, Paper, Tooltip, Typography } from '@mui/material';
 import { IconClock, IconEdit, IconEye, IconLock, IconLockOpen, IconTrash, IconUser } from '@tabler/icons-react';
-import { formatTanggalPendek, isTindakLanjutLewat, STATUS_AKSES, statusPenangananMeta } from './jurnalConfig';
+import { chipAksesCatatan, formatTanggalPendek, isTindakLanjutLewat, statusPenangananMeta } from './jurnalConfig';
 
 // Satu catatan penanganan. Dipakai di Jurnal Harian (tampilSiswa) dan timeline Riwayat Siswa (tampilTanggal).
 const PenangananItem = ({ entri, hariIni, tampilSiswa = true, tampilTanggal = false, onDetail, onUbah, onHapus }) => {
   const status = statusPenangananMeta(entri.status?.kode);
   const lewat = isTindakLanjutLewat(entri, hariIni);
-  const statusAkses = entri.akses_koordinator?.status;
-  // Penanda izin baca koordinator: dilihat penulis (diminta/dibagikan) atau koordinator (dengan izin).
-  const chipAkses = entri.dibaca_dengan_izin
-    ? { label: 'Dibaca dengan izin', color: 'success' }
-    : entri.bisa_ubah && statusAkses === STATUS_AKSES.DIMINTA
-      ? { label: 'Izin baca diminta', color: 'warning' }
-      : entri.bisa_ubah && statusAkses === STATUS_AKSES.DISETUJUI
-        ? { label: 'Dibagikan ke koordinator', color: 'info' }
-        : !entri.bisa_ubah && statusAkses === STATUS_AKSES.DIMINTA
-          ? { label: 'Menunggu izin', color: 'default' }
-          : null;
+  const chipAkses = chipAksesCatatan(entri);
 
   return (
     <Paper variant="outlined" sx={{ p: 2, display: 'flex', gap: 2, alignItems: 'flex-start' }}>

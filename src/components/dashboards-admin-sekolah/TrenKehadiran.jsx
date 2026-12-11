@@ -1,4 +1,6 @@
 import { Box, Typography, CircularProgress, Divider, useTheme } from '@mui/material';
+import { useGlass } from 'src/components/glass/glassContext';
+import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -23,6 +25,7 @@ const StatItem = ({ label, value, color }) => (
 
 const TrenKehadiran = () => {
   const theme = useTheme();
+  const glass = useGlass();
   const isDark = theme.palette.mode === 'dark';
 
   const { data: tren = [], isLoading, isError } = useQuery({
@@ -54,10 +57,7 @@ const TrenKehadiran = () => {
     <Box
       sx={{
         p: 2,
-        borderRadius: '10px',
-        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
-        boxShadow: theme.shadows[1],
-        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        ...permukaanWidget(theme, glass),
         height: '100%',
         display: 'flex',
         flexDirection: 'column',

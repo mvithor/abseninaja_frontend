@@ -22,6 +22,7 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const getStatusChip = (statusRaw) => {
   const status = String(statusRaw || "").trim().toUpperCase();
@@ -91,7 +92,7 @@ const ToggleField = ({
         borderRadius: 1,
         px: 1.25,
         gap: 1,
-        bgcolor: "background.paper",
+        bgcolor: isiKacaRingan,
       }}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>

@@ -1,60 +1,121 @@
 import PropTypes from 'prop-types';
-import { Box, LinearProgress, Skeleton, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
-import { IconAlertTriangle } from '@tabler/icons-react';
-import DashboardCard from 'src/components/shared/DashboardCard';
+import { Box, ButtonBase, Skeleton, Typography } from '@mui/material';
+import { IconAlertTriangle, IconSchool } from '@tabler/icons-react';
+import KartuBk from './KartuBk';
+import KeadaanKosong from './KeadaanKosong';
+import MeterBk from './MeterBk';
+import { sorotKaca } from 'src/components/glass/glassGaya';
+import { useGlass } from 'src/components/glass/glassContext';
+import { persen } from './bkUi';
 
-// Per kelas: jumlah siswa, berapa yang perlu perhatian (meter tipis + angka), dan guru BK pemegangnya.
-const KelasBinaanCard = ({ perKelas, isLoading, tampilkanBk, onPilihKelas }) => (
-  <DashboardCard title="Kelas Binaan">
+// Di atas ambang ini meter kelas memakai warna warning sebagai penanda tambahan (angka tetap tertulis).
+const AMBANG_PERHATIAN_KELAS = 60;
+
+// Kolom: kelas · siswa (rata kanan) · meter perlu perhatian + "n (x%)" · Guru BK (hanya Semua Kelas).
+const kolom = (tampilkanBk) =>
+  `minmax(84px, 1.1fr) 56px minmax(140px, 2fr)${tampilkanBk ? ' minmax(150px, 1.4fr)' : ''}`;
+
+// Perbandingan antarkelas: kelas mana yang paling banyak siswa perlu perhatian. Setiap baris membuka
+// Pemetaan Siswa terfilter ke kelas itu. Di ponsel setiap kelas menjadi blok dua baris.
+const KelasBinaanCard = ({ perKelas, isLoading, tampilkanBk, onPilihKelas }) => {
+  const glass = useGlass();
+  return (
+  <KartuBk title="Kelas Binaan" subtitle="Siswa yang perlu perhatian di tiap kelas">
     {isLoading ? (
-      <Skeleton variant="rounded" height={180} />
+      <Skeleton variant="rounded" height={200} />
     ) : perKelas.length === 0 ? (
-      <Typography variant="body2" color="text.secondary">Belum ada kelas tanggung jawab.</Typography>
+      <KeadaanKosong icon={IconSchool} title="Belum ada kelas tanggung jawab">
+        Koordinator BK dapat menugaskan kelas kepada Anda di menu Tim BK.
+      </KeadaanKosong>
     ) : (
-      <Box sx={{ overflowX: 'auto' }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Kelas</TableCell>
-              <TableCell align="center">Siswa</TableCell>
-              <TableCell sx={{ minWidth: 160 }}>Perlu perhatian</TableCell>
-              {tampilkanBk && <TableCell>Guru BK</TableCell>}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {perKelas.map((p) => {
-              const pct = p.jumlah_siswa ? Math.round((p.perlu_perhatian / p.jumlah_siswa) * 100) : 0;
-              return (
-                <TableRow key={p.kelas.id} hover onClick={() => onPilihKelas(p.kelas.id)} sx={{ cursor: 'pointer' }}>
-                  <TableCell><Typography variant="subtitle2">{p.kelas.nama}</Typography></TableCell>
-                  <TableCell align="center">{p.jumlah_siswa}</TableCell>
-                  <TableCell>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <LinearProgress variant="determinate" value={pct} sx={{ flex: 1, height: 6, borderRadius: 3 }} />
-                      <Typography variant="body2" sx={{ minWidth: 64 }}>{p.perlu_perhatian} ({pct}%)</Typography>
-                    </Box>
-                  </TableCell>
-                  {tampilkanBk && (
-                    <TableCell>
-                      {p.bk ? (
-                        <Typography variant="body2">{p.bk.nama}</Typography>
-                      ) : (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'warning.dark' }}>
-                          <IconAlertTriangle size={14} />
-                          <Typography variant="body2" color="inherit">Belum ada BK</Typography>
-                        </Box>
-                      )}
-                    </TableCell>
+      <Box>
+        <Box
+          aria-hidden
+          sx={{
+            display: { xs: 'none', sm: 'grid' },
+            gridTemplateColumns: kolom(tampilkanBk),
+            columnGap: 2,
+            px: 1,
+            pb: 1,
+            borderBottom: 1,
+            borderColor: 'divider',
+            fontSize: '0.8125rem',
+            fontWeight: 500,
+            color: 'text.secondary',
+          }}
+        >
+          <span>Kelas</span>
+          <Box component="span" sx={{ textAlign: 'right' }}>Siswa</Box>
+          <span>Perlu perhatian</span>
+          {tampilkanBk && <span>Guru BK</span>}
+        </Box>
+        {perKelas.map((p) => {
+          const pct = persen(p.perlu_perhatian, p.jumlah_siswa);
+          return (
+            <ButtonBase
+              key={p.kelas.id}
+              onClick={() => onPilihKelas(p.kelas.id)}
+              aria-label={`${p.kelas.nama}: ${p.perlu_perhatian} dari ${p.jumlah_siswa} siswa perlu perhatian. Buka pemetaan kelas ini`}
+              sx={(theme) => ({
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr auto', sm: kolom(tampilkanBk) },
+                alignItems: 'center',
+                columnGap: 2,
+                rowGap: 0.75,
+                width: '100%',
+                minHeight: 52,
+                py: 1.5,
+                px: 1,
+                textAlign: 'left',
+                borderBottom: `1px solid ${theme.palette.divider}`,
+                '&:hover, &.Mui-focusVisible': { bgcolor: glass ? sorotKaca(theme) : 'action.hover' },
+                '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+              })}
+            >
+              <Typography variant="body1" sx={{ fontWeight: 600 }}>{p.kelas.nama}</Typography>
+              <Typography
+                variant="body1"
+                sx={{ textAlign: 'right', fontSize: { xs: '0.8125rem', sm: '0.875rem' }, color: { xs: 'text.secondary', sm: 'text.primary' } }}
+              >
+                <Box component="span" sx={{ display: { sm: 'none' } }}>{p.jumlah_siswa} siswa</Box>
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{p.jumlah_siswa}</Box>
+              </Typography>
+              <Box
+                sx={{
+                  gridColumn: { xs: '1 / -1', sm: 'auto' },
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) 78px',
+                  alignItems: 'center',
+                  gap: 1.25,
+                }}
+              >
+                <MeterBk value={pct} nada={pct > AMBANG_PERHATIAN_KELAS ? 'perhatian' : 'primer'} label={`${p.kelas.nama} ${pct}%`} />
+                <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <Box component="b" sx={{ color: 'text.primary', fontWeight: 600, fontSize: '0.875rem' }}>{p.perlu_perhatian}</Box> ({pct}%)
+                </Typography>
+              </Box>
+              {tampilkanBk && (
+                <Box sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, minWidth: 0 }}>
+                  {p.bk ? (
+                    <Typography variant="body2" noWrap>{p.bk.nama}</Typography>
+                  ) : (
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'warning.dark', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+                    >
+                      <IconAlertTriangle size={16} /> Belum ada BK
+                    </Typography>
                   )}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                </Box>
+              )}
+            </ButtonBase>
+          );
+        })}
       </Box>
     )}
-  </DashboardCard>
-);
+  </KartuBk>
+  );
+};
 
 KelasBinaanCard.propTypes = {
   perKelas: PropTypes.array.isRequired,

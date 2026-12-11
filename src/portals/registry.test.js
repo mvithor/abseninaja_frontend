@@ -209,3 +209,11 @@ test('portalLainSelain: portal utama berikutnya, atau null bila tidak ada', () =
   assert.equal(portalLainSelain(guruBkDanMapel, 'guru-bk')?.key, 'guru');
   assert.equal(portalLainSelain(pegawai({ daftarPersona: daftar(PERSONA.GURU_BK) }), 'guru-bk'), null);
 });
+
+test('portal wali: hanya untuk akun bertipe "wali siswa", tanpa persona', () => {
+  assert.deepEqual(keys({ role: 'wali siswa', daftarPersona: [] }), ['wali']);
+  assert.equal(getDefaultPortal({ role: 'wali siswa' })?.path, '/dashboard/wali');
+  assert.equal(canAccessPortal({ role: 'wali siswa' }, 'guru-bk'), false);
+  assert.equal(canAccessPortal(pegawai({ daftarPersona: daftar(PERSONA.GURU_BK) }), 'wali'), false);
+  assert.equal(canAccessPortal({ role: 'admin sekolah' }, 'wali'), false);
+});

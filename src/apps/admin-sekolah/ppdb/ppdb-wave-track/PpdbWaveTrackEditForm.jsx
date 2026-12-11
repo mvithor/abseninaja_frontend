@@ -23,6 +23,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const toDayjs = (val) => {
   if (!val) return null;
@@ -145,7 +146,7 @@ const PpdbWaveTrackEditForm = ({
                 borderRadius: 1,
                 px: 1.25,
                 gap: 1,
-                bgcolor: "background.paper",
+                bgcolor: isiKacaRingan,
               }}
             >
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>

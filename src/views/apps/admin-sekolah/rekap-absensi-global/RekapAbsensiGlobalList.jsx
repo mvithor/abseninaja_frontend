@@ -363,7 +363,7 @@ const RekapAbsensiList = () => {
                     value={downloadFormat}
                     onChange={(e) => setDownloadFormat(e.target.value)}
                     fullWidth
-                    sx={{ backgroundColor: '#fff', '& select': { padding: '8px' } }}
+                    sx={{ '& select': { padding: '8px' } }}
                   >
                     <MenuItem value="csv">CSV</MenuItem>
                     <MenuItem value="pdf">PDF</MenuItem>

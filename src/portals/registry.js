@@ -141,6 +141,14 @@ export const PORTALS = [
     isAllowed: (user) => user?.role === 'admin mitra industri',
   },
   {
+    key: 'wali',
+    label: 'Orang Tua / Wali',
+    path: '/dashboard/wali',
+    priority: 50,
+    // Tipe akun tersendiri (bukan persona pegawai): wali mengisi data siswa yang dilihat Guru BK.
+    isAllowed: (user) => user?.role === 'wali siswa',
+  },
+  {
     key: 'admin-kantin',
     label: 'Admin Kantin',
     path: '/dashboard/admin-kantin',

@@ -6,6 +6,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { persistor } from 'src/store/Store';
 import { clearUser } from 'src/store/apps/user/userSlice';
 import isTokenExpired from 'src/utils/isTokenExpired';
+import { keluarMobile } from 'src/components/wali-mobile/apiMobile';
 
 // Satu-satunya jalur logout untuk seluruh layout.
 // Pembersihan sesi LOKAL selalu dijalankan, apa pun hasil panggilan ke server,
@@ -28,11 +29,15 @@ const useLogout = () => {
       }
     }
 
+    // Sesi API mobile wali (fitur pemantauan) ikut dicabut; tidak ada sesi = tidak ada panggilan.
+    await keluarMobile();
+
     queryClient.clear();
     dispatch(clearUser());
     await persistor.purge();
     localStorage.clear();
     sessionStorage.clear();
+    // Orang tua kembali ke halaman login orang tua, akun lain ke /login.
     navigate('/login', { replace: true });
   }, [accessToken, deviceId, dispatch, navigate, queryClient]);
 };

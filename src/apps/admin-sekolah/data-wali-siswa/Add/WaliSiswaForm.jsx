@@ -29,6 +29,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import axiosInstance from "src/utils/axiosInstance";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 // Enum hubungan keluarga (label tampilan)
 const enumHubunganKeluarga = ["Ayah", "Ibu", "Kakak", "Paman", "Bibi", "Wali Lainnya"];
@@ -341,7 +342,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
                 border: "1px solid",
                 borderColor: "divider",
                 borderRadius: 2,
-                bgcolor: "background.paper"
+                bgcolor: isiKacaRingan
               }}
             >
               <Typography variant="subtitle2" sx={{ mb: 1 }}>

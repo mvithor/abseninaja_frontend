@@ -1,12 +1,27 @@
 import PropTypes from 'prop-types';
 import { Card, CardHeader, CardContent, Divider, Box } from '@mui/material';
 import { useSelector } from 'react-redux';
+import { useGlass } from 'src/components/glass/glassContext';
+import {
+  masukBertahap,
+  permukaanGlass,
+  RADIUS_KACA,
+} from 'src/components/glass/glassGaya';
 
 const ParentCard = ({ title, children, footer }) => {
   const customizer = useSelector((state) => state.customizer);
+  // Di dalam PanggungGlass kartu ini menjadi permukaan kaca tingkat atas (satu-satunya yang ber-blur di halaman).
+  const glass = useGlass();
   return (
     <Card
-      sx={{ padding: 0 }}
+      sx={(theme) => ({
+        padding: 0,
+        ...(glass && {
+          borderRadius: RADIUS_KACA,
+          ...permukaanGlass(theme, { kuat: true }),
+          ...masukBertahap(0),
+        }),
+      })}
       elevation={customizer.isCardShadow ? 9 : 0}
       variant={!customizer.isCardShadow ? 'outlined' : undefined}
     >

@@ -2,11 +2,12 @@ const DarkThemeColors = [
     {
       name: 'BLUE_THEME',
       palette: {
+        // Primer gelap senada ungu mode terang (dulu biru #5D87FF); teks di atasnya gelap.
         primary: {
-          main: '#5D87FF',
-          light: '#253662',
-          dark: '#4570EA',
-          contrastText: '#ffffff',
+          main: '#9A98FF',
+          light: '#34355E',
+          dark: '#B3B2FF',
+          contrastText: '#1B1F3B',
         },
         secondary: {
           main: '#49BEFF',
@@ -15,7 +16,7 @@ const DarkThemeColors = [
           contrastText: '#ffffff',
         },
         background: {
-          default: '#2A3447',
+          default: '#212836',
           dark: '#2A3547',
           paper: '#2A3447',
         },

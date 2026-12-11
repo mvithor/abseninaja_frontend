@@ -11,11 +11,15 @@ import { store, persistor } from './store/Store';
 import Spinner from './views/spinner/Spinner';
 import axiosInstance from './utils/axiosInstance';
 import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
+import axiosMobile from './components/wali-mobile/apiMobile';
+import { ambilSesiMobile } from './components/wali-mobile/sesiMobile';
 
 // Akun dummy Waka Kurikulum & Guru selama backend Perangkat Ajar belum ada.
 // import.meta.env.DEV bernilai false saat build, jadi mock ikut terbuang dari bundel produksi.
 if (import.meta.env.DEV) {
   pasangMockDummy(axiosInstance, () => store.getState().user.accessToken);
+  // API mobile wali (fitur pemantauan orang tua) memakai token sendiri.
+  pasangMockDummy(axiosMobile, () => ambilSesiMobile()?.accessToken);
 }
 
 

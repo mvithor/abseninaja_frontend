@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Typography, Button, Chip, useTheme } from '@mui/material';
-import { IconQrcode, IconPencil, IconBrandWhatsapp, IconFileDownload } from '@tabler/icons-react';
+import { useSelector } from 'react-redux';
+import { useGlass } from 'src/components/glass/glassContext';
+import { masukBertahap, permukaanGlass, permukaanWidget, RADIUS_KACA } from 'src/components/glass/glassGaya';
+import { IconQrcode, IconPencil, IconBrandWhatsapp, IconFileDownload, IconCalendar, IconClock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import ExportLaporanKehadiranDialog from './ExportLaporanKehadiranDialog';
@@ -68,125 +71,81 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
   const mnt = String(p.minutes).padStart(2, '0');
   const tzLabel = TZ_LABEL[timezone] || 'WIB';
 
-  const isDark = theme.palette.mode === 'dark';
-  const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
+  const glass = useGlass();
+  const user = useSelector((state) => state.user);
+  // Chip memakai pasangan palet (light = isi, dark = tinta) supaya terbaca di mode terang maupun gelap.
+  const chipNada = (nada) => ({
+    bgcolor: `${nada}.light`,
+    color: `${nada}.dark`,
+    fontWeight: 600,
+    fontSize: '0.8125rem',
+    '& .MuiChip-icon': { color: 'inherit' },
+  });
+  const tombol = { textTransform: 'none', fontWeight: 600, borderRadius: '10px' };
 
   return (
     <>
+      {/* Panel kaca kuat: sapaan, waktu sekolah, status WA, dan aksi cepat */}
       <Box
-        sx={{
+        sx={(t) => ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: 2,
-          p: 2,
-          mb: 2,
-          borderRadius: '10px',
-          backgroundColor: cardBg,
-          boxShadow: theme.shadows[1],
-          border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
-        }}
+          p: { xs: 2, md: 3 },
+          mb: 3,
+          ...(glass ? { borderRadius: RADIUS_KACA, ...permukaanGlass(t, { kuat: true }), ...masukBertahap(0) } : permukaanWidget(t, false)),
+        })}
       >
-        {/* Info kiri: tanggal, jam, status WA, pending */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-          <Typography variant="subtitle1" fontWeight={700} sx={{ color: theme.palette.text.primary }}>
-            {hari}, {tgl} {bln} {thn}
+        <Box sx={{ flex: 1, minWidth: 260 }}>
+          <Typography variant="h4" component="h1">
+            Selamat datang, {user?.name || 'Admin Sekolah'}
           </Typography>
-
-          <Chip
-            label={`${jam}.${mnt} ${tzLabel}`}
-            size="small"
-            sx={{ backgroundColor: '#EFF6FF', color: '#1D4ED8', fontWeight: 600, fontSize: '0.75rem' }}
-          />
-
-          <Chip
-            label={isWaAktif ? 'WA Aktif' : 'WA Tidak Aktif'}
-            size="small"
-            icon={<IconBrandWhatsapp size={14} />}
-            sx={{
-              backgroundColor: isWaAktif ? '#D1FAE5' : '#FEE2E2',
-              color: isWaAktif ? '#065F46' : '#991B1B',
-              fontWeight: 600,
-              fontSize: '0.75rem',
-              '& .MuiChip-icon': { color: isWaAktif ? '#065F46' : '#991B1B' },
-            }}
-          />
-
-          {pendingCount > 0 && (
+          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+            <Typography variant="body2" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontWeight: 600, color: theme.palette.text.primary }}>
+              <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}>
+                <IconCalendar size={16} />
+              </Box>
+              {hari}, {tgl} {bln} {thn}
+            </Typography>
+            <Chip size="small" icon={<IconClock size={14} />} label={`${jam}.${mnt} ${tzLabel}`} sx={chipNada('primary')} />
             <Chip
-              label={`${pendingCount} item pending`}
               size="small"
-              sx={{ backgroundColor: '#FEF3C7', color: '#92400E', fontWeight: 600, fontSize: '0.75rem' }}
+              icon={<IconBrandWhatsapp size={14} />}
+              label={isWaAktif ? 'WA Aktif' : 'WA Tidak Aktif'}
+              sx={chipNada(isWaAktif ? 'success' : 'error')}
             />
-          )}
+            {pendingCount > 0 && <Chip size="small" label={`${pendingCount} item pending`} sx={chipNada('warning')} />}
+          </Box>
         </Box>
 
-        {/* Tombol aksi kanan: Export | Scan QR | Absensi Manual | Blast WA */}
+        {/* Aksi cepat: Export | Scan QR | Absensi Manual | Blast WA */}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconFileDownload size={16} />}
-            onClick={() => setExportOpen(true)}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              borderRadius: '8px',
-              color: '#4F46E5',
-              borderColor: '#4F46E5',
-              '&:hover': {
-                backgroundColor: '#4F46E5',
-                borderColor: '#4338CA',
-                color: '#FFFFFF',
-                '& .MuiButton-startIcon': { color: '#FFFFFF' },
-              },
-            }}
-          >
+          <Button variant="outlined" size="small" startIcon={<IconFileDownload size={16} />} onClick={() => setExportOpen(true)} sx={tombol}>
             Export Kehadiran
           </Button>
-
           <Button
             variant="contained"
             size="small"
             startIcon={<IconQrcode size={16} />}
             component={Link}
             to="/dashboard/admin-sekolah/absensi"
-            sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '8px' }}
+            sx={{ ...tombol, background: 'linear-gradient(135deg, #6563E8 0%, #4A48C8 100%)', boxShadow: '0 6px 16px -6px rgba(74,72,200,0.6)' }}
           >
             Scan QR
           </Button>
-
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconPencil size={16} />}
-            component={Link}
-            to="/dashboard/admin-sekolah/absensi-siswa/tambah"
-            sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '8px' }}
-          >
+          <Button variant="outlined" size="small" startIcon={<IconPencil size={16} />} component={Link} to="/dashboard/admin-sekolah/absensi-siswa/tambah" sx={tombol}>
             Absensi Manual
           </Button>
-
           <Button
             variant="outlined"
+            color="success"
             size="small"
             startIcon={<IconBrandWhatsapp size={16} />}
             component={Link}
             to="/dashboard/admin-sekolah/whatsapp"
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              borderRadius: '8px',
-              color: '#059669',
-              borderColor: '#059669',
-              '&:hover': {
-                backgroundColor: '#059669',
-                borderColor: '#047857',
-                color: '#FFFFFF',
-                '& .MuiButton-startIcon': { color: '#FFFFFF' },
-              },
-            }}
+            sx={{ ...tombol, color: 'success.dark', borderColor: 'success.dark' }}
           >
             Blast WA
           </Button>

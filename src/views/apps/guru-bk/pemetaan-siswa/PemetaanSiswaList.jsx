@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Box, Chip, FormControlLabel, MenuItem, Switch } from "@mui/material";
+import { Alert, Box, Card, Chip, FormControlLabel, MenuItem, Switch, Typography } from "@mui/material";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import DistribusiDimensiPanel from "src/apps/guru-bk/pemetaan-siswa/DistribusiDimensiPanel";
 import PemetaanSiswaTable from "src/apps/guru-bk/pemetaan-siswa/List/PemetaanSiswaTable";
 import DetailSiswaDrawer from "src/apps/guru-bk/pemetaan-siswa/DetailSiswaDrawer";
 import PemilihLingkup from "src/components/pemetaan-siswa/PemilihLingkup";
+import KpiPemetaanRow from "src/components/dashboard-guru-bk/KpiPemetaanRow";
+import { masukBertahap, permukaanGlass } from "src/components/glass/glassGaya";
+import { RADIUS_DASBOR } from "src/components/glass/gayaDasbor";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { useRingkasanPemetaan } from "src/components/pemetaan-siswa/useRingkasanPemetaan";
 import { BK_API, DIMENSI, dimensiMeta, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
@@ -110,14 +112,17 @@ const PemetaanSiswaList = () => {
 
   return (
     <PageContainer title="Pemetaan Siswa" description="Monitoring Pemetaan Siswa Guru BK">
-      <ParentCard title="Pemetaan Siswa">
-        {tanpaKelas && (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Anda belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di menu Tim BK.
-          </Alert>
-        )}
-
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mb: 2 }}>
+      {/* Header: judul + filter lingkup & kelas di kanan (tanpa panel, seperti referensi dashboard) */}
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 3, px: { xs: 0.5, md: 1 }, ...masukBertahap(0) }}>
+        <Box sx={{ flex: 1, minWidth: 240 }}>
+          <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", md: "1.875rem" }, fontWeight: 600, letterSpacing: "-0.02em" }}>
+            Pemetaan Siswa
+          </Typography>
+          <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
+            Profil ekonomi, geografis, kesehatan, kendaraan, dan ekstrakurikuler siswa binaan
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
           {isKoordinator && (
             <PemilihLingkup value={lingkupEfektif} onChange={(v) => setFilter({ lingkup: v === LINGKUP.SAYA ? "" : v, kelas: "" })} />
           )}
@@ -126,7 +131,8 @@ const PemetaanSiswaList = () => {
             onChange={(e) => setFilter({ kelas: e.target.value })}
             displayEmpty
             size="small"
-            sx={{ minWidth: 200, height: 40 }}
+            aria-label="Filter kelas"
+            sx={{ minWidth: 200, height: 44, borderRadius: "999px", "& .MuiOutlinedInput-notchedOutline": { borderRadius: "999px" } }}
           >
             <MenuItem value="">Semua kelas{lingkupEfektif === LINGKUP.SAYA ? " saya" : ""}</MenuItem>
             {(ringkasan?.per_kelas || []).map((p) => (
@@ -135,56 +141,89 @@ const PemetaanSiswaList = () => {
             ))}
           </CustomSelect>
         </Box>
+      </Box>
 
-        <DistribusiDimensiPanel
+      {tanpaKelas && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Anda belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di menu Tim BK.
+        </Alert>
+      )}
+
+      <Box sx={{ mb: { xs: 2, md: 2.5 } }}>
+        <KpiPemetaanRow
           ringkasan={ringkasan}
           isLoading={isRingkasanLoading}
-          dimensi={dimensi}
-          kategori={kategori}
-          onPilihDimensi={(kode) => setFilter({ dimensi: kode, kategori: "" })}
-          onPilihKategori={(kode) => setFilter({ kategori: kode, perhatian: "" })}
-          onLihatPerhatian={() => setFilter({ perhatian: dimensi, kategori: "" })}
-        />
-
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
-          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
-            <SearchButton value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Cari nama / NIS" />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={perhatian === PERHATIAN_SEMUA}
-                  onChange={(e) => setFilter({ perhatian: e.target.checked ? PERHATIAN_SEMUA : "", kategori: "" })}
-                />
-              }
-              label="Hanya yang perlu perhatian"
-            />
-            {labelFilterAktif && (
-              <Chip label={labelFilterAktif} color="primary" onDelete={() => setFilter({ kategori: "", perhatian: "" })} />
-            )}
-          </Box>
-          <CustomSelect value={sort} onChange={(e) => setSort(e.target.value)} size="small" sx={{ minWidth: 200, height: 40 }}>
-            <MenuItem value="kelas">Urut: Kelas & Nama</MenuItem>
-            <MenuItem value="perhatian">Urut: Faktor terbanyak</MenuItem>
-          </CustomSelect>
-        </Box>
-
-        <PemetaanSiswaTable
-          siswaList={data?.list || []}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={data?.total || 0}
-          handleChangePage={(_e, p) => setPage(p)}
-          handleChangeRowsPerPage={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
+          onPerhatian={() => setFilter({ perhatian: PERHATIAN_SEMUA, kategori: "" })}
+          onPrioritas={() => {
+            setSort("perhatian");
+            setFilter({ perhatian: PERHATIAN_SEMUA, kategori: "" });
           }}
-          onDetail={setSiswaDetail}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.response?.data?.msg || queryError?.message || "Terjadi kesalahan saat memuat data"}
-          emptyMessage={labelFilterAktif || search ? "Tidak ada siswa yang cocok dengan filter" : undefined}
         />
-      </ParentCard>
+      </Box>
+
+      <DistribusiDimensiPanel
+        ringkasan={ringkasan}
+        isLoading={isRingkasanLoading}
+        dimensi={dimensi}
+        kategori={kategori}
+        onPilihDimensi={(kode) => setFilter({ dimensi: kode, kategori: "" })}
+        onPilihKategori={(kode) => setFilter({ kategori: kode, perhatian: "" })}
+        onLihatPerhatian={() => setFilter({ perhatian: dimensi, kategori: "" })}
+      />
+
+      {/* Daftar siswa: judul di luar kartu (pola "Recent emails" referensi), toolbar + tabel di dalam kartu kaca */}
+      <Box sx={masukBertahap(300)}>
+        <Box sx={{ display: "flex", alignItems: "baseline", gap: 1.5, mb: 1.5, px: 1 }}>
+          <Typography component="h2" sx={{ fontSize: "1.375rem", fontWeight: 600, letterSpacing: "-0.01em" }}>
+            Daftar Siswa
+          </Typography>
+          {!isLoading && (
+            <Typography variant="body1" color="text.secondary">
+              {data?.total ?? 0} siswa
+            </Typography>
+          )}
+        </Box>
+        <Card elevation={0} sx={(theme) => ({ ...permukaanGlass(theme), borderRadius: RADIUS_DASBOR, p: { xs: 2, sm: 3 } })}>
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
+              <SearchButton value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Cari nama / NIS" />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={perhatian === PERHATIAN_SEMUA}
+                    onChange={(e) => setFilter({ perhatian: e.target.checked ? PERHATIAN_SEMUA : "", kategori: "" })}
+                  />
+                }
+                label="Hanya yang perlu perhatian"
+              />
+              {labelFilterAktif && (
+                <Chip label={labelFilterAktif} color="primary" onDelete={() => setFilter({ kategori: "", perhatian: "" })} />
+              )}
+            </Box>
+            <CustomSelect value={sort} onChange={(e) => setSort(e.target.value)} size="small" sx={{ minWidth: 200, height: 40 }}>
+              <MenuItem value="kelas">Urut: Kelas & Nama</MenuItem>
+              <MenuItem value="perhatian">Urut: Faktor terbanyak</MenuItem>
+            </CustomSelect>
+          </Box>
+
+          <PemetaanSiswaTable
+            siswaList={data?.list || []}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={data?.total || 0}
+            handleChangePage={(_e, p) => setPage(p)}
+            handleChangeRowsPerPage={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            onDetail={setSiswaDetail}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.response?.data?.msg || queryError?.message || "Terjadi kesalahan saat memuat data"}
+            emptyMessage={labelFilterAktif || search ? "Tidak ada siswa yang cocok dengan filter" : undefined}
+          />
+        </Card>
+      </Box>
 
       <DetailSiswaDrawer siswa={siswaDetail} onClose={() => setSiswaDetail(null)} />
     </PageContainer>

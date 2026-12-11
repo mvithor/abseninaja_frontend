@@ -66,6 +66,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
       setError("");
       queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-list"] });
+      queryClient.invalidateQueries({ queryKey: ["waka-perangkat-ringkasan"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-detail"] });
       setTimeout(() => {
         navigate(`/dashboard/waka-kurikulum/deadline?semester=${semesterTerpilih}`);

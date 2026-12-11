@@ -219,7 +219,7 @@ const Login = () => {
 
               <AuthLogin
                 title="Selamat datang kembali"
-                subtext="Masuk ke akun Anda untuk melanjutkan ke dashboard Absenin Aja."
+                subtext="Satu halaman masuk untuk guru, staf sekolah, dan orang tua/wali. Anda akan diarahkan ke dashboard sesuai akun."
               />
             </Box>
           </Grid>

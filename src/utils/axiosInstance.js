@@ -22,11 +22,13 @@ const isLogoutRequest = (url) => url?.includes('/api/v1/logout');
 // Penanda isForcingLogout mencegah banyak request paralel yang gagal bersamaan
 // memicu pengalihan berkali-kali, dan tidak dialihkan bila sudah di halaman login.
 let isForcingLogout = false;
-const forceLogout = () => {
+export const forceLogout = () => {
+  // Baca role SEBELUM sesi dibersihkan: orang tua diarahkan ke login orang tua, bukan login staf.
+  const tujuan = '/login';
   store.dispatch(clearUser());
-  if (isForcingLogout || window.location.pathname === '/login') return;
+  if (isForcingLogout || window.location.pathname === tujuan) return;
   isForcingLogout = true;
-  window.location.href = '/login?expired=true';
+  window.location.href = `${tujuan}?expired=true`;
 };
 
 axiosInstance.interceptors.request.use(

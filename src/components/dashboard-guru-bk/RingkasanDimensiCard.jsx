@@ -1,46 +1,89 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, ButtonBase, LinearProgress, Skeleton, Stack, Typography } from '@mui/material';
-import { IconChevronRight } from '@tabler/icons-react';
-import DashboardCard from 'src/components/shared/DashboardCard';
+import { Box, Skeleton, Typography, useTheme } from '@mui/material';
 import { DIMENSI } from 'src/components/pemetaan-siswa/pemetaanConfig';
+import KartuBk from './KartuBk';
+import { isiBergaris, lavender } from 'src/components/glass/gayaDasbor';
+import GrafikKolom, { BarisTooltip } from 'src/components/glass/GrafikKolom';
+import { persen } from './bkUi';
 
-// Satu meter per dimensi: berapa siswa yang perlu perhatian pada dimensi itu dari total binaan.
-// Satu rasio terhadap batas = meter (bukan donut). Klik baris membuka Pemetaan Siswa terfilter.
-const RingkasanDimensiCard = ({ ringkasan, isLoading, onPilihDimensi }) => {
+// Pemetaan per Dimensi sebagai grafik kolom (gaya referensi): tinggi kolom = jumlah siswa yang perlu
+// perhatian pada dimensi itu. Kolom yang disorot berwarna ungu bergaris dengan rincian di atasnya, dan ikut
+// menyorot siswa prioritas terkait (onSorot). Klik kolom membuka Pemetaan Siswa yang terfilter ke dimensi itu.
+const RingkasanDimensiCard = ({ ringkasan, isLoading, onPilihDimensi, onSorot }) => {
+  const theme = useTheme();
+  const mode = theme.palette.mode;
+  const [sorot, setSorot] = useState('');
   const total = ringkasan?.total_siswa || 0;
 
+  const kolom = DIMENSI.map((d) => {
+    const jumlah = ringkasan?.dimensi?.find((x) => x.kode === d.kode)?.jumlah_perhatian ?? 0;
+    return { ...d, jumlah, pct: persen(jumlah, total) };
+  });
+  const tertinggi = kolom.reduce((a, b) => (b.jumlah > a.jumlah ? b : a), kolom[0]);
+  const aktif = sorot || tertinggi?.kode;
+
+  const ubahSorot = (kode) => {
+    setSorot(kode);
+    onSorot?.(kode);
+  };
+
   return (
-    <DashboardCard title="Pemetaan per Dimensi" subtitle="Siswa yang perlu perhatian pada tiap dimensi">
-      <Stack spacing={1}>
-        {DIMENSI.map((d) => {
-          const Icon = d.icon;
-          const jumlah = ringkasan?.dimensi?.find((x) => x.kode === d.kode)?.jumlah_perhatian ?? 0;
-          const pct = total ? Math.round((jumlah / total) * 100) : 0;
-          return (
-            <ButtonBase
-              key={d.kode}
-              onClick={() => onPilihDimensi(d.kode)}
-              sx={{ display: 'block', textAlign: 'left', borderRadius: 1, p: 1, '&:hover': { bgcolor: 'action.hover' } }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
-                <Icon size={18} />
-                <Typography variant="subtitle2" sx={{ flex: 1 }}>{d.label}</Typography>
-                {isLoading ? (
-                  <Skeleton width={70} />
-                ) : (
-                  <Typography variant="subtitle2">
-                    {jumlah}
-                    <Typography component="span" variant="caption" color="text.secondary"> siswa · {pct}%</Typography>
-                  </Typography>
-                )}
-                <IconChevronRight size={16} />
+    <KartuBk
+      title="Pemetaan per Dimensi"
+      subtitle="Siswa yang perlu perhatian pada tiap dimensi"
+      actionLabel={`Buka pemetaan dimensi ${kolom.find((k) => k.kode === aktif)?.label || ''}`.trim()}
+      onAction={() => onPilihDimensi(aktif)}
+    >
+      {isLoading ? (
+        <Skeleton variant="rounded" height={380} sx={{ borderRadius: '20px' }} />
+      ) : (
+        <>
+          {/* Angka utama: dimensi dengan siswa perlu perhatian terbanyak */}
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: 0.5 }}>
+              Paling banyak perlu perhatian · {tertinggi?.label}
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
+              <Typography component="p" sx={{ fontSize: { xs: '2rem', sm: '2.5rem' }, lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                {tertinggi?.jumlah ?? 0}
+                <Box component="span" sx={{ color: 'text.disabled', fontWeight: 500 }}>/{total}</Box>
+              </Typography>
+              <Box component="span" sx={{ px: 1, py: 0.25, borderRadius: '8px', fontSize: '0.8125rem', fontWeight: 600, color: '#fff', bgcolor: '#F0623A' }}>
+                {tertinggi?.pct ?? 0}%
               </Box>
-              <LinearProgress variant="determinate" value={isLoading ? 0 : pct} sx={{ height: 6, borderRadius: 3 }} />
-            </ButtonBase>
-          );
-        })}
-      </Stack>
-    </DashboardCard>
+            </Box>
+          </Box>
+
+          <GrafikKolom
+            ariaLabel="Siswa perlu perhatian per dimensi"
+            aktif={aktif}
+            onSorot={ubahSorot}
+            onPilih={onPilihDimensi}
+            lebarMin={72}
+            kolom={kolom.map((k) => ({
+              kode: k.kode,
+              label: k.label,
+              ikon: k.icon,
+              ariaLabel: `${k.label}: ${k.jumlah} siswa perlu perhatian, ${k.pct}%. Buka pemetaan siswa`,
+              segmen: [{ nilai: k.jumlah, peran: 'utama' }],
+            }))}
+            renderTooltip={(k) => {
+              const d = kolom.find((x) => x.kode === k.kode);
+              return (
+                <>
+                  <BarisTooltip warna={isiBergaris.backgroundColor} nilai={d.jumlah} teks="siswa" />
+                  <BarisTooltip warna={lavender(mode, true)} nilai={`${d.pct}%`} teks="dari binaan" />
+                </>
+              );
+            }}
+          />
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+            Arahkan kursor ke kolom untuk menyorot siswa prioritas terkait. Klik kolom untuk membuka pemetaan siswa per dimensi.
+          </Typography>
+        </>
+      )}
+    </KartuBk>
   );
 };
 
@@ -48,6 +91,7 @@ RingkasanDimensiCard.propTypes = {
   ringkasan: PropTypes.object,
   isLoading: PropTypes.bool,
   onPilihDimensi: PropTypes.func.isRequired,
+  onSorot: PropTypes.func,
 };
 
 export default RingkasanDimensiCard;

@@ -71,11 +71,15 @@ const PenugasanPerangkatCard = ({
             Validasi
           </Button>
         )}
-        <Tooltip title="Pratinjau">
-          <IconButton size="small" onClick={() => onPratinjau(penugasan, dok)}>
-            <IconEye width={18} />
-          </IconButton>
-        </Tooltip>
+        {/* Pratinjau hanya untuk dokumen yang sudah disetujui. Dokumen yang menunggu validasi
+            dibaca lewat dialog Validasi (yang memuat penampil PDF). */}
+        {dok.status === STATUS_PERANGKAT.DISETUJUI && (
+          <Tooltip title="Pratinjau">
+            <IconButton size="small" onClick={() => onPratinjau(penugasan, dok)}>
+              <IconEye width={18} />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title="Unduh">
           <span>
             <IconButton size="small" onClick={() => onUnduh(dok)} disabled={unduhSedangId === dok.id}>

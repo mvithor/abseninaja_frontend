@@ -1,4 +1,6 @@
 import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
+import { useGlass } from 'src/components/glass/glassContext';
+import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { IconBrandWhatsapp, IconAlertTriangle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -73,7 +75,7 @@ const SlotRow = ({ jamMulai, jamSelesai, sudahDiisi, total, timezone }) => {
 
 const ComplianceMapelGuru = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
+  const glass = useGlass();
   const timezone = useSchoolTimezone();
 
   const { data: slots = [], isLoading, isError } = useQuery({
@@ -93,10 +95,7 @@ const ComplianceMapelGuru = () => {
     <Box
       sx={{
         p: 2,
-        borderRadius: '10px',
-        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
-        boxShadow: theme.shadows[1],
-        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        ...permukaanWidget(theme, glass),
         height: '100%',
       }}
     >

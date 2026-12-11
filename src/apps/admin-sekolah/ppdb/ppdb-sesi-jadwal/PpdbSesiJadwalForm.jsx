@@ -31,6 +31,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const safeText = (val) => {
   const s = String(val ?? "").trim();
@@ -394,7 +395,7 @@ const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
                 border: "1px solid",
                 borderColor: "divider",
                 borderRadius: 1,
-                bgcolor: "background.paper",
+                bgcolor: isiKacaRingan,
               }}
             >
               <FormControlLabel

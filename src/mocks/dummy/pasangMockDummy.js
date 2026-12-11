@@ -17,6 +17,8 @@ import { resetBk } from './bkDummy';
 import { resetJurnalBk } from './jurnalBkDummy';
 import { resetJadwalBk } from './jadwalBkDummy';
 import { resetPengaduanBk } from './pengaduanBkDummy';
+import { resetWali } from './waliDummy';
+import { resetWaliMobile } from './waliMobileDummy';
 
 const JEDA_MS = 350;
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +100,7 @@ export const pasangMockDummy = (axiosInstance, getToken) => {
 
   axiosInstance.interceptors.request.use((config) => {
     const isLoginDummy =
-      pathDari(config.url) === '/api/v1/login' && Boolean(cariAkunDummy(bacaBody(config.data)?.email));
+      ['/api/v1/login', '/api/v1/mobile/auth/login'].includes(pathDari(config.url)) && Boolean(cariAkunDummy(bacaBody(config.data)?.email));
     if (isLoginDummy || bacaTokenDummy(getToken())) {
       config.adapter = adapter;
     }
@@ -111,8 +113,11 @@ export const pasangMockDummy = (axiosInstance, getToken) => {
     resetJurnalBk();
     resetJadwalBk();
     resetPengaduanBk();
+    resetWali();
+    resetWaliMobile();
     return 'Data dummy direset. Muat ulang halaman.';
   };
 
-  console.info('[Mode dummy] Aktif. Login: waka@ / guru@ / bk@ / bk2@dummy.abseninaja.id, password dummy123');
+  if (!window.__infoDummy) console.info('[Mode dummy] Aktif. Login: waka@ / guru@ / bk@ / bk2@ / wali@ / wali2@dummy.abseninaja.id, password dummy123');
+  window.__infoDummy = true;
 };

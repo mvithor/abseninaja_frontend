@@ -16,6 +16,7 @@ import { IconBox, IconListNumbers, IconSwitch } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const toFloatOrNull = (val) => {
   if (val === undefined || val === null) return null;
@@ -335,7 +336,7 @@ const TambahPpdbWaveTrackTestRequirementForm = ({ setSuccess, setError }) => {
               border: "1px solid",
               borderColor: "divider",
               borderRadius: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <FormControlLabel
@@ -363,7 +364,7 @@ const TambahPpdbWaveTrackTestRequirementForm = ({ setSuccess, setError }) => {
               border: "1px solid",
               borderColor: "divider",
               borderRadius: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <FormControlLabel

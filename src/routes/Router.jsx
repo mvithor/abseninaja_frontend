@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "src/components/protected-route/ProtectedRoutes";
+import PanggungRute from "src/components/glass/PanggungRute";
 import GerbangKonteksBk from "src/components/pemetaan-siswa/GerbangKonteksBk";
 import GerbangKonteksKantin from "src/apps/admin-kantin/GerbangKonteksKantin";
 import Loadable from "src/layouts/full/shared/loadable/Loadable";
@@ -10,6 +11,25 @@ import { landingRoutes } from "../views/landing/routes";
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
 const BlankLayout = Loadable(lazy(() => import('../layouts/blank/BlankLayout')));
+const LayoutWali = Loadable(lazy(() => import('../layouts/wali/LayoutWali')));
+const BerandaWali = Loadable(lazy(() => import('../views/apps/wali/BerandaWali')));
+const IsiDataWali = Loadable(lazy(() => import('../views/apps/wali/IsiDataWali')));
+const DataAnakWali = Loadable(lazy(() => import('../views/apps/wali/DataAnakWali')));
+// Fitur pemantauan orang tua (PRD Frontend Mobile Wali): API /api/v1/mobile/wali-siswa.
+const KehadiranWali = Loadable(lazy(() => import('../views/apps/wali/KehadiranWali')));
+const JadwalWali = Loadable(lazy(() => import('../views/apps/wali/JadwalWali')));
+const TugasWali = Loadable(lazy(() => import('../views/apps/wali/TugasWali')));
+const TugasDetailWali = Loadable(lazy(() => import('../views/apps/wali/TugasDetailWali')));
+const NilaiWali = Loadable(lazy(() => import('../views/apps/wali/NilaiWali')));
+const IzinWali = Loadable(lazy(() => import('../views/apps/wali/IzinWali')));
+const AjukanIzinWali = Loadable(lazy(() => import('../views/apps/wali/AjukanIzinWali')));
+const PrestasiWali = Loadable(lazy(() => import('../views/apps/wali/PrestasiWali')));
+const PrestasiDetailWali = Loadable(lazy(() => import('../views/apps/wali/PrestasiDetailWali')));
+const EkskulWali = Loadable(lazy(() => import('../views/apps/wali/EkskulWali')));
+const GuruStaffWali = Loadable(lazy(() => import('../views/apps/wali/GuruStaffWali')));
+const NotifikasiWali = Loadable(lazy(() => import('../views/apps/wali/NotifikasiWali')));
+const ProfilWali = Loadable(lazy(() => import('../views/apps/wali/ProfilWali')));
+const LainnyaWali = Loadable(lazy(() => import('../views/apps/wali/LainnyaWali')));
 
 /* ****Dashboard Super Admin***** */
 const DashboardSuperAdmin = Loadable(lazy(() => import('../views/dashboard/SuperAdmin')));
@@ -357,6 +377,7 @@ const PerangkatAjarSaya = Loadable(lazy(() => import('../views/apps/guru-sekolah
 // Perangkat Ajar
 const PerangkatAjarGuruList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/perangkat-ajar/PerangkatAjarGuruList')));
 const PerangkatAjarGuruDetail = Loadable(lazy(() => import('../views/apps/waka-kurikulum/perangkat-ajar/PerangkatAjarGuruDetail')));
+const ValidasiPerangkatAjar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/validasi/ValidasiPerangkatAjar')));
 // Deadline Perangkat Ajar
 const DeadlinePerangkatAjarList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarList')));
 const DeadlinePerangkatAjarAdd = Loadable(lazy(() => import('../views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarAdd')));
@@ -380,11 +401,42 @@ const Router = [
         element: <BlankLayout />, 
         children: [
           { path: '/login', element: <Login /> },
+          // Alamat lama login orang tua: kini satu halaman login untuk semua peran.
+          { path: '/wali/masuk', element: <Navigate to="/login" replace /> },
           { path: '/404', element: <Error /> },
           { path: '/privacy-policy', element: <PrivacyPolicy/> },
           { path: '/forbidden', element: <Forbidden /> },
           { path: '/aktivasi/:token', element: <Activation /> },
           { path: '*', element: <Navigate to="/404" /> },
+        ],
+    },
+    {
+        // Portal Orang Tua / Wali: layout sendiri (mobile-first), bukan FullLayout dengan sidebar.
+        path: '/dashboard/wali',
+        element: <ProtectedRoute allowedRoles={['wali siswa']} requirePortal="wali" />,
+        children: [
+            {
+                element: <LayoutWali />,
+                children: [
+                    { path: '', element: <BerandaWali /> },
+                    { path: 'data-anak', element: <DataAnakWali /> },
+                    { path: 'isi/:siswaId/:bagian', element: <IsiDataWali /> },
+                    { path: 'kehadiran', element: <KehadiranWali /> },
+                    { path: 'jadwal', element: <JadwalWali /> },
+                    { path: 'tugas', element: <TugasWali /> },
+                    { path: 'tugas/:id', element: <TugasDetailWali /> },
+                    { path: 'nilai', element: <NilaiWali /> },
+                    { path: 'izin', element: <IzinWali /> },
+                    { path: 'izin/ajukan', element: <AjukanIzinWali /> },
+                    { path: 'prestasi', element: <PrestasiWali /> },
+                    { path: 'prestasi/:id', element: <PrestasiDetailWali /> },
+                    { path: 'ekskul', element: <EkskulWali /> },
+                    { path: 'guru', element: <GuruStaffWali /> },
+                    { path: 'notifikasi', element: <NotifikasiWali /> },
+                    { path: 'profil', element: <ProfilWali /> },
+                    { path: 'lainnya', element: <LainnyaWali /> },
+                ],
+            },
         ],
     },
     {
@@ -402,7 +454,10 @@ const Router = [
             {
                 path: 'dashboard/admin-sekolah',
                 element: <ProtectedRoute allowedRoles={['admin sekolah']}/>,
-                children: [
+                children: [{
+                  // Tema kaca untuk SEMUA halaman Admin Sekolah (dashboard dan seluruh fitur) dari satu titik.
+                  element: <PanggungRute />,
+                  children: [
                     { path: '', element: <DashboardAdminSekolah /> },
                     // Absensi Siswa
                     { path: 'absensi-siswa', element: <AbsensiList/> },
@@ -642,7 +697,7 @@ const Router = [
                     { path: 'ppdb-input-nilai', element: <PpdbInputNilaiList/> },
                     { path: 'ppdb-input-nilai/detail/:participant_id', element: <PpdbInputNilaiDetail/> },
                 
-                ]
+                ]}]
             },
             {
                 path: 'dashboard/super-admin',
@@ -737,6 +792,8 @@ const Router = [
                     // Perangkat Ajar
                     { path: 'perangkat-ajar', element: <PerangkatAjarGuruList/> },
                     { path: 'perangkat-ajar/guru/:guruId', element: <PerangkatAjarGuruDetail/> },
+                    // Validasi dibuka di tab baru (pratinjau PDF besar)
+                    { path: 'perangkat-ajar/guru/:guruId/validasi/:dokumenId', element: <ValidasiPerangkatAjar/> },
                     // Deadline Perangkat Ajar
                     { path: 'deadline', element: <DeadlinePerangkatAjarList/> },
                     { path: 'deadline/tambah', element: <DeadlinePerangkatAjarAdd/> },

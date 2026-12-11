@@ -9,7 +9,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import SearchButton from "src/components/button-group/SearchButton";
 import PerangkatAjarGuruHeader from "src/apps/waka-kurikulum/perangkat-ajar/Detail/PerangkatAjarGuruHeader";
 import PenugasanPerangkatCard from "src/apps/waka-kurikulum/perangkat-ajar/Detail/PenugasanPerangkatCard";
-import ValidasiDialog from "src/apps/waka-kurikulum/validasi/ValidasiDialog";
+import { bukaTabValidasi, useDengarValidasi } from "src/apps/waka-kurikulum/validasi/kanalValidasi";
 import BukaKunciDialog from "src/apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog";
 import PemilihSemester from "src/components/perangkat-ajar/PemilihSemester";
 import FilterVerifikasi from "src/components/perangkat-ajar/FilterVerifikasi";
@@ -50,7 +50,6 @@ const PerangkatAjarGuruDetail = () => {
   const [verifikasi, setVerifikasi] = useState(VERIFIKASI.SEMUA);
   const [pratinjau, setPratinjau] = useState(null);
   const [riwayat, setRiwayat] = useState(null);
-  const [validasi, setValidasi] = useState(null);
   const [bukaKunci, setBukaKunci] = useState(null);
   const [kunciKembali, setKunciKembali] = useState(null);
   const queryClient = useQueryClient();
@@ -92,17 +91,16 @@ const PerangkatAjarGuruDetail = () => {
     setRiwayat({ dokumenId: dok.id, judul: judulDokumen(penugasan, dok) });
   };
 
-  const handleValidasi = (penugasan, dok) => setValidasi({ guru: data?.guru, penugasan, dokumen: dok });
+  // Validasi dibuka di tab baru agar pratinjau dokumen tampil besar.
+  const handleValidasi = (_penugasan, dok) => bukaTabValidasi(safeId, dok.id, semesterId);
 
   const tampilkanSukses = (msg) => {
     setSuccess(msg);
     setTimeout(() => setSuccess(""), 4000);
   };
 
-  const handleValidasiSukses = (msg) => {
-    setValidasi(null);
-    tampilkanSukses(msg);
-  };
+  // Tab validasi mengabarkan hasilnya; data detail ikut disegarkan oleh useDengarValidasi.
+  useDengarValidasi((msg) => msg && tampilkanSukses(msg));
 
   const handleBukaKunci = (penugasan, dok) => setBukaKunci({ guru: data?.guru, penugasan, dokumen: dok });
 
@@ -277,15 +275,6 @@ const PerangkatAjarGuruDetail = () => {
         </DialogActions>
       </Dialog>
 
-      {validasi && (
-        <ValidasiDialog
-          key={validasi.dokumen.id}
-          target={validasi}
-          timezone={timezone}
-          onClose={() => setValidasi(null)}
-          onSuccess={handleValidasiSukses}
-        />
-      )}
     </PageContainer>
   );
 };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from "@mui/material";
 import Grid from "@mui/material/Grid";
-import { IconAlertOctagon, IconArrowLeft, IconShieldLock } from "@tabler/icons-react";
+import { IconArrowLeft, IconShieldLock } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
@@ -12,6 +12,7 @@ import ChildCard from "src/components/shared/ChildCard";
 import PercakapanPelapor from "src/apps/guru-bk/pengaduan/Detail/PercakapanPelapor";
 import CatatanInternal from "src/apps/guru-bk/pengaduan/Detail/CatatanInternal";
 import KelolaPengaduanPanel from "src/apps/guru-bk/pengaduan/Detail/KelolaPengaduanPanel";
+import StatusChipBk from "src/components/dashboard-guru-bk/StatusChipBk";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { metaStatusPengaduan, metaUrgensi } from "src/components/pengaduan-bk/pengaduanConfig";
@@ -77,9 +78,12 @@ const PengaduanDetail = () => {
               <Stack spacing={2}>
                 <ChildCard>
                   <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1 }}>
-                    {p.urgensi?.kode === "darurat" && <IconAlertOctagon size={20} />}
                     <Typography variant="h5">{p.kategori?.label}</Typography>
-                    <Chip size="small" label={metaUrgensi(p.urgensi?.kode).label} color={metaUrgensi(p.urgensi?.kode).color} />
+                    <StatusChipBk
+                      kind="urgensi"
+                      value={p.urgensi?.kode || "normal"}
+                      label={`Urgensi ${metaUrgensi(p.urgensi?.kode).label}`}
+                    />
                     <Chip size="small" variant="outlined" label={metaStatusPengaduan(p.status?.kode).label} color={metaStatusPengaduan(p.status?.kode).color} />
                   </Box>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

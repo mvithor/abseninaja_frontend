@@ -47,7 +47,6 @@ import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import axiosInstance from "src/utils/axiosInstance";
 
 const URL_JURNAL = "/dashboard/guru-bk/jurnal";
-const LIMIT_AWAL = 50;
 const FILTER_KOSONG = { jenis_layanan: "", kategori: "", status: "" };
 const RENTANG_CEPAT = [
   { kode: "hari", label: "Hari ini", hari: 0 },
@@ -86,7 +85,8 @@ const JurnalHarianPage = () => {
   const [success, setSuccess] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(LIMIT_AWAL);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draft, setDraft] = useState(FILTER_KOSONG);
   const [detail, setDetail] = useState(null);
@@ -105,13 +105,16 @@ const JurnalHarianPage = () => {
         },
         { replace: true },
       );
-      setLimit(LIMIT_AWAL);
+      setPage(0);
     },
     [setSearchParams],
   );
 
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 400);
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(0);
+    }, 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -124,8 +127,9 @@ const JurnalHarianPage = () => {
     kategori: filters.kategori || undefined,
     status: filters.status || undefined,
     q: search || undefined,
-    page: 1,
-    limit,
+    // "All" (-1) = tanpa limit; server mengembalikan semua baris.
+    page: rowsPerPage === -1 ? 1 : page + 1,
+    limit: rowsPerPage === -1 ? undefined : rowsPerPage,
   };
 
   const { data, isLoading, isError, error: queryError } = useQuery({
@@ -257,6 +261,14 @@ const JurnalHarianPage = () => {
         <JurnalHarianList
           entriList={data?.list || []}
           hariIni={hariIni}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          totalCount={data?.total ?? 0}
+          handleChangePage={(_e, p) => setPage(p)}
+          handleChangeRowsPerPage={(e) => {
+            setRowsPerPage(parseInt(e.target.value, 10));
+            setPage(0);
+          }}
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.message || "Terjadi kesalahan saat memuat jurnal"}
@@ -268,14 +280,6 @@ const JurnalHarianPage = () => {
           onHapus={setHapus}
           onTambah={() => navigate(`${URL_JURNAL}/tambah`)}
         />
-
-        {data && data.total > data.list.length && (
-          <Box sx={{ textAlign: "center", mt: 2 }}>
-            <Button variant="outlined" onClick={() => setLimit((l) => l + LIMIT_AWAL)} sx={{ textTransform: "none" }}>
-              Tampilkan lebih banyak ({data.list.length} dari {data.total})
-            </Button>
-          </Box>
-        )}
       </ParentCard>
 
       <Dialog open={filterOpen} onClose={() => setFilterOpen(false)} fullWidth maxWidth="sm">

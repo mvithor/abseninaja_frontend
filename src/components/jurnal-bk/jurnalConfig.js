@@ -68,3 +68,16 @@ export const invalidasiJurnal = (queryClient) =>
 
 // Status izin baca catatan rahasia oleh koordinator (diputuskan penulis catatan).
 export const STATUS_AKSES = Object.freeze({ DIMINTA: 'diminta', DISETUJUI: 'disetujui', DITOLAK: 'ditolak', DICABUT: 'dicabut' });
+
+/**
+ * Penanda izin baca catatan rahasia untuk daftar/timeline. Dilihat penulis (diminta/dibagikan) atau
+ * koordinator (menunggu/dibaca dengan izin). Null bila tidak ada yang perlu ditandai.
+ */
+export const chipAksesCatatan = (entri) => {
+  const statusAkses = entri?.akses_koordinator?.status;
+  if (entri?.dibaca_dengan_izin) return { label: 'Dibaca dengan izin', color: 'success' };
+  if (entri?.bisa_ubah && statusAkses === STATUS_AKSES.DIMINTA) return { label: 'Izin baca diminta', color: 'warning' };
+  if (entri?.bisa_ubah && statusAkses === STATUS_AKSES.DISETUJUI) return { label: 'Dibagikan ke koordinator', color: 'info' };
+  if (!entri?.bisa_ubah && statusAkses === STATUS_AKSES.DIMINTA) return { label: 'Menunggu izin', color: 'default' };
+  return null;
+};

@@ -1,4 +1,6 @@
 import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
+import { useGlass } from 'src/components/glass/glassContext';
+import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { IconBrandWhatsapp } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -12,6 +14,7 @@ const BAR_COLORS = ['#EF4444', '#F97316', '#FBBF24', '#A3E635', '#6EE7B7'];
 
 const AlphaPerKelas = () => {
   const theme = useTheme();
+  const glass = useGlass();
   const isDark = theme.palette.mode === 'dark';
 
   const { data: alpha = [], isLoading, isError } = useQuery({
@@ -29,10 +32,7 @@ const AlphaPerKelas = () => {
     <Box
       sx={{
         p: 2,
-        borderRadius: '10px',
-        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
-        boxShadow: theme.shadows[1],
-        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        ...permukaanWidget(theme, glass),
         height: '100%',
       }}
     >

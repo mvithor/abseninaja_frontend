@@ -1,4 +1,6 @@
 import { Box, Typography, Divider, CircularProgress, useTheme } from '@mui/material';
+import { useGlass } from 'src/components/glass/glassContext';
+import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 
@@ -34,7 +36,7 @@ const Row = ({ label, value, valueNode }) => (
 
 const StatistikSekolah = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
+  const glass = useGlass();
 
   const { data: siswa, isLoading: l1 } = useQuery({ queryKey: ['jumlahSiswa'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/siswa'), staleTime: 300000 });
   const { data: kelas, isLoading: l2 } = useQuery({ queryKey: ['jumlahKelas'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/kelas'), staleTime: 300000 });
@@ -50,10 +52,7 @@ const StatistikSekolah = () => {
     <Box
       sx={{
         p: 2,
-        borderRadius: '10px',
-        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
-        boxShadow: theme.shadows[1],
-        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        ...permukaanWidget(theme, glass),
       }}
     >
       <Typography variant="overline" fontWeight={700} sx={{ color: 'text.secondary', letterSpacing: 1 }}>
