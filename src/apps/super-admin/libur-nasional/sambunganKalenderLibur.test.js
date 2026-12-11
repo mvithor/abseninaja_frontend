@@ -2,7 +2,7 @@
 // penguncian, dan keadaan layar. Komponen anak tidak dijalankan; prop yang diterimanya dibaca dan dipanggil.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
@@ -55,7 +55,6 @@ function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
     queryClient: new QueryClient(),
     state: { user: { userId: 7 } },
     navigate: (tujuan) => navigasi.push(tujuan),
-    ...lingkungan,
     useQuery: (opsi) => {
       opsiKueri.push(opsi);
       const isi = typeof kueri === 'function' ? kueri(opsi) : kueri;
@@ -65,6 +64,8 @@ function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
       opsiMutasi.push(opsi);
       return { mutate: (isi) => kiriman.push(isi), isPending: sedangKirim };
     },
+    // Terakhir: lingkungan uji boleh mengganti useQuery (mis. dengan observer nyata).
+    ...lingkungan,
   };
   const r = renderDangkal(komponen, props);
   return {
@@ -247,14 +248,17 @@ describe('data: satu panggilan per tahun, tanpa N+1', () => {
     bawah.render();
     assert.equal(toolbarProps(bawah).sebelumnyaNonaktif, true);
     assert.equal(toolbarProps(bawah).berikutnyaNonaktif, false);
-    assert.deepEqual(terbaru(bawah).map((o) => [o.queryKey[2], o.enabled]), [[batas.min, true], [batas.min, false]]);
+    const [kueriA, kueriB] = terbaru(bawah);
+    assert.deepEqual([kueriA.queryKey[2], kueriA.enabled, kueriB.enabled], [batas.min, true, false]);
+    // Kueri kedua yang nonaktif tidak boleh berkunci sama dengan kueri pertama (lihat uji regresi TanStack Query nyata).
+    assert.notDeepEqual(kueriB.queryKey, kueriA.queryKey);
 
     const atas = halaman();
     keBulan(atas, `${batas.maks}-12`);
     atas.render();
     assert.equal(toolbarProps(atas).berikutnyaNonaktif, true);
     assert.equal(toolbarProps(atas).sebelumnyaNonaktif, false);
-    assert.ok(atas.opsiKueri.every((o) => o.queryKey[2] <= batas.maks));
+    assert.ok(atas.opsiKueri.filter((o) => o.enabled).every((o) => o.queryKey[2] <= batas.maks));
   });
 
   it('Tabel: satu tahun, panah tahun, dan baris tahun lain dari cache tidak ikut', () => {
@@ -585,5 +589,197 @@ describe('isian bersama halaman form dan dialog', () => {
     const bersama = cariNama(pohon, 'IsianLibur');
     assert.ok(bersama);
     assert.equal(bersama.props.tata, undefined);
+  });
+});
+
+describe('kueri nyata: invalidasi dan muat ulang selalu membawa tahun yang benar', () => {
+  // Memakai QueryClient dan QueryObserver NYATA (bukan tiruan useQuery): dua observer berkunci sama berbagi satu Query
+  // dan queryFn yang terakhir dipasang menang, jadi kesalahan kunci hanya tampak di sini.
+  const tunggu = async (klien) => {
+    for (let i = 0; i < 200 && klien.isFetching() > 0; i += 1) await new Promise((r) => { setTimeout(r, 5); });
+  };
+
+  function pasangNyata() {
+    const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const pengamat = [];
+    let urut = 0;
+    const layar = pasang(m.daftar.DaftarLibur, { userId: 7 }, { data: [] }, {
+      queryClient: klien,
+      // Halaman memanggil tepat dua useQuery per render (satu per tahun yang mungkin); urutannya menentukan pengamat,
+      // seperti slot hook di React.
+      useQuery: (opsi) => {
+        const n = urut % 2;
+        urut += 1;
+        if (!pengamat[n]) {
+          pengamat[n] = new QueryObserver(klien, opsi);
+          pengamat[n].subscribe(() => {});
+        } else {
+          pengamat[n].setOptions(opsi);
+        }
+        return pengamat[n].getCurrentResult();
+      },
+    });
+    return { klien, layar, bongkar: () => pengamat.forEach((p) => p.destroy()) };
+  }
+  const tahunPanggilan = () => globalThis.__panggilan.map((p) => p.tahun);
+  const mulaiCatat = async (klien) => { await tunggu(klien); globalThis.__panggilan = []; };
+
+  /**
+   * `aktif`: tahun yang sedang dibuka layar. Invalidasi dan muat ulang kueri aktif hanya menyentuh tahun itu;
+   * `refetchQueries` tanpa tipe juga menyegarkan tahun yang tinggal di cache (perilaku TanStack, bukan panggilan
+   * baru dari layar), dan keduanya wajib membawa tahun sebenarnya, tidak pernah undefined.
+   */
+  async function periksa(klien, ket, aktif) {
+    for (const [nama, aksi, harapan] of [
+      ['invalidateQueries', () => klien.invalidateQueries({ queryKey: kunciLiburNasional(7) }), aktif],
+      ['refetchQueries aktif', () => klien.refetchQueries({ queryKey: kunciLiburNasional(7), type: 'active' }), aktif],
+      ['refetchQueries semua', () => klien.refetchQueries({ queryKey: kunciLiburNasional(7) }), null],
+    ]) {
+      await mulaiCatat(klien);
+      await aksi();
+      await tunggu(klien);
+      const hasil = tahunPanggilan().sort();
+      assert.ok(hasil.length > 0 && hasil.every((t) => Number.isInteger(t)), `${ket}, ${nama}: tahun tidak boleh undefined (${hasil})`);
+      if (harapan) assert.deepEqual(hasil, harapan, `${ket}, ${nama}`);
+      else assert.deepEqual([...new Set(hasil)], hasil, `${ket}, ${nama}: satu panggilan per tahun`);
+    }
+  }
+
+  it('satu tahun: invalidasi dan muat ulang memanggil server dengan tahun itu, tidak pernah tanpa tahun', async () => {
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      keBulan(layar, bulan(6));
+      layar.render();
+      await tunggu(klien);
+      await periksa(klien, 'satu tahun', [TAHUN]);
+    } finally {
+      bongkar();
+    }
+  });
+
+  it('dua tahun (kisi melewati batas tahun): satu panggilan per tahun, masing-masing dengan tahunnya', async () => {
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      keBulan(layar, bulan(12));
+      layar.render();
+      await tunggu(klien);
+      await periksa(klien, 'dua tahun', [TAHUN, TAHUN + 1]);
+    } finally {
+      bongkar();
+    }
+  });
+
+  it('pindah dari kisi dua tahun ke bulan satu tahun lalu invalidasi: hanya tahun aktif, tanpa tahun kosong', async () => {
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      keBulan(layar, bulan(12));
+      layar.render();
+      await tunggu(klien);
+      keBulan(layar, bulan(6));
+      layar.render();
+      await periksa(klien, 'kembali ke satu tahun', [TAHUN]);
+    } finally {
+      bongkar();
+    }
+  });
+
+  it('Tabel (selalu satu tahun) memuat ulang dengan tahunnya', async () => {
+    const { klien, layar, bongkar } = pasangNyata();
+    try {
+      keTabel(layar);
+      layar.render();
+      await tunggu(klien);
+      await periksa(klien, 'tabel', [TAHUN]);
+    } finally {
+      bongkar();
+    }
+  });
+});
+
+describe('perbaikan hasil tinjauan', () => {
+  const sesi = () => ({ sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() });
+  const denganDokumen = (jalankan) => {
+    const fokus = [];
+    const pemicu = {
+      tagName: 'BUTTON', isConnected: true, closest: () => null, focus: () => fokus.push('pemicu'),
+    };
+    const asli = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', { value: { activeElement: pemicu }, configurable: true, writable: true });
+    const selesai = () => {
+      if (asli) Object.defineProperty(globalThis, 'document', asli);
+      else delete globalThis.document;
+    };
+    return Promise.resolve(jalankan(fokus)).finally(selesai);
+  };
+  const tunggu = () => new Promise((r) => { setTimeout(r, 15); });
+
+  it('Hapus dari dialog yang gagal biasa memulihkan fokus ke pemicu; simpan yang gagal biasa tidak (dialog tetap terbuka)', async () => {
+    await denganDokumen(async (fokus) => {
+      const butir = libur(jauh);
+      const layar = halaman({ data: [butir] });
+      kalenderProps(layar).onPilihBatang({ libur: butir });
+      dialogProps(layar).onHapus(butir);
+      cariNama(layar.render(), 'DialogKonfirmasi').props.onKonfirmasi();
+      layar.opsiMutasi.at(-1).onError({ response: { status: 400, data: { msg: 'Ditolak' } } }, layar.kiriman[0], sesi());
+      await tunggu();
+      assert.deepEqual(fokus, ['pemicu']);
+      assert.equal(galatHalaman(layar), 'Ditolak');
+      assert.equal(cariNama(layar.render(), 'DialogKonfirmasi'), null);
+    });
+
+    // Kontrol positif: simpan gagal biasa membiarkan dialog terbuka dan fokus tidak dipindahkan.
+    await denganDokumen(async (fokus) => {
+      const layar = halaman();
+      kalenderProps(layar).onTambah({ tanggal: jauh });
+      layar.opsiMutasi.at(-1).onError({ response: { status: 400, data: { msg: 'Ditolak' } } }, tulis('tambah', jauh), sesi());
+      await tunggu();
+      assert.deepEqual(fokus, []);
+      assert.ok(dialogProps(layar));
+    });
+  });
+
+  it('kalender terkunci juga saat sedang menyimpan', () => {
+    const layar = halaman();
+    assert.equal(kalenderProps(layar).terkunci, false);
+    layar.setKirim(true);
+    assert.equal(kalenderProps(layar).terkunci, true);
+  });
+
+  it('ikon Tambah di baris alat dekoratif (aria-hidden)', () => {
+    const layar = halaman();
+    for (const teks of ['Tempel Massal', 'Tambah Libur']) {
+      assert.equal(tombol(layar, teks).props.icon.props['aria-hidden'], 'true');
+    }
+  });
+
+  it('konfirmasi hapus memakai nama cadangan bila nama kosong; nama berisi tetap dipakai (kontrol positif)', () => {
+    const sebut = (nama, tanggal) => {
+      const butir = libur(tanggal, { nama });
+      const layar = halaman({ data: [butir] });
+      keTabel(layar);
+      cariNama(layar.render(), 'LiburTable').props.handleDelete(butir);
+      const dialog = cariNama(layar.render(), 'DialogKonfirmasi') ?? dialogAlasan(layar);
+      return dialog.props.isi;
+    };
+    for (const kosong of ['', '   ', null, undefined]) {
+      assert.match(sebut(kosong, jauh), /^Libur nasional, /);
+      assert.match(sebut(kosong, lampau), /^Libur nasional, /);
+    }
+    assert.match(sebut('  Hari Raya ', jauh), /^Hari Raya, /);
+  });
+
+  it('cari yang menyembunyikan chip tidak membuat tanggalnya dianggap kosong', () => {
+    const butir = libur(jauh, { nama: 'Hari Raya' });
+    const layar = halaman({ data: [butir] });
+    keBulan(layar, jauh.slice(0, 7));
+    // Kontrol positif: tanpa kata cari, chip tampil dan tanggalnya terisi.
+    assert.equal(kalenderProps(layar).batang.length, 1);
+    assert.ok(kalenderProps(layar).terisi[jauh]);
+    cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'tidak cocok' } });
+    assert.equal(kalenderProps(layar).batang.length, 0);
+    assert.ok(kalenderProps(layar).terisi[jauh], 'sel tetap terisi walau chip tersaring');
+    assert.equal(kalenderProps(layar).terisi[jauh].length, 1);
+    // Tanggal yang memang kosong tetap kosong.
+    assert.equal(kalenderProps(layar).terisi[geserHari(jauh, 1)], undefined);
   });
 });

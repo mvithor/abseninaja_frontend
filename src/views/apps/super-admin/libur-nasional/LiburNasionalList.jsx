@@ -28,7 +28,7 @@ import LiburTable from 'src/apps/super-admin/libur-nasional/LiburTable';
 import DialogLibur from 'src/apps/super-admin/libur-nasional/Kalender/DialogLibur';
 import KalenderLibur from 'src/apps/super-admin/libur-nasional/Kalender/KalenderLibur';
 import {
-  BUTIR_LEGENDA_LIBUR, KUNCI_TAMPILAN_LIBUR, batasPanahBulan, batasPanahTahun, bulanAwal, bulanSesudahSimpan, gabungLibur,
+  BUTIR_LEGENDA_LIBUR, KUNCI_TAMPILAN_LIBUR, NAMA_LIBUR_CADANGAN, batasPanahBulan, batasPanahTahun, bulanAwal, bulanSesudahSimpan, gabungLibur,
   pindahTahunBulan, petaTanggalLibur, saringEventLibur, susunEventLibur, tahunUntukTampilan,
 } from 'src/apps/super-admin/libur-nasional/Kalender/susunLibur';
 import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
@@ -37,6 +37,7 @@ import ToolbarKalender from 'src/apps/admin-sekolah/agenda-akademik/Kalender/Too
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
 
+const KUNCI_TANPA_TAHUN = 'tanpa-tahun';
 const PESAN_BERHASIL = { tambah: 'Libur nasional ditambahkan.', ubah: 'Libur nasional diperbarui.', hapus: 'Libur nasional dihapus.' };
 const PERINGATAN_SERVER = (
   'Server meminta konfirmasi untuk tanggal ini. Perubahan langsung berlaku di semua sekolah yang tercakup.'
@@ -75,8 +76,11 @@ export const DaftarLibur = ({ userId }) => {
     retry: ulangiMuat,
     enabled: tahunMuat.length > 0,
   });
+  // Saat tahun kedua tidak ada, kuncinya TIDAK boleh sama dengan milik daftarA: dua observer berkunci sama berbagi satu
+  // Query, dan queryFn daftarB (tahun undefined) akan menimpa milik daftarA sehingga invalidasi, muat ulang, dan fokus
+  // jendela memanggil server tanpa tahun. Kunci cadangan ini nonaktif dan tidak pernah dipanggil.
   const daftarB = useQuery({
-    queryKey: kunciLiburNasional(userId, tahunB ?? tahunA),
+    queryKey: kunciLiburNasional(userId, tahunB ?? KUNCI_TANPA_TAHUN),
     queryFn: () => ambilLiburNasional(axiosInstance, tahunB),
     retry: ulangiMuat,
     enabled: tahunB !== undefined,
@@ -116,7 +120,9 @@ export const DaftarLibur = ({ userId }) => {
       setAkanDihapus(null);
       setMenungguAlasan(null);
       // Hasil belum pasti ditampilkan panel kunci; daftar yang usang dimuat ulang. Keduanya menutup dialog.
-      if (info.hasilTidakPasti || info.usang) {
+      // Hapus yang gagal biasa juga: dialog libur sudah ditutup sebelum konfirmasi hapus, jadi fokus dipulihkan di sini.
+      // Simpan yang gagal biasa membiarkan dialog terbuka dan galatnya tampil di dalamnya.
+      if (info.hasilTidakPasti || info.usang || permintaan.aksi === 'hapus') {
         setDialog(null);
         kembaliKePemicu();
       }
@@ -176,7 +182,9 @@ export const DaftarLibur = ({ userId }) => {
     if (peringatan) setMenungguAlasan({ permintaan, peringatan });
     else kirim(permintaan);
   };
-  const sebutan = akanDihapus ? `${akanDihapus.libur.nama}, ${formatTanggal(akanDihapus.libur.tanggal)}.` : '';
+  const sebutan = akanDihapus
+    ? `${String(akanDihapus.libur.nama ?? '').trim() || NAMA_LIBUR_CADANGAN}, ${formatTanggal(akanDihapus.libur.tanggal)}.`
+    : '';
 
   const kata = cari.trim().toLowerCase();
   const dataA = tahunMuat.length > 0 ? daftarA.data : undefined;
@@ -187,7 +195,8 @@ export const DaftarLibur = ({ userId }) => {
     .filter((l) => String(l.nama).toLowerCase().includes(kata));
   const semuaChip = useMemo(() => susunEventLibur(semuaLibur), [semuaLibur]);
   const chip = useMemo(() => saringEventLibur(semuaChip, cari), [semuaChip, cari]);
-  const terisi = useMemo(() => petaTanggalLibur(chip), [chip]);
+  // Dari SEMUA chip, bukan hasil cari: tanggal yang sudah berlibur tetap tidak dapat ditambah ganda saat pencarian aktif.
+  const terisi = useMemo(() => petaTanggalLibur(semuaChip), [semuaChip]);
   const panah = tampilanBulan ? batasPanahBulan(bulan, batas) : batasPanahTahun(tahun, batas);
   const kosongTahunIni = !memuat && !pesanGalat && !semuaLibur.some((l) => String(l.tanggal).startsWith(`${tahun}-`));
 
@@ -223,14 +232,14 @@ export const DaftarLibur = ({ userId }) => {
           <SearchButton value={cari} onChange={(e) => { setCari(e.target.value); setPage(0); }} placeholder="Cari Libur" />
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, ml: 'auto' }}>
             <AddButton
-              icon={<IconPlus size={20} color="white" />}
+              icon={<IconPlus size={20} color="white" aria-hidden="true" />}
               onClick={() => navigate(`${URL_LIBUR_NASIONAL}/tempel`)}
               disabled={kunci.terkunci || mengirim}
             >
               Tempel Massal
             </AddButton>
             <AddButton
-              icon={<IconPlus size={20} color="white" />}
+              icon={<IconPlus size={20} color="white" aria-hidden="true" />}
               onClick={tambahDariTombol}
               disabled={kunci.terkunci || mengirim}
             >
@@ -260,7 +269,7 @@ export const DaftarLibur = ({ userId }) => {
               hariIni={hariIni}
               memuat={memuat && !pesanGalat}
               galat={pesanGalat}
-              terkunci={kunci.terkunci}
+              terkunci={kunci.terkunci || mengirim}
               onCobaLagi={muatUlang}
               onTambah={bukaTambah}
               onPilihBatang={bukaChip}
