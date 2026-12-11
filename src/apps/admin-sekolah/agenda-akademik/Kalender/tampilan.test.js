@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  KUNCI_TAMPILAN, PILIHAN_TAMPILAN, TAMPILAN_TERSEDIA, bacaTampilan, penyimpanLokal, simpanTampilan,
+  KUNCI_TAMPILAN, PILIHAN_TAMPILAN, TAMPILAN_TERSEDIA, bacaTampilan, penyimpanLokal, simpanTampilan, terimaTampilan,
 } from './tampilan.js';
 
 const penyimpanTiruan = (isi = {}) => ({
@@ -52,5 +52,16 @@ describe('pilihan tampilan', () => {
   it('urutan Bulan, Tahun, Tabel; yang tersedia sama dengan yang boleh diingat', () => {
     assert.deepEqual(PILIHAN_TAMPILAN.map((p) => p.label), ['Bulan', 'Tahun', 'Tabel']);
     assert.deepEqual(PILIHAN_TAMPILAN.filter((p) => p.tersedia).map((p) => p.nilai), [...TAMPILAN_TERSEDIA]);
+  });
+});
+
+describe('menerima pilihan tampilan', () => {
+  it('menerima yang tersedia dan menolak Tahun, nilai asing, dan kosong', () => {
+    assert.equal(terimaTampilan('bulan'), 'bulan');
+    assert.equal(terimaTampilan('tabel'), 'tabel');
+    assert.equal(terimaTampilan('tahun'), null);
+    assert.equal(terimaTampilan('asing'), null);
+    assert.equal(terimaTampilan(null), null);
+    assert.equal(terimaTampilan(undefined), null);
   });
 });

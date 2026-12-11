@@ -113,6 +113,21 @@ describe('batang terkunci', () => {
     assert.equal(b.title, 'Libur nasional');
   });
 
+  it('judul kosong atau hanya spasi memakai nama cadangan; judul berisi tetap dipakai (kontrol positif)', () => {
+    const nasional = (judul) => susunBatang({
+      agenda: [], hari: [hari('2026-12-25', { sumber: 'LIBUR_NASIONAL', sifat: 'LIBUR', judul })],
+    })[0].title;
+    const lama = (judul) => susunBatang({
+      agenda: [], hari: [hari('2026-12-02', { sumber: 'HARI_KHUSUS_LAMA', sifat: 'PULANG_CEPAT', judul })],
+    })[0].title;
+    for (const kosong of ['', '   ', '\t', null, undefined]) {
+      assert.equal(nasional(kosong), 'Libur nasional');
+      assert.equal(lama(kosong), 'Tanggal khusus (lama)');
+    }
+    assert.equal(nasional('  Hari Raya Natal '), 'Hari Raya Natal');
+    assert.equal(lama('Pulang cepat'), 'Pulang cepat (lama)');
+  });
+
   it('baris lama: terkunci, judul diakhiri (lama), ikon mengikuti sifat lama', () => {
     const [b] = susunBatang({
       agenda: [],

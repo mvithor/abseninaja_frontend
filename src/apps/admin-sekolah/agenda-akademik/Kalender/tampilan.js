@@ -41,3 +41,8 @@ export function simpanTampilan(nilai, penyimpan = penyimpanLokal()) {
     return false;
   }
 }
+
+/** Nilai tampilan yang boleh dipilih, atau null bila tidak ada atau belum tersedia (mis. Tahun). */
+export function terimaTampilan(nilai) {
+  return PILIHAN_TAMPILAN.some((p) => p.nilai === nilai && p.tersedia) ? nilai : null;
+}

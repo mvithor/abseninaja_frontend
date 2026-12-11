@@ -65,7 +65,7 @@ const IsianAgenda = ({ isian, galatBidang = {}, onUbahIsian, onUbahBidang }) => 
           value={isian.judul}
           onChange={ubahDariPeristiwa('judul')}
           placeholder="Contoh: Libur semester ganjil"
-          startAdornment={<InputAdornment position="start"><IconCalendarEvent /></InputAdornment>}
+          startAdornment={<InputAdornment position="start"><IconCalendarEvent aria-hidden="true" /></InputAdornment>}
           inputProps={{ maxLength: PANJANG_JUDUL.maks }}
           error={Boolean(galatBidang.judul)}
           fullWidth

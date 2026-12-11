@@ -37,6 +37,8 @@ const agenda = (mulai) => ({
 function pasang(komponen, props, kueri = { data: [] }) {
   const kiriman = [];
   const opsiKueri = [];
+  const muatUlang = [];
+  const opsiMutasi = [];
   let sedangKirim = false;
   globalThis.__uji = {
     queryClient: new QueryClient(),
@@ -44,14 +46,19 @@ function pasang(komponen, props, kueri = { data: [] }) {
     useQuery: (opsi) => {
       opsiKueri.push(opsi);
       const isi = typeof kueri === 'function' ? kueri(opsi) : kueri;
-      return { isError: false, refetch: () => {}, ...isi };
+      return { isError: false, refetch: () => { muatUlang.push(opsi.queryKey[0]); }, ...isi };
     },
-    useMutation: () => ({ mutate: (isi) => kiriman.push(isi), isPending: sedangKirim }),
+    useMutation: (opsi) => {
+      opsiMutasi.push(opsi);
+      return { mutate: (isi) => kiriman.push(isi), isPending: sedangKirim };
+    },
   };
   const r = renderDangkal(komponen, props);
   return {
     kiriman,
     opsiKueri,
+    muatUlang,
+    opsiMutasi,
     render: () => r.render(),
     setKirim: (nilai) => { sedangKirim = nilai; },
   };
@@ -265,6 +272,84 @@ describe('tampilan Bulan', () => {
     assert.equal(kalenderProps(layar).batang.length, 1);
     cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'tidak ada' } });
     assert.equal(kalenderProps(layar).batang.length, 0);
+  });
+});
+
+describe('perbaikan hasil tinjauan', () => {
+  const kalenderProps = (layar) => cariNama(layar.render(), 'KalenderAgenda').props;
+  const dialogProps = (layar) => cariNama(layar.render(), 'DialogAgenda')?.props;
+  const slot = (mulai) => ({ tanggal_mulai: mulai, tanggal_selesai: mulai });
+  const gagalSimpan = (layar, pesan) => {
+    const sesiKunci = m.kunci.penyimpanKunciHasilTidakPasti.sesi();
+    layar.opsiMutasi.at(-1).onError(
+      { response: { status: 400, data: { msg: pesan } } },
+      { aksi: 'tambah', badan: {} },
+      { sesiKunci },
+    );
+  };
+  const galatHalaman = (layar) => cariNama(layar.render(), 'Alerts').props.error;
+
+  it('galat simpan tampil di dialog, bukan di halaman, dan hilang saat dialog ditutup (Batal atau Escape)', () => {
+    const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 });
+    kalenderProps(layar).onTambah(slot('2026-12-14'));
+    gagalSimpan(layar, 'Judul bentrok');
+    assert.equal(dialogProps(layar).galat, 'Judul bentrok');
+    assert.equal(galatHalaman(layar), '');
+    dialogProps(layar).onTutup();
+    assert.equal(dialogProps(layar), undefined);
+    assert.equal(galatHalaman(layar), '');
+    // Kontrol positif: tanpa dialog, galat yang sama memang tampil di halaman (hapus dari tabel).
+    gagalSimpan(layar, 'Judul bentrok');
+    assert.equal(galatHalaman(layar), 'Judul bentrok');
+  });
+
+  it('Coba lagi memuat ulang agenda, dan kalender hanya bila kalender juga gagal', () => {
+    const gagalAgenda = { data: undefined, isError: true, error: new Error('Data belum dapat dimuat.') };
+    const keduanya = pasang(
+      m.daftar.DaftarAgenda,
+      { userId: 7 },
+      (opsi) => (opsi.queryKey[0] === 'kalender-akademik' ? { data: undefined, isError: true } : gagalAgenda),
+    );
+    kalenderProps(keduanya).onCobaLagi();
+    assert.deepEqual(keduanya.muatUlang.sort(), ['agenda-akademik', 'kalender-akademik']);
+
+    const hanyaAgenda = pasang(m.daftar.DaftarAgenda, { userId: 7 }, (opsi) => (
+      opsi.queryKey[0] === 'agenda-akademik' ? gagalAgenda : { data: { hari: [], peringatan: [] } }
+    ));
+    kalenderProps(hanyaAgenda).onCobaLagi();
+    assert.deepEqual(hanyaAgenda.muatUlang, ['agenda-akademik']);
+  });
+
+  it('Coba lagi di tampilan Tabel memakai aturan yang sama', () => {
+    const layar = pasang(
+      m.daftar.DaftarAgenda,
+      { userId: 7 },
+      { data: undefined, isError: true, error: new Error('x') },
+    );
+    keTabel(layar);
+    cariNama(layar.render(), 'AgendaTable').props.onCobaLagi();
+    assert.deepEqual(layar.muatUlang.sort(), ['agenda-akademik', 'kalender-akademik']);
+  });
+
+  it('saat sedang menyimpan: Tambah Agenda nonaktif dan klik batang (bisa diubah maupun terkunci) tidak membuka dialog', () => {
+    const butir = agenda(geserHari(hariIni, 10));
+    const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [butir] });
+    assert.equal(cariNama(layar.render(), 'AddButton').props.disabled, false);
+    layar.setKirim(true);
+    assert.equal(cariNama(layar.render(), 'AddButton').props.disabled, true);
+    kalenderProps(layar).onPilihBatang({ terkunci: false, agenda: butir });
+    kalenderProps(layar).onPilihBatang({ terkunci: true, jenisBatang: 'LIBUR_NASIONAL', judul: 'x', mulai: '2026-12-25' });
+    assert.equal(dialogProps(layar), undefined);
+    assert.equal(cariNama(layar.render(), 'DialogDetailKalender'), null);
+  });
+
+  it('kontrol segmen menolak Tahun dan menerima Tabel', () => {
+    const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 });
+    const { onTampilan } = cariNama(layar.render(), 'ToolbarKalender').props;
+    onTampilan('tahun');
+    assert.equal(cariNama(layar.render(), 'ToolbarKalender').props.tampilan, 'bulan');
+    onTampilan('tabel');
+    assert.equal(cariNama(layar.render(), 'ToolbarKalender').props.tampilan, 'tabel');
   });
 });
 

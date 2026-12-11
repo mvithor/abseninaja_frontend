@@ -3,7 +3,7 @@
 import PropTypes from 'prop-types';
 import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import { PILIHAN_TAMPILAN } from './tampilan';
+import { PILIHAN_TAMPILAN, terimaTampilan } from './tampilan';
 
 const ToolbarKalender = ({
   label, tampilan, onTampilan, onSebelumnya, onBerikutnya, onHariIni, namaRentang = 'Bulan',
@@ -12,7 +12,7 @@ const ToolbarKalender = ({
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <Tooltip title={`${namaRentang} sebelumnya`}>
         <IconButton aria-label={`${namaRentang} sebelumnya`} onClick={onSebelumnya}>
-          <IconChevronLeft size={18} />
+          <IconChevronLeft size={18} aria-hidden="true" />
         </IconButton>
       </Tooltip>
       <Typography variant="h6" component="h2" aria-live="polite" sx={{ minWidth: 160, textAlign: 'center' }}>
@@ -20,7 +20,7 @@ const ToolbarKalender = ({
       </Typography>
       <Tooltip title={`${namaRentang} berikutnya`}>
         <IconButton aria-label={`${namaRentang} berikutnya`} onClick={onBerikutnya}>
-          <IconChevronRight size={18} />
+          <IconChevronRight size={18} aria-hidden="true" />
         </IconButton>
       </Tooltip>
       <Button variant="outlined" size="small" onClick={onHariIni}>Hari ini</Button>
@@ -31,19 +31,33 @@ const ToolbarKalender = ({
       color="primary"
       value={tampilan}
       aria-label="Pilihan tampilan"
-      onChange={(_e, nilai) => { if (nilai) onTampilan(nilai); }}
+      onChange={(_e, nilai) => {
+        const sah = terimaTampilan(nilai);
+        if (sah) onTampilan(sah);
+      }}
     >
-      {PILIHAN_TAMPILAN.map((p) => (
-        <ToggleButton
-          key={p.nilai}
-          value={p.nilai}
-          disabled={!p.tersedia}
-          title={p.tersedia ? undefined : 'Tampilan Tahun belum tersedia'}
-          sx={{ textTransform: 'none', px: 2 }}
-        >
-          {p.label}
-        </ToggleButton>
-      ))}
+      {PILIHAN_TAMPILAN.map((p) => {
+        // Yang belum tersedia memakai aria-disabled, bukan disabled: tetap dapat difokus dan disorot kursor,
+        // sehingga alasannya terbaca lewat tooltip dan pembaca layar. Perubahan nilainya ditolak onChange.
+        const tombol = (
+          <ToggleButton
+            key={p.nilai}
+            value={p.nilai}
+            aria-disabled={p.tersedia ? undefined : 'true'}
+            aria-label={p.tersedia ? undefined : `${p.label}, belum tersedia`}
+            sx={{
+              textTransform: 'none',
+              px: 2,
+              '&[aria-disabled="true"]': { color: 'text.disabled', cursor: 'not-allowed', '&:hover': { backgroundColor: 'transparent' } },
+            }}
+          >
+            {p.label}
+          </ToggleButton>
+        );
+        return p.tersedia ? tombol : (
+          <Tooltip key={p.nilai} title="Tampilan Tahun belum tersedia">{tombol}</Tooltip>
+        );
+      })}
     </ToggleButtonGroup>
   </Box>
 );

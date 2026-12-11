@@ -60,6 +60,9 @@ export const keYMD = (tanggal) => tanggalKeYMD(tanggal);
 /** Date menjadi 'YYYY-MM'. */
 export const keBulan = (tanggal) => keYMD(tanggal)?.slice(0, 7) ?? null;
 
+/** Judul dari server; kosong atau hanya spasi diganti nama cadangan agar batang tidak tampil tanpa tulisan. */
+const judulAtauCadangan = (judul, cadangan) => String(judul ?? '').trim() || cadangan;
+
 function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agenda = null, jenisAgenda = null, tampilan = null }) {
   const dari = keDate(mulai);
   const sampai = keDate(selesai);
@@ -111,7 +114,7 @@ export function susunBatang({ agenda, hari }) {
     if (h.sumber === SUMBER.LIBUR_NASIONAL) {
       const dibuat = batang({
         id: `nasional:${h.tanggal}`,
-        judul: String(h.judul ?? 'Libur nasional'),
+        judul: judulAtauCadangan(h.judul, 'Libur nasional'),
         mulai: h.tanggal,
         selesai: h.tanggal,
         jenisBatang: JENIS_BATANG.LIBUR_NASIONAL,
@@ -122,7 +125,7 @@ export function susunBatang({ agenda, hari }) {
     } else if (h.sumber === SUMBER.LAMA) {
       const dibuat = batang({
         id: `lama:${h.tanggal}`,
-        judul: `${h.judul ?? 'Tanggal khusus'} (lama)`,
+        judul: `${judulAtauCadangan(h.judul, 'Tanggal khusus')} (lama)`,
         mulai: h.tanggal,
         selesai: h.tanggal,
         jenisBatang: JENIS_BATANG.LAMA,

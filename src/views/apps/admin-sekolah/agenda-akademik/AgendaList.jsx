@@ -1,6 +1,6 @@
 // Susunannya meniru HariList; pindah bulan meniru navigasi tanggal JurnalHarianPage.
 // Dua tampilan atas data yang sama: Bulan (kalender, tambah dan ubah lewat dialog) dan Tabel (halaman form).
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -36,7 +36,8 @@ import ToolbarKalender from 'src/apps/admin-sekolah/agenda-akademik/Kalender/Too
 import {
   petaSel, rentangKisi, saringBatang, susunBatang,
 } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/susunKalender';
-import { bacaTampilan, simpanTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
+import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
+import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
 
 export const DaftarAgenda = ({ userId }) => {
   const navigate = useNavigate();
@@ -55,6 +56,8 @@ export const DaftarAgenda = ({ userId }) => {
   const [menungguAlasan, setMenungguAlasan] = useState(null);
   // Dialog kalender: { jenis: 'agenda', agenda, awal } untuk Tambah atau Ubah, { jenis: 'detail', batang } hanya baca.
   const [dialog, setDialog] = useState(null);
+  // Elemen pemicu dialog (tombol atau batang); fokus dikembalikan ke sana sesudah simpan berhasil.
+  const pemicu = useRef(null);
   const namaBulan = labelBulan(bulan);
   const tampilanBulan = tampilan === 'bulan';
 
@@ -82,6 +85,10 @@ export const DaftarAgenda = ({ userId }) => {
       setMenungguAlasan(null);
       setDialog(null);
       setHasil(susunHasil(jawaban, permintaan.aksi));
+      // Dialog agenda dan dialog alasan lampau tertutup bersamaan; tanpa ini fokus jatuh ke body.
+      const kembali = pemicu.current;
+      pemicu.current = null;
+      if (kembali) setTimeout(() => pulihkanFokus(kembali), 0);
       // Agenda baru atau yang dipindah ke luar kisi dicari di bulan mulainya, seperti halaman form.
       if (tampilanBulan && permintaan.aksi !== 'hapus') {
         const { dari, sampai } = rentangKisi(bulan);
@@ -114,20 +121,29 @@ export const DaftarAgenda = ({ userId }) => {
     setPage(0);
   };
 
-  const gantiTampilan = (nilai) => {
+  const gantiTampilan = (pilihan) => {
+    const nilai = terimaTampilan(pilihan);
+    if (!nilai) return;
     setTampilan(nilai);
     simpanTampilan(nilai);
     setPage(0);
   };
 
+  const catatPemicu = () => {
+    const el = pemicuYangDicatat(typeof document === 'undefined' ? null : document.activeElement);
+    if (el) pemicu.current = el;
+  };
   const bukaDialogAgenda = (agenda, awal) => {
     if (kunci.terkunci || mengirim) return;
+    catatPemicu();
     setHasil(null);
     setGalat('');
     setDialog({ jenis: 'agenda', agenda, awal });
   };
   const bukaTambah = (awal) => bukaDialogAgenda(null, awal);
   const bukaBatang = (batang) => {
+    if (kunci.terkunci || mengirim) return;
+    catatPemicu();
     if (batang.terkunci) setDialog({ jenis: 'detail', batang });
     else bukaDialogAgenda(batang.agenda, null);
   };
@@ -143,6 +159,12 @@ export const DaftarAgenda = ({ userId }) => {
     }
     const awal = hariIni.startsWith(bulan) ? hariIni : `${bulan}-01`;
     bukaTambah({ tanggal_mulai: awal, tanggal_selesai: awal });
+  };
+
+  // Bila kalender ikut gagal, banner galatnya tersembunyi di balik layar galat agenda; muat ulang keduanya.
+  const muatUlangDaftar = () => {
+    daftar.refetch();
+    if (kalender.isError) kalender.refetch();
   };
 
   const simpanDariDialog = (permintaan) => {
@@ -219,7 +241,7 @@ export const DaftarAgenda = ({ userId }) => {
           <AddButton
             icon={<IconPlus size={20} color="white" />}
             onClick={tambahDariTombol}
-            disabled={kunci.terkunci}
+            disabled={kunci.terkunci || mengirim}
           >
             Tambah Agenda
           </AddButton>
@@ -245,7 +267,7 @@ export const DaftarAgenda = ({ userId }) => {
               galat={daftar.isError ? daftar.error.message : ''}
               terkunci={kunci.terkunci}
               teksPola={peringatanPola ?? undefined}
-              onCobaLagi={() => daftar.refetch()}
+              onCobaLagi={muatUlangDaftar}
               onTambah={bukaTambah}
               onPilihBatang={bukaBatang}
             />
@@ -281,7 +303,7 @@ export const DaftarAgenda = ({ userId }) => {
               handleDelete={mintaHapus}
               isLoading={!daftar.data && !daftar.isError}
               errorMessage={daftar.isError ? daftar.error.message : ''}
-              onCobaLagi={() => daftar.refetch()}
+              onCobaLagi={muatUlangDaftar}
               pesanKosong={kata ? 'Tidak ada agenda yang cocok' : `Belum ada agenda pada ${namaBulan}`}
               nonaktif={kunci.terkunci || mengirim}
             />
@@ -298,7 +320,8 @@ export const DaftarAgenda = ({ userId }) => {
           galat={galat}
           onSimpan={simpanDariDialog}
           onHapus={(agenda) => { setDialog(null); mintaHapus(agenda); }}
-          onTutup={() => setDialog(null)}
+          // Galat simpan milik dialog; dikosongkan agar tidak muncul di halaman sesudah Batal atau Escape.
+          onTutup={() => { setDialog(null); setGalat(''); pemicu.current = null; }}
         />
       ) : null}
 
@@ -307,7 +330,7 @@ export const DaftarAgenda = ({ userId }) => {
           batang={dialog.batang}
           nonaktif={kunci.terkunci || mengirim}
           onTetapMasuk={bukaTetapMasuk}
-          onTutup={() => setDialog(null)}
+          onTutup={() => { setDialog(null); pemicu.current = null; }}
         />
       ) : null}
 
