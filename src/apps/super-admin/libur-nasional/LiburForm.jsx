@@ -2,25 +2,17 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, FormHelperText, InputAdornment, MenuItem } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import { IconCalendarEvent } from '@tabler/icons-react';
-import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
-import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
-import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
+import { Alert, Box } from '@mui/material';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import {
-  JENIS_LIBUR, NAUNGAN, PANJANG_NAMA, PANJANG_SUMBER_MAKS, ZONA_LIBUR, isianLibur, peringatanTanggal,
-  susunBadanLibur, validasiLibur,
+  ZONA_LIBUR, isianLibur, peringatanTanggal, susunBadanLibur, validasiLibur,
 } from 'src/apps/agenda-akademik/aturanLiburNasional';
+import IsianLibur from './IsianLibur';
 import useSimpanLibur from './useSimpanLibur';
-
-const SX_LABEL = { mt: 1.85 };
 
 const LiburForm = ({ userId, libur = null }) => {
   const navigate = useNavigate();
@@ -43,7 +35,6 @@ const LiburForm = ({ userId, libur = null }) => {
     setIsian((lama) => ({ ...lama, [bidang]: nilai }));
     setGalatBidang((lama) => ({ ...lama, [bidang]: undefined }));
   };
-  const ubahDariPeristiwa = (bidang) => (e) => ubah(bidang)(e.target.value);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -69,67 +60,7 @@ const LiburForm = ({ userId, libur = null }) => {
           </Box>
         ) : null}
         {galat ? <Alert severity="error" sx={{ mt: 4 }}>{galat}</Alert> : null}
-        <Grid container spacing={2} rowSpacing={1}>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <CustomFormLabel htmlFor="tanggal" sx={SX_LABEL}>Tanggal</CustomFormLabel>
-            <IsianTanggalString
-              id="tanggal"
-              name="tanggal"
-              nilai={isian.tanggal}
-              onChange={ubah('tanggal')}
-              error={Boolean(galatBidang.tanggal)}
-              helperText={galatBidang.tanggal}
-              required
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <CustomFormLabel htmlFor="nama" sx={SX_LABEL}>Nama Libur</CustomFormLabel>
-            <CustomOutlinedInput
-              id="nama"
-              name="nama"
-              value={isian.nama}
-              onChange={ubahDariPeristiwa('nama')}
-              placeholder="Contoh: Hari Raya Natal"
-              startAdornment={<InputAdornment position="start"><IconCalendarEvent /></InputAdornment>}
-              inputProps={{ maxLength: PANJANG_NAMA.maks }}
-              error={Boolean(galatBidang.nama)}
-              fullWidth
-              required
-            />
-            {galatBidang.nama ? <FormHelperText error>{galatBidang.nama}</FormHelperText> : null}
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <CustomFormLabel id="label-libur-jenis" sx={SX_LABEL}>Jenis</CustomFormLabel>
-            <CustomSelect labelId="label-libur-jenis" name="jenis" value={isian.jenis} onChange={ubahDariPeristiwa('jenis')} fullWidth required>
-              {JENIS_LIBUR.map((j) => <MenuItem key={j.nilai} value={j.nilai}>{j.label}</MenuItem>)}
-            </CustomSelect>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <CustomFormLabel id="label-libur-naungan" sx={SX_LABEL}>Berlaku Untuk</CustomFormLabel>
-            <CustomSelect
-              labelId="label-libur-naungan"
-              name="berlaku_naungan"
-              value={isian.berlaku_naungan}
-              onChange={ubahDariPeristiwa('berlaku_naungan')}
-              displayEmpty
-              fullWidth
-            >
-              {NAUNGAN.map((n) => <MenuItem key={n.nilai} value={n.nilai}>{n.label}</MenuItem>)}
-            </CustomSelect>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <CustomFormLabel htmlFor="sumber" sx={SX_LABEL}>Sumber (boleh kosong)</CustomFormLabel>
-            <CustomOutlinedInput
-              id="sumber"
-              name="sumber"
-              value={isian.sumber}
-              onChange={ubahDariPeristiwa('sumber')}
-              placeholder="Contoh: nomor SKB 3 Menteri"
-              inputProps={{ maxLength: PANJANG_SUMBER_MAKS }}
-              fullWidth
-            />
-          </Grid>
-        </Grid>
+        <IsianLibur isian={isian} galatBidang={galatBidang} onUbahBidang={ubah} />
         <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 3 }}>
           <SubmitButton isLoading={mengirim} disabled={kunci.terkunci}>Simpan</SubmitButton>
           <CancelButton onClick={() => navigate(-1)} />
