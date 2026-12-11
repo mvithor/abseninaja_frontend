@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Box, Button, Typography, MenuItem, Select, FormControl, InputLabel, Stack,
+  Box, Button, Typography, MenuItem, Stack,
 } from "@mui/material";
+import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import { Scanner } from "@yudiel/react-qr-scanner";
 
 // ====== PROFIL PERFORMA ======
@@ -215,27 +217,29 @@ const QRCodeScanner = ({ onScanSuccess, onScanError, setErrorGlobal, disabled = 
       )}
 
       {hasPermission && canUseDeviceId && (
-        <FormControl fullWidth sx={{ maxWidth: 400, mb: 2 }}>
-          <InputLabel id="camera-select-label">Pilih Kamera</InputLabel>
-          <Select
-            labelId="camera-select-label"
+        <Box sx={{ width: "100%", maxWidth: 400, mb: 2 }}>
+          <CustomFormLabel htmlFor="camera-select" sx={{ mt: 0 }}>Pilih Kamera</CustomFormLabel>
+          <CustomSelect
+            id="camera-select"
+            name="camera-select"
+            fullWidth
+            displayEmpty
             value={selectedDeviceId}
-            label="Pilih Kamera"
             onChange={(e) => {
               const id = e.target.value;
               setSelectedDeviceId(id);
               try { localStorage.setItem(STORAGE_KEY, id); } catch { /* private browsing — diabaikan */ }
               setFacingStrict(false); // deviceId dipakai → facing lock iOS tidak relevan
             }}
-            size="small"
           >
+            <MenuItem value="" disabled>Pilih Kamera</MenuItem>
             {cameras.map((camera, idx) => (
               <MenuItem key={camera.deviceId || idx} value={camera.deviceId}>
                 {camera.label || `Kamera ${idx + 1}`}
               </MenuItem>
             ))}
-          </Select>
-        </FormControl>
+          </CustomSelect>
+        </Box>
       )}
 
       {hasPermission && !canUseDeviceId && (

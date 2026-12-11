@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import Loadable from 'src/layouts/full/shared/loadable/Loadable';
 import { REGISTRI_RUTE } from './data/nav';
-import { ALAT_DIRILIS, BUKTI_DIRILIS, LAD_DIRILIS, PERUSAHAAN_DIRILIS } from './lib/gerbang';
+import { ALAT_DIRILIS, BUKTI_DIRILIS, LAD_DIRILIS, PERUSAHAAN_DIRILIS, PROMO_DIRILIS } from './lib/gerbang';
 
 // Rute landing (di bawah LandingLayout, sudah didaftarkan di src/routes/Router.jsx).
 // Halaman produksi ditambahkan di `anak` per fase; tiap halaman menjadi chunk
@@ -25,7 +25,6 @@ function buatRute() {
   const UntukSekolah = Loadable(lazy(() => import('./pages/UntukSekolah')));
   const Pendampingan = Loadable(lazy(() => import('./pages/Pendampingan')));
   const Paket = Loadable(lazy(() => import('./pages/Paket')));
-  const Promo = Loadable(lazy(() => import('./pages/Promo')));
   const JadwalkanDemo = Loadable(lazy(() => import('./pages/JadwalkanDemo')));
   const GuruMandiri = Loadable(lazy(() => import('./pages/GuruMandiri')));
   // Path ditulis langsung (bukan dari REGISTRI_RUTE) supaya data/nav.js tetap
@@ -36,10 +35,19 @@ function buatRute() {
     { path: '/produk/untuk-sekolah', element: <UntukSekolah /> },
     { path: '/produk/pendampingan', element: <Pendampingan /> },
     { path: '/produk/paket', element: <Paket /> },
-    { path: '/produk/promo', element: <Promo /> },
     { path: '/jadwalkan-demo', element: <JadwalkanDemo /> },
     { path: '/akun-guru-mandiri', element: <GuruMandiri /> },
   ];
+
+  // Gerbang rilis Promo (lib/gerbang.js): halaman /produk/promo berisi promo
+  // CONTOH (diskon 20%, tanggal berakhir dummy), jadi hanya didaftarkan bila
+  // PROMO_DIRILIS menyala (DEV, atau build dengan VITE_LANDING_PROMO_AKTIF=true).
+  // Bila mati, rute tidak ada (404 di produksi) dan chunk halaman Promo tidak
+  // ikut build. Nilainya sama dengan REGISTRI_RUTE.promo.tersedia.
+  if (PROMO_DIRILIS) {
+    const Promo = Loadable(lazy(() => import('./pages/Promo')));
+    anak.push({ path: '/produk/promo', element: <Promo /> });
+  }
 
   if (LAD_DIRILIS) {
     const Analitik = Loadable(lazy(() => import('./pages/Analitik')));

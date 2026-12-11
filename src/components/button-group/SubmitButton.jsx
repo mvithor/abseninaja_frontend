@@ -1,11 +1,11 @@
 import { Button, CircularProgress, Box } from "@mui/material";
 
-const SubmitButton = ({ isLoading = false, children }) => {
+const SubmitButton = ({ isLoading = false, disabled = false, children }) => {
   return (
     <Button
       type="submit"
       variant="contained"
-      disabled={isLoading}
+      disabled={isLoading || disabled}
       sx={{
         backgroundColor: "#5E5CE6",
         color: "white",

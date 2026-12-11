@@ -167,7 +167,7 @@ const HariList = () => {
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus data hari ?
+                    Hapus data hari ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

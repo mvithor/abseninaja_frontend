@@ -144,7 +144,7 @@ const AdminKantinTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                 colSpan={KOLOM}
                 count={adminKantin.length}
                 rowsPerPage={rowsPerPage}
@@ -152,7 +152,6 @@ const AdminKantinTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

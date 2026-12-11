@@ -162,7 +162,7 @@ const PpdbTrackList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus jalur pendaftaran PMB ini?
+            Hapus jalur pendaftaran PMB ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ opacity: 0.8 }}>
             Jalur hanya bisa dihapus jika Period masih <b>DRAFT</b> dan belum dipakai pada pengaturan Gelombang.

@@ -1,9 +1,8 @@
-import { Box, Typography, CircularProgress, Divider, useTheme } from '@mui/material';
-import { useGlass } from 'src/components/glass/glassContext';
-import { permukaanWidget } from 'src/components/glass/glassGaya';
-import { IconAlertTriangle } from '@tabler/icons-react';
+import { Alert, Box, Typography, CircularProgress, Divider, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchTren = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/absensi/tren-7-hari');
@@ -25,10 +24,9 @@ const StatItem = ({ label, value, color }) => (
 
 const TrenKehadiran = () => {
   const theme = useTheme();
-  const glass = useGlass();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: tren = [], isLoading, isError } = useQuery({
+  const { data: tren = [], isLoading, isError, error } = useQuery({
     queryKey: ['trenKehadiran7Hari'],
     queryFn: fetchTren,
     staleTime: 120000,
@@ -57,7 +55,10 @@ const TrenKehadiran = () => {
     <Box
       sx={{
         p: 2,
-        ...permukaanWidget(theme, glass),
+        borderRadius: '10px',
+        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
+        boxShadow: theme.shadows[1],
+        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
@@ -70,7 +71,7 @@ const TrenKehadiran = () => {
           Tren kehadiran 7 hari
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-          % hadir harian
+          Persentase hadir per hari
         </Typography>
       </Box>
 
@@ -82,7 +83,8 @@ const TrenKehadiran = () => {
       )}
 
       {/* ── Error / Kosong ── */}
-      {!isLoading && (isError || withPersen.length === 0) && (
+      {!isLoading && adalahTanpaSemesterAktif(error) && <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />}
+      {!isLoading && !adalahTanpaSemesterAktif(error) && (isError || withPersen.length === 0) && (
         <Box sx={{ py: 3, color: 'text.disabled' }}>
           <Typography variant="caption">
             {isError ? 'Gagal memuat data tren kehadiran' : 'Belum ada data tren 7 hari'}
@@ -170,23 +172,13 @@ const TrenKehadiran = () => {
             ))}
           </Box>
 
-          {/* ── Anomali ── */}
+          {/* ── Jumat di bawah 75% ── */}
           {anomaly && (
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 0.5,
-                p: 1,
-                backgroundColor: isDark ? 'rgba(251,191,36,0.1)' : '#FEF3C7',
-                borderRadius: '6px',
-              }}
-            >
-              <IconAlertTriangle size={12} color="#D97706" style={{ marginTop: 2, flexShrink: 0 }} />
-              <Typography sx={{ fontSize: '0.65rem', color: isDark ? '#FCD34D' : '#92400E' }}>
-                Jumat konsisten {anomaly.persen}% — pola permanen, bukan anomali
+            <Alert severity="warning" sx={{ py: 0 }}>
+              <Typography variant="caption">
+                Kehadiran hari Jumat {anomaly.persen}%, di bawah 75%.
               </Typography>
-            </Box>
+            </Alert>
           )}
         </>
       )}

@@ -2,6 +2,7 @@ import PropTypes from "prop-types";
 import Grid from "@mui/material/Grid";
 import {
   Box,
+  Button,
   InputAdornment,
   CircularProgress,
   MenuItem,
@@ -14,9 +15,16 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import TombolBerkas from "src/components/berkas/TombolBerkas";
+import useObjectUrl from "src/hooks/useObjectUrl";
+import { pilihSumberBerkas } from "src/utils/berkas";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import {
+  ACCEPT_FOTO_PRESTASI,
+  ACCEPT_SERTIFIKAT_PRESTASI,
+  bisaPratinjauGambarLokal,
+} from "../../prestasi-siswa/prestasiHelper";
 
 const kategoriSifatOptions = [
   { value: "AKADEMIK", label: "Akademik" },
@@ -56,6 +64,7 @@ const peringkatOptions = [
 
 const PrestasiMadrasahEditForm = ({
   prestasiData,
+  berkasSertifikat = null,
   handleChange,
   handleSubmit,
   handleCancel,
@@ -63,7 +72,22 @@ const PrestasiMadrasahEditForm = ({
   handleFileChange,
   filesState,
   isLoading,
+  isSubmitting = false,
+  isianTerkunci = false,
+  disabledSubmit = false,
 }) => {
+  const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
+  const sumberSertifikat = pilihSumberBerkas(berkasAktif, prestasiData?.bukti_sertifikat_url);
+  const labelTombolSertifikat =
+    sumberSertifikat?.jenis === "berkas" && !sumberSertifikat.bisaPratinjau
+      ? "Unduh Sertifikat"
+      : "Lihat Sertifikat";
+
+  const fotoLokalPratinjau = bisaPratinjauGambarLokal(filesState.foto_kegiatan)
+    ? filesState.foto_kegiatan
+    : null;
+  const fotoLokalUrl = useObjectUrl(fotoLokalPratinjau);
+
   if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
@@ -86,6 +110,7 @@ const PrestasiMadrasahEditForm = ({
               name="nama_prestasi"
               value={prestasiData.nama_prestasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               startAdornment={
                 <InputAdornment position="start">
                   <IconTrophy />
@@ -107,6 +132,7 @@ const PrestasiMadrasahEditForm = ({
               name="kategori_sifat"
               value={prestasiData.kategori_sifat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -131,6 +157,7 @@ const PrestasiMadrasahEditForm = ({
               name="kategori_bidang"
               value={prestasiData.kategori_bidang || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -155,6 +182,7 @@ const PrestasiMadrasahEditForm = ({
               name="tingkat"
               value={prestasiData.tingkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -179,6 +207,7 @@ const PrestasiMadrasahEditForm = ({
               name="peringkat"
               value={prestasiData.peringkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
             >
               <MenuItem value="" disabled>
@@ -202,6 +231,7 @@ const PrestasiMadrasahEditForm = ({
               name="penyelenggara"
               value={prestasiData.penyelenggara || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Contoh: Kementerian Agama RI"
               startAdornment={
                 <InputAdornment position="start">
@@ -218,24 +248,13 @@ const PrestasiMadrasahEditForm = ({
             <CustomFormLabel htmlFor="tanggal_pencapaian" sx={{ mt: 1.85 }}>
               Tanggal Pencapaian
             </CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={prestasiData.tanggal_pencapaian || null}
-                onChange={handleDateChange}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    size: "medium",
-                    InputProps: {
-                      sx: {
-                        height: "46px",
-                        paddingHorizontal: 0,
-                      },
-                    },
-                  },
-                }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_pencapaian"
+              name="tanggal_pencapaian"
+              value={prestasiData.tanggal_pencapaian || null}
+              onChange={handleDateChange}
+              disabled={isianTerkunci}
+            />
           </Grid>
 
           {/* LOKASI */}
@@ -248,6 +267,7 @@ const PrestasiMadrasahEditForm = ({
               name="lokasi"
               value={prestasiData.lokasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Contoh: Jakarta, Bandung, Online, dll."
               fullWidth
             />
@@ -263,6 +283,7 @@ const PrestasiMadrasahEditForm = ({
               name="link_berita"
               value={prestasiData.link_berita || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Masukkan URL berita resmi jika ada"
               fullWidth
             />
@@ -278,6 +299,7 @@ const PrestasiMadrasahEditForm = ({
               name="deskripsi"
               value={prestasiData.deskripsi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               multiline
               minRows={3}
               fullWidth
@@ -285,10 +307,10 @@ const PrestasiMadrasahEditForm = ({
             />
           </Grid>
 
-          {/* BUKTI SERTIFIKAT (PDF) */}
+          {/* BUKTI SERTIFIKAT (PDF ATAU GAMBAR) */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="bukti_sertifikat" sx={{ mt: 1.85 }}>
-              Bukti Sertifikat (PDF)
+              Bukti Sertifikat (PDF atau Gambar)
             </CustomFormLabel>
             <Box
               display="flex"
@@ -297,17 +319,14 @@ const PrestasiMadrasahEditForm = ({
               gap={1}
               mb={1}
             >
-              {prestasiData.bukti_sertifikat_url && (
-                <Typography variant="body2">
-                  File saat ini:{" "}
-                  <a
-                    href={prestasiData.bukti_sertifikat_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Lihat Sertifikat
-                  </a>
-                </Typography>
+              {sumberSertifikat && (
+                <TombolBerkas
+                  berkas={berkasAktif}
+                  urlLama={prestasiData.bukti_sertifikat_url}
+                  label={labelTombolSertifikat}
+                  judulDialog="Bukti Sertifikat Prestasi Madrasah"
+                  tampilkanUkuran
+                />
               )}
               {filesState.bukti_sertifikat && (
                 <Typography variant="body2">
@@ -318,15 +337,16 @@ const PrestasiMadrasahEditForm = ({
                 id="bukti_sertifikat"
                 name="bukti_sertifikat"
                 type="file"
-                inputProps={{ accept: "application/pdf" }}
+                inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("bukti_sertifikat", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("bukti_sertifikat", file));
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
-                Hanya file PDF, maksimal 1MB.
+                Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB).
               </Typography>
             </Box>
           </Grid>
@@ -367,41 +387,48 @@ const PrestasiMadrasahEditForm = ({
                 </Box>
               )}
               {filesState.foto_kegiatan && (
-                <Box
-                  sx={{
-                    border: "1px solid #E0E0E0",
-                    borderRadius: 2,
-                    p: 1,
-                    backgroundColor: "#FAFAFA",
-                    maxWidth: 160,
-                    maxHeight: 160,
-                    overflow: "hidden",
-                  }}
-                >
-                  <img
-                    src={URL.createObjectURL(filesState.foto_kegiatan)}
-                    alt="Preview Foto Kegiatan"
-                    style={{
-                      width: "100%",
-                      height: "auto",
-                      objectFit: "contain",
+                fotoLokalUrl ? (
+                  <Box
+                    sx={{
+                      border: "1px solid #E0E0E0",
+                      borderRadius: 2,
+                      p: 1,
+                      backgroundColor: "#FAFAFA",
+                      maxWidth: 160,
+                      maxHeight: 160,
+                      overflow: "hidden",
                     }}
-                  />
-                </Box>
+                  >
+                    <img
+                      src={fotoLokalUrl}
+                      alt="Preview Foto Kegiatan"
+                      style={{
+                        width: "100%",
+                        height: "auto",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </Box>
+                ) : (
+                  <Typography variant="body2">
+                    File baru: {filesState.foto_kegiatan.name}
+                  </Typography>
+                )
               )}
               <CustomOutlinedInput
                 id="foto_kegiatan"
                 name="foto_kegiatan"
                 type="file"
-                inputProps={{ accept: "image/*" }}
+                inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("foto_kegiatan", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("foto_kegiatan", file));
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
-                Format gambar (PNG/JPG/WEBP), maksimal 2MB.
+                Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
               </Typography>
             </Box>
           </Grid>
@@ -409,9 +436,15 @@ const PrestasiMadrasahEditForm = ({
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-        <SubmitButton type="submit" isLoading={isLoading}>
-          Simpan
-        </SubmitButton>
+        {disabledSubmit && !isSubmitting ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton type="submit" isLoading={isSubmitting}>
+            Simpan
+          </SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>
@@ -420,6 +453,7 @@ const PrestasiMadrasahEditForm = ({
 
 PrestasiMadrasahEditForm.propTypes = {
   prestasiData: PropTypes.object.isRequired,
+  berkasSertifikat: PropTypes.object,
   handleChange: PropTypes.func.isRequired,
   handleSubmit: PropTypes.func.isRequired,
   handleCancel: PropTypes.func.isRequired,
@@ -430,6 +464,9 @@ PrestasiMadrasahEditForm.propTypes = {
     foto_kegiatan: PropTypes.any,
   }).isRequired,
   isLoading: PropTypes.bool.isRequired,
+  isSubmitting: PropTypes.bool,
+  isianTerkunci: PropTypes.bool,
+  disabledSubmit: PropTypes.bool,
 };
 
 export default PrestasiMadrasahEditForm;

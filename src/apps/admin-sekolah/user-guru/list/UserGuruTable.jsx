@@ -140,7 +140,7 @@ const UserGuruTable = ({
                         <Tooltip title="Hapus" placement="bottom">
                           <IconButton
                             disabled={!userId}
-                            onClick={() => handleDelete(userId)}
+                            onClick={() => handleDelete(row)}
                           >
                             <IconTrash width={18} />
                           </IconButton>
@@ -156,7 +156,7 @@ const UserGuruTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                 colSpan={5}
                 count={safeData.length}
                 rowsPerPage={rowsPerPage}
@@ -164,7 +164,6 @@ const UserGuruTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

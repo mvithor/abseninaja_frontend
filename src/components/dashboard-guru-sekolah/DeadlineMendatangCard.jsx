@@ -8,8 +8,8 @@ import { formatTanggalWaktu, sisaWaktuDeadline } from 'src/components/perangkat-
 
 const TIGA_HARI_MS = 3 * 24 * 60 * 60 * 1000;
 
-// Deadline terdekat (pola "Formation status" referensi): progress unggahan jenis itu, sisa waktu, lalu
-// deadline berikutnya sebagai baris ringkas. Oranye bila ≤ 3 hari dan masih ada yang belum diunggah.
+// Tenggat terdekat (pola "Formation status" referensi): progress unggahan jenis itu, sisa waktu, lalu
+// tenggat berikutnya sebagai baris ringkas. Oranye bila ≤ 3 hari dan masih ada yang belum diunggah.
 const DeadlineMendatangCard = ({ items, timezone, onLihatSemua }) => {
   const mode = useTheme().palette.mode;
   const [utama, ...lainnya] = items;
@@ -18,10 +18,10 @@ const DeadlineMendatangCard = ({ items, timezone, onLihatSemua }) => {
   const mendesak = utama && utama.sisa > 0 && utama.waktu - Date.now() <= TIGA_HARI_MS;
 
   return (
-    <KartuDasbor title="Deadline Terdekat" subtitle={utama?.jenis?.label} panahLabel="Kelola perangkat ajar" onPanah={onLihatSemua}>
+    <KartuDasbor title="Tenggat Mendatang" subtitle={utama?.jenis?.label} panahLabel="Kelola perangkat ajar" onPanah={onLihatSemua}>
       {!utama ? (
-        <KeadaanKosong icon={IconCalendarOff} title="Tidak ada deadline mendatang">
-          Deadline diatur oleh Waka Kurikulum per jenis perangkat ajar.
+        <KeadaanKosong icon={IconCalendarOff} title="Tidak ada tenggat mendatang">
+          Tenggat diatur oleh Waka Kurikulum per jenis perangkat ajar.
         </KeadaanKosong>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
@@ -48,7 +48,7 @@ const DeadlineMendatangCard = ({ items, timezone, onLihatSemua }) => {
           </Typography>
 
           <Box sx={{ mt: 3 }}>
-            <Typography component="p" sx={{ fontSize: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', color: mendesak ? 'warning.dark' : 'text.primary' }}>
+            <Typography component="p" sx={{ fontSize: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'text.primary' }}>
               {sisaWaktuDeadline(utama.deadline)}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mt: 0.25 }}>
@@ -64,7 +64,7 @@ const DeadlineMendatangCard = ({ items, timezone, onLihatSemua }) => {
                 <Box key={d.jenis?.kode} sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
                   <Typography variant="body1" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 500 }}>{d.jenis?.label}</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-                    {sisaWaktuDeadline(d.deadline)} · {d.sisa ? `${d.sisa}/${d.total} belum` : 'lengkap'}
+                    {sisaWaktuDeadline(d.deadline)} · {d.sisa ? `${d.sisa} dari ${d.total} belum diunggah` : 'lengkap'}
                   </Typography>
                 </Box>
               ))}

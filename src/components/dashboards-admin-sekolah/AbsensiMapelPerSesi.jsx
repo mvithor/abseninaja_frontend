@@ -3,11 +3,11 @@ import {
   Box, Typography, Table, TableHead, TableBody, TableRow, TableCell,
   CircularProgress, useTheme,
 } from '@mui/material';
-import { useGlass } from 'src/components/glass/glassContext';
-import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { IconArrowRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchAbsensiMapel = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/monitoring/absensi-mapel-hari-ini');
@@ -22,7 +22,7 @@ const COLS = [
   { label: 'Guru',   width: '26%' },
   { label: 'Mapel',  width: '24%' },
   { label: 'Kelas',  width: 52 },
-  { label: 'H/A',    width: 42 },
+  { label: 'Hadir',  width: 52 },
   { label: 'Status', width: '22%' },
 ];
 
@@ -53,23 +53,28 @@ const LEGEND = [
 
 const AbsensiMapelPerSesi = () => {
   const theme = useTheme();
-  const glass = useGlass();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: sesi = [], isLoading, isError } = useQuery({
+  const { data: sesi = [], isLoading, isError, error } = useQuery({
     queryKey: ['absensiMapelHariIni'],
     queryFn: fetchAbsensiMapel,
     staleTime: 30000,
     retry: false,
   });
-  // Opasitas 80% + blur: baris yang di-scroll tersamarkan di bawah header
-  const headBg = isDark ? 'rgba(28,34,48,0.8)' : 'rgba(243,245,248,0.8)';
+
+  const semesterKosong = adalahTanpaSemesterAktif(error);
+
+  const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
+  const headBg = isDark ? theme.palette.grey[900] : theme.palette.grey[50];
 
   return (
     <Box
       sx={{
         p: 2,
-        ...permukaanWidget(theme, glass),
+        borderRadius: '10px',
+        backgroundColor: cardBg,
+        boxShadow: theme.shadows[1],
+        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
         display: 'flex',
         flexDirection: 'column',
         gap: 1,
@@ -95,7 +100,8 @@ const AbsensiMapelPerSesi = () => {
       )}
 
       {/* ── Kosong / Error ── */}
-      {!isLoading && (isError || sesi.length === 0) && (
+      {!isLoading && semesterKosong && <SemesterKosong peran="admin" ringkas />}
+      {!isLoading && !semesterKosong && (isError || sesi.length === 0) && (
         <Box
           sx={{
             py: 6,
@@ -117,9 +123,10 @@ const AbsensiMapelPerSesi = () => {
             sx={{
               maxHeight: TABLE_MAX_H,
               overflowY: 'auto',
+              overflowX: 'auto',
               borderRadius: '8px',
               border: `1px solid ${theme.palette.divider}`,
-              '&::-webkit-scrollbar': { width: 4 },
+              '&::-webkit-scrollbar': { width: 4, height: 4 },
               '&::-webkit-scrollbar-track': { background: 'transparent' },
               '&::-webkit-scrollbar-thumb': {
                 background: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.18)',
@@ -135,6 +142,7 @@ const AbsensiMapelPerSesi = () => {
               stickyHeader
               sx={{
                 tableLayout: 'fixed',
+                minWidth: 520,
                 '& td, & th': { py: '7px', px: '8px', fontSize: '0.75rem', lineHeight: 1.4 },
               }}
             >
@@ -150,10 +158,6 @@ const AbsensiMapelPerSesi = () => {
                         color: 'text.secondary',
                         whiteSpace: 'nowrap',
                         backgroundColor: headBg,
-                        backgroundImage: 'none',
-                        backdropFilter: 'blur(8px)',
-                        WebkitBackdropFilter: 'blur(8px)',
-                        zIndex: 2,
                         borderBottom: `1.5px solid ${theme.palette.divider}`,
                       }}
                     >
@@ -207,10 +211,10 @@ const AbsensiMapelPerSesi = () => {
                       <Typography sx={{ fontSize: '0.75rem' }}>{row.nama_kelas || '-'}</Typography>
                     </TableCell>
 
-                    {/* H/A */}
+                    {/* Hadir dari total murid */}
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                        {row.hadir != null ? `${row.hadir}/${row.total}` : '—'}
+                        {row.hadir != null ? `${row.hadir}/${row.total}` : '-'}
                       </Typography>
                     </TableCell>
 

@@ -208,12 +208,17 @@ export const TEKS_FORMULIR = {
     mengirim: 'Mengirim permintaan.',
   },
   galatRingkas: (jumlah) => `${jumlah} kolom perlu diperbaiki.`,
-  // Keadaan khusus produksi tanpa endpoint (flags.formulirAktif false).
-  // Teks tidak ada di desain: dibuat seminimal mungkin dan perlu ditinjau.
-  nonaktif: {
-    judul: 'Formulir belum aktif.',
-    isi: 'Permintaan belum bisa dikirim lewat halaman ini.',
-    aksiWa: 'Hubungi lewat WhatsApp',
+  // Kartu ajakan WhatsApp pengganti formulir (produksi tanpa endpoint,
+  // flags.formulirAktif false). Judul dan kalimat per halaman ada di data halaman
+  // (`tanpaFormulir`). Teks tidak ada di desain.
+  ajakanWa: {
+    aksi: 'Hubungi lewat WhatsApp',
+    tabBaru: '(buka di tab baru)',
+    // Bila tautan WhatsApp tidak tersedia (KONTAK_RESMI false): tanpa tombol.
+    tanpaTautan: {
+      judul: 'Kontak WhatsApp belum tersedia',
+      isi: 'Nomor resmi tim belum dapat ditampilkan di halaman ini.',
+    },
   },
   // Pemilih keadaan: hanya tampil di DEV (flags.pratinjauTombolAktif).
   pratinjau: {

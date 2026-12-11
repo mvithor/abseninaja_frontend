@@ -9,6 +9,7 @@ import { buatKelas, pesanGalat } from '../api';
 import { galatPerKolom } from '../galat';
 import KolomIsian from '../komponen/KolomIsian';
 import { BAWAAN_AMBANG, periksaAmbang, tampilAngka } from '../rentang';
+import useSegarkanIzin from '../useSegarkanIzin';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 
 const normal = (t) => String(t ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -35,6 +36,7 @@ export default function BuatKelasDialog({
   const [f, setF] = useState(KOSONG);
   const [galat, setGalat] = useState('');
   const [galatServer, setGalatServer] = useState({});
+  const segarkanIzin = useSegarkanIzin();
   const ubah = (k) => (e) => {
     setF((s) => ({ ...s, [k]: e.target.value }));
     setGalatServer((g) => { if (!(k in g)) return g; const l = { ...g }; delete l[k]; return l; });
@@ -68,6 +70,7 @@ export default function BuatKelasDialog({
     mutationFn: (badan) => buatKelas(badan),
     onSuccess: (hasil) => { setF(KOSONG()); setGalat(''); setGalatServer({}); onSukses(hasil); },
     onError: (error) => {
+      segarkanIzin(error);
       setGalatServer(galatPerKolom(error.response?.data));
       setGalat(pesanGalat(error));
     },

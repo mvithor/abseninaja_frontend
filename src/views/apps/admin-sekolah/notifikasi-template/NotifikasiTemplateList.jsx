@@ -194,7 +194,7 @@ const NotificationTemplateList = () => {
       <Dialog open={confirmDialogOpen} onClose={handleCloseConfirmDialog} maxWidth="sm" fullWidth>
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus template notifikasi?
+            Hapus template notifikasi ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
@@ -230,7 +230,7 @@ const NotificationTemplateList = () => {
               {Array.isArray(previewData.missingVariables) &&
                 previewData.missingVariables.length > 0 && (
                   <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="warning.main">
+                    <Typography variant="subtitle2" color="text.primary">
                       Variabel belum terisi:
                     </Typography>
                     <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 1 }}>

@@ -9,6 +9,7 @@ import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import AddButton from 'src/components/button-group/AddButton';
 import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import JudulTab from '../komponen/JudulTab';
+import TandaKeluar from '../komponen/TandaKeluar';
 import PetunjukTab from '../komponen/PetunjukTab';
 import BilahSimpan from '../komponen/BilahSimpan';
 import {
@@ -30,7 +31,7 @@ import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
 const kunci = (siswaId, proyekId) => `${siswaId}:${proyekId}`;
 
 export default function ProyekPanel({
-  kelasId, siswa, proyek, nilaiProyek, readOnly, onBerubah,
+  kelasId, siswa, proyek, nilaiProyek, readOnly, kelolaMurid = true, onBerubah,
 }) {
   const w = warnaRingkasan(useTheme());
   const server = useMemo(() => {
@@ -182,7 +183,7 @@ export default function ProyekPanel({
     return (
       <Stack spacing={2.5}>
         <Alert severity="info">
-          {siswa.length === 0 ? 'Isi daftar murid dulu di tab Murid. ' : ''}
+          {siswa.length === 0 ? (kelolaMurid ? 'Isi daftar murid dulu di tab Murid. ' : 'Daftar murid diisi admin sekolah di Abseninaja. ') : ''}
           {proyek.length === 0
             ? (readOnly ? 'Kelas ini belum memiliki proyek.' : 'Belum ada proyek. Tambahkan proyek (Latihan Materi) untuk mulai mengisi nilainya.')
             : ''}
@@ -259,7 +260,7 @@ export default function ProyekPanel({
             {siswa.map((s, r) => (
               <tr key={s.id}>
                 <td className="no">{s.urutan}</td>
-                <td className="nama" title={s.nama}>{s.nama}</td>
+                <td className="nama" title={s.nama}>{s.nama}<TandaKeluar tanggal={s.keluar_pada} /></td>
                 {proyek.map((p, c) => {
                   const k = kunci(s.id, p.id);
                   const diEdit = k in edit;
@@ -336,5 +337,6 @@ ProyekPanel.propTypes = {
   proyek: PropTypes.array.isRequired,
   nilaiProyek: PropTypes.array.isRequired,
   readOnly: PropTypes.bool,
+  kelolaMurid: PropTypes.bool,
   onBerubah: PropTypes.func.isRequired,
 };

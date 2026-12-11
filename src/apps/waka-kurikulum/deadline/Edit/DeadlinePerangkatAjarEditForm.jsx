@@ -1,10 +1,12 @@
+import { useMemo } from 'react';
 import Grid from '@mui/material/Grid';
 import { Alert, Box, CircularProgress, InputAdornment } from '@mui/material';
-import { IconCalendar, IconClock, IconFileText, IconNotes } from '@tabler/icons-react';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { IconCalendar, IconFileText, IconNotes } from '@tabler/icons-react';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
+import { hmKeTanggal, jamKeHM } from 'src/components/forms/pemilih/formatPemilih';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import { labelSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
@@ -21,6 +23,9 @@ const DeadlinePerangkatAjarEditForm = ({
   sudahLewat,
   bacaSaja = false,
 }) => {
+  // Hook dipanggil sebelum return dini. Referensi Date stabil antar render selama jamnya sama.
+  const jamDeadline = useMemo(() => hmKeTanggal(deadlineData?.jam_deadline || ''), [deadlineData?.jam_deadline]);
+
   if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
@@ -33,12 +38,12 @@ const DeadlinePerangkatAjarEditForm = ({
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
       {bacaSaja && (
         <Alert severity="info" sx={{ mt: 4 }}>
-          Semester ini sudah diarsipkan. Deadline-nya tidak bisa diubah lagi.
+          Semester ini sudah diarsipkan. Tenggatnya tidak bisa diubah lagi.
         </Alert>
       )}
       {!bacaSaja && sudahLewat && (
         <Alert severity="warning" sx={{ mt: 4 }}>
-          Deadline ini sudah lewat dan unggahan sedang terkunci. Memundurkan deadline akan membuka kembali unggahan,
+          Tenggat ini sudah lewat dan unggahan sedang terkunci. Memundurkan tenggat akan membuka kembali unggahan,
           dan penanda &quot;Terlambat&quot; akan dihitung ulang oleh sistem.
         </Alert>
       )}
@@ -66,33 +71,23 @@ const DeadlinePerangkatAjarEditForm = ({
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Deadline</CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={deadlineData.tanggal_deadline}
-              onChange={handleDateChange}
-              format="dd/MM/yyyy"
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  required: true,
-                  InputProps: { sx: { height: '46px' } },
-                },
-              }}
-            />
-          </LocalizationProvider>
+          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Tenggat</CustomFormLabel>
+          <PemilihTanggal
+            id="tanggal_deadline"
+            name="tanggal_deadline"
+            value={deadlineData.tanggal_deadline}
+            onChange={handleDateChange}
+            required
+          />
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Deadline (waktu sekolah)</CustomFormLabel>
-          <CustomOutlinedInput
+          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Tenggat (waktu sekolah)</CustomFormLabel>
+          <PemilihJam
             id="jam_deadline"
             name="jam_deadline"
-            type="time"
-            value={deadlineData.jam_deadline || ''}
-            onChange={handleChange}
-            startAdornment={<InputAdornment position="start"><IconClock /></InputAdornment>}
-            fullWidth
+            value={jamDeadline}
+            onChange={(jam) => handleChange({ target: { name: 'jam_deadline', value: jamKeHM(jam) ?? '' } })}
             required
           />
         </Grid>

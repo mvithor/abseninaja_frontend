@@ -14,9 +14,11 @@
 // wali dihapus; LAKSANA diberi chip Segera (ChipStatus). Apakah fitur Segera
 // masuk paket lengkap tanpa biaya tambahan belum diputuskan (H-24).
 //
-// DUMMY wajib diganti sebelum main (klaim contoh dari desain, belum terbukti):
+// Dikonfirmasi pemilik 28 Nov 2026:
 //  - "Semua paket sudah termasuk pelatihan dan pendampingan", "Termasuk di setiap paket"
 //  - "Demo gratis", "Dukungan WhatsApp", "jam kerja sekolah"
+//
+// DUMMY wajib diganti sebelum main (klaim contoh dari desain, belum terbukti):
 //  - label "Rekomendasi" dan nama paket (Paket lengkap, Paket modular); "Harga dibahas saat demo"
 //  - tiga modul tambahan paket modular (Analitik, Jurusan dan kompetensi, PKL)
 import {
@@ -67,7 +69,7 @@ export const LENGKAP = {
     { ikon: IconCalendar, judul: 'Jadwal sekolah', deskripsi: 'Kelas, mapel, ekskul.' },
     { ikon: IconFileCheck, judul: 'Perizinan', deskripsi: 'Izin tercatat, rekap bisa diunduh.' },
     { ikon: IconBell, judul: 'Kabar wali murid', deskripsi: 'Notifikasi di aplikasi wali.' },
-    { ikon: IconUsers, judul: 'Data murid dan pegawai', deskripsi: 'Satu data untuk semua fitur.' },
+    { ikon: IconUsers, judul: 'Data murid dan pegawai', deskripsi: 'Dipakai bersama antarfitur.' },
     { ikon: IconChartLine, judul: 'Analitik pembelajaran', deskripsi: 'Segera dipakai guru.', chip: 'segera', verifikasi: 'Verifikasi H-5' },
   ],
   aksi: { label: 'Tanya Harga Paket Ini', rute: 'demo' },
@@ -114,7 +116,7 @@ export const TERMASUK = {
       ikon: IconPlayerPlay,
       judul: 'Demo gratis',
       deskripsi: { web: 'Kebutuhan dipetakan sebelum sekolah memutuskan.', mobile: 'Kebutuhan dipetakan sebelum memutuskan.' },
-      verifikasi: 'Verifikasi H-20', // "Demo gratis" sendiri belum terverifikasi
+      verifikasi: 'Verifikasi H-20', // "Demo gratis" dikonfirmasi pemilik 28 Nov 2026
     },
     {
       ikon: IconSchool,

@@ -7,11 +7,15 @@
 // `verifikasi` (true atau teks label) = klaim yang belum diverifikasi. Penandanya
 // tampil hanya bila flags.tampilkanPenandaDesain menyala.
 //
+// Dikonfirmasi pemilik 28 Nov 2026:
+//  - "Data nilai aman" dan jawaban FAQ "data nilai hanya terlihat akun sendiri"
+//  - "Data dipakai hanya untuk membuat akun", bertautan ke Kebijakan Privasi
+//  - gratis selama 3 bulan, khusus dasbor Analitik Pembelajaran
+//  - peraga "Perlu perhatian" tetap berisi angka dan nama murid contoh, berlabel
+//    "Contoh tampilan"
+//  - penghubungan akun ke sekolah berlangganan MASIH RENCANA, belum tersedia
+//
 // DUMMY wajib diganti sebelum main (klaim contoh dari desain, belum terbukti):
-//  - "Data nilai aman", "Data dipakai hanya untuk membuat akun"
-//  - peraga "Perlu perhatian" (angka dan nama murid contoh)
-//  - tiga jawaban FAQ (gratis selama masa percobaan, data nilai hanya terlihat akun sendiri,
-//    bisa dihubungkan ke sekolah)
 //  - "Akun dibuat setelah tim memeriksa permintaan"
 import { IconChartLine, IconFileCheck, IconLock, IconSparkles, IconUserPlus } from '@tabler/icons-react';
 
@@ -20,6 +24,7 @@ export const META = {
   description: 'Guru bisa memakainya sendiri, dari nilai yang sudah ada.',
 };
 
+// `tanpaFormulir` = teks pengganti saat formulir tidak aktif (lib/teksFormulir.js).
 export const HERO = {
   eyebrow: 'Akun Guru Mandiri',
   judul: 'Analitik pembelajaran, *tanpa menunggu sekolah.*',
@@ -34,8 +39,11 @@ export const HERO = {
     { ikon: IconFileCheck, label: 'Impor dari Excel' },
     { ikon: IconChartLine, label: 'Nilai per tujuan' },
     { ikon: IconSparkles, label: 'Saran tindak lanjut' },
-    { ikon: IconLock, label: 'Data nilai aman' }, // DUMMY wajib diganti sebelum main
+    { ikon: IconLock, label: 'Data nilai aman' }, // dikonfirmasi pemilik 28 Nov 2026
   ],
+  tanpaFormulir: {
+    aksiUtama: { label: 'Minta Akun lewat WhatsApp', href: '#minta-akun' },
+  },
 };
 
 export const APA = {
@@ -50,7 +58,8 @@ export const APA = {
   // Data dummy peraga (dua baris, sesuai desain; MOCK_PERHATIAN di data/fitur.js memuat tiga).
   mock: {
     judul: 'Perlu perhatian',
-    verifikasi: 'Data contoh', // DUMMY wajib diganti sebelum main
+    label: 'Contoh tampilan',
+    verifikasi: 'Data contoh', // contoh berlabel, dikonfirmasi pemilik 28 Nov 2026
     ringkasan: [
       { label: 'Kelas', nilai: '5' },
       { label: 'Hadir rata-rata', nilai: '92%' },
@@ -63,24 +72,35 @@ export const APA = {
   },
 };
 
+const LANGKAH_CARA = [
+  {
+    ikon: IconUserPlus,
+    judul: '1. Minta akun',
+    deskripsi: { web: 'Isi formulir, tim kami menyiapkan akun Anda.', mobile: 'Isi formulir, akun kami siapkan.' },
+    aksen: true,
+  },
+  { ikon: IconFileCheck, judul: '2. Impor nilai', deskripsi: 'Unggah berkas Excel nilai kelas Anda.' },
+  {
+    ikon: IconChartLine,
+    judul: '3. Lihat hasilnya',
+    deskripsi: { web: 'Murid yang perlu perhatian muncul di dasbor.', mobile: 'Murid yang perlu perhatian muncul.' },
+  },
+];
+
 export const CARA = {
   id: 'cara-memakai',
   eyebrow: 'Cara memakai',
   judul: 'Tiga langkah *tanpa sekolah*',
-  langkah: [
-    {
-      ikon: IconUserPlus,
-      judul: '1. Minta akun',
-      deskripsi: { web: 'Isi formulir, tim kami menyiapkan akun Anda.', mobile: 'Isi formulir, akun kami siapkan.' },
-      aksen: true,
-    },
-    { ikon: IconFileCheck, judul: '2. Impor nilai', deskripsi: 'Unggah berkas Excel nilai kelas Anda.' },
-    {
-      ikon: IconChartLine,
-      judul: '3. Lihat hasilnya',
-      deskripsi: { web: 'Murid yang perlu perhatian muncul di dasbor.', mobile: 'Murid yang perlu perhatian muncul.' },
-    },
-  ],
+  langkah: LANGKAH_CARA,
+  tanpaFormulir: {
+    langkah: [
+      {
+        ...LANGKAH_CARA[0],
+        deskripsi: { web: 'Hubungi lewat WhatsApp, tim kami menyiapkan akun.', mobile: 'Hubungi lewat WhatsApp, akun kami siapkan.' },
+      },
+      ...LANGKAH_CARA.slice(1),
+    ],
+  },
 };
 
 export const AKUN = {
@@ -94,7 +114,7 @@ export const AKUN = {
   formulir: {
     judul: 'Formulir permintaan akun',
     teksKirim: 'Kirim Permintaan',
-    // Teks pada tautan WhatsApp keadaan "Formulir belum aktif". Tidak ada di desain.
+    // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
     pesanWa: 'Halo Absenin Aja, saya ingin meminta akun guru mandiri.',
     // Teks keadaan terkirim tidak ada di desain Guru Mandiri: memakai judul bersama
     // formulir dan kalimat proses dari desain (sama dengan sub bagian ini).
@@ -104,7 +124,23 @@ export const AKUN = {
         mobile: 'Akun dibuat setelah permintaan diperiksa.',
       },
     },
-    jaminan: [{ ikon: IconLock, label: 'Data dipakai hanya untuk membuat akun' }], // DUMMY wajib diganti sebelum main
+    jaminan: [
+      {
+        ikon: IconLock,
+        label: 'Data dipakai hanya untuk membuat akun', // dikonfirmasi pemilik 28 Nov 2026
+        tautan: { label: 'Kebijakan Privasi', rute: 'kebijakanPrivasi' },
+      },
+    ],
+    tanpaFormulir: {
+      judul: 'Minta akun lewat WhatsApp',
+      ajakan: 'Kirim pesan ke tim, lalu sebutkan nama sekolah dan mata pelajaran.',
+    },
+  },
+  tanpaFormulir: {
+    sub: {
+      web: 'Permintaan dikirim lewat WhatsApp. Akun dibuat setelah tim memeriksanya.',
+      mobile: 'Lewat WhatsApp, akun dibuat setelah diperiksa.',
+    },
   },
 };
 
@@ -115,18 +151,18 @@ export const FAQ = {
   butir: [
     {
       q: 'Apakah akun guru mandiri gratis?',
-      a: 'Akun guru mandiri disediakan tanpa biaya selama masa percobaan. Ketentuannya dijelaskan saat permintaan akun disetujui.',
-      verifikasi: true, // DUMMY wajib diganti sebelum main
+      a: 'Akun guru mandiri gratis selama 3 bulan, khusus untuk dasbor Analitik Pembelajaran. Ketentuan selanjutnya dijelaskan saat permintaan akun disetujui.',
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       q: 'Apakah data nilai saya aman?',
       a: 'Data nilai hanya bisa dilihat oleh akun Anda. Tidak ada guru lain yang dapat membukanya.',
-      verifikasi: true, // DUMMY wajib diganti sebelum main
+      verifikasi: true, // dikonfirmasi pemilik 28 Nov 2026
     },
     {
       q: 'Bisakah nanti dihubungkan ke sekolah?',
-      a: 'Bisa. Jika sekolah Anda kelak memakai Absenin Aja, akun dan data Anda dapat dihubungkan.',
-      verifikasi: true, // DUMMY wajib diganti sebelum main
+      a: 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Absenin Aja.',
+      verifikasi: true, // masih rencana, keputusan pemilik 28 Nov 2026
     },
   ],
 };
@@ -139,4 +175,10 @@ export const CTA = {
   },
   aksiUtama: { label: 'Jadwalkan Demo', rute: 'demo' },
   aksiKedua: { label: 'Lihat Fitur', rute: 'fitur' },
+  tanpaFormulir: {
+    sub: {
+      web: 'Minta akun lewat WhatsApp, impor nilai, dan lihat hasilnya.',
+      mobile: 'Minta akun lewat WhatsApp, impor nilai, lihat hasil.',
+    },
+  },
 };

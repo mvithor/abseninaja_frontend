@@ -81,7 +81,7 @@ const UserSiswaTable = ({
               <TableRow>
                 <TableCell colSpan={5}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 100, textAlign: 'center' }}>
-                    <Typography variant="h6">Tidak ada pengguna siswa ditemukan</Typography>
+                    <Typography variant="h6">Tidak ada pengguna murid ditemukan</Typography>
                   </Box>
                 </TableCell>
               </TableRow>
@@ -125,7 +125,7 @@ const UserSiswaTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete?.(siswaUser.user_id)}>
+                        <IconButton onClick={() => handleDelete?.(siswaUser)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
@@ -139,7 +139,7 @@ const UserSiswaTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                 colSpan={5}
                 count={userSiswa?.length ?? 0}
                 rowsPerPage={rowsPerPage}
@@ -147,7 +147,6 @@ const UserSiswaTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

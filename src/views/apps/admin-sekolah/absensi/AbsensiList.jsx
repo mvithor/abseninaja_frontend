@@ -21,16 +21,16 @@ import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker, TimePicker } from "@mui/x-date-pickers";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
 import ParentCard from "src/components/shared/ParentCard";
 import StatistikAbsensiCard from "src/components/dashboards-admin-sekolah/StatistikAbsensiCard";
 import AbsensiTable from "src/apps/admin-sekolah/absensi/List/AbsenstiTable";
 import { useQuery } from "@tanstack/react-query";
 import moment from "moment-timezone";
 import axiosInstance from "src/utils/axiosInstance";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 
 // ===========================================================================
 // HELPER: Ekstrak tanggal lokal dari Date object tanpa konversi timezone
@@ -65,6 +65,7 @@ const fetchAbsensi = async ({ queryKey }) => {
     const response = await axiosInstance.get(`/api/v1/admin-sekolah/absensi?${params}`);
     return response.data.data;
   } catch (error) {
+    if (adalahTanpaSemesterAktif(error)) throw error;
     if (process.env.NODE_ENV !== 'production') {
       console.error('Error fetching absensi:', error);
     }
@@ -132,6 +133,8 @@ const AbsensiList = () => {
     ],
     queryFn: fetchAbsensi,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
   const handleSearchChange = (event) => {
     setSearchQuery(event.target.value);
@@ -221,9 +224,6 @@ const AbsensiList = () => {
     }
   };
 
-  const timeSlotProps = { textField: { fullWidth: true, size: "medium", required: true } };
-  const dateSlotProps = { textField: { fullWidth: true, size: "medium" } };
-
   return (
     <PageContainer title="Absensi Siswa" description="Absensi Siswa">
       <StatistikAbsensiCard />
@@ -279,18 +279,22 @@ const AbsensiList = () => {
           </Box>
         </Box>
 
-        <AbsensiTable
-          absensi={filteredAbsensi}
-          page={page}
-          handleAdd={handleAdd}
-          rowsPerPage={rowsPerPage}
-          handleChangePage={handleChangePage}
-          handleEdit={handleEdit}
-          handleChangeRowsPerPage={handleRowsPerPageChange}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-        />
+        {semesterKosong ? (
+          <SemesterKosong peran="admin" />
+        ) : (
+          <AbsensiTable
+            absensi={filteredAbsensi}
+            page={page}
+            handleAdd={handleAdd}
+            rowsPerPage={rowsPerPage}
+            handleChangePage={handleChangePage}
+            handleEdit={handleEdit}
+            handleChangeRowsPerPage={handleRowsPerPageChange}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+          />
+        )}
       </ParentCard>
 
       {/* ===== Filter Dialog ===== */}
@@ -300,37 +304,29 @@ const AbsensiList = () => {
           <CustomFormLabel htmlFor="tanggal_mulai" sx={{ mt: 1.85 }}>
             Tanggal Mulai
           </CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={filters.tanggal_mulai || null}
-              onChange={(newValue) =>
-                // [FIX] Simpan Date object langsung — tidak perlu konversi ke WIB
-                // fmtLocalDate di queryKey yang akan ekstrak YYYY-MM-DD secara lokal
-                setFilters((prev) => ({ ...prev, tanggal_mulai: newValue }))
-              }
-              placeholder="Tanggal Mulai"
-              enableAccessibleFieldDOMStructure={false}
-              slots={{ textField: CustomTextField }}
-              slotProps={dateSlotProps}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal_mulai"
+            name="tanggal_mulai"
+            value={filters.tanggal_mulai || null}
+            onChange={(newValue) =>
+              // [FIX] Simpan Date object langsung — tidak perlu konversi ke WIB
+              // fmtLocalDate di queryKey yang akan ekstrak YYYY-MM-DD secara lokal
+              setFilters((prev) => ({ ...prev, tanggal_mulai: newValue }))
+            }
+          />
 
           <CustomFormLabel htmlFor="tanggal_akhir" sx={{ mt: 1.85 }}>
             Tanggal Akhir
           </CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={filters.tanggal_akhir || null}
-              onChange={(newValue) =>
-                // [FIX] Simpan Date object langsung — tidak perlu konversi ke WIB
-                setFilters((prev) => ({ ...prev, tanggal_akhir: newValue }))
-              }
-              placeholder="Tanggal Akhir"
-              enableAccessibleFieldDOMStructure={false}
-              slots={{ textField: CustomTextField }}
-              slotProps={dateSlotProps}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal_akhir"
+            name="tanggal_akhir"
+            value={filters.tanggal_akhir || null}
+            onChange={(newValue) =>
+              // [FIX] Simpan Date object langsung — tidak perlu konversi ke WIB
+              setFilters((prev) => ({ ...prev, tanggal_akhir: newValue }))
+            }
+          />
 
           <CustomFormLabel htmlFor="kelas_id" sx={{ mt: 1.85 }}>
             Kelas
@@ -381,32 +377,23 @@ const AbsensiList = () => {
           <CustomFormLabel htmlFor="tanggal-bulk" sx={{ mt: 1.85 }}>
             Tanggal
           </CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={bulkForm.tanggal}
-              onChange={(val) => setBulkForm((p) => ({ ...p, tanggal: val || new Date() }))}
-              format="dd/MM/yyyy"
-              enableAccessibleFieldDOMStructure={false}
-              slots={{ textField: CustomTextField }}
-              slotProps={dateSlotProps}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal-bulk"
+            name="tanggal-bulk"
+            value={bulkForm.tanggal}
+            onChange={(val) => setBulkForm((p) => ({ ...p, tanggal: val || new Date() }))}
+          />
 
           <CustomFormLabel htmlFor="jam_pulang-bulk" sx={{ mt: 1.85 }}>
             Jam Pulang
           </CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <TimePicker
-              ampm={false}
-              value={bulkForm.jam_pulang}
-              onChange={(val) => setBulkForm((p) => ({ ...p, jam_pulang: val }))}
-              disableMaskedInput
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
-              slots={{ textField: CustomTextField }}
-              slotProps={timeSlotProps}
-            />
-          </LocalizationProvider>
+          <PemilihJam
+            id="jam_pulang-bulk"
+            name="jam_pulang-bulk"
+            value={bulkForm.jam_pulang}
+            onChange={(val) => setBulkForm((p) => ({ ...p, jam_pulang: val }))}
+            required
+          />
 
           <CustomFormLabel htmlFor="kelas_id-bulk" sx={{ mt: 1.85 }}>
             Kelas (Opsional)

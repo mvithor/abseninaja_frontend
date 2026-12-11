@@ -7,9 +7,8 @@ import {
   import Grid from "@mui/material/Grid";
   import { IconBuilding, IconUser } from "@tabler/icons-react";
   import { useQuery } from "@tanstack/react-query";
-  import { LocalizationProvider } from "@mui/x-date-pickers";
-  import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-  import { DatePicker, TimePicker } from "@mui/x-date-pickers";
+  import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+  import PemilihJam from "src/components/forms/pemilih/PemilihJam";
   import SubmitButton from "src/components/button-group/SubmitButton";
   import CancelButton from "src/components/button-group/CancelButton";
   import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
@@ -111,7 +110,6 @@ import {
   
     return (
       <Box component="form" onSubmit={handleSubmit} sx={{ mt: -5 }}>
-        <LocalizationProvider dateAdapter={AdapterDateFns}>
           <Grid container spacing={2} rowSpacing={1}>
             <Grid size={{ xs: 12, md: 6 }}>
               <CustomFormLabel htmlFor="nama" sx={{ mt: 1.85 }}>
@@ -153,13 +151,11 @@ import {
               <CustomFormLabel htmlFor="tanggal" sx={{ mt: 1.85 }}>
                 Tanggal
               </CustomFormLabel>
-              <DatePicker
+              <PemilihTanggal
+                id="tanggal"
+                name="tanggal"
                 value={tanggalValue}
                 readOnly
-                format="dd/MM/yyyy"
-                enableAccessibleFieldDOMStructure={false}
-                slots={{ textField: CustomTextField }}
-                slotProps={{ textField: { fullWidth: true } }}
               />
             </Grid>
   
@@ -196,18 +192,13 @@ import {
               <CustomFormLabel htmlFor="jam_masuk" sx={{ mt: 1.85 }}>
                 Jam Masuk
               </CustomFormLabel>
-              <TimePicker
-                ampm={false}
-                disableMaskedInput
+              <PemilihJam
+                id="jam_masuk"
+                name="jam_masuk"
                 value={timeToDate(absensiData.jam_masuk)}
                 onChange={(value) => handleTimeChange("jam_masuk", value)}
                 disabled={!rules.allowJamMasuk}
-                desktopModeMediaQuery="@media (min-width:9999px)"
-                enableAccessibleFieldDOMStructure={false}
-                slots={{ textField: CustomTextField }}
-                slotProps={{
-                  textField: { fullWidth: true, size: "medium", required: rules.requireJamMasuk },
-                }}
+                required={rules.requireJamMasuk}
               />
             </Grid>
   
@@ -216,18 +207,13 @@ import {
               <CustomFormLabel htmlFor="jam_pulang" sx={{ mt: 1.85 }}>
                 Jam Pulang{rules.requireJamPulang ? " (wajib)" : ""}
               </CustomFormLabel>
-              <TimePicker
-                ampm={false}
-                disableMaskedInput
+              <PemilihJam
+                id="jam_pulang"
+                name="jam_pulang"
                 value={timeToDate(absensiData.jam_pulang)}
                 onChange={(value) => handleTimeChange("jam_pulang", value)}
                 disabled={!rules.allowJamPulang}
-                desktopModeMediaQuery="@media (min-width:9999px)"
-                enableAccessibleFieldDOMStructure={false}
-                slots={{ textField: CustomTextField }}
-                slotProps={{
-                  textField: { fullWidth: true, size: "medium", required: rules.requireJamPulang },
-                }}
+                required={rules.requireJamPulang}
               />
             </Grid>
   
@@ -244,7 +230,6 @@ import {
               />
             </Grid>
           </Grid>
-        </LocalizationProvider>
   
         <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
           <SubmitButton type="submit">Simpan</SubmitButton>

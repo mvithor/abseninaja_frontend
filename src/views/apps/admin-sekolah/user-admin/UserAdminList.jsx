@@ -1,24 +1,52 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
-  Typography,
-  Dialog,
-  DialogContent,
-  DialogActions,
   Button,
-  CircularProgress
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Typography,
 } from "@mui/material";
 import { IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
+import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import AddButton from "src/components/button-group/AddButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusUserAdmin,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
+import { sasaranHapusUserAdmin } from "src/components/hapus/sasaranHapus";
 import UserAdminTable from "src/apps/admin-sekolah/user-admin/List/UserAdminTable";
+import PanelHasilTidakPasti from "src/components/alerts/PanelHasilTidakPasti";
+import {
+  OPSI_MUTASI_STATUS_ADMIN,
+  bacaGalatStatusAdmin,
+  bacaHasilStatusAdmin,
+  buatPermintaanStatusAdmin,
+  keadaanKonfirmasiStatusAdmin,
+  kontenDialogStatusAdmin,
+  kunciSasaranAdmin,
+  punyaStatusAkun,
+} from "src/apps/admin-sekolah/user-admin/statusAdmin";
+import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from "src/utils/hasilTidakPasti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
+
+const LARIK_KOSONG = Object.freeze([]);
+const KUNCI_DAFTAR_ADMIN = Object.freeze([Object.freeze(['userAdmin'])]);
 
 const fetchUserAdmin = async () => {
     try {
@@ -38,39 +66,110 @@ const UserAdminList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-    const [deleteUserAdmin, setDeleteUserAdmin] = useState(null);
-    const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+    // Sasaran disimpan saat dialog menutup supaya judul dan isi tidak kosong selama memudar (C-L3).
+    const [dialogStatus, setDialogStatus] = useState({ terbuka: false, sasaran: null });
+    const [galatStatus, setGalatStatus] = useState(null);
+    const [peringatanStatus, setPeringatanStatus] = useState([]);
+    const kunciKirimStatusRef = useRef(false);
+    const dialogHapus = useDialogHapus();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
-    const { data: userAdmin = [], isLoading, isError, error: queryError } = useQuery({
+    const { data: userAdmin = LARIK_KOSONG, isLoading, isError, error: queryError } = useQuery({
         queryKey: ['userAdmin'],
         queryFn: fetchUserAdmin
     });
 
+    const tampilkanStatus = punyaStatusAkun(userAdmin);
+    const sasaranStatus = dialogStatus.sasaran;
+    const kunciStatus = useKunciHasilTidakPasti(kunciSasaranAdmin(sasaranStatus?.userId), {
+        daftarKunciKueri: KUNCI_DAFTAR_ADMIN,
+    });
+
+    const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+    useEffect(() => {
+        if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+        const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, userAdmin, sasaranHapusUserAdmin);
+        if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+    }, [targetHapus, galatHapus, userAdmin, perbaruiSasaran]);
+
     const deleteMutation = useMutation({
-        mutationFn: async ({ id, type }) => {
-            const response = await axiosInstance.delete(`/api/v1/admin-sekolah/users/${id}`, {
-                params: { type },
-            });
-    
+        ...OPSI_MUTASI_HAPUS,
+        mutationFn: async (variabel) => {
+            const { url, opsi } = buatPermintaanHapusUserAdmin(variabel);
+            const response = await axiosInstance.delete(url, opsi);
+
             return response.data;
         },
-        onSuccess: (data) => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
-            setSuccess(data.msg || 'Pengguna berhasil dihapus');
+            const hasil = dialogHapus.catatBerhasil(data, {
+                idSasaran: variables.id,
+                nama: variables.nama,
+                pesanBawaan: 'Pengguna berhasil dihapus',
+            });
+            setSuccess(hasil.pesan);
             setTimeout(() => setSuccess(''), 3000);
         },
-        onError: (error) => {
-            console.error('Kesalahan saat menghapus pengguna:', error.response || error.message);
-            const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus pengguna';
-            setError(errorMsg);
-            setTimeout(() => setError(''), 3000);
+        onError: (err, variables) => {
+            const penolakan = bacaPenolakanHapus(err, {
+                pesanBawaan: 'Terjadi kesalahan saat menghapus pengguna',
+            });
+            dialogHapus.catatGalat(penolakan, {
+                idSasaran: variables.id,
+                nama: variables.nama,
+            });
+            if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+                queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
+            }
         },
     });
     
     
     
+
+    const statusMutation = useMutation({
+        ...OPSI_MUTASI_STATUS_ADMIN,
+        mutationFn: async (variabel) => {
+            const { url, body } = buatPermintaanStatusAdmin(variabel);
+            const response = await axiosInstance.post(url, body);
+            return response.data;
+        },
+        onSuccess: (data, variables, konteks) => {
+            catatHasilMutasiPadaKunci({ kunci: kunciSasaranAdmin(variables.userId), hasilTidakPasti: false, sesi: konteks?.sesiKunci });
+            queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
+            const hasil = bacaHasilStatusAdmin(data, variables.aksi);
+            setSuccess(hasil.pesan);
+            if (hasil.peringatan) {
+                setPeringatanStatus((prev) => [
+                    ...prev,
+                    {
+                        id: `${variables.userId}-${Date.now()}`,
+                        nama: variables.nama,
+                        teks: hasil.peringatan,
+                    },
+                ]);
+            }
+            setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+            setGalatStatus(null);
+        },
+        onError: (err, variables, konteks) => {
+            const galat = bacaGalatStatusAdmin(err, variables.aksi);
+            catatHasilMutasiPadaKunci({
+                kunci: kunciSasaranAdmin(variables.userId),
+                hasilTidakPasti: galat.hasilTidakPasti,
+                pesan: galat.pesan,
+                sesi: konteks?.sesiKunci,
+            });
+            setGalatStatus(galat.hasilTidakPasti ? null : galat);
+            if (galat.perluMuatUlang) {
+                queryClient.invalidateQueries({ queryKey: ['userAdmin'] });
+            }
+        },
+        onSettled: () => {
+            kunciKirimStatusRef.current = false;
+        },
+    });
 
     const handleSearchChange = (event) => {
         setSearchQuery(event.target.value);
@@ -90,33 +189,24 @@ const UserAdminList = () => {
         navigate('/dashboard/admin-sekolah/user-admin/tambah')
     }
 
-    const handleEdit = (id) => {
+    const handleEdit = () => {
         navigate(`#`)
     }
 
-    const handleDelete = (user_id, type = 'admin sekolah') => {
-        if (!user_id || typeof user_id !== 'number') {
-            console.error('Kesalahan sistem. ID pengguna tidak valid:', user_id);
+    const handleDelete = (konfirmasiNama) => {
+        const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+        if (!variabel) return;
+        dialogHapus.bersihkanGalat();
+        deleteMutation.mutate(variabel);
+    };
+
+    const handleOpenConfirmDialog = (row) => {
+        const sasaran = sasaranHapusUserAdmin(row);
+        if (!sasaran) {
             setError('ID pengguna tidak valid.');
             return;
         }
-    
-        // Mutasi untuk menghapus
-        deleteMutation.mutate({ id: user_id, type });
-        setConfirmDialogOpen(false);
-    };
-    
-    
-    
-
-    const handleOpenConfirmDialog = (id) => {
-        setDeleteUserAdmin(id);
-        setConfirmDialogOpen(true);
-    };
-
-    const handleCloseConfirmDialog = () => {
-        setConfirmDialogOpen(false);
-        setDeleteUserAdmin(null);
+        dialogHapus.buka(sasaran);
     };
 
     const handleRowsPerPageChange = (event) => {
@@ -124,10 +214,69 @@ const UserAdminList = () => {
         setPage(0);
     };
 
+    const handleBukaDialogStatus = (row, aksiBaris) => {
+        if (!row?.user_id || !aksiBaris?.aksi || kunciKirimStatusRef.current || statusMutation.isPending) return;
+        setGalatStatus(null);
+        setDialogStatus({
+            terbuka: true,
+            sasaran: {
+                userId: row.user_id,
+                nama: row.name || '',
+                aksi: aksiBaris.aksi,
+                ulang: Boolean(aksiBaris.ulang),
+            },
+        });
+    };
+
+    const keadaanKonfirmasi = keadaanKonfirmasiStatusAdmin({
+        memproses: statusMutation.isPending,
+        sedangMuatUlang: kunciStatus.sedangMuatUlang,
+        entriKunci: kunciStatus.entri,
+    });
+
+    const handleTutupDialogStatus = () => {
+        if (kunciKirimStatusRef.current || statusMutation.isPending || kunciStatus.sedangMuatUlang) return;
+        setDialogStatus((prev) => ({ ...prev, terbuka: false }));
+        setGalatStatus(null);
+    };
+
+    const handleKonfirmasiStatus = () => {
+        if (!dialogStatus.terbuka || !sasaranStatus || keadaanKonfirmasi.terkunci) return;
+        if (kunciKirimStatusRef.current) return;
+        kunciKirimStatusRef.current = true;
+        setGalatStatus(null);
+        try {
+            statusMutation.mutate({ userId: sasaranStatus.userId, nama: sasaranStatus.nama, aksi: sasaranStatus.aksi });
+        } catch (err) {
+            kunciKirimStatusRef.current = false;
+            throw err;
+        }
+    };
+
+    const handleTutupPeringatanStatus = (id) => {
+        if (id === undefined) {
+            setPeringatanStatus([]);
+            return;
+        }
+        setPeringatanStatus((prev) => prev.filter((item) => item.id !== id));
+    };
+
+    const kontenDialog = sasaranStatus ? kontenDialogStatusAdmin(sasaranStatus) : null;
+
     return (
         <PageContainer title="Pengguna Administrator" description="Pengguna Administrator">
             <ParentCard title="Pengguna Administrator">
                 <Alerts error={error} success={success}/>
+                <PanelPeringatanHapus
+                    peringatan={dialogHapus.daftarPeringatan}
+                    onTutup={dialogHapus.bersihkanPeringatan}
+                    sx={{ mb: 2 }}
+                />
+                <PanelPeringatanHapus
+                    peringatan={peringatanStatus}
+                    onTutup={handleTutupPeringatanStatus}
+                    sx={{ mb: 2 }}
+                />
                 <Box
                     sx={{
                         display: 'flex',
@@ -159,42 +308,64 @@ const UserAdminList = () => {
                     handleChangeRowsPerPage={handleRowsPerPageChange}
                     handleEdit={handleEdit}
                     handleDelete={handleOpenConfirmDialog}
+                    handleUbahStatus={handleBukaDialogStatus}
+                    tampilkanStatus={tampilkanStatus}
                     isLoading={isLoading}
                     isError={isError}
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
                 />
             </ParentCard>
+            <DialogKonfirmasiHapus
+                open={dialogHapus.open}
+                entitas="akun admin"
+                nama={dialogHapus.target?.nama ?? ''}
+                memproses={deleteMutation.isPending}
+                galat={dialogHapus.galat}
+                onBatal={dialogHapus.tutup}
+                onKonfirmasi={handleDelete}
+            />
             <Dialog
-                open={confirmDialogOpen}
-                onClose={handleCloseConfirmDialog}
+                open={dialogStatus.terbuka}
+                onClose={handleTutupDialogStatus}
                 maxWidth="sm"
                 fullWidth
             >
+                <DialogTitle>{kontenDialog?.judul}</DialogTitle>
                 <DialogContent>
-                <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus pengguna admin ?
-                </Typography>
+                    <Typography variant="body2" sx={{ mb: galatStatus || kunciStatus.entri ? 2 : 0 }}>
+                        {kontenDialog?.deskripsi}
+                    </Typography>
+                    <PanelHasilTidakPasti
+                        entri={kunciStatus.entri}
+                        labelDaftar="daftar admin"
+                        onMuatUlang={kunciStatus.muatUlang}
+                        dinonaktifkan={statusMutation.isPending}
+                    />
+                    {galatStatus && (
+                        <AlertOtomatis
+                            severity="error"
+                            durasi={0}
+                            tombolTutup
+                            onTutup={() => setGalatStatus(null)}
+                        >
+                            <Typography variant="body2">{galatStatus.pesan}</Typography>
+                        </AlertOtomatis>
+                    )}
                 </DialogContent>
-                <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-                <Button
-                    sx={{ mr: 3 }}
-                    variant="outlined"
-                    color="secondary"
-                    onClick={handleCloseConfirmDialog}
-                >
-                    Batal
-                </Button>
+                <DialogActions>
                     <Button
-                        sx={{
-                            mr: 3,
-                            backgroundColor: "#F48C06",
-                            '&:hover': { backgroundColor: "#f7a944" }
-                        }}
-                        variant="contained"
-                        onClick={() => handleDelete(deleteUserAdmin, 'admin sekolah')}
-                        disabled={deleteMutation.isPending}
+                        onClick={handleTutupDialogStatus}
+                        disabled={statusMutation.isPending || kunciStatus.sedangMuatUlang}
                     >
-                        {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
+                        Batal
+                    </Button>
+                    <Button
+                        variant="contained"
+                        color={kontenDialog?.warnaKonfirmasi || "primary"}
+                        onClick={handleKonfirmasiStatus}
+                        disabled={keadaanKonfirmasi.terkunci}
+                    >
+                        {statusMutation.isPending ? "Memproses..." : kontenDialog?.labelKonfirmasi}
                     </Button>
                 </DialogActions>
             </Dialog>

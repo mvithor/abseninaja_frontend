@@ -76,7 +76,7 @@ const RingkasanPerangkatAjarCard = ({ ringkasan, semesterLabel, onLihatSemua }) 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2.5, color: 'error.dark' }}>
           <IconLock size={18} aria-hidden />
           <Typography variant="body2" sx={{ color: 'inherit', fontWeight: 500 }}>
-            {jumlah.terkunci} dokumen terkunci karena deadline lewat. Hubungi Waka Kurikulum bila perlu dibuka.
+            {jumlah.terkunci} dokumen terkunci karena tenggat sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka.
           </Typography>
         </Box>
       )}

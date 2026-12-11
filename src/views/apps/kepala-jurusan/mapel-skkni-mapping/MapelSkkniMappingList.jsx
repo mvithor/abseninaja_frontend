@@ -17,6 +17,8 @@ import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import MapelSkkniMappingTable from "src/apps/kepala-jurusan/mapel-skkni-mapping/List/MapelSkkniMappingTable";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -66,6 +68,8 @@ const MapelSkkniMappingList = () => {
     queryFn: fetchMappingList,
     refetchOnWindowFocus: false,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
   const { data: unitOptions = [] } = useQuery({
     queryKey: ["skkni-unit-options"],
@@ -165,7 +169,7 @@ const MapelSkkniMappingList = () => {
   return (
     <PageContainer title="Pemetaan Mapel-SKKNI" description="Pemetaan Mata Pelajaran ke Unit SKKNI">
       <ParentCard title="Pemetaan Mapel-SKKNI">
-        <Alerts error={isError && (queryError?.message || "Terjadi kesalahan saat memuat data")} />
+        {semesterKosong ? <SemesterKosong peran="kepala-jurusan" sx={{ mb: 3 }} /> : <Alerts error={isError && (queryError?.message || "Terjadi kesalahan saat memuat data")} />}
         <Box
           sx={{
             display: "flex",
@@ -199,18 +203,21 @@ const MapelSkkniMappingList = () => {
           </Box>
         </Box>
 
-        <MapelSkkniMappingTable
-          mappingList={pagedList}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={totalCount}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleEdit={handleEdit}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-        />
+        {!semesterKosong && (
+          <MapelSkkniMappingTable
+            mappingList={pagedList}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={totalCount}
+            handleChangePage={handleChangePage}
+            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            handleEdit={handleEdit}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+          />
+
+        )}
       </ParentCard>
 
       {/* Dialog Filter */}

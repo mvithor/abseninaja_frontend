@@ -45,6 +45,9 @@ export const META = {
     'Nilai TP, proyek, dan kehadiran satu kelas terbaca dalam satu layar. Setiap penanda disertai alasan dan buktinya, dan keputusan tetap di guru.',
 };
 
+// `tanpaFormulir` = teks pengganti saat formulir tidak aktif (lib/teksFormulir.js).
+const AKSI_AKUN_WA = { label: 'Minta Akun lewat WhatsApp', rute: 'akunGuruMandiri' };
+
 // Id jangkar. Dipakai navigasi jangkar, tombol hero, dan CTA penutup.
 export const ID = {
   caraKerja: 'cara-kerja',
@@ -70,6 +73,7 @@ export const NAV_JANGKAR = {
     { label: 'FAQ', id: ID.faq, ikon: IconHelpCircle },
   ],
   aksi: { label: 'Minta Akun', rute: 'akunGuruMandiri' },
+  tanpaFormulir: { aksi: AKSI_AKUN_WA },
 };
 
 export const HERO = {
@@ -85,6 +89,7 @@ export const HERO = {
     web: 'Kelas latihan hanya-baca tersedia di dalam akun.',
     mobile: 'Kelas latihan hanya-baca di akun',
   },
+  tanpaFormulir: { aksiUtama: AKSI_AKUN_WA },
 };
 
 // Pita fakta. Angka 8 = delapan tab (Ringkasan, Nilai TP, Proyek, Remedial,
@@ -577,6 +582,22 @@ export const JANJI = {
 // mandiri dan Profil Laporan perlu dicocokkan dengan implementasi (butir 18, 19);
 // "kop laporan" hanya kop yang tersimpan, peta bagian 3 menyatakan belum ada
 // keluaran laporan.
+const JALUR_MANDIRI = {
+  label: 'Guru mandiri',
+  judul: 'Guru mulai sendiri',
+  langkah: [
+    { web: 'Isi formulir permintaan akun.', mobile: 'Isi formulir permintaan akun' },
+    {
+      web: 'Tim membuat akun, dan zona waktu dipilih saat akun dibuat.',
+      mobile: 'Tim membuat akun, zona waktu dipilih',
+    },
+    { web: 'Pada login pertama, sandi awal wajib diganti.', mobile: 'Login pertama wajib ganti sandi awal' },
+    { web: 'Buat kelas pertama atau impor dari Blanko Nilai.', mobile: 'Buat atau impor kelas pertama' },
+  ],
+  aksi: { label: 'Minta Akun Guru Mandiri', rute: 'akunGuruMandiri' },
+  verifikasi: 'Alur akun (18)',
+};
+
 export const JALUR = {
   id: ID.jalurAkun,
   eyebrow: 'Dua jalur akun',
@@ -600,20 +621,16 @@ export const JALUR = {
     aksi: { label: 'Jadwalkan Demo', rute: 'demo' },
     verifikasi: 'Tombol (17); kop laporan tanpa keluaran laporan (19)',
   },
-  mandiri: {
-    label: 'Guru mandiri',
-    judul: 'Guru mulai sendiri',
-    langkah: [
-      { web: 'Isi formulir permintaan akun.', mobile: 'Isi formulir permintaan akun' },
-      {
-        web: 'Tim membuat akun, dan zona waktu dipilih saat akun dibuat.',
-        mobile: 'Tim membuat akun, zona waktu dipilih',
-      },
-      { web: 'Pada login pertama, sandi awal wajib diganti.', mobile: 'Login pertama wajib ganti sandi awal' },
-      { web: 'Buat kelas pertama atau impor dari Blanko Nilai.', mobile: 'Buat atau impor kelas pertama' },
-    ],
-    aksi: { label: 'Minta Akun Guru Mandiri', rute: 'akunGuruMandiri' },
-    verifikasi: 'Alur akun (18)',
+  mandiri: JALUR_MANDIRI,
+  tanpaFormulir: {
+    mandiri: {
+      ...JALUR_MANDIRI,
+      langkah: [
+        { web: 'Hubungi tim lewat WhatsApp untuk meminta akun.', mobile: 'Minta akun lewat WhatsApp' },
+        ...JALUR_MANDIRI.langkah.slice(1),
+      ],
+      aksi: AKSI_AKUN_WA,
+    },
   },
 };
 
@@ -626,6 +643,7 @@ export const KELAS_LATIHAN = {
   },
   aksi: { label: 'Minta Akun Guru', rute: 'akunGuruMandiri' },
   verifikasi: 'Nama kelas (13, 20); "dicatat terpisah" belum di peta',
+  tanpaFormulir: { aksi: AKSI_AKUN_WA },
 };
 
 export const FAQ = {
@@ -673,4 +691,11 @@ export const CTA = {
   },
   aksiUtama: { label: 'Minta Akun Guru', rute: 'akunGuruMandiri' },
   aksiKedua: { label: 'Lihat Cara Kerja', href: `#${ID.caraKerja}` },
+  tanpaFormulir: {
+    sub: {
+      web: 'Minta akun lewat WhatsApp untuk kelas sendiri, atau baca dulu cara kerjanya. Kelas latihan hanya-baca dan terpisah dari kelas nyata.',
+      mobile: 'Minta akun lewat WhatsApp, mulai dari Kelas latihan',
+    },
+    aksiUtama: AKSI_AKUN_WA,
+  },
 };

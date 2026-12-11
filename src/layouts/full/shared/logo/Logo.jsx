@@ -1,7 +1,7 @@
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import logoDark from 'src/assets/images/logos/dark-logo.svg';
-import logoLight from 'src/assets/images/logos/light-logo.svg';
+import logoLight from 'src/assets/images/logos/light-logo.png';
 import { styled } from '@mui/material';
 
 const Header = styled('header')({

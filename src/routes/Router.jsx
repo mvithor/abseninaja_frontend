@@ -2,11 +2,14 @@ import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "src/components/protected-route/ProtectedRoutes";
 import PanggungRute from "src/components/glass/PanggungRute";
+import GerbangMasukLad from "src/components/protected-route/GerbangMasukLad";
 import GerbangKonteksBk from "src/components/pemetaan-siswa/GerbangKonteksBk";
 import GerbangKonteksKantin from "src/apps/admin-kantin/GerbangKonteksKantin";
 import Loadable from "src/layouts/full/shared/loadable/Loadable";
 import { PERAN_GURU_LAD } from "src/portals/registry";
 import { landingRoutes } from "../views/landing/routes";
+import { buatRuteAktivasi } from "./ruteAktivasi";
+import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -47,11 +50,15 @@ const FiturTambahanSekolahEdit = Loadable(lazy(() => import('../views/apps/super
 // Guru Mandiri (LAD standalone)
 const GuruMandiriList = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriList')));
 const GuruMandiriAdd = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriAdd')));
+/* Versi Aplikasi Mobile */
+const VersiAplikasi = Loadable(lazy(() => import('../views/apps/super-admin/versi-aplikasi/VersiAplikasi')));
 
 
 
 /* ****Dashboard Admin Sekolah***** */
 const DashboardAdminSekolah = Loadable(lazy(() => import('../views/dashboard/AdminSekolah')));
+// Identitas Sekolah dan kop surat
+const IdentitasSekolah = Loadable(lazy(() => import('../views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah')));
 
 // Absensi 
 const AbsensiList = Loadable(lazy(() => import('../views/apps/admin-sekolah/absensi/AbsensiList')));
@@ -62,6 +69,7 @@ const AbsensiEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/abse
 const SiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaList')));
 const SiswaAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaAdd')));
 const SiswaEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/SiswaEdit')));
+const MuridTidakDiSekolahList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-siswa/MuridTidakDiSekolahList')));
 // Data Pegawai Guru
 const PegawaiGuruList = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-guru/PegawaiGuruList')));
 const PegawaiGuruAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/data-guru/PegawaiGuruAdd')));
@@ -96,6 +104,7 @@ const QrCodeGenerateList = Loadable(lazy(() => import('../views/apps/admin-sekol
 const EkskulList = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/EkskulList')));
 const EkskulAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/EkskulAdd')));
 const EkskulEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/EkskulEdit')));
+const RekapEkskul = Loadable(lazy(() => import('../views/apps/admin-sekolah/ekskul/RekapEkskul')));
 // Anggota Ekskul
 const EkskulSiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/anggota-ekskul/EkskulSiswaList')));
 const EkskulSiswaDetail = Loadable(lazy(() => import('../views/apps/admin-sekolah/anggota-ekskul/EkskulSiswaDetail')));
@@ -372,6 +381,7 @@ const LadSiswa = Loadable(lazy(() => import('../views/apps/guru-lad/LadSiswa')))
 const LadProfil = Loadable(lazy(() => import('../views/apps/guru-lad/LadProfil')));
 // Perangkat Ajar (Guru)
 const PerangkatAjarSaya = Loadable(lazy(() => import('../views/apps/guru-sekolah/perangkat-ajar/PerangkatAjarSaya')));
+const ArsipGuru = Loadable(lazy(() => import('../views/apps/guru-sekolah/arsip/ArsipGuru')));
 
 // DASHBOARD WAKA KURIKULUM
 // Perangkat Ajar
@@ -406,7 +416,7 @@ const Router = [
           { path: '/404', element: <Error /> },
           { path: '/privacy-policy', element: <PrivacyPolicy/> },
           { path: '/forbidden', element: <Forbidden /> },
-          { path: '/aktivasi/:token', element: <Activation /> },
+          ...buatRuteAktivasi(<Activation />),
           { path: '*', element: <Navigate to="/404" /> },
         ],
     },
@@ -459,6 +469,8 @@ const Router = [
                   element: <PanggungRute />,
                   children: [
                     { path: '', element: <DashboardAdminSekolah /> },
+                    // Identitas Sekolah
+                    { path: 'identitas-sekolah', element: <IdentitasSekolah /> },
                     // Absensi Siswa
                     { path: 'absensi-siswa', element: <AbsensiList/> },
                     { path: 'absensi', element: <QrCodeScanView/> },
@@ -466,6 +478,7 @@ const Router = [
                     { path: 'absensi-siswa/edit/:id', element: <AbsensiEdit/> },
                     // Data Siswa
                     { path: 'siswa', element: <SiswaList/> },
+                    { path: 'siswa/nonaktif', element: <MuridTidakDiSekolahList/> },
                     { path: 'siswa/edit/:id', element: <SiswaEdit/> },
                     { path: 'siswa/tambah', element: <SiswaAdd/> },
                     // Data Pegawai Guru
@@ -506,13 +519,13 @@ const Router = [
                     // WhatsApp
                     { path: 'whatsapp', element: <WhatsAppList/> },
                     // Template WhatsApp
-                    { path: 'wa-template', element: <WaTemplateList/> },
-                    { path: 'wa-template/tambah-wa-template', element: <WaTemplateAdd/> },
-                    { path: 'wa-template/edit/:id', element: <WaTemplateEdit/> },
+                    { path: 'wa-template', element: <GerbangWhatsapp><WaTemplateList/></GerbangWhatsapp> },
+                    { path: 'wa-template/tambah-wa-template', element: <GerbangWhatsapp><WaTemplateAdd/></GerbangWhatsapp> },
+                    { path: 'wa-template/edit/:id', element: <GerbangWhatsapp><WaTemplateEdit/></GerbangWhatsapp> },
                     //Kategori Template
-                    { path: 'kategori-template', element: <KategoriTemplateList/> },
-                    { path: 'kategori-template/tambah-template', element: <KategoriTemplateAdd/> },
-                    { path: 'kategori-template/edit/:id', element: <KategoriTemplateEdit/> },
+                    { path: 'kategori-template', element: <GerbangWhatsapp><KategoriTemplateList/></GerbangWhatsapp> },
+                    { path: 'kategori-template/tambah-template', element: <GerbangWhatsapp><KategoriTemplateAdd/></GerbangWhatsapp> },
+                    { path: 'kategori-template/edit/:id', element: <GerbangWhatsapp><KategoriTemplateEdit/></GerbangWhatsapp> },
                     // Notifikasi Template Mobile
                     { path: 'notifikasi-template', element: <NotifikasiTemplateList/> },
                     { path: 'notifikasi-template/tambah', element: <NotifikasiTemplateAdd/> },
@@ -567,6 +580,7 @@ const Router = [
                     { path: 'ekskul', element: <EkskulList/> },
                     { path: 'ekskul/tambah-ekskul', element: <EkskulAdd/> },
                     { path: 'ekskul/edit/:id', element: <EkskulEdit/> },
+                    { path: 'ekskul/rekap', element: <RekapEkskul/> },
                     // Anggota Ekskul
                     { path: 'anggota-ekskul', element: <EkskulSiswaList/> },
                     { path: 'anggota-ekskul/detail/:id', element: <EkskulSiswaDetail/> },
@@ -717,6 +731,8 @@ const Router = [
                     // Guru Mandiri
                     { path: 'guru-mandiri', element: <GuruMandiriList /> },
                     { path: 'guru-mandiri/tambah', element: <GuruMandiriAdd /> },
+                    // Versi Aplikasi Mobile
+                    { path: 'versi-aplikasi', element: <VersiAplikasi /> },
                 ]
         
               },
@@ -764,6 +780,8 @@ const Router = [
                     { path: '', element: <DashboardGuruSekolah /> },
                     // Perangkat Ajar
                     { path: 'perangkat-ajar', element: <PerangkatAjarSaya/> },
+                    // Arsip
+                    { path: 'arsip', element: <ArsipGuru/> },
                 ]
             },
             {
@@ -771,10 +789,23 @@ const Router = [
                 path: 'dashboard/guru-lad',
                 element: <ProtectedRoute allowedRoles={PERAN_GURU_LAD} />,
                 children: [
+                  {
+                    element: <GerbangMasukLad />,
+                    children: [
                     { path: '', element: <LadBeranda /> },
                     { path: 'kelas/:kelasId', element: <LadKelas /> },
                     { path: 'kelas/:kelasId/siswa/:siswaId', element: <LadSiswa /> },
                     { path: 'profil', element: <LadProfil /> },
+                    ],
+                  },
+                ]
+            },
+            {
+                // Portal yang hanya berisi Arsip (28.11.1). Halamannya sama dengan Arsip pada portal guru.
+                path: 'dashboard/guru-arsip',
+                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="guru-arsip" />,
+                children: [
+                    { path: '', element: <ArsipGuru/> },
                 ]
             },
             {

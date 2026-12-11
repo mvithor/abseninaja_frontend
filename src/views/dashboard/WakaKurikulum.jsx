@@ -175,7 +175,7 @@ const DashboardWakaKurikulum = () => {
                   </Button>
                 }
               >
-                {PESAN_SEMESTER_ARSIP} Validasi dan perubahan deadline
+                {PESAN_SEMESTER_ARSIP} Validasi dan perubahan tenggat
                 dinonaktifkan.
               </Alert>
             )}

@@ -35,7 +35,7 @@ const BlokJadwal = ({ waktu, judul, guru, badge, status, catatan, istirahat, sed
       <Box sx={{ minWidth: 0 }}>
         <Typography sx={{ fontWeight: istirahat ? 600 : 700, fontSize: 15.5, color: istirahat ? 'text.secondary' : 'text.primary' }}>{judul}</Typography>
         {guru && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{guru}</Typography>}
-        {catatan && <Typography sx={{ fontSize: 13, color: 'warning.dark', fontWeight: 600 }}>{catatan}</Typography>}
+        {catatan && <Typography sx={{ fontSize: 13, color: 'text.primary', fontWeight: 600 }}>{catatan}</Typography>}
       </Box>
     </Box>
     {(badge || status) && (

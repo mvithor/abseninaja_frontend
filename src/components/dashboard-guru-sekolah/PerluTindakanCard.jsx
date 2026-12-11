@@ -34,7 +34,7 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
       <Card elevation={0} sx={(theme) => ({ ...permukaanGlass(theme), borderRadius: RADIUS_DASBOR, p: { xs: 1, sm: 1.5 } })}>
         {tampil.length === 0 ? (
           <KeadaanKosong positif icon={IconChecks} title="Tidak ada yang perlu diunggah">
-            Semua perangkat ajar yang bisa diunggah sudah Anda kirim.
+            Semua perangkat ajar yang bisa diunggah sudah terkirim.
           </KeadaanKosong>
         ) : (
           tampil.map(({ penugasan, dokumen }) => {
@@ -64,11 +64,11 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                     <Typography variant="body1" sx={{ fontWeight: 600 }}>{dokumen.jenis?.label}</Typography>
                     {revisi && <Typography component="span" variant="body2" sx={{ color: 'error.main', fontWeight: 600 }}>Perlu revisi</Typography>}
-                    {dibuka && <Typography component="span" variant="body2" sx={{ color: 'warning.dark', fontWeight: 600 }}>Akses dibuka Waka</Typography>}
+                    {dibuka && <Typography component="span" variant="body2" sx={{ color: 'text.primary', fontWeight: 600 }}>Akses dibuka Waka</Typography>}
                   </Box>
                   <Typography variant="body2" color="text.secondary" noWrap>
                     {labelPenugasan(penugasan)}
-                    {batas && ` · ${dibuka ? 'dibuka s.d.' : 'deadline'} ${formatTanggalWaktu(batas, timezone)} (${sisaWaktuDeadline(batas)})`}
+                    {batas && ` · ${dibuka ? 'dibuka s.d.' : 'tenggat'} ${formatTanggalWaktu(batas, timezone)} (${sisaWaktuDeadline(batas)})`}
                   </Typography>
                   {revisi && dokumen.feedback_terakhir?.catatan && (
                     <Typography variant="body2" sx={{ color: 'error.dark', mt: 0.25 }} noWrap>

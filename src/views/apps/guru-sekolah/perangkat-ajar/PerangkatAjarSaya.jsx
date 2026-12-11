@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 import { Alert, Box, CircularProgress, Stack, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import SearchButton from "src/components/button-group/SearchButton";
 import PenugasanSayaCard from "src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard";
 import UnggahPerangkatAjarDialog from "src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog";
+import LampiranWordDialog from "src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog";
 import PemilihSemester from "src/components/perangkat-ajar/PemilihSemester";
 import FilterVerifikasi from "src/components/perangkat-ajar/FilterVerifikasi";
 import PdfPreviewDialog from "src/components/perangkat-ajar/PdfPreviewDialog";
 import RiwayatVersiDialog from "src/components/perangkat-ajar/RiwayatVersiDialog";
 import { useSemesterTerpilih } from "src/components/perangkat-ajar/useSemesterTerpilih";
+import { usePerangkatSaya } from "src/components/perangkat-ajar/usePerangkatSaya";
 import {
   formatTanggalWaktu,
   GURU_API,
@@ -25,16 +26,8 @@ import {
   VERIFIKASI,
 } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
-import axiosInstance from "src/utils/axiosInstance";
 
 const TIGA_HARI_MS = 3 * 24 * 60 * 60 * 1000;
-
-const fetchPerangkatAjarSaya = async (semesterId) => {
-  const res = await axiosInstance.get(`${GURU_API}/perangkat-ajar`, {
-    params: { semester_ajaran_id: semesterId },
-  });
-  return Array.isArray(res.data?.data) ? res.data.data : [];
-};
 
 const judulDokumen = (penugasan, dok) => `${dok.jenis?.label || "Dokumen"} · ${labelPenugasan(penugasan)}`;
 
@@ -72,6 +65,7 @@ const PerangkatAjarSaya = () => {
   const [search, setSearch] = useState("");
   const [verifikasi, setVerifikasi] = useState(VERIFIKASI.SEMUA);
   const [targetUnggah, setTargetUnggah] = useState(null);
+  const [targetLampiran, setTargetLampiran] = useState(null);
   const [pratinjau, setPratinjau] = useState(null);
   const [riwayat, setRiwayat] = useState(null);
 
@@ -83,10 +77,7 @@ const PerangkatAjarSaya = () => {
     isLoading: isSemesterLoading,
   } = useSemesterTerpilih(GURU_API);
 
-  const { data: penugasanList = [], isLoading, isError, error: queryError } = useQuery({
-    queryKey: ["guru-perangkat-saya", semesterId],
-    queryFn: () => fetchPerangkatAjarSaya(semesterId),
-    enabled: !!semesterId,
+  const { penugasanList, lampiranWord, isLoading, isError, error: queryError } = usePerangkatSaya(semesterId, {
     refetchOnWindowFocus: false,
   });
 
@@ -104,6 +95,7 @@ const PerangkatAjarSaya = () => {
 
   const handleUnggahSukses = (msg) => {
     setTargetUnggah(null);
+    setTargetLampiran(null);
     setSuccess(msg);
     setTimeout(() => setSuccess(""), 4000);
   };
@@ -125,7 +117,8 @@ const PerangkatAjarSaya = () => {
 
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 3 }}>
           <Typography variant="body2" color="text.secondary">
-            Unggah perangkat ajar dalam format PDF. Unggahan terkunci otomatis setelah deadline.
+            {lampiranWord ? "Unggah perangkat ajar dalam format PDF; Word (.docx) dapat disertakan." : "Unggah perangkat ajar dalam format PDF."}{" "}
+            Unggahan terkunci otomatis setelah tenggat.
           </Typography>
           <PemilihSemester
             options={semesterOptions}
@@ -147,19 +140,19 @@ const PerangkatAjarSaya = () => {
         )}
         {!isArsip && dibuka > 0 && (
           <Alert severity="warning" sx={{ mb: 2 }}>
-            Waka Kurikulum membuka akses unggah untuk {dibuka} perangkat ajar yang sudah melewati deadline. Segera
+            Waka Kurikulum membuka akses unggah untuk {dibuka} perangkat ajar yang sudah melewati tenggat. Segera
             unggah sebelum batas waktunya berakhir.
           </Alert>
         )}
         {!isArsip && terdekat && (
           <Alert severity={terdekat.waktu - now.getTime() <= TIGA_HARI_MS ? "warning" : "info"} sx={{ mb: 2 }}>
-            Deadline terdekat: <strong>{terdekat.label}</strong>, {formatTanggalWaktu(terdekat.deadline, timezone)} (
+            Tenggat terdekat: <strong>{terdekat.label}</strong>, {formatTanggalWaktu(terdekat.deadline, timezone)} (
             {sisaWaktuDeadline(terdekat.deadline, now)})
           </Alert>
         )}
         {!isArsip && terkunciBelumUnggah > 0 && (
           <Alert severity="error" variant="outlined" sx={{ mb: 2 }}>
-            {terkunciBelumUnggah} perangkat ajar belum diunggah dan sudah terkunci karena deadline lewat. Hubungi Waka
+            {terkunciBelumUnggah} perangkat ajar belum diunggah dan sudah terkunci karena tenggat lewat. Hubungi Waka
             Kurikulum bila perlu dibuka kembali.
           </Alert>
         )}
@@ -195,6 +188,8 @@ const PerangkatAjarSaya = () => {
                 onUnggah={handleUnggah}
                 onPratinjau={handlePratinjau}
                 onRiwayat={handleRiwayat}
+                onLampirkan={(p, dokumen) => setTargetLampiran({ penugasan: p, dokumen })}
+                lampiranWord={lampiranWord}
                 bacaSaja={isArsip}
               />
             ))}
@@ -206,7 +201,18 @@ const PerangkatAjarSaya = () => {
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
+          lampiranWord={lampiranWord}
           onClose={() => setTargetUnggah(null)}
+          onSuccess={handleUnggahSukses}
+        />
+      )}
+
+      {targetLampiran && (
+        <LampiranWordDialog
+          key={targetLampiran.dokumen.id}
+          target={targetLampiran}
+          lampiranWord={lampiranWord}
+          onClose={() => setTargetLampiran(null)}
           onSuccess={handleUnggahSukses}
         />
       )}

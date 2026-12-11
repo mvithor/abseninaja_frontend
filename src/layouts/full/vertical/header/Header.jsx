@@ -4,7 +4,6 @@ import { toggleSidebar, toggleMobileSidebar } from 'src/store/customizer/Customi
 import { IconMenu2 } from '@tabler/icons-react';
 
 // components
-import Notifications from './Notifications';
 import SearchAdminSekolah from './SearchAdminSekolah';
 import ProfileMenu from './ProfileMenu';
 
@@ -63,10 +62,9 @@ const Header = () => {
         </Stack>
 
         {/* ------------------------------------------- */}
-        {/* Profil dan Notifications di sebelah kanan */}
+        {/* Profil di sebelah kanan */}
         {/* ------------------------------------------- */}
         <Stack spacing={0} direction="row" alignItems="center">
-          <Notifications />
           <ProfileMenu />
         </Stack>
       </ToolbarStyled>

@@ -65,7 +65,7 @@ export const tandaiLoginMobileGagal = (pesan, email) => tulis({ gagal: pesan || 
 export const hapusSesiMobile = () => tulis(null);
 
 // Tab lain (login/logout di tab lain) ikut memperbarui tampilan.
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
     if (e.key === KUNCI || e.key === null) {
       cache = baca();

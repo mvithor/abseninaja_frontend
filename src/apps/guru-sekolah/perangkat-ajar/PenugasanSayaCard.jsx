@@ -1,11 +1,15 @@
 import PropTypes from 'prop-types';
 import { Button, IconButton, Tooltip } from '@mui/material';
-import { IconEye, IconHistory, IconLock, IconUpload } from '@tabler/icons-react';
+import { IconEye, IconHistory, IconLock, IconPaperclip, IconUpload } from '@tabler/icons-react';
 import ChildCard from 'src/components/shared/ChildCard';
 import DokumenPerangkatTable from 'src/components/perangkat-ajar/DokumenPerangkatTable';
+import KeteranganWord from 'src/components/perangkat-ajar/KeteranganWord';
+import { bolehLampirkanWord } from 'src/components/perangkat-ajar/lampiranWord';
 import { labelPenugasan, statusUnggah, STATUS_PERANGKAT } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 
-const PenugasanSayaCard = ({ penugasan, timezone, onUnggah, onPratinjau, onRiwayat, bacaSaja = false }) => {
+const PenugasanSayaCard = ({
+  penugasan, timezone, onUnggah, onPratinjau, onRiwayat, onLampirkan, lampiranWord = false, bacaSaja = false,
+}) => {
   const renderAksi = (dok) => {
     const status = statusUnggah(dok);
     // Semester arsip: semua unggahan ditolak server, apa pun status dokumennya.
@@ -51,9 +55,31 @@ const PenugasanSayaCard = ({ penugasan, timezone, onUnggah, onPratinjau, onRiway
     );
   };
 
+  // Di bawah nama jenis, bukan di kolom aksi, agar tabel tidak melebar melewati halaman.
+  const renderKeterangan = (dok) => (
+    <KeteranganWord dokumen={dok}>
+      {bolehLampirkanWord(dok, { lampiranWord, bacaSaja }) ? (
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<IconPaperclip size={16} />}
+          onClick={() => onLampirkan(penugasan, dok)}
+          sx={{ textTransform: 'none', whiteSpace: 'nowrap', px: 0.5, mt: 0.5 }}
+        >
+          Lampirkan Word
+        </Button>
+      ) : null}
+    </KeteranganWord>
+  );
+
   return (
     <ChildCard title={labelPenugasan(penugasan)}>
-      <DokumenPerangkatTable dokumenList={penugasan.dokumen || []} timezone={timezone} renderAksi={renderAksi} />
+      <DokumenPerangkatTable
+        dokumenList={penugasan.dokumen || []}
+        timezone={timezone}
+        renderAksi={renderAksi}
+        renderKeterangan={lampiranWord ? renderKeterangan : undefined}
+      />
     </ChildCard>
   );
 };
@@ -64,6 +90,8 @@ PenugasanSayaCard.propTypes = {
   onUnggah: PropTypes.func.isRequired,
   onPratinjau: PropTypes.func.isRequired,
   onRiwayat: PropTypes.func.isRequired,
+  onLampirkan: PropTypes.func.isRequired,
+  lampiranWord: PropTypes.bool,
   bacaSaja: PropTypes.bool,
 };
 

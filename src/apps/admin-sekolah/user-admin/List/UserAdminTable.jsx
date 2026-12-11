@@ -12,11 +12,13 @@ import {
   IconButton,
   TableContainer,
   Box,
+  Chip,
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconRefresh, IconTrash, IconUserCheck, IconUserOff } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { aksiBarisAdmin, infoStatusAkunAdmin } from '../statusAdmin';
 
 const UserAdminTable = ({
     userAdmin,
@@ -26,10 +28,13 @@ const UserAdminTable = ({
     handleChangeRowsPerPage,
     handleEdit,
     handleDelete,
+    handleUbahStatus,
+    tampilkanStatus = false,
     isLoading,
     isError,
     errorMessage
 }) => {
+    const jumlahKolom = tampilkanStatus ? 6 : 5;
 
     return (
         <Paper variant='outlined'>
@@ -46,6 +51,11 @@ const UserAdminTable = ({
                         <TableCell align='center'>
                             <Typography variant="h6" sx={{ fontSize: '1rem' }}>Email</Typography>
                         </TableCell>
+                        {tampilkanStatus && (
+                        <TableCell align='center'>
+                            <Typography variant="h6" sx={{ fontSize: '1rem' }}>Status</Typography>
+                        </TableCell>
+                        )}
                         <TableCell align='center'>
                             <Typography variant="h6" sx={{ fontSize: '1rem' }}>Diperbarui</Typography>
                         </TableCell>
@@ -57,7 +67,7 @@ const UserAdminTable = ({
                     <TableBody>
                     {isLoading ? (
                         <TableRow>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={jumlahKolom}>
                             <Box 
                             sx={{
                                 display: 'flex',
@@ -72,7 +82,7 @@ const UserAdminTable = ({
                         </TableRow>
                     ) : isError ? (
                         <TableRow>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={jumlahKolom}>
                             <Box
                             sx={{
                                 display: 'flex',
@@ -89,7 +99,7 @@ const UserAdminTable = ({
                         </TableRow>
                     ) : userAdmin.length === 0 ? (  
                         <TableRow>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                                 display: 'flex',
@@ -110,7 +120,9 @@ const UserAdminTable = ({
                         (rowsPerPage > 0
                         ? userAdmin.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                         : userAdmin
-                        ).map((adminUser, index) => (
+                        ).map((adminUser, index) => {
+                        const infoStatus = tampilkanStatus ? infoStatusAkunAdmin(adminUser.status_akun) : null;
+                        return (
                         <TableRow key={adminUser.user_id || index}>
                             <TableCell>
                                 <Typography sx={{ fontSize: '1rem' }}>{page * rowsPerPage + index + 1}</Typography>
@@ -121,39 +133,70 @@ const UserAdminTable = ({
                             <TableCell align='center'>
                                 <Typography sx={{ fontSize: '1rem' }}>{adminUser.email}</Typography>
                             </TableCell>
+                            {tampilkanStatus && (
+                            <TableCell align='center'>
+                                {infoStatus.status ? (
+                                    <Chip
+                                        label={infoStatus.label}
+                                        color={infoStatus.warna}
+                                        size="small"
+                                        variant={infoStatus.status === 'aktif' ? 'outlined' : 'filled'}
+                                    />
+                                ) : (
+                                    <Typography sx={{ fontSize: '1rem' }}>-</Typography>
+                                )}
+                            </TableCell>
+                            )}
                             <TableCell align='center'>
                                 <Typography sx={{ fontSize: '1rem' }}>{adminUser.updated_at || 'Tidak Ada'}</Typography>
                             </TableCell>
                             <TableCell>
                             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                                {tampilkanStatus && typeof handleUbahStatus === 'function' && aksiBarisAdmin(adminUser).map((aksiBaris) => (
+                                    <Tooltip key={`${aksiBaris.aksi}-${aksiBaris.ulang}`} title={aksiBaris.label} placement="bottom">
+                                        <IconButton
+                                            aria-label={aksiBaris.ariaLabel}
+                                            color={aksiBaris.warna}
+                                            onClick={() => handleUbahStatus(adminUser, aksiBaris)}
+                                        >
+                                            {aksiBaris.ikon === 'aktifkan' ? (
+                                                <IconUserCheck width={18} />
+                                            ) : aksiBaris.ikon === 'ulang' ? (
+                                                <IconRefresh width={18} />
+                                            ) : (
+                                                <IconUserOff width={18} />
+                                            )}
+                                        </IconButton>
+                                    </Tooltip>
+                                ))}
                                 <Tooltip title="Edit" placement="bottom">
-                                <IconButton onClick={() => handleEdit(adminUser.user_id)}>
+                                <IconButton onClick={() => handleEdit(adminUser.user_id)} aria-label={`Edit ${adminUser.name || 'admin'}`}>
                                     <IconEdit width={18} />
                                 </IconButton>
                                 </Tooltip>
                                 <Tooltip title="Hapus" placement="bottom">
-                                <IconButton onClick={() => handleDelete(adminUser.user_id)}>
+                                <IconButton onClick={() => handleDelete(adminUser)} aria-label={`Hapus ${adminUser.name || 'admin'}`}>
                                     <IconTrash width={18} />
                                 </IconButton>
                                 </Tooltip>
                             </Box>
                             </TableCell>
                         </TableRow>
-                        ))
+                        );
+                        })
                     )}
                     </TableBody>
                     <TableFooter>
                         <TableRow>
                         <TablePagination
-                            rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
-                            colSpan={5}
+                            rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
+                            colSpan={jumlahKolom}
                             count={userAdmin.length}
                             rowsPerPage={rowsPerPage}
                             page={page}
                             onPageChange={handleChangePage}
                             onRowsPerPageChange={handleChangeRowsPerPage}
                             ActionsComponent={TablePaginationActions}
-                            labelRowsPerPage="Rows per page:"
                         />
                         </TableRow>
                     </TableFooter>
@@ -171,6 +214,8 @@ UserAdminTable.propTypes = {
     handleChangeRowsPerPage: PropTypes.func.isRequired,
     handleEdit: PropTypes.func.isRequired,
     handleDelete: PropTypes.func.isRequired,
+    handleUbahStatus: PropTypes.func,
+    tampilkanStatus: PropTypes.bool,
     isLoading: PropTypes.bool.isRequired, 
     isError: PropTypes.bool.isRequired, 
     errorMessage: PropTypes.string 

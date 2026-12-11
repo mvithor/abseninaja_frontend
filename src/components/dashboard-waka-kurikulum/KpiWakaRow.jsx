@@ -16,7 +16,7 @@ const KpiWakaRow = ({ data, isLoading, onBuka }) => {
     { icon: IconUsers, nilai: data?.total_guru ?? 0, label: 'Guru wajib mengumpulkan', status: '' },
     { icon: IconMessageReport, nilai: r?.menunggu_validasi ?? 0, label: 'Dokumen menunggu validasi', unit: pct(r?.menunggu_validasi), status: 'menunggu_validasi', perhatian: true },
     { icon: IconAlertTriangle, nilai: r?.perlu_revisi ?? 0, label: 'Dokumen perlu revisi', unit: pct(r?.perlu_revisi), status: 'perlu_revisi' },
-    { icon: IconClockExclamation, nilai: r?.terlambat ?? 0, label: 'Dokumen melewati deadline', unit: pct(r?.terlambat), status: 'terlambat' },
+    { icon: IconClockExclamation, nilai: r?.terlambat ?? 0, label: 'Dokumen melewati tenggat', unit: pct(r?.terlambat), status: 'terlambat' },
   ];
 
   return (

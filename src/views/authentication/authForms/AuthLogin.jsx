@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   Box,
   Typography,
@@ -23,6 +23,7 @@ import { sesiDariResponsLogin } from 'src/apps/auth/sesiLogin';
 import { siapkanSesiPemantauan } from 'src/components/wali-mobile/apiMobile';
 import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin';
 import { PESAN_SANDI } from 'src/apps/auth/sandi';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 // Hanya dibutuhkan pada login pertama guru mandiri, jadi tidak ikut bundel halaman login.
 const FormGantiSandiAwal = lazy(() => import('src/apps/auth/FormGantiSandiAwal'));
@@ -45,15 +46,22 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
+  // Sisa sesi di memori (cache kueri dan mutasi, kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
+  const kosongkanSesi = useCallback(() => {
+    queryClient.clear();
+    penyimpanKunciHasilTidakPasti.bersihkan();
+    dispatch(clearUser());
+  }, [dispatch, queryClient]);
+
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
     if (searchParams.get('expired')) {
       setError(PESAN_LOGIN.SESI_BERAKHIR);
-      dispatch(clearUser());
+      kosongkanSesi();
       const timer = setTimeout(() => navigate('/login'), 5000);
       return () => clearTimeout(timer);
     }
-  }, [location.search, dispatch, navigate]);
+  }, [location.search, kosongkanSesi, navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -78,13 +86,14 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       const { role, portal, user: sesi } = sesiDariResponsLogin(response.data, deviceId);
       if (!portal) {
         setError(pesanTanpaPortal(role));
-        dispatch(clearUser());
+        kosongkanSesi();
         setIsSubmitting(false);
         return;
       }
 
       // Pengguna lain bisa masuk di tab yang sama tanpa logout: cache akun sebelumnya tidak boleh terpakai.
       queryClient.clear();
+      penyimpanKunciHasilTidakPasti.bersihkan();
       dispatch(setUser(sesi));
       // Orang tua: aktifkan juga sesi API mobile untuk fitur pemantauan (PRD Frontend Mobile Wali §7.1).
       await siapkanSesiPemantauan(role, { email, password });
@@ -92,7 +101,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       setSuccess('Login berhasil! Mengarahkan...');
       setTimeout(() => navigate(portal.path), 2000);
     } catch (error) {
-      dispatch(clearUser());
+      kosongkanSesi();
       setIsSubmitting(false);
       // Sandi awal belum diganti: server tidak menerbitkan sesi, hanya tiket untuk form ganti sandi.
       const tiket = tiketGantiSandiDariGalat(error);
@@ -227,7 +236,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
             borderRadius: 2,
             fontWeight: 600,
             fontSize: 16,
-            background: 'linear-gradient(135deg, #5E5CE6 0%, #2F327D 100%)',
+            color: '#fff', background: 'linear-gradient(135deg, #5E5CE6 0%, #2F327D 100%)',
             boxShadow: '0 12px 24px -12px rgba(94, 92, 230, 0.6)',
             '&:hover': {
               background: 'linear-gradient(135deg, #4B49CF 0%, #2A2C6E 100%)',

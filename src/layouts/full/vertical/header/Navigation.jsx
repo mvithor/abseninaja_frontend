@@ -20,7 +20,7 @@ const AppDD = () => {
     <>
       <Box>
         <Button
-          aria-label="show 11 new notifications"
+          aria-label="Aplikasi"
           color="inherit"
           variant="text"
           aria-controls="msgs-menu"

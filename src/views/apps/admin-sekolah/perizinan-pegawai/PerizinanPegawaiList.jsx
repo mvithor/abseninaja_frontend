@@ -9,16 +9,19 @@ import ParentCard from "src/components/shared/ParentCard";
 import PerizinanPegawaiTable from "src/apps/admin-sekolah/perizinan-pegawai/List/PerizinanPegawaiTable";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 
 const fetchPerizinanPegawai = async () => {
     try {
         const response = await axiosInstance.get('/api/v1/admin-sekolah/perizinan-pegawai');
         return response.data.data;
     } catch (error) {
+        if (adalahTanpaSemesterAktif(error)) throw error;
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching perizinan pegawai:', error);
         }
-        throw new Error('Terjadi kesalahan saat mengambil data perizinan pegawai. Silakan coba lagi'); 
+        throw new Error('Terjadi kesalahan saat mengambil data perizinan pegawai. Silakan coba lagi.'); 
     }
 };
 
@@ -33,6 +36,8 @@ const PerizinanPegawaiList = () => {
         queryFn: fetchPerizinanPegawai,
         select: (data) => Array.isArray(data) ? data : [], 
     });
+    // Libur semester: keadaan kosong, bukan galat.
+    const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
     const handleSearchChange = (event) => {
         setSearchQuery(event.target.value);
@@ -71,21 +76,25 @@ const PerizinanPegawaiList = () => {
                 <SearchButton
                     value={searchQuery}
                     onChange={handleSearchChange}
-                    placeholder="Cari Pegawai"
+                    placeholder="Cari Nama Pegawai"
                 />
                 <FilterButton/>
                 </Box>
-                <PerizinanPegawaiTable
-                    perizinan={filteredPerizinanPegawai}
-                    page={page}
-                    rowsPerPage={rowsPerPage}
-                    handleChangePage={handleChangePage}
-                    handleChangeRowsPerPage={handleRowsPerPageChange}
-                    handleEdit={handleEdit}
-                    isLoading={isLoading}
-                    isError={isError}
-                    errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
-                />
+                {semesterKosong ? (
+                  <SemesterKosong peran="admin" />
+                ) : (
+                  <PerizinanPegawaiTable
+                      perizinan={filteredPerizinanPegawai}
+                      page={page}
+                      rowsPerPage={rowsPerPage}
+                      handleChangePage={handleChangePage}
+                      handleChangeRowsPerPage={handleRowsPerPageChange}
+                      handleEdit={handleEdit}
+                      isLoading={isLoading}
+                      isError={isError}
+                      errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
+                  />
+                )}
             </ParentCard>
         </PageContainer>
     );

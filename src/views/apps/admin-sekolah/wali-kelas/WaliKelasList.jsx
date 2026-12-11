@@ -171,7 +171,7 @@ const WaliKelasList = () => {
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus data wali kelas ?
+                    Hapus data wali kelas ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

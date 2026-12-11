@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,15 +19,19 @@ import KartuHalaman from 'src/apps/guru-lad/komponen/KartuHalaman';
 import TemaLad from 'src/apps/guru-lad/gaya/TemaLad';
 import ImporBlankoDialog from 'src/apps/guru-lad/impor/ImporBlankoDialog';
 import { ringkasHasilSimpan } from 'src/apps/guru-lad/impor/impor';
-import { pesanKelasDihapus, pesanKelasTidakDitemukan } from 'src/apps/guru-lad/beranda/hapusKelas';
+import { pesanKelasDihapus, pesanKelasTidakDitemukan, selisihHapus } from 'src/apps/guru-lad/beranda/hapusKelas';
 import { warnaRingkasan } from 'src/apps/guru-lad/ringkasan/gayaRingkasan';
 import { kelasTertinggal, pisahKelas } from 'src/apps/guru-lad/ringkasan/ringkasan';
 import {
   bacaRingkasanSemuaKelas, daftarKelas, kunciLad, pesanGalat,
 } from 'src/apps/guru-lad/api';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { akunSekolah, bolehBuatKelas, bolehKelolaMurid } from 'src/apps/guru-lad/izin';
+import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
+import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
+import { pesanKosongKelas } from 'src/apps/guru-lad/sinkron/sinkron';
 
-const PESAN_KOSONG = 'Belum ada kelas. Pilih Tambah Kelas lalu isi daftar murid, struktur TP, dan nilainya, atau Impor dari Blanko bila nilai sudah ada di Excel.';
 const PESAN_TIDAK_COCOK = 'Tidak ada kelas yang cocok dengan pencarian.';
 
 const SX_TOMBOL = { width: { xs: '100%', sm: 'auto' }, maxWidth: 'none', ml: 0 };
@@ -50,10 +54,19 @@ export default function LadBeranda() {
   const [dialogImpor, setDialogImpor] = useState(false);
   // Pemberitahuan sukses di atas daftar: hasil impor blanko atau kelas yang baru dihapus.
   const [info, setInfo] = useState('');
+  // Pesan hapus kelas yang memuat selisih angka dari server tidak boleh hilang sendiri sebelum terbaca.
+  const [infoMenetap, setInfoMenetap] = useState(false);
   const [infoPeringatan, setInfoPeringatan] = useState('');
   // Kelas yang sedang akan dihapus (membuka dialog hapus); null = dialog tertutup.
   const [hapus, setHapus] = useState(null);
+  // Keluar lalu akun lain masuk tanpa muat ulang halaman: kelas akun lama tidak boleh tertinggal di dialog akun berikutnya.
+  const nomorSesi = useSyncExternalStore(penyimpanKunciHasilTidakPasti.langgan, penyimpanKunciHasilTidakPasti.sesi);
+  useEffect(() => { setHapus(null); }, [nomorSesi]);
   const [cari, setCari] = useState('');
+  const sinkron = useSinkronAbsenin(akses);
+  // Disembunyikan hanya bila server menyebut false (28.7.1).
+  const bolehBuat = bolehBuatKelas(akses.izin);
+  const kelolaMurid = bolehKelolaMurid(akses.izin);
 
   // Satu permintaan untuk semua kelas beserta kartu angkanya (NFR-03), dan satu kejadian BUKA_BERANDA di server.
   const ringkasan = useQuery({
@@ -71,9 +84,18 @@ export default function LadBeranda() {
     retry: false,
   });
 
-  const kelas = useMemo(() => ringkasan.data?.kelas ?? cadangan.data?.kelas ?? [], [ringkasan.data, cadangan.data]);
-  const memuat = ringkasan.isLoading || (ringkasan.isError && cadangan.isLoading);
-  const galat = ringkasan.isError && cadangan.isError ? cadangan.error : null;
+  // Ringkasan yang gagal dimuat ulang masih memegang daftar lamanya; cadangan yang berhasil sesudahnya lebih baru.
+  const pakaiCadangan = ringkasan.isError && cadangan.dataUpdatedAt > ringkasan.dataUpdatedAt;
+  const kelas = useMemo(
+    () => (pakaiCadangan ? cadangan.data?.kelas : ringkasan.data?.kelas ?? cadangan.data?.kelas) ?? [],
+    [pakaiCadangan, ringkasan.data, cadangan.data],
+  );
+  // Pada akun yang disinkron, daftar yang sudah tampil tidak diganti pemintal atau galat oleh muat ulang: kegagalannya
+  // hanya diberi peringatan di atas daftar lama.
+  const pertahankan = sinkron.aktif && kelas.length > 0;
+  const memuat = !pertahankan && (ringkasan.isLoading || (ringkasan.isError && cadangan.isLoading));
+  const gagalDaftar = ringkasan.isError && cadangan.isError;
+  const galat = gagalDaftar && !pertahankan ? cadangan.error : null;
   const tanpaRingkasan = ringkasan.isError && !cadangan.isError;
 
   const kelasTampil = useMemo(() => {
@@ -107,11 +129,13 @@ export default function LadBeranda() {
     qc.removeQueries({ queryKey: ['lad', 'kelas', id] });
     qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
   };
-  const selesaiHapus = (k) => {
+  // `rincian`: angka `dihapus` dari jawaban 200 dan pratinjau yang dilihat guru; bila berbeda, pesan memuat angka dari 200.
+  const selesaiHapus = (k, rincian) => {
     setHapus(null);
     bersihkanCacheKelas(k.id);
     setInfoPeringatan('');
-    setInfo(pesanKelasDihapus(k));
+    setInfo(pesanKelasDihapus(k, rincian?.dihapus, rincian?.pratinjau));
+    setInfoMenetap(selisihHapus(rincian?.dihapus, rincian?.pratinjau));
   };
   // 404: server tidak menemukan kelas itu. Bukan "berhasil dihapus" (bisa juga server belum diperbarui), jadi
   // pesannya netral dan daftar dimuat ulang supaya yang tampil sesuai server.
@@ -137,18 +161,42 @@ export default function LadBeranda() {
               />
             </Box>
             <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, width: { xs: '100%', sm: 'auto' } }}>
-              <AddButton icon={<IconFileImport size={18} />} onClick={() => setDialogImpor(true)} sx={SX_TOMBOL}>
-                Impor dari Blanko
-              </AddButton>
-              <AddButton icon={<IconPlus size={20} />} onClick={() => setDialog(true)} sx={SX_TOMBOL}>
-                Tambah Kelas
-              </AddButton>
+              <TombolSinkron sinkron={sinkron} sx={{ width: { xs: '100%', sm: 'auto' } }} />
+              {bolehBuat && (
+                <>
+                  <AddButton icon={<IconFileImport size={18} />} onClick={() => setDialogImpor(true)} sx={SX_TOMBOL}>
+                    Impor dari Blanko
+                  </AddButton>
+                  <AddButton icon={<IconPlus size={20} />} onClick={() => setDialog(true)} sx={SX_TOMBOL}>
+                    Tambah Kelas
+                  </AddButton>
+                </>
+              )}
             </Box>
           </Box>
 
-          {info && <AlertOtomatis severity="success" tombolTutup onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
+          <PanelSinkron sinkron={sinkron} onBukaKelas={bukaKelas} />
+
+          {info && <AlertOtomatis severity="success" tombolTutup durasi={infoMenetap ? 0 : undefined} onTutup={() => setInfo('')}>{info}</AlertOtomatis>}
           {infoPeringatan && <Alert severity="warning" onClose={() => setInfoPeringatan('')}>{infoPeringatan}</Alert>}
           {galat && <Alert severity="error">{pesanGalat(galat)}</Alert>}
+          {gagalDaftar && pertahankan && (
+            <Alert
+              severity="warning"
+              action={(
+                <Button
+                  color="inherit"
+                  onClick={() => ringkasan.refetch()}
+                  disabled={ringkasan.isFetching || cadangan.isFetching}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  Coba lagi
+                </Button>
+              )}
+            >
+              {`Daftar kelas belum dapat dimuat ulang (${pesanGalat(cadangan.error, 'terjadi kesalahan').replace(/\.$/, '')}). Yang tampil adalah daftar sebelumnya.`}
+            </Alert>
+          )}
           {tanpaRingkasan && (
             <Alert
               severity="warning"
@@ -167,7 +215,10 @@ export default function LadBeranda() {
                 onBuka={bukaKelas}
                 onHapus={setHapus}
                 memuat={memuat}
-                pesanKosong={cari.trim() ? PESAN_TIDAK_COCOK : PESAN_KOSONG}
+                kelolaMurid={kelolaMurid}
+                pesanKosong={cari.trim() ? PESAN_TIDAK_COCOK : pesanKosongKelas({
+                  bolehBuat, sinkron: sinkron.aktif, alasan: sinkron.hasil?.alasan, memuat: sinkron.memuat,
+                })}
               />
               {!memuat && nyata.length > 1 && !tanpaRingkasan && (
                 <Typography sx={{ fontSize: 14, lineHeight: 1.5, color: w.sekunder, maxWidth: '80ch' }}>
@@ -188,34 +239,41 @@ export default function LadBeranda() {
         )}
       </Box>
 
-      <BuatKelasDialog
-        buka={dialog}
-        kelasAda={kelas}
-        onTutup={() => setDialog(false)}
-        onSukses={(hasil) => {
-          setDialog(false);
-          qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
-          if (hasil?.kelas?.id) navigate(`/dashboard/guru-lad/kelas/${hasil.kelas.id}`);
-        }}
-      />
+      {/* Dialog yang sedang terbuka tidak dilepas saat izin berubah, supaya pesan penolakannya terbaca. */}
+      {(bolehBuat || dialog) && (
+        <BuatKelasDialog
+          buka={dialog}
+          kelasAda={kelas}
+          onTutup={() => setDialog(false)}
+          onSukses={(hasil) => {
+            setDialog(false);
+            qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
+            if (hasil?.kelas?.id) navigate(`/dashboard/guru-lad/kelas/${hasil.kelas.id}`);
+          }}
+        />
+      )}
 
       <HapusKelasDialog
         kelas={hapus}
+        akunSekolah={akunSekolah(akses.izin)}
         onTutup={() => setHapus(null)}
         onSelesai={selesaiHapus}
         onTidakAda={kelasTidakAda}
+        onMuatUlang={() => qc.invalidateQueries({ queryKey: kunciLad.daftarKelas })}
       />
 
-      <ImporBlankoDialog
-        buka={dialogImpor}
-        onTutup={() => setDialogImpor(false)}
-        onSukses={(hasil) => {
-          setDialogImpor(false);
-          qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
-          if (hasil?.kelas?.length === 1) navigate(`/dashboard/guru-lad/kelas/${hasil.kelas[0].id}`);
-          else setInfo(ringkasHasilSimpan(hasil));
-        }}
-      />
+      {(bolehBuat || dialogImpor) && (
+        <ImporBlankoDialog
+          buka={dialogImpor}
+          onTutup={() => setDialogImpor(false)}
+          onSukses={(hasil) => {
+            setDialogImpor(false);
+            qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
+            if (hasil?.kelas?.length === 1) navigate(`/dashboard/guru-lad/kelas/${hasil.kelas[0].id}`);
+            else { setInfo(ringkasHasilSimpan(hasil)); setInfoMenetap(false); }
+          }}
+        />
+      )}
     </PageContainer>
     </TemaLad>
   );

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAKS_BERKAS, MAKS_BYTE, tahunAjaranSekarang, periksaPilihan, butirBaru, susunMeta, tandaPermintaan,
-  statusBerkas, isiDariLaporan, barisGalat, ringkasHasilSimpan,
+  MAKS_BERKAS, MAKS_BYTE, MAKS_TOTAL_BYTE, tahunAjaranSekarang, periksaPilihan, butirBaru, susunMeta,
+  tandaPermintaan, statusBerkas, isiDariLaporan, barisGalat, ringkasHasilSimpan,
+  validasiDaftarBlankoImpor, analisisGalatImporBlanko,
 } from './impor.js';
 
 const berkas = (name, size = 1000, lastModified = 1) => ({ name, size, lastModified });
@@ -85,4 +86,89 @@ test('barisGalat dan ringkasHasilSimpan', () => {
     '2 kelas dibuat: 72 murid dan 7 nilai tersimpan.',
   );
   assert.equal(ringkasHasilSimpan({ kelas: [] }), '');
+});
+
+test('periksaPilihan: menerima .xlsx dengan beragam MIME peramban (Windows/WPS/zip) dan tetap menolak ekstensi bukan .xlsx', () => {
+  const { diterima, ditolak } = periksaPilihan([
+    { name: 'win.xlsx', type: 'application/vnd.ms-excel', size: 1024, lastModified: 1 },
+    { name: 'wps.xlsx', type: 'application/wps-office.xlsx', size: 1024, lastModified: 2 },
+    { name: 'zip.xlsx', type: 'application/zip', size: 1024, lastModified: 3 },
+    {
+      name: 'palsu.xls',
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      size: 1024,
+      lastModified: 4,
+    },
+    {
+      name: 'palsu.xlsx.exe',
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      size: 1024,
+      lastModified: 5,
+    },
+  ]);
+
+  assert.deepEqual(diterima.map((f) => f.name), ['win.xlsx', 'wps.xlsx', 'zip.xlsx']);
+  assert.deepEqual(ditolak.map((x) => x.nama), ['palsu.xls', 'palsu.xlsx.exe']);
+});
+
+test('validasiDaftarBlankoImpor: menegakkan ekstensi .xlsx, ukuran 2 MiB per berkas, total 20 MiB, dan maks 10 berkas tanpa menolak MIME', () => {
+  assert.equal(MAKS_TOTAL_BYTE, 20 * 1024 * 1024);
+  assert.equal(validasiDaftarBlankoImpor([berkas('a.xlsx', MAKS_BYTE)]).valid, true);
+  assert.equal(
+    validasiDaftarBlankoImpor([
+      { name: 'win.xlsx', type: 'application/vnd.ms-excel', size: 1000 },
+      { name: 'wps.xlsx', type: 'application/wps-office.xlsx', size: 1000 },
+      { name: 'zip.xlsx', type: 'application/zip', size: 1000 },
+    ]).valid,
+    true
+  );
+  assert.equal(validasiDaftarBlankoImpor([berkas('a.xlsx', MAKS_BYTE + 1)]).valid, false);
+  assert.equal(validasiDaftarBlankoImpor([berkas('a.xls', 1000)]).valid, false);
+  assert.equal(
+    validasiDaftarBlankoImpor([
+      {
+        name: 'bukan-xlsx.csv',
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        size: 1000,
+      },
+    ]).valid,
+    false
+  );
+  const sebelas = Array.from({ length: 11 }, (_, i) => berkas(`b${i}.xlsx`, 1000));
+  assert.equal(validasiDaftarBlankoImpor(sebelas).valid, false);
+});
+
+test('analisisGalatImporBlanko: menjaga rincian galat LAD, hasilTidakPasti simpan, pratinjau boleh langsung diulang (L4), pesan 413 server, dan tanpa kata Anda', () => {
+  const tidakPastiSimpan = analisisGalatImporBlanko(new Error('Network Error'), { adalahSimpan: true });
+  assert.equal(tidakPastiSimpan.hasilTidakPasti, true);
+  assert.match(tidakPastiSimpan.pesan, /daftar kelas/i);
+  assert.doesNotMatch(tidakPastiSimpan.pesan, /\bAnda\b/i);
+  assert.doesNotMatch(tidakPastiSimpan.pesan, /\bsiswa\b/i);
+
+  const gagalPratinjau = analisisGalatImporBlanko(new Error('Network Error'), { adalahSimpan: false });
+  assert.equal(gagalPratinjau.hasilTidakPasti, false);
+  assert.equal(gagalPratinjau.dapatDiulangManual, true);
+  assert.doesNotMatch(gagalPratinjau.pesan, /\bAnda\b/i);
+  assert.doesNotMatch(gagalPratinjau.pesan, /\bsiswa\b/i);
+
+  const err413 = { response: { status: 413, data: { msg: 'Berkas terlalu besar (paling banyak 2 MB per berkas)' } } };
+  assert.equal(analisisGalatImporBlanko(err413).pesan, 'Berkas terlalu besar (paling banyak 2 MB per berkas)');
+
+  const err422 = {
+    response: {
+      status: 422,
+      data: { msg: 'Data tidak sah', galat: [{ kolom: 'siswa[0].nis', pesan: 'duplikat' }] },
+    },
+  };
+  assert.match(analisisGalatImporBlanko(err422).pesan, /Baris 1, NIS: duplikat/);
+});
+
+test('analisisGalatImporBlanko: pratinjau yang dijawab 503 meneruskan pesan server tanpa klaim hasil belum pasti', () => {
+  const err = Object.assign(new Error('503'), {
+    response: { status: 503, data: { msg: 'Layanan autentikasi sedang bermasalah. Coba lagi.' }, headers: {} },
+  });
+  const pratinjau = analisisGalatImporBlanko(err, { adalahSimpan: false });
+  assert.equal(pratinjau.hasilTidakPasti, false);
+  assert.equal(pratinjau.pesan, 'Layanan autentikasi sedang bermasalah. Coba lagi. Tidak ada data yang disimpan; coba periksa ulang.');
+  assert.equal(analisisGalatImporBlanko(err, { adalahSimpan: true }).hasilTidakPasti, true);
 });

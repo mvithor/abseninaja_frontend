@@ -17,7 +17,6 @@ import {
 } from '@mui/material';
 import { deletePendaftaranSekolah,
          searchPendaftaranSekolah,
-         setEditingItem
 } from 'src/store/apps/pendaftaran-sekolah';
 import { fetchAllPendaftaranSekolah } from 'src/store/apps/pendaftaran-sekolah';
 import { getVisiblePendaftaran } from 'src/store/apps/pendaftaran-sekolah';
@@ -35,7 +34,6 @@ const PendaftaranListing = ({ sekolahId }) => {
   const pendaftaranSekolah = useSelector((state) => getVisiblePendaftaran(state));
 
   const handleEdit = (item) => {
-    dispatch(setEditingItem(item));
     navigate(`/dashboard/super-admin/pendaftaran-sekolah/edit/${item.id}`);
   };
 

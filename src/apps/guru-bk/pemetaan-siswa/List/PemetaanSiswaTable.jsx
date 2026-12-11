@@ -27,7 +27,7 @@ const SelDimensi = ({ perhatian, utama, tambahan }) => (
   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, justifyContent: 'center' }}>
     {perhatian && <IconAlertTriangle size={14} style={{ marginTop: 3, flexShrink: 0 }} />}
     <Box sx={{ textAlign: 'center' }}>
-      <Typography variant="body2" fontWeight={perhatian ? 600 : 400} color={perhatian ? 'warning.dark' : 'text.primary'}>
+      <Typography variant="body2" fontWeight={perhatian ? 600 : 400} color="text.primary">
         {utama}
       </Typography>
       {tambahan && <Typography variant="caption" color="text.secondary">{tambahan}</Typography>}
@@ -147,7 +147,7 @@ const PemetaanSiswaTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[10, 25, 50, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={colSpan}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
@@ -155,7 +155,6 @@ const PemetaanSiswaTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

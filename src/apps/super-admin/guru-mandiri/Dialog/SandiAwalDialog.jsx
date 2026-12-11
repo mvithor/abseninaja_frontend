@@ -73,7 +73,7 @@ const SandiAwalDialog = ({ buka, nama, email, sandi, judul = 'Sandi Awal Guru Ma
         )}
       </DialogContent>
       <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-        <Button variant="contained" onClick={onTutup} sx={{ backgroundColor: '#5E5CE6', '&:hover': { backgroundColor: '#4B49CF' } }}>
+        <Button variant="contained" onClick={onTutup} sx={{ color: '#fff', backgroundColor: '#5E5CE6', '&:hover': { backgroundColor: '#4B49CF' } }}>
           Sudah disalin
         </Button>
       </DialogActions>

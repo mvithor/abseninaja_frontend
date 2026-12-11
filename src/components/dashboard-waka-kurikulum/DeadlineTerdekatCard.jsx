@@ -9,7 +9,7 @@ import { isiBergaris, lavender } from 'src/components/glass/gayaDasbor';
 
 const TIGA_HARI_MS = 3 * 24 * 60 * 60 * 1000;
 
-// Deadline berikutnya yang belum lewat: progress unggahan jenis itu (bar bergaris), sisa waktu, dan aksi.
+// Tenggat berikutnya yang belum lewat: progress unggahan jenis itu (bar bergaris), sisa waktu, dan aksi.
 const DeadlineTerdekatCard = ({ deadline, perJenis = [], isLoading, timezone, bisaAtur, onAtur }) => {
   const sisaMs = deadline ? new Date(deadline.deadline).getTime() - Date.now() : null;
   const mendesak = sisaMs !== null && sisaMs <= TIGA_HARI_MS;
@@ -18,16 +18,16 @@ const DeadlineTerdekatCard = ({ deadline, perJenis = [], isLoading, timezone, bi
 
   return (
     <KartuDasbor
-      title="Deadline Terdekat"
+      title="Tenggat Terdekat"
       subtitle={deadline?.jenis?.label}
-      panahLabel={bisaAtur ? 'Atur deadline' : undefined}
+      panahLabel={bisaAtur ? 'Atur tenggat' : undefined}
       onPanah={bisaAtur ? onAtur : undefined}
     >
       {isLoading ? (
         <Skeleton variant="rounded" height={220} sx={{ borderRadius: '20px' }} />
       ) : !deadline ? (
-        <KeadaanKosong icon={IconCalendarOff} title="Tidak ada deadline mendatang">
-          Atur deadline per jenis agar unggahan guru terkunci otomatis setelah batas waktu.
+        <KeadaanKosong icon={IconCalendarOff} title="Tidak ada tenggat mendatang">
+          Atur tenggat per jenis agar unggahan guru terkunci otomatis setelah batas waktu.
         </KeadaanKosong>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
@@ -64,7 +64,7 @@ const DeadlineTerdekatCard = ({ deadline, perJenis = [], isLoading, timezone, bi
           )}
 
           <Box sx={{ mt: 3 }}>
-            <Typography component="p" sx={{ fontSize: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', color: mendesak ? 'warning.dark' : 'text.primary' }}>
+            <Typography component="p" sx={{ fontSize: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'text.primary' }}>
               {sisaWaktuDeadline(deadline.deadline)}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mt: 0.25 }}>
@@ -75,7 +75,7 @@ const DeadlineTerdekatCard = ({ deadline, perJenis = [], isLoading, timezone, bi
 
           {bisaAtur && (
             <Box sx={{ mt: 'auto', pt: 3 }}>
-            <TombolPil onClick={onAtur}>Lihat semua deadline</TombolPil>
+            <TombolPil onClick={onAtur}>Lihat semua tenggat</TombolPil>
             </Box>
           )}
         </Box>

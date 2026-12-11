@@ -4,7 +4,6 @@ import { Alert, Box, Button, Skeleton, Typography } from '@mui/material';
 import { IconAlertTriangle, IconCircleCheck, IconFileUpload, IconHourglass } from '@tabler/icons-react';
 import Grid from '@mui/material/Grid';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
 import PageContainer from 'src/components/container/PageContainer';
 import Alerts from 'src/components/alerts/Alerts';
 import RingkasanPerangkatAjarCard from 'src/components/dashboard-guru-sekolah/RingkasanPerangkatAjarCard';
@@ -18,21 +17,15 @@ import { salam } from 'src/components/glass/gayaDasbor';
 import { ringkasPerangkatSaya } from 'src/components/dashboard-guru-sekolah/ringkasPerangkatSaya';
 import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog';
 import { useSemesterTerpilih, labelSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { usePerangkatSaya } from 'src/components/perangkat-ajar/usePerangkatSaya';
 import { GURU_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const URL_PERANGKAT_AJAR = '/dashboard/guru-sekolah/perangkat-ajar';
 // Jarak antar kartu: 20px desktop, 16px di bawah 900px (sama dengan dashboard Waka & BK).
 const JARAK = { xs: 2, md: 2.5 };
-
-// Kunci query sama dengan halaman Perangkat Ajar Saya, jadi data dibagi lewat cache TanStack Query.
-const fetchPerangkatAjarSaya = async (semesterId) => {
-  const res = await axiosInstance.get(`${GURU_API}/perangkat-ajar`, {
-    params: { semester_ajaran_id: semesterId },
-  });
-  return Array.isArray(res.data?.data) ? res.data.data : [];
-};
 
 const DashboardGuruSekolah = () => {
   const user = useSelector((state) => state.user);
@@ -41,14 +34,17 @@ const DashboardGuruSekolah = () => {
   const [success, setSuccess] = useState('');
   const [targetUnggah, setTargetUnggah] = useState(null);
 
-  const { options: semesterOptions, semesterId, isLoading: isSemesterLoading } = useSemesterTerpilih(GURU_API);
+  const {
+    options: semesterOptions,
+    semesterId,
+    isLoading: isSemesterLoading,
+    isError: isSemesterError,
+    error: semesterError,
+    refetch: refetchSemester,
+  } = useSemesterTerpilih(GURU_API);
   const semester = semesterOptions.find((s) => s.id === semesterId);
 
-  const { data: penugasanList = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['guru-perangkat-saya', semesterId],
-    queryFn: () => fetchPerangkatAjarSaya(semesterId),
-    enabled: !!semesterId,
-  });
+  const { penugasanList, lampiranWord, isLoading, isError, error, refetch } = usePerangkatSaya(semesterId);
 
   const ringkasan = useMemo(() => ringkasPerangkatSaya(penugasanList), [penugasanList]);
   const keHalamanPerangkat = () => navigate(`${URL_PERANGKAT_AJAR}${semesterId ? `?semester=${semesterId}` : ''}`);
@@ -60,6 +56,12 @@ const DashboardGuruSekolah = () => {
   };
 
   const memuat = isLoading || isSemesterLoading;
+  // Libur semester: daftar semester kosong (200) atau rute menjawab 400 SEMESTER_AKTIF_BELUM_DIATUR.
+  // Galat lain pada daftar semester (500/jaringan) tetap galat dengan muat ulang, bukan keadaan kosong.
+  const semesterKosong =
+    adalahTanpaSemesterAktif(semesterError) ||
+    (!isSemesterError && !semesterId) ||
+    (isError && adalahTanpaSemesterAktif(error));
 
   return (
     <PageContainer title="Dashboard Guru Sekolah" description="Dashboard Guru Sekolah">
@@ -71,7 +73,7 @@ const DashboardGuruSekolah = () => {
               {salam(timezone)}, {user?.name || 'Guru'}!
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-              Pantau dan lengkapi perangkat ajar Anda untuk {semester ? labelSemester(semester) : 'semester aktif'}.
+              Pantau dan lengkapi perangkat ajar untuk {semester ? labelSemester(semester) : 'semester aktif'}.
             </Typography>
           </Box>
 
@@ -90,6 +92,15 @@ const DashboardGuruSekolah = () => {
                 <Skeleton variant="rounded" height={420} sx={{ borderRadius: '28px' }} />
               </Grid>
             </Grid>
+          ) : semesterKosong ? (
+            <SemesterKosong peran="guru" />
+          ) : isSemesterError ? (
+            <Alert
+              severity="error"
+              action={<Button color="inherit" size="small" onClick={() => refetchSemester()}>Coba lagi</Button>}
+            >
+              {semesterError?.response?.data?.msg || 'Daftar semester gagal dimuat.'}
+            </Alert>
           ) : isError ? (
             <Alert
               severity="error"
@@ -97,11 +108,9 @@ const DashboardGuruSekolah = () => {
             >
               {error?.response?.data?.msg || 'Data perangkat ajar gagal dimuat.'}
             </Alert>
-          ) : !semesterId || penugasanList.length === 0 ? (
+          ) : penugasanList.length === 0 ? (
             <Alert severity="info">
-              {semesterId
-                ? 'Anda belum memiliki penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.'
-                : 'Belum ada semester ajaran aktif.'}
+              Belum ada penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.
             </Alert>
           ) : (
             <Grid container spacing={JARAK}>
@@ -143,7 +152,7 @@ const DashboardGuruSekolah = () => {
                 </Box>
               </Grid>
 
-              {/* Kolom kanan: deadline terdekat + gauge persetujuan */}
+              {/* Kolom kanan: tenggat terdekat + gauge persetujuan */}
               <Grid size={{ xs: 12, lg: 4 }}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', lg: '1fr' }, gap: JARAK }}>
                   <Box sx={masukBertahap(300)}>
@@ -163,6 +172,7 @@ const DashboardGuruSekolah = () => {
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
+          lampiranWord={lampiranWord}
           onClose={() => setTargetUnggah(null)}
           onSuccess={handleUnggahSukses}
         />

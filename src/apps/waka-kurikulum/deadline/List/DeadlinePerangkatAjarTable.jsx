@@ -49,7 +49,7 @@ const DeadlinePerangkatAjarTable = ({
             </TableCell>
             <TableCell align="center">
               <Typography variant="h6" sx={{ fontSize: "1rem" }}>
-                Deadline
+                Tenggat
               </Typography>
             </TableCell>
             <TableCell align="center">
@@ -116,7 +116,7 @@ const DeadlinePerangkatAjarTable = ({
                   }}
                 >
                   <Typography variant="h6">
-                    {emptyMessage || "Belum ada deadline untuk semester ini"}
+                    {emptyMessage || "Belum ada tenggat untuk semester ini"}
                   </Typography>
                 </Box>
               </TableCell>

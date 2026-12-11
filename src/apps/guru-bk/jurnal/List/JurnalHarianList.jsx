@@ -177,7 +177,7 @@ const JurnalHarianList = ({
                             {tl && (
                               <Typography
                                 variant="body2"
-                                sx={{ mt: 0.5, fontWeight: 600, color: lewat ? 'error.dark' : 'warning.dark' }}
+                                sx={{ mt: 0.5, fontWeight: 600, color: lewat ? 'error.dark' : 'text.primary' }}
                               >
                                 {lewat ? 'Terlewat' : 'Tindak lanjut'}: {formatTanggalPendek(tl)}
                               </Typography>
@@ -217,7 +217,7 @@ const JurnalHarianList = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[10, 25, 50, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={KOLOM.length}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
@@ -225,7 +225,6 @@ const JurnalHarianList = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

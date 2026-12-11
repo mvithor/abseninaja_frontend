@@ -2,7 +2,22 @@
   command = "npm run build"
   publish = "dist"
 
+# Sama dengan .nvmrc dan "engines": SDK Sentry dan Vite menuntut Node 20.19+ atau 22.12+. Ditulis juga di sini
+# agar mengalahkan NODE_VERSION lama pada pengaturan situs.
+[build.environment]
+  NODE_VERSION = "24"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Header keamanan dasar untuk semua jalur. Sengaja tanpa Content-Security-Policy, Permissions-Policy, dan Cross-Origin-*
+# (belum diuji terhadap SDK, unggah, pratinjau, kamera, lokasi, dan mikrofon). Strict-Transport-Security sudah dikirim Netlify.
+# Satu sumber saja: jangan menambah public/_headers.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"

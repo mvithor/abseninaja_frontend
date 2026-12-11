@@ -62,7 +62,7 @@ const DeadlinePerangkatAjarList = () => {
       return res.data;
     },
     onSuccess: (data) => {
-      setSuccess(data?.msg || "Deadline berhasil dihapus");
+      setSuccess(data?.msg || "Tenggat berhasil dihapus");
       setError("");
       setHapusId(null);
       queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
@@ -74,7 +74,7 @@ const DeadlinePerangkatAjarList = () => {
     },
     onError: (err) => {
       if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
-      setError(pesanGalat(err, "Terjadi kesalahan saat menghapus deadline"));
+      setError(pesanGalat(err, "Terjadi kesalahan saat menghapus tenggat"));
       setSuccess("");
       setHapusId(null);
       setTimeout(() => setError(""), 4000);
@@ -89,8 +89,8 @@ const DeadlinePerangkatAjarList = () => {
   };
 
   return (
-    <PageContainer title="Deadline Perangkat Ajar" description="Pengaturan Deadline Pengumpulan Perangkat Ajar">
-      <ParentCard title="Deadline Pengumpulan Perangkat Ajar">
+    <PageContainer title="Tenggat Perangkat Ajar" description="Pengaturan Tenggat Pengumpulan Perangkat Ajar">
+      <ParentCard title="Tenggat Pengumpulan Perangkat Ajar">
         <Alerts error={error || (isError && queryError?.message)} success={success} />
         <Box
           sx={{
@@ -117,7 +117,7 @@ const DeadlinePerangkatAjarList = () => {
             />
             {!isArsip && (
               <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
-                Tambah Deadline
+                Tambah Tenggat
               </AddButton>
             )}
           </Box>
@@ -125,17 +125,17 @@ const DeadlinePerangkatAjarList = () => {
 
         {isArsip ? (
           <Alert severity="info" sx={{ mb: 2 }}>
-            {PESAN_SEMESTER_ARSIP} Deadline semester ini tidak bisa ditambah, diubah, atau dihapus.
+            {PESAN_SEMESTER_ARSIP} Tenggat semester ini tidak bisa ditambah, diubah, atau dihapus.
           </Alert>
         ) : (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Setelah deadline lewat, unggahan perangkat ajar untuk jenis tersebut otomatis terkunci.
+            Setelah tenggat lewat, unggahan perangkat ajar untuk jenis tersebut otomatis terkunci.
           </Typography>
         )}
 
         <DeadlinePerangkatAjarTable
           deadlineList={deadlineTampil}
-          emptyMessage={search.trim() ? "Tidak ada deadline yang cocok dengan pencarian" : undefined}
+          emptyMessage={search.trim() ? "Tidak ada tenggat yang cocok dengan pencarian" : undefined}
           timezone={timezone}
           handleEdit={handleEdit}
           handleDelete={setHapusId}
@@ -149,10 +149,10 @@ const DeadlinePerangkatAjarList = () => {
       <Dialog open={Boolean(hapusId)} onClose={() => setHapusId(null)} maxWidth="sm" fullWidth>
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 1 }}>
-            Apakah Anda yakin ingin menghapus deadline ini?
+            Yakin ingin menghapus tenggat ini?
           </Typography>
           <Typography variant="body2" align="center" color="text.secondary">
-            Tanpa deadline, unggahan jenis perangkat ajar ini tidak akan terkunci otomatis.
+            Tanpa tenggat, unggahan jenis perangkat ajar ini tidak akan terkunci otomatis.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>

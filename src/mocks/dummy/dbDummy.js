@@ -166,7 +166,7 @@ const seed = () => {
 let cache = null;
 
 // Tab lain (mis. tab validasi Waka) mengubah data: buang cache agar tab ini membaca ulang localStorage.
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEY || e.key === null) cache = null;
   });

@@ -88,15 +88,15 @@ const LightThemeColors = [
       name: 'ORANGE_THEME',
       palette: {
         primary: {
-          main: '#FA896B',
+          main: '#AD4E00',
           light: '#FBF2EF',
-          dark: '#F48162',
+          dark: '#8A3D00',
           contrastText: '#ffffff',
         },
         secondary: {
-          main: '#0074BA',
+          main: '#006AAB',
           light: '#EFF9FF',
-          dark: '#006FB1',
+          dark: '#005A92',
           contrastText: '#ffffff',
         },
       },

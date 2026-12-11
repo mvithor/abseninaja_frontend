@@ -8,12 +8,12 @@ import { cekAkses, kunciLad } from './api';
  * jadi ini hanya mengirim probe ringan. 403 berarti "tidak", bukan error; error jaringan/5xx
  * dianggap belum diketahui dan tidak menampilkan menu.
  */
-export default function useAksesLad() {
+export default function useAksesLad({ aktif = true } = {}) {
   const role = useSelector((state) => state.user?.role);
   const { data, isLoading, error } = useQuery({
     queryKey: kunciLad.akses,
     queryFn: cekAkses,
-    enabled: PERAN_GURU_LAD.includes(role),
+    enabled: aktif && PERAN_GURU_LAD.includes(role),
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
@@ -24,5 +24,8 @@ export default function useAksesLad() {
     ditolak: status === 403,
     pesan: error?.response?.data?.msg,
     aturanVersi: data?.aturan_versi,
+    // Tombol yang boleh tampil bagi akun ini (28.7.1) dan paket yang terpasang. Backend lama tidak mengirim keduanya.
+    izin: data?.izin,
+    kemampuan: data?.kemampuan,
   };
 }

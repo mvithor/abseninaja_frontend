@@ -14,24 +14,10 @@ import {
   Box,
   Paper,
   CircularProgress,
-  Link as MuiLink,
-  Chip,
 } from '@mui/material';
 import { IconEdit } from '@tabler/icons-react';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-
-// ===== Helpers untuk tampilan Lampiran =====
-const isPdfUrl = (url = '') => /\.pdf($|\?)/i.test(url);
-
-const isCloudinaryImage = (url = '') =>
-  /res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(url);
-
-const toCloudinaryThumb = (
-  url,
-  // c_thumb = crop thumbnail, w/h = ukuran, f_auto = pilih format optimal, q_auto = kualitas otomatis
-  opts = 'c_thumb,w_56,h_56,f_auto,q_auto'
-) => (isCloudinaryImage(url) ? url.replace('/upload/', `/upload/${opts}/`) : url);
+import TombolBerkas from 'src/components/berkas/TombolBerkas';
 
 const PerizinanPegawaiTable = ({
   perizinan,
@@ -181,53 +167,14 @@ const PerizinanPegawaiTable = ({
                     </Typography>
                   </TableCell>
 
-                  {/* ==== Lampiran (thumbnail/Chip, bukan URL panjang) ==== */}
+                  {/* ==== Lampiran (tombol berkas; tanpa thumbnail otomatis untuk berkas privat) ==== */}
                   <TableCell align="center">
-                    {perizinanPegawai.lampiran ? (
-                      isPdfUrl(perizinanPegawai.lampiran) ? (
-                        <Tooltip title="Lihat PDF">
-                          <MuiLink
-                            href={perizinanPegawai.lampiran}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            underline="none"
-                          >
-                            <Chip
-                              icon={<PictureAsPdfIcon fontSize="small" />}
-                              label="Lihat PDF"
-                              variant="outlined"
-                              sx={{ cursor: 'pointer' }}
-                            />
-                          </MuiLink>
-                        </Tooltip>
-                      ) : (
-                        <Tooltip title="Lihat gambar">
-                          <MuiLink
-                            href={perizinanPegawai.lampiran}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            underline="none"
-                            sx={{ display: 'inline-flex' }}
-                          >
-                            <img
-                              src={toCloudinaryThumb(perizinanPegawai.lampiran)}
-                              alt="Lampiran"
-                              style={{
-                                width: 56,
-                                height: 56,
-                                borderRadius: 6,
-                                objectFit: 'cover',
-                                display: 'block',
-                              }}
-                              loading="lazy"
-                              referrerPolicy="no-referrer"
-                            />
-                          </MuiLink>
-                        </Tooltip>
-                      )
-                    ) : (
-                      <Typography sx={{ fontSize: '1rem' }}>-</Typography>
-                    )}
+                    <TombolBerkas
+                      berkas={perizinanPegawai.berkas}
+                      urlLama={perizinanPegawai.lampiran}
+                      judulDialog="Lampiran Perizinan Pegawai"
+                      teksKosong={<Typography sx={{ fontSize: '1rem' }}>-</Typography>}
+                    />
                   </TableCell>
 
                   <TableCell align="center">
@@ -265,7 +212,7 @@ const PerizinanPegawaiTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
                 colSpan={13}
                 count={perizinan.length}
                 rowsPerPage={rowsPerPage}
@@ -273,7 +220,6 @@ const PerizinanPegawaiTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

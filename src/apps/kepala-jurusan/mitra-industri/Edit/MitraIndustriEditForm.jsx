@@ -4,8 +4,6 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
-  FormControl,
-  Select,
   Autocomplete,
   TextField,
 } from '@mui/material';
@@ -17,13 +15,13 @@ import {
   IconMapPin,
   IconUsers,
 } from '@tabler/icons-react';
-import { LocalizationProvider } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { DatePicker } from '@mui/x-date-pickers';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import { bacaTanggalMitra } from '../tanggalMitra';
 
 const MitraIndustriEditForm = ({
   mitraIndustriData,
@@ -118,57 +116,41 @@ const MitraIndustriEditForm = ({
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="tanggal_mulai_kemitraan" sx={{ mt: 1.85 }}>Tanggal Mulai Kemitraan</CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={
-                mitraIndustriData.tanggal_mulai_kemitraan
-                  ? new Date(mitraIndustriData.tanggal_mulai_kemitraan)
-                  : null
-              }
-              onChange={handleDateChange}
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  required: true,
-                  InputProps: {
-                    sx: { height: '46px', paddingHorizontal: 0 },
-                  },
-                },
-              }}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal
+            id="tanggal_mulai_kemitraan"
+            name="tanggal_mulai_kemitraan"
+            value={bacaTanggalMitra(mitraIndustriData.tanggal_mulai_kemitraan)}
+            onChange={handleDateChange}
+            required
+          />
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="kemauan_membimbing_teknis" sx={{ mt: 1.85 }}>Kemauan Membimbing Teknis</CustomFormLabel>
-          <FormControl fullWidth>
-            <Select
-              id="kemauan_membimbing_teknis"
-              name="kemauan_membimbing_teknis"
-              value={Boolean(mitraIndustriData.kemauan_membimbing_teknis)}
-              onChange={handleChange}
-              sx={{ '& .MuiSelect-select': { py: '10.5px' } }}
-            >
-              <MenuItem value={true}>Ya</MenuItem>
-              <MenuItem value={false}>Tidak</MenuItem>
-            </Select>
-          </FormControl>
+          <CustomSelect
+            id="kemauan_membimbing_teknis"
+            name="kemauan_membimbing_teknis"
+            value={Boolean(mitraIndustriData.kemauan_membimbing_teknis)}
+            onChange={handleChange}
+            fullWidth
+          >
+            <MenuItem value={true}>Ya</MenuItem>
+            <MenuItem value={false}>Tidak</MenuItem>
+          </CustomSelect>
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="status_aktif" sx={{ mt: 1.85 }}>Status</CustomFormLabel>
-          <FormControl fullWidth>
-            <Select
-              id="status_aktif"
-              name="status_aktif"
-              value={Boolean(mitraIndustriData.status_aktif)}
-              onChange={handleChange}
-              sx={{ '& .MuiSelect-select': { py: '10.5px' } }}
-            >
-              <MenuItem value={true}>Aktif</MenuItem>
-              <MenuItem value={false}>Nonaktif</MenuItem>
-            </Select>
-          </FormControl>
+          <CustomSelect
+            id="status_aktif"
+            name="status_aktif"
+            value={Boolean(mitraIndustriData.status_aktif)}
+            onChange={handleChange}
+            fullWidth
+          >
+            <MenuItem value={true}>Aktif</MenuItem>
+            <MenuItem value={false}>Nonaktif</MenuItem>
+          </CustomSelect>
         </Grid>
 
         <Grid size={{ xs: 12, md: 12 }}>

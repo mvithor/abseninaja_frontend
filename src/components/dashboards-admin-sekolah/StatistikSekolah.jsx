@@ -3,16 +3,12 @@ import { useGlass } from 'src/components/glass/glassContext';
 import { permukaanWidget } from 'src/components/glass/glassGaya';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
+import { bacaBarisSesiWhatsapp } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 
 const fetchStat = (path) => async () => {
   const res = await axiosInstance.get(path);
   return res.data.data;
-};
-
-const fetchWaSession = async () => {
-  const res = await axiosInstance.get('/api/v1/admin-sekolah/wa/session');
-  const data = Array.isArray(res.data.data) ? res.data.data : [];
-  return data.some((s) => s.status === 'connected');
 };
 
 const fetchTahunAjaran = async () => {
@@ -43,10 +39,12 @@ const StatistikSekolah = () => {
   const { data: guru, isLoading: l3 } = useQuery({ queryKey: ['jumlahGuru'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/guru'), staleTime: 300000 });
   const { data: staf, isLoading: l4 } = useQuery({ queryKey: ['jumlahStaf'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/staf'), staleTime: 300000 });
   const { data: ekskul, isLoading: l5 } = useQuery({ queryKey: ['jumlahEkskul'], queryFn: fetchStat('/api/v1/admin-sekolah/statistik/ekskul'), staleTime: 300000 });
-  const { data: waAktif } = useQuery({ queryKey: ['waSession'], queryFn: fetchWaSession, staleTime: 60000 });
+  const { fiturStatus, sesiTerhubung } = useStatusWhatsapp();
   const { data: ta } = useQuery({ queryKey: ['tahunAjaranAktif'], queryFn: fetchTahunAjaran, staleTime: 300000 });
 
   const isLoading = l1 || l2 || l3 || l4 || l5;
+  const barisSesiWa = bacaBarisSesiWhatsapp({ fiturStatus, sesiTerhubung });
+  const warnaSesiWa = barisSesiWa?.terhubung ? '#059669' : '#9CA3AF';
 
   return (
     <Box
@@ -65,34 +63,36 @@ const StatistikSekolah = () => {
         </Box>
       ) : (
         <Box sx={{ mt: 1 }}>
-          <Row label="Siswa aktif" value={siswa ?? '—'} />
-          <Row label="Kelas" value={kelas ?? '—'} />
-          <Row label="Guru" value={guru ?? '—'} />
-          <Row label="Staf" value={staf ?? '—'} />
-          <Row label="Ekskul" value={ekskul ?? '—'} />
+          <Row label="Murid aktif" value={siswa ?? '-'} />
+          <Row label="Kelas" value={kelas ?? '-'} />
+          <Row label="Guru" value={guru ?? '-'} />
+          <Row label="Staf" value={staf ?? '-'} />
+          <Row label="Ekskul" value={ekskul ?? '-'} />
 
           <Divider sx={{ my: 1 }} />
 
-          <Row
-            label="Session"
-            valueNode={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <Box
-                  sx={{
-                    width: 8, height: 8, borderRadius: '50%',
-                    backgroundColor: waAktif ? '#059669' : '#9CA3AF',
-                  }}
-                />
-                <Typography variant="body2" fontWeight={700} sx={{ color: waAktif ? '#059669' : '#9CA3AF' }}>
-                  {waAktif ? 'Aktif' : 'Tidak Aktif'}
-                </Typography>
-              </Box>
-            }
-          />
+          {barisSesiWa && (
+            <Row
+              label="Sesi WhatsApp"
+              valueNode={(
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <Box
+                    sx={{
+                      width: 8, height: 8, borderRadius: '50%',
+                      backgroundColor: warnaSesiWa,
+                    }}
+                  />
+                  <Typography variant="body2" fontWeight={700} sx={{ color: warnaSesiWa }}>
+                    {barisSesiWa.label}
+                  </Typography>
+                </Box>
+              )}
+            />
+          )}
           {ta && (
             <>
-              <Row label="TA" value={ta.tahun_ajaran || '—'} />
-              <Row label="Semester" value={ta.semester || '—'} />
+              <Row label="Tahun ajaran" value={ta.tahun_ajaran || '-'} />
+              <Row label="Semester" value={ta.semester || '-'} />
             </>
           )}
         </Box>

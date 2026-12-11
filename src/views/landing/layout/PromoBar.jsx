@@ -5,6 +5,7 @@ import { IconBell, IconX } from '@tabler/icons-react';
 import Teks from '../components/Teks';
 import TautanNav from './TautanNav';
 import { PROMO, PROMO_ANALITIK } from '../data/layout';
+import { sesuaiFormulir } from '../lib/teksKeadaan';
 import { colors, gradients, layout } from '../theme/tokens';
 import { resetTombol } from '../theme/sx';
 import { ruteAktif } from './rute';
@@ -20,7 +21,7 @@ export default function PromoBar() {
   const [terbuka, setTerbuka] = useState(true);
   if (!terbuka) return null;
 
-  const promo = ruteAktif(PROMO_ANALITIK.rute, pathname) ? PROMO_ANALITIK : PROMO;
+  const promo = ruteAktif(PROMO_ANALITIK.rute, pathname) ? sesuaiFormulir(PROMO_ANALITIK) : PROMO;
 
   // Pindahkan fokus ke konten sebelum bar dilepas, supaya fokus tidak jatuh ke body.
   const tutup = () => {

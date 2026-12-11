@@ -1,9 +1,8 @@
-import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
-import { useGlass } from 'src/components/glass/glassContext';
-import { permukaanWidget } from 'src/components/glass/glassGaya';
-import { IconBrandWhatsapp } from '@tabler/icons-react';
+import { Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 
 const fetchAlpha = async () => {
   const res = await axiosInstance.get('/api/v1/admin-sekolah/absensi/alpha-per-kelas');
@@ -14,10 +13,9 @@ const BAR_COLORS = ['#EF4444', '#F97316', '#FBBF24', '#A3E635', '#6EE7B7'];
 
 const AlphaPerKelas = () => {
   const theme = useTheme();
-  const glass = useGlass();
   const isDark = theme.palette.mode === 'dark';
 
-  const { data: alpha = [], isLoading, isError } = useQuery({
+  const { data: alpha = [], isLoading, isError, error } = useQuery({
     queryKey: ['alphaPerKelas'],
     queryFn: fetchAlpha,
     staleTime: 60000,
@@ -26,21 +24,23 @@ const AlphaPerKelas = () => {
 
   const top5 = alpha.slice(0, 5);
   const maxVal = top5.length > 0 ? Math.max(...top5.map((a) => a.jumlah_alpha), 1) : 1;
-  const topClass = top5[0];
 
   return (
     <Box
       sx={{
         p: 2,
-        ...permukaanWidget(theme, glass),
+        borderRadius: '10px',
+        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
+        boxShadow: theme.shadows[1],
+        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
         height: '100%',
       }}
     >
       <Typography variant="subtitle2" fontWeight={700}>
-        Alpha per kelas hari ini
+        Tanpa keterangan per kelas hari ini
       </Typography>
       <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        top 5 kelas · sorted ↓
+        5 kelas dengan jumlah terbanyak
       </Typography>
 
       {isLoading && (
@@ -49,10 +49,12 @@ const AlphaPerKelas = () => {
         </Box>
       )}
 
-      {(isError || (!isLoading && top5.length === 0)) ? (
+      {adalahTanpaSemesterAktif(error) ? (
+        <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />
+      ) : (isError || (!isLoading && top5.length === 0)) ? (
         <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
           <Typography variant="caption">
-            {isError ? 'Gagal memuat data alpha' : 'Tidak ada siswa alpha hari ini'}
+            {isError ? 'Gagal memuat data murid tanpa keterangan' : 'Tidak ada murid tanpa keterangan hari ini'}
           </Typography>
         </Box>
       ) : (
@@ -80,25 +82,6 @@ const AlphaPerKelas = () => {
               </Box>
             ))}
           </Box>
-
-          {topClass && (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<IconBrandWhatsapp size={13} />}
-              sx={{
-                mt: 1.5,
-                fontSize: '0.7rem',
-                textTransform: 'none',
-                borderRadius: '8px',
-                color: '#059669',
-                borderColor: '#059669',
-                '&:hover': { backgroundColor: '#D1FAE5', borderColor: '#059669' },
-              }}
-            >
-              Notif WA {topClass.nama_kelas} →
-            </Button>
-          )}
         </>
       )}
     </Box>

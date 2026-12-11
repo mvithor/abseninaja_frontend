@@ -32,24 +32,24 @@ export default function TablePaginationActions({ count, page, rowsPerPage, onPag
       <IconButton
         onClick={handleFirstPageButtonClick}
         disabled={validPage === 0}
-        aria-label="first page"
+        aria-label="halaman pertama"
       >
         {theme.direction === 'rtl' ? <LastPageIcon /> : <FirstPageIcon />}
       </IconButton>
-      <IconButton onClick={handleBackButtonClick} disabled={validPage === 0} aria-label="previous page">
+      <IconButton onClick={handleBackButtonClick} disabled={validPage === 0} aria-label="halaman sebelumnya">
         {theme.direction === 'rtl' ? <KeyboardArrowRight /> : <KeyboardArrowLeft />}
       </IconButton>
       <IconButton
         onClick={handleNextButtonClick}
         disabled={validPage >= Math.ceil(count / rowsPerPage) - 1}
-        aria-label="next page"
+        aria-label="halaman berikutnya"
       >
         {theme.direction === 'rtl' ? <KeyboardArrowLeft /> : <KeyboardArrowRight />}
       </IconButton>
       <IconButton
         onClick={handleLastPageButtonClick}
         disabled={validPage >= Math.ceil(count / rowsPerPage) - 1}
-        aria-label="last page"
+        aria-label="halaman terakhir"
       >
         {theme.direction === 'rtl' ? <FirstPageIcon /> : <LastPageIcon />}
       </IconButton>

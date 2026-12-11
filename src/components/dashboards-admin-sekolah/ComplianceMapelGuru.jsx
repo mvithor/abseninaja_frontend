@@ -1,9 +1,8 @@
-import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
-import { useGlass } from 'src/components/glass/glassContext';
-import { permukaanWidget } from 'src/components/glass/glassGaya';
-import { IconBrandWhatsapp, IconAlertTriangle } from '@tabler/icons-react';
+import { Alert, Box, Typography, CircularProgress, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const fetchCompliance = async () => {
@@ -32,7 +31,6 @@ const hitungIsLewat = (jamSelesai, timezone = 'Asia/Jakarta') => {
 const SlotRow = ({ jamMulai, jamSelesai, sudahDiisi, total, timezone }) => {
   const isLewat = hitungIsLewat(jamSelesai, timezone);
   const persen = isLewat && total > 0 ? Math.round((sudahDiisi / total) * 100) : null;
-  const belumDiisi = isLewat ? total - sudahDiisi : null;
   const isLow = persen != null && persen < 50;
   const jam = `${jamMulai} - ${jamSelesai}`;
 
@@ -65,7 +63,7 @@ const SlotRow = ({ jamMulai, jamSelesai, sudahDiisi, total, timezone }) => {
         <>
           <Box sx={{ flex: 1 }} />
           <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem' }}>
-            — blm
+            Belum dihitung
           </Typography>
         </>
       )}
@@ -75,10 +73,10 @@ const SlotRow = ({ jamMulai, jamSelesai, sudahDiisi, total, timezone }) => {
 
 const ComplianceMapelGuru = () => {
   const theme = useTheme();
-  const glass = useGlass();
+  const isDark = theme.palette.mode === 'dark';
   const timezone = useSchoolTimezone();
 
-  const { data: slots = [], isLoading, isError } = useQuery({
+  const { data: slots = [], isLoading, isError, error } = useQuery({
     queryKey: ['complianceMapelGuru'],
     queryFn: fetchCompliance,
     staleTime: 60000,
@@ -95,15 +93,18 @@ const ComplianceMapelGuru = () => {
     <Box
       sx={{
         p: 2,
-        ...permukaanWidget(theme, glass),
+        borderRadius: '10px',
+        backgroundColor: isDark ? theme.palette.action.hover : theme.palette.background.paper,
+        boxShadow: theme.shadows[1],
+        border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
         height: '100%',
       }}
     >
       <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.5 }}>
-        Compliance absensi mapel guru
+        Pengisian absensi mapel oleh guru
       </Typography>
       <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        % per slot waktu hari ini
+        Persentase terisi per sesi hari ini
       </Typography>
 
       {isLoading && (
@@ -112,10 +113,12 @@ const ComplianceMapelGuru = () => {
         </Box>
       )}
 
-      {(isError || (!isLoading && slots.length === 0)) ? (
+      {adalahTanpaSemesterAktif(error) ? (
+        <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />
+      ) : (isError || (!isLoading && slots.length === 0)) ? (
         <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
           <Typography variant="caption">
-            {isError ? 'Gagal memuat data compliance' : 'Belum ada jadwal mapel hari ini'}
+            {isError ? 'Gagal memuat data pengisian absensi mapel' : 'Belum ada jadwal mapel hari ini'}
           </Typography>
         </Box>
       ) : (
@@ -134,30 +137,12 @@ const ComplianceMapelGuru = () => {
           </Box>
 
           {overdueSlot && (
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, mt: 1.5, p: 1, backgroundColor: '#FEE2E2', borderRadius: '6px' }}>
-              <IconAlertTriangle size={12} color="#DC2626" style={{ marginTop: 2, flexShrink: 0 }} />
-              <Typography variant="caption" sx={{ color: '#991B1B', fontSize: '0.65rem' }}>
-                Sesi {overdueSlot.jam_mulai}–{overdueSlot.jam_selesai}: {overdueSlot.belum_diisi} guru belum isi (jam sudah lewat)
+            <Alert severity="error" sx={{ mt: 1.5, py: 0 }}>
+              <Typography variant="caption">
+                Sesi {overdueSlot.jam_mulai} - {overdueSlot.jam_selesai}: {overdueSlot.belum_diisi} guru belum mengisi (jam sudah lewat)
               </Typography>
-            </Box>
+            </Alert>
           )}
-
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconBrandWhatsapp size={13} />}
-            sx={{
-              mt: 1.5,
-              fontSize: '0.7rem',
-              textTransform: 'none',
-              borderRadius: '8px',
-              color: '#059669',
-              borderColor: '#059669',
-              '&:hover': { backgroundColor: '#D1FAE5', borderColor: '#059669' },
-            }}
-          >
-            Reminder WA
-          </Button>
         </>
       )}
     </Box>

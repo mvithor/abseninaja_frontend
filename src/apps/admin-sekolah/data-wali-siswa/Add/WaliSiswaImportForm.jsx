@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -25,44 +25,61 @@ import {
   IconChevronUp,
   IconAlertCircle,
 } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CancelButton from 'src/components/button-group/CancelButton';
+import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
+import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
+import {
+  KONFIG_DAFTAR_UNGGAH,
+  invalidasiDaftarUnggah,
+  muatUlangDaftarLayar,
+} from 'src/components/berkas/muatUlangDaftar';
 import axiosInstance from 'src/utils/axiosInstance';
+import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
+import { kirimUnggah } from 'src/utils/unggah';
+import { kosongkanBilaDitolak } from 'src/utils/pilihanBerkas';
+import { validasiBerkasImporExcel } from '../../data-siswa/Add/imporExcelHelper';
+import { bacaHasilImporWali } from '../../whatsApp/statusWhatsapp';
 
-const ALLOWED_TYPES = [
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-];
-const MAX_SIZE = 5 * 1024 * 1024;
-
+const DAFTAR_KOSONG = [];
 const HUBUNGAN_OPTIONS = ['Ayah', 'Ibu', 'Kakak', 'Paman', 'Bibi', 'wali_lainnya'];
 
 const WaliSiswaImportForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
+  const terpasangRef = useRef(true);
 
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [sudahBerhasil, setSudahBerhasil] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [showSiswa, setShowSiswa] = useState(false);
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
 
-  const { data: siswaList = [], isError: siswaLoadError } = useQuery({
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
+
+  const { data: siswaList = DAFTAR_KOSONG, isError: siswaLoadError } = useQuery({
     queryKey: ['siswaReferensiWali'],
     queryFn: async () => {
       const res = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/siswa');
-      return res.data.data ?? res.data;
+      return Array.isArray(res.data?.data) ? res.data.data : [];
     },
+    refetchOnWindowFocus: false,
   });
 
   const validateFile = (selectedFile) => {
-    if (!ALLOWED_TYPES.includes(selectedFile.type)) {
-      setError('File harus berformat .xlsx atau .xls');
-      return false;
-    }
-    if (selectedFile.size > MAX_SIZE) {
-      setError('Ukuran file maksimal 5 MB');
+    const hasil = validasiBerkasImporExcel(selectedFile);
+    if (!hasil.valid) {
+      setError(hasil.pesan);
       return false;
     }
     return true;
@@ -71,10 +88,11 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
   const handleFileSelect = (selectedFile) => {
     if (!selectedFile) return;
     setError('');
+    setGalatUnggah(null);
     setImportResult(null);
-    if (validateFile(selectedFile)) {
-      setFile(selectedFile);
-    }
+    const sah = validateFile(selectedFile);
+    if (sah) setFile(selectedFile);
+    return sah;
   };
 
   const handleDrop = (e) => {
@@ -102,34 +120,57 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
     }
   };
 
+  const tombolImporTerkunci = apakahKirimTerkunci({
+    sedangMengirim: isImporting,
+    sudahBerhasil,
+    hasilTidakPasti: Boolean(galatUnggah?.hasilTidakPasti),
+  });
+
   const handleImport = async () => {
+    if (tombolImporTerkunci) return;
     if (!file) {
       setError('Pilih file Excel terlebih dahulu');
       return;
     }
+    if (!validateFile(file)) return;
+
     setIsImporting(true);
     setImportResult(null);
     setError('');
     setSuccess('');
+    setGalatUnggah(null);
+    setStatusUnggah(null);
 
     const formData = new FormData();
     formData.append('file', file);
 
     try {
-      const { data } = await axiosInstance.post('/api/v1/admin-sekolah/import/wali-siswa', formData);
-      setImportResult(data);
-      if (data.gagal === 0) {
-        setSuccess(data.msg || `Semua ${data.berhasil} data wali siswa berhasil diimport`);
-        setTimeout(() => navigate('/dashboard/admin-sekolah/wali-siswa'), 3000);
+      const { data } = await kirimUnggah({
+        metode: 'post',
+        url: '/api/v1/admin-sekolah/import/wali-siswa',
+        data: formData,
+        onStatus: (status) => {
+          if (terpasangRef.current) setStatusUnggah(status);
+        },
+      });
+      invalidasiDaftarUnggah(queryClient, 'imporWaliSiswa');
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      const hasil = bacaHasilImporWali(data);
+      setImportResult(hasil);
+      if (hasil.gagal === 0) {
+        setSudahBerhasil(true);
+        setSuccess(hasil.pesan || `Semua ${hasil.berhasil} data wali murid berhasil diimpor`);
       }
     } catch (err) {
-      const status = err.response?.status;
-      const msg = err.response?.data?.msg;
-      if (status === 400) setError(msg || 'File tidak valid atau format salah');
-      else if (status === 413) setError('Ukuran file maksimal 5 MB');
-      else setError(msg || 'Terjadi kesalahan saat mengimport data');
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (!info.dibatalkan) {
+        setGalatUnggah(info);
+      }
     } finally {
-      setIsImporting(false);
+      if (terpasangRef.current) setIsImporting(false);
     }
   };
 
@@ -141,10 +182,10 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
         icon={<IconAlertCircle size={18} />}
         sx={{ mb: 3, fontSize: '0.82rem' }}
       >
-        <strong>Perhatian:</strong> Import wali siswa hanya bisa dilakukan{' '}
-        <strong>setelah data siswa sudah diimport</strong>, karena kolom{' '}
-        <code>nama_siswa</code> merujuk ke nama siswa yang sudah ada di sistem.
-        Akun wali siswa yang berhasil dibuat akan memiliki status <strong>belum aktif</strong> — sistem otomatis mengirim link aktivasi via WhatsApp.
+        <strong>Perhatian:</strong> Impor wali murid hanya bisa dilakukan{' '}
+        <strong>setelah data murid tersedia</strong>, karena kolom{' '}
+        <code>nama_siswa</code> merujuk ke nama murid aktif di sistem.
+        Akun wali murid yang berhasil dibuat berstatus <strong>belum aktif</strong> dan perlu diaktifkan sebelum digunakan.
       </Alert>
 
       {/* Step 1 — Download Template */}
@@ -271,10 +312,10 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
               }}
             >
               <Typography variant="caption" fontWeight={600}>
-                Referensi nama siswa untuk kolom <code>nama_siswa</code>{' '}
+                Referensi nama murid untuk kolom <code>nama_siswa</code>{' '}
                 {siswaList.length > 0 && (
                   <Typography component="span" variant="caption" color="text.secondary">
-                    ({siswaList.length} siswa)
+                    ({siswaList.length} murid)
                   </Typography>
                 )}
               </Typography>
@@ -284,7 +325,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
               {siswaList.length === 0 ? (
                 <Box sx={{ px: 2, py: 2 }}>
                   <Typography variant="caption" color="text.secondary">
-                    Belum ada data siswa. Import siswa terlebih dahulu sebelum import wali siswa.
+                    Belum ada data murid. Import murid terlebih dahulu sebelum import wali murid.
                   </Typography>
                 </Box>
               ) : (
@@ -292,7 +333,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Nama Siswa</TableCell>
+                        <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Nama Murid</TableCell>
                         <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Kelas</TableCell>
                       </TableRow>
                     </TableHead>
@@ -338,7 +379,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
             type="file"
             accept=".xlsx,.xls"
             style={{ display: 'none' }}
-            onChange={(e) => handleFileSelect(e.target.files[0])}
+            onChange={(e) => kosongkanBilaDitolak(e.target, handleFileSelect(e.target.files[0]))}
           />
           {file ? (
             <Box display="flex" alignItems="center" justifyContent="center" gap={1}>
@@ -393,17 +434,23 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
           >
             <Typography variant="body2" fontWeight={600}>
               {importResult.gagal === 0
-                ? `Semua ${importResult.berhasil} data wali siswa berhasil diimport`
+                ? `Semua ${importResult.berhasil} data wali murid berhasil diimpor`
                 : importResult.berhasil === 0
-                ? `Tidak ada data yang berhasil diimport (${importResult.gagal} gagal)`
+                ? `Tidak ada data yang berhasil diimpor (${importResult.gagal} gagal)`
                 : `${importResult.berhasil} data berhasil, ${importResult.gagal} data gagal`}
             </Typography>
             {importResult.berhasil > 0 && (
               <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
-                Akun yang berhasil dibuat berstatus belum aktif — link aktivasi dikirim via WhatsApp.
+                Akun yang berhasil dibuat berstatus belum aktif dan perlu diaktifkan sebelum digunakan.
               </Typography>
             )}
           </Box>
+
+          {importResult.peringatan && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              {importResult.peringatan}
+            </Alert>
+          )}
 
           {importResult.detail_gagal?.length > 0 && (
             <>
@@ -435,24 +482,52 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
         </Box>
       )}
 
+      <AlertStatusUnggah
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
+        labelDaftar={KONFIG_DAFTAR_UNGGAH.imporWaliSiswa.labelDaftar}
+        daftarAktifDiHalaman={KONFIG_DAFTAR_UNGGAH.imporWaliSiswa.daftarAktifDiHalaman}
+        sedangMengirim={isImporting}
+        onTutup={() => setGalatUnggah(null)}
+        onPeriksaDaftar={() => {
+          invalidasiDaftarUnggah(queryClient, 'imporWaliSiswa');
+          navigate(KONFIG_DAFTAR_UNGGAH.imporWaliSiswa.ruteDaftar);
+        }}
+        onMuatUlang={() =>
+          muatUlangDaftarLayar(queryClient, 'imporWaliSiswa', [['siswaReferensiWali']])
+        }
+        onCobaLagi={handleImport}
+      />
+
       {/* Action buttons */}
-      <Box sx={{ display: 'flex', gap: 2, mt: 1 }}>
+      <Box sx={{ display: 'flex', gap: 2, mt: 1, flexWrap: 'wrap' }}>
         <Button
           variant="contained"
           startIcon={
             isImporting ? <CircularProgress size={14} color="inherit" /> : <IconUpload size={16} />
           }
           onClick={handleImport}
-          disabled={isImporting || !file}
+          disabled={tombolImporTerkunci || !file}
           sx={{
             textTransform: 'none',
             bgcolor: '#973BE0',
+            color: '#fff',
             '&:hover': { bgcolor: '#7d2dbd' },
             '&.Mui-disabled': { bgcolor: '#973BE0', opacity: 0.7, color: '#fff' },
           }}
         >
           {isImporting ? 'Mengimport...' : 'Import Data'}
         </Button>
+        {importResult && (
+          <Button
+            variant="outlined"
+            color="primary"
+            onClick={() => navigate('/dashboard/admin-sekolah/wali-siswa')}
+            sx={{ textTransform: 'none' }}
+          >
+            Lihat Daftar Wali
+          </Button>
+        )}
         <CancelButton onClick={() => navigate(-1)}>Batal</CancelButton>
       </Box>
     </Box>

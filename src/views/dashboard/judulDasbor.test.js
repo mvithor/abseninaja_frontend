@@ -1,0 +1,34 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+
+const baca = (nama) => readFileSync(new URL(`./${nama}`, import.meta.url), 'utf8');
+const daftarDasbor = readdirSync(new URL('./', import.meta.url)).filter((n) => /^[A-Z].*\.jsx$/.test(n));
+
+// Judul tab diatur PageContainer (react-helmet). Tanpa itu, judul tab tertinggal
+// dari halaman sebelumnya (mis. "Masuk | Absenin Aja") sesudah login.
+describe('judul tab dasbor', () => {
+  it('Admin Sekolah memakai PageContainer berjudul Dasbor Admin Sekolah', () => {
+    const s = baca('AdminSekolah.jsx');
+    assert.match(s, /import PageContainer from 'src\/components\/container\/PageContainer'/);
+    assert.match(s, /<PageContainer title="Dasbor Admin Sekolah"/);
+    assert.match(s, /<\/PageContainer>/);
+  });
+
+  it('Super Admin memakai PageContainer berjudul Dasbor Super Admin', () => {
+    const s = baca('SuperAdmin.jsx');
+    assert.match(s, /import PageContainer from 'src\/components\/container\/PageContainer'/);
+    assert.match(s, /<PageContainer title="Dasbor Super Admin"/);
+    assert.match(s, /<\/PageContainer>/);
+  });
+
+  it('setiap dasbor peran memakai PageContainer dengan judul terisi dan bukan judul halaman masuk', () => {
+    assert.ok(daftarDasbor.length >= 9, `dasbor ditemukan: ${daftarDasbor.join(', ')}`);
+    for (const nama of daftarDasbor) {
+      const s = baca(nama);
+      const judul = s.match(/<PageContainer\s+title="([^"]+)"/);
+      assert.ok(judul, `${nama} tanpa PageContainer berjudul`);
+      assert.doesNotMatch(judul[1], /masuk/i, `${nama} berjudul halaman masuk`);
+    }
+  });
+});

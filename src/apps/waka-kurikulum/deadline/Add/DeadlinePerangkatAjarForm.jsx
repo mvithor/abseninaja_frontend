@@ -1,13 +1,14 @@
 import Grid from "@mui/material/Grid";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, InputAdornment, MenuItem } from "@mui/material";
-import { IconClock, IconNotes } from "@tabler/icons-react";
-import { LocalizationProvider, DatePicker } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { IconNotes } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
+import { hmKeTanggal, jamKeHM } from "src/components/forms/pemilih/formatPemilih";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
@@ -54,6 +55,8 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
   });
   const jenisSudahAda = new Set(deadlineSemester.map((d) => d.jenis?.kode));
   const jenisTerpilih = jenisSudahAda.has(formState.jenis) ? "" : formState.jenis;
+  // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
+  const jamDeadline = useMemo(() => hmKeTanggal(formState.jam_deadline), [formState.jam_deadline]);
 
   const mutation = useMutation({
     mutationKey: ["tambahDeadlinePerangkatAjar"],
@@ -62,7 +65,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
       return res.data;
     },
     onSuccess: (data) => {
-      setSuccess(data?.msg || "Deadline berhasil ditambahkan");
+      setSuccess(data?.msg || "Tenggat berhasil ditambahkan");
       setError("");
       queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-list"] });
@@ -74,7 +77,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
     },
     onError: (error) => {
       if (isKonflik(error)) queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
-      setError(pesanGalat(error, "Terjadi kesalahan saat menambahkan deadline"));
+      setError(pesanGalat(error, "Terjadi kesalahan saat menambahkan tenggat"));
       setSuccess("");
       setTimeout(() => setError(""), 4000);
     },
@@ -89,7 +92,7 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
     event.preventDefault();
     const tanggal = formatTanggalYMD(formState.tanggal_deadline);
     if (!semesterTerpilih || !jenisTerpilih || !tanggal || !formState.jam_deadline) {
-      setError("Lengkapi semester, jenis perangkat ajar, tanggal, dan jam deadline.");
+      setError("Lengkapi semester, jenis perangkat ajar, tanggal, dan jam tenggat.");
       setTimeout(() => setError(""), 4000);
       return;
     }
@@ -141,40 +144,30 @@ const DeadlinePerangkatAjarForm = ({ setSuccess, setError }) => {
             <MenuItem value="" disabled>{isJenisLoading ? "Memuat jenis..." : "Pilih Jenis"}</MenuItem>
             {jenisList.map((j) => (
               <MenuItem key={j.kode} value={j.kode} disabled={jenisSudahAda.has(j.kode)}>
-                {j.label}{jenisSudahAda.has(j.kode) ? " (sudah ada deadline)" : ""}
+                {j.label}{jenisSudahAda.has(j.kode) ? " (sudah ada tenggat)" : ""}
               </MenuItem>
             ))}
           </CustomSelect>
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Deadline</CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={formState.tanggal_deadline}
-              onChange={(date) => setFormState((prev) => ({ ...prev, tanggal_deadline: date }))}
-              format="dd/MM/yyyy"
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  required: true,
-                  InputProps: { sx: { height: "46px" } },
-                },
-              }}
-            />
-          </LocalizationProvider>
+          <CustomFormLabel htmlFor="tanggal_deadline" sx={{ mt: 1.85 }}>Tanggal Tenggat</CustomFormLabel>
+          <PemilihTanggal
+            id="tanggal_deadline"
+            name="tanggal_deadline"
+            value={formState.tanggal_deadline}
+            onChange={(date) => setFormState((prev) => ({ ...prev, tanggal_deadline: date }))}
+            required
+          />
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Deadline (waktu sekolah)</CustomFormLabel>
-          <CustomOutlinedInput
+          <CustomFormLabel htmlFor="jam_deadline" sx={{ mt: 1.85 }}>Jam Tenggat (waktu sekolah)</CustomFormLabel>
+          <PemilihJam
             id="jam_deadline"
             name="jam_deadline"
-            type="time"
-            value={formState.jam_deadline}
-            onChange={handleChange}
-            startAdornment={<InputAdornment position="start"><IconClock /></InputAdornment>}
-            fullWidth
+            value={jamDeadline}
+            onChange={(jam) => setFormState((prev) => ({ ...prev, jam_deadline: jamKeHM(jam) ?? "" }))}
             required
           />
         </Grid>

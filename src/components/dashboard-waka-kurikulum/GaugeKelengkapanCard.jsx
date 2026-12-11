@@ -7,8 +7,8 @@ import { terunggah } from './wakaUi';
 const pesanKelengkapan = (pct) => {
   if (pct >= 100) return 'Semua dokumen perangkat ajar sudah diunggah. Tinggal menuntaskan validasi.';
   if (pct >= 80) return 'Hampir semua dokumen sudah masuk. Kejar sisa guru yang belum mengunggah.';
-  if (pct >= 50) return 'Lebih dari separuh dokumen sudah masuk. Ingatkan guru sebelum deadline.';
-  return 'Sebagian besar dokumen belum diunggah. Ingatkan guru sebelum deadline terdekat.';
+  if (pct >= 50) return 'Lebih dari separuh dokumen sudah masuk. Ingatkan guru sebelum tenggat.';
+  return 'Sebagian besar dokumen belum diunggah. Ingatkan guru sebelum tenggat terdekat.';
 };
 
 // Kelengkapan dokumen sebagai gauge ruas (gaya referensi "Success Rate"). Angka dari server.

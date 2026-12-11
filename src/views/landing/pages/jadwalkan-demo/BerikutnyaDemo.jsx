@@ -2,9 +2,12 @@ import { Box } from '@mui/material';
 import PerbandinganGelap from '../../components/PerbandinganGelap';
 import PenandaVerifikasi from '../../components/PenandaVerifikasi';
 import { renderTeks } from '../../components/renderTeks';
-import { BERIKUTNYA as D } from '../../data/jadwalkanDemo';
+import { BERIKUTNYA } from '../../data/jadwalkanDemo';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { colors, radius } from '../../theme/tokens';
 import { resetDaftar } from '../../theme/sx';
+
+const D = sesuaiFormulir(BERIKUTNYA);
 
 // "Apa yang terjadi berikutnya": bagian gelap, empat langkah berurutan (daftar
 // berurutan) dalam dua kolom, satu kolom di bawah md. Nomor kuning 44 px.

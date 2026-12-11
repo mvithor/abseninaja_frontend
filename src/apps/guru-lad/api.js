@@ -1,4 +1,5 @@
 import axiosInstance from 'src/utils/axiosInstance';
+import { kirimUnggah } from 'src/utils/unggah';
 import { potong, MAKS_SEL_PER_PERMINTAAN } from './nilai/tempel';
 import { pesanDariRespons } from './galat';
 
@@ -32,6 +33,21 @@ export const cekAkses = () => ambil(axiosInstance.get(`${DASAR}/ping`));
 export const bacaProfil = () => ambil(axiosInstance.get(`${DASAR}/profil`));
 export const ubahProfil = (badan) => ambil(axiosInstance.put(`${DASAR}/profil`, badan));
 
+// Sinkron kelas dan murid dari Abseninaja (28.5). `paksa` hanya untuk tombol "Perbarui dari Abseninaja".
+export const sinkronAbsenin = (paksa) => ambil(axiosInstance.post(`${DASAR}/absenin/sinkron`, { paksa }));
+
+// Sambung kembali kelas dari Abseninaja yang terputus (28.5). GET tidak menulis; POST `{ penanda, setuju: true }`.
+export const bacaSambungan = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/sambungan`));
+export const sambungKelas = (kelasId, badan) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/sambungan`, badan));
+
+// Gunakan perangkat ajar (28.4). GET mengurai berkas tersimpan di server dan tidak menulis apa pun; `versiId` memilih
+// salah satu calon. POST tidak pernah membawa isi struktur.
+const perangkatUrl = (kelasId) => `${kelasUrl(kelasId)}/perangkat-ajar`;
+export const bacaPerangkatAjar = (kelasId, versiId) => ambil(
+  axiosInstance.get(perangkatUrl(kelasId), { params: versiId ? { versi_id: versiId } : undefined }),
+);
+export const terapkanPerangkatAjar = (kelasId, badan) => ambil(axiosInstance.post(`${perangkatUrl(kelasId)}/terapkan`, badan));
+
 export const daftarKelas = () => ambil(axiosInstance.get(`${DASAR}/kelas`));
 export const buatKelas = (badan) => ambil(axiosInstance.post(`${DASAR}/kelas`, badan));
 export const ubahKelas = (kelasId, badan) => ambil(axiosInstance.patch(kelasUrl(kelasId), badan));
@@ -45,14 +61,21 @@ export const hapusKelas = (kelasId, konfirmasi = false) => ambil(
 // ---- impor blanko (FR-07)
 // Berkas dikirim sebagai multipart. Pratinjau tidak menulis apa pun; simpan memeriksa ulang dari awal dan
 // membuat semua kelas dalam satu transaksi (semua-atau-tidak-sama-sekali), jadi berkas dikirim ulang saat menyimpan.
-function kirimBerkasImpor(jalur, berkas, meta) {
+async function kirimBerkasImpor(jalur, berkas, meta, opsi = {}) {
   const form = new FormData();
   berkas.forEach((f) => form.append('berkas', f, f.name));
   form.append('meta', JSON.stringify(meta));
-  return ambil(axiosInstance.post(`${DASAR}/kelas/impor${jalur}`, form));
+  const respons = await kirimUnggah({
+    metode: 'post',
+    url: `${DASAR}/kelas/impor${jalur}`,
+    data: form,
+    signal: opsi?.signal,
+    onStatus: opsi?.onStatus,
+  });
+  return respons.data;
 }
-export const pratinjauImpor = (berkas, meta) => kirimBerkasImpor('/pratinjau', berkas, meta);
-export const simpanImpor = (berkas, meta) => kirimBerkasImpor('', berkas, meta);
+export const pratinjauImpor = (berkas, meta, opsi) => kirimBerkasImpor('/pratinjau', berkas, meta, opsi);
+export const simpanImpor = (berkas, meta, opsi) => kirimBerkasImpor('', berkas, meta, opsi);
 
 export const bacaMasukan = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/masukan`));
 export const bacaEvaluasi = (kelasId) => ambil(axiosInstance.get(`${kelasUrl(kelasId)}/evaluasi`));
@@ -170,6 +193,14 @@ export async function simpanKehadiranBanyak(kelasId, muatan) {
   }
   return { berhasil, ringkasan };
 }
+
+// Hapus satu isian guru pada kelas tersambung (28.7, K3-6). Selalu `kode: null`: tidak ada jalan mengubah atau membuat.
+export const hapusIsianKehadiran = (kelasId, pertemuanId, siswaId) => ambil(axiosInstance.put(
+  `${kelasUrl(kelasId)}/pertemuan/${pertemuanId}/kehadiran`, { catatan: [{ siswa_id: siswaId, kode: null }] },
+));
+
+// Salin kehadiran satu kelas dari Abseninaja (28.12.8); hanya membaca sumbernya.
+export const segarkanKehadiran = (kelasId) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/kehadiran/segarkan`, {}));
 
 // ---- remedial
 export const tambahRemedial = (kelasId, badan) => ambil(axiosInstance.post(`${kelasUrl(kelasId)}/remedial`, badan));

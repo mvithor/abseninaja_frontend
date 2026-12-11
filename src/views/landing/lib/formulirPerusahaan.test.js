@@ -17,6 +17,7 @@ import {
 } from './formulir.js';
 import { kirimFormulir } from './kirimFormulir.js';
 import { KOLOM_JEBAKAN, PESAN_GALAT, SKEMA } from '../data/formulir.js';
+import { pastikanTidakMeledak } from './ukurWaktuUji.js';
 
 // ---------------------------------------------------------------------------
 // Bantuan
@@ -62,15 +63,6 @@ const PAYLOAD = { kerjaSama: KERJA_SAMA_PAYLOAD, afiliator: AFILIATOR_PAYLOAD };
 
 const namaKolom = (jenis) => SKEMA[jenis].map((k) => k.nama);
 const kolomDari = (jenis, nama) => SKEMA[jenis].find((k) => k.nama === nama);
-
-function ukurMs(fn) {
-  fn();
-  const mulai = performance.now();
-  fn();
-  return performance.now() - mulai;
-}
-
-const BATAS_MS = 50;
 
 // ---------------------------------------------------------------------------
 // Skema
@@ -234,12 +226,9 @@ describe('normalisasiKontak: masukan kosong dan aneh', () => {
     for (const masuk of ['halo', 'abseninaja.com', 'WhatsApp saya']) assert.equal(normalisasiKontak(masuk), null, masuk);
   });
 
-  it('bebas ReDoS: masukan sangat panjang selesai di bawah 50 ms', () => {
+  it('bebas ReDoS: masukan sangat panjang selesai tanpa ledakan waktu', () => {
     const kasus = ['a'.repeat(200000), '@'.repeat(200000), `${'a.'.repeat(100000)}@${'b.'.repeat(100000)}`, '0'.repeat(200000), `${' '.repeat(100000)}x${' '.repeat(100000)}`];
-    for (const k of kasus) {
-      const ms = ukurMs(() => normalisasiKontak(k));
-      assert.ok(ms < BATAS_MS, `${ms.toFixed(1)} ms`);
-    }
+    for (const k of kasus) pastikanTidakMeledak(() => normalisasiKontak(k), { nama: JSON.stringify(k.slice(0, 20)) });
   });
 });
 
@@ -299,12 +288,9 @@ describe('bersihkanBanyakBaris', () => {
     for (const v of ['  halo   dunia  ', 'a​b', '\t x \t']) assert.equal(bersihkanBanyakBaris(v), bersihkan(v));
   });
 
-  it('linear: masukan sangat panjang selesai di bawah 50 ms', () => {
+  it('linear: masukan sangat panjang selesai tanpa ledakan waktu', () => {
     const kasus = ['a\n'.repeat(200000), ' '.repeat(400000), '\n'.repeat(400000), 'a b '.repeat(100000), '​'.repeat(400000)];
-    for (const k of kasus) {
-      const ms = ukurMs(() => bersihkanBanyakBaris(k));
-      assert.ok(ms < BATAS_MS * 4, `${ms.toFixed(1)} ms`); // tiap baris dibersihkan: sedikit lebih longgar
-    }
+    for (const k of kasus) pastikanTidakMeledak(() => bersihkanBanyakBaris(k), { nama: JSON.stringify(k.slice(0, 20)) });
   });
 });
 

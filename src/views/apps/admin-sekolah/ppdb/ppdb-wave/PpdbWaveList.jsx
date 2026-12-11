@@ -158,7 +158,7 @@ const PpdbWaveList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus gelombang PMB ini?
+            Hapus gelombang PMB ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>

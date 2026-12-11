@@ -1,11 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
+import { Alert } from "@mui/material";
 import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import TahunAjaranEditForm from "src/apps/admin-sekolah/tahun-ajaran/Edit/TahunAjaranEditForm";
+import {
+  pesanGalatMuatTahunAjaran,
+  pesanGalatTahunAjaran,
+} from "src/apps/admin-sekolah/tahun-ajaran/Add/kirimTahunAjaran";
 
 const fetchTahunAjaranById = async (id) => {
   const response = await axiosInstance.get(`/api/v1/admin-sekolah/tahun-ajaran/${id}`);
@@ -55,9 +60,8 @@ const TahunAjaranEdit = () => {
       setTimeout(() => navigate("/dashboard/admin-sekolah/tahun-ajaran"), 3000);
     },
     onError: (error) => {
-      const errorMsg = error.response?.data?.msg || "Gagal memperbarui data";
-      const errorDetails = error.response?.data?.errors || [];
-      setError(errorDetails.length > 0 ? errorDetails.join(", ") : errorMsg);
+      // tanpa pesan teknis 5xx ("Internal Server Error"); errors[] lalu msg lalu message
+      setError(pesanGalatTahunAjaran(error, { pesanBawaan: "Gagal memperbarui data" }).pesan);
       setTimeout(() => setError(""), 3000);
     },
   });
@@ -104,7 +108,13 @@ const TahunAjaranEdit = () => {
   return (
     <PageContainer title="Edit Tahun Ajaran" description="Formulir edit data tahun ajaran">
       <ParentCard title="Edit Tahun Ajaran">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
+        {isError && (
+          // galat memuat menetap selama datanya belum ada (tidak hilang sendiri seperti `Alerts`)
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {pesanGalatMuatTahunAjaran(queryError)}
+          </Alert>
+        )}
+        <Alerts error={error} success={success} />
         <TahunAjaranEditForm
           tahunData={tahunData}
           handleChange={handleChange}

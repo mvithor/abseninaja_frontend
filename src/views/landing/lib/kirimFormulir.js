@@ -4,8 +4,8 @@
 // GERBANG RILIS (wajib beres sebelum landing masuk `main`):
 //  1. Endpoint formulir di backend BELUM ADA. Setelah ada, isi
 //     VITE_LANDING_FORM_URL (variabel build, bukan rahasia) dengan URL HTTPS-nya.
-//  2. Kontak resmi (KONTAK_RESMI di data/kontak.js) harus beres, karena panel
-//     "Formulir belum aktif" menaut ke WhatsApp hanya bila kontaknya resmi.
+//  2. Selama endpoint kosong, formulir tidak dirender: kartu ajakan menaut ke
+//     WhatsApp resmi (KONTAK_RESMI di data/kontak.js).
 //
 // Perilaku (satu bendera penentu: flags.formulirAktif di theme/tokens.js, yang
 // memakai endpointValid yang sama dengan berkas ini):

@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
-import { IconAlertCircle, IconCheck, IconLoader2 } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowUpRight, IconCheck, IconLoader2 } from '@tabler/icons-react';
 import KolomForm from './KolomForm';
 import PilihanForm from './PilihanForm';
 import KotakIkon from './KotakIkon';
@@ -39,6 +39,118 @@ const sxBanner = {
   fontSize: '14px',
   lineHeight: 1.55,
 };
+
+// Tautan di dalam teks kecil di bawah tombol kirim: bergaris bawah dan setinggi target sentuh.
+const sxTautanTeks = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: layout.targetSentuh,
+  color: colors.accent,
+  fontWeight: 600,
+  textDecoration: 'underline',
+  textUnderlineOffset: '3px',
+};
+
+const sxKartu = {
+  position: 'relative',
+  boxSizing: 'border-box',
+  textAlign: 'left',
+  p: { xs: '26px 20px 22px', md: '32px 32px 26px' },
+  borderRadius: radius.kartuXL,
+  background: colors.white,
+  border: `1px solid ${colors.border}`,
+  boxShadow: shadows.formulir,
+};
+
+const jaminanType = PropTypes.arrayOf(
+  PropTypes.shape({
+    ikon: PropTypes.elementType,
+    label: PropTypes.string,
+    tautan: PropTypes.shape({ label: PropTypes.string.isRequired, rute: PropTypes.string.isRequired }),
+    verifikasi: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]),
+  }),
+);
+
+// Baris keterangan di bawah tombol (kirim atau WhatsApp).
+function DaftarJaminan({ jaminan }) {
+  if (jaminan.length === 0) return null;
+  return (
+    <Box
+      component="ul"
+      role="list"
+      sx={{
+        ...resetDaftar,
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: '8px 18px',
+        flexWrap: 'wrap',
+        mt: '16px',
+        fontSize: '12px',
+        color: colors.muted,
+      }}
+    >
+      {jaminan.map((j) => (
+        <Box
+          key={j.label}
+          component="li"
+          sx={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px', alignItems: 'center' }}
+        >
+          <j.ikon size={14} stroke={2} aria-hidden="true" style={{ flex: 'none' }} />
+          {j.label}
+          {j.tautan && (
+            <Box component={RouterLink} to={REGISTRI_RUTE[j.tautan.rute].to} sx={sxTautanTeks}>
+              {j.tautan.label}
+            </Box>
+          )}
+          <PenandaVerifikasi verifikasi={j.verifikasi} />
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+DaftarJaminan.propTypes = { jaminan: jaminanType.isRequired };
+
+// Pengganti formulir bila flags.formulirAktif mati: ajakan menghubungi tim lewat
+// WhatsApp, tanpa form, kolom, kolom jebakan, atau tombol kirim. Tanpa tautan
+// WhatsApp (KONTAK_RESMI false) hanya keterangan: tanpa tombol dan tanpa jaminan,
+// karena jaminan berbicara tentang balasan dan data yang tidak bisa dikirim.
+function AjakanWhatsapp({ judul, tingkatJudul = 'h2', ajakan, jaminan = [], pesanWa, sx }) {
+  const linkWa = waLink(pesanWa);
+  const teks = linkWa ? { judul, isi: ajakan } : T.ajakanWa.tanpaTautan;
+  return (
+    <Box sx={{ ...sxKartu, ...sx }}>
+      <Box component={tingkatJudul} sx={{ m: 0, color: colors.ink, ...huruf.judulFormulir }}>
+        {teks.judul}
+      </Box>
+      <Box component="p" sx={{ m: '8px 0 0', color: colors.muted, ...huruf.subjudul, fontSize: '15px' }}>
+        {teks.isi}
+      </Box>
+      {linkWa && (
+        <>
+          <TombolLanding
+            ukuran="xl"
+            penuh
+            href={linkWa}
+            external
+            ikonAkhir={<IconArrowUpRight size={20} stroke={2.2} aria-hidden="true" style={{ flex: 'none' }} />}
+            sx={{ mt: '22px', height: 'auto', minHeight: 56, py: '12px', px: '16px', whiteSpace: 'normal' }}
+          >
+            <span>
+              {T.ajakanWa.aksi}
+              <Box component="span" sx={hanyaPembaca}>
+                {' '}
+                {T.ajakanWa.tabBaru}
+              </Box>
+            </span>
+          </TombolLanding>
+          <DaftarJaminan jaminan={jaminan} />
+        </>
+      )}
+    </Box>
+  );
+}
 
 // Panel sukses: fokus pindah ke judul (tabIndex -1) dan pengumuman lewat
 // region aria-live di kartu. Langkah berikutnya (opsional) berupa daftar bernomor.
@@ -127,37 +239,25 @@ PanelTerkirim.propTypes = {
   langkah: PropTypes.arrayOf(PropTypes.string),
 };
 
-// Formulir konversi bersama (Jadwalkan Demo, Akun Guru Mandiri, Kerja Sama, dan
-// Afiliator). Kolom
-// berasal dari SKEMA di data/formulir.js; logika di lib/. Empat keadaan:
-// isian, mengirim, terkirim, gagal, ditambah keadaan jujur "belum aktif" bila
-// flags.formulirAktif mati (produksi tanpa endpoint).
+// Isian formulir: kolom berasal dari SKEMA di data/formulir.js; logika di lib/.
+// Empat keadaan: isian, mengirim, terkirim, gagal.
 //
 // Aksesibilitas: form `noValidate` dengan pesan galat sendiri (aria-invalid,
 // aria-describedby), fokus ke kolom bergalat pertama, region aria-live untuk
-// status, fokus ke panel sukses atau banner galat, tombol kirim nonaktif saat
-// mengirim.
-//  jenis      : 'demo' | 'guru' | 'kerjaSama' | 'afiliator' (kunci SKEMA)
-//  judul      : judul kartu (`tingkatJudul`, bawaan h2)
-//  teksKirim  : teks tombol pada keadaan isian
-//  terkirim   : { sub, langkah? }
-//  jaminan    : [{ ikon, label, verifikasi? }] baris keterangan di bawah tombol;
-//               `verifikasi` (true atau teks label) = penanda desain di sisi label
-//  pesanWa    : pesan awal tautan WhatsApp pada keadaan "belum aktif"
-export default function FormulirKonversi({
+// status, fokus ke panel sukses atau banner galat, tombol kirim ditandai
+// aria-disabled saat mengirim.
+function FormulirIsian({
   jenis,
   judul,
   tingkatJudul = 'h2',
   teksKirim,
   terkirim,
   jaminan = [],
-  pesanWa,
   sx,
 }) {
   const dasarId = useId();
-  const { nilai, galat, status, kodeGagal, aktif, pesanLive, ubah, kirim, daftarkanKolom, pratinjau } = useFormulir(jenis);
+  const { nilai, galat, status, kodeGagal, pesanLive, ubah, kirim, daftarkanKolom, pratinjau } = useFormulir(jenis);
   const judulId = `${dasarId}-judul`;
-  const nonaktifId = `${dasarId}-nonaktif`;
   const gagalId = `${dasarId}-gagal`;
   const panelRef = useRef(null);
   const bannerRef = useRef(null);
@@ -169,24 +269,11 @@ export default function FormulirKonversi({
   }, [status]);
 
   const mengirim = status === 'mengirim';
-  const linkWa = waLink(pesanWa);
   const teksGagal = kodeGagal === 'ditolak' ? T.gagalDitolak : kodeGagal === 'waktu' ? T.gagalWaktu : T.gagal;
   const teksTombol = mengirim ? T.tombolMengirim : status === 'gagal' ? T.tombolCoba : teksKirim;
 
   return (
-    <Box
-      sx={{
-        position: 'relative',
-        boxSizing: 'border-box',
-        textAlign: 'left',
-        p: { xs: '26px 20px 22px', md: '32px 32px 26px' },
-        borderRadius: radius.kartuXL,
-        background: colors.white,
-        border: `1px solid ${colors.border}`,
-        boxShadow: shadows.formulir,
-        ...sx,
-      }}
-    >
+    <Box sx={{ ...sxKartu, ...sx }}>
       {/* Region aria-live selalu terpasang supaya perubahan teksnya diumumkan. Isinya
           hanya keadaan "mengirim" dan ringkasan galat validasi; hasil akhir diumumkan
           lewat pemindahan fokus ke panel sukses atau banner galat. */}
@@ -204,19 +291,6 @@ export default function FormulirKonversi({
           <Box component="p" sx={{ m: '2px 0 0', fontSize: '13px', color: colors.muted }}>
             {T.catatanWajib}
           </Box>
-
-          {!aktif && (
-            <Box id={nonaktifId} role="status" sx={{ ...sxBanner, flexDirection: 'column', gap: '10px', background: colors.statusBg, color: colors.statusInk }}>
-              <Box>
-                <strong>{T.nonaktif.judul}</strong> {T.nonaktif.isi}
-              </Box>
-              {linkWa && (
-                <TombolLanding varian="garis" ukuran="md" href={linkWa} external>
-                  {T.nonaktif.aksiWa}
-                </TombolLanding>
-              )}
-            </Box>
-          )}
 
           {status === 'gagal' && (
             <Box
@@ -242,7 +316,6 @@ export default function FormulirKonversi({
           <Box
             component="fieldset"
             aria-labelledby={judulId}
-            disabled={!aktif}
             sx={{
               display: 'grid',
               gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'repeat(2, minmax(0,1fr))' },
@@ -325,8 +398,6 @@ export default function FormulirKonversi({
             type="submit"
             ukuran="xl"
             penuh
-            nonaktif={!aktif}
-            aria-describedby={aktif ? undefined : nonaktifId}
             aria-disabled={mengirim ? 'true' : undefined}
             onClick={(e) => {
               if (mengirim) e.preventDefault();
@@ -357,45 +428,15 @@ export default function FormulirKonversi({
             <Box
               component={RouterLink}
               to={REGISTRI_RUTE.kebijakanPrivasi.to}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: layout.targetSentuh,
-                color: colors.accent,
-                fontWeight: 600,
-                textDecoration: 'underline',
-                textUnderlineOffset: '3px',
-              }}
+              sx={sxTautanTeks}
             >
               {T.privasi.tautan}
             </Box>
           </Box>
 
-          {jaminan.length > 0 && (
-            <Box
-              component="ul"
-              role="list"
-              sx={{
-                ...resetDaftar,
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                gap: '8px 18px',
-                flexWrap: 'wrap',
-                mt: '16px',
-                fontSize: '12px',
-                color: colors.muted,
-              }}
-            >
-              {jaminan.map((j) => (
-                <Box key={j.label} component="li" sx={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                  <j.ikon size={14} stroke={2} aria-hidden="true" style={{ flex: 'none' }} />
-                  {j.label}
-                  <PenandaVerifikasi verifikasi={j.verifikasi} />
-                </Box>
-              ))}
-            </Box>
-          )}
+          {/* Tautan Kebijakan Privasi sudah ada di kalimat privasi di atas, jadi
+              jaminan tampil tanpa tautan: satu tautan saja per kartu. */}
+          <DaftarJaminan jaminan={jaminan.map((j) => ({ ...j, tautan: undefined }))} />
         </Box>
       )}
 
@@ -408,19 +449,44 @@ export default function FormulirKonversi({
   );
 }
 
-FormulirKonversi.propTypes = {
-  jenis: PropTypes.oneOf(['demo', 'guru', 'kerjaSama', 'afiliator']).isRequired,
+const propsKartu = {
   judul: PropTypes.string.isRequired,
   tingkatJudul: PropTypes.oneOf(['h2', 'h3']),
-  teksKirim: PropTypes.string.isRequired,
-  terkirim: PropTypes.shape({ sub: PropTypes.node, langkah: PropTypes.arrayOf(PropTypes.string) }).isRequired,
-  jaminan: PropTypes.arrayOf(
-    PropTypes.shape({
-      ikon: PropTypes.elementType,
-      label: PropTypes.string,
-      verifikasi: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]),
-    }),
-  ),
-  pesanWa: PropTypes.string,
+  jaminan: jaminanType,
   sx: PropTypes.object,
 };
+
+const propsIsian = {
+  ...propsKartu,
+  jenis: PropTypes.oneOf(['demo', 'guru', 'kerjaSama', 'afiliator']).isRequired,
+  teksKirim: PropTypes.string.isRequired,
+  terkirim: PropTypes.shape({ sub: PropTypes.node, langkah: PropTypes.arrayOf(PropTypes.string) }).isRequired,
+};
+
+const propsAjakan = {
+  ...propsKartu,
+  ajakan: PropTypes.string,
+  pesanWa: PropTypes.string,
+};
+
+FormulirIsian.propTypes = propsIsian;
+AjakanWhatsapp.propTypes = propsAjakan;
+
+// Formulir konversi bersama (Jadwalkan Demo, Akun Guru Mandiri, Kerja Sama, dan
+// Afiliator). Satu-satunya penentu: flags.formulirAktif (theme/tokens.js). Aktif:
+// isian formulir; tidak aktif (produksi tanpa endpoint): ajakan WhatsApp.
+//  jenis      : 'demo' | 'guru' | 'kerjaSama' | 'afiliator' (kunci SKEMA)
+//  judul      : judul kartu (`tingkatJudul`, bawaan h2)
+//  teksKirim  : teks tombol pada keadaan isian
+//  terkirim   : { sub, langkah? }
+//  jaminan    : [{ ikon, label, tautan?, verifikasi? }] baris keterangan di bawah tombol;
+//               `tautan` = { label, rute } (kunci REGISTRI_RUTE) di sisi label, hanya
+//               di kartu ajakan (isian formulir sudah menaut Kebijakan Privasi);
+//               `verifikasi` (true atau teks label) = penanda desain di sisi label
+//  ajakan     : kalimat kartu ajakan WhatsApp (tidak aktif)
+//  pesanWa    : pesan awal tautan WhatsApp (tidak aktif)
+export default function FormulirKonversi(props) {
+  return flags.formulirAktif ? <FormulirIsian {...props} /> : <AjakanWhatsapp {...props} />;
+}
+
+FormulirKonversi.propTypes = { ...propsIsian, ...propsAjakan };

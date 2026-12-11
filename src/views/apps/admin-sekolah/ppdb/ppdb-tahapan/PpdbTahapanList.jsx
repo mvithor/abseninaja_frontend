@@ -335,7 +335,7 @@ const PpdbTahapanList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus tahapan PMB ini?
+            Hapus tahapan PMB ini?
           </Typography>
           <Typography variant="body1" align="center" sx={{ mt: -1 }}>
             Jika tahapan sudah dipakai pada Jadwal Tahapan, sistem biasanya akan menolak penghapusan. Dalam kasus itu,

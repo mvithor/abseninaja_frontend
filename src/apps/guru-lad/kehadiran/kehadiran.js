@@ -39,6 +39,29 @@ export function bacaKodeSel(teks) {
 
 export const kunciSel = (siswaId, pertemuanId) => `${siswaId}:${pertemuanId}`;
 
+// ---------------------------------------------------------------- kelas dari Abseninaja (28.6, 28.7)
+
+/** 409 dari rute tulis pada kelas yang tersambung: data di layar sudah usang dan harus dimuat ulang. */
+export const ditolakTerkunci = (error) => (
+  error?.response?.status === 409 && error.response.data?.kode === 'TERKUNCI_ABSENIN'
+);
+
+/** Asal catatan menurut `kehadiran[].sumber`. `tanda` tertulis pada sel yang bukan dari Abseninaja. */
+const ASAL_CATATAN = {
+  ABSENIN: { tanda: null, teks: 'dari Abseninaja' },
+  MANUAL: { tanda: 'manual', teks: 'isian manual' },
+  IMPOR: { tanda: 'impor', teks: 'dari impor Excel' },
+};
+
+export const asalCatatan = (sumber) => ASAL_CATATAN[sumber] ?? null;
+
+/** Peta "siswa:pertemuan" -> sumber catatan. */
+export function petaAsal(kehadiran) {
+  const peta = new Map();
+  (kehadiran ?? []).forEach((h) => peta.set(kunciSel(h.siswa_id, h.pertemuan_id), h.sumber));
+  return peta;
+}
+
 /** Peta "siswa:pertemuan" -> kode dari daftar `kehadiran` server. */
 export function petaKehadiran(kehadiran) {
   const peta = new Map();

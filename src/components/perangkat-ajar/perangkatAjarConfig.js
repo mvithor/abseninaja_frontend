@@ -1,11 +1,14 @@
 // Konfigurasi bersama modul Perangkat Ajar (portal Waka Kurikulum & Guru).
 // Lihat docunentation/dashboard waka/PRD-Frontend-Perangkat-Ajar-Waka-Kurikulum.md §5.
 
+import { BATAS_DOKUMEN_BYTE, validasiSatuBerkasUnggah } from '../../utils/galatUnggah.js';
+
 export const WAKA_API = '/api/v1/waka-kurikulum';
 export const GURU_API = '/api/v1/guru';
 
-export const MAX_PDF_SIZE = 10 * 1024 * 1024;
-export const MAX_PDF_SIZE_LABEL = '10MB';
+// Selaras dengan server (`src/perangkat-ajar/aturan.js`: 9,5 MiB = 9.961.472 byte).
+export const MAX_PDF_SIZE = BATAS_DOKUMEN_BYTE;
+export const MAX_PDF_SIZE_LABEL = '9,5 MiB';
 
 // Batas ZIP arsip di server; di atas ini server menjawab 409 dan meminta filter dipersempit.
 export const MAX_ZIP_SIZE = 500 * 1024 * 1024;
@@ -48,10 +51,12 @@ export const STATUS_FILTER_OPTIONS = [
  */
 export const validasiFilePdf = (file) => {
   if (!file) return 'Pilih file PDF terlebih dahulu';
-  const isPdf = file.type === 'application/pdf' && /\.pdf$/i.test(file.name || '');
-  if (!isPdf) return 'File harus berformat PDF';
-  if (file.size > MAX_PDF_SIZE) return `Ukuran file maksimal ${MAX_PDF_SIZE_LABEL}`;
-  return '';
+  if (file.name && !/\.pdf$/i.test(file.name)) return 'File harus berformat PDF';
+  const hasil = validasiSatuBerkasUnggah(file, {
+    formatDiizinkan: ['pdf'],
+    batasDokumenByte: MAX_PDF_SIZE,
+  });
+  return hasil.valid ? '' : hasil.pesan;
 };
 
 export const formatUkuranFile = (bytes) => {
@@ -123,7 +128,7 @@ export const statusUnggah = (dokumen, now = new Date()) => {
     : status === STATUS_PERANGKAT.BELUM_UNGGAH && isDeadlineLewat(dokumen?.deadline, now) && !isKunciDibuka(dokumen, now);
 
   if (terkunci) {
-    return { bisaUnggah: false, terkunci: true, alasan: 'Terkunci karena deadline sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka.' };
+    return { bisaUnggah: false, terkunci: true, alasan: 'Terkunci karena tenggat sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka.' };
   }
 
   return { bisaUnggah: true, terkunci: false, alasan: '' };

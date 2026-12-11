@@ -8,12 +8,9 @@ import {
 import axiosInstance from "src/utils/axiosInstance";
 import { useQuery } from "@tanstack/react-query";
 import { IconIdBadge2, IconUser, IconMail, IconLock } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
@@ -225,24 +222,15 @@ const PegawaiGuruEditForm = ({
             <CustomFormLabel htmlFor="tanggal_lahir" sx={{ mt: 1.85 }}>
               Tanggal Lahir
             </CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={guruData?.tanggal_lahir ? new Date(guruData.tanggal_lahir) : null}
-                onChange={(date) =>
-                  handleChange({ target: { name: "tanggal_lahir", value: date } })
-                }
-                format="dd/MM/yyyy"
-                disableFuture
-                enableAccessibleFieldDOMStructure={false}
-                slots={{ textField: CustomTextField }}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    size: "medium",
-                  },
-                }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_lahir"
+              name="tanggal_lahir"
+              value={guruData?.tanggal_lahir ? new Date(guruData.tanggal_lahir) : null}
+              onChange={(date) =>
+                handleChange({ target: { name: "tanggal_lahir", value: date } })
+              }
+              disableFuture
+            />
           </Grid>
 
           <Grid size={{ xs: 12, md: 6 }}>

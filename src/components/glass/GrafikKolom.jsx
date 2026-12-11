@@ -153,7 +153,7 @@ const GrafikKolom = ({ kolom, aktif, dipilih = '', onSorot, onPilih, renderToolt
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 0.25,
-                color: sorot ? (k.nada === 'perhatian' ? 'warning.dark' : unguTeks(mode)) : 'text.secondary',
+                color: sorot ? (k.nada === 'perhatian' ? (mode === 'dark' ? 'warning.dark' : '#C2410C') : unguTeks(mode)) : 'text.secondary',
               }}
             >
               {Icon && <Icon size={18} stroke={1.6} />}

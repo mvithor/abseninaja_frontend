@@ -1,8 +1,9 @@
-/* eslint-disable no-undef */
 import { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { id as localeTanggalIndonesia } from 'date-fns/locale/id';
+import { LOCALE_TEKS_INDONESIA } from './components/forms/pemilih/localeTeksIndonesia';
 import App from './App';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
@@ -13,6 +14,11 @@ import axiosInstance from './utils/axiosInstance';
 import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import axiosMobile from './components/wali-mobile/apiMobile';
 import { ambilSesiMobile } from './components/wali-mobile/sesiMobile';
+import Router from './routes/Router';
+import { mulaiTelemetri } from './utils/telemetri';
+import { pasangPembersihCacheSesi } from './utils/cacheSesi';
+import PelacakRute from './utils/telemetri/PelacakRute';
+import ErrorBoundary from './ErrorBoundary';
 
 // Akun dummy Waka Kurikulum & Guru selama backend Perangkat Ajar belum ada.
 // import.meta.env.DEV bernilai false saat build, jadi mock ikut terbuang dari bundel produksi.
@@ -22,21 +28,33 @@ if (import.meta.env.DEV) {
   pasangMockDummy(axiosMobile, () => ambilSesiMobile()?.accessToken);
 }
 
+// Pencatatan galat: tidak berbuat apa-apa bila VITE_SENTRY_DSN kosong.
+mulaiTelemetri({ store, klienHttp: axiosInstance, rute: Router });
+
 
 //Import React Query client and Devtols
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { buatKlienKueri } from './utils/klienKueri';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
-// instance query client
-const queryClient = new QueryClient();
+// instance query client: semester aktif belum diatur tidak diulang otomatis
+const queryClient = buatKlienKueri();
+// Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
+pasangPembersihCacheSesi({ store, queryClient });
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
+  <ErrorBoundary>
   <Provider store={store}>
      <PersistGate loading={null} persistor={persistor}>
     <Suspense fallback={<Spinner />}>
       <BrowserRouter>
+          <PelacakRute />
           <QueryClientProvider client={queryClient}>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
+            <LocalizationProvider
+              dateAdapter={AdapterDateFns}
+              adapterLocale={localeTanggalIndonesia}
+              localeText={LOCALE_TEKS_INDONESIA}
+            >
               <App />
               </LocalizationProvider>
                 {process.env.NODE_ENV === 'development' && (
@@ -47,4 +65,5 @@ root.render(
     </Suspense>
     </PersistGate>
   </Provider>
+  </ErrorBoundary>
 );

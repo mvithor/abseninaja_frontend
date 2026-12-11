@@ -3,14 +3,17 @@ import Seksi from '../../components/Seksi';
 import JudulSeksi from '../../components/JudulSeksi';
 import FormulirKonversi from '../../components/FormulirKonversi';
 import { renderTeks } from '../../components/renderTeks';
-import { FORMULIR as D } from '../../data/kerjaSama';
+import { FORMULIR } from '../../data/kerjaSama';
+import { sesuaiFormulir } from '../../lib/teksKeadaan';
 import { gradients } from '../../theme/tokens';
 import { sxJangkar, sxSubBukti } from '../../theme/sx';
+
+const D = sesuaiFormulir(FORMULIR);
 
 // Ajukan kerja sama: judul di kiri, formulir empat keadaan di kanan; satu kolom
 // di bawah md (judul lebih dulu).
 export default function FormulirKerjaSama() {
-  const f = D.formulir;
+  const f = sesuaiFormulir(D.formulir);
   return (
     <Seksi
       varian="terang"
@@ -35,6 +38,7 @@ export default function FormulirKerjaSama() {
           tingkatJudul="h3"
           teksKirim={f.teksKirim}
           pesanWa={f.pesanWa}
+          ajakan={f.ajakan}
           terkirim={{ sub: renderTeks(f.terkirim.sub) }}
           jaminan={f.jaminan}
           sx={{ p: { xs: '24px', md: '32px' } }}

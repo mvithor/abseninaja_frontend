@@ -1,14 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Typography, Button, Chip, useTheme } from '@mui/material';
-import { useSelector } from 'react-redux';
-import { useGlass } from 'src/components/glass/glassContext';
-import { masukBertahap, permukaanGlass, permukaanWidget, RADIUS_KACA } from 'src/components/glass/glassGaya';
-import { IconQrcode, IconPencil, IconBrandWhatsapp, IconFileDownload, IconCalendar, IconClock } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import axiosInstance from 'src/utils/axiosInstance';
+import { IconQrcode, IconPencil, IconBrandWhatsapp, IconFileDownload } from '@tabler/icons-react';
 import ExportLaporanKehadiranDialog from './ExportLaporanKehadiranDialog';
 import { useSchoolTimezone, TZ_LABEL } from 'src/hooks/useSchoolTimezone';
+import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = [
@@ -36,11 +32,6 @@ const getSchoolParts = (timezone, date) => {
   };
 };
 
-const fetchWaSession = async () => {
-  const res = await axiosInstance.get('/api/v1/admin-sekolah/wa/session');
-  return res.data.data;
-};
-
 const DashboardHeader = ({ pendingCount = 0 }) => {
   const theme = useTheme();
   const timezone = useSchoolTimezone();
@@ -52,15 +43,9 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const { data: waSession = [] } = useQuery({
-    queryKey: ['waSession'],
-    queryFn: fetchWaSession,
-    staleTime: 60000,
-  });
-
-  const isWaAktif = Array.isArray(waSession)
-    ? waSession.some((s) => s.status === 'connected')
-    : false;
+  const { fiturAktif, sesiTerhubung } = useStatusWhatsapp();
+  const tampilkanWhatsapp = fiturAktif === true;
+  const isWaAktif = sesiTerhubung === true;
 
   const p = getSchoolParts(timezone, now);
   const hari = HARI[p.dayIndex];
@@ -71,84 +56,92 @@ const DashboardHeader = ({ pendingCount = 0 }) => {
   const mnt = String(p.minutes).padStart(2, '0');
   const tzLabel = TZ_LABEL[timezone] || 'WIB';
 
-  const glass = useGlass();
-  const user = useSelector((state) => state.user);
-  // Chip memakai pasangan palet (light = isi, dark = tinta) supaya terbaca di mode terang maupun gelap.
-  const chipNada = (nada) => ({
-    bgcolor: `${nada}.light`,
-    color: `${nada}.dark`,
-    fontWeight: 600,
-    fontSize: '0.8125rem',
-    '& .MuiChip-icon': { color: 'inherit' },
-  });
-  const tombol = { textTransform: 'none', fontWeight: 600, borderRadius: '10px' };
+  const isDark = theme.palette.mode === 'dark';
+  const cardBg = isDark ? theme.palette.action.hover : theme.palette.background.paper;
 
   return (
     <>
-      {/* Panel kaca kuat: sapaan, waktu sekolah, status WA, dan aksi cepat */}
       <Box
-        sx={(t) => ({
+        sx={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: 2,
-          p: { xs: 2, md: 3 },
-          mb: 3,
-          ...(glass ? { borderRadius: RADIUS_KACA, ...permukaanGlass(t, { kuat: true }), ...masukBertahap(0) } : permukaanWidget(t, false)),
-        })}
+          p: 2,
+          mb: 2,
+          borderRadius: '10px',
+          backgroundColor: cardBg,
+          boxShadow: theme.shadows[1],
+          border: isDark ? `1px solid ${theme.palette.divider}` : 'none',
+        }}
       >
-        <Box sx={{ flex: 1, minWidth: 260 }}>
-          <Typography variant="h4" component="h1">
-            Selamat datang, {user?.name || 'Admin Sekolah'}
+        {/* Info kiri: tanggal, jam, status WhatsApp, izin menunggu */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          <Typography variant="subtitle1" fontWeight={700} sx={{ color: theme.palette.text.primary }}>
+            {hari}, {tgl} {bln} {thn}
           </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 1 }}>
-            <Typography variant="body2" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontWeight: 600, color: theme.palette.text.primary }}>
-              <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}>
-                <IconCalendar size={16} />
-              </Box>
-              {hari}, {tgl} {bln} {thn}
-            </Typography>
-            <Chip size="small" icon={<IconClock size={14} />} label={`${jam}.${mnt} ${tzLabel}`} sx={chipNada('primary')} />
+
+          <Chip label={`${jam}.${mnt} ${tzLabel}`} size="small" color="primary" variant="outlined" />
+
+          {tampilkanWhatsapp && (
             <Chip
+              label={isWaAktif ? 'WhatsApp aktif' : 'WhatsApp tidak aktif'}
               size="small"
               icon={<IconBrandWhatsapp size={14} />}
-              label={isWaAktif ? 'WA Aktif' : 'WA Tidak Aktif'}
-              sx={chipNada(isWaAktif ? 'success' : 'error')}
+              color={isWaAktif ? 'success' : 'error'}
+              variant="outlined"
             />
-            {pendingCount > 0 && <Chip size="small" label={`${pendingCount} item pending`} sx={chipNada('warning')} />}
-          </Box>
+          )}
+
+          {pendingCount > 0 && (
+            <Chip label={`${pendingCount} izin menunggu`} size="small" color="warning" variant="outlined" />
+          )}
         </Box>
 
-        {/* Aksi cepat: Export | Scan QR | Absensi Manual | Blast WA */}
+        {/* Tombol aksi kanan, gaya sama dengan TombolBerkas: unduh laporan | Scan QR-Code | absensi manual | WhatsApp */}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          <Button variant="outlined" size="small" startIcon={<IconFileDownload size={16} />} onClick={() => setExportOpen(true)} sx={tombol}>
-            Export Kehadiran
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<IconFileDownload size={16} />}
+            onClick={() => setExportOpen(true)}
+          >
+            Unduh Laporan Kehadiran
           </Button>
+
           <Button
             variant="contained"
             size="small"
             startIcon={<IconQrcode size={16} />}
             component={Link}
             to="/dashboard/admin-sekolah/absensi"
-            sx={{ ...tombol, background: 'linear-gradient(135deg, #6563E8 0%, #4A48C8 100%)', boxShadow: '0 6px 16px -6px rgba(74,72,200,0.6)' }}
           >
-            Scan QR
+            Scan QR-Code
           </Button>
-          <Button variant="outlined" size="small" startIcon={<IconPencil size={16} />} component={Link} to="/dashboard/admin-sekolah/absensi-siswa/tambah" sx={tombol}>
-            Absensi Manual
-          </Button>
+
           <Button
             variant="outlined"
-            color="success"
             size="small"
-            startIcon={<IconBrandWhatsapp size={16} />}
+            startIcon={<IconPencil size={16} />}
             component={Link}
-            to="/dashboard/admin-sekolah/whatsapp"
-            sx={{ ...tombol, color: 'success.dark', borderColor: 'success.dark' }}
+            to="/dashboard/admin-sekolah/absensi-siswa/tambah"
           >
-            Blast WA
+            Absensi Manual
           </Button>
+
+          {tampilkanWhatsapp && (
+            <Button
+              variant="outlined"
+              size="small"
+              color="success"
+              startIcon={<IconBrandWhatsapp size={16} />}
+              component={Link}
+              to="/dashboard/admin-sekolah/whatsapp"
+            >
+              Login WhatsApp
+            </Button>
+          )}
         </Box>
       </Box>
 

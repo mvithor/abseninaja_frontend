@@ -6,7 +6,7 @@ import Logo from 'src/layouts/full/shared/logo/Logo';
 import AuthActivation from '../authForms/AuthActivation';
 
 const Activation = () => (
-  <PageContainer title="Aktivasi Akun" description="Aktivasi Akun Mitra Industri" showHeader={false}>
+  <PageContainer title="Aktivasi Akun" description="Aktivasi Akun Abseninaja" showHeader={false}>
     <Grid container spacing={0} columns={12} sx={{ overflowX: 'hidden' }}>
       <Grid size={{ xs: 12, lg: 7, xl: 8 }} sx={{
         position: 'relative',
@@ -43,10 +43,10 @@ const Activation = () => (
             <Logo />
           </Box>
           <AuthActivation
-            title="Aktivasi Akun Mitra Industri"
+            title="Aktivasi Akun"
             subtext={
               <Typography variant="subtitle1" sx={{ color: 'textPrimary', mb: 1 }}>
-                Buat password untuk mengaktifkan akun Anda
+                Buat kata sandi untuk mengaktifkan akun
               </Typography>
             }
           />

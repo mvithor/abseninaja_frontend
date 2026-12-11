@@ -29,7 +29,7 @@ const gulirKe = (el) => {
  * `onPindah(tab, opsi)` membuka tab lain; `opsi.sorot` ({lm, tp}) menyorot kolom TP di tab Nilai.
  */
 export default function RingkasanPanel({
-  ringkasan, siswa, lm, nilaiTp, onPindah, onBukaProfil,
+  ringkasan, siswa, lm, nilaiTp, onPindah, onBukaProfil, kelolaMurid = true,
 }) {
   const w = warnaRingkasan(useTheme());
   const lengkapiRef = useRef(null);
@@ -65,8 +65,9 @@ export default function RingkasanPanel({
   }
   if (kartu.jumlah_siswa === 0 && data.galat.length === 0) {
     return (
-      <Alert severity="info" action={<Button color="inherit" onClick={() => onPindah('siswa')}>Isi murid</Button>}>
+      <Alert severity="info" action={kelolaMurid ? <Button color="inherit" onClick={() => onPindah('siswa')}>Isi murid</Button> : undefined}>
         Kelas ini belum memiliki murid, jadi belum ada yang dapat diringkas.
+        {kelolaMurid ? '' : ' Daftar murid diisi admin sekolah di Abseninaja.'}
       </Alert>
     );
   }
@@ -122,6 +123,7 @@ RingkasanPanel.propTypes = {
     isFetching: PropTypes.bool,
   }).isRequired,
   siswa: PropTypes.array.isRequired,
+  kelolaMurid: PropTypes.bool,
   lm: PropTypes.array.isRequired,
   nilaiTp: PropTypes.array.isRequired,
   onPindah: PropTypes.func.isRequired,

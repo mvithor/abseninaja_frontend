@@ -24,6 +24,7 @@ import {
 } from '../ringkasan/ringkasan';
 import { ringkasAmbang } from '../rentang';
 import { polaMuncul } from './hapusKelas';
+import { bolehHapusKelas } from '../izin';
 
 // Ukuran huruf tabel mengikuti permintaan perubahan: isi 1rem agar mudah dibaca. Angka perhatian dibesarkan.
 
@@ -49,7 +50,7 @@ const TagKasus = ({ kelas }) => {
     <Box
       component="span"
       sx={{
-        display: 'inline-flex', alignItems: 'center', minHeight: 26, px: '10px', borderRadius: '8px', fontSize: 13, fontWeight: 600, bgcolor: w.primer, color: '#fff', ...CETAK,
+        display: 'inline-flex', alignItems: 'center', minHeight: 26, px: '10px', borderRadius: '8px', fontSize: 13, fontWeight: 600, bgcolor: w.primer, color: w.diPrimer, ...CETAK,
       }}
     >
       {`Kasus ${kelas.kasus_kode ?? ''}`.trim()}
@@ -209,7 +210,9 @@ TombolIkonHapus.propTypes = { k: PropTypes.object.isRequired, onHapus: PropTypes
  * Daftar kelas nyata (L-1). Layar lebar: tabel dengan ukuran huruf besar. Layar sempit: satu kartu per kelas.
  * Kelas yang angkanya tidak bisa dibaca (galat, tanpa siswa, tanpa struktur, ringkasan tidak termuat) menampilkan
  * alasannya, bukan angka 0, karena 0 akan terbaca "tidak ada masalah".
- * `onHapus(kelas)` membuka dialog hapus; tanpa prop ini ikon hapus tidak ditampilkan.
+ * `onHapus(kelas)` membuka dialog hapus; tanpa prop ini ikon hapus tidak ditampilkan. Kelas yang identitasnya terkunci
+ * (tersambung ke Abseninaja, termasuk semester lama) juga tanpa ikon hapus.
+ * `kelolaMurid` false: keterangan kelas tanpa murid tidak meminta guru mengisinya.
  */
 const KelasTable = ({
   kelas,
@@ -217,6 +220,7 @@ const KelasTable = ({
   onHapus,
   memuat = false,
   pesanKosong = 'Belum ada kelas.',
+  kelolaMurid = true,
 }) => {
   const w = warnaRingkasan(useTheme());
   const daftar = Array.isArray(kelas) ? kelas : [];
@@ -284,7 +288,7 @@ const KelasTable = ({
                   ) : (
                     <TableCell colSpan={5}>
                       <Box sx={{ ...gayaChip(w, false), whiteSpace: 'normal', py: 0.5, borderStyle: 'dashed', borderRadius: '6px' }}>
-                        {pesanKeadaan(keadaan)}
+                        {pesanKeadaan(keadaan, { kelolaMurid: kelolaMurid && k.kunci?.murid !== true })}
                       </Box>
                     </TableCell>
                   )}
@@ -292,7 +296,7 @@ const KelasTable = ({
                   <TableCell align="center">
                     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                       <TombolIkonBuka k={k} onBuka={onBuka} />
-                      {onHapus && <TombolIkonHapus k={k} onHapus={onHapus} />}
+                      {onHapus && bolehHapusKelas(k) && <TombolIkonHapus k={k} onHapus={onHapus} />}
                     </Box>
                   </TableCell>
                 </TableRow>
@@ -348,13 +352,13 @@ const KelasTable = ({
                 </>
               ) : (
                 <Box sx={{ ...gayaChip(w, false), whiteSpace: 'normal', py: 0.75, borderStyle: 'dashed', borderRadius: '6px' }}>
-                  {pesanKeadaan(keadaan)}
+                  {pesanKeadaan(keadaan, { kelolaMurid: kelolaMurid && k.kunci?.murid !== true })}
                 </Box>
               )}
               <Typography sx={{ fontSize: 13, color: w.sekunder }}>{`Terakhir diubah: ${teksUmur(k.terakhir_diubah)} · batas nilai ${ringkasAmbang(k)}`}</Typography>
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <Box sx={{ flex: 1 }}><TombolBuka k={k} onBuka={onBuka} penuh /></Box>
-                {onHapus && <TombolIkonHapus k={k} onHapus={onHapus} />}
+                {onHapus && bolehHapusKelas(k) && <TombolIkonHapus k={k} onHapus={onHapus} />}
               </Box>
             </Box>
           );
@@ -370,8 +374,6 @@ const KelasTable = ({
         onPageChange={(_, p) => setHalaman(p)}
         onRowsPerPageChange={(e) => { setBarisPerHalaman(Number(e.target.value)); setHalaman(0); }}
         ActionsComponent={TablePaginationActions}
-        labelRowsPerPage="Baris per halaman:"
-        labelDisplayedRows={({ from, to, count }) => `${from}–${to} dari ${count}`}
         sx={{ borderTop: `1px solid ${w.garis}`, '& .MuiTablePagination-toolbar': { minHeight: 52 } }}
       />
     </Box>
@@ -384,6 +386,7 @@ KelasTable.propTypes = {
   onHapus: PropTypes.func,
   memuat: PropTypes.bool,
   pesanKosong: PropTypes.string,
+  kelolaMurid: PropTypes.bool,
 };
 
 export { TagKasus, TombolBuka, TombolIkonBuka };

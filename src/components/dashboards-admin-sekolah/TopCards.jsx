@@ -153,7 +153,7 @@ const TopCards = () => {
                   color: theme.palette.primary.contrastText,
                   p: 0.5,
                   '&:hover': {
-                    backgroundColor: theme.palette.primary.light,
+                    backgroundColor: theme.palette.primary.dark,
                   },
                 }}
                 component={Link}

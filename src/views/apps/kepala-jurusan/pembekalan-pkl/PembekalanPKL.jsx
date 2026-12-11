@@ -1,11 +1,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
-  Box, Typography, Button, MenuItem, TextField, Stack, Snackbar, Alert,
+  Box, Typography, Button, MenuItem, Stack, Snackbar, Alert,
   CircularProgress, Skeleton, useTheme,
 } from '@mui/material';
 import { IconAlertTriangle, IconInfoCircle, IconSend } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import {
   fetchSiswaPembekalan, isKelasXI, fetchPemateriOptions, getPembekalanPlan,
   savePembekalanGroup, publishPembekalan,
@@ -227,32 +229,37 @@ const PembekalanPKL = () => {
 
         {/* Filter tingkat & kelas */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3, mt: 2, flexWrap: 'wrap' }}>
-          <TextField
-            select
-            size="small"
-            label="Tingkat"
-            value={scope}
-            onChange={(e) => handleScopeChange(e.target.value)}
-            sx={{ minWidth: 170 }}
-            disabled={isLoading}
-          >
-            <MenuItem value="XI">Kelas XI saja</MenuItem>
-            <MenuItem value="ALL">Semua kelas (pratinjau)</MenuItem>
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Kelas"
-            value={kelasFilter}
-            onChange={(e) => setKelasFilter(e.target.value)}
-            sx={{ minWidth: 200 }}
-            disabled={isLoading}
-          >
-            <MenuItem value="">{scope === 'XI' ? 'Semua Kelas XI' : 'Semua Kelas'}</MenuItem>
-            {kelasOptions.map((k) => (
-              <MenuItem key={k.id} value={k.nama_kelas}>{k.nama_kelas}</MenuItem>
-            ))}
-          </TextField>
+          <Box>
+            <CustomFormLabel htmlFor="filter-tingkat-pembekalan" sx={{ mt: 0 }}>Tingkat</CustomFormLabel>
+            <CustomSelect
+              id="filter-tingkat-pembekalan"
+              size="small"
+              value={scope}
+              onChange={(e) => handleScopeChange(e.target.value)}
+              sx={{ minWidth: 170 }}
+              disabled={isLoading}
+            >
+              <MenuItem value="XI">Kelas XI saja</MenuItem>
+              <MenuItem value="ALL">Semua kelas (pratinjau)</MenuItem>
+            </CustomSelect>
+          </Box>
+          <Box>
+            <CustomFormLabel htmlFor="filter-kelas-pembekalan" sx={{ mt: 0 }}>Kelas</CustomFormLabel>
+            <CustomSelect
+              id="filter-kelas-pembekalan"
+              size="small"
+              displayEmpty
+              value={kelasFilter}
+              onChange={(e) => setKelasFilter(e.target.value)}
+              sx={{ minWidth: 200 }}
+              disabled={isLoading}
+            >
+              <MenuItem value="">{scope === 'XI' ? 'Semua Kelas XI' : 'Semua Kelas'}</MenuItem>
+              {kelasOptions.map((k) => (
+                <MenuItem key={k.id} value={k.nama_kelas}>{k.nama_kelas}</MenuItem>
+              ))}
+            </CustomSelect>
+          </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <IconInfoCircle size={14} color={theme.palette.text.disabled} />
             <Typography variant="caption" sx={{ color: 'text.disabled' }}>

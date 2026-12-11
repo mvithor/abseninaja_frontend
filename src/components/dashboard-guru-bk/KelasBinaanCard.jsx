@@ -101,9 +101,9 @@ const KelasBinaanCard = ({ perKelas, isLoading, tampilkanBk, onPilihKelas }) => 
                   ) : (
                     <Typography
                       variant="body2"
-                      sx={{ color: 'warning.dark', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+                      sx={{ color: 'text.primary', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
                     >
-                      <IconAlertTriangle size={16} /> Belum ada BK
+                      <Box component="span" sx={{ display: 'flex', color: 'warning.main' }}><IconAlertTriangle size={16} /></Box> Belum ada BK
                     </Typography>
                   )}
                 </Box>

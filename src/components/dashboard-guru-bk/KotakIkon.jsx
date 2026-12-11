@@ -26,7 +26,7 @@ const KotakIkon = ({ icon, nada = 'primer', ukuran = 36 }) => {
               boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 12px rgba(76,84,180,0.12)',
               color: perhatian ? (theme.palette.mode === 'dark' ? '#FFB020' : '#D9480F') : theme.palette.mode === 'dark' ? '#B4B3FF' : '#5E5CE6',
             }
-          : { bgcolor: perhatian ? 'warning.light' : 'primary.light', color: perhatian ? 'warning.dark' : 'primary.main' }),
+          : { bgcolor: perhatian ? 'warning.light' : 'primary.light', color: perhatian ? (theme.palette.mode === 'dark' ? 'warning.dark' : '#D9480F') : 'primary.main' }),
       })}
     >
       <Icon size={Math.round(ukuran * 0.55)} stroke={glass ? 1.6 : 2} />

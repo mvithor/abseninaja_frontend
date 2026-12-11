@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -16,9 +16,23 @@ import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import PanelPenolakanHapus from "src/components/hapus/PanelPenolakanHapus";
+import {
+  DURASI_PESAN_SUKSES_HAPUS,
+  KEADAAN_AWAL_HAPUS_SEDERHANA,
+  pesanBawaanGalatHapus,
+  putuskanHapusSederhana,
+  reducerHapusSederhana,
+} from "src/components/hapus/keadaanHapusSederhana";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusStatusKehadiran,
+  perluMuatUlangSetelahGalatHapus,
+} from "src/components/hapus/permintaanHapus";
 import StatusKehadiranTable from "src/apps/admin-sekolah/status-kehadiran/List/StatusKehadiranTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchStatusKehadiran = async () => {
     try {
@@ -37,10 +51,22 @@ const StatusKehadiranList = () => {
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
-    const [deleteStatusKehadiran, setDeleteStatusKehadiran] = useState(null);
-    const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+    const [hapusState, dispatchHapus] = useReducer(
+        reducerHapusSederhana,
+        KEADAAN_AWAL_HAPUS_SEDERHANA,
+    );
+    const kunciHapusRef = useRef(false);
+    const pewaktuSuksesRef = useRef(null);
     const navigate = useNavigate();
+
+    useEffect(() => () => clearTimeout(pewaktuSuksesRef.current), []);
+
+    const jadwalBersihkanSukses = (durasi = DURASI_PESAN_SUKSES_HAPUS) => {
+        clearTimeout(pewaktuSuksesRef.current);
+        pewaktuSuksesRef.current = setTimeout(() => {
+            dispatchHapus({ type: 'PEWAKTU_SUKSES_HABIS' });
+        }, durasi);
+    };
 
     const { data: statusKehadiran = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['statusKehadiran'],
@@ -49,28 +75,35 @@ const StatusKehadiranList = () => {
     const queryClient = useQueryClient();
 
     const deleteMutation = useMutation({
+        ...OPSI_MUTASI_HAPUS,
         mutationFn: async (id) => {
-            const response = await axiosInstance.delete(`/api/v1/admin-sekolah/status-kehadiran/${id}`);
+            const { url } = buatPermintaanHapusStatusKehadiran(id);
+            const response = await axiosInstance.delete(url);
             return response.data;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['statusKehadiran'] });
-            setSuccess(data.msg || "Status kehadiran berhasil dihapus");
-            setTimeout(() => {
-              setSuccess("");
-            }, 3000);
+            const hasil = bacaHasilHapus(data, { pesanBawaan: "Status kehadiran berhasil dihapus" });
+            dispatchHapus({ type: 'HAPUS_BERHASIL', pesan: hasil.pesan });
+            setError("");
+            jadwalBersihkanSukses();
         },
-        onError: (error) => {
-            const errorDetails = error.response?.data?.errors || []; 
-            const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus status kehadiran';
-            if (errorDetails.length > 0) {
-                setError(errorDetails.join(', '));
-            } else {
-                setError(errorMsg);
+        onError: (err) => {
+            const pesanBawaan = pesanBawaanGalatHapus(
+                err,
+                'Terjadi kesalahan saat menghapus status kehadiran',
+            );
+            const penolakan = bacaPenolakanHapus(err, { pesanBawaan });
+            clearTimeout(pewaktuSuksesRef.current);
+            dispatchHapus({ type: 'HAPUS_GALAT', galat: penolakan });
+            setError('');
+            if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+                queryClient.invalidateQueries({ queryKey: ['statusKehadiran'] });
             }
-            setSuccess('');
-            setTimeout(() => setError(''), 3000); 
-        }
+        },
+        onSettled: () => {
+            kunciHapusRef.current = false;
+        },
     });
 
     const handleSearchChange = (event) => {
@@ -101,24 +134,30 @@ const StatusKehadiranList = () => {
         navigate(`/dashboard/admin-sekolah/status-kehadiran/edit/${id}`)
     }
 
-    const handleDelete = async () => {
-        if (!deleteStatusKehadiran) {
-          setError("Status kehadiran tidak ditemukan");
-        return;
+    const handleDelete = () => {
+        const keputusan = putuskanHapusSederhana({
+            idSasaran: hapusState.idSasaran,
+            memproses: deleteMutation.isPending,
+            terkunci: kunciHapusRef.current,
+        });
+        if (!keputusan.kirim) {
+            if (keputusan.alasan === 'TIDAK_ADA_SASARAN') {
+                setError("Status kehadiran tidak ditemukan");
+            }
+            return;
         }
-        deleteMutation.mutate(deleteStatusKehadiran);
-        setConfirmDialogOpen(false);
-        setDeleteStatusKehadiran(null);
+        kunciHapusRef.current = true;
+        dispatchHapus({ type: 'MULAI_HAPUS' });
+        deleteMutation.mutate(keputusan.id);
     };
     
     const handleOpenConfirmDialog = (id) => {
-        setDeleteStatusKehadiran(id);
-        setConfirmDialogOpen(true);
+        dispatchHapus({ type: 'BUKA_DIALOG', id });
     };
     
     const handleCloseConfirmDialog = () => {
-        setConfirmDialogOpen(false);
-        setDeleteStatusKehadiran(null);
+        if (deleteMutation.isPending || kunciHapusRef.current) return;
+        dispatchHapus({ type: 'TUTUP_DIALOG' });
     };
     
     const handleRowsPerPageChange = (event) => {
@@ -129,7 +168,12 @@ const StatusKehadiranList = () => {
     return (
         <PageContainer title="Status Kehadiran" description="Status Kehadiran">
             <ParentCard title="Status Kehadiran">
-                <Alerts error={error} success={success}/>
+                <Alerts error={error} success={hapusState.pesanSukses}/>
+                <PanelPenolakanHapus
+                    penolakan={hapusState.penolakan}
+                    onTutup={() => dispatchHapus({ type: 'TUTUP_PENOLAKAN' })}
+                    sx={{ mb: 2 }}
+                />
                 <Box
                     sx={{
                         display: 'flex',
@@ -168,14 +212,15 @@ const StatusKehadiranList = () => {
                 />
             </ParentCard>
             <Dialog
-                open={confirmDialogOpen}
+                open={hapusState.dialogTerbuka}
                 onClose={handleCloseConfirmDialog}
+                disableEscapeKeyDown={deleteMutation.isPending}
                 maxWidth="sm"
                 fullWidth
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus status kehadiran ?
+                    Hapus status kehadiran ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -184,6 +229,7 @@ const StatusKehadiranList = () => {
                     variant="outlined"
                     color="secondary"
                     onClick={handleCloseConfirmDialog}
+                    disabled={deleteMutation.isPending}
                 >
                     Batal
                 </Button>

@@ -35,10 +35,10 @@ const KartuBagian = ({ ikon, aksen, judul, ringkas, tanya, lengkap, perluDiperba
       <Typography sx={{ fontWeight: 600, fontSize: 16, lineHeight: 1.3 }}>{judul}</Typography>
       <Typography sx={{ fontSize: 14, lineHeight: 1.4, mt: 0.25, color: 'text.secondary' }}>{lengkap ? ringkas : tanya}</Typography>
       {perluDiperbarui && !lengkap && (
-        <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 0.5, color: 'warning.dark' }}>Perlu diperbarui: ada pertanyaan baru atau jawaban yang belum sesuai</Typography>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 0.5, color: 'text.primary' }}>Perlu diperbarui: ada pertanyaan baru atau jawaban yang belum sesuai</Typography>
       )}
       {adaDraf && !lengkap && !perluDiperbarui && (
-        <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 0.5, color: 'warning.dark' }}>Ada isian yang belum disimpan</Typography>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 0.5, color: 'text.primary' }}>Ada isian yang belum disimpan</Typography>
       )}
     </Box>
     {lengkap ? (

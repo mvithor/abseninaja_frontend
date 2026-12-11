@@ -1,10 +1,11 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, Divider } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
-
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import PageContainer from 'src/components/container/PageContainer';
-import { masukBertahap } from 'src/components/glass/glassGaya';
+
 import AlertBanner from 'src/components/dashboards-admin-sekolah/AlertBanner';
 import DashboardHeader from 'src/components/dashboards-admin-sekolah/DashboardHeader';
 import RingkasanKehadiran from 'src/components/dashboards-admin-sekolah/RingkasanKehadiran';
@@ -15,9 +16,6 @@ import StatistikSekolah from 'src/components/dashboards-admin-sekolah/StatistikS
 import TrenKehadiran from 'src/components/dashboards-admin-sekolah/TrenKehadiran';
 import AlphaPerKelas from 'src/components/dashboards-admin-sekolah/AlphaPerKelas';
 import ComplianceMapelGuru from 'src/components/dashboards-admin-sekolah/ComplianceMapelGuru';
-
-// Jarak antar kartu: 16px di layar sempit, 24px mulai 900px (sama dengan dashboard Waka/BK).
-const JARAK = { xs: 2, md: 3 };
 
 const hitungIsLewat = (jamSelesai) => {
   if (!jamSelesai) return false;
@@ -42,20 +40,19 @@ const fetchCompliance = async () => {
 };
 
 const AdminSekolah = () => {
-
-  const { data: perizinanSiswa = [] } = useQuery({
+  const { data: perizinanSiswa = [], error: galatPerizinanSiswa } = useQuery({
     queryKey: ['perizinanSiswa'],
     queryFn: fetchPerizinanSiswa,
     staleTime: 30000,
   });
 
-  const { data: perizinanPegawai = [] } = useQuery({
+  const { data: perizinanPegawai = [], error: galatPerizinanPegawai } = useQuery({
     queryKey: ['perizinanPegawai'],
     queryFn: fetchPerizinanPegawai,
     staleTime: 30000,
   });
 
-  const { data: complianceSlots = [] } = useQuery({
+  const { data: complianceSlots = [], error: galatCompliance } = useQuery({
     queryKey: ['complianceMapelGuru'],
     queryFn: fetchCompliance,
     staleTime: 60000,
@@ -68,66 +65,73 @@ const AdminSekolah = () => {
     .filter((s) => hitungIsLewat(s.jam_selesai) && (s.belum_diisi ?? 0) > 0)
     .reduce((sum, s) => sum + (s.belum_diisi ?? 0), 0);
   const pendingTotal = siswaCount + pegawaiCount;
+  // Cukup satu kueri dasbor menjawab kode semester agar kartu lengkap (bertautan) tampil.
+  const semesterKosong = [galatPerizinanSiswa, galatPerizinanPegawai, galatCompliance].some(adalahTanpaSemesterAktif);
 
   return (
-    <PageContainer title="Dashboard Admin Sekolah" description="Dashboard Admin Sekolah">
-      {/* Header: sapaan, tanggal, status WA, aksi cepat (panel kaca) */}
-      <DashboardHeader pendingCount={pendingTotal} />
+    <PageContainer title="Dasbor Admin Sekolah" description="Dasbor Admin Sekolah">
+    <Box sx={{ pb: 4 }}>
+      {/* Libur semester: satu keterangan dengan tautan ke menu semester; widget menampilkan versi ringkas */}
+      {semesterKosong && <SemesterKosong peran="admin" sx={{ mb: 2 }} />}
 
-      {/* Tindakan yang menunggu (hanya tampil bila ada) */}
+      {/* Alert tindakan */}
       <AlertBanner
         perizinanSiswaCount={siswaCount}
         perizinanPegawaiCount={pegawaiCount}
         mapelBelumDiisiCount={mapelBelumDiisiCount}
       />
 
-      <Box sx={masukBertahap(60)}>
-        <RingkasanKehadiran />
-      </Box>
+      {/* Header: tanggal, WA status, tombol aksi cepat */}
+      <DashboardHeader pendingCount={pendingTotal} />
+
+      {/* Ringkasan kehadiran hari ini */}
+      <RingkasanKehadiran />
 
       {/* Baris utama: tabel mapel (kiri) + perizinan & statistik (kanan) */}
-      <Grid container spacing={JARAK} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, lg: 7 }} sx={masukBertahap(380)}>
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        <Grid size={{ xs: 12, lg: 7 }}>
           <AbsensiMapelPerSesi />
         </Grid>
 
         <Grid size={{ xs: 12, lg: 5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: JARAK }}>
-            <Box sx={masukBertahap(440)}>
-              <PerizinanSiswaWidget />
-            </Box>
-            <Box sx={masukBertahap(500)}>
-              <PerizinanPegawaiWidget />
-            </Box>
-            <Box sx={masukBertahap(560)}>
-              <StatistikSekolah />
-            </Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <PerizinanSiswaWidget />
+            <PerizinanPegawaiWidget />
+            <StatistikSekolah />
           </Box>
         </Grid>
       </Grid>
 
-      {/* Judul bagian tren */}
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 2, ...masukBertahap(600) }}>
-        <Typography variant="h5" component="h2">
-          Tren &amp; Analisis
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Data referensi harian
-        </Typography>
+      {/* Divider + label tren */}
+      <Box sx={{ mb: 2 }}>
+        <Divider sx={{ mb: 1.5 }} />
+        <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.25 }}>
+          <Typography
+            variant="overline"
+            fontWeight={700}
+            sx={{ color: 'text.secondary', letterSpacing: 1.5 }}
+          >
+            TREN DAN REKAP
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+            tren 7 hari terakhir dan rekap hari ini
+          </Typography>
+        </Box>
       </Box>
 
       {/* Grid 3 kolom seimbang: tren kehadiran | alpha per kelas | compliance guru */}
-      <Grid container spacing={JARAK}>
-        <Grid size={{ xs: 12, md: 4 }} sx={masukBertahap(660)}>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <TrenKehadiran />
         </Grid>
-        <Grid size={{ xs: 12, md: 4 }} sx={masukBertahap(720)}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <AlphaPerKelas />
         </Grid>
-        <Grid size={{ xs: 12, md: 4 }} sx={masukBertahap(780)}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <ComplianceMapelGuru />
         </Grid>
       </Grid>
+    </Box>
     </PageContainer>
   );
 };

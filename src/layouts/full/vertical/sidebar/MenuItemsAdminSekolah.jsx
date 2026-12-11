@@ -24,6 +24,12 @@ import {
     },
     {
         id: uniqueId(),
+        title: 'Identitas Sekolah',
+        icon: IconBuilding,
+        href: '/dashboard/admin-sekolah/identitas-sekolah',
+    },
+    {
+        id: uniqueId(),
         title: 'Absensi',
         icon: IconCalendarTime,
         href: '/dashboard/admin-sekolah/absensi-siswa'
@@ -36,13 +42,19 @@ import {
     },
     {
         id: uniqueId(),
-        title: 'Siswa',
+        title: 'Murid',
         icon: IconSchool,
         href: '/dashboard/admin-sekolah/siswa'
     },
     {
         id: uniqueId(),
-        title: 'Wali Siswa',
+        title: 'Murid Tidak di Sekolah',
+        icon: IconUserOff,
+        href: '/dashboard/admin-sekolah/siswa/nonaktif'
+    },
+    {
+        id: uniqueId(),
+        title: 'Wali Murid',
         icon: IconUsers,
         href: '/dashboard/admin-sekolah/wali-siswa'
     },
@@ -103,7 +115,7 @@ import {
             },
             {
                 id: uniqueId(),
-                title: 'Siswa',
+                title: 'Murid',
                 icon: IconUsers,
                 href: '/dashboard/admin-sekolah/perizinan-siswa',
             },
@@ -161,7 +173,7 @@ import {
             },
             {
                 id: uniqueId(),
-                title: 'Prestasi Siswa',
+                title: 'Prestasi Murid',
                 icon: IconUsersGroup,
                 href: '/dashboard/admin-sekolah/prestasi-siswa',
             },
@@ -184,6 +196,12 @@ import {
                 title: 'Anggota Ekstrakurikuler',
                 icon: IconUsersGroup,
                 href: '/dashboard/admin-sekolah/anggota-ekskul',
+            },
+            {
+                id: uniqueId(),
+                title: 'Rekap Ekskul',
+                icon: IconFileDownload,
+                href: '/dashboard/admin-sekolah/ekskul/rekap',
             },
         ],
     },
@@ -318,6 +336,7 @@ import {
                 title: 'Notifikasi WhatsApp',
                 icon: IconBrandWhatsapp,
                 href: '',
+                fiturWhatsapp: true,
                 children: [
                     {
                         id: uniqueId(),
@@ -475,7 +494,7 @@ import {
                 children: [
                     {
                         id: uniqueId(),
-                        title: 'Saldo Siswa',
+                        title: 'Saldo Murid',
                         icon: IconPoint,
                         href: '#',
                     },
@@ -559,13 +578,13 @@ import {
             },
             {
                 id: uniqueId(),
-                title: 'Siswa',
+                title: 'Murid',
                 icon: IconUser,
                 href: '/dashboard/admin-sekolah/user-siswa',
             },
             {
                 id: uniqueId(),
-                title: 'Wali Siswa',
+                title: 'Wali Murid',
                 icon: IconUser,
                 href: '/dashboard/admin-sekolah/user-wali-siswa',
             },
@@ -591,13 +610,13 @@ import {
         children: [
             {
                 id: uniqueId(),
-                title: 'Data Siswa',
+                title: 'Data Murid',
                 icon: IconFileDownload,
                 href: '/dashboard/admin-sekolah/download/data-siswa-kelas',
             },
             {
                 id: uniqueId(),
-                title: 'Data Wali Siswa',
+                title: 'Data Wali Murid',
                 icon: IconFileDownload,
                 href: '/dashboard/admin-sekolah/download/data-wali-siswa',
             },
@@ -851,7 +870,7 @@ import {
         children: [
             {
                 id: uniqueId(),
-                title: 'Aktivasi Siswa',
+                title: 'Aktivasi Murid',
                 icon: IconFiles,
                 href: '#',
             },

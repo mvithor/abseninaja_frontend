@@ -4,7 +4,7 @@ import KartuDasbor from 'src/components/glass/KartuDasbor';
 import GaugeRuas, { StatKaki } from 'src/components/glass/GaugeRuas';
 
 const pesan = (pct) => {
-  if (pct >= 100) return 'Semua perangkat ajar Anda sudah disetujui Waka Kurikulum.';
+  if (pct >= 100) return 'Semua perangkat ajar sudah disetujui Waka Kurikulum.';
   if (pct >= 50) return 'Lebih dari separuh perangkat ajar sudah disetujui. Pantau revisi bila ada.';
   return 'Sebagian besar perangkat ajar belum disetujui. Unggah yang belum dan tindak lanjuti revisi.';
 };

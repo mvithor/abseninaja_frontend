@@ -21,6 +21,9 @@ import ParentCard from "src/components/shared/ParentCard";
 import GuruMapelTable from "src/apps/admin-sekolah/guru-mapel/List/GuruMapelTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
+import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
@@ -136,6 +139,8 @@ const GuruMapelList = () => {
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
+  // Libur semester: keadaan kosong, bukan galat.
+  const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
   const rows = data?.rows ?? [];
   const meta = data?.meta ?? { page: 1, limit: effectiveLimit, total: 0, total_pages: 0 };
@@ -171,7 +176,13 @@ const GuruMapelList = () => {
       setSuccess(resp?.msg || "Guru mata pelajaran berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
     },
+    // Dikosongkan dulu supaya pesan yang sama muncul lagi pada percobaan berikutnya.
+    onMutate: () => setError(""),
     onError: (error) => {
+      if (sedangDiproses(error)) {
+        setError(PESAN_HAPUS_SEDANG_DIPROSES);
+        return;
+      }
       const details = error.response?.data?.errors || [];
       const msg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus data pegawai';
       setError(details.length ? details.join(', ') : msg);
@@ -242,19 +253,23 @@ const GuruMapelList = () => {
           </Box>
         </Box>
 
-        <GuruMapelTable
-          guruMapel={rows}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={totalCount}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleEdit={handleEdit}
-          handleDelete={handleOpenConfirmDialog}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-        />
+        {semesterKosong ? (
+          <SemesterKosong peran="admin" />
+        ) : (
+          <GuruMapelTable
+            guruMapel={rows}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={totalCount}
+            handleChangePage={handleChangePage}
+            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            handleEdit={handleEdit}
+            handleDelete={handleOpenConfirmDialog}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+          />
+        )}
       </ParentCard>
 
       {/* Filter Dialog: Nama + Offering (Mapel—Kelas) + Mapel (ID). Tanpa kelas. */}
@@ -350,7 +365,7 @@ const GuruMapelList = () => {
             {deleteMutation.isPending ? <CircularProgress size={28} /> : null}
           </Box>
           <Box sx={{ textAlign: 'center' }}>
-            Apakah Anda yakin ingin menghapus guru mata pelajaran ?
+            Hapus guru mata pelajaran ini?
           </Box>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>

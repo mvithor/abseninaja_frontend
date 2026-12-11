@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { forceLogout } from 'src/utils/axiosInstance';
 import { ambilDeviceId, KUNCI_DEVICE_MOBILE } from 'src/utils/deviceId';
 import { MOBILE_AUTH, pesanMobile, sesiMobileHabis } from './mobileConfig';
 import { ambilSesiMobile, hapusSesiMobile, simpanSesiMobile, tandaiLoginMobileGagal, tokenMobile } from './sesiMobile';
@@ -9,9 +8,14 @@ import { ambilSesiMobile, hapusSesiMobile, simpanSesiMobile, tandaiLoginMobileGa
 const axiosMobile = axios.create({ baseURL: import.meta.env.VITE_API_URL, timeout: 60000 });
 
 const deviceIdMobile = () => ambilDeviceId(globalThis.localStorage, KUNCI_DEVICE_MOBILE);
+// Dimuat saat dibutuhkan saja: menghindari impor melingkar dengan axiosInstance (store) dan stub uji yang tidak
+// menyediakan forceLogout.
+const forceLogout = () => import('src/utils/axiosInstance').then((m) => m.forceLogout());
 const isAuth = (url) => String(url || '').includes(MOBILE_AUTH);
 
 axiosMobile.interceptors.request.use((config) => {
+  // Logout membawa tokennya sendiri (dibaca sebelum penyimpanan dibersihkan): jangan ditimpa.
+  if (config.headers?.Authorization) return config;
   if (isAuth(config.url) && !String(config.url).endsWith('/logout')) return config;
   const token = tokenMobile();
   if (!token) {

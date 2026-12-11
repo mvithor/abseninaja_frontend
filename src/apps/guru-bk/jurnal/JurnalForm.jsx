@@ -1,12 +1,12 @@
 import Grid from '@mui/material/Grid';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Alert, Box, FormControlLabel, InputAdornment, MenuItem, Switch, Typography } from '@mui/material';
-import { IconClock } from '@tabler/icons-react';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { Alert, Box, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
+import { hmKeTanggal, jamKeHM } from 'src/components/forms/pemilih/formatPemilih';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
@@ -43,8 +43,6 @@ const dariEntri = (entri, siswaAwal, awal = {}) => ({
   ...Object.fromEntries(Object.entries(awal).filter(([, v]) => v !== undefined && v !== null)),
 });
 
-const sxInput = { height: '46px' };
-
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
 const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitting }) => {
@@ -52,7 +50,11 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
   // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
-  const hariIniSekolah = parseTanggalYMD(hariIniDi(useSchoolTimezone()));
+  const hariIniYMD = hariIniDi(useSchoolTimezone());
+  const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
+  // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
+  const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
+  const jamSelesai = useMemo(() => hmKeTanggal(form.jam_selesai), [form.jam_selesai]);
 
   const set = (name, value) => setForm((p) => ({ ...p, [name]: value }));
   const handleChange = (e) => set(e.target.name, e.target.value);
@@ -102,39 +104,25 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
       <Grid container spacing={2} rowSpacing={1}>
         <Grid size={{ xs: 12, md: 4 }}>
           <CustomFormLabel htmlFor="tanggal" sx={{ mt: 1.85 }}>Tanggal</CustomFormLabel>
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <DatePicker
-              value={form.tanggal}
-              onChange={(d) => set('tanggal', d)}
-              format="dd/MM/yyyy"
-              maxDate={hariIniSekolah}
-              slotProps={{ textField: { fullWidth: true, InputProps: { sx: sxInput } } }}
-            />
-          </LocalizationProvider>
+          <PemilihTanggal id="tanggal" name="tanggal" value={form.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
           <CustomFormLabel htmlFor="jam_mulai" sx={{ mt: 1.85 }}>Jam mulai</CustomFormLabel>
-          <CustomOutlinedInput
+          <PemilihJam
             id="jam_mulai"
             name="jam_mulai"
-            type="time"
-            value={form.jam_mulai}
-            onChange={handleChange}
+            value={jamMulai}
+            onChange={(jam) => set('jam_mulai', jamKeHM(jam) ?? '')}
             error={tandai('jam_mulai')}
-            startAdornment={<InputAdornment position="start"><IconClock /></InputAdornment>}
-            fullWidth
           />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
           <CustomFormLabel htmlFor="jam_selesai" sx={{ mt: 1.85 }}>Jam selesai (opsional)</CustomFormLabel>
-          <CustomOutlinedInput
+          <PemilihJam
             id="jam_selesai"
             name="jam_selesai"
-            type="time"
-            value={form.jam_selesai}
-            onChange={handleChange}
-            startAdornment={<InputAdornment position="start"><IconClock /></InputAdornment>}
-            fullWidth
+            value={jamSelesai}
+            onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
           />
         </Grid>
 
@@ -142,7 +130,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
           <CustomFormLabel sx={{ mt: 1.85 }}>Siswa</CustomFormLabel>
           <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
           {form.siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
-            <Typography variant="caption" color="warning.dark">
+            <Typography variant="caption" color="text.primary">
               Lebih dari satu siswa: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
             </Typography>
           )}
@@ -213,14 +201,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
             </Grid>
             <Grid size={{ xs: 12, md: 3 }}>
               <CustomFormLabel htmlFor="tanggal_tl" sx={{ mt: 1.85 }}>Tanggal (opsional)</CustomFormLabel>
-              <LocalizationProvider dateAdapter={AdapterDateFns}>
-                <DatePicker
-                  value={form.tanggal_tl}
-                  onChange={(d) => set('tanggal_tl', d)}
-                  format="dd/MM/yyyy"
-                  slotProps={{ textField: { fullWidth: true, InputProps: { sx: sxInput } } }}
-                />
-              </LocalizationProvider>
+              <PemilihTanggal id="tanggal_tl" name="tanggal_tl" value={form.tanggal_tl} onChange={(d) => set('tanggal_tl', d)} />
             </Grid>
           </>
         )}
@@ -232,7 +213,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
             label="Catatan rahasia"
           />
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-            Isi catatan rahasia hanya dapat dibaca Anda. BK lain hanya melihat ringkasan, kategori, dan status.
+            Isi catatan rahasia hanya dapat dibaca oleh penulisnya. BK lain hanya melihat ringkasan, kategori, dan status.
           </Typography>
         </Grid>
       </Grid>

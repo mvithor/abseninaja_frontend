@@ -4,8 +4,6 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
-  FormControl,
-  Select,
 } from '@mui/material';
 import { IconHash, IconBook2 } from '@tabler/icons-react';
 import SubmitButton from 'src/components/button-group/SubmitButton';
@@ -89,18 +87,16 @@ const SkkniUnitEditForm = ({ skkniUnitData, handleChange, handleSubmit, handleCa
 
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>Status</CustomFormLabel>
-          <FormControl fullWidth>
-            <Select
-              id="is_aktif"
-              name="is_aktif"
-              value={Boolean(skkniUnitData.is_aktif)}
-              onChange={handleChange}
-              sx={{ '& .MuiSelect-select': { py: '10.5px' } }}
-            >
-              <MenuItem value={true}>Aktif</MenuItem>
-              <MenuItem value={false}>Nonaktif</MenuItem>
-            </Select>
-          </FormControl>
+          <CustomSelect
+            id="is_aktif"
+            name="is_aktif"
+            value={Boolean(skkniUnitData.is_aktif)}
+            onChange={handleChange}
+            fullWidth
+          >
+            <MenuItem value={true}>Aktif</MenuItem>
+            <MenuItem value={false}>Nonaktif</MenuItem>
+          </CustomSelect>
         </Grid>
       </Grid>
 

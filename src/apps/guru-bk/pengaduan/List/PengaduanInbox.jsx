@@ -158,8 +158,11 @@ const PengaduanInbox = ({
                           </TableCell>
 
                           <TableCell sx={{ minWidth: 160 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: p.ditugaskan_ke ? 'text.primary' : 'warning.dark' }}>
-                              <IconUser size={15} />
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'text.primary' }}>
+                              {/* Teks peringatan memakai warna teks tema; penanda warna cukup di ikon. */}
+                              <Box component="span" sx={{ display: 'flex', color: p.ditugaskan_ke ? 'inherit' : 'warning.main' }}>
+                                <IconUser size={15} />
+                              </Box>
                               <Typography variant="body2" sx={{ fontWeight: p.ditugaskan_ke ? 400 : 600, color: 'inherit' }}>
                                 {p.ditugaskan_ke?.nama || 'Belum ditugaskan'}
                               </Typography>
@@ -199,7 +202,7 @@ const PengaduanInbox = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[10, 25, 50, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={KOLOM.length}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
@@ -207,7 +210,6 @@ const PengaduanInbox = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

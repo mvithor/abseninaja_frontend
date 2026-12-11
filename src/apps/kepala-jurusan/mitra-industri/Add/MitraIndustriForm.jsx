@@ -26,15 +26,13 @@ import {
   IconUsers,
   IconCopy,
 } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import axiosInstance from "src/utils/axiosInstance";
 
 const formatDateToYYYYMMDD = (date) => {
@@ -213,21 +211,13 @@ const TambahMitraIndustriForm = ({ setSuccess, setError }) => {
 
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="tanggal_mulai_kemitraan" sx={{ mt: 1.85 }}>Tanggal Mulai Kemitraan</CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={formState.tanggal_mulai_kemitraan}
-                onChange={handleDateChange}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    required: true,
-                    InputProps: {
-                      sx: { height: "46px", paddingHorizontal: 0 },
-                    },
-                  },
-                }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_mulai_kemitraan"
+              name="tanggal_mulai_kemitraan"
+              value={formState.tanggal_mulai_kemitraan}
+              onChange={handleDateChange}
+              required
+            />
           </Grid>
 
           <Grid size={{ xs: 12, md: 6 }}>

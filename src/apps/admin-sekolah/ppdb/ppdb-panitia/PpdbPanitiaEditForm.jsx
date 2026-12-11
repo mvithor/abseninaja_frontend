@@ -196,7 +196,7 @@ const PpdbPanitiaEditForm = ({
           </Typography>
 
           {isArchived ? (
-            <Typography variant="caption" sx={{ display: 'block', mt: 0.25, color: 'warning.main' }}>
+            <Typography variant="caption" sx={{ display: 'block', mt: 0.25, color: 'text.primary' }}>
               Periode ARCHIVED — perubahan dinonaktifkan.
             </Typography>
           ) : null}

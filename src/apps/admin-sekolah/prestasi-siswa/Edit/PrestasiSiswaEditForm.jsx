@@ -1,8 +1,9 @@
 import PropTypes from "prop-types";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import Grid from "@mui/material/Grid";
 import {
   Box,
+  Button,
   InputAdornment,
   CircularProgress,
   MenuItem,
@@ -10,17 +11,31 @@ import {
 } from "@mui/material";
 import Autocomplete from "@mui/material/Autocomplete";
 import { IconIdBadge2, IconUser } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { kosongkanBilaDitolak } from "src/utils/pilihanBerkas";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import TombolBerkas from "src/components/berkas/TombolBerkas";
+import useObjectUrl from "src/hooks/useObjectUrl";
+import { pilihSumberBerkas } from "src/utils/berkas";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
+import {
+  ACCEPT_FOTO_PRESTASI,
+  ACCEPT_SERTIFIKAT_PRESTASI,
+  bisaPratinjauGambarLokal,
+  gabungkanOpsiSiswa,
+  harusGantiFormDenganGalatDropdown,
+  simpanOpsiSiswaTerpilih,
+  susunSertakanAnggotaAwal,
+  turunkanPilihanSiswa,
+} from "../prestasiHelper";
+
+const LARIK_KOSONG = Object.freeze([]);
 
 const jenisPesertaOptions = [
   { value: "INDIVIDU", label: "Individu" },
@@ -65,48 +80,89 @@ const peringkatOptions = [
 
 const PrestasiSiswaEditForm = ({
   prestasiData,
+  berkasSertifikat = null,
+  anggotaAwal = LARIK_KOSONG,
+  siapMuatDropdown = true,
   handleChange,
   handleSubmit,
   handleCancel,
   handleDateChange,
   handleFileChange,
   filesState,
-  isLoading
+  isLoading,
+  isSubmitting = false,
+  isianTerkunci = false,
+  disabledSubmit = false
 }) => {
+  const [opsiTersimpan, setOpsiTersimpan] = useState(LARIK_KOSONG);
+
+  const sertakanCsv = useMemo(
+    () => susunSertakanAnggotaAwal(anggotaAwal),
+    [anggotaAwal]
+  );
+
   const {
-    data: siswaOptions = [],
+    data: siswaOptionsRaw = LARIK_KOSONG,
     isLoading: isSiswaLoading,
-    isError: isSiswaError
+    isError: isSiswaError,
+    dataUpdatedAt: siswaDataUpdatedAt
   } = useQuery({
-    queryKey: ["siswaOptions"],
+    queryKey: ["siswaOptions", sertakanCsv],
+    enabled: siapMuatDropdown,
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/siswa");
+      const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/siswa", {
+        ...(sertakanCsv ? { params: { sertakan: sertakanCsv } } : {}),
+      });
       return res.data.data;
     }
   });
 
+  const siswaOptions = useMemo(
+    () => gabungkanOpsiSiswa(siswaOptionsRaw, anggotaAwal, opsiTersimpan),
+    [siswaOptionsRaw, anggotaAwal, opsiTersimpan]
+  );
+
   const {
-    data: ekskulOptions = [],
+    data: ekskulOptions = LARIK_KOSONG,
     isLoading: isEkskulLoading,
-    isError: isEkskulError
+    isError: isEkskulError,
+    dataUpdatedAt: ekskulDataUpdatedAt
   } = useQuery({
     queryKey: ["ekskulOptions"],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/ekskul");
       return res.data.data;
     }
   });
 
-  const [selectedSiswa, setSelectedSiswa] = useState([]);
+  const siswaIds = prestasiData?.siswa_ids ?? LARIK_KOSONG;
+  const selectedSiswa = useMemo(
+    () => turunkanPilihanSiswa(siswaIds, siswaOptions, anggotaAwal, opsiTersimpan),
+    [siswaIds, siswaOptions, anggotaAwal, opsiTersimpan]
+  );
 
-  useEffect(() => {
-    if (!siswaOptions.length || !prestasiData?.siswa_ids) return;
+  const berkasAktif = berkasSertifikat ?? prestasiData?.berkas ?? null;
+  const sumberSertifikat = pilihSumberBerkas(berkasAktif, prestasiData?.bukti_sertifikat_url);
+  const labelTombolSertifikat =
+    sumberSertifikat?.jenis === "berkas" && !sumberSertifikat.bisaPratinjau
+      ? "Unduh Sertifikat"
+      : "Lihat Sertifikat";
 
-    const preselected = siswaOptions.filter((s) =>
-      (prestasiData.siswa_ids || []).includes(s.id)
-    );
-    setSelectedSiswa(preselected);
-  }, [siswaOptions, prestasiData?.siswa_ids]);
+  const fotoLokalPratinjau = bisaPratinjauGambarLokal(filesState.foto_kegiatan)
+    ? filesState.foto_kegiatan
+    : null;
+  const fotoLokalUrl = useObjectUrl(fotoLokalPratinjau);
+
+  const pernahAdaOpsiSiswa = siswaDataUpdatedAt > 0 || siswaOptions.length > 0;
+  const pernahAdaOpsiEkskul = ekskulDataUpdatedAt > 0 || ekskulOptions.length > 0;
+  const gantiFormKarenaGalatDropdown = harusGantiFormDenganGalatDropdown({
+    isSiswaError,
+    isEkskulError,
+    pernahAdaOpsiSiswa,
+    pernahAdaOpsiEkskul,
+  });
 
   if (isLoading) {
     return (
@@ -116,7 +172,7 @@ const PrestasiSiswaEditForm = ({
     );
   }
 
-  if (isSiswaError || isEkskulError) {
+  if (gantiFormKarenaGalatDropdown) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" height="40px">
         <Typography color="error">Gagal memuat data dropdown</Typography>
@@ -138,6 +194,7 @@ const PrestasiSiswaEditForm = ({
               name="nama_prestasi"
               value={prestasiData.nama_prestasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               startAdornment={
                 <InputAdornment position="start">
                   <IconIdBadge2 />
@@ -158,6 +215,7 @@ const PrestasiSiswaEditForm = ({
               name="jenis_peserta"
               value={prestasiData.jenis_peserta || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -182,6 +240,7 @@ const PrestasiSiswaEditForm = ({
               name="kategori_sifat"
               value={prestasiData.kategori_sifat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -206,6 +265,7 @@ const PrestasiSiswaEditForm = ({
               name="kategori_bidang"
               value={prestasiData.kategori_bidang || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -230,6 +290,7 @@ const PrestasiSiswaEditForm = ({
               name="tingkat"
               value={prestasiData.tingkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -254,6 +315,7 @@ const PrestasiSiswaEditForm = ({
               name="peringkat"
               value={prestasiData.peringkat || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               required
             >
@@ -278,6 +340,7 @@ const PrestasiSiswaEditForm = ({
               name="penyelenggara"
               value={prestasiData.penyelenggara || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               startAdornment={
                 <InputAdornment position="start">
                   <IconUser />
@@ -293,24 +356,13 @@ const PrestasiSiswaEditForm = ({
             <CustomFormLabel htmlFor="tanggal_pencapaian" sx={{ mt: 1.85 }}>
               Tanggal Pencapaian
             </CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={prestasiData.tanggal_pencapaian || null}
-                onChange={handleDateChange}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    size: "medium",
-                    InputProps: {
-                      sx: {
-                        height: "46px",
-                        paddingHorizontal: 0,
-                      },
-                    },
-                  },
-                }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_pencapaian"
+              name="tanggal_pencapaian"
+              value={prestasiData.tanggal_pencapaian || null}
+              onChange={handleDateChange}
+              disabled={isianTerkunci}
+            />
           </Grid>
 
           {/* LOKASI */}
@@ -323,6 +375,7 @@ const PrestasiSiswaEditForm = ({
               name="lokasi"
               value={prestasiData.lokasi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Contoh: Jakarta, Bandung, Online, dll."
               fullWidth
             />
@@ -338,6 +391,7 @@ const PrestasiSiswaEditForm = ({
               name="link_berita"
               value={prestasiData.link_berita || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               placeholder="Masukkan URL berita resmi jika ada"
               fullWidth
             />
@@ -353,6 +407,7 @@ const PrestasiSiswaEditForm = ({
               name="ekskul_id"
               value={prestasiData.ekskul_id || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               displayEmpty
             >
@@ -371,6 +426,11 @@ const PrestasiSiswaEditForm = ({
                 ))
               )}
             </CustomSelect>
+            {isEkskulError && (
+              <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+                Gagal memperbarui daftar ekskul.
+              </Typography>
+            )}
           </Grid>
 
           {/* DESKRIPSI */}
@@ -383,6 +443,7 @@ const PrestasiSiswaEditForm = ({
               name="deskripsi"
               value={prestasiData.deskripsi || ""}
               onChange={handleChange}
+              disabled={isianTerkunci}
               fullWidth
               multiline
               minRows={3}
@@ -398,17 +459,19 @@ const PrestasiSiswaEditForm = ({
               multiple
               id="siswa_ids"
               options={siswaOptions}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
               getOptionLabel={(option) =>
                 option?.User?.name
                   ? `${option.User.name}${
                       option?.Kelas?.nama_kelas ? ` — ${option.Kelas.nama_kelas}` : ""
-                    }`
+                    }${option?.tidak_lagi_di_kelas ? " (tidak lagi di kelas)" : ""}`
                   : "-"
               }
               loading={isSiswaLoading}
               value={selectedSiswa}
+              disabled={isianTerkunci}
               onChange={(event, newValue) => {
-                setSelectedSiswa(newValue);
+                setOpsiTersimpan((prev) => simpanOpsiSiswaTerpilih(prev, newValue));
                 const ids = newValue.map((opt) => opt.id);
                 handleChange({
                   target: { name: "siswa_ids", value: ids }
@@ -420,6 +483,7 @@ const PrestasiSiswaEditForm = ({
                 <li {...props} key={option.id}>
                   {option?.User?.name || "-"}
                   {option?.Kelas?.nama_kelas ? ` — ${option.Kelas.nama_kelas}` : ""}
+                  {option?.tidak_lagi_di_kelas ? " (tidak lagi di kelas)" : ""}
                 </li>
               )}
               renderInput={(params) => (
@@ -444,25 +508,27 @@ const PrestasiSiswaEditForm = ({
             <Typography variant="caption" sx={{ mt: 0.5, display: "block" }}>
               • INDIVIDU: wajib 1 siswa &bull; REGU: minimal 2 siswa
             </Typography>
+            {isSiswaError && (
+              <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+                Gagal memperbarui daftar siswa. Pilihan yang sudah ada tetap dipertahankan.
+              </Typography>
+            )}
           </Grid>
 
-          {/* BUKTI SERTIFIKAT (PDF) */}
+          {/* BUKTI SERTIFIKAT (PDF ATAU GAMBAR) */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="bukti_sertifikat" sx={{ mt: 1.85 }}>
-              Bukti Sertifikat (PDF)
+              Bukti Sertifikat (PDF atau Gambar)
             </CustomFormLabel>
             <Box display="flex" flexDirection="column" alignItems="flex-start" gap={1} mb={1}>
-              {prestasiData.bukti_sertifikat_url && (
-                <Typography variant="body2">
-                  File saat ini:{" "}
-                  <a
-                    href={prestasiData.bukti_sertifikat_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Lihat Sertifikat
-                  </a>
-                </Typography>
+              {sumberSertifikat && (
+                <TombolBerkas
+                  berkas={berkasAktif}
+                  urlLama={prestasiData.bukti_sertifikat_url}
+                  label={labelTombolSertifikat}
+                  judulDialog="Bukti Sertifikat Prestasi Siswa"
+                  tampilkanUkuran
+                />
               )}
               {filesState.bukti_sertifikat && (
                 <Typography variant="body2">
@@ -473,15 +539,16 @@ const PrestasiSiswaEditForm = ({
                 id="bukti_sertifikat"
                 name="bukti_sertifikat"
                 type="file"
-                inputProps={{ accept: "application/pdf" }}
+                inputProps={{ accept: ACCEPT_SERTIFIKAT_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("bukti_sertifikat", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("bukti_sertifikat", file));
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
-                Hanya file PDF, maksimal 1MB.
+                Format PDF (maks 9,5 MiB) atau gambar JPG/PNG/WebP/HEIC (maks 12 MiB).
               </Typography>
             </Box>
           </Grid>
@@ -516,41 +583,48 @@ const PrestasiSiswaEditForm = ({
                 </Box>
               )}
               {filesState.foto_kegiatan && (
-                <Box
-                  sx={{
-                    border: "1px solid #E0E0E0",
-                    borderRadius: 2,
-                    p: 1,
-                    backgroundColor: "#FAFAFA",
-                    maxWidth: 160,
-                    maxHeight: 160,
-                    overflow: "hidden",
-                  }}
-                >
-                  <img
-                    src={URL.createObjectURL(filesState.foto_kegiatan)}
-                    alt="Preview Foto Kegiatan"
-                    style={{
-                      width: "100%",
-                      height: "auto",
-                      objectFit: "contain",
+                fotoLokalUrl ? (
+                  <Box
+                    sx={{
+                      border: "1px solid #E0E0E0",
+                      borderRadius: 2,
+                      p: 1,
+                      backgroundColor: "#FAFAFA",
+                      maxWidth: 160,
+                      maxHeight: 160,
+                      overflow: "hidden",
                     }}
-                  />
-                </Box>
+                  >
+                    <img
+                      src={fotoLokalUrl}
+                      alt="Preview Foto Kegiatan"
+                      style={{
+                        width: "100%",
+                        height: "auto",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </Box>
+                ) : (
+                  <Typography variant="body2">
+                    File baru: {filesState.foto_kegiatan.name}
+                  </Typography>
+                )
               )}
               <CustomOutlinedInput
                 id="foto_kegiatan"
                 name="foto_kegiatan"
                 type="file"
-                inputProps={{ accept: "image/*" }}
+                inputProps={{ accept: ACCEPT_FOTO_PRESTASI }}
                 onChange={(e) => {
                   const file = e.target.files[0] || null;
-                  handleFileChange("foto_kegiatan", file);
+                  kosongkanBilaDitolak(e.target, handleFileChange("foto_kegiatan", file));
                 }}
                 fullWidth
+                disabled={isianTerkunci}
               />
               <Typography variant="caption" sx={{ mt: 0.5 }}>
-                Format gambar (PNG/JPG/WEBP), maksimal 2MB.
+                Format gambar JPG/PNG/WebP/HEIC, maksimal 12 MiB.
               </Typography>
             </Box>
           </Grid>
@@ -558,9 +632,15 @@ const PrestasiSiswaEditForm = ({
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-        <SubmitButton type="submit" isLoading={isLoading}>
-          Simpan
-        </SubmitButton>
+        {disabledSubmit && !isSubmitting ? (
+          <Button type="submit" variant="contained" disabled sx={{ minWidth: "100px", height: "38px", textTransform: "none" }}>
+            Simpan
+          </Button>
+        ) : (
+          <SubmitButton type="submit" isLoading={isSubmitting}>
+            Simpan
+          </SubmitButton>
+        )}
         <CancelButton onClick={handleCancel}>Batal</CancelButton>
       </Box>
     </Box>
@@ -569,6 +649,9 @@ const PrestasiSiswaEditForm = ({
 
 PrestasiSiswaEditForm.propTypes = {
   prestasiData: PropTypes.object.isRequired,
+  berkasSertifikat: PropTypes.object,
+  anggotaAwal: PropTypes.array,
+  siapMuatDropdown: PropTypes.bool,
   handleChange: PropTypes.func.isRequired,
   handleSubmit: PropTypes.func.isRequired,
   handleCancel: PropTypes.func.isRequired,
@@ -578,7 +661,10 @@ PrestasiSiswaEditForm.propTypes = {
     bukti_sertifikat: PropTypes.any,
     foto_kegiatan: PropTypes.any,
   }).isRequired,
-  isLoading: PropTypes.bool.isRequired
+  isLoading: PropTypes.bool.isRequired,
+  isSubmitting: PropTypes.bool,
+  isianTerkunci: PropTypes.bool,
+  disabledSubmit: PropTypes.bool
 };
 
 export default PrestasiSiswaEditForm;

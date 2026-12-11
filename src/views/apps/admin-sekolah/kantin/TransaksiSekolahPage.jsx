@@ -23,7 +23,7 @@ import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanAlert from 'src/hooks/usePesanAlert';
@@ -57,6 +57,8 @@ const TransaksiSekolahPage = () => {
   const [kantinFilter, setKantinFilter] = useState('');
   const [jenisTransaksi, setJenisTransaksi] = useState('');
   const [dariTanggal, setDariTanggal] = useState('');
+  // Naik saat Reset Filter agar isian tanggal tidak sah (mis. 31/02/2026) ikut terpasang ulang kosong.
+  const [kunciTanggal, setKunciTanggal] = useState(0);
   const [sampaiTanggal, setSampaiTanggal] = useState('');
 
   const [trxDetailId, setTrxDetailId] = useState(null);
@@ -157,28 +159,28 @@ const TransaksiSekolahPage = () => {
             <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
           </CustomSelect>
 
-          <CustomTextField
-            size="small"
-            type="date"
+          <IsianTanggalString
+            key={`dari-${kunciTanggal}`}
             label="Dari Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={dariTanggal}
-            onChange={(e) => {
-              setDariTanggal(e.target.value);
+            nilai={dariTanggal}
+            onChange={(tanggal) => {
+              setDariTanggal(tanggal);
               setPage(0);
             }}
+            fullWidth={false}
+            slotProps={{ textField: { size: 'small', InputLabelProps: { shrink: true } } }}
           />
 
-          <CustomTextField
-            size="small"
-            type="date"
+          <IsianTanggalString
+            key={`sampai-${kunciTanggal}`}
             label="Sampai Tanggal"
-            InputLabelProps={{ shrink: true }}
-            value={sampaiTanggal}
-            onChange={(e) => {
-              setSampaiTanggal(e.target.value);
+            nilai={sampaiTanggal}
+            onChange={(tanggal) => {
+              setSampaiTanggal(tanggal);
               setPage(0);
             }}
+            fullWidth={false}
+            slotProps={{ textField: { size: 'small', InputLabelProps: { shrink: true } } }}
           />
 
           {(kantinFilter || jenisTransaksi || dariTanggal || sampaiTanggal) && (
@@ -190,6 +192,7 @@ const TransaksiSekolahPage = () => {
                 setJenisTransaksi('');
                 setDariTanggal('');
                 setSampaiTanggal('');
+                setKunciTanggal((n) => n + 1);
                 setPage(0);
               }}
             >
@@ -278,7 +281,7 @@ const TransaksiSekolahPage = () => {
                             {trx.kode_transaksi}
                           </Typography>
                           {trx.reversal && (
-                            <Typography variant="caption" color="warning.main">
+                            <Typography variant="caption" color="text.primary">
                               Sudah dibatalkan ({trx.reversal.kode_transaksi})
                             </Typography>
                           )}
@@ -347,7 +350,6 @@ const TransaksiSekolahPage = () => {
                       setPage(0);
                     }}
                     ActionsComponent={TablePaginationActions}
-                    labelRowsPerPage="Baris per halaman:"
                   />
                 </TableRow>
               </TableFooter>

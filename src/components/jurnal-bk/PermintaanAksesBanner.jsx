@@ -56,7 +56,7 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
               size="small"
               variant="outlined"
               onClick={() => { setPesan(null); setBuka(true); }}
-              sx={{ minHeight: 34, bgcolor: 'background.paper', borderColor: 'warning.dark', color: 'warning.dark', fontWeight: 600 }}
+              sx={{ minHeight: 34, bgcolor: 'background.paper', borderColor: 'warning.dark', color: 'text.primary', fontWeight: 600 }}
             >
               Tinjau
             </Button>

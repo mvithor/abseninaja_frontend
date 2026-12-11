@@ -1,4 +1,4 @@
-import { IconDashboard, IconFileText } from '@tabler/icons-react';
+import { IconArchive, IconDashboard, IconFileText } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -19,6 +19,12 @@ const MenuitemsGuruSekolah = [
     title: 'Perangkat Ajar',
     icon: IconFileText,
     href: '/dashboard/guru-sekolah/perangkat-ajar',
+  },
+  {
+    id: uniqueId(),
+    title: 'Arsip',
+    icon: IconArchive,
+    href: '/dashboard/guru-sekolah/arsip',
   },
 ];
 
