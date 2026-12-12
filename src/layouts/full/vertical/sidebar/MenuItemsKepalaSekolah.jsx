@@ -1,11 +1,11 @@
 import {
-  IconBuildingCommunity, IconDashboard, IconHelp, IconUserCheck, IconUserExclamation, IconUsers,
+  IconBuildingCommunity, IconChalkboardTeacher, IconDashboard, IconHelp, IconUserCheck, IconUserExclamation, IconUsers,
 } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
-// Urutan: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, PMB, Bantuan dan Sumber Data.
-// Menu presensi pegawai dari paket lain disisipkan di antara Murid Perlu Perhatian dan PMB.
+// Urutan: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data.
+// Kinerja Guru (DK-B) disisipkan sesudah Murid Perlu Perhatian dan sebelum menu presensi pegawai dari paket lain.
 const MenuitemsKepalaSekolah = [
   {
     navlabel: true,
@@ -29,6 +29,12 @@ const MenuitemsKepalaSekolah = [
     title: 'Murid Perlu Perhatian',
     icon: IconUserExclamation,
     href: '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+  },
+  {
+    id: uniqueId(),
+    title: 'Kinerja Guru',
+    icon: IconChalkboardTeacher,
+    href: '/dashboard/kepala-sekolah/kinerja-guru',
   },
   {
     id: uniqueId(),

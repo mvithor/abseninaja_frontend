@@ -1,0 +1,130 @@
+// Tab Kepatuhan Harian (40.2): satu permintaan per tanggal. Hari berjalan baru terlihat sesudah pencatatan sesudah
+// jam pulang; "belum dicatat" adalah keadaan normal, bukan galat.
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+} from '@mui/material';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import axiosInstance from 'src/utils/axiosInstance';
+import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
+import { infoGalatKinerja, opsiKepatuhan } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { BATAS_TANGGAL, pesanTanggal } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
+import { susunKepatuhan } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
+import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
+import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
+import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
+import KartuTab from './KartuTab';
+
+const Penanda = ({ baris }) => (
+  <ChipTema label={baris.penanda} warna={baris.final ? 'success' : 'warning'} />
+);
+Penanda.propTypes = { baris: PropTypes.shape({ final: PropTypes.bool, penanda: PropTypes.string }).isRequired };
+
+const IsiKepatuhan = ({ isi, tanggal }) => (
+  <>
+    {isi.keadaan !== 'ok' && (
+      <Alert severity="info" sx={{ mb: 1.5 }}>
+        <Box component="span" sx={{ display: 'block' }}>{isi.pesan}</Box>
+        {isi.keadaan === 'libur' && isi.labelHari && (
+          <Box component="span" sx={{ display: 'block', mt: 0.5 }}>{`Keterangan hari: ${isi.labelHari}.`}</Box>
+        )}
+      </Alert>
+    )}
+    {isi.keadaan === 'ok' && isi.baris.length === 0 && <Typography variant="body2">{isi.pesan}</Typography>}
+    {isi.keadaan === 'ok' && isi.baris.length > 0 && (
+      <>
+        {isi.adaBelumFinal && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            Baris bertanda Belum final masih dapat berubah sampai batas finalisasi hari itu tercapai.
+          </Typography>
+        )}
+        {/* Lebar sempit: kartu bertumpuk, tanpa gulir mendatar pada halaman. */}
+        <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
+          {isi.baris.map((b) => (
+            <Box component="li" key={b.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75 }}>
+              <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
+              <Typography variant="body2">{`Slot mengajar: ${b.teksSlot}`}</Typography>
+              <Typography variant="body2">{`Absensi terisi: ${b.teksAbsensi}`}</Typography>
+              <Typography variant="body2">{`Jurnal terisi: ${b.teksJurnal}`}</Typography>
+              <Box><Penanda baris={b} /></Box>
+            </Box>
+          ))}
+        </Box>
+        <TableContainer sx={{ display: { xs: 'none', md: 'block' }, maxWidth: '100%' }}>
+          <Table size="small">
+            <Box component="caption" sx={{ textAlign: 'left', color: 'text.secondary', typography: 'body2', pb: 1 }}>
+              {`Kepatuhan guru pada ${formatTanggal(tanggal)}`}
+            </Box>
+            <TableHead>
+              <TableRow>
+                <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
+                <TableCell scope="col" align="right" sx={{ fontWeight: 600 }}>Slot</TableCell>
+                <TableCell scope="col" align="right" sx={{ fontWeight: 600 }}>Absensi terisi</TableCell>
+                <TableCell scope="col" align="right" sx={{ fontWeight: 600 }}>Jurnal terisi</TableCell>
+                <TableCell scope="col" sx={{ fontWeight: 600 }}>Status</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {isi.baris.map((b) => (
+                <TableRow key={b.kunci}>
+                  <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
+                  <TableCell align="right">{b.teksSlot}</TableCell>
+                  <TableCell align="right">{b.teksAbsensi}</TableCell>
+                  <TableCell align="right">{b.teksJurnal}</TableCell>
+                  <TableCell><Penanda baris={b} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </>
+    )}
+    <CakupanTidakTerverifikasi baris={isi.cakupan} />
+  </>
+);
+
+IsiKepatuhan.propTypes = { isi: PropTypes.object.isRequired, tanggal: PropTypes.string };
+
+const TabKepatuhan = ({ userId, hariIni }) => {
+  const [tanggal, setTanggal] = useState(hariIni);
+  const galatTanggal = pesanTanggal(tanggal, hariIni);
+  const kueri = useQuery(opsiKepatuhan({
+    klien: axiosInstance, userId, tanggal, hariIni,
+  }));
+  useArahkanBilaTerlarang(kueri.error);
+  const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching);
+  const info = infoGalatKinerja(kueri);
+
+  return (
+    <Box ref={wadah}>
+      <Box sx={{ maxWidth: 260, mb: 2 }}>
+        <PemilihTanggal
+          id="kepatuhan-tanggal"
+          name="tanggal"
+          label="Tanggal"
+          value={ymdKeTanggal(tanggal) ?? null}
+          onChange={(nilai) => setTanggal(tanggalKeYMD(nilai))}
+          disabled={kueri.isFetching}
+          minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
+          maxDate={ymdKeTanggal(hariIni)}
+          error={galatTanggal !== null}
+          helperText={galatTanggal ?? undefined}
+        />
+      </Box>
+      {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
+      <KartuTab
+        judul="Kepatuhan guru per hari"
+        kueri={kueri}
+        anak={(data, meta) => <IsiKepatuhan isi={susunKepatuhan({ data, meta })} tanggal={tanggal} />}
+      />
+    </Box>
+  );
+};
+
+TabKepatuhan.propTypes = { userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), hariIni: PropTypes.string.isRequired };
+
+export default TabKepatuhan;
