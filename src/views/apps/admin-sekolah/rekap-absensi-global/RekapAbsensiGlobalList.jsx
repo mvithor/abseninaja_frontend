@@ -20,8 +20,7 @@ import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import { DataGrid } from '@mui/x-data-grid'; 
 import Grid from "@mui/material/Grid";
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import { muatPustakaPdf, PESAN_GAGAL_MUAT_PDF } from 'src/utils/pustakaPdf';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
@@ -68,6 +67,8 @@ const RekapAbsensiList = () => {
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState('');
   const [downloadFormat, setDownloadFormat] = useState('pdf');
+  // Pustaka PDF dimuat saat tombol ditekan (bukan di entri aplikasi); tombol dinonaktifkan selama memuat.
+  const [isMemuatPdf, setIsMemuatPdf] = useState(false);
 
   // Fetch data kelas
   const { data: kelasRekap = [], isLoading, isError } = useQuery(opsiRekapKelas(axiosInstance));
@@ -151,7 +152,7 @@ const RekapAbsensiList = () => {
       return;
     }
     if (downloadFormat === 'csv') downloadCSV();
-    else if (downloadFormat === 'pdf') downloadPDF();
+    else if (downloadFormat === 'pdf') unduhPDF();
     else if (downloadFormat === 'print') printReport();
   };
 
@@ -179,8 +180,23 @@ const RekapAbsensiList = () => {
     document.body.removeChild(link);
   };
 
-  // PDF
-  const downloadPDF = () => {
+  // PDF: pustaka dimuat sesuai permintaan; galat muat ditampilkan, perilaku ekspor sesudahnya tidak berubah.
+  const unduhPDF = async () => {
+    if (isMemuatPdf) return;
+    setIsMemuatPdf(true);
+    try {
+      const { jsPDF, autoTable } = await muatPustakaPdf();
+      downloadPDF(jsPDF, autoTable);
+    } catch (err) {
+      console.error(err);
+      setError(PESAN_GAGAL_MUAT_PDF);
+      setTimeout(() => setError(''), 5000);
+    } finally {
+      setIsMemuatPdf(false);
+    }
+  };
+
+  const downloadPDF = (jsPDF, autoTable) => {
     if (siswaData.length === 0) {
       setError("Tidak ada data untuk diunduh");
       setTimeout(() => setError(""), 3000);
@@ -340,8 +356,8 @@ const RekapAbsensiList = () => {
                   </CustomSelect>
                 </Grid>
                 <Grid size={{ xs: 12, sm: 2 , md: 2 }} mt={4} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                  <Button variant="contained" color="primary" onClick={handleDownload} fullWidth>
-                    Unduh Laporan
+                  <Button variant="contained" color="primary" onClick={handleDownload} disabled={isMemuatPdf} fullWidth>
+                    {isMemuatPdf ? 'Menyiapkan PDF...' : 'Unduh Laporan'}
                   </Button>
                 </Grid>
               </Grid>

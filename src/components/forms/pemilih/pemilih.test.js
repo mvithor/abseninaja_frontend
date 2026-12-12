@@ -1,5 +1,5 @@
 // Komponen bersama dirender dengan Vite SSR + react-dom/server (pola formulirKeadaan.test.js),
-// di bawah penyedia lokalisasi yang sama dengan src/index.jsx. Tidak ada port yang dibuka.
+// di bawah penyedia lokalisasi yang sama dengan PenyediaPemilih (dipasang FullLayout). Tidak ada port yang dibuka.
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';

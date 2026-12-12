@@ -11,7 +11,7 @@ import { FORMAT_JAM_DAYJS, FORMAT_TANGGAL_DAYJS, LOCALE_DAYJS } from './formatPe
 // adalah tampilannya dengan PemilihTanggal dan PemilihJam bersama: format dd/MM/yyyy dan HH:mm, bagian
 // bahasa Indonesia, isian CustomTextField ukuran medium, dan jam 24 jam dengan dialog mode ponsel.
 
-// Penyedia lokal karena adapter Dayjs berbeda dari penyedia global (date-fns) di src/index.jsx.
+// Penyedia lokal karena adapter Dayjs berbeda dari penyedia global (date-fns) di PenyediaPemilih (FullLayout).
 export const PenyediaTanggalDayjs = ({ children }) => (
   <LocalizationProvider
     dateAdapter={AdapterDayjs}

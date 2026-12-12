@@ -4,8 +4,8 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import { FORMAT_TANGGAL, gabungSlotProps } from './formatPemilih';
 
 // Pemilih tanggal baku (dd/MM/yyyy). Bentuknya sama dengan DatePicker di PegawaiGuruForm:
-// isian teks CustomTextField, ukuran medium, selebar kolom. Bergantung pada LocalizationProvider
-// di src/index.jsx (adapter date-fns dan teks Indonesia); jangan memasang penyedia lagi di pemakai.
+// isian teks CustomTextField, ukuran medium, selebar kolom. Bergantung pada PenyediaPemilih
+// (dipasang di FullLayout; adapter date-fns dan teks Indonesia); jangan memasang penyedia lagi di pemakai.
 // error hanya diteruskan bila benar: error={false} membiarkan validasi bawaan MUI (minDate, maxDate,
 // tanggal tidak sah) tampil, error={true} memaksa galat.
 const PemilihTanggal = ({
