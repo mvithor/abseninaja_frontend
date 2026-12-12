@@ -5,11 +5,12 @@ import { Buffer } from 'node:buffer';
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { configureStore } from '@reduxjs/toolkit';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { matchRoutes } from 'react-router-dom';
-import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { fiturDinyatakanMati, pilihPresensiDinyatakanMati } from '../../utils/sekolahSesi.js';
 import {
-  JALUR_PORTAL_PRESENSI, judulFiturMati, tujuanKembaliGerbang,
+  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, judulFiturMati, tujuanKembaliGerbang,
 } from './gerbangPresensi.js';
 
 const jwt = (isi) => `x.${Buffer.from(JSON.stringify(isi)).toString('base64url')}.y`;
@@ -21,6 +22,7 @@ const SEKOLAH = { sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs' };
 const persona = (...kode) => kode.map((k) => ({ kode: k }));
 
 let m;
+let klienKueri;
 let permintaan;
 let keluarDipanggil;
 before(async () => {
@@ -38,6 +40,7 @@ before(async () => {
 
 beforeEach(() => {
   permintaan = [];
+  klienKueri = new QueryClient();
   keluarDipanggil = 0;
   globalThis.__klienUji = { get: async (...a) => { permintaan.push(a); return { data: {} }; } };
   globalThis.__keluarUji = () => { keluarDipanggil += 1; };
@@ -53,7 +56,7 @@ function buatSesi({ role = 'pegawai', daftarPersona, accessToken = TOKEN, sekola
 }
 
 function pasang(toko, pathname) {
-  globalThis.__uji = { state: toko.getState(), location: { pathname, search: '' }, dispatch: toko.dispatch, queryClient: { clear: () => {} } };
+  globalThis.__uji = { state: toko.getState(), location: { pathname, search: '' }, dispatch: toko.dispatch, queryClient: klienKueri, useQuery: () => ({ data: undefined, isLoading: false }) };
 }
 
 /**
@@ -79,7 +82,10 @@ function buka(toko, pathname) {
 /** Gerbang meloloskan: hasilnya anak yang dibungkus (rujukan sama) atau `Outlet` bagi gerbang tata letak. */
 const lolos = (elemenGerbang, hasil) => hasil === elemenGerbang.props.children || namaElemen(hasil) === 'Outlet';
 
-const tombol = (panel) => cariSemua(panel, (_el, n) => n === 'Button')[0];
+const semuaTombol = (panel) => cariSemua(panel, (_el, n) => n === 'Button');
+/** Tombol dengan teks tepat; tautan jalan kembali dikenali dari prop `to`. */
+const tombol = (panel, teks) => semuaTombol(panel).find((b) => teksPohon(b).trim() === teks);
+const tautan = (panel) => semuaTombol(panel).find((b) => b.props.to !== undefined);
 
 const ADMIN = '/dashboard/admin-sekolah/presensi-pegawai';
 const KEPALA = '/dashboard/kepala-sekolah/kehadiran-pegawai';
@@ -162,7 +168,8 @@ describe('akses langsung ke rute presensi, tiga persona', () => {
       const teks = teksPohon(panel);
       assert.ok(teks.includes(judul), teks);
       assert.ok(teks.includes('belum dinyalakan'), teks);
-      assert.equal(tombol(panel).props.to, tujuan);
+      assert.equal(tautan(panel).props.to, tujuan);
+      assert.ok(tombol(panel, 'Muat ulang status'), 'sesi biasa boleh memuat ulang status lewat konteks');
       assert.deepEqual(permintaan, [], 'halaman tidak dipasang, jadi tidak ada GET');
     });
 
@@ -183,13 +190,20 @@ describe('akses langsung ke rute presensi, tiga persona', () => {
     });
   }
 
-  it('staf yang hanya punya presensi: tidak ada tujuan lain, tombol Keluar memanggil logout', () => {
+  it('sesi presensi terbatas (SAJA): penjelasan konteks terbatas, tanpa "Muat ulang status", tombol Masuk kembali memanggil logout', () => {
     const toko = buatSesi({ daftarPersona: persona('presensi_pegawai'), accessToken: TOKEN_SAJA, sekolah: { ...SEKOLAH, fiturAktif: [] } });
     const { panel } = buka(toko, STAF);
-    const keluar = tombol(panel);
-    assert.equal(keluar.props.to, undefined);
-    assert.equal(teksPohon(keluar), 'Keluar');
-    keluar.props.onClick();
+    assert.ok(teksPohon(panel).includes('Sesi presensi tidak dapat memuat ulang status fitur'));
+    assert.equal(tombol(panel, 'Muat ulang status'), undefined);
+    assert.equal(tautan(panel), undefined, 'tidak ada portal lain');
+    tombol(panel, 'Masuk kembali').props.onClick();
+    assert.equal(keluarDipanggil, 1);
+  });
+
+  it('sesi biasa tanpa portal lain: tombol Keluar sebagai jalan kembali', () => {
+    const toko = buatSesi({ daftarPersona: persona('presensi_pegawai'), accessToken: TOKEN_TAMBAHAN, sekolah: { ...SEKOLAH, fiturAktif: [] } });
+    const { panel } = buka(toko, STAF);
+    tombol(panel, 'Keluar').props.onClick();
     assert.equal(keluarDipanggil, 1);
   });
 
@@ -222,37 +236,214 @@ describe('403 FITUR_TIDAK_AKTIF dari server tetap ditangani halaman (sakelar ber
 });
 
 describe('ganti sandi untuk sesi presensi terbatas', () => {
-  it('klaim SAJA: formulir tidak dipasang, penjelasan dan tautan ke portal presensi', () => {
-    const toko = buatSesi({ daftarPersona: persona('presensi_pegawai'), accessToken: TOKEN_SAJA });
-    const { panel } = buka(toko, SANDI);
-    assert.ok(panel, 'panel pengarah');
-    const teks = teksPohon(panel);
-    assert.ok(teks.includes('Sesi ini hanya untuk presensi pegawai'), teks);
-    assert.equal(tombol(panel).props.to, JALUR_PORTAL_PRESENSI);
-    assert.doesNotMatch(teks, /\bAnda\b|siswa|—/i);
+  const jalankan = (toko) => {
+    pasang(toko, SANDI);
+    const el = matchRoutes(m.rute.default, SANDI).at(-1).route.element;
+    assert.equal(namaElemen(el), 'GerbangGantiSandiAkun');
+    return { el, hasil: renderDangkal(el.type, el.props).render() };
+  };
+
+  it('klaim SAJA: pengalihan otomatis (replace) ke portal presensi dengan penanda penjelasan; formulir tidak dipasang', () => {
+    const { el, hasil } = jalankan(buatSesi({ daftarPersona: persona('presensi_pegawai'), accessToken: TOKEN_SAJA }));
+    assert.equal(namaElemen(hasil), 'Navigate');
+    assert.equal(hasil.props.to, JALUR_PORTAL_PRESENSI);
+    assert.equal(hasil.props.replace, true);
+    assert.deepEqual(hasil.props.state, { info: INFO_SANDI_PRESENSI_SAJA });
+    assert.equal(cariSemua(hasil, (x) => x === el.props.children).length, 0, 'formulir tidak ikut dipasang');
     assert.deepEqual(permintaan, []);
   });
 
-  it('klaim TAMBAHAN dan tanpa klaim: formulir tetap dipasang; token tak terbaca tidak melempar dan tidak memblokir', () => {
+  it('tujuan pengalihan bukan rute yang mengalihkan kembali (tanpa loop): portal presensi tidak melewati gerbang sandi', () => {
+    const rantai = matchRoutes(m.rute.default, JALUR_PORTAL_PRESENSI).map((c) => (c.route.element ? namaElemen(c.route.element) : ''));
+    assert.ok(!rantai.includes('GerbangGantiSandiAkun'));
+  });
+
+  it('klaim TAMBAHAN, tanpa klaim, token tak terbaca, dan state kosong: formulir tetap dipasang', () => {
     for (const accessToken of [TOKEN_TAMBAHAN, TOKEN]) {
-      assert.equal(buka(buatSesi({ accessToken }), SANDI).panel, null, accessToken);
+      const { el, hasil } = jalankan(buatSesi({ accessToken }));
+      assert.ok(lolos(el, hasil), accessToken);
     }
-    pasang(buatSesi(), SANDI);
+    const { el } = jalankan(buatSesi());
     globalThis.__uji.state = { user: { accessToken: 'bukan-jwt' } };
-    const el = matchRoutes(m.rute.default, SANDI).at(-1).route.element;
     assert.ok(lolos(el, renderDangkal(el.type, el.props).render()));
     globalThis.__uji.state = { user: {} };
     assert.ok(lolos(el, renderDangkal(el.type, el.props).render()));
   });
+});
 
-  it('SAJA tidak menampilkan anak (formulir); persona lain menampilkannya', () => {
-    const el = matchRoutes(m.rute.default, SANDI).at(-1).route.element;
-    assert.equal(namaElemen(el), 'GerbangGantiSandiAkun');
-    pasang(buatSesi({ accessToken: TOKEN_SAJA, daftarPersona: persona('presensi_pegawai') }), SANDI);
-    const hasilSaja = renderDangkal(el.type, el.props).render();
-    assert.ok(!lolos(el, hasilSaja));
-    assert.equal(cariSemua(hasilSaja, (x) => x === el.props.children).length, 0, 'formulir tidak ikut dipasang');
-    pasang(buatSesi({ accessToken: TOKEN, daftarPersona: persona('guru_mapel') }), SANDI);
-    assert.ok(lolos(el, renderDangkal(el.type, el.props).render()));
+describe('InfoPengalihan di tujuan pengalihan', () => {
+  let info;
+  before(async () => { info = await muatModulUji({ komponen: 'src/apps/presensi-pegawai/InfoPengalihan.jsx' }); });
+  const pasangInfo = (state) => {
+    const navigasi = [];
+    globalThis.__uji = { location: { pathname: JALUR_PORTAL_PRESENSI, search: '', state }, navigate: (...a) => navigasi.push(a) };
+    return { layar: renderDangkal(info.komponen.default), navigasi };
+  };
+
+  it('state dari pengalihan sandi: penjelasan tampil sekali dan state dibuang dari riwayat (replace)', () => {
+    const { layar, navigasi } = pasangInfo({ info: INFO_SANDI_PRESENSI_SAJA });
+    const alert = cariNama(layar.render(), 'Alert');
+    assert.ok(teksPohon(alert).includes('Ganti password belum tersedia di sesi presensi'));
+    assert.deepEqual(navigasi, [[JALUR_PORTAL_PRESENSI, { replace: true, state: null }]]);
+    layar.bongkar();
+  });
+
+  it('tanpa state atau penanda lain: tidak ada penjelasan dan tidak ada navigasi', () => {
+    for (const state of [undefined, null, {}, { info: 'lain' }]) {
+      const { layar, navigasi } = pasangInfo(state);
+      assert.equal(cariNama(layar.render(), 'Alert'), null, JSON.stringify(state));
+      assert.equal(navigasi.length, state?.info ? 1 : 0);
+      layar.bongkar();
+    }
+  });
+});
+
+/**
+ * Rantai rute lengkap untuk `pathname`: setiap pagar (ProtectedRoute asli, gerbang fitur, gerbang sandi) dievaluasi
+ * berurutan seperti React Router. Hasil: `halaman`, `alih` (Navigate, dengan `ke` dan pagar yang mengalihkan), atau `panel`.
+ */
+function rantai(toko, pathname) {
+  pasang(toko, pathname);
+  const cocok = matchRoutes(m.rute.default, pathname);
+  assert.ok(cocok && cocok.at(-1).route.path !== '*', `rute ${pathname} tidak terdaftar`);
+  const urutan = [];
+  for (const { route } of cocok) {
+    const nama = route.element ? namaElemen(route.element) : '';
+    if (!['ProtectedRoute', 'GerbangFiturPresensi'].includes(nama)) continue;
+    urutan.push(nama);
+    const hasil = renderDangkal(route.element.type, route.element.props).render();
+    const nm = namaElemen(hasil);
+    if (nm === 'Navigate') return { akhir: 'alih', ke: hasil.props.to, pagar: nama, urutan };
+    if (nm === 'Outlet' || hasil === route.element.props.children) continue;
+    return { akhir: 'panel', panel: hasil, pagar: nama, urutan };
+  }
+  return { akhir: 'halaman', urutan };
+}
+
+describe('rantai rute portal presensi: autentikasi, peran, gerbang fitur, persona', () => {
+  const GURU_GANDA = persona('guru_mapel', 'presensi_pegawai');
+  const GURU_SAJA = persona('guru_mapel');
+  const mati = { ...SEKOLAH, fiturAktif: [] };
+  const hidup = { ...SEKOLAH, fiturAktif: ['presensi_pegawai'] };
+
+  it('urutan pagar pada rute asli: ProtectedRoute (peran), gerbang fitur, ProtectedRoute (persona)', () => {
+    const r = rantai(buatSesi({ daftarPersona: GURU_GANDA, sekolah: hidup }), STAF);
+    assert.deepEqual(r.urutan, ['ProtectedRoute', 'GerbangFiturPresensi', 'ProtectedRoute']);
+    assert.equal(r.akhir, 'halaman');
+    assert.equal(rantai(buatSesi({ daftarPersona: GURU_GANDA, sekolah: hidup }), STAF_RIWAYAT).akhir, 'halaman');
+  });
+
+  it('fitur mati dengan persona presensi masih ada: panel (bukan halaman data)', () => {
+    const r = rantai(buatSesi({ daftarPersona: GURU_GANDA, sekolah: mati }), STAF);
+    assert.equal(r.akhir, 'panel');
+    assert.equal(r.pagar, 'GerbangFiturPresensi');
+    assert.deepEqual(permintaan, []);
+  });
+
+  it('fitur mati dan persona presensi ikut hilang (guru berpersona ganda): panel dengan jalan kembali ke portal guru, TIDAK dialihkan diam-diam', () => {
+    const r = rantai(buatSesi({ daftarPersona: GURU_SAJA, sekolah: mati }), STAF);
+    assert.equal(r.akhir, 'panel', JSON.stringify({ akhir: r.akhir, ke: r.ke }));
+    assert.equal(r.pagar, 'GerbangFiturPresensi');
+    assert.equal(tautan(r.panel).props.to, '/dashboard/guru-sekolah');
+    assert.ok(tombol(r.panel, 'Muat ulang status'));
+    assert.equal(rantai(buatSesi({ daftarPersona: GURU_SAJA, sekolah: mati }), STAF_RIWAYAT).akhir, 'panel');
+  });
+
+  it('fitur dinyalakan: panel hilang dan halaman terbuka (persona ada); persona tidak ada tetap dialihkan oleh pagar persona', () => {
+    const toko = buatSesi({ daftarPersona: GURU_GANDA, sekolah: mati });
+    assert.equal(rantai(toko, STAF).akhir, 'panel');
+    toko.dispatch(m.usr.setDataSekolah({ ...SEKOLAH, fiturAktif: ['presensi_pegawai'] }));
+    assert.equal(rantai(toko, STAF).akhir, 'halaman');
+    const tanpaPersona = rantai(buatSesi({ daftarPersona: GURU_SAJA, sekolah: hidup }), STAF);
+    assert.equal(tanpaPersona.akhir, 'alih');
+    assert.equal(tanpaPersona.ke, '/dashboard/guru-sekolah');
+    assert.equal(tanpaPersona.pagar, 'ProtectedRoute');
+  });
+
+  it('akun tanpa hak: tanpa token ke login, peran bukan pegawai ke forbidden, keduanya SEBELUM gerbang fitur (panel tidak bocor)', () => {
+    const tanpaToken = rantai(buatSesi({ accessToken: TOKEN, daftarPersona: GURU_GANDA, sekolah: mati }), STAF);
+    assert.equal(tanpaToken.akhir, 'panel');
+    const toko = buatSesi({ daftarPersona: GURU_GANDA, sekolah: mati });
+    toko.dispatch(m.usr.clearUser());
+    const keluar = rantai(toko, STAF);
+    assert.equal(keluar.akhir, 'alih');
+    assert.equal(keluar.ke, '/login');
+    assert.equal(keluar.urutan.length, 1, 'berhenti di pagar pertama');
+    const admin = rantai(buatSesi({ role: 'admin sekolah', sekolah: mati }), STAF);
+    assert.equal(admin.akhir, 'alih');
+    assert.equal(admin.ke, '/forbidden');
+    assert.equal(admin.urutan.length, 1);
+  });
+
+  it('konteks kosong (server lama, sekolah null): gerbang tidak memblokir, pagar persona memutuskan', () => {
+    assert.equal(rantai(buatSesi({ daftarPersona: GURU_GANDA }), STAF).akhir, 'halaman');
+    const tanpaPersona = rantai(buatSesi({ daftarPersona: GURU_SAJA }), STAF);
+    assert.equal(tanpaPersona.akhir, 'alih');
+    assert.equal(tanpaPersona.ke, '/dashboard/guru-sekolah');
+    const kosong = rantai(buatSesi({ daftarPersona: [] }), STAF);
+    assert.equal(kosong.akhir, 'alih');
+    assert.equal(kosong.ke, '/forbidden');
+  });
+});
+
+describe('tombol Muat ulang status memakai kueri konteks yang ada', () => {
+  const kunci = (userId = 7) => ['konteks', userId, '/api/v1/konteks'];
+
+  /** Pengamat konteks nyata (seperti useKonteks di FullLayout) dengan pencatat GET; `tunda` menahan jawaban. */
+  function pasangPengamat(tunda) {
+    let gets = 0;
+    const lepasan = [];
+    const pengamat = new QueryObserver(klienKueri, {
+      queryKey: kunci(),
+      queryFn: async () => {
+        gets += 1;
+        if (tunda) await tunda();
+        return { persona: [] };
+      },
+      staleTime: 60_000,
+    });
+    const batal = pengamat.subscribe(() => {});
+    lepasan.push(batal);
+    return { gets: () => gets, lepas: () => lepasan.forEach((fn) => fn()) };
+  }
+
+  it('klik ganda saat GET konteks sedang berjalan memakai GET yang sama (dedupe): total satu GET, lalu pesan status', async () => {
+    const toko = buatSesi({ daftarPersona: persona('guru_mapel', 'presensi_pegawai'), sekolah: { ...SEKOLAH, fiturAktif: [] } });
+    const { panel } = buka(toko, STAF);
+    let selesai;
+    const pengamat = pasangPengamat(() => new Promise((r) => { selesai = r; }));
+    await new Promise((r) => { setTimeout(r, 5); });
+    assert.equal(pengamat.gets(), 1, 'GET awal oleh useKonteks masih berjalan');
+    const klik = tombol(panel, 'Muat ulang status').props.onClick;
+    const a = klik();
+    const b = klik();
+    await new Promise((r) => { setTimeout(r, 5); });
+    assert.equal(pengamat.gets(), 1, 'tidak ada GET tambahan: kueri yang berjalan dipakai bersama');
+    selesai();
+    await Promise.all([a, b]);
+    assert.equal(pengamat.gets(), 1);
+    pengamat.lepas();
+  });
+
+  it('sesudah jawaban datang, klik memicu tepat satu GET baru', async () => {
+    const toko = buatSesi({ daftarPersona: persona('guru_mapel', 'presensi_pegawai'), sekolah: { ...SEKOLAH, fiturAktif: [] } });
+    const { panel } = buka(toko, STAF);
+    const pengamat = pasangPengamat();
+    await new Promise((r) => { setTimeout(r, 5); });
+    assert.equal(pengamat.gets(), 1);
+    await tombol(panel, 'Muat ulang status').props.onClick();
+    assert.equal(pengamat.gets(), 2);
+    pengamat.lepas();
+  });
+
+  it('refetch dikirim ke kunci konteks akun ini (userId dan jalur biasa), bukan ke kunci lain', async () => {
+    const toko = buatSesi({ daftarPersona: persona('guru_mapel', 'presensi_pegawai'), sekolah: { ...SEKOLAH, fiturAktif: [] } });
+    const panggilan = [];
+    klienKueri = { refetchQueries: async (...a) => { panggilan.push(a); } };
+    const { panel } = buka(toko, STAF);
+    await tombol(panel, 'Muat ulang status').props.onClick();
+    assert.equal(panggilan.length, 1);
+    assert.deepEqual(panggilan[0][0], { queryKey: kunci(7), exact: true });
+    assert.deepEqual(panggilan[0][1], { cancelRefetch: false });
   });
 });

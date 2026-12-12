@@ -814,14 +814,21 @@ const Router = [
             },
             {
                 path: 'dashboard/presensi-pegawai',
-                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
+                // Urutan pagar: (1) autentikasi dan peran, (2) gerbang fitur, (3) persona presensi, (4) halaman. Gerbang fitur
+                // berdiri SEBELUM pagar persona: guru berpersona ganda yang persona presensinya hilang bersama fitur melihat
+                // panel fitur mati, bukan dialihkan diam-diam ke portal guru. Persona tetap diperiksa sebelum halaman dipasang.
+                element: <ProtectedRoute allowedRoles={['pegawai']} />,
                 children: [
-                    // Portal presensi: sesi yang menyatakan fitur mati tidak memasang halaman (tanpa GET).
                     {
                         element: <GerbangFiturPresensi portalAsal="presensi-pegawai" />,
                         children: [
-                            { path: '', element: <PresensiHariIni /> },
-                            { path: 'riwayat', element: <RiwayatPresensi /> },
+                            {
+                                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
+                                children: [
+                                    { path: '', element: <PresensiHariIni /> },
+                                    { path: 'riwayat', element: <RiwayatPresensi /> },
+                                ],
+                            },
                         ],
                     },
                 ]

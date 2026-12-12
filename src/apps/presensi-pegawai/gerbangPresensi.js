@@ -9,9 +9,14 @@ export const JALUR_PORTAL_PRESENSI = '/dashboard/presensi-pegawai';
 export const PENJELASAN_FITUR_MATI = 'Fitur ini belum dinyalakan untuk sekolah, jadi halaman tidak dibuka. '
   + 'Hubungi pengelola Absenin Aja bila presensi pegawai perlu dipakai.';
 
-export const JUDUL_SANDI_PRESENSI_SAJA = 'Ganti password belum tersedia di sesi presensi';
-export const PENJELASAN_SANDI_PRESENSI_SAJA = 'Sesi ini hanya untuk presensi pegawai, sehingga password tidak dapat '
-  + 'diganti dari sini. Lanjutkan presensi di portal presensi.';
+export const PENJELASAN_SESI_TERBATAS = 'Sesi presensi tidak dapat memuat ulang status fitur karena konteksnya terbatas. '
+  + 'Masuk kembali untuk memperbarui status fitur dan persona.';
+export const PESAN_STATUS_MASIH_MATI = 'Status sudah diperbarui. Fitur masih belum dinyalakan untuk sekolah.';
+
+/** Penanda state rute pengalihan dari /akun/ganti-password; portal presensi menampilkan penjelasannya. */
+export const INFO_SANDI_PRESENSI_SAJA = 'sandi-presensi-saja';
+export const PENJELASAN_SANDI_PRESENSI_SAJA = 'Ganti password belum tersedia di sesi presensi. Sesi ini hanya untuk presensi pegawai, '
+  + 'jadi password tidak dapat diganti dari sini.';
 
 /** Judul panel fitur mati: admin sekolah memakai kalimat pengaturan, portal lain kalimat presensi. */
 export const judulFiturMati = (portalAsal) => (portalAsal === 'admin-sekolah' ? PESAN_FITUR_MATI_ADMIN : PESAN_FITUR_MATI);

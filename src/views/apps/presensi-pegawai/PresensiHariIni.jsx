@@ -20,6 +20,7 @@ import {
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
 import ChipStatusPresensi from 'src/apps/presensi-pegawai/ChipStatusPresensi';
 import CatatanPemantauan from 'src/apps/presensi-pegawai/CatatanPemantauan';
+import InfoPengalihan from 'src/apps/presensi-pegawai/InfoPengalihan';
 import { PanelGalat, PanelMemuat } from 'src/apps/presensi-pegawai/PanelKeadaan';
 import useJedaTombol from 'src/apps/presensi-pegawai/useJedaTombol';
 
@@ -181,6 +182,7 @@ const PresensiHariIni = () => {
       <Box sx={{ maxWidth: 560, mx: 'auto', display: 'grid', gap: 2 }}>
         <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Presensi Hari Ini</Typography>
+          <InfoPengalihan />
           <CatatanPemantauan sx={{ mt: 1 }} />
         </Box>
         {isi}
