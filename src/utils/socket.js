@@ -1,33 +1,27 @@
-// src/utils/socket.ts
+// Soket WhatsApp. TIDAK tersambung saat modul dimuat (`autoConnect: false`): `pakaiSoket` menyambungnya untuk konsumen aktif
+// dan memutusnya saat konsumen terakhir lepas atau sesi berakhir (`utils/soketSesi.js`). Lihat `soketKonsumen.js`.
 import { io } from 'socket.io-client'
 import { logDev } from './konsolDev.js'
+import { buatPengelolaSoket, opsiSoket } from './soketKonsumen.js'
+import { daftarkanPemutusSoket } from './soketSesi.js'
 
-const SOCKET_URL  = import.meta.env.VITE_SOCKET_URL
-const SOCKET_PATH = import.meta.env.VITE_SOCKET_PATH
+const konfigurasi = opsiSoket(import.meta.env)
 
-if (!SOCKET_URL || !SOCKET_PATH) {
-  throw new Error('Env VITE_SOCKET_URL / VITE_SOCKET_PATH belum diset')
-}
+const pengelola = buatPengelolaSoket(
+  () => io(konfigurasi.url, konfigurasi.opsi),
+  (soket) => {
+    soket.on('connect', () => logDev.info('[socket] connected', soket.id))
+    soket.on('connect_error', (err) => logDev.error('[socket] connect_error', err.message))
+    soket.io.on('reconnect_attempt', (n) => logDev.warn('[socket] reconnect_attempt', n))
+  },
+)
 
-const transports = (import.meta.env.VITE_SOCKET_TRANSPORTS ?? 'websocket,polling')
-  .split(',')
-  .map(s => s.trim())
+// Sesi berakhir: pendengar konsumen dilepas dan soket diputus tanpa menunggu layarnya dilepas.
+daftarkanPemutusSoket(() => pengelola.putuskanSemua())
 
-const timeout = Number(import.meta.env.VITE_SOCKET_TIMEOUT ?? 20000)
-
-export const socket = io(SOCKET_URL, {
-  path: SOCKET_PATH,
-  transports,
-  withCredentials: true,
-  reconnection: true,
-  reconnectionAttempts: Infinity,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000,
-  timeout,
-})
-
-socket.on('connect', () => logDev.info('[socket] connected', socket.id))
-socket.on('connect_error', (err) => logDev.error('[socket] connect_error', err.message))
-socket.on('reconnect_attempt', (n) => logDev.warn('[socket] reconnect_attempt', n))
-
-export default socket
+/**
+ * Memasang pendengar satu konsumen (nama peristiwa ke fungsi) dan menyambung soket bila ini konsumen pertama.
+ * @returns {() => void} pelepas; dipanggil saat konsumen dilepas
+ */
+export const pakaiSoket = (pendengar) => pengelola.pakai(pendengar)
+export const putuskanSoket = () => pengelola.putuskanSemua()

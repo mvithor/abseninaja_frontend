@@ -10,6 +10,8 @@
 //  3. `bersihkanCachePrivat`: perpindahan portal, persona dicabut (403), atau sekolah dan persona di konteks berubah pada
 //     sesi yang sama. Semua kueri dibuang kecuali daftar putih kunci netral (`AKAR_KUNCI_NETRAL`).
 
+import { putuskanSoketSesi } from './soketSesi.js';
+
 /** Nomor generasi sesi tab ini. Naik tiap kali sesi berakhir, berganti akun, atau dihentikan karena tab lain. */
 let generasiSesi = 0;
 
@@ -99,6 +101,7 @@ export function pasangPembersihCacheSesi({ store, queryClient, saatBerakhir }) {
       naikkanGenerasiSesi();
       queryClient.clear();
       hapusSisaPenyimpanan();
+      putuskanSoketSesi();
       saatBerakhir?.();
     }
   });

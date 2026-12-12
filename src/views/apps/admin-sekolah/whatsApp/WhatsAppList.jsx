@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AlertTitle,
@@ -52,16 +52,24 @@ const WhatsAppList = () => {
     error: queryError,
   } = useStatusWhatsapp();
 
+  // Sesi yang sedang menunggu QR, dibaca pendengar soket lewat ref: pendengar dipasang SEKALI selama layanan aktif, jadi
+  // berpindah sesi tidak memutus dan menyambung ulang soket (QR yang dikirim server tepat sesudah GET tidak boleh terlewat).
+  const sesiAktifRef = useRef(null);
+  useEffect(() => { sesiAktifRef.current = currentSessionId; }, [currentSessionId]);
+
   // Pendengar socket HANYA dipasang ketika layanan WhatsApp benar-benar aktif.
   // Saat `aktif === false` atau status belum diketahui, `src/utils/socket` tidak dimuat sama sekali.
+  // Soket tersambung hanya selama halaman ini terpasang: pelepas dari `pakaiSoket` melepas pendengar dan, bila ini konsumen
+  // terakhir, memutus soket (tanpa percobaan sambung ulang sesudahnya).
   useEffect(() => {
     if (!bolehPasangSocketWhatsapp({ fiturAktif })) return undefined;
 
     let dibatalkan = false;
-    let socketAktif = null;
+    let lepasSoket = null;
+    const sesiCocok = (sekolahId) => String(sesiAktifRef.current) === String(sekolahId);
 
     const handleQr = ({ sekolah_id, qr }) => {
-      if (String(currentSessionId) === String(sekolah_id)) {
+      if (sesiCocok(sekolah_id)) {
         setQrCode(qr);
         setOpenQrDialog(true);
       }
@@ -73,7 +81,7 @@ const WhatsAppList = () => {
         (prev) => perbaruiStatusSesiDiCache(prev, sekolah_id, 'connected'),
       );
 
-      if (String(currentSessionId) === String(sekolah_id)) {
+      if (sesiCocok(sekolah_id)) {
         setSuccess('Berhasil terhubung ke WhatsApp');
         setOpenQrDialog(false);
         setQrCode('');
@@ -88,13 +96,13 @@ const WhatsAppList = () => {
         (prev) => perbaruiStatusSesiDiCache(prev, sekolah_id, 'disconnected'),
       );
 
-      if (String(currentSessionId) === String(sekolah_id)) {
+      if (sesiCocok(sekolah_id)) {
         setError('Koneksi WhatsApp terputus. Pindai ulang QR untuk menghubungkan kembali.');
       }
     };
 
     const handleSessionError = ({ sekolah_id, message }) => {
-      if (String(currentSessionId) === String(sekolah_id)) {
+      if (sesiCocok(sekolah_id)) {
         setError(message || 'Terjadi kesalahan pada sesi WhatsApp.');
         setLoadingConnect(false);
       }
@@ -103,14 +111,13 @@ const WhatsAppList = () => {
     import('src/utils/socket')
       .then((mod) => {
         if (dibatalkan) return;
-        const s = mod?.default;
-        if (!s) return;
-        socketAktif = s;
+        lepasSoket = mod.pakaiSoket({
+          qr: handleQr,
+          sessionConnected: handleConnected,
+          sessionDisconnected: handleDisconnected,
+          sessionError: handleSessionError,
+        });
         setGalatSocket('');
-        s.on('qr', handleQr);
-        s.on('sessionConnected', handleConnected);
-        s.on('sessionDisconnected', handleDisconnected);
-        s.on('sessionError', handleSessionError);
       })
       .catch(() => {
         // Lingkungan tanpa konfigurasi socket tetap berjalan tanpa crash, tetapi admin diberi tahu.
@@ -119,14 +126,10 @@ const WhatsAppList = () => {
 
     return () => {
       dibatalkan = true;
-      if (socketAktif) {
-        socketAktif.off('qr', handleQr);
-        socketAktif.off('sessionConnected', handleConnected);
-        socketAktif.off('sessionDisconnected', handleDisconnected);
-        socketAktif.off('sessionError', handleSessionError);
-      }
+      lepasSoket?.();
+      lepasSoket = null;
     };
-  }, [fiturAktif, currentSessionId, queryClient]);
+  }, [fiturAktif, queryClient]);
 
   useEffect(() => {
     if (!error && !success) return undefined;

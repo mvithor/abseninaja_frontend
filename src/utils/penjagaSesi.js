@@ -18,6 +18,7 @@
 import { jwtDecode } from 'jwt-decode';
 import isTokenExpired from './isTokenExpired.js';
 import { bersihkanCachePrivat, naikkanGenerasiSesi } from './cacheSesi.js';
+import { putuskanSoketSesi } from './soketSesi.js';
 
 /** Kunci penyimpanan sesi bawaan aplikasi untuk store (store/persistensi.js: key 'root'). */
 export const KUNCI_PERSIST = 'persist:root';
@@ -122,6 +123,7 @@ export function pasangPenjagaSesi({
     identitasDihentikan = identitasSesi(store.getState().user);
     hentikanPenyimpanan?.();
     naikkanGenerasiSesi();
+    putuskanSoketSesi();
     queryClient.cancelQueries();
     queryClient.clear();
     saatSesiBerakhir?.();
@@ -193,6 +195,7 @@ export function pasangPenjagaSesi({
     if (!user?.accessToken || !isTokenExpired(user.accessToken)) return;
     queryClient.cancelQueries();
     queryClient.clear();
+    putuskanSoketSesi();
     saatSesiBerakhir?.();
   };
   const pewaktu = jedaPeriksaMs > 0 ? setInterval(periksaKedaluwarsa, jedaPeriksaMs) : null;
