@@ -10,17 +10,18 @@ import { pilihPresensiDinyatakanMati } from 'src/utils/sekolahSesi';
 import KartuPresensi from './KartuPresensi';
 import { sesiPresensiSaja } from './sesiPresensi';
 import {
-  PENJELASAN_FITUR_MATI, PENJELASAN_SESI_TERBATAS, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, judulFiturMati, tujuanKembaliGerbang,
+  PENJELASAN_FITUR_MATI, PENJELASAN_SESI_TERBATAS, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, PESAN_STATUS_TIDAK_PASTI, judulFiturMati, tujuanKembaliGerbang,
 } from './gerbangPresensi';
 
 /**
- * Gerbang rute presensi (admin, kepala sekolah, portal staf dan guru). Bila sesi MENYATAKAN `presensi_pegawai` mati,
+ * Gerbang rute presensi (admin, kepala sekolah, portal staf dan guru). Bila sesi MENYATAKAN `presensi_pegawai` mati (larik fitur diketahui dan tanpa kunci itu),
  * halaman tidak dipasang: tanpa GET data, hanya panel "fitur tidak aktif" dengan jalan kembali. Sesi yang tidak tahu
- * (server lama, sekolah null, `fiturAktif` hilang) tidak diblokir; 403 FITUR_TIDAK_AKTIF dari server tetap ditangani
- * halaman untuk sakelar yang berubah saat sesi berjalan.
+ * (server lama, `fiturAktif` hilang atau null, sesi hasil muat ulang yang belum menerima konteks segar, atau akun tanpa identitas
+ * sekolah) tidak diblokir; 403 FITUR_TIDAK_AKTIF dari server tetap ditangani halaman untuk sakelar yang berubah saat sesi berjalan.
  *
  * Status fitur dibaca dari GET konteks (`useKonteks`, segar 60 detik). Panel memberi tombol "Muat ulang status" yang memakai
- * kueri konteks yang sama (permintaan yang sedang berjalan dipakai bersama, bukan GET baru). Sesi presensi terbatas (SAJA)
+ * kueri konteks yang sama (permintaan yang sedang berjalan dipakai bersama, bukan GET baru). Status dinyatakan "sudah diperbarui"
+ * hanya bila jawabannya membawa larik `fiturAktif`; GET sukses tanpa larik menampilkan "belum dapat dipastikan". Sesi presensi terbatas (SAJA)
  * hanya punya konteks terbatas tanpa status fitur, jadi panel menjelaskannya dan menawarkan "Masuk kembali".
  *
  * Pada portal presensi gerbang ini berdiri SESUDAH autentikasi dan peran tetapi SEBELUM pagar persona presensi, supaya guru
@@ -49,6 +50,7 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
     const mulai = Date.now();
     const kunci = kunciKonteks(user?.userId, user?.accessToken);
     let berhasil = false;
+    let adaBukti = false;
     try {
       // Luring: refetch akan dijeda tanpa akhir; langsung dilaporkan belum terbaca.
       if (onlineManager.isOnline()) {
@@ -58,13 +60,18 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
         // berstatus success, tidak dijeda, dan datanya benar-benar diperbarui sesudah klik (tanpa pengamat aktif tidak ada GET, jadi data lama tidak dihitung).
         const keadaan = queryClient.getQueryState?.(kunci);
         berhasil = keadaan?.status === 'success' && keadaan.fetchStatus === 'idle' && (keadaan.dataUpdatedAt ?? 0) >= mulai;
+        // Bukti status fitur: jawaban membawa larik `fiturAktif`. GET sukses tanpa larik (server campuran, jalur terbatas) hanya
+        // memperbarui bidang lain dan tidak boleh dilaporkan sebagai status yang sudah diperbarui.
+        adaBukti = berhasil && Array.isArray(keadaan.data?.fiturAktif);
       }
     } catch {
       berhasil = false;
     }
     if (!terpasang.current) return;
     setMemuat(false);
-    setHasil(berhasil ? { jenis: 'status', teks: PESAN_STATUS_MASIH_MATI } : { jenis: 'alert', teks: PESAN_STATUS_GAGAL });
+    if (!berhasil) setHasil({ jenis: 'alert', teks: PESAN_STATUS_GAGAL });
+    else if (!adaBukti) setHasil({ jenis: 'alert', teks: PESAN_STATUS_TIDAK_PASTI, tidakPasti: true });
+    else setHasil({ jenis: 'status', teks: PESAN_STATUS_MASIH_MATI });
   };
 
   return (
@@ -85,9 +92,11 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
             {memuat ? 'Memuat ulang...' : (hasil?.jenis === 'alert' ? 'Coba lagi' : 'Muat ulang status')}
           </Button>
         )}
+        {/* Status belum dapat dipastikan: masuk kembali memuat ulang status dan persona dari login. */}
+        {!terbatas && hasil?.tidakPasti && <Button onClick={keluar} variant="outlined" sx={{ minHeight: 44 }}>Masuk kembali</Button>}
         {kembali ? (
           <Button component={Link} to={kembali.path} variant="outlined" sx={{ minHeight: 44 }}>{kembali.label}</Button>
-        ) : (!terbatas && <Button onClick={keluar} variant="outlined" sx={{ minHeight: 44 }}>Keluar</Button>)}
+        ) : (!terbatas && !hasil?.tidakPasti && <Button onClick={keluar} variant="outlined" sx={{ minHeight: 44 }}>Keluar</Button>)}
       </Box>
     </KartuPresensi>
   );

@@ -5,7 +5,10 @@
 //    `user`; di dalamnya hanya bidang yang dibutuhkan merehidrasi sesi (BIDANG_USER_DISIMPAN, transform). `email`
 //    tidak disimpan (klaim token, dibaca ulang saat rehidrasi). `timezone_sekolah` DISIMPAN: reducer `user` versi sebelum
 //    SES-W menangani REHYDRATE dengan mengubah state bila snapshot tidak memuat zona, dan Redux Persist lalu melewati seluruh
-//    irisan `user` (sesi hilang pada rollback atau dokumen versi lama, terutama zona WITA dan WIT). Snapshot tetap kompatibel
+//    irisan `user` (sesi hilang pada rollback atau dokumen versi lama, terutama zona WITA dan WIT). `fiturAktifDiketahui` (larik
+//    fitur diketahui atau tidak) TIDAK disimpan: format snapshot sama dengan sebelum FITUR-W, jadi pembaca dan penulis versi
+//    lama tidak dapat meninggalkan penanda basi. Saat rehidrasi penanda selalu false sampai login atau konteks membawa larik.
+//    Snapshot tetap kompatibel
 //    dengan pembaca lama selama zona (dan bidang lain yang dibacanya saat REHYDRATE) ada. Adaptor penyimpanan berpemilik
 //    (`penyimpananBerpemilik.js`) memeriksa kepemilikan SAAT tulis. Isi kunci ini yang bukan `user` (`customizer`, `sidebar`,
 //    `pendaftaran` dari tab versi lama) tidak pernah dimuat ke state, pada versi persist berapa pun (`rekonsiliasiDaftarIzin`).
@@ -56,6 +59,11 @@ export const transformSesi = createTransform(
   (user) => {
     if (!user || typeof user !== 'object') return user;
     const hasil = { ...keadaanAwalUser, ...ambilBidang(user, BIDANG_USER_DISIMPAN) };
+    // Larik fitur dari penyimpanan TIDAK PERNAH dianggap diketahui: snapshot apa pun (baru, lama, atau ditulis ulang tab versi
+    // lama) tidak membawa bukti asal larik itu. Penanda naik menjadi true hanya oleh login atau konteks yang membawa larik pada
+    // sesi ini. Penanda di snapshot (versi percobaan) tidak ada di daftar izin sehingga sudah terbuang di sini.
+    hasil.fiturAktifDiketahui = false;
+    if (!Array.isArray(hasil.fiturAktif)) hasil.fiturAktif = [];
     if (hasil.accessToken) {
       let klaim = {};
       try { klaim = jwtDecode(hasil.accessToken) ?? {}; } catch { /* token tak terbaca: nilai bawaan */ }

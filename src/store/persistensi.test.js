@@ -31,6 +31,7 @@ before(async () => {
     customizer: 'src/store/customizer/CustomizerSlice.js',
     sidebar: 'src/store/apps/sidebar/sidebarSlice.js',
     cache: 'src/utils/cacheSesi.js',
+    sekolah: 'src/utils/sekolahSesi.js',
     persist: 'redux-persist',
     rtk: '@reduxjs/toolkit',
     redux: 'redux',
@@ -549,5 +550,205 @@ describe('rollback: reducer user ASLI dari 1ca956a membaca snapshot yang ditulis
     const b = await buatStore(p);
     assert.equal(b.store.getState().user.timezone_sekolah, 'Asia/Makassar');
     assert.equal(b.store.getState().user.accessToken, akun.accessToken);
+  });
+});
+
+describe('larik fitur diketahui atau tidak (FITUR-W putaran 2): penanda TIDAK disimpan, rehidrasi selalu tidak diketahui', () => {
+  const SEKOLAH = { sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs' };
+  const MATI = (user) => m.sekolah.fiturDinyatakanMati(user, 'presensi_pegawai');
+  const sesiTertulis = (p) => JSON.parse(JSON.parse(p.isi.get('persist:root')).user);
+  const BIDANG_SEBELUM_FITUR_W = [
+    'name', 'role', 'userId', 'accessToken', 'isLoggedIn', 'deviceId', 'isKepalaJurusan', 'isGuruMapel', 'personas',
+    'daftarPersona', 'sekolahNama', 'sekolahId', 'bentukPendidikan', 'fiturAktif', 'timezone_sekolah',
+  ];
+  /** Tulis ulang `user` di persist:root lewat fungsi `ubah` (objek bidang), seperti tab versi lain. */
+  const ubahTersimpan = (p, ubah) => {
+    const akar = JSON.parse(p.isi.get('persist:root'));
+    akar.user = JSON.stringify(ubah(JSON.parse(akar.user)));
+    p.isi.set('persist:root', JSON.stringify(akar));
+  };
+  /** Reducer user ASLI sebelum SES-W (1ca956a) dengan konfigurasi persist lama: satu kunci root, tanpa daftar izin. */
+  async function buatStoreLama(penyimpanan) {
+    const akar = m.redux.combineReducers({
+      user: m.userLama.default, customizer: m.customizer.default, sidebar: m.sidebar.default, pendaftaran: m.pendaftaran.default,
+    });
+    const store = m.rtk.configureStore({
+      reducer: m.persist.persistReducer({ key: 'root', storage: penyimpanan.mesin, timeout: 0 }, akar),
+      middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
+    });
+    const persistor = m.persist.persistStore(store);
+    await new Promise((resolve) => {
+      if (persistor.getState().bootstrapped) resolve();
+      else persistor.subscribe(() => { if (persistor.getState().bootstrapped) resolve(); });
+    });
+    return { store, persistor };
+  }
+  const tulisTabLama = async (p, aksi) => {
+    const lama = await buatStoreLama(p);
+    aksi(lama.store);
+    await lama.persistor.flush();
+    await jeda();
+    return lama;
+  };
+
+  it('penanda tidak ada di daftar izin dan snapshot berformat sama dengan sebelum FITUR-W', async () => {
+    assert.ok(!m.persistensi.BIDANG_USER_DISIMPAN.includes('fiturAktifDiketahui'));
+    assert.deepEqual([...m.persistensi.BIDANG_USER_DISIMPAN], BIDANG_SEBELUM_FITUR_W);
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(21, { ...SEKOLAH, sekolahId: 21, fiturAktif: ['presensi_pegawai'] })));
+    await a.persistor.flush();
+    await jeda();
+    const tertulis = sesiTertulis(p);
+    assert.equal(a.store.getState().user.fiturAktifDiketahui, true, 'dalam sesi ini penanda true');
+    assert.ok(!('fiturAktifDiketahui' in tertulis), 'tidak ikut tertulis');
+    assert.deepEqual(Object.keys(tertulis).sort(), BIDANG_SEBELUM_FITUR_W.filter((k) => k !== 'email').sort());
+    assert.deepEqual(tertulis.fiturAktif, ['presensi_pegawai']);
+  });
+
+  it('muat ulang dari snapshot yang ditulis kode baru: larik pulih apa adanya, penanda SELALU false, gerbang tidak memblokir', async () => {
+    for (const fitur of [undefined, [], ['lad'], ['lad', 'presensi_pegawai']]) {
+      const p = buatPenyimpanan();
+      const a = await buatStore(p);
+      a.store.dispatch(m.user.setUser(AKUN(22, { ...SEKOLAH, ...(fitur === undefined ? {} : { fiturAktif: fitur }) })));
+      await a.persistor.flush();
+      await jeda();
+      const b = await buatStore(p);
+      const user = b.store.getState().user;
+      assert.equal(user.isLoggedIn, true);
+      assert.equal(user.sekolahNama, 'MTs Contoh');
+      assert.equal(user.fiturAktifDiketahui, false, JSON.stringify(fitur));
+      assert.deepEqual(user.fiturAktif, fitur ?? []);
+      assert.equal(MATI(user), false, JSON.stringify(fitur));
+      assert.equal(m.sekolah.pilihPresensiDinyatakanMati(b.store.getState()), false);
+      assert.equal(m.sekolah.fiturAktifUntukMenu(user), null, 'menu: item bertanda tersembunyi sampai konteks tiba');
+    }
+  });
+
+  it('sesudah rehidrasi, konteks yang MEMBAWA larik menaikkan status; konteks tanpa larik tidak', async () => {
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(23, { ...SEKOLAH, fiturAktif: [] })));
+    await a.persistor.flush();
+    await jeda();
+    const b = await buatStore(p);
+    b.store.dispatch(m.user.setKonteks({ ...SEKOLAH, persona: [] }));
+    assert.equal(b.store.getState().user.fiturAktifDiketahui, false);
+    assert.equal(MATI(b.store.getState().user), false);
+    b.store.dispatch(m.user.setKonteks({ ...SEKOLAH, fiturAktif: [] }));
+    assert.equal(b.store.getState().user.fiturAktifDiketahui, true);
+    assert.equal(MATI(b.store.getState().user), true, '[] eksplisit dari konteks segar memblokir');
+    b.store.dispatch(m.user.setDataSekolah({ fiturAktif: ['presensi_pegawai'] }));
+    assert.equal(MATI(b.store.getState().user), false);
+    assert.deepEqual(m.sekolah.fiturAktifUntukMenu(b.store.getState().user), ['presensi_pegawai']);
+  });
+
+  it('snapshot dengan penanda dari versi percobaan (true atau false, sah atau tidak) diabaikan: selalu false', async () => {
+    for (const penanda of [true, false, 'ya', null, 1]) {
+      const p = buatPenyimpanan(isiLama(AKUN(24)));
+      ubahTersimpan(p, (user) => ({ ...user, ...SEKOLAH, fiturAktif: [], fiturAktifDiketahui: penanda }));
+      const b = await buatStore(p);
+      const user = b.store.getState().user;
+      assert.equal(user.isLoggedIn, true);
+      assert.equal(user.fiturAktifDiketahui, false, `penanda ${JSON.stringify(penanda)}`);
+      assert.equal(MATI(user), false);
+    }
+  });
+
+  it('snapshot lama (tanpa penanda): semua bentuk dibaca tidak diketahui; larik rusak menjadi []; sesi tetap login', async () => {
+    const kasus = [
+      [{ fiturAktif: ['lad', 'presensi_pegawai'], ...SEKOLAH }, ['lad', 'presensi_pegawai']],
+      [{ fiturAktif: ['lad'], ...SEKOLAH }, ['lad']],
+      [{ fiturAktif: [], ...SEKOLAH }, []],
+      [{ fiturAktif: [], sekolahNama: null, bentukPendidikan: null }, []],
+      [{ ...SEKOLAH }, []],
+      [{ fiturAktif: null, ...SEKOLAH }, []],
+      [{ fiturAktif: 'presensi_pegawai', ...SEKOLAH }, []],
+    ];
+    for (const [tambahan, larik] of kasus) {
+      const p = buatPenyimpanan(isiLama(AKUN(25)));
+      ubahTersimpan(p, (user) => {
+        const baru = { ...user, ...tambahan };
+        if (!('fiturAktif' in tambahan)) delete baru.fiturAktif;
+        return baru;
+      });
+      const b = await buatStore(p);
+      const user = b.store.getState().user;
+      assert.equal(user.isLoggedIn, true, JSON.stringify(tambahan));
+      assert.equal(user.fiturAktifDiketahui, false, JSON.stringify(tambahan));
+      assert.deepEqual(user.fiturAktif, larik);
+      assert.equal(MATI(user), false, 'tidak ada keadaan lama atau ambigu yang memblokir');
+    }
+  });
+
+  it('sesi presensi terbatas (SAJA) dari snapshot: jawaban konteks terbatas tanpa larik tidak pernah memblokir', async () => {
+    const p = buatPenyimpanan(isiLama(AKUN(26)));
+    ubahTersimpan(p, (user) => ({ ...user, ...SEKOLAH, sekolahId: 5, fiturAktif: [] }));
+    const b = await buatStore(p);
+    b.store.dispatch(m.user.setKonteks({ sekolah_id: 5, persona: [{ kode: 'presensi_pegawai' }] }));
+    assert.equal(b.store.getState().user.fiturAktifDiketahui, false);
+    assert.equal(MATI(b.store.getState().user), false);
+  });
+
+  it('LAMA ke BARU: tab versi lama (reducer 1ca956a asli) mengubah larik lalu menulis ulang; kode baru membaca tidak diketahui, menu dan gerbang mengikuti larik sesudah konteks', async () => {
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(27, { ...SEKOLAH, fiturAktif: ['lad'] })));
+    await a.persistor.flush();
+    await jeda();
+    await tulisTabLama(p, (toko) => toko.dispatch(m.userLama.setDataSekolah({ fiturAktif: ['lad', 'presensi_pegawai'] })));
+    const b = await buatStore(p);
+    let user = b.store.getState().user;
+    assert.deepEqual(user.fiturAktif, ['lad', 'presensi_pegawai'], 'larik yang ditulis tab lama terbaca');
+    assert.equal(user.fiturAktifDiketahui, false);
+    assert.equal(MATI(user), false, 'sebelum konteks: tidak memblokir');
+    assert.equal(m.sekolah.fiturAktifUntukMenu(user), null);
+    b.store.dispatch(m.user.setKonteks({ ...SEKOLAH, fiturAktif: ['lad', 'presensi_pegawai'] }));
+    user = b.store.getState().user;
+    assert.equal(user.fiturAktifDiketahui, true);
+    assert.deepEqual(m.sekolah.fiturAktifUntukMenu(user), ['lad', 'presensi_pegawai']);
+    assert.equal(MATI(user), false);
+    b.store.dispatch(m.user.setKonteks({ ...SEKOLAH, fiturAktif: ['lad'] }));
+    assert.equal(MATI(b.store.getState().user), true, 'konteks berikutnya tanpa presensi memblokir');
+  });
+
+  it('LAMA ke BARU: tab lama menulis [] dari konteks campuran (null) sesudah kode baru menyimpan larik berisi: tidak memblokir sebelum konteks', async () => {
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(28, { ...SEKOLAH, fiturAktif: ['presensi_pegawai'] })));
+    await a.persistor.flush();
+    await jeda();
+    await tulisTabLama(p, (toko) => toko.dispatch(m.userLama.setDataSekolah({ fiturAktif: null })));
+    assert.deepEqual(sesiTertulis(p).fiturAktif, [], 'tab lama menulis [] ');
+    const b = await buatStore(p);
+    const user = b.store.getState().user;
+    assert.equal(user.sekolahNama, 'MTs Contoh');
+    assert.equal(user.fiturAktifDiketahui, false);
+    assert.equal(MATI(user), false, 'tanpa penanda tersimpan, [] hasil tulis tab lama tidak memblokir');
+    b.store.dispatch(m.user.setKonteks({ ...SEKOLAH, fiturAktif: ['presensi_pegawai'] }));
+    assert.deepEqual(m.sekolah.fiturAktifUntukMenu(b.store.getState().user), ['presensi_pegawai']);
+  });
+
+  it('LAMA ke BARU: tulis ulang tab lama tanpa mengubah apa pun, lalu dibaca kode baru dan ditulis lagi: sesi dan larik utuh', async () => {
+    for (const fitur of [undefined, [], ['presensi_pegawai']]) {
+      const akun = AKUN(29, { ...SEKOLAH, ...(fitur === undefined ? {} : { fiturAktif: fitur }) });
+      const p = buatPenyimpanan();
+      const baru = await buatStore(p);
+      baru.store.dispatch(m.user.setUser(akun));
+      await baru.persistor.flush();
+      await jeda();
+      const lama = await tulisTabLama(p, () => {});
+      const user = lama.store.getState().user;
+      assert.equal(user.isLoggedIn, true, 'sesi tetap login pada reducer lama');
+      assert.equal(user.accessToken, akun.accessToken);
+      assert.equal(user.sekolahNama, 'MTs Contoh');
+      assert.deepEqual(user.fiturAktif, fitur ?? []);
+      const lagi = await buatStore(p);
+      const u = lagi.store.getState().user;
+      assert.equal(u.isLoggedIn, true);
+      assert.equal(u.accessToken, akun.accessToken);
+      assert.deepEqual(u.fiturAktif, fitur ?? []);
+      assert.equal(u.fiturAktifDiketahui, false);
+    }
   });
 });
