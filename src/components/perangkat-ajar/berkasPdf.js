@@ -15,24 +15,57 @@ const PENANDA_KOSONG = '\u0000kosong';
 /** Galat berkode untuk berkas yang bukan PDF; `kode` dibaca pemanggil, `message` siap tampil. */
 export const galatBukanPdf = () => Object.assign(new Error(PESAN_BUKAN_PDF), { kode: KODE_BUKAN_PDF });
 
+/** Memecah header menjadi pasangan nama=nilai; titik koma di dalam tanda kutip tidak memisahkan, `\"` dan `\\` di dalamnya dibuka. */
+const uraiParameter = (header) => {
+  const hasil = [];
+  let nama = '';
+  let nilai = '';
+  let bagian = 'nama';
+  let dalamKutip = false;
+  const tutup = () => {
+    const kunci = nama.trim().toLowerCase();
+    if (kunci !== '' && bagian === 'nilai') hasil.push([kunci, nilai.trim()]);
+    nama = '';
+    nilai = '';
+    bagian = 'nama';
+  };
+  for (let i = 0; i < header.length; i += 1) {
+    const huruf = header[i];
+    if (dalamKutip) {
+      if (huruf === '\\' && i + 1 < header.length) { i += 1; nilai += header[i]; } else if (huruf === '"') dalamKutip = false;
+      else nilai += huruf;
+    } else if (huruf === '"' && bagian === 'nilai') dalamKutip = true;
+    else if (huruf === ';') tutup();
+    else if (huruf === '=' && bagian === 'nama') bagian = 'nilai';
+    else if (bagian === 'nama') nama += huruf;
+    else nilai += huruf;
+  }
+  tutup();
+  return hasil;
+};
+
 /**
  * Nama berkas dari header Content-Disposition, sudah disanitasi (tanpa jalur, karakter kendali, atau `..`). `null` bila
- * header tidak memuat nama yang dapat dipakai; pemanggil lalu memakai nama cadangan. Pengodean persen yang rusak tidak melempar.
+ * header tidak memuat nama yang dapat dipakai; pemanggil lalu memakai nama cadangan. Parameter berpetik dibaca utuh (titik
+ * koma di dalam tanda kutip tetap bagian nama). `filename*` (RFC 5987) diutamakan atas `filename`; keduanya disanitasi dengan
+ * aturan yang sama (`bersihkanNamaBerkas`). Pengodean persen yang rusak tidak melempar.
  */
 export const namaDariContentDisposition = (header) => {
   if (typeof header !== 'string' || header === '') return null;
+  const parameter = uraiParameter(header);
+  const nilaiDari = (kunci) => parameter.find(([k]) => k === kunci)?.[1];
   let mentah = null;
-  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header);
-  if (utf8) {
+  const bertanda = nilaiDari('filename*');
+  if (typeof bertanda === 'string') {
+    // charset'bahasa'nilai-berkode-persen; hanya bagian sesudah tanda kutip kedua yang berisi nama.
+    const tanpaAwalan = bertanda.replace(/^[^']*'[^']*'/, '');
     try {
-      mentah = decodeURIComponent(utf8[1].trim());
+      mentah = decodeURIComponent(tanpaAwalan);
     } catch {
-      mentah = utf8[1].trim();
+      mentah = tanpaAwalan;
     }
-  } else {
-    const biasa = /filename="?([^";]+)"?/i.exec(header);
-    mentah = biasa ? biasa[1] : null;
   }
+  if (mentah === null || mentah.trim() === '') mentah = nilaiDari('filename') ?? null;
   if (mentah === null) return null;
   const bersih = bersihkanNamaBerkas(mentah, PENANDA_KOSONG);
   return bersih === PENANDA_KOSONG ? null : bersih;

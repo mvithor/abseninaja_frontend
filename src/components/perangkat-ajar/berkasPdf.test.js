@@ -57,6 +57,22 @@ describe('namaDariContentDisposition: nama disanitasi', () => {
     assert.equal(namaDariContentDisposition('attachment; filename="C:\\\\Windows\\\\x.pdf"'), 'C_Windows_x.pdf');
   });
 
+  it('parameter berpetik dibaca utuh: titik koma di dalam tanda kutip tetap bagian nama, untuk filename dan filename*', () => {
+    assert.equal(namaDariContentDisposition('attachment; filename="Rencana; semester 1.pdf"'), 'Rencana; semester 1.pdf');
+    assert.equal(namaDariContentDisposition("attachment; filename*=UTF-8''Rencana%3B%20semester%201.pdf"), 'Rencana; semester 1.pdf');
+    assert.equal(namaDariContentDisposition('attachment; filename="a;b.pdf"; size=10'), 'a;b.pdf');
+    assert.equal(namaDariContentDisposition('attachment; size=10; FILENAME="Silabus.pdf"'), 'Silabus.pdf');
+    assert.equal(namaDariContentDisposition('attachment; filename="x\\"y.pdf"'), 'x_y.pdf', 'tanda kutip lolos dibuka lalu disanitasi');
+  });
+
+  it('filename* diutamakan atas filename dan disanitasi dengan aturan yang sama (jalur, kendali, titik ganda)', () => {
+    assert.equal(namaDariContentDisposition("attachment; filename=\"lama.pdf\"; filename*=UTF-8''baru.pdf"), 'baru.pdf');
+    assert.equal(namaDariContentDisposition("attachment; filename*=UTF-8''..%2F..%2Fa%3Bb.pdf; filename=\"x.pdf\""), 'a;b.pdf');
+    assert.equal(namaDariContentDisposition('attachment; filename="../../a;b.pdf"'), 'a;b.pdf');
+    // filename* kosong jatuh ke filename.
+    assert.equal(namaDariContentDisposition("attachment; filename*=UTF-8''; filename=\"cadangan.pdf\""), 'cadangan.pdf');
+  });
+
   it('pengodean persen rusak tidak melempar; tanpa nama atau nama kosong menjadi null (pemanggil memakai cadangan)', () => {
     assert.doesNotThrow(() => namaDariContentDisposition("attachment; filename*=UTF-8''%E0%A4%A"));
     assert.equal(typeof namaDariContentDisposition("attachment; filename*=UTF-8''%E0%A4%A"), 'string');
