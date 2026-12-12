@@ -1,11 +1,13 @@
 // Menu sidebar menurut data sekolah di sesi: Kehadiran Pegawai (kepala sekolah) dan Pengaturan Presensi Pegawai (admin
 // sekolah) hanya tampil bila `fiturAktif` memuat presensi_pegawai, dan subjudul kepala mengikuti bentuk pendidikan.
 // Berkas menu yang dipakai adalah berkas NYATA (dibundel dengan ikon tiruan), jadi uji ikut gagal bila tanda di menu hilang.
+import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { muatModulUji } from '../../../../utils/ujiKomponen.js';
+import { fiturAktifUntukMenu } from '../../../../utils/sekolahSesi.js';
 import {
   saringMenuFiturAktif, susunMenuPortal, susunMenuSekolah, terapkanLabelJabatanKepala,
 } from './menuSekolah.js';
@@ -13,8 +15,10 @@ import {
 let kepala;
 let admin;
 let guru;
+let usr;
 before(async () => {
   const m = await muatModulUji({
+    usr: 'src/store/apps/user/userSlice.js',
     kepala: 'src/layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx',
     admin: 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx',
     guru: 'src/layouts/full/vertical/sidebar/MenuItemsGuruSekolah.jsx',
@@ -22,6 +26,7 @@ before(async () => {
   kepala = m.kepala.default;
   admin = m.admin.default;
   guru = m.guru.default;
+  usr = m.usr;
 });
 
 /** Semua judul dan subjudul menu, termasuk anak, berurutan. */
@@ -77,6 +82,52 @@ describe('menu kepala sekolah menurut fiturAktif', () => {
     const tampil = susunMenuSekolah(kepala, { fiturAktif: FITUR_NYALA });
     assert.equal(tampil.find((i) => i.title === 'Kehadiran Pegawai').href, '/dashboard/kepala-sekolah/kehadiran-pegawai');
     assert.equal(susunMenuSekolah(kepala, { fiturAktif: FITUR_MATI }).length, kepala.length - 1);
+  });
+});
+
+describe('menu menurut tiga keadaan larik fitur di sesi (reducer asli): berisi, kosong eksplisit, tidak diketahui', () => {
+  const TOKEN = `x.${Buffer.from(JSON.stringify({ userId: 3, exp: 4102444800 })).toString('base64url')}.y`;
+  const menuDari = (menu, state) => judulSemua(susunMenuSekolah(menu, { fiturAktif: fiturAktifUntukMenu(state.user) }));
+  const sesiDari = (...aksi) => {
+    let state = usr.default(undefined, { type: '@@init' });
+    [usr.setUser({ name: 'U', role: 'admin sekolah', userId: 3, accessToken: TOKEN, sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs' }), ...aksi]
+      .forEach((a) => { state = usr.default(state, a); });
+    return { user: state };
+  };
+  const dengan = (fiturAktif) => ({ ...SEKOLAH_UJI, ...(fiturAktif === undefined ? {} : { fiturAktif }) });
+  const SEKOLAH_UJI = { sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs' };
+  const masuk = (fiturAktif) => ({
+    user: usr.default(undefined, usr.setUser({ name: 'U', role: 'admin sekolah', userId: 3, accessToken: TOKEN, ...dengan(fiturAktif) })),
+  });
+
+  it('berisi presensi_pegawai: item presensi tampil di menu admin dan kepala', () => {
+    const state = masuk(['lad', 'presensi_pegawai']);
+    assert.ok(menuDari(admin, state).includes('Pengaturan Presensi Pegawai'));
+    assert.ok(menuDari(kepala, state).includes('Kehadiran Pegawai'));
+  });
+
+  it('larik kosong eksplisit: item presensi tersembunyi', () => {
+    const state = masuk([]);
+    assert.ok(!menuDari(admin, state).includes('Pengaturan Presensi Pegawai'));
+    assert.ok(!menuDari(kepala, state).includes('Kehadiran Pegawai'));
+  });
+
+  it('tidak diketahui (login tanpa bidang, null, bukan larik): sama dengan server lama, item presensi tersembunyi dan menu lain utuh', () => {
+    [undefined, null, 'presensi_pegawai'].forEach((nilai) => {
+      const state = masuk(nilai);
+      assert.equal(fiturAktifUntukMenu(state.user), null, `penyusun menu menerima null untuk ${String(nilai)}`);
+      assert.ok(!menuDari(admin, state).includes('Pengaturan Presensi Pegawai'));
+      assert.deepEqual(menuDari(guru, state), judulSemua(guru), 'menu tanpa tanda tidak berubah');
+    });
+  });
+
+  it('konteks parsial sesudah larik diketahui tidak menghapusnya; konteks berlarik mengubah tidak diketahui menjadi diketahui', () => {
+    let state = sesiDari();
+    assert.ok(!menuDari(admin, state).includes('Pengaturan Presensi Pegawai'));
+    state = { user: usr.default(state.user, usr.setKonteks({ sekolahNama: 'MTs Contoh', fiturAktif: ['presensi_pegawai'] })) };
+    assert.ok(menuDari(admin, state).includes('Pengaturan Presensi Pegawai'));
+    state = { user: usr.default(state.user, usr.setKonteks({ sekolahNama: 'MTs Contoh' })) };
+    assert.ok(menuDari(admin, state).includes('Pengaturan Presensi Pegawai'), 'bidang yang tidak ada dibiarkan');
   });
 });
 
@@ -228,7 +279,8 @@ describe('sambungan ke SidebarItems', () => {
 
   it('menu SETIAP portal diteruskan dari susunMenuPortal (return, bukan sekadar dipanggil)', () => {
     assert.match(sumber, /from '\.\/menuSekolah'/);
-    assert.match(sumber, /fiturAktif: user\?\.fiturAktif/);
+    assert.match(sumber, /fiturAktif: fiturAktifUntukMenu\(user\),/);
+    assert.doesNotMatch(sumber, /fiturAktif: user\?\.fiturAktif/, 'larik mentah tidak boleh masuk menu tanpa memeriksa diketahui-tidaknya');
     assert.match(sumber, /labelJabatan: labelJabatanKepala\(user\?\.bentukPendidikan\)/);
     assert.match(sumber, /getUserPortals\(user\)\.flatMap\(\(portal\) => \(\s*susunMenuPortal\(portal\.key, MENU_BY_PORTAL\[portal\.key\] \|\| \[\], opsiMenu\)\s*\)\);/);
     assert.equal(sumber.match(/susunMenuPortal\(/g).length, 1);

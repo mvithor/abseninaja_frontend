@@ -31,6 +31,7 @@ before(async () => {
     customizer: 'src/store/customizer/CustomizerSlice.js',
     sidebar: 'src/store/apps/sidebar/sidebarSlice.js',
     cache: 'src/utils/cacheSesi.js',
+    sekolah: 'src/utils/sekolahSesi.js',
     persist: 'redux-persist',
     rtk: '@reduxjs/toolkit',
     redux: 'redux',
@@ -549,5 +550,160 @@ describe('rollback: reducer user ASLI dari 1ca956a membaca snapshot yang ditulis
     const b = await buatStore(p);
     assert.equal(b.store.getState().user.timezone_sekolah, 'Asia/Makassar');
     assert.equal(b.store.getState().user.accessToken, akun.accessToken);
+  });
+});
+
+describe('larik fitur diketahui atau tidak (FITUR-W) di persistensi sesi: Redux Persist dan reducer asli', () => {
+  const SEKOLAH = { sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs' };
+  const MATI = (user) => m.sekolah.fiturDinyatakanMati(user, 'presensi_pegawai');
+  const sesiTertulis = (p) => JSON.parse(JSON.parse(p.isi.get('persist:root')).user);
+  /** Tulis ulang `user` di persist:root lewat fungsi `ubah` (objek bidang), seperti tab versi lain. */
+  const ubahTersimpan = (p, ubah) => {
+    const akar = JSON.parse(p.isi.get('persist:root'));
+    akar.user = JSON.stringify(ubah(JSON.parse(akar.user)));
+    p.isi.set('persist:root', JSON.stringify(akar));
+  };
+
+  it('penanda ada di daftar izin dan ikut tertulis di snapshot', async () => {
+    assert.ok(m.persistensi.BIDANG_USER_DISIMPAN.includes('fiturAktifDiketahui'));
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(21, { ...SEKOLAH, fiturAktif: [] })));
+    await a.persistor.flush();
+    await jeda();
+    assert.equal(sesiTertulis(p).fiturAktifDiketahui, true);
+    assert.deepEqual(sesiTertulis(p).fiturAktif, []);
+  });
+
+  it('muat ulang: login parsial (sekolahNama tanpa fiturAktif) pulih sebagai tidak diketahui dan tidak memblokir presensi', async () => {
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(22, { ...SEKOLAH })));
+    await a.persistor.flush();
+    await jeda();
+    assert.equal(sesiTertulis(p).fiturAktifDiketahui, false);
+    const b = await buatStore(p);
+    const user = b.store.getState().user;
+    assert.equal(user.sekolahNama, 'MTs Contoh');
+    assert.equal(user.fiturAktifDiketahui, false);
+    assert.equal(MATI(user), false);
+    assert.equal(m.sekolah.pilihPresensiDinyatakanMati(b.store.getState()), false);
+  });
+
+  it('muat ulang: larik kosong eksplisit pulih sebagai diketahui dan memblokir; larik berisi presensi tidak memblokir', async () => {
+    for (const [fitur, mati] of [[[], true], [['lad'], true], [['lad', 'presensi_pegawai'], false]]) {
+      const p = buatPenyimpanan();
+      const a = await buatStore(p);
+      a.store.dispatch(m.user.setUser(AKUN(23, { ...SEKOLAH, fiturAktif: fitur })));
+      await a.persistor.flush();
+      await jeda();
+      const b = await buatStore(p);
+      assert.equal(b.store.getState().user.fiturAktifDiketahui, true, JSON.stringify(fitur));
+      assert.deepEqual(b.store.getState().user.fiturAktif, fitur);
+      assert.equal(MATI(b.store.getState().user), mati, JSON.stringify(fitur));
+    }
+  });
+
+  it('konteks parsial lalu muat ulang: status tetap, dan konteks berlarik yang tersimpan mengubahnya menjadi diketahui', async () => {
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(AKUN(24)));
+    a.store.dispatch(m.user.setKonteks({ ...SEKOLAH }));
+    await a.persistor.flush();
+    await jeda();
+    const b = await buatStore(p);
+    assert.equal(b.store.getState().user.fiturAktifDiketahui, false);
+    b.store.dispatch(m.user.setKonteks({ ...SEKOLAH, fiturAktif: [] }));
+    await b.persistor.flush();
+    await jeda();
+    assert.equal(sesiTertulis(p).fiturAktifDiketahui, true);
+    const c = await buatStore(p);
+    assert.equal(MATI(c.store.getState().user), true);
+  });
+
+  it('snapshot LAMA tanpa penanda: larik tersimpan berarti diketahui (semantik sebelumnya), bidang hilang berarti tidak diketahui', async () => {
+    const kasus = [
+      [{ fiturAktif: ['lad', 'presensi_pegawai'], ...SEKOLAH }, true, false],
+      [{ fiturAktif: ['lad'], ...SEKOLAH }, true, true],
+      [{ fiturAktif: [], ...SEKOLAH }, true, true],
+      [{ fiturAktif: [], sekolahNama: null, bentukPendidikan: null }, true, false],
+      [{ ...SEKOLAH }, false, false],
+      [{ fiturAktif: null, ...SEKOLAH }, false, false],
+    ];
+    for (const [tambahan, diketahui, mati] of kasus) {
+      const p = buatPenyimpanan(isiLama(AKUN(25)));
+      ubahTersimpan(p, (user) => {
+        const baru = { ...user, ...tambahan };
+        if (!('fiturAktif' in tambahan)) delete baru.fiturAktif;
+        return baru;
+      });
+      assert.ok(!('fiturAktifDiketahui' in sesiTertulis(p)), 'snapshot lama tidak punya penanda');
+      const b = await buatStore(p);
+      const user = b.store.getState().user;
+      assert.equal(user.isLoggedIn, true, JSON.stringify(tambahan));
+      assert.equal(user.fiturAktifDiketahui, diketahui, JSON.stringify(tambahan));
+      assert.ok(Array.isArray(user.fiturAktif), 'larik selalu larik');
+      assert.equal(MATI(user), mati, JSON.stringify(tambahan));
+    }
+  });
+
+  it('snapshot dengan penanda yang tidak sah (bukan boolean) atau bertentangan dengan larik dibaca aman', async () => {
+    const kasus = [
+      [{ fiturAktif: [], fiturAktifDiketahui: false, ...SEKOLAH }, false],
+      [{ fiturAktif: [], fiturAktifDiketahui: 'ya', ...SEKOLAH }, true],
+      [{ fiturAktif: null, fiturAktifDiketahui: true, ...SEKOLAH }, false],
+      [{ fiturAktif: 'presensi_pegawai', fiturAktifDiketahui: true, ...SEKOLAH }, false],
+    ];
+    for (const [tambahan, diketahui] of kasus) {
+      const p = buatPenyimpanan(isiLama(AKUN(26)));
+      ubahTersimpan(p, (user) => ({ ...user, ...tambahan }));
+      const b = await buatStore(p);
+      const user = b.store.getState().user;
+      assert.equal(user.isLoggedIn, true);
+      assert.equal(user.fiturAktifDiketahui, diketahui, JSON.stringify(tambahan));
+      assert.ok(Array.isArray(user.fiturAktif));
+      if (!diketahui) assert.equal(MATI(user), false);
+    }
+  });
+
+  it('rollback: reducer user ASLI sebelum SES-W membaca snapshot berpenanda, sesi pulih utuh dan data sekolah terbaca', async () => {
+    for (const fitur of [undefined, [], ['presensi_pegawai']]) {
+      const akun = AKUN(27, { ...SEKOLAH, ...(fitur === undefined ? {} : { fiturAktif: fitur }) });
+      const p = buatPenyimpanan();
+      const baru = await buatStore(p);
+      baru.store.dispatch(m.user.setUser(akun));
+      await baru.persistor.flush();
+      await jeda();
+      assert.equal(sesiTertulis(p).fiturAktifDiketahui, fitur !== undefined);
+      // Reducer lama: konfigurasi persist lama (satu kunci root, tanpa daftar izin), reducer user dari fixture.
+      const akar = m.redux.combineReducers({
+        user: m.userLama.default, customizer: m.customizer.default, sidebar: m.sidebar.default, pendaftaran: m.pendaftaran.default,
+      });
+      const lama = m.rtk.configureStore({
+        reducer: m.persist.persistReducer({ key: 'root', storage: p.mesin, timeout: 0 }, akar),
+        middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
+      });
+      const persistorLama = m.persist.persistStore(lama);
+      await new Promise((resolve) => {
+        if (persistorLama.getState().bootstrapped) resolve();
+        else persistorLama.subscribe(() => { if (persistorLama.getState().bootstrapped) resolve(); });
+      });
+      const user = lama.getState().user;
+      assert.equal(user.isLoggedIn, true, 'sesi tetap login pada reducer lama');
+      assert.equal(user.accessToken, akun.accessToken);
+      assert.equal(user.userId, 27);
+      assert.equal(user.sekolahNama, 'MTs Contoh');
+      assert.deepEqual(user.fiturAktif, fitur ?? []);
+      // Tulis balik oleh pembaca lama, lalu dibaca kode baru: sesi dan larik utuh, penanda masih boolean sah.
+      await persistorLama.flush();
+      await jeda();
+      const lagi = await buatStore(p);
+      const u = lagi.store.getState().user;
+      assert.equal(u.isLoggedIn, true);
+      assert.equal(u.accessToken, akun.accessToken);
+      assert.deepEqual(u.fiturAktif, fitur ?? []);
+      assert.equal(typeof u.fiturAktifDiketahui, 'boolean');
+      assert.equal(u.fiturAktifDiketahui, fitur !== undefined, 'penanda bertahan lewat penulisan balik pembaca lama');
+    }
   });
 });

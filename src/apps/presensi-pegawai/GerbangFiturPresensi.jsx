@@ -14,9 +14,9 @@ import {
 } from './gerbangPresensi';
 
 /**
- * Gerbang rute presensi (admin, kepala sekolah, portal staf dan guru). Bila sesi MENYATAKAN `presensi_pegawai` mati,
+ * Gerbang rute presensi (admin, kepala sekolah, portal staf dan guru). Bila sesi MENYATAKAN `presensi_pegawai` mati (larik fitur diketahui dan tanpa kunci itu),
  * halaman tidak dipasang: tanpa GET data, hanya panel "fitur tidak aktif" dengan jalan kembali. Sesi yang tidak tahu
- * (server lama, sekolah null, `fiturAktif` hilang) tidak diblokir; 403 FITUR_TIDAK_AKTIF dari server tetap ditangani
+ * (server lama, sekolah null, `fiturAktif` hilang atau null: larik fitur tidak diketahui) tidak diblokir; 403 FITUR_TIDAK_AKTIF dari server tetap ditangani
  * halaman untuk sakelar yang berubah saat sesi berjalan.
  *
  * Status fitur dibaca dari GET konteks (`useKonteks`, segar 60 detik). Panel memberi tombol "Muat ulang status" yang memakai

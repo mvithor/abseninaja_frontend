@@ -19,13 +19,16 @@ const initialState = {
   // Persona lengkap dari server (login dan /konteks). null = belum diketahui, [] = tidak punya.
   daftarPersona: null,
   // Data sekolah dari login dan /konteks. Hanya tiga nilai kecil: nama (null bila tidak ada), kode bentuk pendidikan
-  // (null bila belum diisi), dan kunci fitur aktif ([] bila tidak ada sekolah atau server lama).
+  // (null bila belum diisi), dan kunci fitur aktif ([] bila tidak ada sekolah atau server lama; lihat `fiturAktifDiketahui`).
   sekolahNama: null,
   // Id sekolah dari klaim token (login) dan jawaban /konteks (`sekolah_id`). Penanda identitas sekolah selain nama: dua sekolah
   // bernama sama tetap dapat dibedakan. null bila belum diketahui.
   sekolahId: null,
   bentukPendidikan: null,
   fiturAktif: [],
+  // Apakah `fiturAktif` DIKETAHUI: true hanya bila server mengirim larik (termasuk [] eksplisit). false = tidak diketahui
+  // (bidang hilang, null, atau bukan larik); `fiturAktif` lalu [] dan tidak boleh dibaca sebagai "semua fitur mati".
+  fiturAktifDiketahui: false,
   timezone_sekolah: 'Asia/Jakarta',
 };
 
@@ -45,6 +48,21 @@ const terapkanPersona = (state, payload) => {
   if (daftar) state.daftarPersona = daftar;
 };
 
+/**
+ * `fiturAktif` dari GET /konteks. Larik (juga kosong) = diketahui; null atau bukan larik = tidak diketahui. Isi sama tidak
+ * mengganti rujukan larik: penyegaran 60 detik tidak membuat menu dirender ulang.
+ */
+const terapkanFiturAktif = (state, nilai) => {
+  if (Array.isArray(nilai)) {
+    const fitur = normalisasiFiturAktif(nilai);
+    if (!fiturAktifSama(fitur, state.fiturAktif)) state.fiturAktif = fitur;
+    if (state.fiturAktifDiketahui !== true) state.fiturAktifDiketahui = true;
+    return;
+  }
+  if (state.fiturAktif.length > 0) state.fiturAktif = [];
+  if (state.fiturAktifDiketahui !== false) state.fiturAktifDiketahui = false;
+};
+
 /** Data sekolah dari GET /konteks (lihat `setDataSekolah`). */
 const terapkanDataSekolah = (state, isi) => {
   if (!state.isLoggedIn) return;
@@ -61,11 +79,7 @@ const terapkanDataSekolah = (state, isi) => {
     const bentuk = normalisasiBentukPendidikan(isi.bentukPendidikan);
     if (bentuk !== state.bentukPendidikan) state.bentukPendidikan = bentuk;
   }
-  if (Object.hasOwn(isi, 'fiturAktif')) {
-    const fitur = normalisasiFiturAktif(isi.fiturAktif);
-    // Isi sama tidak mengganti rujukan larik: penyegaran 60 detik tidak membuat menu dirender ulang.
-    if (!fiturAktifSama(fitur, state.fiturAktif)) state.fiturAktif = fitur;
-  }
+  if (Object.hasOwn(isi, 'fiturAktif')) terapkanFiturAktif(state, isi.fiturAktif);
 };
 
 const userSlice = createSlice({
@@ -106,6 +120,7 @@ const userSlice = createSlice({
         ) ?? sekolahLama;
         state.bentukPendidikan = normalisasiBentukPendidikan(bentukPendidikan);
         state.fiturAktif = normalisasiFiturAktif(fiturAktif);
+        state.fiturAktifDiketahui = Array.isArray(fiturAktif);
         state.timezone_sekolah = decodedToken.timezone_sekolah || 'Asia/Jakarta';
       } catch (error) {
         console.error('Error saat decode atau validasi token:', error.message);
@@ -146,6 +161,7 @@ const userSlice = createSlice({
       state.sekolahId = null;
       state.bentukPendidikan = null;
       state.fiturAktif = [];
+      state.fiturAktifDiketahui = false;
       state.timezone_sekolah = 'Asia/Jakarta';
     },
   },

@@ -6,7 +6,7 @@ import { susunMenuAdminSekolah } from './menuWhatsapp.js';
 /**
  * Menyaring menu secara rekursif: item bertanda `requiredFiturAktif: '<kunci>'` hanya tampil bila `fiturAktif`
  * (larik kunci dari sesi) memuat kunci itu. `fiturAktif` null, kosong, atau bukan larik berarti semua item bertanda
- * disembunyikan. Induk yang semua anaknya tersaring ikut dibuang. Item tanpa tanda tidak disentuh.
+ * disembunyikan (SidebarItems memberi null bila larik fitur tidak diketahui, sama dengan server lama). Induk yang semua anaknya tersaring ikut dibuang. Item tanpa tanda tidak disentuh.
  * Hanya mengatur tampilan menu; rute tetap dapat dibuka dan server memutuskan akses.
  */
 export function saringMenuFiturAktif(menu, fiturAktif) {

@@ -8,7 +8,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { matchRoutes } from 'react-router-dom';
 import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
-import { fiturDinyatakanMati, pilihPresensiDinyatakanMati } from '../../utils/sekolahSesi.js';
+import { fiturAktifDiketahui, fiturDinyatakanMati, pilihPresensiDinyatakanMati } from '../../utils/sekolahSesi.js';
 import {
   INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, judulFiturMati, tujuanKembaliGerbang,
 } from './gerbangPresensi.js';
@@ -137,6 +137,96 @@ describe('tujuanKembaliGerbang', () => {
     assert.equal(tujuanKembaliGerbang({ role: 'pegawai', daftarPersona: persona('guru_mapel') }, 'kepala-sekolah'), null);
     assert.equal(judulFiturMati('admin-sekolah'), 'Presensi pegawai belum diaktifkan untuk sekolah ini');
     assert.equal(judulFiturMati('kepala-sekolah'), 'Presensi belum diaktifkan di sekolah ini');
+  });
+});
+
+describe('larik fitur DIKETAHUI vs TIDAK DIKETAHUI (FITUR-W): respons parsial tidak memblokir gerbang', () => {
+  const kasus = [
+    ['admin sekolah', ADMIN, { role: 'admin sekolah' }],
+    ['kepala sekolah', KEPALA, { daftarPersona: persona('kepala_sekolah', 'presensi_pegawai') }],
+    ['staf dengan portal lain', STAF, { daftarPersona: persona('guru_mapel', 'presensi_pegawai') }],
+    ['staf, rute riwayat', STAF_RIWAYAT, { daftarPersona: persona('guru_mapel', 'presensi_pegawai') }],
+  ];
+  /** Login sekolah tanpa bidang fiturAktif sama sekali (versi backend campuran). */
+  const loginParsial = (akun) => buatSesi({ ...akun, sekolah: { ...SEKOLAH } });
+
+  for (const [nama, jalur, akun] of kasus) {
+    it(`${nama}: login dengan sekolahNama tetapi TANPA fiturAktif tidak diblokir, dan penandanya tidak diketahui`, () => {
+      const toko = loginParsial(akun);
+      assert.equal(toko.getState().user.fiturAktifDiketahui, false);
+      assert.equal(fiturAktifDiketahui(toko.getState().user), false);
+      assert.equal(pilihPresensiDinyatakanMati(toko.getState()), false);
+      assert.equal(buka(toko, jalur).panel, null);
+    });
+
+    it(`${nama}: login dengan fiturAktif null atau bukan larik tidak diblokir`, () => {
+      [null, 'presensi_pegawai', { 0: 'x' }, 5].forEach((nilai) => {
+        const toko = buatSesi({ ...akun, sekolah: { ...SEKOLAH, fiturAktif: nilai } });
+        assert.equal(toko.getState().user.fiturAktifDiketahui, false, `nilai ${JSON.stringify(nilai)}`);
+        assert.equal(buka(toko, jalur).panel, null, `nilai ${JSON.stringify(nilai)}`);
+      });
+    });
+
+    it(`${nama}: konteks (setDataSekolah dan setKonteks) dengan sekolahNama tanpa fiturAktif tidak memblokir`, () => {
+      for (const aksi of [m.usr.setDataSekolah, m.usr.setKonteks]) {
+        const toko = buatSesi({ ...akun });
+        toko.dispatch(aksi({ ...SEKOLAH }));
+        assert.equal(toko.getState().user.sekolahNama, 'MTs Contoh');
+        assert.equal(toko.getState().user.fiturAktifDiketahui, false);
+        assert.equal(buka(toko, jalur).panel, null);
+      }
+    });
+
+    it(`${nama}: larik kosong eksplisit memblokir; larik berisi presensi membuka; larik tanpa presensi memblokir`, () => {
+      const kosong = buatSesi({ ...akun, sekolah: { ...SEKOLAH, fiturAktif: [] } });
+      assert.equal(kosong.getState().user.fiturAktifDiketahui, true);
+      assert.ok(buka(kosong, jalur).panel);
+      assert.equal(buka(buatSesi({ ...akun, sekolah: { ...SEKOLAH, fiturAktif: ['presensi_pegawai'] } }), jalur).panel, null);
+      assert.ok(buka(buatSesi({ ...akun, sekolah: { ...SEKOLAH, fiturAktif: ['lad'] } }), jalur).panel);
+    });
+
+    it(`${nama}: konteks berlarik mengubah tidak diketahui menjadi diketahui, dan sebaliknya konteks parsial tidak mencabutnya`, () => {
+      const toko = loginParsial(akun);
+      assert.equal(buka(toko, jalur).panel, null);
+      toko.dispatch(m.usr.setKonteks({ ...SEKOLAH, fiturAktif: [] }));
+      assert.equal(toko.getState().user.fiturAktifDiketahui, true);
+      assert.ok(buka(toko, jalur).panel, 'larik kosong eksplisit dari konteks memblokir');
+      toko.dispatch(m.usr.setKonteks({ ...SEKOLAH }));
+      assert.ok(buka(toko, jalur).panel, 'respons parsial berikutnya mengabaikan bidang yang tidak ada, status tetap diketahui');
+      toko.dispatch(m.usr.setDataSekolah({ fiturAktif: ['presensi_pegawai'] }));
+      assert.equal(buka(toko, jalur).panel, null);
+    });
+
+    it(`${nama}: konteks dengan fiturAktif null sesudah diketahui menjadikannya tidak diketahui, gerbang tidak memblokir`, () => {
+      const toko = buatSesi({ ...akun, sekolah: { ...SEKOLAH, fiturAktif: [] } });
+      assert.ok(buka(toko, jalur).panel);
+      toko.dispatch(m.usr.setKonteks({ ...SEKOLAH, fiturAktif: null }));
+      assert.equal(toko.getState().user.fiturAktifDiketahui, false);
+      assert.deepEqual(toko.getState().user.fiturAktif, []);
+      assert.equal(buka(toko, jalur).panel, null);
+    });
+  }
+
+  it('objek tanpa penanda (snapshot dan fixture lama) memakai semantik sebelumnya: larik berarti diketahui', () => {
+    assert.equal(fiturDinyatakanMati({ ...SEKOLAH, fiturAktif: [] }, 'presensi_pegawai'), true);
+    assert.equal(fiturDinyatakanMati({ ...SEKOLAH, fiturAktif: [], fiturAktifDiketahui: undefined }, 'presensi_pegawai'), true);
+    assert.equal(fiturDinyatakanMati({ ...SEKOLAH, fiturAktif: [], fiturAktifDiketahui: true }, 'presensi_pegawai'), true);
+  });
+
+  it('penanda false menahan pernyataan mati walau larik ada dan sekolah diketahui', () => {
+    assert.equal(fiturDinyatakanMati({ ...SEKOLAH, fiturAktif: [], fiturAktifDiketahui: false }, 'presensi_pegawai'), false);
+    assert.equal(fiturDinyatakanMati({ ...SEKOLAH, fiturAktif: ['lad'], fiturAktifDiketahui: false }, 'presensi_pegawai'), false);
+    assert.equal(pilihPresensiDinyatakanMati({ user: { ...SEKOLAH, fiturAktif: [], fiturAktifDiketahui: false } }), false);
+  });
+
+  it('pemakai gerbang membaca lewat pemilih sekolahSesi, bukan larik mentah', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const berkas of ['GerbangFiturPresensi.jsx', 'gerbangPresensi.js']) {
+      const sumber = readFileSync(new URL(`./${berkas}`, import.meta.url), 'utf8');
+      assert.doesNotMatch(sumber, /\.fiturAktif\b|adaFiturAktif\(/, `${berkas} tidak boleh membaca larik langsung`);
+    }
+    const gerbang = readFileSync(new URL('./GerbangFiturPresensi.jsx', import.meta.url), 'utf8');
+    assert.match(gerbang, /useSelector\(pilihPresensiDinyatakanMati\)/);
   });
 });
 

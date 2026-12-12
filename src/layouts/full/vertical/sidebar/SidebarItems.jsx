@@ -22,7 +22,7 @@ import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
 import { susunMenuPortal } from './menuSekolah';
-import { labelJabatanKepala } from 'src/utils/sekolahSesi';
+import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
 import DaftarMenuSidebar from './DaftarMenuSidebar';
 
 // Peta portal (key di src/portals/registry.js) ke daftar menunya.
@@ -77,7 +77,7 @@ const SidebarItems = () => {
   const opsiMenu = {
     fiturEnabledMap,
     whatsappNonaktif,
-    fiturAktif: user?.fiturAktif,
+    fiturAktif: fiturAktifUntukMenu(user),
     labelJabatan: labelJabatanKepala(user?.bentukPendidikan),
   };
   const menuPortal = getUserPortals(user).flatMap((portal) => (

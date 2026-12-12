@@ -1,6 +1,9 @@
 // Pembantu murni data sekolah di sesi web: label jabatan kepala, nama sekolah, dan fitur aktif.
 // Sumber nilai: respons login dan GET /api/v1/konteks (sekolahNama, bentukPendidikan, fiturAktif). Server lama, `null`,
 // atau bentuk tak dikenal tidak boleh memecahkan layar: label cadangan "Kepala Sekolah", tanpa nama sekolah, fitur kosong.
+// Larik fitur punya dua keadaan: DIKETAHUI (server mengirim larik, termasuk `[]` eksplisit) dan TIDAK DIKETAHUI (bidang hilang,
+// null, atau bukan larik; respons parsial atau server lama). Penandanya `fiturAktifDiketahui` di state `user`. Tidak diketahui
+// tidak pernah dianggap "fitur mati": gerbang tidak memblokir, dan menu memakai perilaku server lama.
 // Tanpa impor apa pun, jadi aman dipakai userSlice, registri portal, menu, dan layar.
 
 export const LABEL_KEPALA_SEKOLAH = 'Kepala Sekolah';
@@ -45,12 +48,27 @@ export const sekolahDiketahuiDiSesi = (user) => (
 );
 
 /**
- * Sesi MENYATAKAN fitur `kunci` mati: data sekolah diketahui, `fiturAktif` berupa larik, dan kunci tidak ada di
- * dalamnya. Selain itu (larik hilang, sekolah null, server lama) hasilnya false: gerbang rute tidak boleh memblokir
- * orang yang fiturnya sebenarnya menyala; server tetap memutuskan lewat 403 FITUR_TIDAK_AKTIF.
+ * Larik fitur di sesi DIKETAHUI: berupa larik dan tidak ditandai tidak diketahui. Objek tanpa penanda `fiturAktifDiketahui`
+ * (snapshot dan fixture lama) memakai semantik sebelumnya: larik berarti diketahui. Hanya `false` eksplisit yang menyatakan
+ * tidak diketahui; reducer menulisnya untuk respons yang tidak membawa larik.
+ */
+export const fiturAktifDiketahui = (user) => Array.isArray(user?.fiturAktif) && user.fiturAktifDiketahui !== false;
+
+/** Penanda untuk snapshot tersimpan: nilai boolean yang sah dipakai apa adanya; snapshot lama tanpa penanda mengikuti ada tidaknya larik. */
+export const penandaFiturAktifDiketahui = (user) => (
+  Array.isArray(user?.fiturAktif) && (typeof user.fiturAktifDiketahui === 'boolean' ? user.fiturAktifDiketahui : true)
+);
+
+/** Larik fitur untuk penyusun menu: larik bila diketahui, null bila tidak (menu lalu mengikuti perilaku server lama). */
+export const fiturAktifUntukMenu = (user) => (fiturAktifDiketahui(user) ? user.fiturAktif : null);
+
+/**
+ * Sesi MENYATAKAN fitur `kunci` mati: data sekolah diketahui, larik fitur DIKETAHUI, dan kunci tidak ada di dalamnya.
+ * Selain itu (larik hilang atau tidak diketahui, sekolah null, server lama) hasilnya false: gerbang rute tidak boleh
+ * memblokir orang yang fiturnya sebenarnya menyala; server tetap memutuskan lewat 403 FITUR_TIDAK_AKTIF.
  */
 export const fiturDinyatakanMati = (user, kunci) => (
-  Array.isArray(user?.fiturAktif) && sekolahDiketahuiDiSesi(user) && !adaFiturAktif(user.fiturAktif, kunci)
+  fiturAktifDiketahui(user) && sekolahDiketahuiDiSesi(user) && !adaFiturAktif(user.fiturAktif, kunci)
 );
 
 /** Larik kunci fitur: hanya teks tak kosong, tanpa kembar. Bukan larik (null, undefined, objek) menjadi []. */
@@ -78,5 +96,6 @@ export const pilihLabelJabatanKepalaKecil = (state) => labelJabatanKepalaKecil(s
 export const pilihNamaSekolah = (state) => normalisasiSekolahNama(state?.user?.sekolahNama);
 export const pilihPresensiDinyatakanMati = (state) => fiturDinyatakanMati(state?.user, KUNCI_FITUR_PRESENSI_PEGAWAI);
 export const pilihFiturAktif = (state) => (
-  Array.isArray(state?.user?.fiturAktif) ? state.user.fiturAktif : FITUR_KOSONG
+  fiturAktifDiketahui(state?.user) ? state.user.fiturAktif : FITUR_KOSONG
 );
+export const pilihFiturAktifDiketahui = (state) => fiturAktifDiketahui(state?.user);
