@@ -1,0 +1,137 @@
+// SATU-SATUNYA tempat pemanggilan API presensi pegawai. `klien` adalah axiosInstance (di uji: tiruan).
+// Kontrak: operasional.MD backend bagian 38. Hanya parameter yang ada di kontrak yang dikirim (parameter tambahan
+// ditolak server). Identitas pegawai berasal dari sesi, jadi klien tidak pernah mengirim `pegawai_id` untuk dirinya.
+
+import { klasifikasiHasilTidakPasti, teksServerAman } from '../../utils/hasilTidakPasti.js';
+import { jedaDariRetryAfter } from './aturanPresensi.js';
+
+export const JALUR = Object.freeze({
+  pegawai: '/api/v1/presensi-pegawai',
+  kepala: '/api/v1/kepala-sekolah/kehadiran-pegawai',
+  admin: '/api/v1/admin-sekolah/presensi-pegawai',
+});
+
+// Kunci kueri memuat id akun DAN semua parameter. Tiap fungsi pengambil punya kunci sendiri (tidak ada dua pengamat
+// berkunci sama dengan `queryFn` berbeda). Data kehadiran tidak pernah masuk URL halaman atau penyimpanan peramban.
+export const kunciHariIni = (userId) => ['presensi-pegawai', userId, 'hari-ini'];
+export const kunciRiwayatSaya = (userId, bulan) => ['presensi-pegawai', userId, 'riwayat', bulan];
+export const kunciRekap = (userId, tanggal) => ['kehadiran-pegawai', userId, 'rekap', tanggal];
+export const kunciRiwayatPegawai = (userId, pegawaiId, dari, sampai) => (
+  ['kehadiran-pegawai', userId, 'riwayat-pegawai', pegawaiId, dari, sampai]
+);
+export const kunciPengaturan = (userId) => ['presensi-pengaturan', userId, 'pengaturan'];
+export const kunciJamKerja = (userId) => ['presensi-pengaturan', userId, 'jam-kerja'];
+
+export const PESAN_MUAT_GAGAL = 'Data belum dapat dimuat. Periksa koneksi lalu coba lagi.';
+export const PESAN_BENTUK_ASING = 'Jawaban server tidak dikenali. Muat ulang halaman lalu coba lagi.';
+export const PESAN_TERLALU_SERING = 'Terlalu sering, coba lagi sebentar';
+export const PESAN_LAYANAN_TIDAK_TERSEDIA = 'Layanan sementara tidak tersedia';
+export const PESAN_GAGAL_UMUM = 'Permintaan belum berhasil. Coba lagi.';
+export const PESAN_HASIL_TIDAK_PASTI = (
+  'Koneksi terputus atau server tidak menjawab dengan pasti, jadi perubahan mungkin sudah tersimpan. '
+  + 'Data dimuat ulang; periksa dulu sebelum mengulang.'
+);
+
+const KODE_MASUK_ULANG = Object.freeze(['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SAJA']);
+
+/**
+ * Membaca galat axios menjadi keterangan tunggal untuk layar:
+ * `pesan` teks yang ditampilkan (teks server bila ada), `status`, `kode`, `jedaMs` (429), `fiturMati` (403 fitur
+ * belum menyala), `perluMasukUlang` (sesi bukan sesi web presensi), `hasilTidakPasti`, dan `tanpaUlang` (4xx).
+ */
+export function bacaGalat(galat) {
+  const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
+  const msg = teksServerAman(data?.msg) ?? teksServerAman(data?.message);
+  const info = {
+    pesan: msg ?? PESAN_GAGAL_UMUM,
+    status,
+    kode,
+    jedaMs: null,
+    fiturMati: false,
+    perluMasukUlang: false,
+    hasilTidakPasti,
+    tanpaUlang: status !== null && status >= 400 && status < 500,
+  };
+  if (status === 429) {
+    info.pesan = PESAN_TERLALU_SERING;
+    info.jedaMs = jedaDariRetryAfter(galat?.response?.headers);
+  } else if (status === 403) {
+    info.perluMasukUlang = KODE_MASUK_ULANG.includes(kode);
+    // Fitur mati dijawab gerbang fitur tanpa `kode`; kode lain (akses ditolak, sesi) bukan keadaan fitur.
+    info.fiturMati = !info.perluMasukUlang && (!kode || /presensi_pegawai/i.test(msg ?? ''));
+  } else if (status === 503) {
+    info.pesan = PESAN_LAYANAN_TIDAK_TERSEDIA;
+  } else if (status === null && !galat?.tanpaKirim) {
+    info.pesan = PESAN_MUAT_GAGAL;
+  }
+  return info;
+}
+
+/** Galat kueri baca: membawa keterangan `bacaGalat` supaya layar dan `retry` tidak membaca ulang respons mentah. */
+const galatKueri = (galat) => {
+  const info = bacaGalat(galat);
+  return Object.assign(new Error(info.pesan), { pesanPengguna: info.pesan, ...info });
+};
+
+/** `retry` kueri: jawaban 4xx dan bentuk asing tidak berubah bila diulang. */
+export const ulangiMuat = (jumlahGagal, galat) => !galat?.tanpaUlang && jumlahGagal < 3;
+
+const bentukAsing = () => Object.assign(new Error(PESAN_BENTUK_ASING), {
+  pesanPengguna: PESAN_BENTUK_ASING, tanpaUlang: true, status: null, fiturMati: false, perluMasukUlang: false,
+});
+
+const adalahObjek = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
+
+async function baca(permintaan, periksa) {
+  let respons;
+  try {
+    respons = await permintaan;
+  } catch (galat) {
+    throw galatKueri(galat);
+  }
+  const data = respons?.data?.data;
+  if (!periksa(data)) throw bentukAsing();
+  return data;
+}
+
+/** Penulisan: galat axios dibiarkan apa adanya (dibaca `bacaGalat`); 2xx berbentuk asing menjadi hasil belum pasti. */
+async function tulis(permintaan, periksa) {
+  const respons = await permintaan;
+  const data = respons?.data?.data;
+  if (!periksa(data)) throw new Error(PESAN_BENTUK_ASING);
+  return data;
+}
+
+const punyaKeadaan = (d) => adalahObjek(d) && typeof d.keadaan === 'string';
+const punyaDaftar = (d) => adalahObjek(d) && Array.isArray(d.daftar);
+
+// Pegawai (portal presensi pegawai)
+export const ambilHariIni = (klien) => baca(klien.get(`${JALUR.pegawai}/hari-ini`), punyaKeadaan);
+export const kirimMasuk = (klien, badan) => tulis(klien.post(`${JALUR.pegawai}/masuk`, badan ?? {}), punyaKeadaan);
+export const kirimPulang = (klien) => tulis(klien.post(`${JALUR.pegawai}/pulang`, {}), punyaKeadaan);
+export const ambilRiwayatSaya = (klien, bulan) => (
+  baca(klien.get(`${JALUR.pegawai}/riwayat`, { params: { bulan } }), punyaDaftar)
+);
+
+// Kepala sekolah
+export const ambilRekap = (klien, tanggal) => (
+  baca(klien.get(JALUR.kepala, { params: tanggal ? { tanggal } : undefined }), (d) => punyaDaftar(d) && adalahObjek(d.ringkasan))
+);
+export const ambilRiwayatPegawai = (klien, { pegawaiId, dari, sampai }) => baca(
+  klien.get(`${JALUR.kepala}/riwayat`, { params: { pegawai_id: pegawaiId, dari, sampai } }),
+  punyaDaftar,
+);
+export const kirimKoreksi = (klien, badan) => tulis(klien.post(`${JALUR.kepala}/koreksi`, badan), adalahObjek);
+
+// Admin sekolah
+const satu = (id) => `${JALUR.admin}/jam-kerja/${encodeURIComponent(id)}`;
+export const ambilPengaturan = (klien) => baca(klien.get(`${JALUR.admin}/pengaturan`), adalahObjek);
+export const simpanPengaturan = (klien, badan) => tulis(klien.put(`${JALUR.admin}/pengaturan`, badan), adalahObjek);
+export const ambilJamKerja = (klien) => baca(klien.get(`${JALUR.admin}/jam-kerja`), Array.isArray);
+export const tambahJamKerja = (klien, badan) => tulis(klien.post(`${JALUR.admin}/jam-kerja`, badan), adalahObjek);
+export const ubahJamKerja = (klien, id, badan) => tulis(klien.put(satu(id), badan), adalahObjek);
+/** DELETE menjawab 204 tanpa badan: berhasil bila tidak melempar galat. */
+export async function hapusJamKerja(klien, id) {
+  await klien.delete(satu(id));
+  return null;
+}

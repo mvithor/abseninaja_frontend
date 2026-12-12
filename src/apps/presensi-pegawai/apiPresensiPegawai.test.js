@@ -1,0 +1,151 @@
+// Pemanggilan API dengan klien tiruan: jalur, metode, badan, parameter, dan pembacaan galat menurut kontrak
+// operasional.MD backend bagian 38.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PESAN_BENTUK_ASING, PESAN_LAYANAN_TIDAK_TERSEDIA, PESAN_TERLALU_SERING, ambilHariIni, ambilJamKerja, ambilPengaturan,
+  ambilRekap, ambilRiwayatPegawai, ambilRiwayatSaya, bacaGalat, hapusJamKerja, kirimKoreksi, kirimMasuk, kirimPulang,
+  simpanPengaturan, tambahJamKerja, ubahJamKerja, ulangiMuat,
+} from './apiPresensiPegawai.js';
+
+function klienTiruan(jawab) {
+  const catatan = [];
+  const buat = (metode) => async (...argumen) => {
+    catatan.push([metode, ...argumen]);
+    const nilai = typeof jawab === 'function' ? jawab(metode, ...argumen) : jawab;
+    if (nilai instanceof Error) throw nilai;
+    return nilai;
+  };
+  return { catatan, get: buat('get'), post: buat('post'), put: buat('put'), delete: buat('delete') };
+}
+const ok = (data, status = 200) => ({ status, data: { data } });
+const galatHttp = (status, data, headers) => Object.assign(new Error('http'), { response: { status, data, headers } });
+const hariIni = { tanggal: '2026-12-12', zona: 'Asia/Jakarta', keadaan: 'BISA_MASUK', status: null, tanda: [] };
+
+describe('jalur, metode, dan badan', () => {
+  it('portal pegawai: hari ini, masuk, pulang, riwayat', async () => {
+    const klien = klienTiruan(() => ok({ ...hariIni, daftar: [] }));
+    await ambilHariIni(klien);
+    await kirimMasuk(klien, { lintang: -6.2, bujur: 106.8, akurasi: 10 });
+    await kirimMasuk(klien, {});
+    await kirimMasuk(klien);
+    await kirimPulang(klien);
+    await ambilRiwayatSaya(klien, '2026-12');
+    assert.deepEqual(klien.catatan, [
+      ['get', '/api/v1/presensi-pegawai/hari-ini'],
+      ['post', '/api/v1/presensi-pegawai/masuk', { lintang: -6.2, bujur: 106.8, akurasi: 10 }],
+      ['post', '/api/v1/presensi-pegawai/masuk', {}],
+      ['post', '/api/v1/presensi-pegawai/masuk', {}],
+      ['post', '/api/v1/presensi-pegawai/pulang', {}],
+      ['get', '/api/v1/presensi-pegawai/riwayat', { params: { bulan: '2026-12' } }],
+    ]);
+  });
+
+  it('tidak ada pegawai_id pada jalur pegawai', async () => {
+    const klien = klienTiruan(() => ok({ ...hariIni, daftar: [] }));
+    await ambilHariIni(klien);
+    await kirimMasuk(klien, {});
+    await kirimPulang(klien);
+    await ambilRiwayatSaya(klien, '2026-12');
+    assert.doesNotMatch(JSON.stringify(klien.catatan), /pegawai_id/);
+  });
+
+  it('kepala sekolah: rekap, riwayat pegawai, koreksi', async () => {
+    const klien = klienTiruan(() => ok({ daftar: [], ringkasan: {}, tanggal: '2026-12-12' }));
+    await ambilRekap(klien, '2026-12-11');
+    await ambilRiwayatPegawai(klien, { pegawaiId: 7, dari: '2026-11-12', sampai: '2026-12-12' });
+    const badan = { pegawai_id: 7, tanggal: '2026-12-11', masuk_at: '2026-12-11T07:00:00+07:00', alasan: 'Lupa menekan Masuk' };
+    await kirimKoreksi(klien, badan);
+    assert.deepEqual(klien.catatan, [
+      ['get', '/api/v1/kepala-sekolah/kehadiran-pegawai', { params: { tanggal: '2026-12-11' } }],
+      ['get', '/api/v1/kepala-sekolah/kehadiran-pegawai/riwayat', { params: { pegawai_id: 7, dari: '2026-11-12', sampai: '2026-12-12' } }],
+      ['post', '/api/v1/kepala-sekolah/kehadiran-pegawai/koreksi', badan],
+    ]);
+  });
+
+  it('admin sekolah: pengaturan dan jam kerja (hapus memakai id yang disandikan)', async () => {
+    const klien = klienTiruan((metode) => (metode === 'delete' ? { status: 204, data: '' } : ok({ id: 'x' })));
+    const bacaDaftar = klienTiruan(() => ok([]));
+    await ambilJamKerja(bacaDaftar);
+    await ambilPengaturan(klien);
+    await simpanPengaturan(klien, { lintang: null, bujur: null, radius_m: 150 });
+    await tambahJamKerja(klien, { jam_masuk: '07:00' });
+    await ubahJamKerja(klien, 'a/b', { jam_masuk: '07:30' });
+    await hapusJamKerja(klien, 'a/b');
+    assert.deepEqual(bacaDaftar.catatan, [['get', '/api/v1/admin-sekolah/presensi-pegawai/jam-kerja']]);
+    assert.deepEqual(klien.catatan, [
+      ['get', '/api/v1/admin-sekolah/presensi-pegawai/pengaturan'],
+      ['put', '/api/v1/admin-sekolah/presensi-pegawai/pengaturan', { lintang: null, bujur: null, radius_m: 150 }],
+      ['post', '/api/v1/admin-sekolah/presensi-pegawai/jam-kerja', { jam_masuk: '07:00' }],
+      ['put', '/api/v1/admin-sekolah/presensi-pegawai/jam-kerja/a%2Fb', { jam_masuk: '07:30' }],
+      ['delete', '/api/v1/admin-sekolah/presensi-pegawai/jam-kerja/a%2Fb'],
+    ]);
+  });
+});
+
+describe('pembacaan jawaban', () => {
+  it('jawaban berbentuk asing menjadi galat tanpa ulang pada kueri baca', async () => {
+    const halaman = klienTiruan(() => ({ status: 200, data: '<html>portal</html>' }));
+    await assert.rejects(ambilHariIni(halaman), (g) => g.pesanPengguna === PESAN_BENTUK_ASING && g.tanpaUlang === true);
+    await assert.rejects(ambilRekap(halaman, '2026-12-12'), (g) => g.tanpaUlang === true);
+    await assert.rejects(ambilRiwayatSaya(klienTiruan(() => ok({ keadaan: 'x' })), '2026-12'), (g) => g.tanpaUlang === true);
+  });
+
+  it('penulisan dengan 2xx berbentuk asing dilempar sebagai hasil belum pasti (tanpa respons)', async () => {
+    const galat = await kirimMasuk(klienTiruan(() => ({ status: 200, data: {} })), {}).catch((g) => g);
+    assert.equal(galat.message, PESAN_BENTUK_ASING);
+    assert.equal(bacaGalat(galat).hasilTidakPasti, true);
+  });
+
+  it('galat baca membawa keterangan; 4xx tidak diulang, 5xx diulang paling banyak tiga kali', async () => {
+    const galat403 = await ambilHariIni(klienTiruan(() => galatHttp(403, { msg: 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.' }))).catch((g) => g);
+    assert.equal(galat403.fiturMati, true);
+    assert.equal(galat403.pesanPengguna, 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.');
+    assert.equal(ulangiMuat(0, galat403), false);
+    const galat500 = await ambilHariIni(klienTiruan(() => galatHttp(500, { msg: 'Internal Server Error' }))).catch((g) => g);
+    assert.equal(ulangiMuat(0, galat500), true);
+    assert.equal(ulangiMuat(3, galat500), false);
+  });
+});
+
+describe('bacaGalat', () => {
+  it('409 memakai msg server', () => {
+    for (const kode of ['LIBUR', 'IZIN', 'SAKIT', 'BELUM_MASUK', 'URUTAN_WAKTU', 'SEDANG_DIPROSES', 'JAM_BAWAAN_SUDAH_ADA']) {
+      const info = bacaGalat(galatHttp(409, { msg: `Pesan ${kode}`, kode }));
+      assert.equal(info.pesan, `Pesan ${kode}`);
+      assert.equal(info.kode, kode);
+      assert.equal(info.hasilTidakPasti, false);
+    }
+  });
+
+  it('429 menampilkan teks baku dan membawa jeda dari Retry-After', () => {
+    const info = bacaGalat(galatHttp(429, { msg: 'Terlalu banyak permintaan presensi.', kode: 'BATAS_LAJU_PRESENSI' }, { 'retry-after': '17' }));
+    assert.equal(info.pesan, PESAN_TERLALU_SERING);
+    assert.equal(PESAN_TERLALU_SERING, 'Terlalu sering, coba lagi sebentar');
+    assert.equal(info.jedaMs, 17000);
+    assert.equal(bacaGalat(galatHttp(429, {})).jedaMs, 10000);
+  });
+
+  it('403 fitur mati tanpa kode; 403 sesi web diperlukan meminta masuk kembali', () => {
+    const mati = bacaGalat(galatHttp(403, { msg: 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.' }));
+    assert.equal(mati.fiturMati, true);
+    assert.equal(mati.perluMasukUlang, false);
+    const sesi = bacaGalat(galatHttp(403, { msg: 'Masuk kembali melalui web untuk menggunakan Presensi Pegawai.', kode: 'SESI_WEB_DIPERLUKAN' }));
+    assert.equal(sesi.perluMasukUlang, true);
+    assert.equal(sesi.fiturMati, false);
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Akses ditolak.', kode: 'AKSES_DITOLAK' })).fiturMati, false);
+  });
+
+  it('503 memakai teks baku; 5xx dan tanpa respons adalah hasil belum pasti', () => {
+    assert.equal(bacaGalat(galatHttp(503, { msg: 'Layanan presensi sementara tidak tersedia.' })).pesan, PESAN_LAYANAN_TIDAK_TERSEDIA);
+    assert.equal(bacaGalat(galatHttp(500, { msg: 'Terjadi kesalahan saat memproses presensi pegawai.' })).hasilTidakPasti, true);
+    assert.equal(bacaGalat(new Error('Network Error')).hasilTidakPasti, true);
+    assert.equal(bacaGalat(Object.assign(new Error('x'), { tanpaKirim: true })).hasilTidakPasti, false);
+  });
+
+  it('400 dan 404 menampilkan msg server; teks bawaan Inggris tidak ditampilkan', () => {
+    assert.equal(bacaGalat(galatHttp(400, { msg: 'Jam koreksi wajib berurutan.', kode: 'WAKTU_KOREKSI_TIDAK_SAH' })).pesan, 'Jam koreksi wajib berurutan.');
+    assert.equal(bacaGalat(galatHttp(404, { msg: 'Data tidak ditemukan.', kode: 'TIDAK_DITEMUKAN' })).pesan, 'Data tidak ditemukan.');
+    assert.doesNotMatch(bacaGalat(galatHttp(502, { msg: 'Bad Gateway' })).pesan, /Bad Gateway/);
+  });
+});
