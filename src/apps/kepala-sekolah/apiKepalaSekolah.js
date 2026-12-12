@@ -6,7 +6,7 @@
 // ditulis ke penyimpanan peramban, URL, atau konsol.
 
 import {
-  buatGalatTanpaKirim, klasifikasiHasilTidakPasti, teksServerAman,
+  buatGalatTanpaKirim, klasifikasiHasilTidakPasti, penyimpanKunciHasilTidakPasti, teksServerAman,
 } from '../../utils/hasilTidakPasti.js';
 import { HALAMAN_MAKS, LIMIT_PERHATIAN, paramPerhatian } from './aturanKepalaSekolah.js';
 import {
@@ -136,11 +136,14 @@ function galatKueri(err) {
   return Object.assign(new Error(info.pesan), { pesanPengguna: info.pesan, info });
 }
 
-/** Mencatat tenggat dari galat: 429 berlaku untuk semua permintaan, DASHBOARD_SIBUK untuk penulisan tindak lanjut. */
-function catatTenggat(err) {
+/**
+ * Mencatat tenggat dari galat: 429 berlaku untuk semua permintaan, DASHBOARD_SIBUK untuk penulisan tindak lanjut.
+ * `sesiKirim` adalah nomor sesi saat permintaan dikirim; jawaban dari sesi yang sudah berganti tidak mencatat apa pun.
+ */
+function catatTenggat(err, sesiKirim) {
   const info = bacaGalat(err);
-  if (info.status === 429 && info.tunggu) penyimpanTenggat.catat(CAKUPAN.semua, info.tunggu);
-  if (info.sibuk && info.tunggu) penyimpanTenggat.catat(CAKUPAN.tulis, info.tunggu);
+  if (info.status === 429 && info.tunggu) penyimpanTenggat.catat(CAKUPAN.semua, info.tunggu, sesiKirim);
+  if (info.sibuk && info.tunggu) penyimpanTenggat.catat(CAKUPAN.tulis, info.tunggu, sesiKirim);
   return info;
 }
 
@@ -159,8 +162,19 @@ const galatBentuk = () => {
 /** Pesan galat kueri untuk layar; kosong bila kueri tidak galat. */
 export const pesanGalatKueri = (kueri) => (kueri?.isError ? (kueri.error?.pesanPengguna ?? PESAN_MUAT_GAGAL) : '');
 
-/** `retry` kueri: hanya putus jaringan, 429, dan 5xx (kecuali audit) diulang, paling banyak dua kali. */
-export const ulangiMuat = (jumlahGagal, galat) => Boolean(galat?.info?.bisaUlangOtomatis) && jumlahGagal < 2;
+/**
+ * Jeda terpanjang yang boleh dijadwalkan sebagai ulang otomatis (detik). Pencatat waktu ulang TanStack tidak ikut
+ * dibatalkan saat kueri dilepas, jadi jeda panjang (mis. Retry-After 90 detik) TIDAK dijadwalkan; tenggatnya tetap
+ * berlaku di penyimpan tenggat dan pengguna memakai "Coba lagi" sesudahnya.
+ */
+export const JEDA_OTOMATIS_MAKS_DETIK = 5;
+
+/** `retry` kueri: hanya putus jaringan, 429, dan 5xx (kecuali audit) diulang, paling banyak dua kali dan hanya jeda pendek. */
+export const ulangiMuat = (jumlahGagal, galat) => (
+  Boolean(galat?.info?.bisaUlangOtomatis)
+  && jumlahGagal < 2
+  && !((galat.info.tunggu ?? 0) > JEDA_OTOMATIS_MAKS_DETIK)
+);
 
 /** `retryDelay` kueri: hormati `Retry-After` bila ada, selain itu jeda naik 1 dan 2 detik. */
 export const jedaUlang = (jumlahGagal, galat) => (
@@ -183,15 +197,19 @@ export const OPSI_KUERI_NAMA = Object.freeze({ ...OPSI_KUERI, gcTime: 60_000 });
 
 const adalahObjekBiasa = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
 
-async function ambil(klien, jalur, params, { bentuk }) {
+/** Konfigurasi GET: parameter dan `signal` pembatal (dari TanStack) hanya bila ada. */
+const konfigGet = (params, signal) => (params || signal ? { ...(params ? { params } : {}), ...(signal ? { signal } : {}) } : undefined);
+
+async function ambil(klien, jalur, params, { bentuk, signal }) {
   // Jalur otomatis (ulang kueri) dan manual (refetch) melewati pemeriksaan yang sama.
   const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua);
   if (sisa > 0) throw galatTenggatKueri(sisa);
+  const sesiKirim = penyimpanKunciHasilTidakPasti.sesi();
   let respons;
   try {
-    respons = await klien.get(jalur, params ? { params } : undefined);
+    respons = await klien.get(jalur, konfigGet(params, signal));
   } catch (err) {
-    catatTenggat(err);
+    catatTenggat(err, sesiKirim);
     throw galatKueri(err);
   }
   const badan = respons?.data;
@@ -201,35 +219,35 @@ async function ambil(klien, jalur, params, { bentuk }) {
 }
 
 /** GET /ringkasan: objek blok. */
-export const ambilRingkasan = (klien) => ambil(klien, JALUR.ringkasan, undefined, { bentuk: adalahObjekBiasa });
+export const ambilRingkasan = (klien, signal) => ambil(klien, JALUR.ringkasan, undefined, { bentuk: adalahObjekBiasa, signal });
 
 /** GET /murid/kehadiran/tren?hari=7|30: larik. */
-export const ambilTren = (klien, hari) => (
-  ambil(klien, JALUR.tren, { hari }, { bentuk: Array.isArray })
+export const ambilTren = (klien, hari, signal) => (
+  ambil(klien, JALUR.tren, { hari }, { bentuk: Array.isArray, signal })
 );
 
 /** GET /murid/kehadiran/per-kelas?tanggal=: larik. Tanpa tanggal, server memakai hari ini menurut zona sekolah. */
-export const ambilPerKelas = (klien, tanggal) => (
-  ambil(klien, JALUR.perKelas, tanggal ? { tanggal } : undefined, { bentuk: Array.isArray })
+export const ambilPerKelas = (klien, tanggal, signal) => (
+  ambil(klien, JALUR.perKelas, tanggal ? { tanggal } : undefined, { bentuk: Array.isArray, signal })
 );
 
 /** GET /murid/perlu-perhatian: satu halaman (`limit` 25), tidak pernah semua halaman. */
-export const ambilPerhatian = (klien, masukan) => (
-  ambil(klien, JALUR.perhatian, paramPerhatian({ limit: LIMIT_PERHATIAN, ...masukan }), { bentuk: Array.isArray })
+export const ambilPerhatian = (klien, masukan, signal) => (
+  ambil(klien, JALUR.perhatian, paramPerhatian({ limit: LIMIT_PERHATIAN, ...masukan }), { bentuk: Array.isArray, signal })
 );
 
 /** GET /pmb/ringkasan: objek, atau null tanpa periode aktif. */
-export const ambilPmb = (klien) => (
-  ambil(klien, JALUR.pmb, undefined, { bentuk: (d) => d === null || adalahObjekBiasa(d) })
+export const ambilPmb = (klien, signal) => (
+  ambil(klien, JALUR.pmb, undefined, { bentuk: (d) => d === null || adalahObjekBiasa(d), signal })
 );
 
 /** GET /murid/:siswaId/tindak-lanjut: satu halaman riwayat satu murid. */
 /** Banyak baris riwayat per halaman; pemulihan hasil belum pasti memuat halaman 1 dengan limit yang sama. */
 export const LIMIT_RIWAYAT = 10;
 
-export function ambilRiwayat(klien, siswaId, { halaman = 1, limit = LIMIT_RIWAYAT } = {}) {
+export function ambilRiwayat(klien, siswaId, { halaman = 1, limit = LIMIT_RIWAYAT, signal } = {}) {
   if (!Number.isInteger(siswaId) || siswaId <= 0) return Promise.reject(galatKueri(buatGalatTanpaKirim(PESAN_MUAT_GAGAL)));
-  return ambil(klien, JALUR.tindakLanjut(siswaId), { limit, halaman: Math.min(HALAMAN_MAKS, Math.max(1, halaman)) }, { bentuk: Array.isArray });
+  return ambil(klien, JALUR.tindakLanjut(siswaId), { limit, halaman: Math.min(HALAMAN_MAKS, Math.max(1, halaman)) }, { bentuk: Array.isArray, signal });
 }
 
 /** POST /murid/:siswaId/tindak-lanjut. `badan` dari `badanTindakLanjut`; galat dibaca `bacaGalatTulis`. */
@@ -242,11 +260,12 @@ export async function kirimTindakLanjut(klien, siswaId, badan) {
     const sibuk = penyimpanTenggat.sisaDetik(CAKUPAN.tulis) > 0;
     throw Object.assign(buatGalatTanpaKirim(sibuk ? PESAN_SIBUK : PESAN_TERLALU_BANYAK), { tenggat: sisa });
   }
+  const sesiKirim = penyimpanKunciHasilTidakPasti.sesi();
   let respons;
   try {
     respons = await klien.post(JALUR.tindakLanjut(siswaId), badan);
   } catch (err) {
-    catatTenggat(err);
+    catatTenggat(err, sesiKirim);
     throw err;
   }
   const isi = respons?.data;

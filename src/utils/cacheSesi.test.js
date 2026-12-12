@@ -153,9 +153,23 @@ describe('pasangPembersihCacheSesi', () => {
     lepas();
   });
 
+  it('saatBerakhir dipanggil sekali per sesi yang berakhir atau berganti, tidak untuk pembaruan biasa', () => {
+    let jumlah = 0;
+    dispatch(m.aksi.setUser(A));
+    const lepas = m.cache.pasangPembersihCacheSesi({ store: m.toko.store, queryClient, saatBerakhir: () => { jumlah += 1; } });
+    dispatch(m.aksi.setDaftarPersona([]));
+    dispatch(m.aksi.setUser({ ...A, accessToken: jwt({ userId: 1, exp: 4102444801 }) }));
+    assert.equal(jumlah, 0);
+    dispatch(m.aksi.setUser(B));
+    assert.equal(jumlah, 1);
+    dispatch(m.aksi.clearUser());
+    assert.equal(jumlah, 2);
+    lepas();
+  });
+
   it('aplikasi memasangnya pada store dan klien kueri yang dipakai', () => {
     const sumber = readFileSync(new URL('../index.jsx', import.meta.url), 'utf8');
-    assert.match(sumber, /^pasangPembersihCacheSesi\(\{ store, queryClient \}\);$/m);
+    assert.match(sumber, /^pasangPembersihCacheSesi\(\{ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala \}\);$/m);
   });
 });
 
