@@ -132,10 +132,11 @@ const pluginTiruan = (tiruan) => ({
 
 /**
  * @param {Record<string, string>} modul nama -> spesifikasi `src/...`
- * @param {{ tiruan?: Record<string, string> }} opsi pola regex spesifikasi impor -> sumber pengganti
+ * @param {{ tiruan?: Record<string, string>, env?: Record<string, unknown> }} opsi `tiruan`: pola regex spesifikasi impor ->
+ *   sumber pengganti; `env`: menimpa `import.meta.env` (bawaan DEV false, seperti build produksi)
  * @returns {Promise<Record<string, any>>} nama -> ruang nama modul
  */
-export async function muatModulUji(modul, { tiruan = {} } = {}) {
+export async function muatModulUji(modul, { tiruan = {}, env = {} } = {}) {
   const keluar = join(mkdtempSync(join(tmpdir(), 'uji-komponen-')), 'bundel.cjs');
   const isi = Object.entries(modul)
     .map(([nama, jalur]) => `export * as ${nama} from ${JSON.stringify(jalur)};`)
@@ -150,7 +151,7 @@ export async function muatModulUji(modul, { tiruan = {} } = {}) {
     keepNames: true,
     logLevel: 'silent',
     alias: { src: AKAR_SRC.replace(/\/$/, '') },
-    define: { 'import.meta.env': '{"DEV":false,"VITE_API_URL":"http://api.tiruan.test"}' },
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_API_URL: 'http://api.tiruan.test', ...env }) },
     loader: { '.png': 'empty', '.jpg': 'empty', '.svg': 'empty', '.css': 'empty' },
     plugins: [pluginTiruan(tiruan)],
   });

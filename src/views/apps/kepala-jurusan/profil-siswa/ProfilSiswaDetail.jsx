@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -20,6 +20,23 @@ const ProfilSiswaDetail = () => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [exportSuccess, setExportSuccess] = useState('');
+  // Halaman dilepas: timer pesan dibatalkan dan hasil ekspor yang tiba kemudian tidak menyentuh state lagi.
+  const terpasang = useRef(true);
+  const pewaktuPesan = useRef(null);
+  useEffect(() => {
+    terpasang.current = true;
+    return () => {
+      terpasang.current = false;
+      clearTimeout(pewaktuPesan.current);
+    };
+  }, []);
+  // Pesan sukses atau galat hilang sendiri; satu timer aktif, dan timer lama diganti saat pesan baru muncul.
+  const tampilkanPesan = (setPesan, teks, ms) => {
+    if (!terpasang.current) return;
+    clearTimeout(pewaktuPesan.current);
+    setPesan(teks);
+    pewaktuPesan.current = setTimeout(() => { if (terpasang.current) setPesan(''); }, ms);
+  };
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['profil-siswa-detail', siswaId],
@@ -34,13 +51,11 @@ const ProfilSiswaDetail = () => {
     setExportSuccess('');
     try {
       await exportProfilSiswaPdf(siswaId, { namaSiswa: data?.header?.nama });
-      setExportSuccess('PDF Profil Kesiapan Kerja berhasil diunduh.');
-      setTimeout(() => setExportSuccess(''), 2500);
+      tampilkanPesan(setExportSuccess, 'PDF Profil Kesiapan Kerja berhasil diunduh.', 2500);
     } catch (err) {
-      setExportError(err?.message || 'Gagal membuat dokumen, coba lagi.');
-      setTimeout(() => setExportError(''), 4000);
+      tampilkanPesan(setExportError, err?.message || 'Gagal membuat dokumen, coba lagi.', 4000);
     } finally {
-      setExporting(false);
+      if (terpasang.current) setExporting(false);
     }
   };
 
@@ -55,28 +70,18 @@ const ProfilSiswaDetail = () => {
   if (isError || !data) {
     return (
       <Box sx={{ py: 8, textAlign: 'center' }}>
-        <Typography color="error">Gagal memuat profil siswa, atau siswa tidak ditemukan.</Typography>
+        <Typography color="error">Gagal memuat profil murid, atau murid tidak ditemukan.</Typography>
       </Box>
     );
   }
 
-  // [PLACEHOLDER] Tindak lanjut ke guru yang bersangkutan. Response
-  // detail siswa belum memuat data kontak/ID guru, jadi handler ini
-  // sengaja dibuat sebagai titik sambung: ganti isinya dengan navigasi
-  // ke halaman/pesan guru begitu backend menyediakan data guru pengampu.
-  // Payload: { jenis, target, targetLabel, kodeUnit?, komponen?, ... }
-  const handleTindakLanjutGuru = (payload) => {
-    console.log('[TindakLanjutGuru]', payload);
-  };
-
   return (
-    <PageContainer title={`Profil — ${data.header.nama}`} description="Detail Profil Kesiapan PKL">
+    <PageContainer title={`Profil ${data.header.nama}`} description="Detail Profil Kesiapan PKL">
       <Alerts error={exportError} success={exportSuccess} />
       <ProfilSiswaDetailContent
         data={data}
         onCetak={handleCetak}
         exporting={exporting}
-        onTindakLanjutGuru={handleTindakLanjutGuru}
       />
     </PageContainer>
   );

@@ -10,6 +10,7 @@ import { landingRoutes } from "../views/landing/routes";
 import { buatRuteAktivasi } from "./ruteAktivasi";
 import { JALUR_VERIFIKASI } from "../apps/verifikasi-dokumen/aturanVerifikasi";
 import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
+import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
@@ -335,7 +336,11 @@ const SiswaPKLList = Loadable(lazy(() => import('../views/apps/kepala-jurusan/si
 // Riwayat PKL
 const RiwayatPKLList = Loadable(lazy(() => import('../views/apps/kepala-jurusan/riwayat-pkl/RiwayatPklList')));
 // Pembekalan PKL
-const PembekalanPKL = Loadable(lazy(() => import('../views/apps/kepala-jurusan/pembekalan-pkl/PembekalanPKL')));
+// Fitur semu: hanya mengubah localStorage dan mengaku mengirim pemberitahuan. Rute dan modulnya hanya ada saat
+// pengembangan; `import.meta.env.DEV` bernilai false di build produksi, jadi chunk-nya tidak ikut dan URL-nya jatuh ke 404.
+const PembekalanPKL = import.meta.env.DEV
+  ? Loadable(lazy(() => import('../views/apps/kepala-jurusan/pembekalan-pkl/PembekalanPKL')))
+  : null;
 // Profil Siswa
 const ProfilSiswaList = Loadable(lazy(() => import('../views/apps/kepala-jurusan/profil-siswa/ProfilSiswaList')));
 const ProfilSiswaDetail = Loadable(lazy(() => import('../views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail')));
@@ -407,6 +412,8 @@ const Forbidden = Loadable(lazy(() => import('../views/authentication/Forbidden'
 // VD-W: fragmen `#kode=` pada /verifikasi/:nomor harus hilang dari URL SEBELUM BrowserRouter membaca lokasi (modul ini
 // dievaluasi saat index.jsx mengimpornya, jauh sebelum render pertama). Lihat apps/verifikasi-dokumen/penangkapKode.js.
 pasangPenangkapKode();
+// Rencana pembekalan dummy dari versi sebelumnya dihapus dari peramban produksi (lihat sisaPembekalan.js).
+if (!import.meta.env.DEV) bersihkanSisaPembekalan();
 
 const Router = [
     ...landingRoutes,
@@ -743,8 +750,8 @@ const Router = [
                     { path: 'siswa-pkl', element: <SiswaPKLList/> },
                     // Riwayat PKL
                     { path: 'riwayat-pkl', element: <RiwayatPKLList/> },
-                    // Pembekalan PKL
-                    { path: 'pembekalan-pkl', element: <PembekalanPKL/> },
+                    // Pembekalan PKL: hanya saat pengembangan (lihat komentar impor di atas)
+                    ...(import.meta.env.DEV ? [{ path: 'pembekalan-pkl', element: <PembekalanPKL/> }] : []),
                     // Profil Siswa
                     { path: 'profil-siswa', element: <ProfilSiswaList/> },
                     { path: 'profil-siswa/detail/:siswaId', element: <ProfilSiswaDetail/> }

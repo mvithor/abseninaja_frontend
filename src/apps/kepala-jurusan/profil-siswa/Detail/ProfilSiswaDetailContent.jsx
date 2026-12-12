@@ -23,7 +23,7 @@ const ProfilSiswaDetailContent = ({ data, onCetak, exporting, onTindakLanjutGuru
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, md: 4 }}>
           <DimensiScoreCard
-            title="Dimensi 1 — Behavior"
+            title="Dimensi 1: Behavior"
             subtitle="Behavior Score"
             score={data.behavior_score_cumulative}
             ambang={data.kesiapan_pkl.behavior.ambang}
@@ -44,7 +44,7 @@ const ProfilSiswaDetailContent = ({ data, onCetak, exporting, onTindakLanjutGuru
         </Grid>
         <Grid size={{ xs: 12, md: 4 }}>
           <DimensiScoreCard
-            title="Dimensi 2 — Competency"
+            title="Dimensi 2: Competency"
             subtitle="Skor Kompetensi"
             score={data.competency_score_cumulative}
             ambang={data.kesiapan_pkl.competency.ambang}

@@ -24,7 +24,9 @@ import { uniqueId } from 'lodash';
       icon: IconUserCircle,
       href: '/dashboard/kepala-jurusan/profil-siswa',
     },
-        {
+    // Pembekalan PKL belum terhubung ke backend (hanya localStorage), jadi menunya hanya ada saat pengembangan.
+    // Dua butir lain di grup ini hanya tautan kosong. `import.meta.env.DEV` bernilai false di build produksi.
+    ...(import.meta.env.DEV ? [{
         id: uniqueId(),
         title: 'Pembekalan',
         icon: IconPresentation,
@@ -49,7 +51,7 @@ import { uniqueId } from 'lodash';
                 href: '#',
             },
         ],
-    },
+    }] : []),
     {
         id: uniqueId(),
         title: 'Penempatan',
