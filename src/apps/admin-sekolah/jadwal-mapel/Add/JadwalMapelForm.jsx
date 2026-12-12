@@ -13,7 +13,6 @@ const SlotRow = ({
   namaHari,
   index,
   slot,
-  hariIdStr,
   waktuOptionsHariIniFiltered,
   usedTakenSetForDay,
   findWaktuById,
@@ -26,7 +25,6 @@ const SlotRow = ({
 }) => {
   const kategori = slot.kategori_waktu || findWaktuById(slot.waktu_id)?.kategori_waktu;
   const isKBM = kategori === "KBM";
-  const hid = hariIdStr;
 
   const guruByOffering =
     guruByOfferingMap.get((slot.offering_id ?? "").toString().trim()) || [];
@@ -590,7 +588,6 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
                       namaHari={namaHari}
                       index={index}
                       slot={slot}
-                      hariIdStr={hid}
                       waktuOptionsHariIniFiltered={buildFilteredOptionsForSlot(slot)}
                       usedTakenSetForDay={takenSetAll}
                       findWaktuById={findWaktuById}

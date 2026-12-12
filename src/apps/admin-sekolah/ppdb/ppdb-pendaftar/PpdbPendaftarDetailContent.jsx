@@ -186,6 +186,9 @@ const FileCard = ({ title, file }) => {
   );
 };
 
+// Fallback stabil agar identitas `t` tidak berubah tiap render (dependensi useMemo).
+const TIMESTAMPS_KOSONG = Object.freeze({});
+
 const buildTimeline = (t) => {
   const steps = [
     { key: "created_at", label: "Registrasi Dibuat", time: t?.created_at },
@@ -221,7 +224,7 @@ const PpdbPendaftarDetailContent = ({
   const kontak = d?.kontak || {};
   const berkas = d?.berkas || {};
   const prestasi = Array.isArray(d?.prestasi) ? d.prestasi : [];
-  const t = d?.timestamps || {};
+  const t = d?.timestamps || TIMESTAMPS_KOSONG;
 
   // ===== READINESS (operasional, bukan konfigurasi) =====
   const hasSubmitted = Boolean(t?.finalized_at) || String(d?.status || "").toUpperCase() !== "DRAFT";

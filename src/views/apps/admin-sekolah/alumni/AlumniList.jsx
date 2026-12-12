@@ -49,7 +49,7 @@ const AlumniList = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [success] = useState('');
   const [exportingId, setExportingId] = useState(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedAlumniId, setSelectedAlumniId] = useState(null);

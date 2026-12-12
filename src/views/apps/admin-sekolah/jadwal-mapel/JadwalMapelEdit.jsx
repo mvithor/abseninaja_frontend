@@ -5,9 +5,8 @@ import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
-import JadwalMapelEditForm, {
-  buildUpdateErrorMessage,
-} from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
+import JadwalMapelEditForm from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
+import { buildUpdateErrorMessage } from "src/apps/admin-sekolah/jadwal-mapel/Edit/pesanGalatEdit";
 
 const fetchJadwalById = async (id) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
@@ -64,7 +63,7 @@ const JadwalMapelEdit = () => {
   }, [data]);
 
   const mutation = useMutation({
-    mutationFn: async ({ isKBM, body }) => {
+    mutationFn: async ({ body }) => {
       // reset alert sebelum submit
       setError("");
       setSuccess("");
