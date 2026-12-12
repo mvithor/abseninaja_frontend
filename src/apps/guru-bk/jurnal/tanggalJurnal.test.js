@@ -3,7 +3,9 @@
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
-import { PESAN_TANGGAL_SETELAH_HARI_INI, galatTanggalJurnal, tanggalAwalJurnal } from './tanggalJurnal.js';
+import {
+  PESAN_TANGGAL_SETELAH_HARI_INI, PESAN_TANGGAL_TIDAK_SAH, galatTanggalJurnal, periksaTanggalJurnal, tanggalAwalJurnal,
+} from './tanggalJurnal.js';
 import { formatTanggalYMD } from '../../../components/perangkat-ajar/perangkatAjarConfig.js';
 
 const TZ_ASLI = process.env.TZ;
@@ -142,5 +144,41 @@ describe('JurnalForm: validasi ulang saat kirim terhadap hari sekolah', () => {
     f.pilihTanggal(new Date(2026, 11, 12));
     f.kirim();
     assert.deepEqual(dikirim.map((p) => p.tanggal), ['2026-12-01', '2026-12-12']);
+  });
+});
+
+describe('tanggal tidak sah dari pemilih (Invalid Date)', () => {
+  it('periksaTanggalJurnal: YMD dibentuk sekali; Invalid Date ditolak; kosong bukan galat tanggal', () => {
+    assert.deepEqual(periksaTanggalJurnal(new Date(2026, 11, 10), '2026-12-12'), { ymd: '2026-12-10', galat: null });
+    assert.deepEqual(periksaTanggalJurnal(new Date('bukan tanggal'), '2026-12-12'), { ymd: null, galat: PESAN_TANGGAL_TIDAK_SAH });
+    assert.deepEqual(periksaTanggalJurnal(new Date(2026, 11, 13), '2026-12-12'), { ymd: '2026-12-13', galat: PESAN_TANGGAL_SETELAH_HARI_INI });
+    assert.deepEqual(periksaTanggalJurnal(null, '2026-12-12'), { ymd: null, galat: null });
+    assert.equal(galatTanggalJurnal(new Date(NaN), '2026-12-12'), PESAN_TANGGAL_TIDAK_SAH);
+  });
+
+  it('submit dengan Invalid Date pada tanggal ditolak: tidak ada payload dengan tanggal null, ada pesan', () => {
+    tzProses('Asia/Jakarta');
+    const dikirim = [];
+    const f = pasang({ zonaSekolah: 'Asia/Jakarta', kirim: (payload) => dikirim.push(payload) });
+    f.pilihTanggal(new Date('bukan tanggal'));
+    f.kirim();
+    assert.equal(dikirim.length, 0);
+    assert.equal(f.galat(), PESAN_TANGGAL_TIDAK_SAH);
+    f.pilihTanggal(new Date(2026, 11, 11));
+    f.kirim();
+    assert.deepEqual(dikirim.map((p) => p.tanggal), ['2026-12-11'], 'sesudah dikoreksi terkirim, memakai YMD yang divalidasi');
+  });
+
+  it('tanggal tindak lanjut tidak sah ditolak; yang sah dikirim apa adanya; tanpa tindak lanjut tetap null', () => {
+    tzProses('Asia/Jakarta');
+    const dikirim = [];
+    const awal = { ...NILAI_LENGKAP, status: 'tindak_lanjut', rencana: 'Pantau', tanggal_tl: new Date('bukan tanggal') };
+    const f = pasang({ zonaSekolah: 'Asia/Jakarta', nilaiAwal: awal, kirim: (payload) => dikirim.push(payload) });
+    f.kirim();
+    assert.equal(dikirim.length, 0);
+    assert.equal(f.galat(), PESAN_TANGGAL_TIDAK_SAH);
+    const g = pasang({ zonaSekolah: 'Asia/Jakarta', nilaiAwal: { ...awal, tanggal_tl: new Date(2026, 11, 20) }, kirim: (payload) => dikirim.push(payload) });
+    g.kirim();
+    assert.equal(dikirim[0].tindak_lanjut.tanggal, '2026-12-20');
   });
 });
