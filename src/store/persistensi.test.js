@@ -391,7 +391,9 @@ describe('penyimpanan aplikasi memakai daftar izin', () => {
     assert.match(sumber, /penyimpananSesi: buatPenyimpananBerpemilik\(penyimpananSinkron, kepemilikanSesi\)/);
     assert.match(sumber, /penyimpananPreferensi: buatPenyimpananPolos\(penyimpananSinkron\)/);
     assert.match(sumber, /hubungkanKeStore\(kepemilikanSesi, store\)/);
-    assert.ok(sumber.indexOf('salinPreferensiLama(penyimpananSinkron)') < sumber.indexOf('persistStore(store)'));
+    const salin = sumber.indexOf('salinPreferensiLama(penyimpananSinkron)');
+    assert.ok(salin >= 0, 'preferensi lama disalin saat aplikasi dimuat');
+    assert.ok(salin < sumber.indexOf('persistStore(store)'), 'sebelum rehidrasi');
     assert.doesNotMatch(sumber, /migrasiSesiKeKunciSendiri/, 'user tidak dimigrasi');
     assert.doesNotMatch(sumber, /redux-persist\/lib\/storage/, 'tidak ada penyimpanan polos untuk sesi');
     assert.doesNotMatch(sumber, /blacklist/);
@@ -410,5 +412,48 @@ describe('penyimpanan aplikasi memakai daftar izin', () => {
     assert.ok(!m.persistensi.BIDANG_USER_DISIMPAN.includes('email') && !m.persistensi.BIDANG_USER_DISIMPAN.includes('timezone_sekolah'));
     assert.equal(m.persistensi.KUNCI_SESI, 'persist:root');
     assert.equal(m.persistensi.KUNCI_PREFERENSI, 'persist:preferensi');
+  });
+});
+
+describe('Store.js nyata dengan localStorage tiruan (kabel produksi)', () => {
+  const muatStore = async (isi) => {
+    const peta = new Map(Object.entries(isi));
+    globalThis.localStorage = {
+      getItem: (k) => peta.get(k) ?? null,
+      setItem: (k, v) => { peta.set(k, String(v)); },
+      removeItem: (k) => { peta.delete(k); },
+      clear: () => { peta.clear(); },
+    };
+    try {
+      const modul = await muatModulUji({ store: 'src/store/Store.js' });
+      const { store, persistor } = modul.store;
+      await new Promise((resolve) => {
+        if (persistor.getState().bootstrapped) resolve();
+        else persistor.subscribe(() => { if (persistor.getState().bootstrapped) resolve(); });
+      });
+      await persistor.flush();
+      await jeda(20);
+      return { store, persistor, peta };
+    } finally {
+      delete globalThis.localStorage;
+    }
+  };
+
+  it('boot dari persist:root versi lama: login tetap, tema disalin ke persist:preferensi, pendaftaran tidak dimuat, persist:root hanya berisi user', async () => {
+    const akun = AKUN(1);
+    const { store, peta } = await muatStore(isiLama(akun));
+    assert.equal(store.getState().user.accessToken, akun.accessToken, 'pengguna yang sudah masuk tetap masuk');
+    assert.equal(store.getState().customizer.activeTheme, 'GREEN_THEME');
+    assert.deepEqual(store.getState().pendaftaran.pendaftaranSekolah, []);
+    assert.match(peta.get('persist:preferensi'), /GREEN_THEME/);
+    const akar = JSON.parse(peta.get('persist:root'));
+    assert.deepEqual(Object.keys(akar).sort(), ['_persist', 'user'], 'pendaftaran dan tema lama hilang dari kunci sesi');
+    assert.doesNotMatch(peta.get('persist:root'), /Pendaftar Rahasia|Jalan Pribadi/);
+  });
+
+  it('boot tanpa isi: sesi kosong dan tidak ada tulisan sesi yang menghidupkan apa pun', async () => {
+    const { store, peta } = await muatStore({});
+    assert.equal(store.getState().user.accessToken, null);
+    assert.doesNotMatch(peta.get('persist:root') ?? '', /accessToken":"[^n]/);
   });
 });
