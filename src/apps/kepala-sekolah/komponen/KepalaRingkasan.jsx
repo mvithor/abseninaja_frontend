@@ -26,11 +26,11 @@ const KepalaRingkasan = ({
   const info = [labelSemester(semester), labelPekanEfektif(data?.pekan_efektif)].filter(Boolean);
 
   return (
-    <Box component="header" sx={{ mb: 2.5 }}>
+    <Box component="header" sx={{ mb: 2.5, minWidth: 0, maxWidth: '100%' }}>
       <Typography component="h1" variant="h4" fontWeight={700}>Ringkasan</Typography>
       {namaSekolah && (
         // Satu baris: nama panjang dipotong dengan elipsis, tidak pernah membuat gulir mendatar di layar sempit.
-        <Typography variant="subtitle1" fontWeight={600} noWrap title={namaSekolah} sx={{ maxWidth: '100%' }}>
+        <Typography variant="subtitle1" fontWeight={600} noWrap title={namaSekolah} sx={{ minWidth: 0, maxWidth: '100%' }}>
           {namaSekolah}
         </Typography>
       )}

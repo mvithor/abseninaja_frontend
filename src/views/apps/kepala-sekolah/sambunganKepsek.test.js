@@ -3,6 +3,8 @@
 // anak tidak dijalankan, prop yang diterimanya dibaca dan dipanggil.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
@@ -1960,6 +1962,28 @@ describe('label jabatan dan nama sekolah (SS-W)', () => {
       assert.deepEqual(daftar.slice(0, 3), ['Ringkasan', 'MTs Contoh', 'Dashboard Kepala Madrasah']);
       const nama = cariSemua(pohon, (el) => el.props.title === 'MTs Contoh')[0];
       assert.equal(nama.props.noWrap, true, 'satu baris, elipsis, tanpa gulir mendatar');
+    });
+
+    it('nama sangat panjang: dipotong elipsis dan tidak melebarkan halaman (minWidth 0 pada pembungkus dan nama), nama utuh di title', () => {
+      const panjang = 'Madrasah Tsanawiyah Negeri Contoh Yang Sangat Panjang Namanya Tanpa Spasi Berarti '.repeat(6).trim();
+      const pohon = render({ jabatan: 'Kepala Madrasah', namaSekolah: panjang });
+      const nama = cariSemua(pohon, (el) => el.props.title === panjang)[0];
+      assert.equal(nama.props.noWrap, true, 'noWrap = overflow hidden, ellipsis, nowrap');
+      assert.equal(nama.props.sx.minWidth, 0, 'anak flex boleh menyusut di bawah lebar teksnya');
+      assert.equal(nama.props.sx.maxWidth, '100%');
+      const kepala = cariSemua(pohon, (el) => el.props.component === 'header')[0];
+      assert.equal(kepala.props.sx.minWidth, 0);
+      assert.equal(kepala.props.sx.maxWidth, '100%');
+      assert.equal(teksPohon(nama), panjang, 'teks utuh tetap ada di DOM');
+    });
+
+    it('PageWrapper (anak flex yang menampung halaman) memakai minWidth 0 supaya konten tidak melebarkan halaman', () => {
+      const tataLetak = readFileSync(fileURLToPath(new URL('../../../layouts/full/FullLayout.jsx', import.meta.url)), 'utf8');
+      const blok = tataLetak.match(/const PageWrapper = styled\('div'\)\(\(\{ theme \}\) => \(\{[\s\S]*?\}\)\);/)[0];
+      assert.match(blok, /display: 'flex'/);
+      assert.match(blok, /minWidth: 0,/);
+      const utama = tataLetak.match(/const MainWrapper = styled\('div'\)\(\(\) => \(\{[\s\S]*?\}\)\);/)[0];
+      assert.match(utama, /display: 'flex'/, 'MainWrapper adalah penampung flex yang membuat PageWrapper anak flex');
     });
 
     it('tanpa nama sekolah, barisnya tidak ada; tanpa jabatan, cadangan Kepala Sekolah', () => {
