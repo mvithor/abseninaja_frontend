@@ -147,6 +147,17 @@ test('nomorSah: hanya ABN-{tahun}-XXXX-XXXX-XXXX dengan alfabet kontrak (31 simb
   }
 });
 
+test('kode di posisi mana pun pada fragmen terdeteksi dan dibaca: #a&kode=, #a#kode=, #a?kode=, #a;kode=', () => {
+  for (const hash of ['#a&kode=cdefghjkmnpq', '#a#kode=cdefghjkmnpq', '#a?kode=cdefghjkmnpq', '#a;kode=cdefghjkmnpq']) {
+    assert.equal(adaParameterKode(hash), true, hash);
+    assert.equal(bacaKodeDariFragmen(hash), 'CDEF-GHJK-MNPQ', hash);
+  }
+  assert.equal(adaParameterKode('#a#kode=abc'), true);
+  assert.equal(bacaKodeDariFragmen('#a#kode=abc'), null);
+  assert.equal(adaParameterKode('#a#kodex=1'), false);
+  assert.equal(adaParameterKode('#a#bkode=1'), false);
+});
+
 test('adaParameterKode: hanya fragmen yang memuat kode=', () => {
   assert.equal(adaParameterKode('#kode=abc'), true);
   assert.equal(adaParameterKode('#a=1&kode='), true);

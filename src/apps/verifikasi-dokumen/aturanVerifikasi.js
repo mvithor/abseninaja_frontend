@@ -57,7 +57,7 @@ export function bacaKodeDariFragmen(hash) {
   if (typeof hash !== 'string' || hash.length < 2 || hash.length > 200) return null;
   const isi = hash.startsWith('#') ? hash.slice(1) : hash;
   const nilai = [];
-  for (const bagian of isi.split('&')) {
+  for (const bagian of isi.split(PEMISAH_FRAGMEN)) {
     const sama = bagian.indexOf('=');
     if (sama === -1) continue;
     if (bagian.slice(0, sama) !== 'kode') continue;
@@ -73,12 +73,15 @@ export function bacaKodeDariFragmen(hash) {
   return kodeBerstrip(nilai[0]);
 }
 
+/** Kode dapat berada di posisi mana pun pada fragmen: `#kode=..`, `#a&kode=..`, `#a#kode=..`, `#a?kode=..`. */
+const PEMISAH_FRAGMEN = /[&#?;]/;
+
 /** Apakah fragmen memuat parameter `kode` (isi apa pun). Fragmen lain (mis. `#atas`) bukan tanda tautan baru. */
 export function adaParameterKode(hash) {
   // Keberadaan parameter dibedakan dari bentuk sah: panjang berapa pun tetap berarti "ada kode" (yang rusak).
   if (typeof hash !== 'string' || hash.length < 2) return false;
   const isi = hash.startsWith('#') ? hash.slice(1) : hash;
-  return isi.split('&').some((bagian) => bagian.startsWith('kode='));
+  return isi.split(PEMISAH_FRAGMEN).some((bagian) => bagian.startsWith('kode='));
 }
 
 /** Detik tunggu dari `Retry-After`: bilangan detik atau tanggal HTTP. Tak terbaca memakai bawaan; dibatasi 1 sampai 3600. */

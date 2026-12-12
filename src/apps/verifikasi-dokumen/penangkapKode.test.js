@@ -42,14 +42,17 @@ describe('analisisJalur (kanonikalisasi seperti React Router)', () => {
     }
   });
 
-  it('bukan jalur verifikasi bernomor: null (tanpa nomor, nomor lebih dari satu segmen, awalan lain)', () => {
-    for (const jalur of ['/', '/verifikasi', '/verifikasi/', `/verifikasi/${NOMOR}/extra`, `/lain/${NOMOR}`, `/verifikasi-lain/${NOMOR}`, '/login', '', null, 5]) {
+  it('bukan rute VD-W (tepat dua segmen): null, termasuk segmen tambahan normal maupun rusak', () => {
+    for (const jalur of [
+      '/', '/verifikasi', '/verifikasi/', `/verifikasi/${NOMOR}/extra`, '/verifikasi/x/extra', '/verifikasi/x/extra%', `/verifikasi/${NOMOR}/%ZZ`,
+      `/verifikasi/${NOMOR}/extra%E0%A4%A`, `/lain/${NOMOR}`, `/verifikasi-lain/${NOMOR}`, '/login', '', null, 5,
+    ]) {
       assert.equal(analisisJalur(jalur), null, String(jalur));
     }
   });
 
-  it('percent-encoding rusak pada jalur berawalan verifikasi: rusak (di segmen mana pun), selain itu tidak disentuh', () => {
-    for (const jalur of ['/verifikasi/ABN%ZZ', `/verifikasi/${NOMOR}%E0%A4%A`, `/verifikasi/${NOMOR}/%ZZ`, '/VERIFIKASI/%', '/%76erifikasi/%E0']) {
+  it('percent-encoding rusak pada NOMOR di rute VD-W: rusak; selain itu tidak disentuh', () => {
+    for (const jalur of ['/verifikasi/ABN%ZZ', `/verifikasi/${NOMOR}%E0%A4%A`, '/VERIFIKASI/%', '/%76erifikasi/%E0', `/verifikasi//${NOMOR}%ZZ/`]) {
       assert.deepEqual(analisisJalur(jalur), { rusak: true }, jalur);
     }
     assert.equal(analisisJalur('/lain/%ZZ'), null);
@@ -70,11 +73,11 @@ describe('penangkapKode: muat pertama dan popstate', () => {
     assert.equal(penangkapKode.adaTertunda(NOMOR), undefined);
   });
 
-  it('tanpa kunci pada state: hanya penanda entri yang ditambahkan, tanpa kode di state', () => {
+  it('state diteruskan APA ADANYA (tanpa key sekalipun): tidak ada penanda atau salinan baru yang disisipkan', () => {
     mulai(`${JALUR}#kode=abcdefghjkmn`);
-    const state = peramban.riwayat.state;
-    assert.match(state.vdw, /^vdw-/);
-    assert.equal(JSON.stringify(state).toUpperCase().includes('ABCDEFGH'), false);
+    assert.equal(peramban.riwayat.state, null);
+    assert.equal(peramban.panggilanGanti.length, 1);
+    assert.equal(peramban.panggilanGanti[0].state, null);
   });
 
   it('fragmen tanpa kode (#atas) DIPERTAHANKAN dan tidak memicu apa pun; jalur lain tidak disentuh', () => {
@@ -178,12 +181,12 @@ describe('penangkapKode: pushState dan replaceState dijaga (navigasi internal)',
 
   it('jalur lain, jangkar tanpa kode, URL kosong, dan lintas origin diteruskan APA ADANYA (argumen dan hasil)', () => {
     mulai(JALUR);
-    for (const tujuan of ['/landing#kode=abcdefghjkmn', `${JALUR}#atas`, '/login?x=1#bagian', 'http://lain.test/verifikasi/x#kode=abcdefghjkmn', '/verifikasi', `${JALUR}/extra#kode=abc`]) {
+    for (const tujuan of ['/landing#kode=abcdefghjkmn', `${JALUR}#atas`, '/login?x=1#bagian', 'http://lain.test/verifikasi/x#kode=abcdefghjkmn', '/verifikasi', `${JALUR}/extra#kode=abc`, '/verifikasi/x/extra%#kode=abcdefghjkmn']) {
       const state = { key: `k-${tujuan.length}` };
       peramban.riwayat.pushState(state, '', tujuan);
       const url = new URL(tujuan, 'http://uji.test');
       if (url.origin === 'http://uji.test') assert.equal(peramban.url(), `${url.pathname}${url.search}${url.hash}`, tujuan);
-      assert.equal(peramban.riwayat.state, state, 'objek state yang sama');
+      assert.deepEqual(peramban.riwayat.state, state);
     }
     const sebelum = peramban.url();
     peramban.riwayat.replaceState({ idx: 9 }, '');
@@ -207,7 +210,7 @@ describe('penangkapKode: pushState dan replaceState dijaga (navigasi internal)',
 });
 
 describe('penangkapKode: titipan terikat pada entri riwayat dan kedaluwarsa aktif', () => {
-  it('kembali ke entri LAIN (tanpa kode, nomor sama): titipan dibuang, tidak dapat dipakai', async () => {
+  it('popstate ke entri lain (tanpa kode, nomor sama): titipan dibuang, tidak dapat dipakai', async () => {
     mulai(JALUR);
     peramban.navigasiFragmen(`${JALUR}#kode=abcdefghjkmn`);
     assert.equal(penangkapKode.adaTertunda(NOMOR), 'sah');
@@ -218,11 +221,39 @@ describe('penangkapKode: titipan terikat pada entri riwayat dan kedaluwarsa akti
     assert.equal(penangkapKode.ambil(NOMOR), undefined);
   });
 
-  it('entri lain aktif tanpa peristiwa (state berubah): titipan tidak lagi valid saat dibaca', () => {
+  it('PUSH sukses tanpa kode gugurkan titipan, juga ke nomor yang sama dan dengan state yang SAMA (menyalin state lama tidak menyelamatkan titipan)', () => {
     mulai(`${JALUR}#kode=abcdefghjkmn`, { idx: 0, key: 'asal', usr: null });
     assert.equal(penangkapKode.adaTertunda(NOMOR), 'sah');
-    peramban.riwayat.replaceState({ idx: 0, key: 'lain', usr: null }, '');
+    peramban.riwayat.pushState(peramban.riwayat.state, '', JALUR);
     assert.equal(penangkapKode.adaTertunda(NOMOR), undefined);
+    assert.equal(penangkapKode.ambil(NOMOR), undefined);
+  });
+
+  it('PUSH ke jalur lain juga menggugurkan', () => {
+    mulai(`${JALUR}#kode=abcdefghjkmn`);
+    peramban.riwayat.pushState({ key: 'x' }, '', '/halaman-lain');
+    assert.equal(penangkapKode.adaTertunda(NOMOR), undefined);
+  });
+
+  it('REPLACE yang mengubah tujuan menggugurkan (dua kali dengan state sama, pindah halaman lalu kembali)', () => {
+    mulai(`${JALUR}#kode=abcdefghjkmn`, { idx: 0, key: 'asal', usr: null });
+    const state = peramban.riwayat.state;
+    peramban.riwayat.replaceState(state, '', '/halaman-lain');
+    assert.equal(penangkapKode.adaTertunda(NOMOR), undefined, 'pindah halaman');
+    peramban.riwayat.replaceState(state, '', JALUR);
+    assert.equal(penangkapKode.adaTertunda(NOMOR), undefined, 'kembali ke nomor yang sama: titipan tidak hidup lagi');
+    assert.equal(penangkapKode.ambil(NOMOR), undefined);
+  });
+
+  it('REPLACE inisialisasi React Router (tanpa URL, hanya state) dan REPLACE ke lokasi yang SAMA tidak menggugurkan', () => {
+    mulai(`${JALUR}#kode=abcdefghjkmn`);
+    peramban.riwayat.replaceState({ usr: null, key: 'default', idx: 0 }, '');
+    peramban.riwayat.replaceState({ usr: null, key: 'default', idx: 0 }, '', undefined);
+    peramban.riwayat.replaceState({ idx: 0 }, '', null);
+    assert.equal(penangkapKode.adaTertunda(NOMOR), 'sah');
+    peramban.riwayat.replaceState({ idx: 0 }, '', JALUR);
+    assert.equal(penangkapKode.adaTertunda(NOMOR), 'sah', 'URL eksplisit yang sama dengan lokasi sekarang');
+    assert.deepEqual(penangkapKode.ambil(NOMOR), { kode: KODE });
   });
 
   it('timer kedaluwarsa menghapus titipan TANPA menunggu dibaca', () => {
@@ -253,6 +284,145 @@ describe('penangkapKode: titipan terikat pada entri riwayat dan kedaluwarsa akti
     } finally {
       [...aktif].forEach((id) => asli.ct(id));
       Object.assign(globalThis, { setTimeout: asli.st, clearTimeout: asli.ct });
+    }
+  });
+});
+
+describe('penangkapKode: parameter kode di query dan di posisi mana pun pada fragmen', () => {
+  it('query ?kode= dihapus dari URL, parameter lain dan jangkar dipertahankan; tanpa titipan', () => {
+    const kasus = [
+      [`${JALUR}?kode=abcdefghjkmn#atas`, `${JALUR}#atas`],
+      [`${JALUR}?x=1&kode=abcdefghjkmn`, `${JALUR}?x=1`],
+      [`${JALUR}?kode=abc&x=1&y=%20z`, `${JALUR}?x=1&y=%20z`],
+      [`${JALUR}?a=1&kode=a&kode=b&b=2#atas`, `${JALUR}?a=1&b=2#atas`],
+      [`/VERIFIKASI/${NOMOR}//?%6Bode=abcdefghjkmn`, JALUR],
+    ];
+    for (const [awal, akhir] of kasus) {
+      lepasPenangkap?.();
+      peramban?.lepas();
+      mulai(awal);
+      assert.equal(peramban.url(), akhir, awal);
+      assert.equal(penangkapKode.adaTertunda(NOMOR), undefined, 'query tidak dipakai sebagai kode');
+    }
+  });
+
+  it('query tanpa kode atau jalur lain tidak disentuh', () => {
+    mulai(`${JALUR}?x=1#atas`);
+    assert.equal(peramban.url(), `${JALUR}?x=1#atas`);
+    assert.equal(peramban.panggilanGanti.length, 0);
+    lepasPenangkap();
+    peramban.lepas();
+    mulai('/landing?kode=abc');
+    assert.equal(peramban.url(), '/landing?kode=abc');
+  });
+
+  it('kode di posisi mana pun pada hash (#a&kode=, #a#kode=, #a?kode=): hash dibersihkan; sah dititipkan, rusak dititipkan sebagai rusak', () => {
+    const kasus = [
+      ['#a&kode=abcdefghjkmn', 'sah'], ['#a#kode=abcdefghjkmn', 'sah'], ['#a?kode=abcdefghjkmn', 'sah'], ['#a#kode=abc', 'rusak'],
+      ['#a#kode=', 'rusak'], [`#a#kode=${'x'.repeat(3000)}`, 'rusak'],
+    ];
+    for (const [hash, status] of kasus) {
+      lepasPenangkap?.();
+      peramban?.lepas();
+      mulai(`${JALUR}${hash}`);
+      assert.equal(peramban.url(), JALUR, hash.slice(0, 20));
+      assert.equal(penangkapKode.adaTertunda(NOMOR), status, hash.slice(0, 20));
+    }
+  });
+
+  it('query dan hash berkode bersamaan: keduanya bersih, kode dari hash dititipkan', () => {
+    mulai(`${JALUR}?x=1&kode=zzzz#kode=abcdefghjkmn`);
+    assert.equal(peramban.url(), `${JALUR}?x=1`);
+    assert.deepEqual(penangkapKode.ambil(NOMOR), { kode: KODE });
+  });
+
+  it('PUSH dengan query atau hash ganda berkode dibersihkan; jalur tambahan tidak diubah', () => {
+    mulai(JALUR);
+    peramban.riwayat.pushState({ a: 1 }, '', `${JALUR}?kode=x&y=2#atas`);
+    assert.equal(peramban.url(), `${JALUR}?y=2#atas`);
+    peramban.riwayat.pushState({ a: 2 }, '', `${JALUR}#a#kode=abcdefghjkmn`);
+    assert.equal(peramban.url(), JALUR);
+    assert.deepEqual(penangkapKode.ambil(NOMOR), { kode: KODE });
+    peramban.riwayat.pushState(null, '', '/verifikasi/x/extra%#kode=abcdefghjkmn');
+    assert.equal(peramban.url(), '/verifikasi/x/extra%#kode=abcdefghjkmn', 'bukan rute VD-W: apa adanya');
+  });
+});
+
+describe('penangkapKode: pembungkus history tidak mengubah state, argumen, receiver, dan nilai balik', () => {
+  const stateUji = [
+    ['string', 'sebuah-string'], ['angka', 42], ['array', [1, 2, { a: 3 }]], ['null', null], ['objek bersarang', { a: { b: [1] }, key: undefined }],
+    ['tanggal dan map', { t: new Date(0), m: new Map([[1, 2]]) }],
+  ];
+  for (const [nama, state] of stateUji) {
+    it(`state ${nama} pada URL berkode diteruskan dengan bentuk aslinya (PUSH dan REPLACE)`, () => {
+      mulai(JALUR);
+      peramban.riwayat.pushState(state, '', `${JALUR}#kode=abcdefghjkmn`);
+      assert.deepEqual(peramban.riwayat.state, state);
+      assert.equal(Object.getPrototypeOf(Object(peramban.riwayat.state)), Object.getPrototypeOf(Object(state)));
+      peramban.riwayat.replaceState(state, '', `${JALUR}#kode=zzzzzzzzzzzz`);
+      assert.deepEqual(peramban.riwayat.state, state);
+      assert.equal(peramban.url(), JALUR);
+    });
+  }
+
+  it('state tak dapat dikloning: DataCloneError dari platform merambat; URL, riwayat, dan titipan tidak berubah', () => {
+    mulai(JALUR);
+    const panjang = peramban.semuaUrl().length;
+    for (const nama of ['pushState', 'replaceState']) {
+      assert.throws(() => peramban.riwayat[nama](() => 1, '', `${JALUR}#kode=abcdefghjkmn`), (galat) => galat.name === 'DataCloneError');
+      assert.equal(peramban.url(), JALUR);
+      assert.equal(peramban.semuaUrl().length, panjang);
+      assert.equal(penangkapKode.adaTertunda(NOMOR), undefined);
+    }
+  });
+
+  it('satu konversi URL: toString dipanggil tepat sekali, string yang sama diperiksa dan diteruskan', () => {
+    mulai(JALUR);
+    let n = 0;
+    const url = { toString() { n += 1; return `${JALUR}#kode=abcdefghjkmn`; } };
+    peramban.riwayat.pushState(null, '', url);
+    assert.equal(n, 1);
+    assert.equal(peramban.url(), JALUR);
+    let m = 0;
+    const lain = { toString() { m += 1; return '/halaman-lain'; } };
+    peramban.riwayat.pushState(null, '', lain);
+    assert.equal(m, 1);
+    assert.equal(peramban.url(), '/halaman-lain');
+  });
+
+  it('receiver, jumlah argumen, dan nilai balik: diteruskan apa adanya (jendela tiruan dengan riwayat berpencatat)', () => {
+    const panggilan = [];
+    const riwayat = {
+      state: null,
+      pushState(...a) { panggilan.push({ ini: this, a }); return 'balik-push'; },
+      replaceState(...a) { panggilan.push({ ini: this, a }); return 'balik-ganti'; },
+    };
+    const jendela = {
+      history: riwayat,
+      location: {
+        origin: 'http://uji.test', href: `http://uji.test${JALUR}`, pathname: JALUR, search: '', hash: '',
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const lepas = pasangPenangkapKode(jendela);
+    try {
+      assert.equal(riwayat.pushState({ s: 1 }, 'j', '/lain'), 'balik-push');
+      assert.equal(panggilan.at(-1).ini, riwayat);
+      assert.deepEqual(panggilan.at(-1).a, [{ s: 1 }, 'j', '/lain']);
+      assert.equal(riwayat.replaceState({ s: 2 }, 'j'), 'balik-ganti');
+      assert.equal(panggilan.at(-1).a.length, 2, 'argumen URL yang absen tetap absen');
+      riwayat.replaceState({ s: 3 }, 'j', undefined);
+      assert.equal(panggilan.at(-1).a.length, 3);
+      assert.equal(panggilan.at(-1).a[2], undefined);
+      riwayat.pushState({ s: 4 }, 'j', null);
+      assert.equal(panggilan.at(-1).a[2], null);
+      riwayat.pushState({ s: 5 }, '', `${JALUR}#kode=abcdefghjkmn`);
+      assert.equal(panggilan.at(-1).a[2], JALUR, 'hanya URL berkode yang diganti');
+      assert.deepEqual(panggilan.at(-1).a[0], { s: 5 });
+      assert.equal(typeof panggilan.at(-1).a[2], 'string');
+    } finally {
+      lepas();
     }
   });
 });

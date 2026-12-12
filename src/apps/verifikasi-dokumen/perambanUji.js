@@ -17,9 +17,11 @@ export function pasangPeramban(urlAwal, { window: jendela = globalThis.window } 
   const picu = (jenis) => (pendengar.get(jenis) ?? []).slice().forEach((fn) => fn({ type: jenis }));
 
   const dorong = (state, tujuan) => {
+    // Semantik platform: state disalin lewat structuredClone (DataCloneError untuk fungsi, dst.) SEBELUM riwayat berubah.
+    const salinan = structuredClone(state);
     entri.splice(indeks + 1);
     const u = url(tujuan);
-    entri.push({ url: `${u.pathname}${u.search}${u.hash}`, state });
+    entri.push({ url: `${u.pathname}${u.search}${u.hash}`, state: salinan });
     indeks += 1;
   };
 
@@ -32,13 +34,15 @@ export function pasangPeramban(urlAwal, { window: jendela = globalThis.window } 
   };
   const riwayat = {
     scrollRestoration: 'auto',
-    get state() { return entri[indeks].state; },
+    // Seperti peramban: `history.state` mengembalikan salinan, bukan objek yang sama dengan yang didorong.
+    get state() { return structuredClone(entri[indeks].state); },
     get length() { return entri.length; },
     pushState(state, _judul, tujuan) { dorong(state, tujuan); },
     replaceState(state, _judul, tujuan) {
+      const salinan = structuredClone(state);
       const u = tujuan == null ? null : url(tujuan);
       panggilanGanti.push({ state, url: u ? `${u.pathname}${u.search}${u.hash}` : null });
-      entri[indeks] = { url: u ? `${u.pathname}${u.search}${u.hash}` : entri[indeks].url, state };
+      entri[indeks] = { url: u ? `${u.pathname}${u.search}${u.hash}` : entri[indeks].url, state: salinan };
     },
     go(delta) {
       // Seperti peramban: perpindahan riwayat tidak serempak, lalu `popstate`.

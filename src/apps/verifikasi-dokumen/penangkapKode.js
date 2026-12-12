@@ -2,25 +2,28 @@
 // membaca lokasi: `history.replaceState` tidak memberi tahu BrowserRouter, jadi bila router sempat membaca, `useLocation().hash`
 // menyimpan kode di memorinya sampai navigasi berikutnya.
 //
-// Cakupan KANONIK. React Router mengabaikan kapitalisasi awalan, mendekode segmen, dan menerima garis miring ganda atau penutup
-// berulang. Penangkap memakai kanonikalisasi yang sama (`analisisJalur`): pecah jalur menurut `/`, buang segmen kosong, dekode aman
-// tiap segmen, awalan harus `verifikasi` tanpa membedakan huruf besar kecil, tepat satu segmen sesudahnya (nomor). Jalur lain
-// tidak pernah disentuh.
+// Cakupan KANONIK dan SEMPIT. React Router mengabaikan kapitalisasi awalan, mendekode segmen, dan menerima garis miring ganda atau
+// penutup berulang. Penangkap memakai kanonikalisasi yang sama (`analisisJalur`) tetapi HANYA untuk rute VD-W yang sebenarnya:
+// tepat dua segmen tidak kosong, awalan `verifikasi` (tanpa membedakan huruf besar kecil) lalu nomor. Jalur lain (termasuk
+// `/verifikasi/x/extra`, yang jatuh ke wildcard) tidak pernah disentuh.
 //
 // Titik masuk URL yang dijaga sebelum router membaca lokasi:
 // - muat pertama (`pasangPenangkapKode()` dipanggil saat `Router.jsx` dimuat),
 // - `popstate` dan `hashchange` (tempel tautan, mundur, maju, entri pulihan): pendengar didaftarkan lebih dulu daripada milik router,
 // - `history.pushState` dan `history.replaceState` (navigasi internal PUSH/REPLACE): dibungkus SATU kali (idempoten, dikembalikan
-//   saat pelepasan) dan hanya mengubah URL bila jalur kanoniknya /verifikasi/<satu segmen> dan hash memuat `kode=`, atau bila
-//   segmen berisi percent-encoding rusak. Selain itu pembungkus meneruskan argumen apa adanya.
+//   saat pelepasan). Pembungkus meneruskan `this`, argumen (tanpa mengubah state sedikit pun, tanpa menyisipkan penanda), dan nilai
+//   balik apa adanya; yang berubah hanya URL (satu konversi string) pada jalur verifikasi yang membawa kode.
 //
 // Aturan:
-// - Hash dengan parameter `kode=` (isi dan panjang apa pun) dikosongkan dari URL dan jalur diganti ke bentuk kanonik. Hash tanpa
-//   `kode=` (mis. `#atas`) dibiarkan: jangkar biasa tetap bekerja.
-// - Percent-encoding rusak pada jalur verifikasi: jalur diganti ke `/verifikasi/tidak-sah` (penolakan seragam) SEBELUM router
-//   mencocokkan, sehingga React Router tidak mencetak nomor mentah ke konsol. State riwayat (idx/key/usr) dipertahankan.
-// - Kode dititipkan satu kali, terikat pada ENTRI RIWAYAT yang menangkapnya (kunci `history.state.key`, atau penanda sendiri
-//   `vdw` bila tidak ada), dibuang saat entri lain aktif, saat dipakai, atau saat kedaluwarsa (timer aktif 30 detik).
+// - Hash yang memuat `kode=` DI POSISI MANA PUN (`#kode=..`, `#a&kode=..`, `#a#kode=..`) dibersihkan seluruhnya, jalur dikanonikkan,
+//   dan kodenya dititipkan (null bila bentuknya tidak sah, yang membatalkan pemeriksaan lama dan menampilkan penolakan seragam).
+//   Parameter `kode` pada QUERY dihapus dari URL (parameter lain dan jangkar biasa dipertahankan) dan tidak dipakai.
+//   Hash tanpa `kode=` (mis. `#atas`) dibiarkan.
+// - Percent-encoding rusak pada nomor di rute VD-W: jalur diganti ke `/verifikasi/tidak-sah` SEBELUM router mencocokkan, sehingga
+//   React Router tidak mencetak nomor mentah ke konsol.
+// - Kode dititipkan satu kali. Identitas entri TIDAK diambil dari `history.state` (milik pemanggil) melainkan dari urutan operasi:
+//   titipan gugur pada `popstate`, pada setiap PUSH yang sukses tanpa kode, pada REPLACE yang mengubah tujuan, saat dipakai, dan
+//   lewat timer aktif 30 detik. REPLACE tanpa URL atau tanpa perubahan lokasi (inisialisasi React Router) tidak menggugurkan.
 //   Tidak ada redux, penyimpanan peramban, atau atribut DOM.
 
 import { adaParameterKode, bacaKodeDariFragmen } from './aturanVerifikasi.js';
@@ -29,7 +32,7 @@ export const UMUR_TITIPAN_MS = 30 * 1000;
 export const JALUR_TOLAK = '/verifikasi/tidak-sah';
 const POLA_AWALAN = /^verifikasi$/i;
 
-let titipan = null; // { nomor, kode | null, entri, waktu, timer }
+let titipan = null; // { nomor, kode | null, waktu, timer }
 let pasangan = null; // { jendela, asli: { pushState, replaceState }, lepas }
 const pelanggan = new Set();
 
@@ -43,102 +46,109 @@ const dekode = (segmen) => {
 
 /**
  * Kanonikalisasi jalur seperti React Router: segmen kosong dibuang, segmen didekode, awalan tanpa membedakan huruf besar kecil.
- * Mengembalikan null bila bukan jalur verifikasi dengan tepat satu nomor; `{ rusak: true }` bila ada percent-encoding rusak
- * pada jalur yang berawalan verifikasi; selain itu `{ nomor, jalurKanonik }`.
+ * Hanya rute VD-W yang sebenarnya (tepat dua segmen): `null` untuk jalur lain; `{ rusak: true }` bila nomor berisi
+ * percent-encoding rusak; selain itu `{ nomor, jalurKanonik }`.
  */
 export function analisisJalur(pathname) {
   if (typeof pathname !== 'string') return null;
   const segmen = pathname.split('/').filter((s) => s !== '');
-  if (segmen.length < 2) return null;
+  if (segmen.length !== 2) return null;
   const awalan = dekode(segmen[0]);
   if (awalan === null || !POLA_AWALAN.test(awalan)) return null;
-  const terdekode = segmen.slice(1).map(dekode);
-  if (terdekode.includes(null)) return { rusak: true };
-  if (segmen.length !== 2) return null;
-  return { nomor: terdekode[0], jalurKanonik: `/verifikasi/${segmen[1]}` };
+  const nomor = dekode(segmen[1]);
+  if (nomor === null) return { rusak: true };
+  return { nomor, jalurKanonik: `/verifikasi/${segmen[1]}` };
 }
-
-const kunciEntri = (state) => (state && (state.key ?? state.vdw)) ?? null;
-const penanda = () => `vdw-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-/** State yang dipertahankan; hanya bila tidak ada kunci sama sekali ditambahkan penanda entri. */
-const denganKunci = (state) => (kunciEntri(state) !== null ? state : { ...(state ?? {}), vdw: penanda() });
 
 const hapusTitipan = () => {
   if (titipan?.timer !== undefined) clearTimeout(titipan.timer);
   titipan = null;
 };
 
-const entriSekarang = () => kunciEntri(pasangan?.jendela?.history?.state ?? (typeof window === 'undefined' ? null : window.history?.state));
-
-/** Titipan milik entri lain atau kedaluwarsa dibuang. */
+/** Titipan kedaluwarsa dibuang (timer aktif sudah melakukannya; ini jaring pengaman bila timer tertunda). */
 const segar = () => {
-  if (!titipan) return null;
-  if (Date.now() - titipan.waktu > UMUR_TITIPAN_MS || titipan.entri !== entriSekarang()) hapusTitipan();
+  if (titipan && Date.now() - titipan.waktu > UMUR_TITIPAN_MS) hapusTitipan();
   return titipan;
 };
 
-function titipkan({ nomor, kode, entri }) {
+function titipkan({ nomor, kode }) {
   hapusTitipan();
-  titipan = { nomor, kode, entri, waktu: Date.now() };
+  titipan = { nomor, kode, waktu: Date.now() };
   const timer = setTimeout(() => { if (titipan && titipan.timer === timer) hapusTitipan(); }, UMUR_TITIPAN_MS);
   timer.unref?.();
   titipan.timer = timer;
   [...pelanggan].forEach((fn) => fn());
 }
 
+/** Query tanpa parameter `kode` (kunci didekode); parameter lain dipertahankan persis seperti aslinya. */
+function tanpaKodeQuery(search) {
+  const potongan = search.replace(/^\?/, '').split('&').filter((p) => p !== '');
+  const sisa = potongan.filter((p) => {
+    const kunci = dekode(p.split('=')[0].replace(/\+/g, ' '));
+    return kunci !== 'kode';
+  });
+  return { ada: sisa.length !== potongan.length, query: sisa.length ? `?${sisa.join('&')}` : '' };
+}
+
 /**
- * Menerapkan aturan pada satu URL tujuan. Mengembalikan null bila URL tidak boleh diubah; selain itu
- * `{ url, kode, nomor, rusak }`: URL pengganti (tanpa hash dan query) dan kode yang ditangkap.
+ * Menerapkan aturan pada satu lokasi. Mengembalikan null bila tidak boleh diubah; selain itu `{ url, nomor, kode, ada, rusak }`:
+ * URL pengganti dan, bila hash berparameter kode, kode yang ditangkap (`ada`).
  */
-function saringBagian(pathname, hash) {
+function saringBagian(pathname, search, hash) {
   const analisis = analisisJalur(pathname);
   if (!analisis) return null;
-  if (analisis.rusak) return { url: JALUR_TOLAK, rusak: true };
-  if (!adaParameterKode(hash)) return null;
+  if (analisis.rusak) return { url: JALUR_TOLAK, rusak: true, ada: false };
+  const adaHash = adaParameterKode(hash);
+  const kueri = tanpaKodeQuery(search);
+  if (!adaHash && !kueri.ada) return null;
   return {
-    url: analisis.jalurKanonik, nomor: analisis.nomor, kode: bacaKodeDariFragmen(hash), rusak: false,
+    url: `${analisis.jalurKanonik}${kueri.query}${adaHash ? '' : hash}`,
+    nomor: analisis.nomor,
+    kode: adaHash ? bacaKodeDariFragmen(hash) : null,
+    ada: adaHash,
+    rusak: false,
   };
 }
 
-/** Untuk argumen `pushState`/`replaceState`: URL diuraikan seperti peramban (relatif terhadap dokumen); lintas origin tidak disentuh. */
-function saringUrl(url, jendela) {
+/** Untuk argumen `pushState`/`replaceState` (sudah berupa string): diuraikan seperti peramban; lintas origin tidak disentuh. */
+function saringUrl(alamat, jendela) {
   let u;
   try {
-    u = new URL(String(url), jendela.location.href);
+    u = new URL(alamat, jendela.location.href);
   } catch {
     return null;
   }
   if (u.origin !== jendela.location.origin) return null;
-  return saringBagian(u.pathname, u.hash);
+  return saringBagian(u.pathname, u.search, u.hash);
 }
 
 const asliGanti = (jendela, state, url) => (pasangan?.asli.replaceState ?? jendela.history.replaceState).call(jendela.history, state, '', url);
+const lokasiKini = (jendela) => `${jendela.location.pathname}${jendela.location.search}${jendela.location.hash}`;
 
-/** Memeriksa lokasi sekarang (muat pertama, popstate, hashchange, jaring pengaman). */
+/** Memeriksa lokasi sekarang (muat pertama, popstate, hashchange, jaring pengaman). State riwayat diteruskan apa adanya. */
 function periksaLokasi(jendela) {
   segar();
-  const { pathname, hash } = jendela.location;
-  const hasil = saringBagian(pathname, hash);
+  const hasil = saringBagian(jendela.location.pathname, jendela.location.search, jendela.location.hash);
   if (!hasil) return;
-  const state = hasil.rusak ? jendela.history.state : denganKunci(jendela.history.state);
-  asliGanti(jendela, state, hasil.url);
-  if (hasil.rusak) { hapusTitipan(); return; }
-  titipkan({ nomor: hasil.nomor, kode: hasil.kode, entri: kunciEntri(state) });
+  asliGanti(jendela, jendela.history.state, hasil.url);
+  if (hasil.rusak) hapusTitipan();
+  else if (hasil.ada) titipkan({ nomor: hasil.nomor, kode: hasil.kode });
 }
 
 function bungkus(jendela, nama) {
   const asli = jendela.history[nama];
-  jendela.history[nama] = function riwayatDijaga(state, judul, url) {
-    const hasil = url == null ? null : saringUrl(url, jendela);
-    if (!hasil) {
-      const kembali = asli.call(this, state, judul, url);
-      segar();
-      return kembali;
-    }
-    const stateBaru = hasil.rusak ? state : denganKunci(state);
-    const kembali = asli.call(this, stateBaru, judul, hasil.url);
-    if (hasil.rusak) hapusTitipan();
-    else titipkan({ nomor: hasil.nomor, kode: hasil.kode, entri: kunciEntri(stateBaru) });
+  jendela.history[nama] = function riwayatDijaga(...args) {
+    // SATU konversi: string hasilnya dipakai untuk pemeriksaan dan diteruskan. URL absen (atau null) diteruskan apa adanya.
+    const ada = args.length >= 3 && args[2] != null;
+    const alamat = ada ? String(args[2]) : null;
+    const hasil = ada ? saringUrl(alamat, jendela) : null;
+    if (ada) args[2] = hasil ? hasil.url : alamat;
+    const sebelum = lokasiKini(jendela);
+    // Galat platform (mis. DataCloneError, SecurityError) merambat apa adanya; tidak ada yang berubah.
+    const kembali = asli.apply(this, args);
+    if (hasil?.rusak) hapusTitipan();
+    else if (hasil?.ada) titipkan({ nomor: hasil.nomor, kode: hasil.kode });
+    else if (nama === 'pushState' || lokasiKini(jendela) !== sebelum) hapusTitipan();
     return kembali;
   };
   return asli;
@@ -152,14 +162,17 @@ export function pasangPenangkapKode(jendela = typeof window === 'undefined' ? un
   if (!jendela?.history || !jendela.location) return () => {};
   if (pasangan?.jendela === jendela) return pasangan.lepas;
   pasangan?.lepas();
-  const pendengar = () => periksaLokasi(jendela);
-  jendela.addEventListener('popstate', pendengar);
-  jendela.addEventListener('hashchange', pendengar);
+  // popstate = pindah entri: titipan lama gugur, lalu lokasi baru diperiksa. hashchange menyusul popstate pada navigasi
+  // fragmen, jadi TIDAK boleh menggugurkan (hanya memeriksa).
+  const saatPopstate = () => { hapusTitipan(); periksaLokasi(jendela); };
+  const saatHashchange = () => periksaLokasi(jendela);
+  jendela.addEventListener('popstate', saatPopstate);
+  jendela.addEventListener('hashchange', saatHashchange);
   const asli = { pushState: bungkus(jendela, 'pushState'), replaceState: bungkus(jendela, 'replaceState') };
   const bungkusan = { pushState: jendela.history.pushState, replaceState: jendela.history.replaceState };
   const lepas = () => {
-    jendela.removeEventListener('popstate', pendengar);
-    jendela.removeEventListener('hashchange', pendengar);
+    jendela.removeEventListener('popstate', saatPopstate);
+    jendela.removeEventListener('hashchange', saatHashchange);
     // Dikembalikan hanya bila belum ditimpa pihak lain sesudah kita.
     if (jendela.history.pushState === bungkusan.pushState) jendela.history.pushState = asli.pushState;
     if (jendela.history.replaceState === bungkusan.replaceState) jendela.history.replaceState = asli.replaceState;

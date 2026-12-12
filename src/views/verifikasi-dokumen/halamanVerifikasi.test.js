@@ -296,8 +296,8 @@ describe('nomor yang SAMA dengan fragmen kode baru (router dan lokasi yang sama)
     assert.equal(l.panggilan.length, 1);
     peramban.navigasiFragmen(`${JALUR}#kode=${KODE_TOLAK.replaceAll('-', '').toLowerCase()}`);
     assert.equal(peramban.url(), JALUR, 'fragmen dikosongkan segera (sinkron dengan navigasi)');
-    assert.match(peramban.riwayat.state.vdw, /^vdw-/, 'hanya penanda entri yang ditambahkan ke state (bukan kode)');
-    assert.equal(JSON.stringify(peramban.riwayat.state).toUpperCase().includes('ZZZZ'), false);
+    assert.equal(JSON.stringify(peramban.riwayat.state ?? null).toUpperCase().includes('ZZZZ'), false, 'state tidak memuat kode dan tidak diberi penanda');
+    assert.equal(JSON.stringify(peramban.riwayat.state ?? null).includes('vdw'), false);
     await tunggu404();
     assert.equal(l.panggilan.length, 2);
     assert.deepEqual(l.panggilan[1].params, { kode: KODE_TOLAK });
@@ -734,7 +734,7 @@ describe('cakupan kanonik jalur (BrowserRouter produksi dan lokasi bersama)', ()
   }
 
   it('percent-encoding rusak: diganti ke penolakan tetap sebelum router mencocokkan; konsol tanpa nomor atau kode; tanpa GET', async () => {
-    for (const jalur of [`/verifikasi/${NOMOR}%ZZ`, `/verifikasi/${NOMOR}%E0%A4%A`, '/VERIFIKASI/%', `/verifikasi/${NOMOR}/%ZZ`]) {
+    for (const jalur of [`/verifikasi/${NOMOR}%ZZ`, `/verifikasi/${NOMOR}%E0%A4%A`, '/VERIFIKASI/%']) {
       const state = { idx: 3, key: 'asal', usr: null };
       const l = pasang({ url: `${jalur}#kode=${KODE_POLOS.toLowerCase()}`, jawab: () => jawabDokumen(), stateAwal: state });
       await tunggu404();
@@ -866,5 +866,130 @@ describe('titipan terikat pada entri riwayat (pemasangan halaman ditahan)', () =
     await sampai(() => tag('input').length === 1, 'formulir');
     await stabil();
     assert.equal(l.panggilan.length, 0);
+  });
+});
+
+describe('parameter kode di query dan di posisi mana pun pada hash (BrowserRouter produksi)', () => {
+  it('?kode=...#atas dan ?x=1&kode=...: kode dihapus dari URL dan dari useLocation, parameter lain dan jangkar dipertahankan, tanpa GET', async () => {
+    for (const [awal, akhir] of [[`${JALUR}?kode=${KODE_POLOS}#atas`, `${JALUR}#atas`], [`${JALUR}?x=1&kode=${KODE_POLOS}`, `${JALUR}?x=1`]]) {
+      const l = pasang({ url: awal, jawab: menurutKode });
+      await sampai(() => tag('input').length === 1, 'formulir');
+      await stabil();
+      assert.equal(peramban.url(), akhir, awal);
+      assert.equal(l.panggilan.length, 0, 'query tidak dipakai sebagai kode');
+      assert.ok(globalThis.__lokasiRouter.length > 0);
+      assert.ok(globalThis.__lokasiRouter.every((x) => !/kode/i.test(x.search) && !/kode/i.test(x.hash)), 'useLocation tidak pernah memuat kode');
+      assert.equal(adaKode(semuaTeksDokumen()), false);
+      lingkungan.bongkar();
+      lingkungan = null;
+      peramban.lepas();
+      globalThis.__lokasiRouter = [];
+      dom.akar.childNodes.slice().forEach((c) => dom.akar.removeChild(c));
+    }
+  });
+
+  it('navigate("#a#kode=...") dari layar hasil: URL dan useLocation bersih, hasil lama dikosongkan, penolakan seragam, tanpa GET berkode', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    globalThis.__lokasiRouter = [];
+    l.navigate(`#a#kode=${'x'.repeat(40)}`);
+    await tunggu404();
+    assert.equal(peramban.url(), JALUR);
+    assert.doesNotMatch(teks(), /Dokumen asli/);
+    assert.equal(l.panggilan.length, 1);
+    assert.ok(globalThis.__lokasiRouter.length > 0);
+    assert.ok(globalThis.__lokasiRouter.every((x) => !/kode/i.test(x.hash) && !/kode/i.test(x.search)));
+  });
+
+  it('navigate("#a#kode=<sah>") dari layar hasil: dianggap tautan berkode (satu GET berkode), URL bersih', async () => {
+    const l = pasang({ url: `${JALUR}#kode=zzzzzzzzzzzz`, jawab: menurutKode });
+    await tunggu404();
+    globalThis.__lokasiRouter = [];
+    l.navigate(`#a#kode=${KODE_POLOS}`);
+    await tungguAsli();
+    assert.equal(l.panggilan.length, 2);
+    assert.deepEqual(l.panggilan[1].params, { kode: KODE });
+    assert.equal(peramban.url(), JALUR);
+    assert.ok(globalThis.__lokasiRouter.every((x) => !/kode/i.test(x.hash)));
+  });
+
+  it('popstate ke entri pulihan dengan ?kode= dan #a&kode=: dibersihkan sebelum router membaca', async () => {
+    const l = pasang({ url: JALUR, jawab: menurutKode });
+    await sampai(() => tag('input').length === 1, 'formulir');
+    peramban.isiEntri(`${JALUR}?kode=zzzz#a&kode=${KODE_POLOS}`);
+    peramban.mundur();
+    await tungguAsli();
+    assert.equal(peramban.url(), JALUR);
+    assert.equal(l.panggilan.length, 1);
+    assert.ok(globalThis.__lokasiRouter.every((x) => !/kode/i.test(x.hash) && !/kode/i.test(x.search)));
+  });
+});
+
+describe('kanonikalisasi hanya untuk rute VD-W sebenarnya (tepat dua segmen)', () => {
+  it('/verifikasi/x/extra dan /verifikasi/x/extra% dengan #kode=: jatuh ke wildcard 404, URL tidak diubah ke /verifikasi/tidak-sah, tanpa GET', async () => {
+    for (const jalur of ['/verifikasi/x/extra', '/verifikasi/x/extra%', `/verifikasi/${NOMOR}/extra`, `/verifikasi/${NOMOR}/%ZZ`]) {
+      const awal = `${jalur}#kode=${KODE_POLOS}`;
+      const l = pasang({ url: awal, jawab: () => jawabDokumen() });
+      await sampai(() => teks().includes('HALAMAN-404'), `wildcard untuk ${jalur}`);
+      await stabil();
+      assert.equal(peramban.url(), awal, 'URL tidak berubah sedikit pun');
+      assert.equal(l.panggilan.length, 0);
+      assert.equal(tag('input').length, 0);
+      lingkungan.bongkar();
+      lingkungan = null;
+      peramban.lepas();
+      globalThis.__lokasiRouter = [];
+      dom.akar.childNodes.slice().forEach((c) => dom.akar.removeChild(c));
+    }
+  });
+});
+
+describe('titipan digugurkan oleh operasi riwayat berikutnya (identitas entri bukan key milik pemanggil)', () => {
+  it('pushState(history.state, "", jalurTanpaKode) untuk nomor sama saat halaman ditahan: TIDAK ada GET berkode, formulir', async () => {
+    const l = pasang({ url: `${JALUR}#kode=${KODE_POLOS}`, tahan: true, stateAwal: { idx: 0, key: 'asal', usr: null }, jawab: menurutKode });
+    await stabil();
+    window.history.pushState(window.history.state, '', JALUR);
+    await stabil();
+    globalThis.__lepasTahan();
+    await sampai(() => tag('input').length === 1, 'formulir');
+    await stabil();
+    assert.equal(l.panggilan.length, 0);
+    assert.doesNotMatch(teks(), /Dokumen asli/);
+  });
+
+  it('dua replaceState dengan state sama (pindah halaman lalu kembali) saat halaman ditahan: TIDAK ada GET berkode', async () => {
+    const l = pasang({ url: `${JALUR}#kode=${KODE_POLOS}`, tahan: true, stateAwal: { idx: 0, key: 'asal', usr: null }, jawab: menurutKode });
+    await stabil();
+    const state = window.history.state;
+    window.history.replaceState(state, '', '/halaman-lain');
+    window.history.replaceState(state, '', JALUR);
+    await stabil();
+    globalThis.__lepasTahan();
+    await sampai(() => tag('input').length === 1, 'formulir');
+    await stabil();
+    assert.equal(l.panggilan.length, 0);
+  });
+
+  it('REPLACE inisialisasi React Router (state tanpa idx, tanpa URL) TIDAK menggugurkan: halaman yang ditahan tetap memakai kodenya', async () => {
+    const l = pasang({ url: `${JALUR}#kode=${KODE_POLOS}`, tahan: true, jawab: menurutKode });
+    await stabil();
+    assert.ok(peramban.panggilanGanti.some((p) => p.url === null), 'router menjalankan replaceState inisialisasi tanpa URL');
+    globalThis.__lepasTahan();
+    await tungguAsli();
+    assert.equal(l.panggilan.length, 1);
+    assert.deepEqual(l.panggilan[0].params, { kode: KODE });
+  });
+
+  it('state primitif dan array pada navigasi berkode lewat history diteruskan apa adanya, hasil tetap diperiksa', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    window.history.pushState('state-teks', '', `${JALUR}#kode=zzzzzzzzzzzz`);
+    await tunggu404();
+    assert.equal(window.history.state, 'state-teks');
+    window.history.replaceState([1, 2, 3], '', `${JALUR}#kode=${KODE_POLOS}`);
+    await tungguAsli();
+    assert.deepEqual(window.history.state, [1, 2, 3]);
+    assert.equal(l.panggilan.length, 3);
+    assert.equal(peramban.url(), JALUR);
   });
 });
