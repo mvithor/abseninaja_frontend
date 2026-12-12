@@ -195,6 +195,30 @@ describe('bacaGalat', () => {
     });
   });
 
+  it('cadangan pesan lama hanya untuk respons tanpa kode dan tanpa kunci fitur', () => {
+    const pesan = 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.';
+    // tanpa kode dan tanpa fitur: server lama, dikenali (kontrol positif)
+    assert.equal(bacaGalat(galatHttp(403, { msg: pesan })).fiturMati, true);
+    // kode akses biasa dengan pesan yang kebetulan menyebut presensi_pegawai: galat akses, bukan fitur mati
+    const akses = bacaGalat(galatHttp(403, { msg: pesan, kode: 'AKSES_DITOLAK' }));
+    assert.equal(akses.fiturMati, false);
+    assert.equal(akses.pesan, pesan);
+    assert.equal(akses.kode, 'AKSES_DITOLAK');
+    // kode lain apa pun juga tidak jatuh ke cadangan
+    ['SEKOLAH_TIDAK_TERVERIFIKASI', 'BATAS_LAJU_PRESENSI', 'APA_SAJA'].forEach((kode) => {
+      assert.equal(bacaGalat(galatHttp(403, { msg: pesan, kode })).fiturMati, false, kode);
+    });
+    // prioritas kode sesi tidak berubah
+    ['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SAJA'].forEach((kode) => {
+      const info = bacaGalat(galatHttp(403, { msg: pesan, kode }));
+      assert.equal(info.perluMasukUlang, true, kode);
+      assert.equal(info.fiturMati, false, kode);
+    });
+    // kunci fitur presensi tanpa kode tetap fitur mati; kunci fitur lain tanpa kode tidak jatuh ke cadangan pesan presensi
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'x', fitur: 'presensi_pegawai' })).fiturMati, true);
+    assert.equal(bacaGalat(galatHttp(403, { msg: pesan, fitur: 'lad' })).fiturMati, false);
+  });
+
   it('gerbang fitur lain (kode sama, fitur berbeda) tidak tampil sebagai "Presensi belum diaktifkan"', () => {
     const info = bacaGalat(galatHttp(403, { msg: 'Fitur LAD belum diaktifkan untuk sekolah ini.', kode: 'FITUR_TIDAK_AKTIF', fitur: 'lad' }));
     assert.equal(info.fiturMati, false);

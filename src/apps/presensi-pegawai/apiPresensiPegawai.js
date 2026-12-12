@@ -71,8 +71,11 @@ export function bacaGalat(galat) {
     // "Sekolah tidak terverifikasi") adalah galat akses biasa dan tampil dengan msg server.
     info.fitur = typeof data?.fitur === 'string' && data.fitur.trim() !== '' ? data.fitur.trim() : null;
     const gerbangFitur = kode === KODE_FITUR_MATI || info.fitur === KUNCI_FITUR;
+    // Cadangan pesan HANYA untuk respons tanpa kode dan tanpa kunci fitur (server lama). Respons berkode lain, mis.
+    // AKSES_DITOLAK, tetap galat akses walau pesannya kebetulan menyebut presensi_pegawai.
+    const responsLama = kode === null && info.fitur === null;
     info.fiturMati = !info.perluMasukUlang && (
-      gerbangFitur ? (info.fitur === null || info.fitur === KUNCI_FITUR) : POLA_FITUR_MATI.test(msg ?? '')
+      gerbangFitur ? (info.fitur === null || info.fitur === KUNCI_FITUR) : (responsLama && POLA_FITUR_MATI.test(msg ?? ''))
     );
   } else if (status === 503) {
     info.pesan = PESAN_LAYANAN_TIDAK_TERSEDIA;
