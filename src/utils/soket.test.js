@@ -1,6 +1,7 @@
 // Soket WhatsApp (SES-W butir 6): tersambung hanya saat ada konsumen aktif, diputus saat konsumen terakhir lepas dan saat sesi
 // berakhir, tanpa sambung ulang sesudahnya. Uji dengan soket tiruan, socket.io-client NYATA (port lokal tertutup, tanpa jaringan
 // luar), dan layar WhatsAppList yang dijalankan dengan hook tiruan.
+import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
