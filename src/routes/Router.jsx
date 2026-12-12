@@ -154,6 +154,11 @@ const PengaturanJamEdit = Loadable(lazy(() => import('../views/apps/admin-sekola
 const AgendaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaList')));
 const AgendaAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaAdd')));
 const AgendaEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaEdit')));
+// Presensi Pegawai (portal pegawai, rekap kepala sekolah, pengaturan admin sekolah)
+const PresensiHariIni = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiHariIni')));
+const RiwayatPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/RiwayatPresensi')));
+const KehadiranPegawai = Loadable(lazy(() => import('../views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai')));
+const PengaturanPresensiPegawai = Loadable(lazy(() => import('../views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai')));
 // Hari
 const HariList = Loadable(lazy(() => import('../views/apps/admin-sekolah/hari/HariList')));
 const HariAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/hari/HariAdd')));
@@ -565,6 +570,7 @@ const Router = [
                     { path: 'agenda-akademik', element: <AgendaList/> },
                     { path: 'agenda-akademik/tambah', element: <AgendaAdd/> },
                     { path: 'agenda-akademik/edit/:id', element: <AgendaEdit/> },
+                    { path: 'presensi-pegawai', element: <PengaturanPresensiPegawai/> },
                     // Hari
                     { path: 'hari', element: <HariList/> },
                     { path: 'hari/tambah-hari', element: <HariAdd/> },
@@ -776,6 +782,15 @@ const Router = [
                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="kepala-sekolah" />,
                 children: [
                     { path: '', element: <DashboardKepalaSekolah /> },
+                    { path: 'kehadiran-pegawai', element: <KehadiranPegawai /> },
+                ]
+            },
+            {
+                path: 'dashboard/presensi-pegawai',
+                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
+                children: [
+                    { path: '', element: <PresensiHariIni /> },
+                    { path: 'riwayat', element: <RiwayatPresensi /> },
                 ]
             },
             {
