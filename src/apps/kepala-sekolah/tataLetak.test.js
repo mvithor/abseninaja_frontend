@@ -107,15 +107,16 @@ describe('renderer menu bersama', () => {
 });
 
 describe('menu dan rute kepala sekolah', () => {
-  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, PMB, Bantuan dan Sumber Data, berurutan', () => {
+  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data, berurutan', () => {
     const isi = baca('layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx');
     const judul = [...isi.matchAll(/title: '([^']+)'/g)].map((x) => x[1]);
-    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'PMB', 'Bantuan dan Sumber Data']);
+    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data']);
     const href = [...isi.matchAll(/href: '([^']+)'/g)].map((x) => x[1]);
     assert.deepEqual(href, [
       '/dashboard/kepala-sekolah',
       '/dashboard/kepala-sekolah/kehadiran-murid',
       '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+      '/dashboard/kepala-sekolah/kehadiran-pegawai',
       '/dashboard/kepala-sekolah/pmb',
       '/dashboard/kepala-sekolah/bantuan',
     ]);
