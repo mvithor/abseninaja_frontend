@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { Alert, Typography } from '@mui/material';
-import { PESAN_SEMESTER_BELUM_DIATUR, susunKehadiranHariIni } from '../aturanKepalaSekolah';
+import { PESAN_BELUM_ADA_DATA, PESAN_SEMESTER_BELUM_DIATUR, susunKehadiranHariIni } from '../aturanKepalaSekolah';
 import DaftarAngkaStatus from './DaftarAngkaStatus';
 
 /** Isi kartu kehadiran murid hari ini: angka, "Hari libur" (bukan nol), atau ajakan mengatur semester. */
@@ -18,7 +18,7 @@ const IsiKehadiranHariIni = ({ murid, hari }) => {
   if (kehadiran.keadaan === 'tanpa_data') {
     return (
       <>
-        <Typography variant="h5" fontWeight={700}>Tanpa penandaan absensi</Typography>
+        <Typography variant="h5" fontWeight={700}>{PESAN_BELUM_ADA_DATA}</Typography>
         <Typography variant="body2">{kehadiran.label}</Typography>
       </>
     );

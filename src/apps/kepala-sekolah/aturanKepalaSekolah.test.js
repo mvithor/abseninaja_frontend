@@ -5,6 +5,7 @@ import {
   adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, kumpulCaraHitung, keadaanBlok, keteranganJumlah, labelHari,
   labelKodeCatatan, labelPekanEfektif, labelSemester, labelStatusTindakLanjut, metaKartu, namaGelombang, namaPeriode, paramPerhatian,
   pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian,
+  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN,
   susunKehadiranHariIni, susunPerKelas, susunPerluPerhatian, susunPmb, susunRiwayat, susunTren, tanggalDariWaktu, teksDiperbarui,
 } from './aturanKepalaSekolah.js';
 
@@ -176,6 +177,12 @@ describe('daftar murid perlu perhatian', () => {
     const aneh = susunDaftarPerhatian({ data: [baris({ jumlah: 4, hari_sekolah: 20, persen_alpa: 33.3 })], meta: { jenis: 'tinggi' } });
     assert.equal(aneh.baris[0].persenAlpa, '33,3 persen');
     assert.equal(formatPersen(null), '-');
+    // Dua desimal dari server dipertahankan dengan pemformat Indonesia.
+    assert.equal(formatPersen(12.34), '12,34 persen');
+    assert.equal(formatPersen(12.5), '12,5 persen');
+    assert.equal(formatPersen(0), '0 persen');
+    assert.equal(formatPersen(100), '100 persen');
+    assert.equal(formatPersen(33.33), '33,33 persen');
   });
 
   it('terlambat berulang memakai kata kali', () => {
@@ -208,6 +215,32 @@ describe('daftar murid perlu perhatian', () => {
     assert.equal(hasil.baris[0].tanggalTindakLanjut, '2026-12-16');
     assert.equal(hasil.adaHalamanBerikutnya, true);
     assert.equal(hasil.halaman, 2);
+  });
+
+  it('tanggal tindak lanjut mengikuti meta.zona: pergantian hari untuk WITA dan WIT', () => {
+    // 16 Des 2026 16:15 UTC = 17 Des 00.15 WITA = 17 Des 01.15 WIT = 16 Des 23.15 WIB.
+    const waktu = '2026-12-16T16:15:00.000Z';
+    const tanggal = (zona) => susunDaftarPerhatian({
+      data: [baris({ status_tindak_lanjut: 'SELESAI', tindak_lanjut_pada: waktu })],
+      meta: { jenis: 'beruntun', zona },
+    }).baris[0].tanggalTindakLanjut;
+    assert.equal(tanggal('Asia/Jakarta'), '2026-12-16');
+    assert.equal(tanggal('Asia/Makassar'), '2026-12-17');
+    assert.equal(tanggal('Asia/Jayapura'), '2026-12-17');
+    assert.equal(tanggal(undefined), '2026-12-16');
+    // Batas WIT yang berbeda dari WITA: 16:30 UTC masih 17 Des di keduanya, 14:30 UTC hanya 16 Des di WITA (22.30).
+    const tepi = (zona, w) => susunDaftarPerhatian({ data: [baris({ tindak_lanjut_pada: w })], meta: { jenis: 'beruntun', zona } }).baris[0].tanggalTindakLanjut;
+    assert.equal(tepi('Asia/Makassar', '2026-12-16T15:59:00.000Z'), '2026-12-16');
+    assert.equal(tepi('Asia/Jayapura', '2026-12-16T15:00:00.000Z'), '2026-12-17');
+    assert.equal(tepi('Asia/Jayapura', '2026-12-16T14:59:00.000Z'), '2026-12-16');
+  });
+
+  it('tanggal riwayat memakai meta.zona respons', () => {
+    const data = [{ id: 1, status: 'SELESAI', catatan: null, created_at: '2026-12-16T16:15:00.000Z' }];
+    assert.equal(susunRiwayat({ data, meta: { zona: 'Asia/Makassar' } }).baris[0].tanggal, '2026-12-17');
+    assert.equal(susunRiwayat({ data, meta: { zona: 'Asia/Jayapura' } }).baris[0].tanggal, '2026-12-17');
+    assert.equal(susunRiwayat({ data, meta: { zona: 'Asia/Jakarta' } }).baris[0].tanggal, '2026-12-16');
+    assert.equal(susunRiwayat({ data, meta: {} }).baris[0].tanggal, '2026-12-16');
   });
 
   it('jawaban kosong atau rusak menjadi daftar kosong', () => {
@@ -267,11 +300,45 @@ describe('tren kehadiran', () => {
     assert.equal(tren.semuaLibur, false);
   });
 
-  it('semua angka null tanpa sifat LIBUR tetap dianggap libur; angka nol sungguhan bukan libur', () => {
-    const tren = susunTren([hari('2026-12-14', { sifat_hari: 'MASUK_NON_KBM', hadir: null, sakit: null, izin: null, alpa: null, total: null }), hari('2026-12-15', { hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 })]);
+  it('hari masuk dengan angka null BUKAN libur: masuk tanpa KBM dan masuk KBM tanpa semester aktif', () => {
+    const kosong = { hadir: null, sakit: null, izin: null, alpa: null, total: null };
+    const tren = susunTren([
+      hari('2026-12-14', { sifat_hari: 'MASUK_NON_KBM', ...kosong }),
+      hari('2026-12-15', { sifat_hari: 'MASUK_KBM', ...kosong }),
+      hari('2026-12-16', { hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 }),
+    ]);
+    [0, 1].forEach((i) => {
+      assert.equal(tren.titik[i].libur, false, `titik ${i}`);
+      assert.equal(tren.titik[i].tanpaData, true, `titik ${i}`);
+      assert.equal(tren.titik[i].hadir, null);
+    });
+    // Angka nol sungguhan adalah data (bukan libur, bukan tanpa data).
+    assert.equal(tren.titik[2].libur, false);
+    assert.equal(tren.titik[2].tanpaData, false);
+    assert.equal(tren.titik[2].hadir, 0);
+    assert.equal(tren.adaData, true);
+  });
+
+  it('semua hari masuk tanpa angka: bukan semuaLibur, melainkan semuaTanpaData; teks ringkas tidak menyebut libur', () => {
+    const kosong = { hadir: null, sakit: null, izin: null, alpa: null, total: null };
+    const tren = susunTren([hari('2026-12-14', { ...kosong }), hari('2026-12-15', { ...kosong })]);
+    assert.equal(tren.semuaLibur, false);
+    assert.equal(tren.semuaTanpaData, true);
+    assert.equal(tren.adaData, false);
+    const teks = ringkasTren(tren);
+    assert.doesNotMatch(teks, /libur/i);
+    assert.match(teks, /2 hari masuk belum ada data kehadiran/);
+  });
+
+  it('campuran libur dan masuk tanpa data dibedakan pada ringkasan teks', () => {
+    const kosong = { hadir: null, sakit: null, izin: null, alpa: null, total: null };
+    const tren = susunTren([libur('2026-12-13'), hari('2026-12-14', { ...kosong }), hari('2026-12-15')]);
     assert.equal(tren.titik[0].libur, true);
-    assert.equal(tren.titik[1].libur, false);
-    assert.equal(tren.titik[1].hadir, 0);
+    assert.equal(tren.titik[0].tanpaData, false);
+    assert.equal(tren.titik[1].tanpaData, true);
+    const teks = ringkasTren(tren);
+    assert.match(teks, /1 hari libur tanpa angka/);
+    assert.match(teks, /1 hari masuk belum ada data kehadiran/);
   });
 
   it('urut naik menurut tanggal, skala memakai total terbesar dari server', () => {
@@ -311,6 +378,21 @@ describe('alpa per kelas', () => {
     assert.equal(hasil.baris[0].murid, 31);
   });
 
+  it('hari masuk tanpa angka tetap menampilkan roster murid_berjalan, bukan libur', () => {
+    const roster = [
+      { kelas_id: 1, kelas: 'X-A', alpa: null, tercatat: null, murid_berjalan: 28 },
+      { kelas_id: 2, kelas: 'X-B', alpa: null, tercatat: null, murid_berjalan: 30 },
+    ];
+    ['MASUK_NON_KBM', 'MASUK_KBM'].forEach((sifat) => {
+      const hasil = susunPerKelas({ data: roster, meta: { sifat_hari: sifat, status: sifat === 'MASUK_KBM' ? 'belum_diatur' : undefined } });
+      assert.equal(hasil.libur, false, sifat);
+      assert.equal(hasil.tanpaData, true, sifat);
+      assert.deepEqual(hasil.baris.map((b) => [b.kelas, b.alpa, b.tercatat, b.murid]), [['X-A', null, null, 28], ['X-B', null, null, 30]], sifat);
+    });
+    // Tanpa meta.sifat_hari sekalipun, angka null saja tidak menyimpulkan libur.
+    assert.equal(susunPerKelas({ data: roster, meta: {} }).libur, false);
+  });
+
   it('hari libur: bukan tabel nol', () => {
     const lewatMeta = susunPerKelas({
       data: [{ kelas_id: 1, kelas: 'X-A', alpa: null, tercatat: null, murid_berjalan: 28 }],
@@ -318,8 +400,7 @@ describe('alpa per kelas', () => {
     });
     assert.equal(lewatMeta.libur, true);
     assert.deepEqual(lewatMeta.baris, []);
-    const lewatNull = susunPerKelas({ data: [{ kelas_id: 1, kelas: 'X-A', alpa: null, tercatat: null, murid_berjalan: 28 }], meta: {} });
-    assert.equal(lewatNull.libur, true);
+    assert.equal(lewatMeta.tanpaData, false);
   });
 
   it('kelas kosong memakai cadangan; daftar kosong bukan libur', () => {
@@ -349,6 +430,9 @@ describe('blok ringkasan', () => {
     // Sifat bukan libur tetapi semua null: bukan "Hari libur" dan bukan nol.
     const tanpa = susunKehadiranHariIni(murid, { sifat: 'MASUK_NON_KBM', label: 'Masuk, tanpa pelajaran' });
     assert.equal(tanpa.keadaan, 'tanpa_data');
+    assert.equal(susunKehadiranHariIni(murid, { sifat: 'MASUK_KBM', label: 'Hari masuk' }).keadaan, 'tanpa_data');
+    assert.doesNotMatch(PESAN_BELUM_ADA_DATA, /libur/i);
+    assert.doesNotMatch(PESAN_BELUM_ADA_DATA_TANGGAL, /libur/i);
   });
 
   it('hari masuk: enam angka, nol tetap nol, label baku', () => {
@@ -504,5 +588,59 @@ describe('warna status kanonik', () => {
     assert.equal(selesaikanWarna(palet, 'success').utama, '#0A7A66');
     assert.equal(selesaikanWarna(palet, 'grey.500').utama, '#5A6A85');
     assert.equal(selesaikanWarna(palet, 'tidak-ada').utama, '#5A6A85');
+  });
+});
+
+describe('batas halaman 1000', () => {
+  it('Berikutnya mengikuti tanda server tetapi berhenti di halaman 1000', () => {
+    assert.equal(bolehHalamanBerikutnya(true, 1), true);
+    assert.equal(bolehHalamanBerikutnya(true, 999), true);
+    assert.equal(bolehHalamanBerikutnya(true, 1000), false);
+    assert.equal(bolehHalamanBerikutnya(true, 1001), false);
+    assert.equal(bolehHalamanBerikutnya(false, 3), false);
+    assert.equal(bolehHalamanBerikutnya(undefined, 3), false);
+  });
+});
+
+describe('meta kartu Perlu perhatian dan galat kepala Ringkasan', () => {
+  const ringkasan = {
+    data: {
+      izin_menunggu: { sumber: 'Perizinan', cara_hitung: 'Jumlah Menunggu.', diperbarui_pada: '2026-12-17T01:05:00.000Z', zona: 'Asia/Jakarta', murid: 1, pegawai: 0 },
+      pmb: { status: 'tidak_aktif', sumber: 'PMB', cara_hitung: 'Periode OPEN.' },
+    },
+    meta: {},
+  };
+  const perKelas = { data: [], meta: { sumber: 'Absensi', cara_hitung: 'Alpa per kelas.', diperbarui_pada: '2026-12-17T01:00:00.000Z', zona: 'Asia/Jakarta' } };
+
+  it('menyusun sumber, waktu terlama, dan cara hitung dari teks server milik sumbernya', () => {
+    const meta = metaPerluPerhatian({ ringkasan, perKelas });
+    assert.equal(meta.sumber, 'Absensi; Perizinan');
+    assert.equal(meta.diperbarui_pada, '2026-12-17T01:00:00.000Z');
+    assert.equal(meta.zona, 'Asia/Jakarta');
+    assert.match(meta.cara_hitung, /Alpa per kelas: Alpa per kelas\. Izin menunggu: Jumlah Menunggu\./);
+    assert.doesNotMatch(meta.cara_hitung, /PMB/);
+  });
+
+  it('tanpa sumber sama sekali: null', () => {
+    assert.equal(metaPerluPerhatian({}), null);
+    assert.equal(metaPerluPerhatian({ ringkasan: { data: { izin_menunggu: { status: 'galat' } } } }), null);
+  });
+
+  it('blok kepala yang galat didaftar satu per satu', () => {
+    assert.deepEqual(blokKepalaGalat({ hari: { status: 'galat' }, semester: { status: 'galat' }, pekan_efektif: { nilai: 3 } }).map((b) => b.kunci), ['hari', 'semester']);
+    assert.deepEqual(blokKepalaGalat({ pekan_efektif: { status: 'galat' } }).map((b) => b.label), ['Pekan efektif']);
+    assert.deepEqual(blokKepalaGalat({ hari: {}, semester: { status: 'belum_diatur' } }), []);
+    assert.deepEqual(blokKepalaGalat(undefined), []);
+  });
+});
+
+describe('teks Bantuan', () => {
+  it('tidak menyatakan akhir pekan tidak dihitung; mengikuti hari yang menandai alpa menurut kalender sekolah', () => {
+    const semua = DEFINISI_BANTUAN.map((d) => d.isi).join(' ');
+    assert.doesNotMatch(semua, /akhir pekan[^.]*tidak dihitung/i);
+    assert.doesNotMatch(semua, /Akhir pekan dan libur tidak dihitung/);
+    const hariSekolah = DEFINISI_BANTUAN.find((d) => d.kunci === 'hari-sekolah').isi;
+    assert.match(hariSekolah, /menandai alpa menurut kalender sekolah/);
+    assert.match(hariSekolah, /Sabtu atau Minggu/);
   });
 });

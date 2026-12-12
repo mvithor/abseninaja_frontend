@@ -14,7 +14,7 @@ import {
   OPSI_KUERI, ambilPerKelas, ambilTren, kunciPerKelas, kunciTren, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
-  BATAS_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, PILIHAN_HARI_TREN, hariTrenAman, pesanTanggal, semesterBelumDiatur, susunPerKelas, susunTren,
+  BATAS_TANGGAL, PESAN_BELUM_ADA_DATA_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, PILIHAN_HARI_TREN, hariTrenAman, pesanTanggal, semesterBelumDiatur, susunPerKelas, susunTren,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import KartuDashboard from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
@@ -132,6 +132,7 @@ export const KehadiranMuridPage = () => {
           )}
           {galatTanggal === null && kelas && !kelas.libur && kelas.baris.length > 0 && (
             <>
+              {kelas.tanpaData && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_BELUM_ADA_DATA_TANGGAL}</Alert>}
               <TableContainer sx={{ overflowX: 'hidden' }}>
                 <Table size="small" sx={{ tableLayout: 'fixed' }} aria-label={`Alpa per kelas, ${formatTanggal(tanggal)}`}>
                   <TableHead>
