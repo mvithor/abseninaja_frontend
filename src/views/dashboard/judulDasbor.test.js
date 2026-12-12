@@ -26,10 +26,14 @@ describe('judul tab dasbor', () => {
     assert.ok(daftarDasbor.length >= 9, `dasbor ditemukan: ${daftarDasbor.join(', ')}`);
     for (const nama of daftarDasbor) {
       const s = baca(nama);
-      // Judul berupa teks tetap, atau templat (dasbor kepala sekolah: jabatan mengikuti bentuk pendidikan sekolah).
-      const judul = s.match(/<PageContainer\s+title=(?:"([^"]+)"|\{`([^`]+)`\})/);
+      // Hanya dasbor kepala sekolah yang berjudul templat (jabatan mengikuti bentuk pendidikan sekolah); semua dasbor lain
+      // wajib berjudul teks tetap supaya judul akhirnya dapat diperiksa di sini.
+      const pola = nama === 'KepalaSekolah.jsx'
+        ? /<PageContainer\s+title=\{`Ringkasan \$\{jabatan\}`\}/
+        : /<PageContainer\s+title="([^"]+)"/;
+      const judul = s.match(pola);
       assert.ok(judul, `${nama} tanpa PageContainer berjudul`);
-      assert.doesNotMatch(judul[1] ?? judul[2], /masuk/i, `${nama} berjudul halaman masuk`);
+      if (nama !== 'KepalaSekolah.jsx') assert.doesNotMatch(judul[1], /masuk/i, `${nama} berjudul halaman masuk`);
     }
   });
 });
