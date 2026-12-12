@@ -34,9 +34,24 @@ const buatToken = () => `${b64({ alg: 'none' })}.${b64({ exp: Math.floor(Date.no
 const KEPALA = { kode: 'kepala_sekolah', label: 'Kepala Sekolah' };
 const GURU = { kode: 'guru_mapel', label: 'Guru Mapel' };
 
+// Penantian berbasis sinyal. `giliran` memberi satu putaran event loop (cukup untuk notifikasi TanStack yang dijadwalkan lewat
+// setTimeout 0); jumlah putaran pengaman hanya mencegah gantung bila kondisi tak pernah tercapai.
+const giliran = () => new Promise((r) => { setTimeout(r, 0); });
+const PUTARAN_PENGAMAN = 10_000;
+const sampai = async (kondisi, keterangan) => {
+  for (let i = 0; i < PUTARAN_PENGAMAN && !kondisi(); i += 1) await giliran();
+  assert.ok(kondisi(), `kondisi tidak tercapai: ${keterangan}`);
+};
+/** Beberapa putaran tambahan untuk asersi "tidak terjadi apa-apa" (setelah semua permintaan selesai). */
+const tenang = async (qc, putaran = 10) => {
+  for (let i = 0; i < putaran; i += 1) {
+    await sampai(() => qc.isFetching() === 0, 'permintaan selesai');
+    await giliran();
+  }
+};
 const tunggu = async (qc) => {
-  for (let i = 0; i < 400 && qc.isFetching() > 0; i += 1) await new Promise((r) => { setTimeout(r, 5); });
-  await new Promise((r) => { setTimeout(r, 10); });
+  await sampai(() => qc.isFetching() === 0, 'permintaan selesai');
+  await tenang(qc, 3);
 };
 
 /** Lingkungan lengkap: penyimpan Redux nyata, pembersih sesi, penjaga, dan klien tiruan yang dapat diprogram. */
@@ -77,6 +92,31 @@ function lingkungan({
 }
 
 const ada = (qc, halaman) => qc.getQueryData(kunciPeringkat(USER, masukanHalaman(halaman))) !== undefined;
+
+/** Klien yang menahan jawaban sampai `lepas()` dipanggil. */
+function tertahan() {
+  let lepas;
+  const gerbang = new Promise((r) => { lepas = r; });
+  let tamat;
+  const selesai = new Promise((r) => { tamat = r; });
+  /** Jawaban klien yang menunggu gerbang; `selesai` terpenuhi saat jawaban lama itu benar-benar sudah dikembalikan. */
+  const tahan = async (hasil) => {
+    try {
+      await gerbang;
+      return hasil();
+    } finally {
+      tamat();
+    }
+  };
+  /** Melepas jawaban lama lalu menunggu ia kembali dan semua tindak lanjutnya (notifikasi, penolakan) tuntas. */
+  const lepasDanTunggu = async () => {
+    lepas();
+    await selesai;
+    await giliran();
+    await giliran();
+  };
+  return { gerbang, lepas, tahan, selesai, lepasDanTunggu };
+}
 
 let aktif;
 beforeEach(() => { penyimpanTenggat.bersihkan(); });
@@ -148,7 +188,7 @@ describe('KRITIS 1a: akses ditolak (403) dengan cache hangat', () => {
     aktif = lingkungan({ jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
     aktif.amati(aktif.peringkat(1));
     await tunggu(aktif.qc);
-    await new Promise((r) => { setTimeout(r, 60); });
+    await tenang(aktif.qc, 30);
     assert.equal(aktif.panggilan.length, 1);
   });
 
@@ -253,22 +293,13 @@ describe('KRITIS 1c: pindah dari portal kepala', () => {
 });
 
 describe('KRITIS 1d: respons lama yang tiba terlambat tidak menulis ulang cache', () => {
-  /** Klien yang menahan jawaban sampai `lepas()` dipanggil. */
-  function tertahan() {
-    let lepas;
-    const gerbang = new Promise((r) => { lepas = r; });
-    return { gerbang, lepas };
-  }
-
   it('persona dicabut selagi permintaan terbang: jawaban sukses terlambat dibuang', async () => {
     const t = tertahan();
-    aktif = lingkungan({ jawab: async () => { await t.gerbang; return barisSukses(1); } });
+    aktif = lingkungan({ jawab: () => t.tahan(() => barisSukses(1)) });
     const p = aktif.amati(aktif.peringkat(1));
-    await new Promise((r) => { setTimeout(r, 15); });
-    assert.equal(aktif.panggilan.length, 1);
+    await sampai(() => aktif.panggilan.length === 1, 'permintaan terkirim');
     aktif.store.dispatch(sl.slice.setDaftarPersona([GURU]));
-    t.lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
+    await t.lepasDanTunggu();
     assert.equal(ada(aktif.qc, 1), false, 'cache tidak ditulis ulang');
     assert.equal(p.getCurrentResult().data, undefined, 'pengamat tidak menerima data lama');
   });
@@ -277,49 +308,51 @@ describe('KRITIS 1d: respons lama yang tiba terlambat tidak menulis ulang cache'
     const t = tertahan();
     aktif = lingkungan({
       jawab: async (jalur, params) => {
-        if (params?.halaman === 3) { await t.gerbang; return barisSukses(3); }
+        if (params?.halaman === 3) return t.tahan(() => barisSukses(3));
         return galatHttp(403, { kode: 'AKSES_DITOLAK' });
       },
     });
     const tiga = aktif.amati(aktif.peringkat(3));
-    await new Promise((r) => { setTimeout(r, 15); });
+    await sampai(() => aktif.panggilan.length === 1, 'permintaan halaman 3 terkirim');
     aktif.amati(aktif.peringkat(2));
-    await new Promise((r) => { setTimeout(r, 30); });
-    t.lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
+    await sampai(
+      () => aktif.qc.getQueryState(kunciPeringkat(USER, masukanHalaman(2)))?.status === 'error',
+      'halaman 2 menerima 403',
+    );
+    await t.lepasDanTunggu();
     assert.equal(ada(aktif.qc, 3), false);
     assert.equal(tiga.getCurrentResult().data, undefined);
   });
 
   it('logout selagi permintaan terbang: jawaban terlambat dibuang', async () => {
     const t = tertahan();
-    aktif = lingkungan({ jawab: async () => { await t.gerbang; return barisSukses(1); } });
+    aktif = lingkungan({ jawab: () => t.tahan(() => barisSukses(1)) });
     const p = aktif.amati(aktif.peringkat(1));
-    await new Promise((r) => { setTimeout(r, 15); });
+    await sampai(() => aktif.panggilan.length === 1, 'permintaan terkirim');
     aktif.store.dispatch(sl.slice.clearUser());
-    t.lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
+    await t.lepasDanTunggu();
     assert.equal(ada(aktif.qc, 1), false);
     assert.equal(p.getCurrentResult().data, undefined);
   });
 
   it('pindah portal selagi permintaan terbang: jawaban terlambat dibuang', async () => {
     const t = tertahan();
-    aktif = lingkungan({ jawab: async () => { await t.gerbang; return barisSukses(1); } });
+    aktif = lingkungan({ jawab: () => t.tahan(() => barisSukses(1)) });
     aktif.amati(aktif.peringkat(1));
-    await new Promise((r) => { setTimeout(r, 15); });
+    await sampai(() => aktif.panggilan.length === 1, 'permintaan terkirim');
     bersihkanKinerjaGuru(aktif.qc);
-    t.lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
+    await t.lepasDanTunggu();
     assert.equal(ada(aktif.qc, 1), false);
   });
 
   it('klien menolak jawaban yang tiba sesudah konteks berubah (generasi atau sesi), tanpa bergantung pada cache', async () => {
     for (const ubahKonteks of [() => naikkanGenerasiKonteks(), () => akhiriSesiDashboardKepala()]) {
       const t = tertahan();
-      const klien = { get: async () => { await t.gerbang; return barisSukses(1); } };
+      let mulai;
+      const sudahMulai = new Promise((r) => { mulai = r; });
+      const klien = { get: () => { mulai(); return t.tahan(() => barisSukses(1)); } };
       const janji = ambilPeringkat(klien, {});
-      await new Promise((r) => { setTimeout(r, 5); });
+      await sudahMulai;
       ubahKonteks();
       t.lepas();
       await assert.rejects(janji, (g) => g.info.jenis === 'konteks_berubah' && g.info.dataLamaAman === false);
@@ -334,12 +367,11 @@ describe('KRITIS 1d: respons lama yang tiba terlambat tidak menulis ulang cache'
 
   it('galat terlambat dari konteks lama tidak memasang tenggat 429', async () => {
     const t = tertahan();
-    aktif = lingkungan({ jawab: async () => { await t.gerbang; return galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' }); } });
+    aktif = lingkungan({ jawab: () => t.tahan(() => galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' })) });
     aktif.amati(aktif.peringkat(1));
-    await new Promise((r) => { setTimeout(r, 15); });
+    await sampai(() => aktif.panggilan.length === 1, 'permintaan terkirim');
     bersihkanKinerjaGuru(aktif.qc);
-    t.lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
+    await t.lepasDanTunggu();
     assert.equal(penyimpanTenggat.sisaDetik('kinerja-peringkat'), 0);
   });
 });
@@ -640,15 +672,13 @@ describe('sesi berubah di tab lain (peristiwa storage), dua store', () => {
   });
 
   it('observer aktif di tab A kehilangan hasilnya dan tidak menerima respons yang masih berjalan', async () => {
-    let lepas;
-    const gerbang = new Promise((r) => { lepas = r; });
+    const t = tertahan();
     const target = targetTiruan();
-    aktif = lingkungan({ jawab: async () => { await gerbang; return barisSukses(1); }, penjaga: { targetPenyimpanan: target, saatSesiBerakhir: () => {} } });
+    aktif = lingkungan({ jawab: () => t.tahan(() => barisSukses(1)), penjaga: { targetPenyimpanan: target, saatSesiBerakhir: () => {} } });
     const p = aktif.amati(aktif.peringkat(1));
-    await new Promise((r) => { setTimeout(r, 15); });
+    await sampai(() => aktif.panggilan.length === 1, 'permintaan terkirim');
     target.pancarkan({ key: 'persist:root', newValue: null });
-    lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
+    await t.lepasDanTunggu();
     assert.equal(p.getCurrentResult().data, undefined);
     assert.equal(ada(aktif.qc, 1), false);
   });
@@ -719,20 +749,35 @@ describe('sesi berubah di tab lain (peristiwa storage), dua store', () => {
 });
 
 describe('kedaluwarsa pasif: halaman dibiarkan terbuka sampai token lewat exp', () => {
-  const lewatkanWaktu = (detik) => {
-    const asli = Date.now();
-    mock.method(Date, 'now', () => asli + detik * 1000);
+  const JEDA = 30_000;
+  const SATU_JAM_MS = 3600 * 1000;
+  let jamAwal;
+
+  // Jam dan setInterval palsu: waktu maju hanya lewat `tick`, tanpa tidur dan tanpa lomba dengan penjadwal sungguhan.
+  // setTimeout tetap sungguhan supaya TanStack Query berjalan normal. Dipasang SEBELUM lingkungan dibuat (penjaga memasang
+  // setInterval-nya saat dibuat; token memakai Date.now yang dimulai dari waktu sungguhan) dan dilepas di afterEach.
+  const pasangJam = () => {
+    jamAwal = Date.now();
+    mock.timers.enable({ apis: ['setInterval', 'Date'], now: jamAwal });
   };
+  // `setTime` hanya memajukan Date; interval baru berjalan pada `tick` berikutnya (dan menyusul tik yang terlewat).
+  const majuJam = (ms) => {
+    mock.timers.setTime(Date.now() + ms);
+  };
+  afterEach(() => { mock.timers.reset(); });
 
   it('token kedaluwarsa: hasil dibuang, sesi berakhir lewat jalur yang sudah ada, tanpa GET baru', async () => {
-    aktif = lingkungan({ penjaga: { jedaPeriksaMs: 10, saatSesiBerakhir: () => aktif.store.dispatch(sl.slice.clearUser()) } });
+    pasangJam();
+    aktif = lingkungan({ penjaga: { jedaPeriksaMs: JEDA, saatSesiBerakhir: () => aktif.store.dispatch(sl.slice.clearUser()) } });
     const a = aktif.amati(aktif.peringkat(1));
     await tunggu(aktif.qc);
     assert.ok(a.getCurrentResult().data);
     const sebelum = aktif.panggilan.length;
-    lewatkanWaktu(3 * 3600);
-    await new Promise((r) => { setTimeout(r, 60); });
-    mock.restoreAll();
+    // Token berlaku 1 jam. Sebelum lewat exp, satu tik pemeriksaan tidak melakukan apa-apa.
+    mock.timers.tick(JEDA);
+    assert.ok(aktif.store.getState().user.accessToken, 'belum kedaluwarsa: sesi utuh');
+    majuJam(3 * SATU_JAM_MS);
+    mock.timers.tick(JEDA);
     assert.equal(aktif.store.getState().user.accessToken, null, 'sesi berakhir tanpa menunggu permintaan berikutnya');
     assert.equal(aktif.qc.getQueryCache().getAll().length, 0, 'cache kosong');
     // Perubahan state Redux membuat komponen dirender ulang dengan id kosong: kueri tidak aktif, tidak ada hasil, tidak ada GET.
@@ -744,29 +789,46 @@ describe('kedaluwarsa pasif: halaman dibiarkan terbuka sampai token lewat exp', 
 
   it('token masih berlaku: tidak ada pembersihan', async () => {
     let berakhir = 0;
-    aktif = lingkungan({ penjaga: { jedaPeriksaMs: 10, saatSesiBerakhir: () => { berakhir += 1; } } });
+    pasangJam();
+    aktif = lingkungan({ penjaga: { jedaPeriksaMs: JEDA, saatSesiBerakhir: () => { berakhir += 1; } } });
     const a = aktif.amati(aktif.peringkat(1));
     await tunggu(aktif.qc);
-    await new Promise((r) => { setTimeout(r, 60); });
+    // Tiga tik pemeriksaan dalam rentang berlaku token (30 menit dari 1 jam).
+    mock.timers.tick(JEDA * 3);
     assert.equal(berakhir, 0);
     assert.ok(a.getCurrentResult().data);
   });
 
-  it('akun non-kepala: perilaku kedaluwarsa tidak diubah penjaga ini', async () => {
+  it('akun non-kepala: perilaku kedaluwarsa tidak diubah penjaga ini', () => {
     let berakhir = 0;
-    aktif = lingkungan({ persona: [GURU], penjaga: { jedaPeriksaMs: 10, saatSesiBerakhir: () => { berakhir += 1; } } });
-    lewatkanWaktu(3 * 3600);
-    await new Promise((r) => { setTimeout(r, 50); });
-    mock.restoreAll();
+    pasangJam();
+    aktif = lingkungan({ persona: [GURU], penjaga: { jedaPeriksaMs: JEDA, saatSesiBerakhir: () => { berakhir += 1; } } });
+    majuJam(3 * SATU_JAM_MS);
+    mock.timers.tick(JEDA * 3);
     assert.equal(berakhir, 0);
   });
 
-  it('pewaktu dilepas bersama penjaga dan jeda 0 mematikannya', async () => {
+  it('jeda 0 mematikan pewaktu', () => {
     let berakhir = 0;
+    pasangJam();
     aktif = lingkungan({ penjaga: { jedaPeriksaMs: 0, saatSesiBerakhir: () => { berakhir += 1; } } });
-    lewatkanWaktu(3 * 3600);
-    await new Promise((r) => { setTimeout(r, 40); });
-    mock.restoreAll();
+    majuJam(3 * SATU_JAM_MS);
+    mock.timers.tick(JEDA * 3);
     assert.equal(berakhir, 0);
+  });
+
+  it('pewaktu dilepas bersama penjaga: sesudah dilepas, token kedaluwarsa tidak memicu apa pun', () => {
+    let berakhir = 0;
+    pasangJam();
+    aktif = lingkungan({ penjaga: { jedaPeriksaMs: JEDA, saatSesiBerakhir: () => { berakhir += 1; } } });
+    // Kontrol positif: pewaktu yang sama memang berdetak dan mengakhiri sesi bila penjaga masih terpasang.
+    majuJam(3 * SATU_JAM_MS);
+    mock.timers.tick(JEDA);
+    assert.ok(berakhir > 0, 'kontrol positif: penjaga terpasang memeriksa kedaluwarsa');
+    const sebelumDilepas = berakhir;
+    aktif.bongkar();
+    majuJam(3 * SATU_JAM_MS);
+    mock.timers.tick(JEDA * 5);
+    assert.equal(berakhir, sebelumDilepas, 'sesudah dilepas, tidak ada pemeriksaan lagi');
   });
 });
