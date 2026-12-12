@@ -11,15 +11,26 @@ const buatId = () =>
     ? `web-${crypto.randomUUID()}`
     : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
-export const ambilDeviceId = (penyimpanan = globalThis.localStorage, kunci = KUNCI) => {
+// ID sementara di memori bila penyimpanan tidak bisa dipakai: satu per kunci selama halaman dimuat.
+const sementara = new Map();
+const idSementara = (kunci) => {
+  if (!sementara.has(kunci)) sementara.set(kunci, buatId());
+  return sementara.get(kunci);
+};
+
+export const ambilDeviceId = (penyimpanan, kunci = KUNCI) => {
   try {
-    const ada = penyimpanan?.getItem(kunci);
+    // Dibaca DI DALAM try, bukan sebagai nilai bawaan parameter: saat peramban memblokir data situs, getter
+    // `localStorage` sendiri yang melempar.
+    const tempat = penyimpanan === undefined ? globalThis.localStorage : penyimpanan;
+    if (!tempat) return idSementara(kunci);
+    const ada = tempat.getItem(kunci);
     if (ada && ada.length <= MAKS) return ada;
     const baru = buatId();
-    penyimpanan?.setItem(kunci, baru);
+    tempat.setItem(kunci, baru);
     return baru;
   } catch {
-    // localStorage diblokir (mode privat tertentu): tetap bisa login, hanya tidak stabil.
-    return buatId();
+    // Diblokir atau menolak ditulis: tetap bisa login dengan ID yang sama sampai halaman dimuat ulang.
+    return idSementara(kunci);
   }
 };

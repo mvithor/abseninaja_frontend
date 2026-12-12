@@ -7,7 +7,7 @@ import { ambilSesiMobile, hapusSesiMobile, simpanSesiMobile, tandaiLoginMobileGa
 // aturan sesinya berbeda: token tidak valid dijawab 403, bukan 401 (PRD §6.3, §8 no. 1).
 const axiosMobile = axios.create({ baseURL: import.meta.env.VITE_API_URL, timeout: 60000 });
 
-const deviceIdMobile = () => ambilDeviceId(globalThis.localStorage, KUNCI_DEVICE_MOBILE);
+const deviceIdMobile = () => ambilDeviceId(undefined, KUNCI_DEVICE_MOBILE);
 // Dimuat saat dibutuhkan saja: menghindari impor melingkar dengan axiosInstance (store) dan stub uji yang tidak
 // menyediakan forceLogout.
 const forceLogout = () => import('src/utils/axiosInstance').then((m) => m.forceLogout());

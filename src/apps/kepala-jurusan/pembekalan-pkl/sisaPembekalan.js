@@ -3,9 +3,12 @@
 export const KUNCI_RENCANA_PEMBEKALAN_LAMA = 'pembekalan-pkl-plan-v1';
 
 /** Menghapus sisa rencana dummy. Penyimpanan tidak ada atau menolak (mode privat): diam, tidak melempar. */
-export function bersihkanSisaPembekalan(penyimpan = globalThis.localStorage) {
+export function bersihkanSisaPembekalan(penyimpan) {
   try {
-    penyimpan?.removeItem?.(KUNCI_RENCANA_PEMBEKALAN_LAMA);
+    // Getter `localStorage` dapat melempar (data situs diblokir), jadi dibaca di dalam try: Router memanggil ini saat
+    // dimuat, sehingga galat di sini menggagalkan seluruh aplikasi.
+    const sasaran = penyimpan === undefined ? globalThis.localStorage : penyimpan;
+    sasaran?.removeItem?.(KUNCI_RENCANA_PEMBEKALAN_LAMA);
     return true;
   } catch {
     return false;
