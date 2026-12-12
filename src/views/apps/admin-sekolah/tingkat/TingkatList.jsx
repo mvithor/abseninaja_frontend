@@ -33,12 +33,11 @@ import TingkatTable from "src/apps/admin-sekolah/tingkat/List/TingkatTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
-import { usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
+import { ambilTingkat, usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchTingkat = async () => {
     try {
-        const response = await axiosInstance.get('/api/v1/admin-sekolah/tingkat')
-        return response.data.data;
+        return await ambilTingkat(axiosInstance);
     } catch (error) {
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching tingkat:', error);

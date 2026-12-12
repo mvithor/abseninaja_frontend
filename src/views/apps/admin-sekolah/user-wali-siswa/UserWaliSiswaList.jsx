@@ -20,11 +20,11 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchKelasList = async () => {
   try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/kelas");
-    return Array.isArray(res.data?.data) ? res.data.data : [];
+    return await ambilKelasDropdown(axiosInstance);
   } catch (e) {
     if (process.env.NODE_ENV !== "production") console.error("Error kelas list:", e);
     return [];

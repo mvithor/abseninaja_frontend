@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
-import { cariSemua, muatModulUji, renderDangkal, teksPohon } from './ujiKomponen.js';
+import { cariSemua, muatModulUji, renderDangkal } from './ujiKomponen.js';
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = (klaim) => `${b64({ alg: 'none' })}.${b64({ ...klaim, exp: Math.floor(Date.now() / 1000) + 3600 })}.x`;
@@ -43,15 +43,13 @@ describe('satu generasi untuk semua jalur penghentian sesi', () => {
   let qc;
   let lepasPembersih;
   let lepasPenjaga;
-  let dijeda;
   beforeEach(() => {
     store = m.rtk.configureStore({ reducer: { user: m.user.default } });
     store.dispatch(m.user.setUser(akun(7)));
     qc = new QueryClient();
     lepasPembersih = m.cache.pasangPembersihCacheSesi({ store, queryClient: qc });
-    dijeda = 0;
     lepasPenjaga = m.penjaga.pasangPenjagaSesi({
-      store, queryClient: qc, saatSesiBerakhir: () => store.dispatch(m.user.clearUser()), muatUlang: () => { dijeda += 1; }, jedaPeriksaMs: 0,
+      store, queryClient: qc, saatSesiBerakhir: () => store.dispatch(m.user.clearUser()), muatUlang: () => {}, jedaPeriksaMs: 0,
     });
   });
   afterEach(() => { lepasPenjaga(); lepasPembersih(); qc.clear(); });

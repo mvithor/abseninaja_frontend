@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, MenuItem } from "@mui/material";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Grid from "@mui/material/Grid";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
@@ -9,6 +9,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { usangkanOpsiRekap } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const TambahWaliKelasForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
@@ -30,6 +31,8 @@ const TambahWaliKelasForm = ({ setSuccess, setError }) => {
     // Fetch kelas
     const { data: kelasOptions = [], isError: kelasError } = useQuery(opsiKelasDropdown(axiosInstance));
 
+    const queryClient = useQueryClient();
+
     const mutation = useMutation({
         mutationKey: ["tambahWaliKelas"],
         mutationFn: async (newWaliKelas) => {
@@ -38,6 +41,7 @@ const TambahWaliKelasForm = ({ setSuccess, setError }) => {
             return response.data;
         },
         onSuccess: (data) => {
+            usangkanOpsiRekap(queryClient);
             setSuccess(data.msg);
             setError("");
             setTimeout(() => navigate('/dashboard/admin-sekolah/wali-kelas'), 3000)

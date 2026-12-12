@@ -3,10 +3,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, MutationObserver } from '@tanstack/react-query';
+import { muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
 import {
+  ambilKelasDropdown, ambilRekapKelas, ambilTingkat, tingkatDariNama, usangkanOpsiRekap,
   JALUR_KELAS_DROPDOWN, JALUR_REKAP_KELAS, JALUR_TINGKAT, KUNCI_KELAS_DROPDOWN, KUNCI_REKAP_KELAS, KUNCI_TINGKAT,
   opsiKelasDropdown, opsiRekapKelas, opsiTingkat, usangkanOpsiKelas, usangkanOpsiTingkat,
 } from './opsiDropdown.js';
@@ -147,12 +149,11 @@ describe('semua layar memakai pembuat opsi', () => {
     assert.deepEqual(pelanggar.map((b) => relative(akar, b)), []);
   });
 
-  it('tidak ada layar yang menulis queryFn endpoint dropdown kelas, tingkat, atau rekap sendiri', () => {
-    const pelanggar = berkas.filter((b) => !b.endsWith('opsiDropdown.js')).filter((b) => {
-      const isi = readFileSync(b, 'utf8');
-      return /queryFn[\s\S]{0,200}(dropdown\/kelas|admin-sekolah\/tingkat['"`]|wali-kelas\/by-kelas)/.test(isi);
-    });
-    assert.deepEqual(pelanggar.map((b) => relative(akar, b)), []);
+  it('tidak ada berkas selain pembuat opsi yang menyebut jalur GET dropdown kelas, tingkat, atau rekap (kecuali POST tambah tingkat)', () => {
+    const jalur = /['"`]\/api\/v1\/admin-sekolah\/(dropdown\/kelas|tingkat|wali-kelas\/by-kelas)['"`]/;
+    const pelanggar = berkas.filter((b) => !b.endsWith('opsiDropdown.js')).filter((b) => jalur.test(readFileSync(b, 'utf8')));
+    assert.deepEqual(pelanggar.map((b) => relative(akar, b)), ['apps/admin-sekolah/tingkat/Add/TingkatForm.jsx']);
+    assert.match(readFileSync(join(akar, 'apps/admin-sekolah/tingkat/Add/TingkatForm.jsx'), 'utf8'), /axiosInstance\.post\('\/api\/v1\/admin-sekolah\/tingkat'/);
   });
 
   it('14 layar memakai pembuat yang sesuai endpoint-nya', () => {
@@ -186,5 +187,132 @@ describe('semua layar memakai pembuat opsi', () => {
     cek('views/apps/admin-sekolah/tingkat/TingkatList.jsx', 'usangkanOpsiTingkat');
     cek('views/apps/admin-sekolah/tingkat/TingkatEdit.jsx', 'usangkanOpsiTingkat');
     cek('apps/admin-sekolah/tingkat/Add/TingkatForm.jsx', 'usangkanOpsiTingkat');
+  });
+});
+
+describe('urutan tingkat pada daftar rekap', () => {
+  it('tingkatDariNama mencocokkan token tingkat utuh: VIII tidak terbaca VII', () => {
+    assert.equal(tingkatDariNama('VII A'), 7);
+    assert.equal(tingkatDariNama('VIII B'), 8);
+    assert.equal(tingkatDariNama('IX C'), 9);
+    assert.equal(tingkatDariNama('VIIIA'), 8);
+    assert.equal(tingkatDariNama('VIIA'), 7);
+    assert.equal(tingkatDariNama('IX1'), 9);
+    assert.equal(tingkatDariNama(' viii b'), 8);
+    assert.equal(tingkatDariNama('X IPA 1'), 99);
+    assert.equal(tingkatDariNama('XI IPS 2'), 99);
+    assert.equal(tingkatDariNama(undefined), 99);
+  });
+
+  it('ambilRekapKelas: VII, VIII, IX berurutan, lalu tingkat lain; jawaban server tidak diubah', async () => {
+    const mentah = ['IX B', 'VIII C', 'X IPA 1', 'VII B', 'VIII A', 'IX A', 'VII A'].map((nama_kelas) => ({ nama_kelas }));
+    const klien = { get: async () => ({ data: { data: mentah } }) };
+    const hasil = await ambilRekapKelas(klien);
+    assert.deepEqual(hasil.map((k) => k.nama_kelas), ['VII A', 'VII B', 'VIII A', 'VIII C', 'IX A', 'IX B', 'X IPA 1']);
+    assert.deepEqual(mentah.map((k) => k.nama_kelas), ['IX B', 'VIII C', 'X IPA 1', 'VII B', 'VIII A', 'IX A', 'VII A']);
+  });
+});
+
+describe('fetcher bersama dipakai layar imperatif dan daftar tingkat', () => {
+  it('ambilKelasDropdown dan ambilTingkat menormalkan jawaban dan melempar bila GET gagal', async () => {
+    assert.deepEqual(await ambilKelasDropdown({ get: async () => ({ data: { data: [{ id: 1 }] } }) }), [{ id: 1 }]);
+    assert.deepEqual(await ambilKelasDropdown({ get: async () => ({ data: {} }) }), []);
+    assert.deepEqual(await ambilTingkat({ get: async () => ({ data: { data: 'bukan larik' } }) }), []);
+    await assert.rejects(ambilKelasDropdown({ get: async () => { throw new Error('putus'); } }), /putus/);
+  });
+
+  it('lima layar daftar dan TingkatList memakai fetcher bersama (perilaku: GET ke jalur yang sama, hasil masuk ke pilihan)', async () => {
+    const m = await muatModulUji({
+      siswa: 'src/views/apps/admin-sekolah/data-siswa/SiswaList.jsx',
+      waliSiswa: 'src/views/apps/admin-sekolah/data-wali-siswa/WaliSiswaList.jsx',
+      userWali: 'src/views/apps/admin-sekolah/user-wali-siswa/UserWaliSiswaList.jsx',
+      jadwal: 'src/views/apps/admin-sekolah/jadwal-mapel/JadwalMapelList.jsx',
+      absensi: 'src/views/apps/admin-sekolah/absensi/AbsensiList.jsx',
+      tingkat: 'src/views/apps/admin-sekolah/tingkat/TingkatList.jsx',
+    }, {
+      tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__get(...a) };' },
+    });
+    const panggilan = [];
+    globalThis.__get = async (jalur) => { panggilan.push(jalur); return { data: { data: [{ id: 3, nama_kelas: 'X IPA 1', nama_tingkat: 'X' }] } }; };
+    const qc = new QueryClient();
+    globalThis.__uji = {
+      queryClient: qc,
+      state: { user: { userId: 1, role: 'admin sekolah' } },
+      useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: () => {} }),
+      useMutation: () => ({ mutate: () => {}, isPending: false }),
+    };
+    for (const nama of ['siswa', 'waliSiswa', 'userWali', 'jadwal', 'absensi']) {
+      panggilan.length = 0;
+      const layar = renderDangkal(m[nama].default, {});
+      await new Promise((r) => { setTimeout(r, 15); });
+      assert.ok(panggilan.includes('/api/v1/admin-sekolah/dropdown/kelas'), `${nama}: GET dropdown kelas lewat fetcher bersama`);
+      layar.bongkar();
+    }
+    qc.clear();
+  });
+});
+
+describe('invalidasi rekap pada wali kelas (QueryClient hangat)', () => {
+  let m;
+  before(async () => {
+    m = await muatModulUji({
+      form: 'src/apps/admin-sekolah/wali-kelas/Add/WaliKelasForm.jsx',
+      edit: 'src/views/apps/admin-sekolah/wali-kelas/WaliKelasEdit.jsx',
+      daftar: 'src/views/apps/admin-sekolah/wali-kelas/WaliKelasList.jsx',
+    }, {
+      tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: { data: [] } }), post: async () => ({ data: {} }), put: async () => ({ data: {} }), delete: async () => ({ data: {} }) };' },
+    });
+  });
+
+  /** Mengambil opsi useMutation yang dibuat layar lalu menjalankannya pada MutationObserver nyata dengan cache hangat. */
+  async function jalankanMutasi(komponen, props = {}, dataKueri = []) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let rekapDiambil = 0;
+    const klien = { get: async () => { rekapDiambil += 1; return { data: { data: [{ nama_kelas: 'VII A' }] } }; } };
+    const pengamat = new QueryObserver(qc, { ...opsiRekapKelas(klien), gcTime: 300 });
+    pengamat.subscribe(() => {});
+    await new Promise((r) => { setTimeout(r, 15); });
+    assert.equal(rekapDiambil, 1);
+    const dibuat = [];
+    const hasilKueri = { data: dataKueri, isLoading: false, isError: false };
+    globalThis.__uji = {
+      queryClient: qc,
+      params: { id: '5' },
+      navigate: () => {},
+      useQuery: () => hasilKueri,
+      useMutation: (opsi) => { dibuat.push(opsi); return { mutate: () => {}, isPending: false }; },
+    };
+    const layar = renderDangkal(komponen, props);
+    layar.render();
+    const opsi = dibuat.at(-1);
+    const o = new MutationObserver(qc, { ...opsi, mutationFn: async () => ({ msg: 'ok', data: { msg: 'ok' } }) });
+    await o.mutate({ id: 5 }).catch(() => {});
+    await new Promise((r) => { setTimeout(r, 30); });
+    layar.bongkar();
+    pengamat.destroy();
+    qc.clear();
+    return rekapDiambil;
+  }
+
+  it('tambah wali kelas: pengamat rekap aktif mengambil ulang tepat satu kali', async () => {
+    assert.equal(await jalankanMutasi(m.form.default, { setSuccess: () => {}, setError: () => {} }), 2);
+  });
+  it('ubah wali kelas: pengamat rekap aktif mengambil ulang tepat satu kali', async () => {
+    assert.equal(await jalankanMutasi(m.edit.default, {}, { pegawai_id: 1, kelas_id: 2 }), 2);
+  });
+  it('hapus wali kelas: pengamat rekap aktif mengambil ulang tepat satu kali', async () => {
+    assert.equal(await jalankanMutasi(m.daftar.default), 2);
+  });
+
+  it('usangkanOpsiRekap hanya menandai rekap, bukan dropdown kelas atau tingkat', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(KUNCI_KELAS_DROPDOWN, KELAS);
+    qc.setQueryData(KUNCI_TINGKAT, TINGKAT);
+    qc.setQueryData(KUNCI_REKAP_KELAS, REKAP);
+    usangkanOpsiRekap(qc);
+    assert.equal(qc.getQueryState(KUNCI_REKAP_KELAS).isInvalidated, true);
+    assert.equal(qc.getQueryState(KUNCI_KELAS_DROPDOWN).isInvalidated, false);
+    assert.equal(qc.getQueryState(KUNCI_TINGKAT).isInvalidated, false);
+    qc.clear();
   });
 });
