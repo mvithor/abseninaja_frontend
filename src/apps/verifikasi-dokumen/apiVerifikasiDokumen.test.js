@@ -1,0 +1,160 @@
+// Klien API publik: dijalankan lewat axios SUNGGUHAN dengan adapter tiruan di bawahnya, sehingga `validateStatus`,
+// serialisasi `params`, dan header yang sebenarnya terkirim ikut teruji.
+import test, { before, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { bundelUji } from './bundelUji.js';
+
+let m;
+before(async () => {
+  m = await bundelUji(`
+    import axios, { AxiosError } from 'axios';
+    export * from 'src/apps/verifikasi-dokumen/apiVerifikasiDokumen.js';
+    export { axios, AxiosError };
+  `, { env: { VITE_API_URL: 'http://api.tiruan.test' } });
+});
+
+const NOMOR = 'ABN-2026-HMPQ-RSTV-WXYZ';
+const KODE_POLOS = 'ABCDEFGHJKMN';
+const KODE = 'ABCD-EFGH-JKMN';
+const dokumen = (status = 'VALID') => ({
+  data: {
+    status, jenis: 'JURNAL_KBM_SEMESTER', jenis_label: 'Jurnal Kegiatan Belajar Mengajar satu semester', judul: 'Jurnal KBM Uji',
+    sekolah: { nama: 'SMP Uji' }, periode: { mulai: '2026-08-03', selesai: '2026-12-18' }, diterbitkan_pada: '2026-12-12T07:32:00.000Z',
+    penerbit: { nama: 'Guru Uji', jabatan: null },
+  },
+});
+
+let permintaan;
+// Adapter: meniru jaringan. `jawab` mengembalikan { status, data, headers } atau melempar.
+const pasangJaringan = (jawab) => {
+  permintaan = [];
+  m.klienVerifikasi.defaults.adapter = async (config) => {
+    permintaan.push(config);
+    const isi = await jawab(config);
+    const respons = { data: isi.data ?? {}, status: isi.status, statusText: '', headers: isi.headers ?? {}, config, request: {} };
+    if (config.validateStatus(respons.status)) return respons;
+    throw new m.AxiosError(`Request failed with status code ${respons.status}`, 'ERR_BAD_RESPONSE', config, {}, respons);
+  };
+};
+beforeEach(() => { permintaan = []; });
+
+test('klien: konfigurasi tipis, tanpa interceptor dan tanpa kredensial', () => {
+  const k = m.klienVerifikasi;
+  assert.equal(k.defaults.baseURL, 'http://api.tiruan.test');
+  assert.equal(k.defaults.withCredentials, false);
+  assert.equal(k.defaults.timeout, 15000);
+  assert.equal(k.interceptors.request.handlers.length, 0);
+  assert.equal(k.interceptors.response.handlers.length, 0);
+  assert.equal(JSON.stringify(k.defaults.headers).toLowerCase().includes('authorization'), false);
+  for (const s of [200, 404, 429, 503]) assert.equal(k.defaults.validateStatus(s), true);
+  for (const s of [301, 400, 401, 403, 500, 502]) assert.equal(k.defaults.validateStatus(s), false);
+});
+
+test('200 VALID: dokumen terstruktur; GET ke jalur publik dengan kode di query dan tanpa Authorization', async () => {
+  pasangJaringan(() => ({ status: 200, data: dokumen('VALID') }));
+  const hasil = await m.periksaDokumen(NOMOR, 'abcd efgh jkmn');
+  assert.equal(hasil.jenis, 'ok');
+  assert.equal(hasil.dokumen.status, 'VALID');
+  assert.equal(hasil.dokumen.sekolah, 'SMP Uji');
+  assert.equal(permintaan.length, 1);
+  const [c] = permintaan;
+  assert.equal(c.method, 'get');
+  assert.equal(c.url, `/api/v1/public/verifikasi-dokumen/${NOMOR}`);
+  assert.deepEqual(c.params, { kode: KODE });
+  assert.equal(c.withCredentials, false);
+  const kepala = JSON.stringify(c.headers.toJSON?.() ?? c.headers).toLowerCase();
+  assert.equal(kepala.includes('authorization'), false);
+  assert.equal(kepala.includes('bearer'), false);
+  assert.equal(c.url.includes('kode'), false, 'kode tidak ikut jalur');
+});
+
+test('kode dinormalkan ke huruf besar dan strip 4-4-4 sebelum kirim', async () => {
+  pasangJaringan(() => ({ status: 200, data: dokumen() }));
+  await m.periksaDokumen(NOMOR, KODE_POLOS.toLowerCase());
+  assert.equal(permintaan[0].params.kode, KODE);
+});
+
+test('200 DICABUT tetap hasil ok dengan status DICABUT', async () => {
+  pasangJaringan(() => ({ status: 200, data: dokumen('DICABUT') }));
+  const hasil = await m.periksaDokumen(NOMOR, KODE);
+  assert.equal(hasil.jenis, 'ok');
+  assert.equal(hasil.dokumen.status, 'DICABUT');
+});
+
+test('404 seragam: satu hasil untuk semua penolakan, tanpa membedakan sebab', async () => {
+  pasangJaringan(() => ({ status: 404, data: { message: 'Dokumen tidak ditemukan atau kode tidak cocok.', kode: 'DOKUMEN_TIDAK_DITEMUKAN' } }));
+  const a = await m.periksaDokumen(NOMOR, KODE);
+  const b = await m.periksaDokumen('ABN-2026-ZZZZ-ZZZZ-ZZZZ', KODE);
+  assert.deepEqual(a, { jenis: 'tidak-ditemukan' });
+  assert.deepEqual(b, { jenis: 'tidak-ditemukan' });
+});
+
+test('masukan berbentuk salah (kode kosong, pendek, nomor kosong) ditolak lokal dengan hasil yang sama, tanpa permintaan', async () => {
+  pasangJaringan(() => ({ status: 200, data: dokumen() }));
+  for (const [nomor, kode] of [[NOMOR, ''], [NOMOR, 'ABC'], [NOMOR, null], ['', KODE], ['A'.repeat(200), KODE]]) {
+    assert.deepEqual(await m.periksaDokumen(nomor, kode), { jenis: 'tidak-ditemukan' });
+  }
+  assert.equal(permintaan.length, 0);
+});
+
+test('429: tunggu dari Retry-After (detik dan tanggal HTTP), bawaan bila tidak ada', async () => {
+  pasangJaringan(() => ({ status: 429, data: { kode: 'TERLALU_BANYAK_PERMINTAAN' }, headers: { 'retry-after': '42' } }));
+  assert.deepEqual(await m.periksaDokumen(NOMOR, KODE), { jenis: 'tunggu', detik: 42 });
+  pasangJaringan(() => ({ status: 429, data: {}, headers: {} }));
+  assert.deepEqual(await m.periksaDokumen(NOMOR, KODE), { jenis: 'tunggu', detik: 5 });
+  pasangJaringan(() => ({ status: 429, data: {}, headers: { 'retry-after': '999999' } }));
+  assert.deepEqual(await m.periksaDokumen(NOMOR, KODE), { jenis: 'tunggu', detik: 3600 });
+});
+
+test('503 menjadi sibuk', async () => {
+  pasangJaringan(() => ({ status: 503, data: { kode: 'LAYANAN_SIBUK' } }));
+  assert.deepEqual(await m.periksaDokumen(NOMOR, KODE), { jenis: 'sibuk' });
+});
+
+test('bentuk 200 rusak (status asing, bidang hilang, HTML, teks) menjadi galat bentuk, bukan dokumen', async () => {
+  for (const data of [{ data: { status: 'ASLI' } }, {}, '<html>proksi</html>', null, { data: { ...dokumen().data, judul: 7 } }]) {
+    pasangJaringan(() => ({ status: 200, data }));
+    const hasil = await m.periksaDokumen(NOMOR, KODE);
+    assert.equal(hasil.jenis, 'galat');
+    assert.equal(typeof hasil.pesan, 'string');
+  }
+});
+
+test('status lain (500, 401) dan galat jaringan menjadi galat dengan pesan umum tanpa URL, nomor, atau kode', async () => {
+  const keluaran = [];
+  for (const status of [500, 401, 400]) {
+    pasangJaringan(() => ({ status, data: { message: `rahasia ${NOMOR} ${KODE}` } }));
+    keluaran.push(await m.periksaDokumen(NOMOR, KODE));
+  }
+  pasangJaringan(() => { throw new m.AxiosError('Network Error', 'ERR_NETWORK'); });
+  keluaran.push(await m.periksaDokumen(NOMOR, KODE));
+  pasangJaringan(() => { throw new Error(`gagal ${m.klienVerifikasi.defaults.baseURL}/api/v1/public/verifikasi-dokumen/${NOMOR}?kode=${KODE}`); });
+  keluaran.push(await m.periksaDokumen(NOMOR, KODE));
+  pasangJaringan(() => { throw new m.AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED'); });
+  keluaran.push(await m.periksaDokumen(NOMOR, KODE));
+  assert.equal(keluaran.length, 6);
+  for (const hasil of keluaran) {
+    assert.equal(hasil.jenis, 'galat');
+    const teks = JSON.stringify(hasil);
+    assert.equal(teks.includes(NOMOR), false);
+    assert.equal(teks.includes(KODE), false);
+    assert.equal(teks.includes(KODE_POLOS), false);
+    assert.equal(/https?:|verifikasi-dokumen|kode=/i.test(teks), false);
+  }
+});
+
+test('pembatalan: jenis batal, bukan galat', async () => {
+  const kendali = new AbortController();
+  pasangJaringan(async () => { kendali.abort(); throw new m.AxiosError('canceled', 'ERR_CANCELED'); });
+  assert.deepEqual(await m.periksaDokumen(NOMOR, KODE, { signal: kendali.signal }), { jenis: 'batal' });
+});
+
+test('sumber klien: impor hanya axios dan aturan murni; tanpa interceptor, penyimpanan, atau konsol', () => {
+  const sumber = readFileSync(fileURLToPath(new URL('./apiVerifikasiDokumen.js', import.meta.url)), 'utf8');
+  const kode = sumber.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((baris) => !baris.trim().startsWith('//')).join('\n');
+  const impor = [...kode.matchAll(/^import .* from '([^']+)';/gm)].map((x) => x[1]);
+  assert.deepEqual(impor, ['axios', './aturanVerifikasi.js']);
+  assert.doesNotMatch(kode, /axiosInstance|forceLogout|interceptors|localStorage|sessionStorage|console\./);
+});
