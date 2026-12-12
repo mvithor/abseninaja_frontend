@@ -129,6 +129,68 @@ describe('pengamat aktif sesudah pembersihan cache privat', () => {
   });
 });
 
+describe('reset lalu pemasangan ulang halaman: satu GET, bukan dua (putaran 4)', () => {
+  let sinyal;
+  let nama;
+  // queryFn yang membaca AbortSignal seperti halaman nyata (axios menerima signal): pembatalan pengamat terakhir membatalkannya.
+  const opsiSinyal = () => ({
+    queryKey: ['kepala-sekolah', 7, 'ringkasan'],
+    queryFn: async ({ signal }) => { sinyal.push(signal); return { nama }; },
+    staleTime: 60_000,
+  });
+  beforeEach(() => { sinyal = []; nama = 'Nama Lama'; });
+
+  it('pengamat halaman dilepas dan dipasang ulang (Outlet per generasi): tepat SATU GET baru, tanpa GET yang dibatalkan', async () => {
+    const lama = amati(opsiSinyal());
+    await jeda();
+    assert.equal(sinyal.length, 1);
+    nama = 'Nama Baru';
+    m.cache.bersihkanCachePrivat(qc, { muatUlangAktif: true });
+    // Pemasangan ulang halaman: pengamat lama dilepas, pengamat baru dipasang (sebelum giliran pewaktu berikutnya).
+    lama.p.destroy();
+    const baru = amati(opsiSinyal());
+    await jeda(60);
+    assert.equal(sinyal.length, 2, 'satu GET awal dan satu GET sesudah reset');
+    assert.equal(sinyal[1].aborted, false, 'GET baru tidak dibatalkan');
+    assert.equal(baru.p.getCurrentResult().data.nama, 'Nama Baru');
+    await jeda(60);
+    assert.equal(sinyal.length, 2, 'tanpa putaran');
+  });
+
+  it('pengamat yang bertahan (bilah sisi) tanpa pemasangan ulang: satu pengambilan setelah reset', async () => {
+    const bilah = amati(opsiSinyal());
+    await jeda();
+    nama = 'Nama Baru';
+    m.cache.bersihkanCachePrivat(qc, { muatUlangAktif: true });
+    assert.equal(bilah.p.getCurrentResult().data, undefined, 'data lama langsung hilang dari tampilan');
+    assert.equal(sinyal.length, 1, 'reset tidak memulai GET pada pengamat');
+    await jeda(60);
+    assert.equal(sinyal.length, 2);
+    assert.equal(bilah.p.getCurrentResult().data.nama, 'Nama Baru');
+  });
+
+  it('pengamat bertahan dan pengamat baru pada kueri yang sama berbagi satu GET', async () => {
+    const bilah = amati(opsiSinyal());
+    await jeda();
+    nama = 'Nama Baru';
+    m.cache.bersihkanCachePrivat(qc, { muatUlangAktif: true });
+    const tambahan = amati(opsiSinyal());
+    await jeda(60);
+    assert.equal(sinyal.length, 2, 'satu GET untuk dua pengamat');
+    assert.equal(bilah.p.getCurrentResult().data.nama, 'Nama Baru');
+    assert.equal(tambahan.p.getCurrentResult().data.nama, 'Nama Baru');
+  });
+
+  it('halaman dilepas tanpa pemasangan ulang: tidak ada GET sama sekali dan kueri tidak tertinggal aktif', async () => {
+    const lama = amati(opsiSinyal());
+    await jeda();
+    m.cache.bersihkanCachePrivat(qc, { muatUlangAktif: true });
+    lama.p.destroy();
+    await jeda(60);
+    assert.equal(sinyal.length, 1, 'tidak ada GET untuk pengamat yang sudah dilepas');
+  });
+});
+
 describe('konteks: identitas otorisasi berubah', () => {
   let klien;
   let tahan;

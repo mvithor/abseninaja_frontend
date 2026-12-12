@@ -51,14 +51,23 @@ export const galatSesiBerganti = () => Object.assign(new Error('Sesi berganti se
   tanpaKirim: true,
 });
 
+// Generasi yang dicatat saat sebuah mutasi DIMULAI, terikat pada objek `variables` yang sama yang diterima `mutationFn`. Opsi
+// `useMutation` dibuat ulang tiap render dan TanStack mengganti fungsi `mutationFn` mutasi yang sedang berjalan dengan closure
+// baru (`MutationObserver.setOptions`); closure baru itu tidak membawa catatan closure lama. Catatan pada `variables` selamat
+// dari penggantian itu, jadi pemeriksaan sebelum kirim selalu memakai generasi saat mutasi itu dimulai.
+const generasiMulaiPerVariabel = new WeakMap();
+const adalahObjek = (nilai) => nilai !== null && (typeof nilai === 'object' || typeof nilai === 'function');
+
 /**
  * Membungkus opsi `useMutation`: generasi sesi dicatat saat mutasi dimulai (`onMutate`, hasilnya digabung ke konteks yang
  * sudah ada). Dua penjagaan:
- *  - KIRIM: `mutationFn` memeriksa generasi SEBELUM mengirim. Mutasi yang terjeda (luring) lalu dilanjutkan sesudah sesi atau
- *    lingkup berganti tidak mengirim apa pun. Mode jaringan bawaan `always`: tanpa jaringan mutasi gagal langsung, tidak
- *    mengantre menunggu daring (antrean seperti itu akan terkirim atas nama sesi yang berlaku saat itu).
- *  - HASIL: `onSuccess` hanya berjalan bila generasinya masih sama. `onError` dan `onSettled` tetap berjalan, tetapi `onError`
- *    ikut dilewati untuk sesi lama supaya pesan galat akun lama tidak muncul di layar sesi baru.
+ *  - KIRIM: `mutationFn` memeriksa generasi SEBELUM mengirim, memakai generasi saat mutasi ITU dimulai (terikat pada objek
+ *    `variables`, bukan pada closure opsi yang dapat diganti saat render ulang; untuk `variables` primitif catatan closure
+ *    dipakai). Mutasi yang tertahan lalu dilanjutkan sesudah sesi atau lingkup berganti tidak mengirim apa pun.
+ *  - HASIL: `onSuccess` hanya berjalan bila generasinya masih sama. `onError` ikut dilewati untuk sesi lama supaya pesan galat
+ *    akun lama tidak muncul di layar sesi baru. `onSettled` tetap berjalan.
+ * `networkMode` SELALU `'always'` dan tidak dapat diganti pemanggil: tanpa jaringan mutasi gagal langsung, tidak mengantre
+ * menunggu daring (antrean seperti itu akan terkirim atas nama sesi yang berlaku saat itu). Pemakai wajib menerima perilaku itu.
  * Pemanggil yang menulis cache di luar `useMutation` memakai `rekamSesi`.
  */
 export function jagaMutasiSesi(opsi = {}) {
@@ -66,17 +75,21 @@ export function jagaMutasiSesi(opsi = {}) {
   const sama = (konteks) => konteks && sesiMasihSama(konteks.generasiSesi);
   let generasiMulai = null;
   return {
-    networkMode: 'always',
     ...opsi,
+    networkMode: 'always',
     mutationFn: mutationFn
-      ? async (...argumen) => {
-        if (generasiMulai !== null && !sesiMasihSama(generasiMulai)) throw galatSesiBerganti();
-        return mutationFn(...argumen);
+      ? async (variabel, ...sisa) => {
+        const generasi = adalahObjek(variabel) && generasiMulaiPerVariabel.has(variabel)
+          ? generasiMulaiPerVariabel.get(variabel)
+          : generasiMulai;
+        if (generasi !== null && !sesiMasihSama(generasi)) throw galatSesiBerganti();
+        return mutationFn(variabel, ...sisa);
       }
       : undefined,
     onMutate: async (...argumen) => {
       const generasi = generasiSesi;
       generasiMulai = generasi;
+      if (adalahObjek(argumen[0])) generasiMulaiPerVariabel.set(argumen[0], generasi);
       const konteks = await onMutate?.(...argumen);
       return { ...(konteks && typeof konteks === 'object' ? konteks : {}), generasiSesi: generasi };
     },
@@ -101,9 +114,12 @@ export const adalahKunciNetral = (kunci) => Array.isArray(kunci) && AKAR_KUNCI_N
  * berlaku sekarang.
  *
  * Opsi:
- *  - `muatUlangAktif`: kueri yang masih diamati DIRESET (data lama hilang dari tampilan) dan diambil ulang SATU kali; kueri
- *    tanpa pengamat dibuang. Tanpa opsi ini semua dibuang, yang tepat bila halaman pemiliknya segera dilepas. Pengamat yang
- *    tetap terpasang pada kueri yang dibuang tidak pernah menerima data baru, karena itu pembersihan di tempat memakainya.
+ *  - `muatUlangAktif`: kueri yang masih diamati DIRESET di tempat (data lama hilang dari tampilan, TANPA memulai GET) dan kueri
+ *    tanpa pengamat dibuang. Sesudah satu giliran pewaktu (halaman yang dipasang ulang karena generasi naik sudah melepas
+ *    pengamat lamanya dan pengamat barunya mengambil data saat dipasang), kueri yang MASIH diamati dan belum diambil
+ *    sejak reset (pengamat yang bertahan, mis. bilah sisi) diambil ulang SATU kali. Pengamat yang akan dilepas tidak memulai GET yang
+ *    langsung dibatalkan, jadi pemasangan ulang tidak menghasilkan GET ganda. Tanpa opsi ini semua dibuang, yang tepat bila
+ *    halaman pemiliknya segera dilepas.
  *  - `resetKonteks`: kueri konteks juga dibatalkan dan direset (identitas otorisasi berubah, jadi GET konteks yang sedang
  *    berjalan tidak boleh dipakai ulang). Tanpa opsi ini konteks hanya ditandai usang dan bertahan (navigasi dalam lingkup sama).
  *  - `saring`: hanya kueri yang lolos fungsi ini yang dibersihkan (mis. jepretan cache sebelum perpindahan portal).
@@ -120,7 +136,20 @@ export function bersihkanCachePrivat(queryClient, {
   queryClient.cancelQueries({ predicate: privat });
   if (muatUlangAktif) {
     queryClient.removeQueries({ predicate: (q) => privat(q) && !q.isActive() });
-    queryClient.resetQueries({ predicate: (q) => privat(q) && q.isActive() });
+    const direset = new Set();
+    queryClient.getQueryCache().findAll({ predicate: (q) => privat(q) && q.isActive() }).forEach((q) => {
+      q.reset();
+      direset.add(q);
+    });
+    if (direset.size > 0) {
+      setTimeout(() => {
+        // Hanya kueri yang BELUM diambil sejak reset (pending dan menganggur): pengamat yang dipasang ulang sudah mengambilnya.
+        queryClient.refetchQueries({
+          type: 'active',
+          predicate: (q) => direset.has(q) && q.state.status === 'pending' && q.state.fetchStatus === 'idle',
+        });
+      }, 0);
+    }
   } else {
     queryClient.removeQueries({ predicate: privat });
   }

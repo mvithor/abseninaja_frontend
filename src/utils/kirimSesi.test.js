@@ -105,37 +105,75 @@ describe('mutasi LAD profil dan opsi jagaMutasiSesi', () => {
     assert.equal(kiriman[0].metode, 'put');
   });
 
-  it('mutasi terjeda (networkMode online) dari sekolah 1: sekolah berganti, daring kembali, 0 POST', async () => {
-    let dikirim = 0;
+  it('jagaMutasiSesi memaksa networkMode always walau pemanggil meminta online: luring gagal langsung, tidak terjeda, 0 POST', async () => {
+    let dipanggil = 0;
     const opsi = m.cache.jagaMutasiSesi({
       networkMode: 'online',
-      mutationFn: async () => { dikirim += 1; return globalThis.__klien.post('/lad/profil', { nama: 'Murid Rahasia' }); },
+      mutationFn: async () => { dipanggil += 1; return globalThis.__klien.post('/lad/profil', { nama: 'Murid Rahasia' }); },
     });
+    assert.equal(opsi.networkMode, 'always', 'tidak dapat diganti pemanggil');
     onlineManager.setOnline(false);
     const o = new MutationObserver(qc, opsi);
-    const proses = o.mutate({}).catch(() => {});
-    await jeda(10);
-    assert.equal(o.getCurrentResult().isPaused, true, 'terjeda karena luring');
+    await o.mutate({}).catch(() => {});
+    assert.equal(o.getCurrentResult().isPaused, false, 'tidak terjeda menunggu daring');
+    assert.equal(o.getCurrentResult().status, 'error');
     ubahSekolah(2);
     onlineManager.setOnline(true);
     await qc.resumePausedMutations();
-    await proses;
     await jeda(20);
-    assert.equal(dikirim, 0, 'mutationFn tidak menjalankan pengiriman');
-    assert.deepEqual(kiriman, []);
-    assert.equal(o.getCurrentResult().status, 'error');
+    assert.equal(dipanggil, 1, 'dijalankan sekali, langsung (tidak diantre), dan gagal karena tanpa jaringan');
+    assert.deepEqual(kiriman, [], 'tidak ada POST sesudah daring dan sekolah ganti');
+    assert.equal(qc.getMutationCache().getAll().filter((x) => x.state.isPaused).length, 0);
   });
 
-  it('mutasi terjeda dari sesi yang sama dikirim ketika daring kembali (kontrol)', async () => {
-    const opsi = m.cache.jagaMutasiSesi({ networkMode: 'online', mutationFn: () => globalThis.__klien.post('/lad/profil', {}) });
-    onlineManager.setOnline(false);
-    const o = new MutationObserver(qc, opsi);
-    const proses = o.mutate({}).catch(() => {});
-    await jeda(10);
-    onlineManager.setOnline(true);
-    await qc.resumePausedMutations();
-    await proses;
-    assert.equal(kiriman.length, 1);
+  describe('generasi terikat pada eksekusi mutasi (opsi observer dibuat ulang)', () => {
+    const buatOpsi = (gerbang) => m.cache.jagaMutasiSesi({
+      onMutate: async () => { await gerbang; },
+      mutationFn: async () => globalThis.__klien.post('/lad/profil', { nama: 'Murid Rahasia' }),
+    });
+
+    it('mutasi dimulai di sekolah 1, opsi diganti (render ulang), sekolah berganti, lalu mutasi dilanjutkan: 0 POST', async () => {
+      let lepas;
+      const gerbang = new Promise((r) => { lepas = r; });
+      const o = new MutationObserver(qc, buatOpsi(gerbang));
+      const variabel = { nama_lengkap: 'Guru Sekolah 1' };
+      const proses = o.mutate(variabel).catch(() => {});
+      await jeda(5);
+      // Render ulang membuat opsi (closure) baru; TanStack mengganti mutationFn mutasi yang sedang berjalan dengan closure itu.
+      o.setOptions(buatOpsi(gerbang));
+      ubahSekolah(2);
+      lepas();
+      await proses;
+      assert.deepEqual(kiriman, [], 'closure baru tidak membawa catatan lama, tetapi generasi terikat pada eksekusi');
+      assert.equal(o.getCurrentResult().status, 'error');
+    });
+
+    it('kontrol: opsi diganti tanpa perubahan sekolah tetap mengirim satu kali', async () => {
+      let lepas;
+      const gerbang = new Promise((r) => { lepas = r; });
+      const o = new MutationObserver(qc, buatOpsi(gerbang));
+      const proses = o.mutate({ nama_lengkap: 'Guru' }).catch(() => {});
+      await jeda(5);
+      o.setOptions(buatOpsi(gerbang));
+      lepas();
+      await proses;
+      assert.equal(kiriman.length, 1);
+    });
+
+    it('mutasi kedua (variabel lain) yang dimulai SESUDAH sekolah berganti terkirim atas nama sekolah baru', async () => {
+      let lepas;
+      const gerbang = new Promise((r) => { lepas = r; });
+      const lama = new MutationObserver(qc, buatOpsi(gerbang));
+      const prosesLama = lama.mutate({ nama_lengkap: 'Lama' }).catch(() => {});
+      await jeda(5);
+      ubahSekolah(2);
+      const baru = new MutationObserver(qc, buatOpsi(Promise.resolve()));
+      await baru.mutate({ nama_lengkap: 'Baru' });
+      lepas();
+      await prosesLama;
+      assert.equal(kiriman.length, 1, 'hanya mutasi sekolah baru');
+      assert.equal(kiriman[0].sekolah, 2);
+    });
   });
 
   it('PengaturanPresensiPegawai (simpan dan hapus jam kerja) memakai networkMode always', () => {
