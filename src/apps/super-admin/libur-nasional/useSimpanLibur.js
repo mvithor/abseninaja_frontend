@@ -9,20 +9,24 @@ import { URL_LIBUR_NASIONAL, namaKunciLibur } from 'src/apps/agenda-akademik/rut
 export default function useSimpanLibur({ userId, onGalat, onMintaAlasan }) {
   const navigate = useNavigate();
   const keDaftar = (state) => navigate(URL_LIBUR_NASIONAL, { state });
-  const tahunDari = ({ aksi, badan }) => Number((aksi === 'massal' ? badan[0] : badan).tanggal.slice(0, 4));
+  // Tahun dan bulan tanggal yang disimpan (butir pertama untuk tempel massal): daftar membuka kalender Bulan di bulan itu.
+  const titipanDari = ({ aksi, badan }) => {
+    const { tanggal } = aksi === 'massal' ? badan[0] : badan;
+    return { tahun: Number(tanggal.slice(0, 4)), bulan: tanggal.slice(0, 7) };
+  };
 
   const simpan = useSimpanTerkunci({
     namaKunci: namaKunciLibur(userId),
     daftarKunciKueri: [kunciLiburNasional(userId)],
     mutationFn: (permintaan) => kirimLibur(axiosInstance, permintaan),
     onBerhasil: (jawaban, permintaan) => keDaftar({
-      tahun: tahunDari(permintaan),
+      ...titipanDari(permintaan),
       hasil: { pesan: jawaban.pesan ?? 'Libur nasional disimpan.', dampak: ringkasDampak(jawaban.dampak) },
     }),
     onGagal: (info, permintaan) => {
       if (info.mintaKonfirmasiLampau && !permintaan.alasan) onMintaAlasan(permintaan);
-      else if (info.hasilTidakPasti) keDaftar({ tahun: tahunDari(permintaan) });
-      else if (info.usang) keDaftar({ tahun: tahunDari(permintaan), galat: info.pesan });
+      else if (info.hasilTidakPasti) keDaftar(titipanDari(permintaan));
+      else if (info.usang) keDaftar({ ...titipanDari(permintaan), galat: info.pesan });
       // Tempel massal satu transaksi: satu butir ditolak berarti semuanya batal.
       else onGalat(permintaan.aksi === 'massal' ? `${info.pesan} Tidak ada libur yang disimpan.` : info.pesan);
     },

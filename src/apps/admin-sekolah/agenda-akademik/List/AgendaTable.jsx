@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import { LABEL_SIFAT, formatRentang, labelJenis } from 'src/apps/agenda-akademik/aturanAgenda';
+import { LABEL_SIFAT, formatRentang, judulAgendaTampil, labelJenis } from 'src/apps/agenda-akademik/aturanAgenda';
 
 const JUDUL_KOLOM = ['No', 'Tanggal', 'Agenda', 'Jenis', 'Pada Hari Itu', 'Aksi'];
 const SX_ISI = { fontSize: '1rem' };
@@ -67,7 +67,7 @@ const AgendaTable = ({
                     <Typography sx={SX_ISI}>{formatRentang(butir.tanggal_mulai, butir.tanggal_selesai)}</Typography>
                   </TableCell>
                   <TableCell align="center" sx={{ overflowWrap: 'anywhere' }}>
-                    <Typography sx={SX_ISI}>{butir.judul}</Typography>
+                    <Typography sx={SX_ISI}>{judulAgendaTampil(butir.judul)}</Typography>
                   </TableCell>
                   <TableCell align="center">
                     <Typography sx={SX_ISI}>{labelJenis(butir.jenis)}</Typography>
@@ -79,15 +79,15 @@ const AgendaTable = ({
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
                       <Tooltip title="Edit" placement="bottom">
                         <span>
-                          <IconButton aria-label={`Edit ${butir.judul}`} onClick={() => handleEdit(butir.id)} disabled={nonaktif}>
-                            <IconEdit width={18} />
+                          <IconButton aria-label={`Edit ${judulAgendaTampil(butir.judul)}`} onClick={() => handleEdit(butir)} disabled={nonaktif}>
+                            <IconEdit width={18} aria-hidden="true" />
                           </IconButton>
                         </span>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
                         <span>
-                          <IconButton aria-label={`Hapus ${butir.judul}`} onClick={() => handleDelete(butir)} disabled={nonaktif}>
-                            <IconTrash width={18} />
+                          <IconButton aria-label={`Hapus ${judulAgendaTampil(butir.judul)}`} onClick={() => handleDelete(butir)} disabled={nonaktif}>
+                            <IconTrash width={18} aria-hidden="true" />
                           </IconButton>
                         </span>
                       </Tooltip>

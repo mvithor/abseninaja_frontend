@@ -15,8 +15,8 @@ let m;
 before(async () => {
   m = await muatModulUji(
     {
-      form: 'src/apps/admin-sekolah/agenda-akademik/Form/AgendaForm.jsx',
       daftar: 'src/views/apps/admin-sekolah/agenda-akademik/AgendaList.jsx',
+      tabel: 'src/apps/admin-sekolah/agenda-akademik/List/AgendaTable.jsx',
       dialog: 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgenda.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
     },
@@ -72,37 +72,7 @@ function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
 }
 // Halaman terbuka di tampilan Bulan; uji tabel berpindah dulu lewat kontrol segmen, seperti pengguna.
 const keTabel = (layar) => cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tabel');
-const kirimForm = (layar) => cariSemua(layar.render(), (el) => el.props.component === 'form')[0]
-  .props.onSubmit({ preventDefault: () => {} });
 const dialogAlasan = (layar) => cariNama(layar.render(), 'DialogAlasanLampau');
-
-describe('formulir agenda', () => {
-  it('tanggal mendatang langsung terkirim dengan diperbarui_pada, tanpa konfirmasi lampau', () => {
-    const layar = pasang(m.form.default, { userId: 7, agenda: agenda(geserHari(hariIni, 10)) });
-    kirimForm(layar);
-    assert.equal(dialogAlasan(layar), null);
-    assert.equal(layar.kiriman.length, 1);
-    assert.equal(layar.kiriman[0].aksi, 'ubah');
-    assert.equal(layar.kiriman[0].badan.diperbarui_pada, '2026-12-01T00:00:00.000Z');
-    assert.equal(layar.kiriman[0].alasan, undefined);
-  });
-
-  it('tanggal lampau ditahan sampai alasan dikonfirmasi', () => {
-    const layar = pasang(m.form.default, { userId: 7, agenda: agenda(geserHari(hariIni, -3)) });
-    kirimForm(layar);
-    assert.equal(layar.kiriman.length, 0);
-    dialogAlasan(layar).props.onKonfirmasi('salah tanggal');
-    assert.equal(layar.kiriman.length, 1);
-    assert.equal(layar.kiriman[0].alasan, 'salah tanggal');
-  });
-
-  it('isian belum lengkap tidak mengirim apa pun', () => {
-    const layar = pasang(m.form.default, { userId: 7 });
-    kirimForm(layar);
-    assert.equal(layar.kiriman.length, 0);
-    assert.equal(dialogAlasan(layar), null);
-  });
-});
 
 describe('hapus dari daftar', () => {
   const tabel = (layar) => cariNama(layar.render(), 'AgendaTable').props;
@@ -402,7 +372,7 @@ describe('dialog Tambah dan Ubah', () => {
     assert.equal(d.kirim[0].badan.diperbarui_pada, '2026-12-01T00:00:00.000Z');
   });
 
-  it('Tetap masuk lebih dari satu tanggal ditolak oleh aturan yang sama dengan halaman form', () => {
+  it('Tetap masuk lebih dari satu tanggal ditolak oleh aturan isian agenda', () => {
     const d = buka(null, { jenis: 'TETAP_MASUK', tanggal_mulai: '2026-12-24', tanggal_selesai: '2026-12-26' });
     d.isian().onUbahBidang('judul')('Tetap masuk');
     d.ajukan();
@@ -641,7 +611,7 @@ describe('tampilan Tahun', () => {
     assert.deepEqual(dialogHari(layar).butir.map((b) => b.judul), ['Classmeeting', 'Agenda tanpa judul']);
   });
 
-  it('tombol Tambah Agenda memakai dialog di Tahun (hari ini bila di tahun tampil, selain itu 1 Januari), form di Tabel', () => {
+  it('tombol Tambah Agenda memakai dialog di Tahun (hari ini bila di tahun tampil, selain itu 1 Januari)', () => {
     const layar = halamanTahun();
     cariNama(layar.render(), 'AddButton').props.onClick();
     assert.deepEqual(dialogAgenda(layar).awal, { tanggal_mulai: hariIni, tanggal_selesai: hariIni });
@@ -1058,5 +1028,289 @@ describe('perbaikan hasil tinjauan K-C', () => {
     assert.deepEqual(cariNama(layar.render(), 'AgendaTable').props.agenda.map((x) => x.id), ['a', 'b']);
     cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'rapat' } });
     assert.deepEqual(cariNama(layar.render(), 'AgendaTable').props.agenda.map((x) => x.id), ['b']);
+  });
+});
+
+describe('perbaikan hasil tinjauan fondasi (PF-A): agenda', () => {
+  const sesi = () => m.kunci.penyimpanKunciHasilTidakPasti.sesi();
+  const bersihkan = () => m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+  const tunggu = () => new Promise((r) => { setTimeout(r, 10); });
+  const slot = (mulai) => ({ tanggal_mulai: mulai, tanggal_selesai: mulai });
+  const kalenderProps = (layar) => cariNama(layar.render(), 'KalenderAgenda').props;
+  const dialogAgenda = (layar) => cariNama(layar.render(), 'DialogAgenda')?.props;
+  const panel = (layar) => cariNama(layar.render(), 'PanelHasilTidakPasti').props;
+  const tabelProps = (layar) => cariNama(layar.render(), 'AgendaTable').props;
+  const respons = (status, data) => ({ response: { status, data } });
+  const gagal = (layar, galat, isi) => layar.opsiMutasi.at(-1).onError(galat, isi, { sesiKunci: sesi() });
+  const jauh = geserHari(hariIni, 10);
+  const tombolFokus = (dalamDialog = false) => ({
+    tagName: 'BUTTON', isConnected: true, fokus: 0, closest: () => (dalamDialog ? {} : null), focus() { this.fokus += 1; },
+  });
+
+  describe('temuan 1: 503 KALENDER_SIBUK', () => {
+    const sibuk = respons(503, { message: 'x', msg: 'Kalender sedang sibuk. Coba lagi sebentar lagi.', kode: 'KALENDER_SIBUK' });
+
+    it('dialog tetap terbuka dengan pesan server, layar tidak terkunci, dan simpan dapat dicoba lagi', () => {
+      try {
+        const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 });
+        kalenderProps(layar).onTambah(slot(jauh));
+        const permintaan = { aksi: 'tambah', badan: { ...slot(jauh), judul: 'Rapat' } };
+        dialogAgenda(layar).onSimpan(permintaan);
+        assert.equal(layar.kiriman.length, 1);
+        gagal(layar, sibuk, permintaan);
+        assert.ok(dialogAgenda(layar), 'dialog tidak ditutup');
+        assert.equal(dialogAgenda(layar).galat, 'Kalender sedang sibuk. Coba lagi sebentar lagi.');
+        assert.equal(dialogAgenda(layar).terkunci, false);
+        assert.equal(panel(layar).entri ?? null, null, 'tidak ada PanelHasilTidakPasti');
+        assert.equal(kalenderProps(layar).terkunci, false);
+        assert.equal(cariNama(layar.render(), 'AddButton').props.disabled, false);
+        // Dicoba lagi: tombol Simpan mengirim permintaan kedua.
+        layar.opsiMutasi.at(-1).onSettled();
+        dialogAgenda(layar).onSimpan(permintaan);
+        assert.equal(layar.kiriman.length, 2);
+      } finally {
+        bersihkan();
+      }
+    });
+
+    it('kontrol positif: 503 tanpa kode pasti tetap hasil belum pasti (dialog tertutup, layar terkunci, kirim ditahan)', () => {
+      try {
+        const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 });
+        kalenderProps(layar).onTambah(slot(jauh));
+        const permintaan = { aksi: 'tambah', badan: { ...slot(jauh), judul: 'Rapat' } };
+        dialogAgenda(layar).onSimpan(permintaan);
+        gagal(layar, respons(503, { msg: 'Layanan tidak tersedia' }), permintaan);
+        assert.equal(dialogAgenda(layar), undefined);
+        assert.ok(panel(layar).entri);
+        assert.equal(kalenderProps(layar).terkunci, true);
+        assert.equal(cariNama(layar.render(), 'AddButton').props.disabled, true);
+      } finally {
+        bersihkan();
+      }
+    });
+  });
+
+  describe('temuan 2: tambah dan ubah dari Tabel lewat dialog', () => {
+    const butir = agenda(jauh);
+    const dengan = (jalankan) => {
+      const navigasi = [];
+      const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [butir] }, { navigate: (tujuan) => navigasi.push(tujuan) });
+      keTabel(layar);
+      jalankan(layar, navigasi);
+    };
+
+    it('tombol Tambah Agenda di Tabel membuka dialog Tambah, tanpa pindah halaman', () => {
+      dengan((layar, navigasi) => {
+        cariNama(layar.render(), 'AddButton').props.onClick();
+        assert.ok(dialogAgenda(layar));
+        assert.equal(dialogAgenda(layar).agenda, null);
+        assert.deepEqual(dialogAgenda(layar).awal, { tanggal_mulai: hariIni, tanggal_selesai: hariIni });
+        assert.deepEqual(navigasi, []);
+      });
+    });
+
+    it('aksi Edit baris membuka dialog dengan objek baris (diperbarui_pada ada), tanpa kueri tambahan atau pindah halaman', () => {
+      dengan((layar, navigasi) => {
+        const kunciKueri = () => [...new Set(layar.opsiKueri.map((o) => JSON.stringify(o.queryKey)))].sort();
+        layar.render();
+        const sebelum = kunciKueri();
+        tabelProps(layar).handleEdit(butir);
+        assert.equal(dialogAgenda(layar).agenda, butir);
+        assert.equal(dialogAgenda(layar).agenda.diperbarui_pada, '2026-12-01T00:00:00.000Z');
+        assert.deepEqual(navigasi, []);
+        // Tidak ada kueri baru (mis. satu agenda) sesudah dialog terbuka.
+        assert.deepEqual(kunciKueri(), sebelum);
+        assert.ok(kunciKueri().every((k) => !k.includes('satu')));
+      });
+    });
+
+    it('Simpan dari dialog Ubah di Tabel mengirim aksi ubah dengan id dan diperbarui_pada', () => {
+      dengan((layar) => {
+        tabelProps(layar).handleEdit(butir);
+        const badan = { ...slot(jauh), judul: 'Libur sekolah', diperbarui_pada: butir.diperbarui_pada };
+        dialogAgenda(layar).onSimpan({ aksi: 'ubah', id: butir.id, badan });
+        assert.deepEqual(layar.kiriman, [{ aksi: 'ubah', id: 'a1', badan }]);
+      });
+    });
+
+    it('terkunci atau sedang mengirim: Edit dan Tambah dari Tabel tidak membuka dialog', () => {
+      dengan((layar) => {
+        layar.setKirim(true);
+        tabelProps(layar).handleEdit(butir);
+        cariNama(layar.render(), 'AddButton').props.onClick();
+        assert.equal(dialogAgenda(layar), undefined);
+      });
+    });
+  });
+
+  describe('temuan 3: fokus saat 409 hapus dari Tabel', () => {
+    const butir = agenda(jauh);
+    const konflik = respons(409, { kode: 'KONFIRMASI_LAMPAU_DIPERLUKAN', msg: 'Tanggal ini perlu alasan.' });
+    async function denganTombol(jalankan, tombol = tombolFokus()) {
+      globalThis.document = { activeElement: tombol };
+      try {
+        await jalankan(tombol);
+      } finally {
+        delete globalThis.document;
+        bersihkan();
+      }
+    }
+
+    it('409 sesudah konfirmasi hapus lalu dialog alasan ditutup: fokus kembali ke tombol Hapus di Tabel', async () => {
+      await denganTombol(async (tombol) => {
+        const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [butir] });
+        keTabel(layar);
+        tabelProps(layar).handleDelete(butir);
+        assert.ok(cariNama(layar.render(), 'DialogKonfirmasi'));
+        gagal(layar, konflik, { aksi: 'hapus', id: 'a1' });
+        assert.equal(cariNama(layar.render(), 'DialogKonfirmasi'), null);
+        dialogAlasan(layar).props.onTutup();
+        await tunggu();
+        assert.equal(tombol.fokus, 1);
+      });
+    });
+
+    it('alasan dikirim tetapi hapus ditolak: fokus kembali ke tombol Hapus di Tabel', async () => {
+      await denganTombol(async (tombol) => {
+        const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [butir] });
+        keTabel(layar);
+        tabelProps(layar).handleDelete(butir);
+        gagal(layar, konflik, { aksi: 'hapus', id: 'a1' });
+        gagal(layar, respons(400, { msg: 'Alasan tidak valid' }), { aksi: 'hapus', id: 'a1', alasan: 'salah' });
+        assert.equal(dialogAlasan(layar), null);
+        await tunggu();
+        assert.equal(tombol.fokus, 1);
+      });
+    });
+
+    it('hapus dari dalam dialog agenda mempertahankan pemicu asli (elemen di dalam dialog tidak menimpa)', async () => {
+      const batang = tombolFokus();
+      const dalamDialog = tombolFokus(true);
+      await denganTombol(async () => {
+        const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [butir] });
+        kalenderProps(layar).onPilihBatang({ terkunci: false, agenda: butir });
+        globalThis.document.activeElement = dalamDialog;
+        dialogAgenda(layar).onHapus(butir);
+        cariNama(layar.render(), 'DialogKonfirmasi').props.onTutup();
+        await tunggu();
+        assert.equal(batang.fokus, 1);
+        assert.equal(dalamDialog.fokus, 0);
+      }, batang);
+    });
+  });
+
+  describe('temuan 6 dan 7: judul kosong dan ikon dekoratif', () => {
+    const kosong = { ...agenda(jauh), judul: null };
+    const propsTabel = (agendaTabel) => ({
+      agenda: agendaTabel, page: 0, rowsPerPage: 10, handleChangePage: () => {}, handleChangeRowsPerPage: () => {},
+      handleEdit: () => {}, handleDelete: () => {}, isLoading: false, onCobaLagi: () => {}, pesanKosong: 'kosong',
+    });
+    const render = (agendaTabel) => renderDangkal(m.tabel.default, propsTabel(agendaTabel)).render();
+
+    it('tabel: judul null, spasi, atau kosong tampil sebagai nama cadangan, bukan "null", termasuk nama tombol aksi', () => {
+      for (const judul of [null, '   ', '']) {
+        const pohon = render([{ ...kosong, judul }]);
+        const tombol = cariSemua(pohon, (_el, n) => n === 'IconButton').map((el) => el.props['aria-label']);
+        assert.deepEqual(tombol, ['Edit Agenda tanpa judul', 'Hapus Agenda tanpa judul']);
+        const sel = cariSemua(pohon, (_el, n) => n === 'Typography').map(teksPohon);
+        assert.ok(sel.includes('Agenda tanpa judul'), 'sel judul memakai cadangan');
+        assert.ok(!sel.some((t) => /null/i.test(t)), 'tidak ada teks "null" di tabel');
+      }
+      // Kontrol positif: judul berisi dipakai apa adanya.
+      const biasa = cariSemua(render([{ ...kosong, judul: 'Ujian akhir' }]), (_el, n) => n === 'IconButton').map((el) => el.props['aria-label']);
+      assert.deepEqual(biasa, ['Edit Ujian akhir', 'Hapus Ujian akhir']);
+    });
+
+    it('tabel: tombol Edit memanggil handleEdit dengan objek baris, bukan id', () => {
+      const diterima = [];
+      const pohon = renderDangkal(m.tabel.default, { ...propsTabel([kosong]), handleEdit: (x) => diterima.push(x) }).render();
+      cariSemua(pohon, (_el, n) => n === 'IconButton')[0].props.onClick();
+      assert.deepEqual(diterima, [kosong]);
+    });
+
+    it('tabel: ikon Edit dan Hapus dekoratif (aria-hidden)', () => {
+      const pohon = render([kosong]);
+      for (const nama of ['IconEdit', 'IconTrash']) {
+        const ikon = cariNama(pohon, nama);
+        assert.ok(ikon, nama);
+        assert.equal(ikon.props['aria-hidden'], 'true', nama);
+      }
+    });
+
+    it('pencarian tabel: kata "null" tidak mencocokkan judul null; judul berisi tetap tercari (kontrol positif)', () => {
+      const berisi = { ...agenda(jauh), id: 'a2', judul: 'Rapat orang tua' };
+      const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [kosong, berisi] });
+      keTabel(layar);
+      assert.equal(tabelProps(layar).agenda.length, 2);
+      cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'null' } });
+      assert.equal(tabelProps(layar).agenda.length, 0);
+      cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'rapat' } });
+      assert.deepEqual(tabelProps(layar).agenda.map((a) => a.id), ['a2']);
+      cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'tanpa judul' } });
+      assert.equal(tabelProps(layar).agenda.length, 0, 'cadangan bukan bahan pencarian, hanya tampilan');
+    });
+
+    it('dialog hapus memakai nama cadangan untuk judul null, dan judul berisi apa adanya', () => {
+      const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [kosong] });
+      keTabel(layar);
+      tabelProps(layar).handleDelete(kosong);
+      assert.match(cariNama(layar.render(), 'DialogKonfirmasi').props.isi, /^Agenda tanpa judul\. Sesudah dihapus/);
+      assert.doesNotMatch(cariNama(layar.render(), 'DialogKonfirmasi').props.isi, /null/);
+      const berisi = { ...kosong, judul: 'Classmeeting' };
+      const lain = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [berisi] });
+      keTabel(lain);
+      tabelProps(lain).handleDelete(berisi);
+      assert.match(cariNama(lain.render(), 'DialogKonfirmasi').props.isi, /^Classmeeting\. Sesudah dihapus/);
+    });
+  });
+
+  describe('temuan 11: fokus bertumpuk dengan activeElement di dalam dialog', () => {
+    const butir = { ...agenda(jauh), tanggal_mulai: jauh, tanggal_selesai: jauh };
+    const kueri = (opsi) => (opsi.queryKey[0] === 'kalender-akademik' ? { data: { hari: [], peringatan: [] } } : { data: [butir] });
+
+    it('daftar hari lalu dialog agenda lalu Batal: fokus ke tombol hari, bukan ke tombol di dalam dialog', async () => {
+      const hari = tombolFokus();
+      const dalamDialog = tombolFokus(true);
+      globalThis.document = { activeElement: hari };
+      try {
+        const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, kueri);
+        cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tahun');
+        cariNama(layar.render(), 'KisiTahun').props.onPilihHari(jauh);
+        const daftarHari = cariNama(layar.render(), 'DialogHariTahun').props;
+        // Fokus pindah ke dalam dialog daftar hari sebelum dialog agenda dibuka.
+        globalThis.document.activeElement = dalamDialog;
+        daftarHari.onPilih(daftarHari.butir[0]);
+        assert.ok(dialogAgenda(layar));
+        dialogAgenda(layar).onTutup();
+        await tunggu();
+        assert.equal(hari.fokus, 1);
+        assert.equal(dalamDialog.fokus, 0);
+      } finally {
+        delete globalThis.document;
+        bersihkan();
+      }
+    });
+  });
+
+  describe('temuan 12.2: titipan rute dibersihkan sesudah dibaca', () => {
+    const lokasi = (state) => ({ pathname: '/dashboard/admin-sekolah/agenda-akademik', search: '', state });
+
+    it('state titipan dibaca lalu diganti state null lewat navigate replace, sehingga F5 tidak menampilkan ulang banner', () => {
+      const navigasi = [];
+      const layar = pasang(
+        m.daftar.DaftarAgenda,
+        { userId: 7 },
+        { data: [] },
+        { location: lokasi({ hasil: { pesan: 'Agenda ditambahkan.', dampak: null } }), navigate: (...argumen) => navigasi.push(argumen) },
+      );
+      assert.deepEqual(navigasi, [['/dashboard/admin-sekolah/agenda-akademik', { replace: true, state: null }]]);
+      assert.match(teksPohon(cariNama(layar.render(), 'Alert')), /Agenda ditambahkan\./);
+    });
+
+    it('tanpa titipan tidak ada navigasi (kontrol positif)', () => {
+      const navigasi = [];
+      pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [] }, { location: lokasi(null), navigate: (...a) => navigasi.push(a) });
+      assert.deepEqual(navigasi, []);
+    });
   });
 });

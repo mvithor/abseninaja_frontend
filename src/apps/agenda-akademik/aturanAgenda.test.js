@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  JENIS_AGENDA, agendaTerdekat, formatRentang, formatTanggal, gantiJenis, geserBulan, geserHari, hariIniDiZona,
-  isianAgenda, jarakWaktu, keteranganPilihan, labelBulan, menyentuhLampau, rentangBulan, ringkasDampak,
+  JENIS_AGENDA, JUDUL_AGENDA_CADANGAN, agendaTerdekat, formatRentang, formatTanggal, gantiJenis, geserBulan, geserHari, hariIniDiZona,
+  isianAgenda, jarakWaktu, judulAgendaTampil, keteranganPilihan, labelBulan, menyentuhLampau, rentangBulan, ringkasDampak,
   sifatUntukJenis, susunBadanAgenda, tambahKonfirmasiLampau, teksPeringatanPola, validasiAgenda,
 } from './aturanAgenda.js';
 
@@ -175,5 +175,25 @@ describe('agenda terdekat', () => {
     assert.equal(jarakWaktu(a('2026-12-10', '2026-12-12'), hariIni), 'Sedang berlangsung');
     assert.equal(jarakWaktu(a('2026-12-12'), hariIni), 'Besok');
     assert.equal(jarakWaktu(a('2026-12-25'), hariIni), '14 hari lagi');
+  });
+});
+
+describe('judul agenda untuk ditampilkan', () => {
+  it('judul berisi dipakai apa adanya, tanpa dipangkas', () => {
+    assert.equal(judulAgendaTampil('Asesmen sumatif'), 'Asesmen sumatif');
+    assert.equal(judulAgendaTampil('  Rapat guru  '), '  Rapat guru  ');
+  });
+
+  it('null, undefined, kosong, dan hanya spasi memakai judul cadangan, tidak pernah kata "null"', () => {
+    for (const kosong of [null, undefined, '', '   ', '\n\t']) {
+      assert.equal(judulAgendaTampil(kosong), JUDUL_AGENDA_CADANGAN);
+    }
+    assert.equal(JUDUL_AGENDA_CADANGAN, 'Agenda tanpa judul');
+    assert.doesNotMatch(judulAgendaTampil(null), /null/i);
+  });
+
+  it('judul berupa teks "null" yang sungguhan tidak diganti (kontrol positif)', () => {
+    assert.equal(judulAgendaTampil('null'), 'null');
+    assert.equal(judulAgendaTampil(0), '0');
   });
 });

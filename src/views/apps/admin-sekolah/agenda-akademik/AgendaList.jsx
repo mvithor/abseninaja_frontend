@@ -1,6 +1,6 @@
 // Susunannya meniru HariList; pindah bulan meniru navigasi tanggal JurnalHarianPage.
-// Tiga tampilan atas data yang sama: Bulan (kalender) dan Tahun (12 kartu bulan), keduanya tambah dan ubah lewat
-// dialog, serta Tabel (halaman form).
+// Tiga tampilan atas data yang sama: Bulan (kalender), Tahun (12 kartu bulan), dan Tabel. Tambah dan ubah hanya lewat
+// dialog yang sama di ketiganya (keputusan pemilik 11 Des 2026).
 import {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
@@ -24,10 +24,10 @@ import {
   PESAN_MUAT_GAGAL, ambilAgenda, ambilKalender, kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin, ulangiMuat,
 } from 'src/apps/agenda-akademik/apiAgendaAkademik';
 import {
-  formatTanggal, geserBulan, hariIniDiZona, labelBulan, liburNasionalDariKalender, menyentuhLampau, rentangBulan,
-  susunHasil, teksPeringatanPola, urutkanTanggal,
+  formatTanggal, geserBulan, hariIniDiZona, judulAgendaTampil, labelBulan, liburNasionalDariKalender, menyentuhLampau,
+  rentangBulan, susunHasil, teksPeringatanPola, urutkanTanggal,
 } from 'src/apps/agenda-akademik/aturanAgenda';
-import { URL_AGENDA, URL_HARI, namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
+import { URL_HARI, namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
 import AgendaTable from 'src/apps/admin-sekolah/agenda-akademik/List/AgendaTable';
 import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 import DialogAgenda from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgenda';
@@ -49,8 +49,9 @@ import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sek
 
 export const DaftarAgenda = ({ userId }) => {
   const navigate = useNavigate();
-  // Halaman tambah dan edit menitipkan hasilnya lewat state rute.
-  const titipan = useLocation().state;
+  // Hasil yang dititipkan lewat state rute dibaca sekali (nilai awal di bawah) lalu dibuang dari riwayat.
+  const lokasi = useLocation();
+  const titipan = lokasi.state;
   const hariIni = hariIniDiZona(useSchoolTimezone());
   const bulanIni = hariIni.slice(0, 7);
   const [tampilan, setTampilan] = useState(() => bacaTampilan());
@@ -138,11 +139,19 @@ export const DaftarAgenda = ({ userId }) => {
   }
 
   const mintaHapus = (agenda) => {
+    // Hapus dari baris Tabel tidak lewat dialog agenda: tanpa ini fokus jatuh ke body saat dialog konfirmasi berganti
+    // ke dialog alasan lampau (409). Dari dialog agenda, elemen di dalam dialog ditolak sehingga pemicu asli tetap.
+    catatPemicu();
     setHasil(null);
     setGalat('');
     if (menyentuhLampau(hariIni, agenda)) setMenungguAlasan({ aksi: 'hapus', id: agenda.id });
     else setAkanDihapus(agenda);
   };
+
+  // Titipan dibersihkan sesudah dibaca agar muat ulang peramban (F5) tidak menampilkan ulang banner lama.
+  useEffect(() => {
+    if (titipan) navigate(`${lokasi.pathname}${lokasi.search ?? ''}`, { replace: true, state: null });
+  }, [titipan, lokasi.pathname, lokasi.search, navigate]);
 
   const pindahBulan = (tujuan) => {
     setBulan(tujuan);
@@ -201,13 +210,9 @@ export const DaftarAgenda = ({ userId }) => {
     setDialog(null);
     bukaDialogAgenda(null, { jenis: 'TETAP_MASUK', tanggal_mulai: tanggal, tanggal_selesai: tanggal });
   };
-  // Tombol Tambah Agenda: dialog di tampilan Bulan dan Tahun (tanggal awal hari ini, atau awal bulan atau tahun yang
-  // tampil), halaman form di Tabel.
+  // Tombol Tambah Agenda membuka dialog di ketiga tampilan (tanggal awal hari ini, atau awal bulan atau tahun yang
+  // tampil; di Tabel bulan yang tampil).
   const tambahDariTombol = () => {
-    if (tampilan === 'tabel') {
-      navigate(`${URL_AGENDA}/tambah`);
-      return;
-    }
     const sedangTampil = tampilanTahun ? `${tahun}-` : bulan;
     const awal = hariIni.startsWith(sedangTampil) ? hariIni : `${tampilanTahun ? `${tahun}-01` : bulan}-01`;
     bukaTambah({ tanggal_mulai: awal, tanggal_selesai: awal });
@@ -229,7 +234,7 @@ export const DaftarAgenda = ({ userId }) => {
   const tampilanTabel = tampilan === 'tabel';
   // Daftar tabel dan banner libur nasional hanya dipakai tampilan Tabel; tidak dihitung di Bulan dan Tahun.
   const tersaring = useMemo(
-    () => (tampilanTabel ? urutkanTanggal(daftar.data ?? []).filter((a) => String(a.judul).toLowerCase().includes(kata)) : []),
+    () => (tampilanTabel ? urutkanTanggal(daftar.data ?? []).filter((a) => String(a.judul ?? '').toLowerCase().includes(kata)) : []),
     [tampilanTabel, daftar.data, kata],
   );
   const peringatanPola = teksPeringatanPola(kalender.data?.peringatan);
@@ -410,7 +415,7 @@ export const DaftarAgenda = ({ userId }) => {
               rowsPerPage={rowsPerPage}
               handleChangePage={(_e, baru) => setPage(baru)}
               handleChangeRowsPerPage={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-              handleEdit={(id) => navigate(`${URL_AGENDA}/edit/${id}`)}
+              handleEdit={(butir) => bukaDialogAgenda(butir, null)}
               handleDelete={mintaHapus}
               isLoading={!daftar.data && !daftar.isError}
               errorMessage={daftar.isError ? (daftar.error?.message || PESAN_MUAT_GAGAL) : ''}
@@ -462,7 +467,7 @@ export const DaftarAgenda = ({ userId }) => {
         <DialogKonfirmasi
           buka
           judul="Hapus agenda ini?"
-          isi={`${akanDihapus.judul}. Sesudah dihapus, tanggalnya kembali mengikuti pola mingguan dan libur nasional.`}
+          isi={`${judulAgendaTampil(akanDihapus.judul)}. Sesudah dihapus, tanggalnya kembali mengikuti pola mingguan dan libur nasional.`}
           tombol="Hapus"
           sibuk={mengirim}
           onKonfirmasi={() => kirim({ aksi: 'hapus', id: akanDihapus.id })}

@@ -18,6 +18,11 @@ export const NAUNGAN = Object.freeze([
 export const labelJenisLibur = (jenis) => JENIS_LIBUR.find((j) => j.nilai === jenis)?.label ?? jenis;
 export const labelNaungan = (naungan) => NAUNGAN.find((n) => n.nilai === (naungan ?? ''))?.label ?? naungan;
 
+/** Nama cadangan bila server mengirim nama kosong, `null`, atau hanya spasi, agar tidak tampil atau terbaca "null". */
+export const NAMA_LIBUR_CADANGAN = 'Libur nasional';
+/** Nama libur untuk ditampilkan atau dibacakan; yang berisi dipakai apa adanya, selain itu `NAMA_LIBUR_CADANGAN`. */
+export const namaLiburTampil = (nama) => String(nama ?? '').trim() || NAMA_LIBUR_CADANGAN;
+
 export const PANJANG_NAMA = Object.freeze({ min: 3, maks: 200 });
 export const PANJANG_SUMBER_MAKS = 100;
 // Server menghitung "hari ini" untuk konfirmasi libur nasional di zona paling timur.

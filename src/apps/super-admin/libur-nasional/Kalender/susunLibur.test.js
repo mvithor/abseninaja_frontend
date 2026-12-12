@@ -271,6 +271,16 @@ describe('navigasi dan batas', () => {
     assert.equal(bulanAwal('2026-12-11', 0), '2026-12');
   });
 
+  it('bulan awal memakai bulan titipan bila sah (Agustus 2027 membuka 2027-08, bukan Januari)', () => {
+    assert.equal(bulanAwal('2026-12-11', 2027, '2027-08'), '2027-08');
+    assert.equal(bulanAwal('2026-12-11', 2026, '2026-03'), '2026-03');
+    // Kontrol positif: titipan tanpa bulan memakai aturan lama.
+    assert.equal(bulanAwal('2026-12-11', 2027, undefined), '2027-01');
+    for (const rusak of ['2027-13', '2027-00', '2027-8', '27-08', 'abc', '', null, 202708, '2027-08-01']) {
+      assert.equal(bulanAwal('2026-12-11', 2027, rusak), '2027-01', String(rusak));
+    }
+  });
+
   it('pindah tahun di Tabel menjaga bulan yang sama', () => {
     assert.equal(pindahTahunBulan('2026-12', 2027), '2027-12');
     assert.equal(pindahTahunBulan('2026-03', 2025), '2025-03');

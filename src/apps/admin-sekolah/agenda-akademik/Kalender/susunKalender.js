@@ -3,7 +3,8 @@
 // objek Date hanya dibuat di batas react-big-calendar (00:00 lokal, dibaca lewat komponen lokal).
 
 import {
-  adalahYMD, formatRentang, formatTanggal, gantiJenis, geserHari, isianAgenda, labelJenis, selisihHari,
+  JUDUL_AGENDA_CADANGAN, adalahYMD, formatRentang, formatTanggal, gantiJenis, geserHari, isianAgenda, judulAgendaTampil,
+  labelJenis, selisihHari,
 } from '../../../agenda-akademik/aturanAgenda.js';
 import { tanggalKeYMD, ymdKeTanggal } from '../../../../components/forms/pemilih/formatPemilih.js';
 
@@ -69,9 +70,9 @@ export const keBulan = (tanggal) => keYMD(tanggal)?.slice(0, 7) ?? null;
 /** Judul dari server; kosong atau hanya spasi diganti nama cadangan agar batang tidak tampil tanpa tulisan. */
 const judulAtauCadangan = (judul, cadangan) => String(judul ?? '').trim() || cadangan;
 
-export const JUDUL_AGENDA_CADANGAN = 'Agenda tanpa judul';
-/** Judul agenda yang berisi dipertahankan apa adanya (tanpa dipangkas); hanya yang kosong diganti cadangan. */
-const judulAgenda = (judul) => (String(judul ?? '').trim() ? String(judul) : JUDUL_AGENDA_CADANGAN);
+// Definisinya di aturanAgenda.js (dipakai juga tabel, dialog hapus, dan kartu guru); diekspor ulang agar impor lama tetap sah.
+export { JUDUL_AGENDA_CADANGAN };
+const judulAgenda = judulAgendaTampil;
 
 function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agenda = null, jenisAgenda = null, tampilan = null }) {
   const dari = keDate(mulai);

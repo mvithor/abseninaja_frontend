@@ -19,8 +19,9 @@ before(async () => {
       daftar: `${VIEW}/LiburNasionalList.jsx`,
       dialog: 'src/apps/super-admin/libur-nasional/Kalender/DialogLibur.jsx',
       isian: 'src/apps/super-admin/libur-nasional/IsianLibur.jsx',
-      form: 'src/apps/super-admin/libur-nasional/LiburForm.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
+      tabel: 'src/apps/super-admin/libur-nasional/LiburTable.jsx',
+      hook: 'src/apps/super-admin/libur-nasional/useSimpanLibur.js',
     },
     {
       tiruan: {
@@ -173,7 +174,7 @@ describe('susunan halaman', () => {
     });
   });
 
-  it('Tempel Massal selalu ke halaman tempel; Tambah Libur membuka dialog di Bulan dan halaman form di Tabel', () => {
+  it('Tempel Massal selalu ke halaman tempel; Tambah Libur membuka dialog di Bulan dan di Tabel (tanpa pindah halaman)', () => {
     const layar = halaman();
     tombol(layar, 'Tempel Massal').props.onClick();
     assert.deepEqual(layar.navigasi, ['/dashboard/super-admin/libur-nasional/tempel']);
@@ -185,8 +186,9 @@ describe('susunan halaman', () => {
     const tabel = halaman();
     keTabel(tabel);
     tombol(tabel, 'Tambah Libur').props.onClick();
-    assert.equal(dialogProps(tabel), undefined);
-    assert.deepEqual(tabel.navigasi, ['/dashboard/super-admin/libur-nasional/tambah']);
+    assert.equal(dialogProps(tabel).libur, null);
+    assert.match(dialogProps(tabel).awal.tanggal, /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(tabel.navigasi, []);
   });
 });
 
@@ -572,7 +574,7 @@ describe('dialog Tambah dan Ubah', () => {
   });
 });
 
-describe('isian bersama halaman form dan dialog', () => {
+describe('isian bersama: susunan halaman (lama) dan dialog', () => {
   const isian = { tanggal: '2026-12-24', jenis: 'LIBUR_NASIONAL', nama: '', berlaku_naungan: '', sumber: '' };
   const render = (tata) => renderDangkal(m.isian.default, { isian, onUbahBidang: () => () => {}, ...(tata ? { tata } : {}) }).render();
   // Kolom bertanda `key` (Grid dari subjalur MUI tidak bernama pada tiruan uji).
@@ -585,14 +587,6 @@ describe('isian bersama halaman form dan dialog', () => {
     assert.deepEqual(urutan(render('dialog')), ['tanggal', 'jenis', 'naungan', 'nama', 'sumber']);
     assert.ok(!keterangan(render()).includes('Opsional. Bila kosong, memakai bawaan server.'));
     assert.ok(keterangan(render('dialog')).includes('Opsional. Bila kosong, memakai bawaan server.'));
-  });
-
-  it('halaman form memakai isian bersama tanpa mengubah tata', () => {
-    globalThis.__uji = { queryClient: new QueryClient(), useMutation: () => ({ mutate: () => {}, isPending: false }), state: { user: { userId: 7 } } };
-    const pohon = renderDangkal(m.form.default, { userId: 7 }).render();
-    const bersama = cariNama(pohon, 'IsianLibur');
-    assert.ok(bersama);
-    assert.equal(bersama.props.tata, undefined);
   });
 });
 
@@ -1092,6 +1086,35 @@ describe('tampilan Tahun: fokus kembali ke pemicu', () => {
       await tunggu();
       assert.equal(tombolDom.fokus, 0);
     });
+    // Hapus yang ditolak (bukan hanya ubah): konfirmasi hapus tertutup dan fokus kembali ke tombol hari.
+    await denganTombol(async (layar, tombolDom) => {
+      kisi(layar).onPilihHari(tgl(12, 25));
+      dialogHari(layar).onPilih(dialogHari(layar).butir[0]);
+      dialogProps(layar).onHapus(nasional);
+      assert.ok(cariNama(layar.render(), 'DialogKonfirmasi') || dialogAlasan(layar), 'konfirmasi hapus terbuka');
+      gagal(layar, { response: { status: 400, data: { msg: 'Tidak dapat dihapus' } } }, { aksi: 'hapus', id: 'a' });
+      assert.equal(dialogProps(layar), undefined);
+      assert.equal(cariNama(layar.render(), 'DialogKonfirmasi'), null);
+      assert.equal(dialogAlasan(layar), null);
+      assert.equal(galatHalaman(layar), 'Tidak dapat dihapus');
+      await tunggu();
+      assert.equal(tombolDom.fokus, 1);
+    });
+  });
+
+  it('daftar hari lalu dialog Ubah lalu Batal dengan fokus sudah di dalam dialog: tetap ke tombol hari, bukan tombol dalam dialog', async () => {
+    await denganTombol(async (layar, tombolDom) => {
+      const dalamDialog = { ...tombolHari(), closest: () => ({}) };
+      kisi(layar).onPilihHari(tgl(12, 25));
+      // Fokus pindah ke dalam dialog daftar hari sebelum dialog Ubah dibuka.
+      globalThis.document.activeElement = dalamDialog;
+      dialogHari(layar).onPilih(dialogHari(layar).butir[0]);
+      assert.ok(dialogProps(layar));
+      dialogProps(layar).onTutup();
+      await tunggu();
+      assert.equal(tombolDom.fokus, 1);
+      assert.equal(dalamDialog.fokus, 0);
+    });
   });
 });
 
@@ -1244,5 +1267,272 @@ describe('perbaikan hasil tinjauan K-C', () => {
     assert.deepEqual(cariNama(layar.render(), 'LiburTable').props.libur.map((l) => l.id), ['a', 'b']);
     cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'kemerdekaan' } });
     assert.deepEqual(cariNama(layar.render(), 'LiburTable').props.libur.map((l) => l.id), ['b']);
+  });
+});
+
+describe('perbaikan hasil tinjauan fondasi (PF-A): libur nasional', () => {
+  const sesi = () => m.kunci.penyimpanKunciHasilTidakPasti.sesi();
+  const bersihkan = () => m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+  const tunggu = () => new Promise((r) => { setTimeout(r, 10); });
+  const panel = (layar) => cariNama(layar.render(), 'PanelHasilTidakPasti').props;
+  const tabelProps = (layar) => cariNama(layar.render(), 'LiburTable').props;
+  const respons = (status, data) => ({ response: { status, data } });
+  const gagal = (layar, galat, isi) => layar.opsiMutasi.at(-1).onError(galat, isi, { sesiKunci: sesi() });
+  const tombolFokus = () => ({
+    tagName: 'BUTTON', isConnected: true, fokus: 0, closest: () => null, focus() { this.fokus += 1; },
+  });
+
+  describe('temuan 1: 503 KALENDER_SIBUK', () => {
+    const sibuk = respons(503, { message: 'x', msg: 'Kalender sedang sibuk. Coba lagi sebentar lagi.', kode: 'KALENDER_SIBUK' });
+
+    it('dialog tetap terbuka dengan pesan server, layar tidak terkunci, dan simpan dapat dicoba lagi', () => {
+      try {
+        const layar = halaman();
+        kalenderProps(layar).onTambah({ tanggal: jauh });
+        const permintaan = tulis('tambah', jauh);
+        dialogProps(layar).onSimpan(permintaan);
+        assert.equal(layar.kiriman.length, 1);
+        gagal(layar, sibuk, permintaan);
+        assert.ok(dialogProps(layar), 'dialog tidak ditutup');
+        assert.equal(dialogProps(layar).galat, 'Kalender sedang sibuk. Coba lagi sebentar lagi.');
+        assert.equal(dialogProps(layar).terkunci, false);
+        assert.equal(panel(layar).entri ?? null, null, 'tidak ada PanelHasilTidakPasti');
+        assert.equal(kalenderProps(layar).terkunci, false);
+        assert.equal(tombol(layar, 'Tambah Libur').props.disabled, false);
+        layar.opsiMutasi.at(-1).onSettled();
+        dialogProps(layar).onSimpan(permintaan);
+        assert.equal(layar.kiriman.length, 2);
+      } finally {
+        bersihkan();
+      }
+    });
+
+    it('kontrol positif: 503 tanpa kode pasti tetap hasil belum pasti (dialog tertutup, layar terkunci)', () => {
+      try {
+        const layar = halaman();
+        kalenderProps(layar).onTambah({ tanggal: jauh });
+        const permintaan = tulis('tambah', jauh);
+        dialogProps(layar).onSimpan(permintaan);
+        gagal(layar, respons(503, { msg: 'Layanan tidak tersedia' }), permintaan);
+        assert.equal(dialogProps(layar), undefined);
+        assert.ok(panel(layar).entri);
+        assert.equal(kalenderProps(layar).terkunci, true);
+        assert.equal(tombol(layar, 'Tambah Libur').props.disabled, true);
+      } finally {
+        bersihkan();
+      }
+    });
+  });
+
+  describe('temuan 2: tambah dan ubah dari Tabel lewat dialog', () => {
+    const butir = libur(jauh);
+
+    it('aksi Edit baris membuka dialog dengan objek baris, tanpa kueri tambahan atau pindah halaman', () => {
+      const layar = halaman({ data: [butir] });
+      keTabel(layar);
+      layar.render();
+      const kunciKueri = () => [...new Set(layar.opsiKueri.map((o) => JSON.stringify(o.queryKey)))].sort();
+      const sebelum = kunciKueri();
+      tabelProps(layar).handleEdit(butir);
+      assert.equal(dialogProps(layar).libur, butir);
+      assert.deepEqual(layar.navigasi, []);
+      assert.deepEqual(kunciKueri(), sebelum);
+    });
+
+    it('Simpan dari dialog Ubah di Tabel mengirim aksi ubah dengan id', () => {
+      const layar = halaman({ data: [butir] });
+      keTabel(layar);
+      tabelProps(layar).handleEdit(butir);
+      dialogProps(layar).onSimpan(tulis('ubah', jauh));
+      assert.equal(layar.kiriman.length, 1);
+      assert.equal(layar.kiriman[0].aksi, 'ubah');
+      assert.equal(layar.kiriman[0].id, `l-${jauh}`);
+    });
+
+    it('terkunci atau sedang mengirim: Edit dari Tabel tidak membuka dialog', () => {
+      const layar = halaman({ data: [butir] });
+      keTabel(layar);
+      layar.setKirim(true);
+      tabelProps(layar).handleEdit(butir);
+      assert.equal(dialogProps(layar), undefined);
+    });
+  });
+
+  describe('temuan 3: fokus saat 409 hapus dari Tabel', () => {
+    const butir = libur(jauh);
+    const konflik = respons(409, { kode: 'KONFIRMASI_LAMPAU_DIPERLUKAN', msg: 'Tanggal ini perlu alasan.' });
+    async function denganTombol(jalankan, tombolDom = tombolFokus()) {
+      globalThis.document = { activeElement: tombolDom };
+      try {
+        await jalankan(tombolDom);
+      } finally {
+        delete globalThis.document;
+        bersihkan();
+      }
+    }
+
+    it('409 sesudah konfirmasi hapus lalu dialog alasan ditutup: fokus kembali ke tombol Hapus di Tabel', async () => {
+      await denganTombol(async (tombolDom) => {
+        const layar = halaman({ data: [butir] });
+        keTabel(layar);
+        tabelProps(layar).handleDelete(butir);
+        assert.ok(cariNama(layar.render(), 'DialogKonfirmasi'));
+        gagal(layar, konflik, { aksi: 'hapus', id: butir.id });
+        assert.equal(cariNama(layar.render(), 'DialogKonfirmasi'), null);
+        assert.ok(dialogAlasan(layar));
+        dialogAlasan(layar).props.onTutup();
+        await tunggu();
+        assert.equal(tombolDom.fokus, 1);
+      });
+    });
+
+    it('alasan dikirim tetapi hapus ditolak: fokus kembali ke tombol Hapus di Tabel', async () => {
+      await denganTombol(async (tombolDom) => {
+        const layar = halaman({ data: [butir] });
+        keTabel(layar);
+        tabelProps(layar).handleDelete(butir);
+        gagal(layar, konflik, { aksi: 'hapus', id: butir.id });
+        gagal(layar, respons(400, { msg: 'Alasan tidak valid' }), { aksi: 'hapus', id: butir.id, alasan: 'salah' });
+        assert.equal(dialogAlasan(layar), null);
+        await tunggu();
+        assert.equal(tombolDom.fokus, 1);
+      });
+    });
+
+    it('hapus dari dalam dialog libur mempertahankan pemicu asli (elemen di dalam dialog tidak menimpa)', async () => {
+      const chip = tombolFokus();
+      const dalamDialog = { ...tombolFokus(), closest: () => ({}) };
+      await denganTombol(async () => {
+        const layar = halaman({ data: [butir] });
+        kalenderProps(layar).onPilihBatang({ libur: butir });
+        globalThis.document.activeElement = dalamDialog;
+        dialogProps(layar).onHapus(butir);
+        cariNama(layar.render(), 'DialogKonfirmasi').props.onTutup();
+        await tunggu();
+        assert.equal(chip.fokus, 1);
+        assert.equal(dalamDialog.fokus, 0);
+      }, chip);
+    });
+  });
+
+  describe('temuan 6, 7, dan 9: nama kosong, ikon dekoratif, teks dialog hari', () => {
+    const kosong = { ...libur(jauh), nama: null };
+    const propsTabel = (daftar) => ({
+      libur: daftar, page: 0, rowsPerPage: 10, handleChangePage: () => {}, handleChangeRowsPerPage: () => {},
+      handleEdit: () => {}, handleDelete: () => {}, isLoading: false, onCobaLagi: () => {}, pesanKosong: 'kosong',
+    });
+    const render = (daftar) => renderDangkal(m.tabel.default, propsTabel(daftar)).render();
+
+    it('tabel: nama null, spasi, atau kosong tampil sebagai nama cadangan, bukan "null", termasuk nama tombol aksi', () => {
+      for (const nama of [null, '   ', '']) {
+        const pohon = render([{ ...kosong, nama }]);
+        const aksi = cariSemua(pohon, (_el, n) => n === 'IconButton').map((el) => el.props['aria-label']);
+        assert.deepEqual(aksi, ['Edit Libur nasional', 'Hapus Libur nasional']);
+        const sel = cariSemua(pohon, (_el, n) => n === 'Typography').map(teksPohon);
+        assert.ok(sel.includes('Libur nasional'), 'sel nama memakai cadangan');
+        assert.ok(!sel.some((t) => /null/i.test(t)), 'tidak ada teks "null" di tabel');
+      }
+      const biasa = cariSemua(render([{ ...kosong, nama: 'Idul Adha' }]), (_el, n) => n === 'IconButton').map((el) => el.props['aria-label']);
+      assert.deepEqual(biasa, ['Edit Idul Adha', 'Hapus Idul Adha']);
+    });
+
+    it('tabel: ikon Edit dan Hapus dekoratif (aria-hidden)', () => {
+      const pohon = render([kosong]);
+      for (const nama of ['IconEdit', 'IconTrash']) {
+        const ikon = cariNama(pohon, nama);
+        assert.ok(ikon, nama);
+        assert.equal(ikon.props['aria-hidden'], 'true', nama);
+      }
+    });
+
+    it('pencarian tabel: kata "null" tidak mencocokkan nama null; nama berisi tetap tercari (kontrol positif)', () => {
+      const berisi = { ...libur(jauh), id: 'l2', nama: 'Hari Raya Nyepi' };
+      const layar = halaman({ data: [kosong, berisi] });
+      keTabel(layar);
+      assert.equal(tabelProps(layar).libur.length, 2);
+      cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'null' } });
+      assert.equal(tabelProps(layar).libur.length, 0);
+      cariNama(layar.render(), 'SearchButton').props.onChange({ target: { value: 'nyepi' } });
+      assert.deepEqual(tabelProps(layar).libur.map((x) => x.id), ['l2']);
+    });
+
+    it('petunjuk daftar hari: boleh menambah jenis atau cakupan lain, bukan larangan libur ganda', () => {
+      const tanggal = `${TAHUN}-12-25`;
+      const layar = halaman({ data: [libur(tanggal, { id: 'a' }), libur(tanggal, { id: 'b', jenis: 'CUTI_BERSAMA' })] });
+      toolbarProps(layar).onTampilan('tahun');
+      cariNama(layar.render(), 'KisiTahun').props.onPilihHari(tanggal);
+      const { petunjuk } = cariNama(layar.render(), 'DialogHariTahun').props;
+      assert.equal(
+        petunjuk,
+        'Pilih libur untuk dilihat atau diubah. Untuk menambah jenis atau cakupan lain pada tanggal ini, gunakan tombol Tambah Libur.',
+      );
+      assert.doesNotMatch(petunjuk, /ganda/);
+      assert.doesNotMatch(petunjuk, /\bAnda\b/);
+    });
+  });
+
+  describe('temuan 12.1 dan 12.2: titipan dari halaman tempel massal', () => {
+    const lokasi = (state) => ({ pathname: '/dashboard/super-admin/libur-nasional', search: '', state });
+    const titipanAgustus = { tahun: TAHUN + 1, bulan: `${TAHUN + 1}-08`, hasil: { pesan: 'Libur nasional disimpan.', dampak: null } };
+
+    it('kalender Bulan membuka bulan tanggal yang disimpan, bukan Januari tahun itu', () => {
+      const layar = halaman({ data: [] }, { location: lokasi(titipanAgustus) });
+      assert.equal(kalenderProps(layar).bulan, `${TAHUN + 1}-08`);
+      // Kontrol positif: titipan lama hanya dengan tahun tetap membuka Januari.
+      const lama = halaman({ data: [] }, { location: lokasi({ tahun: TAHUN + 1 }) });
+      assert.equal(kalenderProps(lama).bulan, `${TAHUN + 1}-01`);
+    });
+
+    it('titipan dibaca lalu diganti state null lewat navigate replace; banner hasil tetap tampil, F5 tidak mengulang', () => {
+      const dipanggil = [];
+      const layar = halaman({ data: [] }, { location: lokasi(titipanAgustus), navigate: (...a) => dipanggil.push(a) });
+      assert.deepEqual(dipanggil, [['/dashboard/super-admin/libur-nasional', { replace: true, state: null }]]);
+      assert.ok(teksAlert(layar).some((t) => /Libur nasional disimpan\./.test(t)));
+      const tanpa = [];
+      halaman({ data: [] }, { location: lokasi(null), navigate: (...a) => tanpa.push(a) });
+      assert.deepEqual(tanpa, []);
+    });
+
+    describe('useSimpanLibur', () => {
+      const pasangHook = () => {
+        const opsiMutasi = [];
+        const navigasi = [];
+        globalThis.__uji = {
+          queryClient: new QueryClient(),
+          state: { user: { userId: 7 } },
+          navigate: (...a) => navigasi.push(a),
+          useMutation: (opsi) => { opsiMutasi.push(opsi); return { mutate: () => {}, isPending: false }; },
+        };
+        renderDangkal(() => m.hook.default({ userId: 7, onGalat: () => {}, onMintaAlasan: () => {} }));
+        return { opsiMutasi, navigasi };
+      };
+      const URL = '/dashboard/super-admin/libur-nasional';
+
+      it('berhasil menitipkan tahun dan bulan tanggal yang disimpan (Agustus 2027 membuka 2027-08)', () => {
+        const { opsiMutasi, navigasi } = pasangHook();
+        opsiMutasi.at(-1).onSuccess(
+          { pesan: 'Disimpan.', dampak: null },
+          { aksi: 'tambah', badan: { tanggal: '2027-08-17', nama: 'x' } },
+          { sesiKunci: sesi() },
+        );
+        assert.equal(navigasi.length, 1);
+        assert.equal(navigasi[0][0], URL);
+        assert.equal(navigasi[0][1].state.tahun, 2027);
+        assert.equal(navigasi[0][1].state.bulan, '2027-08');
+        assert.equal(navigasi[0][1].state.hasil.pesan, 'Disimpan.');
+      });
+
+      it('tempel massal memakai tanggal butir pertama; hasil belum pasti dan data usang juga menitipkan bulan', () => {
+        const { opsiMutasi, navigasi } = pasangHook();
+        const massal = { aksi: 'massal', badan: [{ tanggal: '2027-03-01', nama: 'a' }, { tanggal: '2027-09-01', nama: 'b' }] };
+        opsiMutasi.at(-1).onSuccess({ pesan: null, dampak: null }, massal, { sesiKunci: sesi() });
+        assert.deepEqual([navigasi[0][1].state.tahun, navigasi[0][1].state.bulan], [2027, '2027-03']);
+        opsiMutasi.at(-1).onError(new Error('Network Error'), massal, { sesiKunci: sesi() });
+        assert.deepEqual([navigasi[1][1].state.tahun, navigasi[1][1].state.bulan], [2027, '2027-03']);
+        opsiMutasi.at(-1).onError(respons(409, { kode: 'LIBUR_NASIONAL_TIDAK_DITEMUKAN', msg: 'x' }), { aksi: 'ubah', id: '1', badan: { tanggal: '2028-02-29' } }, { sesiKunci: sesi() });
+        assert.deepEqual([navigasi[2][1].state.tahun, navigasi[2][1].state.bulan], [2028, '2028-02']);
+        bersihkan();
+      });
+    });
   });
 });

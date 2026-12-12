@@ -1,5 +1,5 @@
-// Susunannya sama dengan halaman Agenda Akademik admin sekolah. Tiga tampilan atas data yang sama: Bulan (kalender) dan
-// Tahun (12 kartu bulan), keduanya tambah dan ubah lewat dialog, serta Tabel (halaman form yang ada). Data hanya
+// Susunannya sama dengan halaman Agenda Akademik admin sekolah. Tiga tampilan atas data yang sama: Bulan (kalender),
+// Tahun (12 kartu bulan), dan Tabel; tambah dan ubah hanya lewat dialog yang sama di ketiganya. Data hanya
 // `ambilLiburNasional`, satu panggilan per tahun.
 import {
   useCallback, useEffect, useMemo, useRef, useState,
@@ -25,13 +25,15 @@ import {
 import {
   formatTanggal, geserBulan, hariIniDiZona, labelBulan, ringkasDampak,
 } from 'src/apps/agenda-akademik/aturanAgenda';
-import { ZONA_LIBUR, batasTahun, peringatanTanggal } from 'src/apps/agenda-akademik/aturanLiburNasional';
+import {
+  ZONA_LIBUR, batasTahun, namaLiburTampil, peringatanTanggal,
+} from 'src/apps/agenda-akademik/aturanLiburNasional';
 import { URL_LIBUR_NASIONAL, namaKunciLibur } from 'src/apps/agenda-akademik/rute';
 import LiburTable from 'src/apps/super-admin/libur-nasional/LiburTable';
 import DialogLibur from 'src/apps/super-admin/libur-nasional/Kalender/DialogLibur';
 import KalenderLibur from 'src/apps/super-admin/libur-nasional/Kalender/KalenderLibur';
 import {
-  BUTIR_LEGENDA_LIBUR, KUNCI_TAMPILAN_LIBUR, NAMA_LIBUR_CADANGAN, batasPanahBulan, batasPanahTahun, bulanAwal, bulanSesudahSimpan, bulanSesudahSimpanTahun, butirHariLibur,
+  BUTIR_LEGENDA_LIBUR, KUNCI_TAMPILAN_LIBUR, batasPanahBulan, batasPanahTahun, bulanAwal, bulanSesudahSimpan, bulanSesudahSimpanTahun, butirHariLibur,
   entriDariChip, gabungLibur, namaHariLibur, pindahTahunBulan, petaTanggalLibur, saringEventLibur, susunEventLibur, tahunUntukTampilan,
 } from 'src/apps/super-admin/libur-nasional/Kalender/susunLibur';
 import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
@@ -51,13 +53,15 @@ const PERINGATAN_SERVER = (
 
 export const DaftarLibur = ({ userId }) => {
   const navigate = useNavigate();
-  const titipan = useLocation().state;
+  // Hasil yang dititipkan lewat state rute dibaca sekali (nilai awal di bawah) lalu dibuang dari riwayat.
+  const lokasi = useLocation();
+  const titipan = lokasi.state;
   const hariIni = hariIniDiZona(ZONA_LIBUR);
   const batas = batasTahun(hariIni);
   const bulanIni = hariIni.slice(0, 7);
   const [tampilan, setTampilan] = useState(() => bacaTampilan(undefined, KUNCI_TAMPILAN_LIBUR));
   // Satu penunjuk waktu untuk dua tampilan: Bulan memakai bulannya, Tabel memakai tahunnya.
-  const [bulan, setBulan] = useState(() => bulanAwal(hariIni, titipan?.tahun));
+  const [bulan, setBulan] = useState(() => bulanAwal(hariIni, titipan?.tahun, titipan?.bulan));
   const [cari, setCari] = useState('');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(25);
@@ -157,6 +161,11 @@ export const DaftarLibur = ({ userId }) => {
     if (kembali) setTimeout(() => pulihkanFokus(kembali), 0);
   }
 
+  // Titipan dibersihkan sesudah dibaca agar muat ulang peramban (F5) tidak menampilkan ulang banner lama.
+  useEffect(() => {
+    if (titipan) navigate(`${lokasi.pathname}${lokasi.search ?? ''}`, { replace: true, state: null });
+  }, [titipan, lokasi.pathname, lokasi.search, navigate]);
+
   const pindahBulan = (tujuan) => { setBulan(tujuan); setPage(0); };
   const pindahTahun = (tujuan) => { setBulan((lama) => pindahTahunBulan(lama, tujuan)); setPage(0); };
   const gantiTampilan = (pilihan) => {
@@ -198,13 +207,9 @@ export const DaftarLibur = ({ userId }) => {
       setHariTerbuka({ ymd, butir: butirHariLibur(isi) });
     }
   };
-  // Tombol Tambah Libur: dialog di tampilan Bulan dan Tahun (tanggal awal hari ini, atau awal bulan atau tahun yang
-  // tampil), halaman form di Tabel.
+  // Tombol Tambah Libur membuka dialog di ketiga tampilan (tanggal awal hari ini, atau awal bulan atau tahun yang
+  // tampil; di Tabel bulan yang tampil).
   const tambahDariTombol = () => {
-    if (tampilan === 'tabel') {
-      navigate(`${URL_LIBUR_NASIONAL}/tambah`);
-      return;
-    }
     if (tampilanTahun) {
       bukaTambah({ tanggal: hariIni.startsWith(`${tahun}-`) ? hariIni : `${tahun}-01-01` });
       return;
@@ -213,6 +218,9 @@ export const DaftarLibur = ({ userId }) => {
   };
 
   const mintaHapus = (libur) => {
+    // Hapus dari baris Tabel tidak lewat dialog libur: tanpa ini fokus jatuh ke body saat dialog konfirmasi berganti
+    // ke dialog alasan lampau (409). Dari dialog libur, elemen di dalam dialog ditolak sehingga pemicu asli tetap.
+    catatPemicu();
     setHasil(null);
     setGalat('');
     setAkanDihapus({ libur, peringatan: peringatanTanggal([libur.tanggal], hariIni) });
@@ -226,7 +234,7 @@ export const DaftarLibur = ({ userId }) => {
     else kirim(permintaan);
   };
   const sebutan = akanDihapus
-    ? `${String(akanDihapus.libur.nama ?? '').trim() || NAMA_LIBUR_CADANGAN}, ${formatTanggal(akanDihapus.libur.tanggal)}.`
+    ? `${namaLiburTampil(akanDihapus.libur.nama)}, ${formatTanggal(akanDihapus.libur.tanggal)}.`
     : '';
 
   const kata = cari.trim().toLowerCase();
@@ -239,7 +247,7 @@ export const DaftarLibur = ({ userId }) => {
     () => (tampilanTabel
       ? [...semuaLibur]
         .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
-        .filter((l) => String(l.nama).toLowerCase().includes(kata))
+        .filter((l) => String(l.nama ?? '').toLowerCase().includes(kata))
       : []),
     [tampilanTabel, semuaLibur, kata],
   );
@@ -389,7 +397,7 @@ export const DaftarLibur = ({ userId }) => {
             rowsPerPage={rowsPerPage}
             handleChangePage={(_e, baru) => setPage(baru)}
             handleChangeRowsPerPage={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-            handleEdit={(libur) => navigate(`${URL_LIBUR_NASIONAL}/edit/${libur.id}?tahun=${String(libur.tanggal).slice(0, 4)}`)}
+            handleEdit={(libur) => bukaDialog(libur, null)}
             handleDelete={mintaHapus}
             isLoading={memuat && !pesanGalat}
             errorMessage={pesanGalat}
@@ -418,7 +426,7 @@ export const DaftarLibur = ({ userId }) => {
         <DialogHariTahun
           ymd={hariTerbuka.ymd}
           butir={hariTerbuka.butir}
-          petunjuk="Pilih libur untuk dilihat atau diubah. Satu tanggal tidak dapat ditambah libur ganda."
+          petunjuk="Pilih libur untuk dilihat atau diubah. Untuk menambah jenis atau cakupan lain pada tanggal ini, gunakan tombol Tambah Libur."
           nonaktif={kunci.terkunci || mengirim}
           onPilih={(butir) => { setHariTerbuka(null); bukaChip(butir.ref.resource); }}
           onTutup={() => { setHariTerbuka(null); kembaliKePemicu(); }}
