@@ -187,7 +187,38 @@ describe('irisan privat dikosongkan saat sesi berakhir', () => {
     store.dispatch(m.pendaftaran.setVisibilityFilter('baru'));
     assert.equal(store.getState().pendaftaran.pendaftaranSekolah.length, 1);
     store.dispatch(m.user.clearUser());
-    assert.deepEqual(store.getState().pendaftaran, { pendaftaranSekolah: [], currentFilter: 'all', pendaftaranSearch: '' });
+    assert.deepEqual(store.getState().pendaftaran, { pendaftaranSekolah: [], currentFilter: 'all', pendaftaranSearch: '', pemilikId: null });
+  });
+});
+
+describe('pemilik irisan privat berubah lewat setUser (ganti akun langsung)', () => {
+  const isi = async () => {
+    const { store } = await buatStore(buatPenyimpanan());
+    store.dispatch(m.user.setUser(AKUN(1)));
+    store.dispatch(m.pendaftaran.getPendaftaranSekolah(BARIS));
+    store.dispatch(m.pendaftaran.searchPendaftaranSekolah('rahasia'));
+    store.dispatch(m.pendaftaran.setVisibilityFilter('baru'));
+    return store;
+  };
+
+  it('akun lain masuk tanpa keluar: baris dan filter akun lama langsung kosong, dan GET yang gagal tidak mengembalikannya', async () => {
+    const store = await isi();
+    assert.equal(store.getState().pendaftaran.pendaftaranSekolah.length, 1);
+    store.dispatch(m.user.setUser(AKUN(2)));
+    assert.deepEqual(store.getState().pendaftaran, { pendaftaranSekolah: [], currentFilter: 'all', pendaftaranSearch: '', pemilikId: 2 });
+    globalThis.__jawabHttp = async () => { throw Object.assign(new Error('Request failed'), { response: { status: 500 } }); };
+    await store.dispatch(m.thunk.fetchAllPendaftaranSekolah());
+    assert.deepEqual(store.getState().pendaftaran.pendaftaranSekolah, []);
+  });
+
+  it('akun yang sama dengan token baru, atau token kedaluwarsa yang ditolak setUser: baris tidak disentuh', async () => {
+    const store = await isi();
+    store.dispatch(m.user.setUser({ ...AKUN(1), accessToken: token({ userId: 1, role: 'super admin', baru: true }) }));
+    assert.equal(store.getState().pendaftaran.pendaftaranSekolah.length, 1);
+    const kedaluwarsa = `${b64({ alg: 'none' })}.${b64({ userId: 2, exp: 100 })}.x`;
+    store.dispatch(m.user.setUser({ ...AKUN(2), accessToken: kedaluwarsa }));
+    assert.equal(store.getState().user.userId, 1, 'setUser menolak token kedaluwarsa');
+    assert.equal(store.getState().pendaftaran.pendaftaranSekolah.length, 1);
   });
 });
 
@@ -267,7 +298,9 @@ describe('jawaban thunk dari sesi lama', () => {
 describe('penyimpanan aplikasi memakai daftar izin', () => {
   it('Store.js memakai buatKonfigPersist dan membersihkan sisa penyimpanan lama saat dimuat', () => {
     const sumber = readFileSync(new URL('./Store.js', import.meta.url), 'utf8');
-    assert.match(sumber, /persistReducer\(buatKonfigPersist\(storage\), rootReducer\)/);
+    assert.match(sumber, /persistReducer\(\s*buatKonfigPersist\(buatPenyimpananBerpemilik\(penyimpananSinkron, kepemilikanSesi\)\),\s*rootReducer,?\s*\)/);
+    assert.match(sumber, /hubungkanKeStore\(kepemilikanSesi, store\)/);
+    assert.doesNotMatch(sumber, /redux-persist\/lib\/storage/, 'tidak ada penyimpanan polos tanpa pemeriksaan kepemilikan');
     assert.match(sumber, /hapusIrisanTakDisimpan\(/);
     assert.doesNotMatch(sumber, /blacklist/);
   });

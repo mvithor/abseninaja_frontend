@@ -39,6 +39,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { muatUlangKueriAktif, pesanGalatMuatUlang } from '../components/berkas/muatUlangDaftar.js';
+import { ambilGenerasiSesi, daftarkanPendengarGenerasi, naikkanGenerasiSesi } from './cacheSesi.js';
 
 export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
   networkMode: 'always',
@@ -139,17 +140,22 @@ export function adalahEndpointBelumAda(galat) {
  * Penyimpan kunci murni (tanpa React). Setiap entri tidak dapat diubah; perubahan membuat objek baru
  * supaya `useSyncExternalStore` membaca potret yang stabil.
  */
-export function buatPenyimpanKunci() {
+export function buatPenyimpanKunci(sumberGenerasi = null) {
   const peta = new Map();
   // Catatan yang tetap terbaca sesudah muat ulang membuka kunci, sampai ditutup atau ada kiriman baru (R-M1).
   const petaCatatan = new Map();
   const pendengar = new Set();
   let nomorSesi = 0;
   const beritahu = () => { pendengar.forEach((fn) => fn()); };
+  const kosongkan = () => {
+    peta.clear();
+    petaCatatan.clear();
+    beritahu();
+  };
 
   return {
     sesi() {
-      return nomorSesi;
+      return sumberGenerasi ? sumberGenerasi.ambil() : nomorSesi;
     },
     ambil(kunci) {
       return (typeof kunci === 'string' && peta.get(kunci)) || null;
@@ -184,11 +190,16 @@ export function buatPenyimpanKunci() {
     },
     bersihkan() {
       // Pendengar selalu diberi tahu: pergantian sesi sendiri adalah perubahan (jeda ulang unggahan menunggunya).
+      // Dengan sumber generasi bersama, nomor naik di sana dan pendengar generasi memanggil `kosongkanIsi`.
+      if (sumberGenerasi) {
+        sumberGenerasi.naikkan();
+        return;
+      }
       nomorSesi += 1;
-      peta.clear();
-      petaCatatan.clear();
-      beritahu();
+      kosongkan();
     },
+    /** Mengosongkan isi tanpa menaikkan nomor (nomor dikelola sumber generasi bersama). */
+    kosongkanIsi: kosongkan,
     langgan(fn) {
       pendengar.add(fn);
       return () => { pendengar.delete(fn); };
@@ -196,7 +207,10 @@ export function buatPenyimpanKunci() {
   };
 }
 
-export const penyimpanKunciHasilTidakPasti = buatPenyimpanKunci();
+// Nomor sesi penyimpan ini SAMA dengan generasi sesi bersama (`cacheSesi.js`): setiap jalur penghentian sesi (logout, keluar
+// paksa, kedaluwarsa pasif, penghentian karena tab lain, ganti akun) menaikkannya, dan isinya ikut dikosongkan.
+export const penyimpanKunciHasilTidakPasti = buatPenyimpanKunci({ ambil: ambilGenerasiSesi, naikkan: naikkanGenerasiSesi });
+daftarkanPendengarGenerasi(() => penyimpanKunciHasilTidakPasti.kosongkanIsi());
 
 /** Kirim (pertama atau ulang) hanya boleh bila sasaran tidak terkunci dan tidak sedang diproses. */
 export function bolehKirimSasaran({ entriKunci = null, memproses = false } = {}) {

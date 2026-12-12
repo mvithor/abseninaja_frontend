@@ -4,6 +4,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { persistor } from 'src/store/Store';
+import { kepemilikanSesi, penyimpananSinkron } from 'src/store/sesiBersama';
+import { bersihkanPenyimpananBilaMilik } from 'src/utils/kepemilikanSesi';
 import { clearUser } from 'src/store/apps/user/userSlice';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -39,7 +41,9 @@ const useLogout = () => {
     penyimpanKunciHasilTidakPasti.bersihkan();
     dispatch(clearUser());
     await persistor.purge();
-    localStorage.clear();
+    // Penghapusan seluruh localStorage hanya bila kunci sesi masih milik tab ini: tab yang sesinya sudah diganti tab lain
+    // (logout dari tab usang) tidak boleh menghapus sesi baru itu.
+    bersihkanPenyimpananBilaMilik(penyimpananSinkron, kepemilikanSesi);
     sessionStorage.clear();
     navigate('/login', { replace: true });
     await pencabutan;

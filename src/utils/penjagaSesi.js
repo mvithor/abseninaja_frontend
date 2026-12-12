@@ -42,40 +42,63 @@ export const sekolahDariToken = (token) => {
   return klaim.sekolah_id ?? klaim.sekolahId ?? klaim.idSekolah ?? null;
 };
 
+/** Id sekolah sesi: dari state (`sekolahId`, diisi login dan jawaban konteks) atau, bila belum ada, klaim token. */
+export const sekolahSesi = (user) => user?.sekolahId ?? (user?.accessToken ? sekolahDariToken(user.accessToken) : null);
+
 /** Identitas sesi sebagai teks tunggal; null bila tidak ada sesi (tanpa token). */
 export function identitasSesi(user) {
   if (!user?.accessToken) return null;
   return JSON.stringify([user.accessToken, user.userId ?? klaimToken(user.accessToken).userId ?? null, sekolahDariToken(user.accessToken)]);
 }
 
+/** Sekolah dianggap sama bila salah satu sisi belum diketahui (null) atau keduanya sama. */
+export const sekolahCocok = (a, b) => a === null || b === null || a === undefined || b === undefined || String(a) === String(b);
+
 /**
- * Isi `persist:root` menjadi `{ userId, accessToken, identitas }`. Penyimpan sesi aplikasi menulis tiap irisan sebagai teks JSON
- * di dalam JSON. Nilai kosong (kunci dihapus), tanpa token, atau tak terbaca menghasilkan null: sesi sudah berakhir.
+ * Memeriksa isi mentah `persist:root`. Penyimpan sesi aplikasi menulis tiap irisan sebagai teks JSON di dalam JSON.
+ *  - `{ status: 'kosong' }`: kunci tidak ada, atau ada tetapi tanpa token (sesi sudah berakhir).
+ *  - `{ status: 'rusak' }`: ada tetapi tidak terbaca (bukan JSON). Tidak boleh dianggap "sesi hilang".
+ *  - `{ status: 'sesi', userId, accessToken, sekolahId, identitas }`.
  */
-export function bacaSesiDariPenyimpanan(nilai) {
-  if (typeof nilai !== 'string') return null;
+export function periksaIsiPenyimpanan(nilai) {
+  if (nilai === null || nilai === undefined) return { status: 'kosong' };
+  if (typeof nilai !== 'string') return { status: 'rusak' };
   try {
     const akar = JSON.parse(nilai);
     const user = typeof akar?.user === 'string' ? JSON.parse(akar.user) : akar?.user;
-    if (!user || typeof user !== 'object' || !user.accessToken) return null;
-    return { userId: user.userId ?? null, accessToken: user.accessToken, identitas: identitasSesi(user) };
+    if (!user || typeof user !== 'object' || !user.accessToken) return { status: 'kosong' };
+    return {
+      status: 'sesi',
+      userId: user.userId ?? null,
+      accessToken: user.accessToken,
+      sekolahId: sekolahSesi(user),
+      identitas: identitasSesi(user),
+    };
   } catch {
-    return null;
+    return { status: 'rusak' };
   }
 }
 
-/** Tanda tangan konteks akun: sekolah dan daftar persona. null bila belum diketahui (bukan perubahan). */
+/** Isi `persist:root` menjadi `{ userId, accessToken, sekolahId, identitas }`; null bila kosong, rusak, atau tanpa token. */
+export function bacaSesiDariPenyimpanan(nilai) {
+  const hasil = periksaIsiPenyimpanan(nilai);
+  if (hasil.status !== 'sesi') return null;
+  const { status: _status, ...sisa } = hasil;
+  return sisa;
+}
+
+/** Tanda tangan konteks akun: sekolah (nama dan id) dan daftar persona. null bila belum diketahui (bukan perubahan). */
 export function tandaKonteks(user) {
   const persona = Array.isArray(user?.daftarPersona)
     ? user.daftarPersona.map((p) => `${p?.kode}:${p?.tahun_ajaran_id ?? ''}`).sort().join('|')
     : null;
-  return { sekolah: user?.sekolahNama ?? null, persona };
+  return { sekolah: user?.sekolahNama ?? null, sekolahId: user?.sekolahId ?? null, persona };
 }
 
-/** true bila konteks lama dan baru sama-sama diketahui pada salah satu sisi dan berbeda. */
+/** true bila konteks lama dan baru sama-sama diketahui pada salah satu bidang dan berbeda. */
 export function konteksBerubah(lama, baru) {
-  const beda = (a, b) => a !== null && b !== null && a !== b;
-  return beda(lama.sekolah, baru.sekolah) || beda(lama.persona, baru.persona);
+  const beda = (a, b) => a !== null && b !== null && a !== undefined && b !== undefined && String(a) !== String(b);
+  return beda(lama.sekolah, baru.sekolah) || beda(lama.sekolahId, baru.sekolahId) || beda(lama.persona, baru.persona);
 }
 
 /**
@@ -86,17 +109,21 @@ export function konteksBerubah(lama, baru) {
  * @param {object} p.queryClient
  * @param {() => void} p.saatSesiBerakhir mengakhiri sesi tab ini (aplikasi: `dispatch(clearUser())`, yang memicu pembersih
  *   cache sesi dan penjaga rute ke /login)
- * @param {() => void} [p.hentikanPenyimpanan] menjeda penulisan ke penyimpanan bersama (aplikasi: `persistor.pause`)
+ * @param {object} [p.kepemilikan] kepemilikan kunci sesi (`utils/kepemilikanSesi.js`), dipakai adaptor penyimpanan: tab yang
+ *   dihentikan tidak lagi menulis apa pun ke kunci sesi, termasuk penulisan yang sudah terantre
+ * @param {() => void} [p.hentikanPenyimpanan] menjeda pembaruan penyimpanan (aplikasi: `persistor.pause`); lapis tambahan
  * @param {() => void} [p.lanjutkanPenyimpanan] melanjutkannya bila tab ini ternyata masih hidup dan memulai sesi baru
  * @param {() => void} [p.muatUlang] memuat ulang tab agar merehidrasi dari penyimpanan (aplikasi: `location.reload`)
  * @param {{ addEventListener: Function, removeEventListener: Function }} [p.targetPenyimpanan] biasanya `window`
+ * @param {object} [p.areaPenyimpanan] `localStorage`: peristiwa `storage` dari area lain (mis. sessionStorage) diabaikan
  * @param {{ addEventListener: Function, removeEventListener: Function, visibilityState?: string }} [p.targetDokumen] `document`
- * @param {() => string|null} [p.bacaPenyimpanan] membaca langsung `persist:root` (aplikasi: `localStorage.getItem`)
+ * @param {() => string|null} [p.bacaPenyimpanan] membaca langsung `persist:root` (aplikasi: `localStorage.getItem`). Peristiwa
+ *   `storage` hanya SINYAL: isi terkini dibaca lewat fungsi ini, bukan dari `newValue`.
  * @param {number} [p.jedaPeriksaMs] jeda pemeriksaan kedaluwarsa pasif; 0 mematikannya
  */
 export function pasangPenjagaSesi({
-  store, queryClient, saatSesiBerakhir, hentikanPenyimpanan, lanjutkanPenyimpanan, muatUlang,
-  targetPenyimpanan, targetDokumen, bacaPenyimpanan, jedaPeriksaMs = JEDA_PERIKSA_KEDALUWARSA_MS,
+  store, queryClient, saatSesiBerakhir, kepemilikan, hentikanPenyimpanan, lanjutkanPenyimpanan, muatUlang,
+  targetPenyimpanan, areaPenyimpanan, targetDokumen, bacaPenyimpanan, jedaPeriksaMs = JEDA_PERIKSA_KEDALUWARSA_MS,
 }) {
   /** Sesi tab ini sudah dihentikan karena tab lain; penulisan dijeda sampai tab dimuat ulang atau memulai sesi baru. */
   let dijeda = false;
@@ -117,11 +144,16 @@ export function pasangPenjagaSesi({
     return !persist || persist.rehydrated === true;
   };
 
+  const jedakan = () => {
+    kepemilikan?.hentikan();
+    hentikanPenyimpanan?.();
+  };
+
   /** Menghentikan sesi tab ini tanpa menyentuh penyimpanan bersama. */
   const hentikanSesiLokal = () => {
     dijeda = true;
     identitasDihentikan = identitasSesi(store.getState().user);
-    hentikanPenyimpanan?.();
+    jedakan();
     naikkanGenerasiSesi();
     putuskanSoketSesi();
     queryClient.cancelQueries();
@@ -130,24 +162,41 @@ export function pasangPenjagaSesi({
     muatUlang?.();
   };
 
-  /** Bandingkan sesi tab ini dengan isi penyimpanan. @returns true bila sesi tab ini dihentikan atau tab dimuat ulang. */
-  const samakanDenganPenyimpanan = (nilai, { pembacaan = false } = {}) => {
+  /**
+   * Bandingkan sesi tab ini dengan isi penyimpanan (hasil `periksaIsiPenyimpanan`).
+   * @returns true bila sesi tab ini dihentikan atau tab dimuat ulang.
+   */
+  const samakanDenganPenyimpanan = (isi, { pembacaan = false } = {}) => {
     if (dijeda || !sudahDirehidrasi()) return false;
-    const sendiri = identitasSesi(store.getState().user);
-    const lain = bacaSesiDariPenyimpanan(nilai)?.identitas ?? null;
+    // Isi yang tidak terbaca bukan bukti sesi sudah hilang.
+    if (isi.status === 'rusak') return false;
+    const user = store.getState().user;
+    const sendiri = identitasSesi(user);
+    const lain = isi.status === 'sesi' ? isi.identitas : null;
     if (sendiri !== null && sendiri === lain) pernahTerbaca = true;
-    if (sendiri === lain) return false;
+    // Peristiwa kedaluwarsa: isi terkini sudah sama dengan sesi tab ini (token dan akun; sekolah yang belum diketahui cocok).
+    if (sendiri === lain && sekolahCocok(sekolahSesi(user), isi.sekolahId)) return false;
     if (pembacaan && lain === null && (!pernahTerbaca || Date.now() - sesiBerubahPada < MASA_TENGGANG_TULIS_MS)) return false;
     if (sendiri === null) {
       // Tab tanpa sesi: tab lain masuk. Muat ulang supaya tab ini tidak kelak menulis `user` kosong menimpa sesi itu.
       dijeda = true;
       identitasDihentikan = null;
-      hentikanPenyimpanan?.();
+      jedakan();
       muatUlang?.();
       return true;
     }
     hentikanSesiLokal();
     return true;
+  };
+
+  /** Membaca isi terkini kunci sesi. `ok: false` bila pembaca tidak ada atau gagal (bukan berarti kunci hilang). */
+  const bacaAman = () => {
+    if (!bacaPenyimpanan) return { ok: false };
+    try {
+      return { ok: true, isi: periksaIsiPenyimpanan(bacaPenyimpanan() ?? null) };
+    } catch {
+      return { ok: false };
+    }
   };
 
   const lepasStore = store.subscribe(() => {
@@ -160,6 +209,7 @@ export function pasangPenjagaSesi({
     // Sesi baru di tab yang masih hidup (muat ulang batal atau tertahan): penyimpanan dilanjutkan.
     if (dijeda && identitasBaru !== null && identitasBaru !== identitasDihentikan) {
       dijeda = false;
+      kepemilikan?.lanjutkan();
       lanjutkanPenyimpanan?.();
     }
     const sekolahBaru = sekolahDariToken(user?.accessToken);
@@ -175,24 +225,36 @@ export function pasangPenjagaSesi({
     // Konteks mengikuti akun: pada pergantian atau keluar akun, tanda dasarnya diganti tanpa membersihkan (cache sesi sudah kosong).
     konteksSebelumnya = konteksBaru;
     akunSebelumnya = akunBaru;
-    if (berubah) bersihkanCachePrivat(queryClient);
+    // Lingkup otorisasi berubah (sekolah atau persona) pada sesi yang sama: generasi naik (mutasi dan unduhan yang dimulai di
+    // lingkup lama tidak boleh menulis), permintaan lama dibatalkan, dan pengamat aktif mengambil data baru satu kali.
+    if (berubah) {
+      naikkanGenerasiSesi();
+      bersihkanCachePrivat(queryClient, { muatUlangAktif: true, resetKonteks: true });
+    }
   });
 
   const saatPenyimpananBerubah = (peristiwa) => {
+    // sessionStorage (atau area lain) tidak menyimpan sesi: `key: null` dari area itu tidak memutus apa pun.
+    if (areaPenyimpanan && peristiwa?.storageArea !== areaPenyimpanan) return;
     if (peristiwa?.key !== null && peristiwa?.key !== KUNCI_PERSIST) return;
-    // `key === null` (storage.clear) dan kunci yang dihapus membawa newValue null: sesi tersimpan sudah tidak ada.
-    samakanDenganPenyimpanan(peristiwa.key === null ? null : peristiwa.newValue);
+    if (bacaPenyimpanan) {
+      // Peristiwa hanya sinyal: isi terkini dibaca ulang. Peristiwa yang terlambat atau berurutan tidak dipercaya begitu saja.
+      const baca = bacaAman();
+      if (baca.ok) samakanDenganPenyimpanan(baca.isi);
+      return;
+    }
+    samakanDenganPenyimpanan(periksaIsiPenyimpanan(peristiwa.key === null ? null : peristiwa.newValue));
   };
   targetPenyimpanan?.addEventListener?.('storage', saatPenyimpananBerubah);
 
   const periksaKedaluwarsa = () => {
     if (dijeda) return;
     // Penyimpanan dibandingkan lebih dulu: bila sudah milik sesi lain, `clearUser` di bawah akan menimpanya.
-    let tersimpan = null;
-    try { tersimpan = bacaPenyimpanan?.() ?? null; } catch { tersimpan = null; }
-    if (bacaPenyimpanan && samakanDenganPenyimpanan(tersimpan, { pembacaan: true })) return;
+    const baca = bacaAman();
+    if (baca.ok && samakanDenganPenyimpanan(baca.isi, { pembacaan: true })) return;
     const user = store.getState().user;
     if (!user?.accessToken || !isTokenExpired(user.accessToken)) return;
+    naikkanGenerasiSesi();
     queryClient.cancelQueries();
     queryClient.clear();
     putuskanSoketSesi();

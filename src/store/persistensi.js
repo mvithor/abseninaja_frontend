@@ -17,7 +17,7 @@ export const VERSI_PERSIST = 1;
 export const IRISAN_DISIMPAN = Object.freeze(['user', 'customizer', 'sidebar']);
 export const BIDANG_USER_DISIMPAN = Object.freeze([
   'name', 'role', 'userId', 'accessToken', 'isLoggedIn', 'deviceId', 'isKepalaJurusan', 'isGuruMapel', 'personas',
-  'daftarPersona', 'sekolahNama', 'bentukPendidikan', 'fiturAktif',
+  'daftarPersona', 'sekolahNama', 'sekolahId', 'bentukPendidikan', 'fiturAktif',
 ]);
 
 const klaimToken = (token) => {

@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './store/Store';
+import { kepemilikanSesi, penyimpananSinkron } from './store/sesiBersama';
 import { clearUser } from './store/apps/user/userSlice';
 import Spinner from './views/spinner/Spinner';
 import axiosInstance from './utils/axiosInstance';
@@ -50,9 +51,11 @@ pasangPenjagaKinerjaGuru({ store, queryClient });
 pasangPenjagaSesi({
   store,
   queryClient,
+  kepemilikan: kepemilikanSesi,
   targetPenyimpanan: window,
+  areaPenyimpanan: penyimpananSinkron,
   targetDokumen: document,
-  bacaPenyimpanan: () => window.localStorage.getItem(KUNCI_PERSIST),
+  bacaPenyimpanan: () => penyimpananSinkron.getItem(KUNCI_PERSIST),
   hentikanPenyimpanan: () => persistor.pause(),
   lanjutkanPenyimpanan: () => persistor.persist(),
   muatUlang: () => window.location.reload(),
