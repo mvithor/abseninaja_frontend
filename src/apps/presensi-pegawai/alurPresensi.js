@@ -41,12 +41,16 @@ export async function presensiPulang({ klien }) {
 
 /**
  * Sesudah Masuk atau Pulang: hasil hari ini dipasang dari jawaban (tanpa memanggil ulang) dan HANYA riwayat bulan
- * tanggal itu ditandai usang.
+ * tanggal itu ditandai usang. `masihSah` (dari `rekamSesi`, dicatat saat tombol ditekan) false berarti sesi sudah berakhir atau
+ * berganti selama menunggu jawaban: tidak ada yang ditulis.
+ * @returns {boolean} true bila hasil diterapkan
  */
-export function terapkanHasilPresensi(queryClient, userId, data) {
+export function terapkanHasilPresensi(queryClient, userId, data, masihSah = () => true) {
+  if (!masihSah()) return false;
   queryClient.setQueryData(kunciHariIni(userId), data);
   const bulan = typeof data?.tanggal === 'string' ? data.tanggal.slice(0, 7) : null;
   if (adalahBulan(bulan)) {
     queryClient.invalidateQueries({ queryKey: kunciRiwayatSaya(userId, bulan), exact: true });
   }
+  return true;
 }
