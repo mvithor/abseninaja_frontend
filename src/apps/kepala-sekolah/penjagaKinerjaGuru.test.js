@@ -249,6 +249,7 @@ describe('KRITIS 1c: pindah dari portal kepala', () => {
     const isi = readFileSync(join(fileURLToPath(new URL('../..', import.meta.url)), 'index.jsx'), 'utf8');
     assert.match(isi, /pasangPembersihCacheSesi\(\{ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala \}\)/);
     assert.match(isi, /pasangPenjagaKinerjaGuru\(\{ store, queryClient \}\)/);
+    assert.match(isi, /bacaPenyimpanan: \(\) => penyimpananSinkron\.getItem\(KUNCI_SESI\)/);
     assert.match(isi, /pasangPenjagaSesi\(\{[\s\S]*store,[\s\S]*queryClient,[\s\S]*kepemilikan: kepemilikanSesi,[\s\S]*targetPenyimpanan: window,[\s\S]*targetDokumen: document,[\s\S]*saatSesiBerakhir: \(\) => store\.dispatch\(clearUser\(\)\)/);
   });
 });

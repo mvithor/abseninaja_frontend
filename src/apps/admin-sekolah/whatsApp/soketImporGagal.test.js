@@ -1,11 +1,11 @@
 // Jalur penolakan impor soket juga memeriksa sesi (SES-W putaran 3, butir 6): galat dari generasi lama tidak muncul di layar sesi baru.
-import { before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 
 let m;
-before(async () => {
-  m = await muatModulUji({
+// Bundel BARU per uji: modul soket tiruan melempar saat dievaluasi, dan evaluasi kedua pada bundel yang sama tidak melempar lagi.
+const muat = () => muatModulUji({
     halaman: 'src/views/apps/admin-sekolah/whatsApp/WhatsAppList.jsx',
     status: 'src/apps/admin-sekolah/whatsApp/statusWhatsapp.js',
     cache: 'src/utils/cacheSesi.js',
@@ -15,7 +15,6 @@ before(async () => {
       'utils/socket$': "throw new Error('Env VITE_SOCKET_URL / VITE_SOCKET_PATH belum diset');",
     },
   });
-});
 
 const jeda = (ms = 20) => new Promise((r) => { setTimeout(r, ms); });
 const pasang = () => {
@@ -29,6 +28,7 @@ const peringatan = (layar) => cariSemua(layar.render(), (_el, n) => n === 'Alert
 
 describe('WhatsAppList: impor soket ditolak', () => {
   it('kontrol: sesi sama, peringatan menetap tampil', async () => {
+    m = await muat();
     const layar = pasang();
     await jeda();
     assert.equal(peringatan(layar).length, 1);
@@ -36,6 +36,7 @@ describe('WhatsAppList: impor soket ditolak', () => {
   });
 
   it('sesi berakhir sebelum penolakan tiba (komponen masih terpasang): galat generasi lama tidak ditampilkan', async () => {
+    m = await muat();
     const layar = pasang();
     m.cache.naikkanGenerasiSesi();
     await jeda();

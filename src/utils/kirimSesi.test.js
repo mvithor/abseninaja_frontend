@@ -199,8 +199,12 @@ describe('Presensi Hari Ini: kerja antara lokasi dan POST', () => {
 
   it('presensiMasuk dan presensiPulang menolak sebelum POST bila masihSah false dan menandai permintaan dengan sesiMasihSama', async () => {
     const geo = { getCurrentPosition: (ok) => ok({ coords: { latitude: 1, longitude: 2, accuracy: 3 } }) };
-    await assert.rejects(m.alur.presensiMasuk({ klien: globalThis.__klien, geo, masihSah: () => false }), { code: 'ERR_CANCELED' });
-    await assert.rejects(m.alur.presensiPulang({ klien: globalThis.__klien, masihSah: () => false }), { code: 'ERR_CANCELED' });
+    // Klien polos tanpa interceptor: hanya pemeriksaan eksplisit sebelum POST yang dapat mencegah pengiriman.
+    let polos = 0;
+    const klienPolos = { post: async () => { polos += 1; return { data: { data: hasil } }; } };
+    await assert.rejects(m.alur.presensiMasuk({ klien: klienPolos, geo, masihSah: () => false }), { code: 'ERR_CANCELED' });
+    await assert.rejects(m.alur.presensiPulang({ klien: klienPolos, masihSah: () => false }), { code: 'ERR_CANCELED' });
+    assert.equal(polos, 0);
     assert.deepEqual(kiriman, []);
     let diterima = null;
     const klien = { post: async (u, b, c) => { diterima = c; return { data: { data: hasil } }; } };
