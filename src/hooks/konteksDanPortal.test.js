@@ -20,6 +20,9 @@ before(async () => {
     api: 'src/apps/kepala-sekolah/apiKepalaSekolah.js',
     konteks: 'src/hooks/useKonteks.js',
     pantau: 'src/hooks/usePemantauPortal.js',
+    penjaga: 'src/utils/penjagaSesi.js',
+    user: 'src/store/apps/user/userSlice.js',
+    rtk: '@reduxjs/toolkit',
   }, {
     tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };' },
   });
@@ -281,7 +284,7 @@ describe('konteks: identitas otorisasi berubah', () => {
     await jeda(30);
     layar.render();
     await jeda();
-    const persona = dispatchDicatat.filter((a) => a.type === 'user/setDataSekolah').map((a) => a.payload.sekolah_id);
+    const persona = dispatchDicatat.filter((a) => a.type === 'user/setKonteks').map((a) => a.payload.sekolah_id);
     assert.deepEqual(persona, [20], 'hanya hasil sekolah baru yang diterapkan');
     layar.bongkar();
   });
@@ -327,6 +330,78 @@ describe('konteks: identitas otorisasi berubah', () => {
     assert.ok(mod.cache.ambilGenerasiSesi() > generasi, 'generasi sesi naik: mutasi lama tidak boleh menulis');
     lepas();
     qc2.clear();
+  });
+});
+
+describe('satu respons konteks yang mengubah sekolah dan persona: satu verifikasi (putaran 5)', () => {
+  const userAwal = {
+    name: 'Kepala', role: 'pegawai', userId: 7, accessToken: token({ userId: 7, role: 'pegawai' }), sekolahNama: 'Sekolah Satu',
+    daftarPersona: [KEPALA, GURU],
+  };
+  const jawaban = { persona: [GURU], sekolah_id: 20, sekolahNama: 'Sekolah Dua' };
+  let store;
+  let lepas;
+  let panggilanKonteks;
+
+  beforeEach(() => {
+    store = m.rtk.configureStore({ reducer: { user: m.user.default } });
+    store.dispatch(m.user.setUser(userAwal));
+    store.dispatch(m.user.setDataSekolah({ sekolah_id: 10 }));
+    lepas = m.penjaga.pasangPenjagaSesi({ store, queryClient: qc, saatSesiBerakhir: () => {}, jedaPeriksaMs: 0 });
+    panggilanKonteks = 0;
+    // Pengamat konteks yang bertahan (seperti useKonteks di FullLayout).
+    amati({
+      queryKey: ['konteks', 7, '/api/v1/konteks', null],
+      queryFn: async () => { panggilanKonteks += 1; return jawaban; },
+      staleTime: 60_000,
+    });
+  });
+  afterEach(() => { lepas(); });
+
+  it('setKonteks (satu aksi): tepat satu GET konteks tambahan', async () => {
+    await jeda();
+    assert.equal(panggilanKonteks, 1);
+    const generasi = m.cache.ambilGenerasiSesi();
+    store.dispatch(m.user.setKonteks(jawaban));
+    await jeda(60);
+    assert.equal(panggilanKonteks, 2, 'satu verifikasi untuk satu respons');
+    assert.equal(m.cache.ambilGenerasiSesi(), generasi + 1);
+    assert.equal(store.getState().user.sekolahId, 20);
+    assert.deepEqual(store.getState().user.daftarPersona.map((p) => p.kode), ['guru_mapel']);
+  });
+
+  it('kontrol negatif: dua aksi terpisah (perilaku lama) menghasilkan dua GET', async () => {
+    await jeda();
+    store.dispatch(m.user.setDaftarPersona(jawaban.persona));
+    store.dispatch(m.user.setDataSekolah(jawaban));
+    await jeda(60);
+    assert.equal(panggilanKonteks, 3, 'dua pembaruan lingkup = dua verifikasi');
+  });
+
+  it('respons yang sama berulang (penyegaran 60 detik): tidak ada GET tambahan, tidak ada putaran', async () => {
+    await jeda();
+    store.dispatch(m.user.setKonteks(jawaban));
+    await jeda(60);
+    const sesudahPertama = panggilanKonteks;
+    store.dispatch(m.user.setKonteks(jawaban));
+    store.dispatch(m.user.setKonteks({ ...jawaban, persona: [{ ...GURU }] }));
+    await jeda(60);
+    assert.equal(panggilanKonteks, sesudahPertama);
+  });
+
+  it('useKonteks menerapkan jawaban lewat satu aksi setKonteks', async () => {
+    const dicatat = [];
+    globalThis.__klien = { get: async () => ({ data: { data: jawaban } }) };
+    globalThis.__uji = {
+      queryClient: qc,
+      get state() { return { user: { isLoggedIn: true, userId: 7, accessToken: userAwal.accessToken } }; },
+      dispatch: (aksi) => dicatat.push(aksi),
+      useQuery: () => ({ data: jawaban }),
+    };
+    const layar = renderDangkal(() => m.konteks.default(), {});
+    layar.render();
+    layar.bongkar();
+    assert.deepEqual(dicatat.map((a) => a.type), ['user/setKonteks']);
   });
 });
 

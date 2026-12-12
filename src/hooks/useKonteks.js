@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import isTokenExpired from 'src/utils/isTokenExpired';
-import { setDaftarPersona, setDataSekolah } from 'src/store/apps/user/userSlice';
+import { setKonteks } from 'src/store/apps/user/userSlice';
 import { jalurKonteks } from 'src/apps/presensi-pegawai/sesiPresensi';
 import { sekolahDariToken } from 'src/utils/penjagaSesi';
 
@@ -45,13 +45,11 @@ export default function useKonteks() {
   });
 
   useEffect(() => {
-    if (data && Array.isArray(data.persona)) {
-      dispatch(setDaftarPersona(data.persona));
-    }
-    // Nama sekolah, bentuk pendidikan, dan fitur aktif ikut jawaban yang sama (tanpa panggilan baru). Dibaca segar
-    // tiap panggilan, jadi menimpa nilai dari login. Reducer mengabaikan bidang yang tidak ada di jawaban.
+    // Persona, nama sekolah, id sekolah, bentuk pendidikan, dan fitur aktif ikut jawaban yang sama (tanpa panggilan baru),
+    // diterapkan dalam SATU aksi. Dibaca segar tiap panggilan, jadi menimpa nilai dari login. Reducer mengabaikan bidang
+    // yang tidak ada di jawaban.
     if (data && typeof data === 'object') {
-      dispatch(setDataSekolah(data));
+      dispatch(setKonteks(data));
     }
   }, [data, dispatch]);
 }
