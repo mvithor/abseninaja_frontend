@@ -45,7 +45,8 @@ test('M7: menu admin sekolah menyembunyikan WhatsApp saat nonaktif dan tetap men
 
 test('M7 sambungan: sidebar memakai susunMenuAdminSekolah dengan status WhatsApp', () => {
   const sidebar = baca('../../../layouts/full/vertical/sidebar/SidebarItems.jsx');
-  assert.match(sidebar, /return susunMenuAdminSekolah\(menu, \{ fiturEnabledMap, whatsappNonaktif \}\);/);
+  // Hasilnya disusun lagi menurut fitur aktif sekolah (menuSekolah.js) tanpa mengubah cara status WhatsApp dipakai.
+  assert.match(sidebar, /susunMenuSekolah\(susunMenuAdminSekolah\(menu, \{ fiturEnabledMap, whatsappNonaktif \}\), dataSekolah\)/);
   assert.match(sidebar, /const \{ fiturNonaktif: whatsappNonaktif \} = useStatusWhatsapp\(/);
 });
 

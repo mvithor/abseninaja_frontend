@@ -5,11 +5,13 @@ import { uniqueId } from 'lodash';
 
 
 // Urutan: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, PMB, Bantuan dan Sumber Data.
-// Menu presensi pegawai dari paket lain disisipkan di antara Murid Perlu Perhatian dan PMB.
+// Kehadiran Pegawai (presensi pegawai) berada di antara Murid Perlu Perhatian dan PMB, dan hanya tampil bila fitur aktif.
 const MenuitemsKepalaSekolah = [
   {
     navlabel: true,
     subheader: 'Dashboard Kepala Sekolah',
+    // Label jabatan mengikuti bentuk pendidikan sekolah (menuSekolah.js).
+    jabatanKepala: true,
   },
   {
     id: uniqueId(),
@@ -35,6 +37,8 @@ const MenuitemsKepalaSekolah = [
     title: 'Kehadiran Pegawai',
     icon: IconUserCheck,
     href: '/dashboard/kepala-sekolah/kehadiran-pegawai',
+    // Tersembunyi saat sakelar presensi pegawai sekolah mati (menuSekolah.js).
+    requiredFiturAktif: 'presensi_pegawai',
   },
   {
     id: uniqueId(),

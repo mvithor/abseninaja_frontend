@@ -162,6 +162,8 @@ import {
                 title: 'Pengaturan Presensi Pegawai',
                 icon: IconFingerprint,
                 href: '/dashboard/admin-sekolah/presensi-pegawai',
+                // Tersembunyi saat sakelar presensi pegawai sekolah mati (menuSekolah.js).
+                requiredFiturAktif: 'presensi_pegawai',
             },
         ],
     },

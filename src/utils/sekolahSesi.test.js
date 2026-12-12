@@ -2,8 +2,10 @@
 // keluar, dan tidak adanya panggilan jaringan baru. Yang dipakai sungguhan: userSlice dengan store Redux nyata, useKonteks
 // dengan QueryClient dan QueryObserver nyata; hanya klien HTTP yang ditiru.
 import { Buffer } from 'node:buffer';
+import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { muatModulUji, renderDangkal } from './ujiKomponen.js';
@@ -277,5 +279,32 @@ describe('penyimpanan di sesi dan /konteks', () => {
     assert.deepEqual(klien.panggilan, [['get', '/api/v1/konteks'], ['get', '/api/v1/konteks']]);
     assert.equal(klien.panggilan.filter(([metode]) => metode !== 'get').length, 0);
     k.bongkar();
+  });
+});
+
+describe('kebersihan berkas SS-W', () => {
+  const SRC = fileURLToPath(new URL('..', import.meta.url));
+  const BERKAS = [
+    'utils/sekolahSesi.js',
+    'layouts/full/vertical/sidebar/menuSekolah.js',
+    'apps/kepala-sekolah/komponen/KepalaRingkasan.jsx',
+    'apps/kepala-sekolah/usePenggunaKepsek.js',
+    'apps/presensi-pegawai/DaftarRiwayat.jsx',
+    'hooks/useKonteks.js',
+  ];
+
+  it('tanpa console, em dash, kata "Anda", dan istilah "siswa" pada teks', () => {
+    BERKAS.forEach((jalur) => {
+      const isi = readFileSync(`${SRC}${jalur}`, 'utf8');
+      assert.doesNotMatch(isi, /console\./, jalur);
+      assert.doesNotMatch(isi, /—/, jalur);
+      assert.doesNotMatch(isi, /\bAnda\b|\banda\b/, jalur);
+      assert.doesNotMatch(isi, /siswa/i, jalur);
+    });
+  });
+
+  it('pembantu murni tidak menyentuh penyimpanan peramban atau jaringan', () => {
+    const isi = readFileSync(`${SRC}utils/sekolahSesi.js`, 'utf8');
+    assert.doesNotMatch(isi, /localStorage|sessionStorage|document\.cookie|axios|fetch\(|^import /m);
   });
 });

@@ -21,6 +21,8 @@ import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
+import { susunMenuSekolah } from './menuSekolah';
+import { labelJabatanKepala } from 'src/utils/sekolahSesi';
 import { susunMenuAdminSekolah } from './menuWhatsapp';
 import NavItem from './NavItem';
 import NavCollapse from './NavCollapse';
@@ -74,12 +76,14 @@ const SidebarItems = () => {
   // Menu = gabungan menu semua portal yang boleh diakses akun ini, urut prioritas.
   // Pegawai yang merangkap (mis. kepala jurusan dan guru) melihat kedua grup menu.
   // Tanpa portal apa pun, menu kosong.
+  // Data sekolah dari sesi (login, diperbarui /konteks): label jabatan kepala dan menu yang bergantung pada fitur aktif.
+  const dataSekolah = { fiturAktif: user?.fiturAktif, labelJabatan: labelJabatanKepala(user?.bentukPendidikan) };
   const menuPortal = getUserPortals(user).flatMap((portal) => {
     const menu = MENU_BY_PORTAL[portal.key] || [];
     if (portal.key === 'admin-sekolah') {
-      return susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif });
+      return susunMenuSekolah(susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif }), dataSekolah);
     }
-    return menu;
+    return susunMenuSekolah(menu, dataSekolah);
   });
 
   // Menu LAD sekarang berasal dari portal `guru-lad` bila persona guru_lad sudah dikenal sesi ini. Untuk sesi yang
