@@ -10,6 +10,7 @@ import Navigation from './horizontal/navbar/Navbar';
 import useKonteks from 'src/hooks/useKonteks';
 import usePemantauPortal from 'src/hooks/usePemantauPortal';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
+import PenyediaPemilih from 'src/components/forms/pemilih/PenyediaPemilih';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -73,9 +74,12 @@ const FullLayout = () => {
               mt: 3, // Beri margin top untuk menambah jarak antar elemen
             }}
           >
-            <Fragment key={generasiSesi}>
-              <Outlet />
-            </Fragment>
+            {/* Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik. */}
+            <PenyediaPemilih>
+              <Fragment key={generasiSesi}>
+                <Outlet />
+              </Fragment>
+            </PenyediaPemilih>
           </Box>
         </Container>
         <Customizer />

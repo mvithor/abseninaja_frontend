@@ -29,7 +29,14 @@ import { bolehKosongkanSesiBerakhir, hapusPenandaSesiBerakhir } from 'src/utils/
 
 // Hanya dibutuhkan pada login pertama guru mandiri, jadi tidak ikut bundel halaman login.
 const FormGantiSandiAwal = lazy(() => import('src/apps/auth/FormGantiSandiAwal'));
-import DummyAkunHint from 'src/mocks/dummy/DummyAkunHint';
+// Petunjuk akun dummy: hanya dev, dimuat lewat import() dinamis di dalam cabang DEV. `import.meta.env.DEV` false saat build,
+// jadi modul dummy dan daftar akun beserta kata sandinya tidak ikut bundel produksi (penjaga: bundelPublik.test.js).
+// Petunjuk bersifat opsional: bila impor gagal (modul diganti saat HMR atau permintaan modul gagal), petunjuk dilewati dan
+// form login tetap tampil, tidak sampai ke ErrorBoundary akar.
+const TanpaPetunjuk = () => null;
+const DummyAkunHint = import.meta.env.DEV
+  ? lazy(() => import('src/mocks/dummy/DummyAkunHint').catch(() => ({ default: TanpaPetunjuk })))
+  : null;
 
 const AuthLogin = ({ title, subtitle, subtext }) => {
   const [email, setEmail] = useState('');
@@ -166,13 +173,15 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
 
       {(error || success) && <Alerts error={error} success={success} />}
 
-      {import.meta.env.DEV && (
-        <DummyAkunHint
-          onPilih={(akun) => {
-            setEmail(akun.email);
-            setPassword(akun.password);
-          }}
-        />
+      {import.meta.env.DEV && DummyAkunHint && (
+        <Suspense fallback={null}>
+          <DummyAkunHint
+            onPilih={(akun) => {
+              setEmail(akun.email);
+              setPassword(akun.password);
+            }}
+          />
+        </Suspense>
       )}
 
       <Box component="form" onSubmit={handleLogin} noValidate>

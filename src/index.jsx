@@ -1,9 +1,5 @@
 import { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { id as localeTanggalIndonesia } from 'date-fns/locale/id';
-import { LOCALE_TEKS_INDONESIA } from './components/forms/pemilih/localeTeksIndonesia';
 import App from './App';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
@@ -13,7 +9,6 @@ import { kepemilikanSesi, penyimpananSinkron } from './store/sesiBersama';
 import { clearUser } from './store/apps/user/userSlice';
 import Spinner from './views/spinner/Spinner';
 import axiosInstance from './utils/axiosInstance';
-import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
@@ -23,10 +18,17 @@ import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGu
 import PelacakRute from './utils/telemetri/PelacakRute';
 import ErrorBoundary from './ErrorBoundary';
 
-// Akun dummy Waka Kurikulum & Guru selama backend Perangkat Ajar belum ada.
-// import.meta.env.DEV bernilai false saat build, jadi mock ikut terbuang dari bundel produksi.
+// Akun dummy Waka Kurikulum & Guru selama backend Perangkat Ajar belum ada. Dimuat lewat import() dinamis di dalam cabang
+// DEV: `import.meta.env.DEV` bernilai false saat build, jadi cabang dan modul dummy (termasuk jsPDF dan fflate yang
+// dipakainya) terbuang seluruhnya dari entri maupun chunk mana pun. Di dev, render menunggu interceptor terpasang supaya
+// permintaan pertama sudah lewat mock; produksi tidak menunggu apa pun.
 if (import.meta.env.DEV) {
-  pasangMockDummy(axiosInstance, () => store.getState().user.accessToken);
+  try {
+    const { pasangMockDummy } = await import('./mocks/dummy/pasangMockDummy');
+    pasangMockDummy(axiosInstance, () => store.getState().user.accessToken);
+  } catch (galat) {
+    console.error('[Mode dummy] Gagal dipasang; aplikasi berjalan tanpa mock.', galat);
+  }
 }
 
 // Pencatatan galat: tidak berbuat apa-apa bila VITE_SENTRY_DSN kosong.
@@ -69,13 +71,7 @@ root.render(
       <BrowserRouter>
           <PelacakRute />
           <QueryClientProvider client={queryClient}>
-            <LocalizationProvider
-              dateAdapter={AdapterDateFns}
-              adapterLocale={localeTanggalIndonesia}
-              localeText={LOCALE_TEKS_INDONESIA}
-            >
-              <App />
-              </LocalizationProvider>
+            <App />
                 {process.env.NODE_ENV === 'development' && (
                     <ReactQueryDevtools initialIsOpen={false} />
                   )}

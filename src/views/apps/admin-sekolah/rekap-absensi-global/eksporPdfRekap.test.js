@@ -1,0 +1,262 @@
+// Ekspor PDF Rekap Absensi: hasil milik dialog atau sesi lama tidak boleh disimpan, dan galat ekspor tampil sebagai alert di
+// DALAM dialog (halaman di belakang dialog aria-hidden). Komponen asli dijalankan dengan hook tiruan (renderDangkal); impor
+// pustaka PDF ditahan lewat janji yang dikendalikan uji, jadi tidak ada jaringan dan tidak ada berkas yang benar-benar tersimpan.
+import { before, beforeEach, afterEach, describe, it } from 'node:test';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
+import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
+
+let m;
+let u;
+const jendelaAsli = globalThis.window;
+const konsolAsli = console.error;
+
+const KELAS = [{ kelas_id: 11, nama_kelas: 'X-1' }];
+const SISWA = [{ nama_siswa: 'Ani Lama', hadir: 3 }, { nama_siswa: 'Budi Lama', hadir: 2 }];
+
+before(async () => {
+  m = await muatModulUji({
+    rekap: 'src/views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx',
+    sesi: 'src/utils/cacheSesi.js',
+  }, {
+    tiruan: {
+      '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__uji.ambil(...a) };',
+      '(^|/)(Alerts|PageContainer|ParentCard|RekapAbsensiGlobalTable|PemilihTanggal)$': 'export default function Tiruan() { return null; }',
+      '^jspdf(-autotable)?$': 'export default function tiruan() {}; export const jsPDF = tiruan;',
+      // Pustaka PDF: pemuat dikendalikan uji; pemetaan galat memakai berkas asli.
+      '^src/utils/pustakaPdf$': `
+        import * as asli from 'src/utils/pustakaPdf.js';
+        export const galatMuatPdf = asli.galatMuatPdf;
+        export const galatBuatPdf = asli.galatBuatPdf;
+        export const muatPustakaPdf = () => globalThis.__uji.muat();
+      `,
+    },
+  });
+});
+
+/** Doc jsPDF tiruan: mencatat simpan; `gagalBuat` membuat autoTable melempar. */
+const siapkanPustaka = ({ gagalBuat = false } = {}) => {
+  const simpan = [];
+  const tabel = [];
+  class JsPdf {
+    constructor() { this.internal = { pageSize: { height: 297 } }; }
+    setFontSize() {}
+    text() {}
+    save(nama) { simpan.push(nama); }
+  }
+  const autoTable = (doc, opsi) => {
+    if (gagalBuat) throw new Error('autoTable rusak');
+    tabel.push({ doc, opsi });
+  };
+  return { simpan, tabel, pustaka: { jsPDF: JsPdf, autoTable } };
+};
+
+beforeEach(() => {
+  const antre = [];
+  u = {
+    state: { user: { name: 'Admin Uji' } },
+    dispatch: () => {},
+    queryClient: new QueryClient(),
+    useQuery: () => ({ data: KELAS, isLoading: false, isError: false }),
+    ambil: async (url) => (url.includes('/rekap/laporan')
+      ? { data: { data: SISWA, namaSekolah: 'SMA Lama' } }
+      : { data: { tanggalArray: [], rekap: SISWA } }),
+    panggilanMuat: 0,
+    antre,
+    muat: () => {
+      u.panggilanMuat += 1;
+      return new Promise((selesai, tolak) => antre.push({ selesai, tolak }));
+    },
+    muatSegera: null,
+  };
+  globalThis.__uji = u;
+  globalThis.window = { location: { reload: () => { u.muatUlang = (u.muatUlang ?? 0) + 1; } } };
+  console.error = () => {};
+});
+
+afterEach(() => {
+  console.error = konsolAsli;
+  if (jendelaAsli === undefined) delete globalThis.window; else globalThis.window = jendelaAsli;
+});
+
+const tunggu = async () => { for (let i = 0; i < 6; i += 1) await giliranBerikut(); };
+const tombol = (pohon, teks) => cariSemua(pohon, (el, nama) => nama === 'Button' && teksPohon(el.props.children).trim() === teks)[0];
+const dialog = (pohon) => cariSemua(pohon, (_el, nama) => nama === 'Dialog')[0];
+const alertEkspor = (pohon) => cariSemua(dialog(pohon), (el, nama) => nama === 'Alert' && el.props.role === 'alert')[0] ?? null;
+
+/** Komponen terbuka di dialog laporan kelas 11 dengan data murid termuat. */
+async function bukaDialog() {
+  const h = renderDangkal(m.rekap.default);
+  const tabel = cariSemua(h.render(), (_el, nama) => nama === 'Tiruan' && typeof _el.props.handleLaporan === 'function')[0];
+  tabel.props.handleLaporan(11);
+  await tunggu();
+  assert.equal(dialog(h.render()).props.open, true);
+  return h;
+}
+
+describe('ekspor PDF: hasil lama tidak disimpan', () => {
+  it('dialog ditutup sebelum impor selesai: doc.save TIDAK dipanggil, hasil dibuang diam-diam', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    assert.equal(u.panggilanMuat, 1);
+    assert.equal(tombol(h.render(), 'Menyiapkan PDF...').props.disabled, true);
+    dialog(h.render()).props.onClose();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, []);
+    assert.equal(alertEkspor(h.render()), null, 'tanpa pesan galat untuk hasil yang dibuang');
+  });
+
+  it('tombol Kembali di dalam dialog juga membatalkan', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    tombol(h.render(), 'Kembali').props.onClick();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, []);
+  });
+
+  it('sesi berganti selama impor: doc.save TIDAK dipanggil walau dialog masih terbuka', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    m.sesi.naikkanGenerasiSesi();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, []);
+    assert.equal(alertEkspor(h.render()), null);
+  });
+
+  it('halaman dilepas selama impor: doc.save TIDAK dipanggil', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    h.bongkar();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, []);
+  });
+
+  it('sesi sama dan dialog terbuka: menyimpan tepat sekali; dobel klik tidak memuat dua kali', async () => {
+    const { simpan, tabel, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    const handler = tombol(h.render(), 'Unduh Laporan').props.onClick;
+    const klik = () => handler();
+    klik();
+    klik(); // tombol dinonaktifkan di UI, tetapi handler yang dipanggil langsung pun tidak boleh menggandakan ekspor
+    assert.equal(u.panggilanMuat, 1);
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.equal(simpan.length, 1);
+    assert.match(simpan[0], /^Laporan_Absensi_.*\.pdf$/);
+    // Kontrak ekspor: dokumen dibuat dengan `new jsPDF()`, lalu autoTable(doc, { head, body }) dengan baris murid yang dipotret.
+    assert.equal(tabel.length, 1);
+    assert.equal(tabel[0].doc.constructor.name, 'JsPdf');
+    assert.equal(tabel[0].opsi.head[0][1], 'Nama Murid');
+    assert.deepEqual(tabel[0].opsi.body.map((b) => b[1]), ['Ani Lama', 'Budi Lama']);
+    assert.equal(tombol(h.render(), 'Unduh Laporan').props.disabled, false, 'tombol aktif lagi');
+  });
+
+  it('dialog ditutup lalu dibuka lagi: ekspor lama dibuang, ekspor baru menyimpan sekali', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    dialog(h.render()).props.onClose();
+    cariSemua(h.render(), (_el, nama) => nama === 'Tiruan' && typeof _el.props.handleLaporan === 'function')[0].props.handleLaporan(11);
+    await tunggu();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    assert.equal(u.panggilanMuat, 2, 'ekspor baru tidak tertahan oleh ekspor lama yang dibatalkan');
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, [], 'ekspor lama dibuang');
+    u.antre[1].selesai(pustaka);
+    await tunggu();
+    assert.equal(simpan.length, 1);
+  });
+});
+
+describe('ekspor PDF: galat tampil sebagai alert di dalam dialog', () => {
+  it('gagal memuat pustaka (jaringan): alert role=alert di dalam Dialog, pesan khusus, Coba lagi, tanpa Muat ulang', async () => {
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].tolak(new Error('putus'));
+    await tunggu();
+    const alert = alertEkspor(h.render());
+    assert.ok(alert, 'alert ada di dalam Dialog');
+    assert.equal(alert.props.severity, 'error');
+    assert.equal(teksPohon(alert.props.children), 'Pustaka PDF gagal dimuat. Periksa koneksi lalu coba lagi.');
+    const aksi = cariSemua(alert.props.action, (_el, nama) => nama === 'Button').map((b) => teksPohon(b.props.children).trim());
+    assert.deepEqual(aksi, ['Coba lagi']);
+    assert.equal(tombol(h.render(), 'Unduh Laporan').props.disabled, false);
+  });
+
+  it('galat potongan bundel: ada Coba lagi dan Muat ulang halaman; Muat ulang memanggil window.location.reload', async () => {
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].tolak(new TypeError('Failed to fetch dynamically imported module: https://x.test/a.js'));
+    await tunggu();
+    const alert = alertEkspor(h.render());
+    const aksi = cariSemua(alert.props.action, (_el, nama) => nama === 'Button');
+    assert.deepEqual(aksi.map((b) => teksPohon(b.props.children).trim()), ['Coba lagi', 'Muat ulang halaman']);
+    aksi[1].props.onClick();
+    assert.equal(u.muatUlang, 1);
+  });
+
+  it('Coba lagi memuat ulang pustaka dan menyimpan bila kali ini berhasil; alert hilang', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].tolak(new Error('putus'));
+    await tunggu();
+    tombol(alertEkspor(h.render()).props.action, 'Coba lagi').props.onClick();
+    assert.equal(u.panggilanMuat, 2);
+    assert.equal(alertEkspor(h.render()), null, 'alert lama dibersihkan saat mencoba lagi');
+    u.antre[1].selesai(pustaka);
+    await tunggu();
+    assert.equal(simpan.length, 1);
+  });
+
+  it('gagal membuat dokumen: pesan terpisah, tanpa Muat ulang halaman, tidak menyimpan', async () => {
+    const { simpan, pustaka } = siapkanPustaka({ gagalBuat: true });
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    const alert = alertEkspor(h.render());
+    assert.match(teksPohon(alert.props.children), /^Dokumen PDF gagal dibuat/);
+    assert.deepEqual(cariSemua(alert.props.action, (_el, nama) => nama === 'Button').map((b) => teksPohon(b.props.children).trim()), ['Coba lagi']);
+    assert.deepEqual(simpan, []);
+  });
+
+  it('galat milik dialog yang sudah ditutup tidak muncul', async () => {
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    dialog(h.render()).props.onClose();
+    u.antre[0].tolak(new Error('putus'));
+    await tunggu();
+    assert.equal(alertEkspor(h.render()), null);
+  });
+
+  it('tidak ada data: pesan juga di dalam dialog, tanpa Coba lagi', async () => {
+    u.ambil = async () => ({ data: { data: [], namaSekolah: 'SMA Lama', tanggalArray: [], rekap: [] } });
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    const alert = alertEkspor(h.render());
+    assert.equal(teksPohon(alert.props.children), 'Tidak ada data untuk diunduh');
+    assert.deepEqual(cariSemua(alert.props.action, (_el, nama) => nama === 'Button'), []);
+    assert.equal(u.panggilanMuat, 0);
+  });
+
+  it('pesan galat PDF tidak lagi dipasang di halaman belakang dialog', async () => {
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].tolak(new Error('putus'));
+    await tunggu();
+    const halaman = cariSemua(h.render(), (_el, nama) => nama === 'Tiruan' && 'error' in _el.props);
+    assert.deepEqual(halaman.map((a) => a.props.error), ['']);
+    assert.ok(namaElemen(dialog(h.render())));
+  });
+});
