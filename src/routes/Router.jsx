@@ -345,6 +345,11 @@ const DashboardAdminMitraIndustri = Loadable(lazy(() => import('../views/dashboa
 /* ****Dashboard Guru Sekolah***** */
 const DashboardGuruSekolah = Loadable(lazy(() => import('../views/dashboard/GuruSekolah')));
 const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/KepalaSekolah')));
+// Dashboard kepala sekolah (DK-A)
+const KepsekKehadiranMurid = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KehadiranMuridPage')));
+const KepsekMuridPerluPerhatian = Loadable(lazy(() => import('../views/apps/kepala-sekolah/MuridPerluPerhatianPage')));
+const KepsekPmb = Loadable(lazy(() => import('../views/apps/kepala-sekolah/PmbPage')));
+const KepsekBantuan = Loadable(lazy(() => import('../views/apps/kepala-sekolah/BantuanPage')));
 const DashboardWakaKurikulum = Loadable(lazy(() => import('../views/dashboard/WakaKurikulum')));
 const DashboardGuruBk = Loadable(lazy(() => import('../views/dashboard/GuruBk')));
 // Guru BK
@@ -776,6 +781,10 @@ const Router = [
                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="kepala-sekolah" />,
                 children: [
                     { path: '', element: <DashboardKepalaSekolah /> },
+                    { path: 'kehadiran-murid', element: <KepsekKehadiranMurid /> },
+                    { path: 'murid-perlu-perhatian', element: <KepsekMuridPerluPerhatian /> },
+                    { path: 'pmb', element: <KepsekPmb /> },
+                    { path: 'bantuan', element: <KepsekBantuan /> },
                 ]
             },
             {

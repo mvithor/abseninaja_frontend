@@ -1,0 +1,140 @@
+// Pagar statis dashboard kepala sekolah: privasi (tanpa penyimpanan peramban atau konsol), gaya, istilah, menu, dan rute.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SRC = fileURLToPath(new URL('..', import.meta.url).href.replace(/apps\/$/, ''));
+const baca = (jalur) => readFileSync(join(SRC, jalur), 'utf8');
+
+function daftarBerkas(jalur) {
+  const akar = join(SRC, jalur);
+  const hasil = [];
+  const telusuri = (dir) => {
+    readdirSync(dir).forEach((nama) => {
+      const penuh = join(dir, nama);
+      if (statSync(penuh).isDirectory()) telusuri(penuh);
+      else if (/\.(js|jsx)$/.test(nama) && !/\.test\.js$/.test(nama)) hasil.push(penuh);
+    });
+  };
+  telusuri(akar);
+  return hasil;
+}
+
+const BERKAS = [
+  ...daftarBerkas('apps/kepala-sekolah'),
+  ...daftarBerkas('views/apps/kepala-sekolah'),
+  join(SRC, 'views/dashboard/KepalaSekolah.jsx'),
+  join(SRC, 'layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx'),
+];
+const JSX_BERKAS = BERKAS.filter((b) => b.endsWith('.jsx'));
+const nama = (b) => relative(SRC, b);
+
+describe('berkas dashboard kepala sekolah', () => {
+  it('ada berkas yang diperiksa', () => {
+    assert.ok(BERKAS.length >= 15, `hanya ${BERKAS.length} berkas`);
+  });
+
+  it('tidak menulis data ke penyimpanan peramban atau konsol, dan tidak memakai HTML mentah', () => {
+    BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      assert.doesNotMatch(isi, /localStorage|sessionStorage|indexedDB|IndexedDB|document\.cookie/, nama(b));
+      assert.doesNotMatch(isi, /console\./, nama(b));
+      assert.doesNotMatch(isi, /dangerouslySetInnerHTML|innerHTML/, nama(b));
+      assert.doesNotMatch(isi, /persistQueryClient|createSyncStoragePersister|redux-persist/, nama(b));
+    });
+  });
+
+  it('tanpa em dash dan tanpa kata "Anda" pada teks', () => {
+    BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      assert.doesNotMatch(isi, /—/, `${nama(b)} memuat em dash`);
+      assert.doesNotMatch(isi, /\bAnda\b|\banda\b/, `${nama(b)} memuat kata Anda`);
+    });
+  });
+
+  it('istilah "murid": kata siswa hanya pada nama variabel dan kunci API', () => {
+    BERKAS.forEach((b) => {
+      const sisa = readFileSync(b, 'utf8').replace(/\b(siswaId|siswa_id|siswaUuid)\b/g, '');
+      assert.doesNotMatch(sisa, /siswa/i, nama(b));
+    });
+  });
+
+  it('tanpa bayangan, tanpa bobot huruf di luar 400 sampai 700, tanpa warna baru', () => {
+    BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      assert.doesNotMatch(isi, /boxShadow:\s*(?!'none')\S/, `${nama(b)}: bayangan`);
+      assert.doesNotMatch(isi, /elevation=/, `${nama(b)}: elevation`);
+      assert.doesNotMatch(isi, /fontWeight[=:]\s*\{?\s*['"]?(?:[89]\d\d|bold|bolder|lighter|[123]\d\d)\b/, `${nama(b)}: bobot huruf`);
+      const heks = (isi.match(/#[0-9A-Fa-f]{3,8}\b/g) ?? []).filter((h) => !['#5A6A85', '#F2F6FA'].includes(h));
+      assert.deepEqual(heks, [], `${nama(b)}: warna di luar tema`);
+    });
+  });
+
+  it('radius kartu 8 px dan garis 1 px', () => {
+    const gaya = baca('apps/kepala-sekolah/komponen/gaya.js');
+    assert.match(gaya, /borderRadius: '8px'/);
+    assert.match(gaya, /border: '1px solid'/);
+    assert.match(gaya, /boxShadow: 'none'/);
+  });
+
+  it('ikon Tabler dekoratif memakai aria-hidden', () => {
+    JSX_BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      (isi.match(/<Icon(?!Button\b)[A-Za-z]+\b[^>]*>/g) ?? []).forEach((tag) => {
+        assert.match(tag, /aria-hidden="true"/, `${nama(b)}: ${tag}`);
+      });
+    });
+  });
+
+  it('tanpa tautan, tombol, atau teks yang mengajak ke peringkat guru, ekspor, atau setuju dan tolak izin', () => {
+    JSX_BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      assert.doesNotMatch(isi, /(?:to|href)=\{?['"`][^'"`]*peringkat/i, `${nama(b)}: tautan peringkat`);
+      assert.doesNotMatch(isi, />\s*(Setujui|Tolak|Ekspor|Unduh)/i, `${nama(b)}: tombol terlarang`);
+    });
+  });
+});
+
+describe('menu dan rute kepala sekolah', () => {
+  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, PMB, Bantuan dan Sumber Data, berurutan', () => {
+    const isi = baca('layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx');
+    const judul = [...isi.matchAll(/title: '([^']+)'/g)].map((x) => x[1]);
+    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'PMB', 'Bantuan dan Sumber Data']);
+    const href = [...isi.matchAll(/href: '([^']+)'/g)].map((x) => x[1]);
+    assert.deepEqual(href, [
+      '/dashboard/kepala-sekolah',
+      '/dashboard/kepala-sekolah/kehadiran-murid',
+      '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+      '/dashboard/kepala-sekolah/pmb',
+      '/dashboard/kepala-sekolah/bantuan',
+    ]);
+  });
+
+  it('semua tujuan menu terdaftar sebagai rute di bawah ProtectedRoute pegawai dan portal kepala-sekolah', () => {
+    const router = baca('routes/Router.jsx');
+    const mulai = router.indexOf("path: 'dashboard/kepala-sekolah'");
+    assert.ok(mulai > 0);
+    const blokRute = router.slice(mulai, router.indexOf("path: 'dashboard/waka-kurikulum'"));
+    assert.match(blokRute, /ProtectedRoute allowedRoles=\{\['pegawai'\]\} requirePortal="kepala-sekolah"/);
+    ['kehadiran-murid', 'murid-perlu-perhatian', 'pmb', 'bantuan'].forEach((sub) => {
+      assert.match(blokRute, new RegExp(`path: '${sub}'`), sub);
+    });
+    assert.match(blokRute, /path: '', element: <DashboardKepalaSekolah \/>/);
+  });
+
+  it('kontrak mengurus jalur kepala sekolah saja: tidak ada panggilan ke rute admin atau waka dari berkas baru', () => {
+    BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      assert.doesNotMatch(isi, /\/api\/v1\/(admin-sekolah|waka|guru|super-admin)/, nama(b));
+    });
+  });
+
+  it('tidak menyentuh berkas terlarang: telemetri dan konfigurasi tidak diimpor', () => {
+    BERKAS.forEach((b) => {
+      const isi = readFileSync(b, 'utf8');
+      assert.doesNotMatch(isi, /telemetri|ErrorBoundary|views\/landing/, nama(b));
+    });
+  });
+});
