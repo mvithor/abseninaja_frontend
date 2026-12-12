@@ -39,9 +39,10 @@ export const normalisasiSekolahNama = (nilai) => {
 export const normalisasiBentukPendidikan = (nilai) => normalisasiSekolahNama(nilai);
 
 /**
- * Apakah data sekolah dari server BARU sudah ada di sesi: nama atau bentuk pendidikan terisi. Server lama, sesi
- * tersimpan sebelum SS-1, super admin, dan akun tanpa sekolah tidak punya keduanya, jadi `fiturAktif: []` pada mereka
- * berarti "belum diketahui", bukan "semua fitur mati".
+ * Apakah identitas sekolah dari server BARU sudah ada di sesi: nama atau bentuk pendidikan terisi. Akun tanpa sekolah
+ * (super admin, guru mandiri) menerima `null, null, []` menurut SS-1: larik fiturnya DIKETAHUI (`[]`, penanda true),
+ * tetapi identitas sekolah kosong, jadi `[]` itu tidak berarti "semua fitur mati" dan gerbang tetap lolos. Server lama
+ * tidak mengirim ketiganya: larik TIDAK diketahui (penanda false) dan identitas kosong, gerbang juga lolos.
  */
 export const sekolahDiketahuiDiSesi = (user) => (
   normalisasiSekolahNama(user?.sekolahNama) !== null || normalisasiBentukPendidikan(user?.bentukPendidikan) !== null
@@ -49,15 +50,10 @@ export const sekolahDiketahuiDiSesi = (user) => (
 
 /**
  * Larik fitur di sesi DIKETAHUI: berupa larik dan tidak ditandai tidak diketahui. Objek tanpa penanda `fiturAktifDiketahui`
- * (snapshot dan fixture lama) memakai semantik sebelumnya: larik berarti diketahui. Hanya `false` eksplisit yang menyatakan
- * tidak diketahui; reducer menulisnya untuk respons yang tidak membawa larik.
+ * (fixture dan objek uji lama) memakai semantik sebelumnya: larik berarti diketahui. Hanya `false` eksplisit yang menyatakan
+ * tidak diketahui; reducer menulisnya untuk respons yang tidak membawa larik dan untuk state hasil rehidrasi (penanda tidak disimpan).
  */
 export const fiturAktifDiketahui = (user) => Array.isArray(user?.fiturAktif) && user.fiturAktifDiketahui !== false;
-
-/** Penanda untuk snapshot tersimpan: nilai boolean yang sah dipakai apa adanya; snapshot lama tanpa penanda mengikuti ada tidaknya larik. */
-export const penandaFiturAktifDiketahui = (user) => (
-  Array.isArray(user?.fiturAktif) && (typeof user.fiturAktifDiketahui === 'boolean' ? user.fiturAktifDiketahui : true)
-);
 
 /** Larik fitur untuk penyusun menu: larik bila diketahui, null bila tidak (menu lalu mengikuti perilaku server lama). */
 export const fiturAktifUntukMenu = (user) => (fiturAktifDiketahui(user) ? user.fiturAktif : null);

@@ -12,7 +12,7 @@ import { muatModulUji, renderDangkal } from './ujiKomponen.js';
 import {
   KUNCI_FITUR_PRESENSI_PEGAWAI, adaFiturAktif, fiturAktifDiketahui, fiturAktifSama, fiturAktifUntukMenu, fiturDinyatakanMati, labelJabatanKepala, labelJabatanKepalaKecil,
   normalisasiBentukPendidikan, normalisasiFiturAktif, normalisasiSekolahNama, pilihFiturAktif, pilihLabelJabatanKepala,
-  penandaFiturAktifDiketahui, pilihFiturAktifDiketahui, pilihLabelJabatanKepalaKecil, pilihNamaSekolah,
+  pilihFiturAktifDiketahui, pilihLabelJabatanKepalaKecil, pilihNamaSekolah,
 } from './sekolahSesi.js';
 
 const jwt = (isi) => `x.${Buffer.from(JSON.stringify(isi)).toString('base64url')}.y`;
@@ -123,17 +123,6 @@ describe('larik fitur diketahui vs tidak diketahui: pembantu murni', () => {
       assert.equal(fiturAktifDiketahui({ fiturAktif: nilai, fiturAktifDiketahui: true }), false, JSON.stringify(nilai));
     });
     [null, undefined, {}, 'x'].forEach((user) => assert.equal(fiturAktifDiketahui(user), false));
-  });
-
-  it('penandaFiturAktifDiketahui untuk snapshot: tanpa penanda mengikuti larik; boolean sah dipakai; larik rusak = tidak diketahui', () => {
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktif: [] }), true);
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktif: ['lad'] }), true);
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktif: [], fiturAktifDiketahui: false }), false);
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktif: [], fiturAktifDiketahui: true }), true);
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktif: [], fiturAktifDiketahui: 'ya' }), true, 'penanda bukan boolean diabaikan: semantik lama');
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktifDiketahui: true }), false, 'tanpa larik tidak mungkin diketahui');
-    assert.equal(penandaFiturAktifDiketahui({ fiturAktif: null, fiturAktifDiketahui: true }), false);
-    assert.equal(penandaFiturAktifDiketahui(null), false);
   });
 
   it('fiturAktifUntukMenu: larik bila diketahui, null bila tidak', () => {
@@ -335,6 +324,51 @@ describe('penyimpanan di sesi dan /konteks', () => {
         store.dispatch(aksi({ fiturAktif: ['presensi_pegawai'] }));
         assert.deepEqual([diketahui(), sesi().fiturAktif], [true, ['presensi_pegawai']]);
       }
+    });
+
+    it('id sekolah BERBEDA di konteks tanpa larik: larik sekolah lama dikosongkan dan status tidak diketahui (kedua arah, setKonteks dan setDataSekolah)', () => {
+      for (const aksi of [m.aksi.setKonteks, m.aksi.setDataSekolah]) {
+        for (const fitur of [[], ['presensi_pegawai']]) {
+          masuk({ ...SEKOLAH, sekolahId: 21, fiturAktif: fitur });
+          assert.deepEqual([sesi().sekolahId, diketahui()], [21, true]);
+          store.dispatch(aksi({ sekolah_id: 22, sekolahNama: 'MTs Lain', bentukPendidikan: 'MA' }));
+          assert.equal(sesi().sekolahId, 22);
+          assert.equal(sesi().sekolahNama, 'MTs Lain');
+          assert.deepEqual([diketahui(), sesi().fiturAktif], [false, []], `larik lama ${JSON.stringify(fitur)} tidak dibawa ke sekolah baru`);
+          assert.equal(fiturDinyatakanMati(sesi(), KUNCI_FITUR_PRESENSI_PEGAWAI), false);
+          store.dispatch(aksi({ sekolah_id: 22, fiturAktif: ['presensi_pegawai'] }));
+          assert.deepEqual([diketahui(), sesi().fiturAktif], [true, ['presensi_pegawai']], 'respons berlarik untuk sekolah baru menaikkan status');
+        }
+      }
+    });
+
+    it('id sekolah berbeda DAN larik di respons yang sama: larik respons dipakai; nama bidang sekolahId juga dikenali', () => {
+      masuk({ ...SEKOLAH, sekolahId: 21, fiturAktif: ['lad'] });
+      store.dispatch(m.aksi.setKonteks({ sekolahId: 22, fiturAktif: ['presensi_pegawai'] }));
+      assert.deepEqual([sesi().sekolahId, diketahui(), sesi().fiturAktif], [22, true, ['presensi_pegawai']]);
+      store.dispatch(m.aksi.setKonteks({ sekolahId: 23 }));
+      assert.deepEqual([sesi().sekolahId, diketahui(), sesi().fiturAktif], [23, false, []]);
+    });
+
+    it('id sekolah SAMA dan larik absen (nama diperbarui, id bertipe teks atau angka): larik dan penanda dipertahankan', () => {
+      masuk({ ...SEKOLAH, sekolahId: 21, fiturAktif: ['presensi_pegawai'] });
+      const sebelum = sesi().fiturAktif;
+      store.dispatch(m.aksi.setKonteks({ sekolah_id: 21, sekolahNama: 'MTs Nama Baru' }));
+      store.dispatch(m.aksi.setKonteks({ sekolah_id: '21', sekolahNama: 'MTs Nama Baru 2' }));
+      store.dispatch(m.aksi.setDataSekolah({ sekolahId: ' 21 ' }));
+      assert.equal(sesi().sekolahNama, 'MTs Nama Baru 2');
+      assert.deepEqual([diketahui(), sesi().fiturAktif], [true, ['presensi_pegawai']]);
+      assert.equal(sesi().fiturAktif, sebelum);
+    });
+
+    it('id sekolah belum diketahui di sesi, atau respons tanpa id atau id null: larik dipertahankan (tidak ada bukti sekolah berganti)', () => {
+      masuk({ ...SEKOLAH, fiturAktif: ['presensi_pegawai'] });
+      assert.equal(sesi().sekolahId, null);
+      store.dispatch(m.aksi.setKonteks({ sekolah_id: 30 }));
+      assert.deepEqual([sesi().sekolahId, diketahui(), sesi().fiturAktif], [30, true, ['presensi_pegawai']]);
+      store.dispatch(m.aksi.setKonteks({ sekolahNama: 'MTs Contoh' }));
+      store.dispatch(m.aksi.setKonteks({ sekolah_id: null }));
+      assert.deepEqual([diketahui(), sesi().fiturAktif], [true, ['presensi_pegawai']]);
     });
 
     it('belum login: setDataSekolah dan setKonteks diabaikan seluruhnya, penanda tetap false', () => {

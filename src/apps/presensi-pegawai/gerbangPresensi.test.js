@@ -10,7 +10,7 @@ import { matchRoutes } from 'react-router-dom';
 import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { fiturAktifDiketahui, fiturDinyatakanMati, pilihPresensiDinyatakanMati } from '../../utils/sekolahSesi.js';
 import {
-  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, judulFiturMati, tujuanKembaliGerbang,
+  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, PESAN_STATUS_TIDAK_PASTI, judulFiturMati, tujuanKembaliGerbang,
 } from './gerbangPresensi.js';
 
 const jwt = (isi) => `x.${Buffer.from(JSON.stringify(isi)).toString('base64url')}.y`;
@@ -223,7 +223,7 @@ describe('larik fitur DIKETAHUI vs TIDAK DIKETAHUI (FITUR-W): respons parsial ti
     const { readFileSync } = await import('node:fs');
     for (const berkas of ['GerbangFiturPresensi.jsx', 'gerbangPresensi.js']) {
       const sumber = readFileSync(new URL(`./${berkas}`, import.meta.url), 'utf8');
-      assert.doesNotMatch(sumber, /\.fiturAktif\b|adaFiturAktif\(/, `${berkas} tidak boleh membaca larik langsung`);
+      assert.doesNotMatch(sumber, /(user|state)\??\.fiturAktif\b|adaFiturAktif\(/, `${berkas} tidak boleh membaca larik langsung`);
     }
     const gerbang = readFileSync(new URL('./GerbangFiturPresensi.jsx', import.meta.url), 'utf8');
     assert.match(gerbang, /useSelector\(pilihPresensiDinyatakanMati\)/);
@@ -636,7 +636,7 @@ describe('Muat ulang status: sukses dibedakan dari gagal atau dijeda', () => {
   it('dedupe dipertahankan: klik ganda saat GET berjalan tetap satu GET, hasil sukses dilaporkan', async () => {
     const toko = sesiMati();
     let selesai;
-    const c = pasangCache(() => new Promise((r) => { selesai = () => r({ persona: [] }); }));
+    const c = pasangCache(() => new Promise((r) => { selesai = () => r({ persona: [], fiturAktif: [] }); }));
     await jeda();
     pasang(toko, STAF);
     const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
@@ -651,5 +651,50 @@ describe('Muat ulang status: sukses dibedakan dari gagal atau dijeda', () => {
     assert.deepEqual(teksStatus(layar.render()).filter((t) => t === PESAN_STATUS_MASIH_MATI), [PESAN_STATUS_MASIH_MATI]);
     layar.bongkar();
     c.lepas();
+  });
+
+  it('GET sukses TANPA larik fitur (server campuran): tidak mengklaim status diperbarui; pesan belum dapat dipastikan, coba lagi dan Masuk kembali', async () => {
+    const toko = sesiMati();
+    const c = pasangCache(() => ({ persona: [], sekolahNama: 'MTs Contoh' }));
+    klienKueri.invalidateQueries({ queryKey: kunci, refetchType: 'none' });
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    await tombol(layar.render(), 'Muat ulang status').props.onClick();
+    const panel = layar.render();
+    assert.equal(c.gets(), 1);
+    assert.deepEqual(teksAlert(panel), [PESAN_STATUS_TIDAK_PASTI]);
+    assert.equal(PESAN_STATUS_TIDAK_PASTI, 'Status fitur belum dapat dipastikan. Coba lagi nanti atau masuk kembali.');
+    assert.ok(!teksPohon(panel).includes(PESAN_STATUS_MASIH_MATI), 'tidak mengklaim status sudah diperbarui');
+    assert.ok(tombol(panel, 'Coba lagi'), 'tombol coba lagi');
+    const masuk = tombol(panel, 'Masuk kembali');
+    assert.ok(masuk, 'tombol Masuk kembali');
+    masuk.props.onClick();
+    assert.equal(keluarDipanggil, 1);
+    layar.bongkar();
+    c.lepas();
+  });
+
+  it('GET sukses dengan larik (bukti status): pesan sudah diperbarui, tanpa Masuk kembali tambahan', async () => {
+    const toko = sesiMati();
+    const c = pasangCache(() => ({ persona: [], fiturAktif: ['lad'] }));
+    klienKueri.invalidateQueries({ queryKey: kunci, refetchType: 'none' });
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    await tombol(layar.render(), 'Muat ulang status').props.onClick();
+    const panel = layar.render();
+    assert.deepEqual(teksStatus(panel).filter((t) => t === PESAN_STATUS_MASIH_MATI), [PESAN_STATUS_MASIH_MATI]);
+    assert.deepEqual(teksAlert(panel), []);
+    assert.equal(tombol(panel, 'Masuk kembali'), undefined);
+    layar.bongkar();
+    c.lepas();
+  });
+
+  it('sesi SAJA: hanya Masuk kembali, tanpa tombol muat ulang', () => {
+    const toko = buatSesi({ daftarPersona: persona('presensi_pegawai'), accessToken: TOKEN_SAJA, sekolah: { ...SEKOLAH, fiturAktif: [] } });
+    const { panel } = buka(toko, STAF);
+    assert.ok(tombol(panel, 'Masuk kembali'));
+    assert.equal(tombol(panel, 'Muat ulang status'), undefined);
   });
 });

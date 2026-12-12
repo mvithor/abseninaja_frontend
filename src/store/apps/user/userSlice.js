@@ -71,8 +71,11 @@ const terapkanDataSekolah = (state, isi) => {
     const nama = normalisasiSekolahNama(isi.sekolahNama);
     if (nama !== state.sekolahNama) state.sekolahNama = nama;
   }
+  // Id sekolah yang diketahui lalu berganti: larik fitur milik sekolah sebelumnya tidak boleh dibawa ke sekolah baru.
+  let sekolahBerganti = false;
   if (Object.hasOwn(isi, 'sekolah_id') || Object.hasOwn(isi, 'sekolahId')) {
     const id = normalisasiSekolahId(isi.sekolah_id ?? isi.sekolahId);
+    sekolahBerganti = id !== null && state.sekolahId !== null && String(id) !== String(state.sekolahId);
     if (id !== state.sekolahId) state.sekolahId = id;
   }
   if (Object.hasOwn(isi, 'bentukPendidikan')) {
@@ -80,6 +83,9 @@ const terapkanDataSekolah = (state, isi) => {
     if (bentuk !== state.bentukPendidikan) state.bentukPendidikan = bentuk;
   }
   if (Object.hasOwn(isi, 'fiturAktif')) terapkanFiturAktif(state, isi.fiturAktif);
+  // Sekolah berganti tanpa larik baru: larik lama dikosongkan dan status kembali tidak diketahui. Id sama dan larik absen:
+  // larik dan penanda dipertahankan (server lama, jalur presensi terbatas).
+  else if (sekolahBerganti) terapkanFiturAktif(state, null);
 };
 
 const userSlice = createSlice({

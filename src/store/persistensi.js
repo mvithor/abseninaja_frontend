@@ -6,7 +6,8 @@
 //    tidak disimpan (klaim token, dibaca ulang saat rehidrasi). `timezone_sekolah` DISIMPAN: reducer `user` versi sebelum
 //    SES-W menangani REHYDRATE dengan mengubah state bila snapshot tidak memuat zona, dan Redux Persist lalu melewati seluruh
 //    irisan `user` (sesi hilang pada rollback atau dokumen versi lama, terutama zona WITA dan WIT). `fiturAktifDiketahui` (larik
-//    fitur diketahui atau tidak) adalah bidang tambahan: pembaca lama mengabaikannya dan tetap membaca `fiturAktif` apa adanya.
+//    fitur diketahui atau tidak) TIDAK disimpan: format snapshot sama dengan sebelum FITUR-W, jadi pembaca dan penulis versi
+//    lama tidak dapat meninggalkan penanda basi. Saat rehidrasi penanda selalu false sampai login atau konteks membawa larik.
 //    Snapshot tetap kompatibel
 //    dengan pembaca lama selama zona (dan bidang lain yang dibacanya saat REHYDRATE) ada. Adaptor penyimpanan berpemilik
 //    (`penyimpananBerpemilik.js`) memeriksa kepemilikan SAAT tulis. Isi kunci ini yang bukan `user` (`customizer`, `sidebar`,
@@ -28,7 +29,6 @@ import { combineReducers } from 'redux';
 import { createTransform, persistReducer } from 'redux-persist';
 import { jwtDecode } from 'jwt-decode';
 import { KUNCI_PREFERENSI, KUNCI_SESI } from '../utils/penjagaSesi';
-import { penandaFiturAktifDiketahui } from '../utils/sekolahSesi';
 import { keadaanAwalUser } from './apps/user/userSlice';
 
 export { KUNCI_PREFERENSI, KUNCI_SESI };
@@ -38,8 +38,7 @@ export const VERSI_PREFERENSI = 1;
 export const IRISAN_PREFERENSI = Object.freeze(['customizer', 'sidebar']);
 export const BIDANG_USER_DISIMPAN = Object.freeze([
   'name', 'role', 'userId', 'accessToken', 'isLoggedIn', 'deviceId', 'isKepalaJurusan', 'isGuruMapel', 'personas',
-  'daftarPersona', 'sekolahNama', 'sekolahId', 'bentukPendidikan', 'fiturAktif', 'fiturAktifDiketahui',
-  'timezone_sekolah',
+  'daftarPersona', 'sekolahNama', 'sekolahId', 'bentukPendidikan', 'fiturAktif', 'timezone_sekolah',
 ]);
 /** Tempat `_persist` persistoid preferensi di state akar. */
 export const KUNCI_PERSIST_PREFERENSI = '_persistPreferensi';
@@ -60,8 +59,10 @@ export const transformSesi = createTransform(
   (user) => {
     if (!user || typeof user !== 'object') return user;
     const hasil = { ...keadaanAwalUser, ...ambilBidang(user, BIDANG_USER_DISIMPAN) };
-    // Penanda larik fitur diketahui: snapshot lama (tanpa penanda) dengan larik tersimpan berarti diketahui, semantik sebelumnya.
-    hasil.fiturAktifDiketahui = penandaFiturAktifDiketahui(user);
+    // Larik fitur dari penyimpanan TIDAK PERNAH dianggap diketahui: snapshot apa pun (baru, lama, atau ditulis ulang tab versi
+    // lama) tidak membawa bukti asal larik itu. Penanda naik menjadi true hanya oleh login atau konteks yang membawa larik pada
+    // sesi ini. Penanda di snapshot (versi percobaan) tidak ada di daftar izin sehingga sudah terbuang di sini.
+    hasil.fiturAktifDiketahui = false;
     if (!Array.isArray(hasil.fiturAktif)) hasil.fiturAktif = [];
     if (hasil.accessToken) {
       let klaim = {};

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { muatModulUji } from '../../../../utils/ujiKomponen.js';
+import { muatModulUji, renderDangkal } from '../../../../utils/ujiKomponen.js';
 import { fiturAktifUntukMenu } from '../../../../utils/sekolahSesi.js';
 import {
   saringMenuFiturAktif, susunMenuPortal, susunMenuSekolah, terapkanLabelJabatanKepala,
@@ -128,6 +128,65 @@ describe('menu menurut tiga keadaan larik fitur di sesi (reducer asli): berisi, 
     assert.ok(menuDari(admin, state).includes('Pengaturan Presensi Pegawai'));
     state = { user: usr.default(state.user, usr.setKonteks({ sekolahNama: 'MTs Contoh' })) };
     assert.ok(menuDari(admin, state).includes('Pengaturan Presensi Pegawai'), 'bidang yang tidak ada dibiarkan');
+  });
+});
+
+describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik non-kosong tidak memunculkan item bertanda fitur', () => {
+  let mod;
+  before(async () => {
+    mod = await muatModulUji({
+      sidebar: 'src/layouts/full/vertical/sidebar/SidebarItems.jsx',
+      usr: 'src/store/apps/user/userSlice.js',
+      persistensi: 'src/store/persistensi.js',
+    }, {
+      tiruan: {
+        '^react-router$': 'export const useLocation = () => globalThis.__uji.location;',
+        '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
+        'useAksesLad$': 'export default () => ({ boleh: false });',
+        'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
+        '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
+      },
+    });
+  });
+
+  const TOKEN = `x.${Buffer.from(JSON.stringify({ userId: 3, exp: 4102444800 })).toString('base64url')}.y`;
+  const masuk = (fiturAktif) => mod.usr.default(undefined, mod.usr.setUser({
+    name: 'U', role: 'admin sekolah', userId: 3, accessToken: TOKEN, sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs', fiturAktif,
+  }));
+  /** Keadaan sesudah muat ulang: transform persistensi ASLI (arah baca) atas snapshot yang hanya berisi bidang tersimpan. */
+  const dimuatUlang = (user) => {
+    const snapshot = Object.fromEntries(mod.persistensi.BIDANG_USER_DISIMPAN.filter((k) => k in user).map((k) => [k, user[k]]));
+    return mod.persistensi.transformSesi.out(snapshot, 'user');
+  };
+  const judulMenu = (user) => {
+    globalThis.__uji = {
+      state: { user, customizer: { isCollapse: false, isSidebarHover: false } },
+      location: { pathname: '/dashboard/admin-sekolah', search: '' },
+      dispatch: () => {},
+      useQuery: () => ({ data: undefined }),
+    };
+    const hasil = renderDangkal(mod.sidebar.default).render();
+    return judulSemua(hasil.props.menuItems);
+  };
+
+  it('keadaan diketahui dalam sesi: larik berisi presensi menampilkan item; [] eksplisit menyembunyikan', () => {
+    assert.ok(judulMenu(masuk(['presensi_pegawai'])).includes('Pengaturan Presensi Pegawai'));
+    assert.ok(!judulMenu(masuk([])).includes('Pengaturan Presensi Pegawai'));
+  });
+
+  it('muat ulang (penanda false) dengan larik BERISI presensi: item bertanda tersembunyi sampai konteks tiba, lalu tampil', () => {
+    const sesudahMuat = dimuatUlang(masuk(['presensi_pegawai']));
+    assert.equal(sesudahMuat.fiturAktifDiketahui, false);
+    assert.deepEqual(sesudahMuat.fiturAktif, ['presensi_pegawai']);
+    const judul = judulMenu(sesudahMuat);
+    assert.ok(!judul.includes('Pengaturan Presensi Pegawai'), 'larik non-kosong tetapi tidak diketahui');
+    assert.ok(judul.includes('Kategori Pegawai'), 'item lain utuh');
+    const sesudahKonteks = mod.usr.default(sesudahMuat, mod.usr.setKonteks({ sekolahNama: 'MTs Contoh', fiturAktif: ['presensi_pegawai'] }));
+    assert.ok(judulMenu(sesudahKonteks).includes('Pengaturan Presensi Pegawai'));
+  });
+
+  it('login parsial (tanpa larik) dan penanda false dengan larik non-kosong menghasilkan menu yang sama', () => {
+    assert.deepEqual(judulMenu(masuk(undefined)), judulMenu(dimuatUlang(masuk(['presensi_pegawai']))));
   });
 });
 
