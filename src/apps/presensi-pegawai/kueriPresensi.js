@@ -4,19 +4,20 @@ import {
   ambilHariIni, ambilJamKerja, ambilPengaturan, ambilRekap, ambilRiwayatPegawai, ambilRiwayatSaya,
   kunciHariIni, kunciJamKerja, kunciPengaturan, kunciRekap, kunciRiwayatPegawai, kunciRiwayatSaya, ulangiMuat,
 } from './apiPresensiPegawai.js';
+import { cakupanBacaAdminPresensi, cakupanBacaPresensi, jalankanBacaDenganTenggat } from './tenggatPresensi.js';
 
 const MENIT = 60 * 1000;
 
 export const opsiHariIni = (klien, userId) => ({
   queryKey: kunciHariIni(userId),
-  queryFn: () => ambilHariIni(klien),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilHariIni(klien)),
   retry: ulangiMuat,
   staleTime: 30 * 1000,
 });
 
 export const opsiRiwayatSaya = (klien, userId, bulan) => ({
   queryKey: kunciRiwayatSaya(userId, bulan),
-  queryFn: () => ambilRiwayatSaya(klien, bulan),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilRiwayatSaya(klien, bulan)),
   retry: ulangiMuat,
   staleTime: 2 * MENIT,
 });
@@ -24,7 +25,7 @@ export const opsiRiwayatSaya = (klien, userId, bulan) => ({
 // Data kehadiran pegawai dibaca kepala sekolah: cache singkat dan dibuang saat layar ditinggalkan.
 export const opsiRekap = (klien, userId, tanggal) => ({
   queryKey: kunciRekap(userId, tanggal),
-  queryFn: () => ambilRekap(klien, tanggal),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilRekap(klien, tanggal)),
   retry: ulangiMuat,
   staleTime: 30 * 1000,
   gcTime: 5 * MENIT,
@@ -32,7 +33,9 @@ export const opsiRekap = (klien, userId, tanggal) => ({
 
 export const opsiRiwayatPegawai = (klien, userId, { pegawaiId, dari, sampai }) => ({
   queryKey: kunciRiwayatPegawai(userId, pegawaiId, dari, sampai),
-  queryFn: () => ambilRiwayatPegawai(klien, { pegawaiId, dari, sampai }),
+  queryFn: () => jalankanBacaDenganTenggat(
+    cakupanBacaPresensi(userId), () => ambilRiwayatPegawai(klien, { pegawaiId, dari, sampai }),
+  ),
   retry: ulangiMuat,
   staleTime: 30 * 1000,
   gcTime: 5 * MENIT,
@@ -41,7 +44,7 @@ export const opsiRiwayatPegawai = (klien, userId, { pegawaiId, dari, sampai }) =
 // Pengaturan admin: tidak disegarkan otomatis saat jendela difokuskan supaya isian yang sedang diubah tidak tertimpa.
 export const opsiPengaturan = (klien, userId) => ({
   queryKey: kunciPengaturan(userId),
-  queryFn: () => ambilPengaturan(klien),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaAdminPresensi(userId), () => ambilPengaturan(klien)),
   retry: ulangiMuat,
   staleTime: 5 * MENIT,
   refetchOnWindowFocus: false,
@@ -49,7 +52,7 @@ export const opsiPengaturan = (klien, userId) => ({
 
 export const opsiJamKerja = (klien, userId) => ({
   queryKey: kunciJamKerja(userId),
-  queryFn: () => ambilJamKerja(klien),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaAdminPresensi(userId), () => ambilJamKerja(klien)),
   retry: ulangiMuat,
   staleTime: 5 * MENIT,
   refetchOnWindowFocus: false,
