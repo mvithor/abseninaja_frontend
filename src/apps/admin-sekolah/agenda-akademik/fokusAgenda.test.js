@@ -8,7 +8,7 @@ import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils
 import { pasangDomUji } from '../../../utils/ujiDom.js';
 import { geserHari, hariIniDiZona } from '../../agenda-akademik/aturanAgenda.js';
 import {
-  cadanganFokusBaris, fokusTerlepas, penandaBaris, pulihkanFokus,
+  cadanganFokusBaris, elemenNonaktif, fokusTerlepas, penandaBaris, pulihkanFokus,
 } from './Kalender/fokus.js';
 
 let m;
@@ -98,6 +98,23 @@ describe('fungsi fokus murni pada DOM nyata', () => {
     assert.equal(dom.dokumen.activeElement, t.baris[0].edit);
     t.lepas(0);
     assert.equal(pulihkanFokus(lepasEl, () => null, null), false);
+  });
+
+  it('elemen nonaktif tidak dianggap dapat difokuskan: pemicu atau cadangan nonaktif jatuh ke judul', () => {
+    const t = buatTabel(2);
+    assert.equal(elemenNonaktif(t.baris[0].hapus), false);
+    t.baris[0].hapus.setAttribute('disabled', '');
+    t.baris[1].hapus.disabled = true;
+    assert.equal(elemenNonaktif(t.baris[0].hapus), true);
+    assert.equal(elemenNonaktif(t.baris[1].hapus), true);
+    t.baris[1].edit.setAttribute('aria-disabled', 'true');
+    assert.equal(elemenNonaktif(t.baris[1].edit), true);
+    assert.equal(elemenNonaktif(null), false);
+    const penanda = { indeks: 0, aksi: 'hapus' };
+    assert.equal(cadanganFokusBaris(t.wadah, penanda, t.judul), t.judul, 'tombol baris berikutnya masih nonaktif: judul');
+    assert.equal(pulihkanFokus(t.baris[0].hapus, t.judul), true);
+    assert.equal(dom.dokumen.activeElement, t.judul, 'pemicu nonaktif tidak difokuskan; cadangan dipakai');
+    assert.equal(pulihkanFokus(t.baris[0].hapus), false, 'tanpa cadangan: tidak ada yang difokuskan');
   });
 
   it('fokusTerlepas: body, kosong, dan elemen lepas; elemen sah tidak', () => {
@@ -240,6 +257,40 @@ describe('AgendaList: fokus cadangan sesudah hapus dari Tabel', () => {
     t.lepas(1);
     h.perbarui([a[0], a[2]]);
     assert.equal(dom.dokumen.activeElement, dom.dokumen.body);
+  });
+});
+
+describe('AgendaList: respons yang tiba sesudah halaman dilepas', () => {
+  it('callback hapus yang selesai sesudah bongkar tidak memasang timer pemulihan dan tidak memindahkan fokus', async () => {
+    const t = buatTabel(2);
+    const a = [agenda('a1'), agenda('a2')];
+    globalThis.document = dom.dokumen;
+    const opsiMutasi = [];
+    globalThis.__uji = {
+      queryClient: new QueryClient(),
+      state: { user: { userId: 7 } },
+      useQuery: (opsi) => ({ isError: false, isFetching: false, refetch: () => {}, data: opsi.queryKey[0] === 'kalender-akademik' ? { hari: [], peringatan: [] } : a }),
+      useMutation: (opsi) => { opsiMutasi.push(opsi); return { mutate: () => {}, isPending: false }; },
+    };
+    const layar = renderDangkal(m.daftar.DaftarAgenda, { userId: 7 });
+    cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tabel');
+    layar.render();
+    t.baris[0].hapus.focus();
+    cariNama(layar.render(), 'AgendaTable').props.handleDelete(a[0]);
+    t.baris[1].edit.focus();
+    const setTimeoutAsli = globalThis.setTimeout;
+    let terpasang = 0;
+    layar.bongkar();
+    globalThis.setTimeout = (...args) => { terpasang += 1; return setTimeoutAsli(...args); };
+    try {
+      opsiMutasi.at(-1).onSuccess({ pesan: 'Agenda dihapus.', data: null, dampak: null }, { aksi: 'hapus', id: 'a1' }, { sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() });
+      await new Promise((r) => { setTimeoutAsli(r, 15); });
+    } finally {
+      globalThis.setTimeout = setTimeoutAsli;
+      delete globalThis.document;
+    }
+    assert.equal(terpasang, 0, 'tidak ada timer baru sesudah dilepas');
+    assert.equal(dom.dokumen.activeElement, t.baris[1].edit);
   });
 });
 

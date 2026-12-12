@@ -13,13 +13,22 @@ export function pemicuYangDicatat(elemen) {
   return elemen;
 }
 
+/** Elemen nonaktif (`disabled` atau `aria-disabled`) tidak dapat menerima fokus; memanggil `focus()` padanya tidak berbuat apa-apa. */
+export function elemenNonaktif(elemen) {
+  if (!elemen) return false;
+  if (elemen.disabled === true) return true;
+  const atribut = elemen.getAttribute?.('disabled');
+  if (atribut !== null && atribut !== undefined) return true;
+  return elemen.getAttribute?.('aria-disabled') === 'true';
+}
+
 /**
  * Memfokuskan pemicu bila masih ada di dokumen. Bila pemicu sudah lepas (baris terhapus atau pindah keluar rentang
  * sesudah muat ulang), mencoba setiap `cadangan` berurutan; tiap cadangan berupa elemen atau fungsi yang mengembalikan
  * elemen (dihitung saat dibutuhkan, sesudah hasil terbaru dirender). Mengembalikan true bila fokus dipindahkan.
  */
 export function pulihkanFokus(elemen, ...cadangan) {
-  const dapatDifokus = (el) => Boolean(el) && el.isConnected && typeof el.focus === 'function';
+  const dapatDifokus = (el) => Boolean(el) && el.isConnected && typeof el.focus === 'function' && !elemenNonaktif(el);
   if (dapatDifokus(elemen)) {
     elemen.focus();
     return true;
@@ -50,8 +59,8 @@ export function penandaBaris(elemen) {
 
 /**
  * Tujuan cadangan fokus sesudah baris pemicu lenyap: tombol sejenis pada baris yang kini menempati urutan yang sama
- * ("baris berikutnya"; baris terakhir bila urutannya melewati ujung). Tanpa baris tersisa, `judul` (judul daftar yang
- * dapat difokuskan lewat kode). Mengembalikan elemen atau null.
+ * ("baris berikutnya"; baris terakhir bila urutannya melewati ujung). Tanpa baris tersisa, atau tombolnya masih nonaktif,
+ * `judul` (judul daftar yang dapat difokuskan lewat kode). Mengembalikan elemen atau null.
  */
 export function cadanganFokusBaris(wadah, penanda, judul) {
   const semua = wadah?.querySelectorAll?.('[data-baris-agenda]') ?? [];
@@ -59,7 +68,8 @@ export function cadanganFokusBaris(wadah, penanda, judul) {
   if (baris.length > 0 && penanda) {
     const tujuan = baris[Math.min(Math.max(penanda.indeks, 0), baris.length - 1)];
     const tombol = (penanda.aksi && tujuan.querySelector(`[data-aksi="${penanda.aksi}"]`)) || tujuan.querySelector('[data-aksi]');
-    if (tombol) return tombol;
+    // Tombol yang masih nonaktif (mis. mutasi masih berjalan) tidak dapat difokuskan: pakai judul daftar.
+    if (tombol && !elemenNonaktif(tombol)) return tombol;
   }
   return judul ?? null;
 }

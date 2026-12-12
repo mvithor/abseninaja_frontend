@@ -159,9 +159,14 @@ export const DaftarAgenda = ({ userId }) => {
   }
 
   // Timer pemulihan fokus dibatalkan saat halaman dilepas.
+  // Pemicu dikosongkan juga: respons hapus atau simpan yang tiba SESUDAH halaman dilepas (mis. tombol Kembali) memanggil
+  // kembaliKePemicu, yang tanpa pemicu tidak memasang timer apa pun.
   useEffect(() => () => {
     clearTimeout(timerPulih.current);
+    timerPulih.current = null;
     penjagaFokus.current = null;
+    pemicu.current = null;
+    barisPemicu.current = null;
   }, []);
 
   const mintaHapus = (agenda) => {
