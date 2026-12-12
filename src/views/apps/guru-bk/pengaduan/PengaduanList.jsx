@@ -75,8 +75,8 @@ const PengaduanList = () => {
   const adaFilter = Boolean(kategori || urgensi || search || ditugaskan);
 
   return (
-    <PageContainer title="Pengaduan Anonim" description="Pengaduan anonim siswa">
-      <ParentCard title="Pengaduan Anonim Siswa">
+    <PageContainer title="Pengaduan Anonim" description="Pengaduan anonim murid">
+      <ParentCard title="Pengaduan Anonim Murid">
         <Alerts error={isError && (error?.response?.data?.msg || error?.message)} />
         {pesanMasuk && (
           <Alert
@@ -88,8 +88,8 @@ const PengaduanList = () => {
           </Alert>
         )}
         <Alert severity="info" icon={<IconShieldLock size={20} />} sx={{ mb: 2 }}>
-          Identitas pelapor tidak dicatat sistem. Balasan Anda hanya dapat dibaca pelapor melalui kode tiketnya.
-          {!isKoordinator && " Anda melihat pengaduan yang ditugaskan kepada Anda."}
+          Identitas pelapor tidak dicatat sistem. Balasan hanya dapat dibaca pelapor melalui kode tiketnya.
+          {!isKoordinator && " Daftar ini hanya memuat pengaduan yang ditugaskan kepada akun ini."}
         </Alert>
         {ringkasan?.darurat_aktif > 0 && (
           <Alert
@@ -145,7 +145,7 @@ const PengaduanList = () => {
             adaFilter
               ? "Tidak ada pengaduan yang cocok dengan filter"
               : kelompok === "aktif"
-                ? `Tidak ada pengaduan aktif${isKoordinator ? "" : " yang ditugaskan kepada Anda"}. Pengaduan yang dikirim siswa secara anonim akan muncul di sini.`
+                ? `Tidak ada pengaduan aktif${isKoordinator ? "" : " yang ditugaskan kepada akun ini"}. Pengaduan yang dikirim murid secara anonim akan muncul di sini.`
                 : "Belum ada pengaduan yang selesai atau ditutup"
           }
           onBuka={(p) => isUUID(p.id) && navigate(`/dashboard/guru-bk/pengaduan/${p.id}`)}

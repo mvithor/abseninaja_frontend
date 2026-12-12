@@ -109,11 +109,11 @@ const PemetaanSiswaList = () => {
   const tanpaKelas = konteks && konteks.kelas?.length === 0 && lingkupEfektif === LINGKUP.SAYA;
 
   return (
-    <PageContainer title="Pemetaan Siswa" description="Monitoring Pemetaan Siswa Guru BK">
-      <ParentCard title="Pemetaan Siswa">
+    <PageContainer title="Pemetaan Murid" description="Monitoring Pemetaan Murid Guru BK">
+      <ParentCard title="Pemetaan Murid">
         {tanpaKelas && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            Anda belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di menu Tim BK.
+            Akun ini belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di menu Tim BK.
           </Alert>
         )}
 
@@ -182,7 +182,7 @@ const PemetaanSiswaList = () => {
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.response?.data?.msg || queryError?.message || "Terjadi kesalahan saat memuat data"}
-          emptyMessage={labelFilterAktif || search ? "Tidak ada siswa yang cocok dengan filter" : undefined}
+          emptyMessage={labelFilterAktif || search ? "Tidak ada murid yang cocok dengan filter" : undefined}
         />
       </ParentCard>
 
