@@ -15,7 +15,7 @@ const jawabanObjek = { data: { data: { daftar: [] } } };
 
 // Semua modul dimuat dari SATU bundel: penyimpan tenggat yang dipakai kueri dan panel adalah instans yang sama dengan uji.
 let m;
-let cakupanBacaAdminPresensi; let cakupanBacaPresensi; let jalankanBacaDenganTenggat; let penyimpanTenggatPresensi;
+let cakupanBacaAdminPengaturan; let cakupanBacaAdminJamKerja; let cakupanBacaPresensi; let jalankanBacaDenganTenggat; let penyimpanTenggatPresensi;
 let opsiHariIni; let opsiJamKerja; let opsiPengaturan; let opsiRekap; let opsiRiwayatPegawai; let opsiRiwayatSaya;
 before(async () => {
   m = await muatModulUji({
@@ -23,7 +23,7 @@ before(async () => {
     kueri: 'src/apps/presensi-pegawai/kueriPresensi.js',
     panel: 'src/apps/presensi-pegawai/PanelKeadaan.jsx',
   });
-  ({ cakupanBacaAdminPresensi, cakupanBacaPresensi, jalankanBacaDenganTenggat, penyimpanTenggatPresensi } = m.tenggat);
+  ({ cakupanBacaAdminPengaturan, cakupanBacaAdminJamKerja, cakupanBacaPresensi, jalankanBacaDenganTenggat, penyimpanTenggatPresensi } = m.tenggat);
   ({ opsiHariIni, opsiJamKerja, opsiPengaturan, opsiRekap, opsiRiwayatPegawai, opsiRiwayatSaya } = m.kueri);
 });
 
@@ -98,7 +98,8 @@ describe('tenggat bacaan presensi lintas halaman yang berbagi jatah', () => {
     // Sebaliknya: 429 pada pengaturan admin tidak menahan bacaan presensi pegawai yang sama akunnya.
     klien.perilaku = () => galat429('12');
     await ambil(opsiPengaturan(klien, 9));
-    assert.equal(penyimpanTenggatPresensi.sisaDetik(cakupanBacaAdminPresensi(9)), 12);
+    assert.equal(penyimpanTenggatPresensi.sisaDetik(cakupanBacaAdminPengaturan(9)), 12);
+    assert.equal(penyimpanTenggatPresensi.sisaDetik(cakupanBacaAdminJamKerja(9)), 0, 'jam kerja admin tidak ikut tertahan oleh pengaturan');
     assert.equal(penyimpanTenggatPresensi.sisaDetik(cakupanBacaPresensi(9)), 0);
   });
 

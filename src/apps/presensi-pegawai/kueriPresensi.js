@@ -4,7 +4,9 @@ import {
   ambilHariIni, ambilJamKerja, ambilPengaturan, ambilRekap, ambilRiwayatPegawai, ambilRiwayatSaya,
   kunciHariIni, kunciJamKerja, kunciPengaturan, kunciRekap, kunciRiwayatPegawai, kunciRiwayatSaya, ulangiMuat,
 } from './apiPresensiPegawai.js';
-import { cakupanBacaAdminPresensi, cakupanBacaPresensi, jalankanBacaDenganTenggat } from './tenggatPresensi.js';
+import {
+  cakupanBacaAdminJamKerja, cakupanBacaAdminPengaturan, cakupanBacaPresensi, jalankanBacaDenganTenggat,
+} from './tenggatPresensi.js';
 
 const MENIT = 60 * 1000;
 
@@ -44,7 +46,7 @@ export const opsiRiwayatPegawai = (klien, userId, { pegawaiId, dari, sampai }) =
 // Pengaturan admin: tidak disegarkan otomatis saat jendela difokuskan supaya isian yang sedang diubah tidak tertimpa.
 export const opsiPengaturan = (klien, userId) => ({
   queryKey: kunciPengaturan(userId),
-  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaAdminPresensi(userId), () => ambilPengaturan(klien)),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaAdminPengaturan(userId), () => ambilPengaturan(klien)),
   retry: ulangiMuat,
   staleTime: 5 * MENIT,
   refetchOnWindowFocus: false,
@@ -52,7 +54,7 @@ export const opsiPengaturan = (klien, userId) => ({
 
 export const opsiJamKerja = (klien, userId) => ({
   queryKey: kunciJamKerja(userId),
-  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaAdminPresensi(userId), () => ambilJamKerja(klien)),
+  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaAdminJamKerja(userId), () => ambilJamKerja(klien)),
   retry: ulangiMuat,
   staleTime: 5 * MENIT,
   refetchOnWindowFocus: false,

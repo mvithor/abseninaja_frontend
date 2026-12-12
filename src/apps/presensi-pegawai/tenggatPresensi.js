@@ -4,15 +4,20 @@
 // Cakupan mengikuti pembatas backend (operasional.MD 38.1; `batasiLajuPegawai`): kunci `presensi:laju:<sekolah>:<pegawai>:baca`
 // dipakai BERSAMA oleh portal presensi (hari ini, riwayat) dan rekap kepala sekolah (rekap, riwayat pegawai), karena
 // pegawai yang sama dan jalur GET semuanya. Maka satu cakupan baca per akun melintasi halaman-halaman itu: 429 di Hari Ini
-// menahan Riwayat, dan sebaliknya. Pengaturan admin berada di router lain tanpa pembatas itu, jadi cakupannya sendiri.
+// menahan Riwayat, dan sebaliknya. GET konteks presensi sesi terbatas (`/api/v1/presensi-pegawai/konteks`, sesudah pembatas
+// yang sama) ikut cakupan ini, dua arah. Konteks umum (`/api/v1/konteks`) tidak melewati pembatas itu dan tetap terpisah.
+// Pengaturan dan jam kerja admin berada di router lain tanpa pembatas itu; operasional.MD 38.1 tidak menetapkan kuota bersama
+// untuk keduanya, jadi cakupannya terpisah per endpoint.
 // Penulisan (masuk, pulang, koreksi) punya jatah tulis terpisah dan ditangani layar masing-masing.
 import { buatPenyimpanTenggat } from '../kepala-sekolah/tenggat.js';
 import { penyimpanKunciHasilTidakPasti } from '../../utils/hasilTidakPasti.js';
+import { bacaGalat } from './apiPresensiPegawai.js';
 
 export const penyimpanTenggatPresensi = buatPenyimpanTenggat();
 
 export const cakupanBacaPresensi = (userId) => `presensi-baca:${userId ?? 'x'}`;
-export const cakupanBacaAdminPresensi = (userId) => `presensi-baca-admin:${userId ?? 'x'}`;
+export const cakupanBacaAdminPengaturan = (userId) => `presensi-admin-pengaturan:${userId ?? 'x'}`;
+export const cakupanBacaAdminJamKerja = (userId) => `presensi-admin-jam-kerja:${userId ?? 'x'}`;
 
 export const PESAN_TERLALU_SERING_BACA = 'Terlalu sering, coba lagi sebentar';
 
@@ -44,10 +49,13 @@ export async function jalankanBacaDenganTenggat(cakupan, jalankan, penyimpan = p
   try {
     return await jalankan();
   } catch (galat) {
-    if (galat?.status === 429) {
-      const detik = Math.max(1, Math.ceil((Number(galat.jedaMs) || 0) / 1000));
+    // Galat sudah diparse (`galatKueri`, membawa status dan jedaMs) atau galat axios mentah (mis. GET konteks): keduanya
+    // dibaca dengan parser yang sama, `bacaGalat`, supaya Retry-After (detik atau tanggal HTTP) diperlakukan sama.
+    const info = typeof galat?.status === 'number' ? galat : bacaGalat(galat);
+    if (info.status === 429) {
+      const detik = Math.max(1, Math.ceil((Number(info.jedaMs) || 0) / 1000));
       penyimpan.catat(cakupan, detik, sesiKirim);
-      if (typeof galat === 'object') galat.cakupanTenggat = cakupan;
+      if (galat !== null && typeof galat === 'object') galat.cakupanTenggat = cakupan;
     }
     throw galat;
   }

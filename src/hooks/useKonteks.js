@@ -4,11 +4,25 @@ import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { setDaftarPersona, setDataSekolah } from 'src/store/apps/user/userSlice';
-import { jalurKonteks } from 'src/apps/presensi-pegawai/sesiPresensi';
+import { jalurKonteks, sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
+import { cakupanBacaPresensi, jalankanBacaDenganTenggat } from 'src/apps/presensi-pegawai/tenggatPresensi';
 
 // Waktu segar sengaja sama dengan TTL cache persona di backend (60 detik): bertanya lebih
 // sering tidak memberi data yang lebih baru.
 const STALE_MS = 60 * 1000;
+
+/** Kunci kueri konteks akun ini: ['konteks', idPengguna, jalur]. Dipakai juga tombol "Muat ulang status" pada panel fitur mati. */
+export const kunciKonteks = (userId, accessToken) => ['konteks', userId, jalurKonteks(accessToken)];
+
+/**
+ * Satu GET konteks. Sesi presensi terbatas (`aksesPresensiWeb: "SAJA"`) hanya boleh memanggil jalur kembarnya, dan jalur itu
+ * berada di belakang pembatas laju baca presensi yang sama dengan Hari Ini dan Riwayat: ia memakai tenggat yang sama
+ * (selama tenggat tidak ada GET, 429 memasang tenggat). Konteks umum tidak melewati pembatas itu dan tidak ikut tenggat.
+ */
+export function ambilKonteks(klien, accessToken, userId) {
+  const baca = async () => (await klien.get(jalurKonteks(accessToken))).data?.data;
+  return sesiPresensiSaja(accessToken) ? jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), baca) : baca();
+}
 
 /**
  * Menyegarkan daftar persona akun dari server (GET /api/v1/konteks) tanpa login ulang.
@@ -29,12 +43,8 @@ export default function useKonteks() {
 
   const { data } = useQuery({
     // userId di kunci: pengguna lain di browser yang sama tidak boleh memakai hasil orang sebelumnya.
-    queryKey: ['konteks', userId, jalurKonteks(accessToken)],
-    queryFn: async () => {
-      // Sesi presensi terbatas (`aksesPresensiWeb: "SAJA"`) hanya boleh memanggil jalur kembarnya; router lain menjawab 403.
-      const response = await axiosInstance.get(jalurKonteks(accessToken));
-      return response.data?.data;
-    },
+    queryKey: kunciKonteks(userId, accessToken),
+    queryFn: () => ambilKonteks(axiosInstance, accessToken, userId),
     enabled: aktif,
     staleTime: STALE_MS,
     retry: false,
