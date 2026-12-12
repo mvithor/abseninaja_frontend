@@ -27,7 +27,7 @@ const CatatanRencanaPklCard = ({ catatan, onCetak, exporting = false }) => {
           variant="outlined"
           disabled={exporting || !onCetak}
           onClick={onCetak}
-          startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <IconPrinter size={16} />}
+          startIcon={exporting ? <CircularProgress size={16} color="inherit" aria-hidden="true" /> : <IconPrinter size={16} aria-hidden="true" />}
           sx={{ borderRadius: '8px', whiteSpace: 'nowrap' }}
         >
           {exporting ? 'Menyiapkan...' : 'Cetak'}

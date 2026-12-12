@@ -20,7 +20,7 @@ import { uniqueId } from 'lodash';
     },
     {
       id: uniqueId(),
-      title: 'Profil Siswa',
+      title: 'Profil Murid',
       icon: IconUserCircle,
       href: '/dashboard/kepala-jurusan/profil-siswa',
     },
@@ -66,7 +66,7 @@ import { uniqueId } from 'lodash';
             },
             {
                 id: uniqueId(),
-                title: 'Siswa PKL',
+                title: 'Murid PKL',
                 icon: IconUsers,
                 href: '/dashboard/kepala-jurusan/siswa-pkl',
             },

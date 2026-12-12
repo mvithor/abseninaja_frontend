@@ -177,7 +177,7 @@ const DompetSiswaPage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Siswa
+                      Murid
                     </Typography>
                   </TableCell>
                   <TableCell>

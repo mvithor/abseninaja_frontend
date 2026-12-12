@@ -50,13 +50,13 @@ describe('rute dan menu Pembekalan PKL', () => {
     const judul = menu.filter((i) => i.title).map((i) => i.title);
     assert.ok(!judul.includes('Pembekalan'));
     assert.ok(!SEMUA_HREF(menu).includes(JALUR_PEMBEKALAN));
-    assert.deepEqual(judul, ['Dashboard', 'Profil Siswa', 'Penempatan', 'Evaluasi', 'Konfigurasi', 'Pengaturan']);
+    assert.deepEqual(judul, ['Dashboard', 'Profil Murid', 'Penempatan', 'Evaluasi', 'Konfigurasi', 'Pengaturan']);
   });
 
   it('pengembangan: grup Pembekalan ada, memuat tautan Pembekalan PKL', () => {
     const menu = pengembangan.menu.default;
     assert.ok(SEMUA_HREF(menu).includes(JALUR_PEMBEKALAN));
-    assert.deepEqual(menu.filter((i) => i.title).map((i) => i.title).slice(0, 3), ['Dashboard', 'Profil Siswa', 'Pembekalan']);
+    assert.deepEqual(menu.filter((i) => i.title).map((i) => i.title).slice(0, 3), ['Dashboard', 'Profil Murid', 'Pembekalan']);
   });
 });
 

@@ -25,6 +25,9 @@ const LAYAR = [
   'components/berkas/muatUlangDaftar.js',
   'components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx',
   'views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail.jsx',
+  'apps/guru-bk/jurnal/JurnalForm.jsx',
+  'layouts/full/vertical/sidebar/MenuItemsKepalaJurusan.jsx',
+  'views/authentication/authForms/FormAktivasi.jsx',
 ];
 
 describe('teks tampil baku', () => {
@@ -40,11 +43,13 @@ describe('teks tampil baku', () => {
     const ADA = [
       ['views/apps/guru-bk/pengaduan/PengaduanList.jsx', ['Pengaduan Anonim Murid', 'Pengaduan anonim murid', 'dikirim murid secara anonim']],
       ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['title="Pemetaan Murid"', 'Akun ini belum memiliki kelas tanggung jawab', 'Tidak ada murid yang cocok']],
-      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Murid & Top-Up', 'Murid Aktif', 'Murid tidak ditemukan.', 'Gagal memuat daftar murid.']],
+      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Murid & Top-Up', 'Murid Aktif', 'Murid tidak ditemukan.', 'Gagal memuat daftar murid.', '                      Murid\n']],
       ['views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx', ['>Nama Murid</Typography>', "headerName: 'Nama Murid'", 'absensi murid berdasarkan kelas']],
       ['views/apps/admin-sekolah/guru-mapel/GuruMapelList.jsx', ['Offering (Mapel dan Kelas)']],
       ['components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx', ['Kekuatan Murid', 'kekurangan murid', 'bekal utama murid', 'komponen murid ini']],
       ['views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail.jsx', ['profil murid, atau murid tidak ditemukan']],
+      ['apps/guru-bk/jurnal/JurnalForm.jsx', ['>Murid</CustomFormLabel>', 'Lebih dari satu murid:']],
+      ['layouts/full/vertical/sidebar/MenuItemsKepalaJurusan.jsx', ["title: 'Profil Murid'", "title: 'Murid PKL'"]],
     ];
     for (const [rel, daftar] of ADA) {
       const kode = tanpaKomentar(baca(rel));
@@ -53,8 +58,10 @@ describe('teks tampil baku', () => {
     const TIDAK_ADA = [
       ['views/apps/guru-bk/pengaduan/PengaduanList.jsx', ['Anonim Siswa', 'anonim siswa', 'dikirim siswa']],
       ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['Pemetaan Siswa', 'ada siswa yang']],
-      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Siswa &', 'Siswa Aktif', 'Siswa tidak ditemukan', 'saldo siswa', 'dompet siswa', 'daftar siswa']],
+      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['                      Siswa\n', 'Dompet Siswa &', 'Siswa Aktif', 'Siswa tidak ditemukan', 'saldo siswa', 'dompet siswa', 'daftar siswa']],
       ['views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx', ['Nama Siswa']],
+      ['apps/guru-bk/jurnal/JurnalForm.jsx', ['>Siswa</CustomFormLabel>', 'satu siswa:']],
+      ['layouts/full/vertical/sidebar/MenuItemsKepalaJurusan.jsx', ["title: 'Profil Siswa'", "title: 'Siswa PKL'"]],
       ['components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx', ['Kekuatan Siswa', 'kekurangan siswa', 'utama siswa', 'komponen siswa']],
     ];
     for (const [rel, daftar] of TIDAK_ADA) {
@@ -78,7 +85,20 @@ describe('teks tampil baku', () => {
   });
 });
 
-describe('ikon dekoratif', () => {
+describe('ikon dekoratif dan tombol ikon', () => {
+  it('ikon cetak dan spinner pada kartu rencana PKL dekoratif (tombol sudah bernama dari teksnya)', () => {
+    const kode = tanpaKomentar(baca('components/dashboard-kepala-jurusan/detail/CatatanRencanaPklCard.jsx'));
+    assert.match(kode, /<IconPrinter[^>]*aria-hidden="true"/);
+    assert.match(kode, /<CircularProgress[^>]*aria-hidden="true"/);
+  });
+
+  it('tombol mata formulir aktivasi punya nama aksesibel yang berganti, ikonnya aria-hidden', () => {
+    const kode = tanpaKomentar(baca('views/authentication/authForms/FormAktivasi.jsx'));
+    assert.match(kode, /aria-label=\{showPassword \? 'Sembunyikan sandi' : 'Tampilkan sandi'\}/);
+    assert.match(kode, /<Visibility aria-hidden="true" \/>/);
+    assert.match(kode, /<VisibilityOff aria-hidden="true" \/>/);
+  });
+
   it('setiap ikon pada DialogPratinjauBerkas memakai aria-hidden (nama dari label teks atau aria-label tombol)', () => {
     const kode = tanpaKomentar(baca('components/berkas/DialogPratinjauBerkas.jsx'));
     const ikon = kode.match(/<Icon[A-Za-z0-9]+[^>]*\/>/g) ?? [];
