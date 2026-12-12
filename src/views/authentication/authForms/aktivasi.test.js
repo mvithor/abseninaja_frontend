@@ -101,24 +101,26 @@ test('tentukanTampilanAktivasi tidak menimpa formulir yang sudah memuat data saa
   );
 });
 
-test('AuthActivation terhubung ke tentukanTampilanAktivasi, infoSuksesAktivasi, dan proteksi kueri', () => {
-  const sumber = baca('./AuthActivation.jsx');
-  assert.match(sumber, /buatUrlFormAktivasi\(token\)/);
-  assert.match(sumber, /adalahTokenAktivasiValid\(token\)/);
-  assert.match(sumber, /enabled:\s*tokenValid\s*&&\s*!mutation\.isSuccess/);
-  assert.match(sumber, /refetchOnWindowFocus:\s*false/);
-  assert.match(sumber, /refetchOnReconnect:\s*false/);
-  assert.match(sumber, /const tampilan = tentukanTampilanAktivasi\(/);
-  assert.match(sumber, /if\s*\(tampilan === 'sukses'\)/);
-  assert.match(sumber, /infoSuksesAktivasi\(pathname\)/);
-  // Cabang sukses tidak memakai <Alerts> auto-hide dan hanya menampilkan pesan satu kali
-  const awalSukses = sumber.indexOf("if (tampilan === 'sukses')");
-  const akhirSukses = sumber.indexOf("if (tampilan === 'memuat')", awalSukses);
-  const blokSukses = sumber.slice(awalSukses, akhirSukses);
-  assert.ok(!blokSukses.includes('<Alerts'), 'cabang sukses tidak boleh memakai <Alerts> auto-hide');
-  assert.equal((blokSukses.match(/infoSukses\.pesan/g) || []).length, 1);
-  assert.match(sumber, /prosesKirimAktivasi\(\{/);
-  assert.match(sumber, /KETERANGAN_SANDI_BARU/);
+test('AuthActivation (induk) dan FormAktivasi terhubung ke aturan aktivasi; kueri dan sandi hidup hanya di formulir', () => {
+  const induk = baca('./AuthActivation.jsx');
+  const form = baca('./FormAktivasi.jsx');
+  assert.match(induk, /adalahTokenAktivasiValid\(token\)/);
+  assert.match(induk, /infoSuksesAktivasi\(pathname\)/);
+  assert.match(induk, /if \(berhasil\) \{/);
+  // Induk tidak memegang kueri, mutasi, maupun isian sandi: layar sukses tidak punya pengamat berkunci token.
+  assert.doesNotMatch(induk, /useQuery|useMutation|useState\(''\)|password/i);
+  assert.equal((induk.match(/infoSukses\.pesan/g) || []).length, 1);
+  assert.ok(!induk.slice(induk.indexOf('if (berhasil)'), induk.indexOf('if (!tokenValid)')).includes('<Alerts'), 'cabang sukses tanpa <Alerts> auto-hide');
+  // Opsi kueri dan mutasi dibangun di aktivasi.js; formulir hanya memasangnya.
+  assert.match(form, /opsiKueriFormAktivasi\(\{ klien: axiosInstance, token, aktif: true \}\)/);
+  assert.match(form, /opsiMutasiAktivasi\(\{/);
+  assert.match(form, /prosesKirimAktivasi\(\{/);
+  assert.match(form, /KETERANGAN_SANDI_BARU/);
+  const opsiKueri = baca('./aktivasi.js');
+  assert.match(opsiKueri, /buatUrlFormAktivasi\(token\)/);
+  assert.match(opsiKueri, /enabled:\s*adalahTokenAktivasiValid\(token\)\s*&&\s*aktif/);
+  assert.match(opsiKueri, /refetchOnWindowFocus:\s*false/);
+  assert.match(opsiKueri, /refetchOnReconnect:\s*false/);
 });
 
 test('periksaSandiBaru menyamai urutan dan pesan backend (src/helpers/sandi.js) tanpa kata Anda', () => {

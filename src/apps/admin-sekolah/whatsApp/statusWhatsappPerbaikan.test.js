@@ -71,7 +71,8 @@ test('M9: aktivasi tidak mengirim tanpa pemeriksaan sandi dan konfirmasi', () =>
 });
 
 test('M9 sambungan: form aktivasi mengirim lewat prosesKirimAktivasi', () => {
-  const form = baca('../../../views/authentication/authForms/AuthActivation.jsx');
-  assert.match(form, /prosesKirimAktivasi\(\{[\s\S]*onKirim: \(payload\) => mutation\.mutate\(payload\),/);
+  const form = baca('../../../views/authentication/authForms/FormAktivasi.jsx');
+  // Sesudah selesai, variabel mutasi (token dan sandi) di-reset lewat onSettled pada panggilan yang sama (FIT-W butir 4).
+  assert.match(form, /prosesKirimAktivasi\(\{[\s\S]*onKirim: \(payload\) => mutation\.mutate\(payload, \{ onSettled: \(\) => mutation\.reset\(\) \}\),/);
   assert.equal((form.match(/mutation\.mutate\(/g) || []).length, 1);
 });

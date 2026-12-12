@@ -20,7 +20,7 @@ import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
 import { keJam, metaStatusJadwal } from "src/components/jadwal-bk/jadwalConfig";
-import { formatTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import { formatTanggalYMD, parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import axiosInstance from "src/utils/axiosInstance";
 
@@ -40,7 +40,8 @@ const JadwalKonselingPage = () => {
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tanggal, setTanggal] = useState(() => new Date());
+  // Kalender dibuka di hari ini menurut zona sekolah, bukan jam peramban.
+  const [tanggal, setTanggal] = useState(() => parseTanggalYMD(hariIni));
   const [view, setView] = useState(Views.WEEK);
   const [lingkup, setLingkup] = useState(LINGKUP.SAYA);
   const [form, setForm] = useState(null); // { jadwal?, awal? }

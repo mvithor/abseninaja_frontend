@@ -62,7 +62,7 @@ switch (status) {
 }
 };
 
-// Beberapa status (Izin/Sakit/Custom) memang tidak punya jam → tampilkan "—"
+// Beberapa status (Izin/Sakit/Custom) memang tidak punya jam → tampilkan "-"
 const statusDoesNotRequireTime = (status) => {
 const s = normalizeStatus(status);
 return s === 'Izin' || s === 'Sakit';
@@ -183,12 +183,12 @@ return (
                     </TableCell>
                     <TableCell align="center">
                       <Typography sx={{ fontSize: '1rem' }}>
-                        {showDash ? '—' : (item.jam_masuk || '—')}
+                        {showDash ? '-' : (item.jam_masuk || '-')}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">
                       <Typography sx={{ fontSize: '1rem' }}>
-                        {showDash ? '—' : (item.jam_pulang || '—')}
+                        {showDash ? '-' : (item.jam_pulang || '-')}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">

@@ -196,7 +196,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
           ) : null}
         </Box>
         <IconButton onClick={onTutup} size="small" aria-label="Tutup pratinjau berkas">
-          <IconX size={18} />
+          <IconX size={18} aria-hidden="true" />
         </IconButton>
       </Box>
 
@@ -240,7 +240,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
             {dapatPratinjau ? (
               <Button
                 variant="outlined"
-                startIcon={<IconRefresh size={16} />}
+                startIcon={<IconRefresh size={16} aria-hidden="true" />}
                 onClick={() => setPercobaan((n) => n + 1)}
               >
                 Coba Lagi
@@ -249,7 +249,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
           </Stack>
         ) : !dapatPratinjau ? (
           <Stack spacing={1.5} alignItems="center" justifyContent="center" sx={{ py: 6 }}>
-            <IconFile size={40} stroke={1.5} />
+            <IconFile size={40} stroke={1.5} aria-hidden="true" />
             <Typography variant="body1" align="center">
               Pratinjau tidak tersedia untuk format berkas ini.
             </Typography>
@@ -296,7 +296,7 @@ export default function DialogPratinjauBerkas({ buka, berkas, judul, onTutup }) 
             onClick={tanganiUnduh}
             variant="outlined"
             disabled={memuat || mengunduh}
-            startIcon={mengunduh ? <CircularProgress size={16} /> : <IconDownload size={16} />}
+            startIcon={mengunduh ? <CircularProgress size={16} /> : <IconDownload size={16} aria-hidden="true" />}
           >
             {mengunduh ? 'Mengunduh...' : 'Unduh'}
           </Button>

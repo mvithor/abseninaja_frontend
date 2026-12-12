@@ -90,7 +90,7 @@ describe('invalidasiDaftarUnggah dan muatUlangDaftarLayar', () => {
 
     await assert.rejects(
       () => muatUlangDaftarLayar(qc, 'imporSiswa'),
-      (err) => /Buka daftar siswa/.test(pesanGalatMuatUlang(err))
+      (err) => /Buka daftar murid/.test(pesanGalatMuatUlang(err))
     );
     assert.deepEqual(diinvalidasi, [{ queryKey: ['siswa-paged'], refetchType: 'none' }]);
   });

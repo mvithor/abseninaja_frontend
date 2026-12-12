@@ -27,13 +27,13 @@ export const KONFIG_DAFTAR_UNGGAH = Object.freeze({
   imporSiswa: Object.freeze({
     kunciDaftar: Object.freeze([Object.freeze(['siswa-paged'])]),
     ruteDaftar: '/dashboard/admin-sekolah/siswa',
-    labelDaftar: 'daftar siswa',
+    labelDaftar: 'daftar murid',
     daftarAktifDiHalaman: false,
   }),
   imporWaliSiswa: Object.freeze({
     kunciDaftar: Object.freeze([Object.freeze(['waliSiswa-filter'])]),
     ruteDaftar: '/dashboard/admin-sekolah/wali-siswa',
-    labelDaftar: 'daftar wali siswa',
+    labelDaftar: 'daftar wali murid',
     daftarAktifDiHalaman: false,
   }),
   imporPegawaiGuru: Object.freeze({
@@ -57,7 +57,7 @@ export const KONFIG_DAFTAR_UNGGAH = Object.freeze({
   prestasiSiswa: Object.freeze({
     kunciDaftar: Object.freeze([Object.freeze(['prestasiSiswa'])]),
     ruteDaftar: '/dashboard/admin-sekolah/prestasi-siswa',
-    labelDaftar: 'daftar prestasi siswa',
+    labelDaftar: 'daftar prestasi murid',
     daftarAktifDiHalaman: false,
   }),
   prestasiMadrasah: Object.freeze({

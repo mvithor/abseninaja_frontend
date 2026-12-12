@@ -181,7 +181,9 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
 
   it('BukaKunciDialog tetap melarang tanggal lampau dan JurnalForm tetap membatasi hari ini', () => {
     assert.match(baca('apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx'), /<PemilihTanggal[^>]*disablePast/);
-    assert.match(baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx'), /<PemilihTanggal[\s\S]*?disablePast/);
+    // Jadwal BK: batas bawah memakai hari sekolah (minDate), bukan disablePast milik jam peramban.
+    assert.match(baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx'), /<PemilihTanggal[\s\S]*?minDate=\{batasBawah \?\? undefined\}[\s\S]*?shouldDisableDate=\{tanggalDilarang\}/);
+    assert.doesNotMatch(baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx'), /disablePast/);
     assert.match(baca('apps/guru-bk/jurnal/JurnalForm.jsx'), /<PemilihTanggal[^\n]*maxDate=\{hariIniSekolah\}/);
   });
 

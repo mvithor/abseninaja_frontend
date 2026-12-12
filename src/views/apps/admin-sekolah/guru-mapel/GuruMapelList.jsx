@@ -297,7 +297,7 @@ const GuruMapelList = () => {
             ))}
           </CustomSelect>
 
-          <CustomFormLabel htmlFor="offering_id" sx={{ mt: 1.85 }}>Offering (Mapel — Kelas)</CustomFormLabel>
+          <CustomFormLabel htmlFor="offering_id" sx={{ mt: 1.85 }}>Offering (Mapel dan Kelas)</CustomFormLabel>
           <CustomSelect
             id="offering_id"
             name="offering_id"

@@ -1,5 +1,8 @@
 import axiosInstance from 'src/utils/axiosInstance';
+import { buatBlobAman } from 'src/utils/berkas';
+import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { pesanGalat } from './perangkatAjarConfig';
+import { JEDA_CABUT_UNDUH_MS, namaDariContentDisposition, pastikanPdf } from './berkasPdf';
 
 // File perangkat ajar dilindungi token, jadi tidak bisa dibuka lewat <a href> biasa.
 // Ambil sebagai blob lewat axiosInstance (header Authorization ikut), lalu buat object URL.
@@ -9,24 +12,23 @@ export const ambilFileBlob = async (url) => {
   return { blob: res.data, namaFile: namaDariContentDisposition(res.headers?.['content-disposition']) };
 };
 
-const namaDariContentDisposition = (header) => {
-  if (!header) return null;
-  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header);
-  if (utf8) return decodeURIComponent(utf8[1]);
-  const biasa = /filename="?([^";]+)"?/i.exec(header);
-  return biasa ? biasa[1] : null;
+/**
+ * Berkas untuk penampil: hanya PDF sungguhan (tipe dan tanda `%PDF-`). Selain itu melempar galat berkode `BUKAN_PDF`
+ * dan tidak ada yang dipasang ke iframe.
+ */
+export const ambilPdfUntukPratinjau = async (url) => {
+  const { blob, namaFile } = await ambilFileBlob(url);
+  return { blob: await pastikanPdf(blob), namaFile };
 };
 
-export const unduhFile = async (url, namaCadangan = 'perangkat-ajar.pdf') => {
+/**
+ * Mengunduh berkas: nama dari header disanitasi, tipe di luar daftar putih dipaksa `application/octet-stream`, dan
+ * Object URL dicabut tertunda (bukan seketika) lewat `picuUnduhBlob`. `opsi` diteruskan untuk pengujian (doc, urlApi, jadwalkan).
+ */
+export const unduhFile = async (url, namaCadangan = 'perangkat-ajar.pdf', opsi = {}) => {
   const { blob, namaFile } = await ambilFileBlob(url);
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = namaFile || namaCadangan;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(objectUrl);
+  const aman = buatBlobAman(blob, blob?.type);
+  picuUnduhBlob(aman, namaFile || namaCadangan, { jedaCabutMs: JEDA_CABUT_UNDUH_MS, ...opsi });
 };
 
 /**

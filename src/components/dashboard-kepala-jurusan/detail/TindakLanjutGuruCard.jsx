@@ -93,21 +93,23 @@ const TindakLanjutGuruCard = ({
   // kosong daripada memaksakan kalimat positif tanpa data pendukung.
   if (!modeTindakLanjut && !adaKekuatanCompetency && !adaKekuatanBehavior) return null;
 
+  // Aksi "Tindak Lanjut" hanya tampil bila pemanggil menyediakan penangan yang benar-benar berbuat sesuatu. Tanpa
+  // penangan (backend belum menyediakan data guru pengampu) tombolnya tidak dirender, supaya tidak ada tombol aktif
+  // yang tidak berbuat apa-apa.
+  const bisaTindakLanjut = typeof onTindakLanjut === 'function';
   const handleClick = (payload) => {
-    if (typeof onTindakLanjut === 'function') {
-      onTindakLanjut({ ...payload, profilStatus, namaSiswa });
-    }
+    if (bisaTindakLanjut) onTindakLanjut({ ...payload, profilStatus, namaSiswa });
   };
 
   return (
     <Box sx={{ p: 2.5, borderRadius: '10px', backgroundColor: theme.palette.background.paper, boxShadow: theme.shadows[1] }}>
       <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 0.3 }}>
-        {modeTindakLanjut ? 'Rekomendasi Intervensi ke Guru' : 'Kekuatan Siswa'}
+        {modeTindakLanjut ? 'Rekomendasi Intervensi ke Guru' : 'Kekuatan Murid'}
       </Typography>
       <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', mb: 2 }}>
         {modeTindakLanjut
-          ? 'Dihasilkan oleh sistem, arahkan penuntasan kekurangan siswa ke guru yang bersangkutan'
-          : 'Dihasilkan oleh sistem, bekal utama siswa menuju PKL'}
+          ? 'Dihasilkan oleh sistem, arahkan penuntasan kekurangan murid ke guru yang bersangkutan'
+          : 'Dihasilkan oleh sistem, bekal utama murid menuju PKL'}
       </Typography>
 
       {modeTindakLanjut ? (
@@ -145,25 +147,27 @@ const TindakLanjutGuruCard = ({
                 </Box>
               )}
 
-              <Button
-                fullWidth
-                variant="outlined"
-                size="small"
-                endIcon={<IconArrowRight size={16} />}
-                onClick={() => handleClick({
-                  jenis: 'behavior',
-                  target: 'WALI_KELAS_BK',
-                  targetLabel: 'Wali Kelas / Guru BK',
-                  komponen: itemBehavior.map((item) => item.komponen),
-                })}
-                sx={{
-                  color: '#D97706',
-                  borderColor: '#FF7B0155',
-                  '&:hover': { color: '#D97706', borderColor: '#FF7B01', backgroundColor: '#FF7B010A' },
-                }}
-              >
-                Tindak Lanjut ke Wali Kelas / BK
-              </Button>
+              {bisaTindakLanjut && (
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  size="small"
+                  endIcon={<IconArrowRight size={16} />}
+                  onClick={() => handleClick({
+                    jenis: 'behavior',
+                    target: 'WALI_KELAS_BK',
+                    targetLabel: 'Wali Kelas / Guru BK',
+                    komponen: itemBehavior.map((item) => item.komponen),
+                  })}
+                  sx={{
+                    color: '#D97706',
+                    borderColor: '#FF7B0155',
+                    '&:hover': { color: '#D97706', borderColor: '#FF7B01', backgroundColor: '#FF7B010A' },
+                  }}
+                >
+                  Tindak Lanjut ke Wali Kelas / BK
+                </Button>
+              )}
             </Box>
           )}
 
@@ -217,27 +221,29 @@ const TindakLanjutGuruCard = ({
                           {item.rekomendasi}
                         </Typography>
                       )}
-                      <Button
-                        fullWidth
-                        variant="outlined"
-                        size="small"
-                        endIcon={<IconArrowRight size={16} />}
-                        onClick={() => handleClick({
-                          jenis: 'competency',
-                          target: 'GURU_PRODUKTIF',
-                          targetLabel: 'Guru Produktif',
-                          kodeUnit: item.kode_unit,
-                          judulUnit: item.judul_unit,
-                          statusUnit: item.status_unit,
-                        })}
-                        sx={{
-                          color: badgeCfg.color,
-                          borderColor: `${badgeCfg.color}55`,
-                          '&:hover': { color: badgeCfg.color, borderColor: badgeCfg.color, backgroundColor: `${badgeCfg.color}0A` },
-                        }}
-                      >
-                        Tindak Lanjut ke Guru Produktif
-                      </Button>
+                      {bisaTindakLanjut && (
+                        <Button
+                          fullWidth
+                          variant="outlined"
+                          size="small"
+                          endIcon={<IconArrowRight size={16} />}
+                          onClick={() => handleClick({
+                            jenis: 'competency',
+                            target: 'GURU_PRODUKTIF',
+                            targetLabel: 'Guru Produktif',
+                            kodeUnit: item.kode_unit,
+                            judulUnit: item.judul_unit,
+                            statusUnit: item.status_unit,
+                          })}
+                          sx={{
+                            color: badgeCfg.color,
+                            borderColor: `${badgeCfg.color}55`,
+                            '&:hover': { color: badgeCfg.color, borderColor: badgeCfg.color, backgroundColor: `${badgeCfg.color}0A` },
+                          }}
+                        >
+                          Tindak Lanjut ke Guru Produktif
+                        </Button>
+                      )}
                     </Box>
                   );
                 })}
@@ -265,7 +271,7 @@ const TindakLanjutGuruCard = ({
             <Box sx={{ width: 28, height: 28, borderRadius: '8px', backgroundColor: '#34C75914', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <IconStar size={16} color="#059669" />
             </Box>
-            <Typography variant="body2" fontWeight={700}>Unit dan komponen siswa ini</Typography>
+            <Typography variant="body2" fontWeight={700}>Unit dan komponen murid ini</Typography>
           </Box>
 
           {adaKekuatanCompetency && (

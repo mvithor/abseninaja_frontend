@@ -177,7 +177,7 @@ const RekapAbsensiList = () => {
   // CSV
   const downloadCSV = () => {
     const fileName = `Laporan_Absensi_${formatDate(startDate)}_sampai_${formatDate(endDate)}.csv`;
-    const header = `No, Nama Siswa, Total Hadir, Total Terlambat, Total Sakit, Total Izin, Total Tanpa Keterangan\n`;
+    const header = `No, Nama Murid, Total Hadir, Total Terlambat, Total Sakit, Total Izin, Total Tanpa Keterangan\n`;
     const rows = siswaData.map((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
       const terlambat = siswa.terlambat ?? 0;
@@ -217,7 +217,7 @@ const RekapAbsensiList = () => {
     doc.text(`Admin: ${adminName}`, 15, 32);
     doc.text(`Periode Rekap: ${tanggalRekap}`, 15, 39);
 
-    const tableColumn = ["No", "Nama Siswa", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
+    const tableColumn = ["No", "Nama Murid", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
     const tableRows = siswaData.map((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
       const terlambat = siswa.terlambat ?? 0;
@@ -268,7 +268,7 @@ const RekapAbsensiList = () => {
     printWindow.document.write('<html><head><title>Laporan Absensi</title></head><body>');
     printWindow.document.write('<h2>Laporan Absensi</h2>');
     printWindow.document.write('<table border="1" cellspacing="0" cellpadding="5">');
-    printWindow.document.write('<tr><th>No</th><th>Nama Siswa</th><th>Total Hadir</th><th>Total Terlambat</th><th>Total Sakit</th><th>Total Izin</th><th>Total Tanpa Keterangan</th></tr>');
+    printWindow.document.write('<tr><th>No</th><th>Nama Murid</th><th>Total Hadir</th><th>Total Terlambat</th><th>Total Sakit</th><th>Total Izin</th><th>Total Tanpa Keterangan</th></tr>');
 
     siswaData.forEach((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
@@ -310,7 +310,7 @@ const RekapAbsensiList = () => {
   };
 
   return (
-    <PageContainer title="Rekap Absensi" description="Lihat data laporan dan absensi siswa berdasarkan kelas.">
+    <PageContainer title="Rekap Absensi" description="Lihat data laporan dan absensi murid berdasarkan kelas.">
       <ParentCard title="Rekap Absensi">
         <Alerts error={error} />
         <RekapAbsensiGlobalTable
@@ -373,7 +373,7 @@ const RekapAbsensiList = () => {
                       <TableHead>
                         <TableRow>
                           <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>No</Typography></TableCell>
-                          <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Siswa</Typography></TableCell>
+                          <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Murid</Typography></TableCell>
                           <TableCell align='center'><Typography variant="h6" sx={{ fontSize: '1rem' }}>Total Hadir</Typography></TableCell>
                           <TableCell align='center'><Typography variant="h6" sx={{ fontSize: '1rem' }}>Total Terlambat</Typography></TableCell>
                           <TableCell align='center'><Typography variant="h6" sx={{ fontSize: '1rem' }}>Total Sakit</Typography></TableCell>
@@ -463,11 +463,11 @@ const RekapAbsensiList = () => {
                     columns={[
                       {
                         field: 'nama_siswa',
-                        headerName: 'Nama Siswa',
+                        headerName: 'Nama Murid',
                         width: 200,
                         renderHeader: () => (
                           <Typography sx={{ fontWeight: 'bold', fontSize: '1rem', textAlign: 'left' }}>
-                            Nama Siswa
+                            Nama Murid
                           </Typography>
                         ),
                       },

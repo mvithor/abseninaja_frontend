@@ -36,7 +36,13 @@ const AgendaTable = ({
 
   return (
     <Paper variant="outlined">
-      <TableContainer>
+      {/* Wilayah gulir mendatar (360 px): bernama dan dapat difokuskan agar pengguna papan ketik dapat menggulirnya. */}
+      <TableContainer
+        role="region"
+        aria-label="Tabel agenda, dapat digulir ke samping"
+        tabIndex={0}
+        sx={{ '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' } }}
+      >
         <Table>
           <TableHead>
             <TableRow>
@@ -52,14 +58,14 @@ const AgendaTable = ({
               <BarisPenuh><CircularProgress aria-label="Memuat agenda" /></BarisPenuh>
             ) : errorMessage ? (
               <BarisPenuh>
-                <Typography color="error" variant="h6">{errorMessage}</Typography>
+                <Typography color="error" variant="h6" role="alert">{errorMessage}</Typography>
                 <Button size="small" onClick={onCobaLagi}>Coba lagi</Button>
               </BarisPenuh>
             ) : agenda.length === 0 ? (
               <BarisPenuh><Typography variant="h6">{pesanKosong}</Typography></BarisPenuh>
             ) : (
               tampil.map((butir, indeks) => (
-                <TableRow key={butir.id}>
+                <TableRow key={butir.id} data-baris-agenda="">
                   <TableCell>
                     <Typography sx={SX_ISI}>{page * Math.max(rowsPerPage, 0) + indeks + 1}</Typography>
                   </TableCell>
@@ -79,14 +85,14 @@ const AgendaTable = ({
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
                       <Tooltip title="Edit" placement="bottom">
                         <span>
-                          <IconButton aria-label={`Edit ${judulAgendaTampil(butir.judul)}`} onClick={() => handleEdit(butir)} disabled={nonaktif}>
+                          <IconButton aria-label={`Edit ${judulAgendaTampil(butir.judul)}`} data-aksi="edit" onClick={() => handleEdit(butir)} disabled={nonaktif}>
                             <IconEdit width={18} aria-hidden="true" />
                           </IconButton>
                         </span>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
                         <span>
-                          <IconButton aria-label={`Hapus ${judulAgendaTampil(butir.judul)}`} onClick={() => handleDelete(butir)} disabled={nonaktif}>
+                          <IconButton aria-label={`Hapus ${judulAgendaTampil(butir.judul)}`} data-aksi="hapus" onClick={() => handleDelete(butir)} disabled={nonaktif}>
                             <IconTrash width={18} aria-hidden="true" />
                           </IconButton>
                         </span>

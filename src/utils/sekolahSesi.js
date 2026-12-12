@@ -35,6 +35,24 @@ export const normalisasiSekolahNama = (nilai) => {
 /** Kode bentuk pendidikan apa adanya (tanpa spasi tepi); kosong atau bukan teks menjadi null. */
 export const normalisasiBentukPendidikan = (nilai) => normalisasiSekolahNama(nilai);
 
+/**
+ * Apakah data sekolah dari server BARU sudah ada di sesi: nama atau bentuk pendidikan terisi. Server lama, sesi
+ * tersimpan sebelum SS-1, super admin, dan akun tanpa sekolah tidak punya keduanya, jadi `fiturAktif: []` pada mereka
+ * berarti "belum diketahui", bukan "semua fitur mati".
+ */
+export const sekolahDiketahuiDiSesi = (user) => (
+  normalisasiSekolahNama(user?.sekolahNama) !== null || normalisasiBentukPendidikan(user?.bentukPendidikan) !== null
+);
+
+/**
+ * Sesi MENYATAKAN fitur `kunci` mati: data sekolah diketahui, `fiturAktif` berupa larik, dan kunci tidak ada di
+ * dalamnya. Selain itu (larik hilang, sekolah null, server lama) hasilnya false: gerbang rute tidak boleh memblokir
+ * orang yang fiturnya sebenarnya menyala; server tetap memutuskan lewat 403 FITUR_TIDAK_AKTIF.
+ */
+export const fiturDinyatakanMati = (user, kunci) => (
+  Array.isArray(user?.fiturAktif) && sekolahDiketahuiDiSesi(user) && !adaFiturAktif(user.fiturAktif, kunci)
+);
+
 /** Larik kunci fitur: hanya teks tak kosong, tanpa kembar. Bukan larik (null, undefined, objek) menjadi []. */
 export const normalisasiFiturAktif = (nilai) => {
   if (!Array.isArray(nilai)) return [];
@@ -58,6 +76,7 @@ const FITUR_KOSONG = Object.freeze([]);
 export const pilihLabelJabatanKepala = (state) => labelJabatanKepala(state?.user?.bentukPendidikan);
 export const pilihLabelJabatanKepalaKecil = (state) => labelJabatanKepalaKecil(state?.user?.bentukPendidikan);
 export const pilihNamaSekolah = (state) => normalisasiSekolahNama(state?.user?.sekolahNama);
+export const pilihPresensiDinyatakanMati = (state) => fiturDinyatakanMati(state?.user, KUNCI_FITUR_PRESENSI_PEGAWAI);
 export const pilihFiturAktif = (state) => (
   Array.isArray(state?.user?.fiturAktif) ? state.user.fiturAktif : FITUR_KOSONG
 );

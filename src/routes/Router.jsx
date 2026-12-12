@@ -10,7 +10,10 @@ import { landingRoutes } from "../views/landing/routes";
 import { buatRuteAktivasi } from "./ruteAktivasi";
 import { JALUR_VERIFIKASI } from "../apps/verifikasi-dokumen/aturanVerifikasi";
 import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
+import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
+import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
+import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -333,7 +336,11 @@ const SiswaPKLList = Loadable(lazy(() => import('../views/apps/kepala-jurusan/si
 // Riwayat PKL
 const RiwayatPKLList = Loadable(lazy(() => import('../views/apps/kepala-jurusan/riwayat-pkl/RiwayatPklList')));
 // Pembekalan PKL
-const PembekalanPKL = Loadable(lazy(() => import('../views/apps/kepala-jurusan/pembekalan-pkl/PembekalanPKL')));
+// Fitur semu: hanya mengubah localStorage dan mengaku mengirim pemberitahuan. Rute dan modulnya hanya ada saat
+// pengembangan; `import.meta.env.DEV` bernilai false di build produksi, jadi chunk-nya tidak ikut dan URL-nya jatuh ke 404.
+const PembekalanPKL = import.meta.env.DEV
+  ? Loadable(lazy(() => import('../views/apps/kepala-jurusan/pembekalan-pkl/PembekalanPKL')))
+  : null;
 // Profil Siswa
 const ProfilSiswaList = Loadable(lazy(() => import('../views/apps/kepala-jurusan/profil-siswa/ProfilSiswaList')));
 const ProfilSiswaDetail = Loadable(lazy(() => import('../views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail')));
@@ -405,6 +412,8 @@ const Forbidden = Loadable(lazy(() => import('../views/authentication/Forbidden'
 // VD-W: fragmen `#kode=` pada /verifikasi/:nomor harus hilang dari URL SEBELUM BrowserRouter membaca lokasi (modul ini
 // dievaluasi saat index.jsx mengimpornya, jauh sebelum render pertama). Lihat apps/verifikasi-dokumen/penangkapKode.js.
 pasangPenangkapKode();
+// Rencana pembekalan dummy dari versi sebelumnya dihapus dari peramban produksi (lihat sisaPembekalan.js).
+if (!import.meta.env.DEV) bersihkanSisaPembekalan();
 
 const Router = [
     ...landingRoutes,
@@ -431,7 +440,7 @@ const Router = [
                 path: 'akun',
                 element: <ProtectedRoute />,
                 children: [
-                    { path: 'ganti-password', element: <GantiPassword /> },
+                    { path: 'ganti-password', element: <GerbangGantiSandiAkun><GantiPassword /></GerbangGantiSandiAkun> },
                 ]
             },
             {
@@ -579,7 +588,7 @@ const Router = [
                     { path: 'prestasi-Institusi/edit/:id', element: <PrestasiMadrasahEdit/> },
                     // Agenda Akademik
                     { path: 'agenda-akademik', element: <AgendaList/> },
-                    { path: 'presensi-pegawai', element: <PengaturanPresensiPegawai/> },
+                    { path: 'presensi-pegawai', element: <GerbangFiturPresensi portalAsal="admin-sekolah"><PengaturanPresensiPegawai/></GerbangFiturPresensi> },
                     // Tambah dan ubah hanya lewat dialog; tautan lama ke halaman form dialihkan ke daftar.
                     { path: 'agenda-akademik/tambah', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
                     { path: 'agenda-akademik/edit/:id', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
@@ -741,8 +750,8 @@ const Router = [
                     { path: 'siswa-pkl', element: <SiswaPKLList/> },
                     // Riwayat PKL
                     { path: 'riwayat-pkl', element: <RiwayatPKLList/> },
-                    // Pembekalan PKL
-                    { path: 'pembekalan-pkl', element: <PembekalanPKL/> },
+                    // Pembekalan PKL: hanya saat pengembangan (lihat komentar impor di atas)
+                    ...(import.meta.env.DEV ? [{ path: 'pembekalan-pkl', element: <PembekalanPKL/> }] : []),
                     // Profil Siswa
                     { path: 'profil-siswa', element: <ProfilSiswaList/> },
                     { path: 'profil-siswa/detail/:siswaId', element: <ProfilSiswaDetail/> }
@@ -798,17 +807,30 @@ const Router = [
                     { path: 'kehadiran-murid', element: <KepsekKehadiranMurid /> },
                     { path: 'murid-perlu-perhatian', element: <KepsekMuridPerluPerhatian /> },
                     { path: 'kinerja-guru', element: <KepsekKinerjaGuru /> },
-                    { path: 'kehadiran-pegawai', element: <KehadiranPegawai /> },
+                    { path: 'kehadiran-pegawai', element: <GerbangFiturPresensi portalAsal="kepala-sekolah"><KehadiranPegawai /></GerbangFiturPresensi> },
                     { path: 'pmb', element: <KepsekPmb /> },
                     { path: 'bantuan', element: <KepsekBantuan /> },
                 ]
             },
             {
                 path: 'dashboard/presensi-pegawai',
-                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
+                // Urutan pagar: (1) autentikasi dan peran, (2) gerbang fitur, (3) persona presensi, (4) halaman. Gerbang fitur
+                // berdiri SEBELUM pagar persona: guru berpersona ganda yang persona presensinya hilang bersama fitur melihat
+                // panel fitur mati, bukan dialihkan diam-diam ke portal guru. Persona tetap diperiksa sebelum halaman dipasang.
+                element: <ProtectedRoute allowedRoles={['pegawai']} />,
                 children: [
-                    { path: '', element: <PresensiHariIni /> },
-                    { path: 'riwayat', element: <RiwayatPresensi /> },
+                    {
+                        element: <GerbangFiturPresensi portalAsal="presensi-pegawai" />,
+                        children: [
+                            {
+                                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
+                                children: [
+                                    { path: '', element: <PresensiHariIni /> },
+                                    { path: 'riwayat', element: <RiwayatPresensi /> },
+                                ],
+                            },
+                        ],
+                    },
                 ]
             },
             {
