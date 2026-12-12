@@ -8,7 +8,12 @@
 import {
   buatGalatTanpaKirim, klasifikasiHasilTidakPasti, teksServerAman,
 } from '../../utils/hasilTidakPasti.js';
-import { LIMIT_PERHATIAN, paramPerhatian } from './aturanKepalaSekolah.js';
+import { HALAMAN_MAKS, LIMIT_PERHATIAN, paramPerhatian } from './aturanKepalaSekolah.js';
+import {
+  CAKUPAN, JEDA_BAWAAN_DETIK, detikDariRetryAfter, penyimpanTenggat,
+} from './tenggat.js';
+
+export { JEDA_BAWAAN_DETIK };
 
 export const DASAR = '/api/v1/kepala-sekolah';
 export const JALUR = Object.freeze({
@@ -59,8 +64,6 @@ export const PESAN_HASIL_TIDAK_PASTI = (
   + 'Muat ulang riwayat lalu periksa.'
 );
 
-export const JEDA_BAWAAN_DETIK = 2;
-const JEDA_MAKS_DETIK = 60;
 
 const KODE_SIBUK = 'DASHBOARD_SIBUK';
 const KODE_AUDIT = 'AUDIT_DASHBOARD_TIDAK_TERSEDIA';
@@ -78,14 +81,11 @@ function bacaHeader(headers, nama) {
 }
 
 /**
- * Detik tunggu dari header `Retry-After` (bilangan bulat detik). Tidak terbaca atau tidak masuk akal: bawaan 2 detik.
- * Dibatasi 1 sampai 60 detik supaya header aneh tidak mengunci layar.
+ * Detik tunggu dari header `Retry-After` (detik ATAU tanggal HTTP). Tidak terbaca: bawaan 2 detik. Nilai besar tidak
+ * dipotong (90 detik tetap 90); hanya dibatasi satu jam.
  */
-export function detikTunggu(headers, bawaan = JEDA_BAWAAN_DETIK) {
-  const mentah = bacaHeader(headers, 'retry-after');
-  const angka = typeof mentah === 'number' ? mentah : Number(String(mentah ?? '').trim());
-  if (mentah === null || mentah === '' || !Number.isFinite(angka) || angka < 0) return bawaan;
-  return Math.min(JEDA_MAKS_DETIK, Math.max(1, Math.ceil(angka)));
+export function detikTunggu(headers, sekarang = Date.now(), bawaan = JEDA_BAWAAN_DETIK) {
+  return detikDariRetryAfter(bacaHeader(headers, 'retry-after'), sekarang, bawaan);
 }
 
 /**
@@ -103,18 +103,22 @@ export function bacaGalat(err) {
     bisaUlangOtomatis: false, pesan: PESAN_MUAT_GAGAL,
   };
 
-  if (err?.tanpaKirim === true) return { ...info, pesan: err.message || PESAN_MUAT_GAGAL };
+  if (err?.tanpaKirim === true) {
+    // Tidak pernah dikirim; `tenggat` (detik) terisi bila ditahan oleh Retry-After yang masih berlaku.
+    const tenggat = Number.isFinite(err.tenggat) && err.tenggat > 0 ? err.tenggat : null;
+    return { ...info, tunggu: tenggat, bisaUlangOtomatis: tenggat !== null, pesan: err.message || PESAN_MUAT_GAGAL };
+  }
   if (status === null) return { ...info, bisaUlangOtomatis: true };
   if (status === 401) return { ...info, pesan: PESAN_SESI_BERAKHIR };
   if (status === 403) return { ...info, tanpaAkses: true, pesan: PESAN_TANPA_AKSES };
   if (status === 429) {
     return {
-      ...info, bisaUlangOtomatis: true, tunggu: detikTunggu(respons.headers), pesan: PESAN_TERLALU_BANYAK,
+      ...info, bisaUlangOtomatis: true, tunggu: detikTunggu(respons.headers), pesan: dariServer ?? PESAN_TERLALU_BANYAK,
     };
   }
   if (status === 503 && kode === KODE_SIBUK) {
     return {
-      ...info, sibuk: true, tunggu: detikTunggu(respons.headers), pesan: PESAN_SIBUK,
+      ...info, sibuk: true, tunggu: detikTunggu(respons.headers), pesan: dariServer ?? PESAN_SIBUK,
     };
   }
   if (status === 503 && kode === KODE_AUDIT) {
@@ -130,6 +134,21 @@ export function bacaGalat(err) {
 function galatKueri(err) {
   const info = bacaGalat(err);
   return Object.assign(new Error(info.pesan), { pesanPengguna: info.pesan, info });
+}
+
+/** Mencatat tenggat dari galat: 429 berlaku untuk semua permintaan, DASHBOARD_SIBUK untuk penulisan tindak lanjut. */
+function catatTenggat(err) {
+  const info = bacaGalat(err);
+  if (info.status === 429 && info.tunggu) penyimpanTenggat.catat(CAKUPAN.semua, info.tunggu);
+  if (info.sibuk && info.tunggu) penyimpanTenggat.catat(CAKUPAN.tulis, info.tunggu);
+  return info;
+}
+
+/** Galat kueri untuk permintaan yang ditahan karena Retry-After masih berlaku (tidak menyentuh server). */
+function galatTenggatKueri(sisa) {
+  const pesan = `${PESAN_TERLALU_BANYAK} Coba lagi dalam ${sisa} detik.`;
+  const info = { ...bacaGalat({ response: { status: 429 } }), tunggu: sisa, pesan };
+  return Object.assign(new Error(pesan), { pesanPengguna: pesan, info });
 }
 
 const galatBentuk = () => {
@@ -165,10 +184,14 @@ export const OPSI_KUERI_NAMA = Object.freeze({ ...OPSI_KUERI, gcTime: 60_000 });
 const adalahObjekBiasa = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
 
 async function ambil(klien, jalur, params, { bentuk }) {
+  // Jalur otomatis (ulang kueri) dan manual (refetch) melewati pemeriksaan yang sama.
+  const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua);
+  if (sisa > 0) throw galatTenggatKueri(sisa);
   let respons;
   try {
     respons = await klien.get(jalur, params ? { params } : undefined);
   } catch (err) {
+    catatTenggat(err);
     throw galatKueri(err);
   }
   const badan = respons?.data;
@@ -201,9 +224,12 @@ export const ambilPmb = (klien) => (
 );
 
 /** GET /murid/:siswaId/tindak-lanjut: satu halaman riwayat satu murid. */
-export function ambilRiwayat(klien, siswaId, { halaman = 1, limit = 10 } = {}) {
+/** Banyak baris riwayat per halaman; pemulihan hasil belum pasti memuat halaman 1 dengan limit yang sama. */
+export const LIMIT_RIWAYAT = 10;
+
+export function ambilRiwayat(klien, siswaId, { halaman = 1, limit = LIMIT_RIWAYAT } = {}) {
   if (!Number.isInteger(siswaId) || siswaId <= 0) return Promise.reject(galatKueri(buatGalatTanpaKirim(PESAN_MUAT_GAGAL)));
-  return ambil(klien, JALUR.tindakLanjut(siswaId), { limit, halaman }, { bentuk: Array.isArray });
+  return ambil(klien, JALUR.tindakLanjut(siswaId), { limit, halaman: Math.min(HALAMAN_MAKS, Math.max(1, halaman)) }, { bentuk: Array.isArray });
 }
 
 /** POST /murid/:siswaId/tindak-lanjut. `badan` dari `badanTindakLanjut`; galat dibaca `bacaGalatTulis`. */
@@ -211,7 +237,18 @@ export async function kirimTindakLanjut(klien, siswaId, badan) {
   if (!Number.isInteger(siswaId) || siswaId <= 0 || !badan?.status) {
     throw buatGalatTanpaKirim(PESAN_SIMPAN_GAGAL);
   }
-  const respons = await klien.post(JALUR.tindakLanjut(siswaId), badan);
+  const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua, CAKUPAN.tulis);
+  if (sisa > 0) {
+    const sibuk = penyimpanTenggat.sisaDetik(CAKUPAN.tulis) > 0;
+    throw Object.assign(buatGalatTanpaKirim(sibuk ? PESAN_SIBUK : PESAN_TERLALU_BANYAK), { tenggat: sisa });
+  }
+  let respons;
+  try {
+    respons = await klien.post(JALUR.tindakLanjut(siswaId), badan);
+  } catch (err) {
+    catatTenggat(err);
+    throw err;
+  }
   const isi = respons?.data;
   if (!adalahObjekBiasa(isi) || !adalahObjekBiasa(isi.data)) throw new Error(PESAN_BENTUK_ASING);
   return { data: isi.data, meta: adalahObjekBiasa(isi.meta) ? isi.meta : {} };
@@ -225,7 +262,10 @@ export function bacaGalatTulis(err) {
   const info = bacaGalat(err);
   const pastiTanpaTulis = info.sibuk || info.auditTidakTersedia;
   if (klasifikasiHasilTidakPasti(err).hasilTidakPasti && !pastiTanpaTulis) {
-    return { ...info, hasilTidakPasti: true, pesan: PESAN_HASIL_TIDAK_PASTI };
+    // `msg` server dipertahankan (bila ada) dan panduan pemulihan ditulis di sampingnya, tidak menggantinya.
+    const dariServer = info.status ? pesanServer(err?.response?.data) : null;
+    const pesan = dariServer ? `${dariServer} ${PESAN_HASIL_TIDAK_PASTI}` : PESAN_HASIL_TIDAK_PASTI;
+    return { ...info, hasilTidakPasti: true, pesan };
   }
   // Galat masukan (400, 404, 409, 422): pesan server menjelaskan sebabnya; pesan baku bila tidak ada.
   const galatMasukan = info.status !== null && info.status >= 400 && info.status < 500
