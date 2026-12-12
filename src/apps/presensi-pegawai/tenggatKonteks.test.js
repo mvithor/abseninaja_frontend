@@ -4,6 +4,7 @@
 import { Buffer } from 'node:buffer';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { QueryClient } from '@tanstack/react-query';
 import { muatModulUji } from '../../utils/ujiKomponen.js';
 
@@ -150,5 +151,93 @@ describe('yang tidak ikut tertahan', () => {
     await ambil(m.kueri.opsiHariIni(klien, 7));
     assert.equal(lain.sisaDetik('kinerja-peringkat'), 0);
     assert.equal(m.tenggat.penyimpanTenggatPresensi.sisaDetik('kinerja-peringkat'), 0);
+  });
+});
+
+// Axios 1.x mengisi `error.status` DAN `error.response.status`: galat ASLI (bukan objek tiruan) harus dikenali sebagai galat
+// mentah dan dibaca parser Retry-After yang sama, bukan dianggap "sudah diparse" karena `status` numerik.
+describe('galat Axios ASLI (AxiosError dan AxiosHeaders)', () => {
+  const galatAsli = (headers) => {
+    const config = { url: '/api/v1/presensi-pegawai/konteks', headers: new AxiosHeaders() };
+    const response = { status: 429, statusText: 'Too Many Requests', data: { msg: 'Terlalu banyak permintaan presensi.', kode: 'BATAS_LAJU_PRESENSI' }, headers: new AxiosHeaders(headers), config };
+    return new AxiosError('Request failed with status code 429', AxiosError.ERR_BAD_REQUEST, config, {}, response);
+  };
+  const sisa = () => m.tenggat.penyimpanTenggatPresensi.sisaDetik(m.tenggat.cakupanBacaPresensi(7));
+
+  it('kontrol: galat asli memang membawa status di dua tempat (alasan jalur lama keliru)', () => {
+    const e = galatAsli({ 'Retry-After': '20' });
+    assert.equal(e.status, 429);
+    assert.equal(e.response.status, 429);
+    assert.equal(e.response.headers.get('retry-after'), '20');
+    assert.equal(Object.hasOwn(e, 'jedaMs'), false);
+  });
+
+  for (const [nama, headers, harapan] of [
+    ['Retry-After 20 detik', { 'Retry-After': '20' }, 20],
+    ['Retry-After tanggal HTTP 45 detik ke depan', () => ({ 'Retry-After': new Date(Date.now() + 45 * MS).toUTCString() }), 45],
+    ['tanpa header: bawaan 10 detik', {}, 10],
+  ]) {
+    it(`konteks SAJA, ${nama}: tenggat ${harapan} detik dan tidak ada GET Hari Ini, Riwayat, maupun konteks sampai habis`, async () => {
+      const header = typeof headers === 'function' ? headers() : headers;
+      perilaku = () => galatAsli(header);
+      const galat = await konteks(TOKEN_SAJA);
+      assert.equal(galat.status, 429);
+      assert.ok(Math.abs(sisa() - harapan) <= 1, `sisa ${sisa()} detik, harapan ${harapan}`);
+      assert.equal(permintaan.length, 1);
+      perilaku = () => ({ data: { data: { keadaan: 'BISA_MASUK', daftar: [], persona: [] } } });
+      // Detik pertama (jalur lama salah mencatat 1 detik), detik kedua, lalu sedetik sebelum habis: semua bacaan tertahan tanpa GET.
+      let berlalu = 0;
+      for (const sasaran of [1, 2, harapan - 1]) {
+        mock.timers.tick((sasaran - berlalu) * MS);
+        berlalu = sasaran;
+        assert.equal((await ambil(m.kueri.opsiHariIni(klien, 7)))?.status, 429, `Hari Ini pada detik ${sasaran}`);
+        assert.equal((await ambil(m.kueri.opsiRiwayatSaya(klien, 7, '2026-12')))?.status, 429);
+        assert.equal((await konteks(TOKEN_SAJA))?.status, 429);
+      }
+      assert.equal(permintaan.length, 1, 'tidak ada GET selama tenggat');
+      mock.timers.tick((harapan + 1 - berlalu) * MS);
+      assert.equal(await konteks(TOKEN_SAJA), null, 'sesudah tenggat GET dikirim lagi');
+      assert.equal(permintaan.length, 2);
+    });
+  }
+
+  it('lintas endpoint, arah layar ke konteks: AxiosError asli dari Hari Ini menahan GET konteks presensi', async () => {
+    perilaku = () => galatAsli({ 'Retry-After': '20' });
+    const galat = await ambil(m.kueri.opsiHariIni(klien, 7));
+    assert.equal(galat.status, 429);
+    assert.equal(galat.jedaMs, 20 * MS);
+    assert.equal(sisa(), 20);
+    perilaku = () => ({ data: { data: { persona: [] } } });
+    assert.equal((await konteks(TOKEN_SAJA))?.status, 429);
+    assert.equal(permintaan.length, 1);
+  });
+
+  it('lintas endpoint, arah konteks ke layar: AxiosError asli dari konteks menahan Hari Ini, Riwayat, rekap kepala', async () => {
+    perilaku = () => galatAsli({ 'Retry-After': '20' });
+    await konteks(TOKEN_SAJA);
+    perilaku = () => ({ data: { data: { keadaan: 'BISA_MASUK', daftar: [] } } });
+    for (const opsi of [m.kueri.opsiHariIni(klien, 7), m.kueri.opsiRiwayatSaya(klien, 7, '2026-12'), m.kueri.opsiRekap(klien, 7, '2026-12-12')]) {
+      assert.equal((await ambil(opsi))?.status, 429);
+    }
+    assert.equal(permintaan.length, 1);
+  });
+
+  it('jalur galat yang sudah dinormalisasi tetap dipertahankan (jedaMs dari parser layar dipakai apa adanya)', async () => {
+    perilaku = () => galatAsli({ 'Retry-After': '33' });
+    await ambil(m.kueri.opsiHariIni(klien, 7));
+    assert.equal(sisa(), 33);
+    await m.tenggat.jalankanBacaDenganTenggat(m.tenggat.cakupanBacaPresensi(9), async () => {
+      throw Object.assign(new Error('x'), { status: 429, jedaMs: 12 * MS });
+    }).catch(() => {});
+    assert.equal(m.tenggat.penyimpanTenggatPresensi.sisaDetik(m.tenggat.cakupanBacaPresensi(9)), 12);
+  });
+
+  it('galat Axios non-429 (500) dan jaringan putus tanpa respons tidak memasang tenggat', async () => {
+    const config = { url: '/x', headers: new AxiosHeaders() };
+    perilaku = () => new AxiosError('x', AxiosError.ERR_BAD_RESPONSE, config, {}, { status: 500, data: {}, headers: new AxiosHeaders(), config });
+    await konteks(TOKEN_SAJA);
+    perilaku = () => new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
+    await konteks(TOKEN_SAJA);
+    assert.equal(sisa(), 0);
   });
 });

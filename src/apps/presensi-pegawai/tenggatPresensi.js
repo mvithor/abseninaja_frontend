@@ -49,9 +49,11 @@ export async function jalankanBacaDenganTenggat(cakupan, jalankan, penyimpan = p
   try {
     return await jalankan();
   } catch (galat) {
-    // Galat sudah diparse (`galatKueri`, membawa status dan jedaMs) atau galat axios mentah (mis. GET konteks): keduanya
-    // dibaca dengan parser yang sama, `bacaGalat`, supaya Retry-After (detik atau tanggal HTTP) diperlakukan sama.
-    const info = typeof galat?.status === 'number' ? galat : bacaGalat(galat);
+    // Dua bentuk galat: (1) sudah dinormalisasi `galatKueri`/`bacaGalat` (membawa `jedaMs`, tanpa `response`), dipakai apa
+    // adanya; (2) galat mentah, mis. AxiosError dari GET konteks. Axios 1.x mengisi `status` DAN `response.status` pada galat
+    // mentah, jadi `status` numerik BUKAN tanda sudah diparse: yang menentukan adalah ada tidaknya `jedaMs`. Galat mentah dibaca
+    // `bacaGalat`, parser Retry-After yang sama (detik, tanggal HTTP, bawaan 10 detik, batas 300 detik).
+    const info = galat !== null && typeof galat === 'object' && Object.hasOwn(galat, 'jedaMs') ? galat : bacaGalat(galat);
     if (info.status === 429) {
       const detik = Math.max(1, Math.ceil((Number(info.jedaMs) || 0) / 1000));
       penyimpan.catat(cakupan, detik, sesiKirim);
