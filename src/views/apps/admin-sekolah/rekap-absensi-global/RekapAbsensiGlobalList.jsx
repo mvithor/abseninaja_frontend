@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -15,12 +15,14 @@ import {
   Paper,
   Typography,
   DialogTitle,
+  Alert,
 } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import { DataGrid } from '@mui/x-data-grid'; 
 import Grid from "@mui/material/Grid";
-import { muatPustakaPdf, PESAN_GAGAL_MUAT_PDF } from 'src/utils/pustakaPdf';
+import { muatPustakaPdf, galatMuatPdf, galatBuatPdf } from 'src/utils/pustakaPdf';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
@@ -69,6 +71,21 @@ const RekapAbsensiList = () => {
   const [downloadFormat, setDownloadFormat] = useState('pdf');
   // Pustaka PDF dimuat saat tombol ditekan (bukan di entri aplikasi); tombol dinonaktifkan selama memuat.
   const [isMemuatPdf, setIsMemuatPdf] = useState(false);
+  // Galat ekspor ditampilkan sebagai alert DI DALAM dialog (halaman di belakang dialog aria-hidden): { tahap, pesan, tawarkanMuatUlang }.
+  const [galatEkspor, setGalatEkspor] = useState(null);
+  // Ekspor PDF yang sedang berjalan: { dibatalkan }. Dibatalkan saat dialog ditutup atau halaman dilepas; hasil yang terlambat dibuang.
+  const eksporAktif = useRef(null);
+
+  const batalkanEkspor = () => {
+    if (eksporAktif.current) eksporAktif.current.dibatalkan = true;
+    eksporAktif.current = null;
+    setIsMemuatPdf(false);
+    setGalatEkspor(null);
+  };
+
+  useEffect(() => () => {
+    if (eksporAktif.current) eksporAktif.current.dibatalkan = true;
+  }, []);
 
   // Fetch data kelas
   const { data: kelasRekap = [], isLoading, isError } = useQuery(opsiRekapKelas(axiosInstance));
@@ -147,10 +164,10 @@ const RekapAbsensiList = () => {
   // Unduh laporan
   const handleDownload = () => {
     if (siswaData.length === 0) {
-      setError('Tidak ada data untuk diunduh');
-      setTimeout(() => setError(''), 3000);
+      setGalatEkspor({ tahap: 'data', pesan: 'Tidak ada data untuk diunduh', tawarkanMuatUlang: false });
       return;
     }
+    setGalatEkspor(null);
     if (downloadFormat === 'csv') downloadCSV();
     else if (downloadFormat === 'pdf') unduhPDF();
     else if (downloadFormat === 'print') printReport();
@@ -180,31 +197,46 @@ const RekapAbsensiList = () => {
     document.body.removeChild(link);
   };
 
-  // PDF: pustaka dimuat sesuai permintaan; galat muat ditampilkan, perilaku ekspor sesudahnya tidak berubah.
+  // PDF: pustaka dimuat sesuai permintaan. Data dan sesi dipotret saat klik; bila dialog ditutup, halaman dilepas, atau sesi
+  // berganti selama impor berjalan, hasilnya dibuang diam-diam dan doc.save tidak dipanggil.
   const unduhPDF = async () => {
-    if (isMemuatPdf) return;
+    if (eksporAktif.current) return;
+    const masihSahSesi = rekamSesi();
+    const ekspor = { dibatalkan: false };
+    eksporAktif.current = ekspor;
+    const berlaku = () => !ekspor.dibatalkan && masihSahSesi();
+    const potret = { siswaData, namaSekolah, startDate, endDate, adminName: user?.name };
+    setGalatEkspor(null);
     setIsMemuatPdf(true);
     try {
-      const { jsPDF, autoTable } = await muatPustakaPdf();
-      downloadPDF(jsPDF, autoTable);
-    } catch (err) {
-      console.error(err);
-      setError(PESAN_GAGAL_MUAT_PDF);
-      setTimeout(() => setError(''), 5000);
+      let pustaka;
+      try {
+        pustaka = await muatPustakaPdf();
+      } catch (err) {
+        if (berlaku()) {
+          console.error(err);
+          setGalatEkspor(galatMuatPdf(err));
+        }
+        return;
+      }
+      if (!berlaku()) return;
+      try {
+        downloadPDF(pustaka.jsPDF, pustaka.autoTable, potret, berlaku);
+      } catch (err) {
+        console.error(err);
+        if (berlaku()) setGalatEkspor(galatBuatPdf());
+      }
     } finally {
-      setIsMemuatPdf(false);
+      if (!ekspor.dibatalkan && eksporAktif.current === ekspor) {
+        eksporAktif.current = null;
+        setIsMemuatPdf(false);
+      }
     }
   };
 
-  const downloadPDF = (jsPDF, autoTable) => {
-    if (siswaData.length === 0) {
-      setError("Tidak ada data untuk diunduh");
-      setTimeout(() => setError(""), 3000);
-      return;
-    }
-
+  const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, startDate, endDate, adminName: namaAdmin }, berlaku) => {
     const doc = new jsPDF();
-    const adminName = user?.name || "Admin Tidak Diketahui";
+    const adminName = namaAdmin || "Admin Tidak Diketahui";
     const tanggalRekap = `${format(startDate, "dd MMMM yyyy")} - ${format(endDate, "dd MMMM yyyy")}`;
     const currentDate = format(new Date(), "dd MMMM yyyy HH:mm");
 
@@ -258,6 +290,7 @@ const RekapAbsensiList = () => {
 
     addFooter(doc);
     const fileName = `Laporan_Absensi_${tanggalRekap.replace(/\s/g, "_")}.pdf`;
+    if (!berlaku()) return;
     doc.save(fileName);
   };
 
@@ -293,6 +326,7 @@ const RekapAbsensiList = () => {
 
   // Tutup modal
   const handleCloseModal = () => {
+    batalkanEkspor();
     setModalOpen(false);
     setSiswaData([]);
     setTanggalArray([]);
@@ -301,6 +335,7 @@ const RekapAbsensiList = () => {
   };
   
   const closeModal = () => {
+    batalkanEkspor();
     setModalOpen(false);
     setSiswaData([]);
     setTanggalArray([]);
@@ -361,6 +396,30 @@ const RekapAbsensiList = () => {
                   </Button>
                 </Grid>
               </Grid>
+
+              {galatEkspor && (
+                <Alert
+                  severity="error"
+                  role="alert"
+                  sx={{ mb: 2 }}
+                  action={
+                    <Stack direction="row" spacing={1}>
+                      {galatEkspor.tahap !== 'data' && (
+                        <Button color="inherit" size="small" onClick={unduhPDF}>
+                          Coba lagi
+                        </Button>
+                      )}
+                      {galatEkspor.tawarkanMuatUlang && (
+                        <Button color="inherit" size="small" onClick={() => window.location.reload()}>
+                          Muat ulang halaman
+                        </Button>
+                      )}
+                    </Stack>
+                  }
+                >
+                  {galatEkspor.pesan}
+                </Alert>
+              )}
 
               {/* Tabel Laporan */}
               {isFetching ? (

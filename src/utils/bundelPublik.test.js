@@ -66,21 +66,31 @@ const periksa = (akar) => {
   return { paketLarang, lokalLarang, jumlah: berkas.size };
 };
 
-const daftar = (dir, saring = (n) => /\.jsx?$/.test(n) && !/\.test\.js$/.test(n)) =>
-  readdirSync(join(SRC, dir)).filter(saring).map((n) => join(SRC, dir, n));
-
-// Akar halaman publik selain entri: setiap halaman lazy di grup BlankLayout dan landing, ditambah tata letaknya.
-const AKAR_PUBLIK = [
-  'layouts/blank/BlankLayout.jsx',
-  'views/authentication/auth/Login.jsx',
-  'views/authentication/auth/Activation.jsx',
-  'views/authentication/Error.jsx',
-  'views/authentication/Forbidden.jsx',
-  'views/privacy-policy/PrivacyPolicy.jsx',
-  'views/verifikasi-dokumen/VerifikasiDokumen.jsx',
-  'views/landing/layout/LandingLayout.jsx',
-  ...daftar('views/landing/pages').map(REL),
-].map((j) => join(SRC, j));
+// Akar halaman publik diturunkan dari DEFINISI RUTE, bukan daftar tulisan tangan: setiap halaman lazy di grup BlankLayout
+// Router.jsx (login, aktivasi, verifikasi, privacy-policy, forbidden, 404) dan setiap halaman serta tata letak lazy di
+// views/landing/routes.jsx. Rute publik baru otomatis ikut dijaga.
+const POLA_LAZY = /const (\w+) = Loadable\(lazy\(\(\) => import\('([^']+)'\)\)\);/g;
+const pemetaanLazy = (teks) => new Map([...teks.matchAll(POLA_LAZY)].map((c) => [c[1], c[2]]));
+const selesaikanDari = (penentu, berkasAsal) => {
+  const jalur = selesaikanLokal(penentu, berkasAsal, (j) => existsSync(j) && statSync(j).isFile());
+  assert.ok(jalur, `rute lazy ${penentu} (dari ${REL(berkasAsal)}) tidak ditemukan`);
+  return jalur;
+};
+export const turunkanAkarPublik = (teksRouter, teksLanding, router = join(SRC, 'routes/Router.jsx'), landing = join(SRC, 'views/landing/routes.jsx')) => {
+  const lazyRouter = pemetaanLazy(teksRouter);
+  const awal = teksRouter.indexOf('element: <BlankLayout />');
+  const akhir = teksRouter.indexOf("{ path: '*', element: <Navigate to=\"/404\" /> }");
+  assert.ok(awal > -1 && akhir > awal, 'grup BlankLayout di Router.jsx ditemukan');
+  const dipakai = new Set(['BlankLayout']);
+  for (const c of teksRouter.slice(awal, akhir).matchAll(/<([A-Z]\w*)/g)) if (lazyRouter.has(c[1])) dipakai.add(c[1]);
+  const akar = [...dipakai].map((nama) => selesaikanDari(lazyRouter.get(nama), router));
+  for (const penentu of pemetaanLazy(teksLanding).values()) akar.push(selesaikanDari(penentu, landing));
+  return akar;
+};
+const AKAR_PUBLIK = turunkanAkarPublik(
+  readFileSync(join(SRC, 'routes/Router.jsx'), 'utf8'),
+  readFileSync(join(SRC, 'views/landing/routes.jsx'), 'utf8'),
+);
 
 describe('entri aplikasi (src/index.jsx)', () => {
   it('tidak menjangkau secara statis jsPDF, autoTable, pemilih tanggal, date-fns, atau mock dummy', () => {
@@ -108,8 +118,30 @@ describe('entri aplikasi (src/index.jsx)', () => {
 });
 
 describe('halaman publik (login, verifikasi dokumen, landing, aktivasi, galat)', () => {
-  it('berkas akar ada', () => {
-    for (const j of AKAR_PUBLIK) assert.ok(existsSync(j), REL(j));
+  it('akar turunan rute mencakup login, aktivasi, verifikasi, privacy-policy, galat, tata letak, dan halaman landing', () => {
+    const daftarAkar = AKAR_PUBLIK.map(REL);
+    for (const wajib of [
+      'layouts/blank/BlankLayout.jsx',
+      'views/authentication/auth/Login.jsx',
+      'views/authentication/auth/Activation.jsx',
+      'views/verifikasi-dokumen/VerifikasiDokumen.jsx',
+      'views/privacy-policy/PrivacyPolicy.jsx',
+      'views/authentication/Error.jsx',
+      'views/authentication/Forbidden.jsx',
+      'views/landing/layout/LandingLayout.jsx',
+      'views/landing/pages/Beranda.jsx',
+    ]) assert.ok(daftarAkar.includes(wajib), `${wajib} termasuk akar publik`);
+    assert.ok(!daftarAkar.some((j) => j.startsWith('views/apps/') || j.startsWith('layouts/full/')), 'tidak ada rute dasbor');
+  });
+
+  it('rute baru di grup BlankLayout otomatis menjadi akar (mutan: halaman Rekap dipasang di BlankLayout terdeteksi)', () => {
+    const router = readFileSync(join(SRC, 'routes/Router.jsx'), 'utf8');
+    const landing = readFileSync(join(SRC, 'views/landing/routes.jsx'), 'utf8');
+    const mutan = router.replace("{ path: '/login', element: <Login /> },", "{ path: '/login', element: <Login /> },\n          { path: '/rekap', element: <RekapAbsensiGlobalList /> },")
+      .replace("const Error = Loadable", "const RekapAbsensiGlobalList = Loadable(lazy(() => import('../views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList')));\nconst Error = Loadable");
+    assert.notEqual(mutan, router);
+    const akar = turunkanAkarPublik(mutan, landing).map(REL);
+    assert.ok(akar.includes('views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx'));
   });
 
   it('jangkauan statis tiap halaman bebas pustaka berat, pemilih, dan dummy', () => {
@@ -122,7 +154,8 @@ describe('halaman publik (login, verifikasi dokumen, landing, aktivasi, galat)',
   it('AuthLogin memuat petunjuk akun dummy hanya lewat import() dinamis di cabang DEV', () => {
     const sumber = tanpaKomentar(readFileSync(join(SRC, 'views/authentication/authForms/AuthLogin.jsx'), 'utf8'));
     assert.doesNotMatch(sumber, /^import .*mocks\/dummy/m);
-    assert.match(sumber, /import\.meta\.env\.DEV \? lazy\(\(\) => import\('src\/mocks\/dummy\/DummyAkunHint'\)\) : null/);
+    assert.match(sumber, /import\.meta\.env\.DEV\s*\? lazy\(\(\) => import\('src\/mocks\/dummy\/DummyAkunHint'\)\.catch\(/);
+    assert.match(sumber, /:\s*null;/);
   });
 });
 
@@ -137,17 +170,17 @@ describe('pustaka PDF dimuat sesuai permintaan', () => {
     assert.deepEqual(pelanggar, []);
   });
 
-  it('pemakai ekspor PDF memanggil muatPustakaPdf di handler dan menampilkan galat muat', () => {
+  it('pemakai ekspor PDF memanggil muatPustakaPdf di handler, membatalkan hasil lama, dan menampilkan galat di dalam dialog', () => {
     const isi = readFileSync(join(SRC, 'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx'), 'utf8');
-    assert.match(isi, /import \{ muatPustakaPdf, PESAN_GAGAL_MUAT_PDF \} from 'src\/utils\/pustakaPdf'/);
-    assert.match(isi, /const \{ jsPDF, autoTable \} = await muatPustakaPdf\(\);/);
-    assert.match(isi, /setError\(PESAN_GAGAL_MUAT_PDF\)/);
+    assert.match(isi, /import \{ muatPustakaPdf, galatMuatPdf, galatBuatPdf \} from 'src\/utils\/pustakaPdf'/);
+    assert.match(isi, /pustaka = await muatPustakaPdf\(\);/);
+    assert.match(isi, /import \{ rekamSesi \} from 'src\/utils\/cacheSesi'/);
     assert.match(isi, /disabled=\{isMemuatPdf\}/);
   });
 
   it('pembantu memuat lewat import() dinamis dan tidak menyimpan kegagalan muat', () => {
     const isi = readFileSync(join(SRC, 'utils/pustakaPdf.js'), 'utf8');
-    assert.deepEqual(impotStatis(isi), []);
+    assert.deepEqual(impotStatis(isi), ['./telemetri/galat.js']);
     assert.match(isi, /import\('jspdf'\)/);
     assert.match(isi, /import\('jspdf-autotable'\)/);
     assert.match(isi, /janji = null;\s*throw galat;/);

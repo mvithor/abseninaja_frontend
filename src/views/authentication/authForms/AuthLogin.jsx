@@ -31,7 +31,12 @@ import { bolehKosongkanSesiBerakhir, hapusPenandaSesiBerakhir } from 'src/utils/
 const FormGantiSandiAwal = lazy(() => import('src/apps/auth/FormGantiSandiAwal'));
 // Petunjuk akun dummy: hanya dev, dimuat lewat import() dinamis di dalam cabang DEV. `import.meta.env.DEV` false saat build,
 // jadi modul dummy dan daftar akun beserta kata sandinya tidak ikut bundel produksi (penjaga: bundelPublik.test.js).
-const DummyAkunHint = import.meta.env.DEV ? lazy(() => import('src/mocks/dummy/DummyAkunHint')) : null;
+// Petunjuk bersifat opsional: bila impor gagal (modul diganti saat HMR atau permintaan modul gagal), petunjuk dilewati dan
+// form login tetap tampil, tidak sampai ke ErrorBoundary akar.
+const TanpaPetunjuk = () => null;
+const DummyAkunHint = import.meta.env.DEV
+  ? lazy(() => import('src/mocks/dummy/DummyAkunHint').catch(() => ({ default: TanpaPetunjuk })))
+  : null;
 
 const AuthLogin = ({ title, subtitle, subtext }) => {
   const [email, setEmail] = useState('');
