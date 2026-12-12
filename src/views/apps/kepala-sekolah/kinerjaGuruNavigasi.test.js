@@ -304,6 +304,7 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     kedua.selesai();
     await l.tungguSampai(() => /Nama Baru/.test(l.teks()), 'hasil baru tampil');
     assert.equal(l.gets(PERINGKAT), 2, 'GET baru');
+    assert.match(l.teks(), /Nama Baru/);
     assert.doesNotMatch(l.teks(), /Nama Lama/);
     assert.equal(l.store.getState().user.userId, 7, 'persona Redux tidak berubah selama itu');
   });
