@@ -16,6 +16,8 @@ import MenuitemsKepalaSekolah from './MenuItemsKepalaSekolah';
 import MenuitemsWakaKurikulum from './MenuItemsWakaKurikulum';
 import MenuitemsGuruBk from './MenuItemsGuruBk';
 import MenuitemsAdminKantin from './MenuItemsAdminKantin';
+import MenuitemsPresensiPegawai from './MenuItemsPresensiPegawai';
+import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
@@ -38,6 +40,7 @@ const MENU_BY_PORTAL = {
   'waka-kurikulum': MenuitemsWakaKurikulum,
   'guru-bk': MenuitemsGuruBk,
   'admin-kantin': MenuitemsAdminKantin,
+  'presensi-pegawai': MenuitemsPresensiPegawai,
 };
 
 const SidebarItems = () => {
@@ -83,9 +86,12 @@ const SidebarItems = () => {
   // belum membawa persona itu (mis. daftar persona dari server belum menyegarkan), probe /lad/ping tetap menambahkan
   // menu LAD seperti dulu, tetapi tidak pernah dobel dengan menu dari portal.
   // Akun yang hanya punya portal Arsip tidak di-probe dan tidak pernah mendapat menu LAD.
+  // Sesi presensi terbatas (`aksesPresensiWeb: "SAJA"`) tidak boleh memanggil rute di luar /api/v1/presensi-pegawai:
+  // probe LAD dimatikan supaya tidak menimbulkan 403 SESI_PRESENSI_SAJA.
   const hanyaArsip = hanyaPortalArsip(user);
-  const { boleh } = useAksesLad({ aktif: !hanyaArsip });
-  const bolehLad = boleh && !hanyaArsip;
+  const sesiTerbatas = sesiPresensiSaja(user?.accessToken);
+  const { boleh } = useAksesLad({ aktif: !hanyaArsip && !sesiTerbatas });
+  const bolehLad = boleh && !hanyaArsip && !sesiTerbatas;
   const adaPortalLad = getUserPortals(user).some((portal) => portal.key === 'guru-lad');
   const menuItems = gabungMenuLad(menuPortal, MenuitemsGuruLad, { bolehLad, adaPortalLad });
 

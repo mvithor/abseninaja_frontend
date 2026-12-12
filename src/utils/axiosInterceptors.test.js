@@ -81,6 +81,7 @@ test('interceptor response tidak memicu forceLogout untuk 401 pada endpoint publ
     { config: { url: '/api/v1/login' }, response: { status: 401 }, message: 'Unauthorized' },
     { config: { url: '/api/v1/auth/ganti-sandi-awal' }, response: { status: 401 }, message: 'Unauthorized' },
     { config: { url: '/api/v1/logout' }, response: { status: 401 }, message: 'Unauthorized' },
+    { config: { url: '/api/v1/presensi-pegawai/logout' }, response: { status: 401 }, message: 'Unauthorized' },
     {
       config: { url: '/api/v1/auth/ganti-sandi' },
       response: { status: 401, data: { kode: 'SANDI_LAMA_SALAH' } },
@@ -352,4 +353,24 @@ test('endpoint publik dan permintaan keluar tidak terpengaruh ikatan sesi', () =
   assert.deepEqual(publik.headers, {});
   const keluar = pencegat({ url: '/api/v1/logout', headers: {} });
   assert.equal(keluar.headers.Authorization, 'Bearer token-aktif');
+});
+
+test('logout sesi presensi terbatas dikenali sebagai logout, rute presensi lain tetap memicu forceLogout pada 401', async () => {
+  let keluarDipanggil = 0;
+  const onError = buatResponseErrorInterceptor({
+    forceLogout: () => { keluarDipanggil += 1; },
+    getAccessToken: () => 'jwt-aktif',
+    logError: () => {},
+  });
+  await assert.rejects(() => onError({
+    config: { url: '/api/v1/presensi-pegawai/logout', headers: { Authorization: 'Bearer jwt-aktif' } },
+    response: { status: 401 }, message: 'Unauthorized',
+  }));
+  assert.equal(keluarDipanggil, 0);
+  // kontrol positif: 401 pada rute presensi biasa tetap mengakhiri sesi
+  await assert.rejects(() => onError({
+    config: { url: '/api/v1/presensi-pegawai/hari-ini', headers: { Authorization: 'Bearer jwt-aktif' } },
+    response: { status: 401 }, message: 'Unauthorized',
+  }));
+  assert.equal(keluarDipanggil, 1);
 });

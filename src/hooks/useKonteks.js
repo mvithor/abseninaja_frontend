@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { setDaftarPersona } from 'src/store/apps/user/userSlice';
+import { jalurKonteks } from 'src/apps/presensi-pegawai/sesiPresensi';
 
 // Waktu segar sengaja sama dengan TTL cache persona di backend (60 detik): bertanya lebih
 // sering tidak memberi data yang lebih baru.
@@ -28,9 +29,10 @@ export default function useKonteks() {
 
   const { data } = useQuery({
     // userId di kunci: pengguna lain di browser yang sama tidak boleh memakai hasil orang sebelumnya.
-    queryKey: ['konteks', userId],
+    queryKey: ['konteks', userId, jalurKonteks(accessToken)],
     queryFn: async () => {
-      const response = await axiosInstance.get('/api/v1/konteks');
+      // Sesi presensi terbatas (`aksesPresensiWeb: "SAJA"`) hanya boleh memanggil jalur kembarnya; router lain menjawab 403.
+      const response = await axiosInstance.get(jalurKonteks(accessToken));
       return response.data?.data;
     },
     enabled: aktif,

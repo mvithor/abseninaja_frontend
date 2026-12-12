@@ -1,0 +1,89 @@
+// Sesi terbatas presensi (`aksesPresensiWeb: "SAJA"`): tata letak tidak boleh memanggil rute di luar
+// /api/v1/presensi-pegawai/*. Uji ini membaca sumber tata letak (tidak dapat menjalankan peramban) dan menjaga dua hal:
+// (1) setiap pemanggil otomatis yang dikenal sudah dialihkan atau dimatikan untuk sesi SAJA, (2) pemanggil otomatis
+// BARU di tata letak membuat uji ini gagal sampai ditinjau.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const AKAR = fileURLToPath(new URL('../../../', import.meta.url));
+const baca = (rel) => readFileSync(join(AKAR, rel), 'utf8');
+
+const semuaSumber = (dir, hasil = []) => {
+  for (const nama of readdirSync(dir)) {
+    const p = join(dir, nama);
+    if (statSync(p).isDirectory()) semuaSumber(p, hasil);
+    else if (/\.(jsx?)$/.test(nama) && !/\.test\./.test(nama)) hasil.push(p);
+  }
+  return hasil;
+};
+
+// Pola pemanggil jaringan: axios langsung atau hook data. Komentar tidak dihitung.
+const tanpaKomentar = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+const POLA_PANGGILAN = /axiosInstance\s*\.\s*(get|post|put|patch|delete)\s*\(|\buseQuery\s*\(|\buseMutation\s*\(|\bfetch\s*\(/;
+
+describe('pemanggil otomatis di tata letak', () => {
+  // Berkas di tata letak dan hook bersama yang memanggil jaringan, dengan penjelasan perlakuannya untuk sesi SAJA.
+  const DIKENAL = {
+    'src/hooks/useKonteks.js': 'jalur dialihkan ke /api/v1/presensi-pegawai/konteks',
+    'src/hooks/useLogout.js': 'logout memakai /api/v1/presensi-pegawai/logout',
+    'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan dan WhatsApp hanya admin sekolah; probe LAD dimatikan',
+  };
+
+  it('daftar pemanggil di src/layouts dan src/hooks sama dengan yang sudah ditinjau', () => {
+    const ditemukan = [...semuaSumber(join(AKAR, 'src/layouts')), ...semuaSumber(join(AKAR, 'src/hooks'))]
+      .filter((p) => POLA_PANGGILAN.test(tanpaKomentar(readFileSync(p, 'utf8'))))
+      .map((p) => relative(AKAR, p).split(sep).join('/'))
+      .sort();
+    assert.deepEqual(ditemukan, Object.keys(DIKENAL).sort());
+  });
+
+  it('kontrol positif: pola menandai panggilan jaringan nyata dan mengabaikan komentar', () => {
+    assert.match("await axiosInstance.get('/x')", POLA_PANGGILAN);
+    assert.match('const { data } = useQuery({', POLA_PANGGILAN);
+    assert.doesNotMatch(tanpaKomentar("// axiosInstance.get('/x')\n/* useQuery( */"), POLA_PANGGILAN);
+  });
+
+  it('useKonteks dan useLogout memilih jalur menurut klaim sesi', () => {
+    const konteks = baca('src/hooks/useKonteks.js');
+    assert.match(konteks, /jalurKonteks\(accessToken\)/);
+    assert.doesNotMatch(konteks, /get\('\/api\/v1\/konteks'\)/);
+    const logout = baca('src/hooks/useLogout.js');
+    assert.match(logout, /jalurLogout\(accessToken\)/);
+    assert.doesNotMatch(logout, /delete\('\/api\/v1\/logout'/);
+  });
+
+  it('probe LAD mati untuk sesi SAJA dan kueri portal lain hanya untuk admin sekolah', () => {
+    const sidebar = baca('src/layouts/full/vertical/sidebar/SidebarItems.jsx');
+    assert.match(sidebar, /sesiPresensiSaja\(user\?\.accessToken\)/);
+    assert.match(sidebar, /useAksesLad\(\{ aktif: !hanyaArsip && !sesiTerbatas \}\)/);
+    assert.match(sidebar, /bolehLad = boleh && !hanyaArsip && !sesiTerbatas/);
+    const kueriAdmin = sidebar.match(/enabled: role === 'admin sekolah'/g) ?? [];
+    assert.equal(kueriAdmin.length, 2, 'jurusan-fitur-status dan status WhatsApp hanya untuk admin sekolah');
+  });
+
+  it('tautan Ganti Password disembunyikan pada sesi SAJA', () => {
+    const profil = baca('src/layouts/full/vertical/header/ProfileMenu.jsx');
+    assert.match(profil, /sesiPresensiSaja\(user\?\.accessToken\) \? \[\] : dropdownData\.profileAdmin/);
+    assert.match(profil, /tautanProfil\.map/);
+    assert.doesNotMatch(profil, /dropdownData\.profileAdmin\.map/);
+  });
+
+  it('lonceng notifikasi tidak ada di header (tidak ada pemanggil kotak masuk)', () => {
+    for (const rel of ['src/layouts/full/vertical/header/Header.jsx', 'src/layouts/full/horizontal/header/Header.jsx']) {
+      assert.doesNotMatch(baca(rel), /Notifications|notifikasi/i, rel);
+    }
+  });
+
+  it('rute portal presensi tidak memuat panggilan di luar /presensi-pegawai pada layar pegawai', () => {
+    for (const rel of ['src/views/apps/presensi-pegawai/PresensiHariIni.jsx', 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx']) {
+      const sumber = tanpaKomentar(baca(rel));
+      assert.doesNotMatch(sumber, /axiosInstance\s*\.\s*(get|post|put|patch|delete)/, `${rel} tidak memanggil langsung`);
+      assert.doesNotMatch(sumber, /\/api\/v1\/(?!presensi-pegawai)/, rel);
+    }
+    const api = baca('src/apps/presensi-pegawai/apiPresensiPegawai.js');
+    assert.match(api, /pegawai: '\/api\/v1\/presensi-pegawai'/);
+  });
+});
