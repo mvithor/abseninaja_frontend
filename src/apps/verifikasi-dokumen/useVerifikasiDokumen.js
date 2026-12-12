@@ -23,7 +23,9 @@ export function useVerifikasiDokumen({ nomor, klien, penangkap = penangkapKode }
   const nomorBenar = nomorSah(nomor);
   const [keadaan, setKeadaan] = useState(() => {
     if (!nomorBenar) return TIDAK_DITEMUKAN;
-    return penangkap.adaTertunda(nomor) ? { ...KOSONG, fase: 'memuat' } : KOSONG;
+    const tertunda = penangkap.adaTertunda(nomor);
+    if (tertunda === 'sah') return { ...KOSONG, fase: 'memuat' };
+    return tertunda === 'rusak' ? TIDAK_DITEMUKAN : KOSONG;
   });
   // Nomor tak sah: penolakan sudah final saat dipasang, jadi fokus langsung ke pesannya.
   const [fokus, setFokus] = useState(() => (nomorBenar ? 0 : 1));
@@ -80,11 +82,12 @@ export function useVerifikasiDokumen({ nomor, klien, penangkap = penangkapKode }
       if (titipan.kode) {
         mulai(titipan.kode, 'fragmen');
       } else {
-        // Fragmen `kode=` rusak: batalkan yang berjalan dan minta kode lewat formulir.
+        // Parameter `kode=` ada tetapi rusak: batalkan yang berjalan, kosongkan hasil lama, tampilkan penolakan seragam.
         kendaliRef.current?.abort();
         kendaliRef.current = null;
         kodeRef.current = null;
-        setKeadaan(nomorBenar ? KOSONG : TIDAK_DITEMUKAN);
+        setKeadaan(TIDAK_DITEMUKAN);
+        setFokus((n) => n + 1);
       }
     };
     penangkap.tangkapSekarang();

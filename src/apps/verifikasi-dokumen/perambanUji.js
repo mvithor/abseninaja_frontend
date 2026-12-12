@@ -11,9 +11,17 @@ export function pasangPeramban(urlAwal, { window: jendela = globalThis.window } 
   let indeks = 0;
   const pendengar = new Map();
   const panggilanGanti = [];
-  const url = (relatif) => new URL(relatif, `${ASAL}${entri[indeks].url}`);
-  const bagian = () => new URL(entri[indeks].url, ASAL);
+  // Relatif terhadap dokumen seperti peramban; jalur berawalan '//' pada entri awal dibaca sebagai jalur (bukan host).
+  const url = (relatif) => (String(relatif).startsWith('//') ? new URL(`${ASAL}${relatif}`) : new URL(relatif, `${ASAL}${entri[indeks].url}`));
+  const bagian = () => new URL(`${ASAL}${entri[indeks].url}`);
   const picu = (jenis) => (pendengar.get(jenis) ?? []).slice().forEach((fn) => fn({ type: jenis }));
+
+  const dorong = (state, tujuan) => {
+    entri.splice(indeks + 1);
+    const u = url(tujuan);
+    entri.push({ url: `${u.pathname}${u.search}${u.hash}`, state });
+    indeks += 1;
+  };
 
   const lokasi = {
     origin: ASAL,
@@ -26,12 +34,7 @@ export function pasangPeramban(urlAwal, { window: jendela = globalThis.window } 
     scrollRestoration: 'auto',
     get state() { return entri[indeks].state; },
     get length() { return entri.length; },
-    pushState(state, _judul, tujuan) {
-      entri.splice(indeks + 1);
-      const u = url(tujuan);
-      entri.push({ url: `${u.pathname}${u.search}${u.hash}`, state });
-      indeks += 1;
-    },
+    pushState(state, _judul, tujuan) { dorong(state, tujuan); },
     replaceState(state, _judul, tujuan) {
       const u = tujuan == null ? null : url(tujuan);
       panggilanGanti.push({ state, url: u ? `${u.pathname}${u.search}${u.hash}` : null });
@@ -66,7 +69,8 @@ export function pasangPeramban(urlAwal, { window: jendela = globalThis.window } 
     jumlahPendengar: (jenis) => (pendengar.get(jenis) ?? []).length,
     /** Pengguna menempel atau membuka tautan yang hanya berbeda fragmen: entri baru, lalu `popstate` dan `hashchange`. */
     navigasiFragmen(tujuan) {
-      riwayat.pushState(null, '', tujuan);
+      // Navigasi dari peramban (bukan skrip): tidak melewati `history.pushState` yang mungkin dibungkus.
+      dorong(null, tujuan);
       picu('popstate');
       picu('hashchange');
     },

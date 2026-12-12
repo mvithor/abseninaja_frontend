@@ -12,27 +12,27 @@ export const AKAR_SRC = fileURLToPath(new URL('../..', import.meta.url));
 
 export async function bundelUji(isi, { plugins = [], env = {} } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'uji-vd-'));
-  const keluar = join(folder, 'bundel.cjs');
-  await build({
-    stdin: { contents: isi, resolveDir: AKAR_SRC, loader: 'jsx' },
-    outfile: keluar,
-    bundle: true,
-    format: 'cjs',
-    platform: 'browser',
-    jsx: 'automatic',
-    logLevel: 'silent',
-    alias: { src: AKAR_SRC.replace(/\/$/, '') },
-    define: {
-      'process.env.NODE_ENV': '"development"',
-      'import.meta.env': JSON.stringify({ DEV: false, VITE_API_URL: 'http://api.tiruan.test', ...env }),
-    },
-    loader: { '.svg': 'dataurl', '.png': 'empty', '.jpg': 'empty', '.css': 'empty' },
-    plugins,
-  });
   try {
+    const keluar = join(folder, 'bundel.cjs');
+    await build({
+      stdin: { contents: isi, resolveDir: AKAR_SRC, loader: 'jsx' },
+      outfile: keluar,
+      bundle: true,
+      format: 'cjs',
+      platform: 'browser',
+      jsx: 'automatic',
+      logLevel: 'silent',
+      alias: { src: AKAR_SRC.replace(/\/$/, '') },
+      define: {
+        'process.env.NODE_ENV': '"development"',
+        'import.meta.env': JSON.stringify({ DEV: false, VITE_API_URL: 'http://api.tiruan.test', ...env }),
+      },
+      loader: { '.svg': 'dataurl', '.png': 'empty', '.jpg': 'empty', '.css': 'empty' },
+      plugins,
+    });
     return createRequire(import.meta.url)(keluar);
   } finally {
-    // Bundel sudah dimuat ke memori; berkas sementara tidak boleh tersisa.
+    // Pembuatan dan pemuatan bundel dalam satu blok: direktori sementara dibersihkan pada jalur sukses maupun gagal.
     rmSync(folder, { recursive: true, force: true });
   }
 }

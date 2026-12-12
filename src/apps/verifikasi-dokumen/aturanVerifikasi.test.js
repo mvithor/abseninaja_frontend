@@ -150,7 +150,9 @@ test('nomorSah: hanya ABN-{tahun}-XXXX-XXXX-XXXX dengan alfabet kontrak (31 simb
 test('adaParameterKode: hanya fragmen yang memuat kode=', () => {
   assert.equal(adaParameterKode('#kode=abc'), true);
   assert.equal(adaParameterKode('#a=1&kode='), true);
-  for (const h of ['', '#', '#atas', '#kodex=1', null, undefined, `#kode=${'a'.repeat(300)}`]) assert.equal(adaParameterKode(h), false);
+  for (const h of ['', '#', '#atas', '#kodex=1', null, undefined]) assert.equal(adaParameterKode(h), false);
+  assert.equal(adaParameterKode(`#kode=${'a'.repeat(5000)}`), true, 'panjang berapa pun tetap berarti ada parameter kode');
+  assert.equal(bacaKodeDariFragmen(`#kode=${'a'.repeat(300)}`), null, 'tetapi bentuk kodenya tidak sah');
 });
 
 test('formatTanggalIndonesia dan formatWaktuTerbit (zona dan label zona)', () => {

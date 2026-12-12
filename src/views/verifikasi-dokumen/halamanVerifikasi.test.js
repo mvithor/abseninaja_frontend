@@ -1,5 +1,5 @@
 // Halaman verifikasi dokumen publik: React DOM klien SUNGGUHAN di atas DOM mini (utils/ujiDom.js), `createBrowserRouter`
-// sungguhan yang membaca LOKASI dan RIWAYAT peramban tiruan yang SAMA dengan penangkap kode (apps/verifikasi-dokumen/perambanUji.js),
+// `BrowserRouter` + `useRoutes` PRODUKSI (seperti index.jsx dan App.jsx) yang membaca LOKASI dan RIWAYAT peramban tiruan yang SAMA dengan penangkap kode (apps/verifikasi-dokumen/perambanUji.js),
 // hook dan klien API sungguhan. Yang ditiru hanya MUI (komponen fungsi seperti tautan router tetap dirender sungguhan), ikon, dan
 // lapisan jaringan (`klien.get`). Sinkronisasi memakai kondisi yang diamati, bukan jeda tetap.
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
@@ -62,9 +62,9 @@ const plugin = {
 let m;
 before(async () => {
   m = await bundelUji(`
-    import React from 'react';
+    import React, { useEffect, useState } from 'react';
     import { createRoot } from 'react-dom/client';
-    import { createBrowserRouter, RouterProvider, useLocation } from 'react-router-dom';
+    import { BrowserRouter, useLocation, useNavigate, useRoutes } from 'react-router-dom';
     import VerifikasiDokumen from 'src/views/verifikasi-dokumen/VerifikasiDokumen.jsx';
     import { tenggatVerifikasi } from 'src/apps/verifikasi-dokumen/tenggatVerifikasi.js';
     import { pasangPenangkapKode, penangkapKode } from 'src/apps/verifikasi-dokumen/penangkapKode.js';
@@ -72,12 +72,23 @@ before(async () => {
     // Merekam apa yang dilihat router: tidak boleh pernah memuat kode.
     const Pengintai = () => {
       const { pathname, search, hash } = useLocation();
+      globalThis.__navigate = useNavigate();
       (globalThis.__lokasiRouter ||= []).push({ pathname, search, hash });
       return null;
     };
-    const Halaman = () => React.createElement(React.Fragment, null, React.createElement(Pengintai), React.createElement(VerifikasiDokumen, { klien }));
+    // Menahan pemasangan halaman (meniru chunk lazy yang tertunda) sampai __lepasTahan() dipanggil.
+    const Ditahan = () => {
+      const [siap, setSiap] = useState(!globalThis.__tahan);
+      useEffect(() => { globalThis.__lepasTahan = () => setSiap(true); }, []);
+      return siap ? React.createElement(VerifikasiDokumen, { klien }) : null;
+    };
     const Hilang = () => React.createElement('div', null, 'HALAMAN-404');
-    export { React, createRoot, createBrowserRouter, RouterProvider, Halaman, Hilang, tenggatVerifikasi, pasangPenangkapKode, penangkapKode };
+    const Rute = () => useRoutes([
+      { path: '/verifikasi/:nomor', element: React.createElement(Ditahan) },
+      { path: '*', element: React.createElement(Hilang) },
+    ]);
+    const Aplikasi = () => React.createElement(BrowserRouter, null, React.createElement(Pengintai), React.createElement(Rute));
+    export { React, createRoot, Aplikasi, tenggatVerifikasi, pasangPenangkapKode, penangkapKode };
   `, { plugins: [plugin] });
 });
 
@@ -139,7 +150,10 @@ const tag = (nama) => jalan(dom.akar, (e) => e.tagName === nama.toUpperCase());
 const teks = () => dom.akar.textContent;
 
 /** `jawab(params, nomorPanggilan, signal)` memprogram jaringan; mengembalikan respons atau melempar. */
-function pasang({ url = `${JALUR}#kode=${KODE_POLOS.toLowerCase()}`, jawab, strict = false, stateAwal } = {}) {
+function pasang({
+  url = `${JALUR}#kode=${KODE_POLOS.toLowerCase()}`, jawab, strict = false, stateAwal, tahan = false,
+} = {}) {
+  globalThis.__tahan = tahan;
   peramban = pasangPeramban(url);
   if (stateAwal) peramban.riwayat.replaceState(stateAwal, '');
   // Urutan produksi: penangkap dipasang saat Router.jsx dimuat, SEBELUM BrowserRouter membaca lokasi.
@@ -153,17 +167,13 @@ function pasang({ url = `${JALUR}#kode=${KODE_POLOS.toLowerCase()}`, jawab, stri
       return isi;
     },
   };
-  const router = m.createBrowserRouter([
-    { path: '/verifikasi/:nomor', element: m.React.createElement(m.Halaman) },
-    { path: '*', element: m.React.createElement(m.Hilang) },
-  ]);
   const akar = m.createRoot(dom.akar);
-  const isi = m.React.createElement(m.RouterProvider, { router });
+  const isi = m.React.createElement(m.Aplikasi);
   akar.render(strict ? m.React.createElement(m.React.StrictMode, null, isi) : isi);
   lingkungan = {
     panggilan,
-    router,
-    bongkar: () => { akar.unmount(); router.dispose(); lepasPenangkap(); },
+    navigate: (...a) => globalThis.__navigate(...a),
+    bongkar: () => { akar.unmount(); lepasPenangkap(); },
   };
   return lingkungan;
 }
@@ -286,7 +296,8 @@ describe('nomor yang SAMA dengan fragmen kode baru (router dan lokasi yang sama)
     assert.equal(l.panggilan.length, 1);
     peramban.navigasiFragmen(`${JALUR}#kode=${KODE_TOLAK.replaceAll('-', '').toLowerCase()}`);
     assert.equal(peramban.url(), JALUR, 'fragmen dikosongkan segera (sinkron dengan navigasi)');
-    assert.equal(peramban.riwayat.state, null, 'entri navigasi dari tautan tidak membawa state; tidak ada yang hilang');
+    assert.match(peramban.riwayat.state.vdw, /^vdw-/, 'hanya penanda entri yang ditambahkan ke state (bukan kode)');
+    assert.equal(JSON.stringify(peramban.riwayat.state).toUpperCase().includes('ZZZZ'), false);
     await tunggu404();
     assert.equal(l.panggilan.length, 2);
     assert.deepEqual(l.panggilan[1].params, { kode: KODE_TOLAK });
@@ -353,22 +364,43 @@ describe('nomor yang SAMA dengan fragmen kode baru (router dan lokasi yang sama)
     assert.ok(globalThis.__lokasiRouter.every((x) => x.hash === ''));
   });
 
-  it('fragmen kode rusak pada nomor yang sama: hasil lama diganti formulir, tanpa GET baru', async () => {
+  it('fragmen berparameter kode yang RUSAK (pendek, ganda, kosong, SANGAT panjang) pada nomor yang sama: pemeriksaan lama dibatalkan, hasil lama dikosongkan, penolakan seragam', async () => {
     const l = pasang({ jawab: menurutKode });
     await tungguAsli();
-    peramban.navigasiFragmen(`${JALUR}#kode=abc`);
-    assert.equal(peramban.url(), JALUR);
-    await sampai(() => tag('input').length === 1, 'formulir');
-    assert.doesNotMatch(teks(), /Dokumen asli/);
-    assert.equal(l.panggilan.length, 1);
+    let n = 1;
+    for (const hash of ['#kode=abc', `#kode=${KODE_POLOS}&kode=${KODE_POLOS}`, '#kode=', `#kode=${'a'.repeat(5000)}`]) {
+      peramban.navigasiFragmen(`${JALUR}${hash}`);
+      assert.equal(peramban.url(), JALUR, `fragmen dibersihkan: ${hash.slice(0, 15)}`);
+      await sampai(() => teks().includes(PESAN_404) && tag('input').length === 1, 'penolakan seragam');
+      assert.doesNotMatch(teks(), /Dokumen asli/, 'bukan hasil lama');
+      assert.equal(l.panggilan.length, n, 'tanpa GET baru untuk kode rusak');
+      // Pulihkan hasil sah untuk putaran berikutnya.
+      peramban.navigasiFragmen(`${JALUR}#kode=${KODE_POLOS}`);
+      n += 1;
+      const sasaran = n;
+      await sampai(() => l.panggilan.length === sasaran && teks().includes('Dokumen asli'), 'hasil sah kembali');
+    }
   });
 
-  it('fragmen tanpa kode (mis. #atas) tidak menyentuh hasil yang ada', async () => {
+  it('kode rusak saat pemeriksaan lama MASIH berjalan: pemeriksaan dibatalkan dan jawabannya yang lambat tidak menimpa penolakan', async () => {
+    let lepasPertama;
+    const l = pasang({ jawab: () => new Promise((r) => { lepasPertama = () => r(jawabDokumen()); }) });
+    await sampai(() => l.panggilan.length === 1, 'GET pertama');
+    peramban.navigasiFragmen(`${JALUR}#kode=${'x'.repeat(400)}`);
+    await tunggu404();
+    assert.equal(l.panggilan[0].signal.aborted, true);
+    lepasPertama();
+    await stabil();
+    assert.doesNotMatch(teks(), /Dokumen asli/);
+    assert.match(teks(), /Dokumen tidak ditemukan atau kode tidak cocok\./);
+  });
+
+  it('jangkar biasa (#atas) tidak dihapus dan tidak memicu apa pun: hasil dan GET tetap', async () => {
     const l = pasang({ jawab: menurutKode });
     await tungguAsli();
     peramban.navigasiFragmen(`${JALUR}#atas`);
     await stabil();
-    assert.equal(peramban.url(), JALUR);
+    assert.equal(peramban.url(), `${JALUR}#atas`);
     assert.match(teks(), /Dokumen asli/);
     assert.equal(l.panggilan.length, 1);
   });
@@ -485,12 +517,13 @@ describe('formulir (tanpa kode di fragmen)', () => {
     assert.equal(peramban.panggilanGanti.filter((p) => p.url !== null && p.url !== JALUR).length, 0);
   });
 
-  it('fragmen rusak (ganda atau bentuk salah): formulir, dan fragmen tetap dikosongkan', async () => {
-    for (const hash of ['#kode=abc', `#kode=${KODE_POLOS}&kode=${KODE_POLOS}`, '#kode=']) {
+  it('fragmen berparameter kode rusak saat muat pertama: penolakan seragam (dengan formulir), tanpa GET, URL bersih', async () => {
+    for (const hash of ['#kode=abc', `#kode=${KODE_POLOS}&kode=${KODE_POLOS}`, '#kode=', `#kode=${'a'.repeat(5000)}`]) {
       const l = pasang({ url: `${JALUR}${hash}`, jawab: () => jawabDokumen() });
-      await sampai(() => tag('input').length === 1, 'formulir');
+      await tunggu404();
       await stabil();
       assert.equal(l.panggilan.length, 0);
+      assert.equal(tag('input').length, 1);
       assert.equal(peramban.url(), JALUR);
       lingkungan.bongkar();
       lingkungan = null;
@@ -670,6 +703,168 @@ describe('rute', () => {
   it('/verifikasi tanpa nomor tidak memasang halaman dan jatuh ke wildcard', async () => {
     const l = pasang({ url: '/verifikasi', jawab: () => jawabDokumen() });
     await sampai(() => teks().includes('HALAMAN-404'), 'wildcard');
+    assert.equal(l.panggilan.length, 0);
+  });
+});
+
+describe('cakupan kanonik jalur (BrowserRouter produksi dan lokasi bersama)', () => {
+  const VARIASI = {
+    'awalan huruf besar': `/VERIFIKASI/${NOMOR}`,
+    'awalan campuran': `/Verifikasi/${NOMOR}`,
+    'awalan tersandi persen': `/%76erifikasi/${NOMOR}`,
+    'dua garis miring penutup': `${JALUR}//`,
+    'satu garis miring penutup': `${JALUR}/`,
+    'garis miring ganda di tengah': `/verifikasi//${NOMOR}`,
+    'nomor tersandi sebagian': '/verifikasi/ABN-2026-HMPQ-RSTV-WXY%5A',
+  };
+
+  for (const [nama, jalur] of Object.entries(VARIASI)) {
+    it(`${nama}: kode ditangkap, URL kanonik tanpa hash, satu GET berkode, router tidak pernah melihat kode`, async () => {
+      const l = pasang({ url: `${jalur}#kode=${KODE_POLOS.toLowerCase()}`, jawab: menurutKode });
+      assert.match(peramban.url(), /^\/verifikasi\/[^/?#]+$/, 'URL dikanonikkan sebelum router membaca');
+      await tungguAsli();
+      assert.equal(l.panggilan.length, 1);
+      assert.deepEqual(l.panggilan[0].params, { kode: KODE });
+      assert.equal(l.panggilan[0].jalur, `/api/v1/public/verifikasi-dokumen/${NOMOR}`);
+      assert.ok(globalThis.__lokasiRouter.length > 0);
+      assert.ok(globalThis.__lokasiRouter.every((x) => x.hash === '' && x.search === ''), 'useLocation tidak pernah memuat kode');
+      assert.equal(adaKode(semuaTeksDokumen()), false);
+      assert.equal(adaKode(log.join('\n')), false);
+    });
+  }
+
+  it('percent-encoding rusak: diganti ke penolakan tetap sebelum router mencocokkan; konsol tanpa nomor atau kode; tanpa GET', async () => {
+    for (const jalur of [`/verifikasi/${NOMOR}%ZZ`, `/verifikasi/${NOMOR}%E0%A4%A`, '/VERIFIKASI/%', `/verifikasi/${NOMOR}/%ZZ`]) {
+      const state = { idx: 3, key: 'asal', usr: null };
+      const l = pasang({ url: `${jalur}#kode=${KODE_POLOS.toLowerCase()}`, jawab: () => jawabDokumen(), stateAwal: state });
+      await tunggu404();
+      await stabil();
+      assert.equal(peramban.url(), '/verifikasi/tidak-sah', jalur);
+      assert.equal(l.panggilan.length, 0);
+      assert.equal(tag('input').length, 0, 'tanpa formulir');
+      assert.equal(peramban.riwayat.state.key, 'asal', 'state riwayat dipertahankan');
+      assert.equal(log.join('\n').includes('ABN'), false, 'React Router tidak mencetak nomor mentah');
+      assert.equal(log.join('\n').includes('%ZZ'), false);
+      assert.equal(adaKode(log.join('\n')), false);
+      assert.equal(adaKode(semuaTeksDokumen()), false);
+      assert.ok(globalThis.__lokasiRouter.every((x) => !x.pathname.includes('%ZZ') && x.hash === ''));
+      lingkungan.bongkar();
+      lingkungan = null;
+      peramban.lepas();
+      globalThis.__lokasiRouter = [];
+      dom.akar.childNodes.slice().forEach((c) => dom.akar.removeChild(c));
+    }
+  });
+
+  it('popstate ke entri dengan jalur kapital berkode (entri pulihan): dikanonikkan dan diperiksa', async () => {
+    const l = pasang({ url: JALUR, jawab: menurutKode });
+    await sampai(() => tag('input').length === 1, 'formulir');
+    peramban.isiEntri(`/VERIFIKASI/${NOMOR}//#kode=${KODE_POLOS}`);
+    peramban.mundur();
+    await tungguAsli();
+    assert.equal(l.panggilan.length, 1);
+    assert.match(peramban.url(), /^\/verifikasi\/[^/?#]+$/);
+    assert.ok(globalThis.__lokasiRouter.every((x) => x.hash === ''));
+  });
+});
+
+describe('navigasi internal PUSH dan REPLACE dengan #kode= (useNavigate dari BrowserRouter produksi)', () => {
+  it('PUSH ke nomor yang sama: URL dan useLocation bersih, kode diperiksa (GET kedua), hasil lama diganti', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    globalThis.__lokasiRouter = [];
+    l.navigate(`${JALUR}#kode=zzzzzzzzzzzz`);
+    await tunggu404();
+    assert.equal(peramban.url(), JALUR);
+    assert.equal(l.panggilan.length, 2);
+    assert.deepEqual(l.panggilan[1].params, { kode: KODE_TOLAK });
+    assert.ok(globalThis.__lokasiRouter.length > 0);
+    assert.ok(globalThis.__lokasiRouter.every((x) => x.hash === ''), 'router tidak pernah melihat kode dari PUSH');
+    assert.ok(peramban.semuaUrl().every((u) => !/kode/i.test(u)));
+    assert.equal(adaKode(semuaTeksDokumen()) || semuaTeksDokumen().includes('ZZZZ'), false);
+    await stabil();
+    assert.equal(l.panggilan.length, 2, 'tepat satu GET per navigasi');
+  });
+
+  it('REPLACE (replace: true) ke nomor yang sama dengan jalur kapital: dibersihkan, dikanonikkan, diperiksa', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    globalThis.__lokasiRouter = [];
+    const entri = peramban.semuaUrl().length;
+    l.navigate(`/VERIFIKASI/${NOMOR}/#kode=zzzzzzzzzzzz`, { replace: true });
+    await tunggu404();
+    assert.equal(peramban.url(), JALUR);
+    assert.equal(peramban.semuaUrl().length, entri, 'replace tidak menambah entri');
+    assert.equal(l.panggilan.length, 2);
+    assert.ok(globalThis.__lokasiRouter.every((x) => x.hash === ''));
+  });
+
+  it('PUSH ke NOMOR LAIN berkode: dibersihkan, satu GET untuk nomor baru', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    l.navigate(`/verifikasi/${NOMOR_LAIN}#kode=${KODE_POLOS}`);
+    await sampai(() => l.panggilan.length === 2 && teks().includes(NOMOR_LAIN) && teks().includes('Dokumen asli'), 'nomor baru');
+    assert.equal(peramban.url(), `/verifikasi/${NOMOR_LAIN}`);
+    assert.equal(l.panggilan[1].jalur, `/api/v1/public/verifikasi-dokumen/${NOMOR_LAIN}`);
+    assert.ok(globalThis.__lokasiRouter.every((x) => x.hash === ''));
+  });
+
+  it('PUSH ke jalur lain dan ke jangkar tidak diubah sedikit pun', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    l.navigate('/halaman-lain?x=1#kode=abcdefghjkmn');
+    await sampai(() => teks().includes('HALAMAN-404'), 'halaman lain');
+    assert.equal(peramban.url(), '/halaman-lain?x=1#kode=abcdefghjkmn', 'jalur lain: URL apa adanya');
+    assert.equal(l.panggilan.length, 1);
+  });
+
+  it('PUSH ke nomor dengan percent-encoding rusak: diganti ke penolakan tetap, konsol tanpa nomor', async () => {
+    const l = pasang({ jawab: menurutKode });
+    await tungguAsli();
+    log.length = 0;
+    l.navigate(`/verifikasi/${NOMOR}%ZZ#kode=${KODE_POLOS}`);
+    await tunggu404();
+    assert.equal(peramban.url(), '/verifikasi/tidak-sah');
+    assert.equal(l.panggilan.length, 1);
+    assert.equal(log.join('\n').includes('ABN'), false);
+  });
+});
+
+describe('titipan terikat pada entri riwayat (pemasangan halaman ditahan)', () => {
+  it('buka fragmen berkode, kembali ke entri TANPA kode (nomor sama) saat halaman belum terpasang, lalu lepaskan: tanpa GET berkode, formulir', async () => {
+    const l = pasang({ url: JALUR, tahan: true, jawab: menurutKode });
+    await stabil();
+    assert.equal(tag('input').length, 0, 'halaman ditahan');
+    peramban.navigasiFragmen(`${JALUR}#kode=${KODE_POLOS}`);
+    assert.equal(peramban.url(), JALUR);
+    peramban.mundur();
+    await stabil();
+    globalThis.__lepasTahan();
+    await sampai(() => tag('input').length === 1, 'formulir');
+    await stabil();
+    assert.equal(l.panggilan.length, 0, 'tidak ada GET berkode dari entri yang sudah ditinggalkan');
+    assert.doesNotMatch(teks(), /Dokumen asli/);
+    assert.equal(m.penangkapKode.ambil(NOMOR), undefined);
+  });
+
+  it('kontrol positif: tanpa meninggalkan entri, halaman yang terlambat terpasang tetap memakai kode miliknya', async () => {
+    const l = pasang({ url: `${JALUR}#kode=${KODE_POLOS}`, tahan: true, jawab: menurutKode });
+    await stabil();
+    assert.equal(l.panggilan.length, 0);
+    globalThis.__lepasTahan();
+    await tungguAsli();
+    assert.equal(l.panggilan.length, 1);
+    assert.deepEqual(l.panggilan[0].params, { kode: KODE });
+  });
+
+  it('titipan yang tidak pernah dipakai kedaluwarsa oleh timer aktif (tanpa dibaca): halaman terlambat tidak mengirim GET', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.parse('2026-12-12T00:00:00Z') });
+    const l = pasang({ url: `${JALUR}#kode=${KODE_POLOS}`, tahan: true, jawab: menurutKode });
+    await stabil();
+    mock.timers.tick(31_000);
+    globalThis.__lepasTahan();
+    await sampai(() => tag('input').length === 1, 'formulir');
+    await stabil();
     assert.equal(l.panggilan.length, 0);
   });
 });

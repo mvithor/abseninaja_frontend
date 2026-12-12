@@ -15,15 +15,16 @@ const STATUS_TERSTRUKTUR = new Set([200, 404, 429, 503]);
 
 export const klienVerifikasi = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
-  // Tanpa kredensial dan tanpa XSRF sama sekali. `withCredentials: false` hanya berlaku lintas origin untuk XHR; cookie
-  // origin sama tetap ikut pada XHR. Karena itu adaptor `fetch` didahulukan (`credentials: 'omit'` dari withCredentials false).
-  // Header XSRF dimatikan (axios menambahkannya pada URL origin sama bila cookie ada).
+  // Tanpa kredensial dan tanpa XSRF sama sekali. `withCredentials: false` hanya berlaku lintas origin untuk XHR; cookie origin sama
+  // tetap ikut pada XHR. Karena itu HANYA adaptor `fetch` (tanpa cadangan XHR): `withCredentials: false` menjadi `credentials: 'omit'`.
+  // Bila Fetch tidak tersedia, hasilnya galat umum tanpa permintaan. Header XSRF dimatikan (axios menambahkannya pada URL origin sama).
+  // `redirect: 'error'`: satu pemeriksaan harus menuju endpoint yang disepakati; pengalihan menjadi galat umum.
   withCredentials: false,
   withXSRFToken: false,
   xsrfCookieName: null,
   xsrfHeaderName: null,
-  adapter: ['fetch', 'xhr'],
-  fetchOptions: { referrerPolicy: 'no-referrer', cache: 'no-store' },
+  adapter: 'fetch',
+  fetchOptions: { referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' },
   timeout: 15000,
   headers: { Accept: 'application/json' },
   validateStatus: (status) => STATUS_TERSTRUKTUR.has(status),
@@ -43,6 +44,8 @@ export async function periksaDokumen(nomor, kode, { signal, klien = klienVerifik
   }
   let jawab;
   try {
+    // Tanpa Fetch tidak ada transport yang boleh dipakai (bukan XHR): galat umum, tanpa permintaan.
+    if (klien === klienVerifikasi && typeof globalThis.fetch !== 'function') return { jenis: 'galat', pesan: PESAN.galatUmum };
     jawab = await klien.get(`${DASAR_VERIFIKASI}/${encodeURIComponent(nomor)}`, { params: { kode: kodeKirim }, signal });
   } catch (galat) {
     if (signal?.aborted || galat?.code === 'ERR_CANCELED' || galat?.name === 'CanceledError') return { jenis: 'batal' };

@@ -48,7 +48,8 @@ test('klien: konfigurasi tipis, tanpa interceptor dan tanpa kredensial', () => {
   assert.equal(k.defaults.withXSRFToken, false);
   assert.equal(k.defaults.xsrfCookieName, null);
   assert.equal(k.defaults.xsrfHeaderName, null);
-  assert.deepEqual(k.defaults.adapter, ['fetch', 'xhr'], 'fetch didahulukan: credentials omit benar-benar menghilangkan cookie origin sama');
+  assert.equal(k.defaults.adapter, 'fetch', 'hanya Fetch, tanpa cadangan XHR: credentials omit benar-benar menghilangkan cookie origin sama');
+  assert.equal(k.defaults.fetchOptions.redirect, 'error', 'pengalihan ditolak');
   assert.equal(k.defaults.timeout, 15000);
   assert.equal(k.interceptors.request.handlers.length, 0);
   assert.equal(k.interceptors.response.handlers.length, 0);
@@ -215,8 +216,21 @@ describe('tanpa kredensial dan XSRF pada konfigurasi akhir (adaptor fetch sunggu
     assert.equal(r.credentials, 'omit');
     assert.equal(r.referrerPolicy, 'no-referrer');
     assert.equal(r.cache, 'no-store');
+    assert.equal(r.redirect, 'error');
     const kepala = [...r.headers.keys()].join(',').toLowerCase();
     assert.equal(/xsrf|csrf|cookie|authorization/.test(kepala), false, kepala);
+  });
+
+  it('pengalihan (redirect) ditolak oleh Fetch menjadi galat umum tanpa URL, nomor, atau kode', async () => {
+    globalThis.fetch = async (permintaan) => {
+      assert.equal(permintaan.redirect, 'error');
+      throw new TypeError(`fetch failed: redirect ke https://lain.test/?${permintaan.url}`);
+    };
+    const hasil = await n.periksaDokumen(NOMOR, KODE);
+    assert.equal(hasil.jenis, 'galat');
+    assert.equal(JSON.stringify(hasil).includes('lain.test'), false);
+    assert.equal(JSON.stringify(hasil).includes(KODE), false);
+    assert.equal(JSON.stringify(hasil).includes(NOMOR), false);
   });
 
   it('kontrol positif: dengan bawaan axios, header XSRF terpasang pada origin sama (jadi uji ini memang dapat gagal)', async () => {
@@ -226,5 +240,41 @@ describe('tanpa kredensial dan XSRF pada konfigurasi akhir (adaptor fetch sunggu
     });
     assert.equal(diterima[0].headers.get('x-xsrf-token'), 'segel-rahasia');
     assert.equal(diterima[0].credentials, 'include');
+  });
+});
+
+describe('tanpa Fetch tidak ada cadangan XHR', () => {
+  let tanpaFetch;
+  let dom;
+  let xhrDibuat;
+  const fetchAsli = globalThis.fetch;
+  before(async () => {
+    dom = pasangDomUji();
+    xhrDibuat = 0;
+    globalThis.XMLHttpRequest = class XhrTiruan {
+      constructor() { xhrDibuat += 1; }
+      open() { xhrDibuat += 1; }
+      send() { xhrDibuat += 1; }
+    };
+    // Axios menentukan dukungan Fetch saat dimuat: muat bundel tanpa Fetch.
+    globalThis.fetch = undefined;
+    tanpaFetch = await bundelUji(`export * from 'src/apps/verifikasi-dokumen/apiVerifikasiDokumen.js';`, { env: { VITE_API_URL: 'http://uji.test' } });
+  });
+  after(() => {
+    globalThis.fetch = fetchAsli;
+    delete globalThis.XMLHttpRequest;
+    dom.lepas();
+  });
+
+  it('hasil galat umum tanpa permintaan apa pun: XMLHttpRequest tidak pernah dibuat atau dibuka', async () => {
+    const hasil = await tanpaFetch.periksaDokumen(NOMOR, KODE);
+    assert.equal(hasil.jenis, 'galat');
+    assert.equal(xhrDibuat, 0);
+    assert.equal(JSON.stringify(hasil).includes(NOMOR), false);
+  });
+
+  it('axios sendiri tidak berpindah ke XHR: klien.get langsung ditolak (adaptor fetch tak didukung)', async () => {
+    await assert.rejects(() => tanpaFetch.klienVerifikasi.get(`/api/v1/public/verifikasi-dokumen/${NOMOR}`, { params: { kode: KODE } }));
+    assert.equal(xhrDibuat, 0);
   });
 });
