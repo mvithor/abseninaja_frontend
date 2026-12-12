@@ -440,6 +440,27 @@ describe('nomor di luar kontrak', () => {
 });
 
 describe('hasil', () => {
+  // Waktu terbit tampil menurut zona PEMBACA (kontrak 48.6), jadi harapan persisnya dinyatakan per zona. Cap waktu contoh:
+  // 2026-12-12T07:32:00Z. Formatter dibuat tiap pemanggilan, sehingga TZ proses cukup diganti selama uji.
+  for (const [zona, harap] of [
+    ['Asia/Jakarta', '12 Desember 2026, 14.32 WIB'],
+    ['America/New_York', '12 Desember 2026, 02.32 EST'],
+    ['Pacific/Honolulu', '11 Desember 2026, 21.32 HAST'],
+  ]) {
+    it(`waktu terbit menurut zona pembaca: ${zona}`, async () => {
+      const zonaSebelum = process.env.TZ;
+      process.env.TZ = zona;
+      try {
+        pasang({ jawab: () => jawabDokumen() });
+        await tungguAsli();
+        assert.ok(teks().includes(`Diterbitkan pada${harap}`), `harus memuat: ${harap}`);
+      } finally {
+        if (zonaSebelum === undefined) delete process.env.TZ;
+        else process.env.TZ = zonaSebelum;
+      }
+    });
+  }
+
   it('VALID: lencana Dokumen asli, semua bidang, fokus pindah ke judul hasil', async () => {
     pasang({ jawab: () => jawabDokumen() });
     await tungguAsli();
@@ -448,7 +469,8 @@ describe('hasil', () => {
       'Dokumen asli', 'Jurnal KBM Matematika Kelas VII A', 'Jurnal Kegiatan Belajar Mengajar satu semester', 'SMP Negeri Uji',
       '3 Agustus 2026 sampai 18 Desember 2026', 'Budi Penerbit', 'Guru',
     ]) assert.ok(t.includes(bagian), `harus memuat: ${bagian}`);
-    assert.match(t, /12 Desember 2026, \d{2}\.\d{2} \S+/, 'waktu terbit dengan label zona');
+    // Tanggal dan jamnya bergantung zona pembaca; nilai persisnya dijaga per zona pada uji 'waktu terbit menurut zona pembaca'.
+    assert.match(t, /\d{1,2} Desember 2026, \d{2}\.\d{2} \S+/, 'waktu terbit dengan label zona');
     assert.doesNotMatch(t, /dicabut/i);
     assert.equal(judulAktif().tagName, 'H2');
     assert.equal(judulAktif().textContent, 'Dokumen asli');

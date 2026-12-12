@@ -114,7 +114,7 @@ const UserGuruList = () => {
     setPage(0);
   };
 
-  const handleEdit = (userId) => {
+  const handleEdit = () => {
     // TODO: arahkan ke halaman edit user guru kalau sudah ada
     // navigate(`/admin-sekolah/users/${userId}/edit`);
     navigate('#');

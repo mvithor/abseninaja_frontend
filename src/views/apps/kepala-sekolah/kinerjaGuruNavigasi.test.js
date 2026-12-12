@@ -54,9 +54,17 @@ const KLIEN_TIRUAN = `export default {
   post: (...a) => globalThis.__klien.post(...a),
 };`;
 
+const wajib = createRequire(import.meta.url);
+
+// React dan React DOM dimuat dari node_modules (bukan dibundel). `act` memakai `module.require('timers')` untuk menjadwalkan
+// tugas; di dalam bundel esbuild jalur itu tidak ada dan React jatuh ke MessageChannel yang menahan proses Node tetap hidup
+// sesudah semua uji selesai. Satu salinan React dipakai bersama oleh seluruh bundel, sehingga hook tetap konsisten.
+const REACT_ASLI = /^(react|react-dom|scheduler)(\/.*)?$/;
+
 const plugin = {
   name: 'tiruan-navigasi',
   setup(b) {
+    b.onResolve({ filter: REACT_ASLI }, (arg) => ({ path: wajib.resolve(arg.path), external: true }));
     b.onResolve({ filter: /^(@mui\/|@tabler\/)/ }, () => ({ path: 'mui', namespace: 'tiruan' }));
     b.onResolve({ filter: /^react-helmet$/ }, () => ({ path: 'helmet', namespace: 'tiruan' }));
     b.onResolve({ filter: /(^|\/)axiosInstance(\.js)?$/ }, () => ({ path: 'klien', namespace: 'tiruan' }));
@@ -98,9 +106,10 @@ before(async () => {
           useArahkanBilaTerlarang(q.error);
           return React.createElement('div', null, 'Ringkasan');
         };
+        const { act } = React;
         const Portal = ({ nama }) => React.createElement('div', null, nama);
         export {
-          React, createRoot, createMemoryRouter, RouterProvider, useNavigate, Provider, QueryClient, QueryClientProvider, configureStore,
+          React, act, createRoot, createMemoryRouter, RouterProvider, useNavigate, Provider, QueryClient, QueryClientProvider, configureStore,
           userReducer, setUser, setDaftarPersona, clearUser, KinerjaGuruPage, Forbidden, Ringkasan, Portal,
           pasangPembersihCacheSesi, pasangPenjagaKinerjaGuru, akhiriSesiDashboardKepala, adalahKunciKinerja, penyimpanTenggat,
         };
@@ -119,7 +128,7 @@ before(async () => {
     loader: { '.svg': 'dataurl', '.png': 'empty', '.jpg': 'empty', '.css': 'empty' },
     plugins: [plugin],
   });
-  m = createRequire(import.meta.url)(keluar);
+  m = wajib(keluar);
 });
 
 const PERINGKAT = 'guru/peringkat';
@@ -129,7 +138,17 @@ const RINGKASAN = '/dashboard/kepala-sekolah';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = () => `${b64({ alg: 'none' })}.${b64({ exp: Math.floor(Date.now() / 1000) + 3600, timezone_sekolah: 'Asia/Jakarta' })}.x`;
 const galatHttp = (status, data) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data } });
-const tunggu = (ms = 30) => new Promise((r) => { setTimeout(r, ms); });
+
+// Sinyal, bukan jeda: setiap penantian di bawah menunggu kondisi yang dicari (DOM, cache, lokasi, jumlah GET). Batas waktu
+// hanya pengaman agar uji yang kondisinya tak pernah tercapai gagal dengan pesan jelas, bukan menggantung.
+const BATAS_PENGAMAN_MS = 10_000;
+const giliran = () => new Promise((r) => { setTimeout(r, 0); });
+// Respons yang ditahan: diselesaikan eksplisit oleh uji, tidak oleh waktu.
+const tahan = () => {
+  let selesai;
+  const janji = new Promise((r) => { selesai = r; });
+  return { janji, selesai };
+};
 const baris = (nama) => ({
   status: 'terperingkat', alasan: null, guru: { id: 1, nama }, kepala_sekolah: false, slot_wajib: 30, slot_hadir: 30, hari_efektif: 10,
   komponen: {}, gabungan: { nilai: 80, komponen_dipakai: 1 }, peringkat: { gabungan: 1 },
@@ -144,18 +163,33 @@ const jawabPeringkat = (nama) => ({
   },
 });
 
+// Tiruan MUI merender semua komponen sebagai <div>, sehingga React memperingatkan sarang DOM yang tidak sah (caption, th, ...)
+// dan galat hidrasi turunannya. Hanya peringatan buatan tiruan itu yang disaring; galat lain tetap sampai ke konsol.
+const PERINGATAN_TIRUAN = /cannot be a child of|cannot contain a nested|hydration error|See this log for the ancestor stack trace/;
+
 let dom;
 let lingkungan;
+let globalSebelum;
 beforeEach(() => {
+  globalSebelum = { klien: globalThis.__klien, act: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   dom = pasangDomUji();
   m.penyimpanTenggat.bersihkan();
-  mock.method(console, 'error', () => {});
+  const asli = console.error;
+  mock.method(console, 'error', (...argumen) => {
+    if (PERINGATAN_TIRUAN.test(String(argumen[0]))) return;
+    asli.apply(console, argumen);
+  });
 });
-afterEach(() => {
-  lingkungan?.bongkar();
+afterEach(async () => {
+  await lingkungan?.bongkar();
   lingkungan = null;
   mock.restoreAll();
   dom?.lepas();
+  if (globalSebelum.klien === undefined) delete globalThis.__klien;
+  else globalThis.__klien = globalSebelum.klien;
+  if (globalSebelum.act === undefined) delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  else globalThis.IS_REACT_ACT_ENVIRONMENT = globalSebelum.act;
 });
 after(() => { m.penyimpanTenggat.bersihkan(); });
 
@@ -163,7 +197,7 @@ after(() => { m.penyimpanTenggat.bersihkan(); });
  * Memasang aplikasi kecil: router memori dengan portal guru, Ringkasan, Kinerja Guru (halaman NYATA), dan /forbidden (halaman
  * NYATA), penyimpan Redux nyata, pembersih sesi dan penjaga seperti index.jsx. `jawab(jalur, params, nomor)` memprogram HTTP.
  */
-function pasang({
+async function pasang({
   awal = [KG], indeks, bentuk = 'SMA', strict = false, jawab,
 } = {}) {
   const panggilan = [];
@@ -196,23 +230,51 @@ function pasang({
     m.Provider, { store },
     m.React.createElement(m.QueryClientProvider, { client: qc }, m.React.createElement(m.RouterProvider, { router })),
   );
-  akar.render(strict ? m.React.createElement(m.React.StrictMode, null, isi) : isi);
+  // `act` mengapit render awal sehingga efek dan pemasangan pengamat sudah selesai ketika pasang() kembali.
+  await m.act(async () => { akar.render(strict ? m.React.createElement(m.React.StrictMode, null, isi) : isi); });
+  const dalamAct = (fn) => m.act(fn);
   lingkungan = {
     store, qc, router, panggilan,
     teks: () => dom.akar.textContent,
     keluarga: () => qc.getQueryCache().findAll({ predicate: (q) => m.adalahKunciKinerja(q.queryKey) }),
     gets: (bagian) => panggilan.filter((p) => p.jalur.includes(bagian)).length,
-    bongkar: () => { akar.unmount(); lepasSesi(); lepasPenjaga(); qc.clear(); },
+    // Navigasi diapit `act` agar render dan efek hasilnya sudah dijalankan ketika janji selesai.
+    pindah: (tujuan, opsi) => dalamAct(async () => { await router.navigate(tujuan, opsi); }),
+    // Menunggu sampai `kondisi()` benar; setiap putaran memberi giliran timer/mikrotugas di dalam `act`.
+    tungguSampai: async (kondisi, keterangan) => {
+      const batas = Date.now() + BATAS_PENGAMAN_MS;
+      while (!kondisi()) {
+        if (Date.now() > batas) assert.fail(`kondisi tidak tercapai: ${keterangan}`);
+        await dalamAct(async () => { await giliran(); });
+      }
+    },
+    // Untuk asersi "tidak terjadi apa-apa": tunggu permintaan berjalan selesai, lalu beri beberapa giliran event loop
+    // supaya refetch yang keliru (bila ada) sempat terpicu sebelum asersi.
+    tenang: async () => {
+      const batas = Date.now() + BATAS_PENGAMAN_MS;
+      while (qc.isFetching() > 0) {
+        if (Date.now() > batas) assert.fail('permintaan tidak kunjung selesai');
+        await dalamAct(async () => { await giliran(); });
+      }
+      for (let i = 0; i < 5; i += 1) await dalamAct(async () => { await giliran(); });
+    },
+    bongkar: async () => {
+      await dalamAct(async () => { akar.unmount(); });
+      lepasSesi(); lepasPenjaga(); qc.clear();
+    },
   };
   return lingkungan;
 }
 
 
 
+const KG_PATH = '/dashboard/kepala-sekolah/kinerja-guru';
+
 describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
   it('kontrol positif: halaman dirender, satu GET peringkat, nama tampil', async () => {
-    const l = pasang({ jawab: () => jawabPeringkat('Nama Lama') });
-    await tunggu();
+    const l = await pasang({ jawab: () => jawabPeringkat('Nama Lama') });
+    // Kontrol positif: GET benar-benar terjadi dan hasilnya tampil. Menunggu sinyal tampil, bukan jeda.
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'nama peringkat tampil');
     assert.equal(l.gets(PERINGKAT), 1);
     assert.match(l.teks(), /Nama Lama/);
     assert.equal(l.keluarga().length, 1);
@@ -220,33 +282,36 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
 
   it('POP dari portal lain: kembali ke Kinerja Guru memakai GET baru, bukan hasil lama (persona Redux masih lama)', async () => {
     let n = 0;
-    const l = pasang({
+    const kedua = tahan();
+    const l = await pasang({
       jawab: async () => {
         n += 1;
         if (n === 1) return jawabPeringkat('Nama Lama');
-        await tunggu(40);
+        await kedua.janji; // respons kedua ditahan sampai uji menyelesaikannya
         return jawabPeringkat('Nama Baru');
       },
     });
-    await tunggu();
-    assert.match(l.teks(), /Nama Lama/);
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil pertama tampil');
     // Pindah ke portal guru TANPA lewat ProfileMenu (tautan, bilah alamat, atau navigasi lain), lalu tombol kembali (POP).
-    await l.router.navigate(GURU);
-    await tunggu();
-    assert.match(l.teks(), /Portal Guru/);
-    assert.equal(l.keluarga().length, 0, 'cache Kinerja Guru dibuang saat halaman lepas');
-    await l.router.navigate(-1);
-    await tunggu(10);
+    await l.pindah(GURU);
+    await l.tungguSampai(() => /Portal Guru/.test(l.teks()), 'portal guru tampil');
+    await l.tungguSampai(() => l.keluarga().length === 0, 'cache Kinerja Guru dibuang saat halaman lepas');
+    await l.pindah(-1);
+    await l.tungguSampai(() => l.gets(PERINGKAT) === 2, 'GET kedua terkirim');
+    // Respons kedua masih ditahan: kalau hasil lama bocor dari cache, ia akan tampil di sini.
     assert.doesNotMatch(l.teks(), /Nama Lama/, 'tidak ada hasil lama saat kembali');
-    await tunggu(80);
+    assert.doesNotMatch(l.teks(), /Nama Baru/, 'respons yang ditahan belum tampil');
+    kedua.selesai();
+    await l.tungguSampai(() => /Nama Baru/.test(l.teks()), 'hasil baru tampil');
     assert.equal(l.gets(PERINGKAT), 2, 'GET baru');
     assert.match(l.teks(), /Nama Baru/);
+    assert.doesNotMatch(l.teks(), /Nama Lama/);
     assert.equal(l.store.getState().user.userId, 7, 'persona Redux tidak berubah selama itu');
   });
 
   it('pengalihan 403 dari Ringkasan lalu kembali ke Kinerja Guru (Redux masih lama): GET baru, bukan hasil lama', async () => {
     let n = 0;
-    const l = pasang({
+    const l = await pasang({
       awal: [KG],
       jawab: async (jalur) => {
         if (jalur.endsWith('/ringkasan')) return galatHttp(403, { kode: 'AKSES_DITOLAK' });
@@ -254,82 +319,79 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
         return jawabPeringkat(n === 1 ? 'Nama Lama' : 'Nama Baru');
       },
     });
-    await tunggu();
-    assert.match(l.teks(), /Nama Lama/);
-    await l.router.navigate(RINGKASAN);
-    await tunggu(60);
-    assert.equal(l.router.state.location.pathname, '/forbidden', 'Ringkasan dialihkan ke halaman terlarang');
-    assert.equal(l.keluarga().length, 0);
-    await l.router.navigate(-1);
-    await tunggu(80);
-    assert.equal(l.router.state.location.pathname, '/dashboard/kepala-sekolah/kinerja-guru');
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil pertama tampil');
+    await l.pindah(RINGKASAN);
+    await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'Ringkasan dialihkan ke halaman terlarang');
+    await l.tungguSampai(() => l.keluarga().length === 0, 'cache Kinerja Guru dibuang');
+    await l.pindah(-1);
+    await l.tungguSampai(() => /Nama Baru/.test(l.teks()), 'hasil baru tampil');
+    assert.equal(l.router.state.location.pathname, KG_PATH);
     assert.equal(l.gets(PERINGKAT), 2);
-    assert.match(l.teks(), /Nama Baru/);
     assert.doesNotMatch(l.teks(), /Nama Lama/);
   });
 
   it('pengalihan /forbidden dari Kinerja Guru sendiri (403) juga membuang cache', async () => {
-    const l = pasang({ jawab: (jalur) => (jalur.includes(PERINGKAT) ? jawabPeringkat('Nama Lama') : galatHttp(403, { kode: 'AKSES_DITOLAK' })) });
-    await tunggu();
-    assert.match(l.teks(), /Nama Lama/);
-    await l.router.navigate('/dashboard/kepala-sekolah/kinerja-guru?tab=perangkat-ajar');
-    await tunggu(60);
-    assert.equal(l.router.state.location.pathname, '/forbidden');
-    assert.equal(l.keluarga().filter((q) => q.state.data !== undefined).length, 0, 'tidak ada nama guru tersisa');
+    const l = await pasang({ jawab: (jalur) => (jalur.includes(PERINGKAT) ? jawabPeringkat('Nama Lama') : galatHttp(403, { kode: 'AKSES_DITOLAK' })) });
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil pertama tampil');
+    await l.pindah(`${KG_PATH}?tab=perangkat-ajar`);
+    await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
+    await l.tungguSampai(
+      () => l.keluarga().filter((q) => q.state.data !== undefined).length === 0,
+      'tidak ada nama guru tersisa',
+    );
   });
 
   it('pindah tab di dalam halaman TIDAK membersihkan: cache tab dipakai dan tanpa GET baru', async () => {
-    const l = pasang({ jawab: (jalur) => (jalur.includes('perangkat-ajar') ? { data: { data: { ringkasan: { total: 0 } }, meta: {} } } : jawabPeringkat('Nama Lama')) });
-    await tunggu();
+    const l = await pasang({ jawab: (jalur) => (jalur.includes('perangkat-ajar') ? { data: { data: { ringkasan: { total: 0 } }, meta: {} } } : jawabPeringkat('Nama Lama')) });
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil pertama tampil');
     assert.equal(l.gets(PERINGKAT), 1);
-    await l.router.navigate('/dashboard/kepala-sekolah/kinerja-guru?tab=perangkat-ajar');
-    await tunggu(40);
+    await l.pindah(`${KG_PATH}?tab=perangkat-ajar`);
+    await l.tungguSampai(() => l.gets('perangkat-ajar') === 1, 'GET tab perangkat ajar terkirim');
+    await l.tenang();
     assert.equal(l.gets('perangkat-ajar'), 1);
     assert.ok(l.keluarga().some((q) => q.queryKey[3] === 'peringkat' && q.state.data !== undefined), 'cache Peringkat tetap');
-    await l.router.navigate('/dashboard/kepala-sekolah/kinerja-guru?tab=peringkat');
-    await tunggu(40);
+    await l.pindah(`${KG_PATH}?tab=peringkat`);
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'tab Peringkat tampil kembali dari cache');
+    await l.tenang();
     assert.equal(l.gets(PERINGKAT), 1, 'kembali ke tab memakai cache segar');
-    assert.match(l.teks(), /Nama Lama/);
   });
 
   it('StrictMode (dev): pasang, lepas, pasang lagi tidak membersihkan salah dan tidak membuat putaran GET', async () => {
-    const l = pasang({ strict: true, jawab: () => jawabPeringkat('Nama Lama') });
-    await tunggu(80);
-    assert.match(l.teks(), /Nama Lama/, 'hasil tampil sesudah pemasangan ulang');
+    const l = await pasang({ strict: true, jawab: () => jawabPeringkat('Nama Lama') });
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil tampil sesudah pemasangan ulang');
+    await l.tenang();
     assert.ok(l.keluarga().some((q) => q.state.data !== undefined), 'cache tidak dibuang oleh pelepasan semu');
     const sesudahMulai = l.gets(PERINGKAT);
     assert.ok(sesudahMulai >= 1 && sesudahMulai <= 2, `GET awal ${sesudahMulai}`);
-    await tunggu(120);
+    await l.tenang();
     assert.equal(l.gets(PERINGKAT), sesudahMulai, 'tidak ada putaran permintaan');
   });
 
   it('StrictMode: pelepasan semu (lepas lalu pasang sinkron) tidak membuang kunci milik id aktif yang sudah ada', async () => {
-    const l = pasang({ strict: true, jawab: () => jawabPeringkat('Nama Lama') });
+    const l = await pasang({ strict: true, jawab: () => jawabPeringkat('Nama Lama') });
     const kunciSemai = ['kepala-sekolah', 7, 'kinerja-guru', 'peringkat', 'semai'];
     l.qc.setQueryData(kunciSemai, { data: [{ guru: { nama: 'Semai' } }], meta: {} });
-    await tunggu(80);
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil tampil');
+    await l.tenang();
     assert.deepEqual(l.qc.getQueryData(kunciSemai), { data: [{ guru: { nama: 'Semai' } }], meta: {} }, 'pembersihan ditunda sampai semua instansi lepas');
-    await l.router.navigate(GURU);
-    await tunggu(40);
-    assert.equal(l.qc.getQueryData(kunciSemai), undefined, 'pelepasan sungguhan membersihkan');
+    await l.pindah(GURU);
+    await l.tungguSampai(() => l.qc.getQueryData(kunciSemai) === undefined, 'pelepasan sungguhan membersihkan');
   });
 
   it('StrictMode: pelepasan sungguhan sesudahnya tetap membersihkan', async () => {
-    const l = pasang({ strict: true, jawab: () => jawabPeringkat('Nama Lama') });
-    await tunggu(80);
-    await l.router.navigate(GURU);
-    await tunggu(40);
-    assert.equal(l.keluarga().length, 0);
+    const l = await pasang({ strict: true, jawab: () => jawabPeringkat('Nama Lama') });
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil tampil');
+    await l.pindah(GURU);
+    await l.tungguSampai(() => l.keluarga().length === 0, 'cache dibuang sesudah halaman lepas');
   });
 
   it('pembersihan hanya untuk id aktif: cache DK-B id lain pada klien yang sama tidak disentuh', async () => {
-    const l = pasang({ jawab: () => jawabPeringkat('Nama Lama') });
-    await tunggu();
+    const l = await pasang({ jawab: () => jawabPeringkat('Nama Lama') });
+    await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil tampil');
     l.qc.setQueryData(['kepala-sekolah', 99, 'kinerja-guru', 'peringkat', 'x'], { data: [{ rahasia: 1 }] });
-    await l.router.navigate(GURU);
-    await tunggu(40);
+    await l.pindah(GURU);
+    await l.tungguSampai(() => l.keluarga().filter((q) => q.queryKey[1] === 7).length === 0, 'cache id aktif dibuang');
     assert.deepEqual(l.qc.getQueryData(['kepala-sekolah', 99, 'kinerja-guru', 'peringkat', 'x']), { data: [{ rahasia: 1 }] });
-    assert.equal(l.keluarga().filter((q) => q.queryKey[1] === 7).length, 0);
   });
 });
 
@@ -340,9 +402,9 @@ describe('pesan akses 403 DK-B di tujuan yang bertahan', () => {
   ];
   kasus.forEach(([bentuk, jabatan]) => {
     it(`${bentuk}: halaman terlarang menampilkan "${jabatan}" tanpa kata Anda`, async () => {
-      const l = pasang({ bentuk, jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
-      await tunggu(80);
-      assert.equal(l.router.state.location.pathname, '/forbidden');
+      const l = await pasang({ bentuk, jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
+      await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
+      await l.tungguSampai(() => /Akses ditolak\./.test(l.teks()), 'pesan akses tampil');
       assert.equal(l.router.state.location.state.pesanAkses, `Akses ditolak. Akun ini tidak terdaftar sebagai ${jabatan} aktif.`);
       assert.match(l.teks(), new RegExp(`Akses ditolak\\. Akun ini tidak terdaftar sebagai ${jabatan} aktif\\.`));
       assert.doesNotMatch(l.teks(), /\bAnda\b/);
@@ -352,20 +414,19 @@ describe('pesan akses 403 DK-B di tujuan yang bertahan', () => {
   });
 
   it('403 dari halaman kepala lain (Ringkasan) tetap memakai pesan terlarang umum', async () => {
-    const l = pasang({ awal: [RINGKASAN], jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
-    await tunggu(80);
-    assert.equal(l.router.state.location.pathname, '/forbidden');
-    assert.match(l.teks(), /Anda tidak memiliki izin untuk mengakses halaman ini\./);
+    const l = await pasang({ awal: [RINGKASAN], jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
+    await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
+    await l.tungguSampai(() => /Anda tidak memiliki izin untuk mengakses halaman ini\./.test(l.teks()), 'pesan umum tampil');
   });
 
   it('pesan di state navigasi yang bukan teks atau terlalu panjang tidak dipakai', async () => {
-    const l = pasang({ awal: [GURU], jawab: () => ({}) });
-    await tunggu();
-    await l.router.navigate('/forbidden', { state: { pesanAkses: { x: 1 } } });
-    await tunggu(30);
+    const l = await pasang({ awal: [GURU], jawab: () => ({}) });
+    await l.tungguSampai(() => /Portal Guru/.test(l.teks()), 'portal guru tampil');
+    await l.pindah('/forbidden', { state: { pesanAkses: { x: 1 } } });
+    await l.tungguSampai(() => /Anda tidak memiliki izin/.test(l.teks()), 'pesan umum tampil');
+    await l.pindah('/forbidden', { state: { pesanAkses: 'x'.repeat(500) }, replace: true });
+    await l.tenang();
     assert.match(l.teks(), /Anda tidak memiliki izin/);
-    await l.router.navigate('/forbidden', { state: { pesanAkses: 'x'.repeat(500) }, replace: true });
-    await tunggu(30);
     assert.doesNotMatch(l.teks(), /xxxxx/);
   });
 });

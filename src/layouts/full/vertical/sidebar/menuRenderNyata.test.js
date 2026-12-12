@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { pasangDomUji } from '../../../../utils/ujiDom.js';
@@ -47,9 +47,16 @@ const proksi = new Proxy(Function.prototype, { get: (sasaran, k) => (typeof k !=
 module.exports = Object.setPrototypeOf(function ikon() {}, proksi);
 `;
 
+const wajib = createRequire(import.meta.url);
+
+// React dan React DOM dimuat dari node_modules (bukan dibundel): `act` memakai `module.require('timers')`; di dalam bundel
+// esbuild jalur itu tidak ada dan React jatuh ke MessageChannel yang menahan proses Node tetap hidup setelah uji selesai.
+const REACT_ASLI = /^(react|react-dom|scheduler)(\/.*)?$/;
+
 const plugin = {
   name: 'tiruan-menu',
   setup(b) {
+    b.onResolve({ filter: REACT_ASLI }, (arg) => ({ path: wajib.resolve(arg.path), external: true }));
     b.onResolve({ filter: /^@mui\/material$/ }, () => ({ path: 'mui', namespace: 'tiruan' }));
     b.onResolve({ filter: /^@tabler\/icons-react$/ }, () => ({ path: 'ikon', namespace: 'tiruan' }));
     b.onLoad({ filter: /.*/, namespace: 'tiruan' }, (arg) => ({
@@ -70,7 +77,8 @@ before(async () => {
         import { Provider } from 'react-redux';
         import { configureStore } from '@reduxjs/toolkit';
         import DaftarMenuSidebar from 'src/layouts/full/vertical/sidebar/DaftarMenuSidebar.jsx';
-        export { React, createRoot, MemoryRouter, useLocation, Provider, configureStore, DaftarMenuSidebar };
+        const { act } = React;
+        export { React, act, createRoot, MemoryRouter, useLocation, Provider, configureStore, DaftarMenuSidebar };
       `,
       resolveDir: AKAR_SRC,
       loader: 'js',
@@ -82,24 +90,38 @@ before(async () => {
     jsx: 'automatic',
     logLevel: 'silent',
     alias: { src: AKAR_SRC.replace(/\/$/, '') },
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"development"' },
     plugins: [plugin],
   });
-  m = createRequire(import.meta.url)(keluar);
+  m = wajib(keluar);
 });
 
 let dom;
 let root;
 let toko;
-before(() => { toko = null; });
+let actSebelum;
+// Setiap uji memasang DOM mini baru dan root baru; afterEach melepas root (di dalam act, efek pembersihannya berjalan)
+// SEBELUM DOM dilepas, lalu memulihkan globals ke keadaan sebelum uji.
 beforeEach(() => {
+  actSebelum = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   dom = pasangDomUji();
   root = m.createRoot(dom.akar);
   toko = m.configureStore({ reducer: { customizer: (s = { borderRadius: 7 }) => s } });
 });
-after(() => dom?.lepas());
+afterEach(async () => {
+  await m.act(async () => { root.unmount(); });
+  dom.lepas();
+  dom = null;
+  root = null;
+  toko = null;
+  if (actSebelum === undefined) delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  else globalThis.IS_REACT_ACT_ENVIRONMENT = actSebelum;
+});
 
-const tunggu = (ms = 25) => new Promise((r) => { setTimeout(r, ms); });
+// Aksi pengguna (klik, tombol, fokus) dijalankan di dalam `act`: pembaruan dan efek yang dipicunya sudah selesai ketika
+// janji ini selesai, tanpa menebak lama render. Tidak ada jeda waktu.
+const aksi = (fn) => m.act(async () => { fn(); });
 // Ikon item: svg yang meneruskan aria-hidden dari komponen menu, supaya uji dapat memeriksanya.
 const IKON = (props) => m.React.createElement('svg', { 'aria-hidden': props['aria-hidden'], 'data-ikon': '' });
 
@@ -124,7 +146,7 @@ const pohon = (menuItems, { awal = '/dashboard/admin-sekolah', hideMenu = false 
   m.Provider, { store: toko },
   m.React.createElement(m.MemoryRouter, { initialEntries: [awal] }, m.React.createElement(Pembungkus, { menuItems, hideMenu })),
 );
-const gambar = async (menuItems, opsi) => { root.render(pohon(menuItems, opsi)); await tunggu(); };
+const gambar = (menuItems, opsi) => m.act(async () => { root.render(pohon(menuItems, opsi)); });
 
 const cari = (id) => dom.akar.querySelector(`[data-nav-id="${id}"]`);
 const idTerlihat = () => dom.akar.querySelectorAll('[data-nav-id]').map((el) => el.getAttribute('data-nav-id'));
@@ -133,18 +155,16 @@ describe('NavCollapse dan NavItem: render nyata', () => {
   it('kontrol positif: menu dirender, grup tertutup, klik membuka dan mengisi anak', async () => {
     await gambar([subjudul('Menu'), RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B])]);
     assert.deepEqual(idTerlihat(), ['r', 'g']);
-    cari('g').klik();
-    await tunggu();
+    await aksi(() => cari('g').klik());
     assert.deepEqual(idTerlihat(), ['r', 'g', 'a', 'b']);
     assert.equal(cari('g').getAttribute('aria-expanded'), 'true');
   });
 
   it('grup yang dibuka manual tetap terbuka dan tautan yang tetap tersedia dipertahankan saat anak bertambah (fitur muncul)', async () => {
     await gambar([RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B])]);
-    cari('g').klik();
-    await tunggu();
+    await aksi(() => cari('g').klik());
     const nodeA = cari('a');
-    nodeA.focus();
+    await aksi(() => nodeA.focus());
     assert.equal(dom.dokumen.activeElement, nodeA);
     // /konteks tiba: susunan anak berganti (objek grup dan larik anak baru), rute tetap sama.
     await gambar([RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B, P])]);
@@ -156,10 +176,9 @@ describe('NavCollapse dan NavItem: render nyata', () => {
 
   it('hal yang sama saat anak berkurang (fitur mati) dan tautan lain yang berfokus tetap dipertahankan', async () => {
     await gambar([RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B, P])]);
-    cari('g').klik();
-    await tunggu();
+    await aksi(() => cari('g').klik());
     const nodeB = cari('b');
-    nodeB.focus();
+    await aksi(() => nodeB.focus());
     await gambar([RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B])]);
     assert.equal(cari('g').getAttribute('aria-expanded'), 'true');
     assert.equal(cari('b'), nodeB);
@@ -170,7 +189,7 @@ describe('NavCollapse dan NavItem: render nyata', () => {
   it('tautan tingkat atas ikut bertahan ketika menu disusun ulang tanpa perubahan', async () => {
     await gambar([RINGKASAN, LAIN]);
     const nodeR = cari('r');
-    nodeR.focus();
+    await aksi(() => nodeR.focus());
     await gambar([RINGKASAN, LAIN]);
     await gambar([{ ...RINGKASAN }, { ...LAIN }]);
     assert.equal(cari('r'), nodeR);
@@ -181,8 +200,7 @@ describe('NavCollapse dan NavItem: render nyata', () => {
     const menu = [RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B])];
     await gambar(menu, { awal: A.href });
     assert.equal(cari('g').getAttribute('aria-expanded'), 'true', 'rute anak membuka grup');
-    cari('r').klik();
-    await tunggu();
+    await aksi(() => cari('r').klik());
     assert.equal(cari('g').getAttribute('aria-expanded'), 'false', 'rute lain menutup grup');
     assert.equal(cari('a'), null);
   });
@@ -196,11 +214,9 @@ describe('NavCollapse dan NavItem: render nyata', () => {
 
   it('papan ketik: Enter dan spasi pada header grup membuka dan menutup', async () => {
     await gambar([grup('g', 'Manajemen Pegawai', [A])]);
-    cari('g').tekanTombol('Enter');
-    await tunggu();
+    await aksi(() => cari('g').tekanTombol('Enter'));
     assert.equal(cari('g').getAttribute('aria-expanded'), 'true');
-    cari('g').tekanTombol(' ');
-    await tunggu();
+    await aksi(() => cari('g').tekanTombol(' '));
     assert.equal(cari('g').getAttribute('aria-expanded'), 'false');
   });
 
@@ -219,8 +235,7 @@ describe('NavCollapse dan NavItem: render nyata', () => {
     const tertutup = dom.akar.querySelectorAll('[data-ikon]');
     assert.ok(tertutup.length >= 3, `hanya ${tertutup.length} ikon`);
     tertutup.forEach((el) => assert.equal(el.getAttribute('aria-hidden'), 'true'));
-    cari('g').klik();
-    await tunggu();
+    await aksi(() => cari('g').klik());
     const ikon = dom.akar.querySelectorAll('[data-ikon]');
     // ikon item (Ringkasan, grup, Data Guru) dan chevron grup
     assert.ok(ikon.length >= 4, `hanya ${ikon.length} ikon`);
@@ -234,7 +249,7 @@ describe('pemulihan fokus saat item yang berfokus hilang', () => {
     const PEG = tautan('k', 'Kehadiran Pegawai', '/dashboard/kepala-sekolah/kehadiran-pegawai');
     const PMB = tautan('pmb', 'PMB', '/dashboard/kepala-sekolah/pmb');
     await gambar([RINGKASAN, MURID, PEG, PMB]);
-    cari('k').focus();
+    await aksi(() => cari('k').focus());
     assert.equal(dom.dokumen.activeElement, cari('k'));
     await gambar([RINGKASAN, MURID, PMB]);
     assert.equal(cari('k'), null);
@@ -243,9 +258,8 @@ describe('pemulihan fokus saat item yang berfokus hilang', () => {
 
   it('anak dalam grup yang berfokus hilang: fokus pindah ke tetangga dalam grup', async () => {
     await gambar([RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B, P])]);
-    cari('g').klik();
-    await tunggu();
-    cari('p').focus();
+    await aksi(() => cari('g').klik());
+    await aksi(() => cari('p').focus());
     await gambar([RINGKASAN, grup('g', 'Manajemen Pegawai', [A, B])]);
     assert.equal(cari('p'), null);
     assert.equal(dom.dokumen.activeElement, cari('b'));
@@ -253,7 +267,7 @@ describe('pemulihan fokus saat item yang berfokus hilang', () => {
 
   it('item pertama hilang: fokus pindah ke item sesudahnya', async () => {
     await gambar([RINGKASAN, LAIN]);
-    cari('r').focus();
+    await aksi(() => cari('r').focus());
     await gambar([LAIN]);
     assert.equal(dom.dokumen.activeElement, cari('l'));
   });
@@ -263,8 +277,8 @@ describe('pemulihan fokus saat item yang berfokus hilang', () => {
     luar.setAttribute('tabindex', '0');
     dom.dokumen.body.appendChild(luar);
     await gambar([RINGKASAN, LAIN]);
-    cari('l').focus();
-    luar.focus();
+    await aksi(() => cari('l').focus());
+    await aksi(() => luar.focus());
     await gambar([RINGKASAN]);
     assert.equal(dom.dokumen.activeElement, luar);
   });

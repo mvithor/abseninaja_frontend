@@ -20,29 +20,6 @@ const fetcher = async (url) => (await axiosInstance.get(url)).data.data;
 const strEq = (a, b) => String(a ?? "") === String(b ?? "");
 const hasOption = (options, id) => options?.some((o) => strEq(o.id, id));
 
-/* ➕ Helper untuk parent: mapping error BE → FE (tetap diexport agar View bisa pakai) */
-export const buildUpdateErrorMessage = (err) => {
-  const d = err?.response?.data || {};
-  const msg = d.msg || "Terjadi kesalahan saat menyimpan perubahan.";
-  let detail = Array.isArray(d.detail) ? d.detail.slice() : [];
-  if (!detail.length && Array.isArray(d.errors)) detail = d.errors.slice();
-  if (!detail.length && Array.isArray(d.conflicts)) {
-    const toHHMM = (t) => {
-      if (!t) return "-";
-      const [h, m] = String(t).split(":");
-      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    };
-    detail = d.conflicts.map((c) => {
-      const jam = `${toHHMM(c.jam_mulai)}-${toHHMM(c.jam_selesai)}`;
-      const kat = c.kategori || "-";
-      return c.kelas
-        ? `Konflik: ${jam} (${kat}) sudah terisi untuk ${c.kelas}.`
-        : `Konflik: ${jam} (${kat}) adalah Non-KBM (global).`;
-    });
-  }
-  return { msg, detail };
-};
-
 const JadwalMapelEditForm = ({
   jadwalData,
   setJadwalData,
@@ -141,18 +118,6 @@ const JadwalMapelEditForm = ({
       setJadwalData((prev) => ({ ...prev, guru_id: "" }));
     }
   }, [isKBM, jadwalData?.offering_id, jadwalData?.guru_id, guruByOffering, setJadwalData]);
-
-  // onChange khusus waktu (update waktu_id + kategori + reset jika Non-KBM)
-  const onChangeWaktu = (value) => {
-    const w = waktuOptions.find((x) => strEq(x.id, value));
-    const kat = w?.kategori_waktu || "";
-    setJadwalData((prev) => ({
-      ...prev,
-      waktu_id: value,
-      kategori: kat,
-      ...(kat && kat !== "KBM" ? { offering_id: "", guru_id: "" } : null),
-    }));
-  };
 
   // onChange offering (reset guru)
   const onChangeOffering = (value) => {

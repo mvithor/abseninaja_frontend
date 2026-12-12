@@ -109,7 +109,7 @@ const UserStafList = () => {
 
   const handleChangePage = (event, newPage) => setPage(newPage);
 
-  const handleEdit = (userId) => {
+  const handleEdit = () => {
     // TODO: arahkan ke halaman edit staf kalau sudah ada
     // navigate(`/admin-sekolah/users/${userId}/edit`);
     navigate('#');

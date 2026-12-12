@@ -1,8 +1,14 @@
 // Sambungan halaman Versi Aplikasi: komponen sungguhan dijalankan dengan hook tiruan, penyimpan kunci dan QueryClient
 // sungguhan. Yang dijaga: apa yang terkirim, kapan dialog muncul, kapan terkunci, dan bahwa hasil satu platform tidak
 // menempel pada platform lain.
-import { before, beforeEach, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import {
@@ -10,6 +16,7 @@ import {
 } from './permintaanVersiAplikasi.js';
 import { PESAN_VERSI_BERUBAH, buatServerTiruanVersi } from './serverTiruanVersi.js';
 import { PESAN_LAYANAN_BELUM_TERSEDIA } from '../../../utils/hasilTidakPasti.js';
+import { pasangDomUji } from '../../../utils/ujiDom.js';
 
 const URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.mobile_abseninaja';
 const URL_IOS = 'https://apps.apple.com/id/app/abseninaja/id123';
@@ -1192,22 +1199,14 @@ describe('dialog dan ringkasan', () => {
     assert.equal(bahaya.props.sx.borderColor, 'error.main');
   });
 
-  it('dialog: fokus awal dan penangan Batal pada Batal; hanya tombol naikkan yang mengonfirmasi', () => {
-    const onBatal = () => {};
-    const onKonfirmasi = () => {};
+  it('dialog: dua tombol berjenis button dengan label yang benar (struktur)', () => {
     const pohon = renderDangkal(m.dialog.default, {
       platform: 'android', minimumLama: 100, minimumBaru: 300, versiTersimpan: '3.0.0', kodeBuildTersimpan: 300,
-      onBatal, onKonfirmasi,
+      onBatal: () => {}, onKonfirmasi: () => {},
     }).render();
     const tombol = cariSemua(pohon, (_el, n) => n === 'Button');
     assert.deepEqual(tombol.map((t) => teksPohon(t)), ['Batal', 'Ya, Naikkan ke 300']);
-    const [batal, naikkan] = tombol.map((t) => t.props);
-    assert.equal(batal.onClick, onBatal);
-    assert.equal(batal.autoFocus, true);
-    assert.equal(batal.type, 'button');
-    assert.equal(naikkan.onClick, onKonfirmasi);
-    assert.ok(!naikkan.autoFocus);
-    assert.equal(naikkan.type, 'button');
+    assert.deepEqual(tombol.map((t) => t.props.type), ['button', 'button']);
   });
 
   const teksRingkasan = (tersimpan) => teksPohon(renderDangkal(m.ringkasan.default, { tersimpan, userId: 7 }).render());
@@ -1218,11 +1217,142 @@ describe('dialog dan ringkasan', () => {
 
   it('nilai tersimpan, waktu, dan pengubah ditampilkan; pesan sebagai teks apa adanya', () => {
     const teks = teksRingkasan(android({ pesan: '<b>tebal</b>' }));
-    for (const pola of [/3\.0\.0/, /300/, /100/, /id=com\.mobile_abseninaja/, /<b>tebal<\/b>/, /28 November 2026/, /akun ini \(ID 7\)/]) {
+    for (const pola of [/3\.0\.0/, /300/, /100/, /id=com\.mobile_abseninaja/, /<b>tebal<\/b>/, /November 2026/, /akun ini \(ID 7\)/]) {
       assert.match(teks, pola);
     }
     assert.doesNotMatch(teks, /Belum diatur/);
     assert.match(teksRingkasan(android({ diubah_oleh: 9 })), /akun dengan ID 9/);
     assert.match(teksRingkasan(android({ diubah_oleh: null, diubah_pada: null })), /tidak tercatat/);
+
+  // RingkasanTersimpan sengaja tidak menetapkan zona formatter: waktu terakhir diubah tampil menurut zona PEMBACA dan
+  // menyebut singkatan zonanya (kontrak 48.6). Karena itu harapannya dinyatakan per zona, dan modul dimuat ulang di bawah
+  // setiap zona (formatter dibuat saat modul dimuat). Cap waktu contoh: 2026-11-28T03:00:00Z.
+  const KASUS_ZONA = [
+    ['Asia/Jakarta', /28 November 2026 pukul 10\.00 WIB/],
+    ['America/New_York', /27 November 2026 pukul 22\.00 EST/],
+    ['Pacific/Honolulu', /27 November 2026 pukul 17\.00 HAST/],
+  ];
+  for (const [zona, pola] of KASUS_ZONA) {
+    it(`waktu terakhir diubah tampil menurut zona pembaca: ${zona}`, async () => {
+      const zonaSebelum = process.env.TZ;
+      process.env.TZ = zona;
+      try {
+        const mz = await muatModulUji({ ringkasan: 'src/apps/super-admin/versi-aplikasi/RingkasanTersimpan.jsx' });
+        const teks = teksPohon(renderDangkal(mz.ringkasan.default, { tersimpan: android(), userId: 7 }).render());
+        assert.match(teks, pola);
+      } finally {
+        if (zonaSebelum === undefined) delete process.env.TZ;
+        else process.env.TZ = zonaSebelum;
+      }
+    });
+  }
+});
+});
+
+// Dialog konfirmasi pada DOM mini NYATA: react-dom klien memasang komponen sungguhan, sehingga fokus awal dan klik dibuktikan
+// lewat `document.activeElement` dan hitungan callback, bukan lewat prop pada render dangkal. Yang ditiru hanya MUI: Button
+// meneruskan type/onClick/autoFocus ke <button> asli (autoFocus ditangani React DOM, seperti ButtonBase MUI), Dialog menampilkan
+// anaknya. Trap fokus MUI dan transisi tidak dimodelkan; itu hanya dapat dibuktikan dengan komponen asli di peramban.
+describe('DialogNaikkanMinimum pada DOM mini nyata', () => {
+  const AKAR_SRC = fileURLToPath(new URL('../../../', import.meta.url));
+  const wajib = createRequire(import.meta.url);
+  const MUI_NYATA_TIRUAN = `
+    const React = require('react');
+    const tag = (nama, tagDasar = 'div') => {
+      const K = (props) => React.createElement(tagDasar, { 'data-mui': nama, id: props.id, role: props.role }, props.children);
+      return K;
+    };
+    const Button = ({ children, onClick, type, autoFocus }) => React.createElement('button', { 'data-tombol': '', type, onClick, autoFocus }, children);
+    const Dialog = ({ children, open }) => (open ? React.createElement('div', { role: 'dialog', 'data-dialog': '' }, children) : null);
+    module.exports = {
+      Button, Dialog, Alert: tag('Alert'), DialogActions: tag('DialogActions'), DialogContent: tag('DialogContent'),
+      DialogTitle: tag('DialogTitle'), Typography: tag('Typography', 'span'),
+    };
+  `;
+  let n;
+  let dom;
+  let root;
+  let actSebelum;
+
+  before(async () => {
+    const keluar = join(mkdtempSync(join(tmpdir(), 'uji-dialog-versi-')), 'bundel.cjs');
+    await build({
+      stdin: {
+        contents: `
+          import React from 'react';
+          import { createRoot } from 'react-dom/client';
+          import Dialog from 'src/apps/super-admin/versi-aplikasi/DialogNaikkanMinimum.jsx';
+          const { act } = React;
+          export { React, act, createRoot, Dialog };
+        `,
+        resolveDir: AKAR_SRC,
+        loader: 'js',
+      },
+      outfile: keluar,
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      jsx: 'automatic',
+      logLevel: 'silent',
+      alias: { src: AKAR_SRC.replace(/\/$/, '') },
+      define: { 'process.env.NODE_ENV': '"development"' },
+      plugins: [{
+        name: 'tiruan-dialog',
+        setup(b) {
+          // React dimuat dari node_modules supaya `act` tidak jatuh ke MessageChannel yang menahan proses tetap hidup.
+          b.onResolve({ filter: /^(react|react-dom|scheduler)(\/.*)?$/ }, (arg) => ({ path: wajib.resolve(arg.path), external: true }));
+          b.onResolve({ filter: /^@mui\/material$/ }, () => ({ path: 'mui', namespace: 'tiruan' }));
+          b.onLoad({ filter: /.*/, namespace: 'tiruan' }, () => ({ contents: MUI_NYATA_TIRUAN, loader: 'js', resolveDir: AKAR_SRC }));
+        },
+      }],
+    });
+    n = wajib(keluar);
+  });
+
+  beforeEach(() => {
+    actSebelum = globalThis.IS_REACT_ACT_ENVIRONMENT;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    dom = pasangDomUji();
+    root = n.createRoot(dom.akar);
+  });
+  afterEach(async () => {
+    await n.act(async () => { root.unmount(); });
+    dom.lepas();
+    if (actSebelum === undefined) delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    else globalThis.IS_REACT_ACT_ENVIRONMENT = actSebelum;
+  });
+
+  const pasangDialog = async () => {
+    const hitung = { batal: 0, konfirmasi: 0 };
+    await n.act(async () => {
+      root.render(n.React.createElement(n.Dialog, {
+        platform: 'android', minimumLama: 100, minimumBaru: 300, versiTersimpan: '3.0.0', kodeBuildTersimpan: 300,
+        onBatal: () => { hitung.batal += 1; },
+        onKonfirmasi: () => { hitung.konfirmasi += 1; },
+      }));
+    });
+    const [batal, naikkan] = dom.akar.querySelectorAll('[data-tombol]');
+    return { hitung, batal, naikkan };
+  };
+
+  it('fokus awal ada pada Batal, bukan pada tombol yang menaikkan minimum', async () => {
+    const { batal, naikkan } = await pasangDialog();
+    assert.equal(batal.textContent, 'Batal');
+    assert.equal(naikkan.textContent, 'Ya, Naikkan ke 300');
+    assert.equal(dom.dokumen.activeElement, batal, 'Batal berfokus sesudah dialog terpasang');
+    assert.notEqual(dom.dokumen.activeElement, naikkan);
+    assert.equal(batal.getAttribute('type'), 'button');
+    assert.equal(naikkan.getAttribute('type'), 'button');
+  });
+
+  it('klik Batal memanggil onBatal saja; klik Naikkan memanggil onKonfirmasi saja', async () => {
+    const { hitung, batal, naikkan } = await pasangDialog();
+    assert.deepEqual(hitung, { batal: 0, konfirmasi: 0 }, 'tidak ada callback sebelum interaksi');
+    await n.act(async () => { batal.klik(); });
+    assert.deepEqual(hitung, { batal: 1, konfirmasi: 0 });
+    await n.act(async () => { naikkan.klik(); });
+    assert.deepEqual(hitung, { batal: 1, konfirmasi: 1 });
+    await n.act(async () => { naikkan.klik(); });
+    assert.deepEqual(hitung, { batal: 1, konfirmasi: 2 }, 'setiap klik dihitung sekali');
   });
 });

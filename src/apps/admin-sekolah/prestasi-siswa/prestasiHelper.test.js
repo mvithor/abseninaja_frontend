@@ -267,7 +267,9 @@ describe('bangunFormDataPrestasiSiswa dan bangunFormDataPrestasiMadrasah', () =>
         nama_prestasi: ' Olimpiade ',
         jenis_peserta: 'INDIVIDU',
         penyelenggara: ' Kemenag ',
-        tanggal_pencapaian: new Date('2026-08-17T00:00:00.000Z'),
+        // Meniru keluaran DatePicker: tengah malam pada kalender LOKAL, bukan 00.00 UTC (yang di New York jatuh pada 16 Agustus).
+        // Kasus lintas zona ada terpisah pada uji 'formatTanggalLokal ... TZ=Asia/Jakarta' di bawah.
+        tanggal_pencapaian: new Date(2026, 7, 17),
       },
       siswaIds: ['s-baru'],
       anggotaAwal: [{ siswa_id: 's-lama', tidak_lagi_di_kelas: true }],
