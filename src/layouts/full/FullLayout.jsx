@@ -7,6 +7,7 @@ import Sidebar from './vertical/sidebar/Sidebar';
 import Customizer from './shared/customizer/Customizer';
 import Navigation from './horizontal/navbar/Navbar';
 import useKonteks from 'src/hooks/useKonteks';
+import usePemantauPortal from 'src/hooks/usePemantauPortal';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -33,6 +34,8 @@ const FullLayout = () => {
   const theme = useTheme();
   // Menyegarkan persona dari server agar pemberian/pencabutan berlaku tanpa login ulang.
   useKonteks();
+  // Perpindahan portal lewat rute apa pun (Back/Forward, tautan) membuang cache privat portal asal.
+  usePemantauPortal();
 
   return (
     <MainWrapper

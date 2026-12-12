@@ -5,6 +5,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { setDaftarPersona, setDataSekolah } from 'src/store/apps/user/userSlice';
 import { jalurKonteks } from 'src/apps/presensi-pegawai/sesiPresensi';
+import { sekolahDariToken } from 'src/utils/penjagaSesi';
 
 // Waktu segar sengaja sama dengan TTL cache persona di backend (60 detik): bertanya lebih
 // sering tidak memberi data yang lebih baru.
@@ -28,8 +29,10 @@ export default function useKonteks() {
   const aktif = Boolean(isLoggedIn && accessToken && !isTokenExpired(accessToken));
 
   const { data } = useQuery({
-    // userId di kunci: pengguna lain di browser yang sama tidak boleh memakai hasil orang sebelumnya.
-    queryKey: ['konteks', userId, jalurKonteks(accessToken)],
+    // Identitas otorisasi di kunci: pengguna lain, dan sekolah lain pada akun yang sama (id sekolah dari klaim token), tidak boleh
+    // memakai hasil atau GET yang masih berjalan milik identitas sebelumnya; hasil hanya diterapkan untuk kunci yang memulainya.
+    // Persona tidak ikut kunci: ia berubah oleh jawaban kueri ini sendiri dan akan membuat putaran ambil ulang.
+    queryKey: ['konteks', userId, jalurKonteks(accessToken), sekolahDariToken(accessToken)],
     queryFn: async () => {
       // Sesi presensi terbatas (`aksesPresensiWeb: "SAJA"`) hanya boleh memanggil jalur kembarnya; router lain menjawab 403.
       const response = await axiosInstance.get(jalurKonteks(accessToken));
