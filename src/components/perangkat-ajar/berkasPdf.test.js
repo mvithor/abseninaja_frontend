@@ -10,7 +10,7 @@ import {
 
 const PDF_ASLI = '%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF';
 const blobPdf = (isi = PDF_ASLI, type = 'application/pdf') => new Blob([isi], { type });
-const tunggu = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r) => { setImmediate(r); }); };
+const tunggu = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r) => { setTimeout(r, 0); }); };
 
 describe('pastikanPdf', () => {
   it('menerima tipe application/pdf (juga dengan parameter dan huruf besar) dengan tanda %PDF- dan mengunci tipe', async () => {

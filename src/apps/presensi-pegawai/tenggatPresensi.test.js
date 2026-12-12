@@ -11,7 +11,6 @@ const galat429 = (retryAfter = '30') => Object.assign(new Error('http'), {
 const galat500 = () => Object.assign(new Error('http'), { response: { status: 500, data: {}, headers: {} } });
 const jawabanHariIni = { data: { data: { keadaan: 'BISA_MASUK', tanggal: '2026-12-12' } } };
 const jawabanDaftar = { data: { data: { daftar: [] } } };
-const jawabanRekap = { data: { data: { daftar: [], ringkasan: {} } } };
 const jawabanObjek = { data: { data: { daftar: [] } } };
 
 // Semua modul dimuat dari SATU bundel: penyimpan tenggat yang dipakai kueri dan panel adalah instans yang sama dengan uji.
