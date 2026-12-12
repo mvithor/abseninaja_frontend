@@ -14,7 +14,8 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
 import { hmKeTanggal, jamKeHM, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
-import { PESAN_HASIL_TIDAK_PASTI, bacaGalat, kirimKoreksi } from '../apiPresensiPegawai';
+import { bacaGalat, kirimKoreksi, pesanGalatTulis } from '../apiPresensiPegawai';
+import useJedaTombol from '../useJedaTombol';
 import { PANJANG_ALASAN_KOREKSI, hariIniDiZona, validasiAlasan, validasiKoreksi } from '../aturanPresensi';
 
 const DialogKoreksi = ({
@@ -29,6 +30,7 @@ const DialogKoreksi = ({
   const [galat, setGalat] = useState({});
   const [galatServer, setGalatServer] = useState('');
   const sedangKirim = useRef(false);
+  const { sisaDetik, mulaiJeda } = useJedaTombol();
   const hitung = validasiAlasan(alasan).jumlah;
 
   const mutasi = useMutation({
@@ -41,7 +43,8 @@ const DialogKoreksi = ({
     },
     onError: (err) => {
       const info = bacaGalat(err);
-      setGalatServer(info.hasilTidakPasti ? PESAN_HASIL_TIDAK_PASTI : info.pesan);
+      setGalatServer(pesanGalatTulis(info));
+      if (info.jedaMs) mulaiJeda(info.jedaMs);
       if (info.hasilTidakPasti) queryClient.invalidateQueries({ queryKey: ['kehadiran-pegawai'] });
     },
     onSettled: () => { sedangKirim.current = false; },
@@ -49,7 +52,7 @@ const DialogKoreksi = ({
   const mengirim = mutasi.isPending;
 
   const simpan = () => {
-    if (sedangKirim.current || mengirim) return;
+    if (sedangKirim.current || mengirim || sisaDetik > 0) return;
     setGalatServer('');
     const hasil = validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan }, zona);
     setGalat(hasil.galat);
@@ -129,12 +132,12 @@ const DialogKoreksi = ({
         <Button
           variant="contained"
           onClick={simpan}
-          disabled={mengirim}
-          aria-disabled={mengirim}
+          disabled={mengirim || sisaDetik > 0}
+          aria-disabled={mengirim || sisaDetik > 0}
           startIcon={mengirim ? <CircularProgress size={18} color="inherit" aria-hidden="true" /> : null}
           sx={{ minHeight: 44 }}
         >
-          {mengirim ? 'Menyimpan...' : 'Simpan koreksi'}
+          {mengirim ? 'Menyimpan...' : (sisaDetik > 0 ? `Coba lagi dalam ${sisaDetik} detik` : 'Simpan koreksi')}
         </Button>
       </DialogActions>
     </Dialog>

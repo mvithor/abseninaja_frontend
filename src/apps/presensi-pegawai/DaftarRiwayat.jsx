@@ -24,7 +24,9 @@ const DaftarRiwayat = ({ daftar, zona, tampilkanAlasanKoreksi = false, onKoreksi
       return (
         <Box
           component="li"
-          key={baris.id ?? baris.tanggal}
+          // Satu baris per tanggal. `id` bernilai null untuk hari tanpa catatan lalu berganti sesudah koreksi; key berubah
+          // akan melepas tombol pemicu dari DOM dan memutus pemulihan fokus dialog bertumpuk.
+          key={baris.tanggal}
           sx={{ border: '1px solid', borderColor: 'grey.300', borderRadius: '8px', p: 2, bgcolor: 'background.paper' }}
         >
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>

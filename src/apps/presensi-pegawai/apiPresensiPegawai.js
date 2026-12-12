@@ -32,6 +32,7 @@ export const PESAN_HASIL_TIDAK_PASTI = (
   + 'Data dimuat ulang; periksa dulu sebelum mengulang.'
 );
 
+const POLA_FITUR_MATI = /^Fitur presensi_pegawai tidak aktif untuk sekolah ini\.?$/i;
 const KODE_MASUK_ULANG = Object.freeze(['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SAJA']);
 
 /**
@@ -57,8 +58,9 @@ export function bacaGalat(galat) {
     info.jedaMs = jedaDariRetryAfter(galat?.response?.headers);
   } else if (status === 403) {
     info.perluMasukUlang = KODE_MASUK_ULANG.includes(kode);
-    // Fitur mati dijawab gerbang fitur tanpa `kode`; kode lain (akses ditolak, sesi) bukan keadaan fitur.
-    info.fiturMati = !info.perluMasukUlang && (!kode || /presensi_pegawai/i.test(msg ?? ''));
+    // Fitur mati dijawab gerbang fitur tanpa `kode`, jadi dikenali dari pesannya. 403 lain tanpa kode ("Akses ditolak",
+    // "Forbidden: ...", "Sekolah tidak terverifikasi") adalah galat akses biasa dan tampil dengan msg server.
+    info.fiturMati = !info.perluMasukUlang && POLA_FITUR_MATI.test(msg ?? '');
   } else if (status === 503) {
     info.pesan = PESAN_LAYANAN_TIDAK_TERSEDIA;
   } else if (status === null && !galat?.tanpaKirim) {
@@ -66,6 +68,15 @@ export function bacaGalat(galat) {
   }
   return info;
 }
+
+/**
+ * Teks galat untuk layar mutasi. 503 menampilkan pesan layanan tidak tersedia (sama di semua layar); 5xx lain dan
+ * putus jaringan menampilkan pesan hasil belum pasti; sisanya `msg` server. Layar tetap memuat ulang data bila
+ * `info.hasilTidakPasti` (termasuk 503).
+ */
+export const pesanGalatTulis = (info) => (
+  info.hasilTidakPasti && info.status !== 503 ? PESAN_HASIL_TIDAK_PASTI : info.pesan
+);
 
 /** Galat kueri baca: membawa keterangan `bacaGalat` supaya layar dan `retry` tidak membaca ulang respons mentah. */
 const galatKueri = (galat) => {

@@ -9,7 +9,7 @@ import PageContainer from 'src/components/container/PageContainer';
 import axiosInstance from 'src/utils/axiosInstance';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { kunciHariIni, bacaGalat, PESAN_HASIL_TIDAK_PASTI } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { kunciHariIni, bacaGalat, pesanGalatTulis } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiHariIni } from 'src/apps/presensi-pegawai/kueriPresensi';
 import { buatPenjagaKirim, presensiMasuk, presensiPulang, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
@@ -83,7 +83,7 @@ const PresensiHariIni = () => {
         if (jawaban.alasanTanpaLokasi) setTanpaLokasi(keteranganTanpaLokasi(jawaban.alasanTanpaLokasi));
       } catch (galat) {
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: info.hasilTidakPasti && info.status !== 503 ? PESAN_HASIL_TIDAK_PASTI : info.pesan });
+        setHasil({ jenis: 'galat', teks: pesanGalatTulis(info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         // Keadaan di layar dapat sudah usang (libur, izin, atau catatan sudah ada): ambil yang terbaru.
         if (info.status !== 429) segarkan();

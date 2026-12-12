@@ -16,7 +16,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import {
-  PESAN_HASIL_TIDAK_PASTI, bacaGalat, hapusJamKerja, kunciJamKerja, kunciPengaturan, simpanPengaturan,
+  bacaGalat, hapusJamKerja, pesanGalatTulis, kunciJamKerja, kunciPengaturan, simpanPengaturan,
 } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiJamKerja, opsiPengaturan } from 'src/apps/presensi-pegawai/kueriPresensi';
 import { ALASAN_LOKASI, bacaLokasiSekali, pesanLokasiAdmin } from 'src/apps/presensi-pegawai/geolokasi';
@@ -60,14 +60,17 @@ const FormPengaturan = ({ data, userId }) => {
 
   const kotor = !sama(titik, awal.titik) || (awal.jam ? !sama(jam, awal.jam) : aturJam);
 
-  // Data baru dari server (setelah simpan) menggantikan isian HANYA bila tidak ada perubahan yang belum disimpan.
+  // Data baru dari server menggantikan isian per bagian: titik dan jam dinilai TERPISAH. Jam bawaan dapat berubah dari
+  // daftar jam kerja di bawah saat titik masih kotor (dan sebaliknya); bagian yang bersih mengikuti server, bagian yang
+  // kotor tetap, supaya Simpan tidak menimpa jam yang baru disimpan dengan nilai lama.
   useEffect(() => {
     if (awalSebelumnya.current === awal) return;
     const lama = awalSebelumnya.current;
-    const bersih = sama(titik, lama.titik) && (lama.jam ? sama(jam, lama.jam) : !aturJam);
+    const titikBersih = sama(titik, lama.titik);
+    const jamBersih = lama.jam ? sama(jam, lama.jam) : !aturJam;
     awalSebelumnya.current = awal;
-    if (bersih) {
-      setTitik(awal.titik);
+    if (titikBersih) setTitik(awal.titik);
+    if (jamBersih) {
       setJam(awal.jam ?? isianJamBawaan());
       setAturJam(false);
     }
@@ -97,7 +100,7 @@ const FormPengaturan = ({ data, userId }) => {
     },
     onError: (err) => {
       const info = bacaGalat(err);
-      setGalatServer(info.hasilTidakPasti ? PESAN_HASIL_TIDAK_PASTI : info.pesan);
+      setGalatServer(pesanGalatTulis(info));
       if (info.hasilTidakPasti) queryClient.invalidateQueries({ queryKey: ['presensi-pengaturan', userId] });
     },
     onSettled: () => { sedangKirim.current = false; },
@@ -291,7 +294,7 @@ const DaftarJamKerja = ({ userId }) => {
     onError: (err) => {
       const info = bacaGalat(err);
       setAkanDihapus(null);
-      setGalat(info.hasilTidakPasti ? PESAN_HASIL_TIDAK_PASTI : info.pesan);
+      setGalat(pesanGalatTulis(info));
       if (info.hasilTidakPasti || info.status === 404) muatUlang();
       kembaliKePemicu();
     },

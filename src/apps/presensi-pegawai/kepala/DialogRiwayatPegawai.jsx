@@ -14,7 +14,7 @@ import {
 import DaftarRiwayat from '../DaftarRiwayat';
 import { PanelGalat, PanelMemuat } from '../PanelKeadaan';
 
-const DialogRiwayatPegawai = ({ buka, userId, pegawai, zona, onTutup, onKoreksi }) => {
+const DialogRiwayatPegawai = ({ buka, userId, pegawai, zona, onTutup, onKoreksi, onMasukUlang }) => {
   const hariIni = hariIniDiZona(zona);
   const [isian, setIsian] = useState(() => rentangBawaanRiwayat(hariIni));
   const [rentang, setRentang] = useState(() => rentangBawaanRiwayat(hariIni));
@@ -34,7 +34,15 @@ const DialogRiwayatPegawai = ({ buka, userId, pegawai, zona, onTutup, onKoreksi 
   let isi;
   if (kueri.isPending) isi = <PanelMemuat teks="Memuat riwayat pegawai..." />;
   else if (kueri.isError) {
-    isi = <PanelGalat galat={kueri.error} judulFiturMati={PESAN_FITUR_MATI} onUlang={() => kueri.refetch()} mengulang={kueri.isFetching} />;
+    isi = (
+      <PanelGalat
+        galat={kueri.error}
+        judulFiturMati={PESAN_FITUR_MATI}
+        onUlang={() => kueri.refetch()}
+        mengulang={kueri.isFetching}
+        onMasukUlang={onMasukUlang}
+      />
+    );
   } else if (kueri.data.daftar.length === 0) {
     isi = <Typography variant="body2" color="text.secondary" role="status">Tidak ada catatan pada rentang ini.</Typography>;
   } else {
@@ -95,6 +103,7 @@ DialogRiwayatPegawai.propTypes = {
   zona: PropTypes.string.isRequired,
   onTutup: PropTypes.func.isRequired,
   onKoreksi: PropTypes.func.isRequired,
+  onMasukUlang: PropTypes.func,
 };
 
 export default DialogRiwayatPegawai;

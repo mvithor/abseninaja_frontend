@@ -184,6 +184,7 @@ const KehadiranPegawai = () => {
           zona={zona}
           onTutup={() => { setRiwayat(null); kembaliKePemicu(); }}
           onKoreksi={(awal, elemen) => bukaKoreksi(riwayat, awal, elemen)}
+          onMasukUlang={keluar}
         />
       )}
       {koreksi && (

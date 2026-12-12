@@ -33,7 +33,8 @@ export const PanelGalat = ({
       role="alert"
       sx={{ alignItems: 'center' }}
       action={galat?.perluMasukUlang ? (
-        <Button color="inherit" size="small" onClick={onMasukUlang} sx={{ minHeight: 44 }}>Masuk kembali</Button>
+        // Tanpa penangan, tombol mati tidak ditampilkan (tombol aktif yang tidak berbuat apa-apa menyesatkan).
+        onMasukUlang ? <Button color="inherit" size="small" onClick={onMasukUlang} sx={{ minHeight: 44 }}>Masuk kembali</Button> : null
       ) : (
         <Button
           color="inherit"

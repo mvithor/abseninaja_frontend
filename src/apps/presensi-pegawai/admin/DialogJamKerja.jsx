@@ -11,7 +11,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
-import { PESAN_HASIL_TIDAK_PASTI, bacaGalat, tambahJamKerja, ubahJamKerja } from '../apiPresensiPegawai';
+import { bacaGalat, pesanGalatTulis, tambahJamKerja, ubahJamKerja } from '../apiPresensiPegawai';
 import {
   JENIS_JAM, adalahJamBawaan, isianJam, isianJamBawaan, validasiJam,
 } from '../aturanJamKerja';
@@ -33,7 +33,7 @@ const DialogJamKerja = ({ buka, jam, adaBawaan, onTutup, onBerhasil }) => {
     onSuccess: (hasil) => onBerhasil(hasil, mengubah ? 'diubah' : 'ditambahkan'),
     onError: (err) => {
       const info = bacaGalat(err);
-      setGalatServer(info.hasilTidakPasti ? PESAN_HASIL_TIDAK_PASTI : info.pesan);
+      setGalatServer(pesanGalatTulis(info));
       if (info.hasilTidakPasti) queryClient.invalidateQueries({ queryKey: ['presensi-pengaturan'] });
     },
     onSettled: () => { sedangKirim.current = false; },
