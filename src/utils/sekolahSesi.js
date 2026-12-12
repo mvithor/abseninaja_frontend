@@ -1,0 +1,63 @@
+// Pembantu murni data sekolah di sesi web: label jabatan kepala, nama sekolah, dan fitur aktif.
+// Sumber nilai: respons login dan GET /api/v1/konteks (sekolahNama, bentukPendidikan, fiturAktif). Server lama, `null`,
+// atau bentuk tak dikenal tidak boleh memecahkan layar: label cadangan "Kepala Sekolah", tanpa nama sekolah, fitur kosong.
+// Tanpa impor apa pun, jadi aman dipakai userSlice, registri portal, menu, dan layar.
+
+export const LABEL_KEPALA_SEKOLAH = 'Kepala Sekolah';
+export const LABEL_KEPALA_MADRASAH = 'Kepala Madrasah';
+export const KUNCI_FITUR_PRESENSI_PEGAWAI = 'presensi_pegawai';
+
+// Kode bentuk pendidikan dari server: SD, MI, SMP, MTs, SMA, MA, SMK, MAK. Hanya madrasah yang memakai "Kepala Madrasah".
+const BENTUK_MADRASAH = Object.freeze(['MI', 'MTs', 'MA']);
+
+/** "Kepala Madrasah" untuk MI, MTs, dan MA; selain itu (termasuk null, huruf kecil, nilai asing) "Kepala Sekolah". */
+export const labelJabatanKepala = (bentukPendidikan) => (
+  typeof bentukPendidikan === 'string' && BENTUK_MADRASAH.includes(bentukPendidikan)
+    ? LABEL_KEPALA_MADRASAH
+    : LABEL_KEPALA_SEKOLAH
+);
+
+/** Bentuk huruf kecil untuk kalimat di tengah teks ("kepala madrasah"). */
+export const labelJabatanKepalaKecil = (bentukPendidikan) => labelJabatanKepala(bentukPendidikan).toLowerCase();
+
+/** `fiturAktif.includes(kunci)` yang aman terhadap null, undefined, dan nilai yang bukan larik. */
+export const adaFiturAktif = (fiturAktif, kunci) => (
+  Array.isArray(fiturAktif) && typeof kunci === 'string' && kunci !== '' && fiturAktif.includes(kunci)
+);
+
+/** Teks nama sekolah tanpa spasi tepi; kosong atau bukan teks menjadi null. */
+export const normalisasiSekolahNama = (nilai) => {
+  if (typeof nilai !== 'string') return null;
+  const teks = nilai.trim();
+  return teks === '' ? null : teks;
+};
+
+/** Kode bentuk pendidikan apa adanya (tanpa spasi tepi); kosong atau bukan teks menjadi null. */
+export const normalisasiBentukPendidikan = (nilai) => normalisasiSekolahNama(nilai);
+
+/** Larik kunci fitur: hanya teks tak kosong, tanpa kembar. Bukan larik (null, undefined, objek) menjadi []. */
+export const normalisasiFiturAktif = (nilai) => {
+  if (!Array.isArray(nilai)) return [];
+  const hasil = [];
+  nilai.forEach((kunci) => {
+    const teks = typeof kunci === 'string' ? kunci.trim() : '';
+    if (teks !== '' && !hasil.includes(teks)) hasil.push(teks);
+  });
+  return hasil;
+};
+
+/** Dua larik fitur sama isi dan urutan. Dipakai agar penyegaran yang tidak berubah tidak mengganti state. */
+export const fiturAktifSama = (a, b) => (
+  Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((kunci, i) => kunci === b[i])
+);
+
+// Larik kosong bersama: pemilih selalu mengembalikan rujukan yang sama bila fitur belum diketahui.
+const FITUR_KOSONG = Object.freeze([]);
+
+// Pemilih state Redux. Hasilnya nilai primitif atau rujukan stabil, sehingga aman dipakai `useSelector`.
+export const pilihLabelJabatanKepala = (state) => labelJabatanKepala(state?.user?.bentukPendidikan);
+export const pilihLabelJabatanKepalaKecil = (state) => labelJabatanKepalaKecil(state?.user?.bentukPendidikan);
+export const pilihNamaSekolah = (state) => normalisasiSekolahNama(state?.user?.sekolahNama);
+export const pilihFiturAktif = (state) => (
+  Array.isArray(state?.user?.fiturAktif) ? state.user.fiturAktif : FITUR_KOSONG
+);
