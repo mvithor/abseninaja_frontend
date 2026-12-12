@@ -44,7 +44,9 @@ import {
 import {
   butirHariAgenda, entriDariBatang, namaHariTahun, petaTahun, rentangTahun,
 } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/susunTahun';
-import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
+import {
+  cadanganFokusBaris, fokusTerlepas, pemicuYangDicatat, penandaBaris, pulihkanFokus,
+} from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
 
 export const DaftarAgenda = ({ userId }) => {
@@ -68,6 +70,12 @@ export const DaftarAgenda = ({ userId }) => {
   const [dialog, setDialog] = useState(null);
   // Elemen pemicu dialog (tombol atau batang); fokus dikembalikan ke sana sesudah simpan berhasil.
   const pemicu = useRef(null);
+  // Letak baris pemicu (urutan dan jenis aksi) dan wadah daftar: tujuan cadangan fokus bila pemicu lepas sesudah hapus
+  // atau pindah. Pemulihan fokus dijadwalkan lewat timer; satu timer pemulihan dan satu penjaga yang dibersihkan saat lepas.
+  const barisPemicu = useRef(null);
+  const wadahDaftar = useRef(null);
+  const timerPulih = useRef(null);
+  const penjagaFokus = useRef(null);
   // Judul toolbar (h2) dan penanda sekali pakai: sesudah membuka Bulan dari kartu Tahun, fokus pindah ke judulnya.
   const judulRef = useRef(null);
   const fokusJudul = useRef(false);
@@ -134,9 +142,27 @@ export const DaftarAgenda = ({ userId }) => {
   // Dialog agenda, daftar hari, dan dialog alasan lampau tertutup bersamaan atau bergantian; tanpa ini fokus jatuh ke body.
   function kembaliKePemicu() {
     const kembali = pemicu.current;
+    const baris = barisPemicu.current;
     pemicu.current = null;
-    if (kembali) setTimeout(() => pulihkanFokus(kembali), 0);
+    barisPemicu.current = null;
+    if (!kembali) return;
+    clearTimeout(timerPulih.current);
+    // Tujuan cadangan dihitung saat dibutuhkan (sesudah hasil terbaru dirender): baris berikutnya, atau judul daftar.
+    const cadangan = () => cadanganFokusBaris(wadahDaftar.current, baris, judulRef.current);
+    // Sesudah hapus atau pindah, daftar dimuat ulang SESUDAH fokus kembali ke pemicu; penjaga memeriksa ulang saat data
+    // baru tiba dan memindahkan fokus ke cadangan bila pemicu ikut lenyap (fokus jatuh ke body); selesai sesudah muat ulang.
+    penjagaFokus.current = { kembali, cadangan };
+    timerPulih.current = setTimeout(() => {
+      timerPulih.current = null;
+      pulihkanFokus(kembali, cadangan);
+    }, 0);
   }
+
+  // Timer pemulihan fokus dibatalkan saat halaman dilepas.
+  useEffect(() => () => {
+    clearTimeout(timerPulih.current);
+    penjagaFokus.current = null;
+  }, []);
 
   const mintaHapus = (agenda) => {
     // Hapus dari baris Tabel tidak lewat dialog agenda: tanpa ini fokus jatuh ke body saat dialog konfirmasi berganti
@@ -177,7 +203,10 @@ export const DaftarAgenda = ({ userId }) => {
 
   const catatPemicu = () => {
     const el = pemicuYangDicatat(typeof document === 'undefined' ? null : document.activeElement);
-    if (el) pemicu.current = el;
+    if (el) {
+      pemicu.current = el;
+      barisPemicu.current = penandaBaris(el);
+    }
   };
   const bukaDialogAgenda = (agenda, awal) => {
     if (kunci.terkunci || mengirim) return;
@@ -269,6 +298,20 @@ export const DaftarAgenda = ({ userId }) => {
       judulRef.current?.focus();
     }
   }, [tampilan]);
+
+  // Hasil terbaru sudah dirender: bila pemicu ikut lenyap (agenda dihapus atau pindah keluar rentang) dan fokus jatuh ke
+  // body, pindahkan ke baris berikutnya atau judul daftar. Hanya bertindak bila pemicunya benar-benar lepas DAN fokus
+  // terlepas; selama muat ulang masih berjalan menunggu, dan sesudahnya penjaga dilepas. Fokus pengguna tidak disentuh.
+  useEffect(() => {
+    const penjaga = penjagaFokus.current;
+    if (!penjaga || typeof document === 'undefined') return;
+    if (penjaga.kembali.isConnected !== false) {
+      if (!daftar.isFetching && !kalender.isFetching) penjagaFokus.current = null;
+      return;
+    }
+    penjagaFokus.current = null;
+    if (fokusTerlepas(document)) pulihkanFokus(null, penjaga.cadangan);
+  }, [daftar.dataUpdatedAt, kalender.dataUpdatedAt, daftar.data, daftar.isFetching, kalender.isFetching]);
 
   return (
     <PageContainer title="Agenda Akademik" description="Agenda Akademik">
@@ -409,6 +452,7 @@ export const DaftarAgenda = ({ userId }) => {
               </Alert>
             ) : null}
 
+            <Box ref={wadahDaftar}>
             <AgendaTable
               agenda={tersaring}
               page={page}
@@ -423,6 +467,7 @@ export const DaftarAgenda = ({ userId }) => {
               pesanKosong={kata ? 'Tidak ada agenda yang cocok' : `Belum ada agenda pada ${namaBulan}`}
               nonaktif={kunci.terkunci || mengirim}
             />
+            </Box>
           </>
         )}
       </ParentCard>
