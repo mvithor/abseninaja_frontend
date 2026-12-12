@@ -5,7 +5,7 @@ import {
   adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, kumpulCaraHitung, keadaanBlok, keteranganJumlah, labelHari,
   labelKodeCatatan, labelPekanEfektif, labelSemester, labelStatusTindakLanjut, metaKartu, namaGelombang, namaPeriode, paramPerhatian,
   pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian,
-  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN,
+  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN,
   susunKehadiranHariIni, susunPerKelas, susunPerluPerhatian, susunPmb, susunRiwayat, susunTren, tanggalDariWaktu, teksDiperbarui,
 } from './aturanKepalaSekolah.js';
 
@@ -642,5 +642,59 @@ describe('teks Bantuan', () => {
     const hariSekolah = DEFINISI_BANTUAN.find((d) => d.kunci === 'hari-sekolah').isi;
     assert.match(hariSekolah, /menandai alpa menurut kalender sekolah/);
     assert.match(hariSekolah, /Sabtu atau Minggu/);
+  });
+});
+
+describe('nama bulan dan tahun (kolom Jumlah Absen Tinggi)', () => {
+  it('mengubah tanggal awal bulan menjadi nama bulan Indonesia dan tahun', () => {
+    assert.equal(labelBulanTahun('2026-12-01'), 'Des 2026');
+    assert.equal(labelBulanTahun('2026-01-01'), 'Jan 2026');
+    assert.equal(labelBulanTahun('2026-08'), 'Agu 2026');
+    assert.equal(labelBulanTahun('2027-05-01'), 'Mei 2027');
+  });
+
+  it('semua bulan punya singkatan Indonesia yang berbeda', () => {
+    const hasil = Array.from({ length: 12 }, (_v, i) => labelBulanTahun(`2026-${String(i + 1).padStart(2, '0')}-01`));
+    assert.deepEqual(hasil, ['Jan 2026', 'Feb 2026', 'Mar 2026', 'Apr 2026', 'Mei 2026', 'Jun 2026', 'Jul 2026', 'Agu 2026', 'Sep 2026', 'Okt 2026', 'Nov 2026', 'Des 2026']);
+  });
+
+  it('kosong menjadi null; teks lain atau bulan tidak sah tampil apa adanya', () => {
+    assert.equal(labelBulanTahun(null), null);
+    assert.equal(labelBulanTahun(''), null);
+    assert.equal(labelBulanTahun('Desember'), 'Desember');
+    assert.equal(labelBulanTahun('2026-13-01'), '2026-13-01');
+  });
+
+  it('baris absen tinggi memakai label bulan, bukan tanggal mentah', () => {
+    const hasil = susunDaftarPerhatian({
+      data: [{ siswa_id: 1, nama: 'A', kelas: 'X', jumlah: 4, hari_sekolah: 20, bulan: '2026-12-01', persen_alpa: 20, status_tindak_lanjut: 'BELUM' }],
+      meta: { jenis: 'tinggi' },
+    });
+    assert.equal(hasil.baris[0].bulan, 'Des 2026');
+  });
+});
+
+describe('cap waktu kosong tidak menjadi 07.00 WIB (temuan 21)', () => {
+  it('teksDiperbarui melewati label bila tidak ada cap waktu sah', () => {
+    assert.equal(teksDiperbarui({ diperbarui_pada: null, zona: 'Asia/Jakarta' }), null);
+    assert.equal(teksDiperbarui({ diperbarui_pada: '', zona: 'Asia/Jakarta' }), null);
+    assert.equal(teksDiperbarui({ diperbarui_pada: undefined }), null);
+    assert.equal(teksDiperbarui({ diperbarui_pada: false }), null);
+    assert.equal(teksDiperbarui({ diperbarui_pada: '2026-12-17T01:05:00.000Z', zona: 'Asia/Jakarta' }), 'Diperbarui 08.05 WIB');
+  });
+
+  it('meta Perlu perhatian membuang nilai kosong sebelum menyaring dan mengurutkan waktu', () => {
+    const tanpaWaktu = { data: { izin_menunggu: { sumber: 'Perizinan', cara_hitung: 'Jumlah.', diperbarui_pada: null, zona: 'Asia/Jakarta' } } };
+    const perKelas = { meta: { sumber: 'Absensi', cara_hitung: 'Alpa.', diperbarui_pada: null } };
+    const meta = metaPerluPerhatian({ ringkasan: tanpaWaktu, perKelas });
+    assert.equal(meta.diperbarui_pada, undefined);
+    assert.equal(teksDiperbarui(meta), null);
+    // Satu sumber punya cap waktu sah: dipakai, yang kosong dilewati.
+    const campur = metaPerluPerhatian({
+      ringkasan: tanpaWaktu,
+      perKelas: { meta: { sumber: 'Absensi', cara_hitung: 'Alpa.', diperbarui_pada: '2026-12-17T01:00:00.000Z', zona: 'Asia/Jakarta' } },
+    });
+    assert.equal(campur.diperbarui_pada, '2026-12-17T01:00:00.000Z');
+    assert.equal(teksDiperbarui(campur), 'Diperbarui 08.00 WIB');
   });
 });

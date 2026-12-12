@@ -5,6 +5,8 @@ import { teksDiperbarui } from '../aturanKepalaSekolah';
 import { GAYA_KARTU } from './gaya';
 import InfoCaraHitung from './InfoCaraHitung';
 
+export const PESAN_HASIL_TERSIMPAN = 'Pembaruan terakhir gagal, angka di bawah hasil tersimpan sebelumnya.';
+
 /** Galat satu kartu: pesan dari server (atau teks baku) dan "Coba lagi" yang memuat ulang hanya kueri kartu ini. */
 export const GalatKartu = ({ pesan, onUlang }) => (
   <Alert
@@ -22,11 +24,12 @@ GalatKartu.propTypes = { pesan: PropTypes.string.isRequired, onUlang: PropTypes.
 /**
  * Kartu dashboard: judul, ikon info cara hitung, isi (memuat, galat, atau `children`), lalu sumber dan waktu pembaruan.
  * `meta` memuat `sumber`, `diperbarui_pada`, `zona`, dan `cara_hitung` dari server; tidak dihitung ulang di klien.
- * Saat galat, `children` tetap tampil (mis. pemilih tanggal agar masukan dapat diperbaiki) kecuali `isiSaatGalat` false,
- * untuk isi yang hanya bermakna bila datanya ada.
+ * Saat galat, isi hasil disembunyikan. Bila ada hasil yang dipertahankan dari pengambilan sebelumnya (`hasilTersimpan`),
+ * isi tetap tampil bersama pernyataan bahwa pembaruan terakhir gagal, supaya angka lama tidak disajikan diam-diam.
+ * Kontrol masukan (mis. pemilih tanggal) diletakkan di luar kartu oleh pemakai.
  */
 const KartuDashboard = ({
-  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, isiSaatGalat = true, children,
+  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, hasilTersimpan = false, children,
 }) => {
   const idJudul = useId();
   const diperbarui = teksDiperbarui(meta);
@@ -44,7 +47,10 @@ const KartuDashboard = ({
       </Box>
       {memuat && <Skeleton variant="rounded" height={tinggiMuat} />}
       {!memuat && galat && <GalatKartu pesan={galat} onUlang={onUlang} />}
-      {!memuat && (!galat || isiSaatGalat) && children}
+      {!memuat && galat && hasilTersimpan && (
+        <Alert severity="warning" sx={{ mt: 1.5, mb: 1.5 }}>{PESAN_HASIL_TERSIMPAN}</Alert>
+      )}
+      {!memuat && (!galat || hasilTersimpan) && children}
       {!memuat && keterangan && (
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1.5 }}>
           {keterangan}
@@ -64,7 +70,7 @@ KartuDashboard.propTypes = {
   onUlang: PropTypes.func,
   aksi: PropTypes.node,
   tinggiMuat: PropTypes.number,
-  isiSaatGalat: PropTypes.bool,
+  hasilTersimpan: PropTypes.bool,
   children: PropTypes.node,
 };
 

@@ -31,7 +31,7 @@ export const PmbPage = () => {
   const { userId } = usePenggunaKepsek();
   const pmb = useQuery({
     queryKey: kunciPmb(userId),
-    queryFn: () => ambilPmb(axiosInstance),
+    queryFn: ({ signal }) => ambilPmb(axiosInstance, signal),
     enabled: Boolean(userId),
     ...OPSI_KUERI,
   });
@@ -51,6 +51,7 @@ export const PmbPage = () => {
         memuat={pmb.isLoading}
         galat={pesanGalatKueri(pmb)}
         onUlang={() => pmb.refetch()}
+        hasilTersimpan={Boolean(pmb.data)}
         tinggiMuat={160}
       >
         {isi && !isi.aktif && <Typography variant="body1">{PESAN_PMB_KOSONG}</Typography>}

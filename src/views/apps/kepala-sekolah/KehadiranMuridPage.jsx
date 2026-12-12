@@ -39,14 +39,14 @@ export const KehadiranMuridPage = () => {
 
   const tren = useQuery({
     queryKey: kunciTren(userId, hari),
-    queryFn: () => ambilTren(axiosInstance, hari),
+    queryFn: ({ signal }) => ambilTren(axiosInstance, hari, signal),
     enabled: aktif,
     ...OPSI_KUERI,
   });
   // Tanggal tidak sah atau sesudah hari ini tidak pernah dikirim.
   const perKelas = useQuery({
     queryKey: kunciPerKelas(userId, tanggal),
-    queryFn: () => ambilPerKelas(axiosInstance, tanggal),
+    queryFn: ({ signal }) => ambilPerKelas(axiosInstance, tanggal, signal),
     enabled: aktif && galatTanggal === null,
     ...OPSI_KUERI,
   });
@@ -71,6 +71,7 @@ export const KehadiranMuridPage = () => {
           memuat={tren.isLoading}
           galat={pesanGalatKueri(tren)}
           onUlang={() => tren.refetch()}
+          hasilTersimpan={Boolean(tren.data)}
           tinggiMuat={160}
           aksi={(
             <ToggleButtonGroup
@@ -89,13 +90,29 @@ export const KehadiranMuridPage = () => {
           {tren.data && semesterBelumDiatur(tren.data.meta) && (
             <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
           )}
-          {polaTren && polaTren.adaData && <GrafikTren tren={polaTren} />}
           {polaTren && !polaTren.adaData && (
-            <Typography variant="body2">
+            <Typography variant="body2" sx={{ mb: 1.5 }}>
               {polaTren.semuaLibur ? `Libur selama ${hari} hari terakhir, tanpa data kehadiran.` : `Belum ada data kehadiran pada ${hari} hari terakhir.`}
             </Typography>
           )}
+          {/* Rentang tanpa angka tetap menampilkan tanggal dan statusnya (pola libur, bingkai tanpa data, dan tabel). */}
+          {polaTren && polaTren.titik.length > 0 && <GrafikTren tren={polaTren} />}
         </KartuDashboard>
+
+        {/* Kontrol tanggal terpisah dari isi hasil: tetap ada walau hasil galat atau disembunyikan. */}
+        <Box sx={{ maxWidth: 260 }}>
+          <PemilihTanggal
+            id="tanggal-per-kelas"
+            name="tanggal"
+            value={ymdKeTanggal(tanggal) ?? null}
+            onChange={ubahTanggal}
+            minDate={batas.min}
+            maxDate={batas.maks}
+            error={galatTanggal !== null}
+            helperText={galatTanggal ?? undefined}
+            slotProps={{ textField: { inputProps: { 'aria-label': 'Tanggal alpa per kelas' } } }}
+          />
+        </Box>
 
         <KartuDashboard
           judul="Alpa per kelas"
@@ -103,21 +120,9 @@ export const KehadiranMuridPage = () => {
           memuat={aktif && galatTanggal === null && perKelas.isLoading}
           galat={galatTanggal === null ? pesanGalatKueri(perKelas) : ''}
           onUlang={() => perKelas.refetch()}
+          hasilTersimpan={Boolean(perKelas.data)}
           tinggiMuat={160}
         >
-          <Box sx={{ maxWidth: 260, mb: 2 }}>
-            <PemilihTanggal
-              id="tanggal-per-kelas"
-              name="tanggal"
-              value={ymdKeTanggal(tanggal) ?? null}
-              onChange={ubahTanggal}
-              minDate={batas.min}
-              maxDate={batas.maks}
-              error={galatTanggal !== null}
-              helperText={galatTanggal ?? undefined}
-              slotProps={{ textField: { inputProps: { 'aria-label': 'Tanggal alpa per kelas' } } }}
-            />
-          </Box>
           {galatTanggal === null && kelas && semesterBelumDiatur(perKelas.data.meta) && (
             <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
           )}
