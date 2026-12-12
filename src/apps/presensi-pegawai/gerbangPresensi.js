@@ -11,6 +11,7 @@ export const PENJELASAN_FITUR_MATI = 'Fitur ini belum dinyalakan untuk sekolah, 
 
 export const PENJELASAN_SESI_TERBATAS = 'Sesi presensi tidak dapat memuat ulang status fitur karena konteksnya terbatas. '
   + 'Masuk kembali untuk memperbarui status fitur dan persona.';
+export const PESAN_STATUS_GAGAL = 'Status terbaru belum dapat dibaca. Periksa koneksi lalu coba lagi.';
 export const PESAN_STATUS_MASIH_MATI = 'Status sudah diperbarui. Fitur masih belum dinyalakan untuk sekolah.';
 
 /** Penanda state rute pengalihan dari /akun/ganti-password; portal presensi menampilkan penjelasannya. */

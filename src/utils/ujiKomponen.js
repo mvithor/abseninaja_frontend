@@ -84,6 +84,8 @@ const sumberQuery = () => {
   return `
 const inti = require(${JSON.stringify(inti)});
 const u = () => globalThis.__uji;
+// Instans onlineManager milik tiap bundel (esbuild menyalin query-core ke dalamnya): uji mengubah status daring lewat daftar ini.
+(globalThis.__onlineManagerUji ||= []).push(inti.onlineManager);
 module.exports = {
   QueryClient: inti.QueryClient,
   QueryObserver: inti.QueryObserver,

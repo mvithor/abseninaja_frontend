@@ -10,7 +10,7 @@ import { matchRoutes } from 'react-router-dom';
 import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { fiturDinyatakanMati, pilihPresensiDinyatakanMati } from '../../utils/sekolahSesi.js';
 import {
-  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, judulFiturMati, tujuanKembaliGerbang,
+  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, judulFiturMati, tujuanKembaliGerbang,
 } from './gerbangPresensi.js';
 
 const jwt = (isi) => `x.${Buffer.from(JSON.stringify(isi)).toString('base64url')}.y`;
@@ -445,5 +445,120 @@ describe('tombol Muat ulang status memakai kueri konteks yang ada', () => {
     assert.equal(panggilan.length, 1);
     assert.deepEqual(panggilan[0][0], { queryKey: kunci(7), exact: true });
     assert.deepEqual(panggilan[0][1], { cancelRefetch: false });
+  });
+});
+
+describe('Muat ulang status: sukses dibedakan dari gagal atau dijeda', () => {
+  const kunci = ['konteks', 7, '/api/v1/konteks'];
+  // onlineManager yang dipakai komponen adalah instans milik bundel uji (diekspos ujiKomponen.js).
+  const inti = { onlineManager: { setOnline: (nilai) => (globalThis.__onlineManagerUji ?? []).forEach((om) => om.setOnline(nilai)) } };
+  const jeda = () => new Promise((r) => { setTimeout(r, 5); });
+  const putus = () => Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
+
+  const sesiMati = () => buatSesi({ daftarPersona: persona('guru_mapel', 'presensi_pegawai'), sekolah: { ...SEKOLAH, fiturAktif: [] } });
+  const teksAlert = (panel) => cariSemua(panel, (el) => el.props?.role === 'alert').map((el) => teksPohon(el));
+  const teksStatus = (panel) => cariSemua(panel, (el) => el.props?.role === 'status' && typeof el.props?.children === 'string').map((el) => el.props.children);
+
+  /** Cache berisi status mati (data lama berhasil), pengamat nyata, dan satu respons jaringan yang gagal. */
+  function pasangCache(perilakuGet) {
+    let gets = 0;
+    klienKueri.setQueryData(kunci, { persona: [], fiturAktif: [] });
+    const pengamat = new QueryObserver(klienKueri, {
+      queryKey: kunci,
+      queryFn: async () => { gets += 1; return perilakuGet(gets); },
+      staleTime: 60_000,
+      retry: false,
+    });
+    const lepas = pengamat.subscribe(() => {});
+    return { gets: () => gets, lepas, pengamat };
+  }
+
+  it('GET konteks gagal (jaringan): pesan gagal, BUKAN status sudah diperbarui; tombol coba lagi tersedia; pengamat berstatus error', async () => {
+    const toko = sesiMati();
+    const c = pasangCache(() => { throw putus(); });
+    // Data cache berstatus basi agar pengamat tidak langsung mengambil sendiri.
+    klienKueri.invalidateQueries({ queryKey: kunci, refetchType: 'none' });
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    await tombol(layar.render(), 'Muat ulang status').props.onClick();
+    const panel = layar.render();
+    assert.equal(klienKueri.getQueryState(kunci).status, 'error', 'pengamat berstatus error');
+    assert.equal(c.pengamat.getCurrentResult().status, 'error');
+    assert.deepEqual(teksAlert(panel), [PESAN_STATUS_GAGAL]);
+    assert.ok(!teksPohon(panel).includes(PESAN_STATUS_MASIH_MATI), 'tidak mengklaim status sudah diperbarui');
+    assert.ok(tombol(panel, 'Coba lagi'), 'tombol coba lagi tetap tersedia');
+    layar.bongkar();
+    c.lepas();
+  });
+
+  it('komponen asli menyimpan hasil di state: sesudah gagal, label menjadi Coba lagi; sesudah sukses, pesan status diperbarui', async () => {
+    const toko = sesiMati();
+    let mode = 'gagal';
+    const c = pasangCache(() => { if (mode === 'gagal') throw putus(); return { persona: [], fiturAktif: [] }; });
+    klienKueri.invalidateQueries({ queryKey: kunci, refetchType: 'none' });
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    await tombol(layar.render(), 'Muat ulang status').props.onClick();
+    let panel = layar.render();
+    assert.deepEqual(teksAlert(panel), [PESAN_STATUS_GAGAL]);
+    assert.ok(tombol(panel, 'Coba lagi'), 'label berubah menjadi Coba lagi');
+    mode = 'sukses';
+    await tombol(panel, 'Coba lagi').props.onClick();
+    panel = layar.render();
+    assert.deepEqual(teksStatus(panel).filter((t) => t === PESAN_STATUS_MASIH_MATI), [PESAN_STATUS_MASIH_MATI]);
+    assert.deepEqual(teksAlert(panel), []);
+    assert.equal(c.gets(), 2, 'satu GET per klik (dedupe tetap)');
+    layar.bongkar();
+    c.lepas();
+  });
+
+  it('luring: refetch yang akan dijeda dilaporkan gagal seketika tanpa GET', async () => {
+    const toko = sesiMati();
+    const c = pasangCache(() => ({ persona: [] }));
+    klienKueri.invalidateQueries({ queryKey: kunci, refetchType: 'none' });
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    inti.onlineManager.setOnline(false);
+    try {
+      await tombol(layar.render(), 'Muat ulang status').props.onClick();
+      assert.deepEqual(teksAlert(layar.render()), [PESAN_STATUS_GAGAL]);
+      assert.equal(c.gets(), 0);
+    } finally { inti.onlineManager.setOnline(true); }
+    layar.bongkar();
+    c.lepas();
+  });
+
+  it('tanpa pengamat konteks aktif (kueri tidak dimuat ulang): tidak diklaim berhasil', async () => {
+    const toko = sesiMati();
+    klienKueri.setQueryData(kunci, { persona: [] });
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    await tombol(layar.render(), 'Muat ulang status').props.onClick();
+    assert.deepEqual(teksAlert(layar.render()), [PESAN_STATUS_GAGAL]);
+    layar.bongkar();
+  });
+
+  it('dedupe dipertahankan: klik ganda saat GET berjalan tetap satu GET, hasil sukses dilaporkan', async () => {
+    const toko = sesiMati();
+    let selesai;
+    const c = pasangCache(() => new Promise((r) => { selesai = () => r({ persona: [] }); }));
+    await jeda();
+    pasang(toko, STAF);
+    const el = matchRoutes(m.rute.default, STAF).find((x) => namaElemen(x.route.element ?? {}) === 'GerbangFiturPresensi').route.element;
+    const layar = renderDangkal(el.type, el.props);
+    const klik = tombol(layar.render(), 'Muat ulang status').props.onClick;
+    const a = klik();
+    const b = klik();
+    await jeda();
+    selesai();
+    await Promise.all([a, b]);
+    assert.equal(c.gets(), 1);
+    assert.deepEqual(teksStatus(layar.render()).filter((t) => t === PESAN_STATUS_MASIH_MATI), [PESAN_STATUS_MASIH_MATI]);
+    layar.bongkar();
+    c.lepas();
   });
 });

@@ -3,14 +3,14 @@ import PropTypes from 'prop-types';
 import { Box, Button, Typography } from '@mui/material';
 import { Link, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import useLogout from 'src/hooks/useLogout';
 import { kunciKonteks } from 'src/hooks/useKonteks';
 import { pilihPresensiDinyatakanMati } from 'src/utils/sekolahSesi';
 import KartuPresensi from './KartuPresensi';
 import { sesiPresensiSaja } from './sesiPresensi';
 import {
-  PENJELASAN_FITUR_MATI, PENJELASAN_SESI_TERBATAS, PESAN_STATUS_MASIH_MATI, judulFiturMati, tujuanKembaliGerbang,
+  PENJELASAN_FITUR_MATI, PENJELASAN_SESI_TERBATAS, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, judulFiturMati, tujuanKembaliGerbang,
 } from './gerbangPresensi';
 
 /**
@@ -33,7 +33,7 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
   const keluar = useLogout();
   const queryClient = useQueryClient();
   const [memuat, setMemuat] = useState(false);
-  const [hasil, setHasil] = useState('');
+  const [hasil, setHasil] = useState(null);
   const terpasang = useRef(true);
   useEffect(() => () => { terpasang.current = false; }, []);
 
@@ -45,16 +45,26 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
   const muatUlang = async () => {
     if (memuat) return;
     setMemuat(true);
-    setHasil('');
+    setHasil(null);
+    const mulai = Date.now();
+    const kunci = kunciKonteks(user?.userId, user?.accessToken);
+    let berhasil = false;
     try {
-      // `cancelRefetch: false`: GET konteks yang sudah berjalan dipakai bersama; tidak ada GET ganda.
-      await queryClient.refetchQueries({ queryKey: kunciKonteks(user?.userId, user?.accessToken), exact: true }, { cancelRefetch: false });
+      // Luring: refetch akan dijeda tanpa akhir; langsung dilaporkan belum terbaca.
+      if (onlineManager.isOnline()) {
+        // `cancelRefetch: false`: GET konteks yang sudah berjalan dipakai bersama; tidak ada GET ganda.
+        await queryClient.refetchQueries({ queryKey: kunci, exact: true }, { cancelRefetch: false });
+        // `refetchQueries` selesai juga saat GET gagal, jadi hasilnya dibaca dari keadaan kueri: berhasil hanya bila kueri
+        // berstatus success, tidak dijeda, dan datanya benar-benar diperbarui sesudah klik (tanpa pengamat aktif tidak ada GET, jadi data lama tidak dihitung).
+        const keadaan = queryClient.getQueryState?.(kunci);
+        berhasil = keadaan?.status === 'success' && keadaan.fetchStatus === 'idle' && (keadaan.dataUpdatedAt ?? 0) >= mulai;
+      }
     } catch {
-      // Galat konteks ditangani lapisan sesi; panel cukup berhenti memuat.
+      berhasil = false;
     }
     if (!terpasang.current) return;
     setMemuat(false);
-    setHasil(PESAN_STATUS_MASIH_MATI);
+    setHasil(berhasil ? { jenis: 'status', teks: PESAN_STATUS_MASIH_MATI } : { jenis: 'alert', teks: PESAN_STATUS_GAGAL });
   };
 
   return (
@@ -62,13 +72,17 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
       <Typography variant="h6" component="h1" sx={{ mb: 0.5 }}>{judulFiturMati(portalAsal)}</Typography>
       <Typography variant="body2" color="text.secondary">{PENJELASAN_FITUR_MATI}</Typography>
       {terbatas && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{PENJELASAN_SESI_TERBATAS}</Typography>}
-      {hasil && <Typography variant="body2" sx={{ mt: 1, fontWeight: 600 }} role="status">{hasil}</Typography>}
+      {hasil && (
+        <Typography variant="body2" sx={{ mt: 1, fontWeight: 600 }} color={hasil.jenis === 'alert' ? 'error' : undefined} role={hasil.jenis === 'alert' ? 'alert' : 'status'}>
+          {hasil.teks}
+        </Typography>
+      )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
         {terbatas ? (
           <Button onClick={keluar} variant="contained" disableElevation sx={{ minHeight: 44 }}>Masuk kembali</Button>
         ) : (
           <Button onClick={muatUlang} disabled={memuat} aria-busy={memuat} variant="contained" disableElevation sx={{ minHeight: 44 }}>
-            {memuat ? 'Memuat ulang...' : 'Muat ulang status'}
+            {memuat ? 'Memuat ulang...' : (hasil?.jenis === 'alert' ? 'Coba lagi' : 'Muat ulang status')}
           </Button>
         )}
         {kembali ? (
