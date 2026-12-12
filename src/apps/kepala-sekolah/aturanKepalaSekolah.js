@@ -5,6 +5,7 @@
 import {
   LABEL_SIFAT, NAMA_BULAN, adalahYMD, formatTanggal, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
+import { JABATAN_PIMPINAN } from './jabatan.js';
 
 export const URL_KEPSEK = Object.freeze({
   ringkasan: '/dashboard/kepala-sekolah',
@@ -715,10 +716,14 @@ export const DEFINISI_BANTUAN = Object.freeze([
   { kunci: 'libur', judul: 'Hari libur', isi: 'Pada hari libur menurut kalender, angka kehadiran kosong dan ditulis sebagai hari libur, bukan nol dan bukan belum absen. Hari masuk tanpa angka ditulis sebagai belum ada data kehadiran.' },
   { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang.' },
   { kunci: 'izin', judul: 'Izin menunggu', isi: 'Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; kepala sekolah tidak memutus izin di sini.' },
+  {
+    kunci: 'peringkat-guru',
+    judul: 'Peringkat guru',
+    isi: `Peringkat kinerja administrasi guru tersedia khusus untuk ${JABATAN_PIMPINAN} di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.`,
+  },
 ]);
 
 export const TIDAK_DITAMPILKAN = Object.freeze([
   'Isi kasus BK. Hanya hitungan pengaduan terbuka yang tampil.',
-  'Peringkat guru belum tersedia.',
   'Nama murid hanya tampil di layar Murid Perlu Perhatian. Akses lihat daftar nama tercatat di audit, tanpa nama.',
 ]);

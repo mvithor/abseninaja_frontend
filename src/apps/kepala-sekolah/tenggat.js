@@ -5,7 +5,16 @@
 
 import { penyimpanKunciHasilTidakPasti } from '../../utils/hasilTidakPasti.js';
 
-export const CAKUPAN = Object.freeze({ semua: 'semua', tulis: 'tulis' });
+// `semua` dan `tulis` dipakai DK-A. Kinerja Guru (DK-B) memakai cakupan PER ENDPOINT karena backend membatasi laju per akun
+// dan rute: 429 pada Peringkat tidak boleh menahan Perangkat Ajar, Kepatuhan, atau dashboard kepala lain yang masih punya jatah.
+export const CAKUPAN = Object.freeze({
+  semua: 'semua',
+  tulis: 'tulis',
+  kinerjaKepatuhan: 'kinerja-kepatuhan',
+  kinerjaPeringkat: 'kinerja-peringkat',
+  kinerjaPerangkatAjar: 'kinerja-perangkat-ajar',
+  kinerjaTugasPenilaian: 'kinerja-tugas-penilaian',
+});
 export const JEDA_BAWAAN_DETIK = 2;
 /** Batas wajar satu jam supaya header yang keliru tidak mengunci layar tanpa akhir. */
 export const JEDA_MAKS_DETIK = 3600;

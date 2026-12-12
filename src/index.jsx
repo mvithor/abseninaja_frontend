@@ -16,6 +16,7 @@ import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
 import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
+import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGuru';
 import PelacakRute from './utils/telemetri/PelacakRute';
 import ErrorBoundary from './ErrorBoundary';
 
@@ -38,6 +39,8 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
 pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala });
+// Kinerja Guru: akses ditolak, persona kepala berubah pada akun yang sama, dan audit peringkat gagal membuang hasil tersimpan.
+pasangPenjagaKinerjaGuru({ store, queryClient });
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <ErrorBoundary>

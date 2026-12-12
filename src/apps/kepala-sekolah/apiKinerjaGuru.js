@@ -13,7 +13,8 @@ import {
 } from './apiKepalaSekolah.js';
 import { CAKUPAN, penyimpanTenggat } from './tenggat.js';
 import {
-  JABATAN_PIMPINAN, PESAN_RENTANG, paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja,
+  JABATAN_PIMPINAN, PESAN_RENTANG, adalahIdSemesterSah, paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja,
+  pesanTanggalKepatuhan, tanggalKepatuhanSah,
 } from './aturanKinerjaGuru.js';
 
 export const JALUR_KINERJA = Object.freeze({
@@ -33,6 +34,9 @@ export const KELUARGA_KINERJA = 'kinerja-guru';
 
 /** Awalan semua kunci Kinerja Guru milik satu pengguna. */
 export const kunciKinerjaGuru = (userId) => [AKAR, userId, KELUARGA_KINERJA];
+/** Kunci milik keluarga Kinerja Guru (milik pengguna mana pun). */
+export const adalahKunciKinerja = (kunci) => Array.isArray(kunci) && kunci[0] === AKAR && kunci[2] === KELUARGA_KINERJA;
+export const adalahKunciPeringkat = (kunci) => adalahKunciKinerja(kunci) && kunci[3] === 'peringkat';
 export const kunciKepatuhan = (userId, tanggal) => [AKAR, userId, KELUARGA_KINERJA, 'kepatuhan', tanggal ?? 'hari-ini'];
 export function kunciPeringkat(userId, masukan) {
   const p = paramPeringkat(masukan);
@@ -50,6 +54,16 @@ export function kunciTugasPenilaian(userId, masukan) {
 // Klasifikasi galat (satu untuk keempat tab)
 // ---------------------------------------------------------------------------------------------
 
+/** Cakupan tenggat per endpoint: backend membatasi laju per akun dan rute, jadi 429 satu endpoint tidak menahan yang lain. */
+export const CAKUPAN_KINERJA = Object.freeze({
+  kepatuhan: CAKUPAN.kinerjaKepatuhan,
+  peringkat: CAKUPAN.kinerjaPeringkat,
+  perangkatAjar: CAKUPAN.kinerjaPerangkatAjar,
+  tugasPenilaian: CAKUPAN.kinerjaTugasPenilaian,
+});
+
+export const PESAN_KONTEKS_BERUBAH = 'Akses atau akun berubah, jadi hasil sebelumnya dibuang. Muat ulang bagian ini.';
+export const PESAN_SIAP_COBA_LAGI = 'Sudah boleh dicoba lagi. Tekan Coba lagi.';
 export const PESAN_PERINGKAT_BELUM_TAMPIL = 'Peringkat belum dapat ditampilkan, coba lagi.';
 export const PESAN_LAYANAN_SEMENTARA = 'Layanan sedang sibuk atau sementara tidak tersedia. Coba lagi sebentar lagi.';
 export const PESAN_AKSES_DITOLAK = `Akses ditolak. Akun ini tidak terdaftar sebagai ${JABATAN_PIMPINAN} aktif.`;
@@ -90,6 +104,9 @@ export function klasifikasiGalatKinerja(err) {
     tanpaAkses: false,
     letak: 'hasil',
   };
+  if (err?.konteksBerubah === true) {
+    return { ...info, jenis: 'konteks_berubah', pesan: PESAN_KONTEKS_BERUBAH, dataLamaAman: false };
+  }
   if (err?.tanpaKirim === true) return { ...info, jenis: 'batas_laju', tunggu: dasar.tunggu, pesan: err.message || PESAN_TERLALU_BANYAK_KINERJA(dasar.tunggu ?? 0) };
   const { status, kode } = dasar;
   if (status === null) return { ...info, jenis: 'jaringan', bisaUlangOtomatis: true };
@@ -150,6 +167,17 @@ const galatRentang = (rentang) => galatMasukan(
   pesanRentangKinerja(rentang) === PESAN_RENTANG.terlaluPanjang ? 'RENTANG_TERLALU_LEBAR' : 'RENTANG_TIDAK_SAH',
 );
 
+// ---------------------------------------------------------------------------------------------
+// Konteks akses. Setiap permintaan mencatat "tanda konteks" saat dikirim; bila sesi berakhir, akun berganti, atau penjaga
+// (`penjagaKinerjaGuru.js`) menaikkan generasi (akses ditolak, persona kepala berubah, pindah portal), jawaban yang tiba
+// terlambat dibuang dan tidak pernah menjadi data kueri.
+// ---------------------------------------------------------------------------------------------
+
+let generasiKonteks = 0;
+export const naikkanGenerasiKonteks = () => { generasiKonteks += 1; };
+const tandaKonteks = () => `${penyimpanKunciHasilTidakPasti.sesi()}:${generasiKonteks}`;
+const galatKonteksBerubah = () => bungkus(klasifikasiGalatKinerja({ konteksBerubah: true }));
+
 const dibatalkan = (err) => err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError';
 
 /** `retry` kueri: hanya putus jaringan, sekali. Selain itu tombol "Coba lagi" (peringkat tidak murah dihitung). */
@@ -181,21 +209,25 @@ const konfigGet = (params, signal) => {
   return ada || signal ? { ...(ada ? { params } : {}), ...(signal ? { signal } : {}) } : undefined;
 };
 
-async function ambil(klien, jalur, params, { bentuk, signal }) {
-  // Jalur otomatis dan manual melewati pemeriksaan yang sama: Retry-After yang masih berlaku menahan permintaan.
-  const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua);
+async function ambil(klien, jalur, params, { bentuk, signal, cakupan }) {
+  // Jalur otomatis dan manual melewati pemeriksaan yang sama: Retry-After yang masih berlaku untuk ENDPOINT ini menahan
+  // permintaan ke endpoint ini saja.
+  const sisa = penyimpanTenggat.sisaDetik(cakupan);
   if (sisa > 0) throw galatTenggat(sisa);
   const sesiKirim = penyimpanKunciHasilTidakPasti.sesi();
+  const tanda = tandaKonteks();
   let respons;
   try {
     respons = await klien.get(jalur, konfigGet(params, signal));
   } catch (err) {
     if (dibatalkan(err)) throw err;
+    if (tanda !== tandaKonteks()) throw galatKonteksBerubah();
     const info = klasifikasiGalatKinerja(err);
-    // 429 berlaku untuk semua permintaan dashboard kepala sekolah; jawaban dari sesi lama diabaikan oleh penyimpan.
-    if (info.jenis === 'batas_laju' && info.tunggu) penyimpanTenggat.catat(CAKUPAN.semua, info.tunggu, sesiKirim);
+    // 429 menahan endpoint ini saja; jawaban dari sesi lama diabaikan oleh penyimpan.
+    if (info.jenis === 'batas_laju' && info.tunggu) penyimpanTenggat.catat(cakupan, info.tunggu, sesiKirim);
     throw bungkus(info);
   }
+  if (tanda !== tandaKonteks()) throw galatKonteksBerubah();
   const badan = respons?.data;
   const meta = adalahObjekBiasa(badan?.meta) ? badan.meta : {};
   if (!bentuk(badan?.data)) throw galatBentuk();
@@ -203,9 +235,13 @@ async function ambil(klien, jalur, params, { bentuk, signal }) {
 }
 
 /** GET /guru/kepatuhan?tanggal=: larik (kosong pada hari libur, belum dicatat, dan sebagainya). */
-export const ambilKepatuhan = (klien, tanggal, signal) => (
-  ambil(klien, JALUR_KINERJA.kepatuhan, paramKepatuhan({ tanggal }), { bentuk: Array.isArray, signal })
-);
+export function ambilKepatuhan(klien, tanggal, signal) {
+  // Tanggal kosong: server memakai hari ini. Tanggal terisi tetapi tidak sah (mis. 1999-12-31) tidak pernah dikirim.
+  if (tanggal !== undefined && tanggal !== null && tanggal !== '' && pesanTanggalKepatuhan(tanggal) !== null) {
+    return Promise.reject(galatMasukan('MASUKAN_TIDAK_SAH'));
+  }
+  return ambil(klien, JALUR_KINERJA.kepatuhan, paramKepatuhan({ tanggal }), { bentuk: Array.isArray, signal, cakupan: CAKUPAN_KINERJA.kepatuhan });
+}
 
 /**
  * GET /guru/peringkat: satu halaman. Rentang di atas 100 hari atau terbalik tidak pernah dikirim (galat masukan lokal,
@@ -214,19 +250,25 @@ export const ambilKepatuhan = (klien, tanggal, signal) => (
 export function ambilPeringkat(klien, masukan, signal) {
   const { dari, sampai } = masukan ?? {};
   if ((dari || sampai) && pesanRentangKinerja({ dari, sampai })) return Promise.reject(galatRentang({ dari, sampai }));
-  return ambil(klien, JALUR_KINERJA.peringkat, paramPeringkat(masukan), { bentuk: Array.isArray, signal });
+  return ambil(klien, JALUR_KINERJA.peringkat, paramPeringkat(masukan), { bentuk: Array.isArray, signal, cakupan: CAKUPAN_KINERJA.peringkat });
 }
 
 /** GET /perangkat-ajar/ringkasan: objek, atau null bila semester belum diatur. */
-export const ambilPerangkatAjar = (klien, semesterAjaranId, signal) => (
-  ambil(klien, JALUR_KINERJA.perangkatAjar, paramPerangkatAjar({ semesterAjaranId }), { bentuk: objekAtauNull, signal })
-);
+export function ambilPerangkatAjar(klien, semesterAjaranId, signal) {
+  // Tanpa id: semester aktif. Id terisi yang bukan UUID versi 1, 4, atau 5 (skema backend) tidak pernah dikirim, dan juga
+  // tidak diam-diam diganti semester aktif.
+  const terisi = semesterAjaranId !== undefined && semesterAjaranId !== null && semesterAjaranId !== '';
+  if (terisi && !adalahIdSemesterSah(semesterAjaranId)) return Promise.reject(galatMasukan('MASUKAN_TIDAK_SAH'));
+  return ambil(klien, JALUR_KINERJA.perangkatAjar, paramPerangkatAjar({ semesterAjaranId }), {
+    bentuk: objekAtauNull, signal, cakupan: CAKUPAN_KINERJA.perangkatAjar,
+  });
+}
 
 /** GET /tugas-penilaian/ringkasan?dari&sampai: objek (atau null). Rentang tidak sah tidak pernah dikirim. */
 export function ambilTugasPenilaian(klien, masukan, signal) {
   const { dari, sampai } = masukan ?? {};
   if ((dari || sampai) && pesanRentangKinerja({ dari, sampai })) return Promise.reject(galatRentang({ dari, sampai }));
-  return ambil(klien, JALUR_KINERJA.tugasPenilaian, paramTugasPenilaian(masukan), { bentuk: objekAtauNull, signal });
+  return ambil(klien, JALUR_KINERJA.tugasPenilaian, paramTugasPenilaian(masukan), { bentuk: objekAtauNull, signal, cakupan: CAKUPAN_KINERJA.tugasPenilaian });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -237,8 +279,9 @@ export function ambilTugasPenilaian(klien, masukan, signal) {
 const siap = (userId, aktif) => Boolean(userId) && aktif !== false;
 
 export function opsiKepatuhan({ klien, userId, tanggal, hariIni, aktif = true }) {
+  // Satu validator dengan kontrol tanggal: tanggal tidak sah (format, jendela 2000 sampai 2100, masa depan) tidak aktif.
   const param = paramKepatuhan({ tanggal });
-  const sah = Boolean(param.tanggal) && !(hariIni && param.tanggal > hariIni);
+  const sah = Boolean(param.tanggal) && tanggalKepatuhanSah(tanggal, hariIni);
   return {
     queryKey: kunciKepatuhan(userId, param.tanggal),
     queryFn: ({ signal }) => ambilKepatuhan(klien, param.tanggal, signal),
@@ -259,10 +302,11 @@ export function opsiPeringkat({ klien, userId, masukan, hariIni, aktif = true })
 }
 
 export function opsiPerangkatAjar({ klien, userId, semesterAjaranId, aktif = true }) {
+  const terisi = semesterAjaranId !== undefined && semesterAjaranId !== null && semesterAjaranId !== '';
   return {
     queryKey: kunciPerangkatAjar(userId, semesterAjaranId),
     queryFn: ({ signal }) => ambilPerangkatAjar(klien, semesterAjaranId, signal),
-    enabled: siap(userId, aktif),
+    enabled: siap(userId, aktif) && (!terisi || adalahIdSemesterSah(semesterAjaranId)),
     ...OPSI_KUERI_KINERJA,
   };
 }

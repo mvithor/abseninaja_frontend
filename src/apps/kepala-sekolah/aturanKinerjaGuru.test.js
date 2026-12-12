@@ -3,12 +3,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BELUM_BERLAKU, BELUM_DIPERINGKAT, JABATAN_PIMPINAN, KODE_CAKUPAN_DIKENAL, NAMA_GURU_KOSONG, PESAN_CAKUPAN_CADANGAN,
+  BELUM_BERLAKU, BELUM_DIPERINGKAT, JABATAN_PIMPINAN, KODE_CAKUPAN_DIKENAL, NAMA_GURU_KOSONG, PESAN_CAKUPAN_CADANGAN, SATUAN_AMAN,
+  adalahIdSemesterSah, pesanTanggalKepatuhan, tanggalKepatuhanSah,
   PESAN_KEPATUHAN, PESAN_PEMBUNGKUS_CAKUPAN, PESAN_PERINGKAT, PESAN_RENTANG, TAB_KINERJA, TEKS_DIKECUALIKAN, TIDAK_DIPERINGKAT,
   paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja, rentangBawaan, susunCakupan,
   susunKepatuhan, susunPerangkatAjar, susunPeringkat, susunPeriode, susunTugasPenilaian, tabAman, teksAlasanBelumCukup, teksNilai,
   teksPecahan, teksPeringkatBaris,
 } from './aturanKinerjaGuru.js';
+
+const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
 const komponenLengkap = {
   kehadiran_mengajar: { nilai: 100, pembilang: 30, penyebut: 30 },
@@ -93,9 +96,34 @@ describe('daftar putih parameter', () => {
   it('kepatuhan dan perangkat ajar', () => {
     assert.deepEqual(paramKepatuhan({ tanggal: '2026-12-10' }), { tanggal: '2026-12-10' });
     assert.deepEqual(paramKepatuhan({ tanggal: '10/12/2026' }), {});
-    assert.deepEqual(paramPerangkatAjar({ semesterAjaranId: 3 }), { semester_ajaran_id: 3 });
+    assert.deepEqual(paramKepatuhan({ tanggal: '1999-12-31' }), {}, 'di luar jendela 2000 sampai 2100');
+    assert.deepEqual(paramKepatuhan({ tanggal: '2101-01-01' }), {});
+    assert.deepEqual(paramPerangkatAjar({ semesterAjaranId: UUID }), { semester_ajaran_id: UUID });
+    assert.deepEqual(paramPerangkatAjar({ semesterAjaranId: 3 }), {});
     assert.deepEqual(paramPerangkatAjar({ semesterAjaranId: '3; drop' }), {});
     assert.deepEqual(paramPerangkatAjar({}), {});
+  });
+
+  it('semester: UUID versi 1, 4, 5 sah; versi lain, varian salah, angka, dan teks bebas ditolak (skema Joi backend)', () => {
+    ['3f2504e0-4f89-11d3-9a0c-0305e82c3301', '3f2504e0-4f89-41d3-9a0c-0305e82c3301', '3f2504e0-4f89-51d3-9a0c-0305e82c3301']
+      .forEach((id) => assert.equal(adalahIdSemesterSah(id), true, id));
+    ['3f2504e0-4f89-31d3-9a0c-0305e82c3301', '3f2504e0-4f89-61d3-9a0c-0305e82c3301', '3f2504e0-4f89-41d3-7a0c-0305e82c3301',
+      '12', 12, 'tidak_valid', '', null, undefined, '3f2504e0-4f89-41d3-9a0c-0305e82c33011']
+      .forEach((id) => assert.equal(adalahIdSemesterSah(id), false, String(id)));
+  });
+
+  it('halaman peringkat: batas atas 10000 selaras skema backend', () => {
+    assert.equal(paramPeringkat({ halaman: 10000 }).halaman, 10000);
+    assert.equal(paramPeringkat({ halaman: 10001 }).halaman, 10000);
+    assert.equal(paramPeringkat({ halaman: 1001 }).halaman, 1001);
+  });
+
+  it('satu validator tanggal kepatuhan: kontrol, enabled, dan param memakai hasil yang sama', () => {
+    ['2026-12-10', '1999-12-31', '2101-01-01', '2026-12-13', '', null, 'kemarin'].forEach((t) => {
+      assert.equal(tanggalKepatuhanSah(t, '2026-12-12'), pesanTanggalKepatuhan(t, '2026-12-12') === null, String(t));
+    });
+    assert.equal(pesanTanggalKepatuhan('1999-12-31', '2026-12-12'), 'Tanggal harus antara 1 Januari 2000 dan 31 Desember 2100.');
+    assert.equal(pesanTanggalKepatuhan('2026-12-13', '2026-12-12'), 'Tanggal tidak boleh sesudah hari ini.');
   });
 });
 
@@ -236,6 +264,17 @@ describe('baris peringkat', () => {
     assert.equal(isi.keadaan, 'tanpa_guru');
   });
 
+  it('halaman kosong di luar jangkauan (jumlah guru turun): keadaan halaman_kosong, pengendali halaman tetap ada', () => {
+    const isi = susunPeringkat(respons([], { halaman: 2, total_guru: 30, batas: 50, periode: { dari: '2026-12-01', sampai: '2026-12-11', kosong: false, hari_efektif_sekolah: 8 } }));
+    assert.equal(isi.keadaan, 'halaman_kosong');
+    assert.equal(isi.adaPengendaliHalaman, true);
+    assert.equal(isi.halaman, 2);
+    assert.match(PESAN_PERINGKAT.halaman_kosong, /Kembali ke halaman sebelumnya/);
+    const biasa = susunPeringkat(respons([], { halaman: 1, total_guru: 0, periode: { dari: '2026-12-01', sampai: '2026-12-11', kosong: false, hari_efektif_sekolah: 8 } }));
+    assert.equal(biasa.keadaan, 'tanpa_guru');
+    assert.equal(biasa.adaPengendaliHalaman, false);
+  });
+
   it('halaman: jumlah halaman dari total guru dan batas', () => {
     const isi = susunPeringkat(respons([baris(1, 'A')], { total_guru: 120, batas: 50, halaman: 2 }));
     assert.equal(isi.jumlahHalaman, 3);
@@ -293,11 +332,51 @@ describe('cakupan_tidak_terverifikasi', () => {
 
   it('kode asing: teks cadangan netral dengan jumlah, tanpa kode mentah; kode asing digabung', () => {
     const hasil = susunCakupan({ rincian: [{ alasan: 'KODE_BARU', jumlah: 2 }, { alasan: 'KODE_LAIN', jumlah: 5 }, { alasan: 'STATUS_KOSONG', jumlah: 1 }] });
-    assert.equal(hasil.length, 2);
-    const asing = hasil.find((h) => h.kunci === 'LAINNYA');
-    assert.match(asing.teks, new RegExp(PESAN_CAKUPAN_CADANGAN));
-    assert.match(asing.teks, /7/);
+    assert.equal(hasil.length, 3);
+    assert.equal(hasil.filter((h) => h.kunci.startsWith('LAINNYA')).length, 2);
+    hasil.filter((h) => h.kunci.startsWith('LAINNYA')).forEach((h) => assert.match(h.teks, new RegExp(PESAN_CAKUPAN_CADANGAN)));
     assert.doesNotMatch(JSON.stringify(hasil), /KODE_BARU|KODE_LAIN/);
+  });
+
+  it('kode asing: KODE_ASING tidak pernah bocor ke teks, di semua bentuk satuan (mutan literal harus gagal)', () => {
+    const bentuk = [
+      [{ alasan: 'KODE_ASING', satuan: 'hari', jumlah: 3 }],
+      [{ alasan: 'KODE_ASING', jumlah: 3 }],
+      [{ alasan: 'KODE_ASING', satuan: 'KODE_ASING', jumlah: 3 }],
+      [{ alasan: 'KODE_ASING', satuan: '<b>hari</b>', jumlah: 3 }, { alasan: 'ASING_LAIN', satuan: 'slot', jumlah: 1 }],
+    ];
+    bentuk.forEach((rincian) => {
+      const teks = susunCakupan({ rincian }).map((h) => h.teks).join(' | ');
+      assert.ok(teks.length > 0);
+      assert.doesNotMatch(teks, /KODE_ASING|ASING_LAIN|<b>/);
+      assert.doesNotMatch(teks, /\b[A-Z]{2,}(?:_[A-Z]+)+\b/, `kode mentah bocor: ${teks}`);
+      assert.match(teks, /Sebagian data belum dapat diverifikasi/);
+    });
+  });
+
+  it('kode asing: hanya hitungan bersatuan sama yang dijumlahkan; satuan dari daftar aman, bukan "butir" karangan', () => {
+    const hasil = susunCakupan({
+      rincian: [
+        { alasan: 'A_BARU', satuan: 'hari', jumlah: 2 },
+        { alasan: 'B_BARU', satuan: 'hari', jumlah: 3 },
+        { alasan: 'C_BARU', satuan: 'slot', jumlah: 4 },
+        { alasan: 'D_BARU', satuan: 'sembarang', jumlah: 6 },
+        { alasan: 'E_BARU', jumlah: 7 },
+      ],
+    });
+    const teks = hasil.map((h) => h.teks);
+    assert.ok(teks.some((t) => /\(5 hari\)/.test(t)), teks.join(' | '));
+    assert.ok(teks.some((t) => /\(4 slot\)/.test(t)));
+    assert.ok(teks.some((t) => /\(6\)\./.test(t)), 'satuan tak dikenal tanpa satuan');
+    assert.ok(teks.some((t) => /\(7\)\./.test(t)));
+    assert.equal(teks.some((t) => /butir|sembarang|13/.test(t)), false, 'tidak ada penjumlahan lintas satuan atau satuan karangan');
+    assert.equal(SATUAN_AMAN.includes('hari'), true);
+  });
+
+  it('HARI_TANPA_CATATAN juga berlaku untuk hari yang masih menunggu pencatatan', () => {
+    const [satu] = susunCakupan({ rincian: [{ alasan: 'HARI_TANPA_CATATAN', satuan: 'hari', jumlah: 1 }] });
+    assert.match(satu.teks, /masih menunggu pencatatan sesudah jam pulang/);
+    assert.match(satu.teks, /belum berjalan, terlewat/);
   });
 
   it('hanya alasan berjumlah lebih dari nol; kosong atau rusak tidak menampilkan apa pun', () => {
@@ -406,11 +485,17 @@ describe('perangkat ajar', () => {
     assert.equal(isi.guru[0].nama, 'Budi Santoso');
     assert.equal(isi.guru[0].teksKelengkapan, '40 persen');
     assert.match(isi.tenggatTerdekat, /Modul Ajar, 20 Des 2026/);
-    assert.equal(isi.catatan, 'Dokumen guru baru muncul setelah Waka membuka layar.');
+    // Keterangan eksplisit tetap ada walau server mengirim cara_hitung sendiri; teks server ditambahkan, bukan menggantikan.
+    assert.match(isi.catatan, /Dokumen guru baru muncul di sini sesudah Waka atau guru membuka layar Perangkat Ajar/);
+    assert.match(isi.catatan, /Dokumen guru baru muncul setelah Waka membuka layar\./);
   });
 
-  it('catatan cadangan memuat penjelasan dokumen guru baru', () => {
-    assert.match(susunPerangkatAjar({ data, meta: {} }).catatan, /Waka atau guru membuka layar perangkat ajar/);
+  it('catatan: keterangan eksplisit dokumen guru baru muncul sesudah Waka atau guru membuka layar Perangkat Ajar, dengan atau tanpa teks server', () => {
+    assert.match(susunPerangkatAjar({ data, meta: {} }).catatan, /sesudah Waka atau guru membuka layar Perangkat Ajar/);
+    const dariServer = 'Angka perangkat ajar per jenis dan guru yang belum lengkap, sama dengan ringkasan Waka. Data mengikuti sinkron terakhir oleh Waka atau guru.';
+    const catatan = susunPerangkatAjar({ data, meta: { cara_hitung: dariServer } }).catatan;
+    assert.match(catatan, /sesudah Waka atau guru membuka layar Perangkat Ajar/);
+    assert.ok(catatan.includes(dariServer));
   });
 
   it('tanpa dokumen: keadaan kosong tenang', () => {

@@ -1,0 +1,510 @@
+// Penjaga cache Kinerja Guru (DK-B): akses ditolak, persona kepala berubah pada id dan token yang sama, pindah portal,
+// respons terlambat, dan gagal tertutup sesudah AUDIT_GAGAL (dua urutan). Memakai QueryClient dan QueryObserver NYATA,
+// penyimpan Redux nyata dengan reducer pengguna nyata, dan klien HTTP tiruan.
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { configureStore } from '@reduxjs/toolkit';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { muatModulUji } from '../../utils/ujiKomponen.js';
+import { pasangPembersihCacheSesi } from '../../utils/cacheSesi.js';
+import { canAccessPortal, getUserPortals } from '../../portals/registry.js';
+import {
+  JALUR_KINERJA, ambilPeringkat, infoGalatKinerja, naikkanGenerasiKonteks, kunciKinerjaGuru, kunciPerangkatAjar, kunciPeringkat, opsiKepatuhan, opsiPerangkatAjar, opsiPeringkat,
+} from './apiKinerjaGuru.js';
+import {
+  adalahKepalaAktif, bersihkanKinerjaGuru, kosongkanHasilPeringkat, pasangPenjagaKinerjaGuru,
+} from './penjagaKinerjaGuru.js';
+import { penyimpanTenggat, akhiriSesiDashboardKepala } from './tenggat.js';
+
+let sl;
+before(async () => { sl = await muatModulUji({ slice: 'src/store/apps/user/userSlice.js' }); });
+
+const USER = 7;
+const RENTANG = { dari: '2026-12-01', sampai: '2026-12-10' };
+const masukanHalaman = (halaman) => ({ ...RENTANG, komponen: 'gabungan', urutan: 'terbaik', halaman, batas: 50 });
+const galatHttp = (status, data, headers) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data, headers } });
+const barisSukses = (halaman) => ({ data: { data: [{ guru: { id: halaman, nama: `Guru halaman ${halaman}` } }], meta: { halaman } } });
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const buatToken = () => `${b64({ alg: 'none' })}.${b64({ exp: Math.floor(Date.now() / 1000) + 3600, timezone_sekolah: 'Asia/Jakarta' })}.x`;
+const KEPALA = { kode: 'kepala_sekolah', label: 'Kepala Sekolah' };
+const GURU = { kode: 'guru_mapel', label: 'Guru Mapel' };
+
+const tunggu = async (qc) => {
+  for (let i = 0; i < 400 && qc.isFetching() > 0; i += 1) await new Promise((r) => { setTimeout(r, 5); });
+  await new Promise((r) => { setTimeout(r, 10); });
+};
+
+/** Lingkungan lengkap: penyimpan Redux nyata, pembersih sesi, penjaga, dan klien tiruan yang dapat diprogram. */
+function lingkungan({ persona = [KEPALA], jawab = () => barisSukses(1) } = {}) {
+  const store = configureStore({ reducer: { user: sl.slice.default } });
+  store.dispatch(sl.slice.setUser({
+    name: 'Kepala Uji', role: 'pegawai', userId: USER, accessToken: buatToken(), daftarPersona: persona,
+  }));
+  const qc = new QueryClient();
+  const panggilan = [];
+  const klien = {
+    panggilan,
+    get: async (jalur, opsi) => {
+      panggilan.push({ jalur, params: opsi?.params });
+      const isi = await jawab(jalur, opsi?.params, panggilan.length);
+      if (isi instanceof Error) throw isi;
+      return isi;
+    },
+  };
+  const lepasSesi = pasangPembersihCacheSesi({ store, queryClient: qc, saatBerakhir: akhiriSesiDashboardKepala });
+  const lepasPenjaga = pasangPenjagaKinerjaGuru({ store, queryClient: qc });
+  const pengamat = [];
+  const amati = (opsi) => {
+    const p = new QueryObserver(qc, { ...opsi, gcTime: Infinity, retryDelay: 1 });
+    p.subscribe(() => {});
+    pengamat.push(p);
+    return p;
+  };
+  const peringkat = (halaman) => opsiPeringkat({ klien, userId: USER, masukan: masukanHalaman(halaman) });
+  return {
+    store, qc, klien, panggilan, amati, peringkat,
+    bongkar: () => { lepasSesi(); lepasPenjaga(); pengamat.forEach((p) => p.destroy()); qc.clear(); },
+  };
+}
+
+const ada = (qc, halaman) => qc.getQueryData(kunciPeringkat(USER, masukanHalaman(halaman))) !== undefined;
+
+let aktif;
+beforeEach(() => { penyimpanTenggat.bersihkan(); });
+afterEach(() => { aktif?.bongkar(); aktif = null; penyimpanTenggat.bersihkan(); });
+
+describe('KRITIS 1a: akses ditolak (403) dengan cache hangat', () => {
+  it('halaman 1 hangat, halaman 2 menerima 403: halaman 1 dibuang, tidak muncul lagi tanpa GET baru', async () => {
+    aktif = lingkungan({
+      jawab: (jalur, params) => (params?.halaman === 2 ? galatHttp(403, { kode: 'AKSES_DITOLAK' }) : barisSukses(params?.halaman ?? 1)),
+    });
+    const { qc, panggilan } = aktif;
+    const satu = aktif.amati(aktif.peringkat(1));
+    await tunggu(qc);
+    assert.equal(ada(qc, 1), true);
+    satu.destroy();
+
+    const dua = aktif.amati(aktif.peringkat(2));
+    await tunggu(qc);
+    assert.equal(infoGalatKinerja(dua.getCurrentResult()).tanpaAkses, true);
+    assert.equal(ada(qc, 1), false, 'cache halaman 1 dibuang saat 403');
+
+    // Buka lagi Peringkat (halaman 1) sebelum daftar persona menyegarkan: harus GET baru, bukan hasil hangat.
+    const sebelum = panggilan.length;
+    const ulang = aktif.amati(aktif.peringkat(1));
+    assert.equal(ulang.getCurrentResult().data, undefined, 'tidak ada hasil hangat');
+    await tunggu(qc);
+    assert.equal(panggilan.length, sebelum + 1);
+  });
+
+  it('403 pada kueri yang sudah punya hasil: data dikosongkan dan tidak kembali setelah galat lain', async () => {
+    let n = 0;
+    aktif = lingkungan({
+      jawab: () => {
+        n += 1;
+        if (n === 1) return barisSukses(1);
+        if (n === 2) return galatHttp(403, { kode: 'AKSES_DITOLAK' });
+        return galatHttp(503, { kode: 'LAYANAN_SEMENTARA' });
+      },
+    });
+    const p = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    assert.ok(p.getCurrentResult().data);
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.equal(infoGalatKinerja(p.getCurrentResult()).jenis, 'akses_ditolak');
+    assert.equal(p.getCurrentResult().data, undefined);
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.equal(infoGalatKinerja(p.getCurrentResult()).jenis, 'layanan_sementara');
+    assert.equal(p.getCurrentResult().data, undefined, 'galat kedua tidak mengembalikan data lama');
+  });
+
+  it('403 menyegarkan konteks akun (kueri konteks diinvalidasi dan diambil ulang)', async () => {
+    aktif = lingkungan({ jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
+    let konteks = 0;
+    aktif.amati({
+      queryKey: ['konteks', USER, '/api/v1/konteks'],
+      queryFn: async () => { konteks += 1; return { persona: [KEPALA] }; },
+      staleTime: 60_000,
+    });
+    await tunggu(aktif.qc);
+    assert.equal(konteks, 1);
+    aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    assert.equal(konteks, 2, 'konteks diambil ulang sesudah 403');
+  });
+
+  it('403 tidak membuat pengamat aktif mengulang permintaan tanpa henti', async () => {
+    aktif = lingkungan({ jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
+    aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    await new Promise((r) => { setTimeout(r, 60); });
+    assert.equal(aktif.panggilan.length, 1);
+  });
+
+  it('kunci keluarga lain (dashboard kepala DK-A) tidak ikut dibuang', async () => {
+    aktif = lingkungan({ jawab: (jalur) => (jalur === JALUR_KINERJA.peringkat ? galatHttp(403) : { data: { data: {}, meta: {} } }) });
+    aktif.qc.setQueryData(['kepala-sekolah', USER, 'ringkasan'], { data: { ok: 1 } });
+    aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    assert.deepEqual(aktif.qc.getQueryData(['kepala-sekolah', USER, 'ringkasan']), { data: { ok: 1 } });
+  });
+});
+
+describe('KRITIS 1b: persona kepala hilang pada id dan token yang sama (setDaftarPersona)', () => {
+  it('pencabutan membuang keluarga Kinerja Guru; persona kembali tidak memakai hasil lama', async () => {
+    aktif = lingkungan();
+    const { qc, store, panggilan } = aktif;
+    const a = aktif.amati(aktif.peringkat(1));
+    const b = aktif.amati(opsiPerangkatAjar({ klien: aktif.klien, userId: USER }));
+    await tunggu(qc);
+    assert.equal(qc.getQueryCache().findAll({ queryKey: kunciKinerjaGuru(USER) }).length, 2);
+    a.destroy();
+    b.destroy();
+    const token = store.getState().user.accessToken;
+
+    store.dispatch(sl.slice.setDaftarPersona([GURU]));
+    assert.equal(store.getState().user.userId, USER, 'id sama');
+    assert.equal(store.getState().user.accessToken, token, 'token sama');
+    assert.equal(canAccessPortal(store.getState().user, 'kepala-sekolah'), false);
+    assert.equal(qc.getQueryCache().findAll({ queryKey: kunciKinerjaGuru(USER) }).length, 0, 'peringkat dan nama guru dibuang');
+
+    store.dispatch(sl.slice.setDaftarPersona([KEPALA, GURU]));
+    const sebelum = panggilan.length;
+    const ulang = aktif.amati(aktif.peringkat(1));
+    assert.equal(ulang.getCurrentResult().data, undefined, 'tidak memakai hasil lama');
+    await tunggu(qc);
+    assert.equal(panggilan.length, sebelum + 1, 'GET baru dalam konteks akses baru');
+  });
+
+  it('perubahan persona yang tidak menyentuh kepala sekolah tidak membuang cache', async () => {
+    aktif = lingkungan({ persona: [KEPALA] });
+    const a = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    a.destroy();
+    aktif.store.dispatch(sl.slice.setDaftarPersona([KEPALA, { kode: 'presensi_pegawai', label: 'Presensi' }]));
+    assert.equal(ada(aktif.qc, 1), true);
+  });
+
+  it('pembaruan token pada akun yang sama dan persona yang sama tidak membuang cache', async () => {
+    aktif = lingkungan();
+    const a = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    a.destroy();
+    aktif.store.dispatch(sl.slice.setUser({
+      name: 'Kepala Uji', role: 'pegawai', userId: USER, accessToken: buatToken(), daftarPersona: [KEPALA],
+    }));
+    assert.equal(ada(aktif.qc, 1), true);
+  });
+
+  it('pembersihan logout dan ganti akun tetap berlaku', async () => {
+    aktif = lingkungan();
+    const a = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    a.destroy();
+    aktif.store.dispatch(sl.slice.clearUser());
+    assert.equal(aktif.qc.getQueryCache().getAll().length, 0);
+
+    aktif.store.dispatch(sl.slice.setUser({ name: 'A', role: 'pegawai', userId: USER, accessToken: buatToken(), daftarPersona: [KEPALA] }));
+    const b = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    b.destroy();
+    aktif.store.dispatch(sl.slice.setUser({ name: 'B', role: 'pegawai', userId: 99, accessToken: buatToken(), daftarPersona: [KEPALA] }));
+    assert.equal(aktif.qc.getQueryCache().getAll().length, 0, 'ganti akun');
+  });
+});
+
+describe('KRITIS 1c: pindah dari portal kepala', () => {
+  it('bersihkanKinerjaGuru membuang keluarga Kinerja Guru dan tidak menyentuh DK-A', async () => {
+    aktif = lingkungan();
+    aktif.qc.setQueryData(['kepala-sekolah', USER, 'ringkasan'], { data: { ok: 1 } });
+    const a = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    a.destroy();
+    assert.equal(ada(aktif.qc, 1), true);
+    bersihkanKinerjaGuru(aktif.qc);
+    assert.equal(ada(aktif.qc, 1), false);
+    assert.deepEqual(aktif.qc.getQueryData(['kepala-sekolah', USER, 'ringkasan']), { data: { ok: 1 } });
+  });
+
+  it('pemilih portal di ProfileMenu memanggil pembersihan SEBELUM berpindah halaman', () => {
+    const isi = readFileSync(join(fileURLToPath(new URL('../..', import.meta.url)), 'layouts/full/vertical/header/ProfileMenu.jsx'), 'utf8');
+    const awal = isi.indexOf('const handleSwitchPortal');
+    const blok = isi.slice(awal, isi.indexOf('};', awal));
+    assert.match(blok, /bersihkanKinerjaGuru\(queryClient\)/);
+    assert.ok(blok.indexOf('bersihkanKinerjaGuru') < blok.indexOf('navigate(path)'));
+  });
+
+  it('penjaga terpasang pada penyimpan dan cache aplikasi (index.jsx)', () => {
+    const isi = readFileSync(join(fileURLToPath(new URL('../..', import.meta.url)), 'index.jsx'), 'utf8');
+    assert.match(isi, /pasangPembersihCacheSesi\(\{ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala \}\)/);
+    assert.match(isi, /pasangPenjagaKinerjaGuru\(\{ store, queryClient \}\)/);
+  });
+});
+
+describe('KRITIS 1d: respons lama yang tiba terlambat tidak menulis ulang cache', () => {
+  /** Klien yang menahan jawaban sampai `lepas()` dipanggil. */
+  function tertahan() {
+    let lepas;
+    const gerbang = new Promise((r) => { lepas = r; });
+    return { gerbang, lepas };
+  }
+
+  it('persona dicabut selagi permintaan terbang: jawaban sukses terlambat dibuang', async () => {
+    const t = tertahan();
+    aktif = lingkungan({ jawab: async () => { await t.gerbang; return barisSukses(1); } });
+    const p = aktif.amati(aktif.peringkat(1));
+    await new Promise((r) => { setTimeout(r, 15); });
+    assert.equal(aktif.panggilan.length, 1);
+    aktif.store.dispatch(sl.slice.setDaftarPersona([GURU]));
+    t.lepas();
+    await new Promise((r) => { setTimeout(r, 40); });
+    assert.equal(ada(aktif.qc, 1), false, 'cache tidak ditulis ulang');
+    assert.equal(p.getCurrentResult().data, undefined, 'pengamat tidak menerima data lama');
+  });
+
+  it('kueri lain menerima 403 selagi permintaan terbang: jawaban terlambat dibuang', async () => {
+    const t = tertahan();
+    aktif = lingkungan({
+      jawab: async (jalur, params) => {
+        if (params?.halaman === 3) { await t.gerbang; return barisSukses(3); }
+        return galatHttp(403, { kode: 'AKSES_DITOLAK' });
+      },
+    });
+    const tiga = aktif.amati(aktif.peringkat(3));
+    await new Promise((r) => { setTimeout(r, 15); });
+    aktif.amati(aktif.peringkat(2));
+    await new Promise((r) => { setTimeout(r, 30); });
+    t.lepas();
+    await new Promise((r) => { setTimeout(r, 40); });
+    assert.equal(ada(aktif.qc, 3), false);
+    assert.equal(tiga.getCurrentResult().data, undefined);
+  });
+
+  it('logout selagi permintaan terbang: jawaban terlambat dibuang', async () => {
+    const t = tertahan();
+    aktif = lingkungan({ jawab: async () => { await t.gerbang; return barisSukses(1); } });
+    const p = aktif.amati(aktif.peringkat(1));
+    await new Promise((r) => { setTimeout(r, 15); });
+    aktif.store.dispatch(sl.slice.clearUser());
+    t.lepas();
+    await new Promise((r) => { setTimeout(r, 40); });
+    assert.equal(ada(aktif.qc, 1), false);
+    assert.equal(p.getCurrentResult().data, undefined);
+  });
+
+  it('pindah portal selagi permintaan terbang: jawaban terlambat dibuang', async () => {
+    const t = tertahan();
+    aktif = lingkungan({ jawab: async () => { await t.gerbang; return barisSukses(1); } });
+    aktif.amati(aktif.peringkat(1));
+    await new Promise((r) => { setTimeout(r, 15); });
+    bersihkanKinerjaGuru(aktif.qc);
+    t.lepas();
+    await new Promise((r) => { setTimeout(r, 40); });
+    assert.equal(ada(aktif.qc, 1), false);
+  });
+
+  it('klien menolak jawaban yang tiba sesudah konteks berubah (generasi atau sesi), tanpa bergantung pada cache', async () => {
+    for (const ubahKonteks of [() => naikkanGenerasiKonteks(), () => akhiriSesiDashboardKepala()]) {
+      const t = tertahan();
+      const klien = { get: async () => { await t.gerbang; return barisSukses(1); } };
+      const janji = ambilPeringkat(klien, {});
+      await new Promise((r) => { setTimeout(r, 5); });
+      ubahKonteks();
+      t.lepas();
+      await assert.rejects(janji, (g) => g.info.jenis === 'konteks_berubah' && g.info.dataLamaAman === false);
+    }
+  });
+
+  it('jawaban yang tiba dalam konteks yang sama diterima', async () => {
+    const klien = { get: async () => barisSukses(1) };
+    const hasil = await ambilPeringkat(klien, {});
+    assert.equal(hasil.data.length, 1);
+  });
+
+  it('galat terlambat dari konteks lama tidak memasang tenggat 429', async () => {
+    const t = tertahan();
+    aktif = lingkungan({ jawab: async () => { await t.gerbang; return galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' }); } });
+    aktif.amati(aktif.peringkat(1));
+    await new Promise((r) => { setTimeout(r, 15); });
+    bersihkanKinerjaGuru(aktif.qc);
+    t.lepas();
+    await new Promise((r) => { setTimeout(r, 40); });
+    assert.equal(penyimpanTenggat.sisaDetik('kinerja-peringkat'), 0);
+  });
+});
+
+describe('Gagal tertutup sesudah AUDIT_GAGAL', () => {
+  it('urutan 1: sukses, AUDIT_GAGAL, lalu galat berkode lain pada kunci yang sama: data lama tidak kembali', async () => {
+    let n = 0;
+    aktif = lingkungan({
+      jawab: () => {
+        n += 1;
+        if (n === 1) return barisSukses(1);
+        if (n === 2) return galatHttp(503, { kode: 'AUDIT_GAGAL' });
+        if (n === 3) return galatHttp(503, { kode: 'LAYANAN_SEMENTARA' });
+        if (n === 4) return galatHttp(500);
+        return barisSukses(1);
+      },
+    });
+    const p = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    assert.ok(p.getCurrentResult().data);
+
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.equal(infoGalatKinerja(p.getCurrentResult()).jenis, 'audit_gagal');
+    assert.equal(p.getCurrentResult().data, undefined, 'data lama tidak tampil pada galat pertama');
+
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.equal(infoGalatKinerja(p.getCurrentResult()).jenis, 'layanan_sementara');
+    assert.equal(p.getCurrentResult().data, undefined, 'data lama tidak kembali pada galat kedua');
+
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.equal(p.getCurrentResult().data, undefined, 'galat ketiga pun tidak mengembalikan data lama');
+
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.ok(p.getCurrentResult().data, 'sukses baru yang lolos audit menampilkan data lagi');
+    assert.equal(p.getCurrentResult().isError, false);
+  });
+
+  it('urutan 2: halaman 2 AUDIT_GAGAL, lalu kembali ke halaman 1 lewat cache hangat: tidak tampil, GET baru', async () => {
+    aktif = lingkungan({
+      jawab: (jalur, params) => (params?.halaman === 2 ? galatHttp(503, { kode: 'AUDIT_GAGAL' }) : barisSukses(params?.halaman ?? 1)),
+    });
+    const { qc, panggilan } = aktif;
+    const satu = aktif.amati(aktif.peringkat(1));
+    await tunggu(qc);
+    assert.equal(ada(qc, 1), true);
+    satu.destroy();
+
+    const dua = aktif.amati(aktif.peringkat(2));
+    await tunggu(qc);
+    assert.equal(infoGalatKinerja(dua.getCurrentResult()).jenis, 'audit_gagal');
+    assert.equal(ada(qc, 1), false, 'halaman 1 yang hangat dikosongkan');
+
+    const sebelum = panggilan.length;
+    dua.setOptions({ ...aktif.peringkat(1), gcTime: Infinity });
+    assert.equal(dua.getCurrentResult().data, undefined, 'tidak ada hasil hangat untuk halaman 1');
+    await tunggu(qc);
+    assert.equal(panggilan.length, sebelum + 1, 'halaman 1 dimuat ulang dari server');
+  });
+
+  it('urutan 2b: sukses baru sesudah audit gagal ditampilkan, termasuk bila filter berubah', async () => {
+    let audit = true;
+    aktif = lingkungan({
+      jawab: (jalur, params) => {
+        if (params?.halaman === 2 && audit) return galatHttp(503, { kode: 'AUDIT_GAGAL' });
+        return barisSukses(params?.halaman ?? 1);
+      },
+    });
+    const p = aktif.amati(aktif.peringkat(2));
+    await tunggu(aktif.qc);
+    assert.equal(infoGalatKinerja(p.getCurrentResult()).jenis, 'audit_gagal');
+    audit = false;
+    p.setOptions({ ...aktif.amati(aktif.peringkat(1)).options });
+    await tunggu(aktif.qc);
+    assert.ok(ada(aktif.qc, 1));
+  });
+
+  it('hanya hasil peringkat yang dikosongkan: Perangkat Ajar dan Kepatuhan tidak terdampak', async () => {
+    aktif = lingkungan({
+      jawab: (jalur, params) => {
+        if (jalur === JALUR_KINERJA.peringkat) return params?.halaman === 2 ? galatHttp(503, { kode: 'AUDIT_GAGAL' }) : barisSukses(1);
+        if (jalur === JALUR_KINERJA.kepatuhan) return { data: { data: [], meta: { status: 'libur' } } };
+        return { data: { data: { ringkasan: { total: 1 } }, meta: {} } };
+      },
+    });
+    const kep = aktif.amati(opsiKepatuhan({ klien: aktif.klien, userId: USER, tanggal: '2026-12-10' }));
+    const per = aktif.amati(opsiPerangkatAjar({ klien: aktif.klien, userId: USER }));
+    aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    aktif.amati(aktif.peringkat(2));
+    await tunggu(aktif.qc);
+    assert.ok(kep.getCurrentResult().data);
+    assert.ok(per.getCurrentResult().data);
+    assert.ok(aktif.qc.getQueryData(kunciPerangkatAjar(USER)));
+  });
+
+  it('staleTime dipertahankan untuk perpindahan tab normal: kembali ke tab tanpa galat memakai cache tanpa GET', async () => {
+    aktif = lingkungan();
+    const a = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    a.destroy();
+    const sebelum = aktif.panggilan.length;
+    const b = aktif.amati(aktif.peringkat(1));
+    assert.ok(b.getCurrentResult().data, 'hasil segar langsung tersedia');
+    await tunggu(aktif.qc);
+    assert.equal(aktif.panggilan.length, sebelum, 'tanpa GET tambahan');
+  });
+
+  it('galat sementara biasa (bukan audit) tetap mempertahankan hasil tersimpan untuk pernyataan "pembaruan gagal"', async () => {
+    let n = 0;
+    aktif = lingkungan({ jawab: () => { n += 1; return n === 1 ? barisSukses(1) : galatHttp(503, { kode: 'LAYANAN_SEMENTARA' }); } });
+    const p = aktif.amati(aktif.peringkat(1));
+    await tunggu(aktif.qc);
+    await p.refetch();
+    await tunggu(aktif.qc);
+    assert.equal(infoGalatKinerja(p.getCurrentResult()).jenis, 'layanan_sementara');
+    assert.ok(p.getCurrentResult().data, 'galat sementara pertama tidak membuang hasil');
+  });
+
+  it('kosongkanHasilPeringkat tidak menyentuh keluarga lain', async () => {
+    aktif = lingkungan({ jawab: (jalur) => (jalur === JALUR_KINERJA.peringkat ? barisSukses(1) : { data: { data: { ringkasan: { total: 1 } }, meta: {} } }) });
+    const a = aktif.amati(aktif.peringkat(1));
+    const b = aktif.amati(opsiPerangkatAjar({ klien: aktif.klien, userId: USER }));
+    await tunggu(aktif.qc);
+    a.destroy();
+    b.destroy();
+    kosongkanHasilPeringkat(aktif.qc);
+    assert.equal(ada(aktif.qc, 1), false);
+    assert.ok(aktif.qc.getQueryData(kunciPerangkatAjar(USER)));
+  });
+});
+
+describe('Matriks akses: hanya persona kepala sekolah', () => {
+  const pegawai = (...kode) => ({ role: 'pegawai', accessToken: 'x', daftarPersona: kode.map((k) => ({ kode: k })) });
+  const KASUS = [
+    ['kepala sekolah', pegawai('kepala_sekolah'), true],
+    ['kepala sekolah merangkap guru dan presensi', pegawai('kepala_sekolah', 'guru_mapel', 'presensi_pegawai'), true],
+    ['guru mapel', pegawai('guru_mapel'), false],
+    ['waka kurikulum', pegawai('waka_kurikulum'), false],
+    ['waka merangkap guru', pegawai('waka_kurikulum', 'guru_mapel'), false],
+    ['kepala jurusan', pegawai('kepala_jurusan'), false],
+    ['guru BK', pegawai('guru_bk'), false],
+    ['admin sekolah', { role: 'admin sekolah', accessToken: 'x', daftarPersona: null }, false],
+    ['admin sekolah dengan daftar persona kepala (tidak sah)', { role: 'admin sekolah', accessToken: 'x', daftarPersona: [{ kode: 'kepala_sekolah' }] }, false],
+    ['super admin', { role: 'super admin', accessToken: 'x', daftarPersona: null }, false],
+    ['guru mandiri', { role: 'guru mandiri', accessToken: 'x', daftarPersona: [{ kode: 'kepala_sekolah' }] }, false],
+    ['kepala tanpa token (sudah keluar)', { role: 'pegawai', accessToken: null, daftarPersona: [{ kode: 'kepala_sekolah' }] }, false],
+    ['tanpa pengguna', null, false],
+  ];
+
+  KASUS.forEach(([nama, user, diharapkan]) => {
+    it(`${nama}: ${diharapkan ? 'boleh' : 'tidak boleh'} masuk portal kepala sekolah`, () => {
+      assert.equal(canAccessPortal(user, 'kepala-sekolah') && Boolean(user?.accessToken), diharapkan);
+      assert.equal(adalahKepalaAktif(user), diharapkan);
+      assert.equal(getUserPortals(user).some((p) => p.key === 'kepala-sekolah') && Boolean(user?.accessToken), diharapkan);
+    });
+  });
+
+  it('rute kinerja-guru dijaga requirePortal kepala-sekolah yang membaca registri yang sama', () => {
+    const akar = fileURLToPath(new URL('../..', import.meta.url));
+    const router = readFileSync(join(akar, 'routes/Router.jsx'), 'utf8');
+    const mulai = router.indexOf("path: 'dashboard/kepala-sekolah'");
+    const blok = router.slice(mulai, router.indexOf("path: 'dashboard/presensi-pegawai'"));
+    assert.match(blok, /requirePortal="kepala-sekolah"/);
+    assert.match(blok, /path: 'kinerja-guru'/);
+    const penjaga = readFileSync(join(akar, 'components/protected-route/ProtectedRoutes.jsx'), 'utf8');
+    assert.match(penjaga, /canAccessPortal\(user, requirePortal\)/);
+  });
+});

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
 import { Box, Menu, Avatar, Typography, Divider, Button, IconButton } from '@mui/material';
 import * as dropdownData from './data';
 import { IconMail, IconSwitchHorizontal } from '@tabler/icons-react';
@@ -10,6 +11,7 @@ import Scrollbar from 'src/components/custom-scroll/Scrollbar';
 import useLogout from 'src/hooks/useLogout';
 import { getUserPortals } from 'src/portals/registry';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
+import { bersihkanKinerjaGuru } from 'src/apps/kepala-sekolah/penjagaKinerjaGuru';
 
 
 const ProfileMenu = () => {
@@ -18,6 +20,7 @@ const ProfileMenu = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const handleLogout = useLogout();
+  const queryClient = useQueryClient();
 
   // Portal yang boleh diakses akun ini (lihat src/portals/registry.js)
   const portals = getUserPortals(user);
@@ -35,6 +38,8 @@ const ProfileMenu = () => {
   };
   const handleSwitchPortal = (path) => {
     handleClose2();
+    // Pindah portal: nama guru dan peringkat Kinerja Guru tidak boleh tinggal di cache portal lain.
+    bersihkanKinerjaGuru(queryClient);
     navigate(path);
   };
 

@@ -15,6 +15,11 @@ import {
 import { CAKUPAN, penyimpanTenggat } from './tenggat.js';
 
 const USER = 7;
+// UUID sah menurut skema backend (versi 1, 4, 5) dan satu versi 3 yang ditolak.
+const UUID_V1 = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
+const UUID_V3 = '3f2504e0-4f89-31d3-9a0c-0305e82c3301';
+const UUID_V4 = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+const UUID_V5 = '3f2504e0-4f89-51d3-9a0c-0305e82c3301';
 
 /** Klien tiruan yang mencatat setiap panggilan. `jawab(jalur, opsi)` boleh melempar atau mengembalikan jawaban. */
 function klienTiruan(jawab = () => ({ data: { data: [], meta: {} } })) {
@@ -56,12 +61,15 @@ describe('jalur dan parameter (daftar putih)', () => {
     assert.deepEqual(klien.panggilan, [{ jalur: JALUR_KINERJA.kepatuhan, params: { tanggal: '2026-12-10' } }]);
   });
 
-  it('kepatuhan: tanggal tidak sah tidak dikirim sebagai parameter', async () => {
+  it('kepatuhan: tanpa tanggal server memakai hari ini; tanggal terisi yang tidak sah tidak pernah dikirim', async () => {
     const klien = klienTiruan();
-    await ambilKepatuhan(klien, 'kemarin');
     await ambilKepatuhan(klien, undefined);
-    assert.equal(klien.panggilan.length, 2);
-    klien.panggilan.forEach((p) => assert.equal(p.params, undefined));
+    assert.equal(klien.panggilan.length, 1);
+    assert.equal(klien.panggilan[0].params, undefined);
+    for (const tidakSah of ['kemarin', '1999-12-31', '2101-01-01', '2026-02-30', '10/12/2026']) {
+      await assert.rejects(() => ambilKepatuhan(klien, tidakSah), (g) => g.info.jenis === 'masukan_tidak_sah', tidakSah);
+    }
+    assert.equal(klien.panggilan.length, 1, 'tidak ada GET untuk tanggal tidak sah');
   });
 
   it('peringkat: tepat kunci daftar putih dan nilai yang dirapikan', async () => {
@@ -107,11 +115,30 @@ describe('jalur dan parameter (daftar putih)', () => {
     const klien = klienTiruan(() => ({ data: { data: null, meta: { status: 'belum_diatur' } } }));
     const hasil = await ambilPerangkatAjar(klien);
     assert.equal(hasil.data, null);
-    await ambilPerangkatAjar(klien, 12);
-    await ambilPerangkatAjar(klien, '../../x');
+    await ambilPerangkatAjar(klien, UUID_V4);
     assert.equal(klien.panggilan[0].params, undefined);
-    assert.deepEqual(klien.panggilan[1].params, { semester_ajaran_id: 12 });
-    assert.equal(klien.panggilan[2].params, undefined);
+    assert.deepEqual(klien.panggilan[1].params, { semester_ajaran_id: UUID_V4 });
+    // Skema backend: UUID versi 1, 4, atau 5. Angka, teks bebas, dan UUID versi lain tidak pernah dikirim.
+    for (const tidakSah of [12, '12', 'tidak_valid', '../../x', UUID_V3, '3f2504e0-4f89-41d3-7a0c-0305e82c3301']) {
+      await assert.rejects(() => ambilPerangkatAjar(klien, tidakSah), (g) => g.info.jenis === 'masukan_tidak_sah', String(tidakSah));
+    }
+    assert.equal(klien.panggilan.length, 2);
+    for (const sah of [UUID_V1, UUID_V4, UUID_V5]) await ambilPerangkatAjar(klien, sah);
+    assert.equal(klien.panggilan.length, 5);
+  });
+
+  it('perangkat ajar: semester UUID sah yang tidak ditemukan dijawab 404 TIDAK_DITEMUKAN', async () => {
+    const klien = klienTiruan(() => { throw galatHttp(404, { kode: 'TIDAK_DITEMUKAN', msg: 'Semester tidak ditemukan.' }); });
+    await assert.rejects(() => ambilPerangkatAjar(klien, UUID_V4), (g) => g.info.jenis === 'tidak_ditemukan' && /Semester/.test(g.info.pesan));
+    assert.equal(klien.panggilan.length, 1);
+  });
+
+  it('peringkat: halaman sampai 10000 seperti skema backend, lebih dari itu dibatasi', async () => {
+    const klien = klienTiruan();
+    await ambilPeringkat(klien, { halaman: 10000 });
+    await ambilPeringkat(klien, { halaman: 10001 });
+    assert.equal(klien.panggilan[0].params.halaman, 10000);
+    assert.equal(klien.panggilan[1].params.halaman, 10000);
   });
 
   it('tugas dan penilaian: hanya dari dan sampai, berpasangan', async () => {
@@ -163,7 +190,7 @@ describe('kunci kueri', () => {
     const rentang = { dari: '2026-12-01', sampai: '2026-12-10' };
     const kunci = [
       kunciKepatuhan(USER, '2026-12-10'), kunciKepatuhan(USER, null), kunciPeringkat(USER, rentang), kunciPerangkatAjar(USER),
-      kunciPerangkatAjar(USER, 5), kunciTugasPenilaian(USER, rentang), kunciTugasPenilaian(USER, {}),
+      kunciPerangkatAjar(USER, UUID_V4), kunciTugasPenilaian(USER, rentang), kunciTugasPenilaian(USER, {}),
     ].map((k) => JSON.stringify(k));
     assert.equal(new Set(kunci).size, kunci.length);
   });
@@ -279,19 +306,39 @@ describe('klasifikasi galat (satu untuk keempat tab)', () => {
 });
 
 describe('galat dari server lewat pengamat nyata', () => {
-  it('429 dengan Retry-After mencatat tenggat per sesi; permintaan berikutnya tidak menyentuh server', async () => {
+  it('429 dengan Retry-After mencatat tenggat PER ENDPOINT; endpoint itu tidak menyentuh server lagi selama tenggat', async () => {
     const klien = klienTiruan(() => { throw galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' }); });
     await assert.rejects(() => ambilPeringkat(klien, {}), (g) => g.info.jenis === 'batas_laju' && g.info.tunggu === 90);
-    const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua);
+    const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.kinerjaPeringkat);
     assert.ok(sisa > 85 && sisa <= 90, `sisa ${sisa}`);
     assert.equal(klien.panggilan.length, 1);
-    await assert.rejects(() => ambilKepatuhan(klien, '2026-12-10'), (g) => g.info.jenis === 'batas_laju');
-    await assert.rejects(() => ambilPerangkatAjar(klien), (g) => g.info.jenis === 'batas_laju');
-    assert.equal(klien.panggilan.length, 1, 'tidak ada permintaan sesudah 429 selama tenggat');
+    await assert.rejects(() => ambilPeringkat(klien, { halaman: 2 }), (g) => g.info.jenis === 'batas_laju');
+    assert.equal(klien.panggilan.length, 1, 'tidak ada permintaan Peringkat sesudah 429 selama tenggat');
   });
 
-  it('tenggat habis (atau sesi berganti): permintaan boleh lagi', async () => {
-    penyimpanTenggat.catat(CAKUPAN.semua, 30, penyimpanKunciHasilTidakPasti.sesi());
+  it('429 Peringkat tidak menahan Kepatuhan, Perangkat Ajar, Tugas dan Penilaian, atau cakupan dashboard kepala lain', async () => {
+    const klien = klienTiruan((jalur) => {
+      if (jalur === JALUR_KINERJA.peringkat) throw galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' });
+      return jalur === JALUR_KINERJA.kepatuhan ? ok([]) : { data: { data: null, meta: {} } };
+    });
+    await assert.rejects(() => ambilPeringkat(klien, {}));
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.semua), 0, 'cakupan global DK-A tidak dipasang');
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.kinerjaPerangkatAjar), 0);
+    await ambilPerangkatAjar(klien);
+    await ambilKepatuhan(klien, '2026-12-10');
+    await ambilTugasPenilaian(klien, { dari: '2026-12-01', sampai: '2026-12-10' });
+    assert.equal(klien.panggilan.length, 4, 'tiga endpoint lain tetap dilayani');
+  });
+
+  it('tenggat dashboard kepala lain (cakupan semua) tidak menahan Kinerja Guru, dan sebaliknya', async () => {
+    penyimpanTenggat.catat(CAKUPAN.semua, 60, penyimpanKunciHasilTidakPasti.sesi());
+    const klien = klienTiruan();
+    await ambilKepatuhan(klien, '2026-12-10');
+    assert.equal(klien.panggilan.length, 1);
+  });
+
+  it('tenggat endpoint habis (atau sesi berganti): permintaan boleh lagi', async () => {
+    penyimpanTenggat.catat(CAKUPAN.kinerjaKepatuhan, 30, penyimpanKunciHasilTidakPasti.sesi());
     const klien = klienTiruan();
     await assert.rejects(() => ambilKepatuhan(klien, '2026-12-10'));
     penyimpanTenggat.bersihkan();

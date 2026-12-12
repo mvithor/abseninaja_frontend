@@ -6,11 +6,11 @@
 import {
   LABEL_SIFAT, adalahYMD, formatTanggal, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
-import { BATAS_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, tanggalDariWaktu } from './aturanKepalaSekolah.js';
+import { BATAS_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, pesanTanggal, tanggalDariWaktu } from './aturanKepalaSekolah.js';
+import { JABATAN_PIMPINAN, kapital } from './jabatan.js';
 
-/** Teks jabatan dipusatkan di sini supaya mudah disesuaikan menurut bentuk pendidikan. */
-export const JABATAN_PIMPINAN = 'kepala sekolah';
-const kapital = (teks) => (teks ? teks[0].toUpperCase() + teks.slice(1) : '');
+// Teks jabatan dipusatkan di `jabatan.js` (satu konstanta untuk Kinerja Guru dan Bantuan).
+export { JABATAN_PIMPINAN };
 
 export const URL_KINERJA_GURU = '/dashboard/kepala-sekolah/kinerja-guru';
 export const JUDUL_HALAMAN = 'Kinerja Guru';
@@ -84,7 +84,8 @@ const namaGuru = (guru) => teksAtau(guru?.nama, NAMA_GURU_KOSONG);
 /** Rentang `dari` sampai `sampai` paling lebar 100 hari (inklusif), sama dengan server. */
 export const HARI_RENTANG_KINERJA_MAKS = 100;
 export const BATAS_BARIS_PERINGKAT = 50;
-export const HALAMAN_PERINGKAT_MAKS = 1000;
+/** Sama dengan skema Joi backend (`halaman` 1 sampai 10000). */
+export const HALAMAN_PERINGKAT_MAKS = 10000;
 
 export const PESAN_RENTANG = Object.freeze({
   kosong: 'Isi tanggal mulai dan tanggal akhir.',
@@ -167,19 +168,26 @@ export function paramPeringkat({
   return param;
 }
 
+/**
+ * SATU validator tanggal Kepatuhan, dipakai kontrol (teks bantu), `enabled` kueri, dan klien: format, jendela 2000 sampai
+ * 2100, dan tidak sesudah hari ini bila `hariIni` diberikan. Pesan galat, atau null bila boleh dikirim.
+ */
+export const pesanTanggalKepatuhan = (tanggal, hariIni) => pesanTanggal(tanggal, hariIni);
+export const tanggalKepatuhanSah = (tanggal, hariIni) => pesanTanggalKepatuhan(tanggal, hariIni) === null;
+
 /** Parameter GET /guru/kepatuhan: `tanggal` hanya bila sah (tanpa: server memakai hari ini menurut zona sekolah). */
-export const paramKepatuhan = ({ tanggal } = {}) => (adalahYMD(tanggal) ? { tanggal } : {});
+export const paramKepatuhan = ({ tanggal } = {}) => (tanggalKepatuhanSah(tanggal) ? { tanggal } : {});
 
 /** Parameter GET /tugas-penilaian/ringkasan: `dari` dan `sampai` berpasangan atau tidak sama sekali. */
 export const paramTugasPenilaian = ({ dari, sampai } = {}) => (dari && sampai ? { dari, sampai } : {});
 
-const POLA_ID_SEMESTER = /^[A-Za-z0-9_-]{1,64}$/;
-/** Parameter GET /perangkat-ajar/ringkasan: `semester_ajaran_id` hanya bila sah (tanpa: semester aktif). */
-export function paramPerangkatAjar({ semesterAjaranId } = {}) {
-  if (Number.isInteger(semesterAjaranId) && semesterAjaranId > 0) return { semester_ajaran_id: semesterAjaranId };
-  if (typeof semesterAjaranId === 'string' && POLA_ID_SEMESTER.test(semesterAjaranId)) return { semester_ajaran_id: semesterAjaranId };
-  return {};
-}
+// Skema backend: `Joi.string().guid({ version: ['uuidv1', 'uuidv4', 'uuidv5'] })` (versi 1, 4, atau 5; varian 8 sampai b).
+const POLA_UUID_SEMESTER = /^[0-9a-f]{8}-[0-9a-f]{4}-[145][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const adalahIdSemesterSah = (nilai) => typeof nilai === 'string' && POLA_UUID_SEMESTER.test(nilai);
+/** Parameter GET /perangkat-ajar/ringkasan: `semester_ajaran_id` hanya UUID versi 1, 4, atau 5 (tanpa: semester aktif). */
+export const paramPerangkatAjar = ({ semesterAjaranId } = {}) => (
+  adalahIdSemesterSah(semesterAjaranId) ? { semester_ajaran_id: semesterAjaranId } : {}
+);
 
 // ---------------------------------------------------------------------------------------------
 // cakupan_tidak_terverifikasi (40.1): peta teks baku untuk SEMUA kode alasan
@@ -191,7 +199,7 @@ export const PESAN_CAKUPAN_CADANGAN = 'Sebagian data belum dapat diverifikasi';
 
 const j = teksJumlah;
 const TEKS_CAKUPAN = Object.freeze({
-  HARI_TANPA_CATATAN: (n) => `${j(n)} hari sekolah tanpa catatan kewajiban (sebelum pencatatan berjalan atau pencatatan terlewat), tidak dihitung.`,
+  HARI_TANPA_CATATAN: (n) => `${j(n)} hari sekolah belum punya catatan kewajiban (pencatatan belum berjalan, terlewat, atau hari berjalan masih menunggu pencatatan sesudah jam pulang), tidak dihitung.`,
   HARI_TERCATAT_BELUM_FINAL: (n) => `${j(n)} hari sudah tercatat tetapi belum mencapai batas final, belum dihitung.`,
   HARI_BELUM_FINAL: (n) => `${j(n)} hari tercatat dikeluarkan karena sekolah belum punya isian guru sama sekali pada hari itu, atau ada baris tanpa status yang belum selesai.`,
   SLOT_PADA_HARI_BELUM_FINAL: (n) => `${j(n)} slot mengajar pada hari yang dikeluarkan, tidak dihitung.`,
@@ -210,6 +218,9 @@ const TEKS_CAKUPAN = Object.freeze({
   PENILAIAN_TANPA_CATATAN: (n) => `${j(n)} penilaian bertanggal pada hari tanpa catatan atau dibuat sesudah harinya dicatat, tidak dihitung.`,
 });
 
+/** Satuan yang aman ditampilkan untuk alasan asing (daftar tetap; teks `satuan` lain dari server tidak pernah tampil). */
+export const SATUAN_AMAN = Object.freeze(['hari', 'slot', 'penilaian', 'murid', 'tugas', 'tenggat', 'dokumen']);
+
 /** Semua kode alasan yang punya teks baku (untuk uji kelengkapan). */
 export const KODE_CAKUPAN_DIKENAL = Object.freeze(Object.keys(TEKS_CAKUPAN));
 
@@ -220,20 +231,28 @@ export const KODE_CAKUPAN_DIKENAL = Object.freeze(Object.keys(TEKS_CAKUPAN));
 export function susunCakupan(cakupan) {
   const rincian = Array.isArray(cakupan?.rincian) ? cakupan.rincian : [];
   const hasil = [];
-  let asing = 0;
+  const asingPerSatuan = new Map();
+  const asingTanpaSatuan = [];
   rincian.forEach((butir) => {
     const jumlah = Number(butir?.jumlah);
     if (!Number.isFinite(jumlah) || jumlah <= 0) return;
     const alasan = typeof butir?.alasan === 'string' ? butir.alasan : '';
     if (Object.hasOwn(TEKS_CAKUPAN, alasan)) {
       hasil.push({ kunci: alasan, jumlah, teks: TEKS_CAKUPAN[alasan](jumlah) });
+    } else if (SATUAN_AMAN.includes(butir?.satuan)) {
+      // Hanya hitungan bersatuan SAMA yang dijumlahkan; satuan hanya dari daftar aman (teks server tidak ditampilkan).
+      asingPerSatuan.set(butir.satuan, (asingPerSatuan.get(butir.satuan) ?? 0) + jumlah);
     } else {
-      asing += jumlah;
+      asingTanpaSatuan.push(jumlah);
     }
   });
-  if (asing > 0) {
-    hasil.push({ kunci: 'LAINNYA', jumlah: asing, teks: `${PESAN_CAKUPAN_CADANGAN} (${j(asing)} butir).` });
-  }
+  asingPerSatuan.forEach((jumlah, satuan) => {
+    hasil.push({ kunci: `LAINNYA-${satuan}`, jumlah, teks: `${PESAN_CAKUPAN_CADANGAN} (${j(jumlah)} ${satuan}).` });
+  });
+  // Satuan tidak dikenal: tidak dijumlahkan dengan apa pun dan tidak diberi satuan karangan.
+  asingTanpaSatuan.forEach((jumlah, urut) => {
+    hasil.push({ kunci: `LAINNYA-${urut}`, jumlah, teks: `${PESAN_CAKUPAN_CADANGAN} (${j(jumlah)}).` });
+  });
   return hasil;
 }
 
@@ -435,6 +454,7 @@ export const PESAN_PERINGKAT = Object.freeze({
     + 'hari sebelum pencatatan berjalan tidak dihitung. Peringkat muncul sesudah pencatatan terkumpul beberapa hari.'
   ),
   tanpa_guru: 'Tidak ada guru dengan catatan pada rentang ini.',
+  halaman_kosong: 'Halaman ini tidak berisi guru karena jumlah guru pada rentang ini berkurang. Kembali ke halaman sebelumnya.',
   belum_cukup_semua: 'Belum ada guru yang memenuhi ambang data, jadi belum ada yang diperingkat. Nilai tetap tampil sebagai gambaran sementara.',
 });
 
@@ -483,12 +503,12 @@ export function susunPeringkat(respons, { komponen } = {}) {
   const periode = susunPeriode(meta.periode);
   const baris = data.filter(adalahObjekBiasa).map((b) => susunBarisPeringkat(b, komponenTerpilih, meta.ambang));
 
-  let keadaan = 'ada';
-  if (periode.kosong) keadaan = 'periode_kosong';
-  else if (baris.length === 0) keadaan = (periode.hariEfektif ?? 0) === 0 ? 'belum_ada_catatan' : 'tanpa_guru';
-
   const batas = Math.max(1, angkaAtauNull(meta.batas) ?? BATAS_BARIS_PERINGKAT);
   const halaman = Math.max(1, angkaAtauNull(meta.halaman) ?? 1);
+  let keadaan = 'ada';
+  if (periode.kosong) keadaan = 'periode_kosong';
+  else if (baris.length === 0 && halaman > 1) keadaan = 'halaman_kosong';
+  else if (baris.length === 0) keadaan = (periode.hariEfektif ?? 0) === 0 ? 'belum_ada_catatan' : 'tanpa_guru';
   const totalGuru = angkaAtauNull(meta.total_guru) ?? baris.length;
   const jumlahHalaman = Math.max(1, Math.ceil(totalGuru / batas));
   const jumlahTerperingkat = angkaAtauNull(meta.jumlah_terperingkat);
@@ -507,6 +527,8 @@ export function susunPeringkat(respons, { komponen } = {}) {
     totalGuru,
     jumlahHalaman,
     adaHalamanBerikutnya: halaman < jumlahHalaman,
+    /** Pengendali halaman tetap ada pada halaman kosong di luar jangkauan: selalu ada jalan kembali. */
+    adaPengendaliHalaman: halaman > 1 || jumlahHalaman > 1,
     jumlahTerperingkat: jumlahTerperingkat ?? baris.filter((b) => b.status === 'terperingkat').length,
     jumlahBelumCukup: angkaAtauNull(meta.jumlah_belum_cukup_data) ?? baris.filter((b) => b.status === 'belum_cukup_data').length,
     jumlahDikecualikan: angkaAtauNull(meta.jumlah_dikecualikan) ?? baris.filter((b) => b.status === 'dikecualikan').length,
@@ -522,7 +544,7 @@ export function susunPeringkat(respons, { komponen } = {}) {
 // ---------------------------------------------------------------------------------------------
 
 export const CATATAN_PERANGKAT_AJAR = (
-  'Dokumen guru baru muncul di sini sesudah Waka atau guru membuka layar perangkat ajar. Angka mengikuti sinkron terakhir.'
+  'Dokumen guru baru muncul di sini sesudah Waka atau guru membuka layar Perangkat Ajar. Angka mengikuti sinkron terakhir.'
 );
 export const PESAN_PERANGKAT_AJAR_KOSONG = 'Belum ada dokumen perangkat ajar yang tercatat untuk semester ini.';
 
@@ -551,7 +573,9 @@ const teksPersenBulat = (nilai) => {
 export function susunPerangkatAjar(respons, zona = 'Asia/Jakarta') {
   const meta = adalahObjekBiasa(respons?.meta) ? respons.meta : {};
   const data = respons?.data;
-  const catatan = teksAtau(meta.cara_hitung, CATATAN_PERANGKAT_AJAR);
+  // Keterangan eksplisit selalu ada; teks server (`cara_hitung`) ditambahkan bila berbeda, tidak menggantikannya.
+  const dariServer = teksAtau(meta.cara_hitung, null);
+  const catatan = dariServer && dariServer !== CATATAN_PERANGKAT_AJAR ? `${CATATAN_PERANGKAT_AJAR} ${dariServer}` : CATATAN_PERANGKAT_AJAR;
   if (!adalahObjekBiasa(data)) {
     return {
       keadaan: meta.status === 'belum_diatur' || data === null ? 'belum_diatur' : 'kosong',

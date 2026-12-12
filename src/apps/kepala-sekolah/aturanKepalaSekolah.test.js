@@ -5,7 +5,7 @@ import {
   adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, kumpulCaraHitung, keadaanBlok, keteranganJumlah, labelHari,
   labelKodeCatatan, labelPekanEfektif, labelSemester, labelStatusTindakLanjut, metaKartu, namaGelombang, namaPeriode, paramPerhatian,
   pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian,
-  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN,
+  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN, TIDAK_DITAMPILKAN,
   susunKehadiranHariIni, susunPerKelas, susunPerluPerhatian, susunPmb, susunRiwayat, susunTren, tanggalDariWaktu, teksDiperbarui,
 } from './aturanKepalaSekolah.js';
 
@@ -635,6 +635,14 @@ describe('meta kartu Perlu perhatian dan galat kepala Ringkasan', () => {
 });
 
 describe('teks Bantuan', () => {
+  it('peringkat guru: definisi Bantuan menjelaskan halaman Kinerja Guru, bukan lagi "belum tersedia"', () => {
+    const d = DEFINISI_BANTUAN.find((x) => x.kunci === 'peringkat-guru');
+    assert.equal(d.judul, 'Peringkat guru');
+    assert.equal(d.isi, 'Peringkat kinerja administrasi guru tersedia khusus untuk kepala sekolah di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.');
+    assert.equal(TIDAK_DITAMPILKAN.some((t) => /Peringkat guru/.test(t)), false);
+    assert.equal(TIDAK_DITAMPILKAN.some((t) => /belum tersedia/.test(t)), false);
+  });
+
   it('tidak menyatakan akhir pekan tidak dihitung; mengikuti hari yang menandai alpa menurut kalender sekolah', () => {
     const semua = DEFINISI_BANTUAN.map((d) => d.isi).join(' ');
     assert.doesNotMatch(semua, /akhir pekan[^.]*tidak dihitung/i);
