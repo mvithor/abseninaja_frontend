@@ -3,16 +3,21 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import isTokenExpired from 'src/utils/isTokenExpired';
-import { setDaftarPersona, setDataSekolah } from 'src/store/apps/user/userSlice';
+import { setKonteks } from 'src/store/apps/user/userSlice';
 import { jalurKonteks, sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import { cakupanBacaPresensi, jalankanBacaDenganTenggat } from 'src/apps/presensi-pegawai/tenggatPresensi';
+import { sekolahDariToken } from 'src/utils/penjagaSesi';
 
 // Waktu segar sengaja sama dengan TTL cache persona di backend (60 detik): bertanya lebih
 // sering tidak memberi data yang lebih baru.
 const STALE_MS = 60 * 1000;
 
-/** Kunci kueri konteks akun ini: ['konteks', idPengguna, jalur]. Dipakai juga tombol "Muat ulang status" pada panel fitur mati. */
-export const kunciKonteks = (userId, accessToken) => ['konteks', userId, jalurKonteks(accessToken)];
+/**
+ * Kunci kueri konteks akun ini: ['konteks', idPengguna, jalur, idSekolahDariToken]. Identitas otorisasi di kunci: pengguna lain,
+ * dan sekolah lain pada akun yang sama, tidak memakai hasil atau GET yang masih berjalan milik identitas sebelumnya.
+ * Persona tidak ikut kunci (berubah oleh jawaban kueri ini sendiri). Dipakai juga tombol "Muat ulang status" pada panel fitur mati.
+ */
+export const kunciKonteks = (userId, accessToken) => ['konteks', userId, jalurKonteks(accessToken), sekolahDariToken(accessToken)];
 
 /**
  * Satu GET konteks. Sesi presensi terbatas (`aksesPresensiWeb: "SAJA"`) hanya boleh memanggil jalur kembarnya, dan jalur itu
@@ -42,7 +47,6 @@ export default function useKonteks() {
   const aktif = Boolean(isLoggedIn && accessToken && !isTokenExpired(accessToken));
 
   const { data } = useQuery({
-    // userId di kunci: pengguna lain di browser yang sama tidak boleh memakai hasil orang sebelumnya.
     queryKey: kunciKonteks(userId, accessToken),
     queryFn: () => ambilKonteks(axiosInstance, accessToken, userId),
     enabled: aktif,
@@ -52,13 +56,11 @@ export default function useKonteks() {
   });
 
   useEffect(() => {
-    if (data && Array.isArray(data.persona)) {
-      dispatch(setDaftarPersona(data.persona));
-    }
-    // Nama sekolah, bentuk pendidikan, dan fitur aktif ikut jawaban yang sama (tanpa panggilan baru). Dibaca segar
-    // tiap panggilan, jadi menimpa nilai dari login. Reducer mengabaikan bidang yang tidak ada di jawaban.
+    // Persona, nama sekolah, id sekolah, bentuk pendidikan, dan fitur aktif ikut jawaban yang sama (tanpa panggilan baru),
+    // diterapkan dalam SATU aksi. Dibaca segar tiap panggilan, jadi menimpa nilai dari login. Reducer mengabaikan bidang
+    // yang tidak ada di jawaban.
     if (data && typeof data === 'object') {
-      dispatch(setDataSekolah(data));
+      dispatch(setKonteks(data));
     }
   }, [data, dispatch]);
 }

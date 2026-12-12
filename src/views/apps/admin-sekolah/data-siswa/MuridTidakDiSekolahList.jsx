@@ -41,15 +41,12 @@ import {
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
+import { KUNCI_KELAS_DROPDOWN, opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const DAFTAR_KOSONG = [];
 const KUNCI_DAFTAR_TIDAK_DI_SEKOLAH = Object.freeze([Object.freeze(['murid-nonaktif'])]);
 const TUTUP = Object.freeze({ terbuka: false, sasaran: null });
 
-const fetchKelasDropdown = async () => {
-  const res = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-  return Array.isArray(res.data?.data) ? res.data.data : [];
-};
 
 const MuridTidakDiSekolahList = () => {
   const queryClient = useQueryClient();
@@ -81,12 +78,7 @@ const MuridTidakDiSekolahList = () => {
     [statusFilter, q, kelasTerakhirId, page, rowsPerPage],
   );
 
-  const { data: kelasOptions = DAFTAR_KOSONG } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: fetchKelasDropdown,
-    staleTime: 300000,
-    refetchOnWindowFocus: false,
-  });
+  const { data: kelasOptions = DAFTAR_KOSONG } = useQuery(opsiKelasDropdown(axiosInstance, { staleTime: 300000, refetchOnWindowFocus: false }));
 
   const {
     data: responsDaftar, status: statusKueri, fetchStatus, isFetching, isPlaceholderData, error: queryError,
@@ -168,7 +160,7 @@ const MuridTidakDiSekolahList = () => {
         queryClient.invalidateQueries({ queryKey: ['murid-nonaktif'] });
       }
       if (info.jenis === 'KELAS_TIDAK_ADA') {
-        queryClient.invalidateQueries({ queryKey: ['kelasOptions'] });
+        queryClient.invalidateQueries({ queryKey: [...KUNCI_KELAS_DROPDOWN] });
       }
     },
   });

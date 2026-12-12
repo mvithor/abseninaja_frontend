@@ -387,7 +387,8 @@ describe('rantai rute portal presensi: autentikasi, peran, gerbang fitur, person
 });
 
 describe('tombol Muat ulang status memakai kueri konteks yang ada', () => {
-  const kunci = (userId = 7) => ['konteks', userId, '/api/v1/konteks'];
+  // Kunci konteks memuat id sekolah dari token (null untuk token uji tanpa klaim sekolah): ['konteks', userId, jalur, idSekolah].
+  const kunci = (userId = 7) => ['konteks', userId, '/api/v1/konteks', null];
 
   /** Pengamat konteks nyata (seperti useKonteks di FullLayout) dengan pencatat GET; `tunda` menahan jawaban. */
   function pasangPengamat(tunda) {
@@ -449,7 +450,7 @@ describe('tombol Muat ulang status memakai kueri konteks yang ada', () => {
 });
 
 describe('Muat ulang status: sukses dibedakan dari gagal atau dijeda', () => {
-  const kunci = ['konteks', 7, '/api/v1/konteks'];
+  const kunci = ['konteks', 7, '/api/v1/konteks', null];
   // onlineManager yang dipakai komponen adalah instans milik bundel uji (diekspos ujiKomponen.js).
   const inti = { onlineManager: { setOnline: (nilai) => (globalThis.__onlineManagerUji ?? []).forEach((om) => om.setOnline(nilai)) } };
   const jeda = () => new Promise((r) => { setTimeout(r, 5); });

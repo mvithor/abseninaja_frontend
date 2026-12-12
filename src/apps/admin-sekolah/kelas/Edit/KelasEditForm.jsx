@@ -13,6 +13,7 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { opsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const KelasEditForm = ({
     KelasData,
@@ -21,13 +22,7 @@ const KelasEditForm = ({
     handleCancel,
     isLoading
 }) => {
-    const { data: tingkatOptions = [], isLoading: isTingkatLoading } = useQuery({
-        queryKey: ["kelasOptions"],
-        queryFn: async () => {
-            const response = await axiosInstance.get('/api/v1/admin-sekolah/tingkat');
-            return response.data.data;
-        }
-    });
+    const { data: tingkatOptions = [], isLoading: isTingkatLoading } = useQuery(opsiTingkat(axiosInstance));
 
     // Sama seperti di form Tambah — cek status fitur jurusan sekolah ini,
     // dipakai buat toggle section Jurusan. Tidak untuk validasi (itu tetap

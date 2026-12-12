@@ -19,6 +19,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import WaliKelasTable from "src/apps/admin-sekolah/wali-kelas/List/WaliKelasTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { usangkanOpsiRekap } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchWaliKelas = async () => {
     try {
@@ -59,6 +60,7 @@ const WaliKelasList = () => {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['waliKelas'] }); 
+            usangkanOpsiRekap(queryClient);
             setSuccess(data.msg || "Wali kelas berhasil dihapus"); 
             setTimeout(() => {
                 setSuccess("");

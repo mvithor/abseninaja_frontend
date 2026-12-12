@@ -12,6 +12,7 @@ import useLogout from 'src/hooks/useLogout';
 import { getUserPortals, labelPortal } from 'src/portals/registry';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import { bersihkanKinerjaGuru } from 'src/apps/kepala-sekolah/penjagaKinerjaGuru';
+import { bersihkanCachePrivat } from 'src/utils/cacheSesi';
 
 
 const ProfileMenu = () => {
@@ -40,6 +41,8 @@ const ProfileMenu = () => {
     handleClose2();
     // Pindah portal: nama guru dan peringkat Kinerja Guru tidak boleh tinggal di cache portal lain.
     bersihkanKinerjaGuru(queryClient, { userId: user?.userId ?? undefined });
+    // Dan semua kueri privat lain (daftar murid, data portal asal) dibuang; hanya kunci netral bertahan, konteks disegarkan.
+    bersihkanCachePrivat(queryClient);
     navigate(path);
   };
 

@@ -31,6 +31,7 @@ import moment from "moment-timezone";
 import axiosInstance from "src/utils/axiosInstance";
 import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
 import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
+import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 // ===========================================================================
 // HELPER: Ekstrak tanggal lokal dari Date object tanpa konversi timezone
@@ -75,8 +76,7 @@ const fetchAbsensi = async ({ queryKey }) => {
 
 const fetchKelasList = async () => {
   try {
-    const response = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/kelas");
-    return response.data.data;
+    return await ambilKelasDropdown(axiosInstance);
   } catch (error) {
     console.error("Error fetching kelas list:", error);
     return [];

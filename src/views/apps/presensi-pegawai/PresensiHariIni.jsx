@@ -11,6 +11,7 @@ import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { kunciHariIni, bacaGalat, pesanGalatTulis } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiHariIni } from 'src/apps/presensi-pegawai/kueriPresensi';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import { buatPenjagaKirim, presensiMasuk, presensiPulang, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
@@ -66,6 +67,8 @@ const PresensiHariIni = () => {
 
   const tekan = async (jenis) => {
     if (terkunci) return;
+    // Sesi dicatat saat tombol ditekan: jawaban yang tiba sesudah keluar atau ganti akun tidak menulis cache atau layar.
+    const sesiMasihSah = rekamSesi();
     setHasil(null);
     setTanpaLokasi(null);
     await penjaga.current.jalankan(async () => {
@@ -73,9 +76,9 @@ const PresensiHariIni = () => {
       try {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
-          ? await presensiMasuk({ klien: axiosInstance, geo })
-          : await presensiPulang({ klien: axiosInstance });
-        terapkanHasilPresensi(queryClient, userId, jawaban.data);
+          ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
+          : await presensiPulang({ klien: axiosInstance, masihSah: sesiMasihSah });
+        if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = jenis === 'MASUK'
           ? jamDiZona(jawaban.data.masuk_at, zonaJawaban)
@@ -83,6 +86,7 @@ const PresensiHariIni = () => {
         setHasil({ jenis: 'sukses', teks: `${jenis === 'MASUK' ? 'Masuk' : 'Pulang'} tercatat${jam ? ` pukul ${jam} ${labelZona(zonaJawaban)}` : ''}.` });
         if (jawaban.alasanTanpaLokasi) setTanpaLokasi(keteranganTanpaLokasi(jawaban.alasanTanpaLokasi));
       } catch (galat) {
+        if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
         setHasil({ jenis: 'galat', teks: pesanGalatTulis(info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);

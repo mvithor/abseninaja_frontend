@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   Box,
   Typography,
@@ -9,7 +9,7 @@ import {
   IconButton,
   CircularProgress,
 } from '@mui/material';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
@@ -24,6 +24,8 @@ import { getDefaultPortal, normalisasiDaftarPersona } from 'src/portals/registry
 import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin';
 import { PESAN_SANDI } from 'src/apps/auth/sandi';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { identitasSesi } from 'src/utils/penjagaSesi';
+import { bolehKosongkanSesiBerakhir, hapusPenandaSesiBerakhir } from 'src/utils/penandaSesiBerakhir';
 
 // Hanya dibutuhkan pada login pertama guru mandiri, jadi tidak ikut bundel halaman login.
 const FormGantiSandiAwal = lazy(() => import('src/apps/auth/FormGantiSandiAwal'));
@@ -45,6 +47,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const queryClient = useQueryClient();
 
   // Sisa sesi di memori (cache kueri dan mutasi, kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
+  const user = useSelector((state) => state.user);
+  const identitasSekarangRef = useRef(null);
+  identitasSekarangRef.current = identitasSesi(user);
   const kosongkanSesi = useCallback(() => {
     queryClient.clear();
     penyimpanKunciHasilTidakPasti.bersihkan();
@@ -55,7 +60,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
     const searchParams = new URLSearchParams(location.search);
     if (searchParams.get('expired')) {
       setError(PESAN_LOGIN.SESI_BERAKHIR);
-      kosongkanSesi();
+      // Hanya sesi yang dikeluarkan paksa yang dikosongkan; sesi baru milik tab lain yang direhidrasi sesudah muat ulang tidak.
+      if (bolehKosongkanSesiBerakhir(identitasSekarangRef.current)) kosongkanSesi();
+      hapusPenandaSesiBerakhir();
       const timer = setTimeout(() => navigate('/login'), 5000);
       return () => clearTimeout(timer);
     }

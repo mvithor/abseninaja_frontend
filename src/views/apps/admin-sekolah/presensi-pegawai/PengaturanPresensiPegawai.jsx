@@ -12,6 +12,7 @@ import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import axiosInstance from 'src/utils/axiosInstance';
 import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
@@ -85,7 +86,8 @@ const FormPengaturan = ({ data, userId }) => {
     return () => window.removeEventListener('beforeunload', jaga);
   }, [kotor]);
 
-  const mutasi = useMutation({
+  // Jawaban yang tiba sesudah keluar atau ganti akun tidak menulis cache dan tidak mengisi isian (jagaMutasiSesi).
+  const mutasi = useMutation(jagaMutasiSesi({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: (badan) => simpanPengaturan(axiosInstance, badan),
     onSuccess: (hasil) => {
@@ -105,7 +107,7 @@ const FormPengaturan = ({ data, userId }) => {
       if (info.hasilTidakPasti) queryClient.invalidateQueries({ queryKey: ['presensi-pengaturan', userId] });
     },
     onSettled: () => { sedangKirim.current = false; },
-  });
+  }));
   const mengirim = mutasi.isPending;
 
   const simpan = (e) => {
@@ -288,7 +290,7 @@ const DaftarJamKerja = ({ userId }) => {
     queryClient.invalidateQueries({ queryKey: kunciPengaturan(userId), exact: true });
   };
 
-  const hapus = useMutation({
+  const hapus = useMutation(jagaMutasiSesi({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: (id) => hapusJamKerja(axiosInstance, id),
     onSuccess: () => { setAkanDihapus(null); setPesan('Jam kerja dihapus.'); muatUlang(); kembaliKePemicu(); },
@@ -300,7 +302,7 @@ const DaftarJamKerja = ({ userId }) => {
       kembaliKePemicu();
     },
     onSettled: () => { sedangHapus.current = false; },
-  });
+  }));
 
   const bukaDialog = (jam, elemen) => {
     pemicu.current = pemicuYangDicatat(elemen);

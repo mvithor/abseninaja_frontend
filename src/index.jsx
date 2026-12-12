@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './store/Store';
+import { kepemilikanSesi, penyimpananSinkron } from './store/sesiBersama';
 import { clearUser } from './store/apps/user/userSlice';
 import Spinner from './views/spinner/Spinner';
 import axiosInstance from './utils/axiosInstance';
@@ -16,6 +17,7 @@ import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
+import { KUNCI_SESI, pasangPenjagaSesi } from './utils/penjagaSesi';
 import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
 import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGuru';
 import PelacakRute from './utils/telemetri/PelacakRute';
@@ -41,12 +43,21 @@ const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
 pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala });
 // Kinerja Guru: akses ditolak, persona kepala berubah pada akun yang sama, dan audit peringkat gagal membuang hasil tersimpan.
-pasangPenjagaKinerjaGuru({
+pasangPenjagaKinerjaGuru({ store, queryClient });
+// Semua portal: sesi tab ini harus sama dengan sesi tersimpan. Tab lain keluar, ganti akun, atau memberi token baru: sesi tab
+// ini dihentikan lokal TANPA menulis ke penyimpanan bersama (adaptor penyimpanan sesi membuang tulisan tab yang dihentikan, termasuk
+// antrean yang sudah ada; preferensi ada di kunci lain), lalu tab dimuat ulang dan merehidrasi.
+// Kedaluwarsa pasif (30 detik dan saat tab kembali aktif) berlaku untuk semua portal lewat clearUser, yang memicu pembersih
+// sesi di atas dan penjaga rute mengalihkan ke login.
+pasangPenjagaSesi({
   store,
   queryClient,
+  kepemilikan: kepemilikanSesi,
   targetPenyimpanan: window,
-  // Sesi tab ini berakhir (token kedaluwarsa tanpa aktivitas, atau akun berganti atau keluar di tab lain): clearUser memicu
-  // pembersih sesi di atas dan penjaga rute mengalihkan ke login.
+  areaPenyimpanan: penyimpananSinkron,
+  targetDokumen: document,
+  bacaPenyimpanan: () => penyimpananSinkron.getItem(KUNCI_SESI),
+  muatUlang: () => window.location.reload(),
   saatSesiBerakhir: () => store.dispatch(clearUser()),
 });
 const root = ReactDOM.createRoot(document.getElementById('root'));

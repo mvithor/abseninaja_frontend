@@ -19,6 +19,7 @@ import {
   bolehHalamanBerikutnya, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import useBuangDaftarBernamaSaatLepas from 'src/apps/kepala-sekolah/useBuangDaftarBernamaSaatLepas';
 import DialogTindakLanjut from 'src/apps/kepala-sekolah/DialogTindakLanjut';
 import KartuDashboard from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
@@ -49,6 +50,8 @@ const TombolBuka = ({ baris, onBuka }) => (
 export const MuridPerluPerhatianPage = () => {
   const { userId, hariIni, jabatanKecil } = usePenggunaKepsek();
   const aktif = Boolean(userId);
+  // Nama murid hanya hidup selama layar ini terbuka: dibuang saat dilepas (kembali, POP, pindah portal, /forbidden).
+  useBuangDaftarBernamaSaatLepas(userId);
   const awal = new URLSearchParams(useLocation().search).get('jenis');
   const [jenis, setJenis] = useState(() => jenisPerhatianAman(awal));
   const [halaman, setHalaman] = useState(1);
