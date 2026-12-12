@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ambilFileBlob, pesanGalatFile } from './perangkatAjarApi';
+import { ambilPdfUntukPratinjau, pesanGalatFile } from './perangkatAjarApi';
+import { KODE_BUKAN_PDF } from './berkasPdf';
 
-// Memuat PDF terlindungi token sebagai object URL untuk <iframe>.
+// Memuat PDF terlindungi token sebagai object URL untuk <iframe>. Hanya PDF sungguhan (tipe `application/pdf` dan tanda
+// `%PDF-`) yang dipasang; berkas lain menghasilkan `kodeGalat: 'BUKAN_PDF'` agar penampil menawarkan unduhan.
 // Object URL dicabut saat `aktif` jadi false, file berganti, atau komponen dilepas.
 export const usePdfObjectUrl = (fileUrl, aktif = true) => {
   const [objectUrl, setObjectUrl] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [kodeGalat, setKodeGalat] = useState('');
 
   useEffect(() => {
     if (!aktif || !fileUrl) return undefined;
@@ -15,16 +18,20 @@ export const usePdfObjectUrl = (fileUrl, aktif = true) => {
     let urlDibuat = null;
     setIsLoading(true);
     setError('');
+    setKodeGalat('');
 
-    ambilFileBlob(fileUrl)
+    ambilPdfUntukPratinjau(fileUrl)
       .then(({ blob }) => {
         if (dibatalkan) return;
         urlDibuat = URL.createObjectURL(blob);
         setObjectUrl(urlDibuat);
       })
       .catch(async (err) => {
-        const pesan = await pesanGalatFile(err, 'File tidak dapat dimuat. Silakan coba lagi.');
-        if (!dibatalkan) setError(pesan);
+        const bukanPdf = err?.kode === KODE_BUKAN_PDF;
+        const pesan = bukanPdf ? err.message : await pesanGalatFile(err, 'File tidak dapat dimuat. Silakan coba lagi.');
+        if (dibatalkan) return;
+        setError(pesan);
+        setKodeGalat(bukanPdf ? KODE_BUKAN_PDF : '');
       })
       .finally(() => {
         if (!dibatalkan) setIsLoading(false);
@@ -37,5 +44,5 @@ export const usePdfObjectUrl = (fileUrl, aktif = true) => {
     };
   }, [aktif, fileUrl]);
 
-  return { objectUrl, isLoading, error };
+  return { objectUrl, isLoading, error, kodeGalat };
 };
