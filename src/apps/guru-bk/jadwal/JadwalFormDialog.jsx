@@ -24,7 +24,10 @@ import SiswaBinaanAutocomplete from 'src/components/jurnal-bk/SiswaBinaanAutocom
 import { JENIS_LAYANAN } from 'src/components/jurnal-bk/jurnalConfig';
 import { LOKASI_SARAN } from 'src/components/jadwal-bk/jadwalConfig';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
-import { formatTanggalYMD, isKonflik, parseTanggalYMD, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { isKonflik, parseTanggalYMD, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { hariIniDi } from 'src/components/jurnal-bk/jurnalConfig';
+import { batasBawahJadwal, periksaTanggalJadwal, tanggalAwalJadwal } from './tanggalJadwal';
 
 const tambahMenit = (jam, menit) => {
   const [h, m] = jam.split(':').map(Number);
@@ -37,8 +40,14 @@ const tambahMenit = (jam, menit) => {
 const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const isBaru = !jadwal;
+  // Hari ini menurut zona sekolah, bukan jam peramban: nilai awal dan batas bawah pemilih memakainya.
+  const zonaSekolah = useSchoolTimezone();
+  const hariIniYMD = hariIniDi(zonaSekolah);
+  // Tanggal awal (jadwal lama atau pilihan eksplisit) tetap dipertahankan walau sudah lampau; dicatat sekali saat dibuka.
+  const [tanggalAwal] = useState(() => tanggalAwalJadwal({ jadwal, awal, hariIniYMD }));
+  const batasBawah = useMemo(() => parseTanggalYMD(batasBawahJadwal(tanggalAwal, hariIniYMD)), [tanggalAwal, hariIniYMD]);
   const [form, setForm] = useState(() => ({
-    tanggal: jadwal ? parseTanggalYMD(jadwal.tanggal) : awal?.tanggal || new Date(),
+    tanggal: tanggalAwal,
     jam_mulai: jadwal?.jam_mulai || awal?.jam_mulai || '09:00',
     jam_selesai: jadwal?.jam_selesai || awal?.jam_selesai || '09:45',
     siswa: jadwal?.siswa || awal?.siswa || [],
@@ -72,9 +81,12 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
     if (!form.siswa.length) return setError('Pilih minimal satu siswa');
     if (form.topik.trim().length < 3) return setError('Topik minimal 3 karakter');
     if (!form.jam_mulai || !form.jam_selesai || form.jam_selesai <= form.jam_mulai) return setError('Jam selesai harus setelah jam mulai');
+    // Dievaluasi terhadap hari sekolah saat kirim; YMD yang divalidasi dipakai apa adanya pada payload.
+    const { ymd: tanggalYMD, galat: galatTanggal } = periksaTanggalJadwal(form.tanggal, { tanggalAwal, hariIniYMD: hariIniDi(zonaSekolah) });
+    if (galatTanggal) return setError(galatTanggal);
     setError('');
     return mutation.mutate({
-      tanggal: formatTanggalYMD(form.tanggal),
+      tanggal: tanggalYMD,
       jam_mulai: form.jam_mulai,
       jam_selesai: form.jam_selesai,
       siswa_ids: form.siswa.map((s) => s.id),
@@ -95,7 +107,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
             <PemilihTanggal
               value={form.tanggal}
               onChange={(d) => set('tanggal', d)}
-              disablePast
+              minDate={batasBawah}
               slotProps={{ textField: { size: 'small' } }}
             />
           </Grid>
