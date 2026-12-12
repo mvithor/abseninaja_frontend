@@ -16,7 +16,7 @@ import {
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
-  semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
+  bolehHalamanBerikutnya, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import DialogTindakLanjut from 'src/apps/kepala-sekolah/DialogTindakLanjut';
@@ -72,7 +72,8 @@ export const MuridPerluPerhatianPage = () => {
     ...OPSI_KUERI_NAMA,
   });
   useArahkanBilaTerlarang(daftar.error);
-  const isi = daftar.data ? susunDaftarPerhatian(daftar.data) : null;
+  // Daftar lama tidak dirender bersama pesan galat (mis. audit akses gagal): nama tidak ditampilkan.
+  const isi = daftar.data && !daftar.isError ? susunDaftarPerhatian(daftar.data) : null;
 
   const buka = (baris, pemicuEl) => {
     pemicu.current = pemicuYangDicatat(pemicuEl);
@@ -84,6 +85,8 @@ export const MuridPerluPerhatianPage = () => {
   const pulihkan = () => {
     if (!pulihkanFokus(pemicu.current)) judulRef.current?.focus();
     pemicu.current = null;
+    // Murid dibersihkan setelah transisi tutup selesai, bukan saat tombol ditekan (isi dialog tidak berkedip).
+    setMurid(null);
   };
 
   const ubahJenis = (_e, nilai) => { setJenis(jenisPerhatianAman(nilai)); setHalaman(1); };
@@ -115,7 +118,16 @@ export const MuridPerluPerhatianPage = () => {
         aria-label="Jenis daftar murid perlu perhatian"
         sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
       >
-        {JENIS_PERHATIAN.map((j) => <Tab key={j.nilai} value={j.nilai} label={j.label} sx={{ fontWeight: 500 }} />)}
+        {JENIS_PERHATIAN.map((j) => (
+          <Tab
+            key={j.nilai}
+            value={j.nilai}
+            label={j.label}
+            id={`tab-perhatian-${j.nilai}`}
+            aria-controls={`panel-perhatian-${j.nilai}`}
+            sx={{ fontWeight: 500 }}
+          />
+        ))}
       </Tabs>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
@@ -156,79 +168,81 @@ export const MuridPerluPerhatianPage = () => {
         Tanpa rentang, server memakai rentang bawaan.
       </Typography>
 
-      <KartuDashboard
-        judul={JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label ?? 'Daftar'}
-        meta={daftar.data?.meta}
-        memuat={daftar.isLoading}
-        galat={pesanGalatKueri(daftar)}
-        onUlang={() => daftar.refetch()}
-        tinggiMuat={200}
-      >
+      <Box role="tabpanel" id={`panel-perhatian-${jenis}`} aria-labelledby={`tab-perhatian-${jenis}`}>
+        <KartuDashboard
+          judul={JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label ?? 'Daftar'}
+          meta={daftar.data?.meta}
+          memuat={daftar.isLoading}
+          galat={pesanGalatKueri(daftar)}
+          onUlang={() => daftar.refetch()}
+          tinggiMuat={200}
+        >
 
-        {isi && semesterBelumDiatur(daftar.data.meta) && (
-          <Alert severity="info" sx={{ mb: 2 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
-        )}
-        {isi && isi.baris.length === 0 && <Typography variant="body2">{KOSONG}</Typography>}
+          {isi && semesterBelumDiatur(daftar.data.meta) && (
+            <Alert severity="info" sx={{ mb: 2 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
+          )}
+          {isi && isi.baris.length === 0 && <Typography variant="body2">{KOSONG}</Typography>}
 
-        {isi && isi.baris.length > 0 && (
-          <>
-            {/* Lebar sempit: kartu bertumpuk, tanpa gulir mendatar. */}
-            <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-              {isi.baris.map((b) => (
-                <Box component="li" key={b.siswaId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75 }}>
-                  <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
-                  <Typography variant="body2">{b.kelas}</Typography>
-                  <Typography variant="body2">
-                    {b.keteranganJumlah}
-                    {b.persenAlpa ? `, alpa ${b.persenAlpa}` : ''}
-                    {b.bulan ? `, bulan ${b.bulan}` : ''}
-                  </Typography>
-                  <StatusTindakLanjut baris={b} />
-                  <Box><TombolBuka baris={b} onBuka={buka} /></Box>
-                </Box>
-              ))}
-            </Box>
-            <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
-              <Table size="small" aria-label={JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 600 }}>Nama</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Kelas</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Jumlah</TableCell>
-                    {jenis === 'tinggi' && <TableCell sx={{ fontWeight: 600 }}>Persen alpa</TableCell>}
-                    <TableCell sx={{ fontWeight: 600 }}>Tindak lanjut</TableCell>
-                    <TableCell><Box component="span" sx={{ position: 'absolute', left: -9999 }}>Aksi</Box></TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {isi.baris.map((b) => (
-                    <TableRow key={b.siswaId}>
-                      <TableCell sx={{ overflowWrap: 'anywhere' }}>{b.nama}</TableCell>
-                      <TableCell>{b.kelas}</TableCell>
-                      <TableCell>{b.keteranganJumlah}{b.bulan ? `, ${b.bulan}` : ''}</TableCell>
-                      {jenis === 'tinggi' && <TableCell>{b.persenAlpa}</TableCell>}
-                      <TableCell><StatusTindakLanjut baris={b} /></TableCell>
-                      <TableCell align="right"><TombolBuka baris={b} onBuka={buka} /></TableCell>
+          {isi && isi.baris.length > 0 && (
+            <>
+              {/* Lebar sempit: kartu bertumpuk, tanpa gulir mendatar. */}
+              <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
+                {isi.baris.map((b) => (
+                  <Box component="li" key={b.siswaId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75 }}>
+                    <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
+                    <Typography variant="body2">{b.kelas}</Typography>
+                    <Typography variant="body2">
+                      {b.keteranganJumlah}
+                      {b.persenAlpa ? `, alpa ${b.persenAlpa}` : ''}
+                      {b.bulan ? `, bulan ${b.bulan}` : ''}
+                    </Typography>
+                    <StatusTindakLanjut baris={b} />
+                    <Box><TombolBuka baris={b} onBuka={buka} /></Box>
+                  </Box>
+                ))}
+              </Box>
+              <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
+                <Table size="small" aria-label={JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 600 }}>Nama</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Kelas</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Jumlah</TableCell>
+                      {jenis === 'tinggi' && <TableCell sx={{ fontWeight: 600 }}>Persen alpa</TableCell>}
+                      <TableCell sx={{ fontWeight: 600 }}>Tindak lanjut</TableCell>
+                      <TableCell><Box component="span" sx={{ position: 'absolute', left: -9999 }}>Aksi</Box></TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </>
-        )}
+                  </TableHead>
+                  <TableBody>
+                    {isi.baris.map((b) => (
+                      <TableRow key={b.siswaId}>
+                        <TableCell sx={{ overflowWrap: 'anywhere' }}>{b.nama}</TableCell>
+                        <TableCell>{b.kelas}</TableCell>
+                        <TableCell>{b.keteranganJumlah}{b.bulan ? `, ${b.bulan}` : ''}</TableCell>
+                        {jenis === 'tinggi' && <TableCell>{b.persenAlpa}</TableCell>}
+                        <TableCell><StatusTindakLanjut baris={b} /></TableCell>
+                        <TableCell align="right"><TombolBuka baris={b} onBuka={buka} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </>
+          )}
 
-        {isi && (halaman > 1 || isi.adaHalamanBerikutnya) && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2 }}>
-            <Button variant="outlined" size="small" disabled={halaman <= 1 || daftar.isFetching} onClick={() => setHalaman((n) => Math.max(1, n - 1))}>
-              Sebelumnya
-            </Button>
-            <Typography variant="body2">{`Halaman ${halaman}`}</Typography>
-            <Button variant="outlined" size="small" disabled={!isi.adaHalamanBerikutnya || daftar.isFetching} onClick={() => setHalaman((n) => n + 1)}>
-              Berikutnya
-            </Button>
-          </Box>
-        )}
-      </KartuDashboard>
+          {isi && (halaman > 1 || isi.adaHalamanBerikutnya) && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2 }}>
+              <Button variant="outlined" size="small" disabled={halaman <= 1 || daftar.isFetching} onClick={() => setHalaman((n) => Math.max(1, n - 1))}>
+                Sebelumnya
+              </Button>
+              <Typography variant="body2">{`Halaman ${halaman}`}</Typography>
+              <Button variant="outlined" size="small" disabled={!bolehHalamanBerikutnya(isi.adaHalamanBerikutnya, halaman) || daftar.isFetching} onClick={() => setHalaman((n) => n + 1)}>
+                Berikutnya
+              </Button>
+            </Box>
+          )}
+        </KartuDashboard>
+      </Box>
 
       <DialogTindakLanjut
         userId={userId}

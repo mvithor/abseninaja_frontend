@@ -22,9 +22,11 @@ GalatKartu.propTypes = { pesan: PropTypes.string.isRequired, onUlang: PropTypes.
 /**
  * Kartu dashboard: judul, ikon info cara hitung, isi (memuat, galat, atau `children`), lalu sumber dan waktu pembaruan.
  * `meta` memuat `sumber`, `diperbarui_pada`, `zona`, dan `cara_hitung` dari server; tidak dihitung ulang di klien.
+ * Saat galat, `children` tetap tampil (mis. pemilih tanggal agar masukan dapat diperbaiki) kecuali `isiSaatGalat` false,
+ * untuk isi yang hanya bermakna bila datanya ada.
  */
 const KartuDashboard = ({
-  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, children,
+  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, isiSaatGalat = true, children,
 }) => {
   const idJudul = useId();
   const diperbarui = teksDiperbarui(meta);
@@ -42,7 +44,7 @@ const KartuDashboard = ({
       </Box>
       {memuat && <Skeleton variant="rounded" height={tinggiMuat} />}
       {!memuat && galat && <GalatKartu pesan={galat} onUlang={onUlang} />}
-      {!memuat && !galat && children}
+      {!memuat && (!galat || isiSaatGalat) && children}
       {!memuat && keterangan && (
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1.5 }}>
           {keterangan}
@@ -62,6 +64,7 @@ KartuDashboard.propTypes = {
   onUlang: PropTypes.func,
   aksi: PropTypes.node,
   tinggiMuat: PropTypes.number,
+  isiSaatGalat: PropTypes.bool,
   children: PropTypes.node,
 };
 

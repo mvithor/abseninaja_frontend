@@ -12,7 +12,7 @@ import {
   OPSI_KUERI, ambilPerKelas, ambilRingkasan, ambilTren, kunciPerKelas, kunciRingkasan, kunciTren, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
-  PESAN_BLOK_GALAT, URL_KEPSEK, keadaanBlok, metaKartu, namaPeriode, semesterBelumDiatur, susunPerluPerhatian, susunPmb, susunTren,
+  PESAN_BLOK_GALAT, URL_KEPSEK, keadaanBlok, metaKartu, metaPerluPerhatian, namaPeriode, semesterBelumDiatur, susunPerluPerhatian, susunPmb, susunTren,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import KartuDashboard, { GalatKartu } from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
@@ -71,6 +71,8 @@ export const RingkasanKepalaSekolah = () => {
     memuat: muat,
     galat: galatBlok(nama),
     onUlang: ulangRingkasan,
+    // Isi kartu KPI hanya bermakna bila blok datanya ada.
+    isiSaatGalat: false,
   });
 
   const butir = susunPerluPerhatian({ ringkasan: data, perKelas: perKelas.data });
@@ -79,7 +81,7 @@ export const RingkasanKepalaSekolah = () => {
 
   return (
     <PageContainer title="Ringkasan Kepala Sekolah" description="Ringkasan sekolah untuk kepala sekolah">
-      <KepalaRingkasan data={data} meta={ringkasan.data?.meta} memuat={muat} />
+      <KepalaRingkasan data={data} meta={ringkasan.data?.meta} memuat={muat} onUlang={ulangRingkasan} />
 
       {galatRingkasan && (
         <Box sx={{ mb: 2 }}><GalatKartu pesan={galatRingkasan} onUlang={ulangRingkasan} /></Box>
@@ -134,7 +136,12 @@ export const RingkasanKepalaSekolah = () => {
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={{ xs: 12, md: 6 }}>
-          <KartuDashboard judul="Perlu perhatian" memuat={muat || perKelas.isLoading} tinggiMuat={96}>
+          <KartuDashboard
+            judul="Perlu perhatian"
+            meta={metaPerluPerhatian({ ringkasan: ringkasan.data, perKelas: perKelas.data })}
+            memuat={muat || perKelas.isLoading}
+            tinggiMuat={96}
+          >
             <DaftarPerluPerhatian butir={butir} />
             {perKelas.isError && (
               <Alert
@@ -142,7 +149,7 @@ export const RingkasanKepalaSekolah = () => {
                 sx={{ mt: 1.5 }}
                 action={<Button color="inherit" size="small" onClick={() => perKelas.refetch()}>Coba lagi</Button>}
               >
-                Alpa per kelas hari ini belum dapat dimuat.
+                {`Alpa per kelas hari ini: ${pesanGalatKueri(perKelas)}`}
               </Alert>
             )}
           </KartuDashboard>

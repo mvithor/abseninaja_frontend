@@ -1,8 +1,8 @@
 import PropTypes from 'prop-types';
-import { Alert, Box, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import { WARNA_SIFAT, formatTanggal } from '../../agenda-akademik/aturanAgenda';
 import {
-  PESAN_SEMESTER_BELUM_DIATUR, keadaanBlok, labelHari, labelPekanEfektif, labelSemester, teksDiperbarui,
+  PESAN_BLOK_GALAT, PESAN_SEMESTER_BELUM_DIATUR, blokKepalaGalat, keadaanBlok, labelHari, labelPekanEfektif, labelSemester, teksDiperbarui,
 } from '../aturanKepalaSekolah';
 import ChipTema from './ChipTema';
 
@@ -12,13 +12,16 @@ const KEPALA_JABATAN = 'Kepala Sekolah';
  * Kepala halaman Ringkasan: tanggal, status hari (`hari.sifat` dan `hari.label`), semester aktif, pekan efektif, dan waktu
  * pembaruan. Nama sekolah belum ada di konteks web, jadi tidak ditampilkan.
  */
-const KepalaRingkasan = ({ data, meta, memuat = false }) => {
+const KepalaRingkasan = ({
+  data, meta, memuat = false, onUlang,
+}) => {
   const hari = data?.hari;
   const semester = data?.semester;
   const keadaanHari = keadaanBlok(hari);
   const semesterBelum = keadaanBlok(semester) === 'belum_diatur' || keadaanBlok(data?.pekan_efektif) === 'belum_diatur';
   const tanggal = keadaanHari === 'ok' && hari.tanggal ? formatTanggal(hari.tanggal) : null;
   const diperbarui = teksDiperbarui(meta);
+  const galatBlok = blokKepalaGalat(data);
   const info = [labelSemester(semester), labelPekanEfektif(data?.pekan_efektif)].filter(Boolean);
 
   return (
@@ -29,11 +32,21 @@ const KepalaRingkasan = ({ data, meta, memuat = false }) => {
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.5 }}>
           {tanggal && <Typography variant="body1" fontWeight={500}>{tanggal}</Typography>}
           {keadaanHari === 'ok' && <ChipTema label={labelHari(hari)} warna={WARNA_SIFAT[hari.sifat] ?? 'grey.500'} />}
-          {keadaanHari === 'galat' && <Typography variant="body2">Status hari belum dapat dimuat.</Typography>}
           {info.map((teks) => <Typography key={teks} variant="body2">{teks}</Typography>)}
           {diperbarui && <Typography variant="caption" color="text.secondary">{diperbarui}</Typography>}
         </Box>
       )}
+      {!memuat && galatBlok.map((b) => (
+        <Alert
+          key={b.kunci}
+          severity="error"
+          role="alert"
+          sx={{ mt: 1.5, alignItems: 'center' }}
+          action={onUlang ? <Button color="inherit" size="small" onClick={onUlang}>Coba lagi</Button> : null}
+        >
+          {`${b.label}: ${PESAN_BLOK_GALAT}`}
+        </Alert>
+      ))}
       {!memuat && semesterBelum && (
         <Alert severity="info" sx={{ mt: 1.5 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
       )}
@@ -45,6 +58,7 @@ KepalaRingkasan.propTypes = {
   data: PropTypes.object,
   meta: PropTypes.object,
   memuat: PropTypes.bool,
+  onUlang: PropTypes.func,
 };
 
 export default KepalaRingkasan;

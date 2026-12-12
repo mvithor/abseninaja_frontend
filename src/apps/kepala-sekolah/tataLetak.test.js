@@ -97,6 +97,15 @@ describe('berkas dashboard kepala sekolah', () => {
   });
 });
 
+describe('renderer menu bersama', () => {
+  it('ikon SVG Tabler pada item menu dekoratif (aria-hidden) di kedua ukuran', () => {
+    const isi = baca('layouts/full/vertical/sidebar/NavItem/index.jsx');
+    const ikon = isi.match(/<Icon\b[^>]*\/>/g) ?? [];
+    assert.equal(ikon.length, 2);
+    ikon.forEach((tag) => assert.match(tag, /aria-hidden="true"/));
+  });
+});
+
 describe('menu dan rute kepala sekolah', () => {
   it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, PMB, Bantuan dan Sumber Data, berurutan', () => {
     const isi = baca('layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx');
