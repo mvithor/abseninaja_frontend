@@ -3,32 +3,14 @@
 // masuk DOM, judul tab, query halaman, konsol, atau penyimpanan. Kontrak: operasional.MD backend bagian 48.6.
 
 import { useEffect, useRef, useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Box, Button, CircularProgress, TextField, Typography } from '@mui/material';
 import { IconAlertTriangle, IconCircleCheck, IconInfoCircle } from '@tabler/icons-react';
 import {
-  JUDUL_HALAMAN, PESAN, formatKetikan, formatTanggalIndonesia, formatWaktuTerbit, kodeBerstrip, normalisasiKode, pesanTunggu,
+  PESAN, formatKetikan, formatTanggalIndonesia, formatWaktuTerbit, kodeBerstrip, normalisasiKode, pesanTunggu,
 } from 'src/apps/verifikasi-dokumen/aturanVerifikasi';
 import { useVerifikasiDokumen } from 'src/apps/verifikasi-dokumen/useVerifikasiDokumen';
-
-// Meta halaman selama aktif: tanpa indeks mesin pencari dan tanpa Referer pada permintaan keluar.
-function usePetaHalaman() {
-  useEffect(() => {
-    const judulLama = document.title;
-    document.title = JUDUL_HALAMAN;
-    const dibuat = [['robots', 'noindex,nofollow'], ['referrer', 'no-referrer']].map(([nama, isi]) => {
-      const meta = document.createElement('meta');
-      meta.setAttribute('name', nama);
-      meta.setAttribute('content', isi);
-      document.head.appendChild(meta);
-      return meta;
-    });
-    return () => {
-      dibuat.forEach((meta) => meta.parentNode?.removeChild(meta));
-      document.title = judulLama;
-    };
-  }, []);
-}
+import BingkaiVerifikasi from './BingkaiVerifikasi';
 
 const gayaJudulHasil = { fontWeight: 700, fontSize: { xs: '1.25rem', sm: '1.5rem' }, lineHeight: 1.3, outline: 'none' };
 
@@ -144,7 +126,6 @@ function FormKode({
 }
 
 function Halaman({ nomor, klien }) {
-  usePetaHalaman();
   const {
     fase, dokumen, pesan, asal, nomorBenar, terkunci, sisaDetik, fokus, periksa, cobaLagi,
   } = useVerifikasiDokumen({ nomor, klien });
@@ -208,41 +189,22 @@ function Halaman({ nomor, klien }) {
   }
 
   return (
-    <Box
-      component="main"
-      sx={{
-        minHeight: '100vh', display: 'flex', justifyContent: 'center', alignItems: { xs: 'flex-start', sm: 'center' },
-        p: { xs: 2, sm: 3 }, bgcolor: 'background.default', color: 'text.primary', boxSizing: 'border-box',
-        '@media print': { minHeight: 'auto', p: 0, bgcolor: '#fff', color: '#000' },
-      }}
-    >
-      <Box
-        sx={{
-          width: '100%', maxWidth: 560, minWidth: 0, p: { xs: 2, sm: 3 }, borderRadius: 2, border: 1, borderColor: 'divider',
-          bgcolor: 'background.paper', boxSizing: 'border-box',
-          '@media print': { maxWidth: 'none', border: 0, p: 0, bgcolor: '#fff' },
-        }}
-      >
-        <Typography component="h1" variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>{JUDUL_HALAMAN}</Typography>
-        {nomorBenar && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
-            Nomor dokumen: <Box component="span" sx={{ fontFamily: 'monospace' }}>{nomor}</Box>
-          </Typography>
+    <BingkaiVerifikasi>
+      {nomorBenar && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
+          Nomor dokumen: <Box component="span" sx={{ fontFamily: 'monospace' }}>{nomor}</Box>
+        </Typography>
+      )}
+      <Box role="status" aria-live="polite" sx={{ minHeight: memuat ? 40 : 0 }}>
+        {memuat && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <CircularProgress size={20} aria-hidden="true" />
+            <Typography>Memeriksa dokumen</Typography>
+          </Box>
         )}
-        <Box role="status" aria-live="polite" sx={{ minHeight: memuat ? 40 : 0 }}>
-          {memuat && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <CircularProgress size={20} aria-hidden="true" />
-              <Typography>Memeriksa dokumen</Typography>
-            </Box>
-          )}
-        </Box>
-        {isi}
-        <Box displayPrint="none" sx={{ mt: 3, textAlign: 'center' }}>
-          <Typography component={RouterLink} to="/" variant="body2" sx={{ color: 'text.secondary' }}>Kembali ke beranda</Typography>
-        </Box>
       </Box>
-    </Box>
+      {isi}
+    </BingkaiVerifikasi>
   );
 }
 

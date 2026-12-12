@@ -1,11 +1,12 @@
-// Rute publik `/verifikasi/:nomor` (VD-W): terpasang di grup BlankLayout tanpa guard login, sebelum wildcard 404; tanpa
-// nomor jatuh ke 404; pelacak rute telemetri mencatat pola, bukan nomor asli.
+// Rute publik `/verifikasi/:nomor` (VD-W) dan `/verifikasi` (isian nomor bagi pembaca tanpa pemindai QR): terpasang di grup
+// BlankLayout tanpa guard login, sebelum wildcard 404; pelacak rute telemetri mencatat pola, bukan nomor asli.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { matchRoutes } from 'react-router-dom';
-import { JALUR_VERIFIKASI } from '../apps/verifikasi-dokumen/aturanVerifikasi.js';
+import { JALUR_CARI_VERIFIKASI, JALUR_VERIFIKASI } from '../apps/verifikasi-dokumen/aturanVerifikasi.js';
+import { muatModulUji } from '../utils/ujiKomponen.js';
 import { RUTE_TIDAK_DIKENAL, daftarPolaRute, polaRute } from '../utils/telemetri/polaRute.js';
 
 const router = readFileSync(fileURLToPath(new URL('./Router.jsx', import.meta.url)), 'utf8');
@@ -16,8 +17,53 @@ const awal = router.indexOf('element: <BlankLayout />');
 const akhir = router.indexOf("{ path: '*', element: <Navigate to=\"/404\" /> }");
 const grupPublik = router.slice(awal, akhir);
 
-test('jalur verifikasi: /verifikasi/:nomor (hanya dengan nomor)', () => {
+test('jalur verifikasi: /verifikasi/:nomor dan /verifikasi', () => {
   assert.equal(JALUR_VERIFIKASI, '/verifikasi/:nomor');
+  assert.equal(JALUR_CARI_VERIFIKASI, '/verifikasi');
+});
+
+// Tabel rute PRODUKSI (Router.jsx dibundel), dicocokkan dengan matchRoutes yang asli. Hanya pustaka tampilan yang ditiru.
+const TIRUAN_ROUTER = `
+export const Navigate = function Navigate() { return null; };
+export const Outlet = function Outlet() { return null; };
+export const Link = function Link() { return null; };
+export const NavLink = function NavLink() { return null; };
+export const useNavigate = () => () => {};
+export const useParams = () => ({});
+export const useLocation = () => ({ pathname: '/', search: '' });
+export const useSearchParams = () => [new URLSearchParams(), () => {}];
+export const useOutletContext = () => ({});
+export const matchPath = () => null;
+`;
+const HOOK_PANTAU = [...readFileSync(new URL('../components/wali-mobile/useMobileWali.js', import.meta.url), 'utf8')
+  .matchAll(/^export const (use\w+)/gm)].map((cocok) => `export const ${cocok[1]} = () => ({});`).join('\n');
+
+/** Nama halaman di balik `Loadable(lazy(...))`. */
+const namaHalaman = async (elemen) => {
+  const malas = elemen.type(elemen.props).props.children.type;
+  for (;;) {
+    try {
+      return malas._init(malas._payload).name;
+    } catch (janji) {
+      if (typeof janji?.then !== 'function') throw janji;
+      await janji;
+    }
+  }
+};
+
+test('tabel rute produksi: /verifikasi membuka isian nomor tanpa penjaga, /verifikasi/:nomor tidak berubah, sisanya 404', async () => {
+  const m = await muatModulUji({ router: './routes/Router.jsx' }, {
+    tiruan: { '^react-router-dom$': TIRUAN_ROUTER, 'wali-mobile/useMobileWali$': HOOK_PANTAU },
+  });
+  const cocok = (jalur) => matchRoutes(m.router.default, jalur).at(-1);
+  for (const [jalur, halaman] of [
+    ['/verifikasi', 'CariDokumen'], ['/verifikasi/', 'CariDokumen'], [`/verifikasi/${NOMOR}`, 'VerifikasiDokumen'],
+  ]) {
+    const rantai = matchRoutes(m.router.default, jalur);
+    assert.equal(rantai.length, 2, `${jalur}: hanya tata letak kosong lalu halaman, tanpa penjaga`);
+    assert.equal(await namaHalaman(rantai.at(-1).route.element), halaman, jalur);
+  }
+  assert.equal(cocok('/verifikasi/a/b').route.path, '*');
 });
 
 test('Router.jsx: rute verifikasi di grup BlankLayout, sebelum wildcard, tanpa ProtectedRoute atau gerbang', () => {
@@ -45,12 +91,13 @@ test('Router.jsx: halaman dimuat lazy lewat Loadable dari views/verifikasi-dokum
   assert.match(router, /const VerifikasiDokumen = Loadable\(lazy\(\(\) => import\('\.\.\/views\/verifikasi-dokumen\/VerifikasiDokumen'\)\)\);/);
 });
 
-test('pencocokan: nomor sungguhan cocok, /verifikasi tanpa nomor jatuh ke wildcard (404)', () => {
-  const tabel = [{ path: '/', children: [{ path: '/404' }, { path: JALUR_VERIFIKASI }, { path: '*' }] }];
+test('pencocokan: nomor sungguhan cocok, /verifikasi tanpa nomor ke isian nomor, jalur lain ke wildcard (404)', () => {
+  const tabel = [{ path: '/', children: [{ path: '/404' }, { path: JALUR_CARI_VERIFIKASI }, { path: JALUR_VERIFIKASI }, { path: '*' }] }];
   const cocok = matchRoutes(tabel, `/verifikasi/${NOMOR}`);
   assert.equal(cocok.at(-1).route.path, JALUR_VERIFIKASI);
   assert.equal(cocok.at(-1).params.nomor, NOMOR);
-  for (const jalur of ['/verifikasi', '/verifikasi/', '/verifikasi/a/b']) {
+  assert.equal(matchRoutes(tabel, '/verifikasi').at(-1).route.path, JALUR_CARI_VERIFIKASI);
+  for (const jalur of ['/verifikasi/a/b']) {
     assert.equal(matchRoutes(tabel, jalur).at(-1).route.path, '*', jalur);
   }
 });

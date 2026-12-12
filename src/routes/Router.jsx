@@ -10,7 +10,7 @@ import Loadable from "src/layouts/full/shared/loadable/Loadable";
 import { PERAN_GURU_LAD } from "src/portals/registry";
 import { landingRoutes } from "../views/landing/routes";
 import { buatRuteAktivasi } from "./ruteAktivasi";
-import { JALUR_VERIFIKASI } from "../apps/verifikasi-dokumen/aturanVerifikasi";
+import { JALUR_CARI_VERIFIKASI, JALUR_VERIFIKASI } from "../apps/verifikasi-dokumen/aturanVerifikasi";
 import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
@@ -428,6 +428,7 @@ const GantiPassword = Loadable(lazy(() => import('../views/apps/akun/GantiPasswo
 const Activation = Loadable(lazy(() => import('../views/authentication/auth/Activation')));
 const PrivacyPolicy = Loadable(lazy(() => import('../views/privacy-policy/PrivacyPolicy')));
 const VerifikasiDokumen = Loadable(lazy(() => import('../views/verifikasi-dokumen/VerifikasiDokumen')));
+const CariDokumen = Loadable(lazy(() => import('../views/verifikasi-dokumen/CariDokumen')));
 const Error = Loadable(lazy(() => import('../views/authentication/Error')));
 const Forbidden = Loadable(lazy(() => import('../views/authentication/Forbidden')));
 
@@ -450,7 +451,8 @@ const Router = [
           { path: '/privacy-policy', element: <PrivacyPolicy/> },
           { path: '/forbidden', element: <Forbidden /> },
           ...buatRuteAktivasi(<Activation />),
-          // Halaman publik tanpa guard login: hanya dengan nomor; `/verifikasi` tanpa nomor jatuh ke 404 lewat `*`.
+          // Halaman publik tanpa guard login: isian nomor di `/verifikasi`, hasil dan kode cek di `/verifikasi/:nomor`.
+          { path: JALUR_CARI_VERIFIKASI, element: <CariDokumen /> },
           { path: JALUR_VERIFIKASI, element: <VerifikasiDokumen /> },
           { path: '*', element: <Navigate to="/404" /> },
         ],

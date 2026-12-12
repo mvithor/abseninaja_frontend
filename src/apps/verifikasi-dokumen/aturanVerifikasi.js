@@ -5,6 +5,8 @@
 // ke API. Tidak masuk judul, atribut DOM, konsol, pesan galat, penyimpanan peramban, atau telemetri.
 
 export const JALUR_VERIFIKASI = '/verifikasi/:nomor';
+/** Isian nomor dokumen, untuk pembaca yang memegang kertas tanpa pemindai QR (footer PDF menyebut alamat ini). */
+export const JALUR_CARI_VERIFIKASI = '/verifikasi';
 export const JUDUL_HALAMAN = 'Verifikasi Dokumen';
 
 export const PESAN = Object.freeze({
@@ -14,6 +16,8 @@ export const PESAN = Object.freeze({
   bentukAsing: 'Jawaban layanan tidak dikenali. Coba lagi beberapa saat lagi.',
   kodeKosong: 'Masukkan kode cek yang tercetak di halaman terakhir PDF.',
   kodeBentuk: 'Kode cek terdiri dari 12 huruf dan angka, misalnya ABCD-EFGH-JKMN.',
+  nomorKosong: 'Masukkan nomor dokumen yang tercetak di PDF.',
+  nomorBentuk: 'Nomor dokumen belum sesuai. Contoh bentuknya ABN-2026-ABCD-EFGH-JKMN.',
 });
 
 export const JEDA_BAWAAN_DETIK = 5;
@@ -34,6 +38,17 @@ const POLA_KODE_MENTAH = /^[A-Z0-9]{12}$/;
 export function normalisasiKode(masukan) {
   if (typeof masukan !== 'string') return '';
   return masukan.normalize('NFKC').toUpperCase().replace(/[\s\-‐-―−]+/g, '');
+}
+
+/**
+ * Ketikan nomor dokumen menjadi bentuk baku: huruf besar, spasi dan tanda hubung diabaikan lalu disusun ulang.
+ * Sah atau tidaknya tetap diputuskan `nomorSah`; yang tidak sah menghasilkan null.
+ */
+export function normalisasiNomor(masukan) {
+  const bagian = /^ABN(\d{4})(.{4})(.{4})(.{4})$/.exec(normalisasiKode(masukan));
+  if (!bagian) return null;
+  const nomor = `ABN-${bagian.slice(1).join('-')}`;
+  return nomorSah(nomor) ? nomor : null;
 }
 
 /** `ABCDEFGHJKMN` menjadi `ABCD-EFGH-JKMN`. Selain 12 huruf dan angka: null. */

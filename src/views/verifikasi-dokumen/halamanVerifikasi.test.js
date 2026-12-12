@@ -2,6 +2,7 @@
 // `BrowserRouter` + `useRoutes` PRODUKSI (seperti index.jsx dan App.jsx) yang membaca LOKASI dan RIWAYAT peramban tiruan yang SAMA dengan penangkap kode (apps/verifikasi-dokumen/perambanUji.js),
 // hook dan klien API sungguhan. Yang ditiru hanya MUI (komponen fungsi seperti tautan router tetap dirender sungguhan), ikon, dan
 // lapisan jaringan (`klien.get`). Sinkronisasi memakai kondisi yang diamati, bukan jeda tetap.
+import { setImmediate } from 'node:timers';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { pasangDomUji } from '../../utils/ujiDom.js';
@@ -59,13 +60,33 @@ const plugin = {
   },
 };
 
+// Jaringan di luar `klien` tiruan: XMLHttpRequest dan fetch dipasangi perekam SEBELUM bundel dimuat (axios memilih adaptornya
+// saat dimuat), jadi permintaan lewat klien HTTP bawaan pun tercatat.
+const jaringanLangsung = [];
+class XhrPerekam {
+  open(metode, url) { jaringanLangsung.push(`${metode} ${url}`); }
+  setRequestHeader() {}
+  getAllResponseHeaders() { return ''; }
+  abort() {}
+  send() { setImmediate(() => this.onerror?.()); }
+}
+const asliXhr = globalThis.XMLHttpRequest;
+const asliFetch = globalThis.fetch;
+const asliFormData = globalThis.FormData;
+
 let m;
 before(async () => {
+  globalThis.XMLHttpRequest = XhrPerekam;
+  // React membaca `FormData(form)` bila sebuah transisi (navigate) dimulai saat submit; FormData Node menolak form DOM mini.
+  globalThis.FormData = class {};
+  globalThis.fetch = async (url) => { jaringanLangsung.push(`fetch ${url?.url ?? url}`); throw new TypeError('jaringan diputus uji'); };
   m = await bundelUji(`
     import React, { useEffect, useState } from 'react';
     import { createRoot } from 'react-dom/client';
     import { BrowserRouter, useLocation, useNavigate, useRoutes } from 'react-router-dom';
     import VerifikasiDokumen from 'src/views/verifikasi-dokumen/VerifikasiDokumen.jsx';
+    import CariDokumen from 'src/views/verifikasi-dokumen/CariDokumen.jsx';
+    import { periksaDokumen } from 'src/apps/verifikasi-dokumen/apiVerifikasiDokumen.js';
     import { tenggatVerifikasi } from 'src/apps/verifikasi-dokumen/tenggatVerifikasi.js';
     import { pasangPenangkapKode, penangkapKode } from 'src/apps/verifikasi-dokumen/penangkapKode.js';
     const klien = { get: (...a) => globalThis.__klien.get(...a) };
@@ -84,11 +105,12 @@ before(async () => {
     };
     const Hilang = () => React.createElement('div', null, 'HALAMAN-404');
     const Rute = () => useRoutes([
+      { path: '/verifikasi', element: React.createElement(CariDokumen) },
       { path: '/verifikasi/:nomor', element: React.createElement(Ditahan) },
       { path: '*', element: React.createElement(Hilang) },
     ]);
     const Aplikasi = () => React.createElement(BrowserRouter, null, React.createElement(Pengintai), React.createElement(Rute));
-    export { React, createRoot, Aplikasi, tenggatVerifikasi, pasangPenangkapKode, penangkapKode };
+    export { React, createRoot, Aplikasi, tenggatVerifikasi, pasangPenangkapKode, penangkapKode, periksaDokumen };
   `, { plugins: [plugin] });
 });
 
@@ -138,7 +160,12 @@ afterEach(() => {
   peramban = null;
   dom?.lepas();
 });
-after(() => { m.tenggatVerifikasi.bersihkan(); });
+after(() => {
+  m.tenggatVerifikasi.bersihkan();
+  globalThis.XMLHttpRequest = asliXhr;
+  globalThis.fetch = asliFetch;
+  globalThis.FormData = asliFormData;
+});
 
 function jalan(node, cocok) {
   const hasil = [];
@@ -722,10 +749,19 @@ describe('429 dan 503', () => {
 });
 
 describe('rute', () => {
-  it('/verifikasi tanpa nomor tidak memasang halaman dan jatuh ke wildcard', async () => {
+  it('/verifikasi tanpa nomor memasang isian nomor, bukan 404, tanpa permintaan apa pun', async () => {
+    jaringanLangsung.length = 0;
     const l = pasang({ url: '/verifikasi', jawab: () => jawabDokumen() });
-    await sampai(() => teks().includes('HALAMAN-404'), 'wildcard');
+    await sampai(() => tag('form').length === 1, 'isian nomor');
+    await stabil();
+    assert.ok(!teks().includes('HALAMAN-404'));
+    assert.equal(tag('h1')[0].textContent, 'Verifikasi Dokumen');
+    assert.equal(tag('input').length, 1, 'satu isian');
+    assert.equal(globalThis.__bidang.placeholder, 'ABN-2026-XXXX-XXXX-XXXX');
+    assert.equal(tombol().textContent, 'Periksa');
+    assert.ok(jalan(document.documentElement, (e) => e.tagName === 'META' && e.atribut.get('name') === 'robots').length >= 1, 'noindex');
     assert.equal(l.panggilan.length, 0);
+    assert.deepEqual(jaringanLangsung, []);
   });
 });
 
@@ -1014,4 +1050,76 @@ describe('titipan digugurkan oleh operasi riwayat berikutnya (identitas entri bu
     assert.equal(l.panggilan.length, 3);
     assert.equal(peramban.url(), JALUR);
   });
+});
+
+describe('/verifikasi: isian nomor dokumen', () => {
+  const bukaCari = async () => {
+    jaringanLangsung.length = 0;
+    const l = pasang({ url: '/verifikasi', jawab: () => jawabDokumen() });
+    await sampai(() => tag('form').length === 1, 'isian nomor');
+    return l;
+  };
+  const kirimNomor = async (nilai) => {
+    globalThis.__bidang.onChange({ target: { value: nilai } });
+    await sampai(() => globalThis.__bidang.value === nilai, 'ketikan diterapkan');
+    kirimForm();
+  };
+
+  it('kontrol: perekam jaringan menangkap permintaan klien HTTP bawaan', async () => {
+    jaringanLangsung.length = 0;
+    await m.periksaDokumen(NOMOR, KODE);
+    assert.equal(jaringanLangsung.length, 1);
+    assert.match(jaringanLangsung[0], /verifikasi-dokumen|ABN-2026/);
+  });
+
+  for (const [nama, masukan] of [
+    ['bentuk baku', NOMOR],
+    ['huruf kecil dan spasi', '  abn 2026 hmpq rstv wxyz  '],
+    ['tanpa tanda hubung', 'abn2026hmpqrstvwxyz'],
+    ['tanda hubung ganda dan en dash', 'ABN--2026\u2013HMPQ - RSTV--WXYZ'],
+  ]) {
+    it(`nomor sah (${nama}) membuka /verifikasi/:nomor yang meminta kode cek`, async () => {
+      const l = await bukaCari();
+      await kirimNomor(masukan);
+      await sampai(() => peramban.url() === JALUR && teks().includes('Kode cek'), 'halaman nomor');
+      await stabil();
+      assert.ok(teks().includes(`Nomor dokumen: ${NOMOR}`));
+      assert.equal(globalThis.__bidang.label, 'Kode cek');
+      assert.equal(l.panggilan.length, 0, 'belum ada permintaan sebelum kode dikirim');
+      assert.deepEqual(jaringanLangsung, []);
+    });
+  }
+
+  it('dua langkah lengkap: nomor lalu kode cek menghasilkan satu GET dan hasil dokumen', async () => {
+    const l = await bukaCari();
+    await kirimNomor(NOMOR.toLowerCase());
+    await sampai(() => globalThis.__bidang.label === 'Kode cek' && tag('form').length === 1, 'isian kode');
+    await ketik(KODE_POLOS);
+    kirimForm();
+    await tungguAsli();
+    assert.equal(l.panggilan.length, 1);
+    assert.match(l.panggilan[0].jalur, new RegExp(NOMOR));
+    assert.deepEqual(l.panggilan[0].params, { kode: KODE });
+  });
+
+  for (const [nama, masukan, pesan] of [
+    ['kosong', '   ', /Masukkan nomor dokumen/],
+    ['terlalu pendek', 'ABN-2026-HMPQ-RSTV', /belum sesuai/],
+    ['terlalu panjang', `${NOMOR}A`, /belum sesuai/],
+    ['huruf O dan angka 0 di luar alfabet', 'ABN-2026-OOOO-RSTV-WXYZ', /belum sesuai/],
+    ['awalan lain', 'XYZ-2026-HMPQ-RSTV-WXYZ', /belum sesuai/],
+    ['percobaan jalur', '../login', /belum sesuai/],
+  ]) {
+    it(`nomor tidak sah (${nama}): pesan di bawah isian, tidak berpindah, tanpa jaringan`, async () => {
+      const l = await bukaCari();
+      await kirimNomor(masukan);
+      await sampai(() => jalan(dom.akar, (e) => e.atribut.get('role') === 'alert').length === 1, 'pesan galat');
+      await stabil();
+      assert.match(jalan(dom.akar, (e) => e.atribut.get('role') === 'alert')[0].textContent, pesan);
+      assert.equal(tag('input')[0].atribut.get('aria-invalid'), 'true');
+      assert.equal(peramban.url(), '/verifikasi');
+      assert.equal(l.panggilan.length, 0);
+      assert.deepEqual(jaringanLangsung, []);
+    });
+  }
 });

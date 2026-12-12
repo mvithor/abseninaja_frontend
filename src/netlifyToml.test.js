@@ -57,6 +57,12 @@ const HEADER_VERIFIKASI = {
   'Cache-Control': 'no-store',
 };
 
+// Isian nomor dokumen (`/verifikasi`): tidak ada nomor di URL, jadi cukup tidak diindeks dan tidak disimpan cache.
+const HEADER_CARI = {
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Cache-Control': 'no-store',
+};
+
 // Halaman aktivasi akun (FIT-W): token aktivasi di jalur. Nilai sama dengan halaman verifikasi.
 const JALUR_AKTIVASI = ['/aktivasi/*', '/auth/aktivasi/*'];
 
@@ -71,13 +77,16 @@ const periksaHeader = (teks) => {
   assert.equal(verifikasi.length, 1, 'harus ada tepat satu blok [[headers]] untuk /verifikasi/*');
   assert.deepEqual(verifikasi[0].values ?? {}, HEADER_VERIFIKASI, 'header halaman verifikasi harus persis tiga');
   assert.ok(semua.indexOf(verifikasi[0]) > semua.indexOf(blok[0]), 'blok /verifikasi/* harus sesudah blok umum agar menang');
+  const cari = semua.filter((b) => b.for === '/verifikasi');
+  assert.equal(cari.length, 1, 'harus ada tepat satu blok [[headers]] untuk /verifikasi');
+  assert.deepEqual(cari[0].values ?? {}, HEADER_CARI, 'header isian nomor harus persis dua');
   for (const jalur of JALUR_AKTIVASI) {
     const aktivasi = semua.filter((b) => b.for === jalur);
     assert.equal(aktivasi.length, 1, `harus ada tepat satu blok [[headers]] untuk ${jalur}`);
     assert.deepEqual(aktivasi[0].values ?? {}, HEADER_VERIFIKASI, `header ${jalur} harus persis tiga`);
     assert.ok(semua.indexOf(aktivasi[0]) > semua.indexOf(blok[0]), `blok ${jalur} harus sesudah blok umum agar menang`);
   }
-  assert.equal(semua.length, 4, 'tidak boleh ada blok [[headers]] lain (umum, verifikasi, dan dua jalur aktivasi)');
+  assert.equal(semua.length, 5, 'tidak boleh ada blok [[headers]] lain (umum, dua jalur verifikasi, dan dua jalur aktivasi)');
   const terlarang = /^\s*(content-security-policy|permissions-policy|cross-origin-[a-z-]+|strict-transport-security)[a-z-]*\s*=/im;
   const tanpaKomentar = teks.split(/\r?\n/).filter((b) => !/^\s*#/.test(b)).join('\n');
   assert.doesNotMatch(tanpaKomentar, terlarang, 'tidak boleh ada CSP, Permissions-Policy, Cross-Origin, atau HSTS');
@@ -178,6 +187,22 @@ describe('netlify.toml: header keamanan', () => {
         assert.throws(() => periksaHeader(teksAsli.replace(blok, '')));
         const umum = teksAsli.indexOf('[[headers]]\n  for = "/*"');
         assert.throws(() => periksaHeader(`${teksAsli.slice(0, umum)}${blok.trimEnd()}\n\n${teksAsli.slice(umum).replace(blok, '')}`));
+      });
+    }
+    for (const nama of Object.keys(HEADER_CARI)) {
+      it(`gagal bila ${nama} blok /verifikasi dihapus atau diubah`, () => {
+        const awal = teksAsli.indexOf('for = "/verifikasi"');
+        assert.ok(awal > -1);
+        const akhirBlok = teksAsli.indexOf('[[headers]]', awal);
+        const kepala = teksAsli.slice(0, awal);
+        const badan = teksAsli.slice(awal, akhirBlok);
+        const ekor = teksAsli.slice(akhirBlok);
+        const tanpa = kepala + badan.replace(new RegExp(`^\\s*${nama}\\s*=.*$`, 'm'), '') + ekor;
+        assert.notEqual(tanpa, teksAsli);
+        assert.throws(() => periksaHeader(tanpa));
+        const ubah = kepala + badan.replace(new RegExp(`(${nama}\\s*=\\s*")[^"]*"`), '$1salah"') + ekor;
+        assert.notEqual(ubah, teksAsli);
+        assert.throws(() => periksaHeader(ubah));
       });
     }
     it('gagal bila blok headers hilang seluruhnya', () => {
