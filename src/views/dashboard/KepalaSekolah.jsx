@@ -43,19 +43,19 @@ export const RingkasanKepalaSekolah = () => {
 
   const ringkasan = useQuery({
     queryKey: kunciRingkasan(userId),
-    queryFn: () => ambilRingkasan(axiosInstance),
+    queryFn: ({ signal }) => ambilRingkasan(axiosInstance, signal),
     enabled: aktif,
     ...OPSI_KUERI,
   });
   const tren = useQuery({
     queryKey: kunciTren(userId, HARI_TREN_RINGKASAN),
-    queryFn: () => ambilTren(axiosInstance, HARI_TREN_RINGKASAN),
+    queryFn: ({ signal }) => ambilTren(axiosInstance, HARI_TREN_RINGKASAN, signal),
     enabled: aktif,
     ...OPSI_KUERI,
   });
   const perKelas = useQuery({
     queryKey: kunciPerKelas(userId, null),
-    queryFn: () => ambilPerKelas(axiosInstance, null),
+    queryFn: ({ signal }) => ambilPerKelas(axiosInstance, null, signal),
     enabled: aktif,
     ...OPSI_KUERI,
   });
@@ -71,8 +71,6 @@ export const RingkasanKepalaSekolah = () => {
     memuat: muat,
     galat: galatBlok(nama),
     onUlang: ulangRingkasan,
-    // Isi kartu KPI hanya bermakna bila blok datanya ada.
-    isiSaatGalat: false,
   });
 
   const butir = susunPerluPerhatian({ ringkasan: data, perKelas: perKelas.data });
@@ -161,6 +159,7 @@ export const RingkasanKepalaSekolah = () => {
             memuat={tren.isLoading}
             galat={pesanGalatKueri(tren)}
             onUlang={() => tren.refetch()}
+            hasilTersimpan={Boolean(tren.data)}
             tinggiMuat={160}
             aksi={(
               <Button component={Link} to={URL_KEPSEK.kehadiran} size="small" endIcon={<IconArrowRight size={16} aria-hidden="true" />}>
@@ -171,12 +170,13 @@ export const RingkasanKepalaSekolah = () => {
             {tren.data && semesterBelumDiatur(tren.data.meta) && (
               <Alert severity="info" sx={{ mb: 1.5 }}>Semester aktif belum diatur. Minta admin sekolah mengatur semester.</Alert>
             )}
-            {polaTren && polaTren.adaData && <GrafikTren tren={polaTren} />}
             {polaTren && !polaTren.adaData && (
-              <Typography variant="body2">
+              <Typography variant="body2" sx={{ mb: 1.5 }}>
                 {polaTren.semuaLibur ? 'Tujuh hari terakhir libur, tanpa data kehadiran.' : 'Belum ada data kehadiran pada tujuh hari terakhir.'}
               </Typography>
             )}
+            {/* Rentang tanpa angka tetap menampilkan tanggal dan statusnya (pola libur, bingkai tanpa data, dan tabel). */}
+            {polaTren && polaTren.titik.length > 0 && <GrafikTren tren={polaTren} />}
           </KartuDashboard>
         </Grid>
       </Grid>

@@ -53,21 +53,36 @@ export function buatPenyimpanTenggat({ sesi = () => penyimpanKunciHasilTidakPast
   };
 
   return {
-    catat(cakupan, detik) {
+    /**
+     * `sesiKirim`: nomor sesi saat permintaan DIKIRIM. Jawaban yang tiba sesudah sesi berganti (keluar atau ganti akun)
+     * tidak boleh memasang tenggat untuk sesi baru dan diabaikan. Tanpa `sesiKirim`, dipakai sesi saat ini.
+     */
+    catat(cakupan, detik, sesiKirim = sesi()) {
+      if (sesiKirim !== sesi()) return false;
       const sampai = sekarang() + detik * 1000;
       const lama = peta.get(cakupan);
       // Tenggat yang lebih jauh menang; tenggat lama dari sesi lain tidak dipertahankan.
-      if (lama && lama.sesi === sesi() && lama.sampai >= sampai) return;
+      if (lama && lama.sesi === sesi() && lama.sampai >= sampai) return true;
       peta.set(cakupan, { sesi: sesi(), sampai });
       beritahu();
+      return true;
     },
     sisaMs,
     /** Sisa detik (dibulatkan ke atas) untuk salah satu cakupan; 0 bila tidak ada tenggat. */
     sisaDetik: (...cakupan) => Math.ceil(Math.max(0, sisaMs(...cakupan)) / 1000),
     bersihkan() { peta.clear(); beritahu(); },
+    /** Sesi berakhir: kosongkan tenggat, beri tahu pelanggan terakhir kali, lalu lepaskan semua langganan. */
+    akhiriSesi() { peta.clear(); beritahu(); pendengar.clear(); },
     langgan(fn) { pendengar.add(fn); return () => { pendengar.delete(fn); }; },
     versi: () => versi,
   };
 }
 
 export const penyimpanTenggat = buatPenyimpanTenggat();
+
+/** Dipasang pada pembersih cache sesi: sesi masuk berakhir atau berganti. */
+export function akhiriSesiDashboardKepala() {
+  // Menaikkan nomor sesi supaya jawaban permintaan yang masih berjalan dari sesi lama diabaikan.
+  penyimpanKunciHasilTidakPasti.bersihkan();
+  penyimpanTenggat.akhiriSesi();
+}

@@ -15,6 +15,7 @@ import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
+import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
 import PelacakRute from './utils/telemetri/PelacakRute';
 import ErrorBoundary from './ErrorBoundary';
 
@@ -36,7 +37,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 // instance query client: semester aktif belum diatur tidak diulang otomatis
 const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
-pasangPembersihCacheSesi({ store, queryClient });
+pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala });
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <ErrorBoundary>

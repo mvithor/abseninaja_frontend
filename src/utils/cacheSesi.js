@@ -3,13 +3,17 @@
 // keluar paksa, `?expired`, dan masuk akun lain.
 
 /** @returns fungsi untuk melepas pendengar. */
-export function pasangPembersihCacheSesi({ store, queryClient }) {
+/** `saatBerakhir` (opsional) dipanggil sesudah cache dikosongkan, untuk membuang keadaan lain milik sesi (mis. tenggat). */
+export function pasangPembersihCacheSesi({ store, queryClient, saatBerakhir }) {
   let sebelumnya = store.getState().user;
   return store.subscribe(() => {
     const kini = store.getState().user;
     const berakhir = Boolean(sebelumnya?.accessToken)
       && (!kini?.accessToken || kini.userId !== sebelumnya.userId);
     sebelumnya = kini;
-    if (berakhir) queryClient.clear();
+    if (berakhir) {
+      queryClient.clear();
+      saatBerakhir?.();
+    }
   });
 }

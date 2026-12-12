@@ -10,7 +10,7 @@ import {
 } from '../../../utils/ujiKomponen.js';
 import { hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
 import {
-  JALUR, kunciKepsek, kunciPerhatian, kunciRingkasan, kunciRiwayat, kunciTren,
+  JALUR, kunciKepsek, kunciPerKelas, kunciPerhatian, kunciRingkasan, kunciRiwayat, kunciTren,
 } from '../../../apps/kepala-sekolah/apiKepalaSekolah.js';
 import { PESAN_BLOK_GALAT, PESAN_SEMESTER_BELUM_DIATUR } from '../../../apps/kepala-sekolah/aturanKepalaSekolah.js';
 
@@ -59,9 +59,9 @@ function buatKlien(peta = {}) {
   const klien = {
     panggilan,
     get: async (jalur, opsi) => {
-      panggilan.push({ metode: 'get', jalur, params: opsi?.params });
+      panggilan.push({ metode: 'get', jalur, params: opsi?.params, signal: opsi?.signal });
       const jawab = peta[jalur];
-      const isi = typeof jawab === 'function' ? jawab(opsi?.params) : jawab;
+      const isi = await (typeof jawab === 'function' ? jawab(opsi?.params, opsi) : jawab);
       if (isi instanceof Error) throw isi;
       return isi ?? { data: { data: [], meta: {} } };
     },
@@ -83,8 +83,10 @@ const tunggu = async (klien) => {
 };
 
 /** Render dangkal dengan QueryClient dan QueryObserver nyata. `jumlahKueri` = banyak useQuery per render. */
-function pasang(komponen, props, { jumlahKueri = 1, search = '', userId = USER } = {}) {
-  const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+function pasang(komponen, props, {
+  jumlahKueri = 1, search = '', userId = USER, bawaanKlien = {},
+} = {}) {
+  const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, ...bawaanKlien } } });
   const pengamat = [];
   const opsiMutasi = [];
   const kiriman = [];
@@ -1303,16 +1305,21 @@ describe('msg server dipertahankan dan isi tidak hilang saat galat (temuan 7)', 
     layar.bongkar();
   });
 
-  it('KartuDashboard tidak menghilangkan children saat galat (kecuali diminta), dan menampilkan galat bersamanya', () => {
+  it('KartuDashboard: galat menyembunyikan hasil kecuali ada hasil tersimpan, yang dinyatakan sebagai hasil lama', () => {
     globalThis.__uji = {};
     const anak = () => createElement('span', { id: 'anak' }, 'isi');
-    const ada = (props) => cariSemua(renderDangkal(m.kartu.default, { judul: 'K', ...props, children: anak() }).render(), (el) => el.props.id === 'anak').length;
-    assert.equal(ada({ galat: 'Galat server.' }), 1);
+    const tampil = (props) => renderDangkal(m.kartu.default, { judul: 'K', ...props, children: anak() }).render();
+    const ada = (props) => cariSemua(tampil(props), (el) => el.props.id === 'anak').length;
     assert.equal(ada({ galat: '' }), 1);
-    assert.equal(ada({ galat: 'Galat server.', isiSaatGalat: false }), 0);
+    assert.equal(ada({ galat: 'Galat server.' }), 0);
     assert.equal(ada({ galat: '', memuat: true }), 0);
-    const galatTampil = cariNama(renderDangkal(m.kartu.default, { judul: 'K', galat: 'Galat server.', children: anak() }).render(), 'GalatKartu');
-    assert.equal(galatTampil.props.pesan, 'Galat server.');
+    // Hasil tersimpan: tetap tampil, disertai pernyataan, galat, dan Coba lagi.
+    const dengan = tampil({ galat: 'Galat server.', hasilTersimpan: true, onUlang: () => {} });
+    assert.equal(cariSemua(dengan, (el) => el.props.id === 'anak').length, 1);
+    assert.equal(cariNama(dengan, 'GalatKartu').props.pesan, 'Galat server.');
+    assert.equal(teksPohon(cariNama(dengan, 'Alert')), 'Pembaruan terakhir gagal, angka di bawah hasil tersimpan sebelumnya.');
+    // Tanpa galat, pernyataan tidak tampil.
+    assert.equal(cariNama(tampil({ galat: '', hasilTersimpan: true }), 'Alert'), null);
   });
 
   it('POST 500 dengan msg: msg server dan panduan pemulihan tampil bersama pada panel', async () => {
@@ -1476,5 +1483,408 @@ describe('hari masuk tanpa angka bukan libur pada layar (temuan 1)', () => {
       assert.match(teks, /Belum ada data kehadiran untuk hari ini\./);
       assert.doesNotMatch(teks, /libur/i);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Perbaikan hasil tinjauan ulang Codex
+// ---------------------------------------------------------------------------------------------
+
+const tick = (ms = 15) => new Promise((r) => { setTimeout(r, ms); });
+const chipRiwayat = (layar) => cariSemua(layar.render(), (_el, n) => n === 'ChipTema').length;
+const barisRiwayat = (id) => ({ id, status: 'SELESAI', catatan: null, created_at: '2026-12-16T05:00:00.000Z' });
+
+describe('pemulihan memakai GET baru, bukan promise yang sedang berjalan (temuan 12)', () => {
+  /** Refetch halaman 1 sedang jalan, pengguna di halaman 2, POST kehilangan jawaban. */
+  async function siapkan({ bawaanKlien } = {}) {
+    const keadaan = { fase: 'awal', lama: [], baru: [] };
+    const klien = buatKlien({
+      [ENDPOINT_RIWAYAT]: (params, opsi) => {
+        if (params.halaman === 1 && keadaan.fase === 'refetch') {
+          return new Promise((res, rej) => {
+            keadaan.lama.push({ res, signal: opsi.signal });
+            opsi.signal?.addEventListener('abort', () => rej(new Error('dibatalkan')));
+          });
+        }
+        if (params.halaman === 1 && keadaan.fase === 'pemulihan') {
+          return new Promise((res, rej) => keadaan.baru.push({ res, rej, signal: opsi.signal }));
+        }
+        return riwayatHalaman(params.halaman, { ada_halaman_berikutnya: params.halaman < 3 });
+      },
+      [ENDPOINT_POST]: new Error('Network Error'),
+    });
+    const layar = pasang(m.dialog.default, dialogProps(), { bawaanKlien });
+    await tunggu(layar.klien);
+    tombol(layar.render(), 'Berikutnya').props.onClick();
+    layar.render();
+    await tunggu(layar.klien);
+    keadaan.fase = 'refetch';
+    layar.klien.refetchQueries({ queryKey: kunciRiwayat(USER, 4021, 1) });
+    await tick();
+    pilihMedan(layar, 'Status tindak lanjut', 'SELESAI');
+    kirimFormulir(layar);
+    const opsi = layar.opsiMutasi.at(-1);
+    await opsi.mutationFn(layar.kiriman[0]).catch((err) => opsi.onError(err, layar.kiriman[0], lingkunganSesi()));
+    layar.render();
+    return { klien, layar, keadaan };
+  }
+
+  it('membatalkan GET halaman 1 yang berjalan (AbortSignal sampai ke HTTP), memicu GET BARU, dan Simpan terkunci sampai selesai', async () => {
+    const { klien, layar, keadaan } = await siapkan();
+    assert.equal(keadaan.lama.length, 1, 'refetch lama sedang berjalan');
+    assert.equal(cariNama(layar.render(), 'PanelHasilTidakPasti').props.entri !== null, true);
+    keadaan.fase = 'pemulihan';
+    klien.reset();
+    const selesai = cariNama(layar.render(), 'PanelHasilTidakPasti').props.onMuatUlang();
+    await tick(30);
+    // Yang lama dibatalkan, dan satu GET baru (bukan promise lama) halaman 1 dengan limit yang sama.
+    assert.equal(keadaan.lama[0].signal.aborted, true);
+    assert.equal(keadaan.baru.length, 1);
+    assert.deepEqual(klien.panggilan.filter((p) => p.params.halaman === 1).map((p) => p.params), [{ limit: 10, halaman: 1 }]);
+    // Selama GET baru belum selesai: kunci tetap, Simpan tertutup, panel pemulihan tampil.
+    let pohon = layar.render();
+    assert.ok(cariNama(pohon, 'PanelHasilTidakPasti').props.entri);
+    assert.equal(simpanTombol(layar).props.disabled, true);
+    kirimFormulir(layar);
+    assert.equal(layar.kiriman.length, 1, 'tidak ada pengiriman kedua');
+    // Jawaban basi dari GET lama yang terlambat tidak mengubah apa pun.
+    keadaan.lama[0].res(riwayatHalaman(1));
+    await tick();
+    assert.ok(cariNama(layar.render(), 'PanelHasilTidakPasti').props.entri);
+    // GET baru selesai dengan catatan yang baru tersimpan di server.
+    keadaan.baru[0].res(jawab([barisRiwayat(999), barisRiwayat(98)], {
+      halaman: 1, limit: 10, ada_halaman_berikutnya: true, kode_catatan: ['HUBUNGI_WALI'],
+    }));
+    await selesai;
+    await tunggu(layar.klien);
+    pohon = layar.render();
+    assert.equal(cariNama(pohon, 'PanelHasilTidakPasti').props.entri, null);
+    assert.equal(layar.klien.getQueryData(kunciRiwayat(USER, 4021, 1)).data[0].id, 999);
+    // Yang tampil ialah halaman 1 dengan catatan terbaru (dua baris), dan Simpan terbuka kembali.
+    assert.equal(chipRiwayat(layar), 2);
+    assert.equal(tombol(layar.render(), 'Sebelumnya').props.disabled, true);
+    assert.equal(simpanTombol(layar).props.disabled, false);
+    layar.bongkar();
+  });
+
+  it('kontrol positif: tanpa pembatalan, fetchQuery memakai ulang promise yang berjalan dan tidak membuat GET baru', async () => {
+    const { klien, layar, keadaan } = await siapkan();
+    klien.reset();
+    const janji = layar.klien.fetchQuery({
+      queryKey: kunciRiwayat(USER, 4021, 1),
+      queryFn: ({ signal }) => klien.get(ENDPOINT_RIWAYAT, { params: { limit: 10, halaman: 1 }, signal }),
+      staleTime: 0,
+    });
+    await tick();
+    assert.equal(klien.panggilan.length, 0, 'promise lama dipakai ulang');
+    keadaan.lama[0].res(riwayatHalaman(1));
+    await janji;
+    layar.bongkar();
+  });
+
+  it('jawaban pemulihan yang bukan milik sesi dan murid yang sama, atau yang tidak menjadi data panel, tidak membuka kunci', async () => {
+    const kasus = [
+      ['sesi berganti', async (layar) => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); return layar; }],
+      ['murid berganti', async (layar) => { layar.render(dialogProps({}, { murid: { siswaId: 5000, nama: 'Lain', kelas: 'X-B' } })); }],
+      ['cache dihapus sebelum jawaban menjadi data panel', async (layar) => {
+        layar.klien.getQueryCache().remove(layar.klien.getQueryCache().find({ queryKey: kunciRiwayat(USER, 4021, 1) }));
+      }],
+    ];
+    for (const [nama, ubah] of kasus) {
+      m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+      const { layar, keadaan } = await siapkan();
+      keadaan.fase = 'pemulihan';
+      const kunciPanel = 'kepala-sekolah-tindak-lanjut:7:4021';
+      assert.ok(m.kunci.penyimpanKunciHasilTidakPasti.ambil(kunciPanel), `${nama}: kunci terpasang`);
+      const selesai = cariNama(layar.render(), 'PanelHasilTidakPasti').props.onMuatUlang();
+      await tick(30);
+      await ubah(layar);
+      keadaan.baru[0].res(riwayatHalaman(1));
+      const hasil = await selesai;
+      if (nama === 'sesi berganti') {
+        // Sesi berganti: seluruh kunci milik sesi lama sudah dibersihkan, jadi tidak ada yang bisa dibuka.
+        assert.equal(m.kunci.penyimpanKunciHasilTidakPasti.ambil(kunciPanel), null, nama);
+      } else {
+        assert.equal(hasil.berhasil, false, nama);
+        assert.ok(m.kunci.penyimpanKunciHasilTidakPasti.ambil(kunciPanel), `${nama}: kunci tetap`);
+      }
+      layar.bongkar();
+    }
+  });
+
+  it('GET pemulihan memakai retensi riwayat (60 detik) walau klien aplikasi memberi lima menit', async () => {
+    const { layar, keadaan } = await siapkan({ bawaanKlien: { gcTime: 300_000 } });
+    const kunciHalaman1 = kunciRiwayat(USER, 4021, 1);
+    const kueri = layar.klien.getQueryCache().find({ queryKey: kunciHalaman1 });
+    layar.klien.getQueryCache().remove(kueri);
+    keadaan.fase = 'pemulihan';
+    const selesai = cariNama(layar.render(), 'PanelHasilTidakPasti').props.onMuatUlang();
+    await tick(30);
+    assert.equal(layar.klien.getQueryCache().find({ queryKey: kunciHalaman1 }).gcTime, 60_000);
+    keadaan.baru[0].res(riwayatHalaman(1));
+    await selesai;
+    layar.bongkar();
+  });
+});
+
+describe('akses ditolak dan audit gagal disatukan: GET aktif, GET pemulihan, dan POST (temuan 14)', () => {
+  it('403 pada GET pemulihan: riwayat disembunyikan, navigasi ke halaman terlarang, tanpa retry, kunci tetap', async () => {
+    const keadaan = { pemulihan: false };
+    const klien = buatKlien({
+      [ENDPOINT_RIWAYAT]: (params) => {
+        if (params.halaman === 1 && keadaan.pemulihan) return galat(403, { kode: 'AKSES_DITOLAK' });
+        return riwayatHalaman(params.halaman, { ada_halaman_berikutnya: true });
+      },
+      [ENDPOINT_POST]: new Error('Network Error'),
+    });
+    // Klien aplikasi mengulang kueri 3 kali; pemulihan wajib menetapkan retry sendiri.
+    const layar = pasang(m.dialog.default, dialogProps(), { bawaanKlien: { retry: 3, retryDelay: 1 } });
+    await tunggu(layar.klien);
+    tombol(layar.render(), 'Berikutnya').props.onClick();
+    layar.render();
+    await tunggu(layar.klien);
+    assert.equal(chipRiwayat(layar), 1, 'riwayat halaman 2 tampil sebelum pemulihan');
+    pilihMedan(layar, 'Status tindak lanjut', 'SELESAI');
+    kirimFormulir(layar);
+    const opsi = layar.opsiMutasi.at(-1);
+    await opsi.mutationFn(layar.kiriman[0]).catch((err) => opsi.onError(err, layar.kiriman[0], lingkunganSesi()));
+    keadaan.pemulihan = true;
+    klien.reset();
+    await cariNama(layar.render(), 'PanelHasilTidakPasti').props.onMuatUlang();
+    await tick(40);
+    const pohon = layar.render();
+    assert.equal(klien.panggilan.filter((p) => p.params.halaman === 1).length, 1, 'tidak ada retry pada 403');
+    assert.deepEqual(layar.navigasi.at(-1), ['/forbidden', { replace: true }]);
+    assert.equal(chipRiwayat(layar), 0, 'riwayat lama tidak dirender');
+    assert.ok(cariNama(pohon, 'GalatKartu'));
+    assert.ok(cariNama(pohon, 'PanelHasilTidakPasti').props.entri, 'kunci tetap');
+    assert.equal(simpanTombol(layar).props.disabled, true);
+    layar.bongkar();
+  });
+
+  it('pemulihan yang kemudian berhasil menampilkan riwayat lagi dan membuka kunci', async () => {
+    const keadaan = { pemulihan: 'galat' };
+    buatKlien({
+      [ENDPOINT_RIWAYAT]: (params) => {
+        if (params.halaman === 1 && keadaan.pemulihan === 'galat') return galat(403, { kode: 'AKSES_DITOLAK' });
+        return riwayatHalaman(params.halaman, { ada_halaman_berikutnya: true });
+      },
+      [ENDPOINT_POST]: new Error('Network Error'),
+    });
+    keadaan.pemulihan = 'normal';
+    const layar = pasang(m.dialog.default, dialogProps());
+    await tunggu(layar.klien);
+    pilihMedan(layar, 'Status tindak lanjut', 'SELESAI');
+    kirimFormulir(layar);
+    const opsi = layar.opsiMutasi.at(-1);
+    await opsi.mutationFn(layar.kiriman[0]).catch((err) => opsi.onError(err, layar.kiriman[0], lingkunganSesi()));
+    keadaan.pemulihan = 'galat';
+    await cariNama(layar.render(), 'PanelHasilTidakPasti').props.onMuatUlang();
+    assert.equal(chipRiwayat(layar), 0);
+    keadaan.pemulihan = 'normal';
+    await cariNama(layar.render(), 'PanelHasilTidakPasti').props.onMuatUlang();
+    await tunggu(layar.klien);
+    assert.equal(cariNama(layar.render(), 'PanelHasilTidakPasti').props.entri, null);
+    assert.equal(chipRiwayat(layar), 1);
+    layar.bongkar();
+  });
+
+  it('POST 403 dan POST 503 audit menyembunyikan riwayat yang sudah tampil', async () => {
+    const kasus = [
+      [galat(403, { kode: 'AKSES_DITOLAK' }), null],
+      [galat(503, { msg: 'Audit akses sementara tidak tersedia.', kode: 'AUDIT_DASHBOARD_TIDAK_TERSEDIA' }), 'Audit akses sementara tidak tersedia. Coba lagi nanti.'],
+    ];
+    for (const [err, pesan] of kasus) {
+      buatKlien({ [ENDPOINT_RIWAYAT]: riwayatHalaman(1), [ENDPOINT_POST]: err });
+      const layar = pasang(m.dialog.default, dialogProps());
+      await tunggu(layar.klien);
+      assert.equal(chipRiwayat(layar), 1);
+      pilihMedan(layar, 'Status tindak lanjut', 'SELESAI');
+      kirimFormulir(layar);
+      const opsi = layar.opsiMutasi.at(-1);
+      await opsi.mutationFn(layar.kiriman[0]).catch((e) => opsi.onError(e, layar.kiriman[0], lingkunganSesi()));
+      const pohon = layar.render();
+      assert.equal(chipRiwayat(layar), 0, `riwayat disembunyikan (${pesan ?? '403'})`);
+      assert.ok(cariNama(pohon, 'GalatKartu'));
+      if (pesan) assert.equal(cariNama(pohon, 'GalatKartu').props.pesan, pesan);
+      else assert.deepEqual(layar.navigasi.at(-1), ['/forbidden', { replace: true }]);
+      layar.bongkar();
+    }
+  });
+
+  it('"Coba lagi" pada riwayat tersembunyi memuat ulang dan menampilkannya kembali', async () => {
+    buatKlien({
+      [ENDPOINT_RIWAYAT]: riwayatHalaman(1),
+      [ENDPOINT_POST]: galat(503, { msg: 'Audit akses sementara tidak tersedia.', kode: 'AUDIT_DASHBOARD_TIDAK_TERSEDIA' }),
+    });
+    const layar = pasang(m.dialog.default, dialogProps());
+    await tunggu(layar.klien);
+    pilihMedan(layar, 'Status tindak lanjut', 'SELESAI');
+    kirimFormulir(layar);
+    const opsi = layar.opsiMutasi.at(-1);
+    await opsi.mutationFn(layar.kiriman[0]).catch((e) => opsi.onError(e, layar.kiriman[0], lingkunganSesi()));
+    assert.equal(chipRiwayat(layar), 0);
+    cariNama(layar.render(), 'GalatKartu').props.onUlang();
+    await tunggu(layar.klien);
+    assert.equal(chipRiwayat(layar), 1);
+    layar.bongkar();
+  });
+});
+
+describe('hasil tersimpan sebelumnya dinyatakan saat penyegaran gagal (temuan 20)', () => {
+  it('Kehadiran Murid: tabel per kelas lama tampil dengan pernyataan, pemilih tanggal di luar kartu', async () => {
+    let gagal = false;
+    buatKlien({
+      [JALUR.tren]: jawab([]),
+      [JALUR.perKelas]: () => (gagal ? galat(500, { msg: 'Gangguan sementara.' }) : jawab(kelasBanyak(5), { sifat_hari: 'MASUK_KBM', tanggal: HARI_INI })),
+    });
+    const layar = pasang(m.kehadiran.KehadiranMuridPage, {}, { jumlahKueri: 2 });
+    await tunggu(layar.klien);
+    let kartu = kartuJudul(layar.render(), 'Alpa per kelas');
+    assert.equal(kartu.props.hasilTersimpan, true);
+    assert.equal(kartu.props.galat, '');
+    gagal = true;
+    await layar.klien.refetchQueries({ queryKey: kunciPerKelas(USER, HARI_INI) });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    kartu = kartuJudul(pohon, 'Alpa per kelas');
+    assert.equal(kartu.props.galat, 'Gangguan sementara.');
+    assert.equal(kartu.props.hasilTersimpan, true);
+    // Dijalankan sungguhan: tabel lama tampil bersama pernyataan dan galat.
+    globalThis.__uji = {};
+    const kartuNyata = renderDangkal(m.kartu.default, kartu.props).render();
+    assert.equal(teksPohon(cariNama(kartuNyata, 'Alert')), 'Pembaruan terakhir gagal, angka di bawah hasil tersimpan sebelumnya.');
+    assert.ok(cariSemua(kartuNyata, (_el, n) => n === 'TableRow').length >= 6);
+    // Kontrol tanggal berada di luar kartu hasil.
+    assert.equal(cariSemua(kartu.props.children, (_el, n) => n === 'PemilihTanggal').length, 0);
+    assert.ok(cariNama(pohon, 'PemilihTanggal'));
+    layar.bongkar();
+  });
+
+  it('tanpa hasil sebelumnya, galat tidak menyajikan angka apa pun', async () => {
+    buatKlien({ [JALUR.tren]: jawab([]), [JALUR.perKelas]: galat(400, { msg: 'Ditolak.' }) });
+    const layar = pasang(m.kehadiran.KehadiranMuridPage, {}, { jumlahKueri: 2 });
+    await tunggu(layar.klien);
+    const kartu = kartuJudul(layar.render(), 'Alpa per kelas');
+    assert.equal(kartu.props.hasilTersimpan, false);
+    globalThis.__uji = {};
+    assert.equal(cariSemua(renderDangkal(m.kartu.default, kartu.props).render(), (_el, n) => n === 'TableRow').length, 0);
+    layar.bongkar();
+  });
+
+  it('tren Ringkasan dan tren Kehadiran Murid: grafik lama dinyatakan sebagai hasil tersimpan', async () => {
+    let gagal = false;
+    const tren = () => (gagal ? galat(500, { msg: 'Gangguan.' }) : jawab([{
+      tanggal: HARI_INI, sifat_hari: 'MASUK_KBM', hadir: 10, sakit: 0, izin: 0, alpa: 1, total: 11,
+    }]));
+    buatKlien({ [JALUR.ringkasan]: ringkasanPenuh(), [JALUR.tren]: tren, [JALUR.perKelas]: jawab([]) });
+    const a = pasang(m.ringkasan.RingkasanKepalaSekolah, {}, { jumlahKueri: 3 });
+    await tunggu(a.klien);
+    gagal = true;
+    await a.klien.refetchQueries({ queryKey: kunciTren(USER, 7) });
+    await tunggu(a.klien);
+    const k = kartuJudul(a.render(), 'Tren kehadiran 7 hari');
+    assert.equal(k.props.galat, 'Gangguan.');
+    assert.equal(k.props.hasilTersimpan, true);
+    a.bongkar();
+  });
+
+  it('PMB: hasil lama dinyatakan sebagai hasil tersimpan saat penyegaran gagal', async () => {
+    let gagal = false;
+    buatKlien({
+      [JALUR.pmb]: () => (gagal ? galat(500, { msg: 'Gangguan.' }) : jawab({
+        periode: { id: 'p', nama: 'PMB 2027' }, total_pendaftar: 3, menunggu_verifikasi: 1, diterima: 1, berkas: {}, gelombang: [],
+      })),
+    });
+    const layar = pasang(m.pmb.PmbPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    gagal = true;
+    await layar.klien.refetchQueries({ queryKey: ['kepala-sekolah', USER, 'pmb'] });
+    await tunggu(layar.klien);
+    const kartu = semuaKartu(layar.render())[0];
+    assert.equal(kartu.props.galat, 'Gangguan.');
+    assert.equal(kartu.props.hasilTersimpan, true);
+    layar.bongkar();
+  });
+});
+
+describe('rentang campuran libur dan hari masuk tanpa angka tetap rinci (temuan 17)', () => {
+  const kosong = { hadir: null, sakit: null, izin: null, alpa: null, total: null };
+  const rentang = () => Array.from({ length: 7 }, (_v, i) => ({
+    tanggal: `2026-12-${String(10 + i).padStart(2, '0')}`, sifat_hari: i < 3 ? 'LIBUR' : 'MASUK_KBM', ...kosong,
+  }));
+
+  it('Ringkasan dan Kehadiran Murid menyertakan grafik dengan kedua penanda dan tabel, bukan hanya satu kalimat', async () => {
+    buatKlien({ [JALUR.ringkasan]: ringkasanPenuh(), [JALUR.tren]: jawab(rentang()), [JALUR.perKelas]: jawab([]) });
+    const a = pasang(m.ringkasan.RingkasanKepalaSekolah, {}, { jumlahKueri: 3 });
+    await tunggu(a.klien);
+    const polaA = cariNama(a.render(), 'GrafikTren').props.tren;
+    assert.equal(polaA.titik.length, 7);
+    assert.equal(polaA.titik.filter((t) => t.libur).length, 3);
+    assert.equal(polaA.titik.filter((t) => t.tanpaData).length, 4);
+    a.bongkar();
+
+    buatKlien({ [JALUR.tren]: jawab(rentang()), [JALUR.perKelas]: jawab([]) });
+    const b = pasang(m.kehadiran.KehadiranMuridPage, {}, { jumlahKueri: 2 });
+    await tunggu(b.klien);
+    const polaB = cariNama(b.render(), 'GrafikTren').props.tren;
+    assert.equal(polaB.titik.length, 7);
+    assert.ok(teksSemua(b.render()).some((t) => /Belum ada data kehadiran pada 7 hari terakhir/.test(t)));
+    b.bongkar();
+  });
+
+  it('GrafikTren menampilkan tabel tanggal dan status untuk rentang tanpa angka', () => {
+    globalThis.__uji = {};
+    const titik = rentang().map((t) => ({
+      tanggal: t.tanggal, label: t.tanggal, hari: Number(t.tanggal.slice(8)), libur: t.sifat_hari === 'LIBUR', tanpaData: t.sifat_hari !== 'LIBUR', hadir: null, sakit: null, izin: null, alpa: null, total: null,
+    }));
+    const r = renderDangkal(m.grafik.default, { tren: { titik, totalTerbesar: 0 } });
+    const pohon = r.render();
+    cariSemua(pohon, (_el, n) => n === 'Button')[0].props.onClick();
+    const sel = cariSemua(r.render(), (el) => el.type === 'td').map((el) => teksPohon(el));
+    assert.equal(sel.filter((x) => x === 'Libur').length, 3);
+    assert.equal(sel.filter((x) => x === 'Belum ada data kehadiran').length, 4);
+  });
+});
+
+describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', () => {
+  it('setiap aria-controls punya target; hanya panel aktif berisi dan tidak hidden; jumlah GET tetap satu', async () => {
+    const klien = buatKlien({ [JALUR.perhatian]: jawab([murid(1)], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    const tampil = () => {
+      const pohon = layar.render();
+      const panel = cariSemua(pohon, (el) => el.props.role === 'tabpanel');
+      const tab = cariSemua(pohon, (_el, n) => n === 'Tab');
+      return { pohon, panel, tab };
+    };
+    let { panel, tab } = tampil();
+    assert.equal(panel.length, 3);
+    assert.deepEqual(new Set(panel.map((p) => p.props.id)), new Set(tab.map((t) => t.props['aria-controls'])));
+    assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [false, true, true]);
+    assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [1, 0, 0]);
+    panel.forEach((p) => assert.equal(p.props['aria-labelledby'], tab.find((t) => t.props['aria-controls'] === p.props.id).props.id));
+    assert.equal(klien.panggilan.length, 1);
+    // Tab lain aktif: panel dan targetnya tetap ada, isi berpindah, hanya satu GET tambahan.
+    klien.reset();
+    cariNama(layar.render(), 'Tabs').props.onChange({}, 'terlambat');
+    ({ panel, tab } = tampil());
+    await tunggu(layar.klien);
+    ({ panel, tab } = tampil());
+    assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [true, true, false]);
+    assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [0, 0, 1]);
+    assert.deepEqual(new Set(panel.map((p) => p.props.id)), new Set(tab.map((t) => t.props['aria-controls'])));
+    assert.equal(klien.panggilan.length, 1);
+    layar.bongkar();
+  });
+
+  it('kolom Jumlah Absen Tinggi menampilkan bulan sebagai nama bulan dan tahun', async () => {
+    buatKlien({ [JALUR.perhatian]: jawab([murid(1, { jumlah: 4, hari_sekolah: 20, bulan: '2026-12-01', persen_alpa: 20 })], { jenis: 'tinggi', halaman: 1, ada_halaman_berikutnya: false }) });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 1, search: '?jenis=tinggi' });
+    await tunggu(layar.klien);
+    const sel = cariSemua(layar.render(), (_el, n) => n === 'TableCell').map((el) => teksPohon(el));
+    assert.ok(sel.some((t) => t.includes('4 dari 20 hari sekolah') && t.includes('Des 2026')), sel.join(' | '));
+    assert.ok(!sel.some((t) => t.includes('2026-12-01')));
+    layar.bongkar();
   });
 });

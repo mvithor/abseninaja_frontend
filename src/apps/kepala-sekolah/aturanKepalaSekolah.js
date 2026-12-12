@@ -3,7 +3,7 @@
 // Kontrak: operasional.MD backend bagian 39.
 
 import {
-  LABEL_SIFAT, adalahYMD, formatTanggal, selisihHari,
+  LABEL_SIFAT, NAMA_BULAN, adalahYMD, formatTanggal, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
 
 export const URL_KEPSEK = Object.freeze({
@@ -186,6 +186,19 @@ export function formatPersen(nilai) {
   return `${FORMAT_PERSEN.format(angka)} persen`;
 }
 
+/**
+ * "2026-12-01" atau "2026-12" menjadi "Des 2026" (nama bulan Indonesia). Teks lain tampil apa adanya; kosong menjadi null.
+ */
+export function labelBulanTahun(bulan) {
+  const teks = teksAtau(bulan, null);
+  if (!teks) return null;
+  const cocok = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(teks);
+  if (!cocok) return teks;
+  const nomor = Number(cocok[2]);
+  if (nomor < 1 || nomor > 12) return teks;
+  return `${NAMA_BULAN[nomor - 1].slice(0, 3)} ${cocok[1]}`;
+}
+
 /** Keterangan jumlah menurut jenis, mis. "3 hari beruntun", "4 dari 20 hari sekolah". */
 export function keteranganJumlah(jenis, baris) {
   const jumlah = angkaAtauNull(baris?.jumlah);
@@ -211,7 +224,7 @@ export function susunDaftarPerhatian(respons) {
       kelas: teksAtau(b.kelas, KELAS_KOSONG),
       jumlah: angkaAtauNull(b.jumlah),
       keteranganJumlah: keteranganJumlah(jenis, b),
-      bulan: teksAtau(b.bulan, null),
+      bulan: labelBulanTahun(b.bulan),
       persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
       status: b.status_tindak_lanjut ?? 'BELUM',
       statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
@@ -260,6 +273,8 @@ const SINGKATAN_ZONA = Object.freeze({
 });
 
 const bagianWaktu = (waktu, zona) => {
+  // null, kosong, atau bukan teks/angka bukan cap waktu (new Date(null) adalah awal epoch, bukan "tidak ada").
+  if ((typeof waktu !== 'string' || waktu.trim() === '') && typeof waktu !== 'number') return null;
   const tanggal = new Date(waktu);
   if (Number.isNaN(tanggal.getTime())) return null;
   let bagian;
@@ -616,7 +631,8 @@ export function metaPerluPerhatian({ ringkasan, perKelas } = {}) {
   const sumber = [...new Set(bagian.map((b) => b.sumber).filter(Boolean))];
   const cara = bagian.filter((b) => b.cara).map((b) => `${b.judul}: ${b.cara}`);
   if (sumber.length === 0 && cara.length === 0) return null;
-  const waktu = bagian.map((b) => b.waktu).filter((w) => !Number.isNaN(new Date(w).getTime())).sort();
+  // Nilai kosong dibuang SEBELUM menyaring dan mengurutkan (new Date(null) dianggap sah).
+  const waktu = bagian.map((b) => b.waktu).filter((w) => typeof w === 'string' && !Number.isNaN(new Date(w).getTime())).sort();
   return {
     sumber: sumber.join('; ') || undefined,
     diperbarui_pada: waktu[0],

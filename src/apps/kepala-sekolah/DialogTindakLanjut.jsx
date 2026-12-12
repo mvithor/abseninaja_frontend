@@ -1,6 +1,6 @@
 // Dialog Tindak Lanjut satu murid: riwayat (paginasi) dan formulir. Catatan hanya pilihan baku dari `meta.kode_catatan`;
 // tidak ada isian teks bebas. Satu-satunya panggilan per murid ada di sini, dan hanya selagi dialog dibuka.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,9 +9,9 @@ import {
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import { PESAN_MUAT_ULANG, buatGalatMuatUlang } from 'src/components/berkas/muatUlangDaftar';
 import axiosInstance from 'src/utils/axiosInstance';
-import { muatUlangLaluBukaKunci } from 'src/utils/hasilTidakPasti';
+import { muatUlangLaluBukaKunci, penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
-  LIMIT_RIWAYAT, OPSI_KUERI_NAMA, ambilRiwayat, kirimTindakLanjut, kunciDaftarPerhatian, kunciRiwayat, kunciRiwayatMurid,
+  LIMIT_RIWAYAT, OPSI_KUERI_NAMA, ambilRiwayat, bacaGalat, kirimTindakLanjut, kunciDaftarPerhatian, kunciRiwayat, kunciRiwayatMurid,
   pesanGalatKueri,
 } from './apiKepalaSekolah';
 import {
@@ -37,24 +37,30 @@ const DialogTindakLanjut = ({
   const [catatan, setCatatan] = useState('');
   const [galat, setGalat] = useState('');
   const [galatTulis, setGalatTulis] = useState(null);
+  // Riwayat disembunyikan sesudah akses ditolak atau audit gagal (pada GET aktif, GET pemulihan, dan POST).
+  const [blokir, setBlokir] = useState(null);
+  const muridIdSaatIni = useRef(siswaId);
+  muridIdSaatIni.current = siswaId;
   // Tenggat Retry-After disimpan per sesi dan cakupan (bukan di dialog), jadi tetap berlaku saat pindah murid atau layar.
   const sisaTenggat = useSisaTenggat(CAKUPAN.semua, CAKUPAN.tulis);
 
   // Dialog baru untuk murid lain: isian dan riwayat mulai dari awal.
   useEffect(() => {
-    setHalaman(1); setStatus(''); setCatatan(''); setGalat(''); setGalatTulis(null);
+    setHalaman(1); setStatus(''); setCatatan(''); setGalat(''); setGalatTulis(null); setBlokir(null);
   }, [siswaId]);
 
   const riwayat = useQuery({
     queryKey: kunciRiwayat(userId, siswaId, halaman),
-    queryFn: () => ambilRiwayat(axiosInstance, siswaId, { halaman }),
+    queryFn: ({ signal }) => ambilRiwayat(axiosInstance, siswaId, { halaman, signal }),
     enabled: buka && Boolean(userId) && siswaId !== null,
     ...OPSI_KUERI_NAMA,
   });
   // Penolakan akses (403) mengikuti halaman terlarang yang ada, untuk GET maupun POST.
   useArahkanBilaTerlarang(riwayat.error, galatTulis ? { info: galatTulis } : null);
   // Riwayat lama tidak dirender bersama pesan galat (akses ditolak, audit gagal, atau penyegaran gagal).
-  const isiRiwayat = riwayat.data && !riwayat.isError ? susunRiwayat(riwayat.data) : null;
+  const riwayatTerblokir = riwayat.isError || blokir !== null;
+  const pesanBlokir = riwayat.isError ? pesanGalatKueri(riwayat) : blokir?.pesan ?? '';
+  const isiRiwayat = riwayat.data && !riwayatTerblokir ? susunRiwayat(riwayat.data) : null;
   const pilihan = isiRiwayat?.pilihanCatatan ?? [];
 
   const daftarKunciKueri = useMemo(
@@ -66,17 +72,22 @@ const DialogTindakLanjut = ({
     namaKunci,
     daftarKunciKueri,
     mutationFn: ({ badan }) => kirimTindakLanjut(axiosInstance, siswaId, badan),
-    onBerhasil: () => { setGalat(''); setGalatTulis(null); onBerhasil(PESAN_BERHASIL); },
+    onBerhasil: () => { setGalat(''); setGalatTulis(null); setBlokir(null); onBerhasil(PESAN_BERHASIL); },
     onGagal: (info) => {
       setGalatTulis(info);
       setGalat(info.hasilTidakPasti ? '' : info.pesan);
+      // Satu penanganan untuk akses ditolak dan audit gagal: riwayat disembunyikan, 403 mengarah ke halaman terlarang.
+      if (info.tanpaAkses || info.auditTidakTersedia) setBlokir({ pesan: info.pesan });
     },
   });
 
   /**
-   * Pemeriksaan sesudah hasil simpan belum pasti: SELALU memuat halaman 1 riwayat murid yang sama (limit yang sama, paling
-   * baru dulu), apa pun halaman yang sedang tampil. Kunci kirim ulang baru terbuka sesudah halaman itu berhasil dimuat
-   * dan layar berpindah ke halaman 1.
+   * Pemeriksaan sesudah hasil simpan belum pasti. Urutannya wajib: (1) batalkan GET halaman 1 yang mungkin sedang berjalan
+   * (dimulai sebelum POST, jadi bisa mendahului catatan yang baru tersimpan) dan teruskan pembatalan ke HTTP lewat
+   * AbortSignal; (2) paksa GET BARU halaman 1 murid yang sama (limit yang sama, tanpa retry, retensi sama dengan riwayat),
+   * tidak pernah memakai promise yang sedang berjalan; (3) pastikan jawabannya menjadi data panel pasangan sesi dan murid
+   * yang sama; (4) pindahkan layar ke halaman 1. Kunci kirim ulang baru terbuka sesudah semuanya berhasil. Kegagalan 403
+   * atau audit menyembunyikan riwayat dan tetap mengunci; percobaan ulang yang berhasil membuka kunci.
    */
   const pulihkan = () => muatUlangLaluBukaKunci({
     kunci: namaKunci,
@@ -84,15 +95,40 @@ const DialogTindakLanjut = ({
     daftarKunciKueri,
     muatUlang: async (qc) => {
       if (!onlineManager.isOnline()) throw buatGalatMuatUlang(PESAN_MUAT_ULANG.luring);
+      const sesi = penyimpanKunciHasilTidakPasti.sesi();
+      const kunciHalaman1 = kunciRiwayat(userId, siswaId, 1);
+      await qc.cancelQueries({ queryKey: kunciHalaman1 });
+      let dimulaiBaru = false;
+      const mulaiMs = Date.now();
       try {
         await qc.fetchQuery({
-          queryKey: kunciRiwayat(userId, siswaId, 1),
-          queryFn: () => ambilRiwayat(axiosInstance, siswaId, { halaman: 1, limit: LIMIT_RIWAYAT }),
+          queryKey: kunciHalaman1,
+          queryFn: ({ signal }) => {
+            dimulaiBaru = true;
+            return ambilRiwayat(axiosInstance, siswaId, { halaman: 1, limit: LIMIT_RIWAYAT, signal });
+          },
           staleTime: 0,
+          retry: false,
+          gcTime: OPSI_KUERI_NAMA.gcTime,
         });
-      } catch {
+      } catch (err) {
+        const info = err?.info ?? bacaGalat(err);
+        if (info.tanpaAkses || info.auditTidakTersedia) {
+          setBlokir({ pesan: err?.pesanPengguna ?? info.pesan });
+          setGalatTulis(info);
+        }
         throw buatGalatMuatUlang(PESAN_MUAT_ULANG.gagal);
       }
+      // Jawaban harus berasal dari GET baru, dan milik sesi serta murid yang sama dengan dialog saat ini.
+      const keadaan = qc.getQueryState(kunciHalaman1);
+      if (!dimulaiBaru
+        || sesi !== penyimpanKunciHasilTidakPasti.sesi()
+        || muridIdSaatIni.current !== siswaId
+        || keadaan?.status !== 'success'
+        || (keadaan.dataUpdatedAt ?? 0) < mulaiMs) {
+        throw buatGalatMuatUlang(PESAN_MUAT_ULANG.gagal);
+      }
+      setBlokir(null);
       setHalaman(1);
       // Daftar perlu perhatian ikut disegarkan (status terakhir murid); kegagalannya tidak menahan kunci.
       qc.invalidateQueries({ queryKey: kunciDaftarPerhatian(userId) });
@@ -129,7 +165,9 @@ const DialogTindakLanjut = ({
           <Box component="section" aria-labelledby="judul-riwayat">
             <Typography id="judul-riwayat" component="h3" variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>Riwayat</Typography>
             {riwayat.isLoading && <CircularProgress size={22} aria-label="Memuat riwayat" />}
-            {riwayat.isError && <GalatKartu pesan={pesanGalatKueri(riwayat)} onUlang={() => riwayat.refetch()} />}
+            {riwayatTerblokir && (
+              <GalatKartu pesan={pesanBlokir} onUlang={() => { setBlokir(null); riwayat.refetch(); }} />
+            )}
             {isiRiwayat && isiRiwayat.baris.length === 0 && (
               <Typography variant="body2">Belum ada tindak lanjut untuk murid ini.</Typography>
             )}

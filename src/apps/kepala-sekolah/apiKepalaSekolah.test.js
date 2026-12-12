@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {
   DASAR, JALUR, JEDA_BAWAAN_DETIK, PESAN_AUDIT_TIDAK_TERSEDIA, PESAN_BENTUK_ASING, PESAN_HASIL_TIDAK_PASTI, PESAN_MUAT_GAGAL,
   PESAN_SIBUK, PESAN_SIMPAN_GAGAL, PESAN_TANPA_AKSES, PESAN_TERLALU_BANYAK, ambilPerKelas, ambilPerhatian, ambilPmb, ambilRingkasan,
-  LIMIT_RIWAYAT, OPSI_KUERI, OPSI_KUERI_NAMA, ambilRiwayat, ambilTren, bacaGalat, bacaGalatTulis, detikTunggu, jedaUlang, kirimTindakLanjut, kunciDaftarPerhatian, kunciKepsek,
+  JEDA_OTOMATIS_MAKS_DETIK, LIMIT_RIWAYAT, OPSI_KUERI, OPSI_KUERI_NAMA, ambilRiwayat, ambilTren, bacaGalat, bacaGalatTulis, detikTunggu, jedaUlang, kirimTindakLanjut, kunciDaftarPerhatian, kunciKepsek,
   kunciPerKelas, kunciPerhatian, kunciPmb, kunciRingkasan, kunciRiwayat, kunciRiwayatMurid, kunciTren, pesanGalatKueri, ulangiMuat,
 } from './apiKepalaSekolah.js';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   CAKUPAN, buatPenyimpanTenggat, detikDariRetryAfter, penyimpanTenggat,
 } from './tenggat.js';
@@ -404,7 +405,11 @@ describe('tenggat dipakai bersama oleh jalur otomatis, manual, dan POST', () => 
     await assert.rejects(ambilRiwayat(klien, 4021));
     assert.equal(jumlah, 1);
     // Jeda ulang otomatis mengikuti sisa tenggat yang sama.
-    await ambilTren(klien, 7).catch((g) => { assert.ok(jedaUlang(0, g) >= 89_000); assert.equal(ulangiMuat(0, g), true); });
+    await ambilTren(klien, 7).catch((g) => {
+      assert.ok(jedaUlang(0, g) >= 89_000);
+      // Jeda panjang tidak dijadwalkan sebagai ulang otomatis (pencatat waktu TanStack tidak dibatalkan saat dilepas).
+      assert.equal(ulangiMuat(0, g), false);
+    });
     bersih();
   });
 
@@ -480,5 +485,107 @@ describe('tenggat dipakai bersama oleh jalur otomatis, manual, dan POST', () => 
       { limit: LIMIT_RIWAYAT, halaman: 1000 }, { limit: LIMIT_RIWAYAT, halaman: 1 }, { limit: LIMIT_RIWAYAT, halaman: 1 },
     ]);
     assert.equal(LIMIT_RIWAYAT, 10);
+  });
+});
+
+describe('jawaban sesi lama tidak memasang tenggat sesi baru (temuan 13)', () => {
+  const tunda = () => { let lepas; const janji = new Promise((resolve, tolak) => { lepas = { resolve, tolak }; }); return { janji, ...lepas }; };
+
+  it('429 GET dari sesi lama yang tiba sesudah ganti akun diabaikan', async () => {
+    penyimpanTenggat.bersihkan();
+    const t = tunda();
+    const klien = { get: () => t.janji };
+    const hasil = ambilTren(klien, 7);
+    penyimpanKunciHasilTidakPasti.bersihkan(); // akun berganti
+    t.tolak(galatHttp(429, {}, { 'retry-after': '90' }));
+    await assert.rejects(hasil);
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.semua, CAKUPAN.tulis), 0);
+    // Akun baru tidak tertahan.
+    const baru = klienTiruan();
+    await ambilTren(baru, 7);
+    assert.equal(baru.panggilan.length, 1);
+  });
+
+  it('429 POST dan 503 sibuk dari sesi lama diabaikan; dari sesi yang sama tetap tercatat (kontrol positif)', async () => {
+    penyimpanTenggat.bersihkan();
+    const tulis = (jawab) => {
+      const t = tunda();
+      const klien = { post: () => t.janji };
+      const hasil = kirimTindakLanjut(klien, 4021, { status: 'SELESAI' });
+      return { hasil, ...t, jawab };
+    };
+    const a = tulis();
+    const b = tulis();
+    penyimpanKunciHasilTidakPasti.bersihkan();
+    a.tolak(galatHttp(429, {}, { 'retry-after': '90' }));
+    b.tolak(galatHttp(503, { kode: 'DASHBOARD_SIBUK' }, { 'retry-after': '30' }));
+    await assert.rejects(a.hasil);
+    await assert.rejects(b.hasil);
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.semua, CAKUPAN.tulis), 0);
+    // Kontrol positif: jawaban yang sama tetapi dari sesi saat ini mencatat tenggat.
+    const c = tulis();
+    c.tolak(galatHttp(429, {}, { 'retry-after': '90' }));
+    await assert.rejects(c.hasil);
+    assert.ok(penyimpanTenggat.sisaDetik(CAKUPAN.semua) >= 89);
+    penyimpanTenggat.bersihkan();
+    const d = tulis();
+    d.tolak(galatHttp(503, { kode: 'DASHBOARD_SIBUK' }, { 'retry-after': '30' }));
+    await assert.rejects(d.hasil);
+    assert.ok(penyimpanTenggat.sisaDetik(CAKUPAN.tulis) >= 29);
+    penyimpanTenggat.bersihkan();
+  });
+
+  it('akhiriSesi mengosongkan tenggat dan melepas langganan', () => {
+    const p = buatPenyimpanTenggat({ sesi: () => 1, sekarang: () => 0 });
+    let n = 0;
+    p.langgan(() => { n += 1; });
+    p.catat(CAKUPAN.semua, 60);
+    assert.equal(n, 1);
+    p.akhiriSesi();
+    assert.equal(p.sisaDetik(CAKUPAN.semua), 0);
+    assert.equal(n, 2, 'pelanggan diberi tahu sekali lagi saat sesi berakhir');
+    p.catat(CAKUPAN.semua, 60);
+    assert.equal(n, 2, 'langganan sudah dilepas');
+  });
+
+  it('pencatatan dengan nomor sesi usang ditolak oleh penyimpan', () => {
+    const w = { sesi: 1 };
+    const p = buatPenyimpanTenggat({ sesi: () => w.sesi, sekarang: () => 0 });
+    w.sesi = 2;
+    assert.equal(p.catat(CAKUPAN.semua, 60, 1), false);
+    assert.equal(p.sisaDetik(CAKUPAN.semua), 0);
+    assert.equal(p.catat(CAKUPAN.semua, 60, 2), true);
+  });
+});
+
+describe('jeda panjang tidak meninggalkan pencatat waktu (temuan 15)', () => {
+  const timeout = () => process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length;
+
+  it('429 dengan Retry-After 90 detik tidak dijadwalkan sebagai ulang otomatis', () => {
+    assert.equal(JEDA_OTOMATIS_MAKS_DETIK, 5);
+    const lama = { info: bacaGalat(galatHttp(429, {}, { 'retry-after': '90' })) };
+    const pendek = { info: bacaGalat(galatHttp(429, {}, { 'retry-after': '3' })) };
+    assert.equal(ulangiMuat(0, lama), false);
+    assert.equal(ulangiMuat(0, pendek), true);
+    assert.equal(ulangiMuat(0, { info: bacaGalat(new Error('x')) }), true);
+  });
+
+  it('dengan opsi produksi dan observer nyata, tidak ada pencatat waktu tersisa sesudah dilepas dan cache dibersihkan', async () => {
+    penyimpanTenggat.bersihkan();
+    const dasar = timeout();
+    const klien = new QueryClient();
+    let panggilan = 0;
+    const http = { get: async () => { panggilan += 1; throw galatHttp(429, {}, { 'retry-after': '90' }); } };
+    const pengamat = new QueryObserver(klien, { queryKey: ['kepala-sekolah', 7, 'tren', 7], queryFn: () => ambilTren(http, 7), ...OPSI_KUERI, gcTime: Infinity });
+    const lepas = pengamat.subscribe(() => {});
+    for (let i = 0; i < 50 && pengamat.getCurrentResult().status === 'pending'; i += 1) await new Promise((r) => { setTimeout(r, 10); });
+    assert.equal(pengamat.getCurrentResult().status, 'error');
+    assert.equal(panggilan, 1, 'tidak diulang otomatis');
+    lepas();
+    pengamat.destroy();
+    klien.clear();
+    await new Promise((r) => { setTimeout(r, 20); });
+    assert.ok(timeout() <= dasar, `pencatat waktu tersisa: ${timeout() - dasar}`);
+    penyimpanTenggat.bersihkan();
   });
 });
