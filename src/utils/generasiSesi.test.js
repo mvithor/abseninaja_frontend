@@ -118,7 +118,7 @@ describe('satu generasi untuk semua jalur penghentian sesi', () => {
       store, queryClient: qc, saatSesiBerakhir: () => store.dispatch(m.user.clearUser()), muatUlang: () => {}, jedaPeriksaMs: 0,
       targetPenyimpanan: target, bacaPenyimpanan: () => null,
     });
-    globalThis.__storage({ key: 'persist:sesi', newValue: null });
+    globalThis.__storage({ key: 'persist:root', newValue: null });
     assert.ok(nomorKunci() > awal);
     assert.equal(ada(), null);
   });

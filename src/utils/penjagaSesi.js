@@ -3,10 +3,11 @@
 // Identitas sesi = (token, id akun, id sekolah). Berganti salah satunya berarti sesi lain. Tiga sumber perubahan:
 //
 //  1. Tab lain mengubah kunci persist (peristiwa `storage`): keluar, ganti akun, akun sekolah lain, atau token baru dengan
-//     id sama. Tab ini menghentikan sesi lamanya SECARA LOKAL: penyimpanan dijeda dulu (`persistor.pause`), supaya
-//     `clearUser` tidak menulis sesi kosong ke kunci yang sekarang milik sesi lain; permintaan dibatalkan, cache dikosongkan,
-//     generasi sesi naik; lalu tab dimuat ulang dan merehidrasi dari penyimpanan (atau mendarat di /login). Tab TANPA sesi
-//     juga memuat ulang bila tab lain masuk, karena setiap perubahan state pada tab kosong menulis `user` kosong ke kunci bersama.
+//     id sama. Tab ini menghentikan sesi lamanya SECARA LOKAL tanpa menulis ke kunci persist yang kini milik sesi lain: adaptor
+//     penyimpanan sesi (`store/penyimpananBerpemilik.js`) memeriksa kepemilikan SAAT tulis dan membuang tulisan tab yang sudah
+//     dihentikan, termasuk antrean Redux Persist yang sudah terjadwal (`persistor.pause()` tidak membatalkan antrean, jadi tidak
+//     diandalkan). Permintaan dibatalkan, cache dikosongkan, generasi sesi naik; lalu tab dimuat ulang dan merehidrasi dari
+//     penyimpanan (atau mendarat di /login). Tab TANPA sesi juga memuat ulang bila tab lain masuk.
 //  2. Tab kembali aktif (`visibilitychange`): penyimpanan dibaca langsung (peristiwa `storage` pada tab tersembunyi bisa
 //     tertunda) dan kedaluwarsa diperiksa.
 //  3. Kedaluwarsa pasif (`isTokenExpired`, tiap 30 detik): berlaku untuk semua portal. Penyimpanan dibandingkan lebih dulu;
@@ -21,13 +22,16 @@ import { bersihkanCachePrivat, naikkanGenerasiSesi } from './cacheSesi.js';
 import { putuskanSoketSesi } from './soketSesi.js';
 
 /**
- * Kunci penyimpanan SESI (irisan `user`, daftar izin bidang) dengan persistoid dan adaptor berpemilik sendiri
- * (store/persistensi.js: key 'sesi'). Preferensi tampilan (tema, sidebar) ada di kunci lain, `persist:root`, yang tidak pernah
- * memuat sesi dan tidak diperiksa kepemilikannya: menulis ulang preferensi dari tab lama tidak dapat menyentuh sesi.
+ * Kunci penyimpanan SESI: `persist:root`, kunci DAN format yang sama dengan versi sebelum SES-W (irisan `user` di bawah kunci
+ * `user`, versi persist -1), supaya tab versi lama dan baru yang terbuka bersamaan sepakat tentang sesi. Daftar izin hanya
+ * `user` (bidang yang dibutuhkan merehidrasi sesi) dan adaptor berpemilik (store/persistensi.js).
  */
-export const KUNCI_SESI = 'persist:sesi';
-/** Kunci preferensi tampilan (customizer, sidebar). Bukan kunci sesi. */
-export const KUNCI_PREFERENSI = 'persist:root';
+export const KUNCI_SESI = 'persist:root';
+/**
+ * Kunci preferensi tampilan (customizer, sidebar): `persist:preferensi`, persistoid sendiri tanpa pemeriksaan sesi. Menulis
+ * tema atau sidebar tidak pernah menyentuh kunci sesi.
+ */
+export const KUNCI_PREFERENSI = 'persist:preferensi';
 /** Jeda pemeriksaan kedaluwarsa pasif (ms). Memakai `isTokenExpired` yang sudah ada, tanpa dekoder JWT baru. */
 export const JEDA_PERIKSA_KEDALUWARSA_MS = 30_000;
 /** Sesudah sesi tab ini berubah, kunci yang masih kosong pada pembacaan langsung diberi waktu untuk ditulis penyimpan sesi. */
@@ -60,20 +64,10 @@ export function identitasSesi(user) {
 /** Sekolah dianggap sama bila salah satu sisi belum diketahui (null) atau keduanya sama. */
 export const sekolahCocok = (a, b) => a === null || b === null || a === undefined || b === undefined || String(a) === String(b);
 
-/** Bidang persist per-bidang menyimpan tiap nilai sebagai teks JSON; nilai yang bukan teks atau tak terbaca apa adanya. */
-const bacaBidang = (nilai) => {
-  if (typeof nilai !== 'string') return nilai;
-  try {
-    return JSON.parse(nilai);
-  } catch {
-    return undefined;
-  }
-};
-
 /**
- * Memeriksa isi mentah kunci sesi. Redux Persist menulis tiap BIDANG irisan `user` sebagai teks JSON di dalam satu objek JSON
- * (`{"accessToken":"\"...\"","userId":"7",...,"_persist":"..."}`). Bentuk lama (irisan `user` utuh di bawah kunci `user`, dari
- * `persist:root` sebelum pemisahan) juga terbaca, untuk migrasi.
+ * Memeriksa isi mentah kunci sesi. Redux Persist menulis irisan `user` sebagai teks JSON di bawah kunci `user` di dalam satu
+ * objek JSON (`{"user":"{\"accessToken\":...}","_persist":"..."}`), sama dengan versi sebelum SES-W. Kunci lain di objek itu
+ * (`customizer`, `pendaftaran` dari tab lama) diabaikan.
  *  - `{ status: 'kosong' }`: kunci tidak ada, atau ada tetapi tanpa token (sesi sudah berakhir).
  *  - `{ status: 'rusak' }`: ada tetapi tidak terbaca (bukan JSON). Tidak boleh dianggap "sesi hilang".
  *  - `{ status: 'sesi', userId, accessToken, sekolahId, identitas }`.
@@ -84,14 +78,8 @@ export function periksaIsiPenyimpanan(nilai) {
   try {
     const akar = JSON.parse(nilai);
     if (!akar || typeof akar !== 'object') return { status: 'rusak' };
-    let user;
-    if (Object.hasOwn(akar, 'user')) {
-      user = typeof akar.user === 'string' ? JSON.parse(akar.user) : akar.user;
-    } else {
-      user = {
-        accessToken: bacaBidang(akar.accessToken), userId: bacaBidang(akar.userId), sekolahId: bacaBidang(akar.sekolahId),
-      };
-    }
+    if (!Object.hasOwn(akar, 'user')) return { status: 'kosong' };
+    const user = typeof akar.user === 'string' ? JSON.parse(akar.user) : akar.user;
     if (!user || typeof user !== 'object' || !user.accessToken) return { status: 'kosong' };
     return {
       status: 'sesi',
@@ -121,10 +109,16 @@ export function tandaKonteks(user) {
   return { sekolah: user?.sekolahNama ?? null, sekolahId: user?.sekolahId ?? null, persona };
 }
 
-/** true bila konteks lama dan baru sama-sama diketahui pada salah satu bidang dan berbeda. */
+/**
+ * true bila lingkup otorisasi berubah: id sekolah (keduanya diketahui) atau daftar persona berbeda. NAMA sekolah hanya
+ * penanda cadangan bila id belum diketahui pada salah satu sisi: sekolah yang sama dengan nama diubah (id dan persona tetap)
+ * bukan perubahan lingkup, jadi halaman tidak dipasang ulang dan isian formulir tidak hilang.
+ */
 export function konteksBerubah(lama, baru) {
-  const beda = (a, b) => a !== null && b !== null && a !== undefined && b !== undefined && String(a) !== String(b);
-  return beda(lama.sekolah, baru.sekolah) || beda(lama.sekolahId, baru.sekolahId) || beda(lama.persona, baru.persona);
+  const diketahui = (a) => a !== null && a !== undefined;
+  const beda = (a, b) => diketahui(a) && diketahui(b) && String(a) !== String(b);
+  const idDiketahui = diketahui(lama.sekolahId) && diketahui(baru.sekolahId);
+  return (idDiketahui ? beda(lama.sekolahId, baru.sekolahId) : beda(lama.sekolah, baru.sekolah)) || beda(lama.persona, baru.persona);
 }
 
 /**
@@ -137,7 +131,9 @@ export function konteksBerubah(lama, baru) {
  *   cache sesi dan penjaga rute ke /login)
  * @param {object} [p.kepemilikan] kepemilikan kunci sesi (`utils/kepemilikanSesi.js`), dipakai adaptor penyimpanan: tab yang
  *   dihentikan tidak lagi menulis apa pun ke kunci sesi, termasuk penulisan yang sudah terantre
- * @param {() => void} [p.hentikanPenyimpanan] menjeda pembaruan penyimpanan (aplikasi: `persistor.pause`); lapis tambahan
+ * @param {() => void} [p.hentikanPenyimpanan] lapis tambahan opsional untuk menjeda pembaruan penyimpanan. Aplikasi TIDAK
+ *   memakainya: `persistor.pause()` hanya menghentikan jadwal tulis BARU dan tidak membatalkan antrean yang sudah ada, jadi
+ *   perlindungan sebenarnya ada di adaptor penyimpanan (`kepemilikan`)
  * @param {() => void} [p.lanjutkanPenyimpanan] melanjutkannya bila tab ini ternyata masih hidup dan memulai sesi baru
  * @param {() => void} [p.muatUlang] memuat ulang tab agar merehidrasi dari penyimpanan (aplikasi: `location.reload`)
  * @param {{ addEventListener: Function, removeEventListener: Function }} [p.targetPenyimpanan] biasanya `window`
@@ -165,11 +161,10 @@ export function pasangPenjagaSesi({
   let konteksSebelumnya = tandaKonteks(store.getState().user);
   let akunSebelumnya = store.getState().user?.userId ?? null;
 
-  // Persistoid preferensi (akar) dan persistoid sesi (irisan `user`) direhidrasi terpisah; keduanya harus selesai.
+  // Hanya rehidrasi SESI (persistoid akar, kunci `persist:root`) yang ditunggu; preferensi punya persistoid sendiri.
   const sudahDirehidrasi = () => {
-    const keadaan = store.getState();
-    const selesai = (persist) => !persist || persist.rehydrated === true;
-    return selesai(keadaan._persist) && selesai(keadaan.user?._persist);
+    const persist = store.getState()._persist;
+    return !persist || persist.rehydrated === true;
   };
 
   const jedakan = () => {
@@ -207,6 +202,9 @@ export function pasangPenjagaSesi({
     if (!abaikanMenunggu && kepemilikan?.menungguTulis()) return false;
     // Peristiwa kedaluwarsa: isi terkini sudah sama dengan sesi tab ini (token dan akun; sekolah yang belum diketahui cocok).
     if (sendiri === lain && sekolahCocok(sekolahSesi(user), isi.sekolahId)) return false;
+    // Penulisan sesi tab ini GAGAL (kuota penuh, akses ditolak) dan tidak ada sesi lain di penyimpanan: kunci kosong itu bukan
+    // bukti keluar di tab lain. Sesi tetap di memori; hanya sesi LAIN di penyimpanan (konflik pemilik) yang menghentikannya.
+    if (sendiri !== null && lain === null && kepemilikan?.gagalTulis?.()) return false;
     if (pembacaan && lain === null && (!pernahTerbaca || Date.now() - sesiBerubahPada < MASA_TENGGANG_TULIS_MS)) return false;
     if (sendiri === null) {
       // Tab tanpa sesi: tab lain masuk. Muat ulang supaya tab ini tidak kelak menulis `user` kosong menimpa sesi itu.
