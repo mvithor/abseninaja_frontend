@@ -124,9 +124,12 @@ describe('tanpa N+1', () => {
     const qc = klienKueri();
     const [a, b] = [new QueryObserver(qc, opsiHariIni(klien, 1)), new QueryObserver(qc, opsiHariIni(klien, 1))];
     const dilepas = [a.subscribe(() => {}), b.subscribe(() => {})];
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(klien.catatan.length, 1);
-    dilepas.forEach((l) => l());
+    try {
+      await new Promise((r) => { setTimeout(r, 20); });
+      assert.equal(klien.catatan.length, 1);
+    } finally {
+      dilepas.forEach((l) => l());
+    }
   });
 });
 
@@ -150,12 +153,15 @@ describe('sesudah Masuk atau Pulang', () => {
     const qc = klienKueri();
     const pengamat = new QueryObserver(qc, opsiRiwayatSaya(klien, 1, '2026-12'));
     const lepas = pengamat.subscribe(() => {});
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(klien.catatan.length, 1);
-    terapkanHasilPresensi(qc, 1, hariIni({ keadaan: 'SUDAH_MASUK' }));
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(klien.catatan.length, 2);
-    lepas();
+    try {
+      await new Promise((r) => { setTimeout(r, 20); });
+      assert.equal(klien.catatan.length, 1);
+      terapkanHasilPresensi(qc, 1, hariIni({ keadaan: 'SUDAH_MASUK' }));
+      await new Promise((r) => { setTimeout(r, 20); });
+      assert.equal(klien.catatan.length, 2);
+    } finally {
+      lepas();
+    }
   });
 });
 
@@ -213,7 +219,7 @@ describe('penjaga klik ganda', () => {
     const pekerjaan = () => new Promise((r) => { panggilan += 1; selesaikan = r; });
     const pertama = penjaga.jalankan(pekerjaan);
     assert.equal(penjaga.sibuk, true);
-    const kedua = await penjaga.jalankan(pekerjaan);
+    const kedua = await penjaga.jalankan(async () => { panggilan += 1; return 'kedua'; });
     assert.equal(kedua.dilewati, true);
     assert.equal(panggilan, 1);
     selesaikan('ok');
