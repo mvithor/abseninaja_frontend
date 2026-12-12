@@ -67,9 +67,19 @@ function buatKlien(peta = {}) {
   return klien;
 }
 
+// Penantian berbasis sinyal: tunggu sampai tidak ada permintaan berjalan, lalu beberapa putaran event loop tetap supaya
+// notifikasi TanStack (dijadwalkan lewat setTimeout 0) sampai ke pengamat. Putaran pengaman hanya mencegah gantung.
+const giliran = () => new Promise((r) => { setTimeout(r, 0); });
 const tunggu = async (klien) => {
-  for (let i = 0; i < 400 && klien.isFetching() > 0; i += 1) await new Promise((r) => { setTimeout(r, 5); });
-  await new Promise((r) => { setTimeout(r, 10); });
+  for (let i = 0; i < 10_000 && klien.isFetching() > 0; i += 1) await giliran();
+  assert.equal(klien.isFetching(), 0, 'permintaan tidak kunjung selesai');
+  for (let i = 0; i < 5; i += 1) await giliran();
+};
+// Respons yang ditahan sampai uji menyelesaikannya sendiri (bukan oleh waktu), agar status memuat dapat diperiksa tanpa lomba.
+const tahan = () => {
+  let selesai;
+  const janji = new Promise((r) => { selesai = r; });
+  return { janji, selesai };
 };
 
 function pasang(komponen, props, { search = '', userId = USER, user = {} } = {}) {
@@ -245,11 +255,14 @@ describe('tab Peringkat', () => {
   });
 
   it('kontrol terkunci selama memuat', async () => {
-    buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': () => new Promise((r) => { setTimeout(() => r(jawab([], metaPeringkat())), 30); }) });
+    const gerbang = tahan();
+    buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': () => gerbang.janji.then(() => jawab([], metaPeringkat())) });
     const layar = pasang(m.tabPeringkat.default, propsRentang());
     let pohon = layar.render();
     assert.equal(cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.disabled, true);
     assert.equal(cariNama(pohon, 'KontrolRentang').props.terkunci, true);
+    assert.equal(layar.klien.isFetching(), 1, 'respons masih ditahan: benar-benar memuat');
+    gerbang.selesai();
     await tunggu(layar.klien);
     pohon = layar.render();
     assert.equal(cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.disabled, false);
@@ -516,7 +529,7 @@ describe('tab Kepatuhan, Perangkat Ajar, Tugas dan Penilaian', () => {
     const klien = buatKlien();
     const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=kepatuhan' });
     layar.render();
-    await new Promise((r) => { setTimeout(r, 20); });
+    await tunggu(layar.klien);
     assert.equal(klien.panggilan.length, 0, 'halaman sendiri tidak meminta apa pun; tab anak yang meminta saat dipasang');
     layar.bongkar();
   });
@@ -614,10 +627,13 @@ describe('tab Kepatuhan: tanggal draf dan tombol Terapkan', () => {
   });
 
   it('tombol Terapkan tidak aktif bila draf sama dengan tanggal terapan, dan terkunci saat memuat', async () => {
-    buatKlien({ '/api/v1/kepala-sekolah/guru/kepatuhan': () => new Promise((r) => { setTimeout(() => r(jawab([], { status: 'ok' })), 30); }) });
+    const gerbang = tahan();
+    buatKlien({ '/api/v1/kepala-sekolah/guru/kepatuhan': () => gerbang.janji.then(() => jawab([], { status: 'ok' })) });
     const layar = pasang(m.tabKepatuhan.default, { userId: USER, hariIni: HARI_INI });
     let pohon = layar.render();
     assert.equal(tombolTerapkan(pohon).props.disabled, true, 'memuat');
+    assert.equal(layar.klien.isFetching(), 1, 'respons masih ditahan: benar-benar memuat');
+    gerbang.selesai();
     await tunggu(layar.klien);
     pohon = layar.render();
     assert.equal(tombolTerapkan(pohon).props.disabled, true, 'draf sama dengan tanggal terapan');
