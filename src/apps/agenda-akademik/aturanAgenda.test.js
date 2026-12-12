@@ -25,6 +25,20 @@ describe('pasangan jenis dan sifat hari', () => {
     assert.deepEqual(validasiAgenda({ ...tetap, tanggal_selesai: tetap.tanggal_mulai }), {});
   });
 
+  it('tetap masuk dua tanggal berturut-turut (selisih tepat satu hari) ditolak, termasuk lintas bulan dan tahun', () => {
+    const tetap = sah({ jenis: 'TETAP_MASUK', sifat_hari: 'MASUK_KBM' });
+    const pesan = 'Tetap masuk hanya untuk satu tanggal. Samakan dengan tanggal mulai.';
+    for (const [mulai, selesai] of [['2026-12-21', '2026-12-22'], ['2026-12-31', '2027-01-01'], ['2028-02-28', '2028-02-29']]) {
+      assert.deepEqual(
+        validasiAgenda({ ...tetap, tanggal_mulai: mulai, tanggal_selesai: selesai }),
+        { tanggal_selesai: pesan },
+        `${mulai} sampai ${selesai}`,
+      );
+    }
+    // Jenis lain tetap boleh dua hari: aturan satu tanggal hanya milik Tetap masuk.
+    assert.deepEqual(validasiAgenda(sah({ tanggal_selesai: '2026-12-22' })), {});
+  });
+
   it('mengganti jenis membetulkan sifat yang tidak cocok dan mempertahankan yang cocok', () => {
     assert.equal(gantiJenis(sah(), 'KEGIATAN').sifat_hari, 'MASUK_KBM');
     assert.equal(gantiJenis(sah({ jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM' }), 'ADMINISTRASI').sifat_hari, 'MASUK_NON_KBM');
