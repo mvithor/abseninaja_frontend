@@ -1,0 +1,708 @@
+// Aturan murni dashboard kepala sekolah (DK-A): validasi masukan, label baku, dan penyusun data tampil.
+// Tanpa React dan tanpa axios. Semua angka dihitung server; berkas ini hanya memilih, memberi label, dan menata.
+// Kontrak: operasional.MD backend bagian 39.
+
+import {
+  LABEL_SIFAT, adalahYMD, formatTanggal, selisihHari,
+} from '../agenda-akademik/aturanAgenda.js';
+
+export const URL_KEPSEK = Object.freeze({
+  ringkasan: '/dashboard/kepala-sekolah',
+  kehadiran: '/dashboard/kepala-sekolah/kehadiran-murid',
+  perhatian: '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+  pmb: '/dashboard/kepala-sekolah/pmb',
+  bantuan: '/dashboard/kepala-sekolah/bantuan',
+});
+
+// ---------------------------------------------------------------------------------------------
+// Tanggal dan rentang
+// ---------------------------------------------------------------------------------------------
+
+/** Jendela tanggal yang diterima server (inklusif). Di luar jendela dijawab 400. */
+export const BATAS_TANGGAL = Object.freeze({ min: '2000-01-01', maks: '2100-12-31' });
+/** Rentang `dari` sampai `sampai` paling banyak 400 hari (dihitung inklusif; klien memilih sisi yang lebih ketat). */
+export const HARI_RENTANG_MAKS = 400;
+
+export const PESAN_TANGGAL = Object.freeze({
+  kosong: 'Tanggal belum diisi.',
+  tidakSah: 'Tanggal tidak sah.',
+  luarJendela: 'Tanggal harus antara 1 Januari 2000 dan 31 Desember 2100.',
+  depan: 'Tanggal tidak boleh sesudah hari ini.',
+  separuh: 'Isi tanggal mulai dan tanggal akhir, atau kosongkan keduanya.',
+  terbalik: 'Tanggal mulai tidak boleh sesudah tanggal akhir.',
+  terlaluPanjang: 'Rentang paling lama 400 hari.',
+});
+
+/** Pesan galat untuk satu tanggal, atau null bila boleh dikirim. */
+export function pesanTanggal(ymd, hariIni) {
+  if (ymd === null || ymd === undefined || ymd === '') return PESAN_TANGGAL.kosong;
+  if (!adalahYMD(ymd)) return PESAN_TANGGAL.tidakSah;
+  if (ymd < BATAS_TANGGAL.min || ymd > BATAS_TANGGAL.maks) return PESAN_TANGGAL.luarJendela;
+  if (hariIni && ymd > hariIni) return PESAN_TANGGAL.depan;
+  return null;
+}
+
+export const bolehKirimTanggal = (ymd, hariIni) => pesanTanggal(ymd, hariIni) === null;
+
+/** Pesan galat untuk rentang opsional (`dari` dan `sampai` keduanya atau tidak sama sekali), atau null. */
+export function pesanRentang({ dari, sampai } = {}, hariIni) {
+  const adaDari = dari !== null && dari !== undefined && dari !== '';
+  const adaSampai = sampai !== null && sampai !== undefined && sampai !== '';
+  if (!adaDari && !adaSampai) return null;
+  if (adaDari !== adaSampai) return PESAN_TANGGAL.separuh;
+  const salahDari = pesanTanggal(dari, hariIni);
+  if (salahDari) return salahDari;
+  const salahSampai = pesanTanggal(sampai, hariIni);
+  if (salahSampai) return salahSampai;
+  if (dari > sampai) return PESAN_TANGGAL.terbalik;
+  if (selisihHari(dari, sampai) + 1 > HARI_RENTANG_MAKS) return PESAN_TANGGAL.terlaluPanjang;
+  return null;
+}
+
+/** Rentang yang boleh dikirim, atau null bila kosong atau tidak sah (tidak pernah mengirim separuh). */
+export function rentangUntukKirim({ dari, sampai } = {}, hariIni) {
+  if (!dari || !sampai) return null;
+  return pesanRentang({ dari, sampai }, hariIni) === null ? { dari, sampai } : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Jenis daftar perlu perhatian
+// ---------------------------------------------------------------------------------------------
+
+export const JENIS_PERHATIAN = Object.freeze([
+  { nilai: 'beruntun', label: 'Absen beruntun' },
+  { nilai: 'tinggi', label: 'Absen tinggi' },
+  { nilai: 'terlambat', label: 'Terlambat berulang' },
+]);
+export const LIMIT_PERHATIAN = 25;
+export const HALAMAN_MAKS = 1000;
+
+export const adalahJenisPerhatian = (jenis) => JENIS_PERHATIAN.some((j) => j.nilai === jenis);
+export const jenisPerhatianAman = (jenis) => (adalahJenisPerhatian(jenis) ? jenis : JENIS_PERHATIAN[0].nilai);
+
+/**
+ * Parameter GET /murid/perlu-perhatian. Hanya kunci yang dikenal kontrak; `dari` dan `sampai` dikirim
+ * berpasangan atau tidak sama sekali. Halaman di luar 1 sampai 1000 dirapikan.
+ */
+export function paramPerhatian({
+  jenis, dari, sampai, limit = LIMIT_PERHATIAN, halaman = 1,
+} = {}) {
+  const param = {
+    jenis: jenisPerhatianAman(jenis),
+    limit: Math.min(100, Math.max(1, Math.trunc(Number(limit)) || LIMIT_PERHATIAN)),
+    halaman: Math.min(HALAMAN_MAKS, Math.max(1, Math.trunc(Number(halaman)) || 1)),
+  };
+  if (dari && sampai) {
+    param.dari = dari;
+    param.sampai = sampai;
+  }
+  return param;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tindak lanjut: label baku
+// ---------------------------------------------------------------------------------------------
+
+export const STATUS_TINDAK_LANJUT = Object.freeze([
+  { nilai: 'BELUM', label: 'Belum ditindaklanjuti', warna: 'warning' },
+  { nilai: 'DITERUSKAN_WALI_KELAS', label: 'Diteruskan ke wali kelas', warna: 'info' },
+  { nilai: 'DITERUSKAN_BK', label: 'Diteruskan ke BK', warna: 'info' },
+  { nilai: 'SELESAI', label: 'Selesai', warna: 'success' },
+]);
+
+/** Label tampil status; kode tak dikenal tampil sebagai kodenya, kosong menjadi "Belum ditindaklanjuti". */
+export function labelStatusTindakLanjut(kode) {
+  if (kode === null || kode === undefined || kode === '') return STATUS_TINDAK_LANJUT[0].label;
+  return STATUS_TINDAK_LANJUT.find((s) => s.nilai === kode)?.label ?? String(kode);
+}
+
+export const warnaStatusTindakLanjut = (kode) => (
+  STATUS_TINDAK_LANJUT.find((s) => s.nilai === (kode ?? 'BELUM'))?.warna ?? 'default'
+);
+
+export const adalahStatusTindakLanjut = (kode) => STATUS_TINDAK_LANJUT.some((s) => s.nilai === kode);
+
+const LABEL_KODE_CATATAN = Object.freeze({
+  HUBUNGI_WALI: 'Hubungi wali',
+  KUNJUNGAN_RUMAH: 'Kunjungan rumah',
+  PANTAU_LANJUT: 'Pantau lanjut',
+  SELESAI_TANPA_TINDAKAN: 'Selesai tanpa tindakan',
+});
+
+/** Label tampil kode catatan baku; kode tak dikenal tampil sebagai kodenya, kosong menjadi null. */
+export function labelKodeCatatan(kode) {
+  if (kode === null || kode === undefined || kode === '') return null;
+  return Object.hasOwn(LABEL_KODE_CATATAN, kode) ? LABEL_KODE_CATATAN[kode] : String(kode);
+}
+
+/**
+ * Pilihan catatan dari `meta.kode_catatan` jawaban server. Hanya kode di daftar itu yang menjadi pilihan;
+ * tanpa daftar, tidak ada pilihan (tanpa isian teks bebas sama sekali). Larik teks atau larik objek `{kode}`.
+ */
+export function pilihanCatatan(kodeCatatan) {
+  if (!Array.isArray(kodeCatatan)) return [];
+  const lihat = new Set();
+  const hasil = [];
+  kodeCatatan.forEach((butir) => {
+    const kode = typeof butir === 'string' ? butir : butir?.kode;
+    if (typeof kode !== 'string' || kode === '' || lihat.has(kode)) return;
+    lihat.add(kode);
+    hasil.push({ kode, label: labelKodeCatatan(kode) });
+  });
+  return hasil;
+}
+
+/**
+ * Badan POST tindak lanjut. Status wajib salah satu dari empat; catatan hanya bila termasuk pilihan dari server
+ * (kosong berarti tidak dikirim). Mengembalikan null bila status tidak sah.
+ */
+export function badanTindakLanjut({ status, catatan }, kodeCatatan) {
+  if (!adalahStatusTindakLanjut(status)) return null;
+  const badan = { status };
+  const boleh = pilihanCatatan(kodeCatatan).some((p) => p.kode === catatan);
+  if (catatan && boleh) badan.catatan = catatan;
+  return badan;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Daftar murid perlu perhatian
+// ---------------------------------------------------------------------------------------------
+
+export const NAMA_MURID_KOSONG = 'Murid tanpa nama';
+export const KELAS_KOSONG = 'Kelas belum tercatat';
+
+const teksAtau = (nilai, cadangan) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : cadangan);
+const angkaAtauNull = (nilai) => (typeof nilai === 'number' && Number.isFinite(nilai) ? nilai : null);
+
+const FORMAT_PERSEN = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+/**
+ * Persen alpa sebagaimana diberikan server (`persen_alpa`, sampai dua desimal), ditulis dengan pemformat angka
+ * Indonesia (koma desimal). Presisi server dipertahankan dan tidak dihitung ulang.
+ */
+export function formatPersen(nilai) {
+  const angka = angkaAtauNull(nilai);
+  if (angka === null) return '-';
+  return `${FORMAT_PERSEN.format(angka)} persen`;
+}
+
+/** Keterangan jumlah menurut jenis, mis. "3 hari beruntun", "4 dari 20 hari sekolah". */
+export function keteranganJumlah(jenis, baris) {
+  const jumlah = angkaAtauNull(baris?.jumlah);
+  if (jumlah === null) return '-';
+  if (jenis === 'tinggi') {
+    const hari = angkaAtauNull(baris?.hari_sekolah);
+    return hari === null ? `${jumlah} hari alpa` : `${jumlah} dari ${hari} hari sekolah`;
+  }
+  if (jenis === 'terlambat') return `${jumlah} kali terlambat`;
+  return `${jumlah} hari beruntun`;
+}
+
+/** Baris tabel dari jawaban server; baris tanpa id murid dibuang karena tidak dapat dibuka. */
+export function susunDaftarPerhatian(respons) {
+  const meta = respons?.meta ?? {};
+  const jenis = jenisPerhatianAman(meta.jenis);
+  const data = Array.isArray(respons?.data) ? respons.data : [];
+  const baris = data
+    .filter((b) => Number.isInteger(b?.siswa_id))
+    .map((b) => ({
+      siswaId: b.siswa_id,
+      nama: teksAtau(b.nama, NAMA_MURID_KOSONG),
+      kelas: teksAtau(b.kelas, KELAS_KOSONG),
+      jumlah: angkaAtauNull(b.jumlah),
+      keteranganJumlah: keteranganJumlah(jenis, b),
+      bulan: teksAtau(b.bulan, null),
+      persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
+      status: b.status_tindak_lanjut ?? 'BELUM',
+      statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
+      statusWarna: warnaStatusTindakLanjut(b.status_tindak_lanjut),
+      tanggalTindakLanjut: b.tindak_lanjut_pada ? tanggalDariWaktu(b.tindak_lanjut_pada, meta.zona) : null,
+    }));
+  return {
+    jenis,
+    baris,
+    halaman: Number.isInteger(meta.halaman) ? meta.halaman : 1,
+    adaHalamanBerikutnya: meta.ada_halaman_berikutnya === true,
+    dari: typeof meta.dari === 'string' ? meta.dari : null,
+    sampai: typeof meta.sampai === 'string' ? meta.sampai : null,
+  };
+}
+
+/** Riwayat tindak lanjut: baris dan pilihan kode catatan dari server. */
+export function susunRiwayat(respons) {
+  const meta = respons?.meta ?? {};
+  const data = Array.isArray(respons?.data) ? respons.data : [];
+  return {
+    baris: data.map((b, urut) => ({
+      kunci: b?.id ?? `r-${urut}`,
+      statusLabel: labelStatusTindakLanjut(b?.status),
+      statusWarna: warnaStatusTindakLanjut(b?.status),
+      catatanLabel: labelKodeCatatan(b?.catatan),
+      tanggal: b?.created_at ? tanggalDariWaktu(b.created_at, meta.zona) : null,
+    })),
+    pilihanCatatan: pilihanCatatan(meta.kode_catatan),
+    adaHalamanBerikutnya: meta.ada_halaman_berikutnya === true,
+    halaman: Number.isInteger(meta.halaman) ? meta.halaman : 1,
+  };
+}
+
+/** Tombol Berikutnya: mengikuti `ada_halaman_berikutnya` server, tetapi tidak melewati halaman 1000 (batas kontrak). */
+export const bolehHalamanBerikutnya = (adaHalamanBerikutnya, halaman) => (
+  adaHalamanBerikutnya === true && Number(halaman) < HALAMAN_MAKS
+);
+
+// ---------------------------------------------------------------------------------------------
+// Waktu pembaruan dan label kartu
+// ---------------------------------------------------------------------------------------------
+
+const SINGKATAN_ZONA = Object.freeze({
+  'Asia/Jakarta': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Jayapura': 'WIT',
+});
+
+const bagianWaktu = (waktu, zona) => {
+  const tanggal = new Date(waktu);
+  if (Number.isNaN(tanggal.getTime())) return null;
+  let bagian;
+  try {
+    bagian = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zona || 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(tanggal);
+  } catch {
+    return null;
+  }
+  const ambil = (jenis) => bagian.find((b) => b.type === jenis)?.value;
+  return {
+    tanggal: `${ambil('year')}-${ambil('month')}-${ambil('day')}`,
+    jam: `${ambil('hour')}.${ambil('minute')}`,
+  };
+};
+
+/** Tanggal (YYYY-MM-DD) dari waktu ISO menurut zona; waktu tak sah menjadi null. */
+export function tanggalDariWaktu(waktu, zona = 'Asia/Jakarta') {
+  return bagianWaktu(waktu, zona)?.tanggal ?? null;
+}
+
+/** "Diperbarui 08.05 WIB" dari `meta.diperbarui_pada` (ISO UTC) dan `meta.zona`. Tanpa waktu sah: null. */
+export function teksDiperbarui(meta) {
+  const bagian = bagianWaktu(meta?.diperbarui_pada, meta?.zona);
+  if (!bagian) return null;
+  const zona = SINGKATAN_ZONA[meta?.zona] ?? (meta?.zona || SINGKATAN_ZONA['Asia/Jakarta']);
+  return `Diperbarui ${bagian.jam} ${zona}`;
+}
+
+/** Teks tanggal tampil untuk baris tindak lanjut ("17 Des 2026"). */
+export const tanggalTampil = (ymd) => (ymd ? formatTanggal(ymd, { denganHari: false }) : null);
+
+/** Label sifat hari: `hari.label` dari server, cadangan dari kamus sifat, cadangan terakhir "Status hari tidak tersedia". */
+export function labelHari(hari) {
+  return teksAtau(hari?.label, null) ?? LABEL_SIFAT[hari?.sifat] ?? 'Status hari tidak tersedia';
+}
+
+export const adalahHariLibur = (sifat) => sifat === 'LIBUR';
+
+// ---------------------------------------------------------------------------------------------
+// Ringkasan
+// ---------------------------------------------------------------------------------------------
+
+export const PESAN_SEMESTER_BELUM_DIATUR = 'Semester aktif belum diatur. Minta admin sekolah mengatur semester.';
+export const PESAN_BLOK_GALAT = 'Bagian ini belum dapat dimuat.';
+export const KODE_SEMESTER_BELUM_DIATUR = 'SEMESTER_AKTIF_BELUM_DIATUR';
+
+/** Keadaan satu blok ringkasan: 'ok', 'galat', 'belum_diatur', atau 'kosong' (blok tidak ada di jawaban). */
+export function keadaanBlok(blok) {
+  if (blok === null || blok === undefined || typeof blok !== 'object') return 'kosong';
+  if (blok.status === 'galat') return 'galat';
+  if (blok.status === 'belum_diatur' || blok.kode === KODE_SEMESTER_BELUM_DIATUR) return 'belum_diatur';
+  return 'ok';
+}
+
+/**
+ * Status kehadiran murid beserta warnanya. `warna` adalah jalur palet tema yang SUDAH ada (tidak ada warna baru):
+ * hadir = success, sakit = info, izin = warning, terlambat = warning.garis (amber gelap), alpa = error, belum absen = grey.500.
+ * Warna tidak pernah satu-satunya penanda: setiap angka membawa label teks.
+ */
+export const STATUS_MURID = Object.freeze([
+  { kunci: 'hadir', label: 'Hadir', warna: 'success' },
+  { kunci: 'terlambat', label: 'Terlambat', warna: 'warning.garis' },
+  { kunci: 'izin', label: 'Izin', warna: 'warning' },
+  { kunci: 'sakit', label: 'Sakit', warna: 'info' },
+  { kunci: 'alpa', label: 'Alpa', warna: 'error' },
+  { kunci: 'belum_absen', label: 'Belum absen', warna: 'grey.500' },
+]);
+
+/** Warna segmen grafik tren menurut kunci status (hadir, sakit, izin, alpa). */
+export const warnaStatus = (kunci) => STATUS_MURID.find((s) => s.kunci === kunci)?.warna ?? 'grey.500';
+
+/**
+ * Menyelesaikan jalur palet ('success', 'warning.garis', 'grey.500') menjadi { utama, tipis } dari tema.
+ * Tipis dipakai untuk latar chip (opsi C: latar tipis, tepi warna asli, teks gelap).
+ */
+export function selesaikanWarna(palet, jalur) {
+  const [nama, nada] = String(jalur).split('.');
+  const kelompok = palet?.[nama] ?? palet?.grey ?? {};
+  const utama = kelompok[nada ?? 'main'] ?? kelompok.main ?? kelompok[500] ?? '#5A6A85';
+  const tipis = kelompok.light ?? kelompok[100] ?? '#F2F6FA';
+  return { utama, tipis };
+}
+
+export const PESAN_BELUM_ADA_DATA = 'Belum ada data kehadiran untuk hari ini.';
+export const PESAN_BELUM_ADA_DATA_TANGGAL = 'Belum ada data kehadiran untuk tanggal ini.';
+
+/**
+ * Blok murid pada ringkasan. Keadaan libur HANYA bila `hari.sifat` adalah LIBUR (angka tampil sebagai "Hari libur",
+ * bukan nol dan bukan "belum absen"). Hari masuk tanpa angka (mis. masuk tanpa KBM yang tidak menandai alpa, atau
+ * semester aktif belum diatur) adalah keadaan `tanpa_data`, bukan libur.
+ */
+export function susunKehadiranHariIni(murid, hari) {
+  const sifat = hari?.sifat;
+  const blok = keadaanBlok(murid);
+  if (blok === 'galat' || blok === 'belum_diatur') return { keadaan: blok, label: labelHari(hari), angka: [] };
+  const angka = STATUS_MURID.map((s) => ({ ...s, nilai: angkaAtauNull(murid?.[s.kunci]) }));
+  const semuaNull = angka.every((a) => a.nilai === null);
+  if (adalahHariLibur(sifat)) return { keadaan: 'libur', label: labelHari(hari), angka: [] };
+  if (semuaNull) return { keadaan: 'tanpa_data', label: labelHari(hari), angka: [] };
+  return { keadaan: 'angka', label: labelHari(hari), angka };
+}
+
+export const MAKS_PERLU_PERHATIAN = 5;
+
+/**
+ * Butir "Perlu perhatian" Ringkasan (paling banyak lima), HANYA dari data kontrak yang sudah dimuat:
+ * kelas alpa terbanyak (per-kelas), izin menunggu, PMB menunggu verifikasi, dan satu tautan ke daftar absen beruntun
+ * (jumlah murid beruntun tidak ada di kontrak tanpa panggilan tambahan, jadi hanya tautan). Setiap butir
+ * membawa langkah berikutnya (`tautan` atau `langkah`).
+ */
+export function susunPerluPerhatian({ ringkasan, perKelas } = {}) {
+  const butir = [];
+  const hari = ringkasan?.hari;
+  const libur = adalahHariLibur(hari?.sifat);
+
+  if (!libur) {
+    const kelas = Array.isArray(perKelas?.data) ? perKelas.data : [];
+    const atas = kelas.find((k) => angkaAtauNull(k?.alpa) !== null && k.alpa > 0);
+    if (atas) {
+      butir.push({
+        kunci: 'kelas-alpa',
+        teks: `Alpa terbanyak hari ini: ${teksAtau(atas.kelas, KELAS_KOSONG)}, ${atas.alpa} murid.`,
+        tautan: URL_KEPSEK.kehadiran,
+        labelTautan: 'Lihat alpa per kelas',
+      });
+    }
+  }
+
+  butir.push({
+    kunci: 'beruntun',
+    teks: 'Periksa murid yang absen beruntun dan catat tindak lanjutnya.',
+    tautan: `${URL_KEPSEK.perhatian}?jenis=beruntun`,
+    labelTautan: 'Buka murid perlu perhatian',
+  });
+
+  const izin = ringkasan?.izin_menunggu;
+  if (keadaanBlok(izin) === 'ok') {
+    const murid = angkaAtauNull(izin.murid) ?? 0;
+    const pegawai = angkaAtauNull(izin.pegawai) ?? 0;
+    if (murid + pegawai > 0) {
+      butir.push({
+        kunci: 'izin',
+        teks: `${murid} izin murid dan ${pegawai} izin pegawai menunggu keputusan.`,
+        langkah: 'Keputusan ada di admin sekolah. Koordinasikan dengan admin sekolah.',
+      });
+    }
+  }
+
+  const pmb = ringkasan?.pmb;
+  if (keadaanBlok(pmb) === 'ok' && pmb.status !== 'tidak_aktif') {
+    const menunggu = angkaAtauNull(pmb.menunggu_verifikasi);
+    if (menunggu !== null && menunggu > 0) {
+      butir.push({
+        kunci: 'pmb',
+        teks: `${menunggu} pendaftar PMB menunggu verifikasi.`,
+        tautan: URL_KEPSEK.pmb,
+        labelTautan: 'Buka PMB',
+      });
+    }
+  }
+
+  return butir.slice(0, MAKS_PERLU_PERHATIAN);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tren dan per kelas
+// ---------------------------------------------------------------------------------------------
+
+export const PILIHAN_HARI_TREN = Object.freeze([7, 30]);
+export const hariTrenAman = (hari) => (PILIHAN_HARI_TREN.includes(Number(hari)) ? Number(hari) : 7);
+
+/**
+ * Titik grafik tren. Hari libur HANYA bila `sifat_hari` LIBUR (angka null, tidak pernah nol). Hari masuk tanpa angka
+ * (`tanpaData`) bukan libur: angkanya tetap null dan grafik memberi tanda tersendiri. Skala batang memakai total
+ * terbesar yang diberikan server; tidak ada angka yang dihitung ulang.
+ */
+export function susunTren(data) {
+  const daftar = Array.isArray(data) ? data : [];
+  const titik = daftar
+    .filter((t) => adalahYMD(t?.tanggal))
+    .map((t) => {
+      const kunci = ['hadir', 'sakit', 'izin', 'alpa'];
+      const angka = Object.fromEntries(kunci.map((k) => [k, angkaAtauNull(t[k])]));
+      const semuaNull = kunci.every((k) => angka[k] === null);
+      const libur = adalahHariLibur(t.sifat_hari);
+      return {
+        tanggal: t.tanggal,
+        label: formatTanggal(t.tanggal, { denganHari: false }),
+        hari: Number(t.tanggal.slice(8, 10)),
+        sifat: t.sifat_hari ?? null,
+        libur,
+        tanpaData: !libur && semuaNull,
+        hadir: libur ? null : angka.hadir,
+        sakit: libur ? null : angka.sakit,
+        izin: libur ? null : angka.izin,
+        alpa: libur ? null : angka.alpa,
+        total: libur ? null : angkaAtauNull(t.total),
+      };
+    })
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const totalTerbesar = titik.reduce((maks, t) => (t.total !== null && t.total > maks ? t.total : maks), 0);
+  return {
+    titik,
+    totalTerbesar,
+    adaData: titik.some((t) => !t.libur && !t.tanpaData),
+    semuaLibur: titik.length > 0 && titik.every((t) => t.libur),
+    semuaTanpaData: titik.length > 0 && titik.every((t) => !t.libur && t.tanpaData),
+  };
+}
+
+/** Ringkasan teks grafik untuk pembaca layar. */
+export function ringkasTren(tren) {
+  const hari = tren?.titik ?? [];
+  if (hari.length === 0) return 'Tidak ada data tren kehadiran.';
+  const libur = hari.filter((t) => t.libur).length;
+  const tanpa = hari.filter((t) => t.tanpaData).length;
+  const awal = hari[0].label;
+  const akhir = hari[hari.length - 1].label;
+  const bagian = [`Tren kehadiran murid ${hari.length} hari, ${awal} sampai ${akhir}.`];
+  if (libur > 0) bagian.push(`${libur} hari libur tanpa angka.`);
+  if (tanpa > 0) bagian.push(`${tanpa} hari masuk belum ada data kehadiran.`);
+  return bagian.join(' ');
+}
+
+/**
+ * Tabel alpa per kelas. Urutan dari server dipertahankan. Libur HANYA bila `meta.sifat_hari` LIBUR (bukan tabel nol).
+ * Hari masuk dengan `alpa` dan `tercatat` null semuanya (`tanpaData`) tetap menampilkan roster `murid_berjalan`.
+ */
+export function susunPerKelas(respons) {
+  const meta = respons?.meta ?? {};
+  const data = Array.isArray(respons?.data) ? respons.data : [];
+  const baris = data.map((k, urut) => ({
+    kunci: k?.kelas_id ?? `k-${urut}`,
+    kelas: teksAtau(k?.kelas, KELAS_KOSONG),
+    alpa: angkaAtauNull(k?.alpa),
+    tercatat: angkaAtauNull(k?.tercatat),
+    murid: angkaAtauNull(k?.murid_berjalan),
+  }));
+  const semuaNull = baris.length > 0 && baris.every((b) => b.alpa === null && b.tercatat === null);
+  const libur = adalahHariLibur(meta.sifat_hari);
+  return {
+    libur,
+    tanpaData: !libur && semuaNull,
+    sifat: meta.sifat_hari ?? null,
+    tanggal: typeof meta.tanggal === 'string' ? meta.tanggal : null,
+    baris: libur ? [] : baris,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// PMB
+// ---------------------------------------------------------------------------------------------
+
+/** Ringkasan PMB: tanpa periode aktif (`data: null` atau `meta.status: "tidak_aktif"`) menjadi keadaan tidak aktif. */
+export function susunPmb(respons) {
+  const data = respons?.data;
+  if (!data || typeof data !== 'object' || respons?.meta?.status === 'tidak_aktif' || data.status === 'tidak_aktif') return { aktif: false };
+  const berkas = data.berkas ?? {};
+  return {
+    aktif: true,
+    periode: data.periode ?? null,
+    total: angkaAtauNull(data.total_pendaftar),
+    menunggu: angkaAtauNull(data.menunggu_verifikasi),
+    diterima: angkaAtauNull(data.diterima),
+    berkas: [
+      { kunci: 'disetujui', label: 'Disetujui', nilai: angkaAtauNull(berkas.disetujui) },
+      { kunci: 'menunggu', label: 'Menunggu', nilai: angkaAtauNull(berkas.menunggu) },
+      { kunci: 'perlu_perbaikan', label: 'Perlu perbaikan', nilai: angkaAtauNull(berkas.perlu_perbaikan) },
+    ],
+    gelombang: Array.isArray(data.gelombang) ? data.gelombang : [],
+  };
+}
+
+/** Nama periode dari objek `periode` atau teks; cadangan bila kosong. */
+export function namaPeriode(periode) {
+  if (typeof periode === 'string') return teksAtau(periode, 'Periode PMB');
+  return teksAtau(periode?.nama, null) ?? teksAtau(periode?.judul, null) ?? 'Periode PMB';
+}
+
+/** Nama gelombang dari butir gelombang; cadangan "Gelombang n". */
+export function namaGelombang(butir, urut) {
+  return teksAtau(butir?.nama, null) ?? teksAtau(butir?.gelombang, null) ?? `Gelombang ${urut + 1}`;
+}
+
+/** Tanggal terakhir dalam rentang yang boleh dipilih pemilih tanggal (hari ini, dibatasi jendela server). */
+export const tanggalMaks = (hariIni) => (hariIni > BATAS_TANGGAL.maks ? BATAS_TANGGAL.maks : hariIni);
+
+// ---------------------------------------------------------------------------------------------
+// Meta kartu
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Meta satu kartu Ringkasan: `sumber`, `diperbarui_pada`, `cara_hitung`, `zona`. Tiap blok membawanya sendiri; bila tidak
+ * ada, dipakai `meta` jawaban. Pada blok `hari`, `sumber` berisi KODE asal status hari (mis. POLA_MINGGUAN), bukan teks
+ * sumber, jadi teks sumber diambil dari `meta.sumber`.
+ */
+export function metaKartu(nama, ringkasan) {
+  const luar = ringkasan?.meta ?? {};
+  const blok = ringkasan?.data?.[nama] ?? {};
+  return {
+    sumber: nama === 'hari' ? luar.sumber : (blok.sumber ?? luar.sumber),
+    diperbarui_pada: blok.diperbarui_pada ?? luar.diperbarui_pada,
+    cara_hitung: blok.cara_hitung ?? luar.cara_hitung,
+    zona: blok.zona ?? luar.zona,
+  };
+}
+
+const kapital = (teks) => (typeof teks === 'string' && teks ? teks[0].toUpperCase() + teks.slice(1) : '');
+
+/** "Semester Ganjil 2026/2027"; null bila blok tidak membawa semester. */
+export function labelSemester(blok) {
+  if (keadaanBlok(blok) !== 'ok') return null;
+  const semester = kapital(teksAtau(blok.semester, ''));
+  const tahun = teksAtau(blok.tahun_ajaran, '');
+  if (!semester && !tahun) return null;
+  return ['Semester', semester, tahun].filter(Boolean).join(' ');
+}
+
+/** "Pekan efektif ke-22"; null bila nomor belum ada (di luar semester atau semester tanpa tanggal). */
+export function labelPekanEfektif(blok) {
+  if (keadaanBlok(blok) !== 'ok') return null;
+  const nilai = angkaAtauNull(blok.nilai);
+  return nilai === null ? null : `Pekan efektif ke-${nilai}`;
+}
+
+/** `meta` jawaban (tren, per kelas, perlu perhatian) menandai semester belum diatur. */
+export const semesterBelumDiatur = (meta) => (
+  meta?.status === 'belum_diatur' || meta?.kode === KODE_SEMESTER_BELUM_DIATUR
+);
+
+/**
+ * Meta kartu "Perlu perhatian": butirnya merangkum alpa per kelas, izin menunggu, dan PMB, jadi sumber dan cara hitung
+ * disusun dari teks server milik sumber-sumber itu, waktu pembaruan memakai yang paling lama. null bila tidak ada sumber.
+ */
+export function metaPerluPerhatian({ ringkasan, perKelas } = {}) {
+  const blok = ringkasan?.data ?? {};
+  const bagian = [];
+  const pakai = (judul, meta) => {
+    if (!meta) return;
+    bagian.push({
+      judul,
+      sumber: teksKosong(meta.sumber),
+      cara: teksKosong(meta.cara_hitung),
+      waktu: teksKosong(meta.diperbarui_pada),
+      zona: teksKosong(meta.zona),
+    });
+  };
+  if (perKelas?.meta) pakai('Alpa per kelas', perKelas.meta);
+  if (keadaanBlok(blok.izin_menunggu) === 'ok') pakai('Izin menunggu', blok.izin_menunggu);
+  if (keadaanBlok(blok.pmb) === 'ok' && blok.pmb.status !== 'tidak_aktif') pakai('PMB', blok.pmb);
+  const sumber = [...new Set(bagian.map((b) => b.sumber).filter(Boolean))];
+  const cara = bagian.filter((b) => b.cara).map((b) => `${b.judul}: ${b.cara}`);
+  if (sumber.length === 0 && cara.length === 0) return null;
+  const waktu = bagian.map((b) => b.waktu).filter((w) => !Number.isNaN(new Date(w).getTime())).sort();
+  return {
+    sumber: sumber.join('; ') || undefined,
+    diperbarui_pada: waktu[0],
+    zona: bagian.find((b) => b.zona)?.zona,
+    cara_hitung: cara.join(' ') || undefined,
+  };
+}
+
+/** Blok kepala Ringkasan (hari, semester, pekan efektif) yang berstatus galat, untuk ditampilkan dengan "Coba lagi". */
+export function blokKepalaGalat(data) {
+  return [
+    { kunci: 'hari', label: 'Status hari' },
+    { kunci: 'semester', label: 'Semester dan tahun ajaran' },
+    { kunci: 'pekan_efektif', label: 'Pekan efektif' },
+  ].filter((b) => keadaanBlok(data?.[b.kunci]) === 'galat');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bantuan dan sumber data
+// ---------------------------------------------------------------------------------------------
+
+/** Angka yang dijelaskan layar Bantuan, dengan urutan tampil. `cache` memberi tahu dari kueri mana penjelasan server diambil. */
+export const TOPIK_BANTUAN = Object.freeze([
+  { kunci: 'hari', judul: 'Status hari' },
+  { kunci: 'semester', judul: 'Semester dan tahun ajaran' },
+  { kunci: 'pekan_efektif', judul: 'Pekan efektif' },
+  { kunci: 'murid', judul: 'Kehadiran murid hari ini' },
+  { kunci: 'izin_menunggu', judul: 'Izin menunggu' },
+  { kunci: 'bk', judul: 'Pengaduan BK' },
+  { kunci: 'pmb', judul: 'PMB' },
+  { kunci: 'tren', judul: 'Tren kehadiran' },
+  { kunci: 'per-kelas', judul: 'Alpa per kelas' },
+  { kunci: 'beruntun', judul: 'Absen beruntun' },
+  { kunci: 'tinggi', judul: 'Absen tinggi' },
+  { kunci: 'terlambat', judul: 'Terlambat berulang' },
+]);
+
+const teksKosong = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
+
+/**
+ * Menyusun penjelasan server (`cara_hitung`) dari jawaban yang SUDAH ada di cache, tanpa panggilan tambahan.
+ * `entri` adalah hasil `queryClient.getQueriesData({ queryKey })`: larik [kunciKueri, jawaban]. Kunci kueri berbentuk
+ * ['kepala-sekolah', id, jenis, ...]. Topik yang belum dimuat memakai `cara` null (layar menulis petunjuk membuka layar terkait).
+ */
+export function kumpulCaraHitung(entri) {
+  const hasil = new Map(TOPIK_BANTUAN.map((t) => [t.kunci, { ...t, sumber: null, cara: null }]));
+  const isi = (kunci, sumber, cara) => {
+    const sasaran = hasil.get(kunci);
+    if (!sasaran || sasaran.cara || !teksKosong(cara)) return;
+    sasaran.cara = teksKosong(cara);
+    sasaran.sumber = teksKosong(sumber);
+  };
+  (Array.isArray(entri) ? entri : []).forEach(([kunciKueri, jawaban]) => {
+    if (!jawaban || !Array.isArray(kunciKueri)) return;
+    const jenis = kunciKueri[2];
+    const meta = jawaban.meta ?? {};
+    if (jenis === 'ringkasan' && adalahObjekBiasaLokal(jawaban.data)) {
+      Object.entries(jawaban.data).forEach(([nama, blok]) => {
+        if (adalahObjekBiasaLokal(blok)) isi(nama, nama === 'hari' ? meta.sumber : blok.sumber, blok.cara_hitung);
+      });
+    } else if (jenis === 'tren') isi('tren', meta.sumber, meta.cara_hitung);
+    else if (jenis === 'per-kelas') isi('per-kelas', meta.sumber, meta.cara_hitung);
+    else if (jenis === 'pmb') isi('pmb', meta.sumber, meta.cara_hitung);
+    else if (jenis === 'perlu-perhatian' && adalahJenisPerhatian(kunciKueri[3])) isi(kunciKueri[3], meta.sumber, meta.cara_hitung);
+  });
+  return [...hasil.values()];
+}
+
+function adalahObjekBiasaLokal(nilai) {
+  return nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
+}
+
+/** Definisi baku yang tertulis di layar Bantuan (kontrak bagian 39.3). */
+export const DEFINISI_BANTUAN = Object.freeze([
+  { kunci: 'hari-sekolah', judul: 'Hari sekolah', isi: 'Hari sekolah adalah hari yang menandai alpa menurut kalender sekolah. Perhitungan mengikuti hari-hari itu, bukan sekadar hari kalender; Sabtu atau Minggu ikut dihitung bila kalender sekolah menandainya.' },
+  { kunci: 'beruntun', judul: 'Absen beruntun', isi: 'Dihitung atas hari sekolah, jadi hari yang bukan hari sekolah menurut kalender tidak memutus rentetan. Contoh: bila Sabtu dan Minggu bukan hari sekolah, alpa Kamis, Jumat, lalu Senin dihitung 3 hari beruntun.' },
+  { kunci: 'ambang', judul: 'Ambang bawaan', isi: 'Absen beruntun sejak 3 hari sekolah, absen tinggi sejak 10 persen hari sekolah dalam satu bulan, terlambat berulang sejak 3 hari.' },
+  { kunci: 'rentang', judul: 'Rentang bawaan', isi: 'Absen tinggi memakai bulan berjalan. Absen beruntun dan terlambat berulang memakai 30 hari terakhir.' },
+  { kunci: 'pekan-efektif', judul: 'Pekan efektif', isi: 'Pekan Senin sampai Minggu dihitung efektif bila hari efektifnya sedikitnya separuh dari hari sekolah satu pekan penuh menurut pola mingguan. Nomor pekan dihitung sejak awal semester aktif; pekan yang tidak efektif mengulang nomor sebelumnya.' },
+  { kunci: 'libur', judul: 'Hari libur', isi: 'Pada hari libur menurut kalender, angka kehadiran kosong dan ditulis sebagai hari libur, bukan nol dan bukan belum absen. Hari masuk tanpa angka ditulis sebagai belum ada data kehadiran.' },
+  { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang.' },
+  { kunci: 'izin', judul: 'Izin menunggu', isi: 'Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; kepala sekolah tidak memutus izin di sini.' },
+]);
+
+export const TIDAK_DITAMPILKAN = Object.freeze([
+  'Isi kasus BK. Hanya hitungan pengaduan terbuka yang tampil.',
+  'Peringkat guru belum tersedia.',
+  'Nama murid hanya tampil di layar Murid Perlu Perhatian. Akses lihat daftar nama tercatat di audit, tanpa nama.',
+]);

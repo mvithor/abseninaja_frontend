@@ -19,7 +19,7 @@ const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
   const theme = useTheme();
 
   const itemIcon =
-    level > 1 ? <Icon stroke={1.5} size="1rem" /> : <Icon stroke={1.5} size="1.3rem" />;
+    level > 1 ? <Icon stroke={1.5} size="1rem" aria-hidden="true" /> : <Icon stroke={1.5} size="1.3rem" aria-hidden="true" />;
 
   const ListItemStyled = styled(ListItem)(({ theme }) => ({
     whiteSpace: 'nowrap',
