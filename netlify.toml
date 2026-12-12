@@ -21,3 +21,13 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "SAMEORIGIN"
+
+# Halaman publik verifikasi dokumen (VD-W). Nomor dokumen ada di jalur dan kode cek di fragmen; sebelum meta di halaman aktif
+# (setelah bundel dimuat), permintaan aset awal dapat membawa nomor pada Referer. Header ini berlaku sejak respons HTML pertama
+# (rewrite SPA ke index.html memakai jalur permintaan asli). Ditulis SETELAH blok umum agar menang untuk Referrer-Policy.
+[[headers]]
+  for = "/verifikasi/*"
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
