@@ -21,11 +21,14 @@ import {
 } from 'src/components/jurnal-bk/jurnalConfig';
 import { formatTanggalYMD, parseTanggalYMD } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { galatTanggalJurnal, tanggalAwalJurnal } from './tanggalJurnal';
 
 const MIN_JUDUL = 5;
 
-const dariEntri = (entri, siswaAwal, awal = {}) => ({
-  tanggal: entri ? parseTanggalYMD(entri.tanggal) : new Date(),
+// `hariIniYMD`: hari ini di zona sekolah. Catatan baru dimulai dari hari sekolah, bukan jam peramban; tanggal eksplisit
+// dari sumber lain (`awal.tanggal`, mis. jadwal konseling) menimpanya.
+const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
+  tanggal: tanggalAwalJurnal(entri, hariIniYMD),
   jam_mulai: entri?.jam_mulai || '',
   jam_selesai: entri?.jam_selesai || '',
   siswa: entri?.siswa || siswaAwal || [],
@@ -46,11 +49,12 @@ const dariEntri = (entri, siswaAwal, awal = {}) => ({
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
 const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitting }) => {
-  const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal));
+  // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
+  const zonaSekolah = useSchoolTimezone();
+  const hariIniYMD = hariIniDi(zonaSekolah);
+  const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal, hariIniYMD));
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
-  // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
-  const hariIniYMD = hariIniDi(useSchoolTimezone());
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
   const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
@@ -73,6 +77,13 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
     setDicoba(true);
     if (Object.values(salah).some(Boolean) || !form.tanggal) {
       setError('Lengkapi isian yang ditandai merah.');
+      return;
+    }
+    // Validasi ulang terhadap hari sekolah SAAT KIRIM (formulir dapat terbuka melewati tengah malam atau memuat tanggal awal
+    // dari sumber lain), bukan hasil render lama.
+    const galatTanggal = galatTanggalJurnal(form.tanggal, hariIniDi(zonaSekolah));
+    if (galatTanggal) {
+      setError(galatTanggal);
       return;
     }
     if (form.jam_selesai && form.jam_selesai <= form.jam_mulai) {
