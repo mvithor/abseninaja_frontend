@@ -17,7 +17,12 @@ import {
 export const URL_WALI = '/dashboard/wali';
 export const URL_DATA_ANAK = `${URL_WALI}/data-anak`;
 
-export const MENU_WALI = [
+// "Isi Data Anak" (DataAnakWali, IsiDataWali) memanggil /api/v1/wali/*, yang BELUM ada di backend. Selama false: menu ini
+// dan kartunya di Beranda tidak tampil, rute `data-anak` dan `isi/...` kembali ke beranda, dan tidak ada permintaan /wali/.
+// Ubah menjadi true sesudah rute backend tersedia (dan sesuaikan uji "penanda bawaan" di kesiapanIsiDataAnak.test.js).
+export const ISI_DATA_ANAK_SIAP = false;
+
+const SEMUA_MENU_WALI = [
   { kode: 'beranda', label: 'Beranda', path: URL_WALI, ikon: IconHome, ponsel: true, desktop: true },
   { kode: 'kehadiran', label: 'Kehadiran', path: `${URL_WALI}/kehadiran`, ikon: IconCalendarCheck, ponsel: true, desktop: true },
   { kode: 'jadwal', label: 'Jadwal', path: `${URL_WALI}/jadwal`, ikon: IconClock, ponsel: true, desktop: true },
@@ -29,6 +34,8 @@ export const MENU_WALI = [
   { kode: 'guru', label: 'Guru & Staff', path: `${URL_WALI}/guru`, ikon: IconSchool, sub: 'Wali kelas, guru mapel, dan staf' },
   { kode: 'data-anak', label: 'Isi Data Anak', path: URL_DATA_ANAK, ikon: IconForms, sub: 'Ekonomi, alamat, kesehatan, transportasi' },
 ];
+
+export const MENU_WALI = SEMUA_MENU_WALI.filter((m) => ISI_DATA_ANAK_SIAP || m.kode !== 'data-anak');
 
 export const MENU_LAINNYA = { kode: 'lainnya', label: 'Lainnya', path: `${URL_WALI}/lainnya`, ikon: IconDots };
 

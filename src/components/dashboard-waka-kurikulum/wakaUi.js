@@ -15,4 +15,3 @@ export const persen = (bagian, total) => (total ? Math.round((bagian / total) * 
 
 /** Dokumen yang sudah diunggah (apa pun statusnya) = total − belum diunggah. Sama dengan definisi kelengkapan server. */
 export const terunggah = (r) => (r?.total || 0) - (r?.belum_unggah || 0);
-

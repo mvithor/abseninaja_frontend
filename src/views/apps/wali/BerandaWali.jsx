@@ -12,7 +12,7 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useJadwalHariIni, useNotifikasi, useStatusHariIni, useTugas } from 'src/components/wali-mobile/useMobileWali';
 import { useDaftarAnak } from 'src/components/wali-data/useAnakWali';
 import { ChipStatus, KartuSesiPantau, KartuWali, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
-import { MENU_WALI, URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
+import { ISI_DATA_ANAK_SIAP, MENU_WALI, URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
 
 const JARAK = { xs: 2, lg: 2.5 };
 
@@ -189,9 +189,11 @@ const IsianDataRingkas = () => {
 
 // ─── Akses cepat ─────────────────────────────────────────────────────────────
 
+const BUTIR_AKSES_CEPAT = MENU_WALI.filter((m) => !m.ponsel && m.kode !== 'data-anak').concat(MENU_WALI.filter((m) => m.kode === 'data-anak')).slice(0, 6);
+
 const AksesCepat = () => (
-  <Box component="nav" aria-label="Akses cepat" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(4, 1fr)', sm: 'repeat(6, 1fr)' }, gap: 1, ...masukBertahap(40) }}>
-    {MENU_WALI.filter((m) => !m.ponsel && m.kode !== 'data-anak').concat(MENU_WALI.filter((m) => m.kode === 'data-anak')).slice(0, 6).map((m, i) => {
+  <Box component="nav" aria-label="Akses cepat" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(4, 1fr)', sm: `repeat(${BUTIR_AKSES_CEPAT.length}, 1fr)` }, gap: 1, ...masukBertahap(40) }}>
+    {BUTIR_AKSES_CEPAT.map((m, i) => {
       const Ikon = m.ikon;
       return (
         <ButtonBase key={m.kode} component={RouterLink} to={m.path} sx={{ flexDirection: 'column', gap: 0.75, py: 1, borderRadius: '18px', display: { xs: i > 3 ? 'none' : 'flex', sm: 'flex' } }}>
@@ -224,7 +226,7 @@ const BerandaWali = () => {
               <KartuSesiPantau sesi={status} pesan={pesan} />
             </Grid>
             <Grid size={{ xs: 12, lg: 4 }}>
-              <IsianDataRingkas />
+              {ISI_DATA_ANAK_SIAP && <IsianDataRingkas />}
             </Grid>
           </Grid>
         ) : (
@@ -240,7 +242,7 @@ const BerandaWali = () => {
               <Grid size={{ xs: 12, lg: 4 }} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, alignContent: 'start' }}>
                 <TugasRingkas />
                 <NotifRingkas />
-                <IsianDataRingkas />
+                {ISI_DATA_ANAK_SIAP && <IsianDataRingkas />}
               </Grid>
             </Grid>
           </>

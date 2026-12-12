@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "src/components/protected-route/ProtectedRoutes";
 import PanggungRute from "src/components/glass/PanggungRute";
+import { ISI_DATA_ANAK_SIAP, URL_WALI } from "src/apps/wali/navWali";
 import GerbangMasukLad from "src/components/protected-route/GerbangMasukLad";
 import GerbangKonteksBk from "src/components/pemetaan-siswa/GerbangKonteksBk";
 import GerbangKonteksKantin from "src/apps/admin-kantin/GerbangKonteksKantin";
@@ -463,8 +464,9 @@ const Router = [
                 element: <LayoutWali />,
                 children: [
                     { path: '', element: <BerandaWali /> },
-                    { path: 'data-anak', element: <DataAnakWali /> },
-                    { path: 'isi/:siswaId/:bagian', element: <IsiDataWali /> },
+                    // Isian data anak menunggu backend (lihat ISI_DATA_ANAK_SIAP); selama itu rutenya kembali ke beranda.
+                    { path: 'data-anak', element: ISI_DATA_ANAK_SIAP ? <DataAnakWali /> : <Navigate to={URL_WALI} replace /> },
+                    { path: 'isi/:siswaId/:bagian', element: ISI_DATA_ANAK_SIAP ? <IsiDataWali /> : <Navigate to={URL_WALI} replace /> },
                     { path: 'kehadiran', element: <KehadiranWali /> },
                     { path: 'jadwal', element: <JadwalWali /> },
                     { path: 'tugas', element: <TugasWali /> },
