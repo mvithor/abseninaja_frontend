@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PESAN_BENTUK_ASING, PESAN_LAYANAN_TIDAK_TERSEDIA, PESAN_TERLALU_SERING, ambilHariIni, ambilJamKerja, ambilPengaturan,
+  PESAN_BENTUK_ASING, PESAN_HASIL_TIDAK_PASTI, PESAN_LAYANAN_TIDAK_TERSEDIA, PESAN_TERLALU_SERING, pesanGalatTulis, ambilHariIni, ambilJamKerja, ambilPengaturan,
   ambilRekap, ambilRiwayatPegawai, ambilRiwayatSaya, bacaGalat, hapusJamKerja, kirimKoreksi, kirimMasuk, kirimPulang,
   simpanPengaturan, tambahJamKerja, ubahJamKerja, ulangiMuat,
 } from './apiPresensiPegawai.js';
@@ -134,6 +134,35 @@ describe('bacaGalat', () => {
     assert.equal(sesi.perluMasukUlang, true);
     assert.equal(sesi.fiturMati, false);
     assert.equal(bacaGalat(galatHttp(403, { msg: 'Akses ditolak.', kode: 'AKSES_DITOLAK' })).fiturMati, false);
+  });
+
+  it('403 otorisasi tanpa kode BUKAN fitur mati: tampil sebagai galat akses dengan msg server', () => {
+    for (const msg of [
+      'Akses ditolak', 'Akses ditolak.', 'Forbidden: Anda tidak memiliki akses yang diperlukan', 'Sekolah tidak terverifikasi',
+    ]) {
+      const info = bacaGalat(galatHttp(403, { msg }));
+      assert.equal(info.fiturMati, false, msg);
+      assert.equal(info.perluMasukUlang, false, msg);
+      assert.equal(info.pesan, msg);
+      assert.equal(info.tanpaUlang, true);
+    }
+    // kontrol positif: pesan gerbang fitur tetap dikenali, dengan atau tanpa titik akhir
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.' })).fiturMati, true);
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Fitur presensi_pegawai tidak aktif untuk sekolah ini' })).fiturMati, true);
+    // fitur lain yang mati bukan keadaan presensi
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Fitur lad tidak aktif untuk sekolah ini.' })).fiturMati, false);
+    // 403 tanpa body
+    assert.equal(bacaGalat(galatHttp(403, undefined)).fiturMati, false);
+  });
+
+  it('pesan galat tulis: 503 menampilkan layanan tidak tersedia, 5xx lain dan putus jaringan hasil belum pasti', () => {
+    assert.equal(pesanGalatTulis(bacaGalat(galatHttp(503, { msg: 'Layanan presensi sementara tidak tersedia.' }))), PESAN_LAYANAN_TIDAK_TERSEDIA);
+    assert.equal(pesanGalatTulis(bacaGalat(galatHttp(500, { msg: 'x' }))), PESAN_HASIL_TIDAK_PASTI);
+    assert.equal(pesanGalatTulis(bacaGalat(galatHttp(504, {}))), PESAN_HASIL_TIDAK_PASTI);
+    assert.equal(pesanGalatTulis(bacaGalat(new Error('Network Error'))), PESAN_HASIL_TIDAK_PASTI);
+    assert.equal(pesanGalatTulis(bacaGalat(galatHttp(409, { msg: 'Hari ini libur.', kode: 'LIBUR' }))), 'Hari ini libur.');
+    // 503 tetap hasil belum pasti secara klasifikasi (layar memuat ulang data)
+    assert.equal(bacaGalat(galatHttp(503, {})).hasilTidakPasti, true);
   });
 
   it('503 memakai teks baku; 5xx dan tanpa respons adalah hasil belum pasti', () => {
