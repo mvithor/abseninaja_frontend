@@ -26,6 +26,7 @@ import {
   perbaruiStatusSesiDiCache,
 } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 import axiosInstance from 'src/utils/axiosInstance';
+import { rekamSesi } from 'src/utils/cacheSesi';
 
 const WhatsAppList = () => {
   const [page, setPage] = useState(0);
@@ -66,6 +67,9 @@ const WhatsAppList = () => {
 
     let dibatalkan = false;
     let lepasSoket = null;
+    // Sesi dicatat saat efek dimulai: impor asinkron yang selesai sesudah sesi berakhir (komponen masih terpasang) tidak
+    // memasang konsumen dan tidak menyambung soket.
+    const sesiMasihSah = rekamSesi();
     const sesiCocok = (sekolahId) => String(sesiAktifRef.current) === String(sekolahId);
 
     const handleQr = ({ sekolah_id, qr }) => {
@@ -110,7 +114,7 @@ const WhatsAppList = () => {
 
     import('src/utils/socket')
       .then((mod) => {
-        if (dibatalkan) return;
+        if (dibatalkan || !sesiMasihSah()) return;
         lepasSoket = mod.pakaiSoket({
           qr: handleQr,
           sessionConnected: handleConnected,
@@ -149,6 +153,7 @@ const WhatsAppList = () => {
 
   const handleConnect = async (sekolahId) => {
     if (fiturAktif !== true) return;
+    const sesiMasihSah = rekamSesi();
     try {
       setCurrentSessionId(String(sekolahId));
       setLoadingConnect(true);
@@ -156,6 +161,7 @@ const WhatsAppList = () => {
       setQrCode('');
       await axiosInstance.get(`/api/v1/admin-sekolah/wa/${sekolahId}/qr`);
     } catch (err) {
+      if (!sesiMasihSah()) return;
       tanganiGalatAksi(err, 'Gagal memulai koneksi WhatsApp.');
       setLoadingConnect(false);
       setOpenQrDialog(false);
@@ -164,9 +170,13 @@ const WhatsAppList = () => {
 
   const handleLogout = async (sekolahId) => {
     if (fiturAktif !== true) return;
+    // DELETE yang lambat selesai sesudah sesi berakhir atau berganti: cache status (yang mungkin sudah diisi ulang akun lain)
+    // tidak diperbarui dan tidak ada pesan.
+    const sesiMasihSah = rekamSesi();
     try {
       setLoadingLogout(true);
       await axiosInstance.delete(`/api/v1/admin-sekolah/wa/${sekolahId}/logout`);
+      if (!sesiMasihSah()) return;
       queryClient.setQueryData(
         QUERY_KEY_WHATSAPP_STATUS,
         (prev) => perbaruiStatusSesiDiCache(prev, sekolahId, 'disconnected'),
@@ -174,6 +184,7 @@ const WhatsAppList = () => {
       setSuccess('Berhasil keluar dari sesi WhatsApp.');
       setCurrentSessionId(null);
     } catch (err) {
+      if (!sesiMasihSah()) return;
       tanganiGalatAksi(err, 'Gagal keluar dari sesi WhatsApp.');
     } finally {
       setLoadingLogout(false);
@@ -182,14 +193,17 @@ const WhatsAppList = () => {
 
   const handleShowQR = async (sekolahId) => {
     if (fiturAktif !== true) return;
+    const sesiMasihSah = rekamSesi();
     try {
       setCurrentSessionId(String(sekolahId));
       const response = await axiosInstance.get(`/api/v1/admin-sekolah/wa/${sekolahId}/qr`);
+      if (!sesiMasihSah()) return;
       if (response.data?.qr) {
         setQrCode(response.data.qr);
         setOpenQrDialog(true);
       }
     } catch (err) {
+      if (!sesiMasihSah()) return;
       tanganiGalatAksi(err, 'Gagal mengambil kode QR WhatsApp.');
     }
   };

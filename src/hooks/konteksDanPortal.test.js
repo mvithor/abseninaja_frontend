@@ -123,7 +123,6 @@ describe('konteks: identitas otorisasi berubah', () => {
   let tahan;
   let dispatchDicatat;
   let user;
-  let lepaskan;
 
   /** Hook useKonteks dijalankan dengan useQuery yang memakai QueryObserver nyata per kunci. */
   function jalankanHook() {
@@ -148,7 +147,6 @@ describe('konteks: identitas otorisasi berubah', () => {
 
   beforeEach(() => {
     dispatchDicatat = [];
-    lepaskan = [];
     klien = { panggilan: [] };
     tahan = null;
     globalThis.__klien = {

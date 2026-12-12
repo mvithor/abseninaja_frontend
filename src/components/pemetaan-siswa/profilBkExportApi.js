@@ -1,4 +1,5 @@
 import axiosInstance from 'src/utils/axiosInstance';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import { BK_API } from './pemetaanConfig';
 
 // Ekspor PDF profil siswa BK (pemetaan + riwayat permasalahan). PDF dirender backend dan
@@ -28,8 +29,11 @@ const pesanError = async (error) => {
  * @param {boolean} [opts.includeRahasia=false] sertakan isi catatan rahasia milik BK pengunduh
  * @param {boolean} [opts.inline=false] buka di tab baru (pratinjau) alih-alih unduh
  * @param {string} [opts.namaSiswa] untuk nama file cadangan
+ * @returns {Promise<string|null>} nama berkas; null bila sesi berakhir selagi menunggu (tidak ada yang dibuka)
  */
 export const exportProfilBkPdf = async (siswaId, { includeRiwayat = true, includeRahasia = false, inline = false, namaSiswa } = {}) => {
+  // Sesi dicatat saat permintaan dimulai: Blob dari sesi yang sudah berakhir tidak dibuka (tanpa unduhan, tanpa tab baru).
+  const sesiMasihSah = rekamSesi();
   let response;
   try {
     response = await axiosInstance.get(`${BK_API}/pemetaan/siswa/${siswaId}/export`, {
@@ -37,9 +41,11 @@ export const exportProfilBkPdf = async (siswaId, { includeRiwayat = true, includ
       responseType: 'blob',
     });
   } catch (error) {
+    if (!sesiMasihSah()) return null;
     throw new Error(await pesanError(error));
   }
 
+  if (!sesiMasihSah()) return null;
   if (!(response.headers?.['content-type'] || '').includes('application/pdf')) {
     throw new Error('Gagal membuat dokumen, coba lagi.');
   }

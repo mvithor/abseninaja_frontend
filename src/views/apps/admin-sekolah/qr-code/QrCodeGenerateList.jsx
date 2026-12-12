@@ -27,6 +27,7 @@ import {
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { rekamSesi } from 'src/utils/cacheSesi';
 
 const LARIK_KOSONG = Object.freeze([]);
 
@@ -124,6 +125,8 @@ const QrCodeGenerateList = () => {
     }
 
     kunciUnduhKelasRef.current = true;
+    // Sesi dicatat saat unduhan dimulai: berkas tidak dibuka dan galat tidak ditampilkan bila sesi berakhir selama GET.
+    const sesiMasihSah = rekamSesi();
     setError('');
     setSedangUnduhKelas(true);
     try {
@@ -135,11 +138,12 @@ const QrCodeGenerateList = () => {
         }
       );
 
+      if (!sesiMasihSah()) return;
       const namaBerkas = namaBerkasZipKelas(selectedKelas, kelasOptions);
       picuUnduhBlob(new Blob([response.data], { type: 'application/zip' }), namaBerkas);
     } catch (err) {
       const info = await bacaGalatKartuPelajar(err, 'kelas');
-      if (!info.dibatalkan) setError(info.pesan);
+      if (!info.dibatalkan && sesiMasihSah()) setError(info.pesan);
     } finally {
       kunciUnduhKelasRef.current = false;
       setSedangUnduhKelas(false);
@@ -156,14 +160,16 @@ const QrCodeGenerateList = () => {
     }
 
     kunciUnduhSiswaRef.current = true;
+    const sesiMasihSah = rekamSesi();
     setPratinjau((prev) => (prev ? { ...prev, galatUnduh: '' } : prev));
     setSedangUnduhSiswa(true);
     try {
       const response = await axiosInstance.get(permintaan.url, permintaan.opsi);
+      if (!sesiMasihSah()) return;
       picuUnduhBlob(new Blob([response.data], { type: 'image/png' }), permintaan.namaBerkas);
     } catch (err) {
       const info = await bacaGalatKartuPelajar(err, 'siswa');
-      if (!info.dibatalkan) {
+      if (!info.dibatalkan && sesiMasihSah()) {
         setPratinjau((prev) => (prev ? { ...prev, galatUnduh: info.pesan } : prev));
       }
     } finally {
