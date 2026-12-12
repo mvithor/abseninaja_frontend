@@ -11,6 +11,8 @@ import { buatRuteAktivasi } from "./ruteAktivasi";
 import { JALUR_VERIFIKASI } from "../apps/verifikasi-dokumen/aturanVerifikasi";
 import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
+import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
+import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -431,7 +433,7 @@ const Router = [
                 path: 'akun',
                 element: <ProtectedRoute />,
                 children: [
-                    { path: 'ganti-password', element: <GantiPassword /> },
+                    { path: 'ganti-password', element: <GerbangGantiSandiAkun><GantiPassword /></GerbangGantiSandiAkun> },
                 ]
             },
             {
@@ -579,7 +581,7 @@ const Router = [
                     { path: 'prestasi-Institusi/edit/:id', element: <PrestasiMadrasahEdit/> },
                     // Agenda Akademik
                     { path: 'agenda-akademik', element: <AgendaList/> },
-                    { path: 'presensi-pegawai', element: <PengaturanPresensiPegawai/> },
+                    { path: 'presensi-pegawai', element: <GerbangFiturPresensi portalAsal="admin-sekolah"><PengaturanPresensiPegawai/></GerbangFiturPresensi> },
                     // Tambah dan ubah hanya lewat dialog; tautan lama ke halaman form dialihkan ke daftar.
                     { path: 'agenda-akademik/tambah', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
                     { path: 'agenda-akademik/edit/:id', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
@@ -798,7 +800,7 @@ const Router = [
                     { path: 'kehadiran-murid', element: <KepsekKehadiranMurid /> },
                     { path: 'murid-perlu-perhatian', element: <KepsekMuridPerluPerhatian /> },
                     { path: 'kinerja-guru', element: <KepsekKinerjaGuru /> },
-                    { path: 'kehadiran-pegawai', element: <KehadiranPegawai /> },
+                    { path: 'kehadiran-pegawai', element: <GerbangFiturPresensi portalAsal="kepala-sekolah"><KehadiranPegawai /></GerbangFiturPresensi> },
                     { path: 'pmb', element: <KepsekPmb /> },
                     { path: 'bantuan', element: <KepsekBantuan /> },
                 ]
@@ -807,8 +809,14 @@ const Router = [
                 path: 'dashboard/presensi-pegawai',
                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
                 children: [
-                    { path: '', element: <PresensiHariIni /> },
-                    { path: 'riwayat', element: <RiwayatPresensi /> },
+                    // Portal presensi: sesi yang menyatakan fitur mati tidak memasang halaman (tanpa GET).
+                    {
+                        element: <GerbangFiturPresensi portalAsal="presensi-pegawai" />,
+                        children: [
+                            { path: '', element: <PresensiHariIni /> },
+                            { path: 'riwayat', element: <RiwayatPresensi /> },
+                        ],
+                    },
                 ]
             },
             {
