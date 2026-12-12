@@ -9,6 +9,14 @@ export const tenggatVerifikasi = {
   catat(detik, kini = Date.now()) {
     sampaiMs = Math.max(sampaiMs, kini + detik * 1000);
   },
+  /** Batas absolut tenggat (ms sejak epoch); 0 bila tidak ada. */
+  sampai() {
+    return sampaiMs;
+  },
+  /** Sisa milidetik; 0 bila tidak ada tenggat. */
+  sisaMs(kini = Date.now()) {
+    return Math.max(0, sampaiMs - kini);
+  },
   /** Sisa detik (dibulatkan ke atas); 0 bila tidak ada tenggat. */
   sisaDetik(kini = Date.now()) {
     return Math.max(0, Math.ceil((sampaiMs - kini) / 1000));

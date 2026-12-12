@@ -30,6 +30,17 @@ test('Router.jsx: rute verifikasi di grup BlankLayout, sebelum wildcard, tanpa P
   assert.doesNotMatch(grupPenuh, /VerifikasiDokumen/);
 });
 
+test('Router.jsx: penangkap kode dipasang saat modul dimuat (sebelum BrowserRouter membaca lokasi), tanpa menyentuh index.jsx', () => {
+  assert.match(router, /import \{ pasangPenangkapKode \} from "\.\.\/apps\/verifikasi-dokumen\/penangkapKode";/);
+  const panggilan = router.indexOf('\npasangPenangkapKode();');
+  assert.ok(panggilan > -1, 'dipanggil di tingkat modul');
+  assert.ok(panggilan < router.indexOf('const Router = ['), 'sebelum susunan rute dibuat');
+  const indeks = readFileSync(fileURLToPath(new URL('../index.jsx', import.meta.url)), 'utf8');
+  assert.match(indeks, /import Router from '\.\/routes\/Router';/);
+  assert.ok(indeks.indexOf("import Router from './routes/Router'") < indeks.indexOf('createRoot('), 'Router dievaluasi sebelum render pertama');
+  assert.doesNotMatch(indeks, /penangkapKode|verifikasi-dokumen/);
+});
+
 test('Router.jsx: halaman dimuat lazy lewat Loadable dari views/verifikasi-dokumen', () => {
   assert.match(router, /const VerifikasiDokumen = Loadable\(lazy\(\(\) => import\('\.\.\/views\/verifikasi-dokumen\/VerifikasiDokumen'\)\)\);/);
 });

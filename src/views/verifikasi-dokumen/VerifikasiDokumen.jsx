@@ -79,36 +79,65 @@ function HasilDokumen({ dokumen, judulRef }) {
   );
 }
 
-function FormKode({ nilai, setNilai, terkunci, onPeriksa }) {
+const ID_KODE = 'kode-cek';
+const ID_BANTUAN = 'kode-cek-bantuan';
+
+function FormKode({
+  nilai, setNilai, terkunci, sisaTunggu, onPeriksa,
+}) {
   const [galat, setGalat] = useState('');
+  const inputRef = useRef(null);
   const kirim = (peristiwa) => {
     peristiwa.preventDefault();
     if (terkunci) return;
-    if (normalisasiKode(nilai) === '') { setGalat(PESAN.kodeKosong); return; }
+    const tolak = (pesan) => {
+      setGalat(pesan);
+      // Fokus kembali ke kolom agar pembaca layar mengumumkan galatnya lewat `aria-describedby` dan `role="alert"`.
+      inputRef.current?.focus();
+    };
+    if (normalisasiKode(nilai) === '') { tolak(PESAN.kodeKosong); return; }
     const kode = kodeBerstrip(nilai);
-    if (kode === null) { setGalat(PESAN.kodeBentuk); return; }
+    if (kode === null) { tolak(PESAN.kodeBentuk); return; }
     setGalat('');
     setNilai('');
     onPeriksa(kode);
   };
+  const ada = galat !== '';
   return (
     <Box component="form" onSubmit={kirim} noValidate displayPrint="none" sx={{ mt: 2 }}>
       <TextField
+        id={ID_KODE}
         label="Kode cek"
         value={nilai}
         onChange={(peristiwa) => setNilai(formatKetikan(peristiwa.target.value))}
-        error={galat !== ''}
-        helperText={galat || 'Tercetak di halaman terakhir PDF, berformat ABCD-EFGH-JKMN.'}
+        error={ada}
         placeholder="ABCD-EFGH-JKMN"
         autoComplete="off"
         fullWidth
+        inputRef={inputRef}
         slotProps={{
           htmlInput: {
-            autoComplete: 'off', autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false, maxLength: 14,
+            autoComplete: 'off',
+            autoCapitalize: 'characters',
+            autoCorrect: 'off',
+            spellCheck: false,
+            maxLength: 14,
+            'aria-invalid': ada,
+            'aria-describedby': ID_BANTUAN,
             style: { fontFamily: 'monospace', letterSpacing: '0.08em' },
           },
         }}
       />
+      <Typography
+        id={ID_BANTUAN}
+        role={ada ? 'alert' : undefined}
+        variant="body2"
+        color="text.secondary"
+        sx={{ mt: 0.75, fontWeight: ada ? 600 : 400, color: ada ? 'text.primary' : undefined }}
+      >
+        {galat || 'Tercetak di halaman terakhir PDF, berformat ABCD-EFGH-JKMN.'}
+      </Typography>
+      {sisaTunggu > 0 && <Typography sx={{ mt: 1.5 }}>{pesanTunggu(sisaTunggu)}</Typography>}
       <Button type="submit" variant="contained" fullWidth disabled={terkunci} sx={{ mt: 2 }}>Periksa</Button>
     </Box>
   );
@@ -117,11 +146,13 @@ function FormKode({ nilai, setNilai, terkunci, onPeriksa }) {
 function Halaman({ nomor, klien }) {
   usePetaHalaman();
   const {
-    fase, dokumen, pesan, asal, sisaDetik, fokus, periksa, cobaLagi,
+    fase, dokumen, pesan, asal, nomorBenar, terkunci, sisaDetik, fokus, periksa, cobaLagi,
   } = useVerifikasiDokumen({ nomor, klien });
   const judulRef = useRef(null);
   const [nilaiKode, setNilaiKode] = useState('');
-  const propForm = { nilai: nilaiKode, setNilai: setNilaiKode, onPeriksa: periksa };
+  const propForm = {
+    nilai: nilaiKode, setNilai: setNilaiKode, onPeriksa: periksa, sisaTunggu: sisaDetik,
+  };
 
   // Sesudah jawaban (atau penolakan karena tenggat): fokus ke judul hasil atau pesan galat.
   useEffect(() => {
@@ -130,7 +161,7 @@ function Halaman({ nomor, klien }) {
 
   const memuat = fase === 'memuat';
   const tunggu = fase === 'tunggu';
-  const tungguAktif = tunggu && sisaDetik > 0;
+  const tungguAktif = tunggu && terkunci;
 
   let isi = null;
   if (fase === 'ok') {
@@ -142,7 +173,7 @@ function Halaman({ nomor, klien }) {
           <IconAlertTriangle size={28} aria-hidden="true" color="currentColor" style={{ flexShrink: 0 }} />
           <Typography component="h2" tabIndex={-1} ref={judulRef} sx={{ ...gayaJudulHasil, fontSize: '1.125rem' }}>{PESAN.tidakDitemukan}</Typography>
         </Box>
-        <FormKode {...propForm} terkunci={false} />
+        {nomorBenar && <FormKode {...propForm} terkunci={terkunci} />}
       </>
     );
   } else if (fase === 'sibuk' || fase === 'galat' || tunggu) {
@@ -168,7 +199,7 @@ function Halaman({ nomor, klien }) {
           <IconInfoCircle size={24} aria-hidden="true" color="currentColor" style={{ flexShrink: 0, marginTop: 2 }} />
           <Typography>Masukkan kode cek untuk memeriksa keaslian dokumen ini.</Typography>
         </Box>
-        <FormKode {...propForm} terkunci={false} />
+        <FormKode {...propForm} terkunci={terkunci} />
       </>
     );
   } else if (memuat && asal === 'formulir') {
@@ -193,9 +224,11 @@ function Halaman({ nomor, klien }) {
         }}
       >
         <Typography component="h1" variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>{JUDUL_HALAMAN}</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
-          Nomor dokumen: <Box component="span" sx={{ fontFamily: 'monospace' }}>{nomor}</Box>
-        </Typography>
+        {nomorBenar && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
+            Nomor dokumen: <Box component="span" sx={{ fontFamily: 'monospace' }}>{nomor}</Box>
+          </Typography>
+        )}
         <Box role="status" aria-live="polite" sx={{ minHeight: memuat ? 40 : 0 }}>
           {memuat && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -215,7 +248,8 @@ function Halaman({ nomor, klien }) {
 
 const VerifikasiDokumen = ({ klien }) => {
   const { nomor } = useParams();
-  // `key`: berpindah ke nomor lain memasang ulang halaman, sehingga fragmen dibaca dan satu GET dikirim lagi.
+  // `key`: berpindah ke nomor lain memasang ulang halaman (state dan permintaan lama dibuang). Tautan baru untuk nomor yang
+  // SAMA ditangani hook lewat penangkapKode, tanpa pemasangan ulang.
   return <Halaman key={nomor} nomor={nomor ?? ''} klien={klien} />;
 };
 

@@ -1,10 +1,11 @@
 // Klien API publik: dijalankan lewat axios SUNGGUHAN dengan adapter tiruan di bawahnya, sehingga `validateStatus`,
 // serialisasi `params`, dan header yang sebenarnya terkirim ikut teruji.
-import test, { before, beforeEach } from 'node:test';
+import test, { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { bundelUji } from './bundelUji.js';
+import { pasangDomUji } from '../../utils/ujiDom.js';
 
 let m;
 before(async () => {
@@ -44,6 +45,10 @@ test('klien: konfigurasi tipis, tanpa interceptor dan tanpa kredensial', () => {
   const k = m.klienVerifikasi;
   assert.equal(k.defaults.baseURL, 'http://api.tiruan.test');
   assert.equal(k.defaults.withCredentials, false);
+  assert.equal(k.defaults.withXSRFToken, false);
+  assert.equal(k.defaults.xsrfCookieName, null);
+  assert.equal(k.defaults.xsrfHeaderName, null);
+  assert.deepEqual(k.defaults.adapter, ['fetch', 'xhr'], 'fetch didahulukan: credentials omit benar-benar menghilangkan cookie origin sama');
   assert.equal(k.defaults.timeout, 15000);
   assert.equal(k.interceptors.request.handlers.length, 0);
   assert.equal(k.interceptors.response.handlers.length, 0);
@@ -91,12 +96,26 @@ test('404 seragam: satu hasil untuk semua penolakan, tanpa membedakan sebab', as
   assert.deepEqual(b, { jenis: 'tidak-ditemukan' });
 });
 
-test('masukan berbentuk salah (kode kosong, pendek, nomor kosong) ditolak lokal dengan hasil yang sama, tanpa permintaan', async () => {
+test('masukan berbentuk salah (kode kosong atau pendek) ditolak lokal dengan hasil yang sama, tanpa permintaan', async () => {
   pasangJaringan(() => ({ status: 200, data: dokumen() }));
-  for (const [nomor, kode] of [[NOMOR, ''], [NOMOR, 'ABC'], [NOMOR, null], ['', KODE], ['A'.repeat(200), KODE]]) {
-    assert.deepEqual(await m.periksaDokumen(nomor, kode), { jenis: 'tidak-ditemukan' });
+  for (const kode of ['', 'ABC', null, 'ABCD-EFGH-JK!N', 'ABCD-EFGH-JKMNP']) {
+    assert.deepEqual(await m.periksaDokumen(NOMOR, kode), { jenis: 'tidak-ditemukan' });
   }
   assert.equal(permintaan.length, 0);
+});
+
+test('nomor di luar kontrak (titik, titik ganda, kosong, panjang, huruf di luar alfabet) ditolak sebelum URL dibangun', async () => {
+  pasangJaringan(() => ({ status: 200, data: dokumen() }));
+  for (const nomor of [
+    '.', '..', '../', '../..', '%2e%2e', '', 'A'.repeat(200), 'ABN-2026-HMPQ-RSTV-WXYI', 'ABN-2026-HMPQ-RSTV-WXY0', 'ABN-2026-hmpq-rstv-wxyz',
+    'ABN-2026-HMPQ-RSTV-WXYZ/../x', 'ABN-2026-HMPQ-RSTV-WXYZ?kode=ABCD-EFGH-JKMN', 'ABN-2026-HMPQ-RSTV', null, undefined, 42,
+  ]) {
+    assert.deepEqual(await m.periksaDokumen(nomor, KODE), { jenis: 'tidak-ditemukan' }, String(nomor).slice(0, 30));
+  }
+  assert.equal(permintaan.length, 0, 'tidak ada permintaan (dan tidak ada kode terkirim) untuk nomor tak sah');
+  await m.periksaDokumen('ABN-2026-2345-6789-ABCD', KODE);
+  assert.equal(permintaan.length, 1, 'nomor sah tetap dikirim');
+  assert.equal(permintaan[0].url, '/api/v1/public/verifikasi-dokumen/ABN-2026-2345-6789-ABCD');
 });
 
 test('429: tunggu dari Retry-After (detik dan tanggal HTTP), bawaan bila tidak ada', async () => {
@@ -114,7 +133,14 @@ test('503 menjadi sibuk', async () => {
 });
 
 test('bentuk 200 rusak (status asing, bidang hilang, HTML, teks) menjadi galat bentuk, bukan dokumen', async () => {
-  for (const data of [{ data: { status: 'ASLI' } }, {}, '<html>proksi</html>', null, { data: { ...dokumen().data, judul: 7 } }]) {
+  const rusak = [
+    { data: { status: 'ASLI' } }, {}, '<html>proksi</html>', null, { data: { ...dokumen().data, judul: 7 } },
+    { data: { ...dokumen().data, periode: { mulai: '2026-02-30', selesai: '2026-12-18' } } },
+    { data: { ...dokumen().data, periode: { mulai: '2026-12-18', selesai: '2026-08-03' } } },
+    { data: { ...dokumen().data, diterbitkan_pada: '2026-12-12' } },
+    { data: { ...dokumen().data, penerbit: { nama: 'X', jabatan: 5 } } },
+  ];
+  for (const data of rusak) {
     pasangJaringan(() => ({ status: 200, data }));
     const hasil = await m.periksaDokumen(NOMOR, KODE);
     assert.equal(hasil.jenis, 'galat');
@@ -157,4 +183,48 @@ test('sumber klien: impor hanya axios dan aturan murni; tanpa interceptor, penyi
   const impor = [...kode.matchAll(/^import .* from '([^']+)';/gm)].map((x) => x[1]);
   assert.deepEqual(impor, ['axios', './aturanVerifikasi.js']);
   assert.doesNotMatch(kode, /axiosInstance|forceLogout|interceptors|localStorage|sessionStorage|console\./);
+});
+
+describe('tanpa kredensial dan XSRF pada konfigurasi akhir (adaptor fetch sungguhan, origin sama)', () => {
+  let n;
+  let dom;
+  let diterima;
+  before(async () => {
+    // Lingkungan peramban harus ada SEBELUM axios dimuat (hasStandardBrowserEnv dihitung saat impor).
+    dom = pasangDomUji();
+    document.cookie = 'XSRF-TOKEN=segel-rahasia; sesi=cookie-sesi';
+    n = await bundelUji(`export * from 'src/apps/verifikasi-dokumen/apiVerifikasiDokumen.js';`, { env: { VITE_API_URL: 'http://uji.test' } });
+  });
+  after(() => { dom.lepas(); delete globalThis.fetch; });
+
+  const pasangFetch = () => {
+    diterima = [];
+    globalThis.fetch = async (permintaan) => {
+      diterima.push(permintaan);
+      return new Response(JSON.stringify({ data: dokumen().data }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+  };
+
+  it('cookie XSRF ada di dokumen, tetapi tidak ada header XSRF, Cookie, atau Authorization; credentials omit', async () => {
+    pasangFetch();
+    const hasil = await n.periksaDokumen(NOMOR, KODE);
+    assert.equal(hasil.jenis, 'ok');
+    assert.equal(diterima.length, 1);
+    const r = diterima[0];
+    assert.equal(r.url, `http://uji.test/api/v1/public/verifikasi-dokumen/${NOMOR}?kode=${KODE}`, 'origin sama dengan halaman');
+    assert.equal(r.credentials, 'omit');
+    assert.equal(r.referrerPolicy, 'no-referrer');
+    assert.equal(r.cache, 'no-store');
+    const kepala = [...r.headers.keys()].join(',').toLowerCase();
+    assert.equal(/xsrf|csrf|cookie|authorization/.test(kepala), false, kepala);
+  });
+
+  it('kontrol positif: dengan bawaan axios, header XSRF terpasang pada origin sama (jadi uji ini memang dapat gagal)', async () => {
+    pasangFetch();
+    await n.klienVerifikasi.get('/api/v1/public/verifikasi-dokumen/x', {
+      withXSRFToken: true, xsrfCookieName: 'XSRF-TOKEN', xsrfHeaderName: 'X-XSRF-TOKEN', withCredentials: true,
+    });
+    assert.equal(diterima[0].headers.get('x-xsrf-token'), 'segel-rahasia');
+    assert.equal(diterima[0].credentials, 'include');
+  });
 });

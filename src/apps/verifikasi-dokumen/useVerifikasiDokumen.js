@@ -1,37 +1,53 @@
 // Hook halaman verifikasi dokumen publik. Tanpa React Query: data ini tidak boleh masuk cache bersama.
 //
-// - Fragmen `#kode=...` dibaca SEKALI saat komponen dibuat (state, bukan redux atau penyimpanan), lalu dikosongkan dari
-//   URL lewat `history.replaceState` (tidak memicu navigasi router).
-// - Satu GET per tampilan: penjaga `sudahMulai` bertahan di antara pasang-lepas-pasang StrictMode. Pembatalan sungguhan
-//   (AbortController) hanya bila komponen benar-benar dilepas, bukan pada lepas-pasang sesaat StrictMode.
-// - Kode tidak disimpan setelah jawaban final (asli, tidak ditemukan); hanya bertahan untuk "Coba lagi" saat 429/503/galat.
+// - Kode cek TIDAK dibaca dari URL di sini: `penangkapKode` sudah mengosongkan fragmen sebelum router membaca lokasi dan
+//   menitipkan kodenya sekali. Hook mengambil titipan itu untuk nomornya (saat dipasang dan setiap kali ada tautan baru, termasuk
+//   untuk nomor yang SAMA), lalu memulai pemeriksaan baru; pemeriksaan sebelumnya dibatalkan dan responsnya diabaikan.
+// - Satu GET per tautan: titipan diambil sekali pakai, jadi pasang-lepas-pasang StrictMode tidak menggandakan GET. Pembatalan
+//   sungguhan (AbortController) hanya bila komponen benar-benar dilepas.
+// - Kode hanya ada di `kodeRef` selama permintaan atau percobaan ulang yang sah (429, 503, galat jaringan); dibuang setelah
+//   hasil final (asli, dicabut, tidak ditemukan), saat fragmen rusak, dan saat dilepas. Tidak ada salinan di state React.
+// - Tenggat 429 per endpoint (`tenggatVerifikasi`) mengunci formulir dan tombol ulang sejak pemasangan; pembaruan dijadwalkan
+//   terhadap batas absolut (timer satu kali) selain tick satu detik untuk hitung mundur.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { periksaDokumen } from './apiVerifikasiDokumen.js';
-import { bacaKodeDariFragmen } from './aturanVerifikasi.js';
+import { nomorSah } from './aturanVerifikasi.js';
+import { penangkapKode } from './penangkapKode.js';
 import { tenggatVerifikasi } from './tenggatVerifikasi.js';
 
 const KOSONG = Object.freeze({ fase: 'form', dokumen: null, pesan: '', asal: 'fragmen' });
+const TIDAK_DITEMUKAN = Object.freeze({ ...KOSONG, fase: 'tidak-ditemukan' });
 
-export function useVerifikasiDokumen({ nomor, klien } = {}) {
-  const [kodeAwal] = useState(() => (typeof window === 'undefined' ? null : bacaKodeDariFragmen(window.location.hash)));
-  const [keadaan, setKeadaan] = useState(() => (kodeAwal ? { ...KOSONG, fase: 'memuat' } : KOSONG));
-  const [fokus, setFokus] = useState(0);
+export function useVerifikasiDokumen({ nomor, klien, penangkap = penangkapKode } = {}) {
+  const nomorBenar = nomorSah(nomor);
+  const [keadaan, setKeadaan] = useState(() => {
+    if (!nomorBenar) return TIDAK_DITEMUKAN;
+    return penangkap.adaTertunda(nomor) ? { ...KOSONG, fase: 'memuat' } : KOSONG;
+  });
+  // Nomor tak sah: penolakan sudah final saat dipasang, jadi fokus langsung ke pesannya.
+  const [fokus, setFokus] = useState(() => (nomorBenar ? 0 : 1));
   const [kini, setKini] = useState(() => Date.now());
-  const kodeRef = useRef(kodeAwal);
+  const kodeRef = useRef(null);
   const kendaliRef = useRef(null);
   const terpasang = useRef(false);
-  const sudahMulai = useRef(false);
 
   const mulai = useCallback((kode, asal = 'fragmen') => {
+    if (!nomorBenar) {
+      kodeRef.current = null;
+      setKeadaan(TIDAK_DITEMUKAN);
+      return;
+    }
     kodeRef.current = kode;
+    // Pemeriksaan sebelumnya (kode lama) dibatalkan; responsnya diabaikan lewat pembanding `kendaliRef` di bawah.
+    kendaliRef.current?.abort();
     if (tenggatVerifikasi.sisaDetik() > 0) {
+      kendaliRef.current = null;
       setKini(Date.now());
       setKeadaan({ ...KOSONG, fase: 'tunggu', asal });
       setFokus((n) => n + 1);
       return;
     }
-    kendaliRef.current?.abort();
     const kendali = new AbortController();
     kendaliRef.current = kendali;
     setKeadaan({ ...KOSONG, fase: 'memuat', asal });
@@ -54,35 +70,50 @@ export function useVerifikasiDokumen({ nomor, klien } = {}) {
       }
       setFokus((n) => n + 1);
     });
-  }, [nomor, klien]);
+  }, [nomor, nomorBenar, klien]);
 
   useEffect(() => {
     terpasang.current = true;
-    // Fragmen dikosongkan apa pun isinya; kode yang sah sudah ada di state.
-    if (typeof window !== 'undefined' && window.location.hash) {
-      window.history.replaceState(window.history.state, '', window.location.pathname);
-    }
-    if (kodeAwal && !sudahMulai.current) {
-      sudahMulai.current = true;
-      mulai(kodeAwal);
-    }
+    const sambut = () => {
+      const titipan = penangkap.ambil(nomor);
+      if (!titipan) return;
+      if (titipan.kode) {
+        mulai(titipan.kode, 'fragmen');
+      } else {
+        // Fragmen `kode=` rusak: batalkan yang berjalan dan minta kode lewat formulir.
+        kendaliRef.current?.abort();
+        kendaliRef.current = null;
+        kodeRef.current = null;
+        setKeadaan(nomorBenar ? KOSONG : TIDAK_DITEMUKAN);
+      }
+    };
+    penangkap.tangkapSekarang();
+    sambut();
+    const lepasLangganan = penangkap.langgan(sambut);
     return () => {
       terpasang.current = false;
+      lepasLangganan();
       const kendali = kendaliRef.current;
       // StrictMode memasang ulang seketika: batalkan hanya bila tetap terlepas setelah giliran ini.
-      setTimeout(() => { if (!terpasang.current) kendali?.abort(); }, 0);
+      setTimeout(() => {
+        if (!terpasang.current) {
+          kendali?.abort();
+          kodeRef.current = null;
+        }
+      }, 0);
     };
-  }, [kodeAwal, mulai]);
+  }, [mulai, nomor, nomorBenar, penangkap]);
 
-  const sedangTunggu = keadaan.fase === 'tunggu';
+  // Hitung mundur: tick satu detik untuk tampilan, ditambah SATU timer ke batas absolut tenggat agar pembukaan kunci tidak
+  // bergantung pada ketepatan interval. Tenggat yang diperpanjang (429 baru) menjadwalkan ulang lewat `sampai`.
+  const sampai = tenggatVerifikasi.sampai();
+  const terkunci = tenggatVerifikasi.sisaMs(kini) > 0;
   useEffect(() => {
-    if (!sedangTunggu) return undefined;
-    const jam = setInterval(() => {
-      setKini(Date.now());
-      if (tenggatVerifikasi.sisaDetik() === 0) clearInterval(jam);
-    }, 1000);
-    return () => clearInterval(jam);
-  }, [sedangTunggu]);
+    if (!terkunci) return undefined;
+    const jam = setInterval(() => setKini(Date.now()), 1000);
+    const batas = setTimeout(() => setKini(Date.now()), tenggatVerifikasi.sisaMs() + 5);
+    return () => { clearInterval(jam); clearTimeout(batas); };
+  }, [terkunci, sampai]);
 
   /** Dari formulir: kode sudah divalidasi pemanggil. */
   const periksa = useCallback((kode) => mulai(kode, 'formulir'), [mulai]);
@@ -94,7 +125,9 @@ export function useVerifikasiDokumen({ nomor, klien } = {}) {
 
   return {
     ...keadaan,
-    sisaDetik: keadaan.fase === 'tunggu' ? tenggatVerifikasi.sisaDetik(kini) : 0,
+    nomorBenar,
+    terkunci,
+    sisaDetik: terkunci ? tenggatVerifikasi.sisaDetik(kini) : 0,
     fokus,
     periksa,
     cobaLagi,

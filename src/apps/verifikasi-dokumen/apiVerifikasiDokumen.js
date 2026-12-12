@@ -8,14 +8,22 @@
 // Tidak melempar, dan pesan galat tidak pernah memuat URL, nomor, atau kode.
 
 import axios from 'axios';
-import { PESAN, bentukDokumen, detikTunggu, kodeBerstrip } from './aturanVerifikasi.js';
+import { PESAN, bentukDokumen, detikTunggu, kodeBerstrip, nomorSah } from './aturanVerifikasi.js';
 
 export const DASAR_VERIFIKASI = '/api/v1/public/verifikasi-dokumen';
 const STATUS_TERSTRUKTUR = new Set([200, 404, 429, 503]);
 
 export const klienVerifikasi = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
+  // Tanpa kredensial dan tanpa XSRF sama sekali. `withCredentials: false` hanya berlaku lintas origin untuk XHR; cookie
+  // origin sama tetap ikut pada XHR. Karena itu adaptor `fetch` didahulukan (`credentials: 'omit'` dari withCredentials false).
+  // Header XSRF dimatikan (axios menambahkannya pada URL origin sama bila cookie ada).
   withCredentials: false,
+  withXSRFToken: false,
+  xsrfCookieName: null,
+  xsrfHeaderName: null,
+  adapter: ['fetch', 'xhr'],
+  fetchOptions: { referrerPolicy: 'no-referrer', cache: 'no-store' },
   timeout: 15000,
   headers: { Accept: 'application/json' },
   validateStatus: (status) => STATUS_TERSTRUKTUR.has(status),
@@ -28,8 +36,9 @@ export const klienVerifikasi = axios.create({
  */
 export async function periksaDokumen(nomor, kode, { signal, klien = klienVerifikasi } = {}) {
   const kodeKirim = kodeBerstrip(kode);
-  if (typeof nomor !== 'string' || nomor === '' || nomor.length > 80 || kodeKirim === null) {
-    // Bentuk salah ditolak di sini; satu pesan yang sama dengan penolakan server, tanpa permintaan.
+  if (!nomorSah(nomor) || kodeKirim === null) {
+    // Nomor harus sesuai kontrak (bukan `.`, `..`, atau teks bebas) sebelum URL dibangun. Bentuk salah ditolak di sini;
+    // satu pesan yang sama dengan penolakan server, tanpa permintaan.
     return { jenis: 'tidak-ditemukan' };
   }
   let jawab;

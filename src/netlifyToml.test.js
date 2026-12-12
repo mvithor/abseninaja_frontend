@@ -50,13 +50,25 @@ export const bacaToml = (teks) => {
   return akar;
 };
 
+// Halaman publik verifikasi dokumen (VD-W): nomor di jalur tidak boleh bocor lewat Referer dan halaman tidak boleh diindeks.
+const HEADER_VERIFIKASI = {
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Cache-Control': 'no-store',
+};
+
 const periksaHeader = (teks) => {
   const toml = bacaToml(teks);
-  const blok = (toml.headers ?? []).filter((b) => b.for === '/*');
+  const semua = toml.headers ?? [];
+  const blok = semua.filter((b) => b.for === '/*');
   assert.equal(blok.length, 1, 'harus ada tepat satu blok [[headers]] untuk /*');
   const nilai = blok[0].values ?? {};
   assert.deepEqual(nilai, TIGA_HEADER, 'isi header harus persis tiga yang disepakati');
-  assert.equal((toml.headers ?? []).length, 1, 'tidak boleh ada blok [[headers]] lain');
+  const verifikasi = semua.filter((b) => b.for === '/verifikasi/*');
+  assert.equal(verifikasi.length, 1, 'harus ada tepat satu blok [[headers]] untuk /verifikasi/*');
+  assert.deepEqual(verifikasi[0].values ?? {}, HEADER_VERIFIKASI, 'header halaman verifikasi harus persis tiga');
+  assert.equal(semua.length, 2, 'tidak boleh ada blok [[headers]] lain');
+  assert.ok(semua.indexOf(verifikasi[0]) > semua.indexOf(blok[0]), 'blok /verifikasi/* harus sesudah blok umum agar menang');
   const terlarang = /^\s*(content-security-policy|permissions-policy|cross-origin-[a-z-]+|strict-transport-security)[a-z-]*\s*=/im;
   const tanpaKomentar = teks.split(/\r?\n/).filter((b) => !/^\s*#/.test(b)).join('\n');
   assert.doesNotMatch(tanpaKomentar, terlarang, 'tidak boleh ada CSP, Permissions-Policy, Cross-Origin, atau HSTS');
@@ -111,6 +123,27 @@ describe('netlify.toml: header keamanan', () => {
         assert.throws(() => periksaHeader(tambah));
       });
     }
+    for (const nama of Object.keys(HEADER_VERIFIKASI)) {
+      it(`gagal bila ${nama} blok /verifikasi/* dihapus atau diubah`, () => {
+        const awal = teksAsli.indexOf('for = "/verifikasi/*"');
+        const kepala = teksAsli.slice(0, awal);
+        const ekor = teksAsli.slice(awal);
+        const tanpa = kepala + ekor.replace(new RegExp(`^\\s*${nama}\\s*=.*$`, 'm'), '');
+        assert.notEqual(tanpa, teksAsli);
+        assert.throws(() => periksaHeader(tanpa));
+        const ubah = kepala + ekor.replace(new RegExp(`(${nama}\\s*=\\s*")[^"]*"`), '$1salah"');
+        assert.throws(() => periksaHeader(ubah));
+      });
+    }
+    it('gagal bila blok /verifikasi/* hilang atau mendahului blok umum', () => {
+      const awal = teksAsli.indexOf('[[headers]]\n  for = "/verifikasi/*"');
+      assert.ok(awal > -1);
+      assert.throws(() => periksaHeader(teksAsli.slice(0, awal)));
+      const umum = teksAsli.indexOf('[[headers]]\n  for = "/*"');
+      const blokUmum = teksAsli.slice(umum, awal);
+      const blokVerifikasi = teksAsli.slice(awal);
+      assert.throws(() => periksaHeader(teksAsli.slice(0, umum) + blokVerifikasi.trimEnd() + '\n\n' + blokUmum));
+    });
     it('gagal bila blok headers hilang seluruhnya', () => {
       assert.throws(() => periksaHeader(teksAsli.slice(0, teksAsli.indexOf('[[headers]]'))));
     });
