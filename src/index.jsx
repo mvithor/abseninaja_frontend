@@ -8,7 +8,7 @@ import App from './App';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { PersistGate } from 'redux-persist/integration/react';
-import { store, persistor } from './store/Store';
+import { store } from './store/Store';
 import { kepemilikanSesi, penyimpananSinkron } from './store/sesiBersama';
 import { clearUser } from './store/apps/user/userSlice';
 import Spinner from './views/spinner/Spinner';
@@ -17,7 +17,7 @@ import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
-import { KUNCI_PERSIST, pasangPenjagaSesi } from './utils/penjagaSesi';
+import { KUNCI_SESI, pasangPenjagaSesi } from './utils/penjagaSesi';
 import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
 import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGuru';
 import PelacakRute from './utils/telemetri/PelacakRute';
@@ -55,9 +55,7 @@ pasangPenjagaSesi({
   targetPenyimpanan: window,
   areaPenyimpanan: penyimpananSinkron,
   targetDokumen: document,
-  bacaPenyimpanan: () => penyimpananSinkron.getItem(KUNCI_PERSIST),
-  hentikanPenyimpanan: () => persistor.pause(),
-  lanjutkanPenyimpanan: () => persistor.persist(),
+  bacaPenyimpanan: () => penyimpananSinkron.getItem(KUNCI_SESI),
   muatUlang: () => window.location.reload(),
   saatSesiBerakhir: () => store.dispatch(clearUser()),
 });

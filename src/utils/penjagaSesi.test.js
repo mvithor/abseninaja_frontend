@@ -112,14 +112,19 @@ async function buatTab(nama, m, bersama, {
   };
   tab.sinkron = sinkron;
   tab.kepemilikan = m.kepemilikan.buatKepemilikanSesi();
-  const mesin = adaptorPolos ? {
+  // Kunci sesi: adaptor berpemilik (kontrol negatif: adaptor polos tanpa pemeriksaan). Kunci preferensi: adaptor polos.
+  const polos = {
     getItem: async (k) => sinkron.getItem(k), setItem: async (k, v) => sinkron.setItem(k, v), removeItem: async (k) => sinkron.removeItem(k),
-  } : m.adaptor.buatPenyimpananBerpemilik(sinkron, tab.kepemilikan);
-  const akar = m.redux.combineReducers({
-    user: m.user.default, customizer: m.customizer.default, sidebar: m.sidebar.default, pendaftaran: m.pendaftaran.default,
-  });
+  };
   tab.store = m.rtk.configureStore({
-    reducer: m.persist.persistReducer({ ...m.persistensi.buatKonfigPersist(mesin), timeout: 0 }, akar),
+    reducer: m.persistensi.buatReducerAkar(
+      { user: m.user.default, customizer: m.customizer.default, sidebar: m.sidebar.default, pendaftaran: m.pendaftaran.default },
+      {
+        penyimpananSesi: adaptorPolos ? polos : m.adaptor.buatPenyimpananBerpemilik(sinkron, tab.kepemilikan),
+        penyimpananPreferensi: polos,
+        opsiTambahan: { timeout: 0 },
+      },
+    ),
     middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
   });
   m.kepemilikan.hubungkanKeStore(tab.kepemilikan, tab.store);
@@ -140,9 +145,7 @@ async function buatTab(nama, m, bersama, {
       targetPenyimpanan: tab.target,
       areaPenyimpanan: bersama.area,
       targetDokumen: tab.dokumen,
-      bacaPenyimpanan: bacaLangsung ? () => bersama.baca(m.penjaga.KUNCI_PERSIST) : undefined,
-      hentikanPenyimpanan: () => tab.persistor.pause(),
-      lanjutkanPenyimpanan: () => tab.persistor.persist(),
+      bacaPenyimpanan: bacaLangsung ? () => bersama.baca(m.penjaga.KUNCI_SESI) : undefined,
       muatUlang: () => { tab.muatUlang += 1; },
       saatSesiBerakhir: () => { tab.berakhir += 1; tab.store.dispatch(m.user.clearUser()); },
       jedaPeriksaMs,
@@ -157,12 +160,7 @@ async function buatTab(nama, m, bersama, {
   return tab;
 }
 
-const sesiTersimpan = (bersama) => {
-  const mentah = bersama.baca('persist:root');
-  if (!mentah) return null;
-  const akar = JSON.parse(mentah);
-  return akar.user ? JSON.parse(akar.user) : null;
-};
+const sesiTersimpan = (bersama) => bundelA.penjaga.bacaSesiDariPenyimpanan(bersama.baca('persist:sesi'));
 
 const isiCachePrivat = (qc) => {
   qc.setQueryData(['siswa-paged', 1], { daftar: [{ nama: 'Murid Rahasia' }] });
@@ -193,7 +191,7 @@ describe('admin sekolah di tab A, keluar di tab B', () => {
     assert.equal(a.muatUlang, 1, 'tab A memuat ulang untuk merehidrasi dari penyimpanan');
     assert.ok(a.m.cache.ambilGenerasiSesi() > generasi, 'generasi sesi naik');
     assert.equal(a.persistor.getState().bootstrapped, true);
-    assert.equal(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A').length, 0, 'tab A tidak menulis apa pun ke penyimpanan');
+    assert.equal(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A' && t.kunci === 'persist:sesi').length, 0, 'tab A tidak menulis apa pun ke penyimpanan');
     assert.equal(sesiTersimpan(bersama)?.accessToken ?? null, null, 'penyimpanan tetap kosong seperti yang ditinggalkan tab B');
   });
 
@@ -213,8 +211,8 @@ describe('admin sekolah di tab A, keluar di tab B', () => {
       const sendiri = penyimpananBersama();
       const a = await tab('A', bundelA, sendiri);
       await a.masuk(adminA());
-      sendiri.isi.set('persist:root', nilai);
-      a.target.pancarkan({ key: 'persist:root', newValue: nilai, storageArea: sendiri.area });
+      sendiri.isi.set('persist:sesi', nilai);
+      a.target.pancarkan({ key: 'persist:sesi', newValue: nilai, storageArea: sendiri.area });
       assert.equal(a.user().accessToken, null, nilai);
       assert.equal(a.muatUlang, 1);
     }
@@ -223,8 +221,8 @@ describe('admin sekolah di tab A, keluar di tab B', () => {
   it('isi rusak (bukan JSON) bukan bukti sesi hilang: sesi tab tidak diputus', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
-    bersama.isi.set('persist:root', '{bukan json');
-    a.kirim({ key: 'persist:root', newValue: '{bukan json' });
+    bersama.isi.set('persist:sesi', '{bukan json');
+    a.kirim({ key: 'persist:sesi', newValue: '{bukan json' });
     assert.ok(a.user().accessToken);
     assert.equal(a.muatUlang, 0);
   });
@@ -270,7 +268,7 @@ describe('ganti akun di tab lain', () => {
     assert.equal(b.user().userId, 8, 'tab B tetap masuk');
     assert.equal(sesiTersimpan(bersama).userId, 8, 'sesi B tidak tertimpa sesi kosong tab A');
     assert.equal(sesiTersimpan(bersama).accessToken, akunB.accessToken);
-    assert.deepEqual(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A'), [], 'tab A tidak menulis apa pun sesudah peristiwa');
+    assert.deepEqual(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A' && t.kunci === 'persist:sesi'), [], 'tab A tidak menulis apa pun sesudah peristiwa');
     const dimuatUlang = await tab('A2', bundelA, bersama);
     assert.equal(dimuatUlang.user().userId, 8);
   });
@@ -319,6 +317,7 @@ describe('ganti akun di tab lain', () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
     a.kirim({ key: 'persist:lain', newValue: null });
+    a.kirim({ key: 'persist:root', newValue: null });
     a.kirim({ key: 'tema', newValue: 'gelap' });
     assert.ok(a.user().accessToken);
     assert.equal(a.muatUlang, 0);
@@ -327,9 +326,9 @@ describe('ganti akun di tab lain', () => {
   it('peristiwa beruntun sesudah sesi dihentikan tidak menjalankan penghentian kedua', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
-    bersama.isi.delete('persist:root');
-    a.kirim({ key: 'persist:root', newValue: null });
-    a.kirim({ key: 'persist:root', newValue: null });
+    bersama.isi.delete('persist:sesi');
+    a.kirim({ key: 'persist:sesi', newValue: null });
+    a.kirim({ key: 'persist:sesi', newValue: null });
     assert.equal(a.muatUlang, 1);
     assert.equal(a.berakhir, 1);
   });
@@ -354,15 +353,15 @@ describe('tab tanpa sesi', () => {
 
   it('keluar di tab lain saat tab ini juga tanpa sesi: tidak ada tindakan', async () => {
     const a = await tab('A', bundelA, bersama);
-    a.kirim({ key: 'persist:root', newValue: null });
+    a.kirim({ key: 'persist:sesi', newValue: null });
     assert.equal(a.muatUlang, 0);
   });
 
   it('tab yang dijeda lalu memulai sesi baru melanjutkan penyimpanan', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
-    bersama.isi.delete('persist:root');
-    a.kirim({ key: 'persist:root', newValue: null });
+    bersama.isi.delete('persist:sesi');
+    a.kirim({ key: 'persist:sesi', newValue: null });
     assert.equal(a.muatUlang, 1);
     // Muat ulang dibatalkan pengguna (mis. dialog beforeunload): tab masuk lagi di tempat. Penulisan dilanjutkan, dan
     // perubahan state berikutnya (di aplikasi: penyegaran persona oleh useKonteks) menulis sesi baru.
@@ -463,7 +462,7 @@ describe('kedaluwarsa pasif untuk semua portal', () => {
     await a.masuk(adminA());
     a.dokumen.pancarkan({}, 'visibilitychange');
     assert.ok(a.user().accessToken, 'terbaca sama: tidak ada tindakan, dan sesi tercatat pernah terbaca');
-    bersama.isi.delete('persist:root');
+    bersama.isi.delete('persist:sesi');
     const asli = Date.now;
     Date.now = () => asli() + 10_000;
     try {
@@ -613,27 +612,25 @@ describe('penulisan terantre tidak menimpa sesi baru (kepemilikan saat tulis)', 
     await jeda(40);
     assert.equal(sesiTersimpan(bersama).userId, 2, 'sesi B tetap di penyimpanan');
     assert.equal(sesiTersimpan(bersama).accessToken, akunB.accessToken);
-    assert.deepEqual(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A'), [], 'antrean A dibuang adaptor');
+    assert.deepEqual(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A' && t.kunci === 'persist:sesi'), [], 'antrean A dibuang adaptor');
     assert.equal(b.muatUlang, 0, 'B tidak diminta keluar');
     assert.ok(b.user().accessToken);
     const mulaiUlang = await tab('A2', bundelA, bersama);
     assert.equal(mulaiUlang.user().userId, 2);
   });
 
-  it('kontrol negatif: tanpa adaptor berpemilik, antrean yang sama menimpa akun 2 dengan akun 1 dan B diminta keluar', async () => {
+  it('kontrol negatif: tanpa adaptor berpemilik, penulisan sesi terantre dari tab yang sudah berhenti menimpa akun 2', async () => {
     const a = await tab('A', bundelA, bersama, { adaptorPolos: true });
     await a.masuk(adminA());
     const b = await tab('B', bundelB, bersama, { adaptorPolos: true });
     a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Metadata Baru' }));
     b.store.dispatch(b.m.user.setUser(adminB()));
-    const tulisB = b.persistor.flush();
-    await tulisB;
+    await b.persistor.flush();
     await jeda(40);
-    assert.equal(sesiTersimpan(bersama).userId, 1, 'bug peninjau: akun lama menimpa');
-    assert.equal(b.muatUlang, 1);
+    assert.notEqual(sesiTersimpan(bersama)?.userId ?? null, 2, 'tanpa pemeriksaan, tulisan tab lama menimpa sesi B');
   });
 
-  it('tiga tab: A tanpa sesi dengan penulisan kosong terantre, B login, A dan C memuat ulang: B tetap masuk', async () => {
+  it('tiga tab: A tanpa sesi dengan perubahan tema terantre, B login, A dan C memuat ulang: B tetap masuk', async () => {
     const a = await tab('A', bundelA, bersama);
     const b = await tab('B', bundelB, bersama);
     const c = await tab('C', bundelA, bersama);
@@ -655,17 +652,6 @@ describe('penulisan terantre tidak menimpa sesi baru (kepemilikan saat tulis)', 
     assert.equal(c2.user().userId, 2);
     await jeda(60);
     assert.equal(a2.muatUlang + c2.muatUlang + b.muatUlang, 0, 'stabil: tidak ada reload lanjutan');
-  });
-
-  it('kontrol negatif tiga tab: tanpa adaptor berpemilik, penulisan kosong A mengeluarkan B', async () => {
-    const a = await tab('A', bundelA, bersama, { adaptorPolos: true });
-    const b = await tab('B', bundelB, bersama, { adaptorPolos: true });
-    a.store.dispatch(a.m.customizer.setTheme('RED_THEME'));
-    b.store.dispatch(b.m.user.setUser(adminB()));
-    await b.persistor.flush();
-    await jeda(40);
-    assert.equal(sesiTersimpan(bersama)?.accessToken ?? null, null);
-    assert.equal(b.muatUlang, 1);
   });
 
   it('kontrol: antrean bersih pada semua tab stabil setelah A dan C dibuat ulang dan merehidrasi akun 2', async () => {
@@ -742,7 +728,7 @@ describe('peristiwa storage hanya sinyal', () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
     isiCachePrivat(a.qc);
-    a.kirim({ key: 'persist:root', newValue: null, oldValue: bersama.baca('persist:root') });
+    a.kirim({ key: 'persist:sesi', newValue: null, oldValue: bersama.baca('persist:sesi') });
     assert.ok(a.user().accessToken);
     assert.equal(a.muatUlang, 0);
     assert.equal(a.qc.getQueryCache().getAll().length, 3);
@@ -760,7 +746,7 @@ describe('peristiwa storage hanya sinyal', () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
     // Kunci sesi sudah hilang dari localStorage tanpa peristiwa; peristiwa dari sessionStorage tidak boleh menjadi pemicunya.
-    bersama.isi.delete('persist:root');
+    bersama.isi.delete('persist:sesi');
     a.target.pancarkan({ key: null, newValue: null, oldValue: null, storageArea: { nama: 'sessionStorage' } });
     assert.ok(a.user().accessToken);
     assert.equal(a.muatUlang, 0);
@@ -784,7 +770,7 @@ describe('peristiwa storage hanya sinyal', () => {
       store: a.store, queryClient: a.qc, kepemilikan: a.kepemilikan, targetPenyimpanan: target, areaPenyimpanan: bersama.area,
       bacaPenyimpanan: () => { throw new Error('diblokir'); }, saatSesiBerakhir: () => { a.berakhir += 1; }, muatUlang: () => { a.muatUlang += 1; }, jedaPeriksaMs: 0,
     });
-    target.pancarkan({ key: 'persist:root', newValue: null, storageArea: bersama.area });
+    target.pancarkan({ key: 'persist:sesi', newValue: null, storageArea: bersama.area });
     assert.ok(a.user().accessToken);
     assert.equal(a.muatUlang, 0);
     lepas();
@@ -793,8 +779,8 @@ describe('peristiwa storage hanya sinyal', () => {
   it('kunci yang benar-benar hilang (dibaca kosong) tetap memutus sesi', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
-    bersama.isi.delete('persist:root');
-    a.kirim({ key: 'persist:root', newValue: null });
+    bersama.isi.delete('persist:sesi');
+    a.kirim({ key: 'persist:sesi', newValue: null });
     assert.equal(a.user().accessToken, null);
     assert.equal(a.muatUlang, 1);
   });
@@ -802,7 +788,7 @@ describe('peristiwa storage hanya sinyal', () => {
   it('peristiwa dengan newValue sesi lain tetapi isi terkini kembali sama dengan sesi tab: diabaikan', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
-    a.kirim({ key: 'persist:root', newValue: JSON.stringify({ user: JSON.stringify({ userId: 9, accessToken: adminB().accessToken }) }) });
+    a.kirim({ key: 'persist:sesi', newValue: JSON.stringify({ user: JSON.stringify({ userId: 9, accessToken: adminB().accessToken }) }) });
     assert.ok(a.user().accessToken);
     assert.equal(a.muatUlang, 0);
   });

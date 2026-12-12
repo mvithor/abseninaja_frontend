@@ -122,9 +122,11 @@ export const ambilJepretanCache = (queryClient) => new Set(queryClient.getQueryC
 
 /** Kunci localStorage milik fitur dummy yang sudah tidak ada; dibuang saat sesi berakhir supaya tidak terbaca akun berikutnya. */
 export const KUNCI_SISA_PENYIMPANAN = Object.freeze(['pembekalan-pkl-plan-v1']);
-export function hapusSisaPenyimpanan(penyimpanan = globalThis.localStorage) {
+export function hapusSisaPenyimpanan(penyimpanan) {
+  // Akses `localStorage` (getter yang dapat melempar SecurityError) ada DI DALAM try, juga untuk nilai bawaan.
   try {
-    KUNCI_SISA_PENYIMPANAN.forEach((kunci) => penyimpanan?.removeItem?.(kunci));
+    const sasaran = penyimpanan ?? globalThis.localStorage;
+    KUNCI_SISA_PENYIMPANAN.forEach((kunci) => sasaran?.removeItem?.(kunci));
   } catch {
     // Penyimpanan tidak tersedia atau ditolak: tidak ada yang bisa dihapus.
   }

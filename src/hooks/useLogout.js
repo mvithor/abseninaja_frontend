@@ -36,15 +36,16 @@ const useLogout = () => {
         })
       : null;
 
+    // Setiap langkah penyimpanan dilindungi: penyimpanan yang melempar (SecurityError, kuota) tidak boleh menghentikan keluar.
     queryClient.clear();
     // Kunci hasil belum pasti memuat nama dari sesi ini; tidak boleh terbawa ke akun berikutnya.
     penyimpanKunciHasilTidakPasti.bersihkan();
-    dispatch(clearUser());
-    await persistor.purge();
+    try { dispatch(clearUser()); } catch { /* penyimpanan menolak; state Redux sudah dikosongkan */ }
+    try { await persistor.purge(); } catch { /* ditolak */ }
     // Penghapusan seluruh localStorage hanya bila kunci sesi masih milik tab ini: tab yang sesinya sudah diganti tab lain
     // (logout dari tab usang) tidak boleh menghapus sesi baru itu.
     bersihkanPenyimpananBilaMilik(penyimpananSinkron, kepemilikanSesi);
-    sessionStorage.clear();
+    try { sessionStorage.clear(); } catch { /* ditolak */ }
     navigate('/login', { replace: true });
     await pencabutan;
   }, [accessToken, deviceId, dispatch, navigate, queryClient]);

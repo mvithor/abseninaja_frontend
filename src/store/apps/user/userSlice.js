@@ -6,16 +6,6 @@ import {
   fiturAktifSama, normalisasiBentukPendidikan, normalisasiFiturAktif, normalisasiSekolahNama,
 } from 'src/utils/sekolahSesi';
 
-const safeDecodeTimezone = (accessToken) => {
-  if (!accessToken) return 'Asia/Jakarta';
-  try {
-    const decoded = jwtDecode(accessToken);
-    return decoded.timezone_sekolah || 'Asia/Jakarta';
-  } catch {
-    return 'Asia/Jakarta';
-  }
-};
-
 const initialState = {
   name: '',
   role: '',
@@ -144,13 +134,16 @@ const userSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    // Saat redux-persist rehydrate state lama (sebelum ada field timezone_sekolah),
-    // decode langsung dari accessToken yang tersimpan.
+    // Rehidrasi irisan sesi (kunci `sesi`): `email` dan `timezone_sekolah` tidak disimpan, dibaca ulang dari klaim token.
+    // Bidang yang tidak disimpan bukan kunci inbound, jadi pengubahan ini tidak membatalkan penggabungan bidang sesi.
     builder.addCase(REHYDRATE, (state, action) => {
-      const persistedUser = action.payload?.user;
-      if (!persistedUser) return;
-      if (!persistedUser.timezone_sekolah && persistedUser.accessToken) {
-        state.timezone_sekolah = safeDecodeTimezone(persistedUser.accessToken);
+      if (action.key !== 'sesi' || !action.payload?.accessToken) return;
+      try {
+        const klaim = jwtDecode(action.payload.accessToken);
+        state.email = typeof klaim.email === 'string' ? klaim.email : '';
+        state.timezone_sekolah = klaim.timezone_sekolah || 'Asia/Jakarta';
+      } catch {
+        state.timezone_sekolah = 'Asia/Jakarta';
       }
     });
   },

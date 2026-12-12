@@ -9,7 +9,7 @@ import {
 } from './axiosInterceptors';
 import { penyimpanKunciHasilTidakPasti } from './hasilTidakPasti.js';
 import { logDev } from './konsolDev.js';
-import { identitasSesi, KUNCI_PERSIST } from './penjagaSesi.js';
+import { identitasSesi, KUNCI_SESI } from './penjagaSesi.js';
 import { identitasDariIsi } from './kepemilikanSesi.js';
 import { catatSesiBerakhir } from './penandaSesiBerakhir.js';
 
@@ -29,7 +29,7 @@ const forceLogout = () => {
   // sesudah muat ulang akan mengosongkan sesi baru itu. Tab cukup dimuat ulang dan mengikuti sesi tersimpan.
   let milikTab = true;
   try {
-    milikTab = kepemilikanSesi.bolehMenghapus(identitasDariIsi(penyimpananSinkron.getItem(KUNCI_PERSIST)));
+    milikTab = kepemilikanSesi.bolehMenghapus(identitasDariIsi(penyimpananSinkron.getItem(KUNCI_SESI)));
   } catch {
     milikTab = true;
   }
