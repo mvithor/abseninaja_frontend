@@ -155,6 +155,73 @@ describe('bacaGalat', () => {
     assert.equal(bacaGalat(galatHttp(403, undefined)).fiturMati, false);
   });
 
+  it('403 fitur mati berkode FITUR_TIDAK_AKTIF: pesan ramah server tampil apa adanya (kode baru)', () => {
+    const pesan = 'Fitur Presensi Pegawai belum diaktifkan untuk sekolah ini.';
+    const info = bacaGalat(galatHttp(403, { msg: pesan, kode: 'FITUR_TIDAK_AKTIF', fitur: 'presensi_pegawai' }));
+    assert.equal(info.fiturMati, true);
+    assert.equal(info.pesan, pesan);
+    assert.equal(info.kode, 'FITUR_TIDAK_AKTIF');
+    assert.equal(info.fitur, 'presensi_pegawai');
+    assert.equal(info.perluMasukUlang, false);
+    assert.equal(info.tanpaUlang, true);
+    assert.equal(info.status, 403);
+  });
+
+  it('kode baru menentukan walau teks pesan berbeda (bukan pencocokan teks)', () => {
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Teks apa pun yang diubah server', kode: 'FITUR_TIDAK_AKTIF', fitur: 'presensi_pegawai' })).fiturMati, true);
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Teks apa pun', kode: 'FITUR_TIDAK_AKTIF' })).fiturMati, true, 'tanpa kunci fitur');
+    assert.equal(bacaGalat(galatHttp(403, { msg: 'Teks apa pun', fitur: 'presensi_pegawai' })).fiturMati, true, 'kunci fitur presensi tanpa kode');
+  });
+
+  it('pesan lama tanpa kode tetap dikenali sebagai cadangan untuk server yang belum diperbarui', () => {
+    const info = bacaGalat(galatHttp(403, { msg: 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.' }));
+    assert.equal(info.fiturMati, true);
+    assert.equal(info.kode, null);
+    assert.equal(info.fitur, null);
+    assert.equal(info.pesan, 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.');
+  });
+
+  it('403 akses biasa (bukan fitur mati) tetap galat akses, dengan atau tanpa kode lain', () => {
+    [
+      { msg: 'Akses ditolak.', kode: 'AKSES_DITOLAK' },
+      { msg: 'Akses ditolak' },
+      { msg: 'Forbidden: Anda tidak memiliki akses yang diperlukan' },
+      { msg: 'Sekolah tidak terverifikasi', kode: 'SEKOLAH_TIDAK_TERVERIFIKASI' },
+    ].forEach((badan) => {
+      const info = bacaGalat(galatHttp(403, badan));
+      assert.equal(info.fiturMati, false, JSON.stringify(badan));
+      assert.equal(info.pesan, badan.msg);
+      assert.equal(info.tanpaUlang, true);
+    });
+  });
+
+  it('gerbang fitur lain (kode sama, fitur berbeda) tidak tampil sebagai "Presensi belum diaktifkan"', () => {
+    const info = bacaGalat(galatHttp(403, { msg: 'Fitur LAD belum diaktifkan untuk sekolah ini.', kode: 'FITUR_TIDAK_AKTIF', fitur: 'lad' }));
+    assert.equal(info.fiturMati, false);
+    assert.equal(info.fitur, 'lad', 'kunci fitur dibawa supaya layar lain dapat memakainya');
+    assert.equal(info.kode, 'FITUR_TIDAK_AKTIF');
+    assert.equal(info.pesan, 'Fitur LAD belum diaktifkan untuk sekolah ini.');
+  });
+
+  it('kode fitur mati hanya berlaku pada 403; status lain tidak ditandai fitur mati', () => {
+    [401, 404, 409, 500].forEach((status) => {
+      assert.equal(bacaGalat(galatHttp(status, { msg: 'x', kode: 'FITUR_TIDAK_AKTIF', fitur: 'presensi_pegawai' })).fiturMati, false, String(status));
+    });
+  });
+
+  it('sesi web diperlukan menang atas kode fitur mati', () => {
+    const info = bacaGalat(galatHttp(403, { msg: 'Masuk kembali melalui web.', kode: 'SESI_WEB_DIPERLUKAN', fitur: 'presensi_pegawai' }));
+    assert.equal(info.perluMasukUlang, true);
+    assert.equal(info.fiturMati, false);
+  });
+
+  it('kueri baca membawa fiturMati dari kode baru ke layar', async () => {
+    const galat = await ambilHariIni(klienTiruan(() => galatHttp(403, { msg: 'Fitur Presensi Pegawai belum diaktifkan untuk sekolah ini.', kode: 'FITUR_TIDAK_AKTIF', fitur: 'presensi_pegawai' }))).catch((g) => g);
+    assert.equal(galat.fiturMati, true);
+    assert.equal(galat.pesanPengguna, 'Fitur Presensi Pegawai belum diaktifkan untuk sekolah ini.');
+    assert.equal(ulangiMuat(0, galat), false);
+  });
+
   it('pesan galat tulis: 503 menampilkan layanan tidak tersedia, 5xx lain dan putus jaringan hasil belum pasti', () => {
     assert.equal(pesanGalatTulis(bacaGalat(galatHttp(503, { msg: 'Layanan presensi sementara tidak tersedia.' }))), PESAN_LAYANAN_TIDAK_TERSEDIA);
     assert.equal(pesanGalatTulis(bacaGalat(galatHttp(500, { msg: 'x' }))), PESAN_HASIL_TIDAK_PASTI);
