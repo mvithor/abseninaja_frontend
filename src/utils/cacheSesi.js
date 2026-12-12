@@ -57,15 +57,22 @@ export const adalahKunciNetral = (kunci) => Array.isArray(kunci) && AKAR_KUNCI_N
 
 /**
  * Membuang semua kueri privat (selain daftar putih), membatalkan permintaan yang masih terbang, lalu menandai konteks akun
- * usang supaya disegarkan dari server. `kecuali` (sebuah Query yang baru menerima 403) hanya dikosongkan datanya, tidak
- * dihapus: pengamat aktifnya tidak membuat kueri baru yang memicu GET ke endpoint terlarang yang sama tanpa henti.
- * Kueri baru sesudah pembersihan hanya berisi jawaban server dalam konteks yang berlaku sekarang.
+ * usang supaya disegarkan dari server. `kecuali` (sebuah Query, larik Query, atau fungsi penyaring; mis. kueri yang baru
+ * menerima 403) hanya dikosongkan datanya, tidak dihapus: pengamat aktifnya tidak membuat kueri baru yang memicu GET ke
+ * endpoint terlarang yang sama tanpa henti. Kueri baru sesudah pembersihan hanya berisi jawaban server dalam konteks yang
+ * berlaku sekarang.
  */
 export function bersihkanCachePrivat(queryClient, { kecuali = null, segarkanKonteks = true } = {}) {
-  const privat = (q) => !adalahKunciNetral(q.queryKey) && q !== kecuali;
+  let dikecualikan = () => false;
+  if (typeof kecuali === 'function') dikecualikan = kecuali;
+  else if (Array.isArray(kecuali)) dikecualikan = (q) => kecuali.includes(q);
+  else if (kecuali) dikecualikan = (q) => q === kecuali;
+  const privat = (q) => !adalahKunciNetral(q.queryKey) && !dikecualikan(q);
   queryClient.cancelQueries({ predicate: privat });
   queryClient.removeQueries({ predicate: privat });
-  if (kecuali && kecuali.state.data !== undefined) kecuali.setState({ data: undefined, dataUpdatedAt: 0 });
+  queryClient.getQueryCache().findAll({ predicate: (q) => !adalahKunciNetral(q.queryKey) && dikecualikan(q) }).forEach((q) => {
+    if (q.state.data !== undefined) q.setState({ data: undefined, dataUpdatedAt: 0 });
+  });
   if (segarkanKonteks) queryClient.invalidateQueries({ queryKey: [AKAR_KUNCI_NETRAL[0]] });
 }
 
