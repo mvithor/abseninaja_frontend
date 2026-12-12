@@ -81,7 +81,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
         password,
         deviceId,
       });
-      const { accessToken, daftarPersona } = response.data;
+      const { accessToken, daftarPersona, sekolahNama, bentukPendidikan, fiturAktif } = response.data;
       const decodedToken = jwtDecode(accessToken);
       const { userId, name, role, isKepalaJurusan, isGuruMapel, personas } = decodedToken;
       
@@ -100,7 +100,10 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       queryClient.clear();
       penyimpanKunciHasilTidakPasti.bersihkan();
       dispatch(
-        setUser({ name, role, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona: daftar }),
+        setUser({
+          name, role, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona: daftar,
+          sekolahNama, bentukPendidikan, fiturAktif,
+        }),
       );
 
       setSuccess('Login berhasil! Mengarahkan...');

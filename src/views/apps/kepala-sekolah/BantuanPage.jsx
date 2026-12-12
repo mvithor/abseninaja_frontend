@@ -5,7 +5,7 @@ import { Box, Typography } from '@mui/material';
 import PageContainer from 'src/components/container/PageContainer';
 import { kunciKepsek } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
-  DEFINISI_BANTUAN, TIDAK_DITAMPILKAN, kumpulCaraHitung,
+  TIDAK_DITAMPILKAN, definisiBantuan, kumpulCaraHitung,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import { GAYA_KARTU } from 'src/apps/kepala-sekolah/komponen/gaya';
@@ -20,13 +20,13 @@ const Bagian = ({ id, judul, children }) => (
 );
 
 export const BantuanPage = () => {
-  const { userId } = usePenggunaKepsek();
+  const { userId, jabatanKecil } = usePenggunaKepsek();
   const queryClient = useQueryClient();
   // Membaca cache tanpa memicu pengambilan data.
   const topik = kumpulCaraHitung(userId ? queryClient.getQueriesData({ queryKey: kunciKepsek(userId) }) : []);
 
   return (
-    <PageContainer title="Bantuan dan Sumber Data" description="Arti angka dan asal data dashboard kepala sekolah">
+    <PageContainer title="Bantuan dan Sumber Data" description={`Arti angka dan asal data dashboard ${jabatanKecil}`}>
       <Box component="header" sx={{ mb: 2.5 }}>
         <Typography component="h1" variant="h4" fontWeight={700}>Bantuan dan Sumber Data</Typography>
         <Typography variant="body2" color="text.secondary">Arti setiap angka dan asal datanya</Typography>
@@ -51,7 +51,7 @@ export const BantuanPage = () => {
 
         <Bagian id="bantuan-definisi" judul="Definisi singkat">
           <Box component="dl" sx={{ m: 0, display: 'grid', gap: 2 }}>
-            {DEFINISI_BANTUAN.map((d) => (
+            {definisiBantuan(jabatanKecil).map((d) => (
               <Box key={d.kunci}>
                 <Typography component="dt" variant="subtitle2" fontWeight={600}>{d.judul}</Typography>
                 <Typography component="dd" variant="body2" sx={{ m: 0 }}>{d.isi}</Typography>

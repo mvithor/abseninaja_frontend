@@ -20,6 +20,9 @@ const PageWrapper = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   zIndex: 1,
   width: '100%',
+  // Anak flex: tanpa minWidth 0, konten selebar teks tanpa pemotongan (mis. nama sekolah panjang) melebarkan halaman
+  // melewati layar dan memunculkan gulir mendatar.
+  minWidth: 0,
   backgroundColor: theme.palette.background.default,
   paddingTop: '0px', // Kurangi padding agar tidak terlalu turun
 }));

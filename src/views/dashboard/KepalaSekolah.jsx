@@ -38,7 +38,7 @@ const Angka = ({ nilai, label }) => (
 );
 
 export const RingkasanKepalaSekolah = () => {
-  const { userId } = usePenggunaKepsek();
+  const { userId, jabatan, jabatanKecil, namaSekolah } = usePenggunaKepsek();
   const aktif = Boolean(userId);
 
   const ringkasan = useQuery({
@@ -78,8 +78,15 @@ export const RingkasanKepalaSekolah = () => {
   const pmb = susunPmb({ data: data?.pmb });
 
   return (
-    <PageContainer title="Ringkasan Kepala Sekolah" description="Ringkasan sekolah untuk kepala sekolah">
-      <KepalaRingkasan data={data} meta={ringkasan.data?.meta} memuat={muat} onUlang={ulangRingkasan} />
+    <PageContainer title={`Ringkasan ${jabatan}`} description={`Ringkasan sekolah untuk ${jabatanKecil}`}>
+      <KepalaRingkasan
+        data={data}
+        meta={ringkasan.data?.meta}
+        memuat={muat}
+        onUlang={ulangRingkasan}
+        jabatan={jabatan}
+        namaSekolah={namaSekolah}
+      />
 
       {galatRingkasan && (
         <Box sx={{ mb: 2 }}><GalatKartu pesan={galatRingkasan} onUlang={ulangRingkasan} /></Box>
@@ -181,7 +188,7 @@ export const RingkasanKepalaSekolah = () => {
         </Grid>
       </Grid>
 
-      <Box component="nav" aria-label="Pintasan dashboard kepala sekolah" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+      <Box component="nav" aria-label={`Pintasan dashboard ${jabatanKecil}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
         {PINTASAN.map(({ kunci, label, tujuan, ikon }) => (
           <Button
             key={kunci}

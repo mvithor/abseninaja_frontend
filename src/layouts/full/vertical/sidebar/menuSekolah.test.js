@@ -1,0 +1,231 @@
+// Menu sidebar menurut data sekolah di sesi: Kehadiran Pegawai (kepala sekolah) dan Pengaturan Presensi Pegawai (admin
+// sekolah) hanya tampil bila `fiturAktif` memuat presensi_pegawai, dan subjudul kepala mengikuti bentuk pendidikan.
+// Berkas menu yang dipakai adalah berkas NYATA (dibundel dengan ikon tiruan), jadi uji ikut gagal bila tanda di menu hilang.
+import { readFileSync } from 'node:fs';
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { muatModulUji } from '../../../../utils/ujiKomponen.js';
+import {
+  saringMenuFiturAktif, susunMenuPortal, susunMenuSekolah, terapkanLabelJabatanKepala,
+} from './menuSekolah.js';
+
+let kepala;
+let admin;
+let guru;
+before(async () => {
+  const m = await muatModulUji({
+    kepala: 'src/layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx',
+    admin: 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx',
+    guru: 'src/layouts/full/vertical/sidebar/MenuItemsGuruSekolah.jsx',
+  });
+  kepala = m.kepala.default;
+  admin = m.admin.default;
+  guru = m.guru.default;
+});
+
+/** Semua judul dan subjudul menu, termasuk anak, berurutan. */
+const judulSemua = (menu) => menu.flatMap((item) => [
+  item.title ?? item.subheader,
+  ...(Array.isArray(item.children) ? judulSemua(item.children) : []),
+]).filter(Boolean);
+
+const JUDUL_KEPALA = ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data'];
+const FITUR_NYALA = ['lad', 'presensi_pegawai'];
+const FITUR_MATI = ['lad'];
+
+describe('menu kepala sekolah menurut fiturAktif', () => {
+  const judul = (fitur) => judulSemua(susunMenuSekolah(kepala, { fiturAktif: fitur })).filter((j) => !j.startsWith('Dashboard'));
+
+  it('fitur nyala: keenam menu tampil berurutan (kontrol positif)', () => {
+    assert.deepEqual(judul(FITUR_NYALA), JUDUL_KEPALA);
+    assert.deepEqual(judul(['presensi_pegawai']), JUDUL_KEPALA);
+  });
+
+  it('fitur mati: Kehadiran Pegawai hilang dan menu lain tetap berurutan', () => {
+    assert.deepEqual(judul(FITUR_MATI), JUDUL_KEPALA.filter((j) => j !== 'Kehadiran Pegawai'));
+  });
+
+  it('fitur kosong, null, undefined, atau bukan larik dianggap mati', () => {
+    [[], null, undefined, 'presensi_pegawai', {}, 0].forEach((nilai) => {
+      assert.deepEqual(judul(nilai), JUDUL_KEPALA.filter((j) => j !== 'Kehadiran Pegawai'), String(nilai));
+    });
+  });
+
+  it('tanda ada pada berkas menu nyata: hanya Kehadiran Pegawai yang bergantung pada fitur', () => {
+    const bertanda = kepala.filter((item) => item.requiredFiturAktif).map((item) => [item.title, item.requiredFiturAktif]);
+    assert.deepEqual(bertanda, [['Kehadiran Pegawai', 'presensi_pegawai']]);
+  });
+
+  it('rute tetap sama: tujuan Kehadiran Pegawai tidak berubah dan menu lain tidak ikut hilang', () => {
+    const tampil = susunMenuSekolah(kepala, { fiturAktif: FITUR_NYALA });
+    assert.equal(tampil.find((i) => i.title === 'Kehadiran Pegawai').href, '/dashboard/kepala-sekolah/kehadiran-pegawai');
+    assert.equal(susunMenuSekolah(kepala, { fiturAktif: FITUR_MATI }).length, kepala.length - 1);
+  });
+});
+
+describe('menu admin sekolah menurut fiturAktif', () => {
+  const cari = (menu, judul) => judulSemua(menu).includes(judul);
+
+  it('fitur nyala: Pengaturan Presensi Pegawai tampil (kontrol positif)', () => {
+    assert.equal(cari(susunMenuSekolah(admin, { fiturAktif: FITUR_NYALA }), 'Pengaturan Presensi Pegawai'), true);
+  });
+
+  it('fitur mati: Pengaturan Presensi Pegawai hilang, tetangganya di grup pegawai tetap ada', () => {
+    const menu = susunMenuSekolah(admin, { fiturAktif: FITUR_MATI });
+    assert.equal(cari(menu, 'Pengaturan Presensi Pegawai'), false);
+    assert.equal(cari(menu, 'Kategori Pegawai'), true);
+    assert.equal(cari(menu, 'Pegawai Nonaktif'), true);
+    const sebelum = judulSemua(admin).filter((j) => j !== 'Pengaturan Presensi Pegawai');
+    assert.deepEqual(judulSemua(menu), sebelum, 'hanya satu item yang berkurang');
+  });
+
+  it('fitur null atau kosong dianggap mati', () => {
+    [null, undefined, []].forEach((nilai) => {
+      assert.equal(cari(susunMenuSekolah(admin, { fiturAktif: nilai }), 'Pengaturan Presensi Pegawai'), false);
+    });
+  });
+
+  it('menu sumber tidak diubah (data modul dipakai bersama)', () => {
+    const sebelum = JSON.stringify(judulSemua(admin));
+    susunMenuSekolah(admin, { fiturAktif: FITUR_MATI });
+    assert.equal(JSON.stringify(judulSemua(admin)), sebelum);
+  });
+});
+
+describe('portal lain tidak terpengaruh', () => {
+  it('menu tanpa tanda dikembalikan utuh, apa pun fiturnya', () => {
+    [FITUR_NYALA, FITUR_MATI, null].forEach((fitur) => {
+      assert.deepEqual(judulSemua(susunMenuSekolah(guru, { fiturAktif: fitur })), judulSemua(guru));
+    });
+  });
+});
+
+describe('subjudul jabatan kepala', () => {
+  const subjudul = (labelJabatan) => susunMenuSekolah(kepala, { fiturAktif: FITUR_NYALA, labelJabatan })[0].subheader;
+
+  it('Kepala Madrasah untuk madrasah dan Kepala Sekolah selain itu', () => {
+    assert.equal(subjudul('Kepala Madrasah'), 'Dashboard Kepala Madrasah');
+    assert.equal(subjudul('Kepala Sekolah'), 'Dashboard Kepala Sekolah');
+    assert.equal(subjudul(undefined), 'Dashboard Kepala Sekolah');
+  });
+
+  it('hanya subjudul bertanda yang berubah; subjudul portal lain tetap', () => {
+    const lain = [{ navlabel: true, subheader: 'Dashboard Kepala Jurusan' }, { navlabel: true, subheader: 'Kepala Sekolah', jabatanKepala: false }];
+    assert.deepEqual(terapkanLabelJabatanKepala(lain, 'Kepala Madrasah'), lain);
+  });
+
+  it('subjudul pada berkas menu nyata bertanda jabatanKepala dan tidak diubah di sumbernya', () => {
+    assert.equal(kepala[0].jabatanKepala, true);
+    assert.equal(kepala[0].subheader, 'Dashboard Kepala Sekolah');
+    subjudul('Kepala Madrasah');
+    assert.equal(kepala[0].subheader, 'Dashboard Kepala Sekolah');
+  });
+});
+
+describe('saringMenuFiturAktif', () => {
+  const menu = [
+    { id: 'a', title: 'A' },
+    { id: 'b', title: 'B', requiredFiturAktif: 'x' },
+    { id: 'g', title: 'Grup', children: [{ id: 'g1', title: 'G1', requiredFiturAktif: 'x' }, { id: 'g2', title: 'G2' }] },
+    { id: 'k', title: 'Grup kosong', children: [{ id: 'k1', title: 'K1', requiredFiturAktif: 'x' }] },
+  ];
+
+  it('menyaring item bertanda, anak bertanda, dan induk yang anaknya habis', () => {
+    assert.deepEqual(judulSemua(saringMenuFiturAktif(menu, ['x'])), ['A', 'B', 'Grup', 'G1', 'G2', 'Grup kosong', 'K1']);
+    assert.deepEqual(judulSemua(saringMenuFiturAktif(menu, [])), ['A', 'Grup', 'G2']);
+  });
+
+  it('bukan larik menghasilkan larik kosong dan tidak melempar', () => {
+    [null, undefined, 'x', {}].forEach((nilai) => assert.deepEqual(saringMenuFiturAktif(nilai, ['x']), []));
+  });
+});
+
+describe('saringMenuFiturAktif: tiga tingkat dan rujukan', () => {
+  const tetap = { id: 't', title: 'Tetap' };
+  const presensi = { id: 'p', title: 'Presensi', requiredFiturAktif: 'presensi_pegawai' };
+  const tigaTingkat = () => [{ id: 'luar', title: 'Luar', children: [{ id: 'dalam', title: 'Dalam', children: [tetap, presensi] }] }];
+
+  it('Luar > Dalam > [Tetap, Presensi bertanda]: cucu bertanda tersaring walau Luar hanya punya satu anak', () => {
+    const hasil = saringMenuFiturAktif(tigaTingkat(), []);
+    assert.deepEqual(judulSemua(hasil), ['Luar', 'Dalam', 'Tetap']);
+    assert.equal(hasil[0].children[0].children.length, 1);
+  });
+
+  it('kontrol positif: fitur nyala mempertahankan ketiganya, dan objek asli dipakai ulang bila tak ada yang berubah', () => {
+    const asli = tigaTingkat();
+    const hasil = saringMenuFiturAktif(asli, ['presensi_pegawai']);
+    assert.deepEqual(judulSemua(hasil), ['Luar', 'Dalam', 'Tetap', 'Presensi']);
+    assert.equal(hasil[0], asli[0], 'rujukan sama saat tidak ada yang berubah');
+  });
+
+  it('perubahan di tingkat bawah mengganti objek seluruh rantai induknya, tidak mengubah sumber', () => {
+    const asli = tigaTingkat();
+    const hasil = saringMenuFiturAktif(asli, []);
+    assert.notEqual(hasil[0], asli[0]);
+    assert.notEqual(hasil[0].children[0], asli[0].children[0]);
+    assert.equal(asli[0].children[0].children.length, 2, 'sumber utuh');
+  });
+});
+
+describe('susunMenuPortal: hasil akhir untuk sidebar', () => {
+  const WA = { id: 'wa', title: 'Login WhatsApp', href: '/dashboard/admin-sekolah/whatsapp' };
+  const JURUSAN = { id: 'j', title: 'Jurusan', href: '/dashboard/admin-sekolah/jurusan', requiredFitur: 'jurusan_kompetensi' };
+  const PRES = { id: 'p', title: 'Pengaturan Presensi Pegawai', href: '/x', requiredFiturAktif: 'presensi_pegawai' };
+  const BIASA = { id: 'b', title: 'Beranda', href: '/b' };
+  const menu = [BIASA, WA, JURUSAN, { id: 'g', title: 'Pegawai', children: [BIASA, PRES] }];
+  const opsi = (lebih = {}) => ({ fiturEnabledMap: {}, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai'], labelJabatan: 'Kepala Sekolah', ...lebih });
+
+  it('admin sekolah: penyaringan WhatsApp, fitur jurusan, dan presensi benar-benar diteruskan', () => {
+    assert.deepEqual(judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: true, fiturAktif: [] }))), ['Beranda', 'Pegawai', 'Beranda']);
+    assert.deepEqual(
+      judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturEnabledMap: { jurusan_kompetensi: true } }))),
+      ['Beranda', 'Login WhatsApp', 'Jurusan', 'Pegawai', 'Beranda', 'Pengaturan Presensi Pegawai'],
+    );
+  });
+
+  it('admin sekolah: tiap penyaring berdiri sendiri (kontrol silang)', () => {
+    assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: true }))).includes('Login WhatsApp'));
+    assert.ok(judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: false }))).includes('Login WhatsApp'));
+    assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturAktif: [] }))).includes('Pengaturan Presensi Pegawai'));
+    assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi())).includes('Jurusan'), 'fitur jurusan mati');
+  });
+
+  it('portal lain: tidak memakai penyaring admin (WhatsApp tetap), tetapi tetap menurut fitur aktif', () => {
+    const hasil = judulSemua(susunMenuPortal('guru', menu, opsi({ whatsappNonaktif: true, fiturAktif: [] })));
+    assert.ok(hasil.includes('Login WhatsApp'));
+    assert.ok(hasil.includes('Jurusan'));
+    assert.ok(!hasil.includes('Pengaturan Presensi Pegawai'));
+  });
+
+  it('subjudul kepala mengikuti label, dan menu kosong atau bukan larik aman', () => {
+    const kepalaMenu = [{ navlabel: true, subheader: 'Dashboard Kepala Sekolah', jabatanKepala: true }];
+    assert.equal(susunMenuPortal('kepala-sekolah', kepalaMenu, opsi({ labelJabatan: 'Kepala Madrasah' }))[0].subheader, 'Dashboard Kepala Madrasah');
+    assert.deepEqual(susunMenuPortal('guru', [], opsi()), []);
+    assert.deepEqual(susunMenuPortal('admin-sekolah', undefined, opsi()), []);
+  });
+});
+
+describe('sambungan ke SidebarItems', () => {
+  const sumber = readFileSync(fileURLToPath(new URL('./SidebarItems.jsx', import.meta.url)), 'utf8');
+  const sumberMenu = readFileSync(fileURLToPath(new URL('./menuSekolah.js', import.meta.url)), 'utf8');
+
+  it('menu SETIAP portal diteruskan dari susunMenuPortal (return, bukan sekadar dipanggil)', () => {
+    assert.match(sumber, /from '\.\/menuSekolah'/);
+    assert.match(sumber, /fiturAktif: user\?\.fiturAktif/);
+    assert.match(sumber, /labelJabatan: labelJabatanKepala\(user\?\.bentukPendidikan\)/);
+    assert.match(sumber, /getUserPortals\(user\)\.flatMap\(\(portal\) => \(\s*susunMenuPortal\(portal\.key, MENU_BY_PORTAL\[portal\.key\] \|\| \[\], opsiMenu\)\s*\)\);/);
+    assert.equal(sumber.match(/susunMenuPortal\(/g).length, 1);
+    assert.match(sumber, /fiturEnabledMap,\s*whatsappNonaktif,/);
+  });
+
+  it('cabang admin di susunMenuPortal mengembalikan hasil penyaringan (return), tidak membuangnya', () => {
+    assert.match(sumberMenu, /return susunMenuSekolah\(susunMenuAdminSekolah\(menu, \{ fiturEnabledMap, whatsappNonaktif \}\), dataSekolah\);/);
+    assert.match(sumberMenu, /return susunMenuSekolah\(menu, dataSekolah\);/);
+  });
+
+  it('tidak menambah panggilan jaringan: tidak ada kueri atau permintaan baru untuk data sekolah', () => {
+    assert.equal((sumber.match(/useQuery\(/g) ?? []).length, 1, 'hanya kueri fitur jurusan yang sudah ada');
+    assert.doesNotMatch(sumber, /api\/v1\/konteks/);
+  });
+});

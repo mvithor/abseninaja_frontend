@@ -13,6 +13,57 @@ import {
 import { useSelector } from 'react-redux';
 import React from 'react';
 
+// Komponen gaya dan pembungkus tautan SENGAJA berada di luar render: tipe komponen yang dibuat ulang di dalam render
+// membuat React melepas dan memasang ulang node tautan pada setiap render (fokus papan ketik hilang). Nilai yang berubah
+// dikirim sebagai prop, bukan lewat penutup (closure).
+const PROP_GAYA = ['radius', 'nivel', 'aktif', 'sempit', 'adaHref'];
+
+const ListItemStyled = styled(ListItem, {
+  shouldForwardProp: (prop) => !PROP_GAYA.includes(prop),
+})(({ theme, radius, nivel, aktif, sempit, adaHref }) => ({
+  whiteSpace: 'nowrap',
+  marginBottom: '2px',
+  padding: '8px 10px',
+  borderRadius: `${radius}px`,
+  backgroundColor: nivel > 1 ? 'transparent !important' : 'inherit',
+  color:
+    nivel > 1 && aktif
+      ? `${theme.palette.primary.main}!important`
+      : theme.palette.text.secondary,
+  paddingLeft: sempit ? '10px' : nivel > 2 ? `${nivel * 15}px` : '10px',
+  display: 'flex',
+  alignItems: 'center',
+  textDecoration: 'none',
+  cursor: adaHref ? 'pointer' : 'default',
+  '&:hover': {
+    backgroundColor: adaHref ? theme.palette.primary.light : 'inherit',
+    color: adaHref ? theme.palette.primary.main : 'inherit',
+  },
+  '&.Mui-selected': adaHref
+    ? {
+        color: nivel > 1 ? theme.palette.primary.main : theme.palette.primary.contrastText,
+        backgroundColor: theme.palette.primary.main,
+        paddingTop: '8px',
+        paddingBottom: '8px',
+        '&:hover': {
+          backgroundColor: theme.palette.primary.main,
+          color: nivel > 1 ? theme.palette.primary.main : theme.palette.primary.contrastText,
+        },
+      }
+    : {},
+}));
+
+// Hanya dipakai untuk item yang punya rute, jadi `isActive` cukup menentukan kelas terpilih.
+const CustomNavLink = React.forwardRef(({ className, ...props }, ref) => (
+  <NavLink
+    ref={ref}
+    {...props}
+    end
+    className={({ isActive }) => `${className ?? ''} ${isActive ? 'Mui-selected' : ''}`}
+  />
+));
+CustomNavLink.displayName = 'CustomNavLink';
+
 const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
   const customizer = useSelector((state) => state.customizer);
   const Icon = item.icon;
@@ -21,56 +72,20 @@ const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
   const itemIcon =
     level > 1 ? <Icon stroke={1.5} size="1rem" aria-hidden="true" /> : <Icon stroke={1.5} size="1.3rem" aria-hidden="true" />;
 
-  const ListItemStyled = styled(ListItem)(({ theme }) => ({
-    whiteSpace: 'nowrap',
-    marginBottom: '2px',
-    padding: '8px 10px',
-    borderRadius: `${customizer.borderRadius}px`,
-    backgroundColor: level > 1 ? 'transparent !important' : 'inherit',
-    color:
-      level > 1 && pathDirect === item.href
-        ? `${theme.palette.primary.main}!important`
-        : theme.palette.text.secondary,
-    paddingLeft: hideMenu ? '10px' : level > 2 ? `${level * 15}px` : '10px',
-    display: 'flex',
-    alignItems: 'center',
-    textDecoration: 'none',
-    cursor: item.href ? 'pointer' : 'default',
-    '&:hover': {
-      backgroundColor: item.href ? theme.palette.primary.light : 'inherit',
-      color: item.href ? theme.palette.primary.main : 'inherit',
-    },
-    '&.Mui-selected': item.href
-      ? {
-          color: level > 1 ? theme.palette.primary.main : theme.palette.primary.contrastText,
-          backgroundColor: theme.palette.primary.main,
-          paddingTop: '8px',
-          paddingBottom: '8px',
-          '&:hover': {
-            backgroundColor: theme.palette.primary.main,
-            color: level > 1 ? theme.palette.primary.main : theme.palette.primary.contrastText,
-          },
-        }
-      : {},
-  }));
-
-  const CustomNavLink = React.forwardRef(({ className, ...props }, ref) => (
-    <NavLink
-      ref={ref}
-      {...props}
-      end
-      className={({ isActive }) =>
-        `${className ?? ''} ${isActive && item.href ? 'Mui-selected' : ''}`
-      }
-    />
-  ));
-  CustomNavLink.displayName = 'CustomNavLink';
-
   const hasRoute = item.href && item.href !== '#';
 
   return (
     <List component="li" disablePadding key={item.id}>
       <ListItemStyled
+        radius={customizer.borderRadius}
+        nivel={level}
+        aktif={pathDirect === item.href}
+        sempit={Boolean(hideMenu)}
+        adaHref={Boolean(item.href)}
+        // Penanda untuk memulihkan fokus bila item ini hilang (fokusMenu.js); hanya item yang dapat difokuskan.
+        data-nav-id={item.external || hasRoute ? item.id : undefined}
+        // Sidebar ringkas menyembunyikan teks: nama aksesibel tetap ada.
+        aria-label={hideMenu ? item.title : undefined}
         component={
           item.external
             ? 'a'

@@ -16,6 +16,7 @@ import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import { adalahYMD } from 'src/apps/agenda-akademik/aturanAgenda';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import { opsiRekap } from 'src/apps/presensi-pegawai/kueriPresensi';
+import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
 import {
   PESAN_FITUR_MATI, STATUS_PRESENSI, daftarKategori, formatTanggal, hariIniDiZona, jamDiZona, labelStatus, nilaiRingkasan,
   saringRekap,
@@ -29,6 +30,7 @@ import DialogRiwayatPegawai from 'src/apps/presensi-pegawai/kepala/DialogRiwayat
 
 const KehadiranPegawai = () => {
   const userId = useSelector((state) => state.user.userId);
+  const jabatanKecil = useSelector(pilihLabelJabatanKepalaKecil);
   const zonaToken = useSchoolTimezone();
   const queryClient = useQueryClient();
   const keluar = useLogout();
@@ -149,7 +151,7 @@ const KehadiranPegawai = () => {
   }
 
   return (
-    <PageContainer title="Kehadiran Pegawai" description="Rekap kehadiran pegawai untuk kepala sekolah">
+    <PageContainer title="Kehadiran Pegawai" description={`Rekap kehadiran pegawai untuk ${jabatanKecil}`}>
       <Box sx={{ display: 'grid', gap: 2 }}>
         <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Kehadiran Pegawai</Typography>
