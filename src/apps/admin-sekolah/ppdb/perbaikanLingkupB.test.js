@@ -199,10 +199,8 @@ describe('Temuan 2: tanggal dan jam tidak sah tidak mereset atau membungkam gala
   });
 
   it('komentar nilaiPemilih*.js sesuai perilaku: Backspace mengirim null, tanggal mustahil mengirim Invalid Date', () => {
-    for (const jalur of [
-      'src/apps/kepala-jurusan/pembekalan-pkl/nilaiPemilihJadwal.js',
-      'src/views/apps/admin-kantin/nilaiPemilihKantin.js',
-    ]) {
+    // nilaiPemilihKantin.js dihapus: hanya dirujuk uji, UI memakai IsianTanggalString.
+    for (const jalur of ['src/apps/kepala-jurusan/pembekalan-pkl/nilaiPemilihJadwal.js']) {
       const isi = baca(jalur);
       assert.match(isi, /Backspace/, jalur);
       assert.match(isi, /Invalid Date/, jalur);
