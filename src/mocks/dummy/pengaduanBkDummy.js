@@ -209,17 +209,15 @@ export const handlerPengaduanBk = [
     const saya = anggotaLogin(akun);
     const p = cariTerlihat(akun, match[1]);
     if (!p) return gagal(404, 'Pengaduan tidak ditemukan');
-    if (['ditugaskan_ke', 'urgensi', 'status'].every((k) => body?.[k] === undefined)) return gagal(422, 'Tidak ada perubahan yang dikirim');
+    // Urgensi ditentukan pelapor (siswa, lewat aplikasi mobile); BK tidak boleh mengubahnya.
+    if (body?.urgensi !== undefined) return gagal(422, 'Urgensi ditentukan oleh pelapor dan tidak dapat diubah');
+    if (['ditugaskan_ke', 'status'].every((k) => body?.[k] === undefined)) return gagal(422, 'Tidak ada perubahan yang dikirim');
 
     if (body?.ditugaskan_ke !== undefined) {
       if (!saya.is_koordinator) return gagal(403, 'Hanya koordinator BK yang dapat menugaskan pengaduan');
       const target = body.ditugaskan_ke ? anggotaLogin({ bkId: body.ditugaskan_ke }) : null;
       if (body.ditugaskan_ke && !target?.aktif) return gagal(422, 'BK tujuan tidak valid atau tidak aktif');
       p.ditugaskan_ke = body.ditugaskan_ke || null;
-    }
-    if (body?.urgensi !== undefined) {
-      if (!URGENSI[body.urgensi]) return gagal(422, 'Urgensi tidak valid');
-      p.urgensi = body.urgensi;
     }
     if (body?.status !== undefined) {
       if (!STATUS[body.status]) return gagal(422, 'Status tidak valid');

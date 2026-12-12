@@ -25,6 +25,7 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
 import dayjs from "dayjs";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
 
@@ -166,7 +167,7 @@ const PpdbSesiJadwalEditForm = ({
                 border: "1px solid",
                 borderColor: "divider",
                 borderRadius: 1,
-                bgcolor: "background.paper",
+                bgcolor: isiKacaRingan,
               }}
             >
               <FormControlLabel

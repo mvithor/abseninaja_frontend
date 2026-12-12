@@ -10,6 +10,8 @@ export const ringkasPerangkatSaya = (penugasanList, now = new Date()) => {
   const jumlah = { total: 0, disetujui: 0, menunggu_validasi: 0, perlu_revisi: 0, belum_unggah: 0, terkunci: 0 };
   const perluTindakan = [];
   const deadlinePerJenis = new Map();
+  // Hitungan status per jenis dokumen (untuk grafik kolom), urutan = urutan kemunculan pertama.
+  const perJenis = new Map();
 
   penugasanList.forEach((penugasan) => {
     (penugasan.dokumen || []).forEach((dokumen) => {
@@ -17,6 +19,12 @@ export const ringkasPerangkatSaya = (penugasanList, now = new Date()) => {
       jumlah.total += 1;
       jumlah[dokumen.status] = (jumlah[dokumen.status] || 0) + 1;
       if (terkunci) jumlah.terkunci += 1;
+
+      const kodeJenis = dokumen.jenis?.kode;
+      const pj = perJenis.get(kodeJenis) || { jenis: dokumen.jenis, total: 0, disetujui: 0, menunggu_validasi: 0, perlu_revisi: 0, belum_unggah: 0 };
+      pj.total += 1;
+      pj[dokumen.status] = (pj[dokumen.status] || 0) + 1;
+      perJenis.set(kodeJenis, pj);
 
       if (bisaUnggah) {
         perluTindakan.push({
@@ -47,6 +55,7 @@ export const ringkasPerangkatSaya = (penugasanList, now = new Date()) => {
     persenTerunggah: jumlah.total ? Math.round(((jumlah.total - jumlah.belum_unggah) / jumlah.total) * 100) : 0,
     persenDisetujui: jumlah.total ? Math.round((jumlah.disetujui / jumlah.total) * 100) : 0,
     perluTindakan,
+    perJenis: [...perJenis.values()],
     deadlineMendatang: [...deadlinePerJenis.values()].sort((a, b) => a.waktu - b.waktu),
   };
 };

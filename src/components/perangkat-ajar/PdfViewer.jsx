@@ -6,9 +6,12 @@ import { usePdfObjectUrl } from './usePdfObjectUrl';
 import { KODE_BUKAN_PDF } from './berkasPdf';
 import { pesanGalatFile, unduhFile } from './perangkatAjarApi';
 
-// Area tampilan PDF (tanpa dialog). Dipakai PdfPreviewDialog dan dialog validasi Waka. Hanya PDF sungguhan yang dipasang ke
-// iframe; berkas lain (mis. halaman galat HTML dari proksi) tampil sebagai galat dengan tombol unduh.
-const PdfViewer = ({ fileUrl, judul, aktif = true, sx }) => {
+// Area tampilan PDF (tanpa dialog). Dipakai PdfPreviewDialog dan halaman validasi Waka.
+// `tampilan`: parameter penampil PDF bawaan browser di fragmen URL, mis. "view=FitH&navpanes=0"
+// (pas selebar area, tanpa panel thumbnail). Browser yang tidak mengenalinya mengabaikannya.
+// Hanya PDF sungguhan yang dipasang ke iframe; berkas lain (mis. halaman galat HTML dari proksi) tampil sebagai galat
+// dengan tombol unduh.
+const PdfViewer = ({ fileUrl, judul, aktif = true, tampilan, sx }) => {
   const { objectUrl, isLoading, error, kodeGalat } = usePdfObjectUrl(fileUrl, aktif);
   const [mengunduh, setMengunduh] = useState(false);
   const [galatUnduh, setGalatUnduh] = useState('');
@@ -50,7 +53,7 @@ const PdfViewer = ({ fileUrl, judul, aktif = true, sx }) => {
           {galatUnduh && <Typography color="error" variant="body2" role="alert">{galatUnduh}</Typography>}
         </Box>
       ) : objectUrl ? (
-        <Box component="iframe" src={objectUrl} title={judul || 'Pratinjau PDF'} sx={{ border: 0, width: '100%', height: '100%' }} />
+        <Box component="iframe" src={tampilan ? `${objectUrl}#${tampilan}` : objectUrl} title={judul || 'Pratinjau PDF'} sx={{ border: 0, width: '100%', height: '100%' }} />
       ) : null}
     </Box>
   );
@@ -60,6 +63,7 @@ PdfViewer.propTypes = {
   fileUrl: PropTypes.string,
   judul: PropTypes.string,
   aktif: PropTypes.bool,
+  tampilan: PropTypes.string,
   sx: PropTypes.object,
 };
 

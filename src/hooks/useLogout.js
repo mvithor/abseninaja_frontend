@@ -5,11 +5,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { persistor } from 'src/store/Store';
 import { kepemilikanSesi, penyimpananSinkron } from 'src/store/sesiBersama';
-import { bersihkanPenyimpananBilaMilik } from 'src/utils/kepemilikanSesi';
+import { bersihkanPenyimpananBilaMilik, identitasDariIsi } from 'src/utils/kepemilikanSesi';
+import { KUNCI_SESI } from 'src/utils/penjagaSesi';
 import { clearUser } from 'src/store/apps/user/userSlice';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { jalurLogout } from 'src/apps/presensi-pegawai/sesiPresensi';
+import { keluarMobile } from 'src/components/wali-mobile/apiMobile';
 
 // Satu-satunya jalur logout untuk seluruh layout.
 // Sesi LOKAL diakhiri tanpa menunggu server, supaya tombol Logout tidak pernah macet dan selama server belum
@@ -36,6 +38,15 @@ const useLogout = () => {
         })
       : null;
 
+    // Sesi API mobile wali (fitur pemantauan) ikut dicabut tanpa ditunggu; tokennya dibaca sekarang, sebelum penyimpanan
+    // dibersihkan. Tidak ada sesi = tidak ada panggilan. Sesi mobile dipakai bersama semua tab, jadi hanya tab pemilik sesi
+    // yang boleh mencabutnya (diperiksa sebelum clearUser, sama dengan forceLogout).
+    let milikTab = true;
+    try {
+      milikTab = kepemilikanSesi.bolehMenghapus(identitasDariIsi(penyimpananSinkron.getItem(KUNCI_SESI)));
+    } catch { /* penyimpanan menolak dibaca */ }
+    const pencabutanMobile = milikTab ? keluarMobile() : null;
+
     // Setiap langkah penyimpanan dilindungi: penyimpanan yang melempar (SecurityError, kuota) tidak boleh menghentikan keluar.
     queryClient.clear();
     // Kunci hasil belum pasti memuat nama dari sesi ini; tidak boleh terbawa ke akun berikutnya.
@@ -47,7 +58,7 @@ const useLogout = () => {
     bersihkanPenyimpananBilaMilik(penyimpananSinkron, kepemilikanSesi);
     try { sessionStorage.clear(); } catch { /* ditolak */ }
     navigate('/login', { replace: true });
-    await pencabutan;
+    await Promise.all([pencabutan, pencabutanMobile]);
   }, [accessToken, deviceId, dispatch, navigate, queryClient]);
 };
 

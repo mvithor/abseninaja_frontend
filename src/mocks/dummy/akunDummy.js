@@ -54,7 +54,34 @@ export const AKUN_DUMMY = [
       { kode: 'guru_mapel', label: 'Guru Mapel', portal: 'guru' },
     ],
   },
+  {
+    email: 'wali@dummy.abseninaja.id',
+    password: PASSWORD_DUMMY,
+    label: 'Orang Tua / Wali',
+    userId: '00000000-0000-4000-8000-000000000301',
+    name: 'Bapak Slamet Pratama (Dummy)',
+    // Bukan pegawai: token tanpa persona. Respons login tetap membawa persona `wali_siswa` (seperti backend);
+    // portal wali dipilih dari role. Dua anak dummy ditentukan di waliDummy.js.
+    role: 'wali siswa',
+    persona: [],
+    daftarPersonaLogin: [{ kode: 'wali_siswa', label: 'Wali Siswa', portal: '/dashboard/wali' }],
+  },
+  {
+    // Wali dengan SATU anak dan BUKAN wali utama: untuk mencoba tampilan tanpa pemilih anak
+    // (PRD Portal Wali Web §4) dan fitur khusus wali utama yang tertutup (PRD Mobile Wali §2).
+    email: 'wali2@dummy.abseninaja.id',
+    password: PASSWORD_DUMMY,
+    label: 'Wali (1 anak, bukan wali utama)',
+    userId: '00000000-0000-4000-8000-000000000302',
+    name: 'Ibu Sri Wulandari (Dummy)',
+    role: 'wali siswa',
+    jumlahAnak: 1,
+    persona: [],
+    daftarPersonaLogin: [{ kode: 'wali_siswa', label: 'Wali Siswa', portal: '/dashboard/wali' }],
+  },
 ];
+
+/** Akun dummy portal wali saja (untuk petunjuk di halaman masuk orang tua). */
 
 export const cariAkunDummy = (email) =>
   AKUN_DUMMY.find((a) => a.email === String(email || '').trim().toLowerCase()) || null;
@@ -72,7 +99,7 @@ export const buatTokenDummy = (akun, deviceId) => {
     guruId: akun.guruId || null,
     name: akun.name,
     email: akun.email,
-    role: 'pegawai',
+    role: akun.role || 'pegawai',
     personas: akun.persona.map((p) => p.kode),
     isKepalaJurusan: false,
     isGuruMapel: akun.persona.some((p) => p.kode === 'guru_mapel'),

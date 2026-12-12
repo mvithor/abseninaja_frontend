@@ -25,6 +25,8 @@ import { anggotaLogin, handlerBk } from './bkDummy';
 import { handlerJurnalBk } from './jurnalBkDummy';
 import { handlerJadwalBk } from './jadwalBkDummy';
 import { handlerPengaduanBk } from './pengaduanBkDummy';
+import { handlerWali } from './waliDummy';
+import { handlerWaliMobile } from './waliMobileDummy';
 
 const MAX_PDF = 10 * 1024 * 1024;
 
@@ -41,7 +43,7 @@ const daftarHandler = [
     const akun = cariAkunDummy(body?.email);
     if (!akun || body?.password !== akun.password) return gagal(401, 'Email atau password salah');
     const persona = personaAkun(akun);
-    return ok({ accessToken: buatTokenDummy({ ...akun, persona }, body?.deviceId), daftarPersona: persona });
+    return ok({ accessToken: buatTokenDummy({ ...akun, persona }, body?.deviceId), daftarPersona: akun.daftarPersonaLogin || persona });
   }],
   ['GET', /^\/api\/v1\/konteks$/, ({ akun }) => ok({ data: { persona: personaAkun(akun) } })],
   ['DELETE', /^\/api\/v1\/logout$/, () => ok({ msg: 'Logout berhasil' })],
@@ -49,6 +51,63 @@ const daftarHandler = [
   // Referensi (dua portal)
   ['GET', /^\/api\/v1\/(waka-kurikulum|guru)\/referensi\/semester$/, () => ok({ data: SEMESTER })],
   ['GET', /^\/api\/v1\/(waka-kurikulum|guru)\/perangkat-ajar\/jenis$/, () => ok({ data: JENIS })],
+
+  // Waka: ringkasan dashboard (kontrak: PRD-Frontend-Integrasi-API-Perangkat-Ajar §6.13)
+  ['GET', new RegExp(`^${WAKA}/perangkat-ajar/ringkasan$`), ({ params }) => {
+    const semesterId = params.semester_ajaran_id;
+    if (!SEMESTER.some((s) => s.id === semesterId)) return gagal(422, 'Semester ajaran tidak valid');
+    const db = ambilDb();
+    const now = Date.now();
+
+    const perGuru = GURU.map((guru) => ({ guru, penugasan: penugasanGuru(guru.id, semesterId) })).filter((x) => x.penugasan.length > 0);
+    const semuaDok = perGuru.flatMap((x) => x.penugasan.flatMap((p) => p.dokumen));
+    const ringkasan = hitungRingkasan(semuaDok);
+
+    const guruBelumLengkap = perGuru
+      .map(({ guru, penugasan }) => {
+        const r = hitungRingkasan(penugasan.flatMap((p) => p.dokumen));
+        return { guru_id: guru.id, nama: guru.nama, belum_unggah: r.belum_unggah, kelengkapan_persen: persenKelengkapan(r) };
+      })
+      .filter((g) => g.belum_unggah > 0)
+      .sort((a, b) => b.belum_unggah - a.belum_unggah || a.nama.localeCompare(b.nama))
+      .slice(0, 10);
+
+    const antreanTerbaru = db.dokumen
+      .filter((d) => d.status === 'menunggu_validasi')
+      .map((d) => ({ d, p: db.penugasan.find((x) => x.id === d.penugasan_id) }))
+      .filter(({ p }) => p?.semester_ajaran_id === semesterId)
+      .sort((a, b) => new Date(b.d.diunggah_pada) - new Date(a.d.diunggah_pada))
+      .slice(0, 5)
+      .map(({ d, p }) => {
+        const guru = GURU.find((g) => g.id === p.guru_id);
+        return {
+          dokumen_id: d.id,
+          guru: { id: guru.id, nama: guru.nama },
+          mapel: p.mapel,
+          kelas: p.kelas,
+          jenis: labelJenis(d.jenis),
+          versi: d.versi,
+          diunggah_pada: d.diunggah_pada,
+          terlambat: bentukDokumen(d, semesterId).terlambat,
+        };
+      });
+
+    const terdekat = db.deadline
+      .filter((d) => d.semester_ajaran_id === semesterId && new Date(deadlineIso(d)).getTime() > now)
+      .sort((a, b) => new Date(deadlineIso(a)) - new Date(deadlineIso(b)))[0];
+
+    return ok({
+      data: {
+        total_guru: perGuru.length,
+        ringkasan,
+        kelengkapan_persen: persenKelengkapan(ringkasan),
+        per_jenis: JENIS.map((j) => ({ jenis: labelJenis(j.kode), ringkasan: hitungRingkasan(semuaDok.filter((d) => d.jenis.kode === j.kode)) })),
+        guru_belum_lengkap: guruBelumLengkap,
+        antrean_terbaru: antreanTerbaru,
+        deadline_terdekat: terdekat ? { jenis: labelJenis(terdekat.jenis), deadline: deadlineIso(terdekat) } : null,
+      },
+    });
+  }],
 
   // Waka: daftar guru & perangkat ajar
   ['GET', new RegExp(`^${WAKA}/perangkat-ajar/guru$`), ({ params }) => {
@@ -275,7 +334,7 @@ function validasiDeadline(body, baru) {
 
 /** Mencari handler untuk method + path. Mengembalikan { handler, match } atau null. */
 export const cariHandler = (method, path) => {
-  for (const [m, pola, handler] of [...daftarHandler, ...handlerBukaKunci, ...handlerArsip, ...handlerBk, ...handlerJurnalBk, ...handlerJadwalBk, ...handlerPengaduanBk]) {
+  for (const [m, pola, handler] of [...daftarHandler, ...handlerBukaKunci, ...handlerArsip, ...handlerBk, ...handlerJurnalBk, ...handlerJadwalBk, ...handlerPengaduanBk, ...handlerWali, ...handlerWaliMobile]) {
     if (m !== method) continue;
     const match = pola.exec(path);
     if (match) return { handler, match };

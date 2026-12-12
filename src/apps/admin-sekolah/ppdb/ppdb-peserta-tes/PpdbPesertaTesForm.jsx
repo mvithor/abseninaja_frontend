@@ -31,6 +31,7 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const safeText = (val) => {
   const s = String(val ?? "").trim();
@@ -573,7 +574,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
               border: "1px solid",
               borderColor: "divider",
               borderRadius: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <Box
@@ -670,7 +671,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
               border: "1px solid",
               borderColor: "divider",
               borderRadius: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <FormControlLabel
@@ -698,7 +699,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
               border: "1px solid",
               borderColor: "divider",
               borderRadius: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <FormControlLabel

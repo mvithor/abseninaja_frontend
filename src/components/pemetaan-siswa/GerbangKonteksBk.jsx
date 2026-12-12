@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Outlet } from "react-router-dom";
+import PanggungGlass from "src/components/glass/PanggungGlass";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -117,7 +118,15 @@ const GerbangKonteksBk = () => {
     );
   }
 
-  return <Outlet />;
+  // Satu panggung kaca untuk SELURUH halaman portal BK (dashboard, pemetaan, jurnal, riwayat, pengaduan, jadwal, tim).
+  // pb: layout utama tidak memberi jarak bawah.
+  return (
+    <Box sx={{ pb: 5 }}>
+      <PanggungGlass>
+        <Outlet />
+      </PanggungGlass>
+    </Box>
+  );
 };
 
 export default GerbangKonteksBk;

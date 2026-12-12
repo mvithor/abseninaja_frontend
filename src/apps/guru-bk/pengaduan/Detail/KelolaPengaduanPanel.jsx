@@ -10,9 +10,11 @@ import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutli
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { isKonflik, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
-import { STATUS_PENGADUAN, URGENSI_PENGADUAN } from 'src/components/pengaduan-bk/pengaduanConfig';
+import { metaUrgensi, STATUS_PENGADUAN } from 'src/components/pengaduan-bk/pengaduanConfig';
+import StatusChipBk from 'src/components/dashboard-guru-bk/StatusChipBk';
 
-// Panel kanan detail pengaduan: status, urgensi, penanggung jawab (koordinator), dan tautan ke jurnal.
+// Panel kanan detail pengaduan: status, status urgensi (baca-saja), penanggung jawab (koordinator), dan tautan ke jurnal.
+// Urgensi ditentukan oleh pelapor (siswa) saat mengirim pengaduan lewat aplikasi mobile, jadi BK tidak mengubahnya.
 const KelolaPengaduanPanel = ({ pengaduan, isKoordinator, onCatatJurnal, onPesan }) => {
   const queryClient = useQueryClient();
   const [alasanTutup, setAlasanTutup] = useState('');
@@ -86,16 +88,18 @@ const KelolaPengaduanPanel = ({ pengaduan, isKoordinator, onCatatJurnal, onPesan
         <Typography variant="caption" color="text.secondary">Alasan ditutup: {pengaduan.alasan_tutup}</Typography>
       )}
 
-      <CustomFormLabel>Urgensi</CustomFormLabel>
-      <CustomSelect
-        value={pengaduan.urgensi?.kode}
-        onChange={(e) => mutation.mutate({ urgensi: e.target.value })}
-        fullWidth
-        size="small"
-        disabled={mutation.isPending}
-      >
-        {URGENSI_PENGADUAN.map((u) => <MenuItem key={u.kode} value={u.kode}>{u.label}</MenuItem>)}
-      </CustomSelect>
+      <CustomFormLabel>Status urgensi</CustomFormLabel>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <StatusChipBk
+          kind="urgensi"
+          value={pengaduan.urgensi?.kode || 'normal'}
+          label={pengaduan.urgensi?.label || metaUrgensi(pengaduan.urgensi?.kode).label}
+        />
+        <Typography variant="body2" color="text.secondary">Ditentukan pelapor</Typography>
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+        Tingkat urgensi dipilih siswa saat mengirim pengaduan melalui aplikasi dan tidak dapat diubah oleh BK.
+      </Typography>
 
       <CustomFormLabel>Penanggung jawab</CustomFormLabel>
       {isKoordinator ? (
@@ -116,7 +120,7 @@ const KelolaPengaduanPanel = ({ pengaduan, isKoordinator, onCatatJurnal, onPesan
 
       {pengaduan.urgensi?.kode === 'darurat' && (
         <Alert severity="error" sx={{ mt: 2 }}>
-          Indikasi bahaya terhadap diri sendiri/orang lain. Tangani hari ini dan libatkan kepala sekolah bila perlu.
+          Pelapor menandai pengaduan ini <strong>darurat</strong> (indikasi bahaya terhadap diri sendiri atau orang lain). Tangani hari ini dan libatkan kepala sekolah bila perlu.
         </Alert>
       )}
 

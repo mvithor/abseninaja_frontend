@@ -15,5 +15,8 @@ export const useRingkasanPemetaan = ({ lingkup, kelasId } = {}) =>
     },
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    // Isian wali langsung mengubah ringkasan di server (PRD Integrasi API Portal Wali §10), tanpa notifikasi
+    // realtime. Saat halaman dibuka ulang, ambil ulang walau cache belum basi; data lama tetap tampil selama memuat.
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });

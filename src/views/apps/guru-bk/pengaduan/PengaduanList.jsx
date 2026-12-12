@@ -13,9 +13,8 @@ import PengaduanInbox from "src/apps/guru-bk/pengaduan/List/PengaduanInbox";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { KATEGORI_PENGADUAN, URGENSI_PENGADUAN } from "src/components/pengaduan-bk/pengaduanConfig";
+import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import axiosInstance from "src/utils/axiosInstance";
-
-const LIMIT_AWAL = 30;
 
 const fetchPengaduan = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/pengaduan`, { params });
@@ -34,13 +33,18 @@ const PengaduanList = () => {
   const [urgensi, setUrgensi] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(LIMIT_AWAL);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const timezone = useSchoolTimezone();
 
   const { data: konteks } = useKonteksBk();
   const isKoordinator = Boolean(konteks?.is_koordinator);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 400);
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(0);
+    }, 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -51,7 +55,17 @@ const PengaduanList = () => {
       else next.delete(k);
       return next;
     }, { replace: true });
-    setLimit(LIMIT_AWAL);
+    setPage(0);
+  };
+
+  // Setiap perubahan filter mengembalikan tabel ke halaman pertama.
+  const ubahKategori = (v) => {
+    setKategori(v);
+    setPage(0);
+  };
+  const ubahUrgensi = (v) => {
+    setUrgensi(v);
+    setPage(0);
   };
 
   const params = {
@@ -60,8 +74,9 @@ const PengaduanList = () => {
     kategori: kategori || undefined,
     urgensi: urgensi || undefined,
     q: search || undefined,
-    page: 1,
-    limit,
+    // "All" (-1) = tanpa limit; server mengembalikan semua baris.
+    page: rowsPerPage === -1 ? 1 : page + 1,
+    limit: rowsPerPage === -1 ? undefined : rowsPerPage,
   };
 
   const { data, isLoading, isError, error } = useQuery({
@@ -95,7 +110,7 @@ const PengaduanList = () => {
           <Alert
             severity="error"
             sx={{ mb: 2 }}
-            action={<Button color="inherit" size="small" onClick={() => setUrgensi("darurat")}>Tampilkan</Button>}
+            action={<Button color="inherit" size="small" onClick={() => ubahUrgensi("darurat")}>Tampilkan</Button>}
           >
             {ringkasan.darurat_aktif} pengaduan <strong>darurat</strong> belum selesai ditangani.
           </Alert>
@@ -125,11 +140,11 @@ const PengaduanList = () => {
                 <ToggleButton value="saya">Tugas saya</ToggleButton>
               </ToggleButtonGroup>
             )}
-            <CustomSelect value={kategori} onChange={(e) => setKategori(e.target.value)} displayEmpty size="small" sx={{ minWidth: 180, height: 40 }}>
+            <CustomSelect value={kategori} onChange={(e) => ubahKategori(e.target.value)} displayEmpty size="small" sx={{ minWidth: 180, height: 40 }}>
               <MenuItem value="">Semua kategori</MenuItem>
               {KATEGORI_PENGADUAN.map((k) => <MenuItem key={k.kode} value={k.kode}>{k.label}</MenuItem>)}
             </CustomSelect>
-            <CustomSelect value={urgensi} onChange={(e) => setUrgensi(e.target.value)} displayEmpty size="small" sx={{ minWidth: 150, height: 40 }}>
+            <CustomSelect value={urgensi} onChange={(e) => ubahUrgensi(e.target.value)} displayEmpty size="small" sx={{ minWidth: 150, height: 40 }}>
               <MenuItem value="">Semua urgensi</MenuItem>
               {URGENSI_PENGADUAN.map((u) => <MenuItem key={u.kode} value={u.kode}>{u.label}</MenuItem>)}
             </CustomSelect>
@@ -138,6 +153,15 @@ const PengaduanList = () => {
 
         <PengaduanInbox
           rows={data?.list || []}
+          timezone={timezone}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          totalCount={data?.total ?? 0}
+          handleChangePage={(_e, p) => setPage(p)}
+          handleChangeRowsPerPage={(e) => {
+            setRowsPerPage(parseInt(e.target.value, 10));
+            setPage(0);
+          }}
           isLoading={isLoading}
           isError={isError}
           errorMessage={error?.message || "Terjadi kesalahan saat memuat pengaduan"}
@@ -150,14 +174,6 @@ const PengaduanList = () => {
           }
           onBuka={(p) => isUUID(p.id) && navigate(`/dashboard/guru-bk/pengaduan/${p.id}`)}
         />
-
-        {data && data.total > data.list.length && (
-          <Box sx={{ textAlign: "center", mt: 2 }}>
-            <Button variant="outlined" onClick={() => setLimit((l) => l + LIMIT_AWAL)} sx={{ textTransform: "none" }}>
-              Tampilkan lebih banyak ({data.list.length} dari {data.total})
-            </Button>
-          </Box>
-        )}
       </ParentCard>
     </PageContainer>
   );

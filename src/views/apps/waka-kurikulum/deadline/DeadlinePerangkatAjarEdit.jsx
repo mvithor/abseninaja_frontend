@@ -71,6 +71,7 @@ const DeadlinePerangkatAjarEdit = () => {
       await queryClient.invalidateQueries({ queryKey: ["waka-deadline-detail", safeId] });
       await queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-list"] });
+      queryClient.invalidateQueries({ queryKey: ["waka-perangkat-ringkasan"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-detail"] });
       setTimeout(() => navigate(daftarUrl), 1500);
     },

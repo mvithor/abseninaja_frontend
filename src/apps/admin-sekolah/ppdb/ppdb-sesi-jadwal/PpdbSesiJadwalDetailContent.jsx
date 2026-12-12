@@ -30,6 +30,7 @@ import {
   IconSend,
   IconArrowBack,
 } from "@tabler/icons-react";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
 
@@ -596,7 +597,7 @@ const PpdbSesiJadwalDetailContent = ({
                   border: "1px solid",
                   borderColor: "divider",
                   borderRadius: 1,
-                  bgcolor: "background.paper",
+                  bgcolor: isiKacaRingan,
                 }}
               >
                 <Typography sx={{ fontWeight: 900, mb: 0.75 }}>Publish</Typography>
@@ -628,7 +629,7 @@ const PpdbSesiJadwalDetailContent = ({
                   border: "1px solid",
                   borderColor: "divider",
                   borderRadius: 1,
-                  bgcolor: "background.paper",
+                  bgcolor: isiKacaRingan,
                 }}
               >
                 <Typography sx={{ fontWeight: 900, mb: 0.75 }}>Unpublish</Typography>
@@ -659,7 +660,7 @@ const PpdbSesiJadwalDetailContent = ({
                   border: "1px solid",
                   borderColor: "divider",
                   borderRadius: 1,
-                  bgcolor: "background.paper",
+                  bgcolor: isiKacaRingan,
                 }}
               >
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.75 }}>

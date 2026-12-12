@@ -289,3 +289,11 @@ test('kepala sekolah madrasah tetap memegang portal kepala-sekolah dan mendarat 
   assert.equal(getDefaultPortal(kepsek).path, '/dashboard/kepala-sekolah');
   assert.equal(canAccessPortal(kepsek, 'kepala-sekolah'), true);
 });
+
+test('portal wali: hanya untuk akun bertipe "wali siswa", tanpa persona', () => {
+  assert.deepEqual(keys({ role: 'wali siswa', daftarPersona: [] }), ['wali']);
+  assert.equal(getDefaultPortal({ role: 'wali siswa' })?.path, '/dashboard/wali');
+  assert.equal(canAccessPortal({ role: 'wali siswa' }, 'guru-bk'), false);
+  assert.equal(canAccessPortal(pegawai({ daftarPersona: daftar(PERSONA.GURU_BK) }), 'wali'), false);
+  assert.equal(canAccessPortal({ role: 'admin sekolah' }, 'wali'), false);
+});

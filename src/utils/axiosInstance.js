@@ -23,7 +23,7 @@ const axiosInstance = axios.create({
 // Penanda isForcingLogout mencegah banyak request paralel yang gagal bersamaan
 // memicu pengalihan berkali-kali, dan tidak dialihkan bila sudah di halaman login.
 let isForcingLogout = false;
-const forceLogout = () => {
+export const forceLogout = () => {
   // Kepemilikan diperiksa SEBELUM clearUser: bila kunci sesi sudah milik sesi lain (tab lain masuk, atau tab ini sudah
   // dihentikan), penulisan kosong dari clearUser dibuang adaptor penyimpanan dan tab tidak dialihkan ke ?expired, yang
   // sesudah muat ulang akan mengosongkan sesi baru itu. Tab cukup dimuat ulang dan mengikuti sesi tersimpan.

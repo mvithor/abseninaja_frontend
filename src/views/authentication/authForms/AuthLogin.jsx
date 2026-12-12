@@ -19,8 +19,9 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { Visibility, VisibilityOff, MailOutline, LockOutlined } from '@mui/icons-material';
 import { setUser, clearUser } from 'src/store/apps/user/userSlice';
-import { jwtDecode } from 'jwt-decode';
-import { getDefaultPortal, normalisasiDaftarPersona } from 'src/portals/registry';
+import { sesiDariResponsLogin } from 'src/apps/auth/sesiLogin';
+import { siapkanSesiPemantauan } from 'src/components/wali-mobile/apiMobile';
+import { ambilDeviceId } from 'src/utils/deviceId';
 import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin';
 import { PESAN_SANDI } from 'src/apps/auth/sandi';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -41,7 +42,8 @@ const DummyAkunHint = import.meta.env.DEV
 const AuthLogin = ({ title, subtitle, subtext }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [deviceId] = useState(`device-${Date.now()}`);
+  // Stabil per browser (bukan per render login), lihat src/utils/deviceId.js.
+  const [deviceId] = useState(ambilDeviceId);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -95,14 +97,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
         password,
         deviceId,
       });
-      const { accessToken, daftarPersona, sekolahNama, bentukPendidikan, fiturAktif } = response.data;
-      const decodedToken = jwtDecode(accessToken);
-      const { userId, name, role, isKepalaJurusan, isGuruMapel, personas } = decodedToken;
-      
-      // daftarPersona (dari server) memuat persona yang tidak ada di klaim token, mis. kepala
-      // sekolah, waka kurikulum, guru BK. Bila server lama tidak mengirimnya, jatuh ke klaim token.
-      const daftar = normalisasiDaftarPersona(daftarPersona);
-      const portal = getDefaultPortal({ role, personas, isKepalaJurusan, isGuruMapel, daftarPersona: daftar });
+      const { role, portal, user: sesi } = sesiDariResponsLogin(response.data, deviceId);
       if (!portal) {
         setError(pesanTanpaPortal(role));
         kosongkanSesi();
@@ -113,12 +108,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       // Pengguna lain bisa masuk di tab yang sama tanpa logout: cache akun sebelumnya tidak boleh terpakai.
       queryClient.clear();
       penyimpanKunciHasilTidakPasti.bersihkan();
-      dispatch(
-        setUser({
-          name, role, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona: daftar,
-          sekolahNama, bentukPendidikan, fiturAktif,
-        }),
-      );
+      dispatch(setUser(sesi));
+      // Orang tua: aktifkan juga sesi API mobile untuk fitur pemantauan (PRD Frontend Mobile Wali §7.1).
+      await siapkanSesiPemantauan(role, { email, password });
 
       setSuccess('Login berhasil! Mengarahkan...');
       setTimeout(() => navigate(portal.path), 2000);

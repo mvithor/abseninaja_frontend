@@ -1,85 +1,54 @@
 import PropTypes from 'prop-types';
-import { Box, Skeleton, Typography } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import { IconAlertTriangle, IconSchool, IconUrgent, IconUsers } from '@tabler/icons-react';
+import { Box } from '@mui/material';
+import { IconAlertTriangle, IconSchool, IconUserExclamation, IconUsers } from '@tabler/icons-react';
+import KpiTile from './KpiTile';
+import { masukBertahap } from 'src/components/glass/glassGaya';
+import { persen } from './bkUi';
 
-// Baris stat tile: angka utama + keterangan. Angka diambil dari server, bukan array.length di FE.
-const Tile = ({ icon, label, nilai, keterangan, onClick, isLoading }) => {
-  const Icon = icon;
-  return (
-    <Box
-      onClick={onClick}
-      sx={{
-        p: 2.5,
-        height: '100%',
-        borderRadius: 2,
-        border: 1,
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
-        cursor: onClick ? 'pointer' : 'default',
-        transition: 'border-color .15s',
-        '&:hover': onClick ? { borderColor: 'primary.main' } : undefined,
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
-        <Icon size={18} />
-        <Typography variant="subtitle2">{label}</Typography>
-      </Box>
-      <Typography variant="h2" sx={{ mt: 1 }}>
-        {isLoading ? <Skeleton width={60} /> : nilai}
-      </Typography>
-      <Typography variant="caption" color="text.secondary">
-        {keterangan}
-      </Typography>
-    </Box>
-  );
-};
-
-Tile.propTypes = {
-  icon: PropTypes.elementType.isRequired,
-  label: PropTypes.string.isRequired,
-  nilai: PropTypes.node,
-  keterangan: PropTypes.string,
-  onClick: PropTypes.func,
-  isLoading: PropTypes.bool,
-};
-
-const persen = (a, b) => (b ? `${Math.round((a / b) * 100)}% dari siswa binaan` : '');
-
+// Empat KPI bagian Pemetaan & Prioritas. Angka dari server (ringkasan pemetaan), bukan array.length.
 const KpiPemetaanRow = ({ ringkasan, isLoading, onPerhatian, onPrioritas }) => {
   const total = ringkasan?.total_siswa ?? 0;
+  const jumlahKelas = ringkasan?.per_kelas?.length ?? 0;
+  const perlu = ringkasan?.total_perhatian ?? 0;
+  const prioritas = ringkasan?.total_prioritas ?? 0;
+
   const tiles = [
-    { icon: IconUsers, label: 'Siswa Binaan', nilai: total, keterangan: `${ringkasan?.per_kelas?.length ?? 0} kelas` },
-    {
-      icon: IconSchool,
-      label: 'Kelas Binaan',
-      nilai: ringkasan?.per_kelas?.length ?? 0,
-      keterangan: 'Sesuai tanggung jawab BK',
-    },
+    { icon: IconUsers, label: 'Siswa Binaan', nilai: total, keterangan: `${jumlahKelas} kelas` },
+    { icon: IconSchool, label: 'Kelas Binaan', nilai: jumlahKelas, keterangan: 'Sesuai tanggung jawab BK' },
     {
       icon: IconAlertTriangle,
       label: 'Perlu Perhatian',
-      nilai: ringkasan?.total_perhatian ?? 0,
-      keterangan: `≥ 1 faktor · ${persen(ringkasan?.total_perhatian ?? 0, total)}`,
+      nilai: perlu,
+      unit: total ? `${persen(perlu, total)}%` : undefined,
+      keterangan: '≥ 1 faktor perhatian',
+      perhatian: true,
       onClick: onPerhatian,
     },
     {
-      icon: IconUrgent,
+      icon: IconUserExclamation,
       label: 'Prioritas Pendampingan',
-      nilai: ringkasan?.total_prioritas ?? 0,
-      keterangan: `≥ 2 faktor · ${persen(ringkasan?.total_prioritas ?? 0, total)}`,
+      nilai: prioritas,
+      unit: total ? `${persen(prioritas, total)}%` : undefined,
+      keterangan: '≥ 2 faktor perhatian',
+      perhatian: true,
       onClick: onPrioritas,
     },
   ];
 
   return (
-    <Grid container spacing={2}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
+        gap: { xs: 2, md: 2.5 },
+        // Masuk bertahap satu per satu (fade + naik).
+        ...Object.fromEntries([0, 1, 2, 3].map((i) => [`& > :nth-child(${i + 1})`, masukBertahap(80 + i * 70)])),
+      }}
+    >
       {tiles.map((t) => (
-        <Grid key={t.label} size={{ xs: 6, md: 3 }}>
-          <Tile {...t} isLoading={isLoading} />
-        </Grid>
+        <KpiTile key={t.label} {...t} isLoading={isLoading} />
       ))}
-    </Grid>
+    </Box>
   );
 };
 

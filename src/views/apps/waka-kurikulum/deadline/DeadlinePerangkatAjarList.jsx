@@ -68,6 +68,7 @@ const DeadlinePerangkatAjarList = () => {
       queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
       // Status kunci & penanda terlambat dihitung ulang server
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-list"] });
+      queryClient.invalidateQueries({ queryKey: ["waka-perangkat-ringkasan"] });
       queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-detail"] });
       setTimeout(() => setSuccess(""), 3000);
     },

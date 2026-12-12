@@ -20,6 +20,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
 import dayjs from "dayjs";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const toDayjs = (val) => {
   if (!val) return null;
@@ -130,7 +131,7 @@ const PpdbWaveTrackEditForm = ({
                 borderRadius: 1,
                 px: 1.25,
                 gap: 1,
-                bgcolor: "background.paper",
+                bgcolor: isiKacaRingan,
               }}
             >
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>

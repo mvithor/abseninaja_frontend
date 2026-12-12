@@ -26,6 +26,10 @@ if (import.meta.env.DEV) {
   try {
     const { pasangMockDummy } = await import('./mocks/dummy/pasangMockDummy');
     pasangMockDummy(axiosInstance, () => store.getState().user.accessToken);
+    // API mobile wali (fitur pemantauan orang tua) memakai token sendiri.
+    const { default: axiosMobile } = await import('./components/wali-mobile/apiMobile');
+    const { ambilSesiMobile } = await import('./components/wali-mobile/sesiMobile');
+    pasangMockDummy(axiosMobile, () => ambilSesiMobile()?.accessToken);
   } catch (galat) {
     console.error('[Mode dummy] Gagal dipasang; aplikasi berjalan tanpa mock.', galat);
   }
