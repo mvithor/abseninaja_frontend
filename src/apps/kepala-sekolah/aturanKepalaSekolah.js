@@ -5,7 +5,7 @@
 import {
   LABEL_SIFAT, NAMA_BULAN, adalahYMD, formatTanggal, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
-import { JABATAN_PIMPINAN } from './jabatan.js';
+import { JABATAN_KECIL_BAWAAN } from './jabatan.js';
 
 export const URL_KEPSEK = Object.freeze({
   ringkasan: '/dashboard/kepala-sekolah',
@@ -706,8 +706,11 @@ function adalahObjekBiasaLokal(nilai) {
   return nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
 }
 
-/** Definisi baku yang tertulis di layar Bantuan (kontrak bagian 39.3). */
-export const DEFINISI_BANTUAN = Object.freeze([
+/**
+ * Definisi baku yang tertulis di layar Bantuan (kontrak bagian 39.3). `jabatanKecil` ("kepala madrasah" untuk madrasah)
+ * menggantikan sebutan jabatan di kalimat; bawaannya "kepala sekolah".
+ */
+export const definisiBantuan = (jabatanKecil = JABATAN_KECIL_BAWAAN) => Object.freeze([
   { kunci: 'hari-sekolah', judul: 'Hari sekolah', isi: 'Hari sekolah adalah hari yang menandai alpa menurut kalender sekolah. Perhitungan mengikuti hari-hari itu, bukan sekadar hari kalender; Sabtu atau Minggu ikut dihitung bila kalender sekolah menandainya.' },
   { kunci: 'beruntun', judul: 'Absen beruntun', isi: 'Dihitung atas hari sekolah, jadi hari yang bukan hari sekolah menurut kalender tidak memutus rentetan. Contoh: bila Sabtu dan Minggu bukan hari sekolah, alpa Kamis, Jumat, lalu Senin dihitung 3 hari beruntun.' },
   { kunci: 'ambang', judul: 'Ambang bawaan', isi: 'Absen beruntun sejak 3 hari sekolah, absen tinggi sejak 10 persen hari sekolah dalam satu bulan, terlambat berulang sejak 3 hari.' },
@@ -715,13 +718,15 @@ export const DEFINISI_BANTUAN = Object.freeze([
   { kunci: 'pekan-efektif', judul: 'Pekan efektif', isi: 'Pekan Senin sampai Minggu dihitung efektif bila hari efektifnya sedikitnya separuh dari hari sekolah satu pekan penuh menurut pola mingguan. Nomor pekan dihitung sejak awal semester aktif; pekan yang tidak efektif mengulang nomor sebelumnya.' },
   { kunci: 'libur', judul: 'Hari libur', isi: 'Pada hari libur menurut kalender, angka kehadiran kosong dan ditulis sebagai hari libur, bukan nol dan bukan belum absen. Hari masuk tanpa angka ditulis sebagai belum ada data kehadiran.' },
   { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang.' },
-  { kunci: 'izin', judul: 'Izin menunggu', isi: 'Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; kepala sekolah tidak memutus izin di sini.' },
+  { kunci: 'izin', judul: 'Izin menunggu', isi: `Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; ${jabatanKecil} tidak memutus izin di sini.` },
   {
     kunci: 'peringkat-guru',
     judul: 'Peringkat guru',
-    isi: `Peringkat kinerja administrasi guru tersedia khusus untuk ${JABATAN_PIMPINAN} di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.`,
+    isi: `Peringkat kinerja administrasi guru tersedia khusus untuk ${jabatanKecil} di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.`,
   },
 ]);
+
+export const DEFINISI_BANTUAN = definisiBantuan();
 
 export const TIDAK_DITAMPILKAN = Object.freeze([
   'Isi kasus BK. Hanya hitungan pengaduan terbuka yang tampil.',

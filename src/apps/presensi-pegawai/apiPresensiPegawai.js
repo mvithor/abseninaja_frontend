@@ -32,13 +32,18 @@ export const PESAN_HASIL_TIDAK_PASTI = (
   + 'Data dimuat ulang; periksa dulu sebelum mengulang.'
 );
 
+// Gerbang fitur mati menjawab 403 dengan `kode: "FITUR_TIDAK_AKTIF"` dan `fitur: "<kunci>"` (operasional.MD backend 38.1).
+// Server yang belum diperbarui hanya mengirim pesan "Fitur presensi_pegawai tidak aktif untuk sekolah ini." tanpa kode:
+// pencocokan pesan itu dipertahankan sebagai cadangan.
+const KODE_FITUR_MATI = 'FITUR_TIDAK_AKTIF';
+const KUNCI_FITUR = 'presensi_pegawai';
 const POLA_FITUR_MATI = /^Fitur presensi_pegawai tidak aktif untuk sekolah ini\.?$/i;
 const KODE_MASUK_ULANG = Object.freeze(['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SAJA']);
 
 /**
  * Membaca galat axios menjadi keterangan tunggal untuk layar:
- * `pesan` teks yang ditampilkan (teks server bila ada), `status`, `kode`, `jedaMs` (429), `fiturMati` (403 fitur
- * belum menyala), `perluMasukUlang` (sesi bukan sesi web presensi), `hasilTidakPasti`, dan `tanpaUlang` (4xx).
+ * `pesan` teks yang ditampilkan (teks server bila ada), `status`, `kode`, `fitur` (kunci fitur dari gerbang fitur
+ * mati, bila ada), `jedaMs` (429), `fiturMati` (403 fitur presensi belum menyala), `perluMasukUlang` (sesi bukan sesi web presensi), `hasilTidakPasti`, dan `tanpaUlang` (4xx).
  */
 export function bacaGalat(galat) {
   const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
@@ -47,6 +52,7 @@ export function bacaGalat(galat) {
     pesan: msg ?? PESAN_GAGAL_UMUM,
     status,
     kode,
+    fitur: null,
     jedaMs: null,
     fiturMati: false,
     perluMasukUlang: false,
@@ -58,9 +64,19 @@ export function bacaGalat(galat) {
     info.jedaMs = jedaDariRetryAfter(galat?.response?.headers);
   } else if (status === 403) {
     info.perluMasukUlang = KODE_MASUK_ULANG.includes(kode);
-    // Fitur mati dijawab gerbang fitur tanpa `kode`, jadi dikenali dari pesannya. 403 lain tanpa kode ("Akses ditolak",
-    // "Forbidden: ...", "Sekolah tidak terverifikasi") adalah galat akses biasa dan tampil dengan msg server.
-    info.fiturMati = !info.perluMasukUlang && POLA_FITUR_MATI.test(msg ?? '');
+    // Penentu utama: `kode === 'FITUR_TIDAK_AKTIF'` (atau `fitur === 'presensi_pegawai'`). `fitur` dibawa apa adanya supaya
+    // gerbang fitur lain memakai bentuk yang sama; layar presensi hanya menandai fitur mati bila fiturnya presensi
+    // (atau tidak disebut), jadi gerbang fitur lain tidak tampil sebagai "Presensi belum diaktifkan".
+    // Cadangan untuk server lama tanpa `kode`: pesan gerbang fitur presensi. 403 lain ("Akses ditolak", "Forbidden: ...",
+    // "Sekolah tidak terverifikasi") adalah galat akses biasa dan tampil dengan msg server.
+    info.fitur = typeof data?.fitur === 'string' && data.fitur.trim() !== '' ? data.fitur.trim() : null;
+    const gerbangFitur = kode === KODE_FITUR_MATI || info.fitur === KUNCI_FITUR;
+    // Cadangan pesan HANYA untuk respons tanpa kode dan tanpa kunci fitur (server lama). Respons berkode lain, mis.
+    // AKSES_DITOLAK, tetap galat akses walau pesannya kebetulan menyebut presensi_pegawai.
+    const responsLama = kode === null && info.fitur === null;
+    info.fiturMati = !info.perluMasukUlang && (
+      gerbangFitur ? (info.fitur === null || info.fitur === KUNCI_FITUR) : (responsLama && POLA_FITUR_MATI.test(msg ?? ''))
+    );
   } else if (status === 503) {
     info.pesan = PESAN_LAYANAN_TIDAK_TERSEDIA;
   } else if (status === null && !galat?.tanpaKirim) {

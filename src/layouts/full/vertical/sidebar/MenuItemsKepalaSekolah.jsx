@@ -5,11 +5,13 @@ import { uniqueId } from 'lodash';
 
 
 // Urutan: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data.
-// Kinerja Guru (DK-B) disisipkan sesudah Murid Perlu Perhatian dan sebelum menu presensi pegawai dari paket lain.
+// Kinerja Guru (DK-B) selalu tampil. Kehadiran Pegawai (presensi pegawai) berada sesudahnya dan hanya tampil bila fitur aktif.
 const MenuitemsKepalaSekolah = [
   {
     navlabel: true,
     subheader: 'Dashboard Kepala Sekolah',
+    // Label jabatan mengikuti bentuk pendidikan sekolah (menuSekolah.js).
+    jabatanKepala: true,
   },
   {
     id: uniqueId(),
@@ -41,6 +43,8 @@ const MenuitemsKepalaSekolah = [
     title: 'Kehadiran Pegawai',
     icon: IconUserCheck,
     href: '/dashboard/kepala-sekolah/kehadiran-pegawai',
+    // Tersembunyi saat sakelar presensi pegawai sekolah mati (menuSekolah.js).
+    requiredFiturAktif: 'presensi_pegawai',
   },
   {
     id: uniqueId(),

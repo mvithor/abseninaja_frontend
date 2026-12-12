@@ -107,7 +107,7 @@ const IsiPerangkatAjar = ({ isi }) => {
 };
 IsiPerangkatAjar.propTypes = { isi: PropTypes.object.isRequired };
 
-const TabPerangkatAjar = ({ userId, zona }) => {
+const TabPerangkatAjar = ({ userId, zona, jabatanKecil }) => {
   const kueri = useQuery(opsiPerangkatAjar({ klien: axiosInstance, userId }));
   useArahkanBilaTerlarang(kueri.error);
   return (
@@ -115,12 +115,13 @@ const TabPerangkatAjar = ({ userId, zona }) => {
       judul="Perangkat ajar semester aktif"
       kueri={kueri}
       cakupan={CAKUPAN_KINERJA.perangkatAjar}
+      jabatanKecil={jabatanKecil}
       tinggiMuat={200}
       anak={(data, meta) => <IsiPerangkatAjar isi={susunPerangkatAjar({ data, meta }, zona)} />}
     />
   );
 };
 
-TabPerangkatAjar.propTypes = { userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), zona: PropTypes.string };
+TabPerangkatAjar.propTypes = { userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), zona: PropTypes.string, jabatanKecil: PropTypes.string };
 
 export default TabPerangkatAjar;

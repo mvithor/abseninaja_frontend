@@ -13,7 +13,7 @@ import GalatTab from './GalatTab';
  * - `cakupan`: cakupan tenggat endpoint tab ini (tombol Coba lagi terkunci selama Retry-After endpoint ini).
  */
 const KartuTab = ({
-  judul, kueri, aksi, tinggiMuat = 160, anak, cakupan, kontrolDiTab = false, refJudul,
+  judul, kueri, aksi, tinggiMuat = 160, anak, cakupan, kontrolDiTab = false, refJudul, jabatanKecil,
 }) => {
   const info = infoGalatKinerja(kueri);
   const diKontrol = Boolean(info) && info.letak === 'kontrol' && kontrolDiTab;
@@ -28,7 +28,7 @@ const KartuTab = ({
       tinggiMuat={tinggiMuat}
       refJudul={refJudul}
     >
-      {galatHasil && <GalatTab info={galatHasil} onUlang={() => kueri.refetch()} memuat={kueri.isFetching} cakupan={cakupan} />}
+      {galatHasil && <GalatTab info={galatHasil} onUlang={() => kueri.refetch()} memuat={kueri.isFetching} cakupan={cakupan} jabatanKecil={jabatanKecil} />}
       {galatHasil && bolehTampil && <Alert severity="warning" sx={{ mb: 1.5 }}>{PESAN_HASIL_TERSIMPAN}</Alert>}
       {bolehTampil && anak(kueri.data.data, kueri.data.meta)}
     </KartuDashboard>
@@ -44,6 +44,7 @@ KartuTab.propTypes = {
   cakupan: PropTypes.string.isRequired,
   kontrolDiTab: PropTypes.bool,
   refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
+  jabatanKecil: PropTypes.string,
 };
 
 export default KartuTab;

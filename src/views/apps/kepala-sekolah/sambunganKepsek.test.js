@@ -3,6 +3,8 @@
 // anak tidak dijalankan, prop yang diterimanya dibaca dan dipanggil.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
@@ -84,7 +86,7 @@ const tunggu = async (klien) => {
 
 /** Render dangkal dengan QueryClient dan QueryObserver nyata. `jumlahKueri` = banyak useQuery per render. */
 function pasang(komponen, props, {
-  jumlahKueri = 1, search = '', userId = USER, bawaanKlien = {},
+  jumlahKueri = 1, search = '', userId = USER, bawaanKlien = {}, pengguna = {},
 } = {}) {
   const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, ...bawaanKlien } } });
   const pengamat = [];
@@ -95,7 +97,7 @@ function pasang(komponen, props, {
   let mengirim = false;
   globalThis.__uji = {
     queryClient: klien,
-    state: { user: { userId, timezone_sekolah: ZONA } },
+    state: { user: { userId, timezone_sekolah: ZONA, ...pengguna } },
     navigate: (...argumen) => navigasi.push(argumen),
     location: { pathname: '/', search },
     useQuery: (opsiAsli) => {
@@ -1887,5 +1889,140 @@ describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', ()
     assert.ok(sel.some((t) => t.includes('4 dari 20 hari sekolah') && t.includes('Des 2026')), sel.join(' | '));
     assert.ok(!sel.some((t) => t.includes('2026-12-01')));
     layar.bongkar();
+  });
+});
+
+describe('label jabatan dan nama sekolah (SS-W)', () => {
+  const KASUS = [
+    ['MI', 'Kepala Madrasah', 'kepala madrasah'], ['MTs', 'Kepala Madrasah', 'kepala madrasah'], ['MA', 'Kepala Madrasah', 'kepala madrasah'],
+    ['SD', 'Kepala Sekolah', 'kepala sekolah'], ['SMP', 'Kepala Sekolah', 'kepala sekolah'], ['SMA', 'Kepala Sekolah', 'kepala sekolah'],
+    ['SMK', 'Kepala Sekolah', 'kepala sekolah'], ['MAK', 'Kepala Sekolah', 'kepala sekolah'],
+    [null, 'Kepala Sekolah', 'kepala sekolah'], [undefined, 'Kepala Sekolah', 'kepala sekolah'], ['mts', 'Kepala Sekolah', 'kepala sekolah'],
+  ];
+  const peta = () => ({
+    [JALUR.ringkasan]: ringkasanPenuh(),
+    [JALUR.tren]: jawab([]),
+    [JALUR.perKelas]: jawab(kelasBanyak(2), { sifat_hari: 'MASUK_KBM' }),
+  });
+
+  it('Ringkasan: judul tab, deskripsi, pintasan, dan subjudul kepala halaman mengikuti bentuk pendidikan', async () => {
+    for (const [bentuk, besar, kecil] of KASUS) {
+      buatKlien(peta());
+      const layar = pasang(m.ringkasan.RingkasanKepalaSekolah, {}, { jumlahKueri: 3, pengguna: { bentukPendidikan: bentuk, sekolahNama: 'MTs Contoh' } });
+      await tunggu(layar.klien);
+      const pohon = layar.render();
+      const wadah = cariNama(pohon, 'PageContainer').props;
+      assert.equal(wadah.title, `Ringkasan ${besar}`, String(bentuk));
+      assert.equal(wadah.description, `Ringkasan sekolah untuk ${kecil}`);
+      assert.equal(cariSemua(pohon, (el) => el.props.component === 'nav')[0].props['aria-label'], `Pintasan dashboard ${kecil}`);
+      const kepala = cariNama(pohon, 'KepalaRingkasan').props;
+      assert.equal(kepala.jabatan, besar);
+      assert.equal(kepala.namaSekolah, 'MTs Contoh');
+      layar.bongkar();
+    }
+  });
+
+  it('Ringkasan: judul tab tidak lagi memuat "Kepala Sekolah" tetap untuk madrasah', async () => {
+    buatKlien(peta());
+    const layar = pasang(m.ringkasan.RingkasanKepalaSekolah, {}, { jumlahKueri: 3, pengguna: { bentukPendidikan: 'MA' } });
+    await tunggu(layar.klien);
+    assert.doesNotMatch(JSON.stringify(cariNama(layar.render(), 'PageContainer').props.title), /Kepala Sekolah/);
+    layar.bongkar();
+  });
+
+  it('Ringkasan: sesi lama tanpa bidang sekolah memakai cadangan dan tanpa nama sekolah', async () => {
+    buatKlien(peta());
+    const layar = pasang(m.ringkasan.RingkasanKepalaSekolah, {}, { jumlahKueri: 3 });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.equal(cariNama(pohon, 'PageContainer').props.title, 'Ringkasan Kepala Sekolah');
+    assert.equal(cariNama(pohon, 'KepalaRingkasan').props.namaSekolah, null);
+    layar.bongkar();
+  });
+
+  it('Ringkasan: nama sekolah dipangkas dan nama kosong menjadi tidak ada', async () => {
+    for (const [nilai, hasil] of [['  MTs Contoh  ', 'MTs Contoh'], ['   ', null], ['', null], [null, null], [42, null]]) {
+      buatKlien(peta());
+      const layar = pasang(m.ringkasan.RingkasanKepalaSekolah, {}, { jumlahKueri: 3, pengguna: { sekolahNama: nilai } });
+      await tunggu(layar.klien);
+      assert.equal(cariNama(layar.render(), 'KepalaRingkasan').props.namaSekolah, hasil, String(nilai));
+      layar.bongkar();
+    }
+  });
+
+  describe('kepala halaman Ringkasan', () => {
+    const render = (props) => {
+      globalThis.__uji = { ...globalThis.__uji, state: { user: {} } };
+      return renderDangkal(m.kepala.default, { data: undefined, meta: undefined, ...props }).render();
+    };
+    const subjudul = (pohon) => cariSemua(pohon, (_el, n) => n === 'Typography').map((el) => teksPohon(el));
+
+    it('subjudul "Dashboard <jabatan>" dan nama sekolah satu baris di bawah judul', () => {
+      const pohon = render({ jabatan: 'Kepala Madrasah', namaSekolah: 'MTs Contoh' });
+      const daftar = subjudul(pohon);
+      assert.deepEqual(daftar.slice(0, 3), ['Ringkasan', 'MTs Contoh', 'Dashboard Kepala Madrasah']);
+      const nama = cariSemua(pohon, (el) => el.props.title === 'MTs Contoh')[0];
+      assert.equal(nama.props.noWrap, true, 'satu baris, elipsis, tanpa gulir mendatar');
+    });
+
+    it('nama sangat panjang: dipotong elipsis dan tidak melebarkan halaman (minWidth 0 pada pembungkus dan nama), nama utuh di title', () => {
+      const panjang = 'Madrasah Tsanawiyah Negeri Contoh Yang Sangat Panjang Namanya Tanpa Spasi Berarti '.repeat(6).trim();
+      const pohon = render({ jabatan: 'Kepala Madrasah', namaSekolah: panjang });
+      const nama = cariSemua(pohon, (el) => el.props.title === panjang)[0];
+      assert.equal(nama.props.noWrap, true, 'noWrap = overflow hidden, ellipsis, nowrap');
+      assert.equal(nama.props.sx.minWidth, 0, 'anak flex boleh menyusut di bawah lebar teksnya');
+      assert.equal(nama.props.sx.maxWidth, '100%');
+      const kepala = cariSemua(pohon, (el) => el.props.component === 'header')[0];
+      assert.equal(kepala.props.sx.minWidth, 0);
+      assert.equal(kepala.props.sx.maxWidth, '100%');
+      assert.equal(teksPohon(nama), panjang, 'teks utuh tetap ada di DOM');
+    });
+
+    it('PageWrapper (anak flex yang menampung halaman) memakai minWidth 0 supaya konten tidak melebarkan halaman', () => {
+      const tataLetak = readFileSync(fileURLToPath(new URL('../../../layouts/full/FullLayout.jsx', import.meta.url)), 'utf8');
+      const blok = tataLetak.match(/const PageWrapper = styled\('div'\)\(\(\{ theme \}\) => \(\{[\s\S]*?\}\)\);/)[0];
+      assert.match(blok, /display: 'flex'/);
+      assert.match(blok, /minWidth: 0,/);
+      const utama = tataLetak.match(/const MainWrapper = styled\('div'\)\(\(\) => \(\{[\s\S]*?\}\)\);/)[0];
+      assert.match(utama, /display: 'flex'/, 'MainWrapper adalah penampung flex yang membuat PageWrapper anak flex');
+    });
+
+    it('tanpa nama sekolah, barisnya tidak ada; tanpa jabatan, cadangan Kepala Sekolah', () => {
+      const daftar = subjudul(render({}));
+      assert.deepEqual(daftar.slice(0, 2), ['Ringkasan', 'Dashboard Kepala Sekolah']);
+      assert.equal(cariSemua(render({ namaSekolah: null }), (el) => el.props.noWrap === true).length, 0);
+    });
+
+    it('nama sekolah tetap tampil bersama tanggal dan status hari', () => {
+      const data = { hari: { status: 'ok', tanggal: HARI_INI, sifat: 'MASUK_KBM', label: 'Hari masuk' }, semester: { status: 'belum_diatur' }, pekan_efektif: { status: 'belum_diatur' } };
+      const pohon = render({ data, namaSekolah: 'MTs Contoh', jabatan: 'Kepala Madrasah' });
+      const teks = teksPohon(pohon);
+      assert.match(teks, /MTs Contoh/);
+      assert.ok(cariNama(pohon, 'ChipTema'), 'status hari tetap');
+    });
+  });
+
+  it('Murid Perlu Perhatian dan Bantuan: deskripsi halaman mengikuti bentuk', async () => {
+    for (const [bentuk, , kecil] of KASUS) {
+      buatKlien({ [JALUR.perhatian]: jawab([], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
+      const a = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: bentuk } });
+      assert.equal(cariNama(a.render(), 'PageContainer').props.description, `Daftar murid yang perlu perhatian ${kecil}`, String(bentuk));
+      a.bongkar();
+      const b = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: bentuk } });
+      assert.equal(cariNama(b.render(), 'PageContainer').props.description, `Arti angka dan asal data dashboard ${kecil}`);
+      b.bongkar();
+    }
+  });
+
+  it('Bantuan: kalimat tentang izin menyebut jabatan menurut bentuk, tanpa sisa "kepala sekolah" untuk madrasah', () => {
+    buatKlien();
+    const madrasah = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: 'MTs' } });
+    const teksMadrasah = teksSemua(madrasah.render()).join(' | ');
+    assert.match(teksMadrasah, /kepala madrasah tidak memutus izin di sini\./);
+    assert.doesNotMatch(teksMadrasah, /kepala sekolah/i);
+    madrasah.bongkar();
+    const biasa = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: 'SMA' } });
+    assert.match(teksSemua(biasa.render()).join(' | '), /kepala sekolah tidak memutus izin di sini\./);
+    biasa.bongkar();
   });
 });

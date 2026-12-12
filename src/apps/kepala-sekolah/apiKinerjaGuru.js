@@ -12,8 +12,9 @@ import {
   DASAR, PESAN_BENTUK_ASING, PESAN_MUAT_GAGAL, PESAN_SESI_BERAKHIR, bacaGalat,
 } from './apiKepalaSekolah.js';
 import { CAKUPAN, penyimpanTenggat } from './tenggat.js';
+import { pesanAksesDitolak } from './jabatan.js';
 import {
-  JABATAN_PIMPINAN, PESAN_RENTANG, adalahIdSemesterSah, paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja,
+  PESAN_RENTANG, adalahIdSemesterSah, paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja,
   pesanTanggalKepatuhan, tanggalKepatuhanSah,
 } from './aturanKinerjaGuru.js';
 
@@ -66,7 +67,8 @@ export const PESAN_KONTEKS_BERUBAH = 'Akses atau akun berubah, jadi hasil sebelu
 export const PESAN_SIAP_COBA_LAGI = 'Sudah boleh dicoba lagi. Tekan Coba lagi.';
 export const PESAN_PERINGKAT_BELUM_TAMPIL = 'Peringkat belum dapat ditampilkan, coba lagi.';
 export const PESAN_LAYANAN_SEMENTARA = 'Layanan sedang sibuk atau sementara tidak tersedia. Coba lagi sebentar lagi.';
-export const PESAN_AKSES_DITOLAK = `Akses ditolak. Akun ini tidak terdaftar sebagai ${JABATAN_PIMPINAN} aktif.`;
+// Pesan bawaan (kepala sekolah). Layar mengganti dengan `pesanAksesDitolak(jabatanKecil)` (GalatTab) menurut label sekolah.
+export const PESAN_AKSES_DITOLAK = pesanAksesDitolak();
 export const PESAN_SEMESTER_TIDAK_DITEMUKAN = 'Semester yang diminta tidak ditemukan.';
 export const PESAN_DATA_TIDAK_DITEMUKAN = 'Data yang diminta tidak ditemukan.';
 export const PESAN_MASUKAN_TIDAK_SAH = 'Isian tidak dikenali server. Periksa tanggal dan pilihan lalu coba lagi.';

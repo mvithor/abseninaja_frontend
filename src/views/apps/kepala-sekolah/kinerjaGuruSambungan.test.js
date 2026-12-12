@@ -28,6 +28,7 @@ before(async () => {
       galatTab: 'src/views/apps/kepala-sekolah/kinerja-guru/GalatTab.jsx',
       kontrol: 'src/views/apps/kepala-sekolah/kinerja-guru/KontrolRentang.jsx',
       cakupan: 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx',
+      bantuan: 'src/apps/kepala-sekolah/aturanKepalaSekolah.js',
       api: 'src/apps/kepala-sekolah/apiKinerjaGuru.js',
       kunci: 'src/utils/hasilTidakPasti.js',
       tenggat: 'src/apps/kepala-sekolah/tenggat.js',
@@ -71,14 +72,14 @@ const tunggu = async (klien) => {
   await new Promise((r) => { setTimeout(r, 10); });
 };
 
-function pasang(komponen, props, { search = '', userId = USER } = {}) {
+function pasang(komponen, props, { search = '', userId = USER, user = {} } = {}) {
   const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const pengamat = [];
   const navigasi = [];
   let urut = 0;
   globalThis.__uji = {
     queryClient: klien,
-    state: { user: { userId, timezone_sekolah: ZONA } },
+    state: { user: { userId, timezone_sekolah: ZONA, ...user } },
     navigate: (...argumen) => navigasi.push(argumen),
     location: { pathname: '/dashboard/kepala-sekolah/kinerja-guru', search },
     useQuery: (opsiAsli) => {
@@ -662,6 +663,77 @@ describe('tab Peringkat: halaman kosong di luar jangkauan dan fokus', () => {
   });
 });
 
+describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
+  const semuaTeks = (pohon) => cariSemua(pohon, (_e, n) => n === 'Typography').map(teksPohon).join(' | ');
+
+  [['MI', 'Kepala Madrasah', 'kepala madrasah'], ['MTs', 'Kepala Madrasah', 'kepala madrasah'], ['MA', 'Kepala Madrasah', 'kepala madrasah'],
+    ['SD', 'Kepala Sekolah', 'kepala sekolah'], ['SMP', 'Kepala Sekolah', 'kepala sekolah'], ['SMA', 'Kepala Sekolah', 'kepala sekolah'],
+    ['SMK', 'Kepala Sekolah', 'kepala sekolah'], [undefined, 'Kepala Sekolah', 'kepala sekolah'], ['XYZ', 'Kepala Sekolah', 'kepala sekolah']]
+    .forEach(([bentuk, besar, kecil]) => {
+      it(`halaman Kinerja Guru, bentuk ${bentuk}: ${besar}`, () => {
+        const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=peringkat', user: { bentukPendidikan: bentuk, sekolahNama: 'MIN 1 Contoh' } });
+        const pohon = layar.render();
+        assert.match(cariNama(pohon, 'PageContainer').props.description, new RegExp(`untuk ${kecil}$`));
+        assert.match(semuaTeks(pohon), new RegExp(`Dilihat oleh ${besar} · MIN 1 Contoh`));
+        assert.equal(cariNama(pohon, 'TabPeringkat').props.jabatanKecil, kecil);
+        assert.equal(cariNama(pohon, 'PageContainer').props.title, 'Kinerja Guru', 'judul tab peramban tetap');
+        const lain = besar === 'Kepala Sekolah' ? /Madrasah|madrasah/ : /Kepala Sekolah|kepala sekolah/;
+        assert.doesNotMatch(semuaTeks(pohon) + cariNama(pohon, 'PageContainer').props.description, lain);
+        layar.bongkar();
+      });
+    });
+
+  it('jabatan diteruskan ke semua tab dan memakai nama sekolah bila ada; tanpa nama sekolah tidak ada titik tengah', () => {
+    const kasus = [['', 'TabKepatuhan'], ['?tab=perangkat-ajar', 'TabPerangkatAjar'], ['?tab=tugas-penilaian', 'TabTugasPenilaian']];
+    kasus.forEach(([search, nama]) => {
+      const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search, user: { bentukPendidikan: 'MA' } });
+      const pohon = layar.render();
+      assert.equal(cariNama(pohon, nama).props.jabatanKecil, 'kepala madrasah', nama);
+      assert.match(semuaTeks(pohon), /Dilihat oleh Kepala Madrasah$/);
+      layar.bongkar();
+    });
+  });
+
+  it('peringkat: guru dikecualikan memakai kepala madrasah di sekolah madrasah, kepala sekolah di sekolah umum', async () => {
+    const kepalaMengajar = { ...barisPeringkat(3, 'Pimpinan'), status: 'dikecualikan', kepala_sekolah: true, peringkat: { gabungan: null } };
+    for (const [bentuk, diharapkan] of [['MTs', 'Kepala madrasah yang juga mengajar tidak diperingkat.'], ['SMA', 'Kepala sekolah yang juga mengajar tidak diperingkat.']]) {
+      buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([kepalaMengajar], metaPeringkat()) });
+      const layar = pasang(m.tabPeringkat.default, propsRentang({ jabatanKecil: bentuk === 'MTs' ? 'kepala madrasah' : 'kepala sekolah' }), { user: { bentukPendidikan: bentuk } });
+      await tunggu(layar.klien);
+      const cache = layar.klien.getQueryCache().getAll()[0].state.data;
+      const isi = cariNama(layar.render(), 'KartuTab').props.anak(cache.data, cache.meta);
+      assert.equal(isi.props.isi.baris[0].keterangan, diharapkan, bentuk);
+      layar.bongkar();
+    }
+  });
+
+  it('pesan akses ditolak (403) mengikuti label di semua tab', () => {
+    const info = m.api.klasifikasiGalatKinerja(galatHttp(403, { kode: 'AKSES_DITOLAK' }));
+    [['kepala madrasah', /terdaftar sebagai kepala madrasah aktif\./], ['kepala sekolah', /terdaftar sebagai kepala sekolah aktif\./], [undefined, /terdaftar sebagai kepala sekolah aktif\./]]
+      .forEach(([jabatanKecil, pola]) => {
+        const layar = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: false, cakupan: 'kinerja-peringkat', jabatanKecil });
+        assert.match(teksPohon(cariNama(layar.render(), 'Alert')), pola);
+        layar.bongkar();
+      });
+  });
+
+  it('KartuTab meneruskan jabatan ke galat 403', () => {
+    const galat = { info: m.api.klasifikasiGalatKinerja(galatHttp(403)) };
+    const layar = pasang(m.kartuTab.default, {
+      judul: 'x', kueri: { data: undefined, isError: true, error: galat, isLoading: false, isFetching: false, refetch: () => {} },
+      anak: () => null, cakupan: 'kinerja-peringkat', jabatanKecil: 'kepala madrasah',
+    });
+    assert.equal(cariNama(layar.render(), 'GalatTab').props.jabatanKecil, 'kepala madrasah');
+    layar.bongkar();
+  });
+
+  it('Bantuan: definisi peringkat guru dan izin memakai kepala madrasah untuk MI, MTs, MA', () => {
+    const madrasah = m.bantuan.definisiBantuan('kepala madrasah');
+    assert.equal(madrasah.find((d) => d.kunci === 'peringkat-guru').isi, 'Peringkat kinerja administrasi guru tersedia khusus untuk kepala madrasah di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.');
+    assert.doesNotMatch(madrasah.map((d) => d.isi).join(' '), /kepala sekolah/);
+  });
+});
+
 describe('CakupanTidakTerverifikasi', () => {
   it('tanpa baris tidak menampilkan apa pun', () => {
     const l = pasang(m.cakupan.default, { baris: [] });
@@ -762,8 +834,12 @@ describe('pagar: persona kepala sekolah saja, privasi, tanpa ekspor', () => {
     BERKAS_BARU.filter((j) => j !== 'apps/kepala-sekolah/jabatan.js').forEach((jalur) => {
       assert.doesNotMatch(tanpaKomentar(baca(jalur)), /kepala sekolah/i, jalur);
     });
-    assert.match(baca('apps/kepala-sekolah/jabatan.js'), /export const JABATAN_PIMPINAN = 'kepala sekolah'/);
-    assert.match(baca('apps/kepala-sekolah/aturanKepalaSekolah.js'), /\$\{JABATAN_PIMPINAN\} di halaman Kinerja Guru/);
+    // Satu sumber label: utils/sekolahSesi.js (SS-W); jabatan.js tidak menulis ulang teksnya.
+    const jabatan = baca('apps/kepala-sekolah/jabatan.js');
+    assert.match(jabatan, /from '\.\.\/\.\.\/utils\/sekolahSesi\.js'/);
+    assert.match(jabatan, /labelJabatanKepalaKecil/);
+    assert.doesNotMatch(jabatan.replace(/\/\/.*$/gm, ''), /'Kepala (Sekolah|Madrasah)'|'kepala (sekolah|madrasah)'/);
+    assert.match(baca('apps/kepala-sekolah/aturanKepalaSekolah.js'), /\$\{jabatanKecil\} di halaman Kinerja Guru/);
   });
 
   it('URL hanya memuat tab: tidak ada nama atau peringkat guru di jalur navigasi', () => {

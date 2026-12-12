@@ -8,7 +8,9 @@ import {
 } from '../agenda-akademik/aturanAgenda.js';
 
 export const TEKS_PEMANTAUAN = 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA';
-export const TEKS_ADMIN_TANPA_DATA = 'Kehadiran pegawai hanya dapat dilihat kepala sekolah';
+// `jabatanKecil` mengikuti bentuk pendidikan sekolah ("kepala madrasah" untuk madrasah); bawaannya "kepala sekolah".
+export const teksAdminTanpaData = (jabatanKecil = 'kepala sekolah') => `Kehadiran pegawai hanya dapat dilihat ${jabatanKecil}`;
+export const TEKS_ADMIN_TANPA_DATA = teksAdminTanpaData();
 export const PESAN_FITUR_MATI = 'Presensi belum diaktifkan di sekolah ini';
 export const PESAN_FITUR_MATI_ADMIN = 'Presensi pegawai belum diaktifkan untuk sekolah ini';
 

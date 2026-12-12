@@ -5,7 +5,7 @@ import {
   adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, kumpulCaraHitung, keadaanBlok, keteranganJumlah, labelHari,
   labelKodeCatatan, labelPekanEfektif, labelSemester, labelStatusTindakLanjut, metaKartu, namaGelombang, namaPeriode, paramPerhatian,
   pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian,
-  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN, TIDAK_DITAMPILKAN,
+  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, definisiBantuan, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN, TIDAK_DITAMPILKAN,
   susunKehadiranHariIni, susunPerKelas, susunPerluPerhatian, susunPmb, susunRiwayat, susunTren, tanggalDariWaktu, teksDiperbarui,
 } from './aturanKepalaSekolah.js';
 
@@ -650,6 +650,23 @@ describe('teks Bantuan', () => {
     const hariSekolah = DEFINISI_BANTUAN.find((d) => d.kunci === 'hari-sekolah').isi;
     assert.match(hariSekolah, /menandai alpa menurut kalender sekolah/);
     assert.match(hariSekolah, /Sabtu atau Minggu/);
+  });
+});
+
+describe('definisiBantuan menurut jabatan (SS-W)', () => {
+  it('bawaan sama dengan DEFINISI_BANTUAN dan menyebut kepala sekolah', () => {
+    assert.deepEqual(definisiBantuan(), DEFINISI_BANTUAN);
+    assert.match(DEFINISI_BANTUAN.find((d) => d.kunci === 'izin').isi, /kepala sekolah tidak memutus izin di sini\./);
+  });
+
+  it('madrasah memakai kepala madrasah; hanya kalimat jabatan yang berubah', () => {
+    const madrasah = definisiBantuan('kepala madrasah');
+    assert.match(madrasah.find((d) => d.kunci === 'izin').isi, /Keputusan ada di admin sekolah; kepala madrasah tidak memutus izin di sini\./);
+    assert.doesNotMatch(madrasah.map((d) => d.isi).join(' '), /kepala sekolah/);
+    assert.deepEqual(madrasah.map((d) => d.kunci), DEFINISI_BANTUAN.map((d) => d.kunci));
+    // Dua kalimat memuat jabatan: izin menunggu dan peringkat guru (DK-B).
+    assert.match(madrasah.find((d) => d.kunci === 'peringkat-guru').isi, /khusus untuk kepala madrasah di halaman Kinerja Guru\./);
+    madrasah.filter((d) => d.kunci !== 'izin' && d.kunci !== 'peringkat-guru').forEach((d) => assert.equal(d.isi, DEFINISI_BANTUAN.find((x) => x.kunci === d.kunci).isi));
   });
 });
 

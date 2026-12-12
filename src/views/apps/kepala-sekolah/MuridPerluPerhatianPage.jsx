@@ -47,7 +47,7 @@ const TombolBuka = ({ baris, onBuka }) => (
 );
 
 export const MuridPerluPerhatianPage = () => {
-  const { userId, hariIni } = usePenggunaKepsek();
+  const { userId, hariIni, jabatanKecil } = usePenggunaKepsek();
   const aktif = Boolean(userId);
   const awal = new URLSearchParams(useLocation().search).get('jenis');
   const [jenis, setJenis] = useState(() => jenisPerhatianAman(awal));
@@ -176,7 +176,7 @@ export const MuridPerluPerhatianPage = () => {
   );
 
   return (
-    <PageContainer title="Murid Perlu Perhatian" description="Daftar murid yang perlu perhatian kepala sekolah">
+    <PageContainer title="Murid Perlu Perhatian" description={`Daftar murid yang perlu perhatian ${jabatanKecil}`}>
       <Box component="header" sx={{ mb: 2.5 }}>
         <Typography component="h1" variant="h4" fontWeight={700} tabIndex={-1} ref={judulRef} sx={{ outline: 'none' }}>
           Murid Perlu Perhatian

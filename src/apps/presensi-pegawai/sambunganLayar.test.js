@@ -48,7 +48,9 @@ const hariIni = (ekstra = {}) => ({
 });
 const galatHttp = (status, data, headers) => Object.assign(new Error('http'), { response: { status, data, headers } });
 
-function pasang(komponen, { props = {}, kueri = { isPending: false, isError: false, data: null }, jawab } = {}) {
+function pasang(komponen, {
+  props = {}, kueri = { isPending: false, isError: false, data: null }, jawab, pengguna = {},
+} = {}) {
   const permintaan = [];
   const kueriDipanggil = [];
   const mutasiDibuat = [];
@@ -64,7 +66,7 @@ function pasang(komponen, { props = {}, kueri = { isPending: false, isError: fal
   const mutasiKirim = [];
   globalThis.__uji = {
     queryClient: qc,
-    state: { user: { userId: 7, accessToken: null } },
+    state: { user: { userId: 7, accessToken: null, ...pengguna } },
     useQuery: (opsi) => { kueriDipanggil.push(opsi); return { refetch: () => {}, isFetching: false, ...kueri }; },
     useMutation: (opsi) => { mutasiDibuat.push(opsi); return { mutate: (isi) => mutasiKirim.push(isi), isPending: false }; },
   };
@@ -449,6 +451,49 @@ describe('DaftarRiwayat', () => {
     const sesudah = kunci([{ id: 'baru', tanggal: '2026-12-10', status: 'HADIR' }, { id: 'a', tanggal: '2026-12-11', status: 'HADIR' }]);
     assert.deepEqual(sebelum, ['2026-12-10', '2026-12-11']);
     assert.deepEqual(sesudah, sebelum);
+  });
+});
+
+describe('sebutan jabatan kepala menurut bentuk pendidikan sekolah (SS-W)', () => {
+  const TERISI = { isPending: false, isError: false, data: { tanggal: '2026-12-12', zona: 'Asia/Jakarta', ringkasan: { total: 0 }, daftar: [] } };
+  const BARIS_KOREKSI = [{ id: 'a', tanggal: '2026-12-11', status: 'HADIR', koreksi: { alasan: 'Lupa presensi' } }];
+  const kasus = [['MTs', 'madrasah'], ['MI', 'madrasah'], ['MA', 'madrasah'], ['SMA', 'sekolah'], ['SD', 'sekolah'], [null, 'sekolah'], ['XYZ', 'sekolah']];
+  const jabatan = (jenis) => (jenis === 'madrasah' ? 'kepala madrasah' : 'kepala sekolah');
+
+  it('layar Kehadiran Pegawai: deskripsi halaman mengikuti bentuk (kontrol positif: madrasah dan bukan madrasah)', () => {
+    kasus.forEach(([bentuk, jenis]) => {
+      const s = pasang(m.kepala.default, { kueri: TERISI, pengguna: { bentukPendidikan: bentuk } });
+      assert.equal(cariNama(s.pohon(), 'PageContainer').props.description, `Rekap kehadiran pegawai untuk ${jabatan(jenis)}`, String(bentuk));
+      s.layar.bongkar();
+    });
+    const lama = pasang(m.kepala.default, { kueri: TERISI });
+    assert.equal(cariNama(lama.pohon(), 'PageContainer').props.description, 'Rekap kehadiran pegawai untuk kepala sekolah', 'sesi lama tanpa bidang');
+    lama.layar.bongkar();
+  });
+
+  it('layar admin: keterangan "hanya dapat dilihat" menyebut jabatan menurut bentuk', () => {
+    kasus.forEach(([bentuk, jenis]) => {
+      const s = pasang(m.admin.default, { kueri: TERISI, pengguna: { bentukPendidikan: bentuk } });
+      assert.equal(cariNama(s.pohon(), 'CatatanPemantauan').props.teks, `Kehadiran pegawai hanya dapat dilihat ${jabatan(jenis)}`, String(bentuk));
+      s.layar.bongkar();
+    });
+  });
+
+  it('daftar riwayat: penanda koreksi menyebut jabatan; tanpa alasan tetap "Dikoreksi"', () => {
+    const teks = (bentuk, tampilkanAlasanKoreksi) => {
+      const s = pasang(m.daftarRiwayat.default, {
+        props: { daftar: BARIS_KOREKSI, zona: 'Asia/Jakarta', tampilkanAlasanKoreksi }, pengguna: { bentukPendidikan: bentuk },
+      });
+      const hasil = teksPohon(s.pohon());
+      s.layar.bongkar();
+      return hasil;
+    };
+    assert.match(teks('MTs', true), /Dikoreksi oleh kepala madrasah/);
+    assert.match(teks('SMK', true), /Dikoreksi oleh kepala sekolah/);
+    assert.match(teks(undefined, true), /Dikoreksi oleh kepala sekolah/);
+    assert.doesNotMatch(teks('MTs', true), /kepala sekolah/);
+    assert.doesNotMatch(teks('MTs', false), /Dikoreksi oleh/);
+    assert.match(teks('MTs', false), /Dikoreksi/);
   });
 });
 

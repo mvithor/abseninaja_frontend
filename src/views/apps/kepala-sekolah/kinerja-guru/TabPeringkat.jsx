@@ -181,7 +181,7 @@ IsiPeringkat.propTypes = {
 };
 
 const TabPeringkat = ({
-  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang,
+  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang, jabatanKecil,
 }) => {
   const [komponen, setKomponen] = useState('gabungan');
   const [urutan, setUrutan] = useState('terbaik');
@@ -246,10 +246,11 @@ const TabPeringkat = ({
         cakupan={CAKUPAN_KINERJA.peringkat}
         kontrolDiTab
         refJudul={judulHasil}
+        jabatanKecil={jabatanKecil}
         tinggiMuat={220}
         anak={(data, meta) => (
           <IsiPeringkat
-            isi={susunPeringkat({ data, meta }, { komponen })}
+            isi={susunPeringkat({ data, meta }, { komponen, jabatanKecil })}
             halaman={halaman}
             memuat={kueri.isFetching}
             onHalaman={setHalaman}
@@ -268,6 +269,7 @@ TabPeringkat.propTypes = {
   onUbahDraf: PropTypes.func.isRequired,
   onTerapkan: PropTypes.func.isRequired,
   onSetelUlang: PropTypes.func.isRequired,
+  jabatanKecil: PropTypes.string,
 };
 
 export default TabPeringkat;

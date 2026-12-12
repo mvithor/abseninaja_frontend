@@ -7,10 +7,9 @@ import {
   LABEL_SIFAT, adalahYMD, formatTanggal, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
 import { BATAS_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, pesanTanggal, tanggalDariWaktu } from './aturanKepalaSekolah.js';
-import { JABATAN_PIMPINAN, kapital } from './jabatan.js';
+import { JABATAN_KECIL_BAWAAN, teksDikecualikan } from './jabatan.js';
 
-// Teks jabatan dipusatkan di `jabatan.js` (satu konstanta untuk Kinerja Guru dan Bantuan).
-export { JABATAN_PIMPINAN };
+// Teks jabatan: `jabatan.js` (bersumber `utils/sekolahSesi.js`); fungsi di sini menerima `jabatanKecil` dari `usePenggunaKepsek`.
 
 export const URL_KINERJA_GURU = '/dashboard/kepala-sekolah/kinerja-guru';
 export const JUDUL_HALAMAN = 'Kinerja Guru';
@@ -349,7 +348,8 @@ export function teksAlasanBelumCukup(alasan, baris, ambang) {
   return 'Data belum cukup untuk diperingkat.';
 }
 
-export const TEKS_DIKECUALIKAN = `${kapital(JABATAN_PIMPINAN)} yang juga mengajar tidak diperingkat.`;
+/** Teks bawaan (kepala sekolah); layar memakai `teksDikecualikan(jabatanKecil)`. */
+export const TEKS_DIKECUALIKAN = teksDikecualikan(JABATAN_KECIL_BAWAAN);
 
 function susunKomponenBaris(komponen) {
   return KOMPONEN_TERPISAH.map(({ nilai: kunci, label }) => {
@@ -383,7 +383,7 @@ export function teksPeringkatBaris(status, peringkat) {
   return angka === null ? BELUM_BERLAKU : String(angka);
 }
 
-export function susunBarisPeringkat(baris, komponenTerpilih, ambang) {
+export function susunBarisPeringkat(baris, komponenTerpilih, ambang, jabatanKecil = JABATAN_KECIL_BAWAAN) {
   const status = Object.hasOwn(STATUS_BARIS_PERINGKAT, baris?.status) ? baris.status : 'belum_cukup_data';
   const dikecualikan = status === 'dikecualikan' || baris?.kepala_sekolah === true;
   const statusAkhir = dikecualikan ? 'dikecualikan' : status;
@@ -395,7 +395,7 @@ export function susunBarisPeringkat(baris, komponenTerpilih, ambang) {
     statusLabel: STATUS_BARIS_PERINGKAT[statusAkhir],
     keterangan: statusAkhir === 'belum_cukup_data'
       ? teksAlasanBelumCukup(baris?.alasan, baris, ambang)
-      : (statusAkhir === 'dikecualikan' ? TEKS_DIKECUALIKAN : null),
+      : (statusAkhir === 'dikecualikan' ? teksDikecualikan(jabatanKecil) : null),
     peringkat: statusAkhir === 'terperingkat' ? angkaAtauNull(baris?.peringkat?.[komponenTerpilih]) : null,
     teksPeringkat: teksPeringkatBaris(statusAkhir, baris?.peringkat?.[komponenTerpilih]),
     gabungan: {
@@ -496,12 +496,12 @@ export function susunCaraHitung(meta) {
  * Jawaban peringkat menjadi keadaan tampil. `keadaan`: periode_kosong | belum_ada_catatan | tanpa_guru | ada.
  * `komponen` adalah komponen yang diminta (menentukan kolom peringkat).
  */
-export function susunPeringkat(respons, { komponen } = {}) {
+export function susunPeringkat(respons, { komponen, jabatanKecil = JABATAN_KECIL_BAWAAN } = {}) {
   const meta = adalahObjekBiasa(respons?.meta) ? respons.meta : {};
   const data = Array.isArray(respons?.data) ? respons.data : [];
   const komponenTerpilih = komponenAman(komponen ?? meta.komponen);
   const periode = susunPeriode(meta.periode);
-  const baris = data.filter(adalahObjekBiasa).map((b) => susunBarisPeringkat(b, komponenTerpilih, meta.ambang));
+  const baris = data.filter(adalahObjekBiasa).map((b) => susunBarisPeringkat(b, komponenTerpilih, meta.ambang, jabatanKecil));
 
   const batas = Math.max(1, angkaAtauNull(meta.batas) ?? BATAS_BARIS_PERINGKAT);
   const halaman = Math.max(1, angkaAtauNull(meta.halaman) ?? 1);

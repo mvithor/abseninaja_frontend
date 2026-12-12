@@ -139,3 +139,38 @@ describe('akses bertahan dan berpindah tanpa login ulang', () => {
     assert.equal(pagar('guru-arsip', '/dashboard/guru-arsip'), null);
   });
 });
+
+describe('data sekolah dari respons login (SS-W)', () => {
+  const KEPSEK = { kode: 'kepala_sekolah', label: 'Kepala Sekolah', portal: '/dashboard/kepala-sekolah', tahun_ajaran_id: null };
+  const tokenKepsek = () => jwt(klaim({ personas: ['kepala_sekolah'] }));
+
+  it('nama sekolah, bentuk pendidikan, dan fitur aktif disimpan di sesi lewat form login sungguhan', async () => {
+    const galat = await masuk({
+      accessToken: tokenKepsek(), daftarPersona: [KEPSEK], sekolahId: 12, sekolahNama: ' MTs Contoh ', bentukPendidikan: 'MTs', fiturAktif: ['lad', 'presensi_pegawai'],
+    });
+    assert.equal(galat, '');
+    assert.equal(sesi().sekolahNama, 'MTs Contoh');
+    assert.equal(sesi().bentukPendidikan, 'MTs');
+    assert.deepEqual(sesi().fiturAktif, ['lad', 'presensi_pegawai']);
+    assert.deepEqual(navigasi, [['/dashboard/kepala-sekolah']]);
+  });
+
+  it('server lama tanpa ketiga bidang: login tetap berhasil dengan nilai cadangan', async () => {
+    const galat = await masuk({ accessToken: tokenKepsek(), daftarPersona: [KEPSEK] });
+    assert.equal(galat, '');
+    assert.equal(sesi().isLoggedIn, true);
+    assert.deepEqual([sesi().sekolahNama, sesi().bentukPendidikan, sesi().fiturAktif], [null, null, []]);
+  });
+
+  it('akun tanpa sekolah (null, null, []) dan bentuk asing tidak memecahkan login', async () => {
+    await masuk({ accessToken: tokenKepsek(), daftarPersona: [KEPSEK], sekolahNama: null, bentukPendidikan: 'XYZ', fiturAktif: [] });
+    assert.equal(sesi().isLoggedIn, true);
+    assert.deepEqual([sesi().sekolahNama, sesi().bentukPendidikan, sesi().fiturAktif], [null, 'XYZ', []]);
+  });
+
+  it('login berikutnya tanpa bidang itu tidak mewarisi sekolah akun sebelumnya', async () => {
+    await masuk({ accessToken: tokenKepsek(), daftarPersona: [KEPSEK], sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs', fiturAktif: ['presensi_pegawai'] });
+    await masuk({ accessToken: tokenKepsek(), daftarPersona: [KEPSEK] });
+    assert.deepEqual([sesi().sekolahNama, sesi().bentukPendidikan, sesi().fiturAktif], [null, null, []]);
+  });
+});

@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Button } from '@mui/material';
 import { PESAN_SIAP_COBA_LAGI, PESAN_TERLALU_BANYAK_KINERJA } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { pesanAksesDitolak } from 'src/apps/kepala-sekolah/jabatan';
 import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
 
 const SEVERITAS = Object.freeze({
@@ -14,12 +15,14 @@ const SEVERITAS = Object.freeze({
  * diulang otomatis.
  */
 const GalatTab = ({
-  info, onUlang, memuat = false, cakupan,
+  info, onUlang, memuat = false, cakupan, jabatanKecil,
 }) => {
   const sisa = useSisaTenggat(cakupan);
   if (!info) return null;
   const tertahan = sisa > 0;
   let { pesan } = info;
+  // Pesan akses mengikuti label jabatan sekolah (kepala madrasah untuk MI, MTs, MA).
+  if (info.jenis === 'akses_ditolak') pesan = pesanAksesDitolak(jabatanKecil);
   if (info.jenis === 'batas_laju') pesan = tertahan ? PESAN_TERLALU_BANYAK_KINERJA(sisa) : PESAN_SIAP_COBA_LAGI;
   return (
     <Alert
@@ -42,6 +45,7 @@ GalatTab.propTypes = {
   onUlang: PropTypes.func,
   memuat: PropTypes.bool,
   cakupan: PropTypes.string.isRequired,
+  jabatanKecil: PropTypes.string,
 };
 
 export default GalatTab;

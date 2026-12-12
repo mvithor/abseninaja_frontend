@@ -89,7 +89,7 @@ const IsiKepatuhan = ({ isi, tanggal }) => (
 
 IsiKepatuhan.propTypes = { isi: PropTypes.object.isRequired, tanggal: PropTypes.string };
 
-const TabKepatuhan = ({ userId, hariIni }) => {
+const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {
   // Tanggal dipilih sebagai draf; permintaan baru hanya dikirim lewat "Terapkan tanggal". Mengetik tidak memicu permintaan.
   const [draf, setDraf] = useState(hariIni);
   const [tanggal, setTanggal] = useState(hariIni);
@@ -136,12 +136,13 @@ const TabKepatuhan = ({ userId, hariIni }) => {
         cakupan={CAKUPAN_KINERJA.kepatuhan}
         kontrolDiTab
         refJudul={judulHasil}
+        jabatanKecil={jabatanKecil}
         anak={(data, meta) => <IsiKepatuhan isi={susunKepatuhan({ data, meta })} tanggal={tanggal} />}
       />
     </Box>
   );
 };
 
-TabKepatuhan.propTypes = { userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), hariIni: PropTypes.string.isRequired };
+TabKepatuhan.propTypes = { userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), hariIni: PropTypes.string.isRequired, jabatanKecil: PropTypes.string };
 
 export default TabKepatuhan;

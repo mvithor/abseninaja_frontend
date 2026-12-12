@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BELUM_BERLAKU, BELUM_DIPERINGKAT, JABATAN_PIMPINAN, KODE_CAKUPAN_DIKENAL, NAMA_GURU_KOSONG, PESAN_CAKUPAN_CADANGAN, SATUAN_AMAN,
+  BELUM_BERLAKU, BELUM_DIPERINGKAT, KODE_CAKUPAN_DIKENAL, NAMA_GURU_KOSONG, PESAN_CAKUPAN_CADANGAN, SATUAN_AMAN,
   adalahIdSemesterSah, pesanTanggalKepatuhan, tanggalKepatuhanSah,
   PESAN_KEPATUHAN, PESAN_PEMBUNGKUS_CAKUPAN, PESAN_PERINGKAT, PESAN_RENTANG, TAB_KINERJA, TEKS_DIKECUALIKAN, TIDAK_DIPERINGKAT,
   paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja, rentangBawaan, susunCakupan,
@@ -213,7 +213,14 @@ describe('baris peringkat', () => {
     assert.equal(b.teksPeringkat, TIDAK_DIPERINGKAT);
     assert.equal(b.keterangan, TEKS_DIKECUALIKAN);
     assert.equal(TEKS_DIKECUALIKAN, `Kepala sekolah yang juga mengajar tidak diperingkat.`);
-    assert.ok(JABATAN_PIMPINAN.length > 0);
+  });
+
+  it('dikecualikan mengikuti label jabatan sekolah: madrasah memakai kepala madrasah', () => {
+    const k = baris(3, 'Kepala', { status: 'dikecualikan', kepala_sekolah: true, peringkat: { gabungan: null } });
+    const hasil = (jabatanKecil) => susunPeringkat({ data: [k], meta: {} }, jabatanKecil ? { jabatanKecil } : {}).baris[0].keterangan;
+    assert.equal(hasil(), 'Kepala sekolah yang juga mengajar tidak diperingkat.');
+    assert.equal(hasil('kepala sekolah'), 'Kepala sekolah yang juga mengajar tidak diperingkat.');
+    assert.equal(hasil('kepala madrasah'), 'Kepala madrasah yang juga mengajar tidak diperingkat.');
   });
 
   it('penanda kepala_sekolah true tanpa status dikecualikan tetap tidak diperingkat', () => {

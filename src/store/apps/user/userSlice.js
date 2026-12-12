@@ -2,6 +2,9 @@ import { createSlice } from '@reduxjs/toolkit';
 import { REHYDRATE } from 'redux-persist';
 import {jwtDecode} from 'jwt-decode';
 import { normalisasiDaftarPersona } from 'src/portals/registry';
+import {
+  fiturAktifSama, normalisasiBentukPendidikan, normalisasiFiturAktif, normalisasiSekolahNama,
+} from 'src/utils/sekolahSesi';
 
 const safeDecodeTimezone = (accessToken) => {
   if (!accessToken) return 'Asia/Jakarta';
@@ -26,6 +29,11 @@ const initialState = {
   personas: [],
   // Persona lengkap dari server (login dan /konteks). null = belum diketahui, [] = tidak punya.
   daftarPersona: null,
+  // Data sekolah dari login dan /konteks. Hanya tiga nilai kecil: nama (null bila tidak ada), kode bentuk pendidikan
+  // (null bila belum diisi), dan kunci fitur aktif ([] bila tidak ada sekolah atau server lama).
+  sekolahNama: null,
+  bentukPendidikan: null,
+  fiturAktif: [],
   timezone_sekolah: 'Asia/Jakarta',
 };
 
@@ -34,7 +42,8 @@ const userSlice = createSlice({
   initialState,
   reducers: {
     setUser(state, action) {
-      const { name, role, email, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona } = action.payload;
+      const { name, role, email, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona,
+        sekolahNama, bentukPendidikan, fiturAktif } = action.payload;
       try {
         const decodedToken = jwtDecode(accessToken);
         const currentTime = Math.floor(Date.now() / 1000);
@@ -58,6 +67,9 @@ const userSlice = createSlice({
             ? decodedToken.personas
             : [];
         state.daftarPersona = normalisasiDaftarPersona(daftarPersona);
+        state.sekolahNama = normalisasiSekolahNama(sekolahNama);
+        state.bentukPendidikan = normalisasiBentukPendidikan(bentukPendidikan);
+        state.fiturAktif = normalisasiFiturAktif(fiturAktif);
         state.timezone_sekolah = decodedToken.timezone_sekolah || 'Asia/Jakarta';
       } catch (error) {
         console.error('Error saat decode atau validasi token:', error.message);
@@ -69,6 +81,27 @@ const userSlice = createSlice({
       if (!state.isLoggedIn) return;
       const daftar = normalisasiDaftarPersona(action.payload);
       if (daftar) state.daftarPersona = daftar;
+    },
+    // Data sekolah dari GET /konteks. Dibaca segar server tiap panggilan, jadi hasil terbaru menimpa nilai dari login
+    // (sakelar fitur dapat berubah tanpa login ulang). Bidang yang TIDAK ada di jawaban (server lama, jalur presensi
+    // terbatas) dibiarkan; bidang yang ada dengan nilai null atau bukan larik dibaca sebagai "tidak ada".
+    setDataSekolah(state, action) {
+      if (!state.isLoggedIn) return;
+      const isi = action.payload;
+      if (isi === null || typeof isi !== 'object') return;
+      if (Object.hasOwn(isi, 'sekolahNama')) {
+        const nama = normalisasiSekolahNama(isi.sekolahNama);
+        if (nama !== state.sekolahNama) state.sekolahNama = nama;
+      }
+      if (Object.hasOwn(isi, 'bentukPendidikan')) {
+        const bentuk = normalisasiBentukPendidikan(isi.bentukPendidikan);
+        if (bentuk !== state.bentukPendidikan) state.bentukPendidikan = bentuk;
+      }
+      if (Object.hasOwn(isi, 'fiturAktif')) {
+        const fitur = normalisasiFiturAktif(isi.fiturAktif);
+        // Isi sama tidak mengganti rujukan larik: penyegaran 60 detik tidak membuat menu dirender ulang.
+        if (!fiturAktifSama(fitur, state.fiturAktif)) state.fiturAktif = fitur;
+      }
     },
     clearUser(state) {
       state.name = '';
@@ -82,6 +115,9 @@ const userSlice = createSlice({
       state.isGuruMapel = false;
       state.personas = [];
       state.daftarPersona = null;
+      state.sekolahNama = null;
+      state.bentukPendidikan = null;
+      state.fiturAktif = [];
       state.timezone_sekolah = 'Asia/Jakarta';
     },
   },
@@ -98,5 +134,5 @@ const userSlice = createSlice({
   },
 });
 
-export const { setUser, setDaftarPersona, clearUser } = userSlice.actions;
+export const { setUser, setDaftarPersona, setDataSekolah, clearUser } = userSlice.actions;
 export default userSlice.reducer;

@@ -82,7 +82,7 @@ const IsiTugasPenilaian = ({ isi }) => (
 IsiTugasPenilaian.propTypes = { isi: PropTypes.object.isRequired };
 
 const TabTugasPenilaian = ({
-  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang,
+  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang, jabatanKecil,
 }) => {
   const masukan = { dari: rentang.dari, sampai: rentang.sampai };
   const kueri = useQuery(opsiTugasPenilaian({
@@ -111,6 +111,7 @@ const TabTugasPenilaian = ({
         cakupan={CAKUPAN_KINERJA.tugasPenilaian}
         kontrolDiTab
         refJudul={judulHasil}
+        jabatanKecil={jabatanKecil}
         tinggiMuat={200}
         anak={(data, meta) => <IsiTugasPenilaian isi={susunTugasPenilaian({ data, meta })} />}
       />
@@ -126,6 +127,7 @@ TabTugasPenilaian.propTypes = {
   onUbahDraf: PropTypes.func.isRequired,
   onTerapkan: PropTypes.func.isRequired,
   onSetelUlang: PropTypes.func.isRequired,
+  jabatanKecil: PropTypes.string,
 };
 
 export default TabTugasPenilaian;

@@ -16,7 +16,9 @@ import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
 import TabTugasPenilaian from './kinerja-guru/TabTugasPenilaian';
 
 export const KinerjaGuruPage = () => {
-  const { userId, hariIni, zona } = usePenggunaKepsek();
+  const {
+    userId, hariIni, zona, jabatan, jabatanKecil, namaSekolah,
+  } = usePenggunaKepsek();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   // Query string hanya memuat tab terpilih (dan tidak pernah nama atau peringkat guru).
@@ -37,14 +39,18 @@ export const KinerjaGuruPage = () => {
 
   const pilihTab = (_e, nilai) => navigate({ pathname, search: `?tab=${tabAman(nilai)}` }, { replace: true });
   const propsRentang = {
-    userId, hariIni, rentang, draf, onUbahDraf: setDraf, onTerapkan: terapkan, onSetelUlang: setelUlang,
+    userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf: setDraf, onTerapkan: terapkan, onSetelUlang: setelUlang,
   };
 
   return (
-    <PageContainer title={JUDUL_HALAMAN} description="Kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian guru">
+    <PageContainer title={JUDUL_HALAMAN} description={`Kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian guru untuk ${jabatanKecil}`}>
       <Box component="header" sx={{ mb: 2.5 }}>
         <Typography component="h1" variant="h4" fontWeight={700}>{JUDUL_HALAMAN}</Typography>
         <Typography variant="body2" color="text.secondary">{KETERANGAN_HALAMAN}</Typography>
+        {/* Label jabatan dan nama sekolah dari sesi (usePenggunaKepsek); bukan dari server per halaman. */}
+        <Typography variant="caption" color="text.secondary" display="block">
+          {[`Dilihat oleh ${jabatan}`, namaSekolah].filter(Boolean).join(' · ')}
+        </Typography>
       </Box>
 
       <Tabs
@@ -78,9 +84,9 @@ export const KinerjaGuruPage = () => {
             hidden={t.kunci !== tab}
             sx={{ minWidth: 0 }}
           >
-            {t.kunci === tab && t.kunci === 'kepatuhan' && <TabKepatuhan userId={userId} hariIni={hariIni} />}
+            {t.kunci === tab && t.kunci === 'kepatuhan' && <TabKepatuhan userId={userId} hariIni={hariIni} jabatanKecil={jabatanKecil} />}
             {t.kunci === tab && t.kunci === 'peringkat' && <TabPeringkat {...propsRentang} />}
-            {t.kunci === tab && t.kunci === 'perangkat-ajar' && <TabPerangkatAjar userId={userId} zona={zona} />}
+            {t.kunci === tab && t.kunci === 'perangkat-ajar' && <TabPerangkatAjar userId={userId} zona={zona} jabatanKecil={jabatanKecil} />}
             {t.kunci === tab && t.kunci === 'tugas-penilaian' && <TabTugasPenilaian {...propsRentang} />}
           </Box>
         ))}

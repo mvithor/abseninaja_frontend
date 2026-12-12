@@ -14,6 +14,8 @@
 //                           atau saat server belum bisa ditanya.
 // `guru_arsip` HANYA dari sumber 1 (operasional.MD 28.11.1).
 
+import { labelJabatanKepala } from '../utils/sekolahSesi.js';
+
 export const PERSONA = Object.freeze({
   KEPALA_JURUSAN: 'kepala_jurusan',
   GURU_MAPEL: 'guru_mapel',
@@ -179,6 +181,14 @@ export const PORTALS = [
     isAllowed: (user) => user?.role === 'admin kantin',
   },
 ];
+
+/**
+ * Label portal yang ditampilkan. Portal kepala sekolah mengikuti bentuk pendidikan sekolah akun ini ("Kepala Madrasah"
+ * untuk MI, MTs, MA); `label` di PORTALS tetap "Kepala Sekolah" sebagai cadangan. Kunci portal tidak pernah berubah.
+ */
+export const labelPortal = (portal, user) => (
+  portal?.key === 'kepala-sekolah' ? labelJabatanKepala(user?.bentukPendidikan) : (portal?.label ?? '')
+);
 
 export const getUserPortals = (user) =>
   PORTALS.filter((portal) => portal.isAllowed(user)).sort((a, b) => b.priority - a.priority);
