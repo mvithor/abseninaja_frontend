@@ -151,10 +151,13 @@ describe('mutasi aktivasi: variabel dibuang sesudah reset', () => {
   });
 });
 
-describe('AuthActivation: sambungan komponen', () => {
+describe('FormAktivasi dan AuthActivation: sambungan komponen (hook tiruan; perilaku nyata ada di aktivasiRenderNyata.test.js)', () => {
   let m;
   before(async () => {
-    m = await muatModulUji({ halaman: 'src/views/authentication/authForms/AuthActivation.jsx' }, {
+    m = await muatModulUji({
+      halaman: 'src/views/authentication/authForms/AuthActivation.jsx',
+      form: 'src/views/authentication/authForms/FormAktivasi.jsx',
+    }, {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
         'alerts/AlertOtomatis$': 'export default function AlertOtomatis() { return null; }',
@@ -163,16 +166,16 @@ describe('AuthActivation: sambungan komponen', () => {
   });
 
   const pasang = ({ dataKueri }) => {
-    const catat = { mutate: [], reset: 0, hapusKueri: [], opsiKueri: [], opsiMutasi: null, galatKueri: null };
+    const catat = { mutate: [], reset: 0, opsiKueri: [], opsiMutasi: null };
     globalThis.__uji = {
       params: { token: TOKEN },
       location: { pathname: `/aktivasi/${TOKEN}` },
-      queryClient: { removeQueries: (o) => catat.hapusKueri.push(o) },
-      useQuery: (opsi) => { catat.opsiKueri.push(opsi); return { data: dataKueri, isLoading: false, isError: false, error: null }; },
+      queryClient: {},
+      useQuery: (opsi) => { catat.opsiKueri.push(opsi); return { data: dataKueri, isLoading: false, isError: false, error: null, refetch() {}, isFetching: false }; },
       useMutation: (opsi) => {
         catat.opsiMutasi = opsi;
         return {
-          isPending: false, isSuccess: false, reset: () => { catat.reset += 1; },
+          isPending: false, reset: () => { catat.reset += 1; },
           mutate: (payload, opsiPanggilan) => catat.mutate.push({ payload, opsiPanggilan }),
         };
       },
@@ -182,33 +185,35 @@ describe('AuthActivation: sambungan komponen', () => {
   const cariId = (pohon, id) => cariSemua(pohon, (el) => el.props?.id === id)[0];
   const formulir = (pohon) => cariSemua(pohon, (el) => typeof el.props?.onSubmit === 'function')[0];
 
-  it('kirim: payload memuat token dan sandi, reset() dipanggil sesudah selesai; sukses mengosongkan sandi dan membuang kueri', () => {
-    const dom = pasangDomUji();
-    try {
-      const catat = pasang({ dataKueri: { email: 'wali@contoh.test', userId: 3, is_activated: false } });
-      const layar = renderDangkal(m.halaman.default, { title: 'Aktivasi', subtext: null });
-      let pohon = layar.render();
-      cariId(pohon, 'password').props.onChange({ target: { value: SANDI } });
-      cariId(layar.render(), 'confPassword').props.onChange({ target: { value: SANDI } });
-      formulir(layar.render()).props.onSubmit({ preventDefault() {} });
-      assert.equal(catat.mutate.length, 1);
-      assert.deepEqual(catat.mutate[0].payload, { userId: 3, password: SANDI, token: TOKEN });
-      assert.equal(typeof catat.mutate[0].opsiPanggilan.onSettled, 'function');
-      assert.equal(catat.reset, 0);
-      catat.mutate[0].opsiPanggilan.onSettled();
-      assert.equal(catat.reset, 1, 'variabel mutasi (token dan sandi) di-reset sesudah selesai');
-
-      // Sukses: sandi di state lokal dikosongkan, kueri validasi dibuang, kueri dimatikan, layar sukses tanpa formulir.
-      catat.opsiMutasi.onSuccess();
-      assert.deepEqual(catat.hapusKueri, [{ queryKey: ['activation-form', TOKEN], exact: true }]);
-      pohon = layar.render();
-      assert.equal(formulir(pohon), undefined, 'formulir diganti tampilan sukses');
-      assert.equal(catat.opsiKueri.at(-1).enabled, false, 'kueri tidak diulang sesudah sukses');
-      layar.bongkar();
-    } finally { dom.lepas(); }
+  it('kirim: payload memuat token dan sandi, reset() dipanggil sesudah selesai; sukses memberi tahu induk', () => {
+    const catat = pasang({ dataKueri: { email: 'wali@contoh.test', userId: 3, is_activated: false } });
+    let berhasil = 0;
+    const layar = renderDangkal(m.form.default, { token: TOKEN, tokenValid: true, title: 'Aktivasi', subtext: null, onBerhasil: () => { berhasil += 1; } });
+    cariId(layar.render(), 'password').props.onChange({ target: { value: SANDI } });
+    cariId(layar.render(), 'confPassword').props.onChange({ target: { value: SANDI } });
+    formulir(layar.render()).props.onSubmit({ preventDefault() {} });
+    assert.equal(catat.mutate.length, 1);
+    assert.deepEqual(catat.mutate[0].payload, { userId: 3, password: SANDI, token: TOKEN });
+    assert.equal(catat.reset, 0);
+    catat.mutate[0].opsiPanggilan.onSettled();
+    assert.equal(catat.reset, 1, 'variabel mutasi (token dan sandi) di-reset sesudah selesai');
+    assert.equal(berhasil, 0);
+    catat.opsiMutasi.onSuccess();
+    assert.equal(berhasil, 1);
+    assert.equal(catat.opsiKueri.at(-1).enabled, true);
+    layar.bongkar();
   });
 
-  it('meta referrer no-referrer dan robots noindex terpasang selama halaman aktif dan dilepas saat dilepas', () => {
+  it('tautan yang sudah dipakai: formulir memberi tahu induk dan tidak menampilkan apa pun', () => {
+    pasang({ dataKueri: { email: 'a@b.test', userId: 1, is_activated: true } });
+    let berhasil = 0;
+    const layar = renderDangkal(m.form.default, { token: TOKEN, tokenValid: true, title: 'Aktivasi', subtext: null, onBerhasil: () => { berhasil += 1; } });
+    assert.equal(layar.render(), null);
+    assert.ok(berhasil >= 1);
+    layar.bongkar();
+  });
+
+  it('meta referrer: dipasang selama halaman aktif dan, saat dilepas, kebijakan dipulihkan SEBELUM elemen dilepas', () => {
     const dom = pasangDomUji();
     try {
       pasang({ dataKueri: { email: 'a@b.test', userId: 1 } });
@@ -218,7 +223,17 @@ describe('AuthActivation: sambungan komponen', () => {
       assert.equal(meta('referrer')[0].getAttribute('content'), 'no-referrer');
       assert.equal(meta('robots')[0].getAttribute('content'), 'noindex,nofollow');
       assert.deepEqual(META_AKTIVASI.map(([n, i]) => `${n}=${i}`), ['referrer=no-referrer', 'robots=noindex,nofollow']);
+      const elemen = meta('referrer')[0];
+      const urutan = [];
+      const setAsli = elemen.setAttribute.bind(elemen);
+      elemen.setAttribute = (k, v) => { urutan.push(`set:${k}=${v}`); setAsli(k, v); };
+      const induk = elemen.parentNode;
+      const lepasAsli = induk.removeChild.bind(induk);
+      induk.removeChild = (n) => { urutan.push('lepas'); return lepasAsli(n); };
       layar.bongkar();
+      // Meta referrer: kebijakan dipulihkan dulu, lalu dilepas; meta robots dilepas tanpa pemulihan (dua kali lepas).
+      assert.deepEqual(urutan, ['set:content=strict-origin-when-cross-origin', 'lepas', 'lepas']);
+      assert.ok(urutan.indexOf('set:content=strict-origin-when-cross-origin') < urutan.indexOf('lepas'));
       assert.equal(meta('referrer').length, 0);
       assert.equal(meta('robots').length, 0);
     } finally { dom.lepas(); }

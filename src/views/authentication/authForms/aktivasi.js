@@ -10,9 +10,12 @@ export const PANJANG_MIN_SANDI = 8;
 export const PANJANG_MAKS_BYTE_SANDI = 72;
 // Tag meta selama halaman aktivasi aktif: tautan memuat token (kredensial 24 jam), jadi tanpa Referer dan tanpa indeks.
 export const META_AKTIVASI = Object.freeze([['referrer', 'no-referrer'], ['robots', 'noindex,nofollow']]);
+// Kebijakan referrer yang dipasang saat halaman aktivasi dilepas: sama dengan header global netlify.toml.
+export const OPSI_META_AKTIVASI = Object.freeze({ pulihan: Object.freeze({ referrer: 'strict-origin-when-cross-origin' }) });
 export const KUNCI_KUERI_FORM_AKTIVASI = 'activation-form';
 export const URL_KIRIM_AKTIVASI = '/api/v1/aktivasi';
 export const PESAN_GALAT_AKTIVASI_UMUM = 'Terjadi kesalahan saat aktivasi akun.';
+export const PESAN_GALAT_JARINGAN_AKTIVASI = 'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.';
 export const KETERANGAN_SANDI_BARU =
   'Minimal 8 karakter dan maksimal 72 (huruf beraksen dan emoji dihitung lebih dari satu), '
   + 'memuat huruf dan angka, tidak boleh satu karakter berulang.';
@@ -39,6 +42,7 @@ export const periksaSandiBaru = (sandi) => {
 };
 
 export const bacaPesanGalatAktivasi = (error) => {
+  if (error?.jaringan === true) return PESAN_GALAT_JARINGAN_AKTIVASI;
   const data = error?.response?.data;
   const msg = typeof data?.msg === 'string' ? data.msg.trim() : '';
   const message = typeof data?.message === 'string' ? data.message.trim() : '';
@@ -63,8 +67,11 @@ export const galatAktivasiAman = (error, ...rahasia) => {
   const status = Number.isInteger(error?.response?.status) ? error.response.status : null;
   const teks = bersih.msg ?? bersih.message
     ?? (typeof error?.message === 'string' ? sembunyikan(error.message, rahasia) : PESAN_GALAT_AKTIVASI_UMUM);
-  const galat = new Error(teks);
+  // Transport gagal (tanpa jawaban server): jaringan putus, luring, atau waktu habis. Berbeda dari tautan yang tidak sah.
+  const jaringan = !error?.response && (error?.isAxiosError === true || Boolean(error?.request) || typeof error?.code === 'string');
+  const galat = new Error(jaringan ? PESAN_GALAT_JARINGAN_AKTIVASI : teks);
   galat.name = 'GalatAktivasi';
+  if (jaringan) galat.jaringan = true;
   if (status !== null || Object.keys(bersih).length > 0) galat.response = { status, data: bersih };
   return galat;
 };
@@ -98,6 +105,8 @@ export const opsiKueriFormAktivasi = ({ klien, token, aktif = true }) => ({
     }
   },
   enabled: adalahTokenAktivasiValid(token) && aktif,
+  // Luring: gagal seketika dengan galat jaringan (umpan balik tepat), bukan menunggu tanpa akhir dalam keadaan jeda.
+  networkMode: 'always',
   gcTime: 0,
   retry: false,
   refetchOnWindowFocus: false,
@@ -109,6 +118,10 @@ export const opsiKueriFormAktivasi = ({ klien, token, aktif = true }) => ({
  * agar variabel (token dan sandi) tidak tertinggal di state mutasi.
  */
 export const opsiMutasiAktivasi = ({ klien, onBerhasil, onGalat }) => ({
+  // Pola proyek (`OPSI_MUTASI_TANPA_JEDA`): tanpa jeda luring dan tanpa ulang otomatis. Mutasi yang dijeda menyimpan
+  // token dan sandi di cache sampai koneksi kembali lalu mengirimnya sesudah pengguna pergi.
+  networkMode: 'always',
+  retry: false,
   gcTime: 0,
   mutationFn: async (payload) => {
     try {
