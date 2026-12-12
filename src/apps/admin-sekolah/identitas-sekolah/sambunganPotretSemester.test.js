@@ -298,7 +298,18 @@ const amati = (muat) => {
   hitung.lepas = pengamat.subscribe(() => {});
   return hitung;
 };
-const tunggu = () => new Promise((r) => setTimeout(r, 5));
+// Penantian berbasis sinyal, bukan jeda tetap: `sampai` menunggu kondisi tertentu; `tunggu` menunggu tak ada muat ulang yang
+// berjalan, lalu beberapa putaran event loop tetap (notifikasi TanStack dijadwalkan lewat setTimeout 0). Putaran pengaman
+// hanya mencegah gantung bila kondisi tak pernah tercapai.
+const giliran = () => new Promise((r) => { setTimeout(r, 0); });
+const sampai = async (kondisi, keterangan) => {
+  for (let i = 0; i < 10_000 && !kondisi(); i += 1) await giliran();
+  assert.ok(kondisi(), `kondisi tidak tercapai: ${keterangan}`);
+};
+const tunggu = async () => {
+  await sampai(() => qc.isFetching() === 0, 'muat ulang selesai');
+  for (let i = 0; i < 5; i += 1) await giliran();
+};
 
 const isiLaluKirim = () => {
   const u = pasang();
@@ -499,7 +510,8 @@ describe('satu kiriman, dialog, dan jawaban terlambat', () => {
     let lepasLama;
     const h = amati(() => new Promise((r) => { lepasLama = () => r({ daftar: [butir()] }); }));
     qc.refetchQueries({ queryKey: KUNCI, exact: true }).catch(() => {});
-    await tunggu();
+    // Muat ulang lama sengaja ditahan: yang ditunggu adalah sinyal bahwa ia sudah mulai, bukan sampai selesai.
+    await sampai(() => h.muat === 1, 'muat ulang lama dimulai');
     assert.equal(h.muat, 1);
     await sukses(u, u.sesi());
     lepasLama();
