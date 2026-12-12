@@ -11,6 +11,7 @@ import {
   portalLainSelain,
   tujuanSaatDitolak,
   PERAN_GURU_LAD,
+  hanyaPortalPresensi,
 } from './registry.js';
 
 const daftar = (...kode) => kode.map((k) => ({ kode: k, label: k, portal: null, tahun_ajaran_id: null }));
@@ -208,4 +209,54 @@ test('portalLainSelain: portal utama berikutnya, atau null bila tidak ada', () =
   const guruBkDanMapel = pegawai({ daftarPersona: daftar(PERSONA.GURU_BK, PERSONA.GURU_MAPEL) });
   assert.equal(portalLainSelain(guruBkDanMapel, 'guru-bk')?.key, 'guru');
   assert.equal(portalLainSelain(pegawai({ daftarPersona: daftar(PERSONA.GURU_BK) }), 'guru-bk'), null);
+});
+
+// Presensi pegawai (operasional.MD 38)
+test('presensi_pegawai: staf non-guru hanya mendapat portal Presensi Pegawai dan mendarat di sana', () => {
+  const staf = pegawai({ daftarPersona: daftar(PERSONA.PRESENSI_PEGAWAI) });
+  assert.deepEqual(keys(staf), ['presensi-pegawai']);
+  assert.equal(getDefaultPortal(staf).path, '/dashboard/presensi-pegawai');
+  assert.equal(hanyaPortalPresensi(staf), true);
+  assert.equal(canAccessPortal(staf, 'presensi-pegawai'), true);
+  assert.equal(canAccessPortal(staf, 'kepala-sekolah'), false);
+});
+
+test('presensi_pegawai: prioritas paling rendah, guru tetap mendarat di portal utamanya', () => {
+  const guru = pegawai({ daftarPersona: daftar(PERSONA.GURU_MAPEL, PERSONA.PRESENSI_PEGAWAI) });
+  assert.deepEqual(keys(guru), ['guru', 'presensi-pegawai']);
+  assert.equal(getDefaultPortal(guru).key, 'guru');
+  assert.equal(hanyaPortalPresensi(guru), false);
+  const kepsek = pegawai({ daftarPersona: daftar(PERSONA.KEPALA_SEKOLAH, PERSONA.GURU_MAPEL, PERSONA.PRESENSI_PEGAWAI) });
+  assert.equal(getUserPortals(kepsek).at(-1).key, 'presensi-pegawai');
+  const terendah = Math.min(...PORTALS.map((p) => p.priority));
+  assert.equal(PORTALS.find((p) => p.key === 'presensi-pegawai').priority, terendah);
+  assert.equal(PORTALS.filter((p) => p.priority === terendah).length, 1);
+});
+
+test('presensi_pegawai: pemilih portal menawarkan Presensi Pegawai kepada guru berpersona jamak', () => {
+  const guru = pegawai({ daftarPersona: daftar(PERSONA.GURU_MAPEL, PERSONA.PRESENSI_PEGAWAI) });
+  assert.equal(portalLainSelain(guru, 'guru').key, 'presensi-pegawai');
+  assert.equal(PORTALS.find((p) => p.key === 'presensi-pegawai').label, 'Presensi Pegawai');
+});
+
+test('presensi_pegawai: hanya dari server, klaim token tidak pernah memberinya', () => {
+  const lama = pegawai({ personas: [PERSONA.GURU_MAPEL, PERSONA.PRESENSI_PEGAWAI] });
+  assert.equal(hasPersona(lama, PERSONA.PRESENSI_PEGAWAI), false);
+  assert.equal(hasPersona(pegawai({ daftarPersona: null }), PERSONA.PRESENSI_PEGAWAI), false);
+  assert.equal(hasPersona(pegawai({ daftarPersona: [] }), PERSONA.PRESENSI_PEGAWAI), false);
+});
+
+test('presensi_pegawai: bukan pegawai tidak mendapat portal ini', () => {
+  const admin = { role: 'admin sekolah', daftarPersona: daftar(PERSONA.PRESENSI_PEGAWAI) };
+  assert.deepEqual(keys(admin), ['admin-sekolah']);
+  assert.equal(hanyaPortalPresensi({ role: 'guru mandiri', daftarPersona: daftar(PERSONA.PRESENSI_PEGAWAI) }), false);
+});
+
+test('presensi_pegawai: ditolak dari portal ini mengarah ke portal lain atau /forbidden tanpa putaran', () => {
+  const guru = pegawai({ daftarPersona: daftar(PERSONA.GURU_MAPEL) });
+  assert.equal(tujuanSaatDitolak(guru, '/dashboard/presensi-pegawai'), '/dashboard/guru-sekolah');
+  const tanpa = pegawai({ daftarPersona: [] });
+  assert.equal(tujuanSaatDitolak(tanpa, '/dashboard/presensi-pegawai'), '/forbidden');
+  const staf = pegawai({ daftarPersona: daftar(PERSONA.PRESENSI_PEGAWAI) });
+  assert.equal(tujuanSaatDitolak(staf, '/dashboard/presensi-pegawai/riwayat'), '/forbidden');
 });

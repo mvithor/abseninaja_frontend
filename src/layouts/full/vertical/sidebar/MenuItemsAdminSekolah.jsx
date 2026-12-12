@@ -5,7 +5,7 @@ import {
     IconChartBar, IconUser, IconBuildingArch, IconBooks, IconCategory2, IconCalendar, 
     IconBell, IconCoin, IconCreditCard, IconPoint, IconClipboardText, IconMessage,IconKey, 
     IconTemplate, IconBroadcast, IconClock2, IconTrophy, IconBrandWhatsapp, IconPhone, 
-    IconLicense, IconUsersGroup, IconDatabase, IconActivity, IconFileDownload, IconCalendarClock, IconUserOff, IconToolsKitchen2
+    IconLicense, IconUsersGroup, IconDatabase, IconActivity, IconFileDownload, IconCalendarClock, IconUserOff, IconToolsKitchen2, IconFingerprint
   } from '@tabler/icons-react';
   
   import { uniqueId } from 'lodash';
@@ -156,6 +156,12 @@ import {
                 title: 'Kategori Pegawai',
                 icon: IconCategory,
                 href: '/dashboard/admin-sekolah/kategori-pegawai',
+            },
+            {
+                id: uniqueId(),
+                title: 'Pengaturan Presensi Pegawai',
+                icon: IconFingerprint,
+                href: '/dashboard/admin-sekolah/presensi-pegawai',
             },
         ],
     },

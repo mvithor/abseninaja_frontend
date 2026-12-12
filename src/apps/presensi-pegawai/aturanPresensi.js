@@ -1,0 +1,431 @@
+// Aturan murni presensi harian pegawai: badan Masuk, kendali menurut `keadaan`, label baku, waktu zona sekolah,
+// validasi koreksi, rentang riwayat, dan jeda `Retry-After`. Tanpa React, axios, dan DOM. Kontrak: operasional.MD
+// backend bagian 38. Tanggal selalu 'YYYY-MM-DD' (tidak pernah dibuat lewat Date lokal, jadi tidak bergeser zona);
+// timestamp dari server berupa ISO UTC dan ditampilkan di zona sekolah, bukan zona peramban.
+
+import {
+  adalahYMD, formatTanggal, geserHari, hariIniDiZona, selisihHari,
+} from '../agenda-akademik/aturanAgenda.js';
+
+export const TEKS_PEMANTAUAN = 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA';
+export const TEKS_ADMIN_TANPA_DATA = 'Kehadiran pegawai hanya dapat dilihat kepala sekolah';
+export const PESAN_FITUR_MATI = 'Presensi belum diaktifkan di sekolah ini';
+export const PESAN_FITUR_MATI_ADMIN = 'Presensi pegawai belum diaktifkan untuk sekolah ini';
+
+// ---------------------------------------------------------------------------------------------
+// Lokasi
+// ---------------------------------------------------------------------------------------------
+
+/** Akurasi lebih buruk dari ini diberi peringatan pada tombol "Gunakan lokasi saya sekarang" (admin). */
+export const BATAS_AKURASI_BURUK_M = 100;
+export const BATAS_WAKTU_LOKASI_MS = 10000;
+
+const angkaBatas = (nilai, kecil, besar) => (
+  typeof nilai === 'number' && Number.isFinite(nilai) && nilai >= kecil && nilai <= besar
+);
+
+/**
+ * Badan POST /masuk. Tiga angka sah (lintang, bujur, akurasi) atau badan kosong: lokasi yang tidak lengkap atau di luar
+ * batas tidak pernah dikirim sebagian dan tidak pernah menghalangi presensi. Menerima GeolocationCoordinates
+ * (`latitude`, `longitude`, `accuracy`) atau bentuk kontrak (`lintang`, `bujur`, `akurasi`).
+ */
+export function badanMasuk(posisi) {
+  const lintang = posisi?.lintang ?? posisi?.latitude;
+  const bujur = posisi?.bujur ?? posisi?.longitude;
+  const akurasi = posisi?.akurasi ?? posisi?.accuracy;
+  if (!angkaBatas(lintang, -90, 90) || !angkaBatas(bujur, -180, 180) || !angkaBatas(akurasi, 0, Number.MAX_VALUE)) {
+    return {};
+  }
+  return { lintang, bujur, akurasi };
+}
+
+export const adalahBadanBerlokasi = (badan) => Object.keys(badan ?? {}).length === 3;
+
+const LABEL_LOKASI = Object.freeze({
+  DALAM: 'Dalam radius sekolah',
+  LUAR: 'Di luar radius sekolah',
+  TIDAK_AKURAT: 'Lokasi kurang akurat',
+  TIDAK_ADA: 'Lokasi tidak tersedia',
+});
+
+/** Catatan lokasi dalam bahasa baku. `null` bila belum ada catatan; tidak pernah menampilkan koordinat atau jarak. */
+export function labelLokasi(hasil) {
+  if (hasil === null || hasil === undefined || hasil === '') return null;
+  return LABEL_LOKASI[hasil] ?? LABEL_LOKASI.TIDAK_ADA;
+}
+
+const LABEL_TANDA = Object.freeze({
+  PERANGKAT_BARU: 'Perangkat baru',
+});
+
+/** Tanda dari server menjadi teks pendek; kode yang belum dikenal dibaca sebagai huruf biasa. */
+export function labelTanda(tanda) {
+  if (typeof tanda !== 'string' || !tanda.trim()) return null;
+  if (LABEL_TANDA[tanda]) return LABEL_TANDA[tanda];
+  const teks = tanda.trim().replaceAll('_', ' ').toLowerCase();
+  return teks.charAt(0).toUpperCase() + teks.slice(1);
+}
+
+export const daftarTanda = (tanda) => (Array.isArray(tanda) ? tanda.map(labelTanda).filter(Boolean) : []);
+
+// ---------------------------------------------------------------------------------------------
+// Status dan keadaan
+// ---------------------------------------------------------------------------------------------
+
+export const STATUS_PRESENSI = Object.freeze(['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'BELUM_PRESENSI', 'LIBUR']);
+
+const LABEL_STATUS = Object.freeze({
+  HADIR: 'Hadir',
+  TERLAMBAT: 'Terlambat',
+  IZIN: 'Izin',
+  SAKIT: 'Sakit',
+  BELUM_PRESENSI: 'Belum presensi',
+  LIBUR: 'Libur',
+});
+
+export function labelStatus(status) {
+  if (status === null || status === undefined || status === '') return null;
+  if (LABEL_STATUS[status]) return LABEL_STATUS[status];
+  const teks = String(status).replaceAll('_', ' ').toLowerCase();
+  return teks.charAt(0).toUpperCase() + teks.slice(1);
+}
+
+/**
+ * Kunci palet tema untuk chip status (latar tipis, tepi warna utama, teks gelap). Hanya token tema yang sudah ada;
+ * tidak ada warna baru. Belum presensi dan libur memakai abu-abu tema.
+ */
+const WARNA_STATUS = Object.freeze({
+  HADIR: 'success',
+  TERLAMBAT: 'warning',
+  IZIN: 'info',
+  SAKIT: 'info',
+  BELUM_PRESENSI: 'grey',
+  LIBUR: 'grey',
+});
+export const warnaStatus = (status) => WARNA_STATUS[status] ?? 'grey';
+
+/**
+ * Token palet tema untuk tepi, latar, dan teks chip status. Tepi kuning memakai `warning.garis` (amber utama hanya
+ * 1,85:1 di atas putih); abu-abu memakai `grey.400` dan `grey.100`.
+ */
+export function tokenChipStatus(status) {
+  const warna = warnaStatus(status);
+  if (warna === 'grey') return { tepi: 'grey.400', latar: 'grey.100', teks: 'text.primary' };
+  return { tepi: warna === 'warning' ? 'warning.garis' : `${warna}.main`, latar: `${warna}.light`, teks: 'text.primary' };
+}
+
+/**
+ * Kendali layar "Presensi Hari Ini" menurut `keadaan` dan `status` dari GET /hari-ini. `tombol` bernilai 'MASUK',
+ * 'PULANG', atau null. Keadaan yang tidak dikenal tidak membuka tombol apa pun.
+ */
+export function kendaliHariIni(data) {
+  const keadaan = data?.keadaan;
+  const status = data?.status ?? null;
+  const izin = status === 'IZIN' || status === 'SAKIT';
+  switch (keadaan) {
+    case 'LIBUR':
+      return { tombol: null, judul: 'Hari libur', keterangan: 'Tidak ada presensi pada hari libur.' };
+    case 'BISA_MASUK':
+      return { tombol: 'MASUK', judul: 'Belum presensi masuk', keterangan: 'Tekan Masuk saat tiba di sekolah.' };
+    case 'SUDAH_MASUK':
+      return {
+        tombol: 'PULANG',
+        judul: 'Sudah masuk',
+        keterangan: izin
+          ? `Ada ${labelStatus(status).toLowerCase()} yang disetujui. Catatan masuk tetap bisa ditutup dengan Pulang.`
+          : 'Tekan Pulang saat selesai bertugas.',
+      };
+    case 'SELESAI':
+      return { tombol: null, judul: 'Presensi hari ini selesai', keterangan: 'Jam masuk dan jam pulang sudah tercatat.' };
+    case 'IZIN':
+    case 'SAKIT':
+      return {
+        tombol: null,
+        judul: keadaan === 'IZIN' ? 'Izin disetujui' : 'Sakit disetujui',
+        keterangan: 'Tidak perlu presensi pada hari ini.',
+      };
+    default:
+      return { tombol: null, judul: 'Keadaan belum dikenal', keterangan: 'Muat ulang halaman untuk mengambil keadaan terbaru.' };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Waktu di zona sekolah
+// ---------------------------------------------------------------------------------------------
+
+const LABEL_ZONA = Object.freeze({ 'Asia/Jakarta': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Jayapura': 'WIT' });
+export const labelZona = (zona) => LABEL_ZONA[zona] ?? zona ?? '';
+
+const POLA_HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const adalahHM = (teks) => typeof teks === 'string' && POLA_HM.test(teks);
+
+/** 'HH:mm' atau 'HH:mm:ss' (jam lokal sekolah dari server) menjadi 'HH:mm'; selain itu null. */
+export function jamRencana(teks) {
+  if (typeof teks !== 'string') return null;
+  const cocok = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(teks.trim());
+  return cocok ? `${cocok[1]}:${cocok[2]}` : null;
+}
+
+/** Timestamp ISO UTC menjadi 'HH:mm' di zona sekolah. Kosong atau tidak sah menjadi null. */
+export function jamDiZona(iso, zona) {
+  if (typeof iso !== 'string' || !iso) return null;
+  const waktu = new Date(iso);
+  if (Number.isNaN(waktu.getTime())) return null;
+  const bagian = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zona || 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(waktu);
+  const ambil = (jenis) => bagian.find((b) => b.type === jenis)?.value;
+  const jam = String(Number(ambil('hour')) % 24).padStart(2, '0');
+  return `${jam}:${ambil('minute')}`;
+}
+
+/** Tanggal 'YYYY-MM-DD' dari timestamp ISO di zona sekolah. */
+export function tanggalDiZona(iso, zona) {
+  const waktu = new Date(iso);
+  if (Number.isNaN(waktu.getTime())) return null;
+  return hariIniDiZona(zona || 'Asia/Jakarta', waktu);
+}
+
+/** Jam sekarang di zona sekolah ('HH:mm:ss'). Dipakai untuk jam di layar dengan timer lokal, tanpa panggilan server. */
+export function jamSekarangDiZona(zona, sekarang = new Date()) {
+  const bagian = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zona || 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(sekarang);
+  const ambil = (jenis) => bagian.find((b) => b.type === jenis)?.value;
+  return `${String(Number(ambil('hour')) % 24).padStart(2, '0')}:${ambil('minute')}:${ambil('second')}`;
+}
+
+/** Selisih zona terhadap UTC (menit, positif di timur) pada waktu `ms`. */
+export function offsetMenit(zona, ms) {
+  const bagian = new Intl.DateTimeFormat('en-US', {
+    timeZone: zona, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(ms));
+  const angka = (jenis) => Number(bagian.find((b) => b.type === jenis).value);
+  const sebagaiUtc = Date.UTC(angka('year'), angka('month') - 1, angka('day'), angka('hour') % 24, angka('minute'), angka('second'));
+  return Math.round((sebagaiUtc - Math.floor(ms / 1000) * 1000) / 60000);
+}
+
+const teksOffset = (menit) => {
+  const tanda = menit < 0 ? '-' : '+';
+  const mutlak = Math.abs(menit);
+  return `${tanda}${String(Math.floor(mutlak / 60)).padStart(2, '0')}:${String(mutlak % 60).padStart(2, '0')}`;
+};
+
+/**
+ * Jam dinding sekolah ('YYYY-MM-DD' dan 'HH:mm' di `zona`) menjadi timestamp ISO DENGAN offset zona, mis.
+ * '2026-12-12T07:05:00+07:00', plus waktu mutlaknya (`ms`). Null bila masukan tidak sah atau jam itu tidak ada di
+ * zona tersebut (celah peralihan waktu musim panas).
+ */
+export function waktuKeIso(ymd, hm, zona) {
+  if (!adalahYMD(ymd) || !adalahHM(hm) || !zona) return null;
+  const [tahun, bulan, hari] = ymd.split('-').map(Number);
+  const [jam, menit] = hm.split(':').map(Number);
+  const dinding = Date.UTC(tahun, bulan - 1, hari, jam, menit, 0);
+  let mutlak = dinding - offsetMenit(zona, dinding) * 60000;
+  mutlak = dinding - offsetMenit(zona, mutlak) * 60000;
+  const offset = offsetMenit(zona, mutlak);
+  if (mutlak + offset * 60000 !== dinding) return null;
+  return { iso: `${ymd}T${hm}:00${teksOffset(offset)}`, ms: mutlak };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Koreksi kepala sekolah
+// ---------------------------------------------------------------------------------------------
+
+export const PANJANG_ALASAN_KOREKSI = Object.freeze({ min: 5, maks: 1000 });
+
+const hitungKarakter = (teks) => Array.from(teks).length;
+
+/** Alasan 5 sampai 1000 karakter setelah dipangkas (dihitung per karakter, bukan per unit UTF-16). */
+export function validasiAlasan(alasan) {
+  const bersih = String(alasan ?? '').trim();
+  const jumlah = hitungKarakter(bersih);
+  if (jumlah === 0) return { galat: 'Alasan wajib diisi.', alasan: bersih, jumlah };
+  if (jumlah < PANJANG_ALASAN_KOREKSI.min) {
+    return { galat: `Alasan minimal ${PANJANG_ALASAN_KOREKSI.min} karakter.`, alasan: bersih, jumlah };
+  }
+  if (jumlah > PANJANG_ALASAN_KOREKSI.maks) {
+    return { galat: `Alasan maksimal ${PANJANG_ALASAN_KOREKSI.maks} karakter.`, alasan: bersih, jumlah };
+  }
+  return { galat: null, alasan: bersih, jumlah };
+}
+
+/**
+ * Memeriksa isian koreksi dan membentuk badan POST /koreksi. Jam masuk dan pulang dibaca sebagai jam dinding sekolah
+ * pada tanggal terpilih, diubah ke ISO dengan offset zona, harus urut, dan tidak boleh melewati `sekarang`. Server
+ * tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH); ini hanya pemeriksaan ramah di layar.
+ * @returns {{ galat: object, badan: object|null }}
+ */
+export function validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan }, zona, sekarang = new Date()) {
+  const galat = {};
+  const hariIni = hariIniDiZona(zona, sekarang);
+  if (!tanggal) galat.tanggal = 'Tanggal wajib diisi.';
+  else if (!adalahYMD(tanggal)) galat.tanggal = 'Tanggal tidak sah.';
+  else if (tanggal > hariIni) galat.tanggal = 'Tanggal tidak boleh melewati hari ini.';
+
+  const periksaJam = (jam, nama, wajib) => {
+    if (!jam) {
+      if (wajib) galat[nama] = `Jam ${nama} wajib diisi.`;
+      return null;
+    }
+    if (!adalahHM(jam)) {
+      galat[nama] = `Jam ${nama} tidak sah.`;
+      return null;
+    }
+    if (galat.tanggal) return null;
+    const hasil = waktuKeIso(tanggal, jam, zona);
+    if (!hasil) {
+      galat[nama] = `Jam ${nama} tidak ada pada tanggal ini di zona sekolah.`;
+      return null;
+    }
+    if (hasil.ms > sekarang.getTime()) {
+      galat[nama] = `Jam ${nama} tidak boleh melewati waktu sekarang.`;
+      return null;
+    }
+    return hasil;
+  };
+  const waktuMasuk = periksaJam(masuk, 'masuk', true);
+  const waktuPulang = periksaJam(pulang, 'pulang', false);
+  if (waktuMasuk && waktuPulang && waktuPulang.ms <= waktuMasuk.ms && !galat.pulang) {
+    galat.pulang = 'Jam pulang harus sesudah jam masuk.';
+  }
+  const hasilAlasan = validasiAlasan(alasan);
+  if (hasilAlasan.galat) galat.alasan = hasilAlasan.galat;
+  if (!Number.isInteger(pegawaiId) || pegawaiId < 1) galat.pegawai = 'Pegawai belum dipilih.';
+
+  if (Object.keys(galat).length > 0) return { galat, badan: null };
+  const badan = { pegawai_id: pegawaiId, tanggal, masuk_at: waktuMasuk.iso };
+  if (waktuPulang) badan.pulang_at = waktuPulang.iso;
+  badan.alasan = hasilAlasan.alasan;
+  return { galat, badan };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rentang riwayat pegawai (kepala sekolah) dan bulan (pegawai)
+// ---------------------------------------------------------------------------------------------
+
+/** Rentang inklusif paling banyak 93 hari. */
+export const HARI_RIWAYAT_MAKS = 93;
+/** Rentang bawaan riwayat pegawai: 31 hari inklusif sampai hari ini. */
+export const rentangBawaanRiwayat = (hariIni) => ({ dari: geserHari(hariIni, -30), sampai: hariIni });
+
+/** @returns {{ galat: string|null }} Klien mencegah rentang lebih panjang dari 93 hari. */
+export function validasiRentang(dari, sampai) {
+  if (!adalahYMD(dari) || !adalahYMD(sampai)) return { galat: 'Isi tanggal awal dan tanggal akhir.' };
+  if (sampai < dari) return { galat: 'Tanggal akhir tidak boleh sebelum tanggal awal.' };
+  if (selisihHari(dari, sampai) + 1 > HARI_RIWAYAT_MAKS) {
+    return { galat: `Rentang paling lama ${HARI_RIWAYAT_MAKS} hari.` };
+  }
+  return { galat: null };
+}
+
+export const adalahBulan = (teks) => typeof teks === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(teks) && !teks.startsWith('0000');
+
+const NAMA_BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+/** '2026-12-03' menjadi '3 Des'. */
+export function tanggalPendek(ymd) {
+  if (!adalahYMD(ymd)) return ymd || '-';
+  const [, bulan, hari] = ymd.split('-').map(Number);
+  return `${hari} ${NAMA_BULAN_PENDEK[bulan - 1]}`;
+}
+export { formatTanggal, hariIniDiZona };
+
+// ---------------------------------------------------------------------------------------------
+// Tampilan baris
+// ---------------------------------------------------------------------------------------------
+
+/** Keterlambatan dalam teks. Nol, kosong, atau bukan angka menjadi tanda hubung. */
+export function teksTerlambat(menit) {
+  if (!Number.isFinite(menit) || menit <= 0) return '-';
+  if (menit < 60) return `${menit} menit`;
+  const jam = Math.floor(menit / 60);
+  const sisa = menit % 60;
+  return sisa === 0 ? `${jam} jam` : `${jam} jam ${sisa} menit`;
+}
+
+/** Baris riwayat sendiri atau rekap menjadi nilai tampilan siap pakai. */
+export function barisTampilan(baris, zona) {
+  return {
+    status: baris?.status ?? null,
+    labelStatus: labelStatus(baris?.status),
+    masuk: jamDiZona(baris?.masuk_at, zona),
+    pulang: jamDiZona(baris?.pulang_at, zona),
+    terlambat: teksTerlambat(baris?.terlambat_menit),
+    lokasi: labelLokasi(baris?.hasil_lokasi),
+    tanda: daftarTanda(baris?.tanda),
+    dikoreksi: Boolean(baris?.koreksi) || baris?.sumber === 'KOREKSI',
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rekap kepala sekolah: saringan sisi klien atas data yang sudah dimuat
+// ---------------------------------------------------------------------------------------------
+
+const normalisasiCari = (teks) => String(teks ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+/** Menyaring daftar rekap menurut kategori, status, dan potongan nama. Urutan dari server dipertahankan. */
+export function saringRekap(daftar, { kategori = '', status = '', cari = '' } = {}) {
+  const kunci = normalisasiCari(cari);
+  return (Array.isArray(daftar) ? daftar : []).filter((baris) => (
+    (!kategori || baris.kategori === kategori)
+    && (!status || baris.status === status)
+    && (!kunci || normalisasiCari(baris.nama).includes(kunci))
+  ));
+}
+
+/** Kategori yang ada pada data (untuk pilihan saringan), urut abjad. */
+export const daftarKategori = (daftar) => (
+  [...new Set((Array.isArray(daftar) ? daftar : []).map((b) => b.kategori).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'id'))
+);
+
+export const KUNCI_RINGKASAN = Object.freeze([
+  { kunci: 'total', label: 'Total pegawai' },
+  { kunci: 'HADIR', label: 'Hadir' },
+  { kunci: 'TERLAMBAT', label: 'Terlambat' },
+  { kunci: 'IZIN', label: 'Izin' },
+  { kunci: 'SAKIT', label: 'Sakit' },
+  { kunci: 'BELUM_PRESENSI', label: 'Belum presensi' },
+  { kunci: 'LIBUR', label: 'Libur' },
+]);
+
+/** Nilai KPI; kunci yang tidak ada di jawaban menjadi 0. */
+export const nilaiRingkasan = (ringkasan) => KUNCI_RINGKASAN.map(({ kunci, label }) => (
+  { kunci, label, nilai: Number.isFinite(ringkasan?.[kunci]) ? ringkasan[kunci] : 0 }
+));
+
+// ---------------------------------------------------------------------------------------------
+// Jeda 429
+// ---------------------------------------------------------------------------------------------
+
+export const JEDA_BAWAAN_DETIK = 10;
+export const JEDA_MAKS_DETIK = 300;
+
+const bacaHeader = (headers, nama) => {
+  if (!headers) return null;
+  if (typeof headers.get === 'function') {
+    const nilai = headers.get(nama);
+    if (nilai !== undefined && nilai !== null) return nilai;
+  }
+  const entri = Object.entries(headers).find(([kunci]) => kunci.toLowerCase() === nama);
+  return entri ? entri[1] : null;
+};
+
+/**
+ * Jeda (milidetik) dari header `Retry-After`: bilangan detik atau tanggal HTTP. Tidak ada atau tidak terbaca memakai
+ * jeda bawaan; hasil dibatasi 1 sampai 300 detik supaya tombol tidak terkunci tanpa batas.
+ */
+export function jedaDariRetryAfter(headers, sekarang = Date.now()) {
+  const nilai = bacaHeader(headers, 'retry-after');
+  let detik = JEDA_BAWAAN_DETIK;
+  if (nilai !== null && nilai !== undefined && String(nilai).trim() !== '') {
+    const teks = String(nilai).trim();
+    if (/^\d+$/.test(teks)) detik = Number(teks);
+    else {
+      const tanggal = Date.parse(teks);
+      if (Number.isFinite(tanggal)) detik = Math.ceil((tanggal - sekarang) / 1000);
+    }
+  }
+  return Math.min(JEDA_MAKS_DETIK, Math.max(1, detik)) * 1000;
+}

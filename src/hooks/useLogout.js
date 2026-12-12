@@ -7,6 +7,7 @@ import { persistor } from 'src/store/Store';
 import { clearUser } from 'src/store/apps/user/userSlice';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { jalurLogout } from 'src/apps/presensi-pegawai/sesiPresensi';
 
 // Satu-satunya jalur logout untuk seluruh layout.
 // Sesi LOKAL diakhiri tanpa menunggu server, supaya tombol Logout tidak pernah macet dan selama server belum
@@ -20,7 +21,8 @@ const useLogout = () => {
   return useCallback(async () => {
     const pencabutan = accessToken && !isTokenExpired(accessToken)
       ? axiosInstance
-        .delete('/api/v1/logout', {
+        // Sesi presensi terbatas memakai logout di bawah /api/v1/presensi-pegawai; sesi lain logout biasa.
+        .delete(jalurLogout(accessToken), {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             ...(deviceId ? { 'x-device-id': deviceId } : {}),

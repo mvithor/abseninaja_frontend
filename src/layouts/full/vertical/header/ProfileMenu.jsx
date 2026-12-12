@@ -9,6 +9,7 @@ import ProfileImg from 'src/assets/images/profile/user-1.jpg'
 import Scrollbar from 'src/components/custom-scroll/Scrollbar';
 import useLogout from 'src/hooks/useLogout';
 import { getUserPortals } from 'src/portals/registry';
+import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 
 
 const ProfileMenu = () => {
@@ -23,6 +24,8 @@ const ProfileMenu = () => {
   const activePortal = portals.find((portal) => pathname.startsWith(portal.path));
   const otherPortals = portals.filter((portal) => portal.key !== activePortal?.key);
   const roleLabel = portals.map((portal) => portal.label).join(', ') || user?.role || 'User';
+  // Sesi presensi terbatas menerima 403 pada rute ganti sandi, jadi tautannya disembunyikan.
+  const tautanProfil = sesiPresensiSaja(user?.accessToken) ? [] : dropdownData.profileAdmin;
 
   const handleClick2 = (event) => {
     setAnchorEl2(event.currentTarget);
@@ -102,7 +105,7 @@ const ProfileMenu = () => {
               </Box>
             </Stack>
             <Divider />
-            {dropdownData.profileAdmin.map((profile) => (
+            {tautanProfil.map((profile) => (
               <Box key={profile.title}>
                 <Box sx={{ py: 2, px: 0 }} className="hover-text-primary">
                   <Link to={profile.href}>

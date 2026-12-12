@@ -1,4 +1,4 @@
-import { IconDashboard } from '@tabler/icons-react';
+import { IconDashboard, IconUserCheck } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -13,6 +13,12 @@ const MenuitemsKepalaSekolah = [
     icon: IconDashboard,
     href: '/dashboard/kepala-sekolah',
     chipColor: 'secondary',
+  },
+  {
+    id: uniqueId(),
+    title: 'Kehadiran Pegawai',
+    icon: IconUserCheck,
+    href: '/dashboard/kepala-sekolah/kehadiran-pegawai',
   },
 ];
 

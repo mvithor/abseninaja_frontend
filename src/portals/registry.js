@@ -26,10 +26,13 @@ export const PERSONA = Object.freeze({
   KOORDINATOR_BK: 'koordinator_bk',
   // Turunan: pernah mengajar atau membina tetapi tanpa `guru_mapel`. Hanya membuka Arsip.
   GURU_ARSIP: 'guru_arsip',
+  // Turunan: pegawai aktif di sekolah yang menyalakan fitur presensi pegawai (operasional.MD 38). Selalu entri
+  // terakhir di daftar persona. Staf non-guru hanya punya persona ini (sesi terbatas `aksesPresensiWeb: "SAJA"`).
+  PRESENSI_PEGAWAI: 'presensi_pegawai',
 });
 
 // Tidak pernah ada di klaim token atau boolean lama: klaim semacam itu diabaikan.
-const HANYA_DARI_SERVER = Object.freeze([PERSONA.GURU_ARSIP]);
+const HANYA_DARI_SERVER = Object.freeze([PERSONA.GURU_ARSIP, PERSONA.PRESENSI_PEGAWAI]);
 
 // Sesi lama (token terbit sebelum klaim `personas` ada) hanya membawa boolean.
 const LEGACY_PERSONA_FLAG = {
@@ -76,7 +79,9 @@ const isGuruLad = (user) => PERAN_GURU_LAD.includes(user?.role) && hasPersona(us
 // Hanya menentukan halaman pertama dan urutan grup menu; BUKAN pagar akses.
 // Aturan urutan: peran yang lebih berwenang atau lebih khusus mengalahkan yang umum.
 // Yang bisa bersaing hanya persona pegawai (satu akun pegawai bisa merangkap), urutannya:
-//   kepala sekolah > kepala jurusan > waka kurikulum > guru BK > guru mapel > guru LAD > guru arsip.
+//   kepala sekolah > kepala jurusan > waka kurikulum > guru BK > guru mapel > guru LAD > guru arsip > presensi pegawai.
+// Presensi pegawai paling rendah: guru dan kepala sekolah tetap mendarat di portal utamanya dan berpindah ke
+// Presensi Pegawai lewat pemilih portal.
 // Super admin, admin sekolah, admin mitra industri, dan admin kantin adalah akun tersendiri
 // yang tidak digabung dengan peran pegawai, jadi angkanya tidak pernah beradu.
 export const PORTALS = [
@@ -150,6 +155,15 @@ export const PORTALS = [
     isAllowed: isPegawaiDengan(PERSONA.GURU_ARSIP),
   },
   {
+    // Presensi harian pegawai (guru dan staf) untuk pemantauan kepala sekolah. Prioritas PALING RENDAH di antara
+    // semua portal. Bukan pagar data: rute `/api/v1/presensi-pegawai/*` memeriksa fitur dan persona per permintaan.
+    key: 'presensi-pegawai',
+    label: 'Presensi Pegawai',
+    path: '/dashboard/presensi-pegawai',
+    priority: 10,
+    isAllowed: isPegawaiDengan(PERSONA.PRESENSI_PEGAWAI),
+  },
+  {
     key: 'admin-mitra-industri',
     label: 'Admin Mitra Industri',
     path: '/dashboard/admin-mitra-industri',
@@ -178,6 +192,12 @@ export const canAccessPortal = (user, key) =>
 export const hanyaPortalArsip = (user) => {
   const portals = getUserPortals(user);
   return portals.length === 1 && portals[0].key === 'guru-arsip';
+};
+
+/** Akun yang satu-satunya portalnya Presensi Pegawai (staf non-guru): tanpa menu atau panggilan portal lain. */
+export const hanyaPortalPresensi = (user) => {
+  const portals = getUserPortals(user);
+  return portals.length === 1 && portals[0].key === 'presensi-pegawai';
 };
 
 /**

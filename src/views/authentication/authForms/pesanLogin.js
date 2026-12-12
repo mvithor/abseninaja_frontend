@@ -17,7 +17,12 @@ export const PESAN_LOGIN = Object.freeze({
   TANPA_AKSES_MANDIRI: 'Akun ini belum memiliki akses ke Analitik Pembelajaran. Hubungi pengelola layanan bila Bapak/Ibu seharusnya memiliki akses.',
   // Server menjawab WAJIB_GANTI_SANDI tanpa tiket (tidak seharusnya terjadi): minta masuk ulang.
   WAJIB_GANTI_SANDI: 'Sandi awal harus diganti sebelum masuk. Silakan coba masuk lagi.',
+  // 503 tanpa token: pemeriksaan persona lain sedang gagal dan yang tersisa hanya presensi (operasional.MD 38.1).
+  PERSONA_BELUM_LENGKAP: 'Akun belum dapat dimuat lengkap. Silakan masuk kembali beberapa saat lagi.',
 });
+
+/** Ajakan yang ditambahkan ke `msg` server pada 503 PERSONA_BELUM_LENGKAP. */
+export const AJAKAN_MASUK_KEMBALI = 'Silakan masuk kembali.';
 
 /** Pesan untuk akun pegawai atau guru mandiri yang token-nya terbit tetapi tidak punya portal (sisi klien). */
 export const pesanTanpaPortal = (role) => {
@@ -40,6 +45,12 @@ export const tiketGantiSandiDariGalat = (error) => {
 export function pesanDariGalatLogin(error) {
   const data = error?.response?.data;
   const kode = data?.kode;
+  // Pesan server ditampilkan apa adanya (sumber kebenarannya), disusul ajakan masuk kembali.
+  if (kode === 'PERSONA_BELUM_LENGKAP') {
+    const msg = typeof data?.msg === 'string' ? data.msg.trim() : '';
+    if (!msg) return PESAN_LOGIN.PERSONA_BELUM_LENGKAP;
+    return /[.!?]$/.test(msg) ? `${msg} ${AJAKAN_MASUK_KEMBALI}` : `${msg}. ${AJAKAN_MASUK_KEMBALI}`;
+  }
   if (typeof kode === 'string' && Object.prototype.hasOwnProperty.call(PESAN_LOGIN, kode) && kode !== 'UMUM') {
     return PESAN_LOGIN[kode];
   }
