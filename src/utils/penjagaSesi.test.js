@@ -1218,6 +1218,64 @@ describe('SEDANG 1 (putaran 4): kegagalan tulis bukan konflik pemilik', () => {
   });
 });
 
+describe('SEDANG 1 (putaran 5): kegagalan tulis dibandingkan dengan pemilik terakhir yang diketahui', () => {
+  it('A dan B berbagi sesi tersimpan, A gagal menulis perubahan nama, kuota pulih, B logout: A tetap berhenti (logout sah tidak tertutupi)', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    assert.equal(b.user().userId, 1);
+    bersama.menolakTulis.add('persist:root');
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Nama Gagal Tulis' }));
+    await a.persistor.flush();
+    await jeda(20);
+    assert.ok(a.user().accessToken, 'kegagalan tulis saja tidak menghentikan A');
+    assert.equal(a.muatUlang, 0);
+    bersama.menolakTulis.delete('persist:root');
+    await b.keluar();
+    assert.equal(sesiTersimpan(bersama), null);
+    assert.equal(a.user().accessToken, null, 'logout sah di B menghentikan A');
+    assert.equal(a.muatUlang, 1);
+  });
+
+  it('rotasi token A gagal ditulis sementara kunci masih berisi token lama miliknya: bukan konflik, tanpa reload ke token lama', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const lama = bersama.baca('persist:root');
+    bersama.menolakTulis.add('persist:root');
+    const rotasi = adminA({ accessToken: token({ userId: 1, role: 'admin sekolah', sekolah_id: 10, rotasi: 2 }) });
+    a.store.dispatch(a.m.user.setUser(rotasi));
+    await a.persistor.flush();
+    await jeda(30);
+    assert.equal(bersama.baca('persist:root'), lama, 'penyimpanan tetap berisi token lama');
+    assert.equal(a.user().accessToken, rotasi.accessToken, 'sesi hasil rotasi tetap di memori');
+    assert.equal(a.muatUlang, 0, 'tidak meminta reload ke token lama');
+    a.kirim({ key: 'persist:root', newValue: lama });
+    a.dokumen.pancarkan({}, 'visibilitychange');
+    await jeda(20);
+    assert.equal(a.user().accessToken, rotasi.accessToken);
+    assert.equal(a.muatUlang, 0);
+    // Kuota pulih: penulisan berikutnya menyimpan token baru.
+    bersama.menolakTulis.delete('persist:root');
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Setelah Pulih' }));
+    await a.persistor.flush();
+    await jeda(20);
+    assert.equal(sesiTersimpan(bersama).accessToken, rotasi.accessToken);
+  });
+
+  it('rotasi gagal ditulis, lalu B logout (kunci kosong): sesi yang pernah tersimpan hilang, A berhenti', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    bersama.menolakTulis.add('persist:root');
+    a.store.dispatch(a.m.user.setUser(adminA({ accessToken: token({ userId: 1, role: 'admin sekolah', sekolah_id: 10, rotasi: 3 }) })));
+    await a.persistor.flush();
+    await jeda(20);
+    bersama.menolakTulis.delete('persist:root');
+    await b.keluar();
+    assert.equal(a.user().accessToken, null);
+  });
+});
+
 describe('lintas versi: tab versi lama (satu kunci, user utuh) dan tab versi baru berbagi persist:root', () => {
   it('tab lama login: tab baru merehidrasi hanya user; tema dan pendaftaran lama tidak masuk; tab lama menulis tema: tab baru tidak keluar', async () => {
     const lama = await tabLama('LAMA', bundelA, bersama);

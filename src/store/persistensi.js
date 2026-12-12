@@ -2,8 +2,11 @@
 //
 //  - SESI (`persist:root`): kunci, format (irisan `user` di bawah kunci `user`) dan versi persist (-1, bawaan) SAMA dengan
 //    versi sebelum SES-W, jadi tab versi lama dan baru yang terbuka bersamaan sepakat tentang isi sesi. Daftar izin hanya
-//    `user`; di dalamnya hanya bidang yang dibutuhkan merehidrasi sesi (BIDANG_USER_DISIMPAN, transform). `email` dan
-//    `timezone_sekolah` tidak disimpan: keduanya klaim token, dibaca ulang saat rehidrasi. Adaptor penyimpanan berpemilik
+//    `user`; di dalamnya hanya bidang yang dibutuhkan merehidrasi sesi (BIDANG_USER_DISIMPAN, transform). `email`
+//    tidak disimpan (klaim token, dibaca ulang saat rehidrasi). `timezone_sekolah` DISIMPAN: reducer `user` versi sebelum
+//    SES-W menangani REHYDRATE dengan mengubah state bila snapshot tidak memuat zona, dan Redux Persist lalu melewati seluruh
+//    irisan `user` (sesi hilang pada rollback atau dokumen versi lama, terutama zona WITA dan WIT). Snapshot tetap kompatibel
+//    dengan pembaca lama selama zona (dan bidang lain yang dibacanya saat REHYDRATE) ada. Adaptor penyimpanan berpemilik
 //    (`penyimpananBerpemilik.js`) memeriksa kepemilikan SAAT tulis. Isi kunci ini yang bukan `user` (`customizer`, `sidebar`,
 //    `pendaftaran` dari tab versi lama) tidak pernah dimuat ke state, pada versi persist berapa pun (`rekonsiliasiDaftarIzin`).
 //  - PREFERENSI (`persist:preferensi`): hanya `customizer` dan `sidebar`, persistoid sendiri, tanpa pemeriksaan kepemilikan
@@ -32,7 +35,7 @@ export const VERSI_PREFERENSI = 1;
 export const IRISAN_PREFERENSI = Object.freeze(['customizer', 'sidebar']);
 export const BIDANG_USER_DISIMPAN = Object.freeze([
   'name', 'role', 'userId', 'accessToken', 'isLoggedIn', 'deviceId', 'isKepalaJurusan', 'isGuruMapel', 'personas',
-  'daftarPersona', 'sekolahNama', 'sekolahId', 'bentukPendidikan', 'fiturAktif',
+  'daftarPersona', 'sekolahNama', 'sekolahId', 'bentukPendidikan', 'fiturAktif', 'timezone_sekolah',
 ]);
 /** Tempat `_persist` persistoid preferensi di state akar. */
 export const KUNCI_PERSIST_PREFERENSI = '_persistPreferensi';
@@ -45,7 +48,7 @@ const ambilBidang = (sumber, daftar) => {
 
 /**
  * Transform irisan `user`: keluar (ke penyimpanan) hanya bidang izin; masuk (dari penyimpanan) hanya bidang izin di atas keadaan
- * awal, dengan `email` dan `timezone_sekolah` dibaca ulang dari klaim token. Bidang lain di isi lama (mis. dari tab versi lama
+ * awal, dengan `email` dibaca ulang dari klaim token (dan zona bila snapshot tidak memuatnya). Bidang lain di isi lama (mis. dari tab versi lama
  * yang menyimpan seluruh irisan) dibuang.
  */
 export const transformSesi = createTransform(
@@ -54,14 +57,11 @@ export const transformSesi = createTransform(
     if (!user || typeof user !== 'object') return user;
     const hasil = { ...keadaanAwalUser, ...ambilBidang(user, BIDANG_USER_DISIMPAN) };
     if (hasil.accessToken) {
-      try {
-        const klaim = jwtDecode(hasil.accessToken);
-        hasil.email = typeof klaim.email === 'string' ? klaim.email : '';
-        hasil.timezone_sekolah = klaim.timezone_sekolah || 'Asia/Jakarta';
-      } catch {
-        hasil.email = '';
-        hasil.timezone_sekolah = 'Asia/Jakarta';
-      }
+      let klaim = {};
+      try { klaim = jwtDecode(hasil.accessToken) ?? {}; } catch { /* token tak terbaca: nilai bawaan */ }
+      hasil.email = typeof klaim.email === 'string' ? klaim.email : '';
+      // Zona disimpan (kompatibilitas rollback, lihat di atas); snapshot tanpa zona dibaca ulang dari token.
+      if (!user.timezone_sekolah) hasil.timezone_sekolah = klaim.timezone_sekolah || 'Asia/Jakarta';
     }
     return hasil;
   },

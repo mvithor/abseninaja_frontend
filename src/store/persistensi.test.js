@@ -25,6 +25,7 @@ before(async () => {
   m = await muatModulUji({
     persistensi: 'src/store/persistensi.js',
     user: 'src/store/apps/user/userSlice.js',
+    userLama: 'src/store/fixture/userSliceSebelumSesW.js',
     pendaftaran: 'src/store/apps/pendaftaran-sekolah/pendaftaranSekolahSlice.jsx',
     thunk: 'src/store/apps/pendaftaran-sekolah/pendaftaranThunks.jsx',
     customizer: 'src/store/customizer/CustomizerSlice.js',
@@ -109,7 +110,7 @@ describe('daftar izin persistensi: dua kunci', () => {
     assert.equal(akarSesi._persist.version, -1, 'versi persist sama dengan sebelum SES-W');
     assert.deepEqual(Object.keys(akarSesi.user).sort(), [...m.persistensi.BIDANG_USER_DISIMPAN].sort());
     assert.equal('email' in akarSesi.user, false);
-    assert.equal('timezone_sekolah' in akarSesi.user, false);
+    assert.equal(akarSesi.user.timezone_sekolah, 'Asia/Jayapura', 'zona disimpan: kompatibel dengan reducer lama pada REHYDRATE');
     assert.equal(akarSesi.user.accessToken, store.getState().user.accessToken);
     const preferensi = tersimpan(p, 'persist:preferensi');
     assert.deepEqual(Object.keys(preferensi).sort(), ['_persist', 'customizer', 'sidebar']);
@@ -409,7 +410,8 @@ describe('penyimpanan aplikasi memakai daftar izin', () => {
     assert.equal(sesi.version, -1, 'versi persist sama dengan sebelum SES-W');
     assert.deepEqual(sesi.whitelist, ['user']);
     assert.equal(sesi.migrate, undefined, 'tanpa migrasi berangka pada kunci sesi');
-    assert.ok(!m.persistensi.BIDANG_USER_DISIMPAN.includes('email') && !m.persistensi.BIDANG_USER_DISIMPAN.includes('timezone_sekolah'));
+    assert.ok(!m.persistensi.BIDANG_USER_DISIMPAN.includes('email'));
+    assert.ok(m.persistensi.BIDANG_USER_DISIMPAN.includes('timezone_sekolah'));
     assert.equal(m.persistensi.KUNCI_SESI, 'persist:root');
     assert.equal(m.persistensi.KUNCI_PREFERENSI, 'persist:preferensi');
   });
@@ -455,5 +457,97 @@ describe('Store.js nyata dengan localStorage tiruan (kabel produksi)', () => {
     const { store, peta } = await muatStore({});
     assert.equal(store.getState().user.accessToken, null);
     assert.doesNotMatch(peta.get('persist:root') ?? '', /accessToken":"[^n]/);
+  });
+});
+
+describe('rollback: reducer user ASLI dari 1ca956a membaca snapshot yang ditulis kode baru', () => {
+  const ZONA = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'];
+
+  /** Store dengan konfigurasi dan reducer user SEBELUM SES-W: satu kunci `root`, tanpa daftar izin dan tanpa penjaga. */
+  async function buatStoreLama(penyimpanan) {
+    const akar = m.redux.combineReducers({
+      user: m.userLama.default, customizer: m.customizer.default, sidebar: m.sidebar.default, pendaftaran: m.pendaftaran.default,
+    });
+    const store = m.rtk.configureStore({
+      reducer: m.persist.persistReducer({ key: 'root', storage: penyimpanan.mesin, timeout: 0 }, akar),
+      middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
+    });
+    const persistor = m.persist.persistStore(store);
+    await new Promise((resolve) => {
+      if (persistor.getState().bootstrapped) resolve();
+      else persistor.subscribe(() => { if (persistor.getState().bootstrapped) resolve(); });
+    });
+    await persistor.flush();
+    return { store, persistor };
+  }
+
+  ZONA.forEach((zona) => {
+    it(`zona ${zona}: sesi yang ditulis kode baru pulih utuh pada reducer lama (token, userId, isLoggedIn, zona)`, async () => {
+      const akun = AKUN(7, { accessToken: token({ userId: 7, role: 'super admin', email: 'u7@abseninaja.test', timezone_sekolah: zona }) });
+      const p = buatPenyimpanan();
+      const baru = await buatStore(p);
+      baru.store.dispatch(m.user.setUser(akun));
+      await baru.persistor.flush();
+      await jeda();
+      const lama = await buatStoreLama(p);
+      const user = lama.store.getState().user;
+      assert.equal(user.accessToken, akun.accessToken, 'token');
+      assert.equal(user.userId, 7, 'userId');
+      assert.equal(user.isLoggedIn, true, 'isLoggedIn');
+      assert.equal(user.timezone_sekolah, zona, 'zona');
+      // Persistoid lama menulis state itu kembali ke kunci bersama; sesi tetap sama untuk pembaca baru.
+      await lama.persistor.flush();
+      await jeda();
+      const lagi = await buatStore(p);
+      assert.equal(lagi.store.getState().user.accessToken, akun.accessToken);
+      assert.equal(lagi.store.getState().user.timezone_sekolah, zona);
+    });
+  });
+
+  it('kontrol negatif: tanpa zona di snapshot, reducer lama mengubah state saat REHYDRATE dan sesi WIT hilang (alasan zona disimpan)', async () => {
+    const akun = AKUN(8, { accessToken: token({ userId: 8, role: 'super admin', timezone_sekolah: 'Asia/Jayapura' }) });
+    const p = buatPenyimpanan();
+    const baru = await buatStore(p);
+    baru.store.dispatch(m.user.setUser(akun));
+    await baru.persistor.flush();
+    await jeda();
+    const akar = JSON.parse(p.isi.get('persist:root'));
+    const user = JSON.parse(akar.user);
+    delete user.timezone_sekolah;
+    akar.user = JSON.stringify(user);
+    p.isi.set('persist:root', JSON.stringify(akar));
+    const lama = await buatStoreLama(p);
+    assert.equal(lama.store.getState().user.accessToken, null, 'tanpa zona di snapshot sesi WIT hilang pada reducer lama');
+  });
+
+  it('snapshot baru dengan bidang yang tidak dikenal reducer lama (sekolahId) tidak merusak pembaca lama', async () => {
+    const akun = AKUN(9);
+    const p = buatPenyimpanan();
+    const baru = await buatStore(p);
+    baru.store.dispatch(m.user.setUser(akun));
+    baru.store.dispatch(m.user.setDataSekolah({ sekolah_id: 20, sekolahNama: 'Sekolah Dua Puluh' }));
+    await baru.persistor.flush();
+    await jeda();
+    assert.equal(JSON.parse(JSON.parse(p.isi.get('persist:root')).user).sekolahId, 20);
+    const lama = await buatStoreLama(p);
+    assert.equal(lama.store.getState().user.accessToken, akun.accessToken);
+    assert.equal(lama.store.getState().user.sekolahNama, 'Sekolah Dua Puluh');
+  });
+
+  it('snapshot tanpa zona dari rilis sebelumnya dibaca kode baru: zona dari token', async () => {
+    const akun = AKUN(10, { accessToken: token({ userId: 10, role: 'super admin', timezone_sekolah: 'Asia/Makassar' }) });
+    const p = buatPenyimpanan();
+    const a = await buatStore(p);
+    a.store.dispatch(m.user.setUser(akun));
+    await a.persistor.flush();
+    await jeda();
+    const akar = JSON.parse(p.isi.get('persist:root'));
+    const user = JSON.parse(akar.user);
+    delete user.timezone_sekolah;
+    akar.user = JSON.stringify(user);
+    p.isi.set('persist:root', JSON.stringify(akar));
+    const b = await buatStore(p);
+    assert.equal(b.store.getState().user.timezone_sekolah, 'Asia/Makassar');
+    assert.equal(b.store.getState().user.accessToken, akun.accessToken);
   });
 });

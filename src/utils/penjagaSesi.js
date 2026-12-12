@@ -202,9 +202,15 @@ export function pasangPenjagaSesi({
     if (!abaikanMenunggu && kepemilikan?.menungguTulis()) return false;
     // Peristiwa kedaluwarsa: isi terkini sudah sama dengan sesi tab ini (token dan akun; sekolah yang belum diketahui cocok).
     if (sendiri === lain && sekolahCocok(sekolahSesi(user), isi.sekolahId)) return false;
-    // Penulisan sesi tab ini GAGAL (kuota penuh, akses ditolak) dan tidak ada sesi lain di penyimpanan: kunci kosong itu bukan
-    // bukti keluar di tab lain. Sesi tetap di memori; hanya sesi LAIN di penyimpanan (konflik pemilik) yang menghentikannya.
-    if (sendiri !== null && lain === null && kepemilikan?.gagalTulis?.()) return false;
+    // Penulisan sesi tab ini GAGAL (kuota penuh, akses ditolak): tab tidak dihentikan bila (a) kunci kosong dan sesi ini belum
+    // pernah tersimpan (login yang tidak sempat ditulis; sesi yang PERNAH tersimpan lalu hilang adalah logout di tab lain),
+    // atau (b) kunci masih berisi sesi terakhir yang pernah tersimpan milik tab ini (mis. rotasi token yang gagal ditulis).
+    // Hanya sesi LAIN di penyimpanan (konflik pemilik) atau sesi tersimpan yang menghilang menghentikannya.
+    if (sendiri !== null && kepemilikan?.gagalTulis?.()) {
+      const dikenal = kepemilikan.ambilDikenal();
+      if (lain === null && dikenal === null) return false;
+      if (lain !== null && dikenal !== null && lain === dikenal.id) return false;
+    }
     if (pembacaan && lain === null && (!pernahTerbaca || Date.now() - sesiBerubahPada < MASA_TENGGANG_TULIS_MS)) return false;
     if (sendiri === null) {
       // Tab tanpa sesi: tab lain masuk. Muat ulang supaya tab ini tidak kelak menulis `user` kosong menimpa sesi itu.

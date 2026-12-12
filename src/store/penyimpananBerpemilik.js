@@ -72,11 +72,17 @@ export function buatPenyimpananBerpemilik(sinkron, kepemilikan, kunciSesi = KUNC
       try {
         sinkron.setItem(kunci, nilai);
       } catch {
-        // Kuota penuh atau ditolak: penyimpanan tetap berisi yang lama, jadi kepemilikan tidak berpindah. Sesi lain di
-        // penyimpanan = konflik pemilik (tab mengikuti); selain itu hanya kegagalan penyimpanan (sesi tetap di memori).
+        // Kuota penuh atau ditolak: penyimpanan tetap berisi yang lama, jadi kepemilikan tidak berpindah. Konflik pemilik
+        // dibuktikan oleh isi penyimpanan, dibandingkan dengan pemilik terakhir yang diketahui tab ini (`dikenal`, yaitu sesi
+        // yang PERNAH tersimpan): sesi lain di kunci, atau sesi yang pernah tersimpan lalu menghilang (logout di tab lain).
+        // Kunci yang masih berisi sesi lama milik tab ini sendiri (rotasi token yang gagal ditulis) dan kunci yang sejak awal
+        // kosong (login yang belum pernah tersimpan) hanya kegagalan penyimpanan: sesi tetap di memori.
         const kini = bacaTersimpan();
         const idKini = kini.ok ? identitasDariIsi(kini.nilai) : null;
-        if (idKini !== null && !samaIdentitas(idKini, idIsi)) kepemilikan.catatDitolak();
+        const dikenal = kepemilikan.ambilDikenal();
+        const sesiLain = idKini !== null && !samaIdentitas(idKini, idIsi) && !samaIdentitas(idKini, dikenal);
+        const sesiHilang = kini.ok && idKini === null && dikenal !== null;
+        if (sesiLain || sesiHilang) kepemilikan.catatDitolak();
         else kepemilikan.catatGagalTulis();
         return;
       }

@@ -38,6 +38,36 @@ const normalisasiSekolahId = (nilai) => {
 /** Keadaan awal (sesi kosong); dipakai transform persistensi (store/persistensi.js) untuk mengisi bidang yang tidak disimpan. */
 export const keadaanAwalUser = initialState;
 
+/** Persona dari GET /konteks. Diabaikan bila belum login atau bentuknya bukan array. */
+const terapkanPersona = (state, payload) => {
+  if (!state.isLoggedIn) return;
+  const daftar = normalisasiDaftarPersona(payload);
+  if (daftar) state.daftarPersona = daftar;
+};
+
+/** Data sekolah dari GET /konteks (lihat `setDataSekolah`). */
+const terapkanDataSekolah = (state, isi) => {
+  if (!state.isLoggedIn) return;
+  if (isi === null || typeof isi !== 'object') return;
+  if (Object.hasOwn(isi, 'sekolahNama')) {
+    const nama = normalisasiSekolahNama(isi.sekolahNama);
+    if (nama !== state.sekolahNama) state.sekolahNama = nama;
+  }
+  if (Object.hasOwn(isi, 'sekolah_id') || Object.hasOwn(isi, 'sekolahId')) {
+    const id = normalisasiSekolahId(isi.sekolah_id ?? isi.sekolahId);
+    if (id !== state.sekolahId) state.sekolahId = id;
+  }
+  if (Object.hasOwn(isi, 'bentukPendidikan')) {
+    const bentuk = normalisasiBentukPendidikan(isi.bentukPendidikan);
+    if (bentuk !== state.bentukPendidikan) state.bentukPendidikan = bentuk;
+  }
+  if (Object.hasOwn(isi, 'fiturAktif')) {
+    const fitur = normalisasiFiturAktif(isi.fiturAktif);
+    // Isi sama tidak mengganti rujukan larik: penyegaran 60 detik tidak membuat menu dirender ulang.
+    if (!fiturAktifSama(fitur, state.fiturAktif)) state.fiturAktif = fitur;
+  }
+};
+
 const userSlice = createSlice({
   name: 'user',
   initialState,
@@ -84,34 +114,21 @@ const userSlice = createSlice({
     // Pembaruan persona dari GET /konteks tanpa login ulang. Diabaikan bila belum login atau
     // bentuknya bukan array, supaya respons aneh tidak menghapus persona yang sudah diketahui.
     setDaftarPersona(state, action) {
-      if (!state.isLoggedIn) return;
-      const daftar = normalisasiDaftarPersona(action.payload);
-      if (daftar) state.daftarPersona = daftar;
+      terapkanPersona(state, action.payload);
     },
     // Data sekolah dari GET /konteks. Dibaca segar server tiap panggilan, jadi hasil terbaru menimpa nilai dari login
     // (sakelar fitur dapat berubah tanpa login ulang). Bidang yang TIDAK ada di jawaban (server lama, jalur presensi
     // terbatas) dibiarkan; bidang yang ada dengan nilai null atau bukan larik dibaca sebagai "tidak ada".
     setDataSekolah(state, action) {
-      if (!state.isLoggedIn) return;
+      terapkanDataSekolah(state, action.payload);
+    },
+    // Satu respons GET /konteks = SATU aksi: persona dan data sekolah berubah dalam satu pembaruan state, jadi pendengar
+    // store (penjaga sesi, pembersih cache) menilai lingkup sekali dan tidak memicu dua verifikasi konteks.
+    setKonteks(state, action) {
       const isi = action.payload;
       if (isi === null || typeof isi !== 'object') return;
-      if (Object.hasOwn(isi, 'sekolahNama')) {
-        const nama = normalisasiSekolahNama(isi.sekolahNama);
-        if (nama !== state.sekolahNama) state.sekolahNama = nama;
-      }
-      if (Object.hasOwn(isi, 'sekolah_id') || Object.hasOwn(isi, 'sekolahId')) {
-        const id = normalisasiSekolahId(isi.sekolah_id ?? isi.sekolahId);
-        if (id !== state.sekolahId) state.sekolahId = id;
-      }
-      if (Object.hasOwn(isi, 'bentukPendidikan')) {
-        const bentuk = normalisasiBentukPendidikan(isi.bentukPendidikan);
-        if (bentuk !== state.bentukPendidikan) state.bentukPendidikan = bentuk;
-      }
-      if (Object.hasOwn(isi, 'fiturAktif')) {
-        const fitur = normalisasiFiturAktif(isi.fiturAktif);
-        // Isi sama tidak mengganti rujukan larik: penyegaran 60 detik tidak membuat menu dirender ulang.
-        if (!fiturAktifSama(fitur, state.fiturAktif)) state.fiturAktif = fitur;
-      }
+      if (Array.isArray(isi.persona)) terapkanPersona(state, isi.persona);
+      terapkanDataSekolah(state, isi);
     },
     clearUser(state) {
       state.name = '';
@@ -134,5 +151,5 @@ const userSlice = createSlice({
   },
 });
 
-export const { setUser, setDaftarPersona, setDataSekolah, clearUser } = userSlice.actions;
+export const { setUser, setDaftarPersona, setDataSekolah, setKonteks, clearUser } = userSlice.actions;
 export default userSlice.reducer;

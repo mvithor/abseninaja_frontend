@@ -193,6 +193,38 @@ describe('adaptor: kepemilikan dicatat hanya sesudah operasi berhasil', () => {
     assert.equal(dua.k.gagalTulis(), false);
   });
 
+  it('setItem gagal, sesi yang pernah tersimpan (dikenal) kini hilang dari kunci: konflik (logout di tab lain), bukan kegagalan penyimpanan', async () => {
+    const akun = AKUN(1);
+    const sinkron = sinkronKuota(new Map([['persist:root', isiSesi(akun)]]));
+    const { k, a } = pasang(sinkron, idDari(akun));
+    let ditolak = 0;
+    k.pasangSaatDitolak(() => { ditolak += 1; });
+    await a.getItem('persist:root');
+    sinkron.isi.delete('persist:root');
+    globalThis.__kuotaPenuh = true;
+    await a.setItem('persist:root', isiSesi(akun));
+    globalThis.__kuotaPenuh = false;
+    await Promise.resolve();
+    assert.equal(ditolak, 1);
+    assert.equal(k.gagalTulis(), false);
+  });
+
+  it('setItem gagal saat kunci masih berisi sesi lama milik tab ini (rotasi token): kegagalan penyimpanan, bukan konflik', async () => {
+    const lama = AKUN(1);
+    const sinkron = sinkronKuota(new Map([['persist:root', isiSesi(lama)]]));
+    const rotasi = { ...lama, accessToken: `${lama.accessToken}.rotasi` };
+    const { k, a } = pasang(sinkron, idDari(rotasi));
+    let ditolak = 0;
+    k.pasangSaatDitolak(() => { ditolak += 1; });
+    await a.getItem('persist:root');
+    globalThis.__kuotaPenuh = true;
+    await a.setItem('persist:root', isiSesi(rotasi));
+    globalThis.__kuotaPenuh = false;
+    await Promise.resolve();
+    assert.equal(ditolak, 0);
+    assert.equal(k.gagalTulis(), true);
+  });
+
   it('penghapusan yang ditolak penyimpanan adalah kegagalan penyimpanan, bukan konflik', async () => {
     const akun = AKUN(1);
     const sinkron = sinkronKuota(new Map([['persist:root', isiSesi(akun)]]));
