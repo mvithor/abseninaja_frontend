@@ -1,23 +1,31 @@
 // Kepemilikan kunci SESI di penyimpanan bersama, diperiksa SAAT TULIS.
 //
-// Sesi (irisan `user`: token, akun, sekolah) disimpan di kunci sendiri, `persist:sesi`, oleh persistoid sendiri; preferensi
-// tampilan ada di `persist:root` dan tidak diperiksa di sini (lihat `store/persistensi.js`). Karena itu menulis ulang
-// preferensi dari tab lama (antrean, flush, migrasi) tidak pernah menyentuh sesi. Pemeriksaan di sini melindungi penulisan
-// SESI itu sendiri: penulisan yang sudah terantre di Redux Persist tetap memanggil `storage.setItem` lewat pewaktunya, jadi
-// pemeriksaan dipasang pada adaptor penyimpanan (`store/penyimpananBerpemilik.js`) dan berlaku untuk semua jalur tulis dan
-// hapus: boot, logout, keluar paksa, `?expired`, pembaruan persona, dan penulisan tertahan sesudah tab dihentikan.
+// Sesi (irisan `user`: token, akun, sekolah) disimpan di `persist:root`, kunci dan format yang sama dengan versi sebelum SES-W;
+// preferensi tampilan ada di `persist:preferensi` dan tidak diperiksa di sini (lihat `store/persistensi.js`). Karena itu menulis
+// ulang preferensi (antrean, flush, tab lama) tidak pernah menyentuh sesi. Pemeriksaan di sini melindungi penulisan SESI itu
+// sendiri: penulisan yang sudah terantre di Redux Persist tetap memanggil `storage.setItem` lewat pewaktunya, jadi pemeriksaan
+// dipasang pada adaptor penyimpanan (`store/penyimpananBerpemilik.js`) dan berlaku untuk semua jalur tulis dan hapus: boot,
+// logout, keluar paksa, `?expired`, pembaruan persona dan konteks, dan penulisan tertahan sesudah tab dihentikan.
 //
 // Identitas yang dibandingkan SAMA untuk penjaga dan penulis: (token, id akun) ditambah id sekolah. Sekolah yang belum diketahui
 // (null) pada salah satu sisi dianggap cocok; dua id yang diketahui dan berbeda berarti sesi lain (`samaIdentitas`).
 //
+// KREDENSIAL baru dibedakan dari METADATA: isi yang token dan akunnya (`id`) sama dengan sesi yang tab ini ketahui hanyalah
+// pembaruan metadata (sekolah, persona, nama) atas kredensial lama; isi yang `id`-nya berbeda adalah penerbitan kredensial BARU
+// (login, rotasi token). Hanya kredensial baru boleh mengisi kunci yang kosong atau menimpa sesi lain; pembaruan metadata
+// tidak boleh menulis kembali token yang baru dihapus tab lain, apa pun sekolah di jawabannya.
+//
 // Aturan tulis (sinkron, pada saat tulis):
 //  1. Tab yang dihentikan tidak menulis apa pun.
 //  2. Isi yang ditulis harus sama dengan sesi tab ini yang berlaku SEKARANG (tulisan usang dari keadaan lama dibuang).
-//  3. Kunci kosong: boleh, KECUALI isi adalah sesi yang tab ini sudah pernah baca dari penyimpanan lalu menghilang (sesi dihapus
-//     tab lain, mis. logout): menulis ulangnya menghidupkan kembali sesi itu.
+//  3. Kunci kosong: boleh menulis kosong, atau kredensial baru; metadata atas kredensial yang sudah dikenal (dihapus tab lain,
+//     mis. logout) dibuang.
 //  4. Kunci memuat sesi yang sama: boleh, kecuali menurunkan id sekolah yang diketahui menjadi tidak diketahui.
 //  5. Kunci memuat sesi lain: boleh menimpa hanya bila itu sesi terakhir yang diketahui tab ini (tab ini pemiliknya), atau isi
-//     adalah sesi baru yang dimulai tab ini (login). Penulisan kosong dari tab yang bukan pemilik terakhir dibuang.
+//     adalah kredensial baru yang dimulai tab ini (login). Penulisan kosong dari tab yang bukan pemilik terakhir dibuang.
+//
+// Kegagalan tulis (kuota penuh, akses ditolak) BUKAN konflik pemilik: bila penyimpanan tidak memuat sesi lain, sesi tetap di
+// memori dan tab tidak dihentikan (`catatGagalTulis`). Hanya sesi lain di penyimpanan (`catatDitolak`) yang menghentikan tab.
 
 import { bacaSesiDariPenyimpanan, identitasSesi, sekolahCocok, sekolahSesi, KUNCI_SESI } from './penjagaSesi.js';
 
@@ -43,6 +51,7 @@ export function buatKepemilikanSesi() {
   let dihentikan = false;
   let dikenal = null;
   let ditolak = false;
+  let gagalTulis = false;
   let identitasSekarang = () => null;
   const pendengarDitolak = new Set();
   return {
@@ -52,16 +61,23 @@ export function buatKepemilikanSesi() {
     lanjutkan() { dihentikan = false; },
     sudahDihentikan: () => dihentikan,
     /** Identitas terakhir yang diketahui tab ini ada di penyimpanan (dibaca saat boot atau BERHASIL ditulis tab ini). */
-    catatDikenal(identitas) { dikenal = identitas; ditolak = false; },
+    catatDikenal(identitas) { dikenal = identitas; ditolak = false; gagalTulis = false; },
     ambilDikenal: () => dikenal,
     /** Perubahan lokal baru (login, rotasi token, keluar): penulisannya kembali ditunggu. */
-    tandaiPerubahanLokal() { ditolak = false; },
+    tandaiPerubahanLokal() { ditolak = false; gagalTulis = false; },
     /**
      * Ada perubahan sesi lokal yang belum tertulis? (state tab berbeda dari yang terakhir diketahui di penyimpanan, dan
      * penulisannya belum ditolak). Penjaga tidak menganggap selisih seperti ini perubahan asing.
      */
     menungguTulis: () => !ditolak && !samaIdentitas(identitasSekarang(), dikenal),
-    /** Penulisan atau penghapusan sesi tab ini ditolak atau gagal: tab harus mengikuti isi penyimpanan. */
+    /**
+     * Penulisan atau penghapusan sesi tab ini gagal karena penyimpanan (kuota, akses ditolak) dan penyimpanan TIDAK memuat sesi
+     * lain: sesi tetap di memori. Penulisan tidak lagi "ditunggu", tetapi kunci kosong tidak dianggap tanda keluar di tab lain.
+     */
+    catatGagalTulis() { ditolak = true; gagalTulis = true; },
+    /** Ada penulisan sesi yang gagal karena penyimpanan dan belum berhasil sejak itu? */
+    gagalTulis: () => gagalTulis,
+    /** Penulisan atau penghapusan sesi tab ini ditolak karena KONFLIK PEMILIK (kunci kini milik sesi lain): tab mengikuti penyimpanan. */
     catatDitolak() {
       ditolak = true;
       // Ditunda satu mikrotugas: penulisan dapat terjadi di dalam reducer (aksi FLUSH), saat `store.getState()` dilarang.
@@ -75,11 +91,14 @@ export function buatKepemilikanSesi() {
     bolehMenulis(isi, tersimpan) {
       if (dihentikan) return false;
       if (!samaIdentitas(isi, identitasSekarang())) return false;
-      if (tersimpan === null) return !(isi !== null && dikenal !== null && samaIdentitas(isi, dikenal));
+      // Kredensial BARU: token dan akun berbeda dari sesi yang tab ini ketahui (atau tab ini belum pernah mengenal sesi).
+      // Pembaruan metadata (sekolah, persona) atas kredensial yang dikenal bukan kredensial baru.
+      const kredensialBaru = isi !== null && (dikenal === null || isi.id !== dikenal.id);
+      if (tersimpan === null) return isi === null || kredensialBaru;
       if (isi !== null && samaIdentitas(isi, tersimpan)) return !(tersimpan.sekolah != null && isi.sekolah == null);
       if (samaIdentitas(tersimpan, dikenal)) return true;
       // Penulisan kosong tidak pernah "sesi baru": tab yang bukan pemilik terakhir tidak boleh mengosongkan sesi tab lain.
-      return isi !== null && !samaIdentitas(isi, dikenal);
+      return kredensialBaru;
     },
     /** Boleh menghapus kunci bila penyimpanan kini memuat `tersimpan`? */
     bolehMenghapus(tersimpan) {

@@ -12,15 +12,16 @@ import CustomizerReducer from './customizer/CustomizerSlice';
 import sidebarReducer from './apps/sidebar/sidebarSlice';
 import userReducer from './apps/user/userSlice';
 import PendaftaranSekolah from './apps/pendaftaran-sekolah/pendaftaranSekolahSlice.jsx'
-import { buatReducerAkar, migrasiSesiKeKunciSendiri } from './persistensi';
+import { buatReducerAkar, salinPreferensiLama } from './persistensi';
 import { buatPenyimpananBerpemilik, buatPenyimpananPolos } from './penyimpananBerpemilik';
 import { hubungkanKeStore } from '../utils/kepemilikanSesi';
 import { kepemilikanSesi, penyimpananSinkron } from './sesiBersama';
 
-// Dua kunci penyimpanan (store/persistensi.js): SESI (`persist:sesi`, irisan `user`, adaptor yang memeriksa kepemilikan SAAT
-// tulis: tab yang sudah dihentikan atau tab tanpa sesi tidak dapat menimpa sesi tab lain) dan PREFERENSI (`persist:root`, tema
-// dan sidebar, tanpa pemeriksaan). `pendaftaran` tidak disimpan. Bentuk lama (satu kunci) dimigrasi sekarang, sebelum rehidrasi.
-migrasiSesiKeKunciSendiri(penyimpananSinkron);
+// Dua kunci penyimpanan (store/persistensi.js): SESI (`persist:root`, irisan `user`, kunci dan format sama dengan versi sebelum
+// SES-W; adaptor memeriksa kepemilikan SAAT tulis: tab yang sudah dihentikan atau tab tanpa sesi tidak dapat menimpa sesi tab
+// lain) dan PREFERENSI (`persist:preferensi`, tema dan sidebar, tanpa pemeriksaan). `pendaftaran` tidak disimpan. Sesi TIDAK
+// dimigrasi; hanya preferensi lama disalin (kosmetik, gagal diam-diam, tidak menyentuh `persist:root`).
+salinPreferensiLama(penyimpananSinkron);
 
 export { kepemilikanSesi, penyimpananSinkron };
 const persistedReducer = buatReducerAkar(

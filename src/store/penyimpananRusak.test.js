@@ -123,10 +123,10 @@ describe('adaptor: kepemilikan dicatat hanya sesudah operasi berhasil', () => {
   const sinkronKuota = (isi = new Map()) => ({
     isi,
     getItem: (k) => isi.get(k) ?? null,
-    setItem: (k, v) => { if (k === 'persist:sesi' && globalThis.__kuotaPenuh) throw new Error('QuotaExceededError'); isi.set(k, v); },
+    setItem: (k, v) => { if (k === 'persist:root' && globalThis.__kuotaPenuh) throw new Error('QuotaExceededError'); isi.set(k, v); },
     removeItem: (k) => { if (globalThis.__hapusDitolak) throw new Error('ditolak'); isi.delete(k); },
   });
-  const isiSesi = (akun) => JSON.stringify({ accessToken: JSON.stringify(akun.accessToken), userId: String(akun.userId) });
+  const isiSesi = (akun) => JSON.stringify({ user: JSON.stringify({ accessToken: akun.accessToken, userId: akun.userId }) });
   const pasang = (sinkron, sekarang) => {
     const k = m.kepemilikan.buatKepemilikanSesi();
     k.pasangIdentitasSekarang(() => sekarang);
@@ -137,53 +137,112 @@ describe('adaptor: kepemilikan dicatat hanya sesudah operasi berhasil', () => {
   it('kuota penuh: setItem tidak melempar, kepemilikan tidak berpindah ke akun baru, dan tab mengikuti penyimpanan', async () => {
     const lama = AKUN(1);
     const baru = AKUN(2);
-    const sinkron = sinkronKuota(new Map([['persist:sesi', isiSesi(lama)]]));
+    const sinkron = sinkronKuota(new Map([['persist:root', isiSesi(lama)]]));
     const { k, a } = pasang(sinkron, idDari(baru));
-    await a.getItem('persist:sesi');
+    await a.getItem('persist:root');
     assert.deepEqual(k.ambilDikenal(), idDari(lama));
     globalThis.__kuotaPenuh = true;
-    await assert.doesNotReject(a.setItem('persist:sesi', isiSesi(baru)));
+    await assert.doesNotReject(a.setItem('persist:root', isiSesi(baru)));
     globalThis.__kuotaPenuh = false;
     assert.deepEqual(k.ambilDikenal(), idDari(lama), 'penyimpanan masih berisi akun lama: kepemilikan tetap');
-    assert.equal(sinkron.isi.get('persist:sesi'), isiSesi(lama));
+    assert.equal(sinkron.isi.get('persist:root'), isiSesi(lama));
     assert.equal(k.menungguTulis(), false, 'penulisan gagal tidak membutakan penjaga');
+  });
+
+  it('kuota penuh dan penyimpanan KOSONG: kegagalan penyimpanan, bukan konflik pemilik (penjaga tidak dipanggil)', async () => {
+    const baru = AKUN(2);
+    const sinkron = sinkronKuota();
+    const { k, a } = pasang(sinkron, idDari(baru));
+    let ditolakDipanggil = 0;
+    k.pasangSaatDitolak(() => { ditolakDipanggil += 1; });
+    await a.getItem('persist:root');
+    k.tandaiPerubahanLokal();
+    globalThis.__kuotaPenuh = true;
+    await assert.doesNotReject(a.setItem('persist:root', isiSesi(baru)));
+    globalThis.__kuotaPenuh = false;
+    await Promise.resolve();
+    assert.equal(k.gagalTulis(), true, 'dicatat sebagai kegagalan tulis');
+    assert.equal(ditolakDipanggil, 0, 'tab tidak diminta mengikuti penyimpanan');
+    assert.equal(k.menungguTulis(), false);
+    assert.equal(k.ambilDikenal(), null, 'kepemilikan tidak berpindah karena penulisan gagal');
+    // Penulisan berikutnya yang berhasil menghapus penanda.
+    await a.setItem('persist:root', isiSesi(baru));
+    assert.equal(k.gagalTulis(), false);
+    assert.deepEqual(k.ambilDikenal(), idDari(baru));
+  });
+
+  it('kuota penuh dan penyimpanan memuat sesi yang SAMA: kegagalan penyimpanan; sesi LAIN: konflik pemilik', async () => {
+    const akun = AKUN(1);
+    const sama = sinkronKuota(new Map([['persist:root', isiSesi(akun)]]));
+    const { k, a } = pasang(sama, idDari(akun));
+    let ditolak = 0;
+    k.pasangSaatDitolak(() => { ditolak += 1; });
+    await a.getItem('persist:root');
+    globalThis.__kuotaPenuh = true;
+    await a.setItem('persist:root', isiSesi(akun).replace('"userId":1', '"userId":1'));
+    assert.equal(ditolak, 0);
+    const lain = sinkronKuota(new Map([['persist:root', isiSesi(AKUN(9))]]));
+    const dua = pasang(lain, idDari(akun));
+    let ditolak2 = 0;
+    dua.k.pasangSaatDitolak(() => { ditolak2 += 1; });
+    dua.k.tandaiPerubahanLokal();
+    await dua.a.setItem('persist:root', isiSesi(akun));
+    globalThis.__kuotaPenuh = false;
+    await Promise.resolve();
+    assert.equal(ditolak2, 1, 'sesi lain di penyimpanan: konflik');
+    assert.equal(dua.k.gagalTulis(), false);
+  });
+
+  it('penghapusan yang ditolak penyimpanan adalah kegagalan penyimpanan, bukan konflik', async () => {
+    const akun = AKUN(1);
+    const sinkron = sinkronKuota(new Map([['persist:root', isiSesi(akun)]]));
+    const { k, a } = pasang(sinkron, null);
+    let ditolak = 0;
+    k.pasangSaatDitolak(() => { ditolak += 1; });
+    await a.getItem('persist:root');
+    globalThis.__hapusDitolak = true;
+    await a.removeItem('persist:root');
+    globalThis.__hapusDitolak = false;
+    await Promise.resolve();
+    assert.equal(ditolak, 0);
+    assert.equal(k.gagalTulis(), true);
   });
 
   it('setItem berhasil mencatat kepemilikan; penghapusan yang ditolak tidak mengubahnya', async () => {
     const akun = AKUN(1);
-    const sinkron = sinkronKuota(new Map([['persist:sesi', isiSesi(akun)]]));
+    const sinkron = sinkronKuota(new Map([['persist:root', isiSesi(akun)]]));
     const { k, a } = pasang(sinkron, idDari(akun));
-    await a.getItem('persist:sesi');
+    await a.getItem('persist:root');
     globalThis.__hapusDitolak = true;
-    await assert.doesNotReject(a.removeItem('persist:sesi'));
+    await assert.doesNotReject(a.removeItem('persist:root'));
     globalThis.__hapusDitolak = false;
     assert.deepEqual(k.ambilDikenal(), idDari(akun));
-    assert.ok(sinkron.isi.has('persist:sesi'));
-    await a.removeItem('persist:sesi');
+    assert.ok(sinkron.isi.has('persist:root'));
+    await a.removeItem('persist:root');
     assert.equal(k.ambilDikenal(), null);
-    assert.equal(sinkron.isi.has('persist:sesi'), false);
+    assert.equal(sinkron.isi.has('persist:root'), false);
   });
 
   it('getItem dan pembacaan kepemilikan yang melempar tidak melempar keluar', async () => {
     const k = m.kepemilikan.buatKepemilikanSesi();
     const a = m.adaptor.buatPenyimpananBerpemilik({ getItem: lemparkan, setItem: lemparkan, removeItem: lemparkan }, k);
-    assert.equal(await a.getItem('persist:sesi'), null);
-    await assert.doesNotReject(a.setItem('persist:sesi', isiSesi(AKUN(1))));
-    await assert.doesNotReject(a.removeItem('persist:sesi'));
-    await assert.doesNotReject(a.setItem('persist:root', '{}'));
+    assert.equal(await a.getItem('persist:root'), null);
+    await assert.doesNotReject(a.setItem('persist:root', isiSesi(AKUN(1))));
+    await assert.doesNotReject(a.removeItem('persist:root'));
+    await assert.doesNotReject(a.setItem('persist:preferensi', '{}'));
   });
 
   it('penyimpanan polos (preferensi) menelan galat; ambilPenyimpananSinkron mengembalikan penyimpanan kosong saat getter melempar', async () => {
     const polos = m.adaptor.buatPenyimpananPolos({ getItem: lemparkan, setItem: lemparkan, removeItem: lemparkan });
-    assert.equal(await polos.getItem('persist:root'), null);
-    await assert.doesNotReject(polos.setItem('persist:root', '{}'));
-    await assert.doesNotReject(polos.removeItem('persist:root'));
+    assert.equal(await polos.getItem('persist:preferensi'), null);
+    await assert.doesNotReject(polos.setItem('persist:preferensi', '{}'));
+    await assert.doesNotReject(polos.removeItem('persist:preferensi'));
     const kosong = m.adaptor.ambilPenyimpananSinkron();
     assert.equal(kosong.getItem('x'), null);
     assert.doesNotThrow(() => kosong.clear());
   });
 
-  it('migrasi sesi tidak melempar saat penyimpanan menolak', () => {
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri({ getItem: lemparkan, setItem: lemparkan }), false);
+  it('salin preferensi lama tidak melempar saat penyimpanan menolak', () => {
+    assert.equal(m.persistensi.salinPreferensiLama({ getItem: lemparkan, setItem: lemparkan }), false);
   });
 });

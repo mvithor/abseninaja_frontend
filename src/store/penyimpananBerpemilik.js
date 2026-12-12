@@ -3,11 +3,15 @@
 // satu langkah tanpa giliran di antaranya. Setiap akses penyimpanan dilindungi: penyimpanan yang melempar (SecurityError,
 // kuota) tidak menghentikan logout atau pembersihan sesi, dan kepemilikan baru HANYA dicatat sesudah operasi berhasil.
 //
-// Preferensi tampilan memakai `buatPenyimpananPolos` (kunci lain, tanpa pemeriksaan): tulisan preferensi tidak pernah menyentuh
-// kunci sesi.
+// Preferensi tampilan memakai `buatPenyimpananPolos` (kunci `persist:preferensi`, tanpa pemeriksaan): tulisan preferensi tidak
+// pernah menyentuh kunci sesi (`persist:root`).
+//
+// Kegagalan tulis (kuota penuh, akses ditolak) dibedakan dari konflik pemilik: setelah `setItem` melempar, penyimpanan dibaca
+// ulang. Bila memuat sesi LAIN, itu konflik (`catatDitolak`, tab mengikuti penyimpanan); bila kosong atau memuat sesi yang
+// sama, itu kegagalan penyimpanan (`catatGagalTulis`): sesi tetap di memori dan tab tidak dihentikan.
 
 import { KUNCI_SESI } from '../utils/penjagaSesi.js';
-import { identitasDariIsi } from '../utils/kepemilikanSesi.js';
+import { identitasDariIsi, samaIdentitas } from '../utils/kepemilikanSesi.js';
 
 /** Penyimpanan kosong untuk lingkungan tanpa localStorage atau yang menolaknya. */
 const penyimpananKosong = Object.freeze({ getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} });
@@ -68,8 +72,12 @@ export function buatPenyimpananBerpemilik(sinkron, kepemilikan, kunciSesi = KUNC
       try {
         sinkron.setItem(kunci, nilai);
       } catch {
-        // Kuota penuh atau ditolak: penyimpanan tetap berisi yang lama, jadi kepemilikan tidak berpindah.
-        kepemilikan.catatDitolak();
+        // Kuota penuh atau ditolak: penyimpanan tetap berisi yang lama, jadi kepemilikan tidak berpindah. Sesi lain di
+        // penyimpanan = konflik pemilik (tab mengikuti); selain itu hanya kegagalan penyimpanan (sesi tetap di memori).
+        const kini = bacaTersimpan();
+        const idKini = kini.ok ? identitasDariIsi(kini.nilai) : null;
+        if (idKini !== null && !samaIdentitas(idKini, idIsi)) kepemilikan.catatDitolak();
+        else kepemilikan.catatGagalTulis();
         return;
       }
       kepemilikan.catatDikenal(idIsi);
@@ -87,7 +95,8 @@ export function buatPenyimpananBerpemilik(sinkron, kepemilikan, kunciSesi = KUNC
       try {
         sinkron.removeItem(kunci);
       } catch {
-        kepemilikan.catatDitolak();
+        // Penghapusan ditolak penyimpanan: bukan konflik pemilik. State tab sudah kosong; tab tidak dimuat ulang.
+        kepemilikan.catatGagalTulis();
         return;
       }
       kepemilikan.catatDikenal(null);

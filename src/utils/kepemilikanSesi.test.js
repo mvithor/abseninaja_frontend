@@ -157,11 +157,13 @@ describe('menunggu tulis dan penolakan', () => {
 });
 
 describe('pembantu', () => {
-  it('identitasDariIsi membaca kunci sesi (per bidang dan bentuk lama); kosong, rusak, dan tanpa token menjadi null', () => {
-    const perBidang = JSON.stringify({ accessToken: '"tok"', userId: '1', sekolahId: '10', _persist: '{}' });
-    assert.deepEqual(identitasDariIsi(perBidang), { id: '["tok",1,null]', sekolah: 10 });
+  it('identitasDariIsi membaca kunci sesi (bentuk persist:root: user di bawah kunci user); kosong, rusak, dan tanpa token menjadi null', () => {
+    const dengan = JSON.stringify({ user: JSON.stringify({ accessToken: 'tok', userId: 1, sekolahId: 10 }), customizer: '{}', _persist: '{}' });
+    assert.deepEqual(identitasDariIsi(dengan), { id: '["tok",1,null]', sekolah: 10 });
     const lama = JSON.stringify({ user: JSON.stringify({ userId: 1, accessToken: 'tok' }) });
     assert.deepEqual(identitasDariIsi(lama), { id: '["tok",1,null]', sekolah: null });
+    // Bentuk per bidang (bukan format persist:root) tidak dikenali sebagai sesi.
+    assert.equal(identitasDariIsi(JSON.stringify({ accessToken: '"tok"', userId: '1' })), null);
     for (const v of [null, undefined, '', '{', JSON.stringify({}), JSON.stringify({ accessToken: 'null' }), JSON.stringify({ user: '{"userId":1}' })]) {
       assert.equal(identitasDariIsi(v), null);
     }
@@ -173,14 +175,14 @@ describe('pembantu', () => {
   });
 
   it('bersihkanPenyimpananBilaMilik: membersihkan hanya bila kunci bukan milik sesi lain; galat penyimpanan tidak melempar', () => {
-    const isiA = JSON.stringify({ accessToken: '"tok"', userId: '1' });
+    const isiA = JSON.stringify({ user: JSON.stringify({ accessToken: 'tok', userId: 1 }) });
     const idA = identitasDariIsi(isiA);
     let bersih = 0;
     const penyimpanan = (isi) => ({ getItem: () => isi, clear: () => { bersih += 1; } });
     const pemilik = tab({ sekarang: idA, dikenal: idA });
     assert.equal(bersihkanPenyimpananBilaMilik(penyimpanan(isiA), pemilik.k), true);
     assert.equal(bersihkanPenyimpananBilaMilik(penyimpanan(null), pemilik.k), true);
-    const lain = JSON.stringify({ accessToken: '"lain"', userId: '2' });
+    const lain = JSON.stringify({ user: JSON.stringify({ accessToken: 'lain', userId: 2 }) });
     assert.equal(bersihkanPenyimpananBilaMilik(penyimpanan(lain), pemilik.k), false);
     assert.equal(bersih, 2);
     assert.equal(bersihkanPenyimpananBilaMilik({ getItem: () => { throw new Error('diblokir'); }, clear: () => {} }, pemilik.k), false);

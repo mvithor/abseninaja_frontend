@@ -1,5 +1,6 @@
-// Daftar izin persistensi (SES-W butir 2): `pendaftaran` tidak pernah ditulis, `user` hanya bidang sesi, penyimpanan lama
-// dimigrasi, irisan privat dikosongkan saat sesi berakhir, dan jawaban thunk dari sesi lama diabaikan.
+// Daftar izin persistensi (SES-W butir 2, putaran 4): sesi di `persist:root` (kunci dan format sama dengan sebelum SES-W, hanya
+// bidang izin), preferensi di `persist:preferensi`, `pendaftaran` tidak pernah ditulis, isi lama disaring pada baca, migrasi
+// hanya menyalin preferensi, irisan privat dikosongkan saat sesi berakhir, dan jawaban thunk dari sesi lama diabaikan.
 // Redux Persist, reducer, dan thunk NYATA; penyimpanan dan klien HTTP tiruan.
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
@@ -78,7 +79,7 @@ const tersimpan = (penyimpanan, kunci) => {
   return Object.fromEntries(Object.entries(akar).map(([k, v]) => [k, JSON.parse(v)]));
 };
 
-/** Isi `persist:root` seperti yang ditulis versi lama: semua irisan, termasuk pendaftaran, dan user utuh. */
+/** Isi `persist:root` seperti yang ditulis versi SEBELUM SES-W: semua irisan, termasuk pendaftaran, dan user utuh (versi -1). */
 const isiLama = (akun = AKUN(1)) => ({
   'persist:root': JSON.stringify({
     user: JSON.stringify({
@@ -94,7 +95,7 @@ const isiLama = (akun = AKUN(1)) => ({
 });
 
 describe('daftar izin persistensi: dua kunci', () => {
-  it('sesi di kunci sendiri (hanya bidang izin), preferensi di persist:root tanpa user dan pendaftaran', async () => {
+  it('sesi di persist:root (user saja, hanya bidang izin), preferensi di persist:preferensi tanpa user dan pendaftaran', async () => {
     const p = buatPenyimpanan();
     const { store, persistor } = await buatStore(p);
     store.dispatch(m.user.setUser(AKUN(1)));
@@ -103,33 +104,35 @@ describe('daftar izin persistensi: dua kunci', () => {
     store.dispatch(m.customizer.setTheme('GREEN_THEME'));
     await persistor.flush();
     await jeda();
-    const sesi = tersimpan(p, 'persist:sesi');
-    assert.deepEqual(Object.keys(sesi).sort(), [...m.persistensi.BIDANG_USER_DISIMPAN, '_persist'].sort());
-    assert.equal('email' in sesi, false);
-    assert.equal('timezone_sekolah' in sesi, false);
-    assert.equal(sesi.accessToken, store.getState().user.accessToken);
-    const preferensi = tersimpan(p, 'persist:root');
+    const akarSesi = tersimpan(p, 'persist:root');
+    assert.deepEqual(Object.keys(akarSesi).sort(), ['_persist', 'user'], 'bentuk lama: hanya user dan _persist');
+    assert.equal(akarSesi._persist.version, -1, 'versi persist sama dengan sebelum SES-W');
+    assert.deepEqual(Object.keys(akarSesi.user).sort(), [...m.persistensi.BIDANG_USER_DISIMPAN].sort());
+    assert.equal('email' in akarSesi.user, false);
+    assert.equal('timezone_sekolah' in akarSesi.user, false);
+    assert.equal(akarSesi.user.accessToken, store.getState().user.accessToken);
+    const preferensi = tersimpan(p, 'persist:preferensi');
     assert.deepEqual(Object.keys(preferensi).sort(), ['_persist', 'customizer', 'sidebar']);
     assert.equal(preferensi.customizer.activeTheme, 'GREEN_THEME');
-    assert.doesNotMatch(p.isi.get('persist:root'), /accessToken|Pendaftar Rahasia|Jalan Pribadi|rahasia/);
-    assert.doesNotMatch(p.isi.get('persist:sesi'), /Pendaftar Rahasia|Jalan Pribadi|rahasia|GREEN_THEME/);
+    assert.doesNotMatch(p.isi.get('persist:preferensi'), /accessToken|Pendaftar Rahasia|Jalan Pribadi|rahasia/);
+    assert.doesNotMatch(p.isi.get('persist:root'), /Pendaftar Rahasia|Jalan Pribadi|rahasia|GREEN_THEME/);
   });
 
-  it('perubahan preferensi hanya menulis persist:root, tidak pernah persist:sesi', async () => {
+  it('perubahan preferensi hanya menulis persist:preferensi, tidak pernah persist:root', async () => {
     const p = buatPenyimpanan();
     const { store, persistor } = await buatStore(p);
     store.dispatch(m.user.setUser(AKUN(1)));
     await persistor.flush();
     await jeda();
     const sebelum = p.tulisan.length;
-    const sesiSebelum = p.isi.get('persist:sesi');
+    const sesiSebelum = p.isi.get('persist:root');
     store.dispatch(m.customizer.setTheme('RED_THEME'));
     store.dispatch(m.sidebar.toggleSidebar());
     await persistor.flush();
     await jeda();
     assert.ok(p.tulisan.length > sebelum);
-    assert.deepEqual([...new Set(p.tulisan.slice(sebelum))], ['persist:root']);
-    assert.equal(p.isi.get('persist:sesi'), sesiSebelum);
+    assert.deepEqual([...new Set(p.tulisan.slice(sebelum))], ['persist:preferensi']);
+    assert.equal(p.isi.get('persist:root'), sesiSebelum);
   });
 
   it('muat ulang: sesi pulih utuh, email dan zona dibaca dari token, pendaftaran kosong, preferensi pulih', async () => {
@@ -167,70 +170,101 @@ describe('daftar izin persistensi: dua kunci', () => {
   });
 });
 
-describe('migrasi sekali jalan dari bentuk lama (satu kunci)', () => {
-  it('login tidak hilang: user dipindah (sanitasi) ke persist:sesi, user dan pendaftaran dibuang dari persist:root, preferensi tetap', async () => {
+describe('isi persist:root dari versi lama (lintas versi): hanya user yang dibaca', () => {
+  it('login lama (versi -1, user utuh, tema, pendaftaran): sesi dipulihkan, pendaftaran dan irisan lain tidak dimuat dari kunci sesi', async () => {
     const akun = AKUN(1);
     const p = buatPenyimpanan(isiLama(akun));
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(p.sinkron), true);
-    const sesi = tersimpan(p, 'persist:sesi');
-    assert.equal(sesi.accessToken, akun.accessToken);
-    assert.equal('email' in sesi, false, 'bidang di luar daftar izin dibuang');
-    assert.equal('timezone_sekolah' in sesi, false);
-    const preferensi = tersimpan(p, 'persist:root');
-    assert.deepEqual(Object.keys(preferensi).sort(), ['_persist', 'customizer', 'sidebar']);
-    assert.doesNotMatch(p.isi.get('persist:root'), /Pendaftar Rahasia|accessToken/);
     const { store } = await buatStore(p);
-    assert.equal(store.getState().user.accessToken, akun.accessToken, 'rehidrasi memulihkan login');
-    assert.equal(store.getState().user.isLoggedIn, true);
-    assert.equal(store.getState().user.email, 'u1@abseninaja.test');
-    assert.equal(store.getState().customizer.activeTheme, 'GREEN_THEME');
-    assert.deepEqual(store.getState().pendaftaran.pendaftaranSekolah, []);
+    const user = store.getState().user;
+    assert.equal(user.accessToken, akun.accessToken, 'login tidak hilang tanpa migrasi sesi');
+    assert.equal(user.isLoggedIn, true);
+    assert.equal(user.email, 'u1@abseninaja.test');
+    assert.equal(user.timezone_sekolah, 'Asia/Jayapura');
+    assert.deepEqual(store.getState().pendaftaran.pendaftaranSekolah, [], 'pendaftaran dari tab lama tidak dimuat');
+    assert.equal(store.getState().pendaftaran.pendaftaranSearch, '');
+    assert.notEqual(store.getState().customizer.activeTheme, 'GREEN_THEME', 'tema dari persist:root lama tidak dimuat; sumbernya persist:preferensi');
   });
 
-  it('kunci sesi yang sudah berisi akun lain tidak ditimpa; irisan lama tetap dibuang dari persist:root', () => {
-    const lain = AKUN(2);
-    const p = buatPenyimpanan(isiLama(AKUN(1)));
-    const sesiLain = JSON.stringify({ accessToken: JSON.stringify(lain.accessToken), userId: '2', _persist: '{"version":1,"rehydrated":true}' });
-    p.isi.set('persist:sesi', sesiLain);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(p.sinkron), true);
-    assert.equal(p.isi.get('persist:sesi'), sesiLain);
-    assert.doesNotMatch(p.isi.get('persist:root'), /accessToken|Pendaftar Rahasia/);
+  it('sanitasi berlaku pada SEMUA versi persist: versi 1, 2, atau tanpa versi', async () => {
+    for (const versi of [1, 2, 3, undefined]) {
+      const akun = AKUN(4);
+      const lama = isiLama(akun);
+      const akar = JSON.parse(lama['persist:root']);
+      akar._persist = JSON.stringify({ version: versi, rehydrated: true });
+      akar.pendaftaran = JSON.stringify({ pendaftaranSekolah: BARIS, currentFilter: 'all', pendaftaranSearch: 'rahasia' });
+      const p = buatPenyimpanan({ 'persist:root': JSON.stringify(akar) });
+      const { store } = await buatStore(p);
+      assert.equal(store.getState().user.userId, 4, `versi ${versi}: sesi dipulihkan`);
+      assert.deepEqual(store.getState().pendaftaran.pendaftaranSekolah, [], `versi ${versi}: pendaftaran tidak dimuat`);
+    }
   });
 
-  it('tanpa migrasi (penyimpanan menolak), rehidrasi tidak memuat user atau pendaftaran dari persist:root lama', async () => {
-    const p = buatPenyimpanan(isiLama(AKUN(1)));
+  it('bidang di luar daftar izin pada user lama dibuang saat dibaca (mis. kunci tak dikenal)', async () => {
+    const akun = AKUN(5);
+    const lama = JSON.parse(isiLama(akun)['persist:root']);
+    lama.user = JSON.stringify({ ...JSON.parse(lama.user), bidangAsing: 'jangan dimuat', sandi: 'rahasia' });
+    const { store } = await buatStore(buatPenyimpanan({ 'persist:root': JSON.stringify(lama) }));
+    assert.equal(store.getState().user.userId, 5);
+    assert.equal('bidangAsing' in store.getState().user, false);
+    assert.equal('sandi' in store.getState().user, false);
+  });
+
+  it('penulisan sesi sesudah rehidrasi bentuk lama memakai kunci dan format yang sama (versi -1, user saja)', async () => {
+    const akun = AKUN(1);
+    const p = buatPenyimpanan(isiLama(akun));
+    const { store, persistor } = await buatStore(p);
+    store.dispatch(m.user.setDataSekolah({ sekolahNama: 'Sekolah Baru' }));
+    await persistor.flush();
+    await jeda();
+    const akar = tersimpan(p, 'persist:root');
+    assert.deepEqual(Object.keys(akar).sort(), ['_persist', 'user']);
+    assert.equal(akar.user.sekolahNama, 'Sekolah Baru');
+    assert.equal(akar._persist.version, -1);
+  });
+});
+
+describe('salinPreferensiLama: migrasi kosmetik, tidak pernah menyentuh persist:root', () => {
+  it('persist:preferensi belum ada: customizer dan sidebar disalin, persist:root TIDAK ditulis atau diubah', async () => {
+    const akun = AKUN(1);
+    const p = buatPenyimpanan(isiLama(akun));
+    const asli = p.isi.get('persist:root');
+    assert.equal(m.persistensi.salinPreferensiLama(p.sinkron), true);
+    assert.equal(p.isi.get('persist:root'), asli, 'kunci sesi tidak diubah satu bita pun');
+    assert.deepEqual(p.tulisan, ['persist:preferensi'], 'satu-satunya tulisan adalah kunci preferensi');
+    const pref = tersimpan(p, 'persist:preferensi');
+    assert.deepEqual(Object.keys(pref).sort(), ['_persist', 'customizer', 'sidebar']);
+    assert.doesNotMatch(p.isi.get('persist:preferensi'), /accessToken|Pendaftar Rahasia/);
     const { store } = await buatStore(p);
-    assert.equal(store.getState().user.accessToken, null);
-    assert.deepEqual(store.getState().pendaftaran.pendaftaranSekolah, []);
-    assert.equal(store.getState().customizer.activeTheme, 'GREEN_THEME');
+    assert.equal(store.getState().customizer.activeTheme, 'GREEN_THEME', 'tema lama terbawa');
+    assert.equal(store.getState().user.accessToken, akun.accessToken, 'login tetap ada');
   });
 
-  it('idempoten, dan tahan terhadap penyimpanan kosong, rusak, atau yang melempar', () => {
+  it('persist:preferensi sudah ada: tidak ditimpa', () => {
+    const p = buatPenyimpanan({ ...isiLama(AKUN(1)), 'persist:preferensi': '{"customizer":"{\\"activeTheme\\":\\"BLUE_THEME\\"}"}' });
+    const sebelum = p.isi.get('persist:preferensi');
+    assert.equal(m.persistensi.salinPreferensiLama(p.sinkron), false);
+    assert.equal(p.isi.get('persist:preferensi'), sebelum);
+  });
+
+  it('idempoten, dan tahan terhadap penyimpanan kosong, rusak, atau yang melempar; kegagalan tidak memengaruhi sesi', async () => {
     const p = buatPenyimpanan(isiLama(AKUN(1)));
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(p.sinkron), true);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(p.sinkron), false);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(null), false);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(buatPenyimpanan().sinkron), false);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(buatPenyimpanan({ 'persist:root': '{rusak' }).sinkron), false);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(buatPenyimpanan({ 'persist:root': '"teks"' }).sinkron), false);
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri({ getItem: () => { throw new Error('diblokir'); } }), false);
+    assert.equal(m.persistensi.salinPreferensiLama(p.sinkron), true);
+    assert.equal(m.persistensi.salinPreferensiLama(p.sinkron), false);
+    assert.equal(m.persistensi.salinPreferensiLama(buatPenyimpanan().sinkron), false);
+    assert.equal(m.persistensi.salinPreferensiLama(buatPenyimpanan({ 'persist:root': '{rusak' }).sinkron), false);
+    assert.equal(m.persistensi.salinPreferensiLama(buatPenyimpanan({ 'persist:root': '"teks"' }).sinkron), false);
+    assert.equal(m.persistensi.salinPreferensiLama({ getItem: () => { throw new Error('diblokir'); } }), false);
+    const menolak = buatPenyimpanan(isiLama(AKUN(1)));
+    menolak.sinkron.setItem = () => { throw new Error('kuota'); };
+    assert.equal(m.persistensi.salinPreferensiLama(menolak.sinkron), false);
+    const { store } = await buatStore(menolak);
+    assert.equal(store.getState().user.userId, 1, 'sesi tetap pulih walau migrasi preferensi gagal');
   });
 
-  it('user lama tanpa token tidak dipindahkan, tetapi tetap dibuang dari persist:root', () => {
-    const p = buatPenyimpanan({ 'persist:root': JSON.stringify({ user: JSON.stringify({ name: 'X' }), customizer: '{}', _persist: '{}' }) });
-    assert.equal(m.persistensi.migrasiSesiKeKunciSendiri(p.sinkron), true);
-    assert.equal(p.isi.has('persist:sesi'), false);
-    assert.doesNotMatch(p.isi.get('persist:root'), /"user"/);
-  });
-
-  it('migrasi tidak menimpa kunci sesi yang diisi tab lain sesudah pembacaan: pemeriksaan kunci kosong dan tulis satu langkah', () => {
-    const p = buatPenyimpanan(isiLama(AKUN(1)));
-    const lain = JSON.stringify({ accessToken: JSON.stringify(AKUN(2).accessToken), userId: '2' });
-    const asli = p.sinkron.getItem;
-    // Tab lain mengisi kunci sesi tepat sesudah pembacaan snapshot lama.
-    p.sinkron.getItem = (k) => { const nilai = asli(k); if (k === 'persist:root') p.isi.set('persist:sesi', lain); return nilai; };
-    m.persistensi.migrasiSesiKeKunciSendiri(p.sinkron);
-    assert.equal(p.isi.get('persist:sesi'), lain);
+  it('isi preferensi lama yang rusak (bukan JSON) dilewati tanpa menulis apa pun', () => {
+    const p = buatPenyimpanan({ 'persist:root': JSON.stringify({ customizer: '{rusak', sidebar: 'x' }) });
+    assert.equal(m.persistensi.salinPreferensiLama(p.sinkron), false);
+    assert.equal(p.isi.has('persist:preferensi'), false);
   });
 });
 
@@ -352,27 +386,29 @@ describe('jawaban thunk dari sesi lama', () => {
 });
 
 describe('penyimpanan aplikasi memakai daftar izin', () => {
-  it('Store.js: sesi lewat adaptor berpemilik, preferensi lewat adaptor polos, migrasi sebelum rehidrasi, kepemilikan dihubungkan ke store', () => {
+  it('Store.js: sesi lewat adaptor berpemilik, preferensi lewat adaptor polos, salin preferensi sebelum rehidrasi, TANPA migrasi sesi', () => {
     const sumber = readFileSync(new URL('./Store.js', import.meta.url), 'utf8');
     assert.match(sumber, /penyimpananSesi: buatPenyimpananBerpemilik\(penyimpananSinkron, kepemilikanSesi\)/);
     assert.match(sumber, /penyimpananPreferensi: buatPenyimpananPolos\(penyimpananSinkron\)/);
     assert.match(sumber, /hubungkanKeStore\(kepemilikanSesi, store\)/);
-    assert.ok(sumber.indexOf('migrasiSesiKeKunciSendiri(penyimpananSinkron)') < sumber.indexOf('persistStore(store)'));
+    assert.ok(sumber.indexOf('salinPreferensiLama(penyimpananSinkron)') < sumber.indexOf('persistStore(store)'));
+    assert.doesNotMatch(sumber, /migrasiSesiKeKunciSendiri/, 'user tidak dimigrasi');
     assert.doesNotMatch(sumber, /redux-persist\/lib\/storage/, 'tidak ada penyimpanan polos untuk sesi');
     assert.doesNotMatch(sumber, /blacklist/);
   });
 
-  it('daftar izin: sesi hanya bidang izin (kunci sesi), preferensi hanya customizer dan sidebar (tanpa sesi)', () => {
+  it('daftar izin: sesi (persist:root, versi -1, hanya user, transform bidang izin), preferensi (persist:preferensi, dua irisan)', () => {
     assert.deepEqual([...m.persistensi.IRISAN_PREFERENSI], ['customizer', 'sidebar']);
     const pref = m.persistensi.buatKonfigPreferensi({});
-    assert.equal(pref.key, 'root');
+    assert.equal(pref.key, 'preferensi');
     assert.deepEqual(pref.whitelist, ['customizer', 'sidebar']);
-    assert.equal(pref.version, 2);
     const sesi = m.persistensi.buatKonfigSesi({});
-    assert.equal(sesi.key, 'sesi');
-    assert.deepEqual(sesi.whitelist, [...m.persistensi.BIDANG_USER_DISIMPAN]);
-    assert.ok(!sesi.whitelist.includes('email') && !sesi.whitelist.includes('timezone_sekolah'));
-    assert.equal(m.persistensi.KUNCI_SESI, 'persist:sesi');
-    assert.equal(m.persistensi.KUNCI_PREFERENSI, 'persist:root');
+    assert.equal(sesi.key, 'root');
+    assert.equal(sesi.version, -1, 'versi persist sama dengan sebelum SES-W');
+    assert.deepEqual(sesi.whitelist, ['user']);
+    assert.equal(sesi.migrate, undefined, 'tanpa migrasi berangka pada kunci sesi');
+    assert.ok(!m.persistensi.BIDANG_USER_DISIMPAN.includes('email') && !m.persistensi.BIDANG_USER_DISIMPAN.includes('timezone_sekolah'));
+    assert.equal(m.persistensi.KUNCI_SESI, 'persist:root');
+    assert.equal(m.persistensi.KUNCI_PREFERENSI, 'persist:preferensi');
   });
 });

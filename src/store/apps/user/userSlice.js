@@ -1,5 +1,4 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { REHYDRATE } from 'redux-persist';
 import {jwtDecode} from 'jwt-decode';
 import { normalisasiDaftarPersona } from 'src/portals/registry';
 import {
@@ -36,7 +35,7 @@ const normalisasiSekolahId = (nilai) => {
   return null;
 };
 
-/** Keadaan awal (sesi kosong); dipakai transform persistensi untuk mengisi bidang yang tidak disimpan. */
+/** Keadaan awal (sesi kosong); dipakai transform persistensi (store/persistensi.js) untuk mengisi bidang yang tidak disimpan. */
 export const keadaanAwalUser = initialState;
 
 const userSlice = createSlice({
@@ -132,20 +131,6 @@ const userSlice = createSlice({
       state.fiturAktif = [];
       state.timezone_sekolah = 'Asia/Jakarta';
     },
-  },
-  extraReducers: (builder) => {
-    // Rehidrasi irisan sesi (kunci `sesi`): `email` dan `timezone_sekolah` tidak disimpan, dibaca ulang dari klaim token.
-    // Bidang yang tidak disimpan bukan kunci inbound, jadi pengubahan ini tidak membatalkan penggabungan bidang sesi.
-    builder.addCase(REHYDRATE, (state, action) => {
-      if (action.key !== 'sesi' || !action.payload?.accessToken) return;
-      try {
-        const klaim = jwtDecode(action.payload.accessToken);
-        state.email = typeof klaim.email === 'string' ? klaim.email : '';
-        state.timezone_sekolah = klaim.timezone_sekolah || 'Asia/Jakarta';
-      } catch {
-        state.timezone_sekolah = 'Asia/Jakarta';
-      }
-    });
   },
 });
 
