@@ -123,6 +123,23 @@ describe('galat simpan', () => {
     }
   });
 
+  it('503 KALENDER_SIBUK pasti belum menulis: bukan hasil belum pasti, pesan server dipakai; 503 tanpa kode tetap belum pasti', () => {
+    const sibuk = bacaGalatTulis(galatHttp(503, { message: 'x', msg: 'Kalender sedang sibuk. Coba lagi sebentar lagi.', kode: 'KALENDER_SIBUK' }));
+    assert.equal(sibuk.hasilTidakPasti, false);
+    assert.equal(sibuk.kode, 'KALENDER_SIBUK');
+    assert.equal(sibuk.pesan, 'Kalender sedang sibuk. Coba lagi sebentar lagi.');
+    assert.equal(sibuk.usang, false);
+    assert.equal(sibuk.mintaKonfirmasiLampau, false);
+    // Tanpa pesan yang aman (teks bawaan gerbang), dipakai pesan cadangan yang menyebut belum tersimpan.
+    const tanpaPesan = bacaGalatTulis(galatHttp(503, { msg: 'Service Unavailable', kode: 'KALENDER_SIBUK' }));
+    assert.equal(tanpaPesan.hasilTidakPasti, false);
+    assert.match(tanpaPesan.pesan, /belum tersimpan/);
+    // Kontrol positif.
+    const biasa = bacaGalatTulis(galatHttp(503, { msg: 'Layanan tidak tersedia' }));
+    assert.equal(biasa.hasilTidakPasti, true);
+    assert.equal(biasa.pesan, PESAN_HASIL_TIDAK_PASTI);
+  });
+
   it('409 AGENDA_BERUBAH dan 404 berkode menandai daftar usang', () => {
     assert.equal(bacaGalatTulis(galatHttp(409, { kode: 'AGENDA_BERUBAH', msg: 'x' })).usang, true);
     assert.equal(bacaGalatTulis(galatHttp(404, { kode: 'AGENDA_TIDAK_DITEMUKAN' })).usang, true);

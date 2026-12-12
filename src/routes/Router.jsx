@@ -32,8 +32,6 @@ const GuruMandiriList = Loadable(lazy(() => import('../views/apps/super-admin/gu
 const GuruMandiriAdd = Loadable(lazy(() => import('../views/apps/super-admin/guru-mandiri/GuruMandiriAdd')));
 // Libur Nasional
 const LiburNasionalList = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalList')));
-const LiburNasionalAdd = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalAdd')));
-const LiburNasionalEdit = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalEdit')));
 const LiburNasionalTempel = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalTempel')));
 /* Versi Aplikasi Mobile */
 const VersiAplikasi = Loadable(lazy(() => import('../views/apps/super-admin/versi-aplikasi/VersiAplikasi')));
@@ -152,8 +150,6 @@ const PengaturanJamList = Loadable(lazy(() => import('../views/apps/admin-sekola
 const PengaturanJamEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/pengaturan-jam/PengaturanJamEdit')));
 // Agenda Akademik
 const AgendaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaList')));
-const AgendaAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaAdd')));
-const AgendaEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaEdit')));
 // Presensi Pegawai (portal pegawai, rekap kepala sekolah, pengaturan admin sekolah)
 const PresensiHariIni = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiHariIni')));
 const RiwayatPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/RiwayatPresensi')));
@@ -568,9 +564,10 @@ const Router = [
                     { path: 'prestasi-Institusi/edit/:id', element: <PrestasiMadrasahEdit/> },
                     // Agenda Akademik
                     { path: 'agenda-akademik', element: <AgendaList/> },
-                    { path: 'agenda-akademik/tambah', element: <AgendaAdd/> },
-                    { path: 'agenda-akademik/edit/:id', element: <AgendaEdit/> },
                     { path: 'presensi-pegawai', element: <PengaturanPresensiPegawai/> },
+                    // Tambah dan ubah hanya lewat dialog; tautan lama ke halaman form dialihkan ke daftar.
+                    { path: 'agenda-akademik/tambah', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
+                    { path: 'agenda-akademik/edit/:id', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
                     // Hari
                     { path: 'hari', element: <HariList/> },
                     { path: 'hari/tambah-hari', element: <HariAdd/> },
@@ -697,9 +694,10 @@ const Router = [
                     { path: 'guru-mandiri/tambah', element: <GuruMandiriAdd /> },
                     // Libur Nasional
                     { path: 'libur-nasional', element: <LiburNasionalList /> },
-                    { path: 'libur-nasional/tambah', element: <LiburNasionalAdd /> },
+                    // Tambah dan ubah hanya lewat dialog; tautan lama ke halaman form dialihkan ke daftar.
+                    { path: 'libur-nasional/tambah', element: <Navigate to="/dashboard/super-admin/libur-nasional" replace /> },
                     { path: 'libur-nasional/tempel', element: <LiburNasionalTempel /> },
-                    { path: 'libur-nasional/edit/:id', element: <LiburNasionalEdit /> },
+                    { path: 'libur-nasional/edit/:id', element: <Navigate to="/dashboard/super-admin/libur-nasional" replace /> },
                     // Versi Aplikasi Mobile
                     { path: 'versi-aplikasi', element: <VersiAplikasi /> },
                 ]

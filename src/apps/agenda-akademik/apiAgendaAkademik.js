@@ -39,6 +39,8 @@ const PESAN_KODE = Object.freeze({
 });
 const PESAN_KODE_CADANGAN = Object.freeze({
   LIBUR_NASIONAL_SUDAH_ADA: 'Sudah ada libur dengan tanggal, jenis, dan cakupan yang sama.',
+  // Bagian 37.1: dipakai bila server tidak mengirim pesan yang aman ditampilkan.
+  KALENDER_SIBUK: 'Kalender sedang sibuk. Perubahan belum tersimpan, coba lagi sebentar lagi.',
 });
 const KODE_DAFTAR_USANG = Object.freeze(Object.keys(PESAN_KODE));
 
@@ -76,21 +78,6 @@ const satu = (jalur, id) => `${jalur}/${encodeURIComponent(id)}`;
 export const ambilAgenda = async (klien, { dari, sampai }) => (
   (await ambilDaftar(klien, JALUR.agendaAdmin, { dari, sampai })).data
 );
-
-export async function ambilSatuAgenda(klien, id) {
-  let respons;
-  try {
-    respons = await klien.get(satu(JALUR.agendaAdmin, id));
-  } catch (err) {
-    const status = err?.response?.status;
-    if (adalahEndpointBelumAda(err)) throw galatMuat(PESAN_LAYANAN_BELUM_TERSEDIA, true);
-    if (status === 403) throw galatMuat(PESAN_TANPA_AKSES, true);
-    throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_GAGAL, status >= 400 && status < 500);
-  }
-  const data = respons?.data?.data;
-  if (!data?.tanggal_mulai) throw galatMuat(PESAN_BENTUK_ASING, true);
-  return data;
-}
 
 export const ambilKalender = async (klien, { dari, sampai }) => {
   const { data, peringatan } = await ambilDaftar(klien, JALUR.kalenderAdmin, { dari, sampai });

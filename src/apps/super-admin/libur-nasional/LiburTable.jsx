@@ -7,7 +7,7 @@ import {
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
-import { labelJenisLibur, labelNaungan } from 'src/apps/agenda-akademik/aturanLiburNasional';
+import { labelJenisLibur, labelNaungan, namaLiburTampil } from 'src/apps/agenda-akademik/aturanLiburNasional';
 
 const JUDUL_KOLOM = ['No', 'Tanggal', 'Nama Libur', 'Jenis', 'Berlaku Untuk', 'Aksi'];
 const SX_ISI = { fontSize: '1rem' };
@@ -66,7 +66,7 @@ const LiburTable = ({
                   </TableCell>
                   <TableCell align="center"><Typography sx={SX_ISI}>{formatTanggal(butir.tanggal)}</Typography></TableCell>
                   <TableCell align="center" sx={{ overflowWrap: 'anywhere' }}>
-                    <Typography sx={SX_ISI}>{butir.nama}</Typography>
+                    <Typography sx={SX_ISI}>{namaLiburTampil(butir.nama)}</Typography>
                   </TableCell>
                   <TableCell align="center"><Typography sx={SX_ISI}>{labelJenisLibur(butir.jenis)}</Typography></TableCell>
                   <TableCell align="center">
@@ -76,15 +76,15 @@ const LiburTable = ({
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
                       <Tooltip title="Edit" placement="bottom">
                         <span>
-                          <IconButton aria-label={`Edit ${butir.nama}`} onClick={() => handleEdit(butir)} disabled={nonaktif}>
-                            <IconEdit width={18} />
+                          <IconButton aria-label={`Edit ${namaLiburTampil(butir.nama)}`} onClick={() => handleEdit(butir)} disabled={nonaktif}>
+                            <IconEdit width={18} aria-hidden="true" />
                           </IconButton>
                         </span>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
                         <span>
-                          <IconButton aria-label={`Hapus ${butir.nama}`} onClick={() => handleDelete(butir)} disabled={nonaktif}>
-                            <IconTrash width={18} />
+                          <IconButton aria-label={`Hapus ${namaLiburTampil(butir.nama)}`} onClick={() => handleDelete(butir)} disabled={nonaktif}>
+                            <IconTrash width={18} aria-hidden="true" />
                           </IconButton>
                         </span>
                       </Tooltip>

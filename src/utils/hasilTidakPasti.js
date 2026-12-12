@@ -14,6 +14,9 @@
  *   resendActivationLink), `wa-session-controller.js`, dan `wa-send-notification-controller.js`
  *   jawaban itu dikirim pada baris pertama handler, sebelum transaksi atau kueri apa pun
  *   (`utils/saklar-whatsapp.js`).
+ *   Dan 503 `KALENDER_SIBUK` (operasional.MD bagian 37.1): API tulis agenda dan libur nasional menunggu kunci
+ *   advisori kalender paling lama lima detik SEBELUM menulis; bila habis, server menjawab 503 tanpa menulis apa pun.
+ *   Pengguna boleh langsung mencoba lagi, jadi layar tidak dikunci.
  * - Galat lokal yang ditandai `tanpaKirim: true` (permintaan tidak pernah dikirim) bukan belum pasti.
  *
  * Mutasi memakai `OPSI_MUTASI_TANPA_JEDA` (`networkMode: 'always'`, tanpa ulang otomatis): saat
@@ -47,6 +50,8 @@ export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
 /** Kode 5xx yang pasti dijawab sebelum ada penulisan apa pun (lihat komentar berkas). */
 export const KODE_5XX_PASTI_TANPA_TULIS = Object.freeze({
   WHATSAPP_NONAKTIF: 503,
+  // operasional.MD bagian 37.1: kunci kalender tidak didapat dalam lima detik, penulisan belum dimulai.
+  KALENDER_SIBUK: 503,
 });
 
 export const PESAN_LAYANAN_BELUM_TERSEDIA = 'Fitur ini belum tersedia di server yang sedang dipakai.';

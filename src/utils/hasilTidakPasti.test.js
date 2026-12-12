@@ -41,6 +41,16 @@ test('klasifikasiHasilTidakPasti: 503 WHATSAPP_NONAKTIF pasti tanpa tulis; kode 
   assert.equal(adalahHasilTidakPasti(galatHttp(500, { msg: 'x', kode: 'WHATSAPP_NONAKTIF' })), true);
 });
 
+test('klasifikasiHasilTidakPasti: 503 KALENDER_SIBUK pasti tanpa tulis (bagian 37.1); kode itu pada status lain dan 503 tanpa kode tetap belum pasti', () => {
+  assert.equal(adalahHasilTidakPasti(galatHttp(503, { message: 'x', msg: 'Kalender sedang sibuk. Coba lagi.', kode: 'KALENDER_SIBUK' })), false);
+  assert.equal(adalahHasilTidakPasti(galatHttp(500, { msg: 'x', kode: 'KALENDER_SIBUK' })), true);
+  assert.equal(adalahHasilTidakPasti(galatHttp(502, { msg: 'x', kode: 'KALENDER_SIBUK' })), true);
+  // Kontrol positif: 503 lain tanpa kode pasti, atau dengan kode asing, tetap belum pasti.
+  assert.equal(adalahHasilTidakPasti(galatHttp(503, { msg: 'Layanan tidak tersedia' })), true);
+  assert.equal(adalahHasilTidakPasti(galatHttp(503, { msg: 'x', kode: 'KODE_ASING' })), true);
+  assert.equal(klasifikasiHasilTidakPasti(galatHttp(503, { kode: 'KALENDER_SIBUK' })).kode, 'KALENDER_SIBUK');
+});
+
 test('klasifikasiHasilTidakPasti: 4xx dan galat lokal tanpa kirim adalah pasti', () => {
   assert.equal(adalahHasilTidakPasti(galatHttp(400, { msg: 'Alasan tidak valid' })), false);
   assert.equal(adalahHasilTidakPasti(galatHttp(409, { kode: 'SISWA_SUDAH_KELUAR' })), false);

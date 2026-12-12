@@ -9,6 +9,7 @@ import { format, getDay, parse, startOfWeek } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import IkonStatus from 'src/apps/admin-sekolah/agenda-akademik/Kalender/IkonStatus';
+import { gayaHariLuarBulan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/gayaTahun';
 import { formatKisi, keDate, keYMD } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/susunKalender';
 import { isianDariSlotLibur, namaSelTanggalLibur } from './susunLibur';
 
@@ -162,7 +163,7 @@ const KalenderLibur = ({
         '& .rbc-month-view': { borderColor: palette.divider },
         '& .rbc-off-range-bg': { backgroundColor: palette.action.hover },
         '& .rbc-day-bg.rbc-today': { backgroundColor: palette.primary.light },
-        '& .rbc-off-range': { color: palette.text.secondary, opacity: 0.65 },
+        '& .rbc-off-range': gayaHariLuarBulan(palette),
         '& .rbc-header': { fontWeight: 600, color: palette.text.primary },
         '& .rbc-date-cell': { padding: '2px 4px 0' },
         '& .kepala-tanggal': { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 },

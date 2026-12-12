@@ -6,14 +6,14 @@
 import {
   adalahYMD, formatTanggal, geserBulan, geserHari,
 } from '../../../agenda-akademik/aturanAgenda.js';
-import { isianLibur } from '../../../agenda-akademik/aturanLiburNasional.js';
+import { NAMA_LIBUR_CADANGAN, isianLibur, namaLiburTampil } from '../../../agenda-akademik/aturanLiburNasional.js';
 import { keDate, keYMD, rentangKisi } from '../../../admin-sekolah/agenda-akademik/Kalender/susunKalender.js';
 
 /** Kunci `localStorage` pilihan tampilan; berbeda dari milik admin sekolah agar keduanya tidak saling menimpa. */
 export const KUNCI_TAMPILAN_LIBUR = 'libur-nasional:tampilan';
 
-/** Nama cadangan bila server mengirim nama kosong atau hanya spasi, agar chip tidak tampil tanpa tulisan. */
-export const NAMA_LIBUR_CADANGAN = 'Libur nasional';
+// Definisinya di aturanLiburNasional.js (dipakai juga tabel dan dialog hapus); diekspor ulang agar impor lama tetap sah.
+export { NAMA_LIBUR_CADANGAN };
 
 // Satu gaya untuk keduanya: yang membedakan hanya nama aksesibel dan detail dialog.
 const TAMPILAN_LIBUR = Object.freeze({ ikon: 'IconCalendarOff', warna: 'error' });
@@ -21,7 +21,7 @@ const TAMPILAN_LIBUR = Object.freeze({ ikon: 'IconCalendarOff', warna: 'error' }
 const adalahCuti = (jenis) => jenis === 'CUTI_BERSAMA';
 const labelJenisChip = (jenis) => (adalahCuti(jenis) ? 'Cuti bersama' : 'Libur nasional');
 
-const namaLiburAtauCadangan = (nama) => String(nama ?? '').trim() || NAMA_LIBUR_CADANGAN;
+const namaLiburAtauCadangan = namaLiburTampil;
 
 /**
  * Tahun yang harus dimuat untuk kisi bulan itu. Kisi enam pekan dapat melewati batas tahun (Desember memuat 1 Januari,
@@ -187,8 +187,14 @@ export const batasPanahTahun = (tahun, batas) => ({
   berikutnyaNonaktif: tahun >= batas.maks,
 });
 
-/** Bulan awal halaman: tahun titipan halaman form (bulan ini bila tahunnya sama), atau bulan ini. */
-export function bulanAwal(hariIni, tahunTitipan) {
+const POLA_BULAN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Bulan awal halaman: bulan titipan halaman tempel massal (bulan tanggal yang disimpan) bila sah; selain itu tahun
+ * titipan (bulan ini bila tahunnya sama), atau bulan ini.
+ */
+export function bulanAwal(hariIni, tahunTitipan, bulanTitipan) {
+  if (typeof bulanTitipan === 'string' && POLA_BULAN.test(bulanTitipan)) return bulanTitipan;
   const bulanIni = hariIni.slice(0, 7);
   const tahun = Number(tahunTitipan);
   if (!Number.isInteger(tahun) || tahun <= 0 || tahun === Number(hariIni.slice(0, 4))) return bulanIni;

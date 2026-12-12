@@ -1,5 +1,5 @@
 // Sambungan layar libur nasional: kapan alasan diminta dan apa yang terkirim. Sekaligus memastikan tiap layar
-// dapat dirender (impor lengkap).
+// dapat dirender (impor lengkap). Tambah dan ubah satu libur kini hanya lewat dialog (sambunganKalenderLibur.test.js).
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
@@ -13,14 +13,9 @@ before(async () => {
   m = await muatModulUji(
     {
       daftar: `${VIEW}/LiburNasionalList.jsx`,
-      tambah: `${VIEW}/LiburNasionalAdd.jsx`,
-      edit: `${VIEW}/LiburNasionalEdit.jsx`,
       halamanTempel: `${VIEW}/LiburNasionalTempel.jsx`,
-      form: 'src/apps/super-admin/libur-nasional/LiburForm.jsx',
       tempel: 'src/apps/super-admin/libur-nasional/LiburTempelForm.jsx',
       tabel: 'src/apps/super-admin/libur-nasional/LiburTable.jsx',
-      agendaTambah: 'src/views/apps/admin-sekolah/agenda-akademik/AgendaAdd.jsx',
-      agendaEdit: 'src/views/apps/admin-sekolah/agenda-akademik/AgendaEdit.jsx',
     },
     { tiruan: { 'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';", '(^|/)axiosInstance(\\.js)?$': 'export default {};' } },
   );
@@ -47,25 +42,12 @@ const kirimForm = (layar) => cariSemua(layar.render(), (el) => el.props.componen
 
 describe('layar libur nasional', () => {
   it('semua halaman dapat dirender', () => {
-    for (const nama of ['daftar', 'tambah', 'edit', 'halamanTempel', 'agendaTambah', 'agendaEdit']) {
+    for (const nama of ['daftar', 'halamanTempel']) {
       assert.doesNotThrow(() => pasang(m[nama].default, {}), nama);
     }
     assert.doesNotThrow(() => pasang(m.tabel.default, {
       libur: [libur('2027-01-01')], page: 0, rowsPerPage: 10, isLoading: false, pesanKosong: '',
     }));
-  });
-
-  it('tanggal jauh langsung terkirim; tanggal dekat menunggu alasan', () => {
-    const jauh = pasang(m.form.default, { userId: 1, libur: libur(geserHari(hariIni, 30)) });
-    kirimForm(jauh);
-    assert.equal(jauh.kiriman.length, 1);
-    assert.equal(jauh.kiriman[0].badan.sumber, 'SKB');
-
-    const dekat = pasang(m.form.default, { userId: 1, libur: libur(geserHari(hariIni, 3)) });
-    kirimForm(dekat);
-    assert.equal(dekat.kiriman.length, 0);
-    cariNama(dekat.render(), 'DialogAlasanLampau').props.onKonfirmasi('ralat SKB');
-    assert.equal(dekat.kiriman[0].alasan, 'ralat SKB');
   });
 
   it('tempel massal dengan tanggal lampau menunggu alasan', () => {

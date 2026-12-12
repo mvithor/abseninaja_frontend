@@ -61,6 +61,14 @@ export const NAMA_BULAN = [
 ];
 const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+/** Judul cadangan bila server mengirim judul kosong, `null`, atau hanya spasi. */
+export const JUDUL_AGENDA_CADANGAN = 'Agenda tanpa judul';
+/**
+ * Judul agenda untuk ditampilkan atau dibacakan. Judul berisi dipertahankan apa adanya (tanpa dipangkas); yang kosong,
+ * `null`, atau hanya spasi diganti `JUDUL_AGENDA_CADANGAN` sehingga tidak pernah tampil atau terbaca sebagai "null".
+ */
+export const judulAgendaTampil = (judul) => (String(judul ?? '').trim() ? String(judul) : JUDUL_AGENDA_CADANGAN);
+
 export const adalahYMD = (teks) => (
   typeof teks === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(teks) && ymdKeTanggal(teks) !== null
 );

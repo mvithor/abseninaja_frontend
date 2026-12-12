@@ -2,11 +2,14 @@
 // admin (libur). Komponen ini hanya menggambar dan meneruskan pilihan; data, dialog, dan penyimpanan ada di halaman.
 // Hari berisi tampil sebagai kotak berwarna sifat (latar tipis, titik di bawah angka) tanpa garis tepi; informasi
 // tidak hanya lewat warna: titik dan warna dilengkapi jumlah di sudut kartu dan nama aksesibel tiap hari.
-import { memo, useMemo } from 'react';
+import {
+  memo, useEffect, useMemo, useRef, useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, CircularProgress, Skeleton, Typography } from '@mui/material';
 import IkonStatus from './IkonStatus';
 import { warnaKotakHari } from './gayaTahun';
+import { pindahTanggal, tanggalAktif } from './rovingTahun';
 import { warnaIkon } from './susunKalender';
 import { HARI_SINGKAT, kisiTahun, warnaSifat } from './susunTahun';
 
@@ -64,15 +67,39 @@ const GalatTahun = ({ pesan, onCobaLagi }) => (
 
 GalatTahun.propTypes = { pesan: PropTypes.string, onCobaLagi: PropTypes.func.isRequired };
 
-const KartuBulan = memo(({
+// Diekspor hanya untuk uji sambungan; halaman memakai KisiTahun.
+export const KartuBulan = memo(({
   tahun, bulan, hariIni, hari, sel, jumlah, satuan, terkunci, namaHari, onBukaBulan, onPilihHari,
 }) => {
   const idJudul = `judul-bulan-${bulan.bulan}`;
+  // Roving tabindex per kartu: hanya tanggal aktif yang menjadi perhentian Tab (dan judul bulan); sisanya -1. Pilihan
+  // pemakai tinggal di kartu ini (tidak mengubah prop), jadi render ulang kartu lain dan `memo` tidak terganggu.
+  const [pilihan, setPilihan] = useState(null);
+  const aktif = tanggalAktif(bulan.hari, hariIni, pilihan);
+  const kartu = useRef(null);
+  // Tanggal tujuan gerak papan ketik; difokuskan sesudah render karena tombolnya baru boleh menerima fokus bila tabindex-nya sudah berganti.
+  const fokusKe = useRef(null);
+  useEffect(() => {
+    const tujuan = fokusKe.current;
+    if (!tujuan) return;
+    fokusKe.current = null;
+    kartu.current?.querySelector(`[data-ymd="${tujuan}"]`)?.focus();
+  });
+  const gerak = (e, ymd) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const tujuan = pindahTanggal(bulan.hari, ymd, e.key);
+    if (tujuan === null) return;
+    e.preventDefault();
+    if (tujuan === ymd) return;
+    fokusKe.current = tujuan;
+    setPilihan(tujuan);
+  };
   // Nama aksesibel dihitung ulang hanya bila fungsinya berganti (tahun atau penanda berubah), bukan tiap render.
   const namaTanggal = useMemo(() => bulan.hari.map((ymd) => namaHari(ymd)), [bulan, namaHari]);
   return (
     <Box
       component="section"
+      ref={kartu}
       aria-labelledby={idJudul}
       sx={{ minWidth: 0, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper' }}
     >
@@ -114,9 +141,13 @@ const KartuBulan = memo(({
               component="button"
               type="button"
               disabled={terkunci}
+              data-ymd={ymd}
+              tabIndex={ymd === aktif ? 0 : -1}
               aria-label={namaTanggal[i]}
               aria-current={sekarang ? 'date' : undefined}
               onClick={() => onPilihHari(ymd)}
+              onFocus={() => setPilihan(ymd)}
+              onKeyDown={(e) => gerak(e, ymd)}
               sx={(theme) => ({
                 ...gayaHari(theme, {
                   warna, hariIni: sekarang, libur: penanda.libur, redup: penanda.luarSemester && !isi,

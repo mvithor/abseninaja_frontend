@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BUTIR_MASSAL_MAKS, batasTahun, isianLibur, peringatanTanggal, susunBadanLibur, uraiTempelan, validasiLibur,
+  BUTIR_MASSAL_MAKS, NAMA_LIBUR_CADANGAN, batasTahun, isianLibur, namaLiburTampil, peringatanTanggal, susunBadanLibur, uraiTempelan, validasiLibur,
 } from './aturanLiburNasional.js';
 import { geserHari } from './aturanAgenda.js';
 
@@ -93,5 +93,24 @@ describe('kehati-hatian tanggal', () => {
   it('banyak tanggal diringkas', () => {
     const teks = peringatanTanggal(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'], hariIni);
     assert.match(teks, /dan 2 tanggal lain/);
+  });
+});
+
+describe('nama libur untuk ditampilkan', () => {
+  it('nama berisi dipakai (dirapikan spasinya)', () => {
+    assert.equal(namaLiburTampil('Tahun Baru Masehi'), 'Tahun Baru Masehi');
+    assert.equal(namaLiburTampil('  Idul Fitri '), 'Idul Fitri');
+  });
+
+  it('null, undefined, kosong, dan hanya spasi memakai nama cadangan, tidak pernah kata "null"', () => {
+    for (const kosong of [null, undefined, '', '   ']) {
+      assert.equal(namaLiburTampil(kosong), NAMA_LIBUR_CADANGAN);
+    }
+    assert.equal(NAMA_LIBUR_CADANGAN, 'Libur nasional');
+    assert.doesNotMatch(namaLiburTampil(null), /null/i);
+  });
+
+  it('nama berupa teks "null" yang sungguhan tidak diganti (kontrol positif)', () => {
+    assert.equal(namaLiburTampil('null'), 'null');
   });
 });
