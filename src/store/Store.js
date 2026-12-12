@@ -15,8 +15,7 @@ import CustomizerReducer from './customizer/CustomizerSlice';
 import sidebarReducer from './apps/sidebar/sidebarSlice';
 import userReducer from './apps/user/userSlice';
 import PendaftaranSekolah from './apps/pendaftaran-sekolah/pendaftaranSekolahSlice.jsx'
-
-
+import { buatKonfigPersist, hapusIrisanTakDisimpan } from './persistensi';
 
 const rootReducer = combineReducers({
   user: userReducer,
@@ -25,14 +24,10 @@ const rootReducer = combineReducers({
   pendaftaran: PendaftaranSekolah,
 });
 
-// Konfigurasi persistensi
-const persistConfig = {
-  key: 'root',
-  storage,
-  blacklist: ['someReducerToExclude'],
-};
-
-const persistedReducer = persistReducer(persistConfig, rootReducer);
+// Persistensi memakai daftar izin (store/persistensi.js): `pendaftaran` tidak disimpan, `user` hanya bidang sesi.
+// Sisa penyimpanan versi lama (yang masih memuat irisan pendaftaran) dibersihkan sekarang, sebelum rehidrasi.
+hapusIrisanTakDisimpan(typeof localStorage === 'undefined' ? null : localStorage);
+const persistedReducer = persistReducer(buatKonfigPersist(storage), rootReducer);
 
 export const store = configureStore({
   reducer: persistedReducer,

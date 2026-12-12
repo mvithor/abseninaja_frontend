@@ -1,5 +1,6 @@
 // redux/slices/pendaftaranSlice.js
 import { createSlice } from "@reduxjs/toolkit";
+import { clearUser } from "../user/userSlice";
 
 const initialState = {
   pendaftaranSekolah: [],
@@ -27,6 +28,11 @@ const pendaftaranSekolahSlice = createSlice({
         (pendaftaran) => pendaftaran.id !== action.payload
       );
     },
+  },
+  // Baris pendaftar (nama, alamat sekolah) milik sesi yang membacanya: sesi berakhir (keluar, keluar paksa, kedaluwarsa,
+  // dihentikan karena tab lain) mengosongkannya, sehingga akun berikutnya tidak melihat sisa data.
+  extraReducers: (builder) => {
+    builder.addCase(clearUser, () => initialState);
   },
 });
 

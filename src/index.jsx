@@ -16,6 +16,7 @@ import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
+import { KUNCI_PERSIST, pasangPenjagaSesi } from './utils/penjagaSesi';
 import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
 import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGuru';
 import PelacakRute from './utils/telemetri/PelacakRute';
@@ -41,12 +42,20 @@ const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
 pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala });
 // Kinerja Guru: akses ditolak, persona kepala berubah pada akun yang sama, dan audit peringkat gagal membuang hasil tersimpan.
-pasangPenjagaKinerjaGuru({
+pasangPenjagaKinerjaGuru({ store, queryClient });
+// Semua portal: sesi tab ini harus sama dengan sesi tersimpan. Tab lain keluar, ganti akun, atau memberi token baru: sesi tab
+// ini dihentikan lokal TANPA menulis ke penyimpanan bersama (persistor dijeda lebih dulu), lalu tab dimuat ulang dan merehidrasi.
+// Kedaluwarsa pasif (30 detik dan saat tab kembali aktif) berlaku untuk semua portal lewat clearUser, yang memicu pembersih
+// sesi di atas dan penjaga rute mengalihkan ke login.
+pasangPenjagaSesi({
   store,
   queryClient,
   targetPenyimpanan: window,
-  // Sesi tab ini berakhir (token kedaluwarsa tanpa aktivitas, atau akun berganti atau keluar di tab lain): clearUser memicu
-  // pembersih sesi di atas dan penjaga rute mengalihkan ke login.
+  targetDokumen: document,
+  bacaPenyimpanan: () => window.localStorage.getItem(KUNCI_PERSIST),
+  hentikanPenyimpanan: () => persistor.pause(),
+  lanjutkanPenyimpanan: () => persistor.persist(),
+  muatUlang: () => window.location.reload(),
   saatSesiBerakhir: () => store.dispatch(clearUser()),
 });
 const root = ReactDOM.createRoot(document.getElementById('root'));

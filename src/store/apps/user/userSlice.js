@@ -37,6 +37,9 @@ const initialState = {
   timezone_sekolah: 'Asia/Jakarta',
 };
 
+/** Keadaan awal (sesi kosong); dipakai transform persistensi untuk mengisi bidang yang tidak disimpan. */
+export const keadaanAwalUser = initialState;
+
 const userSlice = createSlice({
   name: 'user',
   initialState,

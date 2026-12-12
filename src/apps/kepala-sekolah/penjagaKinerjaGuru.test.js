@@ -1,7 +1,7 @@
 // Penjaga cache Kinerja Guru (DK-B): akses ditolak, persona kepala berubah pada id dan token yang sama, pindah portal,
 // respons terlambat, dan gagal tertutup sesudah AUDIT_GAGAL (dua urutan). Memakai QueryClient dan QueryObserver NYATA,
 // penyimpan Redux nyata dengan reducer pengguna nyata, dan klien HTTP tiruan.
-import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ import {
   JALUR_KINERJA, ambilPeringkat, infoGalatKinerja, naikkanGenerasiKonteks, kunciKinerjaGuru, kunciPerangkatAjar, kunciPeringkat, opsiKepatuhan, opsiPerangkatAjar, opsiPeringkat,
 } from './apiKinerjaGuru.js';
 import {
-  adalahKepalaAktif, bacaSesiDariPenyimpanan, bersihkanKinerjaGuru, kosongkanHasilPeringkat, pasangPenjagaKinerjaGuru,
+  adalahKepalaAktif, bersihkanKinerjaGuru, kosongkanHasilPeringkat, pasangPenjagaKinerjaGuru,
 } from './penjagaKinerjaGuru.js';
 import { penyimpanTenggat, akhiriSesiDashboardKepala } from './tenggat.js';
 
@@ -60,7 +60,7 @@ function lingkungan({
   };
   const lepasSesi = pasangPembersihCacheSesi({ store, queryClient: qc, saatBerakhir: akhiriSesiDashboardKepala });
   const lepasPenjaga = pasangPenjagaKinerjaGuru({
-    store, queryClient: qc, jedaPeriksaMs: 0, ...penjaga,
+    store, queryClient: qc, ...penjaga,
   });
   const pengamat = [];
   const amati = (opsi) => {
@@ -248,7 +248,8 @@ describe('KRITIS 1c: pindah dari portal kepala', () => {
   it('penjaga terpasang pada penyimpan dan cache aplikasi (index.jsx)', () => {
     const isi = readFileSync(join(fileURLToPath(new URL('../..', import.meta.url)), 'index.jsx'), 'utf8');
     assert.match(isi, /pasangPembersihCacheSesi\(\{ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala \}\)/);
-    assert.match(isi, /pasangPenjagaKinerjaGuru\(\{[\s\S]*store,[\s\S]*queryClient,[\s\S]*targetPenyimpanan: window,[\s\S]*saatSesiBerakhir: \(\) => store\.dispatch\(clearUser\(\)\)/);
+    assert.match(isi, /pasangPenjagaKinerjaGuru\(\{ store, queryClient \}\)/);
+    assert.match(isi, /pasangPenjagaSesi\(\{[\s\S]*store,[\s\S]*queryClient,[\s\S]*targetPenyimpanan: window,[\s\S]*targetDokumen: document,[\s\S]*hentikanPenyimpanan: \(\) => persistor\.pause\(\),[\s\S]*saatSesiBerakhir: \(\) => store\.dispatch\(clearUser\(\)\)/);
   });
 });
 
@@ -585,188 +586,5 @@ describe('pembersihan terpilih hanya untuk id pemilik konteks', () => {
     aktif.qc.setQueryData(kunciLain(1), { data: [], meta: {} });
     aktif.store.dispatch(sl.slice.clearUser());
     assert.equal(aktif.qc.getQueryCache().getAll().length, 0);
-  });
-});
-
-// ---------------------------------------------------------------------------------------------
-// Sesi berubah di tab lain (peristiwa storage) dan kedaluwarsa pasif
-// ---------------------------------------------------------------------------------------------
-
-/** Target peristiwa tiruan pengganti window: mencatat pendengar dan memancarkan peristiwa storage. */
-function targetTiruan() {
-  const pendengar = new Set();
-  return {
-    addEventListener: (jenis, fn) => { if (jenis === 'storage') pendengar.add(fn); },
-    removeEventListener: (jenis, fn) => { if (jenis === 'storage') pendengar.delete(fn); },
-    pancarkan: (peristiwa) => [...pendengar].forEach((fn) => fn(peristiwa)),
-    jumlah: () => pendengar.size,
-  };
-}
-/** Nilai `persist:root` seperti yang ditulis penyimpan sesi: tiap irisan berupa teks JSON di dalam JSON. */
-const nilaiPersist = (store) => JSON.stringify({ user: JSON.stringify(store.getState().user), customizer: '{}', _persist: '{"version":-1,"rehydrated":true}' });
-
-describe('sesi berubah di tab lain (peristiwa storage), dua store', () => {
-  /** Tab A (dipantau) dan tab B (tempat akun berubah), masing-masing store Redux nyata. */
-  function duaTab() {
-    const target = targetTiruan();
-    let berakhir = 0;
-    const tabA = lingkungan({ penjaga: { targetPenyimpanan: target, saatSesiBerakhir: () => { berakhir += 1; aktifA.store.dispatch(sl.slice.clearUser()); } } });
-    const aktifA = tabA;
-    const tabB = configureStore({ reducer: { user: sl.slice.default } });
-    return { target, tabA, tabB, berakhir: () => berakhir };
-  }
-  let dua;
-  afterEach(() => { dua?.tabA.bongkar(); dua = null; aktif = null; });
-
-  async function hangatkan(tab) {
-    const a = tab.amati(tab.peringkat(1));
-    await tunggu(tab.qc);
-    a.destroy();
-    assert.equal(ada(tab.qc, 1), true);
-  }
-
-  it('login akun lain di tab B: tab A membuang peringkat, mengakhiri sesinya, dan tidak membuat GET baru', async () => {
-    dua = duaTab();
-    await hangatkan(dua.tabA);
-    const sebelum = dua.tabA.panggilan.length;
-    dua.tabB.dispatch(sl.slice.setUser({ name: 'Akun B', role: 'pegawai', userId: 99, accessToken: buatToken(), daftarPersona: [KEPALA] }));
-    dua.target.pancarkan({ key: 'persist:root', newValue: nilaiPersist(dua.tabB), oldValue: null });
-    assert.equal(ada(dua.tabA.qc, 1), false, 'hasil dibuang dari cache');
-    assert.equal(dua.berakhir(), 1);
-    assert.equal(dua.tabA.store.getState().user.accessToken, null, 'sesi tab A berakhir lewat jalur yang sudah ada');
-    assert.equal(dua.tabA.qc.getQueryCache().getAll().length, 0);
-    await tunggu(dua.tabA.qc);
-    assert.equal(dua.tabA.panggilan.length, sebelum, 'tanpa GET baru');
-  });
-
-  it('observer aktif di tab A kehilangan hasilnya dan tidak menerima respons yang masih berjalan', async () => {
-    let lepas;
-    const gerbang = new Promise((r) => { lepas = r; });
-    const target = targetTiruan();
-    aktif = lingkungan({ jawab: async () => { await gerbang; return barisSukses(1); }, penjaga: { targetPenyimpanan: target, saatSesiBerakhir: () => {} } });
-    const p = aktif.amati(aktif.peringkat(1));
-    await new Promise((r) => { setTimeout(r, 15); });
-    target.pancarkan({ key: 'persist:root', newValue: null });
-    lepas();
-    await new Promise((r) => { setTimeout(r, 40); });
-    assert.equal(p.getCurrentResult().data, undefined);
-    assert.equal(ada(aktif.qc, 1), false);
-  });
-
-  it('keluar di tab B (user kosong), kunci dihapus (newValue null), dan storage.clear (key null): sesi tab A berakhir', async () => {
-    for (const peristiwa of [
-      () => { const b = configureStore({ reducer: { user: sl.slice.default } }); return { key: 'persist:root', newValue: nilaiPersist(b) }; },
-      () => ({ key: 'persist:root', newValue: null }),
-      () => ({ key: null, newValue: null }),
-      () => ({ key: 'persist:root', newValue: '{bukan json' }),
-    ]) {
-      dua = duaTab();
-      await hangatkan(dua.tabA);
-      dua.target.pancarkan(peristiwa());
-      assert.equal(dua.berakhir(), 1);
-      assert.equal(ada(dua.tabA.qc, 1), false);
-      dua.tabA.bongkar();
-      dua = null;
-    }
-  });
-
-  it('akun sama dan token sama (irisan lain berubah): tidak ada pembersihan', async () => {
-    dua = duaTab();
-    await hangatkan(dua.tabA);
-    dua.target.pancarkan({ key: 'persist:root', newValue: nilaiPersist(dua.tabA.store) });
-    assert.equal(ada(dua.tabA.qc, 1), true);
-    assert.equal(dua.berakhir(), 0);
-  });
-
-  it('akun sama tetapi token baru: hasil dibuang tanpa mengakhiri sesi', async () => {
-    dua = duaTab();
-    await hangatkan(dua.tabA);
-    const baru = configureStore({ reducer: { user: sl.slice.default } });
-    baru.dispatch(sl.slice.setUser({ name: 'Kepala Uji', role: 'pegawai', userId: USER, accessToken: `${buatToken()}baru`, daftarPersona: [KEPALA] }));
-    dua.target.pancarkan({ key: 'persist:root', newValue: nilaiPersist(baru) });
-    assert.equal(ada(dua.tabA.qc, 1), false);
-    assert.equal(dua.berakhir(), 0);
-    assert.ok(dua.tabA.store.getState().user.accessToken);
-  });
-
-  it('kunci lain diabaikan; pendengar dilepas bersama penjaga', async () => {
-    dua = duaTab();
-    await hangatkan(dua.tabA);
-    dua.target.pancarkan({ key: 'persist:lain', newValue: null });
-    dua.target.pancarkan({ key: 'tema', newValue: null });
-    assert.equal(ada(dua.tabA.qc, 1), true);
-    assert.equal(dua.target.jumlah(), 1);
-    dua.tabA.bongkar();
-    assert.equal(dua.target.jumlah(), 0);
-    dua = null;
-  });
-
-  it('tab non-kepala tidak terpengaruh peristiwa storage', async () => {
-    const target = targetTiruan();
-    let berakhir = 0;
-    aktif = lingkungan({ persona: [GURU], penjaga: { targetPenyimpanan: target, saatSesiBerakhir: () => { berakhir += 1; } } });
-    target.pancarkan({ key: 'persist:root', newValue: null });
-    assert.equal(berakhir, 0);
-  });
-
-  it('bacaSesiDariPenyimpanan: bentuk persist nyata dan masukan rusak', () => {
-    assert.deepEqual(bacaSesiDariPenyimpanan(JSON.stringify({ user: JSON.stringify({ userId: 7, accessToken: 'x' }) })), { userId: 7, accessToken: 'x' });
-    assert.deepEqual(bacaSesiDariPenyimpanan(JSON.stringify({ user: { userId: 7, accessToken: 'x' } })), { userId: 7, accessToken: 'x' });
-    [null, undefined, '', '{', '[]', JSON.stringify({}), JSON.stringify({ user: 'bukan-json' }), JSON.stringify({ user: '5' })].forEach((v) => {
-      assert.equal(bacaSesiDariPenyimpanan(v), null, String(v));
-    });
-  });
-});
-
-describe('kedaluwarsa pasif: halaman dibiarkan terbuka sampai token lewat exp', () => {
-  const lewatkanWaktu = (detik) => {
-    const asli = Date.now();
-    mock.method(Date, 'now', () => asli + detik * 1000);
-  };
-
-  it('token kedaluwarsa: hasil dibuang, sesi berakhir lewat jalur yang sudah ada, tanpa GET baru', async () => {
-    aktif = lingkungan({ penjaga: { jedaPeriksaMs: 10, saatSesiBerakhir: () => aktif.store.dispatch(sl.slice.clearUser()) } });
-    const a = aktif.amati(aktif.peringkat(1));
-    await tunggu(aktif.qc);
-    assert.ok(a.getCurrentResult().data);
-    const sebelum = aktif.panggilan.length;
-    lewatkanWaktu(3 * 3600);
-    await new Promise((r) => { setTimeout(r, 60); });
-    mock.restoreAll();
-    assert.equal(aktif.store.getState().user.accessToken, null, 'sesi berakhir tanpa menunggu permintaan berikutnya');
-    assert.equal(aktif.qc.getQueryCache().getAll().length, 0, 'cache kosong');
-    // Perubahan state Redux membuat komponen dirender ulang dengan id kosong: kueri tidak aktif, tidak ada hasil, tidak ada GET.
-    a.setOptions({ ...opsiPeringkat({ klien: aktif.klien, userId: aktif.store.getState().user.userId, masukan: masukanHalaman(1) }), gcTime: Infinity });
-    assert.equal(a.getCurrentResult().data, undefined, 'tampilan dikosongkan');
-    await tunggu(aktif.qc);
-    assert.equal(aktif.panggilan.length, sebelum);
-  });
-
-  it('token masih berlaku: tidak ada pembersihan', async () => {
-    let berakhir = 0;
-    aktif = lingkungan({ penjaga: { jedaPeriksaMs: 10, saatSesiBerakhir: () => { berakhir += 1; } } });
-    const a = aktif.amati(aktif.peringkat(1));
-    await tunggu(aktif.qc);
-    await new Promise((r) => { setTimeout(r, 60); });
-    assert.equal(berakhir, 0);
-    assert.ok(a.getCurrentResult().data);
-  });
-
-  it('akun non-kepala: perilaku kedaluwarsa tidak diubah penjaga ini', async () => {
-    let berakhir = 0;
-    aktif = lingkungan({ persona: [GURU], penjaga: { jedaPeriksaMs: 10, saatSesiBerakhir: () => { berakhir += 1; } } });
-    lewatkanWaktu(3 * 3600);
-    await new Promise((r) => { setTimeout(r, 50); });
-    mock.restoreAll();
-    assert.equal(berakhir, 0);
-  });
-
-  it('pewaktu dilepas bersama penjaga dan jeda 0 mematikannya', async () => {
-    let berakhir = 0;
-    aktif = lingkungan({ penjaga: { jedaPeriksaMs: 0, saatSesiBerakhir: () => { berakhir += 1; } } });
-    lewatkanWaktu(3 * 3600);
-    await new Promise((r) => { setTimeout(r, 40); });
-    mock.restoreAll();
-    assert.equal(berakhir, 0);
   });
 });
