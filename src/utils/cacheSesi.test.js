@@ -167,6 +167,46 @@ describe('pasangPembersihCacheSesi', () => {
     lepas();
   });
 
+  it('sesi berakhir membuang sisa penyimpanan fitur dummy (pembekalan-pkl-plan-v1) dan membiarkan kunci lain', () => {
+    const isi = new Map([['pembekalan-pkl-plan-v1', '{"rencana":"nama murid"}'], ['kunci-lain', '1']]);
+    const asli = globalThis.localStorage;
+    globalThis.localStorage = { clear: () => {}, removeItem: (k) => { isi.delete(k); }, getItem: (k) => isi.get(k) ?? null };
+    try {
+      dispatch(m.aksi.setUser(A));
+      const lepas = pasang();
+      dispatch(m.aksi.setDaftarPersona([]));
+      assert.equal(isi.has('pembekalan-pkl-plan-v1'), true, 'pembaruan biasa tidak menghapusnya');
+      dispatch(m.aksi.clearUser());
+      assert.equal(isi.has('pembekalan-pkl-plan-v1'), false);
+      assert.equal(isi.get('kunci-lain'), '1');
+      lepas();
+      // Akun berganti tanpa keluar lebih dulu juga menghapusnya.
+      isi.set('pembekalan-pkl-plan-v1', 'sisa');
+      dispatch(m.aksi.setUser(A));
+      const lepas2 = pasang();
+      dispatch(m.aksi.setUser(B));
+      assert.equal(isi.has('pembekalan-pkl-plan-v1'), false);
+      lepas2();
+    } finally {
+      globalThis.localStorage = asli;
+    }
+  });
+
+  it('penyimpanan yang melempar atau tidak ada tidak menggagalkan pembersihan sesi', async () => {
+    const asli = globalThis.localStorage;
+    globalThis.localStorage = { clear: () => {}, removeItem: () => { throw new Error('diblokir'); } };
+    try {
+      dispatch(m.aksi.setUser(A));
+      const lepas = pasang();
+      const terkirim = await isiCache();
+      dispatch(m.aksi.clearUser());
+      await cacheKosong(terkirim);
+      lepas();
+    } finally {
+      globalThis.localStorage = asli;
+    }
+  });
+
   it('aplikasi memasangnya pada store dan klien kueri yang dipakai', () => {
     const sumber = readFileSync(new URL('../index.jsx', import.meta.url), 'utf8');
     assert.match(sumber, /^pasangPembersihCacheSesi\(\{ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala \}\);$/m);

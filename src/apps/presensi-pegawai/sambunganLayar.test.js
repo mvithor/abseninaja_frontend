@@ -18,6 +18,7 @@ before(async () => {
       jam: 'src/apps/presensi-pegawai/admin/DialogJamKerja.jsx',
       riwayatDialog: 'src/apps/presensi-pegawai/kepala/DialogRiwayatPegawai.jsx',
       panel: 'src/apps/presensi-pegawai/PanelKeadaan.jsx',
+      cache: 'src/utils/cacheSesi.js',
       daftarRiwayat: 'src/apps/presensi-pegawai/DaftarRiwayat.jsx',
     },
     {
@@ -718,7 +719,8 @@ describe('DaftarJamKerja: hapus', () => {
     let pohon = s.pohon();
     tombolHapus(pohon, 'Hapus periode khusus').props.onClick({ currentTarget: elemenTiruan() });
     s.pohon();
-    s.mutasiDibuat.at(-1).onSuccess();
+    // Konteks dari onMutate (jagaMutasiSesi): jawaban dari sesi yang sama berjalan normal.
+    s.mutasiDibuat.at(-1).onSuccess(undefined, undefined, { generasiSesi: m.cache.ambilGenerasiSesi() });
     pohon = s.pohon();
     assert.equal(cariNama(pohon, 'DialogKonfirmasi').props.buka, false);
     assert.match(teksPohon(pohon), /Jam kerja dihapus\./);
@@ -733,7 +735,7 @@ describe('DaftarJamKerja: hapus', () => {
     let pohon = s.pohon();
     tombolHapus(pohon, 'Hapus periode khusus').props.onClick({ currentTarget: elemenTiruan() });
     s.pohon();
-    s.mutasiDibuat.at(-1).onError(galatHttp(503, { msg: 'Layanan presensi sementara tidak tersedia.' }));
+    s.mutasiDibuat.at(-1).onError(galatHttp(503, { msg: 'Layanan presensi sementara tidak tersedia.' }), undefined, { generasiSesi: m.cache.ambilGenerasiSesi() });
     pohon = s.pohon();
     assert.match(teksPohon(pohon), /Layanan sementara tidak tersedia/);
     assert.equal(s.qc.getQueryState(['presensi-pengaturan', 7, 'jam-kerja']).isInvalidated, true);
