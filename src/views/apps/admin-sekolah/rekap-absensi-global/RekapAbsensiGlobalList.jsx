@@ -32,6 +32,7 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import RekapAbsensiGlobalTable from 'src/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalTable';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { LOCALE_TEKS_DATAGRID } from './localeTeksDataGrid';
+import { opsiRekapKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 
 // Fungsi untuk mendapatkan tanggal awal dan akhir bulan ini
 const getStartOfMonth = () => {
@@ -69,25 +70,7 @@ const RekapAbsensiList = () => {
   const [downloadFormat, setDownloadFormat] = useState('pdf');
 
   // Fetch data kelas
-  const { data: kelasRekap = [], isLoading, isError } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: async () => {
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/wali-kelas/by-kelas');
-      const sortedData = response.data.data.sort((a, b) => {
-        const extractLevel = (kelas) => {
-          if (kelas.startsWith("VII")) return 7;
-          if (kelas.startsWith("VIII")) return 8;
-          if (kelas.startsWith("IX")) return 9;
-          return 99;
-        };
-        const levelA = extractLevel(a.nama_kelas);
-        const levelB = extractLevel(b.nama_kelas);
-        if (levelA !== levelB) return levelA - levelB;
-        return a.nama_kelas.localeCompare(b.nama_kelas);
-      });
-      return sortedData;
-    },
-  });
+  const { data: kelasRekap = [], isLoading, isError } = useQuery(opsiRekapKelas(axiosInstance));
 
   // Fetch laporan saat modal dibuka
   const fetchLaporan = async (kelasId, startDate, endDate) => {

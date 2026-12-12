@@ -8,6 +8,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const TambahWaliKelasForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
@@ -27,13 +28,7 @@ const TambahWaliKelasForm = ({ setSuccess, setError }) => {
     });
 
     // Fetch kelas
-    const { data: kelasOptions = [], isError: kelasError } = useQuery({
-        queryKey: ["kelasOptions"],
-        queryFn: async () => {
-            const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-            return response.data.data;
-        }
-    });
+    const { data: kelasOptions = [], isError: kelasError } = useQuery(opsiKelasDropdown(axiosInstance));
 
     const mutation = useMutation({
         mutationKey: ["tambahWaliKelas"],

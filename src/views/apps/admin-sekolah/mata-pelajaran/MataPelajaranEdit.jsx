@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import MataPelajaranEditForm from "src/apps/admin-sekolah/mata-pelajaran/Edit/MataPelajaranEditForm";
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchMataPelajaranById = async (id) => {
     try {
@@ -19,10 +20,6 @@ const fetchMataPelajaranById = async (id) => {
     }
 };
 
-const fetchKelasOptions = async () => {
-    const res = await axiosInstance.get(`/api/v1/admin-sekolah/dropdown/kelas`);
-    return res?.data?.data || [];
-};
 
 const MataPelajaranEdit = () => {
     const { id } = useParams();
@@ -42,10 +39,7 @@ const MataPelajaranEdit = () => {
         queryFn: () => fetchMataPelajaranById(id)
     });
 
-    const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery({
-        queryKey: ['kelasOptions'],
-        queryFn: fetchKelasOptions,
-    });
+    const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery(opsiKelasDropdown(axiosInstance));
 
     useEffect(() => {
         if (data) {

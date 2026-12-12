@@ -6,6 +6,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const WaliKelasEditForm = ({
     waliKelasData,
@@ -22,13 +23,7 @@ const WaliKelasEditForm = ({
         }
     });
 
-    const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery({
-        queryKey: ["kelasOptions"],
-        queryFn: async () => {
-            const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-            return response.data.data;
-        }
-    });
+    const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery(opsiKelasDropdown(axiosInstance));
 
     if (isLoading || isPegawaiLoading || isKelasLoading) {
         return (

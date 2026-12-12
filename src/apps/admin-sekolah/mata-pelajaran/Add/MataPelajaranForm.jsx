@@ -9,6 +9,7 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import { IconBook2, IconNumbers } from '@tabler/icons-react'; 
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const TambahMataPelajaranForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
@@ -21,13 +22,7 @@ const TambahMataPelajaranForm = ({ setSuccess, setError }) => {
   const [useAllClasses, setUseAllClasses] = useState(true);
   const [selectedKelas, setSelectedKelas] = useState([]); 
 
-  const kelasQuery = useQuery({
-    queryKey: ['kelas-list'],
-    queryFn: async () => {
-      const res = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-      return Array.isArray(res.data?.data) ? res.data.data : [];
-    }
-  });
+  const kelasQuery = useQuery(opsiKelasDropdown(axiosInstance));
 
   const mutation = useMutation({
     mutationKey: ["tambahMapel"],

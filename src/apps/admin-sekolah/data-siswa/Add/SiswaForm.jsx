@@ -37,6 +37,7 @@ import {
   teksHasilPeriksaMurid,
   validasiNamaMurid,
 } from './tambahSiswaHelper';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const DAFTAR_KOSONG = [];
 const KUNCI_PERIKSA_MURID = Object.freeze([AWALAN_KUERI_PERIKSA_MURID]);
@@ -82,14 +83,7 @@ const TambahSiswaForm = ({ setSuccess, setError }) => {
     return () => clearTimeout(timer);
   }, [sudahBerhasil, navigate]);
 
-  const { data: kelasOptions = DAFTAR_KOSONG, isError: kelasError } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: async () => {
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-      return Array.isArray(response.data?.data) ? response.data.data : [];
-    },
-    refetchOnWindowFocus: false,
-  });
+  const { data: kelasOptions = DAFTAR_KOSONG, isError: kelasError } = useQuery(opsiKelasDropdown(axiosInstance, { refetchOnWindowFocus: false }));
 
   const mutation = useMutation({
     ...OPSI_MUTASI_TAMBAH_SISWA,

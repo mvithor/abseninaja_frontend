@@ -14,11 +14,8 @@ import {
 } from '@mui/material';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
-const fetchKelasOptions = async () => {
-  const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-  return response?.data?.data || [];
-};
 
 const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess }) => {
   const queryClient = useQueryClient();
@@ -42,11 +39,7 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
     isLoading: isKelasLoading,
     isError: isKelasError,
     error: kelasLoadError,
-  } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: fetchKelasOptions,
-    enabled: open === true,
-  });
+  } = useQuery(opsiKelasDropdown(axiosInstance, { enabled: open === true }));
 
   const filteredOptions = useMemo(
     () => (kelasOptions || []).filter((k) => String(k.id) !== String(fromKelasId)),

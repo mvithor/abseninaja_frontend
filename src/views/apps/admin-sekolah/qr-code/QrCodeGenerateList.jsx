@@ -26,6 +26,7 @@ import {
 } from 'src/apps/admin-sekolah/qr-code/kartuPelajar';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const LARIK_KOSONG = Object.freeze([]);
 
@@ -49,13 +50,7 @@ const QrCodeGenerateList = () => {
     isLoading: loadingKelas,
     isError: isErrorKelas,
     error: errorKelas,
-  } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: async () => {
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-      return response.data.data;
-    },
-  });
+  } = useQuery(opsiKelasDropdown(axiosInstance));
 
   // Fetch siswa
   const {

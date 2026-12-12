@@ -33,6 +33,7 @@ import KelasTable from "src/apps/admin-sekolah/kelas/List/KelasTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
+import { usangkanOpsiKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchKelas = async () => {
     try {
@@ -83,6 +84,7 @@ const KelasList = () => {
         },
         onSuccess: (data) => {
           queryClient.invalidateQueries({ queryKey: ['kelas'] });
+          usangkanOpsiKelas(queryClient);
           dispatchHapus({
             type: 'SET_SUKSES',
             pesan: data.msg || 'Kelas berhasil ditandai lulus. Seluruh siswa dipindahkan ke data alumni.',
@@ -105,6 +107,7 @@ const KelasList = () => {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['kelas'] });
+          usangkanOpsiKelas(queryClient);
             const hasil = bacaHasilHapus(data, { pesanBawaan: "Kelas berhasil dihapus" });
             dispatchHapus({ type: 'HAPUS_BERHASIL', pesan: hasil.pesan });
             setError("");
@@ -118,6 +121,7 @@ const KelasList = () => {
             setError('');
             if (perluMuatUlangSetelahGalatHapus(penolakan)) {
                 queryClient.invalidateQueries({ queryKey: ['kelas'] });
+          usangkanOpsiKelas(queryClient);
             }
         },
         onSettled: () => {

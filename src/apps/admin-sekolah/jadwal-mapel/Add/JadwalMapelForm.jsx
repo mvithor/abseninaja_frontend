@@ -8,6 +8,7 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const SlotRow = ({
   namaHari,
@@ -145,10 +146,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   const fetchData = async (url) => (await axiosInstance.get(url)).data.data;
 
   // 🔹 Dropdown Kelas
-  const { data: kelasOptions = [] } = useQuery({
-    queryKey: ["kelasOptions"],
-    queryFn: () => fetchData("/api/v1/admin-sekolah/dropdown/kelas"),
-  });
+  const { data: kelasOptions = [] } = useQuery(opsiKelasDropdown(axiosInstance));
 
   // 🔹 Dropdown Waktu (per sekolah, berisi hari_id di tiap item)
   const { data: waktuOptions = [] } = useQuery({

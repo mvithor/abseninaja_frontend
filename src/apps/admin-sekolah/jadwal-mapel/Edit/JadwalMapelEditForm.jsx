@@ -15,6 +15,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useEffect, useMemo } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetcher = async (url) => (await axiosInstance.get(url)).data.data;
 const strEq = (a, b) => String(a ?? "") === String(b ?? "");
@@ -51,10 +52,7 @@ const JadwalMapelEditForm = ({
   handleCancel,
   isLoading,
 }) => {
-  const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery({
-    queryKey: ["kelasOptions"],
-    queryFn: () => fetcher("/api/v1/admin-sekolah/dropdown/kelas"),
-  });
+  const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery(opsiKelasDropdown(axiosInstance));
 
   const { data: waktuOptions = [], isLoading: isWaktuLoading } = useQuery({
     queryKey: ["waktuOptions"],

@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import TingkatEditForm from "src/apps/admin-sekolah/tingkat/Edit/TingkatEditForm";
+import { usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchTingkatById = async (id) => {
     try {
@@ -49,6 +50,7 @@ const TingkatEdit = () => {
             setSuccess(data.msg);
             setTingkatData(data)
             queryClient.invalidateQueries({ queryKey: ['tingkatKelas', id] });
+            usangkanOpsiTingkat(queryClient);
             setTimeout(() => {
                 navigate('/dashboard/admin-sekolah/tingkat');
             }, 3000);
