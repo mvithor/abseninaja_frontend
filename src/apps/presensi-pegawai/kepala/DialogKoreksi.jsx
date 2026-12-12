@@ -1,0 +1,154 @@
+// Dialog koreksi presensi oleh kepala sekolah. Jam diisi sebagai jam dinding sekolah dan dikirim sebagai timestamp
+// dengan offset zona sekolah. Server tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH, 404 TIDAK_DITEMUKAN): `msg`-nya
+// ditampilkan di dalam dialog. Tombol terkunci selama mengirim.
+import { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormHelperText, Typography,
+} from '@mui/material';
+import axiosInstance from 'src/utils/axiosInstance';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
+import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
+import { hmKeTanggal, jamKeHM, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import { PESAN_HASIL_TIDAK_PASTI, bacaGalat, kirimKoreksi } from '../apiPresensiPegawai';
+import { PANJANG_ALASAN_KOREKSI, hariIniDiZona, validasiAlasan, validasiKoreksi } from '../aturanPresensi';
+
+const DialogKoreksi = ({
+  buka, nama, pegawaiId, zona, awal, onTutup, onBerhasil,
+}) => {
+  const queryClient = useQueryClient();
+  const hariIni = hariIniDiZona(zona);
+  const [tanggal, setTanggal] = useState(awal?.tanggal ?? hariIni);
+  const [masuk, setMasuk] = useState(awal?.masuk ?? '');
+  const [pulang, setPulang] = useState(awal?.pulang ?? '');
+  const [alasan, setAlasan] = useState('');
+  const [galat, setGalat] = useState({});
+  const [galatServer, setGalatServer] = useState('');
+  const sedangKirim = useRef(false);
+  const hitung = validasiAlasan(alasan).jumlah;
+
+  const mutasi = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationFn: (badan) => kirimKoreksi(axiosInstance, badan),
+    onSuccess: (hasil) => {
+      // Server menyarankan memuat ulang riwayat agar lapisan izin ikut tampil; rekap ikut dimuat ulang.
+      queryClient.invalidateQueries({ queryKey: ['kehadiran-pegawai'] });
+      onBerhasil(hasil);
+    },
+    onError: (err) => {
+      const info = bacaGalat(err);
+      setGalatServer(info.hasilTidakPasti ? PESAN_HASIL_TIDAK_PASTI : info.pesan);
+      if (info.hasilTidakPasti) queryClient.invalidateQueries({ queryKey: ['kehadiran-pegawai'] });
+    },
+    onSettled: () => { sedangKirim.current = false; },
+  });
+  const mengirim = mutasi.isPending;
+
+  const simpan = () => {
+    if (sedangKirim.current || mengirim) return;
+    setGalatServer('');
+    const hasil = validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan }, zona);
+    setGalat(hasil.galat);
+    if (!hasil.badan) return;
+    sedangKirim.current = true;
+    mutasi.mutate(hasil.badan);
+  };
+
+  const tutup = () => { if (!mengirim) onTutup(); };
+
+  return (
+    <Dialog open={buka} onClose={tutup} fullWidth maxWidth="sm" aria-labelledby="judul-koreksi" scroll="paper">
+      <DialogTitle id="judul-koreksi" sx={{ pb: 0.5 }}>Koreksi presensi</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{nama}</Typography>
+
+        <CustomFormLabel htmlFor="koreksi-tanggal" sx={{ mt: 2 }}>Tanggal</CustomFormLabel>
+        <IsianTanggalString
+          id="koreksi-tanggal"
+          nilai={tanggal}
+          onChange={setTanggal}
+          maxDate={ymdKeTanggal(hariIni)}
+          disabled={mengirim}
+          error={Boolean(galat.tanggal)}
+          helperText={galat.tanggal}
+        />
+
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
+          <Box>
+            <CustomFormLabel htmlFor="koreksi-masuk">Jam masuk</CustomFormLabel>
+            <PemilihJam
+              id="koreksi-masuk"
+              value={hmKeTanggal(masuk)}
+              onChange={(d) => setMasuk(jamKeHM(d) ?? '')}
+              disabled={mengirim}
+              error={Boolean(galat.masuk)}
+              helperText={galat.masuk}
+            />
+          </Box>
+          <Box>
+            <CustomFormLabel htmlFor="koreksi-pulang">Jam pulang (opsional)</CustomFormLabel>
+            <PemilihJam
+              id="koreksi-pulang"
+              value={hmKeTanggal(pulang)}
+              onChange={(d) => setPulang(jamKeHM(d) ?? '')}
+              disabled={mengirim}
+              error={Boolean(galat.pulang)}
+              helperText={galat.pulang}
+              slotProps={{ field: { clearable: true, onClear: () => setPulang('') } }}
+            />
+          </Box>
+        </Box>
+        <FormHelperText sx={{ mt: 0.5 }}>Jam dibaca menurut zona waktu sekolah.</FormHelperText>
+
+        <CustomFormLabel htmlFor="koreksi-alasan">Alasan koreksi</CustomFormLabel>
+        <CustomTextField
+          id="koreksi-alasan"
+          fullWidth
+          multiline
+          minRows={3}
+          value={alasan}
+          onChange={(e) => setAlasan(e.target.value)}
+          disabled={mengirim}
+          error={Boolean(galat.alasan)}
+          helperText={galat.alasan ?? `${hitung} dari ${PANJANG_ALASAN_KOREKSI.maks} karakter (minimal ${PANJANG_ALASAN_KOREKSI.min})`}
+        />
+
+        <Alert severity="info" sx={{ mt: 2 }}>Koreksi dicatat dan pegawai diberi tahu.</Alert>
+        <Box role="alert" aria-live="assertive">
+          {galatServer && <Alert severity="error" sx={{ mt: 2 }}>{galatServer}</Alert>}
+        </Box>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2, gap: 1, flexWrap: 'wrap' }}>
+        <Button variant="outlined" color="secondary" onClick={tutup} disabled={mengirim} sx={{ minHeight: 44 }}>
+          Batal
+        </Button>
+        <Button
+          variant="contained"
+          onClick={simpan}
+          disabled={mengirim}
+          aria-disabled={mengirim}
+          startIcon={mengirim ? <CircularProgress size={18} color="inherit" aria-hidden="true" /> : null}
+          sx={{ minHeight: 44 }}
+        >
+          {mengirim ? 'Menyimpan...' : 'Simpan koreksi'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+DialogKoreksi.propTypes = {
+  buka: PropTypes.bool.isRequired,
+  nama: PropTypes.string,
+  pegawaiId: PropTypes.number,
+  zona: PropTypes.string.isRequired,
+  awal: PropTypes.shape({ tanggal: PropTypes.string, masuk: PropTypes.string, pulang: PropTypes.string }),
+  onTutup: PropTypes.func.isRequired,
+  onBerhasil: PropTypes.func.isRequired,
+};
+
+export default DialogKoreksi;
