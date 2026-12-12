@@ -8,6 +8,11 @@ export const PESAN_SUKSES_WEB = 'Akun sudah aktif. Silakan masuk lewat web Absen
 export const PESAN_GALAT_TAUTAN_AKTIVASI = 'Link aktivasi tidak valid atau sudah kadaluarsa.';
 export const PANJANG_MIN_SANDI = 8;
 export const PANJANG_MAKS_BYTE_SANDI = 72;
+// Tag meta selama halaman aktivasi aktif: tautan memuat token (kredensial 24 jam), jadi tanpa Referer dan tanpa indeks.
+export const META_AKTIVASI = Object.freeze([['referrer', 'no-referrer'], ['robots', 'noindex,nofollow']]);
+export const KUNCI_KUERI_FORM_AKTIVASI = 'activation-form';
+export const URL_KIRIM_AKTIVASI = '/api/v1/aktivasi';
+export const PESAN_GALAT_AKTIVASI_UMUM = 'Terjadi kesalahan saat aktivasi akun.';
 export const KETERANGAN_SANDI_BARU =
   'Minimal 8 karakter dan maksimal 72 (huruf beraksen dan emoji dihitung lebih dari satu), '
   + 'memuat huruf dan angka, tidak boleh satu karakter berulang.';
@@ -37,7 +42,31 @@ export const bacaPesanGalatAktivasi = (error) => {
   const data = error?.response?.data;
   const msg = typeof data?.msg === 'string' ? data.msg.trim() : '';
   const message = typeof data?.message === 'string' ? data.message.trim() : '';
-  return bahasaLayar(msg || message) || 'Terjadi kesalahan saat aktivasi akun.';
+  return bahasaLayar(msg || message) || PESAN_GALAT_AKTIVASI_UMUM;
+};
+
+const sembunyikan = (teks, rahasia) => rahasia.reduce(
+  (hasil, nilai) => (typeof nilai === 'string' && nilai !== '' ? hasil.split(nilai).join('[disembunyikan]') : hasil),
+  teks,
+);
+
+/**
+ * Galat yang aman disimpan TanStack, ditampilkan, dan dilaporkan. Objek galat axios membawa `config.url` (token pada
+ * jalur validasi) dan `config.data` (sandi dan token pada kiriman aktivasi); di sini hanya status dan teks server yang
+ * dipertahankan, dengan semua nilai di `rahasia` (token, sandi) disamarkan dari teksnya.
+ */
+export const galatAktivasiAman = (error, ...rahasia) => {
+  const data = error?.response?.data;
+  const bersih = {};
+  if (typeof data?.msg === 'string') bersih.msg = sembunyikan(data.msg, rahasia);
+  if (typeof data?.message === 'string') bersih.message = sembunyikan(data.message, rahasia);
+  const status = Number.isInteger(error?.response?.status) ? error.response.status : null;
+  const teks = bersih.msg ?? bersih.message
+    ?? (typeof error?.message === 'string' ? sembunyikan(error.message, rahasia) : PESAN_GALAT_AKTIVASI_UMUM);
+  const galat = new Error(teks);
+  galat.name = 'GalatAktivasi';
+  if (status !== null || Object.keys(bersih).length > 0) galat.response = { status, data: bersih };
+  return galat;
 };
 
 export const adalahTokenAktivasiValid = (token) => {
@@ -53,6 +82,45 @@ export const buatUrlFormAktivasi = (token) => {
   }
   return `/api/v1/aktivasi/${encodeURIComponent(token)}`;
 };
+
+/**
+ * Opsi kueri validasi tautan. `gcTime: 0`: token (ada di kunci) dan email hasil validasi tidak tinggal di cache TanStack
+ * sesudah halaman dilepas. `aktif` bernilai false sesudah aktivasi berhasil supaya kueri tidak diulang.
+ */
+export const opsiKueriFormAktivasi = ({ klien, token, aktif = true }) => ({
+  queryKey: [KUNCI_KUERI_FORM_AKTIVASI, token],
+  queryFn: async () => {
+    try {
+      const respons = await klien.get(buatUrlFormAktivasi(token));
+      return respons.data;
+    } catch (galat) {
+      throw galatAktivasiAman(galat, token);
+    }
+  },
+  enabled: adalahTokenAktivasiValid(token) && aktif,
+  gcTime: 0,
+  retry: false,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+});
+
+/**
+ * Opsi mutasi kirim aktivasi. `gcTime: 0` dan galat yang sudah dibersihkan; pemanggil memanggil `reset()` sesudah selesai
+ * agar variabel (token dan sandi) tidak tertinggal di state mutasi.
+ */
+export const opsiMutasiAktivasi = ({ klien, onBerhasil, onGalat }) => ({
+  gcTime: 0,
+  mutationFn: async (payload) => {
+    try {
+      const respons = await klien.post(URL_KIRIM_AKTIVASI, payload);
+      return respons.data;
+    } catch (galat) {
+      throw galatAktivasiAman(galat, payload?.token, payload?.password);
+    }
+  },
+  onSuccess: () => onBerhasil?.(),
+  onError: (galat) => onGalat?.(bacaPesanGalatAktivasi(galat)),
+});
 
 export const infoSuksesAktivasi = (pathname = '') => {
   const bersih = typeof pathname === 'string' ? pathname.trim().toLowerCase() : '';

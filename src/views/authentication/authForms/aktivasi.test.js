@@ -103,11 +103,16 @@ test('tentukanTampilanAktivasi tidak menimpa formulir yang sudah memuat data saa
 
 test('AuthActivation terhubung ke tentukanTampilanAktivasi, infoSuksesAktivasi, dan proteksi kueri', () => {
   const sumber = baca('./AuthActivation.jsx');
-  assert.match(sumber, /buatUrlFormAktivasi\(token\)/);
   assert.match(sumber, /adalahTokenAktivasiValid\(token\)/);
-  assert.match(sumber, /enabled:\s*tokenValid\s*&&\s*!mutation\.isSuccess/);
-  assert.match(sumber, /refetchOnWindowFocus:\s*false/);
-  assert.match(sumber, /refetchOnReconnect:\s*false/);
+  // Opsi kueri dan mutasi dibangun di aktivasi.js (diuji perilakunya di aktivasiPrivasi.test.js); komponen hanya memasangnya.
+  assert.match(sumber, /opsiKueriFormAktivasi\(\{ klien: axiosInstance, token, aktif: !berhasil \}\)/);
+  assert.match(sumber, /opsiMutasiAktivasi\(\{/);
+  assert.match(sumber, /isSuccess:\s*berhasil/);
+  const opsiKueri = baca('./aktivasi.js');
+  assert.match(opsiKueri, /buatUrlFormAktivasi\(token\)/);
+  assert.match(opsiKueri, /enabled:\s*adalahTokenAktivasiValid\(token\)\s*&&\s*aktif/);
+  assert.match(opsiKueri, /refetchOnWindowFocus:\s*false/);
+  assert.match(opsiKueri, /refetchOnReconnect:\s*false/);
   assert.match(sumber, /const tampilan = tentukanTampilanAktivasi\(/);
   assert.match(sumber, /if\s*\(tampilan === 'sukses'\)/);
   assert.match(sumber, /infoSuksesAktivasi\(pathname\)/);

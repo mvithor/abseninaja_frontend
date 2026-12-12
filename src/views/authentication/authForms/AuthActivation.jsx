@@ -10,27 +10,25 @@ import {
   CircularProgress,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
+import useMetaHalaman from 'src/utils/useMetaHalaman';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   KETERANGAN_SANDI_BARU,
+  KUNCI_KUERI_FORM_AKTIVASI,
+  META_AKTIVASI,
   PESAN_GALAT_TAUTAN_AKTIVASI,
   adalahTokenAktivasiValid,
-  bacaPesanGalatAktivasi,
-  buatUrlFormAktivasi,
   infoSuksesAktivasi,
+  opsiKueriFormAktivasi,
+  opsiMutasiAktivasi,
   prosesKirimAktivasi,
   tentukanTampilanAktivasi,
 } from './aktivasi';
-
-const fetchActivationForm = async (token) => {
-  const response = await axiosInstance.get(buatUrlFormAktivasi(token));
-  return response.data;
-};
 
 const AuthActivation = ({ title, subtext }) => {
   const { token } = useParams();
@@ -42,29 +40,29 @@ const AuthActivation = ({ title, subtext }) => {
   const [confPassword, setConfPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  // Keberhasilan disimpan lokal: variabel dan hasil mutasi di-reset sesudah selesai, jadi `mutation.isSuccess` tidak dipakai.
+  const [berhasil, setBerhasil] = useState(false);
+  const queryClient = useQueryClient();
 
-  const mutation = useMutation({
-    mutationFn: async (payload) => {
-      // [FIX] Sama seperti di atas — '/api/v1/aktivasi', bukan '/api/v1/activation'.
-      const response = await axiosInstance.post('/api/v1/aktivasi', payload);
-      return response.data;
-    },
-    onSuccess: () => {
+  // Tautan memuat token: tanpa Referer dan tanpa indeks selama halaman aktif.
+  useMetaHalaman(META_AKTIVASI);
+
+  const mutation = useMutation(opsiMutasiAktivasi({
+    klien: axiosInstance,
+    onBerhasil: () => {
       setError('');
+      setPassword('');
+      setConfPassword('');
+      setBerhasil(true);
+      // Token dan email hasil validasi tidak perlu lagi; buang dari cache TanStack sekarang, bukan menunggu halaman dilepas.
+      queryClient.removeQueries({ queryKey: [KUNCI_KUERI_FORM_AKTIVASI, token], exact: true });
     },
-    onError: (err) => {
-      setError(bacaPesanGalatAktivasi(err));
-    },
-  });
+    onGalat: setError,
+  }));
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ['activation-form', token],
-    queryFn: () => fetchActivationForm(token),
-    enabled: tokenValid && !mutation.isSuccess,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const { data, isLoading, isError, error: queryError } = useQuery(
+    opsiKueriFormAktivasi({ klien: axiosInstance, token, aktif: !berhasil }),
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -77,12 +75,13 @@ const AuthActivation = ({ title, subtext }) => {
       token,
       isPending: mutation.isPending,
       onGalat: setError,
-      onKirim: (payload) => mutation.mutate(payload),
+      // Sesudah selesai (berhasil atau gagal), token dan sandi di variabel mutasi dibuang.
+      onKirim: (payload) => mutation.mutate(payload, { onSettled: () => mutation.reset() }),
     });
   };
 
   const tampilan = tentukanTampilanAktivasi({
-    isSuccess: mutation.isSuccess,
+    isSuccess: berhasil,
     tokenValid,
     isActivated: Boolean(data?.is_activated),
     isLoading,

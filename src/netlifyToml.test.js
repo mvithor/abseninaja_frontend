@@ -57,6 +57,9 @@ const HEADER_VERIFIKASI = {
   'Cache-Control': 'no-store',
 };
 
+// Halaman aktivasi akun (FIT-W): token aktivasi di jalur. Nilai sama dengan halaman verifikasi.
+const JALUR_AKTIVASI = ['/aktivasi/*', '/auth/aktivasi/*'];
+
 const periksaHeader = (teks) => {
   const toml = bacaToml(teks);
   const semua = toml.headers ?? [];
@@ -67,8 +70,14 @@ const periksaHeader = (teks) => {
   const verifikasi = semua.filter((b) => b.for === '/verifikasi/*');
   assert.equal(verifikasi.length, 1, 'harus ada tepat satu blok [[headers]] untuk /verifikasi/*');
   assert.deepEqual(verifikasi[0].values ?? {}, HEADER_VERIFIKASI, 'header halaman verifikasi harus persis tiga');
-  assert.equal(semua.length, 2, 'tidak boleh ada blok [[headers]] lain');
   assert.ok(semua.indexOf(verifikasi[0]) > semua.indexOf(blok[0]), 'blok /verifikasi/* harus sesudah blok umum agar menang');
+  for (const jalur of JALUR_AKTIVASI) {
+    const aktivasi = semua.filter((b) => b.for === jalur);
+    assert.equal(aktivasi.length, 1, `harus ada tepat satu blok [[headers]] untuk ${jalur}`);
+    assert.deepEqual(aktivasi[0].values ?? {}, HEADER_VERIFIKASI, `header ${jalur} harus persis tiga`);
+    assert.ok(semua.indexOf(aktivasi[0]) > semua.indexOf(blok[0]), `blok ${jalur} harus sesudah blok umum agar menang`);
+  }
+  assert.equal(semua.length, 4, 'tidak boleh ada blok [[headers]] lain (umum, verifikasi, dan dua jalur aktivasi)');
   const terlarang = /^\s*(content-security-policy|permissions-policy|cross-origin-[a-z-]+|strict-transport-security)[a-z-]*\s*=/im;
   const tanpaKomentar = teks.split(/\r?\n/).filter((b) => !/^\s*#/.test(b)).join('\n');
   assert.doesNotMatch(tanpaKomentar, terlarang, 'tidak boleh ada CSP, Permissions-Policy, Cross-Origin, atau HSTS');
@@ -144,6 +153,33 @@ describe('netlify.toml: header keamanan', () => {
       const blokVerifikasi = teksAsli.slice(awal);
       assert.throws(() => periksaHeader(teksAsli.slice(0, umum) + blokVerifikasi.trimEnd() + '\n\n' + blokUmum));
     });
+    for (const jalur of JALUR_AKTIVASI) {
+      for (const nama of Object.keys(HEADER_VERIFIKASI)) {
+        it(`gagal bila ${nama} blok ${jalur} dihapus atau diubah`, () => {
+          const awal = teksAsli.indexOf(`for = "${jalur}"`);
+          assert.ok(awal > -1);
+          const akhirBlok = teksAsli.indexOf('[[headers]]', awal);
+          const kepala = teksAsli.slice(0, awal);
+          const badan = teksAsli.slice(awal, akhirBlok === -1 ? undefined : akhirBlok);
+          const ekor = akhirBlok === -1 ? '' : teksAsli.slice(akhirBlok);
+          const tanpa = kepala + badan.replace(new RegExp(`^\\s*${nama}\\s*=.*$`, 'm'), '') + ekor;
+          assert.notEqual(tanpa, teksAsli);
+          assert.throws(() => periksaHeader(tanpa));
+          const ubah = kepala + badan.replace(new RegExp(`(${nama}\\s*=\\s*")[^"]*"`), '$1salah"') + ekor;
+          assert.notEqual(ubah, teksAsli);
+          assert.throws(() => periksaHeader(ubah));
+        });
+      }
+      it(`gagal bila blok ${jalur} hilang atau mendahului blok umum`, () => {
+        const awal = teksAsli.indexOf(`[[headers]]\n  for = "${jalur}"`);
+        assert.ok(awal > -1);
+        const akhirBlok = teksAsli.indexOf('[[headers]]', awal + 5);
+        const blok = teksAsli.slice(awal, akhirBlok === -1 ? undefined : akhirBlok);
+        assert.throws(() => periksaHeader(teksAsli.replace(blok, '')));
+        const umum = teksAsli.indexOf('[[headers]]\n  for = "/*"');
+        assert.throws(() => periksaHeader(`${teksAsli.slice(0, umum)}${blok.trimEnd()}\n\n${teksAsli.slice(umum).replace(blok, '')}`));
+      });
+    }
     it('gagal bila blok headers hilang seluruhnya', () => {
       assert.throws(() => periksaHeader(teksAsli.slice(0, teksAsli.indexOf('[[headers]]'))));
     });

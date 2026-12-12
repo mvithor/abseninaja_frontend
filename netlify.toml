@@ -31,3 +31,21 @@
     Referrer-Policy = "no-referrer"
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
+
+# Halaman aktivasi akun (FIT-W). Token aktivasi (kredensial 24 jam) ada di jalur, jadi respons HTML pertama dan permintaan
+# aset awal tidak boleh membawanya ke pihak lain lewat Referer, tidak boleh diindeks, dan tidak boleh disimpan cache. Jalur
+# `/aktivasi/*` dipakai mitra industri, `/auth/aktivasi/*` dipakai tautan wali murid yang dibuat backend. Ditulis SETELAH blok
+# umum agar menang untuk Referrer-Policy. Bentuk URL tidak diubah (peralihan token ke fragmen menunggu backend).
+[[headers]]
+  for = "/aktivasi/*"
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/auth/aktivasi/*"
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
