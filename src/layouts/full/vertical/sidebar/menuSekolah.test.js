@@ -30,20 +30,36 @@ const judulSemua = (menu) => menu.flatMap((item) => [
   ...(Array.isArray(item.children) ? judulSemua(item.children) : []),
 ]).filter(Boolean);
 
-const JUDUL_KEPALA = ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data'];
+const JUDUL_KEPALA = ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data'];
 const FITUR_NYALA = ['lad', 'presensi_pegawai'];
 const FITUR_MATI = ['lad'];
 
 describe('menu kepala sekolah menurut fiturAktif', () => {
   const judul = (fitur) => judulSemua(susunMenuSekolah(kepala, { fiturAktif: fitur })).filter((j) => !j.startsWith('Dashboard'));
 
-  it('fitur nyala: keenam menu tampil berurutan (kontrol positif)', () => {
+  it('fitur nyala: ketujuh menu tampil berurutan, Kinerja Guru sesudah Murid Perlu Perhatian dan sebelum Kehadiran Pegawai (kontrol positif)', () => {
     assert.deepEqual(judul(FITUR_NYALA), JUDUL_KEPALA);
     assert.deepEqual(judul(['presensi_pegawai']), JUDUL_KEPALA);
   });
 
   it('fitur mati: Kehadiran Pegawai hilang dan menu lain tetap berurutan', () => {
     assert.deepEqual(judul(FITUR_MATI), JUDUL_KEPALA.filter((j) => j !== 'Kehadiran Pegawai'));
+    assert.deepEqual(judul(FITUR_MATI), ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'PMB', 'Bantuan dan Sumber Data']);
+  });
+
+  it('Kinerja Guru tetap tampil pada fitur nyala maupun mati, tidak bergantung pada fitur apa pun, dengan tujuan yang sama', () => {
+    [FITUR_NYALA, FITUR_MATI, [], null, undefined].forEach((fitur) => {
+      const item = susunMenuSekolah(kepala, { fiturAktif: fitur }).find((i) => i.title === 'Kinerja Guru');
+      assert.ok(item, `Kinerja Guru hilang untuk ${JSON.stringify(fitur)}`);
+      assert.equal(item.href, '/dashboard/kepala-sekolah/kinerja-guru');
+    });
+    assert.equal(kepala.find((i) => i.title === 'Kinerja Guru').requiredFiturAktif, undefined);
+  });
+
+  it('label madrasah tidak mengubah urutan atau butir menu; hanya subjudul', () => {
+    const menu = susunMenuSekolah(kepala, { fiturAktif: FITUR_NYALA, labelJabatan: 'Kepala Madrasah' });
+    assert.equal(menu[0].subheader, 'Dashboard Kepala Madrasah');
+    assert.deepEqual(judulSemua(menu).filter((j) => !j.startsWith('Dashboard')), JUDUL_KEPALA);
   });
 
   it('fitur kosong, null, undefined, atau bukan larik dianggap mati', () => {

@@ -29,7 +29,7 @@ GalatKartu.propTypes = { pesan: PropTypes.string.isRequired, onUlang: PropTypes.
  * Kontrol masukan (mis. pemilih tanggal) diletakkan di luar kartu oleh pemakai.
  */
 const KartuDashboard = ({
-  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, hasilTersimpan = false, children,
+  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, hasilTersimpan = false, refJudul, children,
 }) => {
   const idJudul = useId();
   const diperbarui = teksDiperbarui(meta);
@@ -39,7 +39,18 @@ const KartuDashboard = ({
   return (
     <Box component="section" aria-labelledby={idJudul} aria-busy={memuat || undefined} sx={{ ...GAYA_KARTU, height: '100%' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.5 }}>
-        <Typography id={idJudul} component="h2" variant="subtitle1" fontWeight={600}>{judul}</Typography>
+        {/* `refJudul` (opsional): judul dapat difokuskan secara terprogram, mis. sebagai tujuan fokus cadangan sesudah memuat. */}
+        <Typography
+          id={idJudul}
+          component="h2"
+          variant="subtitle1"
+          fontWeight={600}
+          ref={refJudul}
+          tabIndex={refJudul ? -1 : undefined}
+          sx={refJudul ? { outline: 'none' } : undefined}
+        >
+          {judul}
+        </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
           {aksi}
           <InfoCaraHitung judul={judul} teks={meta?.cara_hitung} />
@@ -71,6 +82,7 @@ KartuDashboard.propTypes = {
   aksi: PropTypes.node,
   tinggiMuat: PropTypes.number,
   hasilTersimpan: PropTypes.bool,
+  refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   children: PropTypes.node,
 };
 

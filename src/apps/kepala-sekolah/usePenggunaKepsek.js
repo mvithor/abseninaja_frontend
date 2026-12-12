@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useSchoolTimezone } from '../../hooks/useSchoolTimezone.js';
 import { hariIniDiZona } from '../agenda-akademik/aturanAgenda.js';
+import { pesanAksesDitolak } from './jabatan.js';
 import { pilihLabelJabatanKepala, pilihLabelJabatanKepalaKecil, pilihNamaSekolah } from '../../utils/sekolahSesi.js';
 
 /**
@@ -28,4 +29,16 @@ export function useArahkanBilaTerlarang(...galat) {
   useEffect(() => {
     if (terlarang) navigate('/forbidden', { replace: true });
   }, [terlarang, navigate]);
+}
+
+/**
+ * 403 pada Kinerja Guru: alihkan ke halaman terlarang yang sama, tetapi bawa pesan akses berlabel jabatan sekolah
+ * ("kepala madrasah" untuk MI, MTs, MA) lewat state navigasi, supaya pesan itu tampil di tujuan yang bertahan.
+ */
+export function useArahkanAksesKinerjaDitolak(jabatanKecil, ...galat) {
+  const navigate = useNavigate();
+  const terlarang = galat.some((g) => g?.info?.tanpaAkses === true);
+  useEffect(() => {
+    if (terlarang) navigate('/forbidden', { replace: true, state: { pesanAkses: pesanAksesDitolak(jabatanKecil) } });
+  }, [terlarang, navigate, jabatanKecil]);
 }

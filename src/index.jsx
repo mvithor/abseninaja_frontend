@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './store/Store';
+import { clearUser } from './store/apps/user/userSlice';
 import Spinner from './views/spinner/Spinner';
 import axiosInstance from './utils/axiosInstance';
 import { pasangMockDummy } from './mocks/dummy/pasangMockDummy';
@@ -16,6 +17,7 @@ import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
 import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
+import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGuru';
 import PelacakRute from './utils/telemetri/PelacakRute';
 import ErrorBoundary from './ErrorBoundary';
 
@@ -38,6 +40,15 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
 pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala });
+// Kinerja Guru: akses ditolak, persona kepala berubah pada akun yang sama, dan audit peringkat gagal membuang hasil tersimpan.
+pasangPenjagaKinerjaGuru({
+  store,
+  queryClient,
+  targetPenyimpanan: window,
+  // Sesi tab ini berakhir (token kedaluwarsa tanpa aktivitas, atau akun berganti atau keluar di tab lain): clearUser memicu
+  // pembersih sesi di atas dan penjaga rute mengalihkan ke login.
+  saatSesiBerakhir: () => store.dispatch(clearUser()),
+});
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <ErrorBoundary>

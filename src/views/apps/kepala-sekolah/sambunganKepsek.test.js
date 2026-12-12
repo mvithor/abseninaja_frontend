@@ -961,7 +961,8 @@ describe('Bantuan', () => {
     const teks = teksSemua(pohon).join(' | ');
     assert.match(teks, /Jumlah pengaduan baru atau ditinjau\./);
     assert.match(teks, /Belum dimuat/);
-    assert.match(teks, /Peringkat guru belum tersedia\./);
+    assert.match(teks, /Peringkat kinerja administrasi guru tersedia khusus untuk kepala sekolah di halaman Kinerja Guru\. Angka hanya dihitung dari hari yang tercatat\./);
+    assert.doesNotMatch(teks, /Peringkat guru belum tersedia/);
     assert.match(teks, /Isi kasus BK/);
     layar.bongkar();
   });

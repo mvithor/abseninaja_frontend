@@ -107,15 +107,16 @@ describe('renderer menu bersama', () => {
 });
 
 describe('menu dan rute kepala sekolah', () => {
-  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data, berurutan', () => {
+  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data, berurutan', () => {
     const isi = baca('layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx');
     const judul = [...isi.matchAll(/title: '([^']+)'/g)].map((x) => x[1]);
-    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data']);
+    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data']);
     const href = [...isi.matchAll(/href: '([^']+)'/g)].map((x) => x[1]);
     assert.deepEqual(href, [
       '/dashboard/kepala-sekolah',
       '/dashboard/kepala-sekolah/kehadiran-murid',
       '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+      '/dashboard/kepala-sekolah/kinerja-guru',
       '/dashboard/kepala-sekolah/kehadiran-pegawai',
       '/dashboard/kepala-sekolah/pmb',
       '/dashboard/kepala-sekolah/bantuan',
@@ -128,7 +129,7 @@ describe('menu dan rute kepala sekolah', () => {
     assert.ok(mulai > 0);
     const blokRute = router.slice(mulai, router.indexOf("path: 'dashboard/waka-kurikulum'"));
     assert.match(blokRute, /ProtectedRoute allowedRoles=\{\['pegawai'\]\} requirePortal="kepala-sekolah"/);
-    ['kehadiran-murid', 'murid-perlu-perhatian', 'pmb', 'bantuan'].forEach((sub) => {
+    ['kehadiran-murid', 'murid-perlu-perhatian', 'kinerja-guru', 'pmb', 'bantuan'].forEach((sub) => {
       assert.match(blokRute, new RegExp(`path: '${sub}'`), sub);
     });
     assert.match(blokRute, /path: '', element: <DashboardKepalaSekolah \/>/);
