@@ -8,7 +8,7 @@ import App from './App';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { PersistGate } from 'redux-persist/integration/react';
-import { store } from './store/Store';
+import { store, persistor } from './store/Store';
 import { kepemilikanSesi, penyimpananSinkron } from './store/sesiBersama';
 import { clearUser } from './store/apps/user/userSlice';
 import Spinner from './views/spinner/Spinner';
@@ -45,7 +45,8 @@ pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboard
 // Kinerja Guru: akses ditolak, persona kepala berubah pada akun yang sama, dan audit peringkat gagal membuang hasil tersimpan.
 pasangPenjagaKinerjaGuru({ store, queryClient });
 // Semua portal: sesi tab ini harus sama dengan sesi tersimpan. Tab lain keluar, ganti akun, atau memberi token baru: sesi tab
-// ini dihentikan lokal TANPA menulis ke penyimpanan bersama (persistor dijeda lebih dulu), lalu tab dimuat ulang dan merehidrasi.
+// ini dihentikan lokal TANPA menulis ke penyimpanan bersama (adaptor penyimpanan sesi membuang tulisan tab yang dihentikan, termasuk
+// antrean yang sudah ada; preferensi ada di kunci lain), lalu tab dimuat ulang dan merehidrasi.
 // Kedaluwarsa pasif (30 detik dan saat tab kembali aktif) berlaku untuk semua portal lewat clearUser, yang memicu pembersih
 // sesi di atas dan penjaga rute mengalihkan ke login.
 pasangPenjagaSesi({

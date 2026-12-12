@@ -346,6 +346,41 @@ describe('pemantau portal lewat rute', () => {
     layar.bongkar();
   });
 
+  it('cache tujuan yang sudah ada pada jepretan dan kini diamati halaman tujuan tidak direset; pengamat lama (bilah sisi) diambil ulang sekali', async () => {
+    let tujuan = 0;
+    let sisi = 0;
+    const kunciTujuan = ['guru-sekolah', 7, 'jadwal'];
+    // Kueri tujuan sudah ada dan segar (tidak akan diambil ulang saat pengamat baru terpasang).
+    qc.setQueryData(kunciTujuan, { baris: ['Jadwal Tujuan'] });
+    const opsiTujuan = { queryKey: kunciTujuan, queryFn: async () => { tujuan += 1; return { baris: ['Jadwal Baru'] }; }, staleTime: 60_000 };
+    const pengamatSisi = amati({ queryKey: ['lad', 'ping'], queryFn: async () => { sisi += 1; return { ok: sisi }; } });
+    await jeda();
+    qc.setQueryData(['kepala-sekolah', 7, 'perlu-perhatian', 'a'], { data: [{ nama: 'Murid Asal' }] });
+    let pengamatTujuan = null;
+    globalThis.__uji = { queryClient: qc, get state() { return { user }; }, get location() { return lokasi; } };
+    const layar = renderDangkal(() => {
+      m.pantau.default();
+      // Halaman tujuan: pengamat baru pada kueri yang sudah ada, dipasang sesudah jepretan dan sebelum efek pemantau.
+      if (diBuat && !pengamatTujuan) {
+        pengamatTujuan = new QueryObserver(qc, { ...opsiTujuan, gcTime: 300 });
+        pengamatTujuan.subscribe(() => {});
+        pengamat.push(pengamatTujuan);
+      }
+      return null;
+    }, {});
+    layar.render();
+    lokasi = { pathname: '/dashboard/guru-sekolah', search: '' };
+    diBuat = true;
+    layar.render();
+    await jeda(50);
+    assert.equal(tujuan, 0, 'kueri tujuan tidak direset dan tidak diambil ulang');
+    assert.deepEqual(qc.getQueryData(kunciTujuan), { baris: ['Jadwal Tujuan'] });
+    assert.equal(qc.getQueryData(['kepala-sekolah', 7, 'perlu-perhatian', 'a']), undefined, 'cache portal asal dibuang');
+    assert.equal(sisi, 2, 'pengamat lama diambil ulang tepat satu kali');
+    assert.equal(pengamatSisi.p.getCurrentResult().data.ok, 2);
+    layar.bongkar();
+  });
+
   it('FullLayout memasang pemantau sebelum Outlet', async () => {
     const { readFileSync } = await import('node:fs');
     const sumber = readFileSync(new URL('../layouts/full/FullLayout.jsx', import.meta.url), 'utf8');
