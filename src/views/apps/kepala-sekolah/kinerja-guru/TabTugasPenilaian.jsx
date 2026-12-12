@@ -5,7 +5,8 @@ import {
   Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import { infoGalatKinerja, opsiTugasPenilaian } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { useRef } from 'react';
+import { CAKUPAN_KINERJA, infoGalatKinerja, opsiTugasPenilaian } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunTugasPenilaian } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
@@ -88,7 +89,8 @@ const TabTugasPenilaian = ({
     klien: axiosInstance, userId, masukan, hariIni,
   }));
   useArahkanBilaTerlarang(kueri.error);
-  const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching);
+  const judulHasil = useRef(null);
+  const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching, judulHasil);
   const info = infoGalatKinerja(kueri);
   return (
     <Box ref={wadah}>
@@ -106,6 +108,9 @@ const TabTugasPenilaian = ({
       <KartuTab
         judul="Tugas dan penilaian"
         kueri={kueri}
+        cakupan={CAKUPAN_KINERJA.tugasPenilaian}
+        kontrolDiTab
+        refJudul={judulHasil}
         tinggiMuat={200}
         anak={(data, meta) => <IsiTugasPenilaian isi={susunTugasPenilaian({ data, meta })} />}
       />

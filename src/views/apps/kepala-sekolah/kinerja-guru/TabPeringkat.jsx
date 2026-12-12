@@ -1,13 +1,15 @@
 // Tab Peringkat (40.3): satu permintaan per halaman peringkat (50 baris). Peringkat dan nilai dihitung server; layar ini
 // hanya menata. Tanpa ekspor, cetak, salin semua, atau tindak lanjut dari peringkat.
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert, Box, Button, Collapse, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import { infoGalatKinerja, opsiPeringkat } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import {
+  CAKUPAN_KINERJA, infoGalatKinerja, opsiPeringkat,
+} from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import {
   BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, susunPeringkat, urutanAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
@@ -143,7 +145,7 @@ const PanelCara = ({ cara }) => {
 };
 PanelCara.propTypes = { cara: PropTypes.object.isRequired };
 
-const IsiPeringkat = ({
+export const IsiPeringkat = ({
   isi, halaman, memuat, onHalaman,
 }) => (
   <>
@@ -157,14 +159,18 @@ const IsiPeringkat = ({
         {isi.semuaBelumCukup && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT.belum_cukup_semua}</Alert>}
         <DaftarKartu baris={isi.baris} />
         <TabelPeringkat isi={isi} />
-        {isi.jumlahHalaman > 1 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2 }}>
-            <Button variant="outlined" size="small" disabled={halaman <= 1 || memuat} onClick={() => onHalaman(halaman - 1)}>Sebelumnya</Button>
-            <Typography variant="body2">{`Halaman ${isi.halaman} dari ${isi.jumlahHalaman}`}</Typography>
-            <Button variant="outlined" size="small" disabled={!isi.adaHalamanBerikutnya || memuat} onClick={() => onHalaman(halaman + 1)}>Berikutnya</Button>
-          </Box>
-        )}
       </>
+    )}
+    {/* Pengendali halaman tetap ada pada halaman kosong di luar jangkauan (jumlah guru turun): selalu ada jalan kembali. */}
+    {isi.adaPengendaliHalaman && (
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 2 }}>
+        <Button variant="outlined" size="small" disabled={halaman <= 1 || memuat} onClick={() => onHalaman(halaman - 1)}>Sebelumnya</Button>
+        <Typography variant="body2">{`Halaman ${isi.halaman} dari ${Math.max(isi.jumlahHalaman, isi.halaman)}`}</Typography>
+        <Button variant="outlined" size="small" disabled={!isi.adaHalamanBerikutnya || memuat} onClick={() => onHalaman(halaman + 1)}>Berikutnya</Button>
+        {isi.keadaan === 'halaman_kosong' && (
+          <Button variant="text" size="small" disabled={memuat} onClick={() => onHalaman(1)}>Ke halaman 1</Button>
+        )}
+      </Box>
     )}
     <CakupanTidakTerverifikasi baris={isi.cakupan} />
     <PanelCara cara={isi.caraHitung} />
@@ -180,6 +186,7 @@ const TabPeringkat = ({
   const [komponen, setKomponen] = useState('gabungan');
   const [urutan, setUrutan] = useState('terbaik');
   const [halaman, setHalaman] = useState(1);
+  const judulHasil = useRef(null);
   const masukan = {
     dari: rentang.dari, sampai: rentang.sampai, komponen, urutan, halaman, batas: BATAS_BARIS_PERINGKAT,
   };
@@ -187,7 +194,7 @@ const TabPeringkat = ({
     klien: axiosInstance, userId, masukan, hariIni,
   }));
   useArahkanBilaTerlarang(kueri.error);
-  const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching);
+  const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching, judulHasil);
   const info = infoGalatKinerja(kueri);
   const terkunci = kueri.isFetching;
 
@@ -236,6 +243,9 @@ const TabPeringkat = ({
       <KartuTab
         judul="Peringkat guru"
         kueri={kueri}
+        cakupan={CAKUPAN_KINERJA.peringkat}
+        kontrolDiTab
+        refJudul={judulHasil}
         tinggiMuat={220}
         anak={(data, meta) => (
           <IsiPeringkat

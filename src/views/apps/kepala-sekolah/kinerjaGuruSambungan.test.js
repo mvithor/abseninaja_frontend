@@ -11,7 +11,9 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
-import { hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
+import { geserHari, hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
+import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js';
+import { susunPeringkat } from '../../../apps/kepala-sekolah/aturanKinerjaGuru.js';
 
 let m;
 before(async () => {
@@ -301,8 +303,10 @@ describe('KartuTab: hasil tersimpan dan galat', () => {
     data: { data: [{ guru: { id: 1, nama: 'Aisyah Rahma' } }], meta: {} },
     isError: false, error: null, isLoading: false, isFetching: false, refetch: () => {}, ...ubah,
   });
-  const render = (k, anak) => {
-    const layar = pasang(m.kartuTab.default, { judul: 'Peringkat guru', kueri: k, anak });
+  const render = (k, anak, tambahan = {}) => {
+    const layar = pasang(m.kartuTab.default, {
+      judul: 'Peringkat guru', kueri: k, anak, cakupan: 'kinerja-peringkat', kontrolDiTab: true, ...tambahan,
+    });
     const pohon = layar.render();
     layar.bongkar();
     return pohon;
@@ -340,17 +344,26 @@ describe('KartuTab: hasil tersimpan dan galat', () => {
     assert.equal(cariSemua(pohon, (e) => e.props?.severity === 'warning').length, 1);
   });
 
-  it('galat 400 berletak kontrol tidak digambar di kartu', () => {
+  it('galat 400 pada tab dengan kontrol tidak digambar di kartu (tab menampilkannya di dekat kontrol)', () => {
     const pohon = render(kueri({ data: undefined, isError: true, error: { info: info(galatHttp(400, { kode: 'RENTANG_TIDAK_SAH' })) } }), () => null);
     assert.equal(cariNama(pohon, 'GalatTab'), null);
+  });
+
+  it('galat 400 pada tab TANPA kontrol (Perangkat Ajar) tampil di kartu dengan pesan, tanpa tombol coba lagi', () => {
+    const galat = { info: info(galatHttp(400, { kode: 'MASUKAN_TIDAK_SAH' })) };
+    const pohon = render(kueri({ data: undefined, isError: true, error: galat }), () => null, { kontrolDiTab: false, cakupan: 'kinerja-perangkat-ajar' });
+    const g = cariNama(pohon, 'GalatTab');
+    assert.ok(g, 'kartu menampilkan galat 400');
+    assert.match(g.props.info.pesan, /tidak dikenali/);
+    assert.equal(g.props.info.bisaCobaLagi, false);
   });
 });
 
 describe('GalatTab: tombol coba lagi dan tenggat', () => {
-  it('429: tombol coba lagi terkunci sampai tenggat habis, pesan menyebut sisa detik', () => {
-    m.tenggat.penyimpanTenggat.catat('semua', 90, m.kunci.penyimpanKunciHasilTidakPasti.sesi());
+  it('429: tombol coba lagi terkunci sampai tenggat endpoint habis, pesan menyebut sisa detik', () => {
+    m.tenggat.penyimpanTenggat.catat('kinerja-peringkat', 90, m.kunci.penyimpanKunciHasilTidakPasti.sesi());
     const info = m.api.klasifikasiGalatKinerja(galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' }));
-    const layar = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: false });
+    const layar = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: false, cakupan: 'kinerja-peringkat' });
     const pohon = layar.render();
     const tombol = cariNama(pohon, 'Button');
     assert.equal(tombol.props.disabled, true);
@@ -358,31 +371,52 @@ describe('GalatTab: tombol coba lagi dan tenggat', () => {
     layar.bongkar();
 
     m.tenggat.penyimpanTenggat.bersihkan();
-    const layar2 = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: false });
-    assert.equal(cariNama(layar2.render(), 'Button').props.disabled, false);
+    // Sisa nol: hitung mundur diganti pesan siap coba lagi dan tombol aktif.
+    const layar2 = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: false, cakupan: 'kinerja-peringkat' });
+    const pohon2 = layar2.render();
+    assert.equal(cariNama(pohon2, 'Button').props.disabled, false);
+    assert.equal(teksPohon(cariNama(pohon2, 'Alert')).includes('detik'), false, 'tidak lagi menghitung mundur');
+    assert.match(teksPohon(cariNama(pohon2, 'Alert')), /Sudah boleh dicoba lagi\. Tekan Coba lagi\./);
     layar2.bongkar();
+  });
+
+  it('tenggat endpoint lain tidak mengunci tombol tab ini', () => {
+    m.tenggat.penyimpanTenggat.catat('kinerja-peringkat', 90, m.kunci.penyimpanKunciHasilTidakPasti.sesi());
+    const info = m.api.klasifikasiGalatKinerja(galatHttp(503, { kode: 'LAYANAN_SEMENTARA' }));
+    const layar = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: false, cakupan: 'kinerja-perangkat-ajar' });
+    assert.equal(cariNama(layar.render(), 'Button').props.disabled, false);
+    layar.bongkar();
   });
 
   it('terkunci pula selama memuat; 403 tanpa tombol', () => {
     const info = m.api.klasifikasiGalatKinerja(galatHttp(503, { kode: 'AUDIT_GAGAL' }));
-    const layar = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: true });
+    const layar = pasang(m.galatTab.default, { info, onUlang: () => {}, memuat: true, cakupan: 'kinerja-peringkat' });
     assert.equal(cariNama(layar.render(), 'Button').props.disabled, true);
     layar.bongkar();
-    const tanpa = pasang(m.galatTab.default, { info: m.api.klasifikasiGalatKinerja(galatHttp(403)), onUlang: () => {}, memuat: false });
+    const tanpa = pasang(m.galatTab.default, { info: m.api.klasifikasiGalatKinerja(galatHttp(403)), onUlang: () => {}, memuat: false, cakupan: 'kinerja-peringkat' });
     assert.equal(cariNama(tanpa.render(), 'Button'), null);
     tanpa.bongkar();
   });
 
-  it('permintaan sungguhan sesudah 429 tidak menyentuh server selama tenggat (semua tab)', async () => {
-    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' }) });
+  it('permintaan sungguhan sesudah 429 Peringkat tidak menyentuh server selama tenggat, tetapi Perangkat Ajar tidak ikut tertahan', async () => {
+    const klien = buatKlien({
+      '/api/v1/kepala-sekolah/guru/peringkat': galatHttp(429, { kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '90' }),
+      '/api/v1/kepala-sekolah/perangkat-ajar/ringkasan': jawab({ ringkasan: { total: 1 } }),
+    });
     const layar = pasang(m.tabPeringkat.default, propsRentang());
     await tunggu(layar.klien);
     assert.equal(klien.panggilan.length, 1);
-    const sisa = m.tenggat.penyimpanTenggat.sisaDetik('semua');
+    const sisa = m.tenggat.penyimpanTenggat.sisaDetik('kinerja-peringkat');
     assert.ok(sisa > 85, `sisa ${sisa}`);
+    assert.equal(m.tenggat.penyimpanTenggat.sisaDetik('semua'), 0);
     await layar.klien.refetchQueries();
     assert.equal(klien.panggilan.length, 1, 'coba lagi dalam tenggat tidak mengirim apa pun');
     layar.bongkar();
+
+    const perangkat = pasang(m.tabPerangkat.default, { userId: USER, zona: ZONA });
+    await tunggu(perangkat.klien);
+    assert.equal(klien.panggilan.length, 2, 'Perangkat Ajar tetap dilayani');
+    perangkat.bongkar();
   });
 });
 
@@ -487,6 +521,147 @@ describe('tab Kepatuhan, Perangkat Ajar, Tugas dan Penilaian', () => {
   });
 });
 
+describe('400 tampil dengan pesan di keempat tab', () => {
+  /** Pesan yang terlihat pengguna: Alert peringatan di tab (dekat kontrol) atau galat di kartu. */
+  function pesanTerlihat(pohon) {
+    const peringatan = cariSemua(pohon, (e, n) => n === 'Alert' && e.props.severity === 'warning').map(teksPohon);
+    const kartu = cariNama(pohon, 'KartuTab');
+    if (!kartu) return peringatan;
+    const lay = pasang(m.kartuTab.default, kartu.props);
+    const dalam = cariSemua(lay.render(), (_e, n) => n === 'GalatTab').map((g) => g.props.info.pesan);
+    lay.bongkar();
+    return [...peringatan, ...dalam];
+  }
+
+  const KASUS = [
+    ['Kepatuhan', () => m.tabKepatuhan.default, () => ({ userId: USER, hariIni: HARI_INI }), '/api/v1/kepala-sekolah/guru/kepatuhan'],
+    ['Peringkat', () => m.tabPeringkat.default, () => propsRentang(), '/api/v1/kepala-sekolah/guru/peringkat'],
+    ['Perangkat Ajar', () => m.tabPerangkat.default, () => ({ userId: USER, zona: ZONA }), '/api/v1/kepala-sekolah/perangkat-ajar/ringkasan'],
+    ['Tugas dan Penilaian', () => m.tabTugas.default, () => propsRentang(), '/api/v1/kepala-sekolah/tugas-penilaian/ringkasan'],
+  ];
+
+  KASUS.forEach(([nama, komponen, props, jalur]) => {
+    ['MASUKAN_TIDAK_SAH', 'RENTANG_TERLALU_LEBAR', 'TANGGAL_MASA_DEPAN'].forEach((kode) => {
+      it(`${nama}: 400 ${kode} menghasilkan pesan yang terlihat, bukan kartu kosong`, async () => {
+        buatKlien({ [jalur]: galatHttp(400, { kode }) });
+        const layar = pasang(komponen(), props());
+        await tunggu(layar.klien);
+        const pesan = pesanTerlihat(layar.render());
+        assert.ok(pesan.length >= 1, `${nama}: tidak ada pesan terlihat`);
+        assert.ok(pesan.every((t) => t.length > 10));
+        layar.bongkar();
+      });
+    });
+  });
+});
+
+describe('tab Kepatuhan: tanggal draf dan tombol Terapkan', () => {
+  const tombolTerapkan = (pohon) => cariSemua(pohon, (e, n) => n === 'Button' && teksPohon(e).includes('Terapkan tanggal'))[0];
+  const tanggalDate = (ymd) => ymdKeTanggal(ymd);
+
+  it('mengetik tidak memicu GET; hanya Terapkan mengirim satu permintaan dengan tanggal terakhir', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/kepatuhan': jawab([], { status: 'ok' }) });
+    const layar = pasang(m.tabKepatuhan.default, { userId: USER, hariIni: HARI_INI });
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.length, 1);
+    let pohon = layar.render();
+    // Setiap bagian tanggal yang valid yang diketik menerbitkan onChange: semuanya hanya mengubah draf.
+    for (const hari of [1, 2, 3, 4, 5]) {
+      cariNama(pohon, 'PemilihTanggal').props.onChange(tanggalDate(geserHari(HARI_INI, -hari)));
+      pohon = layar.render();
+      await tunggu(layar.klien);
+    }
+    assert.equal(klien.panggilan.length, 1, 'mengetik tidak memicu GET');
+    assert.equal(tombolTerapkan(pohon).props.disabled, false);
+    tombolTerapkan(pohon).props.onClick();
+    pohon = layar.render();
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.length, 2);
+    assert.deepEqual(klien.panggilan[1].params, { tanggal: geserHari(HARI_INI, -5) });
+    layar.bongkar();
+  });
+
+  it('tanggal tidak sah (1999-12-31) tidak pernah dikirim: tombol terkunci dan kueri tidak aktif walau dipaksa', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/kepatuhan': jawab([], { status: 'ok' }) });
+    const layar = pasang(m.tabKepatuhan.default, { userId: USER, hariIni: HARI_INI });
+    await tunggu(layar.klien);
+    let pohon = layar.render();
+    cariNama(pohon, 'PemilihTanggal').props.onChange(new Date(1999, 11, 31));
+    pohon = layar.render();
+    assert.equal(tombolTerapkan(pohon).props.disabled, true);
+    assert.equal(cariNama(pohon, 'PemilihTanggal').props.error, true);
+    tombolTerapkan(pohon).props.onClick();
+    layar.render();
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.length, 1, 'tidak ada GET untuk tanggal di luar jendela');
+    layar.bongkar();
+  });
+
+  it('tanggal masa depan atau dikosongkan: tombol terkunci, tanpa GET', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/kepatuhan': jawab([], { status: 'ok' }) });
+    const layar = pasang(m.tabKepatuhan.default, { userId: USER, hariIni: HARI_INI });
+    await tunggu(layar.klien);
+    let pohon = layar.render();
+    cariNama(pohon, 'PemilihTanggal').props.onChange(new Date(2099, 0, 1));
+    pohon = layar.render();
+    assert.equal(tombolTerapkan(pohon).props.disabled, true);
+    cariNama(pohon, 'PemilihTanggal').props.onChange(null);
+    pohon = layar.render();
+    assert.equal(tombolTerapkan(pohon).props.disabled, true);
+    assert.equal(klien.panggilan.length, 1);
+    layar.bongkar();
+  });
+
+  it('tombol Terapkan tidak aktif bila draf sama dengan tanggal terapan, dan terkunci saat memuat', async () => {
+    buatKlien({ '/api/v1/kepala-sekolah/guru/kepatuhan': () => new Promise((r) => { setTimeout(() => r(jawab([], { status: 'ok' })), 30); }) });
+    const layar = pasang(m.tabKepatuhan.default, { userId: USER, hariIni: HARI_INI });
+    let pohon = layar.render();
+    assert.equal(tombolTerapkan(pohon).props.disabled, true, 'memuat');
+    await tunggu(layar.klien);
+    pohon = layar.render();
+    assert.equal(tombolTerapkan(pohon).props.disabled, true, 'draf sama dengan tanggal terapan');
+    layar.bongkar();
+  });
+});
+
+describe('tab Peringkat: halaman kosong di luar jangkauan dan fokus', () => {
+  const isiHalaman = (halaman, baris = [], total = 30) => susunPeringkat({
+    data: baris,
+    meta: {
+      halaman, batas: 50, total_guru: total, periode: { dari: '2026-12-01', sampai: '2026-12-11', kosong: false, hari_efektif_sekolah: 8 },
+    },
+  });
+  const tombol = (pohon, teks) => cariSemua(pohon, (e, n) => n === 'Button' && teksPohon(e).trim() === teks)[0];
+
+  it('halaman 2 kosong saat jumlah guru turun: Sebelumnya aktif, ada jalan ke halaman 1, pesan jelas', () => {
+    const dipanggil = [];
+    const layar = pasang(m.tabPeringkat.IsiPeringkat, { isi: isiHalaman(2), halaman: 2, memuat: false, onHalaman: (n) => dipanggil.push(n) });
+    const pohon = layar.render();
+    assert.equal(tombol(pohon, 'Sebelumnya').props.disabled, false);
+    assert.equal(tombol(pohon, 'Berikutnya').props.disabled, true);
+    tombol(pohon, 'Sebelumnya').props.onClick();
+    tombol(pohon, 'Ke halaman 1').props.onClick();
+    assert.deepEqual(dipanggil, [1, 1]);
+    assert.match(teksPohon(cariSemua(pohon, (e, n) => n === 'Alert')[0]), /Kembali ke halaman sebelumnya/);
+    layar.bongkar();
+  });
+
+  it('halaman 1 tanpa guru: tidak ada pengendali halaman', () => {
+    const layar = pasang(m.tabPeringkat.IsiPeringkat, { isi: isiHalaman(1, [], 0), halaman: 1, memuat: false, onHalaman: () => {} });
+    assert.equal(tombol(layar.render(), 'Sebelumnya'), undefined);
+    layar.bongkar();
+  });
+
+  it('semua tab meneruskan judul hasil sebagai tujuan fokus cadangan', () => {
+    const akar = fileURLToPath(new URL('.', import.meta.url));
+    ['TabKepatuhan', 'TabPeringkat', 'TabTugasPenilaian'].forEach((nama) => {
+      const isi = readFileSync(join(akar, 'kinerja-guru', `${nama}.jsx`), 'utf8');
+      assert.match(isi, /usePulihkanFokusSesudahMemuat\(kueri\.isFetching, judulHasil\)/, nama);
+      assert.match(isi, /refJudul=\{judulHasil\}/, nama);
+    });
+  });
+});
+
 describe('CakupanTidakTerverifikasi', () => {
   it('tanpa baris tidak menampilkan apa pun', () => {
     const l = pasang(m.cakupan.default, { baris: [] });
@@ -523,6 +698,7 @@ function berkasDi(jalur) {
 
 const BERKAS_BARU = [
   'apps/kepala-sekolah/apiKinerjaGuru.js', 'apps/kepala-sekolah/aturanKinerjaGuru.js', 'apps/kepala-sekolah/usePulihkanFokusSesudahMemuat.js',
+  'apps/kepala-sekolah/penjagaKinerjaGuru.js', 'apps/kepala-sekolah/jabatan.js',
   'apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx', 'views/apps/kepala-sekolah/KinerjaGuruPage.jsx',
   ...berkasDi('views/apps/kepala-sekolah/kinerja-guru').map((b) => b.slice(SRC.length)),
 ];
@@ -579,6 +755,15 @@ describe('pagar: persona kepala sekolah saja, privasi, tanpa ekspor', () => {
       assert.doesNotMatch(kode, /sekolah_id|sekolahId/, jalur);
       assert.doesNotMatch(isi, /useSearchParams|setSearchParams/, `${jalur}: URL hanya memuat tab`);
     });
+  });
+
+  it('teks jabatan hanya lewat satu konstanta (jabatan.js), tidak ditulis langsung pada teks Kinerja Guru', () => {
+    const tanpaKomentar = (isi) => isi.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    BERKAS_BARU.filter((j) => j !== 'apps/kepala-sekolah/jabatan.js').forEach((jalur) => {
+      assert.doesNotMatch(tanpaKomentar(baca(jalur)), /kepala sekolah/i, jalur);
+    });
+    assert.match(baca('apps/kepala-sekolah/jabatan.js'), /export const JABATAN_PIMPINAN = 'kepala sekolah'/);
+    assert.match(baca('apps/kepala-sekolah/aturanKepalaSekolah.js'), /\$\{JABATAN_PIMPINAN\} di halaman Kinerja Guru/);
   });
 
   it('URL hanya memuat tab: tidak ada nama atau peringkat guru di jalur navigasi', () => {

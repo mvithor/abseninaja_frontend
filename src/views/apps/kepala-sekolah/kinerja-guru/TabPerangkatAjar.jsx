@@ -6,7 +6,7 @@ import {
   Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import { opsiPerangkatAjar } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { CAKUPAN_KINERJA, opsiPerangkatAjar } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunPerangkatAjar } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import KartuTab from './KartuTab';
@@ -114,6 +114,7 @@ const TabPerangkatAjar = ({ userId, zona }) => {
     <KartuTab
       judul="Perangkat ajar semester aktif"
       kueri={kueri}
+      cakupan={CAKUPAN_KINERJA.perangkatAjar}
       tinggiMuat={200}
       anak={(data, meta) => <IsiPerangkatAjar isi={susunPerangkatAjar({ data, meta }, zona)} />}
     />

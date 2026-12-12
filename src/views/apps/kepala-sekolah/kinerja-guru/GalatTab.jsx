@@ -1,23 +1,26 @@
 import PropTypes from 'prop-types';
 import { Alert, Button } from '@mui/material';
-import { PESAN_TERLALU_BANYAK_KINERJA } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
-import { CAKUPAN } from 'src/apps/kepala-sekolah/tenggat';
+import { PESAN_SIAP_COBA_LAGI, PESAN_TERLALU_BANYAK_KINERJA } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
 
 const SEVERITAS = Object.freeze({
-  batas_laju: 'warning', layanan_sementara: 'warning', belum_tersedia: 'info', tidak_ditemukan: 'info',
+  batas_laju: 'warning', layanan_sementara: 'warning', belum_tersedia: 'info', tidak_ditemukan: 'info', konteks_berubah: 'info',
 });
 
 /**
  * Galat satu tab. Satu tab galat tidak menggagalkan halaman. Pada 429 (`Retry-After`), tombol "Coba lagi" terkunci
- * sampai tenggat per sesi habis (penyimpan tenggat yang sama dengan layar lain); selama memuat pun terkunci.
- * 403 tidak punya tombol dan tidak diulang otomatis.
+ * sampai tenggat endpoint tab ini habis (`cakupan` per endpoint; endpoint lain tidak ikut tertahan). Saat sisa menjadi
+ * nol, teks hitung mundur diganti pesan siap coba lagi. Selama memuat pun terkunci. 403 tidak punya tombol dan tidak
+ * diulang otomatis.
  */
-const GalatTab = ({ info, onUlang, memuat = false }) => {
-  const sisa = useSisaTenggat(CAKUPAN.semua);
+const GalatTab = ({
+  info, onUlang, memuat = false, cakupan,
+}) => {
+  const sisa = useSisaTenggat(cakupan);
   if (!info) return null;
   const tertahan = sisa > 0;
-  const pesan = info.jenis === 'batas_laju' && tertahan ? PESAN_TERLALU_BANYAK_KINERJA(sisa) : info.pesan;
+  let { pesan } = info;
+  if (info.jenis === 'batas_laju') pesan = tertahan ? PESAN_TERLALU_BANYAK_KINERJA(sisa) : PESAN_SIAP_COBA_LAGI;
   return (
     <Alert
       severity={SEVERITAS[info.jenis] ?? 'error'}
@@ -38,6 +41,7 @@ GalatTab.propTypes = {
   }),
   onUlang: PropTypes.func,
   memuat: PropTypes.bool,
+  cakupan: PropTypes.string.isRequired,
 };
 
 export default GalatTab;
