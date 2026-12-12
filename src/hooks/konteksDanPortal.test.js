@@ -92,6 +92,17 @@ describe('pengamat aktif sesudah pembersihan cache privat', () => {
     assert.equal(b.p.getCurrentResult().data.data[0].nama, 'Nama Lama');
   });
 
+  it('pengamat yang sedang mengambil menerima status idle sebelum kueri dibuang, bukan terjebak fetching selamanya', async () => {
+    const { p, hasil } = amati({ queryKey: ['siswa-paged', 4], queryFn: () => new Promise(() => {}) });
+    await jeda();
+    assert.equal(p.getCurrentResult().fetchStatus, 'fetching');
+    m.cache.bersihkanCachePrivat(qc);
+    await jeda(10);
+    assert.equal(hasil.at(-1).fetchStatus, 'idle', 'hasil terakhir yang diterima pengamat');
+    assert.equal(p.getCurrentResult().fetchStatus, 'idle');
+    assert.equal(qc.getQueryCache().getAll().length, 0);
+  });
+
   it('kueri tanpa pengamat dibuang, bukan diambil ulang', async () => {
     qc.setQueryData(['siswa-paged', 9], { daftar: [{ nama: 'Tidak Diamati' }] });
     m.cache.bersihkanCachePrivat(qc, { muatUlangAktif: true });
