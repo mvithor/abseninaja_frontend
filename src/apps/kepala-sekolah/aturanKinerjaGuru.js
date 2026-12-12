@@ -529,6 +529,8 @@ export function susunPeringkat(respons, { komponen, jabatanKecil = JABATAN_KECIL
     adaHalamanBerikutnya: halaman < jumlahHalaman,
     /** Pengendali halaman tetap ada pada halaman kosong di luar jangkauan: selalu ada jalan kembali. */
     adaPengendaliHalaman: halaman > 1 || jumlahHalaman > 1,
+    // Halaman kosong di luar jangkauan: hanya nomor yang dibuka, tidak pernah "dari" yang lebih besar dari jumlah sah.
+    teksHalaman: keadaan === 'halaman_kosong' ? `Halaman ${halaman}` : `Halaman ${halaman} dari ${jumlahHalaman}`,
     jumlahTerperingkat: jumlahTerperingkat ?? baris.filter((b) => b.status === 'terperingkat').length,
     jumlahBelumCukup: angkaAtauNull(meta.jumlah_belum_cukup_data) ?? baris.filter((b) => b.status === 'belum_cukup_data').length,
     jumlahDikecualikan: angkaAtauNull(meta.jumlah_dikecualikan) ?? baris.filter((b) => b.status === 'dikecualikan').length,

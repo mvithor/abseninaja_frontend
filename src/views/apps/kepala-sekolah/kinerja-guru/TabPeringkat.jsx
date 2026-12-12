@@ -13,7 +13,7 @@ import {
 import {
   BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, susunPeringkat, urutanAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
-import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
@@ -165,7 +165,7 @@ export const IsiPeringkat = ({
     {isi.adaPengendaliHalaman && (
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 2 }}>
         <Button variant="outlined" size="small" disabled={halaman <= 1 || memuat} onClick={() => onHalaman(halaman - 1)}>Sebelumnya</Button>
-        <Typography variant="body2">{`Halaman ${isi.halaman} dari ${Math.max(isi.jumlahHalaman, isi.halaman)}`}</Typography>
+        <Typography variant="body2">{isi.teksHalaman}</Typography>
         <Button variant="outlined" size="small" disabled={!isi.adaHalamanBerikutnya || memuat} onClick={() => onHalaman(halaman + 1)}>Berikutnya</Button>
         {isi.keadaan === 'halaman_kosong' && (
           <Button variant="text" size="small" disabled={memuat} onClick={() => onHalaman(1)}>Ke halaman 1</Button>
@@ -193,7 +193,7 @@ const TabPeringkat = ({
   const kueri = useQuery(opsiPeringkat({
     klien: axiosInstance, userId, masukan, hariIni,
   }));
-  useArahkanBilaTerlarang(kueri.error);
+  useArahkanAksesKinerjaDitolak(jabatanKecil, kueri.error);
   const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching, judulHasil);
   const info = infoGalatKinerja(kueri);
   const terkunci = kueri.isFetching;

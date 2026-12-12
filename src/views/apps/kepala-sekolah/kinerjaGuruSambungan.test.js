@@ -293,7 +293,7 @@ describe('tab Peringkat', () => {
     layar.render();
     layar.render();
     assert.equal(klien.panggilan.length, 1);
-    assert.deepEqual(layar.navigasi[0], ['/forbidden', { replace: true }]);
+    assert.deepEqual(layar.navigasi[0], ['/forbidden', { replace: true, state: { pesanAkses: 'Akses ditolak. Akun ini tidak terdaftar sebagai kepala sekolah aktif.' } }]);
     layar.bongkar();
   });
 });
@@ -770,7 +770,7 @@ function berkasDi(jalur) {
 
 const BERKAS_BARU = [
   'apps/kepala-sekolah/apiKinerjaGuru.js', 'apps/kepala-sekolah/aturanKinerjaGuru.js', 'apps/kepala-sekolah/usePulihkanFokusSesudahMemuat.js',
-  'apps/kepala-sekolah/penjagaKinerjaGuru.js', 'apps/kepala-sekolah/jabatan.js',
+  'apps/kepala-sekolah/penjagaKinerjaGuru.js', 'apps/kepala-sekolah/jabatan.js', 'apps/kepala-sekolah/useBersihkanKinerjaSaatLepas.js',
   'apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx', 'views/apps/kepala-sekolah/KinerjaGuruPage.jsx',
   ...berkasDi('views/apps/kepala-sekolah/kinerja-guru').map((b) => b.slice(SRC.length)),
 ];
@@ -846,6 +846,13 @@ describe('pagar: persona kepala sekolah saja, privasi, tanpa ekspor', () => {
     const halaman = baca('views/apps/kepala-sekolah/KinerjaGuruPage.jsx');
     assert.equal((halaman.match(/navigate\(/g) ?? []).length, 1);
     assert.match(halaman, /navigate\(\{ pathname, search: `\?tab=\$\{tabAman\(nilai\)\}` \}, \{ replace: true \}\)/);
+  });
+
+  it('halaman akar memasang jaring pengaman pelepasan; tab tidak memasangnya (pindah tab tidak membersihkan)', () => {
+    assert.match(baca('views/apps/kepala-sekolah/KinerjaGuruPage.jsx'), /useBersihkanKinerjaSaatLepas\(userId\)/);
+    ['TabKepatuhan', 'TabPeringkat', 'TabPerangkatAjar', 'TabTugasPenilaian'].forEach((nama) => {
+      assert.doesNotMatch(baca(`views/apps/kepala-sekolah/kinerja-guru/${nama}.jsx`), /useBersihkanKinerjaSaatLepas|bersihkanKinerjaGuru/, nama);
+    });
   });
 
   it('tab tidak memanggil useQuery dari halaman induk (data hanya dimuat tab yang tampil)', () => {

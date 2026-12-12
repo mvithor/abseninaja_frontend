@@ -1,10 +1,13 @@
 import { Box, Container, Typography, Button } from '@mui/material';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useSelector } from 'react-redux';
 import ErrorImg from 'src/assets/images/backgrounds/forbidden.svg';
 
 const Forbidden = () => {
     const navigate = useNavigate();
+    const { state } = useLocation();
+    // Pesan akses dari halaman yang mengalihkan (mis. Kinerja Guru: berlabel jabatan sekolah). Hanya teks pendek yang dipakai.
+    const pesanAkses = typeof state?.pesanAkses === 'string' && state.pesanAkses.length <= 200 ? state.pesanAkses : null;
     const { role } = useSelector((state) => state.user);
 
     // Menentukan path redirect berdasarkan role pengguna
@@ -21,6 +24,7 @@ const Forbidden = () => {
 
     // Menentukan pesan Forbidden berdasarkan role pengguna
     const getMessage = () => {
+        if (pesanAkses) return pesanAkses;
         switch (role) {
             case 'super admin':
                 return 'Anda tidak memiliki izin untuk mengakses halaman ini. Silakan kembali ke dashboard admin.';

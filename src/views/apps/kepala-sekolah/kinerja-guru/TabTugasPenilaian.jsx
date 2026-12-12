@@ -8,7 +8,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { useRef } from 'react';
 import { CAKUPAN_KINERJA, infoGalatKinerja, opsiTugasPenilaian } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunTugasPenilaian } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
-import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import KartuTab from './KartuTab';
@@ -88,7 +88,7 @@ const TabTugasPenilaian = ({
   const kueri = useQuery(opsiTugasPenilaian({
     klien: axiosInstance, userId, masukan, hariIni,
   }));
-  useArahkanBilaTerlarang(kueri.error);
+  useArahkanAksesKinerjaDitolak(jabatanKecil, kueri.error);
   const judulHasil = useRef(null);
   const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching, judulHasil);
   const info = infoGalatKinerja(kueri);

@@ -8,7 +8,7 @@ import {
 import axiosInstance from 'src/utils/axiosInstance';
 import { CAKUPAN_KINERJA, opsiPerangkatAjar } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunPerangkatAjar } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
-import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import KartuTab from './KartuTab';
 
 const AngkaRingkas = ({ daftar }) => (
@@ -109,7 +109,7 @@ IsiPerangkatAjar.propTypes = { isi: PropTypes.object.isRequired };
 
 const TabPerangkatAjar = ({ userId, zona, jabatanKecil }) => {
   const kueri = useQuery(opsiPerangkatAjar({ klien: axiosInstance, userId }));
-  useArahkanBilaTerlarang(kueri.error);
+  useArahkanAksesKinerjaDitolak(jabatanKecil, kueri.error);
   return (
     <KartuTab
       judul="Perangkat ajar semester aktif"

@@ -39,7 +39,7 @@ const ProfileMenu = () => {
   const handleSwitchPortal = (path) => {
     handleClose2();
     // Pindah portal: nama guru dan peringkat Kinerja Guru tidak boleh tinggal di cache portal lain.
-    bersihkanKinerjaGuru(queryClient);
+    bersihkanKinerjaGuru(queryClient, { userId: user?.userId ?? undefined });
     navigate(path);
   };
 

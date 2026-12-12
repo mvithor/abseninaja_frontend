@@ -13,7 +13,7 @@ import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
 import { CAKUPAN_KINERJA, infoGalatKinerja, opsiKepatuhan } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { BATAS_TANGGAL } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { pesanTanggalKepatuhan, susunKepatuhan } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
-import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
@@ -98,7 +98,7 @@ const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {
   const kueri = useQuery(opsiKepatuhan({
     klien: axiosInstance, userId, tanggal, hariIni,
   }));
-  useArahkanBilaTerlarang(kueri.error);
+  useArahkanAksesKinerjaDitolak(jabatanKecil, kueri.error);
   const wadah = usePulihkanFokusSesudahMemuat(kueri.isFetching, judulHasil);
   const info = infoGalatKinerja(kueri);
 

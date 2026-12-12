@@ -10,6 +10,7 @@ import {
   JUDUL_HALAMAN, KETERANGAN_HALAMAN, TAB_KINERJA, rentangBawaan, rentangBolehDikirim, tabAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import useBersihkanKinerjaSaatLepas from 'src/apps/kepala-sekolah/useBersihkanKinerjaSaatLepas';
 import TabKepatuhan from './kinerja-guru/TabKepatuhan';
 import TabPeringkat from './kinerja-guru/TabPeringkat';
 import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
@@ -19,6 +20,8 @@ export const KinerjaGuruPage = () => {
   const {
     userId, hariIni, zona, jabatan, jabatanKecil, namaSekolah,
   } = usePenggunaKepsek();
+  // Jaring pengaman utama: halaman dilepas (kembali, pengalihan, pindah portal) membuang keluarga kunci Kinerja Guru.
+  useBersihkanKinerjaSaatLepas(userId);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   // Query string hanya memuat tab terpilih (dan tidak pernah nama atau peringkat guru).

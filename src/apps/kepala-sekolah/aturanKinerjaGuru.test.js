@@ -282,6 +282,18 @@ describe('baris peringkat', () => {
     assert.equal(biasa.adaPengendaliHalaman, false);
   });
 
+  it('label halaman: halaman kosong hanya menyebut nomor yang dibuka, tidak pernah lebih besar dari jumlah sah', () => {
+    const kosong = susunPeringkat(respons([], { halaman: 2, total_guru: 10, batas: 50, periode: { dari: '2026-12-01', sampai: '2026-12-11', kosong: false, hari_efektif_sekolah: 8 } }));
+    assert.equal(kosong.jumlahHalaman, 1);
+    assert.equal(kosong.teksHalaman, 'Halaman 2');
+    assert.doesNotMatch(kosong.teksHalaman, /dari/);
+    const biasa = susunPeringkat(respons([baris(1, 'A')], { total_guru: 120, batas: 50, halaman: 2 }));
+    assert.equal(biasa.teksHalaman, 'Halaman 2 dari 3');
+    assert.equal(susunPeringkat(respons([baris(1, 'A')], { total_guru: 1, halaman: 1 })).teksHalaman, 'Halaman 1 dari 1');
+    const jauh = susunPeringkat(respons([], { halaman: 9, total_guru: 120, batas: 50, periode: { dari: '2026-12-01', sampai: '2026-12-11', kosong: false, hari_efektif_sekolah: 8 } }));
+    assert.equal(jauh.teksHalaman, 'Halaman 9', 'kosong di luar jangkauan walau jumlah halaman 3');
+  });
+
   it('halaman: jumlah halaman dari total guru dan batas', () => {
     const isi = susunPeringkat(respons([baris(1, 'A')], { total_guru: 120, batas: 50, halaman: 2 }));
     assert.equal(isi.jumlahHalaman, 3);
