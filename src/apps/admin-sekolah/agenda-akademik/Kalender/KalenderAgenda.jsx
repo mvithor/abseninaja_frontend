@@ -8,6 +8,7 @@ import { format, getDay, parse, startOfWeek } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import IkonStatus from './IkonStatus';
+import { gayaHariLuarBulan } from './gayaTahun';
 import { formatKisi, isianDariSlot, keDate, keYMD, namaSelTanggal } from './susunKalender';
 
 const localizer = dateFnsLocalizer({
@@ -184,7 +185,7 @@ const KalenderAgenda = ({
         '& .rbc-day-bg.sel-libur': { backgroundColor: palette.grey[100] },
         '& .rbc-day-bg.sel-luar-semester': { backgroundColor: palette.action.hover },
         '& .rbc-day-bg.rbc-today': { backgroundColor: palette.primary.light },
-        '& .rbc-off-range': { color: palette.text.secondary, opacity: 0.65 },
+        '& .rbc-off-range': gayaHariLuarBulan(palette),
         '& .rbc-header': { fontWeight: 600, color: palette.text.primary },
         '& .rbc-date-cell': { padding: '2px 4px 0' },
         '& .kepala-tanggal': { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 },

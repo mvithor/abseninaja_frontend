@@ -10,6 +10,14 @@ export const warnaTeksSekunderHari = (palette) => (
 );
 
 /**
+ * Gaya sel hari milik bulan sebelum atau sesudah (`.rbc-off-range`) di kalender Bulan (agenda dan libur): hanya warna
+ * teks sekunder yang kontras di atas latar `action.hover` milik `.rbc-off-range-bg`. Tanpa `opacity`: garis fokus tombol
+ * tanggal dan label tambah tidak ikut memudar.
+ * @param palette `theme.palette`
+ */
+export const gayaHariLuarBulan = (palette) => ({ color: warnaTeksSekunderHari(palette) });
+
+/**
  * Warna teks dan latar satu kotak hari.
  * - biasa: teks utama, tanpa latar.
  * - `libur` (libur mingguan): hanya teks sekunder.

@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { rasioKontras } from '../../../../theme/kontras.js';
-import { warnaKotakHari, warnaTeksSekunderHari } from './gayaTahun.js';
+import { rasioKontras, tumpukWarna } from '../../../../theme/kontras.js';
+import { WARNA_SIFAT } from '../../../agenda-akademik/aturanAgenda.js';
+import { gayaHariLuarBulan, warnaKotakHari, warnaTeksSekunderHari } from './gayaTahun.js';
 
 // Berkas tema berakhiran .jsx tetapi tidak berisi JSX (pola kontras.test.js).
 registerHooks({
@@ -75,4 +76,60 @@ test('nilai pasti tema BLUE: libur mingguan 5,48:1 di atas putih (terang)', () =
   const p = palet('light', 'BLUE_THEME');
   assert.equal(warnaKotakHari(p, { libur: true }).color.toLowerCase(), '#5a6a85');
   assert.ok(rasioKontras('#5A6A85', '#ffffff') > 5.4);
+});
+
+test('hari di luar bulan (.rbc-off-range): teks >= 4,5:1 di atas latar action.hover pada 6 tema x 2 mode, tanpa opacity', () => {
+  const gagal = [];
+  for (const mode of MODE) {
+    for (const namaTema of TEMA) {
+      const p = palet(mode, namaTema);
+      const gaya = gayaHariLuarBulan(p);
+      assert.deepEqual(Object.keys(gaya), ['color'], 'hanya warna teks; tanpa opacity atau garis');
+      const rasio = rasioKontras(gaya.color, p.action.hover);
+      if (rasio < 4.5) gagal.push(`${mode} ${namaTema}: ${gaya.color} di ${p.action.hover} = ${rasio.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(gagal, []);
+});
+
+test('kontrol positif kontras luar bulan: warna lama (text.secondary dengan opacity 0,65) memang gagal 4,5:1', () => {
+  // Penyebab temuan: teks sekunder lama dengan opacity 0,65 di atas latar sel luar bulan (action.hover).
+  const terang = palet('light');
+  const gelap = palet('dark');
+  for (const p of [terang, gelap]) {
+    const lama = tumpukWarna(p.text.secondary, p.action.hover, 0.65);
+    assert.ok(rasioKontras(lama, p.action.hover) < 4.5, p.mode);
+  }
+  // Pengganti memakai warna yang sama dengan teks sekunder kotak hari tampilan Tahun.
+  assert.equal(gayaHariLuarBulan(terang).color, warnaTeksSekunderHari(terang));
+  assert.equal(gayaHariLuarBulan(gelap).color, warnaTeksSekunderHari(gelap));
+});
+
+test('kedua kalender Bulan memakai gayaHariLuarBulan untuk .rbc-off-range dan tidak lagi memakai opacity 0,65', () => {
+  const berkas = [
+    './KalenderAgenda.jsx',
+    '../../../super-admin/libur-nasional/Kalender/KalenderLibur.jsx',
+  ];
+  for (const jalur of berkas) {
+    const sumber = readFileSync(new URL(jalur, import.meta.url), 'utf8');
+    assert.match(sumber, /'& \.rbc-off-range': gayaHariLuarBulan\(palette\)/, jalur);
+    assert.doesNotMatch(sumber, /opacity:\s*0\.65/, jalur);
+    assert.match(sumber, /import \{ gayaHariLuarBulan \} from/, jalur);
+  }
+});
+
+test('chip kartu Agenda Terdekat guru (latar tipis tanpa garis): teks >= 4,5:1 untuk tiap sifat dan warna cadangan, 6 tema x 2 mode', () => {
+  const gagal = [];
+  const warna = [...new Set([...Object.values(WARNA_SIFAT), 'error'])];
+  for (const mode of MODE) {
+    for (const namaTema of TEMA) {
+      const p = palet(mode, namaTema);
+      for (const w of warna) {
+        const { color, backgroundColor } = warnaKotakHari(p, { warna: w });
+        const rasio = rasioKontras(color, backgroundColor);
+        if (rasio < 4.5) gagal.push(`${mode} ${namaTema} ${w}: ${rasio.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(gagal, []);
 });
