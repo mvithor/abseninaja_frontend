@@ -160,6 +160,63 @@ describe('mutasi LAD profil dan opsi jagaMutasiSesi', () => {
       assert.equal(kiriman.length, 1);
     });
 
+    it('variabel PRIMITIF (id, seperti hapus jam kerja): opsi diganti dan sekolah berganti selagi onMutate menunggu: 0 POST', async () => {
+      let lepas;
+      const gerbang = new Promise((r) => { lepas = r; });
+      const buat = () => m.cache.jagaMutasiSesi({
+        onMutate: async () => { await gerbang; },
+        mutationFn: async (id) => globalThis.__klien.delete(`/jam-kerja/${id}`),
+      });
+      const o = new MutationObserver(qc, buat());
+      const proses = o.mutate(42).catch(() => {});
+      await jeda(5);
+      o.setOptions(buat());
+      ubahSekolah(2);
+      lepas();
+      await proses;
+      assert.deepEqual(kiriman, []);
+      assert.equal(o.getCurrentResult().status, 'error');
+    });
+
+    it('OBJEK YANG SAMA dipakai dua kali: eksekusi pertama (sekolah lama) dibatalkan, eksekusi kedua (sekolah baru) terkirim', async () => {
+      let lepas;
+      const gerbang = new Promise((r) => { lepas = r; });
+      let gerbangDipakai = gerbang;
+      const buat = () => m.cache.jagaMutasiSesi({
+        onMutate: async () => { await gerbangDipakai; },
+        mutationFn: async () => globalThis.__klien.post('/lad/profil', { nama: 'x' }),
+      });
+      const variabel = { nama_lengkap: 'Dipakai Ulang' };
+      const pertama = new MutationObserver(qc, buat());
+      const prosesPertama = pertama.mutate(variabel).catch(() => {});
+      await jeda(5);
+      ubahSekolah(2);
+      gerbangDipakai = Promise.resolve();
+      const kedua = new MutationObserver(qc, buat());
+      await kedua.mutate(variabel);
+      lepas();
+      await prosesPertama;
+      assert.equal(kiriman.length, 1, 'hanya eksekusi kedua');
+      assert.equal(kiriman[0].sekolah, 2);
+      assert.equal(pertama.getCurrentResult().status, 'error');
+    });
+
+    it('opsi yang membuat mutasi menunggu dimatikan: retry 0, scope dibuang, networkMode always', () => {
+      const opsi = m.cache.jagaMutasiSesi({ retry: 3, scope: { id: 'serial' }, networkMode: 'online', mutationFn: async () => {} });
+      assert.equal(opsi.retry, 0);
+      assert.equal(opsi.scope, undefined);
+      assert.equal(opsi.networkMode, 'always');
+    });
+
+    it('kontrol: onMutate menunggu tanpa perubahan sekolah tetap mengirim, dengan id primitif', async () => {
+      const o = new MutationObserver(qc, m.cache.jagaMutasiSesi({
+        onMutate: async () => { await jeda(5); },
+        mutationFn: async (id) => globalThis.__klien.delete(`/jam-kerja/${id}`),
+      }));
+      await o.mutate(42);
+      assert.equal(kiriman.length, 1);
+    });
+
     it('mutasi kedua (variabel lain) yang dimulai SESUDAH sekolah berganti terkirim atas nama sekolah baru', async () => {
       let lepas;
       const gerbang = new Promise((r) => { lepas = r; });

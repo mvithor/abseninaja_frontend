@@ -51,46 +51,33 @@ export const galatSesiBerganti = () => Object.assign(new Error('Sesi berganti se
   tanpaKirim: true,
 });
 
-// Generasi yang dicatat saat sebuah mutasi DIMULAI, terikat pada objek `variables` yang sama yang diterima `mutationFn`. Opsi
-// `useMutation` dibuat ulang tiap render dan TanStack mengganti fungsi `mutationFn` mutasi yang sedang berjalan dengan closure
-// baru (`MutationObserver.setOptions`); closure baru itu tidak membawa catatan closure lama. Catatan pada `variables` selamat
-// dari penggantian itu, jadi pemeriksaan sebelum kirim selalu memakai generasi saat mutasi itu dimulai.
-const generasiMulaiPerVariabel = new WeakMap();
-const adalahObjek = (nilai) => nilai !== null && (typeof nilai === 'object' || typeof nilai === 'function');
-
 /**
- * Membungkus opsi `useMutation`: generasi sesi dicatat saat mutasi dimulai (`onMutate`, hasilnya digabung ke konteks yang
- * sudah ada). Dua penjagaan:
- *  - KIRIM: `mutationFn` memeriksa generasi SEBELUM mengirim, memakai generasi saat mutasi ITU dimulai (terikat pada objek
- *    `variables`, bukan pada closure opsi yang dapat diganti saat render ulang; untuk `variables` primitif catatan closure
- *    dipakai). Mutasi yang tertahan lalu dilanjutkan sesudah sesi atau lingkup berganti tidak mengirim apa pun.
- *  - HASIL: `onSuccess` hanya berjalan bila generasinya masih sama. `onError` ikut dilewati untuk sesi lama supaya pesan galat
- *    akun lama tidak muncul di layar sesi baru. `onSettled` tetap berjalan.
- * `networkMode` SELALU `'always'` dan tidak dapat diganti pemanggil: tanpa jaringan mutasi gagal langsung, tidak mengantre
- * menunggu daring (antrean seperti itu akan terkirim atas nama sesi yang berlaku saat itu). Pemakai wajib menerima perilaku itu.
+ * Membungkus opsi `useMutation`: generasi sesi dicatat saat mutasi dimulai dan dibawa di konteks mutasi (`onMutate`, hasilnya
+ * digabung ke konteks yang sudah ada; konteks tersimpan di INSTANSI mutasi, jadi selamat dari penggantian opsi saat render
+ * ulang). Tiga penjagaan, semuanya per eksekusi (bukan per variabel atau per closure opsi):
+ *  - KIRIM: sesudah `onMutate` pemanggil selesai (satu-satunya titik tunggu sebelum `mutationFn`) generasi diperiksa lagi; bila
+ *    sesi atau lingkup berganti selama itu, mutasi digagalkan di `onMutate` dan `mutationFn` TIDAK pernah dijalankan.
+ *    Jendela sesudahnya hanya satu giliran mikrotugas (tanpa antrean jaringan).
+ *  - HASIL: `onSuccess` hanya berjalan bila generasi di konteks masih sama. `onError` ikut dilewati untuk sesi lama supaya
+ *    pesan galat akun lama tidak muncul di layar sesi baru. `onSettled` tetap berjalan.
+ *  - Opsi yang membuat mutasi menunggu di antara `onMutate` dan `mutationFn` DIMATIKAN: `networkMode` selalu `'always'` (tanpa
+ *    jaringan mutasi gagal langsung, tidak mengantre menunggu daring), `scope` dibuang (antrean serial), dan `retry` selalu 0
+ *    (pengulangan akan terkirim atas nama sesi yang berlaku saat itu). Pemakai wajib menerima ketiganya.
+ * Tidak bergantung pada bentuk `variables`: id primitif dan objek yang dipakai ulang diperlakukan sama.
  * Pemanggil yang menulis cache di luar `useMutation` memakai `rekamSesi`.
  */
 export function jagaMutasiSesi(opsi = {}) {
-  const { onMutate, onSuccess, onError, mutationFn } = opsi;
+  const { onMutate, onSuccess, onError } = opsi;
   const sama = (konteks) => konteks && sesiMasihSama(konteks.generasiSesi);
-  let generasiMulai = null;
   return {
     ...opsi,
     networkMode: 'always',
-    mutationFn: mutationFn
-      ? async (variabel, ...sisa) => {
-        const generasi = adalahObjek(variabel) && generasiMulaiPerVariabel.has(variabel)
-          ? generasiMulaiPerVariabel.get(variabel)
-          : generasiMulai;
-        if (generasi !== null && !sesiMasihSama(generasi)) throw galatSesiBerganti();
-        return mutationFn(variabel, ...sisa);
-      }
-      : undefined,
+    scope: undefined,
+    retry: 0,
     onMutate: async (...argumen) => {
       const generasi = generasiSesi;
-      generasiMulai = generasi;
-      if (adalahObjek(argumen[0])) generasiMulaiPerVariabel.set(argumen[0], generasi);
       const konteks = await onMutate?.(...argumen);
+      if (!sesiMasihSama(generasi)) throw galatSesiBerganti();
       return { ...(konteks && typeof konteks === 'object' ? konteks : {}), generasiSesi: generasi };
     },
     onSuccess: onSuccess
