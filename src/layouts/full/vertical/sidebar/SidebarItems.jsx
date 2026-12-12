@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router';
-import { Box, List, useMediaQuery } from '@mui/material';
+import { useMediaQuery } from '@mui/material';
 import { useSelector, useDispatch } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import { toggleMobileSidebar } from 'src/store/customizer/CustomizerSlice';
@@ -21,12 +21,9 @@ import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
-import { susunMenuSekolah } from './menuSekolah';
+import { susunMenuPortal } from './menuSekolah';
 import { labelJabatanKepala } from 'src/utils/sekolahSesi';
-import { susunMenuAdminSekolah } from './menuWhatsapp';
-import NavItem from './NavItem';
-import NavCollapse from './NavCollapse';
-import NavGroup from './NavGroup/NavGroup';
+import DaftarMenuSidebar from './DaftarMenuSidebar';
 
 // Peta portal (key di src/portals/registry.js) ke daftar menunya.
 // Menu tetap di folder ini; registri sengaja tidak mengimpor menu agar halaman login ringan.
@@ -77,14 +74,15 @@ const SidebarItems = () => {
   // Pegawai yang merangkap (mis. kepala jurusan dan guru) melihat kedua grup menu.
   // Tanpa portal apa pun, menu kosong.
   // Data sekolah dari sesi (login, diperbarui /konteks): label jabatan kepala dan menu yang bergantung pada fitur aktif.
-  const dataSekolah = { fiturAktif: user?.fiturAktif, labelJabatan: labelJabatanKepala(user?.bentukPendidikan) };
-  const menuPortal = getUserPortals(user).flatMap((portal) => {
-    const menu = MENU_BY_PORTAL[portal.key] || [];
-    if (portal.key === 'admin-sekolah') {
-      return susunMenuSekolah(susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif }), dataSekolah);
-    }
-    return susunMenuSekolah(menu, dataSekolah);
-  });
+  const opsiMenu = {
+    fiturEnabledMap,
+    whatsappNonaktif,
+    fiturAktif: user?.fiturAktif,
+    labelJabatan: labelJabatanKepala(user?.bentukPendidikan),
+  };
+  const menuPortal = getUserPortals(user).flatMap((portal) => (
+    susunMenuPortal(portal.key, MENU_BY_PORTAL[portal.key] || [], opsiMenu)
+  ));
 
   // Menu LAD sekarang berasal dari portal `guru-lad` bila persona guru_lad sudah dikenal sesi ini. Untuk sesi yang
   // belum membawa persona itu (mis. daftar persona dari server belum menyegarkan), probe /lad/ping tetap menambahkan
@@ -100,37 +98,13 @@ const SidebarItems = () => {
   const menuItems = gabungMenuLad(menuPortal, MenuitemsGuruLad, { bolehLad, adaPortalLad });
 
   return (
-    <Box sx={{ px: 3 }}>
-      <List sx={{ pt: 0 }} className="sidebarNav">
-        {menuItems.map((item) => {
-          if (item.subheader) {
-            return <NavGroup item={item} hideMenu={hideMenu} key={item.subheader} />;
-          } else if (item.children) {
-            return (
-              <NavCollapse
-                menu={item}
-                pathDirect={pathDirect}
-                hideMenu={hideMenu}
-                pathWithoutLastPart={pathWithoutLastPart}
-                level={1}
-                key={item.id}
-                onClick={() => dispatch(toggleMobileSidebar())}
-              />
-            );
-          } else {
-            return (
-              <NavItem
-                item={item}
-                key={item.id}
-                pathDirect={pathDirect}
-                hideMenu={hideMenu}
-                onClick={() => dispatch(toggleMobileSidebar())}
-              />
-            );
-          }
-        })}
-      </List>
-    </Box>
+    <DaftarMenuSidebar
+      menuItems={menuItems}
+      pathDirect={pathDirect}
+      pathWithoutLastPart={pathWithoutLastPart}
+      hideMenu={hideMenu}
+      onKlikItem={() => dispatch(toggleMobileSidebar())}
+    />
   );
 };
 

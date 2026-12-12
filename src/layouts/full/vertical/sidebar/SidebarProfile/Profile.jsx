@@ -45,7 +45,7 @@ export const Profile = () => {
             <Box sx={{ ml: 'auto' }}>
               <Tooltip title="Logout" placement="top">
                 <IconButton color="primary" onClick={handleLogout} aria-label="logout" size="small">
-                  <IconPower size="20" />
+                  <IconPower size="20" aria-hidden="true" />
                 </IconButton>
               </Tooltip>
             </Box>

@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { matchRoutes } from 'react-router-dom';
-import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../utils/ujiKomponen.js';
 
 const jwt = (isi) => `x.${Buffer.from(JSON.stringify(isi)).toString('base64url')}.y`;
 const TOKEN = jwt({ exp: 4102444800 });
@@ -20,6 +20,7 @@ before(async () => {
   m = await muatModulUji({
     rute: 'src/routes/Router.jsx',
     menu: 'src/layouts/full/vertical/sidebar/SidebarItems.jsx',
+    daftar: 'src/layouts/full/vertical/sidebar/DaftarMenuSidebar.jsx',
     profil: 'src/layouts/full/vertical/header/ProfileMenu.jsx',
   }, {
     tiruan: {
@@ -190,7 +191,9 @@ describe('pagar LAD menilai ulang keputusannya', () => {
 
 function menu(user, opsi) {
   const kueri = pasang(user, ARSIP, opsi);
-  const pohon = renderDangkal(m.menu.default).render();
+  // SidebarItems menyusun menu lalu menyerahkannya ke DaftarMenuSidebar; render dangkal kedua membaca item yang digambar.
+  const disusun = cariNama(renderDangkal(m.menu.default).render(), 'DaftarMenuSidebar');
+  const pohon = renderDangkal(m.daftar.default, disusun.props).render();
   const item = cariSemua(pohon, (_el, nama) => nama === 'NavItem').map((el) => el.props.item);
   const judulGrup = cariSemua(pohon, (el) => Boolean(el.props.item?.subheader)).map((el) => el.props.item.subheader);
   return { item, judulGrup, kueri };

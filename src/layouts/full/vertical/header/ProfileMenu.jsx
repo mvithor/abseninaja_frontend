@@ -171,7 +171,7 @@ const ProfileMenu = () => {
                         onClick={() => handleSwitchPortal(portal.path)}
                         variant="text"
                         color="primary"
-                        startIcon={<IconSwitchHorizontal size={18} />}
+                        startIcon={<IconSwitchHorizontal size={18} aria-hidden="true" />}
                         sx={{ justifyContent: 'flex-start' }}
                       >
                         {labelPortal(portal, user)}
