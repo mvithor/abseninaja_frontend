@@ -19,9 +19,10 @@ import {
   bacaGalat, hapusJamKerja, pesanGalatTulis, kunciJamKerja, kunciPengaturan, simpanPengaturan,
 } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiJamKerja, opsiPengaturan } from 'src/apps/presensi-pegawai/kueriPresensi';
+import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
 import { ALASAN_LOKASI, bacaLokasiSekali, pesanLokasiAdmin } from 'src/apps/presensi-pegawai/geolokasi';
 import {
-  PESAN_FITUR_MATI_ADMIN, TEKS_ADMIN_TANPA_DATA,
+  PESAN_FITUR_MATI_ADMIN, teksAdminTanpaData,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import {
   RADIUS, adalahJamBawaan, isianJam, isianJamBawaan, isianTitik, peringatanAkurasi, susunBadanPengaturan, tautanPeta,
@@ -408,6 +409,7 @@ const DaftarJamKerja = ({ userId }) => {
 
 const PengaturanPresensiPegawai = () => {
   const userId = useSelector((state) => state.user.userId);
+  const jabatanKecil = useSelector(pilihLabelJabatanKepalaKecil);
   const kueri = useQuery(opsiPengaturan(axiosInstance, userId));
 
   let isi;
@@ -428,7 +430,7 @@ const PengaturanPresensiPegawai = () => {
       <Box sx={{ maxWidth: 760, display: 'grid', gap: 2 }}>
         <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Pengaturan Presensi Pegawai</Typography>
-          <CatatanPemantauan teks={TEKS_ADMIN_TANPA_DATA} sx={{ mt: 1 }} />
+          <CatatanPemantauan teks={teksAdminTanpaData(jabatanKecil)} sx={{ mt: 1 }} />
         </Box>
         {isi}
       </Box>

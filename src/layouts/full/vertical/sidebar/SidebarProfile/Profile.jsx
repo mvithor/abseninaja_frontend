@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import img1 from 'src/assets/images/profile/user-1.jpg';
 import { IconPower } from '@tabler/icons-react';
 import useLogout from 'src/hooks/useLogout';
-import { getUserPortals } from 'src/portals/registry';
+import { getUserPortals, labelPortal } from 'src/portals/registry';
 
 export const Profile = () => {
   const customizer = useSelector((state) => state.customizer);
@@ -11,7 +11,7 @@ export const Profile = () => {
   const lgUp = useMediaQuery((theme) => theme.breakpoints.up('lg'));
   const hideMenu = lgUp ? customizer.isCollapse && !customizer.isSidebarHover : '';
   const handleLogout = useLogout();
-  const roleLabel = getUserPortals(user).map((portal) => portal.label).join(', ') || user?.role || 'User';
+  const roleLabel = getUserPortals(user).map((portal) => labelPortal(portal, user)).join(', ') || user?.role || 'User';
 
   return (
     <Container

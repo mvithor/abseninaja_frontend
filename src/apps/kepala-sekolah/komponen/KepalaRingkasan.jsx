@@ -6,14 +6,15 @@ import {
 } from '../aturanKepalaSekolah';
 import ChipTema from './ChipTema';
 
-const KEPALA_JABATAN = 'Kepala Sekolah';
+const JABATAN_BAWAAN = 'Kepala Sekolah';
 
 /**
- * Kepala halaman Ringkasan: tanggal, status hari (`hari.sifat` dan `hari.label`), semester aktif, pekan efektif, dan waktu
- * pembaruan. Nama sekolah belum ada di konteks web, jadi tidak ditampilkan.
+ * Kepala halaman Ringkasan: nama sekolah (dari sesi; satu baris, disembunyikan bila tidak ada), tanggal, status hari
+ * (`hari.sifat` dan `hari.label`), semester aktif, pekan efektif, dan waktu pembaruan. `jabatan` mengikuti bentuk
+ * pendidikan ("Kepala Madrasah" untuk madrasah); cadangannya "Kepala Sekolah".
  */
 const KepalaRingkasan = ({
-  data, meta, memuat = false, onUlang,
+  data, meta, memuat = false, onUlang, jabatan = JABATAN_BAWAAN, namaSekolah = null,
 }) => {
   const hari = data?.hari;
   const semester = data?.semester;
@@ -27,7 +28,13 @@ const KepalaRingkasan = ({
   return (
     <Box component="header" sx={{ mb: 2.5 }}>
       <Typography component="h1" variant="h4" fontWeight={700}>Ringkasan</Typography>
-      <Typography variant="body2" color="text.secondary">{`Dashboard ${KEPALA_JABATAN}`}</Typography>
+      {namaSekolah && (
+        // Satu baris: nama panjang dipotong dengan elipsis, tidak pernah membuat gulir mendatar di layar sempit.
+        <Typography variant="subtitle1" fontWeight={600} noWrap title={namaSekolah} sx={{ maxWidth: '100%' }}>
+          {namaSekolah}
+        </Typography>
+      )}
+      <Typography variant="body2" color="text.secondary">{`Dashboard ${jabatan}`}</Typography>
       {!memuat && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.5 }}>
           {tanggal && <Typography variant="body1" fontWeight={500}>{tanggal}</Typography>}
@@ -59,6 +66,8 @@ KepalaRingkasan.propTypes = {
   meta: PropTypes.object,
   memuat: PropTypes.bool,
   onUlang: PropTypes.func,
+  jabatan: PropTypes.string,
+  namaSekolah: PropTypes.string,
 };
 
 export default KepalaRingkasan;

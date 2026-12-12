@@ -12,6 +12,7 @@ import {
   tujuanSaatDitolak,
   PERAN_GURU_LAD,
   hanyaPortalPresensi,
+  labelPortal,
 } from './registry.js';
 
 const daftar = (...kode) => kode.map((k) => ({ kode: k, label: k, portal: null, tahun_ajaran_id: null }));
@@ -259,4 +260,32 @@ test('presensi_pegawai: ditolak dari portal ini mengarah ke portal lain atau /fo
   assert.equal(tujuanSaatDitolak(tanpa, '/dashboard/presensi-pegawai'), '/forbidden');
   const staf = pegawai({ daftarPersona: daftar(PERSONA.PRESENSI_PEGAWAI) });
   assert.equal(tujuanSaatDitolak(staf, '/dashboard/presensi-pegawai/riwayat'), '/forbidden');
+});
+
+test('label portal kepala sekolah mengikuti bentuk pendidikan; kunci, rute, dan label bawaan registri tidak berubah', () => {
+  const portal = PORTALS.find((p) => p.key === 'kepala-sekolah');
+  assert.equal(portal.label, 'Kepala Sekolah', 'label bawaan tetap sebagai cadangan');
+  assert.equal(portal.path, '/dashboard/kepala-sekolah');
+  ['MI', 'MTs', 'MA'].forEach((bentuk) => assert.equal(labelPortal(portal, { bentukPendidikan: bentuk }), 'Kepala Madrasah', bentuk));
+  ['SD', 'SMP', 'SMA', 'SMK', 'MAK', null, undefined, '', 'mts', 'XYZ'].forEach((bentuk) => {
+    assert.equal(labelPortal(portal, { bentukPendidikan: bentuk }), 'Kepala Sekolah', String(bentuk));
+  });
+  assert.equal(labelPortal(portal, undefined), 'Kepala Sekolah');
+  assert.equal(labelPortal(portal, null), 'Kepala Sekolah');
+});
+
+test('label portal lain tidak ikut berubah oleh bentuk pendidikan', () => {
+  PORTALS.filter((p) => p.key !== 'kepala-sekolah').forEach((p) => {
+    assert.equal(labelPortal(p, { bentukPendidikan: 'MTs' }), p.label, p.key);
+  });
+  assert.equal(labelPortal(undefined, { bentukPendidikan: 'MTs' }), '');
+});
+
+test('kepala sekolah madrasah tetap memegang portal kepala-sekolah dan mendarat di rute yang sama', () => {
+  const kepsek = pegawai({ daftarPersona: daftar(PERSONA.KEPALA_SEKOLAH, PERSONA.PRESENSI_PEGAWAI), bentukPendidikan: 'MTs' });
+  const portals = getUserPortals(kepsek);
+  assert.deepEqual(portals.map((p) => p.key), ['kepala-sekolah', 'presensi-pegawai']);
+  assert.deepEqual(portals.map((p) => labelPortal(p, kepsek)), ['Kepala Madrasah', 'Presensi Pegawai']);
+  assert.equal(getDefaultPortal(kepsek).path, '/dashboard/kepala-sekolah');
+  assert.equal(canAccessPortal(kepsek, 'kepala-sekolah'), true);
 });

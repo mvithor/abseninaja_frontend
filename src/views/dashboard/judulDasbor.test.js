@@ -26,9 +26,10 @@ describe('judul tab dasbor', () => {
     assert.ok(daftarDasbor.length >= 9, `dasbor ditemukan: ${daftarDasbor.join(', ')}`);
     for (const nama of daftarDasbor) {
       const s = baca(nama);
-      const judul = s.match(/<PageContainer\s+title="([^"]+)"/);
+      // Judul berupa teks tetap, atau templat (dasbor kepala sekolah: jabatan mengikuti bentuk pendidikan sekolah).
+      const judul = s.match(/<PageContainer\s+title=(?:"([^"]+)"|\{`([^`]+)`\})/);
       assert.ok(judul, `${nama} tanpa PageContainer berjudul`);
-      assert.doesNotMatch(judul[1], /masuk/i, `${nama} berjudul halaman masuk`);
+      assert.doesNotMatch(judul[1] ?? judul[2], /masuk/i, `${nama} berjudul halaman masuk`);
     }
   });
 });
