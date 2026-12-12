@@ -756,6 +756,19 @@ describe('peristiwa storage hanya sinyal', () => {
     assert.equal(a.muatUlang, 0);
   });
 
+  it('area lain tidak diperhatikan sama sekali: sessionStorage.clear tidak memicu pembacaan kunci sesi', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    // Kunci sesi sudah hilang dari localStorage tanpa peristiwa; peristiwa dari sessionStorage tidak boleh menjadi pemicunya.
+    bersama.isi.delete('persist:root');
+    a.target.pancarkan({ key: null, newValue: null, oldValue: null, storageArea: { nama: 'sessionStorage' } });
+    assert.ok(a.user().accessToken);
+    assert.equal(a.muatUlang, 0);
+    // Peristiwa dari localStorage yang sama memutus sesi.
+    a.kirim({ key: null, newValue: null, oldValue: null });
+    assert.equal(a.user().accessToken, null);
+  });
+
   it('peristiwa tanpa storageArea juga ditolak bila area penyimpanan ditentukan', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
