@@ -36,7 +36,10 @@ axiosMobile.interceptors.response.use(
   (r) => r,
   (error) => {
     // 401, atau 403 sesi habis (bukan INVALID_ROLE_FOR_MOBILE): kembali ke halaman masuk tanpa layar rusak.
-    if (!isAuth(error.config?.url) && sesiMobileHabis(error)) {
+    // Jawaban untuk token yang sudah diganti (tab lain masuk) diabaikan: sesi tersimpan kini milik orang lain.
+    const tokenPermintaan = error.config?.headers?.Authorization;
+    const masihBerlaku = tokenPermintaan === `Bearer ${ambilSesiMobile()?.accessToken}`;
+    if (!isAuth(error.config?.url) && masihBerlaku && sesiMobileHabis(error)) {
       hapusSesiMobile();
       forceLogout();
     }
@@ -65,17 +68,20 @@ export const masukMobile = async ({ email, password }) => {
 /** Cabut sesi mobile di server (best effort). Header x-device-id wajib (PRD §7.1). */
 export const keluarMobile = async () => {
   const token = tokenMobile();
-  if (token) {
-    try {
-      await axiosMobile.delete(`${MOBILE_AUTH}/logout`, {
-        headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceIdMobile() },
-        timeout: 5000,
-      });
-    } catch {
-      // Hapus token lokal apa pun hasilnya (PRD §4 no. 16).
-    }
-  }
+  const pencabutan = token
+    ? axiosMobile.delete(`${MOBILE_AUTH}/logout`, {
+      headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceIdMobile() },
+      timeout: 5000,
+    })
+    : null;
+  // Token lokal dibuang SEKARANG, apa pun hasil di server (PRD §4 no. 16). Menunggu jawaban dulu akan ikut membuang sesi
+  // wali berikutnya yang masuk dalam jeda itu.
   hapusSesiMobile();
+  try {
+    await pencabutan;
+  } catch {
+    // Pencabutan di server bersifat best effort.
+  }
 };
 
 export default axiosMobile;
