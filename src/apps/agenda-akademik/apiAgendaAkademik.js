@@ -39,6 +39,8 @@ const PESAN_KODE = Object.freeze({
 });
 const PESAN_KODE_CADANGAN = Object.freeze({
   LIBUR_NASIONAL_SUDAH_ADA: 'Sudah ada libur dengan tanggal, jenis, dan cakupan yang sama.',
+  // Bagian 37.1: dipakai bila server tidak mengirim pesan yang aman ditampilkan.
+  KALENDER_SIBUK: 'Kalender sedang sibuk. Perubahan belum tersimpan, coba lagi sebentar lagi.',
 });
 const KODE_DAFTAR_USANG = Object.freeze(Object.keys(PESAN_KODE));
 
