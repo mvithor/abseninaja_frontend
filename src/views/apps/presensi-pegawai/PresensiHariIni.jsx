@@ -75,8 +75,8 @@ const PresensiHariIni = () => {
       try {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
-          ? await presensiMasuk({ klien: axiosInstance, geo })
-          : await presensiPulang({ klien: axiosInstance });
+          ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
+          : await presensiPulang({ klien: axiosInstance, masihSah: sesiMasihSah });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = jenis === 'MASUK'

@@ -125,7 +125,7 @@ const WhatsAppList = () => {
       })
       .catch(() => {
         // Lingkungan tanpa konfigurasi socket tetap berjalan tanpa crash, tetapi admin diberi tahu.
-        if (!dibatalkan) setGalatSocket(PESAN_SOCKET_WHATSAPP_GAGAL);
+        if (!dibatalkan && sesiMasihSah()) setGalatSocket(PESAN_SOCKET_WHATSAPP_GAGAL);
       });
 
     return () => {

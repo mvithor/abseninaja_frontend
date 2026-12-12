@@ -140,15 +140,18 @@ describe('menunggu tulis dan penolakan', () => {
     assert.equal(t.k.menungguTulis(), false, 'ditolak: tab mengikuti penyimpanan');
   });
 
-  it('penolakan memanggil pendengar (penjaga) dan pendengar dapat dicabut', () => {
+  it('penolakan memanggil pendengar (penjaga) dan pendengar dapat dicabut', async () => {
     const t = tab({ sekarang: A });
     let n = 0;
     const cabut = t.k.pasangSaatDitolak(() => { n += 1; });
     t.k.pasangSaatDitolak(() => { throw new Error('satu pendengar gagal'); });
     t.k.catatDitolak();
+    assert.equal(n, 0, 'ditunda satu mikrotugas (penulisan dapat terjadi di dalam reducer)');
+    await Promise.resolve();
     assert.equal(n, 1);
     cabut();
     t.k.catatDitolak();
+    await Promise.resolve();
     assert.equal(n, 1);
   });
 });

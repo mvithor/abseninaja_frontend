@@ -37,6 +37,10 @@ export default function usePemantauPortal() {
     const { jepretan } = acuan.current;
     if (!jepretan || !queryClient) return;
     acuan.current.jepretan = null;
-    bersihkanCachePrivat(queryClient, { saring: (q) => jepretan.has(q), muatUlangAktif: true });
+    // Kueri yang SUDAH ada dan kini hanya diamati halaman tujuan (pengamat baru, tidak ada dalam jepretan) milik tujuan: tidak
+    // direset, supaya tidak ada pengambilan ganda atau kedip. Yang diamati pengamat lama (bilah sisi) direset dan diambil ulang;
+    // yang tidak diamati dibuang.
+    const milikTujuan = (q) => q.observers.length > 0 && q.observers.every((o) => !jepretan.get(q).has(o));
+    bersihkanCachePrivat(queryClient, { saring: (q) => jepretan.has(q) && !milikTujuan(q), muatUlangAktif: true });
   }, [portal, queryClient]);
 }

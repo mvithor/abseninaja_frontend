@@ -3,7 +3,9 @@ import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogT
 import { IconLock } from '@tabler/icons-react';
 import { formatTanggalPanjang, formatTanggalPendek, statusPenangananMeta } from './jurnalConfig';
 import { formatTanggalWaktu } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
 import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API, teksNis } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import AksesRahasiaPanel from './AksesRahasiaPanel';
@@ -19,9 +21,20 @@ Bagian.propTypes = { judul: PropTypes.string.isRequired, children: PropTypes.nod
 
 // `entri` dari daftar dipakai sebagai data awal; dialog mengambil versi terbaru dari server
 // supaya perubahan izin baca (setujui/cabut) langsung terlihat tanpa menutup dialog.
-const PenangananDetailDialog = ({ entri: entriAwal, timezone, onClose, onUbah }) => {
+//
+// `entri` memuat nama murid dari lingkup (sekolah, persona) yang berlaku saat dialog DIBUKA. Bila lingkup berganti selagi
+// dialog terbuka, entri itu tidak lagi ditampilkan (dialog menutup), dan kunci cache memuat generasi lingkup supaya `initialData`
+// tidak memunculkan kembali entri lama sesudah kueri direset.
+const PenangananDetailDialog = ({ entri: entriPembuka, timezone, onClose, onUbah }) => {
+  const generasi = useGenerasiSesi();
+  const generasiBuka = useRef(null);
+  if (!entriPembuka) generasiBuka.current = null;
+  else if (generasiBuka.current === null) generasiBuka.current = generasi;
+  const lingkupSama = generasiBuka.current === null || generasiBuka.current === generasi;
+  const entriAwal = lingkupSama ? entriPembuka : null;
+  useEffect(() => { if (entriPembuka && !lingkupSama) onClose?.(); }, [entriPembuka, lingkupSama, onClose]);
   const { data } = useQuery({
-    queryKey: ['bk-jurnal-detail', entriAwal?.id],
+    queryKey: ['bk-jurnal-detail', entriAwal?.id, generasiBuka.current],
     queryFn: async () => (await axiosInstance.get(`${BK_API}/jurnal/${entriAwal.id}`)).data?.data,
     enabled: !!entriAwal?.id,
     initialData: entriAwal || undefined,

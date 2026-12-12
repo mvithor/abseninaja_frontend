@@ -4,6 +4,7 @@
 import { ALASAN_LOKASI, bacaLokasiSekali } from './geolokasi.js';
 import { adalahBadanBerlokasi, adalahBulan, badanMasuk } from './aturanPresensi.js';
 import { kirimMasuk, kirimPulang, kunciHariIni, kunciRiwayatSaya } from './apiPresensiPegawai.js';
+import { galatSesiBerganti } from '../../utils/cacheSesi.js';
 
 /** Satu pekerjaan dalam satu waktu: klik kedua selama yang pertama berjalan dilewati (tidak terkirim dua kali). */
 export function buatPenjagaKirim() {
@@ -23,20 +24,33 @@ export function buatPenjagaKirim() {
 }
 
 /**
+ * Klien yang menandai tiap permintaan dengan `sesiMasihSama`: interceptor klien HTTP menolak permintaan SEBELUM token ditempel
+ * bila sesi sudah berganti. Tanpa `masihSah` klien dipakai apa adanya.
+ */
+const klienTerikatSesi = (klien, masihSah) => (masihSah ? {
+  post: (url, badan, config) => klien.post(url, badan, { ...config, sesiMasihSama: masihSah }),
+  get: (url, config) => klien.get(url, { ...config, sesiMasihSama: masihSah }),
+} : klien);
+
+/**
  * Tombol Masuk: satu pembacaan lokasi, lalu POST /masuk. Lokasi ditolak, tidak tersedia, habis waktu, atau tidak sah
  * mengirim BADAN KOSONG (presensi tidak pernah terhalang); alasannya dikembalikan untuk keterangan di layar.
+ * `masihSah` (dari `rekamSesi`, dicatat saat tombol ditekan) diperiksa SESUDAH lokasi kembali dan SEBELUM POST: sesi yang berganti
+ * selama menunggu izin lokasi tidak mengirim presensi atas nama sesi baru.
  * @returns {Promise<{ data: object, alasanTanpaLokasi: string|null }>}
  */
-export async function presensiMasuk({ klien, geo }) {
+export async function presensiMasuk({ klien, geo, masihSah }) {
   const lokasi = await bacaLokasiSekali(geo);
+  if (masihSah && !masihSah()) throw galatSesiBerganti();
   const badan = lokasi.ada ? badanMasuk(lokasi.koordinat) : {};
-  const data = await kirimMasuk(klien, badan);
+  const data = await kirimMasuk(klienTerikatSesi(klien, masihSah), badan);
   if (adalahBadanBerlokasi(badan)) return { data, alasanTanpaLokasi: null };
   return { data, alasanTanpaLokasi: lokasi.ada ? ALASAN_LOKASI.TIDAK_TERSEDIA : lokasi.alasan };
 }
 
-export async function presensiPulang({ klien }) {
-  return { data: await kirimPulang(klien), alasanTanpaLokasi: null };
+export async function presensiPulang({ klien, masihSah }) {
+  if (masihSah && !masihSah()) throw galatSesiBerganti();
+  return { data: await kirimPulang(klienTerikatSesi(klien, masihSah)), alasanTanpaLokasi: null };
 }
 
 /**

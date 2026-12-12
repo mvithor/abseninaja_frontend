@@ -45,19 +45,38 @@ export const rekamSesi = () => {
   return () => awal === generasiSesi;
 };
 
+/** Galat untuk pengiriman yang dibatalkan karena sesi atau lingkup berganti sebelum permintaan dikirim (tanpa jaringan). */
+export const galatSesiBerganti = () => Object.assign(new Error('Sesi berganti sebelum permintaan dikirim.'), {
+  code: 'ERR_CANCELED',
+  tanpaKirim: true,
+});
+
 /**
  * Membungkus opsi `useMutation`: generasi sesi dicatat saat mutasi dimulai (`onMutate`, hasilnya digabung ke konteks yang
- * sudah ada) dan `onSuccess` hanya berjalan bila generasinya masih sama. `onError` dan `onSettled` tetap berjalan, tetapi
- * `onError` ikut dilewati untuk sesi lama supaya pesan galat akun lama tidak muncul di layar sesi baru.
+ * sudah ada). Dua penjagaan:
+ *  - KIRIM: `mutationFn` memeriksa generasi SEBELUM mengirim. Mutasi yang terjeda (luring) lalu dilanjutkan sesudah sesi atau
+ *    lingkup berganti tidak mengirim apa pun. Mode jaringan bawaan `always`: tanpa jaringan mutasi gagal langsung, tidak
+ *    mengantre menunggu daring (antrean seperti itu akan terkirim atas nama sesi yang berlaku saat itu).
+ *  - HASIL: `onSuccess` hanya berjalan bila generasinya masih sama. `onError` dan `onSettled` tetap berjalan, tetapi `onError`
+ *    ikut dilewati untuk sesi lama supaya pesan galat akun lama tidak muncul di layar sesi baru.
  * Pemanggil yang menulis cache di luar `useMutation` memakai `rekamSesi`.
  */
 export function jagaMutasiSesi(opsi = {}) {
-  const { onMutate, onSuccess, onError } = opsi;
+  const { onMutate, onSuccess, onError, mutationFn } = opsi;
   const sama = (konteks) => konteks && sesiMasihSama(konteks.generasiSesi);
+  let generasiMulai = null;
   return {
+    networkMode: 'always',
     ...opsi,
+    mutationFn: mutationFn
+      ? async (...argumen) => {
+        if (generasiMulai !== null && !sesiMasihSama(generasiMulai)) throw galatSesiBerganti();
+        return mutationFn(...argumen);
+      }
+      : undefined,
     onMutate: async (...argumen) => {
       const generasi = generasiSesi;
+      generasiMulai = generasi;
       const konteks = await onMutate?.(...argumen);
       return { ...(konteks && typeof konteks === 'object' ? konteks : {}), generasiSesi: generasi };
     },
@@ -117,8 +136,13 @@ export function bersihkanCachePrivat(queryClient, {
   }
 }
 
-/** Jepretan cache sekarang. Dipakai pemantau portal: hanya kueri yang SUDAH ada sebelum perpindahan yang dibersihkan. */
-export const ambilJepretanCache = (queryClient) => new Set(queryClient.getQueryCache().getAll());
+/**
+ * Jepretan cache sekarang (Map kueri ke Set pengamat yang terpasang saat itu). Dipakai pemantau portal: hanya kueri yang SUDAH
+ * ada sebelum perpindahan yang dibersihkan, dan pengamat baru dapat dibedakan dari pengamat lama.
+ */
+export const ambilJepretanCache = (queryClient) => new Map(
+  queryClient.getQueryCache().getAll().map((q) => [q, new Set(q.observers)]),
+);
 
 /** Kunci localStorage milik fitur dummy yang sudah tidak ada; dibuang saat sesi berakhir supaya tidak terbaca akun berikutnya. */
 export const KUNCI_SISA_PENYIMPANAN = Object.freeze(['pembekalan-pkl-plan-v1']);

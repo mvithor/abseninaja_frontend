@@ -64,7 +64,10 @@ export function buatKepemilikanSesi() {
     /** Penulisan atau penghapusan sesi tab ini ditolak atau gagal: tab harus mengikuti isi penyimpanan. */
     catatDitolak() {
       ditolak = true;
-      [...pendengarDitolak].forEach((fn) => { try { fn(); } catch { /* satu pendengar tidak menahan yang lain */ } });
+      // Ditunda satu mikrotugas: penulisan dapat terjadi di dalam reducer (aksi FLUSH), saat `store.getState()` dilarang.
+      queueMicrotask(() => {
+        [...pendengarDitolak].forEach((fn) => { try { fn(); } catch { /* satu pendengar tidak menahan yang lain */ } });
+      });
     },
     /** @returns fungsi pencabut */
     pasangSaatDitolak(fn) { pendengarDitolak.add(fn); return () => { pendengarDitolak.delete(fn); }; },

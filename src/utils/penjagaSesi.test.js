@@ -57,7 +57,7 @@ function penyimpananBersama() {
   const area = { nama: 'localStorage' };
   const tab = new Set();
   const tulisan = [];
-  const kirim = (dari, key, newValue, oldValue) => tab.forEach((t) => { if (t !== dari) t.target.pancarkan({ key, newValue, oldValue, storageArea: area }); });
+  const kirim = (dari, key, newValue, oldValue) => tab.forEach((t) => { if (t !== dari) t.terima({ key, newValue, oldValue, storageArea: area }); });
   return {
     isi,
     area,
@@ -65,6 +65,8 @@ function penyimpananBersama() {
     daftar: (t) => tab.add(t),
     lepas: (t) => tab.delete(t),
     baca: (k) => isi.get(k) ?? null,
+    /** Penyimpanan sinkron bergaya localStorage tanpa pemilik (untuk migrasi saat boot). */
+    sinkronBersama: () => ({ getItem: (k) => isi.get(k) ?? null, setItem: (k, v) => { isi.set(k, v); }, removeItem: (k) => { isi.delete(k); } }),
     tulis(dari, k, v) {
       const lama = isi.get(k) ?? null;
       tulisan.push({ tab: dari.nama, kunci: k, nilai: v });
@@ -80,7 +82,7 @@ function penyimpananBersama() {
     },
     bersihSemua(dari) {
       isi.clear();
-      tab.forEach((t) => { if (t !== dari) t.target.pancarkan({ key: null, newValue: null, oldValue: null, storageArea: area }); });
+      tab.forEach((t) => { if (t !== dari) t.terima({ key: null, newValue: null, oldValue: null, storageArea: area }); });
     },
   };
 }
@@ -104,6 +106,12 @@ async function buatTab(nama, m, bersama, {
   pasangPenjaga = true, jedaPeriksaMs = 0, bacaLangsung = true, adaptorPolos = false,
 } = {}) {
   const tab = { nama, m, qc: new QueryClient(), target: buatTarget(), dokumen: buatTarget(), muatUlang: 0, berakhir: 0 };
+  // Peristiwa storage dapat ditahan (model pengiriman tertunda) lalu dilepas dalam urutan semula.
+  let ditahan = false;
+  const antrean = [];
+  tab.terima = (e) => { if (ditahan) antrean.push(e); else tab.target.pancarkan(e); };
+  tab.tahanPeristiwa = () => { ditahan = true; };
+  tab.lepasPeristiwa = () => { ditahan = false; while (antrean.length) tab.target.pancarkan(antrean.shift()); };
   // Penyimpanan sinkron tab ini di atas penyimpanan bersama, dibungkus adaptor berpemilik seperti di aplikasi (Store.js).
   const sinkron = {
     getItem: (k) => bersama.baca(k),
@@ -357,19 +365,28 @@ describe('tab tanpa sesi', () => {
     assert.equal(a.muatUlang, 0);
   });
 
-  it('tab yang dijeda lalu memulai sesi baru melanjutkan penyimpanan', async () => {
+  it('tab yang dijeda lalu memulai sesi baru menulis sesi itu secara eksplisit, tanpa dispatch persona atau konteks', async () => {
     const a = await tab('A', bundelA, bersama);
     await a.masuk(adminA());
     bersama.isi.delete('persist:sesi');
     a.kirim({ key: 'persist:sesi', newValue: null });
     assert.equal(a.muatUlang, 1);
-    // Muat ulang dibatalkan pengguna (mis. dialog beforeunload): tab masuk lagi di tempat. Penulisan dilanjutkan, dan
-    // perubahan state berikutnya (di aplikasi: penyegaran persona oleh useKonteks) menulis sesi baru.
+    // Muat ulang dibatalkan pengguna (mis. dialog beforeunload): tab masuk lagi di tempat. Tidak ada dispatch lain sesudah login.
     a.store.dispatch(a.m.user.setUser(adminB()));
-    a.store.dispatch(a.m.user.setDaftarPersona([GURU]));
     await a.persistor.flush();
-    await jeda();
-    assert.equal(sesiTersimpan(bersama).userId, 2, 'penyimpanan dilanjutkan dan menerima sesi baru');
+    assert.equal(sesiTersimpan(bersama).userId, 2, 'langsung tertulis lewat flush');
+    assert.ok(a.user().accessToken);
+    assert.equal(a.muatUlang, 1, 'tidak diminta muat ulang lagi');
+  });
+
+  it('tab yang dijeda lalu memulai sesi baru: penulisan tanpa flush terjadi lewat pewaktu persist', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    bersama.isi.delete('persist:sesi');
+    a.kirim({ key: 'persist:sesi', newValue: null });
+    a.store.dispatch(a.m.user.setUser(adminB()));
+    await jeda(40);
+    assert.equal(sesiTersimpan(bersama).userId, 2);
   });
 });
 
@@ -830,5 +847,185 @@ describe('identitas sekolah terpisah dari token', () => {
     assert.equal(penjaga.sekolahCocok(3, null), true);
     assert.equal(penjaga.sekolahCocok(3, '3'), true);
     assert.equal(penjaga.sekolahCocok(3, 4), false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Putaran 3: sesi dan preferensi di kunci terpisah, pengesahan login lokal, penolakan penulisan
+// ---------------------------------------------------------------------------------------------
+
+describe('KRITIS putaran 3: preferensi dari tab lama tidak menghidupkan atau menimpa sesi', () => {
+  it('KRITIS 1: A mengantre perubahan tema, B logout (purge dan clear), A flush: sesi tidak hidup kembali, A berhenti saat peristiwa tiba', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    assert.equal(b.user().userId, 1);
+    a.tahanPeristiwa();
+    a.store.dispatch(a.m.customizer.setTheme('RED_THEME'));
+    const sebelumTulis = bersama.tulisan.length;
+    await b.keluar();
+    bersama.isi.clear();
+    await b.persistor.flush();
+    assert.equal(sesiTersimpan(bersama), null, 'B sudah keluar: tidak ada sesi');
+    await a.persistor.flush();
+    await jeda(40);
+    assert.equal(sesiTersimpan(bersama), null, 'flush A (perubahan tema) tidak menghidupkan kembali akun 1');
+    assert.deepEqual(bersama.tulisan.slice(sebelumTulis).filter((t) => t.tab === 'A' && t.kunci === 'persist:sesi'), [], 'A tidak menulis kunci sesi');
+    a.lepasPeristiwa();
+    assert.equal(a.user().accessToken, null, 'peristiwa penghapusan tiba: A tahu sesinya sudah hilang');
+    assert.equal(a.muatUlang, 1);
+    const baru = await tab('A2', bundelA, bersama);
+    assert.equal(baru.user().accessToken, null, 'dokumen baru merehidrasi tanpa sesi');
+  });
+
+  it('KRITIS 1 (varian sesi): penulisan SESI terantre dari tab lama juga tidak menghidupkan sesi yang sudah dihapus', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    a.tahanPeristiwa();
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Metadata Terantre' }));
+    await b.keluar();
+    await b.persistor.flush();
+    await a.persistor.flush();
+    await jeda(40);
+    assert.equal(sesiTersimpan(bersama), null);
+  });
+
+  it('KRITIS 2: A (sekolah 10) mengantre tema, B menyimpan sekolah 20 untuk token dan akun yang sama, A flush: sekolah 20 tetap dan B tidak keluar', async () => {
+    const tanpaKlaim = { name: 'Guru', role: 'pegawai', userId: 5, accessToken: token({ userId: 5, role: 'pegawai' }), daftarPersona: [GURU] };
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(tanpaKlaim);
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolah_id: 10 }));
+    await a.persistor.flush();
+    const b = await tab('B', bundelB, bersama);
+    assert.equal(b.user().sekolahId, 10);
+    a.tahanPeristiwa();
+    a.store.dispatch(a.m.customizer.setTheme('RED_THEME'));
+    b.store.dispatch(b.m.user.setDataSekolah({ sekolah_id: 20 }));
+    await b.persistor.flush();
+    await a.persistor.flush();
+    await jeda(40);
+    assert.equal(sesiTersimpan(bersama).sekolahId, 20, 'penyimpanan tetap memuat sekolah 20');
+    assert.equal(b.muatUlang, 0, 'B tidak diminta keluar');
+    assert.ok(b.user().accessToken);
+    const dimuat = await tab('C', bundelA, bersama);
+    assert.equal(dimuat.user().sekolahId, 20, 'rehidrasi dari penyimpanan memberi sekolah 20');
+    a.lepasPeristiwa();
+    assert.equal(a.user().accessToken, null, 'A mengikuti perubahan sekolah ketika peristiwa tiba');
+  });
+
+  it('KRITIS 2 (varian sesi): snapshot SESI sekolah 10 terantre di A tidak menimpa sekolah 20 milik B', async () => {
+    const tanpaKlaim = { name: 'Guru', role: 'pegawai', userId: 5, accessToken: token({ userId: 5, role: 'pegawai' }), daftarPersona: [GURU] };
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(tanpaKlaim);
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolah_id: 10 }));
+    await a.persistor.flush();
+    const b = await tab('B', bundelB, bersama);
+    a.tahanPeristiwa();
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Metadata 10' }));
+    b.store.dispatch(b.m.user.setDataSekolah({ sekolah_id: 20 }));
+    await b.persistor.flush();
+    await a.persistor.flush();
+    await jeda(40);
+    assert.equal(sesiTersimpan(bersama).sekolahId, 20);
+    assert.equal(b.muatUlang, 0);
+  });
+
+  it('preferensi: tab tanpa sesi dan tab lama tetap dapat menulis tema (persist:root), tanpa menyentuh persist:sesi', async () => {
+    const a = await tab('A', bundelA, bersama);
+    const b = await tab('B', bundelB, bersama);
+    await b.masuk(adminB());
+    const sesiRaw = bersama.baca('persist:sesi');
+    a.store.dispatch(a.m.customizer.setTheme('GREEN_THEME'));
+    await a.persistor.flush();
+    await jeda();
+    assert.match(bersama.baca('persist:root'), /GREEN_THEME/);
+    assert.equal(bersama.baca('persist:sesi'), sesiRaw);
+  });
+
+  it('migrasi dari bentuk lama (satu kunci) pada dua tab sekaligus: login dipertahankan dan sesi baru tidak tertimpa', async () => {
+    const akun = adminA();
+    const lama = JSON.stringify({
+      user: JSON.stringify({ name: akun.name, role: akun.role, userId: 1, accessToken: akun.accessToken, isLoggedIn: true, email: 'a@sekolah.test' }),
+      customizer: JSON.stringify({ activeTheme: 'GREEN_THEME' }),
+      pendaftaran: JSON.stringify({ pendaftaranSekolah: [{ nama: 'Rahasia' }] }),
+      _persist: JSON.stringify({ version: -1, rehydrated: true }),
+    });
+    bersama.isi.set('persist:root', lama);
+    bundelA.persistensi.migrasiSesiKeKunciSendiri(bersama.sinkronBersama());
+    assert.equal(sesiTersimpan(bersama).accessToken, akun.accessToken);
+    // Tab kedua menjalankan migrasi pada penyimpanan yang sudah dimigrasi dan sesi yang kini milik akun lain.
+    const akunLain = adminB();
+    await (async () => {
+      const b = await tab('B', bundelB, bersama);
+      await b.masuk(akunLain);
+    })();
+    bundelB.persistensi.migrasiSesiKeKunciSendiri(bersama.sinkronBersama());
+    assert.equal(sesiTersimpan(bersama).userId, 2);
+    const a = await tab('A', bundelA, bersama);
+    assert.equal(a.user().userId, 2);
+    assert.doesNotMatch(bersama.baca('persist:root'), /Rahasia|accessToken/);
+  });
+});
+
+describe('pengesahan login lokal sebelum commit (SEDANG 1 dan 2)', () => {
+  it('peristiwa dari tab lain tiba tepat sebelum persist login: login lokal yang sah tidak dihentikan', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    b.tahanPeristiwa();
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Metadata Baru' }));
+    await a.persistor.flush();
+    // B memasang akun 2 lewat setUser; commit persist masih terantre ketika peristiwa A dikirim.
+    b.store.dispatch(b.m.user.setUser(adminB()));
+    b.lepasPeristiwa();
+    assert.ok(b.user().accessToken, 'login lokal tidak dikeluarkan');
+    assert.equal(b.muatUlang, 0);
+    await b.persistor.flush();
+    await jeda(30);
+    assert.equal(sesiTersimpan(bersama).userId, 2, 'login B tertulis');
+    assert.equal(a.user().accessToken, null, 'A mengikuti login B');
+    assert.equal(b.muatUlang, 0);
+  });
+
+  it('rotasi token akun yang sama di antara notifikasi dan commit tidak menghentikan tab itu', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    b.tahanPeristiwa();
+    a.store.dispatch(a.m.user.setDataSekolah({ sekolahNama: 'Metadata' }));
+    await a.persistor.flush();
+    const baru = adminA({ accessToken: token({ userId: 1, role: 'admin sekolah', sekolah_id: 10, rotasi: 2 }) });
+    b.store.dispatch(b.m.user.setUser(baru));
+    b.lepasPeristiwa();
+    assert.ok(b.user().accessToken);
+    assert.equal(b.muatUlang, 0);
+    await b.persistor.flush();
+    await jeda(30);
+    assert.equal(sesiTersimpan(bersama).accessToken, baru.accessToken);
+  });
+
+  it('kontrol: tanpa perubahan lokal yang tertunda, isi penyimpanan yang berbeda tetap menghentikan tab', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama);
+    await b.masuk(adminB());
+    assert.equal(a.user().accessToken, null);
+    assert.equal(a.muatUlang, 1);
+  });
+
+  it('penulisan ditolak (sesi lain memegang kunci): tab mengikuti penyimpanan tanpa menunggu peristiwa', async () => {
+    const a = await tab('A', bundelA, bersama);
+    await a.masuk(adminA());
+    const b = await tab('B', bundelB, bersama, { pasangPenjaga: false });
+    bersama.lepas(a);
+    await b.masuk(adminB());
+    bersama.daftar(a);
+    // Keluar paksa lokal di A (401): penulisan kosongnya dibuang karena kunci milik B; A tidak lagi menunggu apa pun.
+    a.store.dispatch(a.m.user.clearUser());
+    await a.persistor.flush();
+    await jeda(30);
+    assert.equal(sesiTersimpan(bersama).userId, 2, 'sesi B utuh');
+    assert.equal(a.muatUlang, 1, 'A mengikuti B lewat reload');
   });
 });
