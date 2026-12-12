@@ -205,10 +205,17 @@ export function pasangDomUji() {
   globalThis.document = dokumen;
   const akar = dokumen.createElement('div');
   dokumen.body.appendChild(akar);
+  let sudahLepas = false;
   return {
     dokumen,
     akar,
+    /**
+     * Memulihkan `window` dan `document` ke keadaan sebelum `pasangDomUji()`. Panggil per uji (afterEach), SESUDAH
+     * `root.unmount()` selesai: efek pembersihan React masih membutuhkan `document`. Aman dipanggil lebih dari sekali.
+     */
     lepas: () => {
+      if (sudahLepas) return;
+      sudahLepas = true;
       globalThis.window = sebelum.window;
       globalThis.document = sebelum.document;
       if (sebelum.window === undefined) delete globalThis.window;
