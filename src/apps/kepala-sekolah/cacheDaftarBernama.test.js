@@ -77,6 +77,15 @@ describe('bersihkanCachePrivat', () => {
     assert.equal(qc.getQueryCache().getAll().filter((q) => q.queryKey[0] === 'siswa-paged').length, 0);
   });
 
+  it('permintaan HTTP yang memakai signal diputus (aborted) saat cache privat dibersihkan', async () => {
+    let sinyal;
+    amati({ queryKey: ['siswa-paged', 2], queryFn: ({ signal }) => { sinyal = signal; return new Promise(() => {}); } });
+    await jeda();
+    assert.equal(sinyal.aborted, false);
+    m.cache.bersihkanCachePrivat(qc);
+    assert.equal(sinyal.aborted, true);
+  });
+
   it('kueri yang menerima 403 hanya dikosongkan datanya dan tidak diulang tanpa henti', async () => {
     jawabGet = () => ({ data: { data: BARIS, meta: {} } });
     const p = amati(opsiPerhatian());
@@ -90,6 +99,9 @@ describe('bersihkanCachePrivat', () => {
     m.cache.bersihkanCachePrivat(qc, { kecuali: (q) => q.state.error?.info?.tanpaAkses === true });
     await jeda(40);
     assert.equal(qc.getQueryData(m.api.kunciPerhatian(USER, MASUKAN)), undefined, 'nama dikosongkan');
+    const tersisa = qc.getQueryCache().find({ queryKey: m.api.kunciPerhatian(USER, MASUKAN) });
+    assert.ok(tersisa, 'kueri yang ditolak tetap ada di cache (dikosongkan, bukan dihapus)');
+    assert.equal(tersisa.state.status, 'error', 'status galat dipertahankan supaya pengamat tidak mengulang GET');
     assert.equal(klien.panggilan.length, sebelum, 'tanpa GET baru dan tanpa putaran');
     assert.equal(p.getCurrentResult().isError, true);
   });

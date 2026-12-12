@@ -310,8 +310,11 @@ describe('tab tanpa sesi', () => {
     const a = await tab('A', bundelA, bersama);
     const b = await tab('B', bundelB, bersama);
     const akun = adminB();
+    const generasi = a.m.cache.ambilGenerasiSesi();
     await b.masuk(akun);
     assert.equal(a.muatUlang, 1);
+    assert.equal(a.berakhir, 0, 'tab tanpa sesi tidak mengakhiri sesi apa pun');
+    assert.equal(a.m.cache.ambilGenerasiSesi(), generasi, 'generasi sesi tidak naik: tidak ada sesi yang dihentikan');
     // Tab A tetap hidup sebentar: perubahan state di sana tidak boleh menimpa sesi tab B.
     a.store.dispatch(a.m.customizer.setTheme('RED_THEME'));
     await a.persistor.flush();
