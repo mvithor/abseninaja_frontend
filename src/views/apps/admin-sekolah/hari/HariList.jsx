@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Box,
   Typography,
@@ -17,6 +17,8 @@ import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import HariTable from "src/apps/admin-sekolah/Hari/List/HariTable";
+import { pisahkanHari } from "src/apps/admin-sekolah/Hari/aturanHari";
+import { URL_AGENDA } from "src/apps/agenda-akademik/rute";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 
@@ -35,6 +37,7 @@ const fetchHari = async () => {
 const HariList = () => {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [pageLama, setPageLama] = useState(0);
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -80,6 +83,9 @@ const HariList = () => {
     const filteredHari = hari.filter((hari) => 
         hari.nama_hari.toLowerCase().includes(searchQuery.toLowerCase())
     );
+    const { pola, lama } = pisahkanHari(filteredHari);
+    // Halaman terakhir bisa lenyap sesudah hapus atau pencarian.
+    const halamanLama = rowsPerPage > 0 ? Math.min(pageLama, Math.max(Math.ceil(lama.length / rowsPerPage) - 1, 0)) : 0;
      
     const handleChangePage = (event, newPage) => {
         setPage(newPage);
@@ -116,6 +122,7 @@ const HariList = () => {
     const handleRowsPerPageChange = (event) => {
         setRowsPerPage(parseInt(event.target.value, 10));
         setPage(0);
+        setPageLama(0);
     };
 
     return (
@@ -147,7 +154,7 @@ const HariList = () => {
                 <FilterButton/>
                 </Box>
                 <HariTable
-                    hari={filteredHari}
+                    hari={pola}
                     page={page}
                     rowsPerPage={rowsPerPage}
                     handleChangePage={handleChangePage}
@@ -158,6 +165,31 @@ const HariList = () => {
                     isError={isError}
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
                 />
+                {lama.length > 0 && (
+                    <Box component="section" aria-labelledby="judul-data-lama" sx={{ mt: 4 }}>
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
+                            <Box>
+                                <Typography id="judul-data-lama" variant="h5" component="h2">Data lama</Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    Baris bertanggal khusus, masih dibaca sistem. Rapikan lewat Agenda Akademik.
+                                </Typography>
+                            </Box>
+                            <Button variant="outlined" component={Link} to={URL_AGENDA}>Buka Agenda Akademik</Button>
+                        </Box>
+                        <HariTable
+                            denganTanggal
+                            hari={lama}
+                            page={halamanLama}
+                            rowsPerPage={rowsPerPage}
+                            handleChangePage={(_event, baru) => setPageLama(baru)}
+                            handleChangeRowsPerPage={handleRowsPerPageChange}
+                            handleEdit={handleEdit}
+                            handleDelete={handleOpenConfirmDialog}
+                            isLoading={false}
+                            isError={false}
+                        />
+                    </Box>
+                )}
             </ParentCard>
             <Dialog
                 open={confirmDialogOpen}
