@@ -131,6 +131,18 @@ describe('ringkasan layar', () => {
     assert.match(teksUntuk('teks tanpa angka'), /^Beberapa catatan kehadiran /);
   });
 
+  it('absensi mapel sesudah jam pulang pada hari pulang cepat: jumlah jam pelajaran dari server, bukan kewajiban', () => {
+    const teksUntuk = (teks) => susunRingkasan(jawaban({
+      meta: { semester: { id: 's1' }, peringatan: [{ kode: 'CATATAN_PADA_SLOT_SESUDAH_JAM_PULANG', teks }] },
+    })).peringatan[0].teks;
+    assert.equal(
+      teksUntuk('14 jam pelajaran sesudah jam pulang pada hari Pulang Cepat terisi absensi mata pelajaran; tidak dihitung pada Bagian B.'),
+      '14 jam pelajaran sesudah jam pulang pada hari pulang cepat tetap diisi absensi mata pelajaran. '
+      + 'Isiannya tersimpan, tetapi jam itu tidak dihitung sebagai kewajiban guru.',
+    );
+    assert.match(teksUntuk('teks tanpa angka'), /^Beberapa jam pelajaran sesudah jam pulang /);
+  });
+
   it('kosong hanya bila tidak ada catatan sama sekali; hadir manual atau absensi mapel membuatnya tidak kosong', () => {
     const tanpa = { gerbang: { ...jawaban().gerbang, kesempatan: 0, hadir: 0, persen: null }, mapel: { ...jawaban().mapel, slotTerisi: 0 } };
     assert.equal(susunRingkasan(jawaban(tanpa)).kosong, true);
