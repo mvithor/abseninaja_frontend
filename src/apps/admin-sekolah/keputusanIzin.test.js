@@ -1,4 +1,4 @@
-// Keputusan izin (dua widget Beranda dan dua halaman edit): komponen sungguhan dijalankan dengan hook tiruan,
+// Keputusan izin (antrean dasbor admin dan dua halaman edit): komponen sungguhan dijalankan dengan hook tiruan,
 // pengamat TanStack sungguhan, dan axios tiruan yang jawabannya dikendalikan uji. Yang dijaga: satu keputusan satu
 // PUT dan paling banyak satu muat ulang daftar, jeda sesudah 429, pesan yang menetap, dan isian yang tidak hilang.
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
@@ -13,6 +13,7 @@ import {
 const PESAN_SERVER = 'Data absensi izin ini sedang diproses permintaan lain. Coba lagi beberapa detik lagi.';
 const PESAN_BELUM_PASTI = 'Hasil keputusan belum dapat dipastikan. Periksa status izin pada daftar sebelum mengirim lagi.';
 const PESAN_UMUM = 'Terjadi kesalahan saat memperbarui data perizinan';
+const TOKEN_BERLAKU = `x.${btoa(JSON.stringify({ exp: 4_000_000_000 })).replace(/=+$/, '')}.y`;
 
 const JENIS = [
   { jenis: 'siswa', Nama: 'Siswa', kunci: 'perizinanSiswa', nama: 'nama_siswa' },
@@ -38,24 +39,27 @@ const sibuk = (headers = { 'retry-after': '5' }, msg = PESAN_SERVER) => galatHtt
 
 // Widget membaca `theme.palette` dan `theme.shadows`, yang tidak ada pada tiruan MUI bawaan alat uji.
 const SUMBER_MUI = `
+export const useMediaQuery = () => false;
 const buat = (nama) => { const K = () => null; Object.defineProperty(K, 'name', { value: nama }); return K; };
 export const useTheme = () => ({ shadows: [], palette: { mode: 'light', background: {}, action: {}, primary: {} } });
 ${[
     'Alert', 'AlertTitle', 'Avatar', 'Box', 'Button', 'Card', 'CardContent', 'CardHeader', 'Chip', 'CircularProgress', 'Dialog',
-    'DialogActions', 'DialogContent', 'DialogTitle',
-    'Divider', 'IconButton', 'InputAdornment', 'Link', 'MenuItem', 'Stack', 'Typography',
+    'DialogActions', 'DialogContent', 'DialogTitle', 'ButtonBase', 'Collapse', 'Skeleton', 'Tab', 'Tabs',
+    'Divider', 'IconButton', 'InputAdornment', 'Link', 'MenuItem', 'Stack', 'Typography', 'Paper',
+    'Drawer', 'FormControl', 'FormControlLabel', 'FormLabel', 'Popover', 'Portal', 'Radio', 'RadioGroup', 'Tooltip',
   ].map((nama) => `export const ${nama} = buat('${nama}');`).join('\n')}
 `;
 
 before(async () => {
   const modul = {};
   for (const { Nama, jenis } of JENIS) {
-    modul[`widget${Nama}`] = `src/components/dashboards-admin-sekolah/Perizinan${Nama}Widget.jsx`;
     modul[`edit${Nama}`] = `src/views/apps/admin-sekolah/perizinan-${jenis}/Perizinan${Nama}Edit.jsx`;
     modul[`form${Nama}`] = `src/apps/admin-sekolah/perizinan-${jenis}/Edit/Perizinan${Nama}EditForm.jsx`;
   }
+  modul.antrean = 'src/apps/admin-sekolah/dasbor/blok/PerluDitindaklanjuti.jsx';
   m = await muatModulUji(modul, {
     tiruan: {
+      'konteksToast\\.js$': 'export const useToast = () => () => {};',
       '^@mui/material$': SUMBER_MUI,
       '^react-router-dom$': `export const Link = () => null;
         export const useParams = () => globalThis.__uji.params;
@@ -95,31 +99,41 @@ afterEach(() => {
 /** Komponen terpasang dengan `useQuery`/`useMutation` yang diteruskan ke pengamat TanStack sungguhan. */
 function pasang(komponen, props = {}, params = {}) {
   const navigasi = [];
-  let pengamatKueri = null;
-  let pengamatMutasi = null;
+  const pengamatKueri = new Map();
+  const pengamatMutasi = [];
+  let urutMutasi = 0;
   const lepasLangganan = [];
   globalThis.__uji = {
     queryClient,
     params,
     navigate: (ke) => { navigasi.push(ke); },
+    state: { user: { role: 'admin sekolah', accessToken: TOKEN_BERLAKU, timezone_sekolah: 'Asia/Jakarta' } },
     useQuery: (opsi) => {
-      if (!pengamatKueri) {
-        pengamatKueri = new QueryObserver(queryClient, opsi);
-        lepasLangganan.push(pengamatKueri.subscribe(() => {}));
+      const kunciHash = JSON.stringify(opsi.queryKey);
+      if (!pengamatKueri.has(kunciHash)) {
+        const pengamat = new QueryObserver(queryClient, opsi);
+        pengamatKueri.set(kunciHash, pengamat);
+        lepasLangganan.push(pengamat.subscribe(() => {}));
       }
-      return pengamatKueri.getCurrentResult();
+      return pengamatKueri.get(kunciHash).getCurrentResult();
     },
     useMutation: (opsi) => {
-      pengamatMutasi ??= new MutationObserver(queryClient, opsi);
-      pengamatMutasi.setOptions(opsi);
+      const n = urutMutasi;
+      urutMutasi += 1;
+      if (!pengamatMutasi[n]) {
+        pengamatMutasi[n] = new MutationObserver(queryClient, opsi);
+        // useMutation berlangganan; tanpa pelanggan, `onSuccess` per panggilan tidak dipanggil.
+        lepasLangganan.push(pengamatMutasi[n].subscribe(() => {}));
+      }
+      pengamatMutasi[n].setOptions(opsi);
       return {
-        ...pengamatMutasi.getCurrentResult(),
-        mutate: (isi) => { pengamatMutasi.mutate(isi).catch(() => {}); },
+        ...pengamatMutasi[n].getCurrentResult(),
+        mutate: (isi, panggilan) => { pengamatMutasi[n].mutate(isi, panggilan).catch(() => {}); },
       };
     },
   };
   const uji = { ...globalThis.__uji };
-  const r = renderDangkal((p) => { Object.assign(globalThis.__uji, uji); return komponen(p); }, props);
+  const r = renderDangkal((p) => { urutMutasi = 0; Object.assign(globalThis.__uji, uji); return komponen(p); }, props);
   let lepas = false;
   const bongkar = () => {
     if (lepas) return;
@@ -146,20 +160,45 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
   const jalurHalaman = `/dashboard/admin-sekolah/perizinan-${jenis}`;
   const getDaftar = () => get.filter((url) => url === jalur).length;
 
-  describe(`Widget perizinan ${jenis}`, () => {
+  describe(`Antrean dasbor: izin ${jenis}`, () => {
+    const butirJenis = jenis === 'siswa' ? 'murid' : 'pegawai';
+
     async function siap() {
-      const w = pasang(m[`widget${Nama}`].default);
+      // Hanya daftar jenis yang diuji yang berisi; yang lain kosong supaya urutan baris pasti.
+      const asli = globalThis.__baris;
+      const lain = `/api/v1/admin-sekolah/perizinan-${jenis === 'siswa' ? 'pegawai' : 'siswa'}`;
+      if (!asli.disaring) {
+        globalThis.__baris = (url) => (url === lain || url.includes('/monitoring/') ? [] : asli(url));
+        globalThis.__baris.disaring = true;
+      }
+      const w = pasang(m.antrean.default, { onLihatSesi: () => {} });
       await tunggu();
-      const tombol = () => cariSemua(w.pohon(), (_el, n) => n === 'Button').map((el) => el.props);
-      const setujui = (i = 0) => tombol()[i * 2].onClick();
-      return { ...w, tombol, setujui };
+      const cari = (nama) => cariSemua(w.pohon(), (_el, n) => n === nama);
+      const baris = () => cari('Collapse').map((c) => ({ terbuka: c.props.in, ...cariNama(c, 'BarisIzin').props }));
+      const terbuka = () => baris().filter((b) => b.terbuka);
+      const setujui = (i = 0) => { const b = baris()[i]; b.onSetujui(b.butir); };
+      const tolak = (i = 0, alasan = 'Bukti belum lengkap') => {
+        const b = baris()[i];
+        b.onTolak(b.butir);
+        cariNama(w.pohon(), 'DialogTolak').props.onKirim(alasan);
+      };
+      return { ...w, baris, terbuka, setujui, tolak };
     }
-    const semuaMati = (w) => w.tombol().every((t) => t.disabled);
-    const semuaHidup = (w) => w.tombol().every((t) => !t.disabled);
+    const semuaMati = (w) => w.baris().every((b) => b.nonaktif);
+    const semuaHidup = (w) => w.baris().every((b) => !b.nonaktif);
     const jawabGagal = async (w, galat) => {
       w.setujui();
       await tunggu();
       put.at(-1).gagal(galat);
+      await tunggu();
+    };
+    const berhasil = async (indeks = -1) => {
+      put.at(indeks).ok({ data: {} });
+      await tunggu();
+    };
+    /** Muat ulang sengaja menunggu animasi baris menutup (220 ms). */
+    const lewatiAnimasi = async () => {
+      mock.timers.tick(220);
       await tunggu();
     };
 
@@ -171,18 +210,21 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       mock.timers.tick(60000);
       await tunggu();
       assert.equal(teksPesan(w.pohon()), PESAN_SERVER);
-      assert.equal(w.tombol().length, 6);
+      assert.equal(w.terbuka().length, 3);
       assert.equal(getDaftar(), 1);
       pesanMenetap(w.pohon()).props.onTutup();
       assert.equal(pesanMenetap(w.pohon()), null);
     });
 
     it('nama tombol memuat tanggal izin, jadi dua izin menunggu milik orang yang sama tetap berbeda', async () => {
-      globalThis.__baris = () => ['1', '2'].map((id) => ({
+      globalThis.__baris = (url) => (url === jalur ? ['1', '2'].map((id) => ({
         id, status: 'Menunggu', [kunciNama]: 'Sama', jenis_izin: 'Sakit', tanggal_izin: `2026-12-0${id}`,
-      }));
+      })) : []);
+      globalThis.__baris.disaring = true;
       const w = await siap();
-      assert.deepEqual(w.tombol().map((t) => t['aria-label']), [
+      const label = w.baris().flatMap((b) => cariSemua(renderDangkal(m.antrean.BarisIzin, b).render(), (_el, n) => n === 'Button'))
+        .map((el) => el.props['aria-label']);
+      assert.deepEqual(label, [
         'Setujui izin Sama 2026-12-01', 'Tolak izin Sama 2026-12-01',
         'Setujui izin Sama 2026-12-02', 'Tolak izin Sama 2026-12-02',
       ]);
@@ -215,11 +257,11 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
         assert.equal(put.length, 1);
 
         w.setujui();
+        await tunggu();
         assert.equal(pesanMenetap(w.pohon()), null);
-        await tunggu();
         assert.equal(put.length, 2);
-        put[1].ok({ data: {} });
-        await tunggu();
+        await berhasil();
+        await lewatiAnimasi();
         assert.equal(pesanMenetap(w.pohon()), null);
         assert.equal(getDaftar(), 2);
       });
@@ -261,19 +303,30 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
 
     it('klik ganda sebelum jawaban hanya mengirim satu PUT; sukses memuat ulang daftar sekali', async () => {
       const w = await siap();
-      const sebelumRender = w.tombol();
-      sebelumRender[0].onClick();
-      sebelumRender[0].onClick();
-      sebelumRender[3].onClick();
+      const sebelumRender = w.baris();
+      sebelumRender[0].onSetujui(sebelumRender[0].butir);
+      sebelumRender[0].onSetujui(sebelumRender[0].butir);
+      sebelumRender[1].onSetujui(sebelumRender[1].butir);
       await tunggu();
       assert.equal(put.length, 1);
       assert.equal(put[0].url, `${jalur}/1`);
       assert.deepEqual(put[0].badan, { status: 'Disetujui', catatan_admin: '' });
-      put[0].ok({ data: {} });
-      await tunggu();
+      assert.equal(sebelumRender[0].butir.kunci, `${butirJenis}:1`);
+      await berhasil();
+      await lewatiAnimasi();
       assert.equal(getDaftar(), 2);
-      assert.equal(get.length, 2);
       assert.equal(pesanMenetap(w.pohon()), null);
+    });
+
+    it('Tolak lewat dialog mengirim satu PUT berisi alasan, dan dialog tertutup sesudah diterima', async () => {
+      const w = await siap();
+      w.tolak(0);
+      await tunggu();
+      assert.equal(put.length, 1);
+      assert.deepEqual(put[0].badan, { status: 'Ditolak', catatan_admin: 'Bukti belum lengkap' });
+      assert.ok(cariNama(w.pohon(), 'DialogTolak'), 'tetap terbuka selama menunggu jawaban');
+      await berhasil();
+      assert.equal(cariNama(w.pohon(), 'DialogTolak'), null);
     });
 
     /** Muat ulang daftar berikutnya ditahan sampai uji melepasnya (`lepas(baris)` atau `gagalkan()`). */
@@ -283,29 +336,30 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       globalThis.__baris = (url) => (url === jalur
         ? new Promise((ok, gagal) => { tahan.lepas = ok; tahan.gagalkan = () => gagal(new Error('Network Error')); })
         : asli(url));
+      globalThis.__baris.disaring = true;
       return tahan;
     };
-    const barisMati = (w, i) => w.tombol()[i * 2].disabled && w.tombol()[i * 2 + 1].disabled;
-    const barisHidup = (w, i) => !w.tombol()[i * 2].disabled && !w.tombol()[i * 2 + 1].disabled;
 
-    it('sesudah 200 baris itu tetap terkunci selagi daftar belum termuat: klik Tolak tidak mengirim PUT kedua', async () => {
+    it('sesudah 200 baris itu tetap terkunci selagi daftar belum termuat: Setujui atau Tolak tidak mengirim PUT kedua', async () => {
       const w = await siap();
+      const lama = w.baris()[0];
       w.setujui(0);
       await tunggu();
       const tahan = tahanDaftar();
-      put[0].ok({ data: {} });
-      await tunggu();
+      await berhasil();
+      await lewatiAnimasi();
       assert.equal(getDaftar(), 2);
-      assert.ok(barisMati(w, 0));
-      assert.ok(barisHidup(w, 1) && barisHidup(w, 2));
-      w.tombol()[1].onClick();
-      w.tombol()[0].onClick();
+      assert.equal(w.baris()[0].terbuka, false);
+      assert.ok(w.baris()[1].terbuka && w.baris()[2].terbuka);
+      lama.onSetujui(lama.butir);
+      lama.onTolak(lama.butir);
+      cariNama(w.pohon(), 'DialogTolak').props.onKirim('Bukti belum lengkap');
       await tunggu();
       assert.equal(put.length, 1);
 
       tahan.lepas([{ id: '1', status: 'Disetujui' }, ...['2', '3'].map((id) => ({ id, status: 'Menunggu', jenis_izin: 'Sakit' }))]);
       await tunggu();
-      assert.equal(w.tombol().length, 4);
+      assert.equal(w.baris().length, 2);
       assert.ok(semuaHidup(w));
       assert.equal(getDaftar(), 2);
       assert.equal(put.length, 1);
@@ -317,15 +371,15 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       w.setujui(0);
       await tunggu();
       const tahan = tahanDaftar();
-      put[0].ok({ data: {} });
-      await tunggu();
+      await berhasil();
+      await lewatiAnimasi();
       tahan.lepas([{ id: '1', status: 'Disetujui' }, { id: '2', status: 'Menunggu', jenis_izin: 'Sakit' }]);
       await tunggu();
-      assert.equal(w.tombol().length, 2);
+      assert.equal(w.baris().length, 1);
       globalThis.__baris = asli;
       queryClient.invalidateQueries({ queryKey: [kunci] });
       await tunggu();
-      assert.equal(w.tombol().length, 6);
+      assert.equal(w.terbuka().length, 3);
       assert.ok(semuaHidup(w));
       w.setujui(0);
       await tunggu();
@@ -337,9 +391,7 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       const w = await siap();
       w.setujui(0);
       await tunggu();
-      tahanDaftar();
-      put[0].ok({ data: {} });
-      await tunggu();
+      await berhasil();
       w.setujui(1);
       await tunggu();
       assert.equal(put.length, 2);
@@ -348,18 +400,19 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
 
     it('muat ulang daftar gagal sesudah 200: baris yang diputuskan tetap terkunci', async () => {
       const w = await siap();
+      const lama = w.baris()[0];
       w.setujui(0);
       await tunggu();
       const tahan = tahanDaftar();
-      put[0].ok({ data: {} });
-      await tunggu();
+      await berhasil();
+      await lewatiAnimasi();
       tahan.gagalkan();
       await tunggu();
       assert.equal(getDaftar(), 2);
-      assert.equal(w.tombol().length, 6);
-      assert.ok(barisMati(w, 0));
-      assert.ok(barisHidup(w, 1));
-      w.tombol()[1].onClick();
+      assert.equal(w.baris().length, 3);
+      assert.equal(w.baris()[0].terbuka, false);
+      assert.ok(w.baris()[1].terbuka);
+      lama.onSetujui(lama.butir);
       await tunggu();
       assert.equal(put.length, 1);
     });

@@ -1,4 +1,4 @@
-// Dasbor admin sekolah saat libur semester: keadaan kosong (bukan galat) di halaman dan widget.
+// Dasbor admin sekolah saat libur semester: keadaan kosong (bukan galat) di halaman dan tiap blok.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
@@ -8,14 +8,18 @@ let m;
 before(async () => {
   m = await muatModulUji({
     halaman: 'src/views/dashboard/AdminSekolah.jsx',
-    alpha: 'src/components/dashboards-admin-sekolah/AlphaPerKelas.jsx',
-    izin: 'src/components/dashboards-admin-sekolah/PerizinanSiswaWidget.jsx',
-    ringkasan: 'src/components/dashboards-admin-sekolah/RingkasanKehadiran.jsx',
-    compliance: 'src/components/dashboards-admin-sekolah/ComplianceMapelGuru.jsx',
-    sesi: 'src/components/dashboards-admin-sekolah/AbsensiMapelPerSesi.jsx',
-    tren: 'src/components/dashboards-admin-sekolah/TrenKehadiran.jsx',
-    izinPegawai: 'src/components/dashboards-admin-sekolah/PerizinanPegawaiWidget.jsx',
-  }, { tiruan: { 'utils/axiosInstance$': 'export default { get() {}, put() {} };' } });
+    antrean: 'src/apps/admin-sekolah/dasbor/blok/PerluDitindaklanjuti.jsx',
+    ringkasan: 'src/apps/admin-sekolah/dasbor/blok/Ringkasan.jsx',
+    rincian: 'src/apps/admin-sekolah/dasbor/blok/RincianKehadiran.jsx',
+    sesi: 'src/apps/admin-sekolah/dasbor/blok/SesiMengajar.jsx',
+    peta: 'src/apps/admin-sekolah/dasbor/blok/KelasPerluDicek.jsx',
+    kartu: 'src/apps/admin-sekolah/dasbor/umum/Kartu.jsx',
+  }, {
+    tiruan: {
+      'utils/axiosInstance$': 'export default { get() {}, put() {} };',
+      'konteksToast\\.js$': 'export const useToast = () => () => {}; export const KonteksToast = {};',
+    },
+  });
 });
 
 const galatSemester = { response: { status: 400, data: { msg: 'Semester aktif belum diatur.', kode: 'SEMESTER_AKTIF_BELUM_DIATUR' } } };
@@ -33,7 +37,8 @@ const jalankan = (komponen, galat) => {
     useMutation: () => ({ mutate: () => {}, isPending: false }),
   };
   let pohon;
-  renderDangkal(() => { pohon = komponen(); return pohon; });
+  // Dibongkar supaya interval jam di blok tidak menahan proses uji.
+  renderDangkal(() => { pohon = komponen({ onSesi() {}, onLihatSesi() {}, onDialog() {} }); return pohon; }).bongkar();
   return pohon;
 };
 const kosong = (pohon) => cariSemua(pohon, (_el, nama) => nama === 'SemesterKosong');
@@ -58,28 +63,32 @@ describe('dasbor admin sekolah tanpa semester aktif', () => {
   it('halaman: galat lain tidak menampilkan keadaan semester', () => {
     assert.equal(kosong(jalankan(m.halaman.default, galat500)).length, 0);
   });
+});
 
-  it('widget alpha: keadaan kosong ringkas menggantikan "Gagal memuat"', () => {
-    const pohon = jalankan(m.alpha.default, galatSemester);
+describe('blok dasbor saat libur semester', () => {
+  it('antrean: keadaan kosong ringkas, bukan "Tidak ada yang perlu ditindaklanjuti"', () => {
+    const pohon = jalankan(m.antrean.default, galatSemester);
     const hasil = kosong(pohon);
     assert.equal(hasil.length, 1);
     assert.equal(hasil[0].props.ringkas, true);
-    assert.doesNotMatch(teks(pohon), /Gagal memuat/);
-    assert.match(teks(jalankan(m.alpha.default, galat500)), /Gagal memuat data murid tanpa keterangan/);
+    assert.doesNotMatch(teks(pohon), /Tidak ada yang perlu ditindaklanjuti/);
+    assert.equal(kosong(jalankan(m.antrean.default, galat500)).length, 0);
   });
 
-  it('widget perizinan murid: keadaan kosong, bukan "Tidak ada perizinan menunggu"', () => {
-    const pohon = jalankan(m.izin.default, galatSemester);
-    assert.equal(kosong(pohon).length, 1);
-    assert.doesNotMatch(teks(pohon), /Tidak ada perizinan menunggu/);
+  it('isi kartu: keadaan kosong ringkas hanya untuk kode semester, galat lain tetap galat', () => {
+    const isi = (error) => renderDangkal(m.kartu.IsiKueri, { kueri: { data: undefined, error, refetch() {} }, children: () => null }).render();
+    const semester = isi(galatSemester);
+    assert.equal(semester.props.peran, 'admin');
+    assert.equal(semester.props.ringkas, true);
+    assert.equal(semester.type.name, 'SemesterKosong');
+    assert.equal(isi(galat500).type.name, 'GalatMuat');
   });
 
-  for (const kunci of ['ringkasan', 'compliance', 'sesi', 'tren', 'izinPegawai']) {
-    it(`widget ${kunci}: keadaan kosong ringkas hanya untuk kode semester`, () => {
-      const hasil = kosong(jalankan(m[kunci].default, galatSemester));
-      assert.equal(hasil.length, 1);
-      assert.equal(hasil[0].props.ringkas, true);
-      assert.equal(kosong(jalankan(m[kunci].default, galat500)).length, 0);
+  for (const kunci of ['ringkasan', 'rincian', 'sesi', 'peta']) {
+    it(`blok ${kunci}: galat kuerinya diteruskan ke isi kartu`, () => {
+      const pohon = jalankan(m[kunci].default, galatSemester);
+      const [isi] = cariSemua(pohon, (_el, nama) => nama === 'IsiKueri');
+      assert.equal(isi.props.kueri.error, galatSemester);
     });
   }
 });
