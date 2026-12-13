@@ -84,10 +84,7 @@ const KepalaHalaman = () => {
         [PONSEL]: { ...gayaTombol[PONSEL], gridColumn: '1 / -1' },
         color: t.admin.merek[50],
         background: t.admin.gradasiMerek,
-        '&:hover': {
-          color: t.admin.merek[50],
-          background: `linear-gradient(135deg, ${t.admin.merek[600]} 0%, ${t.admin.merek[700]} 55%, ${t.admin.merek[800]} 100%)`,
-        },
+        '&:hover': { color: t.admin.merek[50], background: t.admin.gradasiMerekHover },
         '&:active': { background: t.admin.merek[800] },
       })}
     >

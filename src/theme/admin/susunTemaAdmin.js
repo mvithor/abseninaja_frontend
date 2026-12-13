@@ -4,7 +4,7 @@ import _ from 'lodash';
 import { createTheme } from '@mui/material/styles';
 import components from '../Components.jsx';
 import {
-  BAYANGAN_MENU, DURASI_CEPAT_MS, GRADASI_MEREK, HURUF_ISI, HURUF_JUDUL, LATAR_GELAP_DIALOG, MEDIA, MEREK, PERMUKAAN,
+  BAYANGAN_MENU, DURASI_CEPAT_MS, GRADASI_MEREK, GRADASI_MEREK_HOVER, HURUF_ISI, HURUF_JUDUL, LATAR_GELAP_DIALOG, MEDIA, MEREK, PERMUKAAN,
   RADIUS, STATUS, TINTA,
 } from './token.js';
 
@@ -152,6 +152,7 @@ export function susunTemaAdmin(temaDasar, { kurangiGerak = false } = {}) {
     merek: MEREK,
     penanda: PERMUKAAN.penanda,
     gradasiMerek: GRADASI_MEREK,
+    gradasiMerekHover: GRADASI_MEREK_HOVER,
     bayanganMenu: BAYANGAN_MENU,
     kurangiGerak,
   };

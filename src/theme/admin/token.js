@@ -38,6 +38,8 @@ export const BAYANGAN_MENU = '0 12px 32px -8px rgba(24,22,45,.22)';
 export const LATAR_GELAP_DIALOG = 'rgba(24,22,45,.4)';
 export const DURASI_CEPAT_MS = 140;
 export const GRADASI_MEREK = `linear-gradient(135deg, ${MEREK[500]} 0%, ${MEREK[600]} 55%, ${MEREK[700]} 100%)`;
+/** Hover: satu langkah lebih gelap (hal 7). */
+export const GRADASI_MEREK_HOVER = `linear-gradient(135deg, ${MEREK[600]} 0%, ${MEREK[700]} 55%, ${MEREK[800]} 100%)`;
 
 export const UKURAN = Object.freeze({
   sidebar: 270,
