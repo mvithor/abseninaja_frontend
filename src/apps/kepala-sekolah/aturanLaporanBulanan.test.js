@@ -119,6 +119,18 @@ describe('ringkasan layar', () => {
     assert.equal(ringkasan.peringatan[3].teks, PESAN_TANPA_SEMESTER);
   });
 
+  it('catatan pada hari tidak wajib bagi kelas: jumlah catatan dari server, tidak dihitung; tanpa angka memakai "Beberapa"', () => {
+    const teksUntuk = (teks) => susunRingkasan(jawaban({
+      meta: { semester: { id: 's1' }, peringatan: [{ kode: 'CATATAN_PADA_HARI_TIDAK_WAJIB_KELAS', teks }] },
+    })).peringatan[0].teks;
+    assert.equal(
+      teksUntuk('12 catatan presensi jatuh pada hari yang ditutup agenda bagi tingkat atau kelas siswanya; tidak dihitung.'),
+      '12 catatan kehadiran ada pada hari yang tidak wajib bagi kelas muridnya menurut agenda sekolah, '
+      + 'jadi tidak dihitung, baik sebagai hadir maupun sebagai hari wajib.',
+    );
+    assert.match(teksUntuk('teks tanpa angka'), /^Beberapa catatan kehadiran /);
+  });
+
   it('kosong hanya bila tidak ada catatan sama sekali; hadir manual atau absensi mapel membuatnya tidak kosong', () => {
     const tanpa = { gerbang: { ...jawaban().gerbang, kesempatan: 0, hadir: 0, persen: null }, mapel: { ...jawaban().mapel, slotTerisi: 0 } };
     assert.equal(susunRingkasan(jawaban(tanpa)).kosong, true);
