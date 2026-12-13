@@ -8,7 +8,7 @@ import {
   teksServerAman,
 } from '../../utils/hasilTidakPasti.js';
 import { tambahKonfirmasiLampau } from './aturanAgenda.js';
-import { susunSasaran } from './aturanCakupan.js';
+import { PESAN_SASARAN_HILANG, susunSasaran } from './aturanCakupan.js';
 
 export const JALUR = Object.freeze({
   agendaAdmin: '/api/v1/admin-sekolah/agenda-akademik',
@@ -49,7 +49,7 @@ const PESAN_KODE_CADANGAN = Object.freeze({
 });
 // Menggantikan pesan server tanpa menutup dialog: isiannya masih bisa dibetulkan.
 const PESAN_KODE_ISIAN = Object.freeze({
-  DATA_TIDAK_DITEMUKAN: 'Tingkat atau kelas yang dipilih sudah tidak ada. Pilih ulang sasarannya.',
+  DATA_TIDAK_DITEMUKAN: PESAN_SASARAN_HILANG,
   SASARAN_KOSONG: 'Sasaran agenda tidak boleh kosong. Pilih tingkat atau kelas, atau pilih Semua sekolah.',
 });
 const KODE_DAFTAR_USANG = Object.freeze(Object.keys(PESAN_KODE));

@@ -4,6 +4,8 @@
 import { geserHari } from './aturanAgenda.js';
 
 export const SASARAN_KOSONG = Object.freeze({ tingkat: Object.freeze([]) });
+/** Server menjawab 404: tingkat atau kelas yang dipilih sudah dihapus. */
+export const PESAN_SASARAN_HILANG = 'Sasaran yang dipilih sudah tidak ada, pilih ulang.';
 /** Batas server per larik `tingkat_ids` dan `kelas_ids`. */
 export const PILIHAN_MAKS = 200;
 
@@ -75,6 +77,20 @@ export function isianCakupan(agenda) {
   let mode = 'semua';
   if (!semua) mode = tingkat.length > 0 && kelas.length > 0 ? 'gabungan' : kelas.length > 0 ? 'kelas' : 'tingkat';
   return { mode, tingkat_ids: [...tingkat], kelas_ids: [...kelas] };
+}
+
+/**
+ * Membuang id yang tidak ada lagi di daftar. Hanya untuk daftar yang baru dimuat sesudah server menolak sasaran:
+ * membuang berdasar daftar lama bisa mempersempit agenda tanpa disadari.
+ */
+export function buangSasaranHilang(isian, sasaran) {
+  const tingkat = new Set(tingkatNyata(sasaran).map((t) => t.id));
+  const kelas = new Set(larik(sasaran?.tingkat).flatMap((t) => t.kelas.map((k) => k.id)));
+  return {
+    ...isian,
+    tingkat_ids: isian.tingkat_ids.filter((id) => tingkat.has(id)),
+    kelas_ids: isian.kelas_ids.filter((id) => kelas.has(id)),
+  };
 }
 
 /** Yang benar-benar dipilih menurut mode; kelas yang tingkatnya sudah dipilih tidak diulang. */
@@ -166,7 +182,9 @@ export function ringkasanPilihan(isian, sasaran) {
   const efektif = cakupanIsian(isian, sasaran);
   if (efektif.semua) return 'Semua tingkat tercentang, jadi dihitung sebagai semua sekolah.';
   if (tanpaSasaran(dipilih)) return 'Belum ada yang dipilih.';
-  const { nama } = namaSasaran(dipilih, sasaran);
+  const { nama, takDikenal } = namaSasaran(dipilih, sasaran);
+  // Daftar belum termuat atau ada id tak dikenal: menyebut sebagian nama saja akan menyesatkan.
+  if (takDikenal > 0) return 'Sasaran tertentu';
   const sisa = nama.length - 8;
   return `Hanya untuk ${nama.slice(0, 8).join(', ')}${sisa > 0 ? ` dan ${sisa} lagi` : ''}.`;
 }
@@ -234,10 +252,15 @@ export function tandaiHariKhusus(sel, daftar, { dari, sampai }) {
   return hasil;
 }
 
-/** Kelompok kelas yang namanya (atau nama tingkatnya) memuat kata cari. Kata kosong: semua kelompok yang berkelas. */
+/**
+ * Kelompok kelas menurut kata cari: nama tingkat yang memuatnya meloloskan seluruh kelasnya, selain itu kelas yang
+ * namanya memuatnya. Kata kosong: semua kelompok yang berkelas.
+ */
 export function cariKelas(sasaran, kata) {
   const cari = String(kata ?? '').trim().toLowerCase();
   return larik(sasaran?.tingkat)
-    .map((t) => (cari ? { ...t, kelas: t.kelas.filter((k) => k.nama.toLowerCase().includes(cari)) } : t))
+    .map((t) => (!cari || t.nama.toLowerCase().includes(cari)
+      ? t
+      : { ...t, kelas: t.kelas.filter((k) => k.nama.toLowerCase().includes(cari)) }))
     .filter((t) => t.kelas.length > 0);
 }

@@ -1,7 +1,7 @@
 // Bentuknya meniru HariTable.
 import PropTypes from 'prop-types';
 import {
-  Box, Button, Chip, CircularProgress, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableFooter,
+  Box, Button, CircularProgress, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableFooter,
   TableHead, TablePagination, TableRow, Tooltip, Typography,
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
@@ -76,10 +76,9 @@ const AgendaTable = ({
                   <TableCell align="center" sx={{ overflowWrap: 'anywhere' }}>
                     <Typography sx={SX_ISI}>{judulAgendaTampil(butir.judul)}</Typography>
                   </TableCell>
-                  <TableCell align="center">
-                    <Tooltip title={labelCakupan(butir, sasaran).lengkap}>
-                      <Chip size="small" variant="outlined" label={labelCakupan(butir, sasaran).pendek} />
-                    </Tooltip>
+                  {/* Teks lengkap, tanpa tooltip: terbaca pengguna papan ketik dan pembaca layar. */}
+                  <TableCell align="center" sx={{ maxWidth: 260, overflowWrap: 'anywhere' }}>
+                    <Typography sx={SX_ISI}>{labelCakupan(butir, sasaran).lengkap}</Typography>
                   </TableCell>
                   <TableCell align="center">
                     <Typography sx={SX_ISI}>{labelJenis(butir.jenis)}</Typography>

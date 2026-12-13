@@ -1,11 +1,11 @@
 // Dialog Tambah (agenda null) dan Ubah agenda dari kalender. Isian dan aturannya sama dengan halaman form;
 // keputusan mengirim, meminta alasan tanggal lampau, dan menutup dialog ada di halaman pemanggil.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { susunBadanAgenda, validasiAgenda } from 'src/apps/agenda-akademik/aturanAgenda';
 import {
-  SASARAN_KOSONG, bidangCakupan, cakupanIsian, isianCakupan, validasiCakupan,
+  PESAN_SASARAN_HILANG, SASARAN_KOSONG, bidangCakupan, buangSasaranHilang, cakupanIsian, isianCakupan, validasiCakupan,
 } from 'src/apps/agenda-akademik/aturanCakupan';
 import IsianAgenda from '../Form/IsianAgenda';
 import PemilihCakupan from '../Form/PemilihCakupan';
@@ -14,7 +14,7 @@ import { isianAwalDialog } from './susunKalender';
 
 const DialogAgenda = ({
   agenda = null, awal = null, mengirim = false, terkunci = false, galat = '', sasaran = SASARAN_KOSONG,
-  memuatSasaran = false, galatSasaran = '', onMuatSasaran, onSimpan, onHapus, onTutup,
+  memuatSasaran = false, galatSasaran = '', sasaranHilang = null, onMuatSasaran, onSimpan, onHapus, onTutup,
 }) => {
   // Nilai server saat dialog dibuka: penanda `diperbarui_pada` mengikuti ini walau daftar dimuat ulang di belakang.
   const [dasar] = useState(agenda);
@@ -22,6 +22,14 @@ const DialogAgenda = ({
   const [galatBidang, setGalatBidang] = useState({});
   const [cakupan, setCakupan] = useState(() => isianCakupan(agenda));
   const sibuk = mengirim || terkunci;
+
+  // Server menolak sasaran yang sudah dihapus dan daftar segar sudah tiba: kotak centangnya hilang dari pemilih,
+  // jadi id-nya dibuang di sini agar simpan berikutnya tidak terus ditolak.
+  useEffect(() => {
+    if (!sasaranHilang) return;
+    setCakupan((lama) => buangSasaranHilang(lama, sasaranHilang.sasaran));
+    setGalatBidang((lama) => ({ ...lama, cakupan: PESAN_SASARAN_HILANG }));
+  }, [sasaranHilang]);
 
   const ubah = (bidang) => (nilai) => {
     setIsian((lama) => ({ ...lama, [bidang]: nilai }));
@@ -109,6 +117,7 @@ DialogAgenda.propTypes = {
   sasaran: PropTypes.shape({ tingkat: PropTypes.array.isRequired }),
   memuatSasaran: PropTypes.bool,
   galatSasaran: PropTypes.string,
+  sasaranHilang: PropTypes.shape({ sasaran: PropTypes.shape({ tingkat: PropTypes.array.isRequired }).isRequired }),
   onMuatSasaran: PropTypes.func,
   onSimpan: PropTypes.func.isRequired,
   onHapus: PropTypes.func,

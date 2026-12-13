@@ -4,7 +4,7 @@ import {
   JALUR, ambilAgenda, ambilKalender, ambilSasaran, bacaGalatTulis,
 } from './apiAgendaAkademik.js';
 import {
-  PILIHAN_MAKS, bersinggungan, bidangCakupan, cakupanAgenda, cakupanIsian, cariBentrok, cariKelas, cocokSaringan,
+  PILIHAN_MAKS, bersinggungan, bidangCakupan, buangSasaranHilang, cakupanAgenda, cakupanIsian, cariBentrok, cariKelas, cocokSaringan,
   isianCakupan, labelCakupan, nilaiTingkat, opsiSaringan, paramsSaringan, petaTingkatKelas, ringkasanPilihan,
   susunSasaran, tandaiHariKhusus, validasiCakupan,
 } from './aturanCakupan.js';
@@ -128,6 +128,20 @@ describe('lencana dan ringkasan', () => {
 
   it('id yang belum dikenal tidak ditebak', () => {
     assert.equal(labelCakupan(agenda(), { tingkat: [] }).pendek, 'Sebagian');
+  });
+
+  it('daftar belum termuat atau ada id tak dikenal: ringkasan aman tanpa titik menggantung', () => {
+    assert.equal(ringkasanPilihan(pilih('tingkat', [3]), { tingkat: [] }), 'Sasaran tertentu');
+    assert.equal(ringkasanPilihan(pilih('kelas', [], [999]), sasaran), 'Sasaran tertentu');
+    assert.equal(ringkasanPilihan(pilih('gabungan', [3], [999]), sasaran), 'Sasaran tertentu');
+  });
+
+  it('membuang hanya id yang tidak ada di daftar, mode tetap', () => {
+    assert.deepEqual(
+      buangSasaranHilang(pilih('gabungan', [3, 99], [22, 999]), sasaran),
+      pilih('gabungan', [3], [22]),
+    );
+    assert.deepEqual(buangSasaranHilang(pilih('kelas', [3], [22]), { tingkat: [] }), pilih('kelas'));
   });
 
   it('ringkasan formulir', () => {

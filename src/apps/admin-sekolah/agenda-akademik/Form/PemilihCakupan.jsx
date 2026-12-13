@@ -29,6 +29,7 @@ const PemilihCakupan = ({
   const tingkat = sasaran.tingkat.filter((t) => t.id !== null);
   const jumlahKelas = sasaran.tingkat.reduce((jumlah, t) => jumlah + t.kelas.length, 0);
   const kelompok = pakaiKelas(mode) ? cariKelas(sasaran, cari) : [];
+  const tingkatTanpaKelas = pakaiKelas(mode) && !cari.trim() ? tingkat.filter((t) => t.kelas.length === 0) : [];
   const terpilihKelas = new Set(cakupan.kelas_ids);
   const tingkatPenuh = new Set(pakaiTingkat(mode) ? cakupan.tingkat_ids : []);
 
@@ -83,6 +84,10 @@ const PemilihCakupan = ({
           ))}
         </FormGroup>
       ) : null}
+
+      {tingkatTanpaKelas.map((t) => (
+        <FormHelperText key={t.id}>{`${t.nama}: Belum ada kelas pada tingkat ini`}</FormHelperText>
+      ))}
 
       {pakaiKelas(mode) && jumlahKelas > 0 ? (
         <Box sx={{ mt: 1 }}>

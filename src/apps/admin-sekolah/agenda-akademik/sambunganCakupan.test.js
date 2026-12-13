@@ -239,13 +239,153 @@ describe('halaman: saringan dan lencana', () => {
     assert.deepEqual(dipilih.map((v) => v?.label ?? null), [null, 'VIII']);
   });
 
-  it('tabel menampilkan lencana tiap agenda', () => {
+  it('tabel menuliskan sasaran lengkap tiap agenda di sel, tanpa tooltip pembungkus', () => {
     globalThis.__uji = {};
-    const pohon = renderDangkal(m.tabel.default, {
-      agenda: [agenda(), agenda({ id: 'b', semua_tingkat: true, tingkat_ids: [] })], sasaran, page: 0, rowsPerPage: 10,
-      isLoading: false, pesanKosong: '', onCobaLagi() {}, handleChangePage() {}, handleChangeRowsPerPage() {},
-      handleEdit() {}, handleDelete() {},
+    const banyak = agenda({ id: 'c', tingkat_ids: [1, 3], kelas_ids: [22] });
+    const banyakKelas = susunSasaran(
+      [{ tingkat_id: 1, nama_tingkat: 'VII' }],
+      Array.from({ length: 6 }, (_, i) => ({ kelas_id: 100 + i, nama_kelas: `VII ${i + 1}`, tingkat_id: 1 })),
+    );
+    const gambar = (isi, daftarSasaran) => renderDangkal(m.tabel.default, {
+      agenda: isi, sasaran: daftarSasaran, page: 0, rowsPerPage: 10, isLoading: false, pesanKosong: '', onCobaLagi() {},
+      handleChangePage() {}, handleChangeRowsPerPage() {}, handleEdit() {}, handleDelete() {},
     }).render();
-    assert.deepEqual(cariSemua(pohon, (_el, n) => n === 'Chip').map((el) => el.props.label), ['IX', 'Semua']);
+    const teksSel = (pohon) => cariSemua(pohon, (_el, n) => n === 'Typography').map(teksPohon);
+    const pohon = gambar([agenda(), agenda({ id: 'b', semua_tingkat: true, tingkat_ids: [] }), banyak], sasaran);
+    assert.ok(['IX', 'Semua', 'VII, IX, VIII B'].every((t) => teksSel(pohon).includes(t)));
+    const panjang = gambar([agenda({ tingkat_ids: [], kelas_ids: [100, 101, 102, 103, 104, 105] })], banyakKelas);
+    assert.ok(teksSel(panjang).includes('VII 1, VII 2, VII 3, VII 4, VII 5, VII 6'));
+    // Hanya tombol aksi yang memakai tooltip.
+    assert.deepEqual(cariSemua(panjang, (_el, n) => n === 'Tooltip').map((el) => el.props.title), ['Edit', 'Hapus']);
+  });
+});
+
+describe('sasaran terhapus sesudah 404', () => {
+  const tanpa22 = susunSasaran(
+    [{ tingkat_id: 1, nama_tingkat: 'VII' }, { tingkat_id: 2, nama_tingkat: 'VIII' }, { tingkat_id: 3, nama_tingkat: 'IX' }],
+    [{ kelas_id: 11, nama_kelas: 'VII A', tingkat_id: 1 }],
+  );
+  const PESAN = 'Sasaran yang dipilih sudah tidak ada, pilih ulang.';
+
+  it('formulir membuang id yang hilang, memberi pesan, dan simpan ulang hanya membawa pilihan yang ada', () => {
+    globalThis.__uji = {};
+    const terkirim = [];
+    const dasar = { sasaran, onSimpan: (p) => terkirim.push(p), onTutup() {}, awal: { tanggal_mulai: nanti, tanggal_selesai: nanti, jenis: 'KEGIATAN' } };
+    const r = renderDangkal(m.dialog.default, dasar);
+    const simpan = () => r.render().props.slotProps.paper.onSubmit({ preventDefault() {} });
+    cariNama(r.render(), 'IsianAgenda').props.onUbahBidang('judul')('Webinar');
+    pemilih(r.render()).onUbah((lama) => ({ ...lama, mode: 'kelas', kelas_ids: [22] }));
+    simpan();
+    assert.deepEqual(terkirim.at(-1).badan.kelas_ids, [22]);
+
+    // Server menolak; daftar segar tiba tanpa kelas 22.
+    r.render({ ...dasar, sasaran: tanpa22, sasaranHilang: { sasaran: tanpa22 } });
+    assert.deepEqual(pemilih(r.render()).cakupan.kelas_ids, []);
+    assert.equal(pemilih(r.render()).galatPilihan, PESAN);
+    simpan();
+    assert.equal(terkirim.length, 1);
+    assert.equal(pemilih(r.render()).galatPilihan, 'Pilih minimal satu kelas.');
+
+    pemilih(r.render()).onUbah((lama) => ({ ...lama, kelas_ids: [...lama.kelas_ids, 11] }));
+    simpan();
+    assert.deepEqual(terkirim.at(-1).badan.kelas_ids, [11]);
+  });
+
+  it('daftar yang berubah tanpa 404 tidak membuang pilihan', () => {
+    globalThis.__uji = {};
+    const dasar = { agenda: agenda({ tingkat_ids: [], kelas_ids: [22] }), sasaran, onSimpan() {}, onTutup() {} };
+    const r = renderDangkal(m.dialog.default, dasar);
+    r.render({ ...dasar, sasaran: tanpa22 });
+    assert.deepEqual(pemilih(r.render()).cakupan.kelas_ids, [22]);
+    assert.equal(pemilih(r.render()).galatPilihan, undefined);
+  });
+
+  const halaman = (jawabanMuatUlang) => {
+    const kalender = { hari: [], peringatan: [] };
+    const daftar = [];
+    let muatUlang = 0;
+    const mutasi = [];
+    globalThis.__uji = {
+      queryClient: new QueryClient(),
+      state: { user: { userId: 7 } },
+      useQuery: (opsi) => {
+        if (opsi.queryKey[0] !== 'sasaran-agenda') {
+          return { data: opsi.queryKey[0] === 'kalender-akademik' ? kalender : daftar, isError: false, refetch() {} };
+        }
+        return { data: sasaran, isError: false, refetch: async () => { muatUlang += 1; return jawabanMuatUlang; } };
+      },
+      useMutation: (opsi) => { mutasi.push(opsi); return { mutate() {}, isPending: false }; },
+    };
+    const r = renderDangkal(m.daftar.DaftarAgenda, { userId: 7 });
+    const dialog = () => cariNama(r.render(), 'DialogAgenda')?.props;
+    const buka = () => cariNama(r.render(), 'KalenderAgenda').props.onTambah({ tanggal_mulai: nanti, tanggal_selesai: nanti });
+    const tolak = async () => {
+      const opsi = mutasi.at(-1);
+      opsi.onError(
+        { response: { status: 404, data: { kode: 'DATA_TIDAK_DITEMUKAN', msg: 'Data tidak ditemukan.' } } },
+        { aksi: 'tambah', badan: {} },
+        opsi.onMutate(),
+      );
+      await new Promise((selesai) => { setTimeout(selesai, 0); });
+    };
+    return { r, dialog, buka, tolak, jumlahMuatUlang: () => muatUlang };
+  };
+
+  it('halaman memuat ulang daftar lalu meneruskannya ke dialog yang tetap terbuka; dialog baru mulai bersih', async () => {
+    const h = halaman({ data: tanpa22, isError: false });
+    h.buka();
+    assert.equal(h.dialog().sasaranHilang, null);
+    await h.tolak();
+    assert.equal(h.jumlahMuatUlang(), 1);
+    assert.equal(h.dialog().galat, PESAN);
+    assert.equal(h.dialog().sasaranHilang.sasaran, tanpa22);
+    h.dialog().onTutup();
+    h.buka();
+    assert.equal(h.dialog().sasaranHilang, null);
+  });
+
+  it('muat ulang yang gagal membawa daftar lama dan tidak dipakai untuk membuang pilihan', async () => {
+    const h = halaman({ data: sasaran, isError: true });
+    h.buka();
+    await h.tolak();
+    assert.equal(h.jumlahMuatUlang(), 1);
+    assert.equal(h.dialog().sasaranHilang, null);
+  });
+});
+
+describe('pemilih kelas: tingkat tanpa kelas dan cari menurut tingkat', () => {
+  const pasang = (daftarSasaran, mode = 'kelas') => {
+    globalThis.__uji = {};
+    return renderDangkal(m.pemilih.default, {
+      cakupan: { mode, tingkat_ids: [], kelas_ids: [] }, sasaran: daftarSasaran, onUbah() {},
+    });
+  };
+  const pesanKosong = (r) => cariSemua(r.render(), (_el, n) => n === 'FormHelperText')
+    .map(teksPohon).filter((t) => t.includes('Belum ada kelas pada tingkat ini'));
+  const label = (r) => cariSemua(r.render(), (_el, n) => n === 'FormControlLabel').map((el) => el.props.label);
+
+  it('tingkat tanpa kelas diberi tahu, juga bila sekolah belum punya kelas sama sekali', () => {
+    const kosong = susunSasaran([{ tingkat_id: 1, nama_tingkat: 'VII' }, { tingkat_id: 2, nama_tingkat: 'VIII' }], []);
+    assert.deepEqual(pesanKosong(pasang(kosong)), [
+      'VII: Belum ada kelas pada tingkat ini', 'VIII: Belum ada kelas pada tingkat ini',
+    ]);
+    const sebagian = susunSasaran(
+      [{ tingkat_id: 1, nama_tingkat: 'VII' }, { tingkat_id: 2, nama_tingkat: 'VIII' }],
+      [{ kelas_id: 11, nama_kelas: 'VII A', tingkat_id: 1 }],
+    );
+    assert.deepEqual(pesanKosong(pasang(sebagian, 'gabungan')), ['VIII: Belum ada kelas pada tingkat ini']);
+    assert.deepEqual(pesanKosong(pasang(sebagian, 'tingkat')), []);
+  });
+
+  it('kata cari yang cocok dengan nama tingkat menampilkan seluruh kelasnya', () => {
+    const bernama = susunSasaran(
+      [{ tingkat_id: 1, nama_tingkat: 'VII' }, { tingkat_id: 3, nama_tingkat: 'IX' }],
+      [{ kelas_id: 11, nama_kelas: 'Al-Fatih', tingkat_id: 1 }, { kelas_id: 31, nama_kelas: 'An-Nur', tingkat_id: 3 }],
+    );
+    const r = pasang(bernama);
+    cariNama(r.render(), 'TextField').props.onChange({ target: { value: 'vii' } });
+    assert.deepEqual(label(r), ['Semua kelas VII yang cocok (0/1)', 'Al-Fatih']);
+    cariNama(r.render(), 'TextField').props.onChange({ target: { value: 'nur' } });
+    assert.deepEqual(label(r), ['Semua kelas IX yang cocok (0/1)', 'An-Nur']);
   });
 });

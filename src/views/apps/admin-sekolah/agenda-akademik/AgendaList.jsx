@@ -111,6 +111,8 @@ export const DaftarAgenda = ({ userId }) => {
     staleTime: 60000,
   });
   const sasaran = sasaranKueri.data?.tingkat ? sasaranKueri.data : SASARAN_KOSONG;
+  // Daftar yang dimuat ulang sesudah server menolak sasaran; objek baru tiap penolakan.
+  const [sasaranHilang, setSasaranHilang] = useState(null);
   const daftar = useQuery({
     queryKey: kunciAgendaAdmin(userId, ...sisaKunci),
     queryFn: () => ambilAgenda(axiosInstance, rentang),
@@ -144,7 +146,12 @@ export const DaftarAgenda = ({ userId }) => {
     },
     onGagal: (info, permintaan) => {
       setAkanDihapus(null);
-      if (info.kode === 'DATA_TIDAK_DITEMUKAN') sasaranKueri.refetch();
+      if (info.kode === 'DATA_TIDAK_DITEMUKAN') {
+        // Muat ulang yang gagal membawa daftar lama: tidak dipakai untuk membuang pilihan.
+        sasaranKueri.refetch().then((jawab) => {
+          if (!jawab.isError && jawab.data) setSasaranHilang({ sasaran: jawab.data });
+        });
+      }
       if (info.mintaKonfirmasiLampau && !permintaan.alasan) {
         setMenungguAlasan(permintaan);
         return;
@@ -240,6 +247,7 @@ export const DaftarAgenda = ({ userId }) => {
     catatPemicu();
     setHasil(null);
     setGalat('');
+    setSasaranHilang(null);
     setDialog({ jenis: 'agenda', agenda, awal });
   };
   const bukaTambah = (awal) => bukaDialogAgenda(null, awal);
@@ -538,6 +546,7 @@ export const DaftarAgenda = ({ userId }) => {
           sasaran={sasaran}
           memuatSasaran={!sasaranKueri.data && !sasaranKueri.isError}
           galatSasaran={sasaranKueri.isError ? (sasaranKueri.error?.message || PESAN_MUAT_GAGAL) : ''}
+          sasaranHilang={sasaranHilang}
           onMuatSasaran={() => sasaranKueri.refetch()}
           onSimpan={simpanDariDialog}
           onHapus={(agenda) => { setDialog(null); mintaHapus(agenda); }}
