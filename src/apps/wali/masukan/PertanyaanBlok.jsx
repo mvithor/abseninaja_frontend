@@ -18,8 +18,9 @@ const PertanyaanBlok = ({ id, nomor, judul, bantuan, galat, opsional = false, ch
           fontSize: '0.8125rem',
           fontWeight: 700,
           color: '#5E5CE6',
-          bgcolor: '#fff',
-          boxShadow: '0 3px 10px rgba(76,84,180,0.14)',
+          bgcolor: 'background.paper',
+          border: '1px solid',
+          borderColor: 'divider',
         }}
       >
         {nomor}

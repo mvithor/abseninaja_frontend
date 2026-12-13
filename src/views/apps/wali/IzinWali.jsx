@@ -59,7 +59,7 @@ const Terkirim = () => {
     <KartuWali judul="Menunggu persetujuan" subjudul="Dikirim dari perangkat ini. Setelah disetujui sekolah, izin muncul di riwayat." tunda={80}>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
         {daftar.map((z) => (
-          <Box component="li" key={z.id} sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#fff' })}>
+          <Box component="li" key={z.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', bgcolor: 'action.hover' }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
                 {z.jenis || 'Izin'} · {z.nama_anak || 'Anak'}

@@ -65,7 +65,7 @@ const ProgresPerJenisCard = ({ ringkasan, perJenis, isLoading, onBukaDaftar }) =
       onPanah={() => onBukaDaftar('')}
     >
       {isLoading ? (
-        <Skeleton variant="rounded" height={380} sx={{ borderRadius: '20px' }} />
+        <Skeleton variant="rounded" height={380} sx={{ borderRadius: '12px' }} />
       ) : total === 0 ? (
         <KeadaanKosong icon={IconFileOff} title="Belum ada dokumen perangkat ajar">
           Dokumen muncul otomatis setelah guru memiliki penugasan mapel di semester ini.
@@ -114,9 +114,9 @@ const ProgresPerJenisCard = ({ ringkasan, perJenis, isLoading, onBukaDaftar }) =
                   px: 1.75,
                   minHeight: 38,
                   borderRadius: '999px',
-                  bgcolor: mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)',
+                  bgcolor: 'background.paper',
                   border: '1px solid',
-                  borderColor: mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.9)',
+                  borderColor: 'divider',
                   transition: 'border-color .2s',
                   '&:hover': { borderColor: warnaStatus(s.dasar, mode) },
                   '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },

@@ -79,7 +79,7 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
                 <Button
                   onClick={() => onUnggah(penugasan, dokumen)}
                   startIcon={<IconUpload size={16} />}
-                  sx={(theme) => ({
+                  sx={{
                     gridColumn: { xs: '2', sm: 'auto' },
                     justifySelf: { xs: 'start', sm: 'end' },
                     minHeight: 40,
@@ -88,10 +88,11 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
                     fontWeight: 600,
                     whiteSpace: 'nowrap',
                     color: revisi ? 'error.dark' : 'text.primary',
-                    bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-                    boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 14px rgba(76,84,180,0.12)',
-                    '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff', boxShadow: '0 8px 20px rgba(94,92,230,0.2)' },
-                  })}
+                    bgcolor: 'background.paper',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    '&:hover': { bgcolor: 'action.hover' },
+                  }}
                 >
                   {revisi ? 'Unggah ulang' : 'Unggah'}
                 </Button>

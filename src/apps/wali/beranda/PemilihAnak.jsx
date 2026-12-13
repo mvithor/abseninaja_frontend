@@ -38,9 +38,8 @@ const PemilihAnak = ({ daftar, terpilih, onPilih }) => (
             pr: 2,
             borderRadius: '999px',
             textAlign: 'left',
-            // Gaya referensi: pilihan aktif = pil putih berbayang, lainnya transparan.
-            bgcolor: aktif ? (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff') : 'transparent',
-            boxShadow: aktif && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.16)' : 'none',
+            // Gaya referensi: pilihan aktif = pil berwarna, lainnya transparan.
+            bgcolor: aktif ? 'primary.light' : 'transparent',
             color: aktif ? theme.palette.text.primary : theme.palette.text.secondary,
             transition: 'background-color .2s, box-shadow .2s, color .2s',
             '&:focus-visible': { outline: `3px solid ${theme.palette.primary.light}`, outlineOffset: 2 },

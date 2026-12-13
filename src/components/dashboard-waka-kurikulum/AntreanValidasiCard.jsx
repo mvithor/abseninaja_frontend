@@ -33,7 +33,7 @@ const AntreanValidasiCard = ({ antrean, jumlahMenunggu, isLoading, bisaValidasi,
     <Card elevation={0} sx={(theme) => ({ ...permukaanGlass(theme), borderRadius: RADIUS_DASBOR, p: { xs: 1, sm: 1.5 } })}>
       {isLoading ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1 }}>
-          {[1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={52} sx={{ borderRadius: '16px' }} />)}
+          {[1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={52} sx={{ borderRadius: '12px' }} />)}
         </Box>
       ) : antrean.length === 0 ? (
         <KeadaanKosong positif icon={IconChecks} title="Tidak ada antrean validasi">

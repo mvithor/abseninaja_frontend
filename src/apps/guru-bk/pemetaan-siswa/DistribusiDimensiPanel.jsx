@@ -17,7 +17,6 @@ const JARAK = { xs: 2, md: 2.5 };
 // gauge "perlu perhatian". Klik kolom kategori = filter tabel; klik lagi = batal. Props sama seperti sebelumnya.
 const DistribusiDimensiPanel = ({ ringkasan, isLoading, dimensi, kategori, onPilihDimensi, onPilihKategori, onLihatPerhatian }) => {
   const theme = useTheme();
-  const mode = theme.palette.mode;
   const [sorot, setSorot] = useState('');
   const dataDimensi = ringkasan?.dimensi?.find((d) => d.kode === dimensi);
   const meta = DIMENSI.find((d) => d.kode === dimensi);
@@ -30,7 +29,7 @@ const DistribusiDimensiPanel = ({ ringkasan, isLoading, dimensi, kategori, onPil
 
   return (
     <Box sx={{ mb: 3 }}>
-      {/* Pemilih dimensi: bilah pil, tab aktif = pil putih berbayang */}
+      {/* Pemilih dimensi: bilah pil, tab aktif = pil berwarna */}
       <Box
         role="tablist"
         aria-label="Dimensi pemetaan"
@@ -69,8 +68,7 @@ const DistribusiDimensiPanel = ({ ringkasan, isLoading, dimensi, kategori, onPil
                 fontSize: '0.9375rem',
                 fontWeight: dipilih ? 600 : 500,
                 color: dipilih ? 'text.primary' : 'text.secondary',
-                bgcolor: dipilih ? (mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff') : 'transparent',
-                boxShadow: dipilih && mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.14)' : 'none',
+                bgcolor: dipilih ? 'primary.light' : 'transparent',
                 transition: 'background-color .2s, color .2s, box-shadow .2s',
                 '&:hover': { color: 'text.primary' },
                 '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
@@ -97,7 +95,7 @@ const DistribusiDimensiPanel = ({ ringkasan, isLoading, dimensi, kategori, onPil
         <Grid size={{ xs: 12, lg: 8 }} sx={masukBertahap(140)}>
           <KartuDasbor title={`Distribusi ${meta?.label || ''}`} subtitle={meta?.keterangan}>
             {isLoading || !dataDimensi ? (
-              <Skeleton variant="rounded" height={360} sx={{ borderRadius: '20px' }} />
+              <Skeleton variant="rounded" height={360} sx={{ borderRadius: '12px' }} />
             ) : (
               <>
                 <Box sx={{ mb: 3 }}>
@@ -150,7 +148,7 @@ const DistribusiDimensiPanel = ({ ringkasan, isLoading, dimensi, kategori, onPil
                       label={`Filter tabel: ${kategoriAktif.label}`}
                       onDelete={() => onPilihKategori('')}
                       deleteIcon={<IconX size={14} />}
-                      sx={{ fontWeight: 500, bgcolor: mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#fff', boxShadow: '0 2px 8px rgba(76,84,180,0.10)' }}
+                      sx={{ fontWeight: 500, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
                     />
                   ) : (
                     <Typography variant="body2" color="text.secondary">
@@ -167,7 +165,7 @@ const DistribusiDimensiPanel = ({ ringkasan, isLoading, dimensi, kategori, onPil
         <Grid size={{ xs: 12, lg: 4 }} sx={masukBertahap(220)}>
           <KartuDasbor title="Perlu Perhatian" subtitle={`Siswa dengan faktor perhatian di dimensi ${meta?.label?.toLowerCase() || ''}`}>
             {isLoading ? (
-              <Skeleton variant="rounded" height={300} sx={{ borderRadius: '20px' }} />
+              <Skeleton variant="rounded" height={300} sx={{ borderRadius: '12px' }} />
             ) : (
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
                 <GaugeRuas nada="perhatian" persen={persen(perhatian, total)} keterangan={`${perhatian} dari ${total} siswa`} />

@@ -33,9 +33,8 @@ const PilihanKartu = ({ opsi, nilai, onChange, aksen, kolom = 1, ariaLabel }) =>
             borderRadius: '16px',
             border: '2px solid',
             borderColor: dipilih ? aksen : 'rgba(110,122,170,0.28)',
-            bgcolor: dipilih ? `${aksen}18` : theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.8)',
+            bgcolor: dipilih ? `${aksen}18` : 'background.paper',
             transition: 'transform .12s, border-color .15s, background-color .15s, box-shadow .15s',
-            boxShadow: dipilih ? `0 6px 16px ${aksen}33` : 'none',
             '&:active': { transform: 'scale(0.97)' },
             '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
           })}

@@ -84,8 +84,8 @@ const EkskulAnak = () => {
 const ItemKatalog = ({ e }) => {
   const [buka, setBuka] = useState(false);
   return (
-    <Box component="li" sx={(theme) => ({ borderRadius: '20px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)' })}>
-      <ButtonBase onClick={() => setBuka((b) => !b)} aria-expanded={buka} sx={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.5, borderRadius: '20px' }}>
+    <Box component="li" sx={{ borderRadius: '12px', bgcolor: 'action.hover' }}>
+      <ButtonBase onClick={() => setBuka((b) => !b)} aria-expanded={buka} sx={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.5, borderRadius: '12px' }}>
         <Logo url={e.logo_url} nama={e.nama_ekskul} ukuran={44} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 15.5 }}>{e.nama_ekskul}</Typography>

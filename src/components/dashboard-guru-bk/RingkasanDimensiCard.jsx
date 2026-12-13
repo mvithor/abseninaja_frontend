@@ -36,7 +36,7 @@ const RingkasanDimensiCard = ({ ringkasan, isLoading, onPilihDimensi, onSorot })
       onAction={() => onPilihDimensi(aktif)}
     >
       {isLoading ? (
-        <Skeleton variant="rounded" height={380} sx={{ borderRadius: '20px' }} />
+        <Skeleton variant="rounded" height={380} sx={{ borderRadius: '12px' }} />
       ) : (
         <>
           {/* Angka utama: dimensi dengan siswa perlu perhatian terbanyak */}

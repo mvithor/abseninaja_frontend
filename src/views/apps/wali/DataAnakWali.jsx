@@ -44,8 +44,8 @@ const DataAnakWali = () => {
     <PageContainer title="Isi Data Anak · Orang Tua / Wali" description="Isi data anak">
       {isLoading ? (
         <Box sx={{ display: 'grid', gap: JARAK, gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr)) 1fr' } }}>
-          <Skeleton variant="rounded" height={260} sx={{ borderRadius: '28px', gridColumn: { lg: '3' }, gridRow: { lg: '1 / span 2' } }} />
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={84} sx={{ borderRadius: '24px' }} />)}
+          <Skeleton variant="rounded" height={260} sx={{ borderRadius: '12px', gridColumn: { lg: '3' }, gridRow: { lg: '1 / span 2' } }} />
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={84} sx={{ borderRadius: '12px' }} />)}
         </Box>
       ) : isError ? (
         <Alert severity="error" action={<Button color="inherit" onClick={() => refetch()}>Coba lagi</Button>}>
@@ -81,7 +81,7 @@ const DataAnakWali = () => {
               {pesanGalatWali(detail.error, `Isian ${anak.nama} gagal dimuat.`)}
             </Alert>
           ) : !data ? (
-            <Skeleton variant="rounded" height={260} sx={{ borderRadius: '28px' }} />
+            <Skeleton variant="rounded" height={260} sx={{ borderRadius: '12px' }} />
           ) : (
             <Grid container spacing={JARAK}>
               {/* Kolom kanan di desktop (menempel saat digulir), paling atas di ponsel */}

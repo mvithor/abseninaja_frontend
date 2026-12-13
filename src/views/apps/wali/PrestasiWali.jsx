@@ -89,7 +89,7 @@ const PrestasiWali = () => {
                           <ButtonBase
                             key={p.id}
                             onClick={() => navigate(`${URL_WALI}/prestasi/${p.id}`)}
-                            sx={(theme) => ({ justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.5, borderRadius: '20px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)', '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff' } })}
+                            sx={{ justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', border: '1px solid transparent', '&:hover': { borderColor: 'divider' } }}
                           >
                             <Box aria-hidden sx={(theme) => ubinIkon(theme, ORANYE_TUA, 48)}>
                               <IconTrophy size={24} />

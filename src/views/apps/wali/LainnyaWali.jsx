@@ -14,7 +14,7 @@ const BARIS = [
   { kode: 'profil', label: 'Profil saya', path: `${URL_WALI}/profil`, ikon: IconUserCircle, sub: 'Data diri dan anak yang terhubung' },
 ];
 
-const gayaBaris = (theme) => ({ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.25, borderRadius: '18px', '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : '#fff' } });
+const gayaBaris = () => ({ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.25, borderRadius: '12px', '&:hover': { bgcolor: 'action.hover' } });
 
 const LainnyaWali = () => {
   const logout = useLogout();
