@@ -42,6 +42,10 @@ const agenda = (mulai) => ({
 function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
   const kiriman = [];
   const opsiKueri = [];
+  // Daftar tingkat dan kelas: satu kueri tetap per render, dicatat terpisah dari dua kueri rentang.
+  const opsiSasaran = [];
+  // Seperti useQuery sungguhan: data yang sama antar render.
+  const dataSasaran = { tingkat: [] };
   const muatUlang = [];
   const opsiMutasi = [];
   let sedangKirim = false;
@@ -49,8 +53,9 @@ function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
     queryClient: new QueryClient(),
     state: { user: { userId: 7 } },
     useQuery: (opsi) => {
-      opsiKueri.push(opsi);
-      const isi = typeof kueri === 'function' ? kueri(opsi) : kueri;
+      const sasaran = opsi.queryKey[0] === 'sasaran-agenda';
+      (sasaran ? opsiSasaran : opsiKueri).push(opsi);
+      const isi = sasaran ? { data: dataSasaran } : typeof kueri === 'function' ? kueri(opsi) : kueri;
       return { isError: false, refetch: () => { muatUlang.push(opsi.queryKey[0]); }, ...isi };
     },
     useMutation: (opsi) => {
@@ -64,6 +69,7 @@ function pasang(komponen, props, kueri = { data: [] }, lingkungan = {}) {
   return {
     kiriman,
     opsiKueri,
+    opsiSasaran,
     muatUlang,
     opsiMutasi,
     render: () => r.render(),
@@ -472,8 +478,10 @@ describe('tampilan Tahun', () => {
     const banyak = Array.from({ length: 200 }, (_, i) => butirAgenda(tgl(1 + (i % 12), 1 + (i % 28)), tgl(1 + (i % 12), 1 + (i % 28)), { id: `a${i}` }));
     const layar = halamanTahun(dataTahun({ agenda: banyak }));
     const awal = layar.opsiKueri.length;
+    const awalSasaran = layar.opsiSasaran.length;
     layar.render();
     assert.equal(layar.opsiKueri.length - awal, 2);
+    assert.equal(layar.opsiSasaran.length - awalSasaran, 1);
     assert.equal(Object.keys(kisi(layar).hari).length > 0, true);
   });
 
@@ -804,20 +812,19 @@ describe('tampilan Tahun: kueri nyata (QueryClient dan QueryObserver, bukan tiru
 
   function pasangNyata() {
     const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
-    const pengamat = [];
-    let urut = 0;
+    const pengamat = new Map();
     const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, { data: [] }, {
       queryClient: klien,
       useQuery: (opsi) => {
-        const n = urut % 2;
-        urut += 1;
-        if (!pengamat[n]) {
-          pengamat[n] = new QueryObserver(klien, opsi);
-          pengamat[n].subscribe(() => {});
+        const [n] = opsi.queryKey;
+        if (n === 'sasaran-agenda') return { data: { tingkat: [] }, refetch: () => {} };
+        if (!pengamat.has(n)) {
+          pengamat.set(n, new QueryObserver(klien, opsi));
+          pengamat.get(n).subscribe(() => {});
         } else {
-          pengamat[n].setOptions(opsi);
+          pengamat.get(n).setOptions(opsi);
         }
-        return pengamat[n].getCurrentResult();
+        return pengamat.get(n).getCurrentResult();
       },
     });
     return { klien, layar, bongkar: () => pengamat.forEach((p) => p.destroy()) };

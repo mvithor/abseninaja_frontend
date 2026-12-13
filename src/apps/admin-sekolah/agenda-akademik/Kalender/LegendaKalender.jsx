@@ -11,6 +11,7 @@ const BUTIR = [
   { kunci: 'kunci', ikon: 'IconLock', warnaLangsung: 'text.secondary', teks: 'Libur nasional atau lama: terkunci' },
   { kunci: 'mingguan', swatch: true, teks: 'Libur mingguan' },
   { kunci: 'pola', ikon: 'IconAlertTriangle', warna: 'warning', teks: 'Pola belum lengkap' },
+  { kunci: 'khusus', ikon: 'IconUsers', warnaLangsung: 'text.secondary', teks: 'Ada agenda khusus tingkat atau kelas' },
 ];
 
 /** `butir` bawaan memuat keterangan kalender sekolah; halaman lain menyodorkan daftarnya sendiri. */

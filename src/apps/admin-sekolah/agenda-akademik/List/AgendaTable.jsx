@@ -1,14 +1,15 @@
 // Bentuknya meniru HariTable.
 import PropTypes from 'prop-types';
 import {
-  Box, Button, CircularProgress, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableFooter,
+  Box, Button, Chip, CircularProgress, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableFooter,
   TableHead, TablePagination, TableRow, Tooltip, Typography,
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { formatRentang, judulAgendaTampil, labelJenis, labelSifatHari } from 'src/apps/agenda-akademik/aturanAgenda';
+import { SASARAN_KOSONG, labelCakupan } from 'src/apps/agenda-akademik/aturanCakupan';
 
-const JUDUL_KOLOM = ['No', 'Tanggal', 'Agenda', 'Jenis', 'Pada Hari Itu', 'Aksi'];
+const JUDUL_KOLOM = ['No', 'Tanggal', 'Agenda', 'Untuk', 'Jenis', 'Pada Hari Itu', 'Aksi'];
 const SX_ISI = { fontSize: '1rem' };
 
 const BarisPenuh = ({ children }) => (
@@ -30,7 +31,7 @@ BarisPenuh.propTypes = { children: PropTypes.node };
 
 const AgendaTable = ({
   agenda, page, rowsPerPage, handleChangePage, handleChangeRowsPerPage, handleEdit, handleDelete,
-  isLoading, errorMessage = '', onCobaLagi, pesanKosong, nonaktif = false,
+  isLoading, errorMessage = '', onCobaLagi, pesanKosong, nonaktif = false, sasaran = SASARAN_KOSONG,
 }) => {
   const tampil = rowsPerPage > 0 ? agenda.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : agenda;
 
@@ -74,6 +75,11 @@ const AgendaTable = ({
                   </TableCell>
                   <TableCell align="center" sx={{ overflowWrap: 'anywhere' }}>
                     <Typography sx={SX_ISI}>{judulAgendaTampil(butir.judul)}</Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Tooltip title={labelCakupan(butir, sasaran).lengkap}>
+                      <Chip size="small" variant="outlined" label={labelCakupan(butir, sasaran).pendek} />
+                    </Tooltip>
                   </TableCell>
                   <TableCell align="center">
                     <Typography sx={SX_ISI}>{labelJenis(butir.jenis)}</Typography>
@@ -136,6 +142,7 @@ AgendaTable.propTypes = {
   onCobaLagi: PropTypes.func.isRequired,
   pesanKosong: PropTypes.string.isRequired,
   nonaktif: PropTypes.bool,
+  sasaran: PropTypes.shape({ tingkat: PropTypes.array.isRequired }),
 };
 
 export default AgendaTable;

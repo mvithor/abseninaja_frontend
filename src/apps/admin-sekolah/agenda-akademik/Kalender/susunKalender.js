@@ -74,7 +74,9 @@ const judulAtauCadangan = (judul, cadangan) => String(judul ?? '').trim() || cad
 export { JUDUL_AGENDA_CADANGAN };
 const judulAgenda = judulAgendaTampil;
 
-function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agenda = null, jenisAgenda = null, tampilan = null }) {
+function batang({
+  id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agenda = null, jenisAgenda = null, tampilan = null, lencana = null,
+}) {
   const dari = keDate(mulai);
   const sampai = keDate(selesai);
   if (!dari || !sampai) return null;
@@ -92,8 +94,9 @@ function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agend
     end: keDate(geserHari(selesai, 1)),
     allDay: true,
     resource: {
-      jenisBatang, judul, mulai, selesai, sifat, ikon, warna, terkunci, agenda, jam,
-      nama: `${jenis}, ${judul}, ${formatRentang(mulai, selesai)}${jam ? `, ${jam}` : ''}${terkunci ? ', terkunci' : ''}`,
+      jenisBatang, judul, mulai, selesai, sifat, ikon, warna, terkunci, agenda, jam, lencana,
+      nama: `${jenis}, ${judul}, ${formatRentang(mulai, selesai)}${jam ? `, ${jam}` : ''}${terkunci ? ', terkunci' : ''}${
+        lencana ? `, untuk ${lencana.lengkap}` : ''}`,
     },
   };
 }
@@ -104,8 +107,9 @@ function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agend
  * - Hari `sumber` AGENDA tidak digambar ulang dari kalender; batangnya sudah ada dari daftar agenda
  *   (hari itu mencantumkannya lewat `agenda_ids`).
  * - Batang terkunci: libur nasional (satu gaya, judul dari server) dan baris lama dari menu Hari.
+ * - `labelAgenda(agenda)` memberi lencana cakupan ({ pendek, lengkap }) pada batang agenda.
  */
-export function susunBatang({ agenda, hari }) {
+export function susunBatang({ agenda, hari, labelAgenda = null }) {
   const hasil = [];
   for (const a of Array.isArray(agenda) ? agenda : []) {
     if (!a || !adalahYMD(a.tanggal_mulai) || !adalahYMD(a.tanggal_selesai)) continue;
@@ -119,6 +123,7 @@ export function susunBatang({ agenda, hari }) {
       terkunci: false,
       agenda: a,
       jenisAgenda: a.jenis,
+      lencana: labelAgenda ? labelAgenda(a) : null,
     });
     if (dibuat) hasil.push(dibuat);
   }
@@ -186,8 +191,11 @@ export function isianDariSlot(tanggalSlot) {
 
 /** Teks aksesibel sel tanggal untuk tombol tambah; penanda sel (libur, di luar semester) ikut dibacakan. */
 export function namaSelTanggal(ymd, penanda = {}) {
-  const tambahan = [penanda.libur ? 'Libur mingguan' : null, penanda.luarSemester ? 'Di luar semester' : null]
-    .filter(Boolean);
+  const tambahan = [
+    penanda.libur ? 'Libur mingguan' : null,
+    penanda.luarSemester ? 'Di luar semester' : null,
+    penanda.khusus ? 'Ada agenda khusus tingkat atau kelas' : null,
+  ].filter(Boolean);
   return `Tambah agenda pada ${formatTanggal(ymd)}${tambahan.length > 0 ? `. ${tambahan.join('. ')}` : ''}`;
 }
 

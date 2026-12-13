@@ -2,12 +2,12 @@
 import PropTypes from 'prop-types';
 import { Box } from '@mui/material';
 import {
-  IconAlertTriangle, IconBook, IconCalendarEvent, IconCalendarOff, IconClock, IconLock,
+  IconAlertTriangle, IconBook, IconCalendarEvent, IconCalendarOff, IconClock, IconLock, IconUsers,
 } from '@tabler/icons-react';
 import { warnaIkon } from './susunKalender';
 
 const IKON = {
-  IconAlertTriangle, IconBook, IconCalendarEvent, IconCalendarOff, IconClock, IconLock,
+  IconAlertTriangle, IconBook, IconCalendarEvent, IconCalendarOff, IconClock, IconLock, IconUsers,
 };
 
 /**
