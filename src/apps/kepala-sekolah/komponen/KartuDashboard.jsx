@@ -8,18 +8,18 @@ import InfoCaraHitung from './InfoCaraHitung';
 export const PESAN_HASIL_TERSIMPAN = 'Pembaruan terakhir gagal, angka di bawah hasil tersimpan sebelumnya.';
 
 /** Galat satu kartu: pesan dari server (atau teks baku) dan "Coba lagi" yang memuat ulang hanya kueri kartu ini. */
-export const GalatKartu = ({ pesan, onUlang }) => (
+export const GalatKartu = ({ pesan, onUlang, terkunci = false }) => (
   <Alert
     severity="error"
     role="alert"
     sx={{ alignItems: 'center' }}
-    action={onUlang ? <Button color="inherit" size="small" onClick={onUlang}>Coba lagi</Button> : null}
+    action={onUlang ? <Button color="inherit" size="small" onClick={onUlang} disabled={terkunci}>Coba lagi</Button> : null}
   >
     {pesan}
   </Alert>
 );
 
-GalatKartu.propTypes = { pesan: PropTypes.string.isRequired, onUlang: PropTypes.func };
+GalatKartu.propTypes = { pesan: PropTypes.string.isRequired, onUlang: PropTypes.func, terkunci: PropTypes.bool };
 
 /**
  * Kartu dashboard: judul, ikon info cara hitung, isi (memuat, galat, atau `children`), lalu sumber dan waktu pembaruan.
@@ -29,7 +29,8 @@ GalatKartu.propTypes = { pesan: PropTypes.string.isRequired, onUlang: PropTypes.
  * Kontrol masukan (mis. pemilih tanggal) diletakkan di luar kartu oleh pemakai.
  */
 const KartuDashboard = ({
-  judul, meta, memuat = false, galat = '', onUlang, aksi, tinggiMuat = 72, hasilTersimpan = false, refJudul, children,
+  judul, meta, memuat = false, galat = '', onUlang, ulangTerkunci = false, aksi, tinggiMuat = 72, hasilTersimpan = false, refJudul,
+  children,
 }) => {
   const idJudul = useId();
   const diperbarui = teksDiperbarui(meta);
@@ -57,7 +58,7 @@ const KartuDashboard = ({
         </Box>
       </Box>
       {memuat && <Skeleton variant="rounded" height={tinggiMuat} />}
-      {!memuat && galat && <GalatKartu pesan={galat} onUlang={onUlang} />}
+      {!memuat && galat && <GalatKartu pesan={galat} onUlang={onUlang} terkunci={ulangTerkunci} />}
       {!memuat && galat && hasilTersimpan && (
         <Alert severity="warning" sx={{ mt: 1.5, mb: 1.5 }}>{PESAN_HASIL_TERSIMPAN}</Alert>
       )}
@@ -79,6 +80,7 @@ KartuDashboard.propTypes = {
   memuat: PropTypes.bool,
   galat: PropTypes.string,
   onUlang: PropTypes.func,
+  ulangTerkunci: PropTypes.bool,
   aksi: PropTypes.node,
   tinggiMuat: PropTypes.number,
   hasilTersimpan: PropTypes.bool,

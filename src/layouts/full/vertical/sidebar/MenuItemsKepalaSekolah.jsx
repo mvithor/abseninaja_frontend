@@ -1,10 +1,12 @@
 import {
-  IconBuildingCommunity, IconChalkboardTeacher, IconDashboard, IconHelp, IconUserCheck, IconUserExclamation, IconUsers,
+  IconBuildingCommunity, IconChalkboardTeacher, IconDashboard, IconFileAnalytics, IconHelp, IconUserCheck, IconUserExclamation,
+  IconUsers,
 } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
-// Urutan: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data.
+// Urutan: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, Laporan Bulanan, PMB,
+// Bantuan dan Sumber Data.
 // Kinerja Guru (DK-B) selalu tampil. Kehadiran Pegawai (presensi pegawai) berada sesudahnya dan hanya tampil bila fitur aktif.
 const MenuitemsKepalaSekolah = [
   {
@@ -45,6 +47,12 @@ const MenuitemsKepalaSekolah = [
     href: '/dashboard/kepala-sekolah/kehadiran-pegawai',
     // Tersembunyi saat sakelar presensi pegawai sekolah mati (menuSekolah.js).
     requiredFiturAktif: 'presensi_pegawai',
+  },
+  {
+    id: uniqueId(),
+    title: 'Laporan Bulanan',
+    icon: IconFileAnalytics,
+    href: '/dashboard/kepala-sekolah/laporan-bulanan',
   },
   {
     id: uniqueId(),
