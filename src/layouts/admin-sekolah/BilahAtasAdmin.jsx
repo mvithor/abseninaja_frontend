@@ -7,7 +7,6 @@ import { IconMenu2, IconSearch } from '@tabler/icons-react';
 import ProfileMenu from 'src/layouts/full/vertical/header/ProfileMenu';
 import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/CustomizerSlice';
 import logoTerang from 'src/assets/images/logos/dark-logo.svg';
-import logoGelap from 'src/assets/images/logos/light-logo.png';
 import { AKAR_ADMIN } from '../../theme/admin/rute.js';
 import { MEDIA, UKURAN } from '../../theme/admin/token.js';
 import { inisial, tanpaGerak } from './gayaBersama.js';
@@ -99,7 +98,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
       </IconButton>
       {ponsel ? (
         <Link to={AKAR_ADMIN} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
-          <img src={customizer.activeMode === 'dark' ? logoGelap : logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
+          <img src={logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
         </Link>
       ) : (
         <PencarianAdmin ref={kolomCari} menuItems={menuItems} />

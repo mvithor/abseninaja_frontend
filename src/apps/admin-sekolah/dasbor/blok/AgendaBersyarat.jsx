@@ -36,7 +36,6 @@ const AgendaBersyarat = () => {
   // Tanpa agenda (atau gagal dimuat) elemennya tidak ada.
   if (!agenda) return null;
   const { tanggal, isi } = teksAgenda(agenda, sasaran);
-  const lain = daftar.length - 1;
 
   return (
     <Box
@@ -53,7 +52,6 @@ const AgendaBersyarat = () => {
       </Box>
       <Typography variant="subtitle1" sx={{ flex: 1, minWidth: 0 }}>
         <Box component="strong" sx={{ fontWeight: 600 }}>{tanggal}</Box> {isi}
-        {lain > 0 && ` Ada ${lain} agenda lain.`}
       </Typography>
       <Box
         component={Link}

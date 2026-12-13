@@ -1,13 +1,16 @@
 // Kerangka portal Admin Sekolah: sidebar, bilah atas, drawer, dan area isi. Dipilih FullLayout hanya untuk akun admin
 // sekolah di /dashboard/admin-sekolah; portal lain tidak melewati berkas ini.
+// Desain hanya terang dan tanpa tombol pengaturan tampilan: preferensi gelap TIDAK ditimpa (portal lain tetap
+// mengikutinya), tetapi portal ini merakit tema terang sendiri.
 import { Fragment, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Helmet } from 'react-helmet';
-import { Box, Container, ThemeProvider, styled, useMediaQuery, useTheme } from '@mui/material';
-import Customizer from 'src/layouts/full/shared/customizer/Customizer';
+import { Box, Container, CssBaseline, ThemeProvider, styled, useMediaQuery, useTheme } from '@mui/material';
+import * as locales from '@mui/material/locale';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
+import { susunTema } from '../../theme/susunTema.js';
 import { susunTemaAdmin } from '../../theme/admin/susunTemaAdmin.js';
 import { kunciHalaman, pakaiIsiDesain } from '../../theme/admin/rute.js';
 import { MEDIA, TAUTAN_HURUF } from '../../theme/admin/token.js';
@@ -37,7 +40,14 @@ const KerangkaAdmin = ({ halaman }) => {
   const generasiSesi = useGenerasiSesi();
   // Satu pemanggil untuk sidebar dan pencarian.
   const menuItems = useMenuAdmin();
-  const temaLuar = useTheme();
+  const temaAplikasi = useTheme();
+  const gelap = temaAplikasi.palette.mode === 'dark';
+  const { activeTheme, borderRadius, isLanguage } = customizer;
+  const temaLuar = useMemo(() => (gelap
+    ? susunTema({
+      mode: 'light', namaTema: activeTheme, borderRadius, direction: temaAplikasi.direction, locale: locales[isLanguage],
+    })
+    : temaAplikasi), [gelap, temaAplikasi, activeTheme, borderRadius, isLanguage]);
   const kurangiGerak = useMediaQuery(MEDIA.kurangiGerak, { noSsr: true });
   const desktop = useMediaQuery(MEDIA.sidebarTetap, { noSsr: true });
   const ponsel = useMediaQuery(MEDIA.ponsel, { noSsr: true });
@@ -45,7 +55,9 @@ const KerangkaAdmin = ({ halaman }) => {
   const desain = pakaiIsiDesain(pathname);
 
   return (
-    <Akar className={customizer.activeMode === 'dark' ? 'darkbg mainwrapper' : 'mainwrapper'}>
+    <Akar className="mainwrapper">
+      {/* Gaya global (latar dan teks body) ikut terang selama portal ini terpasang. */}
+      {gelap && <ThemeProvider theme={temaLuar}><CssBaseline /></ThemeProvider>}
       <Helmet>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -72,7 +84,6 @@ const KerangkaAdmin = ({ halaman }) => {
             </Box>
           </Container>
         </ThemeProvider>
-        <Customizer />
       </Utama>
     </Akar>
   );

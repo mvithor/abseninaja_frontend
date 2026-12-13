@@ -9,7 +9,7 @@ import { LEGENDA_PETA, geserSel, tingkatWarna } from '../sumber/peta.js';
 import LapisanPopover from '../umum/LapisanPopover.jsx';
 
 const LANGKAH = [100, 200, 300, 400, 500];
-// Sel selalu berlatar terang (juga mode gelap), jadi angkanya tinta gelap; tingkat tertinggi putih dan tebal.
+// Angka tinta gelap di latar terang; tingkat tertinggi putih dan tebal.
 const gayaTingkat = (tingkat) => (t) => ({
   bgcolor: t.admin.merek[LANGKAH[tingkat]],
   color: tingkat === 4 ? PERMUKAAN.kertas : TINTA[900],

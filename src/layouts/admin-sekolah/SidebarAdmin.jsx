@@ -10,7 +10,6 @@ import {
 } from '@tabler/icons-react';
 import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/CustomizerSlice';
 import logoTerang from 'src/assets/images/logos/dark-logo.svg';
-import logoGelap from 'src/assets/images/logos/light-logo.png';
 import { usePertahankanFokusMenu } from 'src/layouts/full/vertical/sidebar/fokusMenu';
 import { AKAR_ADMIN, rapikanJalur } from '../../theme/admin/rute.js';
 import { HURUF_JUDUL, UKURAN } from '../../theme/admin/token.js';
@@ -269,7 +268,7 @@ const SidebarAdmin = ({ desktop, menuItems }) => {
     if (desktop && customizer.isMobileSidebar) dispatch(toggleMobileSidebar());
   }, [desktop, customizer.isMobileSidebar, dispatch]);
 
-  const logo = <img src={customizer.activeMode === 'dark' ? logoGelap : logoTerang} alt="abseninaja" style={{ height: 24, width: 'auto' }} />;
+  const logo = <img src={logoTerang} alt="abseninaja" style={{ height: 24, width: 'auto' }} />;
   const nama = user?.name || 'Pengguna';
 
   const isi = (

@@ -1,6 +1,5 @@
-// Tema portal Admin Sekolah, dirakit DI ATAS tema aplikasi yang sedang berlaku (ThemeProvider bersarang). Tanpa React.
-// Mode terang memakai token desain. Mode gelap tidak dirancang: palet gelap yang ada dipertahankan dan hanya huruf,
-// bentuk, ukuran, serta tata letak yang diterapkan.
+// Tema portal Admin Sekolah, dirakit DI ATAS tema TERANG aplikasi (ThemeProvider bersarang). Tanpa React.
+// Desain hanya terang; KerangkaAdmin yang memastikan tema dasarnya terang.
 import _ from 'lodash';
 import { createTheme } from '@mui/material/styles';
 import components from '../Components.jsx';
@@ -9,59 +8,31 @@ import {
   RADIUS, STATUS, TINTA,
 } from './token.js';
 
-/** Warna menurut peran di layar. Komponen admin hanya membaca ini, jadi mode gelap ikut tanpa percabangan. */
-export function peranWarna(palette) {
-  if (palette.mode === 'dark') {
-    return {
-      kertas: palette.background.paper,
-      latarHalaman: palette.background.default,
-      kabut: palette.action.hover,
-      tekan: palette.action.hover,
-      garis: palette.divider,
-      garisKontrol: palette.grey[200],
-      tinta900: palette.text.primary,
-      tinta700: palette.text.primary,
-      tinta500: palette.text.secondary,
-      aktifLatar: palette.primary.main,
-      aktifTeks: palette.primary.contrastText,
-      aktifIkon: palette.primary.contrastText,
-      fokus: palette.primary.main,
-      cincinIsian: palette.action.hover,
-      utama: palette.primary.main,
-      utamaHover: palette.primary.dark,
-      utamaTeks: palette.primary.contrastText,
-      tautan: palette.primary.main,
-      avatarLunakLatar: palette.action.hover,
-      avatarLunakTeks: palette.text.primary,
-      tooltipLatar: palette.text.primary,
-      tooltipTeks: palette.background.paper,
-    };
-  }
-  return {
-    kertas: PERMUKAAN.kertas,
-    latarHalaman: PERMUKAAN.kertas,
-    kabut: PERMUKAAN.kabut,
-    tekan: MEREK[50],
-    garis: PERMUKAAN.garis,
-    garisKontrol: PERMUKAAN.garisKontrol,
-    tinta900: TINTA[900],
-    tinta700: TINTA[700],
-    tinta500: TINTA[500],
-    aktifLatar: MEREK[100],
-    aktifTeks: MEREK[800],
-    aktifIkon: MEREK[500],
-    fokus: MEREK[500],
-    cincinIsian: MEREK[100],
-    utama: MEREK[500],
-    utamaHover: MEREK[600],
-    utamaTeks: PERMUKAAN.kertas,
-    tautan: MEREK[600],
-    avatarLunakLatar: MEREK[100],
-    avatarLunakTeks: MEREK[800],
-    tooltipLatar: TINTA[900],
-    tooltipTeks: PERMUKAAN.kertas,
-  };
-}
+/** Warna menurut peran di layar. Komponen admin hanya membaca ini. */
+export const PERAN_WARNA = Object.freeze({
+  kertas: PERMUKAAN.kertas,
+  latarHalaman: PERMUKAAN.kertas,
+  kabut: PERMUKAAN.kabut,
+  tekan: MEREK[50],
+  garis: PERMUKAAN.garis,
+  garisKontrol: PERMUKAAN.garisKontrol,
+  tinta900: TINTA[900],
+  tinta700: TINTA[700],
+  tinta500: TINTA[500],
+  aktifLatar: MEREK[100],
+  aktifTeks: MEREK[800],
+  aktifIkon: MEREK[500],
+  fokus: MEREK[500],
+  cincinIsian: MEREK[100],
+  utama: MEREK[500],
+  utamaHover: MEREK[600],
+  utamaTeks: PERMUKAAN.kertas,
+  tautan: MEREK[600],
+  avatarLunakLatar: MEREK[100],
+  avatarLunakTeks: MEREK[800],
+  tooltipLatar: TINTA[900],
+  tooltipTeks: PERMUKAAN.kertas,
+});
 
 const PALET_TERANG = {
   primary: { main: MEREK[500], light: MEREK[50], dark: MEREK[600], contrastText: PERMUKAAN.kertas },
@@ -166,10 +137,9 @@ function komponenAdmin(theme) {
 }
 
 export function susunTemaAdmin(temaDasar, { kurangiGerak = false } = {}) {
-  const gelap = temaDasar.palette.mode === 'dark';
   const theme = createTheme({
     direction: temaDasar.direction,
-    palette: gelap ? _.cloneDeep(temaDasar.palette) : _.merge(_.cloneDeep(temaDasar.palette), PALET_TERANG),
+    palette: _.merge(_.cloneDeep(temaDasar.palette), PALET_TERANG),
     shape: { borderRadius: RADIUS.tombol },
     shadows: temaDasar.shadows,
     typography: susunHuruf(),
@@ -177,12 +147,12 @@ export function susunTemaAdmin(temaDasar, { kurangiGerak = false } = {}) {
   });
   theme.custom = { ...temaDasar.custom };
   theme.admin = {
-    warna: peranWarna(theme.palette),
+    warna: PERAN_WARNA,
     status: STATUS,
     merek: MEREK,
-    penanda: gelap ? theme.palette.action.hover : PERMUKAAN.penanda,
+    penanda: PERMUKAAN.penanda,
     gradasiMerek: GRADASI_MEREK,
-    bayanganMenu: gelap ? theme.shadows[8] : BAYANGAN_MENU,
+    bayanganMenu: BAYANGAN_MENU,
     kurangiGerak,
   };
   theme.components = _.merge(components(theme), komponenAdmin(theme));

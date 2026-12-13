@@ -79,15 +79,6 @@ describe('susunTemaAdmin', () => {
     assert.equal(dasar().typography.fontFamily, 'sans-serif');
   });
 
-  it('mode gelap mempertahankan palet gelap yang ada', () => {
-    const luar = dasar('dark');
-    const tema = susunTemaAdmin(luar);
-    for (const kunci of ['primary', 'text', 'background', 'divider', 'action']) assert.deepEqual(tema.palette[kunci], luar.palette[kunci], kunci);
-    assert.equal(tema.admin.warna.kertas, luar.palette.background.paper);
-    assert.equal(tema.shape.borderRadius, 12);
-    assert.match(tema.typography.body1.fontFamily, /Open Sans/);
-  });
-
   it('kurangi gerak mematikan transisi', () => {
     const tema = susunTemaAdmin(dasar(), { kurangiGerak: true });
     assert.equal(tema.transitions.create(['opacity']), 'none');
@@ -155,9 +146,10 @@ describe('KerangkaAdmin: tema isi menurut rute', () => {
         'SidebarAdmin\\.jsx$': kosong('SidebarAdmin'),
         'BilahAtasAdmin\\.jsx$': kosong('BilahAtasAdmin'),
         'useMenuAdmin\\.js$': 'export default () => [];',
-        'customizer/Customizer$': kosong('Customizer'),
         'useGenerasiSesi$': 'export default () => 0;',
         '^react-helmet$': 'export function Helmet() { return null; }',
+        'theme/susunTema\\.js$': 'export const susunTema = (opsi) => ({ palette: { mode: opsi.mode, background: {} } });',
+        '^@mui/material$': "const m = require('uji:pabrik')('material'); m.useTheme = () => ({ direction: 'ltr', palette: { mode: globalThis.__uji.modeTema || 'light', background: { default: '#fff' } } }); module.exports = m;",
       },
     });
     Kerangka = mod.kerangka.default;
@@ -177,5 +169,19 @@ describe('KerangkaAdmin: tema isi menurut rute', () => {
 
   it('halaman admin lain: hanya kerangka bertema admin, isi memakai tema luar', () => {
     assert.deepEqual(temaPada('/dashboard/admin-sekolah/siswa'), [true, true, false]);
+  });
+
+  it('preferensi gelap: portal tetap terang, preferensi tidak ditimpa, dan tanpa tombol pengaturan', () => {
+    const customizer = { activeMode: 'dark', activeTheme: 'BLUE_THEME', borderRadius: 7, isLanguage: 'en', isLayout: 'boxed' };
+    const dikirim = [];
+    globalThis.__uji = {
+      state: { customizer }, location: { pathname: '/dashboard/admin-sekolah' }, dispatch: (a) => dikirim.push(a), modeTema: 'dark',
+    };
+    const pohon = renderDangkal(Kerangka, { halaman: 'isi' }).render();
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'CssBaseline').length, 1, 'gaya global ikut terang');
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'Customizer').length, 0);
+    assert.doesNotMatch(pohon.props.className, /darkbg/);
+    assert.equal(customizer.activeMode, 'dark');
+    assert.deepEqual(dikirim, []);
   });
 });

@@ -3,9 +3,9 @@ import PropTypes from 'prop-types';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
-import { Box, Menu, Avatar, Typography, Divider, Button, IconButton } from '@mui/material';
+import { Box, Menu, MenuItem, Avatar, Typography, Divider, Button, IconButton } from '@mui/material';
 import * as dropdownData from './data';
-import { IconMail, IconSwitchHorizontal } from '@tabler/icons-react';
+import { IconLock, IconLogout, IconMail, IconSwitchHorizontal } from '@tabler/icons-react';
 import { Stack } from '@mui/system';
 import ProfileImg from 'src/assets/images/profile/user-1.jpg'
 import Scrollbar from 'src/components/custom-scroll/Scrollbar';
@@ -16,7 +16,20 @@ import { bersihkanKinerjaGuru } from 'src/apps/kepala-sekolah/penjagaKinerjaGuru
 import { bersihkanCachePrivat } from 'src/utils/cacheSesi';
 
 
-// `avatar`: isi tombol pemicu pengganti (kerangka admin sekolah memakai inisial). Tanpa prop ini tampilan lama.
+// `avatar`: isi tombol pemicu pengganti, dipakai kerangka admin sekolah (inisial). Menunya mengikuti desain admin
+// (260 px, pilihan 40 px, tanpa judul dan foto). Tanpa prop ini tampilan lama untuk portal lain.
+// Kekhususan ganda: MuiMenuItem menyetel min-height auto pada layar lebar.
+const PILIHAN_AKUN = { '&.MuiMenuItem-root': { minHeight: 40 }, gap: 1.25, px: 2, fontSize: '0.875rem' };
+
+/** Penanda akun, bukan pilihan. `disabled` dan `muiSkipListHighlight` hanya dibaca Menu agar fokus melewatinya. */
+const KepalaAkun = ({ nama, keterangan }) => (
+  <Box component="li" role="presentation" sx={{ px: 2, pt: 0.5, pb: 1, borderRadius: 0 }}>
+    <Typography variant="subtitle2" noWrap>{nama}</Typography>
+    <Typography variant="body2" color="textSecondary" noWrap>{keterangan}</Typography>
+  </Box>
+);
+KepalaAkun.propTypes = { nama: PropTypes.string.isRequired, keterangan: PropTypes.string.isRequired, disabled: PropTypes.bool };
+KepalaAkun.muiSkipListHighlight = true;
 const ProfileMenu = ({ avatar }) => {
   const user = useSelector((state) => state.user)
   const [anchorEl2, setAnchorEl2] = useState(null);
@@ -76,10 +89,40 @@ const ProfileMenu = ({ avatar }) => {
           />
         )}
       </IconButton>
+      {avatar && (
+        <Menu
+          id="msgs-menu"
+          anchorEl={anchorEl2}
+          open={Boolean(anchorEl2)}
+          onClose={handleClose2}
+          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+          slotProps={{ paper: { sx: { width: 260, mt: 1 } } }}
+        >
+          <KepalaAkun disabled nama={user?.name || 'Pengguna'} keterangan={user?.email || roleLabel} />
+          <Divider />
+          {tautanProfil.map((profile) => (
+            <MenuItem key={profile.title} component={Link} to={profile.href} onClick={handleClose2} sx={PILIHAN_AKUN}>
+              <IconLock size={18} stroke={1.6} aria-hidden="true" />
+              {profile.title}
+            </MenuItem>
+          ))}
+          {portals.length > 1 && otherPortals.map((portal) => (
+            <MenuItem key={portal.key} onClick={() => handleSwitchPortal(portal.path)} sx={PILIHAN_AKUN}>
+              <IconSwitchHorizontal size={18} stroke={1.6} aria-hidden="true" />
+              {`Beralih ke ${labelPortal(portal, user)}`}
+            </MenuItem>
+          ))}
+          <MenuItem onClick={() => { handleClose2(); handleLogout(); }} sx={PILIHAN_AKUN}>
+            <IconLogout size={18} stroke={1.6} aria-hidden="true" />
+            Keluar
+          </MenuItem>
+        </Menu>
+      )}
       {/* ------------------------------------------- */}
       {/* Profile Dropdown */}
       {/* ------------------------------------------- */}
-      <Menu
+      {!avatar && <Menu
         id="msgs-menu"
         anchorEl={anchorEl2}
         keepMounted
@@ -210,7 +253,7 @@ const ProfileMenu = ({ avatar }) => {
             </Box>
           </Box>
         </Scrollbar>
-      </Menu>
+      </Menu>}
     </Box>
   );
 };
