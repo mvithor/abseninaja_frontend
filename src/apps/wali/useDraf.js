@@ -49,7 +49,7 @@ export const selaraskanDraf = (userId, siswaId, bagian, dikirim, versiBaru) => {
 
 /**
  * Keadaan formulir + draf otomatis. `awal` = isian tersimpan di server (atau nilai kosong), `versiAwal` = versinya.
- * Mengembalikan [form, ubah, { versi, dipulihkan, adaPerubahan, buangDraf, hapusDraf, tandaiTersimpan }].
+ * Mengembalikan [form, ubah, { versi, dipulihkan, adaPerubahan, masihSama, buangDraf, hapusDraf, tandaiTersimpan }].
  */
 export const useDraf = (siswaId, bagian, awal, versiAwal) => {
   const userId = useSelector((state) => state.user?.userId ?? null);
@@ -102,6 +102,8 @@ export const useDraf = (siswaId, bagian, awal, versiAwal) => {
   }, [kunci, hapusDraf]);
 
   const adaPerubahan = useCallback(() => berubah.current, []);
+  // Dibandingkan dengan isian yang berlaku SEKARANG, juga dari fungsi yang dibuat sebelum render terakhir.
+  const masihSama = useCallback((isi) => sama(formRef.current, isi), []);
 
-  return [form, ubah, { versi, dipulihkan, adaPerubahan, buangDraf, hapusDraf, tandaiTersimpan }];
+  return [form, ubah, { versi, dipulihkan, adaPerubahan, masihSama, buangDraf, hapusDraf, tandaiTersimpan }];
 };

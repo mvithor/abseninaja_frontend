@@ -142,20 +142,30 @@ const PanelLangkah = ({ bagian, status = {}, onBuka }) => (
 PanelLangkah.propTypes = { bagian: PropTypes.string.isRequired, status: PropTypes.object, onBuka: PropTypes.func.isRequired };
 
 const PESAN_ADA_PERUBAHAN = 'Tersimpan. Ada perubahan baru yang belum disimpan.';
+const PESAN_MEMUAT_TERBARU = 'Memuat data terbaru…';
+const PESAN_MUAT_GAGAL = 'Data terbaru belum dapat diambil. Isian tetap ada di tab ini.';
+const PESAN_TIDAK_DIGANTI = 'Isian berubah selagi data dimuat, jadi tidak diganti.';
 const abaikan = () => {};
 
 const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlang }) => {
   const navigate = useNavigate();
   const aksen = AKSEN_DIMENSI[bagian];
-  const [form, ubah, { versi, dipulihkan, adaPerubahan, buangDraf, hapusDraf, tandaiTersimpan }] = useDraf(siswaId, bagian, awal, versiAwal);
+  const [form, ubah, { versi, dipulihkan, adaPerubahan, masihSama, buangDraf, hapusDraf, tandaiTersimpan }] = useDraf(siswaId, bagian, awal, versiAwal);
   const simpan = useSimpanBagian(siswaId, bagian);
   const sedang = simpan.isPending;
-  // Kunci serentak terhadap klik ganda: `isPending` baru terbaca sesudah render berikutnya.
+  // Kunci serentak terhadap klik ganda (simpan maupun muat ulang): state baru terbaca sesudah render berikutnya.
   const mengirim = useRef(false);
   const [sibuk, setSibuk] = useState(false);
   const [konflik, setKonflik] = useState('');
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [memuatUlang, setMemuatUlang] = useState(false);
+  // Formulir terkunci selagi menyimpan dan selagi mengambil data terbaru: ketikan di jeda itu akan tertimpa.
+  const terkunci = sedang || memuatUlang;
+  const hidup = useRef(true);
+  useEffect(() => {
+    hidup.current = true;
+    return () => { hidup.current = false; };
+  }, []);
   const [dicoba, setDicoba] = useState(false);
   const [galatServer, setGalatServer] = useState({});
   const [toast, setToast] = useState('');
@@ -238,15 +248,24 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
     );
   };
 
-  // Ambil data terbaru lalu ganti isi formulir dengannya (halaman memasang formulir baru). Bila gagal, isian tetap.
+  // Ambil data terbaru lalu ganti isi formulir dengannya (halaman memasang formulir baru). Draf hanya dibuang bila formulir
+  // ini masih terpasang dan isinya masih sama dengan saat dikonfirmasi; selain itu draf dan versi dasarnya tidak disentuh.
   const gantiDenganTerbaru = async () => {
     setKonfirmasi(false);
+    if (mengirim.current) return;
+    mengirim.current = true;
     setMemuatUlang(true);
-    const berhasil = await onMuatUlang(hapusDraf);
-    if (!berhasil) {
-      setMemuatUlang(false);
-      setToast('Data terbaru belum dapat diambil. Isian tetap ada di tab ini.');
-    }
+    setToast('');
+    const saatKonfirmasi = form;
+    const hasil = await onMuatUlang(() => {
+      if (!hidup.current || !masihSama(saatKonfirmasi)) return false;
+      hapusDraf();
+      return true;
+    });
+    mengirim.current = false;
+    if (hasil === 'diganti') return;
+    setMemuatUlang(false);
+    setToast(hasil === 'gagal' ? PESAN_MUAT_GAGAL : PESAN_TIDAK_DIGANTI);
   };
   const mintaMuatUlang = () => (adaPerubahan() ? setKonfirmasi(true) : gantiDenganTerbaru());
 
@@ -254,7 +273,7 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
     <Button
       fullWidth
       variant="contained"
-      disabled={sedang || jeda > 0}
+      disabled={terkunci || jeda > 0}
       onClick={kirim}
       startIcon={sedang ? <CircularProgress size={20} color="inherit" /> : <IconDeviceFloppy size={22} />}
       sx={{
@@ -268,7 +287,7 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
         '&:hover': { bgcolor: aksen, filter: 'brightness(0.92)', boxShadow: `0 12px 28px ${aksen}66` },
       }}
     >
-      {sedang ? 'Menyimpan…' : jeda > 0 ? `Coba lagi dalam ${jeda} detik` : 'Simpan'}
+      {sedang ? 'Menyimpan…' : memuatUlang ? PESAN_MEMUAT_TERBARU : jeda > 0 ? `Coba lagi dalam ${jeda} detik` : 'Simpan'}
     </Button>
   );
 
@@ -311,7 +330,7 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
               <Alert
                 severity="info"
                 action={
-                  <Button color="inherit" size="small" disabled={sedang} startIcon={<IconRestore size={16} />} onClick={buangDraf} sx={{ minHeight: 40, fontWeight: 600 }}>
+                  <Button color="inherit" size="small" disabled={terkunci} startIcon={<IconRestore size={16} />} onClick={buangDraf} sx={{ minHeight: 40, fontWeight: 600 }}>
                     Mulai dari awal
                   </Button>
                 }
@@ -331,13 +350,16 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
                     Tetap di sini
                   </Button>
                 </Box>
+                {memuatUlang && (
+                  <Typography role="status" sx={{ fontSize: 14, fontWeight: 600, mt: 1 }}>{PESAN_MEMUAT_TERBARU}</Typography>
+                )}
               </Alert>
             )}
 
             <Box sx={(theme) => ({ ...permukaanDasborRingan(theme), borderRadius: RADIUS_DASBOR, p: { xs: 2.25, sm: 3, lg: 4 }, ...masukBertahap(80) })}>
-              {/* Terkunci selama menyimpan: `disabled` untuk isian asli, `inert` untuk slider yang digeser dengan penunjuk. */}
-              <Box component="fieldset" disabled={sedang} inert={sedang} aria-busy={sedang} sx={{ border: 0, m: 0, p: 0, minInlineSize: 0, opacity: sedang ? 0.6 : 1 }}>
-                <Form nilai={form} ubah={sedang ? abaikan : ubah} galat={galat} aksen={aksen} />
+              {/* Terkunci: `disabled` untuk isian asli, `inert` untuk slider yang digeser dengan penunjuk. */}
+              <Box component="fieldset" disabled={terkunci} inert={terkunci} aria-busy={terkunci} sx={{ border: 0, m: 0, p: 0, minInlineSize: 0, opacity: terkunci ? 0.6 : 1 }}>
+                <Form nilai={form} ubah={terkunci ? abaikan : ubah} galat={galat} aksen={aksen} />
               </Box>
             </Box>
 
@@ -463,12 +485,12 @@ const IsiDataWali = () => {
 
   if (!valid) return <Navigate to={URL_DATA} replace />;
 
-  const muatUlang = async (sebelumGanti) => {
+  const muatUlang = async (bolehGanti) => {
     const hasil = await refetch();
-    if (hasil.isError) return false;
-    sebelumGanti();
+    if (hasil.isError) return 'gagal';
+    if (!bolehGanti()) return 'dipertahankan';
     setMuatan((n) => n + 1);
-    return true;
+    return 'diganti';
   };
 
   return (

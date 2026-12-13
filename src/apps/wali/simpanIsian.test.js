@@ -100,7 +100,7 @@ const KUNCI_DRAF = `abseninaja_wali_draf_${AKUN}_${SISWA}_kesehatan`;
 /** Satu "tab": halaman isian kesehatan dengan sessionStorage dan klien kuerinya sendiri. */
 const bukaTab = ({ simpanan = area(), klien = new QueryClient() } = {}) => {
   const server = globalThis.__server;
-  const tab = { simpanan, klien, navigasi: [], cache: server.dataAnak(), gagalMuat: false };
+  const tab = { simpanan, klien, navigasi: [], cache: server.dataAnak(), gagalMuat: false, tahanMuat: null, jumlahGet: 0 };
   let pengamat = null;
   const pakai = () => {
     gunakanSimpanan(simpanan);
@@ -112,6 +112,8 @@ const bukaTab = ({ simpanan = area(), klien = new QueryClient() } = {}) => {
       useQuery: () => ({
         data: tab.cache, isLoading: false, isFetching: false, isFetchedAfterMount: true, error: null,
         refetch: async () => {
+          tab.jumlahGet += 1;
+          if (tab.tahanMuat) await tab.tahanMuat;
           if (tab.gagalMuat) return { isError: true };
           tab.cache = server.dataAnak();
           return { isError: false };
@@ -153,6 +155,10 @@ const bukaTab = ({ simpanan = area(), klien = new QueryClient() } = {}) => {
   };
   const cari = (cocok) => cariSemua(tab.pohon(), cocok)[0];
   tab.isian = () => cari((_el, n) => n === 'FormKesehatan').props;
+  tab.tinggalkan = () => formulir.bongkar();
+  tab.teksStatus = () => cariSemua(tab.pohon(), (el) => el.props.role === 'status').map((el) => teksPohon(el)).join(' | ');
+  // Menekan "Ganti" di dialog; janjinya baru selesai sesudah GET selesai.
+  tab.ganti = () => cariSemua(tab.dialog().children, (el) => teksPohon(el).trim() === 'Ganti')[0].props.onClick;
   tab.ubah = (perubahan) => { tab.isian().ubah((f) => ({ ...f, ...perubahan })); tab.pohon(); };
   tab.kunciForm = () => cari((el) => el.props.component === 'fieldset').props;
   tab.tombol = (teks) => cari((el) => typeof el.props.onClick === 'function' && teksPohon(el).trim().startsWith(teks))?.props;
@@ -372,6 +378,90 @@ describe('(H2) kontrol versi', () => {
     assert.equal(dua.draf().isian.golongan_darah, 'B');
     assert.equal(dua.isian().nilai.golongan_darah, 'B');
     assert.match(dua.toast(), /belum dapat diambil/);
+  });
+
+  /** Tab kedua sesudah 409, "Ganti" sudah ditekan, GET-nya ditahan sampai `lepas()`. */
+  const gantiTertunda = async () => {
+    const { dua } = await duaTab();
+    const get = tunda();
+    dua.tahanMuat = get.janji;
+    // Fungsi ubah yang ditangkap sebelum terkunci: mewakili jalur yang lolos dari kunci.
+    const ubahSebelumTerkunci = dua.isian().ubah;
+    dua.tombol('Muat ulang data terbaru').onClick();
+    const ganti = dua.ganti();
+    const janji = ganti();
+    dua.pohon();
+    return { dua, lepas: get.lepas, janji, ganti, ubahSebelumTerkunci };
+  };
+
+  it('selagi GET tertunda formulir terkunci: tidak bisa mengetik, menyimpan, atau membuang; lalu data terbaru dipakai', async () => {
+    const { dua, lepas, janji, ganti } = await gantiTertunda();
+    assert.equal(dua.kunciForm().disabled, true);
+    assert.equal(dua.kunciForm().inert, true);
+    assert.equal(dua.simpanBtn().disabled, true);
+    assert.match(teksPohon(dua.simpanBtn().children), /Memuat data terbaru/);
+    assert.match(dua.teksStatus(), /Memuat data terbaru/);
+    dua.isian().ubah((f) => ({ ...f, golongan_darah: 'O' }));
+    assert.equal(dua.isian().nilai.golongan_darah, 'B', 'isian tidak berubah selama terkunci');
+    dua.simpanBtn().onClick();
+    ganti(); // klik kedua pada tombol dialog yang sedang menutup
+    await giliran();
+    assert.equal(globalThis.__server.put.length, 2, 'tidak ada PUT baru');
+    assert.equal(dua.jumlahGet, 1, 'satu GET saja');
+    assert.equal(dua.draf().isian.golongan_darah, 'B', 'draf belum dibuang sebelum data tiba');
+
+    lepas();
+    await janji;
+    assert.equal(dua.draf(), null);
+    assert.equal(dua.isian().nilai.golongan_darah, 'A');
+    assert.equal(dua.kunciForm().disabled, false);
+    assert.equal(dua.simpanBtn().disabled, false);
+  });
+
+  it('isian yang tetap berubah selagi GET tertunda tidak ditimpa, dan versi dasarnya tidak dinaikkan', async () => {
+    const { dua, lepas, janji, ubahSebelumTerkunci } = await gantiTertunda();
+    ubahSebelumTerkunci((f) => ({ ...f, golongan_darah: 'O' }));
+    dua.pohon();
+    lepas();
+    await janji;
+    assert.deepEqual([dua.draf().isian.golongan_darah, dua.draf().versi], ['O', 'v1']);
+    assert.equal(dua.isian().nilai.golongan_darah, 'O');
+    assert.equal(dua.kunciForm().disabled, false);
+    assert.match(dua.toast(), /tidak diganti/);
+    assert.match(dua.peringatan(), /Data sudah diubah/);
+    dua.simpanBtn().onClick();
+    await giliran();
+    assert.equal(globalThis.__server.isian.kesehatan.alergi, 'udang', 'perubahan tab pertama tidak tertimpa diam-diam');
+    assert.equal(dua.draf().isian.golongan_darah, 'O');
+  });
+
+  it('GET tertunda lalu gagal: formulir aktif lagi, draf utuh, ada pesan', async () => {
+    const { dua, lepas, janji } = await gantiTertunda();
+    dua.gagalMuat = true;
+    lepas();
+    await janji;
+    assert.equal(dua.kunciForm().disabled, false);
+    assert.equal(dua.simpanBtn().disabled, false);
+    assert.equal(dua.teksStatus(), '');
+    assert.equal(dua.draf().isian.golongan_darah, 'B');
+    assert.match(dua.toast(), /belum dapat diambil/);
+    dua.ubah({ golongan_darah: 'O' });
+    assert.equal(dua.draf().isian.golongan_darah, 'O');
+    dua.tahanMuat = null;
+    dua.gagalMuat = false;
+    dua.tombol('Muat ulang data terbaru').onClick();
+    await dua.ganti()();
+    assert.equal(dua.draf(), null, 'muat ulang bisa dicoba lagi');
+  });
+
+  it('halaman ditinggalkan selagi GET tertunda: draf tidak dibuang dan formulir tidak dipasang ulang', async () => {
+    const { dua, lepas, janji } = await gantiTertunda();
+    const kunciAwal = dua.tunggu().props.children.key;
+    dua.tinggalkan();
+    lepas();
+    await janji;
+    assert.equal(dua.draf()?.isian.golongan_darah, 'B');
+    assert.equal(dua.tunggu().props.children.key, kunciAwal);
   });
 
   it('draf yang dipulihkan memakai versi dasarnya sendiri, bukan versi terbaru', async () => {
