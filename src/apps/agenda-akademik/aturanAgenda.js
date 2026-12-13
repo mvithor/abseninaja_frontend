@@ -17,7 +17,6 @@ export const LABEL_SIFAT = Object.freeze({
   LIBUR: 'Libur',
   MASUK_KBM: 'Masuk, ada pelajaran',
   MASUK_NON_KBM: 'Masuk, tanpa pelajaran',
-  // Belum bisa dipilih pada rilis ini, tetapi data lama dapat membawanya.
   PULANG_CEPAT: 'Pulang cepat',
 });
 
@@ -34,16 +33,35 @@ export const labelJenis = (jenis) => (
   ?? 'Agenda'
 );
 
-/** Pasangan sah menurut kontrak backend (operasional bagian 35.3). */
+/** Jam pulang hanya untuk hari Pulang Cepat; format API 'HH.mm'. */
+const POLA_JAM_PULANG = /^([01]\d|2[0-3])\.[0-5]\d$/;
+export const butuhJamPulang = (sifat) => sifat === 'PULANG_CEPAT';
+
+/** 'pulang 11.00' untuk agenda Pulang Cepat yang membawa jam; selain itu ''. */
+export const teksJamPulang = (sifat, jamPulang) => (butuhJamPulang(sifat) && jamPulang ? `pulang ${jamPulang}` : '');
+
+/** Keadaan hari untuk ditampilkan, mis. 'Pulang cepat, pulang 11.00'. */
+export function labelSifatHari(sifat, jamPulang) {
+  return [LABEL_SIFAT[sifat] ?? sifat, teksJamPulang(sifat, jamPulang)].filter(Boolean).join(', ');
+}
+
+/** Pasangan sah menurut kontrak backend (operasional bagian 35.3 dan 52). */
 export const sifatUntukJenis = (jenis) => {
   if (jenis === 'LIBUR_SEKOLAH') return ['LIBUR'];
-  if (jenis === 'TETAP_MASUK') return ['MASUK_KBM'];
-  return ['MASUK_KBM', 'MASUK_NON_KBM'];
+  if (jenis === 'TETAP_MASUK') return ['MASUK_KBM', 'PULANG_CEPAT'];
+  return ['MASUK_KBM', 'MASUK_NON_KBM', 'PULANG_CEPAT'];
 };
 
 /** Penjelasan akibat pilihan, ditampilkan di bawah isian. */
 export function keteranganPilihan(jenis, sifat) {
   if (sifat === 'LIBUR') return 'Pada tanggal ini scan gerbang ditolak dan tidak ada alpa otomatis.';
+  if (butuhJamPulang(sifat)) {
+    const pulang = 'Scan pulang diterima mulai jam pulang ini; jadwal pelajaran tidak ikut dipotong.';
+    return jenis === 'TETAP_MASUK'
+      ? `Sekolah buka walaupun tanggalnya libur nasional atau libur mingguan. ${pulang}`
+      : `${pulang} Pada libur nasional atau libur mingguan jam ini tidak berlaku. `
+        + 'Pilih jenis "Tetap masuk pada hari libur" bila sekolah buka.';
+  }
   if (jenis === 'TETAP_MASUK') return 'Sekolah buka walaupun tanggalnya libur nasional atau libur mingguan.';
   return 'Pada libur nasional atau libur mingguan, agenda ini tidak membuka sekolah. '
     + 'Pilih jenis "Tetap masuk pada hari libur" bila sekolah buka.';
@@ -126,6 +144,7 @@ export function isianAgenda(agenda) {
   return {
     jenis: agenda?.jenis ?? 'LIBUR_SEKOLAH',
     sifat_hari: agenda?.sifat_hari ?? 'LIBUR',
+    jam_pulang: agenda?.jam_pulang ?? '',
     judul: agenda?.judul ?? '',
     tanggal_mulai: agenda?.tanggal_mulai ?? '',
     tanggal_selesai: agenda?.tanggal_selesai ?? '',
@@ -144,6 +163,9 @@ export function validasiAgenda(isian) {
   if (!JENIS_AGENDA.some((j) => j.nilai === isian.jenis)) galat.jenis = 'Pilih jenis agenda.';
   if (!sifatUntukJenis(isian.jenis).includes(isian.sifat_hari)) {
     galat.sifat_hari = 'Pilih keadaan sekolah pada hari itu.';
+  }
+  if (butuhJamPulang(isian.sifat_hari) && !POLA_JAM_PULANG.test(isian.jam_pulang ?? '')) {
+    galat.jam_pulang = 'Isi jam pulang.';
   }
   const judul = isian.judul.trim();
   if (judul.length < PANJANG_JUDUL.min) galat.judul = `Judul minimal ${PANJANG_JUDUL.min} huruf.`;
@@ -169,6 +191,8 @@ export function susunBadanAgenda(isian, agendaLama = null) {
   return {
     jenis: isian.jenis,
     sifat_hari: isian.sifat_hari,
+    // Hanya dikirim untuk Pulang Cepat: server yang belum mengenal bidang ini menolak badan yang memuatnya.
+    ...(butuhJamPulang(isian.sifat_hari) ? { jam_pulang: isian.jam_pulang } : {}),
     judul: isian.judul.trim(),
     // Tabel tidak punya kolom keterangan; API hanya menerima null.
     keterangan: null,

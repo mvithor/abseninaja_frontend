@@ -3,10 +3,11 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
+  FormHelperText,
 } from "@mui/material";
 import { IconCalendar } from "@tabler/icons-react";
-import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
-import { tanggalKhususKePemilih } from "../tanggalKhusus.js";
+import { KATEGORI_HARI, TIPE_HARI_LAMA, TIPE_HARI_POLA, adalahBarisLama, tanggalLamaKeYMD } from "../aturanHari.js";
+import { formatTanggal } from "src/apps/agenda-akademik/aturanAgenda";
 import PemberitahuanAgenda from "../PemberitahuanAgenda";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -14,19 +15,6 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-
-const kategoriHariOptions = [
-    { value: "KBM", label: "KBM" },
-    { value: "Ekstrakurikuler", label: "Ekstrakurikuler" },
-    { value: "Libur", label: "Libur" },
-    { value: "Pulang Cepat", label: "Pulang Cepat" },
-];
-
-const tipeHariOptions = [
-    { value: "Reguler", label: "Reguler" },
-    { value: "Akhir Pekan", label: "Akhir Pekan" },
-    { value : "Libur Khusus", label: "Libur Khusus"}
-];
 
 const isAktifOptions = [
     { value: 'true', label: "Aktif" },
@@ -36,7 +24,6 @@ const isAktifOptions = [
 const HariEditForm = ({ 
     hariData,
     handleChange,
-    handleDateChange,
     handleSubmit,
     handleCancel,
     isLoading
@@ -49,6 +36,9 @@ const HariEditForm = ({
             </Box>
         );
     }
+
+    const barisLama = adalahBarisLama(hariData);
+    const tipeTersedia = barisLama ? TIPE_HARI_LAMA : TIPE_HARI_POLA;
 
     return (
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
@@ -83,9 +73,9 @@ const HariEditForm = ({
                         required
                     >
                         <MenuItem value="">Pilih Kategori</MenuItem>
-                        {kategoriHariOptions.map((option) => (
-                            <MenuItem key={option.value} value={option.value}>
-                                {option.label}
+                        {KATEGORI_HARI.map((nilai) => (
+                            <MenuItem key={nilai} value={nilai}>
+                                {nilai}
                             </MenuItem>
                         ))}
                     </CustomSelect>
@@ -101,23 +91,25 @@ const HariEditForm = ({
                         required
                     >
                         <MenuItem value="">Pilih Tipe</MenuItem>
-                        {tipeHariOptions.map((option) => (
-                            <MenuItem key={option.value} value={option.value}>
-                                {option.label}
+                        {tipeTersedia.map((nilai) => (
+                            <MenuItem key={nilai} value={nilai}>
+                                {nilai}
                             </MenuItem>
                         ))}
                     </CustomSelect>
                 </Grid>
-                {hariData.tipe_hari === "Libur Khusus" && (
+                {barisLama && (
                     <Grid size={{ xs: 12, sm: 6 }}>
                         <CustomFormLabel htmlFor="tanggal_khusus" sx={{ mt: 1.85 }}>Tanggal Khusus</CustomFormLabel>
-                        <PemilihTanggal
+                        <CustomOutlinedInput
                             id="tanggal_khusus"
-                            name="tanggal_khusus"
-                            value={tanggalKhususKePemilih(hariData.tanggal_khusus)}
-                            onChange={handleDateChange}
-                            required
+                            value={formatTanggal(tanggalLamaKeYMD(hariData.tanggal_khusus))}
+                            inputProps={{ readOnly: true, "aria-describedby": "keterangan-tanggal-khusus" }}
+                            fullWidth
                         />
+                        <FormHelperText id="keterangan-tanggal-khusus">
+                            Data lama, rapikan lewat Agenda Akademik.
+                        </FormHelperText>
                     </Grid>
                 )}
 

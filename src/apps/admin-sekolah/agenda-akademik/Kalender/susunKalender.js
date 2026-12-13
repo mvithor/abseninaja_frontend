@@ -4,7 +4,7 @@
 
 import {
   JUDUL_AGENDA_CADANGAN, adalahYMD, formatRentang, formatTanggal, gantiJenis, geserHari, isianAgenda, judulAgendaTampil,
-  labelJenis, selisihHari,
+  labelJenis, selisihHari, teksJamPulang,
 } from '../../../agenda-akademik/aturanAgenda.js';
 import { tanggalKeYMD, ymdKeTanggal } from '../../../../components/forms/pemilih/formatPemilih.js';
 
@@ -82,16 +82,18 @@ function batang({ id, judul, mulai, selesai, jenisBatang, sifat, terkunci, agend
   const jenis = jenisBatang === JENIS_BATANG.AGENDA
     ? labelJenis(jenisAgenda)
     : jenisBatang === JENIS_BATANG.LIBUR_NASIONAL ? 'Libur nasional atau cuti bersama' : 'Data lama dari menu Hari';
+  const jam = teksJamPulang(sifat, agenda?.jam_pulang);
   return {
     id,
-    title: judul,
+    // Jam di depan agar tidak ikut terpotong di sel sempit; `resource.judul` tetap judul asli (dipakai pencarian).
+    title: jam ? `Pulang ${agenda.jam_pulang}: ${judul}` : judul,
     start: dari,
     // Penutup eksklusif: react-big-calendar menghitung hari penuh dari awal sampai awal hari sesudah selesai.
     end: keDate(geserHari(selesai, 1)),
     allDay: true,
     resource: {
-      jenisBatang, judul, mulai, selesai, sifat, ikon, warna, terkunci, agenda,
-      nama: `${jenis}, ${judul}, ${formatRentang(mulai, selesai)}${terkunci ? ', terkunci' : ''}`,
+      jenisBatang, judul, mulai, selesai, sifat, ikon, warna, terkunci, agenda, jam,
+      nama: `${jenis}, ${judul}, ${formatRentang(mulai, selesai)}${jam ? `, ${jam}` : ''}${terkunci ? ', terkunci' : ''}`,
     },
   };
 }
