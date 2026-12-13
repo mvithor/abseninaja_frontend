@@ -1,5 +1,5 @@
 // Blok 5 (hal 8): antrean izin murid, izin pegawai, dan sesi belum diisi dalam tab berhitungan.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Box, Button, ButtonBase, Collapse, Skeleton, Tab, Tabs, Typography } from '@mui/material';
@@ -13,9 +13,10 @@ import { jamTampil, menitDiZona, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
 import { JENIS_IZIN, keteranganIzin, petakanIzin, urutkanIzin } from '../sumber/izin.js';
 import { urutkanSesi } from '../sumber/sesi.js';
-import { kueriIzin, kueriSesi, useSesiAdminAktif } from '../kueri.js';
+import { kueriIzin, kueriSesi, useHariSekolah, useSesiAdminAktif } from '../kueri.js';
 import Kartu, { Keterangan } from '../umum/Kartu.jsx';
 import { PONSEL, useSekarang } from '../umum/layar.js';
+import { useToast } from '../umum/konteksToast.js';
 import DialogTolak from './DialogTolak.jsx';
 import DialogRincianIzin from './DialogRincianIzin.jsx';
 import useKeputusanAntrean, { TUTUP_BARIS_MS } from './useKeputusanAntrean.js';
@@ -123,7 +124,9 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
   const aktif = useSesiAdminAktif();
   const murid = useQuery(kueriIzin('murid', aktif));
   const pegawai = useQuery(kueriIzin('pegawai', aktif));
-  const sesi = useQuery(kueriSesi());
+  const hariIni = useHariSekolah();
+  const sesi = useQuery(kueriSesi(hariIni));
+  const toast = useToast();
   const [tab, setTab] = useState('semua');
   const [semua, setSemua] = useState(false);
   const [tolak, setTolak] = useState(null);
@@ -131,13 +134,23 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
 
   const izinMurid = petakanIzin('murid', murid.data);
   const izinPegawai = petakanIzin('pegawai', pegawai.data);
-  const sesiSiap = Array.isArray(sesi.data);
+  // Jawaban untuk tanggal lain (server belum berganti hari) tidak dipakai.
+  const sesiSiap = Boolean(sesi.data?.daftar) && (!sesi.data.tanggal || sesi.data.tanggal === hariIni);
   const sesiBelum = sesiSiap
-    ? urutkanSesi(sesi.data, menitDiZona(zona, sekarang)).filter((s) => s.status === 'belum_diisi')
+    ? urutkanSesi(sesi.data.daftar, menitDiZona(zona, sekarang)).filter((s) => s.status === 'belum_diisi')
     : [];
   const keputusan = useKeputusanAntrean(
     murid.data && pegawai.data ? [...izinMurid, ...izinPegawai].map((b) => b.kunci).join('|') : null,
   );
+
+  // Dialog tolak usang: izinnya sudah tidak Menunggu (diputuskan di tempat lain) selagi dialog terbuka.
+  const tolakUsang = Boolean(tolak && murid.data && pegawai.data && !keputusan.sibuk && !keputusan.tersimpan(tolak.kunci)
+    && ![...izinMurid, ...izinPegawai].some((b) => b.kunci === tolak.kunci));
+  useEffect(() => {
+    if (!tolakUsang) return;
+    setTolak(null);
+    toast({ jenis: 'galat', judul: 'Izin sudah diputuskan', teks: `Pengajuan ${tolak.nama} tidak lagi menunggu keputusan.` });
+  }, [tolakUsang, tolak, toast]);
 
   const izin = urutkanIzin([...izinMurid, ...izinPegawai]);
   const kelompok = {
@@ -161,7 +174,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
   const tampil = semua ? butir : butir.slice(0, BATAS_ANTREAN);
   const galatSemester = [murid.error, pegawai.error, sesi.error].some(adalahTanpaSemesterAktif);
   const gagal = [['Izin murid', murid], ['Izin pegawai', pegawai], ['Sesi mengajar', sesi]]
-    .filter(([, k]) => k.error && !k.data && !adalahTanpaSemesterAktif(k.error));
+    .filter(([, k]) => k.error && !adalahTanpaSemesterAktif(k.error));
   const memuat = [murid, pegawai, sesi].some((k) => k.data === undefined && !k.error);
 
   return (
@@ -198,13 +211,16 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
       {galatSemester && <SemesterKosong peran="admin" ringkas sx={{ mt: 1.5 }} />}
       {gagal.map(([nama, kueri]) => (
         <Box key={nama} role="alert" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 1 }}>
-          <Typography variant="body2" color="text.secondary">{nama} gagal dimuat.</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {kueri.data ? `${nama} gagal dimuat ulang. Daftar mungkin belum terbaru.` : `${nama} gagal dimuat.`}
+          </Typography>
           <Button size="small" variant="text" onClick={() => kueri.refetch()}>Coba lagi</Button>
         </Box>
       ))}
 
       {memuat && !adaData && <Skeleton variant="rounded" height={160} sx={{ mt: 1.5 }} aria-label="Memuat" />}
       {tab === 'sesi' && adalahBelumTersedia(sesi.data) && <Keterangan>Data belum tersedia</Keterangan>}
+      {tab === 'sesi' && sesi.data?.daftar && !sesiSiap && <Keterangan>Menunggu data hari ini.</Keterangan>}
       {butir.length === 0 && (tab === 'semua' ? adaData && !memuat && gagal.length === 0 : siap[tab]) && (
         <Keterangan>Tidak ada yang perlu ditindaklanjuti.</Keterangan>
       )}
@@ -235,6 +251,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
           butir={tolak}
           sibuk={keputusan.sibuk}
           galatKirim={keputusan.pesan?.teks}
+          jeda={keputusan.jeda}
           onBatal={() => setTolak(null)}
           onKirim={(catatan) => keputusan.putuskan(tolak, 'Ditolak', catatan, () => setTolak(null))}
         />

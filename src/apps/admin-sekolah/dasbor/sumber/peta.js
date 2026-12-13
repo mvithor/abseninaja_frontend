@@ -18,7 +18,7 @@ export function petakanPeta(badan) {
       tingkatId: k.tingkat_id ?? null,
       tingkat: String(k.tingkat ?? ''),
       jumlahMurid: angkaAtauNull(k.jumlah_murid),
-      total: angkaAtauNull(k.total) ?? 0,
+      total: angkaAtauNull(k.total),
       // Urutan sel mengikuti `hari`, bukan urutan larik server.
       harian: hari.map(({ tanggal, lengkap }) => {
         const h = perTanggal.get(tanggal);
@@ -26,7 +26,8 @@ export function petakanPeta(badan) {
         return {
           tanggal,
           lengkap,
-          kbm: Boolean(h) && h.kbm !== false,
+          // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak ada pelajaran").
+          kbm: h ? h.kbm !== false : null,
           tidakHadir,
           sakit: angkaAtauNull(h?.sakit),
           izin: angkaAtauNull(h?.izin),
@@ -50,7 +51,8 @@ export function tingkatWarna(jumlah) {
 export const LEGENDA_PETA = Object.freeze(['0-1', '2-3', '4-5', '6-7', '8+']);
 
 const bandingNama = (a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true });
-const bandingBanyak = (a, b) => b.total - a.total || bandingNama(a, b);
+// Total yang tidak diketahui diletakkan paling bawah, bukan dianggap 0.
+const bandingBanyak = (a, b) => (b.total ?? -1) - (a.total ?? -1) || bandingNama(a, b);
 
 export const delapanTeratas = (kelas) => [...kelas].sort(bandingBanyak).slice(0, KELAS_DI_KARTU);
 

@@ -9,8 +9,11 @@ import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { tanggalDiZona } from './aturan/waktu.js';
 
 const AKAR_SRC = fileURLToPath(new URL('../../../', import.meta.url));
+// Data "hari ini" harus bertanggal hari ini menurut zona sekolah.
+const HARI_INI = tanggalDiZona('Asia/Jakarta');
 
 describe('halaman dasbor (render nyata)', () => {
   let m;
@@ -61,7 +64,7 @@ describe('halaman dasbor (render nyata)', () => {
   const teks = (html) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const BELUM = { belumTersedia: true };
   const hari = (tanggal, hadir) => ({
-    tanggal, hariSekolah: true, lengkap: true, muridTerdaftar: 1080, hadir, terlambat: 28, sakit: 35, izin: 20,
+    tanggal, hariSekolah: true, lengkap: true, muridTerdaftar: 1100, muridWajib: 1080, hadir, terlambat: 28, sakit: 35, izin: 20,
     tanpaKeterangan: 35, belumTercatat: 0, sesiWajib: 120, sesiBelumDiisi: 2,
   });
   const sesi = (i, status) => ({
@@ -72,8 +75,8 @@ describe('halaman dasbor (render nyata)', () => {
     [['jumlahSiswa'], 1080], [['jumlahKelas'], 30], [['jumlahGuru'], 70],
     [['perizinanSiswa'], [{ id: 1, status: 'Menunggu', nama_siswa: 'Bunga Lestari', kelas: 'X RPL 1', jenis_izin: 'Izin', tanggal_izin: 'hari ini' }]],
     [['perizinanPegawai'], [{ id: 2, status: 'Menunggu', nama_pegawai: 'Agus Salim', jenis_izin: 'Izin', tanggal_izin: '28 Jan' }]],
-    [['dasbor', 'sesi'], Array.from({ length: 12 }, (_v, i) => sesi(i + 1, i < 2 ? 'Lewat, belum diisi' : 'Sudah diisi'))],
-    [['dasbor', 'kehadiran'], { segmen: [{ kunci: 'hadir', label: 'Hadir', jumlah: 990 }, { kunci: 'alpa', label: 'Tanpa keterangan', jumlah: 35 }], terlambat: 28, total: 1025 }],
+    [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: Array.from({ length: 12 }, (_v, i) => sesi(i + 1, i < 2 ? 'Lewat, belum diisi' : 'Sudah diisi')) }],
+    [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, segmen: [{ kunci: 'hadir', label: 'Hadir', jumlah: 990 }, { kunci: 'alpa', label: 'Tanpa keterangan', jumlah: 35 }], terlambat: 28, total: 1025 }],
   ];
   const LENGKAP = [
     ...DASAR,
@@ -81,8 +84,8 @@ describe('halaman dasbor (render nyata)', () => {
       id: 1, judul: 'Pembagian rapor', tujuan: ['wali'], cakupan: 'semua', status: 'terkirim', terkirimAt: '2027-01-24T01:00:00Z',
       jadwalKirimAt: null, penerima: 1080, dibaca: 810,
     }]],
-    [['dasbor', 'ringkasan'], { tanggal: '2027-01-25', dihitungPada: '2027-01-25T04:30:00Z', hariIni: hari('2027-01-25', 990), seri: [hari('2027-01-18', 994), hari('2027-01-25', 990)], pembanding: hari('2027-01-18', 994) }],
-    [['dasbor', 'peta'], {
+    [['dasbor', 'ringkasan', HARI_INI], { tanggal: HARI_INI, dihitungPada: '2027-01-25T04:30:00Z', hariIni: hari('2027-01-25', 990), seri: [hari('2027-01-18', 994), hari('2027-01-25', 990)], pembanding: hari('2027-01-18', 994) }],
+    [['dasbor', 'peta', HARI_INI], {
       hari: [{ tanggal: '2027-01-18', lengkap: true }, { tanggal: '2027-01-19', lengkap: false }],
       kelas: Array.from({ length: 10 }, (_v, i) => ({
         id: i + 1, nama: `XII ${i + 1}`, tingkatId: 3, tingkat: 'XII', jumlahMurid: 36, total: i,
@@ -113,8 +116,16 @@ describe('halaman dasbor (render nyata)', () => {
     assert.match(html, /aria-label="XII 10, Selasa, 19 Januari 2027: tidak ada pelajaran"/);
   });
 
+  it('temuan 6: jawaban bertanggal lain tidak ditampilkan sebagai "hari ini"', () => {
+    const kemarin = LENGKAP.map(([kunci, data]) => (kunci[0] === 'dasbor' && data.tanggal ? [kunci, { ...data, tanggal: '2000-01-01' }] : [kunci, data]));
+    const isi = teks(m.gambar(kemarin));
+    assert.equal(isi.match(/Menunggu data hari ini\./g).length, 3, 'ringkasan, rincian, sesi');
+    assert.doesNotMatch(isi, /Menampilkan 8 dari 12 sesi/);
+    assert.match(isi, /Sesi belum diisi -/);
+  });
+
   it('endpoint baru belum terpasang: hanya bloknya yang kosong, blok lain tetap tampil', () => {
-    const isi = teks(m.gambar([...DASAR, [['dasbor', 'ringkasan'], BELUM], [['dasbor', 'peta'], BELUM]]));
+    const isi = teks(m.gambar([...DASAR, [['dasbor', 'ringkasan', HARI_INI], BELUM], [['dasbor', 'peta', HARI_INI], BELUM]]));
     assert.equal(isi.match(/Data belum tersedia/g).length, 2);
     assert.match(isi, /Semua 4/);
     assert.match(isi, /Menampilkan 8 dari 12 sesi/);
@@ -124,10 +135,14 @@ describe('halaman dasbor (render nyata)', () => {
 
 describe('keputusan izin dan Urungkan', () => {
   let hook;
+  let ambilGenerasiSesi;
+  let naikkanGenerasiSesi;
   before(async () => {
-    const mod = await muatModulUji({ hook: 'src/apps/admin-sekolah/dasbor/blok/useKeputusanAntrean.js' }, {
+    // Modul sesi diambil dari bundel yang sama supaya generasinya sama dengan milik hook.
+    const mod = await muatModulUji({ hook: 'src/apps/admin-sekolah/dasbor/blok/useKeputusanAntrean.js', sesi: 'src/utils/cacheSesi.js' }, {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': `export default {
+          get: async () => ({ data: { data: { id: 1, status: globalThis.__statusKini } } }),
           put: (url, badan) => globalThis.__klien('put', url, badan),
           post: (url, badan) => globalThis.__klien('post', url, badan),
         };`,
@@ -136,31 +151,49 @@ describe('keputusan izin dan Urungkan', () => {
       },
     });
     hook = mod.hook.default;
+    ({ ambilGenerasiSesi, naikkanGenerasiSesi } = mod.sesi);
   });
 
   const butir = { kunci: 'murid:1', jenis: 'murid', id: 1, nama: 'Bunga' };
+  const C1 = { token: 'abc', sampai: '2027-01-25T04:30:30Z' };
+  const disetujui = (lebih) => ({ data: { msg: 'ok', data: { id: 1, status: 'Disetujui', ...lebih } } });
   let kirim;
   let muat;
+  let tulis;
   let jawaban;
+  let mutasiLain;
+  let cacheMutasi;
   const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 260); });
+  const galatHttp = (status, data = {}, headers = {}) => () => { throw Object.assign(new Error(String(status)), { response: { status, data, headers } }); };
 
   beforeEach(() => {
     kirim = [];
     muat = [];
+    tulis = [];
+    mutasiLain = 0;
+    cacheMutasi = [];
     globalThis.__toast = [];
-    jawaban = () => ({ data: { msg: 'ok' } });
-    globalThis.__klien = async (cara, url, badan) => { kirim.push([cara, url, badan]); return jawaban(cara, url); };
+    globalThis.__statusKini = 'Menunggu';
+    jawaban = (_cara, _url, badan) => ({ data: { msg: 'ok', data: { id: 1, status: badan.status } } });
+    globalThis.__klien = async (cara, url, badan) => { kirim.push([cara, url, badan]); return jawaban(cara, url, badan); };
     globalThis.__uji = {
-      queryClient: { invalidateQueries: ({ queryKey }) => muat.push(queryKey.join('/')) },
+      queryClient: {
+        invalidateQueries: ({ queryKey }) => muat.push(queryKey.join('/')),
+        setQueryData: (kunci, ubah) => tulis.push([kunci.join('/'), ubah([{ id: 1, status: 'Menunggu' }])]),
+        isMutating: () => mutasiLain,
+      },
       useMutation: (opsi) => ({
         isPending: false,
         mutate: async (vars, panggilan) => {
           try {
+            const konteks = await opsi.onMutate?.(vars);
             const hasil = await opsi.mutationFn(vars);
-            opsi.onSuccess?.(hasil, vars);
-            panggilan?.onSuccess?.(hasil, vars);
+            cacheMutasi.push({ vars, hasil });
+            opsi.onSuccess?.(hasil, vars, konteks);
+            panggilan?.onSuccess?.(hasil, vars, konteks);
           } catch (galat) {
-            opsi.onError?.(galat, vars);
+            opsi.onError?.(galat, vars, { generasiSesi: ambilGenerasiSesi() });
+            panggilan?.onError?.(galat, vars);
           }
           opsi.onSettled?.();
         },
@@ -174,55 +207,124 @@ describe('keputusan izin dan Urungkan', () => {
     r.render();
     return () => { r.render(); return hasil; };
   };
+  const toast = () => globalThis.__toast;
 
-  it('Setujui langsung mengirim satu PUT; tanpa token tidak ada "Urungkan"', async () => {
+  it('Setujui: satu PUT dengan prasyarat, daftar diperbarui dari jawaban, tanpa token tidak ada "Urungkan"', async () => {
     const ambil = pasang();
     ambil().putuskan(butir, 'Disetujui');
     ambil().putuskan(butir, 'Disetujui');
-    assert.deepEqual(kirim, [['put', '/api/v1/admin-sekolah/perizinan-siswa/1', { status: 'Disetujui', catatan_admin: '' }]]);
     await tunggu();
-    assert.equal(globalThis.__toast[0].judul, 'Izin disetujui');
-    assert.ok(!globalThis.__toast[0].aksi);
+    assert.deepEqual(kirim, [['put', '/api/v1/admin-sekolah/perizinan-siswa/1', { status: 'Disetujui', catatan_admin: '', status_sebelumnya: 'Menunggu' }]]);
+    assert.equal(toast()[0].judul, 'Izin disetujui');
+    assert.ok(!toast()[0].aksi);
+    // Angka sidebar membaca daftar ini: tetap benar walau muat ulang berikutnya gagal.
+    assert.deepEqual(tulis, [['perizinanSiswa', [{ id: 1, status: 'Disetujui' }]]]);
     assert.deepEqual(muat, ['perizinanSiswa', 'dasbor/ringkasan']);
   });
 
-  it('dengan token: "Urungkan" memanggil rute C1 lalu memuat ulang', async () => {
+  it('temuan 7: token tidak masuk cache mutasi; "Urungkan" memanggil rute C1 tanpa mutasi', async () => {
+    jawaban = (cara) => (cara === 'put' ? disetujui({ urungkan: undefined }) : { data: { data: { id: 1, status: 'Menunggu' } } });
     jawaban = (cara) => (cara === 'put'
-      ? { data: { data: { urungkan: { token: 'abc', sampai: '2027-01-25T04:30:30Z' } } } }
+      ? { data: { msg: 'ok', data: { id: 1, status: 'Disetujui', urungkan: C1 } } }
       : { data: { data: { id: 1, status: 'Menunggu' } } });
     const ambil = pasang();
+    const awal = Date.now();
     ambil().putuskan(butir, 'Disetujui');
     await tunggu();
-    const { aksi } = globalThis.__toast[0];
+    const { aksi } = toast()[0];
     assert.equal(aksi.label, 'Urungkan');
+    // Tenggat dihitung sejak jawaban diterima, tidak dari jam perangkat lawan jam server.
+    assert.ok(aksi.sampai >= awal + 30_000 && aksi.sampai <= Date.now() + 30_000);
     assert.equal(kirim.length, 1, 'tidak ada POST sebelum diminta');
     aksi.jalankan();
     await tunggu();
     assert.deepEqual(kirim[1], ['post', '/api/v1/admin-sekolah/perizinan-siswa/1/urungkan', { token: 'abc' }]);
-    assert.equal(globalThis.__toast[1].judul, 'Keputusan diurungkan');
+    assert.equal(toast()[1].judul, 'Keputusan diurungkan');
+    assert.equal(cacheMutasi.length, 1);
+    assert.doesNotMatch(JSON.stringify(cacheMutasi[0].vars), /abc/);
+    assert.deepEqual(tulis.at(-1), ['perizinanSiswa', [{ id: 1, status: 'Menunggu' }]]);
   });
 
-  it('Tolak mengirim alasan sebagai catatan_admin, tanpa "Urungkan" walau server mengirim token', async () => {
-    jawaban = () => ({ data: { data: { urungkan: { token: 'abc', sampai: '2027-01-25T04:30:30Z' } } } });
-    let ditutup = 0;
-    pasang()().putuskan(butir, 'Ditolak', 'Bukti belum lengkap', () => { ditutup += 1; });
-    await tunggu();
-    assert.deepEqual(kirim[0][2], { status: 'Ditolak', catatan_admin: 'Bukti belum lengkap' });
-    assert.ok(!globalThis.__toast[0].aksi);
-    assert.equal(ditutup, 1);
-  });
-
-  it('409 menampilkan pesan server dan memuat ulang daftar; 429 menjeda tombol', async () => {
-    jawaban = () => { throw Object.assign(new Error('409'), { response: { status: 409, data: { msg: 'Izin ini sudah diputuskan.' }, headers: {} } }); };
+  it('temuan 7: 429 saat mengurungkan menawarkan "Urungkan" lagi dengan tenggat yang sama', async () => {
+    let coba = 0;
+    jawaban = (cara) => {
+      if (cara === 'put') return { data: { data: { id: 1, status: 'Disetujui', urungkan: C1 } } };
+      coba += 1;
+      return coba === 1 ? galatHttp(429)() : { data: {} };
+    };
     const ambil = pasang();
     ambil().putuskan(butir, 'Disetujui');
     await tunggu();
-    assert.equal(ambil().pesan.teks, 'Izin ini sudah diputuskan.');
+    const { aksi } = toast()[0];
+    aksi.jalankan();
+    await tunggu();
+    assert.equal(toast()[1].judul, 'Belum bisa diurungkan');
+    assert.equal(toast()[1].aksi.sampai, aksi.sampai);
+    toast()[1].aksi.jalankan();
+    await tunggu();
+    assert.equal(toast()[2].judul, 'Keputusan diurungkan');
+  });
+
+  it('Tolak mengirim alasan sebagai catatan_admin, tanpa "Urungkan" walau server mengirim token', async () => {
+    jawaban = () => ({ data: { data: { id: 1, status: 'Ditolak', urungkan: C1 } } });
+    let ditutup = 0;
+    pasang()().putuskan(butir, 'Ditolak', 'Bukti belum lengkap', () => { ditutup += 1; });
+    await tunggu();
+    assert.deepEqual(kirim[0][2], { status: 'Ditolak', catatan_admin: 'Bukti belum lengkap', status_sebelumnya: 'Menunggu' });
+    assert.ok(!toast()[0].aksi);
+    assert.equal(ditutup, 1);
+  });
+
+  it('temuan 1: izin yang sudah diputuskan tidak dikirim, diberitahukan, dan dialognya ditutup', async () => {
+    globalThis.__statusKini = 'Disetujui';
+    let ditutup = 0;
+    pasang()().putuskan(butir, 'Ditolak', 'x', () => { ditutup += 1; });
+    await tunggu();
+    assert.deepEqual(kirim, []);
+    assert.equal(toast()[0].judul, 'Izin sudah diputuskan');
+    assert.match(toast()[0].teks, /Disetujui/);
+    assert.equal(ditutup, 1);
+    assert.deepEqual(tulis, [['perizinanSiswa', [{ id: 1, status: 'Disetujui' }]]]);
+  });
+
+  it('temuan 4: 2xx tanpa identitas bukan sukses: hasil belum pasti, daftar dimuat ulang, baris tidak disingkirkan', async () => {
+    jawaban = () => ({ data: { msg: 'ok' } });
+    const ambil = pasang();
+    ambil().putuskan(butir, 'Disetujui');
+    await tunggu();
+    assert.deepEqual(toast(), []);
+    assert.match(ambil().pesan.teks, /belum dapat dipastikan/);
     assert.ok(muat.includes('perizinanSiswa'));
-    jawaban = () => { throw Object.assign(new Error('429'), { response: { status: 429, data: {}, headers: { 'retry-after': '1' } } }); };
+    assert.equal(ambil().tersimpan(butir.kunci), false);
+  });
+
+  it('keluar lalu masuk halaman selagi PUT berjalan: keputusan kedua tidak dikirim', async () => {
+    mutasiLain = 1;
+    pasang()().putuskan(butir, 'Disetujui');
+    await tunggu();
+    assert.deepEqual(kirim, []);
+    assert.equal(toast()[0].judul, 'Keputusan masih dikirim');
+  });
+
+  it('temuan 13: jawaban sesudah sesi berganti tidak memicu toast, tulisan cache, atau muat ulang', async () => {
+    jawaban = async () => { naikkanGenerasiSesi(); return disetujui(); };
+    pasang()().putuskan(butir, 'Disetujui');
+    await tunggu();
+    assert.deepEqual([toast(), tulis, muat], [[], [], []]);
+  });
+
+  it('409 menampilkan pesan server dan memuat ulang daftar; 429 menjeda tombol', async () => {
+    jawaban = galatHttp(409, { msg: 'Semester izin sudah dikunci.', kode: 'SEMESTER_TERKUNCI' });
+    const ambil = pasang();
+    ambil().putuskan(butir, 'Disetujui');
+    await tunggu();
+    assert.equal(ambil().pesan.teks, 'Semester izin sudah dikunci.');
+    assert.ok(muat.includes('perizinanSiswa'));
+    jawaban = galatHttp(429, {}, { 'retry-after': '1' });
     ambil().putuskan(butir, 'Disetujui');
     await tunggu();
     assert.equal(ambil().nonaktif, true);
+    assert.equal(ambil().jeda, true);
     assert.match(ambil().pesan.teks, /Coba lagi/);
   });
 });
@@ -233,8 +335,11 @@ describe('penyegaran berkala', () => {
       tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };' },
     });
     const { kueriRingkasan } = mod.kueri;
-    const { refetchInterval } = kueriRingkasan();
+    const { refetchInterval, retry, queryKey } = kueriRingkasan('2027-01-25');
+    assert.deepEqual(queryKey, ['dasbor', 'ringkasan', '2027-01-25']);
+    assert.equal(retry, false);
     assert.equal(refetchInterval({ state: { data: { belumTersedia: true } } }), false);
+    assert.equal(refetchInterval({ state: { data: undefined, error: { response: { status: 403 } } } }), false);
     assert.equal(refetchInterval({ state: { data: undefined } }), 60_000);
   });
 });

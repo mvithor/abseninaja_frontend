@@ -18,11 +18,20 @@ Baris.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node
 
 const Lampiran = ({ jenis, id, rincian }) => {
   const kosong = <Typography variant="body2" component="span">Tidak ada lampiran</Typography>;
-  // Izin murid dengan lampiran lama hanya membuka lewat tautan bertanda tangan (rute lampiran-url yang ada).
-  const perluTautan = jenis === 'murid' && !rincian.berkas && Boolean(rincian.lampiran || rincian.ada_lampiran);
+  // Detail izin murid tidak menyebut lampiran lama yang hanya punya public ID, jadi rute lampiran-url ditanya saat
+  // dialog dibuka, kecuali server sudah menyatakan tidak ada (`ada_lampiran: false`).
+  const perluTautan = jenis === 'murid' && !rincian.berkas && rincian.ada_lampiran !== false;
   const { data, isError } = useQuery({
     queryKey: ['dasbor', 'lampiran-izin', id],
-    queryFn: async () => uraikanResponsLampiranUrl((await axiosInstance.get(`${jalurIzin('murid', id)}/lampiran-url`)).data),
+    queryFn: async () => {
+      try {
+        return uraikanResponsLampiranUrl((await axiosInstance.get(`${jalurIzin('murid', id)}/lampiran-url`)).data);
+      } catch (galat) {
+        // "Lampiran tidak tersedia" berarti memang tidak ada.
+        if (galat?.response?.status === 404) return null;
+        throw galat;
+      }
+    },
     enabled: perluTautan,
     staleTime: 0,
     gcTime: 0,
@@ -57,6 +66,7 @@ const DialogRincianIzin = ({ butir, onTutup }) => {
     <DialogDasbor open onClose={onTutup} judul="Rincian izin" batal={<Button variant="text" onClick={onTutup}>Tutup</Button>}>
       {isError && <Typography variant="body2" role="alert" sx={{ mb: 1 }}>Sebagian rincian gagal dimuat.</Typography>}
       <Box component="dl" sx={{ m: 0 }}>
+        {rincian.status && rincian.status !== 'Menunggu' && <Baris label="Status">{`Sudah diputuskan: ${rincian.status}`}</Baris>}
         <Baris label="Jenis">{[butir.jenisIzin, rincian.kategori_izin].filter(Boolean).join(', ')}</Baris>
         <Baris label="Tanggal">{butir.tanggalIzin || '-'}</Baris>
         <Baris label="Pengaju">{pengaju}</Baris>

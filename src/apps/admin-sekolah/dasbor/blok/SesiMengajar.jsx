@@ -6,7 +6,7 @@ import { IconArrowRight } from '@tabler/icons-react';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { menitDiZona } from '../aturan/waktu.js';
 import { catatanSesi, pilihSesi, urutkanSesi } from '../sumber/sesi.js';
-import { kueriSesi } from '../kueri.js';
+import { kueriSesi, useHariSekolah } from '../kueri.js';
 import Kartu, { IsiKueri, Keterangan } from '../umum/Kartu.jsx';
 import DialogDasbor from '../umum/DialogDasbor.jsx';
 import { AKSI_KARTU, useSekarang } from '../umum/layar.js';
@@ -16,8 +16,10 @@ import TabelSesi from './TabelSesi.jsx';
 const SesiMengajar = ({ dialog, onDialog }) => {
   const zona = useSchoolTimezone();
   const sekarang = useSekarang();
-  const kueri = useQuery(kueriSesi());
-  const semua = Array.isArray(kueri.data) ? urutkanSesi(kueri.data, menitDiZona(zona, sekarang)) : null;
+  const hariIni = useHariSekolah();
+  const kueri = useQuery(kueriSesi(hariIni));
+  const segar = Boolean(kueri.data?.daftar) && (!kueri.data.tanggal || kueri.data.tanggal === hariIni);
+  const semua = segar ? urutkanSesi(kueri.data.daftar, menitDiZona(zona, sekarang)) : null;
   const lihat = (sorot) => onDialog({ sorot });
 
   return (
@@ -31,7 +33,7 @@ const SesiMengajar = ({ dialog, onDialog }) => {
           </Button>
         )}
       >
-        <IsiKueri kueri={kueri} tinggi={240}>
+        <IsiKueri kueri={kueri} tinggi={240} hariIni={hariIni}>
           {() => (semua.length === 0 ? <Keterangan tinggi={160}>Tidak ada sesi mengajar hari ini.</Keterangan> : (
             <>
               <TabelSesi baris={pilihSesi(semua)} label="Sesi mengajar hari ini" onLihat={lihat} />

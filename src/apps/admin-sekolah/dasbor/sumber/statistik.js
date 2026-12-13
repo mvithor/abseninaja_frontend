@@ -14,7 +14,7 @@ export function petakanKehadiran(badan) {
     { kunci: 'izin', label: 'Izin terkonfirmasi', jumlah: angka('Izin') },
     { kunci: 'alpa', label: 'Tanpa keterangan', jumlah: angka('Tanpa Keterangan') },
   ];
-  return { segmen, terlambat, total: segmen.reduce((jumlah, s) => jumlah + s.jumlah, 0) };
+  return { tanggal: badan.meta?.tanggal ?? null, segmen, terlambat, total: segmen.reduce((jumlah, s) => jumlah + s.jumlah, 0) };
 }
 
 export const ambilKehadiran = (klien) => (

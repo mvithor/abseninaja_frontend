@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Box, ButtonBase, Paper, Typography } from '@mui/material';
 import { IconArrowDown, IconArrowUp, IconEqual } from '@tabler/icons-react';
 import { susunSel } from '../sumber/ringkasan.js';
-import { kueriRingkasan } from '../kueri.js';
+import { kueriRingkasan, useHariSekolah } from '../kueri.js';
 import { PONSEL, usePonsel } from '../umum/layar.js';
 import { IsiKueri } from '../umum/Kartu.jsx';
 import Sparkline from './Sparkline.jsx';
@@ -66,10 +66,11 @@ const Sel = ({ sel, indeks, onSesi }) => {
 Sel.propTypes = { sel: PropTypes.object.isRequired, indeks: PropTypes.number.isRequired, onSesi: PropTypes.func.isRequired };
 
 const Ringkasan = ({ onSesi }) => {
-  const kueri = useQuery(kueriRingkasan());
+  const hariIni = useHariSekolah();
+  const kueri = useQuery(kueriRingkasan(hariIni));
   return (
     <Paper variant="outlined" component="section" aria-label="Ringkasan hari ini" sx={{ borderRadius: '12px', overflow: 'hidden', minHeight: 122 }}>
-      <IsiKueri kueri={kueri} tinggi={120}>
+      <IsiKueri kueri={kueri} tinggi={120} hariIni={hariIni}>
         {(ringkasan) => (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', [DUA_BARIS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
             {susunSel(ringkasan).map((sel, i) => <Sel key={sel.kunci} sel={sel} indeks={i} onSesi={onSesi} />)}

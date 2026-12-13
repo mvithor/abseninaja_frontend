@@ -12,6 +12,15 @@ const Toast = ({ toast, onTutup }) => {
   const [dijeda, setDijeda] = useState(false);
   const sisaRef = useRef(LAMA_TOAST_MS);
   const galat = toast.jenis === 'galat';
+  const sampai = toast.aksi?.sampai;
+  const [lewat, setLewat] = useState(false);
+
+  // Aksi bertenggat (Urungkan) hilang begitu jendela server habis, walau toast ditahan kursor.
+  useEffect(() => {
+    if (!sampai) return undefined;
+    const pengatur = setTimeout(() => setLewat(true), Math.max(0, sampai - Date.now()));
+    return () => clearTimeout(pengatur);
+  }, [sampai]);
 
   useEffect(() => {
     if (dijeda) return undefined;
@@ -42,7 +51,7 @@ const Toast = ({ toast, onTutup }) => {
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="subtitle2">{toast.judul}</Typography>
         {toast.teks && <Typography variant="body2" color="text.secondary">{toast.teks}</Typography>}
-        {toast.aksi && (
+        {toast.aksi && !lewat && (
           <Button
             size="small"
             variant="text"

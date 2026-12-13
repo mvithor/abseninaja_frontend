@@ -192,8 +192,10 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       put.at(-1).gagal(galat);
       await tunggu();
     };
+    // Jawaban server yang sah memuat id dan status sesuai permintaan.
     const berhasil = async (indeks = -1) => {
-      put.at(indeks).ok({ data: {} });
+      const { url, badan, ok } = put.at(indeks);
+      ok({ data: { data: { id: url.split('/').at(-1), status: badan.status } } });
       await tunggu();
     };
     /** Muat ulang sengaja menunggu animasi baris menutup (220 ms). */
@@ -301,6 +303,36 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       });
     }
 
+    it('diputuskan di tempat lain selagi dialog tolak terbuka: tidak ada PUT dan dialog usang tertutup', async () => {
+      const w = await siap();
+      const b = w.baris()[0];
+      b.onTolak(b.butir);
+      const dialog = cariNama(w.pohon(), 'DialogTolak');
+      const asli = globalThis.__baris;
+      globalThis.__baris = (url) => (url === `${jalur}/1` ? { id: '1', status: 'Disetujui' } : asli(url));
+      globalThis.__baris.disaring = true;
+      dialog.props.onKirim('Bukti belum lengkap');
+      await tunggu();
+      assert.equal(put.length, 0);
+      assert.equal(cariNama(w.pohon(), 'DialogTolak'), null);
+      await lewatiAnimasi();
+      assert.ok(!w.baris().some((x) => String(x.butir.id) === '1' && x.terbuka));
+    });
+
+    it('baris keluar dari daftar saat dimuat ulang: dialog tolak yang masih terbuka ditutup', async () => {
+      const w = await siap();
+      const b = w.baris()[0];
+      b.onTolak(b.butir);
+      assert.ok(cariNama(w.pohon(), 'DialogTolak'));
+      const asli = globalThis.__baris;
+      globalThis.__baris = (url) => (url === jalur ? [{ id: '2', status: 'Menunggu', jenis_izin: 'Sakit' }] : asli(url));
+      globalThis.__baris.disaring = true;
+      queryClient.invalidateQueries({ queryKey: [kunci] });
+      await tunggu();
+      assert.equal(cariNama(w.pohon(), 'DialogTolak'), null);
+      assert.equal(put.length, 0);
+    });
+
     it('klik ganda sebelum jawaban hanya mengirim satu PUT; sukses memuat ulang daftar sekali', async () => {
       const w = await siap();
       const sebelumRender = w.baris();
@@ -310,7 +342,7 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       await tunggu();
       assert.equal(put.length, 1);
       assert.equal(put[0].url, `${jalur}/1`);
-      assert.deepEqual(put[0].badan, { status: 'Disetujui', catatan_admin: '' });
+      assert.deepEqual(put[0].badan, { status: 'Disetujui', catatan_admin: '', status_sebelumnya: 'Menunggu' });
       assert.equal(sebelumRender[0].butir.kunci, `${butirJenis}:1`);
       await berhasil();
       await lewatiAnimasi();
@@ -323,7 +355,7 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       w.tolak(0);
       await tunggu();
       assert.equal(put.length, 1);
-      assert.deepEqual(put[0].badan, { status: 'Ditolak', catatan_admin: 'Bukti belum lengkap' });
+      assert.deepEqual(put[0].badan, { status: 'Ditolak', catatan_admin: 'Bukti belum lengkap', status_sebelumnya: 'Menunggu' });
       assert.ok(cariNama(w.pohon(), 'DialogTolak'), 'tetap terbuka selama menunggu jawaban');
       await berhasil();
       assert.equal(cariNama(w.pohon(), 'DialogTolak'), null);
@@ -340,15 +372,16 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       return tahan;
     };
 
-    it('sesudah 200 baris itu tetap terkunci selagi daftar belum termuat: Setujui atau Tolak tidak mengirim PUT kedua', async () => {
+    const idBaris = (w) => w.baris().map((b) => String(b.butir.id));
+
+    it('sesudah 200 baris itu tidak bisa diputuskan lagi, juga selagi daftar belum termuat ulang', async () => {
       const w = await siap();
       const lama = w.baris()[0];
       w.setujui(0);
       await tunggu();
       const tahan = tahanDaftar();
       await berhasil();
-      await lewatiAnimasi();
-      assert.equal(getDaftar(), 2);
+      // Selama baris menutup, kuncinya menahan Setujui maupun Tolak kedua.
       assert.equal(w.baris()[0].terbuka, false);
       assert.ok(w.baris()[1].terbuka && w.baris()[2].terbuka);
       lama.onSetujui(lama.butir);
@@ -357,11 +390,14 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       await tunggu();
       assert.equal(put.length, 1);
 
+      // Sesudahnya daftar diperbarui dari jawaban: baris itu tidak ditawarkan lagi walau muat ulang belum kembali.
+      await lewatiAnimasi();
+      assert.equal(getDaftar(), 2);
+      assert.deepEqual(idBaris(w), ['2', '3']);
       tahan.lepas([{ id: '1', status: 'Disetujui' }, ...['2', '3'].map((id) => ({ id, status: 'Menunggu', jenis_izin: 'Sakit' }))]);
       await tunggu();
-      assert.equal(w.baris().length, 2);
+      assert.deepEqual(idBaris(w), ['2', '3']);
       assert.ok(semuaHidup(w));
-      assert.equal(getDaftar(), 2);
       assert.equal(put.length, 1);
     });
 
@@ -398,9 +434,8 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       assert.equal(put[1].url, `${jalur}/2`);
     });
 
-    it('muat ulang daftar gagal sesudah 200: baris yang diputuskan tetap terkunci', async () => {
+    it('muat ulang daftar gagal sesudah 200: baris yang diputuskan tidak muncul lagi', async () => {
       const w = await siap();
-      const lama = w.baris()[0];
       w.setujui(0);
       await tunggu();
       const tahan = tahanDaftar();
@@ -409,11 +444,8 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       tahan.gagalkan();
       await tunggu();
       assert.equal(getDaftar(), 2);
-      assert.equal(w.baris().length, 3);
-      assert.equal(w.baris()[0].terbuka, false);
-      assert.ok(w.baris()[1].terbuka);
-      lama.onSetujui(lama.butir);
-      await tunggu();
+      assert.deepEqual(idBaris(w), ['2', '3']);
+      assert.equal(queryClient.getQueryData([kunci]).find((b) => b.id === '1').status, 'Disetujui', 'angka sidebar ikut benar');
       assert.equal(put.length, 1);
     });
 

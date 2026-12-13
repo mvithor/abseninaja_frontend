@@ -7,14 +7,19 @@ import { Box, Button, ButtonBase, CircularProgress, Table, TableBody, TableCell,
 import { IconCircle, IconCircleCheck, IconCircleDot, IconClock, IconUserOff } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { ambilGenerasiSesi, jagaMutasiSesi } from 'src/utils/cacheSesi';
 import { jamBerzona, jamTampil, teksDurasi } from '../aturan/waktu.js';
-import { JALUR_INGATKAN, LABEL_STATUS_SESI, pesanGalatIngatkan, petakanIngatkan, rentangJam } from '../sumber/sesi.js';
+import {
+  JALUR_INGATKAN, LABEL_STATUS_SESI, bolehIngatkanPada, pesanGalatIngatkan, petakanIngatkan, rentangJam,
+} from '../sumber/sesi.js';
 import LapisanPopover from '../umum/LapisanPopover.jsx';
 import { useToast } from '../umum/konteksToast.js';
 import { Galat } from './DialogTolak.jsx';
 
 const IKON = { belum_diisi: IconClock, berlangsung: IconCircleDot, belum_mulai: IconCircle, terisi: IconCircleCheck, nonaktif: IconUserOff };
 const SEMPIT = '@container (max-width: 480px)';
+// `boleh_lagi_pada` dari kiriman, sampai `diingatkan_pada` muncul di daftar. Hanya di memori, per sesi masuk.
+const bolehLagi = new Map();
 
 export const StatusSesi = ({ status }) => {
   const Ikon = IKON[status];
@@ -39,22 +44,23 @@ const IsiPopover = ({ sesi, onLihat, onTutup }) => {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [galat, setGalat] = useState('');
-  const kirim = useMutation({
+  const kunciJeda = `${ambilGenerasiSesi()}:${sesi.jadwalId}`;
+  const tungguSampai = bolehIngatkanPada(sesi, bolehLagi.get(kunciJeda));
+  const kirim = useMutation(jagaMutasiSesi({
     mutationFn: async () => petakanIngatkan((await axiosInstance.post(JALUR_INGATKAN, { jadwal_id: sesi.jadwalId })).data),
-    networkMode: 'always',
-    retry: false,
     onSuccess: (hasil) => {
       queryClient.invalidateQueries({ queryKey: ['dasbor', 'sesi'] });
       if (!hasil) {
         setGalat('Pengiriman pengingat belum dapat dipastikan. Muat ulang halaman untuk memeriksa.');
         return;
       }
+      bolehLagi.set(kunciJeda, hasil.bolehLagiPada);
       const lagi = jamBerzona(zona, hasil.bolehLagiPada);
       toast({ judul: 'Pengingat diantrekan', teks: `Untuk ${sesi.guru}.${lagi ? ` Bisa diingatkan lagi ${lagi}.` : ''}` });
       onTutup();
     },
     onError: (err) => setGalat(pesanGalatIngatkan(err)),
-  });
+  }));
   const diingatkan = jamBerzona(zona, sesi.diingatkanPada);
   const fakta = [
     ['Status', LABEL_STATUS_SESI[sesi.status]],
@@ -75,21 +81,24 @@ const IsiPopover = ({ sesi, onLihat, onTutup }) => {
         ))}
       </Box>
       {galat && <Galat>{galat}</Galat>}
+      {tungguSampai !== null && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{`Bisa diingatkan lagi ${jamBerzona(zona, tungguSampai)}.`}</Typography>
+      )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
         {/* Tanpa `jadwal_id` dari server, pengingat tidak bisa dikirim sehingga tombolnya tidak ada. */}
         {sesi.jadwalId !== null && (
           <Button
-            autoFocus
+            autoFocus={tungguSampai === null}
             size="small"
             variant="outlined"
-            disabled={kirim.isPending}
+            disabled={kirim.isPending || tungguSampai !== null}
             startIcon={kirim.isPending ? <CircularProgress size={14} /> : null}
             onClick={() => { setGalat(''); kirim.mutate(); }}
           >
             Ingatkan guru
           </Button>
         )}
-        <Button autoFocus={sesi.jadwalId === null} size="small" variant="text" onClick={() => { onTutup(); onLihat(sesi.kunci); }}>
+        <Button autoFocus={sesi.jadwalId === null || tungguSampai !== null} size="small" variant="text" onClick={() => { onTutup(); onLihat(sesi.kunci); }}>
           Lihat sesi
         </Button>
       </Box>

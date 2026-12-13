@@ -8,8 +8,13 @@ const SIFAT_MENGUBAH = Object.freeze(['LIBUR', 'MASUK_NON_KBM', 'PULANG_CEPAT'])
 
 export const jendelaAgenda = (hariIni) => ({ dari: hariIni, sampai: geserHari(hariIni, HARI_KE_DEPAN) });
 
-/** "Tetap masuk pada hari libur" juga mengubah absensi walaupun sifatnya masuk biasa. */
-export const mengubahAbsensi = (agenda) => agenda?.jenis === 'TETAP_MASUK' || SIFAT_MENGUBAH.includes(agenda?.sifat);
+/**
+ * "Tetap masuk pada hari libur" juga mengubah absensi walaupun sifatnya masuk biasa. Agenda yang sasarannya sudah
+ * terhapus (`tanpa_sasaran`) tidak berlaku bagi siapa pun.
+ */
+export const mengubahAbsensi = (agenda) => (
+  !agenda?.tanpa_sasaran && (agenda?.jenis === 'TETAP_MASUK' || SIFAT_MENGUBAH.includes(agenda?.sifat_hari))
+);
 
 /** Yang paling dekat lebih dulu; agenda yang sedang berjalan dihitung mulai hari ini. */
 export function agendaMendatang(daftar, hariIni) {
@@ -44,10 +49,12 @@ export function teksAgenda(agenda, sasaran) {
     ? `${hariTanggal(agenda.tanggal_mulai)} sampai ${hariTanggal(agenda.tanggal_selesai)}.`
     : `${hariTanggal(agenda.tanggal_mulai)}.`;
   const kepala = `${judulAgendaTampil(agenda.judul)}${jumlahKelas ? ` (${jumlahKelas} kelas)` : ''}.`;
+  const pukul = agenda.jam_pulang ? ` pukul ${agenda.jam_pulang}` : '';
   let akibat;
-  if (agenda.jenis === 'TETAP_MASUK') akibat = `${besarAwal(nama || 'sekolah')} tetap masuk.`;
-  else if (agenda.sifat === 'LIBUR') akibat = `${besarAwal(nama || 'sekolah')} libur.`;
-  else if (agenda.sifat === 'MASUK_NON_KBM') akibat = nama ? `Sesi reguler ${nama} ditiadakan.` : 'Semua sesi reguler ditiadakan.';
-  else akibat = `${besarAwal(nama || 'semua kelas')} pulang cepat${agenda.jam_pulang ? ` pukul ${agenda.jam_pulang}` : ''}.`;
+  if (agenda.jenis === 'TETAP_MASUK') {
+    akibat = `${besarAwal(nama || 'sekolah')} tetap masuk${agenda.sifat_hari === 'PULANG_CEPAT' ? `, pulang cepat${pukul}` : ''}.`;
+  } else if (agenda.sifat_hari === 'LIBUR') akibat = `${besarAwal(nama || 'sekolah')} libur.`;
+  else if (agenda.sifat_hari === 'MASUK_NON_KBM') akibat = nama ? `Sesi reguler ${nama} ditiadakan.` : 'Semua sesi reguler ditiadakan.';
+  else akibat = `${besarAwal(nama || 'semua kelas')} pulang cepat${pukul}.`;
   return { tanggal, isi: `${kepala} ${akibat}` };
 }

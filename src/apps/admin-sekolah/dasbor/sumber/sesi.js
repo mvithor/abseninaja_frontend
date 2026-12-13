@@ -6,9 +6,12 @@ export const JALUR_SESI = '/api/v1/admin-sekolah/monitoring/absensi-mapel-hari-i
 export const JALUR_INGATKAN = '/api/v1/admin-sekolah/monitoring/sesi/ingatkan';
 export const BARIS_SESI = 8;
 
-/** Bidang `hadir` server adalah jumlah SEMUA baris absensi, jadi sengaja tidak dipetakan. */
+/**
+ * Jam tanpa mata pelajaran (istirahat, salat: `tipe: 'non_mapel'`) bukan sesi mengajar. Bidang `hadir` server adalah
+ * jumlah SEMUA baris absensi, jadi sengaja tidak dipetakan.
+ */
 export function petakanSesi(baris) {
-  return (Array.isArray(baris) ? baris : []).map((s, i) => ({
+  return (Array.isArray(baris) ? baris : []).filter((s) => s?.tipe !== 'non_mapel').map((s, i) => ({
     kunci: s.jadwal_id ? `j:${s.jadwal_id}` : `b:${i}:${s.jam_mulai}:${s.nama_kelas}`,
     jadwalId: s.jadwal_id ?? null,
     jamMulai: s.jam_mulai ?? '',
@@ -17,6 +20,8 @@ export function petakanSesi(baris) {
     mapel: s.nama_mapel || '-',
     guru: s.nama_guru || '-',
     statusServer: String(s.status ?? ''),
+    guruNonaktif: s.guru_nonaktif === true,
+    tercatat: Number(s.tercatat) > 0,
     diingatkanPada: s.diingatkan_pada ?? null,
   }));
 }
@@ -29,14 +34,17 @@ export const LABEL_STATUS_SESI = Object.freeze({
   nonaktif: 'Guru nonaktif',
 });
 
-/** Status server diutamakan untuk yang sudah pasti; sisanya menurut jam sekolah saat ini. */
+/**
+ * Status server diutamakan untuk yang sudah pasti; sisanya menurut jam sekolah saat ini, dengan batas yang sama dengan
+ * server: pada menit `jam_selesai` sesi masih berlangsung.
+ */
 export function klasifikasiSesi(sesi, menitSekarang) {
-  if (/^sudah diisi$/i.test(sesi.statusServer)) return 'terisi';
-  if (/nonaktif/i.test(sesi.statusServer)) return 'nonaktif';
+  if (sesi.tercatat || /^sudah diisi$/i.test(sesi.statusServer)) return 'terisi';
+  if (sesi.guruNonaktif || /nonaktif/i.test(sesi.statusServer)) return 'nonaktif';
   if (/belum diisi/i.test(sesi.statusServer)) return 'belum_diisi';
   const mulai = menitDariJam(sesi.jamMulai);
   const selesai = menitDariJam(sesi.jamSelesai);
-  if (selesai !== null && menitSekarang >= selesai) return 'belum_diisi';
+  if (selesai !== null && menitSekarang > selesai) return 'belum_diisi';
   if (mulai !== null && menitSekarang >= mulai) return 'berlangsung';
   return 'belum_mulai';
 }
@@ -77,7 +85,11 @@ const PESAN_INGATKAN = Object.freeze({
   TIDAK_WAJIB: 'Sesi ini tidak wajib diisi hari ini.',
   GURU_NONAKTIF: 'Guru sesi ini sudah nonaktif.',
   GURU_TANPA_AKUN: 'Guru ini belum punya akun aplikasi, jadi pengingat tidak bisa dikirim.',
-  TERLALU_SERING: 'Pengingat baru saja dikirim. Coba lagi nanti.',
+  // Satu per sesi tiap 30 menit, juga batas harian per guru dan batas per jam per admin.
+  TERLALU_SERING: 'Batas pengingat tercapai. Coba lagi nanti.',
+  ISIAN_TIDAK_SAH: 'Pengingat tidak bisa dikirim untuk sesi ini. Muat ulang daftar sesi.',
+  PENGINGAT_DIMATIKAN: 'Pengingat sedang dimatikan.',
+  LAYANAN_SEMENTARA: 'Layanan pengingat sedang tidak tersedia. Coba lagi sebentar lagi.',
 });
 
 export function pesanGalatIngatkan(galat) {
@@ -98,4 +110,16 @@ export function petakanIngatkan(badan) {
   const data = badan?.data ?? badan;
   if (data?.diantrekan !== true) return null;
   return { dikirimPada: data.dikirim_pada ?? null, bolehLagiPada: data.boleh_lagi_pada ?? null };
+}
+
+export const JEDA_INGATKAN_MS = 30 * 60 * 1000;
+
+/**
+ * Waktu pengingat boleh dikirim lagi (ms), atau null. `diingatkan_pada` baru terisi setelah antrean server diproses,
+ * jadi `boleh_lagi_pada` dari jawaban kiriman (`dariKiriman`) ikut diperhitungkan.
+ */
+export function bolehIngatkanPada(sesi, dariKiriman, sekarang = Date.now()) {
+  const calon = [Date.parse(dariKiriman ?? ''), Date.parse(sesi.diingatkanPada ?? '') + JEDA_INGATKAN_MS]
+    .filter((waktu) => waktu > sekarang);
+  return calon.length ? Math.max(...calon) : null;
 }

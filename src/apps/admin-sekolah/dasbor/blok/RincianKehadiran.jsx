@@ -5,7 +5,7 @@ import { Box, Tooltip, Typography } from '@mui/material';
 import { IconCircleCheck, IconClock, IconFileText, IconHelpCircle, IconStethoscope } from '@tabler/icons-react';
 import { formatAngka } from '../sumber/muat.js';
 import { persenSegmen } from '../sumber/statistik.js';
-import { kueriKehadiran } from '../kueri.js';
+import { kueriKehadiran, useHariSekolah } from '../kueri.js';
 import Kartu, { IsiKueri } from '../umum/Kartu.jsx';
 
 const IKON = { hadir: IconCircleCheck, sakit: IconStethoscope, izin: IconFileText, alpa: IconHelpCircle, terlambat: IconClock };
@@ -75,10 +75,11 @@ const Isi = ({ segmen, terlambat, total }) => {
 };
 
 const RincianKehadiran = () => {
-  const kueri = useQuery(kueriKehadiran());
+  const hariIni = useHariSekolah();
+  const kueri = useQuery(kueriKehadiran(hariIni));
   return (
     <Kartu judul="Rincian kehadiran murid hari ini" idJudul="judul-rincian" kecil>
-      <IsiKueri kueri={kueri} tinggi={200}>{(data) => <Isi {...data} />}</IsiKueri>
+      <IsiKueri kueri={kueri} tinggi={200} hariIni={hariIni}>{(data) => <Isi {...data} />}</IsiKueri>
     </Kartu>
   );
 };

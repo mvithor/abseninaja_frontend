@@ -9,10 +9,10 @@ import axiosInstance from 'src/utils/axiosInstance';
 import ExportLaporanKehadiranDialog from 'src/components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { pilihNamaSekolah } from 'src/utils/sekolahSesi';
-import { judulTanggal, jamBerzona, tanggalDiZona } from '../aturan/waktu.js';
+import { judulTanggal, jamBerzona } from '../aturan/waktu.js';
 import { adalahBelumTersedia, formatAngka, angkaAtauNull } from '../sumber/muat.js';
-import { kueriKehadiran, kueriRingkasan } from '../kueri.js';
-import { PONSEL, usePonsel, useSekarang } from '../umum/layar.js';
+import { kueriKehadiran, kueriRingkasan, useHariSekolah } from '../kueri.js';
+import { PONSEL, usePonsel } from '../umum/layar.js';
 
 const jumlah = (jenis) => ({
   queryKey: [`jumlah${jenis.charAt(0).toUpperCase()}${jenis.slice(1)}`],
@@ -35,17 +35,17 @@ const netral = (t) => ({
 
 const KepalaHalaman = () => {
   const zona = useSchoolTimezone();
-  const sekarang = useSekarang();
+  const hariIni = useHariSekolah();
   const ponsel = usePonsel();
   const namaSekolah = useSelector(pilihNamaSekolah);
   const [eksporBuka, setEksporBuka] = useState(false);
   const { data: murid } = useQuery(jumlah('siswa'));
   const { data: kelas } = useQuery(jumlah('kelas'));
   const { data: guru } = useQuery(jumlah('guru'));
-  const ringkasan = useQuery(kueriRingkasan());
-  const kehadiran = useQuery(kueriKehadiran());
+  const ringkasan = useQuery(kueriRingkasan(hariIni));
+  const kehadiran = useQuery(kueriKehadiran(hariIni));
 
-  const dihitung = !adalahBelumTersedia(ringkasan.data) && ringkasan.data?.dihitungPada;
+  const dihitung = !adalahBelumTersedia(ringkasan.data) && ringkasan.data?.tanggal === hariIni && ringkasan.data.dihitungPada;
   const diperbarui = jamBerzona(zona, dihitung || (kehadiran.dataUpdatedAt ? kehadiran.dataUpdatedAt : null));
   const angka = (nilai, satuan) => (angkaAtauNull(nilai) === null ? '' : `${formatAngka(Number(nilai))} ${satuan}`);
   const baris = [
@@ -56,13 +56,52 @@ const KepalaHalaman = () => {
     diperbarui && `Diperbarui ${diperbarui}`,
   ].filter(Boolean).join(' · ');
 
+  // Urutan DOM = urutan tampil (ponsel: Scan paling atas), jadi urutan Tab mengikuti urutan baca.
+  const unduh = (
+    <Button key="unduh" sx={netral} startIcon={<IconFileDownload size={18} stroke={1.6} />} onClick={() => setEksporBuka(true)}>
+      {ponsel ? 'Unduh Laporan' : 'Unduh Laporan Kehadiran'}
+    </Button>
+  );
+  const manual = (
+    <Button
+      key="manual"
+      sx={netral}
+      component={Link}
+      to="/dashboard/admin-sekolah/absensi-siswa/tambah"
+      startIcon={<IconPencil size={18} stroke={1.6} />}
+    >
+      Absensi Manual
+    </Button>
+  );
+  const scan = (
+    <Button
+      key="scan"
+      component={Link}
+      to="/dashboard/admin-sekolah/absensi"
+      startIcon={<IconQrcode size={18} stroke={1.6} />}
+      sx={(t) => ({
+        ...gayaTombol,
+        [PONSEL]: { ...gayaTombol[PONSEL], gridColumn: '1 / -1' },
+        color: t.admin.merek[50],
+        background: t.admin.gradasiMerek,
+        '&:hover': {
+          color: t.admin.merek[50],
+          background: `linear-gradient(135deg, ${t.admin.merek[600]} 0%, ${t.admin.merek[700]} 55%, ${t.admin.merek[800]} 100%)`,
+        },
+        '&:active': { background: t.admin.merek[800] },
+      })}
+    >
+      Scan QR-Code
+    </Button>
+  );
+
   return (
     <Box
       component="header"
       sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2 }}
     >
       <Box sx={{ minWidth: 0, flex: '1 1 280px' }}>
-        <Typography variant="h2" component="h1">{judulTanggal(tanggalDiZona(zona, sekarang))}</Typography>
+        <Typography variant="h2" component="h1">{judulTanggal(hariIni)}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{baris}</Typography>
       </Box>
       <Box
@@ -71,35 +110,7 @@ const KepalaHalaman = () => {
           [PONSEL]: { display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', gap: 1 },
         }}
       >
-        <Button sx={netral} startIcon={<IconFileDownload size={18} stroke={1.6} />} onClick={() => setEksporBuka(true)}>
-          {ponsel ? 'Unduh Laporan' : 'Unduh Laporan Kehadiran'}
-        </Button>
-        <Button
-          sx={netral}
-          component={Link}
-          to="/dashboard/admin-sekolah/absensi-siswa/tambah"
-          startIcon={<IconPencil size={18} stroke={1.6} />}
-        >
-          Absensi Manual
-        </Button>
-        <Button
-          component={Link}
-          to="/dashboard/admin-sekolah/absensi"
-          startIcon={<IconQrcode size={18} stroke={1.6} />}
-          sx={(t) => ({
-            ...gayaTombol,
-            [PONSEL]: { ...gayaTombol[PONSEL], order: -1, gridColumn: '1 / -1' },
-            color: t.admin.merek[50],
-            background: t.admin.gradasiMerek,
-            '&:hover': {
-              color: t.admin.merek[50],
-              background: `linear-gradient(135deg, ${t.admin.merek[600]} 0%, ${t.admin.merek[700]} 55%, ${t.admin.merek[800]} 100%)`,
-            },
-            '&:active': { background: t.admin.merek[800] },
-          })}
-        >
-          Scan QR-Code
-        </Button>
+        {ponsel ? [scan, unduh, manual] : [unduh, manual, scan]}
       </Box>
       {eksporBuka && <ExportLaporanKehadiranDialog open onClose={() => setEksporBuka(false)} />}
     </Box>

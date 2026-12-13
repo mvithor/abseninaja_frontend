@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Tooltip, Typography } from '@mui/material';
-import { titikGaris } from '../sumber/ringkasan.js';
+import { ruasGaris, titikGaris } from '../sumber/ringkasan.js';
 import { PONSEL } from '../umum/layar.js';
 
 const LEBAR = 96;
@@ -40,14 +40,19 @@ const Sparkline = ({ seri }) => {
         sx={(t) => ({ color: t.admin.warna.fokus, display: 'block', width: 'clamp(56px, 6.6vw, 96px)', lineHeight: 0, [PONSEL]: { width: 48 } })}
       >
         <svg viewBox={`0 0 ${LEBAR} ${TINGGI}`} width="100%" focusable="false">
-          <polyline
-            points={titik.map((t) => `${t.x},${t.y}`).join(' ')}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {ruasGaris(titik).map((ruas) => (ruas.length === 1
+            ? <circle key={ruas[0].indeks} cx={ruas[0].x} cy={ruas[0].y} r="1.4" fill="currentColor" />
+            : (
+              <polyline
+                key={ruas[0].indeks}
+                points={ruas.map((t) => `${t.x},${t.y}`).join(' ')}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )))}
           <circle cx={pilih.x} cy={pilih.y} r="3" fill="currentColor" />
         </svg>
       </Box>

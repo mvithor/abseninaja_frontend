@@ -1,4 +1,5 @@
 // Antrean izin: daftar perizinan murid dan pegawai (bidang F), keputusan, alasan tolak, dan C1 (urungkan).
+// Semua aturan pengiriman keputusan ada di `kirimKeputusan`.
 import { teksServerAman } from '../../../../utils/hasilTidakPasti.js';
 import { teksDiajukan } from '../aturan/waktu.js';
 
@@ -31,6 +32,75 @@ export function validasiTolak({ alasan, tulisan }) {
   return { sah, galat, catatan: sah ? (alasan === ALASAN_LAINNYA ? teks : alasan) : '' };
 }
 
+/**
+ * Prasyarat keputusan dari antrean dan dialog dasbor: server hanya menulis bila status izin masih Menunggu (409
+ * SUDAH_DIPUTUSKAN bila tidak). Server yang belum memasangnya mengabaikan bidang ini, jadi status tetap dibaca ulang
+ * sebelum mengirim. Itu mempersempit balapan, belum menutupnya.
+ */
+export const BIDANG_PRASYARAT = 'status_sebelumnya';
+export const badanKeputusan = (status, catatan) => ({ status, catatan_admin: catatan, [BIDANG_PRASYARAT]: 'Menunggu' });
+
+const STATUS_DIPUTUSKAN = Object.freeze(['Disetujui', 'Ditolak']);
+export const PESAN_STATUS_BELUM_DIPERIKSA = 'Status izin belum dapat diperiksa, jadi keputusan belum dikirim. Coba lagi.';
+export const PESAN_IZIN_TIDAK_ADA = 'Izin ini sudah tidak ada. Daftar dimuat ulang.';
+
+/** Keputusan yang tidak boleh dikirim atau tidak berlaku. `tanpaKirim`: server tidak menulis apa pun. */
+const galatAntrean = (pesanAntrean, lebih) => Object.assign(new Error(pesanAntrean), { pesanAntrean, tanpaKirim: true, ...lebih });
+const sudahDiputuskan = (statusSekarang) => galatAntrean(
+  statusSekarang ? `Izin ini sudah diputuskan: ${statusSekarang}.` : 'Izin ini sudah diputuskan.',
+  { sudahDiputuskan: true, statusSekarang: statusSekarang ?? null },
+);
+
+async function pastikanMenunggu(klien, butir) {
+  let status;
+  try {
+    status = (await klien.get(jalurIzin(butir.jenis, butir.id)))?.data?.data?.status;
+  } catch (galat) {
+    // 429 dan semester kosong dibaca aturan keputusan yang sama dengan galat PUT.
+    if (galat?.response?.status === 429 || galat?.response?.data?.kode === 'SEMESTER_AKTIF_BELUM_DIATUR') throw galat;
+    if (galat?.response?.status === 404) throw galatAntrean(PESAN_IZIN_TIDAK_ADA, { usang: true });
+    throw galatAntrean(PESAN_STATUS_BELUM_DIPERIKSA);
+  }
+  if (STATUS_DIPUTUSKAN.includes(status)) throw sudahDiputuskan(status);
+  if (status !== 'Menunggu') throw galatAntrean(PESAN_STATUS_BELUM_DIPERIKSA);
+}
+
+/**
+ * Baca ulang status, kirim dengan prasyarat, lalu cocokkan id dan status yang dikembalikan. Jawaban tanpa bukti
+ * (kosong, halaman perantara, id lain) dilempar sebagai galat tanpa respons, yaitu "hasil belum pasti".
+ * @returns {Promise<{data: object, urungkan: ?{token: string, sampai: string}}>}
+ */
+export async function kirimKeputusan(klien, butir, status, catatan) {
+  await pastikanMenunggu(klien, butir);
+  let jawaban;
+  try {
+    jawaban = await klien.put(jalurIzin(butir.jenis, butir.id), badanKeputusan(status, catatan));
+  } catch (galat) {
+    if (galat?.response?.data?.kode === 'SUDAH_DIPUTUSKAN') throw sudahDiputuskan(galat.response.data.status_sekarang);
+    throw galat;
+  }
+  const data = jawaban?.data?.data;
+  if (!data || String(data.id) !== String(butir.id)) throw new Error('Jawaban keputusan tidak dikenali.');
+  if (data.status !== status) {
+    // Server membaca ulang sesudah commit: status lain berarti keputusan lain sudah menimpanya.
+    if (STATUS_DIPUTUSKAN.includes(data.status)) throw sudahDiputuskan(data.status);
+    throw new Error('Jawaban keputusan tidak dikenali.');
+  }
+  return { data, urungkan: status === 'Disetujui' ? bacaUrungkan(jawaban.data) : null };
+}
+
+/**
+ * Kalimat toast persetujuan. Absensi murid ditulis dalam transaksi yang sama untuk setiap tanggal izin; absensi pegawai
+ * hanya jam mengajar yang cocok, jadi diklaim hanya bila `materialize_stats` menulis baris.
+ */
+export function teksDisetujui(butir, data) {
+  if (butir.jenis === 'murid') return `${butir.nama} tercatat pada absensi sesuai jenis izinnya.`;
+  const tulis = (data.materialize_stats?.inserted ?? 0) + (data.materialize_stats?.updated ?? 0);
+  return tulis > 0
+    ? `${butir.nama} tercatat pada absensi sesuai jenis izinnya.`
+    : `Izin ${butir.nama} disetujui. Tidak ada jam mengajar yang diubah pada absensi.`;
+}
+
 /** Daftar mentah menjadi butir antrean; hanya yang Menunggu. */
 export function petakanIzin(jenis, baris) {
   const { nama } = JENIS_IZIN[jenis];
@@ -57,16 +127,20 @@ export function keteranganIzin(butir, zona, sekarang) {
   return [siapa, `${butir.jenisIzin} ${butir.tanggalIzin}`.trim(), kapan && `diajukan ${kapan}`].filter(Boolean).join(' · ');
 }
 
-/** Yang paling baru diajukan di atas; tanpa waktu, urutan server dipertahankan (murid lalu pegawai). */
-export function urutkanIzin(butir) {
-  const waktu = (b) => (b.diajukanPada ? Date.parse(b.diajukanPada) || 0 : 0);
-  return [...butir].sort((a, b) => waktu(b) - waktu(a));
-}
+/** ISO `diajukan_at`, atau tanggal `dd-MM-yyyy` yang dikirim server lama (`diajukan`, `createdAt`). */
+const waktuAjuan = (butir) => {
+  if (butir.diajukanPada) return Date.parse(butir.diajukanPada) || 0;
+  const cocok = /^(\d{2})-(\d{2})-(\d{4})$/.exec(butir.diajukanTeks);
+  return cocok ? Date.UTC(Number(cocok[3]), Number(cocok[2]) - 1, Number(cocok[1])) : 0;
+};
 
-/**
- * C1: "Urungkan" hanya ada bila jawaban PUT memuat `urungkan: { token, sampai }`. Kedaluwarsanya diputuskan server
- * (jam perangkat tidak dipercaya).
- */
+/** Yang paling baru diajukan di atas; pada waktu yang sama urutan server dipertahankan. */
+export const urutkanIzin = (butir) => [...butir].sort((a, b) => waktuAjuan(b) - waktuAjuan(a));
+
+/** Jendela urungkan server (kontrak C1). Dihitung sejak jawaban diterima, jadi tidak bergantung jam perangkat. */
+export const JENDELA_URUNGKAN_MS = 30_000;
+
+/** C1: "Urungkan" hanya ada bila jawaban PUT memuat `urungkan: { token, sampai }`. */
 export function bacaUrungkan(badan) {
   const urungkan = badan?.data?.urungkan ?? badan?.urungkan;
   if (typeof urungkan?.token !== 'string' || !urungkan.token) return null;

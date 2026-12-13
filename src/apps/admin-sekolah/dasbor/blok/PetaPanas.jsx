@@ -34,7 +34,7 @@ const IsiSel = ({ kelas, sel }) => (
     <Typography variant="body2" color="text.secondary">{judulTanggal(sel.tanggal)}</Typography>
     {sel.tidakHadir === null ? (
       <Typography variant="body2" sx={{ mt: 1 }}>
-        {sel.kbm ? 'Belum ada data.' : 'Tidak ada pelajaran pada hari ini.'}
+        {sel.kbm === false ? 'Tidak ada pelajaran pada hari ini.' : 'Belum ada data.'}
       </Typography>
     ) : (
       <Box component="dl" sx={{ m: 0, mt: 1 }}>
@@ -64,6 +64,9 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
   const [buka, setBuka] = useState(null);
   const simpulRef = useRef(new Map());
   // Posisi aktif dijepit: saringan di dialog dapat memperpendek daftar.
+  // Popover mengikuti kelas dan TANGGAL, bukan urutan kolom: bila sel itu sudah tidak ada, popover tertutup.
+  const kelasBuka = buka && kelas.find((k) => k.id === buka.id);
+  const selBuka = kelasBuka?.harian.find((h) => h.tanggal === buka.tanggal);
   const baris = Math.min(aktif.baris, kelas.length - 1);
   const kolom = Math.min(aktif.kolom, hari.length - 1);
 
@@ -107,7 +110,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
               {k.harian.map((sel, j) => {
                 const tingkat = tingkatWarna(sel.tidakHadir);
                 const label = `${k.nama}, ${judulTanggal(sel.tanggal)}: ${sel.tidakHadir === null
-                  ? (sel.kbm ? 'belum ada data' : 'tidak ada pelajaran')
+                  ? (sel.kbm === false ? 'tidak ada pelajaran' : 'belum ada data')
                   : `${sel.tidakHadir} murid tidak hadir`}`;
                 return (
                   <Box component="td" key={sel.tanggal} sx={{ p: 0, textAlign: 'center' }}>
@@ -118,7 +121,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
                       aria-haspopup="dialog"
                       onClick={(e) => {
                         setAktif({ baris: i, kolom: j });
-                        setBuka({ id: k.id, kolom: j, anchor: e.currentTarget });
+                        setBuka({ id: k.id, tanggal: sel.tanggal, anchor: e.currentTarget });
                       }}
                       sx={[
                         { width: '100%', maxWidth: 31, minWidth: 22, height: 28, borderRadius: '6px', fontSize: '0.8125rem', fontVariantNumeric: 'tabular-nums' },
@@ -138,11 +141,11 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
         </tbody>
       </Box>
       <LapisanPopover
-        anchorEl={buka && kelas.some((k) => k.id === buka.id) ? buka.anchor : null}
+        anchorEl={selBuka ? buka.anchor : null}
         onClose={() => setBuka(null)}
         label="Rincian kelas"
       >
-        {buka && kelas.filter((k) => k.id === buka.id).map((k) => <IsiSel key={k.id} kelas={k} sel={k.harian[buka.kolom]} />)}
+        {selBuka && <IsiSel kelas={kelasBuka} sel={selBuka} />}
       </LapisanPopover>
     </Box>
   );

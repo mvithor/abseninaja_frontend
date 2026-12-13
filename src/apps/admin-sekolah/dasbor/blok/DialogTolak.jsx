@@ -15,7 +15,8 @@ export const Galat = ({ children, id }) => (
 );
 Galat.propTypes = { children: PropTypes.node.isRequired, id: PropTypes.string };
 
-const DialogTolak = ({ butir, sibuk, galatKirim, onBatal, onKirim }) => {
+/** `sibuk`: sedang dikirim. `jeda`: server meminta menunggu (429); Batal tetap bisa. */
+const DialogTolak = ({ butir, sibuk, jeda, galatKirim, onBatal, onKirim }) => {
   const [alasan, setAlasan] = useState('');
   const [tulisan, setTulisan] = useState('');
   const [dicoba, setDicoba] = useState(false);
@@ -36,7 +37,7 @@ const DialogTolak = ({ butir, sibuk, galatKirim, onBatal, onKirim }) => {
       keterangan={`${butir.nama} · ${butir.jenisIzin} ${butir.tanggalIzin}`}
       batal={<Button variant="text" disabled={sibuk} onClick={onBatal}>Batal</Button>}
       utama={(
-        <Button variant="contained" disabled={sibuk} onClick={kirim} startIcon={sibuk ? <CircularProgress size={16} color="inherit" /> : null}>
+        <Button variant="contained" disabled={sibuk || jeda} onClick={kirim} startIcon={sibuk ? <CircularProgress size={16} color="inherit" /> : null}>
           Tolak izin
         </Button>
       )}
@@ -65,6 +66,7 @@ const DialogTolak = ({ butir, sibuk, galatKirim, onBatal, onKirim }) => {
         </Box>
       )}
       {galatKirim && <Galat>{galatKirim}</Galat>}
+      {jeda && <Typography variant="body2" role="status" sx={{ mt: 1 }}>Tombol aktif lagi sebentar lagi.</Typography>}
     </DialogDasbor>
   );
 };
@@ -72,6 +74,7 @@ const DialogTolak = ({ butir, sibuk, galatKirim, onBatal, onKirim }) => {
 DialogTolak.propTypes = {
   butir: PropTypes.object.isRequired,
   sibuk: PropTypes.bool.isRequired,
+  jeda: PropTypes.bool,
   galatKirim: PropTypes.string,
   onBatal: PropTypes.func.isRequired,
   onKirim: PropTypes.func.isRequired,

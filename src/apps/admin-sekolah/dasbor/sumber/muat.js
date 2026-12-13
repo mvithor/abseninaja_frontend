@@ -1,5 +1,6 @@
 // Cara memuat dan membaca galat yang sama untuk semua sumber dasbor. Tanpa React.
 import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
+import { bacaRetryAfterDetik } from '../../../../utils/galatUnggah.js';
 
 /** Penanda data untuk endpoint yang belum terpasang (404): blok menampilkan "Data belum tersedia". */
 export const BELUM_TERSEDIA = Object.freeze({ belumTersedia: true });
@@ -37,3 +38,16 @@ export function angkaAtauNull(nilai) {
 }
 
 export const formatAngka = (nilai) => (nilai === null || nilai === undefined ? '-' : nilai.toLocaleString('id-ID'));
+
+export const SELANG_SEGAR_MS = 60_000;
+
+/**
+ * Selang penyegaran berkala: berhenti untuk endpoint yang belum ada dan galat menetap (4xx), mengikuti Retry-After
+ * untuk 429, dan tetap tiap menit untuk gangguan sementara.
+ */
+export function selangPenyegaran(data, galat) {
+  if (adalahBelumTersedia(data)) return false;
+  const status = galat?.response?.status;
+  if (status === 429) return Math.max(SELANG_SEGAR_MS, (bacaRetryAfterDetik(galat.response.headers) ?? 0) * 1000);
+  return status >= 400 && status < 500 ? false : SELANG_SEGAR_MS;
+}

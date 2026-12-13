@@ -53,15 +53,37 @@ export const GalatMuat = ({ onUlang, tinggi = 96 }) => (
 );
 GalatMuat.propTypes = { onUlang: PropTypes.func, tinggi: PropTypes.number };
 
-/** `children` = fungsi penggambar data; hanya dipanggil bila datanya ada. */
-export const IsiKueri = ({ kueri, tinggi = 96, children }) => {
+/** Muat ulang gagal tetapi data lama masih ada: dinyatakan, bukan diam-diam ditampilkan sebagai terbaru. */
+export const DataUsang = ({ onUlang }) => (
+  <Box role="status" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, px: 1, pb: 1 }}>
+    <Typography variant="body2" color="text.secondary">Gagal memuat ulang. Data mungkin belum terbaru.</Typography>
+    <Button size="small" variant="text" onClick={() => onUlang?.()}>Coba lagi</Button>
+  </Box>
+);
+DataUsang.propTypes = { onUlang: PropTypes.func };
+
+/**
+ * `children` = fungsi penggambar data; hanya dipanggil bila datanya ada. `hariIni`: jawaban bertanggal lain tidak
+ * ditampilkan sebagai data hari ini.
+ */
+export const IsiKueri = ({ kueri, tinggi = 96, hariIni, children }) => {
   const { data, error, refetch } = kueri;
   if (adalahBelumTersedia(data)) return <Keterangan tinggi={tinggi}>{PESAN_BELUM_TERSEDIA}</Keterangan>;
-  if (data !== undefined && data !== null) return children(data);
+  if (data !== undefined && data !== null) {
+    if (hariIni && data.tanggal && data.tanggal !== hariIni) return <Keterangan tinggi={tinggi}>Menunggu data hari ini.</Keterangan>;
+    return (
+      <>
+        {error && <DataUsang onUlang={refetch} />}
+        {children(data)}
+      </>
+    );
+  }
   if (adalahTanpaSemesterAktif(error)) return <SemesterKosong peran="admin" ringkas />;
   if (error) return <GalatMuat tinggi={tinggi} onUlang={refetch} />;
   return <Skeleton variant="rounded" height={tinggi} aria-label="Memuat" />;
 };
-IsiKueri.propTypes = { kueri: PropTypes.object.isRequired, tinggi: PropTypes.number, children: PropTypes.func.isRequired };
+IsiKueri.propTypes = {
+  kueri: PropTypes.object.isRequired, tinggi: PropTypes.number, hariIni: PropTypes.string, children: PropTypes.func.isRequired,
+};
 
 export default Kartu;

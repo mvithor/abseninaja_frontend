@@ -3,37 +3,43 @@
 import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { opsiDaftarIzin, sesiAdminAktif } from '../opsiDaftarIzin.js';
-import { adalahBelumTersedia, ambilAtauBelumTersedia, galatBentuk, ulangiMuat } from './sumber/muat.js';
+import { ambilAtauBelumTersedia, galatBentuk, selangPenyegaran, ulangiMuat } from './sumber/muat.js';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalDiZona } from './aturan/waktu.js';
+import { useSekarang } from './umum/layar.js';
 import { JALUR_SESI, petakanSesi } from './sumber/sesi.js';
 import { ambilRingkasan } from './sumber/ringkasan.js';
 import { ambilPeta } from './sumber/peta.js';
 import { ambilKehadiran } from './sumber/statistik.js';
 
 const SEGAR_MS = 30_000;
-const SEGARKAN_MS = 60_000;
 
 /** Definisi yang sama dengan hitungan di sidebar (useHitunganIzin), jadi keduanya berbagi satu permintaan. */
 export const kueriIzin = (jenis, aktif) => opsiDaftarIzin(axiosInstance, jenis, aktif);
 export const useSesiAdminAktif = () => useSelector((state) => sesiAdminAktif(state.user));
 
-// Endpoint yang belum terpasang tidak ditanya ulang tiap menit.
+/** Tanggal hari ini menurut zona sekolah; berganti sendiri pada tengah malam. */
+export const useHariSekolah = () => tanggalDiZona(useSchoolTimezone(), useSekarang());
+
+// Tanggal sekolah ikut kunci: pergantian hari memulai data baru, bukan menampilkan angka kemarin sebagai "hari ini".
+// Tanpa ulang otomatis: penyegaran berkala adalah pengulangannya.
 const segar = (queryKey, queryFn) => ({
   queryKey,
   queryFn,
   staleTime: SEGAR_MS,
-  refetchInterval: (kueri) => (adalahBelumTersedia(kueri.state.data) ? false : SEGARKAN_MS),
-  retry: ulangiMuat,
+  refetchInterval: (kueri) => selangPenyegaran(kueri.state.data, kueri.state.error),
+  retry: false,
 });
 
-export const kueriSesi = () => segar(['dasbor', 'sesi'], () => ambilAtauBelumTersedia(axiosInstance, JALUR_SESI, (badan) => {
+export const kueriSesi = (hariIni) => segar(['dasbor', 'sesi', hariIni], () => ambilAtauBelumTersedia(axiosInstance, JALUR_SESI, (badan) => {
   if (!Array.isArray(badan?.data)) throw galatBentuk();
-  return petakanSesi(badan.data);
+  return { tanggal: badan.meta?.tanggal ?? null, daftar: petakanSesi(badan.data) };
 }));
-export const kueriRingkasan = () => segar(['dasbor', 'ringkasan'], () => ambilRingkasan(axiosInstance));
-export const kueriKehadiran = () => segar(['dasbor', 'kehadiran'], () => ambilKehadiran(axiosInstance));
-export const kueriPeta = () => ({
-  queryKey: ['dasbor', 'peta'], queryFn: () => ambilPeta(axiosInstance), staleTime: 300_000, retry: ulangiMuat,
+export const kueriRingkasan = (hariIni) => segar(['dasbor', 'ringkasan', hariIni], () => ambilRingkasan(axiosInstance));
+export const kueriKehadiran = (hariIni) => segar(['dasbor', 'kehadiran', hariIni], () => ambilKehadiran(axiosInstance));
+export const kueriPeta = (hariIni) => ({
+  queryKey: ['dasbor', 'peta', hariIni], queryFn: () => ambilPeta(axiosInstance), staleTime: 300_000, retry: ulangiMuat,
 });
 
-/** Angka yang berubah sesudah keputusan izin. */
-export const KUNCI_ANGKA = Object.freeze([['dasbor', 'ringkasan'], ['dasbor', 'kehadiran'], ['dasbor', 'peta']]);
+/** Yang berubah sesudah keputusan izin; pemulihan absensi juga dapat mengubah keterisian sesi. */
+export const KUNCI_ANGKA = Object.freeze([['dasbor', 'ringkasan'], ['dasbor', 'kehadiran'], ['dasbor', 'peta'], ['dasbor', 'sesi']]);

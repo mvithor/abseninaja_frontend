@@ -5,7 +5,7 @@ import { angkaTanggal, hariPendek, namaHari } from '../aturan/waktu.js';
 export const JALUR_RINGKASAN = '/api/v1/admin-sekolah/dasbor/ringkasan';
 
 const BIDANG = Object.freeze({
-  muridTerdaftar: 'murid_terdaftar', hadir: 'hadir_termasuk_terlambat', terlambat: 'terlambat', sakit: 'sakit', izin: 'izin',
+  muridTerdaftar: 'murid_terdaftar', muridWajib: 'murid_wajib', hadir: 'hadir_termasuk_terlambat', terlambat: 'terlambat', sakit: 'sakit', izin: 'izin',
   tanpaKeterangan: 'tanpa_keterangan', belumTercatat: 'belum_tercatat', sesiWajib: 'sesi_wajib', sesiBerakhir: 'sesi_berakhir',
   sesiTerisi: 'sesi_terisi', sesiBelumDiisi: 'sesi_belum_diisi',
 });
@@ -33,8 +33,10 @@ export function petakanRingkasan(badan) {
 
 export const ambilRingkasan = (klien) => ambilAtauBelumTersedia(klien, JALUR_RINGKASAN, petakanRingkasan);
 
+/** SATU-SATUNYA penyebut persen hadir: murid yang wajib hadir pada hari itu (null pada hari tidak wajib). */
+export const penyebutHadir = (hari) => hari?.muridWajib ?? null;
 export const persenHadir = (hari) => (
-  hari && hari.hadir !== null && hari.muridTerdaftar > 0 ? (hari.hadir / hari.muridTerdaftar) * 100 : null
+  hari && hari.hadir !== null && penyebutHadir(hari) > 0 ? (hari.hadir / penyebutHadir(hari)) * 100 : null
 );
 export const formatPersen = (nilai) => (nilai === null ? '-' : nilai.toFixed(1).replace('.', ','));
 
@@ -60,7 +62,7 @@ const METRIK = [
 
 function satuan(kunci, hari, nilai) {
   if (nilai === null) return { panjang: '', ringkas: '' };
-  if (kunci === 'hadir') return { panjang: `% dari ${formatAngka(hari.muridTerdaftar)} murid`, ringkas: '%' };
+  if (kunci === 'hadir') return { panjang: `% dari ${formatAngka(penyebutHadir(hari))} murid`, ringkas: '%' };
   if (kunci === 'sesiBelumDiisi') {
     return { panjang: hari.sesiWajib === null ? 'sesi' : `dari ${formatAngka(hari.sesiWajib)} sesi`, ringkas: 'sesi' };
   }
@@ -79,7 +81,12 @@ export function susunSel(ringkasan) {
     if (libur) selisih = { arah: null, teks: 'Tidak ada kegiatan sekolah hari ini' };
     else if (sekarang === null) selisih = { arah: null, teks: 'Belum ada data hari ini' };
     else if (metrik.kunci === 'tanpaKeterangan' && !hariIni.lengkap) selisih = { arah: null, teks: 'belum lengkap' };
-    else selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
+    else if (pembanding && !pembanding.lengkap) selisih = { arah: null, teks: `Data ${hari} lalu belum lengkap` };
+    else {
+      selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
+      // Hari ini belum selesai: angkanya dibandingkan dengan hari penuh, jadi ditandai sementara.
+      if (!hariIni.lengkap && selisih.arah) selisih = { ...selisih, teks: `${selisih.teks}, sementara` };
+    }
     return {
       kunci: metrik.kunci,
       label: metrik.label,
@@ -95,6 +102,14 @@ export function susunSel(ringkasan) {
     };
   });
 }
+
+/** Ruas garis yang bersambung: hari tanpa data memutus garis, tidak disambung melewati celah. */
+export const ruasGaris = (titik) => titik.reduce((ruas, t) => {
+  const akhir = ruas.at(-1);
+  if (akhir && akhir.at(-1).indeks === t.indeks - 1) akhir.push(t);
+  else ruas.push([t]);
+  return ruas;
+}, []);
 
 /**
  * Titik sparkline pada bidang `lebar` x `tinggi`. Posisi mendatar mengikuti urutan hari, jadi hari tanpa data

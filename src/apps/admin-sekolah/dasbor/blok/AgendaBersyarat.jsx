@@ -6,7 +6,7 @@ import { Box, Typography } from '@mui/material';
 import { IconArrowRight, IconCalendarEvent } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { ambilAgenda, ambilSasaran, kunciSasaranAgenda, ulangiMuat } from 'src/apps/agenda-akademik/apiAgendaAkademik';
+import { ambilAgenda, ambilSasaran, kunciAgendaAdmin, kunciSasaranAgenda, ulangiMuat } from 'src/apps/agenda-akademik/apiAgendaAkademik';
 import { URL_AGENDA } from 'src/apps/agenda-akademik/rute';
 import { cakupanAgenda } from 'src/apps/agenda-akademik/aturanCakupan';
 import { tanggalDiZona } from '../aturan/waktu.js';
@@ -18,7 +18,8 @@ const AgendaBersyarat = () => {
   const hariIni = tanggalDiZona(zona, useSekarang());
   const userId = useSelector((state) => state.user?.userId);
   const { data } = useQuery({
-    queryKey: ['dasbor', 'agenda', userId, hariIni],
+    // Awalan yang sama dengan halaman agenda, jadi suntingan kalender menyegarkan baris ini juga.
+    queryKey: kunciAgendaAdmin(userId, 'dasbor', hariIni),
     queryFn: () => ambilAgenda(axiosInstance, jendelaAgenda(hariIni)),
     staleTime: 300_000,
     retry: ulangiMuat,

@@ -3,19 +3,16 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Typography } from '@mui/material';
 import { IconArrowRight } from '@tabler/icons-react';
-import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { tanggalDiZona } from '../aturan/waktu.js';
 import { KELAS_DI_KARTU, delapanTeratas } from '../sumber/peta.js';
-import { kueriPeta } from '../kueri.js';
+import { kueriPeta, useHariSekolah } from '../kueri.js';
 import Kartu, { IsiKueri, Keterangan } from '../umum/Kartu.jsx';
-import { AKSI_KARTU, useSekarang } from '../umum/layar.js';
+import { AKSI_KARTU } from '../umum/layar.js';
 import PetaPanas, { LegendaPeta } from './PetaPanas.jsx';
 import DialogSemuaKelas from './DialogSemuaKelas.jsx';
 
 const KelasPerluDicek = () => {
-  const zona = useSchoolTimezone();
-  const hariIni = tanggalDiZona(zona, useSekarang());
-  const kueri = useQuery(kueriPeta());
+  const hariIni = useHariSekolah();
+  const kueri = useQuery(kueriPeta(hariIni));
   const [semua, setSemua] = useState(false);
   const adaKelas = Boolean(kueri.data?.kelas?.length && kueri.data?.hari?.length);
 
