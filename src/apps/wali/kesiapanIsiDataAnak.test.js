@@ -1,4 +1,4 @@
-// "Isi Data Anak" memanggil /api/v1/wali/*, yang belum ada di backend. Selama `ISI_DATA_ANAK_SIAP` (navWali.js) mati, fitur
+// "Isi Data Anak" memanggil /api/v1/wali/*. Selama `ISI_DATA_ANAK_SIAP` (navWali.js) mati, fitur
 // itu tidak boleh terjangkau: tanpa butir menu, tanpa tautan, rutenya kembali ke beranda, dan tidak ada permintaan /wali/.
 // Kedua keadaan penanda diuji pada Router, Beranda, tata letak, dan halaman Lainnya yang NYATA; hanya nilai penandanya yang
 // dipaksa di salinan bundel, dan klien HTTP serta data pemantauan yang ditiru.
@@ -113,8 +113,8 @@ const muatSemua = (tujuanRender) => ['aktif', 'kosong'].flatMap((statusSesi) => 
   return tujuanRender();
 });
 
-it('penanda bawaan mati, dan ditulis di satu tempat', () => {
-  assert.equal(SUMBER_NAV.match(POLA_PENANDA)?.[1], 'false');
+it('penanda bawaan hidup, dan ditulis di satu tempat', () => {
+  assert.equal(SUMBER_NAV.match(POLA_PENANDA)?.[1], 'true');
 });
 
 describe('penanda mati', () => {
@@ -167,6 +167,16 @@ describe('penanda hidup: fitur kembali utuh', () => {
   it('beranda, tata letak, dan halaman Lainnya menautkannya', () => {
     [m.beranda.default, m.tata.default, m.lainnya.default].forEach((Halaman) => {
       assert.ok(muatSemua(() => tautanDari(Halaman)).some(menujuIsiData));
+    });
+  });
+
+  it('seluruh portal wali hanya untuk peran wali siswa, dan peran lain tidak pernah memanggil /api/v1/wali/', () => {
+    assert.deepEqual(m.router.default.find((r) => r.path === URL_WALI).element.props.allowedRoles, ['wali siswa']);
+    ['pegawai', 'admin sekolah', 'super admin', 'siswa'].forEach((role) => {
+      siapkanLingkungan('aktif');
+      globalThis.__uji.state = { user: { role, userId: 5 } };
+      tautanDari(m.beranda.default);
+      assert.deepEqual(globalThis.__panggilan, [], role);
     });
   });
 

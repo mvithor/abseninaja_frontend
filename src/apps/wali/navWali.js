@@ -17,10 +17,10 @@ import {
 export const URL_WALI = '/dashboard/wali';
 export const URL_DATA_ANAK = `${URL_WALI}/data-anak`;
 
-// "Isi Data Anak" (DataAnakWali, IsiDataWali) memanggil /api/v1/wali/*, yang BELUM ada di backend. Selama false: menu ini
-// dan kartunya di Beranda tidak tampil, rute `data-anak` dan `isi/...` kembali ke beranda, dan tidak ada permintaan /wali/.
-// Ubah menjadi true sesudah rute backend tersedia (dan sesuaikan uji "penanda bawaan" di kesiapanIsiDataAnak.test.js).
-export const ISI_DATA_ANAK_SIAP = false;
+// "Isi Data Anak" (DataAnakWali, IsiDataWali) memanggil /api/v1/wali/*. Bila false: menu ini dan kartunya di Beranda tidak
+// tampil, rute `data-anak` dan `isi/...` kembali ke beranda, dan tidak ada permintaan /wali/ (uji "penanda bawaan" di
+// kesiapanIsiDataAnak.test.js ikut disesuaikan).
+export const ISI_DATA_ANAK_SIAP = true;
 
 const SEMUA_MENU_WALI = [
   { kode: 'beranda', label: 'Beranda', path: URL_WALI, ikon: IconHome, ponsel: true, desktop: true },
