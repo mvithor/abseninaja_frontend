@@ -39,14 +39,24 @@ const angkaTotalRealisasi = (total) => [
   { label: 'Terlaksana', nilai: formatPersen(total.persen_terealisasi), bantu: 'terlaksana dibanding jatuh tempo' },
 ];
 
-const LaporanRealisasi = ({ peran, userId, semesterId }) => {
+const LaporanRealisasi = ({
+  peran, userId, semesterId, tingkatId,
+}) => {
   const [rentang, setRentang] = useState(KOSONG);
   const [draf, setDraf] = useState(KOSONG);
   const [galatRentang, setGalatRentang] = useState(null);
   const [halaman, setHalaman] = useState(0);
   // Isian dipasang ulang saat dikosongkan, supaya ketikan tanggal yang tidak sah ikut hilang.
   const [versiIsian, setVersiIsian] = useState(0);
-  const pilihan = { semesterId, dari: rentang.dari || null, sampai: rentang.sampai || null };
+  // Saringan tingkat berganti: kembali ke halaman pertama, rentang tanggal tetap.
+  const [tingkatLama, setTingkatLama] = useState(tingkatId);
+  if (tingkatLama !== tingkatId) {
+    setTingkatLama(tingkatId);
+    setHalaman(0);
+  }
+  const pilihan = {
+    semesterId, tingkatId, dari: rentang.dari || null, sampai: rentang.sampai || null,
+  };
   const kueri = useQuery({
     queryKey: kunciRealisasi(userId, peran, pilihan),
     queryFn: ({ signal }) => ambilRealisasi(axiosInstance, peran, pilihan, signal),
@@ -87,7 +97,7 @@ const LaporanRealisasi = ({ peran, userId, semesterId }) => {
       )}
       {galatRentang && <Alert severity="error" role="alert">{galatRentang}</Alert>}
 
-      <KerangkaLaporan kueri={kueri}>
+      <KerangkaLaporan kueri={kueri} peran={peran}>
         {(data) => {
           const halamanAman = Math.min(halaman, Math.max(0, Math.ceil(data.data.length / BARIS_PER_HALAMAN) - 1));
           return (
@@ -134,6 +144,7 @@ LaporanRealisasi.propTypes = {
   peran: PropTypes.oneOf(Object.keys(PERAN)).isRequired,
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterId: PropTypes.string,
+  tingkatId: PropTypes.number,
 };
 
 export default LaporanRealisasi;

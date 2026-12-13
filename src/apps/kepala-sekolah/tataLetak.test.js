@@ -28,16 +28,21 @@ const BERKAS = [
   join(SRC, 'views/dashboard/KepalaSekolah.jsx'),
   join(SRC, 'layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx'),
 ];
-const JSX_BERKAS = BERKAS.filter((b) => b.endsWith('.jsx'));
+// Layar Laporan Kalender dipakai portal kepala sekolah tetapi tinggal bersama di agenda-akademik (dipakai empat portal):
+// ikut pagar privasi, gaya, dan istilah. Pagar "hanya rute kepala" di bawah tidak berlaku untuknya.
+const BERKAS_BERSAMA = daftarBerkas('apps/agenda-akademik').filter((b) => /Laporan/.test(b.split('/').at(-1)));
+const BERKAS_GAYA = [...BERKAS, ...BERKAS_BERSAMA];
+const JSX_BERKAS = BERKAS_GAYA.filter((b) => b.endsWith('.jsx'));
 const nama = (b) => relative(SRC, b);
 
 describe('berkas dashboard kepala sekolah', () => {
   it('ada berkas yang diperiksa', () => {
     assert.ok(BERKAS.length >= 15, `hanya ${BERKAS.length} berkas`);
+    assert.ok(BERKAS_BERSAMA.length >= 8, `hanya ${BERKAS_BERSAMA.length} berkas bersama`);
   });
 
   it('tidak menulis data ke penyimpanan peramban atau konsol, dan tidak memakai HTML mentah', () => {
-    BERKAS.forEach((b) => {
+    BERKAS_GAYA.forEach((b) => {
       const isi = readFileSync(b, 'utf8');
       assert.doesNotMatch(isi, /localStorage|sessionStorage|indexedDB|IndexedDB|document\.cookie/, nama(b));
       assert.doesNotMatch(isi, /console\./, nama(b));
@@ -47,7 +52,7 @@ describe('berkas dashboard kepala sekolah', () => {
   });
 
   it('tanpa em dash dan tanpa kata "Anda" pada teks', () => {
-    BERKAS.forEach((b) => {
+    BERKAS_GAYA.forEach((b) => {
       const isi = readFileSync(b, 'utf8');
       assert.doesNotMatch(isi, /—/, `${nama(b)} memuat em dash`);
       assert.doesNotMatch(isi, /\bAnda\b|\banda\b/, `${nama(b)} memuat kata Anda`);
@@ -55,14 +60,14 @@ describe('berkas dashboard kepala sekolah', () => {
   });
 
   it('istilah "murid": kata siswa hanya pada nama variabel dan kunci API', () => {
-    BERKAS.forEach((b) => {
-      const sisa = readFileSync(b, 'utf8').replace(/\b(siswaId|siswa_id|siswaUuid|SISWA_TANPA_HARI_WAJIB|SISWA_HARI_WAJIB_SEDIKIT)\b/g, '');
+    BERKAS_GAYA.forEach((b) => {
+      const sisa = readFileSync(b, 'utf8').replace(/\b(siswaId|siswa_id|siswaUuid|SISWA_TANPA_HARI_WAJIB|SISWA_HARI_WAJIB_SEDIKIT|jumlah_siswa)\b/g, '');
       assert.doesNotMatch(sisa, /siswa/i, nama(b));
     });
   });
 
   it('tanpa bayangan, tanpa bobot huruf di luar 400 sampai 700, tanpa warna baru', () => {
-    BERKAS.forEach((b) => {
+    BERKAS_GAYA.forEach((b) => {
       const isi = readFileSync(b, 'utf8');
       assert.doesNotMatch(isi, /boxShadow:\s*(?!'none')\S/, `${nama(b)}: bayangan`);
       assert.doesNotMatch(isi, /elevation=/, `${nama(b)}: elevation`);
@@ -134,7 +139,7 @@ describe('menu dan rute kepala sekolah', () => {
     assert.ok(mulai > 0);
     const blokRute = router.slice(mulai, router.indexOf("path: 'dashboard/waka-kurikulum'"));
     assert.match(blokRute, /ProtectedRoute allowedRoles=\{\['pegawai'\]\} requirePortal="kepala-sekolah"/);
-    ['kehadiran-murid', 'murid-perlu-perhatian', 'kinerja-guru', 'laporan-bulanan', 'pmb', 'bantuan'].forEach((sub) => {
+    ['kehadiran-murid', 'murid-perlu-perhatian', 'kinerja-guru', 'laporan-bulanan', 'laporan-kalender', 'pmb', 'bantuan'].forEach((sub) => {
       assert.match(blokRute, new RegExp(`path: '${sub}'`), sub);
     });
     assert.match(blokRute, /path: '', element: <DashboardKepalaSekolah \/>/);
@@ -148,7 +153,7 @@ describe('menu dan rute kepala sekolah', () => {
   });
 
   it('tidak menyentuh berkas terlarang: telemetri dan konfigurasi tidak diimpor', () => {
-    BERKAS.forEach((b) => {
+    BERKAS_GAYA.forEach((b) => {
       const isi = readFileSync(b, 'utf8');
       assert.doesNotMatch(isi, /telemetri|ErrorBoundary|views\/landing/, nama(b));
     });

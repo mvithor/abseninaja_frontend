@@ -12,7 +12,7 @@ import {
   OPSI_KUERI_LAPORAN_KALENDER, PER_HALAMAN_MURID, ambilKehadiran, kunciKehadiran,
 } from './apiLaporanKalender';
 import {
-  PERAN, formatPersen, namaKelas, pilihanKelas,
+  PERAN, cakupanMurid, formatPersen, namaKelas, pilihanKelas,
 } from './aturanLaporanKalender';
 import { formatTanggal } from './aturanAgenda';
 
@@ -45,32 +45,49 @@ const KOLOM_MURID = [
   ...KOLOM_ANGKA,
 ];
 
-const angkaTotalKehadiran = (data) => [
+const angkaTotalKehadiran = (data, murid) => [
   { label: 'Murid', nilai: data.total.jumlah_siswa },
   { label: 'Hari sekolah', nilai: data.hari_sekolah, bantu: 'menurut kalender sekolah' },
-  { label: 'Alpa', nilai: data.total.alpa, bantu: 'jumlah hari, seluruh murid' },
+  { label: 'Alpa', nilai: data.total.alpa, bantu: `jumlah hari, ${murid}` },
   { label: 'Persen hadir', nilai: formatPersen(data.total.persen_hadir), bantu: `${data.total.hadir} dari ${data.total.hari_wajib} hari wajib` },
 ];
 
-const LaporanKehadiran = ({ peran, userId, semesterId }) => {
+const LaporanKehadiran = ({
+  peran, userId, semesterId, tingkatId, namaTingkat,
+}) => {
+  // Guru hanya melihat kelas walinya (ditentukan server).
+  const wali = peran === 'guru';
+  const tingkat = wali ? null : tingkatId ?? null;
   const [rincian, setRincian] = useState('kelas');
   const [kelasId, setKelasId] = useState('');
   const [halaman, setHalaman] = useState(0);
   const murid = rincian === 'murid';
+  // Saringan tingkat berganti: kelas yang dipilih bisa di luar tingkat itu.
+  const [tingkatLama, setTingkatLama] = useState(tingkat);
+  if (tingkatLama !== tingkat) {
+    setTingkatLama(tingkat);
+    setKelasId('');
+    setHalaman(0);
+  }
   const pilihan = {
-    semesterId, rincian, kelasId: murid ? kelasId || null : null, halaman: murid ? halaman + 1 : null,
+    semesterId, tingkatId: tingkat, rincian, kelasId: murid ? kelasId || null : null, halaman: murid ? halaman + 1 : null,
   };
   const kueri = useQuery({
     queryKey: kunciKehadiran(userId, peran, pilihan),
     queryFn: ({ signal }) => ambilKehadiran(axiosInstance, peran, pilihan, signal),
     enabled: Boolean(userId),
-    // Saat pindah halaman atau kelas, daftar lama tetap tampil; tidak pernah lintas akun atau semester.
+    // Saat pindah halaman atau kelas, daftar lama tetap tampil; tidak pernah lintas akun, semester, atau tingkat.
     placeholderData: (lama, kueriLama) => (
       kueriLama && kueriLama.queryKey[1] === userId && kueriLama.queryKey[4] === (semesterId ?? null)
-        && kueriLama.queryKey[5] === rincian ? lama : undefined
+        && kueriLama.queryKey[5] === tingkat && kueriLama.queryKey[6] === rincian ? lama : undefined
     ),
     ...OPSI_KUERI_LAPORAN_KALENDER,
   });
+
+  // Jumlah murid dapat menyusut di server: halaman dijepit ke halaman terakhir yang ada, lalu dimuat ulang.
+  const jumlahMurid = kueri.isPlaceholderData ? undefined : kueri.data?.murid?.total_data;
+  const halamanTerakhir = jumlahMurid === undefined ? null : Math.max(0, Math.ceil(jumlahMurid / PER_HALAMAN_MURID) - 1);
+  if (murid && halamanTerakhir !== null && halaman > halamanTerakhir) setHalaman(halamanTerakhir);
 
   const lihatMurid = (id) => {
     setRincian('murid');
@@ -85,19 +102,25 @@ const LaporanKehadiran = ({ peran, userId, semesterId }) => {
         <Button variant={murid ? 'contained' : 'outlined'} aria-pressed={murid} onClick={() => lihatMurid(kelasId)}>Per murid</Button>
       </Box>
 
-      <KerangkaLaporan kueri={kueri}>
+      <KerangkaLaporan kueri={kueri} peran={peran}>
         {(data) => {
           const opsiKelas = pilihanKelas(data.kelas);
+          const cakupan = cakupanMurid({
+            wali, kelasWali: data.kelas_wali, tingkatId: tingkat, namaTingkat,
+          });
           return (
             <>
               {data.sementara && (
                 <Alert severity="info">{`Semester masih berjalan. Angka dihitung sampai ${formatTanggal(data.sampai)} dan masih dapat berubah.`}</Alert>
               )}
-              <KartuBagian judul="Ringkasan seluruh sekolah">
-                <AngkaRingkas butir={angkaTotalKehadiran(data)} />
+              {wali && data.kelas_wali && (
+                <Typography variant="body2" color="text.secondary">{`Kelas wali: ${namaKelas(data.kelas_wali)}`}</Typography>
+              )}
+              <KartuBagian judul={cakupan.judul}>
+                <AngkaRingkas butir={angkaTotalKehadiran(data, cakupan.murid)} />
               </KartuBagian>
               {!murid && (
-                <KartuBagian judul="Rekap per kelas">
+                <KartuBagian judul={wali ? 'Rekap kelas' : 'Rekap per kelas'}>
                   {data.kelas.length === 0 ? <Alert severity="info">{PESAN_KEHADIRAN_KOSONG}</Alert> : (
                     <TabelLaporan
                       label="Kehadiran per kelas"
@@ -105,7 +128,7 @@ const LaporanKehadiran = ({ peran, userId, semesterId }) => {
                         kunci: 'aksi',
                         label: 'Rincian',
                         isi: (k) => (k.kelas_id === null ? '-' : (
-                          <Button size="small" onClick={() => lihatMurid(k.kelas_id)} aria-label={`Lihat murid ${namaKelas(k)}`}>Lihat murid</Button>
+                          <Button size="small" onClick={() => lihatMurid(wali ? '' : k.kelas_id)} aria-label={`Lihat murid ${namaKelas(k)}`}>Lihat murid</Button>
                         )),
                       }]}
                       baris={data.kelas}
@@ -116,27 +139,29 @@ const LaporanKehadiran = ({ peran, userId, semesterId }) => {
               )}
               {murid && data.murid && (
                 <KartuBagian judul="Rincian per murid">
-                  <Box sx={{ maxWidth: 260, mb: 1.5 }}>
-                    <CustomTextField
-                      select
-                      fullWidth
-                      id="kelas-laporan"
-                      label="Kelas"
-                      value={kelasId}
-                      onChange={(e) => lihatMurid(e.target.value)}
-                      slotProps={{ select: { displayEmpty: true } }}
-                    >
-                      <MenuItem value="">Semua kelas</MenuItem>
-                      {opsiKelas.map((k) => <MenuItem key={k.id} value={k.id}>{k.nama}</MenuItem>)}
-                    </CustomTextField>
-                  </Box>
+                  {!wali && (
+                    <Box sx={{ maxWidth: 260, mb: 1.5 }}>
+                      <CustomTextField
+                        select
+                        fullWidth
+                        id="kelas-laporan"
+                        label="Kelas"
+                        value={kelasId}
+                        onChange={(e) => lihatMurid(e.target.value)}
+                        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                      >
+                        <MenuItem value="">Semua kelas</MenuItem>
+                        {opsiKelas.map((k) => <MenuItem key={k.id} value={k.id}>{k.nama}</MenuItem>)}
+                      </CustomTextField>
+                    </Box>
+                  )}
                   {data.murid.total_data === 0 ? <Alert severity="info">{PESAN_MURID_KOSONG}</Alert> : (
                     <>
                       <TabelLaporan label="Kehadiran per murid" kolom={KOLOM_MURID} baris={data.murid.data} kunciBaris={(m) => m.siswa_id} />
                       <TablePagination
                         component="div"
                         count={data.murid.total_data}
-                        page={halaman}
+                        page={Math.min(halaman, halamanTerakhir ?? halaman)}
                         rowsPerPage={PER_HALAMAN_MURID}
                         rowsPerPageOptions={[PER_HALAMAN_MURID]}
                         onPageChange={(_e, baru) => setHalaman(baru)}
@@ -159,6 +184,8 @@ LaporanKehadiran.propTypes = {
   peran: PropTypes.oneOf(Object.keys(PERAN)).isRequired,
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterId: PropTypes.string,
+  tingkatId: PropTypes.number,
+  namaTingkat: PropTypes.string,
 };
 
 export default LaporanKehadiran;
