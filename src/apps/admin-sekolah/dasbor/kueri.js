@@ -1,8 +1,9 @@
 // Semua kueri dasbor admin di satu tempat: satu permintaan per sumber, dipakai bersama oleh blok yang membutuhkannya.
 // Tidak ada permintaan per baris, per kelas, atau per hari.
+import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
+import { opsiDaftarIzin, sesiAdminAktif } from '../opsiDaftarIzin.js';
 import { adalahBelumTersedia, ambilAtauBelumTersedia, galatBentuk, ulangiMuat } from './sumber/muat.js';
-import { JENIS_IZIN } from './sumber/izin.js';
 import { JALUR_SESI, petakanSesi } from './sumber/sesi.js';
 import { ambilRingkasan } from './sumber/ringkasan.js';
 import { ambilPeta } from './sumber/peta.js';
@@ -11,15 +12,9 @@ import { ambilKehadiran } from './sumber/statistik.js';
 const SEGAR_MS = 30_000;
 const SEGARKAN_MS = 60_000;
 
-/** Kunci dan bentuk data sama dengan hitungan di sidebar (useHitunganIzin), jadi keduanya berbagi satu permintaan. */
-export const kueriIzin = (jenis) => ({
-  queryKey: [JENIS_IZIN[jenis].kunci],
-  queryFn: async () => {
-    const res = await axiosInstance.get(JENIS_IZIN[jenis].daftar);
-    return Array.isArray(res.data.data) ? res.data.data : [];
-  },
-  staleTime: SEGAR_MS,
-});
+/** Definisi yang sama dengan hitungan di sidebar (useHitunganIzin), jadi keduanya berbagi satu permintaan. */
+export const kueriIzin = (jenis, aktif) => opsiDaftarIzin(axiosInstance, jenis, aktif);
+export const useSesiAdminAktif = () => useSelector((state) => sesiAdminAktif(state.user));
 
 // Endpoint yang belum terpasang tidak ditanya ulang tiap menit.
 const segar = (queryKey, queryFn) => ({

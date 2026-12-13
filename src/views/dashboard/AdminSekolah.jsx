@@ -4,13 +4,14 @@ import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import PageContainer from 'src/components/container/PageContainer';
 import IsiDasbor from 'src/apps/admin-sekolah/dasbor/IsiDasbor';
-import { kueriIzin, kueriSesi } from 'src/apps/admin-sekolah/dasbor/kueri';
+import { kueriIzin, kueriSesi, useSesiAdminAktif } from 'src/apps/admin-sekolah/dasbor/kueri';
 
 const AdminSekolah = () => {
   // Kueri yang sama dengan blok di bawah (tanpa permintaan tambahan): satu saja yang menjawab kode semester cukup
   // untuk menampilkan keterangan lengkap bertautan.
-  const { error: galatPerizinanSiswa } = useQuery(kueriIzin('murid'));
-  const { error: galatPerizinanPegawai } = useQuery(kueriIzin('pegawai'));
+  const aktif = useSesiAdminAktif();
+  const { error: galatPerizinanSiswa } = useQuery(kueriIzin('murid', aktif));
+  const { error: galatPerizinanPegawai } = useQuery(kueriIzin('pegawai', aktif));
   const { error: galatSesi } = useQuery(kueriSesi());
   const semesterKosong = [galatPerizinanSiswa, galatPerizinanPegawai, galatSesi].some(adalahTanpaSemesterAktif);
 

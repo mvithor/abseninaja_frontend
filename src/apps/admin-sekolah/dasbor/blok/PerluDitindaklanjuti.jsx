@@ -13,7 +13,7 @@ import { jamTampil, menitDiZona, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
 import { JENIS_IZIN, keteranganIzin, petakanIzin, urutkanIzin } from '../sumber/izin.js';
 import { urutkanSesi } from '../sumber/sesi.js';
-import { kueriIzin, kueriSesi } from '../kueri.js';
+import { kueriIzin, kueriSesi, useSesiAdminAktif } from '../kueri.js';
 import Kartu, { Keterangan } from '../umum/Kartu.jsx';
 import { PONSEL, useSekarang } from '../umum/layar.js';
 import DialogTolak from './DialogTolak.jsx';
@@ -120,8 +120,9 @@ BarisSesi.propTypes = { sesi: PropTypes.object.isRequired, onLihat: PropTypes.fu
 const PerluDitindaklanjuti = ({ onLihatSesi }) => {
   const zona = useSchoolTimezone();
   const sekarang = useSekarang();
-  const murid = useQuery(kueriIzin('murid'));
-  const pegawai = useQuery(kueriIzin('pegawai'));
+  const aktif = useSesiAdminAktif();
+  const murid = useQuery(kueriIzin('murid', aktif));
+  const pegawai = useQuery(kueriIzin('pegawai', aktif));
   const sesi = useQuery(kueriSesi());
   const [tab, setTab] = useState('semua');
   const [semua, setSemua] = useState(false);
