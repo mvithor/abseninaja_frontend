@@ -97,7 +97,7 @@ const TEKS_PERINGATAN = Object.freeze({
   DATA_GANDA: 'Ada catatan kehadiran ganda. Angka memakai catatan yang terakhir diperbarui.',
 });
 
-// Peringatan yang memuat jumlah (murid atau catatan kehadiran); jumlahnya adalah bilangan di awal teks server.
+// Peringatan yang memuat jumlah (murid, catatan kehadiran, atau jam pelajaran); jumlahnya bilangan di awal teks server.
 const TEKS_PERINGATAN_BERJUMLAH = Object.freeze({
   SISWA_TANPA_HARI_WAJIB: (jumlah) => (
     `${jumlah} murid yang baru masuk atau sudah keluar tidak punya hari wajib memindai, jadi tidak masuk angka utama.`
@@ -109,6 +109,11 @@ const TEKS_PERINGATAN_BERJUMLAH = Object.freeze({
   CATATAN_PADA_HARI_TIDAK_WAJIB_KELAS: (jumlah) => (
     `${jumlah} catatan kehadiran ada pada hari yang tidak wajib bagi kelas muridnya menurut agenda sekolah, `
     + 'jadi tidak dihitung, baik sebagai hadir maupun sebagai hari wajib.'
+  ),
+  // Jumlahnya jam pelajaran terjadwal yang terisi sesudah jam pulang, bukan guru.
+  CATATAN_PADA_SLOT_SESUDAH_JAM_PULANG: (jumlah) => (
+    `${jumlah} jam pelajaran sesudah jam pulang pada hari pulang cepat tetap diisi absensi mata pelajaran. `
+    + 'Isiannya tersimpan, tetapi jam itu tidak dihitung sebagai kewajiban guru.'
   ),
 });
 export const PESAN_TANPA_SEMESTER = (
