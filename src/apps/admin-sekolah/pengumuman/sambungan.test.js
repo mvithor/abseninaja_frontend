@@ -1,6 +1,6 @@
 // Sambungan komponen pengumuman: keadaan kartu (termasuk 404), teks polos, dan alur kirim ulang dengan kunci yang sama.
 import { readFileSync, readdirSync } from 'node:fs';
-import { before, beforeEach, describe, it } from 'node:test';
+import { before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { buatPenyimpanKunciKirim } from './aturan.js';
@@ -17,6 +17,8 @@ before(async () => {
     kartu: 'src/apps/admin-sekolah/pengumuman/KartuPengumuman.jsx',
     buat: 'src/apps/admin-sekolah/pengumuman/DialogBuatPengumuman.jsx',
     rincian: 'src/apps/admin-sekolah/pengumuman/DialogRincianPengumuman.jsx',
+    // Dibundel bersama, jadi generasi sesinya instans yang sama dengan yang dibaca komponen.
+    sesi: 'src/utils/cacheSesi.js',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default {};',
@@ -72,6 +74,14 @@ describe('kartu "Pengumuman sekolah"', () => {
     assert.deepEqual(globalThis.__toastPengumuman[0], { judul: 'Pengumuman dikirim', teks: 'Rapor' });
     assert.equal(globalThis.__toastPengumuman[1].judul, 'Pengumuman dijadwalkan');
     assert.match(globalThis.__toastPengumuman[1].teks, /^Ujian\. Dikirim /);
+  });
+
+  it('404 berpesan bisnis: tombol buat tetap aktif dan ada "Coba lagi"', () => {
+    kueri = { isError: true, isPending: false, error: galatHttp(404, { msg: 'Sekolah tidak ditemukan' }), data: undefined, refetch: () => {} };
+    const pohon = gambar();
+    assert.equal(tombolBuat(pohon).props.disabled, false);
+    assert.doesNotMatch(teksPohon(pohon), /Data belum tersedia/);
+    assert.match(teksPohon(pohon), /Coba lagi/);
   });
 
   it('404 tidak diulang dan tidak ditanya ulang saat difokuskan; galat lain tetap', () => {
@@ -226,5 +236,238 @@ describe('dialog rincian: tindakan menurut status', () => {
     nanti.bongkar();
     data.bolehKirimUlangPada = new Date(Date.now() - 1000).toISOString();
     assert.equal(tombol(buka().render())['Kirim ulang ke yang belum membaca'].disabled, false);
+  });
+});
+
+describe('dialog buat: sasaran, pratinjau, dan kunci (T1, T6, M5, M6)', () => {
+  const kirim = [];
+  let opsiMutasi;
+  let kelas;
+  let tingkat;
+  let pratinjau;
+
+  beforeEach(() => {
+    kirim.length = 0;
+    kelas = { data: [{ id: 1, nama_kelas: 'X RPL 1' }, { id: 2, nama_kelas: 'X DKV 1' }] };
+    tingkat = { data: [{ id: 10, nama_tingkat: 'X' }] };
+    pratinjau = { data: { total: 40, wali: 40, murid: 0, guru: 0 }, isFetching: false, fetchStatus: 'idle' };
+    globalThis.__uji = {
+      state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
+      queryClient: { invalidateQueries: () => {} },
+      useQuery: ({ queryKey }) => ({ kelasOptions: kelas, tingkatOptions: tingkat }[queryKey[0]] ?? pratinjau),
+      useMutation: (opsi) => {
+        opsiMutasi = opsi;
+        return { isPending: false, mutate: (variabel) => kirim.push(variabel) };
+      },
+    };
+  });
+
+  let n;
+  const buka = () => {
+    n = 0;
+    return renderDangkal(mod.buat.default, {
+      open: true, onClose: () => {}, penyimpanKunci: buatPenyimpanKunciKirim(() => `kunci-${(n += 1)}`), onBerhasil: () => {},
+    });
+  };
+  const satu = (dialog, cocok) => cariSemua(dialog.render(), cocok)[0];
+  const radio = (dialog, nama, value) => satu(dialog, (el, k) => k === 'RadioGroup' && el.props.name === nama).props.onChange({ target: { value } });
+  const kotakKelas = (dialog) => satu(dialog, (_el, k) => k === 'Autocomplete').props;
+  const pesan = (dialog) => cariSemua(dialog.render(), (_el, k) => k === 'GalatIsian').map((el) => el.props.pesan).filter(Boolean);
+  const tombolKirim = (dialog) => satu(dialog, (el, k) => k === 'Button' && el.props.variant === 'contained').props;
+  const teksPenerima = (dialog) => teksPohon(satu(dialog, (el, k) => k === 'Typography' && el.props.role === 'status'));
+  const isiWajib = (dialog) => {
+    satu(dialog, (el, k) => k === 'TextField' && el.props.id === 'pgm-judul').props.onChange({ target: { value: 'Rapor' } });
+    satu(dialog, (el, k) => k === 'TextField' && el.props.id === 'pgm-isi').props.onChange({ target: { value: 'Sabtu.' } });
+    satu(dialog, (_el, k) => k === 'Checkbox').props.onChange({ target: { checked: true } });
+  };
+  const pilihKelas = (dialog, ...ids) => kotakKelas(dialog).onChange(null, ids.map((id) => ({ id })));
+
+  it('ganti cakupan mengosongkan pilihan: kelas lama tidak kembali', () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    radio(dialog, 'pgm-cakupan', 'kelas');
+    pilihKelas(dialog, 1);
+    radio(dialog, 'pgm-cakupan', 'semua');
+    radio(dialog, 'pgm-cakupan', 'kelas');
+    assert.deepEqual(kotakKelas(dialog).value, []);
+    tombolKirim(dialog).onClick();
+    assert.equal(kirim.length, 0);
+    assert.ok(pesan(dialog).includes('Pilih minimal satu kelas.'));
+  });
+
+  it('kelas yang hilang dari daftar tidak pernah dikirim diam-diam', () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    radio(dialog, 'pgm-cakupan', 'kelas');
+    pilihKelas(dialog, 1, 2);
+    kelas = { data: [{ id: 2, nama_kelas: 'X DKV 1' }] };
+    tombolKirim(dialog).onClick();
+    assert.equal(kirim.length, 0);
+    assert.ok(pesan(dialog).some((p) => p.startsWith('Sebagian kelas')));
+    assert.deepEqual(kotakKelas(dialog).value.map((k) => k.id), [2]);
+    tombolKirim(dialog).onClick();
+    assert.deepEqual(kirim[0].badan.kelas_id, [2]);
+  });
+
+  it('daftar gagal dimuat menahan kiriman walau ada id tersimpan', () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    radio(dialog, 'pgm-cakupan', 'kelas');
+    pilihKelas(dialog, 1);
+    kelas = { data: undefined, isError: true, refetch: () => {} };
+    assert.deepEqual(kotakKelas(dialog).value, []);
+    tombolKirim(dialog).onClick();
+    assert.equal(kirim.length, 0);
+    assert.ok(pesan(dialog).some((p) => p.startsWith('Daftar kelas belum termuat')));
+  });
+
+  it('409 IDEMPOTENSI_BERBEDA melepas kunci: kiriman berikut memakai kunci baru', async () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    tombolKirim(dialog).onClick();
+    const konteks = await opsiMutasi.onMutate(kirim[0]);
+    opsiMutasi.onError(galatHttp(409, { kode: 'IDEMPOTENSI_BERBEDA' }), kirim[0], konteks);
+    opsiMutasi.onSettled();
+    tombolKirim(dialog).onClick();
+    assert.deepEqual(kirim.map((k) => k.kunci), ['kunci-1', 'kunci-2']);
+  });
+
+  it('jawaban yang tiba sesudah sesi berganti diabaikan', async () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    tombolKirim(dialog).onClick();
+    const konteks = await opsiMutasi.onMutate(kirim[0]);
+    mod.sesi.naikkanGenerasiSesi();
+    opsiMutasi.onError(galatHttp(422, { kode: 'TANPA_PENERIMA' }), kirim[0], konteks);
+    assert.deepEqual(pesan(dialog), []);
+  });
+
+  it('selama penundaan, pratinjau lama tidak ditampilkan sebagai jumlah pilihan baru', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const dialog = buka();
+      satu(dialog, (_el, k) => k === 'Checkbox').props.onChange({ target: { checked: true } });
+      assert.equal(teksPenerima(dialog), 'Menghitung penerima...');
+      mock.timers.tick(400);
+      assert.match(teksPenerima(dialog), /^Penerima: 40 orang/);
+      cariSemua(dialog.render(), (_el, k) => k === 'Checkbox')[2].props.onChange({ target: { checked: true } });
+      assert.equal(teksPenerima(dialog), 'Menghitung penerima...');
+      mock.timers.tick(400);
+      pratinjau = { data: undefined, isFetching: false, fetchStatus: 'paused' };
+      assert.match(teksPenerima(dialog), /^Sedang luring/);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it('lebih dari 200 kelas: pesan tampil tanpa menekan kirim, pratinjau tidak dihitung', () => {
+    kelas = { data: Array.from({ length: 201 }, (_, i) => ({ id: i + 1, nama_kelas: `K${i + 1}` })) };
+    const dialog = buka();
+    isiWajib(dialog);
+    radio(dialog, 'pgm-cakupan', 'kelas');
+    pilihKelas(dialog, ...kelas.data.map((k) => k.id));
+    assert.ok(pesan(dialog).some((p) => p.includes('200 kelas')));
+    assert.match(teksPenerima(dialog), /melebihi batas/);
+    tombolKirim(dialog).onClick();
+    assert.equal(kirim.length, 0);
+  });
+
+  it('pemilih tanggal dibatasi 365 hari; kelompok bergalat bertaut ke pesannya', () => {
+    const dialog = buka();
+    radio(dialog, 'pgm-waktu', 'jadwal');
+    const { minDate, maxDate } = satu(dialog, (_el, k) => k === 'IsianTanggalString').props;
+    assert.equal(Math.round((maxDate - minDate) / 86400000), 365);
+    tombolKirim(dialog).onClick();
+    const kelompok = cariSemua(dialog.render(), (el, k) => k === 'Box' && el.props.component === 'fieldset');
+    assert.deepEqual(kelompok.map((el) => el.props['aria-describedby']), ['pgm-galat-tujuan', undefined, 'pgm-galat-jadwal']);
+  });
+});
+
+describe('dialog rincian: konfirmasi, penguncian, dan sesi (T2, T6, M3, M4, M7)', () => {
+  const kirim = [];
+  let data;
+  let opsiMutasi;
+  let sibuk;
+  let ditutup;
+
+  beforeEach(() => {
+    kirim.length = 0;
+    sibuk = false;
+    ditutup = 0;
+    data = { ...BUTIR, judul: 'Rapor', isi: 'Sabtu.', tingkatId: null, kelas: [], perTujuan: [], penerima: 10, dibaca: 4, bolehKirimUlangPada: null };
+    globalThis.__uji = {
+      state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
+      queryClient: { invalidateQueries: () => Promise.resolve() },
+      useQuery: ({ queryKey }) => (queryKey[0] === 'pengumuman-admin' ? { data, isPending: false, isError: false } : { data: undefined }),
+      useMutation: (opsi) => {
+        opsiMutasi = opsi;
+        return { isPending: sibuk, variables: { jenis: 'tarik' }, mutate: (variabel) => kirim.push(variabel) };
+      },
+    };
+  });
+
+  const buka = () => renderDangkal(mod.rincian.default, { open: true, onClose: () => { ditutup += 1; }, id: 7 });
+  const lembar = (dialog, i) => cariSemua(dialog.render(), (_el, k) => k === 'DialogDasbor')[i].props;
+  const tombol = (dialog, i = 0) => Object.fromEntries(
+    cariSemua([lembar(dialog, i).batal, lembar(dialog, i).utama], (_el, k) => k === 'Button').map((el) => [teksPohon(el), el.props]),
+  );
+  const KASUS = [
+    ['terjadwal', 'Batalkan pengumuman', 'Ya, batalkan', 'batalkan'],
+    ['terkirim', 'Tarik pengumuman', 'Ya, tarik', 'tarik'],
+    ['terkirim', 'Kirim ulang ke yang belum membaca', 'Ya, kirim ulang', 'kirimUlang'],
+  ];
+
+  it('setiap tindakan menunggu konfirmasi yang menyebut judul, dan klik ganda mengirim sekali', () => {
+    for (const [status, pemicu, ya, jenis] of KASUS) {
+      kirim.length = 0;
+      data.status = status;
+      const dialog = buka();
+      tombol(dialog)[pemicu].onClick();
+      assert.equal(kirim.length, 0, jenis);
+      assert.equal(lembar(dialog, 1).open, true, jenis);
+      assert.match(teksPohon(lembar(dialog, 1).children), /"Rapor"/, jenis);
+      const { onClick } = tombol(dialog, 1)[ya];
+      onClick();
+      onClick();
+      assert.deepEqual(kirim, [{ jenis }]);
+    }
+  });
+
+  it('konfirmasi kirim ulang menyebut jumlah yang belum membaca; fokus awal pada tombol aman berketerangan', () => {
+    data.status = 'terkirim';
+    const dialog = buka();
+    tombol(dialog)['Kirim ulang ke yang belum membaca'].onClick();
+    assert.match(teksPohon(lembar(dialog, 1).children), /ke 6 penerima yang belum membaca/);
+    const aman = tombol(dialog, 1).Kembali;
+    assert.equal(aman.autoFocus, true);
+    assert.equal(aman['aria-describedby'], lembar(dialog, 1).children.props.id);
+  });
+
+  it('selama tindakan berjalan dialog tidak bisa ditutup', () => {
+    data.status = 'terkirim';
+    sibuk = true;
+    const dialog = buka();
+    assert.equal(lembar(dialog, 0).sibuk, true);
+    assert.equal(tombol(dialog).Tutup.disabled, true);
+    assert.equal(ditutup, 0);
+  });
+
+  it('jawaban yang tiba sesudah sesi berganti diabaikan; sesi yang sama ditampilkan', async () => {
+    const hasil = (dialog) => teksPohon(cariSemua(dialog.render(), (el, k) => k === 'Typography' && el.props.role === 'status')[0]);
+    const sama = buka();
+    sama.render();
+    let konteks = await opsiMutasi.onMutate({ jenis: 'tarik' });
+    opsiMutasi.onSuccess(null, { jenis: 'tarik' }, konteks);
+    assert.equal(hasil(sama), 'Pengumuman ditarik.');
+
+    const basi = buka();
+    basi.render();
+    konteks = await opsiMutasi.onMutate({ jenis: 'tarik' });
+    mod.sesi.naikkanGenerasiSesi();
+    opsiMutasi.onSuccess(null, { jenis: 'tarik' }, konteks);
+    opsiMutasi.onError(galatHttp(409, { kode: 'STATUS_TIDAK_SESUAI' }), { jenis: 'tarik' }, konteks);
+    assert.equal(hasil(basi), '');
+    assert.equal(lembar(basi, 0).galat, null);
+    assert.equal(opsiMutasi.retry, 0);
   });
 });

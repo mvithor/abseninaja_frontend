@@ -1,6 +1,7 @@
 // Permintaan pengumuman admin sekolah (kontrak E). Klien disuntikkan, jadi teruji tanpa jaringan.
 // Satu permintaan per sumber: daftar tidak pernah memanggil rincian per butir.
-import { bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian } from './aturan.js';
+import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
+import { bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian, bacaTerbuat, pastikanBukanHalaman } from './aturan.js';
 
 export const JALUR_PENGUMUMAN = '/api/v1/admin-sekolah/pengumuman';
 export const KUNCI_PENGUMUMAN = 'pengumuman-admin';
@@ -16,8 +17,8 @@ export const ulangPengumuman = (jumlahGagal, galat) => {
   return jumlahGagal < 2;
 };
 
-/** Endpoint yang belum terpasang (404) tidak ditanya ulang saat jendela difokuskan atau jaringan tersambung lagi. */
-const selainBelumAda = (kueri) => kueri.state.error?.response?.status !== 404;
+/** Endpoint yang belum terpasang tidak ditanya ulang saat jendela difokuskan atau jaringan tersambung lagi. */
+const selainBelumAda = (kueri) => !adalahEndpointBelumAda(kueri.state.error);
 
 export const opsiDaftar = (klien) => ({
   queryKey: [...KUNCI_DAFTAR],
@@ -42,17 +43,17 @@ export const opsiPratinjau = (klien, param) => ({
 });
 
 export const kirimPengumuman = async (klien, badan, kunci) => (
-  (await klien.post(JALUR_PENGUMUMAN, badan, { headers: { 'Idempotency-Key': kunci } })).data?.data ?? null
+  bacaTerbuat((await klien.post(JALUR_PENGUMUMAN, badan, { headers: { 'Idempotency-Key': kunci } })).data)
 );
 
 /** `jenis`: 'batalkan' (terjadwal), 'tarik' (terkirim), atau 'kirimUlang'. */
 export async function jalankanTindakan(klien, jenis, id) {
   if (jenis === 'batalkan') {
-    await klien.delete(jalurSatu(id));
+    pastikanBukanHalaman((await klien.delete(jalurSatu(id))).data);
     return null;
   }
   if (jenis === 'tarik') {
-    await klien.post(`${jalurSatu(id)}/tarik`);
+    pastikanBukanHalaman((await klien.post(`${jalurSatu(id)}/tarik`)).data);
     return null;
   }
   if (jenis === 'kirimUlang') return bacaDiantrekan((await klien.post(`${jalurSatu(id)}/kirim-ulang`)).data);

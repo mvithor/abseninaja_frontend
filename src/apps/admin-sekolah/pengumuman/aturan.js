@@ -1,8 +1,12 @@
 // Aturan murni pengumuman admin sekolah (kontrak E, beku). Tanpa React dan tanpa jaringan. Uji: aturan.test.js.
-import { klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
+import { adalahEndpointBelumAda, klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
 
 export const MAKS_JUDUL = 80;
 export const MAKS_ISI = 500;
+// Batas backend (src/pengumuman/aturan.js: BATAS_KELAS, BATAS_JADWAL_HARI); tidak tertulis di kontrak E.
+export const MAKS_KELAS = 200;
+export const MAKS_HARI_JADWAL = 365;
+const HARI_MS = 86400000;
 
 export const TUJUAN = Object.freeze([
   Object.freeze({ nilai: 'wali', label: 'Wali murid', sebutan: 'wali' }),
@@ -26,7 +30,9 @@ const ZONA_BAWAAN = 'Asia/Jakarta';
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 const pemformat = new Map();
-function pemformatZona(zona) {
+function pemformatZona(zonaMasuk) {
+  // `timeZone: undefined` diam-diam berarti zona mesin, jadi zona kosong dijatuhkan ke zona bawaan sekolah.
+  const zona = typeof zonaMasuk === 'string' && zonaMasuk.trim() ? zonaMasuk.trim() : ZONA_BAWAAN;
   let f = pemformat.get(zona);
   if (!f) {
     const opsi = { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' };
@@ -57,7 +63,7 @@ const selisihZona = (ms, zona) => {
 /** "2027-01-26" + "07.00" (atau "07:00") di zona sekolah -> ISO UTC. `null` bila tidak lengkap atau tanggalnya tidak ada. */
 export function keIsoSekolah(tanggal, jam, zona) {
   const t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(tanggal ?? ''));
-  const j = /^(\d{2})[:.](\d{2})/.exec(String(jam ?? ''));
+  const j = /^(\d{2})[:.](\d{2})(?:[:.]\d{2})?$/.exec(String(jam ?? ''));
   if (!t || !j) return null;
   const [tahun, bulan, hari] = [Number(t[1]), Number(t[2]), Number(t[3])];
   const [pukul, menit] = [Number(j[1]), Number(j[2])];
@@ -112,6 +118,21 @@ const rapikanTujuan = (tujuan) => TUJUAN.map((t) => t.nilai).filter((nilai) => A
 const urutId = (ids) => [...ids].sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }));
 const adaNilai = (nilai) => nilai !== null && nilai !== undefined && nilai !== '';
 
+/** Batas backend yang pesannya tampil begitu terlampaui, tanpa menunggu tombol kirim. */
+export function galatBatas(isian, { zona = ZONA_BAWAAN, sekarang = Date.now() } = {}) {
+  const galat = {};
+  if (isian.cakupan === 'kelas' && isian.kelasIds?.length > MAKS_KELAS) {
+    galat.kelas = `Paling banyak ${MAKS_KELAS} kelas sekali kirim. Kurangi pilihan atau pakai cakupan Semua.`;
+  }
+  if (isian.waktu === 'jadwal') {
+    const iso = keIsoSekolah(isian.tanggal, isian.jam, zona);
+    if (iso && Date.parse(iso) > sekarang + MAKS_HARI_JADWAL * HARI_MS) {
+      galat.jadwal = `Jadwal paling jauh ${MAKS_HARI_JADWAL} hari dari sekarang.`;
+    }
+  }
+  return galat;
+}
+
 /** @returns objek galat per bidang; kosong berarti sah. */
 export function validasiIsian(isian, { zona = ZONA_BAWAAN, sekarang = Date.now() } = {}) {
   const galat = {};
@@ -129,7 +150,42 @@ export function validasiIsian(isian, { zona = ZONA_BAWAAN, sekarang = Date.now()
     if (!iso) galat.jadwal = 'Isi tanggal dan jam pengiriman.';
     else if (Date.parse(iso) <= sekarang) galat.jadwal = 'Waktu jadwal sudah lewat. Pilih waktu yang akan datang.';
   }
-  return galat;
+  return { ...galat, ...galatBatas(isian, { zona, sekarang }) };
+}
+
+/** Pilihan tingkat dan kelas sebagaimana tampil: hanya yang ada pada daftar termuat. */
+export function pilihanTampil(isian, { tingkat, kelas }) {
+  const ada = (daftar, id) => Array.isArray(daftar) && daftar.some((butir) => butir.id === id);
+  return { tingkatId: ada(tingkat, isian.tingkatId) ? isian.tingkatId : '', kelasIds: (isian.kelasIds ?? []).filter((id) => ada(kelas, id)) };
+}
+
+/**
+ * Sebelum kirim: setiap tingkat atau kelas yang akan dikirim harus ada pada daftar yang termuat, supaya tidak ada
+ * sasaran yang tidak terlihat di formulir. `null` bila cocok; selain itu pesan dan `perubahan` yang membuang sisanya.
+ */
+export function periksaPilihan(isian, daftar) {
+  const tampil = pilihanTampil(isian, daftar);
+  if (isian.cakupan === 'tingkat' && adaNilai(isian.tingkatId) && tampil.tingkatId !== isian.tingkatId) {
+    if (!Array.isArray(daftar.tingkat)) return { bidang: 'tingkat', perubahan: null, pesan: 'Daftar tingkat belum termuat. Coba lagi sesudah daftarnya tampil.' };
+    return { bidang: 'tingkat', perubahan: { tingkatId: '' }, pesan: 'Tingkat yang dipilih tidak ada lagi di daftar. Pilih ulang.' };
+  }
+  if (isian.cakupan === 'kelas' && tampil.kelasIds.length !== (isian.kelasIds?.length ?? 0)) {
+    if (!Array.isArray(daftar.kelas)) return { bidang: 'kelas', perubahan: null, pesan: 'Daftar kelas belum termuat. Coba lagi sesudah daftarnya tampil.' };
+    return { bidang: 'kelas', perubahan: { kelasIds: tampil.kelasIds }, pesan: 'Sebagian kelas yang dipilih tidak ada lagi di daftar. Periksa pilihan lalu kirim lagi.' };
+  }
+  return null;
+}
+
+// Hanya elemen yang bisa difokuskan: pembungkus FormControl pemilih tanggal dan jam juga membawa aria-invalid.
+const ISIAN_GALAT = 'input[aria-invalid="true"], textarea[aria-invalid="true"], [role="combobox"][aria-invalid="true"]';
+
+/**
+ * Isian yang difokuskan sesudah galat: galat pertama menurut urutan layar; bila itu sebuah kelompok, isian bergalat
+ * di dalamnya.
+ */
+export function sasaranGalat(akar) {
+  const pertama = akar?.querySelector(`${ISIAN_GALAT}, [data-galat="true"]`) ?? null;
+  return pertama?.querySelector?.(ISIAN_GALAT) ?? pertama;
 }
 
 /** Badan POST /pengumuman. Urutan larik tetap supaya isian yang sama menghasilkan badan yang sama persis. */
@@ -156,7 +212,7 @@ export function paramPratinjau(isian) {
     param.tingkat_id = String(isian.tingkatId);
   }
   if (isian.cakupan === 'kelas') {
-    if (!(isian.kelasIds?.length > 0)) return null;
+    if (!(isian.kelasIds?.length > 0) || isian.kelasIds.length > MAKS_KELAS) return null;
     param.kelas_id = urutId(isian.kelasIds).join(',');
   }
   return param;
@@ -232,13 +288,31 @@ export function bacaRincian(badan) {
   };
 }
 
+/** Cacah yang benar-benar dikirim server. `Number(null)` dan `Number('')` bernilai 0, jadi keduanya ditolak. */
+const cacahSah = (nilai) => (typeof nilai === 'number' || (typeof nilai === 'string' && nilai.trim() !== ''))
+  && Number.isFinite(Number(nilai)) && Number(nilai) >= 0;
+
 export function bacaPratinjau(badan) {
   const d = badan?.data;
-  if (!objek(d) || !Number.isFinite(Number(d.total))) throw galatBentuk();
+  if (!objek(d) || !cacahSah(d.total)) throw galatBentuk();
   return { total: angka(d.total), wali: angka(d.wali), murid: angka(d.murid), guru: angka(d.guru) };
 }
 
-export const bacaDiantrekan = (badan) => angka(badan?.data?.diantrekan);
+export function bacaDiantrekan(badan) {
+  if (!cacahSah(badan?.data?.diantrekan)) throw galatBentuk();
+  return Number(badan.data.diantrekan);
+}
+
+/** Jawaban POST /pengumuman: `{ data }` berisi pengumuman yang dibuat. Selain itu belum tentu terkirim. */
+export function bacaTerbuat(badan) {
+  if (!objek(badan?.data) || !adaNilai(badan.data.id)) throw galatBentuk();
+  return badan.data;
+}
+
+/** Batalkan dan tarik: kontrak tidak menetapkan isi jawaban, tetapi teks (mis. halaman HTML proksi) bukan jawaban. */
+export function pastikanBukanHalaman(badan) {
+  if (typeof badan === 'string' && badan.trim() !== '') throw galatBentuk();
+}
 
 // ---------------------------------------------------------------------------------------------
 // Teks tampil
@@ -303,7 +377,8 @@ const GALAT_KODE = Object.freeze({
   TIDAK_DITEMUKAN: { pesan: 'Pengumuman tidak ditemukan. Periksa daftar pengumuman.', muatUlang: true },
   IDEMPOTENSI_BERBEDA: { pesan: 'Kiriman ini bentrok dengan kiriman sebelumnya. Periksa daftar pengumuman, lalu kirim lagi bila belum ada.', muatUlang: true, gantiKunci: true },
   STATUS_TIDAK_SESUAI: { pesan: 'Status pengumuman sudah berubah. Data dimuat ulang.', muatUlang: true },
-  BATAS_HARIAN: { pesan: 'Batas pengumuman hari ini sudah tercapai. Coba lagi besok.' },
+  // Backend menghitung batas per hari pengiriman, bukan hari pembuatan.
+  BATAS_HARIAN: { pesan: 'Batas pengumuman untuk hari pengiriman itu sudah tercapai. Jadwalkan di hari lain.' },
   TERLALU_SERING: { pesan: 'Terlalu sering. Tunggu beberapa saat, lalu coba lagi.' },
 });
 
@@ -315,7 +390,8 @@ export function petaGalat(galat, aksi = 'muat') {
   const { hasilTidakPasti, status, kode } = klasifikasiHasilTidakPasti(galat);
   const dasar = { kode, status, bidang: null, muatUlang: false, gantiKunci: false, belumTersedia: false };
   if (kode && Object.hasOwn(GALAT_KODE, kode)) return { ...dasar, ...GALAT_KODE[kode] };
-  if (status === 404) return { ...dasar, belumTersedia: true, pesan: `${PESAN_BELUM_TERSEDIA}. Fitur ini belum ada di server yang dipakai.` };
+  // Hanya 404 penanda endpoint belum terpasang; 404 bisnis (berpesan atau berkode lain) tidak mematikan fitur.
+  if (adalahEndpointBelumAda(galat)) return { ...dasar, belumTersedia: true, pesan: `${PESAN_BELUM_TERSEDIA}. Fitur ini belum ada di server yang dipakai.` };
   if (status === 403) return { ...dasar, pesan: 'Akun ini tidak berhak mengelola pengumuman.' };
   if (status === 429) return { ...dasar, pesan: GALAT_KODE.TERLALU_SERING.pesan };
   if (status !== null && status >= 400 && status < 500) return { ...dasar, pesan: 'Permintaan ditolak server. Muat ulang halaman lalu coba lagi.' };

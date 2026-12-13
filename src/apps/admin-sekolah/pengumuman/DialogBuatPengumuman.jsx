@@ -17,8 +17,9 @@ import useDebouncedValue from '../../../hooks/useDebouncedValue.js';
 import { TZ_LABEL, useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { opsiKelasDropdown, opsiTingkat } from '../opsiDropdown.js';
 import {
-  CAKUPAN, MAKS_ISI, MAKS_JUDUL, TUJUAN, bentukBadan, formatWaktu, hariIni, isianAwal, keIsoSekolah, paramPratinjau,
-  petaGalat, teksPratinjau, validasiIsian,
+  CAKUPAN, MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, MAKS_KELAS, TUJUAN, bentukBadan, formatWaktu, galatBatas, hariIni,
+  isianAwal, keIsoSekolah, paramPratinjau, periksaPilihan, petaGalat, pilihanTampil, sasaranGalat, teksPratinjau,
+  validasiIsian,
 } from './aturan.js';
 import { KUNCI_DAFTAR, kirimPengumuman, opsiPratinjau } from './api.js';
 import DialogDasbor from '../dasbor/umum/DialogDasbor.jsx';
@@ -49,6 +50,8 @@ BarisBawah.propTypes = { id: PropTypes.string, galat: PropTypes.string, panjang:
 
 /** Gagal memuat pilihan tingkat atau kelas: pesan dan tombol coba lagi. */
 const GalatPilihan = ({ kueri, pesan }) => {
+  // Saat luring kueri dijeda TanStack: bukan galat, tetapi daftarnya juga tidak akan datang.
+  if (kueri.fetchStatus === 'paused' && !kueri.data) return <GalatIsian pesan="Sedang luring. Daftar dimuat saat tersambung lagi." />;
   if (!kueri.isError) return null;
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -67,6 +70,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const [isian, setIsian] = useState(isianAwal);
   const [sudahCoba, setSudahCoba] = useState(false);
   const [galatServer, setGalatServer] = useState(null);
+  const [galatPilihan, setGalatPilihan] = useState(null);
   const [fokusGalat, setFokusGalat] = useState(0);
   const isiRef = useRef(null);
   const sedangKirim = useRef(false);
@@ -74,13 +78,14 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const ubah = (perubahan) => {
     setIsian((lama) => ({ ...lama, ...perubahan }));
     setGalatServer(null);
+    setGalatPilihan(null);
   };
 
   const tingkat = useQuery(opsiTingkat(axiosInstance, { enabled: open && isian.cakupan === 'tingkat' }));
   const kelas = useQuery(opsiKelasDropdown(axiosInstance, { enabled: open && isian.cakupan === 'kelas' }));
 
   // Ditunda sebagai teks supaya objek baru dengan isi sama tidak mengulang penundaan.
-  const paramKini = JSON.stringify(paramPratinjau(isian));
+  const paramKini = JSON.stringify(paramPratinjau({ ...isian, ...pilihanTampil(isian, { tingkat: tingkat.data, kelas: kelas.data }) }));
   const paramTunda = useDebouncedValue(paramKini, 400);
   const param = JSON.parse(paramTunda);
   const pratinjau = useQuery({ ...opsiPratinjau(axiosInstance, param), enabled: open && param !== null });
@@ -105,7 +110,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
 
   useEffect(() => {
     if (fokusGalat === 0) return;
-    const sasaran = isiRef.current?.querySelector('[aria-invalid="true"], [data-galat="true"]');
+    const sasaran = sasaranGalat(isiRef.current);
     sasaran?.scrollIntoView?.({ block: 'nearest' });
     sasaran?.focus?.();
   }, [fokusGalat]);
@@ -118,13 +123,25 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
       setFokusGalat((n) => n + 1);
       return;
     }
+    const takCocok = periksaPilihan(isian, { tingkat: tingkat.data, kelas: kelas.data });
+    if (takCocok) {
+      if (takCocok.perubahan) setIsian((lama) => ({ ...lama, ...takCocok.perubahan }));
+      setGalatPilihan(takCocok);
+      setFokusGalat((n) => n + 1);
+      return;
+    }
     sedangKirim.current = true;
     const badan = bentukBadan(isian, zona);
     mutasi.mutate({ badan, kunci: penyimpanKunci.untuk(badan) });
   };
 
-  const galatLokal = sudahCoba ? validasiIsian(isian, { zona }) : {};
-  const galatBidang = (nama) => galatLokal[nama] ?? (galatServer?.bidang === nama ? galatServer.pesan : undefined);
+  const galatLokal = sudahCoba ? validasiIsian(isian, { zona }) : galatBatas(isian, { zona });
+  const galatBidang = (nama) => (
+    (galatPilihan?.bidang === nama ? galatPilihan.pesan : undefined)
+    ?? galatLokal[nama]
+    ?? (galatServer?.bidang === nama ? galatServer.pesan : undefined)
+  );
+  const idGalat = (nama) => (galatBidang(nama) ? `pgm-galat-${nama}` : undefined);
   const galatUmum = galatServer && !galatServer.bidang ? galatServer.pesan : undefined;
 
   const terjadwal = isian.waktu === 'jadwal';
@@ -133,8 +150,11 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const daftarTingkat = Array.isArray(tingkat.data) ? tingkat.data : [];
 
   let teksPenerima = 'Pilih tujuan dan cakupan untuk melihat jumlah penerima.';
-  if (paramKini !== 'null') {
-    if (paramKini !== paramTunda || pratinjau.isFetching) teksPenerima = 'Menghitung penerima...';
+  if (isian.cakupan === 'kelas' && isian.kelasIds.length > MAKS_KELAS) teksPenerima = 'Jumlah penerima tidak dihitung selama pilihan melebihi batas.';
+  else if (paramKini !== 'null') {
+    if (paramKini !== paramTunda) teksPenerima = 'Menghitung penerima...';
+    else if (pratinjau.fetchStatus === 'paused' && !pratinjau.data) teksPenerima = 'Sedang luring. Jumlah penerima dihitung saat tersambung lagi.';
+    else if (pratinjau.isFetching) teksPenerima = 'Menghitung penerima...';
     else if (pratinjau.isError) {
       const hasil = petaGalat(pratinjau.error);
       teksPenerima = hasil.belumTersedia ? 'Jumlah penerima belum tersedia.' : hasil.pesan;
@@ -199,7 +219,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
           <BarisBawah id="pgm-galat-isi" galat={galatBidang('isi')} panjang={isian.isi.length} maks={MAKS_ISI} />
         </Box>
 
-        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('tujuan') ? 'true' : undefined}>
+        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('tujuan') ? 'true' : undefined} aria-describedby={idGalat('tujuan')}>
           <Box component="legend" sx={LEGENDA}>Tujuan</Box>
           <Box sx={PILIHAN}>
             {TUJUAN.map((t) => (
@@ -217,15 +237,15 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
               />
             ))}
           </Box>
-          <GalatIsian pesan={galatBidang('tujuan')} />
+          <GalatIsian id="pgm-galat-tujuan" pesan={galatBidang('tujuan')} />
         </Box>
 
-        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('cakupan') ? 'true' : undefined}>
+        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('cakupan') ? 'true' : undefined} aria-describedby={idGalat('cakupan')}>
           <Box component="legend" sx={LEGENDA}>Cakupan</Box>
-          <RadioGroup row name="pgm-cakupan" value={isian.cakupan} onChange={(e) => ubah({ cakupan: e.target.value })} sx={PILIHAN}>
+          <RadioGroup row name="pgm-cakupan" value={isian.cakupan} onChange={(e) => ubah({ cakupan: e.target.value, tingkatId: '', kelasIds: [] })} sx={PILIHAN}>
             {CAKUPAN.map((c) => <FormControlLabel key={c.nilai} value={c.nilai} label={c.label} control={<Radio />} />)}
           </RadioGroup>
-          <GalatIsian pesan={galatBidang('cakupan')} />
+          <GalatIsian id="pgm-galat-cakupan" pesan={galatBidang('cakupan')} />
 
           {isian.cakupan === 'tingkat' && (
             <Box sx={{ mt: 1 }}>
@@ -238,7 +258,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
                 value={daftarTingkat.some((t) => t.id === isian.tingkatId) ? isian.tingkatId : ''}
                 onChange={(e) => ubah({ tingkatId: e.target.value })}
                 error={Boolean(galatBidang('tingkat'))}
-                SelectDisplayProps={{ 'aria-invalid': Boolean(galatBidang('tingkat')) }}
+                SelectDisplayProps={{ 'aria-invalid': Boolean(galatBidang('tingkat')), 'aria-describedby': idGalat('tingkat') }}
                 renderValue={(nilai) => (
                   daftarTingkat.find((t) => t.id === nilai)?.nama_tingkat ?? (tingkat.isFetching ? 'Memuat tingkat...' : 'Pilih tingkat')
                 )}
@@ -247,7 +267,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
                 {daftarTingkat.length === 0 && <MenuItem disabled value="">Belum ada tingkat</MenuItem>}
                 {daftarTingkat.map((t) => <MenuItem key={t.id} value={t.id} sx={{ minHeight: 40 }}>{t.nama_tingkat}</MenuItem>)}
               </CustomSelect>
-              <GalatIsian pesan={galatBidang('tingkat')} />
+              <GalatIsian id="pgm-galat-tingkat" pesan={galatBidang('tingkat')} />
               <GalatPilihan kueri={tingkat} pesan="Daftar tingkat gagal dimuat." />
             </Box>
           )}
@@ -278,10 +298,16 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
                   </Box>
                 )}
                 renderInput={(params) => (
-                  <TextField {...params} placeholder={isian.kelasIds.length ? '' : 'Pilih kelas'} error={Boolean(galatBidang('kelas'))} sx={gayaIsian} />
+                  <TextField
+                    {...params}
+                    inputProps={{ ...params.inputProps, 'aria-describedby': idGalat('kelas') }}
+                    placeholder={isian.kelasIds.length ? '' : 'Pilih kelas'}
+                    error={Boolean(galatBidang('kelas'))}
+                    sx={gayaIsian}
+                  />
                 )}
               />
-              <GalatIsian pesan={galatBidang('kelas')} />
+              <GalatIsian id="pgm-galat-kelas" pesan={galatBidang('kelas')} />
               <GalatPilihan kueri={kelas} pesan="Daftar kelas gagal dimuat." />
             </Box>
           )}
@@ -289,7 +315,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
           <Typography role="status" variant="caption" component="p" color="textSecondary" sx={{ mt: 1 }}>{teksPenerima}</Typography>
         </Box>
 
-        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('jadwal') ? 'true' : undefined}>
+        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('jadwal') ? 'true' : undefined} aria-describedby={idGalat('jadwal')}>
           <Box component="legend" sx={LEGENDA}>Waktu kirim</Box>
           <RadioGroup row name="pgm-waktu" value={isian.waktu} onChange={(e) => ubah({ waktu: e.target.value })} sx={PILIHAN}>
             <FormControlLabel value="sekarang" label="Kirim sekarang" control={<Radio />} />
@@ -304,6 +330,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
                   nilai={isian.tanggal}
                   onChange={(tanggal) => ubah({ tanggal })}
                   minDate={ymdKeTanggal(hariIni(zona))}
+                  maxDate={ymdKeTanggal(hariIni(zona, Date.now() + MAKS_HARI_JADWAL * 86400000))}
                   error={Boolean(galatBidang('jadwal'))}
                   slotProps={{ textField: { size: 'small', sx: gayaIsian } }}
                 />
@@ -320,7 +347,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
               </Box>
             </Box>
           )}
-          <GalatIsian pesan={galatBidang('jadwal')} />
+          <GalatIsian id="pgm-galat-jadwal" pesan={galatBidang('jadwal')} />
         </Box>
 
         <Box component="section" aria-labelledby="pgm-label-tampilan">
