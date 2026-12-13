@@ -18,7 +18,7 @@ const ParentCard = ({ title, children, footer }) => {
         padding: 0,
         ...(glass && {
           borderRadius: RADIUS_KACA,
-          ...permukaanGlass(theme, { kuat: true }),
+          ...permukaanGlass(theme),
           ...masukBertahap(0),
         }),
       })}

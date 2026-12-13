@@ -17,8 +17,9 @@ const PertanyaanBlok = ({ id, nomor, judul, bantuan, galat, opsional = false, ch
           placeItems: 'center',
           fontSize: '0.8125rem',
           fontWeight: 700,
+          // Putih di kedua mode: ungu ini tidak terbaca di atas paper gelap.
           color: '#5E5CE6',
-          bgcolor: 'background.paper',
+          bgcolor: '#fff',
           border: '1px solid',
           borderColor: 'divider',
         }}

@@ -4,7 +4,7 @@ import { Box, Link, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { IconExternalLink, IconFileText, IconLink, IconPaperclip } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { lavender, UNGU_TUA } from 'src/components/glass/gayaDasbor';
+import { lavender, UNGU_TUA, unguTeks } from 'src/components/glass/gayaDasbor';
 import { ada, formatWaktu, statusTugas } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useTugasDetail } from 'src/components/wali-mobile/useMobileWali';
@@ -31,7 +31,7 @@ const DaftarLampiran = ({ items }) => (
       const Ikon = tautan ? IconLink : IconFileText;
       return (
         <Box component="li" key={l.id}>
-          <Link href={href || undefined} target="_blank" rel="noopener noreferrer" underline="none" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', color: 'text.primary', bgcolor: 'action.hover', '&:hover': { color: UNGU_TUA } }}>
+          <Link href={href || undefined} target="_blank" rel="noopener noreferrer" underline="none" sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', color: 'text.primary', bgcolor: 'action.hover', '&:hover': { color: unguTeks(theme.palette.mode) } })}>
             <Box aria-hidden sx={(theme) => ({ width: 40, height: 40, borderRadius: '12px', display: 'grid', placeItems: 'center', color: UNGU_TUA, bgcolor: lavender(theme.palette.mode, true), flexShrink: 0 })}>
               <Ikon size={20} />
             </Box>
