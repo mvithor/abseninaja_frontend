@@ -1,0 +1,79 @@
+// Sumber B: GET /dasbor/tidak-hadir-per-kelas (peta panas). Saring, cari, urut, dan 8 teratas dilakukan di sini.
+import { angkaAtauNull, ambilAtauBelumTersedia, galatBentuk } from './muat.js';
+
+export const JALUR_PETA = '/api/v1/admin-sekolah/dasbor/tidak-hadir-per-kelas';
+export const KELAS_DI_KARTU = 8;
+
+const larik = (nilai) => (Array.isArray(nilai) ? nilai : []);
+
+export function petakanPeta(badan) {
+  const data = badan?.data;
+  if (!Array.isArray(data?.hari) || !Array.isArray(data?.kelas)) throw galatBentuk();
+  const hari = data.hari.slice(-7).map((h) => ({ tanggal: h.tanggal, lengkap: h.lengkap !== false }));
+  const kelas = data.kelas.map((k) => {
+    const perTanggal = new Map(larik(k.harian).map((h) => [h.tanggal, h]));
+    return {
+      id: k.kelas_id,
+      nama: String(k.nama_kelas ?? '-'),
+      tingkatId: k.tingkat_id ?? null,
+      tingkat: String(k.tingkat ?? ''),
+      jumlahMurid: angkaAtauNull(k.jumlah_murid),
+      total: angkaAtauNull(k.total) ?? 0,
+      // Urutan sel mengikuti `hari`, bukan urutan larik server.
+      harian: hari.map(({ tanggal, lengkap }) => {
+        const h = perTanggal.get(tanggal);
+        const tidakHadir = h && h.kbm !== false ? angkaAtauNull(h.tidak_hadir) : null;
+        return {
+          tanggal,
+          lengkap,
+          kbm: Boolean(h) && h.kbm !== false,
+          tidakHadir,
+          sakit: angkaAtauNull(h?.sakit),
+          izin: angkaAtauNull(h?.izin),
+          tanpaKeterangan: angkaAtauNull(h?.tanpa_keterangan),
+        };
+      }),
+    };
+  });
+  return { hari, kelas };
+}
+
+export const ambilPeta = (klien) => ambilAtauBelumTersedia(klien, JALUR_PETA, petakanPeta);
+
+/** Lima tingkat: 0-1, 2-3, 4-5, 6-7, 8+. null = sel kosong bertanda. */
+export function tingkatWarna(jumlah) {
+  if (jumlah === null || jumlah === undefined) return null;
+  if (jumlah >= 8) return 4;
+  return Math.max(0, Math.floor(jumlah / 2));
+}
+
+export const LEGENDA_PETA = Object.freeze(['0-1', '2-3', '4-5', '6-7', '8+']);
+
+const bandingNama = (a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true });
+const bandingBanyak = (a, b) => b.total - a.total || bandingNama(a, b);
+
+export const delapanTeratas = (kelas) => [...kelas].sort(bandingBanyak).slice(0, KELAS_DI_KARTU);
+
+export function saringKelas(kelas, { tingkatId = '', cari = '', urut = 'terbanyak' } = {}) {
+  const kata = cari.trim().toLowerCase();
+  return kelas
+    .filter((k) => (tingkatId === '' || String(k.tingkatId) === String(tingkatId)) && k.nama.toLowerCase().includes(kata))
+    .sort(urut === 'nama' ? bandingNama : bandingBanyak);
+}
+
+export function daftarTingkat(kelas) {
+  const peta = new Map();
+  for (const k of kelas) if (k.tingkatId !== null) peta.set(k.tingkatId, k.tingkat);
+  return [...peta].map(([id, nama]) => ({ id, nama })).sort(bandingNama);
+}
+
+/** Navigasi papan ketik di kisi: panah, Home, End. Mengembalikan null untuk tombol lain. */
+export function geserSel({ baris, kolom }, tombol, jumlahBaris, jumlahKolom) {
+  const jepit = (nilai, maks) => Math.min(Math.max(nilai, 0), maks - 1);
+  const arah = {
+    ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
+    Home: [0, -jumlahKolom], End: [0, jumlahKolom],
+  }[tombol];
+  if (!arah) return null;
+  return { baris: jepit(baris + arah[0], jumlahBaris), kolom: jepit(kolom + arah[1], jumlahKolom) };
+}

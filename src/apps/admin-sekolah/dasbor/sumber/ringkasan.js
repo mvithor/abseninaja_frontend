@@ -1,0 +1,113 @@
+// Sumber A: GET /dasbor/ringkasan (empat angka). Pemetaan respons dan teks turunannya.
+import { angkaAtauNull, ambilAtauBelumTersedia, formatAngka, galatBentuk } from './muat.js';
+import { angkaTanggal, hariPendek, namaHari } from '../aturan/waktu.js';
+
+export const JALUR_RINGKASAN = '/api/v1/admin-sekolah/dasbor/ringkasan';
+
+const BIDANG = Object.freeze({
+  muridTerdaftar: 'murid_terdaftar', hadir: 'hadir_termasuk_terlambat', terlambat: 'terlambat', sakit: 'sakit', izin: 'izin',
+  tanpaKeterangan: 'tanpa_keterangan', belumTercatat: 'belum_tercatat', sesiWajib: 'sesi_wajib', sesiBerakhir: 'sesi_berakhir',
+  sesiTerisi: 'sesi_terisi', sesiBelumDiisi: 'sesi_belum_diisi',
+});
+
+export function petakanHari(hari) {
+  if (!hari || typeof hari !== 'object') return null;
+  const hasil = { tanggal: hari.tanggal ?? null, hariSekolah: hari.hari_sekolah !== false, lengkap: hari.lengkap !== false };
+  for (const [nama, asal] of Object.entries(BIDANG)) hasil[nama] = angkaAtauNull(hari[asal]);
+  return hasil;
+}
+
+export function petakanRingkasan(badan) {
+  const data = badan?.data;
+  const hariIni = petakanHari(data?.hari_ini);
+  if (!hariIni) throw galatBentuk();
+  return {
+    tanggal: data.tanggal ?? hariIni.tanggal,
+    zona: data.zona ?? null,
+    dihitungPada: data.dihitung_pada ?? null,
+    hariIni,
+    seri: (Array.isArray(data.seri) ? data.seri : []).map(petakanHari).filter(Boolean).slice(-7),
+    pembanding: petakanHari(data.pembanding),
+  };
+}
+
+export const ambilRingkasan = (klien) => ambilAtauBelumTersedia(klien, JALUR_RINGKASAN, petakanRingkasan);
+
+export const persenHadir = (hari) => (
+  hari && hari.hadir !== null && hari.muridTerdaftar > 0 ? (hari.hadir / hari.muridTerdaftar) * 100 : null
+);
+export const formatPersen = (nilai) => (nilai === null ? '-' : nilai.toFixed(1).replace('.', ','));
+
+/**
+ * Selisih terhadap hari yang sama pekan lalu, dengan panah dan kata. `arah` null berarti tidak ada panah.
+ */
+export function teksSelisih(sekarang, lalu, hari, satuan = '') {
+  const acuan = `${hari || 'pekan'} lalu`;
+  if (sekarang === null || lalu === null) return { arah: null, teks: `Belum ada data ${acuan}` };
+  const beda = Math.round((sekarang - lalu) * 10) / 10;
+  if (beda === 0) return { arah: 'sama', teks: `sama dengan ${acuan}` };
+  const arah = beda > 0 ? 'naik' : 'turun';
+  const angka = Math.abs(beda).toLocaleString('id-ID');
+  return { arah, teks: `${arah} ${angka}${satuan ? ` ${satuan}` : ''} dari ${acuan}` };
+}
+
+const METRIK = [
+  { kunci: 'hadir', label: 'Hadir hari ini', nilai: persenHadir, format: formatPersen, satuanSelisih: 'poin', teks: (v) => `${formatPersen(v)}%` },
+  { kunci: 'tanpaKeterangan', label: 'Tanpa keterangan', nilai: (h) => h?.tanpaKeterangan ?? null, format: formatAngka, teks: (v) => `${formatAngka(v)} murid` },
+  { kunci: 'terlambat', label: 'Terlambat', nilai: (h) => h?.terlambat ?? null, format: formatAngka, teks: (v) => `${formatAngka(v)} murid` },
+  { kunci: 'sesiBelumDiisi', label: 'Sesi belum diisi', nilai: (h) => h?.sesiBelumDiisi ?? null, format: formatAngka, teks: (v) => `${formatAngka(v)} sesi` },
+];
+
+function satuan(kunci, hari, nilai) {
+  if (nilai === null) return { panjang: '', ringkas: '' };
+  if (kunci === 'hadir') return { panjang: `% dari ${formatAngka(hari.muridTerdaftar)} murid`, ringkas: '%' };
+  if (kunci === 'sesiBelumDiisi') {
+    return { panjang: hari.sesiWajib === null ? 'sesi' : `dari ${formatAngka(hari.sesiWajib)} sesi`, ringkas: 'sesi' };
+  }
+  return { panjang: 'murid', ringkas: 'murid' };
+}
+
+/** Empat sel ringkasan siap tampil. */
+export function susunSel(ringkasan) {
+  const { hariIni, pembanding, seri, tanggal } = ringkasan;
+  const hari = namaHari(pembanding?.tanggal ?? tanggal);
+  const libur = !hariIni.hariSekolah;
+  return METRIK.map((metrik) => {
+    const sekarang = libur ? null : metrik.nilai(hariIni);
+    const unit = satuan(metrik.kunci, hariIni, sekarang);
+    let selisih;
+    if (libur) selisih = { arah: null, teks: 'Tidak ada kegiatan sekolah hari ini' };
+    else if (sekarang === null) selisih = { arah: null, teks: 'Belum ada data hari ini' };
+    else if (metrik.kunci === 'tanpaKeterangan' && !hariIni.lengkap) selisih = { arah: null, teks: 'belum lengkap' };
+    else selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
+    return {
+      kunci: metrik.kunci,
+      label: metrik.label,
+      nilai: metrik.format(sekarang),
+      satuan: libur ? 'hari libur' : unit.panjang,
+      satuanRingkas: libur ? 'hari libur' : unit.ringkas,
+      selisih,
+      seri: seri.map((h) => {
+        const nilai = h.hariSekolah ? metrik.nilai(h) : null;
+        const kapan = `${hariPendek(h.tanggal)} ${angkaTanggal(h.tanggal)}`.trim();
+        return { nilai, teks: `${kapan}: ${nilai === null ? 'belum ada data' : metrik.teks(nilai)}` };
+      }),
+    };
+  });
+}
+
+/**
+ * Titik sparkline pada bidang `lebar` x `tinggi`. Posisi mendatar mengikuti urutan hari, jadi hari tanpa data
+ * meninggalkan celah (bukan angka 0). null bila tidak ada satu pun angka.
+ */
+export function titikGaris(seri, lebar, tinggi, tepi = 4) {
+  const ada = seri.map((t) => t.nilai).filter((n) => n !== null);
+  if (ada.length === 0) return null;
+  const min = Math.min(...ada);
+  const rentang = Math.max(...ada) - min;
+  return seri.map((t, i) => (t.nilai === null ? null : {
+    indeks: i,
+    x: seri.length === 1 ? lebar - tepi : tepi + (i * (lebar - tepi * 2)) / (seri.length - 1),
+    y: rentang === 0 ? tinggi / 2 : tinggi - tepi - ((t.nilai - min) / rentang) * (tinggi - tepi * 2),
+  })).filter(Boolean);
+}
