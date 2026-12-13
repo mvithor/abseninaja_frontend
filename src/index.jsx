@@ -12,6 +12,7 @@ import axiosInstance from './utils/axiosInstance';
 import Router from './routes/Router';
 import { mulaiTelemetri } from './utils/telemetri';
 import { pasangPembersihCacheSesi } from './utils/cacheSesi';
+import { pasangSesiWali } from './apps/wali/pasangSesiWali';
 import { KUNCI_SESI, pasangPenjagaSesi } from './utils/penjagaSesi';
 import { akhiriSesiDashboardKepala } from './apps/kepala-sekolah/tenggat';
 import { pasangPenjagaKinerjaGuru } from './apps/kepala-sekolah/penjagaKinerjaGuru';
@@ -48,6 +49,8 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 const queryClient = buatKlienKueri();
 // Sesi berakhir atau berganti: data dan mutasi milik akun sebelumnya dibuang.
 pasangPembersihCacheSesi({ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala });
+// Portal wali: sesi pemantauan dan simpanan di peramban terikat pada akun web tab ini.
+pasangSesiWali(store);
 // Kinerja Guru: akses ditolak, persona kepala berubah pada akun yang sama, dan audit peringkat gagal membuang hasil tersimpan.
 pasangPenjagaKinerjaGuru({ store, queryClient });
 // Semua portal: sesi tab ini harus sama dengan sesi tersimpan. Tab lain keluar, ganti akun, atau memberi token baru: sesi tab

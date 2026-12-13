@@ -52,8 +52,8 @@ const Rekap = () => {
 };
 
 const Terkirim = () => {
-  const { timeZone } = useSesiMobile();
-  const [daftar, setDaftar] = useState(bacaIzinLokal);
+  const { timeZone, userId } = useSesiMobile();
+  const [daftar, setDaftar] = useState(() => bacaIzinLokal(userId));
   if (!daftar.length) return null;
   return (
     <KartuWali judul="Menunggu persetujuan" subjudul="Dikirim dari perangkat ini. Setelah disetujui sekolah, izin muncul di riwayat." tunda={80}>
@@ -71,7 +71,7 @@ const Terkirim = () => {
             </Box>
             <ChipStatus nada="peringatan">Menunggu</ChipStatus>
             <Tooltip title="Sembunyikan dari daftar ini">
-              <IconButton aria-label="Sembunyikan pengajuan" size="small" onClick={() => { hapusIzinLokal(z.id); setDaftar(bacaIzinLokal()); }}>
+              <IconButton aria-label="Sembunyikan pengajuan" size="small" onClick={() => { hapusIzinLokal(userId, z.id); setDaftar(bacaIzinLokal(userId)); }}>
                 <IconX size={18} />
               </IconButton>
             </Tooltip>

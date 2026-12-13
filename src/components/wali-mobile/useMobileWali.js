@@ -13,10 +13,23 @@ const get = (path, params) => axiosMobile.get(`${A}${path}`, { params }).then((r
 // Galat 4xx (wali utama, kelas, semester) tidak akan berubah dengan dicoba ulang.
 const retry = (n, err) => n < 2 && !err?.response?.status?.toString().startsWith('4') && jenisGalatMobile(err) === 'lainnya';
 
+// Id akun web menjadi elemen TERAKHIR setiap kunci (awalan untuk invalidasi tetap berlaku), dan data halaman sebelumnya hanya
+// dipertahankan bila berasal dari akun yang sama.
+const dataAkunSama = (userId) => (data, kueri) => (kueri?.queryKey.at(-1) === userId ? data : undefined);
+
 const useQ = (key, fn, opsi = {}) => {
-  const { status, pesan } = useSesiMobile();
+  const { status, pesan, userId } = useSesiMobile();
   const aktif = status === 'aktif';
-  const q = useQuery({ retry, staleTime: 60_000, ...opsi, queryKey: ['wali-mobile', ...key], queryFn: fn, enabled: aktif && (opsi.enabled ?? true) });
+  const { placeholderData, ...sisa } = opsi;
+  const q = useQuery({
+    retry,
+    staleTime: 60_000,
+    ...sisa,
+    ...(placeholderData ? { placeholderData: dataAkunSama(userId) } : {}),
+    queryKey: ['wali-mobile', ...key, userId],
+    queryFn: fn,
+    enabled: aktif && (opsi.enabled ?? true),
+  });
   return { ...q, sesi: status, pesanSesi: pesan };
 };
 
@@ -96,9 +109,9 @@ export const useNotifSummary = () => useQ(['notif-summary'], () => get('/notifik
 
 const LIMIT_NOTIF = 20;
 export const useNotifikasi = ({ tab = 'ALL', unread = false }) => {
-  const { status, pesan } = useSesiMobile();
+  const { status, pesan, userId } = useSesiMobile();
   const q = useInfiniteQuery({
-    queryKey: ['wali-mobile', 'notif', tab, unread],
+    queryKey: ['wali-mobile', 'notif', tab, unread, userId],
     queryFn: ({ pageParam }) => get('/notifikasi', { tab, unread: unread ? 1 : undefined, page: pageParam, limit: LIMIT_NOTIF }).then((d) => d?.data || []),
     initialPageParam: 1,
     getNextPageParam: (terakhir, semua) => halamanNotifBerikutnya(terakhir, semua, LIMIT_NOTIF),

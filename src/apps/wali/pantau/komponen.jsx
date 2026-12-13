@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Alert, Box, Button, ButtonBase, Skeleton, Typography } from '@mui/material';
+import { useSelector } from 'react-redux';
+import { Alert, Box, Button, ButtonBase, CircularProgress, Skeleton, TextField, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { IconArrowLeft, IconLock } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
@@ -7,7 +9,7 @@ import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
 import { lavender, permukaanDasborRingan, RADIUS_DASBOR, UNGU_TUA } from 'src/components/glass/gayaDasbor';
 import { masukBertahap } from 'src/components/glass/glassGaya';
 import { jenisGalatMobile, PESAN_KEADAAN, pesanMobile, responsTanpaAnak } from 'src/components/wali-mobile/mobileConfig';
-import useLogout from 'src/hooks/useLogout';
+import { masukMobile } from 'src/components/wali-mobile/apiMobile';
 import { warnaNada } from './warna';
 
 // Komponen bersama halaman pemantauan orang tua. Permukaan tanpa blur (performa ponsel), sudut 28px, sama
@@ -147,28 +149,67 @@ export const CatatanAnakPertama = ({ nama, jumlahAnak }) =>
 
 CatatanAnakPertama.propTypes = { nama: PropTypes.string, jumlahAnak: PropTypes.number };
 
-/** Kartu ketika fitur pemantauan belum aktif (login sebelum fitur ada) atau ditolak server saat login. */
+/**
+ * Kartu ketika pemantauan belum aktif: sedang disiapkan, ditolak atau gagal saat login, atau sesinya belum ada. Aktivasi ulang
+ * cukup dengan kata sandi akun web yang sedang masuk, tanpa keluar; kata sandinya tidak disimpan.
+ */
 export const KartuSesiPantau = ({ sesi, pesan }) => {
-  const logout = useLogout();
+  const email = useSelector((state) => state.user?.email);
+  const [sandi, setSandi] = useState('');
   const gagal = sesi === 'gagal';
+
+  if (sesi === 'menyiapkan') {
+    return (
+      <KartuWali>
+        <Box role="status" sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          <CircularProgress size={28} />
+          <Box>
+            <Typography sx={{ fontWeight: 700, fontSize: 17 }}>Menyiapkan pemantauan anak</Typography>
+            <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.5 }}>Kehadiran, jadwal, dan tugas akan tampil sebentar lagi.</Typography>
+          </Box>
+        </Box>
+      </KartuWali>
+    );
+  }
+
+  const aktifkan = (e) => {
+    e.preventDefault();
+    if (!sandi) return;
+    void masukMobile({ email, password: sandi });
+    setSandi('');
+  };
+
   return (
     <KartuWali>
       <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
         <Box aria-hidden sx={(theme) => ({ width: 48, height: 48, flexShrink: 0, borderRadius: '16px', display: 'grid', placeItems: 'center', color: UNGU_TUA, bgcolor: lavender(theme.palette.mode, true) })}>
           <IconLock size={24} />
         </Box>
-        <Box sx={{ flex: 1 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 17 }}>{gagal ? 'Fitur pemantauan belum tersedia' : 'Masuk ulang untuk melihat data anak'}</Typography>
-          <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.5 }}>
-            {gagal
-              ? pesan || 'Akun Anda belum dapat memakai fitur ini. Silakan hubungi pihak sekolah.'
-              : 'Kehadiran, jadwal, tugas, dan nilai anak memerlukan sesi baru. Silakan keluar lalu masuk kembali.'}
-          </Typography>
-          {!gagal && (
-            <Button onClick={logout} variant="contained" disableElevation sx={{ mt: 2, minHeight: 48, borderRadius: '999px', px: 3, fontWeight: 700 }}>
-              Keluar dan masuk ulang
-            </Button>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 17 }}>{gagal ? 'Pemantauan anak belum aktif' : 'Aktifkan pemantauan anak'}</Typography>
+          {gagal ? (
+            <Alert severity="warning" sx={{ mt: 1, borderRadius: '16px' }}>
+              {pesan || 'Akun ini belum dapat memakai fitur pemantauan. Silakan hubungi pihak sekolah.'}
+            </Alert>
+          ) : (
+            <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.5 }}>
+              Kehadiran, jadwal, tugas, dan nilai anak memerlukan sesi tersendiri.
+            </Typography>
           )}
+          <Box component="form" noValidate onSubmit={aktifkan} sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
+            <TextField
+              type="password"
+              label="Kata sandi akun"
+              name="password"
+              autoComplete="current-password"
+              value={sandi}
+              onChange={(e) => setSandi(e.target.value)}
+              sx={{ flex: '1 1 220px', '& .MuiOutlinedInput-root': { borderRadius: '16px', bgcolor: 'background.paper' } }}
+            />
+            <Button type="submit" variant="contained" disableElevation disabled={!sandi} sx={{ minHeight: 52, borderRadius: '999px', px: 3, fontWeight: 700 }}>
+              {gagal ? 'Coba lagi' : 'Aktifkan'}
+            </Button>
+          </Box>
         </Box>
       </Box>
     </KartuWali>

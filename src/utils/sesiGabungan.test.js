@@ -83,6 +83,7 @@ async function bukaTab() {
     mobile: 'src/components/wali-mobile/apiMobile.js',
     sesiMobile: 'src/components/wali-mobile/sesiMobile.js',
     masuk: 'src/views/authentication/authForms/AuthLogin.jsx',
+    wali: 'src/apps/wali/pasangSesiWali.js',
   }, {
     tiruan: {
       '(^|/)Alerts$': 'export default function Alerts() { return null; }',
@@ -102,6 +103,8 @@ async function bukaTab() {
   tab.http.default.defaults.adapter = adaptor;
   tab.mobile.default.defaults.adapter = adaptor;
   tab.sesi = () => tab.toko.store.getState().user;
+  // Sama dengan index.jsx: sesi pemantauan terikat pada akun web tab ini.
+  tab.wali.pasangSesiWali(tab.toko.store);
   for (let i = 0; i < 100 && !tab.toko.store.getState()._persist?.rehydrated; i += 1) await tidur(1);
   assert.equal(tab.toko.store.getState()._persist?.rehydrated, true, 'tab selesai merehidrasi');
   return tab;
@@ -116,7 +119,7 @@ const simpan = async (tab) => {
 const masukWali = async (tab, userId) => {
   tab.toko.store.dispatch(tab.aksi.setUser(wali(userId)));
   await simpan(tab);
-  tab.sesiMobile.simpanSesiMobile({ accessToken: tokenMobile(userId), email: `w${userId}@sekolah.sch.id` });
+  tab.sesiMobile.simpanSesiMobile({ accessToken: tokenMobile(userId), email: `w${userId}@sekolah.sch.id`, userId });
   siarkan(KUNCI_MOBILE);
   assert.match(isi.get(KUNCI_SESI), new RegExp(wali(userId).accessToken.split('.')[1]), 'sesi web tertulis');
 };
@@ -265,6 +268,8 @@ describe('login terpadu lalu tab kedua', () => {
       : { data: { accessToken: tokenMobile(1), sekolahTimezone: 'Asia/Makassar' } });
     t.mock.method(globalThis, 'setTimeout', () => 0);
     await masukLewatFormulir(tab);
+    // Login pemantauan tidak ditunggu formulir.
+    await giliran();
     t.mock.restoreAll();
     await simpan(tab);
 

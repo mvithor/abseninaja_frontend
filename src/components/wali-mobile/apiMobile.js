@@ -1,7 +1,10 @@
 import axios from 'axios';
 import { ambilDeviceId, KUNCI_DEVICE_MOBILE } from 'src/utils/deviceId';
 import { MOBILE_AUTH, pesanMobile, sesiMobileHabis } from './mobileConfig';
-import { ambilSesiMobile, hapusSesiMobile, simpanSesiMobile, tandaiLoginMobileGagal, tokenMobile } from './sesiMobile';
+import {
+  ambilSesiMobile, hapusSesiMobile, hapusSesiMobileMilik, mulaiLoginMobile, pemilikSesiMobile, simpanSesiMobile,
+  tandaiLoginMobileGagal, tokenMobile,
+} from './sesiMobile';
 
 // Klien API mobile wali (PRD Frontend Mobile Wali). Terpisah dari axiosInstance karena tokennya berbeda dan
 // aturan sesinya berbeda: token tidak valid dijawab 403, bukan 401 (PRD §6.3, §8 no. 1).
@@ -12,6 +15,8 @@ const deviceIdMobile = () => ambilDeviceId(undefined, KUNCI_DEVICE_MOBILE);
 // menyediakan forceLogout.
 const forceLogout = () => import('src/utils/axiosInstance').then((m) => m.forceLogout());
 const isAuth = (url) => String(url || '').includes(MOBILE_AUTH);
+// Login berjalan di latar; tanpa batas yang wajar keadaan "menyiapkan" bisa menggantung.
+const BATAS_LOGIN_MS = 20_000;
 
 axiosMobile.interceptors.request.use((config) => {
   // Logout membawa tokennya sendiri (dibaca sebelum penyimpanan dibersihkan): jangan ditimpa.
@@ -21,7 +26,7 @@ axiosMobile.interceptors.request.use((config) => {
   if (!token) {
     // Token 24 jam habis (tanpa refresh, PRD §5.1): masuk ulang. Belum pernah login mobile: kartu "aktifkan".
     if (ambilSesiMobile()?.accessToken) {
-      hapusSesiMobile();
+      hapusSesiMobileMilik(pemilikSesiMobile());
       forceLogout();
     }
     const err = new Error('Sesi pemantauan belum aktif');
@@ -36,11 +41,12 @@ axiosMobile.interceptors.response.use(
   (r) => r,
   (error) => {
     // 401, atau 403 sesi habis (bukan INVALID_ROLE_FOR_MOBILE): kembali ke halaman masuk tanpa layar rusak.
-    // Jawaban untuk token yang sudah diganti (tab lain masuk) diabaikan: sesi tersimpan kini milik orang lain.
-    const tokenPermintaan = error.config?.headers?.Authorization;
-    const masihBerlaku = tokenPermintaan === `Bearer ${ambilSesiMobile()?.accessToken}`;
+    // Jawaban terlambat untuk token yang sudah diganti (tab lain masuk) diabaikan: sesi yang tersimpan sekarang, dibaca
+    // langsung dari penyimpanan, milik sesi lain dan tidak boleh disentuh.
+    const tersimpan = ambilSesiMobile()?.accessToken;
+    const masihBerlaku = Boolean(tersimpan) && error.config?.headers?.Authorization === `Bearer ${tersimpan}`;
     if (!isAuth(error.config?.url) && masihBerlaku && sesiMobileHabis(error)) {
-      hapusSesiMobile();
+      hapusSesiMobileMilik(pemilikSesiMobile());
       forceLogout();
     }
     return Promise.reject(error);
@@ -48,20 +54,32 @@ axiosMobile.interceptors.response.use(
 );
 
 /**
- * Login API mobile dengan kredensial yang baru saja dipakai di web. Gagal tidak menggagalkan login web:
- * fitur pemantauan menampilkan pesan dari server (mis. "Akun belum terhubung ke sekolah").
+ * Login API mobile untuk akun web yang sedang masuk. Tidak pernah menggagalkan atau menahan login web: keadaannya dibaca
+ * komponen lewat `useSesiMobile` (menyiapkan, aktif, atau gagal dengan pesan server). Jawaban yang tiba sesudah akun berganti
+ * atau sesudah ada percobaan yang lebih baru dibuang tanpa disimpan.
  * @returns {Promise<boolean>} true bila sesi pemantauan aktif.
  */
 export const masukMobile = async ({ email, password }) => {
+  const percobaan = mulaiLoginMobile();
+  if (!percobaan) return false;
   try {
-    const { data } = await axiosMobile.post(`${MOBILE_AUTH}/login`, { email: String(email || '').trim(), password, deviceId: deviceIdMobile() });
+    const { data } = await axiosMobile.post(
+      `${MOBILE_AUTH}/login`,
+      { email: String(email || '').trim(), password, deviceId: deviceIdMobile() },
+      { timeout: BATAS_LOGIN_MS },
+    );
     if (!data?.accessToken) throw new Error('Respons login tanpa token');
-    simpanSesiMobile({ accessToken: data.accessToken, sekolahTimezone: data.sekolahTimezone, email: data.email || email });
+    if (!percobaan.masihBerlaku()) return false;
+    simpanSesiMobile({ accessToken: data.accessToken, sekolahTimezone: data.sekolahTimezone, email: data.email || email, userId: percobaan.userId });
     // Notifikasi push web (FCM) belum dipasang di aplikasi web; pendaftaran token dilewati (PRD §5.4 opsional).
     return true;
   } catch (err) {
-    tandaiLoginMobileGagal(pesanMobile(err, 'Fitur pemantauan belum dapat diaktifkan.'), email);
+    if (percobaan.masihBerlaku()) {
+      tandaiLoginMobileGagal(pesanMobile(err, 'Fitur pemantauan belum dapat diaktifkan.'), email, percobaan.userId);
+    }
     return false;
+  } finally {
+    percobaan.selesai();
   }
 };
 
@@ -76,7 +94,7 @@ export const keluarMobile = async () => {
     : null;
   // Token lokal dibuang SEKARANG, apa pun hasil di server (PRD §4 no. 16). Menunggu jawaban dulu akan ikut membuang sesi
   // wali berikutnya yang masuk dalam jeda itu.
-  hapusSesiMobile();
+  hapusSesiMobileMilik(pemilikSesiMobile());
   try {
     await pencabutan;
   } catch {
@@ -86,9 +104,12 @@ export const keluarMobile = async () => {
 
 export default axiosMobile;
 
-/** Dipanggil kedua halaman login setelah login web berhasil: hanya wali yang butuh sesi pemantauan. */
+/**
+ * Dipanggil halaman login sesudah login web berhasil (tanpa ditunggu). Sesi mobile yang lama dibuang SEKARANG, sebelum sesi
+ * web baru ditulis ke penyimpanan; hanya wali yang lalu masuk ke API mobile.
+ */
 export const siapkanSesiPemantauan = async (role, kredensial) => {
-  if (role === 'wali siswa') return masukMobile(kredensial);
   hapusSesiMobile();
+  if (role === 'wali siswa') return masukMobile(kredensial);
   return false;
 };

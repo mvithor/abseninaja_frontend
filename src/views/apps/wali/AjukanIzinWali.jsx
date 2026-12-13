@@ -11,6 +11,7 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useAjukanIzin, useAnakIzin, useJenisIzin } from 'src/components/wali-mobile/useMobileWali';
 import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
 import { simpanIzinLokal } from 'src/apps/wali/pantau/izinLokal';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import { URL_WALI } from 'src/apps/wali/navWali';
 
 const JARAK = { xs: 2, lg: 2.5 };
@@ -53,7 +54,7 @@ PilihanKartu.propTypes = { label: PropTypes.node, opsi: PropTypes.array.isRequir
 
 const gayaInput = { '& .MuiOutlinedInput-root': { borderRadius: '16px', bgcolor: 'background.paper', fontSize: 16 }, '& .MuiFormHelperText-root': { fontSize: 13.5 } };
 
-const Formulir = ({ anak, jenis, timeZone }) => {
+const Formulir = ({ anak, jenis, timeZone, userId }) => {
   const navigate = useNavigate();
   const kirim = useAjukanIzin();
   const fileRef = useRef(null);
@@ -82,11 +83,15 @@ const Formulir = ({ anak, jenis, timeZone }) => {
     if (adalahIzin) fd.append('kategori_izin', f.kategori_izin);
     if (f.alasan.trim()) fd.append('alasan', f.alasan.trim());
     if (f.lampiran) fd.append('lampiran', f.lampiran);
+    const masihSah = rekamSesi();
     try {
       const res = await kirim.mutateAsync(fd);
-      simpanIzinLokal(res?.data || { id: `lokal-${Date.now()}`, tanggal_mulai: f.tanggal_mulai, tanggal_selesai: f.tanggal_selesai }, { jenis: jenisDipilih?.nama_status, nama_anak: anak.find((a) => a.id === f.siswa_id)?.nama });
+      // Akun berganti selagi mengirim: jangan menyimpan atau menampilkan apa pun untuk akun yang baru.
+      if (!masihSah()) return;
+      simpanIzinLokal(userId, res?.data || { id: `lokal-${Date.now()}`, tanggal_mulai: f.tanggal_mulai, tanggal_selesai: f.tanggal_selesai }, { jenis: jenisDipilih?.nama_status, nama_anak: anak.find((a) => a.id === f.siswa_id)?.nama });
       navigate(`${URL_WALI}/izin`, { replace: true, state: { pesan: res?.msg || 'Perizinan berhasil diajukan.' } });
     } catch (err) {
+      if (!masihSah()) return;
       const daftar = daftarGalatServer(err);
       setGalatServer(daftar.length ? daftar : [err?.response?.status === 415 ? 'Tipe lampiran tidak didukung. Gunakan PDF, JPG, atau PNG.' : pesanMobile(err, 'Pengajuan gagal dikirim.')]);
     }
@@ -161,23 +166,23 @@ const Formulir = ({ anak, jenis, timeZone }) => {
     </Box>
   );
 };
-Formulir.propTypes = { anak: PropTypes.array.isRequired, jenis: PropTypes.array.isRequired, timeZone: PropTypes.string };
+Formulir.propTypes = { anak: PropTypes.array.isRequired, jenis: PropTypes.array.isRequired, timeZone: PropTypes.string, userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]) };
 
 const AjukanIzinWali = () => {
-  const { status, pesan, timeZone } = useSesiMobile();
+  const { status, pesan, timeZone, userId } = useSesiMobile();
   const qAnak = useAnakIzin();
   const qJenis = useJenisIzin();
   return (
     <PageContainer title="Ajukan Izin · Orang Tua / Wali" description="Ajukan izin atau sakit untuk anak">
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK }}>
-        <JudulHalaman judul="Ajukan izin atau sakit" sub="Isi singkat saja. Sekolah akan memeriksa pengajuan Anda." kembali={`${URL_WALI}/izin`} />
+        <JudulHalaman judul="Ajukan izin atau sakit" sub="Isi singkat saja. Sekolah akan memeriksa pengajuan ini." kembali={`${URL_WALI}/izin`} />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
         ) : (
           <KeadaanPantau query={qAnak} kosong={(d) => !d?.data?.length} pesanKosong="Belum ada anak yang dapat diajukan izin." bingkai tinggi={320}>
             {(dAnak) => (
               <KeadaanPantau query={qJenis} kosong={(d) => !d?.data?.length} pesanKosong="Jenis izin belum diatur sekolah." bingkai tinggi={320}>
-                {(dJenis) => <Formulir anak={dAnak.data} jenis={dJenis.data} timeZone={timeZone} />}
+                {(dJenis) => <Formulir anak={dAnak.data} jenis={dJenis.data} timeZone={timeZone} userId={userId} />}
               </KeadaanPantau>
             )}
           </KeadaanPantau>

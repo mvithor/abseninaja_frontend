@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Skeleton, Snackbar, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -25,6 +26,7 @@ const IKON = { ekonomi: IconCoin, geografis: IconHome, kesehatan: IconHeartbeat,
 const DataAnakWali = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const userId = useSelector((state) => state.user?.userId ?? null);
   const { list, anak, anakId, setAnakId, isLoading, isError, error, refetch } = useAnakTerpilih();
   const detail = useDataAnak(anakId);
   const [pesan, setPesan] = useState(location.state?.pesan || '');
@@ -39,7 +41,7 @@ const DataAnakWali = () => {
   const berikut = data ? bagianBerikutnya(data.status) : null;
 
   return (
-    <PageContainer title="Isi Data Anak · Orang Tua / Wali" description="Isi data siswa">
+    <PageContainer title="Isi Data Anak · Orang Tua / Wali" description="Isi data anak">
       {isLoading ? (
         <Box sx={{ display: 'grid', gap: JARAK, gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr)) 1fr' } }}>
           <Skeleton variant="rounded" height={260} sx={{ borderRadius: '28px', gridColumn: { lg: '3' }, gridRow: { lg: '1 / span 2' } }} />
@@ -62,7 +64,7 @@ const DataAnakWali = () => {
             </Typography>
           </Box>
 
-          {/* Ponsel/tablet: pemilih anak berbentuk pil. Desktop: kartu "Anak Anda" di kolom kanan. */}
+          {/* Ponsel/tablet: pemilih anak berbentuk pil. Desktop: kartu "Daftar anak" di kolom kanan. */}
           {list.length > 1 && (
             <Box sx={{ display: { lg: data ? 'none' : 'block' } }}>
               <PemilihAnak daftar={list} terpilih={anakId} onPilih={setAnakId} />
@@ -122,7 +124,7 @@ const DataAnakWali = () => {
                       // tetap dikirim server (untuk prefill) tetapi berstatus kosong.
                       lengkap={data.status[kode] === 'lengkap'}
                       perluDiperbarui={data.status[kode] !== 'lengkap' && data.data[kode] != null}
-                      adaDraf={adaDraf(anakId, kode)}
+                      adaDraf={adaDraf(userId, anakId, kode)}
                       tunda={120 + i * 70}
                       onBuka={() => bukaBagian(kode)}
                     />

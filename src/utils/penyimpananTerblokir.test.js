@@ -2,6 +2,7 @@
 // metodenya dipanggil. Halaman masuk harus tetap tampil dan bisa dipakai oleh semua peran, dengan id perangkat sementara
 // yang sama selama halaman itu dimuat. Modul yang dimuat di sini NYATA; hanya jaringan yang tiruan.
 import { Buffer } from 'node:buffer';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ async function muatHalaman() {
     perangkat: 'src/utils/deviceId.js',
     pembekalan: 'src/apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan.js',
     http: 'src/utils/axiosInstance.js',
+    wali: 'src/apps/wali/pasangSesiWali.js',
   }, {
     tiruan: {
       '(^|/)Alerts$': 'export default function Alerts() { return null; }',
@@ -57,6 +59,8 @@ async function muatHalaman() {
   };
   halaman.http.default.defaults.adapter = adaptor;
   halaman.mobile.default.defaults.adapter = adaptor;
+  // Sama dengan index.jsx.
+  halaman.wali.pasangSesiWali(halaman.toko.store);
   return halaman;
 }
 
@@ -76,6 +80,8 @@ const masukLewatFormulir = async (halaman, t) => {
   // Pewaktu pengalihan sesudah berhasil tidak diperlukan di sini.
   t.mock.method(globalThis, 'setTimeout', () => 0);
   await cariSemua(r.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
+  // Login pemantauan tidak ditunggu formulir; beri giliran sampai permintaannya terkirim dan dijawab.
+  for (let i = 0; i < 20; i += 1) await giliranBerikut();
   t.mock.restoreAll();
   return halaman.kiriman.filter((k) => k.url === '/api/v1/login').at(-1);
 };
