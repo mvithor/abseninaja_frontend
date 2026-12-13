@@ -14,6 +14,8 @@ export const CAKUPAN = Object.freeze({
   kinerjaPeringkat: 'kinerja-peringkat',
   kinerjaPerangkatAjar: 'kinerja-perangkat-ajar',
   kinerjaTugasPenilaian: 'kinerja-tugas-penilaian',
+  // Laporan Bulanan punya batas laju sendiri di server (ringkasan dan PDF berbagi jatah).
+  laporanBulanan: 'laporan-bulanan',
 });
 export const JEDA_BAWAAN_DETIK = 2;
 /** Batas wajar satu jam supaya header yang keliru tidak mengunci layar tanpa akhir. */

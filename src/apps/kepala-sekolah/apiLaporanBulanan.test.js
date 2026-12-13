@@ -1,0 +1,154 @@
+import { beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  JALUR_LAPORAN, PESAN_BUKTI_GAGAL, PESAN_JARINGAN, PESAN_SEDANG_DIBUAT, PESAN_SEMESTER, PESAN_WAKTU_HABIS,
+  ambilLaporanBulanan, jalurPdfLaporan, kunciLaporanBulanan, unduhLaporanBulanan,
+} from './apiLaporanBulanan.js';
+import { penyimpanKunciHasilTidakPasti, PESAN_LAYANAN_BELUM_TERSEDIA } from '../../utils/hasilTidakPasti.js';
+import { penyimpanTenggat } from './tenggat.js';
+import { adalahJalurUnduhAman } from '../../utils/berkas.js';
+
+beforeEach(() => { penyimpanKunciHasilTidakPasti.bersihkan(); penyimpanTenggat.bersihkan(); });
+
+const BADAN = {
+  meta: { semester: { id: 's' }, peringatan: [] },
+  hari: { hariWajib: 1, hariSekolahKalender: 1 },
+  gerbang: { populasi: 1, kesempatan: 1, hadir: 1, persen: 100 },
+  mapel: { guruTerjadwal: 0, guruTerjadwalMengisi: 0, slotTerjadwal: 0, slotTerisi: 0, persen: null },
+  temuan: [],
+  pertanyaan: [],
+};
+
+const galat = (status, data, headers, code) => Object.assign(new Error(`HTTP ${status}`), {
+  code, ...(status ? { response: { status, data, headers } } : {}),
+});
+const blob = (objek) => new Blob([JSON.stringify(objek)], { type: 'application/json' });
+
+function klien(jawab) {
+  const panggilan = [];
+  return {
+    panggilan,
+    get: async (jalur, opsi) => {
+      panggilan.push({ jalur, opsi });
+      const isi = typeof jawab === 'function' ? await jawab(panggilan.length) : jawab;
+      if (isi instanceof Error) throw isi;
+      return isi;
+    },
+  };
+}
+
+/** Dokumen dan URL tiruan untuk picuUnduhBlob: mencatat apa yang diunduh. */
+function peramban() {
+  const unduhan = [];
+  const dicabut = [];
+  const doc = {
+    body: { appendChild: () => {} },
+    createElement: () => {
+      const tautan = { style: {}, remove: () => {}, click: () => unduhan.push({ nama: tautan.download, href: tautan.href }) };
+      return tautan;
+    },
+  };
+  const urlApi = { createObjectURL: (b) => `blob:uji/${b.type}`, revokeObjectURL: (u) => dicabut.push(u) };
+  return {
+    unduhan, dicabut, opsiSimpan: { doc, urlApi, jadwalkan: (fn) => fn() },
+  };
+}
+
+const info = async (janji) => {
+  try { await janji; } catch (err) { return err.info; }
+  return assert.fail('seharusnya gagal');
+};
+
+describe('jalur', () => {
+  it('PDF: jalur aman untuk utilitas unduh, lampiran kosong dikirim eksplisit, tanpa sekolah_id', () => {
+    assert.equal(jalurPdfLaporan('2026-11', [1, 2, 3]), '/api/v1/kepala-sekolah/laporan-bulanan/pdf?bulan=2026-11&lampiran=1,2,3');
+    assert.equal(jalurPdfLaporan('2026-11', []), '/api/v1/kepala-sekolah/laporan-bulanan/pdf?bulan=2026-11&lampiran=');
+    assert.equal(adalahJalurUnduhAman(jalurPdfLaporan('2026-11', [])), true);
+    assert.equal(adalahJalurUnduhAman(jalurPdfLaporan('2026-11', [2])), true);
+    assert.deepEqual(kunciLaporanBulanan(7, '2026-11'), ['kepala-sekolah', 7, 'laporan-bulanan', '2026-11']);
+  });
+});
+
+describe('ringkasan', () => {
+  it('satu GET dengan bulan saja, mengembalikan ringkasan tanpa bungkus data', async () => {
+    const k = klien({ data: BADAN });
+    const hasil = await ambilLaporanBulanan(k, '2026-11');
+    assert.equal(k.panggilan.length, 1);
+    assert.equal(k.panggilan[0].jalur, JALUR_LAPORAN.lihat);
+    assert.deepEqual(k.panggilan[0].opsi.params, { bulan: '2026-11' });
+    assert.equal(hasil.gerbang.persen, 100);
+  });
+
+  it('keadaan galat: jaringan, waktu habis, 403, 409, 503, belum terpasang, dan bentuk asing', async () => {
+    const baca = (g) => info(ambilLaporanBulanan(klien(g), '2026-11'));
+    assert.equal((await baca(galat(null))).pesan, PESAN_JARINGAN);
+    assert.equal((await baca(galat(null, undefined, undefined, 'ECONNABORTED'))).pesan, PESAN_WAKTU_HABIS);
+    const tolak = await baca(galat(403, { msg: 'Akses ditolak.', kode: 'AKSES_DITOLAK' }));
+    assert.equal(tolak.tanpaAkses, true);
+    assert.equal(tolak.bisaCobaLagi, false);
+    const semester = await baca(galat(409, { msg: 'x', kode: 'SEMESTER_BELUM_DIATUR' }));
+    assert.deepEqual([semester.jenis, semester.pesan, semester.bisaCobaLagi], ['tanpa_semester', PESAN_SEMESTER, false]);
+    assert.equal((await baca(galat(503, { msg: 'Layanan sedang sibuk. Silakan coba kembali.', kode: 'SEDANG_DIPROSES' }))).pesan, 'Layanan sedang sibuk. Silakan coba kembali.');
+    assert.equal((await baca(galat(404, { error: 'Endpoint not found' }))).pesan, PESAN_LAYANAN_BELUM_TERSEDIA);
+    assert.equal((await info(ambilLaporanBulanan(klien({ data: '<!doctype html>' }), '2026-11'))).jenis, 'bentuk_asing');
+  });
+
+  it('429 menahan ringkasan DAN PDF selama Retry-After tanpa menyentuh server', async () => {
+    const k = klien(galat(429, { msg: 'x', kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '40' }));
+    const pertama = await info(ambilLaporanBulanan(k, '2026-11'));
+    assert.equal(pertama.jenis, 'batas_laju');
+    assert.equal(pertama.pesan, 'Terlalu banyak permintaan. Coba lagi dalam 40 detik.');
+    assert.equal((await info(ambilLaporanBulanan(k, '2026-10'))).jenis, 'batas_laju');
+    assert.equal((await info(unduhLaporanBulanan(k, { bulan: '2026-11', lampiran: [1] }))).jenis, 'batas_laju');
+    assert.equal(k.panggilan.length, 1);
+  });
+
+  it('429 "sedang dibuat" tidak menahan permintaan berikutnya', async () => {
+    const k = klien((n) => (n === 1 ? galat(429, blob({ kode: 'LAPORAN_SEDANG_DIBUAT', msg: 'x' })) : { data: BADAN }));
+    assert.equal((await info(unduhLaporanBulanan(k, { bulan: '2026-11', lampiran: [1] }))).pesan, PESAN_SEDANG_DIBUAT);
+    await ambilLaporanBulanan(k, '2026-11');
+    assert.equal(k.panggilan.length, 2);
+  });
+});
+
+describe('unduhan PDF', () => {
+  it('menyimpan satu berkas bernama bulan, bertipe PDF, dan mencabut Object URL', async () => {
+    const k = klien({ data: new Blob(['%PDF-1.7']), headers: { 'content-disposition': 'attachment; filename="Laporan_November_2026_Sekolah.pdf"' } });
+    const p = peramban();
+    const hasil = await unduhLaporanBulanan(k, { bulan: '2026-11', lampiran: [2, 1] }, { opsiSimpan: p.opsiSimpan });
+    assert.deepEqual(hasil, { dibatalkan: false, nama: 'Laporan-Bulanan-2026-11.pdf' });
+    assert.deepEqual(p.unduhan, [{ nama: 'Laporan-Bulanan-2026-11.pdf', href: 'blob:uji/application/pdf' }]);
+    assert.deepEqual(p.dicabut, ['blob:uji/application/pdf']);
+    assert.equal(k.panggilan[0].jalur, jalurPdfLaporan('2026-11', [1, 2]));
+    assert.equal(k.panggilan[0].opsi.responseType, 'blob');
+  });
+
+  it('503 BUKTI_GAGAL dari badan Blob: pesan coba lagi, tidak ada berkas', async () => {
+    const p = peramban();
+    const k = klien(galat(503, blob({ msg: 'Dokumen belum dapat diterbitkan.', kode: 'BUKTI_GAGAL' })));
+    const hasil = await info(unduhLaporanBulanan(k, { bulan: '2026-11', lampiran: [] }, { opsiSimpan: p.opsiSimpan }));
+    assert.deepEqual([hasil.jenis, hasil.pesan, hasil.bisaCobaLagi], ['bukti_gagal', PESAN_BUKTI_GAGAL, true]);
+    assert.equal(p.unduhan.length, 0);
+  });
+
+  it('403 pada PDF menandai tanpa akses', async () => {
+    const k = klien(galat(403, blob({ msg: 'Akses ditolak.', kode: 'AKSES_DITOLAK' })));
+    assert.equal((await info(unduhLaporanBulanan(k, { bulan: '2026-11', lampiran: [] }))).tanpaAkses, true);
+  });
+
+  it('dibatalkan atau sesi berganti selagi menunggu: berkas tidak disimpan', async () => {
+    const p = peramban();
+    const pengontrol = new AbortController();
+    const batal = klien(() => { pengontrol.abort(); return { data: new Blob(['x']) }; });
+    assert.deepEqual(
+      await unduhLaporanBulanan(batal, { bulan: '2026-11', lampiran: [] }, { signal: pengontrol.signal, opsiSimpan: p.opsiSimpan }),
+      { dibatalkan: true },
+    );
+    const gantiSesi = klien(() => { penyimpanKunciHasilTidakPasti.bersihkan(); return { data: new Blob(['x']) }; });
+    assert.deepEqual(
+      await unduhLaporanBulanan(gantiSesi, { bulan: '2026-11', lampiran: [] }, { opsiSimpan: p.opsiSimpan }),
+      { dibatalkan: true },
+    );
+    assert.equal(p.unduhan.length, 0);
+  });
+});

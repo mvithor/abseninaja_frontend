@@ -380,6 +380,7 @@ const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/Ke
 const KepsekKehadiranMurid = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KehadiranMuridPage')));
 const KepsekMuridPerluPerhatian = Loadable(lazy(() => import('../views/apps/kepala-sekolah/MuridPerluPerhatianPage')));
 const KepsekKinerjaGuru = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KinerjaGuruPage')));
+const KepsekLaporanBulanan = Loadable(lazy(() => import('../views/apps/kepala-sekolah/LaporanBulananPage')));
 const KepsekPmb = Loadable(lazy(() => import('../views/apps/kepala-sekolah/PmbPage')));
 const KepsekBantuan = Loadable(lazy(() => import('../views/apps/kepala-sekolah/BantuanPage')));
 const DashboardWakaKurikulum = Loadable(lazy(() => import('../views/dashboard/WakaKurikulum')));
@@ -867,6 +868,7 @@ const Router = [
                     { path: 'murid-perlu-perhatian', element: <KepsekMuridPerluPerhatian /> },
                     { path: 'kinerja-guru', element: <KepsekKinerjaGuru /> },
                     { path: 'kehadiran-pegawai', element: <GerbangFiturPresensi portalAsal="kepala-sekolah"><KehadiranPegawai /></GerbangFiturPresensi> },
+                    { path: 'laporan-bulanan', element: <KepsekLaporanBulanan /> },
                     { path: 'pmb', element: <KepsekPmb /> },
                     { path: 'bantuan', element: <KepsekBantuan /> },
                 ]

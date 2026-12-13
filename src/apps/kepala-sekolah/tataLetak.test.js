@@ -56,7 +56,7 @@ describe('berkas dashboard kepala sekolah', () => {
 
   it('istilah "murid": kata siswa hanya pada nama variabel dan kunci API', () => {
     BERKAS.forEach((b) => {
-      const sisa = readFileSync(b, 'utf8').replace(/\b(siswaId|siswa_id|siswaUuid)\b/g, '');
+      const sisa = readFileSync(b, 'utf8').replace(/\b(siswaId|siswa_id|siswaUuid|SISWA_TANPA_HARI_WAJIB|SISWA_HARI_WAJIB_SEDIKIT)\b/g, '');
       assert.doesNotMatch(sisa, /siswa/i, nama(b));
     });
   });
@@ -92,7 +92,10 @@ describe('berkas dashboard kepala sekolah', () => {
     JSX_BERKAS.forEach((b) => {
       const isi = readFileSync(b, 'utf8');
       assert.doesNotMatch(isi, /(?:to|href)=\{?['"`][^'"`]*peringkat/i, `${nama(b)}: tautan peringkat`);
-      assert.doesNotMatch(isi, />\s*(Setujui|Tolak|Ekspor|Unduh)/i, `${nama(b)}: tombol terlarang`);
+      // Laporan Bulanan memang halaman unduhan PDF; larangan lain tetap berlaku padanya.
+      const terlarang = nama(b) === 'views/apps/kepala-sekolah/LaporanBulananPage.jsx'
+        ? />\s*(Setujui|Tolak|Ekspor)/i : />\s*(Setujui|Tolak|Ekspor|Unduh)/i;
+      assert.doesNotMatch(isi, terlarang, `${nama(b)}: tombol terlarang`);
     });
   });
 });
@@ -107,10 +110,10 @@ describe('renderer menu bersama', () => {
 });
 
 describe('menu dan rute kepala sekolah', () => {
-  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, PMB, Bantuan dan Sumber Data, berurutan', () => {
+  it('menu: Ringkasan, Kehadiran Murid, Murid Perlu Perhatian, Kinerja Guru, Kehadiran Pegawai, Laporan Bulanan, PMB, Bantuan dan Sumber Data, berurutan', () => {
     const isi = baca('layouts/full/vertical/sidebar/MenuItemsKepalaSekolah.jsx');
     const judul = [...isi.matchAll(/title: '([^']+)'/g)].map((x) => x[1]);
-    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'PMB', 'Bantuan dan Sumber Data']);
+    assert.deepEqual(judul, ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'Laporan Bulanan', 'PMB', 'Bantuan dan Sumber Data']);
     const href = [...isi.matchAll(/href: '([^']+)'/g)].map((x) => x[1]);
     assert.deepEqual(href, [
       '/dashboard/kepala-sekolah',
@@ -118,6 +121,7 @@ describe('menu dan rute kepala sekolah', () => {
       '/dashboard/kepala-sekolah/murid-perlu-perhatian',
       '/dashboard/kepala-sekolah/kinerja-guru',
       '/dashboard/kepala-sekolah/kehadiran-pegawai',
+      '/dashboard/kepala-sekolah/laporan-bulanan',
       '/dashboard/kepala-sekolah/pmb',
       '/dashboard/kepala-sekolah/bantuan',
     ]);
@@ -129,7 +133,7 @@ describe('menu dan rute kepala sekolah', () => {
     assert.ok(mulai > 0);
     const blokRute = router.slice(mulai, router.indexOf("path: 'dashboard/waka-kurikulum'"));
     assert.match(blokRute, /ProtectedRoute allowedRoles=\{\['pegawai'\]\} requirePortal="kepala-sekolah"/);
-    ['kehadiran-murid', 'murid-perlu-perhatian', 'kinerja-guru', 'pmb', 'bantuan'].forEach((sub) => {
+    ['kehadiran-murid', 'murid-perlu-perhatian', 'kinerja-guru', 'laporan-bulanan', 'pmb', 'bantuan'].forEach((sub) => {
       assert.match(blokRute, new RegExp(`path: '${sub}'`), sub);
     });
     assert.match(blokRute, /path: '', element: <DashboardKepalaSekolah \/>/);
