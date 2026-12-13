@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { Avatar, IconButton, styled } from '@mui/material';
+import { IconMenu2, IconSearch } from '@tabler/icons-react';
+import ProfileMenu from 'src/layouts/full/vertical/header/ProfileMenu';
+import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/CustomizerSlice';
+import logoTerang from 'src/assets/images/logos/dark-logo.svg';
+import logoGelap from 'src/assets/images/logos/light-logo.png';
+import { AKAR_ADMIN } from '../../theme/admin/rute.js';
+import { MEDIA, UKURAN } from '../../theme/admin/token.js';
+import { inisial, tanpaGerak } from './gayaBersama.js';
+import PencarianAdmin from './PencarianAdmin.jsx';
+import { pintasanCari } from './pintasan.js';
+
+const Bilah = styled('header')(({ theme }) => ({
+  position: 'sticky',
+  top: 0,
+  zIndex: theme.zIndex.appBar,
+  boxSizing: 'border-box',
+  height: UKURAN.bilah,
+  flexShrink: 0,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+  padding: '0 32px',
+  backgroundColor: theme.admin.warna.kertas,
+  color: theme.admin.warna.tinta700,
+  borderBottom: `1px solid ${theme.admin.warna.garis}`,
+  fontFamily: theme.typography.fontFamily,
+  [`@media ${MEDIA.ponsel}`]: {
+    height: `calc(${UKURAN.bilahPonsel}px + env(safe-area-inset-top, 0px))`,
+    paddingTop: 'env(safe-area-inset-top, 0px)',
+    paddingLeft: 10,
+    paddingRight: 10,
+    gap: 6,
+  },
+  ...tanpaGerak,
+}));
+const Ruang = styled('div')({ flex: 1 });
+
+const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
+  const customizer = useSelector((state) => state.customizer);
+  const user = useSelector((state) => state.user);
+  const dispatch = useDispatch();
+  const [cariPonsel, setCariPonsel] = useState(false);
+  const kolomCari = useRef(null);
+  const tombolCari = useRef(null);
+  const modeCariPonsel = ponsel && cariPonsel;
+
+  useEffect(() => {
+    const tekan = (e) => {
+      if (!pintasanCari(e)) return;
+      e.preventDefault();
+      if (ponsel) setCariPonsel(true);
+      kolomCari.current?.focus();
+    };
+    window.addEventListener('keydown', tekan);
+    return () => window.removeEventListener('keydown', tekan);
+  }, [ponsel]);
+
+  // "Batal" atau Esc di ponsel: fokus kembali ke pemicunya.
+  const tadinyaCari = useRef(false);
+  useEffect(() => {
+    if (tadinyaCari.current && !modeCariPonsel) tombolCari.current?.focus();
+    tadinyaCari.current = modeCariPonsel;
+  }, [modeCariPonsel]);
+
+  if (modeCariPonsel) {
+    return (
+      <Bilah>
+        <PencarianAdmin ref={kolomCari} menuItems={menuItems} penuh onTutup={() => setCariPonsel(false)} />
+      </Bilah>
+    );
+  }
+
+  const nama = user?.name || 'Pengguna';
+  return (
+    <Bilah>
+      <IconButton
+        color="inherit"
+        aria-label={desktop ? (customizer.isCollapse ? 'Lebarkan menu' : 'Ciutkan menu') : 'Buka menu'}
+        aria-expanded={desktop ? !customizer.isCollapse : Boolean(customizer.isMobileSidebar)}
+        onClick={() => dispatch(desktop ? toggleSidebar() : toggleMobileSidebar())}
+        sx={{ width: 44, height: 44, flexShrink: 0 }}
+      >
+        <IconMenu2 size={20} stroke={1.6} aria-hidden="true" />
+      </IconButton>
+      {ponsel ? (
+        <Link to={AKAR_ADMIN} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
+          <img src={customizer.activeMode === 'dark' ? logoGelap : logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
+        </Link>
+      ) : (
+        <PencarianAdmin ref={kolomCari} menuItems={menuItems} />
+      )}
+      <Ruang />
+      {ponsel && (
+        <IconButton ref={tombolCari} color="inherit" aria-label="Cari" onClick={() => setCariPonsel(true)} sx={{ width: 44, height: 44 }}>
+          <IconSearch size={20} stroke={1.6} aria-hidden="true" />
+        </IconButton>
+      )}
+      <ProfileMenu
+        avatar={(
+          <Avatar
+            sx={(theme) => ({
+              width: UKURAN.avatar, height: UKURAN.avatar, fontSize: '0.8125rem', fontWeight: 700,
+              bgcolor: theme.admin.warna.utama, color: theme.admin.warna.utamaTeks,
+            })}
+            aria-hidden="true"
+          >
+            {inisial(nama)}
+          </Avatar>
+        )}
+      />
+    </Bilah>
+  );
+};
+
+BilahAtasAdmin.propTypes = {
+  desktop: PropTypes.bool.isRequired, ponsel: PropTypes.bool.isRequired, menuItems: PropTypes.array.isRequired,
+};
+
+export default BilahAtasAdmin;

@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { styled, Container, Box, useTheme } from '@mui/material';
 import { useSelector } from 'react-redux';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Header from './vertical/header/Header';
 import HorizontalHeader from '../full/horizontal/header/Header';
 import Sidebar from './vertical/sidebar/Sidebar';
@@ -11,6 +11,8 @@ import useKonteks from 'src/hooks/useKonteks';
 import usePemantauPortal from 'src/hooks/usePemantauPortal';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
 import PenyediaPemilih from 'src/components/forms/pemilih/PenyediaPemilih';
+import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
+import { pakaiKerangkaAdmin } from 'src/theme/admin/rute';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -42,6 +44,20 @@ const FullLayout = () => {
   // Lingkup otorisasi berubah (sekolah atau persona) sementara halaman terbuka: halaman dipasang ulang, jadi nama murid lama dan
   // state lokal tidak tampil selama GET baru berjalan.
   const generasiSesi = useGenerasiSesi();
+  const { pathname } = useLocation();
+  const peran = useSelector((state) => state.user?.role);
+
+  // Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik.
+  const halaman = (
+    <PenyediaPemilih>
+      <Fragment key={generasiSesi}>
+        <Outlet />
+      </Fragment>
+    </PenyediaPemilih>
+  );
+
+  // Hanya akun admin sekolah di portalnya sendiri yang memakai kerangka baru; peran dan rute lain lewat jalur di bawah.
+  if (pakaiKerangkaAdmin(pathname, peran)) return <KerangkaAdmin halaman={halaman} />;
 
   return (
     <MainWrapper
@@ -74,12 +90,7 @@ const FullLayout = () => {
               mt: 3, // Beri margin top untuk menambah jarak antar elemen
             }}
           >
-            {/* Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik. */}
-            <PenyediaPemilih>
-              <Fragment key={generasiSesi}>
-                <Outlet />
-              </Fragment>
-            </PenyediaPemilih>
+            {halaman}
           </Box>
         </Container>
         <Customizer />

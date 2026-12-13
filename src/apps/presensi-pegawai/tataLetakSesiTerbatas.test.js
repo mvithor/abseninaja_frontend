@@ -29,6 +29,10 @@ describe('pemanggil otomatis di tata letak', () => {
   const DIKENAL = {
     'src/hooks/useKonteks.js': 'jalur dialihkan ke /api/v1/presensi-pegawai/konteks',
     'src/hooks/useLogout.js': 'logout memakai /api/v1/presensi-pegawai/logout',
+    // Tiga berkas kerangka admin: FullLayout memuatnya hanya untuk peran admin sekolah, bukan sesi SAJA (pegawai).
+    'src/layouts/admin-sekolah/useHitunganIzin.js': 'hanya kerangka admin sekolah',
+    'src/layouts/admin-sekolah/useMenuAdmin.js': 'hanya kerangka admin sekolah',
+    'src/layouts/admin-sekolah/useSumberPencarian.js': 'hanya kerangka admin sekolah',
     'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan dan WhatsApp hanya admin sekolah; probe LAD dimatikan',
   };
 

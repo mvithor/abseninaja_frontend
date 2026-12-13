@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,7 +16,8 @@ import { bersihkanKinerjaGuru } from 'src/apps/kepala-sekolah/penjagaKinerjaGuru
 import { bersihkanCachePrivat } from 'src/utils/cacheSesi';
 
 
-const ProfileMenu = () => {
+// `avatar`: isi tombol pemicu pengganti (kerangka admin sekolah memakai inisial). Tanpa prop ini tampilan lama.
+const ProfileMenu = ({ avatar }) => {
   const user = useSelector((state) => state.user)
   const [anchorEl2, setAnchorEl2] = useState(null);
   const navigate = useNavigate();
@@ -61,14 +63,16 @@ const ProfileMenu = () => {
         }}
         onClick={handleClick2}
       >
-        <Avatar
-          src={ProfileImg}
-          alt={user?.name || 'User'}
-          sx={{
-            width: 35,
-            height: 35,
-          }}
-        />
+        {avatar ?? (
+          <Avatar
+            src={ProfileImg}
+            alt={user?.name || 'User'}
+            sx={{
+              width: 35,
+              height: 35,
+            }}
+          />
+        )}
       </IconButton>
       {/* ------------------------------------------- */}
       {/* Profile Dropdown */}
@@ -208,5 +212,7 @@ const ProfileMenu = () => {
     </Box>
   );
 };
+
+ProfileMenu.propTypes = { avatar: PropTypes.node };
 
 export default ProfileMenu;
