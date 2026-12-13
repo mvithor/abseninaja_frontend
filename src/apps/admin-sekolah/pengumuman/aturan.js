@@ -1,0 +1,328 @@
+// Aturan murni pengumuman admin sekolah (kontrak E, beku). Tanpa React dan tanpa jaringan. Uji: aturan.test.js.
+import { klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
+
+export const MAKS_JUDUL = 80;
+export const MAKS_ISI = 500;
+
+export const TUJUAN = Object.freeze([
+  Object.freeze({ nilai: 'wali', label: 'Wali murid', sebutan: 'wali' }),
+  Object.freeze({ nilai: 'murid', label: 'Murid', sebutan: 'murid' }),
+  Object.freeze({ nilai: 'guru', label: 'Guru', sebutan: 'guru' }),
+]);
+export const CAKUPAN = Object.freeze([
+  Object.freeze({ nilai: 'semua', label: 'Semua' }),
+  Object.freeze({ nilai: 'tingkat', label: 'Tingkat' }),
+  Object.freeze({ nilai: 'kelas', label: 'Kelas' }),
+]);
+export const isianAwal = () => ({
+  judul: '', isi: '', tujuan: [], cakupan: 'semua', tingkatId: '', kelasIds: [], waktu: 'sekarang', tanggal: '', jam: '',
+});
+
+// ---------------------------------------------------------------------------------------------
+// Waktu dalam zona sekolah
+// ---------------------------------------------------------------------------------------------
+
+const ZONA_BAWAAN = 'Asia/Jakarta';
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const pemformat = new Map();
+function pemformatZona(zona) {
+  let f = pemformat.get(zona);
+  if (!f) {
+    const opsi = { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' };
+    try {
+      f = new Intl.DateTimeFormat('en-US', { ...opsi, timeZone: zona });
+    } catch {
+      f = new Intl.DateTimeFormat('en-US', { ...opsi, timeZone: ZONA_BAWAAN });
+    }
+    pemformat.set(zona, f);
+  }
+  return f;
+}
+
+/** Jam dinding di zona sekolah untuk satu saat (milidetik epoch). */
+function bagianWaktu(ms, zona) {
+  const hasil = {};
+  for (const { type, value } of pemformatZona(zona).formatToParts(new Date(ms))) {
+    if (type !== 'literal') hasil[type] = Number(value);
+  }
+  return hasil;
+}
+
+const selisihZona = (ms, zona) => {
+  const b = bagianWaktu(ms, zona);
+  return Date.UTC(b.year, b.month - 1, b.day, b.hour, b.minute) - Math.floor(ms / 60000) * 60000;
+};
+
+/** "2027-01-26" + "07.00" (atau "07:00") di zona sekolah -> ISO UTC. `null` bila tidak lengkap atau tanggalnya tidak ada. */
+export function keIsoSekolah(tanggal, jam, zona) {
+  const t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(tanggal ?? ''));
+  const j = /^(\d{2})[:.](\d{2})/.exec(String(jam ?? ''));
+  if (!t || !j) return null;
+  const [tahun, bulan, hari] = [Number(t[1]), Number(t[2]), Number(t[3])];
+  const [pukul, menit] = [Number(j[1]), Number(j[2])];
+  if (pukul > 23 || menit > 59) return null;
+  const dinding = Date.UTC(tahun, bulan - 1, hari, pukul, menit);
+  const cek = new Date(dinding);
+  if (cek.getUTCMonth() !== bulan - 1 || cek.getUTCDate() !== hari) return null;
+  const kira = dinding - selisihZona(dinding, zona);
+  return new Date(dinding - selisihZona(kira, zona)).toISOString();
+}
+
+const keMs = (iso) => {
+  const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  return Number.isNaN(ms) ? null : ms;
+};
+
+/** "26 Jan" (tahun ikut bila bukan tahun berjalan). */
+export function formatTanggal(iso, zona, sekarang = Date.now()) {
+  const ms = keMs(iso);
+  if (ms === null) return '';
+  const b = bagianWaktu(ms, zona);
+  const dasar = `${b.day} ${BULAN[b.month - 1]}`;
+  return b.year === bagianWaktu(sekarang, zona).year ? dasar : `${dasar} ${b.year}`;
+}
+
+/** "07.00" */
+export function formatJam(iso, zona) {
+  const ms = keMs(iso);
+  if (ms === null) return '';
+  const b = bagianWaktu(ms, zona);
+  return `${String(b.hour).padStart(2, '0')}.${String(b.minute).padStart(2, '0')}`;
+}
+
+export const formatWaktu = (iso, zona, sekarang) => {
+  const tanggal = formatTanggal(iso, zona, sekarang);
+  return tanggal ? `${tanggal} pukul ${formatJam(iso, zona)}` : '';
+};
+
+/** Tanggal hari ini di zona sekolah, bentuk input date. */
+export function hariIni(zona, sekarang = Date.now()) {
+  const b = bagianWaktu(sekarang, zona);
+  return `${b.year}-${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`;
+}
+
+export const formatAngka = (n) => new Intl.NumberFormat('id-ID').format(Number(n) || 0);
+
+// ---------------------------------------------------------------------------------------------
+// Isian, badan permintaan, kunci idempoten
+// ---------------------------------------------------------------------------------------------
+
+const rapikanTujuan = (tujuan) => TUJUAN.map((t) => t.nilai).filter((nilai) => Array.isArray(tujuan) && tujuan.includes(nilai));
+const urutId = (ids) => [...ids].sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }));
+const adaNilai = (nilai) => nilai !== null && nilai !== undefined && nilai !== '';
+
+/** @returns objek galat per bidang; kosong berarti sah. */
+export function validasiIsian(isian, { zona = ZONA_BAWAAN, sekarang = Date.now() } = {}) {
+  const galat = {};
+  const judul = String(isian.judul ?? '').trim();
+  const isi = String(isian.isi ?? '').trim();
+  if (!judul) galat.judul = 'Judul wajib diisi.';
+  else if (judul.length > MAKS_JUDUL) galat.judul = `Judul paling banyak ${MAKS_JUDUL} karakter.`;
+  if (!isi) galat.isi = 'Isi pengumuman wajib diisi.';
+  else if (isi.length > MAKS_ISI) galat.isi = `Isi paling banyak ${MAKS_ISI} karakter.`;
+  if (rapikanTujuan(isian.tujuan).length === 0) galat.tujuan = 'Pilih minimal satu tujuan.';
+  if (isian.cakupan === 'tingkat' && !adaNilai(isian.tingkatId)) galat.tingkat = 'Pilih tingkat.';
+  if (isian.cakupan === 'kelas' && !(isian.kelasIds?.length > 0)) galat.kelas = 'Pilih minimal satu kelas.';
+  if (isian.waktu === 'jadwal') {
+    const iso = keIsoSekolah(isian.tanggal, isian.jam, zona);
+    if (!iso) galat.jadwal = 'Isi tanggal dan jam pengiriman.';
+    else if (Date.parse(iso) <= sekarang) galat.jadwal = 'Waktu jadwal sudah lewat. Pilih waktu yang akan datang.';
+  }
+  return galat;
+}
+
+/** Badan POST /pengumuman. Urutan larik tetap supaya isian yang sama menghasilkan badan yang sama persis. */
+export function bentukBadan(isian, zona = ZONA_BAWAAN) {
+  const badan = {
+    judul: String(isian.judul ?? '').trim(),
+    isi: String(isian.isi ?? '').trim(),
+    tujuan: rapikanTujuan(isian.tujuan),
+    cakupan: isian.cakupan,
+  };
+  if (isian.cakupan === 'tingkat') badan.tingkat_id = isian.tingkatId;
+  if (isian.cakupan === 'kelas') badan.kelas_id = urutId(isian.kelasIds);
+  if (isian.waktu === 'jadwal') badan.jadwal_kirim_at = keIsoSekolah(isian.tanggal, isian.jam, zona);
+  return badan;
+}
+
+/** Parameter pratinjau penerima, atau `null` selama tujuan atau cakupan belum lengkap. */
+export function paramPratinjau(isian) {
+  const tujuan = rapikanTujuan(isian.tujuan);
+  if (tujuan.length === 0) return null;
+  const param = { tujuan: tujuan.join(','), cakupan: isian.cakupan };
+  if (isian.cakupan === 'tingkat') {
+    if (!adaNilai(isian.tingkatId)) return null;
+    param.tingkat_id = String(isian.tingkatId);
+  }
+  if (isian.cakupan === 'kelas') {
+    if (!(isian.kelasIds?.length > 0)) return null;
+    param.kelas_id = urutId(isian.kelasIds).join(',');
+  }
+  return param;
+}
+
+export function kunciAcak(kripto = globalThis.crypto) {
+  if (typeof kripto?.randomUUID === 'function') return kripto.randomUUID();
+  return `pgm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/**
+ * Idempotency-Key satu per niat kirim: isian yang sama (badan yang sama persis) memakai kunci yang sama, termasuk
+ * sesudah dialog ditutup lalu dibuka lagi; isian yang berubah mendapat kunci baru. `lepas` dipanggil sesudah server
+ * menjawab berhasil, sehingga pengumuman yang sama boleh sengaja dikirim lagi.
+ */
+export function buatPenyimpanKunciKirim(buat = kunciAcak) {
+  const peta = new Map();
+  return {
+    untuk(badan) {
+      const sidik = JSON.stringify(badan);
+      if (!peta.has(sidik)) peta.set(sidik, buat());
+      return peta.get(sidik);
+    },
+    lepas(badan) {
+      peta.delete(JSON.stringify(badan));
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pemetaan respons
+// ---------------------------------------------------------------------------------------------
+
+const galatBentuk = () => new Error('Bentuk jawaban server tidak dikenali.');
+const objek = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
+const larik = (nilai) => (Array.isArray(nilai) ? nilai : []);
+const angka = (nilai) => {
+  const n = Number(nilai);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+const teks = (nilai) => (typeof nilai === 'string' ? nilai : '');
+
+export function bacaButir(baris) {
+  if (!objek(baris) || !adaNilai(baris.id)) throw galatBentuk();
+  return {
+    id: baris.id,
+    judul: teks(baris.judul),
+    tujuan: rapikanTujuan(baris.tujuan),
+    cakupan: teks(baris.cakupan),
+    status: teks(baris.status),
+    jadwalKirimAt: baris.jadwal_kirim_at ?? null,
+    terkirimAt: baris.terkirim_at ?? null,
+    dibuatAt: baris.dibuat_at ?? null,
+    penerima: angka(baris.penerima),
+    dibaca: angka(baris.dibaca),
+  };
+}
+
+export function bacaDaftar(badan) {
+  if (!Array.isArray(badan?.data)) throw galatBentuk();
+  return badan.data.map(bacaButir);
+}
+
+export function bacaRincian(badan) {
+  const baris = badan?.data;
+  return {
+    ...bacaButir(baris),
+    isi: teks(baris.isi),
+    tingkatId: baris.tingkat_id ?? null,
+    kelas: larik(baris.kelas).map((k) => ({ id: k?.id, nama: teks(k?.nama_kelas) })),
+    perTujuan: larik(baris.per_tujuan).map((p) => ({ tujuan: teks(p?.tujuan), penerima: angka(p?.penerima), dibaca: angka(p?.dibaca) })),
+    bolehKirimUlangPada: baris.boleh_kirim_ulang_pada ?? null,
+  };
+}
+
+export function bacaPratinjau(badan) {
+  const d = badan?.data;
+  if (!objek(d) || !Number.isFinite(Number(d.total))) throw galatBentuk();
+  return { total: angka(d.total), wali: angka(d.wali), murid: angka(d.murid), guru: angka(d.guru) };
+}
+
+export const bacaDiantrekan = (badan) => angka(badan?.data?.diantrekan);
+
+// ---------------------------------------------------------------------------------------------
+// Teks tampil
+// ---------------------------------------------------------------------------------------------
+
+export const labelTujuan = (nilai) => TUJUAN.find((t) => t.nilai === nilai)?.label ?? nilai;
+
+export function sebutanPenerima(tujuan) {
+  if (tujuan?.length === 1) return TUJUAN.find((t) => t.nilai === tujuan[0])?.sebutan ?? 'penerima';
+  return 'penerima';
+}
+
+/** Keterangan status penyebaran dan jumlah pembaca pada daftar (hal 10). */
+export function keteranganStatus(butir, zona, sekarang = Date.now()) {
+  const sebutan = sebutanPenerima(butir.tujuan);
+  const jumlah = `${formatAngka(butir.penerima)} ${sebutan}`;
+  const tanggalKirim = formatTanggal(butir.terkirimAt, zona, sekarang);
+  switch (butir.status) {
+    case 'terjadwal': {
+      const waktu = formatWaktu(butir.jadwalKirimAt, zona, sekarang);
+      return `Terjadwal${waktu ? ` ${waktu}` : ''}${butir.penerima ? ` untuk ${jumlah}` : ''}.`;
+    }
+    case 'mengirim':
+      return butir.penerima ? `Sedang dikirim ke ${jumlah}.` : 'Sedang dikirim.';
+    case 'terkirim':
+      return `Terkirim${tanggalKirim ? ` ${tanggalKirim}` : ''}. ${formatAngka(butir.dibaca)} dari ${jumlah} sudah membaca.`;
+    case 'dibatalkan':
+      return 'Dibatalkan sebelum dikirim.';
+    case 'ditarik':
+      return 'Ditarik dari aplikasi.';
+    default:
+      return 'Status tidak diketahui.';
+  }
+}
+
+export const persenBaca = ({ penerima, dibaca }) => (penerima > 0 ? Math.min(100, Math.round((dibaca / penerima) * 100)) : 0);
+
+export function teksPratinjau(pratinjau) {
+  if (pratinjau.total === 0) return 'Tidak ada penerima untuk pilihan ini.';
+  const rinci = TUJUAN.filter((t) => pratinjau[t.nilai] > 0).map((t) => `${formatAngka(pratinjau[t.nilai])} ${t.sebutan}`);
+  return `Penerima: ${formatAngka(pratinjau.total)} orang${rinci.length ? ` (${rinci.join(', ')})` : ''}.`;
+}
+
+/** Tombol "Kirim ulang ke yang belum membaca": kapan tampil dan kapan boleh ditekan. */
+export function keadaanKirimUlang(rincian, sekarang = Date.now()) {
+  const tampil = rincian.status === 'terkirim' && rincian.penerima > rincian.dibaca;
+  const mulai = keMs(rincian.bolehKirimUlangPada);
+  return { tampil, aktif: tampil && (mulai === null || mulai <= sekarang), mulai: mulai !== null && mulai > sekarang ? mulai : null };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Galat
+// ---------------------------------------------------------------------------------------------
+
+export const PESAN_BELUM_TERSEDIA = 'Data belum tersedia';
+
+const GALAT_KODE = Object.freeze({
+  ISIAN_TIDAK_SAH: { pesan: 'Ada isian yang tidak sah. Periksa judul, isi, tujuan, dan jadwal.' },
+  CAKUPAN_TIDAK_COCOK: { pesan: 'Cakupan tidak cocok dengan tingkat, kelas, atau tujuan yang dipilih.', bidang: 'cakupan' },
+  JADWAL_LAMPAU: { pesan: 'Waktu jadwal sudah lewat. Pilih waktu yang akan datang.', bidang: 'jadwal' },
+  TANPA_PENERIMA: { pesan: 'Tidak ada penerima untuk tujuan dan cakupan ini.', bidang: 'tujuan' },
+  TIDAK_DITEMUKAN: { pesan: 'Pengumuman tidak ditemukan. Periksa daftar pengumuman.', muatUlang: true },
+  IDEMPOTENSI_BERBEDA: { pesan: 'Kiriman ini bentrok dengan kiriman sebelumnya. Periksa daftar pengumuman, lalu kirim lagi bila belum ada.', muatUlang: true, gantiKunci: true },
+  STATUS_TIDAK_SESUAI: { pesan: 'Status pengumuman sudah berubah. Data dimuat ulang.', muatUlang: true },
+  BATAS_HARIAN: { pesan: 'Batas pengumuman hari ini sudah tercapai. Coba lagi besok.' },
+  TERLALU_SERING: { pesan: 'Terlalu sering. Tunggu beberapa saat, lalu coba lagi.' },
+});
+
+/**
+ * Galat permintaan menjadi pesan layar. `aksi`: 'muat' (GET), 'kirim' (POST pengumuman, aman diulang karena kunci
+ * idempoten), atau 'tindakan' (batalkan, tarik, kirim ulang).
+ */
+export function petaGalat(galat, aksi = 'muat') {
+  const { hasilTidakPasti, status, kode } = klasifikasiHasilTidakPasti(galat);
+  const dasar = { kode, status, bidang: null, muatUlang: false, gantiKunci: false, belumTersedia: false };
+  if (kode && Object.hasOwn(GALAT_KODE, kode)) return { ...dasar, ...GALAT_KODE[kode] };
+  if (status === 404) return { ...dasar, belumTersedia: true, pesan: `${PESAN_BELUM_TERSEDIA}. Fitur ini belum ada di server yang dipakai.` };
+  if (status === 403) return { ...dasar, pesan: 'Akun ini tidak berhak mengelola pengumuman.' };
+  if (status === 429) return { ...dasar, pesan: GALAT_KODE.TERLALU_SERING.pesan };
+  if (status !== null && status >= 400 && status < 500) return { ...dasar, pesan: 'Permintaan ditolak server. Muat ulang halaman lalu coba lagi.' };
+  if (aksi === 'muat') return { ...dasar, pesan: 'Gagal memuat data. Periksa koneksi lalu coba lagi.' };
+  if (!hasilTidakPasti) return { ...dasar, pesan: 'Permintaan tidak terkirim. Coba lagi.' };
+  if (aksi === 'kirim') {
+    return { ...dasar, muatUlang: true, pesan: 'Belum ada kepastian dari server. Coba lagi tanpa mengubah isian supaya pengumuman tidak terkirim ganda.' };
+  }
+  return { ...dasar, muatUlang: true, pesan: 'Belum ada kepastian dari server. Periksa status pengumuman sebelum mencoba lagi.' };
+}

@@ -1,0 +1,55 @@
+// Permintaan pengumuman admin sekolah (kontrak E). Klien disuntikkan, jadi teruji tanpa jaringan.
+// Satu permintaan per sumber: daftar tidak pernah memanggil rincian per butir.
+import { bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian } from './aturan.js';
+
+export const JALUR_PENGUMUMAN = '/api/v1/admin-sekolah/pengumuman';
+export const KUNCI_PENGUMUMAN = 'pengumuman-admin';
+export const JUMLAH_TERBARU = 3;
+export const KUNCI_DAFTAR = Object.freeze([KUNCI_PENGUMUMAN, 'daftar']);
+
+const jalurSatu = (id) => `${JALUR_PENGUMUMAN}/${encodeURIComponent(id)}`;
+
+/** 4xx (termasuk endpoint belum ada) tidak diulang; gangguan lain diulang dua kali. */
+export const ulangPengumuman = (jumlahGagal, galat) => {
+  const status = galat?.response?.status;
+  if (status >= 400 && status < 500) return false;
+  return jumlahGagal < 2;
+};
+
+export const opsiDaftar = (klien) => ({
+  queryKey: [...KUNCI_DAFTAR],
+  queryFn: async () => bacaDaftar((await klien.get(`${JALUR_PENGUMUMAN}?halaman=1&per_halaman=${JUMLAH_TERBARU}`)).data),
+  retry: ulangPengumuman,
+  staleTime: 30 * 1000,
+});
+
+export const opsiRincian = (klien, id) => ({
+  queryKey: [KUNCI_PENGUMUMAN, 'rincian', id],
+  queryFn: async () => bacaRincian((await klien.get(jalurSatu(id))).data),
+  retry: ulangPengumuman,
+});
+
+export const opsiPratinjau = (klien, param) => ({
+  queryKey: [KUNCI_PENGUMUMAN, 'pratinjau', param],
+  queryFn: async () => bacaPratinjau((await klien.get(`${JALUR_PENGUMUMAN}/pratinjau-penerima?${new URLSearchParams(param)}`)).data),
+  retry: false,
+  staleTime: 30 * 1000,
+});
+
+export const kirimPengumuman = async (klien, badan, kunci) => (
+  (await klien.post(JALUR_PENGUMUMAN, badan, { headers: { 'Idempotency-Key': kunci } })).data?.data ?? null
+);
+
+/** `jenis`: 'batalkan' (terjadwal), 'tarik' (terkirim), atau 'kirimUlang'. */
+export async function jalankanTindakan(klien, jenis, id) {
+  if (jenis === 'batalkan') {
+    await klien.delete(jalurSatu(id));
+    return null;
+  }
+  if (jenis === 'tarik') {
+    await klien.post(`${jalurSatu(id)}/tarik`);
+    return null;
+  }
+  if (jenis === 'kirimUlang') return bacaDiantrekan((await klien.post(`${jalurSatu(id)}/kirim-ulang`)).data);
+  throw new Error(`Tindakan tidak dikenal: ${jenis}`);
+}
