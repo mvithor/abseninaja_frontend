@@ -1,6 +1,8 @@
 // Sambungan halaman Laporan Bulanan: kueri, pilihan bulan dan lampiran, unduhan (termasuk klik ganda), dan 403.
 // QueryClient dan QueryObserver NYATA dengan klien HTTP tiruan; komponen anak tidak dijalankan.
-import { after, before, beforeEach, describe, it } from 'node:test';
+import {
+  after, before, beforeEach, describe, it, mock,
+} from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +20,7 @@ before(async () => {
       halaman: 'src/views/apps/kepala-sekolah/LaporanBulananPage.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
       tenggat: 'src/apps/kepala-sekolah/tenggat.js',
+      kartu: 'src/apps/kepala-sekolah/komponen/KartuDashboard.jsx',
     },
     {
       tiruan: {
@@ -222,6 +225,99 @@ describe('halaman Laporan Bulanan', () => {
     assert.equal(kartu(pohon).props.memuat, false);
     assert.ok(teks(pohon, 'Alert').includes(PESAN_BELUM_ADA_CATATAN));
     h.bongkar();
+  });
+});
+
+describe('batas laju: hitung mundur dan tombol terkunci', () => {
+  const laju = (detik) => Object.assign(galat(429, { kode: 'BATAS_LAJU_DASHBOARD' }), {
+    response: { status: 429, data: { kode: 'BATAS_LAJU_DASHBOARD' }, headers: { 'retry-after': String(detik) } },
+  });
+  const peringatanUnduh = (pohon) => semua(pohon, 'Alert').find((el) => el.props.severity === 'error');
+  /** Jam tiruan: tenggat dibaca dari Date.now, jadi memajukannya sama dengan menunggu. */
+  async function denganJam(jalankan) {
+    let kini = Date.now();
+    const jam = mock.method(Date, 'now', () => kini);
+    try {
+      await jalankan((detik) => { kini += detik * 1000; });
+    } finally {
+      jam.mock.restore();
+    }
+  }
+
+  it('ringkasan 429: detik menghitung mundur, "Coba lagi" dan "Unduh PDF" terkunci sampai habis', () => denganJam(async (maju) => {
+    const h = pasang({ lihat: () => laju(40) });
+    let pohon = await h.selesai();
+    assert.equal(kartu(pohon).props.galat, 'Terlalu banyak permintaan. Coba lagi dalam 40 detik.');
+    assert.equal(kartu(pohon).props.ulangTerkunci, true);
+    assert.equal(tombolUnduh(pohon).props.disabled, true);
+    assert.equal(teks(pohon, 'Alert').some((t) => t.includes('Terlalu banyak')), false, 'tidak ada keterangan ganda');
+    await tombolUnduh(pohon).props.onClick();
+
+    maju(10);
+    pohon = h.render();
+    assert.equal(kartu(pohon).props.galat, 'Terlalu banyak permintaan. Coba lagi dalam 30 detik.');
+
+    maju(31);
+    pohon = h.render();
+    assert.equal(kartu(pohon).props.galat, 'Sudah boleh dicoba lagi. Tekan Coba lagi.');
+    assert.equal(kartu(pohon).props.ulangTerkunci, false);
+    assert.equal(tombolUnduh(pohon).props.disabled, false);
+    assert.equal(h.panggilan.length, 1, 'selama terkunci tidak ada permintaan tambahan');
+    h.bongkar();
+  }));
+
+  it('PDF 429: pesan unduhan menghitung mundur dan kedua tombolnya terkunci', () => denganJam(async (maju) => {
+    const h = pasang({
+      pdf: () => Object.assign(new Error('429'), {
+        response: { status: 429, data: new Blob(['{"kode":"BATAS_LAJU_DASHBOARD"}']), headers: { 'retry-after': '5' } },
+      }),
+    });
+    let pohon = await h.selesai();
+    await tombolUnduh(pohon).props.onClick();
+    pohon = h.render();
+    assert.equal(teksPohon(peringatanUnduh(pohon)), 'Terlalu banyak permintaan. Coba lagi dalam 5 detik.');
+    assert.equal(peringatanUnduh(pohon).props.action.props.disabled, true);
+    assert.equal(tombolUnduh(pohon).props.disabled, true);
+
+    maju(2);
+    pohon = h.render();
+    assert.equal(teksPohon(peringatanUnduh(pohon)), 'Terlalu banyak permintaan. Coba lagi dalam 3 detik.');
+
+    maju(4);
+    pohon = h.render();
+    assert.equal(teksPohon(peringatanUnduh(pohon)), 'Sudah boleh dicoba lagi. Tekan Coba lagi.');
+    assert.equal(peringatanUnduh(pohon).props.action.props.disabled, false);
+    assert.equal(tombolUnduh(pohon).props.disabled, false);
+    h.bongkar();
+  }));
+
+  it('tenggat tanpa pesan galat yang tampil tetap dijelaskan; tenggat endpoint lain tidak mengunci', () => denganJam(async (maju) => {
+    const h = pasang();
+    await h.selesai();
+    const sesi = m.kunci.penyimpanKunciHasilTidakPasti.sesi();
+    m.tenggat.penyimpanTenggat.catat('kinerja-peringkat', 90, sesi);
+    m.tenggat.penyimpanTenggat.catat('semua', 90, sesi);
+    assert.equal(tombolUnduh(h.render()).props.disabled, false);
+
+    m.tenggat.penyimpanTenggat.catat('laporan-bulanan', 20, sesi);
+    let pohon = h.render();
+    assert.equal(tombolUnduh(pohon).props.disabled, true);
+    assert.ok(teks(pohon, 'Alert').includes('Terlalu banyak permintaan. Coba lagi dalam 20 detik.'));
+    maju(21);
+    pohon = h.render();
+    assert.equal(tombolUnduh(pohon).props.disabled, false);
+    assert.equal(teks(pohon, 'Alert').some((t) => t.includes('Terlalu banyak')), false);
+    h.bongkar();
+  }));
+
+  it('kartu meneruskan kunci ke tombol "Coba lagi"', () => {
+    globalThis.__uji = {};
+    const galatDi = (props) => semua(renderDangkal(m.kartu.default, { judul: 'J', galat: 'g', onUlang: () => {}, ...props }).render(), 'GalatKartu')[0];
+    assert.equal(galatDi({ ulangTerkunci: true }).props.terkunci, true);
+    assert.equal(galatDi({}).props.terkunci, false);
+    const tombol = (terkunci) => renderDangkal(m.kartu.GalatKartu, { pesan: 'g', onUlang: () => {}, terkunci }).render().props.action.props;
+    assert.equal(tombol(true).disabled, true);
+    assert.equal(tombol(false).disabled, false);
   });
 });
 

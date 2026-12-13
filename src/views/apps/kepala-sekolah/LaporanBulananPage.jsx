@@ -14,8 +14,11 @@ import {
   susunAngkaUtama,
 } from 'src/apps/kepala-sekolah/aturanLaporanBulanan';
 import {
-  OPSI_KUERI_LAPORAN, ambilLaporanBulanan, kunciLaporanBulanan, unduhLaporanBulanan,
+  OPSI_KUERI_LAPORAN, ambilLaporanBulanan, kunciLaporanBulanan, pesanBatasLaju, unduhLaporanBulanan,
 } from 'src/apps/kepala-sekolah/apiLaporanBulanan';
+import { PESAN_SIAP_COBA_LAGI } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { CAKUPAN } from 'src/apps/kepala-sekolah/tenggat';
+import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import KartuDashboard from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
 import { GAYA_KARTU } from 'src/apps/kepala-sekolah/komponen/gaya';
@@ -42,10 +45,21 @@ export const LaporanBulananPage = () => {
   });
   useArahkanBilaTerlarang(kueri.error, { info: unduhan.galat });
 
+  // Selama Retry-After berlaku semua tombol kirim terkunci, dan pesan 429 menghitung mundur.
+  const sisa = useSisaTenggat(CAKUPAN.laporanBulanan);
+  const tertahan = sisa > 0;
+  const pesanGalat = (info) => {
+    if (info.jenis !== 'batas_laju') return info.pesan;
+    return tertahan ? pesanBatasLaju(sisa) : PESAN_SIAP_COBA_LAGI;
+  };
+
   const galat = kueri.isError ? kueri.error.info : null;
   const tanpaSemester = galat?.jenis === 'tanpa_semester';
   const ringkasan = kueri.data ?? null;
-  const tidakBisaDiunduh = !userId || belumBerjalan || tanpaSemester || galat?.jenis === 'belum_tersedia';
+  const tidakBisaDiunduh = !userId || belumBerjalan || tanpaSemester || galat?.jenis === 'belum_tersedia' || tertahan;
+  // Tombol yang terkunci harus punya penjelasan, juga bila tidak ada pesan 429 yang sedang tampil (mis. bulan dari cache).
+  const perluKeteranganTenggat = tertahan && unduhan.galat?.jenis !== 'batas_laju'
+    && !(galat?.jenis === 'batas_laju' && !belumBerjalan);
   const peringatan = peringatanBulan(bulan, hariIni);
 
   const unduh = async () => {
@@ -102,8 +116,9 @@ export const LaporanBulananPage = () => {
           <KartuDashboard
             judul={`Ringkasan ${labelBulanPanjang(bulan)}`}
             memuat={Boolean(userId) && kueri.isLoading}
-            galat={galat?.pesan ?? ''}
+            galat={galat ? pesanGalat(galat) : ''}
             onUlang={galat?.bisaCobaLagi ? () => kueri.refetch() : undefined}
+            ulangTerkunci={tertahan}
             hasilTersimpan={Boolean(ringkasan)}
             tinggiMuat={160}
           >
@@ -153,12 +168,15 @@ export const LaporanBulananPage = () => {
               severity="error"
               role="alert"
               sx={{ mb: 1.5, alignItems: 'center' }}
-              action={unduhan.galat.bisaCobaLagi ? <Button color="inherit" size="small" onClick={unduh}>Coba lagi</Button> : null}
+              action={unduhan.galat.bisaCobaLagi ? (
+                <Button color="inherit" size="small" onClick={unduh} disabled={tertahan}>Coba lagi</Button>
+              ) : null}
             >
-              {unduhan.galat.pesan}
+              {pesanGalat(unduhan.galat)}
             </Alert>
           )}
           {unduhan.nama && <Alert severity="success" sx={{ mb: 1.5 }}>{`${unduhan.nama} sudah diunduh.`}</Alert>}
+          {perluKeteranganTenggat && <Alert severity="warning" sx={{ mb: 1.5 }}>{pesanBatasLaju(sisa)}</Alert>}
 
           <Button
             variant="contained"
