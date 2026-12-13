@@ -12,7 +12,7 @@ export const pesanMobile = (err, cadangan = 'Terjadi kesalahan. Silakan coba lag
   if (err?.kode === 'TANPA_SESI') return 'Sesi pemantauan belum aktif.';
   const body = err?.response?.data;
   const status = err?.response?.status;
-  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
   if (status >= 500) return 'Server sedang bermasalah. Silakan coba lagi.';
   return (typeof body?.msg === 'string' && body.msg) || (typeof body?.message === 'string' && body.message) || cadangan;
 };
@@ -66,8 +66,8 @@ export const PESAN_KEADAAN = {
   'tanpa-anak': 'Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.',
   'tanpa-kelas': 'Anak belum terdaftar di kelas mana pun. Silakan hubungi pihak sekolah.',
   semester: 'Semester aktif belum diatur oleh sekolah. Data akan muncul setelah semester dibuka.',
-  'bukan-utama': 'Fitur ini hanya tersedia untuk wali utama. Hubungi sekolah bila Anda wali utama anak ini.',
-  peran: 'Akun Anda tidak diizinkan memakai fitur pemantauan orang tua.',
+  'bukan-utama': 'Fitur ini hanya tersedia untuk wali utama. Bila Bapak/Ibu wali utama anak ini, hubungi sekolah.',
+  peran: 'Akun ini tidak diizinkan memakai fitur pemantauan orang tua.',
 };
 
 // ─── Waktu & tanggal ─────────────────────────────────────────────────────────

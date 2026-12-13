@@ -2,7 +2,7 @@
 // dan ikon dekoratif berlabel aria-hidden. Hanya teks tampil: nama variabel, kunci, dan URL tetap memakai `siswa`.
 // Berkas dibaca sebagai sumber (komponen layar terlalu besar dirender utuh); komentar dibuang dulu agar yang diperiksa
 // hanya kode dan teks yang sampai ke layar.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { KONFIG_DAFTAR_UNGGAH } from '../components/berkas/muatUlangDaftar.js';
@@ -104,5 +104,31 @@ describe('ikon dekoratif dan tombol ikon', () => {
     const ikon = kode.match(/<Icon[A-Za-z0-9]+[^>]*\/>/g) ?? [];
     assert.ok(ikon.length >= 4, `harus menemukan ikon: ${ikon.length}`);
     for (const tag of ikon) assert.match(tag, /aria-hidden="true"/, tag);
+  });
+});
+
+describe('teks tampil portal wali', () => {
+  const FOLDER = ['views/apps/wali', 'apps/wali', 'components/wali-data', 'components/wali-mobile', 'layouts/wali'];
+  const berkas = FOLDER.flatMap((folder) => readdirSync(new URL(`../${folder}`, import.meta.url), { recursive: true })
+    .filter((nama) => /\.jsx?$/.test(nama) && !nama.endsWith('.test.js'))
+    .map((nama) => `${folder}/${nama}`));
+
+  it('tanpa kata ganti "Anda" di seluruh berkas portal wali', () => {
+    assert.ok(berkas.length > 40, `berkas terbaca (${berkas.length})`);
+    for (const rel of berkas) assert.doesNotMatch(tanpaKomentar(baca(rel)), /\b[Aa]nda\b/, rel);
+  });
+
+  it('kalimat tampil memakai "murid"', () => {
+    const ADA = [
+      ['views/apps/wali/TugasWali.jsx', 'lewat akun murid.'],
+      ['views/apps/wali/PrestasiDetailWali.jsx', '`${p.anggota_total} murid`'],
+      ['views/apps/wali/DataAnakWali.jsx', 'description="Isi data anak"'],
+      ['views/apps/wali/IsiDataWali.jsx', 'description="Isi data anak"'],
+    ];
+    for (const [rel, teks] of ADA) assert.ok(tanpaKomentar(baca(rel)).includes(teks), `${rel} harus memuat: ${teks}`);
+    // "siswa" hanya boleh sebagai nama teknis (variabel, kunci API, URL, kode peran), bukan kata dalam kalimat.
+    for (const rel of berkas) {
+      assert.doesNotMatch(tanpaKomentar(baca(rel)), /(akun|data|para|setiap) siswa\b|\} siswa\b|>\s*Siswa\b/, rel);
+    }
   });
 });

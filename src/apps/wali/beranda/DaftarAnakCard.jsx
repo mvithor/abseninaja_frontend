@@ -13,7 +13,7 @@ const fmtTanggal = (iso) => {
 // dan waktu diperbarui. Urutan mengikuti server (wali utama dulu, lalu A–Z). Klik = lihat isian anak itu.
 const DaftarAnakCard = ({ daftar, terpilih, onPilih }) => (
   <Box sx={(theme) => ({ ...permukaanDasborRingan(theme), borderRadius: RADIUS_DASBOR, p: 2.5 })}>
-    <Typography component="h2" sx={{ fontWeight: 600, fontSize: 20, letterSpacing: '-0.01em' }}>Anak Anda</Typography>
+    <Typography component="h2" sx={{ fontWeight: 600, fontSize: 20, letterSpacing: '-0.01em' }}>Daftar anak</Typography>
     <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.25, mb: 1.5 }}>
       {daftar.length} anak terhubung dengan akun ini
     </Typography>

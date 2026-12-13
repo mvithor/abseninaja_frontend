@@ -78,7 +78,7 @@ const TugasWali = () => {
   return (
     <PageContainer title="Tugas · Orang Tua / Wali" description="Tugas anak dari guru">
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, maxWidth: { lg: 920 }, mx: { lg: 'auto' }, width: '100%' }}>
-        <JudulHalaman judul="Tugas" sub="Tugas dari guru beserta status pengumpulan dan nilainya. Anak mengumpulkan tugas lewat akun siswa." />
+        <JudulHalaman judul="Tugas" sub="Tugas dari guru beserta status pengumpulan dan nilainya. Anak mengumpulkan tugas lewat akun murid." />
         {sesi !== 'aktif' ? (
           <KartuSesiPantau sesi={sesi} pesan={pesan} />
         ) : (

@@ -28,7 +28,7 @@ export const InfoEkskul = ({ daftar }) => (
 InfoEkskul.propTypes = { daftar: PropTypes.array };
 
 export const CatatanPrivasi = () => (
-  <Kotak ikon={IconShieldLock} warna="#5E5CE6" judul="Data Anda aman">
+  <Kotak ikon={IconShieldLock} warna="#5E5CE6" judul="Privasi data">
     Isian hanya dilihat Guru BK untuk membantu pendampingan anak. Tidak dibagikan ke pihak lain.
   </Kotak>
 );

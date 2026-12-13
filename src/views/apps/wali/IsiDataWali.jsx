@@ -258,7 +258,7 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
                   </Button>
                 }
               >
-                Isian terakhir Anda dipulihkan.
+                Isian yang belum disimpan dipulihkan.
               </Alert>
             )}
 
@@ -337,7 +337,7 @@ const IsiDataWali = () => {
   if (!valid) return <Navigate to={URL_DATA} replace />;
 
   return (
-    <PageContainer title={`${BAGIAN[bagian].judul} · Orang Tua / Wali`} description="Isi data siswa">
+    <PageContainer title={`${BAGIAN[bagian].judul} · Orang Tua / Wali`} description="Isi data anak">
       {isLoading ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
           <Skeleton variant="rounded" height={110} sx={{ borderRadius: '24px' }} />

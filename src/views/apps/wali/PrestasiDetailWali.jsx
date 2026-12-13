@@ -72,7 +72,7 @@ const PrestasiDetailWali = () => {
                     )}
                   </Grid>
                   <Grid size={{ xs: 12, lg: 4 }}>
-                    <KartuWali judul="Anggota" subjudul={`${p.anggota_total} siswa`} tunda={120}>
+                    <KartuWali judul="Anggota" subjudul={`${p.anggota_total} murid`} tunda={120}>
                       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
                         {(p.anggota || []).map((a) => (
                           <Box component="li" key={a.siswa_id} sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1.25, p: 1, borderRadius: '14px', bgcolor: lavender(theme.palette.mode) })}>
