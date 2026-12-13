@@ -62,6 +62,10 @@ export const MODA = [
 const cari = (daftar, kode) => daftar.find((x) => x.kode === kode);
 const adaTeks = (v) => typeof v === 'string' && v.trim().length > 0;
 const angka = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+// Server menyimpan jarak dengan satu desimal dan memeriksa rentang SESUDAH dibulatkan (backend src/wali/skema.js).
+const satuDesimal = (n) => Math.round(n * 10) / 10;
+/** Teks di-trim, yang kosong dan kembar dibuang, seperti server. */
+const unik = (arr = []) => [...new Set(arr.map((x) => (typeof x === 'string' ? x.trim() : x)).filter(Boolean))];
 
 /**
  * Validasi isian satu bagian. Mengembalikan { [field]: pesan }. Objek kosong = valid.
@@ -84,17 +88,21 @@ export const validasiBagian = (kode, v = {}) => {
     else if (v.kecamatan.trim().length > 100) e.kecamatan = 'Nama kecamatan maksimal 100 karakter.';
     if (!adaTeks(v.desa) || v.desa.trim().length < 2) e.desa = 'Isi nama desa / kelurahan.';
     else if (v.desa.trim().length > 100) e.desa = 'Nama desa maksimal 100 karakter.';
-    const j = angka(v.jarak_km);
+    const j = satuDesimal(angka(v.jarak_km));
     if (!(j > 0) || j > 200) e.jarak_km = 'Isi jarak rumah ke sekolah (0,5–200 km).';
     const w = angka(v.waktu_tempuh_menit);
     if (!Number.isInteger(w) || w < 1 || w > 300) e.waktu_tempuh_menit = 'Isi lama perjalanan (1–300 menit).';
   } else if (kode === 'kesehatan') {
     if (!cari(STATUS_KESEHATAN, v.status)) e.status = 'Pilih kondisi kesehatan anak.';
     if (!cari(GOLONGAN_DARAH, v.golongan_darah)) e.golongan_darah = 'Pilih golongan darah (atau "Tidak tahu").';
-    const kondisi = v.kondisi ?? [];
-    if (!Array.isArray(kondisi) || kondisi.length > 10 || kondisi.some((k) => !adaTeks(k) || k.trim().length > 60)) e.kondisi = 'Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).';
-    else if (v.status && v.status !== 'sehat' && kondisi.length === 0) e.kondisi = 'Sebutkan kondisinya, atau pilih "Sehat".';
-    if ((v.alergi ?? '').length > 200) e.alergi = 'Keterangan alergi maksimal 200 karakter.';
+    // Seperti server: kondisi hanya diperiksa bila status sah dan bukan "sehat", sesudah trim dan buang kembar.
+    if (!e.status && v.status !== 'sehat') {
+      const mentah = v.kondisi ?? [];
+      const kondisi = Array.isArray(mentah) && mentah.every((k) => typeof k === 'string') ? unik(mentah) : null;
+      if (kondisi?.length === 0) e.kondisi = 'Sebutkan kondisinya, atau pilih "Sehat".';
+      else if (!kondisi || kondisi.length > 10 || kondisi.some((k) => k.length > 60)) e.kondisi = 'Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).';
+    }
+    if ((v.alergi ?? '').trim().length > 200) e.alergi = 'Keterangan alergi maksimal 200 karakter.';
   } else if (kode === 'kendaraan') {
     if (!cari(MODA, v.moda)) e.moda = 'Pilih cara anak berangkat ke sekolah.';
     if (v.moda === 'motor' && typeof v.punya_sim !== 'boolean') e.punya_sim = 'Jawab apakah anak sudah punya SIM.';
@@ -110,12 +118,11 @@ export const statusBagian = (kode, v) => (v && Object.keys(validasiBagian(kode, 
 /** Bersihkan isian sebelum dikirim: trim teks, buang duplikat, bentuk bantuan/kondisi selalu larik. */
 export const bersihkanBagian = (kode, v = {}) => {
   const teks = (x) => (typeof x === 'string' ? x.trim() : x);
-  const unik = (arr = []) => [...new Set(arr.map(teks).filter(Boolean))];
   if (kode === 'ekonomi') {
     return { penghasilan_rentang: v.penghasilan_rentang, bantuan: unik(v.bantuan), tanggungan: angka(v.tanggungan), pekerjaan_ayah: teks(v.pekerjaan_ayah), pekerjaan_ibu: teks(v.pekerjaan_ibu) };
   }
   if (kode === 'geografis') {
-    return { kecamatan: teks(v.kecamatan), desa: teks(v.desa), jarak_km: angka(v.jarak_km), waktu_tempuh_menit: angka(v.waktu_tempuh_menit) };
+    return { kecamatan: teks(v.kecamatan), desa: teks(v.desa), jarak_km: satuDesimal(angka(v.jarak_km)), waktu_tempuh_menit: angka(v.waktu_tempuh_menit) };
   }
   if (kode === 'kesehatan') {
     return { status: v.status, kondisi: v.status === 'sehat' ? [] : unik(v.kondisi), golongan_darah: v.golongan_darah, alergi: teks(v.alergi) || null };
@@ -206,7 +213,7 @@ export const petaGalatServer = (err) => {
  */
 export const pesanGalatWali = (err, cadangan = 'Terjadi kesalahan. Silakan coba lagi.') => {
   const s = statusGalat(err);
-  if (s === null) return 'Tidak dapat terhubung. Periksa koneksi internet Anda, isian Anda tetap tersimpan di ponsel ini.';
-  if (s >= 500) return 'Server sedang bermasalah. Isian Anda tetap tersimpan di ponsel ini, silakan coba lagi nanti.';
+  if (s === null) return 'Tidak dapat terhubung. Periksa koneksi internet; isian tetap tersimpan di perangkat ini.';
+  if (s >= 500) return 'Server sedang bermasalah. Isian tetap tersimpan di perangkat ini, silakan coba lagi nanti.';
   return pesanServer(err) || cadangan;
 };

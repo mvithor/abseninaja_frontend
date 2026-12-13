@@ -14,11 +14,11 @@ const FormGeografis = ({ nilai, ubah, galat, aksen }) => (
     </PertanyaanBlok>
 
     <PertanyaanBlok id="f-jarak_km" nomor={3} judul="Berapa jarak rumah ke sekolah?" bantuan="Perkiraan saja sudah cukup. Geser atau ketuk tombol untuk mengubah." galat={galat.jarak_km}>
-      <PenghitungAngka label="jarak ke sekolah" satuan="km" aksen={aksen} min={0.5} max={50} langkah={0.5} tandaMaks nilai={nilai.jarak_km} onChange={(v) => ubah((f) => ({ ...f, jarak_km: v }))} />
+      <PenghitungAngka label="jarak ke sekolah" satuan="km" aksen={aksen} min={0.5} max={50} batasBawah={0.1} batasAtas={200} langkah={0.5} nilai={nilai.jarak_km} onChange={(v) => ubah((f) => ({ ...f, jarak_km: v }))} />
     </PertanyaanBlok>
 
     <PertanyaanBlok id="f-waktu_tempuh_menit" nomor={4} judul="Berapa lama perjalanan dari rumah ke sekolah?" galat={galat.waktu_tempuh_menit}>
-      <PenghitungAngka label="lama perjalanan" satuan="menit" aksen={aksen} min={5} max={180} langkah={5} tandaMaks nilai={nilai.waktu_tempuh_menit} onChange={(v) => ubah((f) => ({ ...f, waktu_tempuh_menit: v }))} />
+      <PenghitungAngka label="lama perjalanan" satuan="menit" aksen={aksen} min={5} max={180} batasBawah={1} batasAtas={300} langkah={5} nilai={nilai.waktu_tempuh_menit} onChange={(v) => ubah((f) => ({ ...f, waktu_tempuh_menit: v }))} />
     </PertanyaanBlok>
   </>
 );

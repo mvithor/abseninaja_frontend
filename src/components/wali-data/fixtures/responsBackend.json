@@ -1,0 +1,652 @@
+{
+ "ditolak": {
+  "ekonomi_kosong": {
+   "bagian": "ekonomi",
+   "status": 422,
+   "kirim": {},
+   "body": {
+    "msg": "Pilih rentang penghasilan keluarga.",
+    "errors": {
+     "penghasilan_rentang": "Pilih rentang penghasilan keluarga.",
+     "tanggungan": "Isi jumlah tanggungan keluarga (1–15 orang).",
+     "pekerjaan_ayah": "Pilih atau tulis pekerjaan ayah.",
+     "pekerjaan_ibu": "Pilih atau tulis pekerjaan ibu."
+    }
+   }
+  },
+  "ekonomi_batas": {
+   "bagian": "ekonomi",
+   "status": 422,
+   "kirim": {
+    "penghasilan_rentang": "x",
+    "bantuan": [
+     "ZZ"
+    ],
+    "tanggungan": 16,
+    "pekerjaan_ayah": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pekerjaan_ibu": "   "
+   },
+   "body": {
+    "msg": "Pilih rentang penghasilan keluarga.",
+    "errors": {
+     "penghasilan_rentang": "Pilih rentang penghasilan keluarga.",
+     "bantuan": "Pilihan bantuan tidak valid.",
+     "tanggungan": "Isi jumlah tanggungan keluarga (1–15 orang).",
+     "pekerjaan_ayah": "Pekerjaan ayah maksimal 100 karakter.",
+     "pekerjaan_ibu": "Pilih atau tulis pekerjaan ibu."
+    }
+   }
+  },
+  "geografis_kosong": {
+   "bagian": "geografis",
+   "status": 422,
+   "kirim": {},
+   "body": {
+    "msg": "Isi nama kecamatan.",
+    "errors": {
+     "kecamatan": "Isi nama kecamatan.",
+     "desa": "Isi nama desa / kelurahan.",
+     "jarak_km": "Isi jarak rumah ke sekolah (0,5–200 km).",
+     "waktu_tempuh_menit": "Isi lama perjalanan (1–300 menit)."
+    }
+   }
+  },
+  "geografis_batas": {
+   "bagian": "geografis",
+   "status": 422,
+   "kirim": {
+    "kecamatan": "a",
+    "desa": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "jarak_km": 0.04,
+    "waktu_tempuh_menit": 301
+   },
+   "body": {
+    "msg": "Isi nama kecamatan.",
+    "errors": {
+     "kecamatan": "Isi nama kecamatan.",
+     "desa": "Nama desa maksimal 100 karakter.",
+     "jarak_km": "Isi jarak rumah ke sekolah (0,5–200 km).",
+     "waktu_tempuh_menit": "Isi lama perjalanan (1–300 menit)."
+    }
+   }
+  },
+  "kesehatan_kosong": {
+   "bagian": "kesehatan",
+   "status": 422,
+   "kirim": {},
+   "body": {
+    "msg": "Pilih kondisi kesehatan anak.",
+    "errors": {
+     "status": "Pilih kondisi kesehatan anak.",
+     "golongan_darah": "Pilih golongan darah (atau \"Tidak tahu\")."
+    }
+   }
+  },
+  "kesehatan_batas": {
+   "bagian": "kesehatan",
+   "status": 422,
+   "kirim": {
+    "status": "khusus",
+    "kondisi": [
+     "k0",
+     "k1",
+     "k2",
+     "k3",
+     "k4",
+     "k5",
+     "k6",
+     "k7",
+     "k8",
+     "k9",
+     "k10"
+    ],
+    "golongan_darah": "Z",
+    "alergi": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+   },
+   "body": {
+    "msg": "Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).",
+    "errors": {
+     "kondisi": "Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).",
+     "golongan_darah": "Pilih golongan darah (atau \"Tidak tahu\").",
+     "alergi": "Keterangan alergi maksimal 200 karakter."
+    }
+   }
+  },
+  "kesehatan_kondisi_spasi": {
+   "bagian": "kesehatan",
+   "status": 422,
+   "kirim": {
+    "status": "khusus",
+    "kondisi": [
+     "   "
+    ],
+    "golongan_darah": "A"
+   },
+   "body": {
+    "msg": "Sebutkan kondisinya, atau pilih \"Sehat\".",
+    "errors": {
+     "kondisi": "Sebutkan kondisinya, atau pilih \"Sehat\"."
+    }
+   }
+  },
+  "kesehatan_kondisi_panjang": {
+   "bagian": "kesehatan",
+   "status": 422,
+   "kirim": {
+    "status": "perlu_perhatian",
+    "kondisi": [
+     "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    ],
+    "golongan_darah": "A"
+   },
+   "body": {
+    "msg": "Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).",
+    "errors": {
+     "kondisi": "Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter)."
+    }
+   }
+  },
+  "kendaraan_kosong": {
+   "bagian": "kendaraan",
+   "status": 422,
+   "kirim": {},
+   "body": {
+    "msg": "Pilih cara anak berangkat ke sekolah.",
+    "errors": {
+     "moda": "Pilih cara anak berangkat ke sekolah."
+    }
+   }
+  },
+  "kendaraan_motor_tanpa_sim": {
+   "bagian": "kendaraan",
+   "status": 422,
+   "kirim": {
+    "moda": "motor",
+    "punya_sim": null
+   },
+   "body": {
+    "msg": "Jawab apakah anak sudah punya SIM.",
+    "errors": {
+     "punya_sim": "Jawab apakah anak sudah punya SIM."
+    }
+   }
+  }
+ },
+ "diterima": {
+  "ekonomi": {
+   "bagian": "ekonomi",
+   "status": 200,
+   "kirim": {
+    "penghasilan_rentang": "1_3",
+    "bantuan": [
+     "KKS",
+     "KIP"
+    ],
+    "tanggungan": 4,
+    "pekerjaan_ayah": " Petani ",
+    "pekerjaan_ibu": "Guru"
+   },
+   "body": {
+    "msg": "Data ekonomi keluarga disimpan",
+    "data": {
+     "siswa": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "nama": "Murid Contoh 3",
+      "nis": "9000000003",
+      "jenis_kelamin": "L",
+      "kelas": {
+       "id": 5,
+       "nama": "VII A"
+      },
+      "bagian_lengkap": 4,
+      "total_bagian": 4,
+      "diperbarui_pada": "2026-12-13T02:07:06.809Z"
+     },
+     "data": {
+      "ekonomi": {
+       "bantuan": [
+        "KIP",
+        "KKS"
+       ],
+       "tanggungan": 4,
+       "pekerjaan_ibu": "Guru",
+       "pekerjaan_ayah": "Petani",
+       "penghasilan_rentang": "1_3"
+      },
+      "geografis": {
+       "desa": "Cd",
+       "jarak_km": 200,
+       "kecamatan": "Ab",
+       "waktu_tempuh_menit": 300
+      },
+      "kesehatan": {
+       "alergi": null,
+       "status": "khusus",
+       "kondisi": [
+        "sama"
+       ],
+       "golongan_darah": "A"
+      },
+      "kendaraan": {
+       "moda": "motor",
+       "punya_sim": false
+      }
+     },
+     "status": {
+      "ekonomi": "lengkap",
+      "geografis": "lengkap",
+      "kesehatan": "lengkap",
+      "kendaraan": "lengkap"
+     },
+     "bagian_lengkap": 4,
+     "total_bagian": 4,
+     "ekskul": {
+      "daftar": []
+     },
+     "diperbarui_pada": "2026-12-13T02:07:06.809Z"
+    }
+   }
+  },
+  "geografis": {
+   "bagian": "geografis",
+   "status": 200,
+   "kirim": {
+    "kecamatan": "Contoh",
+    "desa": "Sukacontoh",
+    "jarak_km": 200.04,
+    "waktu_tempuh_menit": 300
+   },
+   "body": {
+    "msg": "Data alamat dan jarak disimpan",
+    "data": {
+     "siswa": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "nama": "Murid Contoh 3",
+      "nis": "9000000003",
+      "jenis_kelamin": "L",
+      "kelas": {
+       "id": 5,
+       "nama": "VII A"
+      },
+      "bagian_lengkap": 4,
+      "total_bagian": 4,
+      "diperbarui_pada": "2026-12-13T02:07:06.814Z"
+     },
+     "data": {
+      "ekonomi": {
+       "bantuan": [
+        "KIP",
+        "KKS"
+       ],
+       "tanggungan": 4,
+       "pekerjaan_ibu": "Guru",
+       "pekerjaan_ayah": "Petani",
+       "penghasilan_rentang": "1_3"
+      },
+      "geografis": {
+       "desa": "Sukacontoh",
+       "jarak_km": 200,
+       "kecamatan": "Contoh",
+       "waktu_tempuh_menit": 300
+      },
+      "kesehatan": {
+       "alergi": null,
+       "status": "khusus",
+       "kondisi": [
+        "sama"
+       ],
+       "golongan_darah": "A"
+      },
+      "kendaraan": {
+       "moda": "motor",
+       "punya_sim": false
+      }
+     },
+     "status": {
+      "ekonomi": "lengkap",
+      "geografis": "lengkap",
+      "kesehatan": "lengkap",
+      "kendaraan": "lengkap"
+     },
+     "bagian_lengkap": 4,
+     "total_bagian": 4,
+     "ekskul": {
+      "daftar": []
+     },
+     "diperbarui_pada": "2026-12-13T02:07:06.814Z"
+    }
+   }
+  },
+  "kesehatan_sama_sebelas": {
+   "bagian": "kesehatan",
+   "status": 200,
+   "kirim": {
+    "status": "khusus",
+    "kondisi": [
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma",
+     "Asma"
+    ],
+    "golongan_darah": "A",
+    "alergi": "  "
+   },
+   "body": {
+    "msg": "Data kesehatan anak disimpan",
+    "data": {
+     "siswa": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "nama": "Murid Contoh 3",
+      "nis": "9000000003",
+      "jenis_kelamin": "L",
+      "kelas": {
+       "id": 5,
+       "nama": "VII A"
+      },
+      "bagian_lengkap": 4,
+      "total_bagian": 4,
+      "diperbarui_pada": "2026-12-13T02:07:06.818Z"
+     },
+     "data": {
+      "ekonomi": {
+       "bantuan": [
+        "KIP",
+        "KKS"
+       ],
+       "tanggungan": 4,
+       "pekerjaan_ibu": "Guru",
+       "pekerjaan_ayah": "Petani",
+       "penghasilan_rentang": "1_3"
+      },
+      "geografis": {
+       "desa": "Sukacontoh",
+       "jarak_km": 200,
+       "kecamatan": "Contoh",
+       "waktu_tempuh_menit": 300
+      },
+      "kesehatan": {
+       "alergi": null,
+       "status": "khusus",
+       "kondisi": [
+        "Asma"
+       ],
+       "golongan_darah": "A"
+      },
+      "kendaraan": {
+       "moda": "motor",
+       "punya_sim": false
+      }
+     },
+     "status": {
+      "ekonomi": "lengkap",
+      "geografis": "lengkap",
+      "kesehatan": "lengkap",
+      "kendaraan": "lengkap"
+     },
+     "bagian_lengkap": 4,
+     "total_bagian": 4,
+     "ekskul": {
+      "daftar": []
+     },
+     "diperbarui_pada": "2026-12-13T02:07:06.818Z"
+    }
+   }
+  },
+  "kendaraan": {
+   "bagian": "kendaraan",
+   "status": 200,
+   "kirim": {
+    "moda": "motor",
+    "punya_sim": false
+   },
+   "body": {
+    "msg": "Data transportasi disimpan",
+    "data": {
+     "siswa": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "nama": "Murid Contoh 3",
+      "nis": "9000000003",
+      "jenis_kelamin": "L",
+      "kelas": {
+       "id": 5,
+       "nama": "VII A"
+      },
+      "bagian_lengkap": 4,
+      "total_bagian": 4,
+      "diperbarui_pada": "2026-12-13T02:07:06.819Z"
+     },
+     "data": {
+      "ekonomi": {
+       "bantuan": [
+        "KIP",
+        "KKS"
+       ],
+       "tanggungan": 4,
+       "pekerjaan_ibu": "Guru",
+       "pekerjaan_ayah": "Petani",
+       "penghasilan_rentang": "1_3"
+      },
+      "geografis": {
+       "desa": "Sukacontoh",
+       "jarak_km": 200,
+       "kecamatan": "Contoh",
+       "waktu_tempuh_menit": 300
+      },
+      "kesehatan": {
+       "alergi": null,
+       "status": "khusus",
+       "kondisi": [
+        "Asma"
+       ],
+       "golongan_darah": "A"
+      },
+      "kendaraan": {
+       "moda": "motor",
+       "punya_sim": false
+      }
+     },
+     "status": {
+      "ekonomi": "lengkap",
+      "geografis": "lengkap",
+      "kesehatan": "lengkap",
+      "kendaraan": "lengkap"
+     },
+     "bagian_lengkap": 4,
+     "total_bagian": 4,
+     "ekskul": {
+      "daftar": []
+     },
+     "diperbarui_pada": "2026-12-13T02:07:06.819Z"
+    }
+   }
+  }
+ },
+ "daftarAnak": {
+  "status": 200,
+  "body": {
+   "msg": "OK",
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "nama": "Murid Contoh 1",
+     "nis": "9000000001",
+     "jenis_kelamin": "L",
+     "kelas": {
+      "id": 1,
+      "nama": "X RPL 1"
+     },
+     "bagian_lengkap": 0,
+     "total_bagian": 4,
+     "diperbarui_pada": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "nama": "Murid Contoh 2",
+     "nis": "9000000002",
+     "jenis_kelamin": "P",
+     "kelas": {
+      "id": 1,
+      "nama": "X RPL 1"
+     },
+     "bagian_lengkap": 0,
+     "total_bagian": 4,
+     "diperbarui_pada": null
+    }
+   ]
+  }
+ },
+ "dataKosong": {
+  "status": 200,
+  "body": {
+   "msg": "OK",
+   "data": {
+    "siswa": {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "nama": "Murid Contoh 1",
+     "nis": "9000000001",
+     "jenis_kelamin": "L",
+     "kelas": {
+      "id": 1,
+      "nama": "X RPL 1"
+     },
+     "bagian_lengkap": 0,
+     "total_bagian": 4,
+     "diperbarui_pada": null
+    },
+    "data": {
+     "ekonomi": null,
+     "geografis": null,
+     "kesehatan": null,
+     "kendaraan": null
+    },
+    "status": {
+     "ekonomi": "kosong",
+     "geografis": "kosong",
+     "kesehatan": "kosong",
+     "kendaraan": "kosong"
+    },
+    "bagian_lengkap": 0,
+    "total_bagian": 4,
+    "ekskul": {
+     "daftar": [
+      "Ekskul Contoh 1",
+      "Ekskul Contoh 2"
+     ]
+    },
+    "diperbarui_pada": null
+   }
+  }
+ },
+ "dataLengkap": {
+  "status": 200,
+  "body": {
+   "msg": "OK",
+   "data": {
+    "siswa": {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "nama": "Murid Contoh 3",
+     "nis": "9000000003",
+     "jenis_kelamin": "L",
+     "kelas": {
+      "id": 5,
+      "nama": "VII A"
+     },
+     "bagian_lengkap": 4,
+     "total_bagian": 4,
+     "diperbarui_pada": "2026-12-13T02:07:06.819Z"
+    },
+    "data": {
+     "ekonomi": {
+      "bantuan": [
+       "KIP",
+       "KKS"
+      ],
+      "tanggungan": 4,
+      "pekerjaan_ibu": "Guru",
+      "pekerjaan_ayah": "Petani",
+      "penghasilan_rentang": "1_3"
+     },
+     "geografis": {
+      "desa": "Sukacontoh",
+      "jarak_km": 200,
+      "kecamatan": "Contoh",
+      "waktu_tempuh_menit": 300
+     },
+     "kesehatan": {
+      "alergi": null,
+      "status": "khusus",
+      "kondisi": [
+       "Asma"
+      ],
+      "golongan_darah": "A"
+     },
+     "kendaraan": {
+      "moda": "motor",
+      "punya_sim": false
+     }
+    },
+    "status": {
+     "ekonomi": "lengkap",
+     "geografis": "lengkap",
+     "kesehatan": "lengkap",
+     "kendaraan": "lengkap"
+    },
+    "bagian_lengkap": 4,
+    "total_bagian": 4,
+    "ekskul": {
+     "daftar": []
+    },
+    "diperbarui_pada": "2026-12-13T02:07:06.819Z"
+   }
+  }
+ },
+ "galat": {
+  "anakAsing": {
+   "status": 404,
+   "body": {
+    "msg": "Data anak tidak ditemukan"
+   }
+  },
+  "bagianAsing": {
+   "status": 404,
+   "kirim": {},
+   "body": {
+    "msg": "Bagian data tidak ditemukan"
+   }
+  },
+  "peranLain": {
+   "status": 403,
+   "body": {
+    "msg": "Anda tidak memiliki akses ke fitur ini"
+   }
+  },
+  "terlaluBesar": {
+   "status": 413,
+   "body": {
+    "msg": "Data yang dikirim terlalu besar"
+   }
+  },
+  "badanRusak": {
+   "status": 400,
+   "kirim": "{\"a\":",
+   "body": {
+    "error": "Format badan permintaan tidak valid.",
+    "msg": "Format badan permintaan tidak valid.",
+    "kode": "BADAN_TIDAK_VALID"
+   }
+  },
+  "terlaluSering": {
+   "status": 429,
+   "body": {
+    "msg": "Terlalu banyak permintaan. Coba lagi sebentar."
+   }
+  }
+ }
+}

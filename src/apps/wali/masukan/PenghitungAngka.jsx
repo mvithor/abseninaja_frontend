@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, IconButton, Slider, Typography } from '@mui/material';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
@@ -7,9 +8,33 @@ const tampil = (n) => String(n).replace('.', ',');
 
 // Angka dengan tombol − / + besar (jempol) dan slider. Angka juga bisa diketik. Satuan ditulis jelas
 // ("km", "menit", "orang") karena orang tua sering ragu soal satuan.
-const PenghitungAngka = ({ nilai, onChange, min, max, langkah = 1, satuan, aksen, label, tandaMaks = false }) => {
+// `min`/`max` = rentang slider; `batasBawah`/`batasAtas` = rentang yang boleh diketik (aturan server), bawaan sama.
+const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAtas = max, langkah = 1, satuan, aksen, label }) => {
+  // Teks selagi mengetik disimpan apa adanya, supaya "3," tidak berubah menjadi "3" sebelum angka desimalnya diketik.
+  const [ketikan, setKetikan] = useState(null);
+  const desimal = langkah % 1 !== 0;
   const angka = Number.isFinite(Number(nilai)) && nilai !== '' ? Number(nilai) : min;
-  const atur = (n) => onChange(Math.min(max, Math.max(min, Number(bulat(n, langkah).toFixed(2)))));
+  const jepit = (n) => Math.min(batasAtas, Math.max(batasBawah, Number(n.toFixed(desimal ? 1 : 0))));
+  const atur = (n) => {
+    setKetikan(null);
+    onChange(jepit(bulat(n, langkah)));
+  };
+  const ketik = (teks) => {
+    let mentah = teks.replace(',', '.').replace(desimal ? /[^0-9.]/g : /[^0-9]/g, '');
+    const titik = mentah.indexOf('.');
+    if (titik >= 0) mentah = `${mentah.slice(0, titik)}.${mentah.slice(titik + 1).replace(/\./g, '').slice(0, 1)}`;
+    const n = Number(mentah);
+    if (mentah === '' || mentah === '.') {
+      setKetikan(tampil(mentah));
+      onChange('');
+    } else if (n > batasAtas) {
+      setKetikan(null);
+      onChange(batasAtas);
+    } else {
+      setKetikan(tampil(mentah));
+      onChange(n);
+    }
+  };
   const tombol = {
     width: 56,
     height: 56,
@@ -23,22 +48,21 @@ const PenghitungAngka = ({ nilai, onChange, min, max, langkah = 1, satuan, aksen
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-        <IconButton aria-label={`Kurangi ${label}`} onClick={() => atur(angka - langkah)} disabled={angka <= min} sx={tombol}>
+        <IconButton aria-label={`Kurangi ${label}`} onClick={() => atur(angka - langkah)} disabled={angka <= batasBawah} sx={tombol}>
           <IconMinus size={24} />
         </IconButton>
         <Box sx={{ textAlign: 'center', minWidth: 104 }}>
           <Box
             component="input"
-            value={tampil(nilai === '' ? '' : angka)}
-            inputMode={langkah % 1 ? 'decimal' : 'numeric'}
+            value={ketikan ?? tampil(nilai === '' ? '' : angka)}
+            inputMode={desimal ? 'decimal' : 'numeric'}
             aria-label={label}
-            onChange={(e) => {
-              const mentah = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
-              if (mentah === '') return onChange('');
-              const n = Number(mentah);
-              if (Number.isFinite(n)) onChange(Math.min(max, n));
+            onChange={(e) => ketik(e.target.value)}
+            // Keluar dari kolom hanya merapikan ke rentang server; angka yang diketik tidak dipaksa ke kelipatan slider.
+            onBlur={() => {
+              setKetikan(null);
+              onChange(jepit(angka));
             }}
-            onBlur={() => atur(angka)}
             sx={{
               width: 104,
               textAlign: 'center',
@@ -55,10 +79,9 @@ const PenghitungAngka = ({ nilai, onChange, min, max, langkah = 1, satuan, aksen
           />
           <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.9375rem' }}>
             {satuan}
-            {tandaMaks && angka >= max ? ' atau lebih' : ''}
           </Typography>
         </Box>
-        <IconButton aria-label={`Tambah ${label}`} onClick={() => atur(angka + langkah)} disabled={angka >= max} sx={tombol}>
+        <IconButton aria-label={`Tambah ${label}`} onClick={() => atur(angka + langkah)} disabled={angka >= batasAtas} sx={tombol}>
           <IconPlus size={24} />
         </IconButton>
       </Box>
@@ -80,11 +103,12 @@ PenghitungAngka.propTypes = {
   onChange: PropTypes.func.isRequired,
   min: PropTypes.number.isRequired,
   max: PropTypes.number.isRequired,
+  batasBawah: PropTypes.number,
+  batasAtas: PropTypes.number,
   langkah: PropTypes.number,
   satuan: PropTypes.string.isRequired,
   aksen: PropTypes.string.isRequired,
   label: PropTypes.string.isRequired,
-  tandaMaks: PropTypes.bool,
 };
 
 export default PenghitungAngka;
