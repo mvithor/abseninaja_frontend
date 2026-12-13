@@ -1,4 +1,4 @@
-import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive } from '@tabler/icons-react';
+import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -33,6 +33,12 @@ const MenuitemsWakaKurikulum = [
         href: '/dashboard/waka-kurikulum/deadline',
       },
     ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Laporan Kalender',
+    icon: IconCalendarStats,
+    href: '/dashboard/waka-kurikulum/laporan-kalender',
   },
   {
     id: uniqueId(),
