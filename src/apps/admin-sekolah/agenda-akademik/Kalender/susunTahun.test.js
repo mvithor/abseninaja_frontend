@@ -235,6 +235,14 @@ describe('nama aksesibel hari', () => {
 });
 
 describe('butir daftar hari', () => {
+  it('keterangan butir Pulang Cepat memuat jam pulang', () => {
+    const [butir] = butirHariAgenda(susunBatang({
+      agenda: [agenda({ sifat_hari: 'PULANG_CEPAT', jam_pulang: '10.30' })], hari: [],
+    }));
+    assert.equal(butir.keterangan, '14 Des 2026 sampai 16 Des 2026, pulang 10.30');
+    assert.equal(butir.judul, 'Classmeeting');
+  });
+
   it('judul agenda kosong dari server memakai nama cadangan, bukan tombol tanpa tulisan', () => {
     const batang = susunBatang({ agenda: [agenda({ judul: '   ' }), agenda({ id: 'b', judul: null })], hari: [] });
     const butir = butirHariAgenda(batang);

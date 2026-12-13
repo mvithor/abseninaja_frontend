@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import { LABEL_SIFAT, formatRentang, judulAgendaTampil, labelJenis } from 'src/apps/agenda-akademik/aturanAgenda';
+import { formatRentang, judulAgendaTampil, labelJenis, labelSifatHari } from 'src/apps/agenda-akademik/aturanAgenda';
 
 const JUDUL_KOLOM = ['No', 'Tanggal', 'Agenda', 'Jenis', 'Pada Hari Itu', 'Aksi'];
 const SX_ISI = { fontSize: '1rem' };
@@ -79,7 +79,7 @@ const AgendaTable = ({
                     <Typography sx={SX_ISI}>{labelJenis(butir.jenis)}</Typography>
                   </TableCell>
                   <TableCell align="center">
-                    <Typography sx={SX_ISI}>{LABEL_SIFAT[butir.sifat_hari] ?? butir.sifat_hari}</Typography>
+                    <Typography sx={SX_ISI}>{labelSifatHari(butir.sifat_hari, butir.jam_pulang)}</Typography>
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>

@@ -7,9 +7,10 @@ import { IconCalendarEvent } from '@tabler/icons-react';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import IsianJamString from 'src/components/forms/pemilih/IsianJamString';
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import {
-  JENIS_AGENDA, LABEL_SIFAT, PANJANG_JUDUL, gantiJenis, keteranganPilihan, sifatUntukJenis,
+  JENIS_AGENDA, LABEL_SIFAT, PANJANG_JUDUL, butuhJamPulang, gantiJenis, keteranganPilihan, sifatUntukJenis,
 } from 'src/apps/agenda-akademik/aturanAgenda';
 
 const SX_LABEL = { mt: 1.85 };
@@ -57,6 +58,20 @@ const IsianAgenda = ({ isian, galatBidang = {}, onUbahIsian, onUbahBidang }) => 
           {galatBidang.sifat_hari ?? keteranganPilihan(isian.jenis, isian.sifat_hari)}
         </FormHelperText>
       </Grid>
+      {butuhJamPulang(isian.sifat_hari) ? (
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <CustomFormLabel htmlFor="jam_pulang" sx={SX_LABEL}>Jam Pulang</CustomFormLabel>
+          <IsianJamString
+            id="jam_pulang"
+            name="jam_pulang"
+            nilai={isian.jam_pulang}
+            onChange={onUbahBidang('jam_pulang')}
+            error={Boolean(galatBidang.jam_pulang)}
+            helperText={galatBidang.jam_pulang ?? 'Harus lebih awal daripada jam pulang sekolah.'}
+            required
+          />
+        </Grid>
+      ) : null}
       <Grid size={{ xs: 12 }}>
         <CustomFormLabel htmlFor="judul" sx={SX_LABEL}>Judul</CustomFormLabel>
         <CustomOutlinedInput
@@ -105,6 +120,7 @@ IsianAgenda.propTypes = {
   isian: PropTypes.shape({
     jenis: PropTypes.string,
     sifat_hari: PropTypes.string,
+    jam_pulang: PropTypes.string,
     judul: PropTypes.string,
     tanggal_mulai: PropTypes.string,
     tanggal_selesai: PropTypes.string,

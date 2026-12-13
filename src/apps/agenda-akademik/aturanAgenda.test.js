@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   JENIS_AGENDA, JUDUL_AGENDA_CADANGAN, agendaTerdekat, formatRentang, formatTanggal, gantiJenis, geserBulan, geserHari, hariIniDiZona,
-  isianAgenda, jarakWaktu, judulAgendaTampil, keteranganPilihan, labelBulan, menyentuhLampau, rentangBulan, ringkasDampak,
+  isianAgenda, jarakWaktu, judulAgendaTampil, keteranganPilihan, labelBulan, labelSifatHari, menyentuhLampau, rentangBulan, ringkasDampak,
   sifatUntukJenis, susunBadanAgenda, tambahKonfirmasiLampau, teksPeringatanPola, validasiAgenda,
 } from './aturanAgenda.js';
 
@@ -12,10 +12,10 @@ const sah = (ubah = {}) => ({
 });
 
 describe('pasangan jenis dan sifat hari', () => {
-  it('libur sekolah hanya LIBUR; tetap masuk hanya ada pelajaran; jenis lain hari masuk', () => {
-    const khusus = { LIBUR_SEKOLAH: ['LIBUR'], TETAP_MASUK: ['MASUK_KBM'] };
+  it('libur sekolah hanya LIBUR; tetap masuk ada pelajaran atau pulang cepat; jenis lain hari masuk', () => {
+    const khusus = { LIBUR_SEKOLAH: ['LIBUR'], TETAP_MASUK: ['MASUK_KBM', 'PULANG_CEPAT'] };
     for (const { nilai } of JENIS_AGENDA) {
-      assert.deepEqual(sifatUntukJenis(nilai), khusus[nilai] ?? ['MASUK_KBM', 'MASUK_NON_KBM']);
+      assert.deepEqual(sifatUntukJenis(nilai), khusus[nilai] ?? ['MASUK_KBM', 'MASUK_NON_KBM', 'PULANG_CEPAT']);
     }
   });
 
@@ -79,6 +79,53 @@ describe('validasi isian agenda', () => {
     assert.equal(validasiAgenda(sah({ tanggal_mulai: mulai, tanggal_selesai: geserHari(mulai, 92) })).tanggal_selesai, undefined);
     assert.ok(validasiAgenda(sah({ tanggal_mulai: mulai, tanggal_selesai: geserHari(mulai, 93) })).tanggal_selesai);
     assert.ok(validasiAgenda(sah({ tanggal_selesai: '2028-01-02' })).tanggal_selesai);
+  });
+});
+
+describe('pulang cepat', () => {
+  const pulang = (ubah = {}) => sah({
+    jenis: 'KEGIATAN', sifat_hari: 'PULANG_CEPAT', jam_pulang: '11.00', judul: 'Rapat dinas', ...ubah,
+  });
+
+  it('jam pulang wajib dan berformat HH.mm seperti kontrak', () => {
+    assert.deepEqual(validasiAgenda(pulang()), {});
+    assert.deepEqual(validasiAgenda(pulang({ jam_pulang: '00.00' })), {});
+    assert.deepEqual(validasiAgenda(pulang({ jam_pulang: '23.59' })), {});
+    for (const jam of ['', undefined, '11:00', '24.00', '11.60', '9.00']) {
+      assert.deepEqual(validasiAgenda(pulang({ jam_pulang: jam })), { jam_pulang: 'Isi jam pulang.' }, String(jam));
+    }
+  });
+
+  it('jam_pulang hanya terkirim untuk Pulang Cepat, juga saat isian lama masih menyimpannya', () => {
+    assert.equal(susunBadanAgenda(pulang()).jam_pulang, '11.00');
+    for (const sifat of ['MASUK_KBM', 'MASUK_NON_KBM']) {
+      assert.ok(!('jam_pulang' in susunBadanAgenda(pulang({ sifat_hari: sifat }))), sifat);
+    }
+    assert.ok(!('jam_pulang' in susunBadanAgenda(sah())));
+  });
+
+  it('mengubah agenda Pulang Cepat mempertahankan jamnya', () => {
+    const lama = { ...pulang(), diperbarui_pada: '2026-12-01T00:00:00.000Z' };
+    assert.equal(susunBadanAgenda(isianAgenda(lama), lama).jam_pulang, '11.00');
+    assert.equal(isianAgenda({ ...lama, jam_pulang: null }).jam_pulang, '');
+  });
+
+  it('mengganti jenis mempertahankan pulang cepat bila cocok, dan melepasnya untuk libur', () => {
+    assert.equal(gantiJenis(pulang(), 'TETAP_MASUK').sifat_hari, 'PULANG_CEPAT');
+    assert.equal(gantiJenis(pulang(), 'LIBUR_SEKOLAH').sifat_hari, 'LIBUR');
+  });
+
+  it('keterangan menyebut batas akibatnya; hari libur diarahkan ke Tetap masuk', () => {
+    assert.match(keteranganPilihan('KEGIATAN', 'PULANG_CEPAT'), /Scan pulang.*tidak ikut dipotong.*Tetap masuk/s);
+    assert.match(keteranganPilihan('TETAP_MASUK', 'PULANG_CEPAT'), /Sekolah buka/);
+    assert.doesNotMatch(keteranganPilihan('TETAP_MASUK', 'PULANG_CEPAT'), /tidak berlaku/);
+  });
+
+  it('label keadaan hari memuat jam bila ada', () => {
+    assert.equal(labelSifatHari('PULANG_CEPAT', '11.00'), 'Pulang cepat, pulang 11.00');
+    assert.equal(labelSifatHari('PULANG_CEPAT', null), 'Pulang cepat');
+    assert.equal(labelSifatHari('MASUK_KBM', '11.00'), 'Masuk, ada pelajaran');
+    assert.equal(labelSifatHari('SIFAT_BARU', null), 'SIFAT_BARU');
   });
 });
 

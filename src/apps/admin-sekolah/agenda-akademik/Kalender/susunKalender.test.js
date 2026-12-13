@@ -291,14 +291,14 @@ describe('pembantu tanggal', () => {
 describe('isian awal dialog', () => {
   it('Ubah memakai isian agenda apa adanya', () => {
     assert.deepEqual(isianAwalDialog(agenda(), null), {
-      jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', judul: 'Classmeeting',
+      jenis: 'KEGIATAN', sifat_hari: 'MASUK_NON_KBM', jam_pulang: '', judul: 'Classmeeting',
       tanggal_mulai: '2026-12-14', tanggal_selesai: '2026-12-16',
     });
   });
 
   it('Tambah dari slot: libur sekolah bawaan dengan tanggal terisi', () => {
     assert.deepEqual(isianAwalDialog(null, { tanggal_mulai: '2026-12-14', tanggal_selesai: '2026-12-16' }), {
-      jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', judul: '',
+      jenis: 'LIBUR_SEKOLAH', sifat_hari: 'LIBUR', jam_pulang: '', judul: '',
       tanggal_mulai: '2026-12-14', tanggal_selesai: '2026-12-16',
     });
   });
@@ -307,7 +307,7 @@ describe('isian awal dialog', () => {
     assert.deepEqual(
       isianAwalDialog(null, { jenis: 'TETAP_MASUK', tanggal_mulai: '2026-12-25', tanggal_selesai: '2026-12-25' }),
       {
-        jenis: 'TETAP_MASUK', sifat_hari: 'MASUK_KBM', judul: '',
+        jenis: 'TETAP_MASUK', sifat_hari: 'MASUK_KBM', jam_pulang: '', judul: '',
         tanggal_mulai: '2026-12-25', tanggal_selesai: '2026-12-25',
       },
     );
@@ -317,6 +317,26 @@ describe('isian awal dialog', () => {
     const awal = isianAwalDialog(null, null);
     assert.equal(awal.tanggal_mulai, '');
     assert.equal(awal.tanggal_selesai, '');
+  });
+});
+
+describe('batang Pulang Cepat', () => {
+  const susun = (ubah) => susunBatang({ agenda: [agenda({ judul: 'Rapat dinas', ...ubah })], hari: [] })[0];
+
+  it('jam pulang di depan tulisan batang dan ikut nama aksesibel; judul untuk pencarian tetap asli', () => {
+    const b = susun({ sifat_hari: 'PULANG_CEPAT', jam_pulang: '11.00' });
+    assert.equal(b.title, 'Pulang 11.00: Rapat dinas');
+    assert.equal(b.resource.judul, 'Rapat dinas');
+    assert.equal(b.resource.ikon, 'IconClock');
+    assert.match(b.resource.nama, /14 Des 2026 sampai 16 Des 2026, pulang 11\.00$/);
+  });
+
+  it('tanpa jam, atau sifat lain yang masih membawa jam, tulisannya apa adanya', () => {
+    for (const ubah of [{ sifat_hari: 'PULANG_CEPAT' }, { sifat_hari: 'MASUK_KBM', jam_pulang: '11.00' }]) {
+      const b = susun(ubah);
+      assert.equal(b.title, 'Rapat dinas');
+      assert.doesNotMatch(b.resource.nama, /pulang/);
+    }
   });
 });
 

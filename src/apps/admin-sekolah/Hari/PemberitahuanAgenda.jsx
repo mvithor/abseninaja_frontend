@@ -8,7 +8,7 @@ const PemberitahuanAgenda = () => (
     severity="info"
     action={<Button color="inherit" size="small" component={Link} to={URL_AGENDA}>Buka Agenda Akademik</Button>}
   >
-    Untuk tanggal tertentu (libur, ujian), gunakan Agenda Akademik.
+    Untuk tanggal tertentu (libur, ujian, pulang cepat), gunakan Agenda Akademik.
   </Alert>
 );
 

@@ -114,7 +114,8 @@ export function namaHariTahun(ymd, jumlah, sel = {}, satuan = 'agenda') {
 export const butirHariAgenda = (batang) => (Array.isArray(batang) ? batang : []).map((b) => ({
   kunci: b.id,
   judul: b.resource.judul,
-  keterangan: `${formatRentang(b.resource.mulai, b.resource.selesai)}${b.resource.terkunci ? ', terkunci' : ''}`,
+  keterangan: `${formatRentang(b.resource.mulai, b.resource.selesai)}${b.resource.jam ? `, ${b.resource.jam}` : ''}${
+    b.resource.terkunci ? ', terkunci' : ''}`,
   nama: b.resource.nama,
   ikon: b.resource.ikon,
   warna: b.resource.warna,
