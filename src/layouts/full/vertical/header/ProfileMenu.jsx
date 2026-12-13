@@ -19,7 +19,9 @@ import { bersihkanCachePrivat } from 'src/utils/cacheSesi';
 // `avatar`: isi tombol pemicu pengganti, dipakai kerangka admin sekolah (inisial). Menunya mengikuti desain admin
 // (260 px, pilihan 40 px, tanpa judul dan foto). Tanpa prop ini tampilan lama untuk portal lain.
 // Kekhususan ganda: MuiMenuItem menyetel min-height auto pada layar lebar.
-const PILIHAN_AKUN = { '&.MuiMenuItem-root': { minHeight: 40 }, gap: 1.25, px: 2, fontSize: '0.875rem' };
+const PILIHAN_AKUN = {
+  '&.MuiMenuItem-root': { minHeight: 40 }, '&.Mui-focusVisible': { outlineOffset: -2 }, gap: 1.25, px: 2, fontSize: '0.875rem',
+};
 
 /** Penanda akun, bukan pilihan. `disabled` dan `muiSkipListHighlight` hanya dibaca Menu agar fokus melewatinya. */
 const KepalaAkun = ({ nama, keterangan }) => (
