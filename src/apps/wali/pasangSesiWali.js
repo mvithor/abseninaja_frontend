@@ -4,7 +4,7 @@ import { pasangPemilikSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { kepemilikanSesi, penyimpananSinkron } from 'src/store/sesiBersama';
 import { identitasDariIsi } from 'src/utils/kepemilikanSesi';
 import { KUNCI_SESI, periksaIsiPenyimpanan } from 'src/utils/penjagaSesi';
-import { bersihkanSimpananAkunLain, hapusIzinAkun, hapusSemuaDraf, hapusSemuaIzin } from './simpananAkun';
+import { bersihkanSimpananAkunLain, hapusDrafAkun, hapusIzinAkun, hapusSemuaDraf, hapusSemuaIzin } from './simpananAkun';
 
 const sesiTersimpan = () => periksaIsiPenyimpanan(penyimpananSinkron.getItem(KUNCI_SESI));
 
@@ -32,10 +32,10 @@ export const pasangSesiWali = (store) => {
     store,
     bolehMenghapus: () => kepemilikanSesi.bolehMenghapus(identitasDariIsi(penyimpananSinkron.getItem(KUNCI_SESI))),
     bacaUserTersimpan: () => sesiTersimpan().userId,
-    // Keluar, keluar paksa, kedaluwarsa, atau ganti akun. Draf milik tab ini selalu dibuang; daftar izin di penyimpanan
-    // bersama hanya oleh tab pemilik sesi.
+    // Keluar, keluar paksa, kedaluwarsa, atau ganti akun. Draf akun itu di tab ini selalu dibuang; daftar izin di
+    // penyimpanan bersama hanya oleh tab pemilik sesi.
     saatAkunBerakhir: (userId, milikTab) => {
-      hapusSemuaDraf();
+      hapusDrafAkun(userId);
       if (milikTab) hapusIzinAkun(userId);
     },
     saatAkunMasuk: bersihkanSimpananAkunLain,

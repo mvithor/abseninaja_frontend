@@ -171,7 +171,7 @@ const idSesiWeb = (user) => (user?.accessToken ? user.userId ?? null : null);
  * @param {() => boolean} [p.bolehMenghapus] apakah tab ini masih pemilik sesi web tersimpan (diperiksa saat akun berakhir atau
  *   berganti; tab usang tidak boleh menghapus sesi mobile yang baru dibuat tab lain)
  * @param {() => number|string|null} [p.bacaUserTersimpan] pengguna di sesi web tersimpan
- * @param {(userId: number|string) => void} [p.saatAkunMasuk] dipanggil saat akun web baru berlaku di tab ini
+ * @param {(userId: number|string, milikTab: boolean) => void} [p.saatAkunMasuk] dipanggil saat akun web baru berlaku di tab ini
  * @param {(userId: number|string, milikTab: boolean) => void} [p.saatAkunBerakhir] dipanggil saat akun web tab ini berakhir
  *   atau berganti
  * @returns {() => void} pelepas
@@ -188,7 +188,7 @@ export const pasangPemilikSesiMobile = ({ store, bolehMenghapus = () => true, ba
   }
   let sebelumnya = idSesiWeb(store.getState().user);
   aturPemilikSesiMobile(sebelumnya);
-  if (sebelumnya !== null) saatAkunMasuk?.(sebelumnya);
+  if (sebelumnya !== null) saatAkunMasuk?.(sebelumnya, bolehMenghapus());
   return store.subscribe(() => {
     const kini = idSesiWeb(store.getState().user);
     if (kini === sebelumnya) return;
@@ -201,7 +201,7 @@ export const pasangPemilikSesiMobile = ({ store, bolehMenghapus = () => true, ba
       saatAkunBerakhir?.(lama, milikTab);
     }
     aturPemilikSesiMobile(kini);
-    if (kini !== null) saatAkunMasuk?.(kini);
+    if (kini !== null) saatAkunMasuk?.(kini, bolehMenghapus());
   });
 };
 

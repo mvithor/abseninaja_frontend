@@ -435,6 +435,33 @@ describe('(S1) isian dan nama anak A tidak tertinggal di perangkat', () => {
     assert.equal(sesi.size, 0);
     assert.match(semuaSimpanan(), new RegExp(NAMA_ANAK));
   });
+
+  it('sesi A berakhir: hanya draf A yang dibuang, draf akun lain di tab yang sama tetap', async () => {
+    const tab = await tanamA();
+    isiDraf(tab, B);
+    isiDraf(tab, 111); // id berawalan sama dengan A
+    tab.toko.store.dispatch(tab.aksi.clearUser());
+    assert.deepEqual([...sesi.keys()].filter((k) => k.startsWith('abseninaja_wali')).sort(), [
+      'abseninaja_wali_draf_111_s1_ekonomi', `abseninaja_wali_draf_${B}_s1_ekonomi`,
+    ]);
+  });
+
+  it('tab tersisih yang menerima akun A tidak menghapus daftar izin akun B yang masuk di tab lain', async () => {
+    const lama = await bukaTab(); // tanpa sesi, tidak menerima peristiwa storage
+    const baru = await bukaTab();
+    await masukWeb(baru, B);
+    baru.izin.simpanIzinLokal(B, { id: 'z-b' }, { nama_anak: 'Anak B' });
+    lama.toko.store.dispatch(lama.aksi.setUser(akun(A)));
+    await simpan(lama); // tuntas di sini, supaya tulisannya tidak bocor ke uji berikutnya
+    assert.deepEqual(baru.izin.bacaIzinLokal(B).map((x) => x.id), ['z-b']);
+  });
+
+  it('login dari keadaan keluar tetap membuang sisa daftar izin akun lain', async () => {
+    const tab = await bukaTab();
+    penyimpanan.setItem(`abseninaja_wali_izin_terkirim:${B}`, NAMA_ANAK);
+    await masukWeb(tab, A);
+    assert.equal(isi.has(`abseninaja_wali_izin_terkirim:${B}`), false);
+  });
 });
 
 describe('(c) jawaban 401 terlambat dari tab usang', () => {

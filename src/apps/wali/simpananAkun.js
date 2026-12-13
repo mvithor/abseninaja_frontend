@@ -20,7 +20,14 @@ const bersihkan = (area, buang) => {
   }
 };
 
-/** Semua draf di tab ini, termasuk draf bentuk lama di localStorage. */
+/** Draf satu akun (sesinya berakhir). Draf akun lain di tab ini tidak disentuh. */
+export const hapusDrafAkun = (userId) => {
+  const milik = (k) => k.startsWith(`${AWALAN_DRAF}${userId}_`);
+  bersihkan('sessionStorage', milik);
+  bersihkan('localStorage', milik);
+};
+
+/** Semua draf di tab ini, termasuk draf bentuk lama di localStorage (dipakai bila tidak ada sesi sama sekali). */
 export const hapusSemuaDraf = () => {
   bersihkan('sessionStorage', (k) => k.startsWith(AWALAN_DRAF));
   bersihkan('localStorage', (k) => k.startsWith(AWALAN_DRAF));
@@ -32,8 +39,12 @@ export const hapusIzinAkun = (userId) => bersihkan('localStorage', (k) => k === 
 /** Daftar izin terkirim semua akun (dipakai bila tidak ada sesi sama sekali). */
 export const hapusSemuaIzin = () => bersihkan('localStorage', (k) => k.startsWith(AWALAN_IZIN));
 
-/** Membuang simpanan wali milik akun lain, termasuk kunci lama tanpa id pengguna (pemiliknya tidak bisa dipastikan). */
-export const bersihkanSimpananAkunLain = (userId) => {
+/**
+ * Membuang simpanan wali milik akun lain, termasuk kunci lama tanpa id pengguna (pemiliknya tidak bisa dipastikan). Draf di
+ * localStorage adalah bentuk lama yang tidak dibaca lagi, jadi dibuang semuanya. Daftar izin ada di penyimpanan BERSAMA:
+ * hanya dibuang bila `milikTab`, supaya tab tersisih tidak menghapus milik akun yang kini masuk di tab lain.
+ */
+export const bersihkanSimpananAkunLain = (userId, milikTab = true) => {
   bersihkan('sessionStorage', (k) => k.startsWith(AWALAN_DRAF) && !k.startsWith(`${AWALAN_DRAF}${userId}_`));
-  bersihkan('localStorage', (k) => k.startsWith(AWALAN_DRAF) || (k.startsWith(AWALAN_IZIN) && k !== kunciIzin(userId)));
+  bersihkan('localStorage', (k) => k.startsWith(AWALAN_DRAF) || (milikTab && k.startsWith(AWALAN_IZIN) && k !== kunciIzin(userId)));
 };
