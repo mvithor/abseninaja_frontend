@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { penyimpanKunciHasilTidakPasti } from '../../utils/hasilTidakPasti.js';
 import { penyimpanTenggat } from '../kepala-sekolah/tenggat.js';
 import {
-  OPSI_KUERI_LAPORAN_KALENDER, PESAN_TANPA_AKSES, PESAN_TANPA_AKSES_GURU, ambilDaftarSemester, ambilKehadiran, ambilPekanEfektif,
-  ambilRealisasi, klasifikasiGalatLaporan, kunciKehadiran, kunciPekan, kunciRealisasi,
+  OPSI_KUERI_LAPORAN_KALENDER, PESAN_TANPA_AKSES, PESAN_TANPA_AKSES_GURU, ambilDaftarSemester, ambilDaftarTingkat, ambilKehadiran,
+  ambilPekanEfektif, ambilRealisasi, klasifikasiGalatLaporan, kunciKehadiran, kunciPekan, kunciRealisasi,
 } from './apiLaporanKalender.js';
 
 beforeEach(() => {
@@ -79,6 +79,29 @@ describe('permintaan', () => {
     ]);
   });
 
+  it('saringan tingkat diteruskan ke ketiga laporan; wali kelas tidak pernah mengirim tingkat_id atau kelas_id', async () => {
+    const k = klien(() => ({
+      ...REALISASI, ...KELAS, murid: { data: [], total_data: 0 },
+    }));
+    await ambilRealisasi(k, 'guru', { semesterId: null, tingkatId: 5 });
+    await ambilKehadiran(k, 'kepala-sekolah', { tingkatId: 5, rincian: 'kelas' });
+    await ambilKehadiran(k, 'guru', {
+      tingkatId: 5, rincian: 'murid', kelasId: 9, halaman: 2,
+    });
+    assert.deepEqual(k.panggilan.map((p) => p.params), [
+      { tingkat_id: 5 },
+      { tingkat_id: 5, rincian: 'kelas' },
+      { rincian: 'murid', halaman: 2, per_halaman: 25 },
+    ]);
+  });
+
+  it('daftar tingkat tiap portal memakai alamatnya sendiri', async () => {
+    const k = klien(() => ({ data: [{ id: 1, nama: 'X' }] }));
+    assert.deepEqual(await ambilDaftarTingkat(k, 'kepala-sekolah'), [{ id: 1, nama: 'X' }]);
+    await ambilDaftarTingkat(k, 'admin-sekolah');
+    assert.deepEqual(k.panggilan.map((p) => p.jalur), ['/api/v1/kepala-sekolah/referensi/tingkat', '/api/v1/admin-sekolah/tingkat']);
+  });
+
   it('jawaban berbentuk asing ditolak, bukan ditampilkan', async () => {
     await assert.rejects(ambilPekanEfektif(klien(() => '<html>'), 'guru', {}), (e) => e.info.jenis === 'bentuk_asing');
     await assert.rejects(ambilRealisasi(klien(() => ({ peringatan: [], total: null })), 'guru', {}), (e) => e.info.jenis === 'bentuk_asing');
@@ -108,6 +131,11 @@ describe('galat', () => {
     assert.equal(jenis(galat(403, {})).pesan, PESAN_TANPA_AKSES);
     assert.equal(jenis(galat(403, {}), 'guru').pesan, PESAN_TANPA_AKSES_GURU);
     assert.equal(jenis(galat(403, {})).bisaCobaLagi, false);
+    assert.equal(jenis(galat(403, {})).tanpaAkses, true);
+    // Bukan wali kelas: bukan pencabutan akses, jadi tidak membuang cache atau mengalihkan.
+    const bukanWali = jenis(galat(403, { kode: 'BUKAN_WALI_KELAS' }), 'guru');
+    assert.equal(bukanWali.jenis, 'bukan_wali');
+    assert.equal(bukanWali.tanpaAkses, undefined);
     assert.equal(jenis(galat(404, { kode: 'DATA_TIDAK_DITEMUKAN' })).jenis, 'tidak_ditemukan');
     assert.equal(jenis(galat(404, { error: 'Endpoint not found' })).jenis, 'belum_tersedia');
     assert.equal(jenis(galat(503, { msg: 'Kalender sedang diproses. Silakan coba lagi.' })).pesan, 'Kalender sedang diproses. Silakan coba lagi.');

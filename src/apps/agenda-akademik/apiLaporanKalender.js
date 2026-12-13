@@ -8,7 +8,7 @@ import {
 } from '../../utils/hasilTidakPasti.js';
 import { detikTunggu } from '../kepala-sekolah/apiKepalaSekolah.js';
 import { CAKUPAN, penyimpanTenggat } from '../kepala-sekolah/tenggat.js';
-import { PERAN, susunPilihanSemester } from './aturanLaporanKalender.js';
+import { PERAN, susunPilihanSemester, susunPilihanTingkat } from './aturanLaporanKalender.js';
 
 export const PER_HALAMAN_MURID = 25;
 
@@ -25,13 +25,13 @@ export const OPSI_KUERI_LAPORAN_KALENDER = Object.freeze({
 
 const AKAR = 'laporan-kalender';
 export const kunciSemesterLaporan = (userId, peran) => [AKAR, userId, peran, 'semester'];
-export const kunciTingkatLaporan = (userId) => [AKAR, userId, 'tingkat'];
+export const kunciTingkatLaporan = (userId, peran) => [AKAR, userId, peran, 'tingkat'];
 export const kunciPekan = (userId, peran, p) => [AKAR, userId, peran, 'pekan', p.semesterId ?? null, p.tingkatId ?? null];
 export const kunciRealisasi = (userId, peran, p) => [
-  AKAR, userId, peran, 'realisasi', p.semesterId ?? null, p.dari ?? null, p.sampai ?? null,
+  AKAR, userId, peran, 'realisasi', p.semesterId ?? null, p.tingkatId ?? null, p.dari ?? null, p.sampai ?? null,
 ];
 export const kunciKehadiran = (userId, peran, p) => [
-  AKAR, userId, peran, 'kehadiran', p.semesterId ?? null, p.rincian, p.kelasId ?? null, p.halaman ?? null,
+  AKAR, userId, peran, 'kehadiran', p.semesterId ?? null, p.tingkatId ?? null, p.rincian, p.kelasId ?? null, p.halaman ?? null,
 ];
 
 export const PESAN_JARINGAN = 'Gagal terhubung ke server. Periksa koneksi internet lalu coba lagi.';
@@ -39,6 +39,7 @@ export const PESAN_SESI_BERAKHIR = 'Sesi berakhir. Masuk lagi untuk melanjutkan.
 export const PESAN_TANPA_AKSES = 'Akun ini tidak punya akses ke laporan ini.';
 export const PESAN_TANPA_AKSES_GURU = `${PESAN_TANPA_AKSES} Guru dapat membukanya selama punya jadwal mengajar pada semester aktif.`;
 export const PESAN_TIDAK_DITEMUKAN = 'Pilihan yang diminta tidak ditemukan. Pilih ulang semester, tingkat, atau kelas.';
+export const PESAN_BUKAN_WALI = 'Kehadiran semester di portal guru hanya untuk wali kelas.';
 export const PESAN_SIBUK = 'Layanan sedang sibuk. Coba lagi sebentar.';
 export const PESAN_GAGAL = 'Laporan sementara tidak tersedia. Coba lagi.';
 export const PESAN_DITOLAK = 'Laporan tidak dapat dibuat untuk pilihan ini.';
@@ -56,7 +57,11 @@ export function klasifikasiGalatLaporan(err, peran) {
   if (status === null) return info('jaringan', PESAN_JARINGAN);
   if (status === 401) return info('sesi_berakhir', PESAN_SESI_BERAKHIR, { bisaCobaLagi: false });
   if (status === 403) {
-    return info('akses_ditolak', peran === 'guru' ? PESAN_TANPA_AKSES_GURU : PESAN_TANPA_AKSES, { bisaCobaLagi: false });
+    // Bukan penolakan akses: guru ini hanya tidak punya kelas wali pada tahun ajaran semester itu.
+    if (data?.kode === 'BUKAN_WALI_KELAS') return info('bukan_wali', PESAN_BUKAN_WALI, { bisaCobaLagi: false });
+    return info('akses_ditolak', peran === 'guru' ? PESAN_TANPA_AKSES_GURU : PESAN_TANPA_AKSES, {
+      bisaCobaLagi: false, tanpaAkses: true,
+    });
   }
   if (status === 404) {
     if (adalahEndpointBelumAda(err)) return info('belum_tersedia', PESAN_LAYANAN_BELUM_TERSEDIA, { bisaCobaLagi: false });
@@ -115,31 +120,46 @@ export async function ambilPekanEfektif(klien, peran, { semesterId, tingkatId },
   return periksa(badan, ['pekan', 'bulan']);
 }
 
-export async function ambilRealisasi(klien, peran, { semesterId, dari, sampai }, signal) {
+export async function ambilRealisasi(klien, peran, {
+  semesterId, tingkatId, dari, sampai,
+}, signal) {
   const badan = await ambil(klien, peran, `${PERAN[peran].dasar}/realisasi-mengajar`, tanpaKosong({
-    semester_id: semesterId, dari, sampai,
+    semester_id: semesterId, tingkat_id: tingkatId, dari, sampai,
   }), signal);
   return periksa(badan, ['data']);
 }
 
-/** `kelasId`, `halaman` hanya dikirim pada rincian murid (server menolaknya pada rincian kelas). */
+/**
+ * `kelasId` dan `halaman` hanya dikirim pada rincian murid (server menolaknya pada rincian kelas). Guru (wali kelas): kelasnya
+ * ditentukan server, jadi `tingkat_id` (ditolak rute itu) dan `kelas_id` tidak dikirim.
+ */
 export async function ambilKehadiran(klien, peran, {
-  semesterId, rincian, kelasId, halaman,
+  semesterId, tingkatId, rincian, kelasId, halaman,
 }, signal) {
   const murid = rincian === 'murid';
+  const wali = peran === 'guru';
   const badan = await ambil(klien, peran, `${PERAN[peran].dasar}/kehadiran-semester`, tanpaKosong({
     semester_id: semesterId,
+    tingkat_id: wali ? null : tingkatId,
     rincian,
-    ...(murid ? { kelas_id: kelasId, halaman, per_halaman: PER_HALAMAN_MURID } : {}),
+    ...(murid ? { kelas_id: wali ? null : kelasId, halaman, per_halaman: PER_HALAMAN_MURID } : {}),
   }), signal);
   periksa(badan, ['kelas']);
   if (murid && !Array.isArray(badan.murid?.data)) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
   return badan;
 }
 
-export async function ambilDaftarSemester(klien, peran, signal) {
-  // Daftar semester tidak termasuk jatah laporan, jadi tidak ditahan oleh batas laju laporan.
-  const badan = await kirim(klien, peran, PERAN[peran].semester, {}, signal);
+// Daftar pemilih tidak termasuk jatah laporan, jadi tidak ditahan oleh batas laju laporan.
+async function ambilDaftar(klien, peran, jalur, signal) {
+  const badan = await kirim(klien, peran, jalur, {}, signal);
   if (!Array.isArray(badan?.data)) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
-  return susunPilihanSemester(badan.data);
+  return badan.data;
 }
+
+export const ambilDaftarSemester = async (klien, peran, signal) => (
+  susunPilihanSemester(await ambilDaftar(klien, peran, PERAN[peran].semester, signal))
+);
+
+export const ambilDaftarTingkat = async (klien, peran, signal) => (
+  susunPilihanTingkat(await ambilDaftar(klien, peran, PERAN[peran].tingkat, signal))
+);

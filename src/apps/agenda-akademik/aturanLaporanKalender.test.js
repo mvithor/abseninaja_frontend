@@ -3,22 +3,33 @@ import assert from 'node:assert/strict';
 import {
   PERAN, PESAN_BELUM_BERJALAN, PESAN_RENCANA, PESAN_RENTANG_LUAR, PESAN_RENTANG_PASANGAN, PESAN_RENTANG_TERBALIK, TAB,
   formatPersen, kalimatPeringatan, labelPenggunaan, labelSemester, namaGuru, namaKelas, pekanTerpotong, pesanRentang,
-  pilihanKelas, susunPilihanSemester, tabAman,
+  pilihanKelas, susunPilihanSemester, susunPilihanTingkat, tabAman, tabPeran,
 } from './aturanLaporanKalender.js';
 
 describe('hak tiap portal', () => {
-  it('guru tidak punya tab kehadiran, dan tab yang tidak berhak jatuh ke tab pertama', () => {
-    assert.deepEqual(PERAN.guru.tab, [TAB.pekan, TAB.realisasi]);
-    assert.equal(tabAman('guru', TAB.kehadiran), TAB.pekan);
-    assert.equal(tabAman('guru', TAB.realisasi), TAB.realisasi);
-    assert.equal(tabAman('waka-kurikulum', TAB.kehadiran), TAB.kehadiran);
-    assert.equal(tabAman('admin-sekolah', 'ngawur'), TAB.pekan);
+  it('guru baru mendapat tab kehadiran sesudah server menjawab rute wali; peran lain tidak terpengaruh', () => {
+    assert.deepEqual(tabPeran('guru'), [TAB.pekan, TAB.realisasi]);
+    assert.deepEqual(tabPeran('guru', true), [TAB.pekan, TAB.realisasi, TAB.kehadiran]);
+    assert.deepEqual(tabPeran('waka-kurikulum'), [TAB.pekan, TAB.realisasi, TAB.kehadiran]);
+    assert.equal(tabAman(TAB.kehadiran, tabPeran('guru')), TAB.pekan);
+    assert.equal(tabAman(TAB.kehadiran, tabPeran('guru', true)), TAB.kehadiran);
+    assert.equal(tabAman('ngawur', tabPeran('admin-sekolah')), TAB.pekan);
   });
 
-  it('tiap portal memanggil awalan rutenya sendiri; daftar tingkat hanya admin, daftar semester tidak ada untuk kepala', () => {
-    Object.entries(PERAN).forEach(([peran, p]) => assert.equal(p.dasar, `/api/v1/${peran}/laporan`));
-    assert.deepEqual(Object.keys(PERAN).filter((k) => PERAN[k].tingkat), ['admin-sekolah']);
-    assert.deepEqual(Object.keys(PERAN).filter((k) => PERAN[k].semester === null), ['kepala-sekolah']);
+  it('tiap portal memanggil awalan rutenya sendiri untuk laporan, semester, dan tingkat', () => {
+    Object.entries(PERAN).forEach(([peran, p]) => {
+      assert.equal(p.dasar, `/api/v1/${peran}/laporan`);
+      assert.ok(p.semester.startsWith(`/api/v1/${peran}/`), peran);
+      assert.ok(p.tingkat.startsWith(`/api/v1/${peran}/`), peran);
+    });
+    assert.deepEqual(Object.keys(PERAN).filter((k) => PERAN[k].tabWali), ['guru']);
+  });
+
+  it('daftar tingkat membaca `nama` (referensi) dan `nama_tingkat` (admin), urutan server dipertahankan', () => {
+    assert.deepEqual(susunPilihanTingkat([{ id: 2, nama: 'X', urutan: 1 }, { id: 1, nama_tingkat: 'XI' }, { nama: 'tanpa id' }]), [
+      { id: 2, nama: 'X' }, { id: 1, nama: 'XI' },
+    ]);
+    assert.deepEqual(susunPilihanTingkat(null), []);
   });
 });
 
@@ -80,6 +91,13 @@ describe('peringatan', () => {
     assert.match(kalimatPeringatan(['SEMESTER_DI_LUAR_BATAS'], { adaAngka: false })[0], /di luar batas/);
     assert.match(kalimatPeringatan(['SEMESTER_TIDAK_AKTIF'], { adaAngka: false })[0], /tidak aktif/);
     assert.deepEqual(kalimatPeringatan(undefined, { adaAngka: true }), []);
+  });
+
+  it('isian di luar jam wajib pada hari pulang cepat dijelaskan dengan bahasa sehari-hari', () => {
+    const [teks] = kalimatPeringatan(['CATATAN_PADA_SLOT_SESUDAH_JAM_PULANG'], { adaAngka: true });
+    assert.match(teks, /sesudah jam pulang/);
+    assert.match(teks, /tidak dihitung/);
+    assert.doesNotMatch(teks, /slot|CATATAN|_/i);
   });
 });
 

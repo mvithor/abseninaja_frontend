@@ -2,6 +2,7 @@
 // Kontrak: operasional.MD backend bagian 53 dan 57. Semua angka dan "hari ini" berasal dari server; web tidak menghitung
 // ulang dan tidak memakai jam perangkat.
 
+import { JALUR_TINGKAT } from '../admin-sekolah/opsiDropdown.js';
 import { formatTanggal, labelBulan } from './aturanAgenda.js';
 
 export const TAB = Object.freeze({ pekan: 'pekan', realisasi: 'realisasi', kehadiran: 'kehadiran' });
@@ -15,26 +16,46 @@ export const LABEL_TAB = Object.freeze({
 const SEMUA_TAB = Object.freeze([TAB.pekan, TAB.realisasi, TAB.kehadiran]);
 
 /**
- * Hak tiap portal, mengikuti rute backend. `semester`: alamat daftar semester portal itu; null = backend belum punya
- * daftar semester untuk portal ini, jadi hanya semester aktif. `tingkat`: hanya admin sekolah punya daftar tingkat.
+ * Hak tiap portal, mengikuti rute backend. `semester` dan `tingkat`: alamat daftar pemilihnya. `tabWali`: tab kehadiran
+ * hanya muncul bila rute kehadiran wali kelas menjawab (server yang memutuskan, web tidak menebak).
  */
 export const PERAN = Object.freeze({
   'admin-sekolah': Object.freeze({
-    dasar: '/api/v1/admin-sekolah/laporan', semester: '/api/v1/admin-sekolah/semester-ajaran', tingkat: true, tab: SEMUA_TAB,
+    dasar: '/api/v1/admin-sekolah/laporan',
+    semester: '/api/v1/admin-sekolah/semester-ajaran',
+    tingkat: JALUR_TINGKAT,
+    tab: SEMUA_TAB,
   }),
   'waka-kurikulum': Object.freeze({
-    dasar: '/api/v1/waka-kurikulum/laporan', semester: '/api/v1/waka-kurikulum/referensi/semester', tingkat: false, tab: SEMUA_TAB,
+    dasar: '/api/v1/waka-kurikulum/laporan',
+    semester: '/api/v1/waka-kurikulum/referensi/semester',
+    tingkat: '/api/v1/waka-kurikulum/referensi/tingkat',
+    tab: SEMUA_TAB,
   }),
   'kepala-sekolah': Object.freeze({
-    dasar: '/api/v1/kepala-sekolah/laporan', semester: null, tingkat: false, tab: SEMUA_TAB,
+    dasar: '/api/v1/kepala-sekolah/laporan',
+    semester: '/api/v1/kepala-sekolah/referensi/semester',
+    tingkat: '/api/v1/kepala-sekolah/referensi/tingkat',
+    tab: SEMUA_TAB,
   }),
-  // Guru: hanya pekan efektif dan realisasi miliknya. Kehadiran murid satu sekolah tidak dibuka untuk guru.
+  // Guru: pekan efektif dan realisasi miliknya; kehadiran hanya kelas walinya.
   guru: Object.freeze({
-    dasar: '/api/v1/guru/laporan', semester: '/api/v1/guru/referensi/semester', tingkat: false, tab: Object.freeze([TAB.pekan, TAB.realisasi]),
+    dasar: '/api/v1/guru/laporan',
+    semester: '/api/v1/guru/referensi/semester',
+    tingkat: '/api/v1/guru/referensi/tingkat',
+    tab: Object.freeze([TAB.pekan, TAB.realisasi]),
+    tabWali: true,
   }),
 });
 
-export const tabAman = (peran, tab) => (PERAN[peran].tab.includes(tab) ? tab : PERAN[peran].tab[0]);
+/** Tab yang tampil; `wali` = server sudah menjawab rute kehadiran wali kelas. */
+export const tabPeran = (peran, wali = false) => (wali && PERAN[peran].tabWali ? SEMUA_TAB : PERAN[peran].tab);
+export const tabAman = (tab, tabs) => (tabs.includes(tab) ? tab : tabs[0]);
+
+/** Daftar tingkat: rute referensi memakai `nama`, rute admin `nama_tingkat`. Urutan mengikuti server. */
+export const susunPilihanTingkat = (daftar) => (Array.isArray(daftar) ? daftar : [])
+  .filter((t) => t && Number.isInteger(t.id))
+  .map((t) => ({ id: t.id, nama: t.nama ?? t.nama_tingkat ?? String(t.id) }));
 
 const NAMA_SEMESTER = Object.freeze({ ganjil: 'Ganjil', genap: 'Genap' });
 
@@ -98,6 +119,8 @@ const TEKS_PERINGATAN = Object.freeze({
   POLA_TIDAK_LENGKAP: PERINGATAN_POLA,
   POLA_BERTENTANGAN: PERINGATAN_POLA,
   NAMA_HARI_TIDAK_DIKENAL: PERINGATAN_POLA,
+  CATATAN_PADA_SLOT_SESUDAH_JAM_PULANG: 'Ada jam pelajaran sesudah jam pulang pada hari pulang cepat yang tetap diisi guru. '
+    + 'Isiannya tersimpan, tetapi jam itu tidak dihitung sebagai jam wajib mengajar.',
 });
 
 export const PESAN_RENCANA = 'Semester ini belum dimulai. Angka di bawah adalah rencana dari agenda, libur, dan pola hari yang '

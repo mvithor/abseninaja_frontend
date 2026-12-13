@@ -6,6 +6,7 @@ import {
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { QueryClient } from '@tanstack/react-query';
 import {
   cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../utils/ujiKomponen.js';
@@ -20,6 +21,7 @@ before(async () => {
       kehadiran: 'src/apps/agenda-akademik/LaporanKehadiran.jsx',
       kerangka: 'src/apps/agenda-akademik/KerangkaLaporan.jsx',
       tenggat: 'src/apps/kepala-sekolah/tenggat.js',
+      api: 'src/apps/agenda-akademik/apiLaporanKalender.js',
       kunci: 'src/utils/hasilTidakPasti.js',
     },
     { tiruan: { '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };' } },
@@ -54,46 +56,130 @@ const isiKerangka = (pohon, data) => semua(pohon, 'KerangkaLaporan')[0].props.ch
 const tabel = (pohon, label) => semua(pohon, 'TabelLaporan').find((t) => t.props.label === label);
 const sel = (t, i) => t.props.kolom.map((k) => k.isi(t.props.baris[i]));
 
-describe('halaman', () => {
-  it('guru tidak punya tab atau kueri kehadiran, juga bila ?tab=kehadiran', () => {
-    pasang();
-    globalThis.__uji.location = { pathname: '/p', search: '?tab=kehadiran' };
-    const pohon = renderDangkal(m.halaman.default, { peran: 'guru' }).render();
-    assert.deepEqual(semua(pohon, 'Tab').map((t) => t.props.value), ['pekan', 'realisasi']);
-    assert.equal(semua(pohon, 'LaporanKehadiran').length, 0);
-    assert.equal(semua(pohon, 'LaporanPekanEfektif').length, 1);
+const galatKueri = (jenis, pesan = jenis) => ({
+  isError: true, error: Object.assign(new Error(pesan), { info: { jenis, pesan, tanpaAkses: jenis === 'akses_ditolak' } }), refetch: () => {},
+});
+const nilaiTab = (pohon) => semua(pohon, 'Tab').map((t) => t.props.value);
+const panelTampil = (pohon) => ['LaporanPekanEfektif', 'LaporanRealisasi', 'LaporanKehadiran'].filter((n) => semua(pohon, n).length > 0);
+/** Halaman dengan jawaban per jenis kueri: semester, tingkat, kehadiran (pemeriksaan wali). */
+function halaman(peran, { search = '', semester = {}, tingkat = {}, kehadiran = {} } = {}) {
+  const h = pasang((o) => ({ semester, tingkat, kehadiran }[o.queryKey[3]] ?? {}));
+  globalThis.__uji.location = { pathname: '/p', search };
+  const r = renderDangkal(m.halaman.default, { peran });
+  return { ...h, r, pohon: r.render() };
+}
+
+describe('halaman: guru dan wali kelas', () => {
+  const WALI = { data: { kelas_wali: { kelas_id: 9, nama_kelas: 'VII A' }, total: {} } };
+
+  it('bukan wali (403 BUKAN_WALI_KELAS): tanpa tab kehadiran, juga bila tautannya ?tab=kehadiran, tanpa peringatan', () => {
+    const { pohon, opsi } = halaman('guru', { search: '?tab=kehadiran', kehadiran: galatKueri('bukan_wali') });
+    assert.deepEqual(nilaiTab(pohon), ['pekan', 'realisasi']);
+    assert.deepEqual(panelTampil(pohon), ['LaporanPekanEfektif']);
+    assert.equal(semua(pohon, 'Peringatan').length, 0);
+    assert.equal(opsi.find((o) => o.queryKey[3] === 'kehadiran').enabled, true);
   });
 
-  it('peran lain punya tiga tab; hanya tab yang tampil dipasang, dan pindah tab lewat URL', () => {
-    const h = pasang();
-    globalThis.__uji.location = { pathname: '/p', search: '?tab=kehadiran' };
-    const pohon = renderDangkal(m.halaman.default, { peran: 'waka-kurikulum' }).render();
-    assert.deepEqual(semua(pohon, 'Tab').map((t) => t.props.value), ['pekan', 'realisasi', 'kehadiran']);
-    assert.equal(semua(pohon, 'LaporanKehadiran').length, 1);
-    assert.equal(semua(pohon, 'LaporanPekanEfektif').length, 0);
-    semua(pohon, 'Tabs')[0].props.onChange(null, 'realisasi');
-    assert.deepEqual(h.navigasi.at(-1), [{ pathname: '/p', search: '?tab=realisasi' }, { replace: true }]);
+  it('wali kelas: tab kehadiran muncul dan dapat dibuka; kunci pemeriksaannya sama dengan kueri rekap tab', () => {
+    const { pohon, opsi } = halaman('guru', { search: '?tab=kehadiran', kehadiran: WALI });
+    assert.deepEqual(nilaiTab(pohon), ['pekan', 'realisasi', 'kehadiran']);
+    assert.deepEqual(panelTampil(pohon), ['LaporanKehadiran']);
+    const kunciPeriksa = opsi.find((o) => o.queryKey[3] === 'kehadiran').queryKey;
+    const tab = pasang();
+    renderDangkal(m.kehadiran.default, { peran: 'guru', userId: 7, semesterId: null, tingkatId: 3 }).render();
+    assert.deepEqual(tab.opsi[0].queryKey, kunciPeriksa);
   });
 
-  it('pemilih semester: aktif terpilih tanpa mengirim id; memilih semester depan meneruskan id ke tab', () => {
-    const daftar = [{ id: 'depan', label: 'Genap', aktif: false }, { id: 'kini', label: 'Ganjil', aktif: true }];
-    pasang(() => ({ data: daftar }));
-    const r = renderDangkal(m.halaman.default, { peran: 'waka-kurikulum' });
-    let pohon = r.render();
-    assert.equal(denganId(pohon, 'semester-laporan').props.value, 'kini');
-    assert.equal(semua(pohon, 'LaporanPekanEfektif')[0].props.semesterId, null);
-    assert.deepEqual(semua(pohon, 'MenuItem').map(teksPohon), ['Genap', 'Ganjil (aktif)']);
+  it('selama menunggu jawaban server pada ?tab=kehadiran: rangka saja, tidak memuat tab lain', () => {
+    const { pohon } = halaman('guru', { search: '?tab=kehadiran' });
+    assert.deepEqual(panelTampil(pohon), []);
+    assert.equal(semua(pohon, 'Skeleton').length, 1);
+    assert.equal(semua(pohon, 'Tabs')[0].props.value, false);
+  });
+
+  it('galat lain saat memeriksa (mis. 503): tab tidak ditebak, ada keterangan dan coba lagi', () => {
+    let diulang = 0;
+    const { pohon } = halaman('guru', { kehadiran: { ...galatKueri('sibuk'), refetch: () => { diulang += 1; } } });
+    assert.deepEqual(nilaiTab(pohon), ['pekan', 'realisasi']);
+    const p = semua(pohon, 'Peringatan')[0];
+    assert.equal(p.props.teks, m.halaman.PESAN_CEK_WALI_GAGAL);
+    p.props.onUlang();
+    assert.equal(diulang, 1);
+    assert.equal(semua(halaman('guru', { kehadiran: galatKueri('belum_tersedia') }).pohon, 'Peringatan').length, 0);
+  });
+
+  it('wali yang sudah dikonfirmasi tidak kehilangan tab karena muat ulang gagal sementara', () => {
+    const { pohon } = halaman('guru', { kehadiran: { ...galatKueri('batas_laju'), ...WALI } });
+    assert.deepEqual(nilaiTab(pohon), ['pekan', 'realisasi', 'kehadiran']);
+  });
+
+  it('pemeriksaan wali hanya dikirim di portal guru, mengikuti semester yang dipilih', async () => {
+    assert.equal(halaman('waka-kurikulum').opsi.find((o) => o.queryKey[3] === 'kehadiran').enabled, false);
+    const h = halaman('guru', { semester: { data: [{ id: 'lalu', label: 'Genap', aktif: false }] } });
+    denganId(h.pohon, 'semester-laporan').props.onChange({ target: { value: 'lalu' } });
+    h.r.render();
+    await terakhir(h.opsi, 'kehadiran').queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1), {
+      jalur: '/api/v1/guru/laporan/kehadiran-semester', params: { semester_id: 'lalu', rincian: 'kelas' },
+    });
+  });
+});
+
+describe('halaman: pemilih semester dan tingkat', () => {
+  const DAFTAR = { data: [{ id: 'depan', label: 'Genap', aktif: false }, { id: 'kini', label: 'Ganjil', aktif: true }] };
+  const TINGKAT = { data: [{ id: 12, nama: 'VII' }] };
+
+  it('kepala sekolah punya pemilih semester dan tingkat seperti peran lain', () => {
+    const h = halaman('kepala-sekolah', { semester: DAFTAR, tingkat: TINGKAT });
+    assert.equal(denganId(h.pohon, 'semester-laporan').props.value, 'kini');
+    assert.ok(denganId(h.pohon, 'tingkat-laporan'));
+    assert.equal(h.opsi.find((o) => o.queryKey[3] === 'semester').enabled, true);
+    assert.equal(h.opsi.find((o) => o.queryKey[3] === 'tingkat').enabled, true);
+  });
+
+  it('semester aktif terpilih tanpa mengirim id; semester dan tingkat pilihan diteruskan ke tab', () => {
+    const h = halaman('waka-kurikulum', { semester: DAFTAR, tingkat: TINGKAT });
+    let { pohon } = h;
+    const panel = () => semua(pohon, 'LaporanPekanEfektif')[0].props;
+    assert.equal(panel().semesterId, null);
+    assert.equal(panel().tingkatId, null);
+    assert.deepEqual(semua(pohon, 'MenuItem').map(teksPohon), ['Genap', 'Ganjil (aktif)', 'Semua tingkat', 'VII']);
     denganId(pohon, 'semester-laporan').props.onChange({ target: { value: 'depan' } });
-    pohon = r.render();
-    assert.equal(semua(pohon, 'LaporanPekanEfektif')[0].props.semesterId, 'depan');
+    denganId(pohon, 'tingkat-laporan').props.onChange({ target: { value: 12 } });
+    pohon = h.r.render();
+    assert.equal(panel().semesterId, 'depan');
+    assert.equal(panel().tingkatId, 12);
   });
 
-  it('kepala sekolah tanpa daftar semester: tanpa pemilih dan tanpa permintaan daftar', () => {
-    const h = pasang();
-    const pohon = renderDangkal(m.halaman.default, { peran: 'kepala-sekolah' }).render();
-    assert.equal(denganId(pohon, 'semester-laporan'), undefined);
-    assert.equal(h.opsi[0].enabled, false);
-    assert.ok(semua(pohon, 'Typography').map(teksPohon).includes(m.halaman.PESAN_HANYA_SEMESTER_AKTIF));
+  it('tingkat tidak ditawarkan pada kehadiran wali kelas (rutenya menolak tingkat_id)', () => {
+    const wali = { data: { kelas_wali: null, total: null } };
+    assert.equal(denganId(halaman('guru', { search: '?tab=kehadiran', kehadiran: wali }).pohon, 'tingkat-laporan'), undefined);
+    assert.ok(denganId(halaman('guru', { search: '?tab=pekan', kehadiran: wali }).pohon, 'tingkat-laporan'));
+    assert.ok(denganId(halaman('admin-sekolah', { search: '?tab=kehadiran' }).pohon, 'tingkat-laporan'));
+  });
+
+  it('daftar gagal: peringatan untuk galat sementara, tidak untuk 403 (galat laporan sudah menjelaskan)', () => {
+    const sementara = halaman('guru', { semester: galatKueri('sibuk'), tingkat: galatKueri('jaringan') });
+    assert.equal(semua(sementara.pohon, 'Peringatan').length, 2);
+    const tolak = halaman('guru', {
+      semester: galatKueri('akses_ditolak'), tingkat: galatKueri('akses_ditolak'), kehadiran: galatKueri('bukan_wali'),
+    });
+    assert.equal(semua(tolak.pohon, 'Peringatan').length, 0);
+    assert.equal(tolak.navigasi.length, 0, 'guru tidak dialihkan');
+  });
+
+  it('403 daftar pemilih pada kepala sekolah atau Waka mengalihkan ke halaman terlarang', () => {
+    ['kepala-sekolah', 'waka-kurikulum'].forEach((peran) => {
+      const h = halaman(peran, { semester: galatKueri('akses_ditolak') });
+      assert.deepEqual(h.navigasi.at(-1), ['/forbidden', { replace: true }], peran);
+    });
+  });
+
+  it('pindah tab lewat URL', () => {
+    const h = halaman('admin-sekolah', { search: '?tab=kehadiran' });
+    assert.deepEqual(panelTampil(h.pohon), ['LaporanKehadiran']);
+    semua(h.pohon, 'Tabs')[0].props.onChange(null, 'realisasi');
+    assert.deepEqual(h.navigasi.at(-1), [{ pathname: '/p', search: '?tab=realisasi' }, { replace: true }]);
   });
 });
 
@@ -120,21 +206,14 @@ const PEKAN = {
 };
 
 describe('pekan efektif', () => {
-  it('admin memilih tingkat; guru tidak punya pemilih tingkat maupun kueri tingkat', async () => {
-    const h = pasang((o) => (o.queryKey[2] === 'tingkat' ? { data: [{ id: 12, nama_tingkat: 'VII' }] } : {}));
-    const r = renderDangkal(m.pekan.default, { peran: 'admin-sekolah', userId: 7, semesterId: null });
-    let pohon = r.render();
-    assert.equal(terakhir(h.opsi, 'pekan').queryKey[5], null);
-    denganId(pohon, 'tingkat-laporan').props.onChange({ target: { value: 12 } });
-    pohon = r.render();
+  it('meneruskan semester dan tingkat ke server', async () => {
+    const h = pasang();
+    renderDangkal(m.pekan.default, {
+      peran: 'guru', userId: 7, semesterId: 's', tingkatId: 12,
+    }).render();
     // Jawaban tiruan kosong ditolak pemeriksaan bentuk; yang diuji hanya permintaannya.
     await terakhir(h.opsi, 'pekan').queryFn({}).catch(() => {});
-    assert.deepEqual(h.panggilan.at(-1), { jalur: '/api/v1/admin-sekolah/laporan/pekan-efektif', params: { tingkat_id: 12 } });
-
-    const g = pasang();
-    const pohonGuru = renderDangkal(m.pekan.default, { peran: 'guru', userId: 7, semesterId: null }).render();
-    assert.equal(denganId(pohonGuru, 'tingkat-laporan'), undefined);
-    assert.equal(g.opsi.find((o) => o.queryKey[2] === 'tingkat').enabled, false);
+    assert.deepEqual(h.panggilan.at(-1), { jalur: '/api/v1/guru/laporan/pekan-efektif', params: { semester_id: 's', tingkat_id: 12 } });
   });
 
   it('isi: total, bulan, dan pekan Senin sampai Minggu dengan penggunaan dan keterangan', () => {
@@ -197,7 +276,7 @@ describe('realisasi mengajar', () => {
     tombol('Terapkan').props.onClick();
     pohon = r.render();
     assert.deepEqual(semua(pohon, 'Alert').map(teksPohon), ['Isi tanggal awal dan tanggal akhir, atau kosongkan keduanya.']);
-    assert.equal(terakhir(h.opsi, 'realisasi').queryKey[5], null);
+    assert.equal(terakhir(h.opsi, 'realisasi').queryKey[6], null);
 
     isian('Sampai tanggal').props.onChange('2026-08-31');
     pohon = r.render();
@@ -208,7 +287,18 @@ describe('realisasi mengajar', () => {
 
     tombol('Seluruh semester').props.onClick();
     pohon = r.render();
-    assert.equal(terakhir(h.opsi, 'realisasi').queryKey[5], null);
+    assert.equal(terakhir(h.opsi, 'realisasi').queryKey[6], null);
+  });
+
+  it('saringan tingkat ikut dikirim dan mengembalikan halaman pertama', async () => {
+    const h = pasang();
+    const banyak = { ...REALISASI, data: Array.from({ length: 30 }, (_, i) => ({ ...BARIS, mapel_id: i })) };
+    const r = renderDangkal(m.realisasi.default, { peran: 'waka-kurikulum', userId: 7, tingkatId: null });
+    semua(isiKerangka(r.render(), banyak), 'TablePagination')[0].props.onPageChange(null, 1);
+    const pohon = r.render({ peran: 'waka-kurikulum', userId: 7, tingkatId: 4 });
+    assert.equal(semua(isiKerangka(pohon, banyak), 'TablePagination')[0].props.page, 0);
+    await terakhir(h.opsi, 'realisasi').queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1).params, { tingkat_id: 4 });
   });
 
   it('lebih dari 25 baris dibagi halaman di klien', () => {
@@ -251,7 +341,7 @@ describe('kehadiran semester', () => {
     assert.deepEqual(sel(kelas, 0).slice(0, -1), ['VII A', 2, 10, 8, 1, 1, 0, 1, 0, 0, '80%']);
     assert.equal(kelas.props.kolom.some((k) => k.kunci === 'nama'), false);
     assert.equal(tabel(isi, 'Kehadiran per murid'), undefined);
-    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[5], 'kelas');
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[6], 'kelas');
 
     sel(kelas, 0).at(-1).props.onClick();
     isi = isiKerangka(r.render(), KEHADIRAN);
@@ -272,7 +362,72 @@ describe('kehadiran semester', () => {
     assert.equal(placeholderData('x', lama({})), 'x');
     assert.equal(placeholderData('x', lama({ 1: 8 })), undefined);
     assert.equal(placeholderData('x', lama({ 4: 'lain' })), undefined);
-    assert.equal(placeholderData('x', lama({ 5: 'murid' })), undefined);
+    assert.equal(placeholderData('x', lama({ 5: 3 })), undefined);
+    assert.equal(placeholderData('x', lama({ 6: 'murid' })), undefined);
+  });
+
+  it('halaman rincian murid dijepit bila jumlah murid menyusut, lalu dimuat ulang pada halaman terakhir', async () => {
+    let total = 60;
+    const h = pasang(() => ({ data: { ...KEHADIRAN, murid: { ...KEHADIRAN.murid, total_data: total } } }));
+    const r = renderDangkal(m.kehadiran.default, { peran: 'admin-sekolah', userId: 7, semesterId: null });
+    let pohon = r.render();
+    semua(pohon, 'Button').find((el) => teksPohon(el) === 'Per murid').props.onClick();
+    pohon = r.render();
+    semua(isiKerangka(pohon, KEHADIRAN), 'TablePagination')[0].props.onPageChange(null, 2);
+    r.render();
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[8], 3);
+    total = 26;
+    pohon = r.render();
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[8], 2);
+    assert.equal(semua(isiKerangka(pohon, KEHADIRAN), 'TablePagination')[0].props.page, 1);
+    total = 0;
+    r.render();
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[8], 1);
+  });
+
+  it('total lama yang ditahan selagi memuat tidak menjepit halaman', () => {
+    const h = pasang(() => ({ data: { ...KEHADIRAN, murid: { ...KEHADIRAN.murid, total_data: 10 } }, isPlaceholderData: true }));
+    const r = renderDangkal(m.kehadiran.default, { peran: 'admin-sekolah', userId: 7, semesterId: null });
+    semua(r.render(), 'Button').find((el) => teksPohon(el) === 'Per murid').props.onClick();
+    semua(isiKerangka(r.render(), KEHADIRAN), 'TablePagination')[0].props.onPageChange(null, 1);
+    r.render();
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[8], 2);
+  });
+
+  it('saringan tingkat ikut dikirim, mengosongkan pilihan kelas, dan judul ringkasan mengikuti', async () => {
+    const h = pasang();
+    const props = { peran: 'kepala-sekolah', userId: 7, semesterId: null, tingkatId: null };
+    const r = renderDangkal(m.kehadiran.default, props);
+    let isi = isiKerangka(r.render(), KEHADIRAN);
+    const judul = (pohon) => semua(pohon, 'KartuBagian').map((k) => k.props.judul);
+    assert.equal(judul(isi)[0], 'Ringkasan seluruh sekolah');
+    sel(tabel(isi, 'Kehadiran per kelas'), 0).at(-1).props.onClick();
+    r.render();
+    isi = isiKerangka(r.render({ ...props, tingkatId: 4 }), KEHADIRAN);
+    assert.equal(judul(isi)[0], 'Ringkasan tingkat yang dipilih');
+    assert.equal(denganId(isi, 'kelas-laporan').props.value, '');
+    await terakhir(h.opsi, 'kehadiran').queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1).params, {
+      tingkat_id: 4, rincian: 'murid', halaman: 1, per_halaman: 25,
+    });
+  });
+
+  it('wali kelas: judul dan keterangan kelasnya, tanpa pemilih kelas, tanpa kelas_id', async () => {
+    const h = pasang();
+    const data = { ...KEHADIRAN, kelas_wali: { kelas_id: 9, nama_kelas: 'VII A' } };
+    const r = renderDangkal(m.kehadiran.default, {
+      peran: 'guru', userId: 7, semesterId: null, tingkatId: 4,
+    });
+    let isi = isiKerangka(r.render(), data);
+    assert.deepEqual(semua(isi, 'KartuBagian').map((k) => k.props.judul), ['Ringkasan kelas VII A', 'Rekap kelas']);
+    assert.ok(semua(isi, 'Typography').map(teksPohon).includes('Kelas wali: VII A'));
+    sel(tabel(isi, 'Kehadiran per kelas'), 0).at(-1).props.onClick();
+    isi = isiKerangka(r.render(), data);
+    assert.equal(denganId(isi, 'kelas-laporan'), undefined);
+    await terakhir(h.opsi, 'kehadiran').queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1), {
+      jalur: '/api/v1/guru/laporan/kehadiran-semester', params: { rincian: 'murid', halaman: 1, per_halaman: 25 },
+    });
   });
 
   it('keterangan sementara, hari wajib, dan murid yang masuk atau keluar di tengah semester tampil', () => {
@@ -287,7 +442,7 @@ describe('kerangka: memuat, galat, dan tanpa angka', () => {
   const susun = (kueri) => {
     pasang();
     const anak = mock.fn(() => 'ISI');
-    const r = renderDangkal(m.kerangka.default, { kueri, children: anak });
+    const r = renderDangkal(m.kerangka.default, { kueri, peran: 'guru', children: anak });
     return { pohon: r.render(), anak, r };
   };
   const galat = (info, refetch = () => {}) => ({ isError: true, error: { info }, refetch });
@@ -332,6 +487,30 @@ describe('kerangka: memuat, galat, dan tanpa angka', () => {
     assert.equal(diulang, 1);
   });
 
+  it('403 pada kepala sekolah dan Waka membuang cache privat (nama murid di tab lain) lalu mengalihkan; guru tidak', () => {
+    ['kepala-sekolah', 'waka-kurikulum', 'admin-sekolah', 'guru'].forEach((peran) => {
+      const h = pasang();
+      const cache = new QueryClient();
+      cache.setQueryData(['laporan-kalender', 7, peran, 'kehadiran'], { nama: 'Murid Contoh' });
+      cache.setQueryData(['konteks'], 'tetap');
+      globalThis.__uji.queryClient = cache;
+      const err = Object.assign(new Error('403'), { info: { jenis: 'akses_ditolak', pesan: 'Ditolak.', tanpaAkses: true } });
+      renderDangkal(m.kerangka.default, { kueri: { isError: true, error: err }, peran, children: () => null }).render();
+      const guru = peran === 'guru';
+      assert.equal(cache.getQueryData(['laporan-kalender', 7, peran, 'kehadiran']) === undefined, !guru, peran);
+      assert.equal(cache.getQueryData(['konteks']), 'tetap');
+      assert.equal(h.navigasi.length > 0, !guru, peran);
+      cache.clear();
+    });
+  });
+
+  it('403 BUKAN_WALI_KELAS tidak pernah membuang cache atau mengalihkan', () => {
+    const h = pasang();
+    const err = Object.assign(new Error('403'), { info: m.api.klasifikasiGalatLaporan({ response: { status: 403, data: { kode: 'BUKAN_WALI_KELAS' } } }, 'guru') });
+    renderDangkal(m.kerangka.default, { kueri: { isError: true, error: err }, peran: 'guru', children: () => null }).render();
+    assert.equal(h.navigasi.length, 0);
+  });
+
   it('429: menghitung mundur dan tombol terkunci sampai habis', () => {
     let kini = Date.now();
     const jam = mock.method(Date, 'now', () => kini);
@@ -339,7 +518,7 @@ describe('kerangka: memuat, galat, dan tanpa angka', () => {
       pasang();
       m.tenggat.penyimpanTenggat.catat('laporan-kalender', 30, m.kunci.penyimpanKunciHasilTidakPasti.sesi());
       const r = renderDangkal(m.kerangka.default, {
-        kueri: galat({ jenis: 'batas_laju', pesan: 'x', bisaCobaLagi: true }), children: () => null,
+        kueri: galat({ jenis: 'batas_laju', pesan: 'x', bisaCobaLagi: true }), peran: 'guru', children: () => null,
       });
       let pohon = r.render();
       assert.equal(pohon.props.pesan, 'Terlalu banyak permintaan. Coba lagi dalam 30 detik.');

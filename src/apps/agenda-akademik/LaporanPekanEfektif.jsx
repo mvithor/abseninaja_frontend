@@ -1,22 +1,13 @@
-import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert, Box, MenuItem, Typography,
-} from '@mui/material';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import { Box, Typography } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import { ambilTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
 import KerangkaLaporan, { AngkaRingkas, KartuBagian } from './KerangkaLaporan';
 import TabelLaporan from './TabelLaporan';
-import {
-  OPSI_KUERI_LAPORAN_KALENDER, ambilPekanEfektif, kunciPekan, kunciTingkatLaporan,
-} from './apiLaporanKalender';
+import { OPSI_KUERI_LAPORAN_KALENDER, ambilPekanEfektif, kunciPekan } from './apiLaporanKalender';
 import {
   LABEL_PENGGUNAAN, PERAN, labelBulanLaporan, labelPenggunaan, labelRentangPekan, pekanTerpotong,
 } from './aturanLaporanKalender';
-
-export const PESAN_TANPA_TINGKAT = 'Tanpa pilihan tingkat, hanya agenda untuk seluruh sekolah yang dihitung.';
 
 const KOLOM_PEKAN = [
   {
@@ -52,16 +43,10 @@ const ringkasanPenggunaan = (penggunaan) => Object.entries(penggunaan ?? {})
   .map(([jenis, jumlah]) => `${LABEL_PENGGUNAAN[jenis] ?? jenis} ${jumlah} pekan`)
   .join(', ');
 
-const LaporanPekanEfektif = ({ peran, userId, semesterId }) => {
-  const [tingkatId, setTingkatId] = useState('');
-  const bisaTingkat = PERAN[peran].tingkat;
-  const tingkat = useQuery({
-    queryKey: kunciTingkatLaporan(userId),
-    queryFn: () => ambilTingkat(axiosInstance),
-    enabled: Boolean(userId) && bisaTingkat,
-    ...OPSI_KUERI_LAPORAN_KALENDER,
-  });
-  const pilihan = { semesterId, tingkatId: tingkatId || null };
+const LaporanPekanEfektif = ({
+  peran, userId, semesterId, tingkatId,
+}) => {
+  const pilihan = { semesterId, tingkatId };
   const kueri = useQuery({
     queryKey: kunciPekan(userId, peran, pilihan),
     queryFn: ({ signal }) => ambilPekanEfektif(axiosInstance, peran, pilihan, signal),
@@ -71,26 +56,7 @@ const LaporanPekanEfektif = ({ peran, userId, semesterId }) => {
 
   return (
     <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-      {bisaTingkat && (
-        <Box sx={{ maxWidth: 260 }}>
-          <CustomTextField
-            select
-            fullWidth
-            id="tingkat-laporan"
-            label="Tingkat"
-            value={tingkatId}
-            onChange={(e) => setTingkatId(e.target.value)}
-            slotProps={{ select: { displayEmpty: true } }}
-          >
-            <MenuItem value="">Semua tingkat</MenuItem>
-            {(tingkat.data ?? []).map((t) => <MenuItem key={t.id} value={t.id}>{t.nama_tingkat}</MenuItem>)}
-          </CustomTextField>
-          {tingkat.isError && <Alert severity="warning" sx={{ mt: 1 }}>Daftar tingkat belum dapat dimuat.</Alert>}
-        </Box>
-      )}
-      {!tingkatId && <Typography variant="body2" color="text.secondary">{PESAN_TANPA_TINGKAT}</Typography>}
-
-      <KerangkaLaporan kueri={kueri}>
+      <KerangkaLaporan kueri={kueri} peran={peran}>
         {(data) => (
           <>
             <KartuBagian judul="Ringkasan semester">
@@ -122,6 +88,7 @@ LaporanPekanEfektif.propTypes = {
   peran: PropTypes.oneOf(Object.keys(PERAN)).isRequired,
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterId: PropTypes.string,
+  tingkatId: PropTypes.number,
 };
 
 export default LaporanPekanEfektif;

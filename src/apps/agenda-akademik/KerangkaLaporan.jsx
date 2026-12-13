@@ -6,6 +6,7 @@ import { GalatKartu } from '../kepala-sekolah/komponen/KartuDashboard';
 import { GAYA_KARTU } from '../kepala-sekolah/komponen/gaya';
 import { CAKUPAN } from '../kepala-sekolah/tenggat';
 import useSisaTenggat from '../kepala-sekolah/useSisaTenggat';
+import { useArahkanBilaTerlarang } from '../kepala-sekolah/usePenggunaKepsek';
 import { PESAN_SIAP_COBA_LAGI } from '../kepala-sekolah/apiKinerjaGuru';
 import { pesanBatasLaju } from './apiLaporanKalender';
 import {
@@ -17,9 +18,12 @@ import { formatRentang } from './aturanAgenda';
  * Keadaan bersama ketiga laporan: memuat, galat (429 dengan hitung mundur), kepala semester, peringatan, dan isi.
  * Ada tidaknya angka ditentukan HANYA dari `total`, bukan dari peringatan. `children` menerima jawaban server.
  */
-const KerangkaLaporan = ({ kueri, children }) => {
+const KerangkaLaporan = ({ kueri, peran, children }) => {
   const sisa = useSisaTenggat(CAKUPAN.laporanKalender);
   const tertahan = sisa > 0;
+  // Persona dicabut (403): buang seluruh cache privat (termasuk nama murid di tab lain) lalu ke halaman terlarang. Guru tidak
+  // dialihkan: 403-nya juga berarti tanpa jadwal mengajar pada semester aktif.
+  useArahkanBilaTerlarang(peran !== 'guru' && kueri.isError ? kueri.error : null);
 
   if (kueri.isError) {
     const galat = kueri.error?.info ?? { pesan: kueri.error?.message, bisaCobaLagi: true };
@@ -61,6 +65,7 @@ KerangkaLaporan.propTypes = {
   kueri: PropTypes.shape({
     isError: PropTypes.bool, isFetching: PropTypes.bool, error: PropTypes.object, data: PropTypes.object, refetch: PropTypes.func,
   }).isRequired,
+  peran: PropTypes.string.isRequired,
   children: PropTypes.func.isRequired,
 };
 
