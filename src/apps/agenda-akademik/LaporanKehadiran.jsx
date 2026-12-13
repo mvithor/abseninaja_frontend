@@ -12,7 +12,7 @@ import {
   OPSI_KUERI_LAPORAN_KALENDER, PER_HALAMAN_MURID, ambilKehadiran, kunciKehadiran,
 } from './apiLaporanKalender';
 import {
-  PERAN, formatPersen, namaKelas, pilihanKelas,
+  PERAN, cakupanMurid, formatPersen, namaKelas, pilihanKelas,
 } from './aturanLaporanKalender';
 import { formatTanggal } from './aturanAgenda';
 
@@ -45,15 +45,15 @@ const KOLOM_MURID = [
   ...KOLOM_ANGKA,
 ];
 
-const angkaTotalKehadiran = (data) => [
+const angkaTotalKehadiran = (data, murid) => [
   { label: 'Murid', nilai: data.total.jumlah_siswa },
   { label: 'Hari sekolah', nilai: data.hari_sekolah, bantu: 'menurut kalender sekolah' },
-  { label: 'Alpa', nilai: data.total.alpa, bantu: 'jumlah hari, seluruh murid' },
+  { label: 'Alpa', nilai: data.total.alpa, bantu: `jumlah hari, ${murid}` },
   { label: 'Persen hadir', nilai: formatPersen(data.total.persen_hadir), bantu: `${data.total.hadir} dari ${data.total.hari_wajib} hari wajib` },
 ];
 
 const LaporanKehadiran = ({
-  peran, userId, semesterId, tingkatId,
+  peran, userId, semesterId, tingkatId, namaTingkat,
 }) => {
   // Guru hanya melihat kelas walinya (ditentukan server).
   const wali = peran === 'guru';
@@ -95,11 +95,6 @@ const LaporanKehadiran = ({
     setHalaman(0);
   };
 
-  const judulRingkasan = (data) => {
-    if (wali) return `Ringkasan kelas ${namaKelas(data.kelas_wali)}`;
-    return tingkat === null ? 'Ringkasan seluruh sekolah' : 'Ringkasan tingkat yang dipilih';
-  };
-
   return (
     <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
       <Box role="group" aria-label="Tampilan kehadiran" sx={{ display: 'flex', gap: 1 }}>
@@ -110,6 +105,9 @@ const LaporanKehadiran = ({
       <KerangkaLaporan kueri={kueri} peran={peran}>
         {(data) => {
           const opsiKelas = pilihanKelas(data.kelas);
+          const cakupan = cakupanMurid({
+            wali, kelasWali: data.kelas_wali, tingkatId: tingkat, namaTingkat,
+          });
           return (
             <>
               {data.sementara && (
@@ -118,8 +116,8 @@ const LaporanKehadiran = ({
               {wali && data.kelas_wali && (
                 <Typography variant="body2" color="text.secondary">{`Kelas wali: ${namaKelas(data.kelas_wali)}`}</Typography>
               )}
-              <KartuBagian judul={judulRingkasan(data)}>
-                <AngkaRingkas butir={angkaTotalKehadiran(data)} />
+              <KartuBagian judul={cakupan.judul}>
+                <AngkaRingkas butir={angkaTotalKehadiran(data, cakupan.murid)} />
               </KartuBagian>
               {!murid && (
                 <KartuBagian judul={wali ? 'Rekap kelas' : 'Rekap per kelas'}>
@@ -150,7 +148,7 @@ const LaporanKehadiran = ({
                         label="Kelas"
                         value={kelasId}
                         onChange={(e) => lihatMurid(e.target.value)}
-                        slotProps={{ select: { displayEmpty: true } }}
+                        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
                       >
                         <MenuItem value="">Semua kelas</MenuItem>
                         {opsiKelas.map((k) => <MenuItem key={k.id} value={k.id}>{k.nama}</MenuItem>)}
@@ -187,6 +185,7 @@ LaporanKehadiran.propTypes = {
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterId: PropTypes.string,
   tingkatId: PropTypes.number,
+  namaTingkat: PropTypes.string,
 };
 
 export default LaporanKehadiran;

@@ -69,14 +69,18 @@ KerangkaLaporan.propTypes = {
   children: PropTypes.func.isRequired,
 };
 
-export const KartuBagian = ({ judul, children }) => (
-  <Box component="section" aria-label={judul} sx={GAYA_KARTU}>
-    <Typography component="h3" variant="subtitle1" fontWeight={600} sx={{ mb: 1.5 }}>{judul}</Typography>
+/** Kartu berjudul; `lencana` (opsional) menyebut cakupan isinya di sebelah judul. */
+export const KartuBagian = ({ judul, lencana, children }) => (
+  <Box component="section" aria-label={lencana ? `${judul}, ${lencana}` : judul} sx={GAYA_KARTU}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1.5 }}>
+      <Typography component="h3" variant="subtitle1" fontWeight={600}>{judul}</Typography>
+      {lencana && <Chip size="small" variant="outlined" label={lencana} />}
+    </Box>
     {children}
   </Box>
 );
 
-KartuBagian.propTypes = { judul: PropTypes.string.isRequired, children: PropTypes.node };
+KartuBagian.propTypes = { judul: PropTypes.string.isRequired, lencana: PropTypes.string, children: PropTypes.node };
 
 /** Deret angka ringkas: { label, nilai, bantu? }. */
 export const AngkaRingkas = ({ butir }) => (

@@ -149,6 +149,7 @@ describe('halaman: pemilih semester dan tingkat', () => {
     pohon = h.r.render();
     assert.equal(panel().semesterId, 'depan');
     assert.equal(panel().tingkatId, 12);
+    assert.equal(panel().namaTingkat, 'VII');
   });
 
   it('tingkat tidak ditawarkan pada kehadiran wali kelas (rutenya menolak tingkat_id)', () => {
@@ -172,6 +173,13 @@ describe('halaman: pemilih semester dan tingkat', () => {
     ['kepala-sekolah', 'waka-kurikulum'].forEach((peran) => {
       const h = halaman(peran, { semester: galatKueri('akses_ditolak') });
       assert.deepEqual(h.navigasi.at(-1), ['/forbidden', { replace: true }], peran);
+    });
+  });
+
+  it('pemilih yang boleh kosong menaruh labelnya di atas, supaya tidak menimpa teks pilihan', () => {
+    const h = halaman('admin-sekolah', { semester: DAFTAR, tingkat: TINGKAT });
+    ['semester-laporan', 'tingkat-laporan'].forEach((id) => {
+      assert.equal(denganId(h.pohon, id).props.slotProps.inputLabel.shrink, true, id);
     });
   });
 
@@ -226,6 +234,36 @@ describe('pekan efektif', () => {
     assert.deepEqual(sel(tabel(isi, 'Daftar pekan semester'), 0), [
       '4 Jan 2027 sampai 10 Jan 2027', 1, 6, 'Ujian akhir', 'Ujian akhir, Tahun Baru',
     ]);
+  });
+
+  it('tanpa tingkat: keterangan cakupan dan lencana "Seluruh sekolah" di ketiga kartu; dengan tingkat: labelnya', () => {
+    pasang();
+    const lihat = (props) => {
+      const isi = isiKerangka(renderDangkal(m.pekan.default, { peran: 'guru', userId: 7, semesterId: 's', ...props }).render(), PEKAN);
+      return {
+        pesan: semua(isi, 'Alert').map(teksPohon),
+        kartu: semua(isi, 'KartuBagian').map((k) => [k.props.judul, k.props.lencana]),
+      };
+    };
+    const seluruh = lihat({ tingkatId: null });
+    assert.equal(seluruh.pesan.length, 1);
+    assert.match(seluruh.pesan[0], /hanya menghitung agenda untuk seluruh sekolah.*tidak ikut/);
+    assert.deepEqual(seluruh.kartu, [
+      ['Ringkasan semester', 'Seluruh sekolah'], ['Ringkasan per bulan', 'Seluruh sekolah'], ['Daftar pekan', 'Seluruh sekolah'],
+    ]);
+    const tingkat = lihat({ tingkatId: 4, namaTingkat: 'IX' });
+    assert.match(tingkat.pesan[0], /agenda tingkat IX\. Agenda yang khusus satu kelas tidak ikut/);
+    assert.deepEqual(tingkat.kartu.map((k) => k[1]), ['Tingkat IX', 'Tingkat IX', 'Tingkat IX']);
+  });
+
+  it('kartu menampilkan lencana cakupan dan menyebutnya pada nama bagian', () => {
+    pasang();
+    const pohon = renderDangkal(m.kerangka.KartuBagian, { judul: 'Daftar pekan', lencana: 'Seluruh sekolah' }).render();
+    assert.equal(pohon.props['aria-label'], 'Daftar pekan, Seluruh sekolah');
+    assert.deepEqual(semua(pohon, 'Chip').map((c) => c.props.label), ['Seluruh sekolah']);
+    const polos = renderDangkal(m.kerangka.KartuBagian, { judul: 'Daftar pekan' }).render();
+    assert.equal(polos.props['aria-label'], 'Daftar pekan');
+    assert.equal(semua(polos, 'Chip').length, 0);
   });
 });
 
@@ -405,7 +443,13 @@ describe('kehadiran semester', () => {
     r.render();
     isi = isiKerangka(r.render({ ...props, tingkatId: 4 }), KEHADIRAN);
     assert.equal(judul(isi)[0], 'Ringkasan tingkat yang dipilih');
+    const bantuAlpa = (pohon) => semua(pohon, 'AngkaRingkas')[0].props.butir.find((b) => b.label === 'Alpa').bantu;
+    assert.equal(bantuAlpa(isi), 'jumlah hari, seluruh murid tingkat yang dipilih');
+    const bernama = isiKerangka(r.render({ ...props, tingkatId: 4, namaTingkat: 'IX' }), KEHADIRAN);
+    assert.equal(judul(bernama)[0], 'Ringkasan tingkat IX');
+    assert.equal(bantuAlpa(bernama), 'jumlah hari, seluruh murid tingkat IX');
     assert.equal(denganId(isi, 'kelas-laporan').props.value, '');
+    assert.equal(denganId(isi, 'kelas-laporan').props.slotProps.inputLabel.shrink, true);
     await terakhir(h.opsi, 'kehadiran').queryFn({}).catch(() => {});
     assert.deepEqual(h.panggilan.at(-1).params, {
       tingkat_id: 4, rincian: 'murid', halaman: 1, per_halaman: 25,
@@ -421,6 +465,7 @@ describe('kehadiran semester', () => {
     let isi = isiKerangka(r.render(), data);
     assert.deepEqual(semua(isi, 'KartuBagian').map((k) => k.props.judul), ['Ringkasan kelas VII A', 'Rekap kelas']);
     assert.ok(semua(isi, 'Typography').map(teksPohon).includes('Kelas wali: VII A'));
+    assert.equal(semua(isi, 'AngkaRingkas')[0].props.butir[2].bantu, 'jumlah hari, seluruh murid kelas VII A');
     sel(tabel(isi, 'Kehadiran per kelas'), 0).at(-1).props.onClick();
     isi = isiKerangka(r.render(), data);
     assert.equal(denganId(isi, 'kelas-laporan'), undefined);

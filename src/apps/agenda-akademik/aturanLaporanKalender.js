@@ -123,6 +123,33 @@ const TEKS_PERINGATAN = Object.freeze({
     + 'Isiannya tersimpan, tetapi jam itu tidak dihitung sebagai jam wajib mengajar.',
 });
 
+export const PESAN_CAKUPAN_SEKOLAH = 'Angka ini hanya menghitung agenda untuk seluruh sekolah. Agenda yang khusus satu tingkat '
+  + 'atau kelas, seperti ujian kelas akhir, tidak ikut. Pilih tingkat untuk menghitung agenda tingkat itu.';
+
+/**
+ * Cakupan pekan efektif. Server tidak memberi tahu apakah ada agenda yang dikecualikan (jawabannya hanya memuat agenda
+ * yang dihitung), jadi keterangannya selalu tampil. Agenda satu kelas tetap tidak ikut walau tingkat dipilih.
+ */
+export function cakupanPekan(tingkatId, namaTingkat) {
+  if (tingkatId === null || tingkatId === undefined) return { lencana: 'Seluruh sekolah', pesan: PESAN_CAKUPAN_SEKOLAH };
+  const sebutan = namaTingkat ? `tingkat ${namaTingkat}` : 'tingkat yang dipilih';
+  return {
+    lencana: namaTingkat ? `Tingkat ${namaTingkat}` : 'Tingkat yang dipilih',
+    pesan: `Menghitung agenda seluruh sekolah dan agenda ${sebutan}. Agenda yang khusus satu kelas tidak ikut.`,
+  };
+}
+
+/** Murid mana yang dirangkum laporan kehadiran: kelas wali, satu tingkat, atau seluruh sekolah. */
+export function cakupanMurid({ wali, kelasWali, tingkatId, namaTingkat }) {
+  if (wali) {
+    const kelas = `kelas ${namaKelas(kelasWali)}`;
+    return { judul: `Ringkasan ${kelas}`, murid: `seluruh murid ${kelas}` };
+  }
+  if (tingkatId === null || tingkatId === undefined) return { judul: 'Ringkasan seluruh sekolah', murid: 'seluruh murid' };
+  const tingkat = namaTingkat ? `tingkat ${namaTingkat}` : 'tingkat yang dipilih';
+  return { judul: `Ringkasan ${tingkat}`, murid: `seluruh murid ${tingkat}` };
+}
+
 export const PESAN_RENCANA = 'Semester ini belum dimulai. Angka di bawah adalah rencana dari agenda, libur, dan pola hari yang '
   + 'sudah diisi, jadi masih dapat berubah.';
 export const PESAN_BELUM_BERJALAN = 'Semester ini belum dimulai, jadi belum ada angka.';

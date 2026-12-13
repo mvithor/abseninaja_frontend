@@ -90,6 +90,7 @@ const HalamanLaporanKalender = ({ peran }) => {
   const terlarang = peran === 'guru' ? [] : [semester.error, tingkat.error];
   useArahkanBilaTerlarang(...terlarang);
 
+  const namaTingkat = (tingkat.data ?? []).find((t) => t.id === tingkatId)?.nama;
   const pilihanSemester = semester.data ?? [];
   const nilaiPemilih = dipilih ?? pilihanSemester.find((s) => s.aktif)?.id ?? '';
   // Kehadiran wali kelas tidak disaring tingkat.
@@ -117,7 +118,7 @@ const HalamanLaporanKalender = ({ peran }) => {
               value={nilaiPemilih}
               onChange={(e) => setDipilih(e.target.value)}
               disabled={pilihanSemester.length === 0}
-              slotProps={{ select: { displayEmpty: true } }}
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
             >
               {!nilaiPemilih && <MenuItem value="">Pilih semester</MenuItem>}
               {pilihanSemester.map((s) => <MenuItem key={s.id} value={s.id}>{s.aktif ? `${s.label} (aktif)` : s.label}</MenuItem>)}
@@ -132,7 +133,7 @@ const HalamanLaporanKalender = ({ peran }) => {
                 label="Tingkat"
                 value={tingkatPilihan}
                 onChange={(e) => setTingkatPilihan(e.target.value)}
-                slotProps={{ select: { displayEmpty: true } }}
+                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
               >
                 <MenuItem value="">Semua tingkat</MenuItem>
                 {(tingkat.data ?? []).map((t) => <MenuItem key={t.id} value={t.id}>{t.nama}</MenuItem>)}
@@ -167,7 +168,9 @@ const HalamanLaporanKalender = ({ peran }) => {
           const Isi = ISI_TAB[t];
           return (
             <Box key={t} role="tabpanel" id={`panel-laporan-${t}`} aria-labelledby={`tab-laporan-${t}`} hidden={t !== tab} sx={{ minWidth: 0 }}>
-              {t === tab && <Isi key={dipilih ?? 'aktif'} peran={peran} userId={userId} semesterId={dipilih} tingkatId={tingkatId} />}
+              {t === tab && (
+                <Isi key={dipilih ?? 'aktif'} peran={peran} userId={userId} semesterId={dipilih} tingkatId={tingkatId} namaTingkat={namaTingkat} />
+              )}
             </Box>
           );
         })}

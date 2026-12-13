@@ -1,12 +1,12 @@
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
-import { Box, Typography } from '@mui/material';
+import { Alert, Box, Typography } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import KerangkaLaporan, { AngkaRingkas, KartuBagian } from './KerangkaLaporan';
 import TabelLaporan from './TabelLaporan';
 import { OPSI_KUERI_LAPORAN_KALENDER, ambilPekanEfektif, kunciPekan } from './apiLaporanKalender';
 import {
-  LABEL_PENGGUNAAN, PERAN, labelBulanLaporan, labelPenggunaan, labelRentangPekan, pekanTerpotong,
+  LABEL_PENGGUNAAN, PERAN, cakupanPekan, labelBulanLaporan, labelPenggunaan, labelRentangPekan, pekanTerpotong,
 } from './aturanLaporanKalender';
 
 const KOLOM_PEKAN = [
@@ -44,9 +44,10 @@ const ringkasanPenggunaan = (penggunaan) => Object.entries(penggunaan ?? {})
   .join(', ');
 
 const LaporanPekanEfektif = ({
-  peran, userId, semesterId, tingkatId,
+  peran, userId, semesterId, tingkatId, namaTingkat,
 }) => {
   const pilihan = { semesterId, tingkatId };
+  const cakupan = cakupanPekan(tingkatId, namaTingkat);
   const kueri = useQuery({
     queryKey: kunciPekan(userId, peran, pilihan),
     queryFn: ({ signal }) => ambilPekanEfektif(axiosInstance, peran, pilihan, signal),
@@ -59,7 +60,8 @@ const LaporanPekanEfektif = ({
       <KerangkaLaporan kueri={kueri} peran={peran}>
         {(data) => (
           <>
-            <KartuBagian judul="Ringkasan semester">
+            <Alert severity="info">{cakupan.pesan}</Alert>
+            <KartuBagian judul="Ringkasan semester" lencana={cakupan.lencana}>
               <AngkaRingkas butir={angkaTotalPekan(data.total)} />
               {ringkasanPenggunaan(data.total.penggunaan) && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
@@ -67,10 +69,10 @@ const LaporanPekanEfektif = ({
                 </Typography>
               )}
             </KartuBagian>
-            <KartuBagian judul="Ringkasan per bulan">
+            <KartuBagian judul="Ringkasan per bulan" lencana={cakupan.lencana}>
               <TabelLaporan label="Ringkasan pekan per bulan" kolom={KOLOM_BULAN} baris={data.bulan} kunciBaris={(b) => b.bulan} />
             </KartuBagian>
-            <KartuBagian judul="Daftar pekan">
+            <KartuBagian judul="Daftar pekan" lencana={cakupan.lencana}>
               <TabelLaporan label="Daftar pekan semester" kolom={KOLOM_PEKAN} baris={data.pekan} kunciBaris={(p) => p.mulai} />
               <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
                 Pekan efektif dipakai untuk keperluan lain bila agendanya meliputi sedikitnya setengah dari hari efektif pekan itu;
@@ -89,6 +91,7 @@ LaporanPekanEfektif.propTypes = {
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterId: PropTypes.string,
   tingkatId: PropTypes.number,
+  namaTingkat: PropTypes.string,
 };
 
 export default LaporanPekanEfektif;

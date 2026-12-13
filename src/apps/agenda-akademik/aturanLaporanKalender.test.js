@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PERAN, PESAN_BELUM_BERJALAN, PESAN_RENCANA, PESAN_RENTANG_LUAR, PESAN_RENTANG_PASANGAN, PESAN_RENTANG_TERBALIK, TAB,
+  PERAN, PESAN_BELUM_BERJALAN, PESAN_CAKUPAN_SEKOLAH, cakupanMurid, cakupanPekan, PESAN_RENCANA, PESAN_RENTANG_LUAR, PESAN_RENTANG_PASANGAN, PESAN_RENTANG_TERBALIK, TAB,
   formatPersen, kalimatPeringatan, labelPenggunaan, labelSemester, namaGuru, namaKelas, pekanTerpotong, pesanRentang,
   pilihanKelas, susunPilihanSemester, susunPilihanTingkat, tabAman, tabPeran,
 } from './aturanLaporanKalender.js';
@@ -30,6 +30,39 @@ describe('hak tiap portal', () => {
       { id: 2, nama: 'X' }, { id: 1, nama: 'XI' },
     ]);
     assert.deepEqual(susunPilihanTingkat(null), []);
+  });
+});
+
+describe('cakupan angka', () => {
+  it('pekan efektif tanpa tingkat menyatakan agenda khusus tingkat atau kelas tidak ikut', () => {
+    const c = cakupanPekan(null, undefined);
+    assert.equal(c.lencana, 'Seluruh sekolah');
+    assert.equal(c.pesan, PESAN_CAKUPAN_SEKOLAH);
+    assert.match(c.pesan, /hanya menghitung agenda untuk seluruh sekolah/);
+    assert.match(c.pesan, /tingkat atau kelas, .*tidak ikut/);
+    assert.match(c.pesan, /Pilih tingkat/);
+  });
+
+  it('dengan tingkat: menyebut tingkatnya, dan agenda satu kelas tetap tidak ikut', () => {
+    assert.deepEqual(cakupanPekan(3, 'IX'), {
+      lencana: 'Tingkat IX',
+      pesan: 'Menghitung agenda seluruh sekolah dan agenda tingkat IX. Agenda yang khusus satu kelas tidak ikut.',
+    });
+    assert.equal(cakupanPekan(3, undefined).lencana, 'Tingkat yang dipilih');
+    assert.doesNotMatch(cakupanPekan(3, undefined).pesan, /undefined/);
+  });
+
+  it('murid yang dirangkum: kelas wali, satu tingkat, atau seluruh sekolah', () => {
+    assert.deepEqual(cakupanMurid({ wali: true, kelasWali: { nama_kelas: 'VII A' }, tingkatId: 3 }), {
+      judul: 'Ringkasan kelas VII A', murid: 'seluruh murid kelas VII A',
+    });
+    assert.deepEqual(cakupanMurid({ wali: false, tingkatId: 3, namaTingkat: 'IX' }), {
+      judul: 'Ringkasan tingkat IX', murid: 'seluruh murid tingkat IX',
+    });
+    assert.deepEqual(cakupanMurid({ wali: false, tingkatId: 3 }), {
+      judul: 'Ringkasan tingkat yang dipilih', murid: 'seluruh murid tingkat yang dipilih',
+    });
+    assert.deepEqual(cakupanMurid({ wali: false, tingkatId: null }), { judul: 'Ringkasan seluruh sekolah', murid: 'seluruh murid' });
   });
 });
 
