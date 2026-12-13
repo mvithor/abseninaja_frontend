@@ -12,7 +12,7 @@ import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/Customi
 import logoTerang from 'src/assets/images/logos/dark-logo.svg';
 import logoGelap from 'src/assets/images/logos/light-logo.png';
 import { usePertahankanFokusMenu } from 'src/layouts/full/vertical/sidebar/fokusMenu';
-import { AKAR_ADMIN } from '../../theme/admin/rute.js';
+import { AKAR_ADMIN, rapikanJalur } from '../../theme/admin/rute.js';
 import { HURUF_JUDUL, UKURAN } from '../../theme/admin/token.js';
 import { adalahMenuPerizinan, kelompokkanMenu, memuatRute, punyaRute } from './kelompokMenu.js';
 import { inisial, tanpaGerak, transisiCepat } from './gayaBersama.js';
@@ -281,7 +281,7 @@ const SidebarAdmin = ({ desktop, menuItems }) => {
           ) : logo}
         </Link>
         {!desktop && (
-          <IconButton aria-label="Tutup menu" onClick={tutup}>
+          <IconButton aria-label="Tutup menu" onClick={tutup} sx={{ width: 44, height: 44 }}>
             <IconX size={20} stroke={1.6} aria-hidden="true" />
           </IconButton>
         )}
@@ -289,7 +289,7 @@ const SidebarAdmin = ({ desktop, menuItems }) => {
       <DaftarMenuAdmin
         menuItems={menuItems}
         ciut={ciut}
-        jalur={pathname}
+        jalur={rapikanJalur(pathname)}
         hitungan={hitungan}
         onPilih={tutup}
         onBukaCiut={() => dispatch(toggleSidebar())}

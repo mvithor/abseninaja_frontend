@@ -22,9 +22,8 @@ const BlokJadwal = ({ waktu, judul, guru, badge, status, catatan, istirahat, sed
       columnGap: 1.5,
       rowGap: 0.75,
       p: 1.5,
-      borderRadius: '18px',
-      bgcolor: sedang ? (theme.palette.mode === 'dark' ? 'rgba(124,122,245,0.18)' : '#fff') : istirahat ? 'transparent' : theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.7)',
-      boxShadow: sedang && theme.palette.mode !== 'dark' ? '0 6px 18px rgba(94,92,230,0.16)' : 'none',
+      borderRadius: '12px',
+      bgcolor: sedang ? 'primary.light' : istirahat ? 'transparent' : 'action.hover',
       outline: sedang ? `2px solid ${UNGU_TUA}` : 'none',
       border: istirahat ? `1px dashed ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(110,122,170,0.3)'}` : 'none',
     })}

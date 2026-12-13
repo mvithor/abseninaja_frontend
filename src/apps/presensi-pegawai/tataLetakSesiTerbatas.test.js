@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pakaiKerangkaAdmin } from '../../theme/admin/rute.js';
 
 const AKAR = fileURLToPath(new URL('../../../', import.meta.url));
 const baca = (rel) => readFileSync(join(AKAR, rel), 'utf8');
@@ -48,6 +49,23 @@ describe('pemanggil otomatis di tata letak', () => {
     assert.match("await axiosInstance.get('/x')", POLA_PANGGILAN);
     assert.match('const { data } = useQuery({', POLA_PANGGILAN);
     assert.doesNotMatch(tanpaKomentar("// axiosInstance.get('/x')\n/* useQuery( */"), POLA_PANGGILAN);
+  });
+
+  it('pemanggil kerangka admin hanya diimpor kerangka admin, dan FullLayout menjaganya menurut peran', () => {
+    const pengimpor = (nama) => semuaSumber(join(AKAR, 'src'))
+      .filter((p) => new RegExp(`(from\\s+|import\\()['"][^'"]*/${nama}(\\.jsx?)?['"]`).test(tanpaKomentar(readFileSync(p, 'utf8'))))
+      .map((p) => relative(AKAR, p).split(sep).join('/'));
+    for (const nama of ['useHitunganIzin', 'useMenuAdmin', 'useSumberPencarian', 'SidebarAdmin', 'BilahAtasAdmin', 'PencarianAdmin']) {
+      const daftar = pengimpor(nama);
+      assert.ok(daftar.length > 0, `${nama}: kontrol positif`);
+      for (const p of daftar) assert.ok(p.startsWith('src/layouts/admin-sekolah/'), `${nama} diimpor ${p}`);
+    }
+    assert.deepEqual(pengimpor('KerangkaAdmin'), ['src/layouts/full/FullLayout.jsx']);
+    const tata = tanpaKomentar(baca('src/layouts/full/FullLayout.jsx'));
+    assert.match(tata, /if \(pakaiKerangkaAdmin\(pathname, peran\)\) return <KerangkaAdmin /);
+    assert.equal(tata.match(/<KerangkaAdmin\b/g).length, 1);
+    assert.equal(pakaiKerangkaAdmin('/dashboard/admin-sekolah', 'pegawai'), false);
+    assert.equal(pakaiKerangkaAdmin('/dashboard/admin-sekolah', 'admin sekolah'), true);
   });
 
   it('useKonteks dan useLogout memilih jalur menurut klaim sesi', () => {

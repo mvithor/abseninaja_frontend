@@ -6,7 +6,7 @@ import { permukaanDasborRingan, ubinIkon } from 'src/components/glass/gayaDasbor
 const Kotak = ({ ikon, warna, judul, children }) => {
   const Ikon = ikon;
   return (
-  <Box sx={(theme) => ({ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 2, ...permukaanDasborRingan(theme), borderRadius: '24px' })}>
+  <Box sx={(theme) => ({ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 2, ...permukaanDasborRingan(theme), borderRadius: '12px' })}>
     <Box aria-hidden sx={(theme) => ubinIkon(theme, warna, 40)}>
       <Ikon size={22} stroke={1.6} />
     </Box>

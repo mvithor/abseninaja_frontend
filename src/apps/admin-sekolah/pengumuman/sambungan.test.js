@@ -20,6 +20,7 @@ before(async () => {
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default {};',
+      'konteksToast\\.js$': 'export const useToast = () => (t) => globalThis.__toastPengumuman.push(t);',
       // Tema tiruan alat uji tidak memuat `theme.admin`; hanya `useTheme` yang diganti, komponen MUI tetap tiruan bawaan.
       '^@mui/material$': "const m = require('uji:pabrik')('material'); m.useTheme = () => globalThis.__temaPengumuman; module.exports = m;",
     },
@@ -60,6 +61,33 @@ describe('kartu "Pengumuman sekolah"', () => {
     assert.equal(cariSemua(pohon, (_el, n) => n === 'ButtonBase').length, 1);
   });
 
+  it('pengumuman terkirim atau terjadwal diberitahukan lewat toast bersama', () => {
+    globalThis.__toastPengumuman = [];
+    kueri = { isError: false, isPending: false, data: [] };
+    const layar = renderDangkal(mod.kartu.default);
+    tombolBuat(layar.render()).props.onClick();
+    const { onBerhasil } = cariSemua(layar.render(), (_el, n) => n === 'DialogBuatPengumuman')[0].props;
+    onBerhasil({ judul: 'Rapor' });
+    onBerhasil({ judul: 'Ujian', jadwal_kirim_at: '2027-01-26T00:00:00Z' });
+    assert.deepEqual(globalThis.__toastPengumuman[0], { judul: 'Pengumuman dikirim', teks: 'Rapor' });
+    assert.equal(globalThis.__toastPengumuman[1].judul, 'Pengumuman dijadwalkan');
+    assert.match(globalThis.__toastPengumuman[1].teks, /^Ujian\. Dikirim /);
+  });
+
+  it('404 tidak diulang dan tidak ditanya ulang saat difokuskan; galat lain tetap', () => {
+    let opsi;
+    globalThis.__uji.useQuery = (o) => { opsi = o; return { data: [], isError: false }; };
+    gambar();
+    const keadaan = (status) => ({ state: { error: galatHttp(status, {}) } });
+    for (const pemicu of [opsi.refetchOnWindowFocus, opsi.refetchOnReconnect]) {
+      assert.equal(pemicu(keadaan(404)), false);
+      assert.equal(pemicu(keadaan(500)), true);
+      assert.equal(pemicu({ state: { error: null } }), true);
+    }
+    assert.equal(opsi.retry(0, galatHttp(404, {})), false);
+    assert.equal(opsi.refetchInterval, undefined);
+  });
+
   it('kosong dan gagal dibedakan', () => {
     kueri = { isError: false, isPending: false, data: [] };
     assert.match(teksPohon(gambar()), /Belum ada pengumuman\./);
@@ -71,7 +99,7 @@ describe('kartu "Pengumuman sekolah"', () => {
 
   it('tidak ada dangerouslySetInnerHTML dan tidak ada em dash pada teks tampil', () => {
     const folder = new URL('./', import.meta.url);
-    for (const nama of readdirSync(folder).filter((n) => !n.endsWith('.test.js'))) {
+    for (const nama of readdirSync(folder).filter((n) => /\.jsx?$/.test(n) && !n.endsWith('.test.js'))) {
       const sumber = readFileSync(new URL(nama, folder), 'utf8');
       assert.doesNotMatch(sumber, /dangerouslySetInnerHTML|—|\bAnda\b/, nama);
     }
@@ -163,10 +191,10 @@ describe('dialog rincian: tindakan menurut status', () => {
   });
 
   const buka = () => renderDangkal(mod.rincian.default, { open: true, onClose: () => {}, id: 7 });
-  // Komponen lokal `Lembar` tidak dijalankan: tombol dibaca dari prop `aksi`-nya.
-  const lembar = (pohon) => cariSemua(pohon, (_el, n) => n === 'Lembar');
+  // Komponen `DialogDasbor` tidak dijalankan: tombol dibaca dari prop `batal` dan `utama`-nya.
+  const lembar = (pohon) => cariSemua(pohon, (_el, n) => n === 'DialogDasbor');
   const tombol = (pohon, indeks = 0) => Object.fromEntries(
-    cariSemua(lembar(pohon)[indeks].props.aksi, (_el, n) => n === 'Button').map((el) => [teksPohon(el), el.props]),
+    cariSemua([lembar(pohon)[indeks].props.batal, lembar(pohon)[indeks].props.utama], (_el, n) => n === 'Button').map((el) => [teksPohon(el), el.props]),
   );
 
   it('terjadwal hanya bisa dibatalkan, terkirim bisa ditarik dan dikirim ulang, status akhir tanpa tindakan', () => {

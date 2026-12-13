@@ -12,7 +12,7 @@ import {
   formatAngka, formatWaktu, keadaanKirimUlang, keteranganStatus, labelTujuan, persenBaca, petaGalat,
 } from './aturan.js';
 import { KUNCI_PENGUMUMAN, jalankanTindakan, opsiRincian } from './api.js';
-import Lembar from './Lembar.jsx';
+import DialogDasbor from '../dasbor/umum/DialogDasbor.jsx';
 import { GalatIsian, IkonStatus } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
 
@@ -129,15 +129,14 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
 
   return (
     <>
-      <Lembar
+      <DialogDasbor
         open={open}
         onClose={onClose}
         judul={data?.judul || 'Rincian pengumuman'}
-        idJudul="pgm-judul-rincian"
         galat={galatTindakan ? <GalatIsian pesan={galatTindakan} /> : null}
-        aksi={(
+        batal={<Button variant="outlined" color="inherit" onClick={onClose} sx={netral}>Tutup</Button>}
+        utama={(
           <>
-            <Button variant="outlined" color="inherit" onClick={onClose} sx={netral}>Tutup</Button>
             {data?.status === 'terjadwal' && (
               <Button variant="outlined" color="inherit" sx={netral} disabled={sibuk} startIcon={putar('batalkan')} onClick={() => minta('batalkan')}>
                 Batalkan pengumuman
@@ -208,29 +207,26 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
             )}
           </>
         )}
-      </Lembar>
+      </DialogDasbor>
 
-      <Lembar
+      <DialogDasbor
         open={open && konfirmasi !== null}
         onClose={() => setKonfirmasi(null)}
         judul={teksKonfirmasi.judul}
-        idJudul="pgm-judul-konfirmasi"
         lebar={420}
-        aksi={(
-          <>
-            <Button variant="outlined" color="inherit" onClick={() => setKonfirmasi(null)} sx={netral}>Kembali</Button>
-            <Button
-              variant="contained"
-              onClick={() => jalankan(tindakanKonfirmasi)}
-              sx={{ backgroundColor: theme.admin.status.alpa, color: w.utamaTeks, '&:hover': { backgroundColor: theme.admin.status.alpa, filter: 'brightness(.92)' } }}
-            >
-              {teksKonfirmasi.tombol}
-            </Button>
-          </>
+        batal={<Button variant="outlined" color="inherit" onClick={() => setKonfirmasi(null)} sx={netral}>Kembali</Button>}
+        utama={(
+          <Button
+            variant="contained"
+            onClick={() => jalankan(tindakanKonfirmasi)}
+            sx={{ backgroundColor: theme.admin.status.alpa, color: w.utamaTeks, '&:hover': { backgroundColor: theme.admin.status.alpa, filter: 'brightness(.92)' } }}
+          >
+            {teksKonfirmasi.tombol}
+          </Button>
         )}
       >
         <Typography variant="body2">{teksKonfirmasi.keterangan}</Typography>
-      </Lembar>
+      </DialogDasbor>
     </>
   );
 };

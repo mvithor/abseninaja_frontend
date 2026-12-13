@@ -31,7 +31,7 @@ const DaftarLampiran = ({ items }) => (
       const Ikon = tautan ? IconLink : IconFileText;
       return (
         <Box component="li" key={l.id}>
-          <Link href={href || undefined} target="_blank" rel="noopener noreferrer" underline="none" sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', color: 'text.primary', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#fff', '&:hover': { color: UNGU_TUA } })}>
+          <Link href={href || undefined} target="_blank" rel="noopener noreferrer" underline="none" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', color: 'text.primary', bgcolor: 'action.hover', '&:hover': { color: UNGU_TUA } }}>
             <Box aria-hidden sx={(theme) => ({ width: 40, height: 40, borderRadius: '12px', display: 'grid', placeItems: 'center', color: UNGU_TUA, bgcolor: lavender(theme.palette.mode, true), flexShrink: 0 })}>
               <Ikon size={20} />
             </Box>

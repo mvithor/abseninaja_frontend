@@ -1,0 +1,85 @@
+// Blok 3 (hal 7): satu wadah, empat angka, selisih terhadap hari yang sama pekan lalu, dan garis tujuh hari.
+import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Box, ButtonBase, Paper, Typography } from '@mui/material';
+import { IconArrowDown, IconArrowUp, IconEqual } from '@tabler/icons-react';
+import { susunSel } from '../sumber/ringkasan.js';
+import { kueriRingkasan } from '../kueri.js';
+import { PONSEL, usePonsel } from '../umum/layar.js';
+import { IsiKueri } from '../umum/Kartu.jsx';
+import Sparkline from './Sparkline.jsx';
+
+const IKON_ARAH = { naik: IconArrowUp, turun: IconArrowDown, sama: IconEqual };
+const RUTE_ABSENSI = '/dashboard/admin-sekolah/absensi-siswa';
+const DUA_BARIS = '@media (max-width:900px)';
+
+const gayaSel = (i) => (t) => ({
+  position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start',
+  textAlign: 'left', textDecoration: 'none', color: 'inherit', minWidth: 0, width: '100%', borderRadius: 0,
+  p: '20px clamp(14px, 1.8vw, 28px) 18px',
+  borderLeft: i > 0 ? `1px solid ${t.admin.warna.garis}` : 0,
+  '&:hover': { bgcolor: t.admin.warna.kabut },
+  '&.Mui-focusVisible, &:focus-visible': { outline: `2px solid ${t.admin.warna.fokus}`, outlineOffset: -2 },
+  [DUA_BARIS]: {
+    borderLeft: i % 2 ? `1px solid ${t.admin.warna.garis}` : 0,
+    borderTop: i > 1 ? `1px solid ${t.admin.warna.garis}` : 0,
+  },
+  [PONSEL]: { p: '12px 12px 12px' },
+});
+
+const Sel = ({ sel, indeks, onSesi }) => {
+  const ponsel = usePonsel();
+  const Ikon = IKON_ARAH[sel.selisih.arah];
+  const idRiwayat = `riwayat-${sel.kunci}`;
+  const pemicu = sel.kunci === 'sesiBelumDiisi'
+    ? { component: ButtonBase, onClick: onSesi, 'aria-haspopup': 'dialog' }
+    : { component: Link, to: RUTE_ABSENSI };
+
+  return (
+    <Box {...pemicu} aria-describedby={idRiwayat} sx={gayaSel(indeks)}>
+      <Box component="span" sx={{ position: 'absolute', top: 16, right: 'clamp(10px, 1.4vw, 24px)', [PONSEL]: { top: 30, right: 8 } }}>
+        <Sparkline seri={sel.seri} />
+      </Box>
+      <Typography variant="button" component="span" sx={{ display: 'block', color: 'text.secondary', pr: '64px', [PONSEL]: { pr: 0 } }}>
+        {sel.label}
+      </Typography>
+      <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 0.75, [PONSEL]: { pr: '56px' } }}>
+        <Typography variant="h1" component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{sel.nilai}</Typography>
+        <Typography variant="subtitle1" component="span" sx={(t) => ({ color: t.admin.warna.tinta700 })}>
+          {ponsel ? sel.satuanRingkas : sel.satuan}
+        </Typography>
+      </Box>
+      <Typography
+        variant="body2"
+        component="span"
+        sx={(t) => ({ display: 'flex', alignItems: 'flex-start', gap: 0.5, mt: 1, color: t.admin.warna.tinta700 })}
+      >
+        {Ikon && <Box component="span" aria-hidden sx={{ display: 'inline-flex', pt: '3px' }}><Ikon size={15} stroke={1.6} /></Box>}
+        {sel.selisih.teks}
+      </Typography>
+      <span id={idRiwayat} hidden>{sel.seri.map((s) => s.teks).join(', ')}</span>
+    </Box>
+  );
+};
+
+Sel.propTypes = { sel: PropTypes.object.isRequired, indeks: PropTypes.number.isRequired, onSesi: PropTypes.func.isRequired };
+
+const Ringkasan = ({ onSesi }) => {
+  const kueri = useQuery(kueriRingkasan());
+  return (
+    <Paper variant="outlined" component="section" aria-label="Ringkasan hari ini" sx={{ borderRadius: '12px', overflow: 'hidden', minHeight: 122 }}>
+      <IsiKueri kueri={kueri} tinggi={120}>
+        {(ringkasan) => (
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', [DUA_BARIS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
+            {susunSel(ringkasan).map((sel, i) => <Sel key={sel.kunci} sel={sel} indeks={i} onSesi={onSesi} />)}
+          </Box>
+        )}
+      </IsiKueri>
+    </Paper>
+  );
+};
+
+Ringkasan.propTypes = { onSesi: PropTypes.func.isRequired };
+
+export default Ringkasan;

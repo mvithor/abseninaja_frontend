@@ -31,7 +31,7 @@ const PilihanChip = ({ opsi, nilai, onChange, aksen, ganda = false, ariaLabel })
               fontSize: '0.9375rem',
               fontWeight: 600,
               borderColor: aktif ? aksen : 'rgba(110,122,170,0.28)',
-              bgcolor: aktif ? `${aksen}18` : theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.8)',
+              bgcolor: aktif ? `${aksen}18` : 'background.paper',
               color: aktif ? 'text.primary' : 'text.secondary',
               transition: 'transform .12s, border-color .15s, background-color .15s',
               '&:active': { transform: 'scale(0.95)' },

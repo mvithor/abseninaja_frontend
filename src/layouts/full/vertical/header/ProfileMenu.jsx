@@ -60,6 +60,8 @@ const ProfileMenu = ({ avatar }) => {
           ...(typeof anchorEl2 === 'object' && {
             color: 'primary.main',
           }),
+          // Avatar 36 px + 4 px: tombol 44 px, muat di bilah ponsel 56 px.
+          ...(avatar && { p: '4px' }),
         }}
         onClick={handleClick2}
       >

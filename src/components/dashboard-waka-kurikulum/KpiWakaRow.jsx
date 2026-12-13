@@ -45,10 +45,10 @@ const KpiWakaRow = ({ data, isLoading, onBuka }) => {
             gap: 1.5,
             p: { xs: 2.25, sm: 3 },
             minHeight: { sm: 200 },
-            transition: 'transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s',
+            transition: 'transform .25s cubic-bezier(.2,.8,.2,1), border-color .25s',
             '&:hover, &.Mui-focusVisible': {
               transform: 'translateY(-4px)',
-              boxShadow: `0 18px 44px ${theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(94,92,230,0.22)'}, inset 0 1px 0 rgba(255,255,255,0.9)`,
+              borderColor: theme.palette.primary.main,
             },
             '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
           })}

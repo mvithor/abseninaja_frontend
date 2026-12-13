@@ -34,10 +34,9 @@ const DaftarAnakCard = ({ daftar, terpilih, onPilih }) => (
               alignItems: 'center',
               columnGap: 1.5,
               p: 1.25,
-              borderRadius: '18px',
+              borderRadius: '12px',
               textAlign: 'left',
-              bgcolor: aktif ? (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#fff') : 'transparent',
-              boxShadow: aktif && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.14)' : 'none',
+              bgcolor: aktif ? 'primary.light' : 'transparent',
               '&:hover': { bgcolor: aktif ? undefined : sorotKaca(theme) },
               '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
             })}

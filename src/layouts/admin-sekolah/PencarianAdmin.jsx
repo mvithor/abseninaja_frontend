@@ -109,16 +109,17 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
     setTerbuka(true);
     setDipilih(null);
   };
-  const selesai = () => {
+  /** `kembalikanFokus`: dibatalkan (Batal atau Esc), bukan berpindah halaman. */
+  const selesai = (kembalikanFokus) => {
     setKata('');
     setTerbuka(false);
     setDipilih(null);
-    onTutup?.();
+    onTutup?.(kembalikanFokus);
   };
   const buka = (item) => {
     // Fokus dilepas dari kolom: halaman tujuan yang dipakai, dan "/" kembali berfungsi.
     if (typeof document !== 'undefined') document.activeElement?.blur?.();
-    selesai();
+    selesai(false);
     navigate(item.href);
   };
   const pindah = (arah) => {
@@ -137,7 +138,7 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
       buka(aktif);
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      if (penuh) selesai();
+      if (penuh) selesai(true);
       else if (tampil) setTerbuka(false);
       else {
         setKata('');
@@ -150,6 +151,12 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
     <Wadah
       penuh={penuh}
       role="search"
+      // Mode ponsel: Esc juga menutup saat fokus di "Batal". Kolom cari sudah menangani Esc-nya sendiri.
+      onKeyDown={(e) => {
+        if (!penuh || e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        selesai(true);
+      }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTerbuka(false); }}
     >
       <Kolom>
@@ -178,7 +185,7 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
         {!fokus && !penuh && <Petunjuk aria-hidden="true">/</Petunjuk>}
       </Kolom>
       {penuh && (
-        <Button variant="text" onClick={selesai} sx={{ flexShrink: 0, minHeight: 44 }}>Batal</Button>
+        <Button variant="text" onClick={() => selesai(true)} sx={{ flexShrink: 0, minHeight: 44 }}>Batal</Button>
       )}
       {tampil && (
         // preventDefault menjaga fokus di kolom saat hasil diklik.
@@ -207,7 +214,7 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
           </div>
           <Catatan role="status">
             {hasil.memuat && 'Mencari...'}
-            {!hasil.memuat && hasil.datar.length === 0 && 'Tidak ada hasil.'}
+            {!hasil.memuat && hasil.datar.length === 0 && hasil.grup.every((grup) => grup.galat.length === 0) && 'Tidak ada hasil.'}
           </Catatan>
         </Panel>
       )}

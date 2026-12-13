@@ -10,20 +10,20 @@ export const TombolPanah = ({ label, onClick }) => (
     <IconButton
       onClick={onClick}
       aria-label={label}
-      sx={(theme) => ({
+      sx={{
         width: 44,
         height: 44,
         flexShrink: 0,
         color: 'text.primary',
-        bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-        boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 14px rgba(76,84,180,0.12)',
-        transition: 'transform .2s, box-shadow .2s',
+        bgcolor: 'background.paper',
+        border: '1px solid',
+        borderColor: 'divider',
+        transition: 'transform .2s',
         '&:hover': {
-          bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff',
+          bgcolor: 'action.hover',
           transform: 'translate(1px, -1px)',
-          boxShadow: '0 8px 20px rgba(94,92,230,0.22)',
         },
-      })}
+      }}
     >
       <IconArrowUpRight size={20} stroke={1.6} />
     </IconButton>
@@ -32,22 +32,23 @@ export const TombolPanah = ({ label, onClick }) => (
 
 TombolPanah.propTypes = { label: PropTypes.string.isRequired, onClick: PropTypes.func };
 
-/** Tombol pil putih lebar penuh (pola "View status" pada referensi). */
+/** Tombol pil bergaris lebar penuh (pola "View status" pada referensi). */
 export const TombolPil = ({ children, sx, ...props }) => (
   <Button
     fullWidth
     {...props}
     sx={[
-      (theme) => ({
+      () => ({
         minHeight: 52,
         borderRadius: '999px',
         fontWeight: 600,
         fontSize: '1rem',
         color: 'text.primary',
-        bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-        boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 14px rgba(76,84,180,0.10)',
-        // color wajib diulang: tema global (textPrimary:hover) memaksa teks putih, padahal latar tetap putih.
-        '&:hover': { color: 'text.primary', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff', boxShadow: '0 8px 20px rgba(94,92,230,0.18)' },
+        bgcolor: 'background.paper',
+        border: '1px solid',
+        borderColor: 'divider',
+        // color wajib diulang: tema global (textPrimary:hover) memaksa teks putih, padahal latar tetap terang.
+        '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
       }),
       ...(Array.isArray(sx) ? sx : [sx]),
     ]}
@@ -58,7 +59,7 @@ export const TombolPil = ({ children, sx, ...props }) => (
 
 TombolPil.propTypes = { children: PropTypes.node, sx: PropTypes.oneOfType([PropTypes.object, PropTypes.func, PropTypes.array]) };
 
-// Kartu dashboard bergaya referensi (kaca, sudut 28px): judul + subjudul di kiri, aksi (opsional) dan tombol panah di kanan.
+// Kartu dashboard bergaya referensi (solid, sudut 12px): judul + subjudul di kiri, aksi (opsional) dan tombol panah di kanan.
 const KartuDasbor = ({ title, subtitle, aksi, panahLabel, onPanah, children, sx }) => (
   <Card
     elevation={0}

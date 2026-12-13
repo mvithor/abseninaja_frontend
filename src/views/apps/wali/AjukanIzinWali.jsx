@@ -37,7 +37,7 @@ const PilihanKartu = ({ label, opsi, nilai, onUbah, galat, id }) => (
               fontSize: 15,
               border: '2px solid',
               borderColor: aktif ? UNGU_TUA : theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(110,122,170,0.22)',
-              bgcolor: aktif ? lavender(theme.palette.mode, true) : theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : '#fff',
+              bgcolor: aktif ? lavender(theme.palette.mode, true) : 'background.paper',
               color: aktif ? UNGU_TUA : 'text.primary',
               '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.light}`, outlineOffset: 2 },
             })}

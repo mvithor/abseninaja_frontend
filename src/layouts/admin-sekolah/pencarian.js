@@ -63,6 +63,10 @@ const peringkat = (kata) => (a, b) => (
 );
 const saring = (daftar, kata, bidang) => daftar.filter((item) => bidang.some((nama) => posisi(item[nama], kata) >= 0));
 const tiga = (daftar) => daftar.slice(0, BATAS_PER_GRUP);
+// Menu juga cocok lewat nama induknya ("perizinan" menemukan anak Manajemen Perizinan), sesudah yang cocok judulnya.
+const peringkatMenu = (kata) => (a, b) => (
+  Number(posisi(a.judul, kata) < 0) - Number(posisi(b.judul, kata) < 0) || peringkat(kata)(a, b)
+);
 const gabung = (...bagian) => bagian.filter(Boolean).join(', ');
 const tujuan = (bagian, id) => `${AKAR_ADMIN}/${bagian}/${encodeURIComponent(id)}`;
 
@@ -131,7 +135,7 @@ export function susunHasil({ kata, kataTertunda, menu, sumber }) {
       item: tiga(saring(larik(sumber.kelas?.data).map(keKelas), cari, ['judul']).sort(peringkat(cari))),
     });
   }
-  grup.push({ kunci: 'menu', label: 'Menu', memuat: false, galat: [], item: tiga(saring(menu, cari, ['judul']).sort(peringkat(cari))) });
+  grup.push({ kunci: 'menu', label: 'Menu', memuat: false, galat: [], item: tiga(saring(menu, cari, ['judul', 'keterangan']).sort(peringkatMenu(cari))) });
 
   return {
     grup: grup.filter((g) => g.item.length > 0 || g.galat.length > 0),

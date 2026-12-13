@@ -6,7 +6,7 @@ import { geserBulan, NAMA_BULAN } from 'src/components/wali-mobile/mobileConfig'
 // Navigasi bulan sebelumnya/berikutnya. Tidak bisa melewati bulan berjalan (data masa depan tidak ada).
 const NavigasiBulan = ({ nilai, onUbah, maks }) => {
   const bisaMaju = nilai.year * 12 + nilai.month < maks.year * 12 + maks.month;
-  const tombol = (theme) => ({ width: 44, height: 44, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff', boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 12px rgba(76,84,180,0.12)', '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff' } });
+  const tombol = () => ({ width: 44, height: 44, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } });
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <IconButton aria-label="Bulan sebelumnya" onClick={() => onUbah(geserBulan(nilai, -1))} sx={tombol}>

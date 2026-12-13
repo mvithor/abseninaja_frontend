@@ -17,7 +17,7 @@ const GrafikKolom = ({ kolom, aktif, dipilih = '', onSorot, onPilih, renderToolt
   const mode = theme.palette.mode;
   const atas = batasAtasSumbu(Math.max(1, ...kolom.map((k) => k.segmen.reduce((n, s) => n + s.nilai, 0))));
   const garisY = [4, 3, 2, 1, 0].map((i) => (atas / 4) * i);
-  const latarTooltip = mode === 'dark' ? '#2A3150' : '#fff';
+  const latarTooltip = theme.palette.background.paper;
   const jarak = { xs: 1, sm: 2 };
 
   return (
@@ -92,7 +92,8 @@ const GrafikKolom = ({ kolom, aktif, dipilih = '', onSorot, onPilih, renderToolt
                       py: 1,
                       borderRadius: '12px',
                       bgcolor: latarTooltip,
-                      boxShadow: '0 8px 24px rgba(40,50,110,0.16)',
+                      border: '1px solid',
+                      borderColor: 'divider',
                       whiteSpace: 'nowrap',
                       pointerEvents: 'none',
                       fontSize: '0.8125rem',
@@ -123,9 +124,9 @@ const GrafikKolom = ({ kolom, aktif, dipilih = '', onSorot, onPilih, renderToolt
                         height: persenTinggi(s.nilai),
                         minHeight: 6,
                         borderRadius: '12px',
-                        transition: 'background-color .25s, box-shadow .25s',
+                        transition: 'background-color .25s',
                         ...(s.peran === 'utama' && nyala
-                          ? { ...isiNyala, boxShadow: `0 10px 24px ${perhatian ? 'rgba(217,72,15,0.3)' : 'rgba(94,92,230,0.32)'}` }
+                          ? isiNyala
                           : { bgcolor: pucat(mode, s.peran === 'utama' || nyala) }),
                         ...(terpilih && s.peran === 'utama' && { outline: `2px solid ${isiNyala.backgroundColor}`, outlineOffset: 2 }),
                       }}

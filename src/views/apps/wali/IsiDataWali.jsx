@@ -100,8 +100,7 @@ const PanelLangkah = ({ bagian, status = {}, onBuka }) => (
                 p: 1.25,
                 borderRadius: '16px',
                 textAlign: 'left',
-                bgcolor: aktif ? (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#fff') : 'transparent',
-                boxShadow: aktif && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.14)' : 'none',
+                bgcolor: aktif ? 'primary.light' : 'transparent',
                 '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
               })}
             >
@@ -300,7 +299,7 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
             <Box sx={masukBertahap(0)}>
               <ButtonBase
                 onClick={kembali}
-                sx={(theme) => ({
+                sx={{
                   gap: 0.75,
                   minHeight: 44,
                   mb: 2,
@@ -310,9 +309,10 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
                   color: 'text.primary',
                   fontSize: 15,
                   fontWeight: 600,
-                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-                  boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 14px rgba(76,84,180,0.12)',
-                })}
+                  bgcolor: 'background.paper',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                }}
               >
                 <IconArrowLeft size={20} /> Kembali
               </ButtonBase>
@@ -410,8 +410,8 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
           pb: 'calc(env(safe-area-inset-bottom) + 12px)',
           pt: 1.5,
           px: 2,
-          bgcolor: theme.palette.mode === 'dark' ? 'rgba(23,28,51,0.97)' : 'rgba(248,249,255,0.97)',
-          borderTop: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(110,122,170,0.14)'}`,
+          bgcolor: 'background.paper',
+          borderTop: `1px solid ${theme.palette.divider}`,
         })}
       >
         <Box sx={{ maxWidth: 528, mx: 'auto' }}>{tombolSimpan}</Box>
@@ -497,8 +497,8 @@ const IsiDataWali = () => {
     <PageContainer title={`${BAGIAN[bagian].judul} · Orang Tua / Wali`} description="Isi data anak">
       {memuat ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
-          <Skeleton variant="rounded" height={110} sx={{ borderRadius: '24px' }} />
-          {[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={160} sx={{ borderRadius: '28px' }} />)}
+          <Skeleton variant="rounded" height={110} sx={{ borderRadius: '12px' }} />
+          {[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={160} sx={{ borderRadius: '12px' }} />)}
         </Box>
       ) : tidakDitemukan ? (
         <Alert severity="warning" action={<Button color="inherit" onClick={() => navigate(URL_DATA, { replace: true })}>Kembali</Button>}>

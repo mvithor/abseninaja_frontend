@@ -21,7 +21,7 @@ const GuruBelumLengkapCard = ({ guruList, isLoading, onBuka, onLihatSemua }) => 
     >
       {isLoading ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {[1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={56} sx={{ borderRadius: '16px' }} />)}
+          {[1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={56} sx={{ borderRadius: '12px' }} />)}
         </Box>
       ) : guruList.length === 0 ? (
         <KeadaanKosong positif icon={IconMoodSmile} title="Semua guru sudah melengkapi">
