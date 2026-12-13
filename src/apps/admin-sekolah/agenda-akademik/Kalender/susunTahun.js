@@ -103,6 +103,7 @@ export function namaHariTahun(ymd, jumlah, sel = {}, satuan = 'agenda') {
     sel?.libur ? 'Libur mingguan' : null,
     sel?.luarSemester ? 'Di luar semester' : null,
     sel?.polaBermasalah ? 'Pola belum lengkap' : null,
+    sel?.khusus ? 'Ada agenda khusus tingkat atau kelas' : null,
   ].filter(Boolean);
   return tambahan.length > 0 ? `${dasar}. ${tambahan.join('. ')}` : dasar;
 }
@@ -115,7 +116,7 @@ export const butirHariAgenda = (batang) => (Array.isArray(batang) ? batang : [])
   kunci: b.id,
   judul: b.resource.judul,
   keterangan: `${formatRentang(b.resource.mulai, b.resource.selesai)}${b.resource.jam ? `, ${b.resource.jam}` : ''}${
-    b.resource.terkunci ? ', terkunci' : ''}`,
+    b.resource.terkunci ? ', terkunci' : ''}${b.resource.lencana ? `, untuk ${b.resource.lencana.pendek}` : ''}`,
   nama: b.resource.nama,
   ikon: b.resource.ikon,
   warna: b.resource.warna,

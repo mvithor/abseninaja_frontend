@@ -166,6 +166,14 @@ export const KartuBulan = memo(({
                   }}
                 />
               ) : null}
+              {penanda.khusus ? (
+                <IkonStatus
+                  nama="IconUsers"
+                  warnaLangsung={sekarang ? 'primary.contrastText' : 'text.secondary'}
+                  ukuran={9}
+                  sx={{ position: 'absolute', top: 1, left: 1 }}
+                />
+              ) : null}
               {penanda.polaBermasalah ? (
                 <IkonStatus
                   nama="IconAlertTriangle"

@@ -21,8 +21,12 @@ import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import useSimpanTerkunci from 'src/apps/agenda-akademik/useSimpanTerkunci';
 import {
-  PESAN_MUAT_GAGAL, ambilAgenda, ambilKalender, kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin, ulangiMuat,
+  PESAN_MUAT_GAGAL, ambilAgenda, ambilKalender, ambilSasaran, kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin,
+  kunciSasaranAgenda, ulangiMuat,
 } from 'src/apps/agenda-akademik/apiAgendaAkademik';
+import {
+  SASARAN_KOSONG, cocokSaringan, labelCakupan, paramsSaringan, tandaiHariKhusus,
+} from 'src/apps/agenda-akademik/aturanCakupan';
 import {
   formatTanggal, geserBulan, hariIniDiZona, judulAgendaTampil, labelBulan, liburNasionalDariKalender, menyentuhLampau,
   rentangBulan, susunHasil, teksPeringatanPola, urutkanTanggal,
@@ -33,6 +37,7 @@ import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAla
 import DialogAgenda from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgenda';
 import DialogDetailKalender from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogDetailKalender';
 import IkonStatus from 'src/apps/admin-sekolah/agenda-akademik/Kalender/IkonStatus';
+import PemilihSaringan from 'src/apps/admin-sekolah/agenda-akademik/Kalender/PemilihSaringan';
 import DialogHariTahun from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogHariTahun';
 import KalenderAgenda from 'src/apps/admin-sekolah/agenda-akademik/Kalender/KalenderAgenda';
 import KisiTahun from 'src/apps/admin-sekolah/agenda-akademik/Kalender/KisiTahun';
@@ -59,6 +64,8 @@ export const DaftarAgenda = ({ userId }) => {
   const [tampilan, setTampilan] = useState(() => bacaTampilan());
   const [bulan, setBulan] = useState(titipan?.bulan ?? bulanIni);
   const [cari, setCari] = useState('');
+  // null = seluruh sekolah; selain itu satu tingkat atau kelas (opsi dari `opsiSaringan`).
+  const [saringan, setSaringan] = useState(null);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [hasil, setHasil] = useState(titipan?.hasil ?? null);
@@ -90,8 +97,22 @@ export const DaftarAgenda = ({ userId }) => {
   // (365 atau 366 hari, di bawah batas 400 server). Dua panggilan per rentang, tidak per bulan, per sel, atau per
   // agenda. Kunci berawalan sama dengan kunci tulis agar penyegaran sesudah simpan mengenai ketiga tampilan; kunci
   // Tahun memuat kata 'tahun' sehingga tidak pernah sama dengan kunci bulan.
-  const rentang = tampilanTahun ? rentangTahun(tahun) : tampilanBulan ? rentangKisi(bulan) : rentangBulan(bulan);
-  const sisaKunci = tampilanTahun ? ['tahun', tahun] : tampilanBulan ? [bulan, 'kisi'] : [bulan];
+  const jangkauan = tampilanTahun ? rentangTahun(tahun) : tampilanBulan ? rentangKisi(bulan) : rentangBulan(bulan);
+  const rentang = { ...jangkauan, ...paramsSaringan(saringan) };
+  const sisaKunci = [
+    ...(tampilanTahun ? ['tahun', tahun] : tampilanBulan ? [bulan, 'kisi'] : [bulan]),
+    ...(saringan ? [saringan.kunci] : []),
+  ];
+  // Daftar tingkat dan kelas: dua permintaan tetap, dipakai lencana, saringan, dan formulir.
+  const sasaranKueri = useQuery({
+    queryKey: kunciSasaranAgenda(userId),
+    queryFn: () => ambilSasaran(axiosInstance),
+    retry: ulangiMuat,
+    staleTime: 60000,
+  });
+  const sasaran = sasaranKueri.data?.tingkat ? sasaranKueri.data : SASARAN_KOSONG;
+  // Daftar yang dimuat ulang sesudah server menolak sasaran; objek baru tiap penolakan.
+  const [sasaranHilang, setSasaranHilang] = useState(null);
   const daftar = useQuery({
     queryKey: kunciAgendaAdmin(userId, ...sisaKunci),
     queryFn: () => ambilAgenda(axiosInstance, rentang),
@@ -112,6 +133,8 @@ export const DaftarAgenda = ({ userId }) => {
       setMenungguAlasan(null);
       setDialog(null);
       setHasil(susunHasil(jawaban, permintaan.aksi));
+      // Agenda yang baru disimpan tidak boleh hilang dari layar hanya karena saringan.
+      if (jawaban.data && !cocokSaringan(jawaban.data, saringan, sasaran)) setSaringan(null);
       kembaliKePemicu();
       // Agenda baru atau yang dipindah ke luar kisi (atau luar tahun di tampilan Tahun) dicari di bulan mulainya,
       // seperti halaman form.
@@ -123,6 +146,12 @@ export const DaftarAgenda = ({ userId }) => {
     },
     onGagal: (info, permintaan) => {
       setAkanDihapus(null);
+      if (info.kode === 'DATA_TIDAK_DITEMUKAN') {
+        // Muat ulang yang gagal membawa daftar lama: tidak dipakai untuk membuang pilihan.
+        sasaranKueri.refetch().then((jawab) => {
+          if (!jawab.isError && jawab.data) setSasaranHilang({ sasaran: jawab.data });
+        });
+      }
       if (info.mintaKonfirmasiLampau && !permintaan.alasan) {
         setMenungguAlasan(permintaan);
         return;
@@ -218,6 +247,7 @@ export const DaftarAgenda = ({ userId }) => {
     catatPemicu();
     setHasil(null);
     setGalat('');
+    setSasaranHilang(null);
     setDialog({ jenis: 'agenda', agenda, awal });
   };
   const bukaTambah = (awal) => bukaDialogAgenda(null, awal);
@@ -278,11 +308,15 @@ export const DaftarAgenda = ({ userId }) => {
   );
 
   const semuaBatang = useMemo(
-    () => susunBatang({ agenda: daftar.data, hari: kalender.data?.hari }),
-    [daftar.data, kalender.data],
+    () => susunBatang({ agenda: daftar.data, hari: kalender.data?.hari, labelAgenda: (a) => labelCakupan(a, sasaran) }),
+    [daftar.data, kalender.data, sasaran],
   );
   const batang = useMemo(() => saringBatang(semuaBatang, cari), [semuaBatang, cari]);
-  const sel = useMemo(() => petaSel(kalender.data?.hari), [kalender.data]);
+  const { dari: awalTampil, sampai: akhirTampil } = jangkauan;
+  const sel = useMemo(
+    () => tandaiHariKhusus(petaSel(kalender.data?.hari), daftar.data, { dari: awalTampil, sampai: akhirTampil }),
+    [kalender.data, daftar.data, awalTampil, akhirTampil],
+  );
   const memuatKalender = (!daftar.data && !daftar.isError) || (!kalender.data && !kalender.isError);
   const penandaTahun = useMemo(
     () => (tampilanTahun ? petaTahun(entriDariBatang(batang), tahun) : { hari: {}, jumlahBulan: {} }),
@@ -379,6 +413,30 @@ export const DaftarAgenda = ({ userId }) => {
           </AddButton>
         </Box>
 
+        {sasaranKueri.isError ? (
+          <Alert
+            variant="standard"
+            severity="warning"
+            icon={<IkonStatus nama="IconAlertTriangle" warna="warning" ukuran={20} />}
+            sx={{ mb: 2 }}
+            action={<Button color="inherit" size="small" onClick={() => sasaranKueri.refetch()}>Coba lagi</Button>}
+          >
+            Daftar tingkat dan kelas belum dapat dimuat.
+          </Alert>
+        ) : null}
+        {sasaran.tingkat.length > 0 ? (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 2 }}>
+            <PemilihSaringan sasaran={sasaran} saringan={saringan} onUbah={(pilih) => { setSaringan(pilih); setPage(0); }} />
+            {saringan ? (
+              <Typography variant="caption" color="text.secondary" role="status">
+                {saringan.jenis === 'tingkat'
+                  ? `Menampilkan agenda untuk tingkat ${saringan.label}. Agenda khusus satu kelas tidak ikut; pilih kelasnya.`
+                  : `Menampilkan agenda untuk kelas ${saringan.label}.`}
+              </Typography>
+            ) : null}
+          </Box>
+        ) : null}
+
         <ToolbarKalender
           label={tampilanTahun ? String(tahun) : namaBulan}
           namaRentang={tampilanTahun ? 'Tahun' : 'Bulan'}
@@ -471,6 +529,7 @@ export const DaftarAgenda = ({ userId }) => {
               onCobaLagi={muatUlangDaftar}
               pesanKosong={kata ? 'Tidak ada agenda yang cocok' : `Belum ada agenda pada ${namaBulan}`}
               nonaktif={kunci.terkunci || mengirim}
+              sasaran={sasaran}
             />
             </Box>
           </>
@@ -484,6 +543,11 @@ export const DaftarAgenda = ({ userId }) => {
           mengirim={mengirim}
           terkunci={kunci.terkunci}
           galat={galat}
+          sasaran={sasaran}
+          memuatSasaran={!sasaranKueri.data && !sasaranKueri.isError}
+          galatSasaran={sasaranKueri.isError ? (sasaranKueri.error?.message || PESAN_MUAT_GAGAL) : ''}
+          sasaranHilang={sasaranHilang}
+          onMuatSasaran={() => sasaranKueri.refetch()}
           onSimpan={simpanDariDialog}
           onHapus={(agenda) => { setDialog(null); mintaHapus(agenda); }}
           // Galat simpan milik dialog; dikosongkan agar tidak muncul di halaman sesudah Batal atau Escape.

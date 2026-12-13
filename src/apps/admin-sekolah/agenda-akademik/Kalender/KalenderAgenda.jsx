@@ -52,6 +52,13 @@ const KepalaTanggal = ({ label, date }) => {
             </Box>
           </Tooltip>
         ) : null}
+        {penanda.khusus ? (
+          <Tooltip title="Ada agenda khusus tingkat atau kelas">
+            <Box component="span" role="img" aria-label="Ada agenda khusus tingkat atau kelas" sx={{ display: 'inline-flex' }}>
+              <IkonStatus nama="IconUsers" warnaLangsung="text.secondary" />
+            </Box>
+          </Tooltip>
+        ) : null}
         {keterangan ? <Typography component="span" variant="caption" className="keterangan-sel">{keterangan}</Typography> : null}
         <Typography component="span" variant="caption" className="tambah-sel" aria-hidden="true">+ Tambah agenda</Typography>
       </Box>
@@ -79,6 +86,19 @@ const IsiBatang = ({ event }) => {
       <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {event.title}
       </Box>
+      {r.lencana ? (
+        <Box
+          component="span"
+          sx={{
+            // Sel ponsel hanya sekitar 40 px: lencana disembunyikan agar judul tidak tertutup (tetap ada di nama batang).
+            display: { xs: 'none', sm: 'block' },
+            flexShrink: 0, maxWidth: '50%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', px: 0.5,
+            borderRadius: '4px', bgcolor: 'background.paper', color: 'text.primary', fontWeight: 600, fontSize: '0.7rem',
+          }}
+        >
+          {r.lencana.pendek}
+        </Box>
+      ) : null}
       {r.terkunci ? <IkonStatus nama="IconLock" warnaLangsung="text.secondary" /> : null}
     </Box>
   );

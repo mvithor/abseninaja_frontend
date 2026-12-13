@@ -1,5 +1,5 @@
 // SATU-SATUNYA tempat pemanggilan API agenda akademik dan libur nasional. Sesuaikan di sini bila kontrak backend
-// berubah. `klien` adalah axiosInstance (di uji: tiruan). Kontrak: operasional.MD backend bagian 35.
+// berubah. `klien` adalah axiosInstance (di uji: tiruan). Kontrak: operasional.MD backend bagian 35 dan 57.
 
 import {
   PESAN_LAYANAN_BELUM_TERSEDIA,
@@ -8,12 +8,16 @@ import {
   teksServerAman,
 } from '../../utils/hasilTidakPasti.js';
 import { tambahKonfirmasiLampau } from './aturanAgenda.js';
+import { PESAN_SASARAN_HILANG, susunSasaran } from './aturanCakupan.js';
 
 export const JALUR = Object.freeze({
   agendaAdmin: '/api/v1/admin-sekolah/agenda-akademik',
   kalenderAdmin: '/api/v1/admin-sekolah/kalender-akademik',
   liburNasional: '/api/v1/super-admin/libur-nasional',
   agendaGuru: '/api/v1/guru/agenda-akademik',
+  // Daftar sasaran cakupan: tingkat (dengan urutan sekolah) dan kelas (dengan tingkat_id).
+  tingkat: '/api/v1/admin-sekolah/identitas-sekolah/fase-tingkat',
+  kelas: '/api/v1/admin-sekolah/wali-siswa/kelas',
 });
 
 // Kunci kueri memuat id akun agar data tidak terbaca sesi lain.
@@ -21,6 +25,7 @@ export const kunciAgendaAdmin = (userId, ...sisa) => ['agenda-akademik', userId,
 export const kunciKalenderAdmin = (userId, ...sisa) => ['kalender-akademik', userId, ...sisa];
 export const kunciLiburNasional = (userId, ...sisa) => ['libur-nasional', userId, ...sisa];
 export const kunciAgendaGuru = (userId, ...sisa) => ['agenda-akademik-guru', userId, ...sisa];
+export const kunciSasaranAgenda = (userId) => ['sasaran-agenda', userId];
 
 export const PESAN_MUAT_GAGAL = 'Data belum dapat dimuat. Periksa koneksi lalu coba lagi.';
 export const PESAN_BENTUK_ASING = 'Jawaban server tidak dikenali. Coba muat lagi.';
@@ -42,6 +47,11 @@ const PESAN_KODE_CADANGAN = Object.freeze({
   // Bagian 37.1: dipakai bila server tidak mengirim pesan yang aman ditampilkan.
   KALENDER_SIBUK: 'Kalender sedang sibuk. Perubahan belum tersimpan, coba lagi sebentar lagi.',
 });
+// Menggantikan pesan server tanpa menutup dialog: isiannya masih bisa dibetulkan.
+const PESAN_KODE_ISIAN = Object.freeze({
+  DATA_TIDAK_DITEMUKAN: PESAN_SASARAN_HILANG,
+  SASARAN_KOSONG: 'Sasaran agenda tidak boleh kosong. Pilih tingkat atau kelas, atau pilih Semua sekolah.',
+});
 const KODE_DAFTAR_USANG = Object.freeze(Object.keys(PESAN_KODE));
 
 const pesanServer = (data) => teksServerAman(data?.msg) ?? teksServerAman(data?.message);
@@ -50,8 +60,8 @@ const galatMuat = (pesan, tanpaUlang) => Object.assign(new Error(pesan), { pesan
 /** `retry` kueri: jawaban 4xx dan bentuk asing tidak berubah bila diulang. */
 export const ulangiMuat = (jumlahGagal, galat) => !galat?.tanpaUlang && jumlahGagal < 3;
 
-/** Mengembalikan badan jawaban yang `data`-nya pasti array. */
-async function ambilDaftar(klien, jalur, params) {
+/** Mengembalikan badan jawaban yang `data` (atau `bidang`)-nya pasti array. */
+async function ambilDaftar(klien, jalur, params, bidang = 'data') {
   let respons;
   try {
     respons = await klien.get(jalur, { params });
@@ -61,7 +71,7 @@ async function ambilDaftar(klien, jalur, params) {
     if (status === 403) throw galatMuat(PESAN_TANPA_AKSES, true);
     throw galatMuat(pesanServer(err?.response?.data) ?? PESAN_MUAT_GAGAL, status >= 400 && status < 500);
   }
-  if (!Array.isArray(respons?.data?.data)) throw galatMuat(PESAN_BENTUK_ASING, true);
+  if (!Array.isArray(respons?.data?.[bidang])) throw galatMuat(PESAN_BENTUK_ASING, true);
   return respons.data;
 }
 
@@ -75,13 +85,23 @@ async function tulis(permintaan) {
 const satu = (jalur, id) => `${jalur}/${encodeURIComponent(id)}`;
 
 // Admin sekolah
-export const ambilAgenda = async (klien, { dari, sampai }) => (
-  (await ambilDaftar(klien, JALUR.agendaAdmin, { dari, sampai })).data
+// `saringan`: kosong, { tingkat_id }, atau { kelas_id }.
+export const ambilAgenda = async (klien, { dari, sampai, ...saringan }) => (
+  (await ambilDaftar(klien, JALUR.agendaAdmin, { dari, sampai, ...saringan })).data
 );
 
-export const ambilKalender = async (klien, { dari, sampai }) => {
-  const { data, peringatan } = await ambilDaftar(klien, JALUR.kalenderAdmin, { dari, sampai });
+export const ambilKalender = async (klien, { dari, sampai, ...saringan }) => {
+  const { data, peringatan } = await ambilDaftar(klien, JALUR.kalenderAdmin, { dari, sampai, ...saringan });
   return { hari: data, peringatan: Array.isArray(peringatan) ? peringatan : [] };
+};
+
+/** Dua permintaan tetap, berapa pun jumlah tingkat dan kelas. */
+export const ambilSasaran = async (klien) => {
+  const [tingkat, kelas] = await Promise.all([
+    ambilDaftar(klien, JALUR.tingkat),
+    ambilDaftar(klien, JALUR.kelas, undefined, 'items'),
+  ]);
+  return susunSasaran(tingkat.data, kelas.items);
 };
 
 export const tambahAgenda = (klien, badan) => tulis(klien.post(JALUR.agendaAdmin, badan));
@@ -141,6 +161,7 @@ export function bacaGalatTulis(galat) {
   if (adalahEndpointBelumAda(galat)) return hasil(PESAN_LAYANAN_BELUM_TERSEDIA);
   if (status === 403) return hasil(PESAN_TANPA_AKSES);
   if (PESAN_KODE[kode]) return hasil(PESAN_KODE[kode]);
+  if (PESAN_KODE_ISIAN[kode]) return hasil(PESAN_KODE_ISIAN[kode]);
   const rincian = (Array.isArray(data?.errors) ? data.errors : [])
     .map((e) => teksServerAman(typeof e === 'string' ? e : e?.message ?? e?.msg))
     .filter(Boolean);
