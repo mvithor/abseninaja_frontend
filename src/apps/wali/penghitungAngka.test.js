@@ -12,6 +12,7 @@ const buat = (awal, props) => {
   const r = renderDangkal(m.angka.default, {});
   const pohon = () => r.render({ ...props, nilai: hasil.nilai, onChange: (v) => { hasil.nilai = v; }, satuan: 'km', aksen: '#000', label: 'jarak' });
   const isian = () => cariSemua(pohon(), (el) => el.props.component === 'input')[0];
+  hasil.pohon = pohon;
   hasil.pesan = () => teksPohon(cariSemua(pohon(), (el) => el.props.role === 'alert')[0] ?? '');
   hasil.tampil = () => isian().props.value;
   hasil.ketik = (...teks) => teks.forEach((t) => { isian().props.onChange({ target: { value: t } }); });
@@ -71,6 +72,26 @@ describe('PenghitungAngka', () => {
     assert.ok(validasiBagian('ekonomi', { tanggungan: a.nilai }).tanggungan);
     a.ketik('15');
     assert.deepEqual([a.nilai, a.pesan()], [15, '']);
+  });
+
+  // Sebelumnya kolom menandai "1,0" tetapi nilai yang tersimpan adalah angka 1, sehingga formulir lolos.
+  it('kolom bilangan bulat: "1,0", "1,", dan "1.000" ditandai dan ditolak juga oleh validasi formulir', () => {
+    for (const [teks, tampil] of [['1,0', '1,0'], ['1,', '1,'], ['1.000', '1,000']]) {
+      const a = buat(4, { min: 1, max: 15 });
+      a.ketik(teks);
+      a.keluar();
+      assert.deepEqual([a.tampil(), a.pesan()], [teks, 'Isi dengan bilangan bulat'], teks);
+      assert.ok(validasiBagian('ekonomi', { tanggungan: a.nilai }).tanggungan, teks);
+      // Dipulihkan dari draf (ketikan sudah tidak ada): teksnya tetap terlihat dan tetap ditandai.
+      const pulih = buat(a.nilai, { min: 1, max: 15 });
+      assert.deepEqual([pulih.tampil(), pulih.pesan()], [tampil, 'Isi dengan bilangan bulat'], teks);
+    }
+  });
+
+  it('tombol tambah berangkat dari angka yang terbaca pada teks berkoma', () => {
+    const a = buat('3,0', { min: 1, max: 15 });
+    cariSemua(a.pohon(), (el) => el.props['aria-label'] === 'Tambah jarak' && el.props.onClick)[0].props.onClick();
+    assert.equal(a.nilai, 4);
   });
 
   it('nilai bukan bulat yang dipulihkan dari draf tetap ditandai', () => {

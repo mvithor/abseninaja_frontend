@@ -13,7 +13,10 @@ const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAta
   // Teks selagi mengetik disimpan apa adanya, supaya "3," tidak berubah menjadi "3" sebelum angka desimalnya diketik.
   const [ketikan, setKetikan] = useState(null);
   const desimal = langkah % 1 !== 0;
-  const angka = Number.isFinite(Number(nilai)) && nilai !== '' ? Number(nilai) : min;
+  // Kolom bulat bisa menyimpan teks berpemisah ("1,0"); tombol − / + tetap berangkat dari angka yang terbaca.
+  const teksBerpemisah = typeof nilai === 'string' && !Number.isFinite(Number(nilai));
+  const terbaca = Number(teksBerpemisah ? nilai.replace(',', '.') : nilai);
+  const angka = Number.isFinite(terbaca) && nilai !== '' ? terbaca : min;
   // Kolom bulat yang diisi desimal dibiarkan apa adanya (validasi menolaknya), tidak diubah diam-diam menjadi angka lain.
   const bukanBulat = !desimal && nilai !== '' && (!Number.isInteger(Number(nilai)) || /[.,]/.test(ketikan ?? ''));
   const jepit = (n) => Math.min(batasAtas, Math.max(batasBawah, Number(n.toFixed(desimal ? 1 : 0))));
@@ -26,7 +29,8 @@ const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAta
       const apaAdanya = teks.replace(/[^0-9.,]/g, '');
       const n = Number(apaAdanya.replace(',', '.'));
       setKetikan(apaAdanya);
-      onChange(Number.isFinite(n) ? n : apaAdanya);
+      // "1,0" tidak boleh lolos validasi sebagai 1 selagi kolomnya ditandai: yang bernilai bulat disimpan sebagai teks berkoma.
+      onChange(Number.isFinite(n) && !Number.isInteger(n) ? n : apaAdanya.replace(/\./g, ','));
       return;
     }
     let mentah = teks.replace(',', '.').replace(desimal ? /[^0-9.]/g : /[^0-9]/g, '');
@@ -63,7 +67,7 @@ const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAta
         <Box sx={{ textAlign: 'center', minWidth: 104 }}>
           <Box
             component="input"
-            value={ketikan ?? tampil(nilai === '' ? '' : angka)}
+            value={ketikan ?? (teksBerpemisah ? nilai : tampil(nilai === '' ? '' : angka))}
             inputMode={desimal ? 'decimal' : 'numeric'}
             aria-label={label}
             onChange={(e) => ketik(e.target.value)}
