@@ -1,7 +1,7 @@
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  JALUR_LAPORAN, PESAN_BUKTI_GAGAL, PESAN_JARINGAN, PESAN_SEDANG_DIBUAT, PESAN_SEMESTER, PESAN_WAKTU_HABIS,
+  JALUR_LAPORAN, PESAN_BUKTI_GAGAL, PESAN_JARINGAN, PESAN_PILIHAN_DITOLAK, PESAN_SEDANG_DIBUAT, PESAN_SEMESTER, PESAN_WAKTU_HABIS,
   ambilLaporanBulanan, jalurPdfLaporan, kunciLaporanBulanan, unduhLaporanBulanan,
 } from './apiLaporanBulanan.js';
 import { penyimpanKunciHasilTidakPasti, PESAN_LAYANAN_BELUM_TERSEDIA } from '../../utils/hasilTidakPasti.js';
@@ -129,6 +129,23 @@ describe('unduhan PDF', () => {
     const hasil = await info(unduhLaporanBulanan(k, { bulan: '2026-11', lampiran: [] }, { opsiSimpan: p.opsiSimpan }));
     assert.deepEqual([hasil.jenis, hasil.pesan, hasil.bisaCobaLagi], ['bukti_gagal', PESAN_BUKTI_GAGAL, true]);
     assert.equal(p.unduhan.length, 0);
+  });
+
+  it('404 pada PDF dibaca dari badan Blob: hanya "Endpoint not found" polos yang berarti belum tersedia', async () => {
+    const baca = (badan) => info(unduhLaporanBulanan(klien(galat(404, badan)), { bulan: '2026-11', lampiran: [] }));
+    const berkode = await baca(blob({ msg: 'Data tidak ditemukan.', kode: 'DATA_TIDAK_DITEMUKAN' }));
+    assert.deepEqual([berkode.jenis, berkode.pesan], ['ditolak', 'Data tidak ditemukan.']);
+    const polos = await baca(blob({ error: 'Endpoint not found' }));
+    assert.deepEqual([polos.jenis, polos.pesan, polos.bisaCobaLagi], ['belum_tersedia', PESAN_LAYANAN_BELUM_TERSEDIA, false]);
+    for (const lain of [new Blob(['<html>Cannot GET</html>']), new Blob([]), blob({ error: 'Endpoint not found', kode: 'LAIN' })]) {
+      const hasil = await baca(lain);
+      assert.deepEqual([hasil.jenis, hasil.pesan], ['ditolak', PESAN_PILIHAN_DITOLAK]);
+    }
+  });
+
+  it('404 berkode pada ringkasan adalah galat biasa', async () => {
+    const hasil = await info(ambilLaporanBulanan(klien(galat(404, { msg: 'Data tidak ditemukan.', kode: 'DATA_TIDAK_DITEMUKAN' })), '2026-11'));
+    assert.deepEqual([hasil.jenis, hasil.pesan], ['ditolak', 'Data tidak ditemukan.']);
   });
 
   it('403 pada PDF menandai tanpa akses', async () => {

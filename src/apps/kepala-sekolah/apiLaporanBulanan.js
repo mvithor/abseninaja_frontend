@@ -5,9 +5,9 @@
 // Privasi: ringkasan yang disimpan di cache hanya angka (lihat `susunRingkasan`). PDF hanya lewat di memori sampai
 // disimpan peramban sebagai unduhan; tidak ditulis ke penyimpanan peramban. Tidak pernah mengirim `sekolah_id`.
 
-import { adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, penyimpanKunciHasilTidakPasti, teksServerAman } from '../../utils/hasilTidakPasti.js';
+import { PESAN_LAYANAN_BELUM_TERSEDIA, penyimpanKunciHasilTidakPasti, teksServerAman } from '../../utils/hasilTidakPasti.js';
 import {
-  adalahGalatDibatalkan, ambilBlobBerkas, ekstrakGalatUnduh, picuUnduhBlob,
+  adalahGalatDibatalkan, ambilBlobBerkas, picuUnduhBlob,
 } from '../../utils/unduhBerkas.js';
 import {
   DASAR, PESAN_BENTUK_ASING, PESAN_SESI_BERAKHIR, PESAN_TANPA_AKSES, detikTunggu,
@@ -69,14 +69,29 @@ function klasifikasi({
 
 const bungkus = (keterangan) => Object.assign(new Error(keterangan.pesan), { pesanPengguna: keterangan.pesan, info: keterangan });
 
-/** Membaca galat HTTP; `badan` sudah berupa objek (ringkasan) atau hasil `ekstrakGalatUnduh` (PDF). */
-function bacaGalat(err, { kode, dariServer, waktuHabis }) {
+/** Unduhan PDF memakai `responseType: 'blob'`, jadi badan JSON galatnya tiba sebagai Blob. Bukan JSON: null. */
+async function bacaBadanGalat(data) {
+  if (typeof data?.text !== 'function') return data;
+  try {
+    return JSON.parse(await data.text());
+  } catch {
+    return null;
+  }
+}
+
+/** Membaca galat HTTP; `data` adalah badan yang sudah berupa objek. */
+function bacaGalat(err, data) {
   const status = err?.response?.status ?? null;
-  if (status === 404 && adalahEndpointBelumAda(err)) {
+  // Hanya penangan 404 umum backend lama; 404 berkode atau berbadan lain adalah galat biasa.
+  if (status === 404 && data?.error === 'Endpoint not found' && !data.kode) {
     return info('belum_tersedia', PESAN_LAYANAN_BELUM_TERSEDIA, { bisaCobaLagi: false });
   }
   return klasifikasi({
-    status, kode, dariServer, waktuHabis, tunggu: status === 429 ? detikTunggu(err.response.headers) : null,
+    status,
+    kode: data?.kode,
+    dariServer: teksServerAman(data?.msg) ?? teksServerAman(data?.message),
+    waktuHabis: err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT',
+    tunggu: status === 429 ? detikTunggu(err.response.headers) : null,
   });
 }
 
@@ -100,12 +115,7 @@ export async function ambilLaporanBulanan(klien, bulan, signal) {
     respons = await klien.get(JALUR_LAPORAN.lihat, { params: { bulan }, ...(signal ? { signal } : {}) });
   } catch (err) {
     if (adalahGalatDibatalkan(err)) throw err;
-    const data = err?.response?.data;
-    throw galatDariServer(bacaGalat(err, {
-      kode: data?.kode,
-      dariServer: teksServerAman(data?.msg) ?? teksServerAman(data?.message),
-      waktuHabis: err?.code === 'ECONNABORTED',
-    }), sesiKirim);
+    throw galatDariServer(bacaGalat(err, err?.response?.data), sesiKirim);
   }
   const ringkasan = susunRingkasan(respons?.data);
   if (!ringkasan) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
@@ -127,10 +137,7 @@ export async function unduhLaporanBulanan(klien, { bulan, lampiran }, { signal, 
     );
   } catch (err) {
     if (signal?.aborted || adalahGalatDibatalkan(err)) return { dibatalkan: true };
-    const badan = await ekstrakGalatUnduh(err);
-    throw galatDariServer(bacaGalat(err, {
-      kode: badan.kode, dariServer: teksServerAman(badan.pesan), waktuHabis: badan.kode === 'WAKTU_HABIS',
-    }), sesiKirim);
+    throw galatDariServer(bacaGalat(err, await bacaBadanGalat(err?.response?.data)), sesiKirim);
   }
   if (signal?.aborted || penyimpanKunciHasilTidakPasti.sesi() !== sesiKirim) return { dibatalkan: true };
   return { dibatalkan: false, nama: picuUnduhBlob(hasil.blob, hasil.nama, opsiSimpan) };
