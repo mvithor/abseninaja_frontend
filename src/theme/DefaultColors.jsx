@@ -31,6 +31,7 @@ const baselightTheme = {
         light: '#FDEDE8',
         dark: '#9E2708',
         contrastText: '#ffffff',
+        strong: '#C63E1E', // Isian tegas: hanya chip Darurat & lencana jumlah darurat.
       },
       warning: {
         main: '#FFAE1F',
@@ -101,6 +102,7 @@ const baselightTheme = {
         light: '#4B313D',
         dark: '#f3704d',
         contrastText: '#111827',
+        strong: '#FF8F78', // Isian tegas (gelap), teks di atasnya #1B1F3B.
       },
       warning: {
         main: '#FFAE1F',
