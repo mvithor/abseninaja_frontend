@@ -90,7 +90,7 @@ test('galat API: retry hanya untuk jaringan/5xx, peta 422, pesan ramah', async (
 
   assert.equal(pesanGalatWali(galat(429, { msg: 'Terlalu banyak permintaan. Coba lagi sebentar.' })), 'Terlalu banyak permintaan. Coba lagi sebentar.');
   assert.equal(pesanGalatWali(galat(413, { msg: 'Data yang dikirim terlalu besar' })), 'Data yang dikirim terlalu besar');
-  assert.match(pesanGalatWali(galat(500, { msg: 'Internal Server Error' })), /tetap tersimpan/);
+  assert.match(pesanGalatWali(galat(500, { msg: 'Internal Server Error' })), /tetap ada di tab ini/);
   assert.match(pesanGalatWali(new Error('Network Error')), /koneksi internet/);
   assert.equal(pesanGalatWali(galat(403, {}), 'cadangan'), 'cadangan');
 });
@@ -104,5 +104,6 @@ test('galat API: 404 anak vs 404 bagian, pesan 415 berkunci message', async () =
   assert.equal(anakTidakDitemukan(galat(422, {})), false);
   assert.equal(anakTidakDitemukan(new Error('Network Error')), false);
   assert.equal(pesanGalatWali(galat(415, { message: 'Content-Encoding tidak didukung' })), 'Content-Encoding tidak didukung');
-  assert.match(pesanGalatWali(galat(503, { msg: 'Layanan autentikasi sedang bermasalah. Coba lagi.' })), /Server sedang bermasalah/);
+  // 503 apa pun di portal wali berarti "coba lagi sebentar", bukan "server bermasalah".
+  assert.equal(pesanGalatWali(galat(503, { msg: 'Layanan autentikasi sedang bermasalah. Coba lagi.' })), 'Layanan sibuk, coba lagi');
 });

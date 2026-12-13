@@ -4,10 +4,13 @@ import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
-import { anakTidakDitemukan, bersihkanBagian, bolehUlang, ROLE_WALI, WALI_API } from './waliConfig';
+import { selaraskanDraf } from 'src/apps/wali/useDraf';
+import { anakTidakDitemukan, bersihkanBagian, bolehUlang, jedaUlang, paramsVersi, ROLE_WALI, versiBagian, WALI_API } from './waliConfig';
 
 export const KUNCI_ANAK = ['wali-anak'];
 export const kunciData = (siswaId, userId) => ['wali-data', siswaId, userId];
+/** Kunci mutasi satu bagian, supaya halaman tahu ada simpanan yang masih berjalan. */
+export const kunciSimpan = (siswaId, bagian) => ['wali-simpan', siswaId, bagian];
 
 /** Akun web yang sedang masuk. Id ikut di setiap kunci kueri; permintaan /wali/ hanya untuk peran wali. */
 const useAkunWaliWeb = () => ({
@@ -24,11 +27,12 @@ export const useDaftarAnak = () => {
     enabled: wali,
     staleTime: 30_000,
     retry: bolehUlang,
+    retryDelay: jedaUlang,
   });
 };
 
 /** Isian pemetaan satu anak: { siswa, data, status, bagian_lengkap, total_bagian, ekskul, diperbarui_pada }. */
-export const useDataAnak = (siswaId) => {
+export const useDataAnak = (siswaId, { segar = false } = {}) => {
   const { userId, wali } = useAkunWaliWeb();
   return useQuery({
     queryKey: kunciData(siswaId, userId),
@@ -36,6 +40,9 @@ export const useDataAnak = (siswaId) => {
     enabled: wali && Boolean(siswaId),
     staleTime: 15_000,
     retry: bolehUlang,
+    retryDelay: jedaUlang,
+    // Formulir isian selalu berangkat dari data yang baru diambil, supaya versinya tidak basi dari cache.
+    ...(segar ? { refetchOnMount: 'always' } : {}),
   });
 };
 
@@ -69,15 +76,21 @@ export const useAnakTerpilih = () => {
   return { list, anak, anakId: anak?.id || null, setAnakId, isLoading: daftar.isLoading, isError: daftar.isError, error: daftar.error, refetch: daftar.refetch };
 };
 
-/** Simpan satu bagian. Isian dibersihkan dulu (trim, unik) sebelum dikirim; server tetap memvalidasi ulang. */
-export const useSimpanBagian = (siswaId) => {
+/**
+ * Simpan satu bagian. Isian dibersihkan dulu (trim, unik) sebelum dikirim; server tetap memvalidasi ulang. `versi` yang
+ * menjadi dasar isian ikut dikirim: bila sudah basi, server menjawab 409 dan tidak ada yang ditimpa.
+ */
+export const useSimpanBagian = (siswaId, bagianForm) => {
   const queryClient = useQueryClient();
   const { userId } = useAkunWaliWeb();
   // jagaMutasiSesi: jawaban yang tiba sesudah akun berganti tidak boleh menulis cache akun yang baru.
   return useMutation(jagaMutasiSesi({
-    mutationFn: async ({ bagian, nilai }) =>
-      (await axiosInstance.put(`${WALI_API}/anak/${siswaId}/data/${bagian}`, bersihkanBagian(bagian, nilai))).data,
-    onSuccess: (res) => {
+    mutationKey: kunciSimpan(siswaId, bagianForm),
+    mutationFn: async ({ bagian, nilai, versi }) =>
+      (await axiosInstance.put(`${WALI_API}/anak/${siswaId}/data/${bagian}`, bersihkanBagian(bagian, nilai), { params: paramsVersi(versi) })).data,
+    onSuccess: (res, { bagian, nilai }) => {
+      // Berjalan juga bila formulirnya sudah dilepas. Draf hanya dibuang bila isinya sama dengan yang dikirim.
+      selaraskanDraf(userId, siswaId, bagian, nilai, versiBagian(res?.data, bagian));
       // Respons memuat data terbaru: pasang langsung di cache supaya Beranda tidak berkedip memuat ulang.
       if (res?.data) queryClient.setQueryData(kunciData(siswaId, userId), res.data);
       queryClient.invalidateQueries({ queryKey: KUNCI_ANAK });

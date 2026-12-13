@@ -48,7 +48,7 @@ const muat = (siap) => muatModulUji({
     '^react-router-dom$': TIRUAN_ROUTER,
     'apps/wali/navWali$': SUMBER_NAV.replace(POLA_PENANDA, `ISI_DATA_ANAK_SIAP = ${siap};`),
     'utils/axiosInstance$': TIRUAN_HTTP,
-    'wali-mobile/sesiMobile$': 'export const useSesiMobile = () => globalThis.__sesiPantau;',
+    'wali-mobile/sesiMobile$': 'export const useSesiMobile = () => globalThis.__sesiPantau; export const potretSesiMobile = () => null;',
     'wali-mobile/useMobileWali$': HOOK_PANTAU.map((n) => `export const ${n} = () => ({ data: undefined });`).join('\n'),
     'useLogout$': 'export default () => () => {};',
     // Memakai React context, yang tidak dijalankan alat uji; anaknya tetap terbaca lewat prop `children`.

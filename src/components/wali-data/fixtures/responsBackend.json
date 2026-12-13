@@ -46,7 +46,7 @@
     "errors": {
      "kecamatan": "Isi nama kecamatan.",
      "desa": "Isi nama desa / kelurahan.",
-     "jarak_km": "Isi jarak rumah ke sekolah (0,5–200 km).",
+     "jarak_km": "Isi jarak rumah ke sekolah (0,1–200 km).",
      "waktu_tempuh_menit": "Isi lama perjalanan (1–300 menit)."
     }
    }
@@ -65,7 +65,7 @@
     "errors": {
      "kecamatan": "Isi nama kecamatan.",
      "desa": "Nama desa maksimal 100 karakter.",
-     "jarak_km": "Isi jarak rumah ke sekolah (0,5–200 km).",
+     "jarak_km": "Isi jarak rumah ke sekolah (0,1–200 km).",
      "waktu_tempuh_menit": "Isi lama perjalanan (1–300 menit)."
     }
    }
@@ -540,7 +540,13 @@
       "Ekskul Contoh 2"
      ]
     },
-    "diperbarui_pada": null
+    "diperbarui_pada": null,
+    "versi": {
+     "ekonomi": null,
+     "geografis": null,
+     "kesehatan": null,
+     "kendaraan": null
+    }
    }
   }
  },
@@ -603,7 +609,13 @@
     "ekskul": {
      "daftar": []
     },
-    "diperbarui_pada": "2026-12-13T02:07:06.819Z"
+    "diperbarui_pada": "2026-12-13T02:07:06.819Z",
+    "versi": {
+     "ekonomi": "2026-12-13T02:07:06.809634Z",
+     "geografis": "2026-12-13T02:07:06.814676Z",
+     "kesehatan": "2026-12-13T02:07:06.818105Z",
+     "kendaraan": "2026-12-13T02:07:06.819929Z"
+    }
    }
   }
  },
@@ -647,6 +659,26 @@
    "body": {
     "msg": "Terlalu banyak permintaan. Coba lagi sebentar."
    }
+  },
+  "dataBasi": {
+   "status": 409,
+   "body": {
+    "msg": "Data sudah diubah dari tab atau perangkat lain. Muat ulang untuk melihat perubahan.",
+    "kode": "DATA_BERUBAH"
+   }
+  },
+  "tipeIsi": {
+   "status": 415,
+   "body": {
+    "msg": "Format data tidak didukung"
+   }
+  }
+ },
+ "sibuk": {
+  "status": 503,
+  "retryAfter": "2",
+  "body": {
+   "msg": "Layanan sibuk, coba lagi"
   }
  }
 }

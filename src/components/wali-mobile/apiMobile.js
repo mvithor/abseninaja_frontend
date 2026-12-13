@@ -2,8 +2,8 @@ import axios from 'axios';
 import { ambilDeviceId, KUNCI_DEVICE_MOBILE } from 'src/utils/deviceId';
 import { MOBILE_AUTH, pesanMobile, sesiMobileHabis } from './mobileConfig';
 import {
-  ambilSesiMobile, hapusSesiMobile, hapusSesiMobileMilik, mulaiLoginMobile, pemilikSesiMobile, simpanSesiMobile,
-  tandaiLoginMobileGagal, tokenMobile,
+  ambilSesiMobile, hapusSesiMobile, hapusSesiMobileMilik, mulaiLoginMobile, pemilikSesiMobile, potretSesiMobile,
+  simpanSesiMobile, tandaiLoginMobileGagal, tokenMobile,
 } from './sesiMobile';
 
 // Klien API mobile wali (PRD Frontend Mobile Wali). Terpisah dari axiosInstance karena tokennya berbeda dan
@@ -107,9 +107,11 @@ export default axiosMobile;
 /**
  * Dipanggil halaman login sesudah login web berhasil (tanpa ditunggu). Sesi mobile yang lama dibuang SEKARANG, sebelum sesi
  * web baru ditulis ke penyimpanan; hanya wali yang lalu masuk ke API mobile.
+ * `potret` = isi kunci bersama saat formulir dikirim: bila tab lain menulisnya selagi menunggu jawaban, milik tab itu dan
+ * tidak dihapus.
  */
-export const siapkanSesiPemantauan = async (role, kredensial) => {
-  hapusSesiMobile();
+export const siapkanSesiPemantauan = async (role, kredensial, { potret } = {}) => {
+  if (potret === undefined || potretSesiMobile() === potret) hapusSesiMobile();
   if (role === 'wali siswa') return masukMobile(kredensial);
   return false;
 };

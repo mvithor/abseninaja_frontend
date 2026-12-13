@@ -117,6 +117,9 @@ export const tandaiLoginMobileGagal = (pesan, email, userId) =>
 /** Menghapus sesi mobile apa pun pemiliknya (dipakai saat akun lain masuk). */
 export const hapusSesiMobile = () => tulis(null);
 
+/** Potret kunci bersama saat ini, untuk mengetahui apakah tab lain menulisnya sesudah itu. */
+export const potretSesiMobile = () => JSON.stringify(baca());
+
 /** Menghapus sesi mobile hanya bila milik `userId` (atau tanpa pemilik, bentuk lama). Sesi akun lain dibiarkan. */
 export const hapusSesiMobileMilik = (userId) => {
   const s = baca();
@@ -169,9 +172,11 @@ const idSesiWeb = (user) => (user?.accessToken ? user.userId ?? null : null);
  *   berganti; tab usang tidak boleh menghapus sesi mobile yang baru dibuat tab lain)
  * @param {() => number|string|null} [p.bacaUserTersimpan] pengguna di sesi web tersimpan
  * @param {(userId: number|string) => void} [p.saatAkunMasuk] dipanggil saat akun web baru berlaku di tab ini
+ * @param {(userId: number|string, milikTab: boolean) => void} [p.saatAkunBerakhir] dipanggil saat akun web tab ini berakhir
+ *   atau berganti
  * @returns {() => void} pelepas
  */
-export const pasangPemilikSesiMobile = ({ store, bolehMenghapus = () => true, bacaUserTersimpan, saatAkunMasuk }) => {
+export const pasangPemilikSesiMobile = ({ store, bolehMenghapus = () => true, bacaUserTersimpan, saatAkunMasuk, saatAkunBerakhir }) => {
   if (bacaUserTersimpan) {
     userTersimpan = () => {
       try {
@@ -190,7 +195,11 @@ export const pasangPemilikSesiMobile = ({ store, bolehMenghapus = () => true, ba
     const lama = sebelumnya;
     sebelumnya = kini;
     // Keluar, keluar paksa, kedaluwarsa, atau ganti akun tanpa muat ulang.
-    if (lama !== null && bolehMenghapus()) hapusSesiMobileMilik(lama);
+    if (lama !== null) {
+      const milikTab = bolehMenghapus();
+      if (milikTab) hapusSesiMobileMilik(lama);
+      saatAkunBerakhir?.(lama, milikTab);
+    }
     aturPemilikSesiMobile(kini);
     if (kini !== null) saatAkunMasuk?.(kini);
   });

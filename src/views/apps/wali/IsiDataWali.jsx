@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Box, Button, ButtonBase, CircularProgress, Skeleton, Snackbar, Typography } from '@mui/material';
+import { useIsMutating } from '@tanstack/react-query';
+import {
+  Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+  Skeleton, Snackbar, Typography,
+} from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { IconArrowLeft, IconCheck, IconDeviceFloppy, IconRestore } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
@@ -13,15 +17,20 @@ import {
   BAGIAN,
   BAGIAN_KODE,
   bagianBerikutnya,
+  dataBerubah,
   isianKosong,
   JEDA_429_DETIK,
+  jedaSibuk,
   PESAN_ANAK_TIDAK_DITEMUKAN,
+  PESAN_DATA_BERUBAH,
+  PESAN_SIBUK,
   pesanGalatWali,
   petaGalatServer,
   statusGalat,
   validasiBagian,
+  versiBagian,
 } from 'src/components/wali-data/waliConfig';
-import { useDataAnak, useSimpanBagian } from 'src/components/wali-data/useAnakWali';
+import { kunciSimpan, useDataAnak, useSimpanBagian } from 'src/components/wali-data/useAnakWali';
 import { useDraf } from 'src/apps/wali/useDraf';
 import FormEkonomi from 'src/apps/wali/bagian/FormEkonomi';
 import FormGeografis from 'src/apps/wali/bagian/FormGeografis';
@@ -132,11 +141,21 @@ const PanelLangkah = ({ bagian, status = {}, onBuka }) => (
 
 PanelLangkah.propTypes = { bagian: PropTypes.string.isRequired, status: PropTypes.object, onBuka: PropTypes.func.isRequired };
 
-const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
+const PESAN_ADA_PERUBAHAN = 'Tersimpan. Ada perubahan baru yang belum disimpan.';
+const abaikan = () => {};
+
+const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlang }) => {
   const navigate = useNavigate();
   const aksen = AKSEN_DIMENSI[bagian];
-  const [form, ubah, { dipulihkan, buangDraf, hapusDraf }] = useDraf(siswaId, bagian, awal);
-  const simpan = useSimpanBagian(siswaId);
+  const [form, ubah, { versi, dipulihkan, adaPerubahan, buangDraf, hapusDraf, tandaiTersimpan }] = useDraf(siswaId, bagian, awal, versiAwal);
+  const simpan = useSimpanBagian(siswaId, bagian);
+  const sedang = simpan.isPending;
+  // Kunci serentak terhadap klik ganda: `isPending` baru terbaca sesudah render berikutnya.
+  const mengirim = useRef(false);
+  const [sibuk, setSibuk] = useState(false);
+  const [konflik, setKonflik] = useState('');
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const [memuatUlang, setMemuatUlang] = useState(false);
   const [dicoba, setDicoba] = useState(false);
   const [galatServer, setGalatServer] = useState({});
   const [toast, setToast] = useState('');
@@ -149,6 +168,12 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
     return () => clearTimeout(t);
   }, [jeda]);
 
+  // Tombol Simpan menempel di layar, sedangkan peringatan ada di dalam alur halaman: gulir ke sana supaya terlihat.
+  useEffect(() => {
+    if (konflik) gulirKe('konflik');
+    else if (sibuk) gulirKe('sibuk');
+  }, [konflik, sibuk]);
+
   const galatLokal = validasiBagian(bagian, form);
   // Setelah percobaan simpan pertama, galat diperbarui langsung saat isian diperbaiki.
   const galat = dicoba ? { ...galatServer, ...galatLokal } : {};
@@ -156,6 +181,7 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
   const kembali = () => navigate(`${URL_DATA}?anak=${siswaId}`);
 
   const kirim = () => {
+    if (mengirim.current) return;
     setDicoba(true);
     const pertama = Object.keys(galatLokal)[0];
     if (pertama) {
@@ -163,21 +189,40 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
       return;
     }
     setGalatServer({});
+    setSibuk(false);
+    setKonflik('');
+    setToast('');
+    mengirim.current = true;
+    const dikirim = form;
     simpan.mutate(
-      { bagian, nilai: form },
+      { bagian, nilai: dikirim, versi },
       {
         onSuccess: (res) => {
-          hapusDraf();
+          // Ada isian yang berubah sesudah dikirim: tetap di halaman ini, drafnya dipertahankan.
+          if (!tandaiTersimpan(dikirim, versiBagian(res?.data, bagian))) {
+            setToast(PESAN_ADA_PERUBAHAN);
+            return;
+          }
           const berikut = bagianBerikutnya(res?.data?.status, bagian);
           if (berikut) navigate(`${URL_WALI}/isi/${siswaId}/${berikut}`, { replace: true });
           else navigate(`${URL_DATA}?anak=${siswaId}`, { replace: true, state: { pesan: `Semua data ${nama} sudah lengkap. Terima kasih!` } });
         },
-        // Draf di perangkat sengaja TIDAK dihapus pada galat apa pun, supaya isian tidak hilang.
+        // Draf sengaja TIDAK dihapus pada galat apa pun, supaya isian tidak hilang.
         onError: (err) => {
           // Anak tidak lagi tertaut / sudah tidak aktif: kembali ke daftar dengan penjelasan.
           // 404 "Bagian data tidak ditemukan" tidak termasuk: wali tetap di form dan melihat toast.
           if (anakTidakDitemukan(err)) {
             navigate(URL_DATA, { replace: true, state: { pesan: PESAN_ANAK_TIDAK_DITEMUKAN } });
+            return;
+          }
+          // Versi basi: tidak ada simpan ulang otomatis; wali memilih memuat data terbaru atau tetap di sini.
+          if (dataBerubah(err)) {
+            setKonflik(err.response.data?.msg || PESAN_DATA_BERUBAH);
+            return;
+          }
+          if (statusGalat(err) === 503) {
+            setSibuk(true);
+            setJeda(jedaSibuk(err));
             return;
           }
           if (statusGalat(err) === 429) setJeda(JEDA_429_DETIK);
@@ -188,17 +233,30 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
           if (pertama) gulirKe(pertama);
           else setToast(pesanGalatWali(err, 'Data gagal disimpan. Silakan coba lagi.'));
         },
+        onSettled: () => { mengirim.current = false; },
       },
     );
   };
+
+  // Ambil data terbaru lalu ganti isi formulir dengannya (halaman memasang formulir baru). Bila gagal, isian tetap.
+  const gantiDenganTerbaru = async () => {
+    setKonfirmasi(false);
+    setMemuatUlang(true);
+    const berhasil = await onMuatUlang(hapusDraf);
+    if (!berhasil) {
+      setMemuatUlang(false);
+      setToast('Data terbaru belum dapat diambil. Isian tetap ada di tab ini.');
+    }
+  };
+  const mintaMuatUlang = () => (adaPerubahan() ? setKonfirmasi(true) : gantiDenganTerbaru());
 
   const tombolSimpan = (
     <Button
       fullWidth
       variant="contained"
-      disabled={simpan.isPending || jeda > 0}
+      disabled={sedang || jeda > 0}
       onClick={kirim}
-      startIcon={simpan.isPending ? <CircularProgress size={20} color="inherit" /> : <IconDeviceFloppy size={22} />}
+      startIcon={sedang ? <CircularProgress size={20} color="inherit" /> : <IconDeviceFloppy size={22} />}
       sx={{
         minHeight: 56,
         borderRadius: '999px',
@@ -210,7 +268,7 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
         '&:hover': { bgcolor: aksen, filter: 'brightness(0.92)', boxShadow: `0 12px 28px ${aksen}66` },
       }}
     >
-      {simpan.isPending ? 'Menyimpan…' : jeda > 0 ? `Coba lagi dalam ${jeda} detik` : 'Simpan'}
+      {sedang ? 'Menyimpan…' : jeda > 0 ? `Coba lagi dalam ${jeda} detik` : 'Simpan'}
     </Button>
   );
 
@@ -253,7 +311,7 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
               <Alert
                 severity="info"
                 action={
-                  <Button color="inherit" size="small" startIcon={<IconRestore size={16} />} onClick={buangDraf} sx={{ minHeight: 40, fontWeight: 600 }}>
+                  <Button color="inherit" size="small" disabled={sedang} startIcon={<IconRestore size={16} />} onClick={buangDraf} sx={{ minHeight: 40, fontWeight: 600 }}>
                     Mulai dari awal
                   </Button>
                 }
@@ -262,9 +320,41 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
               </Alert>
             )}
 
+            {konflik && (
+              <Alert id="f-konflik" severity="warning" role="alert">
+                {konflik}
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+                  <Button variant="contained" disableElevation disabled={memuatUlang} onClick={mintaMuatUlang} sx={{ minHeight: 44, fontWeight: 700 }}>
+                    Muat ulang data terbaru
+                  </Button>
+                  <Button color="inherit" disabled={memuatUlang} onClick={() => setKonflik('')} sx={{ minHeight: 44, fontWeight: 600 }}>
+                    Tetap di sini
+                  </Button>
+                </Box>
+              </Alert>
+            )}
+
             <Box sx={(theme) => ({ ...permukaanDasborRingan(theme), borderRadius: RADIUS_DASBOR, p: { xs: 2.25, sm: 3, lg: 4 }, ...masukBertahap(80) })}>
-              <Form nilai={form} ubah={ubah} galat={galat} aksen={aksen} />
+              {/* Terkunci selama menyimpan: `disabled` untuk isian asli, `inert` untuk slider yang digeser dengan penunjuk. */}
+              <Box component="fieldset" disabled={sedang} inert={sedang} aria-busy={sedang} sx={{ border: 0, m: 0, p: 0, minInlineSize: 0, opacity: sedang ? 0.6 : 1 }}>
+                <Form nilai={form} ubah={sedang ? abaikan : ubah} galat={galat} aksen={aksen} />
+              </Box>
             </Box>
+
+            {sibuk && (
+              <Alert
+                id="f-sibuk"
+                severity="warning"
+                role="alert"
+                action={
+                  <Button color="inherit" disabled={sedang || jeda > 0} onClick={kirim} sx={{ minHeight: 40, fontWeight: 700 }}>
+                    Coba lagi
+                  </Button>
+                }
+              >
+                {PESAN_SIBUK}
+              </Alert>
+            )}
 
             {dicoba && Object.keys(galatLokal).length > 0 && (
               <Alert severity="warning">Masih ada pertanyaan yang belum dijawab. Lengkapi yang ditandai merah.</Alert>
@@ -279,7 +369,7 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
             <Box sx={(theme) => ({ ...permukaanDasborRingan(theme), borderRadius: RADIUS_DASBOR, p: 2.5 })}>
               {tombolSimpan}
               <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1.25, textAlign: 'center' }}>
-                Isian tersimpan otomatis di perangkat ini sampai Bapak/Ibu menekan Simpan.
+                Isian yang belum disimpan tetap ada selama tab ini terbuka dan akun belum keluar.
               </Typography>
             </Box>
           </Box>
@@ -305,6 +395,17 @@ const FormBagian = ({ siswaId, bagian, awal, nama, status }) => {
         <Box sx={{ maxWidth: 528, mx: 'auto' }}>{tombolSimpan}</Box>
       </Box>
 
+      <Dialog open={konfirmasi} onClose={() => setKonfirmasi(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Ganti isian dengan data terbaru?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>Ketikan yang belum disimpan di formulir ini akan hilang.</DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setKonfirmasi(false)} sx={{ minHeight: 44 }}>Batal</Button>
+          <Button variant="contained" disableElevation onClick={gantiDenganTerbaru} sx={{ minHeight: 44, fontWeight: 700 }}>Ganti</Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Ponsel: di atas bilah Simpan supaya tidak tertutup. Desktop: posisi bawah biasa. */}
       <Snackbar
         open={Boolean(toast)}
@@ -323,22 +424,56 @@ FormBagian.propTypes = {
   siswaId: PropTypes.string.isRequired,
   bagian: PropTypes.string.isRequired,
   awal: PropTypes.object.isRequired,
+  versiAwal: PropTypes.string,
   nama: PropTypes.string.isRequired,
   status: PropTypes.object,
+  onMuatUlang: PropTypes.func.isRequired,
 };
+
+// Halaman dibuka selagi simpanan bagian ini masih berjalan (mis. keluar lalu masuk lagi): tunggu dulu, supaya formulir
+// berangkat dari hasilnya, bukan dari isian lama.
+const TungguSimpan = ({ siswaId, bagian, children }) => {
+  const berjalan = useIsMutating({ mutationKey: kunciSimpan(siswaId, bagian) }) > 0;
+  const [siap, setSiap] = useState(() => !berjalan);
+  if (!siap && !berjalan) setSiap(true);
+  if (siap) return children;
+  return (
+    <Box role="status" sx={{ display: 'flex', gap: 2, alignItems: 'center', p: 2 }}>
+      <CircularProgress size={24} />
+      <Typography sx={{ fontSize: 15 }}>Menunggu simpanan sebelumnya selesai…</Typography>
+    </Box>
+  );
+};
+
+TungguSimpan.propTypes = { siswaId: PropTypes.string.isRequired, bagian: PropTypes.string.isRequired, children: PropTypes.node };
 
 const IsiDataWali = () => {
   const { siswaId, bagian } = useParams();
   const navigate = useNavigate();
   const valid = BAGIAN_KODE.includes(bagian);
-  const { data, isLoading, isError, error, refetch } = useDataAnak(valid ? siswaId : null);
+  const { data, isLoading, isFetching, isFetchedAfterMount, error, refetch } = useDataAnak(valid ? siswaId : null, { segar: true });
   const tidakDitemukan = anakTidakDitemukan(error);
+  // Naik setiap kali wali memilih memuat data terbaru: formulir dipasang ulang dari data itu.
+  const [muatan, setMuatan] = useState(0);
+  // Sesudah formulir pernah tampil, penyegaran di latar tidak menggantinya dengan kerangka.
+  const kunciHalaman = `${siswaId}-${bagian}`;
+  const [tampil, setTampil] = useState('');
+  const memuat = isLoading || (tampil !== kunciHalaman && isFetching && !isFetchedAfterMount);
+  if (!memuat && data && tampil !== kunciHalaman) setTampil(kunciHalaman);
 
   if (!valid) return <Navigate to={URL_DATA} replace />;
 
+  const muatUlang = async (sebelumGanti) => {
+    const hasil = await refetch();
+    if (hasil.isError) return false;
+    sebelumGanti();
+    setMuatan((n) => n + 1);
+    return true;
+  };
+
   return (
     <PageContainer title={`${BAGIAN[bagian].judul} · Orang Tua / Wali`} description="Isi data anak">
-      {isLoading ? (
+      {memuat ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
           <Skeleton variant="rounded" height={110} sx={{ borderRadius: '24px' }} />
           {[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={160} sx={{ borderRadius: '28px' }} />)}
@@ -347,19 +482,24 @@ const IsiDataWali = () => {
         <Alert severity="warning" action={<Button color="inherit" onClick={() => navigate(URL_DATA, { replace: true })}>Kembali</Button>}>
           {PESAN_ANAK_TIDAK_DITEMUKAN}. Anak mungkin sudah tidak terhubung dengan akun ini.
         </Alert>
-      ) : isError || !data ? (
+      ) : !data ? (
+        // Penyegaran yang gagal tidak mengganti formulir yang sudah tampil: galat hanya bila belum ada data.
         <Alert severity="error" action={<Button color="inherit" onClick={() => refetch()}>Coba lagi</Button>}>
           {pesanGalatWali(error, 'Data anak gagal dimuat.')}
         </Alert>
       ) : (
-        <FormBagian
-          key={`${siswaId}-${bagian}`}
-          siswaId={siswaId}
-          bagian={bagian}
-          nama={data.siswa.nama.split(' ')[0]}
-          awal={data.data[bagian] || isianKosong(bagian)}
-          status={data.status}
-        />
+        <TungguSimpan key={kunciHalaman} siswaId={siswaId} bagian={bagian}>
+          <FormBagian
+            key={muatan}
+            siswaId={siswaId}
+            bagian={bagian}
+            nama={data.siswa.nama.split(' ')[0]}
+            awal={data.data[bagian] || isianKosong(bagian)}
+            versiAwal={versiBagian(data, bagian)}
+            status={data.status}
+            onMuatUlang={muatUlang}
+          />
+        </TungguSimpan>
       )}
     </PageContainer>
   );

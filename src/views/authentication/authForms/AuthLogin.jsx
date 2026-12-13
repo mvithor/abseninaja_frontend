@@ -21,6 +21,7 @@ import { Visibility, VisibilityOff, MailOutline, LockOutlined } from '@mui/icons
 import { setUser, clearUser } from 'src/store/apps/user/userSlice';
 import { sesiDariResponsLogin } from 'src/apps/auth/sesiLogin';
 import { siapkanSesiPemantauan } from 'src/components/wali-mobile/apiMobile';
+import { potretSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { ambilDeviceId } from 'src/utils/deviceId';
 import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin';
 import { PESAN_SANDI } from 'src/apps/auth/sandi';
@@ -91,6 +92,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
     }
 
     setIsSubmitting(true);
+    const potret = potretSesiMobile();
     try {
       const response = await axiosInstance.post('/api/v1/login', {
         email: email.trim(),
@@ -111,7 +113,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       dispatch(setUser(sesi));
       // Orang tua: aktifkan juga sesi API mobile untuk fitur pemantauan (PRD Frontend Mobile Wali §7.1). Berjalan di latar:
       // API mobile yang lambat atau menolak tidak menahan form, dan keadaannya tampil di portal wali.
-      void siapkanSesiPemantauan(role, { email, password });
+      void siapkanSesiPemantauan(role, { email, password }, { potret });
 
       setSuccess('Login berhasil! Mengarahkan...');
       setTimeout(() => navigate(portal.path), 2000);

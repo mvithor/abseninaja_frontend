@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  anakTidakDitemukan, BAGIAN_KODE, bersihkanBagian, bolehUlang, pesanGalatWali, petaGalatServer, ringkasBagian, statusBagian,
-  validasiBagian,
+  anakTidakDitemukan, BAGIAN_KODE, bersihkanBagian, bolehUlang, dataBerubah, jedaSibuk, jedaUlang, paramsVersi, pesanGalatWali,
+  petaGalatServer, ringkasBagian, statusBagian, validasiBagian, versiBagian,
 } from './waliConfig.js';
 import { PESAN_LOGIN, pesanDariGalatLogin } from '../../views/authentication/authForms/pesanLogin.js';
 
@@ -67,7 +67,7 @@ describe('bentuk data yang dibaca layar', () => {
 describe('jawaban galat lain', () => {
   const harapan = {
     anakAsing: [404, true], bagianAsing: [404, false], peranLain: [403, false], terlaluBesar: [413, false],
-    badanRusak: [400, false], terlaluSering: [429, false],
+    badanRusak: [400, false], terlaluSering: [429, false], dataBasi: [409, false], tipeIsi: [415, false],
   };
   Object.entries(harapan).forEach(([nama, [status, anakHilang]]) => {
     it(`${nama} (${status}): pesan server tampil, tidak diulang otomatis, tanpa galat field`, () => {
@@ -93,5 +93,60 @@ describe('login wali yang semua anaknya sudah tidak berjalan', () => {
   it('403 AKUN_NONAKTIF menjadi pesan yang jelas di halaman masuk', () => {
     const r = { status: 403, body: { msg: 'teks server', kode: 'AKUN_NONAKTIF' } };
     assert.equal(pesanDariGalatLogin(galat(r)), PESAN_LOGIN.AKUN_NONAKTIF);
+  });
+});
+
+// Bentuk dari backend `src/wali/http.js` (kunci basis data tidak bisa dipicu dari klien, jadi tidak direkam).
+describe('503 layanan sibuk', () => {
+  const sibuk = (retryAfter) => Object.assign(new Error('503'), {
+    response: { status: R.sibuk.status, headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter }, data: R.sibuk.body },
+  });
+
+  it('pesan yang tampil sama dengan server, tanpa galat field', () => {
+    assert.equal(pesanGalatWali(sibuk('2')), R.sibuk.body.msg);
+    assert.deepEqual(petaGalatServer(sibuk('2')), {});
+  });
+
+  it('GET diulang paling banyak dua kali, dengan jeda dari Retry-After (dibatasi 10 detik, bawaan 2)', () => {
+    assert.deepEqual([0, 1, 2].map((n) => bolehUlang(n, sibuk('2'))), [true, true, false]);
+    assert.equal(jedaUlang(0, sibuk(R.sibuk.retryAfter)), 2000);
+    assert.equal(jedaUlang(1, sibuk('5')), 5000);
+    assert.equal(jedaSibuk(sibuk('3600')), 10);
+    assert.equal(jedaSibuk(sibuk(undefined)), 2);
+    assert.equal(jedaSibuk(sibuk('Wed, 21 Oct 2026 07:28:00 GMT')), 2);
+  });
+
+  it('galat lain tetap memakai jeda bertahap', () => {
+    const putus = new Error('Network Error');
+    assert.deepEqual([0, 1, 10].map((n) => jedaUlang(n, putus)), [1000, 2000, 30_000]);
+  });
+});
+
+// Bentuk kontrol versi dari WALI-BE (`src/wali/layanan-isian.js`, `galat.js`).
+describe('kontrol versi', () => {
+  it('versi per bagian: teks, null (belum pernah diisi), atau tidak ada (server lama)', () => {
+    const data = { versi: { ekonomi: '2026-12-13T01:00:00.000001Z', geografis: null } };
+    assert.equal(versiBagian(data, 'ekonomi'), '2026-12-13T01:00:00.000001Z');
+    assert.equal(versiBagian(data, 'geografis'), null);
+    assert.equal(versiBagian({}, 'ekonomi'), undefined);
+    assert.deepEqual(paramsVersi('v'), { versi: 'v' });
+    assert.deepEqual(paramsVersi(null), { versi: 'null' });
+    assert.equal(paramsVersi(undefined), undefined);
+  });
+
+  it('jawaban server: versi teks per bagian (diteruskan apa adanya), dan 409 dikenali', () => {
+    BAGIAN_KODE.forEach((b) => {
+      assert.match(versiBagian(R.dataLengkap.body.data, b), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/, b);
+      assert.equal(versiBagian(R.dataKosong.body.data, b), null, b);
+    });
+    assert.equal(dataBerubah({ response: { status: R.galat.dataBasi.status, data: R.galat.dataBasi.body } }), true);
+  });
+
+  it('hanya 409 berkode DATA_BERUBAH yang dianggap isian basi', () => {
+    const galat409 = (data) => ({ response: { status: 409, data } });
+    assert.equal(dataBerubah(galat409({ kode: 'DATA_BERUBAH', msg: 'x' })), true);
+    assert.equal(dataBerubah(galat409({ kode: 'LAIN' })), false);
+    assert.equal(dataBerubah({ response: { status: 422, data: { kode: 'DATA_BERUBAH' } } }), false);
+    assert.equal(bolehUlang(0, galat409({ kode: 'DATA_BERUBAH' })), false);
   });
 });

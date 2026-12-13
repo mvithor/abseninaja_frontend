@@ -89,7 +89,7 @@ export const validasiBagian = (kode, v = {}) => {
     if (!adaTeks(v.desa) || v.desa.trim().length < 2) e.desa = 'Isi nama desa / kelurahan.';
     else if (v.desa.trim().length > 100) e.desa = 'Nama desa maksimal 100 karakter.';
     const j = satuDesimal(angka(v.jarak_km));
-    if (!(j > 0) || j > 200) e.jarak_km = 'Isi jarak rumah ke sekolah (0,5–200 km).';
+    if (!(j > 0) || j > 200) e.jarak_km = 'Isi jarak rumah ke sekolah (0,1–200 km).';
     const w = angka(v.waktu_tempuh_menit);
     if (!Number.isInteger(w) || w < 1 || w > 300) e.waktu_tempuh_menit = 'Isi lama perjalanan (1–300 menit).';
   } else if (kode === 'kesehatan') {
@@ -193,6 +193,36 @@ const pesanServer = (err) => err?.response?.data?.msg || err?.response?.data?.me
  */
 export const anakTidakDitemukan = (err) => statusGalat(err) === 404 && pesanServer(err) !== PESAN_BAGIAN_TIDAK_DITEMUKAN;
 
+/** 503 portal wali: basis data sedang sibuk; server menyertakan Retry-After (detik). */
+export const PESAN_SIBUK = 'Layanan sibuk, coba lagi';
+export const JEDA_SIBUK_DETIK = 2;
+const JEDA_SIBUK_MAKS_DETIK = 10;
+
+/** Detik menunggu menurut Retry-After, dibatasi; bawaan 2 bila header tidak ada atau bukan angka. */
+export const jedaSibuk = (err) => {
+  const n = Number(err?.response?.headers?.['retry-after']);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.ceil(n), JEDA_SIBUK_MAKS_DETIK) : JEDA_SIBUK_DETIK;
+};
+
+/** Jeda ulangan otomatis GET: 503 mengikuti Retry-After, selain itu naik bertahap. */
+export const jedaUlang = (percobaan, err) => (statusGalat(err) === 503 ? jedaSibuk(err) * 1000 : Math.min(1000 * 2 ** percobaan, 30_000));
+
+/** 409 kontrol versi: isian sudah diubah dari tab atau perangkat lain sejak formulir ini dimuat. */
+export const PESAN_DATA_BERUBAH = 'Data sudah diubah dari tab atau perangkat lain. Muat ulang untuk melihat perubahan.';
+export const dataBerubah = (err) => statusGalat(err) === 409 && err.response.data?.kode === 'DATA_BERUBAH';
+
+/**
+ * Versi satu bagian pada DataAnak (GET dan PUT): teks, null bila bagian belum pernah diisi, atau undefined bila server
+ * tidak mengirim versi sama sekali (server tanpa kontrol versi).
+ */
+export const versiBagian = (dataAnak, bagian) => (dataAnak?.versi ? dataAnak.versi[bagian] ?? null : undefined);
+
+/**
+ * Query PUT. "Belum pernah diisi" WAJIB dikirim sebagai teks "null": tanpa query, server tidak memeriksa apa pun dan
+ * isian pertama dari perangkat lain tertimpa.
+ */
+export const paramsVersi = (versi) => (versi === undefined ? undefined : { versi: versi ?? 'null' });
+
 /** Kebijakan retry React Query: 4xx tidak diulang (jawabannya tidak akan berubah); jaringan/5xx maks 2x. */
 export const bolehUlang = (jumlahGagal, err) => {
   const s = statusGalat(err);
@@ -213,7 +243,8 @@ export const petaGalatServer = (err) => {
  */
 export const pesanGalatWali = (err, cadangan = 'Terjadi kesalahan. Silakan coba lagi.') => {
   const s = statusGalat(err);
-  if (s === null) return 'Tidak dapat terhubung. Periksa koneksi internet; isian tetap tersimpan di perangkat ini.';
-  if (s >= 500) return 'Server sedang bermasalah. Isian tetap tersimpan di perangkat ini, silakan coba lagi nanti.';
+  if (s === null) return 'Tidak dapat terhubung. Periksa koneksi internet; isian tetap ada di tab ini.';
+  if (s === 503) return PESAN_SIBUK;
+  if (s >= 500) return 'Server sedang bermasalah. Isian tetap ada di tab ini, silakan coba lagi nanti.';
   return pesanServer(err) || cadangan;
 };

@@ -30,6 +30,20 @@ const penyimpanan = {
   get length() { return isi.size; },
 };
 
+const sesi = new Map();
+const penyimpananSesi = {
+  getItem: (k) => sesi.get(k) ?? null,
+  setItem: (k, v) => { sesi.set(k, String(v)); },
+  removeItem: (k) => { sesi.delete(k); },
+  clear: () => { sesi.clear(); },
+  key: (i) => [...sesi.keys()][i] ?? null,
+  get length() { return sesi.size; },
+};
+const RAHASIA = 'rahasia-keluarga-A';
+const NAMA_ANAK = 'Murid Contoh A';
+const semuaSimpanan = () => [...isi, ...sesi].flat().join('\n');
+const isiDraf = (tab, userId) => sesi.set(`abseninaja_wali_draf_${userId}_s1_ekonomi`, JSON.stringify({ isian: { pekerjaan_ayah: RAHASIA }, versi: null }));
+
 let pendengarStorage = [];
 const dibuka = [];
 const asli = {};
@@ -38,7 +52,7 @@ before(() => {
   ['localStorage', 'sessionStorage', 'window'].forEach((nama) => { asli[nama] = Object.getOwnPropertyDescriptor(globalThis, nama); });
   const pasang = (nama, value) => Object.defineProperty(globalThis, nama, { configurable: true, writable: true, value });
   pasang('localStorage', penyimpanan);
-  pasang('sessionStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} });
+  pasang('sessionStorage', penyimpananSesi);
   pasang('window', {
     location: { pathname: '/dashboard/wali', href: '', reload: () => {} },
     addEventListener: (jenis, fn) => { if (jenis === 'storage') pendengarStorage.push(fn); },
@@ -55,6 +69,7 @@ after(() => {
 
 beforeEach(() => {
   isi.clear();
+  sesi.clear();
   pendengarStorage = [];
   dibuka.length = 0;
   globalThis.window.location.pathname = '/dashboard/wali';
@@ -83,6 +98,7 @@ async function bukaTab() {
     draf: 'src/apps/wali/useDraf.js',
     kartu: 'src/apps/wali/pantau/komponen.jsx',
     masuk: 'src/views/authentication/authForms/AuthLogin.jsx',
+    keluar: 'src/hooks/useLogout.js',
     validasi: 'src/apps/waka-kurikulum/validasi/kanalValidasi.js',
     cache: 'src/utils/cacheSesi.js',
   }, {
@@ -163,6 +179,19 @@ const keadaan = (tab) => {
 };
 
 const mintaPantau = (tab) => tab.mobile.default.get('/api/v1/mobile/wali-siswa/profile/nama-anak');
+
+const masukLewatFormulir = async (tab, t, userId) => {
+  pakai(tab);
+  const r = renderDangkal(tab.masuk.default, {});
+  const isian = (id) => cariSemua(r.render(), (el) => el.props.id === id)[0];
+  isian('email').props.onChange({ target: { value: akun(userId).email } });
+  isian('password').props.onChange({ target: { value: 'sandi-lama' } });
+  const pewaktu = [];
+  t.mock.method(globalThis, 'setTimeout', (fn) => { pewaktu.push(fn); return 0; });
+  await cariSemua(r.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
+  t.mock.restoreAll();
+  return pewaktu;
+};
 
 describe('(a) sesi pemantauan terikat pada akun web', () => {
   it('ganti akun A → B tanpa keluar: token A dibuang sebelum sesi B ditulis, dan tidak pernah dikirim', async () => {
@@ -270,6 +299,17 @@ describe('(a) sesi pemantauan terikat pada akun web', () => {
     assert.equal(lama.sesi.ambilSesiMobile(), null, 'tab usang tidak membaca sesi B');
   });
 
+  it('GET isian anak diulang mengikuti Retry-After, dan halaman isian selalu mengambil data baru', async () => {
+    const tab = await bukaTab();
+    await masukWeb(tab, A);
+    const sibuk = { response: { status: 503, headers: { 'retry-after': '7' } } };
+    [tab.anak.useDaftarAnak, () => tab.anak.useDataAnak('s1')].forEach((hook) => {
+      assert.equal(kueriDari(tab, hook).retryDelay(0, sibuk), 7000);
+    });
+    assert.equal(kueriDari(tab, () => tab.anak.useDataAnak('s1', { segar: true })).refetchOnMount, 'always');
+    assert.equal(kueriDari(tab, () => tab.anak.useDataAnak('s1')).refetchOnMount, undefined);
+  });
+
   it('cache isian anak berkunci akun, hanya wali yang memintanya, dan jawaban simpan milik akun lama tidak ditulis', async () => {
     const tab = await bukaTab();
     await masukWeb(tab, A);
@@ -317,23 +357,83 @@ describe('(b) simpanan lokal dipisah per akun', () => {
     assert.equal([...isi.keys()].some((k) => k.startsWith('abseninaja_wali_izin_terkirim')), false, 'milik A dibersihkan');
   });
 
-  it('draf isian anak yang sama: B tidak memulihkan draf A; draf sendiri tetap ada sesudah sesi berakhir', async () => {
+  it('draf isian anak yang sama: disimpan di sessionStorage, dan B tidak memulihkan draf A', async () => {
     const tab = await bukaTab();
     await masukWeb(tab, A);
-    penyimpanan.setItem(`abseninaja_wali_draf_${A}_s1_ekonomi`, JSON.stringify({ pekerjaan_ayah: 'rahasia A' }));
+    isiDraf(tab, A);
     assert.equal(tab.draf.adaDraf(A, 's1', 'ekonomi'), true);
-
-    tab.toko.store.dispatch(tab.aksi.clearUser());
-    await masukWeb(tab, A);
-    assert.equal(tab.draf.adaDraf(A, 's1', 'ekonomi'), true, 'akun sama masuk lagi');
+    assert.equal([...isi.values()].some((v) => v.includes(RAHASIA)), false, 'tidak ada draf di localStorage');
 
     await masukWeb(tab, B);
     assert.equal(tab.draf.adaDraf(B, 's1', 'ekonomi'), false);
-    assert.equal(isi.has(`abseninaja_wali_draf_${A}_s1_ekonomi`), false);
+    assert.equal(sesi.size, 0);
     pakai(tab);
     let form;
     renderDangkal(() => { [form] = tab.draf.useDraf('s1', 'ekonomi', { pekerjaan_ayah: '' }); return null; });
     assert.deepEqual(form, { pekerjaan_ayah: '' });
+  });
+});
+
+describe('(S1) isian dan nama anak A tidak tertinggal di perangkat', () => {
+  const tanamA = async () => {
+    const tab = await bukaTab();
+    await masukLengkap(tab, A);
+    isiDraf(tab, A);
+    tab.izin.simpanIzinLokal(A, { id: 'z' }, { nama_anak: NAMA_ANAK });
+    assert.match(semuaSimpanan(), new RegExp(RAHASIA));
+    assert.match(semuaSimpanan(), new RegExp(NAMA_ANAK));
+    return tab;
+  };
+  const bersih = () => {
+    assert.doesNotMatch(semuaSimpanan(), new RegExp(`${RAHASIA}|${NAMA_ANAK}`));
+    // Penanda "sesi-berakhir" (sidik identitas, bukan isian) boleh ada sesudah keluar paksa.
+    assert.deepEqual([...sesi.keys()].filter((k) => k.startsWith('abseninaja_wali')), []);
+  };
+
+  it('keluar biasa', async () => {
+    const tab = await tanamA();
+    pakai(tab);
+    let keluar;
+    renderDangkal(() => { keluar = tab.keluar.default(); return null; });
+    await keluar();
+    bersih();
+  });
+
+  it('keluar paksa (401)', async () => {
+    const tab = await tanamA();
+    tab.http.forceLogout();
+    bersih();
+  });
+
+  it('kedaluwarsa web (penjaga sesi mengosongkan sesi)', async () => {
+    const tab = await tanamA();
+    tab.toko.store.dispatch(tab.aksi.clearUser());
+    bersih();
+  });
+
+  it('login B gagal di halaman masuk', async (t) => {
+    const tab = await tanamA();
+    tab.jawab = async () => ({ status: 401, data: { msg: 'salah' } });
+    await masukLewatFormulir(tab, t, B);
+    assert.equal(tab.user().accessToken, null);
+    bersih();
+  });
+
+  it('aplikasi dibuka tanpa sesi: sisa draf dan daftar izin dibuang', async () => {
+    sesi.set(`abseninaja_wali_draf_${A}_s1_ekonomi`, RAHASIA);
+    penyimpanan.setItem(`abseninaja_wali_izin_terkirim:${A}`, NAMA_ANAK);
+    await bukaTab();
+    bersih();
+  });
+
+  it('tab usang yang berhenti membuang drafnya, tetapi tidak daftar izin sesi yang masih berjalan di tab lain', async () => {
+    const lama = await tanamA();
+    const baru = await bukaTab();
+    baru.toko.store.dispatch(baru.aksi.setUser({ ...akun(A), accessToken: jwt({ userId: A, role: 'wali siswa', jti: 'kedua' }) }));
+    await simpan(baru);
+    lama.toko.store.dispatch(lama.aksi.clearUser());
+    assert.equal(sesi.size, 0);
+    assert.match(semuaSimpanan(), new RegExp(NAMA_ANAK));
   });
 });
 
@@ -404,19 +504,6 @@ describe('(d) sesi web berakhir: token mobile ikut dibuang oleh tab pemiliknya',
 });
 
 describe('(e) login wali tidak menunggu API mobile', () => {
-  const masukLewatFormulir = async (tab, t, userId) => {
-    pakai(tab);
-    const r = renderDangkal(tab.masuk.default, {});
-    const isian = (id) => cariSemua(r.render(), (el) => el.props.id === id)[0];
-    isian('email').props.onChange({ target: { value: akun(userId).email } });
-    isian('password').props.onChange({ target: { value: 'sandi-lama' } });
-    const pewaktu = [];
-    t.mock.method(globalThis, 'setTimeout', (fn) => { pewaktu.push(fn); return 0; });
-    await cariSemua(r.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
-    t.mock.restoreAll();
-    return pewaktu;
-  };
-
   const renderKartu = (tab) => {
     pakai(tab);
     const k = keadaan(tab);
@@ -457,6 +544,38 @@ describe('(e) login wali tidak menunggu API mobile', () => {
     assert.equal(tab.user().userId, A, 'sesi web tidak diakhiri');
     assert.equal(tab.kiriman.filter((k) => k.url === '/api/v1/login').length, 1);
     assert.doesNotMatch([...isi.values()].join('\n'), /sandi-(lama|baru)/, 'kata sandi tidak disimpan');
+  });
+});
+
+describe('(S3) dua login berimpit', () => {
+  it('jawaban login web tab yang lebih lambat tidak menghapus sesi mobile yang baru ditulis tab lain', async (t) => {
+    const lambat = await bukaTab();
+    const server = tunda();
+    lambat.jawab = async (config) => (config.url === '/api/v1/login' ? server.janji : { status: 500, data: {} });
+    const masukLambat = masukLewatFormulir(lambat, t, A);
+    await giliran();
+
+    const cepat = await bukaTab();
+    await masukLengkap(cepat, B);
+    const milikB = isi.get(KUNCI_MOBILE);
+    let potretSaatDikirim = null;
+    lambat.jawab = async (config) => {
+      if (config.url === '/api/v1/mobile/auth/login') potretSaatDikirim = isi.get(KUNCI_MOBILE) ?? null;
+      return { status: 500, data: {} };
+    };
+    server.lepas({ data: { accessToken: akun(A).accessToken } });
+    await masukLambat;
+    await giliran();
+    assert.equal(potretSaatDikirim, milikB, 'kunci bersama masih utuh sesudah jawaban web tab lambat');
+  });
+
+  it('tanpa tab lain, sisa sesi mobile tetap dibuang saat akun baru masuk', async (t) => {
+    const tab = await bukaTab();
+    penyimpanan.setItem(KUNCI_MOBILE, JSON.stringify({ accessToken: tokenMobile(A), userId: A }));
+    const server = tunda();
+    tab.jawab = async (config) => (config.url === '/api/v1/login' ? { data: { accessToken: akun(B).accessToken } } : server.janji);
+    await masukLewatFormulir(tab, t, B);
+    assert.equal(isi.has(KUNCI_MOBILE), false);
   });
 });
 
