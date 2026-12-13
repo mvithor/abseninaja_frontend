@@ -2,9 +2,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAKS_ISI, MAKS_JUDUL, bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian, bentukBadan, buatPenyimpanKunciKirim,
-  formatWaktu, hariIni, isianAwal, keIsoSekolah, keadaanKirimUlang, keteranganStatus, kunciAcak, paramPratinjau,
-  persenBaca, petaGalat, teksPratinjau, validasiIsian,
+  MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, MAKS_KELAS, bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian, bentukBadan,
+  buatPenyimpanKunciKirim, formatWaktu, galatBatas, hariIni, isianAwal, keIsoSekolah, keadaanKirimUlang, keteranganStatus,
+  kunciAcak, paramPratinjau, periksaPilihan, persenBaca, petaGalat, pilihanTampil, sasaranGalat, teksPratinjau,
+  validasiIsian,
 } from './aturan.js';
 import {
   JALUR_PENGUMUMAN, jalankanTindakan, kirimPengumuman, opsiDaftar, opsiPratinjau, opsiRincian, ulangPengumuman,
@@ -261,5 +262,142 @@ describe('permintaan ke server', () => {
     assert.equal(ulangPengumuman(0, galatHttp(404)), false);
     assert.equal(ulangPengumuman(0, galatHttp(500)), true);
     assert.equal(ulangPengumuman(2, new Error('x')), false);
+  });
+});
+
+describe('batas backend: 200 kelas dan 365 hari (BATAS_KELAS, BATAS_JADWAL_HARI)', () => {
+  const ids = (n) => Array.from({ length: n }, (_, i) => i + 1);
+  const opsi = { zona: 'Asia/Jakarta', sekarang: SEKARANG };
+
+  it('200 kelas sah, 201 ditolak dengan pesan jelas dan pratinjau tidak diminta', () => {
+    assert.equal(validasiIsian(isian({ cakupan: 'kelas', kelasIds: ids(MAKS_KELAS) }), opsi).kelas, undefined);
+    const lebih = isian({ cakupan: 'kelas', kelasIds: ids(201) });
+    assert.match(validasiIsian(lebih, opsi).kelas, /200 kelas/);
+    assert.match(galatBatas(lebih, opsi).kelas, /200 kelas/);
+    assert.equal(paramPratinjau(lebih), null);
+  });
+
+  it('jadwal tepat 365 hari sah, lewat semenit ditolak', () => {
+    assert.equal(MAKS_HARI_JADWAL, 365);
+    // SEKARANG = 25 Jan 2027 11.30 WIB; 365 hari kemudian = 25 Jan 2028 11.30 WIB.
+    const jadwal = (jam) => isian({ waktu: 'jadwal', tanggal: '2028-01-25', jam });
+    assert.equal(validasiIsian(jadwal('11.30'), opsi).jadwal, undefined);
+    assert.match(validasiIsian(jadwal('11.31'), opsi).jadwal, /365 hari/);
+  });
+});
+
+describe('T1: sasaran harus terlihat pada daftar termuat', () => {
+  const daftar = { tingkat: [{ id: 3 }], kelas: [{ id: 1 }, { id: 2 }] };
+
+  it('pilihan yang ada lolos; cakupan semua tidak diperiksa', () => {
+    assert.equal(periksaPilihan(isian({ cakupan: 'kelas', kelasIds: [2, 1] }), daftar), null);
+    assert.equal(periksaPilihan(isian({ cakupan: 'tingkat', tingkatId: 3 }), daftar), null);
+    assert.equal(periksaPilihan(isian({ cakupan: 'semua', kelasIds: [9], tingkatId: 9 }), {}), null);
+  });
+
+  it('id yang hilang dibuang dan dilaporkan; daftar belum termuat menahan kiriman', () => {
+    assert.deepEqual(periksaPilihan(isian({ cakupan: 'kelas', kelasIds: [1, 9] }), daftar).perubahan, { kelasIds: [1] });
+    assert.deepEqual(periksaPilihan(isian({ cakupan: 'tingkat', tingkatId: 9 }), daftar).perubahan, { tingkatId: '' });
+    for (const [bidang, lebih] of [['kelas', { cakupan: 'kelas', kelasIds: [1] }], ['tingkat', { cakupan: 'tingkat', tingkatId: 3 }]]) {
+      const hasil = periksaPilihan(isian(lebih), {});
+      assert.equal(hasil.bidang, bidang);
+      assert.match(hasil.pesan, /belum termuat/);
+    }
+    assert.deepEqual(pilihanTampil(isian({ tingkatId: 3, kelasIds: [2, 9] }), daftar), { tingkatId: 3, kelasIds: [2] });
+  });
+});
+
+describe('T3: jawaban 200 yang bukan jawaban kontrak ditolak', () => {
+  const klien = (data) => { const jawab = async () => ({ data }); return { get: jawab, post: jawab, delete: jawab }; };
+  const HTML = '<!doctype html><html></html>';
+
+  it('kirim tanpa data.id bukan keberhasilan', async () => {
+    for (const data of [HTML, '', {}, { data: null }, { data: [] }, { data: { judul: 'x' } }]) {
+      await assert.rejects(kirimPengumuman(klien(data), {}, 'kunci-123'), JSON.stringify(data));
+    }
+  });
+
+  it('galat bentuk pada kirim dianggap belum pasti: kunci dipertahankan, pesan tidak mengaku terkirim', async () => {
+    const galat = await kirimPengumuman(klien(HTML), {}, 'k').then(() => null, (e) => e);
+    const hasil = petaGalat(galat, 'kirim');
+    assert.match(hasil.pesan, /Belum ada kepastian/);
+    assert.equal(hasil.gantiKunci, false);
+    assert.equal(hasil.muatUlang, true);
+  });
+
+  it('kirim ulang, batalkan, tarik, dan pratinjau menolak halaman HTML atau cacah kosong', async () => {
+    for (const jenis of ['batalkan', 'tarik', 'kirimUlang']) await assert.rejects(jalankanTindakan(klien(HTML), jenis, 7), jenis);
+    for (const jenis of ['batalkan', 'tarik']) {
+      for (const data of ['', undefined, { data: null }]) assert.equal(await jalankanTindakan(klien(data), jenis, 7), null);
+    }
+    for (const nilai of [null, '', ' ', false, true, undefined, 'x', -1]) {
+      assert.throws(() => bacaDiantrekan({ data: { diantrekan: nilai } }), undefined, `diantrekan ${String(nilai)}`);
+      assert.throws(() => bacaPratinjau({ data: { total: nilai } }), undefined, `total ${String(nilai)}`);
+    }
+    assert.equal(bacaDiantrekan({ data: { diantrekan: 0 } }), 0);
+    assert.equal(bacaPratinjau({ data: { total: '0' } }).total, 0);
+  });
+});
+
+describe('T4 dan BATAS_HARIAN', () => {
+  it('404 berpesan atau berkode lain tidak mematikan fitur', () => {
+    for (const data of [{ msg: 'Sekolah tidak ditemukan' }, { kode: 'KODE_BARU' }, { message: 'x' }]) {
+      const hasil = petaGalat(galatHttp(404, data));
+      assert.equal(hasil.belumTersedia, false, JSON.stringify(data));
+      assert.doesNotMatch(hasil.pesan, /belum tersedia|belum ada di server/i);
+    }
+    assert.equal(opsiDaftar({}).refetchOnWindowFocus({ state: { error: galatHttp(404, { msg: 'x' }) } }), true);
+  });
+
+  it('batas harian menyebut hari pengiriman, bukan hari ini', () => {
+    assert.match(petaGalat(galatHttp(429, { kode: 'BATAS_HARIAN' }), 'kirim').pesan, /hari pengiriman/);
+  });
+});
+
+describe('T5: zona kosong jatuh ke zona sekolah bawaan, jam berjangkar', () => {
+  it('zona tidak dikirim tidak memakai zona mesin', () => {
+    const asli = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      for (const zona of [undefined, '', '  ', null]) {
+        assert.equal(keIsoSekolah('2027-01-26', '07:00', zona), '2027-01-26T00:00:00.000Z', String(zona));
+      }
+      assert.equal(hariIni(undefined, Date.parse('2027-01-25T17:00:00Z')), '2027-01-26');
+    } finally {
+      if (asli === undefined) delete process.env.TZ;
+      else process.env.TZ = asli;
+    }
+  });
+
+  it('akhiran sampah pada jam ditolak, detik diterima', () => {
+    assert.equal(keIsoSekolah('2027-01-26', '07:00abc', 'Asia/Jakarta'), null);
+    assert.equal(keIsoSekolah('2027-01-26', '07:00:00', 'Asia/Jakarta'), '2027-01-26T00:00:00.000Z');
+  });
+});
+
+describe('T6: sasaran fokus galat', () => {
+  const simpul = (nama, isiDalam = null) => ({ nama, querySelector: () => isiDalam });
+
+  it('hanya elemen yang bisa difokuskan yang dianggap isian bergalat', () => {
+    const dicari = [];
+    sasaranGalat({ querySelector: (s) => { dicari.push(s); return { querySelector: (t) => { dicari.push(t); return null; } }; } });
+    for (const pemilih of dicari) {
+      for (const bagian of pemilih.split(', ').filter((b) => b.includes('aria-invalid'))) {
+        assert.match(bagian, /^(input|textarea|\[role="combobox"\])\[aria-invalid="true"\]$/);
+      }
+    }
+    assert.equal(dicari.length, 2);
+  });
+
+  it('kelompok bergalat meneruskan fokus ke isian bergalat di dalamnya', () => {
+    const tanggal = simpul('tanggal');
+    assert.equal(sasaranGalat(simpul('akar', simpul('fieldset', tanggal))), tanggal);
+  });
+
+  it('tanpa isian di dalamnya, galat pertama itu sendiri; tanpa galat, null', () => {
+    const fieldset = simpul('fieldset');
+    assert.equal(sasaranGalat(simpul('akar', fieldset)), fieldset);
+    assert.equal(sasaranGalat(simpul('akar')), null);
+    assert.equal(sasaranGalat(null), null);
   });
 });

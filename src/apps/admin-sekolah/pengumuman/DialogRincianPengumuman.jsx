@@ -19,17 +19,27 @@ import { AREA_SENTUH } from './gaya.js';
 const KONFIRMASI = {
   batalkan: {
     judul: 'Batalkan pengumuman?',
-    keterangan: 'Pengumuman terjadwal ini tidak akan dikirim.',
+    keterangan: ({ judul }) => `Pengumuman "${judul}" tidak akan dikirim.`,
     tombol: 'Ya, batalkan',
     berhasil: 'Pengumuman dibatalkan.',
+    merusak: true,
   },
   tarik: {
     judul: 'Tarik pengumuman?',
-    keterangan: 'Pengumuman yang sudah terkirim akan ditarik dari aplikasi penerima.',
+    keterangan: ({ judul }) => `Pengumuman "${judul}" akan ditarik dari aplikasi penerima.`,
     tombol: 'Ya, tarik',
     berhasil: 'Pengumuman ditarik.',
+    merusak: true,
+  },
+  kirimUlang: {
+    judul: 'Kirim ulang pengumuman?',
+    keterangan: ({ judul, belum }) => (
+      `Pengumuman "${judul}" dikirim ulang ke ${formatAngka(belum)} penerima yang belum membaca. Kirim ulang berikutnya perlu menunggu jeda.`
+    ),
+    tombol: 'Ya, kirim ulang',
   },
 };
+const ID_KETERANGAN = 'pgm-ket-konfirmasi';
 
 const BatangBaca = ({ label, penerima, dibaca }) => {
   const theme = useTheme();
@@ -126,15 +136,17 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
   const berbaca = data && ['terkirim', 'mengirim', 'ditarik'].includes(data.status);
   const netral = { borderColor: w.garis };
   const teksKonfirmasi = KONFIRMASI[tindakanKonfirmasi];
+  const sasaran = { judul: data?.judul ?? '', belum: Math.max((data?.penerima ?? 0) - (data?.dibaca ?? 0), 0) };
 
   return (
     <>
       <DialogDasbor
         open={open}
         onClose={onClose}
+        sibuk={sibuk}
         judul={data?.judul || 'Rincian pengumuman'}
         galat={galatTindakan ? <GalatIsian pesan={galatTindakan} /> : null}
-        batal={<Button variant="outlined" color="inherit" onClick={onClose} sx={netral}>Tutup</Button>}
+        batal={<Button variant="outlined" color="inherit" onClick={onClose} disabled={sibuk} sx={netral}>Tutup</Button>}
         utama={(
           <>
             {data?.status === 'terjadwal' && (
@@ -153,7 +165,7 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
                 color="primary"
                 disabled={sibuk || !ulang.aktif}
                 startIcon={putar('kirimUlang')}
-                onClick={() => jalankan('kirimUlang')}
+                onClick={() => minta('kirimUlang')}
               >
                 Kirim ulang ke yang belum membaca
               </Button>
@@ -214,18 +226,25 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
         onClose={() => setKonfirmasi(null)}
         judul={teksKonfirmasi.judul}
         lebar={420}
-        batal={<Button variant="outlined" color="inherit" onClick={() => setKonfirmasi(null)} sx={netral}>Kembali</Button>}
+        // Fokus awal pada tombol aman, yang dibacakan bersama keterangan akibatnya.
+        batal={(
+          <Button autoFocus aria-describedby={ID_KETERANGAN} variant="outlined" color="inherit" onClick={() => setKonfirmasi(null)} sx={netral}>
+            Kembali
+          </Button>
+        )}
         utama={(
           <Button
             variant="contained"
             onClick={() => jalankan(tindakanKonfirmasi)}
-            sx={{ backgroundColor: theme.admin.status.alpa, color: w.utamaTeks, '&:hover': { backgroundColor: theme.admin.status.alpa, filter: 'brightness(.92)' } }}
+            sx={teksKonfirmasi.merusak
+              ? { backgroundColor: theme.admin.status.alpa, color: w.utamaTeks, '&:hover': { backgroundColor: theme.admin.status.alpa, filter: 'brightness(.92)' } }
+              : undefined}
           >
             {teksKonfirmasi.tombol}
           </Button>
         )}
       >
-        <Typography variant="body2">{teksKonfirmasi.keterangan}</Typography>
+        <Typography id={ID_KETERANGAN} variant="body2" sx={{ overflowWrap: 'anywhere' }}>{teksKonfirmasi.keterangan(sasaran)}</Typography>
       </DialogDasbor>
     </>
   );
