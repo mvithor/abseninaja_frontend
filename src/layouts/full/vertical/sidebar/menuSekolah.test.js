@@ -35,21 +35,21 @@ const judulSemua = (menu) => menu.flatMap((item) => [
   ...(Array.isArray(item.children) ? judulSemua(item.children) : []),
 ]).filter(Boolean);
 
-const JUDUL_KEPALA = ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'Laporan Bulanan', 'PMB', 'Bantuan dan Sumber Data'];
+const JUDUL_KEPALA = ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'Laporan Bulanan', 'Laporan Kalender', 'PMB', 'Bantuan dan Sumber Data'];
 const FITUR_NYALA = ['lad', 'presensi_pegawai'];
 const FITUR_MATI = ['lad'];
 
 describe('menu kepala sekolah menurut fiturAktif', () => {
   const judul = (fitur) => judulSemua(susunMenuSekolah(kepala, { fiturAktif: fitur })).filter((j) => !j.startsWith('Dashboard'));
 
-  it('fitur nyala: kedelapan menu tampil berurutan, Kinerja Guru sesudah Murid Perlu Perhatian dan sebelum Kehadiran Pegawai (kontrol positif)', () => {
+  it('fitur nyala: kesembilan menu tampil berurutan, Kinerja Guru sesudah Murid Perlu Perhatian dan sebelum Kehadiran Pegawai (kontrol positif)', () => {
     assert.deepEqual(judul(FITUR_NYALA), JUDUL_KEPALA);
     assert.deepEqual(judul(['presensi_pegawai']), JUDUL_KEPALA);
   });
 
   it('fitur mati: Kehadiran Pegawai hilang dan menu lain tetap berurutan', () => {
     assert.deepEqual(judul(FITUR_MATI), JUDUL_KEPALA.filter((j) => j !== 'Kehadiran Pegawai'));
-    assert.deepEqual(judul(FITUR_MATI), ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Laporan Bulanan', 'PMB', 'Bantuan dan Sumber Data']);
+    assert.deepEqual(judul(FITUR_MATI), ['Ringkasan', 'Kehadiran Murid', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Laporan Bulanan', 'Laporan Kalender', 'PMB', 'Bantuan dan Sumber Data']);
   });
 
   it('Kinerja Guru tetap tampil pada fitur nyala maupun mati, tidak bergantung pada fitur apa pun, dengan tujuan yang sama', () => {

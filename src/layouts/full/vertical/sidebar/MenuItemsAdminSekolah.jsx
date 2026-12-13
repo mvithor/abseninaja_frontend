@@ -1,7 +1,7 @@
 import {
     IconBook2, IconBriefcase, IconBuilding, IconQrcode, IconScan, IconCalendarTime, 
     IconPhotoDown, IconFiles, IconSchool, IconWallet, IconDashboard, IconSettings, 
-    IconDownload, IconUsers, IconClock, IconMapPin, IconCategory, IconCalendarEvent, 
+    IconCalendarStats, IconDownload, IconUsers, IconClock, IconMapPin, IconCategory, IconCalendarEvent,
     IconChartBar, IconUser, IconBuildingArch, IconBooks, IconCategory2, IconCalendar, 
     IconBell, IconCoin, IconCreditCard, IconPoint, IconClipboardText, IconMessage,IconKey, 
     IconTemplate, IconBroadcast, IconClock2, IconTrophy, IconBrandWhatsapp, IconPhone, 
@@ -656,6 +656,12 @@ import {
         title: 'Agenda Akademik',
         icon: IconCalendarEvent,
         href: '/dashboard/admin-sekolah/agenda-akademik',
+    },
+    {
+        id: uniqueId(),
+        title: 'Laporan Kalender',
+        icon: IconCalendarStats,
+        href: '/dashboard/admin-sekolah/laporan-kalender',
     },
     {
         id: uniqueId(),

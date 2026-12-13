@@ -16,6 +16,8 @@ export const CAKUPAN = Object.freeze({
   kinerjaTugasPenilaian: 'kinerja-tugas-penilaian',
   // Laporan Bulanan punya batas laju sendiri di server (ringkasan dan PDF berbagi jatah).
   laporanBulanan: 'laporan-bulanan',
+  // Tiga Laporan Kalender (semua portal) berbagi satu jatah di server.
+  laporanKalender: 'laporan-kalender',
 });
 export const JEDA_BAWAAN_DETIK = 2;
 /** Batas wajar satu jam supaya header yang keliru tidak mengunci layar tanpa akhir. */

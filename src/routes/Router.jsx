@@ -40,6 +40,12 @@ const NotifikasiWali = Loadable(lazy(() => import('../views/apps/wali/Notifikasi
 const ProfilWali = Loadable(lazy(() => import('../views/apps/wali/ProfilWali')));
 const LainnyaWali = Loadable(lazy(() => import('../views/apps/wali/LainnyaWali')));
 
+// Laporan Kalender (pekan efektif, realisasi mengajar, kehadiran semester)
+const AdminSekolahLaporanKalender = Loadable(lazy(() => import('../views/apps/admin-sekolah/LaporanKalenderPage')));
+const WakaLaporanKalender = Loadable(lazy(() => import('../views/apps/waka-kurikulum/LaporanKalenderPage')));
+const KepsekLaporanKalender = Loadable(lazy(() => import('../views/apps/kepala-sekolah/LaporanKalenderPage')));
+const GuruLaporanKalender = Loadable(lazy(() => import('../views/apps/guru-sekolah/LaporanKalenderPage')));
+
 /* ****Dashboard Super Admin***** */
 const DashboardSuperAdmin = Loadable(lazy(() => import('../views/dashboard/SuperAdmin')));
 
@@ -648,6 +654,7 @@ const Router = [
                     { path: 'prestasi-Institusi/edit/:id', element: <PrestasiMadrasahEdit/> },
                     // Agenda Akademik
                     { path: 'agenda-akademik', element: <AgendaList/> },
+                    { path: 'laporan-kalender', element: <AdminSekolahLaporanKalender /> },
                     { path: 'presensi-pegawai', element: <GerbangFiturPresensi portalAsal="admin-sekolah"><PengaturanPresensiPegawai/></GerbangFiturPresensi> },
                     // Tambah dan ubah hanya lewat dialog; tautan lama ke halaman form dialihkan ke daftar.
                     { path: 'agenda-akademik/tambah', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
@@ -831,6 +838,7 @@ const Router = [
                     { path: '', element: <DashboardGuruSekolah /> },
                     // Perangkat Ajar
                     { path: 'perangkat-ajar', element: <PerangkatAjarSaya/> },
+                    { path: 'laporan-kalender', element: <GuruLaporanKalender /> },
                     // Arsip
                     { path: 'arsip', element: <ArsipGuru/> },
                 ]
@@ -869,6 +877,7 @@ const Router = [
                     { path: 'kinerja-guru', element: <KepsekKinerjaGuru /> },
                     { path: 'kehadiran-pegawai', element: <GerbangFiturPresensi portalAsal="kepala-sekolah"><KehadiranPegawai /></GerbangFiturPresensi> },
                     { path: 'laporan-bulanan', element: <KepsekLaporanBulanan /> },
+                    { path: 'laporan-kalender', element: <KepsekLaporanKalender /> },
                     { path: 'pmb', element: <KepsekPmb /> },
                     { path: 'bantuan', element: <KepsekBantuan /> },
                 ]
@@ -910,6 +919,7 @@ const Router = [
                     { path: 'deadline/edit/:id', element: <DeadlinePerangkatAjarEdit/> },
                     // Arsip Perangkat Ajar
                     { path: 'arsip', element: <ArsipPerangkatAjarList/> },
+                    { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
                 ]
             },
             {
