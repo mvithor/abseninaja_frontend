@@ -60,17 +60,27 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
     return () => window.removeEventListener('keydown', tekan);
   }, [ponsel]);
 
-  // "Batal" atau Esc di ponsel: fokus kembali ke pemicunya.
-  const tadinyaCari = useRef(false);
+  // Layar melebar saat mode cari terbuka: keadaannya dilepas supaya tidak muncul sendiri saat menyempit lagi.
   useEffect(() => {
-    if (tadinyaCari.current && !modeCariPonsel) tombolCari.current?.focus();
-    tadinyaCari.current = modeCariPonsel;
+    if (!ponsel) setCariPonsel(false);
+  }, [ponsel]);
+
+  // "Batal" atau Esc di ponsel: fokus kembali ke pemicunya. Sesudah memilih hasil, halaman tujuan yang dipakai.
+  const kembalikanFokusRef = useRef(false);
+  const tutupCari = (kembalikanFokus) => {
+    kembalikanFokusRef.current = kembalikanFokus;
+    setCariPonsel(false);
+  };
+  useEffect(() => {
+    if (modeCariPonsel || !kembalikanFokusRef.current) return;
+    kembalikanFokusRef.current = false;
+    tombolCari.current?.focus();
   }, [modeCariPonsel]);
 
   if (modeCariPonsel) {
     return (
       <Bilah>
-        <PencarianAdmin ref={kolomCari} menuItems={menuItems} penuh onTutup={() => setCariPonsel(false)} />
+        <PencarianAdmin ref={kolomCari} menuItems={menuItems} penuh onTutup={tutupCari} />
       </Bilah>
     );
   }
