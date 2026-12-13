@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { IconAlertOctagon } from '@tabler/icons-react';
-import { permukaanKacaRingan } from 'src/components/glass/glassGaya';
 import { permukaanGlassPil } from 'src/components/glass/gayaDasbor';
 import { useGlass } from 'src/components/glass/glassContext';
 
@@ -36,7 +35,7 @@ LencanaDarurat.propTypes = { jumlah: PropTypes.number.isRequired, aktif: PropTyp
 // Desktop: tombol 64px (kotak ikon, judul, keterangan). < 900px keterangan disembunyikan.
 // < 600px: 3 segmen tetap (ikon + label pendek), tidak bergulir, supaya lencana darurat tetap terlihat.
 // `penanda`: { [kode]: jumlah pengaduan darurat aktif }.
-// Gaya referensi (di panggung kaca): bilah pil seperti menu atas referensi. Tab aktif = pil putih berbayang.
+// Gaya referensi (di panggung kaca): bilah pil seperti menu atas referensi. Tab aktif = pil berwarna.
 const PemilihBagianPil = ({ bagianList, value, onChange, penanda }) => (
   <Box
     role="tablist"
@@ -75,8 +74,7 @@ const PemilihBagianPil = ({ bagianList, value, onChange, penanda }) => (
             fontSize: '0.9375rem',
             fontWeight: aktif ? 600 : 500,
             color: aktif ? 'text.primary' : 'text.secondary',
-            bgcolor: aktif ? (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff') : 'transparent',
-            boxShadow: aktif && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.14)' : 'none',
+            bgcolor: aktif ? 'primary.light' : 'transparent',
             transition: 'background-color .2s, color .2s, box-shadow .2s',
             '&:hover': { color: 'text.primary' },
             '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
@@ -141,22 +139,6 @@ const PemilihBagianDashboard = ({ bagianList, value, onChange, penanda = {} }) =
             color: aktif ? 'primary.contrastText' : 'text.primary',
             transition: 'background-color .15s, border-color .15s',
             '&:hover': { borderColor: 'primary.main' },
-            // Gaya kaca: tab tidak aktif = permukaan kaca; aktif = gradien ungu pekat (teks putih ≥ 4,5:1) + cahaya.
-            ...(glass && {
-              borderRadius: '16px',
-              transition: 'transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s, border-color .25s',
-              ...(aktif
-                ? {
-                    background: 'linear-gradient(135deg, #6563E8 0%, #4A48C8 100%)',
-                    border: '1px solid rgba(255,255,255,0.35)',
-                    boxShadow: '0 14px 30px rgba(94,92,230,0.40), inset 0 1px 0 rgba(255,255,255,0.28)',
-                  }
-                : permukaanKacaRingan(theme)),
-              '&:hover': {
-                transform: 'translateY(-2px)',
-                borderColor: aktif ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,1)',
-              },
-            }),
             '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
           })}
         >

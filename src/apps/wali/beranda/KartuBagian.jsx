@@ -20,7 +20,7 @@ const KartuBagian = ({ ikon, aksen, judul, ringkas, tanya, lengkap, perluDiperba
       p: 2,
       textAlign: 'left',
       ...permukaanDasborRingan(theme),
-      borderRadius: '24px',
+      borderRadius: '12px',
       ...(lengkap && { borderColor: `${aksen}66` }),
       transition: 'transform .15s ease, box-shadow .15s ease',
       '&:active': { transform: 'scale(0.985)' },
@@ -48,7 +48,7 @@ const KartuBagian = ({ ikon, aksen, judul, ringkas, tanya, lengkap, perluDiperba
     ) : (
       <Box
         aria-hidden
-        sx={(theme) => ({
+        sx={{
           width: 36,
           height: 36,
           borderRadius: '50%',
@@ -56,9 +56,10 @@ const KartuBagian = ({ ikon, aksen, judul, ringkas, tanya, lengkap, perluDiperba
           placeItems: 'center',
           flexShrink: 0,
           color: 'text.primary',
-          bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-          boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 3px 10px rgba(76,84,180,0.12)',
-        })}
+          bgcolor: 'background.paper',
+          border: '1px solid',
+          borderColor: 'divider',
+        }}
       >
         <IconArrowUpRight size={18} stroke={1.7} />
       </Box>

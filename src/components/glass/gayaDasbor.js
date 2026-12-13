@@ -1,8 +1,8 @@
 import { permukaanGlass } from './glassGaya';
 
 // Gaya visual dashboard bersama (Waka Kurikulum & Guru BK). Referensi: docunentation/dashboard waka/wakadas.png.
-// Kartu bersudut besar, ikon garis, angka besar, aksen ungu bergaris untuk elemen yang disorot.
-export const RADIUS_DASBOR = '28px';
+// Kartu solid, ikon garis, angka besar, aksen ungu bergaris untuk elemen yang disorot.
+export const RADIUS_DASBOR = '12px';
 export const UNGU = '#7C7AF5';
 export const UNGU_TUA = '#5E5CE6';
 
@@ -49,32 +49,21 @@ export const batasAtasSumbu = (maks) => {
 /** Warna teks ungu untuk label yang disorot. */
 export const unguTeks = (mode) => (mode === 'dark' ? '#B4B3FF' : '#5E5CE6');
 
-/** Bilah pil kaca (navigasi tab gaya referensi). */
+/** Bilah pil (navigasi tab gaya referensi). */
 export const permukaanGlassPil = (theme) => ({ ...permukaanGlass(theme), borderRadius: '999px' });
 
-/**
- * Permukaan kartu gaya referensi TANPA backdrop-filter, untuk halaman ponsel yang panjang digulir (portal
- * orang tua). Isi lebih pekat (88%) sebagai ganti blur, supaya teks tetap ≥ 4,5:1 di atas latar panggung.
- */
-export const permukaanDasborRingan = (theme) => {
-  const gelap = theme.palette.mode === 'dark';
-  return {
-    backgroundColor: gelap ? 'rgba(34,41,66,0.9)' : 'rgba(255,255,255,0.88)',
-    backgroundImage: 'none',
-    border: `1px solid ${gelap ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)'}`,
-    boxShadow: gelap ? '0 8px 26px rgba(0,0,0,0.32)' : '0 8px 26px rgba(76,84,180,0.11)',
-  };
-};
+/** Permukaan kartu portal orang tua. */
+export const permukaanDasborRingan = permukaanGlass;
 
-/** Ubin ikon putih berbayang lembut dengan ikon berwarna (pola ikon kartu referensi). */
+/** Ubin ikon bergaris dengan ikon berwarna (pola ikon kartu referensi). */
 export const ubinIkon = (theme, warna, ukuran = 48) => ({
   width: ukuran,
   height: ukuran,
   flexShrink: 0,
-  borderRadius: `${Math.round(ukuran * 0.3)}px`,
+  borderRadius: `${Math.min(Math.round(ukuran * 0.3), 12)}px`,
   display: 'grid',
   placeItems: 'center',
   color: warna,
-  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-  boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 12px rgba(76,84,180,0.12)',
+  bgcolor: theme.palette.background.paper,
+  border: `1px solid ${theme.palette.divider}`,
 });

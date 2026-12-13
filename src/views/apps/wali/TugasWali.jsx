@@ -25,11 +25,11 @@ export const KartuTugas = ({ t, onBuka, timeZone }) => {
         textAlign: 'left',
         gap: 1.5,
         p: 1.75,
-        borderRadius: '20px',
-        bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)',
+        borderRadius: '12px',
+        bgcolor: 'background.paper',
         border: '1px solid',
-        borderColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(110,122,170,0.14)',
-        '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff' },
+        borderColor: 'divider',
+        '&:hover': { bgcolor: 'action.hover' },
         '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.light}` },
       })}
     >

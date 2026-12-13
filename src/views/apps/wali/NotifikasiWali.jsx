@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Button, ButtonBase, CircularProgress, FormControlLabel, Switch, Typography } from '@mui/material';
 import { IconBellOff, IconChecks, IconClipboardList, IconInfoCircle } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { lavender, ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
+import { ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
 import { formatWaktu, TAB_NOTIF } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useNotifikasi, useNotifSummary, useTandaiNotif } from 'src/components/wali-mobile/useMobileWali';
@@ -34,18 +34,17 @@ const ItemNotif = ({ n, timeZone, onBaca }) => {
       <ButtonBase
         onClick={klik}
         aria-expanded={tujuan ? undefined : buka}
-        sx={(theme) => ({
+        sx={{
           width: '100%',
           justifyContent: 'flex-start',
           alignItems: 'flex-start',
           textAlign: 'left',
           gap: 1.5,
           p: 1.5,
-          borderRadius: '20px',
-          bgcolor: n.read_at ? 'transparent' : theme.palette.mode === 'dark' ? 'rgba(124,122,245,0.14)' : '#fff',
-          boxShadow: !n.read_at && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.10)' : 'none',
-          '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : lavender(theme.palette.mode) },
-        })}
+          borderRadius: '12px',
+          bgcolor: n.read_at ? 'transparent' : 'primary.light',
+          '&:hover': { bgcolor: 'action.hover' },
+        }}
       >
         <Box aria-hidden sx={(theme) => ubinIkon(theme, n.type === 'TASK' ? UNGU_TUA : '#1864AB', 44)}>
           <Ikon size={22} />

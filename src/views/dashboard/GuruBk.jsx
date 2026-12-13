@@ -184,18 +184,13 @@ const DashboardGuruBk = () => {
                         key={k.id}
                         size="small"
                         label={k.nama}
-                        sx={(theme) => ({
+                        sx={{
                           fontWeight: 500,
-                          bgcolor:
-                            theme.palette.mode === "dark"
-                              ? "rgba(255,255,255,0.1)"
-                              : "#fff",
+                          bgcolor: "background.paper",
+                          border: "1px solid",
+                          borderColor: "divider",
                           color: "text.primary",
-                          boxShadow:
-                            theme.palette.mode === "dark"
-                              ? "none"
-                              : "0 2px 8px rgba(76,84,180,0.10)",
-                        })}
+                        }}
                       />
                     ))
                   ) : (

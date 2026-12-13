@@ -20,7 +20,7 @@ const TAB = [
 ];
 
 const Orang = ({ nama, url, keterangan }) => (
-  <Box component="li" sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)', minWidth: 0 })}>
+  <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', bgcolor: 'action.hover', minWidth: 0 }}>
     {url ? <Box component="img" src={url} alt="" sx={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} /> : <AvatarInisial nama={nama} />}
     <Box sx={{ minWidth: 0 }}>
       <Typography noWrap sx={{ fontWeight: 600, fontSize: 15 }}>{nama}</Typography>

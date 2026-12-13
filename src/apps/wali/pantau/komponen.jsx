@@ -77,7 +77,7 @@ export const JudulHalaman = ({ judul, sub, kembali, aksi }) => {
         <Button
           onClick={() => (typeof kembali === 'string' ? navigate(kembali) : navigate(-1))}
           startIcon={<IconArrowLeft size={20} />}
-          sx={(theme) => ({ mb: 1.5, minHeight: 44, px: 2, borderRadius: '999px', fontWeight: 600, color: 'text.primary', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff', '&:hover': { color: 'text.primary', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff' } })}
+          sx={{ mb: 1.5, minHeight: 44, px: 2, borderRadius: '999px', fontWeight: 600, color: 'text.primary', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', '&:hover': { color: 'text.primary', bgcolor: 'action.hover' } }}
         >
           Kembali
         </Button>
@@ -120,8 +120,7 @@ export const PilihAnak = ({ daftar, terpilih, onPilih }) => (
             pr: 2,
             borderRadius: '999px',
             justifyContent: 'flex-start',
-            bgcolor: aktif ? (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff') : 'transparent',
-            boxShadow: aktif && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.16)' : 'none',
+            bgcolor: aktif ? 'primary.light' : 'transparent',
             color: aktif ? 'text.primary' : 'text.secondary',
             '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.light}`, outlineOffset: 2 },
           })}
@@ -242,7 +241,7 @@ Kosong.propTypes = { children: PropTypes.node, ikon: PropTypes.elementType };
 export const KeadaanPantau = ({ query, children, kosong, pesanKosong, ikonKosong, tinggi = 160, bingkai = false, judul }) => {
   const bungkus = (isi) => (bingkai ? <KartuWali judul={judul}>{isi}</KartuWali> : isi);
   if (query.sesi && query.sesi !== 'aktif') return <KartuSesiPantau sesi={query.sesi} pesan={query.pesanSesi} />;
-  if (query.isPending) return bungkus(<Skeleton variant="rounded" height={tinggi} sx={{ borderRadius: '20px' }} />);
+  if (query.isPending) return bungkus(<Skeleton variant="rounded" height={tinggi} sx={{ borderRadius: '12px' }} />);
   if (query.isError) {
     const jenis = jenisGalatMobile(query.error);
     if (jenis === 'tanpa-sesi') return <KartuSesiPantau sesi="kosong" />;
@@ -274,7 +273,7 @@ KeadaanPantau.propTypes = {
 export const KotakAngka = ({ label, nilai, nada = 'netral', sub }) => {
   const [fg, bg] = warnaNada(nada);
   return (
-    <Box sx={(theme) => ({ p: 1.75, borderRadius: '20px', bgcolor: theme.palette.mode === 'dark' ? alpha(fg, 0.22) : bg, minWidth: 0 })}>
+    <Box sx={(theme) => ({ p: 1.75, borderRadius: '12px', bgcolor: theme.palette.mode === 'dark' ? alpha(fg, 0.22) : bg, minWidth: 0 })}>
       <Typography sx={(theme) => ({ fontSize: 13, fontWeight: 600, color: theme.palette.mode === 'dark' ? alpha('#fff', 0.85) : fg })}>{label}</Typography>
       <Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>{nilai}</Typography>
       {sub && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{sub}</Typography>}

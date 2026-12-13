@@ -84,13 +84,13 @@ const DashboardGuruSekolah = () => {
             <Grid container spacing={JARAK}>
               <Grid size={{ xs: 12, lg: 8 }}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: JARAK, mb: JARAK }}>
-                  {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={200} sx={{ borderRadius: '28px' }} />)}
+                  {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={200} sx={{ borderRadius: '12px' }} />)}
                 </Box>
-                <Skeleton variant="rounded" height={460} sx={{ borderRadius: '28px' }} />
+                <Skeleton variant="rounded" height={460} sx={{ borderRadius: '12px' }} />
               </Grid>
               <Grid size={{ xs: 12, lg: 4 }}>
-                <Skeleton variant="rounded" height={420} sx={{ borderRadius: '28px', mb: JARAK }} />
-                <Skeleton variant="rounded" height={420} sx={{ borderRadius: '28px' }} />
+                <Skeleton variant="rounded" height={420} sx={{ borderRadius: '12px', mb: JARAK }} />
+                <Skeleton variant="rounded" height={420} sx={{ borderRadius: '12px' }} />
               </Grid>
             </Grid>
           ) : semesterKosong ? (

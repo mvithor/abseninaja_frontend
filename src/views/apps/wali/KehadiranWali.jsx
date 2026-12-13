@@ -85,7 +85,7 @@ const RiwayatMapel = ({ bulan, jumlahAnak }) => {
             {d.global?.length ? (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                 {d.global.map((g) => (
-                  <Box key={g.id} sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.75, py: 0.5, borderRadius: '999px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : '#fff' })}>
+                  <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.75, py: 0.5, borderRadius: '999px', bgcolor: 'action.hover' }}>
                     <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{formatTanggal(g.tanggal)}</Typography>
                     <ChipStatus nada={nadaKehadiran(g.keterangan)}>{rapikanStatus(g.keterangan)}</ChipStatus>
                   </Box>
@@ -100,7 +100,7 @@ const RiwayatMapel = ({ bulan, jumlahAnak }) => {
             {d.mapel?.length ? (
               <Box sx={{ display: 'grid', gap: 1.5 }}>
                 {d.mapel.map((h) => (
-                  <Box key={h.tanggal} sx={(theme) => ({ p: 1.5, borderRadius: '18px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.7)' })}>
+                  <Box key={h.tanggal} sx={{ p: 1.5, borderRadius: '12px', bgcolor: 'action.hover' }}>
                     <Typography sx={{ fontWeight: 700, fontSize: 14, color: 'text.secondary', mb: 0.75 }}>{formatTanggal(h.tanggal, { hari: true })}</Typography>
                     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.75 }}>
                       {h.items.map((it) => (

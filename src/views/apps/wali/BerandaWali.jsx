@@ -33,7 +33,7 @@ const KehadiranHariIni = () => {
         {(d) => (
           <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: d.anak.length > 1 ? 'repeat(2, minmax(0, 1fr))' : '1fr' } }}>
             {d.anak.map((a) => (
-              <Box key={a.siswa_id} sx={(theme) => ({ p: 1.75, borderRadius: '20px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.75)', border: '1px solid', borderColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(110,122,170,0.14)' })}>
+              <Box key={a.siswa_id} sx={{ p: 1.75, borderRadius: '12px', bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
                   <AvatarInisial nama={a.nama} />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -180,7 +180,7 @@ const IsianDataRingkas = () => {
       <Box sx={(theme) => ({ mt: 1.5, height: 10, borderRadius: '999px', bgcolor: lavender(theme.palette.mode, true), overflow: 'hidden' })}>
         <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: '999px', ...isiBergaris, transition: 'width .6s' }} />
       </Box>
-      <Button component={RouterLink} to={URL_DATA_ANAK} fullWidth endIcon={<IconArrowRight size={18} />} sx={(theme) => ({ mt: 1.75, minHeight: 48, borderRadius: '999px', fontWeight: 700, color: 'text.primary', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff', boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 14px rgba(76,84,180,0.10)', '&:hover': { color: 'text.primary', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff' } })}>
+      <Button component={RouterLink} to={URL_DATA_ANAK} fullWidth endIcon={<IconArrowRight size={18} />} sx={{ mt: 1.75, minHeight: 48, borderRadius: '999px', fontWeight: 700, color: 'text.primary', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', '&:hover': { color: 'text.primary', bgcolor: 'action.hover' } }}>
         {lengkap >= total ? 'Lihat isian' : 'Lanjutkan mengisi'}
       </Button>
     </KartuWali>

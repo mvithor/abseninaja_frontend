@@ -24,7 +24,7 @@ const GaugeKelengkapanCard = ({ data, isLoading, onBuka }) => {
       onPanah={() => onBuka('belum_unggah')}
     >
       {isLoading ? (
-        <Skeleton variant="rounded" height={300} sx={{ borderRadius: '20px' }} />
+        <Skeleton variant="rounded" height={300} sx={{ borderRadius: '12px' }} />
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
           <GaugeRuas persen={pct} keterangan={`${terunggah(r)} dari ${r?.total ?? 0} dokumen`} />
