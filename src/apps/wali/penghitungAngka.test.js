@@ -1,7 +1,8 @@
 // Pengisi angka (jarak, waktu tempuh, tanggungan): angka yang diketik harus sampai apa adanya, dalam rentang aturan server.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
+import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { validasiBagian } from '../../components/wali-data/waliConfig.js';
 
 let m;
 before(async () => { m = await muatModulUji({ angka: 'src/apps/wali/masukan/PenghitungAngka.jsx' }); });
@@ -9,10 +10,9 @@ before(async () => { m = await muatModulUji({ angka: 'src/apps/wali/masukan/Peng
 const buat = (awal, props) => {
   const hasil = { nilai: awal };
   const r = renderDangkal(m.angka.default, {});
-  const isian = () => {
-    const pohon = r.render({ ...props, nilai: hasil.nilai, onChange: (v) => { hasil.nilai = v; }, satuan: 'km', aksen: '#000', label: 'jarak' });
-    return cariSemua(pohon, (el) => el.props.component === 'input')[0];
-  };
+  const pohon = () => r.render({ ...props, nilai: hasil.nilai, onChange: (v) => { hasil.nilai = v; }, satuan: 'km', aksen: '#000', label: 'jarak' });
+  const isian = () => cariSemua(pohon(), (el) => el.props.component === 'input')[0];
+  hasil.pesan = () => teksPohon(cariSemua(pohon(), (el) => el.props.role === 'alert')[0] ?? '');
   hasil.tampil = () => isian().props.value;
   hasil.ketik = (...teks) => teks.forEach((t) => { isian().props.onChange({ target: { value: t } }); });
   hasil.keluar = () => isian().props.onBlur();
@@ -58,9 +58,23 @@ describe('PenghitungAngka', () => {
     assert.equal(b.nilai, 300);
   });
 
-  it('kolom bilangan bulat tidak menerima desimal', () => {
+  // Sebelumnya "1,5" menjadi 15 tanpa pemberitahuan (pemisah dibuang). Sekarang nilai disimpan apa adanya supaya validasi
+  // menolaknya, dan kolom mengatakan sebabnya.
+  it('kolom bilangan bulat: desimal tidak diubah diam-diam, ditandai, dan tidak bisa lolos', () => {
     const a = buat(4, { min: 1, max: 15 });
-    a.ketik('1,5');
-    assert.equal(a.nilai, 15);
+    a.ketik('1', '1,', '1,5');
+    assert.equal(a.nilai, 1.5);
+    assert.equal(a.tampil(), '1,5');
+    assert.equal(a.pesan(), 'Isi dengan bilangan bulat');
+    a.keluar();
+    assert.deepEqual([a.nilai, a.tampil()], [1.5, '1,5'], 'keluar dari kolom tidak membulatkan');
+    assert.ok(validasiBagian('ekonomi', { tanggungan: a.nilai }).tanggungan);
+    a.ketik('15');
+    assert.deepEqual([a.nilai, a.pesan()], [15, '']);
+  });
+
+  it('nilai bukan bulat yang dipulihkan dari draf tetap ditandai', () => {
+    const a = buat(1.5, { min: 1, max: 15 });
+    assert.deepEqual([a.tampil(), a.pesan()], ['1,5', 'Isi dengan bilangan bulat']);
   });
 });

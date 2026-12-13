@@ -14,12 +14,21 @@ const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAta
   const [ketikan, setKetikan] = useState(null);
   const desimal = langkah % 1 !== 0;
   const angka = Number.isFinite(Number(nilai)) && nilai !== '' ? Number(nilai) : min;
+  // Kolom bulat yang diisi desimal dibiarkan apa adanya (validasi menolaknya), tidak diubah diam-diam menjadi angka lain.
+  const bukanBulat = !desimal && nilai !== '' && (!Number.isInteger(Number(nilai)) || /[.,]/.test(ketikan ?? ''));
   const jepit = (n) => Math.min(batasAtas, Math.max(batasBawah, Number(n.toFixed(desimal ? 1 : 0))));
   const atur = (n) => {
     setKetikan(null);
     onChange(jepit(bulat(n, langkah)));
   };
   const ketik = (teks) => {
+    if (!desimal && /[.,]/.test(teks)) {
+      const apaAdanya = teks.replace(/[^0-9.,]/g, '');
+      const n = Number(apaAdanya.replace(',', '.'));
+      setKetikan(apaAdanya);
+      onChange(Number.isFinite(n) ? n : apaAdanya);
+      return;
+    }
     let mentah = teks.replace(',', '.').replace(desimal ? /[^0-9.]/g : /[^0-9]/g, '');
     const titik = mentah.indexOf('.');
     if (titik >= 0) mentah = `${mentah.slice(0, titik)}.${mentah.slice(titik + 1).replace(/\./g, '').slice(0, 1)}`;
@@ -59,7 +68,9 @@ const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAta
             aria-label={label}
             onChange={(e) => ketik(e.target.value)}
             // Keluar dari kolom hanya merapikan ke rentang server; angka yang diketik tidak dipaksa ke kelipatan slider.
+            aria-invalid={bukanBulat}
             onBlur={() => {
+              if (bukanBulat) return;
               setKetikan(null);
               onChange(jepit(angka));
             }}
@@ -80,6 +91,11 @@ const PenghitungAngka = ({ nilai, onChange, min, max, batasBawah = min, batasAta
           <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.9375rem' }}>
             {satuan}
           </Typography>
+          {bukanBulat && (
+            <Typography role="alert" sx={{ fontSize: '0.875rem', fontWeight: 600, color: 'error.dark' }}>
+              Isi dengan bilangan bulat
+            </Typography>
+          )}
         </Box>
         <IconButton aria-label={`Tambah ${label}`} onClick={() => atur(angka + langkah)} disabled={angka >= batasAtas} sx={tombol}>
           <IconPlus size={24} />
