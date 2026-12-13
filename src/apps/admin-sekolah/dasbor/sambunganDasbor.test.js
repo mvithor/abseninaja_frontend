@@ -77,6 +77,10 @@ describe('halaman dasbor (render nyata)', () => {
   ];
   const LENGKAP = [
     ...DASAR,
+    [['pengumuman-admin', 'daftar'], [{
+      id: 1, judul: 'Pembagian rapor', tujuan: ['wali'], cakupan: 'semua', status: 'terkirim', terkirimAt: '2027-01-24T01:00:00Z',
+      jadwalKirimAt: null, penerima: 1080, dibaca: 810,
+    }]],
     [['dasbor', 'ringkasan'], { tanggal: '2027-01-25', dihitungPada: '2027-01-25T04:30:00Z', hariIni: hari('2027-01-25', 990), seri: [hari('2027-01-18', 994), hari('2027-01-25', 990)], pembanding: hari('2027-01-18', 994) }],
     [['dasbor', 'peta'], {
       hari: [{ tanggal: '2027-01-18', lengkap: true }, { tanggal: '2027-01-19', lengkap: false }],
@@ -98,7 +102,10 @@ describe('halaman dasbor (render nyata)', () => {
       /Menampilkan 8 dari 12 sesi/,
       /8 dari 10 kelas/, /Sedikit 0-1 2-3 4-5 6-7 8\+ Banyak/,
     ]) assert.match(isi, harus);
-    const urutan = ['Perlu ditindaklanjuti', 'Sesi mengajar hari ini', 'Rincian kehadiran murid hari ini', 'Kelas yang perlu dicek'].map((j) => isi.indexOf(j));
+    const urutan = [
+      'Perlu ditindaklanjuti', 'Sesi mengajar hari ini', 'Rincian kehadiran murid hari ini', 'Kelas yang perlu dicek', 'Pengumuman sekolah', 'Pembagian rapor',
+    ].map((j) => isi.indexOf(j));
+    assert.ok(urutan.every((posisi) => posisi >= 0));
     assert.deepEqual(urutan, [...urutan].sort((a, b) => a - b));
     assert.doesNotMatch(isi, /Data belum tersedia/);
     // Peta panas: satu perhentian Tab, sel kosong bertanda (bukan 0).

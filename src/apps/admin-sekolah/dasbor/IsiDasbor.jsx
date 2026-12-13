@@ -9,7 +9,7 @@ import PerluDitindaklanjuti from './blok/PerluDitindaklanjuti.jsx';
 import SesiMengajar from './blok/SesiMengajar.jsx';
 import RincianKehadiran from './blok/RincianKehadiran.jsx';
 import KelasPerluDicek from './blok/KelasPerluDicek.jsx';
-import SlotPengumuman from './SlotPengumuman.jsx';
+import KartuPengumuman from '../pengumuman/KartuPengumuman.jsx';
 import { PenyediaToast } from './umum/Toast.jsx';
 import { PONSEL } from './umum/layar.js';
 
@@ -38,7 +38,7 @@ const IsiDasbor = () => {
           <Box sx={kolom}>
             <RincianKehadiran />
             <KelasPerluDicek />
-            <SlotPengumuman />
+            <KartuPengumuman />
           </Box>
         </Box>
       </Box>

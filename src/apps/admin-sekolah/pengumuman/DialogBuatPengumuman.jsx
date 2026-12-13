@@ -21,7 +21,7 @@ import {
   petaGalat, teksPratinjau, validasiIsian,
 } from './aturan.js';
 import { KUNCI_DAFTAR, kirimPengumuman, opsiPratinjau } from './api.js';
-import Lembar from './Lembar.jsx';
+import DialogDasbor from '../dasbor/umum/DialogDasbor.jsx';
 import { GalatIsian } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
 
@@ -144,26 +144,24 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const gayaIsian = { '& .MuiOutlinedInput-root.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: theme.admin.status.alpa } };
 
   return (
-    <Lembar
+    <DialogDasbor
       open={open}
-      onClose={() => { if (!mengirim) onClose(); }}
+      onClose={onClose}
+      sibuk={mengirim}
       judul="Buat pengumuman"
-      idJudul="pgm-judul-dialog"
       galat={galatUmum ? <GalatIsian pesan={galatUmum} /> : null}
-      aksi={(
-        <>
-          <Button variant="outlined" color="inherit" onClick={onClose} disabled={mengirim} sx={{ borderColor: w.garis }}>Batal</Button>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={kirim}
-            disabled={mengirim}
-            startIcon={mengirim ? <CircularProgress size={16} color="inherit" /> : null}
-            sx={{ '&.Mui-disabled': { opacity: 0.55, color: w.utamaTeks, backgroundColor: w.utama } }}
-          >
-            {terjadwal ? 'Jadwalkan' : 'Kirim pengumuman'}
-          </Button>
-        </>
+      batal={<Button variant="outlined" color="inherit" onClick={onClose} disabled={mengirim} sx={{ borderColor: w.garis }}>Batal</Button>}
+      utama={(
+        <Button
+          variant="contained"
+          color="primary"
+          onClick={kirim}
+          disabled={mengirim}
+          startIcon={mengirim ? <CircularProgress size={16} color="inherit" /> : null}
+          sx={{ '&.Mui-disabled': { opacity: 0.55, color: w.utamaTeks, backgroundColor: w.utama } }}
+        >
+          {terjadwal ? 'Jadwalkan' : 'Kirim pengumuman'}
+        </Button>
       )}
     >
       <Box ref={isiRef} sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, pt: 0.5 }}>
@@ -345,7 +343,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
           </Box>
         </Box>
       </Box>
-    </Lembar>
+    </DialogDasbor>
   );
 };
 

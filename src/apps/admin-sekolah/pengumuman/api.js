@@ -16,10 +16,15 @@ export const ulangPengumuman = (jumlahGagal, galat) => {
   return jumlahGagal < 2;
 };
 
+/** Endpoint yang belum terpasang (404) tidak ditanya ulang saat jendela difokuskan atau jaringan tersambung lagi. */
+const selainBelumAda = (kueri) => kueri.state.error?.response?.status !== 404;
+
 export const opsiDaftar = (klien) => ({
   queryKey: [...KUNCI_DAFTAR],
   queryFn: async () => bacaDaftar((await klien.get(`${JALUR_PENGUMUMAN}?halaman=1&per_halaman=${JUMLAH_TERBARU}`)).data),
   retry: ulangPengumuman,
+  refetchOnWindowFocus: selainBelumAda,
+  refetchOnReconnect: selainBelumAda,
   staleTime: 30 * 1000,
 });
 

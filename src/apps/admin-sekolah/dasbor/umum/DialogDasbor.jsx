@@ -8,7 +8,8 @@ export const PeganganLembar = () => (
   <Box aria-hidden sx={{ width: 36, height: 4, borderRadius: '6px', bgcolor: 'divider', mx: 'auto', mt: 1, flexShrink: 0 }} />
 );
 
-const DialogDasbor = ({ open, onClose, judul, keterangan, batal, utama, sibuk = false, lebar = 540, children }) => {
+/** `utama` boleh berisi beberapa tombol (fragment). `galat` tetap terlihat di atas tombol walau isi digulir. */
+const DialogDasbor = ({ open, onClose, judul, keterangan, batal, utama, galat, sibuk = false, lebar = 540, children }) => {
   const id = useId();
   const ponsel = usePonsel();
   const theme = useTheme();
@@ -36,14 +37,18 @@ const DialogDasbor = ({ open, onClose, judul, keterangan, batal, utama, sibuk = 
       }}
     >
       {ponsel && <PeganganLembar />}
-      <DialogTitle id={id} sx={{ pb: keterangan ? 0.5 : 2 }}>{judul}</DialogTitle>
+      <DialogTitle id={id} sx={{ pb: keterangan ? 0.5 : 2, overflowWrap: 'anywhere' }}>{judul}</DialogTitle>
       {keterangan && <Typography variant="body2" color="text.secondary" sx={{ px: 3, pb: 1.5 }}>{keterangan}</Typography>}
       <DialogContent>{children}</DialogContent>
+      {galat && <Box sx={{ px: 3, pt: 1, flexShrink: 0 }}>{galat}</Box>}
       {(batal || utama) && (
         <DialogActions
-          sx={ponsel
-            ? { flexDirection: 'column-reverse', gap: 1, p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))', '& > :not(style)': { m: '0 !important', width: '100%' } }
-            : { px: 3, pb: 2.5, gap: 1 }}
+          sx={{
+            flexWrap: 'wrap', gap: 1, '& .MuiButton-root': { minHeight: 40 },
+            ...(ponsel
+              ? { flexDirection: 'column-reverse', alignItems: 'stretch', flexWrap: 'nowrap', p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))', '& > :not(style)': { m: '0 !important', width: '100%' } }
+              : { px: 3, pb: 2.5 }),
+          }}
         >
           {batal}
           {utama}
@@ -60,6 +65,7 @@ DialogDasbor.propTypes = {
   keterangan: PropTypes.string,
   batal: PropTypes.node,
   utama: PropTypes.node,
+  galat: PropTypes.node,
   sibuk: PropTypes.bool,
   lebar: PropTypes.number,
   children: PropTypes.node,
