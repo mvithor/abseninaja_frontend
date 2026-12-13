@@ -120,6 +120,7 @@ const PemilihBagianDashboard = ({ bagianList, value, onChange, penanda = {} }) =
           role="tab"
           aria-selected={aktif}
           aria-label={jumlah ? `${b.label}, ${jumlah} pengaduan darurat` : b.label}
+          title={b.keterangan}
           onClick={() => onChange(b.kode)}
           sx={(theme) => ({
             position: 'relative',

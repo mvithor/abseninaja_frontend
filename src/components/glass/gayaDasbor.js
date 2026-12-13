@@ -1,3 +1,4 @@
+import { lighten } from '@mui/material/styles';
 import { permukaanGlass } from './glassGaya';
 
 // Gaya visual dashboard bersama (Waka Kurikulum & Guru BK). Referensi: docunentation/dashboard waka/wakadas.png.
@@ -49,6 +50,12 @@ export const batasAtasSumbu = (maks) => {
 /** Warna teks ungu untuk label yang disorot. */
 export const unguTeks = (mode) => (mode === 'dark' ? '#B4B3FF' : '#5E5CE6');
 
+/**
+ * Merah untuk tulisan di permukaan solid. Di mode gelap `error.dark` (bahkan `error.main`) tidak mencapai 4,5:1
+ * di atas latar hover, sehingga dicerahkan.
+ */
+export const merahTeks = (palette) => (palette.mode === 'dark' ? lighten(palette.error.main, 0.2) : palette.error.dark);
+
 /** Bilah pil (navigasi tab gaya referensi). */
 export const permukaanGlassPil = (theme) => ({ ...permukaanGlass(theme), borderRadius: '999px' });
 
@@ -63,7 +70,8 @@ export const ubinIkon = (theme, warna, ukuran = 48) => ({
   borderRadius: `${Math.min(Math.round(ukuran * 0.3), 12)}px`,
   display: 'grid',
   placeItems: 'center',
-  color: warna,
+  // Warna aksen dipilih untuk latar terang; di mode gelap dicerahkan supaya terbaca di atas paper.
+  color: theme.palette.mode === 'dark' ? lighten(warna, 0.5) : warna,
   bgcolor: theme.palette.background.paper,
   border: `1px solid ${theme.palette.divider}`,
 });
