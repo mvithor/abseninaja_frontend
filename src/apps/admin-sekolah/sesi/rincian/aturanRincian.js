@@ -8,9 +8,6 @@ import {
 
 const tebal = (teks) => ({ tebal: teks });
 
-/** 'izin', 'sakit', atau 'berhalangan' bila server tidak menyebut alasannya. */
-export const alasanHalangan = (sesi) => (['izin', 'sakit'].includes(sesi.guru?.alasan) ? sesi.guru.alasan : 'berhalangan');
-
 function diisi(sesi, zona) {
   const jam = jamDiZona(zona, sesi.diisiPada, '.');
   const oleh = sesi.diisiOleh ? ` oleh ${namaTanpaGelar(sesi.diisiOleh)}.` : '.';
@@ -34,8 +31,8 @@ const KETERANGAN = Object.freeze({
   guru_nonaktif: () => ['penanda', 'nonaktif', [
     'Guru ini nonaktif, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
   ]],
-  guru_berhalangan: (sesi) => ['penanda', 'berhalangan', [
-    `Guru sedang ${alasanHalangan(sesi)}, jadi absensi sesi ini tidak bisa diisi. Ini bukan kelalaian guru. Pengingat tidak dikirim.`,
+  guru_berhalangan: () => ['penanda', 'berhalangan', [
+    'Guru sedang izin atau sakit, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
   ]],
   sudah_diisi: (sesi, _meta, zona) => ['kabut', 'selesai', diisi(sesi, zona)],
 });
@@ -72,7 +69,7 @@ export function isiJurnal({ jurnal }) {
 const BUTUH_PENGINGAT = new Set(['belum_diisi', 'berlangsung', 'guru_nonaktif', 'guru_berhalangan']);
 const TANPA_RIWAYAT = Object.freeze({
   guru_nonaktif: 'Tidak ada pengingat untuk guru nonaktif.',
-  guru_berhalangan: 'Tidak ada pengingat untuk guru yang berhalangan.',
+  guru_berhalangan: 'Tidak ada pengingat untuk guru berhalangan.',
 });
 
 /** `{ butir, kosong }`, atau null bila bagian riwayat tidak ditampilkan. */
@@ -89,7 +86,7 @@ export function riwayatPengingat(sesi, meta, zona) {
 /** Kalimat di atas tombol kaki; '' bila tidak ada. */
 export function petunjukKaki(sesi, zona, sekarangMs) {
   if (sesi.status === 'guru_nonaktif') return 'Pengingat tidak tersedia untuk guru nonaktif.';
-  if (sesi.status === 'guru_berhalangan') return `Pengingat tidak tersedia karena guru sedang ${alasanHalangan(sesi)}.`;
+  if (sesi.status === 'guru_berhalangan') return 'Pengingat tidak tersedia untuk guru berhalangan.';
   const keadaan = keadaanIngatkan(sesi, sekarangMs);
   if (keadaan.jenis === 'tunggu') {
     return `Bisa diingatkan lagi pukul ${jamDiZona(zona, keadaan.bolehLagiPada)}. Batas: sekali tiap 30 menit.`;

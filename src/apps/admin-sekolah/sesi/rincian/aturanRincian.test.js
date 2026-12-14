@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  alasanHalangan, dataGagal, galatRincian, isiJurnal, keteranganStatus, petunjukKaki, ringkasKehadiran,
+  dataGagal, galatRincian, isiJurnal, keteranganStatus, petunjukKaki, ringkasKehadiran,
   riwayatPengingat, tanpaDataPribadi,
 } from './aturanRincian.js';
 
@@ -40,18 +40,15 @@ describe('keteranganStatus', () => {
     );
   });
 
-  it('guru nonaktif dan guru berhalangan dengan alasan izin atau sakit', () => {
+  it('guru nonaktif dan guru berhalangan: teks rancangan, apa pun alasannya', () => {
     assert.equal(
       teks(keteranganStatus(sesi({ status: 'guru_nonaktif' }), meta(), ZONA)),
       'Guru ini nonaktif, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
     );
-    for (const [alasan, kata] of [['izin', 'izin'], ['sakit', 'sakit'], [null, 'berhalangan'], ['cuti', 'berhalangan']]) {
-      const s = sesi({ status: 'guru_berhalangan', guru: { nama: 'Sri', alasan } });
-      assert.equal(alasanHalangan(s), kata);
-      assert.equal(
-        teks(keteranganStatus(s, meta(), ZONA)),
-        `Guru sedang ${kata}, jadi absensi sesi ini tidak bisa diisi. Ini bukan kelalaian guru. Pengingat tidak dikirim.`,
-      );
+    for (const alasan of ['izin', 'sakit', null]) {
+      const k = keteranganStatus(sesi({ status: 'guru_berhalangan', guru: { nama: 'Sri', alasan } }), meta(), ZONA);
+      assert.deepEqual([k.rupa, k.ikon], ['penanda', 'berhalangan']);
+      assert.equal(teks(k), 'Guru sedang izin atau sakit, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.');
     }
   });
 
@@ -125,7 +122,7 @@ describe('riwayatPengingat', () => {
     assert.equal(kosong('berlangsung'), 'Belum pernah diingatkan hari ini.');
     assert.equal(kosong('belum_diisi', '2027-01-22'), 'Belum pernah diingatkan.');
     assert.equal(kosong('guru_nonaktif'), 'Tidak ada pengingat untuk guru nonaktif.');
-    assert.equal(kosong('guru_berhalangan'), 'Tidak ada pengingat untuk guru yang berhalangan.');
+    assert.equal(kosong('guru_berhalangan'), 'Tidak ada pengingat untuk guru berhalangan.');
     assert.equal(riwayatPengingat(sesi({ status: 'sudah_diisi' }), meta(), ZONA), null);
     assert.equal(riwayatPengingat(sesi({ status: 'belum_mulai' }), meta(), ZONA), null);
   });
@@ -149,7 +146,7 @@ describe('petunjukKaki', () => {
     assert.equal(hint({ status: 'guru_nonaktif' }), 'Pengingat tidak tersedia untuk guru nonaktif.');
     assert.equal(
       hint({ status: 'guru_berhalangan', guru: { nama: 'Sri', alasan: 'sakit' } }),
-      'Pengingat tidak tersedia karena guru sedang sakit.',
+      'Pengingat tidak tersedia untuk guru berhalangan.',
     );
   });
 

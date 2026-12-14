@@ -86,7 +86,7 @@ const IKON_MURID = { sakit: IconPlus, izin: IconFile, alpa: IconCircleX, lain: I
 const Kehadiran = ({ sesi }) => {
   const { teksHadir, teksTotal, murid, semuaHadir } = ringkasKehadiran(sesi);
   return (
-    <Seksi judul="Kehadiran" ikon={IconUsers}>
+    <Seksi judul="Kehadiran murid" ikon={IconUsers}>
       {teksTotal && (
         <Box component="p" sx={(t) => ({ m: '0 0 10px', color: t.admin.warna.tinta700, '& b': { color: t.admin.warna.tinta900, fontWeight: 600 } })}>
           <b>{teksHadir}</b>{` dari ${teksTotal} murid hadir.`}
@@ -194,7 +194,7 @@ const BagianRincian = ({ rincian, meta = null, zona }) => (
       </>
     )}
     {['belum_diisi', 'berlangsung', 'guru_nonaktif', 'guru_berhalangan'].includes(rincian.status) && (
-      <Seksi judul="Kehadiran dan jurnal" ikon={IconNotebook}>
+      <Seksi judul="Kehadiran murid dan jurnal" ikon={IconNotebook}>
         <Kosong judul="Belum ada data" teks="Murid yang tidak hadir, materi, dan catatan jurnal muncul setelah guru mengisi sesi ini." />
       </Seksi>
     )}

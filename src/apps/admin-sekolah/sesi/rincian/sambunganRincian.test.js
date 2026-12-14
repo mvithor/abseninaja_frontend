@@ -95,7 +95,7 @@ describe('LembarRincian', () => {
       diingatkanPada: '2027-01-25T02:12:00.000Z', pengingat: [{ pada: '2027-01-25T02:12:00.000Z', oleh: 'Ratna' }],
     }));
     assert.match(teks, /Sesi berakhir pukul 08\.30, sudah 3 jam lalu\./);
-    assert.match(teks, /Kehadiran dan jurnalBelum ada dataMurid yang tidak hadir, materi, dan catatan jurnal muncul setelah/);
+    assert.match(teks, /Kehadiran murid dan jurnalBelum ada dataMurid yang tidak hadir, materi, dan catatan jurnal muncul setelah/);
     assert.match(teks, /Riwayat pengingat09\.12 · diingatkan oleh Ratna/);
     assert.match(teks, /Terakhir diingatkan pukul 09:12\./);
     assert.equal(tombol(pohon).props.besar, true);
@@ -105,7 +105,7 @@ describe('LembarRincian', () => {
   it('sudah diisi: kehadiran, daftar tidak hadir, jurnal sebagai teks biasa, tanpa riwayat kosong', () => {
     const { teks, pohon } = sukses(terisi());
     assert.match(teks, /Diisi pukul 07\.09 oleh Maya Safitri\./);
-    assert.match(teks, /Kehadiran29 dari 31 murid hadir\.Bunga LestariSakitHafizDispensasi/);
+    assert.match(teks, /Kehadiran murid29 dari 31 murid hadir\.Bunga LestariSakitHafizDispensasi/);
     assert.match(teks, /Jurnal mengajarMateri<b>Aljabar<\/b>CatatanLatihan/);
     assert.doesNotMatch(teks, /Riwayat pengingat/);
     const kirim = tombol(pohon).props.sesi;
@@ -118,11 +118,12 @@ describe('LembarRincian', () => {
     assert.match(teks, /Jurnal belum ditulisGuru sudah mengisi absensi, tetapi materi dan catatan jurnal masih kosong\./);
   });
 
-  it('guru berhalangan: alasan tampil dan riwayat kosong menyebutnya', () => {
+  it('guru berhalangan: keterangan, riwayat kosong, dan petunjuk kaki rancangan', () => {
     const { teks } = sukses(rincian({ status: 'guru_berhalangan', guru: { nama: 'Sri', alasan: 'sakit' }, bisaDiingatkan: false }));
-    assert.match(teks, /Guru sedang sakit, jadi absensi sesi ini tidak bisa diisi\./);
-    assert.match(teks, /Tidak ada pengingat untuk guru yang berhalangan\./);
-    assert.match(teks, /Pengingat tidak tersedia karena guru sedang sakit\./);
+    assert.match(teks, /Guru sedang izin atau sakit, jadi sesi menunggu pengganti\. Ini bukan kelalaian guru\./);
+    assert.match(teks, /Tidak ada pengingat untuk guru berhalangan\./);
+    assert.match(teks, /Pengingat tidak tersedia untuk guru berhalangan\./);
+    assert.doesNotMatch(teks, /Kehadiran guru/);
   });
 
   it('ikon kotak keterangan: berlangsung dan berhalangan memakai gambar yang sama dengan lencana', () => {
