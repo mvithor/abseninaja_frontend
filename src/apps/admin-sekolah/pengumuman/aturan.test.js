@@ -230,12 +230,16 @@ describe('permintaan ke server', () => {
 
   it('rincian dan tindakan memakai jalur kontrak', async () => {
     const k = klien({ data: { ...butirServer, total: 1, diantrekan: 2 } });
+    // Batalkan dan tarik butuh bukti status akhirnya.
+    const bukti = (status) => klien({ data: { id: 7, status } });
     await opsiRincian(k, 7).queryFn();
-    await jalankanTindakan(k, 'batalkan', 7);
-    await jalankanTindakan(k, 'tarik', 7);
+    const batal = bukti('dibatalkan');
+    const tarik = bukti('ditarik');
+    await jalankanTindakan(batal, 'batalkan', 7);
+    await jalankanTindakan(tarik, 'tarik', 7);
     assert.equal(await jalankanTindakan(k, 'kirimUlang', 7), 2);
     await assert.rejects(jalankanTindakan(k, 'lain', 7));
-    assert.deepEqual(k.catat.map(([m, j]) => `${m} ${decodeURIComponent(j)}`), [
+    assert.deepEqual([...k.catat.slice(0, 1), ...batal.catat, ...tarik.catat, ...k.catat.slice(1)].map(([m, j]) => `${m} ${decodeURIComponent(j)}`), [
       `get ${JALUR_PENGUMUMAN}/7`,
       `delete ${JALUR_PENGUMUMAN}/7`,
       `post ${JALUR_PENGUMUMAN}/7/tarik`,
@@ -311,8 +315,15 @@ describe('T3: jawaban 200 yang bukan jawaban kontrak ditolak', () => {
 
   it('kirim ulang, batalkan, dan tarik menolak halaman HTML atau cacah kosong', async () => {
     for (const jenis of ['batalkan', 'tarik', 'kirimUlang']) await assert.rejects(jalankanTindakan(klien(HTML), jenis, 7), jenis);
-    for (const jenis of ['batalkan', 'tarik']) {
-      for (const data of ['', undefined, { data: null }]) assert.equal(await jalankanTindakan(klien(data), jenis, 7), null);
+    for (const [jenis, status] of [['batalkan', 'dibatalkan'], ['tarik', 'ditarik']]) {
+      // 200 tanpa bukti (kosong, {}, pengumuman lain, status lain) bukan keberhasilan.
+      const tanpaBukti = ['', undefined, {}, { data: null }, { data: {} }, { data: { id: 8, status } }, { data: { id: 7, status: 'terkirim' } }, { data: { id: 7 } }];
+      for (const data of tanpaBukti) {
+        const galat = await jalankanTindakan(klien(data), jenis, 7).then(() => null, (e) => e);
+        assert.ok(galat, `${jenis} ${JSON.stringify(data)}`);
+        assert.match(petaGalat(galat, 'tindakan').pesan, /Belum ada kepastian/);
+      }
+      assert.equal(await jalankanTindakan(klien({ data: { id: '7', status } }), jenis, 7), null);
     }
     for (const nilai of [null, '', ' ', false, true, undefined, 'x', -1]) {
       assert.throws(() => bacaDiantrekan({ data: { diantrekan: nilai } }), undefined, `diantrekan ${String(nilai)}`);

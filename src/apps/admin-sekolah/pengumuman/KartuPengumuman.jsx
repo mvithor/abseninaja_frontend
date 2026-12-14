@@ -1,6 +1,7 @@
 // Blok "Pengumuman sekolah" di dasbor admin (hal 7.4 / 10). Tanpa prop: dipasang di kolom kanan dasbor.
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import { Box, Button, ButtonBase, Skeleton, Typography, useTheme } from '@mui/material';
 import { IconVolume } from '@tabler/icons-react';
 import axiosInstance from '../../../utils/axiosInstance.js';
@@ -8,6 +9,7 @@ import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { PESAN_BELUM_TERSEDIA, buatPenyimpanKunciKirim, formatWaktu, judulTerbuat, keteranganStatus, petaGalat } from './aturan.js';
 import { JUMLAH_TERBARU, opsiDaftar, selangMengirim } from './api.js';
 import { ambilGenerasiSesi } from '../../../utils/cacheSesi.js';
+import { simpananKunci } from './simpananKunci.js';
 import DialogBuatPengumuman from './DialogBuatPengumuman.jsx';
 import DialogRincianPengumuman from './DialogRincianPengumuman.jsx';
 import { IkonStatus } from './Penanda.jsx';
@@ -23,11 +25,14 @@ export const CATATAN_PENYEBARAN = 'Pengumuman disebar ke aplikasi wali murid, mu
 // muat (kolom lebih sempit), tombol turun; judul tidak dipotong.
 const TOMBOL_BUAT = Object.freeze({ ...AREA_SENTUH, px: 1, mr: -1, whiteSpace: 'nowrap', [PONSEL]: { mr: 0 } });
 
-// Hidup selama sesi masuk (bukan selama kartu terpasang): sesudah hasil belum pasti, keluar halaman lalu mengirim isian
-// yang sama tetap memakai Idempotency-Key yang sama.
+// Hidup selama sesi masuk (bukan selama kartu terpasang) dan bertahan melewati muat ulang: sesudah hasil belum pasti,
+// mengirim isian yang sama tetap memakai Idempotency-Key yang sama.
 let kunciSesi = null;
-const penyimpanSesi = () => {
-  if (kunciSesi?.generasi !== ambilGenerasiSesi()) kunciSesi = { generasi: ambilGenerasiSesi(), simpan: buatPenyimpanKunciKirim() };
+const penyimpanSesi = (userId, sekolahId) => {
+  const pemilik = `${ambilGenerasiSesi()}:${userId}:${sekolahId}`;
+  if (kunciSesi?.pemilik !== pemilik) {
+    kunciSesi = { pemilik, simpan: buatPenyimpanKunciKirim(undefined, simpananKunci(userId, sekolahId)) };
+  }
   return kunciSesi.simpan;
 };
 
@@ -35,7 +40,9 @@ const KartuPengumuman = () => {
   const theme = useTheme();
   const w = theme.admin.warna;
   const zona = useSchoolTimezone();
-  const penyimpanKunci = penyimpanSesi();
+  const userId = useSelector((state) => state.user?.userId);
+  const sekolahId = useSelector((state) => state.user?.sekolahId);
+  const penyimpanKunci = penyimpanSesi(userId, sekolahId);
   const mengirimSejak = useRef(null);
   const [buat, setBuat] = useState({ buka: false, urut: 0 });
   const [rincian, setRincian] = useState({ buka: false, id: null, cakupan: '', urut: 0 });

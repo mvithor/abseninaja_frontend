@@ -148,6 +148,16 @@ export function validasiIsian(isian, { zona = ZONA_BAWAAN, sekarang = Date.now()
   return { ...galat, ...galatBatas(isian, { zona, sekarang }) };
 }
 
+/**
+ * Galat isian sebelum kirim. `ulang`: badan ini pernah dicoba tanpa kepastian. Server mencari kunci lamanya sebelum
+ * menolak jadwal lampau, jadi jadwal yang sudah lewat tidak menahan percobaan ulang.
+ */
+export function validasiKirim(isian, { zona = ZONA_BAWAAN, sekarang = Date.now(), ulang = false } = {}) {
+  const galat = validasiIsian(isian, { zona, sekarang });
+  if (ulang && isian.waktu === 'jadwal' && keIsoSekolah(isian.tanggal, isian.jam, zona)) delete galat.jadwal;
+  return galat;
+}
+
 /** Pilihan tingkat dan kelas sebagaimana tampil: hanya yang ada pada daftar termuat. */
 export function pilihanTampil(isian, { tingkat, kelas }) {
   const ada = (daftar, id) => Array.isArray(daftar) && daftar.some((butir) => butir.id === id);
@@ -202,21 +212,50 @@ export function kunciAcak(kripto = globalThis.crypto) {
   return `pgm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
+/** Sidik 106 bit (cyrb53 dua benih) dari badan kiriman. Yang disimpan sidiknya, bukan isinya. */
+export function sidikBadan(badan) {
+  const teksBadan = JSON.stringify(badan);
+  const cyrb53 = (benih) => {
+    let a = 0xdeadbeef ^ benih;
+    let b = 0x41c6ce57 ^ benih;
+    for (let i = 0; i < teksBadan.length; i += 1) {
+      const c = teksBadan.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761);
+      b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  };
+  return `${cyrb53(0)}-${cyrb53(1)}`;
+}
+
+/** Percobaan tanpa kepastian yang diingat paling banyak sekian; yang terlama dilupakan. */
+const MAKS_PERCOBAAN = 20;
+
 /**
  * Idempotency-Key satu per niat kirim: isian yang sama (badan yang sama persis) memakai kunci yang sama, termasuk
- * sesudah dialog ditutup lalu dibuka lagi; isian yang berubah mendapat kunci baru. `lepas` dipanggil sesudah server
- * menjawab berhasil, sehingga pengumuman yang sama boleh sengaja dikirim lagi.
+ * sesudah dialog ditutup atau halaman dimuat ulang; isian yang berubah mendapat kunci baru. `lepas` dipanggil sesudah
+ * server menjawab berhasil, sehingga pengumuman yang sama boleh sengaja dikirim lagi. `simpanan`: `{ baca, tulis }`
+ * objek sidik ke kunci; tanpanya hanya di memori.
  */
-export function buatPenyimpanKunciKirim(buat = kunciAcak) {
-  const peta = new Map();
+export function buatPenyimpanKunciKirim(buat = kunciAcak, simpanan = null) {
+  const peta = new Map(Object.entries(simpanan?.baca() ?? {}));
+  const tulis = () => simpanan?.tulis(Object.fromEntries(peta));
   return {
     untuk(badan) {
-      const sidik = JSON.stringify(badan);
-      if (!peta.has(sidik)) peta.set(sidik, buat());
+      const sidik = sidikBadan(badan);
+      if (!peta.has(sidik)) {
+        peta.set(sidik, buat());
+        while (peta.size > MAKS_PERCOBAAN) peta.delete(peta.keys().next().value);
+        tulis();
+      }
       return peta.get(sidik);
     },
+    /** Kiriman dengan badan ini pernah dicoba dan hasilnya belum diketahui. */
+    pernah: (badan) => peta.has(sidikBadan(badan)),
     lepas(badan) {
-      peta.delete(JSON.stringify(badan));
+      if (peta.delete(sidikBadan(badan))) tulis();
     },
   };
 }
@@ -282,9 +321,12 @@ export function bacaTerbuat(badan) {
   return badan.data;
 }
 
-/** Batalkan dan tarik: kontrak tidak menetapkan isi jawaban, tetapi teks (mis. halaman HTML proksi) bukan jawaban. */
-export function pastikanBukanHalaman(badan) {
-  if (typeof badan === 'string' && badan.trim() !== '') throw galatBentuk();
+/**
+ * Batalkan dan tarik berhasil hanya bila server menyebut pengumuman yang sama dengan status akhirnya
+ * (`{ data: { id, status } }`). Selain itu (200 kosong, `{}`, halaman perantara) hasilnya belum pasti.
+ */
+export function pastikanStatus(badan, id, status) {
+  if (!objek(badan?.data) || String(badan.data.id) !== String(id) || badan.data.status !== status) throw galatBentuk();
 }
 
 // ---------------------------------------------------------------------------------------------

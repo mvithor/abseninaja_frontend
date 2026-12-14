@@ -13,7 +13,7 @@ import { TZ_LABEL, useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js
 import { opsiKelasDropdown, opsiTingkat } from '../opsiDropdown.js';
 import {
   MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, TUJUAN, bentukBadan, galatBatas, hariIni, isianAwal, periksaPilihan, petaGalat,
-  sasaranGalat, validasiIsian,
+  sasaranGalat, validasiKirim,
 } from './aturan.js';
 import { pilihSasaran, susunOpsiSasaran, teksSasaran } from './sasaran.js';
 import { KUNCI_DAFTAR, kirimPengumuman } from './api.js';
@@ -51,6 +51,8 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const sedangKirim = useRef(false);
 
   const ubah = (perubahan) => {
+    // Selama POST berjalan isian dibekukan, supaya formulir tetap menggambarkan badan yang sedang dikirim.
+    if (sedangKirim.current) return;
     setIsian((lama) => ({ ...lama, ...perubahan }));
     setGalatServer(null);
     setGalatPilihan(null);
@@ -91,7 +93,8 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     if (sedangKirim.current) return;
     setSudahCoba(true);
     setGalatServer(null);
-    if (Object.keys(validasiIsian(isian, { zona })).length > 0) {
+    const ulang = penyimpanKunci.pernah(bentukBadan(isian, zona));
+    if (Object.keys(validasiKirim(isian, { zona, ulang })).length > 0) {
       setFokusGalat((n) => n + 1);
       return;
     }
@@ -107,7 +110,9 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     mutasi.mutate({ badan, kunci: penyimpanKunci.untuk(badan) });
   };
 
-  const galatLokal = sudahCoba ? validasiIsian(isian, { zona }) : galatBatas(isian, { zona });
+  const galatLokal = sudahCoba
+    ? validasiKirim(isian, { zona, ulang: penyimpanKunci.pernah(bentukBadan(isian, zona)) })
+    : galatBatas(isian, { zona });
   const galatBidang = (nama) => (
     (galatPilihan?.bidang === nama ? galatPilihan.pesan : undefined)
     ?? galatLokal[nama]
@@ -134,7 +139,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
         </Button>
       )}
     >
-      <Box ref={isiRef}>
+      <Box ref={isiRef} inert={mengirim}>
         <Bidang label="Judul" untuk="pgm-judul" penghitung={`${isian.judul.length}/${MAKS_JUDUL}`}>
           <Box
             component="input"

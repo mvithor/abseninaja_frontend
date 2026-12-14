@@ -2,7 +2,7 @@
 // Satu permintaan per sumber: daftar tidak pernah memanggil rincian per butir.
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { hormati429 } from '../dasbor/sumber/muat.js';
-import { bacaDaftar, bacaDiantrekan, bacaRincian, bacaTerbuat, pastikanBukanHalaman } from './aturan.js';
+import { bacaDaftar, bacaDiantrekan, bacaRincian, bacaTerbuat, pastikanStatus } from './aturan.js';
 
 export const JALUR_PENGUMUMAN = '/api/v1/admin-sekolah/pengumuman';
 export const KUNCI_PENGUMUMAN = 'pengumuman-admin';
@@ -61,11 +61,11 @@ export const jalankanTindakan = (klien, jenis, id) => hormati429(`pgm:${jenis}:$
 
 async function tindak(klien, jenis, id) {
   if (jenis === 'batalkan') {
-    pastikanBukanHalaman((await klien.delete(jalurSatu(id))).data);
+    pastikanStatus((await klien.delete(jalurSatu(id))).data, id, 'dibatalkan');
     return null;
   }
   if (jenis === 'tarik') {
-    pastikanBukanHalaman((await klien.post(`${jalurSatu(id)}/tarik`)).data);
+    pastikanStatus((await klien.post(`${jalurSatu(id)}/tarik`)).data, id, 'ditarik');
     return null;
   }
   if (jenis === 'kirimUlang') return bacaDiantrekan((await klien.post(`${jalurSatu(id)}/kirim-ulang`)).data);
