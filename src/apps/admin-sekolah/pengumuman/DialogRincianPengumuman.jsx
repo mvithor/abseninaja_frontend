@@ -116,8 +116,16 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
         keterangan={data ? subjudulRincian(data, zona) : undefined}
         galat={galatTindakan ? <GalatIsian pesan={galatTindakan} /> : null}
         kiri={tenang ? (
-          <Button variant="text" disabled={sibuk} startIcon={putar(tenang)} onClick={() => minta(tenang)}>
-            {tenang === 'batalkan' ? 'Batalkan pengumuman' : 'Tarik pengumuman'}
+          // Label pendek: kaki rancangan hanya menyisakan sekitar 110 px di kiri.
+          <Button
+            variant="text"
+            disabled={sibuk}
+            startIcon={putar(tenang)}
+            aria-label={tenang === 'batalkan' ? 'Batalkan pengumuman' : 'Tarik pengumuman'}
+            sx={{ '&&&': { paddingLeft: '12px', paddingRight: '12px' }, ml: { sm: '-12px' } }}
+            onClick={() => minta(tenang)}
+          >
+            {tenang === 'batalkan' ? 'Batalkan' : 'Tarik'}
           </Button>
         ) : null}
         batal={<Button variant="text" onClick={onClose} disabled={sibuk}>Tutup</Button>}

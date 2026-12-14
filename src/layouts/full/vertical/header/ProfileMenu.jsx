@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
-import { Box, Menu, MenuItem, Avatar, Typography, Divider, Button, IconButton } from '@mui/material';
+import { Box, Menu, MenuItem, Avatar, Typography, Divider, Button, IconButton, useMediaQuery } from '@mui/material';
 import * as dropdownData from './data';
 import { IconLock, IconLogout, IconMail, IconSwitchHorizontal } from '@tabler/icons-react';
 import { Stack } from '@mui/system';
@@ -14,25 +14,49 @@ import { getUserPortals, labelPortal } from 'src/portals/registry';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import { bersihkanKinerjaGuru } from 'src/apps/kepala-sekolah/penjagaKinerjaGuru';
 import { bersihkanCachePrivat } from 'src/utils/cacheSesi';
+import { MEDIA } from 'src/theme/admin/token';
 
 
-// `avatar`: isi tombol pemicu pengganti, dipakai kerangka admin sekolah (inisial). Menunya mengikuti desain admin
-// (260 px, pilihan 40 px, tanpa judul dan foto). Tanpa prop ini tampilan lama untuk portal lain.
+// `avatar`: isi tombol pemicu pengganti, dipakai kerangka admin sekolah (inisial). Menunya mengikuti rancangan admin:
+// kartu 320 px berisi daftar 260 px tanpa judul dan foto, pilihan 44 px; di ponsel lembar dari bawah. Tanpa prop ini
+// tampilan lama untuk portal lain.
 // Kekhususan ganda: MuiMenuItem menyetel min-height auto pada layar lebar.
-const PILIHAN_AKUN = {
-  '&.MuiMenuItem-root': { minHeight: 40 }, '&.Mui-focusVisible': { outlineOffset: -2 }, gap: 1.25, px: 2, fontSize: '0.875rem',
-};
+const PILIHAN_AKUN = (ponsel) => (t) => ({
+  '&.MuiMenuItem-root': { minHeight: ponsel ? 42 : 44 }, '&.Mui-focusVisible': { outlineOffset: -2 },
+  gap: '10px', px: '10px', py: 0, borderRadius: '6px', fontSize: '14px', lineHeight: 1, color: t.admin.warna.tinta900,
+  '&:hover': { backgroundColor: t.admin.warna.aktifLatar, color: t.admin.warna.aktifTeks },
+});
+
+const GARIS_MENU = (t) => ({ '&&': { m: '6px 0' }, borderColor: t.admin.warna.garis });
+
+const kertasMenu = (ponsel) => (t) => ({
+  border: `1px solid ${t.admin.warna.garis}`, borderRadius: '12px',
+  ...(ponsel
+    // Popover menulis posisinya sebagai gaya sebaris, jadi lembar bawah harus menimpanya.
+    ? {
+      position: 'fixed', top: 'auto !important', left: '0 !important', right: 0, bottom: 0, width: '100%',
+      maxWidth: '100% !important', m: 0, borderRadius: '12px 12px 0 0', borderWidth: '1px 0 0',
+      p: '12px 18px calc(20px + env(safe-area-inset-bottom))',
+      '&::before': { content: '""', display: 'block', width: 36, height: 4, borderRadius: '2px', background: t.admin.warna.garis, m: '0 auto 12px' },
+    }
+    : { width: 320, mt: '6px', p: '16px' }),
+});
 
 /** Penanda akun, bukan pilihan. `disabled` dan `muiSkipListHighlight` hanya dibaca Menu agar fokus melewatinya. */
 const KepalaAkun = ({ nama, keterangan }) => (
-  <Box component="li" role="presentation" sx={{ px: 2, pt: 0.5, pb: 1, borderRadius: 0 }}>
-    <Typography variant="subtitle2" noWrap>{nama}</Typography>
-    <Typography variant="body2" color="textSecondary" noWrap>{keterangan}</Typography>
+  <Box
+    component="li"
+    role="presentation"
+    sx={(t) => ({ p: '8px 10px 12px', mb: '6px', borderBottom: `1px solid ${t.admin.warna.garis}`, borderRadius: 0, fontSize: '14px', lineHeight: 1.6 })}
+  >
+    <Box component="b" sx={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{nama}</Box>
+    <Box component="span" sx={(t) => ({ color: t.admin.warna.tinta500, overflowWrap: 'anywhere' })}>{keterangan}</Box>
   </Box>
 );
 KepalaAkun.propTypes = { nama: PropTypes.string.isRequired, keterangan: PropTypes.string.isRequired, disabled: PropTypes.bool };
 KepalaAkun.muiSkipListHighlight = true;
-const ProfileMenu = ({ avatar }) => {
+const ProfileMenu = ({ avatar, keteranganAkun }) => {
+  const ponsel = useMediaQuery(MEDIA.ponsel);
   const user = useSelector((state) => state.user)
   const [anchorEl2, setAnchorEl2] = useState(null);
   const navigate = useNavigate();
@@ -99,23 +123,27 @@ const ProfileMenu = ({ avatar }) => {
           onClose={handleClose2}
           anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
           transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-          slotProps={{ paper: { sx: { width: 260, mt: 1 } } }}
+          slotProps={{
+            paper: { sx: kertasMenu(ponsel) },
+            list: { sx: { width: ponsel ? '100%' : 260, p: ponsel ? 0 : '8px' } },
+            backdrop: { invisible: !ponsel },
+          }}
         >
-          <KepalaAkun disabled nama={user?.name || 'Pengguna'} keterangan={user?.email || roleLabel} />
-          <Divider />
+          <KepalaAkun disabled nama={user?.name || 'Pengguna'} keterangan={keteranganAkun || user?.email || roleLabel} />
           {tautanProfil.map((profile) => (
-            <MenuItem key={profile.title} component={Link} to={profile.href} onClick={handleClose2} sx={PILIHAN_AKUN}>
+            <MenuItem key={profile.title} component={Link} to={profile.href} onClick={handleClose2} sx={PILIHAN_AKUN(ponsel)}>
               <IconLock size={18} stroke={1.6} aria-hidden="true" />
               {profile.title}
             </MenuItem>
           ))}
           {portals.length > 1 && otherPortals.map((portal) => (
-            <MenuItem key={portal.key} onClick={() => handleSwitchPortal(portal.path)} sx={PILIHAN_AKUN}>
+            <MenuItem key={portal.key} onClick={() => handleSwitchPortal(portal.path)} sx={PILIHAN_AKUN(ponsel)}>
               <IconSwitchHorizontal size={18} stroke={1.6} aria-hidden="true" />
               {`Beralih ke ${labelPortal(portal, user)}`}
             </MenuItem>
           ))}
-          <MenuItem onClick={() => { handleClose2(); handleLogout(); }} sx={PILIHAN_AKUN}>
+          <Divider component="li" sx={GARIS_MENU} />
+          <MenuItem onClick={() => { handleClose2(); handleLogout(); }} sx={PILIHAN_AKUN(ponsel)}>
             <IconLogout size={18} stroke={1.6} aria-hidden="true" />
             Keluar
           </MenuItem>
@@ -260,6 +288,6 @@ const ProfileMenu = ({ avatar }) => {
   );
 };
 
-ProfileMenu.propTypes = { avatar: PropTypes.node };
+ProfileMenu.propTypes = { avatar: PropTypes.node, keteranganAkun: PropTypes.string };
 
 export default ProfileMenu;

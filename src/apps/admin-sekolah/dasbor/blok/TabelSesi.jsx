@@ -15,6 +15,7 @@ import {
 } from '../sumber/sesi.js';
 import LapisanPopover from '../umum/LapisanPopover.jsx';
 import { useToast } from '../umum/konteksToast.js';
+import { hurufJudul, tombolKecil } from '../umum/rancangan.js';
 import { Galat } from '../umum/Isian.jsx';
 
 const IKON = { belum_diisi: IconClock, berlangsung: IconCircleDot, belum_mulai: IconCircle, terisi: IconCircleCheck, nonaktif: IconUserOff };
@@ -74,37 +75,48 @@ const IsiPopover = ({ sesi, onLihat, onTutup }) => {
     ...(diingatkan ? [['Diingatkan', diingatkan]] : []),
   ];
 
+  const sudahTerkirim = Boolean(sesi.diingatkanPada) && tungguSampai !== null;
+  let teksIngatkan = sudahTerkirim ? 'Pengingat terkirim' : 'Ingatkan guru';
+  if (kirim.isPending) teksIngatkan = 'Mengirim';
+
   return (
     <>
-      <Typography variant="subtitle2">{`${sesi.mapel}, ${sesi.kelas}`}</Typography>
-      <Typography variant="body2" color="text.secondary">{`${rentangJam(sesi)} · ${sesi.guru}`}</Typography>
-      <Box component="dl" sx={{ m: 0, mt: 1 }}>
+      <Box component="h3" sx={{ m: '0 0 2px', ...hurufJudul('15px') }}>{`${sesi.mapel}, ${sesi.kelas}`}</Box>
+      <Box sx={(t) => ({ fontSize: '14px', color: t.admin.warna.tinta500 })}>{`${rentangJam(sesi)} · ${sesi.guru}`}</Box>
+      <Box component="dl" sx={{ m: 0 }}>
         {fakta.map(([label, nilai]) => (
-          <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.75, borderTop: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
-            <Typography variant="body2" component="dt">{label}</Typography>
-            <Typography variant="subtitle2" component="dd" sx={{ m: 0 }}>{nilai}</Typography>
+          <Box key={label} sx={(t) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', p: '8px 0', borderTop: `1px solid ${t.admin.warna.garis}`, borderRadius: 0, fontSize: '15px' })}>
+            <dt>{label}</dt>
+            <Box component="dd" sx={{ m: 0, fontWeight: 700 }}>{nilai}</Box>
           </Box>
         ))}
       </Box>
-      {galat && <Galat>{galat}</Galat>}
+      <Galat>{galat}</Galat>
       {tungguSampai !== null && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{`Bisa diingatkan lagi ${jamBerzona(zona, tungguSampai)}.`}</Typography>
+        <Box sx={(t) => ({ mt: '8px', fontSize: '14px', color: t.admin.warna.tinta500 })}>{`Bisa diingatkan lagi ${jamBerzona(zona, tungguSampai)}.`}</Box>
       )}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', mt: '12px' }}>
         {/* Tanpa `jadwal_id` dari server, pengingat tidak bisa dikirim sehingga tombolnya tidak ada. */}
         {sesi.jadwalId !== null && sesi.wajibIsi !== false && (
           <Button
             autoFocus={tungguSampai === null}
             size="small"
             variant="outlined"
+            sx={tombolKecil(false)}
             disabled={kirim.isPending || tungguSampai !== null}
-            startIcon={kirim.isPending ? <CircularProgress size={14} /> : null}
+            startIcon={kirim.isPending ? <CircularProgress size={12} color="inherit" /> : null}
             onClick={() => { setGalat(''); kirim.mutate(); }}
           >
-            Ingatkan guru
+            {teksIngatkan}
           </Button>
         )}
-        <Button autoFocus={sesi.jadwalId === null || tungguSampai !== null} size="small" variant="text" onClick={() => { onTutup(); onLihat(sesi.kunci); }}>
+        <Button
+          autoFocus={sesi.jadwalId === null || tungguSampai !== null}
+          size="small"
+          variant="text"
+          sx={tombolKecil(true)}
+          onClick={() => { onTutup(); onLihat(sesi.kunci); }}
+        >
           Lihat sesi
         </Button>
       </Box>

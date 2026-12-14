@@ -216,12 +216,12 @@ describe('dialog rincian: tindakan menurut status', () => {
 
   it('terjadwal hanya bisa dibatalkan, terkirim bisa ditarik dan dikirim ulang, status akhir tanpa tindakan', () => {
     data.status = 'terjadwal';
-    assert.deepEqual(Object.keys(tombol(buka().render())), ['Batalkan pengumuman', 'Tutup']);
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Batalkan', 'Tutup']);
     data.status = 'terkirim';
-    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tarik pengumuman', 'Tutup', 'Kirim ulang ke yang belum membaca']);
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tarik', 'Tutup', 'Kirim ulang ke yang belum membaca']);
     // "Tarik" juga berlaku selagi pengumuman masih dikirim; kirim ulang belum.
     data.status = 'mengirim';
-    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tarik pengumuman', 'Tutup']);
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tarik', 'Tutup']);
     for (const status of ['dibatalkan', 'ditarik']) {
       data.status = status;
       assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup'], status);
@@ -230,7 +230,7 @@ describe('dialog rincian: tindakan menurut status', () => {
 
   it('tarik baru dikirim sesudah konfirmasi', () => {
     const dialog = buka();
-    tombol(dialog.render())['Tarik pengumuman'].onClick();
+    tombol(dialog.render())['Tarik'].onClick();
     assert.equal(kirim.length, 0);
     const pohon = dialog.render();
     assert.equal(lembar(pohon)[1].props.open, true);
@@ -435,8 +435,8 @@ describe('dialog rincian: konfirmasi, penguncian, dan sesi (T2, T6, M3, M4, M7)'
     cariSemua([lembar(dialog, i).kiri, lembar(dialog, i).batal, lembar(dialog, i).utama], (_el, k) => k === 'Button').map((el) => [teksPohon(el), el.props]),
   );
   const KASUS = [
-    ['terjadwal', 'Batalkan pengumuman', 'Ya, batalkan', 'batalkan'],
-    ['terkirim', 'Tarik pengumuman', 'Ya, tarik', 'tarik'],
+    ['terjadwal', 'Batalkan', 'Ya, batalkan', 'batalkan'],
+    ['terkirim', 'Tarik', 'Ya, tarik', 'tarik'],
     ['terkirim', 'Kirim ulang ke yang belum membaca', 'Ya, kirim ulang', 'kirimUlang'],
   ];
 

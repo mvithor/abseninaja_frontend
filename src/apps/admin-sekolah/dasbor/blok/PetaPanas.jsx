@@ -16,7 +16,7 @@ const LANGKAH = [100, 200, 300, 400, 500];
 const gayaTingkat = (tingkat) => (t) => ({
   bgcolor: t.admin.merek[LANGKAH[tingkat]],
   color: tingkat === 4 ? PERMUKAAN.kertas : TINTA[900],
-  fontWeight: tingkat === 4 ? 700 : 400,
+  fontWeight: tingkat === 4 ? 600 : 400,
 });
 
 const sembunyi = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
@@ -46,7 +46,7 @@ export const LegendaPeta = ({ diKaki = false }) => (
 LegendaPeta.propTypes = { diKaki: PropTypes.bool };
 
 const BarisPop = ({ warna, label, nilai }) => (
-  <Box sx={(t) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', p: '8px 0', borderTop: `1px solid ${t.admin.warna.garis}`, borderRadius: 0, fontSize: '15px', '&:first-of-type': { mt: '10px' } })}>
+  <Box sx={(t) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', p: '8px 0', borderTop: `1px solid ${t.admin.warna.garis}`, borderRadius: 0, fontSize: '15px' })}>
     <span>
       <Box component="i" aria-hidden sx={(t) => ({ display: 'inline-block', width: 10, height: 10, borderRadius: '3px', mr: '8px', background: t.admin.status[warna] })} />
       {label}
@@ -66,12 +66,11 @@ const IsiSel = ({ kelas, sel }) => {
       <Box component="h3" sx={{ m: '0 0 2px', ...hurufJudul('15px') }}>{`${kelas.nama}, ${hariRingkas(sel.tanggal)}`}</Box>
       <Box sx={(t) => ({ fontSize: '14px', color: t.admin.warna.tinta500 })}>{ringkas}</Box>
       {sel.tidakHadir !== null && (
-        // Pembungkus sendiri supaya baris pertama dikenali sebagai :first-of-type.
-        <Box>
+        <>
           <BarisPop warna="sakit" label="Sakit terkonfirmasi" nilai={formatAngka(sel.sakit)} />
           <BarisPop warna="izin" label="Izin terkonfirmasi" nilai={formatAngka(sel.izin)} />
           <BarisPop warna="alpa" label="Tanpa keterangan" nilai={formatAngka(sel.tanpaKeterangan)} />
-        </Box>
+        </>
       )}
       {!sel.lengkap && <Box sx={(t) => ({ mt: '8px', fontSize: '14px', color: t.admin.warna.tinta500 })}>Data hari ini belum lengkap.</Box>}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', mt: '12px' }}>
@@ -82,18 +81,18 @@ const IsiSel = ({ kelas, sel }) => {
 };
 IsiSel.propTypes = { kelas: PropTypes.object.isRequired, sel: PropTypes.object.isRequired };
 
-/** Tabel peta di dialog (.hm-lg): kolom kelas 110, total 64, kepala lengket, sel mengisi kolom. */
+/** Tabel peta di dialog (.hm-lg): kolom kelas 64, total 64, kepala lengket, sel mengisi kolom. */
 const petaBesar = (t) => {
   const w = t.admin.warna;
   return {
     width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '4px', m: 0,
+    '& thead th:first-of-type': { width: 64 },
     '& thead th': {
-      position: 'sticky', top: 0, zIndex: 2, background: w.kertas, p: '8px 0 6px', boxShadow: `0 1px 0 ${w.garis}`,
+      position: 'sticky', top: 0, zIndex: 2, background: w.kertas, p: '8px 0 6px', boxShadow: `0 1px 0 ${w.garis}`, borderRadius: 0,
       textAlign: 'center', color: w.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1.25 }),
     },
-    '& thead th:first-of-type': { width: 110 },
     '& tbody th': {
-      width: 110, p: '0 4px 0 0', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      width: 64, p: '0 4px 0 0', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       color: w.tinta700, ...huruf('12px', { fontWeight: 600, lineHeight: 1.25 }),
     },
     '& .jml': { width: 64, p: 0, textAlign: 'center', color: w.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1 }) },
@@ -175,7 +174,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false }) => {
         <tbody>
           {kelas.map((k, i) => (
             <tr key={k.id}>
-              <Box component="th" scope="row" sx={besar ? undefined : { p: 0, pr: 0.5, textAlign: 'left', fontSize: '0.8125rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              <Box component="th" scope="row" title={besar ? k.nama : undefined} sx={besar ? undefined : { p: 0, pr: 0.5, textAlign: 'left', fontSize: '0.8125rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {k.nama}
               </Box>
               {k.harian.map((sel, j) => {

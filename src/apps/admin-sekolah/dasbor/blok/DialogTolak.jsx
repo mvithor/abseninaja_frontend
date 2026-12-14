@@ -54,7 +54,7 @@ const DialogTolak = ({ butir, sibuk, jeda, galatKirim, onBatal, onKirim }) => {
             onChange={(e) => setTulisan(e.target.value)}
             aria-invalid={Boolean(galat.tulisan)}
             aria-describedby={galat.tulisan ? 'tolak-galat-tulisan' : undefined}
-            sx={(t) => ({ ...isianKotak(t), p: '10px 14px', minHeight: 96, resize: 'vertical' })}
+            sx={(t) => ({ ...isianKotak(t), display: 'inline-block', p: '10px 14px', minHeight: 96, resize: 'vertical' })}
           />
           <Galat id="tolak-galat-tulisan">{galat.tulisan}</Galat>
         </Bidang>

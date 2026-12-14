@@ -162,7 +162,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
             aria-required
             aria-invalid={Boolean(galatBidang('isi'))}
             aria-describedby={idGalat('isi')}
-            sx={(t) => ({ ...isianKotak(t), p: '10px 14px', minHeight: 96, resize: 'vertical' })}
+            sx={(t) => ({ ...isianKotak(t), display: 'inline-block', p: '10px 14px', minHeight: 96, resize: 'vertical' })}
           />
           <GalatIsian id="pgm-galat-isi" pesan={galatBidang('isi')} />
         </Bidang>

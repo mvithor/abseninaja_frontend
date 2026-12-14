@@ -91,10 +91,18 @@ function komponenAdmin(theme) {
     MuiPopover: { styleOverrides: { paper: melayang } },
     MuiDialog: { styleOverrides: { paper: melayang } },
     MuiDialogTitle: { styleOverrides: { root: { fontFamily: HURUF_JUDUL, fontWeight: 600, fontSize: '1.125rem' } } },
+    // Tooltip rancangan (#tip): di atas pemicu berjarak 8 px, 14 px biasa, lebar paling banyak 260.
     MuiTooltip: {
-      defaultProps: { enterDelay: 350 },
+      defaultProps: { enterDelay: 350, placement: 'top' },
       styleOverrides: {
-        tooltip: { background: w.tooltipLatar, color: w.tooltipTeks, fontFamily: HURUF_ISI, fontSize: '0.8125rem', borderRadius: RADIUS.tag },
+        popper: {
+          '&[data-popper-placement*="top"] .MuiTooltip-tooltip': { marginBottom: 8 },
+          '&[data-popper-placement*="bottom"] .MuiTooltip-tooltip': { marginTop: 8 },
+        },
+        tooltip: {
+          background: w.tooltipLatar, color: w.tooltipTeks, fontFamily: HURUF_ISI, fontSize: '0.875rem', fontWeight: 400,
+          lineHeight: 1.4, padding: '6px 10px', maxWidth: 260, borderRadius: RADIUS.tag,
+        },
       },
     },
     // Kartu tidak berbayangan; bayangan hanya untuk lapisan melayang.

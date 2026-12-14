@@ -12,6 +12,7 @@ import { MEDIA, UKURAN } from '../../theme/admin/token.js';
 import { inisial, tanpaGerak } from './gayaBersama.js';
 import PencarianAdmin from './PencarianAdmin.jsx';
 import { pintasanCari } from './pintasan.js';
+import { pilihNamaSekolah } from '../../utils/sekolahSesi.js';
 
 const Bilah = styled('header')(({ theme }) => ({
   position: 'sticky',
@@ -110,6 +111,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
         </IconButton>
       )}
       <ProfileMenu
+        keteranganAkun={['Admin Sekolah', pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
         avatar={(
           <Avatar
             sx={(theme) => ({

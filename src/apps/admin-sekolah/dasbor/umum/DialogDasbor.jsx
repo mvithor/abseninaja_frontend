@@ -7,7 +7,7 @@ import { IconX } from '@tabler/icons-react';
 import { PONSEL, usePonsel } from './layar.js';
 import { huruf, hurufJudul, tombolKaki } from './rancangan.js';
 
-export const PeganganLembar = () => (
+const PeganganLembar = () => (
   <Box aria-hidden sx={{ width: 36, height: 4, borderRadius: '2px', bgcolor: 'divider', m: '8px auto 0', flex: 'none' }} />
 );
 
