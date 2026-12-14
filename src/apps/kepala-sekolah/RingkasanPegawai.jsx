@@ -38,7 +38,7 @@ const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {
       <button type="button" className="kh-hero" aria-pressed={status === 'MASUK'} onClick={() => alih('MASUK')}>
         <svg className="kh-rg" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
           <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m100)" strokeWidth="8" />
-          <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * bagian} ${KELILING}`} transform="rotate(-90 38 38)" />
+          {h.persen > 0 && <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * bagian} ${KELILING}`} transform="rotate(-90 38 38)" />}
         </svg>
         <span className="tx">
           <small>Pegawai hadir</small>

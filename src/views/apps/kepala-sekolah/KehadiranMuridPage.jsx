@@ -153,7 +153,7 @@ export const KehadiranMuridPage = () => {
                             {KOLOM.map(([k]) => <td key={k} className={`sc${urut === k ? ' on' : ''}`}>{b[k] ?? '-'}</td>)}
                             <td className={`pc${urut === 'persen' ? ' on' : ''}`}>
                               <span className="pb"><i className={zonaBatang(b.zona)} style={{ width: `${b.persen ?? 0}%` }} /></span>
-                              <b className={zonaBatang(b.zona)}>{persenTeks(b.persen)}</b>
+                              <b className={zonaBatang(b.zona)}>{b.libur ? 'Libur' : persenTeks(b.persen)}</b>
                             </td>
                           </tr>
                         ))}

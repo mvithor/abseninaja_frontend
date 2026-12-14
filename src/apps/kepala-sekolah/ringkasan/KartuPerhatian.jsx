@@ -41,7 +41,7 @@ Daftar.propTypes = { murid: PropTypes.object.isRequired };
 
 const persenTeks = (persen) => `${persen.toLocaleString('id-ID')}%`;
 
-const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memuat, jabatan, galatKelas = '', onUlangKelas }) => (
+const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memuat, jabatan, galatKelas = '', onUlangKelas, jendela = 5 }) => (
   <Kartu judul="Perlu perhatian" sub="Hal yang butuh koordinasi, diurutkan menurut mendesaknya" kelas="kx-5" memuat={memuat}>
     <ul className="kx-pi">
       {murid.jumlah === 0 ? (
@@ -49,7 +49,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memu
           <div className="kx-ok">
             <span className="ico"><Ikon nama="ok" s={22} w={2} /></span>
             <b>Tidak ada murid yang perlu ditindaklanjuti</b>
-            <span>Tidak ada yang tanpa keterangan 2 kali atau lebih dalam 5 hari sekolah.</span>
+            <span>{`Tidak ada yang tanpa keterangan 2 kali atau lebih dalam ${jendela} hari sekolah.`}</span>
           </div>
         </li>
       ) : (
@@ -58,7 +58,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memu
             <span className="kx-ico t"><Ikon nama="users" s={18} w={1.8} /></span>
             <Isi
               judul={Number.isFinite(murid.jumlah) ? `${murid.jumlah} murid tanpa keterangan 2 kali atau lebih` : 'Murid sering tanpa keterangan'}
-              teks="Dalam 5 hari sekolah terakhir. Perlu dihubungi wali dan wali kelas."
+              teks={`Dalam ${jendela} hari sekolah terakhir. Perlu dihubungi wali dan wali kelas.`}
             />
             <span className="kx-pr"><span className="kx-tg t">Tinggi</span><Ikon nama="chev" s={18} /></span>
           </button>
@@ -103,7 +103,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memu
 
 KartuPerhatian.propTypes = {
   terbuka: PropTypes.bool.isRequired, onBuka: PropTypes.func.isRequired, murid: PropTypes.object.isRequired, kelas: PropTypes.object,
-  izin: PropTypes.object, rataSekolah: PropTypes.number, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func,
+  izin: PropTypes.object, rataSekolah: PropTypes.number, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func, jendela: PropTypes.number,
 };
 
 export default KartuPerhatian;

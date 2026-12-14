@@ -205,7 +205,7 @@ export function labelBulanTahun(bulan) {
 /** Jendela daftar "sering tanpa keterangan" (kontrak: meta.jendela_hari_sekolah). */
 const JENDELA_HARI = 5;
 
-export function keteranganJumlah(jenis, baris) {
+export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
   const jumlah = angkaAtauNull(baris?.jumlah);
   if (jumlah === null) return '-';
   if (jenis === 'tinggi') {
@@ -213,7 +213,7 @@ export function keteranganJumlah(jenis, baris) {
     return hari === null ? `${jumlah} hari alpa` : `${jumlah} dari ${hari} hari sekolah`;
   }
   if (jenis === 'terlambat') return `${jumlah} kali terlambat`;
-  return `${jumlah} kali dalam ${JENDELA_HARI} hari sekolah`;
+  return `${jumlah} kali dalam ${jendela} hari sekolah`;
 }
 
 /** Baris tabel dari jawaban server; baris tanpa id murid dibuang karena tidak dapat dibuka. */
@@ -228,7 +228,7 @@ export function susunDaftarPerhatian(respons) {
       nama: teksAtau(b.nama, NAMA_MURID_KOSONG),
       kelas: teksAtau(b.kelas, KELAS_KOSONG),
       jumlah: angkaAtauNull(b.jumlah),
-      keteranganJumlah: keteranganJumlah(jenis, b),
+      keteranganJumlah: keteranganJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
       persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
       status: b.status_tindak_lanjut ?? 'BELUM',
@@ -320,6 +320,9 @@ export function labelHari(hari) {
 }
 
 export const adalahHariLibur = (sifat) => sifat === 'LIBUR';
+
+/** Belum satu pun murid tercatat (mis. sebelum absensi pagi): angkanya belum berarti apa-apa, jadi tidak dipersenkan. */
+export const belumAdaCatatan = (wajib, belum) => wajib > 0 && belum === wajib;
 
 // ---------------------------------------------------------------------------------------------
 // Ringkasan
@@ -468,13 +471,14 @@ export function susunTren(data) {
       const angka = Object.fromEntries(kunci.map((k) => [k, angkaAtauNull(k === 'alpa' ? t.tanpa_keterangan ?? t.alpa : t[k])]));
       const semuaNull = kunci.every((k) => angka[k] === null);
       const libur = adalahHariLibur(t.sifat_hari);
+      const belumAda = belumAdaCatatan(angkaAtauNull(t.murid_wajib), angkaAtauNull(t.belum_tercatat));
       return {
         tanggal: t.tanggal,
         label: formatTanggal(t.tanggal, { denganHari: false }),
         hari: Number(t.tanggal.slice(8, 10)),
         sifat: t.sifat_hari ?? null,
         libur,
-        tanpaData: !libur && semuaNull,
+        tanpaData: !libur && (semuaNull || belumAda),
         hadir: libur ? null : angka.hadir,
         sakit: libur ? null : angka.sakit,
         izin: libur ? null : angka.izin,
@@ -521,9 +525,13 @@ const tercatatKelas = (k) => {
 export function susunPerKelas(respons) {
   const meta = respons?.meta ?? {};
   const data = Array.isArray(respons?.data) ? respons.data : [];
+  const hariLibur = adalahHariLibur(meta.sifat_hari);
+  // Hari libur sekolah penuh hanya bila tidak satu pun kelas masuk hari itu.
+  const libur = hariLibur && !data.some((k) => k?.libur === false);
   const baris = data.map((k, urut) => ({
     kunci: k?.kelas_id ?? `k-${urut}`,
     kelas: teksAtau(k?.kelas, KELAS_KOSONG),
+    libur: typeof k?.libur === 'boolean' ? k.libur : adalahHariLibur(k?.sifat_hari),
     alpa: angkaAtauNull(k?.tanpa_keterangan ?? k?.alpa),
     tercatat: tercatatKelas(k),
     tingkatId: k?.tingkat_id ?? null,
@@ -534,13 +542,14 @@ export function susunPerKelas(respons) {
     sakit: angkaAtauNull(k?.sakit),
     izin: angkaAtauNull(k?.izin),
     belum: angkaAtauNull(k?.belum_tercatat),
+    persen: angkaAtauNull(k?.persen),
     murid: angkaAtauNull(k?.murid_berjalan),
   }));
-  const semuaNull = baris.length > 0 && baris.every((b) => b.alpa === null && b.tercatat === null);
-  const libur = adalahHariLibur(meta.sifat_hari);
+  const masuk = baris.filter((b) => !b.libur);
+  const tanpaData = masuk.length > 0 && masuk.every((b) => (b.alpa === null && b.tercatat === null) || belumAdaCatatan(b.wajib, b.belum));
   return {
     libur,
-    tanpaData: !libur && semuaNull,
+    tanpaData: !libur && tanpaData,
     sifat: meta.sifat_hari ?? null,
     tanggal: typeof meta.tanggal === 'string' ? meta.tanggal : null,
     baris: libur ? [] : baris,

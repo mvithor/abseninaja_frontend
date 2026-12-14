@@ -2,7 +2,7 @@
 // K3 tidak dihitung dari tebakan.
 import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 import { hitungStatus, ringkasPengganti, urutkanSesi } from '../../admin-sekolah/sesi/aturan.js';
-import { susunKehadiranHariIni } from '../aturanKepalaSekolah.js';
+import { belumAdaCatatan, susunKehadiranHariIni } from '../aturanKepalaSekolah.js';
 import { persenHadir } from './aturanK1.js';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai : null);
@@ -16,7 +16,8 @@ export function muridHariIni(murid, hari) {
   const hadir = angka(murid.hadir_termasuk_terlambat);
   const wajib = angka(murid.murid_wajib);
   return {
-    keadaan: 'angka', hadir, terlambat: angka(murid.terlambat), wajib, belum: angka(murid.belum_tercatat), persen: persenHadir(hadir, wajib),
+    keadaan: 'angka', hadir, terlambat: angka(murid.terlambat), wajib, belum: angka(murid.belum_tercatat),
+    persen: belumAdaCatatan(wajib, murid.belum_tercatat) ? null : persenHadir(hadir, wajib),
   };
 }
 
@@ -117,7 +118,7 @@ export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi,
     baris.push(barisCsv('PMB pendaftar', pmb.total), barisCsv('PMB menunggu verifikasi', pmb.menunggu), barisCsv('PMB diterima', pmb.diterima));
   }
   if (kelas.length) {
-    baris.push('', barisCsv('Kelas', 'Hadir', 'Murid wajib', 'Persen hadir', 'Tanpa keterangan'), ...kelas.map((k) => barisCsv(k.kelas, k.hadir, k.wajib, k.persen, k.alpa)));
+    baris.push('', barisCsv('Kelas', 'Hadir', 'Murid wajib', 'Persen hadir', 'Tanpa keterangan'), ...kelas.map((k) => barisCsv(k.kelas, k.hadir, k.wajib, k.libur ? 'Libur' : k.persen, k.alpa)));
   }
   return `${baris.join('\r\n')}\r\n`;
 }
@@ -137,7 +138,7 @@ export function csvPerKelas({ tanggal, baris = [] }) {
   const isi = [
     barisCsv('Tanggal', tanggal), '',
     barisCsv('Kelas', 'Hadir', 'Murid wajib', 'Terlambat', 'Sakit', 'Izin', 'Tanpa keterangan', 'Belum tercatat', 'Persen hadir'),
-    ...baris.map((k) => barisCsv(k.kelas, k.hadir, k.wajib, k.terlambat, k.sakit, k.izin, k.alpa, k.belum, k.persen)),
+    ...baris.map((k) => barisCsv(k.kelas, k.hadir, k.wajib, k.terlambat, k.sakit, k.izin, k.alpa, k.belum, k.libur ? 'Libur' : k.persen)),
   ];
   return `${isi.join('\r\n')}\r\n`;
 }

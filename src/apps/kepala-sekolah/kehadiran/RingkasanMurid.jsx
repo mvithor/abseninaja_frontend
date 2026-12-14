@@ -21,7 +21,7 @@ const RingkasanMurid = ({ jumlah, urut, onUrut }) => (
       <button type="button" className="kh-hero" aria-pressed={urut === 'persen'} onClick={() => onUrut('persen')}>
         <svg className="kh-rg" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
           <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m100)" strokeWidth="8" />
-          <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * ((jumlah.persen ?? 0) / 100)} ${KELILING}`} transform="rotate(-90 38 38)" />
+          {jumlah.persen > 0 && <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * ((jumlah.persen ?? 0) / 100)} ${KELILING}`} transform="rotate(-90 38 38)" />}
         </svg>
         <span className="tx">
           <small>Murid hadir</small>
@@ -30,6 +30,7 @@ const RingkasanMurid = ({ jumlah, urut, onUrut }) => (
             {jumlah.persen === null
               ? 'Belum ada data kehadiran'
               : `${jumlah.persen.toLocaleString('id-ID')}% hadir${jumlah.terlambat === null ? '' : `, ${tulis(jumlah.terlambat)} di antaranya terlambat`}`}
+            {jumlah.belum > 0 && `, ${tulis(jumlah.belum)} belum tercatat`}
           </span>
         </span>
       </button>
@@ -43,6 +44,7 @@ const RingkasanMurid = ({ jumlah, urut, onUrut }) => (
       </div>
     </div>
     {jumlah.tanpa > 0 && jumlah.wajib !== null && <p className="kx-fo" role="status">{`Belum termasuk ${jumlah.tanpa} kelas tanpa data.`}</p>}
+    {jumlah.libur > 0 && <p className="kx-fo">{`${jumlah.libur} kelas libur, tidak ikut dihitung.`}</p>}
   </>
 );
 

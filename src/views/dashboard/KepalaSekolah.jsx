@@ -203,7 +203,8 @@ export const RingkasanKepalaSekolah = () => {
               galat: pesanGalatKueri(beruntun),
               baris: beruntun.data ? susunDaftarPerhatian(beruntun.data).baris : [],
             }}
-            kelas={adalahHariLibur(data?.hari?.sifat) ? null : kelas?.terendah ?? null}
+            kelas={kelas?.pantau[0] ?? null}
+            jendela={hitungan.data?.meta?.jendela_hari_sekolah ?? beruntun.data?.meta?.jendela_hari_sekolah}
             rataSekolah={murid?.persen ?? null}
             izin={izin}
             memuat={muat || perKelas.isLoading}

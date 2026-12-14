@@ -58,7 +58,7 @@ describe('tren dan per kelas memakai nama bidang K1', () => {
     });
     const k = susunKelas(baris);
     assert.deepEqual(k.pantau.map((b) => [b.kelas, b.persen, b.zona]), [['X A', 80, 'r'], ['XI A', 88, 'w']]);
-    assert.deepEqual(k.donat, { baik: 1, dipantau: 1, rendah: 1, tanpa: 1 });
+    assert.deepEqual(k.donat, { baik: 1, dipantau: 1, rendah: 1, libur: 1, tanpa: 0 });
     assert.deepEqual(k.tingkat.map((t) => [t.nama, t.persen]), [['X', 90], ['XI', 88]]);
     assert.equal(k.semua.find((b) => b.kelas === 'XI A').tidakHadir, 1);
     assert.equal(k.semua.find((b) => b.kelas === 'XI B').persen, null);

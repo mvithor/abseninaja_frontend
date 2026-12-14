@@ -11,6 +11,7 @@ const BARIS_TAMPIL = 6;
 
 const persenTeks = (persen) => (persen === null ? '-' : `${persen.toLocaleString('id-ID')}%`);
 const ketBaris = (k) => {
+  if (k.libur) return 'Libur';
   if (k.persen === null) return 'Belum ada data';
   const bagian = [`${k.hadir} dari ${k.wajib} hadir`];
   if (k.tidakHadir !== null) bagian.push(`${k.tidakHadir} tidak hadir`);
@@ -18,12 +19,12 @@ const ketBaris = (k) => {
   return bagian.join(', ');
 };
 const rincian = (k) => (
-  k.persen === null ? `${k.kelas}: belum ada data` : `${k.kelas}: ${ketBaris(k)}. Sakit ${k.sakit ?? '-'}, izin ${k.izin ?? '-'}, tanpa keterangan ${k.alpa ?? '-'}`
+  k.persen === null ? `${k.kelas}: ${k.libur ? 'libur' : 'belum ada data'}` : `${k.kelas}: ${ketBaris(k)}. Sakit ${k.sakit ?? '-'}, izin ${k.izin ?? '-'}, tanpa keterangan ${k.alpa ?? '-'}`
 );
 
 const Ubin = ({ k }) => (
   <Link className={`kx-t${k.zona === 'r' || k.zona === 'w' ? ` ${k.zona}` : ''}`} to={URL_KEPSEK.kehadiran} title={rincian(k)} aria-label={rincian(k)}>
-    <span className="kx-tp"><span className="n">{k.kelas}</span><b>{persenTeks(k.persen)}</b></span>
+    <span className="kx-tp"><span className="n">{k.kelas}</span><b>{k.libur ? 'Libur' : persenTeks(k.persen)}</b></span>
     <span className="br" aria-hidden="true"><i style={{ width: `${k.persen ?? 0}%` }} /></span>
   </Link>
 );
@@ -65,7 +66,10 @@ const Pantau = ({ kelas, onSemua }) => {
           </li>
         ))}
         {sisa > 0 && <li className="mo"><button type="button" onClick={onSemua}>{`Dan ${sisa} kelas lain. Lihat semua kelas`}</button></li>}
-        {daftar.length === 0 && kelas.donat.tanpa === 0 && (
+        {daftar.length === 0 && kelas.donat.libur === kelas.semua.length && (
+          <li><div className="kx-ok"><span className="ico"><Ikon nama="sun" s={22} w={1.8} /></span><b>Semua kelas libur hari ini</b></div></li>
+        )}
+        {daftar.length === 0 && kelas.donat.tanpa === 0 && kelas.donat.libur < kelas.semua.length && (
           <li><div className="kx-ok"><span className="ico"><Ikon nama="ok" s={22} w={2} /></span><b>Semua kelas 90% ke atas</b><span>Tidak ada kelas yang perlu dipantau hari ini.</span></div></li>
         )}
         {daftar.length === 0 && kelas.donat.tanpa > 0 && (
@@ -81,7 +85,8 @@ Pantau.propTypes = { kelas: PropTypes.object.isRequired, onSemua: PropTypes.func
 const KartuKelas = ({ kelas, libur, tanpaData = false, memuat, galat, onUlang }) => {
   const [pilih, setPilih] = useState('pantau');
   // Tanpa satu pun persen: bukan "tidak ada yang perlu dipantau".
-  const kosong = tanpaData || (kelas ? kelas.semua.length > 0 && kelas.semua.every((k) => k.persen === null) : false);
+  const masuk = kelas?.semua.filter((k) => !k.libur) ?? [];
+  const kosong = tanpaData || (masuk.length > 0 && masuk.every((k) => k.persen === null));
   const seg = (nilai, label, jumlah) => (
     <button type="button" aria-pressed={pilih === nilai} onClick={() => setPilih(nilai)}>{label} <b className="kx-n2">{jumlah}</b></button>
   );

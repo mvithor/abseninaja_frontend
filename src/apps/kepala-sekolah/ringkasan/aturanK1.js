@@ -1,5 +1,5 @@
 // Aturan bidang K1: persen murid, garis 7 titik, rincian per kelas, dan umur izin. Null tetap null, tidak menjadi nol.
-import { tanggalDariWaktu } from '../aturanKepalaSekolah.js';
+import { belumAdaCatatan, tanggalDariWaktu } from '../aturanKepalaSekolah.js';
 
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
 
@@ -12,7 +12,7 @@ export const TITIK_GARIS = 7;
 /** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */
 export function garisMurid(titik, hariIni, persenHariIni) {
   const lalu = (titik ?? [])
-    .filter((t) => !t.libur && t.tanggal < hariIni)
+    .filter((t) => !t.libur && !t.tanpaData && t.tanggal < hariIni)
     .map((t) => ({ tanggal: t.tanggal, persen: persenHadir(t.hadir, t.total) }))
     .filter((t) => t.persen !== null);
   const sebelum = lalu.at(-1) ?? null;
@@ -37,7 +37,8 @@ const jumlahSemua = (nilai) => (nilai.every(Number.isFinite) ? nilai.reduce((a, 
 /** `baris` dari `susunPerKelas`. */
 export function susunKelas(baris) {
   const semua = (baris ?? []).map((k) => {
-    const persen = persenHadir(k.hadir, k.wajib);
+    const dariServer = Number.isFinite(k.persen) ? satuDesimal(k.persen) : persenHadir(k.hadir, k.wajib);
+    const persen = k.libur || belumAdaCatatan(k.wajib, k.belum) ? null : dariServer;
     return { ...k, persen, zona: zonaKelas(persen), tidakHadir: jumlahSemua([k.sakit, k.izin, k.alpa]) };
   });
   const isi = semua.filter((k) => k.persen !== null);
@@ -50,8 +51,10 @@ export function susunKelas(baris) {
   return {
     semua,
     pantau: isi.filter((k) => k.zona !== 'g').sort((a, b) => a.persen - b.persen),
-    terendah: isi.reduce((m, k) => (!m || k.persen < m.persen ? k : m), null),
-    donat: { baik: banyak('g'), dipantau: banyak('w'), rendah: banyak('r'), tanpa: semua.length - isi.length },
+    donat: {
+      baik: banyak('g'), dipantau: banyak('w'), rendah: banyak('r'), libur: semua.filter((k) => k.libur).length,
+      tanpa: semua.filter((k) => !k.libur && k.persen === null).length,
+    },
     tingkat,
   };
 }
@@ -68,13 +71,15 @@ export function umurTertua(tertua, hariIni, zona) {
 
 /** Angka satu hari dari baris per kelas. Kelas tanpa data dihitung terpisah; bidang yang null di satu kelas tidak dijumlahkan sebagian. */
 export function jumlahHari(baris) {
-  const isi = (baris ?? []).filter((k) => Number.isFinite(k.wajib) && Number.isFinite(k.hadir));
+  const masuk = (baris ?? []).filter((k) => !k.libur);
+  const isi = masuk.filter((k) => Number.isFinite(k.wajib) && Number.isFinite(k.hadir));
   const jumlah = (kunci) => (isi.length ? jumlahSemua(isi.map((k) => k[kunci])) : null);
   const hadir = jumlah('hadir');
   const wajib = jumlah('wajib');
   return {
     hadir, wajib, terlambat: jumlah('terlambat'), sakit: jumlah('sakit'), izin: jumlah('izin'), alpa: jumlah('alpa'), belum: jumlah('belum'),
-    tanpa: (baris ?? []).length - isi.length, persen: persenHadir(hadir, wajib),
+    tanpa: masuk.length - isi.length, libur: (baris ?? []).length - masuk.length,
+    persen: belumAdaCatatan(wajib, jumlah('belum')) ? null : persenHadir(hadir, wajib),
   };
 }
 

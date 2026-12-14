@@ -43,10 +43,12 @@ const Cincin = ({ nama, persen }) => (
   <div className="kx-rg">
     <svg viewBox="0 0 56 56" width="64" height="64" aria-hidden="true">
       <circle cx="28" cy="28" r={R} fill="none" stroke="var(--kp)" strokeWidth="6" />
-      <circle
-        cx="28" cy="28" r={R} fill="none" stroke="var(--m500)" strokeWidth="6" strokeLinecap="round"
-        strokeDasharray={`${((persen / 100) * 2 * Math.PI * R).toFixed(1)} ${(2 * Math.PI * R).toFixed(1)}`} transform="rotate(-90 28 28)"
-      />
+      {persen > 0 && (
+        <circle
+          cx="28" cy="28" r={R} fill="none" stroke="var(--m500)" strokeWidth="6" strokeLinecap="round"
+          strokeDasharray={`${((persen / 100) * 2 * Math.PI * R).toFixed(1)} ${(2 * Math.PI * R).toFixed(1)}`} transform="rotate(-90 28 28)"
+        />
+      )}
     </svg>
     <b>{`${persen.toLocaleString('id-ID')}%`}</b>
     <span>{`Kelas ${nama}`}</span>
@@ -70,6 +72,7 @@ const KelasSamping = ({ kelas }) => (
       </ul>
     </div>
     {kelas.donat.tanpa > 0 && <p className="kx-fo">{`${kelas.donat.tanpa} kelas belum punya data.`}</p>}
+    {kelas.donat.libur > 0 && <p className="kx-fo">{`${kelas.donat.libur} kelas libur.`}</p>}
     {kelas.tingkat.some((t) => t.persen !== null) && (
       <>
         <h3>Rata-rata hadir per tingkat</h3>
