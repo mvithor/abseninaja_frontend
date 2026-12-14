@@ -1,11 +1,16 @@
+// Kinerja Guru menurut rancangan (tab, kartu, tabel). Ketepatan waktu tidak ada di kontrak; rata-rata gabungan dan jumlah
+// per pita menunggu K1; tanpa "Unduh" (berisi nama guru, menunggu keputusan pemilik).
 // Kinerja Guru (DK-B): kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian. HANYA persona kepala sekolah
 // (rute di bawah dashboard/kepala-sekolah dengan portal kepala-sekolah). Satu halaman, empat tab; tab dipilih lewat
 // parameter URL `?tab=` dan hanya tab yang tampil memuat data. Nama guru dan peringkat tidak disimpan di penyimpanan
 // peramban atau URL. Tanpa ekspor, cetak, atau tindak lanjut dari peringkat.
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Box, Tab, Tabs, Typography } from '@mui/material';
-import PageContainer from 'src/components/container/PageContainer';
+import { Box, Tab, Tabs } from '@mui/material';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kg-tabel.css';
 import {
   JUDUL_HALAMAN, KETERANGAN_HALAMAN, TAB_KINERJA, rentangBawaan, rentangBolehDikirim, tabAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
@@ -15,6 +20,8 @@ import TabKepatuhan from './kinerja-guru/TabKepatuhan';
 import TabPeringkat from './kinerja-guru/TabPeringkat';
 import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
 import TabTugasPenilaian from './kinerja-guru/TabTugasPenilaian';
+
+const IKON_TAB = Object.freeze({ kepatuhan: 'okc', peringkat: 'chart', 'perangkat-ajar': 'grid', 'tugas-penilaian': 'ok' });
 
 export const KinerjaGuruPage = () => {
   const {
@@ -46,21 +53,23 @@ export const KinerjaGuruPage = () => {
   };
 
   return (
-    <PageContainer title={JUDUL_HALAMAN} description={`Kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian guru untuk ${jabatanKecil}`}>
-      <Box component="header" sx={{ mb: 2.5 }}>
-        <Typography component="h1" variant="h4" fontWeight={700}>{JUDUL_HALAMAN}</Typography>
-        <Typography variant="body2" color="text.secondary">{KETERANGAN_HALAMAN}</Typography>
-        {/* Label jabatan dan nama sekolah dari sesi (usePenggunaKepsek); bukan dari server per halaman. */}
-        <Typography variant="caption" color="text.secondary" display="block">
-          {[`Dilihat oleh ${jabatan}`, namaSekolah].filter(Boolean).join(' · ')}
-        </Typography>
-      </Box>
+    <HalamanKepsek judul={JUDUL_HALAMAN} keterangan={`Kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian guru untuk ${jabatanKecil}`} kelas="kg-hal">
+      <div className="ct kx">
+        <div className="kepala">
+          <div>
+            <h1 className="ju">{JUDUL_HALAMAN}</h1>
+            <div className="kx-sub"><span>{KETERANGAN_HALAMAN}</span></div>
+            {/* Label jabatan dan nama sekolah dari sesi (usePenggunaKepsek); bukan dari server per halaman. */}
+            <div className="kx-sub"><span>{[`Dilihat oleh ${jabatan}`, namaSekolah].filter(Boolean).join(' · ')}</span></div>
+          </div>
+        </div>
+        <div>
 
       <Tabs
         value={tab}
         onChange={pilihTab}
         variant="scrollable"
-        scrollButtons="auto"
+        scrollButtons={false}
         aria-label="Bagian kinerja guru"
         sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
       >
@@ -71,7 +80,9 @@ export const KinerjaGuruPage = () => {
             label={t.label}
             id={`tab-kinerja-${t.kunci}`}
             aria-controls={`panel-kinerja-${t.kunci}`}
-            sx={{ fontWeight: 500 }}
+            icon={<Ikon nama={IKON_TAB[t.kunci]} s={18} w={1.8} />}
+            iconPosition="start"
+            className="ph-tab"
           />
         ))}
       </Tabs>
@@ -94,7 +105,9 @@ export const KinerjaGuruPage = () => {
           </Box>
         ))}
       </Box>
-    </PageContainer>
+        </div>
+      </div>
+    </HalamanKepsek>
   );
 };
 

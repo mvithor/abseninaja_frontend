@@ -159,7 +159,7 @@ describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
   it('judul tab peramban "Kinerja Guru" dan judul halaman', () => {
     const layar = pasang(m.halaman.KinerjaGuruPage, {});
     const pohon = layar.render();
-    assert.equal(cariNama(pohon, 'PageContainer').props.title, 'Kinerja Guru');
+    assert.equal(cariNama(pohon, 'HalamanKepsek').props.judul, 'Kinerja Guru');
     layar.bongkar();
   });
 
@@ -680,7 +680,7 @@ describe('tab Peringkat: halaman kosong di luar jangkauan dan fokus', () => {
 });
 
 describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
-  const semuaTeks = (pohon) => cariSemua(pohon, (_e, n) => n === 'Typography').map(teksPohon).join(' | ');
+  const semuaTeks = (pohon) => cariSemua(pohon, (e) => ['h1', 'span'].includes(e.type)).map(teksPohon).join(' | ');
 
   [['MI', 'Kepala Madrasah', 'kepala madrasah'], ['MTs', 'Kepala Madrasah', 'kepala madrasah'], ['MA', 'Kepala Madrasah', 'kepala madrasah'],
     ['SD', 'Kepala Sekolah', 'kepala sekolah'], ['SMP', 'Kepala Sekolah', 'kepala sekolah'], ['SMA', 'Kepala Sekolah', 'kepala sekolah'],
@@ -689,12 +689,12 @@ describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
       it(`halaman Kinerja Guru, bentuk ${bentuk}: ${besar}`, () => {
         const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=peringkat', user: { bentukPendidikan: bentuk, sekolahNama: 'MIN 1 Contoh' } });
         const pohon = layar.render();
-        assert.match(cariNama(pohon, 'PageContainer').props.description, new RegExp(`untuk ${kecil}$`));
+        assert.match(cariNama(pohon, 'HalamanKepsek').props.keterangan, new RegExp(`untuk ${kecil}$`));
         assert.match(semuaTeks(pohon), new RegExp(`Dilihat oleh ${besar} · MIN 1 Contoh`));
         assert.equal(cariNama(pohon, 'TabPeringkat').props.jabatanKecil, kecil);
-        assert.equal(cariNama(pohon, 'PageContainer').props.title, 'Kinerja Guru', 'judul tab peramban tetap');
+        assert.equal(cariNama(pohon, 'HalamanKepsek').props.judul, 'Kinerja Guru', 'judul tab peramban tetap');
         const lain = besar === 'Kepala Sekolah' ? /Madrasah|madrasah/ : /Kepala Sekolah|kepala sekolah/;
-        assert.doesNotMatch(semuaTeks(pohon) + cariNama(pohon, 'PageContainer').props.description, lain);
+        assert.doesNotMatch(semuaTeks(pohon) + cariNama(pohon, 'HalamanKepsek').props.keterangan, lain);
         layar.bongkar();
       });
     });

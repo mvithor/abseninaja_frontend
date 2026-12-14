@@ -1,5 +1,6 @@
 // Tab Perangkat Ajar (40.4): satu permintaan, semester aktif (bawaan server). Hanya hitungan dan nama guru, tanpa isi
 // dokumen. Dokumen guru baru muncul sesudah Waka atau guru membuka layar perangkat ajar.
+import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -89,7 +90,7 @@ const IsiPerangkatAjar = ({ isi }) => {
                   <TableBody>
                     {isi.guru.map((g) => (
                       <TableRow key={g.kunci}>
-                        <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{g.nama}</TableCell>
+                        <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(g.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{g.nama}</TableCell>
                         <TableCell align="right">{g.teksBelumUnggah}</TableCell>
                         <TableCell align="right">{g.teksKelengkapan}</TableCell>
                       </TableRow>

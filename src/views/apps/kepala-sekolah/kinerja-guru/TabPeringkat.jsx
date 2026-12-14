@@ -1,5 +1,6 @@
 // Tab Peringkat (40.3): satu permintaan per halaman peringkat (50 baris). Peringkat dan nilai dihitung server; layar ini
 // hanya menata. Tanpa ekspor, cetak, salin semua, atau tindak lanjut dari peringkat.
+import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import {
   CAKUPAN_KINERJA, infoGalatKinerja, opsiPeringkat,
 } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import {
-  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, susunPeringkat, urutanAman,
+  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, komponenTampil, susunPeringkat, urutanAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
@@ -60,7 +61,7 @@ const DaftarKartu = ({ baris }) => (
           <Typography variant="body2">Nilai gabungan</Typography>
           <Box sx={{ textAlign: 'right' }}><NilaiGabungan gabungan={b.gabungan} /></Box>
         </Box>
-        {b.komponen.map((k) => (
+        {komponenTampil(b.komponen).map((k) => (
           <Box key={k.kunci} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
             <Typography variant="body2">{k.label}</Typography>
             <Box sx={{ textAlign: 'right' }}><NilaiKomponen komponen={k} /></Box>
@@ -83,7 +84,7 @@ const TabelPeringkat = ({ isi }) => (
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Peringkat</TableCell>
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
-          {isi.baris[0]?.komponen.map((k) => (
+          {komponenTampil(isi.baris[0]?.komponen ?? []).map((k) => (
             <TableCell key={k.kunci} scope="col" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
           ))}
         </TableRow>
@@ -92,12 +93,12 @@ const TabelPeringkat = ({ isi }) => (
         {isi.baris.map((b, urut) => (
           <TableRow key={`${b.nama}-${urut}`}>
             <TableCell>{b.teksPeringkat}</TableCell>
-            <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
+            <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
               <Typography variant="body2" sx={{ mb: 0.5 }}>{b.nama}</Typography>
               <SelStatus baris={b} />
             </TableCell>
             <TableCell><NilaiGabungan gabungan={b.gabungan} /></TableCell>
-            {b.komponen.map((k) => (
+            {komponenTampil(b.komponen).map((k) => (
               <TableCell key={k.kunci}><NilaiKomponen komponen={k} /></TableCell>
             ))}
           </TableRow>
@@ -224,7 +225,7 @@ const TabPeringkat = ({
           disabled={terkunci}
           sx={{ width: { xs: '100%', sm: 240 } }}
         >
-          {KOMPONEN_PERINGKAT.map((k) => <MenuItem key={k.nilai} value={k.nilai}>{k.label}</MenuItem>)}
+          {komponenTampil(KOMPONEN_PERINGKAT).map((k) => <MenuItem key={k.nilai} value={k.nilai}>{k.label}</MenuItem>)}
         </TextField>
         <TextField
           select

@@ -1,0 +1,9 @@
+/* Tabel Kinerja Guru dan Kehadiran Pegawai (MUI) berupa tabel rancangan: kepala kabut, garis halus, avatar inisial. */
+.kp.kg-hal .MuiTableContainer-root{border:1px solid var(--gr);border-radius:var(--r-btn)}
+.kp.kg-hal .MuiTableHead-root .MuiTableCell-root{background:var(--kb);color:var(--t5);font-weight:600;font-size:13px}
+.kp.kg-hal .MuiTableCell-root{font-size:15px;padding:12px 16px;border-color:var(--gr);color:var(--t9)}
+.kp.kg-hal .MuiTableHead-root .MuiTableCell-root{color:var(--t5)}
+.kp.kg-hal .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root{border-bottom:0}
+.kp.kg-hal .kg-nm{font-weight:600}
+.kp.kg-hal .kg-nm::before{content:attr(data-ini);display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin-right:10px;vertical-align:middle;border-radius:16px;background:var(--m100);color:var(--m700);font:600 13px/1 'Open Sans',sans-serif}
+.kp.kg-hal .kt{padding:20px 24px}

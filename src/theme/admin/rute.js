@@ -42,9 +42,16 @@ export const AKAR_KEPSEK = '/dashboard/kepala-sekolah';
 export const RUTE_SESI_KEPSEK = `${AKAR_KEPSEK}/sesi`;
 /** `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => Boolean(bolehKepsek) && diBawah(rapikanJalur(jalur), AKAR_KEPSEK);
-/** Halaman kepala sekolah yang ISINYA sudah berdesain baru; halaman lain memakai tema aplikasi versi terang. */
-export const RUTE_ISI_DESAIN_KEPSEK = Object.freeze([AKAR_KEPSEK, RUTE_SESI_KEPSEK, `${AKAR_KEPSEK}/kehadiran-murid`, `${AKAR_KEPSEK}/murid-perlu-perhatian`]);
-export const pakaiIsiDesainKepsek = (jalur) => RUTE_ISI_DESAIN_KEPSEK.includes(rapikanJalur(jalur));
+/**
+ * Halaman kepala sekolah yang ISINYA berdesain baru: semua halaman menunya kecuali dua laporan, yang belum ada di rancangan
+ * dan memakai tema aplikasi versi terang.
+ */
+export const pakaiIsiDesainKepsek = (jalur) => {
+  const rapi = rapikanJalur(jalur);
+  if (rapi === AKAR_KEPSEK) return true;
+  const sisa = rapi.startsWith(`${AKAR_KEPSEK}/`) ? rapi.slice(AKAR_KEPSEK.length + 1) : '';
+  return sisa !== '' && !sisa.includes('/') && !sisa.startsWith('laporan-');
+};
 
 /**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit

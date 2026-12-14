@@ -1,5 +1,6 @@
 // Tab Kepatuhan Harian (40.2): satu permintaan per tanggal. Hari berjalan baru terlihat sesudah pencatatan sesudah
 // jam pulang; "belum dicatat" adalah keadaan normal, bukan galat.
+import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
@@ -71,7 +72,7 @@ const IsiKepatuhan = ({ isi, tanggal }) => (
             <TableBody>
               {isi.baris.map((b) => (
                 <TableRow key={b.kunci}>
-                  <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
+                  <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
                   <TableCell align="right">{b.teksSlot}</TableCell>
                   <TableCell align="right">{b.teksAbsensi}</TableCell>
                   <TableCell align="right">{b.teksJurnal}</TableCell>
