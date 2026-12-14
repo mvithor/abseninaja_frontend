@@ -16,7 +16,7 @@ import 'src/apps/kepala-sekolah/desain/kx2.css';
 
 const R = 30;
 const KELILING = 2 * Math.PI * R;
-const persen = (nilai) => (nilai === null ? '-' : `${nilai.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`);
+const persen = (nilai) => (nilai === null ? '-' : `${nilai.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 /** Data lama tidak dipakai bersama galat yang menandainya tidak aman (audit gagal, akses dicabut). */
 const aman = (kueri) => (kueri.data && (!kueri.isError || infoGalatKinerja(kueri)?.dataLamaAman) ? kueri.data : null);
 
