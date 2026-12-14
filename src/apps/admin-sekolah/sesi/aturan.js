@@ -153,11 +153,14 @@ export const opsiKelas = (daftar) => opsiUnik(daftar, (s) => (
   s.kelas.id === null ? null : { nilai: String(s.kelas.id), teks: s.kelas.nama, jurusan: s.kelas.jurusan }
 )).sort((a, b) => Number(!a.jurusan) - Number(!b.jurusan) || String(a.jurusan).localeCompare(String(b.jurusan), 'id') || urutNama(a, b));
 
-export const opsiGuru = (daftar) => opsiUnik(daftar, (s) => (
-  s.guru?.pegawaiId == null ? null : {
-    nilai: String(s.guru.pegawaiId), teks: s.guru.nama, kecil: s.status === 'guru_nonaktif' ? 'nonaktif' : s.mapel.nama,
-  }
-)).sort(urutNama);
+export function opsiGuru(daftar) {
+  const nonaktif = new Set(daftar.filter((s) => s.status === 'guru_nonaktif').map((s) => s.guru?.pegawaiId));
+  return opsiUnik(daftar, (s) => (
+    s.guru?.pegawaiId == null ? null : {
+      nilai: String(s.guru.pegawaiId), teks: s.guru.nama, kecil: nonaktif.has(s.guru.pegawaiId) ? 'nonaktif' : s.mapel.nama,
+    }
+  )).sort(urutNama);
+}
 
 export const opsiMapel = (daftar) => opsiUnik(daftar, (s) => (
   s.mapel.id === null ? null : { nilai: String(s.mapel.id), teks: s.mapel.nama }
