@@ -89,7 +89,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
     ...(diingatkan ? [['Diingatkan', diingatkan]] : []),
   ];
 
-  let teksIngatkan = sesi.diingatkanPada && tungguSampai !== null ? 'Pengingat terkirim' : 'Ingatkan guru';
+  let teksIngatkan = sesi.diingatkanPada && tungguSampai !== null ? 'Sudah diingatkan' : 'Ingatkan guru';
   if (kirim.isPending) teksIngatkan = 'Mengirim';
 
   const tekan = () => {

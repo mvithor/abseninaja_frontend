@@ -275,7 +275,8 @@ describe('popover pengingat', () => {
     m.cache.naikkanGenerasiSesi();
     const nanti = new Date(Date.now() + 600_000).toISOString();
     const p = popover(satu({ bisa_diingatkan: false, boleh_lagi_pada: nanti, diingatkan_pada: new Date().toISOString() }), () => ({}));
-    assert.equal(p.tombol('Pengingat terkirim').props.disabled, true);
+    assert.equal(p.tombol('Sudah diingatkan').props.disabled, true);
+    assert.equal(p.tombol('Pengingat terkirim'), undefined, 'server hanya memastikan diantrekan');
   });
 });
 
