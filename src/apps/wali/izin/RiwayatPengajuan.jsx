@@ -15,7 +15,7 @@ import { gabungIzin, nadaStatusIzin, rentangIzin } from './dataIzin';
 import { useDaftarIzin } from './useIzinServer';
 
 const JUDUL = 'Riwayat pengajuan';
-const BARIS = { display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '16px', bgcolor: 'action.hover' };
+const BARIS = { display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '12px', bgcolor: 'action.hover' };
 
 const IsiBaris = ({ z, timeZone }) => (
   <>
@@ -94,7 +94,7 @@ const RiwayatPengajuan = ({ cadangan }) => {
   } else if (q.isError) {
     isi = (
       <>
-        <Alert severity="error" sx={{ borderRadius: '16px' }} action={<Button color="inherit" onClick={() => q.refetch()}>Coba lagi</Button>}>
+        <Alert severity="error" sx={{ borderRadius: '12px' }} action={<Button color="inherit" onClick={() => q.refetch()}>Coba lagi</Button>}>
           Status pengajuan dari sekolah gagal dimuat.
         </Alert>
         {cadangan}

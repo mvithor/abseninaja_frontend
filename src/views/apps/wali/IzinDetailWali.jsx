@@ -24,9 +24,9 @@ export const IsiRincianIzin = ({ query, timeZone }) => {
   const tertutup = query.isError && [403, 404].includes(query.error?.response?.status);
   if (query.isError && (!query.data || tertutup)) {
     return tertutup ? (
-      <Alert severity="info" sx={{ borderRadius: '16px' }}>Rincian pengajuan ini tidak tersedia.</Alert>
+      <Alert severity="info" sx={{ borderRadius: '12px' }}>Rincian pengajuan ini tidak tersedia.</Alert>
     ) : (
-      <Alert severity="error" sx={{ borderRadius: '16px' }} action={<Button color="inherit" onClick={() => query.refetch()}>Coba lagi</Button>}>
+      <Alert severity="error" sx={{ borderRadius: '12px' }} action={<Button color="inherit" onClick={() => query.refetch()}>Coba lagi</Button>}>
         Rincian pengajuan gagal dimuat.
       </Alert>
     );
@@ -39,7 +39,7 @@ export const IsiRincianIzin = ({ query, timeZone }) => {
         <ChipStatus besar nada={nadaStatusIzin(z.status)}>{z.status}</ChipStatus>
       </Box>
       {z.status === 'Ditolak' && (
-        <Alert severity="error" sx={{ borderRadius: '16px' }}>
+        <Alert severity="error" sx={{ borderRadius: '12px' }}>
           <AlertTitle>Alasan sekolah menolak</AlertTitle>
           <Box sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {z.catatanAdmin || 'Sekolah tidak menuliskan alasan. Silakan hubungi pihak sekolah.'}

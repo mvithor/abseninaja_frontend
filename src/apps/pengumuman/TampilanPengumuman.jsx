@@ -41,7 +41,7 @@ export const DaftarPengumuman = ({ query, halaman, onHalaman, dasar, timeZone })
               <ButtonBase
                 component={RouterLink}
                 to={`${dasar}/${encodeURIComponent(b.id)}`}
-                sx={{ width: '100%', display: 'block', textAlign: 'left', p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: b.belumDibaca ? 'action.hover' : 'transparent', '&:hover': { bgcolor: 'action.selected' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'primary.main' } }}
+                sx={{ width: '100%', display: 'block', textAlign: 'left', p: 1.5, borderRadius: '12px', border: '1px solid', borderColor: 'divider', bgcolor: b.belumDibaca ? 'action.hover' : 'transparent', '&:hover': { bgcolor: 'action.selected' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'primary.main' } }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Typography sx={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: b.belumDibaca ? 700 : 600, overflowWrap: 'anywhere' }}>{b.judul}</Typography>
