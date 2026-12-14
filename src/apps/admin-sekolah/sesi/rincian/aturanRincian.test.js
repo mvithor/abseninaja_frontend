@@ -52,12 +52,33 @@ describe('keteranganStatus', () => {
     }
   });
 
-  it('sudah diisi: jam menurut zona sekolah dan nama tanpa gelar', () => {
-    const k = keteranganStatus(sesi({ status: 'sudah_diisi', diisiPada: '2027-01-25T00:09:00.000Z', diisiOleh: 'Maya Safitri, S.E.' }), meta(), ZONA);
-    assert.deepEqual([k.rupa, k.ikon], ['kabut', 'selesai']);
-    assert.equal(teks(k), 'Diisi pukul *07.09* oleh Maya Safitri.');
-    const wita = keteranganStatus(sesi({ status: 'sudah_diisi', diisiPada: '2027-01-25T00:09:00.000Z' }), meta(), 'Asia/Makassar');
-    assert.equal(teks(wita), 'Diisi pukul *08.09*.', 'tanpa nama bila diisiOleh null');
+  const terisi = (diisiPada, ubah = {}) => sesi({ status: 'sudah_diisi', diisiPada, diisiOleh: 'Sri Wahyuni, S.Pd.', ...ubah });
+  const pada = (diisiPada, { ubah, ubahMeta, zona = ZONA } = {}) => teks(keteranganStatus(terisi(diisiPada, ubah), meta(ubahMeta), zona));
+
+  it('diisi pada tanggal sesi: jam zona sekolah, nama tanpa gelar, dan selisih dari jam mulai', () => {
+    assert.equal(pada('2027-01-25T00:21:00.000Z'), 'Diisi pukul *07.21* oleh Sri Wahyuni, 21 menit sesudah jam mulai.');
+    assert.equal(pada('2027-01-25T01:05:00.000Z'), 'Diisi pukul *08.05* oleh Sri Wahyuni, 1 jam 5 menit sesudah jam mulai.');
+    assert.equal(pada('2027-01-25T01:00:00.000Z'), 'Diisi pukul *08.00* oleh Sri Wahyuni, 1 jam sesudah jam mulai.');
+    assert.equal(
+      pada('2027-01-24T23:21:00.000Z', { zona: 'Asia/Makassar' }),
+      'Diisi pukul *07.21* oleh Sri Wahyuni, 21 menit sesudah jam mulai.',
+      'tanggal dan selisih menurut zona sekolah, bukan UTC',
+    );
+  });
+
+  it('pas atau sebelum jam mulai: tanpa selisih; diisiOleh null: tanpa nama', () => {
+    assert.equal(pada('2027-01-25T00:00:40.000Z'), 'Diisi pukul *07.00* oleh Sri Wahyuni.');
+    assert.equal(pada('2027-01-24T23:50:00.000Z'), 'Diisi pukul *06.50* oleh Sri Wahyuni.');
+    assert.equal(pada('2027-01-25T00:21:00.000Z', { ubah: { diisiOleh: null } }), 'Diisi pukul *07.21*, 21 menit sesudah jam mulai.');
+  });
+
+  it('diisi di hari lain: tanggal dan pukul, tanpa selisih', () => {
+    assert.equal(pada('2027-01-26T00:21:00.000Z'), 'Diisi pada 26 Jan 2027 pukul *07.21* oleh Sri Wahyuni.');
+    assert.equal(pada('2027-01-25T00:21:00.000Z', { ubahMeta: { tanggal: '2027-01-22' } }), 'Diisi pada 25 Jan 2027 pukul *07.21* oleh Sri Wahyuni.');
+  });
+
+  it('tanpa meta, tanggal sesinya tidak diketahui: tanpa tanggal dan tanpa selisih', () => {
+    assert.equal(teks(keteranganStatus(terisi('2027-01-25T00:21:00.000Z'), null, ZONA)), 'Diisi pukul *07.21* oleh Sri Wahyuni.');
   });
 
   it('sudah diisi tanpa waktu yang sah, dan status tak dikenal', () => {

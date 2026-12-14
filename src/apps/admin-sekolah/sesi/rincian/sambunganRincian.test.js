@@ -104,7 +104,7 @@ describe('LembarRincian', () => {
 
   it('sudah diisi: kehadiran, daftar tidak hadir, jurnal sebagai teks biasa, tanpa riwayat kosong', () => {
     const { teks, pohon } = sukses(terisi());
-    assert.match(teks, /Diisi pukul 07\.09 oleh Maya Safitri\./);
+    assert.match(teks, /Diisi pukul 07\.09 oleh Maya Safitri, 9 menit sesudah jam mulai\./);
     assert.match(teks, /Kehadiran murid29 dari 31 murid hadir\.Bunga LestariSakitHafizDispensasi/);
     assert.match(teks, /Jurnal mengajarMateri<b>Aljabar<\/b>CatatanLatihan/);
     assert.doesNotMatch(teks, /Riwayat pengingat/);

@@ -1,6 +1,7 @@
 // Aturan isi panel rincian satu sesi (rancangan `rinci`, `dFoot`; data menurut kontrak v1.2). Tanpa React.
 // Nama murid dan isi jurnal hanya diteruskan untuk ditampilkan.
 import { formatAngka } from '../../dasbor/sumber/muat.js';
+import { menitDariJam, tanggalDiZona, tanggalPendek } from '../../dasbor/aturan/waktu.js';
 import { pesanGalatSesi } from '../api.js';
 import {
   adalahHariIni, jamDiZona, jamTitik, keadaanIngatkan, labelTidakHadir, lewatMenit, namaTanpaGelar, teksLama,
@@ -8,10 +9,19 @@ import {
 
 const tebal = (teks) => ({ tebal: teks });
 
-function diisi(sesi, zona) {
+// `diisiPada` adalah waktu kiriman pertama absensi, bukan waktu guru masuk kelas. Selisih dari jam mulai hanya disebut
+// bila dikirim pada tanggal sesinya (`meta.tanggal`).
+function diisi(sesi, meta, zona) {
+  const nama = sesi.diisiOleh ? ` oleh ${namaTanpaGelar(sesi.diisiOleh)}` : '';
   const jam = jamDiZona(zona, sesi.diisiPada, '.');
-  const oleh = sesi.diisiOleh ? ` oleh ${namaTanpaGelar(sesi.diisiOleh)}.` : '.';
-  return jam ? ['Diisi pukul ', tebal(jam), oleh] : [`Absensi sudah diisi${oleh}`];
+  if (!jam) return [`Absensi sudah diisi${nama}.`];
+  const hari = tanggalDiZona(zona, new Date(sesi.diisiPada));
+  if (meta?.tanggal && hari !== meta.tanggal) {
+    return [`Diisi pada ${tanggalPendek(hari)} ${hari.slice(0, 4)} pukul `, tebal(jam), `${nama}.`];
+  }
+  const selisih = meta?.tanggal ? menitDariJam(jamDiZona(zona, sesi.diisiPada)) - menitDariJam(sesi.jamMulai) : 0;
+  const sesudah = selisih > 0 ? `, ${teksLama(selisih)} sesudah jam mulai` : '';
+  return ['Diisi pukul ', tebal(jam), `${nama}${sesudah}.`];
 }
 
 const KETERANGAN = Object.freeze({
@@ -34,7 +44,7 @@ const KETERANGAN = Object.freeze({
   guru_berhalangan: () => ['penanda', 'berhalangan', [
     'Guru sedang izin atau sakit, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
   ]],
-  sudah_diisi: (sesi, _meta, zona) => ['kabut', 'selesai', diisi(sesi, zona)],
+  sudah_diisi: (sesi, meta, zona) => ['kabut', 'selesai', diisi(sesi, meta, zona)],
 });
 
 /** `{ rupa, ikon, bagian }` kotak keterangan; `bagian` berisi teks dan `{ tebal }`. null untuk status tak dikenal. */
