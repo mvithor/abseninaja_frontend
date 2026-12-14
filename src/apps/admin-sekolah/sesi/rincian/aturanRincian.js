@@ -132,7 +132,8 @@ export function galatRincian(galat) {
   let judul = 'Rincian belum bisa dimuat';
   if (belumTersedia) judul = 'Rincian belum tersedia';
   else if (status === 404) judul = 'Sesi tidak ditemukan';
-  return { judul, pesan, bisaUlang, buang: status === 404 || status === 403 };
+  // 422 (`ISIAN_TIDAK_SAH`): sesi atau tanggalnya tidak sah, jadi data lama dan tombol pengingat tidak dipakai lagi.
+  return { judul, pesan, bisaUlang, buang: status === 403 || status === 404 || status === 422 };
 }
 
 /** Dari hasil `useQuery`. */

@@ -157,6 +157,16 @@ describe('LembarRincian', () => {
     assert.equal(tombol(pohon), null);
   });
 
+  it('422 ISIAN_TIDAK_SAH: tanpa data lama, tanpa kepala sesi, tanpa tombol pengingat', () => {
+    const { teks, pohon } = buka({
+      data: { rincian: terisi(), meta: null }, isError: true,
+      error: { response: { status: 422, data: { kode: 'ISIAN_TIDAK_SAH' }, headers: {} } },
+    });
+    assert.match(teks, /Tanggal atau sesi yang diminta tidak sah\./);
+    assert.doesNotMatch(teks, /Sri Wahyuni|Bunga|X RPL 1|Coba lagi/);
+    assert.equal(tombol(pohon), null);
+  });
+
   it('gagal tanpa data: kepala tetap, "Coba lagi" memuat ulang', () => {
     let diulang = 0;
     const { teks, pohon } = buka({ isError: true, error: new Error('jaringan'), refetch: () => { diulang += 1; } });

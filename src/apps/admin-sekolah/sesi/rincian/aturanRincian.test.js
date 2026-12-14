@@ -232,6 +232,11 @@ describe('galatRincian', () => {
     assert.equal(galatRincian(http(403)).buang, true);
   });
 
+  it('422: tanggal atau id ditolak server, data lama dibuang', () => {
+    const g = galatRincian(http(422, { kode: 'ISIAN_TIDAK_SAH' }));
+    assert.deepEqual([g.judul, g.buang, g.bisaUlang], ['Rincian belum bisa dimuat', true, false]);
+  });
+
   it('gangguan sementara mempertahankan data dan bisa diulang', () => {
     for (const galat of [http(500), http(429), new Error('jaringan')]) {
       const g = galatRincian(galat);
