@@ -307,7 +307,8 @@ describe('render nyata tiap keadaan', () => {
 
   const hariSekarang = (lain) => ({ ...hari(HARI_INI), ...lain });
   const halaman = ({ selesai, penanda = false, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], pengumuman = [], kehadiran = { segmen: [], terlambat: 0, total: 0 } }) => gambar([
-    ...(selesai ? [[['dasbor', 'penyiapan'], { ...siap(selesai), ...(penanda && { pernahAbsen: true }) }]] : []),
+    // Bentuk jawaban server (dsb-gabung@a8e2dd72): `data.pernah_absen`.
+    ...(selesai ? [[['dasbor', 'penyiapan'], petakanPenyiapan({ data: { ...jawaban(selesai).data, pernah_absen: penanda } })]] : []),
     [['jumlahSiswa'], murid], [['jumlahKelas'], kelas], [['jumlahGuru'], guru],
     [['perizinanSiswa'], []], [['perizinanPegawai'], []],
     [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: sesi }],
@@ -392,6 +393,13 @@ describe('render nyata tiap keadaan', () => {
     const lama = halaman({ ...sepi, penanda: true });
     memuat(lama, '3 langkah penyiapan belum selesai.', 'Berikutnya: Guru, pegawai, dan wali kelas.', 'Impor guru');
     tanpa(lama, 'Siapkan sekolah', 'Belum ada absensi hari ini');
+  });
+
+  it('pernah_absen di luar jendela tujuh hari, semester terkunci: banner wajib, unduh arsip tetap aktif', () => {
+    const html = halaman({ penanda: true, selesai: [1, 3, 4, 5, 6], murid: 1080, kelas: 30, guru: 70, hariIni: nol });
+    memuat(html, 'Tahun ajaran dan semester belum diatur.', 'Unduh Laporan Kehadiran');
+    tanpa(html, 'Siapkan sekolah', 'Belum ada absensi hari ini');
+    assert.doesNotMatch(html, /aria-disabled="true"/);
   });
 
   it('murid sudah diimpor, hanya alpa otomatis: panel penuh, dan catatannya tetap tampil', () => {
