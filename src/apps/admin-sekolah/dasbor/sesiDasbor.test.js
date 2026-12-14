@@ -167,6 +167,16 @@ describe('kartu "Sesi mengajar hari ini"', () => {
     assert.equal(kosong('tanpa_sesi').aksi.props.children, 'Lihat jadwal pelajaran');
   });
 
+  it('rute belum terpasang (404): kartu menyatakan datanya belum tersedia, tanpa galat dan tanpa baris', () => {
+    konteks(undefined, {
+      useQuery: (opsi) => (opsi.queryKey[0] === 'sesi-mengajar'
+        ? { data: undefined, error: galatHttp(404, { error: 'Endpoint not found' }), refetch() {} }
+        : { data: undefined, error: null, refetch() {} }),
+    });
+    const { kueri } = cariNama(pasang(m.kartu.default, {}), 'IsiKueri').props;
+    assert.deepEqual([kueri.data.belumTersedia, kueri.error], [true, null]);
+  });
+
   it('belum ada jadwal: tidak ada tombol "Lihat semua sesi"', () => {
     konteks(hariIni([], { keadaan: 'belum_ada_jadwal' }));
     assert.equal(cariNama(pasang(m.kartu.default, {}), 'Kartu').props.aksi, null);

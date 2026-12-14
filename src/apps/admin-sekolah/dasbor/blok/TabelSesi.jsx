@@ -84,7 +84,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
   const batas = [keadaan.jenis === 'tunggu' ? Date.parse(keadaan.bolehLagiPada) : 0, tahanan.get(kunciTahan) ?? 0]
     .filter((waktu) => waktu > kini);
   const tungguSampai = batas.length ? Math.max(...batas) : null;
-  const adaTombol = sesi.wajibIsi && (keadaan.jenis !== 'tanpa' || tungguSampai !== null);
+  const adaTombol = perluDiingatkan(sesi) && (keadaan.jenis !== 'tanpa' || tungguSampai !== null);
   const diingatkan = jamBerzona(zona, sesi.diingatkanPada);
   const fakta = [
     ['Status', rupaStatus(sesi.status).label],
