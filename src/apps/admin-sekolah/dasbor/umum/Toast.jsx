@@ -1,6 +1,8 @@
-// Toast rancangan: 392 px di kanan bawah, di atas dialog. Waktu berhenti saat kursor atau fokus di atasnya.
+// Toast rancangan: 392 px di kanan bawah. Waktu berhenti saat kursor atau fokus di atasnya. Selama ada dialog, lembar,
+// menu, atau popover terbuka, toast disembunyikan dan waktunya berhenti: tombolnya tidak boleh berbagi area tekan dengan
+// lapisan itu.
 // Pakai: bungkus halaman dengan <PenyediaToast>, lalu `useToast` dari konteksToast.js.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, ButtonBase, Paper, Portal } from '@mui/material';
 import { IconAlertTriangle, IconCheck, IconX } from '@tabler/icons-react';
@@ -8,9 +10,11 @@ import { LAMA_TOAST_MS, buangToast, tambahToast } from './antreanToast.js';
 import { KonteksToast } from './konteksToast.js';
 import { PONSEL } from './layar.js';
 import { huruf, hurufJudul } from './rancangan.js';
+import { useAdaLapisan } from './lapisan.js';
 
-const Toast = ({ toast, onTutup }) => {
-  const [dijeda, setDijeda] = useState(false);
+const Toast = ({ toast, tertahan = false, onTutup }) => {
+  const [ditunjuk, setDijeda] = useState(false);
+  const dijeda = ditunjuk || tertahan;
   const sampai = toast.aksi?.sampai;
   const mulaiAksi = toast.aksi?.mulai;
   // Aksi yang baru boleh dipakai nanti (`Retry-After`) menahan toast sampai sesudah aksinya aktif.
@@ -34,6 +38,10 @@ const Toast = ({ toast, onTutup }) => {
     const pengatur = setTimeout(() => setLewat(true), Math.max(0, sampai - Date.now()));
     return () => clearTimeout(pengatur);
   }, [sampai]);
+
+  useLayoutEffect(() => {
+    if (tertahan) setDijeda(false);
+  }, [tertahan]);
 
   useEffect(() => {
     if (dijeda) return undefined;
@@ -124,7 +132,7 @@ const Toast = ({ toast, onTutup }) => {
   );
 };
 
-Toast.propTypes = { toast: PropTypes.object.isRequired, onTutup: PropTypes.func.isRequired };
+Toast.propTypes = { toast: PropTypes.object.isRequired, tertahan: PropTypes.bool, onTutup: PropTypes.func.isRequired };
 
 export const PenyediaToast = ({ children }) => {
   const [daftar, setDaftar] = useState([]);
@@ -135,6 +143,7 @@ export const PenyediaToast = ({ children }) => {
     setDaftar((lama) => tambahToast(lama, { ...toast, id }));
   }, []);
   const tutup = useCallback((id) => setDaftar((lama) => buangToast(lama, id)), []);
+  const tertahan = useAdaLapisan(daftar.length > 0);
 
   return (
     <KonteksToast.Provider value={kirim}>
@@ -144,10 +153,11 @@ export const PenyediaToast = ({ children }) => {
           sx={(t) => ({
             position: 'fixed', right: 24, bottom: 24, width: 392, maxWidth: 'calc(100% - 32px)', zIndex: t.zIndex.snackbar,
             display: 'flex', flexDirection: 'column', gap: '10px', pointerEvents: 'none', borderRadius: 0,
+            visibility: tertahan ? 'hidden' : 'visible',
             [PONSEL]: { right: 12, left: 12, width: 'auto', maxWidth: 'none', bottom: 'calc(12px + env(safe-area-inset-bottom))' },
           })}
         >
-          {daftar.map((toast) => <Toast key={toast.id} toast={toast} onTutup={tutup} />)}
+          {daftar.map((toast) => <Toast key={toast.id} toast={toast} tertahan={tertahan} onTutup={tutup} />)}
         </Box>
       </Portal>
     </KonteksToast.Provider>
