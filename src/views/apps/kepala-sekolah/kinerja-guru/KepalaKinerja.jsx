@@ -44,7 +44,7 @@ const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDra
         <Box sx={{ p: '24px' }}>
           <Box component="h2" id="kg-rentang" sx={{ m: 0, mb: 1.5, fontSize: '18px', fontWeight: 600 }}>Rentang khusus</Box>
           <KontrolRentang
-            draf={draf} hariIni={hariIni} onUbah={onUbahDraf} terkunci={kueri.isFetching} rentang={rentang}
+            idAwalan="kinerja" draf={draf} hariIni={hariIni} onUbah={onUbahDraf} terkunci={kueri.isFetching} rentangTerapan={rentang}
             onTerapkan={() => { if (rentangBolehDikirim(draf, hariIni)) { pasang('khusus', { dari: draf.dari, sampai: draf.sampai }); setDialog(false); } }}
             onSetelUlang={() => { pasang('bulan', rentangBawaan(hariIni)); setDialog(false); }}
           />

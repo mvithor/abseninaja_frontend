@@ -27,6 +27,7 @@ before(async () => {
       kartuTab: 'src/views/apps/kepala-sekolah/kinerja-guru/KartuTab.jsx',
       galatTab: 'src/views/apps/kepala-sekolah/kinerja-guru/GalatTab.jsx',
       kontrol: 'src/views/apps/kepala-sekolah/kinerja-guru/KontrolRentang.jsx',
+      kepala: 'src/views/apps/kepala-sekolah/kinerja-guru/KepalaKinerja.jsx',
       cakupan: 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx',
       bantuan: 'src/apps/kepala-sekolah/aturanKepalaSekolah.js',
       api: 'src/apps/kepala-sekolah/apiKinerjaGuru.js',
@@ -137,6 +138,18 @@ const metaPeringkat = (ubah = {}) => ({
 const RENTANG = { dari: '2026-12-01', sampai: '2026-12-10' };
 const propsRentang = (ubah = {}) => ({
   userId: USER, hariIni: HARI_INI, rentang: RENTANG, draf: RENTANG, onUbahDraf: () => {}, onTerapkan: () => {}, onSetelUlang: () => {}, ...ubah,
+});
+
+describe('dialog "Rentang khusus"', () => {
+  it('dibuka tanpa galat: kontrol menerima properti yang dibacanya', async () => {
+    buatKlien();
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {} }));
+    await tunggu(layar.klien);
+    const kontrol = cariNama(layar.render(), 'KontrolRentang').props;
+    assert.ok(kontrol.idAwalan, 'idAwalan untuk id isian');
+    assert.doesNotThrow(() => pasang(m.kontrol.default, kontrol).render());
+    layar.bongkar();
+  });
 });
 
 describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
