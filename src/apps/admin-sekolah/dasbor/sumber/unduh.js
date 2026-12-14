@@ -73,15 +73,26 @@ export function namaDariHeader(headers) {
   return nama.trim() ? bersihkanNamaBerkas(nama.trim()) : '';
 }
 
+// Byte awal berkas sah: "%PDF-" dan tanda arsip zip (xlsx).
+const TANDA = Object.freeze({ pdf: [0x25, 0x50, 0x44, 0x46, 0x2d], xlsx: [0x50, 0x4b, 0x03, 0x04] });
+const TIPE_TAK_JELAS = Object.freeze(['', 'application/octet-stream']);
+
+async function diawali(blob, tanda) {
+  if (typeof blob?.slice !== 'function') return false;
+  const awal = new Uint8Array(await blob.slice(0, tanda.length).arrayBuffer());
+  return awal.length === tanda.length && tanda.every((byte, i) => awal[i] === byte);
+}
+
 /**
  * Nama dan jenis berkas, atau null bila jawaban bukan berkas berformat yang dipilih (halaman pemeliharaan, JSON, atau
- * server lama yang menjawab PDF untuk xlsx): jangan disimpan sebagai berkas.
+ * server lama yang menjawab PDF untuk xlsx): jangan disimpan sebagai berkas. Tipe yang tidak menyatakan apa-apa (kosong
+ * atau octet-stream dari perantara) diterima hanya bila byte awalnya cocok.
  */
-export function hasilUnduh(headers, permintaan, tipeBlob = '') {
-  const tipe = String(headers?.['content-type'] || tipeBlob).split(';')[0].trim().toLowerCase();
+export async function hasilUnduh(headers, permintaan, blob) {
+  const tipe = String(headers?.['content-type'] || blob?.type || '').split(';')[0].trim().toLowerCase();
   const jenisBerkas = MIME[permintaan.format];
-  if (tipe !== jenisBerkas) return null;
-  return { namaBerkas: namaDariHeader(headers) || permintaan.namaBerkas, jenisBerkas };
+  const sah = TIPE_TAK_JELAS.includes(tipe) ? await diawali(blob, TANDA[permintaan.format]) : tipe === jenisBerkas;
+  return sah ? { namaBerkas: namaDariHeader(headers) || permintaan.namaBerkas, jenisBerkas } : null;
 }
 
 /** Jawaban galat berupa blob berisi JSON; dibaca pesannya. */

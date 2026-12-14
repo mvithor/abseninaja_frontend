@@ -44,25 +44,43 @@ describe('parameter menurut kemampuan server', () => {
     assert.equal(formatBawaan(), 'xlsx');
   });
 
-  it('nama lampiran server dipakai dan dibersihkan; jenis mengikuti yang benar-benar diterima', () => {
+  it('nama lampiran server dipakai dan dibersihkan; jenis mengikuti yang benar-benar diterima', async () => {
     const permintaan = permintaanUnduh({ ...isi, namaKelas: 'X RPL 1' });
     const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     assert.equal(
-      hasilUnduh({ 'content-type': xlsx, 'content-disposition': 'attachment; filename="Laporan_X_RPL_1.xlsx"' }, permintaan).namaBerkas,
+      (await hasilUnduh({ 'content-type': xlsx, 'content-disposition': 'attachment; filename="Laporan_X_RPL_1.xlsx"' }, permintaan)).namaBerkas,
       'Laporan_X_RPL_1.xlsx',
     );
     const jahat = namaDariHeader({ 'content-disposition': 'attachment; filename="../../etc/passwd"' });
     assert.doesNotMatch(jahat, /[\\/]/);
     assert.equal(namaDariHeader({ 'content-disposition': "attachment; filename*=UTF-8''Laporan%20A.pdf" }), 'Laporan A.pdf');
     assert.equal(namaDariHeader({}), '');
-    // Selain format yang dipilih bukan berkas laporan: halaman pemeliharaan, JSON, PDF dari server lama, tanpa tipe.
-    for (const tipe of ['text/html', 'application/json', 'application/pdf; charset=utf-8', '']) {
-      assert.equal(hasilUnduh({ 'content-type': tipe }, permintaan), null, tipe);
+    // Selain format yang dipilih bukan berkas laporan: halaman pemeliharaan, JSON, PDF dari server lama.
+    const PDF = '%PDF-1.4';
+    const XLSX = 'PK\u0003\u0004isi';
+    for (const tipe of ['text/html', 'application/json', 'application/pdf; charset=utf-8']) {
+      // Byte awal yang cocok pun tidak meloloskan tipe yang jelas lain.
+      assert.equal(await hasilUnduh({ 'content-type': tipe }, permintaan, new Blob([XLSX])), null, tipe);
     }
     const pdf = permintaanUnduh({ ...isi, format: 'pdf' });
-    assert.equal(hasilUnduh({ 'content-type': 'text/html; charset=utf-8' }, pdf), null);
-    assert.equal(hasilUnduh({ 'content-type': 'application/pdf; charset=utf-8' }, pdf).jenisBerkas, 'application/pdf');
-    assert.equal(hasilUnduh({}, pdf, 'application/pdf').jenisBerkas, 'application/pdf');
+    assert.equal(await hasilUnduh({ 'content-type': 'text/html; charset=utf-8' }, pdf, new Blob([PDF])), null);
+    assert.equal((await hasilUnduh({ 'content-type': 'application/pdf; charset=utf-8' }, pdf)).jenisBerkas, 'application/pdf');
+    assert.equal((await hasilUnduh({}, pdf, new Blob([PDF], { type: 'application/pdf' }))).jenisBerkas, 'application/pdf');
+
+    // Tanpa header, tipe blob yang jelas lain tetap menolak walau byte awalnya cocok.
+    assert.equal(await hasilUnduh({}, permintaan, new Blob([XLSX], { type: 'text/html' })), null);
+    assert.equal(await hasilUnduh({}, pdf, new Blob([PDF], { type: 'application/json' })), null);
+
+    // Tipe kosong atau octet-stream: hanya byte awal yang menentukan.
+    for (const headers of [{ 'content-type': 'application/octet-stream' }, {}]) {
+      assert.equal((await hasilUnduh(headers, permintaan, new Blob([XLSX]))).jenisBerkas, xlsx);
+      assert.equal((await hasilUnduh(headers, pdf, new Blob([PDF]))).jenisBerkas, 'application/pdf');
+      for (const badan of [PDF, '<html></html>', '{"msg":"x"}', 'PK', '']) {
+        assert.equal(await hasilUnduh(headers, permintaan, new Blob([badan])), null, `xlsx ${badan}`);
+      }
+      assert.equal(await hasilUnduh(headers, pdf, new Blob([XLSX])), null);
+      assert.equal(await hasilUnduh(headers, pdf, undefined), null);
+    }
   });
 
   it('pesan galat dibaca dari blob JSON; kelas bukan milik sekolah dan 429 punya teks sendiri', async () => {
@@ -147,6 +165,35 @@ describe('dialog unduh', () => {
       }
       assert.equal(disimpan.length, 0);
     } finally {
+      delete globalThis.document;
+    }
+  });
+
+  it('berkas sah tanpa tipe atau bertipe octet-stream tersimpan dengan tipe yang dipilih', async () => {
+    const disimpan = [];
+    let blobDibuat;
+    const urlAsli = URL.createObjectURL;
+    URL.createObjectURL = (b) => { blobDibuat = b; return 'blob:uji'; };
+    globalThis.document = {
+      createElement: () => { const a = {}; return { setAttribute: (n, v) => { a[n] = v; }, click: () => disimpan.push(a.download), remove() {} }; },
+      body: { appendChild() {} },
+    };
+    try {
+      for (const [format, badan, headers, tipeBlob] of [
+        ['pdf', '%PDF-1.4', {}, 'application/pdf'],
+        ['pdf', '%PDF-1.4', {}, ''],
+        ['xlsx', 'PK\u0003\u0004isi', { 'content-type': 'application/octet-stream' }, 'application/octet-stream'],
+      ]) {
+        globalThis.__unduh = async () => ({ data: new Blob([badan], { type: tipeBlob }), headers });
+        const layar = buka();
+        kartu(layar, format).onUbah();
+        await utama(layar).onClick();
+        assert.match(disimpan.at(-1), new RegExp(`\\.${format}$`));
+        assert.equal(blobDibuat.type, format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      assert.equal(disimpan.length, 3);
+    } finally {
+      URL.createObjectURL = urlAsli;
       delete globalThis.document;
     }
   });

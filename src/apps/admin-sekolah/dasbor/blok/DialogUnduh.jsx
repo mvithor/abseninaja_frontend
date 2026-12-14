@@ -98,9 +98,9 @@ const DialogUnduh = ({ hariIni, onTutup, dukungan = DUKUNGAN_UNDUH }) => {
     setSibuk(true);
     try {
       const jawaban = await axiosInstance.get(JALUR_UNDUH, { params: permintaan.params, responseType: 'blob', sesiMasihSama: () => sesiMasihSama(generasi) });
+      const berkas = await hasilUnduh(jawaban.headers, permintaan, jawaban.data);
       // Akun sudah berganti: berkas akun sebelumnya tidak disimpan.
       if (!sesiMasihSama(generasi)) return;
-      const berkas = hasilUnduh(jawaban.headers, permintaan, jawaban.data?.type);
       // Diperlakukan sebagai galat: pesan server dibaca bila jawabannya JSON.
       if (!berkas) throw Object.assign(new Error('Jawaban bukan berkas laporan.'), { response: { data: jawaban.data } });
       const { namaBerkas, jenisBerkas } = berkas;
