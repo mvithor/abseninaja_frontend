@@ -21,6 +21,12 @@ describe('rekap pegawai menurut rancangan', () => {
     assert.equal(h[1].persen, 33);
     assert.deepEqual(hitungPegawai([p('x', 'Guru', 'LIBUR')]).map((s) => [s.kunci, s.jumlah]), [['LIBUR', 1]]);
   });
+  it('legenda memuat Libur bila ada, sehingga jumlahnya sama dengan banyak petak', () => {
+    const daftar = [p('a', 'Guru', 'HADIR'), p('b', 'Guru', 'LIBUR'), p('c', 'Staf', 'IZIN')];
+    const h = hitungPegawai(daftar);
+    assert.equal(h.find((s) => s.kunci === 'LIBUR')?.jumlah, 1);
+    assert.equal(h.reduce((n, s) => n + s.jumlah, 0), daftar.length);
+  });
   it('menit terlambat hanya bila lebih dari nol', () => {
     assert.equal(menitTerlambat({ terlambat_menit: 42 }), '42 mnt');
     assert.equal(menitTerlambat({ terlambat_menit: 0 }), '-');

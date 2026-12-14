@@ -29,11 +29,12 @@ export function susunPetak(daftar) {
   }));
 }
 
-/** Legenda petak; pada hari libur penuh hanya "Libur". */
+/** Legenda petak; "Libur" ikut bila ada petaknya, dan menjadi satu-satunya pada hari libur penuh. */
 export function hitungPegawai(daftar) {
   const banyak = (kunci) => daftar.filter((b) => b.status === kunci).length;
   const libur = daftar.length > 0 && banyak('LIBUR') === daftar.length;
-  return (libur ? ['LIBUR'] : PERINGKAT_PETAK.slice(0, 5)).map((kunci) => {
+  const kunciTampil = libur ? ['LIBUR'] : [...PERINGKAT_PETAK.slice(0, 5), ...(banyak('LIBUR') > 0 ? ['LIBUR'] : [])];
+  return kunciTampil.map((kunci) => {
     const jumlah = banyak(kunci);
     return { kunci, label: labelStatus(kunci), jumlah, persen: daftar.length ? Math.round((jumlah / daftar.length) * 100) : 0 };
   });
