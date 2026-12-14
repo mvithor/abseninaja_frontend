@@ -292,7 +292,9 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
 DialogBuatPengumuman.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
-  penyimpanKunci: PropTypes.shape({ untuk: PropTypes.func.isRequired, lepas: PropTypes.func.isRequired }).isRequired,
+  penyimpanKunci: PropTypes.shape({
+    untuk: PropTypes.func.isRequired, pernah: PropTypes.func.isRequired, lepas: PropTypes.func.isRequired,
+  }).isRequired,
   onBerhasil: PropTypes.func.isRequired,
 };
 

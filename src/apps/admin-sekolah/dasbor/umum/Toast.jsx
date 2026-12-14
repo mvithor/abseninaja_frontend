@@ -23,7 +23,8 @@ const Toast = ({ toast, tertahan = false, onTutup }) => {
     : LAMA_TOAST_MS));
   const sisaRef = useRef(lama);
   const galat = toast.jenis === 'galat';
-  const [lewat, setLewat] = useState(false);
+  const [lewat, setLewat] = useState(() => Boolean(sampai) && sampai <= Date.now());
+  const diberiWaktuBacaRef = useRef(false);
   const [menunggu, setMenunggu] = useState(() => Boolean(mulaiAksi) && mulaiAksi > Date.now());
 
   useEffect(() => {
@@ -35,27 +36,33 @@ const Toast = ({ toast, tertahan = false, onTutup }) => {
   // Aksi bertenggat (Urungkan) hilang begitu jendela server habis, walau toast ditahan kursor.
   useEffect(() => {
     if (!sampai) return undefined;
-    const pengatur = setTimeout(() => {
-      // Keterangan penggantinya mendapat waktu baca penuh, juga bila toast sedang ditahan atau disembunyikan.
-      sisaRef.current = lama;
-      setLewat(true);
-    }, Math.max(0, sampai - Date.now()));
+    const pengatur = setTimeout(() => setLewat(true), Math.max(0, sampai - Date.now()));
     return () => clearTimeout(pengatur);
-  }, [sampai, lama]);
+  }, [sampai]);
 
   useLayoutEffect(() => {
     if (tertahan) setDijeda(false);
   }, [tertahan]);
 
   useEffect(() => {
+    // Keterangan "tenggat habis" mendapat satu waktu baca penuh, juga bila toast sedang ditahan atau disembunyikan.
+    // Diisi di sini, sesudah cleanup hitungan sebelumnya mengurangi sisa lamanya.
+    if (lewat && !diberiWaktuBacaRef.current) {
+      diberiWaktuBacaRef.current = true;
+      sisaRef.current = LAMA_TOAST_MS;
+    }
     if (dijeda) return undefined;
     const mulai = Date.now();
-    const pengatur = setTimeout(() => onTutup(toast.id), sisaRef.current);
+    const pengatur = setTimeout(() => {
+      // Toast yang usianya habis tepat pada tenggat menunggu keterangannya tampil dulu.
+      if (sampai && Date.now() >= sampai && !diberiWaktuBacaRef.current) return;
+      onTutup(toast.id);
+    }, sisaRef.current);
     return () => {
       clearTimeout(pengatur);
       sisaRef.current = Math.max(0, sisaRef.current - (Date.now() - mulai));
     };
-  }, [dijeda, onTutup, toast.id]);
+  }, [dijeda, lewat, sampai, onTutup, toast.id]);
 
   return (
     <Paper
@@ -134,7 +141,7 @@ const Toast = ({ toast, tertahan = false, onTutup }) => {
         sx={(t) => ({
           position: 'absolute', left: 0, bottom: 0, height: 2, width: '100%', background: t.admin.merek[400], borderRadius: 0,
           transformOrigin: 'left', '@keyframes habisToast': { from: { transform: 'scaleX(1)' }, to: { transform: 'scaleX(0)' } },
-          animation: t.admin.kurangiGerak ? 'none' : `habisToast ${lama}ms linear forwards`,
+          animation: t.admin.kurangiGerak ? 'none' : `habisToast ${lewat ? LAMA_TOAST_MS : lama}ms linear forwards`,
           animationPlayState: dijeda ? 'paused' : 'running',
         })}
       />

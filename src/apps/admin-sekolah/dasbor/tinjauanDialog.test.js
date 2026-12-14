@@ -2,6 +2,9 @@
 // langsung), toast lewat penyedianya, dan muat ulang lewat bundel baru dengan penyimpanan yang sama.
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import PropTypes from 'prop-types';
+import { buatPenyimpanKunciKirim } from '../pengumuman/aturan.js';
+import { simpananKunci } from '../pengumuman/simpananKunci.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { sorotAwal, saringOpsi } from './umum/opsiCari.js';
 import { tetanggaFokus } from './umum/fokus.js';
@@ -185,6 +188,88 @@ describe('tinjauan ulang 2: tenggat Urungkan habis selagi toast ditahan', () => 
   }
 });
 
+describe('tinjauan akhir 2: keterangan tenggat habis sempat terbaca', () => {
+  /**
+   * Toast sungguhan dengan waktu tiruan. `maju` menggambar ulang sesudah tiap langkah (efek berjalan seperti di React);
+   * `tahan` mengubah `tertahan`.
+   */
+  const pasang = ({ sampai, mulai }) => {
+    globalThis.__uji = {};
+    const penyedia = renderDangkal(m.toast.PenyediaToast, { children: 'x' });
+    cariSemua(penyedia.render(), (el) => typeof el.props.value === 'function')[0]
+      .props.value({ judul: 'Izin disetujui', aksi: { label: 'Urungkan', sampai, ...(mulai && { mulai }), jalankan() {} } });
+    const elemen = cariNama(penyedia.render(), 'Toast');
+    let tertahan = false;
+    let ditutup = null;
+    const prop = () => ({ toast: elemen.props.toast, tertahan, onTutup: () => { ditutup ??= Date.now(); } });
+    const satu = prop();
+    const layar = renderDangkal(elemen.type, satu);
+    const gambar = () => layar.render({ ...satu, tertahan });
+    gambar();
+    return {
+      maju(ms) { mock.timers.tick(ms); gambar(); gambar(); },
+      tahan(nilai) { tertahan = nilai; gambar(); },
+      habisTampil: () => /sudah habis/.test(teksPohon(gambar())),
+      ditutup: () => ditutup,
+    };
+  };
+  const dengan = (jalankan) => () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+    try {
+      jalankan();
+    } finally {
+      mock.timers.reset();
+    }
+  };
+  /** Sejak keterangan muncul (atau toast dilepas), ia harus bertahan satu waktu baca penuh: 6 detik. */
+  const terbacaPenuh = (t) => {
+    assert.equal(t.habisTampil(), true);
+    t.maju(5_800);
+    assert.equal(t.ditutup(), null);
+    t.maju(400);
+    assert.notEqual(t.ditutup(), null);
+  };
+
+  it('tampil 4 detik lalu ditahan melewati tenggat', dengan(() => {
+    const t = pasang({ sampai: 30_000 });
+    t.maju(4_000);
+    t.tahan(true);
+    t.maju(27_000);
+    t.tahan(false);
+    terbacaPenuh(t);
+  }));
+
+  it('dialog ditutup sesaat sebelum tenggat', dengan(() => {
+    const t = pasang({ sampai: 30_000 });
+    t.maju(5_800);
+    t.tahan(true);
+    t.maju(24_100);
+    t.tahan(false);
+    t.maju(100);
+    t.maju(150);
+    assert.equal(t.ditutup(), null);
+    t.maju(5_600);
+    assert.equal(t.ditutup(), null);
+    t.maju(400);
+    assert.notEqual(t.ditutup(), null);
+  }));
+
+  it('ulang 429: usia toast habis tepat pada tenggat, keterangannya tetap tampil', dengan(() => {
+    const t = pasang({ sampai: 25_000, mulai: 20_000 });
+    t.maju(25_000);
+    assert.equal(t.ditutup(), null);
+    terbacaPenuh(t);
+  }));
+
+  it('ulang 429 ditahan melewati tenggat: 6 detik, bukan selama jendelanya', dengan(() => {
+    const t = pasang({ sampai: 25_000, mulai: 20_000 });
+    t.tahan(true);
+    t.maju(26_000);
+    t.tahan(false);
+    terbacaPenuh(t);
+  }));
+});
+
 describe('tinjauan ulang 1: kunci lama yang dijawab catatan dihentikan', () => {
   let opsiMutasi;
   const kirim = [];
@@ -241,6 +326,45 @@ describe('tinjauan ulang 1: kunci lama yang dijawab catatan dihentikan', () => {
       assert.equal(berhasil.length, 1);
     });
   }
+
+  it('klik ganda, jaringan gagal, lalu muat ulang: kunci baru tetap satu dan tetap tersimpan', async () => {
+    globalThis.sessionStorage = penyimpanan();
+    try {
+      let n = 0;
+      const buatKunci = () => `kunci-${(n += 1)}`;
+      penyimpan = buatPenyimpanKunciKirim(buatKunci, simpananKunci('u1', 's1'));
+      const layar = buka();
+      isiLaluKirim(layar);
+      await jawab('ditarik');
+      const { onClick } = dialog(layar).utama.props;
+      onClick();
+      onClick();
+      assert.deepEqual(kirim.map((k) => k.kunci), ['kunci-1', 'kunci-2']);
+      const variabel = kirim.at(-1);
+      const konteks = await opsiMutasi.onMutate(variabel);
+      opsiMutasi.onError(new Error('Network Error'), variabel, konteks);
+      opsiMutasi.onSettled();
+      // Galat jaringan tampil (bukan pesan "sudah ditarik"), dan tombolnya kembali biasa.
+      assert.match(dialog(layar).galat.props.pesan, /Belum ada kepastian/);
+      assert.equal(teksPohon(dialog(layar).utama), 'Kirim pengumuman');
+      dialog(layar).utama.props.onClick();
+      assert.equal(kirim.at(-1).kunci, 'kunci-2');
+      // Muat ulang: penyimpan baru membaca penyimpanan yang sama.
+      assert.equal(buatPenyimpanKunciKirim(buatKunci, simpananKunci('u1', 's1')).untuk(variabel.badan), 'kunci-2');
+    } finally {
+      delete globalThis.sessionStorage;
+    }
+  });
+
+  it('kontrak prop penyimpan kunci menyebut `pernah`', () => {
+    const galat = mock.method(console, 'error', () => {});
+    try {
+      PropTypes.checkPropTypes(m.buat.default.propTypes, { open: true, onClose() {}, onBerhasil() {}, penyimpanKunci: { untuk() {}, lepas() {} } }, 'prop', 'DialogBuatPengumuman');
+      assert.match(String(galat.mock.calls[0]?.arguments.join(' ')), /penyimpanKunci\.pernah/);
+    } finally {
+      galat.mock.restore();
+    }
+  });
 
   it('mengubah isian mengembalikan tombol biasa', async () => {
     const layar = buka();
