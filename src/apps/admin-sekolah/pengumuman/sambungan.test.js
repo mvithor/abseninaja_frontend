@@ -1,6 +1,6 @@
 // Sambungan komponen pengumuman: keadaan kartu (termasuk 404), teks polos, dan alur kirim ulang dengan kunci yang sama.
 import { readFileSync, readdirSync } from 'node:fs';
-import { before, beforeEach, describe, it, mock } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { buatPenyimpanKunciKirim } from './aturan.js';
