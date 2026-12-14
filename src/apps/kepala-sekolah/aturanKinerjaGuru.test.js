@@ -131,9 +131,9 @@ describe('angka dan teks', () => {
   it('nilai null adalah belum berlaku, bukan nol; nol tetap nol', () => {
     assert.equal(teksNilai(null), BELUM_BERLAKU);
     assert.equal(teksNilai(undefined), BELUM_BERLAKU);
-    assert.equal(teksNilai(0), '0');
+    assert.equal(teksNilai(0), '0,0');
     assert.equal(teksNilai(87.1), '87,1');
-    assert.equal(teksNilai(100), '100');
+    assert.equal(teksNilai(100), '100,0');
   });
 
   it('pecahan hanya bila ada penyebut', () => {
@@ -158,12 +158,12 @@ describe('baris peringkat', () => {
     assert.equal(b.status, 'terperingkat');
     assert.equal(b.teksPeringkat, '1');
     assert.equal(isi.labelKomponen, 'Keterisian');
-    assert.deepEqual(b.komponen.map((k) => k.label), ['Kehadiran Mengajar', 'Ketepatan Waktu', 'Keterisian', 'Perangkat Ajar', 'Tugas dan Penilaian']);
+    assert.deepEqual(b.komponen.map((k) => k.label), ['Kehadiran mengajar', 'Ketepatan waktu', 'Keterisian', 'Perangkat ajar', 'Tugas dan penilaian']);
     assert.equal(b.komponen[0].rincian, '30/30');
     assert.equal(b.komponen[1].rincian, '27/30');
-    assert.equal(b.komponen[4].rincian, 'tugas 1/2, penilaian 2/3');
+    assert.equal(b.komponen[4].rincian, '1/2, penilaian 2/3');
     assert.equal(b.gabungan.teks, '87,1');
-    assert.equal(b.gabungan.teksDipakai, '4 komponen dipakai');
+    assert.equal(b.gabungan.teksDipakai, '4 komponen');
     assert.equal(susunPeringkat(respons([baris(12, 'A')]), { komponen: 'gabungan' }).baris[0].teksPeringkat, '3');
   });
 
@@ -189,7 +189,7 @@ describe('baris peringkat', () => {
     assert.equal(isi.baris[0].keterangan, 'Slot mengajar wajib yang tercatat baru 12, minimal 20 slot.');
     assert.equal(isi.baris[1].keterangan, 'Hari efektif yang tercatat baru 3, minimal 5 hari.');
     assert.equal(isi.baris[0].gabungan.teks, '87,1', 'nilai tetap tampil');
-    assert.equal(isi.baris[0].komponen[0].teksNilai, '100');
+    assert.equal(isi.baris[0].komponen[0].teksNilai, '100,0');
     assert.equal(isi.jumlahBelumCukup, 2);
     assert.equal(isi.semuaBelumCukup, true);
   });

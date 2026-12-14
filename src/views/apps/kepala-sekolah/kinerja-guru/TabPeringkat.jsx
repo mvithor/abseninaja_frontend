@@ -86,25 +86,25 @@ const TabelPeringkat = ({ isi, onBuka }) => (
       </Box>
       <TableHead>
         <TableRow>
-          <TableCell scope="col" sx={{ fontWeight: 600 }}>#</TableCell>
+          <TableCell scope="col" align="center" sx={{ fontWeight: 600 }}>#</TableCell>
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
-          <TableCell scope="col" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
+          <TableCell scope="col" align="center" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
           {komponenTampil(isi.baris[0]?.komponen ?? []).map((k) => (
-            <TableCell key={k.kunci} scope="col" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
+            <TableCell key={k.kunci} scope="col" align="center" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
           ))}
         </TableRow>
       </TableHead>
       <TableBody>
         {isi.baris.map((b, urut) => (
           <TableRow key={`${b.nama}-${urut}`} hover onClick={() => onBuka?.(b)} sx={{ cursor: 'pointer' }}>
-            <TableCell><span className="kg-rk">{b.teksPeringkat}</span></TableCell>
+            <TableCell align="center"><span className="kg-rk">{b.status === 'terperingkat' ? b.teksPeringkat : '-'}</span></TableCell>
             <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
               <Typography component="span" variant="body2">{b.nama}</Typography>
               {b.status !== 'terperingkat' && <SelStatus baris={b} />}
             </TableCell>
-            <TableCell><NilaiGabungan gabungan={b.gabungan} /></TableCell>
+            <TableCell align="center"><NilaiGabungan gabungan={b.gabungan} /></TableCell>
             {komponenTampil(b.komponen).map((k) => (
-              <TableCell key={k.kunci}><NilaiKomponen komponen={k} /></TableCell>
+              <TableCell key={k.kunci} align="center"><NilaiKomponen komponen={k} /></TableCell>
             ))}
           </TableRow>
         ))}
@@ -178,7 +178,6 @@ export const IsiPeringkat = ({
   isi, gabungan, halaman, memuat, onHalaman,
 }) => (
   <>
-    <p className="kx-sb" style={{ margin: '0 0 16px' }}>Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final.</p>
     {isi.keadaan === 'ada' && gabungan && <SebaranNilai gabungan={gabungan} />}
     {isi.keadaan !== 'ada' && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT[isi.keadaan]}</Alert>}
     {isi.keadaan === 'ada' && (
@@ -229,6 +228,7 @@ const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil }) => {
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
         judul="Peringkat guru"
+        sub="Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final."
         aksi={(
           <div className="kg-ctl">
             <Dropdown
