@@ -518,6 +518,16 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       assert.equal(h.form().perizinanData.catatan_admin, 'Lampiran kurang jelas');
     };
 
+    it('sesudah disimpan, angka dan peta dasbor ikut ditandai usang', async () => {
+      queryClient.setQueryData(['dasbor', 'peta', '2027-01-25'], {});
+      queryClient.setQueryData(['dasbor', 'ringkasan', '2027-01-25'], {});
+      const h = await siap();
+      await jawab(h, { data: { msg: 'ok' } }, true);
+      for (const nama of ['peta', 'ringkasan']) {
+        assert.equal(queryClient.getQueryState(['dasbor', nama, '2027-01-25']).isInvalidated, true, nama);
+      }
+    });
+
     it('429: msg server menetap, tanpa pesan berhasil, tanpa pindah halaman, isian utuh', async () => {
       const h = await siap();
       const sebelum = get.length;
