@@ -22,6 +22,7 @@ const IsiBaris = ({ z, timeZone }) => (
     <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
       <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
         {z.jenis}
+        {z.kategori ? ` · ${z.kategori}` : ''}
         {z.lokal && z.namaAnak ? ` · ${z.namaAnak}` : ''}
       </Typography>
       <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>
@@ -78,12 +79,18 @@ KartuPengajuan.propTypes = { server: PropTypes.array.isRequired, siswaId: PropTy
 const RiwayatPengajuan = ({ cadangan }) => {
   const { q: qAnak, daftar, anak, pilih } = useAnakPantau();
   const q = useDaftarIzin(anak?.id);
+  const { userId } = useSesiMobile();
+  const status = q.isError ? q.error?.response?.status : null;
 
-  if ((!anak && !qAnak.isPending) || (q.isError && q.error?.response?.status === 404)) return cadangan;
+  if (!anak && !qAnak.isPending) return cadangan;
+  // Pemilih tetap ada apa pun jawaban untuk anak terpilih, supaya anak lain tetap bisa dibuka.
+  const pemilih = daftar.length > 1 ? <PilihAnak daftar={daftar} terpilih={anak.id} onPilih={pilih} /> : null;
+  if (status === 404) return <>{pemilih}{cadangan}</>;
 
   let isi;
-  if (q.data) {
-    isi = <KartuPengajuan key={anak.id} server={q.data} siswaId={anak.id} />;
+  if (q.data && status !== 403) {
+    // Kunci memuat akun: catatan perangkat yang sudah dibaca tidak terbawa ke akun lain.
+    isi = <KartuPengajuan key={`${userId ?? ''}-${anak.id}`} server={q.data} siswaId={anak.id} />;
   } else if (q.isError) {
     isi = (
       <>
@@ -103,7 +110,7 @@ const RiwayatPengajuan = ({ cadangan }) => {
 
   return (
     <>
-      {daftar.length > 1 && <PilihAnak daftar={daftar} terpilih={anak.id} onPilih={pilih} />}
+      {pemilih}
       {isi}
     </>
   );

@@ -5,7 +5,8 @@
 export const URL_PENGUMUMAN = { wali: '/api/v1/wali/pengumuman', guru: '/api/v1/guru/pengumuman' };
 export const HALAMAN_PENGUMUMAN = { wali: '/dashboard/wali/pengumuman', guru: '/dashboard/guru-sekolah/pengumuman' };
 
-export const kunciPengumuman = (peran, userId) => ['pengumuman', peran, userId];
+// Pengumuman guru disaring sekolah sesi, jadi sekolahnya bagian dari kunci. Wali lintas sekolah: tanpa sekolah.
+export const kunciPengumuman = (peran, userId, sekolahId) => ['pengumuman', peran, userId, peran === 'guru' ? (sekolahId ?? null) : null];
 
 const PER_HALAMAN_BAWAAN = 20;
 
@@ -42,6 +43,9 @@ export const petakanRincian = (body) => {
 /** Rute belum dipasang di server, atau pengumuman bukan (lagi) hak akun ini. */
 export const tidakTersedia = (err) => err?.response?.status === 404;
 
+/** Server menyatakan akun ini tidak (lagi) boleh membaca: salinan di cache tidak boleh tetap tampil. */
+export const aksesTertutup = (err) => [403, 404].includes(err?.response?.status);
+
 /** Penanda belum dibaca di daftar yang sudah tersimpan di cache, sesudah rinciannya dibuka. */
 export const tandaiDibacaDiDaftar = (daftar, id) =>
   daftar?.butir ? { ...daftar, butir: daftar.butir.map((b) => (b.id === id ? { ...b, belumDibaca: false } : b)) } : daftar;
@@ -49,5 +53,6 @@ export const tandaiDibacaDiDaftar = (daftar, id) =>
 /** Butir notifikasi web wali yang memuat `info_id` membuka rincian pengumumannya; selain itu null. */
 export const tautanPengumuman = (notif) => {
   const id = String(notif?.info_id ?? '').trim();
-  return id ? `${HALAMAN_PENGUMUMAN.wali}/${encodeURIComponent(id)}` : null;
+  // `.` dan `..` lolos encodeURIComponent dan akan dibaca router sebagai perpindahan path.
+  return id && id !== '.' && id !== '..' ? `${HALAMAN_PENGUMUMAN.wali}/${encodeURIComponent(id)}` : null;
 };

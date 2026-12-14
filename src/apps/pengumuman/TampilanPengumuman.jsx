@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, ButtonBase, Pagination, Skeleton, Typography } from '@mui/material';
 import { formatWaktu } from 'src/components/wali-mobile/mobileConfig';
-import { tidakTersedia } from './dataPengumuman';
+import { aksesTertutup, tidakTersedia } from './dataPengumuman';
 
 export const PESAN_BELUM_TERSEDIA = 'Pengumuman belum tersedia.';
 export const PESAN_RINCIAN_TIDAK_ADA = 'Pengumuman ini tidak tersedia. Sekolah mungkin sudah menariknya.';
@@ -12,9 +12,11 @@ export const PESAN_RINCIAN_TIDAK_ADA = 'Pengumuman ini tidak tersedia. Sekolah m
 const Memuat = ({ tinggi }) => <Skeleton variant="rounded" height={tinggi} aria-label="Memuat pengumuman" />;
 Memuat.propTypes = { tinggi: PropTypes.number.isRequired };
 
+export const PESAN_AKSES_DITUTUP = 'Pengumuman tidak dapat dibuka dengan akun ini.';
+
 const Galat = ({ query, pesan404 }) =>
-  tidakTersedia(query.error) ? (
-    <Alert severity="info">{pesan404}</Alert>
+  aksesTertutup(query.error) ? (
+    <Alert severity="info">{tidakTersedia(query.error) ? pesan404 : PESAN_AKSES_DITUTUP}</Alert>
   ) : (
     <Alert severity="error" action={<Button color="inherit" onClick={() => query.refetch()}>Coba lagi</Button>}>
       Pengumuman gagal dimuat.
@@ -24,7 +26,7 @@ Galat.propTypes = { query: PropTypes.object.isRequired, pesan404: PropTypes.stri
 
 export const DaftarPengumuman = ({ query, halaman, onHalaman, dasar, timeZone }) => {
   if (query.isPending) return <Memuat tinggi={240} />;
-  if (query.isError && !query.data) return <Galat query={query} pesan404={PESAN_BELUM_TERSEDIA} />;
+  if (query.isError && (!query.data || aksesTertutup(query.error))) return <Galat query={query} pesan404={PESAN_BELUM_TERSEDIA} />;
   const { butir, jumlahHalaman } = query.data;
   return (
     <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0, 1fr)', opacity: query.isPlaceholderData ? 0.6 : 1 }}>
@@ -38,7 +40,7 @@ export const DaftarPengumuman = ({ query, halaman, onHalaman, dasar, timeZone })
             <Box component="li" key={b.id}>
               <ButtonBase
                 component={RouterLink}
-                to={`${dasar}/${b.id}`}
+                to={`${dasar}/${encodeURIComponent(b.id)}`}
                 sx={{ width: '100%', display: 'block', textAlign: 'left', p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: b.belumDibaca ? 'action.hover' : 'transparent', '&:hover': { bgcolor: 'action.selected' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'primary.main' } }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -70,7 +72,7 @@ DaftarPengumuman.propTypes = {
 
 export const RincianPengumuman = ({ query, timeZone }) => {
   if (query.isPending) return <Memuat tinggi={240} />;
-  if (query.isError && !query.data) return <Galat query={query} pesan404={PESAN_RINCIAN_TIDAK_ADA} />;
+  if (query.isError && (!query.data || aksesTertutup(query.error))) return <Galat query={query} pesan404={PESAN_RINCIAN_TIDAK_ADA} />;
   const r = query.data;
   return (
     <Box component="article">

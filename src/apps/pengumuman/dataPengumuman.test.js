@@ -52,6 +52,8 @@ describe('pemetaan respons pengumuman', () => {
     assert.equal(tautanPengumuman({ info_id: 'a-1' }), '/dashboard/wali/pengumuman/a-1');
     assert.equal(tautanPengumuman({ info_id: '../x' }), '/dashboard/wali/pengumuman/..%2Fx');
     assert.equal(tautanPengumuman({ info_id: '  ' }), null);
+    assert.equal(tautanPengumuman({ info_id: '.' }), null);
+    assert.equal(tautanPengumuman({ info_id: '..' }), null);
     assert.equal(tautanPengumuman({ type: 'INFO' }), null);
   });
 });

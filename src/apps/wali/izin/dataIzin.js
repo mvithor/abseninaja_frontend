@@ -14,6 +14,7 @@ export const nadaStatusIzin = (status) => NADA[status] || 'netral';
 const petakanButir = (d) => ({
   id: d.id,
   jenis: d.jenis_izin || 'Izin',
+  kategori: d.kategori_izin || '',
   mulai: d.tanggal_mulai || null,
   selesai: d.tanggal_selesai || null,
   status: d.status || 'Menunggu',

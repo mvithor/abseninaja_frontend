@@ -21,9 +21,10 @@ Butir.propTypes = { label: PropTypes.node, children: PropTypes.node };
 
 export const IsiRincianIzin = ({ query, timeZone }) => {
   if (query.isPending) return <Skeleton variant="rounded" height={240} aria-label="Memuat rincian pengajuan" />;
-  if (query.isError && (!query.data || query.error?.response?.status === 404)) {
-    return query.error?.response?.status === 404 ? (
-      <Alert severity="info" sx={{ borderRadius: '16px' }}>Rincian pengajuan ini belum tersedia.</Alert>
+  const tertutup = query.isError && [403, 404].includes(query.error?.response?.status);
+  if (query.isError && (!query.data || tertutup)) {
+    return tertutup ? (
+      <Alert severity="info" sx={{ borderRadius: '16px' }}>Rincian pengajuan ini tidak tersedia.</Alert>
     ) : (
       <Alert severity="error" sx={{ borderRadius: '16px' }} action={<Button color="inherit" onClick={() => query.refetch()}>Coba lagi</Button>}>
         Rincian pengajuan gagal dimuat.
@@ -46,6 +47,7 @@ export const IsiRincianIzin = ({ query, timeZone }) => {
         </Alert>
       )}
       <Box component="dl" sx={{ m: 0, display: 'grid', gap: 1.5 }}>
+        {z.kategori && <Butir label="Keperluan">{z.kategori}</Butir>}
         <Butir label="Tanggal">{rentangIzin(z.mulai, z.selesai)}</Butir>
         {z.diajukanAt && <Butir label="Diajukan">{formatWaktu(z.diajukanAt, timeZone)}</Butir>}
         <Butir label="Keterangan pengajuan">{z.alasan || 'Tidak diisi.'}</Butir>

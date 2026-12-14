@@ -130,7 +130,7 @@ const IzinWali = () => {
               <Rekap />
             </Grid>
             <Grid size={{ xs: 12, lg: 7 }} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, alignContent: 'start' }}>
-              <RiwayatPengajuan cadangan={bolehAjukan ? <><Terkirim /><Riwayat /></> : null} />
+              {bolehAjukan && <RiwayatPengajuan cadangan={<><Terkirim /><Riwayat /></>} />}
             </Grid>
           </Grid>
         )}

@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 const useHalamanUrl = () => {
   const [sp, setSp] = useSearchParams();
   const n = Number(sp.get('halaman'));
-  const halaman = Number.isInteger(n) && n > 0 ? n : 1;
+  // Batas atas mengikuti server (di atasnya dijawab 422 tanpa jalan kembali).
+  const halaman = Number.isInteger(n) && n > 0 && n <= 100000 ? n : 1;
   const ubah = (p) =>
     setSp((prev) => {
       const next = new URLSearchParams(prev);
