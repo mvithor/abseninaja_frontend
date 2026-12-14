@@ -1,4 +1,4 @@
-// "Tren kehadiran murid": jumlah tidak hadir per hari, sebagai grafik atau tabel. Rute server melayani 7 atau 30 hari.
+// "Tren kehadiran murid" (Ringkasan dan Kehadiran Murid): jumlah tidak hadir per hari, sebagai grafik atau tabel. Rute server melayani 7 atau 30 hari.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import Dropdown from '../../admin-sekolah/dasbor/umum/Dropdown.jsx';
@@ -29,7 +29,7 @@ const Tabel = ({ batang }) => (
 );
 Tabel.propTypes = { batang: PropTypes.array.isRequired };
 
-const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang }) => {
+const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7', dipilih, onPilih }) => {
   const [tampil, setTampil] = useState('grafik');
   const periode = `${hari} hari terakhir`;
   const tombol = (nilai, label, ikon) => (
@@ -41,7 +41,7 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang }) => {
     <Kartu
       judul="Tren kehadiran murid"
       sub="Jumlah murid tidak hadir per hari sekolah. Makin pendek batang, makin baik."
-      kelas="kx-7"
+      kelas={kelas}
       memuat={memuat}
       galat={galat}
       adaData={Boolean(tren)}
@@ -72,11 +72,11 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang }) => {
             <span className="sp" />
             <span>{`${tren.rataAbsen} murid tidak hadir per hari`}</span>
           </div>
-          {tampil === 'tabel' ? <Tabel batang={tren.batang} /> : <GrafikBatang batang={tren.batang} />}
+          {tampil === 'tabel' ? <Tabel batang={tren.batang} /> : <GrafikBatang batang={tren.batang} dipilih={dipilih} onPilih={onPilih} />}
           <p className="kx-fo">
             {tampil === 'tabel'
               ? 'Sumber: absensi harian dan kalender.'
-              : `Paling banyak tidak hadir: ${tren.terbanyak.label} (${tren.terbanyak.absen} murid). Paling sedikit: ${tren.tersedikit.label} (${tren.tersedikit.absen} murid). Arahkan kursor ke batang untuk rincian.`}
+              : `Paling banyak tidak hadir: ${tren.terbanyak.label} (${tren.terbanyak.absen} murid). Paling sedikit: ${tren.tersedikit.label} (${tren.tersedikit.absen} murid). ${onPilih ? 'Klik batang untuk melihat kelas pada hari itu.' : 'Arahkan kursor ke batang untuk rincian.'}`}
           </p>
         </>
       )}
@@ -86,7 +86,7 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang }) => {
 
 KartuTren.propTypes = {
   hari: PropTypes.number.isRequired, onHari: PropTypes.func.isRequired, tren: PropTypes.object, memuat: PropTypes.bool,
-  galat: PropTypes.string, onUlang: PropTypes.func,
+  galat: PropTypes.string, onUlang: PropTypes.func, kelas: PropTypes.string, dipilih: PropTypes.string, onPilih: PropTypes.func,
 };
 
 export default KartuTren;

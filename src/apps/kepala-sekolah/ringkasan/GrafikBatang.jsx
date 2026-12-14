@@ -24,7 +24,8 @@ const useUkuran = () => {
   return [ref, ukuran];
 };
 
-const GrafikBatang = ({ batang }) => {
+/** `onPilih` (opsional): batang bisa diklik; `dipilih` tanggal yang sedang ditampilkan di bawah grafik. */
+const GrafikBatang = ({ batang, dipilih: tanggalPilih, onPilih }) => {
   const [ref, { lebar, tinggi: TINGGI }] = useUkuran();
   const [aktif, setAktif] = useState(null);
   const n = batang.length;
@@ -35,13 +36,15 @@ const GrafikBatang = ({ batang }) => {
   const atas = Math.max(langkah, Math.ceil((terbesar * 1.12) / langkah) * langkah);
   const y = (v) => ATAS + (1 - v / atas) * (TINGGI - ATAS - 1);
   const lebarBatang = Math.min(n > 14 ? kolom * 0.58 : 44, kolom * 0.58);
-  const terakhir = batang.reduce((i, b, k) => (b.absen === null ? i : k), -1);
+  const terakhir = tanggalPilih
+    ? batang.findIndex((b) => b.tanggal === tanggalPilih)
+    : batang.reduce((i, b, k) => (b.absen === null ? i : k), -1);
   const garis = [atas, atas / 2, 0];
   const lompat = Math.max(1, Math.ceil(36 / kolom));
   const dipilih = aktif === null ? null : batang[aktif];
 
   return (
-    <div className="kx-chw" onMouseLeave={() => setAktif(null)}>
+    <div className={`kx-chw${onPilih ? ' pick' : ''}`} onMouseLeave={() => setAktif(null)}>
       <div className="kx-A" ref={ref}>
         <svg width={lebar} height={TINGGI} viewBox={`0 0 ${lebar} ${TINGGI}`} aria-hidden="true">
           {garis.map((g) => (
@@ -84,7 +87,9 @@ const GrafikBatang = ({ batang }) => {
             key={b.tanggal}
             className={`kx-col${i === aktif ? ' on' : ''}`}
             tabIndex={0}
-            role="img"
+            role={onPilih ? 'button' : 'img'}
+            onClick={onPilih ? () => onPilih(b.tanggal) : undefined}
+            onKeyDown={onPilih ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPilih(b.tanggal); } } : undefined}
             aria-label={b.absen === null
               ? `${labelHariPendek(b.tanggal)}: ${b.libur ? 'libur' : 'belum ada data'}`
               : `${labelHariPendek(b.tanggal)}: sakit ${b.sakit ?? 0}, izin ${b.izin ?? 0}, tanpa keterangan ${b.alpa ?? 0}`}
@@ -111,6 +116,6 @@ const GrafikBatang = ({ batang }) => {
   );
 };
 
-GrafikBatang.propTypes = { batang: PropTypes.arrayOf(PropTypes.object).isRequired };
+GrafikBatang.propTypes = { batang: PropTypes.arrayOf(PropTypes.object).isRequired, dipilih: PropTypes.string, onPilih: PropTypes.func };
 
 export default GrafikBatang;
