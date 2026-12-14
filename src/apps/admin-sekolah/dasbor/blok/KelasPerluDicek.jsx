@@ -14,7 +14,8 @@ const KelasPerluDicek = () => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriPeta(hariIni));
   const [semua, setSemua] = useState(false);
-  const adaKelas = Boolean(kueri.data?.kelas?.length && kueri.data?.hari?.length);
+  const hariSama = !kueri.data?.tanggal || kueri.data.tanggal === hariIni;
+  const adaKelas = Boolean(hariSama && kueri.data?.kelas?.length && kueri.data?.hari?.length);
 
   return (
     <Kartu
@@ -27,7 +28,7 @@ const KelasPerluDicek = () => {
         </Button>
       )}
     >
-      <IsiKueri kueri={kueri} tinggi={300}>
+      <IsiKueri kueri={kueri} tinggi={300} hariIni={hariIni}>
         {({ hari, kelas }) => {
           if (kelas.length === 0) return <Keterangan>Belum ada kelas pada tahun ajaran aktif.</Keterangan>;
           if (hari.length === 0) return <Keterangan>Belum ada hari sekolah yang tercatat.</Keterangan>;

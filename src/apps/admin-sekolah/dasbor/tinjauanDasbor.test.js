@@ -90,9 +90,12 @@ describe('temuan 9: popover peta mengikuti tanggal, bukan kolom', () => {
     assert.equal(popover().anchorEl, 'pemicu');
     // Menyusut menjadi enam hari: tanggal yang dibuka hilang.
     assert.equal(popover(prop(tanggal(6))).anchorEl, null);
-    // Bergeser satu hari: tanggal yang sama kini di kolom lain.
-    const geser = prop(tanggal(8).slice(1));
-    assert.equal(cariNama(layar.render(geser), 'IsiSel').props.sel.tanggal, '2027-01-24');
+    // Temuan 8: selnya muncul lagi tanpa pilihan baru, popover tetap tertutup.
+    assert.equal(popover(prop(tanggal(7))).anchorEl, null);
+    assert.equal(cariNama(layar.render(), 'IsiSel'), null);
+    // Bergeser satu hari selagi terbuka: tanggal yang sama kini di kolom lain.
+    semua(layar.render(), 'ButtonBase')[6].props.onClick({ currentTarget: 'pemicu' });
+    assert.equal(cariNama(layar.render(prop(tanggal(8).slice(1))), 'IsiSel').props.sel.tanggal, '2027-01-24');
   });
 });
 

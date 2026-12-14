@@ -4,6 +4,7 @@
 import { adalahTanpaSemesterAktif } from '../../utils/semesterKosong.js';
 import isTokenExpired from '../../utils/isTokenExpired.js';
 import { JENIS_IZIN } from './dasbor/sumber/izin.js';
+import { hormati429 } from './dasbor/sumber/muat.js';
 
 export const PESAN_DAFTAR_IZIN = Object.freeze({
   murid: 'Terjadi kesalahan saat mengambil data perizinan murid. Silakan coba lagi.',
@@ -19,7 +20,7 @@ export const opsiDaftarIzin = (klien, jenis, aktif) => ({
   queryKey: [JENIS_IZIN[jenis].kunci],
   queryFn: async () => {
     try {
-      const res = await klien.get(JENIS_IZIN[jenis].daftar);
+      const res = await hormati429(`izin:${jenis}`, () => klien.get(JENIS_IZIN[jenis].daftar))();
       return Array.isArray(res.data.data) ? res.data.data : [];
     } catch (galat) {
       // Libur semester dikenali dari respons aslinya.

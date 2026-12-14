@@ -1,6 +1,7 @@
 // Cara memuat dan membaca galat yang sama untuk semua sumber dasbor. Tanpa React.
 import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
 import { bacaRetryAfterDetik } from '../../../../utils/galatUnggah.js';
+import { ambilGenerasiSesi } from '../../../../utils/cacheSesi.js';
 
 /** Penanda data untuk endpoint yang belum terpasang (404): blok menampilkan "Data belum tersedia". */
 export const BELUM_TERSEDIA = Object.freeze({ belumTersedia: true });
@@ -50,4 +51,28 @@ export function selangPenyegaran(data, galat) {
   const status = galat?.response?.status;
   if (status === 429) return Math.max(SELANG_SEGAR_MS, (bacaRetryAfterDetik(galat.response.headers) ?? 0) * 1000);
   return status >= 400 && status < 500 ? false : SELANG_SEGAR_MS;
+}
+
+const tahanan = new Map();
+
+/**
+ * Membungkus permintaan `nama` supaya `Retry-After` dari 429 berlaku untuk SEMUA pemicu (penyegaran berkala, fokus,
+ * sambung ulang, pemasangan, invalidasi, tombol): sebelum tenggatnya habis, galat yang sama dilempar tanpa jaringan.
+ * Milik sesi masuk. Batas harian bukan jeda permintaan: isian lain tetap boleh dikirim.
+ */
+export function hormati429(nama, jalankan, sekarang = Date.now) {
+  return async (...argumen) => {
+    const kunci = `${ambilGenerasiSesi()}:${nama}`;
+    const tahan = tahanan.get(kunci);
+    if (tahan && sekarang() < tahan.sampai) throw tahan.galat;
+    tahanan.delete(kunci);
+    try {
+      return await jalankan(...argumen);
+    } catch (galat) {
+      const respons = galat?.response;
+      const detik = respons?.status === 429 && respons.data?.kode !== 'BATAS_HARIAN' ? bacaRetryAfterDetik(respons.headers) : null;
+      if (detik) tahanan.set(kunci, { sampai: sekarang() + detik * 1000, galat });
+      throw galat;
+    }
+  };
 }

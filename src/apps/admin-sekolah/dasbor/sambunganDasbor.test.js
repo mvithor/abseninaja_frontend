@@ -113,7 +113,7 @@ describe('halaman dasbor (render nyata)', () => {
     assert.doesNotMatch(isi, /Data belum tersedia/);
     // Peta panas: satu perhentian Tab, sel kosong bertanda (bukan 0).
     assert.equal([...html.matchAll(/<button[^>]*tabindex="0"[^>]*aria-label="XII \d+, /g)].length, 1);
-    assert.match(html, /aria-label="XII 10, Selasa, 19 Januari 2027: tidak ada pelajaran"/);
+    assert.match(html, /aria-label="XII 10, Selasa, 19 Januari 2027: tidak wajib hadir"/);
   });
 
   it('temuan 6: jawaban bertanggal lain tidak ditampilkan sebagai "hari ini"', () => {

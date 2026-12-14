@@ -23,6 +23,8 @@ export function petakanSesi(baris) {
     guruNonaktif: s.guru_nonaktif === true,
     tercatat: Number(s.tercatat) > 0,
     diingatkanPada: s.diingatkan_pada ?? null,
+    // Server lama belum mengirim `wajib_isi`; tanpa bidang itu semua sesi diperlakukan wajib.
+    ...(s.wajib_isi === false && { wajibIsi: false }),
   }));
 }
 
@@ -51,6 +53,9 @@ export function klasifikasiSesi(sesi, menitSekarang) {
 
 const URUTAN = ['belum_diisi', 'berlangsung', 'belum_mulai', 'terisi', 'nonaktif'];
 
+/** Tidak wajib diisi: tidak perlu perhatian, jadi tidak naik ke atas. */
+const peringkat = (s) => URUTAN.indexOf(s.status === 'belum_diisi' && s.wajibIsi === false ? 'belum_mulai' : s.status);
+
 /** Semua sesi dengan `status` dan `lewatMenit`, yang perlu perhatian di atas, lalu menurut jam dan kelas. */
 export function urutkanSesi(daftar, menitSekarang) {
   return daftar
@@ -61,7 +66,7 @@ export function urutkanSesi(daftar, menitSekarang) {
       return { ...s, status, lewatMenit };
     })
     .sort((a, b) => (
-      URUTAN.indexOf(a.status) - URUTAN.indexOf(b.status)
+      peringkat(a) - peringkat(b)
       || (menitDariJam(a.jamMulai) ?? 0) - (menitDariJam(b.jamMulai) ?? 0)
       || a.kelas.localeCompare(b.kelas, 'id', { numeric: true })
     ));

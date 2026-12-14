@@ -1,5 +1,5 @@
 // Peta panas (hal 10): sel 31 x 28 berangka, satu perhentian Tab, panah menggeser, Enter atau ketukan membuka popover.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { PERMUKAAN, TINTA } from '../../../../theme/admin/token.js';
@@ -34,7 +34,7 @@ const IsiSel = ({ kelas, sel }) => (
     <Typography variant="body2" color="text.secondary">{judulTanggal(sel.tanggal)}</Typography>
     {sel.tidakHadir === null ? (
       <Typography variant="body2" sx={{ mt: 1 }}>
-        {sel.kbm === false ? 'Tidak ada pelajaran pada hari ini.' : 'Belum ada data.'}
+        {sel.kbm === false ? 'Tidak wajib hadir pada hari ini.' : 'Belum ada data.'}
       </Typography>
     ) : (
       <Box component="dl" sx={{ m: 0, mt: 1 }}>
@@ -69,6 +69,14 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
   const selBuka = kelasBuka?.harian.find((h) => h.tanggal === buka.tanggal);
   const baris = Math.min(aktif.baris, kelas.length - 1);
   const kolom = Math.min(aktif.kolom, hari.length - 1);
+
+  // Sel yang hilang menutup popover untuk seterusnya; kalau tidak, ia terbuka sendiri saat selnya muncul lagi.
+  useEffect(() => {
+    if (!buka || selBuka) return;
+    setBuka(null);
+    // Pemicunya sudah dilepas: fokus dikembalikan ke sel aktif sesudah popover selesai menutup.
+    if (buka.anchor?.isConnected === false) setTimeout(() => simpulRef.current.get(`${baris}:${kolom}`)?.focus(), 0);
+  }, [buka, selBuka, baris, kolom]);
 
   const tombol = (e) => {
     const tujuan = geserSel({ baris, kolom }, e.key, kelas.length, hari.length);
@@ -110,7 +118,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
               {k.harian.map((sel, j) => {
                 const tingkat = tingkatWarna(sel.tidakHadir);
                 const label = `${k.nama}, ${judulTanggal(sel.tanggal)}: ${sel.tidakHadir === null
-                  ? (sel.kbm === false ? 'tidak ada pelajaran' : 'belum ada data')
+                  ? (sel.kbm === false ? 'tidak wajib hadir' : 'belum ada data')
                   : `${sel.tidakHadir} murid tidak hadir`}`;
                 return (
                   <Box component="td" key={sel.tanggal} sx={{ p: 0, textAlign: 'center' }}>
@@ -126,7 +134,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
                       sx={[
                         { width: '100%', maxWidth: 31, minWidth: 22, height: 28, borderRadius: '6px', fontSize: '0.8125rem', fontVariantNumeric: 'tabular-nums' },
                         tingkat === null
-                          // Sel kosong bertanda (bukan 0): tidak ada KBM atau belum ada data.
+                          // Sel kosong bertanda (bukan 0): tidak wajib hadir atau belum ada data.
                           ? (t) => ({ border: `1px dashed ${t.admin.warna.garisKontrol}`, color: t.admin.warna.tinta500 })
                           : gayaTingkat(tingkat),
                       ]}

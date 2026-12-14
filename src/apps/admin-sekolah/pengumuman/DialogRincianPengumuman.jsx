@@ -154,7 +154,7 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
                 Batalkan pengumuman
               </Button>
             )}
-            {data?.status === 'terkirim' && (
+            {['terkirim', 'mengirim'].includes(data?.status) && (
               <Button variant="outlined" color="inherit" sx={netral} disabled={sibuk} startIcon={putar('tarik')} onClick={() => minta('tarik')}>
                 Tarik pengumuman
               </Button>

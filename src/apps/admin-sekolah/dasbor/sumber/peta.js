@@ -26,7 +26,7 @@ export function petakanPeta(badan) {
         return {
           tanggal,
           lengkap,
-          // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak ada pelajaran").
+          // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak wajib hadir").
           kbm: h ? h.kbm !== false : null,
           tidakHadir,
           sakit: angkaAtauNull(h?.sakit),
@@ -36,7 +36,8 @@ export function petakanPeta(badan) {
       }),
     };
   });
-  return { hari, kelas };
+  // `tanggal`: hari ini menurut server (zona sekolah); server lama belum mengirimnya.
+  return { hari, kelas, ...(data.tanggal ? { tanggal: data.tanggal } : {}) };
 }
 
 export const ambilPeta = (klien) => ambilAtauBelumTersedia(klien, JALUR_PETA, petakanPeta);

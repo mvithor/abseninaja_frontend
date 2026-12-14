@@ -325,6 +325,13 @@ export function sebutanPenerima(tujuan) {
   return 'penerima';
 }
 
+/** Judul toast mengikuti status yang dikonfirmasi server; kiriman segera berstatus awal "mengirim". */
+export function judulTerbuat(status, terjadwal) {
+  if (status === 'terkirim') return 'Pengumuman dikirim';
+  if (status === 'terjadwal' || (!status && terjadwal)) return 'Pengumuman dijadwalkan';
+  return 'Pengumuman sedang dikirim';
+}
+
 /** Keterangan status penyebaran dan jumlah pembaca pada daftar (hal 10). */
 export function keteranganStatus(butir, zona, sekarang = Date.now()) {
   const sebutan = sebutanPenerima(butir.tujuan);
@@ -380,6 +387,7 @@ const GALAT_KODE = Object.freeze({
   // Backend menghitung batas per hari pengiriman, bukan hari pembuatan.
   BATAS_HARIAN: { pesan: 'Batas pengumuman untuk hari pengiriman itu sudah tercapai. Jadwalkan di hari lain.' },
   TERLALU_SERING: { pesan: 'Terlalu sering. Tunggu beberapa saat, lalu coba lagi.' },
+  LAYANAN_SEMENTARA: { pesan: 'Layanan sedang tidak tersedia. Coba lagi sebentar lagi.', muatUlang: true },
 });
 
 /**

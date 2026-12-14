@@ -92,10 +92,10 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
 
   const mutasi = useMutation(jagaMutasiSesi({
     mutationFn: ({ badan, kunci }) => kirimPengumuman(axiosInstance, badan, kunci),
-    onSuccess: (_data, { badan }) => {
+    onSuccess: (data, { badan }) => {
       penyimpanKunci.lepas(badan);
       queryClient.invalidateQueries({ queryKey: [...KUNCI_DAFTAR] });
-      onBerhasil(badan);
+      onBerhasil(badan, data);
     },
     onError: (galat, { badan }) => {
       const hasil = petaGalat(galat, 'kirim');

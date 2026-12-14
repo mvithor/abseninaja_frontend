@@ -1,12 +1,13 @@
 // Tabel padat sesi (hal 9): lima kolom; di wadah sempit (ponsel) menjadi daftar kartu. Hanya baris "Belum diisi" yang
 // bisa diklik, membuka popover "Ingatkan guru" dan "Lihat sesi".
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, ButtonBase, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
 import { IconCircle, IconCircleCheck, IconCircleDot, IconClock, IconUserOff } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { bacaRetryAfterDetik } from 'src/utils/galatUnggah';
 import { ambilGenerasiSesi, jagaMutasiSesi } from 'src/utils/cacheSesi';
 import { jamBerzona, jamTampil, teksDurasi } from '../aturan/waktu.js';
 import {
@@ -59,7 +60,12 @@ const IsiPopover = ({ sesi, onLihat, onTutup }) => {
       toast({ judul: 'Pengingat diantrekan', teks: `Untuk ${sesi.guru}.${lagi ? ` Bisa diingatkan lagi ${lagi}.` : ''}` });
       onTutup();
     },
-    onError: (err) => setGalat(pesanGalatIngatkan(err)),
+    onError: (err) => {
+      // Batas server (termasuk pengingat yang sudah diantrekan admin lain): tombol tetap mati sampai tenggatnya.
+      const detik = err?.response?.status === 429 ? bacaRetryAfterDetik(err.response.headers) : null;
+      if (detik) bolehLagi.set(kunciJeda, new Date(Date.now() + detik * 1000).toISOString());
+      setGalat(pesanGalatIngatkan(err));
+    },
   }));
   const diingatkan = jamBerzona(zona, sesi.diingatkanPada);
   const fakta = [
@@ -86,7 +92,7 @@ const IsiPopover = ({ sesi, onLihat, onTutup }) => {
       )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
         {/* Tanpa `jadwal_id` dari server, pengingat tidak bisa dikirim sehingga tombolnya tidak ada. */}
-        {sesi.jadwalId !== null && (
+        {sesi.jadwalId !== null && sesi.wajibIsi !== false && (
           <Button
             autoFocus={tungguSampai === null}
             size="small"
@@ -116,7 +122,11 @@ Petunjuk.propTypes = { aktif: PropTypes.bool.isRequired, teks: PropTypes.string.
 const TabelSesi = ({ baris, label, sorot, onLihat }) => {
   const [pilihan, setPilihan] = useState(null);
   const sesiPilihan = pilihan && baris.find((s) => s.kunci === pilihan.kunci);
-  const bisaDiklik = (s) => s.status === 'belum_diisi';
+  // Sesi yang tidak wajib diisi hanya tampil: tidak disorot dan tidak bisa diingatkan.
+  const bisaDiklik = (s) => s.status === 'belum_diisi' && s.wajibIsi !== false;
+  useEffect(() => {
+    if (pilihan && !sesiPilihan) setPilihan(null);
+  }, [pilihan, sesiPilihan]);
   const buka = (s) => (e) => setPilihan({ kunci: s.kunci, anchor: e.currentTarget });
 
   return (

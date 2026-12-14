@@ -137,7 +137,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
   // Jawaban untuk tanggal lain (server belum berganti hari) tidak dipakai.
   const sesiSiap = Boolean(sesi.data?.daftar) && (!sesi.data.tanggal || sesi.data.tanggal === hariIni);
   const sesiBelum = sesiSiap
-    ? urutkanSesi(sesi.data.daftar, menitDiZona(zona, sekarang)).filter((s) => s.status === 'belum_diisi')
+    ? urutkanSesi(sesi.data.daftar, menitDiZona(zona, sekarang)).filter((s) => s.status === 'belum_diisi' && s.wajibIsi !== false)
     : [];
   const keputusan = useKeputusanAntrean(
     murid.data && pegawai.data ? [...izinMurid, ...izinPegawai].map((b) => b.kunci).join('|') : null,

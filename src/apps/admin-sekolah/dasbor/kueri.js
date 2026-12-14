@@ -3,7 +3,7 @@
 import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { opsiDaftarIzin, sesiAdminAktif } from '../opsiDaftarIzin.js';
-import { ambilAtauBelumTersedia, galatBentuk, selangPenyegaran, ulangiMuat } from './sumber/muat.js';
+import { SELANG_SEGAR_MS, ambilAtauBelumTersedia, galatBentuk, hormati429, selangPenyegaran, ulangiMuat } from './sumber/muat.js';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { tanggalDiZona } from './aturan/waktu.js';
 import { useSekarang } from './umum/layar.js';
@@ -25,7 +25,7 @@ export const useHariSekolah = () => tanggalDiZona(useSchoolTimezone(), useSekara
 // Tanpa ulang otomatis: penyegaran berkala adalah pengulangannya.
 const segar = (queryKey, queryFn) => ({
   queryKey,
-  queryFn,
+  queryFn: hormati429(queryKey.slice(0, 2).join(':'), queryFn),
   staleTime: SEGAR_MS,
   refetchInterval: (kueri) => selangPenyegaran(kueri.state.data, kueri.state.error),
   retry: false,
@@ -38,7 +38,12 @@ export const kueriSesi = (hariIni) => segar(['dasbor', 'sesi', hariIni], () => a
 export const kueriRingkasan = (hariIni) => segar(['dasbor', 'ringkasan', hariIni], () => ambilRingkasan(axiosInstance));
 export const kueriKehadiran = (hariIni) => segar(['dasbor', 'kehadiran', hariIni], () => ambilKehadiran(axiosInstance));
 export const kueriPeta = (hariIni) => ({
-  queryKey: ['dasbor', 'peta', hariIni], queryFn: () => ambilPeta(axiosInstance), staleTime: 300_000, retry: ulangiMuat,
+  queryKey: ['dasbor', 'peta', hariIni],
+  queryFn: hormati429('dasbor:peta', () => ambilPeta(axiosInstance)),
+  staleTime: 300_000,
+  retry: ulangiMuat,
+  // Jawaban untuk hari lain (server belum berganti hari) ditanya lagi tiap menit.
+  refetchInterval: (kueri) => (kueri.state.data?.tanggal && kueri.state.data.tanggal !== hariIni ? SELANG_SEGAR_MS : false),
 });
 
 export { KUNCI_ANGKA } from '../kunciAngkaDasbor.js';

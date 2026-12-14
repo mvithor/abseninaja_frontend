@@ -46,7 +46,9 @@ const KepalaHalaman = () => {
   const kehadiran = useQuery(kueriKehadiran(hariIni));
 
   const dihitung = !adalahBelumTersedia(ringkasan.data) && ringkasan.data?.tanggal === hariIni && ringkasan.data.dihitungPada;
-  const diperbarui = jamBerzona(zona, dihitung || (kehadiran.dataUpdatedAt ? kehadiran.dataUpdatedAt : null));
+  // Jawaban tanggal lain ditahan kartunya, jadi waktunya juga tidak dipakai.
+  const kehadiranSah = !kehadiran.data?.tanggal || kehadiran.data.tanggal === hariIni;
+  const diperbarui = jamBerzona(zona, dihitung || (kehadiranSah && kehadiran.dataUpdatedAt ? kehadiran.dataUpdatedAt : null));
   const angka = (nilai, satuan) => (angkaAtauNull(nilai) === null ? '' : `${formatAngka(Number(nilai))} ${satuan}`);
   const baris = [
     namaSekolah,

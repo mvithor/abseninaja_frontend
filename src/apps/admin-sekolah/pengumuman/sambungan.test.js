@@ -69,8 +69,11 @@ describe('kartu "Pengumuman sekolah"', () => {
     const layar = renderDangkal(mod.kartu.default);
     tombolBuat(layar.render()).props.onClick();
     const { onBerhasil } = cariSemua(layar.render(), (_el, n) => n === 'DialogBuatPengumuman')[0].props;
-    onBerhasil({ judul: 'Rapor' });
-    onBerhasil({ judul: 'Ujian', jadwal_kirim_at: '2027-01-26T00:00:00Z' });
+    onBerhasil({ judul: 'Rapor' }, { id: 1, status: 'terkirim' });
+    onBerhasil({ judul: 'Ujian', jadwal_kirim_at: '2027-01-26T00:00:00Z' }, { id: 2, status: 'terjadwal' });
+    // Kiriman segera berstatus awal "mengirim": belum boleh disebut terkirim.
+    onBerhasil({ judul: 'Libur' }, { id: 3, status: 'mengirim' });
+    assert.equal(globalThis.__toastPengumuman[2].judul, 'Pengumuman sedang dikirim');
     assert.deepEqual(globalThis.__toastPengumuman[0], { judul: 'Pengumuman dikirim', teks: 'Rapor' });
     assert.equal(globalThis.__toastPengumuman[1].judul, 'Pengumuman dijadwalkan');
     assert.match(globalThis.__toastPengumuman[1].teks, /^Ujian\. Dikirim /);
@@ -95,7 +98,9 @@ describe('kartu "Pengumuman sekolah"', () => {
       assert.equal(pemicu({ state: { error: null } }), true);
     }
     assert.equal(opsi.retry(0, galatHttp(404, {})), false);
-    assert.equal(opsi.refetchInterval, undefined);
+    // Tanpa baris "mengirim" tidak ada penyegaran berkala.
+    assert.equal(opsi.refetchInterval({ state: { data: [] } }), false);
+    assert.equal(opsi.refetchInterval({ state: { data: [{ status: 'mengirim' }] } }), 5000);
   });
 
   it('kosong dan gagal dibedakan', () => {
@@ -212,7 +217,10 @@ describe('dialog rincian: tindakan menurut status', () => {
     assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup', 'Batalkan pengumuman']);
     data.status = 'terkirim';
     assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup', 'Tarik pengumuman', 'Kirim ulang ke yang belum membaca']);
-    for (const status of ['mengirim', 'dibatalkan', 'ditarik']) {
+    // "Tarik" juga berlaku selagi pengumuman masih dikirim; kirim ulang belum.
+    data.status = 'mengirim';
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup', 'Tarik pengumuman']);
+    for (const status of ['dibatalkan', 'ditarik']) {
       data.status = status;
       assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup'], status);
     }
