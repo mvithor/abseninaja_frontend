@@ -2,7 +2,7 @@
 // Satu permintaan per sumber: daftar tidak pernah memanggil rincian per butir.
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { hormati429 } from '../dasbor/sumber/muat.js';
-import { bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian, bacaTerbuat, pastikanBukanHalaman } from './aturan.js';
+import { bacaDaftar, bacaDiantrekan, bacaRincian, bacaTerbuat, pastikanBukanHalaman } from './aturan.js';
 
 export const JALUR_PENGUMUMAN = '/api/v1/admin-sekolah/pengumuman';
 export const KUNCI_PENGUMUMAN = 'pengumuman-admin';
@@ -34,13 +34,6 @@ export const opsiRincian = (klien, id) => ({
   queryKey: [KUNCI_PENGUMUMAN, 'rincian', id],
   queryFn: hormati429(`pgm:rincian:${id}`, async () => bacaRincian((await klien.get(jalurSatu(id))).data)),
   retry: ulangPengumuman,
-});
-
-export const opsiPratinjau = (klien, param) => ({
-  queryKey: [KUNCI_PENGUMUMAN, 'pratinjau', param],
-  queryFn: async () => bacaPratinjau((await klien.get(`${JALUR_PENGUMUMAN}/pratinjau-penerima?${new URLSearchParams(param)}`)).data),
-  retry: false,
-  staleTime: 30 * 1000,
 });
 
 export const kirimPengumuman = (klien, badan, kunci) => hormati429('pgm:kirim', async () => (

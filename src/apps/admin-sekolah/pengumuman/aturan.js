@@ -13,13 +13,8 @@ export const TUJUAN = Object.freeze([
   Object.freeze({ nilai: 'murid', label: 'Murid', sebutan: 'murid' }),
   Object.freeze({ nilai: 'guru', label: 'Guru', sebutan: 'guru' }),
 ]);
-export const CAKUPAN = Object.freeze([
-  Object.freeze({ nilai: 'semua', label: 'Semua' }),
-  Object.freeze({ nilai: 'tingkat', label: 'Tingkat' }),
-  Object.freeze({ nilai: 'kelas', label: 'Kelas' }),
-]);
 export const isianAwal = () => ({
-  judul: '', isi: '', tujuan: [], cakupan: 'semua', tingkatId: '', kelasIds: [], waktu: 'sekarang', tanggal: '', jam: '',
+  judul: '', isi: '', tujuan: ['wali', 'murid'], cakupan: 'semua', tingkatId: '', kelasIds: [], waktu: 'sekarang', tanggal: '', jam: '',
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -202,22 +197,6 @@ export function bentukBadan(isian, zona = ZONA_BAWAAN) {
   return badan;
 }
 
-/** Parameter pratinjau penerima, atau `null` selama tujuan atau cakupan belum lengkap. */
-export function paramPratinjau(isian) {
-  const tujuan = rapikanTujuan(isian.tujuan);
-  if (tujuan.length === 0) return null;
-  const param = { tujuan: tujuan.join(','), cakupan: isian.cakupan };
-  if (isian.cakupan === 'tingkat') {
-    if (!adaNilai(isian.tingkatId)) return null;
-    param.tingkat_id = String(isian.tingkatId);
-  }
-  if (isian.cakupan === 'kelas') {
-    if (!(isian.kelasIds?.length > 0) || isian.kelasIds.length > MAKS_KELAS) return null;
-    param.kelas_id = urutId(isian.kelasIds).join(',');
-  }
-  return param;
-}
-
 export function kunciAcak(kripto = globalThis.crypto) {
   if (typeof kripto?.randomUUID === 'function') return kripto.randomUUID();
   return `pgm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -292,12 +271,6 @@ export function bacaRincian(badan) {
 const cacahSah = (nilai) => (typeof nilai === 'number' || (typeof nilai === 'string' && nilai.trim() !== ''))
   && Number.isFinite(Number(nilai)) && Number(nilai) >= 0;
 
-export function bacaPratinjau(badan) {
-  const d = badan?.data;
-  if (!objek(d) || !cacahSah(d.total)) throw galatBentuk();
-  return { total: angka(d.total), wali: angka(d.wali), murid: angka(d.murid), guru: angka(d.guru) };
-}
-
 export function bacaDiantrekan(badan) {
   if (!cacahSah(badan?.data?.diantrekan)) throw galatBentuk();
   return Number(badan.data.diantrekan);
@@ -356,12 +329,6 @@ export function keteranganStatus(butir, zona, sekarang = Date.now()) {
 }
 
 export const persenBaca = ({ penerima, dibaca }) => (penerima > 0 ? Math.min(100, Math.round((dibaca / penerima) * 100)) : 0);
-
-export function teksPratinjau(pratinjau) {
-  if (pratinjau.total === 0) return 'Tidak ada penerima untuk pilihan ini.';
-  const rinci = TUJUAN.filter((t) => pratinjau[t.nilai] > 0).map((t) => `${formatAngka(pratinjau[t.nilai])} ${t.sebutan}`);
-  return `Penerima: ${formatAngka(pratinjau.total)} orang${rinci.length ? ` (${rinci.join(', ')})` : ''}.`;
-}
 
 /** Tombol "Kirim ulang ke yang belum membaca": kapan tampil dan kapan boleh ditekan. */
 export function keadaanKirimUlang(rincian, sekarang = Date.now()) {

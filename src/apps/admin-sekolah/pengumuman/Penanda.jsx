@@ -1,20 +1,10 @@
 // Penanda kecil yang dipakai kartu dan dialog: galat berikon (bukan warna saja) dan ikon status penyebaran.
 import PropTypes from 'prop-types';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, useTheme } from '@mui/material';
 import { IconAlertCircle, IconArrowBackUp, IconBan, IconCheck, IconClock, IconSend } from '@tabler/icons-react';
+import { Galat } from '../dasbor/umum/Isian.jsx';
 
-export const GalatIsian = ({ id, pesan }) => {
-  const theme = useTheme();
-  if (!pesan) return null;
-  return (
-    <Typography id={id} role="alert" variant="caption" component="p" sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, mt: 0.5, color: theme.admin.warna.tinta900 }}>
-      <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0, mt: '2px', color: theme.admin.status.alpa }}>
-        <IconAlertCircle size={16} stroke={1.6} aria-hidden="true" />
-      </Box>
-      {pesan}
-    </Typography>
-  );
-};
+export const GalatIsian = ({ id, pesan }) => <Galat id={id}>{pesan}</Galat>;
 
 GalatIsian.propTypes = { id: PropTypes.string, pesan: PropTypes.string };
 

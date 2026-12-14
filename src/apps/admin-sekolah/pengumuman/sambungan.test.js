@@ -149,12 +149,11 @@ describe('dialog buat: kirim dan coba lagi', () => {
   const buka = () => renderDangkal(mod.buat.default, {
     open: true, onClose: () => {}, penyimpanKunci: penyimpan, onBerhasil: (b) => terkirim.push(b),
   });
-  const tombolUtama = (pohon) => cariSemua(pohon, (el, nama) => nama === 'Button' && el.props.variant === 'contained')[0];
+  const tombolUtama = (pohon) => cariNama(pohon, 'DialogDasbor').props.utama;
   const isiForm = (dialog) => {
-    const bidang = (id) => cariSemua(dialog.render(), (el, nama) => nama === 'TextField' && el.props.id === id)[0];
+    const bidang = (id) => cariSemua(dialog.render(), (el, nama) => nama === 'Box' && el.props.id === id)[0];
     bidang('pgm-judul').props.onChange({ target: { value: 'Rapor' } });
     bidang('pgm-isi').props.onChange({ target: { value: 'Sabtu.' } });
-    cariNama(dialog.render(), 'Checkbox').props.onChange({ target: { checked: true } });
   };
   // Menjalankan balikan mutasi seperti TanStack: onMutate (penjaga sesi), lalu sukses atau galat, lalu onSettled.
   const selesaikan = async (variabel, galat) => {
@@ -177,14 +176,14 @@ describe('dialog buat: kirim dan coba lagi', () => {
     tombol.props.onClick();
     tombol.props.onClick();
     assert.equal(kirim.length, 1);
-    assert.deepEqual(kirim[0], { badan: { judul: 'Rapor', isi: 'Sabtu.', tujuan: ['wali'], cakupan: 'semua' }, kunci: 'kunci-1' });
+    assert.deepEqual(kirim[0], { badan: { judul: 'Rapor', isi: 'Sabtu.', tujuan: ['wali', 'murid'], cakupan: 'semua' }, kunci: 'kunci-1' });
 
     await selesaikan(kirim[0], new Error('Network Error'));
     tombolUtama(dialog.render()).props.onClick();
     assert.equal(kirim[1].kunci, 'kunci-1');
 
     await selesaikan(kirim[1], galatHttp(429, { kode: 'TERLALU_SERING' }));
-    const isi = cariSemua(dialog.render(), (el, nama) => nama === 'TextField' && el.props.id === 'pgm-isi')[0];
+    const isi = cariSemua(dialog.render(), (el, nama) => nama === 'Box' && el.props.id === 'pgm-isi')[0];
     isi.props.onChange({ target: { value: 'Senin.' } });
     tombolUtama(dialog.render()).props.onClick();
     assert.equal(kirim[2].kunci, 'kunci-2');
@@ -250,22 +249,21 @@ describe('dialog rincian: tindakan menurut status', () => {
   });
 });
 
-describe('dialog buat: sasaran, pratinjau, dan kunci (T1, T6, M5, M6)', () => {
+describe('dialog buat: sasaran dan kunci (T1, T6, M5, M6)', () => {
   const kirim = [];
   let opsiMutasi;
   let kelas;
   let tingkat;
-  let pratinjau;
 
   beforeEach(() => {
     kirim.length = 0;
     kelas = { data: [{ id: 1, nama_kelas: 'X RPL 1' }, { id: 2, nama_kelas: 'X DKV 1' }] };
     tingkat = { data: [{ id: 10, nama_tingkat: 'X' }] };
-    pratinjau = { data: { total: 40, wali: 40, murid: 0, guru: 0 }, isFetching: false, fetchStatus: 'idle' };
+    const peta = { data: { hari: [], kelas: [{ id: 1, tingkatId: 10, jumlahMurid: 36 }] } };
     globalThis.__uji = {
       state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
       queryClient: { invalidateQueries: () => {} },
-      useQuery: ({ queryKey }) => ({ kelasOptions: kelas, tingkatOptions: tingkat }[queryKey[0]] ?? pratinjau),
+      useQuery: ({ queryKey }) => ({ kelasOptions: kelas, tingkatOptions: tingkat, dasbor: peta }[queryKey[0]]),
       useMutation: (opsi) => {
         opsiMutasi = opsi;
         return { isPending: false, mutate: (variabel) => kirim.push(variabel) };
@@ -281,26 +279,51 @@ describe('dialog buat: sasaran, pratinjau, dan kunci (T1, T6, M5, M6)', () => {
     });
   };
   const satu = (dialog, cocok) => cariSemua(dialog.render(), cocok)[0];
-  const radio = (dialog, nama, value) => satu(dialog, (el, k) => k === 'RadioGroup' && el.props.name === nama).props.onChange({ target: { value } });
-  const kotakKelas = (dialog) => satu(dialog, (_el, k) => k === 'Autocomplete').props;
+  const dropdown = (dialog) => satu(dialog, (_el, k) => k === 'Dropdown').props;
+  const pilih = (dialog, ...nilai) => nilai.forEach((v) => dropdown(dialog).onPilih(v));
+  const dipilih = (dialog) => dropdown(dialog).opsi.filter((o) => o.dipilih).map((o) => o.nilai);
   const pesan = (dialog) => cariSemua(dialog.render(), (_el, k) => k === 'GalatIsian').map((el) => el.props.pesan).filter(Boolean);
-  const tombolKirim = (dialog) => satu(dialog, (el, k) => k === 'Button' && el.props.variant === 'contained').props;
-  const teksPenerima = (dialog) => teksPohon(satu(dialog, (el, k) => k === 'Typography' && el.props.role === 'status'));
+  const tombolKirim = (dialog) => satu(dialog, (_el, k) => k === 'DialogDasbor').props.utama.props;
   const isiWajib = (dialog) => {
-    satu(dialog, (el, k) => k === 'TextField' && el.props.id === 'pgm-judul').props.onChange({ target: { value: 'Rapor' } });
-    satu(dialog, (el, k) => k === 'TextField' && el.props.id === 'pgm-isi').props.onChange({ target: { value: 'Sabtu.' } });
-    satu(dialog, (_el, k) => k === 'Checkbox').props.onChange({ target: { checked: true } });
+    satu(dialog, (el, k) => k === 'Box' && el.props.id === 'pgm-judul').props.onChange({ target: { value: 'Rapor' } });
+    satu(dialog, (el, k) => k === 'Box' && el.props.id === 'pgm-isi').props.onChange({ target: { value: 'Sabtu.' } });
   };
-  const pilihKelas = (dialog, ...ids) => kotakKelas(dialog).onChange(null, ids.map((id) => ({ id })));
 
-  it('ganti cakupan mengosongkan pilihan: kelas lama tidak kembali', () => {
+  it('kelas dikelompokkan per tingkat berjumlah murid; yang tingkatnya tidak diketahui di "Lainnya"', () => {
+    const dialog = buka();
+    assert.deepEqual(dropdown(dialog).opsi.map((o) => [o.teks, o.kecil ?? null]), [
+      ['Semua kelas (2)', null], ['Kelas X', null], ['X RPL 1', '36 murid'], ['Lainnya', null], ['X DKV 1', null],
+    ]);
+    assert.equal(dropdown(dialog).teks, 'Semua kelas (2)');
+  });
+
+  it('satu tingkat, satu kelas, dan beberapa kelas: teks tombol merangkum dan badan mengikuti cakupan', () => {
     const dialog = buka();
     isiWajib(dialog);
-    radio(dialog, 'pgm-cakupan', 'kelas');
-    pilihKelas(dialog, 1);
-    radio(dialog, 'pgm-cakupan', 'semua');
-    radio(dialog, 'pgm-cakupan', 'kelas');
-    assert.deepEqual(kotakKelas(dialog).value, []);
+    pilih(dialog, 't:10');
+    assert.equal(dropdown(dialog).teks, 'Kelas X');
+    tombolKirim(dialog).onClick();
+    assert.deepEqual([kirim[0].badan.cakupan, kirim[0].badan.tingkat_id, kirim[0].badan.kelas_id], ['tingkat', 10, undefined]);
+
+    const lain = buka();
+    isiWajib(lain);
+    pilih(lain, 'k:2');
+    assert.equal(dropdown(lain).teks, 'X DKV 1');
+    pilih(lain, 'k:1');
+    assert.equal(dropdown(lain).teks, '2 kelas dipilih');
+    assert.equal(dropdown(lain).tetapTerbuka('k:1'), true);
+    assert.equal(dropdown(lain).tetapTerbuka('t:10'), false);
+    tombolKirim(lain).onClick();
+    assert.deepEqual([kirim[1].badan.cakupan, kirim[1].badan.kelas_id, kirim[1].badan.tingkat_id], ['kelas', [1, 2], undefined]);
+  });
+
+  it('ganti cakupan mengosongkan pilihan lama; centang terakhir dilepas tidak melebar ke semua', () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    pilih(dialog, 'k:1', 'semua', 'k:2');
+    assert.deepEqual(dipilih(dialog), ['k:2']);
+    pilih(dialog, 'k:2');
+    assert.equal(dropdown(dialog).teks, 'Pilih kelas');
     tombolKirim(dialog).onClick();
     assert.equal(kirim.length, 0);
     assert.ok(pesan(dialog).includes('Pilih minimal satu kelas.'));
@@ -309,13 +332,12 @@ describe('dialog buat: sasaran, pratinjau, dan kunci (T1, T6, M5, M6)', () => {
   it('kelas yang hilang dari daftar tidak pernah dikirim diam-diam', () => {
     const dialog = buka();
     isiWajib(dialog);
-    radio(dialog, 'pgm-cakupan', 'kelas');
-    pilihKelas(dialog, 1, 2);
+    pilih(dialog, 'k:1', 'k:2');
     kelas = { data: [{ id: 2, nama_kelas: 'X DKV 1' }] };
     tombolKirim(dialog).onClick();
     assert.equal(kirim.length, 0);
     assert.ok(pesan(dialog).some((p) => p.startsWith('Sebagian kelas')));
-    assert.deepEqual(kotakKelas(dialog).value.map((k) => k.id), [2]);
+    assert.deepEqual(dipilih(dialog), ['k:2']);
     tombolKirim(dialog).onClick();
     assert.deepEqual(kirim[0].badan.kelas_id, [2]);
   });
@@ -323,10 +345,9 @@ describe('dialog buat: sasaran, pratinjau, dan kunci (T1, T6, M5, M6)', () => {
   it('daftar gagal dimuat menahan kiriman walau ada id tersimpan', () => {
     const dialog = buka();
     isiWajib(dialog);
-    radio(dialog, 'pgm-cakupan', 'kelas');
-    pilihKelas(dialog, 1);
+    pilih(dialog, 'k:1');
     kelas = { data: undefined, isError: true, refetch: () => {} };
-    assert.deepEqual(kotakKelas(dialog).value, []);
+    assert.equal(dropdown(dialog).teks, 'Pilih kelas');
     tombolKirim(dialog).onClick();
     assert.equal(kirim.length, 0);
     assert.ok(pesan(dialog).some((p) => p.startsWith('Daftar kelas belum termuat')));
@@ -353,44 +374,35 @@ describe('dialog buat: sasaran, pratinjau, dan kunci (T1, T6, M5, M6)', () => {
     assert.deepEqual(pesan(dialog), []);
   });
 
-  it('selama penundaan, pratinjau lama tidak ditampilkan sebagai jumlah pilihan baru', () => {
-    mock.timers.enable({ apis: ['setTimeout'] });
-    try {
-      const dialog = buka();
-      satu(dialog, (_el, k) => k === 'Checkbox').props.onChange({ target: { checked: true } });
-      assert.equal(teksPenerima(dialog), 'Menghitung penerima...');
-      mock.timers.tick(400);
-      assert.match(teksPenerima(dialog), /^Penerima: 40 orang/);
-      cariSemua(dialog.render(), (_el, k) => k === 'Checkbox')[2].props.onChange({ target: { checked: true } });
-      assert.equal(teksPenerima(dialog), 'Menghitung penerima...');
-      mock.timers.tick(400);
-      pratinjau = { data: undefined, isFetching: false, fetchStatus: 'paused' };
-      assert.match(teksPenerima(dialog), /^Sedang luring/);
-    } finally {
-      mock.timers.reset();
-    }
+  it('TANPA_PENERIMA tetap ditampilkan pada kelompok Tujuan', async () => {
+    const dialog = buka();
+    isiWajib(dialog);
+    tombolKirim(dialog).onClick();
+    const konteks = await opsiMutasi.onMutate(kirim[0]);
+    opsiMutasi.onError(galatHttp(422, { kode: 'TANPA_PENERIMA' }), kirim[0], konteks);
+    assert.deepEqual(pesan(dialog), ['Tidak ada penerima untuk tujuan dan cakupan ini.']);
   });
 
-  it('lebih dari 200 kelas: pesan tampil tanpa menekan kirim, pratinjau tidak dihitung', () => {
+  it('lebih dari 200 kelas: pesan tampil tanpa menekan kirim', () => {
     kelas = { data: Array.from({ length: 201 }, (_, i) => ({ id: i + 1, nama_kelas: `K${i + 1}` })) };
     const dialog = buka();
     isiWajib(dialog);
-    radio(dialog, 'pgm-cakupan', 'kelas');
-    pilihKelas(dialog, ...kelas.data.map((k) => k.id));
+    pilih(dialog, ...kelas.data.map((k) => `k:${k.id}`));
     assert.ok(pesan(dialog).some((p) => p.includes('200 kelas')));
-    assert.match(teksPenerima(dialog), /melebihi batas/);
     tombolKirim(dialog).onClick();
     assert.equal(kirim.length, 0);
   });
 
   it('pemilih tanggal dibatasi 365 hari; kelompok bergalat bertaut ke pesannya', () => {
     const dialog = buka();
-    radio(dialog, 'pgm-waktu', 'jadwal');
+    cariSemua(dialog.render(), (el, k) => k === 'KartuPilih' && el.props.nilai === 'jadwal')[0].props.onUbah();
     const { minDate, maxDate } = satu(dialog, (_el, k) => k === 'IsianTanggalString').props;
     assert.equal(Math.round((maxDate - minDate) / 86400000), 365);
+    cariSemua(dialog.render(), (el, k) => k === 'KartuPilih' && el.props.nilai === 'wali')[0].props.onUbah({ target: { checked: false } });
+    cariSemua(dialog.render(), (el, k) => k === 'KartuPilih' && el.props.nilai === 'murid')[0].props.onUbah({ target: { checked: false } });
     tombolKirim(dialog).onClick();
-    const kelompok = cariSemua(dialog.render(), (el, k) => k === 'Box' && el.props.component === 'fieldset');
-    assert.deepEqual(kelompok.map((el) => el.props['aria-describedby']), ['pgm-galat-tujuan', undefined, 'pgm-galat-jadwal']);
+    const kelompok = cariSemua(dialog.render(), (el, k) => k === 'Bidang' && el.props.kelompok);
+    assert.deepEqual(kelompok.map((el) => el.props['aria-describedby']), ['pgm-galat-tujuan', 'pgm-galat-jadwal']);
   });
 });
 

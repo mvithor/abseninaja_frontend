@@ -2,13 +2,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, MAKS_KELAS, bacaDaftar, bacaDiantrekan, bacaPratinjau, bacaRincian, bentukBadan,
+  MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, MAKS_KELAS, bacaDaftar, bacaDiantrekan, bacaRincian, bentukBadan,
   buatPenyimpanKunciKirim, formatWaktu, galatBatas, hariIni, isianAwal, keIsoSekolah, keadaanKirimUlang, keteranganStatus,
-  kunciAcak, paramPratinjau, periksaPilihan, persenBaca, petaGalat, pilihanTampil, sasaranGalat, teksPratinjau,
-  validasiIsian,
+  kunciAcak, periksaPilihan, persenBaca, petaGalat, pilihanTampil, sasaranGalat, validasiIsian,
 } from './aturan.js';
 import {
-  JALUR_PENGUMUMAN, jalankanTindakan, kirimPengumuman, opsiDaftar, opsiPratinjau, opsiRincian, ulangPengumuman,
+  JALUR_PENGUMUMAN, jalankanTindakan, kirimPengumuman, opsiDaftar, opsiRincian, ulangPengumuman,
 } from './api.js';
 
 const SEKARANG = Date.parse('2027-01-25T04:30:00Z'); // 11.30 WIB
@@ -18,9 +17,10 @@ const galatHttp = (status, data) => Object.assign(new Error('x'), { response: { 
 describe('validasi isian', () => {
   const periksa = (lebih) => validasiIsian(isian(lebih), { zona: 'Asia/Jakarta', sekarang: SEKARANG });
 
-  it('isian lengkap sah; isian awal ditolak pada judul, isi, dan tujuan', () => {
+  it('isian lengkap sah; isian awal (tujuan wali dan murid tercentang) ditolak pada judul dan isi', () => {
     assert.deepEqual(periksa(), {});
-    assert.deepEqual(Object.keys(validasiIsian(isianAwal())).sort(), ['isi', 'judul', 'tujuan']);
+    assert.deepEqual(Object.keys(validasiIsian(isianAwal())).sort(), ['isi', 'judul']);
+    assert.ok(periksa({ tujuan: [] }).tujuan);
   });
 
   it('batas panjang judul 80 dan isi 500, spasi saja dianggap kosong', () => {
@@ -80,16 +80,6 @@ describe('badan permintaan', () => {
     assert.deepEqual(bentukBadan(isian({ cakupan: 'kelas', kelasIds: [10, 2] })).kelas_id, [2, 10]);
     assert.equal(bentukBadan(isian({ waktu: 'jadwal', tanggal: '2027-01-26', jam: '07:00' }), 'Asia/Jakarta').jadwal_kirim_at, '2027-01-26T00:00:00.000Z');
   });
-
-  it('parameter pratinjau mengikuti kontrak dan null selama belum lengkap', () => {
-    assert.equal(paramPratinjau(isian({ tujuan: [] })), null);
-    assert.equal(paramPratinjau(isian({ cakupan: 'tingkat' })), null);
-    assert.equal(paramPratinjau(isian({ cakupan: 'kelas' })), null);
-    assert.deepEqual(paramPratinjau(isian({ tujuan: ['murid', 'wali'], cakupan: 'kelas', kelasIds: [2, 1] })), {
-      tujuan: 'wali,murid', cakupan: 'kelas', kelas_id: '1,2',
-    });
-    assert.deepEqual(paramPratinjau(isian({ cakupan: 'tingkat', tingkatId: 3 })), { tujuan: 'wali', cakupan: 'tingkat', tingkat_id: '3' });
-  });
 });
 
 describe('Idempotency-Key per niat kirim', () => {
@@ -128,7 +118,7 @@ const butirServer = {
 };
 
 describe('pemetaan respons', () => {
-  it('daftar, rincian, pratinjau, dan diantrekan', () => {
+  it('daftar, rincian, dan diantrekan', () => {
     assert.equal(bacaDaftar({ data: [butirServer], meta: {} })[0].terkirimAt, butirServer.terkirim_at);
     const rinci = bacaRincian({
       data: { ...butirServer, isi: 'Halo', tingkat_id: 3, kelas: [{ id: 1, nama_kelas: 'X RPL 1' }], per_tujuan: [{ tujuan: 'wali', penerima: '10', dibaca: '4' }], boleh_kirim_ulang_pada: null },
@@ -136,14 +126,12 @@ describe('pemetaan respons', () => {
     assert.deepEqual(rinci.kelas, [{ id: 1, nama: 'X RPL 1' }]);
     assert.deepEqual(rinci.perTujuan, [{ tujuan: 'wali', penerima: 10, dibaca: 4 }]);
     assert.equal(rinci.tingkatId, 3);
-    assert.deepEqual(bacaPratinjau({ data: { total: 3, wali: 2, murid: 0, guru: 1 } }), { total: 3, wali: 2, murid: 0, guru: 1 });
     assert.equal(bacaDiantrekan({ data: { diantrekan: 5 } }), 5);
   });
 
   it('bentuk yang tidak dikenali (mis. HTML halaman) menjadi galat, bukan daftar kosong', () => {
     for (const badan of ['<!doctype html>', {}, { data: {} }, { data: [null] }]) assert.throws(() => bacaDaftar(badan), undefined, JSON.stringify(badan));
     assert.throws(() => bacaRincian({ data: null }));
-    assert.throws(() => bacaPratinjau({}));
   });
 });
 
@@ -164,11 +152,9 @@ describe('teks status dan pembaca', () => {
     assert.equal(teks({ status: 'terjadwal', penerima: 0, jadwalKirimAt: null }), 'Terjadwal.');
   });
 
-  it('persen baca dan pratinjau penerima', () => {
+  it('persen baca', () => {
     assert.equal(persenBaca({ penerima: 0, dibaca: 0 }), 0);
     assert.equal(persenBaca({ penerima: 1080, dibaca: 810 }), 75);
-    assert.equal(teksPratinjau({ total: 1081, wali: 1080, murid: 0, guru: 1 }), 'Penerima: 1.081 orang (1.080 wali, 1 guru).');
-    assert.equal(teksPratinjau({ total: 0, wali: 0, murid: 0, guru: 0 }), 'Tidak ada penerima untuk pilihan ini.');
   });
 
   it('kirim ulang hormati boleh_kirim_ulang_pada', () => {
@@ -241,17 +227,15 @@ describe('permintaan ke server', () => {
     assert.deepEqual(k.catat, [['post', JALUR_PENGUMUMAN, { judul: 'a' }, { headers: { 'Idempotency-Key': 'kunci-1' } }]]);
   });
 
-  it('rincian, pratinjau, dan tindakan memakai jalur kontrak', async () => {
+  it('rincian dan tindakan memakai jalur kontrak', async () => {
     const k = klien({ data: { ...butirServer, total: 1, diantrekan: 2 } });
     await opsiRincian(k, 7).queryFn();
-    await opsiPratinjau(k, { tujuan: 'wali,murid', cakupan: 'kelas', kelas_id: '1,2' }).queryFn();
     await jalankanTindakan(k, 'batalkan', 7);
     await jalankanTindakan(k, 'tarik', 7);
     assert.equal(await jalankanTindakan(k, 'kirimUlang', 7), 2);
     await assert.rejects(jalankanTindakan(k, 'lain', 7));
     assert.deepEqual(k.catat.map(([m, j]) => `${m} ${decodeURIComponent(j)}`), [
       `get ${JALUR_PENGUMUMAN}/7`,
-      `get ${JALUR_PENGUMUMAN}/pratinjau-penerima?tujuan=wali,murid&cakupan=kelas&kelas_id=1,2`,
       `delete ${JALUR_PENGUMUMAN}/7`,
       `post ${JALUR_PENGUMUMAN}/7/tarik`,
       `post ${JALUR_PENGUMUMAN}/7/kirim-ulang`,
@@ -269,12 +253,11 @@ describe('batas backend: 200 kelas dan 365 hari (BATAS_KELAS, BATAS_JADWAL_HARI)
   const ids = (n) => Array.from({ length: n }, (_, i) => i + 1);
   const opsi = { zona: 'Asia/Jakarta', sekarang: SEKARANG };
 
-  it('200 kelas sah, 201 ditolak dengan pesan jelas dan pratinjau tidak diminta', () => {
+  it('200 kelas sah, 201 ditolak dengan pesan jelas', () => {
     assert.equal(validasiIsian(isian({ cakupan: 'kelas', kelasIds: ids(MAKS_KELAS) }), opsi).kelas, undefined);
     const lebih = isian({ cakupan: 'kelas', kelasIds: ids(201) });
     assert.match(validasiIsian(lebih, opsi).kelas, /200 kelas/);
     assert.match(galatBatas(lebih, opsi).kelas, /200 kelas/);
-    assert.equal(paramPratinjau(lebih), null);
   });
 
   it('jadwal tepat 365 hari sah, lewat semenit ditolak', () => {
@@ -325,17 +308,15 @@ describe('T3: jawaban 200 yang bukan jawaban kontrak ditolak', () => {
     assert.equal(hasil.muatUlang, true);
   });
 
-  it('kirim ulang, batalkan, tarik, dan pratinjau menolak halaman HTML atau cacah kosong', async () => {
+  it('kirim ulang, batalkan, dan tarik menolak halaman HTML atau cacah kosong', async () => {
     for (const jenis of ['batalkan', 'tarik', 'kirimUlang']) await assert.rejects(jalankanTindakan(klien(HTML), jenis, 7), jenis);
     for (const jenis of ['batalkan', 'tarik']) {
       for (const data of ['', undefined, { data: null }]) assert.equal(await jalankanTindakan(klien(data), jenis, 7), null);
     }
     for (const nilai of [null, '', ' ', false, true, undefined, 'x', -1]) {
       assert.throws(() => bacaDiantrekan({ data: { diantrekan: nilai } }), undefined, `diantrekan ${String(nilai)}`);
-      assert.throws(() => bacaPratinjau({ data: { total: nilai } }), undefined, `total ${String(nilai)}`);
     }
     assert.equal(bacaDiantrekan({ data: { diantrekan: 0 } }), 0);
-    assert.equal(bacaPratinjau({ data: { total: '0' } }).total, 0);
   });
 });
 

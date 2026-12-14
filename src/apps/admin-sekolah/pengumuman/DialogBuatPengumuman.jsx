@@ -1,52 +1,29 @@
-// Dialog "Buat pengumuman" (hal 10 sampai 13). Keputusan isian ada di aturan.js; komponen ini hanya menyambungnya.
+// Dialog "Buat pengumuman" sesuai rancangan. Keputusan isian ada di aturan.js dan sasaran.js; komponen ini hanya
+// menyambungnya.
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Autocomplete, Box, Button, Checkbox, CircularProgress, FormControlLabel, MenuItem, Radio, RadioGroup, TextField,
-  Typography, useTheme,
-} from '@mui/material';
-import { IconCheck } from '@tabler/icons-react';
+import { Box, Button, CircularProgress } from '@mui/material';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { jagaMutasiSesi } from '../../../utils/cacheSesi.js';
-import CustomSelect from '../../../components/forms/theme-elements/CustomSelect.jsx';
 import IsianJamString from '../../../components/forms/pemilih/IsianJamString.jsx';
 import IsianTanggalString from '../../../components/forms/pemilih/IsianTanggalString.jsx';
 import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js';
-import useDebouncedValue from '../../../hooks/useDebouncedValue.js';
 import { TZ_LABEL, useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { opsiKelasDropdown, opsiTingkat } from '../opsiDropdown.js';
 import {
-  CAKUPAN, MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, MAKS_KELAS, TUJUAN, bentukBadan, formatWaktu, galatBatas, hariIni,
-  isianAwal, keIsoSekolah, paramPratinjau, periksaPilihan, petaGalat, pilihanTampil, sasaranGalat, teksPratinjau,
-  validasiIsian,
+  MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, TUJUAN, bentukBadan, galatBatas, hariIni, isianAwal, periksaPilihan, petaGalat,
+  sasaranGalat, validasiIsian,
 } from './aturan.js';
-import { KUNCI_DAFTAR, kirimPengumuman, opsiPratinjau } from './api.js';
+import { pilihSasaran, susunOpsiSasaran, teksSasaran } from './sasaran.js';
+import { KUNCI_DAFTAR, kirimPengumuman } from './api.js';
 import DialogDasbor from '../dasbor/umum/DialogDasbor.jsx';
+import Dropdown from '../dasbor/umum/Dropdown.jsx';
+import { Bidang, DuaKolom, KartuPilih } from '../dasbor/umum/Isian.jsx';
+import { isianKotak, kotakInfo, pemilihKotak, sembunyi } from '../dasbor/umum/rancangan.js';
+import { kueriPeta } from '../dasbor/kueri.js';
 import { GalatIsian } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
-
-const PILIHAN = { display: 'flex', flexWrap: 'wrap', columnGap: 1, '& .MuiFormControlLabel-root': { minHeight: 44 } };
-const KELOMPOK = { border: 0, m: 0, p: 0, minWidth: 0 };
-const LEGENDA = { p: 0, mb: 0.25, typography: 'subtitle2' };
-
-const Label = ({ untuk, id, children }) => (
-  <Typography component={untuk ? 'label' : 'div'} htmlFor={untuk} id={id} variant="subtitle2" sx={{ display: 'block', mb: 0.75 }}>
-    {children}
-  </Typography>
-);
-Label.propTypes = { untuk: PropTypes.string, id: PropTypes.string, children: PropTypes.node.isRequired };
-
-/** Galat di kiri, hitungan karakter di kanan. */
-const BarisBawah = ({ id, galat, panjang, maks }) => (
-  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-    <Box sx={{ minWidth: 0 }}><GalatIsian id={id} pesan={galat} /></Box>
-    <Typography variant="caption" sx={{ mt: 0.5, ml: 'auto', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }} color="textSecondary">
-      {panjang}/{maks}
-    </Typography>
-  </Box>
-);
-BarisBawah.propTypes = { id: PropTypes.string, galat: PropTypes.string, panjang: PropTypes.number.isRequired, maks: PropTypes.number.isRequired };
 
 /** Gagal memuat pilihan tingkat atau kelas: pesan dan tombol coba lagi. */
 const GalatPilihan = ({ kueri, pesan }) => {
@@ -54,7 +31,7 @@ const GalatPilihan = ({ kueri, pesan }) => {
   if (kueri.fetchStatus === 'paused' && !kueri.data) return <GalatIsian pesan="Sedang luring. Daftar dimuat saat tersambung lagi." />;
   if (!kueri.isError) return null;
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
       <GalatIsian pesan={pesan} />
       <Button size="small" variant="text" onClick={() => kueri.refetch()} sx={AREA_SENTUH}>Coba lagi</Button>
     </Box>
@@ -63,8 +40,6 @@ const GalatPilihan = ({ kueri, pesan }) => {
 GalatPilihan.propTypes = { kueri: PropTypes.object.isRequired, pesan: PropTypes.string.isRequired };
 
 const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => {
-  const theme = useTheme();
-  const w = theme.admin.warna;
   const zona = useSchoolTimezone();
   const queryClient = useQueryClient();
   const [isian, setIsian] = useState(isianAwal);
@@ -81,14 +56,11 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     setGalatPilihan(null);
   };
 
-  const tingkat = useQuery(opsiTingkat(axiosInstance, { enabled: open && isian.cakupan === 'tingkat' }));
-  const kelas = useQuery(opsiKelasDropdown(axiosInstance, { enabled: open && isian.cakupan === 'kelas' }));
-
-  // Ditunda sebagai teks supaya objek baru dengan isi sama tidak mengulang penundaan.
-  const paramKini = JSON.stringify(paramPratinjau({ ...isian, ...pilihanTampil(isian, { tingkat: tingkat.data, kelas: kelas.data }) }));
-  const paramTunda = useDebouncedValue(paramKini, 400);
-  const param = JSON.parse(paramTunda);
-  const pratinjau = useQuery({ ...opsiPratinjau(axiosInstance, param), enabled: open && param !== null });
+  const tingkat = useQuery(opsiTingkat(axiosInstance, { enabled: open }));
+  const kelas = useQuery(opsiKelasDropdown(axiosInstance, { enabled: open }));
+  // Kueri peta dasbor (sudah termuat bila kartunya tampil): hanya untuk mengelompokkan kelas dan jumlah muridnya.
+  const peta = useQuery({ ...kueriPeta(hariIni(zona)), enabled: open });
+  const daftar = { tingkat: tingkat.data, kelas: kelas.data };
 
   const mutasi = useMutation(jagaMutasiSesi({
     mutationFn: ({ badan, kunci }) => kirimPengumuman(axiosInstance, badan, kunci),
@@ -145,23 +117,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const galatUmum = galatServer && !galatServer.bidang ? galatServer.pesan : undefined;
 
   const terjadwal = isian.waktu === 'jadwal';
-  const waktuPratinjau = terjadwal ? formatWaktu(keIsoSekolah(isian.tanggal, isian.jam, zona), zona) : '';
-  const daftarKelas = Array.isArray(kelas.data) ? kelas.data : [];
-  const daftarTingkat = Array.isArray(tingkat.data) ? tingkat.data : [];
-
-  let teksPenerima = 'Pilih tujuan dan cakupan untuk melihat jumlah penerima.';
-  if (isian.cakupan === 'kelas' && isian.kelasIds.length > MAKS_KELAS) teksPenerima = 'Jumlah penerima tidak dihitung selama pilihan melebihi batas.';
-  else if (paramKini !== 'null') {
-    if (paramKini !== paramTunda) teksPenerima = 'Menghitung penerima...';
-    else if (pratinjau.fetchStatus === 'paused' && !pratinjau.data) teksPenerima = 'Sedang luring. Jumlah penerima dihitung saat tersambung lagi.';
-    else if (pratinjau.isFetching) teksPenerima = 'Menghitung penerima...';
-    else if (pratinjau.isError) {
-      const hasil = petaGalat(pratinjau.error);
-      teksPenerima = hasil.belumTersedia ? 'Jumlah penerima belum tersedia.' : hasil.pesan;
-    } else if (pratinjau.data) teksPenerima = teksPratinjau(pratinjau.data);
-  }
-
-  const gayaIsian = { '& .MuiOutlinedInput-root.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: theme.admin.status.alpa } };
+  const galatSasaran = galatBidang('cakupan') ?? galatBidang('tingkat') ?? galatBidang('kelas');
 
   return (
     <DialogDasbor
@@ -169,162 +125,98 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
       onClose={onClose}
       sibuk={mengirim}
       judul="Buat pengumuman"
+      keterangan="Pengumuman muncul sebagai notifikasi di aplikasi wali murid, murid, dan guru."
       galat={galatUmum ? <GalatIsian pesan={galatUmum} /> : null}
-      batal={<Button variant="outlined" color="inherit" onClick={onClose} disabled={mengirim} sx={{ borderColor: w.garis }}>Batal</Button>}
+      batal={<Button variant="text" onClick={onClose} disabled={mengirim}>Batal</Button>}
       utama={(
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={kirim}
-          disabled={mengirim}
-          startIcon={mengirim ? <CircularProgress size={16} color="inherit" /> : null}
-          sx={{ '&.Mui-disabled': { opacity: 0.55, color: w.utamaTeks, backgroundColor: w.utama } }}
-        >
-          {terjadwal ? 'Jadwalkan' : 'Kirim pengumuman'}
+        <Button variant="contained" onClick={kirim} disabled={mengirim} startIcon={mengirim ? <CircularProgress size={16} color="inherit" /> : null}>
+          Kirim pengumuman
         </Button>
       )}
     >
-      <Box ref={isiRef} sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, pt: 0.5 }}>
-        <Box>
-          <Label untuk="pgm-judul">Judul</Label>
-          <TextField
+      <Box ref={isiRef}>
+        <Bidang label="Judul" untuk="pgm-judul" penghitung={`${isian.judul.length}/${MAKS_JUDUL}`}>
+          <Box
+            component="input"
             id="pgm-judul"
-            fullWidth
-            size="small"
             autoFocus
+            autoComplete="off"
+            maxLength={MAKS_JUDUL}
             value={isian.judul}
             onChange={(e) => ubah({ judul: e.target.value })}
-            error={Boolean(galatBidang('judul'))}
-            slotProps={{ htmlInput: { maxLength: MAKS_JUDUL, 'aria-required': true, 'aria-describedby': galatBidang('judul') ? 'pgm-galat-judul' : undefined } }}
-            sx={gayaIsian}
+            aria-required
+            aria-invalid={Boolean(galatBidang('judul'))}
+            aria-describedby={idGalat('judul')}
+            sx={isianKotak}
           />
-          <BarisBawah id="pgm-galat-judul" galat={galatBidang('judul')} panjang={isian.judul.length} maks={MAKS_JUDUL} />
-        </Box>
+          <GalatIsian id="pgm-galat-judul" pesan={galatBidang('judul')} />
+        </Bidang>
 
-        <Box>
-          <Label untuk="pgm-isi">Isi pengumuman</Label>
-          <TextField
+        <Bidang label="Isi" untuk="pgm-isi" penghitung={`${isian.isi.length}/${MAKS_ISI}`}>
+          <Box
+            component="textarea"
             id="pgm-isi"
-            fullWidth
-            multiline
-            minRows={4}
-            maxRows={10}
+            maxLength={MAKS_ISI}
             value={isian.isi}
             onChange={(e) => ubah({ isi: e.target.value })}
-            error={Boolean(galatBidang('isi'))}
-            slotProps={{ htmlInput: { maxLength: MAKS_ISI, 'aria-required': true, 'aria-describedby': galatBidang('isi') ? 'pgm-galat-isi' : undefined } }}
-            // Tema aplikasi memberi padding pada textarea di dalam root yang sudah berpadding: cukup satu.
-            sx={{ ...gayaIsian, '& .MuiInputBase-inputMultiline': { p: 0 } }}
+            aria-required
+            aria-invalid={Boolean(galatBidang('isi'))}
+            aria-describedby={idGalat('isi')}
+            sx={(t) => ({ ...isianKotak(t), p: '10px 14px', minHeight: 96, resize: 'vertical' })}
           />
-          <BarisBawah id="pgm-galat-isi" galat={galatBidang('isi')} panjang={isian.isi.length} maks={MAKS_ISI} />
-        </Box>
+          <GalatIsian id="pgm-galat-isi" pesan={galatBidang('isi')} />
+        </Bidang>
 
-        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('tujuan') ? 'true' : undefined} aria-describedby={idGalat('tujuan')}>
-          <Box component="legend" sx={LEGENDA}>Tujuan</Box>
-          <Box sx={PILIHAN}>
+        <Bidang label="Tujuan" kelompok tabIndex={-1} data-galat={galatBidang('tujuan') ? 'true' : undefined} aria-describedby={idGalat('tujuan')}>
+          <DuaKolom>
             {TUJUAN.map((t) => (
-              <FormControlLabel
+              <KartuPilih
                 key={t.nilai}
-                label={t.label}
-                control={(
-                  <Checkbox
-                    checked={isian.tujuan.includes(t.nilai)}
-                    onChange={(e) => ubah({
-                      tujuan: e.target.checked ? [...isian.tujuan, t.nilai] : isian.tujuan.filter((n) => n !== t.nilai),
-                    })}
-                  />
-                )}
-              />
-            ))}
-          </Box>
-          <GalatIsian id="pgm-galat-tujuan" pesan={galatBidang('tujuan')} />
-        </Box>
-
-        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('cakupan') ? 'true' : undefined} aria-describedby={idGalat('cakupan')}>
-          <Box component="legend" sx={LEGENDA}>Cakupan</Box>
-          <RadioGroup row name="pgm-cakupan" value={isian.cakupan} onChange={(e) => ubah({ cakupan: e.target.value, tingkatId: '', kelasIds: [] })} sx={PILIHAN}>
-            {CAKUPAN.map((c) => <FormControlLabel key={c.nilai} value={c.nilai} label={c.label} control={<Radio />} />)}
-          </RadioGroup>
-          <GalatIsian id="pgm-galat-cakupan" pesan={galatBidang('cakupan')} />
-
-          {isian.cakupan === 'tingkat' && (
-            <Box sx={{ mt: 1 }}>
-              <Label id="pgm-label-tingkat">Tingkat</Label>
-              <CustomSelect
-                labelId="pgm-label-tingkat"
-                fullWidth
-                size="small"
-                displayEmpty
-                value={daftarTingkat.some((t) => t.id === isian.tingkatId) ? isian.tingkatId : ''}
-                onChange={(e) => ubah({ tingkatId: e.target.value })}
-                error={Boolean(galatBidang('tingkat'))}
-                SelectDisplayProps={{ 'aria-invalid': Boolean(galatBidang('tingkat')), 'aria-describedby': idGalat('tingkat') }}
-                renderValue={(nilai) => (
-                  daftarTingkat.find((t) => t.id === nilai)?.nama_tingkat ?? (tingkat.isFetching ? 'Memuat tingkat...' : 'Pilih tingkat')
-                )}
-                sx={{ '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: theme.admin.status.alpa } }}
+                jenis="checkbox"
+                nilai={t.nilai}
+                dipilih={isian.tujuan.includes(t.nilai)}
+                onUbah={(e) => ubah({
+                  tujuan: e.target.checked ? [...isian.tujuan, t.nilai] : isian.tujuan.filter((n) => n !== t.nilai),
+                })}
               >
-                {daftarTingkat.length === 0 && <MenuItem disabled value="">Belum ada tingkat</MenuItem>}
-                {daftarTingkat.map((t) => <MenuItem key={t.id} value={t.id} sx={{ minHeight: 40 }}>{t.nama_tingkat}</MenuItem>)}
-              </CustomSelect>
-              <GalatIsian id="pgm-galat-tingkat" pesan={galatBidang('tingkat')} />
-              <GalatPilihan kueri={tingkat} pesan="Daftar tingkat gagal dimuat." />
-            </Box>
-          )}
+                {t.label}
+              </KartuPilih>
+            ))}
+          </DuaKolom>
+          <GalatIsian id="pgm-galat-tujuan" pesan={galatBidang('tujuan')} />
+        </Bidang>
 
-          {isian.cakupan === 'kelas' && (
-            <Box sx={{ mt: 1 }}>
-              <Label untuk="pgm-kelas">Kelas</Label>
-              <Autocomplete
-                id="pgm-kelas"
-                multiple
-                disableCloseOnSelect
-                size="small"
-                options={daftarKelas}
-                value={daftarKelas.filter((k) => isian.kelasIds.includes(k.id))}
-                onChange={(_e, dipilih) => ubah({ kelasIds: dipilih.map((k) => k.id) })}
-                getOptionLabel={(k) => String(k.nama_kelas ?? '')}
-                isOptionEqualToValue={(a, b) => a.id === b.id}
-                loading={kelas.isFetching}
-                loadingText="Memuat kelas..."
-                noOptionsText="Kelas tidak ditemukan"
-                clearText="Hapus semua pilihan"
-                openText="Buka daftar kelas"
-                closeText="Tutup daftar kelas"
-                renderOption={({ key, ...props }, k, { selected }) => (
-                  <Box component="li" key={key} {...props} sx={{ minHeight: 40, justifyContent: 'space-between !important', gap: 1 }}>
-                    {k.nama_kelas}
-                    {selected && <IconCheck size={16} stroke={1.6} aria-hidden="true" />}
-                  </Box>
-                )}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    inputProps={{ ...params.inputProps, 'aria-describedby': idGalat('kelas') }}
-                    placeholder={isian.kelasIds.length ? '' : 'Pilih kelas'}
-                    error={Boolean(galatBidang('kelas'))}
-                    sx={gayaIsian}
-                  />
-                )}
-              />
-              <GalatIsian id="pgm-galat-kelas" pesan={galatBidang('kelas')} />
-              <GalatPilihan kueri={kelas} pesan="Daftar kelas gagal dimuat." />
-            </Box>
-          )}
+        <Bidang label="Kelas" untuk="pgm-kelas">
+          <Dropdown
+            id="pgm-kelas"
+            label="Kelas"
+            teks={teksSasaran({ isian, ...daftar })}
+            opsi={susunOpsiSasaran({ isian, ...daftar, peta: peta.data?.kelas })}
+            onPilih={(nilai) => ubah(pilihSasaran(isian, nilai, daftar))}
+            tetapTerbuka={(nilai) => nilai.startsWith('k:')}
+            cari
+            teksCari="Cari kelas"
+            ganda
+            galat={Boolean(galatSasaran)}
+            keteranganId={galatSasaran ? 'pgm-galat-kelas' : undefined}
+          />
+          <GalatIsian id="pgm-galat-kelas" pesan={galatSasaran} />
+          <GalatPilihan kueri={tingkat} pesan="Daftar tingkat gagal dimuat." />
+          <GalatPilihan kueri={kelas} pesan="Daftar kelas gagal dimuat." />
+        </Bidang>
 
-          <Typography role="status" variant="caption" component="p" color="textSecondary" sx={{ mt: 1 }}>{teksPenerima}</Typography>
-        </Box>
-
-        <Box component="fieldset" sx={KELOMPOK} tabIndex={-1} data-galat={galatBidang('jadwal') ? 'true' : undefined} aria-describedby={idGalat('jadwal')}>
-          <Box component="legend" sx={LEGENDA}>Waktu kirim</Box>
-          <RadioGroup row name="pgm-waktu" value={isian.waktu} onChange={(e) => ubah({ waktu: e.target.value })} sx={PILIHAN}>
-            <FormControlLabel value="sekarang" label="Kirim sekarang" control={<Radio />} />
-            <FormControlLabel value="jadwal" label="Jadwalkan" control={<Radio />} />
-          </RadioGroup>
+        <Bidang label="Waktu kirim" kelompok tabIndex={-1} data-galat={galatBidang('jadwal') ? 'true' : undefined} aria-describedby={idGalat('jadwal')}>
+          <DuaKolom>
+            {[['sekarang', 'Kirim sekarang'], ['jadwal', 'Jadwalkan']].map(([nilai, label]) => (
+              <KartuPilih key={nilai} nama="pgm-waktu" nilai={nilai} dipilih={isian.waktu === nilai} onUbah={() => ubah({ waktu: nilai })}>
+                {label}
+              </KartuPilih>
+            ))}
+          </DuaKolom>
           {terjadwal && (
-            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 0.5 }}>
-              <Box sx={{ flex: '1 1 180px' }}>
-                <Label untuk="pgm-tanggal">Tanggal</Label>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', mt: '8px' }}>
+              <Box sx={pemilihKotak}>
+                <Box component="label" htmlFor="pgm-tanggal" sx={sembunyi}>Tanggal kirim</Box>
                 <IsianTanggalString
                   id="pgm-tanggal"
                   nilai={isian.tanggal}
@@ -332,41 +224,31 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
                   minDate={ymdKeTanggal(hariIni(zona))}
                   maxDate={ymdKeTanggal(hariIni(zona, Date.now() + MAKS_HARI_JADWAL * 86400000))}
                   error={Boolean(galatBidang('jadwal'))}
-                  slotProps={{ textField: { size: 'small', sx: gayaIsian } }}
+                  slotProps={{ textField: { size: 'small' } }}
                 />
               </Box>
-              <Box sx={{ flex: '1 1 130px' }}>
-                <Label untuk="pgm-jam">Jam ({TZ_LABEL[zona] ?? zona})</Label>
+              <Box sx={pemilihKotak}>
+                <Box component="label" htmlFor="pgm-jam" sx={sembunyi}>{`Jam kirim (${TZ_LABEL[zona] ?? zona})`}</Box>
                 <IsianJamString
                   id="pgm-jam"
                   nilai={isian.jam}
                   onChange={(jam) => ubah({ jam })}
                   error={Boolean(galatBidang('jadwal'))}
-                  slotProps={{ textField: { size: 'small', sx: gayaIsian } }}
+                  slotProps={{ textField: { size: 'small' } }}
                 />
               </Box>
             </Box>
           )}
           <GalatIsian id="pgm-galat-jadwal" pesan={galatBidang('jadwal')} />
-        </Box>
+        </Bidang>
 
-        <Box component="section" aria-labelledby="pgm-label-tampilan">
-          <Label id="pgm-label-tampilan">Tampilan di aplikasi</Label>
-          <Box sx={{ border: `1px solid ${w.garis}`, borderRadius: '12px', bgcolor: w.kabut, p: 1.5 }}>
-            <Box sx={{ bgcolor: w.kertas, border: `1px solid ${w.garis}`, borderRadius: '12px', p: 1.5, overflowWrap: 'anywhere' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1 }}>
-                <Typography variant="caption" component="span" color="textSecondary">Pengumuman sekolah</Typography>
-                <Typography variant="caption" component="span" color="textSecondary">
-                  {terjadwal ? (waktuPratinjau || 'Terjadwal') : 'Baru saja'}
-                </Typography>
-              </Box>
-              <Typography variant="subtitle2" component="p" sx={{ mt: 0.5, color: isian.judul.trim() ? w.tinta900 : w.tinta500 }}>
-                {isian.judul.trim() || 'Judul pengumuman'}
-              </Typography>
-              <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', color: isian.isi.trim() ? w.tinta700 : w.tinta500 }}>
-                {isian.isi.trim() || 'Isi pengumuman tampil di sini.'}
-              </Typography>
-            </Box>
+        <Box component="section" aria-label="Tampilan di aplikasi" sx={kotakInfo}>
+          <Box component="small" sx={(t) => ({ display: 'block', mb: '6px', fontSize: '14px', color: t.admin.warna.tinta500 })}>
+            Tampilan di aplikasi
+          </Box>
+          <Box component="b" sx={{ display: 'block', fontWeight: 600 }}>{isian.judul.trim() || 'Judul pengumuman'}</Box>
+          <Box component="span" sx={(t) => ({ display: 'block', fontSize: '15px', color: t.admin.warna.tinta700, whiteSpace: 'pre-wrap' })}>
+            {isian.isi.trim() || 'Isi pengumuman akan tampil di sini.'}
           </Box>
         </Box>
       </Box>
