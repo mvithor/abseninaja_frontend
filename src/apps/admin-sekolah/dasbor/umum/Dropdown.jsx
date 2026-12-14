@@ -1,0 +1,234 @@
+// Dropdown kustom rancangan (makeDD): tombol, menu selebar tombol, cari opsional, judul kelompok, centang.
+// `opsi`: { nilai, teks, kecil?, dipilih, nonaktif?, jenis? } dengan jenis 'opsi' (bawaan), 'grup' (judul kelompok yang
+// bisa dipilih), atau 'judul' (judul kelompok saja). `tetapTerbuka(nilai)`: pilihan ganda tidak menutup menu.
+import { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import { Box, ButtonBase, Popover, useTheme } from '@mui/material';
+import { IconCheck, IconChevronDown, IconSearch } from '@tabler/icons-react';
+import { PONSEL } from './layar.js';
+import { huruf } from './rancangan.js';
+import { saringOpsi } from './opsiCari.js';
+
+const TINGGI_DAFTAR = 240;
+
+const Centang = () => (
+  <Box component="i" aria-hidden sx={(t) => ({ width: 16, display: 'flex', flex: 'none', color: t.admin.merek[600], visibility: 'var(--centang)' })}>
+    <IconCheck size={16} stroke={2} />
+  </Box>
+);
+
+const gayaBaris = (t, aktif) => ({
+  display: 'flex', alignItems: 'center', gap: '10px', borderRadius: '6px',
+  ...(aktif && { background: t.admin.warna.aktifLatar, color: t.admin.warna.aktifTeks }),
+});
+
+const Dropdown = ({
+  id, label, teks, opsi, onPilih, tetapTerbuka, cari = false, teksCari = 'Cari', ganda = false, galat = false, keteranganId,
+  nonaktif = false,
+}) => {
+  const theme = useTheme();
+  const tombolRef = useRef(null);
+  const daftarRef = useRef(null);
+  const [posisi, setPosisi] = useState(null);
+  const [kata, setKata] = useState('');
+  const [aktif, setAktif] = useState(-1);
+  const tampil = saringOpsi(opsi, kata);
+  const bisa = tampil.filter((o) => o.jenis !== 'judul' && !o.nonaktif);
+  const sorot = bisa.length ? Math.min(Math.max(aktif, 0), bisa.length - 1) : -1;
+  const idOpsi = (o) => `${id}-o-${o.nilai}`;
+
+  const tutup = () => setPosisi(null);
+  const buka = () => {
+    const r = tombolRef.current?.getBoundingClientRect?.() ?? { left: 0, top: 0, bottom: 0, width: 0 };
+    const tinggi = Math.min(TINGGI_DAFTAR, opsi.length * 40) + (cari ? 48 : 0) + 14;
+    const layar = globalThis.window?.innerHeight ?? 0;
+    const keAtas = r.bottom + 6 + tinggi > layar - 12 && r.top - tinggi - 6 > 12;
+    setKata('');
+    setAktif(Math.max(0, opsi.filter((o) => o.jenis !== 'judul' && !o.nonaktif).findIndex((o) => o.dipilih)));
+    setPosisi({ left: r.left, top: keAtas ? r.top - 6 : r.bottom + 6, lebar: r.width, keAtas });
+  };
+  const pilih = (o) => {
+    onPilih(o.nilai);
+    if (!tetapTerbuka?.(o.nilai)) tutup();
+  };
+  const geser = (i) => {
+    if (!bisa.length) return;
+    const tujuan = (i + bisa.length) % bisa.length;
+    setAktif(tujuan);
+    daftarRef.current?.querySelector(`#${CSS.escape(idOpsi(bisa[tujuan]))}`)?.scrollIntoView({ block: 'nearest' });
+  };
+  const tombol = (e) => {
+    const aksi = {
+      ArrowDown: () => geser(sorot + 1), ArrowUp: () => geser(sorot - 1), Home: () => geser(0), End: () => geser(bisa.length - 1),
+      Enter: () => sorot > -1 && pilih(bisa[sorot]), Tab: tutup,
+    }[e.key];
+    if (!aksi) return;
+    e.preventDefault();
+    aksi();
+  };
+  const aktifId = sorot > -1 ? idOpsi(bisa[sorot]) : undefined;
+
+  return (
+    <>
+      <ButtonBase
+        ref={tombolRef}
+        id={id}
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={Boolean(posisi)}
+        aria-label={`${label}: ${teks}`}
+        aria-invalid={galat}
+        aria-describedby={keteranganId}
+        disabled={nonaktif}
+        onClick={buka}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' || posisi) return;
+          e.preventDefault();
+          buka();
+        }}
+        sx={(t) => {
+          const w = t.admin.warna;
+          return {
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', width: '100%', minHeight: 44,
+            p: '0 12px 0 14px', border: `1px solid ${galat ? t.admin.status.alpa : w.garisKontrol}`, borderRadius: '12px',
+            background: w.kertas, color: w.tinta900, textAlign: 'left', ...huruf('14px', { lineHeight: 1.5 }),
+            '&:hover': { borderColor: w.tinta700, background: w.kabut },
+            '&[aria-expanded="true"]': { borderColor: w.fokus, boxShadow: `0 0 0 3px ${w.cincinIsian}`, background: w.kertas },
+            '&[aria-expanded="true"] svg': { transform: 'rotate(180deg)' },
+            '& svg': { flex: '0 0 18px', color: w.tinta500 },
+            '&.Mui-disabled': { opacity: 0.55 },
+            [PONSEL]: { minHeight: 40 },
+          };
+        }}
+      >
+        <Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', borderRadius: 0 }}>{teks}</Box>
+        <IconChevronDown size={18} stroke={1.8} aria-hidden="true" />
+      </ButtonBase>
+      <Popover
+        open={Boolean(posisi)}
+        onClose={tutup}
+        anchorReference="anchorPosition"
+        anchorPosition={posisi ? { top: posisi.top, left: posisi.left } : undefined}
+        transformOrigin={{ vertical: posisi?.keAtas ? 'bottom' : 'top', horizontal: 'left' }}
+        transitionDuration={theme.admin?.kurangiGerak ? 0 : 120}
+        marginThreshold={8}
+        slotProps={{
+          paper: {
+            sx: (t) => ({ width: posisi?.lebar, p: '6px', border: `1px solid ${t.admin.warna.garis}`, borderRadius: '12px' }),
+          },
+        }}
+      >
+        <Box onKeyDown={tombol}>
+          {cari && (
+            <Box
+              sx={(t) => ({
+                display: 'flex', alignItems: 'center', gap: '8px', m: '2px 2px 6px', p: '0 12px',
+                border: `1px solid ${t.admin.warna.garisKontrol}`, borderRadius: '6px', color: t.admin.warna.tinta500,
+                '&:focus-within': { borderColor: t.admin.warna.fokus, boxShadow: `0 0 0 3px ${t.admin.warna.cincinIsian}` },
+              })}
+            >
+              <IconSearch size={16} stroke={1.6} aria-hidden="true" />
+              <Box
+                component="input"
+                type="text"
+                autoFocus
+                autoComplete="off"
+                value={kata}
+                placeholder={teksCari}
+                aria-label={teksCari}
+                aria-controls={`${id}-daftar`}
+                aria-activedescendant={aktifId}
+                onChange={(e) => { setKata(e.target.value); setAktif(0); }}
+                sx={(t) => ({
+                  flex: 1, minWidth: 0, height: 40, border: 0, outline: 0, p: 0, background: 'transparent',
+                  color: t.admin.warna.tinta900, ...huruf('14px'), [PONSEL]: { fontSize: '16px' },
+                })}
+              />
+            </Box>
+          )}
+          <Box
+            ref={daftarRef}
+            id={`${id}-daftar`}
+            role="listbox"
+            tabIndex={-1}
+            autoFocus={!cari}
+            aria-label={label}
+            aria-multiselectable={ganda || undefined}
+            aria-activedescendant={cari ? undefined : aktifId}
+            sx={{ maxHeight: TINGGI_DAFTAR, overflow: 'auto', outline: 0, borderRadius: 0 }}
+          >
+            {tampil.map((o) => {
+              if (o.jenis === 'judul') {
+                return (
+                  <Box key={o.nilai} role="presentation" sx={(t) => ({ p: '10px 10px 4px', borderRadius: 0, color: t.admin.warna.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1.4 }) })}>
+                    {o.teks}
+                  </Box>
+                );
+              }
+              const i = bisa.indexOf(o);
+              const grup = o.jenis === 'grup';
+              return (
+                <Box
+                  key={o.nilai}
+                  id={idOpsi(o)}
+                  role="option"
+                  aria-selected={o.dipilih}
+                  aria-disabled={o.nonaktif || undefined}
+                  onClick={o.nonaktif ? undefined : () => pilih(o)}
+                  onMouseMove={o.nonaktif ? undefined : () => setAktif(i)}
+                  sx={(t) => ({
+                    '--centang': o.dipilih ? 'visible' : 'hidden',
+                    cursor: o.nonaktif ? 'not-allowed' : 'pointer',
+                    color: t.admin.warna.tinta900,
+                    ...(grup
+                      ? { p: '10px 10px 4px', color: t.admin.warna.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1.4 }) }
+                      : { minHeight: 40, p: '0 10px', ...huruf('14px', { fontWeight: o.dipilih ? 600 : 400 }) }),
+                    ...(o.nonaktif && { opacity: 0.55 }),
+                    ...gayaBaris(t, i > -1 && i === sorot),
+                  })}
+                >
+                  <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', borderRadius: 0 }}>{o.teks}</Box>
+                  {o.kecil && (
+                    <Box component="small" sx={(t) => ({ fontSize: '14px', fontWeight: 400, color: t.admin.warna.tinta500, whiteSpace: 'nowrap' })}>
+                      {o.kecil}
+                    </Box>
+                  )}
+                  <Centang />
+                </Box>
+              );
+            })}
+          </Box>
+          {tampil.length === 0 && (
+            <Box sx={(t) => ({ p: '16px 10px', textAlign: 'center', fontSize: '15px', color: t.admin.warna.tinta500, borderRadius: 0 })}>
+              Tidak ada hasil.
+            </Box>
+          )}
+        </Box>
+      </Popover>
+    </>
+  );
+};
+
+Dropdown.propTypes = {
+  id: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  teks: PropTypes.string.isRequired,
+  opsi: PropTypes.arrayOf(PropTypes.shape({
+    nilai: PropTypes.string.isRequired,
+    teks: PropTypes.string.isRequired,
+    kecil: PropTypes.string,
+    dipilih: PropTypes.bool,
+    nonaktif: PropTypes.bool,
+    jenis: PropTypes.oneOf(['opsi', 'grup', 'judul']),
+  })).isRequired,
+  onPilih: PropTypes.func.isRequired,
+  tetapTerbuka: PropTypes.func,
+  cari: PropTypes.bool,
+  teksCari: PropTypes.string,
+  ganda: PropTypes.bool,
+  galat: PropTypes.bool,
+  keteranganId: PropTypes.string,
+  nonaktif: PropTypes.bool,
+};
+
+export default Dropdown;

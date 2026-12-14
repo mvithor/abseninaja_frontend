@@ -1,12 +1,15 @@
 // Peta panas (hal 10): sel 31 x 28 berangka, satu perhentian Tab, panah menggeser, Enter atau ketukan membuka popover.
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, ButtonBase, Typography } from '@mui/material';
+import { Link } from 'react-router-dom';
+import { Box, ButtonBase, Tooltip } from '@mui/material';
 import { PERMUKAAN, TINTA } from '../../../../theme/admin/token.js';
 import { angkaTanggal, hariPendek, judulTanggal } from '../aturan/waktu.js';
 import { formatAngka } from '../sumber/muat.js';
 import { LEGENDA_PETA, geserSel, tingkatWarna } from '../sumber/peta.js';
 import LapisanPopover from '../umum/LapisanPopover.jsx';
+import { PONSEL } from '../umum/layar.js';
+import { huruf, hurufJudul, tombolKecil } from '../umum/rancangan.js';
 
 const LANGKAH = [100, 200, 300, 400, 500];
 // Angka tinta gelap di latar terang; tingkat tertinggi putih dan tebal.
@@ -18,48 +21,97 @@ const gayaTingkat = (tingkat) => (t) => ({
 
 const sembunyi = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
 
-export const LegendaPeta = () => (
-  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 0.5, mt: 1.5 }}>
-    <Typography variant="caption" color="text.secondary">Sedikit</Typography>
+/** `diKaki`: legenda di kaki dialog (.hl tanpa jarak atas, tidak dipusatkan). */
+export const LegendaPeta = ({ diKaki = false }) => (
+  <Box
+    sx={(t) => ({
+      display: 'flex', alignItems: 'center', justifyContent: diKaki ? 'flex-start' : 'center', flexWrap: 'wrap', gap: '6px',
+      mt: diKaki ? 0 : '12px', fontSize: '14px', color: t.admin.warna.tinta500,
+      ...(diKaki && { [PONSEL]: { justifyContent: 'center', mb: '4px' } }),
+    })}
+  >
+    <span>Sedikit</span>
     {LEGENDA_PETA.map((teks, tingkat) => (
-      <Box key={teks} component="span" sx={[{ px: 0.5, borderRadius: '6px', fontSize: '0.8125rem' }, gayaTingkat(tingkat)]}>{teks}</Box>
+      <Box
+        key={teks}
+        component="span"
+        sx={[{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 20, borderRadius: '6px', fontSize: '13px' }, gayaTingkat(tingkat)]}
+      >
+        {teks}
+      </Box>
     ))}
-    <Typography variant="caption" color="text.secondary">Banyak</Typography>
+    <span>Banyak</span>
   </Box>
 );
+LegendaPeta.propTypes = { diKaki: PropTypes.bool };
 
-const IsiSel = ({ kelas, sel }) => (
-  <>
-    <Typography variant="subtitle2">{kelas.nama}</Typography>
-    <Typography variant="body2" color="text.secondary">{judulTanggal(sel.tanggal)}</Typography>
-    {sel.tidakHadir === null ? (
-      <Typography variant="body2" sx={{ mt: 1 }}>
-        {sel.kbm === false ? 'Tidak wajib hadir pada hari ini.' : 'Belum ada data.'}
-      </Typography>
-    ) : (
-      <Box component="dl" sx={{ m: 0, mt: 1 }}>
-        {[
-          ['Sakit', sel.sakit],
-          ['Izin', sel.izin],
-          ['Tanpa keterangan', sel.tanpaKeterangan],
-          ['Tidak hadir', sel.tidakHadir],
-        ].map(([label, nilai]) => (
-          <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.5, borderTop: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
-            <Typography variant="body2" component="dt">{label}</Typography>
-            <Typography variant="subtitle2" component="dd" sx={{ m: 0 }}>{formatAngka(nilai)}</Typography>
-          </Box>
-        ))}
-      </Box>
-    )}
-    {kelas.jumlahMurid !== null && (
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{`Murid di kelas ini: ${formatAngka(kelas.jumlahMurid)}`}</Typography>
-    )}
-    {!sel.lengkap && <Typography variant="body2" color="text.secondary">Data hari ini belum lengkap.</Typography>}
-  </>
+const BarisPop = ({ warna, label, nilai }) => (
+  <Box sx={(t) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', p: '8px 0', borderTop: `1px solid ${t.admin.warna.garis}`, borderRadius: 0, fontSize: '15px', '&:first-of-type': { mt: '10px' } })}>
+    <span>
+      <Box component="i" aria-hidden sx={(t) => ({ display: 'inline-block', width: 10, height: 10, borderRadius: '3px', mr: '8px', background: t.admin.status[warna] })} />
+      {label}
+    </span>
+    <b>{nilai}</b>
+  </Box>
 );
+BarisPop.propTypes = { warna: PropTypes.string.isRequired, label: PropTypes.string.isRequired, nilai: PropTypes.string.isRequired };
+
+const hariRingkas = (tanggal) => `${hariPendek(tanggal)} ${angkaTanggal(tanggal)}`;
+
+const IsiSel = ({ kelas, sel }) => {
+  let ringkas = `${formatAngka(sel.tidakHadir)}${kelas.jumlahMurid !== null ? ` dari ${formatAngka(kelas.jumlahMurid)}` : ''} murid tidak hadir`;
+  if (sel.tidakHadir === null) ringkas = sel.kbm === false ? 'Tidak wajib hadir pada hari ini.' : 'Belum ada data.';
+  return (
+    <>
+      <Box component="h3" sx={{ m: '0 0 2px', ...hurufJudul('15px') }}>{`${kelas.nama}, ${hariRingkas(sel.tanggal)}`}</Box>
+      <Box sx={(t) => ({ fontSize: '14px', color: t.admin.warna.tinta500 })}>{ringkas}</Box>
+      {sel.tidakHadir !== null && (
+        // Pembungkus sendiri supaya baris pertama dikenali sebagai :first-of-type.
+        <Box>
+          <BarisPop warna="sakit" label="Sakit terkonfirmasi" nilai={formatAngka(sel.sakit)} />
+          <BarisPop warna="izin" label="Izin terkonfirmasi" nilai={formatAngka(sel.izin)} />
+          <BarisPop warna="alpa" label="Tanpa keterangan" nilai={formatAngka(sel.tanpaKeterangan)} />
+        </Box>
+      )}
+      {!sel.lengkap && <Box sx={(t) => ({ mt: '8px', fontSize: '14px', color: t.admin.warna.tinta500 })}>Data hari ini belum lengkap.</Box>}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', mt: '12px' }}>
+        <ButtonBase component={Link} to="/dashboard/admin-sekolah/absensi" sx={tombolKecil(false)}>Lihat murid di Absensi</ButtonBase>
+      </Box>
+    </>
+  );
+};
 IsiSel.propTypes = { kelas: PropTypes.object.isRequired, sel: PropTypes.object.isRequired };
 
-const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
+/** Tabel peta di dialog (.hm-lg): kolom kelas 110, total 64, kepala lengket, sel mengisi kolom. */
+const petaBesar = (t) => {
+  const w = t.admin.warna;
+  return {
+    width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '4px', m: 0,
+    '& thead th': {
+      position: 'sticky', top: 0, zIndex: 2, background: w.kertas, p: '8px 0 6px', boxShadow: `0 1px 0 ${w.garis}`,
+      textAlign: 'center', color: w.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1.25 }),
+    },
+    '& thead th:first-of-type': { width: 110 },
+    '& tbody th': {
+      width: 110, p: '0 4px 0 0', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      color: w.tinta700, ...huruf('12px', { fontWeight: 600, lineHeight: 1.25 }),
+    },
+    '& .jml': { width: 64, p: 0, textAlign: 'center', color: w.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1 }) },
+    '& thead th.jml': { p: '8px 0 6px' },
+    [PONSEL]: { minWidth: 430 },
+  };
+};
+
+/** Sorotan baris dan kepala kolom saat sel ditunjuk. */
+const sorotSel = (jumlahKolom) => (t) => ({
+  '& tbody tr:hover th': { color: t.admin.warna.tinta900 },
+  '& tbody tr:hover button:not(:hover)': { boxShadow: `0 0 0 1px ${t.admin.merek[300]}` },
+  ...Object.fromEntries(Array.from({ length: jumlahKolom }, (_v, i) => [
+    `&:has(tbody td:nth-of-type(${i + 1}) button:hover) thead th:nth-of-type(${i + 2})`, { color: t.admin.warna.tinta900 },
+  ])),
+});
+
+const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false }) => {
   const [aktif, setAktif] = useState({ baris: 0, kolom: 0 });
   const [buka, setBuka] = useState(null);
   const simpulRef = useRef(new Map());
@@ -87,8 +139,16 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
   };
 
   return (
-    <Box sx={{ overflowX: 'auto' }}>
-      <Box component="table" role="grid" onKeyDown={tombol} sx={{ width: '100%', borderCollapse: 'separate', borderSpacing: '4px', m: '0 -4px' }}>
+    <Box sx={{ overflowX: besar ? 'visible' : 'auto', borderRadius: 0 }}>
+      <Box
+        component="table"
+        role="grid"
+        onKeyDown={tombol}
+        sx={[
+          besar ? petaBesar : { width: '100%', borderCollapse: 'separate', borderSpacing: '4px', m: '0 -4px' },
+          sorotSel(hari.length),
+        ]}
+      >
         <Box component="caption" sx={sembunyi}>{judul}</Box>
         <thead>
           <tr>
@@ -98,52 +158,66 @@ const PetaPanas = ({ hari, kelas, hariIni, judul }) => {
                 component="th"
                 scope="col"
                 key={h.tanggal}
+                className={h.tanggal === hariIni ? 'hari' : undefined}
                 sx={(t) => ({
-                  p: 0, fontSize: '0.75rem', lineHeight: 1.35,
-                  fontWeight: h.tanggal === hariIni ? 700 : 600,
+                  p: '0 0 4px', ...huruf('12px', { fontWeight: h.tanggal === hariIni ? 700 : 600, lineHeight: 1.25 }),
                   color: h.tanggal === hariIni ? t.admin.warna.tinta900 : t.admin.warna.tinta500,
+                  // Kepala lengket di dialog memakai gaya tabelnya; hanya warna hari ini yang menimpa.
+                  ...(besar && h.tanggal === hariIni && { '&&': { color: t.admin.warna.tinta900 } }),
                 })}
               >
                 {hariPendek(h.tanggal)}<br />{angkaTanggal(h.tanggal)}
               </Box>
             ))}
+            {besar && <th scope="col" className="jml">{`${hari.length} hari`}</th>}
           </tr>
         </thead>
         <tbody>
           {kelas.map((k, i) => (
             <tr key={k.id}>
-              <Box component="th" scope="row" sx={{ p: 0, pr: 0.5, textAlign: 'left', fontSize: '0.8125rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              <Box component="th" scope="row" sx={besar ? undefined : { p: 0, pr: 0.5, textAlign: 'left', fontSize: '0.8125rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {k.nama}
               </Box>
               {k.harian.map((sel, j) => {
                 const tingkat = tingkatWarna(sel.tidakHadir);
-                const label = `${k.nama}, ${judulTanggal(sel.tanggal)}: ${sel.tidakHadir === null
+                const keadaanSel = sel.tidakHadir === null
                   ? (sel.kbm === false ? 'tidak wajib hadir' : 'belum ada data')
-                  : `${sel.tidakHadir} murid tidak hadir`}`;
+                  : `${sel.tidakHadir} murid tidak hadir`;
                 return (
                   <Box component="td" key={sel.tanggal} sx={{ p: 0, textAlign: 'center' }}>
-                    <ButtonBase
-                      ref={(simpul) => simpulRef.current.set(`${i}:${j}`, simpul)}
-                      tabIndex={i === baris && j === kolom ? 0 : -1}
-                      aria-label={label}
-                      aria-haspopup="dialog"
-                      onClick={(e) => {
-                        setAktif({ baris: i, kolom: j });
-                        setBuka({ id: k.id, tanggal: sel.tanggal, anchor: e.currentTarget });
-                      }}
-                      sx={[
-                        { width: '100%', maxWidth: 31, minWidth: 22, height: 28, borderRadius: '6px', fontSize: '0.8125rem', fontVariantNumeric: 'tabular-nums' },
-                        tingkat === null
-                          // Sel kosong bertanda (bukan 0): tidak wajib hadir atau belum ada data.
-                          ? (t) => ({ border: `1px dashed ${t.admin.warna.garisKontrol}`, color: t.admin.warna.tinta500 })
-                          : gayaTingkat(tingkat),
-                      ]}
-                    >
-                      {tingkat === null ? '-' : sel.tidakHadir}
-                    </ButtonBase>
+                    <Tooltip title={`${k.nama}, ${hariRingkas(sel.tanggal)}: ${keadaanSel}`} disableInteractive>
+                      <ButtonBase
+                        ref={(simpul) => simpulRef.current.set(`${i}:${j}`, simpul)}
+                        tabIndex={i === baris && j === kolom ? 0 : -1}
+                        aria-label={`${k.nama}, ${judulTanggal(sel.tanggal)}: ${keadaanSel}`}
+                        aria-haspopup="dialog"
+                        onClick={(e) => {
+                          setAktif({ baris: i, kolom: j });
+                          setBuka({ id: k.id, tanggal: sel.tanggal, anchor: e.currentTarget });
+                        }}
+                        sx={[
+                          {
+                            width: '100%', height: 28, borderRadius: '6px', fontVariantNumeric: 'tabular-nums',
+                            ...huruf('14px', { lineHeight: 1 }),
+                            ...(!besar && { maxWidth: 31, minWidth: 22, fontSize: '0.8125rem' }),
+                          },
+                          tingkat === null
+                            // Sel kosong bertanda (bukan 0): tidak wajib hadir atau belum ada data.
+                            ? (t) => ({ border: `1px dashed ${t.admin.warna.garisKontrol}`, color: t.admin.warna.tinta500 })
+                            : gayaTingkat(tingkat),
+                          (t) => ({
+                            '&:hover, &.Mui-focusVisible': { boxShadow: `0 0 0 2px ${t.admin.warna.tinta900}` },
+                            ...(selBuka && buka.id === k.id && buka.tanggal === sel.tanggal && { '&&': { boxShadow: `0 0 0 2px ${t.admin.merek[800]}` } }),
+                          }),
+                        ]}
+                      >
+                        {tingkat === null ? '-' : sel.tidakHadir}
+                      </ButtonBase>
+                    </Tooltip>
                   </Box>
                 );
               })}
+              {besar && <td className="jml">{k.total === null ? '-' : formatAngka(k.total)}</td>}
             </tr>
           ))}
         </tbody>
@@ -164,6 +238,7 @@ PetaPanas.propTypes = {
   kelas: PropTypes.arrayOf(PropTypes.object).isRequired,
   hariIni: PropTypes.string.isRequired,
   judul: PropTypes.string.isRequired,
+  besar: PropTypes.bool,
 };
 
 export default PetaPanas;
