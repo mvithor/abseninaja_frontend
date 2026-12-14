@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Box, Button, ButtonBase, Collapse, Skeleton, Tab, Tabs, Typography } from '@mui/material';
-import { IconClock } from '@tabler/icons-react';
+import { IconCheck, IconClock, IconInbox } from '@tabler/icons-react';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
@@ -15,6 +15,8 @@ import { JENIS_IZIN, keteranganIzin, kunciDiputuskan, petakanIzin, urutkanIzin }
 import { urutkanSesi } from '../sumber/sesi.js';
 import { kueriIzin, kueriSesi, useHariSekolah, useSesiAdminAktif } from '../kueri.js';
 import Kartu, { Keterangan } from '../umum/Kartu.jsx';
+import Kosong from '../umum/Kosong.jsx';
+import useKeadaan from '../useKeadaan.js';
 import { PONSEL, useSekarang } from '../umum/layar.js';
 import { useToast } from '../umum/konteksToast.js';
 import DialogTolak from './DialogTolak.jsx';
@@ -123,6 +125,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
   const hariIni = useHariSekolah();
   const sesi = useQuery(kueriSesi(hariIni));
   const toast = useToast();
+  const keadaan = useKeadaan();
   const [tab, setTab] = useState('semua');
   const [semua, setSemua] = useState(false);
   const [tolak, setTolak] = useState(null);
@@ -173,30 +176,47 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
 
   const butir = kelompok[tab];
   const tampil = semua ? butir : butir.slice(0, BATAS_ANTREAN);
-  const galatSemester = [murid.error, pegawai.error, sesi.error].some(adalahTanpaSemesterAktif);
+  // Sekolah baru belum punya semester aktif: itu bagian dari langkah penyiapan, bukan hal yang perlu diperingatkan lagi.
+  const galatSemester = !keadaan.baru && [murid.error, pegawai.error, sesi.error].some(adalahTanpaSemesterAktif);
   const gagal = [['Izin murid', murid], ['Izin pegawai', pegawai], ['Sesi mengajar', sesi]]
     .filter(([, k]) => k.error && !adalahTanpaSemesterAktif(k.error));
   const memuat = [murid, pegawai, sesi].some((k) => k.data === undefined && !k.error);
+  // Seluruh antrean kosong hanya dinyatakan bila ketiga sumbernya memang sudah dijawab.
+  const terjawab = [[murid, siap.murid], [pegawai, siap.pegawai], [sesi, siap.sesi]]
+    .every(([k, ada]) => ada || (keadaan.baru && adalahTanpaSemesterAktif(k.error)));
+  const semuaKosong = terjawab && gagal.length === 0 && hitung('semua') === 0 && sedangMenutup.size === 0;
+  const kosong = (ringkas) => (keadaan.belumMulai ? (
+    <Kosong
+      ikon={IconInbox}
+      judul="Belum ada yang perlu ditindaklanjuti"
+      keterangan="Izin murid, izin pegawai, dan sesi yang belum diisi akan muncul di sini."
+      ringkas={ringkas}
+    />
+  ) : (
+    <Kosong ikon={IconCheck} judul="Semua sudah ditindaklanjuti" keterangan="Tidak ada izin atau sesi yang menunggu." ringkas />
+  ));
 
   return (
     <Kartu judul="Perlu ditindaklanjuti" idJudul="judul-antrean">
-      <Tabs
-        value={tab}
-        onChange={(_e, nilai) => { setTab(nilai); setSemua(false); }}
-        variant="scrollable"
-        scrollButtons={false}
-        aria-label="Jenis tindakan"
-        sx={(t) => ({
-          minHeight: 44, borderBottom: `1px solid ${t.admin.warna.garis}`,
-          '& .MuiTab-root': { minWidth: 0, px: '14px', color: t.admin.warna.tinta700 },
-          '& .MuiTab-root.Mui-selected': { color: t.admin.warna.tautan },
-          '& .MuiTabs-indicator': { height: 2, bgcolor: t.admin.warna.fokus },
-        })}
-      >
-        {TAB.map(([nilai, label, diketahui]) => (
-          <Tab key={nilai} value={nilai} label={`${label} ${diketahui ? hitung(nilai) : '-'}`} />
-        ))}
-      </Tabs>
+      {!semuaKosong && (
+        <Tabs
+          value={tab}
+          onChange={(_e, nilai) => { setTab(nilai); setSemua(false); }}
+          variant="scrollable"
+          scrollButtons={false}
+          aria-label="Jenis tindakan"
+          sx={(t) => ({
+            minHeight: 44, borderBottom: `1px solid ${t.admin.warna.garis}`,
+            '& .MuiTab-root': { minWidth: 0, px: '14px', color: t.admin.warna.tinta700 },
+            '& .MuiTab-root.Mui-selected': { color: t.admin.warna.tautan },
+            '& .MuiTabs-indicator': { height: 2, bgcolor: t.admin.warna.fokus },
+          })}
+        >
+          {TAB.map(([nilai, label, diketahui]) => (
+            <Tab key={nilai} value={nilai} label={`${label} ${diketahui ? hitung(nilai) : '-'}`} />
+          ))}
+        </Tabs>
+      )}
 
       {keputusan.pesan && (
         <AlertOtomatis
@@ -222,9 +242,8 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
       {memuat && !adaData && <Skeleton variant="rounded" height={160} sx={{ mt: 1.5 }} aria-label="Memuat" />}
       {tab === 'sesi' && adalahBelumTersedia(sesi.data) && <Keterangan>Data belum tersedia</Keterangan>}
       {tab === 'sesi' && sesi.data?.daftar && !sesiSiap && <Keterangan>Menunggu data hari ini.</Keterangan>}
-      {butir.length === 0 && (tab === 'semua' ? adaData && !memuat && gagal.length === 0 : siap[tab]) && (
-        <Keterangan>Tidak ada yang perlu ditindaklanjuti.</Keterangan>
-      )}
+      {semuaKosong && kosong(false)}
+      {!semuaKosong && butir.length === 0 && (tab === 'semua' ? adaData && !memuat && gagal.length === 0 : siap[tab]) && kosong(true)}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {tampil.map((b) => (b.status === 'belum_diisi'
           ? <BarisSesi key={b.kunci} sesi={b} onLihat={onLihatSesi} />

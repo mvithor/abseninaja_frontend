@@ -105,7 +105,10 @@ describe('kartu "Pengumuman sekolah"', () => {
 
   it('kosong dan gagal dibedakan', () => {
     kueri = { isError: false, isPending: false, data: [] };
-    assert.match(teksPohon(gambar()), /Belum ada pengumuman\./);
+    const kosong = cariSemua(gambar(), (_el, nama) => nama === 'Kosong');
+    assert.deepEqual(kosong.map((el) => [el.props.judul, el.props.keterangan]), [
+      ['Belum ada pengumuman', 'Kirim pengumuman pertama ke wali murid, murid, dan guru.'],
+    ]);
     kueri = { isError: true, error: galatHttp(500, {}), data: undefined, refetch: () => {} };
     const pohon = gambar();
     assert.match(teksPohon(pohon), /Gagal memuat data/);

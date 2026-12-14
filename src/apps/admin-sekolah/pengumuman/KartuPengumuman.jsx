@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Button, ButtonBase, Skeleton, Typography, useTheme } from '@mui/material';
+import { IconVolume } from '@tabler/icons-react';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { PESAN_BELUM_TERSEDIA, buatPenyimpanKunciKirim, formatWaktu, judulTerbuat, keteranganStatus, petaGalat } from './aturan.js';
@@ -12,6 +13,7 @@ import DialogRincianPengumuman from './DialogRincianPengumuman.jsx';
 import { IkonStatus } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
 import Kartu from '../dasbor/umum/Kartu.jsx';
+import Kosong from '../dasbor/umum/Kosong.jsx';
 import { useToast } from '../dasbor/umum/konteksToast.js';
 import { PONSEL } from '../dasbor/umum/layar.js';
 
@@ -62,7 +64,7 @@ const KartuPengumuman = () => {
   let isi;
   if (butir) {
     isi = butir.length === 0 ? (
-      <Typography variant="body2" color="textSecondary" sx={{ py: 2 }}>Belum ada pengumuman. Mulai lewat tombol Buat pengumuman.</Typography>
+      <Kosong ikon={IconVolume} judul="Belum ada pengumuman" keterangan="Kirim pengumuman pertama ke wali murid, murid, dan guru." ringkas />
     ) : (
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {butir.map((p, i) => (
@@ -129,9 +131,12 @@ const KartuPengumuman = () => {
     >
       {isi}
 
-      <Typography variant="body2" component="p" color="textSecondary" sx={{ borderTop: `1px solid ${w.garis}`, pt: 1.5, mt: 0.5 }}>
-        {CATATAN_PENYEBARAN}
-      </Typography>
+      {/* Blok kosong sudah menyebut penerimanya. */}
+      {butir?.length !== 0 && (
+        <Typography variant="body2" component="p" color="textSecondary" sx={{ borderTop: `1px solid ${w.garis}`, pt: 1.5, mt: 0.5 }}>
+          {CATATAN_PENYEBARAN}
+        </Typography>
+      )}
 
       {buat.urut > 0 && (
         <DialogBuatPengumuman

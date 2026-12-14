@@ -5,10 +5,13 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Box, ButtonBase, Paper, Tooltip, Typography } from '@mui/material';
 import { IconArrowDown, IconArrowUp, IconEqual } from '@tabler/icons-react';
+import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
+import { stripBelumAda, stripLibur } from '../aturan/keadaan.js';
 import { susunSel } from '../sumber/ringkasan.js';
 import { kueriRingkasan, useHariSekolah } from '../kueri.js';
 import { PONSEL, usePonsel } from '../umum/layar.js';
 import { IsiKueri } from '../umum/Kartu.jsx';
+import useKeadaan from '../useKeadaan.js';
 import Sparkline from './Sparkline.jsx';
 
 const IKON_ARAH = { naik: IconArrowUp, turun: IconArrowDown, sama: IconEqual };
@@ -94,18 +97,60 @@ const Sel = ({ sel, indeks, onSesi }) => {
 
 Sel.propTypes = { sel: PropTypes.object.isRequired, indeks: PropTypes.number.isRequired, onSesi: PropTypes.func.isRequired };
 
+/** Sel tanpa angka (sekolah baru, menunggu absensi pertama, hari libur): bukan tautan, garis putus, dan keterangan. */
+export const SelKosong = ({ sel, indeks }) => (
+  <Box sx={[gayaSel(indeks), { '&:hover': { bgcolor: 'transparent' } }]}>
+    <Box
+      aria-hidden
+      sx={(t) => ({
+        position: 'absolute', top: 36, right: 'clamp(10px, 1.4vw, 24px)', width: 96, borderRadius: 0,
+        borderTop: `2px dashed ${t.admin.warna.garis}`, [PONSEL]: { top: 38, right: 8, width: 44 },
+      })}
+    />
+    <Typography variant="button" component="span" sx={{ display: 'block', color: 'text.secondary' }}>{sel.label}</Typography>
+    <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', columnGap: 0.75 }}>
+      <Typography variant="h1" component="span" color="text.secondary">{sel.nilai}</Typography>
+      <Typography variant="subtitle1" component="span" sx={(t) => ({ color: t.admin.warna.tinta700 })}>{sel.satuan}</Typography>
+    </Box>
+    <Typography variant="body2" component="span" color="text.secondary" sx={{ display: 'block', mt: 1 }}>{sel.keterangan}</Typography>
+  </Box>
+);
+SelKosong.propTypes = { sel: PropTypes.object.isRequired, indeks: PropTypes.number.isRequired };
+
+const Kisi = ({ children }) => (
+  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', [DUA_BARIS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
+    {children}
+  </Box>
+);
+Kisi.propTypes = { children: PropTypes.node.isRequired };
+
 const Ringkasan = ({ onSesi }) => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriRingkasan(hariIni));
+  const keadaan = useKeadaan();
+  const kosong = (daftar) => <Kisi>{daftar.map((sel, i) => <SelKosong key={sel.kunci} sel={sel} indeks={i} />)}</Kisi>;
+
+  // Sekolah baru tanpa semester aktif: server menolak ringkasan, tetapi "belum ada murid" tetap benar.
+  const isi = keadaan.baru && kueri.data === undefined && adalahTanpaSemesterAktif(kueri.error) ? kosong(stripBelumAda(keadaan)) : (
+    <IsiKueri kueri={kueri} tinggi={120} hariIni={hariIni}>
+      {(ringkasan) => {
+        if (keadaan.baru) return kosong(stripBelumAda(keadaan));
+        if (keadaan.libur) return kosong(stripLibur(ringkasan));
+        const belum = keadaan.awal ? stripBelumAda(keadaan) : null;
+        return (
+          <Kisi>
+            {susunSel(ringkasan).map((sel, i) => (belum && !(sel.kunci === 'sesiBelumDiisi' && (keadaan.jadwalSelesai || ringkasan.hariIni.sesiWajib > 0))
+              ? <SelKosong key={sel.kunci} sel={belum[i]} indeks={i} />
+              : <Sel key={sel.kunci} sel={sel} indeks={i} onSesi={onSesi} />))}
+          </Kisi>
+        );
+      }}
+    </IsiKueri>
+  );
+
   return (
     <Paper variant="outlined" component="section" aria-label="Ringkasan hari ini" sx={{ borderRadius: '12px', overflow: 'hidden', minHeight: 122 }}>
-      <IsiKueri kueri={kueri} tinggi={120} hariIni={hariIni}>
-        {(ringkasan) => (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', [DUA_BARIS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
-            {susunSel(ringkasan).map((sel, i) => <Sel key={sel.kunci} sel={sel} indeks={i} onSesi={onSesi} />)}
-          </Box>
-        )}
-      </IsiKueri>
+      {isi}
     </Paper>
   );
 };

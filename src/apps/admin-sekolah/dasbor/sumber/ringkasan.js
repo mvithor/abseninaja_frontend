@@ -21,6 +21,7 @@ export function petakanRingkasan(badan) {
   const data = badan?.data;
   const hariIni = petakanHari(data?.hari_ini);
   if (!hariIni) throw galatBentuk();
+  const berikut = data.sekolah_berikutnya;
   return {
     tanggal: data.tanggal ?? hariIni.tanggal,
     zona: data.zona ?? null,
@@ -28,6 +29,9 @@ export function petakanRingkasan(badan) {
     hariIni,
     seri: (Array.isArray(data.seri) ? data.seri : []).map(petakanHari).filter(Boolean).slice(-7),
     pembanding: petakanHari(data.pembanding),
+    // Bidang opsional: hanya ada bila server mengirimnya, tidak pernah dihitung di web.
+    ...(berikut?.tanggal && { sekolahBerikutnya: { tanggal: berikut.tanggal, jamMulai: berikut.jam_mulai ?? null } }),
+    ...(data.jam_sekolah_belum_diatur === true && { jamSekolahBelumDiatur: true }),
   };
 }
 

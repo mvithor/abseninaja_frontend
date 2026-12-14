@@ -4,6 +4,7 @@ import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import PageContainer from 'src/components/container/PageContainer';
 import IsiDasbor from 'src/apps/admin-sekolah/dasbor/IsiDasbor';
+import useKeadaan from 'src/apps/admin-sekolah/dasbor/useKeadaan';
 import { kueriIzin, kueriSesi, useHariSekolah, useSesiAdminAktif } from 'src/apps/admin-sekolah/dasbor/kueri';
 
 const AdminSekolah = () => {
@@ -13,7 +14,9 @@ const AdminSekolah = () => {
   const { error: galatPerizinanSiswa } = useQuery(kueriIzin('murid', aktif));
   const { error: galatPerizinanPegawai } = useQuery(kueriIzin('pegawai', aktif));
   const { error: galatSesi } = useQuery(kueriSesi(useHariSekolah()));
-  const semesterKosong = [galatPerizinanSiswa, galatPerizinanPegawai, galatSesi].some(adalahTanpaSemesterAktif);
+  // Sekolah baru: langkah 2 panel "Siapkan sekolah" sudah menjelaskannya.
+  const { baru } = useKeadaan();
+  const semesterKosong = !baru && [galatPerizinanSiswa, galatPerizinanPegawai, galatSesi].some(adalahTanpaSemesterAktif);
 
   return (
     <PageContainer title="Dasbor Admin Sekolah" description="Dasbor Admin Sekolah">

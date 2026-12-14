@@ -2,11 +2,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Tooltip, Typography } from '@mui/material';
-import { IconCircleCheck, IconClock, IconFileText, IconHelpCircle, IconStethoscope } from '@tabler/icons-react';
+import { IconChartBar, IconCircleCheck, IconClock, IconFileText, IconHelpCircle, IconStethoscope } from '@tabler/icons-react';
 import { formatAngka } from '../sumber/muat.js';
 import { persenSegmen } from '../sumber/statistik.js';
 import { kueriKehadiran, useHariSekolah } from '../kueri.js';
 import Kartu, { IsiKueri } from '../umum/Kartu.jsx';
+import Kosong from '../umum/Kosong.jsx';
+import useKeadaan from '../useKeadaan.js';
 
 const IKON = { hadir: IconCircleCheck, sakit: IconStethoscope, izin: IconFileText, alpa: IconHelpCircle, terlambat: IconClock };
 
@@ -67,19 +69,29 @@ const Isi = ({ segmen, terlambat, total }) => {
           );
         })}
       </Box>
-      {total === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Belum ada kehadiran tercatat hari ini.</Typography>
-      )}
     </>
   );
 };
 
+const BELUM_ADA = (
+  <Kosong ikon={IconChartBar} judul="Belum ada data kehadiran" keterangan="Rincian muncul setelah murid pertama tercatat hadir." ringkas />
+);
+const LIBUR = (
+  <Kosong ikon={IconChartBar} judul="Tidak ada kehadiran dicatat" keterangan="Rincian muncul lagi pada hari sekolah berikutnya." ringkas />
+);
+
 const RincianKehadiran = () => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriKehadiran(hariIni));
+  const keadaan = useKeadaan();
   return (
     <Kartu judul="Rincian kehadiran murid hari ini" idJudul="judul-rincian" kecil>
-      <IsiKueri kueri={kueri} tinggi={200} hariIni={hariIni}>{(data) => <Isi {...data} />}</IsiKueri>
+      <IsiKueri kueri={kueri} tinggi={200} hariIni={hariIni} tanpaSemester={keadaan.baru ? BELUM_ADA : undefined}>
+        {(data) => {
+          if (data.total > 0) return <Isi {...data} />;
+          return keadaan.libur ? LIBUR : BELUM_ADA;
+        }}
+      </IsiKueri>
     </Kartu>
   );
 };

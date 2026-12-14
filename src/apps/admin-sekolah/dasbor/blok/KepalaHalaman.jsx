@@ -2,23 +2,20 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
-import { Box, Button, Typography } from '@mui/material';
-import { IconFileDownload, IconPencil, IconQrcode } from '@tabler/icons-react';
-import axiosInstance from 'src/utils/axiosInstance';
+import { Box, Button, Tooltip, Typography } from '@mui/material';
+import { IconCalendar, IconFileDownload, IconPencil, IconQrcode } from '@tabler/icons-react';
 import ExportLaporanKehadiranDialog from 'src/components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { pilihNamaSekolah } from 'src/utils/sekolahSesi';
 import { judulTanggal, jamBerzona } from '../aturan/waktu.js';
 import { adalahBelumTersedia, formatAngka, angkaAtauNull } from '../sumber/muat.js';
-import { kueriKehadiran, kueriRingkasan, useHariSekolah } from '../kueri.js';
+import { akhirBarisKepala } from '../aturan/keadaan.js';
+import { jumlahSekolah as jumlah, kueriKehadiran, kueriRingkasan, useHariSekolah } from '../kueri.js';
+import useKeadaan from '../useKeadaan.js';
+import useTujuanLangkah from '../useTujuanLangkah.js';
 import { PONSEL, usePonsel } from '../umum/layar.js';
-
-const jumlah = (jenis) => ({
-  queryKey: [`jumlah${jenis.charAt(0).toUpperCase()}${jenis.slice(1)}`],
-  queryFn: async () => (await axiosInstance.get(`/api/v1/admin-sekolah/statistik/${jenis}`)).data.data,
-  staleTime: 300_000,
-});
 
 const gayaTombol = {
   minHeight: 44, px: 2, whiteSpace: 'nowrap',
@@ -32,6 +29,34 @@ const netral = (t) => ({
   '&:hover': { bgcolor: t.admin.warna.kabut, borderColor: t.admin.warna.garisKontrol, color: t.admin.warna.tinta900 },
   '&:active': { bgcolor: t.admin.warna.tekan },
 });
+const gayaUtama = (t) => ({
+  ...gayaTombol,
+  [PONSEL]: { ...gayaTombol[PONSEL], gridColumn: '1 / -1' },
+  color: t.admin.merek[50],
+  background: t.admin.gradasiMerek,
+  '&:hover': { color: t.admin.merek[50], background: t.admin.gradasiMerekHover },
+  '&:active': { background: t.admin.merek[800] },
+});
+
+/** Tombol yang belum bisa dipakai tetap dapat difokuskan, supaya alasannya terbaca. */
+const Belum = ({ alasan, ikon, children }) => (
+  <Tooltip title={alasan} describeChild>
+    <Button
+      aria-disabled="true"
+      startIcon={ikon}
+      sx={(t) => ({
+        ...netral(t), opacity: 0.55, cursor: 'not-allowed',
+        '&:hover': { bgcolor: t.admin.warna.kertas, borderColor: t.admin.warna.garis, color: t.admin.warna.tinta900 },
+      })}
+    >
+      {children}
+    </Button>
+  </Tooltip>
+);
+Belum.propTypes = { alasan: PropTypes.string.isRequired, ikon: PropTypes.node.isRequired, children: PropTypes.node.isRequired };
+
+const ALASAN_TANPA_MURID = 'Tersedia setelah ada data murid';
+const ALASAN_TANPA_ABSENSI = 'Tersedia setelah ada absensi';
 
 const KepalaHalaman = () => {
   const zona = useSchoolTimezone();
@@ -44,6 +69,8 @@ const KepalaHalaman = () => {
   const { data: guru } = useQuery(jumlah('guru'));
   const ringkasan = useQuery(kueriRingkasan(hariIni));
   const kehadiran = useQuery(kueriKehadiran(hariIni));
+  const keadaan = useKeadaan();
+  const { buka, sibuk } = useTujuanLangkah();
 
   const dihitung = !adalahBelumTersedia(ringkasan.data) && ringkasan.data?.tanggal === hariIni && ringkasan.data.dihitungPada;
   // Jawaban tanggal lain ditahan kartunya, jadi waktunya juga tidak dipakai.
@@ -55,16 +82,22 @@ const KepalaHalaman = () => {
     angka(murid, 'murid'),
     angka(kelas, 'kelas'),
     angka(guru, 'guru'),
-    diperbarui && `Diperbarui ${diperbarui}`,
+    akhirBarisKepala(keadaan) ?? (diperbarui && `Diperbarui ${diperbarui}`),
   ].filter(Boolean).join(' · ');
 
   // Urutan DOM = urutan tampil (ponsel: Scan paling atas), jadi urutan Tab mengikuti urutan baca.
-  const unduh = (
+  const alasanUnduh = keadaan.baru ? ALASAN_TANPA_MURID : keadaan.awal ? ALASAN_TANPA_ABSENSI : null;
+  const labelUnduh = ponsel ? 'Unduh Laporan' : 'Unduh Laporan Kehadiran';
+  const unduh = alasanUnduh ? (
+    <Belum key="unduh" alasan={alasanUnduh} ikon={<IconFileDownload size={18} stroke={1.6} />}>{labelUnduh}</Belum>
+  ) : (
     <Button key="unduh" sx={netral} startIcon={<IconFileDownload size={18} stroke={1.6} />} onClick={() => setEksporBuka(true)}>
-      {ponsel ? 'Unduh Laporan' : 'Unduh Laporan Kehadiran'}
+      {labelUnduh}
     </Button>
   );
-  const manual = (
+  const manual = keadaan.baru ? (
+    <Belum key="manual" alasan={ALASAN_TANPA_MURID} ikon={<IconPencil size={18} stroke={1.6} />}>Absensi Manual</Belum>
+  ) : (
     <Button
       key="manual"
       sx={netral}
@@ -75,22 +108,15 @@ const KepalaHalaman = () => {
       Absensi Manual
     </Button>
   );
-  const scan = (
+  const utama = (
     <Button
-      key="scan"
-      component={Link}
-      to="/dashboard/admin-sekolah/absensi"
-      startIcon={<IconQrcode size={18} stroke={1.6} />}
-      sx={(t) => ({
-        ...gayaTombol,
-        [PONSEL]: { ...gayaTombol[PONSEL], gridColumn: '1 / -1' },
-        color: t.admin.merek[50],
-        background: t.admin.gradasiMerek,
-        '&:hover': { color: t.admin.merek[50], background: t.admin.gradasiMerekHover },
-        '&:active': { background: t.admin.merek[800] },
-      })}
+      key="utama"
+      {...(keadaan.perluTahunAjaran
+        ? { onClick: () => buka(2), disabled: sibuk, startIcon: <IconCalendar size={18} stroke={1.6} /> }
+        : { component: Link, to: '/dashboard/admin-sekolah/absensi', startIcon: <IconQrcode size={18} stroke={1.6} /> })}
+      sx={gayaUtama}
     >
-      Scan QR-Code
+      {keadaan.perluTahunAjaran ? 'Atur Tahun Ajaran' : 'Scan QR-Code'}
     </Button>
   );
 
@@ -109,7 +135,7 @@ const KepalaHalaman = () => {
           [PONSEL]: { display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', gap: 1 },
         }}
       >
-        {ponsel ? [scan, unduh, manual] : [unduh, manual, scan]}
+        {ponsel ? [utama, unduh, manual] : [unduh, manual, utama]}
       </Box>
       {eksporBuka && <ExportLaporanKehadiranDialog open onClose={() => setEksporBuka(false)} />}
     </Box>

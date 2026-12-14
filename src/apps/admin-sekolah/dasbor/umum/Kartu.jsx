@@ -64,9 +64,9 @@ DataUsang.propTypes = { onUlang: PropTypes.func };
 
 /**
  * `children` = fungsi penggambar data; hanya dipanggil bila datanya ada. `hariIni`: jawaban bertanggal lain tidak
- * ditampilkan sebagai data hari ini.
+ * ditampilkan sebagai data hari ini. `tanpaSemester`: pengganti keadaan semester kosong (sekolah baru).
  */
-export const IsiKueri = ({ kueri, tinggi = 96, hariIni, children }) => {
+export const IsiKueri = ({ kueri, tinggi = 96, hariIni, tanpaSemester, children }) => {
   const { data, error, refetch } = kueri;
   if (adalahBelumTersedia(data)) return <Keterangan tinggi={tinggi}>{PESAN_BELUM_TERSEDIA}</Keterangan>;
   if (data !== undefined && data !== null) {
@@ -78,12 +78,13 @@ export const IsiKueri = ({ kueri, tinggi = 96, hariIni, children }) => {
       </>
     );
   }
-  if (adalahTanpaSemesterAktif(error)) return <SemesterKosong peran="admin" ringkas />;
+  if (adalahTanpaSemesterAktif(error)) return tanpaSemester ?? <SemesterKosong peran="admin" ringkas />;
   if (error) return <GalatMuat tinggi={tinggi} onUlang={refetch} />;
   return <Skeleton variant="rounded" height={tinggi} aria-label="Memuat" />;
 };
 IsiKueri.propTypes = {
-  kueri: PropTypes.object.isRequired, tinggi: PropTypes.number, hariIni: PropTypes.string, children: PropTypes.func.isRequired,
+  kueri: PropTypes.object.isRequired, tinggi: PropTypes.number, hariIni: PropTypes.string, tanpaSemester: PropTypes.node,
+  children: PropTypes.func.isRequired,
 };
 
 export default Kartu;

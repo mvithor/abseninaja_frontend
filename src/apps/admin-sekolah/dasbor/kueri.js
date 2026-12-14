@@ -11,6 +11,7 @@ import { JALUR_SESI, petakanSesi } from './sumber/sesi.js';
 import { ambilRingkasan } from './sumber/ringkasan.js';
 import { ambilPeta } from './sumber/peta.js';
 import { ambilKehadiran } from './sumber/statistik.js';
+import { ambilPenyiapan } from './sumber/penyiapan.js';
 
 const SEGAR_MS = 30_000;
 
@@ -37,6 +38,22 @@ export const kueriSesi = (hariIni) => segar(['dasbor', 'sesi', hariIni], () => a
 }));
 export const kueriRingkasan = (hariIni) => segar(['dasbor', 'ringkasan', hariIni], () => ambilRingkasan(axiosInstance));
 export const kueriKehadiran = (hariIni) => segar(['dasbor', 'kehadiran', hariIni], () => ambilKehadiran(axiosInstance));
+/** Status penyiapan: ditanya ulang setiap kali kembali ke dasbor, tanpa penyegaran berkala. */
+export const kueriPenyiapan = {
+  queryKey: ['dasbor', 'penyiapan'],
+  queryFn: hormati429('dasbor:penyiapan', () => ambilPenyiapan(axiosInstance)),
+  staleTime: 0,
+  refetchOnMount: 'always',
+  retry: false,
+};
+
+/** Jumlah murid ('siswa'), kelas, atau guru untuk kepala halaman dan keadaan sekolah. */
+export const jumlahSekolah = (jenis) => ({
+  queryKey: [`jumlah${jenis.charAt(0).toUpperCase()}${jenis.slice(1)}`],
+  queryFn: async () => (await axiosInstance.get(`/api/v1/admin-sekolah/statistik/${jenis}`)).data.data,
+  staleTime: 300_000,
+});
+
 export const kueriPeta = (hariIni) => ({
   queryKey: ['dasbor', 'peta', hariIni],
   queryFn: hormati429('dasbor:peta', () => ambilPeta(axiosInstance)),
