@@ -8,7 +8,7 @@ import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { tanggalDiZona } from './aturan/waktu.js';
 import { useSekarang } from './umum/layar.js';
 import { JALUR_SESI, petakanSesi } from './sumber/sesi.js';
-import { ambilRingkasan } from './sumber/ringkasan.js';
+import { ambilJamPulang, ambilRingkasan } from './sumber/ringkasan.js';
 import { ambilPeta } from './sumber/peta.js';
 import { ambilKehadiran } from './sumber/statistik.js';
 import { ambilPenyiapan } from './sumber/penyiapan.js';
@@ -37,6 +37,14 @@ export const kueriSesi = (hariIni) => segar(['dasbor', 'sesi', hariIni], () => a
   return { tanggal: badan.meta?.tanggal ?? null, daftar: petakanSesi(badan.data) };
 }));
 export const kueriRingkasan = (hariIni) => segar(['dasbor', 'ringkasan', hariIni], () => ambilRingkasan(axiosInstance));
+/** Jam pulang untuk menentukan apakah hari sudah selesai: satu permintaan, dibaca ulang setiap kembali ke dasbor. */
+export const kueriJamPulang = {
+  queryKey: ['dasbor', 'jam-pulang'],
+  queryFn: hormati429('dasbor:jam-pulang', () => ambilJamPulang(axiosInstance)),
+  staleTime: 0,
+  refetchOnMount: 'always',
+  retry: false,
+};
 export const kueriKehadiran = (hariIni) => segar(['dasbor', 'kehadiran', hariIni], () => ambilKehadiran(axiosInstance));
 /** Status penyiapan: ditanya ulang setiap kali kembali ke dasbor, tanpa penyegaran berkala. */
 export const kueriPenyiapan = {

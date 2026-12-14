@@ -1,6 +1,6 @@
 // Sumber A: GET /dasbor/ringkasan (empat angka). Pemetaan respons dan teks turunannya.
 import { angkaAtauNull, ambilAtauBelumTersedia, formatAngka, galatBentuk } from './muat.js';
-import { angkaTanggal, hariPendek, namaHari } from '../aturan/waktu.js';
+import { angkaTanggal, hariPendek, menitDariJam, menitDiZona, namaHari, tanggalDiZona } from '../aturan/waktu.js';
 
 export const JALUR_RINGKASAN = '/api/v1/admin-sekolah/dasbor/ringkasan';
 
@@ -36,6 +36,32 @@ export function petakanRingkasan(badan) {
 }
 
 export const ambilRingkasan = (klien) => ambilAtauBelumTersedia(klien, JALUR_RINGKASAN, petakanRingkasan);
+
+export const JALUR_JAM = '/api/v1/admin-sekolah/pengaturan-jam';
+
+/** Jam pulang sekolah; null bila belum diatur atau endpoint menjawab 404. */
+export async function ambilJamPulang(klien) {
+  try {
+    return (await klien.get(JALUR_JAM))?.data?.data?.jam_pulang || null;
+  } catch (galat) {
+    if (galat?.response?.status === 404) return null;
+    throw galat;
+  }
+}
+
+/**
+ * Hari yang dihitung sudah selesai: waktu `dihitung_pada` menurut zona sekolah melewati jam pulang. Jam perangkat tidak
+ * dipakai, dan `lengkap` juga tidak (menurut kontrak hari ini tidak pernah lengkap). Tanpa jam pulang: belum selesai.
+ */
+export function hariSelesai(ringkasan, jamPulang, zonaSekolah) {
+  const pulang = menitDariJam(jamPulang);
+  const dihitung = new Date(ringkasan?.dihitungPada ?? NaN);
+  if (pulang === null || Number.isNaN(dihitung.getTime())) return false;
+  const zona = ringkasan.zona || zonaSekolah;
+  const tanggal = tanggalDiZona(zona, dihitung);
+  if (tanggal !== ringkasan.tanggal) return tanggal > ringkasan.tanggal;
+  return menitDiZona(zona, dihitung) >= pulang;
+}
 
 /** SATU-SATUNYA penyebut persen hadir: murid yang wajib hadir pada hari itu (null pada hari tidak wajib). */
 export const penyebutHadir = (hari) => hari?.muridWajib ?? null;
@@ -76,8 +102,14 @@ function satuan(kunci, hari, nilai) {
   return { panjang: 'murid', ringkas: 'murid' };
 }
 
-/** Empat sel ringkasan siap tampil. */
-export function susunSel(ringkasan) {
+/** Selama hari berjalan angkanya belum bisa dibandingkan: tampilkan angka pembanding apa adanya. */
+function teksPembanding(sekarang, lalu, hari, metrik) {
+  if (lalu === null) return teksSelisih(sekarang, lalu, hari);
+  return { arah: null, teks: `${hari || 'pekan'} lalu ${metrik.teks(lalu)}` };
+}
+
+/** Empat sel ringkasan siap tampil. `selesai`: hari ini sudah lewat jam pulang, jadi naik atau turun boleh disebut. */
+export function susunSel(ringkasan, { selesai = false } = {}) {
   const { hariIni, pembanding, seri, tanggal } = ringkasan;
   const hari = namaHari(pembanding?.tanggal ?? tanggal);
   // Hari Ekstrakurikuler: ada KBM tetapi tidak wajib hadir, jadi angka kehadiran null sedangkan bidang sesi berisi.
@@ -91,7 +123,8 @@ export function susunSel(ringkasan) {
     let selisih;
     if (kosong) selisih = { arah: null, teks: libur ? 'Tidak ada kegiatan sekolah hari ini' : 'Tidak wajib hadir hari ini' };
     else if (sekarang === null) selisih = { arah: null, teks: 'Belum ada data hari ini' };
-    else selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
+    else if (selesai) selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
+    else selisih = teksPembanding(sekarang, metrik.nilai(pembanding), hari, metrik);
     return {
       kunci: metrik.kunci,
       label: metrik.label,

@@ -75,6 +75,8 @@ describe('halaman dasbor (render nyata)', () => {
     [['jumlahSiswa'], 1080], [['jumlahKelas'], 30], [['jumlahGuru'], 70],
     [['perizinanSiswa'], [{ id: 1, status: 'Menunggu', nama_siswa: 'Bunga Lestari', kelas: 'X RPL 1', jenis_izin: 'Izin', tanggal_izin: 'hari ini' }]],
     [['perizinanPegawai'], [{ id: 2, status: 'Menunggu', nama_pegawai: 'Agus Salim', jenis_izin: 'Izin', tanggal_izin: '28 Jan' }]],
+    // Jam pulang 07.00 sudah lewat pada waktu hitung (11.30 WIB): naik atau turun boleh disebut.
+    [['dasbor', 'jam-pulang'], '07:00'],
     [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: Array.from({ length: 12 }, (_v, i) => sesi(i + 1, i < 2 ? 'Lewat, belum diisi' : 'Sudah diisi')) }],
     [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, segmen: [{ kunci: 'hadir', label: 'Hadir', jumlah: 990 }, { kunci: 'alpa', label: 'Tanpa keterangan', jumlah: 35 }], terlambat: 28, total: 1025 }],
   ];
@@ -84,7 +86,7 @@ describe('halaman dasbor (render nyata)', () => {
       id: 1, judul: 'Pembagian rapor', tujuan: ['wali'], cakupan: 'semua', status: 'terkirim', terkirimAt: '2027-01-24T01:00:00Z',
       jadwalKirimAt: null, penerima: 1080, dibaca: 810,
     }]],
-    [['dasbor', 'ringkasan', HARI_INI], { tanggal: HARI_INI, dihitungPada: '2027-01-25T04:30:00Z', hariIni: hari('2027-01-25', 990), seri: [hari('2027-01-18', 994), hari('2027-01-25', 990)], pembanding: hari('2027-01-18', 994) }],
+    [['dasbor', 'ringkasan', HARI_INI], { tanggal: HARI_INI, dihitungPada: `${HARI_INI}T04:30:00Z`, hariIni: hari('2027-01-25', 990), seri: [hari('2027-01-18', 994), hari('2027-01-25', 990)], pembanding: hari('2027-01-18', 994) }],
     [['dasbor', 'peta', HARI_INI], {
       hari: [{ tanggal: '2027-01-18', lengkap: true }, { tanggal: '2027-01-19', lengkap: false }],
       kelas: Array.from({ length: 10 }, (_v, i) => ({

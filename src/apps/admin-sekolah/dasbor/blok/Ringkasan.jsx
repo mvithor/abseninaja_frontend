@@ -7,8 +7,9 @@ import { Box, ButtonBase, Paper, Tooltip, Typography } from '@mui/material';
 import { IconArrowDown, IconArrowUp, IconEqual } from '@tabler/icons-react';
 import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
 import { stripBelumAda, stripLibur } from '../aturan/keadaan.js';
-import { susunSel } from '../sumber/ringkasan.js';
-import { kueriRingkasan, useHariSekolah } from '../kueri.js';
+import { hariSelesai, susunSel } from '../sumber/ringkasan.js';
+import { useSchoolTimezone } from '../../../../hooks/useSchoolTimezone.js';
+import { kueriJamPulang, kueriRingkasan, useHariSekolah } from '../kueri.js';
 import { PONSEL, usePonsel } from '../umum/layar.js';
 import { IsiKueri } from '../umum/Kartu.jsx';
 import useKeadaan from '../useKeadaan.js';
@@ -127,6 +128,8 @@ Kisi.propTypes = { children: PropTypes.node.isRequired };
 const Ringkasan = ({ onSesi }) => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriRingkasan(hariIni));
+  const jam = useQuery(kueriJamPulang);
+  const zona = useSchoolTimezone();
   const keadaan = useKeadaan();
   const kosong = (daftar) => <Kisi>{daftar.map((sel, i) => <SelKosong key={sel.kunci} sel={sel} indeks={i} />)}</Kisi>;
 
@@ -139,7 +142,7 @@ const Ringkasan = ({ onSesi }) => {
         const belum = keadaan.awal ? stripBelumAda(keadaan) : null;
         return (
           <Kisi>
-            {susunSel(ringkasan).map((sel, i) => (belum && !(sel.kunci === 'sesiBelumDiisi' && (keadaan.jadwalSelesai || ringkasan.hariIni.sesiWajib > 0))
+            {susunSel(ringkasan, { selesai: !jam.isError && hariSelesai(ringkasan, jam.data, zona) }).map((sel, i) => (belum && !(sel.kunci === 'sesiBelumDiisi' && (keadaan.jadwalSelesai || ringkasan.hariIni.sesiWajib > 0))
               ? <SelKosong key={sel.kunci} sel={belum[i]} indeks={i} />
               : <Sel key={sel.kunci} sel={sel} indeks={i} onSesi={onSesi} />))}
           </Kisi>
