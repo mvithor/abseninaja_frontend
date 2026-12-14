@@ -1,5 +1,6 @@
 // Blok "Pengumuman sekolah" di dasbor admin (hal 7.4 / 10). Tanpa prop: dipasang di kolom kanan dasbor.
 import { useQuery } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { Box, Button, ButtonBase, Skeleton, Typography, useTheme } from '@mui/material';
 import { IconVolume } from '@tabler/icons-react';
@@ -23,16 +24,19 @@ const KartuPengumuman = () => {
   const theme = useTheme();
   const w = theme.admin.warna;
   const zona = useSchoolTimezone();
+  const userId = useSelector((state) => state.user?.userId);
+  const sekolahId = useSelector((state) => state.user?.sekolahId);
   const { mengirimSejak, bukaBuat, bukaRincian, dialog } = useDialogPengumuman();
 
   const daftar = useQuery({
-    ...opsiDaftar(axiosInstance),
+    ...opsiDaftar(axiosInstance, { userId, sekolahId }),
     refetchInterval: (kueri) => selangMengirim(kueri.state.data, mengirimSejak),
   });
   const galat = daftar.isError ? petaGalat(daftar.error) : null;
   const belumTersedia = Boolean(galat?.belumTersedia);
-  // Data lama tetap tampil bila penyegaran gagal, kecuali endpoint memang tidak ada.
-  const butir = belumTersedia ? null : daftar.data?.slice(0, JUMLAH_TERBARU);
+  const tertutup = Boolean(galat) && (belumTersedia || galat.status === 403);
+  // Data lama tetap tampil bila penyegaran gagal, kecuali endpoint tidak ada atau aksesnya dicabut.
+  const butir = tertutup ? null : daftar.data?.slice(0, JUMLAH_TERBARU);
 
   let isi;
   if (butir) {
@@ -94,7 +98,7 @@ const KartuPengumuman = () => {
           color="primary"
           size="small"
           aria-haspopup="dialog"
-          disabled={belumTersedia || (daftar.isPending && !butir)}
+          disabled={tertutup || (daftar.isPending && !butir)}
           onClick={bukaBuat}
           sx={TOMBOL_BUAT}
         >

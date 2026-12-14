@@ -22,8 +22,9 @@ export const ulangPengumuman = (jumlahGagal, galat) => {
 /** Endpoint yang belum terpasang tidak ditanya ulang saat jendela difokuskan atau jaringan tersambung lagi. */
 const selainBelumAda = (kueri) => !adalahEndpointBelumAda(kueri.state.error);
 
-export const opsiDaftar = (klien) => ({
-  queryKey: [...KUNCI_DAFTAR],
+/** Tiga terbaru untuk kartu dasbor. Akun dan sekolah ikut kunci supaya tembolok tidak terbaca sesudah ganti akun. */
+export const opsiDaftar = (klien, { userId, sekolahId }) => ({
+  queryKey: [...KUNCI_DAFTAR, 'terbaru', userId, sekolahId],
   queryFn: hormati429('pgm:daftar', async () => bacaDaftar((await klien.get(`${JALUR_PENGUMUMAN}?halaman=1&per_halaman=${JUMLAH_TERBARU}`)).data)),
   retry: ulangPengumuman,
   refetchOnWindowFocus: selainBelumAda,
@@ -52,8 +53,8 @@ export const opsiHalaman = (klien, { userId, sekolahId, status, halaman }) => ({
   staleTime: 30 * 1000,
 });
 
-export const opsiRincian = (klien, id) => ({
-  queryKey: [KUNCI_PENGUMUMAN, 'rincian', id],
+export const opsiRincian = (klien, { userId, sekolahId, id }) => ({
+  queryKey: [KUNCI_PENGUMUMAN, 'rincian', userId, sekolahId, id],
   queryFn: hormati429(`pgm:rincian:${id}`, async () => bacaRincian((await klien.get(jalurSatu(id))).data)),
   retry: ulangPengumuman,
 });

@@ -55,6 +55,28 @@ describe('kartu "Pengumuman sekolah"', () => {
     assert.match(teksPohon(pohon), /disebar ke aplikasi wali murid, murid, dan guru\./);
   });
 
+  it('kueri kartu berkunci akun dan sekolah yang sedang masuk', () => {
+    const kunci = [];
+    globalThis.__uji = {
+      state: { user: { userId: 'u1', sekolahId: 's1', timezone_sekolah: 'Asia/Jakarta' } },
+      useQuery: (opsi) => { kunci.push(opsi.queryKey); return { isError: false, isPending: true }; },
+    };
+    gambar();
+    assert.ok(kunci[0].includes('u1') && kunci[0].includes('s1'), JSON.stringify(kunci[0]));
+  });
+
+  it('kueri dialog rincian berkunci akun dan sekolah yang sedang masuk', () => {
+    const kunci = [];
+    globalThis.__uji = {
+      state: { user: { userId: 'u1', sekolahId: 's1' } },
+      queryClient: {},
+      useQuery: (opsi) => { kunci.push(opsi.queryKey); return { isPending: true }; },
+      useMutation: () => ({ mutate() {}, isPending: false }),
+    };
+    renderDangkal(mod.rincian.default, { open: true, onClose() {}, id: 7, cakupanAwal: 'semua' }).render();
+    assert.deepEqual(kunci[0], ['pengumuman-admin', 'rincian', 'u1', 's1', 7]);
+  });
+
   it('data tampil sebagai teks polos dengan status, tombol buat aktif', () => {
     kueri = { isError: false, isPending: false, data: [BUTIR] };
     const pohon = gambar();
@@ -77,6 +99,15 @@ describe('kartu "Pengumuman sekolah"', () => {
     assert.deepEqual(globalThis.__toastPengumuman[0], { judul: 'Pengumuman dikirim', teks: 'Rapor' });
     assert.equal(globalThis.__toastPengumuman[1].judul, 'Pengumuman dijadwalkan');
     assert.match(globalThis.__toastPengumuman[1].teks, /^Ujian\. Dikirim /);
+  });
+
+  it('akses ditolak (403): data tembolok tidak ditampilkan dan tombol buat nonaktif', () => {
+    kueri = { isError: true, isPending: false, error: galatHttp(403, { msg: 'Akses ditolak' }), data: [BUTIR], refetch: () => {} };
+    const pohon = gambar();
+    assert.doesNotMatch(teksPohon(pohon), /Rapor|Lihat semua/);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'ButtonBase').length, 0);
+    assert.equal(tombolBuat(pohon).props.disabled, true);
+    assert.match(teksPohon(pohon), /Coba lagi/);
   });
 
   it('404 berpesan bisnis: tombol buat tetap aktif dan ada "Coba lagi"', () => {

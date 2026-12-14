@@ -5,7 +5,7 @@ import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { bacaHalaman, keteranganDibaca, waktuButir } from './aturan.js';
-import { KUNCI_DAFTAR, PER_HALAMAN, opsiHalaman } from './api.js';
+import { KUNCI_DAFTAR, KUNCI_PENGUMUMAN, PER_HALAMAN, opsiDaftar, opsiHalaman, opsiRincian } from './api.js';
 import { kelompokkanMenu } from '../../../layouts/admin-sekolah/kelompokMenu.js';
 import { menuDatar } from '../../../layouts/admin-sekolah/pencarian.js';
 import { RUTE_PENGUMUMAN } from '../../../theme/admin/rute.js';
@@ -40,6 +40,19 @@ describe('permintaan halaman', () => {
     const kunci = opsiHalaman({}, { ...akun, status: '', halaman: 1 }).queryKey;
     assert.deepEqual(kunci.slice(0, KUNCI_DAFTAR.length), [...KUNCI_DAFTAR]);
     assert.ok(kunci.includes('u1') && kunci.includes('s1'));
+  });
+
+  it('daftar terbaru dan rincian berkunci akun dan sekolah, tetap di bawah awalan yang diinvalidasi', () => {
+    const lain = [{ ...akun, userId: 'u2' }, { ...akun, sekolahId: 's2' }];
+    const terbaru = (a) => opsiDaftar({}, a).queryKey;
+    const rinci = (a) => opsiRincian({}, { ...a, id: 7 }).queryKey;
+    for (const kunciDari of [terbaru, rinci]) {
+      for (const beda of lain) assert.notDeepEqual(kunciDari(akun), kunciDari(beda), JSON.stringify(beda));
+    }
+    assert.deepEqual(terbaru(akun).slice(0, KUNCI_DAFTAR.length), [...KUNCI_DAFTAR]);
+    assert.notDeepEqual(terbaru(akun), opsiHalaman({}, { ...akun, status: '', halaman: 1 }).queryKey);
+    assert.equal(rinci(akun)[0], KUNCI_PENGUMUMAN);
+    assert.equal(rinci(akun).at(-1), 7);
   });
 
   it('data sebelumnya hanya dipertahankan untuk akun, sekolah, dan saringan yang sama', () => {
