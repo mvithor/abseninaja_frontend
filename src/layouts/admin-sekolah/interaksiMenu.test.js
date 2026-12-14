@@ -140,11 +140,12 @@ const Penjelajah = () => {
   pindah = m.useNavigate();
   return null;
 };
-const pasang = (jalur) => {
+const pasangAlamat = (alamat) => {
   const h = m.React.createElement;
-  return aksi(() => root.render(h(m.Provider, { store: toko }, h(m.MemoryRouter, { initialEntries: [`${AKAR}${jalur}`] },
+  return aksi(() => root.render(h(m.Provider, { store: toko }, h(m.MemoryRouter, { initialEntries: [alamat] },
     h(m.KerangkaAdmin, { halaman: h(Penjelajah) })))));
 };
+const pasang = (jalur) => pasangAlamat(`${AKAR}${jalur}`);
 const ke = (jalur) => aksi(() => pindah(`${AKAR}${jalur}`));
 
 const rata = (menu) => menu.flatMap((i) => (i.subheader ? [] : [i, ...rata(i.children ?? [])]));
@@ -318,5 +319,22 @@ describe('menu ciut: panel melayang', () => {
     await ciutkan();
     await aksi(() => tombolJejak('Jam dan kehadiran').klik());
     assert.equal(fokus(), butirPanel('Identitas sekolah'));
+  });
+});
+
+describe('halaman akun di dalam kerangka admin', () => {
+  it('menu samping tampil, jejak menyebut halamannya, tanpa menu yang disorot', async () => {
+    await pasangAlamat('/akun/ganti-password');
+    assert.ok(dom.dokumen.body.querySelector('[aria-label="Menu admin sekolah"]'));
+    assert.equal(jejak().textContent, 'Ganti Password');
+    assert.equal(jejak().querySelector('b').getAttribute('aria-current'), 'page');
+    assert.equal(dom.dokumen.body.querySelector('[aria-label="Menu admin sekolah"]').querySelector('[aria-current]'), null);
+    assert.ok(!buka('Pengaturan'));
+  });
+
+  it('dari halaman akun menu membawa kembali ke portal dengan jejaknya', async () => {
+    await pasangAlamat('/akun/ganti-password');
+    await ke('/waktu');
+    assert.equal(jejak().querySelector('b').textContent, 'Waktu');
   });
 });

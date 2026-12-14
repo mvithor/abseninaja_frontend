@@ -2,6 +2,9 @@
 
 export const AKAR_ADMIN = '/dashboard/admin-sekolah';
 export const RUTE_PENGUMUMAN = `${AKAR_ADMIN}/pengumuman`;
+/** Halaman akun (ganti sandi) milik semua peran; admin sekolah membukanya di dalam kerangkanya sendiri. */
+export const AKAR_AKUN = '/akun';
+export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
 
 /**
  * Halaman yang ISINYA (huruf, latar kertas, kartu, tombol) sudah memakai desain baru, dicocokkan persis.
@@ -12,10 +15,15 @@ export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN, RUTE_PENGUMUMAN]);
 
 export const rapikanJalur = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
 
-/** Dua syarat sekaligus: rute portal Admin Sekolah DAN akun admin sekolah. Selain itu FullLayout memakai jalur lama. */
+const diBawah = (jalur, akar) => jalur === akar || jalur.startsWith(`${akar}/`);
+
+/**
+ * Dua syarat sekaligus: akun admin sekolah DAN rute portalnya atau halaman akun. Selain itu FullLayout memakai jalur
+ * lama. Rute baru yang boleh dibuka admin sekolah di luar keduanya harus ditambahkan di sini (dijaga lingkup.test.js).
+ */
 export const pakaiKerangkaAdmin = (jalur, peran) => {
   const rapi = rapikanJalur(jalur);
-  return peran === 'admin sekolah' && (rapi === AKAR_ADMIN || rapi.startsWith(`${AKAR_ADMIN}/`));
+  return peran === 'admin sekolah' && (diBawah(rapi, AKAR_ADMIN) || diBawah(rapi, AKAR_AKUN));
 };
 
 export const pakaiIsiDesain = (jalur) => RUTE_ISI_DESAIN.includes(rapikanJalur(jalur));

@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { styled } from '@mui/material';
 import { MEDIA } from '../../theme/admin/token.js';
+import { RUTE_GANTI_SANDI, rapikanJalur } from '../../theme/admin/rute.js';
 import { jejakMenu } from './jejakMenu.js';
 
 const Jejak = styled('nav')(({ theme }) => ({
@@ -21,8 +22,13 @@ const Jejak = styled('nav')(({ theme }) => ({
   '@media print': { display: 'none' },
 }));
 
+// Halaman di luar menu samping: jejaknya hanya nama halamannya.
+const LUAR_MENU = Object.freeze({ [RUTE_GANTI_SANDI]: 'Ganti Password' });
+
 const JejakHalaman = ({ menuItems, jalur, onBukaInduk }) => {
-  const { simpul, persis } = jejakMenu(menuItems, jalur);
+  let { simpul, persis } = jejakMenu(menuItems, jalur);
+  const luar = rapikanJalur(jalur).toLowerCase();
+  if (simpul.length === 0 && Object.hasOwn(LUAR_MENU, luar)) [simpul, persis] = [[{ id: luar, title: LUAR_MENU[luar] }], true];
   if (simpul.length === 0) return null;
   return (
     <Jejak aria-label="Jejak halaman">

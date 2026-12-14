@@ -23,15 +23,29 @@ const dasar = (mode = 'light', namaTema = 'BLUE_THEME') => susunTema({ mode, nam
 const PERAN_LAIN = ['super admin', 'pegawai', 'wali siswa', 'admin kantin', 'admin mitra industri', 'guru mandiri', undefined];
 
 describe('aturan rute', () => {
-  it('kerangka hanya untuk akun admin sekolah di portalnya', () => {
-    for (const jalur of ['/dashboard/admin-sekolah', '/dashboard/admin-sekolah/', '/dashboard/admin-sekolah/siswa/edit/1']) {
+  it('kerangka hanya untuk akun admin sekolah, di portalnya dan di halaman akun', () => {
+    for (const jalur of [
+      '/dashboard/admin-sekolah', '/dashboard/admin-sekolah/', '/dashboard/admin-sekolah/siswa/edit/1',
+      '/akun', '/akun/ganti-password', '/akun/ganti-password/',
+    ]) {
       assert.equal(pakaiKerangkaAdmin(jalur, 'admin sekolah'), true, jalur);
       for (const peran of PERAN_LAIN) assert.equal(pakaiKerangkaAdmin(jalur, peran), false, `${peran} ${jalur}`);
     }
     for (const jalur of [
       '/dashboard/admin-sekolah-lain', '/dashboard/admin-kantin', '/dashboard/super-admin/admin-sekolah', '/dashboard/guru-sekolah',
-      '/dashboard/kepala-sekolah', '/akun/ganti-password', '/',
+      '/dashboard/kepala-sekolah', '/akun-guru-mandiri', '/',
     ]) assert.equal(pakaiKerangkaAdmin(jalur, 'admin sekolah'), false, jalur);
+  });
+
+  it('setiap rute berkerangka yang boleh dibuka admin sekolah memakai kerangka admin', () => {
+    const router = readFileSync(new URL('../../routes/Router.jsx', import.meta.url), 'utf8');
+    const blok = router.slice(router.indexOf('element: <FullLayout/>'));
+    // Anak langsung FullLayout: `path` diikuti pagarnya pada baris berikutnya, dengan indentasi yang sama.
+    const anak = [...blok.matchAll(/^ {16}path: '([^']+)',\n {16}element: <ProtectedRoute([^\n]*)\/>/gm)];
+    assert.ok(anak.length > 10, 'kontrol positif: rute terbaca');
+    const boleh = anak.filter(([, , pagar]) => !pagar.includes('allowedRoles') || pagar.includes("'admin sekolah'"));
+    assert.deepEqual(boleh.map(([, jalur]) => jalur), ['akun', 'dashboard/admin-sekolah']);
+    for (const [, jalur] of boleh) assert.equal(pakaiKerangkaAdmin(`/${jalur}`, 'admin sekolah'), true, jalur);
   });
 
   it('isi berdesain hanya di halaman dasbor dan Pengumuman, persis', () => {
@@ -114,19 +128,24 @@ describe('FullLayout: peran lain memakai jalur lama', () => {
     return renderDangkal(FullLayout).render();
   };
 
-  it('admin sekolah di portalnya memakai KerangkaAdmin, dengan halaman yang sama', () => {
-    const hasil = pohon('admin sekolah', '/dashboard/admin-sekolah/siswa');
-    assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaAdmin').length, 1);
-    assert.equal(cariNama(hasil, 'SidebarLama'), null);
-    assert.equal(cariNama(hasil, 'HeaderLama'), null);
-    assert.ok(cariNama(hasil.props.halaman, 'PenyediaPemilih'));
+  it('admin sekolah di portal dan halaman akunnya memakai KerangkaAdmin, dengan halaman yang sama', () => {
+    for (const jalur of ['/dashboard/admin-sekolah/siswa', '/akun/ganti-password']) {
+      const hasil = pohon('admin sekolah', jalur);
+      assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaAdmin').length, 1, jalur);
+      for (const lama of ['SidebarLama', 'HeaderLama', 'HeaderMendatar', 'Customizer', 'Navbar']) {
+        assert.equal(cariNama(hasil, lama), null, `${lama} ${jalur}`);
+      }
+      assert.ok(cariNama(hasil.props.halaman, 'PenyediaPemilih'), jalur);
+    }
   });
 
   it('peran dan rute lain: sidebar dan header lama, tanpa KerangkaAdmin', () => {
     const kasus = [
       ['super admin', '/dashboard/super-admin'], ['pegawai', '/dashboard/guru-sekolah'], ['pegawai', '/dashboard/kepala-sekolah'],
       ['admin kantin', '/dashboard/admin-kantin'], ['admin mitra industri', '/dashboard/admin-mitra-industri'],
-      ['guru mandiri', '/dashboard/guru-lad'], ['pegawai', '/dashboard/admin-sekolah'], ['admin sekolah', '/akun/ganti-password'],
+      ['guru mandiri', '/dashboard/guru-lad'], ['pegawai', '/dashboard/admin-sekolah'],
+      // Halaman akun peran lain tidak berubah.
+      ...PERAN_LAIN.map((peran) => [peran, '/akun/ganti-password']),
     ];
     for (const [peran, jalur] of kasus) {
       const hasil = pohon(peran, jalur);
@@ -170,6 +189,15 @@ describe('KerangkaAdmin: tema isi menurut rute', () => {
 
   it('halaman admin lain: isi memakai tema luar; kerangka dan jejak halaman bertema admin', () => {
     assert.deepEqual(temaPada('/dashboard/admin-sekolah/siswa'), [true, true, false, true]);
+  });
+
+  it('halaman akun dengan preferensi gelap: isi memakai tema luar versi terang', () => {
+    const customizer = { activeMode: 'dark', activeTheme: 'BLUE_THEME', borderRadius: 7, isLanguage: 'en', isLayout: 'boxed' };
+    globalThis.__uji = { state: { customizer }, location: { pathname: '/akun/ganti-password' }, modeTema: 'dark' };
+    const penyedia = cariSemua(renderDangkal(Kerangka, { halaman: 'isi' }).render(), (_e, n) => n === 'ThemeProvider');
+    const isi = penyedia.find((el) => cariNama(el.props.children, 'Container'));
+    assert.equal(isi.props.theme.palette.mode, 'light');
+    assert.equal(isi.props.theme.tandaAdmin, undefined, 'gaya formulir tidak diubah');
   });
 
   it('preferensi gelap: portal tetap terang, preferensi tidak ditimpa, dan tanpa tombol pengaturan', () => {
