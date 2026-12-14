@@ -12,6 +12,8 @@ before(async () => {
     peta: 'src/apps/admin-sekolah/dasbor/blok/PetaPanas.jsx',
     kepala: 'src/apps/admin-sekolah/dasbor/blok/KepalaHalaman.jsx',
     agenda: 'src/apps/admin-sekolah/dasbor/blok/AgendaBersyarat.jsx',
+    ringkasan: 'src/apps/admin-sekolah/dasbor/blok/Ringkasan.jsx',
+    garis: 'src/apps/admin-sekolah/dasbor/blok/Sparkline.jsx',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: async (url) => globalThis.__ambil(url) };',
@@ -115,5 +117,69 @@ describe('temuan 14: urutan tombol kepala sama dengan urutan tampil', () => {
   it('ponsel: Scan lebih dulu di DOM; desktop: Scan paling kanan', () => {
     assert.deepEqual(tombol(true), ['Scan QR-Code', 'Unduh Laporan', 'Absensi Manual']);
     assert.deepEqual(tombol(false), ['Unduh Laporan Kehadiran', 'Absensi Manual', 'Scan QR-Code']);
+  });
+});
+
+describe('catatan "belum final" tanpa elemen terlihat baru', () => {
+  const CATATAN = 'Angka hari ini belum final';
+  const sel = (catatan) => ({
+    kunci: 'hadir', label: 'Hadir hari ini', nilai: '91,7', satuan: '%', satuanRingkas: '%', catatan,
+    selisih: { arah: 'turun', teks: 'turun 0,4 poin dari Senin lalu' }, seri: [{ nilai: 1, teks: 'Sen 25: 91,7%', catatan }],
+  });
+  const pasang = (isi) => {
+    globalThis.__uji = {
+      useQuery: () => ({ data: { tanggal: null }, error: null, refetch() {} }),
+      state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
+    };
+    // `Sel` diambil dari pohon Ringkasan lewat anak fungsi IsiKueri.
+    const blok = renderDangkal(m.ringkasan.default, { onSesi() {} });
+    const gambar = cariNama(blok.render(), 'IsiKueri').props.children;
+    // Dibongkar supaya interval jam tidak menahan proses uji.
+    blok.bongkar();
+    const ringkasan = {
+      tanggal: '2027-01-25', hariIni: { tanggal: '2027-01-25', hariSekolah: true, lengkap: false, sesiWajib: null, sesiBelumDiisi: null },
+      pembanding: null, seri: [],
+    };
+    const jenis = semua(gambar(ringkasan), 'Sel')[0].type;
+    const layar = renderDangkal(jenis, { sel: isi, indeks: 0, onSesi() {} });
+    const pemicu = () => cariSemua(layar.render(), (el) => Boolean(el.props['aria-describedby']))[0].props;
+    const tooltip = () => cariNama(layar.render(), 'Tooltip').props;
+    return { layar, pemicu, tooltip };
+  };
+  const elemen = (cocok) => ({ target: { matches: () => cocok } });
+
+  it('tooltip baris selisih: diarahkan atau fokus papan ketik, tidak pada klik; dibacakan lewat deskripsi', () => {
+    const { layar, pemicu, tooltip } = pasang(sel(CATATAN));
+    assert.equal(tooltip().title, CATATAN);
+    assert.equal(tooltip().open, false);
+    tooltip().onOpen();
+    assert.equal(tooltip().open, true);
+    tooltip().onClose();
+    pemicu().onFocus(elemen(false));
+    assert.equal(tooltip().open, false, 'fokus dari klik tidak membukanya');
+    pemicu().onFocus(elemen(true));
+    assert.equal(tooltip().open, true);
+    pemicu().onBlur();
+    assert.equal(tooltip().open, false);
+    const deskripsi = cariSemua(layar.render(), (el) => el.type === 'span' && el.props.hidden)[0];
+    assert.match(teksPohon(deskripsi), /^Angka hari ini belum final, Sen 25/);
+    assert.doesNotMatch(teksPohon(cariNama(layar.render(), 'Tooltip')), /belum final/);
+  });
+
+  it('tanpa catatan: tooltip tidak pernah terbuka', () => {
+    const { pemicu, tooltip } = pasang(sel(null));
+    pemicu().onFocus(elemen(true));
+    tooltip().onOpen();
+    assert.equal(tooltip().open, false);
+  });
+
+  it('tooltip titik hari ini pada sparkline memuat catatan', () => {
+    const judul = (catatan) => {
+      globalThis.__uji = {};
+      const seri = [{ nilai: 1, teks: 'Sab 23: 93%', catatan: null }, { nilai: 2, teks: 'Sen 25: 91,7%', catatan }];
+      return cariNama(renderDangkal(m.garis.default, { seri }).render(), 'Tooltip').props.title;
+    };
+    assert.equal(judul(CATATAN), `Sen 25: 91,7%. ${CATATAN}`);
+    assert.equal(judul(null), 'Sen 25: 91,7%');
   });
 });

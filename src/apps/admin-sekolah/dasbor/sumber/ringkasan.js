@@ -53,6 +53,9 @@ export function teksSelisih(sekarang, lalu, hari, satuan = '') {
   return { arah, teks: `${arah} ${angka}${satuan ? ` ${satuan}` : ''} dari ${acuan}` };
 }
 
+/** Hanya lewat tooltip dan deskripsi pembaca layar; teks kartu mengikuti desain (keputusan pemilik). */
+export const CATATAN_BELUM_FINAL = 'Angka hari ini belum final';
+
 const METRIK = [
   { kunci: 'hadir', label: 'Hadir hari ini', nilai: persenHadir, format: formatPersen, satuanSelisih: 'poin', teks: (v) => `${formatPersen(v)}%` },
   { kunci: 'tanpaKeterangan', label: 'Tanpa keterangan', nilai: (h) => h?.tanpaKeterangan ?? null, format: formatAngka, teks: (v) => `${formatAngka(v)} murid` },
@@ -73,20 +76,18 @@ function satuan(kunci, hari, nilai) {
 export function susunSel(ringkasan) {
   const { hariIni, pembanding, seri, tanggal } = ringkasan;
   const hari = namaHari(pembanding?.tanggal ?? tanggal);
-  const libur = !hariIni.hariSekolah;
+  // Hari Ekstrakurikuler: ada KBM tetapi tidak wajib hadir, jadi angka kehadiran null sedangkan bidang sesi berisi.
+  const adaSesi = hariIni.sesiWajib !== null || hariIni.sesiBelumDiisi !== null;
+  const libur = !hariIni.hariSekolah && !adaSesi;
   return METRIK.map((metrik) => {
-    const sekarang = libur ? null : metrik.nilai(hariIni);
+    const dariSesi = metrik.kunci === 'sesiBelumDiisi';
+    const kosong = !hariIni.hariSekolah && !(dariSesi && adaSesi);
+    const sekarang = kosong ? null : metrik.nilai(hariIni);
     const unit = satuan(metrik.kunci, hariIni, sekarang);
     let selisih;
-    if (libur) selisih = { arah: null, teks: 'Tidak ada kegiatan sekolah hari ini' };
+    if (kosong) selisih = { arah: null, teks: libur ? 'Tidak ada kegiatan sekolah hari ini' : 'Tidak wajib hadir hari ini' };
     else if (sekarang === null) selisih = { arah: null, teks: 'Belum ada data hari ini' };
-    else if (metrik.kunci === 'tanpaKeterangan' && !hariIni.lengkap) selisih = { arah: null, teks: 'belum lengkap' };
-    else if (pembanding && !pembanding.lengkap) selisih = { arah: null, teks: `Data ${hari} lalu belum lengkap` };
-    else {
-      selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
-      // Hari ini belum selesai: angkanya dibandingkan dengan hari penuh, jadi ditandai sementara.
-      if (!hariIni.lengkap && selisih.arah) selisih = { ...selisih, teks: `${selisih.teks}, sementara` };
-    }
+    else selisih = teksSelisih(sekarang, metrik.nilai(pembanding), hari, metrik.satuanSelisih);
     return {
       kunci: metrik.kunci,
       label: metrik.label,
@@ -94,10 +95,17 @@ export function susunSel(ringkasan) {
       satuan: libur ? 'hari libur' : unit.panjang,
       satuanRingkas: libur ? 'hari libur' : unit.ringkas,
       selisih,
+      catatan: !hariIni.lengkap && sekarang !== null ? CATATAN_BELUM_FINAL : null,
       seri: seri.map((h) => {
-        const nilai = h.hariSekolah ? metrik.nilai(h) : null;
+        // Riwayat sesi mengikuti KBM, bukan hari wajib hadir.
+        const nilai = h.hariSekolah || dariSesi ? metrik.nilai(h) : null;
         const kapan = `${hariPendek(h.tanggal)} ${angkaTanggal(h.tanggal)}`.trim();
-        return { nilai, teks: `${kapan}: ${nilai === null ? 'belum ada data' : metrik.teks(nilai)}` };
+        return {
+          nilai,
+          teks: `${kapan}: ${nilai === null ? 'belum ada data' : metrik.teks(nilai)}`,
+          // Hari yang belum lengkap hanya hari ini: tooltip titiknya membawa catatan.
+          catatan: !h.lengkap && nilai !== null ? CATATAN_BELUM_FINAL : null,
+        };
       }),
     };
   });

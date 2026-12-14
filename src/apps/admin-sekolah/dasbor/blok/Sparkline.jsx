@@ -16,6 +16,7 @@ const Sparkline = ({ seri }) => {
     return <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>Belum ada riwayat</Typography>;
   }
   const pilih = titik.find((t) => t.indeks === aktif) ?? titik[titik.length - 1];
+  const { teks, catatan } = seri[pilih.indeks];
 
   const geser = (e) => {
     const kotak = e.currentTarget.getBoundingClientRect();
@@ -24,7 +25,7 @@ const Sparkline = ({ seri }) => {
   };
 
   return (
-    <Tooltip title={seri[pilih.indeks].teks} placement="top" enterTouchDelay={0} leaveTouchDelay={2500}>
+    <Tooltip title={catatan ? `${teks}. ${catatan}` : teks} placement="top" enterTouchDelay={0} leaveTouchDelay={2500}>
       <Box
         component="span"
         aria-hidden
@@ -60,6 +61,8 @@ const Sparkline = ({ seri }) => {
   );
 };
 
-Sparkline.propTypes = { seri: PropTypes.arrayOf(PropTypes.shape({ nilai: PropTypes.number, teks: PropTypes.string })).isRequired };
+Sparkline.propTypes = {
+  seri: PropTypes.arrayOf(PropTypes.shape({ nilai: PropTypes.number, teks: PropTypes.string, catatan: PropTypes.string })).isRequired,
+};
 
 export default Sparkline;

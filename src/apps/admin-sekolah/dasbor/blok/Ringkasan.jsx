@@ -1,8 +1,9 @@
 // Blok 3 (hal 7): satu wadah, empat angka, selisih terhadap hari yang sama pekan lalu, dan garis tujuh hari.
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Box, ButtonBase, Paper, Typography } from '@mui/material';
+import { Box, ButtonBase, Paper, Tooltip, Typography } from '@mui/material';
 import { IconArrowDown, IconArrowUp, IconEqual } from '@tabler/icons-react';
 import { susunSel } from '../sumber/ringkasan.js';
 import { kueriRingkasan, useHariSekolah } from '../kueri.js';
@@ -28,8 +29,21 @@ const gayaSel = (i) => (t) => ({
   [PONSEL]: { p: '12px 12px 12px' },
 });
 
+/** Fokus papan ketik saja (bukan klik tetikus atau ketukan). */
+const fokusPapanKetik = (elemen) => {
+  try {
+    return elemen.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+};
+
 const Sel = ({ sel, indeks, onSesi }) => {
   const ponsel = usePonsel();
+  // Catatan "belum final" muncul saat baris selisih diarahkan, atau sel difokuskan lewat papan ketik: baris itu sendiri
+  // tidak bisa difokuskan karena berada di dalam tautan.
+  const [diarahkan, setDiarahkan] = useState(false);
+  const [difokus, setDifokus] = useState(false);
   const Ikon = IKON_ARAH[sel.selisih.arah];
   const idRiwayat = `riwayat-${sel.kunci}`;
   const pemicu = sel.kunci === 'sesiBelumDiisi'
@@ -37,7 +51,13 @@ const Sel = ({ sel, indeks, onSesi }) => {
     : { component: Link, to: RUTE_ABSENSI };
 
   return (
-    <Box {...pemicu} aria-describedby={idRiwayat} sx={gayaSel(indeks)}>
+    <Box
+      {...pemicu}
+      aria-describedby={idRiwayat}
+      onFocus={(e) => setDifokus(fokusPapanKetik(e.target))}
+      onBlur={() => setDifokus(false)}
+      sx={gayaSel(indeks)}
+    >
       <Box component="span" sx={{ position: 'absolute', top: 16, right: 'clamp(10px, 1.4vw, 24px)', [PONSEL]: { top: 30, right: 8 } }}>
         <Sparkline seri={sel.seri} />
       </Box>
@@ -50,15 +70,24 @@ const Sel = ({ sel, indeks, onSesi }) => {
           {ponsel ? sel.satuanRingkas : sel.satuan}
         </Typography>
       </Box>
-      <Typography
-        variant="body2"
-        component="span"
-        sx={(t) => ({ display: 'flex', alignItems: 'flex-start', gap: 0.5, mt: 1, color: t.admin.warna.tinta700 })}
+      <Tooltip
+        title={sel.catatan ?? ''}
+        open={Boolean(sel.catatan) && (diarahkan || difokus)}
+        onOpen={() => setDiarahkan(true)}
+        onClose={() => setDiarahkan(false)}
+        describeChild
+        disableTouchListener
       >
-        {Ikon && <Box component="span" aria-hidden sx={{ display: 'inline-flex', pt: '3px' }}><Ikon size={15} stroke={1.6} /></Box>}
-        {sel.selisih.teks}
-      </Typography>
-      <span id={idRiwayat} hidden>{sel.seri.map((s) => s.teks).join(', ')}</span>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={(t) => ({ display: 'flex', alignItems: 'flex-start', gap: 0.5, mt: 1, color: t.admin.warna.tinta700 })}
+        >
+          {Ikon && <Box component="span" aria-hidden sx={{ display: 'inline-flex', pt: '3px' }}><Ikon size={15} stroke={1.6} /></Box>}
+          {sel.selisih.teks}
+        </Typography>
+      </Tooltip>
+      <span id={idRiwayat} hidden>{[sel.catatan, ...sel.seri.map((s) => s.teks)].filter(Boolean).join(', ')}</span>
     </Box>
   );
 };

@@ -111,13 +111,18 @@ describe('A: ringkasan', () => {
     assert.equal(penyebutHadir({ muridWajib: 30, muridTerdaftar: 40 }), 30);
   });
 
-  it('temuan 11: hari belum selesai ditandai sementara; "Tanpa keterangan" tidak dibandingkan', () => {
+  it('hari belum lengkap: teks persis desain untuk keempat angka; catatan hanya di luar teks kartu', () => {
     const sel = susunSel(petakanRingkasan(badanRingkasan({ hari_ini: hari('2027-01-25', { lengkap: false }) })));
-    assert.deepEqual(sel[1].selisih, { arah: null, teks: 'belum lengkap' });
-    assert.equal(sel[0].selisih.teks, 'turun 0,4 poin dari Senin lalu, sementara');
-    assert.equal(sel[2].selisih.teks, 'naik 8 dari Senin lalu, sementara');
-    const pembanding = susunSel(petakanRingkasan(badanRingkasan({ pembanding: hari('2027-01-18', { lengkap: false }) })));
-    assert.deepEqual(pembanding[0].selisih, { arah: null, teks: 'Data Senin lalu belum lengkap' });
+    assert.deepEqual(sel.map((x) => x.selisih.teks), [
+      'turun 0,4 poin dari Senin lalu', 'turun 3 dari Senin lalu', 'naik 8 dari Senin lalu', 'naik 1 dari Senin lalu',
+    ]);
+    assert.deepEqual(sel.map((x) => x.catatan), Array(4).fill('Angka hari ini belum final'));
+    // Titik sparkline: hanya hari yang belum lengkap (hari ini) yang membawa catatan.
+    const seri = susunSel(petakanRingkasan(badanRingkasan({ seri: [hari('2027-01-18'), hari('2027-01-25', { lengkap: false })] })))[0].seri;
+    assert.deepEqual(seri.map((t) => t.catatan), [null, 'Angka hari ini belum final']);
+    assert.equal(seri[1].teks, 'Sen 25: 91,7%');
+    // Hari lengkap: tanpa catatan.
+    for (const x of susunSel(petakanRingkasan(badanRingkasan()))) assert.equal(x.catatan, null);
   });
 
   it('selisih Hadir membandingkan persentase terhadap murid wajib harinya; tanpa murid wajib kosong', () => {
@@ -141,6 +146,36 @@ describe('A: ringkasan', () => {
     for (const s of libur) assert.deepEqual([s.nilai, s.satuan, s.selisih.arah, s.seri.length], ['-', 'hari libur', null, 0]);
     const tanpaData = susunSel(petakanRingkasan(badanRingkasan({ hari_ini: { ...kosong, tanggal: '2027-01-25', hari_sekolah: true } })));
     for (const s of tanpaData) assert.deepEqual([s.nilai, s.selisih.teks], ['-', 'Belum ada data hari ini']);
+  });
+
+  it('hari Ekstrakurikuler: kehadiran "tidak wajib hadir", sel sesi beserta riwayatnya tetap tampil', () => {
+    // Backend: hari_sekolah false dan angka kehadiran null, tetapi sesi_* berisi.
+    const ekskul = (tanggal, lebih) => hari(tanggal, {
+      hari_sekolah: false, murid_wajib: null, hadir_termasuk_terlambat: null, terlambat: null, sakit: null, izin: null,
+      tanpa_keterangan: null, belum_tercatat: null, sesi_wajib: 12, sesi_berakhir: 6, sesi_terisi: 3, sesi_belum_diisi: 3, ...lebih,
+    });
+    const sel = susunSel(petakanRingkasan(badanRingkasan({
+      hari_ini: ekskul('2027-01-25', { lengkap: false }),
+      seri: [ekskul('2027-01-23', { sesi_belum_diisi: 1 }), ekskul('2027-01-25')],
+      pembanding: ekskul('2027-01-18', { sesi_belum_diisi: 1 }),
+    })));
+    for (const s of sel.slice(0, 3)) {
+      assert.deepEqual([s.nilai, s.satuan, s.satuanRingkas, s.selisih.teks], ['-', '', '', 'Tidak wajib hadir hari ini'], s.kunci);
+      assert.deepEqual(s.seri.map((t) => t.nilai), [null, null], s.kunci);
+    }
+    const sesi = sel[3];
+    assert.deepEqual([sesi.nilai, sesi.satuan, sesi.satuanRingkas], ['3', 'dari 12 sesi', 'sesi']);
+    assert.deepEqual(sesi.selisih, { arah: 'naik', teks: 'naik 2 dari Senin lalu' });
+    assert.deepEqual(sel.map((x) => Boolean(x.catatan)), [false, false, false, true], 'catatan hanya untuk angka yang tampil');
+    assert.deepEqual(sesi.seri.map((t) => t.nilai), [1, 3]);
+    assert.equal(sesi.seri[0].teks, 'Sab 23: 1 sesi');
+  });
+
+  it('tidak wajib hadir: sel sesi tanpa hitungan "belum diisi" tidak disebut libur', () => {
+    const sel = susunSel(petakanRingkasan(badanRingkasan({
+      hari_ini: hari('2027-01-25', { hari_sekolah: false, sesi_wajib: 0, sesi_belum_diisi: null }),
+    })));
+    assert.deepEqual([sel[3].nilai, sel[3].satuan, sel[3].selisih.teks], ['-', '', 'Belum ada data hari ini']);
   });
 
   it('garis: hari tanpa data meninggalkan celah, seri kosong tidak digambar', () => {
