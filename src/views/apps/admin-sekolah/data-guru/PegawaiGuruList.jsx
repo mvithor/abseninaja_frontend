@@ -25,6 +25,7 @@ import DialogNonaktif from 'src/apps/pegawai-status/DialogNonaktif';
 import useNonaktifkanPegawai from 'src/apps/pegawai-status/useNonaktifkanPegawai';
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchPegawaiGuru = async () => {
   try {
@@ -84,6 +85,7 @@ const PegawaiGuruList = () => {
     },
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['pegawaiGuru'] });
+      muatUlangDasborGuru(queryClient);
       const hasil = dialogHapus.catatBerhasil(data, {
         idSasaran: variables.id,
         nama: variables.nama,

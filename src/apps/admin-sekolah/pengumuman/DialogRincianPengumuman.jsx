@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import { Box, Button, CircularProgress } from '@mui/material';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { jagaMutasiSesi } from '../../../utils/cacheSesi.js';
@@ -56,14 +57,21 @@ function useRenderUlangPada(waktu) {
 const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
   const zona = useSchoolTimezone();
   const queryClient = useQueryClient();
+  const userId = useSelector((state) => state.user?.userId);
+  const sekolahId = useSelector((state) => state.user?.sekolahId);
   const [konfirmasi, setKonfirmasi] = useState(null);
   const [tindakanKonfirmasi, setTindakanKonfirmasi] = useState('batalkan');
   const [berhasil, setBerhasil] = useState('');
   const [galatTindakan, setGalatTindakan] = useState('');
   const sedangJalan = useRef(false);
 
-  const rincian = useQuery({ ...opsiRincian(axiosInstance, id), enabled: open });
-  const data = rincian.data;
+  const rincian = useQuery({ ...opsiRincian(axiosInstance, { userId, sekolahId, id }), enabled: open });
+  const galat = rincian.isError ? petaGalat(rincian.error) : null;
+  const tertutup = Boolean(galat) && (galat.belumTersedia || galat.status === 403);
+  // Sama dengan kartu dan halaman: akses dicabut atau endpoint tidak ada berarti data lama dan tindakannya ikut ditutup.
+  const data = tertutup ? undefined : rincian.data;
+  // Konfirmasi yang sedang terbuka dibuang, supaya tidak muncul lagi saat akses pulih.
+  if (tertutup && konfirmasi !== null) setKonfirmasi(null);
   // Cakupan sudah diketahui dari daftar: nama tingkat diminta berbarengan dengan rincian, bukan sesudahnya.
   const tingkat = useQuery(opsiTingkat(axiosInstance, { enabled: open && (data?.cakupan ?? cakupanAwal) === 'tingkat' }));
 
@@ -142,7 +150,7 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
         )}
         {!data && rincian.isError && (
           <Box sx={{ py: '8px' }}>
-            <GalatIsian pesan={petaGalat(rincian.error).pesan} />
+            <GalatIsian pesan={galat.pesan} />
             <Button size="small" variant="text" onClick={() => rincian.refetch()} sx={{ ...AREA_SENTUH, mt: '8px' }}>Coba lagi</Button>
           </Box>
         )}

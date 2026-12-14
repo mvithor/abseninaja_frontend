@@ -218,7 +218,7 @@ describe('permintaan ke server', () => {
 
   it('daftar: satu GET tiga terbaru, tanpa rincian per butir', async () => {
     const k = klien({ data: [butirServer, { ...butirServer, id: 8 }, { ...butirServer, id: 9 }] });
-    assert.equal((await opsiDaftar(k).queryFn()).length, 3);
+    assert.equal((await opsiDaftar(k, {}).queryFn()).length, 3);
     assert.deepEqual(k.catat, [['get', `${JALUR_PENGUMUMAN}?halaman=1&per_halaman=3`]]);
   });
 
@@ -232,7 +232,7 @@ describe('permintaan ke server', () => {
     const k = klien({ data: { ...butirServer, total: 1, diantrekan: 2 } });
     // Batalkan dan tarik butuh bukti status akhirnya.
     const bukti = (status) => klien({ data: { id: 7, status } });
-    await opsiRincian(k, 7).queryFn();
+    await opsiRincian(k, { id: 7 }).queryFn();
     const batal = bukti('dibatalkan');
     const tarik = bukti('ditarik');
     await jalankanTindakan(batal, 'batalkan', 7);
@@ -339,7 +339,7 @@ describe('T4 dan BATAS_HARIAN', () => {
       assert.equal(hasil.belumTersedia, false, JSON.stringify(data));
       assert.doesNotMatch(hasil.pesan, /belum tersedia|belum ada di server/i);
     }
-    assert.equal(opsiDaftar({}).refetchOnWindowFocus({ state: { error: galatHttp(404, { msg: 'x' }) } }), true);
+    assert.equal(opsiDaftar({}, {}).refetchOnWindowFocus({ state: { error: galatHttp(404, { msg: 'x' }) } }), true);
   });
 
   it('batas harian menyebut hari pengiriman, bukan hari ini', () => {

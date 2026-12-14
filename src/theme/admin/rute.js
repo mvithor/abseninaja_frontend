@@ -16,7 +16,13 @@ export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
  */
 export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN, RUTE_PENGUMUMAN, RUTE_SESI]);
 
-export const rapikanJalur = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
+const tanpaGarisAkhir = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
+
+/**
+ * Jalur untuk DICOCOKKAN dengan daftar rute: React Router tidak membedakan huruf besar, jadi di sini juga tidak.
+ * Jangan dipakai untuk menyusun alamat atau mengambil id.
+ */
+export const rapikanJalur = (jalur) => tanpaGarisAkhir(jalur).toLowerCase();
 
 const diBawah = (jalur, akar) => jalur === akar || jalur.startsWith(`${akar}/`);
 
@@ -37,6 +43,7 @@ export const pakaiIsiDesain = (jalur) => RUTE_ISI_DESAIN.includes(rapikanJalur(j
  * sama ('') sehingga perilakunya tidak berubah.
  */
 export const kunciHalaman = (jalur) => {
-  const rapi = rapikanJalur(jalur);
-  return /\/(edit|detail)\/[^/]+$/.test(rapi) ? rapi : '';
+  // Huruf pada id dipertahankan: dua rekaman yang idnya beda huruf besar tidak boleh berbagi kunci.
+  const cocok = /^(.*\/(?:edit|detail)\/)([^/]+)$/i.exec(tanpaGarisAkhir(jalur));
+  return cocok ? `${cocok[1].toLowerCase()}${cocok[2]}` : '';
 };

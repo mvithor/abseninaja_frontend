@@ -11,6 +11,7 @@ import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { isiKacaRingan } from "src/components/glass/glassGaya";
 import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const SlotRow = ({
   namaHari,
@@ -430,6 +431,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     onSuccess: (res) => {
       setSuccess(res.msg);
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+      muatUlangAngkaDasbor(queryClient);
       setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 2500);
     },
     onError: (err) => {

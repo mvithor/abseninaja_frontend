@@ -9,7 +9,7 @@ import axiosInstance from '../../../utils/axiosInstance.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import useHalamanUrl from '../../pengumuman/useHalamanUrl.js';
 import { CATATAN_PENYEBARAN, LABEL_STATUS, formatAngka, petaGalat } from './aturan.js';
-import { PER_HALAMAN, opsiHalaman, selangMengirim } from './api.js';
+import { PER_HALAMAN, opsiHalaman, selangDaftar } from './api.js';
 import useDialogPengumuman from './useDialogPengumuman.jsx';
 import TabelPengumuman from './TabelPengumuman.jsx';
 import Kartu, { DataUsang, Keterangan } from '../dasbor/umum/Kartu.jsx';
@@ -51,7 +51,7 @@ const IsiHalaman = () => {
 
   const kueri = useQuery({
     ...opsiHalaman(axiosInstance, { userId, sekolahId, status, halaman }),
-    refetchInterval: (k) => selangMengirim(k.state.data?.butir, mengirimSejak),
+    refetchInterval: (k) => selangDaftar(k.state.error, k.state.data?.butir, mengirimSejak),
   });
   const galat = kueri.isError ? petaGalat(kueri.error) : null;
   const tertutup = Boolean(galat) && (galat.belumTersedia || galat.status === 403);

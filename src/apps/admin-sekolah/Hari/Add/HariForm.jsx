@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, InputAdornment, MenuItem } from "@mui/material";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IconCalendarEvent } from "@tabler/icons-react";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -12,6 +12,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
 import PemberitahuanAgenda from "../PemberitahuanAgenda";
 import { KATEGORI_HARI, TIPE_HARI_POLA, badanTambahHari } from "../aturanHari.js";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const isAktifOptions = [
     { value: 'true', label: "Aktif" },
@@ -20,6 +21,7 @@ const isAktifOptions = [
 
 const HariForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     const [formState, setFormState] = useState({
         nama_hari: '',
@@ -37,6 +39,7 @@ const HariForm = ({ setSuccess, setError }) => {
         },
         onSuccess: (data) => {
             setSuccess(data.msg);
+            muatUlangAngkaDasbor(queryClient);
             setError("");
             setTimeout(() => navigate("/dashboard/admin-sekolah/hari"), 3000);
         },

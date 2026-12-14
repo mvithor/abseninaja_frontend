@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PegawaiGuruEditForm from "src/apps/admin-sekolah/data-guru/Edit/PegawaiEditForm";
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const toISODateOnly = (value) => {
   // backend contoh: "1984-08-03" (date only)
@@ -102,6 +103,7 @@ const PegawaiGuruEdit = () => {
       setSuccess(res.msg || "Data pegawai berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["PegawaiGuru", id] });
       queryClient.invalidateQueries({ queryKey: ["pegawaiGuru"] });
+      muatUlangDasborGuru(queryClient);
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/pegawai/guru");
       }, 1500);

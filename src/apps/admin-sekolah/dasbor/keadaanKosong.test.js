@@ -315,7 +315,7 @@ describe('render nyata tiap keadaan', () => {
     [['dasbor', 'ringkasan', HARI_INI], { tanggal: HARI_INI, hariIni, seri, pembanding: null, ...lainRingkasan }],
     [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, ...kehadiran }],
     [['dasbor', 'peta', HARI_INI], peta],
-    [['pengumuman-admin', 'daftar'], pengumuman],
+    [['pengumuman-admin', 'daftar', 'terbaru', 'a', undefined], pengumuman],
   ]);
   const nol = hariSekarang({ hadir: 0, sakit: 0, izin: 0, tanpaKeterangan: 0, sesiWajib: null, sesiBelumDiisi: null });
 

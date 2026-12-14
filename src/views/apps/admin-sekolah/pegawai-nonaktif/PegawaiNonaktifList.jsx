@@ -13,6 +13,7 @@ import { pesanGalat } from 'src/apps/admin-sekolah/persona-penugasan/penugasan';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import axiosInstance from 'src/utils/axiosInstance';
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const PegawaiNonaktifList = () => {
   const queryClient = useQueryClient();
@@ -42,6 +43,7 @@ const PegawaiNonaktifList = () => {
     mutationFn: async (id) => (await axiosInstance.post(urlPegawai(id, 'aktifkan'))).data,
     onSuccess: (respons) => {
       KUNCI_TERDAMPAK.forEach((kunci) => queryClient.invalidateQueries({ queryKey: [kunci] }));
+      muatUlangDasborGuru(queryClient);
       setError('');
       setSuccess(respons.msg || 'Pegawai berhasil diaktifkan kembali.');
       setTarget(null);

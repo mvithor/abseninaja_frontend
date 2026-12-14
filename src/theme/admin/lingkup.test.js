@@ -64,6 +64,22 @@ describe('aturan rute', () => {
     assert.equal(kunciHalaman('/dashboard/admin-sekolah/siswa'), '');
     assert.equal(kunciHalaman('/dashboard/admin-sekolah'), '');
   });
+
+  // React Router tidak membedakan huruf besar, jadi alamat yang diketik berhuruf besar tetap membuka halamannya.
+  it('huruf besar pada alamat diperlakukan sama dengan huruf kecil, seperti React Router', () => {
+    for (const jalur of ['/dashboard/admin-sekolah/Sesi', '/Dashboard/Admin-Sekolah/PENGUMUMAN/', '/DASHBOARD/ADMIN-SEKOLAH']) {
+      assert.equal(pakaiKerangkaAdmin(jalur, 'admin sekolah'), true, jalur);
+      assert.equal(pakaiIsiDesain(jalur), true, jalur);
+    }
+    assert.equal(pakaiKerangkaAdmin('/Akun/Ganti-Password', 'admin sekolah'), true);
+    assert.equal(pakaiKerangkaAdmin('/dashboard/Admin-Kantin', 'admin sekolah'), false);
+  });
+
+  it('kunci halaman: huruf bagian tetap diabaikan, huruf pada id dipertahankan', () => {
+    assert.notEqual(kunciHalaman('/dashboard/admin-sekolah/siswa/edit/aB'), kunciHalaman('/dashboard/admin-sekolah/siswa/edit/Ab'));
+    assert.equal(kunciHalaman('/dashboard/admin-sekolah/Siswa/Edit/aB/'), '/dashboard/admin-sekolah/siswa/edit/aB');
+    assert.equal(kunciHalaman('/dashboard/admin-sekolah/kelas/DETAIL/Xy'), '/dashboard/admin-sekolah/kelas/detail/Xy');
+  });
 });
 
 describe('susunTemaAdmin', () => {

@@ -85,7 +85,7 @@ describe('halaman dasbor (render nyata)', () => {
   ];
   const LENGKAP = [
     ...DASAR,
-    [['pengumuman-admin', 'daftar'], [{
+    [['pengumuman-admin', 'daftar', 'terbaru', 'a', undefined], [{
       id: 1, judul: 'Pembagian rapor', tujuan: ['wali'], cakupan: 'semua', status: 'terkirim', terkirimAt: '2027-01-24T01:00:00Z',
       jadwalKirimAt: null, penerima: 1080, dibaca: 810,
     }]],

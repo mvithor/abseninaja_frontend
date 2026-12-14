@@ -9,7 +9,7 @@ import {
   MenuItem,
   Divider
 } from "@mui/material";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   IconLock,
   IconUser,
@@ -26,9 +26,11 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const PegawaiGuruForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [formState, setFormState] = useState({
@@ -75,6 +77,7 @@ const PegawaiGuruForm = ({ setSuccess, setError }) => {
         },
         onSuccess: (data) => {
             setSuccess(data.msg);
+            muatUlangDasborGuru(queryClient);
             setError("");
             setTimeout(() => navigate("/dashboard/admin-sekolah/pegawai/guru"), 3000);
         },
