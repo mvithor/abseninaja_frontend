@@ -328,6 +328,32 @@ export function keteranganStatus(butir, zona, sekarang = Date.now()) {
   }
 }
 
+/** Subjudul dialog rincian: status dengan tanggalnya, tanpa jumlah pembaca (ada di baris "Dibaca"). */
+export function subjudulRincian(butir, zona, sekarang = Date.now()) {
+  if (butir.status === 'terkirim') {
+    const tanggal = formatTanggal(butir.terkirimAt, zona, sekarang);
+    return tanggal ? `Terkirim ${tanggal}` : 'Terkirim';
+  }
+  if (butir.status === 'terjadwal') {
+    const waktu = formatWaktu(butir.jadwalKirimAt, zona, sekarang);
+    return waktu ? `Terjadwal ${waktu}` : 'Terjadwal';
+  }
+  return {
+    mengirim: 'Sedang dikirim', dibatalkan: 'Dibatalkan sebelum dikirim', ditarik: 'Ditarik dari aplikasi',
+  }[butir.status] ?? 'Status tidak diketahui';
+}
+
+/** "Wali murid dan murid, semua kelas". `namaTingkat`: kosong selama daftar tingkat belum termuat. */
+export function tujuanRinci(butir, namaTingkat) {
+  const siapa = butir.tujuan.map(labelTujuan).map((t, i) => (i === 0 ? t : t.toLowerCase()));
+  const gabung = siapa.length < 3 ? siapa.join(' dan ') : `${siapa.slice(0, -1).join(', ')}, dan ${siapa.at(-1)}`;
+  let cakupan = '';
+  if (butir.cakupan === 'semua') cakupan = 'semua kelas';
+  if (butir.cakupan === 'tingkat') cakupan = namaTingkat ? `kelas ${String(namaTingkat).replace(/^kelas\s+/i, '')}` : 'satu tingkat';
+  if (butir.cakupan === 'kelas') cakupan = butir.kelas.map((k) => k.nama).filter(Boolean).join(', ') || 'kelas tertentu';
+  return [gabung, cakupan].filter(Boolean).join(', ');
+}
+
 export const persenBaca = ({ penerima, dibaca }) => (penerima > 0 ? Math.min(100, Math.round((dibaca / penerima) * 100)) : 0);
 
 /** Tombol "Kirim ulang ke yang belum membaca": kapan tampil dan kapan boleh ditekan. */

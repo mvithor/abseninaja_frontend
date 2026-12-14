@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import {
   MAKS_HARI_JADWAL, MAKS_ISI, MAKS_JUDUL, MAKS_KELAS, bacaDaftar, bacaDiantrekan, bacaRincian, bentukBadan,
   buatPenyimpanKunciKirim, formatWaktu, galatBatas, hariIni, isianAwal, keIsoSekolah, keadaanKirimUlang, keteranganStatus,
-  kunciAcak, periksaPilihan, persenBaca, petaGalat, pilihanTampil, sasaranGalat, validasiIsian,
+  kunciAcak, periksaPilihan, persenBaca, petaGalat, pilihanTampil, sasaranGalat, subjudulRincian, tujuanRinci, validasiIsian,
 } from './aturan.js';
+import { saringOpsi } from '../dasbor/umum/opsiCari.js';
 import {
   JALUR_PENGUMUMAN, jalankanTindakan, kirimPengumuman, opsiDaftar, opsiRincian, ulangPengumuman,
 } from './api.js';
@@ -380,5 +381,35 @@ describe('T6: sasaran fokus galat', () => {
     assert.equal(sasaranGalat(simpul('akar', fieldset)), fieldset);
     assert.equal(sasaranGalat(simpul('akar')), null);
     assert.equal(sasaranGalat(null), null);
+  });
+});
+
+describe('dialog rincian: subjudul dan tujuan', () => {
+  const butir = { status: 'terkirim', terkirimAt: '2027-01-24T01:00:00Z', jadwalKirimAt: '2027-01-26T00:00:00Z', tujuan: ['wali'], cakupan: 'semua', kelas: [] };
+
+  it('status dengan tanggalnya', () => {
+    assert.equal(subjudulRincian(butir, 'Asia/Jakarta', SEKARANG), 'Terkirim 24 Jan');
+    assert.equal(subjudulRincian({ ...butir, status: 'terjadwal' }, 'Asia/Jakarta', SEKARANG), 'Terjadwal 26 Jan pukul 07.00');
+    assert.equal(subjudulRincian({ ...butir, status: 'mengirim' }, 'Asia/Jakarta', SEKARANG), 'Sedang dikirim');
+  });
+
+  it('tujuan digabung seperti kalimat, diikuti cakupannya', () => {
+    assert.equal(tujuanRinci(butir), 'Wali murid, semua kelas');
+    assert.equal(tujuanRinci({ ...butir, tujuan: ['wali', 'murid'], cakupan: 'tingkat' }, 'XII'), 'Wali murid dan murid, kelas XII');
+    assert.equal(tujuanRinci({ ...butir, tujuan: ['wali', 'murid', 'guru'], cakupan: 'kelas', kelas: [{ nama: 'X 1' }, { nama: 'X 2' }] }), 'Wali murid, murid, dan guru, X 1, X 2');
+  });
+});
+
+describe('cari di dropdown sasaran', () => {
+  const opsi = [
+    { nilai: 'semua', teks: 'Semua kelas (2)' }, { nilai: 't:1', jenis: 'grup', teks: 'Kelas X' }, { nilai: 'k:1', teks: 'X RPL 1' },
+    { nilai: 't:2', jenis: 'grup', teks: 'Kelas XI' }, { nilai: 'k:2', teks: 'XI DKV 1' },
+  ];
+
+  it('judul kelompok ikut hanya bila cocok atau punya anggota yang cocok', () => {
+    assert.deepEqual(saringOpsi(opsi, 'dkv').map((o) => o.nilai), ['t:2', 'k:2']);
+    assert.deepEqual(saringOpsi(opsi, 'kelas xi').map((o) => o.nilai), ['t:2']);
+    assert.equal(saringOpsi(opsi, '  ').length, 5);
+    assert.deepEqual(saringOpsi(opsi, 'zz'), []);
   });
 });

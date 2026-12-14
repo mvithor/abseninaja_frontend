@@ -211,17 +211,17 @@ describe('dialog rincian: tindakan menurut status', () => {
   // Komponen `DialogDasbor` tidak dijalankan: tombol dibaca dari prop `batal` dan `utama`-nya.
   const lembar = (pohon) => cariSemua(pohon, (_el, n) => n === 'DialogDasbor');
   const tombol = (pohon, indeks = 0) => Object.fromEntries(
-    cariSemua([lembar(pohon)[indeks].props.batal, lembar(pohon)[indeks].props.utama], (_el, n) => n === 'Button').map((el) => [teksPohon(el), el.props]),
+    cariSemua([lembar(pohon)[indeks].props.kiri, lembar(pohon)[indeks].props.batal, lembar(pohon)[indeks].props.utama], (_el, n) => n === 'Button').map((el) => [teksPohon(el), el.props]),
   );
 
   it('terjadwal hanya bisa dibatalkan, terkirim bisa ditarik dan dikirim ulang, status akhir tanpa tindakan', () => {
     data.status = 'terjadwal';
-    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup', 'Batalkan pengumuman']);
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Batalkan pengumuman', 'Tutup']);
     data.status = 'terkirim';
-    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup', 'Tarik pengumuman', 'Kirim ulang ke yang belum membaca']);
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tarik pengumuman', 'Tutup', 'Kirim ulang ke yang belum membaca']);
     // "Tarik" juga berlaku selagi pengumuman masih dikirim; kirim ulang belum.
     data.status = 'mengirim';
-    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup', 'Tarik pengumuman']);
+    assert.deepEqual(Object.keys(tombol(buka().render())), ['Tarik pengumuman', 'Tutup']);
     for (const status of ['dibatalkan', 'ditarik']) {
       data.status = status;
       assert.deepEqual(Object.keys(tombol(buka().render())), ['Tutup'], status);
@@ -432,7 +432,7 @@ describe('dialog rincian: konfirmasi, penguncian, dan sesi (T2, T6, M3, M4, M7)'
   const buka = () => renderDangkal(mod.rincian.default, { open: true, onClose: () => { ditutup += 1; }, id: 7 });
   const lembar = (dialog, i) => cariSemua(dialog.render(), (_el, k) => k === 'DialogDasbor')[i].props;
   const tombol = (dialog, i = 0) => Object.fromEntries(
-    cariSemua([lembar(dialog, i).batal, lembar(dialog, i).utama], (_el, k) => k === 'Button').map((el) => [teksPohon(el), el.props]),
+    cariSemua([lembar(dialog, i).kiri, lembar(dialog, i).batal, lembar(dialog, i).utama], (_el, k) => k === 'Button').map((el) => [teksPohon(el), el.props]),
   );
   const KASUS = [
     ['terjadwal', 'Batalkan pengumuman', 'Ya, batalkan', 'batalkan'],
@@ -476,7 +476,7 @@ describe('dialog rincian: konfirmasi, penguncian, dan sesi (T2, T6, M3, M4, M7)'
   });
 
   it('jawaban yang tiba sesudah sesi berganti diabaikan; sesi yang sama ditampilkan', async () => {
-    const hasil = (dialog) => teksPohon(cariSemua(dialog.render(), (el, k) => k === 'Typography' && el.props.role === 'status')[0]);
+    const hasil = (dialog) => teksPohon(cariSemua(dialog.render(), (el, k) => k === 'Box' && el.props.role === 'status')[0]);
     const sama = buka();
     sama.render();
     let konteks = await opsiMutasi.onMutate({ jenis: 'tarik' });

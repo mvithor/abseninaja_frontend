@@ -1,19 +1,21 @@
-// Rincian satu pengumuman (hal 10): isi, tujuan, status, pembaca per tujuan, kirim ulang, batalkan, dan tarik.
-// Isi ditampilkan sebagai teks polos.
+// Rincian satu pengumuman sesuai rancangan: isi, tujuan, dan pembaca, dengan kirim ulang. "Batalkan" dan "Tarik" tidak
+// ada di rancangan; dipertahankan sebagai tombol teks di kiri kaki. Isi ditampilkan sebagai teks polos.
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, Button, CircularProgress, Typography, useTheme } from '@mui/material';
+import { Box, Button, CircularProgress } from '@mui/material';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { jagaMutasiSesi } from '../../../utils/cacheSesi.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { opsiTingkat } from '../opsiDropdown.js';
 import {
-  formatAngka, formatWaktu, keadaanKirimUlang, keteranganStatus, labelTujuan, persenBaca, petaGalat,
+  formatAngka, formatWaktu, keadaanKirimUlang, persenBaca, petaGalat, subjudulRincian, tujuanRinci,
 } from './aturan.js';
 import { KUNCI_PENGUMUMAN, jalankanTindakan, opsiRincian } from './api.js';
 import DialogDasbor from '../dasbor/umum/DialogDasbor.jsx';
-import { GalatIsian, IkonStatus } from './Penanda.jsx';
+import { GalatIsian } from './Penanda.jsx';
+import { kotakInfo } from '../dasbor/umum/rancangan.js';
+import { PONSEL } from '../dasbor/umum/layar.js';
 import { AREA_SENTUH } from './gaya.js';
 
 const KONFIRMASI = {
@@ -41,33 +43,6 @@ const KONFIRMASI = {
 };
 const ID_KETERANGAN = 'pgm-ket-konfirmasi';
 
-const BatangBaca = ({ label, penerima, dibaca }) => {
-  const theme = useTheme();
-  const w = theme.admin.warna;
-  const persen = persenBaca({ penerima, dibaca });
-  const teks = `${formatAngka(dibaca)} dari ${formatAngka(penerima)} sudah membaca`;
-  return (
-    <Box sx={{ mt: 1.25 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
-        <Typography variant="subtitle2" component="span">{label}</Typography>
-        <Typography variant="body2" component="span" color="textSecondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>{teks}</Typography>
-      </Box>
-      <Box
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={persen}
-        aria-valuetext={teks}
-        sx={{ mt: 0.5, height: 8, borderRadius: '3px', overflow: 'hidden', bgcolor: w.kabut, border: `1px solid ${w.garis}` }}
-      >
-        <Box sx={{ height: '100%', width: `${persen}%`, bgcolor: w.utama }} />
-      </Box>
-    </Box>
-  );
-};
-BatangBaca.propTypes = { label: PropTypes.string.isRequired, penerima: PropTypes.number.isRequired, dibaca: PropTypes.number.isRequired };
-
 /** Merender ulang saat `waktu` tercapai, supaya tombol kirim ulang aktif tanpa memuat ulang halaman. */
 function useRenderUlangPada(waktu) {
   const [putaran, setPutaran] = useState(0);
@@ -79,8 +54,6 @@ function useRenderUlangPada(waktu) {
 }
 
 const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
-  const theme = useTheme();
-  const w = theme.admin.warna;
   const zona = useSchoolTimezone();
   const queryClient = useQueryClient();
   const [konfirmasi, setKonfirmasi] = useState(null);
@@ -125,18 +98,13 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
   const sibuk = mutasi.isPending;
   const putar = (jenis) => (sibuk && mutasi.variables?.jenis === jenis ? <CircularProgress size={16} color="inherit" /> : null);
 
-  let cakupan = '';
-  if (data?.cakupan === 'semua') cakupan = 'Semua';
-  if (data?.cakupan === 'tingkat') {
-    const nama = (Array.isArray(tingkat.data) ? tingkat.data : []).find((t) => t.id === data.tingkatId)?.nama_tingkat;
-    cakupan = nama ? `Tingkat ${nama}` : 'Satu tingkat';
-  }
-  if (data?.cakupan === 'kelas') cakupan = data.kelas.map((k) => k.nama).filter(Boolean).join(', ') || 'Kelas tertentu';
-
-  const berbaca = data && ['terkirim', 'mengirim', 'ditarik'].includes(data.status);
-  const netral = { borderColor: w.garis };
+  const namaTingkat = (Array.isArray(tingkat.data) ? tingkat.data : []).find((t) => t.id === data?.tingkatId)?.nama_tingkat;
+  // Terjadwal tanpa hitungan penerima belum punya angka baca yang berarti.
+  const berbaca = Boolean(data) && (['terkirim', 'mengirim', 'ditarik'].includes(data.status) || (data.status === 'terjadwal' && data.penerima > 0));
+  const persen = berbaca ? persenBaca(data) : 0;
   const teksKonfirmasi = KONFIRMASI[tindakanKonfirmasi];
   const sasaran = { judul: data?.judul ?? '', belum: Math.max((data?.penerima ?? 0) - (data?.dibaca ?? 0), 0) };
+  const tenang = data?.status === 'terjadwal' ? 'batalkan' : ['terkirim', 'mengirim'].includes(data?.status) && 'tarik';
 
   return (
     <>
@@ -145,77 +113,65 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
         onClose={onClose}
         sibuk={sibuk}
         judul={data?.judul || 'Rincian pengumuman'}
+        keterangan={data ? subjudulRincian(data, zona) : undefined}
         galat={galatTindakan ? <GalatIsian pesan={galatTindakan} /> : null}
-        batal={<Button variant="outlined" color="inherit" onClick={onClose} disabled={sibuk} sx={netral}>Tutup</Button>}
-        utama={(
-          <>
-            {data?.status === 'terjadwal' && (
-              <Button variant="outlined" color="inherit" sx={netral} disabled={sibuk} startIcon={putar('batalkan')} onClick={() => minta('batalkan')}>
-                Batalkan pengumuman
-              </Button>
-            )}
-            {['terkirim', 'mengirim'].includes(data?.status) && (
-              <Button variant="outlined" color="inherit" sx={netral} disabled={sibuk} startIcon={putar('tarik')} onClick={() => minta('tarik')}>
-                Tarik pengumuman
-              </Button>
-            )}
-            {ulang.tampil && (
-              <Button
-                variant="contained"
-                color="primary"
-                disabled={sibuk || !ulang.aktif}
-                startIcon={putar('kirimUlang')}
-                onClick={() => minta('kirimUlang')}
-              >
-                Kirim ulang ke yang belum membaca
-              </Button>
-            )}
-          </>
-        )}
+        kiri={tenang ? (
+          <Button variant="text" disabled={sibuk} startIcon={putar(tenang)} onClick={() => minta(tenang)}>
+            {tenang === 'batalkan' ? 'Batalkan pengumuman' : 'Tarik pengumuman'}
+          </Button>
+        ) : null}
+        batal={<Button variant="text" onClick={onClose} disabled={sibuk}>Tutup</Button>}
+        utama={ulang.tampil ? (
+          <Button variant="outlined" disabled={sibuk || !ulang.aktif} startIcon={putar('kirimUlang')} onClick={() => minta('kirimUlang')}>
+            Kirim ulang ke yang belum membaca
+          </Button>
+        ) : null}
       >
-        <Typography role="status" variant="subtitle2" component="p" sx={{ mb: berhasil ? 1.5 : 0 }}>{berhasil}</Typography>
+        <Box role="status" sx={{ mb: berhasil ? '12px' : 0, fontWeight: 600 }}>{berhasil}</Box>
 
         {!data && rincian.isPending && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress aria-label="Memuat rincian" /></Box>
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: '32px' }}><CircularProgress aria-label="Memuat rincian" /></Box>
         )}
         {!data && rincian.isError && (
-          <Box sx={{ py: 1 }}>
+          <Box sx={{ py: '8px' }}>
             <GalatIsian pesan={petaGalat(rincian.error).pesan} />
-            <Button size="small" variant="text" onClick={() => rincian.refetch()} sx={{ ...AREA_SENTUH, mt: 1 }}>Coba lagi</Button>
+            <Button size="small" variant="text" onClick={() => rincian.refetch()} sx={{ ...AREA_SENTUH, mt: '8px' }}>Coba lagi</Button>
           </Box>
         )}
 
         {data && (
           <>
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
-              <Box sx={{ mt: '3px' }}><IkonStatus status={data.status} /></Box>
-              <Typography variant="body2" color="textSecondary">
-                {keteranganStatus(data, zona)}
-              </Typography>
-            </Box>
-
-            <Typography variant="body2" sx={{ mt: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data.isi}</Typography>
-
-            <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 2, rowGap: 0.5, mt: 2, mb: 0 }}>
-              <Typography component="dt" variant="body2" color="textSecondary">Tujuan</Typography>
-              <Typography component="dd" variant="body2" sx={{ m: 0 }}>{data.tujuan.map(labelTujuan).join(', ')}</Typography>
-              <Typography component="dt" variant="body2" color="textSecondary">Cakupan</Typography>
-              <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{cakupan}</Typography>
-            </Box>
-
-            {berbaca && (
-              <Box sx={{ mt: 2, borderTop: `1px solid ${w.garis}`, borderRadius: 0, pt: 0.5 }}>
-                <BatangBaca label="Semua penerima" penerima={data.penerima} dibaca={data.dibaca} />
-                {data.perTujuan.map((p) => (
-                  <BatangBaca key={p.tujuan} label={labelTujuan(p.tujuan)} penerima={p.penerima} dibaca={p.dibaca} />
-                ))}
+            <Box sx={(t) => ({ ...kotakInfo(t), mt: 0 })}>
+              <Box component="small" sx={(t) => ({ display: 'block', mb: '6px', fontSize: '14px', color: t.admin.warna.tinta500 })}>Isi pengumuman</Box>
+              <Box component="span" sx={(t) => ({ display: 'block', fontSize: '15px', color: t.admin.warna.tinta700, whiteSpace: 'pre-wrap' })}>
+                {data.isi}
               </Box>
-            )}
+            </Box>
+
+            <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '10px 16px', m: '8px 0 0', [PONSEL]: { gridTemplateColumns: '104px 1fr', gap: '8px 12px' } }}>
+              <Box component="dt" sx={(t) => ({ color: t.admin.warna.tinta500 })}>Tujuan</Box>
+              <Box component="dd" sx={{ m: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{tujuanRinci(data, namaTingkat)}</Box>
+              {berbaca && (
+                <>
+                  <Box component="dt" sx={(t) => ({ color: t.admin.warna.tinta500 })}>Dibaca</Box>
+                  <Box component="dd" sx={{ m: 0, minWidth: 0 }}>
+                    {`${formatAngka(data.dibaca)} dari ${formatAngka(data.penerima)} (${persen}%)`}
+                    <Box
+                      role="img"
+                      aria-label={`${persen} persen sudah membaca`}
+                      sx={(t) => ({ height: 8, borderRadius: '4px', background: t.admin.merek[100], overflow: 'hidden', m: '8px 0 6px' })}
+                    >
+                      <Box sx={(t) => ({ height: '100%', width: `${persen}%`, borderRadius: '4px', background: t.admin.merek[500] })} />
+                    </Box>
+                  </Box>
+                </>
+              )}
+            </Box>
 
             {ulang.tampil && ulang.mulai !== null && (
-              <Typography variant="caption" component="p" color="textSecondary" sx={{ mt: 1.5 }}>
+              <Box sx={(t) => ({ mt: '12px', fontSize: '14px', color: t.admin.warna.tinta500 })}>
                 Bisa dikirim ulang mulai {formatWaktu(data.bolehKirimUlangPada, zona)}.
-              </Typography>
+              </Box>
             )}
           </>
         )}
@@ -225,10 +181,9 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
         open={open && konfirmasi !== null}
         onClose={() => setKonfirmasi(null)}
         judul={teksKonfirmasi.judul}
-        lebar={420}
         // Fokus awal pada tombol aman, yang dibacakan bersama keterangan akibatnya.
         batal={(
-          <Button autoFocus aria-describedby={ID_KETERANGAN} variant="outlined" color="inherit" onClick={() => setKonfirmasi(null)} sx={netral}>
+          <Button autoFocus aria-describedby={ID_KETERANGAN} variant="text" onClick={() => setKonfirmasi(null)}>
             Kembali
           </Button>
         )}
@@ -237,14 +192,14 @@ const DialogRincianPengumuman = ({ open, onClose, id, cakupanAwal }) => {
             variant="contained"
             onClick={() => jalankan(tindakanKonfirmasi)}
             sx={teksKonfirmasi.merusak
-              ? { backgroundColor: theme.admin.status.alpa, color: w.utamaTeks, '&:hover': { backgroundColor: theme.admin.status.alpa, filter: 'brightness(.92)' } }
+              ? (t) => ({ '&&&&': { background: t.admin.status.alpa, '&:hover': { background: t.admin.status.alpa, filter: 'brightness(.92)' } } })
               : undefined}
           >
             {teksKonfirmasi.tombol}
           </Button>
         )}
       >
-        <Typography id={ID_KETERANGAN} variant="body2" sx={{ overflowWrap: 'anywhere' }}>{teksKonfirmasi.keterangan(sasaran)}</Typography>
+        <Box id={ID_KETERANGAN} sx={{ overflowWrap: 'anywhere' }}>{teksKonfirmasi.keterangan(sasaran)}</Box>
       </DialogDasbor>
     </>
   );
