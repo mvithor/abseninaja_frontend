@@ -29,6 +29,7 @@ const Dropdown = ({
   const theme = useTheme();
   const tombolRef = useRef(null);
   const daftarRef = useRef(null);
+  const cariRef = useRef(null);
   const [posisi, setPosisi] = useState(null);
   const [kata, setKata] = useState('');
   const [aktif, setAktif] = useState(-1);
@@ -113,6 +114,8 @@ const Dropdown = ({
         transitionDuration={theme.admin?.kurangiGerak ? 0 : 120}
         marginThreshold={8}
         slotProps={{
+          // `autoFocus` React tidak berlaku pada daftar (div), dan jebakan fokus dialog baru selesai sesudah menu masuk.
+          transition: { onEntered: () => (cari ? cariRef : daftarRef).current?.focus() },
           paper: {
             sx: (t) => ({ width: posisi?.lebar, p: '6px', border: `1px solid ${t.admin.warna.garis}`, borderRadius: '12px' }),
           },
@@ -130,8 +133,8 @@ const Dropdown = ({
               <IconSearch size={16} stroke={1.6} aria-hidden="true" />
               <Box
                 component="input"
+                ref={cariRef}
                 type="text"
-                autoFocus
                 autoComplete="off"
                 value={kata}
                 placeholder={teksCari}
@@ -151,7 +154,8 @@ const Dropdown = ({
             id={`${id}-daftar`}
             role="listbox"
             tabIndex={-1}
-            autoFocus={!cari}
+            // Klik pada pilihan tidak memindahkan fokus dari kolom cari.
+            onMouseDown={(e) => e.preventDefault()}
             aria-label={label}
             aria-multiselectable={ganda || undefined}
             aria-activedescendant={cari ? undefined : aktifId}
