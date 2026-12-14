@@ -12,8 +12,13 @@ import { IkonStatus } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
 import Kartu from '../dasbor/umum/Kartu.jsx';
 import { useToast } from '../dasbor/umum/konteksToast.js';
+import { PONSEL } from '../dasbor/umum/layar.js';
 
 export const CATATAN_PENYEBARAN = 'Pengumuman disebar ke aplikasi wali murid, murid, dan guru.';
+
+// Sejajar judul di kolom 372 px (hal 10): tombol sedikit masuk ke ruang tepi kanan, seperti di gambar. Bila tetap tidak
+// muat (kolom lebih sempit), tombol turun; judul tidak dipotong.
+const TOMBOL_BUAT = Object.freeze({ ...AREA_SENTUH, px: 1, mr: -1, whiteSpace: 'nowrap', [PONSEL]: { mr: 0 } });
 
 const KartuPengumuman = () => {
   const theme = useTheme();
@@ -101,7 +106,7 @@ const KartuPengumuman = () => {
           aria-haspopup="dialog"
           disabled={belumTersedia || (daftar.isPending && !butir)}
           onClick={() => setBuat((lama) => ({ buka: true, urut: lama.urut + 1 }))}
-          sx={AREA_SENTUH}
+          sx={TOMBOL_BUAT}
         >
           Buat pengumuman
         </Button>
