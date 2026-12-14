@@ -88,8 +88,8 @@ const Formulir = ({ anak, jenis, timeZone, userId }) => {
       const res = await kirim.mutateAsync(fd);
       // Akun berganti selagi mengirim: jangan menyimpan atau menampilkan apa pun untuk akun yang baru.
       if (!masihSah()) return;
-      simpanIzinLokal(userId, res?.data || { id: `lokal-${Date.now()}`, tanggal_mulai: f.tanggal_mulai, tanggal_selesai: f.tanggal_selesai }, { jenis: jenisDipilih?.nama_status, nama_anak: anak.find((a) => a.id === f.siswa_id)?.nama });
-      navigate(`${URL_WALI}/izin`, { replace: true, state: { pesan: res?.msg || 'Perizinan berhasil diajukan.' } });
+      simpanIzinLokal(userId, res?.data || { id: `lokal-${Date.now()}`, tanggal_mulai: f.tanggal_mulai, tanggal_selesai: f.tanggal_selesai }, { jenis: jenisDipilih?.nama_status, nama_anak: anak.find((a) => a.id === f.siswa_id)?.nama, siswa_id: f.siswa_id });
+      navigate(`${URL_WALI}/izin?anak=${encodeURIComponent(f.siswa_id)}`, { replace: true, state: { pesan: res?.msg || 'Perizinan berhasil diajukan.' } });
     } catch (err) {
       if (!masihSah()) return;
       const daftar = daftarGalatServer(err);

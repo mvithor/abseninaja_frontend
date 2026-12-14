@@ -10,6 +10,7 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useNotifikasi, useNotifSummary, useTandaiNotif } from 'src/components/wali-mobile/useMobileWali';
 import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, TabPil } from 'src/apps/wali/pantau/komponen';
 import { URL_WALI } from 'src/apps/wali/navWali';
+import { tautanPengumuman } from 'src/apps/pengumuman/dataPengumuman';
 
 const JARAK = { xs: 2, lg: 2.5 };
 
@@ -22,7 +23,7 @@ const tujuanDeeplink = (deeplink) => {
 const ItemNotif = ({ n, timeZone, onBaca }) => {
   const navigate = useNavigate();
   const [buka, setBuka] = useState(false);
-  const tujuan = tujuanDeeplink(n.deeplink);
+  const tujuan = tautanPengumuman(n) || tujuanDeeplink(n.deeplink);
   const Ikon = n.type === 'TASK' ? IconClipboardList : IconInfoCircle;
   const klik = () => {
     if (!n.read_at) onBaca(n.id);

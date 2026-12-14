@@ -9,6 +9,7 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useRekapIzin, useRiwayatIzin } from 'src/components/wali-mobile/useMobileWali';
 import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, KotakAngka } from 'src/apps/wali/pantau/komponen';
 import { bacaIzinLokal, hapusIzinLokal } from 'src/apps/wali/pantau/izinLokal';
+import RiwayatPengajuan from 'src/apps/wali/izin/RiwayatPengajuan';
 import { URL_WALI } from 'src/apps/wali/navWali';
 
 const JARAK = { xs: 2, lg: 2.5 };
@@ -114,7 +115,7 @@ const IzinWali = () => {
   const bolehAjukan = qRekap.isSuccess;
 
   useEffect(() => {
-    if (location.state?.pesan) navigate(location.pathname, { replace: true, state: null });
+    if (location.state?.pesan) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
   }, [location, navigate]);
 
   return (
@@ -129,8 +130,7 @@ const IzinWali = () => {
               <Rekap />
             </Grid>
             <Grid size={{ xs: 12, lg: 7 }} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, alignContent: 'start' }}>
-              {bolehAjukan && <Terkirim />}
-              {bolehAjukan && <Riwayat />}
+              {bolehAjukan && <RiwayatPengajuan cadangan={<><Terkirim /><Riwayat /></>} />}
             </Grid>
           </Grid>
         )}
