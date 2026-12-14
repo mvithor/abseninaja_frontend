@@ -99,3 +99,17 @@ export function susunHitungan(data) {
     hariPola: angka(data?.hari_sekolah_pola),
   };
 }
+
+const PITA = [
+  ['90_100', 'Sangat baik', '90 atau lebih', 'hadir'], ['80_89', 'Baik', '80 sampai 89', 'sakit'],
+  ['70_79', 'Cukup', '70 sampai 79', 'terlambat'], ['di_bawah_70', 'Perlu pendampingan', 'di bawah 70', 'alpa'],
+];
+
+/** `meta.rata_gabungan` dan `meta.pita_gabungan` dari GET /guru/peringkat (seluruh guru, bukan satu halaman). */
+export function susunGabungan(meta) {
+  const pita = meta?.pita_gabungan;
+  return {
+    rata: Number.isFinite(meta?.rata_gabungan) ? meta.rata_gabungan : null,
+    pita: pita ? PITA.map(([kunci, label, ket, nada]) => ({ kunci, label, ket, nada, jumlah: Number.isFinite(pita[kunci]) ? pita[kunci] : null })) : null,
+  };
+}

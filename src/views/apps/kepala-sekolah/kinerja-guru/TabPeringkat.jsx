@@ -19,6 +19,8 @@ import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFo
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
 import KartuTab from './KartuTab';
+import SebaranNilai from './SebaranNilai';
+import { susunGabungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import KontrolRentang from './KontrolRentang';
 import KeteranganPeriode from './KeteranganPeriode';
 
@@ -147,10 +149,11 @@ const PanelCara = ({ cara }) => {
 PanelCara.propTypes = { cara: PropTypes.object.isRequired };
 
 export const IsiPeringkat = ({
-  isi, halaman, memuat, onHalaman,
+  isi, gabungan, halaman, memuat, onHalaman,
 }) => (
   <>
     <KeteranganPeriode periode={isi.periode} />
+    {isi.keadaan === 'ada' && gabungan && <SebaranNilai gabungan={gabungan} />}
     {isi.keadaan !== 'ada' && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT[isi.keadaan]}</Alert>}
     {isi.keadaan === 'ada' && (
       <>
@@ -178,7 +181,7 @@ export const IsiPeringkat = ({
   </>
 );
 IsiPeringkat.propTypes = {
-  isi: PropTypes.object.isRequired, halaman: PropTypes.number.isRequired, memuat: PropTypes.bool, onHalaman: PropTypes.func.isRequired,
+  isi: PropTypes.object.isRequired, gabungan: PropTypes.object, halaman: PropTypes.number.isRequired, memuat: PropTypes.bool, onHalaman: PropTypes.func.isRequired,
 };
 
 const TabPeringkat = ({
@@ -252,6 +255,7 @@ const TabPeringkat = ({
         anak={(data, meta) => (
           <IsiPeringkat
             isi={susunPeringkat({ data, meta }, { komponen, jabatanKecil })}
+            gabungan={susunGabungan(meta)}
             halaman={halaman}
             memuat={kueri.isFetching}
             onHalaman={setHalaman}

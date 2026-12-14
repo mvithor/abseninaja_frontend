@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { keteranganJumlah, susunPerKelas, susunTren } from '../aturanKepalaSekolah.js';
 import { muridHariIni } from './aturanRingkasan.js';
-import { garisMurid, jumlahHari, persenHadir, susunHitungan, susunKelas, umurTertua } from './aturanK1.js';
+import { garisMurid, jumlahHari, persenHadir, susunGabungan, susunHitungan, susunKelas, umurTertua } from './aturanK1.js';
 
 const HARI = { sifat: 'efektif', tanggal: '2026-12-15' };
 
@@ -104,5 +104,15 @@ describe('hitungan perlu perhatian', () => {
     assert.equal(h.puncak.nama, 'Senin');
     const kosong = susunHitungan({});
     assert.deepEqual([kosong.total, kosong.belum, kosong.persenDitangani, kosong.puncak, kosong.kelas.length], [null, null, null, null, 0]);
+  });
+});
+
+describe('rata-rata dan pita peringkat guru', () => {
+  it('dibaca dari meta; urutan pita tetap; tanpa bidangnya tidak ada angka karangan', () => {
+    const g = susunGabungan({ rata_gabungan: 86.4, pita_gabungan: { '90_100': 12, '80_89': 20, '70_79': 5, di_bawah_70: 0 } });
+    assert.equal(g.rata, 86.4);
+    assert.deepEqual(g.pita.map((p) => p.jumlah), [12, 20, 5, 0]);
+    assert.deepEqual(susunGabungan({}), { rata: null, pita: null });
+    assert.equal(susunGabungan({ rata_gabungan: null, pita_gabungan: { '90_100': 1 } }).pita[1].jumlah, null);
   });
 });
