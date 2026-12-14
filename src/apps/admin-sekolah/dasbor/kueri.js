@@ -3,11 +3,12 @@
 import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { opsiDaftarIzin, sesiAdminAktif } from '../opsiDaftarIzin.js';
-import { SELANG_SEGAR_MS, ambilAtauBelumTersedia, galatBentuk, hormati429, selangPenyegaran, ulangiMuat } from './sumber/muat.js';
+import { SELANG_SEGAR_MS, hormati429, selangPenyegaran, ulangiMuat } from './sumber/muat.js';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { tanggalDiZona } from './aturan/waktu.js';
 import { useSekarang } from './umum/layar.js';
-import { JALUR_SESI, petakanSesi } from './sumber/sesi.js';
+import { useDaftarSesi } from '../sesi/kueri.js';
+import { bentukKueriSesi } from './sumber/sesi.js';
 import { ambilJamPulang, ambilRingkasan } from './sumber/ringkasan.js';
 import { ambilPeta } from './sumber/peta.js';
 import { ambilKehadiran } from './sumber/statistik.js';
@@ -32,10 +33,8 @@ const segar = (queryKey, queryFn) => ({
   retry: false,
 });
 
-export const kueriSesi = (hariIni) => segar(['dasbor', 'sesi', hariIni], () => ambilAtauBelumTersedia(axiosInstance, JALUR_SESI, (badan) => {
-  if (!Array.isArray(badan?.data)) throw galatBentuk();
-  return { tanggal: badan.meta?.tanggal ?? null, daftar: petakanSesi(badan.data) };
-}));
+/** Daftar sesi hari ini: kunci yang sama dengan halaman Sesi Mengajar, jadi satu permintaan untuk semua blok. */
+export const useSesiHariIni = () => bentukKueriSesi(useDaftarSesi(null));
 export const kueriRingkasan = (hariIni) => segar(['dasbor', 'ringkasan', hariIni], () => ambilRingkasan(axiosInstance));
 /** Jam pulang untuk menentukan apakah hari sudah selesai: satu permintaan, dibaca ulang setiap kembali ke dasbor. */
 export const kueriJamPulang = {

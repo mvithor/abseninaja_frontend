@@ -2,6 +2,9 @@
 
 export const AKAR_ADMIN = '/dashboard/admin-sekolah';
 export const RUTE_PENGUMUMAN = `${AKAR_ADMIN}/pengumuman`;
+export const RUTE_SESI = `${AKAR_ADMIN}/sesi`;
+/** Halaman Sesi dengan panel rincian satu sesi terbuka. Hanya id di URL, tanpa nama. */
+export const tujuanSesi = (sesiId) => `${RUTE_SESI}?sesi=${encodeURIComponent(sesiId)}`;
 /** Halaman akun (ganti sandi) milik semua peran; admin sekolah membukanya di dalam kerangkanya sendiri. */
 export const AKAR_AKUN = '/akun';
 export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
@@ -11,7 +14,7 @@ export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
  * Halaman admin lain memakai gaya lama sampai jalurnya ditambahkan di sini. Kerangka (sidebar, bilah atas, drawer)
  * berlaku di semua halaman portal tanpa daftar ini.
  */
-export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN, RUTE_PENGUMUMAN]);
+export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN, RUTE_PENGUMUMAN, RUTE_SESI]);
 
 export const rapikanJalur = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
 

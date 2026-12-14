@@ -1,5 +1,4 @@
 // Susunan blok dasbor admin (hal 2): kepala, spanduk, agenda, penyiapan, ringkasan, lalu dua kolom (tindakan di kiri, gambaran di kanan).
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box } from '@mui/material';
 import { MEDIA } from '../../../theme/admin/token.js';
@@ -24,7 +23,6 @@ const JARAK = { gap: '28px', [PONSEL]: { gap: '18px' } };
 const kolom = { display: 'flex', flexDirection: 'column', minWidth: 0, ...JARAK };
 
 const IsiDasbor = () => {
-  const [dialogSesi, setDialogSesi] = useState(null);
   const penyiapan = usePenyiapan();
   const keadaan = useKeadaan();
   const { data: ringkasan, error: galatRingkasan } = useQuery(kueriRingkasan(useHariSekolah()));
@@ -42,7 +40,7 @@ const IsiDasbor = () => {
         <PanelPenyiapan penyiapan={untukPanel} />
         {berjalan && <PengingatPenyiapan penyiapan={penyiapan} jamDiperingatkan={peringatanJam} />}
         {peringatanJam && <SpandukJamSekolah />}
-        <Ringkasan onSesi={() => setDialogSesi({ sorot: null })} />
+        <Ringkasan />
         <Box
           sx={{
             display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'start', ...JARAK,
@@ -50,8 +48,8 @@ const IsiDasbor = () => {
           }}
         >
           <Box sx={kolom}>
-            <PerluDitindaklanjuti onLihatSesi={(sorot) => setDialogSesi({ sorot })} />
-            <SesiMengajar dialog={dialogSesi} onDialog={setDialogSesi} />
+            <PerluDitindaklanjuti />
+            <SesiMengajar />
           </Box>
           <Box sx={kolom}>
             <RincianKehadiran />

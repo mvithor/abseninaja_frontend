@@ -79,6 +79,8 @@ const VersiAplikasi = Loadable(lazy(() => import('../views/apps/super-admin/vers
 const DashboardAdminSekolah = Loadable(lazy(() => import('../views/dashboard/AdminSekolah')));
 // Pengumuman sekolah
 const AdminSekolahPengumuman = Loadable(lazy(() => import('../views/apps/admin-sekolah/pengumuman/PengumumanList')));
+// Sesi mengajar harian
+const AdminSekolahSesi = Loadable(lazy(() => import('../views/apps/admin-sekolah/sesi/SesiMengajarPage')));
 // Identitas Sekolah dan kop surat
 const IdentitasSekolah = Loadable(lazy(() => import('../views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah')));
 
@@ -526,6 +528,8 @@ const Router = [
                     { path: '', element: <DashboardAdminSekolah /> },
                     // Pengumuman sekolah
                     { path: 'pengumuman', element: <AdminSekolahPengumuman /> },
+                    // Sesi mengajar
+                    { path: 'sesi', element: <AdminSekolahSesi /> },
                     // Identitas Sekolah
                     { path: 'identitas-sekolah', element: <IdentitasSekolah /> },
                     // Absensi Siswa

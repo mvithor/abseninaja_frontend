@@ -3,8 +3,9 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Box, ButtonBase, Paper, Tooltip, Typography } from '@mui/material';
+import { Box, Paper, Tooltip, Typography } from '@mui/material';
 import { IconArrowDown, IconArrowUp, IconEqual } from '@tabler/icons-react';
+import { RUTE_SESI } from '../../../../theme/admin/rute.js';
 import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
 import { stripBelumAda, stripLibur } from '../aturan/keadaan.js';
 import { hariSelesai, susunSel } from '../sumber/ringkasan.js';
@@ -42,7 +43,7 @@ const fokusPapanKetik = (elemen) => {
   }
 };
 
-const Sel = ({ sel, indeks, onSesi }) => {
+export const Sel = ({ sel, indeks }) => {
   const ponsel = usePonsel();
   // Catatan "belum final" muncul saat baris selisih diarahkan, atau sel difokuskan lewat papan ketik: baris itu sendiri
   // tidak bisa difokuskan karena berada di dalam tautan.
@@ -50,13 +51,10 @@ const Sel = ({ sel, indeks, onSesi }) => {
   const [difokus, setDifokus] = useState(false);
   const Ikon = IKON_ARAH[sel.selisih.arah];
   const idRiwayat = `riwayat-${sel.kunci}`;
-  const pemicu = sel.kunci === 'sesiBelumDiisi'
-    ? { component: ButtonBase, onClick: onSesi, 'aria-haspopup': 'dialog' }
-    : { component: Link, to: RUTE_ABSENSI };
-
   return (
     <Box
-      {...pemicu}
+      component={Link}
+      to={sel.kunci === 'sesiBelumDiisi' ? RUTE_SESI : RUTE_ABSENSI}
       aria-describedby={idRiwayat}
       onFocus={(e) => setDifokus(fokusPapanKetik(e.target))}
       onBlur={() => setDifokus(false)}
@@ -96,7 +94,7 @@ const Sel = ({ sel, indeks, onSesi }) => {
   );
 };
 
-Sel.propTypes = { sel: PropTypes.object.isRequired, indeks: PropTypes.number.isRequired, onSesi: PropTypes.func.isRequired };
+Sel.propTypes = { sel: PropTypes.object.isRequired, indeks: PropTypes.number.isRequired };
 
 /** Sel tanpa angka (sekolah baru, menunggu absensi pertama, hari libur): bukan tautan, garis putus, dan keterangan. */
 export const SelKosong = ({ sel, indeks }) => (
@@ -125,7 +123,7 @@ const Kisi = ({ children }) => (
 );
 Kisi.propTypes = { children: PropTypes.node.isRequired };
 
-const Ringkasan = ({ onSesi }) => {
+const Ringkasan = () => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriRingkasan(hariIni));
   const jam = useQuery(kueriJamPulang);
@@ -144,7 +142,7 @@ const Ringkasan = ({ onSesi }) => {
           <Kisi>
             {susunSel(ringkasan, { selesai: !jam.isError && hariSelesai(ringkasan, jam.data, zona) }).map((sel, i) => (belum && !(sel.kunci === 'sesiBelumDiisi' && (keadaan.jadwalSelesai || ringkasan.hariIni.sesiWajib > 0))
               ? <SelKosong key={sel.kunci} sel={belum[i]} indeks={i} />
-              : <Sel key={sel.kunci} sel={sel} indeks={i} onSesi={onSesi} />))}
+              : <Sel key={sel.kunci} sel={sel} indeks={i} />))}
           </Kisi>
         );
       }}
@@ -157,7 +155,5 @@ const Ringkasan = ({ onSesi }) => {
     </Paper>
   );
 };
-
-Ringkasan.propTypes = { onSesi: PropTypes.func.isRequired };
 
 export default Ringkasan;

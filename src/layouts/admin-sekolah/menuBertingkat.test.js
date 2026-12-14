@@ -10,7 +10,7 @@ import { alihBuka, jejakMenu, jejakSimpul, jumlahSimpul } from './jejakMenu.js';
 import { menuDatar } from './pencarian.js';
 
 const AKAR = '/dashboard/admin-sekolah';
-// Ke-76 alamat yang ada di menu sebelum disusun ulang (disalin dari berkas menu lama), ditambah Pengumuman.
+// Ke-76 alamat yang ada di menu sebelum disusun ulang (disalin dari berkas menu lama), ditambah Pengumuman dan Sesi Mengajar.
 const ALAMAT = [
   '', 'identitas-sekolah', 'absensi-siswa', 'absensi', 'siswa', 'siswa/nonaktif', 'wali-siswa', 'alumni', 'generate-student-card',
   'pengaturan-jam', 'status-kehadiran', 'perizinan-pegawai', 'perizinan-siswa', 'pegawai/guru', 'pegawai/staf', 'pegawai/nonaktif',
@@ -22,7 +22,7 @@ const ALAMAT = [
   'agenda-akademik', 'laporan-kalender', 'tahun-ajaran', 'semester-ajaran', 'ppdb-overview', 'ppdb-period', 'ppdb-gelombang',
   'ppdb-jalur', 'ppdb-jalur-gelombang', 'ppdb-tahapan', 'ppdb-jadwal-tahapan', 'ppdb-panitia', 'ppdb-test-component',
   'ppdb-persyaratan-tes', 'ppdb-pendaftar', 'ppdb-berkas', 'ppdb-sesi-jadwal', 'ppdb-room', 'ppdb-sesi-room', 'ppdb-proctors',
-  'ppdb-peserta-tes', 'ppdb-nilai', 'ppdb-input-nilai', 'pengumuman',
+  'ppdb-peserta-tes', 'ppdb-nilai', 'ppdb-input-nilai', 'pengumuman', 'sesi',
 ].map((ekor) => (ekor ? `${AKAR}/${ekor}` : AKAR));
 
 const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai'] };
@@ -46,8 +46,8 @@ const cari = (menu, nama) => rata(menu).find((i) => i.title === nama);
 const kedalaman = (menu) => Math.max(0, ...menu.filter((i) => !i.subheader).map((i) => 1 + (i.children ? kedalaman(i.children) : 0)));
 
 describe('susunan yang disetujui', () => {
-  it('77 halaman masing-masing tampil tepat sekali dengan alamat lama', () => {
-    assert.equal(ALAMAT.length, 77);
+  it('78 halaman masing-masing tampil tepat sekali dengan alamat lama', () => {
+    assert.equal(ALAMAT.length, 78);
     assert.deepEqual(alamat(tampil()).toSorted(), ALAMAT.toSorted());
   });
 
