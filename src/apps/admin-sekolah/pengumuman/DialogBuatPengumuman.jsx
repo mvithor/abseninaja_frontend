@@ -25,6 +25,12 @@ import { kueriPeta } from '../dasbor/kueri.js';
 import { GalatIsian } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
 
+/**
+ * Kunci lama bisa dijawab server dengan catatan yang sudah dihentikan: tidak ada yang dikirim, jadi tidak boleh disebut
+ * terkirim.
+ */
+const DIHENTIKAN = Object.freeze({ ditarik: 'sudah ditarik', dibatalkan: 'sudah dibatalkan' });
+
 /** Gagal memuat pilihan tingkat atau kelas: pesan dan tombol coba lagi. */
 const GalatPilihan = ({ kueri, pesan }) => {
   // Saat luring kueri dijeda TanStack: bukan galat, tetapi daftarnya juga tidak akan datang.
@@ -47,6 +53,8 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const [galatServer, setGalatServer] = useState(null);
   const [galatPilihan, setGalatPilihan] = useState(null);
   const [fokusGalat, setFokusGalat] = useState(0);
+  // Catatan lama yang dijawab untuk badan ini: `{ status, badan }`.
+  const [dihentikan, setDihentikan] = useState(null);
   const isiRef = useRef(null);
   const sedangKirim = useRef(false);
 
@@ -56,6 +64,8 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     setIsian((lama) => ({ ...lama, ...perubahan }));
     setGalatServer(null);
     setGalatPilihan(null);
+    // Isian berubah berarti badan lain, dengan kuncinya sendiri.
+    setDihentikan(null);
   };
 
   const tingkat = useQuery(opsiTingkat(axiosInstance, { enabled: open }));
@@ -67,8 +77,13 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const mutasi = useMutation(jagaMutasiSesi({
     mutationFn: ({ badan, kunci }) => kirimPengumuman(axiosInstance, badan, kunci),
     onSuccess: (data, { badan }) => {
-      penyimpanKunci.lepas(badan);
       queryClient.invalidateQueries({ queryKey: [...KUNCI_DAFTAR] });
+      // Kuncinya disimpan: mengirim lagi tanpa memilih "pengumuman baru" tetap merujuk catatan yang sama.
+      if (Object.hasOwn(DIHENTIKAN, data?.status)) {
+        setDihentikan({ status: data.status, badan });
+        return;
+      }
+      penyimpanKunci.lepas(badan);
       onBerhasil(badan, data);
     },
     onError: (galat, { badan }) => {
@@ -93,6 +108,7 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     if (sedangKirim.current) return;
     setSudahCoba(true);
     setGalatServer(null);
+    setDihentikan(null);
     const ulang = penyimpanKunci.pernah(bentukBadan(isian, zona));
     if (Object.keys(validasiKirim(isian, { zona, ulang })).length > 0) {
       setFokusGalat((n) => n + 1);
@@ -110,6 +126,12 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     mutasi.mutate({ badan, kunci: penyimpanKunci.untuk(badan) });
   };
 
+  const kirimSebagaiBaru = () => {
+    if (sedangKirim.current) return;
+    penyimpanKunci.lepas(dihentikan.badan);
+    kirim();
+  };
+
   const galatLokal = sudahCoba
     ? validasiKirim(isian, { zona, ulang: penyimpanKunci.pernah(bentukBadan(isian, zona)) })
     : galatBatas(isian, { zona });
@@ -119,7 +141,8 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
     ?? (galatServer?.bidang === nama ? galatServer.pesan : undefined)
   );
   const idGalat = (nama) => (galatBidang(nama) ? `pgm-galat-${nama}` : undefined);
-  const galatUmum = galatServer && !galatServer.bidang ? galatServer.pesan : undefined;
+  let galatUmum = galatServer && !galatServer.bidang ? galatServer.pesan : undefined;
+  if (dihentikan) galatUmum = `Kiriman sebelumnya dengan isi yang sama ${DIHENTIKAN[dihentikan.status]}, jadi tidak ada yang dikirim sekarang.`;
 
   const terjadwal = isian.waktu === 'jadwal';
   const galatSasaran = galatBidang('cakupan') ?? galatBidang('tingkat') ?? galatBidang('kelas');
@@ -134,8 +157,13 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
       galat={galatUmum ? <GalatIsian pesan={galatUmum} /> : null}
       batal={<Button variant="text" onClick={onClose} disabled={mengirim}>Batal</Button>}
       utama={(
-        <Button variant="contained" onClick={kirim} disabled={mengirim} startIcon={mengirim ? <CircularProgress size={16} color="inherit" /> : null}>
-          Kirim pengumuman
+        <Button
+          variant="contained"
+          onClick={dihentikan ? kirimSebagaiBaru : kirim}
+          disabled={mengirim}
+          startIcon={mengirim ? <CircularProgress size={16} color="inherit" /> : null}
+        >
+          {dihentikan ? 'Kirim sebagai pengumuman baru' : 'Kirim pengumuman'}
         </Button>
       )}
     >
