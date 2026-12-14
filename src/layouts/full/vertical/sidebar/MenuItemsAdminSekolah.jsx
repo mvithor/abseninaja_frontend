@@ -3,7 +3,7 @@
 // rute. `navlabel` memulai grup; Dashboard berada sebelum grup pertama, tanpa label.
 import {
   IconBook2, IconBriefcase, IconBuilding, IconCalendarCheck, IconCalendarEvent, IconClipboardText, IconCoin,
-  IconDashboard, IconFileDownload, IconFileText, IconMessage, IconPoint, IconQrcode, IconSchool, IconSettings,
+  IconDashboard, IconDeviceDesktop, IconFileDownload, IconFileText, IconMessage, IconPoint, IconQrcode, IconSchool, IconSettings,
   IconStar, IconTrophy, IconVolume,
 } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
@@ -12,6 +12,7 @@ const MenuitemsAdminSekolah = [
   { id: uniqueId(), title: 'Dashboard', icon: IconDashboard, href: '/dashboard/admin-sekolah', chipColor: 'secondary' },
   { navlabel: true, subheader: 'Harian' },
   { id: uniqueId(), title: 'Absensi', icon: IconCalendarCheck, href: '/dashboard/admin-sekolah/absensi-siswa' },
+  { id: uniqueId(), title: 'Sesi Mengajar', icon: IconDeviceDesktop, href: '/dashboard/admin-sekolah/sesi' },
   { id: uniqueId(), title: 'Scan QR-Code', icon: IconQrcode, href: '/dashboard/admin-sekolah/absensi' },
   {
     id: uniqueId(),

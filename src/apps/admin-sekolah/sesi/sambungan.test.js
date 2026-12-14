@@ -1,0 +1,242 @@
+// Sambungan halaman Sesi Mengajar: menu dan rute, tanggal di URL, sesi yang dibuka, tombol pengingat, dan toast.
+// Bagian dalam komponen yang masih stub tidak diuji; yang dijaga adalah prop yang diterimanya.
+import { readFileSync } from 'node:fs';
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { RUTE_SESI, pakaiIsiDesain, pakaiKerangkaAdmin } from '../../../theme/admin/rute.js';
+import { susunMenuPortal } from '../../../layouts/full/vertical/sidebar/menuSekolah.js';
+import { kelompokkanMenu } from '../../../layouts/admin-sekolah/kelompokMenu.js';
+import { jejakMenu } from '../../../layouts/admin-sekolah/jejakMenu.js';
+import { menuDatar } from '../../../layouts/admin-sekolah/pencarian.js';
+
+const token = `x.${btoa(JSON.stringify({ exp: 4_000_000_000 })).replace(/=+$/, '')}.y`;
+const KINI = new Date('2027-01-25T04:30:00.000Z');
+
+let m;
+before(async () => {
+  m = await muatModulUji({
+    halaman: 'src/apps/admin-sekolah/sesi/HalamanSesi.jsx',
+    tombol: 'src/apps/admin-sekolah/sesi/TombolIngatkan.jsx',
+    penanda: 'src/apps/admin-sekolah/sesi/PenandaStatus.jsx',
+    toast: 'src/apps/admin-sekolah/sesi/ToastSesi.jsx',
+    menu: 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx',
+  }, {
+    tiruan: {
+      '^react-router-dom$': `
+        export const useSearchParams = () => [
+          new URLSearchParams(globalThis.__uji.search),
+          (ubah) => { globalThis.__uji.search = ubah(new URLSearchParams(globalThis.__uji.search)).toString(); },
+        ];`,
+      'utils/axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
+      'umum/layar\\.js$': `
+        export const PONSEL = '@media ponsel';
+        export const useSekarang = () => globalThis.__uji.sekarang;`,
+      'konteksToast\\.js$': `
+        export const useToast = () => (t) => globalThis.__uji.toast.push(t);
+        export const KonteksToast = { Provider: function Provider() { return null; } };`,
+    },
+  });
+});
+
+const pasang = ({ search = '', hasil = {}, pending = false } = {}) => {
+  const kueri = [];
+  const mutasi = [];
+  globalThis.__uji = {
+    search, sekarang: KINI, toast: [], mutasi, pending,
+    state: { user: { role: 'admin sekolah', accessToken: token, userId: 7, sekolahId: 's-1', sekolahNama: 'SMK Contoh', timezone_sekolah: 'Asia/Jakarta' } },
+    queryClient: { setQueriesData: () => {}, invalidateQueries: () => {} },
+    useQuery: (opsi) => { kueri.push(opsi); return globalThis.__uji.hasil; },
+    useMutation: (opsi) => ({ isPending: globalThis.__uji.pending, mutate: (sesi) => mutasi.push({ opsi, sesi }) }),
+    hasil: { data: undefined, isError: false, error: null, refetch: () => {}, ...hasil },
+  };
+  return { kueri, mutasi };
+};
+
+const sesi = (ubah = {}) => ({
+  sesiId: 's1', jamMulai: '07:00', jamSelesai: '08:30', kelas: { id: 1, nama: 'X RPL 1' }, mapel: { id: 3, nama: 'Matematika' },
+  guru: { pegawaiId: 9, nama: 'Sri Wahyuni, S.Pd.' }, status: 'belum_diisi', bisaDiingatkan: true, diingatkanPada: null,
+  bolehLagiPada: null, ...ubah,
+});
+const data = (tanggal = '2027-01-25') => ({
+  daftar: [sesi(), sesi({ sesiId: 's2' })],
+  meta: { tanggal, hariIni: '2027-01-25', zona: 'Asia/Jakarta', keadaan: 'ada', jeda: [] },
+});
+
+describe('menu dan rute', () => {
+  it('"Sesi Mengajar" di grup Harian tepat sesudah "Absensi", ikut pencarian dan jejak halaman', () => {
+    const menu = susunMenuPortal('admin-sekolah', m.menu.default, {});
+    const harian = kelompokkanMenu(menu).find((g) => g.label === 'Harian').items.map((i) => i.title);
+    assert.equal(harian[harian.indexOf('Absensi') + 1], 'Sesi Mengajar');
+    assert.deepEqual(menuDatar(menu).filter((i) => i.judul === 'Sesi Mengajar').map((i) => i.href), [RUTE_SESI]);
+    const jejak = jejakMenu(menu, RUTE_SESI);
+    assert.deepEqual([jejak.simpul.map((n) => n.title), jejak.persis], [['Sesi Mengajar'], true]);
+  });
+
+  it('rute di bawah penjaga admin sekolah, berkerangka dan berisi desain baru', () => {
+    assert.equal(RUTE_SESI, '/dashboard/admin-sekolah/sesi');
+    assert.equal(pakaiKerangkaAdmin(RUTE_SESI, 'admin sekolah'), true);
+    assert.equal(pakaiIsiDesain(RUTE_SESI), true);
+    const router = readFileSync(new URL('../../../routes/Router.jsx', import.meta.url), 'utf8');
+    const awal = router.indexOf("path: 'dashboard/admin-sekolah'");
+    const blok = router.slice(awal, router.indexOf("path: 'identitas-sekolah'", awal));
+    assert.match(blok, /allowedRoles=\{\['admin sekolah'\]\}/);
+    assert.match(blok, /path: 'sesi', element: <AdminSekolahSesi \/>/);
+  });
+});
+
+describe('HalamanSesi', () => {
+  const buka = (opsi) => {
+    const catatan = pasang(opsi);
+    const layar = renderDangkal(m.halaman.default);
+    const prop = (nama) => cariNama(layar.render(), nama).props;
+    return { ...catatan, layar, prop };
+  };
+
+  it('tanpa tanggal: satu permintaan untuk hari sekolah, kunci per akun dan sekolah', () => {
+    const { kueri, prop } = buka();
+    assert.equal(kueri.length, 1);
+    assert.deepEqual(kueri[0].queryKey, ['sesi-mengajar', 7, 's-1', 'daftar', `kini:${prop('NavigasiTanggal').tanggal}`]);
+    assert.equal(kueri[0].enabled, true);
+    assert.equal(prop('DaftarSesi').memuat, true);
+    assert.equal(prop('KepalaSesi').namaSekolah, 'SMK Contoh');
+    assert.equal(prop('PanelRincian').sesiId, null);
+  });
+
+  it('?tanggal= dipakai bila sah, diabaikan bila tidak', () => {
+    assert.equal(buka({ search: 'tanggal=2027-01-22' }).prop('NavigasiTanggal').tanggal, '2027-01-22');
+    for (const search of ['tanggal=2027-02-30', 'tanggal=besok', 'tanggal=']) {
+      assert.match(buka({ search }).kueri.at(-1).queryKey.at(-1), /^kini:/, search);
+    }
+  });
+
+  it('hari ini dari server; berpindah tanggal mengubah URL dan "hari ini" menghapusnya', () => {
+    const { prop } = buka({ search: 'lain=1', hasil: { data: data() } });
+    assert.equal(prop('NavigasiTanggal').hariIni, '2027-01-25');
+    assert.equal(prop('NavigasiTanggal').tanggal, '2027-01-25');
+    prop('NavigasiTanggal').onUbah('2027-01-22');
+    assert.equal(globalThis.__uji.search, 'lain=1&tanggal=2027-01-22');
+    prop('DaftarSesi').onUbahTanggal(null);
+    assert.equal(globalThis.__uji.search, 'lain=1');
+    prop('NavigasiTanggal').onUbah('2027-01-25');
+    assert.equal(globalThis.__uji.search, 'lain=1');
+  });
+
+  it('membuka rincian memberi panel baris awalnya; berpindah tanggal atau menutup melepasnya', () => {
+    const { prop } = buka({ hasil: { data: data() } });
+    prop('DaftarSesi').onBuka('s2');
+    assert.equal(prop('PanelRincian').sesiId, 's2');
+    assert.equal(prop('PanelRincian').sesiAwal.sesiId, 's2');
+    assert.equal(prop('PanelRincian').tanggal, '2027-01-25');
+    assert.equal(prop('PenyediaToastSesi').diSampingPanel, true);
+    prop('PanelRincian').onTutup();
+    assert.equal(prop('PanelRincian').sesiId, null);
+    assert.equal(prop('PenyediaToastSesi').diSampingPanel, false);
+
+    prop('DaftarSesi').onBuka('s1');
+    globalThis.__uji.search = 'tanggal=2027-01-22';
+    assert.equal(prop('PanelRincian').sesiId, null);
+    globalThis.__uji.search = '';
+    assert.equal(prop('PanelRincian').sesiId, null, 'kembali tidak membuka panel lagi');
+  });
+
+  it('penyegaran gagal mempertahankan data; akses dicabut atau endpoint tidak ada membuangnya', () => {
+    const gagal = (status) => buka({
+      hasil: { data: data(), isError: true, error: { response: { status, data: {}, headers: {} } } },
+    }).prop('DaftarSesi');
+    assert.ok(gagal(500).data);
+    assert.match(gagal(500).galat.pesan, /Data tidak berubah/);
+    assert.equal(gagal(403).data, undefined);
+    assert.equal(gagal(404).data, undefined);
+    assert.equal(gagal(404).memuat, false);
+  });
+});
+
+describe('TombolIngatkan', () => {
+  const pasangTombol = (ubah, opsi) => {
+    const catatan = pasang(opsi);
+    const layar = renderDangkal(m.tombol.default, { sesi: sesi(ubah), meta: data().meta });
+    return { ...catatan, layar };
+  };
+  let dihentikan = 0;
+  const tekan = (layar) => layar.render().props.onClick({ stopPropagation: () => { dihentikan += 1; } });
+
+  it('kirim sekali walau diketuk dua kali, tanpa membuka baris di bawahnya', () => {
+    const { layar, mutasi } = pasangTombol();
+    assert.equal(teksPohon(layar.render()), 'Ingatkan');
+    assert.equal(layar.render().props['aria-label'], 'Ingatkan Sri Wahyuni untuk sesi Matematika X RPL 1');
+    dihentikan = 0;
+    tekan(layar);
+    tekan(layar);
+    assert.equal(mutasi.length, 1);
+    assert.equal(mutasi[0].sesi.sesiId, 's1');
+    assert.equal(dihentikan, 2);
+  });
+
+  const selesaikan = async (mutasi, jalan, ...argumen) => {
+    const [{ opsi, sesi: s }] = mutasi;
+    const konteks = await opsi.onMutate(s);
+    opsi[jalan](...argumen, s, konteks);
+    return globalThis.__uji.toast;
+  };
+
+  it('toast berhasil, belum pasti, dan gagal', async () => {
+    const berhasil = pasangTombol();
+    tekan(berhasil.layar);
+    assert.deepEqual(await selesaikan(berhasil.mutasi, 'onSuccess', { dikirimPada: '2027-01-25T04:30:00.000Z', bolehLagiPada: '2027-01-25T05:00:00.000Z' }), [{
+      judul: 'Pengingat terkirim',
+      teks: 'Notifikasi ke Sri Wahyuni pukul 11:30. Pengingat berikutnya bisa dikirim pukul 12:00.',
+    }]);
+
+    const ragu = pasangTombol();
+    tekan(ragu.layar);
+    assert.equal((await selesaikan(ragu.mutasi, 'onSuccess', null))[0].judul, 'Pengingat belum pasti terkirim');
+
+    const gagal = pasangTombol();
+    tekan(gagal.layar);
+    const [t] = await selesaikan(gagal.mutasi, 'onError', { response: { status: 409, data: { kode: 'GURU_TANPA_AKUN' }, headers: {} } });
+    assert.equal(t.jenis, 'galat');
+    assert.match(t.teks, /belum punya akun/);
+  });
+
+  it('menunggu: menyebut jamnya, ketukan hanya memberi tahu batasnya', () => {
+    const { layar, mutasi } = pasangTombol({
+      bisaDiingatkan: false, diingatkanPada: '2027-01-25T04:12:00.000Z', bolehLagiPada: '2027-01-25T04:42:00.000Z',
+    });
+    assert.equal(teksPohon(layar.render()), 'Diingatkan 11:12');
+    assert.equal(layar.render().props['aria-disabled'], 'true');
+    assert.equal(
+      layar.render().props['aria-label'],
+      'Sudah diingatkan pukul 11:12. Bisa diingatkan lagi pukul 11:42, untuk sesi Matematika X RPL 1',
+    );
+    tekan(layar);
+    assert.equal(mutasi.length, 0);
+    assert.equal(globalThis.__uji.toast[0].teks, 'Sri Wahyuni sudah diingatkan pukul 11:12. Pengingat berikutnya bisa dikirim pukul 11:42.');
+  });
+
+  it('sedang mengirim, dan tanpa tombol bila tidak bisa diingatkan', () => {
+    assert.equal(teksPohon(pasangTombol({}, { pending: true }).layar.render()), 'Mengirim');
+    for (const ubah of [{ status: 'guru_berhalangan' }, { status: 'guru_nonaktif' }, { status: 'sudah_diisi' }, { bisaDiingatkan: false }]) {
+      assert.equal(pasangTombol(ubah).layar.render(), null, JSON.stringify(ubah));
+    }
+  });
+});
+
+describe('PenandaStatus dan toast halaman', () => {
+  it('label bawaan atau teks pengganti', () => {
+    pasang();
+    const gambar = (props) => teksPohon(renderDangkal(m.penanda.default, props).render());
+    assert.equal(gambar({ status: 'guru_berhalangan' }), 'Guru berhalangan');
+    assert.equal(gambar({ status: 'berlangsung', teks: 'Sekarang, 11:30', kecil: true }), 'Sekarang, 11:30');
+  });
+
+  it('lapisan toast baru dipasang ketika ada toast; paling banyak tiga', () => {
+    pasang();
+    const layar = renderDangkal(m.toast.PenyediaToastSesi, { children: 'isi' });
+    assert.equal(cariNama(layar.render(), 'Portal'), null);
+    const kirim = cariNama(layar.render(), 'Provider').props.value;
+    ['a', 'b', 'c', 'd'].forEach((judul) => kirim({ judul }));
+    const tumpukan = cariNama(layar.render(), 'Portal').props.children.props.children;
+    assert.deepEqual(tumpukan.map((t) => t.props.toast.judul), ['b', 'c', 'd']);
+  });
+});

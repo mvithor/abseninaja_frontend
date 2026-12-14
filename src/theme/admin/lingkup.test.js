@@ -48,11 +48,12 @@ describe('aturan rute', () => {
     for (const [, jalur] of boleh) assert.equal(pakaiKerangkaAdmin(`/${jalur}`, 'admin sekolah'), true, jalur);
   });
 
-  it('isi berdesain hanya di halaman dasbor dan Pengumuman, persis', () => {
+  it('isi berdesain hanya di halaman dasbor, Pengumuman, dan Sesi Mengajar, persis', () => {
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/pengumuman'), true);
-    for (const jalur of ['/dashboard/admin-sekolah/pengumuman/lain', '/dashboard/admin-sekolah/siswa', '/dashboard/admin-sekolah/absensi', '/dashboard/kepala-sekolah']) {
+    assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/sesi'), true);
+    for (const jalur of ['/dashboard/admin-sekolah/pengumuman/lain', '/dashboard/admin-sekolah/sesi/lain', '/dashboard/admin-sekolah/siswa', '/dashboard/admin-sekolah/absensi', '/dashboard/kepala-sekolah']) {
       assert.equal(pakaiIsiDesain(jalur), false, jalur);
     }
   });

@@ -42,7 +42,7 @@ describe('grup sidebar dan gerbang fitur', () => {
     const grup = kelompokkanMenu(menu);
     assert.deepEqual(grup.map((g) => [g.label, g.items.map((i) => i.title)]), [
       [null, ['Dashboard']],
-      ['Harian', ['Absensi', 'Scan QR-Code', 'Perizinan', 'Pengumuman']],
+      ['Harian', ['Absensi', 'Sesi Mengajar', 'Scan QR-Code', 'Perizinan', 'Pengumuman']],
       ['Data sekolah', ['Murid', 'Guru dan pegawai', 'Kelas dan jurusan']],
       ['Akademik', ['Pembelajaran', 'Ekstrakurikuler', 'Prestasi', 'Kalender akademik']],
       ['Layanan', ['Keuangan', 'Penerimaan murid baru', 'Laporan', 'Pengaturan']],
