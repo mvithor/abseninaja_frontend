@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
+import PropTypes from 'prop-types';
 import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { RUTE_SESI, pakaiIsiDesain, pakaiKerangkaAdmin } from '../../../theme/admin/rute.js';
 import { susunMenuPortal } from '../../../layouts/full/vertical/sidebar/menuSekolah.js';
@@ -18,6 +19,7 @@ let m;
 before(async () => {
   m = await muatModulUji({
     halaman: 'src/apps/admin-sekolah/sesi/HalamanSesi.jsx',
+    kepala: 'src/apps/admin-sekolah/sesi/KepalaSesi.jsx',
     tombol: 'src/apps/admin-sekolah/sesi/TombolIngatkan.jsx',
     penanda: 'src/apps/admin-sekolah/sesi/PenandaStatus.jsx',
     toast: 'src/apps/admin-sekolah/sesi/ToastSesi.jsx',
@@ -91,6 +93,16 @@ describe('menu dan rute', () => {
     const blok = router.slice(awal, router.indexOf("path: 'identitas-sekolah'", awal));
     assert.match(blok, /allowedRoles=\{\['admin sekolah'\]\}/);
     assert.match(blok, /path: 'sesi', element: <AdminSekolahSesi \/>/);
+  });
+});
+
+describe('KepalaSesi', () => {
+  it('nama sekolah boleh null (akun tanpa nama di konteks)', (t) => {
+    const peringatan = t.mock.method(console, 'error', () => {});
+    const props = { namaSekolah: null, meta: data().meta, daftar: [], galat: false, children: 'navigasi' };
+    PropTypes.checkPropTypes(m.kepala.default.propTypes, props, 'prop', 'KepalaSesi');
+    assert.deepEqual(peringatan.mock.calls.map((c) => c.arguments.join(' ')), []);
+    assert.doesNotMatch(teksPohon(renderDangkal(m.kepala.default, props).render()), /null/);
   });
 });
 

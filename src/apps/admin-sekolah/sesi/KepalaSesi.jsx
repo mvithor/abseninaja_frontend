@@ -7,7 +7,7 @@ import { subjudulSesi } from './aturan.js';
 import { bentukMeta, bentukSesi } from './bentuk.js';
 import { PONSEL, SEDANG } from './daftar/gayaDasar.js';
 
-const KepalaSesi = ({ namaSekolah, meta, daftar, galat, children }) => (
+const KepalaSesi = ({ namaSekolah = null, meta, daftar, galat, children }) => (
   <Box
     component="header"
     sx={{
@@ -32,7 +32,7 @@ const KepalaSesi = ({ namaSekolah, meta, daftar, galat, children }) => (
 );
 
 KepalaSesi.propTypes = {
-  namaSekolah: PropTypes.string.isRequired,
+  namaSekolah: PropTypes.string,
   meta: bentukMeta,
   daftar: PropTypes.arrayOf(bentukSesi),
   galat: PropTypes.bool.isRequired,
