@@ -15,7 +15,7 @@ import {
 } from '../sumber/sesi.js';
 import LapisanPopover from '../umum/LapisanPopover.jsx';
 import { useToast } from '../umum/konteksToast.js';
-import { Galat } from './DialogTolak.jsx';
+import { Galat } from '../umum/Isian.jsx';
 
 const IKON = { belum_diisi: IconClock, berlangsung: IconCircleDot, belum_mulai: IconCircle, terisi: IconCircleCheck, nonaktif: IconUserOff };
 const SEMPIT = '@container (max-width: 480px)';

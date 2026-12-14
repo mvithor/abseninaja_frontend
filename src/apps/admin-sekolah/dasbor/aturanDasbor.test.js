@@ -404,7 +404,7 @@ describe('antrean izin', () => {
 
   it('alasan tolak wajib; "Lainnya" wajib ditulis, maksimal 500', () => {
     assert.equal(validasiTolak({ alasan: '', tulisan: '' }).galat.alasan, 'Pilih satu alasan.');
-    assert.deepEqual(validasiTolak({ alasan: ALASAN_TOLAK[0], tulisan: 'x' }), { sah: true, galat: {}, catatan: 'Bukti belum lengkap' });
+    assert.deepEqual(validasiTolak({ alasan: ALASAN_TOLAK[0], tulisan: 'x' }), { sah: true, galat: {}, catatan: 'Surat atau bukti belum dilampirkan' });
     assert.equal(validasiTolak({ alasan: 'Lainnya', tulisan: '   ' }).sah, false);
     assert.equal(validasiTolak({ alasan: 'Lainnya', tulisan: 'a'.repeat(501) }).sah, false);
     assert.deepEqual(validasiTolak({ alasan: 'Lainnya', tulisan: ' surat tidak terbaca ' }).catatan, 'surat tidak terbaca');

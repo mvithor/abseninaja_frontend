@@ -1,19 +1,11 @@
 // Alasan tolak wajib dipilih; "Lainnya" wajib ditulis. Hasilnya dikirim sebagai `catatan_admin`.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Button, CircularProgress, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Typography } from '@mui/material';
-import { IconAlertCircle } from '@tabler/icons-react';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import { Box, Button, CircularProgress } from '@mui/material';
 import { ALASAN_LAINNYA, ALASAN_TOLAK, CATATAN_MAKS, validasiTolak } from '../sumber/izin.js';
 import DialogDasbor from '../umum/DialogDasbor.jsx';
-
-export const Galat = ({ children, id }) => (
-  <Box id={id} role="alert" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'error.main', mt: 1 }}>
-    <IconAlertCircle size={16} aria-hidden />
-    <Typography variant="body2" sx={{ color: 'error.main' }}>{children}</Typography>
-  </Box>
-);
-Galat.propTypes = { children: PropTypes.node.isRequired, id: PropTypes.string };
+import { Bidang, Galat, KartuPilih } from '../umum/Isian.jsx';
+import { isianKotak } from '../umum/rancangan.js';
 
 /** `sibuk`: sedang dikirim. `jeda`: server meminta menunggu (429); Batal tetap bisa. */
 const DialogTolak = ({ butir, sibuk, jeda, galatKirim, onBatal, onKirim }) => {
@@ -22,6 +14,7 @@ const DialogTolak = ({ butir, sibuk, jeda, galatKirim, onBatal, onKirim }) => {
   const [dicoba, setDicoba] = useState(false);
   const hasil = validasiTolak({ alasan, tulisan });
   const galat = dicoba ? hasil.galat : {};
+  const penerima = butir.jenis === 'murid' ? 'wali murid' : 'pegawai';
 
   const kirim = () => {
     setDicoba(true);
@@ -33,8 +26,8 @@ const DialogTolak = ({ butir, sibuk, jeda, galatKirim, onBatal, onKirim }) => {
       open
       onClose={onBatal}
       sibuk={sibuk}
-      judul="Tolak pengajuan izin"
-      keterangan={`${butir.nama} · ${butir.jenisIzin} ${butir.tanggalIzin}`}
+      judul={`Tolak izin ${butir.nama}`}
+      keterangan={`Alasan penolakan dikirim ke ${penerima} lewat aplikasi.`}
       batal={<Button variant="text" disabled={sibuk} onClick={onBatal}>Batal</Button>}
       utama={(
         <Button variant="contained" disabled={sibuk || jeda} onClick={kirim} startIcon={sibuk ? <CircularProgress size={16} color="inherit" /> : null}>
@@ -42,31 +35,32 @@ const DialogTolak = ({ butir, sibuk, jeda, galatKirim, onBatal, onKirim }) => {
         </Button>
       )}
     >
-      <FormControl component="fieldset" error={Boolean(galat.alasan)}>
-        <FormLabel component="legend">Alasan penolakan</FormLabel>
-        <RadioGroup name="alasan-tolak" value={alasan} onChange={(e) => setAlasan(e.target.value)}>
-          {ALASAN_TOLAK.map((pilihan) => <FormControlLabel key={pilihan} value={pilihan} control={<Radio />} label={pilihan} />)}
-        </RadioGroup>
-      </FormControl>
-      {galat.alasan && <Galat>{galat.alasan}</Galat>}
+      <Bidang label="Alasan" kelompok aria-describedby={galat.alasan ? 'tolak-galat-alasan' : undefined}>
+        {ALASAN_TOLAK.map((pilihan) => (
+          <KartuPilih key={pilihan} nama="alasan-tolak" nilai={pilihan} dipilih={alasan === pilihan} onUbah={() => setAlasan(pilihan)}>
+            {pilihan}
+          </KartuPilih>
+        ))}
+        <Galat id="tolak-galat-alasan">{galat.alasan}</Galat>
+      </Bidang>
       {alasan === ALASAN_LAINNYA && (
-        <Box sx={{ mt: 1.5 }}>
-          <CustomTextField
-            fullWidth
-            multiline
-            minRows={3}
+        <Bidang label="Tulis alasan" untuk="tolak-tulisan" penghitung={`${tulisan.length}/${CATATAN_MAKS}`}>
+          <Box
+            component="textarea"
+            id="tolak-tulisan"
+            autoFocus
+            maxLength={CATATAN_MAKS}
             value={tulisan}
             onChange={(e) => setTulisan(e.target.value)}
-            error={Boolean(galat.tulisan)}
-            slotProps={{ htmlInput: { maxLength: CATATAN_MAKS, 'aria-label': 'Tulis alasan' } }}
-            placeholder="Tulis alasannya"
-            helperText={`${tulisan.length}/${CATATAN_MAKS}`}
+            aria-invalid={Boolean(galat.tulisan)}
+            aria-describedby={galat.tulisan ? 'tolak-galat-tulisan' : undefined}
+            sx={(t) => ({ ...isianKotak(t), p: '10px 14px', minHeight: 96, resize: 'vertical' })}
           />
-          {galat.tulisan && <Galat>{galat.tulisan}</Galat>}
-        </Box>
+          <Galat id="tolak-galat-tulisan">{galat.tulisan}</Galat>
+        </Bidang>
       )}
-      {galatKirim && <Galat>{galatKirim}</Galat>}
-      {jeda && <Typography variant="body2" role="status" sx={{ mt: 1 }}>Tombol aktif lagi sebentar lagi.</Typography>}
+      <Galat>{galatKirim}</Galat>
+      {jeda && <Box role="status" sx={{ mt: '8px' }}>Tombol aktif lagi sebentar lagi.</Box>}
     </DialogDasbor>
   );
 };

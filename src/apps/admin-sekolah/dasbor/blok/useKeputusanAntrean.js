@@ -169,7 +169,9 @@ export default function useKeputusanAntrean(menunggu, diputuskan = '') {
       tokenRef.current.delete(butir.kunci);
       toast({
         judul: disetujui ? 'Izin disetujui' : 'Izin ditolak',
-        teks: disetujui ? teksDisetujui(butir, data) : `Pengajuan ${butir.nama} ditolak.`,
+        teks: disetujui
+          ? teksDisetujui(butir, data)
+          : `Alasan dikirim ke ${butir.jenis === 'murid' ? 'wali murid' : 'pegawai'} (${butir.nama}).`,
         aksi: c1 && Date.now() < c1.batas
           ? { label: 'Urungkan', sampai: c1.batas, jalankan: () => urungkan(butir, c1.token, c1.batas, generasi) }
           : null,

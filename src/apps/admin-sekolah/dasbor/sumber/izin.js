@@ -15,10 +15,10 @@ export const JENIS_IZIN = Object.freeze({
 
 export const jalurIzin = (jenis, id) => `${JENIS_IZIN[jenis].daftar}/${encodeURIComponent(id)}`;
 
-/** Pilihan alasan tolak. Desain tidak menyebut daftarnya; ubah di sini saja. */
+/** Pilihan alasan tolak menurut rancangan. */
 export const ALASAN_LAINNYA = 'Lainnya';
-export const ALASAN_TOLAK = Object.freeze(['Bukti belum lengkap', 'Tanggal tidak sesuai', 'Keterangan kurang jelas', ALASAN_LAINNYA]);
-export const CATATAN_MAKS = 500;
+export const ALASAN_TOLAK = Object.freeze(['Surat atau bukti belum dilampirkan', 'Tanggal tidak sesuai', ALASAN_LAINNYA]);
+export const CATATAN_MAKS = 200;
 
 /** `catatan` = isi `catatan_admin`. */
 export function validasiTolak({ alasan, tulisan }) {
@@ -26,7 +26,7 @@ export function validasiTolak({ alasan, tulisan }) {
   const teks = String(tulisan ?? '').trim();
   if (!ALASAN_TOLAK.includes(alasan)) galat.alasan = 'Pilih satu alasan.';
   else if (alasan === ALASAN_LAINNYA) {
-    if (!teks) galat.tulisan = 'Tulis alasannya.';
+    if (!teks) galat.tulisan = 'Alasan wajib diisi bila memilih Lainnya.';
     else if (teks.length > CATATAN_MAKS) galat.tulisan = `Paling banyak ${CATATAN_MAKS} karakter.`;
   }
   const sah = Object.keys(galat).length === 0;
