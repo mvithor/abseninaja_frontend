@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
 import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { RUTE_SESI, pakaiIsiDesain, pakaiKerangkaAdmin } from '../../../theme/admin/rute.js';
 import { susunMenuPortal } from '../../../layouts/full/vertical/sidebar/menuSekolah.js';
@@ -50,7 +51,7 @@ const pasang = ({ search = '', hasil = {}, pending = false } = {}) => {
   globalThis.__uji = {
     search, sekarang: KINI, toast: [], mutasi, pending,
     state: { user: { role: 'admin sekolah', accessToken: token, userId: 7, sekolahId: 's-1', sekolahNama: 'SMK Contoh', timezone_sekolah: 'Asia/Jakarta' } },
-    queryClient: { setQueriesData: () => {}, invalidateQueries: () => {} },
+    queryClient: { setQueriesData: () => {}, invalidateQueries: () => {}, removeQueries: () => {} },
     useQuery: (opsi) => { kueri.push(opsi); return globalThis.__uji.hasil; },
     useMutation: (opsi) => ({ isPending: globalThis.__uji.pending, mutate: (sesi) => mutasi.push({ opsi, sesi }) }),
     hasil: { data: undefined, isError: false, error: null, refetch: () => {}, ...hasil },
@@ -143,6 +144,38 @@ describe('HalamanSesi', () => {
     assert.equal(prop('PanelRincian').sesiId, null);
     globalThis.__uji.search = '';
     assert.equal(prop('PanelRincian').sesiId, null, 'kembali tidak membuka panel lagi');
+  });
+
+  it('akses daftar ditolak: panel dari baris menutup dan rincian di tembolok dibuang', () => {
+    for (const status of [403, 404]) {
+      const { prop, layar } = buka({ hasil: { data: data() } });
+      const klien = new QueryClient();
+      const rincian = ['sesi-mengajar', 7, 's-1', 'rincian', '2027-01-25', 's1'];
+      const lain = ['sesi-mengajar', 7, 's-1', 'daftar', '2027-01-22'];
+      klien.setQueryData(rincian, { rincian: { tidakHadir: [{ nama: 'Bunga' }] } });
+      klien.setQueryData(lain, { daftar: [] });
+      globalThis.__uji.queryClient = klien;
+      prop('DaftarSesi').onBuka('s1');
+      assert.equal(prop('PanelRincian').sesiId, 's1');
+      assert.ok(klien.getQueryData(rincian), 'selama akses ada, tembolok tidak disentuh');
+
+      const galat = { response: { status, data: {}, headers: {} } };
+      globalThis.__uji.hasil = { data: data(), isError: true, error: galat, refetch: () => {} };
+      assert.equal(cariNama(layar.render(), 'PanelRincian'), null, `${status}: panel dilepas, bukan sekadar digeser tutup`);
+      assert.equal(prop('PenyediaToastSesi').diSampingPanel, false);
+      assert.equal(klien.getQueryData(rincian), undefined, String(status));
+      assert.ok(klien.getQueryData(lain), 'hanya rincian yang dibuang');
+
+      globalThis.__uji.hasil = { data: data(), isError: false, error: null, refetch: () => {} };
+      assert.equal(prop('PanelRincian').sesiId, null, 'akses pulih tidak membuka panel sendiri');
+    }
+  });
+
+  it('penyegaran gagal biasa tidak menutup panel', () => {
+    const { prop } = buka({ hasil: { data: data() } });
+    prop('DaftarSesi').onBuka('s1');
+    globalThis.__uji.hasil = { data: data(), isError: true, error: { response: { status: 500, data: {}, headers: {} } } };
+    assert.equal(prop('PanelRincian').sesiId, 's1');
   });
 
   it('?sesi= membuka panel sesi itu begitu daftarnya ada; menutup panel membuang parameternya', () => {

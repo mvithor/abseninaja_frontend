@@ -1,4 +1,5 @@
 // Hook halaman Sesi Mengajar. Opsi kueri, kunci per akun dan sekolah, serta penyegarannya ada di api.js.
+import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from '../../../utils/axiosInstance.js';
@@ -7,7 +8,7 @@ import { jagaMutasiSesi } from '../../../utils/cacheSesi.js';
 import { sesiAdminAktif } from '../opsiDaftarIzin.js';
 import { tanggalDiZona } from '../dasbor/aturan/waktu.js';
 import { useSekarang } from '../dasbor/umum/layar.js';
-import { opsiDaftarSesi, opsiIngatkan, opsiRincianSesi } from './api.js';
+import { kunciRincianSesi, opsiDaftarSesi, opsiIngatkan, opsiRincianSesi } from './api.js';
 
 const useAkun = () => ({
   userId: useSelector((state) => state.user?.userId),
@@ -30,6 +31,15 @@ export function useRincianSesi(sesiId, tanggal) {
   const akun = useAkun();
   const hariSekolah = useHariSekolah();
   return useQuery(opsiRincianSesi(axiosInstance, { ...akun, sesiId, tanggal, hariSekolah }));
+}
+
+/** Akses daftar ditolak: rincian yang sudah diunduh (nama murid, jurnal) ikut dibuang dari tembolok. */
+export function useBuangRincian(ditolak) {
+  const { userId, sekolahId } = useAkun();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (ditolak) queryClient.removeQueries({ queryKey: kunciRincianSesi(userId, sekolahId) });
+  }, [ditolak, queryClient, userId, sekolahId]);
 }
 
 /** Mutasi pengingat; `mutate(sesi)`. `pendengar`: `{ saatBerhasil, saatGagal }` (lihat api.js). */

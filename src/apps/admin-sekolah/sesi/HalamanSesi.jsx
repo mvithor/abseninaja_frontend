@@ -8,7 +8,7 @@ import { pilihNamaSekolah } from '../../../utils/sekolahSesi.js';
 import { PONSEL } from '../dasbor/umum/layar.js';
 import { tanggalSah } from './aturan.js';
 import { pesanGalatSesi } from './api.js';
-import { useDaftarSesi, useHariSekolah } from './kueri.js';
+import { useBuangRincian, useDaftarSesi, useHariSekolah } from './kueri.js';
 import { PenyediaToastSesi } from './ToastSesi.jsx';
 import KepalaSesi from './KepalaSesi.jsx';
 import NavigasiTanggal from './NavigasiTanggal.jsx';
@@ -23,15 +23,18 @@ const HalamanSesi = () => {
   const kueri = useDaftarSesi(tanggalUrl);
   const galat = kueri.isError ? pesanGalatSesi(kueri.error) : null;
   // Data lama tetap tampil bila penyegaran gagal, kecuali endpoint tidak ada atau aksesnya dicabut.
-  const data = galat && (galat.belumTersedia || galat.status === 403) ? undefined : kueri.data;
+  const ditolak = Boolean(galat && (galat.belumTersedia || galat.status === 403));
+  const data = ditolak ? undefined : kueri.data;
+  useBuangRincian(ditolak);
   const meta = data?.meta ?? null;
   const hariIni = meta?.hariIni ?? hariSekolah;
   const tanggal = tanggalUrl ?? meta?.tanggal ?? hariSekolah;
 
   const [dibuka, setDibuka] = useState(null);
-  // Berpindah tanggal (tombol, kalender, atau tombol kembali) menutup panel.
-  if (dibuka && dibuka.tanggal !== tanggal) setDibuka(null);
-  const terbuka = dibuka?.tanggal === tanggal ? dibuka : null;
+  // Berpindah tanggal (tombol, kalender, atau tombol kembali) dan akses yang ditolak menutup panel.
+  const basi = Boolean(dibuka) && (ditolak || dibuka.tanggal !== tanggal);
+  if (basi) setDibuka(null);
+  const terbuka = basi ? null : dibuka;
   // Id dari URL hanya dipakai bila ada di daftar tanggal ini; selain itu diabaikan.
   const sesiId = terbuka?.sesiId ?? data?.daftar.find((s) => s.sesiId === sp.get('sesi'))?.sesiId ?? null;
 
@@ -71,13 +74,16 @@ const HalamanSesi = () => {
           onBuka={(sesiId) => setDibuka({ sesiId, tanggal })}
         />
       </Box>
-      <PanelRincian
-        sesiId={sesiId}
-        tanggal={tanggal}
-        sesiAwal={data?.daftar.find((s) => s.sesiId === sesiId) ?? null}
-        meta={meta}
-        onTutup={tutupPanel}
-      />
+      {/* Dilepas seluruhnya saat ditolak, supaya isi yang disimpan untuk transisi tutup tidak tetap tampil. */}
+      {!ditolak && (
+        <PanelRincian
+          sesiId={sesiId}
+          tanggal={tanggal}
+          sesiAwal={data?.daftar.find((s) => s.sesiId === sesiId) ?? null}
+          meta={meta}
+          onTutup={tutupPanel}
+        />
+      )}
     </PenyediaToastSesi>
   );
 };
