@@ -70,13 +70,17 @@ const peringkatMenu = (kata) => (a, b) => (
 const gabung = (...bagian) => bagian.filter(Boolean).join(', ');
 const tujuan = (bagian, id) => `${AKAR_ADMIN}/${bagian}/${encodeURIComponent(id)}`;
 
+// Foto hanya bila server memuat bidangnya (null: inisial); tanpa bidang itu baris tampil seperti biasa.
+const foto = (baris) => ('foto_url' in baris ? { fotoUrl: baris.foto_url } : {});
 const keMurid = (baris) => ({
+  ...foto(baris),
   id: `murid:${baris.id}`,
   judul: baris.User?.name || '-',
   keterangan: gabung(baris.Kelas?.nama_kelas, baris.nis && `NIS ${baris.nis}`),
   href: tujuan('siswa/edit', baris.id),
 });
 const kePegawai = (jenis, label) => (baris) => ({
+  ...foto(baris),
   id: `${jenis}:${baris.id}`,
   judul: baris.User?.name || '-',
   nip: baris.nip ? String(baris.nip) : '',

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, InputBase, styled } from '@mui/material';
 import { IconSearch } from '@tabler/icons-react';
 import { UKURAN, MEDIA } from '../../theme/admin/token.js';
+import AvatarOrang from './AvatarOrang.jsx';
 import { geser, menuDatar, susunHasil } from './pencarian.js';
 import { tanpaGerak, transisiCepat } from './gayaBersama.js';
 import useSumberPencarian from './useSumberPencarian.js';
@@ -82,6 +83,8 @@ const Pilihan = styled('div', { shouldForwardProp: (p) => p !== 'aktif' })(({ th
   '& strong': { fontSize: '0.875rem', fontWeight: 600, color: theme.admin.warna.tinta900 },
   '& span': { fontSize: '0.8125rem', color: theme.admin.warna.tinta500 },
 }));
+const BarisBerfoto = styled('div')({ display: 'flex', alignItems: 'center', gap: 10 });
+const TeksBerfoto = styled('div')({ display: 'flex', flexDirection: 'column', minWidth: 0 });
 const Catatan = styled('div')(({ theme }) => ({ padding: '8px 10px', fontSize: '0.8125rem', color: theme.admin.warna.tinta500 }));
 
 /**
@@ -204,8 +207,20 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
                     onMouseEnter={() => setDipilih(item.id)}
                     onClick={() => buka(item)}
                   >
-                    <strong>{item.judul}</strong>
-                    {item.keterangan && <span>{item.keterangan}</span>}
+                    {'fotoUrl' in item ? (
+                      <BarisBerfoto>
+                        <AvatarOrang nama={item.judul} fotoUrl={item.fotoUrl} />
+                        <TeksBerfoto>
+                          <strong>{item.judul}</strong>
+                          {item.keterangan && <span>{item.keterangan}</span>}
+                        </TeksBerfoto>
+                      </BarisBerfoto>
+                    ) : (
+                      <>
+                        <strong>{item.judul}</strong>
+                        {item.keterangan && <span>{item.keterangan}</span>}
+                      </>
+                    )}
                   </Pilihan>
                 ))}
                 {grup.galat.map((pesan) => <Catatan key={pesan} role="alert">{pesan}</Catatan>)}

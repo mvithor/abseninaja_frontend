@@ -7,6 +7,7 @@ import TombolBerkas from 'src/components/berkas/TombolBerkas';
 import { uraikanResponsLampiranUrl } from 'src/apps/admin-sekolah/perizinan-siswa/Edit/lampiranPerizinan';
 import { JENIS_IZIN, jalurIzin } from '../sumber/izin.js';
 import DialogDasbor from '../umum/DialogDasbor.jsx';
+import AvatarOrang from '../../../../layouts/admin-sekolah/AvatarOrang.jsx';
 
 const Baris = ({ label, children }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
@@ -65,6 +66,13 @@ const DialogRincianIzin = ({ butir, onTutup }) => {
   return (
     <DialogDasbor open onClose={onTutup} judul="Rincian izin" batal={<Button variant="text" onClick={onTutup}>Tutup</Button>}>
       {isError && <Typography variant="body2" role="alert" sx={{ mb: 1 }}>Sebagian rincian gagal dimuat.</Typography>}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
+        <AvatarOrang nama={butir.nama} fotoUrl={rincian.foto_url} ukuran={56} />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{butir.nama}</Typography>
+          <Typography variant="body2" color="text.secondary">{jenis === 'murid' ? butir.kelas : 'Pegawai'}</Typography>
+        </Box>
+      </Box>
       <Box component="dl" sx={{ m: 0 }}>
         {rincian.status && rincian.status !== 'Menunggu' && <Baris label="Status">{`Sudah diputuskan: ${rincian.status}`}</Baris>}
         <Baris label="Jenis">{[butir.jenisIzin, rincian.kategori_izin].filter(Boolean).join(', ')}</Baris>

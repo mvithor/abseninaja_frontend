@@ -13,3 +13,13 @@ export const fokusTerlihat = (warna) => ({ outline: `2px solid ${warna.fokus}`, 
 export const inisial = (nama) => (
   String(nama ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((kata) => kata[0]).join('').toUpperCase() || '?'
 );
+
+/** Alamat foto yang boleh dipakai: hanya http atau https yang lengkap; selain itu null. */
+export const urlFoto = (nilai) => {
+  if (typeof nilai !== 'string') return null;
+  try {
+    return ['http:', 'https:'].includes(new URL(nilai).protocol) ? nilai : null;
+  } catch {
+    return null;
+  }
+};

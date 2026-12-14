@@ -125,6 +125,7 @@ export function petakanIzin(jenis, baris, tetap) {
       jenis,
       id: izin.id,
       nama: izin[nama] || '-',
+      fotoUrl: izin.foto_url ?? null,
       kelas: izin.kelas || '',
       jenisIzin: izin.jenis_izin || 'Izin',
       tanggalIzin: izin.tanggal_izin || '',

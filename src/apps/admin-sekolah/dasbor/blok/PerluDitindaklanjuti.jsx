@@ -8,7 +8,7 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
-import { inisial } from '../../../../layouts/admin-sekolah/gayaBersama.js';
+import AvatarOrang from '../../../../layouts/admin-sekolah/AvatarOrang.jsx';
 import { jamTampil, menitDiZona, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
 import { JENIS_IZIN, keteranganIzin, kunciDiputuskan, petakanIzin, urutkanIzin } from '../sumber/izin.js';
@@ -56,11 +56,7 @@ export const BarisIzin = ({ butir, keterangan, nonaktif, onSetujui, onTolak, onR
   const label = (aksi) => [aksi, 'izin', butir.nama, butir.tanggalIzin].filter(Boolean).join(' ');
   return (
     <Baris
-      avatar={(
-        <Avatar aria-hidden sx={(t) => ({ width: 36, height: 36, fontSize: '0.75rem', fontWeight: 600, bgcolor: t.admin.warna.avatarLunakLatar, color: t.admin.warna.avatarLunakTeks })}>
-          {inisial(butir.nama)}
-        </Avatar>
-      )}
+      avatar={<AvatarOrang nama={butir.nama} fotoUrl={butir.fotoUrl} />}
       judul={(
         <ButtonBase
           onClick={() => onRincian(butir)}
