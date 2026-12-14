@@ -9,7 +9,7 @@ import './kx2.css';
 
 const KartuDashboard = ({
   judul, meta, memuat = false, galat = '', onUlang, ulangTerkunci = false, aksi, tinggiMuat = 72, hasilTersimpan = false, refJudul,
-  kelas = '', children,
+  kelas = '', sub, children,
 }) => {
   const idJudul = useId();
   const sumber = typeof meta?.sumber === 'string' && meta.sumber.trim() ? `Sumber: ${meta.sumber.trim()}` : null;
@@ -17,7 +17,10 @@ const KartuDashboard = ({
   return (
     <section className={`kt ${kelas}`.trim()} aria-labelledby={idJudul} aria-busy={memuat || undefined}>
       <div className="kx-hd">
-        <h2 id={idJudul} ref={refJudul} tabIndex={refJudul ? -1 : undefined}>{judul}</h2>
+        <div>
+          <h2 id={idJudul} ref={refJudul} tabIndex={refJudul ? -1 : undefined}>{judul}</h2>
+          {sub && <p className="kx-sb">{sub}</p>}
+        </div>
         <div className="kx-ct">
           {aksi}
           <InfoCaraHitung judul={judul} teks={meta?.cara_hitung} />
@@ -46,6 +49,7 @@ KartuDashboard.propTypes = {
   hasilTersimpan: PropTypes.bool,
   refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   kelas: PropTypes.string,
+  sub: PropTypes.node,
   children: PropTypes.node,
 };
 

@@ -14,3 +14,8 @@
 .kp.kg-hal .MuiTableCell-root .kg-bar{margin:4px 0;max-width:150px}
 .kp.kg-hal .kg-main .kg-ctl{display:flex;flex-wrap:nowrap;align-items:center;gap:12px}
 .kp.kg-hal .kg-main .kg-ctl>*:first-child{min-width:210px}
+/* Kepala isi tab: judul dan subjudul di kiri, kendali dan ikon info sebaris di kanan. */
+.kp.kg-hal .kg-main .kx-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:8px 0 20px}
+.kp.kg-hal .kg-main .kx-hd>div:first-child{flex:1 1 280px;min-width:0}
+.kp.kg-hal .kg-main .kx-hd .kx-ct{display:flex;align-items:center;flex-wrap:nowrap;gap:12px}
+.kp.kg-hal .kg-main .kx-hd .kx-ct>.kx-dd,.kp.kg-hal .kg-main .kx-hd .kx-ct>:first-child:not(.kg-ctl){min-width:210px}

@@ -14,7 +14,7 @@ import GalatTab from './GalatTab';
  * - `cakupan`: cakupan tenggat endpoint tab ini (tombol Coba lagi terkunci selama Retry-After endpoint ini).
  */
 const KartuTab = ({
-  judul, kueri, aksi, tinggiMuat = 160, anak, cakupan, kontrolDiTab = false, refJudul, jabatanKecil,
+  judul, sub, kueri, aksi, tinggiMuat = 160, anak, cakupan, kontrolDiTab = false, refJudul, jabatanKecil,
 }) => {
   const info = infoGalatKinerja(kueri);
   const diKontrol = Boolean(info) && info.letak === 'kontrol' && kontrolDiTab;
@@ -23,6 +23,7 @@ const KartuTab = ({
   return (
     <KartuDashboard
       judul={judul}
+      sub={sub}
       meta={bolehTampil ? kueri.data.meta : undefined}
       memuat={kueri.isLoading}
       aksi={aksi}
@@ -40,6 +41,7 @@ KartuTab.propTypes = {
   judul: PropTypes.string.isRequired,
   kueri: PropTypes.object.isRequired,
   aksi: PropTypes.node,
+  sub: PropTypes.node,
   tinggiMuat: PropTypes.number,
   anak: PropTypes.func.isRequired,
   cakupan: PropTypes.string.isRequired,
