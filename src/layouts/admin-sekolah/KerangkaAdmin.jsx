@@ -2,10 +2,10 @@
 // sekolah di /dashboard/admin-sekolah; portal lain tidak melewati berkas ini.
 // Desain hanya terang dan tanpa tombol pengaturan tampilan: preferensi gelap TIDAK ditimpa (portal lain tetap
 // mengikutinya), tetapi portal ini merakit tema terang sendiri.
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Helmet } from 'react-helmet';
 import { Box, Container, CssBaseline, ThemeProvider, styled, useMediaQuery, useTheme } from '@mui/material';
 import * as locales from '@mui/material/locale';
@@ -18,6 +18,8 @@ import { tanpaGerak } from './gayaBersama.js';
 import SidebarAdmin from './SidebarAdmin.jsx';
 import BilahAtasAdmin from './BilahAtasAdmin.jsx';
 import useMenuAdmin from './useMenuAdmin.js';
+import JejakHalaman from './JejakHalaman.jsx';
+import { toggleMobileSidebar } from '../../store/customizer/CustomizerSlice.js';
 
 const Akar = styled('div')({ display: 'flex', minHeight: '100vh', width: '100%' });
 // Anak flex: tanpa minWidth 0, isi yang lebar melewati layar dan memunculkan gulir mendatar.
@@ -53,6 +55,14 @@ const KerangkaAdmin = ({ halaman }) => {
   const ponsel = useMediaQuery(MEDIA.ponsel, { noSsr: true });
   const tema = useMemo(() => susunTemaAdmin(temaLuar, { kurangiGerak }), [temaLuar, kurangiGerak]);
   const desain = pakaiIsiDesain(pathname);
+  const dispatch = useDispatch();
+  // Induk yang diklik di jejak halaman, dilayani oleh menu samping.
+  const [minta, setMinta] = useState(null);
+  const bukaInduk = (id) => {
+    setMinta({ id });
+    // Di laci, menu baru terlihat sesudah dibuka.
+    if (!desktop && !customizer.isMobileSidebar) dispatch(toggleMobileSidebar());
+  };
 
   return (
     <Akar className="mainwrapper">
@@ -64,7 +74,7 @@ const KerangkaAdmin = ({ halaman }) => {
         <link rel="stylesheet" href={TAUTAN_HURUF} />
       </Helmet>
       <ThemeProvider theme={tema}>
-        <SidebarAdmin desktop={desktop} menuItems={menuItems} />
+        <SidebarAdmin desktop={desktop} menuItems={menuItems} minta={minta} onMintaSelesai={() => setMinta(null)} />
       </ThemeProvider>
       <Utama className="page-wrapper" style={{ backgroundColor: desain ? tema.admin.warna.latarHalaman : temaLuar.palette.background.default }}>
         <ThemeProvider theme={tema}>
@@ -80,6 +90,9 @@ const KerangkaAdmin = ({ halaman }) => {
               : { maxWidth: customizer.isLayout === 'boxed' ? 'lg' : '100%!important', marginTop: '5px' }}
           >
             <Box sx={desain ? undefined : { minHeight: 'calc(100vh - 200px)', mt: 3 }}>
+              <ThemeProvider theme={tema}>
+                <JejakHalaman menuItems={menuItems} jalur={pathname} onBukaInduk={bukaInduk} />
+              </ThemeProvider>
               <Fragment key={kunciHalaman(pathname)}>{halaman}</Fragment>
             </Box>
           </Container>

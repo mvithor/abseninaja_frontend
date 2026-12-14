@@ -200,6 +200,7 @@ describe('5 dan 7: sidebar', () => {
     };
     const pohon = renderDangkal(mod.sidebar.default, { desktop: false, menuItems: [] }).render();
     assert.equal(satu(pohon, (_el, n) => n === 'DaftarMenuAdmin').props.jalur, '/dashboard/admin-sekolah/siswa');
-    assert.deepEqual(satu(pohon, (el) => el.props['aria-label'] === 'Tutup menu').props.sx, { width: 44, height: 44 });
+    const { width, height } = satu(pohon, (el) => el.props['aria-label'] === 'Tutup menu').props.sx({ admin: { warna: {} } });
+    assert.deepEqual({ width, height }, { width: 44, height: 44 });
   });
 });

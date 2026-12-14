@@ -75,12 +75,12 @@ describe('permintaan halaman', () => {
 
 describe('menu, pencarian, dan rute', () => {
   const menu = [
-    { id: '1', title: 'Pesan', href: '#' },
+    { navlabel: true, subheader: 'Harian' },
     { id: '2', title: 'Pengumuman', href: RUTE_PENGUMUMAN },
   ];
 
   it('menu "Pengumuman" masuk grup Harian dan ditemukan pencarian menu', () => {
-    assert.deepEqual(kelompokkanMenu(menu).map((g) => [g.label, g.items.map((i) => i.title)]), [['Harian', ['Pesan', 'Pengumuman']]]);
+    assert.deepEqual(kelompokkanMenu(menu).map((g) => [g.label, g.items.map((i) => i.title)]), [['Harian', ['Pengumuman']]]);
     assert.deepEqual(menuDatar(menu).map((i) => [i.judul, i.href]), [['Pengumuman', RUTE_PENGUMUMAN]]);
     const sumber = readFileSync(new URL('../../../layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx', import.meta.url), 'utf8');
     assert.ok(sumber.includes(`href: '${RUTE_PENGUMUMAN}'`));

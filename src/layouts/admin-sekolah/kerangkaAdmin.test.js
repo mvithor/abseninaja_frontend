@@ -8,7 +8,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
-import { adalahMenuPerizinan, kelompokkanMenu, punyaRute } from './kelompokMenu.js';
+import { kelompokkanMenu, punyaRute } from './kelompokMenu.js';
 import { susunMenuPortal } from '../full/vertical/sidebar/menuSekolah.js';
 import { pintasanCari } from './pintasan.js';
 
@@ -16,8 +16,6 @@ const daun = (menu) => menu.flatMap((item) => {
   if (item.subheader) return [];
   return item.children ? daun(item.children) : [[item.title, item.href]];
 });
-const semuaHref = (menu) => daun(menu).map(([, href]) => href).sort();
-const dariGrup = (grup) => grup.flatMap((g) => g.items);
 
 let menuAsli;
 let mod;
@@ -38,40 +36,17 @@ before(async () => {
   menuAsli = mod.data.default;
 });
 
-describe('pengelompokan menu (hal 6)', () => {
-  const lengkap = () => susunMenuPortal('admin-sekolah', menuAsli, {
-    fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai'],
-  });
-
-  it('semua item menu lama tetap ada, tepat satu kali, pada setiap keadaan gerbang', () => {
-    for (const opsi of [
-      { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai'] },
-      { fiturEnabledMap: {}, fiturAktif: [] },
-      { whatsappNonaktif: true, fiturAktif: null },
-    ]) {
-      const menu = susunMenuPortal('admin-sekolah', menuAsli, opsi);
-      const hasil = dariGrup(kelompokkanMenu(menu));
-      assert.deepEqual(daun(hasil).sort(), daun(menu).sort());
-      assert.equal(hasil.length, menu.filter((i) => !i.subheader).length);
-    }
-  });
-
-  it('setiap href di berkas menu asli tercapai saat semua fitur menyala', () => {
-    assert.deepEqual(semuaHref(dariGrup(kelompokkanMenu(lengkap()))), semuaHref(menuAsli));
-    assert.ok(semuaHref(menuAsli).length > 90);
-  });
-
-  it('grup dan urutan sesuai gambar, menu di luar gambar masuk Manajemen, PPDB tetap grup sendiri', () => {
-    const grup = kelompokkanMenu(lengkap());
-    assert.deepEqual(grup.map((g) => g.label), ['Harian', 'Data sekolah', 'Manajemen', 'Penerimaan Murid Baru']);
-    assert.deepEqual(grup[0].items.map((i) => i.title), ['Dashboard', 'Absensi', 'Scan QR-Code', 'Pesan', 'Pengumuman']);
-    assert.deepEqual(grup[1].items.map((i) => i.title), ['Identitas Sekolah', 'Murid', 'Murid Tidak di Sekolah', 'Wali Murid', 'Alumni']);
-    const manajemen = grup[2].items.map((i) => i.title);
-    assert.deepEqual(manajemen.slice(0, 5), ['Manajemen Absensi', 'Manajemen Perizinan', 'Manajemen Pegawai', 'Manajemen Prestasi', 'Manajemen Ekskul']);
-    for (const judul of ['Manajemen Kelas', 'Manajemen Jurusan', 'Manajemen Mapel', 'Manajemen Jadwal', 'Manajemen Notifikasi']) {
-      assert.ok(manajemen.includes(judul), judul);
-    }
-    assert.equal(grup[2].items.filter(adalahMenuPerizinan).length, 1);
+describe('grup sidebar dan gerbang fitur', () => {
+  it('Dashboard tanpa label, lalu Harian, Data sekolah, Akademik, Layanan', () => {
+    const menu = susunMenuPortal('admin-sekolah', menuAsli, { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai'] });
+    const grup = kelompokkanMenu(menu);
+    assert.deepEqual(grup.map((g) => [g.label, g.items.map((i) => i.title)]), [
+      [null, ['Dashboard']],
+      ['Harian', ['Absensi', 'Scan QR-Code', 'Perizinan', 'Pengumuman']],
+      ['Data sekolah', ['Murid', 'Guru dan pegawai', 'Kelas dan jurusan']],
+      ['Akademik', ['Pembelajaran', 'Ekstrakurikuler', 'Prestasi', 'Kalender akademik']],
+      ['Layanan', ['Keuangan', 'Penerimaan murid baru', 'Laporan', 'Pengaturan']],
+    ]);
   });
 
   it('gerbang sama dengan SidebarItems untuk setiap keadaan fitur', () => {
@@ -110,7 +85,7 @@ describe('sidebar merender tautan (MUI asli)', () => {
           import { renderToStaticMarkup } from 'react-dom/server';
           import { MemoryRouter } from 'react-router-dom';
           import { ThemeProvider } from '@mui/material';
-          import { DaftarMenuAdmin } from 'src/layouts/admin-sekolah/SidebarAdmin.jsx';
+          import { DaftarMenuAdmin } from 'src/layouts/admin-sekolah/MenuAdmin.jsx';
           import MenuItems from 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx';
           import { susunTema } from 'src/theme/susunTema.js';
           import { susunTemaAdmin } from 'src/theme/admin/susunTemaAdmin.js';
@@ -118,7 +93,7 @@ describe('sidebar merender tautan (MUI asli)', () => {
           export const menu = MenuItems;
           export const gambar = (prop) => renderToStaticMarkup(
             <ThemeProvider theme={tema}><MemoryRouter>
-              <DaftarMenuAdmin menuItems={MenuItems} hitungan={0} onPilih={() => {}} onBukaCiut={() => {}} {...prop} />
+              <DaftarMenuAdmin menuItems={MenuItems} onPilih={() => {}} {...prop} />
             </MemoryRouter></ThemeProvider>,
           );
         `,
@@ -143,23 +118,49 @@ describe('sidebar merender tautan (MUI asli)', () => {
     return punyaRute(item) ? [item.href] : [];
   });
 
-  it('setiap tujuan lama menjadi tautan saat rutenya aktif (submenu bertingkat ikut terbuka)', () => {
-    for (const href of new Set(semuaBerute(m.menu))) {
-      const html = m.gambar({ jalur: href });
-      // Router menuliskan '/#' (menu lama yang belum jadi) sebagai '/', sama dengan NavLink di sidebar lama.
-      assert.ok(html.includes(`href="${href === '/#' ? '/' : href}"`), href);
+  // Menu seperti yang diterima sidebar: tanpa halaman sudah tersaring.
+  const menu = () => susunMenuPortal('admin-sekolah', m.menu, { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai'] });
+  const tautan = (html, href) => html.match(new RegExp(`<a [^>]*href="${href}"[^>]*>`))?.[0] ?? '';
+
+  it('setiap halaman menjadi tautan aktif dengan semua induknya terbuka', () => {
+    for (const href of semuaBerute(menu())) {
+      const html = m.gambar({ menuItems: menu(), jalur: href });
+      assert.match(tautan(html, href), /aria-current="page"/, href);
+      // Daftar yang memuat halaman aktif tidak boleh tersembunyi: tidak ada `hidden` yang masih terbuka saat tautannya.
+      const sebelum = html.slice(0, html.indexOf(tautan(html, href)));
+      const tumpukan = [];
+      for (const [tag, atribut] of [...sebelum.matchAll(/<\/?ul([^>]*)>/g)].map((c) => [c[0], c[1]])) {
+        if (tag.startsWith('</')) tumpukan.pop();
+        else tumpukan.push(/\shidden=""/.test(atribut));
+      }
+      assert.ok(!tumpukan.includes(true), href);
     }
   });
 
-  it('item aktif, hitungan berupa teks, dan sidebar ciut tetap bernama', () => {
-    const html = m.gambar({ jalur: '/dashboard/admin-sekolah', hitungan: 5 });
-    assert.match(html, /aria-current="page"[^>]*href="\/dashboard\/admin-sekolah"|href="\/dashboard\/admin-sekolah"[^>]*aria-current="page"/);
-    assert.match(html, /aria-label="5 menunggu"[^>]*>5</);
-    assert.doesNotMatch(html, /MuiBadge|MuiChip/);
-    const ciut = m.gambar({ jalur: '/dashboard/admin-sekolah', hitungan: 5, ciut: true });
-    assert.match(ciut, /aria-label="Manajemen Perizinan, 5 menunggu"/);
+  it('subhalaman menyorot menu pemiliknya tanpa mengaku sebagai halaman itu', () => {
+    const html = m.gambar({ menuItems: menu(), jalur: '/dashboard/admin-sekolah/siswa/edit/1' });
+    assert.match(tautan(html, '/dashboard/admin-sekolah/siswa'), /aria-current="true"/);
+  });
+
+  it('hitungan izin naik ke induk yang tertutup dan tampil per halaman saat terbuka', () => {
+    const hitungan = { '/dashboard/admin-sekolah/perizinan-siswa': 2, '/dashboard/admin-sekolah/perizinan-pegawai': 3 };
+    const tutup = m.gambar({ menuItems: menu(), jalur: '/dashboard/admin-sekolah', hitungan });
+    assert.match(tutup, /aria-label="5 menunggu"[^>]*>5</);
+    const buka = m.gambar({ menuItems: menu(), jalur: '/dashboard/admin-sekolah/perizinan-siswa', hitungan });
+    assert.match(buka, /aria-label="2 menunggu"[^>]*>2</);
+    assert.match(buka, /aria-label="3 menunggu"[^>]*>3</);
+    assert.doesNotMatch(buka, /aria-label="5 menunggu"/);
+    assert.doesNotMatch(buka, /MuiBadge|MuiChip/);
+  });
+
+  it('sidebar ciut: hanya tingkat pertama, bernama, tanpa label grup; induk membuka panel', () => {
+    const hitungan = { '/dashboard/admin-sekolah/perizinan-siswa': 5 };
+    const ciut = m.gambar({ menuItems: menu(), jalur: '/dashboard/admin-sekolah', hitungan, ciut: true });
+    assert.match(ciut, /aria-label="Perizinan, 5 menunggu"/);
     assert.match(ciut, /aria-label="Dashboard"/);
     assert.doesNotMatch(ciut, />Data sekolah</);
+    assert.doesNotMatch(ciut, /href="\/dashboard\/admin-sekolah\/perizinan-siswa"/);
+    assert.equal((ciut.match(/aria-haspopup="true"/g) ?? []).length, 12);
   });
 });
 

@@ -160,16 +160,16 @@ describe('KerangkaAdmin: tema isi menurut rute', () => {
     globalThis.__uji = { state: { customizer: { activeMode: 'light', isLayout: 'boxed' } }, location: { pathname } };
     const pohon = renderDangkal(Kerangka, { halaman: 'isi' }).render();
     const penyedia = cariSemua(pohon, (_e, n) => n === 'ThemeProvider');
-    assert.equal(penyedia.length, 3, 'sidebar, bilah atas, isi');
+    assert.equal(penyedia.length, 4, 'sidebar, bilah atas, isi, jejak halaman');
     return penyedia.map((el) => Boolean(el.props.theme.tandaAdmin));
   };
 
   it('dasbor: kerangka dan isi bertema admin', () => {
-    assert.deepEqual(temaPada('/dashboard/admin-sekolah'), [true, true, true]);
+    assert.deepEqual(temaPada('/dashboard/admin-sekolah'), [true, true, true, true]);
   });
 
-  it('halaman admin lain: hanya kerangka bertema admin, isi memakai tema luar', () => {
-    assert.deepEqual(temaPada('/dashboard/admin-sekolah/siswa'), [true, true, false]);
+  it('halaman admin lain: isi memakai tema luar; kerangka dan jejak halaman bertema admin', () => {
+    assert.deepEqual(temaPada('/dashboard/admin-sekolah/siswa'), [true, true, false, true]);
   });
 
   it('preferensi gelap: portal tetap terang, preferensi tidak ditimpa, dan tanpa tombol pengaturan', () => {
