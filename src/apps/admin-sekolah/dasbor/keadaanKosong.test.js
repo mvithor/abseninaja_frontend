@@ -306,12 +306,12 @@ describe('render nyata tiap keadaan', () => {
   const tanpa = (html, ...potongan) => { for (const p of potongan) assert.ok(!teks(html).includes(p), `masih memuat: ${p}`); };
 
   const hariSekarang = (lain) => ({ ...hari(HARI_INI), ...lain });
-  const halaman = ({ selesai, penanda = false, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], pengumuman = [], kehadiran = { segmen: [], terlambat: 0, total: 0 } }) => gambar([
+  const halaman = ({ selesai, penanda = false, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], keadaanSesi = sesi.length ? 'ada' : 'tanpa_sesi', pengumuman = [], kehadiran = { segmen: [], terlambat: 0, total: 0 } }) => gambar([
     // Bentuk jawaban server (dsb-gabung@a8e2dd72): `data.pernah_absen`.
     ...(selesai ? [[['dasbor', 'penyiapan'], petakanPenyiapan({ data: { ...jawaban(selesai).data, pernah_absen: penanda } })]] : []),
     [['jumlahSiswa'], murid], [['jumlahKelas'], kelas], [['jumlahGuru'], guru],
     [['perizinanSiswa'], []], [['perizinanPegawai'], []],
-    [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: sesi }],
+    [['sesi-mengajar', 'a', undefined, 'daftar', `kini:${HARI_INI}`], { daftar: sesi, meta: { tanggal: HARI_INI, hariIni: HARI_INI, keadaan: keadaanSesi, jamServer: '11:30' } }],
     [['dasbor', 'ringkasan', HARI_INI], { tanggal: HARI_INI, hariIni, seri, pembanding: null, ...lainRingkasan }],
     [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, ...kehadiran }],
     [['dasbor', 'peta', HARI_INI], peta],
@@ -320,7 +320,7 @@ describe('render nyata tiap keadaan', () => {
   const nol = hariSekarang({ hadir: 0, sakit: 0, izin: 0, tanpaKeterangan: 0, sesiWajib: null, sesiBelumDiisi: null });
 
   it('sekolah baru', () => {
-    const html = halaman({ selesai: [1], hariIni: nol });
+    const html = halaman({ selesai: [1], hariIni: nol, keadaanSesi: 'belum_ada_jadwal' });
     memuat(html,
       '0 murid · 0 kelas · 0 guru · Data belum diisi', 'Atur Tahun Ajaran', 'Siapkan sekolah', '1 dari 8 langkah selesai', 'Jangan dilewati',
       'Selesaikan tahun ajaran dulu', 'Atur mata pelajaran dulu', 'Sesudahnya, tidak wajib di awal:', 'Belum ada murid terdaftar',

@@ -53,7 +53,7 @@ describe('dasbor admin sekolah tanpa semester aktif', () => {
   });
 
   it('halaman: satu kartu lengkap bila salah satu kueri dasbor mendapat kode semester', () => {
-    for (const kunci of ['perizinanSiswa', 'perizinanPegawai', 'dasbor']) { // 'dasbor' = kueri sesi mengajar
+    for (const kunci of ['perizinanSiswa', 'perizinanPegawai', 'sesi-mengajar']) { // 'sesi-mengajar' = kueri sesi
       const hasil = kosong(jalankan(m.halaman.default, (k) => (k === kunci ? galatSemester : galat500)));
       assert.equal(hasil.length, 1, kunci);
       assert.equal(hasil[0].props.peran, 'admin');

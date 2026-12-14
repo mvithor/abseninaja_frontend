@@ -68,16 +68,19 @@ describe('halaman dasbor (render nyata)', () => {
     tanpaKeterangan: 35, belumTercatat: 0, sesiWajib: 120, sesiBelumDiisi: 2,
   });
   const sesi = (i, status) => ({
-    kunci: `s${i}`, jadwalId: i, jamMulai: '07:00', jamSelesai: '08:30', kelas: `X RPL ${i}`, mapel: 'Matematika', guru: 'Sri Wahyuni',
-    statusServer: status, diingatkanPada: null,
+    sesiId: `s${i}`, jamMulai: '07:00', jamSelesai: '08:30', kelas: { id: i, nama: `X RPL ${i}` }, mapel: { id: 1, nama: 'Matematika' },
+    guru: { pegawaiId: 1, nama: 'Sri Wahyuni' }, status, wajibIsi: true, bisaDiingatkan: true, diingatkanPada: null, bolehLagiPada: null,
   });
+  // Kunci yang sama dengan halaman Sesi Mengajar (akun 'a', tanggal hari ini).
+  const KUNCI_SESI_HARI_INI = ['sesi-mengajar', 'a', undefined, 'daftar', `kini:${HARI_INI}`];
+  const META = { tanggal: HARI_INI, hariIni: HARI_INI, keadaan: 'ada', jamServer: '11:30', zona: 'Asia/Jakarta' };
   const DASAR = [
     [['jumlahSiswa'], 1080], [['jumlahKelas'], 30], [['jumlahGuru'], 70],
     [['perizinanSiswa'], [{ id: 1, status: 'Menunggu', nama_siswa: 'Bunga Lestari', kelas: 'X RPL 1', jenis_izin: 'Izin', tanggal_izin: 'hari ini' }]],
     [['perizinanPegawai'], [{ id: 2, status: 'Menunggu', nama_pegawai: 'Agus Salim', jenis_izin: 'Izin', tanggal_izin: '28 Jan' }]],
     // Jam pulang 07.00 sudah lewat pada waktu hitung (11.30 WIB): naik atau turun boleh disebut.
     [['dasbor', 'jam-pulang'], '07:00'],
-    [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: Array.from({ length: 12 }, (_v, i) => sesi(i + 1, i < 2 ? 'Lewat, belum diisi' : 'Sudah diisi')) }],
+    [KUNCI_SESI_HARI_INI, { meta: META, daftar: Array.from({ length: 12 }, (_v, i) => sesi(i + 1, i < 2 ? 'belum_diisi' : 'sudah_diisi')) }],
     [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, segmen: [{ kunci: 'hadir', label: 'Hadir', jumlah: 990 }, { kunci: 'alpa', label: 'Tanpa keterangan', jumlah: 35 }], terlambat: 28, total: 1025 }],
   ];
   const LENGKAP = [
@@ -119,7 +122,8 @@ describe('halaman dasbor (render nyata)', () => {
   });
 
   it('temuan 6: jawaban bertanggal lain tidak ditampilkan sebagai "hari ini"', () => {
-    const kemarin = LENGKAP.map(([kunci, data]) => (kunci[0] === 'dasbor' && data.tanggal ? [kunci, { ...data, tanggal: '2000-01-01' }] : [kunci, data]));
+    const lama = (data) => (data.meta ? { ...data, meta: { ...data.meta, tanggal: '2000-01-01' } } : { ...data, tanggal: '2000-01-01' });
+    const kemarin = LENGKAP.map(([kunci, data]) => (data.meta || (kunci[0] === 'dasbor' && data.tanggal) ? [kunci, lama(data)] : [kunci, data]));
     const isi = teks(m.gambar(kemarin));
     assert.equal(isi.match(/Menunggu data hari ini\./g).length, 3, 'ringkasan, rincian, sesi');
     assert.doesNotMatch(isi, /Menampilkan 8 dari 12 sesi/);
@@ -228,7 +232,7 @@ describe('keputusan izin dan Urungkan', () => {
     assert.ok(!toast()[0].aksi);
     // Angka sidebar membaca daftar ini: tetap benar walau muat ulang berikutnya gagal.
     assert.deepEqual(tulis, [['perizinanSiswa', [{ id: 1, status: 'Disetujui' }]]]);
-    assert.deepEqual(muat, ['perizinanSiswa', 'perizinanSiswa/1', 'dasbor/ringkasan', 'dasbor/kehadiran', 'dasbor/peta', 'dasbor/sesi']);
+    assert.deepEqual(muat, ['perizinanSiswa', 'perizinanSiswa/1', 'dasbor/ringkasan', 'dasbor/kehadiran', 'dasbor/peta', 'sesi-mengajar']);
   });
 
   it('temuan 7: token tidak masuk cache mutasi; "Urungkan" memanggil rute C1 tanpa mutasi', async () => {
