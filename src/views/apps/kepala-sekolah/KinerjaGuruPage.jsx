@@ -1,9 +1,9 @@
-// Kinerja Guru menurut rancangan (tab, kartu, tabel). Ketepatan waktu tidak ada di kontrak; rata-rata gabungan dan jumlah
-// per pita menunggu K1; tanpa "Unduh" (berisi nama guru, menunggu keputusan pemilik).
+// Kinerja Guru menurut rancangan: periode dan "Unduh" di kepala, strip angka, tab di dalam satu kartu, lalu catatan.
+// Ketepatan waktu tidak ada di kontrak.
 // Kinerja Guru (DK-B): kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian. HANYA persona kepala sekolah
 // (rute di bawah dashboard/kepala-sekolah dengan portal kepala-sekolah). Satu halaman, empat tab; tab dipilih lewat
 // parameter URL `?tab=` dan hanya tab yang tampil memuat data. Nama guru dan peringkat tidak disimpan di penyimpanan
-// peramban atau URL. Tanpa ekspor, cetak, atau tindak lanjut dari peringkat.
+// peramban atau URL. Tanpa tindak lanjut dari peringkat.
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Box, Tab, Tabs } from '@mui/material';
@@ -11,23 +11,26 @@ import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kg-tabel.css';
+import 'src/apps/kepala-sekolah/desain/kg.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
 import {
-  JUDUL_HALAMAN, KETERANGAN_HALAMAN, TAB_KINERJA, rentangBawaan, rentangBolehDikirim, tabAman,
+  JUDUL_HALAMAN, TAB_KINERJA, rentangBawaan, tabAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import useBersihkanKinerjaSaatLepas from 'src/apps/kepala-sekolah/useBersihkanKinerjaSaatLepas';
+import RingkasanKinerja from './kinerja-guru/RingkasanKinerja';
+import KepalaKinerja from './kinerja-guru/KepalaKinerja';
+import CatatanKinerja from './kinerja-guru/CatatanKinerja';
 import TabKepatuhan from './kinerja-guru/TabKepatuhan';
 import TabPeringkat from './kinerja-guru/TabPeringkat';
 import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
 import TabTugasPenilaian from './kinerja-guru/TabTugasPenilaian';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 
-const IKON_TAB = Object.freeze({ kepatuhan: 'okc', peringkat: 'chart', 'perangkat-ajar': 'grid', 'tugas-penilaian': 'ok' });
+const IKON_TAB = Object.freeze({ kepatuhan: 'cal', peringkat: 'chart', 'perangkat-ajar': 'cal', 'tugas-penilaian': 'chart' });
 
 export const KinerjaGuruPage = () => {
-  const {
-    userId, hariIni, zona, jabatan, jabatanKecil, namaSekolah,
-  } = usePenggunaKepsek();
+  const { userId, hariIni, zona, jabatanKecil } = usePenggunaKepsek();
   // Jaring pengaman utama: halaman dilepas (kembali, pengalihan, pindah portal) membuang keluarga kunci Kinerja Guru.
   useBersihkanKinerjaSaatLepas(userId);
   const { pathname, search } = useLocation();
@@ -38,20 +41,8 @@ export const KinerjaGuruPage = () => {
   // Rentang dipakai bersama tab Peringkat dan Tugas dan Penilaian (angka tugas dan penilaian adalah komponen peringkat).
   const [rentang, setRentang] = useState(() => rentangBawaan(hariIni));
   const [draf, setDraf] = useState(() => rentangBawaan(hariIni));
-  // Rentang yang tidak sah (di atas 100 hari, terbalik, sesudah hari ini) tidak pernah menjadi rentang terapan.
-  const terapkan = () => {
-    if (rentangBolehDikirim(draf, hariIni)) setRentang({ dari: draf.dari, sampai: draf.sampai });
-  };
-  const setelUlang = () => {
-    const awal = rentangBawaan(hariIni);
-    setDraf(awal);
-    setRentang(awal);
-  };
-
   const pilihTab = (_e, nilai) => navigate({ pathname, search: `?tab=${tabAman(nilai)}` }, { replace: true });
-  const propsRentang = {
-    userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf: setDraf, onTerapkan: terapkan, onSetelUlang: setelUlang,
-  };
+  const propsRentang = { userId, hariIni, jabatanKecil, rentang };
 
   return (
     <HalamanKepsek judul={JUDUL_HALAMAN} keterangan={`Kepatuhan harian, peringkat, perangkat ajar, tugas dan penilaian guru untuk ${jabatanKecil}`} kelas="kg-hal">
@@ -59,12 +50,12 @@ export const KinerjaGuruPage = () => {
         <div className="kepala">
           <div>
             <h1 className="ju">{JUDUL_HALAMAN}</h1>
-            <div className="kx-sub"><span>{KETERANGAN_HALAMAN}</span></div>
-            {/* Label jabatan dan nama sekolah dari sesi (usePenggunaKepsek); bukan dari server per halaman. */}
-            <div className="kx-sub"><span>{[`Dilihat oleh ${jabatan}`, namaSekolah].filter(Boolean).join(' · ')}</span></div>
+            <div className="kx-sub"><span>Kehadiran mengajar, keterisian, perangkat ajar, tugas dan penilaian</span></div>
           </div>
+          <KepalaKinerja {...propsRentang} draf={draf} onUbahDraf={setDraf} onRentang={setRentang} />
         </div>
-        <div>
+        <RingkasanKinerja {...propsRentang} zona={zona} onTab={(nilai) => pilihTab(null, nilai)} />
+        <section className="kt kg-main" style={{ marginTop: 24 }}>
 
       <Tabs
         value={tab}
@@ -106,7 +97,8 @@ export const KinerjaGuruPage = () => {
           </Box>
         ))}
       </Box>
-        </div>
+        </section>
+        <CatatanKinerja {...propsRentang} />
       </div>
     </HalamanKepsek>
   );

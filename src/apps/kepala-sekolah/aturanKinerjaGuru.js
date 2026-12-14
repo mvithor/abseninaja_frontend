@@ -28,10 +28,10 @@ export const TIDAK_DIPERINGKAT = 'tidak diperingkat';
 // ---------------------------------------------------------------------------------------------
 
 export const TAB_KINERJA = Object.freeze([
-  { kunci: 'kepatuhan', label: 'Kepatuhan Harian' },
+  { kunci: 'kepatuhan', label: 'Kepatuhan harian' },
   { kunci: 'peringkat', label: 'Peringkat' },
-  { kunci: 'perangkat-ajar', label: 'Perangkat Ajar' },
-  { kunci: 'tugas-penilaian', label: 'Tugas dan Penilaian' },
+  { kunci: 'perangkat-ajar', label: 'Perangkat ajar' },
+  { kunci: 'tugas-penilaian', label: 'Tugas dan penilaian' },
 ]);
 
 export const adalahTabKinerja = (nilai) => TAB_KINERJA.some((t) => t.kunci === nilai);

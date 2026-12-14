@@ -13,9 +13,9 @@ import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggu
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import KartuTab from './KartuTab';
-import KontrolRentang from './KontrolRentang';
-import KeteranganPeriode from './KeteranganPeriode';
 
+import KakiDaftar from './KakiDaftar';
+import { useBarisTampil } from './useBarisTampil';
 const Ukuran = ({ judul, ukuran }) => (
   <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5 }}>
     <Typography variant="caption" color="text.secondary" display="block">{judul}</Typography>
@@ -24,9 +24,10 @@ const Ukuran = ({ judul, ukuran }) => (
 );
 Ukuran.propTypes = { judul: PropTypes.string.isRequired, ukuran: PropTypes.object.isRequired };
 
-const IsiTugasPenilaian = ({ isi }) => (
+const IsiTugasPenilaian = ({ isi }) => {
+  const kaki = useBarisTampil(isi.baris);
+  return (
   <>
-    <KeteranganPeriode periode={isi.periode} />
     {isi.keadaan !== 'ada' && isi.pesan && <Alert severity="info" sx={{ mb: 1.5 }}>{isi.pesan}</Alert>}
     {isi.keadaan === 'ada' && (
       <Box sx={{ display: 'grid', gap: 2 }}>
@@ -42,7 +43,7 @@ const IsiTugasPenilaian = ({ isi }) => (
         {isi.baris.length > 0 && (
           <>
             <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-              {isi.baris.map((b) => (
+              {kaki.tampil.map((b) => (
                 <Box component="li" key={b.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.5 }}>
                   <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
                   <Typography variant="body2">{`Tugas: ${b.tugas.teks}`}</Typography>
@@ -63,7 +64,7 @@ const IsiTugasPenilaian = ({ isi }) => (
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {isi.baris.map((b) => (
+                  {kaki.tampil.map((b) => (
                     <TableRow key={b.kunci}>
                       <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
                       <TableCell>{b.tugas.teks}</TableCell>
@@ -73,18 +74,18 @@ const IsiTugasPenilaian = ({ isi }) => (
                 </TableBody>
               </Table>
             </TableContainer>
+          <KakiDaftar {...kaki} />
           </>
         )}
       </Box>
     )}
     <CakupanTidakTerverifikasi baris={isi.cakupan} />
   </>
-);
+  );
+};
 IsiTugasPenilaian.propTypes = { isi: PropTypes.object.isRequired };
 
-const TabTugasPenilaian = ({
-  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang, jabatanKecil,
-}) => {
+const TabTugasPenilaian = ({ userId, hariIni, rentang, jabatanKecil }) => {
   const masukan = { dari: rentang.dari, sampai: rentang.sampai };
   const kueri = useQuery(opsiTugasPenilaian({
     klien: axiosInstance, userId, masukan, hariIni,
@@ -95,16 +96,6 @@ const TabTugasPenilaian = ({
   const info = infoGalatKinerja(kueri);
   return (
     <Box ref={wadah}>
-      <KontrolRentang
-        idAwalan="tugas-penilaian"
-        draf={draf}
-        rentangTerapan={rentang}
-        hariIni={hariIni}
-        terkunci={kueri.isFetching}
-        onUbah={onUbahDraf}
-        onTerapkan={onTerapkan}
-        onSetelUlang={onSetelUlang}
-      />
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
         judul="Tugas dan penilaian"
@@ -121,14 +112,8 @@ const TabTugasPenilaian = ({
 };
 
 TabTugasPenilaian.propTypes = {
-  userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  hariIni: PropTypes.string.isRequired,
-  rentang: PropTypes.shape({ dari: PropTypes.string, sampai: PropTypes.string }).isRequired,
-  draf: PropTypes.shape({ dari: PropTypes.string, sampai: PropTypes.string }).isRequired,
-  onUbahDraf: PropTypes.func.isRequired,
-  onTerapkan: PropTypes.func.isRequired,
-  onSetelUlang: PropTypes.func.isRequired,
-  jabatanKecil: PropTypes.string,
+  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), hariIni: PropTypes.string.isRequired,
+  rentang: PropTypes.object.isRequired, jabatanKecil: PropTypes.string,
 };
 
 export default TabTugasPenilaian;

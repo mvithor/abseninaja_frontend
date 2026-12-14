@@ -7,3 +7,8 @@
 .kp.kg-hal .kg-nm{font-weight:600}
 .kp.kg-hal .kg-nm::before{content:attr(data-ini);display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin-right:10px;vertical-align:middle;border-radius:16px;background:var(--m100);color:var(--m700);font:600 13px/1 'Open Sans',sans-serif}
 .kp.kg-hal .kt{padding:20px 24px}
+
+/* Tab di dalam satu kartu: isi tab tidak berbingkai kartu lagi. Kotak peringkat dan batang nilai seperti rancangan. */
+.kp.kg-hal .kg-main .kt{border:0;padding:0;background:none;box-shadow:none}
+.kp.kg-hal .kg-rk{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:8px;background:var(--kb);font-weight:600}
+.kp.kg-hal .MuiTableCell-root .kg-bar{margin:4px 0;max-width:150px}

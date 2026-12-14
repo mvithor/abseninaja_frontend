@@ -42,7 +42,7 @@ const baris = (id, nama, ubah = {}) => ({
 
 describe('tab dari URL', () => {
   it('empat tab, nilai tak dikenal memakai Kepatuhan Harian', () => {
-    assert.deepEqual(TAB_KINERJA.map((t) => t.label), ['Kepatuhan Harian', 'Peringkat', 'Perangkat Ajar', 'Tugas dan Penilaian']);
+    assert.deepEqual(TAB_KINERJA.map((t) => t.label), ['Kepatuhan harian', 'Peringkat', 'Perangkat ajar', 'Tugas dan penilaian']);
     assert.equal(tabAman('peringkat'), 'peringkat');
     assert.equal(tabAman('tugas-penilaian'), 'tugas-penilaian');
     assert.equal(tabAman('sembarang'), 'kepatuhan');

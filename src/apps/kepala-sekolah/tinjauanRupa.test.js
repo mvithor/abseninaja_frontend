@@ -89,6 +89,6 @@ describe('"Pegawai hadir": jumlah sama dengan isi daftar', () => {
 describe('avatar inisial sebaris dengan nama di keempat tab Kinerja Guru', () => {
   it('Peringkat menulis nama sebagai teks sebaris', () => {
     const isi = baca(path.join(SRC, 'views/apps/kepala-sekolah/kinerja-guru/TabPeringkat.jsx'));
-    assert.match(isi, /<Typography component="span" variant="body2"[^>]*>\{b\.nama\}<\/Typography>\s*<SelStatus/);
+    assert.match(isi, /<Typography component="span" variant="body2"[^>]*>\{b\.nama\}<\/Typography>\s*\{b\.status !== 'terperingkat' && <SelStatus/);
   });
 });

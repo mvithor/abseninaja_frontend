@@ -20,12 +20,16 @@ import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanT
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
 import KartuTab from './KartuTab';
 
+import KakiDaftar from './KakiDaftar';
+import { useBarisTampil } from './useBarisTampil';
 const Penanda = ({ baris }) => (
   <ChipTema label={baris.penanda} warna={baris.final ? 'success' : 'warning'} />
 );
 Penanda.propTypes = { baris: PropTypes.shape({ final: PropTypes.bool, penanda: PropTypes.string }).isRequired };
 
-const IsiKepatuhan = ({ isi, tanggal }) => (
+const IsiKepatuhan = ({ isi, tanggal }) => {
+  const kaki = useBarisTampil(isi.baris);
+  return (
   <>
     {isi.keadaan !== 'ok' && (
       <Alert severity="info" sx={{ mb: 1.5 }}>
@@ -45,7 +49,7 @@ const IsiKepatuhan = ({ isi, tanggal }) => (
         )}
         {/* Lebar sempit: kartu bertumpuk, tanpa gulir mendatar pada halaman. */}
         <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-          {isi.baris.map((b) => (
+          {kaki.tampil.map((b) => (
             <Box component="li" key={b.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75 }}>
               <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
               <Typography variant="body2">{`Slot mengajar: ${b.teksSlot}`}</Typography>
@@ -70,7 +74,7 @@ const IsiKepatuhan = ({ isi, tanggal }) => (
               </TableRow>
             </TableHead>
             <TableBody>
-              {isi.baris.map((b) => (
+              {kaki.tampil.map((b) => (
                 <TableRow key={b.kunci}>
                   <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
                   <TableCell align="right">{b.teksSlot}</TableCell>
@@ -82,12 +86,13 @@ const IsiKepatuhan = ({ isi, tanggal }) => (
             </TableBody>
           </Table>
         </TableContainer>
+          <KakiDaftar {...kaki} />
       </>
     )}
     <CakupanTidakTerverifikasi baris={isi.cakupan} />
   </>
-);
-
+  );
+};
 IsiKepatuhan.propTypes = { isi: PropTypes.object.isRequired, tanggal: PropTypes.string };
 
 const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {

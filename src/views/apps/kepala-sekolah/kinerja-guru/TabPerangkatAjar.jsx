@@ -12,6 +12,8 @@ import { susunPerangkatAjar } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import KartuTab from './KartuTab';
 
+import KakiDaftar from './KakiDaftar';
+import { useBarisTampil } from './useBarisTampil';
 const AngkaRingkas = ({ daftar }) => (
   <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
     {daftar.map((a) => (
@@ -25,6 +27,7 @@ const AngkaRingkas = ({ daftar }) => (
 AngkaRingkas.propTypes = { daftar: PropTypes.array.isRequired };
 
 const IsiPerangkatAjar = ({ isi }) => {
+  const kaki = useBarisTampil(isi.guru);
   if (isi.keadaan === 'belum_diatur') return <Alert severity="info">{isi.pesan}</Alert>;
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
@@ -67,7 +70,7 @@ const IsiPerangkatAjar = ({ isi }) => {
           {isi.guru.length > 0 && (
             <>
               <Box component="ul" sx={{ display: { xs: 'grid', sm: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-                {isi.guru.map((g) => (
+                {kaki.tampil.map((g) => (
                   <Box component="li" key={g.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.5 }}>
                     <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{g.nama}</Typography>
                     <Typography variant="body2">{`Belum diunggah: ${g.teksBelumUnggah}`}</Typography>
@@ -88,7 +91,7 @@ const IsiPerangkatAjar = ({ isi }) => {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {isi.guru.map((g) => (
+                    {kaki.tampil.map((g) => (
                       <TableRow key={g.kunci}>
                         <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(g.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{g.nama}</TableCell>
                         <TableCell align="right">{g.teksBelumUnggah}</TableCell>
@@ -98,6 +101,7 @@ const IsiPerangkatAjar = ({ isi }) => {
                   </TableBody>
                 </Table>
               </TableContainer>
+          <KakiDaftar {...kaki} />
             </>
           )}
         </>
