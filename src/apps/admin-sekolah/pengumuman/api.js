@@ -2,11 +2,12 @@
 // Satu permintaan per sumber: daftar tidak pernah memanggil rincian per butir.
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { hormati429 } from '../dasbor/sumber/muat.js';
-import { bacaDaftar, bacaDiantrekan, bacaRincian, bacaTerbuat, pastikanStatus } from './aturan.js';
+import { bacaDaftar, bacaDiantrekan, bacaHalaman, bacaRincian, bacaTerbuat, pastikanStatus } from './aturan.js';
 
 export const JALUR_PENGUMUMAN = '/api/v1/admin-sekolah/pengumuman';
 export const KUNCI_PENGUMUMAN = 'pengumuman-admin';
 export const JUMLAH_TERBARU = 3;
+export const PER_HALAMAN = 20;
 export const KUNCI_DAFTAR = Object.freeze([KUNCI_PENGUMUMAN, 'daftar']);
 
 const jalurSatu = (id) => `${JALUR_PENGUMUMAN}/${encodeURIComponent(id)}`;
@@ -24,6 +25,27 @@ const selainBelumAda = (kueri) => !adalahEndpointBelumAda(kueri.state.error);
 export const opsiDaftar = (klien) => ({
   queryKey: [...KUNCI_DAFTAR],
   queryFn: hormati429('pgm:daftar', async () => bacaDaftar((await klien.get(`${JALUR_PENGUMUMAN}?halaman=1&per_halaman=${JUMLAH_TERBARU}`)).data)),
+  retry: ulangPengumuman,
+  refetchOnWindowFocus: selainBelumAda,
+  refetchOnReconnect: selainBelumAda,
+  staleTime: 30 * 1000,
+});
+
+/**
+ * Halaman daftar. Saringan status dan halaman dikerjakan server. Akun dan sekolah ikut kunci, dan data halaman
+ * sebelumnya hanya dipertahankan untuk akun, sekolah, dan saringan yang sama. Kunci berawalan sama dengan kartu dasbor,
+ * jadi satu invalidasi menyegarkan keduanya.
+ */
+export const opsiHalaman = (klien, { userId, sekolahId, status, halaman }) => ({
+  queryKey: [...KUNCI_DAFTAR, 'halaman', userId, sekolahId, status, halaman],
+  queryFn: hormati429('pgm:daftar', async () => {
+    const isian = new URLSearchParams({ halaman: String(halaman), per_halaman: String(PER_HALAMAN) });
+    if (status) isian.set('status', status);
+    return bacaHalaman((await klien.get(`${JALUR_PENGUMUMAN}?${isian}`)).data);
+  }),
+  placeholderData: (lama, kueriLama) => (
+    [userId, sekolahId, status].every((bagian, i) => kueriLama?.queryKey[i + 3] === bagian) ? lama : undefined
+  ),
   retry: ulangPengumuman,
   refetchOnWindowFocus: selainBelumAda,
   refetchOnReconnect: selainBelumAda,

@@ -13,6 +13,13 @@ export const TUJUAN = Object.freeze([
   Object.freeze({ nilai: 'murid', label: 'Murid', sebutan: 'murid' }),
   Object.freeze({ nilai: 'guru', label: 'Guru', sebutan: 'guru' }),
 ]);
+export const CATATAN_PENYEBARAN = 'Pengumuman disebar ke aplikasi wali murid, murid, dan guru.';
+
+/** Nilai `status` yang diterima server, berurutan seperti pada pilihan saringan. */
+export const LABEL_STATUS = Object.freeze({
+  terkirim: 'Terkirim', terjadwal: 'Terjadwal', mengirim: 'Mengirim', ditarik: 'Ditarik', dibatalkan: 'Dibatalkan',
+});
+
 export const isianAwal = () => ({
   judul: '', isi: '', tujuan: ['wali', 'murid'], cakupan: 'semua', tingkatId: '', kelasIds: [], waktu: 'sekarang', tanggal: '', jam: '',
 });
@@ -310,6 +317,12 @@ export function bacaRincian(badan) {
 const cacahSah = (nilai) => (typeof nilai === 'number' || (typeof nilai === 'string' && nilai.trim() !== ''))
   && Number.isFinite(Number(nilai)) && Number(nilai) >= 0;
 
+/** Satu halaman daftar. `meta.total` (menurut saringan yang sama) menentukan jumlah halaman. */
+export function bacaHalaman(badan) {
+  if (!cacahSah(badan?.meta?.total)) throw galatBentuk();
+  return { butir: bacaDaftar(badan), total: Number(badan.meta.total) };
+}
+
 export function bacaDiantrekan(badan) {
   if (!cacahSah(badan?.data?.diantrekan)) throw galatBentuk();
   return Number(badan.data.diantrekan);
@@ -368,6 +381,23 @@ export function keteranganStatus(butir, zona, sekarang = Date.now()) {
     default:
       return 'Status tidak diketahui.';
   }
+}
+
+export const labelStatus = (status) => (Object.hasOwn(LABEL_STATUS, status) ? LABEL_STATUS[status] : 'Tidak diketahui');
+
+/** Waktu pada daftar halaman: waktu kirim bila sudah terkirim, jadwalnya bila belum, selain itu waktu dibuat. */
+export function waktuButir(butir, zona, sekarang = Date.now()) {
+  let [awalan, iso] = ['Dibuat', butir.dibuatAt];
+  if (butir.terkirimAt) [awalan, iso] = ['Dikirim', butir.terkirimAt];
+  else if (butir.jadwalKirimAt && (butir.status === 'terjadwal' || butir.status === 'dibatalkan')) [awalan, iso] = ['Jadwal', butir.jadwalKirimAt];
+  const waktu = formatWaktu(iso, zona, sekarang);
+  return waktu ? `${awalan} ${waktu}` : '-';
+}
+
+export function keteranganDibaca({ status, penerima, dibaca }) {
+  if (status === 'terjadwal') return 'Belum dikirim';
+  if (status === 'dibatalkan') return 'Tidak dikirim';
+  return penerima > 0 ? `${formatAngka(dibaca)} dari ${formatAngka(penerima)}` : '-';
 }
 
 /** Subjudul dialog rincian: status dengan tanggalnya, tanpa jumlah pembaca (ada di baris "Dibaca"). */

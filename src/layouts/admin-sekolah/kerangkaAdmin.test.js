@@ -64,7 +64,7 @@ describe('pengelompokan menu (hal 6)', () => {
   it('grup dan urutan sesuai gambar, menu di luar gambar masuk Manajemen, PPDB tetap grup sendiri', () => {
     const grup = kelompokkanMenu(lengkap());
     assert.deepEqual(grup.map((g) => g.label), ['Harian', 'Data sekolah', 'Manajemen', 'Penerimaan Murid Baru']);
-    assert.deepEqual(grup[0].items.map((i) => i.title), ['Dashboard', 'Absensi', 'Scan QR-Code', 'Pesan']);
+    assert.deepEqual(grup[0].items.map((i) => i.title), ['Dashboard', 'Absensi', 'Scan QR-Code', 'Pesan', 'Pengumuman']);
     assert.deepEqual(grup[1].items.map((i) => i.title), ['Identitas Sekolah', 'Murid', 'Murid Tidak di Sekolah', 'Wali Murid', 'Alumni']);
     const manajemen = grup[2].items.map((i) => i.title);
     assert.deepEqual(manajemen.slice(0, 5), ['Manajemen Absensi', 'Manajemen Perizinan', 'Manajemen Pegawai', 'Manajemen Prestasi', 'Manajemen Ekskul']);

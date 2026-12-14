@@ -1,13 +1,14 @@
 // Lingkup desain Admin Sekolah menurut rute. Tanpa impor, jadi aman dipakai uji node.
 
 export const AKAR_ADMIN = '/dashboard/admin-sekolah';
+export const RUTE_PENGUMUMAN = `${AKAR_ADMIN}/pengumuman`;
 
 /**
  * Halaman yang ISINYA (huruf, latar kertas, kartu, tombol) sudah memakai desain baru, dicocokkan persis.
  * Halaman admin lain memakai gaya lama sampai jalurnya ditambahkan di sini. Kerangka (sidebar, bilah atas, drawer)
  * berlaku di semua halaman portal tanpa daftar ini.
  */
-export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN]);
+export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN, RUTE_PENGUMUMAN]);
 
 export const rapikanJalur = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
 

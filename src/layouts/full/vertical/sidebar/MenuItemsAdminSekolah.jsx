@@ -5,7 +5,7 @@ import {
     IconChartBar, IconUser, IconBuildingArch, IconBooks, IconCategory2, IconCalendar, 
     IconBell, IconCoin, IconCreditCard, IconPoint, IconClipboardText, IconMessage,IconKey, 
     IconTemplate, IconBroadcast, IconClock2, IconTrophy, IconBrandWhatsapp, IconPhone, 
-    IconLicense, IconUsersGroup, IconDatabase, IconActivity, IconFileDownload, IconCalendarClock, IconUserOff, IconToolsKitchen2, IconFingerprint
+    IconLicense, IconUsersGroup, IconDatabase, IconActivity, IconFileDownload, IconCalendarClock, IconUserOff, IconToolsKitchen2, IconFingerprint, IconVolume
   } from '@tabler/icons-react';
   
   import { uniqueId } from 'lodash';
@@ -69,6 +69,12 @@ import {
         title: 'Pesan',
         icon: IconMessage,
         href: '#'
+    },
+    {
+        id: uniqueId(),
+        title: 'Pengumuman',
+        icon: IconVolume,
+        href: '/dashboard/admin-sekolah/pengumuman'
     },
 
     {

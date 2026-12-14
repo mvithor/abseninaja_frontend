@@ -11,7 +11,9 @@ const judul = (nilai) => (item) => item.title === nilai;
 export const GRUP_TETAP = Object.freeze([
   {
     label: 'Harian',
-    cocok: [href(AKAR_ADMIN), href(rute('absensi-siswa')), href(rute('absensi')), judul('Pesan')],
+    cocok: [
+      href(AKAR_ADMIN), href(rute('absensi-siswa')), href(rute('absensi')), judul('Pesan'), href(rute('pengumuman')),
+    ],
   },
   {
     label: 'Data sekolah',
