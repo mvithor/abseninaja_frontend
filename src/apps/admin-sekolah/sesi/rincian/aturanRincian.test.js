@@ -72,6 +72,12 @@ describe('keteranganStatus', () => {
     assert.equal(pada('2027-01-25T00:21:00.000Z', { ubah: { diisiOleh: null } }), 'Diisi pukul *07.21*, 21 menit sesudah jam mulai.');
   });
 
+  it('jam mulai kosong atau tidak sah: tanpa selisih, bukan dihitung dari tengah malam', () => {
+    for (const jamMulai of ['', undefined, 'x']) {
+      assert.equal(pada('2027-01-25T00:21:00.000Z', { ubah: { jamMulai } }), 'Diisi pukul *07.21* oleh Sri Wahyuni.', String(jamMulai));
+    }
+  });
+
   it('diisi di hari lain: tanggal dan pukul, tanpa selisih', () => {
     assert.equal(pada('2027-01-26T00:21:00.000Z'), 'Diisi pada 26 Jan 2027 pukul *07.21* oleh Sri Wahyuni.');
     assert.equal(pada('2027-01-25T00:21:00.000Z', { ubahMeta: { tanggal: '2027-01-22' } }), 'Diisi pada 25 Jan 2027 pukul *07.21* oleh Sri Wahyuni.');

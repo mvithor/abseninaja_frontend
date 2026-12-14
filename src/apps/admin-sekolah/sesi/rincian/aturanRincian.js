@@ -19,7 +19,8 @@ function diisi(sesi, meta, zona) {
   if (meta?.tanggal && hari !== meta.tanggal) {
     return [`Diisi pada ${tanggalPendek(hari)} ${hari.slice(0, 4)} pukul `, tebal(jam), `${nama}.`];
   }
-  const selisih = meta?.tanggal ? menitDariJam(jamDiZona(zona, sesi.diisiPada)) - menitDariJam(sesi.jamMulai) : 0;
+  const mulai = menitDariJam(sesi.jamMulai);
+  const selisih = meta?.tanggal && mulai !== null ? menitDariJam(jamDiZona(zona, sesi.diisiPada)) - mulai : 0;
   const sesudah = selisih > 0 ? `, ${teksLama(selisih)} sesudah jam mulai` : '';
   return ['Diisi pukul ', tebal(jam), `${nama}${sesudah}.`];
 }
