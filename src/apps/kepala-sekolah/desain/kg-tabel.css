@@ -20,3 +20,6 @@
 .kp.kg-hal .kg-main .kx-hd .kx-ct{display:flex;align-items:center;flex-wrap:nowrap;gap:12px}
 .kp.kg-hal .kg-main .kx-hd .kx-ct>.kx-dd,.kp.kg-hal .kg-main .kx-hd .kx-ct>:first-child:not(.kg-ctl){min-width:210px}
 .kp.kg-hal .MuiTableCell-root .kg-bar{margin-left:auto;margin-right:auto}
+/* Perangkat ajar dan Tugas: bilah sebaran tidak menimpa angka di kolom sebelahnya. */
+.kp .kg-t-doc .sb{min-width:0;overflow:hidden}
+.kp .kg-t-doc .sb .kg-seg{width:100%}

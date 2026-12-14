@@ -601,6 +601,7 @@ export function susunPerangkatAjar(respons, zona = 'Asia/Jakarta') {
     nama: namaGuru(b),
     belumUnggah: angkaAtauNull(b.belum_unggah),
     teksBelumUnggah: teksJumlah(b.belum_unggah),
+    kelengkapan: angkaAtauNull(b.kelengkapan_persen),
     teksKelengkapan: teksPersenBulat(b.kelengkapan_persen),
   }));
   const tenggat = adalahObjekBiasa(data.deadline_terdekat) ? data.deadline_terdekat : null;
