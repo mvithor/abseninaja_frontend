@@ -82,12 +82,32 @@ const TANPA_RIWAYAT = Object.freeze({
   guru_berhalangan: 'Tidak ada pengingat untuk guru berhalangan.',
 });
 
+// Jam catatan antrean boleh beda sedikit dari jam kirim; jarak dua pengingat satu sesi sedikitnya 30 menit.
+const SELISIH_CATAT_MS = 5 * 60_000;
+
+/**
+ * Pengingat yang sudah dijawab "diantrekan" tetapi belum ada di riwayat server, tanpa nama pengirim; null bila tidak
+ * ada. Harus pada tanggal sesinya: id sesi berulang tiap minggu.
+ */
+function belumTercatat({ pengingatAntre, pengingat }, meta, zona) {
+  if (!pengingatAntre || !meta) return null;
+  const kirim = Date.parse(pengingatAntre.pada ?? '');
+  if (Number.isNaN(kirim)) {
+    return !pengingat.length && adalahHariIni(meta) ? { jam: '', teks: 'Pengingat diantrekan.' } : null;
+  }
+  if (tanggalDiZona(zona, new Date(kirim)) !== meta.tanggal) return null;
+  if (pengingat.some((p) => Date.parse(p.pada) >= kirim - SELISIH_CATAT_MS)) return null;
+  return { jam: jamDiZona(zona, pengingatAntre.pada, '.'), teks: 'pengingat diantrekan' };
+}
+
 /** `{ butir, kosong }`, atau null bila bagian riwayat tidak ditampilkan. */
 export function riwayatPengingat(sesi, meta, zona) {
   const butir = sesi.pengingat.map((p) => ({
     jam: jamDiZona(zona, p.pada, '.'),
     teks: p.oleh ? `diingatkan oleh ${p.oleh}` : 'diingatkan',
   }));
+  const antre = belumTercatat(sesi, meta, zona);
+  if (antre) butir.push(antre);
   if (!butir.length && !BUTUH_PENGINGAT.has(sesi.status)) return null;
   const belum = meta && adalahHariIni(meta) ? 'Belum pernah diingatkan hari ini.' : 'Belum pernah diingatkan.';
   return { butir, kosong: TANPA_RIWAYAT[sesi.status] ?? belum };

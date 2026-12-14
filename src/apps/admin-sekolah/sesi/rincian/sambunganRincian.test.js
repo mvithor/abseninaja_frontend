@@ -102,6 +102,14 @@ describe('LembarRincian', () => {
     assert.equal(cariNama(pohon, 'PenandaStatus').props.status, 'belum_diisi');
   });
 
+  it('baru diingatkan: riwayat menyebut "diantrekan", bukan belum pernah diingatkan', () => {
+    const { teks } = sukses(rincian({ bisaDiingatkan: false, pengingatAntre: { pada: '2027-01-25T04:30:00.000Z' } }));
+    assert.match(teks, /Riwayat pengingat11\.30 · pengingat diantrekan/);
+    assert.doesNotMatch(teks, /Belum pernah diingatkan/);
+    const tanpaJam = sukses(rincian({ pengingatAntre: { pada: null } })).teks;
+    assert.match(tanpaJam, /Riwayat pengingatPengingat diantrekan\./);
+  });
+
   it('sudah diisi: kehadiran, daftar tidak hadir, jurnal sebagai teks biasa, tanpa riwayat kosong', () => {
     const { teks, pohon } = sukses(terisi());
     assert.match(teks, /Diisi pukul 07\.09 oleh Maya Safitri, 9 menit sesudah jam mulai\./);

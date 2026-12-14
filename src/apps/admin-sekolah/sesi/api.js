@@ -41,13 +41,15 @@ const tandai = (sesi, { dikirimPada, bolehLagiPada }) => ({
 });
 
 /**
- * Menimpa satu sesi dengan jeda dari kiriman yang masih berlaku. Hanya baris yang masih dibolehkan server atau belum
- * punya waktu kirim: baris tanggal lain (tidak bisa diingatkan) tidak ikut ditandai.
+ * Menimpa satu sesi dengan kiriman yang jedanya masih berlaku. `pengingatAntre` selalu ditempel (riwayat server bisa
+ * terlambat beberapa detik); jedanya hanya pada baris yang masih dibolehkan server atau belum punya waktu kirim: baris
+ * tanggal lain (tidak bisa diingatkan) tidak ikut ditandai.
  */
 export function gabungKiriman(sekolahId, sesi, sekarang = Date.now()) {
   const catatan = kiriman.get(kunciKiriman(sekolahId, sesi.sesiId));
   if (!catatan || !(Date.parse(catatan.bolehLagiPada ?? '') > sekarang)) return sesi;
-  return sesi.bisaDiingatkan || (sesi.bolehLagiPada && !sesi.diingatkanPada) ? tandai(sesi, catatan) : sesi;
+  const perlu = sesi.bisaDiingatkan || (sesi.bolehLagiPada && !sesi.diingatkanPada);
+  return { ...(perlu ? tandai(sesi, catatan) : sesi), pengingatAntre: { pada: catatan.dikirimPada } };
 }
 
 export const kunciDaftarSesi = (userId, sekolahId, ...sisa) => [AKAR_KUNCI_SESI, userId, sekolahId, 'daftar', ...sisa];

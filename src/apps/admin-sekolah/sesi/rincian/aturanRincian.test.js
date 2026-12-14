@@ -148,6 +148,38 @@ describe('riwayatPengingat', () => {
     assert.equal(riwayatPengingat(sesi({ status: 'belum_mulai' }), meta(), ZONA), null);
   });
 
+  describe('pengingat yang baru diantrekan dan belum dicatat server', () => {
+    const antre = (pada = '2027-01-25T04:30:00.000Z', ubah = {}) => sesi({ pengingatAntre: { pada }, ...ubah });
+    const riwayat = (s, ubahMeta) => riwayatPengingat(s, meta(ubahMeta), ZONA);
+
+    it('tampil sebagai "diantrekan" tanpa nama, bukan "Belum pernah diingatkan"', () => {
+      assert.deepEqual(riwayat(antre()).butir, [{ jam: '11.30', teks: 'pengingat diantrekan' }]);
+    });
+
+    it('menyusul riwayat lama; hilang sendiri setelah server mencatatnya', () => {
+      const lama = { pada: '2027-01-25T02:12:00.000Z', oleh: 'Ratna' };
+      assert.deepEqual(riwayat(antre(undefined, { pengingat: [lama] })).butir, [
+        { jam: '09.12', teks: 'diingatkan oleh Ratna' }, { jam: '11.30', teks: 'pengingat diantrekan' },
+      ]);
+      // Jam catatan server boleh sedikit sebelum atau sesudah jam kirim.
+      for (const pada of ['2027-01-25T04:29:30.000Z', '2027-01-25T04:30:07.000Z']) {
+        assert.equal(riwayat(antre(undefined, { pengingat: [lama, { pada, oleh: 'Ratna' }] })).butir.length, 2, pada);
+      }
+    });
+
+    it('tidak ditempelkan ke sesi yang sama pada tanggal lain (id jadwal berulang tiap minggu)', () => {
+      const r = riwayat(antre(), { tanggal: '2027-01-18' });
+      assert.deepEqual(r.butir, []);
+      assert.equal(r.kosong, 'Belum pernah diingatkan.');
+    });
+
+    it('server tidak menyebut jam kirim: tanpa jam, hanya bila riwayatnya masih kosong', () => {
+      assert.deepEqual(riwayat(antre(null)).butir, [{ jam: '', teks: 'Pengingat diantrekan.' }]);
+      assert.equal(riwayat(antre(null, { pengingat: [{ pada: '2027-01-25T02:12:00.000Z', oleh: 'Ratna' }] })).butir.length, 1);
+      assert.deepEqual(riwayat(antre(null), { tanggal: '2027-01-18' }).butir, []);
+    });
+  });
+
   it('sudah diisi tetap menampilkan pengingat yang pernah dikirim', () => {
     const r = riwayatPengingat(sesi({ status: 'sudah_diisi', pengingat: [{ pada: '2027-01-25T02:12:00.000Z', oleh: 'Ratna' }] }), meta(), ZONA);
     assert.equal(r.butir.length, 1);

@@ -184,7 +184,7 @@ describe('TombolIngatkan', () => {
     const berhasil = pasangTombol();
     tekan(berhasil.layar);
     assert.deepEqual(await selesaikan(berhasil.mutasi, 'onSuccess', { dikirimPada: '2027-01-25T04:30:00.000Z', bolehLagiPada: '2027-01-25T05:00:00.000Z' }), [{
-      judul: 'Pengingat terkirim',
+      judul: 'Pengingat diantrekan',
       teks: 'Notifikasi ke Sri Wahyuni pukul 11:30. Pengingat berikutnya bisa dikirim pukul 12:00.',
     }]);
 

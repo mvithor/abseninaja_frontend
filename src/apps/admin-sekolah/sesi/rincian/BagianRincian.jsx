@@ -171,7 +171,9 @@ const Riwayat = ({ sesi, meta, zona }) => {
               })}
             >
               <IconBell size={14} stroke={1.8} aria-hidden="true" />
-              <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}><b>{b.jam}</b>{` · ${b.teks}`}</Box>
+              <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                {b.jam ? <><b>{b.jam}</b>{` · ${b.teks}`}</> : b.teks}
+              </Box>
             </Box>
           ))}
         </Box>

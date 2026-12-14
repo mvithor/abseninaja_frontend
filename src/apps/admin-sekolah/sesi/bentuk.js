@@ -16,6 +16,7 @@ export const bentukSesi = PropTypes.shape({
   diingatkanPada: PropTypes.string,
   bisaDiingatkan: PropTypes.bool,
   bolehLagiPada: PropTypes.string,
+  pengingatAntre: PropTypes.shape({ pada: PropTypes.string }),
 });
 
 export const bentukMeta = PropTypes.shape({

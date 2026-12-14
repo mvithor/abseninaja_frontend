@@ -180,6 +180,7 @@ describe('sesudah pengingat terkirim', () => {
     assert.deepEqual([satu.bisaDiingatkan, satu.bolehLagiPada, satu.diingatkanPada], [false, boleh, dikirim]);
     assert.equal(dua.bisaDiingatkan, true, 'sesi lain tidak tersentuh');
     assert.equal(qc.getQueryData(rincian.queryKey).rincian.bolehLagiPada, boleh);
+    assert.deepEqual(qc.getQueryData(rincian.queryKey).rincian.pengingatAntre, { pada: dikirim });
     assert.ok(qc.getQueryState(daftar.queryKey).isInvalidated);
 
     // Antrean server belum diproses: jawaban berikutnya masih membolehkan.
@@ -192,6 +193,8 @@ describe('sesudah pengingat terkirim', () => {
     await jalankan(klien, new QueryClient(), { sesiId: 'z1' });
     const sesi = { sesiId: 'z1', status: 'belum_diisi', bisaDiingatkan: true, diingatkanPada: null, bolehLagiPada: null };
     assert.equal(gabungKiriman('s-jeda', sesi).bisaDiingatkan, false);
+    // Server sudah menutup tombolnya tetapi belum mencatat riwayat: tandanya tetap ada.
+    assert.deepEqual(gabungKiriman('s-jeda', { ...sesi, bisaDiingatkan: false }).pengingatAntre, { pada: null });
     assert.equal(gabungKiriman('s-lain', sesi), sesi);
     assert.equal(gabungKiriman('s-jeda', sesi, Date.now() + 31 * 60_000), sesi);
     assert.equal(gabungKiriman('s-jeda', { ...sesi, bisaDiingatkan: false }).bolehLagiPada, null, 'tanggal lain tidak ditandai');

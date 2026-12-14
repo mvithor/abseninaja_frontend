@@ -45,7 +45,7 @@ const TombolIngatkan = ({ sesi, meta, besar = false }) => {
       const pukul = jamDiZona(zona, hasil.dikirimPada);
       const lagi = jamDiZona(zona, hasil.bolehLagiPada);
       toast({
-        judul: 'Pengingat terkirim',
+        judul: 'Pengingat diantrekan',
         teks: [
           `Notifikasi ke ${nama}${pukul && ` pukul ${pukul}`}.`,
           lagi && `Pengingat berikutnya bisa dikirim pukul ${lagi}.`,
