@@ -1601,7 +1601,7 @@ describe('label jabatan dan nama sekolah (SS-W)', () => {
       assert.equal(cariNama(a.render(), 'HalamanKepsek').props.keterangan, `Daftar murid yang perlu perhatian ${kecil}`, String(bentuk));
       a.bongkar();
       const b = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: bentuk } });
-      assert.equal(cariNama(b.render(), 'PageContainer').props.description, `Arti angka dan asal data dashboard ${kecil}`);
+      assert.equal(cariNama(b.render(), 'HalamanKepsek').props.keterangan, `Arti angka dan asal data dashboard ${kecil}`);
       b.bongkar();
     }
   });
