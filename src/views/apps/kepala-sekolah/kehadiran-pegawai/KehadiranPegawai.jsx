@@ -120,6 +120,7 @@ const KehadiranPegawai = () => {
             <CustomFormLabel htmlFor="saring-status" sx={{ mt: 1 }}>Status</CustomFormLabel>
             <CustomTextField id="saring-status" select slotProps={{ select: { displayEmpty: true } }} fullWidth value={status} onChange={(e) => setStatus(e.target.value)}>
               <MenuItem value="">Semua status</MenuItem>
+              <MenuItem value="MASUK">Hadir, termasuk terlambat</MenuItem>
               {STATUS_PRESENSI.map((s) => <MenuItem key={s} value={s}>{labelStatus(s)}</MenuItem>)}
             </CustomTextField>
           </Box>

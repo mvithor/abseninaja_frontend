@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import InfoCaraHitung from '../komponen/InfoCaraHitung.jsx';
 import { teksDiperbarui } from '../aturanKepalaSekolah.js';
 import { GalatKp, PESAN_TERSIMPAN } from './Kartu.jsx';
+import './kx2.css';
 
 const KartuDashboard = ({
   judul, meta, memuat = false, galat = '', onUlang, ulangTerkunci = false, aksi, tinggiMuat = 72, hasilTersimpan = false, refJudul,

@@ -1,5 +1,6 @@
 // Kartu rancangan (.kt): kepala, isi atau keadaan memuat dan gagal, lalu kaki "Diperbarui" dengan tautannya.
 import PropTypes from 'prop-types';
+import './kx2.css';
 
 /** Galat di dalam kartu (.kx-er). `onUlang` kosong = tanpa tombol. */
 export const GalatKp = ({ judul, pesan, onUlang }) => (

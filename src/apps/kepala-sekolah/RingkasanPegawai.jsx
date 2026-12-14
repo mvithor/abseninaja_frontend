@@ -2,6 +2,7 @@
 // Angka yang tidak dikirim server tampil "-", bukan 0. Hari libur ditampilkan sebagai keterangan, tanpa angka.
 import PropTypes from 'prop-types';
 import Ikon from './desain/Ikon.jsx';
+import './desain/kx2.css';
 import { formatTanggal } from '../presensi-pegawai/aturanPresensi.js';
 import { angkaRekap as angka, susunHadirPegawai } from './aturanRekapPegawai.js';
 
@@ -34,7 +35,7 @@ const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {
   const alih = (kunci) => onStatus(status === kunci ? '' : kunci);
   return (
     <div className="kh-sp va">
-      <button type="button" className="kh-hero" aria-pressed={status === 'HADIR'} onClick={() => alih('HADIR')}>
+      <button type="button" className="kh-hero" aria-pressed={status === 'MASUK'} onClick={() => alih('MASUK')}>
         <svg className="kh-rg" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
           <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m100)" strokeWidth="8" />
           <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * bagian} ${KELILING}`} transform="rotate(-90 38 38)" />

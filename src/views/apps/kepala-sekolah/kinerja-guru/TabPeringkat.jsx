@@ -94,7 +94,7 @@ const TabelPeringkat = ({ isi }) => (
           <TableRow key={`${b.nama}-${urut}`}>
             <TableCell>{b.teksPeringkat}</TableCell>
             <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
-              <Typography variant="body2" sx={{ mb: 0.5 }}>{b.nama}</Typography>
+              <Typography component="span" variant="body2">{b.nama}</Typography>
               <SelStatus baris={b} />
             </TableCell>
             <TableCell><NilaiGabungan gabungan={b.gabungan} /></TableCell>

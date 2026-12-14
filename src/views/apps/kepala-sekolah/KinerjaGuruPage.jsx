@@ -20,6 +20,7 @@ import TabKepatuhan from './kinerja-guru/TabKepatuhan';
 import TabPeringkat from './kinerja-guru/TabPeringkat';
 import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
 import TabTugasPenilaian from './kinerja-guru/TabTugasPenilaian';
+import 'src/apps/kepala-sekolah/desain/ph.css';
 
 const IKON_TAB = Object.freeze({ kepatuhan: 'okc', peringkat: 'chart', 'perangkat-ajar': 'grid', 'tugas-penilaian': 'ok' });
 

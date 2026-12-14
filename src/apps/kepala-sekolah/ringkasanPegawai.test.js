@@ -35,7 +35,7 @@ describe('ringkasan pegawai', () => {
     const dipilih = [];
     const tombol = (status) => cariSemua(teks({ ringkasan: { total: 2 }, status, onStatus: (s) => dipilih.push(s) }).pohon, (el) => el.type === 'button');
     tombol('')[0].props.onClick();
-    tombol('HADIR')[0].props.onClick();
-    assert.deepEqual(dipilih, ['HADIR', '']);
+    tombol('MASUK')[0].props.onClick();
+    assert.deepEqual(dipilih, ['MASUK', '']);
   });
 });
