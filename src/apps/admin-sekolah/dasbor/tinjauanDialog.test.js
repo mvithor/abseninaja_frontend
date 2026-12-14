@@ -1,0 +1,239 @@
+// Temuan tinjauan dialog. Komponen aslinya yang dijalankan: papan ketik lewat penangan Dropdown (bukan `onPilih`
+// langsung), toast lewat penyedianya, dan muat ulang lewat bundel baru dengan penyimpanan yang sama.
+import { before, beforeEach, describe, it, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { sorotAwal, saringOpsi } from './umum/opsiCari.js';
+import { tetanggaFokus } from './umum/fokus.js';
+
+const MODUL = {
+  buat: 'src/apps/admin-sekolah/pengumuman/DialogBuatPengumuman.jsx',
+  kartu: 'src/apps/admin-sekolah/pengumuman/KartuPengumuman.jsx',
+  toast: 'src/apps/admin-sekolah/dasbor/umum/Toast.jsx',
+};
+const TIRUAN = {
+  tiruan: {
+    '(^|/)axiosInstance(\\.js)?$': 'export default {};',
+    // `useContext` tidak tersedia di alat uji dangkal; penyedianya cukup komponen kosong yang menerima `value`.
+    'konteksToast\\.js$': 'export const KonteksToast = { Provider: function Provider() { return null; } }; export const useToast = () => () => {};',
+    '^@mui/material$': "const m = require('uji:pabrik')('material'); m.useTheme = () => globalThis.__temaTinjauan ?? {}; module.exports = m;",
+  },
+};
+
+const penyimpanan = (isi = new Map()) => ({
+  isi,
+  getItem: (k) => (isi.has(k) ? isi.get(k) : null),
+  setItem: (k, v) => { isi.set(k, v); },
+  removeItem: (k) => { isi.delete(k); },
+});
+
+let m;
+before(async () => { m = await muatModulUji(MODUL, TIRUAN); });
+
+const KELAS = [{ id: 1, nama_kelas: 'X RPL 1' }, { id: 2, nama_kelas: 'X DKV 1' }, { id: 3, nama_kelas: 'XI RPL 1' }];
+const TINGKAT = [{ id: 10, nama_tingkat: 'X' }, { id: 11, nama_tingkat: 'XI' }];
+const PETA = { hari: [], kelas: [{ id: 1, tingkatId: 10 }, { id: 2, tingkatId: 10 }, { id: 3, tingkatId: 11 }] };
+
+describe('temuan 1: Enter pada hasil cari tidak memperluas sasaran', () => {
+  const kirim = [];
+  beforeEach(() => {
+    kirim.length = 0;
+    globalThis.__uji = {
+      state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
+      queryClient: { invalidateQueries: () => {} },
+      useQuery: ({ queryKey }) => ({ data: { kelasOptions: KELAS, tingkatOptions: TINGKAT, dasbor: PETA }[queryKey[0]] }),
+      useMutation: () => ({ isPending: false, mutate: (v) => kirim.push(v) }),
+    };
+  });
+
+  /** Dialog asli dan Dropdown aslinya; `ketik` lalu Enter persis lewat penangan DOM-nya. */
+  const jalankan = (ketik, sebelumEnter = []) => {
+    const dialog = renderDangkal(m.buat.default, { open: true, onClose() {}, onBerhasil() {}, penyimpanKunci: { untuk: () => 'k', pernah: () => false, lepas() {} } });
+    const satu = (cocok) => cariSemua(dialog.render(), cocok)[0];
+    satu((el, n) => n === 'Box' && el.props.id === 'pgm-judul').props.onChange({ target: { value: 'Rapor' } });
+    satu((el, n) => n === 'Box' && el.props.id === 'pgm-isi').props.onChange({ target: { value: 'Sabtu.' } });
+    const elemen = () => cariNama(dialog.render(), 'Dropdown');
+    const menu = renderDangkal(elemen().type, elemen().props);
+    const perbarui = () => menu.render(elemen().props);
+    cariNama(perbarui(), 'ButtonBase').props.onClick();
+    cariSemua(perbarui(), (el, n) => n === 'Box' && el.props.component === 'input')[0].props.onChange({ target: { value: ketik } });
+    const tekan = (key) => cariSemua(perbarui(), (el, n) => n === 'Box' && el.props.onKeyDown)[0].props.onKeyDown({ key, preventDefault() {} });
+    [...sebelumEnter, 'Enter'].forEach(tekan);
+    satu((_el, n) => n === 'DialogDasbor').props.utama.props.onClick();
+    return kirim[0]?.badan;
+  };
+
+  it('nama satu kelas memilih kelas itu saja, bukan tingkatnya', () => {
+    const badan = jalankan('X RPL 1');
+    assert.deepEqual([badan.cakupan, badan.kelas_id, badan.tingkat_id], ['kelas', [1], undefined]);
+  });
+
+  it('kata yang cocok dengan tingkat dan kelas: Enter memilih kelas, bukan tingkat', () => {
+    const badan = jalankan('xi');
+    assert.deepEqual([badan.cakupan, badan.kelas_id], ['kelas', [3]]);
+  });
+
+  it('tingkat tetap bisa dipilih sengaja dengan mengetik namanya', () => {
+    const badan = jalankan('Kelas XI');
+    assert.deepEqual([badan.cakupan, badan.tingkat_id], ['tingkat', 11]);
+  });
+
+  it('judul yang hanya penanda tidak dapat disorot, juga sesudah panah ke atas', () => {
+    const badan = jalankan('X RPL 1', ['ArrowUp']);
+    assert.equal(badan.cakupan, 'kelas');
+    const opsi = [{ nilai: 't:1', jenis: 'grup', teks: 'Kelas X', luas: true }, { nilai: 'k:1', teks: 'X RPL 1' }];
+    assert.equal(saringOpsi(opsi, 'x rpl 1')[0].jenis, 'judul');
+    assert.equal(saringOpsi(opsi, 'kelas x')[0].jenis, 'grup');
+    assert.equal(sorotAwal([{ luas: true }, {}]), 1);
+    assert.equal(sorotAwal([{ luas: true }]), 0);
+  });
+});
+
+describe('temuan 2: toast tidak berbagi area tekan dengan lapisan modal', () => {
+  let adaModal;
+  let pengamat;
+  beforeEach(() => {
+    adaModal = false;
+    pengamat = null;
+    globalThis.document = { querySelector: () => (adaModal ? {} : null), body: {} };
+    globalThis.MutationObserver = class {
+      constructor(panggil) { pengamat = panggil; }
+      observe() {}
+      disconnect() { pengamat = null; }
+    };
+    globalThis.__uji = {};
+  });
+
+  const TEMA = { admin: { warna: {}, merek: {}, status: {} }, zIndex: {} };
+  const bersihkan = () => { delete globalThis.document; delete globalThis.MutationObserver; };
+
+  it('selama modal terbuka wadahnya tersembunyi dan toast ditahan; tampil lagi sesudah ditutup', () => {
+    try {
+      const layar = renderDangkal(m.toast.PenyediaToast, { children: 'x' });
+      const kirim = cariSemua(layar.render(), (el) => typeof el.props.value === 'function')[0].props.value;
+      const keadaan = () => {
+        const pohon = layar.render();
+        const wadah = cariSemua(pohon, (el, n) => n === 'Box' && typeof el.props.sx === 'function')[0];
+        return [wadah.props.sx(TEMA).visibility, cariNama(pohon, 'Toast').props.tertahan];
+      };
+      kirim({ judul: 'Izin disetujui' });
+      layar.render();
+      assert.deepEqual(keadaan(), ['visible', false]);
+      adaModal = true;
+      pengamat();
+      assert.deepEqual(keadaan(), ['hidden', true]);
+      adaModal = false;
+      pengamat();
+      assert.deepEqual(keadaan(), ['visible', false]);
+    } finally {
+      bersihkan();
+    }
+  });
+
+  it('waktu toast berhenti selama tersembunyi', () => {
+    try {
+      const layar = renderDangkal(m.toast.PenyediaToast, { children: 'x' });
+      cariSemua(layar.render(), (el) => typeof el.props.value === 'function')[0].props.value({ judul: 'a' });
+      const toast = cariNama(layar.render(), 'Toast');
+      mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+      const ditutup = [];
+      const satu = renderDangkal(toast.type, { toast: toast.props.toast, tertahan: true, onTutup: (id) => ditutup.push(id) });
+      satu.render();
+      mock.timers.tick(60_000);
+      assert.equal(ditutup.length, 0);
+      satu.render({ toast: toast.props.toast, tertahan: false, onTutup: (id) => ditutup.push(id) });
+      mock.timers.tick(60_000);
+      assert.equal(ditutup.length, 1);
+    } finally {
+      mock.timers.reset();
+      bersihkan();
+    }
+  });
+});
+
+describe('temuan 3: percobaan tanpa kepastian bertahan melewati muat ulang', () => {
+  const kirim = [];
+  let opsiMutasi;
+  let kedua;
+  before(async () => { kedua = await muatModulUji(MODUL, TIRUAN); });
+
+  const BADAN = { judul: 'Rahasia', isi: 'Dibagikan Sabtu.', tujuan: ['wali'], cakupan: 'semua' };
+  const penyimpanKartu = (modul) => {
+    globalThis.__temaTinjauan = { admin: { warna: {} } };
+    globalThis.__uji = { state: { user: { userId: 'u1', sekolahId: 's1' } }, useQuery: () => ({ data: [], isError: false }) };
+    const layar = renderDangkal(modul.kartu.default);
+    cariSemua(layar.render(), (el, n) => n === 'Button')[0].props.onClick();
+    return cariNama(layar.render(), 'DialogBuatPengumuman').props.penyimpanKunci;
+  };
+
+  it('bundel baru (seperti muat ulang) memakai kunci yang sama; yang disimpan hanya sidik dan kunci', () => {
+    globalThis.sessionStorage = penyimpanan();
+    const lama = penyimpanKartu(m).untuk(BADAN);
+    const [[nama, isi]] = [...globalThis.sessionStorage.isi];
+    assert.equal(nama, 'abseninaja:kunci-pengumuman:u1:s1');
+    assert.doesNotMatch(isi, /Rahasia|Sabtu|wali|judul/);
+    const baru = penyimpanKartu(kedua);
+    assert.equal(baru.pernah(BADAN), true);
+    assert.equal(baru.untuk(BADAN), lama);
+    assert.notEqual(baru.untuk({ ...BADAN, isi: 'Lain.' }), lama);
+    baru.lepas(BADAN);
+    assert.equal(baru.pernah(BADAN), false);
+    delete globalThis.sessionStorage;
+  });
+
+  const dialog = (penyimpanKunci) => {
+    kirim.length = 0;
+    globalThis.__uji = {
+      state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
+      queryClient: { invalidateQueries: () => {} },
+      useQuery: () => ({}),
+      useMutation: (opsi) => { opsiMutasi = opsi; return { isPending: false, mutate: (v) => kirim.push(v) }; },
+    };
+    return renderDangkal(m.buat.default, { open: true, onClose() {}, onBerhasil() {}, penyimpanKunci });
+  };
+  const isian = (layar, id) => cariSemua(layar.render(), (el, n) => n === 'Box' && el.props.id === id)[0].props;
+  const tekanKirim = (layar) => cariNama(layar.render(), 'DialogDasbor').props.utama.props.onClick();
+
+  it('isian dibekukan selama POST berjalan, lalu bisa diubah lagi', async () => {
+    const layar = dialog({ untuk: () => 'k', pernah: () => false, lepas() {} });
+    isian(layar, 'pgm-judul').onChange({ target: { value: 'Rapor' } });
+    isian(layar, 'pgm-isi').onChange({ target: { value: 'Sabtu.' } });
+    tekanKirim(layar);
+    isian(layar, 'pgm-judul').onChange({ target: { value: 'Diubah' } });
+    assert.equal(isian(layar, 'pgm-judul').value, 'Rapor');
+    opsiMutasi.onSettled();
+    isian(layar, 'pgm-judul').onChange({ target: { value: 'Diubah' } });
+    assert.equal(isian(layar, 'pgm-judul').value, 'Diubah');
+    globalThis.__uji.useMutation = () => ({ isPending: true, mutate() {} });
+    assert.equal(cariSemua(layar.render(), (el, n) => n === 'Box' && el.props.inert !== undefined)[0].props.inert, true);
+  });
+
+  it('jadwal yang sudah lewat tidak menahan percobaan ulang, tetapi tetap menahan kiriman baru', () => {
+    for (const [pernah, jumlah] of [[false, 0], [true, 1]]) {
+      const layar = dialog({ untuk: () => 'k', pernah: () => pernah, lepas() {} });
+      isian(layar, 'pgm-judul').onChange({ target: { value: 'Rapor' } });
+      isian(layar, 'pgm-isi').onChange({ target: { value: 'Sabtu.' } });
+      cariSemua(layar.render(), (el, n) => n === 'KartuPilih' && el.props.nilai === 'jadwal')[0].props.onUbah();
+      cariNama(layar.render(), 'IsianTanggalString').props.onChange('2020-01-06');
+      cariNama(layar.render(), 'IsianJamString').props.onChange('07.00');
+      tekanKirim(layar);
+      assert.equal(kirim.length, jumlah, `pernah=${pernah}`);
+    }
+  });
+});
+
+describe('temuan 10: Tab meneruskan fokus dari popup', () => {
+  const unsur = (nama, lain = {}) => ({ nama, getAttribute: () => null, closest: () => null, getClientRects: () => [1], ...lain });
+
+  it('tetangga menurut urutan dialog, melewati yang nonaktif dan radio tak tercentang', () => {
+    const radio = unsur('r1', { type: 'radio', name: 'w', checked: false });
+    const tercentang = unsur('r2', { type: 'radio', name: 'w', checked: true });
+    const pemicu = unsur('pemicu');
+    const semua = [unsur('judul'), pemicu, unsur('mati', { disabled: true }), radio, tercentang];
+    const akar = { querySelectorAll: () => semua, querySelector: () => tercentang };
+    pemicu.closest = (s) => (s === '[role="dialog"]' ? akar : null);
+    assert.equal(tetanggaFokus(pemicu, false).nama, 'r2');
+    assert.equal(tetanggaFokus(pemicu, true).nama, 'judul');
+    assert.equal(tetanggaFokus(null, false), null);
+  });
+});
