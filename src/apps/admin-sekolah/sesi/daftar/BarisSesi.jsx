@@ -6,12 +6,14 @@ import { inisialNama, jurnalBelum, rupaStatus } from '../aturan.js';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
 import PenandaStatus from '../PenandaStatus.jsx';
 import TombolIngatkan from '../TombolIngatkan.jsx';
+import { usePortalSesi } from '../konteksPortal.js';
 
 const BarisSesi = ({ sesi, meta, onBuka }) => {
+  const { hanyaBaca = false } = usePortalSesi();
   const { kelas, mapel, guru, status } = sesi;
   const adaHadir = status === 'sudah_diisi' && sesi.hadir !== null && sesi.total !== null;
   // Tombol (beserta jam dan mutasinya) hanya dipasang pada sesi yang mungkin diingatkan.
-  const mungkinDiingatkan = sesi.bisaDiingatkan || Boolean(sesi.bolehLagiPada);
+  const mungkinDiingatkan = !hanyaBaca && (sesi.bisaDiingatkan || Boolean(sesi.bolehLagiPada));
   return (
     <tr className={`sx-r sx-r-${rupaStatus(status).jenis}`} role="row" onClick={() => onBuka(sesi.sesiId)}>
       <td className="sx-kl" role="cell"><b title={kelas.nama}>{kelas.nama}</b></td>

@@ -18,6 +18,7 @@ before(async () => {
     kueri: 'src/apps/kepala-sekolah/sesi/kueriSesiKepsek.js',
     halaman: `${AKAR}/HalamanSesi.jsx`,
     lembar: `${AKAR}/rincian/LembarRincian.jsx`,
+    baris: `${AKAR}/daftar/BarisSesi.jsx`,
     hari: `${AKAR}/daftar/KeadaanHari.jsx`,
     gagal: `${AKAR}/daftar/KeadaanGagal.jsx`,
     panduan: `${AKAR}/daftar/PanduanJadwalBaca.jsx`,
@@ -232,6 +233,19 @@ describe('halaman', () => {
       assert.doesNotMatch(teksPohon(pohon), /Pengingat tidak tersedia|Bisa diingatkan|Terakhir diingatkan/, status);
       assert.match(teksPohon(pohon), /diingatkan oleh Ratna/, status);
     }
+  });
+
+  it('baris daftar: tanpa tombol Ingatkan walau datanya masih membolehkan', () => {
+    const sesi = {
+      sesiId: 's1', status: 'belum_diisi', kelas: { nama: 'X RPL 1' }, mapel: { nama: 'Matematika' }, guru: null,
+      bisaDiingatkan: true, bolehLagiPada: '2027-01-25T05:00:00Z',
+    };
+    const gambar = (konteks) => {
+      pasang({ konteks });
+      return renderDangkal(m.baris.default, { sesi, meta: { zona: 'Asia/Jakarta' }, onBuka: () => {} }).render();
+    };
+    assert.equal(cariNama(gambar(portal), 'TombolIngatkan'), null);
+    assert.ok(cariNama(gambar({}), 'TombolIngatkan'), 'kontrol positif: admin tetap punya tombol');
   });
 
   const meta = (keadaan) => ({ tanggal: '2027-01-25', hariIni: '2027-01-25', zona: 'Asia/Jakarta', keadaan, jeda: [] });
