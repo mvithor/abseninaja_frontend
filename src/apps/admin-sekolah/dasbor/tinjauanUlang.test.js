@@ -1,7 +1,7 @@
 // Temuan tinjauan gabungan: tiap temuan diuji dengan urutan kejadian alternatif, bukan hanya jalur mulus.
 import assert from 'node:assert/strict';
-import { before, beforeEach, describe, it } from 'node:test';
-import { QueryClient } from '@tanstack/react-query';
+import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { muatModulUji, renderDangkal, cariNama, cariSemua, teksPohon } from '../../../utils/ujiKomponen.js';
 
 let m;
@@ -79,11 +79,20 @@ beforeEach(() => {
   };
 });
 
-const pasang = (diperbarui = () => ({})) => {
+let terpasang = [];
+/** Komponen dibongkar sesudah tiap uji supaya pewaktunya tidak menahan proses uji. */
+const pasang = (menunggu = () => 'murid:1|murid:2', diputuskan = () => '') => {
   let hasil;
-  const r = renderDangkal(() => { hasil = m.hook.default('murid:1|murid:2', diperbarui()); return null; });
-  return () => { r.render(); return hasil; };
+  const r = renderDangkal(() => { hasil = m.hook.default(menunggu(), diputuskan()); return null; });
+  terpasang.push(r.bongkar);
+  const ambil = () => { r.render(); return hasil; };
+  ambil.bongkar = r.bongkar;
+  return ambil;
 };
+afterEach(() => {
+  terpasang.forEach((bongkar) => bongkar());
+  terpasang = [];
+});
 const toast = () => globalThis.__toast;
 const isiCache = () => klien.getQueryData(KUNCI).map((b) => [b.id, b.status, b.disetujui_oleh]);
 const metode = () => server.kirim.map(([cara]) => cara);
@@ -145,12 +154,6 @@ describe('temuan 2: tulisan dari jawaban server, bukan dari pewaktu animasi', ()
     assert.deepEqual(isiCache(), [[1, 'Ditolak', 'Admin B']]);
   });
 
-  it('tulisan lokal tidak mengubah waktu data diterima', async () => {
-    klien.setQueryData(KUNCI, [baris()], { updatedAt: 1000 });
-    pasang()().putuskan(butir, 'Disetujui');
-    await tunggu();
-    assert.equal(klien.getQueryState(KUNCI).dataUpdatedAt, 1000);
-  });
 });
 
 describe('temuan 3: Urungkan', () => {
@@ -218,17 +221,49 @@ describe('temuan 3: Urungkan', () => {
     assert.deepEqual(metode(), ['get', 'put']);
   });
 
-  it('jawaban terlambat sesudah daftar memuat keadaan lebih baru tidak menimpanya', async () => {
+  /** Daftar sungguhan di belakang cache: `baca` menentukan jawaban tiap GET. */
+  const amati = async (baca) => {
+    const pengamat = new QueryObserver(klien, { queryKey: KUNCI, queryFn: baca, staleTime: Infinity, retry: false });
+    terpasang.push(pengamat.subscribe(() => {}));
+  };
+
+  it('GET lama (Disetujui) tiba sesudah Urungkan dikirim: baris tetap kembali Menunggu walau muat ulang gagal', async () => {
     await setujui();
+    let lepasGet;
+    let baca = 0;
+    await amati(() => {
+      baca += 1;
+      return baca === 1 ? new Promise((ok) => { lepasGet = ok; }) : Promise.reject(new Error('Network Error'));
+    });
+    klien.refetchQueries({ queryKey: KUNCI });
     globalThis.__klien.post = async () => {
+      // Jawaban GET yang dibaca sebelum commit urungkan tiba selagi POST berjalan.
+      lepasGet([baris({ status: 'Disetujui' }), baris({ id: 2 })]);
       await tunggu(5);
-      klien.setQueryData(KUNCI, [baris({ status: 'Disetujui', disetujui_oleh: 'Admin B' })]);
       return { data: { data: { id: 1, status: 'Menunggu' } } };
     };
     toast()[0].aksi.jalankan();
     await tunggu();
-    assert.deepEqual(isiCache(), [[1, 'Disetujui', 'Admin B']]);
+    assert.equal(toast()[1].judul, 'Keputusan diurungkan');
+    assert.equal(isiCache()[0][1], 'Menunggu');
   });
+
+  for (const status of ['Disetujui', 'Ditolak']) {
+    it(`keputusan Admin B yang lebih baru (${status}): GET sesudah POST menentukan keadaan akhir`, async () => {
+      await setujui();
+      const punyaB = [baris({ status, disetujui_oleh: 'Admin B' }), baris({ id: 2 })];
+      let baca = 0;
+      await amati(async () => { baca += 1; return punyaB; });
+      globalThis.__klien.post = async () => {
+        klien.setQueryData(KUNCI, punyaB);
+        return { data: { data: { id: 1, status: 'Menunggu' } } };
+      };
+      toast()[0].aksi.jalankan();
+      await tunggu();
+      assert.ok(baca >= 1, 'ada GET baru sesudah POST');
+      assert.deepEqual(isiCache()[0], [1, status, 'Admin B']);
+    });
+  }
 
   it('token tersemat di dalam data tidak ikut hasil mutasi', async () => {
     globalThis.__klien.put = async () => disetujui(1, { urungkan: C1() });
@@ -238,33 +273,80 @@ describe('temuan 3: Urungkan', () => {
   });
 });
 
-describe('temuan 4: hasil belum pasti menahan baris sampai GET yang lebih baru', () => {
-  it('klik lagi tidak mengirim, juga sesudah halaman dipasang ulang; dilepas oleh data yang lebih baru', async () => {
-    globalThis.__klien.put = async (url) => { server.kirim.push(['put', url]); return { data: { msg: 'ok' } }; };
-    let waktu = 0;
-    const pertama = pasang(() => ({ murid: waktu }));
-    pertama().putuskan(butir, 'Disetujui');
-    await tunggu();
-    // Dipasang ulang (keluar lalu masuk): kunci tetap ada selagi datanya masih yang lama.
-    const ulang = pasang(() => ({ murid: waktu }));
-    ulang().putuskan(butir, 'Ditolak', 'Bukti belum lengkap');
-    await tunggu();
+describe('temuan 4: hasil belum pasti menahan baris', () => {
+  const alir = async () => { for (let i = 0; i < 10; i += 1) await new Promise((selesai) => { globalThis.setImmediate(selesai); }); };
+  beforeEach(() => { mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 }); });
+  afterEach(() => { mock.timers.reset(); });
+
+  const putus = async (menunggu, diputuskan) => {
+    globalThis.__klien.put = async (url) => { server.kirim.push(['put', url]); throw new Error('Network Error'); };
+    const ambil = pasang(menunggu, diputuskan);
+    ambil().putuskan(butir, 'Disetujui');
+    await alir();
+    ambil();
+    return ambil;
+  };
+  const lewati = async (ambil, ms) => { mock.timers.tick(ms); await alir(); ambil(); };
+
+  it('daftar yang masih Menunggu tidak membuka kunci; klik kedua tidak mengirim apa pun', async () => {
+    let tanda = 'murid:1|murid:2';
+    const ambil = await putus(() => tanda);
+    // Daftar dimuat ulang dan isinya tetap Menunggu (mis. berubah di baris lain).
+    tanda = 'murid:1';
+    await lewati(ambil, 59_999);
+    ambil().putuskan(butir, 'Ditolak', 'Bukti belum lengkap');
+    await alir();
+    assert.equal(ambil().belumPasti(butir.kunci), true);
     assert.deepEqual(metode(), ['get', 'put']);
     assert.equal(toast().at(-1).judul, 'Hasil sebelumnya belum pasti');
-    assert.equal(ulang().belumPasti(butir.kunci), true);
-    waktu = Date.now() + 1000;
-    ulang();
-    assert.equal(ulang().belumPasti(butir.kunci), false);
   });
 
-  it('akun berikutnya tidak mewarisi kuncinya', async () => {
-    globalThis.__klien.put = async () => { throw new Error('Network Error'); };
-    const ambil = pasang();
-    ambil().putuskan(butir, 'Disetujui');
-    await tunggu();
+  it('daftar menunjukkan status lain: kunci lepas sebelum 60 detik; baris yang sekadar hilang tidak', async () => {
+    let tanda = 'murid:1|murid:2';
+    let lain = '';
+    const ambil = await putus(() => tanda, () => lain);
+    // Jawaban daftar rusak terbaca kosong: bukan bukti.
+    tanda = '';
+    ambil();
     assert.equal(ambil().belumPasti(butir.kunci), true);
-    m.sesi.naikkanGenerasiSesi();
+    lain = m.izin.kunciDiputuskan('murid', [baris({ status: 'Ditolak' }), baris({ id: 2 })]).join('|');
+    ambil();
     assert.equal(ambil().belumPasti(butir.kunci), false);
+  });
+
+  it('60 detik sejak PUT: GET yang dimulai sesudahnya masih Menunggu membuka kunci', async () => {
+    const ambil = await putus();
+    await lewati(ambil, 59_999);
+    assert.deepEqual(metode(), ['get', 'put']);
+    await lewati(ambil, 1);
+    assert.deepEqual(metode(), ['get', 'put', 'get']);
+    assert.equal(ambil().belumPasti(butir.kunci), false);
+  });
+
+  it('GET pemeriksaan gagal: tetap terkunci dan dicoba lagi; status terputus ditulis ke daftar', async () => {
+    const ambil = await putus();
+    const asli = globalThis.__klien.get;
+    globalThis.__klien.get = async () => { throw new Error('Network Error'); };
+    await lewati(ambil, 60_000);
+    assert.equal(ambil().belumPasti(butir.kunci), true);
+    server.status = 'Disetujui';
+    globalThis.__klien.get = asli;
+    await lewati(ambil, 15_000);
+    assert.equal(ambil().belumPasti(butir.kunci), false);
+    assert.equal(isiCache()[0][1], 'Disetujui');
+  });
+
+  it('halaman dipasang ulang: kunci dan sisa waktunya tetap; akun berikutnya tidak mewarisi', async () => {
+    const pertama = await putus();
+    pertama.bongkar();
+    await lewati(() => {}, 30_000);
+    const ulang = pasang();
+    assert.equal(ulang().belumPasti(butir.kunci), true);
+    await lewati(ulang, 30_000);
+    assert.equal(ulang().belumPasti(butir.kunci), false);
+    await putus();
+    m.sesi.naikkanGenerasiSesi();
+    assert.equal(ulang().belumPasti(butir.kunci), false);
   });
 });
 

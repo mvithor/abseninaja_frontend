@@ -11,7 +11,7 @@ import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import { inisial } from '../../../../layouts/admin-sekolah/gayaBersama.js';
 import { jamTampil, menitDiZona, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
-import { JENIS_IZIN, keteranganIzin, petakanIzin, urutkanIzin } from '../sumber/izin.js';
+import { JENIS_IZIN, keteranganIzin, kunciDiputuskan, petakanIzin, urutkanIzin } from '../sumber/izin.js';
 import { urutkanSesi } from '../sumber/sesi.js';
 import { kueriIzin, kueriSesi, useHariSekolah, useSesiAdminAktif } from '../kueri.js';
 import Kartu, { Keterangan } from '../umum/Kartu.jsx';
@@ -141,7 +141,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
     : [];
   const keputusan = useKeputusanAntrean(
     murid.data && pegawai.data ? [...izinMurid, ...izinPegawai].map((b) => b.kunci).join('|') : null,
-    { murid: murid.dataUpdatedAt, pegawai: pegawai.dataUpdatedAt },
+    [...kunciDiputuskan('murid', murid.data), ...kunciDiputuskan('pegawai', pegawai.data)].join('|'),
   );
   // Baris yang sedang menutup tetap di tempatnya (tidak dihitung) sampai animasinya selesai.
   const sedangMenutup = new Set(keputusan.menutup);
@@ -236,7 +236,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
             <Collapse key={b.kunci} in={!selesai(b)} timeout={TUTUP_BARIS_MS} unmountOnExit component="div">
               <BarisIzin
                 butir={b}
-                keterangan={[keteranganIzin(b, zona, sekarang), keputusan.belumPasti(b.kunci) && 'menunggu kepastian hasil'].filter(Boolean).join(' · ')}
+                keterangan={[keteranganIzin(b, zona, sekarang), keputusan.belumPasti(b.kunci) && 'keputusan sebelumnya belum dapat dipastikan'].filter(Boolean).join(' · ')}
                 nonaktif={keputusan.nonaktif || keputusan.belumPasti(b.kunci)}
                 onSetujui={(x) => keputusan.putuskan(x, 'Disetujui')}
                 onTolak={(x) => { keputusan.tutupPesan(); setTolak(x); }}

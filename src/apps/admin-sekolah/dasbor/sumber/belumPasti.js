@@ -1,23 +1,24 @@
-// Izin yang hasil keputusannya belum pasti. Hidup di luar halaman (keluar lalu masuk lagi tetap terkunci), milik sesi
-// masuk yang mengirimnya, dan hanya dilepas oleh GET daftar yang berhasil sesudah penguncian.
+// Izin yang hasil keputusannya belum pasti. Hidup di luar halaman (keluar lalu masuk lagi tetap terkunci) dan milik sesi
+// masuk yang mengirimnya. Dilepas hanya bila daftar menunjukkan status lain, atau GET yang DIMULAI sesudah
+// `JEDA_PASTI_MS` sejak keputusan dikirim sudah menjawab: sebelum itu "Menunggu" bisa berarti server belum selesai.
 import { ambilGenerasiSesi } from '../../../../utils/cacheSesi.js';
+
+export const JEDA_PASTI_MS = 60_000;
+/** Jarak percobaan berikutnya bila pemeriksaan sesudah batas itu gagal. */
+export const ULANG_PERIKSA_MS = 15_000;
 
 const peta = new Map();
 
-export const kunciBelumPasti = (kunci, jenis, sejak = Date.now()) => {
-  peta.set(kunci, { jenis, sejak, generasi: ambilGenerasiSesi() });
+export const kunciBelumPasti = (kunci, { jenis, id }, dikirim = Date.now()) => {
+  peta.set(kunci, { jenis, id, periksaPada: dikirim + JEDA_PASTI_MS, generasi: ambilGenerasiSesi() });
 };
 
 export const adalahBelumPasti = (kunci) => peta.get(kunci)?.generasi === ambilGenerasiSesi();
 
-/** `diperbarui`: waktu data per jenis terakhir diterima dari server. @returns true bila ada yang dilepas. */
-export function lepasYangTerbaca(diperbarui) {
-  let berubah = false;
-  for (const [kunci, isi] of peta) {
-    if (isi.generasi !== ambilGenerasiSesi() || diperbarui[isi.jenis] > isi.sejak) {
-      peta.delete(kunci);
-      berubah = true;
-    }
-  }
-  return berubah;
+/** Kunci milik sesi sekarang sebagai `[kunci, isi]`; milik sesi lain dibuang. */
+export function daftarBelumPasti() {
+  for (const [kunci, isi] of peta) if (isi.generasi !== ambilGenerasiSesi()) peta.delete(kunci);
+  return [...peta];
 }
+
+export const lepasBelumPasti = (kunci) => { peta.delete(kunci); };

@@ -85,14 +85,16 @@ export async function kirimKeputusan(klien, butir, status, catatan, sah = () => 
     jawaban = await klien.put(jalurIzin(butir.jenis, butir.id), badanKeputusan(status, catatan), opsi);
   } catch (galat) {
     if (galat?.response?.data?.kode === 'SUDAH_DIPUTUSKAN') throw sudahDiputuskan(galat.response.data.status_sekarang);
-    throw galat;
+    // Waktu kirim dipakai bila hasilnya belum pasti.
+    throw Object.assign(galat, { dikirimPada });
   }
   const data = jawaban?.data?.data;
-  if (!data || String(data.id) !== String(butir.id)) throw new Error('Jawaban keputusan tidak dikenali.');
+  const asing = () => Object.assign(new Error('Jawaban keputusan tidak dikenali.'), { dikirimPada });
+  if (!data || String(data.id) !== String(butir.id)) throw asing();
   if (data.status !== status) {
     // Server membaca ulang sesudah commit: status lain berarti keputusan lain sudah menimpanya.
     if (STATUS_DIPUTUSKAN.includes(data.status)) throw sudahDiputuskan(data.status);
-    throw new Error('Jawaban keputusan tidak dikenali.');
+    throw asing();
   }
   const urungkan = status === 'Disetujui' ? bacaUrungkan(jawaban.data) : null;
   // Token tidak ikut hasil (cache mutasi), baik dikirim di luar `data` maupun tersemat di dalamnya.
@@ -132,6 +134,11 @@ export function petakanIzin(jenis, baris, tetap) {
       asli: izin,
     }));
 }
+
+/** Kunci butir yang ada di daftar tetapi sudah tidak Menunggu. */
+export const kunciDiputuskan = (jenis, baris) => (Array.isArray(baris) ? baris : [])
+  .filter((izin) => izin?.status && izin.status !== 'Menunggu')
+  .map((izin) => `${jenis}:${izin.id}`);
 
 export function keteranganIzin(butir, zona, sekarang) {
   const siapa = butir.jenis === 'murid' ? butir.kelas : 'Pegawai';

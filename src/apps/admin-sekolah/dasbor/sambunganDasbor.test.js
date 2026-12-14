@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { before, beforeEach, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
@@ -204,9 +204,13 @@ describe('keputusan izin dan Urungkan', () => {
     };
   });
 
+  let bongkarHook = [];
+  // Dibongkar sesudah tiap uji supaya pewaktu kunci "belum pasti" tidak menahan proses uji.
+  afterEach(() => { bongkarHook.forEach((fn) => fn()); bongkarHook = []; });
   const pasang = () => {
     let hasil;
     const r = renderDangkal(() => { hasil = hook('murid:1'); return null; });
+    bongkarHook.push(r.bongkar);
     r.render();
     return () => { r.render(); return hasil; };
   };

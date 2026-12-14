@@ -9,7 +9,9 @@ import { bacaRetryAfterDetik, JEDA_ULANG_BAWAAN_DETIK } from 'src/utils/galatUng
 import {
   JENIS_IZIN, jalurIzin, kirimKeputusan, pesanGalatUrungkan, teksDisetujui, terapkanKeputusan,
 } from '../sumber/izin.js';
-import { adalahBelumPasti, kunciBelumPasti, lepasYangTerbaca } from '../sumber/belumPasti.js';
+import {
+  ULANG_PERIKSA_MS, adalahBelumPasti, daftarBelumPasti, kunciBelumPasti, lepasBelumPasti,
+} from '../sumber/belumPasti.js';
 import { muatUlangAngkaDasbor } from '../../kunciAngkaDasbor.js';
 import { useToast } from '../umum/konteksToast.js';
 
@@ -19,9 +21,9 @@ const KUNCI_MUTASI = ['keputusan-izin'];
 
 /**
  * `menunggu`: kunci butir yang masih Menunggu menurut server, atau null selama salah satu daftar belum termuat.
- * `diperbarui`: waktu data tiap daftar terakhir diterima dari server.
+ * `diputuskan`: kunci butir yang ada di daftar dengan status selain Menunggu.
  */
-export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
+export default function useKeputusanAntrean(menunggu, diputuskan = '') {
   const queryClient = useQueryClient();
   const toast = useToast();
   const keputusan = useKeputusanIzin();
@@ -32,7 +34,8 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
   const mengurungkanRef = useRef(new Set());
   // Kunci baris yang sedang menutup: statusnya sudah bukan Menunggu, tetapi masih digambar selama animasinya.
   const [menutup, setMenutup] = useState([]);
-  const [, setVersiPasti] = useState(0);
+  const [versiPasti, setVersiPasti] = useState(0);
+  const diperiksaRef = useRef(new Set());
 
   // Baris yang sudah diputuskan baru dibuka lagi bila daftar termuat, baris itu tidak lagi Menunggu, dan sudah selesai
   // menutup (selama animasi, klik kedua tetap tertahan).
@@ -40,10 +43,15 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
     if (menunggu !== null) lepasSelain(new Set([...menunggu.split('|'), ...menutup]));
   }, [menunggu, menutup, lepasSelain]);
 
-  const { murid: muridPada, pegawai: pegawaiPada } = diperbarui;
+  // Kunci "belum pasti" lepas begitu daftar menunjukkan izinnya berstatus lain. Baris yang sekadar tidak ada (mis.
+  // jawaban daftar kosong) bukan bukti.
   useEffect(() => {
-    if (lepasYangTerbaca({ murid: muridPada, pegawai: pegawaiPada })) setVersiPasti((v) => v + 1);
-  }, [muridPada, pegawaiPada]);
+    const berstatusLain = new Set(diputuskan.split('|'));
+    const selesai = daftarBelumPasti().filter(([kunci]) => berstatusLain.has(kunci));
+    if (selesai.length === 0) return;
+    selesai.forEach(([kunci]) => lepasBelumPasti(kunci));
+    setVersiPasti((v) => v + 1);
+  }, [diputuskan]);
 
   const kunciDaftar = (jenis) => [JENIS_IZIN[jenis].kunci];
   const muatUlang = ({ jenis, id }) => {
@@ -53,17 +61,13 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
   };
   /**
    * Daftar (dan angka sidebar) diperbarui dari jawaban yang sah, lalu dimuat ulang. GET yang masih berjalan dibatalkan
-   * dulu (bisa membawa keadaan lama). `sejak`: bila diisi, tidak menulis jika daftar sudah diterima sesudahnya.
+   * dulu (bisa membawa keadaan lama); GET baru sesudahnya menentukan keadaan akhir.
    */
-  const tulisDaftar = async (butir, isi, statusLama, generasi, sejak) => {
+  const tulisDaftar = async (butir, isi, statusLama, generasi) => {
     const queryKey = kunciDaftar(butir.jenis);
     await queryClient.cancelQueries({ queryKey, exact: true });
     if (!sesiMasihSama(generasi)) return;
-    const diterima = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
-    if (sejak === undefined || !(diterima > sejak)) {
-      // `updatedAt` dipertahankan: hanya jawaban GET yang boleh tampak sebagai data yang lebih baru.
-      queryClient.setQueryData(queryKey, (lama) => terapkanKeputusan(lama, butir.id, isi, statusLama), { updatedAt: diterima });
-    }
+    queryClient.setQueryData(queryKey, (lama) => terapkanKeputusan(lama, butir.id, isi, statusLama));
     muatUlang(butir);
   };
   const bukaBaris = (kunci) => setMenutup((lama) => lama.filter((k) => k !== kunci));
@@ -71,12 +75,43 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
     setMenutup((lama) => [...lama, kunci]);
     setTimeout(() => bukaBaris(kunci), TUTUP_BARIS_MS);
   };
-  const tahanSampaiPasti = async (butir) => {
-    kunciBelumPasti(butir.kunci, butir.jenis);
+  const tahanSampaiPasti = async (butir, dikirim) => {
+    kunciBelumPasti(butir.kunci, butir, dikirim);
     setVersiPasti((v) => v + 1);
     await queryClient.cancelQueries({ queryKey: kunciDaftar(butir.jenis), exact: true });
     muatUlang(butir);
   };
+
+  // Sesudah batasnya, GET yang dimulai SEKARANG menentukan: apa pun statusnya, keputusan pertama dianggap selesai.
+  const periksa = async (kunci, isi) => {
+    if (diperiksaRef.current.has(kunci)) return;
+    diperiksaRef.current.add(kunci);
+    const sah = () => sesiMasihSama(isi.generasi);
+    let status = null;
+    try {
+      status = (await axiosInstance.get(jalurIzin(isi.jenis, isi.id), { sesiMasihSama: sah }))?.data?.data?.status;
+    } catch (galat) {
+      if (galat?.response?.status === 404) status = 'Tidak ada';
+    }
+    diperiksaRef.current.delete(kunci);
+    if (!sah()) return;
+    if (!status) {
+      isi.periksaPada = Date.now() + ULANG_PERIKSA_MS;
+    } else {
+      lepasBelumPasti(kunci);
+      if (status === 'Menunggu' || status === 'Tidak ada') muatUlang(isi);
+      else await tulisDaftar(isi, { status }, 'Menunggu', isi.generasi);
+    }
+    setVersiPasti((v) => v + 1);
+  };
+  useEffect(() => {
+    const pengatur = daftarBelumPasti().map(([kunci, isi]) => (
+      setTimeout(() => periksa(kunci, isi), Math.max(0, isi.periksaPada - Date.now()))
+    ));
+    return () => pengatur.forEach(clearTimeout);
+    // `periksa` baru tiap render; pewaktu hanya disusun ulang bila kuncinya berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [versiPasti]);
 
   // Token dan tombol "Urungkan" milik sesi yang memutuskan (`generasi`); toast dapat bertahan melewati pergantian akun.
   const urungkan = async (butir, token, batas, generasi) => {
@@ -99,7 +134,7 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
       // Buka kunci baris itu saja: ia kembali Menunggu.
       lepasSelain(new Set((menungguRef.current ?? '').split('|').filter((k) => k !== butir.kunci)));
       toast({ judul: 'Keputusan diurungkan', teks: `Izin ${butir.nama} kembali menunggu keputusan.` });
-      await tulisDaftar(butir, { status: 'Menunggu', catatan_admin: '', disetujui_oleh: '-' }, 'Disetujui', generasi, dikirim);
+      await tulisDaftar(butir, { status: 'Menunggu', catatan_admin: '', disetujui_oleh: '-' }, 'Disetujui', generasi);
     } catch (galat) {
       if (!sesiMasihSama(generasi)) return;
       const respons = galat?.response;
@@ -113,7 +148,7 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
         teks: pesanGalatUrungkan(galat),
         aksi: masihBisa ? { label: 'Urungkan', mulai, sampai: batas, jalankan: () => urungkan(butir, token, batas, generasi) } : null,
       });
-      if (!respons || respons.status >= 500) await tahanSampaiPasti(butir);
+      if (!respons || respons.status >= 500) await tahanSampaiPasti(butir, dikirim);
       else if (!masihBisa) muatUlang(butir);
     } finally {
       mengurungkanRef.current.delete(butir.kunci);
@@ -157,7 +192,7 @@ export default function useKeputusanAntrean(menunggu, diperbarui = {}) {
         return;
       }
       const hasil = analisisGalatKeputusan(galat);
-      if (hasil.jenis === 'belum_pasti') tahanSampaiPasti(butir);
+      if (hasil.jenis === 'belum_pasti') tahanSampaiPasti(butir, galat.dikirimPada);
       else if (galat?.response?.status === 409) muatUlang(butir);
       keputusan.catat(hasil);
     },
