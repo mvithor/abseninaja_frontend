@@ -483,7 +483,9 @@ describe('toast dan teks', () => {
     for (const nama of berkas) {
       const isi = readFileSync(new URL(nama, akar), 'utf8');
       assert.doesNotMatch(isi, /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/, nama);
-      assert.doesNotMatch(isi, /—|\bAnda\b|localStorage/, nama);
+      assert.doesNotMatch(isi, /—|\bAnda\b/, nama);
+      // Satu pengecualian: nomor langkah pada banner penyiapan yang ditutup (keputusan pemilik).
+      if (nama !== 'sumber/sembunyiPengingat.js') assert.doesNotMatch(isi, /localStorage/, nama);
     }
   });
 });

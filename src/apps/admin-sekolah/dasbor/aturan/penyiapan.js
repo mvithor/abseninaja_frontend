@@ -79,3 +79,31 @@ export function susunPanel(penyiapan) {
     : 'Tahap A sudah cukup untuk mulai absen gerbang.';
   return { jumlah, keterangan: `${jumlah} dari ${JUMLAH_LANGKAH} langkah selesai. ${lanjutan}`, tahap };
 }
+
+/** Nomor langkah yang belum selesai; null selama jawaban penyiapan tidak ada. */
+export function langkahBelum(penyiapan) {
+  if (!penyiapan) return null;
+  return penyiapan.selesai ? [] : LANGKAH.map((l) => l.n).filter((n) => !penyiapan.langkah.has(n));
+}
+
+const AKSI_PENGINGAT = Object.freeze({ 1: 'Isi identitas sekolah' });
+
+/**
+ * Banner untuk sekolah yang sudah berjalan. null bila tidak ada yang perlu diingatkan.
+ *
+ * Tanpa semester aktif (langkah 2) absen ditolak: hanya itu yang disebut dan banner tidak bisa ditutup; langkah lain
+ * yang ikut "belum" tidak dihitung. `jamDiperingatkan`: spanduk jam sekolah sudah tampil, jadi langkah 3 tidak diulang.
+ */
+export function susunPengingat(penyiapan, { jamDiperingatkan = false } = {}) {
+  const belum = langkahBelum(penyiapan);
+  if (!belum?.length) return null;
+  const dari = (n) => {
+    const l = LANGKAH.find((x) => x.n === n);
+    return { n, judul: l.judul, aksi: AKSI_PENGINGAT[n] ?? l.aksi };
+  };
+  if (belum.includes(2)) return { wajib: true, belum, jumlah: 1, langkah: dari(2) };
+  const dihitung = belum.filter((n) => !(n === 3 && jamDiperingatkan));
+  if (!dihitung.length) return null;
+  const berikut = dihitung.find((n) => statusLangkah(LANGKAH.find((l) => l.n === n), penyiapan.langkah).status === 'terbuka');
+  return { wajib: false, belum, jumlah: dihitung.length, langkah: dari(berikut ?? dihitung[0]) };
+}

@@ -1,13 +1,17 @@
-// Spanduk di atas strip angka: hari libur dan jam sekolah yang belum diatur.
+// Spanduk di atas strip angka: hari libur, jam sekolah yang belum diatur, dan pengingat penyiapan.
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
-import { Box, Typography } from '@mui/material';
-import { IconAlertTriangle, IconArrowRight, IconCalendarEvent } from '@tabler/icons-react';
+import { Box, ButtonBase, Typography } from '@mui/material';
+import { IconAlertTriangle, IconArrowRight, IconCalendarEvent, IconX } from '@tabler/icons-react';
 import { teksSekolahBerikutnya } from '../aturan/keadaan.js';
 import { RUTE } from '../aturan/tujuan.js';
 import { PONSEL } from '../umum/layar.js';
 
-const Spanduk = ({ label, ikon, peringatan, children, ke, tautan }) => (
+/**
+ * Tindakan berupa tautan (`ke`) atau tombol (`onAksi`). `onTutup` menambah tombol silang; di ponsel silang tetap di baris
+ * teks dan tindakannya di bawah.
+ */
+export const Spanduk = ({ label, ikon, peringatan, children, ke, onAksi, sibuk, tautan, onTutup, labelTutup }) => (
   <Box
     component="aside"
     aria-label={label}
@@ -22,17 +26,32 @@ const Spanduk = ({ label, ikon, peringatan, children, ke, tautan }) => (
     </Box>
     <Typography variant="subtitle1" sx={{ flex: 1, minWidth: 0 }}>{children}</Typography>
     <Box
-      component={Link}
-      to={ke}
+      {...(ke ? { component: Link, to: ke } : { component: 'button', type: 'button', onClick: onAksi, disabled: sibuk })}
       sx={(t) => ({
         display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 44, px: 1.5, color: t.admin.warna.tautan,
         fontSize: '0.8125rem', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: '12px',
+        border: 0, m: 0, py: 0, background: 'transparent', fontFamily: 'inherit', cursor: 'pointer',
         '&:hover': { textDecoration: 'underline' },
-        [PONSEL]: { flexBasis: '100%', pl: '28px' },
+        '&:focus-visible': { outline: `2px solid ${t.admin.warna.fokus}`, outlineOffset: 2 },
+        '&:disabled': { opacity: 0.55, cursor: 'default' },
+        [PONSEL]: { flexBasis: '100%', pl: '28px', order: 1 },
       })}
     >
       {tautan} <IconArrowRight size={16} aria-hidden />
     </Box>
+    {onTutup && (
+      <ButtonBase
+        aria-label={labelTutup}
+        onClick={onTutup}
+        sx={(t) => ({
+          flex: '0 0 44px', width: 44, height: 44, borderRadius: '12px', color: t.admin.warna.tinta700,
+          '&:hover': { backgroundColor: t.admin.warna.kertas },
+          [PONSEL]: { m: '-10px -12px -10px 0' },
+        })}
+      >
+        <IconX size={18} stroke={1.6} aria-hidden="true" />
+      </ButtonBase>
+    )}
   </Box>
 );
 Spanduk.propTypes = {
@@ -40,8 +59,12 @@ Spanduk.propTypes = {
   ikon: PropTypes.node.isRequired,
   peringatan: PropTypes.bool,
   children: PropTypes.node.isRequired,
-  ke: PropTypes.string.isRequired,
+  ke: PropTypes.string,
+  onAksi: PropTypes.func,
+  sibuk: PropTypes.bool,
   tautan: PropTypes.string.isRequired,
+  onTutup: PropTypes.func,
+  labelTutup: PropTypes.string,
 };
 
 /** Kalimat hari sekolah berikutnya dibuang bila server tidak mengirimnya. */

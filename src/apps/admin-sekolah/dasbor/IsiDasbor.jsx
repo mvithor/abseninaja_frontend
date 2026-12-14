@@ -14,8 +14,9 @@ import KartuPengumuman from '../pengumuman/KartuPengumuman.jsx';
 import { PenyediaToast } from './umum/Toast.jsx';
 import { PONSEL } from './umum/layar.js';
 import PanelPenyiapan from './blok/PanelPenyiapan.jsx';
+import PengingatPenyiapan from './blok/PengingatPenyiapan.jsx';
 import { SpandukJamSekolah, SpandukLibur } from './blok/SpandukDasbor.jsx';
-import { tampilPeringatanJam } from './aturan/keadaan.js';
+import { sudahBerjalan, tampilPeringatanJam } from './aturan/keadaan.js';
 import { kueriRingkasan, useHariSekolah } from './kueri.js';
 import useKeadaan, { usePenyiapan } from './useKeadaan.js';
 
@@ -26,7 +27,11 @@ const IsiDasbor = () => {
   const [dialogSesi, setDialogSesi] = useState(null);
   const penyiapan = usePenyiapan();
   const keadaan = useKeadaan();
-  const { data: ringkasan } = useQuery(kueriRingkasan(useHariSekolah()));
+  const { data: ringkasan, error: galatRingkasan } = useQuery(kueriRingkasan(useHariSekolah()));
+  const berjalan = sudahBerjalan(penyiapan, ringkasan);
+  // Sebelum ringkasan menjawab belum diketahui sekolahnya sudah berjalan atau belum: panel tidak berkedip lalu menyusut.
+  const untukPanel = !berjalan && (ringkasan !== undefined || galatRingkasan) ? penyiapan : null;
+  const peringatanJam = tampilPeringatanJam(ringkasan, penyiapan);
 
   return (
     <PenyediaToast>
@@ -34,8 +39,9 @@ const IsiDasbor = () => {
         <KepalaHalaman />
         {keadaan.libur && <SpandukLibur sekolahBerikutnya={keadaan.sekolahBerikutnya} />}
         <AgendaBersyarat />
-        <PanelPenyiapan penyiapan={penyiapan} />
-        {tampilPeringatanJam(ringkasan, penyiapan) && <SpandukJamSekolah />}
+        <PanelPenyiapan penyiapan={untukPanel} />
+        {berjalan && <PengingatPenyiapan penyiapan={penyiapan} jamDiperingatkan={peringatanJam} />}
+        {peringatanJam && <SpandukJamSekolah />}
         <Ringkasan onSesi={() => setDialogSesi({ sorot: null })} />
         <Box
           sx={{

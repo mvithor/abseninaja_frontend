@@ -5,7 +5,10 @@ import { JUMLAH_LANGKAH } from '../aturan/penyiapan.js';
 
 export const JALUR_PENYIAPAN = '/api/v1/admin-sekolah/dasbor/penyiapan';
 
-/** `{ selesai, langkah: Set<nomor yang selesai> }`. Delapan langkah wajib ada; bentuk lain ditolak, bukan ditebak. */
+/**
+ * `{ selesai, langkah: Set<nomor yang selesai>, pernahAbsen? }`. Delapan langkah wajib ada; bentuk lain ditolak, bukan
+ * ditebak. `pernahAbsen` hanya ada bila server mengirim `pernah_absen: true`.
+ */
 export function petakanPenyiapan(badan) {
   const data = badan?.data;
   if (!Array.isArray(data?.langkah)) throw galatBentuk();
@@ -13,7 +16,10 @@ export function petakanPenyiapan(badan) {
   const nomor = Array.from({ length: JUMLAH_LANGKAH }, (_v, i) => i + 1);
   if (!nomor.every((n) => typeof peta.get(n) === 'boolean')) throw galatBentuk();
   const langkah = new Set(nomor.filter((n) => peta.get(n)));
-  return { selesai: data.selesai === true || langkah.size === JUMLAH_LANGKAH, langkah };
+  return {
+    selesai: data.selesai === true || langkah.size === JUMLAH_LANGKAH, langkah,
+    ...(data.pernah_absen === true && { pernahAbsen: true }),
+  };
 }
 
 export const ambilPenyiapan = (klien) => ambilAtauBelumTersedia(klien, JALUR_PENYIAPAN, petakanPenyiapan);

@@ -13,6 +13,13 @@ const ringkasanHariIni = (ringkasan, hariIni) => (
 );
 
 /**
+ * Sekolah sudah berjalan: server menyatakan pernah ada absensi, atau ada kehadiran tercatat pada data tujuh hari yang
+ * sudah dimuat halaman. Riwayat tanggal mana pun sah sebagai bukti.
+ */
+export const sudahBerjalan = (penyiapan, ringkasan) => penyiapan?.pernahAbsen === true
+  || [ringkasan?.hariIni, ringkasan?.pembanding, ...(ringkasan?.seri ?? [])].some(adaCatatan);
+
+/**
  * `penyiapan`: jawaban penyiapan atau null (belum ada, 404, galat). `sesiAda`: daftar sesi hari ini berisi.
  *
  * - baru: penyiapan berjalan dan sekolah belum punya murid.
@@ -22,14 +29,15 @@ const ringkasanHariIni = (ringkasan, hariIni) => (
 export function susunKeadaan({ penyiapan = null, jumlahMurid = null, ringkasan, sesiAda = false, hariIni }) {
   const berjalan = Boolean(penyiapan && !penyiapan.selesai);
   const selesai = (n) => Boolean(penyiapan?.selesai || penyiapan?.langkah.has(n));
-  const baru = berjalan && !selesai(5) && jumlahMurid === 0;
+  const jalan = sudahBerjalan(penyiapan, ringkasan);
+  const baru = berjalan && !jalan && !selesai(5) && jumlahMurid === 0;
   const kini = ringkasanHariIni(ringkasan, hariIni);
   const libur = Boolean(
     !baru && kini && !kini.hariIni.hariSekolah && !sesiAda
     && !(kini.hariIni.sesiWajib > 0) && !(kini.hariIni.sesiBelumDiisi > 0),
   );
   const awal = Boolean(
-    !baru && !libur && berjalan && selesai(2) && selesai(5) && kini
+    !baru && !libur && !jalan && berjalan && selesai(2) && selesai(5) && kini
     && ![kini.hariIni, kini.pembanding, ...kini.seri].some(adaCatatan),
   );
   return {
@@ -37,8 +45,11 @@ export function susunKeadaan({ penyiapan = null, jumlahMurid = null, ringkasan, 
     awal,
     libur,
     perluTahunAjaran: baru && !selesai(2),
-    /** Jadwal belum ada: menurut penyiapan bila ada jawabannya, selain itu hanya bila murid memang nol. */
-    belumAdaJadwal: penyiapan ? !selesai(8) : jumlahMurid === 0,
+    /**
+     * Jadwal belum ada: menurut penyiapan bila ada jawabannya, selain itu hanya bila murid memang nol. Pada sekolah
+     * berjalan tanpa semester aktif, langkah 8 ikut "belum" walau jadwalnya ada, jadi tidak dipakai.
+     */
+    belumAdaJadwal: penyiapan && !(jalan && !selesai(2)) ? !selesai(8) : jumlahMurid === 0,
     jadwalSelesai: Boolean(penyiapan) && selesai(8),
     /** Belum pernah ada yang bisa ditindaklanjuti. */
     belumMulai: baru || awal || jumlahMurid === 0,
@@ -47,10 +58,10 @@ export function susunKeadaan({ penyiapan = null, jumlahMurid = null, ringkasan, 
   };
 }
 
-/** Peringatan jam sekolah dari server; tidak diulang bila panel sudah memuatnya di langkah 3. */
+/** Peringatan jam sekolah dari server; tidak diulang bila panel penuh sudah memuatnya di langkah 3. */
 export function tampilPeringatanJam(ringkasan, penyiapan) {
   if (ringkasan?.jamSekolahBelumDiatur !== true) return false;
-  return !(penyiapan && !penyiapan.selesai && !penyiapan.langkah.has(3));
+  return sudahBerjalan(penyiapan, ringkasan) || !(penyiapan && !penyiapan.selesai && !penyiapan.langkah.has(3));
 }
 
 /** Akhir baris statistik di kepala halaman; null berarti keterangan "Diperbarui" seperti biasa. */

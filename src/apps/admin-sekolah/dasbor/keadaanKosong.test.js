@@ -303,8 +303,8 @@ describe('render nyata tiap keadaan', () => {
   const tanpa = (html, ...potongan) => { for (const p of potongan) assert.ok(!teks(html).includes(p), `masih memuat: ${p}`); };
 
   const hariSekarang = (lain) => ({ ...hari(HARI_INI), ...lain });
-  const halaman = ({ selesai, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], pengumuman = [] }) => gambar([
-    ...(selesai ? [[['dasbor', 'penyiapan'], siap(selesai)]] : []),
+  const halaman = ({ selesai, penanda = false, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], pengumuman = [] }) => gambar([
+    ...(selesai ? [[['dasbor', 'penyiapan'], { ...siap(selesai), ...(penanda && { pernahAbsen: true }) }]] : []),
     [['jumlahSiswa'], murid], [['jumlahKelas'], kelas], [['jumlahGuru'], guru],
     [['perizinanSiswa'], []], [['perizinanPegawai'], []],
     [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: sesi }],
@@ -353,6 +353,42 @@ describe('render nyata tiap keadaan', () => {
     const html = halaman({ murid: 1080, kelas: 30, guru: 70, hariIni: hariSekarang({}), peta: { hari: [], kelas: [] } });
     memuat(html, 'Unduh Laporan Kehadiran', 'Scan QR-Code', 'Semua sudah ditindaklanjuti', 'Tidak ada sesi hari ini', 'Belum ada data kehadiran', 'Belum ada kelas');
     tanpa(html, 'Siapkan sekolah', 'Hari libur', 'Data belum diisi', 'Belum ada jadwal pelajaran', 'Jam sekolah belum diatur');
+  });
+
+  it('sekolah berjalan: panel diganti satu banner ke langkah berikutnya', () => {
+    const riwayat = { murid: 1080, kelas: 30, guru: 70, hariIni: nol, seri: [hari('2020-01-04')] };
+    const html = halaman({ ...riwayat, selesai: [1, 2, 3, 4, 5, 6] });
+    memuat(html, '2 langkah penyiapan belum selesai.', 'Berikutnya: Mata pelajaran dan guru pengampu.', 'Atur mata pelajaran');
+    tanpa(html, 'Siapkan sekolah', 'Data belum diisi', 'Belum ada absensi hari ini');
+    assert.match(html, /aria-label="Sembunyikan pengingat"/);
+  });
+
+  it('semester terkunci saat libur: hanya tahun ajaran, tidak bisa ditutup, tanpa "Belum ada jadwal"', () => {
+    const html = halaman({
+      selesai: [1, 3, 4, 5, 6], murid: 1080, kelas: 30, guru: 70,
+      hariIni: kosongHari(HARI_INI, { hariSekolah: false }), seri: [hari('2020-01-04')],
+    });
+    memuat(html, 'Tahun ajaran dan semester belum diatur.', 'Tanpa semester aktif, impor murid, wali kelas, jadwal, dan absen ditolak.', 'Atur tahun ajaran', 'Tidak ada sesi hari ini');
+    tanpa(html, 'Siapkan sekolah', 'langkah penyiapan belum selesai', 'Belum ada jadwal pelajaran');
+    assert.doesNotMatch(html, /Sembunyikan pengingat/);
+    assert.match(html, /href="\/dashboard\/admin-sekolah\/tahun-ajaran"/);
+  });
+
+  it('jam sekolah memakai spanduknya sendiri, tidak diulang di banner', () => {
+    const riwayat = { murid: 1080, kelas: 30, guru: 70, hariIni: hariSekarang({}), lainRingkasan: { jamSekolahBelumDiatur: true } };
+    const dua = halaman({ ...riwayat, selesai: [1, 2, 4, 5, 6, 7] });
+    memuat(dua, 'Jam sekolah belum diatur, semua murid dicatat Hadir.', '1 langkah penyiapan belum selesai.', 'Berikutnya: Jam pelajaran dan jadwal.');
+    const hanyaJam = halaman({ ...riwayat, selesai: [1, 2, 4, 5, 6, 7, 8] });
+    memuat(hanyaJam, 'Jam sekolah belum diatur, semua murid dicatat Hadir.');
+    tanpa(hanyaJam, 'penyiapan belum selesai', 'Siapkan sekolah');
+  });
+
+  it('penanda pernah_absen cukup walau tujuh hari tanpa catatan; tanpa keduanya panel penuh', () => {
+    const sepi = { murid: 1080, kelas: 30, guru: 70, hariIni: nol, selesai: [1, 2, 3, 4, 5] };
+    memuat(halaman(sepi), 'Siapkan sekolah', 'Belum ada absensi hari ini');
+    const lama = halaman({ ...sepi, penanda: true });
+    memuat(lama, '3 langkah penyiapan belum selesai.', 'Berikutnya: Guru, pegawai, dan wali kelas.', 'Impor guru');
+    tanpa(lama, 'Siapkan sekolah', 'Belum ada absensi hari ini');
   });
 
   it('peringatan jam sekolah dari ringkasan', () => {
