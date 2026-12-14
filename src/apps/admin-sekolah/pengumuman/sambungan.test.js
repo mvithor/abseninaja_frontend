@@ -259,6 +259,32 @@ describe('dialog rincian: tindakan menurut status', () => {
     }
   });
 
+  it('403 atau endpoint belum ada: data tembolok, tindakan, dan konfirmasi terbuka ikut ditutup', () => {
+    data.status = 'terkirim';
+    let hasil = { data, isPending: false, isError: false, refetch: () => {} };
+    globalThis.__uji.useQuery = ({ queryKey }) => (queryKey[0] === 'pengumuman-admin' ? hasil : { data: undefined });
+    for (const [galat, pesan] of [
+      [galatHttp(403, { msg: 'Akses ditolak' }), /tidak berhak/],
+      [galatHttp(404, { error: 'Endpoint not found' }), /Data belum tersedia/],
+    ]) {
+      hasil = { ...hasil, isError: false, error: null };
+      const dialog = buka();
+      tombol(dialog.render())['Tarik'].onClick();
+      hasil = { ...hasil, isError: true, error: galat };
+      const pohon = dialog.render();
+      const [utama, konfirmasi] = lembar(pohon);
+      assert.deepEqual(Object.keys(tombol(pohon)), ['Tutup']);
+      assert.equal(konfirmasi.props.open, false);
+      assert.equal(utama.props.judul, 'Rincian pengumuman');
+      assert.equal(utama.props.keterangan, undefined);
+      assert.doesNotMatch(teksPohon(utama.props.children), /Sabtu|Rapor|dari/);
+      assert.match(cariSemua(utama.props.children, (_el, n) => n === 'GalatIsian')[0].props.pesan, pesan);
+    }
+    // Gangguan lain tidak menutup data yang sudah ada.
+    hasil = { ...hasil, isError: true, error: galatHttp(500, {}) };
+    assert.ok(Object.keys(tombol(buka().render())).includes('Tarik'));
+  });
+
   it('tarik baru dikirim sesudah konfirmasi', () => {
     const dialog = buka();
     tombol(dialog.render())['Tarik'].onClick();
