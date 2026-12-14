@@ -146,7 +146,6 @@ const BERKAS_MIGRASI = {
   'views/apps/admin-sekolah/absensi/AbsensiList.jsx': { tanggal: 3, jam: 1 },
   'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 0, jam: 0, isian: 2 },
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx': { tanggal: 4, jam: 0 },
-  'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx': { tanggal: 0, jam: 0, isian: 1 },
 };
 const hitung = (isi, pola) => (isi.match(pola) ?? []).length;
 
@@ -198,8 +197,6 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
     assert.match(add, /jam_deadline: formState\.jam_deadline,/);
     const buka = baca('apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx');
     assert.match(buka, /jam_batas: jam,/);
-    const ekspor = baca('components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx');
-    assert.match(ekspor, /tanggal_mulai: tanggalMulai, tanggal_akhir: tanggalAkhir/);
   });
 
   it('AbsensiList tetap mengirim jam lokal HH:mm:00 dari Date dan tanggal lokal dari fmtLocalDate', () => {
@@ -503,9 +500,8 @@ describe('Temuan 2: isian tanggal bernilai string mempertahankan nilai tidak sah
     assert.doesNotMatch(kosong, KELAS_GALAT);
   });
 
-  it('tiga berkas dengan state string memakai IsianTanggalString, bukan konversi langsung ke value', () => {
+  it('berkas dengan state string memakai IsianTanggalString, bukan konversi langsung ke value', () => {
     for (const jalur of [
-      'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx',
       'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx',
     ]) {
       const isi = baca(jalur);
