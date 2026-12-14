@@ -487,7 +487,7 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
   });
 
   describe(`Halaman edit perizinan ${jenis}`, () => {
-    async function siap(id = '1') {
+    async function siap(id = '1', { isi: diisi = true } = {}) {
       // Daftar sudah tersimpan di cache (admin datang dari daftar), jadi muat ulangnya terhitung.
       await queryClient.fetchQuery({
         queryKey: [kunci],
@@ -503,8 +503,10 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       const alerts = () => cariNama(h.pohon(), 'Alerts').props;
       const ubah = (name, value) => form().handleChange({ target: { name, value } });
       const kirim = () => form().handleSubmit({ preventDefault() {} });
-      ubah('status', 'Ditolak');
-      ubah('catatan_admin', 'Lampiran kurang jelas');
+      if (diisi) {
+        ubah('status', 'Ditolak');
+        ubah('catatan_admin', 'Lampiran kurang jelas');
+      }
       return { ...h, kunciElemen: isi.key, form, alerts, ubah, kirim };
     }
     const jawab = async (h, hasil, berhasil = false) => {
@@ -545,6 +547,33 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       h.kirim();
       await tunggu();
       assert.deepEqual(put.map((p) => p.badan.catatan_admin.length), [500]);
+    });
+
+    it('620 karakter langsung dari server: tidak dipotong, sampai ke isian catatan, Simpan mati', async () => {
+      const bawaan = globalThis.__baris;
+      globalThis.__baris = (url) => {
+        const hasil = bawaan(url);
+        return Array.isArray(hasil) ? hasil : { ...hasil, catatan_admin: 'z'.repeat(620) };
+      };
+      const h = await siap('1', { isi: false });
+      assert.equal(h.form().perizinanData.catatan_admin.length, 620);
+      const Formulir = m[`form${Nama}`].default;
+      const formulir = renderDangkal(Formulir, h.form()).render();
+      assert.equal(cariNama(formulir, 'IsianCatatanAdmin').props.nilai.length, 620);
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, true);
+    });
+
+    it('batas 500 dihitung seperti server: spasi pinggir, baris baru, dan emoji ikut dihitung utuh', async () => {
+      const h = await siap();
+      const Formulir = m[`form${Nama}`].default;
+      for (const [catatan, mati] of [
+        [` ${'a'.repeat(499)}`, false], [` ${'a'.repeat(500)}`, true], [`${'a'.repeat(500)} `, true],
+        ['a\n'.repeat(250), false], [`${'a\n'.repeat(250)}a`, true],
+        ['\u{1F600}'.repeat(250), false], ['\u{1F600}'.repeat(251), true],
+      ]) {
+        h.ubah('catatan_admin', catatan);
+        assert.equal(tombolSimpan(Formulir, h.form()).disabled, mati, `${catatan.length} ${JSON.stringify(catatan.slice(0, 6))}`);
+      }
     });
 
     it('400 berkode catatan: pesannya menyebut apa yang perlu dilakukan, isian utuh', async () => {

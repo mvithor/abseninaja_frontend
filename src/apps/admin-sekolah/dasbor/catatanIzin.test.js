@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { PESAN_KODE_IZIN, analisisGalatKeputusan } from '../../../hooks/useKeputusanIzin.js';
-import { CATATAN_MAKS, PESAN_CATATAN_PANJANG } from '../catatanIzin.js';
+import { CATATAN_MAKS, PESAN_CATATAN_PANJANG, catatanTerlaluPanjang } from '../catatanIzin.js';
 import { kirimKeputusan, pesanGalatUrungkan, validasiTolak } from './sumber/izin.js';
 
 const butir = { jenis: 'murid', id: 'i1' };
@@ -28,6 +28,18 @@ describe('batas catatan 500 di dasbor', () => {
     assert.deepEqual(k.catat, []);
     assert.equal(validasiTolak({ alasan: 'Lainnya', tulisan: 'a'.repeat(CATATAN_MAKS + 1) }).sah, false);
     assert.equal(validasiTolak({ alasan: 'Lainnya', tulisan: ` ${'a'.repeat(CATATAN_MAKS)} ` }).catatan.length, CATATAN_MAKS);
+  });
+
+  it('panjang dihitung per unit UTF-16 tanpa dipangkas, sama dengan server', async () => {
+    for (const [catatan, lewat] of [
+      [` ${'a'.repeat(499)}`, false], [` ${'a'.repeat(500)}`, true], ['a\n'.repeat(250), false], [`${'a\n'.repeat(250)}a`, true],
+      ['\u{1F600}'.repeat(250), false], ['\u{1F600}'.repeat(251), true],
+    ]) {
+      assert.equal(catatanTerlaluPanjang(catatan), lewat, `${catatan.length}`);
+      const k = klien(() => ({ data: { data: { id: 'i1', status: 'Ditolak' } } }));
+      const hasil = await kirimKeputusan(k, butir, 'Ditolak', catatan).then(() => 'terkirim', () => 'ditolak');
+      assert.equal(hasil, lewat ? 'ditolak' : 'terkirim', `${catatan.length}`);
+    }
   });
 
   it('tiap penolakan server punya kalimat yang bisa dipahami', () => {
