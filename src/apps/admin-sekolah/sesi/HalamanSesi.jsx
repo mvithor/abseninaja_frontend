@@ -1,5 +1,5 @@
-// Halaman "Sesi Mengajar" admin sekolah. Memegang tanggal (`?tanggal=`) dan sesi yang dibuka; satu permintaan daftar
-// untuk seluruh halaman. Saringan dipegang DaftarSesi.
+// Halaman "Sesi Mengajar" admin sekolah. Memegang tanggal (`?tanggal=`) dan sesi yang dibuka (dari baris daftar, atau
+// `?sesi=<id>` dari dasbor); satu permintaan daftar untuk seluruh halaman. Saringan dipegang DaftarSesi.
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
@@ -32,17 +32,30 @@ const HalamanSesi = () => {
   // Berpindah tanggal (tombol, kalender, atau tombol kembali) menutup panel.
   if (dibuka && dibuka.tanggal !== tanggal) setDibuka(null);
   const terbuka = dibuka?.tanggal === tanggal ? dibuka : null;
+  // Id dari URL hanya dipakai bila ada di daftar tanggal ini; selain itu diabaikan.
+  const sesiId = terbuka?.sesiId ?? data?.daftar.find((s) => s.sesiId === sp.get('sesi'))?.sesiId ?? null;
 
-  /** null, tanggal tidak sah, atau hari ini menghapus parameter. */
+  const tutupPanel = () => {
+    setDibuka(null);
+    if (!sp.has('sesi')) return;
+    setSp((lama) => {
+      const isian = new URLSearchParams(lama);
+      isian.delete('sesi');
+      return isian;
+    }, { replace: true });
+  };
+
+  /** null, tanggal tidak sah, atau hari ini menghapus parameter. `?sesi=` milik tanggal lama ikut dibuang. */
   const ubahTanggal = (baru) => setSp((lama) => {
     const isian = new URLSearchParams(lama);
     if (tanggalSah(baru) && baru !== hariIni) isian.set('tanggal', baru);
     else isian.delete('tanggal');
+    isian.delete('sesi');
     return isian;
   });
 
   return (
-    <PenyediaToastSesi diSampingPanel={Boolean(terbuka)}>
+    <PenyediaToastSesi diSampingPanel={Boolean(sesiId)}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '28px', [PONSEL]: { gap: 'clamp(16px, 4.6vw, 20px)' } }}>
         <KepalaSesi namaSekolah={namaSekolah} meta={meta} daftar={data?.daftar} galat={Boolean(galat)}>
           <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} />
@@ -59,11 +72,11 @@ const HalamanSesi = () => {
         />
       </Box>
       <PanelRincian
-        sesiId={terbuka?.sesiId ?? null}
+        sesiId={sesiId}
         tanggal={tanggal}
-        sesiAwal={data?.daftar.find((s) => s.sesiId === terbuka?.sesiId) ?? null}
+        sesiAwal={data?.daftar.find((s) => s.sesiId === sesiId) ?? null}
         meta={meta}
-        onTutup={() => setDibuka(null)}
+        onTutup={tutupPanel}
       />
     </PenyediaToastSesi>
   );

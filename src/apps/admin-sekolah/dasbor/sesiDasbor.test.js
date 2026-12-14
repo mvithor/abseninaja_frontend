@@ -280,13 +280,14 @@ describe('popover pengingat', () => {
 });
 
 describe('tautan sesi di blok lain', () => {
-  it('"Perlu ditindaklanjuti": "Lihat sesi" menuju halaman Sesi; berhalangan tidak ikut', () => {
+  it('"Perlu ditindaklanjuti": "Lihat sesi" membuka rincian sesinya di halaman Sesi; berhalangan tidak ikut', () => {
     konteks(hariIni([mentah('a'), mentah('b', { status: 'guru_berhalangan' })]));
     const pohon = pasang(m.antrean.default, {});
     assert.equal(cariSemua(pohon, (el, n) => n === 'Tab' && el.props.label === 'Sesi belum diisi 1').length, 1);
     const baris = cariSemua(pohon, (_el, n) => n === 'BarisSesi');
     assert.equal(baris.length, 1);
-    assert.equal(cariNama(pasang(baris[0].type, baris[0].props), 'Button').props.to, RUTE);
+    // Hanya id sesi di URL, tanpa nama.
+    assert.equal(cariNama(pasang(baris[0].type, baris[0].props), 'Button').props.to, `${RUTE}?sesi=a`);
   });
 
   it('ringkasan: sel "Sesi belum diisi" menuju halaman Sesi', () => {

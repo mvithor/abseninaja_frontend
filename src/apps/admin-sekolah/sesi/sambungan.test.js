@@ -26,7 +26,10 @@ before(async () => {
       '^react-router-dom$': `
         export const useSearchParams = () => [
           new URLSearchParams(globalThis.__uji.search),
-          (ubah) => { globalThis.__uji.search = ubah(new URLSearchParams(globalThis.__uji.search)).toString(); },
+          (ubah, opsi) => {
+            globalThis.__uji.search = ubah(new URLSearchParams(globalThis.__uji.search)).toString();
+            globalThis.__uji.opsiUrl = opsi;
+          },
         ];`,
       'utils/axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
       'umum/layar\\.js$': `
@@ -138,6 +141,40 @@ describe('HalamanSesi', () => {
     assert.equal(prop('PanelRincian').sesiId, null);
     globalThis.__uji.search = '';
     assert.equal(prop('PanelRincian').sesiId, null, 'kembali tidak membuka panel lagi');
+  });
+
+  it('?sesi= membuka panel sesi itu begitu daftarnya ada; menutup panel membuang parameternya', () => {
+    assert.equal(buka({ search: 'sesi=s2' }).prop('PanelRincian').sesiId, null, 'daftar belum ada');
+
+    const { prop } = buka({ search: 'lain=1&sesi=s2', hasil: { data: data() } });
+    assert.equal(prop('PanelRincian').sesiId, 's2');
+    assert.equal(prop('PanelRincian').sesiAwal.sesiId, 's2');
+    assert.equal(prop('PenyediaToastSesi').diSampingPanel, true);
+    prop('PanelRincian').onTutup();
+    assert.equal(globalThis.__uji.search, 'lain=1');
+    assert.deepEqual(globalThis.__uji.opsiUrl, { replace: true }, 'tombol kembali tidak membuka panel lagi');
+    assert.equal(prop('PanelRincian').sesiId, null);
+  });
+
+  it('?sesi= yang tidak ada di daftar diabaikan, tanpa permintaan tambahan', () => {
+    for (const search of ['sesi=', 'sesi=entah', 'sesi=%3Cscript%3E', 'sesi=S2']) {
+      const { prop, kueri } = buka({ search, hasil: { data: data() } });
+      assert.equal(prop('PanelRincian').sesiId, null, search);
+      assert.equal(prop('PenyediaToastSesi').diSampingPanel, false, search);
+      assert.deepEqual([...new Set(kueri.map((k) => k.queryKey[3]))], ['daftar'], search);
+    }
+  });
+
+  it('berpindah tanggal membuang ?sesi=; menutup panel tanpa parameter tidak mengubah URL', () => {
+    const { prop } = buka({ search: 'sesi=entah', hasil: { data: data() } });
+    prop('NavigasiTanggal').onUbah('2027-01-22');
+    assert.equal(globalThis.__uji.search, 'tanggal=2027-01-22');
+
+    globalThis.__uji.search = '';
+    globalThis.__uji.opsiUrl = 'belum';
+    prop('DaftarSesi').onBuka('s1');
+    prop('PanelRincian').onTutup();
+    assert.equal(globalThis.__uji.opsiUrl, 'belum');
   });
 
   it('penyegaran gagal mempertahankan data; akses dicabut atau endpoint tidak ada membuangnya', () => {

@@ -109,7 +109,7 @@ const BarisSesi = ({ sesi }) => (
       variant="outlined"
       sx={tombolBaris}
       component={Link}
-      to={RUTE_SESI}
+      to={`${RUTE_SESI}?sesi=${encodeURIComponent(sesi.sesiId)}`}
       aria-label={`Lihat sesi ${sesi.mapel.nama}, ${sesi.kelas.nama}`}
     >
       Lihat sesi
