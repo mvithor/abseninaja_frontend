@@ -1,4 +1,4 @@
-// Kartu PMB dan Pengaduan BK. Kuota, gelombang, dan pendaftar baru menunggu K3; diproses dan selesai BK menunggu K1.
+// Kartu PMB dan Pengaduan BK. Kuota, gelombang, dan pendaftar baru menunggu K3; selesai dan rata-rata lama BK tidak tersedia.
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import Ikon from '../desain/Ikon.jsx';
@@ -40,7 +40,7 @@ export const KartuPmb = ({ pmb, memuat, galat, onUlang, diperbarui }) => (
 );
 KartuPmb.propTypes = { pmb: PropTypes.object, memuat: PropTypes.bool, galat: PropTypes.string, onUlang: PropTypes.func, diperbarui: PropTypes.string };
 
-export const KartuBk = ({ terbuka, memuat, galat, onUlang, diperbarui }) => (
+export const KartuBk = ({ terbuka, diproses, memuat, galat, onUlang, diperbarui }) => (
   <Kartu
     judul="Pengaduan BK"
     sub="Hanya jumlah. Isi pengaduan tidak ditampilkan."
@@ -52,7 +52,8 @@ export const KartuBk = ({ terbuka, memuat, galat, onUlang, diperbarui }) => (
   >
     <div className="kx-bxs">
       <Kotak label="Terbuka" ikon="alc" nada="r" nilai={terbuka} ket={terbuka === null || terbuka === undefined ? 'Belum ada data' : terbuka === 0 ? 'Tidak ada yang terbuka' : 'Sedang menunggu ditangani'} />
+      <Kotak label="Diproses" ikon="clock" nada="w" nilai={diproses} />
     </div>
   </Kartu>
 );
-KartuBk.propTypes = { terbuka: PropTypes.number, memuat: PropTypes.bool, galat: PropTypes.string, onUlang: PropTypes.func, diperbarui: PropTypes.string };
+KartuBk.propTypes = { terbuka: PropTypes.number, diproses: PropTypes.number, memuat: PropTypes.bool, galat: PropTypes.string, onUlang: PropTypes.func, diperbarui: PropTypes.string };

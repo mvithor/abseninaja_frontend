@@ -1,12 +1,12 @@
 // Aturan murni Ringkasan kepala sekolah: hanya angka dari data yang ADA; yang menunggu K1 tidak dikarang.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvPmb, csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang, susunKelasAlpa } from './aturanRingkasan.js';
+import { csvPmb, csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang } from './aturanRingkasan.js';
 
 describe('angka utama', () => {
   it('murid hadir = hadir dan terlambat; libur dan tanpa angka tidak menjadi nol', () => {
     const hari = { sifat: 'MASUK_KBM' };
-    assert.deepEqual(muridHariIni({ hadir: 2, terlambat: 1, izin: 1, sakit: 0, alpa: 0, belum_absen: 0 }, hari), { keadaan: 'angka', hadir: 3, terlambat: 1 });
+    assert.equal(muridHariIni({ hadir: 2, hadir_termasuk_terlambat: 3, terlambat: 1, murid_wajib: 4 }, hari).hadir, 3);
     assert.equal(muridHariIni({ hadir: null }, { sifat: 'LIBUR' }).keadaan, 'libur');
     assert.equal(muridHariIni({}, hari).keadaan, 'tanpa_data');
     assert.equal(muridHariIni({ status: 'galat' }, hari).keadaan, 'galat');
@@ -77,24 +77,17 @@ describe('tren', () => {
   });
 });
 
-describe('kelas menurut alpa', () => {
-  it('perlu dipantau = ada alpa, terbanyak dulu; bagian alpa dari yang tercatat', () => {
-    const r = susunKelasAlpa([{ kunci: 1, kelas: 'A', alpa: 0, tercatat: 30 }, { kunci: 2, kelas: 'B', alpa: 6, tercatat: 30 }, { kunci: 3, kelas: 'C', alpa: null, tercatat: null }]);
-    assert.deepEqual(r.pantau.map((k) => [k.kelas, k.bagian]), [['B', 20]]);
-    assert.equal(r.semua.length, 3);
-  });
-});
 
 describe('unduh ringkasan', () => {
   it('hanya angka yang tampil; sel yang diawali rumus dinetralkan; tanpa nama murid atau guru', () => {
     const csv = csvRingkasan({
       sekolah: '=SMK', tanggal: '2027-01-25', murid: { keadaan: 'angka', hadir: 990, terlambat: 12 }, pegawai: { hadir: 74, total: 78 },
       izin: { murid: 2, pegawai: 3 }, bk: 0, sesi: { total: 7, hitung: { berlangsung: 1, belum_diisi: 2, sudah_diisi: 1, belum_mulai: 1 }, tanpaGuru: { jumlah: 2 } },
-      kelas: [{ kelas: '+X', alpa: 6, tercatat: 30 }], pmb: { aktif: true, total: 158, menunggu: 9, diterima: 109 },
+      kelas: [{ kelas: '+X', alpa: 6, hadir: 24, wajib: 30, persen: 80 }], pmb: { aktif: true, total: 158, menunggu: 9, diterima: 109 },
     });
     assert.match(csv, /"Sekolah","'=SMK"/);
     assert.match(csv, /"Murid hadir","990"/);
-    assert.match(csv, /"'\+X","6","30"/);
+    assert.match(csv, /"'\+X","24","30","80","6"/);
     assert.doesNotMatch(csv, /Murid Bernama|Sri/);
   });
 });

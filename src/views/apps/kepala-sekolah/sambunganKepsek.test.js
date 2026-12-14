@@ -142,7 +142,7 @@ const ringkasanPenuh = (ubah = {}) => jawab({
   semester: blok({ semester: 'ganjil', tahun_ajaran: '2026/2027' }),
   pekan_efektif: blok({ nilai: 22 }),
   murid: blok({
-    hadir: 2, terlambat: 1, izin: 1, sakit: 1, alpa: 2, belum_absen: 1,
+    hadir: 2, hadir_termasuk_terlambat: 3, terlambat: 1, izin: 1, sakit: 1, alpa: 2, belum_absen: 1, murid_wajib: 8, belum_tercatat: 0,
   }),
   izin_menunggu: blok({ murid: 2, pegawai: 1 }),
   bk: blok({ terbuka: 1 }),
@@ -150,7 +150,8 @@ const ringkasanPenuh = (ubah = {}) => jawab({
   ...ubah,
 });
 const kelasBanyak = (n) => Array.from({ length: n }, (_v, i) => ({
-  kelas_id: i + 1, kelas: `K-${i + 1}`, alpa: n - i, tercatat: 30, murid_berjalan: 30,
+  kelas_id: i + 1, kelas: `K-${i + 1}`, tingkat_id: 1, tingkat: 'X', murid_wajib: 100, hadir: 100 - (n - i), sakit: 0, izin: 0,
+  tanpa_keterangan: n - i, belum_tercatat: 0, murid_berjalan: 30,
 }));
 const murid = (i, ubah = {}) => ({
   siswa_id: 1000 + i,
@@ -199,8 +200,8 @@ describe('kontrol positif alat uji', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('Ringkasan', () => {
-  // Urutan useQuery halaman: ringkasan, tren, per kelas, absen beruntun, rekap pegawai, sesi.
-  const KUERI = 6;
+  // Urutan useQuery halaman: ringkasan, tren, per kelas, tren 30 hari, hitungan, daftar nama, rekap pegawai, sesi.
+  const KUERI = 8;
   const sesiContoh = {
     data: {
       data: [{ sesi_id: 's1', jam_mulai: '07:00', jam_selesai: '08:30', kelas: { id: 1, nama: 'K-1' }, mapel: { id: 1, nama: 'Matematika' }, status: 'belum_diisi' }],
@@ -212,6 +213,7 @@ describe('Ringkasan', () => {
       [JALUR.ringkasan]: ringkasanPenuh(),
       [JALUR.tren]: jawab([]),
       [JALUR.perKelas]: jawab(kelasBanyak(60), { sifat_hari: 'MASUK_KBM' }),
+      [JALUR.perhatianRingkasan]: jawab({ total_murid: 4, per_jenis: { beruntun: 3, tinggi: 2, terlambat: 1 } }),
       '/api/v1/kepala-sekolah/sesi': sesiContoh,
       ...peta,
     });
@@ -224,15 +226,19 @@ describe('Ringkasan', () => {
   };
   const prop = (layar, nama) => cariNama(layar.render(), nama).props;
 
-  it('saat dibuka: ringkasan, tren 7 hari, per kelas, sesi; tanpa daftar nama dan tanpa panggilan per baris', async () => {
+  it('saat dibuka: ringkasan, tren 7 dan 30 hari, per kelas, hitungan, sesi; tanpa daftar nama dan tanpa panggilan per baris', async () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
     layar.render();
-    assert.deepEqual(klien.panggilan.map((p) => p.jalur).sort(), ['/api/v1/kepala-sekolah/sesi', JALUR.perKelas, JALUR.ringkasan, JALUR.tren].sort());
-    assert.deepEqual(klien.panggilan.find((p) => p.jalur === JALUR.tren).params, { hari: 7 });
+    assert.deepEqual(klien.panggilan.map((p) => p.jalur).sort(), ['/api/v1/kepala-sekolah/sesi', JALUR.perKelas, JALUR.ringkasan, JALUR.tren, JALUR.tren, JALUR.perhatianRingkasan].sort());
+    assert.deepEqual(klien.panggilan.filter((p) => p.jalur === JALUR.tren).map((p) => p.params.hari).sort((a, b) => a - b), [7, 30]);
+    assert.equal(prop(layar, 'KartuPerhatian').murid.jumlah, 3);
+    assert.equal(prop(layar, 'KartuPerhatian').kelas.persen, 40);
+    assert.equal(prop(layar, 'AngkaUtama').murid.persen, 37.5);
     for (const k of layar.klien.getQueryCache().getAll()) assert.equal(k.queryKey[1], USER, JSON.stringify(k.queryKey));
     assert.equal(prop(layar, 'KartuSesi').ringkas.total, 1);
     assert.equal(prop(layar, 'KartuKelas').kelas.pantau[0].alpa, 60);
+    assert.equal(prop(layar, 'KartuKelas').kelas.donat.rendah, 45);
     assert.equal(prop(layar, 'AngkaUtama').pegawai, null);
     layar.bongkar();
   });
@@ -404,7 +410,7 @@ describe('Kehadiran Murid', () => {
     assert.equal(sel(a.layar).length, 0);
     assert.match(teks(a.layar), /Hari libur/);
     a.layar.bongkar();
-    const b = siapkan({ [JALUR.perKelas]: jawab(kelasBanyak(3).map((k) => ({ ...k, alpa: null, tercatat: null })), { sifat_hari: 'MASUK_NON_KBM' }) });
+    const b = siapkan({ [JALUR.perKelas]: jawab(kelasBanyak(3).map((k) => ({ kelas_id: k.kelas_id, kelas: k.kelas, alpa: null, tercatat: null })), { sifat_hari: 'MASUK_NON_KBM' }) });
     await tunggu(b.layar.klien);
     assert.equal(sel(b.layar).length, 12);
     assert.doesNotMatch(teks(b.layar), /Hari libur/);

@@ -1,5 +1,6 @@
-// Ringkasan kepala sekolah menurut rancangan. Panggilan saat dibuka: /ringkasan, tren, alpa per kelas, sesi hari ini, dan
-// rekap pegawai bila fiturnya aktif; daftar absen beruntun baru diminta saat butirnya dibuka. Tidak ada yang per baris.
+// Ringkasan kepala sekolah menurut rancangan. Panggilan saat dibuka: /ringkasan, tren (grafik, dan 30 hari untuk garis
+// angka utama), per kelas, hitungan perlu perhatian, sesi hari ini, dan rekap pegawai bila fiturnya aktif; daftar nama
+// baru diminta saat butirnya dibuka. Tidak ada yang per baris.
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +9,8 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { adaFiturAktif } from 'src/utils/sekolahSesi';
 import {
-  OPSI_KUERI, ambilPerKelas, ambilPerhatian, ambilRingkasan, ambilTren, kunciPerKelas, kunciRingkasan, kunciTren, pesanGalatKueri,
+  OPSI_KUERI, ambilHitunganPerhatian, ambilPerKelas, ambilPerhatian, ambilRingkasan, ambilTren, kunciHitunganPerhatian, kunciPerKelas,
+  kunciRingkasan, kunciTren, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   PESAN_SEMESTER_BELUM_DIATUR, URL_KEPSEK, adalahHariLibur, blokKepalaGalat, keadaanBlok, labelPekanEfektif, labelSemester,
@@ -33,14 +35,17 @@ import KartuPerhatian from 'src/apps/kepala-sekolah/ringkasan/KartuPerhatian';
 import KartuKelas from 'src/apps/kepala-sekolah/ringkasan/KartuKelas';
 import { KartuBk, KartuPmb } from 'src/apps/kepala-sekolah/ringkasan/KartuLayanan';
 import {
-  csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang, susunKelasAlpa,
+  csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang,
 } from 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan';
+import { garisMurid, susunKelas, umurTertua } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/sk.css';
 
 const BERUNTUN = Object.freeze({ jenis: 'beruntun', halaman: 1 });
 const PESAN_BLOK = 'Bagian ini belum dapat dimuat.';
+// Garis 7 hari sekolah di angka utama diambil dari tren 30 hari (sama kuncinya dengan pilihan 30 hari di grafik).
+const HARI_GARIS = 30;
 
 export const RingkasanKepalaSekolah = () => {
   const { userId, jabatan, jabatanKecil, namaSekolah, hariIni } = usePenggunaKepsek();
@@ -60,6 +65,12 @@ export const RingkasanKepalaSekolah = () => {
   const perKelas = useQuery({
     queryKey: kunciPerKelas(userId, null), queryFn: ({ signal }) => ambilPerKelas(axiosInstance, null, signal), enabled: aktif, ...OPSI_KUERI,
   });
+  const trenGaris = useQuery({
+    queryKey: kunciTren(userId, HARI_GARIS), queryFn: ({ signal }) => ambilTren(axiosInstance, HARI_GARIS, signal), enabled: aktif, ...OPSI_KUERI,
+  });
+  const hitungan = useQuery({
+    queryKey: kunciHitunganPerhatian(userId), queryFn: ({ signal }) => ambilHitunganPerhatian(axiosInstance, null, signal), enabled: aktif, ...OPSI_KUERI,
+  });
   // Kunci sendiri dan gcTime 0: nama murid dibuang begitu Ringkasan dilepas, tidak dipakai bersama halaman daftar.
   const beruntun = useQuery({
     queryKey: ['kepala-sekolah', userId, 'perlu-perhatian', bukaMurid ? 'ringkasan' : 'ringkasan-tutup'],
@@ -70,7 +81,7 @@ export const RingkasanKepalaSekolah = () => {
   });
   const pegawai = useQuery({ ...opsiRekap(axiosInstance, userId, undefined), enabled: aktif && fiturPegawai, gcTime: 0 });
   const sesi = useDaftarSesiKepsek(null);
-  useArahkanBilaTerlarang(ringkasan.error, tren.error, perKelas.error, beruntun.error);
+  useArahkanBilaTerlarang(ringkasan.error, tren.error, perKelas.error, beruntun.error, trenGaris.error, hitungan.error);
 
   const data = ringkasan.data?.data;
   const muat = ringkasan.isLoading;
@@ -82,15 +93,20 @@ export const RingkasanKepalaSekolah = () => {
 
   const murid = data ? muridHariIni(data.murid, data.hari) : null;
   const izinBlok = data?.izin_menunggu;
-  const izin = keadaanBlok(izinBlok) === 'ok' ? { murid: izinBlok.murid ?? null, pegawai: izinBlok.pegawai ?? null } : null;
-  const bkTerbuka = keadaanBlok(data?.bk) === 'ok' ? data.bk.terbuka ?? null : null;
+  const tertua = umurTertua(izinBlok?.tertua_diajukan_at, data?.hari?.tanggal ?? hariIni, ringkasan.data?.meta?.zona);
+  const izin = keadaanBlok(izinBlok) === 'ok' ? { murid: izinBlok.murid ?? null, pegawai: izinBlok.pegawai ?? null, tertua } : null;
+  const bkAda = keadaanBlok(data?.bk) === 'ok';
+  const bkTerbuka = bkAda ? data.bk.terbuka ?? null : null;
+  const bkDiproses = bkAda ? data.bk.diproses ?? null : null;
+  const garis = trenGaris.data ? garisMurid(susunTren(trenGaris.data.data).titik, data?.hari?.tanggal ?? hariIni, murid?.persen ?? null) : null;
+  const jumlahSering = hitungan.data?.data?.per_jenis?.beruntun;
   const pmb = susunPmb({ data: data?.pmb });
   const rekap = pegawaiHariIni(pegawai.data?.ringkasan);
   // Sakelar presensi pegawai mati (juga bila sesi lama masih mengira aktif): kartunya tidak ditampilkan.
   const tampilPegawai = fiturPegawai && !pegawai.error?.info?.fiturMati;
 
   const kelasHari = perKelas.data ? susunPerKelas(perKelas.data) : null;
-  const kelas = kelasHari ? susunKelasAlpa(kelasHari.baris) : null;
+  const kelas = kelasHari ? susunKelas(kelasHari.baris) : null;
 
   const galatSesi = sesi.isError ? pesanGalatSesi(sesi.error) : null;
   const tolakSesi = Boolean(galatSesi && (galatSesi.belumTersedia || [403, 404].includes(galatSesi.status)));
@@ -107,7 +123,7 @@ export const RingkasanKepalaSekolah = () => {
     || keadaanBlok(data?.semester) === 'belum_diatur' || keadaanBlok(data?.pekan_efektif) === 'belum_diatur';
 
   const muatUlang = () => {
-    [ringkasan, tren, perKelas, sesi].forEach((k) => k.refetch());
+    [ringkasan, tren, trenGaris, perKelas, hitungan, sesi].forEach((k) => k.refetch());
     if (fiturPegawai) pegawai.refetch();
   };
   const unduh = () => {
@@ -146,10 +162,12 @@ export const RingkasanKepalaSekolah = () => {
 
         <AngkaUtama
           murid={gagalTanpaData ? { keadaan: 'galat' } : murid}
+          garis={garis}
+          tanggal={tanggal}
           pegawai={tampilPegawai ? { data: rekap, galat: pegawai.isError && !rekap ? PESAN_BLOK : '', onUlang: () => pegawai.refetch() } : null}
           onUlang={ulang}
-          izin={{ data: izin, galat: galatBlok('izin_menunggu') }}
-          bk={data || galatRingkasan ? { terbuka: bkTerbuka, galat: galatBlok('bk') } : null}
+          izin={{ data: izin, tertua, galat: galatBlok('izin_menunggu') }}
+          bk={data || galatRingkasan ? { terbuka: bkTerbuka, diproses: bkDiproses, galat: galatBlok('bk') } : null}
           meta={{ murid: metaKartu('murid', ringkasan.data), izin: metaKartu('izin_menunggu', ringkasan.data), bk: metaKartu('bk', ringkasan.data) }}
           memuat={{ murid: muat, pegawai: pegawai.isLoading && fiturPegawai }}
         />
@@ -179,12 +197,14 @@ export const RingkasanKepalaSekolah = () => {
             terbuka={bukaMurid}
             onBuka={() => setBukaMurid((v) => !v)}
             murid={{
+              jumlah: Number.isFinite(jumlahSering) ? jumlahSering : null,
               memuat: beruntun.isLoading,
               onUlang: () => beruntun.refetch(),
               galat: pesanGalatKueri(beruntun),
               baris: beruntun.data ? susunDaftarPerhatian(beruntun.data).baris : [],
             }}
-            kelas={adalahHariLibur(data?.hari?.sifat) ? null : kelas?.pantau[0] ?? null}
+            kelas={adalahHariLibur(data?.hari?.sifat) ? null : kelas?.terendah ?? null}
+            rataSekolah={murid?.persen ?? null}
             izin={izin}
             memuat={muat || perKelas.isLoading}
             jabatan={kapital(jabatanKecil)}
@@ -200,7 +220,7 @@ export const RingkasanKepalaSekolah = () => {
             onUlang={() => perKelas.refetch()}
           />
           <KartuPmb pmb={pmb} memuat={muat} galat={galatBlok('pmb')} onUlang={ulang} diperbarui={diperbarui} />
-          <KartuBk terbuka={bkTerbuka} memuat={muat} galat={galatBlok('bk')} onUlang={ulang} diperbarui={diperbarui} />
+          <KartuBk terbuka={bkTerbuka} diproses={bkDiproses} memuat={muat} galat={galatBlok('bk')} onUlang={ulang} diperbarui={diperbarui} />
         </div>
       </div>
 

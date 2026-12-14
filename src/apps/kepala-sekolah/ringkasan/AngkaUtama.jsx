@@ -1,4 +1,4 @@
-// Empat angka utama (.kx-strip). Persen dan garis 7 hari murid menunggu K1, garis pegawai menunggu K3: tidak digambar.
+// Empat angka utama (.kx-strip). Garis 7 hari pegawai menunggu K3 dan BK selesai tidak tersedia: tidak digambar.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
@@ -6,6 +6,9 @@ import { Popover } from '@mui/material';
 import Ikon from '../desain/Ikon.jsx';
 import { VARIABEL } from '../desain/variabel.js';
 import { URL_KEPSEK } from '../aturanKepalaSekolah.js';
+import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
+import { geserTanggal } from '../../admin-sekolah/sesi/waktu.js';
+import GarisMini from './GarisMini.jsx';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai.toLocaleString('id-ID') : '-');
 
@@ -70,19 +73,49 @@ Sel.propTypes = {
   galat: PropTypes.string, onUlang: PropTypes.func, children: PropTypes.node,
 };
 
-const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat, onUlang }) => (
+const persenTeks = (nilai) => `${nilai.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`;
+
+const Selisih = ({ garis, tanggal }) => {
+  if (!Number.isFinite(garis?.selisih)) return null;
+  const d = garis.selisih;
+  const dari = garis.sebelum === geserTanggal(tanggal, -1) ? 'kemarin' : namaHari(garis.sebelum).slice(0, 3);
+  const nada = d === 0 ? '' : d > 0 ? ' bk' : ' bu';
+  return (
+    <div className={`kx-d${nada}`}>
+      {d === 0 ? 'Sama' : `${d > 0 ? '▲ +' : '▼ -'}${Math.abs(d).toLocaleString('id-ID')} poin`} <span>{`dari ${dari}`}</span>
+    </div>
+  );
+};
+Selisih.propTypes = { garis: PropTypes.object, tanggal: PropTypes.string };
+
+const KetMurid = ({ murid }) => {
+  const bagian = [];
+  if (murid.hadir !== null && murid.wajib !== null) bagian.push(`${angka(murid.hadir)} dari ${angka(murid.wajib)} murid`);
+  else if (murid.hadir !== null) bagian.push(`${angka(murid.hadir)} murid hadir`);
+  if (murid.belum > 0) bagian.push(`${angka(murid.belum)} belum tercatat`);
+  return <div className="kx-s">{bagian.join(', ') || 'Angka kehadiran belum tersedia.'}</div>;
+};
+KetMurid.propTypes = { murid: PropTypes.object.isRequired };
+
+const AngkaUtama = ({ murid, garis, tanggal, pegawai, izin, bk, meta, memuat, onUlang }) => (
   <section className="kx-strip" aria-label="Angka utama">
     <Sel label="Kehadiran murid hari ini" meta={meta.murid} tujuan={URL_KEPSEK.kehadiran} memuat={memuat.murid} galat={murid?.keadaan === 'galat' ? 'Bagian ini belum dapat dimuat.' : ''} onUlang={onUlang}>
       {murid?.keadaan === 'angka' && (
         <>
-          <div className="kx-v">{angka(murid.hadir)}</div>
-          <div className="kx-s">{murid.terlambat === null ? 'murid hadir' : `murid hadir, ${angka(murid.terlambat)} di antaranya terlambat`}</div>
+          {murid.persen === null
+            ? <div className="kx-v">-</div>
+            : <div className="kx-v">{murid.persen.toLocaleString('id-ID')}<small>%</small></div>}
+          <Selisih garis={garis} tanggal={tanggal} />
+          <KetMurid murid={murid} />
+          {garis && <GarisMini nilai={garis.nilai} />}
         </>
       )}
       {murid?.keadaan === 'libur' && (
         <>
           <div className="kx-v kx-v2">Hari libur</div>
           <div className="kx-d"><span>Tidak ada kegiatan belajar</span></div>
+          {Number.isFinite(garis?.terakhir) && <div className="kx-s">{`Terakhir ${namaHari(garis.sebelum)}: ${persenTeks(garis.terakhir)} hadir`}</div>}
+          {garis && <GarisMini nilai={garis.nilai} />}
         </>
       )}
       {murid?.keadaan === 'belum_diatur' && <div className="kx-s">Semester aktif belum diatur.</div>}
@@ -106,6 +139,7 @@ const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat, onUlang }) => (
       {izin?.data && (
         <>
           <div className="kx-v">{angka(izin.data.murid === null || izin.data.pegawai === null ? null : izin.data.murid + izin.data.pegawai)}</div>
+          {Number.isFinite(izin.tertua) && <div className="kx-d"><span>{izin.tertua === 0 ? 'Tertua diajukan hari ini' : `Tertua ${izin.tertua} hari`}</span></div>}
           <div className="kx-s">Diputuskan oleh admin sekolah</div>
           <div className="kx-chips">
             <span>Murid <b>{angka(izin.data.murid)}</b></span>
@@ -119,6 +153,7 @@ const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat, onUlang }) => (
         <>
           <div className="kx-v">{angka(bk.terbuka)}</div>
           {bk.terbuka === 0 && <div className="kx-d bk">Tidak ada yang terbuka</div>}
+          {Number.isFinite(bk.diproses) && <div className="kx-s">{`Sedang diproses: ${angka(bk.diproses)}`}</div>}
           <div className="kx-chips"><span>Isi pengaduan tidak ditampilkan</span></div>
         </>
       )}
@@ -127,9 +162,9 @@ const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat, onUlang }) => (
 );
 
 AngkaUtama.propTypes = {
-  murid: PropTypes.object, pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, onUlang: PropTypes.func }),
-  izin: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string }),
-  bk: PropTypes.shape({ terbuka: PropTypes.number, galat: PropTypes.string }),
+  murid: PropTypes.object, garis: PropTypes.object, tanggal: PropTypes.string, pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, onUlang: PropTypes.func }),
+  izin: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, tertua: PropTypes.number }),
+  bk: PropTypes.shape({ terbuka: PropTypes.number, diproses: PropTypes.number, galat: PropTypes.string }),
   meta: PropTypes.object.isRequired, memuat: PropTypes.object.isRequired, onUlang: PropTypes.func,
 };
 

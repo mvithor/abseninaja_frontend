@@ -5,7 +5,8 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { URL_KEPSEK } from '../aturanKepalaSekolah.js';
-import { csvRingkasan, pegawaiHariIni, susunBatang, susunKelasAlpa } from './aturanRingkasan.js';
+import { csvRingkasan, pegawaiHariIni, susunBatang } from './aturanRingkasan.js';
+import { susunKelas } from './aturanK1.js';
 
 const AKAR = 'src/apps/kepala-sekolah/ringkasan';
 let m;
@@ -72,27 +73,28 @@ describe('2 dan 3. kartu guru dan pegawai', () => {
 });
 
 describe('4. hari masuk tanpa data bukan nol', () => {
-  const baris = (alpa) => [{ kunci: 1, kelas: 'X A', alpa, tercatat: alpa === null ? null : 30 }, { kunci: 2, kelas: 'X B', alpa, tercatat: alpa === null ? null : 30 }];
-  const tampil = (alpa, ubah = {}) => {
-    const pohon = gambar(m.kelas.default, { kelas: susunKelasAlpa(baris(alpa)), libur: false, ...ubah });
+  const satu = (kunci, hadir) => ({
+    kunci, kelas: `X ${kunci}`, hadir, wajib: hadir === null ? null : 30, sakit: 0, izin: 0, alpa: hadir === null ? null : 30 - hadir, belum: 0,
+  });
+  const tampil = (hadir, ubah = {}) => {
+    const pohon = gambar(m.kelas.default, { kelas: susunKelas(hadir.map((h, i) => satu(i + 1, h))), libur: false, ...ubah });
     return cariSemua(pohon, (el) => typeof el.type === 'string').map((el) => teksPohon(el)).join(' | ');
   };
 
-  it('tanpa data: keterangan sendiri, tanpa "0 alpa" dan tanpa centang', () => {
-    const teks = tampil(null, { tanpaData: true });
+  it('tanpa data: keterangan sendiri, tanpa 0% dan tanpa centang', () => {
+    const teks = tampil([null, null], { tanpaData: true });
     assert.match(teks, /Belum ada data kehadiran hari ini/);
-    assert.doesNotMatch(teks, /0 alpa|Tidak ada kelas yang perlu dipantau/);
+    assert.doesNotMatch(teks, /(^|\D)0%|Semua kelas 90% ke atas/);
   });
 
   it('sebagian tanpa data: tidak mengaku bersih', () => {
-    const pohon = gambar(m.kelas.default, { kelas: susunKelasAlpa([{ kunci: 1, kelas: 'X A', alpa: 0, tercatat: 30 }, { kunci: 2, kelas: 'X B', alpa: null, tercatat: null }]), libur: false });
-    const teks = cariSemua(pohon, (el) => typeof el.type === 'string').map((el) => teksPohon(el)).join(' | ');
+    const teks = tampil([30, null]);
     assert.match(teks, /1 kelas belum punya data/);
-    assert.doesNotMatch(teks, /Tidak ada kelas yang perlu dipantau/);
+    assert.doesNotMatch(teks, /Semua kelas 90% ke atas/);
   });
 
-  it('data lengkap tanpa alpa tetap menyatakan tidak ada yang perlu dipantau', () => {
-    assert.match(tampil(0), /Tidak ada kelas yang perlu dipantau/);
+  it('data lengkap di atas ambang tetap menyatakan tidak ada yang perlu dipantau', () => {
+    assert.match(tampil([30, 29]), /Semua kelas 90% ke atas/);
   });
 });
 

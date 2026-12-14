@@ -3,19 +3,21 @@
 import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 import { hitungStatus, ringkasPengganti, urutkanSesi } from '../../admin-sekolah/sesi/aturan.js';
 import { susunKehadiranHariIni } from '../aturanKepalaSekolah.js';
+import { persenHadir } from './aturanK1.js';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai : null);
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
 export const BATAS_BELUM = 5;
 
-/** `{ keadaan, hadir, terlambat }`; hadir termasuk terlambat. Selain 'angka', tanpa bilangan. */
+/** Hadir sudah termasuk terlambat; penyebutnya murid yang wajib hadir (K1). Selain 'angka', tanpa bilangan. */
 export function muridHariIni(murid, hari) {
   const hasil = susunKehadiranHariIni(murid, hari);
   if (hasil.keadaan !== 'angka') return { keadaan: hasil.keadaan };
-  const nilai = Object.fromEntries(hasil.angka.map((a) => [a.kunci, a.nilai]));
-  // Null bukan nol: bila server tidak memberi keduanya, angkanya tidak ada.
-  const ada = angka(nilai.hadir) !== null || angka(nilai.terlambat) !== null;
-  return { keadaan: 'angka', hadir: ada ? (nilai.hadir ?? 0) + (nilai.terlambat ?? 0) : null, terlambat: nilai.terlambat ?? null };
+  const hadir = angka(murid.hadir_termasuk_terlambat);
+  const wajib = angka(murid.murid_wajib);
+  return {
+    keadaan: 'angka', hadir, terlambat: angka(murid.terlambat), wajib, belum: angka(murid.belum_tercatat), persen: persenHadir(hadir, wajib),
+  };
 }
 
 /**
@@ -86,13 +88,6 @@ export function susunBatang(tren) {
   };
 }
 
-/** `baris` dari `susunPerKelas`. `bagian`: persen alpa dari yang tercatat (lebar batang). */
-export function susunKelasAlpa(baris) {
-  const semua = baris.map((k) => ({ ...k, bagian: k.tercatat > 0 ? satuDesimal(((k.alpa ?? 0) / k.tercatat) * 100) : 0 }));
-  const belum = semua.filter((k) => k.alpa === null).length;
-  return { semua, belum, pantau: semua.filter((k) => k.alpa > 0).sort((a, b) => b.alpa - a.alpa || b.bagian - a.bagian) };
-}
-
 // Sel yang diawali tanda rumus dibaca spreadsheet sebagai rumus.
 const sel = (nilai) => {
   const teks = String(nilai ?? '-');
@@ -105,7 +100,7 @@ const barisCsv = (...kolom) => kolom.map(sel).join(',');
 /** Isi berkas "Unduh ringkasan": angka yang sedang tampil, tanpa nama orang. */
 export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi, kelas = [], pmb }) {
   const baris = [barisCsv('Sekolah', sekolah), barisCsv('Tanggal', tanggal)];
-  if (murid?.keadaan === 'angka') baris.push(barisCsv('Murid hadir', murid.hadir), barisCsv('Murid terlambat', murid.terlambat));
+  if (murid?.keadaan === 'angka') baris.push(barisCsv('Murid hadir', murid.hadir), barisCsv('Murid terlambat', murid.terlambat), barisCsv('Murid wajib hadir', murid.wajib));
   if (pegawai?.libur) baris.push(barisCsv('Guru dan pegawai', 'Hari libur'));
   else if (pegawai?.kosong) baris.push(barisCsv('Guru dan pegawai', 'Belum ada data'));
   else if (pegawai) baris.push(barisCsv('Guru dan pegawai hadir', pegawai.hadir), barisCsv('Jumlah guru dan pegawai', pegawai.total));
@@ -121,7 +116,9 @@ export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi,
   if (pmb?.aktif) {
     baris.push(barisCsv('PMB pendaftar', pmb.total), barisCsv('PMB menunggu verifikasi', pmb.menunggu), barisCsv('PMB diterima', pmb.diterima));
   }
-  if (kelas.length) baris.push('', barisCsv('Kelas', 'Alpa', 'Tercatat'), ...kelas.map((k) => barisCsv(k.kelas, k.alpa, k.tercatat)));
+  if (kelas.length) {
+    baris.push('', barisCsv('Kelas', 'Hadir', 'Murid wajib', 'Persen hadir', 'Tanpa keterangan'), ...kelas.map((k) => barisCsv(k.kelas, k.hadir, k.wajib, k.persen, k.alpa)));
+  }
   return `${baris.join('\r\n')}\r\n`;
 }
 

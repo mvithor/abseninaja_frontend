@@ -1,0 +1,67 @@
+// Aturan bidang K1: persen murid, garis 7 titik, rincian per kelas, dan umur izin. Null tetap null, tidak menjadi nol.
+import { tanggalDariWaktu } from '../aturanKepalaSekolah.js';
+
+const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
+
+export const persenHadir = (hadir, wajib) => (
+  Number.isFinite(hadir) && Number.isFinite(wajib) && wajib > 0 ? satuDesimal((hadir / wajib) * 100) : null
+);
+
+export const TITIK_GARIS = 7;
+
+/** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */
+export function garisMurid(titik, hariIni, persenHariIni) {
+  const lalu = (titik ?? [])
+    .filter((t) => !t.libur && t.tanggal < hariIni)
+    .map((t) => ({ tanggal: t.tanggal, persen: persenHadir(t.hadir, t.total) }))
+    .filter((t) => t.persen !== null);
+  const sebelum = lalu.at(-1) ?? null;
+  const ada = Number.isFinite(persenHariIni);
+  return {
+    nilai: [...lalu.map((t) => t.persen), ...(ada ? [persenHariIni] : [])].slice(-TITIK_GARIS),
+    selisih: ada && sebelum ? satuDesimal(persenHariIni - sebelum.persen) : null,
+    sebelum: sebelum?.tanggal ?? null,
+    terakhir: sebelum?.persen ?? null,
+  };
+}
+
+/** Ambang warna rancangan: 90 dan 85 persen. */
+export const zonaKelas = (persen) => {
+  if (persen === null) return '';
+  if (persen < 85) return 'r';
+  return persen < 90 ? 'w' : 'g';
+};
+
+const jumlahSemua = (nilai) => (nilai.every(Number.isFinite) ? nilai.reduce((a, b) => a + b, 0) : null);
+
+/** `baris` dari `susunPerKelas`. */
+export function susunKelas(baris) {
+  const semua = (baris ?? []).map((k) => {
+    const persen = persenHadir(k.hadir, k.wajib);
+    return { ...k, persen, zona: zonaKelas(persen), tidakHadir: jumlahSemua([k.sakit, k.izin, k.alpa]) };
+  });
+  const isi = semua.filter((k) => k.persen !== null);
+  const tingkat = [...new Map(isi.filter((k) => k.tingkat).map((k) => [k.tingkatId ?? k.tingkat, k.tingkat]))]
+    .map(([id, nama]) => {
+      const anggota = isi.filter((k) => (k.tingkatId ?? k.tingkat) === id);
+      return { id, nama, persen: persenHadir(jumlahSemua(anggota.map((k) => k.hadir)), jumlahSemua(anggota.map((k) => k.wajib))) };
+    });
+  const banyak = (zona) => isi.filter((k) => k.zona === zona).length;
+  return {
+    semua,
+    pantau: isi.filter((k) => k.zona !== 'g').sort((a, b) => a.persen - b.persen),
+    terendah: isi.reduce((m, k) => (!m || k.persen < m.persen ? k : m), null),
+    donat: { baik: banyak('g'), dipantau: banyak('w'), rendah: banyak('r'), tanpa: semua.length - isi.length },
+    tingkat,
+  };
+}
+
+/** Umur pengajuan tertua (murid atau pegawai) dalam hari kalender zona sekolah. */
+export function umurTertua(tertua, hariIni, zona) {
+  const hari = [tertua?.murid, tertua?.pegawai]
+    .map((waktu) => (waktu ? tanggalDariWaktu(waktu, zona) : null))
+    .filter(Boolean)
+    .map((tanggal) => Math.round((Date.parse(hariIni) - Date.parse(tanggal)) / 86_400_000))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  return hari.length ? Math.max(...hari) : null;
+}

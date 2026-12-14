@@ -1,5 +1,4 @@
-// "Perlu perhatian". Daftar murid absen beruntun baru diminta saat butirnya dibuka. Aturan "2 kali dalam 5 hari" menunggu
-// K1, jadi butirnya memakai daftar absen beruntun yang sudah ada.
+// "Perlu perhatian". Jumlahnya datang dari ringkasan hitungan (tanpa nama); daftar nama baru diminta saat butirnya dibuka.
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { inisialNama } from '../../admin-sekolah/sesi/aturan.js';
@@ -23,7 +22,7 @@ const Daftar = ({ murid }) => {
   }
   return (
     <>
-      {murid.baris.length === 0 && <p style={{ margin: 12 }}>Tidak ada murid yang absen beruntun.</p>}
+      {murid.baris.length === 0 && <p style={{ margin: 12 }}>Tidak ada murid yang sering tanpa keterangan.</p>}
       {murid.baris.slice(0, 3).map((b) => (
         <Link key={b.siswaId ?? b.nama} to={URL_BERUNTUN}>
           <span className="av2">{inisialNama(b.nama)}</span>
@@ -34,27 +33,42 @@ const Daftar = ({ murid }) => {
           <Ikon nama="arr" />
         </Link>
       ))}
-      <Link className="mo" to={URL_BERUNTUN}>Buka daftar lengkap</Link>
+      <Link className="mo" to={URL_BERUNTUN}>{Number.isFinite(murid.jumlah) ? `Buka semua ${murid.jumlah} murid` : 'Buka daftar lengkap'}</Link>
     </>
   );
 };
 Daftar.propTypes = { murid: PropTypes.object.isRequired };
 
-const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan, galatKelas = '', onUlangKelas }) => (
+const persenTeks = (persen) => `${persen.toLocaleString('id-ID')}%`;
+
+const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memuat, jabatan, galatKelas = '', onUlangKelas }) => (
   <Kartu judul="Perlu perhatian" sub="Hal yang butuh koordinasi, diurutkan menurut mendesaknya" kelas="kx-5" memuat={memuat}>
     <ul className="kx-pi">
-      <li>
-        <button type="button" className="kx-pb" aria-expanded={terbuka} aria-controls="kp-beruntun" onClick={onBuka}>
-          <span className="kx-ico t"><Ikon nama="users" s={18} w={1.8} /></span>
-          <Isi judul="Murid absen beruntun" teks="Perlu dihubungi wali dan wali kelas." />
-          <span className="kx-pr"><span className="kx-tg t">Tinggi</span><Ikon nama="chev" s={18} /></span>
-        </button>
-        <div className="kx-px" id="kp-beruntun" hidden={!terbuka}>{terbuka && <Daftar murid={murid} />}</div>
-      </li>
+      {murid.jumlah === 0 ? (
+        <li>
+          <div className="kx-ok">
+            <span className="ico"><Ikon nama="ok" s={22} w={2} /></span>
+            <b>Tidak ada murid yang perlu ditindaklanjuti</b>
+            <span>Tidak ada yang tanpa keterangan 2 kali atau lebih dalam 5 hari sekolah.</span>
+          </div>
+        </li>
+      ) : (
+        <li>
+          <button type="button" className="kx-pb" aria-expanded={terbuka} aria-controls="kp-beruntun" onClick={onBuka}>
+            <span className="kx-ico t"><Ikon nama="users" s={18} w={1.8} /></span>
+            <Isi
+              judul={Number.isFinite(murid.jumlah) ? `${murid.jumlah} murid tanpa keterangan 2 kali atau lebih` : 'Murid sering tanpa keterangan'}
+              teks="Dalam 5 hari sekolah terakhir. Perlu dihubungi wali dan wali kelas."
+            />
+            <span className="kx-pr"><span className="kx-tg t">Tinggi</span><Ikon nama="chev" s={18} /></span>
+          </button>
+          <div className="kx-px" id="kp-beruntun" hidden={!terbuka}>{terbuka && <Daftar murid={murid} />}</div>
+        </li>
+      )}
       {galatKelas && (
         <li>
           <p style={{ margin: 12 }} role="alert">
-            {`Alpa per kelas hari ini: ${galatKelas}`} <button type="button" className="kx-lk" onClick={onUlangKelas}>Coba lagi</button>
+            {`Kehadiran per kelas hari ini: ${galatKelas}`} <button type="button" className="kx-lk" onClick={onUlangKelas}>Coba lagi</button>
           </p>
         </li>
       )}
@@ -62,7 +76,10 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan, 
         <li>
           <Link className="kx-pb" to={URL_KEPSEK.kehadiran}>
             <span className="kx-ico s"><Ikon nama="grid" s={18} w={1.8} /></span>
-            <Isi judul={`${kelas.kelas} paling banyak alpa: ${kelas.alpa} murid`} teks={`${kelas.alpa} dari ${kelas.tercatat ?? '-'} murid tercatat alpa hari ini.`} />
+            <Isi
+              judul={`${kelas.kelas} paling rendah: ${persenTeks(kelas.persen)}`}
+              teks={`${kelas.hadir} dari ${kelas.wajib} murid hadir.${Number.isFinite(rataSekolah) ? ` Rata-rata sekolah ${persenTeks(rataSekolah)}.` : ''}`}
+            />
             <span className="kx-pr"><span className="kx-tg s">Sedang</span><Ikon nama="arr" /></span>
           </Link>
         </li>
@@ -71,7 +88,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan, 
         <li>
           <div className="kx-pb" style={{ cursor: 'default' }}>
             <span className="kx-ico n"><Ikon nama="info" s={18} w={1.8} /></span>
-            <Isi judul={`${izin.murid + izin.pegawai} izin menunggu keputusan`} teks={`${izin.murid} murid dan ${izin.pegawai} pegawai. Keputusan ada di admin sekolah.`} />
+            <Isi judul={`${izin.murid + izin.pegawai} izin menunggu keputusan`} teks={`${izin.murid} murid dan ${izin.pegawai} pegawai. Keputusan ada di admin sekolah${Number.isFinite(izin.tertua) && izin.tertua > 0 ? `, tertua menunggu ${izin.tertua} hari` : ''}.`} />
             <span className="kx-pr"><span className="kx-tg n">Info</span></span>
           </div>
         </li>
@@ -86,7 +103,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan, 
 
 KartuPerhatian.propTypes = {
   terbuka: PropTypes.bool.isRequired, onBuka: PropTypes.func.isRequired, murid: PropTypes.object.isRequired, kelas: PropTypes.object,
-  izin: PropTypes.object, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func,
+  izin: PropTypes.object, rataSekolah: PropTypes.number, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func,
 };
 
 export default KartuPerhatian;
