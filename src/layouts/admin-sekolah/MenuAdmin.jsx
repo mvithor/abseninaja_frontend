@@ -6,7 +6,7 @@ import { Tooltip } from '@mui/material';
 import { IconChevronDown } from '@tabler/icons-react';
 import { usePertahankanFokusMenu } from 'src/layouts/full/vertical/sidebar/fokusMenu';
 import { kelompokkanMenu } from './kelompokMenu.js';
-import { alihBuka, jejakMenu, jejakSimpul, jumlahSimpul } from './jejakMenu.js';
+import { alihBuka, bukaJejak, jejakMenu, jejakSimpul, jumlahSimpul } from './jejakMenu.js';
 import PanelCiut from './PanelCiut.jsx';
 import { Angka, Daftar, GarisGrup, Gulir, LabelGrup, Lencana, Tautan, Tombol } from './gayaMenu.js';
 
@@ -119,7 +119,14 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
   const kunciJejak = simpul.map((n) => n.id).join('|');
   const [buka, setBuka] = useState(() => new Set(simpul.map((n) => n.id)));
   const [panel, setPanel] = useState(null);
+  // Salinan `panel` yang terbaca seketika: fokus dipindahkan di luar updater state.
+  const panelRef = useRef(null);
+  const ubahPanel = useCallback((nilai) => {
+    panelRef.current = nilai;
+    setPanel(nilai);
+  }, []);
   const jalurSebelumnya = useRef(jalur);
+  const sudahGulir = useRef(null);
   usePertahankanFokusMenu(akar, tandaMenu(menuItems));
 
   // Pindah halaman membuka jalurnya saja; menu yang disusun ulang di halaman yang sama tidak menutup apa pun.
@@ -128,11 +135,11 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
     if (jalurSebelumnya.current !== jalur) {
       jalurSebelumnya.current = jalur;
       setBuka(new Set(ids));
-      setPanel(null);
+      ubahPanel(null);
     } else {
       setBuka((lama) => (ids.every((id) => lama.has(id)) ? lama : new Set([...lama, ...ids])));
     }
-  }, [jalur, kunciJejak]);
+  }, [jalur, kunciJejak, ubahPanel]);
 
   const tombolMenu = useCallback((id) => (
     akar.current?.querySelector(`[data-nav-id="${id}"]`) ?? null
@@ -140,18 +147,18 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
   const batalkanJeda = () => clearTimeout(pengatur.current);
   const tutupPanel = useCallback((kembali) => {
     clearTimeout(pengatur.current);
-    setPanel((lama) => {
-      if (lama && kembali) lama.jangkar.focus();
-      return null;
-    });
-  }, []);
+    const lama = panelRef.current;
+    // Sinkron, sebelum panel dilepas: Tab bawaan peramban melanjutkan dari induknya.
+    if (lama && kembali) lama.jangkar.focus();
+    ubahPanel(null);
+  }, [ubahPanel]);
   const bukaPanel = (item, jangkar, fokus) => {
     batalkanJeda();
-    setPanel({ id: item.id, jangkar, fokus });
+    ubahPanel({ id: item.id, jangkar, fokus });
   };
   const tinggalkan = () => {
     batalkanJeda();
-    pengatur.current = setTimeout(() => setPanel(null), JEDA_TUTUP_MS);
+    pengatur.current = setTimeout(() => ubahPanel(null), JEDA_TUTUP_MS);
   };
   useEffect(() => () => clearTimeout(pengatur.current), []);
 
@@ -176,7 +183,7 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
         const jangkar = tombolMenu(jejak[0].id);
         if (jangkar) bukaPanel(jejak[0], jangkar, true);
       } else {
-        setBuka((lama) => new Set([...lama, ...jejak.map((n) => n.id)]));
+        setBuka((lama) => bukaJejak(lama, jejak, atas));
         fokusBerikut.current = minta.id;
       }
     }
@@ -185,22 +192,29 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minta]);
 
+  // Peramban menolak fokus pada daftar yang masih tersembunyi: tunggu render sesudah induknya terbuka.
   useEffect(() => {
     if (!fokusBerikut.current) return;
-    tombolMenu(fokusBerikut.current)?.focus();
+    const tombol = tombolMenu(fokusBerikut.current);
+    if (tombol?.closest('[hidden]')) return;
+    tombol?.focus();
     fokusBerikut.current = null;
   });
 
   useEffect(() => {
-    if (!ciut) setPanel(null);
-  }, [ciut]);
+    if (!ciut) ubahPanel(null);
+  }, [ciut, ubahPanel]);
 
   useEffect(() => {
     if (!panel) return undefined;
     const tekan = (e) => {
       if (!e.target.closest?.('[data-panel-menu], [data-induk-menu]')) tutupPanel(false);
     };
-    const esc = (e) => { if (e.key === 'Escape') tutupPanel(true); };
+    // Fokus hanya kembali ke induk bila tadinya di dalam panel: panel yang dibuka kursor tidak merampas fokus.
+    const esc = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      tutupPanel(Boolean(document.activeElement?.closest?.('[data-panel-menu]')));
+    };
     const ubahLayar = () => tutupPanel(false);
     document.addEventListener('mousedown', tekan);
     document.addEventListener('keydown', esc);
@@ -212,10 +226,14 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
     };
   }, [panel, tutupPanel]);
 
-  // Halaman yang sedang dibuka terlihat walau menunya panjang.
+  // Halaman yang sedang dibuka terlihat walau menunya panjang. Sekali per halaman, dan baru sesudah induknya terbuka.
   useEffect(() => {
-    akar.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [kunciJejak]);
+    if (sudahGulir.current === kunciJejak) return;
+    const aktif = akar.current?.querySelector('[aria-current]');
+    if (!aktif || aktif.closest('[hidden]')) return;
+    sudahGulir.current = kunciJejak;
+    aktif.scrollIntoView?.({ block: 'nearest' });
+  });
 
   const papanKetik = (e) => {
     const terlihat = Array.from(akar.current.querySelectorAll('[data-nav-id]')).filter((el) => !el.closest('[hidden]'));
@@ -277,6 +295,7 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
           jangkar={panel.jangkar}
           fokus={panel.fokus}
           idAktif={konteks.idAktif}
+          persis={persis}
           hitungan={hitungan}
           onPilih={onPilih}
           onTutup={tutupPanel}

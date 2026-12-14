@@ -21,7 +21,7 @@ const penyimpanSesi = (userId, sekolahId) => {
   return kunciSesi.simpan;
 };
 
-/** `sesudahTerbuat`: dipanggil setelah server menerima pengumuman baru. */
+/** `sesudahTerbuat`: dipanggil setelah server menerima pengumuman baru; `true` bila layar pindah ke daftar lain. */
 export default function useDialogPengumuman({ sesudahTerbuat } = {}) {
   const zona = useSchoolTimezone();
   const userId = useSelector((state) => state.user?.userId);
@@ -42,7 +42,7 @@ export default function useDialogPengumuman({ sesudahTerbuat } = {}) {
       teks: judul === 'Pengumuman dijadwalkan' && badan.jadwal_kirim_at
         ? `${badan.judul}. Dikirim ${formatWaktu(badan.jadwal_kirim_at, zona)}.` : badan.judul,
     });
-    sesudahTerbuat?.();
+    return sesudahTerbuat?.() === true;
   };
 
   const dialog = (

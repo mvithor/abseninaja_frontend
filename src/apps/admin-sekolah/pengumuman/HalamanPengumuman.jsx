@@ -41,7 +41,13 @@ const IsiHalaman = () => {
   });
 
   // Pengumuman baru ada di baris teratas halaman pertama tanpa saringan.
-  const { mengirimSejak, bukaBuat, bukaRincian, dialog } = useDialogPengumuman({ sesudahTerbuat: () => pilihStatus(SEMUA) });
+  const { mengirimSejak, bukaBuat, bukaRincian, dialog } = useDialogPengumuman({
+    sesudahTerbuat: () => {
+      const pindah = status !== '' || halaman > 1;
+      pilihStatus(SEMUA);
+      return pindah;
+    },
+  });
 
   const kueri = useQuery({
     ...opsiHalaman(axiosInstance, { userId, sekolahId, status, halaman }),

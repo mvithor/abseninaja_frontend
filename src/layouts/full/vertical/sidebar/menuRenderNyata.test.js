@@ -302,3 +302,20 @@ describe('pilihTargetFokus (murni)', () => {
     assert.equal(pilihTargetFokus(['a'], null, ['a']), null);
   });
 });
+
+describe('menu tingkat ketiga', () => {
+  it('memilih item di grup bersarang meneruskan klik, sehingga laci ponsel tertutup', async () => {
+    let diklik = 0;
+    const menu = [grup('g', 'Pengaturan', [grup('g2', 'Jam dan kehadiran', [A])])];
+    const Isi = () => m.React.createElement(m.DaftarMenuSidebar, {
+      menuItems: menu, pathDirect: '', pathWithoutLastPart: '', hideMenu: false, onKlikItem: () => { diklik += 1; },
+    });
+    await m.act(async () => {
+      root.render(m.React.createElement(m.Provider, { store: toko }, m.React.createElement(m.MemoryRouter, null, m.React.createElement(Isi))));
+    });
+    await aksi(() => cari('g').klik());
+    await aksi(() => cari('g2').klik());
+    await aksi(() => cari('a').klik());
+    assert.equal(diklik, 1);
+  });
+});

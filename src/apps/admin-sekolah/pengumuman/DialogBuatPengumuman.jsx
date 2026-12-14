@@ -77,14 +77,16 @@ const DialogBuatPengumuman = ({ open, onClose, penyimpanKunci, onBerhasil }) => 
   const mutasi = useMutation(jagaMutasiSesi({
     mutationFn: ({ badan, kunci }) => kirimPengumuman(axiosInstance, badan, kunci),
     onSuccess: (data, { badan }) => {
-      queryClient.invalidateQueries({ queryKey: [...KUNCI_DAFTAR] });
       // Kuncinya disimpan: mengirim lagi tanpa memilih "pengumuman baru" tetap merujuk catatan yang sama.
       if (Object.hasOwn(DIHENTIKAN, data?.status)) {
+        queryClient.invalidateQueries({ queryKey: [...KUNCI_DAFTAR] });
         setDihentikan({ status: data.status, badan });
         return;
       }
       penyimpanKunci.lepas(badan);
-      onBerhasil(badan, data);
+      // `true`: layar pindah ke daftar lain, jadi daftar yang ditinggalkan cukup ditandai usang, tidak diambil ulang.
+      const pindah = onBerhasil(badan, data) === true;
+      queryClient.invalidateQueries({ queryKey: [...KUNCI_DAFTAR], refetchType: pindah ? 'none' : 'active' });
     },
     onError: (galat, { badan }) => {
       const hasil = petaGalat(galat, 'kirim');

@@ -8,7 +8,7 @@ import { Angka, ButirPanel, JudulPanel, KepalaPanel, Panel } from './gayaMenu.js
 const ID_JUDUL = 'menu-panel-judul';
 
 /** `jangkar`: tombol induk di menu. `fokus`: dibuka lewat klik atau papan ketik, jadi fokus masuk ke butir pertama. */
-const PanelCiut = ({ induk, jangkar, fokus, idAktif, hitungan, onPilih, onTutup, onArahkan, onTinggalkan }) => {
+const PanelCiut = ({ induk, jangkar, fokus, idAktif, persis, hitungan, onPilih, onTutup, onArahkan, onTinggalkan }) => {
   // Portal memasang isinya sesudah efek pertama: ukur dan fokuskan begitu simpulnya ada.
   const [akar, setAkar] = useState(null);
   const [posisi, setPosisi] = useState({ left: 0, top: 0 });
@@ -49,7 +49,7 @@ const PanelCiut = ({ induk, jangkar, fokus, idAktif, hitungan, onPilih, onTutup,
         key={item.id}
         to={item.href}
         dalam={dalam}
-        aria-current={item.id === idAktif ? 'page' : undefined}
+        aria-current={item.id === idAktif ? (persis ? 'page' : 'true') : undefined}
         onClick={() => {
           onPilih();
           onTutup(false);
@@ -90,6 +90,7 @@ PanelCiut.propTypes = {
   jangkar: PropTypes.object.isRequired,
   fokus: PropTypes.bool.isRequired,
   idAktif: PropTypes.string,
+  persis: PropTypes.bool.isRequired,
   hitungan: PropTypes.object,
   onPilih: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,

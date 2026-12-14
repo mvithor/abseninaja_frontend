@@ -46,6 +46,16 @@ export function alihBuka(buka, simpul, saudara) {
   return baru;
 }
 
+/** Membuka seluruh `jejak` sekaligus, dengan aturan akordeon di setiap tingkatnya. `atas`: butir tingkat pertama. */
+export function bukaJejak(buka, jejak, atas) {
+  const baru = new Set(buka);
+  jejak.forEach((simpul, i) => {
+    (i ? jejak[i - 1].children : atas).forEach((s) => baru.delete(s.id));
+    baru.add(simpul.id);
+  });
+  return baru;
+}
+
 /** Hitungan menunggu satu simpul beserta seluruh turunannya. `hitungan`: href ke angka. */
 export const jumlahSimpul = (item, hitungan) => (
   item.children

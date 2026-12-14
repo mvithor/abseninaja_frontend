@@ -9,6 +9,7 @@ import { KUNCI_DAFTAR, PER_HALAMAN, opsiHalaman } from './api.js';
 import { kelompokkanMenu } from '../../../layouts/admin-sekolah/kelompokMenu.js';
 import { menuDatar } from '../../../layouts/admin-sekolah/pencarian.js';
 import { RUTE_PENGUMUMAN } from '../../../theme/admin/rute.js';
+import { susunMenuPortal } from '../../../layouts/full/vertical/sidebar/menuSekolah.js';
 
 const ZONA = 'Asia/Jakarta';
 const SEKARANG = Date.parse('2027-01-24T03:00:00Z');
@@ -74,16 +75,16 @@ describe('permintaan halaman', () => {
 });
 
 describe('menu, pencarian, dan rute', () => {
-  const menu = [
-    { navlabel: true, subheader: 'Harian' },
-    { id: '2', title: 'Pengumuman', href: RUTE_PENGUMUMAN },
-  ];
+  let menuAsli;
+  before(async () => {
+    menuAsli = (await muatModulUji({ data: 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx' })).data.default;
+  });
 
-  it('menu "Pengumuman" masuk grup Harian dan ditemukan pencarian menu', () => {
-    assert.deepEqual(kelompokkanMenu(menu).map((g) => [g.label, g.items.map((i) => i.title)]), [['Harian', ['Pengumuman']]]);
-    assert.deepEqual(menuDatar(menu).map((i) => [i.judul, i.href]), [['Pengumuman', RUTE_PENGUMUMAN]]);
-    const sumber = readFileSync(new URL('../../../layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx', import.meta.url), 'utf8');
-    assert.ok(sumber.includes(`href: '${RUTE_PENGUMUMAN}'`));
+  it('menu "Pengumuman" di grup Harian pada data menu asli dan ditemukan pencarian menu', () => {
+    const menu = susunMenuPortal('admin-sekolah', menuAsli, {});
+    const harian = kelompokkanMenu(menu).find((g) => g.label === 'Harian');
+    assert.ok(harian.items.map((i) => i.title).includes('Pengumuman'));
+    assert.deepEqual(menuDatar(menu).filter((i) => i.judul === 'Pengumuman').map((i) => i.href), [RUTE_PENGUMUMAN]);
   });
 
   it('rute berada di bawah penjaga akun admin sekolah', () => {
@@ -106,6 +107,8 @@ describe('layar', () => {
       halaman: 'src/apps/admin-sekolah/pengumuman/HalamanPengumuman.jsx',
       tabel: 'src/apps/admin-sekolah/pengumuman/TabelPengumuman.jsx',
       kartu: 'src/apps/admin-sekolah/pengumuman/KartuPengumuman.jsx',
+      // Dibundel bersama, jadi generasi sesinya instans yang sama dengan yang dibaca komponen.
+      sesi: 'src/utils/cacheSesi.js',
     }, {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': 'export default {};',
@@ -243,5 +246,23 @@ describe('layar', () => {
     const dariKartu = simpanan(renderDangkal(mod.kartu.default));
     kueri = { isError: false, isPending: false, data: { butir: [], total: 0 } };
     assert.equal(simpanan(buka()), dariKartu);
+  });
+
+  it('kunci percobaan terpisah per akun, sekolah, dan generasi sesi', () => {
+    const kunci = (userId, sekolahId) => {
+      globalThis.__uji.state.user = { userId, sekolahId, timezone_sekolah: ZONA };
+      const layar = renderDangkal(mod.kartu.default);
+      tombol(layar, 'Buat pengumuman').props.onClick();
+      return satu(layar, 'DialogBuatPengumuman').props.penyimpanKunci;
+    };
+    kueri = { isError: false, isPending: false, data: [] };
+    const awal = kunci('u1', 's1');
+    assert.equal(kunci('u1', 's1'), awal, 'kontrol positif: pemilik sama, penyimpan sama');
+    const akunLain = kunci('u2', 's1');
+    assert.notEqual(akunLain, awal);
+    const sekolahLain = kunci('u2', 's2');
+    assert.notEqual(sekolahLain, akunLain);
+    mod.sesi.naikkanGenerasiSesi();
+    assert.notEqual(kunci('u2', 's2'), sekolahLain);
   });
 });

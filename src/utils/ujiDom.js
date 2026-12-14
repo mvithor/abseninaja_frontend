@@ -2,8 +2,9 @@
  * DOM sangat kecil untuk uji `node:test` (tanpa jsdom dan tanpa dependensi baru), cukup agar react-dom klien dapat
  * memasang, memperbarui, dan melepas pohon komponen SUNGGUHAN. Hanya dipakai berkas `*.test.js`.
  *
- * Meniru perilaku peramban yang penting untuk fokus: `focus()` memindahkan `document.activeElement`, dan melepas
- * node yang berfokus (atau induknya) mengembalikan `activeElement` ke <body>.
+ * Meniru perilaku peramban yang penting untuk fokus: `focus()` memindahkan `document.activeElement` (ditolak di dalam
+ * `[hidden]`), dan melepas node yang berfokus (atau induknya) mengembalikan `activeElement` ke <body>.
+ * `scrollIntoView` dicatat di `document.digulir` beserta apakah sasarannya sedang tersembunyi.
  */
 
 const NS_HTML = 'http://www.w3.org/1999/xhtml';
@@ -107,11 +108,14 @@ class Elemen extends Simpul {
     if (v !== '' && v != null) this.appendChild(new Teks(v, this.ownerDocument));
   }
 
-  /** Mendukung selektor `[data-x]` dan `[data-x="nilai"]`, cukup untuk uji sidebar. */
+  /** Mendukung nama tag, `[data-x]`, `[data-x="nilai"]`, dan daftar berkoma, cukup untuk uji sidebar. */
   cocok(selektor) {
-    const m = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(selektor);
-    if (!m) throw new Error(`selektor tidak didukung: ${selektor}`);
-    return m[2] === undefined ? this.hasAttribute(m[1]) : this.getAttribute(m[1]) === m[2];
+    return selektor.split(',').map((s) => s.trim()).some((satu) => {
+      if (/^[a-z][a-z0-9]*$/.test(satu)) return this.tagName === satu.toUpperCase();
+      const m = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(satu);
+      if (!m) throw new Error(`selektor tidak didukung: ${satu}`);
+      return m[2] === undefined ? this.hasAttribute(m[1]) : this.getAttribute(m[1]) === m[2];
+    });
   }
   matches(selektor) { return this.cocok(selektor); }
   closest(selektor) {
@@ -131,7 +135,8 @@ class Elemen extends Simpul {
   focus() {
     // Hanya elemen yang dapat difokuskan di peramban: tautan ber-href, tombol, atau yang bertabindex.
     const dapat = this.hasAttribute('tabindex') || (this.tagName === 'A' && this.hasAttribute('href')) || this.tagName === 'BUTTON';
-    if (!dapat || !this.isConnected) return;
+    // Peramban mengabaikan fokus pada elemen `display: none`.
+    if (!dapat || !this.isConnected || this.closest('[hidden]')) return;
     const dok = this.ownerDocument;
     const lama = dok.aktif;
     dok.aktif = this;
@@ -139,25 +144,35 @@ class Elemen extends Simpul {
   }
   blur() { if (this.ownerDocument.aktif === this) this.ownerDocument.aktif = null; }
 
+  scrollIntoView() { this.ownerDocument.digulir.push({ elemen: this, tersembunyi: Boolean(this.closest('[hidden]')) }); }
+  getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
+  get offsetHeight() { return 0; }
+
   /** Gelembungkan peristiwa buatan ke atas pohon; pendengar akar (React) menerima objek peristiwa polos. */
   picuFokus(jenis) {
     this.kirim({ type: jenis, bubbles: true });
   }
 
   kirim(peristiwa) {
+    const keadaan = { dicegah: false, berhenti: false };
     const ev = {
-      defaultPrevented: false,
-      preventDefault() { this.defaultPrevented = true; },
-      stopPropagation() {},
+      get defaultPrevented() { return keadaan.dicegah; },
+      preventDefault() { keadaan.dicegah = true; },
+      stopPropagation() { keadaan.berhenti = true; },
       timeStamp: Date.now(),
       target: this,
       ...peristiwa,
     };
     const rantai = [];
     for (let n = this; n; n = n.parentNode) rantai.push(n);
+    const jalankan = (n, tangkap) => {
+      if (keadaan.berhenti) return;
+      (n.pendengar.get(ev.type) ?? []).filter((p) => p.tangkap === tangkap)
+        .forEach((p) => p.fn(Object.assign(Object.create(ev), { currentTarget: n })));
+    };
     // Tangkap dari akar ke target, lalu gelembung dari target ke akar.
-    [...rantai].reverse().forEach((n) => (n.pendengar.get(ev.type) ?? []).filter((p) => p.tangkap).forEach((p) => p.fn({ ...ev, currentTarget: n })));
-    rantai.forEach((n) => (n.pendengar.get(ev.type) ?? []).filter((p) => !p.tangkap).forEach((p) => p.fn({ ...ev, currentTarget: n })));
+    [...rantai].reverse().forEach((n) => jalankan(n, true));
+    rantai.forEach((n) => jalankan(n, false));
     return ev;
   }
 
@@ -172,6 +187,7 @@ class Dokumen extends Simpul {
     this.ownerDocument = this;
     this.nodeName = '#document';
     this.aktif = null;
+    this.digulir = [];
     this.documentElement = new Elemen('html', this);
     this.body = new Elemen('body', this);
     this.head = new Elemen('head', this);
