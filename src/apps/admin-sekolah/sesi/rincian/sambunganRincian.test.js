@@ -203,18 +203,18 @@ describe('PanelRincian', () => {
     const tutup = { sesiId: null, tanggal: '2027-01-25', sesiAwal: null, meta, onTutup };
     const layar = renderDangkal(m.panel.default, tutup);
     const isi = () => cariNama(layar.render(), 'LembarRincian');
-    const dialog = () => cariNama(layar.render(), 'Dialog').props;
+    const dialog = () => cariNama(layar.render(), 'PanelSamping').props;
     return { layar, tutup, isi, dialog, onTutup };
   };
 
   it('tertutup tidak memuat apa pun; terbuka meneruskan sesi ke isinya', () => {
     const { layar, tutup, isi, dialog, onTutup } = pasangPanel();
-    assert.equal(dialog().open, false);
+    assert.equal(dialog().buka, false);
     assert.equal(isi(), null);
     layar.render({ ...tutup, sesiId: 's1', sesiAwal: sesi() });
-    assert.equal(dialog().open, true);
-    assert.equal(dialog().onClose, onTutup);
-    assert.equal(dialog()['aria-labelledby'], 'sesi-rincian-judul');
+    assert.equal(dialog().buka, true);
+    assert.equal(dialog().onTutup, onTutup);
+    assert.equal(dialog().labelledby, 'sesi-rincian-judul');
     assert.equal(isi().props.sesiId, 's1');
   });
 
@@ -223,7 +223,7 @@ describe('PanelRincian', () => {
     const awal = sesi();
     layar.render({ ...tutup, sesiId: 's1', sesiAwal: awal });
     layar.render(tutup);
-    assert.equal(dialog().open, false);
+    assert.equal(dialog().buka, false);
     assert.equal(isi().props.sesiId, 's1');
     assert.equal(isi().props.sesiAwal, awal);
   });

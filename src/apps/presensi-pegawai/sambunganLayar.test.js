@@ -427,8 +427,23 @@ describe('DialogRiwayatPegawai', () => {
     assert.equal(new Set(s.kueriDipanggil.map((o) => JSON.stringify(o.queryKey))).size, 1);
     assert.deepEqual(s.kueriDipanggil[0].queryKey.slice(0, 4), ['kehadiran-pegawai', 7, 'riwayat-pegawai', 7]);
     const el = elemenTiruan();
-    cariNama(pohon, 'DaftarRiwayat').props.onKoreksi(data.daftar[1], el);
+    cariNama(pohon, 'RincianHarian').props.onKoreksi(data.daftar[1], el);
     assert.deepEqual(diminta[0], [{ tanggal: '2026-12-11', masuk: '07:10', pulang: '15:00' }, el]);
+    s.layar.bongkar();
+  });
+
+  it('panel samping Sesi; tombol rentang memuat ulang satu kueri; hitungan status dari daftar yang dimuat', () => {
+    const data = { zona: 'Asia/Jakarta', daftar: ['HADIR', 'TERLAMBAT', 'IZIN', 'LIBUR'].map((status, i) => ({ id: `u${i}`, tanggal: `2026-12-0${i + 1}`, status, masuk_at: null, pulang_at: null })) };
+    const s = pasang(m.riwayatDialog.default, { props: props(), kueri: { isPending: false, isError: false, data } });
+    let pohon = s.pohon();
+    assert.ok(cariNama(pohon, 'PanelSamping').props.buka);
+    const ringkas = cariNama(pohon, 'Ringkas');
+    // Tanpa hook, jadi bisa dipanggil langsung.
+    assert.match(teksPohon(cariSemua(ringkas.type(ringkas.props), (el) => el.props.className === 'pg-st5')[0]), /2Hadir1Terlambat1Izin0Sakit0Belum/);
+    const awal = JSON.stringify(s.kueriDipanggil.at(-1).queryKey);
+    cariSemua(pohon, (el) => el.type === 'button' && teksPohon(el) === '60 hari')[0].props.onClick();
+    pohon = s.pohon();
+    assert.notEqual(JSON.stringify(s.kueriDipanggil.at(-1).queryKey), awal);
     s.layar.bongkar();
   });
 
