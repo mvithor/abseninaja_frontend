@@ -611,6 +611,7 @@ export function susunPerangkatAjar(respons, zona = 'Asia/Jakarta') {
     pesan: PESAN_PERANGKAT_AJAR_KOSONG,
     totalGuru: angkaAtauNull(data.total_guru),
     teksTotalGuru: teksJumlah(data.total_guru),
+    kelengkapan: angkaAtauNull(data.kelengkapan_persen),
     teksKelengkapan: teksPersenBulat(data.kelengkapan_persen),
     ringkasan,
     perJenis,

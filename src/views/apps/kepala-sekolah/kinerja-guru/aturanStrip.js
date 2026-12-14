@@ -25,8 +25,7 @@ export function ringkasHari(daftar) {
 export function angkaStrip({ peringkat, gabungan, kepatuhan, perangkat, tugas }) {
   // Rata-rata komponen hanya bila semua guru termuat; satu halaman "terbaik" saja akan menaikkan angkanya.
   const semua = peringkat && peringkat.totalGuru <= peringkat.baris.length;
-  const isi = semua ? peringkat.baris.map((b) => b.komponen.find((k) => k.kunci === 'keterisian')).filter((k) => k?.berlaku && Number.isFinite(k.nilai)) : [];
-  const dok = Object.fromEntries((perangkat?.ringkasan ?? []).map((r) => [r.kunci, r.nilai]));
+  const isi = semua ? peringkat.baris.filter((b) => b.status === 'terperingkat').map((b) => b.komponen.find((k) => k.kunci === 'keterisian')).filter((k) => k?.berlaku && Number.isFinite(k.nilai)) : [];
   return {
     rata: gabungan?.rata ?? null,
     terperingkat: peringkat?.keadaan === 'ada' ? peringkat.jumlahTerperingkat : null,
@@ -34,7 +33,7 @@ export function angkaStrip({ peringkat, gabungan, kepatuhan, perangkat, tugas })
     keterisian: isi.length ? satu(jumlah(isi.map((k) => k.nilai)) / isi.length) : null,
     kepatuhan: ringkasHari(kepatuhan?.baris).persen,
     kepatuhanLibur: kepatuhan?.keadaan === 'libur',
-    perangkat: dok.total > 0 && Number.isFinite(dok.belum_unggah) ? satu(((dok.total - dok.belum_unggah) / dok.total) * 100) : null,
+    perangkat: perangkat?.kelengkapan ?? null,
     tugas: tugas?.tugas?.persen ?? null,
   };
 }
