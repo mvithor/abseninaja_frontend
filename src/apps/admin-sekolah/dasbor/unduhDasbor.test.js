@@ -55,10 +55,14 @@ describe('parameter menurut kemampuan server', () => {
     assert.doesNotMatch(jahat, /[\\/]/);
     assert.equal(namaDariHeader({ 'content-disposition': "attachment; filename*=UTF-8''Laporan%20A.pdf" }), 'Laporan A.pdf');
     assert.equal(namaDariHeader({}), '');
-    // Server lama mengabaikan format=xlsx dan menjawab PDF: berkasnya tidak dinamai .xlsx.
-    const lama = hasilUnduh({ 'content-type': 'application/pdf; charset=utf-8' }, permintaan);
-    assert.match(lama.namaBerkas, /\.pdf$/);
-    assert.equal(lama.jenisBerkas, 'application/pdf');
+    // Selain format yang dipilih bukan berkas laporan: halaman pemeliharaan, JSON, PDF dari server lama, tanpa tipe.
+    for (const tipe of ['text/html', 'application/json', 'application/pdf; charset=utf-8', '']) {
+      assert.equal(hasilUnduh({ 'content-type': tipe }, permintaan), null, tipe);
+    }
+    const pdf = permintaanUnduh({ ...isi, format: 'pdf' });
+    assert.equal(hasilUnduh({ 'content-type': 'text/html; charset=utf-8' }, pdf), null);
+    assert.equal(hasilUnduh({ 'content-type': 'application/pdf; charset=utf-8' }, pdf).jenisBerkas, 'application/pdf');
+    assert.equal(hasilUnduh({}, pdf, 'application/pdf').jenisBerkas, 'application/pdf');
   });
 
   it('pesan galat dibaca dari blob JSON; kelas bukan milik sekolah dan 429 punya teks sendiri', async () => {
@@ -123,6 +127,28 @@ describe('dialog unduh', () => {
     await pertama;
     assert.equal(utama(layar).disabled, false);
     assert.equal(cariNama(layar.render(), 'DialogDasbor').props.galat.props.children, 'Ditolak server');
+  });
+
+  it('200 yang bukan berkas tidak disimpan; pesan JSON tetap terbaca, selain itu pesan galat biasa', async () => {
+    const disimpan = [];
+    globalThis.document = { createElement: () => ({ setAttribute() {}, click: () => disimpan.push(1), remove() {} }), body: { appendChild() {} } };
+    try {
+      for (const [format, badan, tipe, pesan] of [
+        ['xlsx', '<html>pemeliharaan</html>', 'text/html', 'Gagal mengunduh laporan.'],
+        ['pdf', '<html>pemeliharaan</html>', 'text/html', 'Gagal mengunduh laporan.'],
+        ['xlsx', JSON.stringify({ msg: 'Server sedang dirawat' }), 'application/json', 'Server sedang dirawat'],
+        ['xlsx', '%PDF-1.4', 'application/pdf', 'Gagal mengunduh laporan.'],
+      ]) {
+        globalThis.__unduh = async () => ({ data: new Blob([badan], { type: tipe }), headers: { 'content-type': tipe } });
+        const layar = buka();
+        kartu(layar, format).onUbah();
+        await utama(layar).onClick();
+        assert.equal(cariNama(layar.render(), 'DialogDasbor').props.galat?.props.children, pesan, `${format} ${tipe}`);
+      }
+      assert.equal(disimpan.length, 0);
+    } finally {
+      delete globalThis.document;
+    }
   });
 
   // Temuan 4: detak menit belum jalan, tanggal sekolah sudah berganti.

@@ -74,14 +74,14 @@ export function namaDariHeader(headers) {
 }
 
 /**
- * Nama dan jenis berkas yang benar-benar diterima. Server yang belum mengenal `format=xlsx` menjawab PDF: berkasnya tidak
- * boleh dinamai .xlsx.
+ * Nama dan jenis berkas, atau null bila jawaban bukan berkas berformat yang dipilih (halaman pemeliharaan, JSON, atau
+ * server lama yang menjawab PDF untuk xlsx): jangan disimpan sebagai berkas.
  */
-export function hasilUnduh(headers, permintaan) {
-  const tipe = String(headers?.['content-type'] ?? '').split(';')[0].trim().toLowerCase();
-  const format = Object.keys(MIME).find((f) => MIME[f] === tipe) ?? permintaan.format;
-  const nama = namaDariHeader(headers) || permintaan.namaBerkas.replace(/\.(pdf|xlsx)$/, `.${format}`);
-  return { namaBerkas: nama, jenisBerkas: MIME[format] };
+export function hasilUnduh(headers, permintaan, tipeBlob = '') {
+  const tipe = String(headers?.['content-type'] || tipeBlob).split(';')[0].trim().toLowerCase();
+  const jenisBerkas = MIME[permintaan.format];
+  if (tipe !== jenisBerkas) return null;
+  return { namaBerkas: namaDariHeader(headers) || permintaan.namaBerkas, jenisBerkas };
 }
 
 /** Jawaban galat berupa blob berisi JSON; dibaca pesannya. */

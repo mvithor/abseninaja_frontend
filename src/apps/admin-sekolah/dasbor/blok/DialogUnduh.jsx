@@ -100,7 +100,10 @@ const DialogUnduh = ({ hariIni, onTutup, dukungan = DUKUNGAN_UNDUH }) => {
       const jawaban = await axiosInstance.get(JALUR_UNDUH, { params: permintaan.params, responseType: 'blob', sesiMasihSama: () => sesiMasihSama(generasi) });
       // Akun sudah berganti: berkas akun sebelumnya tidak disimpan.
       if (!sesiMasihSama(generasi)) return;
-      const { namaBerkas, jenisBerkas } = hasilUnduh(jawaban.headers, permintaan);
+      const berkas = hasilUnduh(jawaban.headers, permintaan, jawaban.data?.type);
+      // Diperlakukan sebagai galat: pesan server dibaca bila jawabannya JSON.
+      if (!berkas) throw Object.assign(new Error('Jawaban bukan berkas laporan.'), { response: { data: jawaban.data } });
+      const { namaBerkas, jenisBerkas } = berkas;
       const url = URL.createObjectURL(new Blob([jawaban.data], { type: jenisBerkas }));
       const tautan = document.createElement('a');
       tautan.href = url;
