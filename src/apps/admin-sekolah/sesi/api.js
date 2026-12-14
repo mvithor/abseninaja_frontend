@@ -1,0 +1,122 @@
+// Permintaan dan opsi kueri Sesi Mengajar admin sekolah (kontrak v1.2). Klien disuntikkan, jadi teruji tanpa jaringan.
+// Satu permintaan per daftar dan satu per rincian yang dibuka: tidak pernah satu permintaan per baris.
+import { ambilGenerasiSesi } from '../../../utils/cacheSesi.js';
+import { galatBentuk, hormati429, selangPenyegaran } from '../dasbor/sumber/muat.js';
+import { adalahHariIni, petakanDaftar, petakanIngatkan, petakanRincian, tanggalSah } from './aturan.js';
+
+export { pesanGalatIngatkan, pesanGalatSesi } from './pesan.js';
+
+export const JALUR_SESI = '/api/v1/admin-sekolah/monitoring/sesi';
+export const JALUR_INGATKAN = `${JALUR_SESI}/ingatkan`;
+export const AKAR_KUNCI_SESI = 'sesi-mengajar';
+
+const denganTanggal = (jalur, tanggal) => (tanggalSah(tanggal) ? `${jalur}?tanggal=${tanggal}` : jalur);
+
+/** `tanggal` null berarti hari ini menurut server. */
+export async function ambilDaftarSesi(klien, tanggal) {
+  const hasil = petakanDaftar((await klien.get(denganTanggal(JALUR_SESI, tanggal))).data);
+  if (!hasil) throw galatBentuk();
+  return hasil;
+}
+
+export async function ambilRincianSesi(klien, sesiId, tanggal) {
+  const jalur = `${JALUR_SESI}/${encodeURIComponent(sesiId)}`;
+  const hasil = petakanRincian((await klien.get(denganTanggal(jalur, tanggal))).data);
+  if (!hasil) throw galatBentuk();
+  return hasil;
+}
+
+/** `{ dikirimPada, bolehLagiPada }`, atau null bila hasilnya belum pasti. */
+export const kirimPengingat = async (klien, sesiId) => (
+  petakanIngatkan((await klien.post(JALUR_INGATKAN, { jadwal_id: sesiId })).data)
+);
+
+// `diingatkan_pada` baru terisi setelah antrean server diproses, jadi jawaban kiriman disimpan sampai tenggatnya.
+// Hanya di memori, milik satu sekolah dan satu sesi masuk.
+const kiriman = new Map();
+const kunciKiriman = (sekolahId, sesiId) => `${ambilGenerasiSesi()}:${sekolahId}:${sesiId}`;
+
+const tandai = (sesi, { dikirimPada, bolehLagiPada }) => ({
+  ...sesi, bisaDiingatkan: false, bolehLagiPada, diingatkanPada: dikirimPada ?? sesi.diingatkanPada,
+});
+
+/**
+ * Menimpa satu sesi dengan jeda dari kiriman yang masih berlaku. Hanya baris yang masih dibolehkan server atau belum
+ * punya waktu kirim: baris tanggal lain (tidak bisa diingatkan) tidak ikut ditandai.
+ */
+export function gabungKiriman(sekolahId, sesi, sekarang = Date.now()) {
+  const catatan = kiriman.get(kunciKiriman(sekolahId, sesi.sesiId));
+  if (!catatan || !(Date.parse(catatan.bolehLagiPada ?? '') > sekarang)) return sesi;
+  return sesi.bisaDiingatkan || (sesi.bolehLagiPada && !sesi.diingatkanPada) ? tandai(sesi, catatan) : sesi;
+}
+
+export const kunciDaftarSesi = (userId, sekolahId, ...sisa) => [AKAR_KUNCI_SESI, userId, sekolahId, 'daftar', ...sisa];
+export const kunciRincianSesi = (userId, sekolahId, ...sisa) => [AKAR_KUNCI_SESI, userId, sekolahId, 'rincian', ...sisa];
+
+// Pola dasbor: tanpa ulang otomatis, hari ini disegarkan tiap menit, tanggal lain tidak.
+const penyegaran = (tanggal, hariSekolah) => ({
+  staleTime: 30_000,
+  retry: false,
+  refetchInterval: (kueri) => {
+    const { data, error } = kueri.state;
+    const hariIni = data?.meta ? adalahHariIni(data.meta) : (tanggal ?? hariSekolah) === hariSekolah;
+    return hariIni ? selangPenyegaran(data, error) : false;
+  },
+});
+
+/**
+ * Data: `{ daftar, meta }`. `tanggal` null = hari ini; `hariSekolah` (tanggal di zona sekolah) ikut kunci supaya
+ * pergantian hari tidak menampilkan data kemarin sebagai "hari ini".
+ */
+export const opsiDaftarSesi = (klien, { userId, sekolahId, tanggal = null, hariSekolah, aktif = true }) => ({
+  queryKey: kunciDaftarSesi(userId, sekolahId, tanggal ?? `kini:${hariSekolah}`),
+  queryFn: hormati429('sesi:daftar', async () => {
+    const hasil = await ambilDaftarSesi(klien, tanggal);
+    return { ...hasil, daftar: hasil.daftar.map((s) => gabungKiriman(sekolahId, s)) };
+  }),
+  enabled: aktif,
+  ...penyegaran(tanggal, hariSekolah),
+});
+
+/** Data: `{ rincian, meta }`. */
+export const opsiRincianSesi = (klien, { userId, sekolahId, sesiId, tanggal, hariSekolah, aktif = true }) => ({
+  queryKey: kunciRincianSesi(userId, sekolahId, tanggal, sesiId),
+  queryFn: hormati429('sesi:rincian', async () => {
+    const hasil = await ambilRincianSesi(klien, sesiId, tanggal);
+    return { ...hasil, rincian: gabungKiriman(sekolahId, hasil.rincian) };
+  }),
+  enabled: aktif && Boolean(sesiId),
+  ...penyegaran(tanggal, hariSekolah),
+});
+
+const perbarui = (sekolahId, sesiId) => (data) => {
+  const ubah = (s) => (s.sesiId === sesiId ? gabungKiriman(sekolahId, s) : s);
+  if (data?.daftar) return { ...data, daftar: data.daftar.map(ubah) };
+  return data?.rincian ? { ...data, rincian: ubah(data.rincian) } : data;
+};
+
+/**
+ * Opsi `useMutation` pengingat; variabelnya model sesi. `saatBerhasil(hasil, sesi)` (hasil null = belum pasti) dan
+ * `saatGagal(galat, sesi)` tetap terpanggil walau tombolnya sudah tidak tampil.
+ */
+export const opsiIngatkan = (klien, queryClient, { userId, sekolahId, saatBerhasil, saatGagal }) => {
+  const segarkan = () => {
+    queryClient.invalidateQueries({ queryKey: [AKAR_KUNCI_SESI, userId, sekolahId] });
+    queryClient.invalidateQueries({ queryKey: ['dasbor', 'sesi'] });
+  };
+  return {
+    mutationFn: (sesi) => kirimPengingat(klien, sesi.sesiId),
+    onSuccess: (hasil, sesi) => {
+      if (hasil) {
+        kiriman.set(kunciKiriman(sekolahId, sesi.sesiId), hasil);
+        queryClient.setQueriesData({ queryKey: [AKAR_KUNCI_SESI, userId, sekolahId] }, perbarui(sekolahId, sesi.sesiId));
+      }
+      segarkan();
+      saatBerhasil?.(hasil, sesi);
+    },
+    onError: (galat, sesi) => {
+      segarkan();
+      saatGagal?.(galat, sesi);
+    },
+  };
+};
