@@ -1,12 +1,14 @@
 // Unduh laporan: periode, parameter menurut kemampuan server, nama berkas, dan sambungan dialognya.
-import { before, beforeEach, describe, it } from 'node:test';
+import { before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
-import { DUKUNGAN_UNDUH, formatBawaan, galatRentang, permintaanUnduh, pesanGalatUnduh, rentangUnduh } from './sumber/unduh.js';
+import {
+  DUKUNGAN_UNDUH, formatBawaan, galatRentang, hasilUnduh, namaDariHeader, permintaanUnduh, pesanGalatUnduh, rentangUnduh,
+} from './sumber/unduh.js';
 
 const HARI = '2027-01-25';
 const BELAJAR = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21', '2027-01-22', '2027-01-23', HARI];
-const SEMUA = { kelas: true, xlsx: true };
+const TIDAK = { kelas: false, xlsx: false };
 
 describe('periode unduh', () => {
   it('hari ini, 7 hari belajar, bulan ini, dan tanggal pilihan', () => {
@@ -27,20 +29,36 @@ describe('parameter menurut kemampuan server', () => {
   const isi = { mulai: HARI, akhir: HARI, kelasId: 'k1', format: 'xlsx' };
 
   it('belum didukung: kelas_id dan format tidak dikirim, berkas PDF', () => {
-    assert.deepEqual(DUKUNGAN_UNDUH, { kelas: false, xlsx: false });
-    const hasil = permintaanUnduh(isi);
+    const hasil = permintaanUnduh(isi, TIDAK);
     assert.deepEqual(hasil.params, { tanggal_mulai: HARI, tanggal_akhir: HARI });
     assert.equal(hasil.namaBerkas, `Laporan_Kehadiran_Gerbang_${HARI}_${HARI}.pdf`);
-    assert.equal(formatBawaan(), 'pdf');
+    assert.equal(formatBawaan(TIDAK), 'pdf');
   });
 
-  it('didukung: kelas_id dan format dikirim, nama berkas .xlsx', () => {
-    const hasil = permintaanUnduh(isi, SEMUA);
+  it('bawaan aplikasi: kelas dan Excel aktif; kelas_id, format, dan nama cadangan berkelas', () => {
+    assert.deepEqual(DUKUNGAN_UNDUH, { kelas: true, xlsx: true });
+    const hasil = permintaanUnduh({ ...isi, namaKelas: 'X RPL 1' });
     assert.deepEqual(hasil.params, { tanggal_mulai: HARI, tanggal_akhir: HARI, kelas_id: 'k1', format: 'xlsx' });
-    assert.match(hasil.namaBerkas, /\.xlsx$/);
-    assert.match(hasil.jenisBerkas, /spreadsheetml/);
-    assert.deepEqual(permintaanUnduh({ ...isi, kelasId: null, format: 'pdf' }, SEMUA).params.format, 'pdf');
-    assert.equal(formatBawaan(SEMUA), 'xlsx');
+    assert.equal(hasil.namaBerkas, `Laporan_Kehadiran_Gerbang_X_RPL_1_${HARI}_${HARI}.xlsx`);
+    assert.equal(permintaanUnduh({ ...isi, kelasId: null, format: 'pdf' }).params.format, 'pdf');
+    assert.equal(formatBawaan(), 'xlsx');
+  });
+
+  it('nama lampiran server dipakai dan dibersihkan; jenis mengikuti yang benar-benar diterima', () => {
+    const permintaan = permintaanUnduh({ ...isi, namaKelas: 'X RPL 1' });
+    const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    assert.equal(
+      hasilUnduh({ 'content-type': xlsx, 'content-disposition': 'attachment; filename="Laporan_X_RPL_1.xlsx"' }, permintaan).namaBerkas,
+      'Laporan_X_RPL_1.xlsx',
+    );
+    const jahat = namaDariHeader({ 'content-disposition': 'attachment; filename="../../etc/passwd"' });
+    assert.doesNotMatch(jahat, /[\\/]/);
+    assert.equal(namaDariHeader({ 'content-disposition': "attachment; filename*=UTF-8''Laporan%20A.pdf" }), 'Laporan A.pdf');
+    assert.equal(namaDariHeader({}), '');
+    // Server lama mengabaikan format=xlsx dan menjawab PDF: berkasnya tidak dinamai .xlsx.
+    const lama = hasilUnduh({ 'content-type': 'application/pdf; charset=utf-8' }, permintaan);
+    assert.match(lama.namaBerkas, /\.pdf$/);
+    assert.equal(lama.jenisBerkas, 'application/pdf');
   });
 
   it('pesan galat dibaca dari blob JSON; kelas bukan milik sekolah dan 429 punya teks sendiri', async () => {
@@ -71,13 +89,13 @@ describe('dialog unduh', () => {
     };
   });
 
-  const buka = (dukungan) => renderDangkal(m.unduh.default, { hariIni: HARI, onTutup() {}, ...(dukungan && { dukungan }) });
+  const buka = (dukungan, hariIni = HARI) => renderDangkal(m.unduh.default, { hariIni, onTutup() {}, ...(dukungan && { dukungan }) });
   const kartu = (layar, nilai) => cariSemua(layar.render(), (el, k) => k === 'KartuPilih' && el.props.nilai === nilai)[0].props;
   const dropdown = (layar) => cariNama(layar.render(), 'Dropdown').props;
   const utama = (layar) => cariNama(layar.render(), 'DialogDasbor').props.utama.props;
 
   it('belum didukung: Excel dan kelas tertentu nonaktif berketerangan, PDF terpilih', () => {
-    const layar = buka();
+    const layar = buka(TIDAK);
     assert.equal(kartu(layar, 'xlsx').nonaktif, true);
     assert.equal(kartu(layar, 'xlsx').keterangan, 'Belum tersedia');
     assert.equal(kartu(layar, 'pdf').dipilih, true);
@@ -89,11 +107,14 @@ describe('dialog unduh', () => {
   it('klik ganda satu permintaan; didukung: kelas_id dan format=xlsx ikut', async () => {
     let lepas;
     globalThis.__unduh = (url, opsi) => { panggilan.push([url, opsi.params]); return new Promise((_ok, gagal) => { lepas = gagal; }); };
-    const layar = buka(SEMUA);
+    const layar = buka();
+    assert.equal(kartu(layar, 'xlsx').dipilih, true);
     kartu(layar, 'tujuh').onUbah();
     dropdown(layar).onPilih('k:k1');
     const tombol = utama(layar);
+    mock.timers.enable({ apis: ['Date'], now: Date.parse(`${HARI}T04:00:00Z`) });
     const pertama = tombol.onClick();
+    mock.timers.reset();
     tombol.onClick();
     assert.equal(panggilan.length, 1);
     assert.deepEqual(panggilan[0][1], { tanggal_mulai: '2027-01-18', tanggal_akhir: HARI, kelas_id: 'k1', format: 'xlsx' });
@@ -102,5 +123,39 @@ describe('dialog unduh', () => {
     await pertama;
     assert.equal(utama(layar).disabled, false);
     assert.equal(cariNama(layar.render(), 'DialogDasbor').props.galat.props.children, 'Ditolak server');
+  });
+
+  // Temuan 4: detak menit belum jalan, tanggal sekolah sudah berganti.
+  const tekanPada = async (waktu, { zona = 'Asia/Jakarta', hariIni, periode } = {}) => {
+    mock.timers.enable({ apis: ['Date'], now: Date.parse(waktu) });
+    try {
+      globalThis.__uji.state = { user: { timezone_sekolah: zona } };
+      globalThis.__unduh = async (_url, opsi) => { panggilan.push(opsi.params); throw Object.assign(new Error('x'), { response: { status: 400, data: {} } }); };
+      const layar = buka(undefined, hariIni);
+      if (periode) kartu(layar, periode).onUbah();
+      await utama(layar).onClick();
+      return layar;
+    } finally {
+      mock.timers.reset();
+    }
+  };
+
+  it('"Hari ini" dan "Bulan ini" memakai tanggal sekolah saat ditekan, juga melewati bulan', async () => {
+    // 26 Jan 00.00.10 WIB, sedangkan dialog masih memegang 25 Jan.
+    await tekanPada('2027-01-25T17:00:10Z', { hariIni: '2027-01-25' });
+    assert.deepEqual([panggilan[0].tanggal_mulai, panggilan[0].tanggal_akhir], ['2027-01-26', '2027-01-26']);
+    await tekanPada('2027-01-31T17:00:10Z', { hariIni: '2027-01-31', periode: 'bulan' });
+    assert.deepEqual([panggilan[1].tanggal_mulai, panggilan[1].tanggal_akhir], ['2027-02-01', '2027-02-01']);
+    // WIT sudah berganti hari saat UTC masih 25 Jan.
+    await tekanPada('2027-01-25T15:00:10Z', { zona: 'Asia/Jayapura', hariIni: '2027-01-25' });
+    assert.equal(panggilan[2].tanggal_mulai, '2027-01-26');
+  });
+
+  it('"7 hari belajar" menunggu peta bertanggal hari ini', async () => {
+    globalThis.__uji.useQuery = () => ({ data: { tanggal: '2027-01-25', hari: BELAJAR.map((tanggal) => ({ tanggal })), kelas: [] } });
+    const layar = await tekanPada('2027-01-25T17:00:10Z', { hariIni: '2027-01-25', periode: 'tujuh' });
+    assert.equal(panggilan.length, 0);
+    assert.match(cariNama(layar.render(), 'DialogDasbor').props.galat.props.children, /sudah berganti/);
+    assert.equal(kartu(layar, 'tujuh').nonaktif, true);
   });
 });

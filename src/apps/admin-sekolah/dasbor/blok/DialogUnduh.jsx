@@ -6,8 +6,11 @@ import { Box, Button, CircularProgress } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import { ambilGenerasiSesi, sesiMasihSama } from 'src/utils/cacheSesi';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalDiZona } from '../aturan/waktu.js';
 import {
-  DUKUNGAN_UNDUH, JALUR_UNDUH, PERIODE, formatBawaan, galatRentang, permintaanUnduh, pesanGalatUnduh, rentangUnduh,
+  DUKUNGAN_UNDUH, JALUR_UNDUH, PERIODE, formatBawaan, galatRentang, hasilUnduh, permintaanUnduh, pesanGalatUnduh,
+  rentangUnduh,
 } from '../sumber/unduh.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
 import { daftarTingkat } from '../sumber/peta.js';
@@ -32,7 +35,7 @@ function opsiKelas(kelas, dipilih, didukung) {
   });
   const tingkat = daftarTingkat(kelas);
   return [
-    { nilai: 'semua', teks: kelas.length ? `Semua kelas (${kelas.length})` : 'Semua kelas', dipilih: dipilih === null },
+    { nilai: 'semua', teks: kelas.length ? `Semua kelas (${kelas.length})` : 'Semua kelas', dipilih: dipilih === null, luas: true },
     ...tingkat.flatMap((t) => [
       { nilai: `t:${t.id}`, jenis: 'judul', teks: sebutanTingkat(t.nama), dipilih: false },
       ...kelas.filter((k) => k.tingkatId === t.id).map(baris),
@@ -44,10 +47,16 @@ function opsiKelas(kelas, dipilih, didukung) {
 /** `dukungan` hanya diganti di uji; aslinya satu konstanta di sumber/unduh.js. */
 const DialogUnduh = ({ hariIni, onTutup, dukungan = DUKUNGAN_UNDUH }) => {
   const toast = useToast();
-  const peta = useQuery(kueriPeta(hariIni));
+  const zona = useSchoolTimezone();
+  // Tanggal sekolah yang diketahui saat tombol terakhir ditekan; `hariIni` induk baru berganti pada detak menit berikutnya.
+  const [tanggalTekan, setTanggalTekan] = useState(hariIni);
+  const acuan = tanggalTekan > hariIni ? tanggalTekan : hariIni;
+  // Daftar kelas hari sebelumnya tetap dipakai selagi hari baru dimuat; hari belajarnya tidak.
+  const peta = useQuery({ ...kueriPeta(acuan), placeholderData: (lama) => lama });
   const data = adalahBelumTersedia(peta.data) ? null : peta.data;
   const kelas = data?.kelas ?? [];
-  const hariBelajar = (data?.hari ?? []).map((h) => h.tanggal);
+  const petaCocok = Boolean(data) && (!data.tanggal || data.tanggal === acuan);
+  const hariBelajar = petaCocok ? (data.hari ?? []).map((h) => h.tanggal) : [];
   const [periode, setPeriode] = useState('hari');
   const [mulai, setMulai] = useState('');
   const [akhir, setAkhir] = useState('');
@@ -63,25 +72,35 @@ const DialogUnduh = ({ hariIni, onTutup, dukungan = DUKUNGAN_UNDUH }) => {
 
   const unduh = async () => {
     if (sedang.current) return;
-    const rentang = rentangUnduh({ periode, hariIni, hariBelajar, mulai, akhir });
+    const kini = tanggalDiZona(zona);
+    if (kini !== acuan) {
+      setTanggalTekan(kini);
+      if (periode === 'tujuh') {
+        setGalat('Hari sekolah sudah berganti. Tunggu data hari ini, lalu unduh lagi.');
+        return;
+      }
+    }
+    const rentang = rentangUnduh({ periode, hariIni: kini, hariBelajar, mulai, akhir });
     const salah = galatRentang(rentang);
     setGalat(salah);
     if (salah) return;
-    const id = kelas.find((k) => String(k.id) === String(kelasId))?.id ?? null;
+    const terpilihKelas = kelas.find((k) => String(k.id) === String(kelasId));
+    const id = terpilihKelas?.id ?? null;
     // Kelas yang dipilih sudah hilang dari daftar: jangan diam-diam mengunduh semua kelas.
     if (kelasId !== null && id === null) {
       setGalat('Kelas yang dipilih tidak ada lagi di daftar. Pilih ulang.');
       setKelasId(null);
       return;
     }
-    const { params, jenisBerkas, namaBerkas } = permintaanUnduh({ ...rentang, kelasId: id, format }, dukungan);
+    const permintaan = permintaanUnduh({ ...rentang, kelasId: id, namaKelas: terpilihKelas?.nama, format }, dukungan);
     const generasi = ambilGenerasiSesi();
     sedang.current = true;
     setSibuk(true);
     try {
-      const jawaban = await axiosInstance.get(JALUR_UNDUH, { params, responseType: 'blob', sesiMasihSama: () => sesiMasihSama(generasi) });
+      const jawaban = await axiosInstance.get(JALUR_UNDUH, { params: permintaan.params, responseType: 'blob', sesiMasihSama: () => sesiMasihSama(generasi) });
       // Akun sudah berganti: berkas akun sebelumnya tidak disimpan.
       if (!sesiMasihSama(generasi)) return;
+      const { namaBerkas, jenisBerkas } = hasilUnduh(jawaban.headers, permintaan);
       const url = URL.createObjectURL(new Blob([jawaban.data], { type: jenisBerkas }));
       const tautan = document.createElement('a');
       tautan.href = url;

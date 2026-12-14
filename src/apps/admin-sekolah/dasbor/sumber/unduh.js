@@ -1,12 +1,13 @@
 // Unduh laporan kehadiran gerbang: periode, parameter, dan nama berkas. Tanpa React.
+import { bersihkanNamaBerkas } from '../../../../utils/berkas.js';
 
 export const JALUR_UNDUH = '/api/v1/admin-sekolah/download/laporan-kehadiran-gerbang';
 
 /**
- * Kemampuan backend yang terpasang. Keduanya sedang ditulis; ubah menjadi `true` setelah server menerima `kelas_id` dan
- * `format=pdf|xlsx`. Selama `false`, pilihannya tampil nonaktif dan parameternya tidak dikirim.
+ * Kemampuan backend yang terpasang (`kelas_id` dan `format=pdf|xlsx`). Bila `false`, pilihannya tampil nonaktif dan
+ * parameternya tidak dikirim. Server lama mengabaikan keduanya, jadi backend harus terbit lebih dulu.
  */
-export const DUKUNGAN_UNDUH = Object.freeze({ kelas: false, xlsx: false });
+export const DUKUNGAN_UNDUH = Object.freeze({ kelas: true, xlsx: true });
 
 export const PERIODE = Object.freeze([
   Object.freeze({ nilai: 'hari', label: 'Hari ini' }),
@@ -31,19 +32,56 @@ export function galatRentang(rentang) {
 
 export const formatBawaan = (dukungan = DUKUNGAN_UNDUH) => (dukungan.xlsx ? 'xlsx' : 'pdf');
 
-/** Parameter permintaan dan nama berkasnya. Yang belum didukung server tidak pernah ikut. */
-export function permintaanUnduh({ mulai, akhir, kelasId = null, format }, dukungan = DUKUNGAN_UNDUH) {
+const MIME = Object.freeze({
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+});
+
+/**
+ * Parameter permintaan dan nama cadangan berkasnya (dipakai bila server tidak mengirim nama). Yang belum didukung server
+ * tidak pernah ikut.
+ */
+export function permintaanUnduh({ mulai, akhir, kelasId = null, namaKelas = '', format }, dukungan = DUKUNGAN_UNDUH) {
   const jenis = dukungan.xlsx && format === 'xlsx' ? 'xlsx' : 'pdf';
+  const saring = dukungan.kelas && kelasId !== null;
+  // Nama kelas ikut nama berkas supaya dua unduhan beda kelas tidak bernama sama.
+  const kelas = saring ? String(namaKelas).replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_+|_+$/g, '') : '';
   return {
     params: {
       tanggal_mulai: mulai,
       tanggal_akhir: akhir,
-      ...(dukungan.kelas && kelasId !== null && { kelas_id: kelasId }),
+      ...(saring && { kelas_id: kelasId }),
       ...(dukungan.xlsx && { format: jenis }),
     },
-    jenisBerkas: jenis === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf',
-    namaBerkas: `Laporan_Kehadiran_Gerbang_${mulai}_${akhir}.${jenis}`,
+    format: jenis,
+    namaBerkas: `Laporan_Kehadiran_Gerbang_${kelas ? `${kelas}_` : ''}${mulai}_${akhir}.${jenis}`,
   };
+}
+
+/** Nama lampiran dari `Content-Disposition` (dibuka CORS oleh server), sudah dibersihkan; '' bila tidak ada. */
+export function namaDariHeader(headers) {
+  const teks = String(headers?.['content-disposition'] ?? '');
+  const berkode = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(teks)?.[1];
+  let nama = /filename\s*=\s*"([^"]*)"/i.exec(teks)?.[1] ?? /filename\s*=\s*([^;]+)/i.exec(teks)?.[1] ?? '';
+  if (berkode) {
+    try {
+      nama = decodeURIComponent(berkode.trim());
+    } catch {
+      // Sandi persen rusak: pakai bentuk `filename` biasa.
+    }
+  }
+  return nama.trim() ? bersihkanNamaBerkas(nama.trim()) : '';
+}
+
+/**
+ * Nama dan jenis berkas yang benar-benar diterima. Server yang belum mengenal `format=xlsx` menjawab PDF: berkasnya tidak
+ * boleh dinamai .xlsx.
+ */
+export function hasilUnduh(headers, permintaan) {
+  const tipe = String(headers?.['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+  const format = Object.keys(MIME).find((f) => MIME[f] === tipe) ?? permintaan.format;
+  const nama = namaDariHeader(headers) || permintaan.namaBerkas.replace(/\.(pdf|xlsx)$/, `.${format}`);
+  return { namaBerkas: nama, jenisBerkas: MIME[format] };
 }
 
 /** Jawaban galat berupa blob berisi JSON; dibaca pesannya. */
