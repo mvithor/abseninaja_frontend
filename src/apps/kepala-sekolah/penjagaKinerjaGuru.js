@@ -41,22 +41,36 @@ function kosongkanData(query) {
 }
 
 /**
- * Membatalkan permintaan yang masih terbang dan membuang keluarga Kinerja Guru milik `userId` (tanpa `userId`: semua id).
- * `kecuali` (sebuah Query) hanya dikosongkan datanya, bukan dihapus, supaya pengamat aktifnya tidak mengulang permintaan
- * yang sama tanpa henti.
+ * Kueri yang masih diamati hanya dikosongkan datanya, yang tidak diamati dibuang. Membuang kueri yang masih tampil membuat
+ * pengamatnya membangun dan memintanya lagi pada render berikutnya; dua endpoint yang gagal lalu saling membuang tanpa henti.
  */
-export function bersihkanKinerjaGuru(queryClient, { userId, kecuali = null } = {}) {
+function buangAtauKosongkan(queryClient, saring, kecuali) {
+  queryClient.removeQueries({ predicate: (q) => saring(q) && q !== kecuali && q.getObserversCount() === 0 });
+  queryClient.getQueryCache().findAll({ predicate: saring }).forEach(kosongkanData);
+  if (kecuali) kosongkanData(kecuali);
+}
+
+/**
+ * Membatalkan permintaan yang masih terbang dan membuang keluarga Kinerja Guru milik `userId` (tanpa `userId`: semua id).
+ * `kecuali` (sebuah Query) hanya dikosongkan datanya. `pertahankanDiamati` dipakai penjaga galat: layarnya masih terpasang.
+ * Tanpa itu (halaman dilepas, keluar, ganti persona) semuanya dibuang.
+ */
+export function bersihkanKinerjaGuru(queryClient, { userId, kecuali = null, pertahankanDiamati = false } = {}) {
   naikkanGenerasiKonteks();
-  const saring = { predicate: (q) => adalahKunciKinerja(q.queryKey) && milikId(q.queryKey, userId) && q !== kecuali };
+  const milik = (q) => adalahKunciKinerja(q.queryKey) && milikId(q.queryKey, userId);
+  const saring = { predicate: (q) => milik(q) && q !== kecuali };
   queryClient.cancelQueries(saring);
+  if (pertahankanDiamati) {
+    buangAtauKosongkan(queryClient, milik, kecuali);
+    return;
+  }
   queryClient.removeQueries(saring);
   if (kecuali) kosongkanData(kecuali);
 }
 
-/** Gagal tertutup: hasil peringkat milik `userId` yang terdampak dikosongkan; halaman peringkat lain yang tersimpan dibuang. */
+/** Gagal tertutup: hasil peringkat milik `userId` yang terdampak dikosongkan; yang tidak sedang tampil dibuang. */
 export function kosongkanHasilPeringkat(queryClient, { userId, kecuali = null } = {}) {
-  queryClient.removeQueries({ predicate: (q) => adalahKunciPeringkat(q.queryKey) && milikId(q.queryKey, userId) && q !== kecuali });
-  if (kecuali) kosongkanData(kecuali);
+  buangAtauKosongkan(queryClient, (q) => adalahKunciPeringkat(q.queryKey) && milikId(q.queryKey, userId), kecuali);
 }
 
 /**
@@ -84,7 +98,7 @@ export function pasangPenjagaKinerjaGuru({ store, queryClient }) {
     const pemilik = query.queryKey[1];
     const jenis = query.state.error?.info?.jenis;
     if (jenis === 'akses_ditolak') {
-      bersihkanKinerjaGuru(queryClient, { userId: pemilik, kecuali: query });
+      bersihkanKinerjaGuru(queryClient, { userId: pemilik, kecuali: query, pertahankanDiamati: true });
       // Hanya konteks pemilik kueri ini yang disegarkan.
       queryClient.invalidateQueries({ queryKey: [...KUNCI_KONTEKS, pemilik] });
     } else if (jenis === 'audit_gagal') {
