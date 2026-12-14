@@ -1,6 +1,7 @@
 // Blok 5 (hal 8): antrean izin murid, izin pegawai, dan sesi belum diisi dalam tab berhitungan.
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Box, Button, ButtonBase, Collapse, Skeleton, Tab, Tabs, Typography } from '@mui/material';
 import { IconCheck, IconClock, IconInbox } from '@tabler/icons-react';
@@ -9,11 +10,12 @@ import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import AvatarOrang from '../../../../layouts/admin-sekolah/AvatarOrang.jsx';
-import { jamTampil, menitDiZona, teksDurasi } from '../aturan/waktu.js';
+import { RUTE_SESI } from '../../../../theme/admin/rute.js';
+import { jamTampil, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
 import { JENIS_IZIN, keteranganIzin, kunciDiputuskan, petakanIzin, urutkanIzin } from '../sumber/izin.js';
-import { urutkanSesi } from '../sumber/sesi.js';
-import { kueriIzin, kueriSesi, useHariSekolah, useSesiAdminAktif } from '../kueri.js';
+import { perluDiingatkan, sesiSegar, susunSesi } from '../sumber/sesi.js';
+import { kueriIzin, useHariSekolah, useSesiAdminAktif, useSesiHariIni } from '../kueri.js';
 import Kartu, { Keterangan } from '../umum/Kartu.jsx';
 import Kosong from '../umum/Kosong.jsx';
 import useKeadaan from '../useKeadaan.js';
@@ -92,38 +94,38 @@ BarisIzin.propTypes = {
   onSetujui: PropTypes.func.isRequired, onTolak: PropTypes.func.isRequired, onRincian: PropTypes.func.isRequired,
 };
 
-const BarisSesi = ({ sesi, onLihat }) => (
+const BarisSesi = ({ sesi }) => (
   <Baris
     avatar={(
       <Avatar aria-hidden variant="rounded" sx={(t) => ({ width: 36, height: 36, borderRadius: '6px', bgcolor: t.admin.penanda, color: t.admin.warna.tinta900 })}>
         <IconClock size={18} stroke={1.6} />
       </Avatar>
     )}
-    judul={<Typography variant="subtitle2">{`${sesi.mapel}, ${sesi.kelas}`}</Typography>}
-    keterangan={[jamTampil(sesi.jamMulai), sesi.guru, sesi.lewatMenit !== null && `lewat ${teksDurasi(sesi.lewatMenit)}`].filter(Boolean).join(' · ')}
+    judul={<Typography variant="subtitle2">{`${sesi.mapel.nama}, ${sesi.kelas.nama}`}</Typography>}
+    keterangan={[jamTampil(sesi.jamMulai), sesi.guru?.nama, sesi.lewatMenit !== null && `lewat ${teksDurasi(sesi.lewatMenit)}`].filter(Boolean).join(' · ')}
   >
     <Button
       size="small"
       variant="outlined"
       sx={tombolBaris}
-      aria-haspopup="dialog"
-      aria-label={`Lihat sesi ${sesi.mapel}, ${sesi.kelas}`}
-      onClick={() => onLihat(sesi.kunci)}
+      component={Link}
+      to={RUTE_SESI}
+      aria-label={`Lihat sesi ${sesi.mapel.nama}, ${sesi.kelas.nama}`}
     >
       Lihat sesi
     </Button>
   </Baris>
 );
-BarisSesi.propTypes = { sesi: PropTypes.object.isRequired, onLihat: PropTypes.func.isRequired };
+BarisSesi.propTypes = { sesi: PropTypes.object.isRequired };
 
-const PerluDitindaklanjuti = ({ onLihatSesi }) => {
+const PerluDitindaklanjuti = () => {
   const zona = useSchoolTimezone();
   const sekarang = useSekarang();
   const aktif = useSesiAdminAktif();
   const murid = useQuery(kueriIzin('murid', aktif));
   const pegawai = useQuery(kueriIzin('pegawai', aktif));
   const hariIni = useHariSekolah();
-  const sesi = useQuery(kueriSesi(hariIni));
+  const sesi = useSesiHariIni();
   const toast = useToast();
   const keadaan = useKeadaan();
   const [tab, setTab] = useState('semua');
@@ -134,10 +136,8 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
   const izinMurid = petakanIzin('murid', murid.data);
   const izinPegawai = petakanIzin('pegawai', pegawai.data);
   // Jawaban untuk tanggal lain (server belum berganti hari) tidak dipakai.
-  const sesiSiap = Boolean(sesi.data?.daftar) && (!sesi.data.tanggal || sesi.data.tanggal === hariIni);
-  const sesiBelum = sesiSiap
-    ? urutkanSesi(sesi.data.daftar, menitDiZona(zona, sekarang)).filter((s) => s.status === 'belum_diisi' && s.wajibIsi !== false)
-    : [];
+  const sesiSiap = sesiSegar(sesi.data, hariIni);
+  const sesiBelum = sesiSiap ? susunSesi(sesi.data.daftar, sesi.data.meta).filter(perluDiingatkan) : [];
   const keputusan = useKeputusanAntrean(
     murid.data && pegawai.data ? [...izinMurid, ...izinPegawai].map((b) => b.kunci).join('|') : null,
     [...kunciDiputuskan('murid', murid.data), ...kunciDiputuskan('pegawai', pegawai.data)].join('|'),
@@ -246,7 +246,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
       {!semuaKosong && butir.length === 0 && (tab === 'semua' ? adaData && !memuat && gagal.length === 0 : siap[tab]) && kosong(true)}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {tampil.map((b) => (b.status === 'belum_diisi'
-          ? <BarisSesi key={b.kunci} sesi={b} onLihat={onLihatSesi} />
+          ? <BarisSesi key={b.kunci} sesi={b} />
           : (
             <Collapse key={b.kunci} in={!selesai(b)} timeout={TUTUP_BARIS_MS} unmountOnExit component="div">
               <BarisIzin
@@ -288,7 +288,5 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
     </Kartu>
   );
 };
-
-PerluDitindaklanjuti.propTypes = { onLihatSesi: PropTypes.func.isRequired };
 
 export default PerluDitindaklanjuti;

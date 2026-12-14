@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { muatModulUji, renderDangkal, cariNama, cariSemua, teksPohon } from '../../../utils/ujiKomponen.js';
+import { muatModulUji, renderDangkal, cariNama } from '../../../utils/ujiKomponen.js';
 
 let m;
 
@@ -14,10 +14,8 @@ before(async () => {
     izin: 'src/apps/admin-sekolah/dasbor/sumber/izin.js',
     muat: 'src/apps/admin-sekolah/dasbor/sumber/muat.js',
     peta: 'src/apps/admin-sekolah/dasbor/sumber/peta.js',
-    sumberSesi: 'src/apps/admin-sekolah/dasbor/sumber/sesi.js',
     kueri: 'src/apps/admin-sekolah/dasbor/kueri.js',
     kartuPeta: 'src/apps/admin-sekolah/dasbor/blok/KelasPerluDicek.jsx',
-    tabel: 'src/apps/admin-sekolah/dasbor/blok/TabelSesi.jsx',
     antrean: 'src/apps/admin-sekolah/dasbor/blok/PerluDitindaklanjuti.jsx',
     pengumuman: 'src/apps/admin-sekolah/pengumuman/api.js',
     aturanPengumuman: 'src/apps/admin-sekolah/pengumuman/aturan.js',
@@ -415,31 +413,6 @@ describe('temuan 6: hari, tanggal peta, dan 429 untuk semua pemicu', () => {
   });
 });
 
-describe('wajib_isi dari monitoring', () => {
-  const mentah = (lebih) => ({ jadwal_id: 'a', jam_mulai: '07:00', jam_selesai: '08:00', nama_kelas: 'X 1', nama_mapel: 'IPA', nama_guru: 'Budi', status: 'Belum Diisi', ...lebih });
-
-  it('hanya false yang dicatat; baris tetap ada tetapi tidak naik ke atas', () => {
-    const daftar = m.sumberSesi.petakanSesi([mentah({ wajib_isi: false, jam_mulai: '06:00' }), mentah({ jadwal_id: 'b' }), mentah({ jadwal_id: 'c', wajib_isi: true })]);
-    assert.deepEqual(daftar.map((s) => s.wajibIsi), [false, undefined, undefined]);
-    assert.deepEqual(m.sumberSesi.urutkanSesi(daftar, 720).map((s) => s.jadwalId), ['b', 'c', 'a']);
-  });
-
-  it('antrean, hitungan tab, dan baris yang bisa diingatkan hanya untuk yang wajib', () => {
-    const daftar = m.sumberSesi.petakanSesi([mentah({ wajib_isi: false }), mentah({ jadwal_id: 'b', status: 'Belum Diisi' })]);
-    globalThis.__uji = {
-      ...globalThis.__uji,
-      state: { user: {} },
-      useQuery: ({ queryKey }) => (queryKey[1] === 'sesi' ? { data: { daftar, tanggal: null } } : { data: [] }),
-    };
-    const layar = renderDangkal(m.antrean.default, { onLihatSesi() {} });
-    const pohon = layar.render();
-    assert.ok(cariSemua(pohon, (el, n) => n === 'Tab' && el.props.label === 'Sesi belum diisi 1').length === 1);
-    layar.bongkar();
-    const tabel = renderDangkal(m.tabel.default, { baris: m.sumberSesi.urutkanSesi(daftar, 720), label: 'Sesi', onLihat() {} }).render();
-    assert.equal(cariSemua(tabel, (el) => el.props['aria-label'] === 'Belum diisi, IPA X 1').length, 1);
-  });
-});
-
 describe('temuan 7: pengumuman', () => {
   it('penyegaran "mengirim" berbatas dua menit dan berhenti bila sudah tidak ada', () => {
     const sejak = { current: null };
@@ -477,25 +450,5 @@ describe('temuan 7: pengumuman', () => {
     const hasil = m.aturanPengumuman.petaGalat(galatHttp(503, { kode: 'LAYANAN_SEMENTARA' }), 'kirim');
     assert.match(hasil.pesan, /Coba lagi/);
     assert.equal(hasil.gantiKunci, false);
-  });
-});
-
-describe('temuan 7: pengingat yang dibatasi server', () => {
-  it('Retry-After dari 429 membuat tombol tetap mati sesudah popover dibuka lagi', async () => {
-    const sesi = { kunci: 'j:x', jadwalId: 'x', mapel: 'IPA', kelas: 'X 1', guru: 'Budi', status: 'belum_diisi', lewatMenit: 5, jamMulai: '07:00', jamSelesai: '08:00', diingatkanPada: null };
-    globalThis.__klien.post = async () => { throw galatHttp(429, { kode: 'TERLALU_SERING' }, { 'retry-after': '120' }); };
-    globalThis.__uji.state = { user: { timezone_sekolah: 'Asia/Jakarta' } };
-    const induk = renderDangkal(m.tabel.default, { baris: [sesi], label: 'Sesi', onLihat() {} });
-    cariSemua(induk.render(), (el, n) => n === 'TableRow' && el.props.onClick)[0].props.onClick({ currentTarget: 'pemicu' });
-    const jenis = cariNama(induk.render(), 'IsiPopover').type;
-    const popover = () => renderDangkal(jenis, { sesi, onLihat() {}, onTutup() {} });
-    const ingatkan = (pohon) => cariSemua(pohon, (el, n) => n === 'Button' && teksPohon(el) === 'Ingatkan guru')[0];
-    const pertama = popover();
-    assert.equal(ingatkan(pertama.render()).props.disabled, false);
-    ingatkan(pertama.render()).props.onClick();
-    await tunggu();
-    const lagi = popover().render();
-    assert.equal(ingatkan(lagi).props.disabled, true);
-    assert.match(teksPohon(lagi), /Bisa diingatkan lagi/);
   });
 });

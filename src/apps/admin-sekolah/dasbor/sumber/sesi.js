@@ -1,78 +1,33 @@
-// Sumber sesi mengajar hari ini (GET monitoring/absensi-mapel-hari-ini) dan D: POST monitoring/sesi/ingatkan.
-import { teksServerAman } from '../../../../utils/hasilTidakPasti.js';
+// Sesi mengajar hari ini di dasbor: turunan dari daftar halaman Sesi Mengajar (GET monitoring/sesi, satu sesi = satu
+// blok). Status diputuskan server; di sini hanya urutan kartu, hitungan baris, dan bentuk hasil kueri.
+import { lewatMenit } from '../../sesi/aturan.js';
+import { pesanGalatSesi } from '../../sesi/pesan.js';
 import { jamTampil, menitDariJam } from '../aturan/waktu.js';
+import { BELUM_TERSEDIA } from './muat.js';
 
-export const JALUR_SESI = '/api/v1/admin-sekolah/monitoring/absensi-mapel-hari-ini';
-export const JALUR_INGATKAN = '/api/v1/admin-sekolah/monitoring/sesi/ingatkan';
 export const BARIS_SESI = 8;
 
-/**
- * Jam tanpa mata pelajaran (istirahat, salat: `tipe: 'non_mapel'`) bukan sesi mengajar. Bidang `hadir` server adalah
- * jumlah SEMUA baris absensi, jadi sengaja tidak dipetakan.
- */
-export function petakanSesi(baris) {
-  return (Array.isArray(baris) ? baris : []).filter((s) => s?.tipe !== 'non_mapel').map((s, i) => ({
-    kunci: s.jadwal_id ? `j:${s.jadwal_id}` : `b:${i}:${s.jam_mulai}:${s.nama_kelas}`,
-    jadwalId: s.jadwal_id ?? null,
-    jamMulai: s.jam_mulai ?? '',
-    jamSelesai: s.jam_selesai ?? '',
-    kelas: s.nama_kelas || '-',
-    mapel: s.nama_mapel || '-',
-    guru: s.nama_guru || '-',
-    statusServer: String(s.status ?? ''),
-    guruNonaktif: s.guru_nonaktif === true,
-    tercatat: Number(s.tercatat) > 0,
-    diingatkanPada: s.diingatkan_pada ?? null,
-    // Server lama belum mengirim `wajib_isi`; tanpa bidang itu semua sesi diperlakukan wajib.
-    ...(s.wajib_isi === false && { wajibIsi: false }),
-  }));
-}
-
-export const LABEL_STATUS_SESI = Object.freeze({
-  belum_diisi: 'Belum diisi',
-  berlangsung: 'Berlangsung',
-  belum_mulai: 'Belum mulai',
-  terisi: 'Sudah diisi',
-  nonaktif: 'Guru nonaktif',
+// Yang perlu perhatian di atas. Guru nonaktif dan berhalangan tidak bisa mengisi, jadi paling akhir.
+const PERINGKAT = Object.freeze({
+  belum_diisi: 0, berlangsung: 1, belum_mulai: 2, sudah_diisi: 3, guru_nonaktif: 4, guru_berhalangan: 4,
 });
+const peringkat = (s) => PERINGKAT[s.status] ?? 4;
 
-/**
- * Status server diutamakan untuk yang sudah pasti; sisanya menurut jam sekolah saat ini, dengan batas yang sama dengan
- * server: pada menit `jam_selesai` sesi masih berlangsung.
- */
-export function klasifikasiSesi(sesi, menitSekarang) {
-  if (sesi.tercatat || /^sudah diisi$/i.test(sesi.statusServer)) return 'terisi';
-  if (sesi.guruNonaktif || /nonaktif/i.test(sesi.statusServer)) return 'nonaktif';
-  if (/belum diisi/i.test(sesi.statusServer)) return 'belum_diisi';
-  const mulai = menitDariJam(sesi.jamMulai);
-  const selesai = menitDariJam(sesi.jamSelesai);
-  if (selesai !== null && menitSekarang > selesai) return 'belum_diisi';
-  if (mulai !== null && menitSekarang >= mulai) return 'berlangsung';
-  return 'belum_mulai';
-}
-
-const URUTAN = ['belum_diisi', 'berlangsung', 'belum_mulai', 'terisi', 'nonaktif'];
-
-/** Tidak wajib diisi: tidak perlu perhatian, jadi tidak naik ke atas. */
-const peringkat = (s) => URUTAN.indexOf(s.status === 'belum_diisi' && s.wajibIsi === false ? 'belum_mulai' : s.status);
-
-/** Semua sesi dengan `status` dan `lewatMenit`, yang perlu perhatian di atas, lalu menurut jam dan kelas. */
-export function urutkanSesi(daftar, menitSekarang) {
+/** Semua sesi dengan `kunci` dan `lewatMenit` (menurut jam server), terurut menurut perhatian, jam, lalu kelas. */
+export function susunSesi(daftar, meta) {
   return daftar
-    .map((s) => {
-      const status = klasifikasiSesi(s, menitSekarang);
-      const selesai = menitDariJam(s.jamSelesai);
-      const lewatMenit = status === 'belum_diisi' && selesai !== null ? Math.max(0, menitSekarang - selesai) : null;
-      return { ...s, status, lewatMenit };
-    })
+    .map((s) => ({ ...s, kunci: `s:${s.sesiId}`, lewatMenit: s.status === 'belum_diisi' ? lewatMenit(s, meta) : null }))
     .sort((a, b) => (
       peringkat(a) - peringkat(b)
       || (menitDariJam(a.jamMulai) ?? 0) - (menitDariJam(b.jamMulai) ?? 0)
-      || a.kelas.localeCompare(b.kelas, 'id', { numeric: true })
+      || a.kelas.nama.localeCompare(b.kelas.nama, 'id', { numeric: true })
     ));
 }
 
-/** Delapan baris kartu: "Sudah diisi" dan "Guru nonaktif" hanya mengisi sisa tempat. */
+/** Masuk antrean "Sesi belum diisi" dan barisnya bisa diklik. */
+export const perluDiingatkan = (sesi) => sesi.status === 'belum_diisi' && sesi.wajibIsi;
+
+/** Delapan baris kartu: "Sudah diisi" dan guru yang tidak bisa mengisi hanya mengisi sisa tempat. */
 export const pilihSesi = (terurut, jumlah = BARIS_SESI) => terurut.slice(0, jumlah);
 
 export function catatanSesi(ditampilkan, total) {
@@ -84,47 +39,16 @@ export const rentangJam = (sesi) => (
   sesi.jamSelesai ? `${jamTampil(sesi.jamMulai)} sampai ${jamTampil(sesi.jamSelesai)}` : jamTampil(sesi.jamMulai)
 );
 
-const PESAN_INGATKAN = Object.freeze({
-  SUDAH_DIISI: 'Sesi ini sudah diisi.',
-  BELUM_MULAI: 'Sesi ini belum mulai.',
-  TIDAK_WAJIB: 'Sesi ini tidak wajib diisi hari ini.',
-  GURU_NONAKTIF: 'Guru sesi ini sudah nonaktif.',
-  GURU_TANPA_AKUN: 'Guru ini belum punya akun aplikasi, jadi pengingat tidak bisa dikirim.',
-  // Satu per sesi tiap 30 menit, juga batas harian per guru dan batas per jam per admin.
-  TERLALU_SERING: 'Batas pengingat tercapai. Coba lagi nanti.',
-  ISIAN_TIDAK_SAH: 'Pengingat tidak bisa dikirim untuk sesi ini. Muat ulang daftar sesi.',
-  PENGINGAT_DIMATIKAN: 'Pengingat sedang dimatikan.',
-  LAYANAN_SEMENTARA: 'Layanan pengingat sedang tidak tersedia. Coba lagi sebentar lagi.',
-});
-
-export function pesanGalatIngatkan(galat) {
-  const respons = galat?.response;
-  if (!respons) return 'Pengiriman pengingat belum dapat dipastikan. Periksa koneksi lalu muat ulang.';
-  const { status, data } = respons;
-  if (PESAN_INGATKAN[data?.kode]) return PESAN_INGATKAN[data.kode];
-  if (status === 429) return PESAN_INGATKAN.TERLALU_SERING;
-  if (status === 503) return 'Layanan pengingat sedang tidak tersedia. Coba lagi sebentar lagi.';
-  if (status === 404) {
-    return data?.kode ? 'Sesi ini tidak ditemukan. Muat ulang daftar sesi.' : 'Fitur pengingat belum tersedia.';
-  }
-  return teksServerAman(data?.msg) ?? 'Pengingat belum dapat dikirim.';
-}
-
-/** Jawaban D: `{ diantrekan, dikirim_pada, boleh_lagi_pada }`, boleh terbungkus `data`. */
-export function petakanIngatkan(badan) {
-  const data = badan?.data ?? badan;
-  if (data?.diantrekan !== true) return null;
-  return { dikirimPada: data.dikirim_pada ?? null, bolehLagiPada: data.boleh_lagi_pada ?? null };
-}
-
-export const JEDA_INGATKAN_MS = 30 * 60 * 1000;
-
 /**
- * Waktu pengingat boleh dikirim lagi (ms), atau null. `diingatkan_pada` baru terisi setelah antrean server diproses,
- * jadi `boleh_lagi_pada` dari jawaban kiriman (`dariKiriman`) ikut diperhitungkan.
+ * Hasil `useDaftarSesi` dalam bentuk yang dibaca blok dasbor: `data.tanggal` untuk menolak jawaban hari lain, dan rute
+ * yang belum terpasang (404) sebagai "belum tersedia", bukan galat. Akses yang dicabut (403) membuang data lama.
  */
-export function bolehIngatkanPada(sesi, dariKiriman, sekarang = Date.now()) {
-  const calon = [Date.parse(dariKiriman ?? ''), Date.parse(sesi.diingatkanPada ?? '') + JEDA_INGATKAN_MS]
-    .filter((waktu) => waktu > sekarang);
-  return calon.length ? Math.max(...calon) : null;
+export function bentukKueriSesi({ data, error, refetch }) {
+  const galat = error ? pesanGalatSesi(error) : null;
+  if (galat?.belumTersedia) return { data: BELUM_TERSEDIA, error: null, refetch };
+  const isi = galat?.status === 403 ? undefined : data;
+  return { data: isi && { ...isi, tanggal: isi.meta?.tanggal }, error, refetch };
 }
+
+/** Daftarnya ada dan memang untuk hari ini menurut sekolah. */
+export const sesiSegar = (data, hariIni) => Boolean(data?.daftar) && data.tanggal === hariIni;

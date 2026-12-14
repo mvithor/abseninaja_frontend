@@ -1,4 +1,4 @@
-// Aturan murni dasbor admin dan pemetaan tiap kontrak (A, B, C1, D, agenda, antrean), termasuk jawaban 404.
+// Aturan murni dasbor admin dan pemetaan tiap kontrak (A, B, C1, agenda, antrean), termasuk jawaban 404.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,9 +7,6 @@ import { BELUM_TERSEDIA, ambilAtauBelumTersedia, angkaAtauNull, selangPenyegaran
 import { JALUR_RINGKASAN, ambilRingkasan, penyebutHadir, petakanRingkasan, persenHadir, ruasGaris, susunSel, teksSelisih, titikGaris } from './sumber/ringkasan.js';
 import { ambilPeta, delapanTeratas, geserSel, petakanPeta, saringKelas, tingkatWarna } from './sumber/peta.js';
 import { ambilKehadiran, petakanKehadiran } from './sumber/statistik.js';
-import {
-  JEDA_INGATKAN_MS, bolehIngatkanPada, catatanSesi, klasifikasiSesi, pesanGalatIngatkan, petakanIngatkan, petakanSesi, pilihSesi, urutkanSesi,
-} from './sumber/sesi.js';
 import {
   ALASAN_TOLAK, PESAN_STATUS_BELUM_DIPERIKSA, bacaUrungkan, badanKeputusan, jalurIzin, keteranganIzin, kirimKeputusan, pesanGalatUrungkan,
   petakanIzin, teksDisetujui, urutkanIzin, validasiTolak,
@@ -245,88 +242,6 @@ describe('rincian kehadiran', () => {
     assert.deepEqual(hasil.segmen.map((s) => s.jumlah), [990, 35, 20, 35]);
     assert.equal(hasil.total, 1080);
     assert.equal(petakanKehadiran({ data: {} }).total, 0);
-  });
-});
-
-describe('sesi mengajar', () => {
-  // Bentuk monitoring/absensi-mapel-hari-ini (backend rilis 2).
-  const baris = (jam_mulai, jam_selesai, status, lebih) => ({
-    tipe: 'mapel', jam_mulai, jam_selesai, status, kategori: 'KBM', nama_kelas: 'X RPL 1', nama_mapel: 'Matematika',
-    nama_guru: 'Sri', hadir: null, total: 36, guru_nonaktif: false, ...lebih,
-  });
-  const istirahat = {
-    tipe: 'non_mapel', jam_mulai: '09:30', jam_selesai: '09:45', kategori: 'Istirahat', nama_guru: null, nama_mapel: null,
-    nama_kelas: null, hadir: null, total: null, status: null, tercatat: null,
-  };
-  const PUKUL = 11 * 60 + 30;
-
-  it('status menurut server lalu jam sekolah; `hadir` tidak dipetakan', () => {
-    const [a] = petakanSesi([baris('07:00', '08:30', 'Lewat, belum diisi', { jadwal_id: 9 })]);
-    assert.equal(a.jadwalId, 9);
-    assert.equal('hadir' in a, false);
-    const status = (mulai, selesai, teks) => klasifikasiSesi(petakanSesi([baris(mulai, selesai, teks)])[0], PUKUL);
-    assert.equal(status('07:00', '08:30', 'Belum mulai'), 'belum_diisi');
-    assert.equal(status('10:15', '11:45', 'Belum waktu'), 'berlangsung');
-    assert.equal(status('13:00', '14:30', 'Belum mulai'), 'belum_mulai');
-    assert.equal(status('07.00', '08.30', 'Sudah diisi'), 'terisi');
-    assert.equal(status('07:00', '08:30', 'Guru nonaktif'), 'nonaktif');
-    // Batas sama dengan server: pada menit jam selesai masih berlangsung, semenit kemudian belum diisi.
-    const pas = petakanSesi([baris('10:00', '11:30', 'Sedang berlangsung')])[0];
-    assert.equal(klasifikasiSesi(pas, PUKUL), 'berlangsung');
-    assert.equal(klasifikasiSesi(pas, PUKUL + 1), 'belum_diisi');
-    assert.equal(klasifikasiSesi(petakanSesi([baris('07:00', '08:00', 'Sedang berlangsung', { guru_nonaktif: true })])[0], PUKUL), 'nonaktif');
-    assert.equal(klasifikasiSesi(petakanSesi([baris('07:00', '08:00', 'Sedang berlangsung', { tercatat: 3 })])[0], PUKUL), 'terisi');
-  });
-
-  it('temuan 2: jam istirahat (non_mapel) bukan sesi mengajar', () => {
-    const daftar = petakanSesi([istirahat, baris('07:00', '08:30', 'Lewat, belum diisi')]);
-    assert.equal(daftar.length, 1);
-    assert.deepEqual(urutkanSesi(daftar, PUKUL).map((s) => [s.mapel, s.status]), [['Matematika', 'belum_diisi']]);
-  });
-
-  it('D: kirim ulang menunggu boleh_lagi_pada walau diingatkan_pada belum terisi', () => {
-    const kini = Date.parse('2027-01-25T04:30:00Z');
-    const nanti = '2027-01-25T05:00:00Z';
-    assert.equal(bolehIngatkanPada({ diingatkanPada: null }, nanti, kini), Date.parse(nanti));
-    assert.equal(bolehIngatkanPada({ diingatkanPada: '2027-01-25T04:20:00Z' }, undefined, kini), Date.parse('2027-01-25T04:20:00Z') + JEDA_INGATKAN_MS);
-    assert.equal(bolehIngatkanPada({ diingatkanPada: null }, '2027-01-25T04:00:00Z', kini), null);
-  });
-
-  it('delapan baris: belum diisi, berlangsung, belum mulai; sudah diisi dan nonaktif paling akhir', () => {
-    const daftar = petakanSesi([
-      ...Array.from({ length: 5 }, () => baris('07:00', '08:00', 'Sudah diisi')),
-      baris('07:00', '08:00', 'Guru nonaktif'),
-      ...Array.from({ length: 3 }, () => baris('13:00', '14:00', 'Belum mulai')),
-      ...Array.from({ length: 3 }, () => baris('10:15', '11:45', 'Berlangsung')),
-      baris('08:30', '10:00', 'Lewat, belum diisi'),
-      baris('07:00', '08:30', 'Lewat, belum diisi'),
-    ]);
-    const terurut = urutkanSesi(daftar, PUKUL);
-    const delapan = pilihSesi(terurut);
-    assert.deepEqual(delapan.map((s) => s.status), [
-      'belum_diisi', 'belum_diisi', 'berlangsung', 'berlangsung', 'berlangsung', 'belum_mulai', 'belum_mulai', 'belum_mulai',
-    ]);
-    assert.deepEqual(delapan.slice(0, 2).map((s) => [s.jamMulai, s.lewatMenit]), [['07:00', 180], ['08:30', 90]]);
-    assert.equal(terurut.at(-1).status, 'nonaktif');
-    assert.equal(catatanSesi(8, 120), 'Menampilkan 8 dari 120 sesi. Yang belum diisi dan sedang berlangsung ada di atas.');
-    assert.equal(catatanSesi(3, 3), 'Menampilkan 3 sesi.');
-  });
-
-  it('D: jawaban dan setiap kode galat punya pesan', () => {
-    const jawaban = { diantrekan: true, dikirim_pada: 'a', boleh_lagi_pada: 'b' };
-    assert.deepEqual(petakanIngatkan(jawaban), { dikirimPada: 'a', bolehLagiPada: 'b' });
-    assert.deepEqual(petakanIngatkan({ data: jawaban }), { dikirimPada: 'a', bolehLagiPada: 'b' });
-    assert.equal(petakanIngatkan({ msg: 'ok' }), null);
-    const pesan = ['SUDAH_DIISI', 'BELUM_MULAI', 'TIDAK_WAJIB', 'GURU_NONAKTIF', 'GURU_TANPA_AKUN'].map((kode) => pesanGalatIngatkan(galat(409, { kode })));
-    assert.equal(new Set(pesan).size, 5);
-    assert.match(pesanGalatIngatkan(galat(429, { kode: 'TERLALU_SERING' })), /Batas pengingat/);
-    assert.match(pesanGalatIngatkan(galat(503)), /tidak tersedia/);
-    assert.match(pesanGalatIngatkan(galat(503, { kode: 'PENGINGAT_DIMATIKAN' })), /dimatikan/);
-    assert.match(pesanGalatIngatkan(galat(503, { kode: 'LAYANAN_SEMENTARA' })), /sebentar lagi/);
-    assert.match(pesanGalatIngatkan(galat(422, { kode: 'ISIAN_TIDAK_SAH' })), /Muat ulang/);
-    assert.match(pesanGalatIngatkan(galat(404, { error: 'Endpoint not found' })), /belum tersedia/);
-    assert.match(pesanGalatIngatkan(galat(404, { kode: 'TIDAK_DITEMUKAN' })), /tidak ditemukan/);
-    assert.match(pesanGalatIngatkan(new Error('putus')), /belum dapat dipastikan/);
   });
 });
 
