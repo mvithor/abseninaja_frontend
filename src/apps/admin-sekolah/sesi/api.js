@@ -102,10 +102,8 @@ const perbarui = (sekolahId, sesiId) => (data) => {
  * `saatGagal(galat, sesi)` tetap terpanggil walau tombolnya sudah tidak tampil.
  */
 export const opsiIngatkan = (klien, queryClient, { userId, sekolahId, saatBerhasil, saatGagal }) => {
-  const segarkan = () => {
-    queryClient.invalidateQueries({ queryKey: [AKAR_KUNCI_SESI, userId, sekolahId] });
-    queryClient.invalidateQueries({ queryKey: ['dasbor', 'sesi'] });
-  };
+  // Dasbor memakai kueri daftar yang sama, jadi satu akar kunci sudah mencakup keduanya.
+  const segarkan = () => queryClient.invalidateQueries({ queryKey: [AKAR_KUNCI_SESI, userId, sekolahId] });
   return {
     mutationFn: (sesi) => kirimPengingat(klien, sesi.sesiId),
     onSuccess: (hasil, sesi) => {

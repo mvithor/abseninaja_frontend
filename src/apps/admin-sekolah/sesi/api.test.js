@@ -214,5 +214,7 @@ describe('sesudah pengingat terkirim', () => {
     opsiIngatkan(klienTiruan(gagal(409)), qc, { ...akun, saatGagal: (e) => { diterima = e; } }).onError('galat', sesi);
     assert.equal(diterima, 'galat');
     assert.ok(dibatalkan.some((k) => k[0] === AKAR_KUNCI_SESI && k[1] === 7 && k[2] === 's-jeda'));
+    // Dasbor membaca kueri yang sama; tidak ada kunci kedua yang perlu dibatalkan.
+    assert.deepEqual([...new Set(dibatalkan.map((k) => k[0]))], [AKAR_KUNCI_SESI]);
   });
 });
