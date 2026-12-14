@@ -35,9 +35,13 @@ const Toast = ({ toast, tertahan = false, onTutup }) => {
   // Aksi bertenggat (Urungkan) hilang begitu jendela server habis, walau toast ditahan kursor.
   useEffect(() => {
     if (!sampai) return undefined;
-    const pengatur = setTimeout(() => setLewat(true), Math.max(0, sampai - Date.now()));
+    const pengatur = setTimeout(() => {
+      // Keterangan penggantinya mendapat waktu baca penuh, juga bila toast sedang ditahan atau disembunyikan.
+      sisaRef.current = lama;
+      setLewat(true);
+    }, Math.max(0, sampai - Date.now()));
     return () => clearTimeout(pengatur);
-  }, [sampai]);
+  }, [sampai, lama]);
 
   useLayoutEffect(() => {
     if (tertahan) setDijeda(false);
@@ -86,6 +90,11 @@ const Toast = ({ toast, tertahan = false, onTutup }) => {
             {toast.teks}
           </Box>
         )}
+        {toast.aksi && lewat && (
+          <Box component="span" sx={(t) => ({ display: 'block', mt: '6px', color: t.admin.warna.tinta700, ...huruf('15px', { lineHeight: 1.5 }), [PONSEL]: { fontSize: '14px' } })}>
+            Waktu untuk mengurungkan sudah habis.
+          </Box>
+        )}
         {toast.aksi && !lewat && (
           <Box sx={{ mt: '6px', ml: '-8px' }}>
             <Button
@@ -120,6 +129,7 @@ const Toast = ({ toast, tertahan = false, onTutup }) => {
         <IconX size={16} stroke={1.6} aria-hidden="true" />
       </ButtonBase>
       <Box
+        key={lewat ? 'lewat' : 'aktif'}
         aria-hidden
         sx={(t) => ({
           position: 'absolute', left: 0, bottom: 0, height: 2, width: '100%', background: t.admin.merek[400], borderRadius: 0,

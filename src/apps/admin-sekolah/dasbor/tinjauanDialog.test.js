@@ -2,7 +2,7 @@
 // langsung), toast lewat penyedianya, dan muat ulang lewat bundel baru dengan penyimpanan yang sama.
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { sorotAwal, saringOpsi } from './umum/opsiCari.js';
 import { tetanggaFokus } from './umum/fokus.js';
 
@@ -148,6 +148,107 @@ describe('temuan 2: toast tidak berbagi area tekan dengan lapisan modal', () => 
       mock.timers.reset();
       bersihkan();
     }
+  });
+});
+
+describe('tinjauan ulang 2: tenggat Urungkan habis selagi toast ditahan', () => {
+  it('toast menyebut waktunya sudah lewat, tanpa tombol, dan diberi waktu baca penuh', () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+    try {
+      globalThis.__uji = {};
+      const jalankan = mock.fn();
+      const ditutup = [];
+      const prop = { toast: { id: 1, judul: 'Izin disetujui', aksi: { label: 'Urungkan', sampai: 30_000, jalankan } }, onTutup: (id) => ditutup.push(id) };
+      const layar = renderDangkal(cariNama(toastBaru(prop.toast), 'Toast').type, { ...prop, tertahan: true });
+      const teks = () => teksPohon(layar.render({ ...prop, tertahan: true }));
+      assert.match(teks(), /Urungkan/);
+      assert.doesNotMatch(teks(), /sudah habis/);
+      mock.timers.tick(31_000);
+      assert.match(teks(), /Waktu untuk mengurungkan sudah habis\./);
+      assert.equal(cariSemua(layar.render({ ...prop, tertahan: true }), (_el, n) => n === 'Button').length, 0);
+      // Dialog ditutup: keterangannya terbaca penuh sebelum toast hilang.
+      layar.render({ ...prop, tertahan: false });
+      mock.timers.tick(5_900);
+      assert.equal(ditutup.length, 0);
+      mock.timers.tick(200);
+      assert.equal(ditutup.length, 1);
+      assert.equal(jalankan.mock.callCount(), 0);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  function toastBaru(toast) {
+    const layar = renderDangkal(m.toast.PenyediaToast, { children: 'x' });
+    cariSemua(layar.render(), (el) => typeof el.props.value === 'function')[0].props.value(toast);
+    return layar.render();
+  }
+});
+
+describe('tinjauan ulang 1: kunci lama yang dijawab catatan dihentikan', () => {
+  let opsiMutasi;
+  const kirim = [];
+  const berhasil = [];
+  let dilepas;
+  let penyimpan;
+  beforeEach(() => {
+    kirim.length = 0;
+    berhasil.length = 0;
+    dilepas = 0;
+    let n = 0;
+    const kunci = new Map();
+    penyimpan = {
+      untuk: (b) => { const s = JSON.stringify(b); if (!kunci.has(s)) kunci.set(s, `k${(n += 1)}`); return kunci.get(s); },
+      pernah: (b) => kunci.has(JSON.stringify(b)),
+      lepas: (b) => { if (kunci.delete(JSON.stringify(b))) dilepas += 1; },
+    };
+    globalThis.__uji = {
+      state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
+      queryClient: { invalidateQueries: () => {} },
+      useQuery: () => ({}),
+      useMutation: (opsi) => { opsiMutasi = opsi; return { isPending: false, mutate: (v) => kirim.push(v) }; },
+    };
+  });
+
+  const buka = () => renderDangkal(m.buat.default, { open: true, onClose() {}, onBerhasil: (_b, d) => berhasil.push(d), penyimpanKunci: penyimpan });
+  const dialog = (layar) => cariNama(layar.render(), 'DialogDasbor').props;
+  const isian = (layar, id) => cariSemua(layar.render(), (el, n) => n === 'Box' && el.props.id === id)[0].props;
+  const jawab = async (status) => {
+    const variabel = kirim.at(-1);
+    const konteks = await opsiMutasi.onMutate(variabel);
+    opsiMutasi.onSuccess({ id: 102, status }, variabel, konteks);
+    opsiMutasi.onSettled();
+  };
+  const isiLaluKirim = (layar) => {
+    isian(layar, 'pgm-judul').onChange({ target: { value: 'Rapor' } });
+    isian(layar, 'pgm-isi').onChange({ target: { value: 'Sabtu.' } });
+    dialog(layar).utama.props.onClick();
+  };
+
+  for (const [status, kata] of [['ditarik', 'sudah ditarik'], ['dibatalkan', 'sudah dibatalkan']]) {
+    it(`${status}: tidak disebut terkirim, isian tetap, dan "pengumuman baru" memakai kunci baru`, async () => {
+      const layar = buka();
+      isiLaluKirim(layar);
+      await jawab(status);
+      assert.equal(berhasil.length, 0);
+      assert.equal(dilepas, 0);
+      assert.match(dialog(layar).galat.props.pesan, new RegExp(kata));
+      assert.equal(isian(layar, 'pgm-judul').value, 'Rapor');
+      assert.equal(teksPohon(dialog(layar).utama), 'Kirim sebagai pengumuman baru');
+      dialog(layar).utama.props.onClick();
+      assert.deepEqual(kirim.map((k) => k.kunci), ['k1', 'k2']);
+      await jawab('mengirim');
+      assert.equal(berhasil.length, 1);
+    });
+  }
+
+  it('mengubah isian mengembalikan tombol biasa', async () => {
+    const layar = buka();
+    isiLaluKirim(layar);
+    await jawab('ditarik');
+    isian(layar, 'pgm-isi').onChange({ target: { value: 'Senin.' } });
+    assert.equal(teksPohon(dialog(layar).utama), 'Kirim pengumuman');
+    assert.equal(dialog(layar).galat, null);
   });
 });
 
