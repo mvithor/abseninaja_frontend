@@ -2,6 +2,7 @@ import { Container, Typography, Box } from "@mui/material";
 import QRCodeScanner from "src/apps/admin-sekolah/absensi/Add/QrCodeScanner";
 import axiosInstance from "src/utils/axiosInstance";
 import Alerts from "src/components/alerts/Alerts";
+import PeringatanJamSekolah from "src/components/jam-sekolah/PeringatanJamSekolah";
 import { useState, useEffect, useRef } from "react";
 
 // [FIX] useQuery + fetchPengaturanJam dihapus — tidak diperlukan lagi
@@ -77,6 +78,7 @@ const QrCodeScanView = () => {
       <Typography variant="h4" align="center" gutterBottom>
         QR Code Scanner
       </Typography>
+      <PeringatanJamSekolah sx={{ mt: 2 }} />
       <Box sx={{ mt: 3 }}>
         <Alerts error={error} />
       </Box>

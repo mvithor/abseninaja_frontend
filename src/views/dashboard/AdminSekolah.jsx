@@ -5,6 +5,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import PageContainer from 'src/components/container/PageContainer';
+import PeringatanJamSekolah from 'src/components/jam-sekolah/PeringatanJamSekolah';
 
 import AlertBanner from 'src/components/dashboards-admin-sekolah/AlertBanner';
 import DashboardHeader from 'src/components/dashboards-admin-sekolah/DashboardHeader';
@@ -73,6 +74,8 @@ const AdminSekolah = () => {
     <Box sx={{ pb: 4 }}>
       {/* Libur semester: satu keterangan dengan tautan ke menu semester; widget menampilkan versi ringkas */}
       {semesterKosong && <SemesterKosong peran="admin" sx={{ mb: 2 }} />}
+
+      <PeringatanJamSekolah sx={{ mb: 2 }} />
 
       {/* Alert tindakan */}
       <AlertBanner
