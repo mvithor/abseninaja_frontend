@@ -4,14 +4,7 @@ import { Box } from '@mui/material';
 import { IconCircleCheck, IconClock, IconUserX } from '@tabler/icons-react';
 import { HURUF_ISI } from '../../../theme/admin/token.js';
 import { rupaStatus } from './status.js';
-
-// Tabler tidak punya lingkaran berisi segitiga putar; digambar sama dengan rancangan.
-const IkonBerlangsung = ({ size, stroke }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 3a9 9 0 1 0 0.01 0M10 8.5v7l6-3.5z" />
-  </svg>
-);
-IkonBerlangsung.propTypes = { size: PropTypes.number.isRequired, stroke: PropTypes.number.isRequired };
+import { IkonBerhalangan, IkonBerlangsung } from './Ikon.jsx';
 
 const IKON = {
   diisi: IconCircleCheck, lewat: IconClock, berlangsung: IkonBerlangsung, menunggu: IconClock, nonaktif: IconUserX,
@@ -31,7 +24,8 @@ const warnaJenis = (t, jenis) => {
 
 const PenandaStatus = ({ status, teks, kecil = false }) => {
   const { label, jenis } = rupaStatus(status);
-  const Ikon = IKON[jenis];
+  // "Guru berhalangan" sewarna dengan "Guru nonaktif", tetapi berikon sendiri.
+  const Ikon = status === 'guru_berhalangan' ? IkonBerhalangan : IKON[jenis];
   return (
     <Box
       component="span"

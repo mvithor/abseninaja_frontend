@@ -223,6 +223,18 @@ describe('TombolIngatkan', () => {
 });
 
 describe('PenandaStatus dan toast halaman', () => {
+  it('"Guru berhalangan" berikon kalender bersilang rancangan, bukan ikon guru nonaktif', () => {
+    pasang();
+    const gambar = (status) => renderDangkal(m.penanda.default, { status }).render();
+    const ikon = cariNama(gambar('guru_berhalangan'), 'IkonBerhalangan');
+    assert.ok(ikon);
+    assert.equal(cariNama(gambar('guru_berhalangan'), 'IconUserX'), null);
+    assert.ok(cariNama(gambar('guru_nonaktif'), 'IconUserX'));
+    assert.ok(cariNama(gambar('berlangsung'), 'IkonBerlangsung'));
+    const garis = cariNama(renderDangkal(ikon.type, ikon.props).render(), 'path').props.d;
+    assert.equal(garis, 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16M10 14l4 4M14 14l-4 4');
+  });
+
   it('label bawaan atau teks pengganti', () => {
     pasang();
     const gambar = (props) => teksPohon(renderDangkal(m.penanda.default, props).render());

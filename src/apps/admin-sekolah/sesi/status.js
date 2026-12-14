@@ -6,7 +6,7 @@ const RUPA = Object.freeze({
   berlangsung: Object.freeze({ label: 'Berlangsung', jenis: 'berlangsung' }),
   belum_mulai: Object.freeze({ label: 'Belum mulai', jenis: 'menunggu' }),
   guru_nonaktif: Object.freeze({ label: 'Guru nonaktif', jenis: 'nonaktif' }),
-  // Tidak ada di rancangan: rupanya sama dengan "Guru nonaktif".
+  // Warna dan garis tepinya sama dengan "Guru nonaktif"; ikonnya sendiri (PenandaStatus).
   guru_berhalangan: Object.freeze({ label: 'Guru berhalangan', jenis: 'nonaktif' }),
 });
 

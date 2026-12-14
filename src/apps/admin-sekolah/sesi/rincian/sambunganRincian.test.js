@@ -34,7 +34,7 @@ const pasang = (hasil = {}) => {
 };
 
 // Komponen lokal diperluas agar teksnya terbaca; dua komponen bersama diperiksa lewat propnya saja.
-const TETAP = new Set(['TombolIngatkan', 'PenandaStatus']);
+const TETAP = new Set(['TombolIngatkan', 'PenandaStatus', 'IkonBerlangsung', 'IkonBerhalangan']);
 function bentang(n) {
   if (Array.isArray(n)) return n.map(bentang);
   if (!n?.$$typeof) return n;
@@ -123,6 +123,13 @@ describe('LembarRincian', () => {
     assert.match(teks, /Guru sedang sakit, jadi absensi sesi ini tidak bisa diisi\./);
     assert.match(teks, /Tidak ada pengingat untuk guru yang berhalangan\./);
     assert.match(teks, /Pengingat tidak tersedia karena guru sedang sakit\./);
+  });
+
+  it('ikon kotak keterangan: berlangsung dan berhalangan memakai gambar yang sama dengan lencana', () => {
+    assert.ok(cariNama(sukses(rincian({ status: 'berlangsung' })).pohon, 'IkonBerlangsung'));
+    const halangan = sukses(rincian({ status: 'guru_berhalangan', bisaDiingatkan: false })).pohon;
+    assert.ok(cariNama(halangan, 'IkonBerhalangan'));
+    assert.equal(cariNama(halangan, 'IconUserX'), null);
   });
 
   it('meta rincian menang atas meta daftar', () => {

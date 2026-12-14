@@ -34,8 +34,7 @@ const KETERANGAN = Object.freeze({
   guru_nonaktif: () => ['penanda', 'nonaktif', [
     'Guru ini nonaktif, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
   ]],
-  // Tidak ada di rancangan: bentuknya mengikuti "guru nonaktif".
-  guru_berhalangan: (sesi) => ['penanda', 'nonaktif', [
+  guru_berhalangan: (sesi) => ['penanda', 'berhalangan', [
     `Guru sedang ${alasanHalangan(sesi)}, jadi absensi sesi ini tidak bisa diisi. Ini bukan kelalaian guru. Pengingat tidak dikirim.`,
   ]],
   sudah_diisi: (sesi, _meta, zona) => ['kabut', 'selesai', diisi(sesi, zona)],

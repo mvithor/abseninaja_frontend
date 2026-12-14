@@ -2,7 +2,7 @@
 import PropTypes from 'prop-types';
 import { IconCircleCheck, IconClock } from '@tabler/icons-react';
 import { formatAngka } from '../../dasbor/sumber/muat.js';
-import IkonBerlangsung from './IkonBerlangsung.jsx';
+import { IkonBerlangsung } from '../Ikon.jsx';
 import { KARTU, keteranganKartu, pilihKartu } from './aturanDaftar.js';
 
 const IKON = { berlangsung: IkonBerlangsung, belum_diisi: IconClock, sudah_diisi: IconCircleCheck, belum_mulai: IconClock };
