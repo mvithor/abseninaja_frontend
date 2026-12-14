@@ -65,8 +65,10 @@ export function hariSelesai(ringkasan, jamPulang, zonaSekolah) {
 
 /** SATU-SATUNYA penyebut persen hadir: murid yang wajib hadir pada hari itu (null pada hari tidak wajib). */
 export const penyebutHadir = (hari) => hari?.muridWajib ?? null;
+// Belum satu pun murid tercatat (sebelum absensi pertama): '-' dan bukan 0%. Tanpa `belum_tercatat` aturan ini tidak berlaku.
 export const persenHadir = (hari) => (
-  hari && hari.hadir !== null && penyebutHadir(hari) > 0 ? (hari.hadir / penyebutHadir(hari)) * 100 : null
+  hari && hari.hadir !== null && penyebutHadir(hari) > 0 && hari.belumTercatat !== penyebutHadir(hari)
+    ? (hari.hadir / penyebutHadir(hari)) * 100 : null
 );
 export const formatPersen = (nilai) => (nilai === null ? '-' : nilai.toFixed(1).replace('.', ','));
 
