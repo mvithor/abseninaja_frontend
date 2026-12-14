@@ -5,8 +5,12 @@ import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import { adalahBelumTersedia, PESAN_BELUM_TERSEDIA } from '../sumber/muat.js';
 import { PONSEL } from './layar.js';
+import { HURUF_JUDUL } from '../../../../theme/admin/token.js';
 
-/** `kecil`: judul kartu kolom kanan (15 px, tinta lebih muda). */
+// Judul kartu kolom kanan menurut rancangan: Poppins 14/400 abu.
+const JUDUL_KECIL = { fontFamily: HURUF_JUDUL, fontSize: '0.875rem', fontWeight: 400, lineHeight: 1.4, color: 'text.secondary' };
+
+/** `kecil`: judul kartu kolom kanan. */
 const Kartu = ({ judul, idJudul, aksi, kecil, children, sx }) => (
   <Paper
     variant="outlined"
@@ -17,9 +21,9 @@ const Kartu = ({ judul, idJudul, aksi, kecil, children, sx }) => (
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
       <Typography
         id={idJudul}
-        variant={kecil ? 'h6' : 'h5'}
+        variant="h5"
         component="h2"
-        sx={kecil ? { color: 'text.secondary' } : undefined}
+        sx={kecil ? JUDUL_KECIL : undefined}
       >
         {judul}
       </Typography>

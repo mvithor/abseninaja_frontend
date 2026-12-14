@@ -63,5 +63,8 @@ export const MEDIA = Object.freeze({
 
 export const HURUF_JUDUL = "'Poppins', sans-serif";
 export const HURUF_ISI = "'Open Sans', sans-serif";
-/** Hanya empat bobot (hal 4): Poppins 600, Open Sans 400, 600, 700. Dimuat kerangka admin saja. */
-export const TAUTAN_HURUF = 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Poppins:wght@600&display=swap';
+/**
+ * Poppins 600 untuk judul dan 500 untuk judul kartu kolom kanan (rancangan meminta 400 dan memuat 500 sebagai bobot
+ * terdekat), Open Sans 400, 600, 700. Dimuat kerangka admin saja.
+ */
+export const TAUTAN_HURUF = 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Poppins:wght@500;600&display=swap';
