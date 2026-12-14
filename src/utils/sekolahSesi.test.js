@@ -462,7 +462,7 @@ describe('kebersihan berkas SS-W', () => {
   const BERKAS = [
     'utils/sekolahSesi.js',
     'layouts/full/vertical/sidebar/menuSekolah.js',
-    'apps/kepala-sekolah/komponen/KepalaRingkasan.jsx',
+    'views/dashboard/KepalaSekolah.jsx',
     'apps/kepala-sekolah/usePenggunaKepsek.js',
     'apps/presensi-pegawai/DaftarRiwayat.jsx',
     'hooks/useKonteks.js',

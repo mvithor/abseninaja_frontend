@@ -1,0 +1,37 @@
+/* Disalin dari gaya rancangan kepala sekolah, dibatasi ke .kp. Warna lewat variabel (variabel.js). */
+.kp .sk-card{min-width:0}
+.kp .sk-mu{margin:10px 0 0;font-size:15px;color:var(--t5)}
+.kp .sk-tg{display:flex;align-items:center;gap:14px;margin:18px 0 4px;padding:14px 12px 14px 16px;border-radius:var(--r-btn);background:var(--pn)}
+.kp .sk-tg .ic{display:flex;flex:0 0 auto;color:var(--telat)}
+.kp .sk-tg .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:15px;line-height:1.5;color:var(--t7)}
+.kp .sk-tg .tx b{font:600 16px/1.4 'Poppins',sans-serif;color:var(--t9)}
+.kp .sk-tg .tx span b{font:600 13px/1.5 'Open Sans',sans-serif}
+.kp .sk-tg .kx-lk{flex:0 0 auto}
+.kp .sk-lh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:24px 0 8px}
+.kp .sk-lh h3{margin:0;font:600 14px/1.4 'Poppins',sans-serif;color:var(--t9)}
+.kp .sk-lh span{font-size:15px;color:var(--t5)}
+.kp .sk-l{list-style:none;margin:0;padding:0}
+.kp .sk-l li+li .sk-r{border-top:1px solid var(--gr)}
+.kp .sk-r{display:grid;grid-template-columns:92px minmax(0,1fr) 150px auto 20px;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 8px 8px 12px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif;cursor:pointer}
+.kp .sk-r:hover{background:var(--kb)}
+.kp .sk-r .kl{font-weight:600}
+.kp .sk-r .mg{display:flex;flex-direction:column;min-width:0}
+.kp .sk-r .mp,.kp .sk-r .gu{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kp .sk-r .gu{font-size:15px;color:var(--t5)}
+.kp .sk-r .jm{font-size:15px;color:var(--t7);white-space:nowrap}
+.kp .sk-r .ch{color:var(--t5)}
+.kp .sk-em{display:flex;align-items:center;gap:12px;padding:16px;border-radius:var(--r-btn);background:var(--kb);color:var(--t7);font-size:15px;line-height:1.5}
+.kp .sk-em svg{flex:0 0 18px;color:var(--m600)}
+.kp .sk-more{margin:10px 0 0;font-size:15px;color:var(--t5)}
+.kp .sk-sk{padding:4px 0 8px}
+@media (max-width:720px){
+  .kp .sk-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'kl st' 'mg mg' 'jm jm';gap:4px 10px;padding:12px 4px 12px 8px}
+  .kp .sk-r .kl{grid-area:kl}
+  .kp .sk-r .st{grid-area:st}
+  .kp .sk-r .mg{grid-area:mg}
+  .kp .sk-r .jm{grid-area:jm}
+  .kp .sk-r .ch{display:none}
+  .kp .sk-tg{flex-wrap:wrap;gap:8px 12px}
+  .kp .sk-tg .tx{flex:1 1 calc(100% - 44px)}
+  .kp .sk-tg .kx-lk{margin-left:34px}
+}

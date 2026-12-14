@@ -1,0 +1,128 @@
+// Empat angka utama (.kx-strip). Persen dan garis 7 hari murid menunggu K1, garis pegawai menunggu K3: tidak digambar.
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { useNavigate } from 'react-router-dom';
+import { Popover } from '@mui/material';
+import Ikon from '../desain/Ikon.jsx';
+import { VARIABEL } from '../desain/variabel.js';
+import { URL_KEPSEK } from '../aturanKepalaSekolah.js';
+
+const angka = (nilai) => (Number.isFinite(nilai) ? nilai.toLocaleString('id-ID') : '-');
+
+/** Ikon "i": sumber dan cara hitung dari server. */
+const Info = ({ judul, meta }) => {
+  const [jangkar, setJangkar] = useState(null);
+  const isi = [meta?.cara_hitung, meta?.sumber && `Sumber: ${meta.sumber}`].filter(Boolean);
+  if (!isi.length) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="kx-i"
+        aria-label={`Sumber data: ${judul}`}
+        onClick={(e) => { e.stopPropagation(); setJangkar(e.currentTarget); }}
+      >
+        <Ikon nama="info" />
+      </button>
+      <Popover open={Boolean(jangkar)} anchorEl={jangkar} onClose={() => setJangkar(null)} onClick={(e) => e.stopPropagation()}>
+        <div className="kp" style={{ ...VARIABEL, maxWidth: 280, padding: '12px 14px' }}>
+          {isi.map((teks) => <p key={teks} style={{ margin: 0 }}>{teks}</p>)}
+        </div>
+      </Popover>
+    </>
+  );
+};
+Info.propTypes = { judul: PropTypes.string.isRequired, meta: PropTypes.object };
+
+const Sel = ({ label, meta, tujuan, memuat, galat, children }) => {
+  const navigate = useNavigate();
+  if (memuat) {
+    return (
+      <div className="kx-c" style={{ cursor: 'default' }} aria-busy="true">
+        <span className="sk" style={{ width: '60%' }} />
+        <span className="sk" style={{ width: '45%', height: 28, marginTop: 10 }} />
+        <span className="sk" style={{ width: '70%', marginTop: 10 }} />
+      </div>
+    );
+  }
+  const buka = tujuan ? () => navigate(tujuan) : undefined;
+  return (
+    <div
+      className="kx-c"
+      role={tujuan ? 'link' : undefined}
+      tabIndex={tujuan ? 0 : undefined}
+      style={tujuan ? undefined : { cursor: 'default' }}
+      onClick={buka}
+      onKeyDown={tujuan ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) buka(); } : undefined}
+    >
+      <div className="kx-ch"><span className="kx-cl">{label}</span><Info judul={label} meta={meta} /></div>
+      {galat ? <div className="kx-s" role="alert">{galat}</div> : children}
+    </div>
+  );
+};
+Sel.propTypes = {
+  label: PropTypes.string.isRequired, meta: PropTypes.object, tujuan: PropTypes.string, memuat: PropTypes.bool,
+  galat: PropTypes.string, children: PropTypes.node,
+};
+
+const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat }) => (
+  <section className="kx-strip" aria-label="Angka utama">
+    <Sel label="Kehadiran murid hari ini" meta={meta.murid} tujuan={URL_KEPSEK.kehadiran} memuat={memuat.murid} galat={murid?.keadaan === 'galat' ? 'Bagian ini belum dapat dimuat.' : ''}>
+      {murid?.keadaan === 'angka' && (
+        <>
+          <div className="kx-v">{angka(murid.hadir)}</div>
+          <div className="kx-s">{`murid hadir, ${angka(murid.terlambat)} di antaranya terlambat`}</div>
+        </>
+      )}
+      {murid?.keadaan === 'libur' && (
+        <>
+          <div className="kx-v kx-v2">Hari libur</div>
+          <div className="kx-d"><span>Tidak ada kegiatan belajar</span></div>
+        </>
+      )}
+      {murid && !['angka', 'libur', 'galat'].includes(murid.keadaan) && <div className="kx-s">Belum ada data kehadiran untuk hari ini.</div>}
+    </Sel>
+    {pegawai && (
+      <Sel label="Guru dan pegawai hari ini" tujuan={URL_KEPSEK.pegawai} memuat={memuat.pegawai} galat={pegawai.galat}>
+        {pegawai.data && (
+          <>
+            <div className="kx-v">
+              {pegawai.data.persen === null ? angka(pegawai.data.hadir) : <>{pegawai.data.persen.toLocaleString('id-ID')}<small>%</small></>}
+            </div>
+            <div className="kx-s">{`${angka(pegawai.data.hadir)} dari ${angka(pegawai.data.total)} orang`}</div>
+          </>
+        )}
+      </Sel>
+    )}
+    <Sel label="Izin menunggu keputusan" meta={meta.izin} memuat={memuat.murid} galat={izin?.galat}>
+      {izin?.data && (
+        <>
+          <div className="kx-v">{angka(izin.data.murid + izin.data.pegawai)}</div>
+          <div className="kx-s">Diputuskan oleh admin sekolah</div>
+          <div className="kx-chips">
+            <span>Murid <b>{angka(izin.data.murid)}</b></span>
+            <span>Pegawai <b>{angka(izin.data.pegawai)}</b></span>
+          </div>
+        </>
+      )}
+    </Sel>
+    <Sel label="Pengaduan BK terbuka" meta={meta.bk} memuat={memuat.murid} galat={bk?.galat}>
+      {bk && !bk.galat && (
+        <>
+          <div className="kx-v">{angka(bk.terbuka)}</div>
+          {bk.terbuka === 0 && <div className="kx-d bk">Tidak ada yang terbuka</div>}
+          <div className="kx-chips"><span>Isi pengaduan tidak ditampilkan</span></div>
+        </>
+      )}
+    </Sel>
+  </section>
+);
+
+AngkaUtama.propTypes = {
+  murid: PropTypes.object, pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string }),
+  izin: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string }),
+  bk: PropTypes.shape({ terbuka: PropTypes.number, galat: PropTypes.string }),
+  meta: PropTypes.object.isRequired, memuat: PropTypes.object.isRequired,
+};
+
+export default AngkaUtama;

@@ -58,7 +58,7 @@ export const opsiDaftarSesiKepsek = (klien, { userId, sekolahId, tanggal = null,
   ...penyegaran(tanggal, hariSekolah),
 });
 
-/** Data: `{ rincian, meta }`. Memuat nama murid, jadi dibuang cepat sesudah panel ditutup. */
+/** Data: `{ rincian, meta }`. Memuat nama murid, jadi dibuang begitu panel dilepas. */
 export const opsiRincianSesiKepsek = (klien, { userId, sekolahId, sesiId, tanggal, hariSekolah, aktif = true }) => ({
   queryKey: kunciRincianSesiKepsek(userId, sekolahId, tanggal, sesiId),
   queryFn: hormati429('sesi-kepsek:rincian', async () => {
@@ -66,6 +66,6 @@ export const opsiRincianSesiKepsek = (klien, { userId, sekolahId, sesiId, tangga
     return { ...hasil, rincian: tanpaAksi(hasil.rincian) };
   }),
   enabled: aktif && Boolean(sesiId),
-  gcTime: 60_000,
+  gcTime: 0,
   ...penyegaran(tanggal, hariSekolah),
 });

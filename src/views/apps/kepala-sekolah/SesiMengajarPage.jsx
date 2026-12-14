@@ -3,21 +3,9 @@
 import PageContainer from 'src/components/container/PageContainer';
 import HalamanSesi from 'src/apps/admin-sekolah/sesi/HalamanSesi';
 import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
-import CatatanPantau from 'src/apps/kepala-sekolah/sesi/CatatanPantau';
-import {
-  useBuangRincianKepsek, useDaftarSesiKepsek, useRincianSesiKepsek, useTanpaPenandaLibur,
-} from 'src/apps/kepala-sekolah/sesi/kueriSesiKepsek';
+import { PORTAL_SESI_KEPSEK } from 'src/apps/kepala-sekolah/sesi/portalSesi';
 import useBuangRincianSesiSaatLepas from 'src/apps/kepala-sekolah/sesi/useBuangRincianSesiSaatLepas';
 import { usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
-
-const PORTAL = Object.freeze({
-  hanyaBaca: true,
-  useDaftar: useDaftarSesiKepsek,
-  useBuang: useBuangRincianKepsek,
-  useRincian: useRincianSesiKepsek,
-  useLibur: useTanpaPenandaLibur,
-  catatanKaki: <CatatanPantau />,
-});
 
 export const SesiMengajarPage = () => {
   const { userId, jabatanKecil } = usePenggunaKepsek();
@@ -25,7 +13,7 @@ export const SesiMengajarPage = () => {
 
   return (
     <PageContainer title="Sesi Mengajar" description={`Sesi mengajar harian untuk ${jabatanKecil}`}>
-      <KonteksPortalSesi.Provider value={PORTAL}>
+      <KonteksPortalSesi.Provider value={PORTAL_SESI_KEPSEK}>
         <HalamanSesi />
       </KonteksPortalSesi.Provider>
     </PageContainer>

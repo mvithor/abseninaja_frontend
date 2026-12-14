@@ -18,4 +18,6 @@ export const PORTAL_KEPSEK = Object.freeze({
   labelAkun: (user) => labelJabatanKepala(user?.bentukPendidikan),
   isiDesain: pakaiIsiDesainKepsek,
   kertasPenuh: true,
+  // Rancangan kepala sekolah tidak memuat jejak halaman di atas judul.
+  tanpaJejak: true,
 });

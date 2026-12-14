@@ -96,7 +96,7 @@ describe('permintaan dan kunci kueri', () => {
     assert.deepEqual(daftar, ['kepala-sekolah', 7, 'sesi', 's-1', 'daftar', 'kini:2027-01-25']);
     assert.deepEqual(rincian.queryKey, ['kepala-sekolah', 7, 'sesi', 's-1', 'rincian', '2027-01-25', 's1']);
     assert.notEqual(daftar[0], m.admin.AKAR_KUNCI_SESI);
-    assert.equal(rincian.gcTime, 60_000);
+    assert.equal(rincian.gcTime, 0);
     assert.equal(m.api.adalahKunciRincianSesiKepsek(rincian.queryKey, 7), true);
     assert.equal(m.api.adalahKunciRincianSesiKepsek(rincian.queryKey, undefined), true);
     assert.equal(m.api.adalahKunciRincianSesiKepsek(rincian.queryKey, 8), false);

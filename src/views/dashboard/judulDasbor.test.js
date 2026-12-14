@@ -29,7 +29,7 @@ describe('judul tab dasbor', () => {
       // Hanya dasbor kepala sekolah yang berjudul templat (jabatan mengikuti bentuk pendidikan sekolah); semua dasbor lain
       // wajib berjudul teks tetap supaya judul akhirnya dapat diperiksa di sini.
       const pola = nama === 'KepalaSekolah.jsx'
-        ? /<PageContainer\s+title=\{`Ringkasan \$\{jabatan\}`\}/
+        ? /<HalamanKepsek\s+judul=\{`Ringkasan \$\{jabatan\}`\}/
         : /<PageContainer\s+title="([^"]+)"/;
       const judul = s.match(pola);
       assert.ok(judul, `${nama} tanpa PageContainer berjudul`);

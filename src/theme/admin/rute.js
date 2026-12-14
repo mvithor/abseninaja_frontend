@@ -43,7 +43,8 @@ export const RUTE_SESI_KEPSEK = `${AKAR_KEPSEK}/sesi`;
 /** `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => Boolean(bolehKepsek) && diBawah(rapikanJalur(jalur), AKAR_KEPSEK);
 /** Halaman kepala sekolah yang ISINYA sudah berdesain baru; halaman lain memakai tema aplikasi versi terang. */
-export const pakaiIsiDesainKepsek = (jalur) => rapikanJalur(jalur) === RUTE_SESI_KEPSEK;
+export const RUTE_ISI_DESAIN_KEPSEK = Object.freeze([AKAR_KEPSEK, RUTE_SESI_KEPSEK]);
+export const pakaiIsiDesainKepsek = (jalur) => RUTE_ISI_DESAIN_KEPSEK.includes(rapikanJalur(jalur));
 
 /**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit

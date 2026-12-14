@@ -97,9 +97,10 @@ describe('berkas dashboard kepala sekolah', () => {
     JSX_BERKAS.forEach((b) => {
       const isi = readFileSync(b, 'utf8');
       assert.doesNotMatch(isi, /(?:to|href)=\{?['"`][^'"`]*peringkat/i, `${nama(b)}: tautan peringkat`);
-      // Laporan Bulanan memang halaman unduhan PDF; larangan lain tetap berlaku padanya.
-      const terlarang = nama(b) === 'views/apps/kepala-sekolah/LaporanBulananPage.jsx'
-        ? />\s*(Setujui|Tolak|Ekspor)/i : />\s*(Setujui|Tolak|Ekspor|Unduh)/i;
+      // Laporan Bulanan memang halaman unduhan PDF, dan Ringkasan punya "Unduh ringkasan" (angka tampil, tanpa nama);
+      // larangan lain tetap berlaku pada keduanya.
+      const berunduhan = ['views/apps/kepala-sekolah/LaporanBulananPage.jsx', 'views/dashboard/KepalaSekolah.jsx'].includes(nama(b));
+      const terlarang = berunduhan ? />\s*(Setujui|Tolak|Ekspor)/i : />\s*(Setujui|Tolak|Ekspor|Unduh)/i;
       assert.doesNotMatch(isi, terlarang, `${nama(b)}: tombol terlarang`);
     });
   });

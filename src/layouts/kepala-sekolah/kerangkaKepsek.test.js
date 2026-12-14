@@ -31,10 +31,11 @@ describe('penentuan kerangka', () => {
     }
   });
 
-  it('hanya Sesi Mengajar yang isinya berdesain baru', () => {
+  it('halaman yang sudah didesain ulang; Laporan tidak diubah', () => {
     assert.equal(pakaiIsiDesainKepsek(`${AKAR}/sesi`), true);
     assert.equal(pakaiIsiDesainKepsek('/Dashboard/Kepala-Sekolah/SESI/'), true);
-    for (const jalur of [AKAR, `${AKAR}/sesi/lain`, `${AKAR}/pmb`, '/dashboard/admin-sekolah/sesi']) {
+    assert.equal(pakaiIsiDesainKepsek(AKAR), true);
+    for (const jalur of [`${AKAR}/sesi/lain`, `${AKAR}/laporan-bulanan`, `${AKAR}/laporan-kalender`, '/dashboard/admin-sekolah/sesi']) {
       assert.equal(pakaiIsiDesainKepsek(jalur), false, jalur);
     }
   });
@@ -210,8 +211,8 @@ describe('kerangka kepala sekolah', () => {
     return { pohon, isi, portal: luar.props.portal, utama: cariSemua(pohon, (el) => el.props.className === 'page-wrapper')[0] };
   };
 
-  it('latar kertas di semua halaman; hanya Sesi yang isinya bertema admin', () => {
-    for (const [jalur, desain] of [[AKAR, false], [`${AKAR}/pmb`, false], [`${AKAR}/sesi`, true]]) {
+  it('latar kertas di semua halaman; hanya halaman berdesain yang isinya bertema admin', () => {
+    for (const [jalur, desain] of [[AKAR, true], [`${AKAR}/laporan-bulanan`, false], [`${AKAR}/sesi`, true]]) {
       const { utama, isi } = gambar(jalur);
       assert.equal(utama.props.style.backgroundColor, 'kertas', jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
@@ -219,16 +220,22 @@ describe('kerangka kepala sekolah', () => {
   });
 
   it('preferensi gelap: portal dan isinya tetap terang, tanpa tombol pengaturan', () => {
-    const { pohon, isi } = gambar(`${AKAR}/kinerja-guru`, { mode: 'dark' });
+    const { pohon, isi } = gambar(`${AKAR}/laporan-bulanan`, { mode: 'dark' });
     assert.equal(isi.props.theme.palette.mode, 'light');
     assert.equal(cariSemua(pohon, (_e, n) => n === 'CssBaseline').length, 1);
     assert.equal(cariSemua(pohon, (_e, n) => n === 'Customizer').length, 0);
   });
 
+  it('tanpa jejak halaman di atas judul', () => {
+    for (const jalur of [AKAR, `${AKAR}/sesi`, `${AKAR}/laporan-bulanan`]) {
+      assert.equal(cariSemua(gambar(jalur).pohon, (_e, n) => n === 'JejakHalaman').length, 0, jalur);
+    }
+  });
+
   it('jarak isi sama dengan halaman admin berdesain, juga pada halaman yang belum didesain ulang', () => {
     const wadah = (jalur) => cariNama(gambar(jalur).isi.props.children, 'Container').props.sx;
     const tema = { breakpoints: { values: { xl: 1536 } }, typography: {}, admin: { warna: {} } };
-    for (const jalur of [`${AKAR}/pmb`, `${AKAR}/sesi`]) {
+    for (const jalur of [`${AKAR}/laporan-bulanan`, `${AKAR}/sesi`]) {
       assert.equal(wadah(jalur)(tema).padding, '32px 32px 48px !important', jalur);
     }
   });

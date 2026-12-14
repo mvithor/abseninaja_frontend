@@ -7,6 +7,7 @@
 //   akar, labelAkun(user), labelMenu, teksCari, hanyaMenu   teks, tautan beranda, dan lingkup pencarian
 //   isiDesain(jalur)   halaman yang isinya memakai tema admin
 //   kertasPenuh        true: semua halaman berlatar kertas dengan jarak desain, juga yang isinya belum didesain ulang
+//   tanpaJejak         true: tanpa jejak halaman di atas judul
 // Desain hanya terang dan tanpa tombol pengaturan tampilan: preferensi gelap TIDAK ditimpa (portal lain tetap
 // mengikutinya), tetapi portal ini merakit tema terang sendiri.
 import { Fragment, useMemo, useState } from 'react';
@@ -49,7 +50,7 @@ const gayaIsiDesain = (boxed) => (theme) => ({
 });
 
 const KerangkaAdmin = ({ halaman, portal = {} }) => {
-  const { useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false } = portal;
+  const { useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false, tanpaJejak = false } = portal;
   const customizer = useSelector((state) => state.customizer);
   const { pathname } = useLocation();
   const generasiSesi = useGenerasiSesi();
@@ -103,9 +104,11 @@ const KerangkaAdmin = ({ halaman, portal = {} }) => {
         <ThemeProvider theme={desain ? tema : temaLuar}>
           <Container component="main" sx={gayaWadah}>
             <Box sx={kertas ? undefined : { minHeight: 'calc(100vh - 200px)', mt: 3 }}>
-              <ThemeProvider theme={tema}>
-                <JejakHalaman menuItems={menuItems} jalur={pathname} onBukaInduk={bukaInduk} />
-              </ThemeProvider>
+              {!tanpaJejak && (
+                <ThemeProvider theme={tema}>
+                  <JejakHalaman menuItems={menuItems} jalur={pathname} onBukaInduk={bukaInduk} />
+                </ThemeProvider>
+              )}
               <Fragment key={kunciHalaman(pathname)}>{halaman}</Fragment>
             </Box>
           </Container>

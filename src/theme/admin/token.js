@@ -32,6 +32,20 @@ export const STATUS = Object.freeze({
   terlambat: '#C68100',
 });
 
+/** Latar dan teks lencana status, dipakai halaman kepala sekolah. */
+export const STATUS_LATAR = Object.freeze({
+  hadir: '#F5F5FF', terlambat: '#FFF4E7', izin: '#E5F7FF', sakit: '#E5F9ED', alpa: '#FFEEED',
+});
+export const STATUS_TEKS = Object.freeze({
+  hadir: '#3C38AD', terlambat: '#7D5000', izin: '#00617F', sakit: '#006641', alpa: '#A72530',
+});
+export const GARIS_HALUS = '#ECECF5';
+/** Bayangan dan sapuan tembus pandang rancangan kepala sekolah. */
+export const TEMBUS = Object.freeze({
+  bayangTipis: 'rgba(24,22,45,.06)', bayang: 'rgba(24,22,45,.14)', kertasPudar: 'rgba(255,255,255,.7)',
+  merekKabur: 'rgba(94,92,230,.06)', merekSamar: 'rgba(94,92,230,.08)',
+});
+
 export const RADIUS = Object.freeze({ tombol: 12, tag: 6, legenda: 3 });
 export const BAYANGAN_MENU = '0 12px 32px -8px rgba(24,22,45,.22)';
 /** tinta-900 pada 40%. */
