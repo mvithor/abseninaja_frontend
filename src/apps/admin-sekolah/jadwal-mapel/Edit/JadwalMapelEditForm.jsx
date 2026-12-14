@@ -1,5 +1,6 @@
 import Grid from "@mui/material/Grid";
 import {
+  Alert,
   Box,
   InputAdornment,
   MenuItem,
@@ -49,12 +50,11 @@ const JadwalMapelEditForm = ({
       ),
   });
 
-  const { data: guruData, isLoading: isGuruLoading } = useQuery({
+  const { data: guruOptions = [], isLoading: isGuruLoading } = useQuery({
     queryKey: ["guruOptions"],
     queryFn: () => fetcher("/api/v1/admin-sekolah/dropdown/guru-mapel"),
     placeholderData: keepPreviousData,
   });
-  const guruOptions = useMemo(() => guruData ?? [], [guruData]);
 
   // 🔎 Filter waktu berdasarkan hari yang sedang diedit (jadwalData.hari_id)
   const waktuOptionsFiltered = useMemo(() => {
@@ -94,42 +94,36 @@ const JadwalMapelEditForm = ({
     }
   }, [jadwalData?.kelas_id, jadwalData?.nama_kelas, kelasOptions, setJadwalData]);
 
-  // Jika Non-KBM → kosongkan offering_id & guru_id
+  // Jika Non-KBM → kosongkan offering_id & guru_id. Kategori kosong berarti belum diketahui, bukan non-KBM.
   useEffect(() => {
-    // Tanpa kategori dari server, KBM atau bukan baru diketahui sesudah daftar waktu tiba.
-    if (!isKBM && (kategori || waktuData)) {
+    if (kategori && !isKBM) {
       if (jadwalData?.offering_id || jadwalData?.guru_id) {
         setJadwalData((prev) => ({ ...prev, offering_id: "", guru_id: "" }));
       }
     }
-  }, [isKBM, kategori, waktuData, jadwalData?.offering_id, jadwalData?.guru_id, setJadwalData]);
+  }, [isKBM, kategori, jadwalData?.offering_id, jadwalData?.guru_id, setJadwalData]);
 
-  // Validasi guru saat opsi berubah (jangan reset offering di sini; biarkan prefill tampil)
   const guruByOffering = useMemo(
     () => guruOptions.filter((g) => strEq(g.offering_id, jadwalData?.offering_id)),
     [guruOptions, jadwalData?.offering_id]
   );
-  useEffect(() => {
-    if (!isKBM) return;
-    if (!jadwalData?.offering_id) {
-      if (jadwalData?.guru_id) {
-        setJadwalData((prev) => ({ ...prev, guru_id: "" }));
-      }
-      return;
-    }
-    const ok = guruByOffering.some((g) => strEq(g.id, jadwalData?.guru_id));
-    if (guruData && jadwalData?.guru_id && !ok) {
-      setJadwalData((prev) => ({ ...prev, guru_id: "" }));
-    }
-  }, [isKBM, jadwalData?.offering_id, jadwalData?.guru_id, guruData, guruByOffering, setJadwalData]);
 
-  // onChange offering (reset guru)
+  // onChange offering (reset guru). Hanya di sini guru_id dikosongkan: guru awal dari server boleh tidak ada di
+  // daftar aktif (guru nonaktif tetap boleh dipertahankan).
   const onChangeOffering = (value) => {
     setJadwalData((prev) => ({ ...prev, offering_id: value || "", guru_id: "" }));
   };
 
   const anyLoading =
     isLoading || isKelasLoading || isWaktuLoading || (isKBM && isOfferingLoading);
+
+  // Tanpa kategori, menyimpan akan mengirim offering dan guru null. jadwalData.id kosong = jadwal belum dimuat.
+  const pesanJenisJam =
+    jadwalData?.id && !anyLoading && !kategori
+      ? waktuData
+        ? "Jam pada jadwal ini tidak ditemukan di daftar waktu, jadi belum bisa disimpan."
+        : "Gagal memuat daftar waktu, jadi jenis jam belum diketahui. Muat ulang halaman."
+      : "";
 
   const hasCurrentOffering = hasOption(offeringOptions, jadwalData?.offering_id);
   const hasCurrentGuru =
@@ -275,9 +269,15 @@ const JadwalMapelEditForm = ({
           </Grid>
         )}
 
+        {pesanJenisJam && (
+          <Grid size={{ xs: 12 }}>
+            <Alert severity="error">{pesanJenisJam}</Alert>
+          </Grid>
+        )}
+
         {/* Aksi */}
         <Grid size={{ xs: 12 }} sx={{ display: "flex", gap: 2, mt: 2 }}>
-          <SubmitButton isLoading={anyLoading}>
+          <SubmitButton isLoading={anyLoading} disabled={!kategori}>
             {anyLoading ? <CircularProgress size={18} /> : "Simpan"}
           </SubmitButton>
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
