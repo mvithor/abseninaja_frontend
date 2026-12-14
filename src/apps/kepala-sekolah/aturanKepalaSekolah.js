@@ -684,7 +684,7 @@ export const TOPIK_BANTUAN = Object.freeze([
   { kunci: 'bk', judul: 'Pengaduan BK' },
   { kunci: 'pmb', judul: 'PMB' },
   { kunci: 'tren', judul: 'Tren kehadiran' },
-  { kunci: 'per-kelas', judul: 'Alpa per kelas' },
+  { kunci: 'per-kelas', judul: 'Kehadiran per kelas' },
   { kunci: 'beruntun', judul: 'Sering tanpa keterangan' },
   { kunci: 'tinggi', judul: 'Absen tinggi' },
   { kunci: 'terlambat', judul: 'Terlambat berulang' },
@@ -736,7 +736,7 @@ export const definisiBantuan = (jabatanKecil = JABATAN_KECIL_BAWAAN) => Object.f
   { kunci: 'rentang', judul: 'Rentang bawaan', isi: 'Absen tinggi memakai bulan berjalan. Sering tanpa keterangan memakai 5 hari sekolah terakhir, terlambat berulang memakai 30 hari terakhir.' },
   { kunci: 'pekan-efektif', judul: 'Pekan efektif', isi: 'Pekan Senin sampai Minggu dihitung efektif bila hari efektifnya sedikitnya separuh dari hari sekolah satu pekan penuh menurut pola mingguan. Nomor pekan dihitung sejak awal semester aktif; pekan yang tidak efektif mengulang nomor sebelumnya.' },
   { kunci: 'libur', judul: 'Hari libur', isi: 'Pada hari libur menurut kalender, angka kehadiran kosong dan ditulis sebagai hari libur, bukan nol dan bukan belum absen. Hari masuk tanpa angka ditulis sebagai belum ada data kehadiran.' },
-  { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang.' },
+  { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Persen hadir adalah murid hadir, termasuk terlambat, dibagi murid yang wajib hadir. Kelas di bawah 90 persen perlu dipantau, di bawah 85 persen rendah.' },
   { kunci: 'izin', judul: 'Izin menunggu', isi: `Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; ${jabatanKecil} tidak memutus izin di sini.` },
   {
     kunci: 'peringkat-guru',
@@ -748,6 +748,6 @@ export const definisiBantuan = (jabatanKecil = JABATAN_KECIL_BAWAAN) => Object.f
 export const DEFINISI_BANTUAN = definisiBantuan();
 
 export const TIDAK_DITAMPILKAN = Object.freeze([
-  'Isi kasus BK. Hanya hitungan pengaduan terbuka yang tampil.',
-  'Nama murid hanya tampil di layar Murid Perlu Perhatian. Akses lihat daftar nama tercatat di audit, tanpa nama.',
+  'Isi kasus BK. Hanya hitungan pengaduan terbuka dan diproses yang tampil.',
+  'Nama murid tampil di Murid Perlu Perhatian, di daftar singkatnya pada Ringkasan, dan di rincian Sesi Mengajar. Akses lihat daftar perlu perhatian tercatat di audit, tanpa nama.',
 ]);
