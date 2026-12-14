@@ -9,6 +9,7 @@ import {
   IconHome,
   IconMailForward,
   IconSchool,
+  IconSpeakerphone,
   IconTrophy,
 } from '@tabler/icons-react';
 
@@ -29,6 +30,8 @@ const SEMUA_MENU_WALI = [
   { kode: 'tugas', label: 'Tugas', path: `${URL_WALI}/tugas`, ikon: IconClipboardList, ponsel: true, desktop: true },
   { kode: 'nilai', label: 'Nilai', path: `${URL_WALI}/nilai`, ikon: IconChartBar, desktop: true, sub: 'Nilai per mata pelajaran' },
   { kode: 'izin', label: 'Izin & Sakit', path: `${URL_WALI}/izin`, ikon: IconMailForward, desktop: true, sub: 'Ajukan izin dan lihat riwayatnya' },
+  // Tidak ikut kartu akses cepat Beranda (jumlahnya dibatasi); dibuka lewat "Lainnya" dan notifikasi.
+  { kode: 'pengumuman', label: 'Pengumuman', path: `${URL_WALI}/pengumuman`, ikon: IconSpeakerphone, sub: 'Pengumuman dari sekolah', tanpaAksesCepat: true },
   { kode: 'prestasi', label: 'Prestasi', path: `${URL_WALI}/prestasi`, ikon: IconTrophy, sub: 'Prestasi akademik dan non-akademik' },
   { kode: 'ekskul', label: 'Ekskul', path: `${URL_WALI}/ekskul`, ikon: IconBallFootball, sub: 'Ekskul anak dan jadwalnya' },
   { kode: 'guru', label: 'Guru & Staff', path: `${URL_WALI}/guru`, ikon: IconSchool, sub: 'Wali kelas, guru mapel, dan staf' },

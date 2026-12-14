@@ -39,6 +39,10 @@ const GuruStaffWali = Loadable(lazy(() => import('../views/apps/wali/GuruStaffWa
 const NotifikasiWali = Loadable(lazy(() => import('../views/apps/wali/NotifikasiWali')));
 const ProfilWali = Loadable(lazy(() => import('../views/apps/wali/ProfilWali')));
 const LainnyaWali = Loadable(lazy(() => import('../views/apps/wali/LainnyaWali')));
+const PengumumanWali = Loadable(lazy(() => import('../views/apps/wali/PengumumanWali')));
+const PengumumanDetailWali = Loadable(lazy(() => import('../views/apps/wali/PengumumanDetailWali')));
+const GuruPengumuman = Loadable(lazy(() => import('../views/apps/guru-sekolah/PengumumanPage')));
+const GuruPengumumanDetail = Loadable(lazy(() => import('../views/apps/guru-sekolah/PengumumanDetailPage')));
 
 // Laporan Kalender (pekan efektif, realisasi mengajar, kehadiran semester)
 const AdminSekolahLaporanKalender = Loadable(lazy(() => import('../views/apps/admin-sekolah/LaporanKalenderPage')));
@@ -488,6 +492,8 @@ const Router = [
                     { path: 'ekskul', element: <EkskulWali /> },
                     { path: 'guru', element: <GuruStaffWali /> },
                     { path: 'notifikasi', element: <NotifikasiWali /> },
+                    { path: 'pengumuman', element: <PengumumanWali /> },
+                    { path: 'pengumuman/:id', element: <PengumumanDetailWali /> },
                     { path: 'profil', element: <ProfilWali /> },
                     { path: 'lainnya', element: <LainnyaWali /> },
                 ],
@@ -839,6 +845,8 @@ const Router = [
                     // Perangkat Ajar
                     { path: 'perangkat-ajar', element: <PerangkatAjarSaya/> },
                     { path: 'laporan-kalender', element: <GuruLaporanKalender /> },
+                    { path: 'pengumuman', element: <GuruPengumuman /> },
+                    { path: 'pengumuman/:id', element: <GuruPengumumanDetail /> },
                     // Arsip
                     { path: 'arsip', element: <ArsipGuru/> },
                 ]

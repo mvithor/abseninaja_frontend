@@ -189,7 +189,7 @@ const IsianDataRingkas = () => {
 
 // ─── Akses cepat ─────────────────────────────────────────────────────────────
 
-const BUTIR_AKSES_CEPAT = MENU_WALI.filter((m) => !m.ponsel && m.kode !== 'data-anak').concat(MENU_WALI.filter((m) => m.kode === 'data-anak')).slice(0, 6);
+const BUTIR_AKSES_CEPAT = MENU_WALI.filter((m) => !m.ponsel && !m.tanpaAksesCepat && m.kode !== 'data-anak').concat(MENU_WALI.filter((m) => m.kode === 'data-anak')).slice(0, 6);
 
 const AksesCepat = () => (
   <Box component="nav" aria-label="Akses cepat" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(4, 1fr)', sm: `repeat(${BUTIR_AKSES_CEPAT.length}, 1fr)` }, gap: 1, ...masukBertahap(40) }}>
