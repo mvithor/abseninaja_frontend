@@ -202,6 +202,37 @@ describe('sesudah pengingat terkirim', () => {
     assert.equal(gabungKiriman('s-jeda', sesi), sesi);
   });
 
+  it('selagi satu kiriman berjalan, sesi yang sama tidak dikirim lagi dari tombol lain', async () => {
+    let jawab;
+    const klien = klienTiruan(() => new Promise((selesai) => { jawab = selesai; }));
+    let diberitahu = 0;
+    let selesai = 0;
+    const opsi = (sekolahId) => opsiIngatkan(klien, new QueryClient(), {
+      ...akun, sekolahId, saatBerhasil: () => { diberitahu += 1; }, saatSelesai: () => { selesai += 1; },
+    });
+    const pertama = opsi('s-jeda').mutationFn({ sesiId: 'g1' });
+    const kedua = opsi('s-jeda');
+    const hasilKedua = await kedua.mutationFn({ sesiId: 'g1' });
+    kedua.onSuccess(hasilKedua, { sesiId: 'g1' });
+    kedua.onSettled();
+    assert.equal(klien.minta.length, 1);
+    assert.deepEqual([diberitahu, selesai], [0, 1], 'tanpa toast kedua, tetapi tombolnya dilepas');
+
+    // Sesi lain dan sekolah lain tidak ikut tertahan.
+    const jawabPertama = jawab;
+    opsi('s-jeda').mutationFn({ sesiId: 'g2' });
+    opsi('s-lain').mutationFn({ sesiId: 'g1' });
+    assert.equal(klien.minta.length, 3);
+
+    jawabPertama({});
+    await pertama;
+    opsi('s-jeda').mutationFn({ sesiId: 'g1' });
+    assert.equal(klien.minta.length, 4, 'sesudah dijawab boleh dikirim lagi');
+    naikkanGenerasiSesi();
+    opsi('s-jeda').mutationFn({ sesiId: 'g1' });
+    assert.equal(klien.minta.length, 5, 'kiriman sesi masuk lama tidak menahan yang baru');
+  });
+
   it('jawaban belum pasti tidak menandai apa pun; galat menyegarkan data', async () => {
     const qc = new QueryClient();
     const dibatalkan = [];

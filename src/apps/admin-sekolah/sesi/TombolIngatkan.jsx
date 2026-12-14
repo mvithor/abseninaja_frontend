@@ -35,9 +35,9 @@ const TombolIngatkan = ({ sesi, meta, besar = false }) => {
   // Dua ketukan sebelum status mutasi sempat tergambar tidak boleh mengirim dua kali.
   const terkirimRef = useRef(false);
 
-  const kirim = useIngatkan({
+  const kirim = useIngatkan(sesi.sesiId, {
+    saatSelesai: () => { terkirimRef.current = false; },
     saatBerhasil: (hasil) => {
-      terkirimRef.current = false;
       if (!hasil) {
         toast({ ...pesanGalatIngatkan(null), jenis: 'galat' });
         return;
@@ -45,7 +45,6 @@ const TombolIngatkan = ({ sesi, meta, besar = false }) => {
       toast(pesanDiantrekan(zona, sesi.guru, hasil.bolehLagiPada));
     },
     saatGagal: (galat) => {
-      terkirimRef.current = false;
       toast({ ...pesanGalatIngatkan(galat), jenis: 'galat' });
     },
   });

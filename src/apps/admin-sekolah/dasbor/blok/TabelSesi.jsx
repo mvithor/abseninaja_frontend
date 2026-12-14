@@ -58,9 +58,9 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
   // Dua ketukan sebelum status mutasi sempat tergambar tidak boleh mengirim dua kali.
   const terkirimRef = useRef(false);
   const kunciTahan = `${ambilGenerasiSesi()}:${sesi.sesiId}`;
-  const kirim = useIngatkan({
+  const kirim = useIngatkan(sesi.sesiId, {
+    saatSelesai: () => { terkirimRef.current = false; },
     saatBerhasil: (hasil) => {
-      terkirimRef.current = false;
       if (!hasil) {
         setGalat(teksGalat(null));
         return;
@@ -69,7 +69,6 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
       onTutup();
     },
     saatGagal: (err) => {
-      terkirimRef.current = false;
       // Batas server (termasuk pengingat yang sudah diantrekan admin lain). Dibaca mentah: jedanya bisa 30 menit.
       const detik = err?.response?.status === 429 ? Number(err.response.headers?.['retry-after']) : 0;
       if (detik > 0) tahanan.set(kunciTahan, Date.now() + detik * 1000);

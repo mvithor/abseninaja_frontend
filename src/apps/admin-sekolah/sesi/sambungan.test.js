@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { RUTE_SESI, pakaiIsiDesain, pakaiKerangkaAdmin } from '../../../theme/admin/rute.js';
 import { susunMenuPortal } from '../../../layouts/full/vertical/sidebar/menuSekolah.js';
@@ -33,7 +33,10 @@ before(async () => {
             globalThis.__uji.opsiUrl = opsi;
           },
         ];`,
-      'utils/axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
+      'utils/axiosInstance(\\.js)?$': `export default {
+        get: async () => ({ data: {} }),
+        post: async (...a) => (globalThis.__uji.post ? globalThis.__uji.post(...a) : { data: {} }),
+      };`,
       'umum/layar\\.js$': `
         export const PONSEL = '@media ponsel';
         export const useSekarang = () => globalThis.__uji.sekarang;
@@ -284,6 +287,39 @@ describe('TombolIngatkan', () => {
     tekan(layar);
     assert.equal(mutasi.length, 0);
     assert.equal(globalThis.__uji.toast[0].teks, 'Sri Wahyuni sudah diingatkan pukul 11:12. Pengingat berikutnya bisa dikirim pukul 11:42.');
+  });
+
+  it('tombol lain untuk sesi yang sama ikut "Mengirim", juga sesudah yang mengirim dilepas', async () => {
+    pasang();
+    const klien = new QueryClient();
+    const terkirim = [];
+    let jawab;
+    globalThis.__uji.queryClient = klien;
+    globalThis.__uji.post = (...a) => { terkirim.push(a); return new Promise((selesai) => { jawab = selesai; }); };
+    globalThis.__uji.useIsMutating = (saringan) => klien.isMutating(saringan);
+    globalThis.__uji.useMutation = (opsi) => {
+      const pengamat = new MutationObserver(klien, opsi);
+      return { isPending: false, mutate: (v) => { pengamat.mutate(v).catch(() => {}); } };
+    };
+    const tombol = (ubah) => renderDangkal(m.tombol.default, { sesi: sesi(ubah), meta: data().meta });
+    const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 5); });
+
+    const baris = tombol();
+    const panel = tombol();
+    const sesiLain = tombol({ sesiId: 's2' });
+    tekan(baris);
+    await tunggu();
+    baris.bongkar();
+    assert.equal(teksPohon(panel.render()), 'Mengirim');
+    assert.equal(panel.render().props['aria-disabled'], 'true');
+    assert.equal(teksPohon(sesiLain.render()), 'Ingatkan');
+    tekan(panel);
+    await tunggu();
+    assert.equal(terkirim.length, 1);
+
+    jawab({ data: {} });
+    await tunggu();
+    assert.equal(teksPohon(panel.render()), 'Ingatkan');
   });
 
   it('sedang mengirim, dan tanpa tombol bila tidak bisa diingatkan', () => {

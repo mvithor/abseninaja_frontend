@@ -52,6 +52,24 @@ export function gabungKiriman(sekolahId, sesi, sekarang = Date.now()) {
   return { ...(perlu ? tandai(sesi, catatan) : sesi), pengingatAntre: { pada: catatan.dikirimPada } };
 }
 
+// Satu kiriman berjalan per generasi sesi, sekolah, dan sesi: tombol di baris, panel, dan dasbor berbagi penjaga ini,
+// juga sesudah yang memulainya ditutup.
+const berjalan = new Set();
+const SUDAH_BERJALAN = Symbol('sudah berjalan');
+
+export const kunciIngatkan = (sekolahId, sesiId) => [AKAR_KUNCI_SESI, 'ingatkan', ambilGenerasiSesi(), sekolahId, sesiId];
+
+async function kirimSekali(klien, sekolahId, sesiId) {
+  const kunci = kunciKiriman(sekolahId, sesiId);
+  if (berjalan.has(kunci)) return SUDAH_BERJALAN;
+  berjalan.add(kunci);
+  try {
+    return await kirimPengingat(klien, sesiId);
+  } finally {
+    berjalan.delete(kunci);
+  }
+}
+
 export const kunciDaftarSesi = (userId, sekolahId, ...sisa) => [AKAR_KUNCI_SESI, userId, sekolahId, 'daftar', ...sisa];
 export const kunciRincianSesi = (userId, sekolahId, ...sisa) => [AKAR_KUNCI_SESI, userId, sekolahId, 'rincian', ...sisa];
 
@@ -99,14 +117,18 @@ const perbarui = (sekolahId, sesiId) => (data) => {
 
 /**
  * Opsi `useMutation` pengingat; variabelnya model sesi. `saatBerhasil(hasil, sesi)` (hasil null = belum pasti) dan
- * `saatGagal(galat, sesi)` tetap terpanggil walau tombolnya sudah tidak tampil.
+ * `saatGagal(galat, sesi)` tetap terpanggil walau tombolnya sudah tidak tampil. Panggilan yang ditolak karena sesinya
+ * sedang dikirim tidak memberi tahu apa pun; `saatSelesai` terpanggil pada semua akhir.
  */
-export const opsiIngatkan = (klien, queryClient, { userId, sekolahId, saatBerhasil, saatGagal }) => {
+export const opsiIngatkan = (klien, queryClient, { userId, sekolahId, sesiId, saatBerhasil, saatGagal, saatSelesai }) => {
   // Dasbor memakai kueri daftar yang sama, jadi satu akar kunci sudah mencakup keduanya.
   const segarkan = () => queryClient.invalidateQueries({ queryKey: [AKAR_KUNCI_SESI, userId, sekolahId] });
   return {
-    mutationFn: (sesi) => kirimPengingat(klien, sesi.sesiId),
+    ...(sesiId && { mutationKey: kunciIngatkan(sekolahId, sesiId) }),
+    mutationFn: (sesi) => kirimSekali(klien, sekolahId, sesi.sesiId),
+    onSettled: () => saatSelesai?.(),
     onSuccess: (hasil, sesi) => {
+      if (hasil === SUDAH_BERJALAN) return;
       if (hasil) {
         kiriman.set(kunciKiriman(sekolahId, sesi.sesiId), hasil);
         queryClient.setQueriesData({ queryKey: [AKAR_KUNCI_SESI, userId, sekolahId] }, perbarui(sekolahId, sesi.sesiId));

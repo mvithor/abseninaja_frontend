@@ -1,14 +1,14 @@
 // Hook halaman Sesi Mengajar. Opsi kueri, kunci per akun dan sekolah, serta penyegarannya ada di api.js.
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { jagaMutasiSesi } from '../../../utils/cacheSesi.js';
 import { sesiAdminAktif } from '../opsiDaftarIzin.js';
 import { tanggalDiZona } from '../dasbor/aturan/waktu.js';
 import { useSekarang } from '../dasbor/umum/layar.js';
-import { kunciRincianSesi, opsiDaftarSesi, opsiIngatkan, opsiRincianSesi } from './api.js';
+import { kunciIngatkan, kunciRincianSesi, opsiDaftarSesi, opsiIngatkan, opsiRincianSesi } from './api.js';
 
 const useAkun = () => ({
   userId: useSelector((state) => state.user?.userId),
@@ -42,9 +42,14 @@ export function useBuangRincian(ditolak) {
   }, [ditolak, queryClient, userId, sekolahId]);
 }
 
-/** Mutasi pengingat; `mutate(sesi)`. `pendengar`: `{ saatBerhasil, saatGagal }` (lihat api.js). */
-export function useIngatkan(pendengar) {
+/**
+ * Mutasi pengingat satu sesi; `mutate(sesi)`. `isPending` juga true selagi sesi itu dikirim dari tombol lain.
+ * `pendengar`: `{ saatBerhasil, saatGagal, saatSelesai }` (lihat api.js).
+ */
+export function useIngatkan(sesiId, pendengar) {
   const akun = useAkun();
   const queryClient = useQueryClient();
-  return useMutation(jagaMutasiSesi(opsiIngatkan(axiosInstance, queryClient, { ...akun, ...pendengar })));
+  const mutasi = useMutation(jagaMutasiSesi(opsiIngatkan(axiosInstance, queryClient, { ...akun, sesiId, ...pendengar })));
+  const dikirim = useIsMutating({ mutationKey: kunciIngatkan(akun.sekolahId, sesiId) }) > 0;
+  return { ...mutasi, isPending: mutasi.isPending || dikirim };
 }
