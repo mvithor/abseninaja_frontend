@@ -8,6 +8,9 @@
 .kp [hidden]{display:none!important}
 .kp .kp-hal{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--gr)}
 .kp .kp-hal p{margin:0}
+.kp .pg-nav .ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);color:var(--t9)}
+.kp .pg-nav .ib:disabled{opacity:.4;cursor:default}
+.kp .pg-kiri{transform:rotate(90deg)}
 .kp button{font-family:inherit;cursor:pointer}
 .kp a{color:inherit;text-decoration:none}
 .kp :focus-visible{outline:2px solid var(--m500);outline-offset:2px}

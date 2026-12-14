@@ -1,0 +1,69 @@
+// Ringkasan rekap pegawai menurut rancangan (.kh-sp): lingkaran hadir dan empat angka yang sekaligus menyaring daftar.
+// Angka yang tidak dikirim server tampil "-", bukan 0. Hari libur ditampilkan sebagai keterangan, tanpa angka.
+import PropTypes from 'prop-types';
+import Ikon from './desain/Ikon.jsx';
+import { formatTanggal } from '../presensi-pegawai/aturanPresensi.js';
+import { angkaRekap as angka, susunHadirPegawai } from './aturanRekapPegawai.js';
+
+const tulis = (nilai) => (nilai === null ? '-' : nilai.toLocaleString('id-ID'));
+const R = 30;
+const KELILING = 2 * Math.PI * R;
+
+const UBIN = [
+  ['BELUM_PRESENSI', 'Belum presensi', 'clock', 'terlambat'],
+  ['TERLAMBAT', 'Terlambat', 'clock', 'alpa'],
+  ['IZIN', 'Izin', 'cal', 'izin'],
+  ['SAKIT', 'Sakit', 'alc', 'sakit'],
+];
+
+const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {
+  if (libur) {
+    const jumlah = angka(ringkasan, 'total');
+    return (
+      <div className="kx-hol" role="status">
+        <span className="ico"><Ikon nama="cal" s={22} /></span>
+        <div>
+          <b>Tanggal ini hari libur.</b>
+          <span>{`${formatTanggal(tanggal)}. ${jumlah === null ? 'Pegawai' : `${jumlah} pegawai`} libur, tidak ada catatan presensi.`}</span>
+        </div>
+      </div>
+    );
+  }
+  const h = susunHadirPegawai(ringkasan);
+  const bagian = h.persen === null ? 0 : h.persen / 100;
+  const alih = (kunci) => onStatus(status === kunci ? '' : kunci);
+  return (
+    <div className="kh-sp va">
+      <button type="button" className="kh-hero" aria-pressed={status === 'HADIR'} onClick={() => alih('HADIR')}>
+        <svg className="kh-rg" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+          <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m100)" strokeWidth="8" />
+          <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * bagian} ${KELILING}`} transform="rotate(-90 38 38)" />
+        </svg>
+        <span className="tx">
+          <small>Pegawai hadir</small>
+          <b>{tulis(h.hadir)}<em>{` dari ${tulis(h.total)}`}</em></b>
+          <span>
+            {h.persen === null
+              ? 'Belum ada data kehadiran'
+              : `${h.persen.toLocaleString('id-ID')}% hadir${h.terlambat === null ? '' : `, ${h.terlambat} di antaranya terlambat`}`}
+          </span>
+        </span>
+      </button>
+      <div className="kh-side">
+        {UBIN.map(([kunci, label, ikon, nada]) => (
+          <button type="button" className="kh-it" key={kunci} aria-pressed={status === kunci} onClick={() => alih(kunci)}>
+            <span className="kh-ti" style={{ background: `var(--${nada}-l)`, color: `var(--${nada}-t)` }}><Ikon nama={ikon} s={18} w={1.9} /></span>
+            <span className="tx"><small>{label}</small><b>{tulis(angka(ringkasan, kunci))}</b></span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+RingkasanPegawai.propTypes = {
+  ringkasan: PropTypes.object, tanggal: PropTypes.string.isRequired, libur: PropTypes.bool.isRequired,
+  status: PropTypes.string.isRequired, onStatus: PropTypes.func.isRequired,
+};
+
+export default RingkasanPegawai;
