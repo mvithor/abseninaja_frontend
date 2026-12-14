@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, MenuItem, Typography, Button } from "@mui/material";
+import { Alert, Box, MenuItem, Typography, Button } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -205,7 +205,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   }, [hariTersediaData]);
 
   // === Ambil "terpakai" per-hari (KBM+Non-KBM) dalam SATU query supaya hooks tidak dinamis ===
-  const { data: takenPerDay = {} } = useQuery({
+  const { data: takenPerDay, isError: isTakenError } = useQuery({
     queryKey: ["takenPerDay", selectedClass, (hariAktif || []).map(h => h.id).join(",")],
     enabled: !!selectedClass && (hariAktif || []).length > 0,
     queryFn: async () => {
@@ -225,6 +225,9 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
       return Object.fromEntries(results); // { '1': {set, items}, ... }
     },
   });
+
+  // Sebelum daftar terpakai tiba, semua jam non-KBM terlihat kosong dan akan terkirim ulang.
+  const menungguTerpakai = !!selectedClass && takenPerDay === undefined;
 
   // helper
   const findWaktuById = (id) => waktuOptions.find((w) => String(w.id) === String(id));
@@ -438,6 +441,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (menungguTerpakai) return;
 
     // 1) Item dari input user (hanya valid)
     const jadwalItems = (hariTersedia || []).flatMap((hariNama) => {
@@ -612,8 +616,14 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
           );
         })}
 
+        {menungguTerpakai && isTakenError && (
+          <Grid size={{ xs: 12 }}>
+            <Alert severity="error">Gagal memuat jam yang sudah terpakai. Muat ulang halaman.</Alert>
+          </Grid>
+        )}
+
         <Grid size={{ xs: 12 }} sx={{ display: "flex", gap: 2 }}>
-          <SubmitButton isLoading={mutation.isPending}>Simpan</SubmitButton>
+          <SubmitButton isLoading={mutation.isPending} disabled={menungguTerpakai}>Simpan</SubmitButton>
           <CancelButton onClick={() => navigate(-1)}>Batal</CancelButton>
         </Grid>
       </Grid>

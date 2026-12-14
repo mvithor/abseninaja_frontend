@@ -44,7 +44,7 @@ describe('KeteranganNonKbm', () => {
 });
 
 describe('formulir tambah jadwal', () => {
-  const siapkan = () => {
+  const siapkan = (ubah = {}) => {
     const kirim = [];
     const data = {
       kelas: [{ id: 9, nama_kelas: 'VII A' }],
@@ -54,10 +54,14 @@ describe('formulir tambah jadwal', () => {
       hariAktif: [{ id: 1, nama_hari: 'Senin' }],
       hariTersedia: ['Senin'],
       takenPerDay: {},
+      ...ubah,
     };
     globalThis.__uji = {
       queryClient: { invalidateQueries: () => {} },
-      useQuery: ({ queryKey }) => ({ data: data[queryKey[0]] }),
+      useQuery: ({ queryKey }) => {
+        const nilai = data[queryKey[0]];
+        return nilai === 'gagal' ? { data: undefined, isError: true } : { data: nilai, isError: false };
+      },
       useMutation: () => ({ mutate: (badan) => kirim.push(badan), isPending: false }),
     };
     let pohon;
@@ -79,7 +83,10 @@ describe('formulir tambah jadwal', () => {
       cariSemua(pohon, (el) => el.props?.onSubmit !== undefined)[0].props.onSubmit({ preventDefault: () => {} });
       return kirim.at(-1);
     };
-    return { tambahBaris, isi, isiBaris, simpan };
+    const tiba = (kunci, nilai) => { data[kunci] = nilai; r.render(); };
+    const terkunci = () => cariNama(pohon, 'SubmitButton').props.disabled;
+    const pesan = () => cariNama(pohon, 'Alert')?.props.children;
+    return { tambahBaris, isi, isiBaris, simpan, tiba, terkunci, pesan, kirim };
   };
 
   it('keterangan hanya muncul untuk jam non-KBM, menggantikan bidang offering dan guru', () => {
@@ -95,13 +102,18 @@ describe('formulir tambah jadwal', () => {
   });
 
   it('badan permintaan: jam non-KBM tetap membawa offering_id dan guru_id null', () => {
-    const f = siapkan();
+    // Baris kedua butuh jam KBM sendiri: jam yang sudah dipakai baris pertama ditolak formulir.
+    const kbmKedua = { id: 4, hari_id: 1, kategori_waktu: 'KBM', jam_mulai: '09:00', jam_selesai: '10:00' };
+    const f = siapkan({ waktuOptions: [...WAKTU, kbmKedua] });
     f.tambahBaris();
     f.isi(0, 'waktu_id', '1');
     f.isi(0, 'offering_id', 'of-1');
     f.isi(0, 'guru_id', 'g-1');
     f.tambahBaris();
-    f.isi(1, 'waktu_id', '1');
+    f.isi(1, 'waktu_id', '4');
+    f.isi(1, 'offering_id', 'of-1');
+    f.isi(1, 'guru_id', 'g-1');
+    assert.deepEqual(pilihan(f.isiBaris(1)).map((p) => p.props.value), ['4', 'of-1', 'g-1']);
     // Baris kedua diisi sebagai KBM lalu diganti jam non-KBM: isian lama tidak boleh ikut terkirim.
     f.isi(1, 'waktu_id', '2');
     assert.deepEqual(f.simpan(), {
@@ -111,6 +123,29 @@ describe('formulir tambah jadwal', () => {
         { hari_id: 1, waktu_id: 3, offering_id: null, guru_id: null },
       ],
     });
+    // Kembali ke jam KBM: offering dan guru harus kosong, bukan memunculkan isian lama.
+    f.isi(1, 'waktu_id', '4');
+    assert.deepEqual(pilihan(f.isiBaris(1)).map((p) => p.props.value), ['4', '', '']);
+  });
+
+  it('daftar terpakai belum tiba: Simpan nonaktif dan tidak ada yang terkirim', () => {
+    const f = siapkan({ takenPerDay: undefined });
+    assert.equal(f.terkunci(), true);
+    f.simpan();
+    assert.deepEqual(f.kirim, []);
+    assert.equal(f.pesan(), undefined, 'masih memuat: belum ada pesan galat');
+
+    f.tiba('takenPerDay', { 1: { set: new Set(['2']), items: [] } });
+    assert.equal(f.terkunci(), false);
+    assert.deepEqual(f.simpan(), { jadwal: [{ hari_id: 1, waktu_id: 3, offering_id: null, guru_id: null }] });
+  });
+
+  it('daftar terpakai gagal dimuat: Simpan nonaktif dengan pesan', () => {
+    const f = siapkan({ takenPerDay: 'gagal' });
+    assert.equal(f.terkunci(), true);
+    assert.match(f.pesan(), /^Gagal memuat jam yang sudah terpakai/);
+    f.simpan();
+    assert.deepEqual(f.kirim, []);
   });
 });
 
