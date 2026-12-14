@@ -29,7 +29,7 @@ const KOSONG = {
 };
 
 const Berisi = ({ ringkas, onBuka, onSemua }) => {
-  const { hitung, belum, tanpaGuru, total } = ringkas;
+  const { hitung, belum, tanpaGuru, total, kosong } = ringkas;
   const tampil = belum.slice(0, BATAS_BELUM);
   return (
     <>
@@ -49,12 +49,8 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
       <div className="sk-lh"><h3>Sesi belum diisi</h3><span>{`${belum.length} sesi`}</span></div>
       {tampil.length === 0 ? (
         <div className="sk-em">
-          <Ikon nama="okc" s={18} w={1.8} />
-          <span>
-            {hitung.berlangsung
-              ? `Tidak ada sesi yang lewat tanpa absensi. ${hitung.berlangsung} sesi sedang berlangsung.`
-              : 'Semua sesi yang sudah berlangsung sudah diisi.'}
-          </span>
+          <Ikon nama={kosong.ikon} s={18} w={1.8} />
+          <span>{kosong.teks}</span>
         </div>
       ) : (
         <ul className="sk-l">

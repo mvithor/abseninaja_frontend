@@ -35,6 +35,27 @@ describe('sesi hari ini', () => {
   });
 });
 
+describe('kalimat saat tidak ada sesi belum diisi', () => {
+  const s = (status, jamMulai) => ({ sesiId: `${status}${jamMulai}`, status, jamMulai, jamSelesai: '23:00', kelas: { nama: 'A' }, guru: null });
+  const kosong = (...daftar) => ringkasSesiHariIni(daftar).kosong;
+
+  it('belum ada sesi yang mulai: menyebut jam sesi pertama, ikon jam', () => {
+    assert.deepEqual(kosong(s('belum_mulai', '09:00'), s('belum_mulai', '07:00'), s('guru_nonaktif', '06:00')),
+      { ikon: 'clock', teks: 'Belum ada yang perlu diisi. Sesi pertama mulai pukul 07:00.' });
+  });
+
+  it('tidak ada yang lewat tetapi ada yang berlangsung', () => {
+    assert.deepEqual(kosong(s('berlangsung', '07:00'), s('belum_mulai', '09:00'), s('sudah_diisi', '06:00')),
+      { ikon: 'okc', teks: 'Tidak ada sesi yang lewat tanpa absensi. 1 sesi sedang berlangsung.' });
+  });
+
+  it('selain itu: semua yang sudah berlangsung sudah diisi', () => {
+    for (const daftar of [[s('sudah_diisi', '07:00'), s('belum_mulai', '09:00')], [s('sudah_diisi', '07:00')], [s('guru_nonaktif', '07:00')]]) {
+      assert.deepEqual(kosong(...daftar), { ikon: 'okc', teks: 'Semua sesi yang sudah berlangsung sudah diisi.' });
+    }
+  });
+});
+
 describe('tren', () => {
   const t = (tanggal, hadir, sakit, izin, alpa, total) => ({ tanggal, label: tanggal, libur: false, tanpaData: false, hadir, sakit, izin, alpa, total });
 

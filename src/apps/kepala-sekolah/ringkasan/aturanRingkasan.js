@@ -24,6 +24,20 @@ export function pegawaiHariIni(rekap) {
   return { hadir, total, persen: total > 0 ? satuDesimal((hadir / total) * 100) : null };
 }
 
+/** Kalimat saat tidak ada sesi belum diisi (rancangan `skRows`): belum ada yang mulai, ada yang berlangsung, atau selesai. */
+function kalimatTanpaBelum(daftar, hitung) {
+  const mulai = daftar.filter((s) => s.status === 'belum_mulai').map((s) => s.jamMulai).sort()[0];
+  if (mulai && !hitung.berlangsung && !hitung.sudah_diisi && !hitung.belum_diisi) {
+    return { ikon: 'clock', teks: `Belum ada yang perlu diisi. Sesi pertama mulai pukul ${mulai}.` };
+  }
+  return {
+    ikon: 'okc',
+    teks: hitung.berlangsung
+      ? `Tidak ada sesi yang lewat tanpa absensi. ${hitung.berlangsung} sesi sedang berlangsung.`
+      : 'Semua sesi yang sudah berlangsung sudah diisi.',
+  };
+}
+
 export function ringkasSesiHariIni(daftar) {
   const ganti = ringkasPengganti(daftar);
   const sebab = [
@@ -34,6 +48,7 @@ export function ringkasSesiHariIni(daftar) {
   return {
     total: daftar.length,
     hitung: hitungStatus(daftar),
+    kosong: kalimatTanpaBelum(daftar, hitungStatus(daftar)),
     belum: urutkanSesi(daftar.filter((s) => s.status === 'belum_diisi')),
     tanpaGuru: { jumlah: ganti.jumlah, teks: guru ? `${guru} guru: ${sebab.join(', ')}` : '' },
   };
