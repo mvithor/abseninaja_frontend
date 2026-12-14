@@ -7,7 +7,8 @@ import { Box, ButtonBase, Popover, useTheme } from '@mui/material';
 import { IconCheck, IconChevronDown, IconSearch } from '@tabler/icons-react';
 import { PONSEL } from './layar.js';
 import { huruf } from './rancangan.js';
-import { saringOpsi } from './opsiCari.js';
+import { saringOpsi, sorotAwal } from './opsiCari.js';
+import { tetanggaFokus } from './fokus.js';
 
 const TINGGI_DAFTAR = 240;
 
@@ -33,6 +34,8 @@ const Dropdown = ({
   const [posisi, setPosisi] = useState(null);
   const [kata, setKata] = useState('');
   const [aktif, setAktif] = useState(-1);
+  const lanjutRef = useRef(null);
+  const [pindah, setPindah] = useState(false);
   const tampil = saringOpsi(opsi, kata);
   const bisa = tampil.filter((o) => o.jenis !== 'judul' && !o.nonaktif);
   const sorot = bisa.length ? Math.min(Math.max(aktif, 0), bisa.length - 1) : -1;
@@ -45,6 +48,7 @@ const Dropdown = ({
     const layar = globalThis.window?.innerHeight ?? 0;
     const keAtas = r.bottom + 6 + tinggi > layar - 12 && r.top - tinggi - 6 > 12;
     setKata('');
+    setPindah(false);
     setAktif(Math.max(0, opsi.filter((o) => o.jenis !== 'judul' && !o.nonaktif).findIndex((o) => o.dipilih)));
     setPosisi({ left: r.left, top: keAtas ? r.top - 6 : r.bottom + 6, lebar: r.width, keAtas });
   };
@@ -61,7 +65,13 @@ const Dropdown = ({
   const tombol = (e) => {
     const aksi = {
       ArrowDown: () => geser(sorot + 1), ArrowUp: () => geser(sorot - 1), Home: () => geser(0), End: () => geser(bisa.length - 1),
-      Enter: () => sorot > -1 && pilih(bisa[sorot]), Tab: tutup,
+      Enter: () => sorot > -1 && pilih(bisa[sorot]),
+      // Tab dan Shift+Tab menutup menu lalu meneruskan fokus ke arah yang ditekan; Esc kembali ke pemicu.
+      Tab: () => {
+        lanjutRef.current = tetanggaFokus(tombolRef.current, e.shiftKey);
+        setPindah(true);
+        tutup();
+      },
     }[e.key];
     if (!aksi) return;
     e.preventDefault();
@@ -77,6 +87,7 @@ const Dropdown = ({
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={Boolean(posisi)}
+        aria-controls={posisi ? `${id}-daftar` : undefined}
         aria-label={`${label}: ${teks}`}
         aria-invalid={galat}
         aria-describedby={keteranganId}
@@ -113,9 +124,16 @@ const Dropdown = ({
         transformOrigin={{ vertical: posisi?.keAtas ? 'bottom' : 'top', horizontal: 'left' }}
         transitionDuration={theme.admin?.kurangiGerak ? 0 : 120}
         marginThreshold={8}
+        disableRestoreFocus={pindah}
         slotProps={{
           // `autoFocus` React tidak berlaku pada daftar (div), dan jebakan fokus dialog baru selesai sesudah menu masuk.
-          transition: { onEntered: () => (cari ? cariRef : daftarRef).current?.focus() },
+          transition: {
+            onEntered: () => (cari ? cariRef : daftarRef).current?.focus(),
+            onExited: () => {
+              lanjutRef.current?.focus();
+              lanjutRef.current = null;
+            },
+          },
           paper: {
             sx: (t) => ({ width: posisi?.lebar, p: '6px', border: `1px solid ${t.admin.warna.garis}`, borderRadius: '12px' }),
           },
@@ -138,10 +156,16 @@ const Dropdown = ({
                 autoComplete="off"
                 value={kata}
                 placeholder={teksCari}
+                role="combobox"
                 aria-label={teksCari}
+                aria-expanded="true"
+                aria-autocomplete="list"
                 aria-controls={`${id}-daftar`}
                 aria-activedescendant={aktifId}
-                onChange={(e) => { setKata(e.target.value); setAktif(0); }}
+                onChange={(e) => {
+                  setKata(e.target.value);
+                  setAktif(sorotAwal(saringOpsi(opsi, e.target.value).filter((o) => o.jenis !== 'judul' && !o.nonaktif)));
+                }}
                 sx={(t) => ({
                   flex: 1, minWidth: 0, height: 40, border: 0, outline: 0, p: 0, background: 'transparent',
                   color: t.admin.warna.tinta900, ...huruf('14px'), [PONSEL]: { fontSize: '16px' },
@@ -223,6 +247,7 @@ Dropdown.propTypes = {
     kecil: PropTypes.string,
     dipilih: PropTypes.bool,
     nonaktif: PropTypes.bool,
+    luas: PropTypes.bool,
     jenis: PropTypes.oneOf(['opsi', 'grup', 'judul']),
   })).isRequired,
   onPilih: PropTypes.func.isRequired,

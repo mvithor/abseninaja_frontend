@@ -1,4 +1,5 @@
-// Pencarian di dropdown: judul kelompok ikut tampil bila cocok sendiri atau punya anggota yang cocok.
+// Pencarian di dropdown. Judul kelompok yang tampil hanya karena anggotanya cocok menjadi penanda saja (tidak bisa
+// dipilih atau disorot): kalau tidak, Enter sesudah mengetik nama satu kelas memilih seluruh tingkatnya.
 export const rapikanCari = (teks) => String(teks ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
 export function saringOpsi(opsi, kata) {
@@ -6,10 +7,13 @@ export function saringOpsi(opsi, kata) {
   if (!cari) return opsi;
   const cocok = (o) => rapikanCari(o.teks).includes(cari);
   const kepala = (o) => o.jenis === 'grup' || o.jenis === 'judul';
-  return opsi.filter((o, i) => {
-    if (cocok(o)) return true;
-    if (!kepala(o)) return false;
-    for (let j = i + 1; j < opsi.length && !kepala(opsi[j]); j += 1) if (cocok(opsi[j])) return true;
-    return false;
+  return opsi.flatMap((o, i) => {
+    if (cocok(o)) return [o];
+    if (!kepala(o)) return [];
+    for (let j = i + 1; j < opsi.length && !kepala(opsi[j]); j += 1) if (cocok(opsi[j])) return [{ ...o, jenis: 'judul' }];
+    return [];
   });
 }
+
+/** Sorotan awal hasil cari: pilihan sempit dulu; yang `luas` (semua kelas, satu tingkat) hanya bila tidak ada lain. */
+export const sorotAwal = (dapatDipilih) => Math.max(0, dapatDipilih.findIndex((o) => !o.luas));

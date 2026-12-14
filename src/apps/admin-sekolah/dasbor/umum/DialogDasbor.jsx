@@ -31,6 +31,7 @@ const DialogDasbor = ({
       maxWidth={false}
       transitionDuration={gerakMati ? 0 : 140}
       aria-labelledby={id}
+      aria-describedby={keterangan ? `${id}-ket` : undefined}
       sx={ponsel ? { '& .MuiDialog-container': { alignItems: 'flex-end' } } : undefined}
       slotProps={{
         paper: {
@@ -64,6 +65,7 @@ const DialogDasbor = ({
           {keterangan && (
             <Box
               component="p"
+              id={`${id}-ket`}
               sx={(t) => ({
                 m: '2px 0 0', fontSize: '15px', color: t.admin.warna.tinta500, overflowWrap: 'anywhere', [PONSEL]: { fontSize: '14px' },
               })}

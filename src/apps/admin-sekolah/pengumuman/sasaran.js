@@ -30,6 +30,7 @@ export function susunOpsiSasaran({ isian, tingkat, kelas, peta }) {
     nilai: 'semua',
     teks: daftarKelas.length ? `Semua kelas (${daftarKelas.length})` : 'Semua kelas',
     dipilih: isian.cakupan === 'semua',
+    luas: true,
   }];
   const sudah = new Set();
   for (const t of daftarTingkat) {
@@ -38,6 +39,7 @@ export function susunOpsiSasaran({ isian, tingkat, kelas, peta }) {
       jenis: 'grup',
       teks: sebutanTingkat(t.nama_tingkat),
       dipilih: isian.cakupan === 'tingkat' && sama(isian.tingkatId, t.id),
+      luas: true,
     });
     for (const k of daftarKelas) {
       const id = tingkatKelas(k);
