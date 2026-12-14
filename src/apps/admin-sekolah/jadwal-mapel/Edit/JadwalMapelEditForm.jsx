@@ -32,10 +32,12 @@ const JadwalMapelEditForm = ({
 }) => {
   const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery(opsiKelasDropdown(axiosInstance));
 
-  const { data: waktuOptions = [], isLoading: isWaktuLoading } = useQuery({
+  const { data: waktuData, isLoading: isWaktuLoading } = useQuery({
     queryKey: ["waktuOptions"],
     queryFn: () => fetcher("/api/v1/admin-sekolah/dropdown/waktu"),
   });
+
+  const waktuOptions = useMemo(() => waktuData ?? [], [waktuData]);
 
   const { data: offeringOptions = [], isLoading: isOfferingLoading } = useQuery({
     queryKey: ["offeringOptions", jadwalData?.kelas_id || ""],
@@ -47,11 +49,12 @@ const JadwalMapelEditForm = ({
       ),
   });
 
-  const { data: guruOptions = [], isLoading: isGuruLoading } = useQuery({
+  const { data: guruData, isLoading: isGuruLoading } = useQuery({
     queryKey: ["guruOptions"],
     queryFn: () => fetcher("/api/v1/admin-sekolah/dropdown/guru-mapel"),
     placeholderData: keepPreviousData,
   });
+  const guruOptions = useMemo(() => guruData ?? [], [guruData]);
 
   // 🔎 Filter waktu berdasarkan hari yang sedang diedit (jadwalData.hari_id)
   const waktuOptionsFiltered = useMemo(() => {
@@ -60,9 +63,10 @@ const JadwalMapelEditForm = ({
     return (waktuOptions || []).filter((w) => strEq(w.hari_id, hid));
   }, [waktuOptions, jadwalData?.hari_id]);
 
-  // Jika waktu_id terpilih tidak termasuk waktu hari ini, kosongkan agar valid
+  // Jika waktu_id terpilih tidak termasuk waktu hari ini, kosongkan agar valid.
+  // Daftar yang belum tiba (atau gagal dimuat) bukan alasan mengosongkan isian dari server.
   useEffect(() => {
-    if (!jadwalData?.waktu_id) return;
+    if (!waktuData || !jadwalData?.waktu_id) return;
     if (!hasOption(waktuOptionsFiltered, jadwalData.waktu_id)) {
       setJadwalData((prev) => ({
         ...prev,
@@ -70,7 +74,7 @@ const JadwalMapelEditForm = ({
         kategori: "",
       }));
     }
-  }, [waktuOptionsFiltered, jadwalData?.waktu_id, setJadwalData]);
+  }, [waktuData, waktuOptionsFiltered, jadwalData?.waktu_id, setJadwalData]);
 
   // derive kategori dari waktu_id bila ada (fallback ke yang sudah ada di state)
   const selectedWaktu = useMemo(
@@ -92,12 +96,13 @@ const JadwalMapelEditForm = ({
 
   // Jika Non-KBM → kosongkan offering_id & guru_id
   useEffect(() => {
-    if (!isKBM) {
+    // Tanpa kategori dari server, KBM atau bukan baru diketahui sesudah daftar waktu tiba.
+    if (!isKBM && (kategori || waktuData)) {
       if (jadwalData?.offering_id || jadwalData?.guru_id) {
         setJadwalData((prev) => ({ ...prev, offering_id: "", guru_id: "" }));
       }
     }
-  }, [isKBM, jadwalData?.offering_id, jadwalData?.guru_id, setJadwalData]);
+  }, [isKBM, kategori, waktuData, jadwalData?.offering_id, jadwalData?.guru_id, setJadwalData]);
 
   // Validasi guru saat opsi berubah (jangan reset offering di sini; biarkan prefill tampil)
   const guruByOffering = useMemo(
@@ -113,10 +118,10 @@ const JadwalMapelEditForm = ({
       return;
     }
     const ok = guruByOffering.some((g) => strEq(g.id, jadwalData?.guru_id));
-    if (jadwalData?.guru_id && !ok) {
+    if (guruData && jadwalData?.guru_id && !ok) {
       setJadwalData((prev) => ({ ...prev, guru_id: "" }));
     }
-  }, [isKBM, jadwalData?.offering_id, jadwalData?.guru_id, guruByOffering, setJadwalData]);
+  }, [isKBM, jadwalData?.offering_id, jadwalData?.guru_id, guruData, guruByOffering, setJadwalData]);
 
   // onChange offering (reset guru)
   const onChangeOffering = (value) => {
