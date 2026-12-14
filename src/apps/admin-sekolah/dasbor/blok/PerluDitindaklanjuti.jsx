@@ -276,7 +276,15 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
           onKirim={(catatan) => keputusan.putuskan(tolak, 'Ditolak', catatan, () => setTolak(null))}
         />
       )}
-      {rincian && <DialogRincianIzin butir={rincian} onTutup={() => setRincian(null)} />}
+      {rincian && (
+        <DialogRincianIzin
+          butir={rincian}
+          nonaktif={keputusan.nonaktif || keputusan.belumPasti(rincian.kunci) || selesai(rincian)}
+          onSetujui={(x) => { setRincian(null); keputusan.putuskan(x, 'Disetujui'); }}
+          onTolak={(x) => { setRincian(null); keputusan.tutupPesan(); setTolak(x); }}
+          onTutup={() => setRincian(null)}
+        />
+      )}
     </Kartu>
   );
 };
