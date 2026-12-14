@@ -1,7 +1,7 @@
 // Aturan murni Ringkasan kepala sekolah: hanya angka dari data yang ADA; yang menunggu K1 tidak dikarang.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang, susunKelasAlpa } from './aturanRingkasan.js';
+import { csvPmb, csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang, susunKelasAlpa } from './aturanRingkasan.js';
 
 describe('angka utama', () => {
   it('murid hadir = hadir dan terlambat; libur dan tanpa angka tidak menjadi nol', () => {
@@ -96,5 +96,19 @@ describe('unduh ringkasan', () => {
     assert.match(csv, /"Murid hadir","990"/);
     assert.match(csv, /"'\+X","6","30"/);
     assert.doesNotMatch(csv, /Murid Bernama|Sri/);
+  });
+});
+
+describe('unduh PMB', () => {
+  it('angka yang tampil; yang tidak ada ditulis "-", bukan 0; nama gelombang tidak dibaca sebagai rumus', () => {
+    const csv = csvPmb({
+      periode: 'PMB 2027', total: 12, menunggu: null, diterima: 0,
+      berkas: [{ label: 'Disetujui', nilai: 5 }], gelombang: [{ nama: '=G1', total: null }],
+    });
+    assert.match(csv, /"Total pendaftar","12"/);
+    assert.match(csv, /"Menunggu verifikasi","-"/);
+    assert.match(csv, /"Diterima","0"/);
+    assert.match(csv, /"Berkas Disetujui","5"/);
+    assert.match(csv, /"'=G1","-"/);
   });
 });

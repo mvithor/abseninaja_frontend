@@ -124,3 +124,13 @@ export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi,
   if (kelas.length) baris.push('', barisCsv('Kelas', 'Alpa', 'Tercatat'), ...kelas.map((k) => barisCsv(k.kelas, k.alpa, k.tercatat)));
   return `${baris.join('\r\n')}\r\n`;
 }
+
+/** Isi berkas "Unduh" PMB: hitungan yang sedang tampil, tanpa data pendaftar. */
+export function csvPmb({ periode, total, menunggu, diterima, berkas = [], gelombang = [] }) {
+  const baris = [
+    barisCsv('Periode', periode), barisCsv('Total pendaftar', total), barisCsv('Menunggu verifikasi', menunggu), barisCsv('Diterima', diterima),
+    ...berkas.map((b) => barisCsv(`Berkas ${b.label}`, b.nilai)),
+  ];
+  if (gelombang.length) baris.push('', barisCsv('Gelombang', 'Pendaftar'), ...gelombang.map((g) => barisCsv(g.nama, g.total)));
+  return `${baris.join('\r\n')}\r\n`;
+}
