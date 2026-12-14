@@ -6,7 +6,6 @@ import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Button, Tooltip, Typography } from '@mui/material';
 import { IconCalendar, IconFileDownload, IconPencil, IconQrcode } from '@tabler/icons-react';
-import ExportLaporanKehadiranDialog from 'src/components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { pilihNamaSekolah } from 'src/utils/sekolahSesi';
 import { judulTanggal, jamBerzona } from '../aturan/waktu.js';
@@ -16,6 +15,7 @@ import { jumlahSekolah as jumlah, kueriKehadiran, kueriRingkasan, useHariSekolah
 import useKeadaan from '../useKeadaan.js';
 import useTujuanLangkah from '../useTujuanLangkah.js';
 import { PONSEL, usePonsel } from '../umum/layar.js';
+import DialogUnduh from './DialogUnduh.jsx';
 
 const gayaTombol = {
   minHeight: 44, px: 2, whiteSpace: 'nowrap',
@@ -63,7 +63,7 @@ const KepalaHalaman = () => {
   const hariIni = useHariSekolah();
   const ponsel = usePonsel();
   const namaSekolah = useSelector(pilihNamaSekolah);
-  const [eksporBuka, setEksporBuka] = useState(false);
+  const [unduhBuka, setUnduhBuka] = useState(false);
   const { data: murid } = useQuery(jumlah('siswa'));
   const { data: kelas } = useQuery(jumlah('kelas'));
   const { data: guru } = useQuery(jumlah('guru'));
@@ -91,7 +91,7 @@ const KepalaHalaman = () => {
   const unduh = alasanUnduh ? (
     <Belum key="unduh" alasan={alasanUnduh} ikon={<IconFileDownload size={18} stroke={1.6} />}>{labelUnduh}</Belum>
   ) : (
-    <Button key="unduh" sx={netral} startIcon={<IconFileDownload size={18} stroke={1.6} />} onClick={() => setEksporBuka(true)}>
+    <Button key="unduh" sx={netral} startIcon={<IconFileDownload size={18} stroke={1.6} />} aria-haspopup="dialog" onClick={() => setUnduhBuka(true)}>
       {labelUnduh}
     </Button>
   );
@@ -137,7 +137,7 @@ const KepalaHalaman = () => {
       >
         {ponsel ? [utama, unduh, manual] : [unduh, manual, utama]}
       </Box>
-      {eksporBuka && <ExportLaporanKehadiranDialog open onClose={() => setEksporBuka(false)} />}
+      {unduhBuka && <DialogUnduh hariIni={hariIni} onTutup={() => setUnduhBuka(false)} />}
     </Box>
   );
 };

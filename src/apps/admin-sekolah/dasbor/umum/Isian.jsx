@@ -64,12 +64,15 @@ export const KartuPilih = ({ jenis = 'radio', nama, nilai, dipilih, onUbah, nona
       onChange={onUbah}
       sx={(t) => ({ width: 18, height: 18, m: 0, flex: 'none', accentColor: t.admin.warna.fokus })}
     />
-    <Box component="span" sx={{ flex: 1, minWidth: 0, opacity: nonaktif ? 0.55 : 1 }}>{children}</Box>
-    {keterangan && (
-      <Box component="span" sx={(t) => ({ fontSize: '14px', color: t.admin.warna.tinta500, whiteSpace: 'nowrap', [PONSEL]: { fontSize: '13px' } })}>
-        {keterangan}
-      </Box>
-    )}
+    {/* Keterangan turun ke baris kedua bila sempit, tanpa menambah tinggi kartu. */}
+    <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: '8px', lineHeight: keterangan ? 1.25 : 'inherit' }}>
+      <Box component="span" sx={{ opacity: nonaktif ? 0.55 : 1 }}>{children}</Box>
+      {keterangan && (
+        <Box component="span" sx={(t) => ({ fontSize: '13px', color: t.admin.warna.tinta500, whiteSpace: 'nowrap', [PONSEL]: { fontSize: '12px' } })}>
+          {keterangan}
+        </Box>
+      )}
+    </Box>
   </Box>
 );
 KartuPilih.propTypes = {
