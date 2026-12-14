@@ -147,7 +147,6 @@ describe('keputusan izin dan Urungkan', () => {
           post: (url, badan) => globalThis.__klien('post', url, badan),
         };`,
         'konteksToast\\.js$': 'export const useToast = () => (toast) => globalThis.__toast.push(toast);',
-        '(^|/)kueri\\.js$': "export const KUNCI_ANGKA = [['dasbor', 'ringkasan']];",
       },
     });
     hook = mod.hook.default;
@@ -176,9 +175,13 @@ describe('keputusan izin dan Urungkan', () => {
     globalThis.__statusKini = 'Menunggu';
     jawaban = (_cara, _url, badan) => ({ data: { msg: 'ok', data: { id: 1, status: badan.status } } });
     globalThis.__klien = async (cara, url, badan) => { kirim.push([cara, url, badan]); return jawaban(cara, url, badan); };
+    // Sesi baru per uji: kunci "hasil belum pasti" milik uji sebelumnya tidak terbawa.
+    naikkanGenerasiSesi();
     globalThis.__uji = {
       queryClient: {
         invalidateQueries: ({ queryKey }) => muat.push(queryKey.join('/')),
+        cancelQueries: async () => {},
+        getQueryState: () => undefined,
         setQueryData: (kunci, ubah) => tulis.push([kunci.join('/'), ubah([{ id: 1, status: 'Menunggu' }])]),
         isMutating: () => mutasiLain,
       },
@@ -219,7 +222,7 @@ describe('keputusan izin dan Urungkan', () => {
     assert.ok(!toast()[0].aksi);
     // Angka sidebar membaca daftar ini: tetap benar walau muat ulang berikutnya gagal.
     assert.deepEqual(tulis, [['perizinanSiswa', [{ id: 1, status: 'Disetujui' }]]]);
-    assert.deepEqual(muat, ['perizinanSiswa', 'dasbor/ringkasan']);
+    assert.deepEqual(muat, ['perizinanSiswa', 'perizinanSiswa/1', 'dasbor/ringkasan', 'dasbor/kehadiran', 'dasbor/peta', 'dasbor/sesi']);
   });
 
   it('temuan 7: token tidak masuk cache mutasi; "Urungkan" memanggil rute C1 tanpa mutasi', async () => {
@@ -250,7 +253,7 @@ describe('keputusan izin dan Urungkan', () => {
     jawaban = (cara) => {
       if (cara === 'put') return { data: { data: { id: 1, status: 'Disetujui', urungkan: C1 } } };
       coba += 1;
-      return coba === 1 ? galatHttp(429)() : { data: {} };
+      return coba === 1 ? galatHttp(429)() : { data: { data: { id: 1, status: 'Menunggu' } } };
     };
     const ambil = pasang();
     ambil().putuskan(butir, 'Disetujui');

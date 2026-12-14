@@ -8,6 +8,7 @@ import Alerts from "src/components/alerts/Alerts";
 import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import useKeputusanIzin, { analisisGalatKeputusan } from "src/hooks/useKeputusanIzin";
 import PerizinanPegawaiEditForm from "src/apps/admin-sekolah/perizinan-pegawai/Edit/PerizinanPegawaiEditForm";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchPerizinanPegawaiById = async (id) => {
   try {
@@ -88,6 +89,7 @@ const IsiPerizinanPegawaiEdit = ({ id }) => {
       setSuccess(response.data.msg || 'Perizinan berhasil diperbarui');
       queryClient.invalidateQueries({ queryKey: ['perizinanPegawai'] });
       queryClient.invalidateQueries({ queryKey: ['perizinanPegawai', id] });
+      muatUlangAngkaDasbor(queryClient);
       // Jawaban yang tiba sesudah halaman ditinggalkan tidak boleh menarik admin kembali ke daftar.
       if (!keputusan.terpasang()) return;
       timerPindahRef.current = setTimeout(() => {

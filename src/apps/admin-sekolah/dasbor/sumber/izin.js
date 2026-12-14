@@ -1,6 +1,7 @@
 // Antrean izin: daftar perizinan murid dan pegawai (bidang F), keputusan, alasan tolak, dan C1 (urungkan).
 // Semua aturan pengiriman keputusan ada di `kirimKeputusan`.
 import { teksServerAman } from '../../../../utils/hasilTidakPasti.js';
+import { galatSesiBerganti } from '../../../../utils/cacheSesi.js';
 import { teksDiajukan } from '../aturan/waktu.js';
 
 export const JENIS_IZIN = Object.freeze({
@@ -51,10 +52,10 @@ const sudahDiputuskan = (statusSekarang) => galatAntrean(
   { sudahDiputuskan: true, statusSekarang: statusSekarang ?? null },
 );
 
-async function pastikanMenunggu(klien, butir) {
+async function pastikanMenunggu(klien, butir, opsi) {
   let status;
   try {
-    status = (await klien.get(jalurIzin(butir.jenis, butir.id)))?.data?.data?.status;
+    status = (await klien.get(jalurIzin(butir.jenis, butir.id), opsi))?.data?.data?.status;
   } catch (galat) {
     // 429 dan semester kosong dibaca aturan keputusan yang sama dengan galat PUT.
     if (galat?.response?.status === 429 || galat?.response?.data?.kode === 'SEMESTER_AKTIF_BELUM_DIATUR') throw galat;
@@ -68,13 +69,20 @@ async function pastikanMenunggu(klien, butir) {
 /**
  * Baca ulang status, kirim dengan prasyarat, lalu cocokkan id dan status yang dikembalikan. Jawaban tanpa bukti
  * (kosong, halaman perantara, id lain) dilempar sebagai galat tanpa respons, yaitu "hasil belum pasti".
- * @returns {Promise<{data: object, urungkan: ?{token: string, sampai: string}}>}
+ *
+ * `sah` mengikat seluruh rangkaian pada sesi yang memulainya: diperiksa sesudah GET, dan diteruskan ke interceptor supaya
+ * token akun berikutnya tidak pernah menempel pada GET maupun PUT.
+ * @returns {Promise<{data: object, urungkan: ?{token: string, sampai: string}, batas: ?number}>} `batas`: tenggat
+ *   urungkan menurut jam perangkat
  */
-export async function kirimKeputusan(klien, butir, status, catatan) {
-  await pastikanMenunggu(klien, butir);
+export async function kirimKeputusan(klien, butir, status, catatan, sah = () => true) {
+  const opsi = { sesiMasihSama: sah };
+  await pastikanMenunggu(klien, butir, opsi);
+  if (!sah()) throw galatSesiBerganti();
+  const dikirimPada = Date.now();
   let jawaban;
   try {
-    jawaban = await klien.put(jalurIzin(butir.jenis, butir.id), badanKeputusan(status, catatan));
+    jawaban = await klien.put(jalurIzin(butir.jenis, butir.id), badanKeputusan(status, catatan), opsi);
   } catch (galat) {
     if (galat?.response?.data?.kode === 'SUDAH_DIPUTUSKAN') throw sudahDiputuskan(galat.response.data.status_sekarang);
     throw galat;
@@ -86,7 +94,11 @@ export async function kirimKeputusan(klien, butir, status, catatan) {
     if (STATUS_DIPUTUSKAN.includes(data.status)) throw sudahDiputuskan(data.status);
     throw new Error('Jawaban keputusan tidak dikenali.');
   }
-  return { data, urungkan: status === 'Disetujui' ? bacaUrungkan(jawaban.data) : null };
+  const urungkan = status === 'Disetujui' ? bacaUrungkan(jawaban.data) : null;
+  // Token tidak ikut hasil (cache mutasi), baik dikirim di luar `data` maupun tersemat di dalamnya.
+  const bersih = { ...data };
+  delete bersih.urungkan;
+  return { data: bersih, urungkan, batas: urungkan ? dikirimPada + lamaJendelaMs(data, urungkan.sampai) : null };
 }
 
 /**
@@ -101,11 +113,11 @@ export function teksDisetujui(butir, data) {
     : `Izin ${butir.nama} disetujui. Tidak ada jam mengajar yang diubah pada absensi.`;
 }
 
-/** Daftar mentah menjadi butir antrean; hanya yang Menunggu. */
-export function petakanIzin(jenis, baris) {
+/** Daftar mentah menjadi butir antrean; yang Menunggu, ditambah kunci di `tetap` (baris yang sedang menutup). */
+export function petakanIzin(jenis, baris, tetap) {
   const { nama } = JENIS_IZIN[jenis];
   return (Array.isArray(baris) ? baris : [])
-    .filter((izin) => izin?.status === 'Menunggu')
+    .filter((izin) => izin?.status === 'Menunggu' || (izin && tetap?.has(`${jenis}:${izin.id}`)))
     .map((izin) => ({
       kunci: `${jenis}:${izin.id}`,
       jenis,
@@ -146,6 +158,31 @@ export function bacaUrungkan(badan) {
   if (typeof urungkan?.token !== 'string' || !urungkan.token) return null;
   if (Number.isNaN(Date.parse(urungkan.sampai))) return null;
   return { token: urungkan.token, sampai: urungkan.sampai };
+}
+
+/**
+ * Lama jendela menurut server (`sampai` dikurangi waktu keputusan, keduanya jam server), tidak pernah lebih dari 30 detik.
+ * Dihitung dari SAAT DIKIRIM, yang selalu mendahului commit, jadi tombol tidak aktif sesudah server menutup jendelanya.
+ */
+export function lamaJendelaMs(data, sampai) {
+  const lama = Date.parse(sampai) - Date.parse(data?.updatedAt ?? '');
+  return Number.isFinite(lama) ? Math.min(Math.max(lama, 0), JENDELA_URUNGKAN_MS) : JENDELA_URUNGKAN_MS;
+}
+
+const BIDANG_KEPUTUSAN = ['status', 'catatan_admin', 'disetujui_oleh', 'disetujui_oleh_id', 'updatedAt'];
+
+/**
+ * Menulis jawaban keputusan ke daftar: status dan bidang keputusan sekaligus, hanya pada baris yang masih berstatus
+ * `statusLama`. Baris berstatus lain sudah dibaca dari server sesudahnya, jadi tidak dimundurkan.
+ */
+export function terapkanKeputusan(daftar, id, isi, statusLama) {
+  if (!Array.isArray(daftar)) return daftar;
+  return daftar.map((izin) => {
+    if (String(izin.id) !== String(id) || izin.status !== statusLama) return izin;
+    const baru = { ...izin };
+    for (const bidang of BIDANG_KEPUTUSAN) if (isi[bidang] !== undefined) baru[bidang] = isi[bidang];
+    return baru;
+  });
 }
 
 const PESAN_URUNGKAN = Object.freeze({

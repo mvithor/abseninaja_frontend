@@ -10,10 +10,22 @@ import { PONSEL } from './layar.js';
 
 const Toast = ({ toast, onTutup }) => {
   const [dijeda, setDijeda] = useState(false);
-  const sisaRef = useRef(LAMA_TOAST_MS);
-  const galat = toast.jenis === 'galat';
   const sampai = toast.aksi?.sampai;
+  const mulaiAksi = toast.aksi?.mulai;
+  // Aksi yang baru boleh dipakai nanti (`Retry-After`) menahan toast sampai sesudah aksinya aktif.
+  const [lama] = useState(() => (mulaiAksi
+    ? Math.max(LAMA_TOAST_MS, Math.min(mulaiAksi - Date.now() + LAMA_TOAST_MS, sampai - Date.now()))
+    : LAMA_TOAST_MS));
+  const sisaRef = useRef(lama);
+  const galat = toast.jenis === 'galat';
   const [lewat, setLewat] = useState(false);
+  const [menunggu, setMenunggu] = useState(() => Boolean(mulaiAksi) && mulaiAksi > Date.now());
+
+  useEffect(() => {
+    if (!menunggu) return undefined;
+    const pengatur = setTimeout(() => setMenunggu(false), Math.max(0, mulaiAksi - Date.now()));
+    return () => clearTimeout(pengatur);
+  }, [menunggu, mulaiAksi]);
 
   // Aksi bertenggat (Urungkan) hilang begitu jendela server habis, walau toast ditahan kursor.
   useEffect(() => {
@@ -56,6 +68,7 @@ const Toast = ({ toast, onTutup }) => {
             size="small"
             variant="text"
             sx={{ ml: -1, mt: 0.25 }}
+            disabled={menunggu}
             onClick={() => {
               onTutup(toast.id);
               toast.aksi.jalankan();
@@ -73,7 +86,7 @@ const Toast = ({ toast, onTutup }) => {
         sx={(t) => ({
           position: 'absolute', left: 0, bottom: 0, height: 3, width: '100%', bgcolor: 'primary.main', transformOrigin: 'left',
           '@keyframes habisToast': { from: { transform: 'scaleX(1)' }, to: { transform: 'scaleX(0)' } },
-          animation: t.admin?.kurangiGerak ? 'none' : `habisToast ${LAMA_TOAST_MS}ms linear forwards`,
+          animation: t.admin?.kurangiGerak ? 'none' : `habisToast ${lama}ms linear forwards`,
           animationPlayState: dijeda ? 'paused' : 'running',
         })}
       />

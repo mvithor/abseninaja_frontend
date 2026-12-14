@@ -41,5 +41,4 @@ export const kueriPeta = (hariIni) => ({
   queryKey: ['dasbor', 'peta', hariIni], queryFn: () => ambilPeta(axiosInstance), staleTime: 300_000, retry: ulangiMuat,
 });
 
-/** Yang berubah sesudah keputusan izin; pemulihan absensi juga dapat mengubah keterisian sesi. */
-export const KUNCI_ANGKA = Object.freeze([['dasbor', 'ringkasan'], ['dasbor', 'kehadiran'], ['dasbor', 'peta'], ['dasbor', 'sesi']]);
+export { KUNCI_ANGKA } from '../kunciAngkaDasbor.js';

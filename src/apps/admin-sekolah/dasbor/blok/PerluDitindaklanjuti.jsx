@@ -141,7 +141,13 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
     : [];
   const keputusan = useKeputusanAntrean(
     murid.data && pegawai.data ? [...izinMurid, ...izinPegawai].map((b) => b.kunci).join('|') : null,
+    { murid: murid.dataUpdatedAt, pegawai: pegawai.dataUpdatedAt },
   );
+  // Baris yang sedang menutup tetap di tempatnya (tidak dihitung) sampai animasinya selesai.
+  const sedangMenutup = new Set(keputusan.menutup);
+  const selesai = (b) => keputusan.tersimpan(b.kunci) || sedangMenutup.has(b.kunci);
+  const tampilMurid = petakanIzin('murid', murid.data, sedangMenutup);
+  const tampilPegawai = petakanIzin('pegawai', pegawai.data, sedangMenutup);
 
   // Dialog tolak usang: izinnya sudah tidak Menunggu (diputuskan di tempat lain) selagi dialog terbuka.
   const tolakUsang = Boolean(tolak && murid.data && pegawai.data && !keputusan.sibuk && !keputusan.tersimpan(tolak.kunci)
@@ -152,17 +158,16 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
     toast({ jenis: 'galat', judul: 'Izin sudah diputuskan', teks: `Pengajuan ${tolak.nama} tidak lagi menunggu keputusan.` });
   }, [tolakUsang, tolak, toast]);
 
-  const izin = urutkanIzin([...izinMurid, ...izinPegawai]);
   const kelompok = {
-    semua: [...izin, ...sesiBelum],
-    murid: urutkanIzin(izinMurid),
-    pegawai: urutkanIzin(izinPegawai),
+    semua: [...urutkanIzin([...tampilMurid, ...tampilPegawai]), ...sesiBelum],
+    murid: urutkanIzin(tampilMurid),
+    pegawai: urutkanIzin(tampilPegawai),
     sesi: sesiBelum,
   };
   const siap = { murid: Boolean(murid.data), pegawai: Boolean(pegawai.data), sesi: sesiSiap };
   const adaData = siap.murid || siap.pegawai || siap.sesi;
   // Baris yang sudah diputuskan tidak ikut dihitung walaupun daftarnya belum dimuat ulang.
-  const hitung = (nama) => kelompok[nama].filter((b) => !keputusan.tersimpan(b.kunci)).length;
+  const hitung = (nama) => kelompok[nama].filter((b) => !selesai(b)).length;
   const TAB = [
     ['semua', 'Semua', adaData],
     ['murid', JENIS_IZIN.murid.judul, siap.murid],
@@ -228,11 +233,11 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
         {tampil.map((b) => (b.status === 'belum_diisi'
           ? <BarisSesi key={b.kunci} sesi={b} onLihat={onLihatSesi} />
           : (
-            <Collapse key={b.kunci} in={!keputusan.tersimpan(b.kunci)} timeout={TUTUP_BARIS_MS} unmountOnExit component="div">
+            <Collapse key={b.kunci} in={!selesai(b)} timeout={TUTUP_BARIS_MS} unmountOnExit component="div">
               <BarisIzin
                 butir={b}
-                keterangan={keteranganIzin(b, zona, sekarang)}
-                nonaktif={keputusan.nonaktif}
+                keterangan={[keteranganIzin(b, zona, sekarang), keputusan.belumPasti(b.kunci) && 'menunggu kepastian hasil'].filter(Boolean).join(' · ')}
+                nonaktif={keputusan.nonaktif || keputusan.belumPasti(b.kunci)}
                 onSetujui={(x) => keputusan.putuskan(x, 'Disetujui')}
                 onTolak={(x) => { keputusan.tutupPesan(); setTolak(x); }}
                 onRincian={setRincian}
@@ -251,7 +256,7 @@ const PerluDitindaklanjuti = ({ onLihatSesi }) => {
           butir={tolak}
           sibuk={keputusan.sibuk}
           galatKirim={keputusan.pesan?.teks}
-          jeda={keputusan.jeda}
+          jeda={keputusan.jeda || keputusan.belumPasti(tolak.kunci)}
           onBatal={() => setTolak(null)}
           onKirim={(catatan) => keputusan.putuskan(tolak, 'Ditolak', catatan, () => setTolak(null))}
         />

@@ -57,6 +57,7 @@ before(async () => {
     modul[`form${Nama}`] = `src/apps/admin-sekolah/perizinan-${jenis}/Edit/Perizinan${Nama}EditForm.jsx`;
   }
   modul.antrean = 'src/apps/admin-sekolah/dasbor/blok/PerluDitindaklanjuti.jsx';
+  modul.sesi = 'src/utils/cacheSesi.js';
   m = await muatModulUji(modul, {
     tiruan: {
       'konteksToast\\.js$': 'export const useToast = () => () => {};',
@@ -164,6 +165,8 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
     const butirJenis = jenis === 'siswa' ? 'murid' : 'pegawai';
 
     async function siap() {
+      // Sesi baru per uji: kunci "hasil belum pasti" milik uji sebelumnya tidak terbawa.
+      m.sesi.naikkanGenerasiSesi();
       // Hanya daftar jenis yang diuji yang berisi; yang lain kosong supaya urutan baris pasti.
       const asli = globalThis.__baris;
       const lain = `/api/v1/admin-sekolah/perizinan-${jenis === 'siswa' ? 'pegawai' : 'siswa'}`;

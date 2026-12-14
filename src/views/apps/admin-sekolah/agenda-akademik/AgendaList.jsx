@@ -7,7 +7,7 @@ import {
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { IconPlus } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
@@ -20,6 +20,7 @@ import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import useSimpanTerkunci from 'src/apps/agenda-akademik/useSimpanTerkunci';
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import {
   PESAN_MUAT_GAGAL, ambilAgenda, ambilKalender, ambilSasaran, kirimAgenda, kunciAgendaAdmin, kunciKalenderAdmin,
   kunciSasaranAgenda, ulangiMuat,
@@ -124,11 +125,14 @@ export const DaftarAgenda = ({ userId }) => {
     retry: ulangiMuat,
   });
 
+  const queryClient = useQueryClient();
   const { kirim, mengirim, kunci } = useSimpanTerkunci({
     namaKunci: namaKunciAgenda(userId),
     daftarKunciKueri: [kunciAgendaAdmin(userId), kunciKalenderAdmin(userId)],
     mutationFn: (permintaan) => kirimAgenda(axiosInstance, permintaan),
     onBerhasil: (jawaban, permintaan) => {
+      // Agenda dapat mengubah absensi, jadi angka dan peta dasbor ikut usang.
+      muatUlangAngkaDasbor(queryClient);
       setAkanDihapus(null);
       setMenungguAlasan(null);
       setDialog(null);
