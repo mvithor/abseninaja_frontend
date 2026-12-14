@@ -10,6 +10,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { isiKacaRingan } from "src/components/glass/glassGaya";
+import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
 
 const SlotRow = ({
   namaHari,
@@ -70,6 +71,13 @@ const SlotRow = ({
           })}
         </CustomSelect>
       </Grid>
+
+      {/* Jam non-KBM: jelaskan mengapa offering dan guru tidak ada */}
+      {kategori && !isKBM && (
+        <Grid size={{ xs: 12, sm: 8 }}>
+          <KeteranganNonKbm />
+        </Grid>
+      )}
 
       {/* Offering */}
       {isKBM && (

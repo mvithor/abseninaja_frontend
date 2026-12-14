@@ -16,6 +16,7 @@ import { useEffect, useMemo } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
 
 const fetcher = async (url) => (await axiosInstance.get(url)).data.data;
 const strEq = (a, b) => String(a ?? "") === String(b ?? "");
@@ -170,6 +171,13 @@ const JadwalMapelEditForm = ({
             }
           />
         </Grid>
+
+        {/* Jam non-KBM: jelaskan mengapa offering dan guru tidak ada */}
+        {kategori && !isKBM && (
+          <Grid size={{ xs: 12 }}>
+            <KeteranganNonKbm />
+          </Grid>
+        )}
 
         {/* Offering (KBM only) */}
         {isKBM && (
