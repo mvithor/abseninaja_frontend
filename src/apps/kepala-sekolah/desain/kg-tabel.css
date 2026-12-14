@@ -12,3 +12,5 @@
 .kp.kg-hal .kg-main .kt{border:0;padding:0;background:none;box-shadow:none}
 .kp.kg-hal .kg-rk{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:8px;background:var(--kb);font-weight:600}
 .kp.kg-hal .MuiTableCell-root .kg-bar{margin:4px 0;max-width:150px}
+.kp.kg-hal .kg-main .kg-ctl{display:flex;flex-wrap:nowrap;align-items:center;gap:12px}
+.kp.kg-hal .kg-main .kg-ctl>*:first-child{min-width:210px}

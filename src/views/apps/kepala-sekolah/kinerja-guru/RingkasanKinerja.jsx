@@ -7,6 +7,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import { infoGalatKinerja, opsiKepatuhan, opsiPerangkatAjar, opsiPeringkat, opsiTugasPenilaian } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunKepatuhan, susunPerangkatAjar, susunPeringkat, susunTugasPenilaian } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
+import { tanggalTampil } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { susunGabungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import { angkaStrip, masukanPeringkat } from './aturanStrip';
@@ -59,7 +60,7 @@ const RingkasanKinerja = ({ userId, hariIni, zona, jabatanKecil, rentang, onTab 
         <span className="tx">
           <small>Nilai rata-rata gabungan</small>
           <b>{a.rata === null ? '-' : a.rata.toLocaleString('id-ID')}<em> dari 100</em></b>
-          <span>{a.terperingkat === null ? 'Belum ada data peringkat' : `${a.terperingkat} guru terperingkat`}</span>
+          <span>{a.terperingkat === null ? 'Belum ada data peringkat' : [`${a.terperingkat} guru terperingkat`, a.periode?.dari && a.periode?.sampai && `${tanggalTampil(a.periode.dari)} sampai ${tanggalTampil(a.periode.sampai)}`].filter(Boolean).join(', ')}</span>
         </span>
       </button>
       <div className="kh-side">

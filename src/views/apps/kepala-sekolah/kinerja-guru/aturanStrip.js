@@ -20,6 +20,7 @@ export function angkaStrip({ peringkat, gabungan, kepatuhan, perangkat, tugas })
   return {
     rata: gabungan?.rata ?? null,
     terperingkat: peringkat?.keadaan === 'ada' ? peringkat.jumlahTerperingkat : null,
+    periode: peringkat?.periode ?? null,
     keterisian: isi.length ? satu(jumlah(isi.map((k) => k.nilai)) / isi.length) : null,
     kepatuhan: wajib > 0 ? satu((jumlah(slot.map((b) => b.absensi + b.jurnal)) / wajib) * 100) : null,
     kepatuhanLibur: kepatuhan?.keadaan === 'libur',

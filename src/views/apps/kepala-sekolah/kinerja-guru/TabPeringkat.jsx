@@ -178,6 +178,7 @@ export const IsiPeringkat = ({
   isi, gabungan, halaman, memuat, onHalaman,
 }) => (
   <>
+    <p className="kx-sb" style={{ margin: '0 0 16px' }}>Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final.</p>
     {isi.keadaan === 'ada' && gabungan && <SebaranNilai gabungan={gabungan} />}
     {isi.keadaan !== 'ada' && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT[isi.keadaan]}</Alert>}
     {isi.keadaan === 'ada' && (
@@ -225,25 +226,24 @@ const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil }) => {
 
   return (
     <Box ref={wadah}>
-      <div className="kx-hd">
-        <div><p className="kx-sb">Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final.</p></div>
-        <div className="kg-ctl">
-          <Dropdown
-            id="peringkat-komponen" label="Peringkat menurut" nonaktif={terkunci}
-            teks={komponenTampil(KOMPONEN_PERINGKAT).find((k) => k.nilai === komponen)?.label ?? 'Nilai gabungan'}
-            opsi={komponenTampil(KOMPONEN_PERINGKAT).map((k) => ({ nilai: k.nilai, teks: k.label, dipilih: k.nilai === komponen }))}
-            onPilih={(v) => { setKomponen(komponenAman(v)); setHalaman(1); }}
-          />
-          <div className="kx-seg" role="group" aria-label="Urutan">
-            {URUTAN_PERINGKAT.filter((u) => u.nilai !== 'nama').map((u) => (
-              <button type="button" key={u.nilai} aria-pressed={urutan === u.nilai} disabled={terkunci} onClick={() => { setUrutan(urutanAman(u.nilai)); setHalaman(1); }}>{u.label}</button>
-            ))}
-          </div>
-        </div>
-      </div>
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
         judul="Peringkat guru"
+        aksi={(
+          <div className="kg-ctl">
+            <Dropdown
+              id="peringkat-komponen" label="Peringkat menurut" nonaktif={terkunci}
+              teks={komponen === 'gabungan' ? 'Nilai gabungan' : komponenTampil(KOMPONEN_PERINGKAT).find((k) => k.nilai === komponen)?.label}
+              opsi={komponenTampil(KOMPONEN_PERINGKAT).map((k) => ({ nilai: k.nilai, teks: k.nilai === 'gabungan' ? 'Nilai gabungan' : k.label, dipilih: k.nilai === komponen }))}
+              onPilih={(v) => { setKomponen(komponenAman(v)); setHalaman(1); }}
+            />
+            <div className="kx-seg" role="group" aria-label="Urutan">
+              {URUTAN_PERINGKAT.filter((u) => u.nilai !== 'nama').map((u) => (
+                <button type="button" key={u.nilai} aria-pressed={urutan === u.nilai} disabled={terkunci} onClick={() => { setUrutan(urutanAman(u.nilai)); setHalaman(1); }}>{u.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
         kueri={kueri}
         cakupan={CAKUPAN_KINERJA.peringkat}
         kontrolDiTab
