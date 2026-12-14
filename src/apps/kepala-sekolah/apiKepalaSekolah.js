@@ -43,11 +43,13 @@ export function kunciPerhatian(userId, masukan) {
   return [AKAR, userId, 'perlu-perhatian', p.jenis, p.dari ?? null, p.sampai ?? null, p.limit, p.halaman];
 }
 /**
- * Kunci yang memuat NAMA murid: daftar perlu perhatian dan riwayat tindak lanjut. Hanya dua keluarga ini yang membawa nama;
- * ringkasan, tren, dan per kelas berisi hitungan. `userId` undefined berlaku untuk semua id.
+ * Kunci yang memuat NAMA murid: daftar perlu perhatian, riwayat tindak lanjut, dan rincian Sesi Mengajar
+ * (sesi/apiSesiKepsek.js). Ringkasan, tren, per kelas, dan daftar sesi tidak memuat nama murid. `userId` undefined berlaku
+ * untuk semua id.
  */
 export const adalahKunciDaftarBernama = (kunci, userId) => (
-  Array.isArray(kunci) && kunci[0] === AKAR && (kunci[2] === 'perlu-perhatian' || kunci[2] === 'riwayat')
+  Array.isArray(kunci) && kunci[0] === AKAR
+  && (kunci[2] === 'perlu-perhatian' || kunci[2] === 'riwayat' || (kunci[2] === 'sesi' && kunci[4] === 'rincian'))
   && (userId === undefined || kunci[1] === userId)
 );
 /** Awalan semua halaman riwayat satu murid. */
