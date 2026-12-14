@@ -6,6 +6,8 @@
 .kp{font:400 14px/1.6 'Open Sans',sans-serif;color:var(--t9)}
 .kp *{box-sizing:border-box}
 .kp [hidden]{display:none!important}
+.kp .kp-hal{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--gr)}
+.kp .kp-hal p{margin:0}
 .kp button{font-family:inherit;cursor:pointer}
 .kp a{color:inherit;text-decoration:none}
 .kp :focus-visible{outline:2px solid var(--m500);outline-offset:2px}

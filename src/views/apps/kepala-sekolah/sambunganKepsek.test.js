@@ -488,10 +488,10 @@ describe('Murid Perlu Perhatian', () => {
       cariSemua(layar.render(), (el, n) => n === 'PemilihTanggal' && el.props.name === nama)[0].props.onChange(new Date(t, b - 1, h));
     };
     isi('dari', '2026-12-01');
-    assert.equal(tombol(layar.render(), 'Terapkan rentang').props.disabled, true);
+    assert.equal(tombol(layar.render(), 'Terapkan').props.disabled, true);
     assert.equal(klien.panggilan.length, 0);
     isi('sampai', '2026-12-10');
-    const terapkan = tombol(layar.render(), 'Terapkan rentang');
+    const terapkan = tombol(layar.render(), 'Terapkan');
     assert.equal(terapkan.props.disabled, false);
     terapkan.props.onClick();
     layar.render();
@@ -501,14 +501,14 @@ describe('Murid Perlu Perhatian', () => {
     }]);
     // Rentang terlalu panjang.
     isi('dari', '2025-01-01');
-    assert.equal(tombol(layar.render(), 'Terapkan rentang').props.disabled, true);
+    assert.equal(tombol(layar.render(), 'Terapkan').props.disabled, true);
     layar.bongkar();
   });
 
   it('daftar kosong menampilkan teks baku', async () => {
     const { layar } = siapkan({ [JALUR.perhatian]: jawab([], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
     await tunggu(layar.klien);
-    assert.ok(teksSemua(layar.render()).some((t) => /Tidak ada murid pada daftar ini/.test(t)));
+    assert.ok(cariSemua(layar.render(), (el) => el.type === 'b').some((el) => /Tidak ada murid pada daftar ini/.test(teksPohon(el))));
     layar.bongkar();
   });
 
@@ -531,8 +531,9 @@ describe('Murid Perlu Perhatian', () => {
     const { layar } = siapkan();
     await tunggu(layar.klien);
     const pohon = layar.render();
-    assert.ok(teksSemua(pohon).includes('Isi kasus BK tidak ditampilkan di sini. Hanya hitungan.'));
-    const semua = [...teksSemua(pohon, 'Button'), ...teksSemua(pohon)].join(' ');
+    const teksElemen = cariSemua(pohon, (el) => typeof el.type === 'string').map((el) => teksPohon(el));
+    assert.ok(teksElemen.includes('Isi kasus BK tidak ditampilkan di sini. Hanya hitungan.'));
+    const semua = [...teksSemua(pohon, 'Button'), ...teksElemen].join(' ');
     assert.doesNotMatch(semua, /ekspor|unduh|download|peringkat/i);
     layar.bongkar();
   });
@@ -1203,7 +1204,7 @@ describe('batas halaman 1000 (temuan 8)', () => {
     layar.render();
     await tunggu(layar.klien);
     const pohon = layar.render();
-    assert.ok(teksSemua(pohon).includes('Halaman 1000'));
+    assert.ok(cariSemua(pohon, (el) => el.type === 'p').some((el) => teksPohon(el) === 'Halaman 1000'));
     assert.equal(tombol(pohon, 'Berikutnya').props.disabled, true);
     layar.bongkar();
   });
@@ -1547,7 +1548,7 @@ describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', ()
     buatKlien({ [JALUR.perhatian]: jawab([murid(1, { jumlah: 4, hari_sekolah: 20, bulan: '2026-12-01', persen_alpa: 20 })], { jenis: 'tinggi', halaman: 1, ada_halaman_berikutnya: false }) });
     const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 1, search: '?jenis=tinggi' });
     await tunggu(layar.klien);
-    const sel = cariSemua(layar.render(), (_el, n) => n === 'TableCell').map((el) => teksPohon(el));
+    const sel = cariSemua(layar.render(), (el) => el.props.className === 'ph-ev').map((el) => teksPohon(el));
     assert.ok(sel.some((t) => t.includes('4 dari 20 hari sekolah') && t.includes('Des 2026')), sel.join(' | '));
     assert.ok(!sel.some((t) => t.includes('2026-12-01')));
     layar.bongkar();
@@ -1565,7 +1566,7 @@ describe('label jabatan dan nama sekolah (SS-W)', () => {
     for (const [bentuk, , kecil] of KASUS) {
       buatKlien({ [JALUR.perhatian]: jawab([], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
       const a = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: bentuk } });
-      assert.equal(cariNama(a.render(), 'PageContainer').props.description, `Daftar murid yang perlu perhatian ${kecil}`, String(bentuk));
+      assert.equal(cariNama(a.render(), 'HalamanKepsek').props.keterangan, `Daftar murid yang perlu perhatian ${kecil}`, String(bentuk));
       a.bongkar();
       const b = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: bentuk } });
       assert.equal(cariNama(b.render(), 'PageContainer').props.description, `Arti angka dan asal data dashboard ${kecil}`);
