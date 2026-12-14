@@ -1,6 +1,7 @@
 // Murid Perlu Perhatian menurut rancangan: tiga daftar (absen beruntun, absen tinggi, terlambat berulang), satu halaman
 // (25 baris) per panggilan, dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
-// "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari menunggu K1.
+// "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari datang dari ringkasan tanpa
+// nama. Daftar tidak bisa disaring menurut status di server, jadi saringan status rancangan tidak digambar.
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
@@ -10,7 +11,7 @@ import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatP
 import axiosInstance from 'src/utils/axiosInstance';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import {
-  OPSI_KUERI_NAMA, ambilPerhatian, kunciPerhatian, pesanGalatKueri,
+  OPSI_KUERI, OPSI_KUERI_NAMA, ambilHitunganPerhatian, ambilPerhatian, kunciHitunganPerhatian, kunciPerhatian, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
@@ -24,6 +25,9 @@ import { geserTanggal, inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import KartuDashboard from 'src/apps/kepala-sekolah/desain/KartuDashboard';
+import RingkasanHitungan from 'src/apps/kepala-sekolah/perhatian/RingkasanHitungan';
+import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
+import { susunHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/ph.css';
@@ -78,7 +82,14 @@ export const MuridPerluPerhatianPage = () => {
     enabled: aktif,
     ...OPSI_KUERI_NAMA,
   });
-  useArahkanBilaTerlarang(daftar.error);
+  const ringkas = useQuery({
+    queryKey: kunciHitunganPerhatian(userId, rentang),
+    queryFn: ({ signal }) => ambilHitunganPerhatian(axiosInstance, rentang, signal),
+    enabled: aktif,
+    ...OPSI_KUERI,
+  });
+  useArahkanBilaTerlarang(daftar.error, ringkas.error);
+  const hitungan = ringkas.data ? susunHitungan(ringkas.data.data) : null;
   // Daftar lama tidak dirender bersama pesan galat (mis. audit akses gagal): nama tidak ditampilkan.
   const isi = daftar.data && !daftar.isError ? susunDaftarPerhatian(daftar.data) : null;
 
@@ -189,7 +200,15 @@ export const MuridPerluPerhatianPage = () => {
 
         {berhasil && <Alert severity="success" role="status" onClose={() => setBerhasil('')}>{berhasil}</Alert>}
 
-        <div>
+        {ringkas.isError && (
+          <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => ringkas.refetch()}>Coba lagi</Button>}>
+            {`Hitungan belum dapat dimuat. ${pesanGalatKueri(ringkas)}`}
+          </Alert>
+        )}
+        {hitungan && <RingkasanHitungan hitungan={hitungan} />}
+
+        <div className={hitungan ? 'ph-ga' : undefined}>
+          <div className="ph-main">
           <Tabs
             value={jenis}
             onChange={ubahJenis}
@@ -202,7 +221,7 @@ export const MuridPerluPerhatianPage = () => {
               <Tab
                 key={j.nilai}
                 value={j.nilai}
-                label={j.label}
+                label={Number.isFinite(hitungan?.perJenis[j.nilai]) ? <>{j.label} <span className="ph-n">{hitungan.perJenis[j.nilai]}</span></> : j.label}
                 icon={<Ikon nama={IKON_JENIS[j.nilai]} s={18} w={1.8} />}
                 iconPosition="start"
                 id={`tab-perhatian-${j.nilai}`}
@@ -224,6 +243,8 @@ export const MuridPerluPerhatianPage = () => {
               {j.nilai === jenis && kartuHasil}
             </Box>
           ))}
+          </div>
+          {hitungan && <SisiPerhatian hitungan={hitungan} />}
         </div>
       </div>
 

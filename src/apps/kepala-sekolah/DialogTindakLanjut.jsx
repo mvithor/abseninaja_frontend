@@ -12,6 +12,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { muatUlangLaluBukaKunci, penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
   LIMIT_RIWAYAT, OPSI_KUERI_NAMA, ambilRiwayat, bacaGalat, kirimTindakLanjut, kunciDaftarPerhatian, kunciRiwayat, kunciRiwayatMurid,
+  kunciSemuaHitungan,
   pesanGalatKueri,
 } from './apiKepalaSekolah';
 import {
@@ -132,6 +133,7 @@ const DialogTindakLanjut = ({
       setHalaman(1);
       // Daftar perlu perhatian ikut disegarkan (status terakhir murid); kegagalannya tidak menahan kunci.
       qc.invalidateQueries({ queryKey: kunciDaftarPerhatian(userId) });
+      qc.invalidateQueries({ queryKey: kunciSemuaHitungan(userId) });
     },
   });
 

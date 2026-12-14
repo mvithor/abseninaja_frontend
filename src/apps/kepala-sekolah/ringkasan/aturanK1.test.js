@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { keteranganJumlah, susunPerKelas, susunTren } from '../aturanKepalaSekolah.js';
 import { muridHariIni } from './aturanRingkasan.js';
-import { garisMurid, jumlahHari, persenHadir, susunKelas, umurTertua } from './aturanK1.js';
+import { garisMurid, jumlahHari, persenHadir, susunHitungan, susunKelas, umurTertua } from './aturanK1.js';
 
 const HARI = { sifat: 'efektif', tanggal: '2026-12-15' };
 
@@ -90,5 +90,19 @@ describe('angka sehari dari per kelas', () => {
   it('tanpa satu pun kelas berdata semuanya null', () => {
     const j = jumlahHari([]);
     assert.deepEqual([j.hadir, j.wajib, j.persen], [null, null, null]);
+  });
+});
+
+describe('hitungan perlu perhatian', () => {
+  it('status tindak lanjut, bagian yang sudah ditangani, dan hari paling banyak; yang tidak dikirim tetap null', () => {
+    const h = susunHitungan({
+      total_murid: 10, per_jenis: { beruntun: 3, tinggi: 4, terlambat: 5 },
+      tindak_lanjut: { BELUM: 4, DITERUSKAN_WALI_KELAS: 3, DITERUSKAN_BK: 1, SELESAI: 2 }, di_dua_daftar_atau_lebih: 2,
+      kelas_terbanyak: [{ kelas_id: 1, kelas: 'X A', jumlah: 4 }], pola_hari: [{ hari: 1, nama: 'Senin', jumlah: 9 }, { hari: 2, nama: 'Selasa', jumlah: 4 }], hari_sekolah_pola: 20,
+    });
+    assert.deepEqual([h.total, h.belum, h.diteruskan, h.bk, h.selesai, h.ganda, h.persenDitangani], [10, 4, 3, 1, 2, 2, 60]);
+    assert.equal(h.puncak.nama, 'Senin');
+    const kosong = susunHitungan({});
+    assert.deepEqual([kosong.total, kosong.belum, kosong.persenDitangani, kosong.puncak, kosong.kelas.length], [null, null, null, null, 0]);
   });
 });

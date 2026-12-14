@@ -37,6 +37,8 @@ export const kunciRingkasan = (userId) => [AKAR, userId, 'ringkasan'];
 export const kunciTren = (userId, hari) => [AKAR, userId, 'tren', hari];
 export const kunciPerKelas = (userId, tanggal) => [AKAR, userId, 'per-kelas', tanggal ?? 'hari-ini'];
 export const kunciPmb = (userId) => [AKAR, userId, 'pmb'];
+/** Awalan semua hitungan perlu perhatian (tanpa nama); disegarkan sesudah tindak lanjut disimpan. */
+export const kunciSemuaHitungan = (userId) => [AKAR, userId, 'hitungan-perhatian'];
 export const kunciHitunganPerhatian = (userId, rentang) => [AKAR, userId, 'hitungan-perhatian', rentang?.dari ?? null, rentang?.sampai ?? null];
 /** Awalan semua daftar perlu perhatian milik pengguna (untuk invalidasi terarah). */
 export const kunciDaftarPerhatian = (userId) => [AKAR, userId, 'perlu-perhatian'];

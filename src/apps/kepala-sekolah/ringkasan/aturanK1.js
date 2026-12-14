@@ -77,3 +77,25 @@ export function jumlahHari(baris) {
     tanpa: (baris ?? []).length - isi.length, persen: persenHadir(hadir, wajib),
   };
 }
+
+/** GET /murid/perlu-perhatian/ringkasan. */
+export function susunHitungan(data) {
+  const angka = (n) => (Number.isFinite(n) ? n : null);
+  const tl = data?.tindak_lanjut ?? {};
+  const [total, belum] = [angka(data?.total_murid), angka(tl.BELUM)];
+  const pola = (data?.pola_hari ?? []).map((h) => ({ hari: h.hari, nama: h.nama ?? '-', jumlah: angka(h.jumlah) }));
+  return {
+    total,
+    perJenis: data?.per_jenis ?? {},
+    belum,
+    diteruskan: angka(tl.DITERUSKAN_WALI_KELAS),
+    bk: angka(tl.DITERUSKAN_BK),
+    selesai: angka(tl.SELESAI),
+    ganda: angka(data?.di_dua_daftar_atau_lebih),
+    persenDitangani: total > 0 && belum !== null ? Math.round(((total - belum) / total) * 100) : null,
+    kelas: (data?.kelas_terbanyak ?? []).map((k) => ({ kunci: k.kelas_id, kelas: k.kelas ?? '-', jumlah: angka(k.jumlah) })),
+    pola,
+    puncak: pola.reduce((m, h) => (h.jumlah > 0 && (!m || h.jumlah > m.jumlah) ? h : m), null),
+    hariPola: angka(data?.hari_sekolah_pola),
+  };
+}
