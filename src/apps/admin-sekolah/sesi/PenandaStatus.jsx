@@ -1,4 +1,4 @@
-// Lencana status sesi (kelas .sxt rancangan). `teks` mengganti label bawaan (mis. "Sekarang, 11:30"); `kecil` = .xs.
+// Lencana status sesi (kelas .sxt rancangan). `teks` dan `ikon` mengganti bawaan (mis. "Sekarang, 11:30"); `kecil` = .xs.
 import PropTypes from 'prop-types';
 import { Box } from '@mui/material';
 import { IconCircleCheck, IconClock, IconUserX } from '@tabler/icons-react';
@@ -22,10 +22,10 @@ const warnaJenis = (t, jenis) => {
   }[jenis];
 };
 
-const PenandaStatus = ({ status, teks, kecil = false }) => {
+const PenandaStatus = ({ status, teks, ikon, kecil = false }) => {
   const { label, jenis } = rupaStatus(status);
   // "Guru berhalangan" sewarna dengan "Guru nonaktif", tetapi berikon sendiri.
-  const Ikon = status === 'guru_berhalangan' ? IkonBerhalangan : IKON[jenis];
+  const Ikon = ikon ?? (status === 'guru_berhalangan' ? IkonBerhalangan : IKON[jenis]);
   return (
     <Box
       component="span"
@@ -44,6 +44,8 @@ const PenandaStatus = ({ status, teks, kecil = false }) => {
   );
 };
 
-PenandaStatus.propTypes = { status: PropTypes.string.isRequired, teks: PropTypes.string, kecil: PropTypes.bool };
+PenandaStatus.propTypes = {
+  status: PropTypes.string.isRequired, teks: PropTypes.string, ikon: PropTypes.elementType, kecil: PropTypes.bool,
+};
 
 export default PenandaStatus;

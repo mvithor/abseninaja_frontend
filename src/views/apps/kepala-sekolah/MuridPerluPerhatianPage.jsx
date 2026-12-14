@@ -1,18 +1,17 @@
-// Murid Perlu Perhatian (K3, paket DK-A): tiga daftar (absen beruntun, absen tinggi, terlambat berulang), satu halaman
-// (25 baris) per panggilan, dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor.
+// Murid Perlu Perhatian menurut rancangan: tiga daftar (absen beruntun, absen tinggi, terlambat berulang), satu halaman
+// (25 baris) per panggilan, dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
+// "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari datang dari ringkasan tanpa
+// nama. Daftar tidak bisa disaring menurut status di server, jadi saringan status rancangan tidak digambar.
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import {
-  Alert, Box, Button, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, Typography,
-} from '@mui/material';
-import PageContainer from 'src/components/container/PageContainer';
+import { Alert, Box, Button, Dialog, Tab, Tabs } from '@mui/material';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import axiosInstance from 'src/utils/axiosInstance';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import {
-  OPSI_KUERI_NAMA, ambilPerhatian, kunciPerhatian, pesanGalatKueri,
+  OPSI_KUERI, OPSI_KUERI_NAMA, ambilHitunganPerhatian, ambilPerhatian, kunciHitunganPerhatian, kunciPerhatian, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
@@ -21,30 +20,37 @@ import {
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import useBuangDaftarBernamaSaatLepas from 'src/apps/kepala-sekolah/useBuangDaftarBernamaSaatLepas';
 import DialogTindakLanjut from 'src/apps/kepala-sekolah/DialogTindakLanjut';
-import KartuDashboard from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
-import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import { geserTanggal, inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import KartuDashboard from 'src/apps/kepala-sekolah/desain/KartuDashboard';
+import RingkasanHitungan from 'src/apps/kepala-sekolah/perhatian/RingkasanHitungan';
+import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
+import { susunHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/ph.css';
 
 const BANTU_PRIVASI = 'Isi kasus BK tidak ditampilkan di sini. Hanya hitungan.';
 const KOSONG = 'Tidak ada murid pada daftar ini untuk rentang yang dipilih.';
 
+const IKON_JENIS = Object.freeze({ beruntun: 'cal', tinggi: 'chart', terlambat: 'clock' });
+/** Warna lencana rancangan menurut warna status dari aturan. */
+const NADA = Object.freeze({ warning: 'w', info: 'n', success: 'g' });
+const HARI_PRESET = [7, 14, 30, 60];
+
 const StatusTindakLanjut = ({ baris }) => (
-  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-    <ChipTema label={baris.statusLabel} warna={baris.statusWarna} />
-    {baris.tanggalTindakLanjut && (
-      <Typography variant="caption" color="text.secondary">{tanggalTampil(baris.tanggalTindakLanjut)}</Typography>
-    )}
-  </Box>
+  <span className="ph-tgw">
+    <span className={`ph-tg ${NADA[baris.statusWarna] ?? 'n'}`}>{baris.statusLabel}</span>
+    {baris.tanggalTindakLanjut && <small>{tanggalTampil(baris.tanggalTindakLanjut)}</small>}
+  </span>
 );
 
 const TombolBuka = ({ baris, onBuka }) => (
-  <Button
-    size="small"
-    variant="outlined"
-    onClick={(e) => onBuka(baris, e.currentTarget)}
-    aria-label={`Tindak lanjut ${baris.nama}`}
-  >
+  <button type="button" className="bt ph-bt" onClick={(e) => { e.stopPropagation(); onBuka(baris, e.currentTarget); }} aria-label={`Tindak lanjut ${baris.nama}`}>
     Tindak lanjut
-  </Button>
+  </button>
 );
 
 export const MuridPerluPerhatianPage = () => {
@@ -57,6 +63,8 @@ export const MuridPerluPerhatianPage = () => {
   const [halaman, setHalaman] = useState(1);
   const [draf, setDraf] = useState({ dari: null, sampai: null });
   const [rentang, setRentang] = useState(null);
+  const [periode, setPeriode] = useState('bawaan');
+  const [dialogRentang, setDialogRentang] = useState(false);
   // Murid dipertahankan selama dialog menutup supaya isinya tidak berkedip; `terbuka` yang menentukan tampil.
   const [murid, setMurid] = useState(null);
   const [terbuka, setTerbuka] = useState(false);
@@ -74,7 +82,14 @@ export const MuridPerluPerhatianPage = () => {
     enabled: aktif,
     ...OPSI_KUERI_NAMA,
   });
-  useArahkanBilaTerlarang(daftar.error);
+  const ringkas = useQuery({
+    queryKey: kunciHitunganPerhatian(userId, rentang),
+    queryFn: ({ signal }) => ambilHitunganPerhatian(axiosInstance, rentang, signal),
+    enabled: aktif,
+    ...OPSI_KUERI,
+  });
+  useArahkanBilaTerlarang(daftar.error, ringkas.error);
+  const hitungan = ringkas.data ? susunHitungan(ringkas.data.data) : null;
   // Daftar lama tidak dirender bersama pesan galat (mis. audit akses gagal): nama tidak ditampilkan.
   const isi = daftar.data && !daftar.isError ? susunDaftarPerhatian(daftar.data) : null;
 
@@ -98,119 +113,145 @@ export const MuridPerluPerhatianPage = () => {
     const siap = rentangUntukKirim(draf, hariIni);
     if (!siap) return;
     setRentang(siap);
+    setPeriode('khusus');
+    setDialogRentang(false);
     setHalaman(1);
   };
-  const hapusRentang = () => { setDraf({ dari: null, sampai: null }); setRentang(null); setHalaman(1); };
+  const hapusRentang = () => { setDraf({ dari: null, sampai: null }); setRentang(null); setPeriode('bawaan'); setHalaman(1); };
+  /** Preset memakai hari kalender; "Rentang khusus" membuka dialognya. */
+  const pilihPeriode = (nilai) => {
+    if (nilai === 'khusus') { setDialogRentang(true); return; }
+    if (nilai === 'bawaan') { hapusRentang(); return; }
+    const hari = Number(nilai);
+    setDraf({ dari: null, sampai: null });
+    setRentang({ dari: geserTanggal(hariIni, 1 - hari), sampai: hariIni });
+    setPeriode(nilai);
+    setHalaman(1);
+  };
+  const opsiPeriode = [
+    { nilai: 'bawaan', teks: 'Rentang bawaan' },
+    ...HARI_PRESET.map((n) => ({ nilai: String(n), teks: `${n} hari terakhir` })),
+    {
+      nilai: 'khusus',
+      teks: periode === 'khusus' && rentang ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : 'Rentang khusus...',
+    },
+  ].map((o) => ({ ...o, dipilih: o.nilai === periode }));
 
+  const label = JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label ?? 'Daftar';
   const kartuHasil = (
-      <KartuDashboard
-        judul={JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label ?? 'Daftar'}
-        meta={daftar.data?.meta}
-        memuat={daftar.isLoading}
-        galat={pesanGalatKueri(daftar)}
-        onUlang={() => daftar.refetch()}
-        tinggiMuat={200}
-      >
-
-        {isi && semesterBelumDiatur(daftar.data.meta) && (
-          <Alert severity="info" sx={{ mb: 2 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
-        )}
-        {isi && isi.baris.length === 0 && <Typography variant="body2">{KOSONG}</Typography>}
-
-        {isi && isi.baris.length > 0 && (
-          <>
-            {/* Lebar sempit: kartu bertumpuk, tanpa gulir mendatar. */}
-            <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-              {isi.baris.map((b) => (
-                <Box component="li" key={b.siswaId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75 }}>
-                  <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
-                  <Typography variant="body2">{b.kelas}</Typography>
-                  <Typography variant="body2">
-                    {b.keteranganJumlah}
-                    {b.persenAlpa ? `, alpa ${b.persenAlpa}` : ''}
-                    {b.bulan ? `, bulan ${b.bulan}` : ''}
-                  </Typography>
-                  <StatusTindakLanjut baris={b} />
-                  <Box><TombolBuka baris={b} onBuka={buka} /></Box>
-                </Box>
-              ))}
-            </Box>
-            <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
-              <Table size="small" aria-label={JENIS_PERHATIAN.find((j) => j.nilai === jenis)?.label}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 600 }}>Nama</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Kelas</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Jumlah</TableCell>
-                    {jenis === 'tinggi' && <TableCell sx={{ fontWeight: 600 }}>Persen alpa</TableCell>}
-                    <TableCell sx={{ fontWeight: 600 }}>Tindak lanjut</TableCell>
-                    <TableCell><Box component="span" sx={{ position: 'absolute', left: -9999 }}>Aksi</Box></TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {isi.baris.map((b) => (
-                    <TableRow key={b.siswaId}>
-                      <TableCell sx={{ overflowWrap: 'anywhere' }}>{b.nama}</TableCell>
-                      <TableCell>{b.kelas}</TableCell>
-                      <TableCell>{b.keteranganJumlah}{b.bulan ? `, ${b.bulan}` : ''}</TableCell>
-                      {jenis === 'tinggi' && <TableCell>{b.persenAlpa}</TableCell>}
-                      <TableCell><StatusTindakLanjut baris={b} /></TableCell>
-                      <TableCell align="right"><TombolBuka baris={b} onBuka={buka} /></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </>
-        )}
-
-        {isi && (halaman > 1 || isi.adaHalamanBerikutnya) && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2 }}>
-            <Button variant="outlined" size="small" disabled={halaman <= 1 || daftar.isFetching} onClick={() => setHalaman((n) => Math.max(1, n - 1))}>
-              Sebelumnya
-            </Button>
-            <Typography variant="body2">{`Halaman ${halaman}`}</Typography>
-            <Button variant="outlined" size="small" disabled={!bolehHalamanBerikutnya(isi.adaHalamanBerikutnya, halaman) || daftar.isFetching} onClick={() => setHalaman((n) => n + 1)}>
-              Berikutnya
-            </Button>
-          </Box>
-        )}
-      </KartuDashboard>
+    <KartuDashboard
+      judul={label}
+      kelas="ph-main"
+      meta={daftar.data?.meta}
+      memuat={daftar.isLoading}
+      galat={pesanGalatKueri(daftar)}
+      onUlang={() => daftar.refetch()}
+      tinggiMuat={200}
+    >
+      {isi && semesterBelumDiatur(daftar.data.meta) && (
+        <div className="kx-nt"><Ikon nama="info" /><span>{PESAN_SEMESTER_BELUM_DIATUR}</span></div>
+      )}
+      {isi && daftar.data.meta?.cara_hitung && <p className="kx-sb ph-def">{daftar.data.meta.cara_hitung}</p>}
+      {isi && isi.baris.length === 0 && (
+        <div className="kx-ok"><span className="ico"><Ikon nama="ok" s={22} w={2} /></span><b>{KOSONG}</b></div>
+      )}
+      {isi && isi.baris.length > 0 && (
+        <ul className="ph-ls" aria-label={label}>
+          {isi.baris.map((b) => (
+            <li className="ph-r" key={b.siswaId}>
+              <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
+              <span className="ph-nm"><b title={b.nama}>{b.nama}</b><small>{b.kelas}</small></span>
+              <span className="ph-ev">
+                <span className="v">{b.keteranganJumlah}</span>
+                {(b.persenAlpa || b.bulan) && <small>{[b.persenAlpa && `Alpa ${b.persenAlpa}`, b.bulan].filter(Boolean).join(', ')}</small>}
+              </span>
+              <span className="ph-fu"><StatusTindakLanjut baris={b} /></span>
+              <span className="ph-ac"><TombolBuka baris={b} onBuka={buka} /></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {isi && (halaman > 1 || isi.adaHalamanBerikutnya) && (
+        <div className="kp-hal">
+          <Button variant="outlined" size="small" disabled={halaman <= 1 || daftar.isFetching} onClick={() => setHalaman((n) => Math.max(1, n - 1))}>
+            Sebelumnya
+          </Button>
+          <p className="kx-fo">{`Halaman ${halaman}`}</p>
+          <Button variant="outlined" size="small" disabled={!bolehHalamanBerikutnya(isi.adaHalamanBerikutnya, halaman) || daftar.isFetching} onClick={() => setHalaman((n) => n + 1)}>
+            Berikutnya
+          </Button>
+        </div>
+      )}
+    </KartuDashboard>
   );
 
   return (
-    <PageContainer title="Murid Perlu Perhatian" description={`Daftar murid yang perlu perhatian ${jabatanKecil}`}>
-      <Box component="header" sx={{ mb: 2.5 }}>
-        <Typography component="h1" variant="h4" fontWeight={700} tabIndex={-1} ref={judulRef} sx={{ outline: 'none' }}>
-          Murid Perlu Perhatian
-        </Typography>
-        <Typography variant="body2" color="text.secondary">{BANTU_PRIVASI}</Typography>
-      </Box>
+    <HalamanKepsek judul="Murid Perlu Perhatian" keterangan={`Daftar murid yang perlu perhatian ${jabatanKecil}`}>
+      <div className="ct kx">
+        <div className="kepala">
+          <div>
+            <h1 className="ju" tabIndex={-1} ref={judulRef}>Murid Perlu Perhatian</h1>
+            <div className="kx-sub"><span>{BANTU_PRIVASI}</span></div>
+          </div>
+          <div className="kx-acts">
+            <div className="ph-per"><Dropdown id="ph-periode" label="Periode" teks={opsiPeriode.find((o) => o.dipilih).teks} opsi={opsiPeriode} onPilih={pilihPeriode} /></div>
+          </div>
+        </div>
 
-      {berhasil && <Alert severity="success" role="status" sx={{ mb: 2 }} onClose={() => setBerhasil('')}>{berhasil}</Alert>}
+        {berhasil && <Alert severity="success" role="status" onClose={() => setBerhasil('')}>{berhasil}</Alert>}
 
-      <Tabs
-        value={jenis}
-        onChange={ubahJenis}
-        variant="scrollable"
-        scrollButtons="auto"
-        aria-label="Jenis daftar murid perlu perhatian"
-        sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
-      >
-        {JENIS_PERHATIAN.map((j) => (
-          <Tab
-            key={j.nilai}
-            value={j.nilai}
-            label={j.label}
-            id={`tab-perhatian-${j.nilai}`}
-            aria-controls={`panel-perhatian-${j.nilai}`}
-            sx={{ fontWeight: 500 }}
-          />
-        ))}
-      </Tabs>
+        {ringkas.isError && (
+          <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => ringkas.refetch()}>Coba lagi</Button>}>
+            {`Hitungan belum dapat dimuat. ${pesanGalatKueri(ringkas)}`}
+          </Alert>
+        )}
+        {hitungan && <RingkasanHitungan hitungan={hitungan} />}
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
-        <Box sx={{ width: { xs: '100%', sm: 200 } }}>
+        <div className={hitungan ? 'ph-ga' : undefined}>
+          <div className="ph-main">
+          <Tabs
+            value={jenis}
+            onChange={ubahJenis}
+            variant="scrollable"
+            scrollButtons={false}
+            aria-label="Jenis daftar murid perlu perhatian"
+            sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
+          >
+            {JENIS_PERHATIAN.map((j) => (
+              <Tab
+                key={j.nilai}
+                value={j.nilai}
+                label={Number.isFinite(hitungan?.perJenis[j.nilai]) ? <>{j.label} <span className="ph-n">{hitungan.perJenis[j.nilai]}</span></> : j.label}
+                icon={<Ikon nama={IKON_JENIS[j.nilai]} s={18} w={1.8} />}
+                iconPosition="start"
+                id={`tab-perhatian-${j.nilai}`}
+                aria-controls={`panel-perhatian-${j.nilai}`}
+                className="ph-tab"
+              />
+            ))}
+          </Tabs>
+
+          {/* Tiga wadah panel dengan id tetap supaya setiap aria-controls punya target; isi hanya panel aktif. */}
+          {JENIS_PERHATIAN.map((j) => (
+            <Box
+              key={j.nilai}
+              role="tabpanel"
+              id={`panel-perhatian-${j.nilai}`}
+              aria-labelledby={`tab-perhatian-${j.nilai}`}
+              hidden={j.nilai !== jenis}
+            >
+              {j.nilai === jenis && kartuHasil}
+            </Box>
+          ))}
+          </div>
+          {hitungan && <SisiPerhatian hitungan={hitungan} />}
+        </div>
+      </div>
+
+      <Dialog open={dialogRentang} onClose={() => setDialogRentang(false)} maxWidth="xs" fullWidth aria-labelledby="ph-rentang-judul">
+        <Box sx={{ p: '24px', display: 'grid', gap: '14px' }}>
+          <Box component="h2" id="ph-rentang-judul" sx={{ m: 0, fontSize: '18px', fontWeight: 600 }}>Rentang khusus</Box>
+          <Box component="p" sx={{ m: 0 }}>Isi kedua tanggal. Paling lama 400 hari, tidak melewati hari ini.</Box>
           <PemilihTanggal
             id="perhatian-dari"
             name="dari"
@@ -220,8 +261,6 @@ export const MuridPerluPerhatianPage = () => {
             minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
             maxDate={ymdKeTanggal(hariIni)}
           />
-        </Box>
-        <Box sx={{ width: { xs: '100%', sm: 200 } }}>
           <PemilihTanggal
             id="perhatian-sampai"
             name="sampai"
@@ -231,34 +270,13 @@ export const MuridPerluPerhatianPage = () => {
             minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
             maxDate={ymdKeTanggal(hariIni)}
           />
+          {(draf.dari || draf.sampai) && galatRentang && <Alert severity="warning">{galatRentang}</Alert>}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+            <Button color="inherit" onClick={() => setDialogRentang(false)}>Batal</Button>
+            <Button variant="contained" onClick={terapkan} disabled={!rentangSiapTerapkan}>Terapkan</Button>
+          </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1, pt: { sm: 0.5 } }}>
-          <Button variant="contained" onClick={terapkan} disabled={!rentangSiapTerapkan}>Terapkan rentang</Button>
-          <Button variant="outlined" color="inherit" onClick={hapusRentang} disabled={!rentang && !draf.dari && !draf.sampai}>
-            Hapus rentang
-          </Button>
-        </Box>
-      </Box>
-      {(draf.dari || draf.sampai) && galatRentang && (
-        <Alert severity="warning" sx={{ mb: 2 }}>{galatRentang}</Alert>
-      )}
-      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
-        Rentang tanggal opsional: isi keduanya atau kosongkan keduanya, paling lama 400 hari, tidak melewati hari ini.
-        Tanpa rentang, server memakai rentang bawaan.
-      </Typography>
-
-      {/* Tiga wadah panel dengan id tetap supaya setiap aria-controls punya target; isi hanya panel aktif. */}
-      {JENIS_PERHATIAN.map((j) => (
-        <Box
-          key={j.nilai}
-          role="tabpanel"
-          id={`panel-perhatian-${j.nilai}`}
-          aria-labelledby={`tab-perhatian-${j.nilai}`}
-          hidden={j.nilai !== jenis}
-        >
-          {j.nilai === jenis && kartuHasil}
-        </Box>
-      ))}
+      </Dialog>
 
       <DialogTindakLanjut
         userId={userId}
@@ -268,7 +286,7 @@ export const MuridPerluPerhatianPage = () => {
         onBerhasil={(pesan) => { setBerhasil(pesan); setTerbuka(false); }}
         onSelesaiTutup={pulihkan}
       />
-    </PageContainer>
+    </HalamanKepsek>
   );
 };
 

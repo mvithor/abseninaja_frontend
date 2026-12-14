@@ -4,14 +4,17 @@ import { Link } from 'react-router-dom';
 import { IconCalendar, IconSun } from '@tabler/icons-react';
 import { RUTE } from '../../dasbor/aturan/tujuan.js';
 import { bentukMeta } from '../bentuk.js';
+import { usePortalSesi } from '../konteksPortal.js';
 import { teksLibur, teksTanpaSesi } from './aturanDaftar.js';
 import BlokKosong from './BlokKosong.jsx';
 import PanduanJadwal from './PanduanJadwal.jsx';
+import PanduanJadwalBaca from './PanduanJadwalBaca.jsx';
 
 const KeadaanHari = ({ meta, tanggal, hariIni, onUbahTanggal }) => {
-  if (meta.keadaan === 'belum_ada_jadwal') return <PanduanJadwal />;
+  const { hanyaBaca = false } = usePortalSesi();
+  if (meta.keadaan === 'belum_ada_jadwal') return hanyaBaca ? <PanduanJadwalBaca /> : <PanduanJadwal />;
   const libur = meta.keadaan === 'libur';
-  let aksi = <Link className="sx-btn" to={RUTE.jadwal}>Lihat jadwal pelajaran</Link>;
+  let aksi = hanyaBaca ? null : <Link className="sx-btn" to={RUTE.jadwal}>Lihat jadwal pelajaran</Link>;
   if (libur) {
     aksi = tanggal === hariIni
       ? null

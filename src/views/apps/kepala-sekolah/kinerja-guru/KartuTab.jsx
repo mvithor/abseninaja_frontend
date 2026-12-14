@@ -1,7 +1,8 @@
 import PropTypes from 'prop-types';
 import { Alert } from '@mui/material';
 import { infoGalatKinerja } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
-import KartuDashboard, { PESAN_HASIL_TERSIMPAN } from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
+import { PESAN_HASIL_TERSIMPAN } from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
+import KartuDashboard from 'src/apps/kepala-sekolah/desain/KartuDashboard';
 import GalatTab from './GalatTab';
 
 /**

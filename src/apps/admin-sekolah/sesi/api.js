@@ -12,15 +12,15 @@ export const AKAR_KUNCI_SESI = 'sesi-mengajar';
 
 const denganTanggal = (jalur, tanggal) => (tanggalSah(tanggal) ? `${jalur}?tanggal=${tanggal}` : jalur);
 
-/** `tanggal` null berarti hari ini menurut server. */
-export async function ambilDaftarSesi(klien, tanggal) {
-  const hasil = petakanDaftar((await klien.get(denganTanggal(JALUR_SESI, tanggal))).data);
+/** `tanggal` null berarti hari ini menurut server. `dasar`: jalur daftar milik portal pemanggil. */
+export async function ambilDaftarSesi(klien, tanggal, dasar = JALUR_SESI) {
+  const hasil = petakanDaftar((await klien.get(denganTanggal(dasar, tanggal))).data);
   if (!hasil) throw galatBentuk();
   return hasil;
 }
 
-export async function ambilRincianSesi(klien, sesiId, tanggal) {
-  const jalur = `${JALUR_SESI}/${encodeURIComponent(sesiId)}`;
+export async function ambilRincianSesi(klien, sesiId, tanggal, dasar = JALUR_SESI) {
+  const jalur = `${dasar}/${encodeURIComponent(sesiId)}`;
   const hasil = petakanRincian((await klien.get(denganTanggal(jalur, tanggal))).data);
   if (!hasil) throw galatBentuk();
   return hasil;

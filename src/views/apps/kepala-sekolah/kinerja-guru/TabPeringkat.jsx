@@ -1,5 +1,6 @@
 // Tab Peringkat (40.3): satu permintaan per halaman peringkat (50 baris). Peringkat dan nilai dihitung server; layar ini
 // hanya menata. Tanpa ekspor, cetak, salin semua, atau tindak lanjut dari peringkat.
+import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
@@ -11,13 +12,15 @@ import {
   CAKUPAN_KINERJA, infoGalatKinerja, opsiPeringkat,
 } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import {
-  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, susunPeringkat, urutanAman,
+  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, komponenTampil, susunPeringkat, urutanAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
 import KartuTab from './KartuTab';
+import SebaranNilai from './SebaranNilai';
+import { susunGabungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import KontrolRentang from './KontrolRentang';
 import KeteranganPeriode from './KeteranganPeriode';
 
@@ -60,7 +63,7 @@ const DaftarKartu = ({ baris }) => (
           <Typography variant="body2">Nilai gabungan</Typography>
           <Box sx={{ textAlign: 'right' }}><NilaiGabungan gabungan={b.gabungan} /></Box>
         </Box>
-        {b.komponen.map((k) => (
+        {komponenTampil(b.komponen).map((k) => (
           <Box key={k.kunci} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
             <Typography variant="body2">{k.label}</Typography>
             <Box sx={{ textAlign: 'right' }}><NilaiKomponen komponen={k} /></Box>
@@ -83,7 +86,7 @@ const TabelPeringkat = ({ isi }) => (
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Peringkat</TableCell>
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
-          {isi.baris[0]?.komponen.map((k) => (
+          {komponenTampil(isi.baris[0]?.komponen ?? []).map((k) => (
             <TableCell key={k.kunci} scope="col" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
           ))}
         </TableRow>
@@ -92,12 +95,12 @@ const TabelPeringkat = ({ isi }) => (
         {isi.baris.map((b, urut) => (
           <TableRow key={`${b.nama}-${urut}`}>
             <TableCell>{b.teksPeringkat}</TableCell>
-            <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
-              <Typography variant="body2" sx={{ mb: 0.5 }}>{b.nama}</Typography>
+            <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
+              <Typography component="span" variant="body2">{b.nama}</Typography>
               <SelStatus baris={b} />
             </TableCell>
             <TableCell><NilaiGabungan gabungan={b.gabungan} /></TableCell>
-            {b.komponen.map((k) => (
+            {komponenTampil(b.komponen).map((k) => (
               <TableCell key={k.kunci}><NilaiKomponen komponen={k} /></TableCell>
             ))}
           </TableRow>
@@ -146,10 +149,11 @@ const PanelCara = ({ cara }) => {
 PanelCara.propTypes = { cara: PropTypes.object.isRequired };
 
 export const IsiPeringkat = ({
-  isi, halaman, memuat, onHalaman,
+  isi, gabungan, halaman, memuat, onHalaman,
 }) => (
   <>
     <KeteranganPeriode periode={isi.periode} />
+    {isi.keadaan === 'ada' && gabungan && <SebaranNilai gabungan={gabungan} />}
     {isi.keadaan !== 'ada' && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT[isi.keadaan]}</Alert>}
     {isi.keadaan === 'ada' && (
       <>
@@ -177,7 +181,7 @@ export const IsiPeringkat = ({
   </>
 );
 IsiPeringkat.propTypes = {
-  isi: PropTypes.object.isRequired, halaman: PropTypes.number.isRequired, memuat: PropTypes.bool, onHalaman: PropTypes.func.isRequired,
+  isi: PropTypes.object.isRequired, gabungan: PropTypes.object, halaman: PropTypes.number.isRequired, memuat: PropTypes.bool, onHalaman: PropTypes.func.isRequired,
 };
 
 const TabPeringkat = ({
@@ -224,7 +228,7 @@ const TabPeringkat = ({
           disabled={terkunci}
           sx={{ width: { xs: '100%', sm: 240 } }}
         >
-          {KOMPONEN_PERINGKAT.map((k) => <MenuItem key={k.nilai} value={k.nilai}>{k.label}</MenuItem>)}
+          {komponenTampil(KOMPONEN_PERINGKAT).map((k) => <MenuItem key={k.nilai} value={k.nilai}>{k.label}</MenuItem>)}
         </TextField>
         <TextField
           select
@@ -251,6 +255,7 @@ const TabPeringkat = ({
         anak={(data, meta) => (
           <IsiPeringkat
             isi={susunPeringkat({ data, meta }, { komponen, jabatanKecil })}
+            gabungan={susunGabungan(meta)}
             halaman={halaman}
             memuat={kueri.isFetching}
             onHalaman={setHalaman}

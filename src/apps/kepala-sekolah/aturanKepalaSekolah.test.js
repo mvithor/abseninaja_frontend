@@ -160,7 +160,7 @@ describe('daftar murid perlu perhatian', () => {
     const hasil = susunDaftarPerhatian({ data: [baris()], meta: { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false } });
     assert.equal(hasil.jenis, 'beruntun');
     assert.equal(hasil.baris.length, 1);
-    assert.equal(hasil.baris[0].keteranganJumlah, '3 hari beruntun');
+    assert.equal(hasil.baris[0].keteranganJumlah, '3 kali dalam 5 hari sekolah');
     assert.equal(hasil.baris[0].statusLabel, 'Belum ditindaklanjuti');
     assert.equal(hasil.baris[0].persenAlpa, null);
     assert.equal(hasil.adaHalamanBerikutnya, false);

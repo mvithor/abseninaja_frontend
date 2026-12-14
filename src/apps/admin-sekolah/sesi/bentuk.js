@@ -13,6 +13,7 @@ export const bentukSesi = PropTypes.shape({
   status: PropTypes.string.isRequired,
   hadir: PropTypes.number,
   total: PropTypes.number,
+  jurnalTerisi: PropTypes.bool,
   diingatkanPada: PropTypes.string,
   bisaDiingatkan: PropTypes.bool,
   bolehLagiPada: PropTypes.string,

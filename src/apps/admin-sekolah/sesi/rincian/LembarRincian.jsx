@@ -8,6 +8,7 @@ import { HURUF_JUDUL } from '../../../../theme/admin/token.js';
 import { PONSEL, useSekarang } from '../../dasbor/umum/layar.js';
 import { tanggalRingkas } from '../aturan.js';
 import { useRincianSesi } from '../kueri.js';
+import { usePortalSesi } from '../konteksPortal.js';
 import TombolIngatkan from '../TombolIngatkan.jsx';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
 import { dataGagal, petunjukKaki, tanpaDataPribadi } from './aturanRincian.js';
@@ -19,7 +20,8 @@ export const ID_JUDUL = 'sesi-rincian-judul';
 export const ID_KETERANGAN = 'sesi-rincian-keterangan';
 
 const LembarRincian = ({ sesiId, tanggal, sesiAwal = null, meta: metaDaftar = null, onTutup }) => {
-  const kueri = useRincianSesi(sesiId, tanggal);
+  const { hanyaBaca = false, useRincian = useRincianSesi } = usePortalSesi();
+  const kueri = useRincian(sesiId, tanggal);
   const zonaAkun = useSchoolTimezone();
   const sekarang = useSekarang();
   const galat = dataGagal(kueri);
@@ -28,7 +30,7 @@ const LembarRincian = ({ sesiId, tanggal, sesiAwal = null, meta: metaDaftar = nu
   const sesi = galat?.buang ? null : rincian ?? sesiAwal;
   const meta = kueri.data?.meta ?? metaDaftar;
   const zona = meta?.zona ?? zonaAkun;
-  const petunjuk = sesi ? petunjukKaki(sesi, zona, sekarang.getTime()) : '';
+  const petunjuk = sesi && !hanyaBaca ? petunjukKaki(sesi, zona, sekarang.getTime()) : '';
   const ulang = { galat, sibuk: kueri.isFetching, onUlang: () => kueri.refetch() };
 
   return (
@@ -87,7 +89,7 @@ const LembarRincian = ({ sesiId, tanggal, sesiAwal = null, meta: metaDaftar = nu
             {petunjuk}
           </Box>
         )}
-        {sesi && <TombolIngatkan sesi={tanpaDataPribadi(sesi)} meta={meta ?? undefined} besar />}
+        {sesi && !hanyaBaca && <TombolIngatkan sesi={tanpaDataPribadi(sesi)} meta={meta ?? undefined} besar />}
         <ButtonBase
           onClick={onTutup}
           sx={(t) => ({

@@ -22,6 +22,7 @@ export const JALUR = Object.freeze({
   perKelas: `${DASAR}/murid/kehadiran/per-kelas`,
   perhatian: `${DASAR}/murid/perlu-perhatian`,
   pmb: `${DASAR}/pmb/ringkasan`,
+  perhatianRingkasan: `${DASAR}/murid/perlu-perhatian/ringkasan`,
   tindakLanjut: (siswaId) => `${DASAR}/murid/${encodeURIComponent(siswaId)}/tindak-lanjut`,
 });
 
@@ -36,6 +37,9 @@ export const kunciRingkasan = (userId) => [AKAR, userId, 'ringkasan'];
 export const kunciTren = (userId, hari) => [AKAR, userId, 'tren', hari];
 export const kunciPerKelas = (userId, tanggal) => [AKAR, userId, 'per-kelas', tanggal ?? 'hari-ini'];
 export const kunciPmb = (userId) => [AKAR, userId, 'pmb'];
+/** Awalan semua hitungan perlu perhatian (tanpa nama); disegarkan sesudah tindak lanjut disimpan. */
+export const kunciSemuaHitungan = (userId) => [AKAR, userId, 'hitungan-perhatian'];
+export const kunciHitunganPerhatian = (userId, rentang) => [AKAR, userId, 'hitungan-perhatian', rentang?.dari ?? null, rentang?.sampai ?? null];
 /** Awalan semua daftar perlu perhatian milik pengguna (untuk invalidasi terarah). */
 export const kunciDaftarPerhatian = (userId) => [AKAR, userId, 'perlu-perhatian'];
 export function kunciPerhatian(userId, masukan) {
@@ -43,8 +47,9 @@ export function kunciPerhatian(userId, masukan) {
   return [AKAR, userId, 'perlu-perhatian', p.jenis, p.dari ?? null, p.sampai ?? null, p.limit, p.halaman];
 }
 /**
- * Kunci yang memuat NAMA murid: daftar perlu perhatian dan riwayat tindak lanjut. Hanya dua keluarga ini yang membawa nama;
- * ringkasan, tren, dan per kelas berisi hitungan. `userId` undefined berlaku untuk semua id.
+ * Kunci yang memuat NAMA murid: daftar perlu perhatian dan riwayat tindak lanjut; ringkasan, tren, dan per kelas berisi
+ * hitungan. Rincian Sesi Mengajar juga memuat nama, tetapi dibuang oleh halamannya sendiri
+ * (sesi/useBuangRincianSesiSaatLepas.js). `userId` undefined berlaku untuk semua id.
  */
 export const adalahKunciDaftarBernama = (kunci, userId) => (
   Array.isArray(kunci) && kunci[0] === AKAR && (kunci[2] === 'perlu-perhatian' || kunci[2] === 'riwayat')
@@ -242,6 +247,13 @@ export const ambilPerKelas = (klien, tanggal, signal) => (
 /** GET /murid/perlu-perhatian: satu halaman (`limit` 25), tidak pernah semua halaman. */
 export const ambilPerhatian = (klien, masukan, signal) => (
   ambil(klien, JALUR.perhatian, paramPerhatian({ limit: LIMIT_PERHATIAN, ...masukan }), { bentuk: Array.isArray, signal })
+);
+
+/** GET /murid/perlu-perhatian/ringkasan: hitungan tanpa nama. Tanpa rentang, server memakai rentang bawaan daftarnya. */
+export const ambilHitunganPerhatian = (klien, rentang, signal) => (
+  ambil(klien, JALUR.perhatianRingkasan, rentang?.dari && rentang?.sampai ? { dari: rentang.dari, sampai: rentang.sampai } : undefined, {
+    bentuk: adalahObjekBiasa, signal,
+  })
 );
 
 /** GET /pmb/ringkasan: objek, atau null tanpa periode aktif. */

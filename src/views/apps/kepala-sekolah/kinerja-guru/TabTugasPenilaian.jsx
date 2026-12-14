@@ -1,4 +1,5 @@
 // Tab Tugas dan Penilaian (40.5): satu permintaan per rentang. Hanya hitungan, tanpa identitas murid.
+import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -64,7 +65,7 @@ const IsiTugasPenilaian = ({ isi }) => (
                 <TableBody>
                   {isi.baris.map((b) => (
                     <TableRow key={b.kunci}>
-                      <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
+                      <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
                       <TableCell>{b.tugas.teks}</TableCell>
                       <TableCell>{b.penilaian.teks}</TableCell>
                     </TableRow>

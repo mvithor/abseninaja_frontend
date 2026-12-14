@@ -14,7 +14,7 @@ import { JABATAN_KECIL_BAWAAN, teksDikecualikan } from './jabatan.js';
 export const URL_KINERJA_GURU = '/dashboard/kepala-sekolah/kinerja-guru';
 export const JUDUL_HALAMAN = 'Kinerja Guru';
 export const KETERANGAN_HALAMAN = (
-  'Kinerja administrasi guru: kehadiran mengajar, ketepatan waktu, keterisian, perangkat ajar, tugas dan penilaian. '
+  'Kinerja administrasi guru: kehadiran mengajar, keterisian, perangkat ajar, tugas dan penilaian. '
   + 'Angka hanya dihitung dari hari yang tercatat dan tidak dimaksudkan sebagai dasar sanksi.'
 );
 
@@ -129,6 +129,8 @@ export const KOMPONEN_PERINGKAT = Object.freeze([
   { nilai: 'perangkat_ajar', label: 'Perangkat Ajar' },
   { nilai: 'tugas_penilaian', label: 'Tugas dan Penilaian' },
 ]);
+/** Ketepatan waktu tidak ada di kontrak dasbor (datanya belum berlaku): pilihan dan kolomnya tidak ditampilkan. */
+export const komponenTampil = (daftar) => daftar.filter((k) => (k.kunci ?? k.nilai) !== 'ketepatan_waktu');
 /** Lima komponen (tanpa gabungan), urutan kolom tabel. */
 export const KOMPONEN_TERPISAH = Object.freeze(KOMPONEN_PERINGKAT.filter((k) => k.nilai !== 'gabungan'));
 

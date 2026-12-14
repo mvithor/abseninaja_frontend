@@ -1,10 +1,12 @@
 // Aturan murni menu bertingkat: jejak halaman, akordeon, dan hitungan yang naik ke induk. Tanpa React.
-import { AKAR_ADMIN, rapikanJalur } from '../../theme/admin/rute.js';
+import { AKAR_ADMIN, AKAR_KEPSEK, rapikanJalur } from '../../theme/admin/rute.js';
 import { punyaRute } from './kelompokMenu.js';
+
+const BERANDA = new Set([AKAR_ADMIN, AKAR_KEPSEK]);
 
 /**
  * Simpul dari tingkat teratas sampai halaman pemilik `jalur`. Subhalaman (tambah, edit, rincian) menjadi milik menu
- * dengan awalan terpanjang, dengan `persis` false. Dashboard hanya cocok persis: semua alamat admin berawalan sama.
+ * dengan awalan terpanjang, dengan `persis` false. Beranda portal hanya cocok persis: semua alamatnya berawalan sama.
  */
 export function jejakMenu(menuItems, jalur) {
   const cari = rapikanJalur(jalur).toLowerCase();
@@ -20,7 +22,7 @@ export function jejakMenu(menuItems, jalur) {
     // Router tidak membedakan huruf besar pada alamat.
     const href = item.href.toLowerCase();
     const persis = href === cari;
-    if (!persis && (href === AKAR_ADMIN || !cari.startsWith(`${href}/`))) return;
+    if (!persis && (BERANDA.has(href) || !cari.startsWith(`${href}/`))) return;
     if (href.length > hasil.panjang) hasil = { simpul, persis, panjang: href.length };
   });
   telusuri(Array.isArray(menuItems) ? menuItems : [], []);

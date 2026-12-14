@@ -245,7 +245,7 @@ describe('Kehadiran Pegawai (kepala sekolah)', () => {
     const s = pasang(m.kepala.default, { kueri: { isPending: false, isError: false, data } });
     const pohon = s.pohon();
     assert.ok(cariNama(pohon, 'CatatanPemantauan'));
-    assert.match(teksPohon(pohon), /Tanggal ini hari libur\./);
+    assert.equal(cariNama(pohon, 'RingkasanPegawai').props.libur, true);
     s.layar.bongkar();
   });
 
@@ -464,11 +464,11 @@ describe('sebutan jabatan kepala menurut bentuk pendidikan sekolah (SS-W)', () =
   it('layar Kehadiran Pegawai: deskripsi halaman mengikuti bentuk (kontrol positif: madrasah dan bukan madrasah)', () => {
     kasus.forEach(([bentuk, jenis]) => {
       const s = pasang(m.kepala.default, { kueri: TERISI, pengguna: { bentukPendidikan: bentuk } });
-      assert.equal(cariNama(s.pohon(), 'PageContainer').props.description, `Rekap kehadiran pegawai untuk ${jabatan(jenis)}`, String(bentuk));
+      assert.equal(cariNama(s.pohon(), 'HalamanKepsek').props.keterangan, `Rekap kehadiran pegawai untuk ${jabatan(jenis)}`, String(bentuk));
       s.layar.bongkar();
     });
     const lama = pasang(m.kepala.default, { kueri: TERISI });
-    assert.equal(cariNama(lama.pohon(), 'PageContainer').props.description, 'Rekap kehadiran pegawai untuk kepala sekolah', 'sesi lama tanpa bidang');
+    assert.equal(cariNama(lama.pohon(), 'HalamanKepsek').props.keterangan, 'Rekap kehadiran pegawai untuk kepala sekolah', 'sesi lama tanpa bidang');
     lama.layar.bongkar();
   });
 

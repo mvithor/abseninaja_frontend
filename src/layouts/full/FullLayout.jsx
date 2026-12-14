@@ -12,7 +12,9 @@ import usePemantauPortal from 'src/hooks/usePemantauPortal';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
 import PenyediaPemilih from 'src/components/forms/pemilih/PenyediaPemilih';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
-import { pakaiKerangkaAdmin } from 'src/theme/admin/rute';
+import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
+import { pakaiKerangkaAdmin, pakaiKerangkaKepsek } from 'src/theme/admin/rute';
+import { canAccessPortal } from 'src/portals/registry';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -46,6 +48,7 @@ const FullLayout = () => {
   const generasiSesi = useGenerasiSesi();
   const { pathname } = useLocation();
   const peran = useSelector((state) => state.user?.role);
+  const bolehKepsek = useSelector((state) => canAccessPortal(state.user, 'kepala-sekolah'));
 
   // Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik.
   const halaman = (
@@ -56,8 +59,10 @@ const FullLayout = () => {
     </PenyediaPemilih>
   );
 
-  // Hanya akun admin sekolah di portalnya sendiri yang memakai kerangka baru; peran dan rute lain lewat jalur di bawah.
+  // Admin sekolah dan kepala sekolah, masing-masing di portalnya sendiri, memakai kerangka baru; peran dan rute lain lewat
+  // jalur di bawah.
   if (pakaiKerangkaAdmin(pathname, peran)) return <KerangkaAdmin halaman={halaman} />;
+  if (pakaiKerangkaKepsek(pathname, bolehKepsek)) return <KerangkaKepsek halaman={halaman} />;
 
   return (
     <MainWrapper

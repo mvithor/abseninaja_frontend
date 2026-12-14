@@ -366,12 +366,16 @@ export function barisTampilan(baris, zona) {
 
 const normalisasiCari = (teks) => String(teks ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
+/** Pilihan saringan gabungan: yang masuk, tepat waktu maupun terlambat (sama dengan angka "Pegawai hadir"). */
+export const SARINGAN_MASUK = 'MASUK';
+const STATUS_MASUK = ['HADIR', 'TERLAMBAT'];
+
 /** Menyaring daftar rekap menurut kategori, status, dan potongan nama. Urutan dari server dipertahankan. */
 export function saringRekap(daftar, { kategori = '', status = '', cari = '' } = {}) {
   const kunci = normalisasiCari(cari);
   return (Array.isArray(daftar) ? daftar : []).filter((baris) => (
     (!kategori || baris.kategori === kategori)
-    && (!status || baris.status === status)
+    && (!status || (status === SARINGAN_MASUK ? STATUS_MASUK.includes(baris.status) : baris.status === status))
     && (!kunci || normalisasiCari(baris.nama).includes(kunci))
   ));
 }

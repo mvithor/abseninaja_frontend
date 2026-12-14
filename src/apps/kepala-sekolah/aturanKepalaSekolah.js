@@ -11,6 +11,7 @@ export const URL_KEPSEK = Object.freeze({
   ringkasan: '/dashboard/kepala-sekolah',
   kehadiran: '/dashboard/kepala-sekolah/kehadiran-murid',
   perhatian: '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+  pegawai: '/dashboard/kepala-sekolah/kehadiran-pegawai',
   pmb: '/dashboard/kepala-sekolah/pmb',
   bantuan: '/dashboard/kepala-sekolah/bantuan',
 });
@@ -71,7 +72,7 @@ export function rentangUntukKirim({ dari, sampai } = {}, hariIni) {
 // ---------------------------------------------------------------------------------------------
 
 export const JENIS_PERHATIAN = Object.freeze([
-  { nilai: 'beruntun', label: 'Absen beruntun' },
+  { nilai: 'beruntun', label: 'Sering tanpa keterangan' },
   { nilai: 'tinggi', label: 'Absen tinggi' },
   { nilai: 'terlambat', label: 'Terlambat berulang' },
 ]);
@@ -201,7 +202,10 @@ export function labelBulanTahun(bulan) {
 }
 
 /** Keterangan jumlah menurut jenis, mis. "3 hari beruntun", "4 dari 20 hari sekolah". */
-export function keteranganJumlah(jenis, baris) {
+/** Jendela daftar "sering tanpa keterangan" (kontrak: meta.jendela_hari_sekolah). */
+const JENDELA_HARI = 5;
+
+export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
   const jumlah = angkaAtauNull(baris?.jumlah);
   if (jumlah === null) return '-';
   if (jenis === 'tinggi') {
@@ -209,7 +213,7 @@ export function keteranganJumlah(jenis, baris) {
     return hari === null ? `${jumlah} hari alpa` : `${jumlah} dari ${hari} hari sekolah`;
   }
   if (jenis === 'terlambat') return `${jumlah} kali terlambat`;
-  return `${jumlah} hari beruntun`;
+  return `${jumlah} kali dalam ${jendela} hari sekolah`;
 }
 
 /** Baris tabel dari jawaban server; baris tanpa id murid dibuang karena tidak dapat dibuka. */
@@ -224,7 +228,7 @@ export function susunDaftarPerhatian(respons) {
       nama: teksAtau(b.nama, NAMA_MURID_KOSONG),
       kelas: teksAtau(b.kelas, KELAS_KOSONG),
       jumlah: angkaAtauNull(b.jumlah),
-      keteranganJumlah: keteranganJumlah(jenis, b),
+      keteranganJumlah: keteranganJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
       persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
       status: b.status_tindak_lanjut ?? 'BELUM',
@@ -316,6 +320,9 @@ export function labelHari(hari) {
 }
 
 export const adalahHariLibur = (sifat) => sifat === 'LIBUR';
+
+/** Belum satu pun murid tercatat (mis. sebelum absensi pagi): angkanya belum berarti apa-apa, jadi tidak dipersenkan. */
+export const belumAdaCatatan = (wajib, belum) => wajib > 0 && belum === wajib;
 
 // ---------------------------------------------------------------------------------------------
 // Ringkasan
@@ -461,21 +468,23 @@ export function susunTren(data) {
     .filter((t) => adalahYMD(t?.tanggal))
     .map((t) => {
       const kunci = ['hadir', 'sakit', 'izin', 'alpa'];
-      const angka = Object.fromEntries(kunci.map((k) => [k, angkaAtauNull(t[k])]));
+      const angka = Object.fromEntries(kunci.map((k) => [k, angkaAtauNull(k === 'alpa' ? t.tanpa_keterangan ?? t.alpa : t[k])]));
       const semuaNull = kunci.every((k) => angka[k] === null);
       const libur = adalahHariLibur(t.sifat_hari);
+      const belumAda = belumAdaCatatan(angkaAtauNull(t.murid_wajib), angkaAtauNull(t.belum_tercatat));
       return {
         tanggal: t.tanggal,
         label: formatTanggal(t.tanggal, { denganHari: false }),
         hari: Number(t.tanggal.slice(8, 10)),
         sifat: t.sifat_hari ?? null,
         libur,
-        tanpaData: !libur && semuaNull,
+        tanpaData: !libur && (semuaNull || belumAda),
         hadir: libur ? null : angka.hadir,
         sakit: libur ? null : angka.sakit,
         izin: libur ? null : angka.izin,
         alpa: libur ? null : angka.alpa,
-        total: libur ? null : angkaAtauNull(t.total),
+        total: libur ? null : angkaAtauNull(t.murid_wajib ?? t.total),
+        terlambat: libur ? null : angkaAtauNull(t.terlambat),
       };
     })
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
@@ -507,21 +516,40 @@ export function ringkasTren(tren) {
  * Tabel alpa per kelas. Urutan dari server dipertahankan. Libur HANYA bila `meta.sifat_hari` LIBUR (bukan tabel nol).
  * Hari masuk dengan `alpa` dan `tercatat` null semuanya (`tanpaData`) tetap menampilkan roster `murid_berjalan`.
  */
+const tercatatKelas = (k) => {
+  const wajib = angkaAtauNull(k?.murid_wajib);
+  const belum = angkaAtauNull(k?.belum_tercatat);
+  return wajib !== null && belum !== null ? wajib - belum : angkaAtauNull(k?.tercatat);
+};
+
 export function susunPerKelas(respons) {
   const meta = respons?.meta ?? {};
   const data = Array.isArray(respons?.data) ? respons.data : [];
+  const hariLibur = adalahHariLibur(meta.sifat_hari);
+  // Hari libur sekolah penuh hanya bila tidak satu pun kelas masuk hari itu.
+  const libur = hariLibur && !data.some((k) => k?.libur === false);
   const baris = data.map((k, urut) => ({
     kunci: k?.kelas_id ?? `k-${urut}`,
     kelas: teksAtau(k?.kelas, KELAS_KOSONG),
-    alpa: angkaAtauNull(k?.alpa),
-    tercatat: angkaAtauNull(k?.tercatat),
+    libur: typeof k?.libur === 'boolean' ? k.libur : adalahHariLibur(k?.sifat_hari),
+    alpa: angkaAtauNull(k?.tanpa_keterangan ?? k?.alpa),
+    tercatat: tercatatKelas(k),
+    tingkatId: k?.tingkat_id ?? null,
+    tingkat: k?.tingkat ?? null,
+    wajib: angkaAtauNull(k?.murid_wajib),
+    hadir: angkaAtauNull(k?.hadir),
+    terlambat: angkaAtauNull(k?.terlambat),
+    sakit: angkaAtauNull(k?.sakit),
+    izin: angkaAtauNull(k?.izin),
+    belum: angkaAtauNull(k?.belum_tercatat),
+    persen: angkaAtauNull(k?.persen),
     murid: angkaAtauNull(k?.murid_berjalan),
   }));
-  const semuaNull = baris.length > 0 && baris.every((b) => b.alpa === null && b.tercatat === null);
-  const libur = adalahHariLibur(meta.sifat_hari);
+  const masuk = baris.filter((b) => !b.libur);
+  const tanpaData = masuk.length > 0 && masuk.every((b) => (b.alpa === null && b.tercatat === null) || belumAdaCatatan(b.wajib, b.belum));
   return {
     libur,
-    tanpaData: !libur && semuaNull,
+    tanpaData: !libur && tanpaData,
     sifat: meta.sifat_hari ?? null,
     tanggal: typeof meta.tanggal === 'string' ? meta.tanggal : null,
     baris: libur ? [] : baris,
@@ -665,8 +693,8 @@ export const TOPIK_BANTUAN = Object.freeze([
   { kunci: 'bk', judul: 'Pengaduan BK' },
   { kunci: 'pmb', judul: 'PMB' },
   { kunci: 'tren', judul: 'Tren kehadiran' },
-  { kunci: 'per-kelas', judul: 'Alpa per kelas' },
-  { kunci: 'beruntun', judul: 'Absen beruntun' },
+  { kunci: 'per-kelas', judul: 'Kehadiran per kelas' },
+  { kunci: 'beruntun', judul: 'Sering tanpa keterangan' },
   { kunci: 'tinggi', judul: 'Absen tinggi' },
   { kunci: 'terlambat', judul: 'Terlambat berulang' },
 ]);
@@ -712,12 +740,12 @@ function adalahObjekBiasaLokal(nilai) {
  */
 export const definisiBantuan = (jabatanKecil = JABATAN_KECIL_BAWAAN) => Object.freeze([
   { kunci: 'hari-sekolah', judul: 'Hari sekolah', isi: 'Hari sekolah adalah hari yang menandai alpa menurut kalender sekolah. Perhitungan mengikuti hari-hari itu, bukan sekadar hari kalender; Sabtu atau Minggu ikut dihitung bila kalender sekolah menandainya.' },
-  { kunci: 'beruntun', judul: 'Absen beruntun', isi: 'Dihitung atas hari sekolah, jadi hari yang bukan hari sekolah menurut kalender tidak memutus rentetan. Contoh: bila Sabtu dan Minggu bukan hari sekolah, alpa Kamis, Jumat, lalu Senin dihitung 3 hari beruntun.' },
-  { kunci: 'ambang', judul: 'Ambang bawaan', isi: 'Absen beruntun sejak 3 hari sekolah, absen tinggi sejak 10 persen hari sekolah dalam satu bulan, terlambat berulang sejak 3 hari.' },
-  { kunci: 'rentang', judul: 'Rentang bawaan', isi: 'Absen tinggi memakai bulan berjalan. Absen beruntun dan terlambat berulang memakai 30 hari terakhir.' },
+  { kunci: 'beruntun', judul: 'Sering tanpa keterangan', isi: 'Murid yang tanpa keterangan 2 kali atau lebih dalam 5 hari sekolah terakhir. Hari yang bukan hari sekolah menurut kalender tidak dihitung.' },
+  { kunci: 'ambang', judul: 'Ambang bawaan', isi: 'Sering tanpa keterangan sejak 2 kali dalam 5 hari sekolah, absen tinggi sejak 10 persen hari sekolah dalam satu bulan, terlambat berulang sejak 3 hari.' },
+  { kunci: 'rentang', judul: 'Rentang bawaan', isi: 'Absen tinggi memakai bulan berjalan. Sering tanpa keterangan memakai 5 hari sekolah terakhir, terlambat berulang memakai 30 hari terakhir.' },
   { kunci: 'pekan-efektif', judul: 'Pekan efektif', isi: 'Pekan Senin sampai Minggu dihitung efektif bila hari efektifnya sedikitnya separuh dari hari sekolah satu pekan penuh menurut pola mingguan. Nomor pekan dihitung sejak awal semester aktif; pekan yang tidak efektif mengulang nomor sebelumnya.' },
   { kunci: 'libur', judul: 'Hari libur', isi: 'Pada hari libur menurut kalender, angka kehadiran kosong dan ditulis sebagai hari libur, bukan nol dan bukan belum absen. Hari masuk tanpa angka ditulis sebagai belum ada data kehadiran.' },
-  { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang.' },
+  { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Persen hadir adalah murid hadir, termasuk terlambat, dibagi murid yang wajib hadir. Kelas di bawah 90 persen perlu dipantau, di bawah 85 persen rendah.' },
   { kunci: 'izin', judul: 'Izin menunggu', isi: `Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; ${jabatanKecil} tidak memutus izin di sini.` },
   {
     kunci: 'peringkat-guru',
@@ -729,6 +757,6 @@ export const definisiBantuan = (jabatanKecil = JABATAN_KECIL_BAWAAN) => Object.f
 export const DEFINISI_BANTUAN = definisiBantuan();
 
 export const TIDAK_DITAMPILKAN = Object.freeze([
-  'Isi kasus BK. Hanya hitungan pengaduan terbuka yang tampil.',
-  'Nama murid hanya tampil di layar Murid Perlu Perhatian. Akses lihat daftar nama tercatat di audit, tanpa nama.',
+  'Isi kasus BK. Hanya hitungan pengaduan terbuka dan diproses yang tampil.',
+  'Nama murid tampil di Murid Perlu Perhatian, di daftar singkatnya pada Ringkasan, dan di rincian Sesi Mengajar. Akses lihat daftar perlu perhatian tercatat di audit, tanpa nama.',
 ]);

@@ -1,17 +1,19 @@
 // Satu sesi: baris tabel, atau kartu di ponsel (lewat gaya). Baris dan tombol panah membuka rincian.
 import { memo } from 'react';
 import PropTypes from 'prop-types';
-import { IconChevronRight } from '@tabler/icons-react';
-import { inisialNama, rupaStatus } from '../aturan.js';
+import { IconChevronRight, IconNotebook } from '@tabler/icons-react';
+import { inisialNama, jurnalBelum, rupaStatus } from '../aturan.js';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
 import PenandaStatus from '../PenandaStatus.jsx';
 import TombolIngatkan from '../TombolIngatkan.jsx';
+import { usePortalSesi } from '../konteksPortal.js';
 
 const BarisSesi = ({ sesi, meta, onBuka }) => {
+  const { hanyaBaca = false } = usePortalSesi();
   const { kelas, mapel, guru, status } = sesi;
   const adaHadir = status === 'sudah_diisi' && sesi.hadir !== null && sesi.total !== null;
   // Tombol (beserta jam dan mutasinya) hanya dipasang pada sesi yang mungkin diingatkan.
-  const mungkinDiingatkan = sesi.bisaDiingatkan || Boolean(sesi.bolehLagiPada);
+  const mungkinDiingatkan = !hanyaBaca && (sesi.bisaDiingatkan || Boolean(sesi.bolehLagiPada));
   return (
     <tr className={`sx-r sx-r-${rupaStatus(status).jenis}`} role="row" onClick={() => onBuka(sesi.sesiId)}>
       <td className="sx-kl" role="cell"><b title={kelas.nama}>{kelas.nama}</b></td>
@@ -24,7 +26,10 @@ const BarisSesi = ({ sesi, meta, onBuka }) => {
           </div>
         ) : '-'}
       </td>
-      <td className="sx-st" role="cell"><PenandaStatus status={status} /></td>
+      <td className="sx-st" role="cell">
+        <PenandaStatus status={status} />
+        {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} kecil />}
+      </td>
       <td className={adaHadir ? 'sx-hd' : 'sx-hd sx-kosong'} role="cell">
         {adaHadir
           ? <span><b>{sesi.hadir}</b>{`/ ${sesi.total}`}</span>

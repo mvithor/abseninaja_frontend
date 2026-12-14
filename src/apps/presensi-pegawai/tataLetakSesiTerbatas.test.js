@@ -60,7 +60,10 @@ describe('pemanggil otomatis di tata letak', () => {
       assert.ok(daftar.length > 0, `${nama}: kontrol positif`);
       for (const p of daftar) assert.ok(p.startsWith('src/layouts/admin-sekolah/'), `${nama} diimpor ${p}`);
     }
-    assert.deepEqual(pengimpor('KerangkaAdmin'), ['src/layouts/full/FullLayout.jsx']);
+    // Kepala sekolah memakai kerangka yang sama lewat satu pembungkus, dan setiap sumber data adminnya diganti.
+    assert.deepEqual(pengimpor('KerangkaAdmin'), ['src/layouts/full/FullLayout.jsx', 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx']);
+    const kepsek = tanpaKomentar(baca('src/layouts/kepala-sekolah/portalKepsek.js'));
+    for (const hook of ['useMenu', 'useHitungan', 'useSumber']) assert.match(kepsek, new RegExp(`\\b${hook}:`), hook);
     const tata = tanpaKomentar(baca('src/layouts/full/FullLayout.jsx'));
     assert.match(tata, /if \(pakaiKerangkaAdmin\(pathname, peran\)\) return <KerangkaAdmin /);
     assert.equal(tata.match(/<KerangkaAdmin\b/g).length, 1);

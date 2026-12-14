@@ -16,3 +16,6 @@ export const DAFTAR_STATUS = Object.freeze(Object.keys(RUPA));
 
 /** `{ label, jenis }`; jenis: 'diisi' | 'lewat' | 'berlangsung' | 'menunggu' | 'nonaktif'. */
 export const rupaStatus = (status) => (Object.hasOwn(RUPA, status) ? RUPA[status] : TAK_DIKENAL);
+
+/** Absensi sudah masuk tetapi jurnalnya belum: tanda terpisah, status sesinya tetap "Sudah diisi". */
+export const jurnalBelum = (sesi) => sesi.status === 'sudah_diisi' && sesi.jurnalTerisi === false;

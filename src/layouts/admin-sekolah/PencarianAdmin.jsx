@@ -91,15 +91,17 @@ const Catatan = styled('div')(({ theme }) => ({ padding: '8px 10px', fontSize: '
  * Kolom cari dan daftar hasil. `penuh`: pola ponsel (selebar bilah, dengan "Batal").
  * Panah memilih, Enter membuka, Esc menutup. Fokus tetap di kolom; pilihan ditunjuk lewat aria-activedescendant.
  */
-const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = false, onTutup }, ref) {
+const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, portal = {}, penuh = false, onTutup }, ref) {
+  // Portal yang hanya mencari menu memberi sumber kosong: tidak ada permintaan data.
+  const { useSumber = useSumberPencarian, hanyaMenu = false, teksCari = 'Cari murid, kelas, guru, atau menu' } = portal;
   const navigate = useNavigate();
   const idDaftar = useId();
   const [kata, setKata] = useState('');
   const [terbuka, setTerbuka] = useState(false);
   const [fokus, setFokus] = useState(false);
   const [dipilih, setDipilih] = useState(null);
-  const { kataTertunda, sumber } = useSumberPencarian(kata);
-  const hasil = susunHasil({ kata, kataTertunda, menu: menuDatar(menuItems), sumber });
+  const { kataTertunda, sumber } = useSumber(kata);
+  const hasil = susunHasil({ kata, kataTertunda, menu: menuDatar(menuItems), sumber, hanyaMenu });
 
   const tampil = terbuka && kata.trim() !== '';
   // Pilihan diingat per id: hasil yang menyusul tidak menggeser sorotan ke baris lain.
@@ -169,14 +171,14 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
           autoFocus={penuh}
           inputRef={ref}
           value={kata}
-          placeholder="Cari murid, kelas, guru, atau menu"
+          placeholder={teksCari}
           onChange={(e) => ubah(e.target.value)}
           onFocus={() => { setFokus(true); setTerbuka(true); }}
           onBlur={() => setFokus(false)}
           onKeyDown={tombol}
           inputProps={{
             role: 'combobox',
-            'aria-label': 'Cari murid, kelas, guru, atau menu',
+            'aria-label': teksCari,
             'aria-expanded': tampil,
             'aria-controls': tampil ? idDaftar : undefined,
             'aria-autocomplete': 'list',
@@ -237,6 +239,8 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, penuh = f
   );
 });
 
-PencarianAdmin.propTypes = { menuItems: PropTypes.array.isRequired, penuh: PropTypes.bool, onTutup: PropTypes.func };
+PencarianAdmin.propTypes = {
+  menuItems: PropTypes.array.isRequired, portal: PropTypes.object, penuh: PropTypes.bool, onTutup: PropTypes.func,
+};
 
 export default PencarianAdmin;

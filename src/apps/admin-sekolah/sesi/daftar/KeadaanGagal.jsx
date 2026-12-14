@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { IconAlertTriangle, IconCalendar, IconRefresh } from '@tabler/icons-react';
 import { RUTE_SEMESTER_AJARAN, keteranganSemesterKosong } from '../../../../utils/semesterKosong.js';
 import { bentukGalat } from '../bentuk.js';
+import { usePortalSesi } from '../konteksPortal.js';
 import BlokKosong from './BlokKosong.jsx';
 
 function judulGagal(galat) {
@@ -13,9 +14,10 @@ function judulGagal(galat) {
 }
 
 export const KeadaanGagal = ({ galat, onUlang, bukanHariIni, onUbahTanggal }) => {
+  const { hanyaBaca = false } = usePortalSesi();
   let aksi = null;
   if (galat.tanpaSemester) {
-    aksi = <Link className="sx-btn" to={RUTE_SEMESTER_AJARAN}>Atur semester</Link>;
+    aksi = hanyaBaca ? null : <Link className="sx-btn" to={RUTE_SEMESTER_AJARAN}>Atur semester</Link>;
   } else if (galat.bisaUlang) {
     aksi = (
       <button type="button" className="sx-btn sx-pri" onClick={onUlang}>
@@ -31,7 +33,7 @@ export const KeadaanGagal = ({ galat, onUlang, bukanHariIni, onUbahTanggal }) =>
         galat
         ikon={galat.tanpaSemester ? IconCalendar : IconAlertTriangle}
         judul={judulGagal(galat)}
-        teks={galat.tanpaSemester ? keteranganSemesterKosong('admin') : galat.pesan}
+        teks={galat.tanpaSemester ? keteranganSemesterKosong(hanyaBaca ? 'kepala-sekolah' : 'admin') : galat.pesan}
         aksi={aksi}
       />
     </section>

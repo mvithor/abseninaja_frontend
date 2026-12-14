@@ -87,9 +87,9 @@ export function teksSekolahBerikutnya(berikut, { tahun = false } = {}) {
   return `${namaHari(berikut.tanggal)}, ${tanggal}${pukul(berikut.jamMulai)}`;
 }
 
-/** Hari sekolah terakhir sebelum hari ini yang punya angka `bidang`. */
-const hariTerakhir = (ringkasan, bidang) => [ringkasan.pembanding, ...ringkasan.seri]
-  .filter((h) => h?.hariSekolah && h.tanggal && h.tanggal < ringkasan.tanggal && h[bidang] !== null)
+/** Hari sekolah terakhir sebelum hari ini yang punya angka menurut `ambil`. */
+const hariTerakhir = (ringkasan, ambil) => [ringkasan.pembanding, ...ringkasan.seri]
+  .filter((h) => h?.hariSekolah && h.tanggal && h.tanggal < ringkasan.tanggal && ambil(h) !== null)
   .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
   .at(-1) ?? null;
 
@@ -99,10 +99,10 @@ const sel = (kunci, label, keterangan, nilai = '–', satuan = '') => ({ kunci, 
 
 /** Strip hari libur: angka hari ini kosong, keterangannya angka hari sekolah terakhir. */
 export function stripLibur(ringkasan) {
-  const hadir = hariTerakhir(ringkasan, 'hadir');
+  const hadir = hariTerakhir(ringkasan, persenHadir);
   const persen = persenHadir(hadir);
   const jumlah = (bidang) => {
-    const hari = hariTerakhir(ringkasan, bidang);
+    const hari = hariTerakhir(ringkasan, (h) => h[bidang]);
     return hari ? `Terakhir ${namaHari(hari.tanggal)}: ${formatAngka(hari[bidang])} murid` : TANPA_SESI;
   };
   return [

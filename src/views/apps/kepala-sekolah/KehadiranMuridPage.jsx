@@ -1,171 +1,178 @@
-// Kehadiran Murid (K2, paket DK-A): tren 7 atau 30 hari dan alpa per kelas pada satu tanggal.
-// Satu panggilan per parameter; tidak ada panggilan per kelas.
-import { useMemo, useState } from 'react';
+// Kehadiran Murid menurut rancangan: angka satu tanggal, tren 7 atau 30 hari (batang bisa diklik), dan tabel per kelas.
+// Angka tanggal dijumlahkan dari per kelas, jadi tetap satu panggilan per parameter. "Unduh" berisi hitungan saja.
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography,
-} from '@mui/material';
-import PageContainer from 'src/components/container/PageContainer';
-import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
-import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import axiosInstance from 'src/utils/axiosInstance';
 import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
 import {
   OPSI_KUERI, ambilPerKelas, ambilTren, kunciPerKelas, kunciTren, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
-  BATAS_TANGGAL, PESAN_BELUM_ADA_DATA_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, PILIHAN_HARI_TREN, hariTrenAman, pesanTanggal, semesterBelumDiatur, susunPerKelas, susunTren,
+  BATAS_TANGGAL, PESAN_BELUM_ADA_DATA_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, semesterBelumDiatur, susunPerKelas, susunTren,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
-import KartuDashboard from 'src/apps/kepala-sekolah/komponen/KartuDashboard';
-import GrafikTren from 'src/apps/kepala-sekolah/komponen/GrafikTren';
+import { judulTanggal } from 'src/apps/admin-sekolah/dasbor/aturan/waktu';
+import NavigasiTanggal from 'src/apps/admin-sekolah/sesi/NavigasiTanggal';
+import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
+import { PORTAL_SESI_KEPSEK } from 'src/apps/kepala-sekolah/sesi/portalSesi';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import Kartu from 'src/apps/kepala-sekolah/desain/Kartu';
+import KartuTren from 'src/apps/kepala-sekolah/ringkasan/KartuTren';
+import { csvPerKelas, susunBatang } from 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan';
+import { jumlahHari, susunKelas } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
+import RingkasanMurid from 'src/apps/kepala-sekolah/kehadiran/RingkasanMurid';
+import { picuUnduhBlob } from 'src/utils/unduhBerkas';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
 
-const TEKS_BANTU_KELAS = (
-  'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang, '
-  + 'jadi angkanya dapat berbeda bila murid pindah kelas.'
-);
+const KOLOM = [['hadir', 'Hadir'], ['terlambat', 'Terlambat'], ['sakit', 'Sakit'], ['izin', 'Izin'], ['alpa', 'Tanpa ket.']];
+const BARIS_AWAL = 10;
+const persenTeks = (persen) => (persen === null ? '-' : `${persen.toLocaleString('id-ID')}%`);
+const zonaBatang = (zona) => (zona === 'g' ? '' : zona);
+
+/** 'persen': persen hadir terendah dulu; status lain: terbanyak dulu. Kelas tanpa angka selalu di bawah. */
+const urutkan = (baris, urut) => [...baris].sort((a, b) => {
+  const [x, y] = [a[urut], b[urut]];
+  if (x === null || y === null) return (x === null) - (y === null);
+  return urut === 'persen' ? x - y : y - x;
+});
 
 export const KehadiranMuridPage = () => {
-  const { userId, hariIni } = usePenggunaKepsek();
+  const { userId, hariIni, namaSekolah } = usePenggunaKepsek();
   const aktif = Boolean(userId);
   const [hari, setHari] = useState(7);
   const [tanggal, setTanggal] = useState(hariIni);
-
-  const galatTanggal = pesanTanggal(tanggal, hariIni);
-  const batas = useMemo(() => ({
-    min: ymdKeTanggal(BATAS_TANGGAL.min),
-    maks: ymdKeTanggal(hariIni),
-  }), [hariIni]);
+  const [urut, setUrut] = useState('persen');
+  const [tingkat, setTingkat] = useState('');
+  const [semuaBaris, setSemuaBaris] = useState(false);
 
   const tren = useQuery({
-    queryKey: kunciTren(userId, hari),
-    queryFn: ({ signal }) => ambilTren(axiosInstance, hari, signal),
-    enabled: aktif,
-    ...OPSI_KUERI,
+    queryKey: kunciTren(userId, hari), queryFn: ({ signal }) => ambilTren(axiosInstance, hari, signal), enabled: aktif, ...OPSI_KUERI,
   });
-  // Tanggal tidak sah atau sesudah hari ini tidak pernah dikirim.
   const perKelas = useQuery({
-    queryKey: kunciPerKelas(userId, tanggal),
-    queryFn: ({ signal }) => ambilPerKelas(axiosInstance, tanggal, signal),
-    enabled: aktif && galatTanggal === null,
-    ...OPSI_KUERI,
+    queryKey: kunciPerKelas(userId, tanggal), queryFn: ({ signal }) => ambilPerKelas(axiosInstance, tanggal, signal), enabled: aktif, ...OPSI_KUERI,
   });
   useArahkanBilaTerlarang(tren.error, perKelas.error);
 
-  const polaTren = tren.data ? susunTren(tren.data.data) : null;
-  const kelas = perKelas.data ? susunPerKelas(perKelas.data) : null;
+  /** Server menolak tanggal sesudah hari ini dan di luar rentangnya, jadi tidak pernah dipilih. null = hari ini. */
+  const ubahTanggal = (baru) => {
+    if (baru === null) setTanggal(hariIni);
+    else if (baru >= BATAS_TANGGAL.min && baru <= hariIni) setTanggal(baru);
+  };
 
-  const ubahTanggal = (nilai) => setTanggal(tanggalKeYMD(nilai));
+  const pola = tren.data ? susunTren(tren.data.data) : null;
+  const kelas = perKelas.data ? susunPerKelas(perKelas.data) : null;
+  const rinci = kelas ? susunKelas(kelas.baris).semua : [];
+  const pilihanTingkat = [...new Set(rinci.map((k) => k.tingkat).filter(Boolean))];
+  // Tingkat yang tidak ada pada tanggal ini tidak menyaring apa pun.
+  const saring = pilihanTingkat.includes(tingkat) ? tingkat : '';
+  const urutan = urutkan(rinci.filter((k) => !saring || k.tingkat === saring), urut);
+  const tampil = semuaBaris ? urutan : urutan.slice(0, BARIS_AWAL);
+
+  const unduh = () => {
+    const teks = csvPerKelas({ tanggal, baris: rinci });
+    // Tanda urutan byte di depan supaya spreadsheet membaca UTF-8.
+    picuUnduhBlob(new Blob([String.fromCharCode(0xFEFF), teks], { type: 'text/csv;charset=utf-8' }), `kehadiran-murid-${tanggal}.csv`);
+  };
 
   return (
-    <PageContainer title="Kehadiran Murid" description="Tren kehadiran dan alpa per kelas">
-      <Box component="header" sx={{ mb: 2.5 }}>
-        <Typography component="h1" variant="h4" fontWeight={700}>Kehadiran Murid</Typography>
-        <Typography variant="body2" color="text.secondary">Tren kehadiran dan alpa per kelas</Typography>
-      </Box>
+    <HalamanKepsek judul="Kehadiran Murid" keterangan="Tren kehadiran dan alpa per kelas">
+      <KonteksPortalSesi.Provider value={PORTAL_SESI_KEPSEK}>
+        <div className="ct kx">
+          <div className="kepala">
+            <div>
+              <h1 className="ju">Kehadiran Murid</h1>
+              <div className="sub">{[namaSekolah, judulTanggal(tanggal)].filter(Boolean).join(' · ')}</div>
+            </div>
+            <div className="kx-acts">
+              <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} />
+              <button type="button" className="btn" disabled={rinci.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
+            </div>
+          </div>
 
-      <Box sx={{ display: 'grid', gap: 2 }}>
-        <KartuDashboard
-          judul={`Tren kehadiran ${hari} hari`}
-          meta={tren.data?.meta}
-          memuat={tren.isLoading}
-          galat={pesanGalatKueri(tren)}
-          onUlang={() => tren.refetch()}
-          hasilTersimpan={Boolean(tren.data)}
-          tinggiMuat={160}
-          aksi={(
-            <ToggleButtonGroup
-              exclusive
-              size="small"
-              value={hari}
-              onChange={(_e, nilai) => { if (nilai !== null) setHari(hariTrenAman(nilai)); }}
-              aria-label="Rentang tren"
+          {(semesterBelumDiatur(tren.data?.meta) || semesterBelumDiatur(perKelas.data?.meta)) && (
+            <div className="kx-nt" style={{ marginTop: 0 }}><Ikon nama="info" /><span>{PESAN_SEMESTER_BELUM_DIATUR}</span></div>
+          )}
+
+          {kelas && !kelas.libur && kelas.baris.length > 0 && <RingkasanMurid jumlah={jumlahHari(kelas.baris)} urut={urut} onUrut={setUrut} />}
+
+          <div className="kx-g">
+            <KartuTren
+              kelas="kx-12"
+              hari={hari}
+              onHari={setHari}
+              tren={pola ? susunBatang(pola) : null}
+              memuat={tren.isLoading}
+              galat={pesanGalatKueri(tren)}
+              onUlang={() => tren.refetch()}
+              dipilih={tanggal}
+              onPilih={ubahTanggal}
+            />
+            <Kartu
+              judul="Kehadiran per kelas"
+              sub={`${formatTanggal(tanggal)}. ${urut === 'persen' ? 'Diurutkan dari persen hadir terendah.' : `Diurutkan dari ${KOLOM.find(([k]) => k === urut)[1].toLowerCase()} terbanyak.`}`}
+              kelas="kx-12"
+              memuat={perKelas.isLoading}
+              galat={pesanGalatKueri(perKelas)}
+              adaData={Boolean(kelas)}
+              onUlang={() => perKelas.refetch()}
+              tinggiMuat={240}
+              kanan={pilihanTingkat.length > 1 && (
+                <div className="kx-seg" role="group" aria-label="Tingkat">
+                  {['', ...pilihanTingkat].map((t) => (
+                    <button type="button" key={t || 'semua'} aria-pressed={saring === t} onClick={() => setTingkat(t)}>{t ? `Kelas ${t}` : 'Semua'}</button>
+                  ))}
+                </div>
+              )}
             >
-              {PILIHAN_HARI_TREN.map((n) => (
-                <ToggleButton key={n} value={n} sx={{ px: 1.5, fontWeight: 500 }}>{`${n} hari`}</ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          )}
-        >
-          {tren.data && semesterBelumDiatur(tren.data.meta) && (
-            <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
-          )}
-          {polaTren && !polaTren.adaData && (
-            <Typography variant="body2" sx={{ mb: 1.5 }}>
-              {polaTren.semuaLibur ? `Libur selama ${hari} hari terakhir, tanpa data kehadiran.` : `Belum ada data kehadiran pada ${hari} hari terakhir.`}
-            </Typography>
-          )}
-          {/* Rentang tanpa angka tetap menampilkan tanggal dan statusnya (pola libur, bingkai tanpa data, dan tabel). */}
-          {polaTren && polaTren.titik.length > 0 && <GrafikTren tren={polaTren} />}
-        </KartuDashboard>
-
-        {/* Kontrol tanggal terpisah dari isi hasil: tetap ada walau hasil galat atau disembunyikan. */}
-        <Box sx={{ maxWidth: 260 }}>
-          <PemilihTanggal
-            id="tanggal-per-kelas"
-            name="tanggal"
-            value={ymdKeTanggal(tanggal) ?? null}
-            onChange={ubahTanggal}
-            minDate={batas.min}
-            maxDate={batas.maks}
-            error={galatTanggal !== null}
-            helperText={galatTanggal ?? undefined}
-            slotProps={{ textField: { inputProps: { 'aria-label': 'Tanggal alpa per kelas' } } }}
-          />
-        </Box>
-
-        <KartuDashboard
-          judul="Alpa per kelas"
-          meta={perKelas.data?.meta}
-          memuat={aktif && galatTanggal === null && perKelas.isLoading}
-          galat={galatTanggal === null ? pesanGalatKueri(perKelas) : ''}
-          onUlang={() => perKelas.refetch()}
-          hasilTersimpan={Boolean(perKelas.data)}
-          tinggiMuat={160}
-        >
-          {galatTanggal === null && kelas && semesterBelumDiatur(perKelas.data.meta) && (
-            <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_SEMESTER_BELUM_DIATUR}</Alert>
-          )}
-          {galatTanggal === null && kelas?.libur && (
-            <Box>
-              <Typography variant="h5" fontWeight={700}>Hari libur</Typography>
-              <Typography variant="body2">{`${formatTanggal(tanggal)} bukan hari sekolah, jadi tidak ada angka alpa.`}</Typography>
-            </Box>
-          )}
-          {galatTanggal === null && kelas && !kelas.libur && kelas.baris.length === 0 && (
-            <Typography variant="body2">Belum ada data kelas untuk tanggal ini.</Typography>
-          )}
-          {galatTanggal === null && kelas && !kelas.libur && kelas.baris.length > 0 && (
-            <>
-              {kelas.tanpaData && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_BELUM_ADA_DATA_TANGGAL}</Alert>}
-              <TableContainer sx={{ overflowX: 'hidden' }}>
-                <Table size="small" sx={{ tableLayout: 'fixed' }} aria-label={`Alpa per kelas, ${formatTanggal(tanggal)}`}>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ width: '34%', fontWeight: 600 }}>Kelas</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>Alpa</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>Tercatat</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>Murid saat ini</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {kelas.baris.map((b) => (
-                      <TableRow key={b.kunci}>
-                        <TableCell sx={{ overflowWrap: 'anywhere' }}>{b.kelas}</TableCell>
-                        <TableCell align="right">{b.alpa ?? '-'}</TableCell>
-                        <TableCell align="right">{b.tercatat ?? '-'}</TableCell>
-                        <TableCell align="right">{b.murid ?? '-'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>{TEKS_BANTU_KELAS}</Typography>
-            </>
-          )}
-        </KartuDashboard>
-      </Box>
-    </PageContainer>
+              {kelas?.libur && (
+                <div className="kx-ok">
+                  <span className="ico"><Ikon nama="sun" s={22} w={1.8} /></span>
+                  <b>Hari libur</b>
+                  <span>{`${formatTanggal(tanggal)} bukan hari sekolah, jadi tidak ada angka kehadiran per kelas.`}</span>
+                </div>
+              )}
+              {kelas && !kelas.libur && kelas.baris.length === 0 && <p className="kx-fo">Belum ada data kelas untuk tanggal ini.</p>}
+              {kelas && !kelas.libur && kelas.baris.length > 0 && (
+                <>
+                  {kelas.tanpaData && <p className="kx-fo" role="status">{PESAN_BELUM_ADA_DATA_TANGGAL}</p>}
+                  <div className="kx-tbw kh-w">
+                    <table className="kx-tb kh-tb" aria-label={`Kehadiran per kelas, ${formatTanggal(tanggal)}`}>
+                      <thead>
+                        <tr>
+                          <th>Kelas</th>
+                          {KOLOM.map(([k, label]) => <th key={k} className={`sc${urut === k ? ' on' : ''}`}>{label}</th>)}
+                          <th className={`pc${urut === 'persen' ? ' on' : ''}`}>% hadir</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tampil.map((b) => (
+                          <tr key={b.kunci}>
+                            <td className="nm">{b.kelas}</td>
+                            {KOLOM.map(([k]) => <td key={k} className={`sc${urut === k ? ' on' : ''}`}>{b[k] ?? '-'}</td>)}
+                            <td className={`pc${urut === 'persen' ? ' on' : ''}`}>
+                              <span className="pb"><i className={zonaBatang(b.zona)} style={{ width: `${b.persen ?? 0}%` }} /></span>
+                              <b className={zonaBatang(b.zona)}>{b.libur ? 'Libur' : persenTeks(b.persen)}</b>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="kh-ft">
+                    <span className="kx-fo" style={{ margin: 0 }}>{`Menampilkan ${tampil.length} dari ${urutan.length} kelas. Hadir sudah termasuk terlambat.`}</span>
+                    {urutan.length > BARIS_AWAL && (
+                      <button type="button" className="kx-lk" onClick={() => setSemuaBaris((v) => !v)}>{semuaBaris ? 'Ringkas' : `Tampilkan semua ${urutan.length} kelas`}</button>
+                    )}
+                  </div>
+                </>
+              )}
+            </Kartu>
+          </div>
+        </div>
+      </KonteksPortalSesi.Provider>
+    </HalamanKepsek>
   );
 };
 
