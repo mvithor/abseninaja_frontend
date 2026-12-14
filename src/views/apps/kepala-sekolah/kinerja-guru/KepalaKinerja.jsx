@@ -15,10 +15,10 @@ import KontrolRentang from './KontrolRentang';
 import { csvPeringkat, masukanPeringkat } from './aturanStrip';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 
-const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf, onRentang }) => {
+const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf, onRentang, tampil = null }) => {
   const [periode, setPeriode] = useState('bulan');
   const [dialog, setDialog] = useState(false);
-  const kueri = useQuery(opsiPeringkat({ klien: axiosInstance, userId, masukan: masukanPeringkat(rentang), hariIni }));
+  const kueri = useQuery(opsiPeringkat({ klien: axiosInstance, userId, masukan: { ...masukanPeringkat(rentang), ...tampil }, hariIni }));
   const isi = kueri.data && !kueri.isError ? susunPeringkat(kueri.data, { jabatanKecil }) : null;
 
   const pasang = (nilai, baru) => { setPeriode(nilai); onUbahDraf(baru); onRentang(baru); };
@@ -32,14 +32,14 @@ const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDra
     { nilai: 'khusus', teks: periode === 'khusus' ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : 'Rentang khusus...' },
   ].map((o) => ({ ...o, dipilih: o.nilai === periode }));
   const unduh = () => picuUnduhBlob(
-    new Blob([String.fromCharCode(0xFEFF), csvPeringkat(isi)], { type: 'text/csv;charset=utf-8' }),
+    new Blob([String.fromCharCode(0xFEFF), csvPeringkat(isi, tampil?.urutan)], { type: 'text/csv;charset=utf-8' }),
     `peringkat-guru-${rentang.dari}-${rentang.sampai}.csv`,
   );
 
   return (
     <div className="kx-acts">
       <div className="ph-per"><Dropdown id="kg-periode" label="Periode" teks={opsi.find((o) => o.dipilih).teks} opsi={opsi} onPilih={pilih} /></div>
-      <button type="button" className="btn" disabled={!isi?.baris.length} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
+      <button type="button" className="btn" disabled={!isi?.baris.length} onClick={unduh}><Ikon nama="dl" s={18} />{tampil ? 'Unduh' : 'Unduh peringkat'}</button>
       <Dialog open={dialog} onClose={() => setDialog(false)} maxWidth="sm" fullWidth aria-labelledby="kg-rentang">
         <Box sx={{ p: '24px' }}>
           <Box component="h2" id="kg-rentang" sx={{ m: 0, mb: 1.5, fontSize: '18px', fontWeight: 600 }}>Rentang khusus</Box>
@@ -57,7 +57,7 @@ const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDra
 
 KepalaKinerja.propTypes = {
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), hariIni: PropTypes.string.isRequired, jabatanKecil: PropTypes.string,
-  rentang: PropTypes.object.isRequired, draf: PropTypes.object.isRequired, onUbahDraf: PropTypes.func.isRequired, onRentang: PropTypes.func.isRequired,
+  rentang: PropTypes.object.isRequired, draf: PropTypes.object.isRequired, onUbahDraf: PropTypes.func.isRequired, onRentang: PropTypes.func.isRequired, tampil: PropTypes.object,
 };
 
 export default KepalaKinerja;

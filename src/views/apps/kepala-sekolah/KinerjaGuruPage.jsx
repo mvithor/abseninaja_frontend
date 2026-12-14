@@ -41,6 +41,8 @@ export const KinerjaGuruPage = () => {
   // Rentang dipakai bersama tab Peringkat dan Tugas dan Penilaian (angka tugas dan penilaian adalah komponen peringkat).
   const [rentang, setRentang] = useState(() => rentangBawaan(hariIni));
   const [draf, setDraf] = useState(() => rentangBawaan(hariIni));
+  // Komponen, urutan, dan halaman yang sedang tampil di tab Peringkat; "Unduh" mengikutinya.
+  const [tampil, setTampil] = useState({ komponen: 'gabungan', urutan: 'terbaik', halaman: 1 });
   const pilihTab = (_e, nilai) => navigate({ pathname, search: `?tab=${tabAman(nilai)}` }, { replace: true });
   const propsRentang = { userId, hariIni, jabatanKecil, rentang };
 
@@ -52,7 +54,7 @@ export const KinerjaGuruPage = () => {
             <h1 className="ju">{JUDUL_HALAMAN}</h1>
             <div className="kx-sub"><span>Kehadiran mengajar, keterisian, perangkat ajar, tugas dan penilaian</span></div>
           </div>
-          <KepalaKinerja {...propsRentang} draf={draf} onUbahDraf={setDraf} onRentang={setRentang} />
+          <KepalaKinerja {...propsRentang} draf={draf} onUbahDraf={setDraf} onRentang={setRentang} tampil={tab === 'peringkat' ? tampil : null} />
         </div>
         <RingkasanKinerja {...propsRentang} zona={zona} onTab={(nilai) => pilihTab(null, nilai)} />
         <section className="kt kg-main" style={{ marginTop: 24 }}>
@@ -91,7 +93,7 @@ export const KinerjaGuruPage = () => {
             sx={{ minWidth: 0 }}
           >
             {t.kunci === tab && t.kunci === 'kepatuhan' && <TabKepatuhan userId={userId} hariIni={hariIni} jabatanKecil={jabatanKecil} />}
-            {t.kunci === tab && t.kunci === 'peringkat' && <TabPeringkat {...propsRentang} />}
+            {t.kunci === tab && t.kunci === 'peringkat' && <TabPeringkat {...propsRentang} onTampil={setTampil} />}
             {t.kunci === tab && t.kunci === 'perangkat-ajar' && <TabPerangkatAjar userId={userId} zona={zona} jabatanKecil={jabatanKecil} />}
             {t.kunci === tab && t.kunci === 'tugas-penilaian' && <TabTugasPenilaian {...propsRentang} />}
           </Box>

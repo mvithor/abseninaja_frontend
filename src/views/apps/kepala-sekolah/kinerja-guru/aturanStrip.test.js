@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { angkaStrip, ringkasHari } from './aturanStrip.js';
+import { angkaStrip, csvPeringkat, ringkasHari } from './aturanStrip.js';
 
 describe('kepatuhan satu hari', () => {
   it('belum lengkap dulu, isian terisi dari yang wajib; tanpa angka bukan "belum lengkap"', () => {
@@ -22,5 +22,18 @@ describe('angka strip', () => {
     });
     assert.deepEqual([a.keterisian, a.perangkat], [80, 76.4]);
     assert.equal(angkaStrip({ perangkat: { ringkasan: [] } }).perangkat, null);
+  });
+});
+
+describe('unduhan peringkat', () => {
+  it('menyebut cakupannya, desimal memakai teks yang tampil', () => {
+    const csv = csvPeringkat({
+      labelKomponen: 'Keterisian', halaman: 2, jumlahHalaman: 3, totalGuru: 120, periode: { dari: '2026-12-01', sampai: '2026-12-14' },
+      baris: [{ peringkat: 51, nama: 'A', statusLabel: 'Terperingkat', gabungan: { nilai: 87, teks: '87,0' }, komponen: [] }],
+    }, 'terendah');
+    assert.match(csv, /"Periode","2026-12-01 sampai 2026-12-14"/);
+    assert.match(csv, /"Peringkat menurut","Keterisian, terendah"/);
+    assert.match(csv, /"Halaman","2 dari 3 \(1 dari 120 guru\)"/);
+    assert.match(csv, /"51","A","Terperingkat","87,0"/);
   });
 });

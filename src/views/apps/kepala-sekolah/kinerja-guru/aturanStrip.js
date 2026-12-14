@@ -38,11 +38,16 @@ export function angkaStrip({ peringkat, gabungan, kepatuhan, perangkat, tugas })
   };
 }
 
-export function csvPeringkat(isi) {
+export function csvPeringkat(isi, urutan = 'terbaik') {
   const kolom = komponenTampil(isi.baris[0]?.komponen ?? []);
   const baris = [
+    // Cakupan berkas: hanya halaman peringkat yang sedang tampil.
+    barisCsv('Periode', isi.periode?.dari && isi.periode?.sampai ? `${isi.periode.dari} sampai ${isi.periode.sampai}` : null),
+    barisCsv('Peringkat menurut', `${isi.labelKomponen}, ${urutan}`),
+    barisCsv('Halaman', `${isi.halaman} dari ${isi.jumlahHalaman} (${isi.baris.length} dari ${isi.totalGuru} guru)`),
+    '',
     barisCsv('Peringkat', 'Guru', 'Status', 'Nilai gabungan', ...kolom.map((k) => k.label)),
-    ...isi.baris.map((b) => barisCsv(b.peringkat, b.nama, b.statusLabel, b.gabungan.nilai, ...komponenTampil(b.komponen).map((k) => k.teksNilai))),
+    ...isi.baris.map((b) => barisCsv(b.peringkat, b.nama, b.statusLabel, b.gabungan.teks, ...komponenTampil(b.komponen).map((k) => k.teksNilai))),
   ];
   return `${baris.join('\r\n')}\r\n`;
 }

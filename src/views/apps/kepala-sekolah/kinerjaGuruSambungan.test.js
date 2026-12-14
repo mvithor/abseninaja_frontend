@@ -152,6 +152,40 @@ describe('dialog "Rentang khusus"', () => {
   });
 });
 
+describe('periode dan "Unduh" mengikuti yang tampil', () => {
+  it('ganti periode mengembalikan Peringkat ke halaman 1', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat({ total_guru: 120 })) });
+    const props = propsRentang();
+    const layar = pasang(m.tabPeringkat.default, props);
+    await tunggu(layar.klien);
+    const kartu = () => cariNama(layar.render(), 'KartuTab').props;
+    const cache = () => layar.klien.getQueryCache().getAll()[0].state.data;
+    kartu().anak(cache().data, cache().meta).props.onHalaman(2);
+    layar.render();
+    await tunggu(layar.klien);
+    props.rentang = { dari: '2026-12-01', sampai: '2026-12-05' };
+    layar.render();
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.at(-1).params.halaman, 1);
+    assert.equal(klien.panggilan.at(-1).params.dari, '2026-12-01');
+    layar.bongkar();
+  });
+
+  it('kepala halaman meminta komponen, urutan, dan halaman yang tampil; di tab lain tombolnya menyebut peringkat', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat()) });
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: { komponen: 'keterisian', urutan: 'terendah', halaman: 2 } }));
+    await tunggu(layar.klien);
+    assert.deepEqual([klien.panggilan[0].params.komponen, klien.panggilan[0].params.urutan, klien.panggilan[0].params.halaman], ['keterisian', 'terendah', 2]);
+    const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button' && /Unduh/.test(teksPohon(e)))[0];
+    assert.match(teksPohon(tombol(layar.render())), /^Unduh$/);
+    layar.bongkar();
+    const lain = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: null }));
+    await tunggu(lain.klien);
+    assert.match(teksPohon(tombol(lain.render())), /Unduh peringkat/);
+    lain.bongkar();
+  });
+});
+
 describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
   const NAMA_TAB = ['TabKepatuhan', 'TabPeringkat', 'TabPerangkatAjar', 'TabTugasPenilaian'];
 

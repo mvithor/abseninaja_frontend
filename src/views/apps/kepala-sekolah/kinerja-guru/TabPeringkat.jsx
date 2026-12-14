@@ -1,7 +1,7 @@
 // Tab Peringkat (40.3): satu permintaan per halaman peringkat (50 baris). Peringkat dan nilai dihitung server; layar ini
 // hanya menata. Tanpa ekspor, cetak, salin semua, atau tindak lanjut dari peringkat.
 import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -206,11 +206,20 @@ IsiPeringkat.propTypes = {
   isi: PropTypes.object.isRequired, gabungan: PropTypes.object, halaman: PropTypes.number.isRequired, memuat: PropTypes.bool, onHalaman: PropTypes.func.isRequired,
 };
 
-const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil }) => {
+const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil, onTampil }) => {
   const [komponen, setKomponen] = useState('gabungan');
   const [urutan, setUrutan] = useState('terbaik');
   const [halaman, setHalaman] = useState(1);
   const judulHasil = useRef(null);
+  // Periode baru selalu mulai dari halaman 1; halaman lama bisa di luar jangkauannya.
+  const kunciRentang = `${rentang.dari}|${rentang.sampai}`;
+  const [rentangLalu, setRentangLalu] = useState(kunciRentang);
+  if (rentangLalu !== kunciRentang) {
+    setRentangLalu(kunciRentang);
+    setHalaman(1);
+  }
+  // "Unduh" di kepala halaman mengikuti yang sedang tampil di sini.
+  useEffect(() => { onTampil?.({ komponen, urutan, halaman }); }, [komponen, urutan, halaman, onTampil]);
   const masukan = {
     dari: rentang.dari, sampai: rentang.sampai, komponen, urutan, halaman, batas: BATAS_BARIS_PERINGKAT,
   };
@@ -266,7 +275,7 @@ const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil }) => {
 
 TabPeringkat.propTypes = {
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), hariIni: PropTypes.string.isRequired,
-  rentang: PropTypes.object.isRequired, jabatanKecil: PropTypes.string,
+  rentang: PropTypes.object.isRequired, jabatanKecil: PropTypes.string, onTampil: PropTypes.func,
 };
 
 export default TabPeringkat;
