@@ -1,8 +1,8 @@
 // Satu sesi: baris tabel, atau kartu di ponsel (lewat gaya). Baris dan tombol panah membuka rincian.
 import { memo } from 'react';
 import PropTypes from 'prop-types';
-import { IconChevronRight } from '@tabler/icons-react';
-import { inisialNama, rupaStatus } from '../aturan.js';
+import { IconChevronRight, IconNotebook } from '@tabler/icons-react';
+import { inisialNama, jurnalBelum, rupaStatus } from '../aturan.js';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
 import PenandaStatus from '../PenandaStatus.jsx';
 import TombolIngatkan from '../TombolIngatkan.jsx';
@@ -24,7 +24,10 @@ const BarisSesi = ({ sesi, meta, onBuka }) => {
           </div>
         ) : '-'}
       </td>
-      <td className="sx-st" role="cell"><PenandaStatus status={status} /></td>
+      <td className="sx-st" role="cell">
+        <PenandaStatus status={status} />
+        {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} kecil />}
+      </td>
       <td className={adaHadir ? 'sx-hd' : 'sx-hd sx-kosong'} role="cell">
         {adaHadir
           ? <span><b>{sesi.hadir}</b>{`/ ${sesi.total}`}</span>

@@ -1,7 +1,8 @@
 // Kepala isi panel: inisial, guru, mapel dan jam, lencana status (kelas .sx-dh rancangan).
 import { Box } from '@mui/material';
+import { IconNotebook } from '@tabler/icons-react';
 import { HURUF_JUDUL } from '../../../../theme/admin/token.js';
-import { inisialNama } from '../aturan.js';
+import { inisialNama, jurnalBelum } from '../aturan.js';
 import PenandaStatus from '../PenandaStatus.jsx';
 import { bentukSesi } from '../bentuk.js';
 
@@ -23,8 +24,9 @@ const KepalaGuru = ({ sesi }) => (
       <Box sx={(t) => ({ fontSize: '15px', color: t.admin.warna.tinta500 })}>
         {`${sesi.mapel.nama} · ${sesi.jamMulai} sampai ${sesi.jamSelesai}`}
       </Box>
-      <Box sx={{ mt: '12px' }}>
+      <Box sx={{ mt: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
         <PenandaStatus status={sesi.status} />
+        {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} />}
       </Box>
     </Box>
   </Box>

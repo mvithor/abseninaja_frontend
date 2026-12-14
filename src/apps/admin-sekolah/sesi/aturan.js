@@ -28,7 +28,8 @@ export function petakanSesi(b) {
     status: String(b.status ?? ''),
     hadir: angkaAtauNull(b.hadir),
     total: angkaAtauNull(b.total),
-    jurnalTerisi: b.jurnal_terisi === true,
+    // null = server tidak menyatakannya; tanda "Jurnal belum" hanya untuk false (status.js).
+    jurnalTerisi: typeof b.jurnal_terisi === 'boolean' ? b.jurnal_terisi : null,
     wajibIsi: b.wajib_isi !== false,
     diLuarKewajiban: b.di_luar_kewajiban === true,
     diingatkanPada: b.diingatkan_pada ?? null,

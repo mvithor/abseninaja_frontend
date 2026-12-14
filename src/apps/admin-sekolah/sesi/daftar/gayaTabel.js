@@ -60,6 +60,8 @@ export function gayaTabel(t) {
     ...Object.fromEntries(Object.entries(TEPI).map(([jenis, bayang]) => (
       [`& .sx-t tr.sx-r-${jenis} td:first-of-type`, { boxShadow: bayang }]
     ))),
+    // "Jurnal belum" turun ke bawah status bila kolomnya tidak cukup lebar.
+    '& .sx-t tr.sx-r td.sx-st': { flexWrap: 'wrap', alignContent: 'center', gap: '2px 6px' },
     '& .sx-t td.sx-kl b': { fontWeight: 600, ...terpotong },
     '& .sx-potong': { minWidth: 0, ...terpotong },
     '& .sx-gc': { display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 },
