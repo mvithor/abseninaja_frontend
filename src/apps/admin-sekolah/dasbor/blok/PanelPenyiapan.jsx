@@ -9,7 +9,12 @@ import { RUTE, RUTE_TETAP, RUTE_UBAH, TAUTAN_LANJUTAN } from '../aturan/tujuan.j
 import { PONSEL } from '../umum/layar.js';
 import useTujuanLangkah from '../useTujuanLangkah.js';
 
-const TAUTAN = { minWidth: 0, minHeight: 44, px: 1.25, my: '-6px' };
+const TAUTAN = { minWidth: 0, minHeight: 44, px: 1.25, my: '-6px', [PONSEL]: { ml: '-10px' } };
+// .btn-s rancangan.
+const TOMBOL_BERIKUT = {
+  minHeight: 44, px: '20px', my: '-6px', whiteSpace: 'nowrap', borderRadius: '12px', fontSize: '14px',
+  [PONSEL]: { minHeight: 40, px: '16px', fontSize: '13px' },
+};
 
 const Aksi = ({ langkah, onBuka, sibuk }) => {
   const { n, status, aksi, alasan, berikut } = langkah;
@@ -36,7 +41,7 @@ const Aksi = ({ langkah, onBuka, sibuk }) => {
       {...tujuan}
       size="small"
       variant={berikut ? 'outlined' : 'text'}
-      sx={berikut ? { minHeight: 44, px: 2.5, my: '-6px', whiteSpace: 'nowrap' } : TAUTAN}
+      sx={berikut ? TOMBOL_BERIKUT : TAUTAN}
     >
       {aksi}
     </Button>
