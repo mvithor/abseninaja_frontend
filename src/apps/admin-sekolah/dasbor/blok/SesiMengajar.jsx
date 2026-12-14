@@ -27,7 +27,7 @@ export const SesiKosong = ({ keadaan }) => {
       <Kosong
         ikon={IconCalendar}
         judul="Tidak ada sesi hari ini"
-        keterangan={berikut ? `Hari libur. Sesi berikutnya ${berikut}.` : 'Hari libur.'}
+        keterangan={berikut ? `Hari libur. Hari sekolah berikutnya ${berikut}.` : 'Hari libur.'}
         aksi={lihatJadwal}
       />
     );

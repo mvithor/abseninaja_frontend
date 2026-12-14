@@ -18,7 +18,8 @@ export const jalurIzin = (jenis, id) => `${JENIS_IZIN[jenis].daftar}/${encodeURI
 /** Pilihan alasan tolak menurut rancangan. */
 export const ALASAN_LAINNYA = 'Lainnya';
 export const ALASAN_TOLAK = Object.freeze(['Surat atau bukti belum dilampirkan', 'Tanggal tidak sesuai', ALASAN_LAINNYA]);
-export const CATATAN_MAKS = 200;
+/** Batas `catatan_admin` menurut kontrak (C2). */
+export const CATATAN_MAKS = 500;
 
 /** `catatan` = isi `catatan_admin`. */
 export function validasiTolak({ alasan, tulisan }) {

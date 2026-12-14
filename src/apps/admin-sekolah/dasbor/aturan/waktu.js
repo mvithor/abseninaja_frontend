@@ -18,6 +18,17 @@ function bagianJam(zona, sekarang) {
   return Object.fromEntries(pemformatJam.get(sah).formatToParts(sekarang).map((p) => [p.type, p.value]));
 }
 
+/** Detik sejak tengah malam di zona sekolah (selisih zona Indonesia selalu menit utuh). */
+export const detikDiZona = (zona, sekarang = new Date()) => menitDiZona(zona, sekarang) * 60 + sekarang.getUTCSeconds();
+
+/** '15:00' atau '15:00:45' menjadi detik; null bila tidak dikenali. */
+export function detikDariJam(jam) {
+  const menit = menitDariJam(jam);
+  if (menit === null) return null;
+  const detik = Number(/^\d{1,2}[:.]\d{2}[:.](\d{2})/.exec(String(jam))?.[1] ?? 0);
+  return menit * 60 + detik;
+}
+
 /** Menit sejak tengah malam di zona sekolah. */
 export function menitDiZona(zona, sekarang = new Date()) {
   const { hour, minute } = bagianJam(zona, sekarang);

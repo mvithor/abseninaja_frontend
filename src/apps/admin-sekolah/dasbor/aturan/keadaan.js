@@ -5,7 +5,8 @@ import { formatPersen, persenHadir } from '../sumber/ringkasan.js';
 import { formatAngka } from '../sumber/muat.js';
 import { jamTampil, menitDariJam, namaHari, tanggalPendek } from './waktu.js';
 
-const adaCatatan = (hari) => (hari?.hadir ?? 0) + (hari?.sakit ?? 0) + (hari?.izin ?? 0) > 0;
+// Semua kategori catatan server, termasuk tanpa keterangan (terlambat sudah termasuk hadir).
+const adaCatatan = (hari) => (hari?.hadir ?? 0) + (hari?.sakit ?? 0) + (hari?.izin ?? 0) + (hari?.tanpaKeterangan ?? 0) > 0;
 
 /** Ringkasan yang boleh dipakai: ada isinya dan bertanggal hari ini. */
 const ringkasanHariIni = (ringkasan, hariIni) => (

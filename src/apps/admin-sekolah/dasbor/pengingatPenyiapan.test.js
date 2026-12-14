@@ -25,7 +25,8 @@ describe('sekolah sudah berjalan', () => {
 
   it('kehadiran tercatat pada hari ini, riwayat, atau pembanding sudah cukup', () => {
     const catatan = { hadir: 1, sakit: 0, izin: 0 };
-    const kosong = { hadir: 0, sakit: 0, izin: 0 };
+    const kosong = { hadir: 0, sakit: 0, izin: 0, tanpaKeterangan: 0 };
+    assert.equal(sudahBerjalan(siap([1]), { hariIni: { ...kosong, tanpaKeterangan: 12 } }), true, 'hanya alpa');
     assert.equal(sudahBerjalan(siap([1]), { hariIni: kosong, seri: [kosong], pembanding: null }), false);
     assert.equal(sudahBerjalan(siap([1]), undefined), false);
     assert.equal(sudahBerjalan(siap([1]), { belumTersedia: true }), false);

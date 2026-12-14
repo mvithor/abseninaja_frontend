@@ -26,6 +26,14 @@ describe('hari selesai menurut dihitung_pada dan jam pulang', () => {
     }
   });
 
+  it('jam pulang berdetik dibandingkan sampai detik', () => {
+    const pada = (waktu) => hariSelesai(ringkasan({ zona: 'Asia/Jayapura', dihitung_pada: `2027-01-25T${waktu}Z` }), '15:00:45', 'Asia/Jayapura');
+    assert.equal(pada('06:00:01'), false);
+    assert.equal(pada('06:00:44'), false);
+    assert.equal(pada('06:00:45'), true);
+    assert.equal(pada('06:01:00'), true);
+  });
+
   it('dihitung sesudah tanggalnya lewat berarti selesai; zona server diutamakan, tanpa itu zona sekolah', () => {
     assert.equal(hariSelesai(ringkasan({ dihitung_pada: '2027-01-25T17:30:00Z' }), '15:00', 'Asia/Jakarta'), true);
     assert.equal(hariSelesai(ringkasan({ zona: undefined, dihitung_pada: '2027-01-25T06:30:00Z' }), '15:00', 'Asia/Jayapura'), true);

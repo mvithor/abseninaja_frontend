@@ -109,7 +109,7 @@ const ringkasanLibur = {
   seri: [hari('2027-01-29'), hari('2027-01-30'), kosongHari(HARI, { hariSekolah: false })],
   pembanding: kosongHari('2027-01-24', { hariSekolah: false }),
 };
-const ringkasanSepi = { tanggal: HARI, hariIni: hari(HARI, { hadir: 0, sakit: 0, izin: 0 }), seri: [], pembanding: null };
+const ringkasanSepi = { tanggal: HARI, hariIni: hari(HARI, { hadir: 0, sakit: 0, izin: 0, tanpaKeterangan: 0 }), seri: [], pembanding: null };
 
 describe('pemilihan keadaan', () => {
   const dasar = { penyiapan: siap([1]), jumlahMurid: 0, ringkasan: ringkasanSepi, hariIni: HARI };
@@ -126,6 +126,9 @@ describe('pemilihan keadaan', () => {
     const tahapA = { ...dasar, penyiapan: siap([1, 2, 3, 4, 5]), jumlahMurid: 1080 };
     assert.equal(susunKeadaan(tahapA).awal, true);
     assert.equal(susunKeadaan({ ...tahapA, ringkasan: { ...ringkasanSepi, seri: [hari('2027-01-30')] } }).awal, false);
+    // Catatan tanpa keterangan saja sudah absensi: bukan "menunggu absensi pertama".
+    const alpa = { ...ringkasanSepi, hariIni: hari(HARI, { hadir: 0, sakit: 0, izin: 0, tanpaKeterangan: 12 }) };
+    assert.equal(susunKeadaan({ ...tahapA, ringkasan: alpa }).awal, false);
     // Libur semester (tanpa semester aktif) bukan "belum pernah absen".
     assert.equal(susunKeadaan({ ...tahapA, penyiapan: siap([1, 3, 4, 5]) }).awal, false);
     assert.equal(susunKeadaan({ ...tahapA, ringkasan: { belumTersedia: true } }).awal, false);
@@ -313,7 +316,7 @@ describe('render nyata tiap keadaan', () => {
     [['dasbor', 'peta', HARI_INI], peta],
     [['pengumuman-admin', 'daftar'], pengumuman],
   ]);
-  const nol = hariSekarang({ hadir: 0, sakit: 0, izin: 0, sesiWajib: null, sesiBelumDiisi: null });
+  const nol = hariSekarang({ hadir: 0, sakit: 0, izin: 0, tanpaKeterangan: 0, sesiWajib: null, sesiBelumDiisi: null });
 
   it('sekolah baru', () => {
     const html = halaman({ selesai: [1], hariIni: nol });
@@ -342,11 +345,11 @@ describe('render nyata tiap keadaan', () => {
       lainRingkasan: { sekolahBerikutnya: { tanggal: '2027-02-01', jamMulai: '07:00' } },
     });
     memuat(html,
-      '70 guru · Hari libur', 'Tidak ada sesi hari ini. Sesi berikutnya Senin, 1 Feb pukul 07.00.', 'Lihat agenda',
+      '70 guru · Hari libur', 'Tidak ada sesi hari ini. Hari sekolah berikutnya Senin, 1 Feb pukul 07.00.', 'Lihat agenda',
       'Terakhir Sabtu, 4 Jan: 90,3%', 'Terakhir Sabtu: 22 murid', 'Terakhir Sabtu: 31 murid', 'Semua sudah ditindaklanjuti',
-      'Hari libur. Sesi berikutnya Senin, 1 Feb 2027 pukul 07.00.', 'Lihat jadwal pelajaran', 'Tidak ada kehadiran dicatat', 'Lihat semua sesi');
+      'Hari libur. Hari sekolah berikutnya Senin, 1 Feb 2027 pukul 07.00.', 'Lihat jadwal pelajaran', 'Tidak ada kehadiran dicatat', 'Lihat semua sesi');
     tanpa(html, 'Siapkan sekolah');
-    tanpa(halaman({ murid: 1080, hariIni: libur }), 'Sesi berikutnya');
+    tanpa(halaman({ murid: 1080, hariIni: libur }), 'Hari sekolah berikutnya');
   });
 
   it('penyiapan belum terpasang: tanpa panel, blok kosong mengikuti data masing-masing', () => {

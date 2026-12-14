@@ -1,6 +1,6 @@
 // Sumber A: GET /dasbor/ringkasan (empat angka). Pemetaan respons dan teks turunannya.
 import { angkaAtauNull, ambilAtauBelumTersedia, formatAngka, galatBentuk } from './muat.js';
-import { angkaTanggal, hariPendek, menitDariJam, menitDiZona, namaHari, tanggalDiZona } from '../aturan/waktu.js';
+import { angkaTanggal, detikDariJam, detikDiZona, hariPendek, namaHari, tanggalDiZona } from '../aturan/waktu.js';
 
 export const JALUR_RINGKASAN = '/api/v1/admin-sekolah/dasbor/ringkasan';
 
@@ -54,13 +54,13 @@ export async function ambilJamPulang(klien) {
  * dipakai, dan `lengkap` juga tidak (menurut kontrak hari ini tidak pernah lengkap). Tanpa jam pulang: belum selesai.
  */
 export function hariSelesai(ringkasan, jamPulang, zonaSekolah) {
-  const pulang = menitDariJam(jamPulang);
+  const pulang = detikDariJam(jamPulang);
   const dihitung = new Date(ringkasan?.dihitungPada ?? NaN);
   if (pulang === null || Number.isNaN(dihitung.getTime())) return false;
   const zona = ringkasan.zona || zonaSekolah;
   const tanggal = tanggalDiZona(zona, dihitung);
   if (tanggal !== ringkasan.tanggal) return tanggal > ringkasan.tanggal;
-  return menitDiZona(zona, dihitung) >= pulang;
+  return detikDiZona(zona, dihitung) >= pulang;
 }
 
 /** SATU-SATUNYA penyebut persen hadir: murid yang wajib hadir pada hari itu (null pada hari tidak wajib). */

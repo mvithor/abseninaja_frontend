@@ -35,7 +35,7 @@ export const LegendaPeta = ({ diKaki = false }) => (
       <Box
         key={teks}
         component="span"
-        sx={[{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 20, borderRadius: '6px', fontSize: '13px' }, gayaTingkat(tingkat)]}
+        sx={[{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 20, borderRadius: '6px', fontSize: '13px' }, gayaTingkat(tingkat), { fontWeight: 400 }]}
       >
         {teks}
       </Box>

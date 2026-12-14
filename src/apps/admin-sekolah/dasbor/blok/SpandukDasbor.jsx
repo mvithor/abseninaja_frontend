@@ -73,7 +73,7 @@ export const SpandukLibur = ({ sekolahBerikutnya }) => {
   return (
     <Spanduk label="Hari libur" ikon={<IconCalendarEvent size={18} stroke={1.8} />} ke={RUTE.agenda} tautan="Lihat agenda">
       <Box component="strong" sx={{ fontWeight: 600 }}>Hari libur.</Box>
-      {` Tidak ada sesi hari ini.${berikut ? ` Sesi berikutnya ${berikut}.` : ''}`}
+      {` Tidak ada sesi hari ini.${berikut ? ` Hari sekolah berikutnya ${berikut}.` : ''}`}
     </Spanduk>
   );
 };
