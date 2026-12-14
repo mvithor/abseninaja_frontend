@@ -1,7 +1,6 @@
 // Hari tanpa daftar: libur, tanpa sesi, atau belum ada jadwal (`meta.keadaan`).
 import PropTypes from 'prop-types';
-// Impor namespace: tiruan router di ../sambungan.test.js tidak mengekspor `Link`, jadi impor bernama gagal dibundel.
-import * as Router from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { IconCalendar, IconSun } from '@tabler/icons-react';
 import { RUTE } from '../../dasbor/aturan/tujuan.js';
 import { bentukMeta } from '../bentuk.js';
@@ -12,7 +11,7 @@ import PanduanJadwal from './PanduanJadwal.jsx';
 const KeadaanHari = ({ meta, tanggal, hariIni, onUbahTanggal }) => {
   if (meta.keadaan === 'belum_ada_jadwal') return <PanduanJadwal />;
   const libur = meta.keadaan === 'libur';
-  let aksi = <Router.Link className="sx-btn" to={RUTE.jadwal}>Lihat jadwal pelajaran</Router.Link>;
+  let aksi = <Link className="sx-btn" to={RUTE.jadwal}>Lihat jadwal pelajaran</Link>;
   if (libur) {
     aksi = tanggal === hariIni
       ? null

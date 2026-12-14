@@ -14,7 +14,9 @@ before(async () => {
   }, {
     tiruan: {
       'utils/axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__uji.get(...a) };',
-      '^@mui/material/useMediaQuery$': 'export default function useMediaQuery() { return globalThis.__uji.ponsel; }',
+      'umum/layar\\.js$': `
+        export const PONSEL = '@media ponsel';
+        export const usePonsel = () => globalThis.__uji.ponsel;`,
     },
   });
 });

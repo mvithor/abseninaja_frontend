@@ -3,8 +3,7 @@
 // dibuka, jadi tidak ada permintaan libur sebelum kalender dibuka.
 import PropTypes from 'prop-types';
 import { Box, Drawer, Popover, useTheme } from '@mui/material';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { MEDIA } from '../../../../theme/admin/token.js';
+import { usePonsel } from '../../dasbor/umum/layar.js';
 import { huruf } from '../../dasbor/umum/rancangan.js';
 
 const LABEL = 'Pilih tanggal dari kalender';
@@ -12,7 +11,7 @@ const LABEL = 'Pilih tanggal dari kalender';
 const TINGGI_KIRA = 440;
 
 const LapisanKalender = ({ anchorEl, onClose, children }) => {
-  const ponsel = useMediaQuery(MEDIA.ponsel, { noSsr: true });
+  const ponsel = usePonsel();
   const theme = useTheme();
   const tanpaGerak = Boolean(theme.admin?.kurangiGerak);
   const buka = Boolean(anchorEl);

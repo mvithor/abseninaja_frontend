@@ -1,7 +1,6 @@
 // Daftar gagal dimuat (tanpa data), dan spanduk bila penyegaran gagal selagi data lama masih tampil.
 import PropTypes from 'prop-types';
-// Impor namespace: tiruan router di ../sambungan.test.js tidak mengekspor `Link`, jadi impor bernama gagal dibundel.
-import * as Router from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { IconAlertTriangle, IconCalendar, IconRefresh } from '@tabler/icons-react';
 import { RUTE_SEMESTER_AJARAN, keteranganSemesterKosong } from '../../../../utils/semesterKosong.js';
 import { bentukGalat } from '../bentuk.js';
@@ -16,7 +15,7 @@ function judulGagal(galat) {
 export const KeadaanGagal = ({ galat, onUlang, bukanHariIni, onUbahTanggal }) => {
   let aksi = null;
   if (galat.tanpaSemester) {
-    aksi = <Router.Link className="sx-btn" to={RUTE_SEMESTER_AJARAN}>Atur semester</Router.Link>;
+    aksi = <Link className="sx-btn" to={RUTE_SEMESTER_AJARAN}>Atur semester</Link>;
   } else if (galat.bisaUlang) {
     aksi = (
       <button type="button" className="sx-btn sx-pri" onClick={onUlang}>

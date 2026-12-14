@@ -1,8 +1,7 @@
 // Belum ada jadwal pelajaran (.su). Tanda "Selesai" dibaca dari sumber penyiapan dasbor; permintaannya hanya terjadi
 // pada keadaan ini, satu kali.
 import { useSelector } from 'react-redux';
-// Impor namespace: tiruan router di ../sambungan.test.js tidak mengekspor `Link`, jadi impor bernama gagal dibundel.
-import * as Router from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { IconCheck, IconClock } from '@tabler/icons-react';
 import axiosInstance from '../../../../utils/axiosInstance.js';
@@ -46,7 +45,7 @@ const PanduanJadwal = () => {
               <div className="sx-ds">{l.teks}</div>
             </div>
             <div className="sx-sac">
-              {l.aksiJadwal && <Router.Link className="sx-btn" to={RUTE.jadwal}>Susun jadwal</Router.Link>}
+              {l.aksiJadwal && <Link className="sx-btn" to={RUTE.jadwal}>Susun jadwal</Link>}
               {l.keadaan === 'terkunci' && (
                 <span className="sx-kunci"><IconClock size={14} stroke={1.8} aria-hidden="true" /><span>Menunggu jadwal</span></span>
               )}

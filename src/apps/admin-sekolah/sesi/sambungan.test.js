@@ -24,6 +24,7 @@ before(async () => {
   }, {
     tiruan: {
       '^react-router-dom$': `
+        export const Link = function Link() { return null; };
         export const useSearchParams = () => [
           new URLSearchParams(globalThis.__uji.search),
           (ubah, opsi) => {
@@ -34,7 +35,8 @@ before(async () => {
       'utils/axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
       'umum/layar\\.js$': `
         export const PONSEL = '@media ponsel';
-        export const useSekarang = () => globalThis.__uji.sekarang;`,
+        export const useSekarang = () => globalThis.__uji.sekarang;
+        export const usePonsel = () => false;`,
       'konteksToast\\.js$': `
         export const useToast = () => (t) => globalThis.__uji.toast.push(t);
         export const KonteksToast = { Provider: function Provider() { return null; } };`,
