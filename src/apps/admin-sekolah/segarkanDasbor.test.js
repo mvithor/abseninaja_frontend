@@ -26,6 +26,7 @@ before(async () => {
     guruImpor: `${APPS}/data-guru/Add/PegawaiGuruImportForm.jsx`,
     guruUbah: `${VIEWS}/data-guru/PegawaiGuruEdit.jsx`,
     guruDaftar: `${VIEWS}/data-guru/PegawaiGuruList.jsx`,
+    stafUbah: `${VIEWS}/data-staf/PegawaiStafEdit.jsx`,
     akunGuruDaftar: `${VIEWS}/user-guru/UserGuruList.jsx`,
     nonaktifDaftar: `${VIEWS}/pegawai-nonaktif/PegawaiNonaktifList.jsx`,
     nonaktifkan: 'src/apps/pegawai-status/useNonaktifkanPegawai.js',
@@ -98,6 +99,25 @@ describe('jalur tulis menyegarkan dasbor dan sesi', () => {
     berhasil(mod.nonaktifDaftar.default, 1);
     assert.deepEqual(dibatalkan, []);
   });
+
+  // Kategori pegawai dapat diubah di sini, jadi jumlah guru ikut berubah.
+  it('ubah pegawai staf', () => {
+    renderDangkal(mod.stafUbah.default, PROP).render();
+    mutasi[0].onSuccess({ data: { msg: 'ok', data: {} } });
+    pastikan(GURU);
+  });
+
+  // Hasil unggah tidak pasti: datanya mungkin sudah tersimpan di server.
+  for (const [judul, tombol] of [['Periksa Daftar', 'onPeriksaDaftar'], ['Muat Ulang', 'onMuatUlang']]) {
+    it(`impor guru hasil tidak pasti: ${judul}`, async () => {
+      Object.assign(globalThis.__uji.queryClient, { getQueryCache: () => ({ findAll: () => [] }), refetchQueries: async () => {} });
+      const pohon = renderDangkal(mod.guruImpor.default, PROP).render();
+      const [status] = cariSemua(pohon, (_el, n) => n === 'AlertStatusUnggah');
+      // "Muat Ulang" tetap menolak karena daftarnya tidak sedang tampil; itu perilaku lama.
+      await Promise.resolve(status.props[tombol]()).catch(() => {});
+      pastikan(GURU);
+    });
+  }
 
   it('impor guru', async () => {
     globalThis.__jawabanImpor = { data: { berhasil: 2, gagal: 0 } };

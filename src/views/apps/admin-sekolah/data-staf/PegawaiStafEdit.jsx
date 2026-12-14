@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PegawaiStafEditForm from "src/apps/admin-sekolah/data-staf/Edit/PegawaiStafEditForm";
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const normalizeEmail = (v) => String(v || "").trim().toLowerCase();
 
@@ -87,6 +88,8 @@ const PegawaiStafEdit = () => {
 
       setSuccess(response.data.msg || 'Pegawai staf berhasil diperbarui.');
       queryClient.invalidateQueries({ queryKey: ['PegawaiStaf'] });
+      // Kategori pegawai dapat diubah di sini, jadi jumlah guru ikut berubah.
+      muatUlangDasborGuru(queryClient);
       setTimeout(() => {
         navigate('/dashboard/admin-sekolah/pegawai/staf');
       }, 3000);

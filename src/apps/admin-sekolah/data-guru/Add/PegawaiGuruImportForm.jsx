@@ -489,11 +489,13 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
         onTutup={() => setGalatUnggah(null)}
         onPeriksaDaftar={() => {
           invalidasiDaftarUnggah(queryClient, 'imporPegawaiGuru');
+          muatUlangDasborGuru(queryClient);
           navigate(KONFIG_DAFTAR_UNGGAH.imporPegawaiGuru.ruteDaftar);
         }}
-        onMuatUlang={() =>
-          muatUlangDaftarLayar(queryClient, 'imporPegawaiGuru', [['kategoriPegawaiRef']])
-        }
+        onMuatUlang={() => {
+          muatUlangDasborGuru(queryClient);
+          return muatUlangDaftarLayar(queryClient, 'imporPegawaiGuru', [['kategoriPegawaiRef']]);
+        }}
         onCobaLagi={handleImport}
       />
 
