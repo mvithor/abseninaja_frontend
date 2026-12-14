@@ -46,7 +46,7 @@ ${[
     'Alert', 'AlertTitle', 'Avatar', 'Box', 'Button', 'Card', 'CardContent', 'CardHeader', 'Chip', 'CircularProgress', 'Dialog',
     'DialogActions', 'DialogContent', 'DialogTitle', 'ButtonBase', 'Collapse', 'Skeleton', 'Tab', 'Tabs',
     'Divider', 'IconButton', 'InputAdornment', 'Link', 'MenuItem', 'Stack', 'Typography', 'Paper',
-    'Drawer', 'FormControl', 'FormControlLabel', 'FormLabel', 'Popover', 'Portal', 'Radio', 'RadioGroup', 'Tooltip',
+    'Drawer', 'FormControl', 'FormControlLabel', 'FormHelperText', 'FormLabel', 'Popover', 'Portal', 'Radio', 'RadioGroup', 'Tooltip',
   ].map((nama) => `export const ${nama} = buat('${nama}');`).join('\n')}
 `;
 
@@ -58,6 +58,7 @@ before(async () => {
   }
   modul.antrean = 'src/apps/admin-sekolah/dasbor/blok/PerluDitindaklanjuti.jsx';
   modul.sesi = 'src/utils/cacheSesi.js';
+  modul.isian = 'src/apps/admin-sekolah/IsianCatatanAdmin.jsx';
   m = await muatModulUji(modul, {
     tiruan: {
       'konteksToast\\.js$': 'export const useToast = () => () => {};',
@@ -528,6 +529,34 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
       }
     });
 
+    it('catatan lama lebih dari 500: tampil utuh, Simpan mati, tidak ada PUT sampai dipendekkan', async () => {
+      const h = await siap();
+      const lama = 'a'.repeat(620);
+      h.ubah('catatan_admin', lama);
+      const Formulir = m[`form${Nama}`].default;
+      assert.equal(h.form().perizinanData.catatan_admin, lama);
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, true);
+      // Enter pada formulir tidak boleh meloloskannya.
+      h.kirim();
+      await tunggu();
+      assert.equal(put.length, 0);
+      h.ubah('catatan_admin', 'a'.repeat(500));
+      assert.equal(tombolSimpan(Formulir, h.form()).disabled, false);
+      h.kirim();
+      await tunggu();
+      assert.deepEqual(put.map((p) => p.badan.catatan_admin.length), [500]);
+    });
+
+    it('400 berkode catatan: pesannya menyebut apa yang perlu dilakukan, isian utuh', async () => {
+      for (const [kode, pola] of [['CATATAN_TERLALU_PANJANG', /paling banyak 500 karakter\. Pendekkan/], ['CATATAN_TIDAK_VALID', /Tulis ulang sebagai teks biasa/]]) {
+        const h = await siap();
+        await jawab(h, galatHttp(400, { kode, msg: 'mentah dari server' }));
+        assert.match(h.alerts().error, pola, kode);
+        isianUtuh(h);
+        h.bongkar();
+      }
+    });
+
     it('429: msg server menetap, tanpa pesan berhasil, tanpa pindah halaman, isian utuh', async () => {
       const h = await siap();
       const sebelum = get.length;
@@ -690,3 +719,21 @@ for (const { jenis, Nama, kunci, nama: kunciNama } of JENIS) {
 
   });
 }
+
+describe('isian Catatan Admin', () => {
+  const gambar = (nilai) => renderDangkal(m.isian.default, { nilai, onChange() {} }).render();
+
+  it('penghitung n/500, ketikan dibatasi 500, nilai panjang tidak dipotong dan diberi pesan', () => {
+    const lama = gambar('a'.repeat(620));
+    // Isian bersama diimpor sebagai bawaan; alat uji tidak mengenalinya lewat nama.
+    const isian = cariSemua(lama, (el) => el.props.name === 'catatan_admin')[0].props;
+    assert.equal(isian.value.length, 620);
+    assert.equal(isian.inputProps.maxLength, 500);
+    assert.equal(isian.error, true);
+    assert.match(teksPohon(lama), /620\/500/);
+    assert.match(teksPohon(cariNama(lama, 'FormHelperText')), /paling banyak 500/);
+    const pas = gambar('a'.repeat(500));
+    assert.match(teksPohon(pas), /500\/500/);
+    assert.equal(cariNama(pas, 'FormHelperText'), null);
+  });
+});

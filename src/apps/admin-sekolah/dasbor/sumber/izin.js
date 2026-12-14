@@ -3,6 +3,9 @@
 import { teksServerAman } from '../../../../utils/hasilTidakPasti.js';
 import { galatSesiBerganti } from '../../../../utils/cacheSesi.js';
 import { teksDiajukan } from '../aturan/waktu.js';
+import { CATATAN_MAKS, PESAN_CATATAN_PANJANG, catatanTerlaluPanjang } from '../../catatanIzin.js';
+
+export { CATATAN_MAKS };
 
 export const JENIS_IZIN = Object.freeze({
   murid: {
@@ -18,8 +21,6 @@ export const jalurIzin = (jenis, id) => `${JENIS_IZIN[jenis].daftar}/${encodeURI
 /** Pilihan alasan tolak menurut rancangan. */
 export const ALASAN_LAINNYA = 'Lainnya';
 export const ALASAN_TOLAK = Object.freeze(['Surat atau bukti belum dilampirkan', 'Tanggal tidak sesuai', ALASAN_LAINNYA]);
-/** Batas `catatan_admin` menurut kontrak (C2). */
-export const CATATAN_MAKS = 500;
 
 /** `catatan` = isi `catatan_admin`. */
 export function validasiTolak({ alasan, tulisan }) {
@@ -77,6 +78,8 @@ async function pastikanMenunggu(klien, butir, opsi) {
  *   urungkan menurut jam perangkat
  */
 export async function kirimKeputusan(klien, butir, status, catatan, sah = () => true) {
+  // Satu pintu untuk semua keputusan dari dasbor, termasuk pengiriman ulang: tidak ada catatan lebih dari 500.
+  if (catatanTerlaluPanjang(catatan)) throw galatAntrean(PESAN_CATATAN_PANJANG);
   const opsi = { sesiMasihSama: sah };
   await pastikanMenunggu(klien, butir, opsi);
   if (!sah()) throw galatSesiBerganti();

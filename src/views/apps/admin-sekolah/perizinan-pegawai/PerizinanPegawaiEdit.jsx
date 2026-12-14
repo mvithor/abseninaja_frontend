@@ -9,6 +9,7 @@ import AlertOtomatis from "src/components/alerts/AlertOtomatis";
 import useKeputusanIzin, { analisisGalatKeputusan } from "src/hooks/useKeputusanIzin";
 import PerizinanPegawaiEditForm from "src/apps/admin-sekolah/perizinan-pegawai/Edit/PerizinanPegawaiEditForm";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { catatanTerlaluPanjang } from 'src/apps/admin-sekolah/catatanIzin';
 
 const fetchPerizinanPegawaiById = async (id) => {
   try {
@@ -126,6 +127,8 @@ const IsiPerizinanPegawaiEdit = ({ id }) => {
       status: perizinanData.status,
       catatan_admin: perizinanData.catatan_admin ?? '',
     };
+    // Enter pada formulir juga lewat sini, walau tombol Simpan mati.
+    if (catatanTerlaluPanjang(payload.catatan_admin)) return;
     if (!keputusan.mulai(id)) return;
     // Galat percobaan sebelumnya beserta timernya tidak boleh menyentuh percobaan ini.
     clearTimeout(timerGalatRef.current);

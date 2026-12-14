@@ -8,6 +8,11 @@ import { adalahTanpaSemesterAktif, PESAN_SEMESTER_KOSONG } from '../utils/semest
 export const PESAN_IZIN_SIBUK = 'Data absensi izin ini sedang diproses permintaan lain. Coba lagi beberapa detik lagi.';
 export const PESAN_IZIN_BELUM_PASTI = 'Hasil keputusan belum dapat dipastikan. Periksa status izin pada daftar sebelum mengirim lagi.';
 export const PESAN_IZIN_GAGAL = 'Terjadi kesalahan saat memperbarui data perizinan';
+// Penolakan 400 yang kalimatnya ditulis di sini supaya menyebut apa yang perlu dilakukan.
+export const PESAN_KODE_IZIN = Object.freeze({
+  CATATAN_TERLALU_PANJANG: 'Catatan paling banyak 500 karakter. Pendekkan dulu sebelum menyimpan.',
+  CATATAN_TIDAK_VALID: 'Catatan tidak dapat diterima server. Tulis ulang sebagai teks biasa lalu simpan lagi.',
+});
 
 /**
  * - `sibuk` (429): tidak ada yang tertulis; permintaan yang sama aman diulang sesudah `jedaDetik`.
@@ -29,6 +34,7 @@ export function analisisGalatKeputusan(galat) {
   if (!respons) return { jenis: 'ditolak', teks: PESAN_IZIN_GAGAL };
   if (adalahTanpaSemesterAktif(galat)) return { jenis: 'ditolak', teks: PESAN_SEMESTER_KOSONG };
   const { data } = respons;
+  if (Object.hasOwn(PESAN_KODE_IZIN, data?.kode ?? '')) return { jenis: 'ditolak', teks: PESAN_KODE_IZIN[data.kode] };
   const rincian = Array.isArray(data?.errors) ? data.errors.join(', ') : '';
   return { jenis: 'ditolak', teks: rincian || (teksServerAman(data?.msg) ?? PESAN_IZIN_GAGAL) };
 }
