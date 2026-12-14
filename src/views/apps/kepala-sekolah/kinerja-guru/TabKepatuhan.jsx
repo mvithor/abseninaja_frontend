@@ -147,6 +147,7 @@ const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {
         refJudul={judulHasil}
         jabatanKecil={jabatanKecil}
         aksi={(
+          <div className="kg-hari">
           <Dropdown
             id="kepatuhan-hari" label="Tanggal" nonaktif={kueri.isFetching} teks={judulTanggal(tanggal)}
             opsi={[
@@ -155,6 +156,7 @@ const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {
             ]}
             onPilih={(v) => { if (v === 'lain') { setLain(true); return; } setDraf(v); setTanggal(v); }}
           />
+          </div>
         )}
         anak={(data, meta) => <IsiKepatuhan isi={susunKepatuhan({ data, meta })} tanggal={tanggal} />}
       />
