@@ -15,7 +15,6 @@ before(async () => {
   m = await muatModulUji({
     api: 'src/apps/kepala-sekolah/sesi/apiSesiKepsek.js',
     admin: `${AKAR}/api.js`,
-    kepsekApi: 'src/apps/kepala-sekolah/apiKepalaSekolah.js',
     kueri: 'src/apps/kepala-sekolah/sesi/kueriSesiKepsek.js',
     halaman: `${AKAR}/HalamanSesi.jsx`,
     lembar: `${AKAR}/rincian/LembarRincian.jsx`,
@@ -97,9 +96,11 @@ describe('permintaan dan kunci kueri', () => {
     assert.deepEqual(rincian.queryKey, ['kepala-sekolah', 7, 'sesi', 's-1', 'rincian', '2027-01-25', 's1']);
     assert.notEqual(daftar[0], m.admin.AKAR_KUNCI_SESI);
     assert.equal(rincian.gcTime, 60_000);
-    assert.equal(m.kepsekApi.adalahKunciDaftarBernama(rincian.queryKey, 7), true);
-    assert.equal(m.kepsekApi.adalahKunciDaftarBernama(rincian.queryKey, 8), false);
-    assert.equal(m.kepsekApi.adalahKunciDaftarBernama(daftar, 7), false);
+    assert.equal(m.api.adalahKunciRincianSesiKepsek(rincian.queryKey, 7), true);
+    assert.equal(m.api.adalahKunciRincianSesiKepsek(rincian.queryKey, undefined), true);
+    assert.equal(m.api.adalahKunciRincianSesiKepsek(rincian.queryKey, 8), false);
+    assert.equal(m.api.adalahKunciRincianSesiKepsek(daftar, 7), false);
+    assert.equal(m.api.adalahKunciRincianSesiKepsek(['lain', 7, 'sesi', 's-1', 'rincian'], 7), false);
   });
 
   it('403 ditandai tanpa akses; 404 tidak, dan bentuk galatnya tetap', async () => {

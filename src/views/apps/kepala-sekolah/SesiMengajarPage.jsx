@@ -7,7 +7,7 @@ import CatatanPantau from 'src/apps/kepala-sekolah/sesi/CatatanPantau';
 import {
   useBuangRincianKepsek, useDaftarSesiKepsek, useRincianSesiKepsek, useTanpaPenandaLibur,
 } from 'src/apps/kepala-sekolah/sesi/kueriSesiKepsek';
-import useBuangDaftarBernamaSaatLepas from 'src/apps/kepala-sekolah/useBuangDaftarBernamaSaatLepas';
+import useBuangRincianSesiSaatLepas from 'src/apps/kepala-sekolah/sesi/useBuangRincianSesiSaatLepas';
 import { usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 
 const PORTAL = Object.freeze({
@@ -21,7 +21,7 @@ const PORTAL = Object.freeze({
 
 export const SesiMengajarPage = () => {
   const { userId, jabatanKecil } = usePenggunaKepsek();
-  useBuangDaftarBernamaSaatLepas(userId);
+  useBuangRincianSesiSaatLepas(userId);
 
   return (
     <PageContainer title="Sesi Mengajar" description={`Sesi mengajar harian untuk ${jabatanKecil}`}>

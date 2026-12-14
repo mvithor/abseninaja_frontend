@@ -16,6 +16,12 @@ const kunciSesi = (userId, sekolahId) => [...kunciKepsek(userId), 'sesi', sekola
 export const kunciDaftarSesiKepsek = (userId, sekolahId, ...sisa) => [...kunciSesi(userId, sekolahId), 'daftar', ...sisa];
 export const kunciRincianSesiKepsek = (userId, sekolahId, ...sisa) => [...kunciSesi(userId, sekolahId), 'rincian', ...sisa];
 
+/** Kunci rincian memuat nama murid dan jurnal. `userId` undefined berlaku untuk semua id. */
+export const adalahKunciRincianSesiKepsek = (kunci, userId) => {
+  if (!Array.isArray(kunci) || kunci[2] !== 'sesi' || kunci[4] !== 'rincian') return false;
+  return kunci[0] === kunciKepsek(kunci[1])[0] && (userId === undefined || kunci[1] === userId);
+};
+
 /** Kepala sekolah tidak mengingatkan, apa pun isi jawaban server. */
 const tanpaAksi = (sesi) => ({ ...sesi, bisaDiingatkan: false, bolehLagiPada: null });
 
