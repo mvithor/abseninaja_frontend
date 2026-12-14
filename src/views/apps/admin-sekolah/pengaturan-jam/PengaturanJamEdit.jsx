@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PengaturanJamEditForm from "src/apps/admin-sekolah/pengaturan-jam/Edit/PengaturanJamEditForm";
+import { KUNCI_JAM_BELUM_DIATUR } from "src/utils/jamSekolah";
 
 const fetchJamById = async (id) => {
     try {
@@ -54,6 +55,8 @@ const PengaturanJamEdit = () => {
         onSuccess: (response) => {
             setSuccess(response.data.msg);
             queryClient.invalidateQueries({ queryKey: ["jam"] });
+            // Reset, bukan hanya invalidasi: jawaban lama "belum diatur" tidak boleh tampil sekilas lagi.
+            queryClient.resetQueries({ queryKey: KUNCI_JAM_BELUM_DIATUR });
             setTimeout(() => {
                 navigate("/dashboard/admin-sekolah/pengaturan-jam");
             }, 3000);

@@ -1,12 +1,19 @@
-// Peringatan "jam sekolah belum diatur": tampil hanya untuk true, diam untuk galat atau backend lama, satu permintaan.
+// Peringatan "jam sekolah belum diatur": dari respons pengaturan jam, diam untuk galat, satu permintaan.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { buatKlienKueri } from '../../utils/klienKueri.js';
-import { opsiJamSekolah } from '../../utils/jamSekolah.js';
+import { KUNCI_JAM_BELUM_DIATUR, opsiJamSekolah } from '../../utils/jamSekolah.js';
 
-const URL = '/api/v1/admin-sekolah/dasbor/ringkasan';
+const URL = '/api/v1/admin-sekolah/pengaturan-jam';
+const BIDANG_JAM = ['jam_masuk', 'jam_pulang', 'jam_terlambat', 'jam_alpa'];
+// Bentuk respons GET /pengaturan-jam (pengaturan-jam-controller.js di backend).
+const jawaban = (ubah) => ({
+  data: {
+    data: { id: 3, jam_masuk: '07:00:00', jam_pulang: '14:00:00', jam_terlambat: '07:15:00', jam_alpa: '08:00:00', ...ubah },
+  },
+});
 const STUB_WIDGET = 'export default function Widget() { return null; }';
 let m;
 
@@ -16,12 +23,14 @@ before(async () => {
       peringatan: 'src/components/jam-sekolah/PeringatanJamSekolah.jsx',
       pindai: 'src/views/apps/admin-sekolah/absensi/QrCodeScanView.jsx',
       dasbor: 'src/views/dashboard/AdminSekolah.jsx',
+      ubahJam: 'src/views/apps/admin-sekolah/pengaturan-jam/PengaturanJamEdit.jsx',
     },
     {
       tiruan: {
         '^src/utils/axiosInstance$': 'export default { get: async () => ({ data: {} }), post: async () => ({}) };',
         '^src/components/dashboards-admin-sekolah/': STUB_WIDGET,
         '^src/components/container/PageContainer$': STUB_WIDGET,
+        '^src/apps/admin-sekolah/pengaturan-jam/': STUB_WIDGET,
       },
     },
   );
@@ -53,18 +62,24 @@ const render = (hasilKueri) => {
 };
 
 describe('opsiJamSekolah', () => {
-  it('true dari server: satu permintaan ke dasbor ringkasan', async () => {
-    const klien = klienTiruan(() => ({ data: { data: { jam_sekolah_belum_diatur: true } } }));
+  it('keempat jam terisi: tidak perlu peringatan, satu permintaan ke pengaturan jam', async () => {
+    const klien = klienTiruan(() => jawaban());
     const hasil = await jalankan(klien);
-    assert.equal(hasil.data, true);
+    assert.equal(hasil.data, false);
     assert.deepEqual(klien.panggilan, [URL]);
   });
 
+  for (const bidang of BIDANG_JAM) {
+    for (const [nama, nilai] of [['null', null], ['kosong', '']]) {
+      it(`${bidang} ${nama}: belum diatur`, async () => {
+        const hasil = await jalankan(klienTiruan(() => jawaban({ [bidang]: nilai })));
+        assert.equal(hasil.data, true);
+      });
+    }
+  }
+
   for (const [nama, isi] of [
-    ['false', { data: { jam_sekolah_belum_diatur: false } }],
-    ['bidang tidak ada', { data: {} }],
     ['data tidak ada', {}],
-    ['bukan boolean', { data: { jam_sekolah_belum_diatur: 'true' } }],
     ['halaman HTML', '<!doctype html>'],
   ]) {
     it(`${nama}: dianggap tidak perlu peringatan`, async () => {
@@ -112,21 +127,59 @@ describe('PeringatanJamSekolah', () => {
 });
 
 describe('pemasangan', () => {
-  const pasang = (modul) => {
-    globalThis.__uji = { useQuery: () => ({ data: undefined }) };
+  const panggilan = [];
+  const pasang = (modul, hasil = { data: undefined, isPending: true }) => {
+    panggilan.length = 0;
+    globalThis.__uji = { useQuery: (opsi) => { panggilan.push(opsi.queryKey); return hasil; } };
     let pohon;
     renderDangkal(() => { pohon = modul.default({}); return pohon; });
     return pohon;
   };
 
-  it('layar pindai: satu peringatan, pemindai tetap ada tanpa menunggu jawaban', () => {
-    const pohon = pasang(m.pindai);
-    assert.equal(cariSemua(pohon, (_el, n) => n === 'PeringatanJamSekolah').length, 1);
-    assert.ok(cariNama(pohon, 'QRCodeScanner'));
+  for (const [nama, hasil] of [
+    ['masih tertunda', { data: undefined, isPending: true, isLoading: true }],
+    ['gagal', { data: undefined, isPending: false, isError: true }],
+    ['belum diatur', { data: true, isPending: false }],
+  ]) {
+    it(`layar pindai, permintaan ${nama}: pemindai tetap terpasang dan aktif`, () => {
+      const pohon = pasang(m.pindai, hasil);
+      assert.deepEqual(panggilan, [], 'layar pindai tidak boleh menjalankan kueri sendiri');
+      assert.equal(cariSemua(pohon, (_el, n) => n === 'PeringatanJamSekolah').length, 1);
+      assert.equal(cariNama(pohon, 'QRCodeScanner')?.props.disabled, false);
+    });
+  }
+
+  it('peringatan menjalankan kuerinya sendiri, tepat satu', () => {
+    assert.equal(pasang(m.peringatan), null);
+    assert.deepEqual(panggilan, [[...KUNCI_JAM_BELUM_DIATUR]]);
   });
 
   it('dasbor admin: satu peringatan', () => {
     const pohon = pasang(m.dasbor);
     assert.equal(cariSemua(pohon, (_el, n) => n === 'PeringatanJamSekolah').length, 1);
+  });
+});
+
+describe('menyimpan Pengaturan Jam', () => {
+  it('membuang jawaban lama "belum diatur"', () => {
+    const qc = buatKlienKueri();
+    qc.setQueryData(KUNCI_JAM_BELUM_DIATUR, true);
+    let opsi;
+    globalThis.__uji = {
+      params: { id: '3' },
+      queryClient: qc,
+      useQuery: () => ({ data: undefined }),
+      useMutation: (o) => { opsi = o; return { mutate: () => {}, isPending: false }; },
+    };
+    renderDangkal(() => m.ubahJam.default({}));
+    const asli = globalThis.setTimeout;
+    globalThis.setTimeout = () => 0;
+    try {
+      opsi.onSuccess({ data: { msg: 'Pengaturan jam berhasil diperbarui' } });
+    } finally {
+      globalThis.setTimeout = asli;
+    }
+    assert.equal(qc.getQueryData(KUNCI_JAM_BELUM_DIATUR), undefined);
+    qc.clear();
   });
 });
