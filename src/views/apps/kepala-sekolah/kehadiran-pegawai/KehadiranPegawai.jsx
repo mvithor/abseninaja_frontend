@@ -123,7 +123,7 @@ const KehadiranPegawai = () => {
         {daftar.length > 0 && (
           <div className="pg-in3">
             <PegawaiHariIni daftar={daftar} onBuka={bukaRiwayat} />
-            <PerluPerhatianPegawai daftar={daftar} />
+            <PerluPerhatianPegawai daftar={daftar} onBuka={bukaRiwayat} />
           </div>
         )}
 

@@ -27,7 +27,7 @@ import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
 import TabTugasPenilaian from './kinerja-guru/TabTugasPenilaian';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 
-const IKON_TAB = Object.freeze({ kepatuhan: 'cal', peringkat: 'chart', 'perangkat-ajar': 'cal', 'tugas-penilaian': 'chart' });
+const IKON_TAB = Object.freeze({ kepatuhan: 'cal', peringkat: 'chart', 'perangkat-ajar': 'dok', 'tugas-penilaian': 'okc' });
 
 export const KinerjaGuruPage = () => {
   const { userId, hariIni, zona, jabatanKecil } = usePenggunaKepsek();

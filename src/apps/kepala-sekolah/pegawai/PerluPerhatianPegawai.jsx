@@ -7,7 +7,7 @@ import { inisialNama } from '../../admin-sekolah/sesi/aturan.js';
 
 const TAMPIL = 4;
 
-const PerluPerhatianPegawai = ({ daftar }) => {
+const PerluPerhatianPegawai = ({ daftar, onBuka }) => {
   const belum = daftar.filter((b) => b.status === 'BELUM_PRESENSI').sort((a, b) => String(a.nama).localeCompare(String(b.nama), 'id'));
   return (
     <section className="kt ph-in pg-card">
@@ -17,9 +17,14 @@ const PerluPerhatianPegawai = ({ daftar }) => {
       ) : (
         <ul className="ph-ls">
           {belum.slice(0, TAMPIL).map((b) => (
-            <li key={b.pegawai_id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0' }}>
-              <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
-              <span className="ph-nm"><b>{b.nama}</b><small>Belum presensi</small></span>
+            <li key={b.pegawai_id}>
+              <button
+                type="button" aria-label={`Riwayat ${b.nama}`} onClick={(ev) => onBuka(b, ev.currentTarget)}
+                style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', padding: '10px 0', border: 0, background: 'none', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}
+              >
+                <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
+                <span className="ph-nm"><b>{b.nama}</b><small>Belum presensi</small></span>
+              </button>
             </li>
           ))}
         </ul>
@@ -29,6 +34,6 @@ const PerluPerhatianPegawai = ({ daftar }) => {
   );
 };
 
-PerluPerhatianPegawai.propTypes = { daftar: PropTypes.array.isRequired };
+PerluPerhatianPegawai.propTypes = { daftar: PropTypes.array.isRequired, onBuka: PropTypes.func.isRequired };
 
 export default PerluPerhatianPegawai;
