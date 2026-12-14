@@ -25,6 +25,7 @@ import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchKelasList = async () => {
   try {
@@ -169,6 +170,7 @@ const JadwalMapelList = () => {
     },
     onSuccess: (resp) => {
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+      muatUlangAngkaDasbor(queryClient);
       setSuccess(resp?.msg || "Jadwal Mapel berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
     },

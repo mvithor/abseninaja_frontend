@@ -40,6 +40,7 @@ import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
 import { kosongkanBilaDitolak } from 'src/utils/pilihanBerkas';
 import { validasiBerkasImporExcel } from '../../data-siswa/Add/imporExcelHelper';
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
@@ -172,6 +173,7 @@ const PegawaiGuruImportForm = ({ setSuccess, setError }) => {
         },
       });
       invalidasiDaftarUnggah(queryClient, 'imporPegawaiGuru');
+      muatUlangDasborGuru(queryClient);
       if (!terpasangRef.current) return;
       setStatusUnggah(null);
       setImportResult(data);

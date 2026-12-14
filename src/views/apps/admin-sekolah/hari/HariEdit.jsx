@@ -7,6 +7,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import HariEditForm from "src/apps/admin-sekolah/Hari/Edit/HariEditForm";
 import { badanUbahHari, isianUbahHari } from "src/apps/admin-sekolah/Hari/aturanHari";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchHariById = async (id) => {
     try {
@@ -54,6 +55,7 @@ const HariEdit = () => {
         onSuccess: (response) => {
             setSuccess(response.data.msg);
             queryClient.invalidateQueries({ queryKey: ['hari'] });
+            muatUlangAngkaDasbor(queryClient);
             setTimeout(() => {
                 navigate('/dashboard/admin-sekolah/hari');
             }, 3000);

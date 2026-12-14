@@ -21,6 +21,7 @@ import { pisahkanHari } from "src/apps/admin-sekolah/Hari/aturanHari";
 import { URL_AGENDA } from "src/apps/agenda-akademik/rute";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchHari = async () => {
     try {
@@ -58,6 +59,7 @@ const HariList = () => {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['hari'] });
+            muatUlangAngkaDasbor(queryClient);
             setSuccess(data.msg || "Hari berhasil dihapus"); 
             setTimeout(() => {
                 setSuccess("");

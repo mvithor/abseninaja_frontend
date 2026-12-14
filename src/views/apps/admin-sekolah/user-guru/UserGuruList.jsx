@@ -22,6 +22,7 @@ import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-guru/prefs/Noti
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchUserGuru = async () => {
   const response = await axiosInstance.get('/api/v1/admin-sekolah/users/guru');
@@ -64,6 +65,7 @@ const UserGuruList = () => {
     },
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['userGuru'] });
+      muatUlangDasborGuru(queryClient);
       const hasil = dialogHapus.catatBerhasil(data, {
         idSasaran: variables.id,
         nama: variables.nama,
