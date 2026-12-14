@@ -101,6 +101,17 @@ describe('kartu "Pengumuman sekolah"', () => {
     assert.match(globalThis.__toastPengumuman[1].teks, /^Ujian\. Dikirim /);
   });
 
+  it('penyegaran berkala berhenti pada 403 dan endpoint belum ada, walau tembolok berisi baris mengirim', () => {
+    let opsi;
+    globalThis.__uji.useQuery = (o) => { opsi = o; return { isError: false, isPending: true }; };
+    gambar();
+    const selang = (error) => opsi.refetchInterval({ state: { data: [{ ...BUTIR, status: 'mengirim' }], error } });
+    assert.equal(selang(null), 5000);
+    assert.equal(selang(galatHttp(403, {})), false);
+    assert.equal(selang(galatHttp(404, { error: 'Endpoint not found' })), false);
+    assert.equal(selang(galatHttp(500, {})), 5000);
+  });
+
   it('akses ditolak (403): data tembolok tidak ditampilkan dan tombol buat nonaktif', () => {
     kueri = { isError: true, isPending: false, error: galatHttp(403, { msg: 'Akses ditolak' }), data: [BUTIR], refetch: () => {} };
     const pohon = gambar();

@@ -221,6 +221,15 @@ describe('layar', () => {
     assert.equal(opsi.refetchInterval({ state: { data: undefined } }), false);
   });
 
+  it('penyegaran berkala berhenti pada 403 dan endpoint belum ada', () => {
+    buka();
+    const selang = (error) => opsi.refetchInterval({ state: { data: { butir: [{ ...BUTIR, status: 'mengirim' }] }, error } });
+    assert.equal(selang(null), 5000);
+    assert.equal(selang(galatHttp(403, {})), false);
+    assert.equal(selang(galatHttp(404, { error: 'Endpoint not found' })), false);
+    assert.equal(selang(galatHttp(500, {})), 5000);
+  });
+
   it('memakai dialog bersama; sesudah terkirim daftar kembali ke halaman pertama tanpa saringan', () => {
     param.nilai = new URLSearchParams('status=ditarik&halaman=2');
     const layar = buka();

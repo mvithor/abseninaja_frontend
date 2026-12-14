@@ -79,6 +79,11 @@ export function selangMengirim(daftar, sejak, sekarang = Date.now()) {
   return sekarang - sejak.current < BATAS_MENGIRIM_MS ? SELANG_MENGIRIM_MS : false;
 }
 
+/** `selangMengirim` untuk `refetchInterval`: berhenti saat akses ditolak (403) atau endpoint belum ada. */
+export const selangDaftar = (galat, daftar, sejak) => (
+  galat?.response?.status === 403 || adalahEndpointBelumAda(galat) ? false : selangMengirim(daftar, sejak)
+);
+
 /** `jenis`: 'batalkan' (terjadwal), 'tarik' (terkirim), atau 'kirimUlang'. */
 export const jalankanTindakan = (klien, jenis, id) => hormati429(`pgm:${jenis}:${id}`, () => tindak(klien, jenis, id))();
 

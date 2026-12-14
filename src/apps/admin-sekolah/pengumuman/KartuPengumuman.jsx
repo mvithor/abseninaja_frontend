@@ -7,7 +7,7 @@ import { IconVolume } from '@tabler/icons-react';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { CATATAN_PENYEBARAN, PESAN_BELUM_TERSEDIA, keteranganStatus, petaGalat } from './aturan.js';
-import { JUMLAH_TERBARU, opsiDaftar, selangMengirim } from './api.js';
+import { JUMLAH_TERBARU, opsiDaftar, selangDaftar } from './api.js';
 import useDialogPengumuman from './useDialogPengumuman.jsx';
 import { IkonStatus } from './Penanda.jsx';
 import { AREA_SENTUH } from './gaya.js';
@@ -30,7 +30,7 @@ const KartuPengumuman = () => {
 
   const daftar = useQuery({
     ...opsiDaftar(axiosInstance, { userId, sekolahId }),
-    refetchInterval: (kueri) => selangMengirim(kueri.state.data, mengirimSejak),
+    refetchInterval: (kueri) => selangDaftar(kueri.state.error, kueri.state.data, mengirimSejak),
   });
   const galat = daftar.isError ? petaGalat(daftar.error) : null;
   const belumTersedia = Boolean(galat?.belumTersedia);
