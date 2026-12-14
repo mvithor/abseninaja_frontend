@@ -1,4 +1,5 @@
 // Satu sesi: baris tabel, atau kartu di ponsel (lewat gaya). Baris dan tombol panah membuka rincian.
+import { memo } from 'react';
 import PropTypes from 'prop-types';
 import { IconChevronRight } from '@tabler/icons-react';
 import { inisialNama, rupaStatus } from '../aturan.js';
@@ -47,4 +48,7 @@ const BarisSesi = ({ sesi, meta, onBuka }) => {
 
 BarisSesi.propTypes = { sesi: bentukSesi.isRequired, meta: bentukMeta.isRequired, onBuka: PropTypes.func.isRequired };
 
-export default BarisSesi;
+// `meta` berganti tiap penyegaran (jam server); baris hanya memakai zonanya, jadi ratusan baris tidak digambar ulang.
+const tetap = (a, b) => a.sesi === b.sesi && a.onBuka === b.onBuka && a.meta.zona === b.meta.zona;
+
+export default memo(BarisSesi, tetap);

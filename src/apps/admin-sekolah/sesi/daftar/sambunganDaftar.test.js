@@ -82,8 +82,12 @@ describe('DaftarSesi: keadaan', () => {
     layar.render(props({ tanggal: '2027-01-22' }));
     assert.equal(isi().terbuka.size, 0);
     assert.equal(isi().pilihan.status, 'sudah_diisi');
-    isi().onBuka('b');
-    assert.deepEqual(panggilan, ['b']);
+    // Baris menerima fungsi yang sama tiap render, tetapi selalu memanggil `onBuka` terbaru.
+    const buka = isi().onBuka;
+    layar.render(props({ onBuka: (id) => panggilan.push(`baru:${id}`) }));
+    assert.equal(isi().onBuka, buka);
+    buka('b');
+    assert.deepEqual(panggilan, ['baru:b']);
   });
 });
 
@@ -204,6 +208,15 @@ describe('BarisSesi', () => {
     assert.equal(cariNama(diisi, 'TombolIngatkan'), null);
     assert.equal(teksPohon(dengan(diisi, 'sx-hd')[0]), '34/ 36');
     assert.equal(teksPohon(dengan(gambar(DAFTAR[0]).pohon, 'sx-hd')[0]), '-');
+  });
+
+  it('penyegaran yang hanya mengubah jam server tidak menggambar ulang baris', () => {
+    const { compare } = m.baris.default;
+    const onBuka = () => {};
+    const lama = { sesi: DAFTAR[0], meta: meta(), onBuka };
+    assert.equal(compare(lama, { ...lama, meta: meta({ jamServer: '11:31' }) }), true);
+    assert.equal(compare(lama, { ...lama, sesi: { ...DAFTAR[0] } }), false);
+    assert.equal(compare(lama, { ...lama, meta: meta({ zona: 'Asia/Jayapura' }) }), false);
   });
 
   it('tanpa guru tetap tergambar', () => {

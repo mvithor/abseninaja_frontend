@@ -13,6 +13,8 @@ export function gayaDasar(t) {
   const m = t.admin.merek;
   return {
     fontFamily: HURUF_ISI,
+    fontSize: '14px',
+    lineHeight: 1.6,
     color: w.tinta900,
     '& button, & a.sx-btn': { fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'none' },
     '& button:focus-visible, & a.sx-btn:focus-visible': fokus(t),

@@ -1,6 +1,6 @@
 // Daftar sesi satu tanggal beserta semua keadaannya. Saringan dipegang di sini, jadi bertahan saat tanggal berganti;
 // kelompok yang sudah dibuka ditutup lagi bila tanggal atau saringan berganti. Tanpa permintaan per baris.
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box } from '@mui/material';
 import { bentukGalat, bentukMeta, bentukSesi } from './bentuk.js';
@@ -24,6 +24,10 @@ const DaftarSesi = ({ data, memuat, galat = null, onUlang, tanggal, hariIni, onU
   const [pilihan, setPilihan] = useState(PILIHAN_AWAL);
   const [dibuka, setDibuka] = useState({ tanggal, kunci: TERTUTUP });
   if (dibuka.tanggal !== tanggal) setDibuka({ tanggal, kunci: TERTUTUP });
+  // Induk memberi `onBuka` baru tiap menit; baris menerima fungsi yang tetap supaya tidak ikut digambar ulang.
+  const bukaRef = useRef(onBuka);
+  useEffect(() => { bukaRef.current = onBuka; });
+  const buka = useCallback((sesiId) => bukaRef.current(sesiId), []);
 
   const ubahPilihan = (baru) => {
     setPilihan(baru);
@@ -54,7 +58,7 @@ const DaftarSesi = ({ data, memuat, galat = null, onUlang, tanggal, hariIni, onU
             onPilihan={ubahPilihan}
             terbuka={dibuka.kunci}
             onBukaKelompok={bukaKelompok}
-            onBuka={onBuka}
+            onBuka={buka}
           />
         ) : (
           <KeadaanHari meta={{ ...meta, keadaan }} tanggal={tanggal} hariIni={hariIni} onUbahTanggal={onUbahTanggal} />
