@@ -92,3 +92,12 @@ describe('avatar inisial sebaris dengan nama di keempat tab Kinerja Guru', () =>
     assert.match(isi, /<Typography component="span" variant="body2"[^>]*>\{b\.nama\}<\/Typography>\s*\{b\.status !== 'terperingkat' && <SelStatus/);
   });
 });
+
+describe('390 px: kendali di kepala tab membungkus', () => {
+  it('aturan sebaris hanya untuk layar lebar', () => {
+    const css = baca(path.join(DESAIN, 'kg-tabel.css'));
+    const sempit = css.slice(css.indexOf('@media (max-width:600px)'));
+    assert.match(sempit, /\.kg-ctl[^{]*\{[^}]*flex-wrap:wrap/);
+    assert.match(sempit, /\.kx-ct[^{]*\{[^}]*flex-wrap:wrap/);
+  });
+});

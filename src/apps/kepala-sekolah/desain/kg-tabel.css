@@ -23,3 +23,9 @@
 /* Perangkat ajar dan Tugas: bilah sebaran tidak menimpa angka di kolom sebelahnya. */
 .kp .kg-t-doc .sb{min-width:0;overflow:hidden}
 .kp .kg-t-doc .sb .kg-seg{width:100%}
+/* Layar sempit: kendali turun ke baris sendiri dan membungkus, supaya halaman tidak bergeser ke samping. */
+@media (max-width:600px){
+.kp .kg-t-day .kg-r>.f::before{content:attr(data-l);font-size:13px;color:var(--t5)}
+.kp.kg-hal .kg-main .kx-hd .kx-ct,.kp.kg-hal .kg-main .kg-ctl{flex-wrap:wrap;width:100%;min-width:0}
+.kp.kg-hal .kg-main .kg-ctl>*:first-child,.kp.kg-hal .kg-main .kx-hd .kg-hari{min-width:0;flex:1 1 200px}
+}
