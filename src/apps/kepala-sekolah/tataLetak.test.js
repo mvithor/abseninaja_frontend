@@ -99,7 +99,7 @@ describe('berkas dashboard kepala sekolah', () => {
       assert.doesNotMatch(isi, /(?:to|href)=\{?['"`][^'"`]*peringkat/i, `${nama(b)}: tautan peringkat`);
       // Laporan Bulanan memang halaman unduhan PDF, dan Ringkasan punya "Unduh ringkasan" (angka tampil, tanpa nama);
       // larangan lain tetap berlaku pada keduanya.
-      const berunduhan = ['views/apps/kepala-sekolah/LaporanBulananPage.jsx', 'views/dashboard/KepalaSekolah.jsx', 'views/apps/kepala-sekolah/PmbPage.jsx'].includes(nama(b));
+      const berunduhan = ['views/apps/kepala-sekolah/LaporanBulananPage.jsx', 'views/dashboard/KepalaSekolah.jsx', 'views/apps/kepala-sekolah/PmbPage.jsx', 'views/apps/kepala-sekolah/KehadiranMuridPage.jsx'].includes(nama(b));
       const terlarang = berunduhan ? />\s*(Setujui|Tolak|Ekspor)/i : />\s*(Setujui|Tolak|Ekspor|Unduh)/i;
       assert.doesNotMatch(isi, terlarang, `${nama(b)}: tombol terlarang`);
     });

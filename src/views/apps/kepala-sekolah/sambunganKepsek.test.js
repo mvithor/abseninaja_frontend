@@ -361,12 +361,13 @@ describe('Kehadiran Murid', () => {
   const sel = (layar) => cariSemua(layar.render(), (el) => el.type === 'td').map((el) => teksPohon(el));
   const teks = (layar) => cariSemua(layar.render(), (el) => ['p', 'span', 'b'].includes(el.type)).map((el) => teksPohon(el)).join(' | ');
 
-  it('awal: tren 7 hari dan per kelas hari ini, dua panggilan walau 40 kelas; urutan server dipertahankan', async () => {
+  it('awal: tren 7 hari dan per kelas hari ini, dua panggilan walau 40 kelas; 10 kelas terendah dulu', async () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
-    assert.equal(sel(layar).length, 160);
-    assert.deepEqual(sel(layar).filter((_v, i) => i % 4 === 0).slice(0, 3), ['K-1', 'K-2', 'K-3']);
-    assert.match(teks(layar), /kelas pada saat absensi dicatat/);
+    assert.equal(sel(layar).length, 70);
+    assert.deepEqual(sel(layar).filter((_v, i) => i % 7 === 0).slice(0, 3), ['K-1', 'K-2', 'K-3']);
+    assert.match(teks(layar), /Menampilkan 10 dari 40 kelas\. Hadir sudah termasuk terlambat\./);
+    assert.equal(prop(layar, 'RingkasanMurid').jumlah.wajib, 4000);
     assert.equal(klien.panggilan.length, 2);
     assert.deepEqual(klien.panggilan.find((p) => p.jalur === JALUR.tren).params, { hari: 7 });
     assert.deepEqual(klien.panggilan.find((p) => p.jalur === JALUR.perKelas).params, { tanggal: HARI_INI });
@@ -412,7 +413,7 @@ describe('Kehadiran Murid', () => {
     a.layar.bongkar();
     const b = siapkan({ [JALUR.perKelas]: jawab(kelasBanyak(3).map((k) => ({ kelas_id: k.kelas_id, kelas: k.kelas, alpa: null, tercatat: null })), { sifat_hari: 'MASUK_NON_KBM' }) });
     await tunggu(b.layar.klien);
-    assert.equal(sel(b.layar).length, 12);
+    assert.equal(sel(b.layar).length, 21);
     assert.doesNotMatch(teks(b.layar), /Hari libur/);
     assert.match(teks(b.layar), /Belum ada data kehadiran untuk tanggal ini\./);
     b.layar.bongkar();
@@ -445,7 +446,7 @@ describe('Kehadiran Murid', () => {
     await tunggu(layar.klien);
     const kartu = prop(layar, 'Kartu');
     assert.deepEqual([kartu.galat, kartu.adaData], ['Gangguan.', true]);
-    assert.equal(sel(layar).length, 8);
+    assert.equal(sel(layar).length, 14);
     layar.bongkar();
   });
 });

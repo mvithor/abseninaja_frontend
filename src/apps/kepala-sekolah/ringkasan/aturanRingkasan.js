@@ -131,3 +131,13 @@ export function csvPmb({ periode, total, menunggu, diterima, berkas = [], gelomb
   if (gelombang.length) baris.push('', barisCsv('Gelombang', 'Pendaftar'), ...gelombang.map((g) => barisCsv(g.nama, g.total)));
   return `${baris.join('\r\n')}\r\n`;
 }
+
+/** Isi berkas "Unduh" Kehadiran Murid: hitungan per kelas, tanpa nama murid. */
+export function csvPerKelas({ tanggal, baris = [] }) {
+  const isi = [
+    barisCsv('Tanggal', tanggal), '',
+    barisCsv('Kelas', 'Hadir', 'Murid wajib', 'Terlambat', 'Sakit', 'Izin', 'Tanpa keterangan', 'Belum tercatat', 'Persen hadir'),
+    ...baris.map((k) => barisCsv(k.kelas, k.hadir, k.wajib, k.terlambat, k.sakit, k.izin, k.alpa, k.belum, k.persen)),
+  ];
+  return `${isi.join('\r\n')}\r\n`;
+}

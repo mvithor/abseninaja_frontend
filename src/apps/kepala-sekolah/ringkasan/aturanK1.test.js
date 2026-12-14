@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { keteranganJumlah, susunPerKelas, susunTren } from '../aturanKepalaSekolah.js';
 import { muridHariIni } from './aturanRingkasan.js';
-import { garisMurid, persenHadir, susunKelas, umurTertua } from './aturanK1.js';
+import { garisMurid, jumlahHari, persenHadir, susunKelas, umurTertua } from './aturanK1.js';
 
 const HARI = { sifat: 'efektif', tanggal: '2026-12-15' };
 
@@ -75,5 +75,20 @@ describe('perlu perhatian dan izin', () => {
     assert.equal(umurTertua({ murid: '2026-12-14T20:00:00Z', pegawai: '2026-12-14T02:00:00Z' }, '2026-12-15', 'Asia/Jakarta'), 1);
     assert.equal(umurTertua({ murid: null, pegawai: null }, '2026-12-15', 'Asia/Jakarta'), null);
     assert.equal(umurTertua(undefined, '2026-12-15'), null);
+  });
+});
+
+describe('angka sehari dari per kelas', () => {
+  const kelas = (tambah) => ({ wajib: 30, hadir: 27, terlambat: 2, sakit: 1, izin: 1, alpa: 1, belum: 0, ...tambah });
+  it('dijumlahkan; kelas tanpa data tidak ikut dan disebut jumlahnya', () => {
+    const j = jumlahHari([kelas(), kelas({ hadir: 30, sakit: 0, izin: 0, alpa: 0 }), { wajib: null, hadir: null }]);
+    assert.deepEqual([j.hadir, j.wajib, j.terlambat, j.alpa, j.tanpa, j.persen], [57, 60, 4, 1, 1, 95]);
+  });
+  it('satu bidang null di satu kelas membuat jumlah bidang itu tidak diketahui, bukan lebih kecil', () => {
+    assert.equal(jumlahHari([kelas(), kelas({ sakit: null })]).sakit, null);
+  });
+  it('tanpa satu pun kelas berdata semuanya null', () => {
+    const j = jumlahHari([]);
+    assert.deepEqual([j.hadir, j.wajib, j.persen], [null, null, null]);
   });
 });

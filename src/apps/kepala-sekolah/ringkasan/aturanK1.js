@@ -65,3 +65,15 @@ export function umurTertua(tertua, hariIni, zona) {
     .filter((n) => Number.isFinite(n) && n >= 0);
   return hari.length ? Math.max(...hari) : null;
 }
+
+/** Angka satu hari dari baris per kelas. Kelas tanpa data dihitung terpisah; bidang yang null di satu kelas tidak dijumlahkan sebagian. */
+export function jumlahHari(baris) {
+  const isi = (baris ?? []).filter((k) => Number.isFinite(k.wajib) && Number.isFinite(k.hadir));
+  const jumlah = (kunci) => (isi.length ? jumlahSemua(isi.map((k) => k[kunci])) : null);
+  const hadir = jumlah('hadir');
+  const wajib = jumlah('wajib');
+  return {
+    hadir, wajib, terlambat: jumlah('terlambat'), sakit: jumlah('sakit'), izin: jumlah('izin'), alpa: jumlah('alpa'), belum: jumlah('belum'),
+    tanpa: (baris ?? []).length - isi.length, persen: persenHadir(hadir, wajib),
+  };
+}

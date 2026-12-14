@@ -6,6 +6,7 @@ import Ikon from '../desain/Ikon.jsx';
 import Kartu from '../desain/Kartu.jsx';
 import GrafikBatang from './GrafikBatang.jsx';
 import { labelHariPendek } from './aturanRingkasan.js';
+import { persenHadir } from './aturanK1.js';
 
 const OPSI = [{ nilai: '7', teks: '7 hari terakhir' }, { nilai: '30', teks: '30 hari terakhir' }];
 const kosong = (nilai) => nilai ?? '-';
@@ -13,17 +14,18 @@ const kosong = (nilai) => nilai ?? '-';
 const Tabel = ({ batang }) => (
   <div className="kx-tbw">
     <table className="kx-tb">
-      <thead><tr><th>Tanggal</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Tanpa ket.</th><th>Tidak hadir</th></tr></thead>
+      <thead><tr><th>Tanggal</th><th>Hadir</th><th>Terlambat</th><th>Sakit</th><th>Izin</th><th>Tanpa ket.</th><th>Tidak hadir</th><th>% hadir</th></tr></thead>
       <tbody>
         {[...batang].reverse().map((b) => (b.libur || b.tanpaData ? (
           <tr className="lb" key={b.tanggal}>
             <td>{labelHariPendek(b.tanggal)}</td>
-            <td colSpan={5} style={{ textAlign: 'center' }}>{b.libur ? 'Libur' : 'Belum ada data kehadiran'}</td>
+            <td colSpan={7} style={{ textAlign: 'center' }}>{b.libur ? 'Libur' : 'Belum ada data kehadiran'}</td>
           </tr>
         ) : (
           <tr key={b.tanggal}>
-            <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
+            <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
             <td><b style={{ color: 'var(--t9)' }}>{kosong(b.absen)}</b></td>
+            <td>{persenHadir(b.hadir, b.total) === null ? '-' : `${persenHadir(b.hadir, b.total).toLocaleString('id-ID')}%`}</td>
           </tr>
         )))}
       </tbody>

@@ -1,5 +1,5 @@
-// Kehadiran Murid menurut rancangan: tren 7 atau 30 hari (batang bisa diklik) dan alpa per kelas pada satu tanggal.
-// Angka hari ini dan kolom hadir, terlambat, sakit, izin menunggu K1, jadi belum digambar. Satu panggilan per parameter.
+// Kehadiran Murid menurut rancangan: angka satu tanggal, tren 7 atau 30 hari (batang bisa diklik), dan tabel per kelas.
+// Angka tanggal dijumlahkan dari per kelas, jadi tetap satu panggilan per parameter. "Unduh" berisi hitungan saja.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -19,21 +19,33 @@ import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import Kartu from 'src/apps/kepala-sekolah/desain/Kartu';
 import KartuTren from 'src/apps/kepala-sekolah/ringkasan/KartuTren';
-import { susunBatang } from 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan';
+import { csvPerKelas, susunBatang } from 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan';
+import { jumlahHari, susunKelas } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
+import RingkasanMurid from 'src/apps/kepala-sekolah/kehadiran/RingkasanMurid';
+import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 
-const TEKS_BANTU_KELAS = (
-  'Alpa dan tercatat memakai kelas pada saat absensi dicatat. Murid saat ini memakai kelas murid sekarang, '
-  + 'jadi angkanya dapat berbeda bila murid pindah kelas.'
-);
-const KOLOM = ['Kelas', 'Alpa', 'Tercatat', 'Murid saat ini'];
+const KOLOM = [['hadir', 'Hadir'], ['terlambat', 'Terlambat'], ['sakit', 'Sakit'], ['izin', 'Izin'], ['alpa', 'Tanpa ket.']];
+const BARIS_AWAL = 10;
+const persenTeks = (persen) => (persen === null ? '-' : `${persen.toLocaleString('id-ID')}%`);
+const zonaBatang = (zona) => (zona === 'g' ? '' : zona);
+
+/** 'persen': persen hadir terendah dulu; status lain: terbanyak dulu. Kelas tanpa angka selalu di bawah. */
+const urutkan = (baris, urut) => [...baris].sort((a, b) => {
+  const [x, y] = [a[urut], b[urut]];
+  if (x === null || y === null) return (x === null) - (y === null);
+  return urut === 'persen' ? x - y : y - x;
+});
 
 export const KehadiranMuridPage = () => {
   const { userId, hariIni, namaSekolah } = usePenggunaKepsek();
   const aktif = Boolean(userId);
   const [hari, setHari] = useState(7);
   const [tanggal, setTanggal] = useState(hariIni);
+  const [urut, setUrut] = useState('persen');
+  const [tingkat, setTingkat] = useState('');
+  const [semuaBaris, setSemuaBaris] = useState(false);
 
   const tren = useQuery({
     queryKey: kunciTren(userId, hari), queryFn: ({ signal }) => ambilTren(axiosInstance, hari, signal), enabled: aktif, ...OPSI_KUERI,
@@ -51,6 +63,18 @@ export const KehadiranMuridPage = () => {
 
   const pola = tren.data ? susunTren(tren.data.data) : null;
   const kelas = perKelas.data ? susunPerKelas(perKelas.data) : null;
+  const rinci = kelas ? susunKelas(kelas.baris).semua : [];
+  const pilihanTingkat = [...new Set(rinci.map((k) => k.tingkat).filter(Boolean))];
+  // Tingkat yang tidak ada pada tanggal ini tidak menyaring apa pun.
+  const saring = pilihanTingkat.includes(tingkat) ? tingkat : '';
+  const urutan = urutkan(rinci.filter((k) => !saring || k.tingkat === saring), urut);
+  const tampil = semuaBaris ? urutan : urutan.slice(0, BARIS_AWAL);
+
+  const unduh = () => {
+    const teks = csvPerKelas({ tanggal, baris: rinci });
+    // Tanda urutan byte di depan supaya spreadsheet membaca UTF-8.
+    picuUnduhBlob(new Blob([String.fromCharCode(0xFEFF), teks], { type: 'text/csv;charset=utf-8' }), `kehadiran-murid-${tanggal}.csv`);
+  };
 
   return (
     <HalamanKepsek judul="Kehadiran Murid" keterangan="Tren kehadiran dan alpa per kelas">
@@ -61,12 +85,17 @@ export const KehadiranMuridPage = () => {
               <h1 className="ju">Kehadiran Murid</h1>
               <div className="sub">{[namaSekolah, judulTanggal(tanggal)].filter(Boolean).join(' · ')}</div>
             </div>
-            <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} />
+            <div className="kx-acts">
+              <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} />
+              <button type="button" className="btn" disabled={rinci.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
+            </div>
           </div>
 
           {(semesterBelumDiatur(tren.data?.meta) || semesterBelumDiatur(perKelas.data?.meta)) && (
             <div className="kx-nt" style={{ marginTop: 0 }}><Ikon nama="info" /><span>{PESAN_SEMESTER_BELUM_DIATUR}</span></div>
           )}
+
+          {kelas && !kelas.libur && kelas.baris.length > 0 && <RingkasanMurid jumlah={jumlahHari(kelas.baris)} urut={urut} onUrut={setUrut} />}
 
           <div className="kx-g">
             <KartuTren
@@ -81,39 +110,62 @@ export const KehadiranMuridPage = () => {
               onPilih={ubahTanggal}
             />
             <Kartu
-              judul="Alpa per kelas"
-              sub={formatTanggal(tanggal)}
+              judul="Kehadiran per kelas"
+              sub={`${formatTanggal(tanggal)}. ${urut === 'persen' ? 'Diurutkan dari persen hadir terendah.' : `Diurutkan dari ${KOLOM.find(([k]) => k === urut)[1].toLowerCase()} terbanyak.`}`}
               kelas="kx-12"
               memuat={perKelas.isLoading}
               galat={pesanGalatKueri(perKelas)}
               adaData={Boolean(kelas)}
               onUlang={() => perKelas.refetch()}
               tinggiMuat={240}
+              kanan={pilihanTingkat.length > 1 && (
+                <div className="kx-seg" role="group" aria-label="Tingkat">
+                  {['', ...pilihanTingkat].map((t) => (
+                    <button type="button" key={t || 'semua'} aria-pressed={saring === t} onClick={() => setTingkat(t)}>{t ? `Kelas ${t}` : 'Semua'}</button>
+                  ))}
+                </div>
+              )}
             >
               {kelas?.libur && (
                 <div className="kx-ok">
                   <span className="ico"><Ikon nama="sun" s={22} w={1.8} /></span>
                   <b>Hari libur</b>
-                  <span>{`${formatTanggal(tanggal)} bukan hari sekolah, jadi tidak ada angka alpa.`}</span>
+                  <span>{`${formatTanggal(tanggal)} bukan hari sekolah, jadi tidak ada angka kehadiran per kelas.`}</span>
                 </div>
               )}
               {kelas && !kelas.libur && kelas.baris.length === 0 && <p className="kx-fo">Belum ada data kelas untuk tanggal ini.</p>}
               {kelas && !kelas.libur && kelas.baris.length > 0 && (
                 <>
                   {kelas.tanpaData && <p className="kx-fo" role="status">{PESAN_BELUM_ADA_DATA_TANGGAL}</p>}
-                  <div className="kx-tbw">
-                    <table className="kx-tb" aria-label={`Alpa per kelas, ${formatTanggal(tanggal)}`}>
-                      <thead><tr>{KOLOM.map((k) => <th key={k}>{k}</th>)}</tr></thead>
+                  <div className="kx-tbw kh-w">
+                    <table className="kx-tb kh-tb" aria-label={`Kehadiran per kelas, ${formatTanggal(tanggal)}`}>
+                      <thead>
+                        <tr>
+                          <th>Kelas</th>
+                          {KOLOM.map(([k, label]) => <th key={k} className={`sc${urut === k ? ' on' : ''}`}>{label}</th>)}
+                          <th className={`pc${urut === 'persen' ? ' on' : ''}`}>% hadir</th>
+                        </tr>
+                      </thead>
                       <tbody>
-                        {kelas.baris.map((b) => (
+                        {tampil.map((b) => (
                           <tr key={b.kunci}>
-                            <td>{b.kelas}</td><td>{b.alpa ?? '-'}</td><td>{b.tercatat ?? '-'}</td><td>{b.murid ?? '-'}</td>
+                            <td className="nm">{b.kelas}</td>
+                            {KOLOM.map(([k]) => <td key={k} className={`sc${urut === k ? ' on' : ''}`}>{b[k] ?? '-'}</td>)}
+                            <td className={`pc${urut === 'persen' ? ' on' : ''}`}>
+                              <span className="pb"><i className={zonaBatang(b.zona)} style={{ width: `${b.persen ?? 0}%` }} /></span>
+                              <b className={zonaBatang(b.zona)}>{persenTeks(b.persen)}</b>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <p className="kx-fo">{TEKS_BANTU_KELAS}</p>
+                  <div className="kh-ft">
+                    <span className="kx-fo" style={{ margin: 0 }}>{`Menampilkan ${tampil.length} dari ${urutan.length} kelas. Hadir sudah termasuk terlambat.`}</span>
+                    {urutan.length > BARIS_AWAL && (
+                      <button type="button" className="kx-lk" onClick={() => setSemuaBaris((v) => !v)}>{semuaBaris ? 'Ringkas' : `Tampilkan semua ${urutan.length} kelas`}</button>
+                    )}
+                  </div>
                 </>
               )}
             </Kartu>
