@@ -50,7 +50,8 @@ const JadwalMapelEdit = () => {
       hari_id: data.hari_id ?? "",
       waktu_id: data.waktu_id ?? "",
       kategori: data.kategori || "",
-      // kelas_id di-prefill via form (matching nama_kelas → id)
+      // Bila server tidak mengirimnya, form masih mencocokkan nama_kelas → id.
+      kelas_id: data.kelas_id ?? "",
       offering_id: data.offering_id ?? "",
       guru_id: data.guru_id ?? "",
       hari: data.hari || "",
