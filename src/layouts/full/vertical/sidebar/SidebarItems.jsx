@@ -5,18 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { toggleMobileSidebar } from 'src/store/customizer/CustomizerSlice';
 import axiosInstance from 'src/utils/axiosInstance';
 import { getUserPortals, hanyaPortalArsip } from 'src/portals/registry';
-import MenuitemsSuperAdmin from './MenuItemsSuperAdmin';
-import MenuitemsAdminSekolah from './MenuItemsAdminSekolah';
-import MenuitemsKepalaJurusan from './MenuItemsKepalaJurusan';
-import MenuitemsAdminMitraIndustri from './MenuItemsAdminMitraIndustri';
-import MenuitemsGuruSekolah from './MenuItemsGuruSekolah';
 import MenuitemsGuruLad from './MenuItemsGuruLad';
-import MenuitemsGuruArsip from './MenuItemsGuruArsip';
-import MenuitemsKepalaSekolah from './MenuItemsKepalaSekolah';
-import MenuitemsWakaKurikulum from './MenuItemsWakaKurikulum';
-import MenuitemsGuruBk from './MenuItemsGuruBk';
-import MenuitemsAdminKantin from './MenuItemsAdminKantin';
-import MenuitemsPresensiPegawai from './MenuItemsPresensiPegawai';
+import { MENU_BY_PORTAL } from './menuPerPortal';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
@@ -24,23 +14,6 @@ import { gabungMenuLad } from './menuLad';
 import { susunMenuPortal } from './menuSekolah';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
 import DaftarMenuSidebar from './DaftarMenuSidebar';
-
-// Peta portal (key di src/portals/registry.js) ke daftar menunya.
-// Menu tetap di folder ini; registri sengaja tidak mengimpor menu agar halaman login ringan.
-const MENU_BY_PORTAL = {
-  'super-admin': MenuitemsSuperAdmin,
-  'admin-sekolah': MenuitemsAdminSekolah,
-  'kepala-jurusan': MenuitemsKepalaJurusan,
-  'guru': MenuitemsGuruSekolah,
-  'guru-lad': MenuitemsGuruLad,
-  'guru-arsip': MenuitemsGuruArsip,
-  'admin-mitra-industri': MenuitemsAdminMitraIndustri,
-  'kepala-sekolah': MenuitemsKepalaSekolah,
-  'waka-kurikulum': MenuitemsWakaKurikulum,
-  'guru-bk': MenuitemsGuruBk,
-  'admin-kantin': MenuitemsAdminKantin,
-  'presensi-pegawai': MenuitemsPresensiPegawai,
-};
 
 const SidebarItems = () => {
   const { pathname } = useLocation();

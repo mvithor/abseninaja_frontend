@@ -111,7 +111,9 @@ Simpul.propTypes = {
 };
 
 /** `minta`: `{ id }` induk yang diminta dibuka dari jejak halaman; `onMintaSelesai` sesudah dilayani. */
-export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, hitungan, onPilih, minta = null, onMintaSelesai }) => {
+export const DaftarMenuAdmin = ({
+  menuItems, ciut = false, laci = false, jalur, hitungan, onPilih, minta = null, onMintaSelesai, label = 'Menu admin sekolah',
+}) => {
   const akar = useRef(null);
   const pengatur = useRef(null);
   const fokusBerikut = useRef(null);
@@ -279,7 +281,7 @@ export const DaftarMenuAdmin = ({ menuItems, ciut = false, laci = false, jalur, 
   const indukPanel = panel && atas.find((item) => item.id === panel.id);
 
   return (
-    <Gulir ref={akar} aria-label="Menu admin sekolah" onKeyDown={papanKetik}>
+    <Gulir ref={akar} aria-label={label} onKeyDown={papanKetik}>
       {kelompokkanMenu(menuItems).map((grup, urut) => (
         <div key={grup.label ?? 'utama'}>
           {grup.label && !ciut && <LabelGrup aria-hidden="true">{grup.label}</LabelGrup>}
@@ -316,4 +318,5 @@ DaftarMenuAdmin.propTypes = {
   onPilih: PropTypes.func.isRequired,
   minta: PropTypes.shape({ id: PropTypes.string.isRequired }),
   onMintaSelesai: PropTypes.func,
+  label: PropTypes.string,
 };

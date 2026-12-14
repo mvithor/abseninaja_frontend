@@ -101,12 +101,12 @@ const keadaan = (kueri) => {
  * Hasil berkelompok: Murid, Guru dan pegawai, Kelas, Menu; paling banyak tiga per grup. `sumber.{murid,guru,staf,kelas}`
  * berbentuk hasil useQuery ({ data, isError }). Galat satu sumber tidak menghilangkan hasil sumber lain.
  */
-export function susunHasil({ kata, kataTertunda, menu, sumber }) {
+export function susunHasil({ kata, kataTertunda, menu, sumber, hanyaMenu = false }) {
   const cari = rapikanKata(kata);
   if (!cari) return { grup: [], datar: [], memuat: false };
 
   const grup = [];
-  if (cukupPanjang(cari)) {
+  if (!hanyaMenu && cukupPanjang(cari)) {
     // Hasil murid disaring server untuk kata yang ditunda: selama pengguna masih mengetik, hasil lama tidak ditampilkan.
     const muridSelaras = cari === rapikanKata(kataTertunda);
     const keadaanMurid = muridSelaras ? keadaan(sumber.murid) : 'memuat';

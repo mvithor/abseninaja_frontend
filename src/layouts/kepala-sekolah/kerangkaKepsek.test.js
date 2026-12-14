@@ -1,0 +1,303 @@
+// Portal kepala sekolah memakai kerangka admin sekolah: penentuan kerangka, susunan menu, dan tanpa panggilan admin.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { pakaiIsiDesainKepsek, pakaiKerangkaAdmin, pakaiKerangkaKepsek } from '../../theme/admin/rute.js';
+import { kelompokkanMenu, punyaRute } from '../admin-sekolah/kelompokMenu.js';
+import { jejakMenu } from '../admin-sekolah/jejakMenu.js';
+
+const token = `x.${btoa(JSON.stringify({ exp: 4_000_000_000 })).replace(/=+$/, '')}.y`;
+const persona = (...kode) => kode.map((k) => ({ kode: k }));
+const akun = (kode = ['kepala_sekolah'], lain = {}) => ({
+  role: 'pegawai', accessToken: token, userId: 7, sekolahId: 's-1', name: 'Bambang Hartono', sekolahNama: 'SMK Contoh',
+  daftarPersona: persona(...kode), fiturAktif: ['presensi_pegawai'], fiturAktifDiketahui: true, ...lain,
+});
+const AKAR = '/dashboard/kepala-sekolah';
+const kosong = (nama) => `export default function ${nama}() { return null; }`;
+const daun = (menu) => menu.flatMap((i) => {
+  if (i.subheader) return [];
+  return i.children ? daun(i.children) : [[i.title, i.href]];
+});
+
+describe('penentuan kerangka', () => {
+  it('semua alamat portal kepala sekolah, juga berhuruf besar, hanya untuk yang berpersona', () => {
+    for (const jalur of [AKAR, `${AKAR}/`, `${AKAR}/sesi`, `${AKAR}/kinerja-guru`, '/Dashboard/Kepala-Sekolah/PMB', `${AKAR.toUpperCase()}/SESI`]) {
+      assert.equal(pakaiKerangkaKepsek(jalur, true), true, jalur);
+      assert.equal(pakaiKerangkaKepsek(jalur, false), false, jalur);
+      assert.equal(pakaiKerangkaAdmin(jalur, 'pegawai'), false, jalur);
+    }
+    for (const jalur of [`${AKAR}-lain`, '/dashboard/guru-sekolah', '/dashboard/admin-sekolah', '/akun/ganti-password', '/']) {
+      assert.equal(pakaiKerangkaKepsek(jalur, true), false, jalur);
+    }
+  });
+
+  it('hanya Sesi Mengajar yang isinya berdesain baru', () => {
+    assert.equal(pakaiIsiDesainKepsek(`${AKAR}/sesi`), true);
+    assert.equal(pakaiIsiDesainKepsek('/Dashboard/Kepala-Sekolah/SESI/'), true);
+    for (const jalur of [AKAR, `${AKAR}/sesi/lain`, `${AKAR}/pmb`, '/dashboard/admin-sekolah/sesi']) {
+      assert.equal(pakaiIsiDesainKepsek(jalur), false, jalur);
+    }
+  });
+
+  describe('FullLayout', () => {
+    let FullLayout;
+    before(async () => {
+      const mod = await muatModulUji({ tata: 'src/layouts/full/FullLayout.jsx' }, {
+        tiruan: {
+          'vertical/header/Header$': kosong('HeaderLama'),
+          'horizontal/header/Header$': kosong('HeaderMendatar'),
+          'vertical/sidebar/Sidebar$': kosong('SidebarLama'),
+          'customizer/Customizer$': kosong('Customizer'),
+          'navbar/Navbar$': kosong('Navbar'),
+          'useKonteks$': 'export default () => {};',
+          'usePemantauPortal$': 'export default () => {};',
+          'useGenerasiSesi$': 'export default () => 0;',
+          'PenyediaPemilih$': kosong('PenyediaPemilih'),
+          'KerangkaAdmin$': kosong('KerangkaAdmin'),
+          'KerangkaKepsek$': kosong('KerangkaKepsek'),
+        },
+      });
+      FullLayout = mod.tata.default;
+    });
+    const pohon = (user, pathname) => {
+      globalThis.__uji = { state: { user, customizer: { activeMode: 'light' } }, location: { pathname } };
+      return renderDangkal(FullLayout).render();
+    };
+
+    it('kepala sekolah di portalnya memakai KerangkaKepsek tanpa sidebar dan header lama', () => {
+      for (const jalur of [AKAR, `${AKAR}/sesi`, `${AKAR}/Laporan-Bulanan`]) {
+        const hasil = pohon(akun(['guru_mapel', 'kepala_sekolah']), jalur);
+        assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaKepsek').length, 1, jalur);
+        for (const lama of ['SidebarLama', 'HeaderLama', 'Customizer', 'KerangkaAdmin']) assert.equal(cariNama(hasil, lama), null, `${lama} ${jalur}`);
+      }
+    });
+
+    it('halaman peran lain dan akun tanpa persona tetap memakai kerangka lama', () => {
+      const kasus = [
+        [akun(['guru_mapel', 'kepala_sekolah']), '/dashboard/guru-sekolah'],
+        [akun(['kepala_sekolah']), '/akun/ganti-password'],
+        [akun(['guru_mapel']), AKAR],
+        [{ role: 'super admin' }, AKAR],
+      ];
+      for (const [user, jalur] of kasus) {
+        const hasil = pohon(user, jalur);
+        assert.equal(cariNama(hasil, 'KerangkaKepsek'), null, jalur);
+        assert.ok(cariNama(hasil, 'SidebarLama'), jalur);
+      }
+    });
+  });
+});
+
+describe('susunan menu', () => {
+  let m;
+  before(async () => {
+    m = await muatModulUji({
+      baru: 'src/layouts/kepala-sekolah/useMenuKepsek.js',
+      lama: 'src/layouts/full/vertical/sidebar/SidebarItems.jsx',
+    }, {
+      tiruan: {
+        '^react-router$': 'export const useLocation = () => globalThis.__uji.location;',
+        '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
+        'useAksesLad$': 'export default (opsi) => { globalThis.__uji.opsiLad?.push(opsi); return { boleh: Boolean(globalThis.__uji.lad) }; };',
+        'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
+        '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
+      },
+    });
+  });
+
+  const menu = (user, { lad = false } = {}) => {
+    const kueri = [];
+    globalThis.__uji = {
+      state: { user, customizer: {} }, location: { pathname: AKAR }, dispatch: () => {}, lad, opsiLad: [],
+      useQuery: (o) => { kueri.push(o); return { data: undefined }; },
+    };
+    let hasil;
+    renderDangkal(() => { hasil = m.baru.default(); return null; });
+    return { hasil, kueri, opsiLad: globalThis.__uji.opsiLad };
+  };
+  const grup = (daftar) => kelompokkanMenu(daftar).map((g) => [g.label, g.items.map((i) => i.title)]);
+  const DASAR = [
+    ['Dasbor', ['Ringkasan']],
+    ['Pantauan', ['Kehadiran Murid', 'Sesi Mengajar', 'Murid Perlu Perhatian', 'Kinerja Guru', 'Kehadiran Pegawai', 'PMB']],
+    ['Laporan', ['Laporan Bulanan', 'Laporan Kalender']],
+    ['Bantuan', ['Bantuan dan Sumber Data']],
+  ];
+
+  it('mengikuti rancangan, dengan kelompok Laporan sebelum Bantuan', () => {
+    const { hasil, kueri } = menu(akun());
+    assert.deepEqual(grup(hasil), DASAR);
+    assert.deepEqual(kueri, [], 'menu tidak meminta data apa pun sendiri');
+    const ikon = Object.fromEntries(hasil.filter((i) => i.title).map((i) => [i.title, i.icon.name]));
+    assert.equal(ikon['Sesi Mengajar'], 'IkonSesiMengajar');
+    assert.equal(ikon['Kinerja Guru'], 'IkonKinerjaGuru');
+    assert.equal(ikon.PMB, 'IconBuildingSkyscraper');
+    assert.equal(ikon['Kehadiran Murid'], 'IconCalendarCheck');
+  });
+
+  it('fitur presensi mati menyembunyikan Kehadiran Pegawai', () => {
+    assert.ok(!daun(menu(akun(undefined, { fiturAktif: [] })).hasil).some(([judul]) => judul === 'Kehadiran Pegawai'));
+  });
+
+  it('menu peran lain tetap ada di bawah, dengan judul kelompoknya, sama dengan sidebar lama', () => {
+    const keadaan = [
+      [['kepala_sekolah', 'guru_mapel', 'presensi_pegawai'], false],
+      [['kepala_sekolah', 'kepala_jurusan', 'waka_kurikulum', 'guru_bk'], false],
+      [['kepala_sekolah', 'guru_arsip'], false],
+      [['kepala_sekolah', 'guru_lad'], false],
+      [['kepala_sekolah', 'guru_mapel'], true],
+    ];
+    for (const [kode, lad] of keadaan) {
+      const user = akun(kode);
+      const { hasil } = menu(user, { lad });
+      const baru = daun(hasil);
+      const lama = daun(renderDangkal(m.lama.default).render().props.menuItems).filter(([, href]) => punyaRute({ href }));
+      assert.deepEqual([...baru].sort(), [...lama].sort(), kode.join());
+      assert.deepEqual(grup(hasil).slice(0, 4), DASAR, kode.join());
+      assert.ok(grup(hasil).length > 4 || lama.length === daun(hasil.slice(0, 14)).length, kode.join());
+    }
+    const { hasil } = menu(akun(['kepala_sekolah', 'guru_mapel', 'waka_kurikulum']));
+    assert.deepEqual(grup(hasil).slice(4).map(([label]) => label), ['Dashboard Waka Kurikulum', 'Dashboard Guru Sekolah']);
+  });
+
+  it('menu tanpa halaman disembunyikan, juga induk yang tidak punya anak berhalaman', () => {
+    const { hasil } = menu(akun(['kepala_sekolah', 'kepala_jurusan']));
+    const semua = (daftar) => daftar.flatMap((i) => (i.subheader ? [] : [i, ...semua(i.children ?? [])]));
+    for (const item of semua(hasil)) assert.ok(item.children ? item.children.length > 0 : punyaRute(item), item.title);
+  });
+
+  it('LAD tidak di-probe pada sesi presensi terbatas', () => {
+    const { opsiLad } = menu(akun());
+    assert.deepEqual(opsiLad, [{ aktif: true }]);
+  });
+
+  it('alamat di luar menu tidak menyorot Ringkasan', () => {
+    const { hasil } = menu(akun());
+    assert.deepEqual(jejakMenu(hasil, `${AKAR}/tak-ada`).simpul, []);
+    assert.deepEqual(jejakMenu(hasil, AKAR).simpul.map((n) => n.title), ['Ringkasan']);
+    assert.deepEqual(jejakMenu(hasil, '/Dashboard/Kepala-Sekolah/SESI').simpul.map((n) => n.title), ['Sesi Mengajar']);
+  });
+});
+
+describe('kerangka kepala sekolah', () => {
+  let m;
+  before(async () => {
+    m = await muatModulUji({
+      kepsek: 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx',
+      kerangka: 'src/layouts/admin-sekolah/KerangkaAdmin.jsx',
+    }, {
+      tiruan: {
+        'susunTemaAdmin\\.js$': 'export const susunTemaAdmin = () => ({ tandaAdmin: true, admin: { warna: { latarHalaman: "kertas" } } });',
+        'SidebarAdmin\\.jsx$': kosong('SidebarAdmin'),
+        'BilahAtasAdmin\\.jsx$': kosong('BilahAtasAdmin'),
+        'useMenuKepsek\\.js$': 'export default () => [];',
+        'useMenuAdmin\\.js$': 'export default () => { throw new Error("menu admin tidak boleh dipakai"); };',
+        'useGenerasiSesi$': 'export default () => 0;',
+        '^react-helmet$': 'export function Helmet() { return null; }',
+        'theme/susunTema\\.js$': 'export const susunTema = (opsi) => ({ palette: { mode: opsi.mode, background: { default: "putih" } } });',
+        '^@mui/material$': "const m = require('uji:pabrik')('material'); m.useTheme = () => ({ direction: 'ltr', palette: { mode: globalThis.__uji.modeTema || 'light', background: { default: 'abu' } } }); module.exports = m;",
+      },
+    });
+  });
+
+  const gambar = (pathname, { mode = 'light' } = {}) => {
+    const customizer = { activeMode: mode, activeTheme: 'BLUE_THEME', borderRadius: 7, isLanguage: 'en', isLayout: 'boxed' };
+    globalThis.__uji = { state: { customizer, user: akun() }, location: { pathname }, modeTema: mode };
+    const luar = renderDangkal(m.kepsek.default, { halaman: 'isi' }).render();
+    assert.equal(luar.type, m.kerangka.default, 'memakai KerangkaAdmin yang sama, bukan salinan');
+    const pohon = renderDangkal(m.kerangka.default, luar.props).render();
+    const penyedia = cariSemua(pohon, (_e, n) => n === 'ThemeProvider');
+    const isi = penyedia.find((el) => cariNama(el.props.children, 'Container'));
+    return { pohon, isi, portal: luar.props.portal, utama: cariSemua(pohon, (el) => el.props.className === 'page-wrapper')[0] };
+  };
+
+  it('latar kertas di semua halaman; hanya Sesi yang isinya bertema admin', () => {
+    for (const [jalur, desain] of [[AKAR, false], [`${AKAR}/pmb`, false], [`${AKAR}/sesi`, true]]) {
+      const { utama, isi } = gambar(jalur);
+      assert.equal(utama.props.style.backgroundColor, 'kertas', jalur);
+      assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
+    }
+  });
+
+  it('preferensi gelap: portal dan isinya tetap terang, tanpa tombol pengaturan', () => {
+    const { pohon, isi } = gambar(`${AKAR}/kinerja-guru`, { mode: 'dark' });
+    assert.equal(isi.props.theme.palette.mode, 'light');
+    assert.equal(cariSemua(pohon, (_e, n) => n === 'CssBaseline').length, 1);
+    assert.equal(cariSemua(pohon, (_e, n) => n === 'Customizer').length, 0);
+  });
+
+  it('jarak isi sama dengan halaman admin berdesain, juga pada halaman yang belum didesain ulang', () => {
+    const wadah = (jalur) => cariNama(gambar(jalur).isi.props.children, 'Container').props.sx;
+    const tema = { breakpoints: { values: { xl: 1536 } }, typography: {}, admin: { warna: {} } };
+    for (const jalur of [`${AKAR}/pmb`, `${AKAR}/sesi`]) {
+      assert.equal(wadah(jalur)(tema).padding, '32px 32px 48px !important', jalur);
+    }
+  });
+});
+
+describe('tidak ada panggilan admin dari kerangka kepala sekolah', () => {
+  let m;
+  before(async () => {
+    m = await muatModulUji({
+      portal: 'src/layouts/kepala-sekolah/portalKepsek.js',
+      kerangka: 'src/layouts/admin-sekolah/KerangkaAdmin.jsx',
+      sidebar: 'src/layouts/admin-sekolah/SidebarAdmin.jsx',
+      bilah: 'src/layouts/admin-sekolah/BilahAtasAdmin.jsx',
+      cari: 'src/layouts/admin-sekolah/PencarianAdmin.jsx',
+    }, {
+      tiruan: {
+        '(^|/)axiosInstance(\\.js)?$': 'export default { get: async (j) => { globalThis.__uji.panggilan.push(j); return { data: {} }; }, post: async (j) => { globalThis.__uji.panggilan.push(j); return { data: {} }; } };',
+        'useDebouncedValue$': 'export default (nilai) => nilai;',
+        '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
+        'fokusMenu$': 'export const usePertahankanFokusMenu = () => {};',
+        'header/ProfileMenu$': kosong('ProfileMenu'),
+        'useGenerasiSesi$': 'export default () => 0;',
+        '^react-helmet$': 'export function Helmet() { return null; }',
+      },
+    });
+  });
+
+  const pasang = () => {
+    const kueri = [];
+    globalThis.window = { addEventListener() {}, removeEventListener() {} };
+    globalThis.__uji = {
+      panggilan: [], state: { user: akun(['kepala_sekolah', 'guru_mapel'], { bentukPendidikan: 'MA' }), customizer: {} },
+      location: { pathname: AKAR }, dispatch: () => {}, navigate: () => {},
+      useQuery: (o) => { kueri.push(o); return { data: undefined }; },
+    };
+    return kueri;
+  };
+
+  it('sidebar, bilah atas, dan pencarian tidak memanggil rute admin-sekolah', async () => {
+    const portal = m.portal.PORTAL_KEPSEK;
+    const kueri = pasang();
+    let menuItems;
+    renderDangkal(() => { menuItems = portal.useMenu(); return null; });
+    const sidebar = renderDangkal(m.sidebar.default, { desktop: true, menuItems, portal }).render();
+    renderDangkal(m.bilah.default, { desktop: true, ponsel: false, menuItems, portal }).render();
+    const layar = renderDangkal(m.cari.default.render, { menuItems, portal });
+    cariNama(layar.render(), 'InputBase').props.onChange({ target: { value: 'kehadiran' } });
+    const hasil = layar.render();
+
+    for (const o of kueri.filter((k) => k.enabled !== false && k.queryFn)) await o.queryFn({});
+    assert.deepEqual(globalThis.__uji.panggilan.filter((j) => /admin-sekolah/.test(j)), []);
+
+    // Pencarian hanya menu: teksnya, grupnya, dan hasilnya.
+    assert.equal(cariNama(hasil, 'InputBase').props.placeholder, 'Cari menu');
+    assert.equal(cariNama(hasil, 'InputBase').props.inputProps['aria-label'], 'Cari menu');
+    assert.deepEqual(cariSemua(hasil, (el) => el.props.role === 'group').map((el) => el.props['aria-label']), ['Menu']);
+
+    // Sidebar: tautan logo, jabatan, tanpa lencana hitungan.
+    const daftar = cariSemua(sidebar, (_e, n) => n === 'DaftarMenuAdmin')[0];
+    assert.deepEqual(daftar.props.hitungan, {});
+    assert.equal(daftar.props.label, 'Menu kepala sekolah');
+    assert.equal(cariSemua(sidebar, (el) => el.props['aria-label'] === 'Abseninaja, ke dasbor')[0].props.to, AKAR);
+    assert.match(teksPohon(sidebar), /Kepala Madrasah/);
+    assert.doesNotMatch(teksPohon(sidebar), /Admin Sekolah/);
+  });
+
+  it('menu akun menyebut jabatan dan nama sekolah', () => {
+    pasang();
+    const bilah = renderDangkal(m.bilah.default, { desktop: true, ponsel: false, menuItems: [], portal: m.portal.PORTAL_KEPSEK }).render();
+    assert.equal(cariNama(bilah, 'ProfileMenu').props.keteranganAkun, 'Kepala Madrasah, SMK Contoh');
+  });
+});

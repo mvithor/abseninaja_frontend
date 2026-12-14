@@ -3,7 +3,6 @@
 import PageContainer from 'src/components/container/PageContainer';
 import HalamanSesi from 'src/apps/admin-sekolah/sesi/HalamanSesi';
 import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
-import BingkaiDesainSesi from 'src/apps/kepala-sekolah/sesi/BingkaiDesainSesi';
 import CatatanPantau from 'src/apps/kepala-sekolah/sesi/CatatanPantau';
 import {
   useBuangRincianKepsek, useDaftarSesiKepsek, useRincianSesiKepsek, useTanpaPenandaLibur,
@@ -27,9 +26,7 @@ export const SesiMengajarPage = () => {
   return (
     <PageContainer title="Sesi Mengajar" description={`Sesi mengajar harian untuk ${jabatanKecil}`}>
       <KonteksPortalSesi.Provider value={PORTAL}>
-        <BingkaiDesainSesi>
-          <HalamanSesi />
-        </BingkaiDesainSesi>
+        <HalamanSesi />
       </KonteksPortalSesi.Provider>
     </PageContainer>
   );

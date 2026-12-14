@@ -1,4 +1,4 @@
-// Lingkup desain Admin Sekolah menurut rute. Tanpa impor, jadi aman dipakai uji node.
+// Lingkup desain Admin Sekolah (juga kerangka yang sama untuk kepala sekolah) menurut rute. Tanpa impor, jadi aman dipakai uji node.
 
 export const AKAR_ADMIN = '/dashboard/admin-sekolah';
 export const RUTE_PENGUMUMAN = `${AKAR_ADMIN}/pengumuman`;
@@ -36,6 +36,14 @@ export const pakaiKerangkaAdmin = (jalur, peran) => {
 };
 
 export const pakaiIsiDesain = (jalur) => RUTE_ISI_DESAIN.includes(rapikanJalur(jalur));
+
+/** Portal kepala sekolah memakai kerangka yang sama dengan admin sekolah. */
+export const AKAR_KEPSEK = '/dashboard/kepala-sekolah';
+export const RUTE_SESI_KEPSEK = `${AKAR_KEPSEK}/sesi`;
+/** `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). */
+export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => Boolean(bolehKepsek) && diBawah(rapikanJalur(jalur), AKAR_KEPSEK);
+/** Halaman kepala sekolah yang ISINYA sudah berdesain baru; halaman lain memakai tema aplikasi versi terang. */
+export const pakaiIsiDesainKepsek = (jalur) => rapikanJalur(jalur) === RUTE_SESI_KEPSEK;
 
 /**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit

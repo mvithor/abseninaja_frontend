@@ -40,7 +40,10 @@ const Bilah = styled('header')(({ theme }) => ({
 }));
 const Ruang = styled('div')({ flex: 1 });
 
-const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
+const labelAdmin = () => 'Admin Sekolah';
+
+const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
+  const { akar = AKAR_ADMIN, labelAkun = labelAdmin } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
@@ -80,7 +83,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
   if (modeCariPonsel) {
     return (
       <Bilah>
-        <PencarianAdmin ref={kolomCari} menuItems={menuItems} penuh onTutup={tutupCari} />
+        <PencarianAdmin ref={kolomCari} menuItems={menuItems} portal={portal} penuh onTutup={tutupCari} />
       </Bilah>
     );
   }
@@ -98,11 +101,11 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
         <IconMenu2 size={20} stroke={1.6} aria-hidden="true" />
       </IconButton>
       {ponsel ? (
-        <Link to={AKAR_ADMIN} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
+        <Link to={akar} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
           <img src={logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
         </Link>
       ) : (
-        <PencarianAdmin ref={kolomCari} menuItems={menuItems} />
+        <PencarianAdmin ref={kolomCari} menuItems={menuItems} portal={portal} />
       )}
       <Ruang />
       {ponsel && (
@@ -111,7 +114,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
         </IconButton>
       )}
       <ProfileMenu
-        keteranganAkun={['Admin Sekolah', pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
+        keteranganAkun={[labelAkun(user), pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
         avatar={(
           <Avatar
             sx={(theme) => ({
@@ -130,6 +133,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems }) => {
 
 BilahAtasAdmin.propTypes = {
   desktop: PropTypes.bool.isRequired, ponsel: PropTypes.bool.isRequired, menuItems: PropTypes.array.isRequired,
+  portal: PropTypes.object,
 };
 
 export default BilahAtasAdmin;

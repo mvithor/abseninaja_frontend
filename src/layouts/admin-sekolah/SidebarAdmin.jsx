@@ -1,4 +1,4 @@
-// Sidebar akun Admin Sekolah: logo, menu bertingkat (MenuAdmin.jsx), dan kartu pengguna; laci di bawah 1101 px.
+// Sidebar akun Admin Sekolah (dan portal lain lewat `portal`, lihat KerangkaAdmin): logo, menu bertingkat (MenuAdmin.jsx), dan kartu pengguna; laci di bawah 1101 px.
 import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
@@ -39,12 +39,15 @@ const NamaPengguna = styled('div')(({ theme }) => ({
   '& span': { fontSize: '0.875rem', lineHeight: 1.6, color: theme.admin.warna.tinta500 },
 }));
 
-const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai }) => {
+const labelAdmin = () => 'Admin Sekolah';
+
+const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal = {} }) => {
+  const { akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const { pathname } = useLocation();
   const dispatch = useDispatch();
-  const hitungan = useHitunganIzin();
+  const hitungan = useHitungan();
 
   const ciut = desktop && Boolean(customizer.isCollapse);
   const drawerTerbuka = !desktop && Boolean(customizer.isMobileSidebar);
@@ -68,7 +71,7 @@ const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai }) => {
   const isi = (
     <Rangka>
       <KepalaLogo style={ciut ? { padding: 0, justifyContent: 'center' } : undefined}>
-        <Link to={AKAR_ADMIN} onClick={tutup} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex' }}>
+        <Link to={akar} onClick={tutup} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex' }}>
           {logo}
         </Link>
         {!desktop && (
@@ -93,6 +96,7 @@ const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai }) => {
         onPilih={tutup}
         minta={minta}
         onMintaSelesai={onMintaSelesai}
+        label={labelMenu}
       />
       <KartuPengguna ciut={ciut}>
         <Avatar
@@ -107,7 +111,7 @@ const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai }) => {
         {!ciut && (
           <NamaPengguna>
             <strong>{nama}</strong>
-            <span>Admin Sekolah</span>
+            <span>{labelAkun(user)}</span>
           </NamaPengguna>
         )}
       </KartuPengguna>
@@ -156,6 +160,7 @@ SidebarAdmin.propTypes = {
   menuItems: PropTypes.array.isRequired,
   minta: PropTypes.shape({ id: PropTypes.string.isRequired }),
   onMintaSelesai: PropTypes.func,
+  portal: PropTypes.object,
 };
 
 export default SidebarAdmin;

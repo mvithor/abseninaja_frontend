@@ -1,5 +1,12 @@
-// Kerangka portal Admin Sekolah: sidebar, bilah atas, drawer, dan area isi. Dipilih FullLayout hanya untuk akun admin
-// sekolah di /dashboard/admin-sekolah; portal lain tidak melewati berkas ini.
+// Kerangka portal Admin Sekolah: sidebar, bilah atas, drawer, dan area isi. Dipilih FullLayout untuk akun admin sekolah
+// di /dashboard/admin-sekolah, dan (lewat `portal`) untuk kepala sekolah di portalnya (layouts/kepala-sekolah); portal
+// lain tidak melewati berkas ini.
+//
+// `portal` kosong = admin sekolah. Portal lain memberi nilai tetap (bukan objek yang dibuat saat render):
+//   useMenu, useHitungan, useSumber   hook pengganti sumber data admin
+//   akar, labelAkun(user), labelMenu, teksCari, hanyaMenu   teks, tautan beranda, dan lingkup pencarian
+//   isiDesain(jalur)   halaman yang isinya memakai tema admin
+//   kertasPenuh        true: semua halaman berlatar kertas dengan jarak desain, juga yang isinya belum didesain ulang
 // Desain hanya terang dan tanpa tombol pengaturan tampilan: preferensi gelap TIDAK ditimpa (portal lain tetap
 // mengikutinya), tetapi portal ini merakit tema terang sendiri.
 import { Fragment, useMemo, useState } from 'react';
@@ -25,23 +32,29 @@ const Akar = styled('div')({ display: 'flex', minHeight: '100vh', width: '100%' 
 // Anak flex: tanpa minWidth 0, isi yang lebar melewati layar dan memunculkan gulir mendatar.
 const Utama = styled('div')({ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0, width: '100%', zIndex: 1 });
 
-// Halaman berdesain baru (hal 2 dan 13): kertas putih, padding 32/32/48 di desktop, 20/16/32 di ponsel.
-const gayaIsiDesain = (boxed) => (theme) => ({
+// Jarak isi desain (hal 2 dan 13): padding 32/32/48 di desktop, 20/16/32 di ponsel.
+const gayaJarak = (boxed) => (theme) => ({
   maxWidth: boxed ? `${theme.breakpoints.values.xl}px !important` : '100% !important',
   padding: '32px 32px 48px !important',
+  [`@media ${MEDIA.ponsel}`]: { padding: '20px 16px 32px !important' },
+});
+
+// Halaman berdesain baru: jarak di atas, huruf dan warna desain.
+const gayaIsiDesain = (boxed) => (theme) => ({
+  ...gayaJarak(boxed)(theme),
   fontFamily: theme.typography.fontFamily,
   color: theme.admin.warna.tinta900,
-  [`@media ${MEDIA.ponsel}`]: { padding: '20px 16px 32px !important' },
   '& a:focus-visible': { outline: `2px solid ${theme.admin.warna.fokus}`, outlineOffset: 2 },
   ...tanpaGerak,
 });
 
-const KerangkaAdmin = ({ halaman }) => {
+const KerangkaAdmin = ({ halaman, portal = {} }) => {
+  const { useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false } = portal;
   const customizer = useSelector((state) => state.customizer);
   const { pathname } = useLocation();
   const generasiSesi = useGenerasiSesi();
   // Satu pemanggil untuk sidebar dan pencarian.
-  const menuItems = useMenuAdmin();
+  const menuItems = useMenu();
   const temaAplikasi = useTheme();
   const gelap = temaAplikasi.palette.mode === 'dark';
   const { activeTheme, borderRadius, isLanguage } = customizer;
@@ -54,7 +67,12 @@ const KerangkaAdmin = ({ halaman }) => {
   const desktop = useMediaQuery(MEDIA.sidebarTetap, { noSsr: true });
   const ponsel = useMediaQuery(MEDIA.ponsel, { noSsr: true });
   const tema = useMemo(() => susunTemaAdmin(temaLuar, { kurangiGerak }), [temaLuar, kurangiGerak]);
-  const desain = pakaiIsiDesain(pathname);
+  const desain = isiDesain(pathname);
+  const kertas = desain || kertasPenuh;
+  const boxed = customizer.isLayout === 'boxed';
+  let gayaWadah = { maxWidth: boxed ? 'lg' : '100%!important', marginTop: '5px' };
+  if (desain) gayaWadah = gayaIsiDesain(boxed);
+  else if (kertasPenuh) gayaWadah = gayaJarak(boxed);
   const dispatch = useDispatch();
   // Induk yang diklik di jejak halaman, dilayani oleh menu samping.
   const [minta, setMinta] = useState(null);
@@ -74,22 +92,17 @@ const KerangkaAdmin = ({ halaman }) => {
         <link rel="stylesheet" href={TAUTAN_HURUF} />
       </Helmet>
       <ThemeProvider theme={tema}>
-        <SidebarAdmin desktop={desktop} menuItems={menuItems} minta={minta} onMintaSelesai={() => setMinta(null)} />
+        <SidebarAdmin desktop={desktop} menuItems={menuItems} minta={minta} onMintaSelesai={() => setMinta(null)} portal={portal} />
       </ThemeProvider>
-      <Utama className="page-wrapper" style={{ backgroundColor: desain ? tema.admin.warna.latarHalaman : temaLuar.palette.background.default }}>
+      <Utama className="page-wrapper" style={{ backgroundColor: kertas ? tema.admin.warna.latarHalaman : temaLuar.palette.background.default }}>
         <ThemeProvider theme={tema}>
           {/* Kata kunci dan hasil milik lingkup sesi lama dibuang bersama pemasangan ulang. */}
-          <BilahAtasAdmin key={generasiSesi} desktop={desktop} ponsel={ponsel} menuItems={menuItems} />
+          <BilahAtasAdmin key={generasiSesi} desktop={desktop} ponsel={ponsel} menuItems={menuItems} portal={portal} />
         </ThemeProvider>
         {/* Halaman yang belum berdesain menerima tema luar apa adanya: tampilannya tidak berubah. */}
         <ThemeProvider theme={desain ? tema : temaLuar}>
-          <Container
-            component="main"
-            sx={desain
-              ? gayaIsiDesain(customizer.isLayout === 'boxed')
-              : { maxWidth: customizer.isLayout === 'boxed' ? 'lg' : '100%!important', marginTop: '5px' }}
-          >
-            <Box sx={desain ? undefined : { minHeight: 'calc(100vh - 200px)', mt: 3 }}>
+          <Container component="main" sx={gayaWadah}>
+            <Box sx={kertas ? undefined : { minHeight: 'calc(100vh - 200px)', mt: 3 }}>
               <ThemeProvider theme={tema}>
                 <JejakHalaman menuItems={menuItems} jalur={pathname} onBukaInduk={bukaInduk} />
               </ThemeProvider>
@@ -102,6 +115,6 @@ const KerangkaAdmin = ({ halaman }) => {
   );
 };
 
-KerangkaAdmin.propTypes = { halaman: PropTypes.node.isRequired };
+KerangkaAdmin.propTypes = { halaman: PropTypes.node.isRequired, portal: PropTypes.object };
 
 export default KerangkaAdmin;
