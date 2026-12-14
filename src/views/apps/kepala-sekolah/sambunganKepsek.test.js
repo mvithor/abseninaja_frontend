@@ -247,6 +247,15 @@ describe('Ringkasan', () => {
     layar.bongkar();
   });
 
+  it('jendela hari dibaca dari meta.rentang.beruntun hitungan, lalu meta, bawaan 5', async () => {
+    for (const [meta, harapan] of [[{ rentang: { beruntun: { jendela_hari_sekolah: 7 } } }, 7], [{ jendela_hari_sekolah: 6 }, 6], [{}, 5]]) {
+      const { layar } = siapkan({ [JALUR.perhatianRingkasan]: jawab({ per_jenis: { beruntun: 1 } }, meta) });
+      await tunggu(layar.klien);
+      assert.equal(prop(layar, 'KartuPerhatian').jendela, harapan);
+      layar.bongkar();
+    }
+  });
+
   it('daftar absen beruntun baru diminta saat butirnya dibuka', async () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);

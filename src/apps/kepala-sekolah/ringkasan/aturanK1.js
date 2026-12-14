@@ -7,6 +7,11 @@ export const persenHadir = (hadir, wajib) => (
   Number.isFinite(hadir) && Number.isFinite(wajib) && wajib > 0 ? satuDesimal((hadir / wajib) * 100) : null
 );
 
+/** Jendela "sering tanpa keterangan": pada hitungan ada di `meta.rentang.beruntun`, pada daftar di `meta`. */
+export const jendelaHari = (metaHitungan, metaDaftar) => (
+  metaHitungan?.rentang?.beruntun?.jendela_hari_sekolah ?? metaHitungan?.jendela_hari_sekolah ?? metaDaftar?.jendela_hari_sekolah ?? 5
+);
+
 export const TITIK_GARIS = 7;
 
 /** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */

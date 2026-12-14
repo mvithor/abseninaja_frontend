@@ -37,7 +37,7 @@ import { KartuBk, KartuPmb } from 'src/apps/kepala-sekolah/ringkasan/KartuLayana
 import {
   csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang,
 } from 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan';
-import { garisMurid, susunKelas, umurTertua } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
+import { garisMurid, jendelaHari, susunKelas, umurTertua } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/sk.css';
@@ -204,7 +204,7 @@ export const RingkasanKepalaSekolah = () => {
               baris: beruntun.data ? susunDaftarPerhatian(beruntun.data).baris : [],
             }}
             kelas={kelas?.pantau[0] ?? null}
-            jendela={hitungan.data?.meta?.jendela_hari_sekolah ?? beruntun.data?.meta?.jendela_hari_sekolah}
+            jendela={jendelaHari(hitungan.data?.meta, beruntun.data?.meta)}
             rataSekolah={murid?.persen ?? null}
             izin={izin}
             memuat={muat || perKelas.isLoading}
