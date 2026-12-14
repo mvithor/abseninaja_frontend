@@ -212,28 +212,34 @@ describe('Kehadiran Pegawai (kepala sekolah)', () => {
   it('40 pegawai = satu kueri (tanpa N+1); saringan bekerja di sisi klien tanpa kueri baru', () => {
     const s = pasang(m.kepala.default, { kueri: { isPending: false, isError: false, data: rekap(40) } });
     let pohon = s.pohon();
-    assert.equal(cariSemua(pohon, (_, n) => n === 'BarisRekap').length, 40);
+    const baris = () => cariNama(pohon, 'TabelPegawai').props.daftar.length;
+    assert.equal(baris(), 10);
+    cariSemua(pohon, (el) => el.type === 'button' && teksPohon(el) === 'Tampilkan semua 40 pegawai')[0].props.onClick();
+    pohon = s.pohon();
+    assert.equal(baris(), 40);
     const jumlahKueri = s.kueriDipanggil.length;
     assert.equal(new Set(s.kueriDipanggil.map((o) => JSON.stringify(o.queryKey))).size, 1);
     assert.equal(s.kueriDipanggil[0].queryKey[2], 'rekap');
     cariSemua(pohon, (el) => el.props.id === 'cari-pegawai')[0].props.onChange({ target: { value: 'budi' } });
     pohon = s.pohon();
-    assert.equal(cariSemua(pohon, (_, n) => n === 'BarisRekap').length, 20);
+    assert.equal(baris(), 20);
     assert.ok(s.kueriDipanggil.slice(jumlahKueri).every((o) => o.queryKey[4] === s.kueriDipanggil[0].queryKey[4]), 'kunci tidak berubah');
     assert.equal(s.permintaan.length, 0);
-    assert.match(teksPohon(pohon), /20 dari 40 pegawai ditampilkan\./);
+    assert.match(teksPohon(pohon), /20 dari 40 pegawai/);
     s.layar.bongkar();
   });
 
-  it('tanggal tidak lengkap tidak memicu kueri baru; tanggal lengkap memuat satu kali', () => {
+  it('tanggal kosong atau sesudah hari ini tidak memicu kueri baru; tanggal lampau memuat satu kali', () => {
     const s = pasang(m.kepala.default, { kueri: { isPending: false, isError: false, data: rekap(2) } });
     let pohon = s.pohon();
     const awal = s.kueriDipanggil[0].queryKey[3];
-    const pemilih = () => cariSemua(pohon, (el) => el.props.id === 'tanggal-rekap')[0];
-    pemilih().props.onChange('');
-    pohon = s.pohon();
-    assert.equal(s.kueriDipanggil.at(-1).queryKey[3], awal);
-    pemilih().props.onChange('2026-12-01');
+    const pemilih = () => cariNama(pohon, 'NavigasiTanggal').props;
+    for (const nilai of ['', '2099-01-01']) {
+      pemilih().onUbah(nilai);
+      pohon = s.pohon();
+      assert.equal(s.kueriDipanggil.at(-1).queryKey[3], awal);
+    }
+    pemilih().onUbah('2026-12-01');
     pohon = s.pohon();
     assert.equal(s.kueriDipanggil.at(-1).queryKey[3], '2026-12-01');
     s.layar.bongkar();

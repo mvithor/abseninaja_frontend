@@ -96,7 +96,7 @@ const sel = (nilai) => {
   const rumus = teks !== '-' && (/^\s*[=+\-@]/.test(teks) || /^[\t\r\n]/.test(teks));
   return `"${(rumus ? `'${teks}` : teks).replaceAll('"', '""')}"`;
 };
-const barisCsv = (...kolom) => kolom.map(sel).join(',');
+export const barisCsv = (...kolom) => kolom.map(sel).join(',');
 
 /** Isi berkas "Unduh ringkasan": angka yang sedang tampil, tanpa nama orang. */
 export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi, kelas = [], pmb }) {

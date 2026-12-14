@@ -376,7 +376,7 @@ export function saringRekap(daftar, { kategori = '', status = '', cari = '' } = 
   return (Array.isArray(daftar) ? daftar : []).filter((baris) => (
     (!kategori || baris.kategori === kategori)
     && (!status || (status === SARINGAN_MASUK ? STATUS_MASUK.includes(baris.status) : baris.status === status))
-    && (!kunci || normalisasiCari(baris.nama).includes(kunci))
+    && (!kunci || normalisasiCari(`${baris.nama} ${baris.jabatan ?? ''}`).includes(kunci))
   ));
 }
 

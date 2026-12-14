@@ -82,7 +82,7 @@ describe('"Pegawai hadir": jumlah sama dengan isi daftar', () => {
   });
   it('tombol kartu memakai saringan itu dan pilihannya ada di daftar status', () => {
     assert.match(baca(path.join(SRC, 'apps/kepala-sekolah/RingkasanPegawai.jsx')), /alih\('MASUK'\)/);
-    assert.match(baca(path.join(SRC, 'views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx')), /<MenuItem value="MASUK">/);
+    assert.match(baca(path.join(SRC, 'views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx')), /\['MASUK', 'Hadir, termasuk terlambat'\]/);
   });
 });
 
