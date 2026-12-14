@@ -116,7 +116,7 @@ describe('IsiSesi', () => {
     const bilah = cariNama(pohon, 'BilahSaringan').props;
     assert.deepEqual([bilah.jumlah, bilah.total], [3, 5]);
     cariNama(pohon, 'SpandukPengganti').props.onLihat();
-    assert.equal(diubah.at(-1).status, 'guru_nonaktif');
+    assert.equal(diubah.at(-1).status, 'menunggu_pengganti');
     const [kaki] = dengan(pohon, 'sx-ft');
     const lihat = cariSemua(kaki, (_el, n) => n === 'button')[0];
     assert.equal(teksPohon(lihat), 'Lihat semua sesi (5)');
@@ -130,10 +130,17 @@ describe('IsiSesi', () => {
     assert.equal(cariNama(pohon, 'BilahSaringan').props.total, 1);
   });
 
-  it('tanpa spanduk saat sudah menyaring guru nonaktif; tanpa catatan kaki di luar bawaan', () => {
-    const { pohon } = gambar({ pilihan: { ...PILIHAN, status: 'guru_nonaktif' } });
-    assert.equal(cariNama(pohon, 'SpandukPengganti'), null);
-    assert.equal(dengan(pohon, 'sx-ft').length, 0);
+  it('tanpa spanduk saat sudah menyaring yang menunggu pengganti; tanpa catatan kaki di luar bawaan', () => {
+    for (const status of ['guru_nonaktif', 'guru_berhalangan', 'menunggu_pengganti']) {
+      const { pohon } = gambar({ pilihan: { ...PILIHAN, status } });
+      assert.equal(cariNama(pohon, 'SpandukPengganti'), null, status);
+      assert.equal(dengan(pohon, 'sx-ft').length, 0, status);
+    }
+  });
+
+  it('spanduk ikut muncul untuk guru berhalangan saja', () => {
+    const { pohon } = gambar({ daftar: [sesi('h', { status: 'guru_berhalangan', bisaDiingatkan: false })] });
+    assert.equal(cariNama(pohon, 'SpandukPengganti').props.ringkas.berhalangan.sesi, 1);
   });
 
   it('saringan tanpa hasil dan semua sudah diisi punya aksinya sendiri', () => {

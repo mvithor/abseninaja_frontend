@@ -1,7 +1,6 @@
 // Aturan dan kalimat daftar sesi (kepala, kartu, spanduk, saringan, keadaan). Tanpa React.
-import {
-  OPSI_STATUS, hitungStatus, judulTanggal, namaTanpaGelar, opsiGuru, opsiKelas, opsiMapel, tanggalRingkas,
-} from '../aturan.js';
+import { formatAngka } from '../../dasbor/sumber/muat.js';
+import { OPSI_STATUS, hitungStatus, judulTanggal, opsiGuru, opsiKelas, opsiMapel, tanggalRingkas } from '../aturan.js';
 
 export const BATAS_PER_KELOMPOK = 8;
 
@@ -19,19 +18,22 @@ export const keteranganKartu = (status, hariIni) => (
 /** Mengetuk kartu yang sedang menyaring mengembalikan saringan status ke bawaan. */
 export const pilihKartu = (statusKini, status) => (statusKini === status ? 'butuh' : status);
 
-/** `{ judul, bagian: [{ teks, tebal? }] }`; null bila tidak ada sesi yang menunggu pengganti. */
-export function kalimatPengganti({ jumlah, guru }) {
-  if (!jumlah) return null;
-  const nama = guru.map(namaTanpaGelar);
-  const tebal = (teks) => ({ teks, tebal: true });
-  const biasa = (teks) => ({ teks });
-  const akhir = biasa(' nonaktif, jadi pengingat tidak dikirim.');
-  let bagian;
-  if (nama.length === 1) bagian = [biasa('Guru '), tebal(nama[0]), akhir];
-  else if (nama.length === 2) bagian = [biasa('Guru '), tebal(nama[0]), biasa(' dan '), tebal(nama[1]), akhir];
-  else if (nama.length > 2) bagian = [biasa('Ada '), tebal(`${nama.length} guru`), akhir];
-  else bagian = [biasa('Gurunya'), akhir];
-  return { judul: `${jumlah} sesi menunggu pengganti.`, bagian };
+const SEBAB_PENGGANTI = [['nonaktif', 'guru nonaktif'], ['berhalangan', 'guru berhalangan (izin atau sakit)']];
+
+/**
+ * `{ judul, teks }` dari hasil `ringkasPengganti`; null bila tidak ada sesi yang menunggu pengganti. Tanpa nama guru.
+ * Bila server tidak menyebut gurunya, sebabnya disebut tanpa angka.
+ */
+export function kalimatPengganti(ringkas) {
+  if (!ringkas.jumlah) return null;
+  const sebab = SEBAB_PENGGANTI
+    .filter(([kunci]) => ringkas[kunci].sesi > 0)
+    .map(([kunci, sebutan]) => (ringkas[kunci].guru ? `${formatAngka(ringkas[kunci].guru)} ${sebutan}` : sebutan))
+    .join(', ');
+  return {
+    judul: `${formatAngka(ringkas.jumlah)} sesi menunggu pengganti.`,
+    teks: `${sebab.charAt(0).toUpperCase()}${sebab.slice(1)}. Pengingat tidak dikirim.`,
+  };
 }
 
 /**

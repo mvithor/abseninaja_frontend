@@ -9,7 +9,6 @@ const sesi = (ubah = {}) => ({
   sesiId: 's1', kelas: { id: 1, nama: 'X RPL 1', jurusan: 'RPL' }, mapel: { id: 3, nama: 'Matematika' },
   guru: { pegawaiId: 9, nama: 'Sri Wahyuni, S.Pd.' }, status: 'belum_diisi', ...ubah,
 });
-const gabung = (bagian) => bagian.map((b) => b.teks).join('');
 
 describe('kartu hitungan', () => {
   it('ketuk kartu menyaring; ketuk lagi kembali ke bawaan', () => {
@@ -26,24 +25,31 @@ describe('kartu hitungan', () => {
 });
 
 describe('spanduk pengganti', () => {
-  it('satu, dua, banyak, dan tanpa nama guru', () => {
-    assert.equal(kalimatPengganti({ jumlah: 0, guru: [] }), null);
-    const satu = kalimatPengganti({ jumlah: 4, guru: ['Reza Mahendra, S.Sn.'] });
-    assert.equal(satu.judul, '4 sesi menunggu pengganti.');
-    assert.equal(gabung(satu.bagian), 'Guru Reza Mahendra nonaktif, jadi pengingat tidak dikirim.');
-    assert.deepEqual(satu.bagian.filter((b) => b.tebal).map((b) => b.teks), ['Reza Mahendra']);
+  const ringkas = (nonaktif, berhalangan) => ({
+    jumlah: nonaktif[0] + berhalangan[0],
+    nonaktif: { sesi: nonaktif[0], guru: nonaktif[1] },
+    berhalangan: { sesi: berhalangan[0], guru: berhalangan[1] },
+  });
+
+  it('menyebut jumlah guru per sebab, tanpa nama', () => {
+    assert.deepEqual(kalimatPengganti(ringkas([3, 1], [2, 1])), {
+      judul: '5 sesi menunggu pengganti.',
+      teks: '1 guru nonaktif, 1 guru berhalangan (izin atau sakit). Pengingat tidak dikirim.',
+    });
     assert.equal(
-      gabung(kalimatPengganti({ jumlah: 2, guru: ['A, S.Pd.', 'B'] }).bagian),
-      'Guru A dan B nonaktif, jadi pengingat tidak dikirim.',
+      kalimatPengganti(ringkas([9, 3], [4, 2])).teks,
+      '3 guru nonaktif, 2 guru berhalangan (izin atau sakit). Pengingat tidak dikirim.',
     );
-    assert.equal(
-      gabung(kalimatPengganti({ jumlah: 9, guru: ['A', 'B', 'C'] }).bagian),
-      'Ada 3 guru nonaktif, jadi pengingat tidak dikirim.',
-    );
-    assert.equal(
-      gabung(kalimatPengganti({ jumlah: 1, guru: [] }).bagian),
-      'Gurunya nonaktif, jadi pengingat tidak dikirim.',
-    );
+  });
+
+  it('bagian yang nol dihilangkan; tanpa sesi, tanpa spanduk', () => {
+    assert.equal(kalimatPengganti(ringkas([4, 1], [0, 0])).teks, '1 guru nonaktif. Pengingat tidak dikirim.');
+    assert.equal(kalimatPengganti(ringkas([0, 0], [2, 1])).teks, '1 guru berhalangan (izin atau sakit). Pengingat tidak dikirim.');
+    assert.equal(kalimatPengganti(ringkas([0, 0], [0, 0])), null);
+  });
+
+  it('server tidak menyebut gurunya: tanpa angka guru yang dikarang', () => {
+    assert.equal(kalimatPengganti(ringkas([2, 0], [0, 0])).teks, 'Guru nonaktif. Pengingat tidak dikirim.');
   });
 });
 

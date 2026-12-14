@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { IconCircleCheck, IconFilter } from '@tabler/icons-react';
-import { adalahHariIni, hitungStatus, ringkasNonaktif, saringLingkup, saringSesi } from '../aturan.js';
+import { adalahHariIni, hitungStatus, ringkasPengganti, saringLingkup, saringSesi } from '../aturan.js';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
 import KartuHitungan from './KartuHitungan.jsx';
 import SpandukPengganti from './SpandukPengganti.jsx';
@@ -10,6 +10,9 @@ import BilahSaringan from './BilahSaringan.jsx';
 import TabelSesi from './TabelSesi.jsx';
 import BlokKosong from './BlokKosong.jsx';
 import { PILIHAN_AWAL, jenisKosong, saringanDari, teksKosong } from './aturanDaftar.js';
+
+// Saringan yang sudah menampilkan sesi penunggu pengganti: spanduknya disembunyikan.
+const TANPA_SPANDUK = new Set(['guru_nonaktif', 'guru_berhalangan', 'menunggu_pengganti']);
 
 const IsiSesi = ({ daftar, meta, tanggal, pilihan, onPilihan, terbuka, onBukaKelompok, onBuka }) => {
   const saringan = saringanDari(pilihan);
@@ -28,8 +31,8 @@ const IsiSesi = ({ daftar, meta, tanggal, pilihan, onPilihan, terbuka, onBukaKel
   return (
     <>
       <KartuHitungan hitung={hitungStatus(lingkup)} status={pilihan.status} hariIni={adalahHariIni(meta)} onStatus={pilihStatus} />
-      {pilihan.status !== 'guru_nonaktif' && (
-        <SpandukPengganti ringkas={ringkasNonaktif(lingkup)} onLihat={() => pilihStatus('guru_nonaktif')} />
+      {!TANPA_SPANDUK.has(pilihan.status) && (
+        <SpandukPengganti ringkas={ringkasPengganti(lingkup)} onLihat={() => pilihStatus('menunggu_pengganti')} />
       )}
       <section className="sx-card" aria-label="Daftar sesi">
         <BilahSaringan

@@ -98,10 +98,19 @@ export function hitungStatus(daftar) {
   return { ...hasil, total: daftar.length };
 }
 
-/** Untuk spanduk pengganti: `{ jumlah, guru: [nama] }`. */
-export function ringkasNonaktif(daftar) {
-  const baris = daftar.filter((s) => s.status === 'guru_nonaktif');
-  return { jumlah: baris.length, guru: [...new Set(baris.map((s) => s.guru?.nama).filter(Boolean))] };
+/** Status yang menunggu guru pengganti, sekaligus saringan "Menunggu pengganti". */
+const MENUNGGU_PENGGANTI = new Set(['guru_nonaktif', 'guru_berhalangan']);
+
+/** Untuk spanduk: `{ jumlah, nonaktif: { sesi, guru }, berhalangan: { sesi, guru } }`; `guru` = banyaknya guru berbeda. */
+export function ringkasPengganti(daftar) {
+  const ringkas = (status) => {
+    const baris = daftar.filter((s) => s.status === status);
+    const guru = new Set(baris.map((s) => s.guru?.pegawaiId ?? s.guru?.nama).filter((v) => v != null));
+    return { sesi: baris.length, guru: guru.size };
+  };
+  const nonaktif = ringkas('guru_nonaktif');
+  const berhalangan = ringkas('guru_berhalangan');
+  return { jumlah: nonaktif.sesi + berhalangan.sesi, nonaktif, berhalangan };
 }
 
 /** "Semua sesi sudah diisi" (kontrak): ada sesi, tanpa yang belum diisi atau berlangsung. */
@@ -116,8 +125,9 @@ const STATUS_BUTUH = new Set(['belum_diisi', 'berlangsung', 'guru_nonaktif', 'gu
 export const OPSI_STATUS = Object.freeze([
   { nilai: 'butuh', teks: 'Belum diisi dan berlangsung' },
   { nilai: 'semua', teks: 'Semua status' },
-  ...['belum_diisi', 'berlangsung', 'sudah_diisi', 'belum_mulai', 'guru_nonaktif', 'guru_berhalangan']
-    .map((nilai) => ({ nilai, teks: rupaStatus(nilai).label })),
+  ...['belum_diisi', 'berlangsung', 'sudah_diisi', 'belum_mulai'].map((nilai) => ({ nilai, teks: rupaStatus(nilai).label })),
+  { nilai: 'menunggu_pengganti', teks: 'Menunggu pengganti' },
+  ...[...MENUNGGU_PENGGANTI].map((nilai) => ({ nilai, teks: rupaStatus(nilai).label })),
 ]);
 
 const cocok = (pilihan, id) => !pilihan || String(id) === String(pilihan);
@@ -129,6 +139,7 @@ export const saringLingkup = (daftar, saringan) => daftar.filter((s) => (
 
 export const cocokStatus = (sesi, pilihan) => {
   if (pilihan === 'semua') return true;
+  if (pilihan === 'menunggu_pengganti') return MENUNGGU_PENGGANTI.has(sesi.status);
   return pilihan === 'butuh' ? STATUS_BUTUH.has(sesi.status) : sesi.status === pilihan;
 };
 

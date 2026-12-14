@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   KEADAAN, OPSI_STATUS, SARINGAN_AWAL, hitungStatus, jumlahSaringanAktif, labelTidakHadir, opsiGuru, opsiKelas, opsiMapel,
-  petakanDaftar, petakanIngatkan, petakanRincian, petakanSesi, ringkasNonaktif, rupaStatus, saringLingkup, saringSesi,
+  petakanDaftar, petakanIngatkan, petakanRincian, petakanSesi, ringkasPengganti, rupaStatus, saringLingkup, saringSesi,
   semuaSudahDiisi,
 } from './aturan.js';
 
@@ -159,14 +159,18 @@ describe('hitungan', () => {
     assert.equal(hitungStatus([]).total, 0);
   });
 
-  it('spanduk pengganti: jumlah sesi dan nama guru nonaktif tanpa ulang', () => {
-    const dua = daftar([
+  it('spanduk pengganti: jumlah sesi, dan guru berbeda per sebab', () => {
+    const lain = { ...SRI, pegawai_id: 77, nama: 'Intan Permatasari, S.Pd.', alasan: 'sakit' };
+    const campuran = daftar([
       baris({ sesi_id: 'x', status: 'guru_nonaktif' }),
       baris({ sesi_id: 'y', status: 'guru_nonaktif' }),
-      baris({ sesi_id: 'z', status: 'guru_nonaktif', guru: null }),
+      baris({ sesi_id: 'z', status: 'guru_berhalangan', guru: lain }),
+      baris({ sesi_id: 'w', status: 'guru_berhalangan', guru: { ...lain, pegawai_id: 78 } }),
+      baris({ sesi_id: 'v', status: 'belum_diisi' }),
     ]).daftar;
-    assert.deepEqual(ringkasNonaktif(dua), { jumlah: 3, guru: ['Sri Wahyuni, S.Pd.'] });
-    assert.deepEqual(ringkasNonaktif([]), { jumlah: 0, guru: [] });
+    assert.deepEqual(ringkasPengganti(campuran), { jumlah: 4, nonaktif: { sesi: 2, guru: 1 }, berhalangan: { sesi: 2, guru: 2 } });
+    assert.deepEqual(ringkasPengganti([]), { jumlah: 0, nonaktif: { sesi: 0, guru: 0 }, berhalangan: { sesi: 0, guru: 0 } });
+    assert.deepEqual(ringkasPengganti(daftar([baris({ status: 'guru_nonaktif', guru: null })]).daftar).nonaktif, { sesi: 1, guru: 0 });
   });
 
   it('semua diisi: tidak ada yang belum diisi dan tidak ada yang berlangsung', () => {
@@ -198,11 +202,19 @@ describe('saringan', () => {
     assert.deepEqual(ids(saringLingkup(l, { ...SARINGAN_AWAL, guruId: '9', status: 'belum_diisi' })), ['a', 'd', 'f']);
   });
 
-  it('opsi status sesuai rancangan ditambah "Guru berhalangan"', () => {
+  it('"Menunggu pengganti" menggabungkan guru nonaktif dan berhalangan', () => {
+    const l = daftar([
+      baris({ sesi_id: 'n', status: 'guru_nonaktif' }), baris({ sesi_id: 'h', status: 'guru_berhalangan' }),
+      baris({ sesi_id: 'b', status: 'belum_diisi' }),
+    ]).daftar;
+    assert.deepEqual(ids(saringSesi(l, { ...SARINGAN_AWAL, status: 'menunggu_pengganti' })), ['n', 'h']);
+  });
+
+  it('opsi status berurutan menurut rancangan', () => {
     assert.deepEqual(OPSI_STATUS.map((o) => [o.nilai, o.teks]), [
       ['butuh', 'Belum diisi dan berlangsung'], ['semua', 'Semua status'], ['belum_diisi', 'Belum diisi'],
       ['berlangsung', 'Berlangsung'], ['sudah_diisi', 'Sudah diisi'], ['belum_mulai', 'Belum mulai'],
-      ['guru_nonaktif', 'Guru nonaktif'], ['guru_berhalangan', 'Guru berhalangan'],
+      ['menunggu_pengganti', 'Menunggu pengganti'], ['guru_nonaktif', 'Guru nonaktif'], ['guru_berhalangan', 'Guru berhalangan'],
     ]);
   });
 
