@@ -264,11 +264,11 @@ describe('popover pengingat', () => {
     assert.equal(popover(satu(), () => ({})).tombol('Ingatkan guru').props.disabled, true);
   });
 
-  it('server tidak membolehkan: tanpa tombol Ingatkan; "Lihat sesi" menuju halaman Sesi', () => {
+  it('server tidak membolehkan: tanpa tombol Ingatkan; "Lihat sesi" membuka rincian sesinya', () => {
     m.cache.naikkanGenerasiSesi();
     const p = popover(satu({ bisa_diingatkan: false }), () => ({}));
     assert.equal(p.tombol('Ingatkan guru'), undefined);
-    assert.equal(p.tombol('Lihat sesi').props.to, RUTE);
+    assert.equal(p.tombol('Lihat sesi').props.to, `${RUTE}?sesi=sesi-1`);
   });
 
   it('masih dalam jeda server: tombol mati dengan jam boleh lagi', () => {

@@ -10,7 +10,7 @@ import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import AvatarOrang from '../../../../layouts/admin-sekolah/AvatarOrang.jsx';
-import { RUTE_SESI } from '../../../../theme/admin/rute.js';
+import { tujuanSesi } from '../../../../theme/admin/rute.js';
 import { jamTampil, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
 import { JENIS_IZIN, keteranganIzin, kunciDiputuskan, petakanIzin, urutkanIzin } from '../sumber/izin.js';
@@ -109,7 +109,7 @@ const BarisSesi = ({ sesi }) => (
       variant="outlined"
       sx={tombolBaris}
       component={Link}
-      to={`${RUTE_SESI}?sesi=${encodeURIComponent(sesi.sesiId)}`}
+      to={tujuanSesi(sesi.sesiId)}
       aria-label={`Lihat sesi ${sesi.mapel.nama}, ${sesi.kelas.nama}`}
     >
       Lihat sesi

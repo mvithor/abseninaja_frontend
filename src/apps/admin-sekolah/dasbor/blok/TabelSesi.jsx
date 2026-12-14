@@ -7,9 +7,9 @@ import { Box, Button, ButtonBase, CircularProgress, Table, TableBody, TableCell,
 import { IconCircle, IconCircleCheck, IconCircleDot, IconClock, IconUserOff } from '@tabler/icons-react';
 import { useSchoolTimezone } from '../../../../hooks/useSchoolTimezone.js';
 import { ambilGenerasiSesi } from '../../../../utils/cacheSesi.js';
-import { RUTE_SESI } from '../../../../theme/admin/rute.js';
-import { keadaanIngatkan, namaTanpaGelar, rupaStatus } from '../../sesi/aturan.js';
-import { pesanGalatIngatkan } from '../../sesi/api.js';
+import { tujuanSesi } from '../../../../theme/admin/rute.js';
+import { keadaanIngatkan, rupaStatus } from '../../sesi/aturan.js';
+import { pesanDiantrekan, pesanGalatIngatkan } from '../../sesi/api.js';
 import { useIngatkan } from '../../sesi/kueri.js';
 import { jamBerzona, jamTampil, teksDurasi } from '../aturan/waktu.js';
 import { perluDiingatkan, rentangJam } from '../sumber/sesi.js';
@@ -65,9 +65,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
         setGalat(teksGalat(null));
         return;
       }
-      const lagi = jamBerzona(zona, hasil.bolehLagiPada);
-      const untuk = sesi.guru ? namaTanpaGelar(sesi.guru.nama) : 'guru';
-      toast({ judul: 'Pengingat diantrekan', teks: `Untuk ${untuk}.${lagi ? ` Bisa diingatkan lagi ${lagi}.` : ''}` });
+      toast(pesanDiantrekan(zona, sesi.guru, hasil.bolehLagiPada));
       onTutup();
     },
     saatGagal: (err) => {
@@ -138,7 +136,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
           variant="text"
           sx={tombolKecil(true)}
           component={Link}
-          to={RUTE_SESI}
+          to={tujuanSesi(sesi.sesiId)}
           onClick={onTutup}
         >
           Lihat sesi

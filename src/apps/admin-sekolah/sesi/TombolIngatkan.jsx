@@ -9,7 +9,7 @@ import { HURUF_ISI } from '../../../theme/admin/token.js';
 import { useToast } from '../dasbor/umum/konteksToast.js';
 import { useSekarang } from '../dasbor/umum/layar.js';
 import { jamDiZona, keadaanIngatkan, namaTanpaGelar } from './aturan.js';
-import { pesanGalatIngatkan } from './api.js';
+import { pesanDiantrekan, pesanGalatIngatkan } from './api.js';
 import { useIngatkan } from './kueri.js';
 import { bentukMeta, bentukSesi } from './bentuk.js';
 
@@ -42,15 +42,7 @@ const TombolIngatkan = ({ sesi, meta, besar = false }) => {
         toast({ ...pesanGalatIngatkan(null), jenis: 'galat' });
         return;
       }
-      const pukul = jamDiZona(zona, hasil.dikirimPada);
-      const lagi = jamDiZona(zona, hasil.bolehLagiPada);
-      toast({
-        judul: 'Pengingat diantrekan',
-        teks: [
-          `Notifikasi ke ${nama}${pukul && ` pukul ${pukul}`}.`,
-          lagi && `Pengingat berikutnya bisa dikirim pukul ${lagi}.`,
-        ].filter(Boolean).join(' '),
-      });
+      toast(pesanDiantrekan(zona, sesi.guru, hasil.bolehLagiPada));
     },
     saatGagal: (galat) => {
       terkirimRef.current = false;

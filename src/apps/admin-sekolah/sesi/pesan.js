@@ -1,6 +1,8 @@
 // Kalimat galat halaman Sesi Mengajar, untuk memuat (dua rute GET) dan untuk pengingat. Tanpa React.
 import { PESAN_LAYANAN_BELUM_TERSEDIA } from '../../../utils/hasilTidakPasti.js';
 import { PESAN_SEMESTER_KOSONG, adalahTanpaSemesterAktif } from '../../../utils/semesterKosong.js';
+import { namaTanpaGelar } from './aturan.js';
+import { jamBerzona } from './waktu.js';
 
 /**
  * ' dalam 20 menit' dari header Retry-After (detik); '' bila server tidak memberinya. Dibaca mentah:
@@ -52,6 +54,18 @@ const BELUM_PASTI = Object.freeze({
   judul: 'Pengingat belum pasti terkirim',
   teks: 'Periksa koneksi, lalu muat ulang halaman sebelum mengirim lagi.',
 });
+
+/**
+ * `{ judul, teks }` sesudah server memastikan pengingat diantrekan (belum tentu sudah sampai). Dipakai halaman Sesi dan
+ * dasbor.
+ */
+export function pesanDiantrekan(zona, guru, bolehLagiPada) {
+  const lagi = jamBerzona(zona, bolehLagiPada);
+  return {
+    judul: 'Pengingat diantrekan',
+    teks: `Untuk ${guru ? namaTanpaGelar(guru.nama) : 'guru'}.${lagi ? ` Bisa diingatkan lagi ${lagi}.` : ''}`,
+  };
+}
 
 /** `{ judul, teks }` untuk toast. */
 export function pesanGalatIngatkan(galat) {

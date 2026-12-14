@@ -4,7 +4,7 @@ import { ambilGenerasiSesi } from '../../../utils/cacheSesi.js';
 import { galatBentuk, hormati429, selangPenyegaran } from '../dasbor/sumber/muat.js';
 import { adalahHariIni, petakanDaftar, petakanIngatkan, petakanRincian, tanggalSah } from './aturan.js';
 
-export { pesanGalatIngatkan, pesanGalatSesi } from './pesan.js';
+export { pesanDiantrekan, pesanGalatIngatkan, pesanGalatSesi } from './pesan.js';
 
 export const JALUR_SESI = '/api/v1/admin-sekolah/monitoring/sesi';
 export const JALUR_INGATKAN = `${JALUR_SESI}/ingatkan`;
