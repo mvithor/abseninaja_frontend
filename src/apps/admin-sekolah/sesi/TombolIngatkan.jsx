@@ -28,7 +28,8 @@ const gaya = (besar) => (t) => {
 
 const TombolIngatkan = ({ sesi, meta, besar = false }) => {
   const toast = useToast();
-  const sekarang = useSekarang();
+  // Hanya tombol yang sedang atau pernah menunggu jeda yang perlu jam; daftar bisa berisi ratusan tombol.
+  const sekarang = useSekarang(Boolean(sesi.bolehLagiPada));
   const zonaAkun = useSchoolTimezone();
   const zona = meta?.zona ?? zonaAkun;
   const nama = sesi.guru ? namaTanpaGelar(sesi.guru.nama) : 'guru';

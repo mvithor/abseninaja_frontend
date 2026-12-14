@@ -39,7 +39,7 @@ before(async () => {
       };`,
       'umum/layar\\.js$': `
         export const PONSEL = '@media ponsel';
-        export const useSekarang = () => globalThis.__uji.sekarang;
+        export const useSekarang = (berdetak) => { globalThis.__uji.detak?.push(berdetak); return globalThis.__uji.sekarang; };
         export const usePonsel = () => false;`,
       'konteksToast\\.js$': `
         export const useToast = () => (t) => globalThis.__uji.toast.push(t);
@@ -272,6 +272,17 @@ describe('TombolIngatkan', () => {
     const [t] = await selesaikan(gagal.mutasi, 'onError', { response: { status: 409, data: { kode: 'GURU_TANPA_AKUN' }, headers: {} } });
     assert.equal(t.jenis, 'galat');
     assert.match(t.teks, /belum punya akun/);
+  });
+
+  it('hanya tombol yang punya waktu "boleh lagi" yang berlangganan jam', () => {
+    const langganan = (ubah) => {
+      pasang();
+      globalThis.__uji.detak = [];
+      renderDangkal(m.tombol.default, { sesi: sesi(ubah), meta: data().meta });
+      return [...new Set(globalThis.__uji.detak)];
+    };
+    assert.deepEqual(langganan(), [false]);
+    assert.deepEqual(langganan({ bisaDiingatkan: false, bolehLagiPada: '2027-01-25T04:42:00.000Z' }), [true]);
   });
 
   it('menunggu: menyebut jamnya, ketukan hanya memberi tahu batasnya', () => {
