@@ -22,6 +22,7 @@ const wajib = createRequire(import.meta.url);
 
 const KAIT_REACT = [
   'useState', 'useReducer', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useLayoutEffect', 'useId', 'useSyncExternalStore',
+  'useContext',
 ];
 
 const sumberReact = () => `
@@ -218,6 +219,10 @@ export function renderDangkal(komponen, props = {}) {
     },
     useSyncExternalStore(_langgan, ambil) {
       return ambil();
+    },
+    // Tanpa penyedia di render dangkal: nilai bawaan konteks, atau `__uji.konteks` bila uji memberinya.
+    useContext(konteks) {
+      return globalThis.__uji?.konteks ?? konteks._currentValue;
     },
   };
   kait.useLayoutEffect = kait.useEffect;

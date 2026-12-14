@@ -9,6 +9,7 @@ import { huruf, hurufJudul } from '../../dasbor/umum/rancangan.js';
 import { HARI_KOLOM, geserBulanTanggal, mingguBulan, namaTanggal, tanggalDariTombol, tanggalLibur } from './aturanKalender.js';
 import { gayaTautan } from './gaya.js';
 import { useLiburBulan } from './useLiburBulan.js';
+import { usePortalSesi } from '../konteksPortal.js';
 
 const BARIS = { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '2px', borderRadius: 0 };
 
@@ -35,7 +36,8 @@ const gayaHari = ({ terpilih, iniHariIni, libur }) => (t) => {
 const Kalender = ({ tanggal, hariIni, onPilih }) => {
   const [fokus, setFokus] = useState(tanggal);
   const bulan = fokus.slice(0, 7);
-  const kueri = useLiburBulan(bulan);
+  const { useLibur = useLiburBulan } = usePortalSesi();
+  const kueri = useLibur(bulan);
   const libur = tanggalLibur(kueri.data?.hari);
   const idJudul = useId();
   const kisiRef = useRef(null);

@@ -1,4 +1,4 @@
-// Halaman "Sesi Mengajar" admin sekolah. Memegang tanggal (`?tanggal=`) dan sesi yang dibuka (dari baris daftar, atau
+// Halaman "Sesi Mengajar", dipakai admin sekolah dan (lewat konteksPortal.js) kepala sekolah. Memegang tanggal (`?tanggal=`) dan sesi yang dibuka (dari baris daftar, atau
 // `?sesi=<id>` dari dasbor); satu permintaan daftar untuk seluruh halaman. Saringan dipegang DaftarSesi.
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -9,6 +9,7 @@ import { PONSEL } from '../dasbor/umum/layar.js';
 import { tanggalSah } from './aturan.js';
 import { pesanGalatSesi } from './api.js';
 import { useBuangRincian, useDaftarSesi, useHariSekolah } from './kueri.js';
+import { usePortalSesi } from './konteksPortal.js';
 import { PenyediaToastSesi } from './ToastSesi.jsx';
 import KepalaSesi from './KepalaSesi.jsx';
 import NavigasiTanggal from './NavigasiTanggal.jsx';
@@ -16,16 +17,20 @@ import DaftarSesi from './DaftarSesi.jsx';
 import PanelRincian from './PanelRincian.jsx';
 
 const HalamanSesi = () => {
+  const {
+    hanyaBaca = false, useDaftar = useDaftarSesi, useBuang = useBuangRincian, catatanKaki = null,
+  } = usePortalSesi();
   const [sp, setSp] = useSearchParams();
   const tanggalUrl = tanggalSah(sp.get('tanggal'));
   const hariSekolah = useHariSekolah();
   const namaSekolah = useSelector(pilihNamaSekolah);
-  const kueri = useDaftarSesi(tanggalUrl);
+  const kueri = useDaftar(tanggalUrl);
   const galat = kueri.isError ? pesanGalatSesi(kueri.error) : null;
   // Data lama tetap tampil bila penyegaran gagal, kecuali endpoint tidak ada atau aksesnya dicabut.
-  const ditolak = Boolean(galat && (galat.belumTersedia || galat.status === 403));
+  // Portal baca juga menutup data pada 404 berkode.
+  const ditolak = Boolean(galat && (galat.belumTersedia || galat.status === 403 || (hanyaBaca && galat.status === 404)));
   const data = ditolak ? undefined : kueri.data;
-  useBuangRincian(ditolak);
+  useBuang(ditolak);
   const meta = data?.meta ?? null;
   const hariIni = meta?.hariIni ?? hariSekolah;
   const tanggal = tanggalUrl ?? meta?.tanggal ?? hariSekolah;
@@ -73,6 +78,7 @@ const HalamanSesi = () => {
           onUbahTanggal={ubahTanggal}
           onBuka={(sesiId) => setDibuka({ sesiId, tanggal })}
         />
+        {catatanKaki}
       </Box>
       {/* Dilepas seluruhnya saat ditolak, supaya isi yang disimpan untuk transisi tutup tidak tetap tampil. */}
       {!ditolak && (
