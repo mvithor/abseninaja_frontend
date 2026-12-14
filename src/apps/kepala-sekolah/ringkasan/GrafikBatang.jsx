@@ -50,14 +50,24 @@ const GrafikBatang = ({ batang, dipilih: tanggalPilih, onPilih }) => {
           {garis.map((g) => (
             <line key={g} x1="0" x2={lebar} y1={y(g)} y2={y(g)} stroke={g === 0 ? 'var(--gr)' : 'var(--garis-halus)'} strokeWidth="1" />
           ))}
+          {/* Libur berarsir dan tanpa data berbingkai putus-putus: dibedakan bukan hanya oleh warna. */}
+          <defs>
+            <pattern id="kp-arsir" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="7" height="7" fill="var(--kb)" />
+              <line x1="0" y1="0" x2="0" y2="7" stroke="var(--gr)" strokeWidth="2.5" />
+            </pattern>
+          </defs>
           {batang.map((b, i) => {
             const tengah = (i + 0.5) * kolom;
-            if (b.libur) return <rect key={b.tanggal} x={tengah - kolom * 0.42} y={y(atas)} width={kolom * 0.84} height={y(0) - y(atas)} rx="6" fill="var(--kb)" />;
-            if (b.absen === null) return null;
+            if (b.libur) return <rect key={b.tanggal} x={tengah - kolom * 0.42} y={y(atas)} width={kolom * 0.84} height={y(0) - y(atas)} rx="6" fill="url(#kp-arsir)" />;
+            if (b.absen === null) {
+              return <rect key={b.tanggal} x={tengah - kolom * 0.42} y={y(atas)} width={kolom * 0.84} height={y(0) - y(atas)} rx="6" fill="none" stroke="var(--t4)" strokeDasharray="4 4" />;
+            }
             const tinggi = Math.max(3, y(0) - y(b.absen));
             const r = Math.min(8, lebarBatang / 2, tinggi);
             const x = tengah - lebarBatang / 2;
-            const puncak = y(b.absen);
+            // Batang nol tetap terlihat di atas sumbu, tidak melewatinya.
+            const puncak = y(0) - tinggi;
             return (
               <g key={b.tanggal}>
                 <path

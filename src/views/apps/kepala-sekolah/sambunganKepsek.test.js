@@ -244,7 +244,39 @@ describe('Ringkasan', () => {
     prop(layar, 'KartuPerhatian').onBuka();
     layar.render();
     await tunggu(layar.klien);
-    assert.deepEqual(klien.panggilan.map((p) => p.jalur), [JALUR.perhatian]);
+    assert.deepEqual(klien.panggilan.map((p) => [p.jalur, p.params.jenis]), [[JALUR.perhatian, 'beruntun']]);
+    // Butir ditutup lagi: tidak ada lagi yang memegang daftar bernama, jadi gcTime 0 membuangnya (alat uji ini memaksa
+    // gcTime tak hingga, sehingga yang diperiksa pengamatnya).
+    const bernama = () => layar.klien.getQueryCache().getAll().filter((q) => q.queryKey[2] === 'perlu-perhatian' && q.state.data);
+    assert.deepEqual(bernama().map((q) => q.getObserversCount()), [1]);
+    prop(layar, 'KartuPerhatian').onBuka();
+    layar.render();
+    await tunggu(layar.klien);
+    assert.deepEqual(bernama().map((q) => q.getObserversCount()), [0]);
+    layar.bongkar();
+  });
+
+  it('sesi: penyegaran gagal terlihat; 403 dan 404 membuang rincian dan menutup panel', async () => {
+    let status = null;
+    const { layar } = siapkan({ '/api/v1/kepala-sekolah/sesi': () => (status ? galat(status, { msg: 'x' }) : sesiContoh) });
+    await tunggu(layar.klien);
+    prop(layar, 'KartuSesi').onBuka('s1');
+    assert.equal(prop(layar, 'PanelRincian').sesiId, 's1');
+    const rincian = ['kepala-sekolah', USER, 'sesi', undefined, 'rincian', HARI_INI, 's1'];
+    status = 500;
+    await layar.klien.refetchQueries({ queryKey: ['kepala-sekolah', USER, 'sesi'] });
+    await tunggu(layar.klien);
+    const gagal = prop(layar, 'KartuSesi');
+    assert.ok(gagal.galat);
+    assert.equal(gagal.ringkas.total, 1);
+    assert.equal(prop(layar, 'PanelRincian').sesiId, 's1');
+    status = 403;
+    layar.klien.setQueryData(rincian, { rincian: {} });
+    await layar.klien.refetchQueries({ queryKey: ['kepala-sekolah', USER, 'sesi', undefined, 'daftar'] });
+    await tunggu(layar.klien);
+    layar.render();
+    assert.equal(cariNama(layar.render(), 'PanelRincian'), null);
+    assert.equal(layar.klien.getQueryData(rincian), undefined);
     layar.bongkar();
   });
 

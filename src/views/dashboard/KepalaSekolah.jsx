@@ -21,7 +21,7 @@ import { judulTanggal } from 'src/apps/admin-sekolah/dasbor/aturan/waktu';
 import { pesanGalatSesi } from 'src/apps/admin-sekolah/sesi/api';
 import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
 import PanelRincian from 'src/apps/admin-sekolah/sesi/PanelRincian';
-import { useDaftarSesiKepsek } from 'src/apps/kepala-sekolah/sesi/kueriSesiKepsek';
+import { useBuangRincianKepsek, useDaftarSesiKepsek } from 'src/apps/kepala-sekolah/sesi/kueriSesiKepsek';
 import { PORTAL_SESI_KEPSEK } from 'src/apps/kepala-sekolah/sesi/portalSesi';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
@@ -39,7 +39,7 @@ import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/sk.css';
 
-const BERUNTUN = Object.freeze({ jenis: 'absen-beruntun', halaman: 1 });
+const BERUNTUN = Object.freeze({ jenis: 'beruntun', halaman: 1 });
 const PESAN_BLOK = 'Bagian ini belum dapat dimuat.';
 
 export const RingkasanKepalaSekolah = () => {
@@ -62,7 +62,7 @@ export const RingkasanKepalaSekolah = () => {
   });
   // Kunci sendiri dan gcTime 0: nama murid dibuang begitu Ringkasan dilepas, tidak dipakai bersama halaman daftar.
   const beruntun = useQuery({
-    queryKey: ['kepala-sekolah', userId, 'perlu-perhatian', 'ringkasan'],
+    queryKey: ['kepala-sekolah', userId, 'perlu-perhatian', bukaMurid ? 'ringkasan' : 'ringkasan-tutup'],
     queryFn: ({ signal }) => ambilPerhatian(axiosInstance, BERUNTUN, signal),
     enabled: aktif && bukaMurid,
     ...OPSI_KUERI,
@@ -82,16 +82,21 @@ export const RingkasanKepalaSekolah = () => {
 
   const murid = data ? muridHariIni(data.murid, data.hari) : null;
   const izinBlok = data?.izin_menunggu;
-  const izin = keadaanBlok(izinBlok) === 'ok' ? { murid: izinBlok.murid ?? 0, pegawai: izinBlok.pegawai ?? 0 } : null;
+  const izin = keadaanBlok(izinBlok) === 'ok' ? { murid: izinBlok.murid ?? null, pegawai: izinBlok.pegawai ?? null } : null;
   const bkTerbuka = keadaanBlok(data?.bk) === 'ok' ? data.bk.terbuka ?? null : null;
   const pmb = susunPmb({ data: data?.pmb });
   const rekap = pegawaiHariIni(pegawai.data?.ringkasan);
+  // Sakelar presensi pegawai mati (juga bila sesi lama masih mengira aktif): kartunya tidak ditampilkan.
+  const tampilPegawai = fiturPegawai && !pegawai.error?.info?.fiturMati;
 
   const kelasHari = perKelas.data ? susunPerKelas(perKelas.data) : null;
   const kelas = kelasHari ? susunKelasAlpa(kelasHari.baris) : null;
 
   const galatSesi = sesi.isError ? pesanGalatSesi(sesi.error) : null;
-  const tolakSesi = Boolean(galatSesi && [403, 404].includes(galatSesi.status));
+  const tolakSesi = Boolean(galatSesi && (galatSesi.belumTersedia || [403, 404].includes(galatSesi.status)));
+  // 6c: akses ditutup membuang rincian yang sudah diunduh dan menutup panel (sama dengan halaman Sesi).
+  useBuangRincianKepsek(tolakSesi);
+  if (tolakSesi && sesiDibuka) setSesiDibuka(null);
   const dataSesi = tolakSesi ? undefined : sesi.data;
   const ringkasSesi = dataSesi?.meta.keadaan === 'ada' && dataSesi.daftar.length ? ringkasSesiHariIni(dataSesi.daftar) : null;
 
@@ -141,7 +146,8 @@ export const RingkasanKepalaSekolah = () => {
 
         <AngkaUtama
           murid={gagalTanpaData ? { keadaan: 'galat' } : murid}
-          pegawai={fiturPegawai ? { data: rekap, galat: pegawai.isError ? PESAN_BLOK : '' } : null}
+          pegawai={tampilPegawai ? { data: rekap, galat: pegawai.isError && !rekap ? PESAN_BLOK : '', onUlang: () => pegawai.refetch() } : null}
+          onUlang={ulang}
           izin={{ data: izin, galat: galatBlok('izin_menunggu') }}
           bk={data || galatRingkasan ? { terbuka: bkTerbuka, galat: galatBlok('bk') } : null}
           meta={{ murid: metaKartu('murid', ringkasan.data), izin: metaKartu('izin_menunggu', ringkasan.data), bk: metaKartu('bk', ringkasan.data) }}
@@ -152,7 +158,8 @@ export const RingkasanKepalaSekolah = () => {
           keadaan={dataSesi?.meta.keadaan === 'ada' ? 'tanpa_sesi' : dataSesi?.meta.keadaan}
           ringkas={ringkasSesi}
           memuat={!dataSesi && !galatSesi}
-          galat={!dataSesi && galatSesi ? galatSesi.pesan : ''}
+          galat={galatSesi?.pesan ?? ''}
+          adaData={Boolean(dataSesi)}
           onUlang={galatSesi?.bisaUlang ? () => sesi.refetch() : undefined}
           diperbarui={teksDiperbarui({ diperbarui_pada: dataSesi?.meta.diperbaruiPada, zona: dataSesi?.meta.zona })}
           onBuka={(sesiId) => setSesiDibuka(sesiId)}
@@ -173,6 +180,7 @@ export const RingkasanKepalaSekolah = () => {
             onBuka={() => setBukaMurid((v) => !v)}
             murid={{
               memuat: beruntun.isLoading,
+              onUlang: () => beruntun.refetch(),
               galat: pesanGalatKueri(beruntun),
               baris: beruntun.data ? susunDaftarPerhatian(beruntun.data).baris : [],
             }}
@@ -180,10 +188,13 @@ export const RingkasanKepalaSekolah = () => {
             izin={izin}
             memuat={muat || perKelas.isLoading}
             jabatan={kapital(jabatanKecil)}
+            galatKelas={pesanGalatKueri(perKelas)}
+            onUlangKelas={() => perKelas.refetch()}
           />
           <KartuKelas
             kelas={kelas}
             libur={Boolean(kelasHari?.libur)}
+            tanpaData={Boolean(kelasHari?.tanpaData)}
             memuat={perKelas.isLoading}
             galat={pesanGalatKueri(perKelas)}
             onUlang={() => perKelas.refetch()}

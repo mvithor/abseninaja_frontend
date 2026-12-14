@@ -51,7 +51,7 @@ export const KartuBk = ({ terbuka, memuat, galat, onUlang, diperbarui }) => (
     kaki={<div className="kx-ft"><span>{diperbarui}</span></div>}
   >
     <div className="kx-bxs">
-      <Kotak label="Terbuka" ikon="alc" nada="r" nilai={terbuka} ket={terbuka === 0 ? 'Tidak ada yang terbuka' : 'Sedang menunggu ditangani'} />
+      <Kotak label="Terbuka" ikon="alc" nada="r" nilai={terbuka} ket={terbuka === null || terbuka === undefined ? 'Belum ada data' : terbuka === 0 ? 'Tidak ada yang terbuka' : 'Sedang menunggu ditangani'} />
     </div>
   </Kartu>
 );

@@ -79,16 +79,17 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
 };
 Berisi.propTypes = { ringkas: PropTypes.object.isRequired, onBuka: PropTypes.func.isRequired, onSemua: PropTypes.func.isRequired };
 
-const KartuSesi = ({ keadaan, ringkas, memuat, galat, onUlang, diperbarui, onBuka, onSemua }) => (
+const KartuSesi = ({ keadaan, ringkas, memuat, galat, adaData = false, onUlang, diperbarui, onBuka, onSemua }) => (
   <Kartu
     judul="Sesi mengajar hari ini"
     sub="Apakah pembelajaran berjalan, dan adakah kelas tanpa guru"
     kelas="sk-card"
     memuat={memuat}
     galat={galat}
+    adaData={adaData}
     onUlang={onUlang}
     tinggiMuat={292}
-    kaki={!galat && (
+    kaki={(!galat || adaData) && (
       <div className="kx-ft">
         <span>{diperbarui}</span>
         {ringkas && <button type="button" className="kx-lk" onClick={onSemua}>{`Lihat semua sesi (${ringkas.total})`} <Ikon nama="arr" /></button>}
@@ -101,7 +102,8 @@ const KartuSesi = ({ keadaan, ringkas, memuat, galat, onUlang, diperbarui, onBuk
 );
 
 KartuSesi.propTypes = {
-  keadaan: PropTypes.string, ringkas: PropTypes.object, memuat: PropTypes.bool, galat: PropTypes.string, onUlang: PropTypes.func,
+  keadaan: PropTypes.string, ringkas: PropTypes.object, memuat: PropTypes.bool, galat: PropTypes.string, adaData: PropTypes.bool,
+  onUlang: PropTypes.func,
   diperbarui: PropTypes.string, onBuka: PropTypes.func.isRequired, onSemua: PropTypes.func.isRequired,
 };
 

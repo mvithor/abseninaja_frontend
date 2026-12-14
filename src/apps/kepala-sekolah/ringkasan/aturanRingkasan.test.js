@@ -14,7 +14,7 @@ describe('angka utama', () => {
 
   it('pegawai: hadir dan terlambat dari total; persen hanya bila total ada', () => {
     assert.deepEqual(pegawaiHariIni({ total: 78, HADIR: 70, TERLAMBAT: 4 }), { hadir: 74, total: 78, persen: 94.9 });
-    assert.equal(pegawaiHariIni({ total: 0 }).persen, null);
+    assert.deepEqual(pegawaiHariIni({ total: 0 }), { kosong: true });
     assert.equal(pegawaiHariIni(undefined), null);
   });
 });

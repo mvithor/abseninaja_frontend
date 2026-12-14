@@ -13,15 +13,23 @@ export function muridHariIni(murid, hari) {
   const hasil = susunKehadiranHariIni(murid, hari);
   if (hasil.keadaan !== 'angka') return { keadaan: hasil.keadaan };
   const nilai = Object.fromEntries(hasil.angka.map((a) => [a.kunci, a.nilai]));
-  return { keadaan: 'angka', hadir: (nilai.hadir ?? 0) + (nilai.terlambat ?? 0), terlambat: nilai.terlambat ?? 0 };
+  // Null bukan nol: bila server tidak memberi keduanya, angkanya tidak ada.
+  const ada = angka(nilai.hadir) !== null || angka(nilai.terlambat) !== null;
+  return { keadaan: 'angka', hadir: ada ? (nilai.hadir ?? 0) + (nilai.terlambat ?? 0) : null, terlambat: nilai.terlambat ?? null };
 }
 
-/** Dari `ringkasan` rekap pegawai; null bila belum ada. */
+/**
+ * Dari `ringkasan` rekap pegawai; null bila belum ada. Hari libur (semua berstatus libur) dan rekap tanpa angka hadir
+ * tidak menjadi bilangan.
+ */
 export function pegawaiHariIni(rekap) {
   if (!rekap) return null;
-  const hadir = (angka(rekap.HADIR) ?? 0) + (angka(rekap.TERLAMBAT) ?? 0);
   const total = angka(rekap.total) ?? 0;
-  return { hadir, total, persen: total > 0 ? satuDesimal((hadir / total) * 100) : null };
+  const lain = ['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'BELUM_PRESENSI'].reduce((jumlah, k) => jumlah + (angka(rekap[k]) ?? 0), 0);
+  if ((angka(rekap.LIBUR) ?? 0) > 0 && lain === 0) return { libur: true };
+  if (total === 0 || (angka(rekap.HADIR) === null && angka(rekap.TERLAMBAT) === null)) return { kosong: true };
+  const hadir = (angka(rekap.HADIR) ?? 0) + (angka(rekap.TERLAMBAT) ?? 0);
+  return { hadir, total, persen: satuDesimal((hadir / total) * 100) };
 }
 
 /** Kalimat saat tidak ada sesi belum diisi (rancangan `skRows`): belum ada yang mulai, ada yang berlangsung, atau selesai. */
@@ -57,11 +65,15 @@ export function ringkasSesiHariIni(daftar) {
 /** 'Sel 19'. */
 export const labelHariPendek = (tanggal) => `${namaHari(tanggal).slice(0, 3)} ${Number(tanggal.slice(8, 10))}`;
 
-const jumlahAbsen = (t) => (t.libur || t.tanpaData ? null : (t.sakit ?? 0) + (t.izin ?? 0) + (t.alpa ?? 0));
+// Satu saja yang null berarti jumlah tidak hadirnya tidak diketahui, bukan nol.
+const jumlahAbsen = (t) => (t.libur || t.tanpaData || [t.sakit, t.izin, t.alpa].some((n) => n === null) ? null : t.sakit + t.izin + t.alpa);
 
 /** Batang tren: jumlah tidak hadir per hari. Persen hanya bila server memberi total dan hadir pada setiap hari. */
 export function susunBatang(tren) {
-  const batang = (tren?.titik ?? []).map((t) => ({ ...t, absen: jumlahAbsen(t) }));
+  const batang = (tren?.titik ?? []).map((t) => {
+    const absen = jumlahAbsen(t);
+    return { ...t, absen, tanpaData: !t.libur && absen === null };
+  });
   const isi = batang.filter((b) => b.absen !== null);
   const rata = (ambil) => isi.reduce((jumlah, b) => jumlah + ambil(b), 0) / isi.length;
   const berpersen = isi.length > 0 && isi.every((b) => b.total > 0 && b.hadir !== null);
@@ -77,13 +89,16 @@ export function susunBatang(tren) {
 /** `baris` dari `susunPerKelas`. `bagian`: persen alpa dari yang tercatat (lebar batang). */
 export function susunKelasAlpa(baris) {
   const semua = baris.map((k) => ({ ...k, bagian: k.tercatat > 0 ? satuDesimal(((k.alpa ?? 0) / k.tercatat) * 100) : 0 }));
-  return { semua, pantau: semua.filter((k) => k.alpa > 0).sort((a, b) => b.alpa - a.alpa || b.bagian - a.bagian) };
+  const belum = semua.filter((k) => k.alpa === null).length;
+  return { semua, belum, pantau: semua.filter((k) => k.alpa > 0).sort((a, b) => b.alpa - a.alpa || b.bagian - a.bagian) };
 }
 
 // Sel yang diawali tanda rumus dibaca spreadsheet sebagai rumus.
 const sel = (nilai) => {
   const teks = String(nilai ?? '-');
-  return `"${(/^[=+\-@\t\r]/.test(teks) && !/^-$/.test(teks) ? `'${teks}` : teks).replaceAll('"', '""')}"`;
+  // Juga bila tanda rumusnya didahului spasi atau baris baru; tanda "-" sendirian berarti tidak ada angka.
+  const rumus = teks !== '-' && (/^\s*[=+\-@]/.test(teks) || /^[\t\r\n]/.test(teks));
+  return `"${(rumus ? `'${teks}` : teks).replaceAll('"', '""')}"`;
 };
 const barisCsv = (...kolom) => kolom.map(sel).join(',');
 
@@ -91,7 +106,9 @@ const barisCsv = (...kolom) => kolom.map(sel).join(',');
 export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi, kelas = [], pmb }) {
   const baris = [barisCsv('Sekolah', sekolah), barisCsv('Tanggal', tanggal)];
   if (murid?.keadaan === 'angka') baris.push(barisCsv('Murid hadir', murid.hadir), barisCsv('Murid terlambat', murid.terlambat));
-  if (pegawai) baris.push(barisCsv('Guru dan pegawai hadir', pegawai.hadir), barisCsv('Jumlah guru dan pegawai', pegawai.total));
+  if (pegawai?.libur) baris.push(barisCsv('Guru dan pegawai', 'Hari libur'));
+  else if (pegawai?.kosong) baris.push(barisCsv('Guru dan pegawai', 'Belum ada data'));
+  else if (pegawai) baris.push(barisCsv('Guru dan pegawai hadir', pegawai.hadir), barisCsv('Jumlah guru dan pegawai', pegawai.total));
   if (izin) baris.push(barisCsv('Izin murid menunggu', izin.murid), barisCsv('Izin pegawai menunggu', izin.pegawai));
   if (bk !== null && bk !== undefined) baris.push(barisCsv('Pengaduan BK terbuka', bk));
   if (sesi) {

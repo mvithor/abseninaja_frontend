@@ -11,6 +11,7 @@ export const URL_KEPSEK = Object.freeze({
   ringkasan: '/dashboard/kepala-sekolah',
   kehadiran: '/dashboard/kepala-sekolah/kehadiran-murid',
   perhatian: '/dashboard/kepala-sekolah/murid-perlu-perhatian',
+  pegawai: '/dashboard/kepala-sekolah/kehadiran-pegawai',
   pmb: '/dashboard/kepala-sekolah/pmb',
   bantuan: '/dashboard/kepala-sekolah/bantuan',
 });

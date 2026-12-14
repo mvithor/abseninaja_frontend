@@ -14,7 +14,13 @@ Isi.propTypes = { judul: PropTypes.string.isRequired, teks: PropTypes.string.isR
 
 const Daftar = ({ murid }) => {
   if (murid.memuat) return <p style={{ margin: 12 }}>Memuat daftar murid...</p>;
-  if (murid.galat) return <p style={{ margin: 12 }} role="alert">{murid.galat}</p>;
+  if (murid.galat) {
+    return (
+      <p style={{ margin: 12 }} role="alert">
+        {murid.galat} <button type="button" className="kx-lk" onClick={murid.onUlang}>Coba lagi</button>
+      </p>
+    );
+  }
   return (
     <>
       {murid.baris.length === 0 && <p style={{ margin: 12 }}>Tidak ada murid yang absen beruntun.</p>}
@@ -23,7 +29,7 @@ const Daftar = ({ murid }) => {
           <span className="av2">{inisialNama(b.nama)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="nm">{b.nama}</span>
-            <small>{[b.kelas, b.keterangan].filter(Boolean).join(' · ')}</small>
+            <small>{[b.kelas, b.keteranganJumlah].filter(Boolean).join(' · ')}</small>
           </span>
           <Ikon nama="arr" />
         </Link>
@@ -34,7 +40,7 @@ const Daftar = ({ murid }) => {
 };
 Daftar.propTypes = { murid: PropTypes.object.isRequired };
 
-const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan }) => (
+const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan, galatKelas = '', onUlangKelas }) => (
   <Kartu judul="Perlu perhatian" sub="Hal yang butuh koordinasi, diurutkan menurut mendesaknya" kelas="kx-5" memuat={memuat}>
     <ul className="kx-pi">
       <li>
@@ -45,6 +51,13 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan }
         </button>
         <div className="kx-px" id="kp-beruntun" hidden={!terbuka}>{terbuka && <Daftar murid={murid} />}</div>
       </li>
+      {galatKelas && (
+        <li>
+          <p style={{ margin: 12 }} role="alert">
+            {`Alpa per kelas hari ini: ${galatKelas}`} <button type="button" className="kx-lk" onClick={onUlangKelas}>Coba lagi</button>
+          </p>
+        </li>
+      )}
       {kelas && (
         <li>
           <Link className="kx-pb" to={URL_KEPSEK.kehadiran}>
@@ -54,7 +67,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan }
           </Link>
         </li>
       )}
-      {izin && izin.murid + izin.pegawai > 0 && (
+      {izin && izin.murid !== null && izin.pegawai !== null && izin.murid + izin.pegawai > 0 && (
         <li>
           <div className="kx-pb" style={{ cursor: 'default' }}>
             <span className="kx-ico n"><Ikon nama="info" s={18} w={1.8} /></span>
@@ -73,7 +86,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, izin, memuat, jabatan }
 
 KartuPerhatian.propTypes = {
   terbuka: PropTypes.bool.isRequired, onBuka: PropTypes.func.isRequired, murid: PropTypes.object.isRequired, kelas: PropTypes.object,
-  izin: PropTypes.object, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired,
+  izin: PropTypes.object, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func,
 };
 
 export default KartuPerhatian;

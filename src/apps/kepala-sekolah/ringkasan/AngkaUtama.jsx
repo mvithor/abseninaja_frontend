@@ -34,7 +34,7 @@ const Info = ({ judul, meta }) => {
 };
 Info.propTypes = { judul: PropTypes.string.isRequired, meta: PropTypes.object };
 
-const Sel = ({ label, meta, tujuan, memuat, galat, children }) => {
+const Sel = ({ label, meta, tujuan, memuat, galat, onUlang, children }) => {
   const navigate = useNavigate();
   if (memuat) {
     return (
@@ -56,22 +56,27 @@ const Sel = ({ label, meta, tujuan, memuat, galat, children }) => {
       onKeyDown={tujuan ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) buka(); } : undefined}
     >
       <div className="kx-ch"><span className="kx-cl">{label}</span><Info judul={label} meta={meta} /></div>
-      {galat ? <div className="kx-s" role="alert">{galat}</div> : children}
+      {galat ? (
+        <>
+          <div className="kx-s" role="alert">{galat}</div>
+          {onUlang && <button type="button" className="kx-lk" onClick={(e) => { e.stopPropagation(); onUlang(); }}>Coba lagi</button>}
+        </>
+      ) : children}
     </div>
   );
 };
 Sel.propTypes = {
   label: PropTypes.string.isRequired, meta: PropTypes.object, tujuan: PropTypes.string, memuat: PropTypes.bool,
-  galat: PropTypes.string, children: PropTypes.node,
+  galat: PropTypes.string, onUlang: PropTypes.func, children: PropTypes.node,
 };
 
-const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat }) => (
+const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat, onUlang }) => (
   <section className="kx-strip" aria-label="Angka utama">
-    <Sel label="Kehadiran murid hari ini" meta={meta.murid} tujuan={URL_KEPSEK.kehadiran} memuat={memuat.murid} galat={murid?.keadaan === 'galat' ? 'Bagian ini belum dapat dimuat.' : ''}>
+    <Sel label="Kehadiran murid hari ini" meta={meta.murid} tujuan={URL_KEPSEK.kehadiran} memuat={memuat.murid} galat={murid?.keadaan === 'galat' ? 'Bagian ini belum dapat dimuat.' : ''} onUlang={onUlang}>
       {murid?.keadaan === 'angka' && (
         <>
           <div className="kx-v">{angka(murid.hadir)}</div>
-          <div className="kx-s">{`murid hadir, ${angka(murid.terlambat)} di antaranya terlambat`}</div>
+          <div className="kx-s">{murid.terlambat === null ? 'murid hadir' : `murid hadir, ${angka(murid.terlambat)} di antaranya terlambat`}</div>
         </>
       )}
       {murid?.keadaan === 'libur' && (
@@ -80,24 +85,27 @@ const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat }) => (
           <div className="kx-d"><span>Tidak ada kegiatan belajar</span></div>
         </>
       )}
-      {murid && !['angka', 'libur', 'galat'].includes(murid.keadaan) && <div className="kx-s">Belum ada data kehadiran untuk hari ini.</div>}
+      {murid?.keadaan === 'belum_diatur' && <div className="kx-s">Semester aktif belum diatur.</div>}
+      {murid?.keadaan === 'tanpa_data' && <div className="kx-s">Belum ada data kehadiran untuk hari ini.</div>}
     </Sel>
     {pegawai && (
-      <Sel label="Guru dan pegawai hari ini" tujuan={URL_KEPSEK.pegawai} memuat={memuat.pegawai} galat={pegawai.galat}>
-        {pegawai.data && (
+      <Sel label="Guru dan pegawai hari ini" tujuan={URL_KEPSEK.pegawai} memuat={memuat.pegawai} galat={pegawai.galat} onUlang={pegawai.onUlang}>
+        {pegawai.data?.libur && <div className="kx-v kx-v2">Hari libur</div>}
+        {pegawai.data?.kosong && <div className="kx-s">Belum ada data pegawai untuk hari ini.</div>}
+        {pegawai.data && !pegawai.data.libur && !pegawai.data.kosong && (
           <>
             <div className="kx-v">
-              {pegawai.data.persen === null ? angka(pegawai.data.hadir) : <>{pegawai.data.persen.toLocaleString('id-ID')}<small>%</small></>}
+              {pegawai.data.persen.toLocaleString('id-ID')}<small>%</small>
             </div>
             <div className="kx-s">{`${angka(pegawai.data.hadir)} dari ${angka(pegawai.data.total)} orang`}</div>
           </>
         )}
       </Sel>
     )}
-    <Sel label="Izin menunggu keputusan" meta={meta.izin} memuat={memuat.murid} galat={izin?.galat}>
+    <Sel label="Izin menunggu keputusan" meta={meta.izin} memuat={memuat.murid} galat={izin?.galat} onUlang={onUlang}>
       {izin?.data && (
         <>
-          <div className="kx-v">{angka(izin.data.murid + izin.data.pegawai)}</div>
+          <div className="kx-v">{angka(izin.data.murid === null || izin.data.pegawai === null ? null : izin.data.murid + izin.data.pegawai)}</div>
           <div className="kx-s">Diputuskan oleh admin sekolah</div>
           <div className="kx-chips">
             <span>Murid <b>{angka(izin.data.murid)}</b></span>
@@ -106,7 +114,7 @@ const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat }) => (
         </>
       )}
     </Sel>
-    <Sel label="Pengaduan BK terbuka" meta={meta.bk} memuat={memuat.murid} galat={bk?.galat}>
+    <Sel label="Pengaduan BK terbuka" meta={meta.bk} memuat={memuat.murid} galat={bk?.galat} onUlang={onUlang}>
       {bk && !bk.galat && (
         <>
           <div className="kx-v">{angka(bk.terbuka)}</div>
@@ -119,10 +127,10 @@ const AngkaUtama = ({ murid, pegawai, izin, bk, meta, memuat }) => (
 );
 
 AngkaUtama.propTypes = {
-  murid: PropTypes.object, pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string }),
+  murid: PropTypes.object, pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, onUlang: PropTypes.func }),
   izin: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string }),
   bk: PropTypes.shape({ terbuka: PropTypes.number, galat: PropTypes.string }),
-  meta: PropTypes.object.isRequired, memuat: PropTypes.object.isRequired,
+  meta: PropTypes.object.isRequired, memuat: PropTypes.object.isRequired, onUlang: PropTypes.func,
 };
 
 export default AngkaUtama;

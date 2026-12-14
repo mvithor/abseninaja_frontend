@@ -15,8 +15,11 @@ const Tabel = ({ batang }) => (
     <table className="kx-tb">
       <thead><tr><th>Tanggal</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Tanpa ket.</th><th>Tidak hadir</th></tr></thead>
       <tbody>
-        {[...batang].reverse().map((b) => (b.libur ? (
-          <tr className="lb" key={b.tanggal}><td>{labelHariPendek(b.tanggal)}</td><td colSpan={5} style={{ textAlign: 'center' }}>Libur</td></tr>
+        {[...batang].reverse().map((b) => (b.libur || b.tanpaData ? (
+          <tr className="lb" key={b.tanggal}>
+            <td>{labelHariPendek(b.tanggal)}</td>
+            <td colSpan={5} style={{ textAlign: 'center' }}>{b.libur ? 'Libur' : 'Belum ada data kehadiran'}</td>
+          </tr>
         ) : (
           <tr key={b.tanggal}>
             <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
@@ -59,24 +62,35 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7',
         </div>
       )}
     >
-      {tren && tren.rataAbsen === null && <p className="kx-fo">Belum ada data kehadiran pada rentang ini.</p>}
-      {tren && tren.rataAbsen !== null && (
+      {tren && tren.batang.length === 0 && <p className="kx-fo">{`Belum ada data kehadiran pada ${periode}.`}</p>}
+      {tren && tren.batang.length > 0 && (
         <>
-          <div className="kx-hl">
-            {tren.rataPersen !== null && (
-              <>
-                <b>{`${tren.rataPersen.toLocaleString('id-ID')}%`}</b>
-                <span>{`rata-rata hadir, ${periode}`}</span>
-              </>
-            )}
-            <span className="sp" />
-            <span>{`${tren.rataAbsen} murid tidak hadir per hari`}</span>
-          </div>
+          {tren.rataAbsen === null ? (
+            <p className="kx-fo" role="status">
+              {tren.batang.every((b) => b.libur)
+                ? `Libur selama ${periode}, tanpa data kehadiran.`
+                : `Belum ada data kehadiran pada ${periode}.`}
+            </p>
+          ) : (
+            <div className="kx-hl">
+              {tren.rataPersen !== null && (
+                <>
+                  <b>{`${tren.rataPersen.toLocaleString('id-ID')}%`}</b>
+                  <span>{`rata-rata hadir, ${periode}`}</span>
+                </>
+              )}
+              <span className="sp" />
+              <span>{`${tren.rataAbsen} murid tidak hadir per hari`}</span>
+            </div>
+          )}
           {tampil === 'tabel' ? <Tabel batang={tren.batang} /> : <GrafikBatang batang={tren.batang} dipilih={dipilih} onPilih={onPilih} />}
+          {tampil === 'grafik' && tren.batang.some((b) => b.libur || b.tanpaData) && (
+            <p className="kx-fo">Arsir: libur. Garis putus-putus: belum ada data.</p>
+          )}
           <p className="kx-fo">
-            {tampil === 'tabel'
-              ? 'Sumber: absensi harian dan kalender.'
-              : `Paling banyak tidak hadir: ${tren.terbanyak.label} (${tren.terbanyak.absen} murid). Paling sedikit: ${tren.tersedikit.label} (${tren.tersedikit.absen} murid). ${onPilih ? 'Klik batang untuk melihat kelas pada hari itu.' : 'Arahkan kursor ke batang untuk rincian.'}`}
+            {tampil === 'tabel' && 'Sumber: absensi harian dan kalender.'}
+            {tampil === 'grafik' && tren.rataAbsen !== null && `Paling banyak tidak hadir: ${tren.terbanyak.label} (${tren.terbanyak.absen} murid). Paling sedikit: ${tren.tersedikit.label} (${tren.tersedikit.absen} murid). `}
+            {tampil === 'grafik' && (onPilih ? 'Klik batang untuk melihat kelas pada hari itu.' : 'Arahkan kursor ke batang untuk rincian.')}
           </p>
         </>
       )}
