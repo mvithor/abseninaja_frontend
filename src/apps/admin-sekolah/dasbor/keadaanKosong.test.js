@@ -306,13 +306,13 @@ describe('render nyata tiap keadaan', () => {
   const tanpa = (html, ...potongan) => { for (const p of potongan) assert.ok(!teks(html).includes(p), `masih memuat: ${p}`); };
 
   const hariSekarang = (lain) => ({ ...hari(HARI_INI), ...lain });
-  const halaman = ({ selesai, penanda = false, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], pengumuman = [] }) => gambar([
+  const halaman = ({ selesai, penanda = false, murid = 0, kelas = 0, guru = 0, hariIni, seri = [], lainRingkasan = {}, peta = { hari: [], kelas: [] }, sesi = [], pengumuman = [], kehadiran = { segmen: [], terlambat: 0, total: 0 } }) => gambar([
     ...(selesai ? [[['dasbor', 'penyiapan'], { ...siap(selesai), ...(penanda && { pernahAbsen: true }) }]] : []),
     [['jumlahSiswa'], murid], [['jumlahKelas'], kelas], [['jumlahGuru'], guru],
     [['perizinanSiswa'], []], [['perizinanPegawai'], []],
     [['dasbor', 'sesi', HARI_INI], { tanggal: HARI_INI, daftar: sesi }],
     [['dasbor', 'ringkasan', HARI_INI], { tanggal: HARI_INI, hariIni, seri, pembanding: null, ...lainRingkasan }],
-    [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, segmen: [], terlambat: 0, total: 0 }],
+    [['dasbor', 'kehadiran', HARI_INI], { tanggal: HARI_INI, ...kehadiran }],
     [['dasbor', 'peta', HARI_INI], peta],
     [['pengumuman-admin', 'daftar'], pengumuman],
   ]);
@@ -392,6 +392,19 @@ describe('render nyata tiap keadaan', () => {
     const lama = halaman({ ...sepi, penanda: true });
     memuat(lama, '3 langkah penyiapan belum selesai.', 'Berikutnya: Guru, pegawai, dan wali kelas.', 'Impor guru');
     tanpa(lama, 'Siapkan sekolah', 'Belum ada absensi hari ini');
+  });
+
+  it('murid sudah diimpor, hanya alpa otomatis: panel penuh, dan catatannya tetap tampil', () => {
+    const alpa = hariSekarang({ hadir: 0, sakit: 0, izin: 0, terlambat: 0, tanpaKeterangan: 1080, sesiWajib: null, sesiBelumDiisi: null });
+    const html = halaman({
+      selesai: [1, 2, 3, 4, 5], murid: 1080, kelas: 30, hariIni: alpa, seri: [{ ...alpa, tanggal: '2020-01-04' }],
+      kehadiran: { segmen: [{ kunci: 'alpa', label: 'Tanpa keterangan', jumlah: 1080 }], terlambat: 0, total: 1080 },
+      peta: { hari: [{ tanggal: HARI_INI, lengkap: false }], kelas: [{ id: 1, nama: 'X RPL 1', total: 36, harian: [{ tanggal: HARI_INI, lengkap: false, kbm: true, tidakHadir: 36 }] }] },
+    });
+    memuat(html, 'Siapkan sekolah', '5 dari 8 langkah selesai', 'Tanpa keterangan 1.080 murid', 'X RPL 1');
+    tanpa(html, 'penyiapan belum selesai', 'Belum ada absensi hari ini', 'Muncul setelah absensi pertama', 'Belum ada data kehadiran');
+    // Unduh dan absensi manual tidak dinonaktifkan.
+    assert.doesNotMatch(html, /aria-disabled="true"/);
   });
 
   it('peringatan jam sekolah dari ringkasan', () => {

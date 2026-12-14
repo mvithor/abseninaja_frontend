@@ -5,8 +5,13 @@ import { formatPersen, persenHadir } from '../sumber/ringkasan.js';
 import { formatAngka } from '../sumber/muat.js';
 import { jamTampil, menitDariJam, namaHari, tanggalPendek } from './waktu.js';
 
-// Semua kategori catatan server, termasuk tanpa keterangan (terlambat sudah termasuk hadir).
-const adaCatatan = (hari) => (hari?.hadir ?? 0) + (hari?.sakit ?? 0) + (hari?.izin ?? 0) + (hari?.tanpaKeterangan ?? 0) > 0;
+// Dua pertanyaan yang berbeda (terlambat sudah termasuk hadir):
+// - ada yang pernah memindai atau dicatat orang (hadir, sakit, izin), untuk menentukan sekolah sudah berjalan;
+// - ada catatan apa pun, termasuk tanpa keterangan, untuk menentukan datanya ditampilkan.
+// Penanda alpa berjalan di setiap sekolah yang jam alpanya terisi, juga yang belum pernah memindai, jadi tanpa keterangan
+// bukan bukti sekolah sudah berjalan.
+const adaKehadiran = (hari) => (hari?.hadir ?? 0) + (hari?.sakit ?? 0) + (hari?.izin ?? 0) > 0;
+const adaCatatan = (hari) => adaKehadiran(hari) || (hari?.tanpaKeterangan ?? 0) > 0;
 
 /** Ringkasan yang boleh dipakai: ada isinya dan bertanggal hari ini. */
 const ringkasanHariIni = (ringkasan, hariIni) => (
@@ -14,11 +19,11 @@ const ringkasanHariIni = (ringkasan, hariIni) => (
 );
 
 /**
- * Sekolah sudah berjalan: server menyatakan pernah ada absensi, atau ada kehadiran tercatat pada data tujuh hari yang
- * sudah dimuat halaman. Riwayat tanggal mana pun sah sebagai bukti.
+ * Sekolah sudah berjalan: server menyatakan pernah ada absensi, atau ada hadir, sakit, atau izin pada data tujuh hari
+ * yang sudah dimuat halaman. Riwayat tanggal mana pun sah sebagai bukti.
  */
 export const sudahBerjalan = (penyiapan, ringkasan) => penyiapan?.pernahAbsen === true
-  || [ringkasan?.hariIni, ringkasan?.pembanding, ...(ringkasan?.seri ?? [])].some(adaCatatan);
+  || [ringkasan?.hariIni, ringkasan?.pembanding, ...(ringkasan?.seri ?? [])].some(adaKehadiran);
 
 /**
  * `penyiapan`: jawaban penyiapan atau null (belum ada, 404, galat). `sesiAda`: daftar sesi hari ini berisi.
