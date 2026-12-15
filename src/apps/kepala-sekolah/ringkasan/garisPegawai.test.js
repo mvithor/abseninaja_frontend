@@ -55,4 +55,10 @@ describe('garisPegawai', () => {
     assert.deepEqual(garisPegawai([], '2027-01-25', null).nilai, []);
     assert.deepEqual(garisPegawai(undefined, '2027-01-25', null).nilai, []);
   });
+
+  it('titik tren null atau bukan objek dilewati tanpa merusak garis', () => {
+    const g = garisPegawai([null, undefined, titik('2027-01-24', blok(4, 4), blok(1, 1))], '2027-01-25', 100);
+    assert.deepEqual(g.nilai, [100, 100]);
+    assert.equal(g.sebelum, '2027-01-24');
+  });
 });

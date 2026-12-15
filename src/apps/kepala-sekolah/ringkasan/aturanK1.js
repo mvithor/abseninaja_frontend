@@ -49,7 +49,7 @@ export function persenHadirPegawai(titik) {
 /** `titik` mentah dari tren pegawai. Titik hari ini memakai angka kartu agar keduanya sama (sama dengan `garisMurid`). */
 export function garisPegawai(titik, hariIni, persenHariIni) {
   const lalu = (Array.isArray(titik) ? titik : [])
-    .filter((t) => t.tanggal < hariIni)
+    .filter((t) => t && t.tanggal < hariIni)
     .map((t) => ({ tanggal: t.tanggal, persen: persenHadirPegawai(t) }))
     .filter((t) => t.persen !== null);
   const sebelum = lalu.at(-1) ?? null;

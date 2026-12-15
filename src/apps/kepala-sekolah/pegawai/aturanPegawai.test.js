@@ -78,7 +78,7 @@ describe('terlambat berulang dan perlu perhatian (K3-D)', () => {
     ]);
     assert.equal(r[2].baris.status, 'HADIR');
     assert.equal(r[3].baris.status, 'TERLAMBAT');
-    assert.equal(r[4].baris, null);
+    assert.deepEqual(r[4].baris, { pegawai_id: 'e', nama: 'Bayu', jabatan: null });
   });
 
   it('susunPerhatian tanpa data terlambat: hanya belum presensi (seperti sebelumnya)', () => {

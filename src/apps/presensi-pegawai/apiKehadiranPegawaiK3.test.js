@@ -6,7 +6,7 @@ import {
   JALUR, PESAN_BENTUK_ASING, ambilTerlambat, ambilTrenPegawai, kunciRekap, kunciTerlambat, kunciTrenPegawai,
 } from './apiPresensiPegawai.js';
 import { opsiTerlambat, opsiTrenPegawai } from './kueriPresensi.js';
-import { penyimpanTenggatPresensi } from './tenggatPresensi.js';
+import { penyimpanTenggatPresensi as penyimpanTenggat } from './tenggatPresensi.js';
 
 const TERLAMBAT = {
   dari: '2027-01-12', sampai: '2027-01-25', hari: 14, zona: 'Asia/Jakarta', hari_wajib: 10, jumlah_pegawai_terlambat: 1,
@@ -23,6 +23,7 @@ const klien = (badan) => {
   const panggilan = [];
   return { panggilan, get: async (jalur, opsi) => { panggilan.push({ jalur, opsi }); return { data: badan }; } };
 };
+const penyimpanTenggatPresensi = penyimpanTenggat;
 
 describe('ambilTerlambat', () => {
   it('GET rute kepala sekolah dengan hari=14; menerima jawaban tanpa pembungkus data', async () => {
@@ -82,5 +83,109 @@ describe('kunci dan opsi', () => {
     assert.equal(k.panggilan.length, 1);
     penyimpanTenggatPresensi.bersihkan();
     assert.deepEqual(opsiTrenPegawai(k, 7).queryKey, kunciTrenPegawai(7, 7));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Tinjauan K3: 403 dicabut, Retry-After pada 429 dan 503, tanpa ulang otomatis berulang, signal, dan enabled.
+// ---------------------------------------------------------------------------------------------
+const galatHttp = (status, data, headers) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data, headers } });
+const klienGagal = (galat) => ({ get: async () => { throw galat; } });
+
+describe('403 kepala dicabut pada terlambat dan tren', () => {
+  it('403 akses ditolak membawa info.tanpaAkses (dipakai penjaga akses kepsek)', async () => {
+    for (const ambil of [ambilTerlambat, ambilTrenPegawai]) {
+      await assert.rejects(ambil(klienGagal(galatHttp(403, { kode: 'AKSES_DITOLAK', msg: 'Akses ditolak' })), 7), (e) => e.status === 403 && e.info?.tanpaAkses === true && e.fiturMati === false);
+    }
+  });
+
+  it('403 fitur presensi mati tetap penanganan sakelar (bukan tanpaAkses), dan 403 sesi web tetap masuk ulang', async () => {
+    await assert.rejects(ambilTerlambat(klienGagal(galatHttp(403, { kode: 'FITUR_TIDAK_AKTIF', fitur: 'presensi_pegawai' })), 14), (e) => e.fiturMati === true && !e.info?.tanpaAkses);
+    await assert.rejects(ambilTrenPegawai(klienGagal(galatHttp(403, { kode: 'SESI_WEB_DIPERLUKAN' })), 7), (e) => e.perluMasukUlang === true && !e.info?.tanpaAkses);
+  });
+
+  it('galat selain 403 tidak membawa info.tanpaAkses', async () => {
+    await assert.rejects(ambilTerlambat(klienGagal(galatHttp(500, {})), 14), (e) => !e.info?.tanpaAkses);
+  });
+});
+
+describe('signal TanStack diteruskan dan kueri tidak berjalan tanpa pengguna', () => {
+  it('signal ikut ke klien.get; tanpa signal tidak ada kunci signal', async () => {
+    const k = klien(TERLAMBAT);
+    const sinyal = new AbortController().signal;
+    await ambilTerlambat(k, 14, sinyal);
+    await ambilTrenPegawai(klien(TREN), 7, sinyal).then(() => {});
+    assert.equal(k.panggilan[0].opsi.signal, sinyal);
+    const polos = klien(TREN);
+    await ambilTrenPegawai(polos, 7);
+    assert.equal(Object.hasOwn(polos.panggilan[0].opsi, 'signal'), false);
+  });
+
+  it('queryFn meneruskan signal konteks kueri', async () => {
+    const k = klien(TERLAMBAT);
+    const sinyal = new AbortController().signal;
+    await opsiTerlambat(k, 7).queryFn({ signal: sinyal });
+    assert.equal(k.panggilan[0].opsi.signal, sinyal);
+    const t = klien(TREN);
+    await opsiTrenPegawai(t, 7).queryFn({ signal: sinyal });
+    assert.equal(t.panggilan[0].opsi.signal, sinyal);
+  });
+
+  it('enabled hanya dengan pengguna; tidak refetch saat fokus jendela kembali', () => {
+    for (const buat of [opsiTerlambat, opsiTrenPegawai]) {
+      assert.equal(buat(klien({}), 7).enabled, true);
+      assert.equal(buat(klien({}), null).enabled, false);
+      assert.equal(buat(klien({}), undefined).enabled, false);
+      assert.equal(buat(klien({}), 7).refetchOnWindowFocus, false);
+    }
+  });
+});
+
+describe('429 dan 503: hormati Retry-After, tanpa ulang otomatis berulang', () => {
+  it('ulang otomatis: 4xx, 429, dan 503 tidak diulang; putus jaringan atau 500 hanya sekali', () => {
+    for (const buat of [opsiTerlambat, opsiTrenPegawai]) {
+      const { retry } = buat(klien({}), 7);
+      const galat = (status, ekstra = {}) => ({ status, tanpaUlang: status !== null && status >= 400 && status < 500, ...ekstra });
+      assert.equal(retry(0, galat(403)), false);
+      assert.equal(retry(0, galat(429)), false);
+      assert.equal(retry(0, galat(503)), false);
+      assert.equal(retry(0, galat(500)), true);
+      assert.equal(retry(1, galat(500)), false);
+      assert.equal(retry(0, galat(null)), true);
+      assert.equal(retry(1, galat(null)), false);
+    }
+  });
+
+  it('503 dengan Retry-After: jeda dibaca dan tenggat dicatat; panggilan berikutnya tidak mengirim permintaan', async () => {
+    penyimpanTenggatPresensi.bersihkan();
+    const k = klienGagal(galatHttp(503, { kode: 'DASHBOARD_SIBUK' }, { 'retry-after': '45' }));
+    let hitung = 0;
+    const kHitung = { get: async (...a) => { hitung += 1; return k.get(...a); } };
+    const opsi = opsiTerlambat(kHitung, 7);
+    await assert.rejects(opsi.queryFn({}), (e) => e.status === 503 && e.jedaMs === 45000);
+    await assert.rejects(opsi.queryFn({}), (e) => e.status === 429 && e.jedaMs > 0);
+    assert.equal(hitung, 1);
+    // Tenggat baca dipakai bersama rute presensi lain di akun yang sama.
+    await assert.rejects(opsiTrenPegawai(kHitung, 7).queryFn({}), (e) => e.status === 429);
+    assert.equal(hitung, 1);
+    penyimpanTenggatPresensi.bersihkan();
+  });
+
+  it('503 tanpa Retry-After: tanpa jeda dan tanpa tenggat (perilaku rute lain tidak berubah)', async () => {
+    penyimpanTenggatPresensi.bersihkan();
+    let hitung = 0;
+    const k = { get: async () => { hitung += 1; throw galatHttp(503, {}); } };
+    const opsi = opsiTerlambat(k, 7);
+    await assert.rejects(opsi.queryFn({}), (e) => e.status === 503 && e.jedaMs === null);
+    await assert.rejects(opsi.queryFn({}), (e) => e.status === 503);
+    assert.equal(hitung, 2);
+  });
+
+  it('429 dari server mencatat tenggat seperti sebelumnya', async () => {
+    penyimpanTenggatPresensi.bersihkan();
+    const k = klienGagal(galatHttp(429, { kode: 'BATAS_LAJU_PRESENSI' }, { 'retry-after': '30' }));
+    await assert.rejects(opsiTrenPegawai(k, 7).queryFn({}), (e) => e.status === 429 && e.jedaMs === 30000);
+    assert.ok(penyimpanTenggatPresensi.sisaMs('presensi-baca:7') > 0);
+    penyimpanTenggatPresensi.bersihkan();
   });
 });

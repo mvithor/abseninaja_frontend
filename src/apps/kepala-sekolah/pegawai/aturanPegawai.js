@@ -58,15 +58,15 @@ export function susunTerlambat(jawaban) {
 }
 
 /**
- * Baris "Perlu perhatian": belum presensi (urut nama), lalu terlambat berulang. `baris` = baris rekap pegawai itu untuk membuka
- * riwayatnya; null bila pegawai tidak ada pada rekap tanggal ini.
+ * Baris "Perlu perhatian": belum presensi (urut nama), lalu terlambat berulang. `baris` = yang dibutuhkan untuk membuka riwayat
+ * pegawai itu: baris rekap tanggal ini bila ada, selain itu `{ pegawai_id, nama, jabatan }` dari jawaban terlambat.
  */
 export function susunPerhatian(rekap, terlambat) {
   const belum = (Array.isArray(rekap) ? rekap : []).filter((b) => b.status === 'BELUM_PRESENSI').sort(urutNama)
     .map((b) => ({ pegawai_id: b.pegawai_id, nama: b.nama, jenis: 'belum', teks: 'Belum presensi', baris: b }));
   const peta = new Map((Array.isArray(rekap) ? rekap : []).map((b) => [b.pegawai_id, b]));
   const lambat = (Array.isArray(terlambat) ? terlambat : [])
-    .map((t) => ({ pegawai_id: t.pegawai_id, nama: t.nama, jenis: 'terlambat', teks: t.teks, baris: peta.get(t.pegawai_id) ?? null }));
+    .map((t) => ({ pegawai_id: t.pegawai_id, nama: t.nama, jenis: 'terlambat', teks: t.teks, baris: peta.get(t.pegawai_id) ?? { pegawai_id: t.pegawai_id, nama: t.nama, jabatan: t.jabatan ?? null } }));
   return [...belum, ...lambat];
 }
 

@@ -12,6 +12,7 @@ import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 import { geserTanggal } from '../../admin-sekolah/sesi/waktu.js';
 import GarisMini from './GarisMini.jsx';
 import { garisPegawai } from './aturanK1.js';
+import { useArahkanBilaTerlarang } from '../usePenggunaKepsek.js';
 import { opsiTrenPegawai } from '../../presensi-pegawai/kueriPresensi.js';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai.toLocaleString('id-ID') : '-');
@@ -103,7 +104,9 @@ KetMurid.propTypes = { murid: PropTypes.object.isRequired };
 
 /** Isi kartu pegawai: angka, selisih dari hari tercatat sebelumnya, orang, dan garis 7 hari. Hanya dirender saat kartunya tampil. */
 export const IsiPegawai = ({ userId, tanggal, data }) => {
-  const tren = useQuery({ ...opsiTrenPegawai(axiosInstance, userId), gcTime: 0 });
+  // Cache privat dibuang saat Ringkasan dilepas (kunci `kehadiran-pegawai` dibersihkan penjaga sesi dan layar Pegawai).
+  const tren = useQuery(opsiTrenPegawai(axiosInstance, userId));
+  useArahkanBilaTerlarang(tren.error);
   const garis = tren.isError || !tren.data ? null : garisPegawai(tren.data.titik, tanggal, data.persen);
   return (
     <>

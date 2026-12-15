@@ -36,19 +36,30 @@ export const opsiRekap = (klien, userId, tanggal) => ({
 export const HARI_TERLAMBAT = 14;
 export const HARI_TREN_PEGAWAI = 7;
 
+// Bacaan ringkasan berat: 4xx, 429, dan 503 tidak diulang otomatis (tenggat Retry-After dihormati lewat tombol Coba lagi);
+// putus jaringan atau 500 diulang sekali saja.
+export const ulangiMuatRingkasan = (jumlahGagal, galat) => (
+  !galat?.tanpaUlang && galat?.status !== 429 && galat?.status !== 503 && jumlahGagal < 1
+);
+
 // Terlambat 14 hari dan tren 7 hari: dua bacaan ringkasan (bukan per pegawai), di bawah tenggat baca presensi yang sama.
+// Hanya jalan untuk pengguna yang dikenal, tanpa pengambilan ulang saat jendela kembali fokus, dan dapat dibatalkan.
 export const opsiTerlambat = (klien, userId) => ({
   queryKey: kunciTerlambat(userId, HARI_TERLAMBAT),
-  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilTerlambat(klien, HARI_TERLAMBAT)),
-  retry: ulangiMuat,
+  queryFn: ({ signal } = {}) => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilTerlambat(klien, HARI_TERLAMBAT, signal)),
+  enabled: Boolean(userId),
+  retry: ulangiMuatRingkasan,
+  refetchOnWindowFocus: false,
   staleTime: 30 * 1000,
   gcTime: 5 * MENIT,
 });
 
 export const opsiTrenPegawai = (klien, userId) => ({
   queryKey: kunciTrenPegawai(userId, HARI_TREN_PEGAWAI),
-  queryFn: () => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilTrenPegawai(klien, HARI_TREN_PEGAWAI)),
-  retry: ulangiMuat,
+  queryFn: ({ signal } = {}) => jalankanBacaDenganTenggat(cakupanBacaPresensi(userId), () => ambilTrenPegawai(klien, HARI_TREN_PEGAWAI, signal)),
+  enabled: Boolean(userId),
+  retry: ulangiMuatRingkasan,
+  refetchOnWindowFocus: false,
   staleTime: 30 * 1000,
   gcTime: 5 * MENIT,
 });
