@@ -30,7 +30,7 @@ import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
 import CaraMenghitung from 'src/apps/kepala-sekolah/perhatian/CaraMenghitung';
 import KakiDaftar from 'src/views/apps/kepala-sekolah/kinerja-guru/KakiDaftar';
 import { useBarisTampil } from 'src/views/apps/kepala-sekolah/kinerja-guru/useBarisTampil';
-import { susunHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
+import { susunHitungan, totalMuridUntukHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/ph.css';
@@ -96,8 +96,8 @@ export const MuridPerluPerhatianPage = () => {
     queryKey: kunciRingkasan(userId), queryFn: ({ signal }) => ambilRingkasan(axiosInstance, signal), enabled: aktif, ...OPSI_KUERI,
   });
   useArahkanBilaTerlarang(daftar.error, ringkas.error, murid0.error);
-  const totalMurid = murid0.data?.data?.murid?.murid_terdaftar ?? murid0.data?.data?.murid?.murid_wajib ?? null;
   const hitungan = ringkas.data ? susunHitungan(ringkas.data.data) : null;
+  const totalMurid = hitungan ? totalMuridUntukHitungan(murid0.data?.data?.murid, hitungan.total) : null;
   // Daftar lama tidak dirender bersama pesan galat (mis. audit akses gagal): nama tidak ditampilkan.
   const isi = daftar.data && !daftar.isError ? susunDaftarPerhatian(daftar.data) : null;
   const kaki = useBarisTampil(isi?.baris ?? []);

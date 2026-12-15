@@ -502,14 +502,26 @@ describe('Murid Perlu Perhatian', () => {
     layar.bongkar();
   });
 
+  it('"N dari M murid" tidak tampil bila M kurang dari N atau blok murid galat (jangan "9 dari 8")', async () => {
+    for (const murid of [blok({ murid_wajib: 8 }), blok({ status: 'galat', murid_terdaftar: 50 }), blok({ murid_terdaftar: 0 })]) {
+      const { layar } = siapkan({
+        [JALUR.perhatianRingkasan]: jawab({ total_murid: 9, per_jenis: { beruntun: 25 } }),
+        [JALUR.ringkasan]: ringkasanPenuh({ murid }),
+      });
+      await tunggu(layar.klien);
+      assert.equal(cariNama(layar.render(), 'RingkasanHitungan').props.totalMurid, null);
+      layar.bongkar();
+    }
+  });
+
   it('rancangan: kartu besar "N dari M murid", kartu hasil tanpa judul sendiri, "Cara menghitung", kaki 10 dari N murid', async () => {
     const { layar } = siapkan({
       [JALUR.perhatianRingkasan]: jawab({ total_murid: 9, per_jenis: { beruntun: 25 } }),
-      [JALUR.ringkasan]: ringkasanPenuh(),
+      [JALUR.ringkasan]: ringkasanPenuh({ murid: blok({ murid_terdaftar: 20, murid_wajib: 18 }) }),
     });
     await tunggu(layar.klien);
     const pohon = layar.render();
-    assert.equal(cariNama(pohon, 'RingkasanHitungan').props.totalMurid, 8);
+    assert.equal(cariNama(pohon, 'RingkasanHitungan').props.totalMurid, 20);
     assert.equal(cariNama(pohon, 'KartuDashboard').props.tanpaKepala, true);
     assert.ok(cariNama(pohon, 'CaraMenghitung'));
     const kaki = cariNama(pohon, 'KakiDaftar').props;

@@ -33,7 +33,7 @@ const RingkasanHitungan = ({ hitungan: h, totalMurid = null }) => (
       </svg>
       <span className="tx">
         <small>Murid perlu perhatian</small>
-        <b>{tulis(h.total)}<em>{totalMurid ? ` dari ${tulis(totalMurid)} murid` : ' murid'}</em></b>
+        <b>{tulis(h.total)}<em>{Number.isFinite(totalMurid) && totalMurid >= h.total ? ` dari ${tulis(totalMurid)} murid` : ' murid'}</em></b>
         <span><Kalimat h={h} /></span>
       </span>
     </div>

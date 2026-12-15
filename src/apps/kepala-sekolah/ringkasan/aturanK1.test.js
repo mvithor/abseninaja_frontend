@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { keteranganJumlah, susunPerKelas, susunTren } from '../aturanKepalaSekolah.js';
 import { muridHariIni } from './aturanRingkasan.js';
-import { garisMurid, jumlahHari, persenHadir, susunGabungan, susunHitungan, susunKelas, umurTertua } from './aturanK1.js';
+import { garisMurid, jumlahHari, persenHadir, susunGabungan, susunHitungan, susunKelas, totalMuridUntukHitungan, umurTertua } from './aturanK1.js';
 
 const HARI = { sifat: 'efektif', tanggal: '2026-12-15' };
 
@@ -114,5 +114,19 @@ describe('rata-rata dan pita peringkat guru', () => {
     assert.deepEqual(g.pita.map((p) => p.jumlah), [12, 20, 5, 0]);
     assert.deepEqual(susunGabungan({}), { rata: null, pita: null });
     assert.equal(susunGabungan({ rata_gabungan: null, pita_gabungan: { '90_100': 1 } }).pita[1].jumlah, null);
+  });
+});
+
+describe('"N dari M murid": M hanya bila masuk akal', () => {
+  it('M sah dan tidak kurang dari N dipakai; selain itu tidak ada (jangan "9 dari 8")', () => {
+    assert.equal(totalMuridUntukHitungan({ murid_terdaftar: 20, murid_wajib: 18 }, 9), 20);
+    assert.equal(totalMuridUntukHitungan({ murid_wajib: 9 }, 9), 9, 'sama dengan N masih sah');
+    assert.equal(totalMuridUntukHitungan({ murid_terdaftar: 8 }, 9), null, 'M < N');
+    assert.equal(totalMuridUntukHitungan({ murid_terdaftar: 0 }, 0), null, 'nol');
+    assert.equal(totalMuridUntukHitungan({ status: 'galat', murid_terdaftar: 50 }, 9), null, 'blok galat');
+    assert.equal(totalMuridUntukHitungan({ status: 'belum_diatur' }, 9), null);
+    assert.equal(totalMuridUntukHitungan(null, 9), null);
+    assert.equal(totalMuridUntukHitungan({ murid_terdaftar: '20' }, 9), null, 'bukan angka');
+    assert.equal(totalMuridUntukHitungan({ murid_terdaftar: 20 }, null), null, 'N tidak diketahui');
   });
 });
