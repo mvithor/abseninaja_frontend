@@ -103,6 +103,19 @@ const kosongTeks = (nilai) => nilai === null || nilai === undefined || nilai ===
  * Pesan galat untuk rentang yang WAJIB berpasangan (dua-duanya terisi), atau null bila boleh dikirim.
  * `hariIni` opsional: bila ada, tanggal sesudah hari ini ditolak.
  */
+/**
+ * Rentang "Semester ini": awal semester aktif dari referensi semester sampai hari ini. null bila awalnya tidak diberikan,
+ * belum tiba, atau rentangnya melewati batas Kinerja Guru (rentang tidak dipotong diam-diam supaya labelnya tidak bohong).
+ */
+export function rentangSemester(daftar, hariIni) {
+  const semua = Array.isArray(daftar) ? daftar.filter(adalahObjekBiasa) : [];
+  const aktif = semua.find((s) => s.is_aktif === true) ?? null;
+  const awal = aktif?.tanggal_mulai ?? aktif?.tanggal_awal ?? aktif?.mulai ?? null;
+  if (!adalahYMD(awal) || !adalahYMD(hariIni)) return null;
+  const rentang = { dari: awal, sampai: hariIni };
+  return pesanRentangKinerja(rentang, hariIni) === null ? rentang : null;
+}
+
 export function pesanRentangKinerja({ dari, sampai } = {}, hariIni) {
   if (kosongTeks(dari) || kosongTeks(sampai)) return PESAN_RENTANG.kosong;
   if (!adalahYMD(dari) || !adalahYMD(sampai)) return PESAN_RENTANG.tidakSah;

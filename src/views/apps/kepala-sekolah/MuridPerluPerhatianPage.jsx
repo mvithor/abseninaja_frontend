@@ -164,7 +164,7 @@ export const MuridPerluPerhatianPage = () => {
       {isi && (
         <>
           <p className="kx-sb ph-def">{uraianPerhatian(jenis, daftar.data.meta?.jendela_hari_sekolah ?? undefined)}</p>
-          <div className="ph-tool" style={{ justifyContent: 'flex-end' }}><CaraMenghitung teks={daftar.data.meta?.cara_hitung} /></div>
+          <div className="ph-tool" style={{ justifyContent: 'flex-end', margin: '4px 0 0' }}><CaraMenghitung teks={daftar.data.meta?.cara_hitung} /></div>
         </>
       )}
       {isi && isi.baris.length === 0 && (

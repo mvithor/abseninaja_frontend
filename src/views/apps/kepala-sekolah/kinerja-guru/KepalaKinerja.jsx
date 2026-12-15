@@ -9,7 +9,7 @@ import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { geserTanggal } from 'src/apps/admin-sekolah/sesi/waktu';
 import { opsiPeringkat } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
-import { rentangBawaan, rentangBolehDikirim, susunPeringkat } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
+import { rentangBawaan, rentangBolehDikirim, rentangSemester, susunPeringkat } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { tanggalTampil } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import KontrolRentang from './KontrolRentang';
 import { csvPeringkat, masukanPeringkat } from './aturanStrip';
@@ -21,14 +21,25 @@ const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDra
   const kueri = useQuery(opsiPeringkat({ klien: axiosInstance, userId, masukan: { ...masukanPeringkat(rentang), ...tampil }, hariIni }));
   const isi = kueri.data && !kueri.isError ? susunPeringkat(kueri.data, { jabatanKecil }) : null;
 
+  // Opsional: tanpa awal semester yang sah (atau bila endpoint menolak), pilihan "Semester ini" tidak ada.
+  const semester = useQuery({
+    queryKey: ['kepala-sekolah', userId, 'referensi-semester'],
+    queryFn: async ({ signal }) => (await axiosInstance.get('/api/v1/kepala-sekolah/referensi/semester', { signal }))?.data?.data ?? null,
+    enabled: Boolean(userId),
+    retry: false,
+    staleTime: 600_000,
+  });
+  const rentangSem = rentangSemester(semester.data, hariIni);
   const pasang = (nilai, baru) => { setPeriode(nilai); onUbahDraf(baru); onRentang(baru); };
   const pilih = (nilai) => {
     if (nilai === 'khusus') { setDialog(true); return; }
+    if (nilai === 'semester') { pasang(nilai, rentangSem); return; }
     pasang(nilai, nilai === '30' ? { dari: geserTanggal(hariIni, -29), sampai: hariIni } : rentangBawaan(hariIni));
   };
   const opsi = [
     { nilai: 'bulan', teks: 'Bulan berjalan' },
     { nilai: '30', teks: '30 hari terakhir' },
+    ...(rentangSem ? [{ nilai: 'semester', teks: 'Semester ini' }] : []),
     { nilai: 'khusus', teks: periode === 'khusus' ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : 'Rentang khusus...' },
   ].map((o) => ({ ...o, dipilih: o.nilai === periode }));
   const unduh = () => picuUnduhBlob(
