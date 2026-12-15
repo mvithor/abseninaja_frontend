@@ -2,7 +2,7 @@
 // hasil tersimpan tidak tampil bersama audit gagal, tombol coba lagi terkunci oleh tenggat, kontrol rentang, dan pagar
 // persona serta privasi. Memakai QueryClient dan QueryObserver NYATA dengan klien HTTP tiruan; komponen anak tidak
 // dijalankan, prop yang diterimanya dibaca dan dipanggil.
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
-import { geserHari, hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
+import { geserHari } from '../../../apps/agenda-akademik/aturanAgenda.js';
 import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js';
 import { susunPeringkat } from '../../../apps/kepala-sekolah/aturanKinerjaGuru.js';
 
@@ -25,11 +25,11 @@ before(async () => {
       tabPerangkat: 'src/views/apps/kepala-sekolah/kinerja-guru/TabPerangkatAjar.jsx',
       tabTugas: 'src/views/apps/kepala-sekolah/kinerja-guru/TabTugasPenilaian.jsx',
       kartuTab: 'src/views/apps/kepala-sekolah/kinerja-guru/KartuTab.jsx',
+      selGuru: 'src/views/apps/kepala-sekolah/kinerja-guru/SelGuru.jsx',
       galatTab: 'src/views/apps/kepala-sekolah/kinerja-guru/GalatTab.jsx',
       kontrol: 'src/views/apps/kepala-sekolah/kinerja-guru/KontrolRentang.jsx',
       kepala: 'src/views/apps/kepala-sekolah/kinerja-guru/KepalaKinerja.jsx',
       cakupan: 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx',
-      bantuan: 'src/apps/kepala-sekolah/aturanKepalaSekolah.js',
       api: 'src/apps/kepala-sekolah/apiKinerjaGuru.js',
       kunci: 'src/utils/hasilTidakPasti.js',
       tenggat: 'src/apps/kepala-sekolah/tenggat.js',
@@ -49,7 +49,11 @@ beforeEach(() => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); m.tenggat.
 
 const USER = 7;
 const ZONA = 'Asia/Jakarta';
-const HARI_INI = hariIniDiZona(ZONA);
+// "Hari ini" TETAP, bukan jam mesin: jam dibekukan (Date) pada 25 Januari 2027 pukul 12.00 WIB, sehingga halaman yang membaca jam
+// dan tanggal contoh di berkas ini selalu sepakat, di mesin bertanggal apa pun.
+const HARI_INI = '2027-01-25';
+before(() => { mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-25T05:00:00Z') }); });
+after(() => { mock.timers.reset(); });
 const galatHttp = (status, data, headers) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data, headers } });
 
 function buatKlien(peta = {}) {
@@ -83,7 +87,10 @@ const tahan = () => {
   return { janji, selesai };
 };
 
-function pasang(komponen, props, { search = '', userId = USER, user = {} } = {}) {
+// `jumlahKueri`: banyaknya useQuery dalam SATU render komponen (kepala halaman: semester dan peringkat).
+function pasang(komponen, props, {
+  search = '', userId = USER, user = {}, jumlahKueri = 1,
+} = {}) {
   const klien = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const pengamat = [];
   const navigasi = [];
@@ -95,7 +102,7 @@ function pasang(komponen, props, { search = '', userId = USER, user = {} } = {})
     location: { pathname: '/dashboard/kepala-sekolah/kinerja-guru', search },
     useQuery: (opsiAsli) => {
       const opsi = { ...opsiAsli, gcTime: Infinity, retry: false };
-      const n = urut % 1;
+      const n = urut % jumlahKueri;
       urut += 1;
       if (!pengamat[n]) {
         pengamat[n] = new QueryObserver(klien, opsi);
@@ -143,7 +150,7 @@ const propsRentang = (ubah = {}) => ({
 describe('dialog "Rentang khusus"', () => {
   it('dibuka tanpa galat: kontrol menerima properti yang dibacanya', async () => {
     buatKlien();
-    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {} }));
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {} }), { jumlahKueri: 2 });
     await tunggu(layar.klien);
     const kontrol = cariNama(layar.render(), 'KontrolRentang').props;
     assert.ok(kontrol.idAwalan, 'idAwalan untuk id isian');
@@ -153,17 +160,70 @@ describe('dialog "Rentang khusus"', () => {
 });
 
 describe('periode dan "Unduh" mengikuti yang tampil', () => {
-  it('tidak ada pilihan "Semester ini" dan tidak ada permintaan referensi semester (semester melewati batas 100 hari)', async () => {
-    const klien = buatKlien({
-      '/api/v1/kepala-sekolah/referensi/semester': jawab([{ is_aktif: true, tanggal_mulai: `${HARI_INI.slice(0, 7)}-01` }]),
-      '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat()),
-    });
-    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: null }));
+  const RINGKASAN_API = '/api/v1/kepala-sekolah/ringkasan';
+  const KEMARIN = geserHari(HARI_INI, -1);
+  const jawabSemester = (mulai, selesai) => ({ data: { data: { semester: { tanggal_mulai: mulai, tanggal_selesai: selesai } }, meta: {} } });
+  const buka = async (semester) => {
+    const klien = buatKlien({ [RINGKASAN_API]: semester, '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat()) });
+    const rentangDipilih = [];
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: (r) => rentangDipilih.push(r), tampil: null }), { jumlahKueri: 2 });
     await tunggu(layar.klien);
-    const opsi = cariNama(layar.render(), 'Dropdown').props.opsi.map((o) => o.teks);
-    assert.deepEqual(opsi.slice(0, 2), ['Bulan berjalan', '30 hari terakhir']);
-    assert.ok(!opsi.includes('Semester ini'));
-    assert.ok(!klien.panggilan.some((p) => p.jalur.includes('referensi/semester')));
+    const dropdown = () => cariNama(layar.render(), 'Dropdown').props;
+    return { klien, layar, rentangDipilih, dropdown };
+  };
+
+  it('pilihan periode: Bulan berjalan, 3 bulan terakhir, Semester ini, Rentang khusus; tanpa 30 hari terakhir', async () => {
+    const { layar, dropdown } = await buka(jawabSemester(geserHari(HARI_INI, -30), geserHari(HARI_INI, 30)));
+    assert.deepEqual(dropdown().opsi.map((o) => o.teks), ['Bulan berjalan', '3 bulan terakhir', 'Semester ini', 'Rentang khusus...']);
+    layar.bongkar();
+  });
+
+  it('memilih periode mengirim rentang yang berakhir kemarin; semester dari tanggal mulainya, dibatasi tanggal selesai', async () => {
+    const mulai = geserHari(HARI_INI, -30);
+    const { layar, rentangDipilih, dropdown } = await buka(jawabSemester(mulai, geserHari(HARI_INI, 30)));
+    dropdown().onPilih('semester');
+    dropdown().onPilih('tiga-bulan');
+    dropdown().onPilih('bulan');
+    assert.deepEqual(rentangDipilih[0], { dari: mulai, sampai: KEMARIN });
+    assert.equal(rentangDipilih[1].sampai, KEMARIN);
+    assert.ok(rentangDipilih[1].dari < KEMARIN && rentangDipilih[1].dari > geserHari(KEMARIN, -95));
+    assert.deepEqual(rentangDipilih[2], { dari: `${HARI_INI.slice(0, 7)}-01`, sampai: HARI_INI.endsWith('-01') ? HARI_INI : KEMARIN });
+    layar.bongkar();
+  });
+
+  it('semester sudah selesai: rentang berhenti di tanggal selesai, bukan kemarin', async () => {
+    const selesai = geserHari(HARI_INI, -5);
+    const { layar, rentangDipilih, dropdown } = await buka(jawabSemester(geserHari(HARI_INI, -100), selesai));
+    dropdown().onPilih('semester');
+    assert.equal(rentangDipilih[0].sampai, selesai);
+    layar.bongkar();
+  });
+
+  it('semester belum mulai atau belum diatur: tidak ada pilihan Semester ini dan tidak ada rentang terbalik yang dikirim', async () => {
+    for (const jawabanRingkasan of [jawabSemester(geserHari(HARI_INI, 5), geserHari(HARI_INI, 120)), { data: { data: { semester: { status: 'belum_diatur', nilai: null } }, meta: {} } }]) {
+      const { klien, layar, rentangDipilih, dropdown } = await buka(jawabanRingkasan);
+      assert.ok(!dropdown().opsi.some((o) => o.teks === 'Semester ini'));
+      dropdown().onPilih('semester');
+      // Memilih pilihan yang tidak ada tidak mengganti rentang sama sekali dan tidak mengirim permintaan dengan rentang terbalik.
+      assert.equal(rentangDipilih.length, 0);
+      const peringkat = klien.panggilan.filter((p) => p.jalur.endsWith('/guru/peringkat'));
+      assert.ok(peringkat.length >= 1);
+      assert.ok(peringkat.every((p) => p.params.dari <= p.params.sampai));
+      layar.bongkar();
+    }
+  });
+
+  it('semester lebih dari 200 hari (202 hari): tidak ada pilihan Semester ini dan memilihnya tidak mengganti rentang', async () => {
+    const { layar, rentangDipilih, dropdown } = await buka(jawabSemester(geserHari(KEMARIN, -201), geserHari(HARI_INI, 60)));
+    assert.deepEqual(dropdown().opsi.map((o) => o.teks), ['Bulan berjalan', '3 bulan terakhir', 'Rentang khusus...']);
+    dropdown().onPilih('semester');
+    assert.equal(rentangDipilih.length, 0);
+    layar.bongkar();
+  });
+
+  it('semester dibaca dengan SATU GET /ringkasan, tidak bertambah menurut jumlah guru atau baris', async () => {
+    const { klien, layar } = await buka(jawabSemester(geserHari(HARI_INI, -30), geserHari(HARI_INI, 30)));
+    assert.equal(klien.panggilan.filter((p) => p.jalur === RINGKASAN_API).length, 1);
     layar.bongkar();
   });
 
@@ -187,13 +247,14 @@ describe('periode dan "Unduh" mengikuti yang tampil', () => {
 
   it('kepala halaman meminta komponen, urutan, dan halaman yang tampil; di tab lain tombolnya menyebut peringkat', async () => {
     const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat()) });
-    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: { komponen: 'keterisian', urutan: 'terendah', halaman: 2 } }));
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: { komponen: 'keterisian', urutan: 'terendah', halaman: 2 } }), { jumlahKueri: 2 });
     await tunggu(layar.klien);
-    assert.deepEqual([klien.panggilan[0].params.komponen, klien.panggilan[0].params.urutan, klien.panggilan[0].params.halaman], ['keterisian', 'terendah', 2]);
+    const peringkat = klien.panggilan.find((p) => p.jalur.endsWith('/guru/peringkat'));
+    assert.deepEqual([peringkat.params.komponen, peringkat.params.urutan, peringkat.params.halaman], ['keterisian', 'terendah', 2]);
     const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button' && /Unduh/.test(teksPohon(e)))[0];
     assert.match(teksPohon(tombol(layar.render())), /^Unduh$/);
     layar.bongkar();
-    const lain = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: null }));
+    const lain = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: null }), { jumlahKueri: 2 });
     await tunggu(lain.klien);
     assert.match(teksPohon(tombol(lain.render())), /Unduh peringkat/);
     lain.bongkar();
@@ -250,7 +311,7 @@ describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
   it('rentang bersama: bawaan bulan berjalan; dipilih di kepala halaman dan sampai ke tab; yang tidak sah tidak diterapkan', () => {
     const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=peringkat' });
     const tab = () => cariNama(layar.render(), 'TabPeringkat').props;
-    assert.deepEqual(tab().rentang, { dari: `${HARI_INI.slice(0, 7)}-01`, sampai: HARI_INI });
+    assert.deepEqual(tab().rentang, { dari: `${HARI_INI.slice(0, 7)}-01`, sampai: HARI_INI.endsWith('-01') ? HARI_INI : geserHari(HARI_INI, -1) });
     cariNama(layar.render(), 'KepalaKinerja').props.onRentang({ dari: '2026-12-01', sampai: '2026-12-05' });
     assert.deepEqual(tab().rentang, { dari: '2026-12-01', sampai: '2026-12-05' });
     assert.match(baca('views/apps/kepala-sekolah/kinerja-guru/KepalaKinerja.jsx'), /if \(rentangBolehDikirim\(draf, hariIni\)\)/);
@@ -343,7 +404,7 @@ describe('tab Peringkat', () => {
     const pohon = layar.render();
     const peringatan = cariSemua(pohon, (e, n) => n === 'Alert' && e.props.severity === 'warning');
     assert.equal(peringatan.length, 1);
-    assert.match(teksPohon(peringatan[0]), /100 hari/);
+    assert.match(teksPohon(peringatan[0]), /200 hari/);
     layar.bongkar();
   });
 
@@ -493,9 +554,9 @@ describe('KontrolRentang', () => {
     assert.equal(tombolTerapkan(render(props({ draf: { dari: '2026-12-01', sampai: '2026-12-05' } }))).props.disabled, false);
   });
 
-  it('rentang 101 hari, terbalik, atau kosong: tombol terkunci dan pesan jelas', () => {
+  it('rentang 201 hari atau lebih, terbalik, atau kosong: tombol terkunci dan pesan jelas', () => {
     [
-      [{ dari: '2026-09-01', sampai: '2026-12-10' }, /100 hari/],
+      [{ dari: '2026-05-01', sampai: '2026-12-14' }, /200 hari/],
       [{ dari: '2026-12-10', sampai: '2026-12-01' }, /tidak boleh sesudah tanggal akhir/],
       [{ dari: '2026-12-01', sampai: null }, /Isi tanggal mulai/],
     ].forEach(([draf, pola]) => {
@@ -510,6 +571,15 @@ describe('KontrolRentang', () => {
     const pohon = render(props({ draf: { dari: '2026-12-01', sampai: '2026-12-05' }, terkunci: true }));
     assert.equal(tombolTerapkan(pohon).props.disabled, true);
     cariSemua(pohon, (_e, n) => n === 'PemilihTanggal').forEach((p) => assert.equal(p.props.disabled, true));
+  });
+});
+
+describe('sel guru: mapel di bawah nama', () => {
+  const kecil = (mapel) => cariSemua(pasang(m.selGuru.SelGuru, { nama: 'Ani', mapel }).render(), (e) => e.type === 'small');
+  it('mapel terisi tampil sebagai baris kedua; kosong berarti tidak ada baris kedua (bukan "-")', () => {
+    assert.deepEqual(kecil('IPA, IPS').map(teksPohon), ['IPA, IPS']);
+    assert.equal(kecil(null).length, 0);
+    assert.equal(kecil(undefined).length, 0);
   });
 });
 
@@ -530,6 +600,26 @@ describe('tab Kepatuhan, Perangkat Ajar, Tugas dan Penilaian', () => {
     const cache = layar.klien.getQueryCache().getAll()[0].state.data;
     const isi = kartu.props.anak(cache.data, cache.meta);
     assert.equal(isi.props.isi.keadaan, 'belum_dicatat');
+    layar.bongkar();
+  });
+
+  it('kepatuhan: hari_berjalan (sejajar data) dipakai untuk hari ini: baris sementara bermapel, satu permintaan', async () => {
+    const hb = {
+      tanggal: HARI_INI, status: 'sementara', zona: ZONA, final_pada: null, jam_final: '19:00',
+      data: [{ guru: { id: 1, nama: 'Ani' }, mapel: ['IPA', 'IPS'], tanggal: HARI_INI, status: 'sementara', slot_wajib: 4, slot_terisi: 3, jurnal_terisi: 1, persen: 75 }],
+    };
+    const klien = buatKlien({
+      '/api/v1/kepala-sekolah/guru/kepatuhan': { data: { data: [], meta: { tanggal: HARI_INI, status: 'belum_dicatat' }, hari_berjalan: hb } },
+    });
+    const layar = pasang(m.tabKepatuhan.default, { userId: USER, hariIni: HARI_INI });
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.length, 1);
+    const kartu = cariNama(layar.render(), 'KartuTab');
+    const cache = layar.klien.getQueryCache().getAll()[0].state.data;
+    const isi = kartu.props.anak(cache.data, cache.meta, cache).props.isi;
+    assert.equal(isi.keadaan, 'ok');
+    assert.equal(isi.sementara, true);
+    assert.deepEqual(isi.baris.map((b) => [b.nama, b.mapel, b.teksAbsensi, b.penanda]), [['Ani', 'IPA, IPS', '3/4', 'Belum final']]);
     layar.bongkar();
   });
 
@@ -788,12 +878,6 @@ describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
     assert.equal(cariNama(layar.render(), 'GalatTab').props.jabatanKecil, 'kepala madrasah');
     layar.bongkar();
   });
-
-  it('Bantuan: definisi peringkat guru dan izin memakai kepala madrasah untuk MI, MTs, MA', () => {
-    const madrasah = m.bantuan.definisiBantuan('kepala madrasah');
-    assert.equal(madrasah.find((d) => d.kunci === 'peringkat-guru').isi, 'Peringkat kinerja administrasi guru tersedia khusus untuk kepala madrasah di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.');
-    assert.doesNotMatch(madrasah.map((d) => d.isi).join(' '), /kepala sekolah/);
-  });
 });
 
 describe('CakupanTidakTerverifikasi', () => {
@@ -904,7 +988,6 @@ describe('pagar: persona kepala sekolah saja, privasi, tanpa ekspor', () => {
     assert.match(jabatan, /from '\.\.\/\.\.\/utils\/sekolahSesi\.js'/);
     assert.match(jabatan, /labelJabatanKepalaKecil/);
     assert.doesNotMatch(jabatan.replace(/\/\/.*$/gm, ''), /'Kepala (Sekolah|Madrasah)'|'kepala (sekolah|madrasah)'/);
-    assert.match(baca('apps/kepala-sekolah/aturanKepalaSekolah.js'), /\$\{jabatanKecil\} di halaman Kinerja Guru/);
   });
 
   it('URL hanya memuat tab: tidak ada nama atau peringkat guru di jalur navigasi', () => {

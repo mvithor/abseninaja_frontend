@@ -11,14 +11,17 @@ import GalatTab from './GalatTab';
  *   (Perangkat Ajar) menampilkannya di kartu ini, jadi 400 tidak pernah menghasilkan kartu tanpa pesan.
  * - Hasil tersimpan TIDAK ditampilkan bersama galat yang menandainya tidak aman (audit gagal tertutup, akses dicabut,
  *   sesi berakhir, konteks berubah). Pada galat lain hasil tersimpan tetap tampil dengan pernyataan bahwa pembaruan terakhir gagal.
+ * - `pesanTidakAktif`: kueri nonaktif (mis. rentang tidak sah) tidak memuat, tidak galat, dan tidak berisi; kartu tidak boleh
+ *   kosong, jadi pesan ini tampil sebagai gantinya.
  * - `cakupan`: cakupan tenggat endpoint tab ini (tombol Coba lagi terkunci selama Retry-After endpoint ini).
  */
 const KartuTab = ({
-  judul, sub, kueri, aksi, tinggiMuat = 160, anak, cakupan, kontrolDiTab = false, refJudul, jabatanKecil,
+  judul, sub, kueri, aksi, tinggiMuat = 160, anak, cakupan, kontrolDiTab = false, refJudul, jabatanKecil, pesanTidakAktif = null,
 }) => {
   const info = infoGalatKinerja(kueri);
   const diKontrol = Boolean(info) && info.letak === 'kontrol' && kontrolDiTab;
   const galatHasil = info && !diKontrol ? info : null;
+  const nonaktif = Boolean(pesanTidakAktif) && !kueri.data && !kueri.isError && !kueri.isLoading && kueri.fetchStatus === 'idle';
   const bolehTampil = Boolean(kueri.data) && (!info || diKontrol || info.dataLamaAman);
   return (
     <KartuDashboard
@@ -30,9 +33,10 @@ const KartuTab = ({
       tinggiMuat={tinggiMuat}
       refJudul={refJudul}
     >
+      {nonaktif && <Alert severity="warning">{pesanTidakAktif}</Alert>}
       {galatHasil && <GalatTab info={galatHasil} onUlang={() => kueri.refetch()} memuat={kueri.isFetching} cakupan={cakupan} jabatanKecil={jabatanKecil} />}
       {galatHasil && bolehTampil && <Alert severity="warning" sx={{ mb: 1.5 }}>{PESAN_HASIL_TERSIMPAN}</Alert>}
-      {bolehTampil && anak(kueri.data.data, kueri.data.meta)}
+      {bolehTampil && anak(kueri.data.data, kueri.data.meta, kueri.data)}
     </KartuDashboard>
   );
 };
@@ -48,6 +52,7 @@ KartuTab.propTypes = {
   kontrolDiTab: PropTypes.bool,
   refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   jabatanKecil: PropTypes.string,
+  pesanTidakAktif: PropTypes.string,
 };
 
 export default KartuTab;

@@ -2,10 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BATAS_TANGGAL, HARI_RENTANG_MAKS, KELAS_KOSONG, MAKS_PERLU_PERHATIAN, NAMA_MURID_KOSONG, PESAN_TANGGAL, STATUS_MURID,
-  adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, kumpulCaraHitung, keadaanBlok, keteranganJumlah, labelHari,
+  adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, keadaanBlok, keteranganJumlah, labelHari,
   labelKodeCatatan, labelPekanEfektif, labelSemester, labelStatusTindakLanjut, metaKartu, namaGelombang, namaPeriode, paramPerhatian,
   pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian, uraianPerhatian,
-  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, definisiBantuan, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN, TIDAK_DITAMPILKAN,
+  PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian,
   susunKehadiranHariIni, susunPerKelas, susunPerluPerhatian, susunPmb, susunRiwayat, susunTren, tanggalDariWaktu, teksDiperbarui,
 } from './aturanKepalaSekolah.js';
 
@@ -547,31 +547,6 @@ describe('PMB', () => {
   });
 });
 
-describe('bantuan: penjelasan dari cache', () => {
-  it('mengambil cara hitung dari jawaban yang sudah dimuat dan membiarkan sisanya kosong', () => {
-    const topik = kumpulCaraHitung([
-      [['kepala-sekolah', 7, 'ringkasan'], { data: { hari: { sumber: 'POLA', cara_hitung: 'Hari efektif' }, bk: { sumber: 'Pengaduan BK', cara_hitung: 'Jumlah pengaduan' } }, meta: { sumber: 'Kalender sekolah' } }],
-      [['kepala-sekolah', 7, 'tren', 7], { data: [], meta: { sumber: 'Absensi', cara_hitung: 'Satu catatan per murid' } }],
-      [['kepala-sekolah', 7, 'perlu-perhatian', 'tinggi', null, null, 25, 1], { data: [], meta: { sumber: 'Absensi', cara_hitung: 'Persentase alpa' } }],
-      [['kepala-sekolah', 7, 'riwayat', 4021, 1], { data: [], meta: { cara_hitung: 'tidak dipakai' } }],
-    ]);
-    const cari = (k) => topik.find((t) => t.kunci === k);
-    assert.equal(cari('hari').cara, 'Hari efektif');
-    assert.equal(cari('hari').sumber, 'Kalender sekolah');
-    assert.equal(cari('bk').cara, 'Jumlah pengaduan');
-    assert.equal(cari('tren').cara, 'Satu catatan per murid');
-    assert.equal(cari('tinggi').cara, 'Persentase alpa');
-    assert.equal(cari('beruntun').cara, null);
-    assert.equal(cari('pmb').cara, null);
-  });
-
-  it('cache kosong: semua topik tetap ada tanpa penjelasan', () => {
-    const topik = kumpulCaraHitung([]);
-    assert.ok(topik.length >= 10);
-    assert.ok(topik.every((t) => t.cara === null));
-  });
-});
-
 describe('warna status kanonik', () => {
   it('hanya jalur palet tema yang sudah ada', () => {
     const palet = {
@@ -631,42 +606,6 @@ describe('meta kartu Perlu perhatian dan galat kepala Ringkasan', () => {
     assert.deepEqual(blokKepalaGalat({ pekan_efektif: { status: 'galat' } }).map((b) => b.label), ['Pekan efektif']);
     assert.deepEqual(blokKepalaGalat({ hari: {}, semester: { status: 'belum_diatur' } }), []);
     assert.deepEqual(blokKepalaGalat(undefined), []);
-  });
-});
-
-describe('teks Bantuan', () => {
-  it('peringkat guru: definisi Bantuan menjelaskan halaman Kinerja Guru, bukan lagi "belum tersedia"', () => {
-    const d = DEFINISI_BANTUAN.find((x) => x.kunci === 'peringkat-guru');
-    assert.equal(d.judul, 'Peringkat guru');
-    assert.equal(d.isi, 'Peringkat kinerja administrasi guru tersedia khusus untuk kepala sekolah di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.');
-    assert.equal(TIDAK_DITAMPILKAN.some((t) => /Peringkat guru/.test(t)), false);
-    assert.equal(TIDAK_DITAMPILKAN.some((t) => /belum tersedia/.test(t)), false);
-  });
-
-  it('tidak menyatakan akhir pekan tidak dihitung; mengikuti hari yang menandai alpa menurut kalender sekolah', () => {
-    const semua = DEFINISI_BANTUAN.map((d) => d.isi).join(' ');
-    assert.doesNotMatch(semua, /akhir pekan[^.]*tidak dihitung/i);
-    assert.doesNotMatch(semua, /Akhir pekan dan libur tidak dihitung/);
-    const hariSekolah = DEFINISI_BANTUAN.find((d) => d.kunci === 'hari-sekolah').isi;
-    assert.match(hariSekolah, /menandai alpa menurut kalender sekolah/);
-    assert.match(hariSekolah, /Sabtu atau Minggu/);
-  });
-});
-
-describe('definisiBantuan menurut jabatan (SS-W)', () => {
-  it('bawaan sama dengan DEFINISI_BANTUAN dan menyebut kepala sekolah', () => {
-    assert.deepEqual(definisiBantuan(), DEFINISI_BANTUAN);
-    assert.match(DEFINISI_BANTUAN.find((d) => d.kunci === 'izin').isi, /kepala sekolah tidak memutus izin di sini\./);
-  });
-
-  it('madrasah memakai kepala madrasah; hanya kalimat jabatan yang berubah', () => {
-    const madrasah = definisiBantuan('kepala madrasah');
-    assert.match(madrasah.find((d) => d.kunci === 'izin').isi, /Keputusan ada di admin sekolah; kepala madrasah tidak memutus izin di sini\./);
-    assert.doesNotMatch(madrasah.map((d) => d.isi).join(' '), /kepala sekolah/);
-    assert.deepEqual(madrasah.map((d) => d.kunci), DEFINISI_BANTUAN.map((d) => d.kunci));
-    // Dua kalimat memuat jabatan: izin menunggu dan peringkat guru (DK-B).
-    assert.match(madrasah.find((d) => d.kunci === 'peringkat-guru').isi, /khusus untuk kepala madrasah di halaman Kinerja Guru\./);
-    madrasah.filter((d) => d.kunci !== 'izin' && d.kunci !== 'peringkat-guru').forEach((d) => assert.equal(d.isi, DEFINISI_BANTUAN.find((x) => x.kunci === d.kunci).isi));
   });
 });
 

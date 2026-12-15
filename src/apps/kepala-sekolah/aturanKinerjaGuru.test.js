@@ -52,14 +52,14 @@ describe('tab dari URL', () => {
 });
 
 describe('validasi rentang di sisi klien', () => {
-  it('rentang sah: sampai 100 hari inklusif', () => {
+  it('rentang sah: sampai 200 hari inklusif', () => {
     assert.equal(pesanRentangKinerja({ dari: '2026-12-01', sampai: '2026-12-10' }, '2026-12-12'), null);
-    assert.equal(pesanRentangKinerja({ dari: '2026-09-01', sampai: '2026-12-09' }), null);
+    assert.equal(pesanRentangKinerja({ dari: '2026-06-01', sampai: '2026-12-17' }), null);
   });
 
-  it('lebih dari 100 hari ditolak', () => {
-    assert.equal(pesanRentangKinerja({ dari: '2026-09-01', sampai: '2026-12-10' }), PESAN_RENTANG.terlaluPanjang);
-    assert.match(PESAN_RENTANG.terlaluPanjang, /100 hari/);
+  it('lebih dari 200 hari ditolak', () => {
+    assert.equal(pesanRentangKinerja({ dari: '2026-06-01', sampai: '2026-12-18' }), PESAN_RENTANG.terlaluPanjang);
+    assert.match(PESAN_RENTANG.terlaluPanjang, /200 hari/);
   });
 
   it('dari sesudah sampai ditolak', () => {
@@ -75,8 +75,8 @@ describe('validasi rentang di sisi klien', () => {
     assert.equal(pesanRentangKinerja({ dari: '2026-12-01', sampai: '2026-12-13' }, '2026-12-12'), PESAN_RENTANG.depan);
   });
 
-  it('rentang bawaan: awal bulan berjalan sampai hari ini', () => {
-    assert.deepEqual(rentangBawaan('2026-12-12'), { dari: '2026-12-01', sampai: '2026-12-12' });
+  it('rentang bawaan: awal bulan berjalan sampai kemarin (tanggal 1: sampai hari ini, server menjawab periode kosong)', () => {
+    assert.deepEqual(rentangBawaan('2026-12-12'), { dari: '2026-12-01', sampai: '2026-12-11' });
     assert.deepEqual(rentangBawaan('2026-12-01'), { dari: '2026-12-01', sampai: '2026-12-01' });
     assert.deepEqual(rentangBawaan(null), { dari: null, sampai: null });
   });

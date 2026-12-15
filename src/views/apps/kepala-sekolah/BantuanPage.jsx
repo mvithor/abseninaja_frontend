@@ -1,36 +1,35 @@
-// Bantuan dan Sumber Data menurut rancangan (teksnya teks web, bukan contoh rancangan): halaman statis. Penjelasan `cara_hitung` dari server diambil dari jawaban
-// yang SUDAH ada di cache; halaman ini tidak memanggil server.
-import { useQueryClient } from '@tanstack/react-query';
-import PropTypes from 'prop-types';
-import { Box, Typography } from '@mui/material';
+// Bantuan dan Sumber Data menurut rancangan (fungsi hb*): semua teks dari GET /bantuan, satu permintaan. Kotak cari menyaring judul
+// dan arti di klien dari jawaban yang sama, tanpa permintaan baru. Angka bacaan mesin (`data.angka`) tidak punya tempat tampil di
+// rancangan; ia dibaca dari server, bukan ditulis ulang di web.
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import axiosInstance from 'src/utils/axiosInstance';
+import { OPSI_KUERI, ambilBantuan, kunciBantuan, pesanGalatKueri } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
+import { saringBantuan, susunBantuan } from 'src/apps/kepala-sekolah/aturanBantuan';
+import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
-import { kunciKepsek } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
-import {
-  TIDAK_DITAMPILKAN, definisiBantuan, kumpulCaraHitung,
-} from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
-import { usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
+import KelompokBantuan from 'src/views/apps/kepala-sekolah/bantuan/KelompokBantuan';
+import DaftarIsiBantuan from 'src/views/apps/kepala-sekolah/bantuan/DaftarIsiBantuan';
 import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/pg.css';
 import 'src/apps/kepala-sekolah/desain/hb.css';
-
-const BELUM_DIMUAT = 'Belum dimuat. Buka layar terkait agar penjelasan dari server tampil di sini.';
-
-const DAFTAR_BAGIAN = [
-  ['bantuan-angka', 'Arti setiap angka'], ['bantuan-definisi', 'Definisi singkat'], ['bantuan-tidak', 'Yang sengaja tidak ditampilkan'],
-];
-
-const Bagian = ({ id, judul, children }) => (
-  <section className="kt hb-main" aria-labelledby={id}>
-    <div className="kx-hd"><Typography id={id} component="h2">{judul}</Typography></div>
-    {children}
-  </section>
-);
-Bagian.propTypes = { id: PropTypes.string.isRequired, judul: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
 
 export const BantuanPage = () => {
   const { userId, jabatanKecil } = usePenggunaKepsek();
-  const queryClient = useQueryClient();
-  // Membaca cache tanpa memicu pengambilan data.
-  const topik = kumpulCaraHitung(userId ? queryClient.getQueriesData({ queryKey: kunciKepsek(userId) }) : []);
+  const [kata, setKata] = useState('');
+  const bantuan = useQuery({
+    queryKey: kunciBantuan(userId),
+    queryFn: ({ signal }) => ambilBantuan(axiosInstance, signal),
+    enabled: Boolean(userId),
+    ...OPSI_KUERI,
+  });
+  useArahkanBilaTerlarang(bantuan.error);
+  const isi = bantuan.data ? susunBantuan(bantuan.data) : null;
+  const kelompok = isi ? saringBantuan(isi.kelompok, kata) : [];
+  const galat = pesanGalatKueri(bantuan);
 
   return (
     <HalamanKepsek judul="Bantuan dan Sumber Data" keterangan={`Arti angka dan asal data dashboard ${jabatanKecil}`}>
@@ -42,49 +41,39 @@ export const BantuanPage = () => {
           </div>
         </div>
 
-        <div className="hb-b">
-          <Box sx={{ display: 'grid', gap: '24px', minWidth: 0 }}>
-            <Bagian id="bantuan-angka" judul="Arti setiap angka">
-              <dl style={{ margin: 0 }}>
-                {topik.map((t) => (
-                  <div className="hb-en" key={t.kunci}>
-                    <Typography component="dt" variant="subtitle2" fontWeight={600}>{t.judul}</Typography>
-                    <Typography component="dd" variant="body2" sx={{ m: 0 }}>{t.cara ?? BELUM_DIMUAT}</Typography>
-                    {t.sumber && (
-                      <Typography component="dd" variant="caption" color="text.secondary" sx={{ m: 0, display: 'block' }}>
-                        {`Sumber: ${t.sumber}`}
-                      </Typography>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            </Bagian>
-
-            <Bagian id="bantuan-definisi" judul="Definisi singkat">
-              <dl style={{ margin: 0 }}>
-                {definisiBantuan(jabatanKecil).map((d) => (
-                  <div className="hb-en" key={d.kunci}>
-                    <Typography component="dt" variant="subtitle2" fontWeight={600}>{d.judul}</Typography>
-                    <Typography component="dd" variant="body2" sx={{ m: 0 }}>{d.isi}</Typography>
-                  </div>
-                ))}
-              </dl>
-            </Bagian>
-
-            <Bagian id="bantuan-tidak" judul="Yang sengaja tidak ditampilkan">
-              <Box component="ul" sx={{ m: 0, pl: 2.5, display: 'grid', gap: 1 }}>
-                {TIDAK_DITAMPILKAN.map((teks) => <Typography key={teks} component="li" variant="body2">{teks}</Typography>)}
-              </Box>
-            </Bagian>
-          </Box>
-
-          <aside className="hb-toc" aria-label="Di halaman ini">
-            <div className="kt">
-              <b>Di halaman ini</b>
-              <ul>{DAFTAR_BAGIAN.map(([id, judul]) => <li key={id}><a href={`#${id}`}>{judul}</a></li>)}</ul>
-            </div>
-          </aside>
+        <div className="hb-sr">
+          <label className="pg-q" htmlFor="cari-bantuan">
+            <span className="vh">Cari istilah atau angka</span>
+            <Ikon nama="cari" s={18} w={1.8} />
+            <input type="search" id="cari-bantuan" placeholder="Cari istilah atau angka" autoComplete="off" value={kata} onChange={(e) => setKata(e.target.value)} />
+          </label>
+          {isi?.diperbarui && <span className="hb-upd">{isi.diperbarui}</span>}
         </div>
+
+        {bantuan.isLoading && (
+          <div className="hb-sk">
+            {[0, 1, 2, 3].map((n) => <span key={n} className="sk" style={{ height: 84, borderRadius: 12 }} />)}
+          </div>
+        )}
+        {!bantuan.isLoading && galat && !isi && (
+          <section className="kt"><GalatKp judul="Bantuan belum bisa dimuat" pesan={galat} onUlang={() => bantuan.refetch()} /></section>
+        )}
+        {isi && kelompok.length === 0 && (
+          <section className="kt hb-main">
+            <div className="kx-ok">
+              <span className="ico"><Ikon nama="users" s={22} w={1.8} /></span>
+              <b>{kata.trim() ? `Tidak ada yang cocok dengan "${kata.trim()}"` : 'Belum ada teks bantuan.'}</b>
+              {kata.trim() && <span>Coba kata lain, misalnya nama halaman atau nama angka.</span>}
+              {kata.trim() && <button type="button" className="kx-lk" onClick={() => setKata('')}>Hapus pencarian</button>}
+            </div>
+          </section>
+        )}
+        {isi && kelompok.length > 0 && (
+          <div className="hb-b">
+            <div className="hb-art"><KelompokBantuan kelompok={kelompok} kata={kata.trim()} /></div>
+            <DaftarIsiBantuan kelompok={kelompok} kata={kata.trim()} />
+          </div>
+        )}
       </div>
     </HalamanKepsek>
   );

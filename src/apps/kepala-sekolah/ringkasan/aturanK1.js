@@ -1,5 +1,6 @@
 // Aturan bidang K1: persen murid, garis 7 titik, rincian per kelas, dan umur izin. Null tetap null, tidak menjadi nol.
 import { belumAdaCatatan, keadaanBlok, tanggalDariWaktu } from '../aturanKepalaSekolah.js';
+import { detikDariJam, detikDiZona, tanggalDiZona } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
 
@@ -14,11 +15,57 @@ export const jendelaHari = (metaHitungan, metaDaftar) => (
 
 export const TITIK_GARIS = 7;
 
+/**
+ * Hari yang dihitung sudah final (aturan yang sama dengan dasbor admin: waktu hitung server menurut zona sekolah melewati
+ * jam batas). Selama hari berjalan selisih "dari kemarin" tidak tampil. Jam batas = `angka.jam_final` dari GET /bantuan;
+ * jam perangkat tidak dipakai. Tanpa jam atau waktu hitung yang sah: belum final.
+ */
+export function hariSudahFinal({ diperbaruiPada, zona, tanggal, jamFinal }) {
+  const batas = detikDariJam(jamFinal);
+  const dihitung = typeof diperbaruiPada === 'string' && diperbaruiPada.trim() !== '' ? new Date(diperbaruiPada) : null;
+  if (batas === null || !dihitung || Number.isNaN(dihitung.getTime()) || !tanggal) return false;
+  const harinya = tanggalDiZona(zona, dihitung);
+  if (harinya !== tanggal) return harinya > tanggal;
+  return detikDiZona(zona, dihitung) >= batas;
+}
+
 /** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */
 export function garisMurid(titik, hariIni, persenHariIni) {
   const lalu = (titik ?? [])
     .filter((t) => !t.libur && !t.tanpaData && t.tanggal < hariIni)
     .map((t) => ({ tanggal: t.tanggal, persen: persenHadir(t.hadir, t.total) }))
+    .filter((t) => t.persen !== null);
+  const sebelum = lalu.at(-1) ?? null;
+  const ada = Number.isFinite(persenHariIni);
+  return {
+    nilai: [...lalu.map((t) => t.persen), ...(ada ? [persenHariIni] : [])].slice(-TITIK_GARIS),
+    selisih: ada && sebelum ? satuDesimal(persenHariIni - sebelum.persen) : null,
+    sebelum: sebelum?.tanggal ?? null,
+    terakhir: sebelum?.persen ?? null,
+  };
+}
+
+const jumlahBlok = (blok, kunci) => (Number.isFinite(blok?.[kunci]) ? blok[kunci] : 0);
+
+/**
+ * Persen guru dan staf hadir pada satu titik GET /kehadiran-pegawai/tren. `hadir` server TIDAK memuat terlambat, jadi
+ * terlambat ditambahkan. Hari libur (angka null), tanpa jam wajib, atau seluruhnya belum tercatat: null (bukan 0%).
+ */
+export function persenHadirPegawai(titik) {
+  if (!titik || titik.libur) return null;
+  const blok = [titik.guru, titik.staf];
+  const wajib = blok.reduce((s, b) => s + jumlahBlok(b, 'wajib'), 0);
+  const belum = blok.reduce((s, b) => s + jumlahBlok(b, 'belum_tercatat'), 0);
+  if (wajib <= 0 || belum >= wajib) return null;
+  const hadir = blok.reduce((s, b) => s + jumlahBlok(b, 'hadir') + jumlahBlok(b, 'terlambat'), 0);
+  return satuDesimal((hadir / wajib) * 100);
+}
+
+/** `titik` mentah dari tren pegawai. Titik hari ini memakai angka kartu agar keduanya sama (sama dengan `garisMurid`). */
+export function garisPegawai(titik, hariIni, persenHariIni) {
+  const lalu = (Array.isArray(titik) ? titik : [])
+    .filter((t) => t && t.tanggal < hariIni)
+    .map((t) => ({ tanggal: t.tanggal, persen: persenHadirPegawai(t) }))
     .filter((t) => t.persen !== null);
   const sebelum = lalu.at(-1) ?? null;
   const ada = Number.isFinite(persenHariIni);

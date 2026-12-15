@@ -4,13 +4,14 @@ import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import 'src/apps/kepala-sekolah/desain/kg.css';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 
-export const SelGuru = ({ nama }) => (
+/** `mapel`: teks mapel di bawah nama (rancangan: `<small>`); null berarti tidak ada baris kedua. */
+export const SelGuru = ({ nama, mapel = null }) => (
   <span className="who" role="cell">
     <span className="ph-av" aria-hidden="true">{inisialNama(nama)}</span>
-    <span><b title={nama}>{nama}</b></span>
+    <span><b title={nama}>{nama}</b>{mapel && <small>{mapel}</small>}</span>
   </span>
 );
-SelGuru.propTypes = { nama: PropTypes.string.isRequired };
+SelGuru.propTypes = { nama: PropTypes.string.isRequired, mapel: PropTypes.string };
 
 /** `nada`: '' (baik), 'w' (perlu dipantau), 'r' (rendah). */
 export const Bilah = ({ persen, nada = '' }) => (

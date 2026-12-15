@@ -4,7 +4,7 @@ import {
   DASAR, JALUR, JEDA_BAWAAN_DETIK, PESAN_AUDIT_TIDAK_TERSEDIA, PESAN_BENTUK_ASING, PESAN_HASIL_TIDAK_PASTI, PESAN_MUAT_GAGAL,
   PESAN_SIBUK, PESAN_SIMPAN_GAGAL, PESAN_TANPA_AKSES, PESAN_TERLALU_BANYAK, ambilPerKelas, ambilPerhatian, ambilPmb, ambilRingkasan,
   JEDA_OTOMATIS_MAKS_DETIK, LIMIT_RIWAYAT, OPSI_KUERI, OPSI_KUERI_NAMA, ambilRiwayat, ambilTren, bacaGalat, bacaGalatTulis, detikTunggu, jedaUlang, kirimTindakLanjut, kunciDaftarPerhatian, kunciKepsek,
-  kunciPerKelas, kunciPerhatian, kunciPmb, kunciRingkasan, kunciRiwayat, kunciRiwayatMurid, kunciTren, pesanGalatKueri, ulangiMuat,
+  kunciBantuan, kunciPerKelas, kunciPerhatian, kunciPmb, kunciRingkasan, kunciRiwayat, kunciRiwayatMurid, kunciTren, pesanGalatKueri, ulangiMuat,
 } from './apiKepalaSekolah.js';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
@@ -31,6 +31,11 @@ describe('kunci kueri memuat pengguna dan semua parameter', () => {
       kunciPerhatian(7, { jenis: 'tinggi' }), kunciRiwayat(7, 4021, 1), kunciRiwayatMurid(7, 4021),
     ];
     daftar.forEach((kunci) => assert.deepEqual(kunci.slice(0, 2), ['kepala-sekolah', 7]));
+  });
+
+  it('kunci baru K3 (bantuan) memuat pengguna; pemisahan sekolah pada sesi yang sama oleh bersihkanCachePrivat, sama seperti kunci tetangganya', () => {
+    assert.deepEqual(kunciBantuan(7).slice(0, 2), ['kepala-sekolah', 7]);
+    assert.notDeepEqual(kunciBantuan(7), kunciBantuan(8));
   });
 
   it('pengguna berbeda tidak berbagi kunci', () => {
@@ -589,3 +594,53 @@ describe('jeda panjang tidak meninggalkan pencatat waktu (temuan 15)', () => {
     penyimpanTenggat.bersihkan();
   });
 });
+
+describe('503 DASHBOARD_SIBUK pada bacaan berat PMB (tinjauan K3)', () => {
+  const sibuk = (detik = 30) => galatHttp(503, { kode: 'DASHBOARD_SIBUK', msg: 'Sibuk.' }, { 'retry-after': String(detik) });
+  const klienGagal = (galat) => ({ get: async () => { throw galat; }, post: async () => ({ data: { data: { id: 1 }, meta: {} } }) });
+
+  it('dicatat ke cakupan PMB (bacaan), bukan cakupan tulis; penulisan tindak lanjut tidak terkunci', async () => {
+    penyimpanTenggat.bersihkan();
+    await assert.rejects(ambilPmb(klienGagal(sibuk(30))));
+    assert.ok(penyimpanTenggat.sisaDetik(CAKUPAN.pmb) > 0);
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.tulis), 0);
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.semua), 0);
+    // Menulis tindak lanjut murid tetap dikirim.
+    const tulis = await kirimTindakLanjut(klienGagal(sibuk()), 4021, { status: 'SELESAI' });
+    assert.equal(tulis.data.id, 1);
+    penyimpanTenggat.bersihkan();
+  });
+
+  it('selama tenggat PMB, bacaan PMB berikutnya tidak mengirim permintaan; bacaan lain tetap jalan', async () => {
+    penyimpanTenggat.bersihkan();
+    await assert.rejects(ambilPmb(klienGagal(sibuk(30))));
+    const k = klienTiruan(() => ({ data: { data: null, meta: {} } }));
+    await assert.rejects(ambilPmb(k), (e) => e.info?.tunggu > 0 && e.info.status === 429);
+    assert.equal(k.panggilan.length, 0);
+    await ambilRingkasan(klienTiruan(() => ({ data: { data: {}, meta: {} } })));
+    penyimpanTenggat.bersihkan();
+  });
+
+  it('bacaan lain yang menerima 503 sibuk tidak lagi mengunci penulisan tindak lanjut', async () => {
+    penyimpanTenggat.bersihkan();
+    await assert.rejects(ambilRingkasan(klienGagal(sibuk(30))));
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.tulis), 0);
+    penyimpanTenggat.bersihkan();
+  });
+
+  it('penulisan yang menerima 503 sibuk tetap mengunci penulisan (perilaku lama)', async () => {
+    penyimpanTenggat.bersihkan();
+    await assert.rejects(kirimTindakLanjut({ post: async () => { throw sibuk(20); } }, 4021, { status: 'SELESAI' }));
+    assert.ok(penyimpanTenggat.sisaDetik(CAKUPAN.tulis) > 0);
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.pmb), 0);
+    penyimpanTenggat.bersihkan();
+  });
+
+  it('429 pada PMB tetap tenggat bersama semua bacaan', async () => {
+    penyimpanTenggat.bersihkan();
+    await assert.rejects(ambilPmb(klienGagal(galatHttp(429, {}, { 'retry-after': '20' }))));
+    assert.ok(penyimpanTenggat.sisaDetik(CAKUPAN.semua) > 0);
+    penyimpanTenggat.bersihkan();
+  });
+});
+

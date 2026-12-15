@@ -12,7 +12,7 @@ import {
   CAKUPAN_KINERJA, infoGalatKinerja, opsiPeringkat,
 } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import {
-  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, komponenTampil, susunPeringkat, urutanAman,
+  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, komponenTampil, pesanRentangKinerja, susunPeringkat, urutanAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
@@ -58,7 +58,10 @@ const DaftarKartu = ({ baris, selalu = false }) => (
     {baris.map((b, urut) => (
       <Box component="li" key={`${b.nama}-${urut}`} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 1 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'baseline' }}>
-          <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
+          <Box>
+            <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
+            {b.mapel && <Typography variant="caption" color="text.secondary" display="block">{b.mapel}</Typography>}
+          </Box>
           <Typography variant="body2" sx={{ flexShrink: 0 }}>{`Peringkat: ${b.teksPeringkat}`}</Typography>
         </Box>
         <SelStatus baris={b} />
@@ -100,6 +103,7 @@ const TabelPeringkat = ({ isi, onBuka }) => (
             <TableCell align="center"><span className="kg-rk">{b.status === 'terperingkat' ? b.teksPeringkat : '-'}</span></TableCell>
             <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
               <Typography component="span" variant="body2">{b.nama}</Typography>
+              {b.status === 'terperingkat' && b.mapel && <Typography variant="caption" color="text.secondary" display="block">{b.mapel}</Typography>}
               {b.status !== 'terperingkat' && <SelStatus baris={b} />}
             </TableCell>
             <TableCell align="center"><NilaiGabungan gabungan={b.gabungan} /></TableCell>
@@ -236,6 +240,7 @@ const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil, onTampil }) => {
     <Box ref={wadah}>
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
+        pesanTidakAktif={pesanRentangKinerja(rentang, hariIni)}
         judul="Peringkat guru"
         sub="Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final."
         aksi={(

@@ -40,6 +40,36 @@ export function hitungPegawai(daftar) {
   });
 }
 
+/** Terlambat sebanyak ini atau lebih dalam jendela server dihitung "terlambat berulang" (angka rancangan). */
+export const AMBANG_TERLAMBAT_BERULANG = 3;
+const JENDELA_TERLAMBAT_BAWAAN = 14;
+const urutNama = (a, b) => String(a.nama).localeCompare(String(b.nama), 'id');
+
+/** Jawaban GET /kehadiran-pegawai/terlambat: pegawai yang terlambat berulang, terbanyak dulu. Bentuk asing: daftar kosong. */
+export function susunTerlambat(jawaban) {
+  const daftar = Array.isArray(jawaban?.daftar) ? jawaban.daftar : [];
+  const hari = Number.isFinite(jawaban?.hari) ? jawaban.hari : JENDELA_TERLAMBAT_BAWAAN;
+  return daftar
+    .filter((p) => p && Number.isFinite(p.kali_terlambat) && p.kali_terlambat >= AMBANG_TERLAMBAT_BERULANG)
+    .map((p) => ({
+      pegawai_id: p.pegawai_id, nama: p.nama, jabatan: p.jabatan ?? null, kali: p.kali_terlambat, teks: `Terlambat ${p.kali_terlambat} kali dalam ${hari} hari`,
+    }))
+    .sort((a, b) => b.kali - a.kali || urutNama(a, b));
+}
+
+/**
+ * Baris "Perlu perhatian": belum presensi (urut nama), lalu terlambat berulang. `baris` = yang dibutuhkan untuk membuka riwayat
+ * pegawai itu: baris rekap tanggal ini bila ada, selain itu `{ pegawai_id, nama, jabatan }` dari jawaban terlambat.
+ */
+export function susunPerhatian(rekap, terlambat) {
+  const belum = (Array.isArray(rekap) ? rekap : []).filter((b) => b.status === 'BELUM_PRESENSI').sort(urutNama)
+    .map((b) => ({ pegawai_id: b.pegawai_id, nama: b.nama, jenis: 'belum', teks: 'Belum presensi', baris: b }));
+  const peta = new Map((Array.isArray(rekap) ? rekap : []).map((b) => [b.pegawai_id, b]));
+  const lambat = (Array.isArray(terlambat) ? terlambat : [])
+    .map((t) => ({ pegawai_id: t.pegawai_id, nama: t.nama, jenis: 'terlambat', teks: t.teks, baris: peta.get(t.pegawai_id) ?? { pegawai_id: t.pegawai_id, nama: t.nama, jabatan: t.jabatan ?? null } }));
+  return [...belum, ...lambat];
+}
+
 export const menitTerlambat = (baris) => (menit(baris) > 0 ? `${menit(baris)} mnt` : '-');
 
 /** Isi "Unduh": baris yang sedang tampil pada daftar, dengan saringannya. */

@@ -153,6 +153,9 @@ const baris = (nama) => ({
   status: 'terperingkat', alasan: null, guru: { id: 1, nama }, kepala_sekolah: false, slot_wajib: 30, slot_hadir: 30, hari_efektif: 10,
   komponen: {}, gabungan: { nilai: 80, komponen_dipakai: 1 }, peringkat: { gabungan: 1 },
 });
+// Kepala halaman membaca semester aktif dari GET /ringkasan (pilihan "Semester ini"): satu GET tambahan yang tidak ikut hitungan peringkat.
+const RINGKASAN_API = '/kepala-sekolah/ringkasan';
+const jawabRingkasan = () => ({ data: { data: { semester: { tanggal_mulai: '2026-07-13', tanggal_selesai: '2026-12-19' } }, meta: {} } });
 const jawabPeringkat = (nama) => ({
   data: {
     data: [baris(nama)],
@@ -277,14 +280,15 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'nama peringkat tampil');
     assert.equal(l.gets(PERINGKAT), 1);
     assert.match(l.teks(), /Nama Lama/);
-    assert.equal(l.keluarga().length, 4, 'peringkat, kepatuhan, perangkat ajar, tugas: jumlahnya tetap');
+    assert.equal(l.keluarga().length, 5, 'peringkat, kepatuhan, perangkat ajar, tugas, semester: jumlahnya tetap');
   });
 
   it('POP dari portal lain: kembali ke Kinerja Guru memakai GET baru, bukan hasil lama (persona Redux masih lama)', async () => {
     let n = 0;
     const kedua = tahan();
     const l = await pasang({
-      jawab: async () => {
+      jawab: async (jalur) => {
+        if (jalur.endsWith(RINGKASAN_API)) return jawabRingkasan();
         n += 1;
         if (n === 1) return jawabPeringkat('Nama Lama');
         await kedua.janji; // respons kedua ditahan sampai uji menyelesaikannya
@@ -313,8 +317,9 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     let n = 0;
     const l = await pasang({
       awal: [KG],
-      jawab: async (jalur) => {
-        if (jalur.endsWith('/kepala-sekolah/ringkasan')) return galatHttp(403, { kode: 'AKSES_DITOLAK' });
+      jawab: async (jalur, _params, nomor) => {
+        // GET kedua (halaman Ringkasan) ditolak; GET semester milik Kinerja Guru (pertama dan ketiga) berhasil.
+        if (jalur.endsWith(RINGKASAN_API)) return nomor === 2 ? galatHttp(403, { kode: 'AKSES_DITOLAK' }) : jawabRingkasan();
         n += 1;
         return jawabPeringkat(n === 1 ? 'Nama Lama' : 'Nama Baru');
       },
@@ -342,8 +347,8 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
     await l.tenang();
     // Tiga endpoint strip ditolak sekaligus: permintaannya berhenti, tidak saling membuang dan meminta ulang.
-    // Empat endpoint strip, masing-masing dimuat lalu disegarkan satu kali; putaran akan mencapai ratusan.
-    assert.ok(l.gets('/') <= 8, `permintaan ${l.gets('/')}`);
+    // Empat endpoint strip dan /ringkasan (semester), masing-masing dimuat lalu disegarkan satu kali; putaran akan mencapai ratusan.
+    assert.ok(l.gets('/') <= 10, `permintaan ${l.gets('/')}`);
     await l.tungguSampai(
       () => l.keluarga().filter((q) => q.state.data !== undefined).length === 0,
       'tidak ada nama guru tersisa',

@@ -54,7 +54,8 @@ export async function jalankanBacaDenganTenggat(cakupan, jalankan, penyimpan = p
     // mentah, jadi `status` numerik BUKAN tanda sudah diparse: yang menentukan adalah ada tidaknya `jedaMs`. Galat mentah dibaca
     // `bacaGalat`, parser Retry-After yang sama (detik, tanggal HTTP, bawaan 10 detik, batas 300 detik).
     const info = galat !== null && typeof galat === 'object' && Object.hasOwn(galat, 'jedaMs') ? galat : bacaGalat(galat);
-    if (info.status === 429) {
+    // 429 selalu; 503 hanya bila server memberi Retry-After (jedaMs terisi), jadi rute lain tanpa header tidak berubah.
+    if (info.status === 429 || (info.status === 503 && Number(info.jedaMs) > 0)) {
       const detik = Math.max(1, Math.ceil((Number(info.jedaMs) || 0) / 1000));
       penyimpan.catat(cakupan, detik, sesiKirim);
       if (galat !== null && typeof galat === 'object') galat.cakupanTenggat = cakupan;

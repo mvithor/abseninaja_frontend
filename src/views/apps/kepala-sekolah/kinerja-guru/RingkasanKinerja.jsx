@@ -44,7 +44,7 @@ const RingkasanKinerja = ({ userId, hariIni, zona, jabatanKecil, rentang, onTab 
     tugas: aman(tugas) ? susunTugasPenilaian(aman(tugas)) : null,
   });
   const ubin = [
-    ['kepatuhan', 'Kepatuhan hari ini', a.kepatuhanLibur ? 'Libur' : persen(a.kepatuhan), 'cal', 'izin'],
+    ['kepatuhan', a.kepatuhanSementara ? 'Kepatuhan hari ini (sementara)' : 'Kepatuhan hari ini', a.kepatuhanLibur ? 'Libur' : persen(a.kepatuhan), 'cal', 'izin'],
     ['peringkat', 'Keterisian rata-rata', persen(a.keterisian), 'tbl', 'sakit'],
     ['perangkat-ajar', 'Perangkat ajar terunggah', persen(a.perangkat), 'cal', 'terlambat'],
     ['tugas-penilaian', 'Tugas sudah dinilai', persen(a.tugas), 'chart', 'alpa'],

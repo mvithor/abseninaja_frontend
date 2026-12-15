@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { susunKepatuhan } from '../../../../apps/kepala-sekolah/aturanKinerjaGuru.js';
 import { angkaStrip, csvPeringkat, ringkasHari } from './aturanStrip.js';
 
 describe('kepatuhan satu hari', () => {
@@ -8,7 +9,15 @@ describe('kepatuhan satu hari', () => {
       { nama: 'Ani', slot: 2, absensi: 2, jurnal: 2 }, { nama: 'Budi', slot: 3, absensi: 1, jurnal: 3 }, { nama: 'Cici', slot: null, absensi: null, jurnal: null },
     ]);
     assert.deepEqual(h.baris.map((b) => [b.nama, b.lengkap]), [['Budi', false], ['Ani', true], ['Cici', null]]);
-    assert.deepEqual([h.terisi, h.wajib, h.persen, h.belumLengkap, h.baris[0].persenAbsensi], [8, 10, 80, 1, 33]);
+    // "Sudah diisi" = absensi saja: 3 dari 5 slot. Jurnal tidak ikut persen.
+    assert.deepEqual([h.terisi, h.wajib, h.persen, h.belumLengkap, h.baris[0].persenAbsensi], [3, 5, 60, 1, 33]);
+  });
+
+  it('absensi penuh tetapi jurnal belum: tetap lengkap, jurnal ditandai terpisah', () => {
+    const h = ringkasHari([{ nama: 'Ani', slot: 2, absensi: 2, jurnal: 0 }]);
+    assert.equal(h.baris[0].lengkap, true);
+    assert.equal(h.baris[0].jurnalBelum, true);
+    assert.equal(h.persen, 100);
     assert.equal(ringkasHari([]).persen, null);
   });
 });
@@ -22,6 +31,26 @@ describe('angka strip', () => {
     });
     assert.deepEqual([a.keterisian, a.perangkat], [80, 76.4]);
     assert.equal(angkaStrip({ perangkat: { ringkasan: [] } }).perangkat, null);
+  });
+});
+
+describe('kepatuhan hari ini pada strip', () => {
+  it('angka sementara dari hari_berjalan (absensi saja) ditandai sementara', () => {
+    const hb = {
+      tanggal: '2026-12-15', status: 'sementara', data: [
+        { guru: { id: 1, nama: 'Ani' }, slot_wajib: 4, slot_terisi: 3, jurnal_terisi: 0 },
+        { guru: { id: 2, nama: 'Budi' }, slot_wajib: 4, slot_terisi: 4, jurnal_terisi: 4 },
+      ],
+    };
+    const a = angkaStrip({ kepatuhan: susunKepatuhan({ data: [], meta: { status: 'belum_dicatat', tanggal: '2026-12-15' }, hari_berjalan: hb }) });
+    assert.equal(a.kepatuhan, 87.5);
+    assert.equal(a.kepatuhanSementara, true);
+  });
+
+  it('hari libur: Libur; tanpa angka: null', () => {
+    const libur = susunKepatuhan({ data: [], meta: { status: 'libur', tanggal: '2026-12-15' }, hari_berjalan: { tanggal: '2026-12-15', status: 'libur', data: [] } });
+    assert.equal(angkaStrip({ kepatuhan: libur }).kepatuhanLibur, true);
+    assert.equal(angkaStrip({ kepatuhan: libur }).kepatuhan, null);
   });
 });
 

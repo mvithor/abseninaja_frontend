@@ -10,10 +10,13 @@ import { penyimpanKunciHasilTidakPasti } from '../../utils/hasilTidakPasti.js';
 export const CAKUPAN = Object.freeze({
   semua: 'semua',
   tulis: 'tulis',
+  // Bacaan berat PMB: 503 DASHBOARD_SIBUK pada GET /pmb/ringkasan menahan bacaan PMB saja (bukan penulisan tindak lanjut).
+  pmb: 'pmb',
   kinerjaKepatuhan: 'kinerja-kepatuhan',
   kinerjaPeringkat: 'kinerja-peringkat',
   kinerjaPerangkatAjar: 'kinerja-perangkat-ajar',
   kinerjaTugasPenilaian: 'kinerja-tugas-penilaian',
+  kinerjaSemester: 'kinerja-semester',
   // Laporan Bulanan punya batas laju sendiri di server (ringkasan dan PDF berbagi jatah).
   laporanBulanan: 'laporan-bulanan',
   // Tiga Laporan Kalender (semua portal) berbagi satu jatah di server.

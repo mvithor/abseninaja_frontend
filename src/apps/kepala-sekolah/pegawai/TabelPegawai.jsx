@@ -14,7 +14,7 @@ export const LencanaPegawai = ({ status }) => {
 };
 LencanaPegawai.propTypes = { status: PropTypes.string };
 
-const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
+export const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
   const t = barisTampilan(baris, zona);
   const lokasi = [t.lokasi, ...t.tanda].filter(Boolean).join(', ');
   return (

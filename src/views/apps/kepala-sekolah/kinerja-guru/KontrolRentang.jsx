@@ -7,12 +7,13 @@ import { HARI_RENTANG_KINERJA_MAKS, pesanRentangKinerja } from 'src/apps/kepala-
 
 /**
  * Rentang tanggal untuk tab Peringkat dan Tugas dan Penilaian. Isian disimpan sebagai draf; permintaan baru dikirim
- * hanya lewat "Terapkan rentang", dan hanya bila rentang sah (paling lama 100 hari, tidak terbalik, tidak melewati hari
+ * hanya lewat "Terapkan rentang", dan hanya bila rentang sah (paling lama 200 hari, tidak terbalik, tidak melewati hari
  * ini). Selama memuat, semua kontrol terkunci.
  */
 const KontrolRentang = ({
   idAwalan, draf, hariIni, terkunci, rentangTerapan, onUbah, onTerapkan, onSetelUlang,
 }) => {
+  // Batas tanggal = aturan `pesanRentangKinerja` (hari ini sah; pada tanggal 1 rentang bawaan adalah hari ini).
   const galat = pesanRentangKinerja(draf, hariIni);
   const berubah = draf.dari !== rentangTerapan.dari || draf.sampai !== rentangTerapan.sampai;
   const ubah = (kunci) => (nilai) => onUbah({ ...draf, [kunci]: tanggalKeYMD(nilai) });

@@ -9,8 +9,8 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { adaFiturAktif } from 'src/utils/sekolahSesi';
 import {
-  OPSI_KUERI, ambilHitunganPerhatian, ambilPerKelas, ambilPerhatian, ambilRingkasan, ambilTren, kunciHitunganPerhatian, kunciPerKelas,
-  kunciRingkasan, kunciTren, pesanGalatKueri,
+  OPSI_KUERI, ambilBantuan, ambilHitunganPerhatian, ambilPerKelas, ambilPerhatian, ambilRingkasan, ambilTren, kunciBantuan,
+  kunciHitunganPerhatian, kunciPerKelas, kunciRingkasan, kunciTren, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   PESAN_SEMESTER_BELUM_DIATUR, URL_KEPSEK, adalahHariLibur, blokKepalaGalat, keadaanBlok, labelPekanEfektif, labelSemester,
@@ -37,7 +37,7 @@ import { KartuBk, KartuPmb } from 'src/apps/kepala-sekolah/ringkasan/KartuLayana
 import {
   csvRingkasan, muridHariIni, pegawaiHariIni, ringkasSesiHariIni, susunBatang,
 } from 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan';
-import { garisMurid, jendelaHari, susunKelas, umurTertua } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
+import { garisMurid, hariSudahFinal, jendelaHari, susunKelas, umurTertua } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/sk.css';
@@ -81,7 +81,11 @@ export const RingkasanKepalaSekolah = () => {
   });
   const pegawai = useQuery({ ...opsiRekap(axiosInstance, userId, undefined), enabled: aktif && fiturPegawai, gcTime: 0 });
   const sesi = useDaftarSesiKepsek(null);
-  useArahkanBilaTerlarang(ringkasan.error, tren.error, perKelas.error, beruntun.error, trenGaris.error, hitungan.error);
+  // Jam final dari server (satu bacaan tetap, kunci yang sama dengan halaman Bantuan): penanda hari final untuk baris selisih.
+  const bantuan = useQuery({
+    queryKey: kunciBantuan(userId), queryFn: ({ signal }) => ambilBantuan(axiosInstance, signal), enabled: aktif, ...OPSI_KUERI,
+  });
+  useArahkanBilaTerlarang(ringkasan.error, tren.error, perKelas.error, beruntun.error, trenGaris.error, hitungan.error, bantuan.error);
 
   const data = ringkasan.data?.data;
   const muat = ringkasan.isLoading;
@@ -117,6 +121,10 @@ export const RingkasanKepalaSekolah = () => {
   const ringkasSesi = dataSesi?.meta.keadaan === 'ada' && dataSesi.daftar.length ? ringkasSesiHariIni(dataSesi.daftar) : null;
 
   const tanggal = data?.hari?.tanggal ?? hariIni;
+  // Selama hari berjalan selisih "dari kemarin" tidak tampil; baru sesudah jam final server (sama dengan dasbor admin).
+  const hariFinal = hariSudahFinal({
+    diperbaruiPada: ringkasan.data?.meta?.diperbarui_pada, zona: ringkasan.data?.meta?.zona, tanggal, jamFinal: bantuan.data?.data?.angka?.jam_final,
+  });
   const diperbarui = teksDiperbarui(ringkasan.data?.meta);
   const kepala = [labelSemester(data?.semester), labelPekanEfektif(data?.pekan_efektif)].filter(Boolean);
   const semesterKosong = semesterBelumDiatur(tren.data?.meta)
@@ -164,6 +172,8 @@ export const RingkasanKepalaSekolah = () => {
           murid={gagalTanpaData ? { keadaan: 'galat' } : murid}
           garis={garis}
           tanggal={tanggal}
+          final={hariFinal}
+          userId={userId}
           pegawai={tampilPegawai ? { data: rekap, galat: pegawai.isError && !rekap ? PESAN_BLOK : '', onUlang: () => pegawai.refetch() } : null}
           onUlang={ulang}
           izin={{ data: izin, tertua, galat: galatBlok('izin_menunggu') }}

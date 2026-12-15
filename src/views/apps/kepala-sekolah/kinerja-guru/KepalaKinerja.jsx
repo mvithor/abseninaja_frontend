@@ -1,36 +1,45 @@
 // Kendali kepala halaman rancangan: dropdown periode (dipetakan ke dari/sampai) dan "Unduh" peringkat yang tampil.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, Dialog } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
-import { geserTanggal } from 'src/apps/admin-sekolah/sesi/waktu';
 import { opsiPeringkat } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { kunciBantuan } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import { rentangBawaan, rentangBolehDikirim, susunPeringkat } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
+import { daftarPeriode, maksHariPeriode, rentangPeriode } from 'src/apps/kepala-sekolah/periodeKinerja';
+import useSemesterAktif from './useSemesterAktif';
 import { tanggalTampil } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import KontrolRentang from './KontrolRentang';
 import { csvPeringkat, masukanPeringkat } from './aturanStrip';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 
-const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf, onRentang, tampil = null }) => {
+const KepalaKinerja = ({
+  userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf, onRentang, tampil = null,
+}) => {
+  const semester = useSemesterAktif(userId, jabatanKecil);
+  // Batas dari /bantuan hanya dibaca dari cache (tidak pernah memicu permintaan dari halaman ini).
+  const maksHari = maksHariPeriode(useQueryClient().getQueryData(kunciBantuan(userId)));
   const [periode, setPeriode] = useState('bulan');
   const [dialog, setDialog] = useState(false);
   const kueri = useQuery(opsiPeringkat({ klien: axiosInstance, userId, masukan: { ...masukanPeringkat(rentang), ...tampil }, hariIni }));
   const isi = kueri.data && !kueri.isError ? susunPeringkat(kueri.data, { jabatanKecil }) : null;
 
   const pasang = (nilai, baru) => { setPeriode(nilai); onUbahDraf(baru); onRentang(baru); };
+  // Bulan berjalan, 3 bulan terakhir, Semester ini (hanya bila semester sudah mulai), Rentang khusus. Semua berakhir kemarin.
   const pilih = (nilai) => {
     if (nilai === 'khusus') { setDialog(true); return; }
-    pasang(nilai, nilai === '30' ? { dari: geserTanggal(hariIni, -29), sampai: hariIni } : rentangBawaan(hariIni));
+    const baru = rentangPeriode(nilai, { hariIni, semester, maksHari });
+    if (baru) pasang(nilai, baru);
   };
-  const opsi = [
-    { nilai: 'bulan', teks: 'Bulan berjalan' },
-    { nilai: '30', teks: '30 hari terakhir' },
-    { nilai: 'khusus', teks: periode === 'khusus' ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : 'Rentang khusus...' },
-  ].map((o) => ({ ...o, dipilih: o.nilai === periode }));
+  const opsi = daftarPeriode({ hariIni, semester, maksHari }).map((o) => ({
+    nilai: o.kunci,
+    teks: o.kunci === 'khusus' && periode === 'khusus' ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : o.teks,
+    dipilih: o.kunci === periode,
+  }));
   const unduh = () => picuUnduhBlob(
     new Blob([String.fromCharCode(0xFEFF), csvPeringkat(isi, tampil?.urutan)], { type: 'text/csv;charset=utf-8' }),
     `peringkat-guru-${rentang.dari}-${rentang.sampai}.csv`,
@@ -57,7 +66,7 @@ const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDra
 
 KepalaKinerja.propTypes = {
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), hariIni: PropTypes.string.isRequired, jabatanKecil: PropTypes.string,
-  rentang: PropTypes.object.isRequired, draf: PropTypes.object.isRequired, onUbahDraf: PropTypes.func.isRequired, onRentang: PropTypes.func.isRequired, tampil: PropTypes.object,
+  rentang: PropTypes.object.isRequired, draf: PropTypes.object.isRequired, onUbahDraf: PropTypes.func.isRequired, onRentang: PropTypes.func.isRequired, tampil: PropTypes.object
 };
 
 export default KepalaKinerja;
