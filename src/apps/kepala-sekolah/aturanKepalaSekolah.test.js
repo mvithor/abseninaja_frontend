@@ -733,7 +733,10 @@ describe('baris perlu perhatian: angka besar dan satuannya', () => {
     assert.deepEqual([t.angka, t.satuan, t.catatan], [4, 'hari', 'dari 20 hari sekolah']);
     const l = baris('terlambat', { jumlah: 5 });
     assert.deepEqual([l.angka, l.satuan, l.catatan], [5, 'kali', 'terlambat']);
-    assert.equal(baris('beruntun', { jumlah: null }).angka, null);
+    for (const jenis of ['beruntun', 'tinggi', 'terlambat']) {
+      const r = baris(jenis, { jumlah: null, hari_sekolah: 20 });
+      assert.deepEqual([r.angka, r.satuan, r.catatan], [null, '', null], jenis);
+    }
   });
   it('uraian jenis memakai jendela', () => {
     assert.match(uraianPerhatian('beruntun', 6), /6 hari sekolah/);

@@ -208,6 +208,8 @@ const JENDELA_HARI = 5;
 /** Angka besar, satuan, dan catatan di bawahnya untuk satu baris daftar (rancangan: "3 kali" dan "dalam 5 hari sekolah"). */
 export function rincianJumlah(jenis, baris, jendela = JENDELA_HARI) {
   const angka = angkaAtauNull(baris?.jumlah);
+  // Tanpa angka, tidak ada satuan dan catatan: baris tidak boleh membaca "- dalam 5 hari sekolah".
+  if (angka === null) return { angka: null, satuan: '', catatan: null };
   if (jenis === 'tinggi') {
     const hari = angkaAtauNull(baris?.hari_sekolah);
     return { angka, satuan: 'hari', catatan: hari === null ? 'tanpa keterangan' : `dari ${hari} hari sekolah` };
