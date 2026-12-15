@@ -15,6 +15,9 @@
 .kp .kh-tb td.pc b.r{color:var(--alpa-t)}
 .kp .kh-w{max-height:none;margin-top:4px}
 .kp .kh-ft{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
+/* Tinggi dan padding desktop; harus mendahului aturan ponsel di bawah. */
+.kp .kh-tb th{height:48px;padding:0 20px}
+.kp .kh-tb td{height:54px;padding:0 20px}
 @media (max-width:720px){
   .kp .kh-tb th.sc:not(.on),.kp .kh-tb td.sc:not(.on){display:none}
   .kp .kh-tb th:first-child,.kp .kh-tb td:first-child{width:34%}
@@ -57,9 +60,6 @@
 /* Tabel Kehadiran per kelas: semua sel rata tengah seperti rancangan. */
 .kp .kh-tb th,.kp .kh-tb td,.kp .kh-tb th:first-child,.kp .kh-tb td:first-child{text-align:center}
 /* Panah dan tanggal dalam satu kotak berbingkai (komponen NavigasiTanggal yang sama). */
-.kp .kh-kotak{display:inline-flex;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);overflow:hidden}
-.kp .kh-kotak [role=group]{flex-wrap:nowrap;gap:0}
+.kp .kh-kotak{display:inline-flex;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);overflow:hidden;gap:0}
 .kp .kh-kotak .MuiButtonBase-root{border:0;border-radius:0;background:none;box-shadow:none}
-.kp .kh-tb th{height:48px;padding:0 20px}
-.kp .kh-tb td{height:54px;padding:0 20px}
 .kp .kh-sp.va .kh-hero.on{background:var(--m50);border-color:var(--m400)}

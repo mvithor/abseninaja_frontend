@@ -96,7 +96,7 @@ export const KehadiranMuridPage = () => {
               </div>
             </div>
             <div className="kx-acts">
-              <div className="kh-kotak"><NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} /></div>
+              <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} satuKotak />
               <button type="button" className="btn" disabled={rinci.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
             </div>
           </div>

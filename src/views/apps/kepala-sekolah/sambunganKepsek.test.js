@@ -395,7 +395,7 @@ describe('Kehadiran Murid', () => {
     await tunggu(layar.klien);
     assert.match(teks(layar), /Semester Ganjil 2026\/2027/);
     assert.match(teks(layar), /Pekan efektif ke-22/);
-    assert.equal(cariSemua(layar.render(), (e) => e.props?.className === 'kh-kotak').length, 1);
+    assert.equal(prop(layar, 'NavigasiTanggal').satuKotak, true);
     assert.equal(prop(layar, 'RingkasanMurid').urut, 'alpa');
     assert.match(prop(layar, 'Kartu').sub, /Diurutkan dari tanpa keterangan terbanyak\./);
     layar.bongkar();

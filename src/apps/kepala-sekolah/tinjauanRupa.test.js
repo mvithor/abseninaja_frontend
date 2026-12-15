@@ -101,3 +101,13 @@ describe('390 px: kendali di kepala tab membungkus', () => {
     assert.match(sempit, /\.kx-ct[^{]*\{[^}]*flex-wrap:wrap/);
   });
 });
+
+describe('kh.css: aturan desktop tabel kelas sebelum aturan ponsel', () => {
+  it('padding desktop tidak menimpa padding ponsel', () => {
+    const css = baca(path.join(DESAIN, 'kh.css'));
+    const ponsel = css.indexOf('@media (max-width:720px)');
+    const desktop = [...css.matchAll(/\.kp \.kh-tb t[hd]\{[^}]*padding:0 20px[^}]*\}/g)].map((c) => c.index);
+    assert.ok(desktop.length >= 2);
+    desktop.forEach((i) => assert.ok(i < ponsel, 'aturan desktop harus mendahului @media ponsel'));
+  });
+});

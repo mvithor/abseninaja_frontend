@@ -15,7 +15,7 @@ import { gayaTautan, gayaTombol } from './tanggal/gaya.js';
 /** .sx-ib */
 const gayaPanah = [gayaTombol, { flex: 'none', width: 44, p: 0 }];
 
-const NavigasiTanggal = ({ tanggal, hariIni, onUbah }) => {
+const NavigasiTanggal = ({ tanggal, hariIni, onUbah, satuKotak = false }) => {
   const [anchorEl, setAnchorEl] = useState(null);
   const mundurRef = useRef(null);
 
@@ -29,13 +29,9 @@ const NavigasiTanggal = ({ tanggal, hariIni, onUbah }) => {
     mundurRef.current?.focus();
   };
 
-  return (
-    <Box
-      role="group"
-      aria-label="Pilih tanggal"
-      sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', borderRadius: 0, [PONSEL]: { width: '100%' } }}
-    >
-      <ButtonBase ref={mundurRef} aria-label="Hari sebelumnya" onClick={() => onUbah(geserTanggal(tanggal, -1))} sx={gayaPanah}>
+  const tiga = (
+    <>
+        <ButtonBase ref={mundurRef} aria-label="Hari sebelumnya" onClick={() => onUbah(geserTanggal(tanggal, -1))} sx={gayaPanah}>
         <IconChevronLeft size={18} stroke={1.6} aria-hidden="true" />
       </ButtonBase>
       <ButtonBase
@@ -55,6 +51,16 @@ const NavigasiTanggal = ({ tanggal, hariIni, onUbah }) => {
       <ButtonBase aria-label="Hari berikutnya" onClick={() => onUbah(geserTanggal(tanggal, 1))} sx={gayaPanah}>
         <IconChevronRight size={18} stroke={1.6} aria-hidden="true" />
       </ButtonBase>
+    </>
+  );
+
+  return (
+    <Box
+      role="group"
+      aria-label="Pilih tanggal"
+      sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', borderRadius: 0, [PONSEL]: { width: '100%' } }}
+    >
+      {satuKotak ? <Box className="kh-kotak" sx={{ display: 'flex', alignItems: 'center', gap: '8px', borderRadius: 0 }}>{tiga}</Box> : tiga}
       {tanggal !== hariIni && <ButtonBase onClick={keHariIni} sx={gayaTautan}>Hari ini</ButtonBase>}
 
       <LapisanKalender anchorEl={anchorEl} onClose={() => setAnchorEl(null)}>
@@ -68,6 +74,8 @@ NavigasiTanggal.propTypes = {
   tanggal: PropTypes.string.isRequired,
   hariIni: PropTypes.string.isRequired,
   onUbah: PropTypes.func.isRequired,
+  /** Panah-tanggal-panah dalam satu kotak (kelas kh-kotak, gayanya di desain kepala sekolah); "Hari ini" tetap di luarnya. */
+  satuKotak: PropTypes.bool,
 };
 
 export default NavigasiTanggal;
