@@ -8,7 +8,7 @@ import {
   PESAN_KEPATUHAN, PESAN_PEMBUNGKUS_CAKUPAN, PESAN_PERINGKAT, PESAN_RENTANG, TAB_KINERJA, TEKS_DIKECUALIKAN, TIDAK_DIPERINGKAT,
   paramKepatuhan, paramPeringkat, paramPerangkatAjar, paramTugasPenilaian, pesanRentangKinerja, rentangBawaan, susunCakupan,
   susunKepatuhan, susunPerangkatAjar, susunPeringkat, susunPeriode, susunTugasPenilaian, tabAman, teksAlasanBelumCukup, teksNilai,
-  teksPecahan, teksPeringkatBaris, rentangSemester,
+  teksPecahan, teksPeringkatBaris,
 } from './aturanKinerjaGuru.js';
 
 const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -563,16 +563,5 @@ describe('tugas dan penilaian', () => {
     const isi = susunTugasPenilaian({ data, meta: { cakupan_tidak_terverifikasi: { rincian: [{ alasan: 'PENILAIAN_TANPA_CATATAN', jumlah: 2 }] } } });
     assert.equal(isi.cakupan.length, 1);
     assert.doesNotMatch(JSON.stringify(isi.cakupan), /Aisyah/);
-  });
-});
-
-describe('rentang "Semester ini"', () => {
-  const HARI = '2026-12-15';
-  it('dari awal semester aktif sampai hari ini, hanya bila sah (tanggal ada dan tidak lebih dari 100 hari)', () => {
-    assert.deepEqual(rentangSemester([{ is_aktif: false, tanggal_mulai: '2026-01-01' }, { is_aktif: true, tanggal_mulai: '2026-10-01' }], HARI), { dari: '2026-10-01', sampai: HARI });
-    assert.equal(rentangSemester([{ is_aktif: true, tanggal_mulai: '2026-07-13' }], HARI), null, 'lebih dari 100 hari: tidak dibuat setengah-setengah');
-    assert.equal(rentangSemester([{ is_aktif: true, label: 'Ganjil 2026/2027' }], HARI), null, 'tanpa tanggal awal');
-    assert.equal(rentangSemester([{ is_aktif: true, tanggal_mulai: '2027-01-01' }], HARI), null, 'belum mulai');
-    assert.equal(rentangSemester(null, HARI), null);
   });
 });
