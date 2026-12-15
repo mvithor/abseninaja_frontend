@@ -5,6 +5,8 @@ import { Typography } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { OPSI_KUERI, ambilPmb, kunciPmb, pesanGalatKueri } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
+import { CAKUPAN } from 'src/apps/kepala-sekolah/tenggat';
+import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
 import { csvPmbRinci, susunPmbRinci } from 'src/apps/kepala-sekolah/aturanPmb';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
@@ -30,6 +32,8 @@ export const PmbPage = () => {
     ...OPSI_KUERI,
   });
   useArahkanBilaTerlarang(pmb.error);
+  // Coba lagi terkunci selama Retry-After (429 bersama, atau 503 DASHBOARD_SIBUK khusus bacaan PMB).
+  const sisaTenggat = useSisaTenggat(CAKUPAN.semua, CAKUPAN.pmb);
   const isi = pmb.data ? susunPmbRinci(pmb.data) : null;
   const galat = pesanGalatKueri(pmb);
 
@@ -51,7 +55,7 @@ export const PmbPage = () => {
         </div>
 
         {!isi?.aktif && (
-          <Kartu judul="Periode PMB" kelas="pm-card" memuat={pmb.isLoading} galat={galat} adaData={Boolean(pmb.data)} onUlang={() => pmb.refetch()} tinggiMuat={300}>
+          <Kartu judul="Periode PMB" kelas="pm-card" memuat={pmb.isLoading} galat={galat} adaData={Boolean(pmb.data)} onUlang={() => pmb.refetch()} ulangDikunci={sisaTenggat} tinggiMuat={300}>
             {isi && (
               <div className="kx-ok"><span className="ico"><Ikon nama="cal" s={22} w={1.8} /></span><Typography variant="body1">{PESAN_PMB_KOSONG}</Typography></div>
             )}
@@ -61,7 +65,7 @@ export const PmbPage = () => {
           <div className="pm-sk">
             {galat && (
               <>
-                <GalatKp judul="PMB belum bisa dimuat" pesan={galat} onUlang={() => pmb.refetch()} />
+                <GalatKp judul="PMB belum bisa dimuat" pesan={galat} onUlang={() => pmb.refetch()} ulangDikunci={sisaTenggat} />
                 <p className="kx-fo" role="status">{PESAN_TERSIMPAN}</p>
               </>
             )}

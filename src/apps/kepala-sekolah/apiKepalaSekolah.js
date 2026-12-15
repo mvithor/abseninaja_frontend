@@ -152,13 +152,14 @@ function galatKueri(err) {
 }
 
 /**
- * Mencatat tenggat dari galat: 429 berlaku untuk semua permintaan, DASHBOARD_SIBUK untuk penulisan tindak lanjut.
+ * Mencatat tenggat dari galat: 429 berlaku untuk semua permintaan; DASHBOARD_SIBUK dicatat ke `cakupanSibuk` (bawaan: penulisan
+ * tindak lanjut; bacaan berat memberi cakupan bacaannya sendiri, dan `null` berarti tidak dicatat).
  * `sesiKirim` adalah nomor sesi saat permintaan dikirim; jawaban dari sesi yang sudah berganti tidak mencatat apa pun.
  */
-function catatTenggat(err, sesiKirim) {
+function catatTenggat(err, sesiKirim, cakupanSibuk = CAKUPAN.tulis) {
   const info = bacaGalat(err);
   if (info.status === 429 && info.tunggu) penyimpanTenggat.catat(CAKUPAN.semua, info.tunggu, sesiKirim);
-  if (info.sibuk && info.tunggu) penyimpanTenggat.catat(CAKUPAN.tulis, info.tunggu, sesiKirim);
+  if (info.sibuk && info.tunggu && cakupanSibuk) penyimpanTenggat.catat(cakupanSibuk, info.tunggu, sesiKirim);
   return info;
 }
 
@@ -215,16 +216,17 @@ const adalahObjekBiasa = (nilai) => nilai !== null && typeof nilai === 'object' 
 /** Konfigurasi GET: parameter dan `signal` pembatal (dari TanStack) hanya bila ada. */
 const konfigGet = (params, signal) => (params || signal ? { ...(params ? { params } : {}), ...(signal ? { signal } : {}) } : undefined);
 
-async function ambil(klien, jalur, params, { bentuk, signal }) {
-  // Jalur otomatis (ulang kueri) dan manual (refetch) melewati pemeriksaan yang sama.
-  const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua);
+async function ambil(klien, jalur, params, { bentuk, signal, cakupanSibuk = null }) {
+  // Jalur otomatis (ulang kueri) dan manual (refetch) melewati pemeriksaan yang sama. `cakupanSibuk`: cakupan bacaan berat
+  // yang menerima 503 DASHBOARD_SIBUK (tidak pernah cakupan tulis).
+  const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.semua, ...(cakupanSibuk ? [cakupanSibuk] : []));
   if (sisa > 0) throw galatTenggatKueri(sisa);
   const sesiKirim = penyimpanKunciHasilTidakPasti.sesi();
   let respons;
   try {
     respons = await klien.get(jalur, konfigGet(params, signal));
   } catch (err) {
-    catatTenggat(err, sesiKirim);
+    catatTenggat(err, sesiKirim, cakupanSibuk);
     throw galatKueri(err);
   }
   const badan = respons?.data;
@@ -260,7 +262,7 @@ export const ambilHitunganPerhatian = (klien, rentang, signal) => (
 
 /** GET /pmb/ringkasan: objek, atau null tanpa periode aktif. */
 export const ambilPmb = (klien, signal) => (
-  ambil(klien, JALUR.pmb, undefined, { bentuk: (d) => d === null || adalahObjekBiasa(d), signal })
+  ambil(klien, JALUR.pmb, undefined, { bentuk: (d) => d === null || adalahObjekBiasa(d), signal, cakupanSibuk: CAKUPAN.pmb })
 );
 
 /** GET /bantuan: teks Bantuan dan Sumber Data dari server (objek `{ kelompok, angka }`). */

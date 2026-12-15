@@ -10,7 +10,7 @@ import {
 } from '../../../utils/ujiKomponen.js';
 import { hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
 import {
-  JALUR, kunciKepsek, kunciPerhatian, kunciRingkasan, kunciRiwayat, kunciTren,
+  JALUR, kunciKepsek, kunciPerhatian, kunciPmb, kunciRingkasan, kunciRiwayat, kunciTren,
 } from '../../../apps/kepala-sekolah/apiKepalaSekolah.js';
 import { PESAN_BLOK_GALAT, PESAN_SEMESTER_BELUM_DIATUR } from '../../../apps/kepala-sekolah/aturanKepalaSekolah.js';
 
@@ -22,6 +22,7 @@ before(async () => {
       kehadiran: 'src/views/apps/kepala-sekolah/KehadiranMuridPage.jsx',
       perhatian: 'src/views/apps/kepala-sekolah/MuridPerluPerhatianPage.jsx',
       pmb: 'src/views/apps/kepala-sekolah/PmbPage.jsx',
+      kartuKp: 'src/apps/kepala-sekolah/desain/Kartu.jsx',
       bantuan: 'src/views/apps/kepala-sekolah/BantuanPage.jsx',
       dialog: 'src/apps/kepala-sekolah/DialogTindakLanjut.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
@@ -986,6 +987,36 @@ describe('PMB', () => {
     assert.equal(cariSemua(pohon, (_el, n) => n === 'PendaftarPerHari')[0].props.harian.titik.length, 2);
     assert.doesNotMatch(teksPohon(pohon), /Ingatkan/);
     layar.bongkar();
+  });
+
+  it('503 DASHBOARD_SIBUK: Coba lagi terkunci selama Retry-After, tidak mengirim permintaan lagi, dan tidak mengunci penulisan', async () => {
+    const klien = buatKlien({ [JALUR.pmb]: galat(503, { kode: 'DASHBOARD_SIBUK', msg: 'Sistem sedang sibuk.' }, { 'retry-after': '30' }) });
+    const layar = pasang(m.pmb.PmbPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    const kartu = cariSemua(layar.render(), (_el, n) => n === 'Kartu')[0];
+    assert.ok(kartu.props.ulangDikunci > 0 && kartu.props.ulangDikunci <= 30, `sisa ${kartu.props.ulangDikunci}`);
+    assert.equal(klien.panggilan.length, 1);
+    // Klik manual (refetch) selama tenggat tidak sampai ke server.
+    await layar.klien.refetchQueries({ queryKey: kunciPmb(USER) });
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.length, 1);
+    assert.equal(m.tenggat.penyimpanTenggat.sisaDetik(m.tenggat.CAKUPAN.tulis), 0);
+    layar.bongkar();
+  });
+
+  it('tombol Coba lagi pada kartu galat: mati selama tenggat dan memberi hitung mundur; hidup tanpa tenggat', () => {
+    const buat = (ulangDikunci) => {
+      const l = renderDangkal(m.kartuKp.GalatKp, { judul: 'PMB belum bisa dimuat', pesan: 'Sibuk.', onUlang: () => {}, ulangDikunci });
+      const tombolUlang = cariSemua(l.render(), (el) => el.type === 'button')[0];
+      l.bongkar();
+      return tombolUlang;
+    };
+    const mati = buat(12);
+    assert.equal(mati.props.disabled, true);
+    assert.match(teksPohon(mati), /Coba lagi dalam 12 detik/);
+    const hidup = buat(0);
+    assert.equal(Boolean(hidup.props.disabled), false);
+    assert.equal(teksPohon(hidup), 'Coba lagi');
   });
 
   it('server tanpa kunci baru: hanya kartu gelombang, tanpa kartu dokumen dan pendaftar per hari', async () => {

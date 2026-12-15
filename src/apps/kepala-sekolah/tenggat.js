@@ -10,6 +10,8 @@ import { penyimpanKunciHasilTidakPasti } from '../../utils/hasilTidakPasti.js';
 export const CAKUPAN = Object.freeze({
   semua: 'semua',
   tulis: 'tulis',
+  // Bacaan berat PMB: 503 DASHBOARD_SIBUK pada GET /pmb/ringkasan menahan bacaan PMB saja (bukan penulisan tindak lanjut).
+  pmb: 'pmb',
   kinerjaKepatuhan: 'kinerja-kepatuhan',
   kinerjaPeringkat: 'kinerja-peringkat',
   kinerjaPerangkatAjar: 'kinerja-perangkat-ajar',
