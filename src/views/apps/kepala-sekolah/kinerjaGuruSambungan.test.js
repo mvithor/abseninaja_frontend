@@ -153,6 +153,20 @@ describe('dialog "Rentang khusus"', () => {
 });
 
 describe('periode dan "Unduh" mengikuti yang tampil', () => {
+  it('tidak ada pilihan "Semester ini" dan tidak ada permintaan referensi semester (semester melewati batas 100 hari)', async () => {
+    const klien = buatKlien({
+      '/api/v1/kepala-sekolah/referensi/semester': jawab([{ is_aktif: true, tanggal_mulai: `${HARI_INI.slice(0, 7)}-01` }]),
+      '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat()),
+    });
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: null }));
+    await tunggu(layar.klien);
+    const opsi = cariNama(layar.render(), 'Dropdown').props.opsi.map((o) => o.teks);
+    assert.deepEqual(opsi.slice(0, 2), ['Bulan berjalan', '30 hari terakhir']);
+    assert.ok(!opsi.includes('Semester ini'));
+    assert.ok(!klien.panggilan.some((p) => p.jalur.includes('referensi/semester')));
+    layar.bongkar();
+  });
+
   it('ganti periode mengembalikan Peringkat ke halaman 1', async () => {
     const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat({ total_guru: 120 })) });
     const props = propsRentang();

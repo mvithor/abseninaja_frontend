@@ -342,6 +342,7 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
     await l.tenang();
     // Tiga endpoint strip ditolak sekaligus: permintaannya berhenti, tidak saling membuang dan meminta ulang.
+    // Empat endpoint strip, masing-masing dimuat lalu disegarkan satu kali; putaran akan mencapai ratusan.
     assert.ok(l.gets('/') <= 8, `permintaan ${l.gets('/')}`);
     await l.tungguSampai(
       () => l.keluarga().filter((q) => q.state.data !== undefined).length === 0,

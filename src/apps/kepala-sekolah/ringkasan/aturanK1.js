@@ -1,5 +1,5 @@
 // Aturan bidang K1: persen murid, garis 7 titik, rincian per kelas, dan umur izin. Null tetap null, tidak menjadi nol.
-import { belumAdaCatatan, tanggalDariWaktu } from '../aturanKepalaSekolah.js';
+import { belumAdaCatatan, keadaanBlok, tanggalDariWaktu } from '../aturanKepalaSekolah.js';
 
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
 
@@ -86,6 +86,16 @@ export function jumlahHari(baris) {
     tanpa: masuk.length - isi.length, libur: (baris ?? []).length - masuk.length,
     persen: belumAdaCatatan(wajib, jumlah('belum')) ? null : persenHadir(hadir, wajib),
   };
+}
+
+/**
+ * Penyebut "N dari M murid" dari blok `murid` di /ringkasan. Hanya angka yang masuk akal: blok sehat, M bilangan positif, dan
+ * tidak kurang dari N (murid perlu perhatian tidak mungkin lebih banyak dari seluruh murid). Selain itu null: "N murid" saja.
+ */
+export function totalMuridUntukHitungan(blokMurid, n) {
+  if (keadaanBlok(blokMurid) !== 'ok' || !Number.isFinite(n)) return null;
+  const m = blokMurid.murid_terdaftar ?? blokMurid.murid_wajib;
+  return Number.isFinite(m) && m > 0 && m >= n ? m : null;
 }
 
 /** GET /murid/perlu-perhatian/ringkasan. */

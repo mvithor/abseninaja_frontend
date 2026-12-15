@@ -9,13 +9,14 @@ import './kx2.css';
 
 const KartuDashboard = ({
   judul, meta, memuat = false, galat = '', onUlang, ulangTerkunci = false, aksi, tinggiMuat = 72, hasilTersimpan = false, refJudul,
-  kelas = '', sub, children,
+  kelas = '', sub, tanpaKepala = false, children,
 }) => {
   const idJudul = useId();
   const sumber = typeof meta?.sumber === 'string' && meta.sumber.trim() ? `Sumber: ${meta.sumber.trim()}` : null;
   const keterangan = [sumber, teksDiperbarui(meta)].filter(Boolean).join(' · ');
   return (
-    <section className={`kt ${kelas}`.trim()} aria-labelledby={idJudul} aria-busy={memuat || undefined}>
+    <section className={`kt ${kelas}`.trim()} aria-label={tanpaKepala ? judul : undefined} aria-labelledby={tanpaKepala ? undefined : idJudul} aria-busy={memuat || undefined}>
+      {!tanpaKepala && (
       <div className="kx-hd">
         <div>
           <h2 id={idJudul} ref={refJudul} tabIndex={refJudul ? -1 : undefined}>{judul}</h2>
@@ -26,6 +27,7 @@ const KartuDashboard = ({
           <InfoCaraHitung judul={judul} teks={meta?.cara_hitung} />
         </div>
       </div>
+      )}
       {memuat && <span className="sk" style={{ height: tinggiMuat, borderRadius: 12 }} />}
       {!memuat && galat && <GalatKp judul={`${judul} belum bisa dimuat`} pesan={galat} onUlang={ulangTerkunci ? undefined : onUlang} />}
       {!memuat && galat && hasilTersimpan && <p className="kx-fo" role="status">{PESAN_TERSIMPAN}</p>}
@@ -50,6 +52,7 @@ KartuDashboard.propTypes = {
   refJudul: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   kelas: PropTypes.string,
   sub: PropTypes.node,
+  tanpaKepala: PropTypes.bool,
   children: PropTypes.node,
 };
 

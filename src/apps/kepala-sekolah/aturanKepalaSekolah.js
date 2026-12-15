@@ -205,6 +205,26 @@ export function labelBulanTahun(bulan) {
 /** Jendela daftar "sering tanpa keterangan" (kontrak: meta.jendela_hari_sekolah). */
 const JENDELA_HARI = 5;
 
+/** Angka besar, satuan, dan catatan di bawahnya untuk satu baris daftar (rancangan: "3 kali" dan "dalam 5 hari sekolah"). */
+export function rincianJumlah(jenis, baris, jendela = JENDELA_HARI) {
+  const angka = angkaAtauNull(baris?.jumlah);
+  // Tanpa angka, tidak ada satuan dan catatan: baris tidak boleh membaca "- dalam 5 hari sekolah".
+  if (angka === null) return { angka: null, satuan: '', catatan: null };
+  if (jenis === 'tinggi') {
+    const hari = angkaAtauNull(baris?.hari_sekolah);
+    return { angka, satuan: 'hari', catatan: hari === null ? 'tanpa keterangan' : `dari ${hari} hari sekolah` };
+  }
+  if (jenis === 'terlambat') return { angka, satuan: 'kali', catatan: 'terlambat' };
+  return { angka, satuan: 'kali', catatan: `dalam ${jendela} hari sekolah` };
+}
+
+/** Kalimat pengantar tiap daftar di bawah tab. */
+export function uraianPerhatian(jenis, jendela = JENDELA_HARI) {
+  if (jenis === 'tinggi') return 'Tanpa keterangan 10 persen atau lebih dari hari sekolah dalam satu bulan.';
+  if (jenis === 'terlambat') return 'Terlambat 3 kali atau lebih dalam periode.';
+  return `Tanpa keterangan 2 kali atau lebih dalam ${jendela} hari sekolah terakhir.`;
+}
+
 export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
   const jumlah = angkaAtauNull(baris?.jumlah);
   if (jumlah === null) return '-';
@@ -229,6 +249,7 @@ export function susunDaftarPerhatian(respons) {
       kelas: teksAtau(b.kelas, KELAS_KOSONG),
       jumlah: angkaAtauNull(b.jumlah),
       keteranganJumlah: keteranganJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
+      ...rincianJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
       persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
       status: b.status_tindak_lanjut ?? 'BELUM',

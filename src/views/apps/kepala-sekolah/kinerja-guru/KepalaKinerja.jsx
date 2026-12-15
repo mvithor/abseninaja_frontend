@@ -38,7 +38,7 @@ const KepalaKinerja = ({ userId, hariIni, jabatanKecil, rentang, draf, onUbahDra
 
   return (
     <div className="kx-acts">
-      <div className="ph-per"><Dropdown id="kg-periode" label="Periode" teks={opsi.find((o) => o.dipilih).teks} opsi={opsi} onPilih={pilih} /></div>
+      <div className="ph-per"><Dropdown id="kg-periode" label="Periode" teks={(opsi.find((o) => o.dipilih) ?? opsi[0]).teks} opsi={opsi} onPilih={pilih} /></div>
       <button type="button" className="btn" disabled={!isi?.baris.length} onClick={unduh}><Ikon nama="dl" s={18} />{tampil ? 'Unduh' : 'Unduh peringkat'}</button>
       <Dialog open={dialog} onClose={() => setDialog(false)} maxWidth="sm" fullWidth aria-labelledby="kg-rentang">
         <Box sx={{ p: '24px' }}>

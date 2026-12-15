@@ -5,10 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
 import {
-  OPSI_KUERI, ambilPerKelas, ambilTren, kunciPerKelas, kunciTren, pesanGalatKueri,
+  OPSI_KUERI, ambilPerKelas, ambilRingkasan, ambilTren, kunciPerKelas, kunciRingkasan, kunciTren, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
-  BATAS_TANGGAL, PESAN_BELUM_ADA_DATA_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, semesterBelumDiatur, susunPerKelas, susunTren,
+  BATAS_TANGGAL, PESAN_BELUM_ADA_DATA_TANGGAL, labelPekanEfektif, labelSemester, PESAN_SEMESTER_BELUM_DIATUR, semesterBelumDiatur, susunPerKelas, susunTren,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import { judulTanggal } from 'src/apps/admin-sekolah/dasbor/aturan/waktu';
@@ -31,19 +31,21 @@ const BARIS_AWAL = 10;
 const persenTeks = (persen) => (persen === null ? '-' : `${persen.toLocaleString('id-ID')}%`);
 const zonaBatang = (zona) => (zona === 'g' ? '' : zona);
 
-/** 'persen': persen hadir terendah dulu; status lain: terbanyak dulu. Kelas tanpa angka selalu di bawah. */
+/** 'persen': persen hadir terendah dulu; status lain: terbanyak dulu, lalu persen hadir terendah. Kelas tanpa angka di bawah. */
 const urutkan = (baris, urut) => [...baris].sort((a, b) => {
   const [x, y] = [a[urut], b[urut]];
   if (x === null || y === null) return (x === null) - (y === null);
-  return urut === 'persen' ? x - y : y - x;
+  if (urut === 'persen') return x - y;
+  return y - x || (a.persen ?? 101) - (b.persen ?? 101) || String(a.kelas).localeCompare(String(b.kelas), 'id');
 });
+const URUT_TEKS = { hadir: 'hadir', terlambat: 'terlambat', sakit: 'sakit', izin: 'izin', alpa: 'tanpa keterangan' };
 
 export const KehadiranMuridPage = () => {
-  const { userId, hariIni, namaSekolah } = usePenggunaKepsek();
+  const { userId, hariIni } = usePenggunaKepsek();
   const aktif = Boolean(userId);
   const [hari, setHari] = useState(7);
   const [tanggal, setTanggal] = useState(hariIni);
-  const [urut, setUrut] = useState('persen');
+  const [urut, setUrut] = useState('alpa');
   const [tingkat, setTingkat] = useState('');
   const [semuaBaris, setSemuaBaris] = useState(false);
 
@@ -53,7 +55,11 @@ export const KehadiranMuridPage = () => {
   const perKelas = useQuery({
     queryKey: kunciPerKelas(userId, tanggal), queryFn: ({ signal }) => ambilPerKelas(axiosInstance, tanggal, signal), enabled: aktif, ...OPSI_KUERI,
   });
-  useArahkanBilaTerlarang(tren.error, perKelas.error);
+  // Hanya untuk subjudul (semester dan pekan efektif); kuncinya sama dengan Ringkasan, jadi cache dipakai bersama.
+  const ringkasan = useQuery({
+    queryKey: kunciRingkasan(userId), queryFn: ({ signal }) => ambilRingkasan(axiosInstance, signal), enabled: aktif, ...OPSI_KUERI,
+  });
+  useArahkanBilaTerlarang(tren.error, perKelas.error, ringkasan.error);
 
   /** Server menolak tanggal sesudah hari ini dan di luar rentangnya, jadi tidak pernah dipilih. null = hari ini. */
   const ubahTanggal = (baru) => {
@@ -61,6 +67,7 @@ export const KehadiranMuridPage = () => {
     else if (baru >= BATAS_TANGGAL.min && baru <= hariIni) setTanggal(baru);
   };
 
+  const subjudul = [labelSemester(ringkasan.data?.data?.semester), labelPekanEfektif(ringkasan.data?.data?.pekan_efektif)].filter(Boolean);
   const pola = tren.data ? susunTren(tren.data.data) : null;
   const kelas = perKelas.data ? susunPerKelas(perKelas.data) : null;
   const rinci = kelas ? susunKelas(kelas.baris).semua : [];
@@ -83,10 +90,13 @@ export const KehadiranMuridPage = () => {
           <div className="kepala">
             <div>
               <h1 className="ju">Kehadiran Murid</h1>
-              <div className="sub">{[namaSekolah, judulTanggal(tanggal)].filter(Boolean).join(' · ')}</div>
+              <div className="kx-sub">
+                {subjudul.length === 0 && <span>{judulTanggal(tanggal)}</span>}
+                {subjudul.map((teks, i) => <span key={teks} style={{ display: 'contents' }}>{i > 0 && <i className="dot" />}<span>{teks}</span></span>)}
+              </div>
             </div>
             <div className="kx-acts">
-              <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} />
+              <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={ubahTanggal} satuKotak />
               <button type="button" className="btn" disabled={rinci.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
             </div>
           </div>
@@ -111,7 +121,7 @@ export const KehadiranMuridPage = () => {
             />
             <Kartu
               judul="Kehadiran per kelas"
-              sub={`${formatTanggal(tanggal)}. ${urut === 'persen' ? 'Diurutkan dari persen hadir terendah.' : `Diurutkan dari ${KOLOM.find(([k]) => k === urut)[1].toLowerCase()} terbanyak.`}`}
+              sub={`${judulTanggal(tanggal)}. ${urut === 'persen' ? 'Diurutkan dari persen hadir terendah.' : `Diurutkan dari ${URUT_TEKS[urut]} terbanyak.`}`}
               kelas="kx-12"
               memuat={perKelas.isLoading}
               galat={pesanGalatKueri(perKelas)}
