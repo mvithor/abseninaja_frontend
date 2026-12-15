@@ -27,6 +27,7 @@ import TabPerangkatAjar from './kinerja-guru/TabPerangkatAjar';
 import TabTugasPenilaian from './kinerja-guru/TabTugasPenilaian';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 
+const TAMPIL_BAWAAN = Object.freeze({ komponen: 'gabungan', urutan: 'terbaik', halaman: 1 });
 const IKON_TAB = Object.freeze({ kepatuhan: 'cal', peringkat: 'chart', 'perangkat-ajar': 'dok', 'tugas-penilaian': 'okc' });
 
 export const KinerjaGuruPage = () => {
@@ -42,7 +43,15 @@ export const KinerjaGuruPage = () => {
   const [rentang, setRentang] = useState(() => rentangBawaan(hariIni));
   const [draf, setDraf] = useState(() => rentangBawaan(hariIni));
   // Komponen, urutan, dan halaman yang sedang tampil di tab Peringkat; "Unduh" mengikutinya.
-  const [tampil, setTampil] = useState({ komponen: 'gabungan', urutan: 'terbaik', halaman: 1 });
+  const [tampil, setTampil] = useState(TAMPIL_BAWAAN);
+  // Diturunkan SAAT RENDER (bukan lewat efek): periode baru mulai dari halaman 1, dan tab Peringkat yang dibuka lagi mulai dari
+  // bawaan. Lewat efek, kepala halaman sempat menerima `tampil` usang dan mengirim satu permintaan peringkat yang terbuang.
+  const kunciRentang = `${rentang.dari}|${rentang.sampai}`;
+  const [lalu, setLalu] = useState({ tab, kunciRentang });
+  if (lalu.tab !== tab || lalu.kunciRentang !== kunciRentang) {
+    setLalu({ tab, kunciRentang });
+    setTampil(lalu.tab !== tab ? TAMPIL_BAWAAN : (t) => (t.halaman === 1 ? t : { ...t, halaman: 1 }));
+  }
   const pilihTab = (_e, nilai) => navigate({ pathname, search: `?tab=${tabAman(nilai)}` }, { replace: true });
   const propsRentang = { userId, hariIni, jabatanKecil, rentang };
 

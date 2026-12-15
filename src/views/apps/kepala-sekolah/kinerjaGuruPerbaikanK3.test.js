@@ -118,3 +118,60 @@ describe('KontrolRentang pada tanggal 1', () => {
     layar.bongkar();
   });
 });
+
+const giliran = () => new Promise((r) => { setTimeout(r, 0); });
+const tunggu = async (klien) => {
+  for (let i = 0; i < 10_000 && klien.isFetching() > 0; i += 1) await giliran();
+  for (let i = 0; i < 5; i += 1) await giliran();
+};
+
+describe('permintaan peringkat tidak terbuang (halaman penuh)', () => {
+  const peringkat = (klien) => klien.panggilan.filter((p) => p.jalur.endsWith('/guru/peringkat'));
+
+  /** Merender halaman, lalu kepala dan tab Peringkat dengan properti yang DIBERIKAN halaman pada render itu. */
+  function sesi() {
+    const klien = buatKlien();
+    const halaman = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=peringkat' });
+    const propsDari = (nama) => { const el = cariNama(halaman.render(), nama); if (!el) throw new Error(`tidak ada ${nama}; ada: ${cariSemua(halaman.render(), () => true).map((e) => e.type?.name || e.type).join(',')}`); return el.props; };
+    const kepala = pasang(m.kepala.default, propsDari('KepalaKinerja'), { jumlahKueri: 2 });
+    const tab = pasang(m.tabPeringkat.default, propsDari('TabPeringkat'), { jumlahKueri: 1 });
+    const selaraskan = async () => {
+      kepala.render(propsDari('KepalaKinerja'));
+      tab.render(propsDari('TabPeringkat'));
+      await tunggu(kepala.klien); await tunggu(tab.klien);
+    };
+    return { klien, halaman, kepala, tab, propsDari, selaraskan, bongkar: () => { halaman.bongkar(); kepala.bongkar(); tab.bongkar(); } };
+  }
+
+  it('ganti periode dari halaman 2: tidak ada permintaan dengan halaman 2 pada rentang baru', async () => {
+    const s = sesi();
+    await s.selaraskan();
+    // Pengguna membuka halaman 2 di tab; kepala halaman mengikuti lewat onTampil.
+    s.propsDari('TabPeringkat').onTampil({ komponen: 'gabungan', urutan: 'terbaik', halaman: 2 });
+    await s.selaraskan();
+    const sebelum = peringkat(s.klien).length;
+    // Pengguna memilih "3 bulan terakhir" di dropdown kepala halaman.
+    const dd = cariNama(s.kepala.render(), 'Dropdown').props;
+    dd.onPilih('tiga-bulan');
+    await s.selaraskan();
+    const baru = peringkat(s.klien).slice(sebelum);
+    assert.ok(baru.length >= 1, 'periode baru memuat');
+    assert.ok(baru.every((p) => p.params.halaman === 1), `halaman usang terkirim: ${JSON.stringify(baru.map((p) => p.params))}`);
+    s.bongkar();
+  });
+
+  it('keluar dari tab Peringkat lalu kembali: kepala tidak mengirim ulang parameter lama', async () => {
+    const s = sesi();
+    await s.selaraskan();
+    s.propsDari('TabPeringkat').onTampil({ komponen: 'gabungan', urutan: 'terburuk', halaman: 3 });
+    await s.selaraskan();
+    // Pindah tab (kepala menerima tampil null), lalu kembali ke Peringkat.
+    const dariSearch = (search) => { s.halaman.uji.location = { pathname: '/x', search }; };
+    dariSearch('?tab=kepatuhan');
+    assert.equal(s.propsDari('KepalaKinerja').tampil, null);
+    dariSearch('?tab=peringkat');
+    const tampil = s.propsDari('KepalaKinerja').tampil;
+    assert.deepEqual(tampil, { komponen: 'gabungan', urutan: 'terbaik', halaman: 1 });
+    s.bongkar();
+  });
+});
