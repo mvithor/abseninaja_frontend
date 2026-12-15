@@ -401,6 +401,19 @@ describe('Kehadiran Murid', () => {
     layar.bongkar();
   });
 
+  it('urutan baris menurut tanpa keterangan terbanyak, bukan persen terendah; sama banyak: persen terendah dulu', async () => {
+    const kelas = (id, nama, hadir, sakit, tanpa) => ({
+      kelas_id: id, kelas: nama, tingkat_id: 1, tingkat: 'X', murid_wajib: 100, hadir, sakit, izin: 0, tanpa_keterangan: tanpa, belum_tercatat: 0,
+    });
+    // K-B persen paling rendah (80) tetapi tanpa keterangannya paling sedikit; K-A dan K-C sama-sama 5 tanpa keterangan.
+    const { layar } = siapkan({
+      [JALUR.perKelas]: jawab([kelas(1, 'K-A', 95, 0, 5), kelas(2, 'K-B', 80, 18, 2), kelas(3, 'K-C', 90, 5, 5)], { sifat_hari: 'MASUK_KBM', tanggal: HARI_INI }),
+    });
+    await tunggu(layar.klien);
+    assert.deepEqual(sel(layar).filter((_v, i) => i % 7 === 0), ['K-C', 'K-A', 'K-B']);
+    layar.bongkar();
+  });
+
   it('30 hari memanggil tren sekali; tanggal sah (kalender atau batang) memanggil per kelas saja', async () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
@@ -733,14 +746,14 @@ describe('Dialog Tindak Lanjut', () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
     layar.render();
-    assert.equal(tanpaRingkasan(klien).length, 1);
-    assert.equal(tanpaRingkasan(klien)[0].jalur, JALUR.tindakLanjut(4021));
-    assert.deepEqual(tanpaRingkasan(klien)[0].params, { limit: 10, halaman: 1 });
+    assert.equal(klien.panggilan.length, 1);
+    assert.equal(klien.panggilan[0].jalur, JALUR.tindakLanjut(4021));
+    assert.deepEqual(klien.panggilan[0].params, { limit: 10, halaman: 1 });
     layar.bongkar();
 
     const tutup = siapkan({ buka: false, murid: null });
     await tunggu(tutup.layar.klien);
-    assert.equal(tanpaRingkasan(tutup.klien).length, 0);
+    assert.equal(tutup.klien.panggilan.length, 0);
     tutup.layar.bongkar();
   });
 
@@ -800,7 +813,7 @@ describe('Dialog Tindak Lanjut', () => {
     const hasil = await layar.opsiMutasi.at(-1).mutationFn(layar.kiriman[0]);
     assert.equal(hasil.data.id, 1);
     assert.deepEqual(
-      tanpaRingkasan(klien).map((p) => [p.metode, p.jalur, p.badan]),
+      klien.panggilan.map((p) => [p.metode, p.jalur, p.badan]),
       [['post', JALUR.tindakLanjut(4021), { status: 'DITERUSKAN_WALI_KELAS' }]],
     );
     layar.bongkar();
@@ -863,7 +876,7 @@ describe('Dialog Tindak Lanjut', () => {
     const opsi = layar.opsiMutasi.at(-1);
     await opsi.mutationFn(layar.kiriman[0]).catch((err) => opsi.onError(err, layar.kiriman[0], lingkunganSesi()));
     const pohon = layar.render();
-    assert.equal(tanpaRingkasan(klien).filter((p) => p.metode === 'post').length, 1);
+    assert.equal(klien.panggilan.filter((p) => p.metode === 'post').length, 1);
     assert.ok(teksSemua(pohon, 'Alert').includes('Sistem sedang sibuk, coba lagi sebentar.'));
     assert.ok(teksSemua(pohon).some((t) => /^Coba lagi dalam [23] detik\.$/.test(t)));
     assert.equal(tombolSimpan(layar).props.disabled, true);
@@ -928,7 +941,7 @@ describe('Dialog Tindak Lanjut', () => {
     berikutnya.props.onClick();
     layar.render();
     await tunggu(layar.klien);
-    assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params), [{ limit: 10, halaman: 2 }]);
+    assert.deepEqual(klien.panggilan.map((p) => p.params), [{ limit: 10, halaman: 2 }]);
     layar.bongkar();
   });
 });
