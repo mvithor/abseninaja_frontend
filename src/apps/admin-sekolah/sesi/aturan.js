@@ -169,7 +169,7 @@ export function opsiGuru(daftar) {
   const nonaktif = new Set(daftar.filter((s) => s.status === 'guru_nonaktif').map((s) => s.guru?.pegawaiId));
   return opsiUnik(daftar, (s) => (
     s.guru?.pegawaiId == null ? null : {
-      nilai: String(s.guru.pegawaiId), teks: s.guru.nama, kecil: nonaktif.has(s.guru.pegawaiId) ? 'nonaktif' : s.mapel.nama,
+      nilai: String(s.guru.pegawaiId), teks: s.guru.nama, sub: nonaktif.has(s.guru.pegawaiId) ? 'nonaktif' : s.mapel.nama,
     }
   )).sort(urutNama);
 }

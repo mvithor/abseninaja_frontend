@@ -232,15 +232,15 @@ describe('saringan', () => {
       { nilai: '4', teks: 'VII A', jurusan: null },
     ]);
     assert.deepEqual(opsiGuru(l), [
-      { nilai: '10', teks: 'Élise Maharani, M.Pd.', kecil: 'Bahasa Indonesia' },
-      { nilai: '11', teks: 'Reza Mahendra, S.Sn.', kecil: 'nonaktif' },
-      { nilai: '9', teks: 'Sri Wahyuni, S.Pd.', kecil: 'Matematika' },
+      { nilai: '10', teks: 'Élise Maharani, M.Pd.', sub: 'Bahasa Indonesia' },
+      { nilai: '11', teks: 'Reza Mahendra, S.Sn.', sub: 'nonaktif' },
+      { nilai: '9', teks: 'Sri Wahyuni, S.Pd.', sub: 'Matematika' },
     ]);
     assert.deepEqual(opsiMapel(l).map((o) => [o.nilai, o.teks]), [['4', 'Bahasa Indonesia'], ['3', 'Matematika'], ['5', 'Seni Budaya']]);
   });
 
   it('guru ditandai nonaktif bila salah satu sesinya nonaktif, apa pun urutan barisnya', () => {
     const l = daftar([baris({ sesi_id: 'p', status: 'sudah_diisi' }), baris({ sesi_id: 'q', status: 'guru_nonaktif' })]).daftar;
-    assert.deepEqual(opsiGuru(l).map((o) => o.kecil), ['nonaktif']);
+    assert.deepEqual(opsiGuru(l).map((o) => o.sub), ['nonaktif']);
   });
 });

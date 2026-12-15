@@ -1,5 +1,5 @@
 // Dropdown kustom rancangan (makeDD): tombol, menu selebar tombol, cari opsional, judul kelompok, centang.
-// `opsi`: { nilai, teks, kecil?, dipilih, nonaktif?, jenis? } dengan jenis 'opsi' (bawaan), 'grup' (judul kelompok yang
+// `opsi`: { nilai, teks, kecil? (di kanan), sub? (di bawah nama), q? (teks cari), dipilih, nonaktif?, jenis? } dengan jenis 'opsi' (bawaan), 'grup' (judul kelompok yang
 // bisa dipilih), atau 'judul' (judul kelompok saja). `tetapTerbuka(nilai)`: pilihan ganda tidak menutup menu.
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
@@ -11,6 +11,8 @@ import { saringOpsi, sorotAwal } from './opsiCari.js';
 import { tetanggaFokus } from './fokus.js';
 
 const TINGGI_DAFTAR = 240;
+// Menu dengan subteks (mis. mapel di bawah nama guru) minimal selebar ini supaya nama tidak terlipat per huruf.
+const LEBAR_MENU_SUB = 280;
 
 const Centang = () => (
   <Box component="i" aria-hidden sx={(t) => ({ width: 16, display: 'flex', flex: 'none', color: t.admin.merek[600], visibility: 'var(--centang)' })}>
@@ -22,6 +24,8 @@ const gayaBaris = (t, aktif) => ({
   display: 'flex', alignItems: 'center', gap: '10px', borderRadius: '6px',
   ...(aktif && { background: t.admin.warna.aktifLatar, color: t.admin.warna.aktifTeks }),
 });
+
+const layarLebar = () => globalThis.window?.innerWidth ?? 1024;
 
 const Dropdown = ({
   id, label, teks, opsi, onPilih, tetapTerbuka, cari = false, teksCari = 'Cari', ganda = false, galat = false, keteranganId,
@@ -50,7 +54,8 @@ const Dropdown = ({
     setKata('');
     setPindah(false);
     setAktif(Math.max(0, opsi.filter((o) => o.jenis !== 'judul' && !o.nonaktif).findIndex((o) => o.dipilih)));
-    setPosisi({ left: r.left, top: keAtas ? r.top - 6 : r.bottom + 6, lebar: r.width, keAtas });
+    const lebar = opsi.some((o) => o.sub) ? Math.min(Math.max(r.width, LEBAR_MENU_SUB), Math.max(r.width, layarLebar() - 16)) : r.width;
+    setPosisi({ left: Math.max(8, Math.min(r.left, layarLebar() - lebar - 8)), top: keAtas ? r.top - 6 : r.bottom + 6, lebar, keAtas });
   };
   const pilih = (o) => {
     onPilih(o.nilai);
@@ -215,7 +220,14 @@ const Dropdown = ({
                     ...gayaBaris(t, i > -1 && i === sorot),
                   })}
                 >
-                  <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', borderRadius: 0 }}>{o.teks}</Box>
+                  {o.sub ? (
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px', py: '6px', borderRadius: 0 }}>
+                      <Box component="span" sx={{ overflowWrap: 'break-word', borderRadius: 0 }}>{o.teks}</Box>
+                      <Box component="small" sx={(t) => ({ fontSize: '14px', fontWeight: 400, lineHeight: 1.4, color: t.admin.warna.tinta500 })}>{o.sub}</Box>
+                    </Box>
+                  ) : (
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'break-word', borderRadius: 0 }}>{o.teks}</Box>
+                  )}
                   {o.kecil && (
                     <Box component="small" sx={(t) => ({ fontSize: '14px', fontWeight: 400, color: t.admin.warna.tinta500, whiteSpace: 'nowrap' })}>
                       {o.kecil}
@@ -245,6 +257,8 @@ Dropdown.propTypes = {
     nilai: PropTypes.string.isRequired,
     teks: PropTypes.string.isRequired,
     kecil: PropTypes.string,
+    sub: PropTypes.string,
+    q: PropTypes.string,
     dipilih: PropTypes.bool,
     nonaktif: PropTypes.bool,
     luas: PropTypes.bool,
