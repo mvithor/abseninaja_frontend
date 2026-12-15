@@ -30,7 +30,7 @@ const HARI_PILIHAN = 30;
 
 const BarisGuru = ({ b }) => (
   <div className="kg-r" role="row">
-    <SelGuru nama={b.nama} />
+    <SelGuru nama={b.nama} mapel={b.mapel} />
     <span className="n" role="cell" data-l="Slot">{b.teksSlot}</span>
     <span className="f" role="cell" data-l="Absensi"><b>{b.teksAbsensi}</b><Bilah persen={b.persenAbsensi} nada={b.persenAbsensi === 100 ? '' : 'w'} /></span>
     <span className="f" role="cell" data-l="Jurnal"><b>{b.teksJurnal}</b><Bilah persen={b.persenJurnal} nada={b.persenJurnal === 100 ? '' : 'w'} /></span>
@@ -65,7 +65,7 @@ const IsiKepatuhan = ({ isi, tanggal }) => {
           <div className="kg-day">
             <div className="kg-dv">
               <b>{hari.persen === null ? '-' : `${hari.persen.toLocaleString('id-ID')}%`}</b>
-              <span>{`${hari.terisi} dari ${hari.wajib} isian absensi dan jurnal terisi`}</span>
+              <span>{`${hari.terisi} dari ${hari.wajib} slot lengkap`}</span>
             </div>
             <Bilah persen={hari.persen} nada={hari.persen === 100 ? '' : 'w'} />
             <div className="kx-seg" role="group" aria-label="Tampilkan guru">
@@ -158,7 +158,7 @@ const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {
           />
           </div>
         )}
-        anak={(data, meta) => <IsiKepatuhan isi={susunKepatuhan({ data, meta })} tanggal={tanggal} />}
+        anak={(data, meta, penuh) => <IsiKepatuhan isi={susunKepatuhan({ data, meta, hari_berjalan: penuh?.hari_berjalan })} tanggal={tanggal} />}
       />
     </Box>
   );

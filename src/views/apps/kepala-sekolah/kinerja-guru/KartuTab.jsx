@@ -32,7 +32,7 @@ const KartuTab = ({
     >
       {galatHasil && <GalatTab info={galatHasil} onUlang={() => kueri.refetch()} memuat={kueri.isFetching} cakupan={cakupan} jabatanKecil={jabatanKecil} />}
       {galatHasil && bolehTampil && <Alert severity="warning" sx={{ mb: 1.5 }}>{PESAN_HASIL_TERSIMPAN}</Alert>}
-      {bolehTampil && anak(kueri.data.data, kueri.data.meta)}
+      {bolehTampil && anak(kueri.data.data, kueri.data.meta, kueri.data)}
     </KartuDashboard>
   );
 };

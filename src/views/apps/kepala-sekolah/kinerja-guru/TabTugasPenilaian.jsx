@@ -62,7 +62,7 @@ const IsiTugasPenilaian = ({ isi }) => {
                 </div>
                 {kaki.tampil.map((b) => (
                   <div className="kg-r" role="row" key={b.kunci}>
-                    <SelGuru nama={b.nama} />
+                    <SelGuru nama={b.nama} mapel={b.mapel} />
                     <span className="cm f" role="cell">
                       {b.tugas.berlaku
                         ? <><Bilah persen={b.tugas.persen} nada={nada(b.tugas.persen)} /><b>{b.tugas.pecahan}</b><small>{bulat(b.tugas.persen)}</small></>

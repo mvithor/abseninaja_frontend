@@ -8,6 +8,7 @@ import {
 } from '../agenda-akademik/aturanAgenda.js';
 import { BATAS_TANGGAL, PESAN_SEMESTER_BELUM_DIATUR, pesanTanggal, tanggalDariWaktu } from './aturanKepalaSekolah.js';
 import { JABATAN_KECIL_BAWAAN, teksDikecualikan } from './jabatan.js';
+import { rentangPeriode } from './periodeKinerja.js';
 
 // Teks jabatan: `jabatan.js` (bersumber `utils/sekolahSesi.js`); fungsi di sini menerima `jabatanKecil` dari `usePenggunaKepsek`.
 
@@ -82,8 +83,8 @@ const namaGuru = (guru) => teksAtau(guru?.nama, NAMA_GURU_KOSONG);
 // Rentang tanggal dan parameter (daftar putih)
 // ---------------------------------------------------------------------------------------------
 
-/** Rentang `dari` sampai `sampai` paling lebar 100 hari (inklusif), sama dengan server. */
-export const HARI_RENTANG_KINERJA_MAKS = 100;
+/** Rentang `dari` sampai `sampai` paling lebar 200 hari (inklusif) untuk peringkat dan tugas-penilaian, sama dengan server. */
+export const HARI_RENTANG_KINERJA_MAKS = 200;
 export const BATAS_BARIS_PERINGKAT = 50;
 /** Sama dengan skema Joi backend (`halaman` 1 sampai 10000). */
 export const HALAMAN_PERINGKAT_MAKS = 10000;
@@ -117,10 +118,16 @@ export function pesanRentangKinerja({ dari, sampai } = {}, hariIni) {
 
 export const rentangBolehDikirim = (rentang, hariIni) => pesanRentangKinerja(rentang, hariIni) === null;
 
-/** Rentang bawaan: awal bulan berjalan sampai hari ini (menurut zona sekolah). Server membatasi sampai kemarin. */
+/** Rentang bawaan: bulan berjalan, tanggal 1 sampai kemarin (menurut zona sekolah). */
 export function rentangBawaan(hariIni) {
-  if (!adalahYMD(hariIni)) return { dari: null, sampai: null };
-  return { dari: `${hariIni.slice(0, 7)}-01`, sampai: hariIni };
+  return rentangPeriode('bulan', { hariIni }) ?? { dari: null, sampai: null };
+}
+
+/** Mapel guru (larik string dari server) menjadi satu baris "A, B"; kosong berarti tidak ada baris kedua (null). */
+export function teksMapel(mapel) {
+  if (!Array.isArray(mapel)) return null;
+  const nama = mapel.filter((m) => typeof m === 'string' && m.trim() !== '').map((m) => m.trim());
+  return nama.length > 0 ? nama.join(', ') : null;
 }
 
 export const KOMPONEN_PERINGKAT = Object.freeze([
@@ -290,15 +297,31 @@ function labelHariKepatuhan(hari) {
 export function susunKepatuhan(respons) {
   const meta = adalahObjekBiasa(respons?.meta) ? respons.meta : {};
   const data = Array.isArray(respons?.data) ? respons.data : [];
+  const hb = adalahObjekBiasa(respons?.hari_berjalan) ? respons.hari_berjalan : null;
   const status = teksAtau(meta.status, 'ok');
-  const keadaan = STATUS_KEPATUHAN_DIKENAL.includes(status) ? status : 'tidak_dikenal';
+  // `hari_berjalan` selalu untuk HARI INI. Dipakai hanya bila tanggal yang diminta adalah hari ini; tanggal lain memakai data biasa.
+  const pakaiHariBerjalan = hb !== null && adalahYMD(hb.tanggal) && hb.tanggal === meta.tanggal
+    && ['sementara', 'final', 'libur', 'belum_diatur'].includes(hb.status);
+  let keadaan = STATUS_KEPATUHAN_DIKENAL.includes(status) ? status : 'tidak_dikenal';
+  let sumber = data;
+  if (pakaiHariBerjalan) {
+    if (hb.status === 'libur') keadaan = 'libur';
+    else if (hb.status === 'belum_diatur') keadaan = 'belum_diatur';
+    else {
+      keadaan = 'ok';
+      sumber = (Array.isArray(hb.data) ? hb.data : []).map((b) => (adalahObjekBiasa(b)
+        ? { ...b, slot: b.slot_wajib, absensi_terisi: b.slot_terisi, final: hb.status === 'final' } : b));
+    }
+  }
+  const sementara = pakaiHariBerjalan && hb.status === 'sementara';
   const baris = keadaan === 'ok'
-    ? data.filter(adalahObjekBiasa).map((b, urut) => {
+    ? sumber.filter(adalahObjekBiasa).map((b, urut) => {
       const final = b.final === true;
       const slot = angkaAtauNull(b.slot);
       return {
         kunci: b.guru?.id ?? `g-${urut}`,
         nama: namaGuru(b.guru),
+        mapel: teksMapel(b.mapel),
         slot,
         absensi: angkaAtauNull(b.absensi_terisi),
         jurnal: angkaAtauNull(b.jurnal_terisi),
@@ -317,7 +340,10 @@ export function susunKepatuhan(respons) {
     pesan: keadaan === 'ok' && baris.length === 0 ? PESAN_KEPATUHAN.ok_kosong : (PESAN_KEPATUHAN[keadaan] ?? null),
     baris,
     adaBelumFinal: baris.some((b) => !b.final),
-    final: meta.final === true,
+    final: pakaiHariBerjalan ? hb.status === 'final' : meta.final === true,
+    // Angka sementara: ditandai, tidak pernah masuk peringkat atau rata-rata gabungan (itu dari /guru/peringkat saja).
+    sementara,
+    jamFinal: pakaiHariBerjalan ? teksAtau(hb.jam_final, null) : null,
     cakupan: susunCakupan(meta.cakupan_tidak_terverifikasi),
   };
 }
@@ -395,6 +421,7 @@ export function susunBarisPeringkat(baris, komponenTerpilih, ambang, jabatanKeci
   const dipakai = angkaAtauNull(gabungan?.komponen_dipakai);
   return {
     nama: namaGuru(baris?.guru),
+    mapel: teksMapel(baris?.mapel),
     status: statusAkhir,
     statusLabel: STATUS_BARIS_PERINGKAT[statusAkhir],
     keterangan: statusAkhir === 'belum_cukup_data'
@@ -652,6 +679,7 @@ export function susunTugasPenilaian(respons) {
   const baris = (Array.isArray(data?.per_guru) ? data.per_guru : []).filter(adalahObjekBiasa).map((b, urut) => ({
     kunci: b.guru?.id ?? `g-${urut}`,
     nama: namaGuru(b.guru),
+    mapel: teksMapel(b.mapel),
     tugas: susunUkuran(b.tugas),
     penilaian: susunUkuran(b.penilaian),
   }));

@@ -3,11 +3,12 @@ import { Alert, Box, Button } from '@mui/material';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import { BATAS_TANGGAL } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
+import { kemarin } from 'src/apps/kepala-sekolah/periodeKinerja';
 import { HARI_RENTANG_KINERJA_MAKS, pesanRentangKinerja } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 
 /**
  * Rentang tanggal untuk tab Peringkat dan Tugas dan Penilaian. Isian disimpan sebagai draf; permintaan baru dikirim
- * hanya lewat "Terapkan rentang", dan hanya bila rentang sah (paling lama 100 hari, tidak terbalik, tidak melewati hari
+ * hanya lewat "Terapkan rentang", dan hanya bila rentang sah (paling lama 200 hari, tidak terbalik, tidak melewati hari
  * ini). Selama memuat, semua kontrol terkunci.
  */
 const KontrolRentang = ({
@@ -28,7 +29,7 @@ const KontrolRentang = ({
             onChange={ubah('dari')}
             disabled={terkunci}
             minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
-            maxDate={ymdKeTanggal(hariIni)}
+            maxDate={ymdKeTanggal(kemarin(hariIni))}
           />
         </Box>
         <Box sx={{ width: { xs: '100%', sm: 200 } }}>
@@ -40,7 +41,7 @@ const KontrolRentang = ({
             onChange={ubah('sampai')}
             disabled={terkunci}
             minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
-            maxDate={ymdKeTanggal(hariIni)}
+            maxDate={ymdKeTanggal(kemarin(hariIni))}
           />
         </Box>
         <Box sx={{ display: 'flex', gap: 1, pt: { sm: 0.5 } }}>

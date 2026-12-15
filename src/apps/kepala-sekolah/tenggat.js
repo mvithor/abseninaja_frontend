@@ -14,6 +14,7 @@ export const CAKUPAN = Object.freeze({
   kinerjaPeringkat: 'kinerja-peringkat',
   kinerjaPerangkatAjar: 'kinerja-perangkat-ajar',
   kinerjaTugasPenilaian: 'kinerja-tugas-penilaian',
+  kinerjaSemester: 'kinerja-semester',
   // Laporan Bulanan punya batas laju sendiri di server (ringkasan dan PDF berbagi jatah).
   laporanBulanan: 'laporan-bulanan',
   // Tiga Laporan Kalender (semua portal) berbagi satu jatah di server.

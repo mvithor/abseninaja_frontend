@@ -9,7 +9,7 @@
 
 import { adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, penyimpanKunciHasilTidakPasti } from '../../utils/hasilTidakPasti.js';
 import {
-  DASAR, PESAN_BENTUK_ASING, PESAN_MUAT_GAGAL, PESAN_SESI_BERAKHIR, bacaGalat,
+  DASAR, PESAN_BENTUK_ASING, PESAN_MUAT_GAGAL, PESAN_SESI_BERAKHIR, bacaGalat, detikTunggu,
 } from './apiKepalaSekolah.js';
 import { CAKUPAN, penyimpanTenggat } from './tenggat.js';
 import { pesanAksesDitolak } from './jabatan.js';
@@ -23,6 +23,8 @@ export const JALUR_KINERJA = Object.freeze({
   peringkat: `${DASAR}/guru/peringkat`,
   perangkatAjar: `${DASAR}/perangkat-ajar/ringkasan`,
   tugasPenilaian: `${DASAR}/tugas-penilaian/ringkasan`,
+  // Hanya blok `semester` yang dipakai (pilihan periode "Semester ini").
+  ringkasan: `${DASAR}/ringkasan`,
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -38,6 +40,8 @@ export const kunciKinerjaGuru = (userId) => [AKAR, userId, KELUARGA_KINERJA];
 /** Kunci milik keluarga Kinerja Guru (milik pengguna mana pun). */
 export const adalahKunciKinerja = (kunci) => Array.isArray(kunci) && kunci[0] === AKAR && kunci[2] === KELUARGA_KINERJA;
 export const adalahKunciPeringkat = (kunci) => adalahKunciKinerja(kunci) && kunci[3] === 'peringkat';
+/** Semester aktif (dari GET /ringkasan) untuk pilihan periode; di keluarga Kinerja Guru supaya dibuang bersama saat halaman lepas. */
+export const kunciSemester = (userId) => [AKAR, userId, KELUARGA_KINERJA, 'semester'];
 export const kunciKepatuhan = (userId, tanggal) => [AKAR, userId, KELUARGA_KINERJA, 'kepatuhan', tanggal ?? 'hari-ini'];
 export function kunciPeringkat(userId, masukan) {
   const p = paramPeringkat(masukan);
@@ -61,6 +65,7 @@ export const CAKUPAN_KINERJA = Object.freeze({
   peringkat: CAKUPAN.kinerjaPeringkat,
   perangkatAjar: CAKUPAN.kinerjaPerangkatAjar,
   tugasPenilaian: CAKUPAN.kinerjaTugasPenilaian,
+  semester: CAKUPAN.kinerjaSemester,
 });
 
 export const PESAN_KONTEKS_BERUBAH = 'Akses atau akun berubah, jadi hasil sebelumnya dibuang. Muat ulang bagian ini.';
@@ -79,7 +84,7 @@ export const PESAN_TERLALU_BANYAK_KINERJA = (detik) => (
 /** Pesan 400 menurut kode; selain itu pesan umum. Pesan ini tampil di dekat kontrol. */
 export const PESAN_KODE_400 = Object.freeze({
   RENTANG_TIDAK_SAH: 'Rentang tanggal tidak sah.',
-  RENTANG_TERLALU_LEBAR: 'Rentang tanggal terlalu lebar. Paling lama 100 hari.',
+  RENTANG_TERLALU_LEBAR: 'Rentang tanggal terlalu lebar. Paling lama 200 hari.',
   TANGGAL_MASA_DEPAN: 'Tanggal tidak boleh sesudah hari ini.',
   MASUKAN_TIDAK_SAH: PESAN_MASUKAN_TIDAK_SAH,
 });
@@ -124,7 +129,11 @@ export function klasifikasiGalatKinerja(err) {
   if (status === 503 && kode === 'AUDIT_GAGAL') {
     return { ...info, jenis: 'audit_gagal', pesan: PESAN_PERINGKAT_BELUM_TAMPIL, dataLamaAman: false };
   }
-  if (status === 503) return { ...info, jenis: 'layanan_sementara', pesan: PESAN_LAYANAN_SEMENTARA };
+  if (status === 503) {
+    // DASHBOARD_SIBUK dan SEDANG_DIPROSES (bacaan lebih dari 15 detik): tombol Coba lagi ada; Retry-After, bila ada, menahannya.
+    const tunggu = err?.response?.headers ? detikTunggu(err.response.headers, Date.now(), 0) : 0;
+    return { ...info, jenis: 'layanan_sementara', tunggu: tunggu > 0 ? tunggu : null, pesan: PESAN_LAYANAN_SEMENTARA };
+  }
   if (status >= 500) return { ...info, jenis: 'galat_server' };
   if (status === 400) {
     return {
@@ -226,14 +235,16 @@ async function ambil(klien, jalur, params, { bentuk, signal, cakupan }) {
     if (tanda !== tandaKonteks()) throw galatKonteksBerubah();
     const info = klasifikasiGalatKinerja(err);
     // 429 menahan endpoint ini saja; jawaban dari sesi lama diabaikan oleh penyimpan.
-    if (info.jenis === 'batas_laju' && info.tunggu) penyimpanTenggat.catat(cakupan, info.tunggu, sesiKirim);
+    if ((info.jenis === 'batas_laju' || info.jenis === 'layanan_sementara') && info.tunggu) penyimpanTenggat.catat(cakupan, info.tunggu, sesiKirim);
     throw bungkus(info);
   }
   if (tanda !== tandaKonteks()) throw galatKonteksBerubah();
   const badan = respons?.data;
   const meta = adalahObjekBiasa(badan?.meta) ? badan.meta : {};
   if (!bentuk(badan?.data)) throw galatBentuk();
-  return { data: badan.data, meta };
+  // `hari_berjalan` (kepatuhan) sejajar `data`, bukan di dalamnya; hanya objek yang diteruskan.
+  const hariBerjalan = adalahObjekBiasa(badan?.hari_berjalan) ? { hari_berjalan: badan.hari_berjalan } : {};
+  return { data: badan.data, meta, ...hariBerjalan };
 }
 
 /** GET /guru/kepatuhan?tanggal=: larik (kosong pada hari libur, belum dicatat, dan sebagainya). */
@@ -246,7 +257,7 @@ export function ambilKepatuhan(klien, tanggal, signal) {
 }
 
 /**
- * GET /guru/peringkat: satu halaman. Rentang di atas 100 hari atau terbalik tidak pernah dikirim (galat masukan lokal,
+ * GET /guru/peringkat: satu halaman. Rentang di atas 200 hari atau terbalik tidak pernah dikirim (galat masukan lokal,
  * tanpa panggilan).
  */
 export function ambilPeringkat(klien, masukan, signal) {
@@ -271,6 +282,11 @@ export function ambilTugasPenilaian(klien, masukan, signal) {
   const { dari, sampai } = masukan ?? {};
   if ((dari || sampai) && pesanRentangKinerja({ dari, sampai })) return Promise.reject(galatRentang({ dari, sampai }));
   return ambil(klien, JALUR_KINERJA.tugasPenilaian, paramTugasPenilaian(masukan), { bentuk: objekAtauNull, signal, cakupan: CAKUPAN_KINERJA.tugasPenilaian });
+}
+
+/** GET /ringkasan: objek blok; hanya `data.semester` yang dibaca. */
+export function ambilSemester(klien, signal) {
+  return ambil(klien, JALUR_KINERJA.ringkasan, undefined, { bentuk: adalahObjekBiasa, signal, cakupan: CAKUPAN_KINERJA.semester });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -299,6 +315,15 @@ export function opsiPeringkat({ klien, userId, masukan, hariIni, aktif = true })
     queryKey: kunciPeringkat(userId, masukan),
     queryFn: ({ signal }) => ambilPeringkat(klien, masukan, signal),
     enabled: siap(userId, aktif) && sah,
+    ...OPSI_KUERI_KINERJA,
+  };
+}
+
+export function opsiSemester({ klien, userId, aktif = true }) {
+  return {
+    queryKey: kunciSemester(userId),
+    queryFn: ({ signal }) => ambilSemester(klien, signal),
+    enabled: siap(userId, aktif),
     ...OPSI_KUERI_KINERJA,
   };
 }

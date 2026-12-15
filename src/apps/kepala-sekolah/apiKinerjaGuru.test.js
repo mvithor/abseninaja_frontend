@@ -92,12 +92,12 @@ describe('jalur dan parameter (daftar putih)', () => {
     assert.deepEqual(klien.panggilan[1].params, { komponen: 'gabungan', urutan: 'terbaik', halaman: 1, batas: 50 });
   });
 
-  it('peringkat: rentang 100 hari boleh, 101 hari tidak pernah dikirim', async () => {
+  it('peringkat: rentang 200 hari boleh, 201 hari tidak pernah dikirim', async () => {
     const klien = klienTiruan();
-    await ambilPeringkat(klien, { dari: '2026-09-01', sampai: '2026-12-09' });
+    await ambilPeringkat(klien, { dari: '2026-06-01', sampai: '2026-12-17' });
     assert.equal(klien.panggilan.length, 1);
     await assert.rejects(
-      () => ambilPeringkat(klien, { dari: '2026-09-01', sampai: '2026-12-10' }),
+      () => ambilPeringkat(klien, { dari: '2026-06-01', sampai: '2026-12-18' }),
       (galat) => galat.info.kode === 'RENTANG_TERLALU_LEBAR' && galat.info.letak === 'kontrol',
     );
     assert.equal(klien.panggilan.length, 1);
@@ -266,7 +266,7 @@ describe('klasifikasi galat (satu untuk keempat tab)', () => {
   it('400: pesan menurut kode, letak di kontrol, tanpa tombol coba lagi', () => {
     const peta = {
       RENTANG_TIDAK_SAH: /Rentang tanggal tidak sah/,
-      RENTANG_TERLALU_LEBAR: /100 hari/,
+      RENTANG_TERLALU_LEBAR: /200 hari/,
       TANGGAL_MASA_DEPAN: /sesudah hari ini/,
       MASUKAN_TIDAK_SAH: /tidak dikenali/,
     };
