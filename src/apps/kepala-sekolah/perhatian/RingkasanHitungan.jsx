@@ -24,16 +24,16 @@ const Kalimat = ({ h }) => {
   return bagian.join(', ') || 'Status tindak lanjut belum tersedia';
 };
 
-const RingkasanHitungan = ({ hitungan: h }) => (
+const RingkasanHitungan = ({ hitungan: h, totalMurid = null }) => (
   <div className="kh-sp va">
-    <div className="kh-hero">
+    <div className="kh-hero on">
       <svg className="kh-rg" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
         <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m100)" strokeWidth="8" />
         {h.persenDitangani > 0 && <circle cx="38" cy="38" r={R} fill="none" stroke="var(--m500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${KELILING * ((h.persenDitangani ?? 0) / 100)} ${KELILING}`} transform="rotate(-90 38 38)" />}
       </svg>
       <span className="tx">
         <small>Murid perlu perhatian</small>
-        <b>{tulis(h.total)}<em> murid</em></b>
+        <b>{tulis(h.total)}<em>{totalMurid ? ` dari ${tulis(totalMurid)} murid` : ' murid'}</em></b>
         <span><Kalimat h={h} /></span>
       </span>
     </div>
@@ -49,6 +49,6 @@ const RingkasanHitungan = ({ hitungan: h }) => (
 );
 
 Kalimat.propTypes = { h: PropTypes.object.isRequired };
-RingkasanHitungan.propTypes = { hitungan: PropTypes.object.isRequired };
+RingkasanHitungan.propTypes = { hitungan: PropTypes.object.isRequired, totalMurid: PropTypes.number };
 
 export default RingkasanHitungan;

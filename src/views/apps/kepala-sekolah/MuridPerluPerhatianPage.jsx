@@ -11,10 +11,10 @@ import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatP
 import axiosInstance from 'src/utils/axiosInstance';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import {
-  OPSI_KUERI, OPSI_KUERI_NAMA, ambilHitunganPerhatian, ambilPerhatian, kunciHitunganPerhatian, kunciPerhatian, pesanGalatKueri,
+  OPSI_KUERI, OPSI_KUERI_NAMA, ambilHitunganPerhatian, ambilPerhatian, ambilRingkasan, kunciHitunganPerhatian, kunciPerhatian, kunciRingkasan, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
-  BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
+  BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, uraianPerhatian, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
   bolehHalamanBerikutnya, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
@@ -27,6 +27,9 @@ import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import KartuDashboard from 'src/apps/kepala-sekolah/desain/KartuDashboard';
 import RingkasanHitungan from 'src/apps/kepala-sekolah/perhatian/RingkasanHitungan';
 import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
+import CaraMenghitung from 'src/apps/kepala-sekolah/perhatian/CaraMenghitung';
+import KakiDaftar from 'src/views/apps/kepala-sekolah/kinerja-guru/KakiDaftar';
+import { useBarisTampil } from 'src/views/apps/kepala-sekolah/kinerja-guru/useBarisTampil';
 import { susunHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
@@ -88,10 +91,16 @@ export const MuridPerluPerhatianPage = () => {
     enabled: aktif,
     ...OPSI_KUERI,
   });
-  useArahkanBilaTerlarang(daftar.error, ringkas.error);
+  // Hanya untuk "N dari M murid" di kartu besar; kuncinya sama dengan Ringkasan, jadi cache dipakai bersama.
+  const murid0 = useQuery({
+    queryKey: kunciRingkasan(userId), queryFn: ({ signal }) => ambilRingkasan(axiosInstance, signal), enabled: aktif, ...OPSI_KUERI,
+  });
+  useArahkanBilaTerlarang(daftar.error, ringkas.error, murid0.error);
+  const totalMurid = murid0.data?.data?.murid?.murid_terdaftar ?? murid0.data?.data?.murid?.murid_wajib ?? null;
   const hitungan = ringkas.data ? susunHitungan(ringkas.data.data) : null;
   // Daftar lama tidak dirender bersama pesan galat (mis. audit akses gagal): nama tidak ditampilkan.
   const isi = daftar.data && !daftar.isError ? susunDaftarPerhatian(daftar.data) : null;
+  const kaki = useBarisTampil(isi?.baris ?? []);
 
   const buka = (baris, pemicuEl) => {
     pemicu.current = pemicuYangDicatat(pemicuEl);
@@ -141,7 +150,8 @@ export const MuridPerluPerhatianPage = () => {
   const kartuHasil = (
     <KartuDashboard
       judul={label}
-      kelas="ph-main"
+      kelas="ph-isi"
+      tanpaKepala
       meta={daftar.data?.meta}
       memuat={daftar.isLoading}
       galat={pesanGalatKueri(daftar)}
@@ -151,19 +161,24 @@ export const MuridPerluPerhatianPage = () => {
       {isi && semesterBelumDiatur(daftar.data.meta) && (
         <div className="kx-nt"><Ikon nama="info" /><span>{PESAN_SEMESTER_BELUM_DIATUR}</span></div>
       )}
-      {isi && daftar.data.meta?.cara_hitung && <p className="kx-sb ph-def">{daftar.data.meta.cara_hitung}</p>}
+      {isi && (
+        <>
+          <p className="kx-sb ph-def">{uraianPerhatian(jenis, daftar.data.meta?.jendela_hari_sekolah ?? undefined)}</p>
+          <div className="ph-tool" style={{ justifyContent: 'flex-end' }}><CaraMenghitung teks={daftar.data.meta?.cara_hitung} /></div>
+        </>
+      )}
       {isi && isi.baris.length === 0 && (
         <div className="kx-ok"><span className="ico"><Ikon nama="ok" s={22} w={2} /></span><b>{KOSONG}</b></div>
       )}
       {isi && isi.baris.length > 0 && (
         <ul className="ph-ls" aria-label={label}>
-          {isi.baris.map((b) => (
+          {kaki.tampil.map((b) => (
             <li className="ph-r" key={b.siswaId}>
               <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
               <span className="ph-nm"><b title={b.nama}>{b.nama}</b><small>{b.kelas}</small></span>
               <span className="ph-ev">
-                <span className="v">{b.keteranganJumlah}</span>
-                {(b.persenAlpa || b.bulan) && <small>{[b.persenAlpa && `Alpa ${b.persenAlpa}`, b.bulan].filter(Boolean).join(', ')}</small>}
+                <span className="v">{b.angka === null ? '-' : <><b>{b.angka}</b>{` ${b.satuan}`}</>}</span>
+                <small>{[b.catatan, b.persenAlpa && `Alpa ${b.persenAlpa}`, b.bulan].filter(Boolean).join(', ')}</small>
               </span>
               <span className="ph-fu"><StatusTindakLanjut baris={b} /></span>
               <span className="ph-ac"><TombolBuka baris={b} onBuka={buka} /></span>
@@ -171,6 +186,7 @@ export const MuridPerluPerhatianPage = () => {
           ))}
         </ul>
       )}
+      {isi && <KakiDaftar {...kaki} satuan="murid" />}
       {isi && (halaman > 1 || isi.adaHalamanBerikutnya) && (
         <div className="kp-hal">
           <Button variant="outlined" size="small" disabled={halaman <= 1 || daftar.isFetching} onClick={() => setHalaman((n) => Math.max(1, n - 1))}>
@@ -205,10 +221,10 @@ export const MuridPerluPerhatianPage = () => {
             {`Hitungan belum dapat dimuat. ${pesanGalatKueri(ringkas)}`}
           </Alert>
         )}
-        {hitungan && <RingkasanHitungan hitungan={hitungan} />}
+        {hitungan && <RingkasanHitungan hitungan={hitungan} totalMurid={totalMurid} />}
 
         <div className={hitungan ? 'ph-ga' : undefined}>
-          <div className="ph-main">
+          <section className="kt ph-main ph-kartu">
           <Tabs
             value={jenis}
             onChange={ubahJenis}
@@ -243,7 +259,7 @@ export const MuridPerluPerhatianPage = () => {
               {j.nilai === jenis && kartuHasil}
             </Box>
           ))}
-          </div>
+          </section>
           {hitungan && <SisiPerhatian hitungan={hitungan} />}
         </div>
       </div>

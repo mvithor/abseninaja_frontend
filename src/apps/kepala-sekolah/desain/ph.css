@@ -145,3 +145,5 @@
 @media (max-width:720px){
   .kp .kt.ph-main .ph-def{margin-top:20px}
 }
+/* Tab dan daftar dalam satu kartu: kartu hasil tidak berbingkai lagi. */
+.kp .ph-kartu .ph-isi{border:0;padding:0;background:none;box-shadow:none}

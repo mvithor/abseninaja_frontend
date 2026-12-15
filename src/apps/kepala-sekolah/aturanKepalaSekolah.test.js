@@ -4,7 +4,7 @@ import {
   BATAS_TANGGAL, HARI_RENTANG_MAKS, KELAS_KOSONG, MAKS_PERLU_PERHATIAN, NAMA_MURID_KOSONG, PESAN_TANGGAL, STATUS_MURID,
   adalahStatusTindakLanjut, badanTindakLanjut, formatPersen, kumpulCaraHitung, keadaanBlok, keteranganJumlah, labelHari,
   labelKodeCatatan, labelPekanEfektif, labelSemester, labelStatusTindakLanjut, metaKartu, namaGelombang, namaPeriode, paramPerhatian,
-  pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian,
+  pesanRentang, pesanTanggal, pilihanCatatan, rentangUntukKirim, ringkasTren, selesaikanWarna, semesterBelumDiatur, susunDaftarPerhatian, uraianPerhatian,
   PESAN_BELUM_ADA_DATA, PESAN_BELUM_ADA_DATA_TANGGAL, definisiBantuan, labelBulanTahun, bolehHalamanBerikutnya, blokKepalaGalat, metaPerluPerhatian, DEFINISI_BANTUAN, TIDAK_DITAMPILKAN,
   susunKehadiranHariIni, susunPerKelas, susunPerluPerhatian, susunPmb, susunRiwayat, susunTren, tanggalDariWaktu, teksDiperbarui,
 } from './aturanKepalaSekolah.js';
@@ -721,5 +721,22 @@ describe('cap waktu kosong tidak menjadi 07.00 WIB (temuan 21)', () => {
     });
     assert.equal(campur.diperbarui_pada, '2026-12-17T01:00:00.000Z');
     assert.equal(teksDiperbarui(campur), 'Diperbarui 08.00 WIB');
+  });
+});
+
+describe('baris perlu perhatian: angka besar dan satuannya', () => {
+  const baris = (jenis, b, meta = {}) => susunDaftarPerhatian({ data: [{ siswa_id: 1, nama: 'A', kelas: 'X', ...b }], meta: { jenis, ...meta } }).baris[0];
+  it('beruntun: angka, satuan, dan jendela; tinggi dan terlambat; tanpa angka tetap kosong', () => {
+    assert.deepEqual([baris('beruntun', { jumlah: 3 }).angka, baris('beruntun', { jumlah: 3 }).satuan, baris('beruntun', { jumlah: 3 }).catatan], [3, 'kali', 'dalam 5 hari sekolah']);
+    assert.equal(baris('beruntun', { jumlah: 3 }, { jendela_hari_sekolah: 7 }).catatan, 'dalam 7 hari sekolah');
+    const t = baris('tinggi', { jumlah: 4, hari_sekolah: 20 });
+    assert.deepEqual([t.angka, t.satuan, t.catatan], [4, 'hari', 'dari 20 hari sekolah']);
+    const l = baris('terlambat', { jumlah: 5 });
+    assert.deepEqual([l.angka, l.satuan, l.catatan], [5, 'kali', 'terlambat']);
+    assert.equal(baris('beruntun', { jumlah: null }).angka, null);
+  });
+  it('uraian jenis memakai jendela', () => {
+    assert.match(uraianPerhatian('beruntun', 6), /6 hari sekolah/);
+    assert.ok(uraianPerhatian('tinggi'));
   });
 });

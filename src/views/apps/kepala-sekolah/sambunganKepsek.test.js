@@ -42,6 +42,8 @@ before(async () => {
 after(() => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); m.tenggat.penyimpanTenggat.bersihkan(); });
 beforeEach(() => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); m.tenggat.penyimpanTenggat.bersihkan(); });
 
+// Panggilan ringkasan murid hanya untuk "N dari M murid"; hitungan jalur daftar dipisah supaya "satu panggilan" tetap berarti satu.
+const tanpaRingkasan = (klien) => klien.panggilan.filter((p) => p.jalur !== JALUR.ringkasan);
 const USER = 7;
 const ZONA = 'Asia/Jakarta';
 const HARI_INI = hariIniDiZona(ZONA);
@@ -486,7 +488,7 @@ describe('Murid Perlu Perhatian', () => {
   });
   const siapkan = (peta = {}, opsi = {}) => {
     const klien = buatKlien({ [JALUR.perhatian]: duaPuluhLima, ...peta });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2, ...opsi });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3, ...opsi });
     return { klien, layar };
   };
 
@@ -494,9 +496,25 @@ describe('Murid Perlu Perhatian', () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
     layar.render();
-    assert.equal(klien.panggilan.length, 1);
-    assert.deepEqual(klien.panggilan[0].params, { jenis: 'beruntun', limit: 25, halaman: 1 });
-    assert.ok(klien.panggilan.every((p) => !p.jalur.includes('tindak-lanjut')));
+    assert.equal(tanpaRingkasan(klien).length, 1);
+    assert.deepEqual(tanpaRingkasan(klien)[0].params, { jenis: 'beruntun', limit: 25, halaman: 1 });
+    assert.ok(tanpaRingkasan(klien).every((p) => !p.jalur.includes('tindak-lanjut')));
+    layar.bongkar();
+  });
+
+  it('rancangan: kartu besar "N dari M murid", kartu hasil tanpa judul sendiri, "Cara menghitung", kaki 10 dari N murid', async () => {
+    const { layar } = siapkan({
+      [JALUR.perhatianRingkasan]: jawab({ total_murid: 9, per_jenis: { beruntun: 25 } }),
+      [JALUR.ringkasan]: ringkasanPenuh(),
+    });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.equal(cariNama(pohon, 'RingkasanHitungan').props.totalMurid, 8);
+    assert.equal(cariNama(pohon, 'KartuDashboard').props.tanpaKepala, true);
+    assert.ok(cariNama(pohon, 'CaraMenghitung'));
+    const kaki = cariNama(pohon, 'KakiDaftar').props;
+    assert.deepEqual([kaki.tampil.length, kaki.jumlah, kaki.satuan], [10, 25, 'murid']);
+    assert.equal(cariSemua(pohon, (e) => e.props?.className === 'ph-r').length, 10);
     layar.bongkar();
   });
 
@@ -518,11 +536,11 @@ describe('Murid Perlu Perhatian', () => {
   it('parameter halaman tanpa nama: ?jenis= memilih tab awal; nilai asing menjadi beruntun', async () => {
     const { klien, layar } = siapkan({}, { search: '?jenis=tinggi' });
     await tunggu(layar.klien);
-    assert.equal(klien.panggilan[0].params.jenis, 'tinggi');
+    assert.equal(tanpaRingkasan(klien)[0].params.jenis, 'tinggi');
     layar.bongkar();
     const { klien: k2, layar: l2 } = siapkan({}, { search: '?jenis=peringkat' });
     await tunggu(l2.klien);
-    assert.equal(k2.panggilan[0].params.jenis, 'beruntun');
+    assert.equal(tanpaRingkasan(k2)[0].params.jenis, 'beruntun');
     l2.bongkar();
   });
 
@@ -533,7 +551,7 @@ describe('Murid Perlu Perhatian', () => {
     cariNama(layar.render(), 'Tabs').props.onChange({}, 'terlambat');
     layar.render();
     await tunggu(layar.klien);
-    assert.deepEqual(klien.panggilan.map((p) => p.params), [{ jenis: 'terlambat', limit: 25, halaman: 1 }]);
+    assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params), [{ jenis: 'terlambat', limit: 25, halaman: 1 }]);
     layar.bongkar();
   });
 
@@ -547,7 +565,7 @@ describe('Murid Perlu Perhatian', () => {
     berikutnya.props.onClick();
     layar.render();
     await tunggu(layar.klien);
-    assert.deepEqual(klien.panggilan.map((p) => p.params.halaman), [2]);
+    assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params.halaman), [2]);
     layar.bongkar();
   });
 
@@ -568,14 +586,14 @@ describe('Murid Perlu Perhatian', () => {
     };
     isi('dari', '2026-12-01');
     assert.equal(tombol(layar.render(), 'Terapkan').props.disabled, true);
-    assert.equal(klien.panggilan.length, 0);
+    assert.equal(tanpaRingkasan(klien).length, 0);
     isi('sampai', '2026-12-10');
     const terapkan = tombol(layar.render(), 'Terapkan');
     assert.equal(terapkan.props.disabled, false);
     terapkan.props.onClick();
     layar.render();
     await tunggu(layar.klien);
-    assert.deepEqual(klien.panggilan.map((p) => p.params), [{
+    assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params), [{
       jenis: 'beruntun', limit: 25, halaman: 1, dari: '2026-12-01', sampai: '2026-12-10',
     }]);
     // Rentang terlalu panjang.
@@ -598,11 +616,11 @@ describe('Murid Perlu Perhatian', () => {
     await tunggu(layar.klien);
     const kartu = semuaKartu(layar.render())[0];
     assert.equal(kartu.props.galat, 'Audit akses sementara tidak tersedia. Coba lagi nanti.');
-    assert.equal(klien.panggilan.length, 1);
+    assert.equal(tanpaRingkasan(klien).length, 1);
     klien.reset();
     kartu.props.onUlang();
     await tunggu(layar.klien);
-    assert.equal(klien.panggilan.length, 1);
+    assert.equal(tanpaRingkasan(klien).length, 1);
     layar.bongkar();
   });
 
@@ -703,14 +721,14 @@ describe('Dialog Tindak Lanjut', () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
     layar.render();
-    assert.equal(klien.panggilan.length, 1);
-    assert.equal(klien.panggilan[0].jalur, JALUR.tindakLanjut(4021));
-    assert.deepEqual(klien.panggilan[0].params, { limit: 10, halaman: 1 });
+    assert.equal(tanpaRingkasan(klien).length, 1);
+    assert.equal(tanpaRingkasan(klien)[0].jalur, JALUR.tindakLanjut(4021));
+    assert.deepEqual(tanpaRingkasan(klien)[0].params, { limit: 10, halaman: 1 });
     layar.bongkar();
 
     const tutup = siapkan({ buka: false, murid: null });
     await tunggu(tutup.layar.klien);
-    assert.equal(tutup.klien.panggilan.length, 0);
+    assert.equal(tanpaRingkasan(tutup.klien).length, 0);
     tutup.layar.bongkar();
   });
 
@@ -770,7 +788,7 @@ describe('Dialog Tindak Lanjut', () => {
     const hasil = await layar.opsiMutasi.at(-1).mutationFn(layar.kiriman[0]);
     assert.equal(hasil.data.id, 1);
     assert.deepEqual(
-      klien.panggilan.map((p) => [p.metode, p.jalur, p.badan]),
+      tanpaRingkasan(klien).map((p) => [p.metode, p.jalur, p.badan]),
       [['post', JALUR.tindakLanjut(4021), { status: 'DITERUSKAN_WALI_KELAS' }]],
     );
     layar.bongkar();
@@ -833,7 +851,7 @@ describe('Dialog Tindak Lanjut', () => {
     const opsi = layar.opsiMutasi.at(-1);
     await opsi.mutationFn(layar.kiriman[0]).catch((err) => opsi.onError(err, layar.kiriman[0], lingkunganSesi()));
     const pohon = layar.render();
-    assert.equal(klien.panggilan.filter((p) => p.metode === 'post').length, 1);
+    assert.equal(tanpaRingkasan(klien).filter((p) => p.metode === 'post').length, 1);
     assert.ok(teksSemua(pohon, 'Alert').includes('Sistem sedang sibuk, coba lagi sebentar.'));
     assert.ok(teksSemua(pohon).some((t) => /^Coba lagi dalam [23] detik\.$/.test(t)));
     assert.equal(tombolSimpan(layar).props.disabled, true);
@@ -898,7 +916,7 @@ describe('Dialog Tindak Lanjut', () => {
     berikutnya.props.onClick();
     layar.render();
     await tunggu(layar.klien);
-    assert.deepEqual(klien.panggilan.map((p) => p.params), [{ limit: 10, halaman: 2 }]);
+    assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params), [{ limit: 10, halaman: 2 }]);
     layar.bongkar();
   });
 });
@@ -1202,7 +1220,7 @@ describe('penolakan akses dan riwayat pada dialog (temuan 4)', () => {
 
   it('murid terpilih dibersihkan sesudah transisi tutup selesai, bukan saat tombol ditekan', async () => {
     buatKlien({ [JALUR.perhatian]: jawab([murid(1)], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2 });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
     await tunggu(layar.klien);
     let pohon = layar.render();
     const buka = cariSemua(pohon, (_el, n) => n === 'TombolBuka')[0];
@@ -1272,7 +1290,7 @@ describe('msg server dipertahankan dan isi tidak hilang saat galat (temuan 7)', 
 describe('batas halaman 1000 (temuan 8)', () => {
   it('daftar: Berikutnya aktif di halaman 999 dan nonaktif di 1000 walau server memberi tanda', async () => {
     buatKlien({ [JALUR.perhatian]: (params) => jawab([murid(1)], { jenis: 'beruntun', halaman: params.halaman, ada_halaman_berikutnya: true }) });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2 });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
     await tunggu(layar.klien);
     const berikutnya = tombol(layar.render(), 'Berikutnya');
     for (let i = 0; i < 998; i += 1) berikutnya.props.onClick();
@@ -1305,7 +1323,7 @@ describe('batas halaman 1000 (temuan 8)', () => {
 describe('aksesibilitas tab dan grafik (temuan 9)', () => {
   it('tab terhubung ke panel: id, aria-controls, role tabpanel, aria-labelledby', async () => {
     buatKlien({ [JALUR.perhatian]: jawab([murid(1)], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2 });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
     await tunggu(layar.klien);
     const pohon = layar.render();
     const tab = cariSemua(pohon, (_el, n) => n === 'Tab');
@@ -1595,7 +1613,7 @@ describe('hasil tersimpan sebelumnya dinyatakan saat penyegaran gagal (temuan 20
 describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', () => {
   it('setiap aria-controls punya target; hanya panel aktif berisi dan tidak hidden; jumlah GET tetap satu', async () => {
     const klien = buatKlien({ [JALUR.perhatian]: jawab([murid(1)], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2 });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
     await tunggu(layar.klien);
     const tampil = () => {
       const pohon = layar.render();
@@ -1609,7 +1627,7 @@ describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', ()
     assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [false, true, true]);
     assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [1, 0, 0]);
     panel.forEach((p) => assert.equal(p.props['aria-labelledby'], tab.find((t) => t.props['aria-controls'] === p.props.id).props.id));
-    assert.equal(klien.panggilan.length, 1);
+    assert.equal(tanpaRingkasan(klien).length, 1);
     // Tab lain aktif: panel dan targetnya tetap ada, isi berpindah, hanya satu GET tambahan.
     klien.reset();
     cariNama(layar.render(), 'Tabs').props.onChange({}, 'terlambat');
@@ -1619,16 +1637,16 @@ describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', ()
     assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [true, true, false]);
     assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [0, 0, 1]);
     assert.deepEqual(new Set(panel.map((p) => p.props.id)), new Set(tab.map((t) => t.props['aria-controls'])));
-    assert.equal(klien.panggilan.length, 1);
+    assert.equal(tanpaRingkasan(klien).length, 1);
     layar.bongkar();
   });
 
   it('kolom Jumlah Absen Tinggi menampilkan bulan sebagai nama bulan dan tahun', async () => {
     buatKlien({ [JALUR.perhatian]: jawab([murid(1, { jumlah: 4, hari_sekolah: 20, bulan: '2026-12-01', persen_alpa: 20 })], { jenis: 'tinggi', halaman: 1, ada_halaman_berikutnya: false }) });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2, search: '?jenis=tinggi' });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3, search: '?jenis=tinggi' });
     await tunggu(layar.klien);
     const sel = cariSemua(layar.render(), (el) => el.props.className === 'ph-ev').map((el) => teksPohon(el));
-    assert.ok(sel.some((t) => t.includes('4 dari 20 hari sekolah') && t.includes('Des 2026')), sel.join(' | '));
+    assert.ok(sel.some((t) => t.includes('4 hari') && t.includes('dari 20 hari sekolah') && t.includes('Des 2026')), sel.join(' | '));
     assert.ok(!sel.some((t) => t.includes('2026-12-01')));
     layar.bongkar();
   });
@@ -1644,7 +1662,7 @@ describe('label jabatan dan nama sekolah (SS-W)', () => {
   it('Murid Perlu Perhatian dan Bantuan: deskripsi halaman mengikuti bentuk', async () => {
     for (const [bentuk, , kecil] of KASUS) {
       buatKlien({ [JALUR.perhatian]: jawab([], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
-      const a = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 2, pengguna: { bentukPendidikan: bentuk } });
+      const a = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3, pengguna: { bentukPendidikan: bentuk } });
       assert.equal(cariNama(a.render(), 'HalamanKepsek').props.keterangan, `Daftar murid yang perlu perhatian ${kecil}`, String(bentuk));
       a.bongkar();
       const b = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: bentuk } });
