@@ -206,8 +206,8 @@ describe('kontrol positif alat uji', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('Ringkasan', () => {
-  // Urutan useQuery halaman: ringkasan, tren, per kelas, tren 30 hari, hitungan, daftar nama, rekap pegawai, sesi.
-  const KUERI = 8;
+  // Urutan useQuery halaman: ringkasan, tren, per kelas, tren 30 hari, hitungan, daftar nama, rekap pegawai, sesi, bantuan (jam final).
+  const KUERI = 9;
   const sesiContoh = {
     data: {
       data: [{ sesi_id: 's1', jam_mulai: '07:00', jam_selesai: '08:30', kelas: { id: 1, nama: 'K-1' }, mapel: { id: 1, nama: 'Matematika' }, status: 'belum_diisi' }],
@@ -236,7 +236,8 @@ describe('Ringkasan', () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
     layar.render();
-    assert.deepEqual(klien.panggilan.map((p) => p.jalur).sort(), ['/api/v1/kepala-sekolah/sesi', JALUR.perKelas, JALUR.ringkasan, JALUR.tren, JALUR.tren].sort());
+    // Satu bacaan tetap /bantuan untuk jam final (penanda hari final baris selisih), tidak menurut jumlah baris.
+    assert.deepEqual(klien.panggilan.map((p) => p.jalur).sort(), ['/api/v1/kepala-sekolah/sesi', JALUR.bantuan, JALUR.perKelas, JALUR.ringkasan, JALUR.tren, JALUR.tren].sort());
     assert.equal(klien.hitungan.length, 1);
     assert.deepEqual(klien.panggilan.filter((p) => p.jalur === JALUR.tren).map((p) => p.params.hari).sort((a, b) => a - b), [7, 30]);
     assert.equal(prop(layar, 'KartuPerhatian').murid.jumlah, 3);
@@ -248,6 +249,25 @@ describe('Ringkasan', () => {
     assert.equal(prop(layar, 'KartuKelas').kelas.donat.rendah, 45);
     assert.equal(prop(layar, 'AngkaUtama').pegawai, null);
     layar.bongkar();
+  });
+
+  it('selisih "dari kemarin": tidak tampil selama hari berjalan, tampil sesudah jam final dari /bantuan, tanpa permintaan tambahan', async () => {
+    const hasil = {};
+    for (const [nama, dihitung, bantuan] of [
+      ['berjalan', `${HARI_INI}T05:00:00.000Z`, { data: { data: { angka: { jam_final: '19:00' } }, meta: {} } }],
+      ['final', `${HARI_INI}T13:00:00.000Z`, { data: { data: { angka: { jam_final: '19:00' } }, meta: {} } }],
+      ['tanpa jam', `${HARI_INI}T13:00:00.000Z`, { data: { data: { angka: {} }, meta: {} } }],
+    ]) {
+      const ringkasan = ringkasanPenuh();
+      ringkasan.data.meta = { ...ringkasan.data.meta, diperbarui_pada: dihitung, zona: 'Asia/Jakarta' };
+      const { klien, layar } = siapkan({ [JALUR.ringkasan]: ringkasan, [JALUR.bantuan]: bantuan });
+      await tunggu(layar.klien);
+      layar.render();
+      hasil[nama] = prop(layar, 'AngkaUtama').final;
+      assert.equal(klien.panggilan.filter((p) => p.jalur === JALUR.bantuan).length, 1, nama);
+      layar.bongkar();
+    }
+    assert.deepEqual(hasil, { berjalan: false, final: true, 'tanpa jam': false });
   });
 
   it('jendela hari dibaca dari meta.rentang.beruntun hitungan, lalu meta, bawaan 5', async () => {

@@ -1,5 +1,6 @@
 // Aturan bidang K1: persen murid, garis 7 titik, rincian per kelas, dan umur izin. Null tetap null, tidak menjadi nol.
 import { belumAdaCatatan, keadaanBlok, tanggalDariWaktu } from '../aturanKepalaSekolah.js';
+import { detikDariJam, detikDiZona, tanggalDiZona } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
 
@@ -13,6 +14,20 @@ export const jendelaHari = (metaHitungan, metaDaftar) => (
 );
 
 export const TITIK_GARIS = 7;
+
+/**
+ * Hari yang dihitung sudah final (aturan yang sama dengan dasbor admin: waktu hitung server menurut zona sekolah melewati
+ * jam batas). Selama hari berjalan selisih "dari kemarin" tidak tampil. Jam batas = `angka.jam_final` dari GET /bantuan;
+ * jam perangkat tidak dipakai. Tanpa jam atau waktu hitung yang sah: belum final.
+ */
+export function hariSudahFinal({ diperbaruiPada, zona, tanggal, jamFinal }) {
+  const batas = detikDariJam(jamFinal);
+  const dihitung = typeof diperbaruiPada === 'string' && diperbaruiPada.trim() !== '' ? new Date(diperbaruiPada) : null;
+  if (batas === null || !dihitung || Number.isNaN(dihitung.getTime()) || !tanggal) return false;
+  const harinya = tanggalDiZona(zona, dihitung);
+  if (harinya !== tanggal) return harinya > tanggal;
+  return detikDiZona(zona, dihitung) >= batas;
+}
 
 /** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */
 export function garisMurid(titik, hariIni, persenHariIni) {
