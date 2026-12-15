@@ -14,9 +14,16 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
 import { hmKeTanggal, jamKeHM, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import 'src/apps/kepala-sekolah/desain/dasar.css';
+import 'src/apps/kepala-sekolah/desain/kx.css';
 import { bacaGalat, kirimKoreksi, pesanGalatTulis } from '../apiPresensiPegawai';
 import useJedaTombol from '../useJedaTombol';
 import { PANJANG_ALASAN_KOREKSI, hariIniDiZona, validasiAlasan, validasiKoreksi } from '../aturanPresensi';
+
+/** Label isian rancangan: 13 px tebal. */
+const LABEL = { fontSize: 13, fontWeight: 600 };
 
 const DialogKoreksi = ({
   buka, nama, pegawaiId, zona, awal, onTutup, onBerhasil,
@@ -69,7 +76,7 @@ const DialogKoreksi = ({
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{nama}</Typography>
 
-        <CustomFormLabel htmlFor="koreksi-tanggal" sx={{ mt: 2 }}>Tanggal</CustomFormLabel>
+        <CustomFormLabel htmlFor="koreksi-tanggal" sx={{ mt: 2, ...LABEL }}>Tanggal</CustomFormLabel>
         <IsianTanggalString
           id="koreksi-tanggal"
           nilai={tanggal}
@@ -82,7 +89,7 @@ const DialogKoreksi = ({
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
           <Box>
-            <CustomFormLabel htmlFor="koreksi-masuk">Jam masuk</CustomFormLabel>
+            <CustomFormLabel htmlFor="koreksi-masuk" sx={{ ...LABEL }}>Jam masuk</CustomFormLabel>
             <PemilihJam
               id="koreksi-masuk"
               value={hmKeTanggal(masuk)}
@@ -93,7 +100,7 @@ const DialogKoreksi = ({
             />
           </Box>
           <Box>
-            <CustomFormLabel htmlFor="koreksi-pulang">Jam pulang (opsional)</CustomFormLabel>
+            <CustomFormLabel htmlFor="koreksi-pulang" sx={{ ...LABEL }}>Jam pulang (opsional)</CustomFormLabel>
             <PemilihJam
               id="koreksi-pulang"
               value={hmKeTanggal(pulang)}
@@ -107,7 +114,7 @@ const DialogKoreksi = ({
         </Box>
         <FormHelperText sx={{ mt: 0.5 }}>Jam dibaca menurut zona waktu sekolah.</FormHelperText>
 
-        <CustomFormLabel htmlFor="koreksi-alasan">Alasan koreksi</CustomFormLabel>
+        <CustomFormLabel htmlFor="koreksi-alasan" sx={{ ...LABEL }}>Alasan koreksi</CustomFormLabel>
         <CustomTextField
           id="koreksi-alasan"
           placeholder="Contoh: mesin presensi gangguan, pegawai sudah hadir"
@@ -119,9 +126,10 @@ const DialogKoreksi = ({
           disabled={mengirim}
           error={Boolean(galat.alasan)}
           helperText={galat.alasan ?? `${hitung} dari ${PANJANG_ALASAN_KOREKSI.maks} karakter (minimal ${PANJANG_ALASAN_KOREKSI.min})`}
+          slotProps={{ formHelperText: { sx: { textAlign: 'right' } } }}
         />
 
-        <Alert severity="info" sx={{ mt: 2 }}>Koreksi dicatat dan pegawai diberi tahu.</Alert>
+        <div className="kp" style={{ ...VARIABEL, marginTop: 16 }}><div className="kx-nt"><Ikon nama="info" /><span>Koreksi dicatat dan pegawai diberi tahu.</span></div></div>
         <Box role="alert" aria-live="assertive">
           {galatServer && <Alert severity="error" sx={{ mt: 2 }}>{galatServer}</Alert>}
         </Box>

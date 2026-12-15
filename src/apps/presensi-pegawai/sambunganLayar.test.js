@@ -285,7 +285,7 @@ describe('Dialog koreksi', () => {
 
   it('memuat peringatan baku sebelum simpan', () => {
     const s = pasang(m.koreksi.default, { props: propsDasar });
-    assert.match(teksPohon(cariSemua(s.pohon(), (el, n) => n === 'Alert')[0]), /Koreksi dicatat dan pegawai diberi tahu\./);
+    assert.match(teksPohon(cariSemua(s.pohon(), (el) => el.props?.className === 'kx-nt')[0]), /Koreksi dicatat dan pegawai diberi tahu\./);
     s.layar.bongkar();
   });
 });
