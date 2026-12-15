@@ -22,6 +22,7 @@ export const JALUR = Object.freeze({
   perKelas: `${DASAR}/murid/kehadiran/per-kelas`,
   perhatian: `${DASAR}/murid/perlu-perhatian`,
   pmb: `${DASAR}/pmb/ringkasan`,
+  bantuan: `${DASAR}/bantuan`,
   perhatianRingkasan: `${DASAR}/murid/perlu-perhatian/ringkasan`,
   tindakLanjut: (siswaId) => `${DASAR}/murid/${encodeURIComponent(siswaId)}/tindak-lanjut`,
 });
@@ -37,6 +38,7 @@ export const kunciRingkasan = (userId) => [AKAR, userId, 'ringkasan'];
 export const kunciTren = (userId, hari) => [AKAR, userId, 'tren', hari];
 export const kunciPerKelas = (userId, tanggal) => [AKAR, userId, 'per-kelas', tanggal ?? 'hari-ini'];
 export const kunciPmb = (userId) => [AKAR, userId, 'pmb'];
+export const kunciBantuan = (userId) => [AKAR, userId, 'bantuan'];
 /** Awalan semua hitungan perlu perhatian (tanpa nama); disegarkan sesudah tindak lanjut disimpan. */
 export const kunciSemuaHitungan = (userId) => [AKAR, userId, 'hitungan-perhatian'];
 export const kunciHitunganPerhatian = (userId, rentang) => [AKAR, userId, 'hitungan-perhatian', rentang?.dari ?? null, rentang?.sampai ?? null];
@@ -260,6 +262,9 @@ export const ambilHitunganPerhatian = (klien, rentang, signal) => (
 export const ambilPmb = (klien, signal) => (
   ambil(klien, JALUR.pmb, undefined, { bentuk: (d) => d === null || adalahObjekBiasa(d), signal })
 );
+
+/** GET /bantuan: teks Bantuan dan Sumber Data dari server (objek `{ kelompok, angka }`). */
+export const ambilBantuan = (klien, signal) => ambil(klien, JALUR.bantuan, undefined, { bentuk: adalahObjekBiasa, signal });
 
 /** GET /murid/:siswaId/tindak-lanjut: satu halaman riwayat satu murid. */
 /** Banyak baris riwayat per halaman; pemulihan hasil belum pasti memuat halaman 1 dengan limit yang sama. */

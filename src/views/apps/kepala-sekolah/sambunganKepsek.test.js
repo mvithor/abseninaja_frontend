@@ -1000,31 +1000,85 @@ describe('PMB', () => {
   });
 });
 
+const TEKS_BANTUAN = {
+  versi: 'v1',
+  kelompok: [
+    {
+      kunci: 'angka', judul: 'Arti setiap angka', deskripsi: 'Apa arti tiap angka.',
+      butir: [
+        { kunci: 'status-hari', judul: 'Status hari', arti: 'Hari masuk atau libur.', rumus: 'Kalender sekolah', sumber: 'Kalender', catatan: null },
+        { kunci: 'murid-hadir', judul: 'Murid hadir', arti: 'Murid yang hadir hari ini.', rumus: null, sumber: null, catatan: null },
+      ],
+    },
+    { kunci: 'definisi', judul: 'Definisi singkat', deskripsi: 'Istilah.', butir: [{ kunci: 'hari-sekolah', judul: 'Hari sekolah', arti: 'Hari menurut kalender.' }] },
+  ],
+  angka: { ambang_terlambat_hari: 3 },
+};
+
 describe('Bantuan', () => {
-  it('tidak memanggil server; penjelasan diambil dari cache yang sudah ada', async () => {
-    const klien = buatKlien();
+  it('satu GET /bantuan; teks dari server tanpa teks bawaan web dan tanpa panggilan ke ringkasan', async () => {
+    const klien = buatKlien({ [JALUR.bantuan]: jawab(TEKS_BANTUAN) });
     const layar = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1 });
-    layar.klien.setQueryData(kunciRingkasan(USER), {
-      data: { bk: { sumber: 'Pengaduan BK', cara_hitung: 'Jumlah pengaduan baru atau ditinjau.' } }, meta: {},
-    });
-    const pohon = layar.render();
     await tunggu(layar.klien);
-    assert.equal(klien.panggilan.length, 0);
-    assert.equal(layar.klien.isFetching(), 0);
-    const teks = teksSemua(pohon).join(' | ');
-    assert.match(teks, /Jumlah pengaduan baru atau ditinjau\./);
-    assert.match(teks, /Belum dimuat/);
-    assert.match(teks, /Peringkat kinerja administrasi guru tersedia khusus untuk kepala sekolah di halaman Kinerja Guru\. Angka hanya dihitung dari hari yang tercatat\./);
-    assert.doesNotMatch(teks, /Peringkat guru belum tersedia/);
-    assert.match(teks, /Isi kasus BK/);
+    const pohon = layar.render();
+    assert.deepEqual(klien.panggilan.map((p) => p.jalur), [JALUR.bantuan]);
+    assert.deepEqual(cariSemua(pohon, (_el, n) => n === 'KelompokBantuan')[0].props.kelompok.map((k) => k.kunci), ['angka', 'definisi']);
+    assert.deepEqual(cariSemua(pohon, (_el, n) => n === 'DaftarIsiBantuan')[0].props.kelompok.map((k) => k.kunci), ['angka', 'definisi']);
+    assert.doesNotMatch(teksPohon(pohon), /Lorem|Belum dimuat|Peringkat kinerja administrasi guru/);
     layar.bongkar();
   });
 
-  it('cache pengguna lain tidak terbaca', () => {
-    buatKlien();
+  it('kotak cari menyaring judul dan arti di klien tanpa permintaan baru', async () => {
+    const klien = buatKlien({ [JALUR.bantuan]: jawab(TEKS_BANTUAN) });
     const layar = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1 });
-    layar.klien.setQueryData(kunciRingkasan(99), { data: { bk: { sumber: 'x', cara_hitung: 'Rahasia akun lain' } }, meta: {} });
-    assert.doesNotMatch(teksSemua(layar.render()).join(' | '), /Rahasia akun lain/);
+    await tunggu(layar.klien);
+    const kotak = cariSemua(layar.render(), (el) => el.type === 'input')[0];
+    kotak.props.onChange({ target: { value: 'libur' } });
+    const pohon = layar.render();
+    const kelompok = cariSemua(pohon, (_el, n) => n === 'KelompokBantuan')[0].props;
+    assert.deepEqual(kelompok.kelompok.map((k) => [k.kunci, k.butir.map((b) => b.kunci)]), [['angka', ['status-hari']]]);
+    assert.equal(kelompok.kata, 'libur');
+    assert.equal(klien.panggilan.length, 1);
+    layar.bongkar();
+  });
+
+  it('tanpa kecocokan: keadaan kosong dengan kata yang dicari dan tombol hapus pencarian', async () => {
+    buatKlien({ [JALUR.bantuan]: jawab(TEKS_BANTUAN) });
+    const layar = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    cariSemua(layar.render(), (el) => el.type === 'input')[0].props.onChange({ target: { value: 'zzz' } });
+    const pohon = layar.render();
+    assert.match(teksPohon(pohon), /Tidak ada yang cocok dengan "zzz"/);
+    const hapus = cariSemua(pohon, (el) => el.type === 'button').find((b) => teksPohon(b) === 'Hapus pencarian');
+    hapus.props.onClick();
+    assert.equal(cariSemua(layar.render(), (_el, n) => n === 'KelompokBantuan')[0].props.kelompok.length, 2);
+    layar.bongkar();
+  });
+
+  it('keterangan pembaruan dari meta server', async () => {
+    buatKlien({ [JALUR.bantuan]: jawab(TEKS_BANTUAN, { diperbarui_pada: '2027-01-25T04:30:00.000Z' }) });
+    const layar = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    assert.match(teksPohon(layar.render()), /Diperbarui 25 Januari 2027, 11\.30 WIB/);
+    layar.bongkar();
+  });
+
+  it('gagal memuat: galat dengan Coba lagi, bukan teks contoh', async () => {
+    buatKlien({ [JALUR.bantuan]: galat(500, { msg: 'Gangguan.' }) });
+    const layar = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'GalatKp').length, 1);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'KelompokBantuan').length, 0);
+    layar.bongkar();
+  });
+
+  it('cache pengguna lain tidak terbaca', async () => {
+    buatKlien({ [JALUR.bantuan]: jawab(TEKS_BANTUAN) });
+    const layar = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1 });
+    layar.klien.setQueryData(['kepala-sekolah', 99, 'bantuan'], { data: { kelompok: [{ kunci: 'angka', judul: 'Rahasia akun lain', butir: [{ kunci: 'a', judul: 'A', arti: 'x' }] }] }, meta: {} });
+    await tunggu(layar.klien);
+    assert.doesNotMatch(JSON.stringify(cariSemua(layar.render(), (_el, n) => n === 'KelompokBantuan')[0].props.kelompok), /Rahasia akun lain/);
     layar.bongkar();
   });
 });
@@ -1711,17 +1765,5 @@ describe('label jabatan dan nama sekolah (SS-W)', () => {
       assert.equal(cariNama(b.render(), 'HalamanKepsek').props.keterangan, `Arti angka dan asal data dashboard ${kecil}`);
       b.bongkar();
     }
-  });
-
-  it('Bantuan: kalimat tentang izin menyebut jabatan menurut bentuk, tanpa sisa "kepala sekolah" untuk madrasah', () => {
-    buatKlien();
-    const madrasah = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: 'MTs' } });
-    const teksMadrasah = teksSemua(madrasah.render()).join(' | ');
-    assert.match(teksMadrasah, /kepala madrasah tidak memutus izin di sini\./);
-    assert.doesNotMatch(teksMadrasah, /kepala sekolah/i);
-    madrasah.bongkar();
-    const biasa = pasang(m.bantuan.BantuanPage, {}, { jumlahKueri: 1, pengguna: { bentukPendidikan: 'SMA' } });
-    assert.match(teksSemua(biasa.render()).join(' | '), /kepala sekolah tidak memutus izin di sini\./);
-    biasa.bongkar();
   });
 });

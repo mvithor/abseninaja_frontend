@@ -30,7 +30,6 @@ before(async () => {
       kontrol: 'src/views/apps/kepala-sekolah/kinerja-guru/KontrolRentang.jsx',
       kepala: 'src/views/apps/kepala-sekolah/kinerja-guru/KepalaKinerja.jsx',
       cakupan: 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx',
-      bantuan: 'src/apps/kepala-sekolah/aturanKepalaSekolah.js',
       api: 'src/apps/kepala-sekolah/apiKinerjaGuru.js',
       kunci: 'src/utils/hasilTidakPasti.js',
       tenggat: 'src/apps/kepala-sekolah/tenggat.js',
@@ -863,12 +862,6 @@ describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
     assert.equal(cariNama(layar.render(), 'GalatTab').props.jabatanKecil, 'kepala madrasah');
     layar.bongkar();
   });
-
-  it('Bantuan: definisi peringkat guru dan izin memakai kepala madrasah untuk MI, MTs, MA', () => {
-    const madrasah = m.bantuan.definisiBantuan('kepala madrasah');
-    assert.equal(madrasah.find((d) => d.kunci === 'peringkat-guru').isi, 'Peringkat kinerja administrasi guru tersedia khusus untuk kepala madrasah di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.');
-    assert.doesNotMatch(madrasah.map((d) => d.isi).join(' '), /kepala sekolah/);
-  });
 });
 
 describe('CakupanTidakTerverifikasi', () => {
@@ -979,7 +972,6 @@ describe('pagar: persona kepala sekolah saja, privasi, tanpa ekspor', () => {
     assert.match(jabatan, /from '\.\.\/\.\.\/utils\/sekolahSesi\.js'/);
     assert.match(jabatan, /labelJabatanKepalaKecil/);
     assert.doesNotMatch(jabatan.replace(/\/\/.*$/gm, ''), /'Kepala (Sekolah|Madrasah)'|'kepala (sekolah|madrasah)'/);
-    assert.match(baca('apps/kepala-sekolah/aturanKepalaSekolah.js'), /\$\{jabatanKecil\} di halaman Kinerja Guru/);
   });
 
   it('URL hanya memuat tab: tidak ada nama atau peringkat guru di jalur navigasi', () => {

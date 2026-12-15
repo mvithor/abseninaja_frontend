@@ -5,7 +5,6 @@
 import {
   LABEL_SIFAT, NAMA_BULAN, adalahYMD, formatTanggal, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
-import { JABATAN_KECIL_BAWAAN } from './jabatan.js';
 
 export const URL_KEPSEK = Object.freeze({
   ringkasan: '/dashboard/kepala-sekolah',
@@ -173,6 +172,7 @@ export function badanTindakLanjut({ status, catatan }, kodeCatatan) {
 export const NAMA_MURID_KOSONG = 'Murid tanpa nama';
 export const KELAS_KOSONG = 'Kelas belum tercatat';
 
+const teksKosong = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
 const teksAtau = (nilai, cadangan) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : cadangan);
 const angkaAtauNull = (nilai) => (typeof nilai === 'number' && Number.isFinite(nilai) ? nilai : null);
 
@@ -700,84 +700,3 @@ export function blokKepalaGalat(data) {
   ].filter((b) => keadaanBlok(data?.[b.kunci]) === 'galat');
 }
 
-// ---------------------------------------------------------------------------------------------
-// Bantuan dan sumber data
-// ---------------------------------------------------------------------------------------------
-
-/** Angka yang dijelaskan layar Bantuan, dengan urutan tampil. `cache` memberi tahu dari kueri mana penjelasan server diambil. */
-export const TOPIK_BANTUAN = Object.freeze([
-  { kunci: 'hari', judul: 'Status hari' },
-  { kunci: 'semester', judul: 'Semester dan tahun ajaran' },
-  { kunci: 'pekan_efektif', judul: 'Pekan efektif' },
-  { kunci: 'murid', judul: 'Kehadiran murid hari ini' },
-  { kunci: 'izin_menunggu', judul: 'Izin menunggu' },
-  { kunci: 'bk', judul: 'Pengaduan BK' },
-  { kunci: 'pmb', judul: 'PMB' },
-  { kunci: 'tren', judul: 'Tren kehadiran' },
-  { kunci: 'per-kelas', judul: 'Kehadiran per kelas' },
-  { kunci: 'beruntun', judul: 'Sering tanpa keterangan' },
-  { kunci: 'tinggi', judul: 'Absen tinggi' },
-  { kunci: 'terlambat', judul: 'Terlambat berulang' },
-]);
-
-const teksKosong = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
-
-/**
- * Menyusun penjelasan server (`cara_hitung`) dari jawaban yang SUDAH ada di cache, tanpa panggilan tambahan.
- * `entri` adalah hasil `queryClient.getQueriesData({ queryKey })`: larik [kunciKueri, jawaban]. Kunci kueri berbentuk
- * ['kepala-sekolah', id, jenis, ...]. Topik yang belum dimuat memakai `cara` null (layar menulis petunjuk membuka layar terkait).
- */
-export function kumpulCaraHitung(entri) {
-  const hasil = new Map(TOPIK_BANTUAN.map((t) => [t.kunci, { ...t, sumber: null, cara: null }]));
-  const isi = (kunci, sumber, cara) => {
-    const sasaran = hasil.get(kunci);
-    if (!sasaran || sasaran.cara || !teksKosong(cara)) return;
-    sasaran.cara = teksKosong(cara);
-    sasaran.sumber = teksKosong(sumber);
-  };
-  (Array.isArray(entri) ? entri : []).forEach(([kunciKueri, jawaban]) => {
-    if (!jawaban || !Array.isArray(kunciKueri)) return;
-    const jenis = kunciKueri[2];
-    const meta = jawaban.meta ?? {};
-    if (jenis === 'ringkasan' && adalahObjekBiasaLokal(jawaban.data)) {
-      Object.entries(jawaban.data).forEach(([nama, blok]) => {
-        if (adalahObjekBiasaLokal(blok)) isi(nama, nama === 'hari' ? meta.sumber : blok.sumber, blok.cara_hitung);
-      });
-    } else if (jenis === 'tren') isi('tren', meta.sumber, meta.cara_hitung);
-    else if (jenis === 'per-kelas') isi('per-kelas', meta.sumber, meta.cara_hitung);
-    else if (jenis === 'pmb') isi('pmb', meta.sumber, meta.cara_hitung);
-    else if (jenis === 'perlu-perhatian' && adalahJenisPerhatian(kunciKueri[3])) isi(kunciKueri[3], meta.sumber, meta.cara_hitung);
-  });
-  return [...hasil.values()];
-}
-
-function adalahObjekBiasaLokal(nilai) {
-  return nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
-}
-
-/**
- * Definisi baku yang tertulis di layar Bantuan (kontrak bagian 39.3). `jabatanKecil` ("kepala madrasah" untuk madrasah)
- * menggantikan sebutan jabatan di kalimat; bawaannya "kepala sekolah".
- */
-export const definisiBantuan = (jabatanKecil = JABATAN_KECIL_BAWAAN) => Object.freeze([
-  { kunci: 'hari-sekolah', judul: 'Hari sekolah', isi: 'Hari sekolah adalah hari yang menandai alpa menurut kalender sekolah. Perhitungan mengikuti hari-hari itu, bukan sekadar hari kalender; Sabtu atau Minggu ikut dihitung bila kalender sekolah menandainya.' },
-  { kunci: 'beruntun', judul: 'Sering tanpa keterangan', isi: 'Murid yang tanpa keterangan 2 kali atau lebih dalam 5 hari sekolah terakhir. Hari yang bukan hari sekolah menurut kalender tidak dihitung.' },
-  { kunci: 'ambang', judul: 'Ambang bawaan', isi: 'Sering tanpa keterangan sejak 2 kali dalam 5 hari sekolah, absen tinggi sejak 10 persen hari sekolah dalam satu bulan, terlambat berulang sejak 3 hari.' },
-  { kunci: 'rentang', judul: 'Rentang bawaan', isi: 'Absen tinggi memakai bulan berjalan. Sering tanpa keterangan memakai 5 hari sekolah terakhir, terlambat berulang memakai 30 hari terakhir.' },
-  { kunci: 'pekan-efektif', judul: 'Pekan efektif', isi: 'Pekan Senin sampai Minggu dihitung efektif bila hari efektifnya sedikitnya separuh dari hari sekolah satu pekan penuh menurut pola mingguan. Nomor pekan dihitung sejak awal semester aktif; pekan yang tidak efektif mengulang nomor sebelumnya.' },
-  { kunci: 'libur', judul: 'Hari libur', isi: 'Pada hari libur menurut kalender, angka kehadiran kosong dan ditulis sebagai hari libur, bukan nol dan bukan belum absen. Hari masuk tanpa angka ditulis sebagai belum ada data kehadiran.' },
-  { kunci: 'kelas', judul: 'Angka per kelas', isi: 'Persen hadir adalah murid hadir, termasuk terlambat, dibagi murid yang wajib hadir. Kelas di bawah 90 persen perlu dipantau, di bawah 85 persen rendah.' },
-  { kunci: 'izin', judul: 'Izin menunggu', isi: `Hanya hitungan permohonan yang menunggu. Keputusan ada di admin sekolah; ${jabatanKecil} tidak memutus izin di sini.` },
-  {
-    kunci: 'peringkat-guru',
-    judul: 'Peringkat guru',
-    isi: `Peringkat kinerja administrasi guru tersedia khusus untuk ${jabatanKecil} di halaman Kinerja Guru. Angka hanya dihitung dari hari yang tercatat.`,
-  },
-]);
-
-export const DEFINISI_BANTUAN = definisiBantuan();
-
-export const TIDAK_DITAMPILKAN = Object.freeze([
-  'Isi kasus BK. Hanya hitungan pengaduan terbuka dan diproses yang tampil.',
-  'Nama murid tampil di Murid Perlu Perhatian, di daftar singkatnya pada Ringkasan, dan di rincian Sesi Mengajar. Akses lihat daftar perlu perhatian tercatat di audit, tanpa nama.',
-]);
