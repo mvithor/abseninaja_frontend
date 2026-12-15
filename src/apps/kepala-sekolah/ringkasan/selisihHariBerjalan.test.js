@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { hariSudahFinal } from './aturanK1.js';
+import { selisihBolehTampil } from './aturanK1.js';
 
 const AKAR = 'src/apps/kepala-sekolah/ringkasan';
 let m;
@@ -24,25 +24,19 @@ const gambar = (komponen, props) => {
 };
 const baris = (pohon) => cariSemua(pohon, (el) => el.type === 'div' && /(^| )kx-d( |$)/.test(el.props?.className ?? '')).map(teksPohon);
 
-describe('hariSudahFinal: penanda hari final untuk kartu ringkasan', () => {
-  const dasar = { zona: 'Asia/Jakarta', tanggal: '2027-01-25', jamFinal: '19:00' };
-  it('sebelum jam final belum, tepat dan sesudahnya sudah (WIB)', () => {
-    assert.equal(hariSudahFinal({ ...dasar, diperbaruiPada: '2027-01-25T11:59:00Z' }), false); // 18.59 WIB
-    assert.equal(hariSudahFinal({ ...dasar, diperbaruiPada: '2027-01-25T12:00:00Z' }), true); // 19.00 WIB
-    assert.equal(hariSudahFinal({ ...dasar, diperbaruiPada: '2027-01-25T14:00:00Z' }), true);
+describe('selisihBolehTampil: penanda dari meta.hari_berjalan ringkasan server', () => {
+  const hb = (status) => ({ tanggal: '2027-01-25', status, jam_pulang: '15:00', zona: 'Asia/Jakarta' });
+  it('sementara: selisih disembunyikan', () => {
+    assert.equal(selisihBolehTampil(hb('sementara')), false);
   });
-  it('mengikuti zona sekolah (WIT lebih awal dari WIB)', () => {
-    const j = { ...dasar, zona: 'Asia/Jayapura' };
-    assert.equal(hariSudahFinal({ ...j, diperbaruiPada: '2027-01-25T09:59:00Z' }), false); // 18.59 WIT
-    assert.equal(hariSudahFinal({ ...j, diperbaruiPada: '2027-01-25T10:00:00Z' }), true);
+  it('final, libur, dan belum_diatur: selisih tampil bila datanya ada', () => {
+    for (const status of ['final', 'libur', 'belum_diatur']) assert.equal(selisihBolehTampil(hb(status)), true, status);
   });
-  it('dihitung sesudah tanggalnya lewat: final; jam jawaban berdetik atau bertitik dibaca', () => {
-    assert.equal(hariSudahFinal({ ...dasar, diperbaruiPada: '2027-01-25T17:30:00Z' }), true); // 26 Jan 00.30 WIB
-    assert.equal(hariSudahFinal({ ...dasar, jamFinal: '19.00.30', diperbaruiPada: '2027-01-25T12:00:10Z' }), false);
+  it('objek null atau tidak ada: tidak tahu, disembunyikan (konservatif)', () => {
+    for (const nilai of [null, undefined]) assert.equal(selisihBolehTampil(nilai), false, String(nilai));
   });
-  it('tanpa jam final atau tanpa waktu hitung yang sah: belum final (selisih tidak tampil)', () => {
-    for (const jamFinal of [null, undefined, '', 'sore']) assert.equal(hariSudahFinal({ ...dasar, jamFinal, diperbaruiPada: '2027-01-25T17:30:00Z' }), false, String(jamFinal));
-    for (const diperbaruiPada of [null, undefined, '', 'bukan waktu']) assert.equal(hariSudahFinal({ ...dasar, diperbaruiPada }), false, String(diperbaruiPada));
+  it('status tak dikenal atau bukan teks: disembunyikan', () => {
+    for (const status of [undefined, null, '', 'SEMENTARA', 'selesai', 1]) assert.equal(selisihBolehTampil({ status }), false, String(status));
   });
 });
 
@@ -74,10 +68,10 @@ describe('baris selisih kartu pegawai dan sambungan halaman', () => {
     assert.equal((sumber.match(/<Selisih /g) ?? []).length, 2);
     assert.match(sumber, /<IsiPegawai [^>]*final=\{final\}/);
   });
-  it('halaman Ringkasan menurunkan penanda dari diperbarui_pada dan jam_final /bantuan tanpa memuat panggilan per baris', () => {
+  it('halaman Ringkasan menurunkan penanda dari meta.hari_berjalan ringkasan, tanpa membaca /bantuan', () => {
     const halaman = readFileSync(new URL('../../../views/dashboard/KepalaSekolah.jsx', import.meta.url), 'utf8');
-    assert.match(halaman, /hariSudahFinal\(\{/);
-    assert.match(halaman, /kunciBantuan\(userId\)/);
+    assert.match(halaman, /selisihBolehTampil\(ringkasan\.data\?\.meta\?\.hari_berjalan\)/);
+    assert.doesNotMatch(halaman, /Bantuan|bantuan|jam_final/);
     assert.match(halaman, /final=\{hariFinal\}/);
   });
 });
