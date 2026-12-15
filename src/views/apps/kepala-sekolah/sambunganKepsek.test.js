@@ -365,9 +365,10 @@ describe('Kehadiran Murid', () => {
     const klien = buatKlien({
       [JALUR.tren]: jawab(titik),
       [JALUR.perKelas]: jawab(kelasBanyak(40), { sifat_hari: 'MASUK_KBM', tanggal: HARI_INI }),
+      [JALUR.ringkasan]: ringkasanPenuh(),
       ...peta,
     });
-    const layar = pasang(m.kehadiran.KehadiranMuridPage, {}, { jumlahKueri: 2 });
+    const layar = pasang(m.kehadiran.KehadiranMuridPage, {}, { jumlahKueri: 3 });
     return { klien, layar };
   };
   const prop = (layar, nama) => cariNama(layar.render(), nama).props;
@@ -381,9 +382,20 @@ describe('Kehadiran Murid', () => {
     assert.deepEqual(sel(layar).filter((_v, i) => i % 7 === 0).slice(0, 3), ['K-1', 'K-2', 'K-3']);
     assert.match(teks(layar), /Menampilkan 10 dari 40 kelas\. Hadir sudah termasuk terlambat\./);
     assert.equal(prop(layar, 'RingkasanMurid').jumlah.wajib, 4000);
-    assert.equal(klien.panggilan.length, 2);
+    assert.equal(klien.panggilan.length, 3, 'tren, per kelas, dan ringkasan (semester dan pekan untuk subjudul)');
     assert.deepEqual(klien.panggilan.find((p) => p.jalur === JALUR.tren).params, { hari: 7 });
     assert.deepEqual(klien.panggilan.find((p) => p.jalur === JALUR.perKelas).params, { tanggal: HARI_INI });
+    layar.bongkar();
+  });
+
+  it('rancangan: subjudul semester dan pekan, kendali tanggal satu kotak, urut tanpa keterangan terbanyak', async () => {
+    const { layar } = siapkan();
+    await tunggu(layar.klien);
+    assert.match(teks(layar), /Semester Ganjil 2026\/2027/);
+    assert.match(teks(layar), /Pekan efektif ke-22/);
+    assert.equal(cariSemua(layar.render(), (e) => e.props?.className === 'kh-kotak').length, 1);
+    assert.equal(prop(layar, 'RingkasanMurid').urut, 'alpa');
+    assert.match(prop(layar, 'Kartu').sub, /Diurutkan dari tanpa keterangan terbanyak\./);
     layar.bongkar();
   });
 

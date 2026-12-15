@@ -53,3 +53,12 @@
 .kp .kh-ft{margin-top:12px;padding:0 8px}
 .kp .kh-hero[data-kgt],.kp .kh-it[data-kgt]{cursor:pointer}
 .kp .kh-ti.mini{width:28px;height:28px;border-radius:8px}
+
+/* Tabel Kehadiran per kelas: semua sel rata tengah seperti rancangan. */
+.kp .kh-tb th,.kp .kh-tb td,.kp .kh-tb th:first-child,.kp .kh-tb td:first-child{text-align:center}
+/* Panah dan tanggal dalam satu kotak berbingkai (komponen NavigasiTanggal yang sama). */
+.kp .kh-kotak{display:inline-flex;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);overflow:hidden}
+.kp .kh-kotak [role=group]{flex-wrap:nowrap;gap:0}
+.kp .kh-kotak .MuiButtonBase-root{border:0;border-radius:0;background:none;box-shadow:none}
+.kp .kh-tb th{height:48px;padding:0 20px}
+.kp .kh-tb td{height:54px;padding:0 20px}
