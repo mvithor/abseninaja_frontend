@@ -19,6 +19,8 @@ export const kunciRekap = (userId, tanggal) => ['kehadiran-pegawai', userId, 're
 export const kunciRiwayatPegawai = (userId, pegawaiId, dari, sampai) => (
   ['kehadiran-pegawai', userId, 'riwayat-pegawai', pegawaiId, dari, sampai]
 );
+export const kunciTerlambat = (userId, hari) => ['kehadiran-pegawai', userId, 'terlambat', hari];
+export const kunciTrenPegawai = (userId, hari) => ['kehadiran-pegawai', userId, 'tren', hari];
 export const kunciPengaturan = (userId) => ['presensi-pengaturan', userId, 'pengaturan'];
 export const kunciJamKerja = (userId) => ['presensi-pengaturan', userId, 'jam-kerja'];
 
@@ -129,6 +131,23 @@ async function tulis(permintaan, periksa) {
   return data;
 }
 
+/**
+ * Seperti `baca`, tetapi jawabannya boleh berpembungkus `{ data }` atau berupa objek di tingkat atas (rute rentang K3 pernah
+ * menjawab tanpa pembungkus). Kandidat pertama yang lolos pemeriksaan bentuk dipakai; selain itu bentuk asing.
+ */
+async function bacaToleran(permintaan, periksa) {
+  let respons;
+  try {
+    respons = await permintaan;
+  } catch (galat) {
+    throw galatKueri(galat);
+  }
+  const badan = respons?.data;
+  const cocok = [badan?.data, badan].find((kandidat) => periksa(kandidat));
+  if (cocok === undefined) throw bentukAsing();
+  return cocok;
+}
+
 const punyaKeadaan = (d) => adalahObjek(d) && typeof d.keadaan === 'string';
 const punyaDaftar = (d) => adalahObjek(d) && Array.isArray(d.daftar);
 
@@ -147,6 +166,16 @@ export const ambilRekap = (klien, tanggal) => (
 export const ambilRiwayatPegawai = (klien, { pegawaiId, dari, sampai }) => baca(
   klien.get(`${JALUR.kepala}/riwayat`, { params: { pegawai_id: pegawaiId, dari, sampai } }),
   punyaDaftar,
+);
+/** GET /kehadiran-pegawai/terlambat?hari=: pegawai yang terlambat dalam `hari` hari (bawaan 14). */
+export const ambilTerlambat = (klien, hari = 14) => bacaToleran(
+  klien.get(`${JALUR.kepala}/terlambat`, { params: { hari } }),
+  (d) => punyaDaftar(d),
+);
+/** GET /kehadiran-pegawai/tren?hari=: titik harian guru dan staf (bawaan 7). */
+export const ambilTrenPegawai = (klien, hari = 7) => bacaToleran(
+  klien.get(`${JALUR.kepala}/tren`, { params: { hari } }),
+  (d) => adalahObjek(d) && Array.isArray(d.titik),
 );
 export const kirimKoreksi = (klien, badan) => tulis(klien.post(`${JALUR.kepala}/koreksi`, badan), adalahObjek);
 

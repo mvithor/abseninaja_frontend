@@ -164,6 +164,7 @@ export const RingkasanKepalaSekolah = () => {
           murid={gagalTanpaData ? { keadaan: 'galat' } : murid}
           garis={garis}
           tanggal={tanggal}
+          userId={userId}
           pegawai={tampilPegawai ? { data: rekap, galat: pegawai.isError && !rekap ? PESAN_BLOK : '', onUlang: () => pegawai.refetch() } : null}
           onUlang={ulang}
           izin={{ data: izin, tertua, galat: galatBlok('izin_menunggu') }}

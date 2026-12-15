@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvPegawai, hitungPegawai, menitTerlambat, susunPetak, urutPegawai } from './aturanPegawai.js';
+import { csvPegawai, hitungPegawai, menitTerlambat, susunPerhatian, susunPetak, susunTerlambat, urutPegawai } from './aturanPegawai.js';
 
 const p = (nama, kategori, status, ubah = {}) => ({ pegawai_id: nama, nama, kategori, status, ...ubah });
 const DAFTAR = [
@@ -36,5 +36,53 @@ describe('rekap pegawai menurut rancangan', () => {
     const csv = csvPegawai([DAFTAR[2]], '2026-12-15', 'Asia/Jakarta');
     assert.match(csv, /"'=Cici","Guru","Terlambat"/);
     assert.equal(csv.trim().split('\r\n').length, 4);
+  });
+});
+
+describe('terlambat berulang dan perlu perhatian (K3-D)', () => {
+  const TERLAMBAT = {
+    hari: 14,
+    daftar: [
+      { pegawai_id: 'a', nama: 'Mira', jabatan: 'Guru', kali_terlambat: 6 },
+      { pegawai_id: 'b', nama: 'Ahmad', jabatan: 'Petugas', kali_terlambat: 3 },
+      { pegawai_id: 'c', nama: 'Dani', jabatan: null, kali_terlambat: 2 },
+      { pegawai_id: 'd', nama: 'Eko', kali_terlambat: 0 },
+      { pegawai_id: 'e', nama: 'Bayu', kali_terlambat: 3 },
+    ],
+  };
+  const REKAP = [
+    { pegawai_id: 'a', nama: 'Mira', status: 'HADIR' },
+    { pegawai_id: 'b', nama: 'Ahmad', status: 'TERLAMBAT' },
+    { pegawai_id: 'x', nama: 'Zaki', status: 'BELUM_PRESENSI' },
+    { pegawai_id: 'y', nama: 'Citra', status: 'BELUM_PRESENSI' },
+  ];
+
+  it('susunTerlambat: hanya yang terlambat tiga kali atau lebih, terbanyak dulu, lalu nama', () => {
+    const r = susunTerlambat(TERLAMBAT);
+    assert.deepEqual(r.map((x) => [x.pegawai_id, x.kali]), [['a', 6], ['b', 3], ['e', 3]]);
+    assert.equal(r[0].teks, 'Terlambat 6 kali dalam 14 hari');
+  });
+
+  it('susunTerlambat: tanpa data atau bentuk asing menjadi daftar kosong; jendela dari server', () => {
+    assert.deepEqual(susunTerlambat(undefined), []);
+    assert.deepEqual(susunTerlambat({ daftar: 'x' }), []);
+    assert.equal(susunTerlambat({ hari: 30, daftar: [{ pegawai_id: 1, nama: 'A', kali_terlambat: 3 }] })[0].teks, 'Terlambat 3 kali dalam 30 hari');
+    assert.equal(susunTerlambat({ daftar: [{ pegawai_id: 1, nama: 'A', kali_terlambat: 3 }] })[0].teks, 'Terlambat 3 kali dalam 14 hari');
+  });
+
+  it('susunPerhatian: belum presensi dulu (nama), lalu terlambat berulang; baris rekap dilampirkan bila ada', () => {
+    const r = susunPerhatian(REKAP, susunTerlambat(TERLAMBAT));
+    assert.deepEqual(r.map((x) => [x.pegawai_id, x.jenis, x.teks]), [
+      ['y', 'belum', 'Belum presensi'], ['x', 'belum', 'Belum presensi'],
+      ['a', 'terlambat', 'Terlambat 6 kali dalam 14 hari'], ['b', 'terlambat', 'Terlambat 3 kali dalam 14 hari'], ['e', 'terlambat', 'Terlambat 3 kali dalam 14 hari'],
+    ]);
+    assert.equal(r[2].baris.status, 'HADIR');
+    assert.equal(r[3].baris.status, 'TERLAMBAT');
+    assert.equal(r[4].baris, null);
+  });
+
+  it('susunPerhatian tanpa data terlambat: hanya belum presensi (seperti sebelumnya)', () => {
+    assert.deepEqual(susunPerhatian(REKAP, null).map((x) => x.pegawai_id), ['y', 'x']);
+    assert.deepEqual(susunPerhatian(REKAP, []).map((x) => x.pegawai_id), ['y', 'x']);
   });
 });

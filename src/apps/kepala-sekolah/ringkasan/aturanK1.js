@@ -30,6 +30,38 @@ export function garisMurid(titik, hariIni, persenHariIni) {
   };
 }
 
+const jumlahBlok = (blok, kunci) => (Number.isFinite(blok?.[kunci]) ? blok[kunci] : 0);
+
+/**
+ * Persen guru dan staf hadir pada satu titik GET /kehadiran-pegawai/tren. `hadir` server TIDAK memuat terlambat, jadi
+ * terlambat ditambahkan. Hari libur (angka null), tanpa jam wajib, atau seluruhnya belum tercatat: null (bukan 0%).
+ */
+export function persenHadirPegawai(titik) {
+  if (!titik || titik.libur) return null;
+  const blok = [titik.guru, titik.staf];
+  const wajib = blok.reduce((s, b) => s + jumlahBlok(b, 'wajib'), 0);
+  const belum = blok.reduce((s, b) => s + jumlahBlok(b, 'belum_tercatat'), 0);
+  if (wajib <= 0 || belum >= wajib) return null;
+  const hadir = blok.reduce((s, b) => s + jumlahBlok(b, 'hadir') + jumlahBlok(b, 'terlambat'), 0);
+  return satuDesimal((hadir / wajib) * 100);
+}
+
+/** `titik` mentah dari tren pegawai. Titik hari ini memakai angka kartu agar keduanya sama (sama dengan `garisMurid`). */
+export function garisPegawai(titik, hariIni, persenHariIni) {
+  const lalu = (Array.isArray(titik) ? titik : [])
+    .filter((t) => t.tanggal < hariIni)
+    .map((t) => ({ tanggal: t.tanggal, persen: persenHadirPegawai(t) }))
+    .filter((t) => t.persen !== null);
+  const sebelum = lalu.at(-1) ?? null;
+  const ada = Number.isFinite(persenHariIni);
+  return {
+    nilai: [...lalu.map((t) => t.persen), ...(ada ? [persenHariIni] : [])].slice(-TITIK_GARIS),
+    selisih: ada && sebelum ? satuDesimal(persenHariIni - sebelum.persen) : null,
+    sebelum: sebelum?.tanggal ?? null,
+    terakhir: sebelum?.persen ?? null,
+  };
+}
+
 /** Ambang warna rancangan: 90 dan 85 persen. */
 export const zonaKelas = (persen) => {
   if (persen === null) return '';

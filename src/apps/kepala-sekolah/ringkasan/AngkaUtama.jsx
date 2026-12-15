@@ -1,14 +1,18 @@
-// Empat angka utama (.kx-strip). Garis 7 hari pegawai menunggu K3 dan BK selesai tidak tersedia: tidak digambar.
+// Empat angka utama (.kx-strip). Garis 7 hari pegawai dari satu bacaan tren 7 hari; gagal atau belum ada: tanpa garis dan selisih.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { Popover } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
+import axiosInstance from 'src/utils/axiosInstance';
 import Ikon from '../desain/Ikon.jsx';
 import { VARIABEL } from '../desain/variabel.js';
 import { URL_KEPSEK } from '../aturanKepalaSekolah.js';
 import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 import { geserTanggal } from '../../admin-sekolah/sesi/waktu.js';
 import GarisMini from './GarisMini.jsx';
+import { garisPegawai } from './aturanK1.js';
+import { opsiTrenPegawai } from '../../presensi-pegawai/kueriPresensi.js';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai.toLocaleString('id-ID') : '-');
 
@@ -97,7 +101,22 @@ const KetMurid = ({ murid }) => {
 };
 KetMurid.propTypes = { murid: PropTypes.object.isRequired };
 
-const AngkaUtama = ({ murid, garis, tanggal, pegawai, izin, bk, meta, memuat, onUlang }) => (
+/** Isi kartu pegawai: angka, selisih dari hari tercatat sebelumnya, orang, dan garis 7 hari. Hanya dirender saat kartunya tampil. */
+export const IsiPegawai = ({ userId, tanggal, data }) => {
+  const tren = useQuery({ ...opsiTrenPegawai(axiosInstance, userId), gcTime: 0 });
+  const garis = tren.isError || !tren.data ? null : garisPegawai(tren.data.titik, tanggal, data.persen);
+  return (
+    <>
+      <div className="kx-v">{data.persen.toLocaleString('id-ID')}<small>%</small></div>
+      {garis && <Selisih garis={garis} tanggal={tanggal} />}
+      <div className="kx-s">{`${angka(data.hadir)} dari ${angka(data.total)} orang`}</div>
+      {garis && <GarisMini nilai={garis.nilai} />}
+    </>
+  );
+};
+IsiPegawai.propTypes = { userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), tanggal: PropTypes.string.isRequired, data: PropTypes.object.isRequired };
+
+const AngkaUtama = ({ murid, garis, tanggal, userId, pegawai, izin, bk, meta, memuat, onUlang }) => (
   <section className="kx-strip" aria-label="Angka utama">
     <Sel label="Kehadiran murid hari ini" meta={meta.murid} tujuan={URL_KEPSEK.kehadiran} memuat={memuat.murid} galat={murid?.keadaan === 'galat' ? 'Bagian ini belum dapat dimuat.' : ''} onUlang={onUlang}>
       {murid?.keadaan === 'angka' && (
@@ -125,14 +144,7 @@ const AngkaUtama = ({ murid, garis, tanggal, pegawai, izin, bk, meta, memuat, on
       <Sel label="Guru dan pegawai hari ini" tujuan={URL_KEPSEK.pegawai} memuat={memuat.pegawai} galat={pegawai.galat} onUlang={pegawai.onUlang}>
         {pegawai.data?.libur && <div className="kx-v kx-v2">Hari libur</div>}
         {pegawai.data?.kosong && <div className="kx-s">Belum ada data pegawai untuk hari ini.</div>}
-        {pegawai.data && !pegawai.data.libur && !pegawai.data.kosong && (
-          <>
-            <div className="kx-v">
-              {pegawai.data.persen.toLocaleString('id-ID')}<small>%</small>
-            </div>
-            <div className="kx-s">{`${angka(pegawai.data.hadir)} dari ${angka(pegawai.data.total)} orang`}</div>
-          </>
-        )}
+        {pegawai.data && !pegawai.data.libur && !pegawai.data.kosong && <IsiPegawai userId={userId} tanggal={tanggal} data={pegawai.data} />}
       </Sel>
     )}
     <Sel label="Izin menunggu keputusan" meta={meta.izin} memuat={memuat.murid} galat={izin?.galat} onUlang={onUlang}>
@@ -162,7 +174,7 @@ const AngkaUtama = ({ murid, garis, tanggal, pegawai, izin, bk, meta, memuat, on
 );
 
 AngkaUtama.propTypes = {
-  murid: PropTypes.object, garis: PropTypes.object, tanggal: PropTypes.string, pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, onUlang: PropTypes.func }),
+  murid: PropTypes.object, garis: PropTypes.object, tanggal: PropTypes.string, userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), pegawai: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, onUlang: PropTypes.func }),
   izin: PropTypes.shape({ data: PropTypes.object, galat: PropTypes.string, tertua: PropTypes.number }),
   bk: PropTypes.shape({ terbuka: PropTypes.number, diproses: PropTypes.number, galat: PropTypes.string }),
   meta: PropTypes.object.isRequired, memuat: PropTypes.object.isRequired, onUlang: PropTypes.func,
