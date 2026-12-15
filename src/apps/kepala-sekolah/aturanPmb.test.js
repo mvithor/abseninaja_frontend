@@ -189,3 +189,32 @@ describe('csvPmbRinci', () => {
     assert.ok(teks.endsWith('\r\n'));
   });
 });
+
+describe('tanggal berbentuk timestamp ISO dinormalisasi (tinjauan K3)', () => {
+  const ISO = (tanggal) => `${tanggal}T00:00:00.000Z`;
+  const respons = (tanggalHarian, mulai = '2027-01-04', selesai = '2027-02-28') => ({
+    meta: { zona: 'Asia/Jakarta' },
+    data: {
+      periode: { id: 'p', nama: 'PMB 2027' },
+      total_pendaftar: 3,
+      gelombang: [{ id: 'g1', nama: 'Gelombang 1', total_pendaftar: 3, tanggal_mulai: mulai, tanggal_selesai: selesai, status: 'berjalan', kuota: 10, kuota_sumber: 'gelombang' }],
+      pendaftar_per_hari: [{ tanggal: tanggalHarian[0], jumlah: 1 }, { tanggal: tanggalHarian[1], jumlah: 3 }],
+    },
+  });
+
+  it('pendaftar per hari memakai tanggal polos: tanpa NaN, hari ini terbaca, kaki gelombang dihitung', () => {
+    const polos = susunPmbRinci(respons(['2027-01-24', '2027-01-25']));
+    const iso = susunPmbRinci(respons([ISO('2027-01-24'), ISO('2027-01-25')]));
+    assert.deepEqual(iso.harian.titik.map((t) => t.tanggal), ['2027-01-24', '2027-01-25']);
+    assert.equal(iso.harian.hariIni, '2027-01-25');
+    assert.equal(iso.harian.akhir, polos.harian.akhir);
+    assert.deepEqual(iso.harian.titik.map((t) => t.teks), polos.harian.titik.map((t) => t.teks));
+    assert.equal(iso.gelombang[0].kaki, polos.gelombang[0].kaki);
+    assert.doesNotMatch(JSON.stringify(iso), /NaN|T00:00/);
+  });
+
+  it('tanggal gelombang berupa ISO juga terbaca', () => {
+    const iso = susunPmbRinci(respons([ISO('2027-01-24'), ISO('2027-01-25')], ISO('2027-01-04'), ISO('2027-02-28')));
+    assert.equal(iso.gelombang[0].kaki, 'Ditutup 34 hari lagi');
+  });
+});

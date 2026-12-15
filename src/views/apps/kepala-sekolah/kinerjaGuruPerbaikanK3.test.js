@@ -1,6 +1,6 @@
 // Perbaikan tinjauan K3 pada Kinerja Guru: kartu tanpa kueri aktif memberi pesan (bukan kosong), batas tanggal kontrol rentang
 // pada tanggal 1, dan permintaan peringkat tidak terbuang saat periode berganti atau tab dibuka lagi. Data contoh hanya di berkas ini.
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
@@ -26,6 +26,8 @@ before(async () => {
     },
   );
 });
+before(() => { mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-25T05:00:00Z') }); });
+after(() => { mock.timers.reset(); });
 const bersih = () => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); m.tenggat.penyimpanTenggat.bersihkan(); };
 after(bersih);
 beforeEach(bersih);

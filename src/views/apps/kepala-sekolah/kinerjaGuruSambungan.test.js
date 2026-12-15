@@ -2,7 +2,7 @@
 // hasil tersimpan tidak tampil bersama audit gagal, tombol coba lagi terkunci oleh tenggat, kontrol rentang, dan pagar
 // persona serta privasi. Memakai QueryClient dan QueryObserver NYATA dengan klien HTTP tiruan; komponen anak tidak
 // dijalankan, prop yang diterimanya dibaca dan dipanggil.
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
-import { geserHari, hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
+import { geserHari } from '../../../apps/agenda-akademik/aturanAgenda.js';
 import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js';
 import { susunPeringkat } from '../../../apps/kepala-sekolah/aturanKinerjaGuru.js';
 
@@ -49,7 +49,11 @@ beforeEach(() => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); m.tenggat.
 
 const USER = 7;
 const ZONA = 'Asia/Jakarta';
-const HARI_INI = hariIniDiZona(ZONA);
+// "Hari ini" TETAP, bukan jam mesin: jam dibekukan (Date) pada 25 Januari 2027 pukul 12.00 WIB, sehingga halaman yang membaca jam
+// dan tanggal contoh di berkas ini selalu sepakat, di mesin bertanggal apa pun.
+const HARI_INI = '2027-01-25';
+before(() => { mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-25T05:00:00Z') }); });
+after(() => { mock.timers.reset(); });
 const galatHttp = (status, data, headers) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data, headers } });
 
 function buatKlien(peta = {}) {
@@ -197,12 +201,24 @@ describe('periode dan "Unduh" mengikuti yang tampil', () => {
 
   it('semester belum mulai atau belum diatur: tidak ada pilihan Semester ini dan tidak ada rentang terbalik yang dikirim', async () => {
     for (const jawabanRingkasan of [jawabSemester(geserHari(HARI_INI, 5), geserHari(HARI_INI, 120)), { data: { data: { semester: { status: 'belum_diatur', nilai: null } }, meta: {} } }]) {
-      const { klien, layar, dropdown } = await buka(jawabanRingkasan);
+      const { klien, layar, rentangDipilih, dropdown } = await buka(jawabanRingkasan);
       assert.ok(!dropdown().opsi.some((o) => o.teks === 'Semester ini'));
       dropdown().onPilih('semester');
-      assert.ok(klien.panggilan.filter((p) => p.jalur.endsWith('/guru/peringkat')).every((p) => p.params.dari <= p.params.sampai));
+      // Memilih pilihan yang tidak ada tidak mengganti rentang sama sekali dan tidak mengirim permintaan dengan rentang terbalik.
+      assert.equal(rentangDipilih.length, 0);
+      const peringkat = klien.panggilan.filter((p) => p.jalur.endsWith('/guru/peringkat'));
+      assert.ok(peringkat.length >= 1);
+      assert.ok(peringkat.every((p) => p.params.dari <= p.params.sampai));
       layar.bongkar();
     }
+  });
+
+  it('semester lebih dari 200 hari (202 hari): tidak ada pilihan Semester ini dan memilihnya tidak mengganti rentang', async () => {
+    const { layar, rentangDipilih, dropdown } = await buka(jawabSemester(geserHari(KEMARIN, -201), geserHari(HARI_INI, 60)));
+    assert.deepEqual(dropdown().opsi.map((o) => o.teks), ['Bulan berjalan', '3 bulan terakhir', 'Rentang khusus...']);
+    dropdown().onPilih('semester');
+    assert.equal(rentangDipilih.length, 0);
+    layar.bongkar();
   });
 
   it('semester dibaca dengan SATU GET /ringkasan, tidak bertambah menurut jumlah guru atau baris', async () => {

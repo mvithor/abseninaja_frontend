@@ -121,7 +121,10 @@ function susunPerhatian(blok, gelombang, zona) {
 }
 
 function susunHarian(daftar) {
-  const titik = (Array.isArray(daftar) ? daftar : []).filter((t) => ymd(t?.tanggal) && angka(t?.jumlah) !== null);
+  // Tanggal dinormalisasi ke YYYY-MM-DD (server boleh mengirim timestamp ISO); selanjutnya hanya nilai ini yang dipakai.
+  const titik = (Array.isArray(daftar) ? daftar : [])
+    .filter((t) => ymd(t?.tanggal) && angka(t?.jumlah) !== null)
+    .map((t) => ({ tanggal: ymd(t.tanggal), jumlah: t.jumlah }));
   if (titik.length === 0) return null;
   const maks = Math.max(...titik.map((t) => t.jumlah)) || 1;
   const jumlah = titik.reduce((s, t) => s + t.jumlah, 0);
