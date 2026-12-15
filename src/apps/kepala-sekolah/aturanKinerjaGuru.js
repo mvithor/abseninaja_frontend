@@ -28,10 +28,10 @@ export const TIDAK_DIPERINGKAT = 'tidak diperingkat';
 // ---------------------------------------------------------------------------------------------
 
 export const TAB_KINERJA = Object.freeze([
-  { kunci: 'kepatuhan', label: 'Kepatuhan Harian' },
+  { kunci: 'kepatuhan', label: 'Kepatuhan harian' },
   { kunci: 'peringkat', label: 'Peringkat' },
-  { kunci: 'perangkat-ajar', label: 'Perangkat Ajar' },
-  { kunci: 'tugas-penilaian', label: 'Tugas dan Penilaian' },
+  { kunci: 'perangkat-ajar', label: 'Perangkat ajar' },
+  { kunci: 'tugas-penilaian', label: 'Tugas dan penilaian' },
 ]);
 
 export const adalahTabKinerja = (nilai) => TAB_KINERJA.some((t) => t.kunci === nilai);
@@ -47,12 +47,14 @@ const angkaAtauNull = (nilai) => (typeof nilai === 'number' && Number.isFinite(n
 const teksAtau = (nilai, cadangan) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : cadangan);
 
 const FORMAT_NILAI = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+// Nilai peringkat selalu satu desimal ('87,0'), seperti rancangan.
+const FORMAT_SATU = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const FORMAT_JUMLAH = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 
 /** Nilai 0 sampai 100 (satu desimal, koma desimal). `null` bukan nol: "belum berlaku". */
 export function teksNilai(nilai) {
   const angka = angkaAtauNull(nilai);
-  return angka === null ? BELUM_BERLAKU : FORMAT_NILAI.format(angka);
+  return angka === null ? BELUM_BERLAKU : FORMAT_SATU.format(angka);
 }
 
 /** Pembilang per penyebut ("27/30"); null bila penyebut tidak positif (komponen tidak berlaku). */
@@ -123,11 +125,11 @@ export function rentangBawaan(hariIni) {
 
 export const KOMPONEN_PERINGKAT = Object.freeze([
   { nilai: 'gabungan', label: 'Gabungan' },
-  { nilai: 'kehadiran_mengajar', label: 'Kehadiran Mengajar' },
-  { nilai: 'ketepatan_waktu', label: 'Ketepatan Waktu' },
+  { nilai: 'kehadiran_mengajar', label: 'Kehadiran mengajar' },
+  { nilai: 'ketepatan_waktu', label: 'Ketepatan waktu' },
   { nilai: 'keterisian', label: 'Keterisian' },
-  { nilai: 'perangkat_ajar', label: 'Perangkat Ajar' },
-  { nilai: 'tugas_penilaian', label: 'Tugas dan Penilaian' },
+  { nilai: 'perangkat_ajar', label: 'Perangkat ajar' },
+  { nilai: 'tugas_penilaian', label: 'Tugas dan penilaian' },
 ]);
 /** Ketepatan waktu tidak ada di kontrak dasbor (datanya belum berlaku): pilihan dan kolomnya tidak ditampilkan. */
 export const komponenTampil = (daftar) => daftar.filter((k) => (k.kunci ?? k.nilai) !== 'ketepatan_waktu');
@@ -361,7 +363,7 @@ function susunKomponenBaris(komponen) {
     if (kunci === 'tugas_penilaian') {
       const tugas = teksPecahan(k?.tugas?.pembilang, k?.tugas?.penyebut);
       const penilaian = teksPecahan(k?.penilaian?.pembilang, k?.penilaian?.penyebut);
-      const bagian = [tugas ? `tugas ${tugas}` : null, penilaian ? `penilaian ${penilaian}` : null].filter(Boolean);
+      const bagian = [tugas ?? null, penilaian ? `penilaian ${penilaian}` : null].filter(Boolean);
       rincian = bagian.length > 0 ? bagian.join(', ') : null;
     } else {
       rincian = teksPecahan(k?.pembilang, k?.penyebut);
@@ -404,7 +406,7 @@ export function susunBarisPeringkat(baris, komponenTerpilih, ambang, jabatanKeci
       nilai: angkaAtauNull(gabungan?.nilai),
       teks: teksNilai(gabungan?.nilai),
       dipakai,
-      teksDipakai: dipakai === null ? null : `${dipakai} komponen dipakai`,
+      teksDipakai: dipakai === null ? null : `${dipakai} komponen`,
     },
     komponen: susunKomponenBaris(baris?.komponen),
     slotWajib: angkaAtauNull(baris?.slot_wajib),
@@ -599,6 +601,7 @@ export function susunPerangkatAjar(respons, zona = 'Asia/Jakarta') {
     nama: namaGuru(b),
     belumUnggah: angkaAtauNull(b.belum_unggah),
     teksBelumUnggah: teksJumlah(b.belum_unggah),
+    kelengkapan: angkaAtauNull(b.kelengkapan_persen),
     teksKelengkapan: teksPersenBulat(b.kelengkapan_persen),
   }));
   const tenggat = adalahObjekBiasa(data.deadline_terdekat) ? data.deadline_terdekat : null;
@@ -608,6 +611,7 @@ export function susunPerangkatAjar(respons, zona = 'Asia/Jakarta') {
     pesan: PESAN_PERANGKAT_AJAR_KOSONG,
     totalGuru: angkaAtauNull(data.total_guru),
     teksTotalGuru: teksJumlah(data.total_guru),
+    kelengkapan: angkaAtauNull(data.kelengkapan_persen),
     teksKelengkapan: teksPersenBulat(data.kelengkapan_persen),
     ringkasan,
     perJenis,

@@ -4,35 +4,39 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, MenuItem, Typography } from '@mui/material';
-import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
-import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
-import RingkasanPegawai from 'src/apps/kepala-sekolah/RingkasanPegawai';
-import { geserTanggal } from 'src/apps/admin-sekolah/sesi/aturan';
-import 'src/apps/kepala-sekolah/desain/kx.css';
-import 'src/apps/kepala-sekolah/desain/kh.css';
-import 'src/apps/kepala-sekolah/desain/pg.css';
-import 'src/apps/kepala-sekolah/desain/kg-tabel.css';
+import { Alert, Box } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
-import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
-import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
-import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import { picuUnduhBlob } from 'src/utils/unduhBerkas';
+import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
 import { adalahYMD } from 'src/apps/agenda-akademik/aturanAgenda';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import NavigasiTanggal from 'src/apps/admin-sekolah/sesi/NavigasiTanggal';
+import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
+import { PORTAL_SESI_KEPSEK } from 'src/apps/kepala-sekolah/sesi/portalSesi';
 import { opsiRekap } from 'src/apps/presensi-pegawai/kueriPresensi';
-import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
 import {
-  PESAN_FITUR_MATI, STATUS_PRESENSI, daftarKategori, formatTanggal, hariIniDiZona, jamDiZona, labelStatus, saringRekap,
+  PESAN_FITUR_MATI, STATUS_PRESENSI, daftarKategori, hariIniDiZona, jamDiZona, labelStatus, saringRekap,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
-import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
 import CatatanPemantauan from 'src/apps/presensi-pegawai/CatatanPemantauan';
 import { PanelGalat, PanelMemuat } from 'src/apps/presensi-pegawai/PanelKeadaan';
-import BarisRekap, { KepalaKolomRekap } from 'src/apps/presensi-pegawai/kepala/BarisRekap';
 import DialogKoreksi from 'src/apps/presensi-pegawai/kepala/DialogKoreksi';
 import DialogRiwayatPegawai from 'src/apps/presensi-pegawai/kepala/DialogRiwayatPegawai';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import RingkasanPegawai from 'src/apps/kepala-sekolah/RingkasanPegawai';
+import PegawaiHariIni from 'src/apps/kepala-sekolah/pegawai/PegawaiHariIni';
+import PerluPerhatianPegawai from 'src/apps/kepala-sekolah/pegawai/PerluPerhatianPegawai';
+import TabelPegawai from 'src/apps/kepala-sekolah/pegawai/TabelPegawai';
+import { csvPegawai, urutPegawai } from 'src/apps/kepala-sekolah/pegawai/aturanPegawai';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/kh.css';
+import 'src/apps/kepala-sekolah/desain/pg.css';
+
+const BARIS_AWAL = 10;
 
 const KehadiranPegawai = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -42,11 +46,10 @@ const KehadiranPegawai = () => {
   const keluar = useLogout();
   const hariIni = hariIniDiZona(zonaToken);
   const [tanggal, setTanggal] = useState(hariIni);
-  // Isian pemilih terpisah dari tanggal yang dimuat: ketikan yang belum lengkap tidak memicu panggilan dan tidak tergusur.
-  const [isianTanggal, setIsianTanggal] = useState(hariIni);
   const [kategori, setKategori] = useState('');
   const [status, setStatus] = useState('');
   const [cari, setCari] = useState('');
+  const [semuaBaris, setSemuaBaris] = useState(false);
   const [riwayat, setRiwayat] = useState(null); // baris pegawai
   const [koreksi, setKoreksi] = useState(null); // { baris, awal, kunci }
   const [pengumuman, setPengumuman] = useState('');
@@ -77,13 +80,27 @@ const KehadiranPegawai = () => {
   const daftar = kueri.data?.daftar ?? [];
   const tersaring = saringRekap(daftar, { kategori, status, cari });
   const semuaLibur = daftar.length > 0 && daftar.every((b) => b.status === 'LIBUR');
-  /** Tombol panah: tidak melewati hari ini. Isian pemilih ikut disamakan. */
-  const pindah = (arah) => {
-    const baru = geserTanggal(tanggal, arah);
-    if (baru > hariIni) return;
-    setTanggal(baru);
-    setIsianTanggal(baru);
+  const urutan = urutPegawai(tersaring);
+  const tampil = semuaBaris ? urutan : urutan.slice(0, BARIS_AWAL);
+  const adaSaringan = Boolean(kategori || status || cari);
+  const aturUlang = () => { setKategori(''); setStatus(''); setCari(''); };
+  /** Tidak melewati hari ini; null dari NavigasiTanggal berarti hari ini. */
+  const pindah = (baru) => {
+    if (baru === null) setTanggal(hariIni);
+    else if (adalahYMD(baru) && baru <= hariIni) setTanggal(baru);
   };
+  const unduh = () => {
+    // Tanda urutan byte di depan supaya spreadsheet membaca UTF-8.
+    const isiBerkas = [String.fromCharCode(0xFEFF), csvPegawai(urutan, tanggal, zona)];
+    picuUnduhBlob(new Blob(isiBerkas, { type: 'text/csv;charset=utf-8' }), `kehadiran-pegawai-${tanggal}.csv`);
+  };
+  const bukaRiwayat = (b, elemen) => { catatPemicu(elemen); setRiwayat(b); };
+  const opsi = (nilaiTerpilih, pasangan) => pasangan.map(([nilai, teks]) => ({ nilai, teks, dipilih: nilai === nilaiTerpilih }));
+  const opsiKategori = opsi(kategori || 'semua', [['semua', 'Semua kategori'], ...daftarKategori(daftar).map((k) => [k, k])]);
+  const opsiStatus = opsi(status || 'semua', [
+    ['semua', 'Semua status'], ['MASUK', 'Hadir, termasuk terlambat'], ...STATUS_PRESENSI.map((s) => [s, labelStatus(s)]),
+  ]);
+  const terpilih = (daftarOpsi) => daftarOpsi.find((o) => o.dipilih)?.teks ?? daftarOpsi[0].teks;
 
   let isi;
   if (kueri.isPending && adalahYMD(tanggal)) {
@@ -100,66 +117,63 @@ const KehadiranPegawai = () => {
     );
   } else if (kueri.data) {
     isi = (
-      <>
+      <Box sx={{ display: 'grid', gap: '48px' }}>
         <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} />
 
-        <section className="kt" style={{ marginTop: 16 }} aria-label="Daftar kehadiran pegawai">
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr' }, columnGap: 2, mb: 1 }}>
-          <Box>
-            <CustomFormLabel htmlFor="cari-pegawai" sx={{ mt: 1 }}>Cari nama</CustomFormLabel>
-            <CustomTextField id="cari-pegawai" fullWidth value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama pegawai" autoComplete="off" />
-          </Box>
-          <Box>
-            <CustomFormLabel htmlFor="saring-kategori" sx={{ mt: 1 }}>Kategori</CustomFormLabel>
-            <CustomTextField id="saring-kategori" select slotProps={{ select: { displayEmpty: true } }} fullWidth value={kategori} onChange={(e) => setKategori(e.target.value)}>
-              <MenuItem value="">Semua kategori</MenuItem>
-              {daftarKategori(daftar).map((k) => <MenuItem key={k} value={k}>{k}</MenuItem>)}
-            </CustomTextField>
-          </Box>
-          <Box>
-            <CustomFormLabel htmlFor="saring-status" sx={{ mt: 1 }}>Status</CustomFormLabel>
-            <CustomTextField id="saring-status" select slotProps={{ select: { displayEmpty: true } }} fullWidth value={status} onChange={(e) => setStatus(e.target.value)}>
-              <MenuItem value="">Semua status</MenuItem>
-              <MenuItem value="MASUK">Hadir, termasuk terlambat</MenuItem>
-              {STATUS_PRESENSI.map((s) => <MenuItem key={s} value={s}>{labelStatus(s)}</MenuItem>)}
-            </CustomTextField>
-          </Box>
-        </Box>
-
-        <Typography variant="body2" color="text.secondary" role="status" aria-live="polite" sx={{ mb: 1 }}>
-          {tersaring.length} dari {daftar.length} pegawai ditampilkan.
-        </Typography>
-        {tersaring.length === 0 ? (
-          <KartuPresensi component="div">
-            <Typography variant="body2" color="text.secondary">
-              {daftar.length === 0 ? 'Belum ada pegawai aktif untuk tanggal ini.' : 'Tidak ada pegawai yang cocok dengan saringan.'}
-            </Typography>
-          </KartuPresensi>
-        ) : (
-          <>
-            <KepalaKolomRekap />
-            <Box component="ul" aria-label="Kehadiran pegawai" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5 }}>
-              {tersaring.map((baris) => (
-                <BarisRekap
-                  key={baris.pegawai_id}
-                  baris={baris}
-                  zona={zona}
-                  onRiwayat={(b, elemen) => { catatPemicu(elemen); setRiwayat(b); }}
-                  onKoreksi={(b, elemen) => bukaKoreksi(b, {
-                    tanggal, masuk: jamDiZona(b.masuk_at, zona) ?? '', pulang: jamDiZona(b.pulang_at, zona) ?? '',
-                  }, elemen)}
-                />
-              ))}
-            </Box>
-          </>
+        {daftar.length > 0 && (
+          <div className="pg-in3">
+            <PegawaiHariIni daftar={daftar} onBuka={bukaRiwayat} />
+            <PerluPerhatianPegawai daftar={daftar} onBuka={bukaRiwayat} />
+          </div>
         )}
+
+        <section className="kt pg-main" aria-label="Daftar pegawai">
+          <div className="pg-th">
+            <div className="pg-tt"><h2>Daftar pegawai</h2><span className="pg-cn" role="status">{`${tersaring.length} dari ${daftar.length} pegawai`}</span></div>
+            <div className="pg-fs">
+              <label className="pg-q" htmlFor="cari-pegawai">
+                <span className="vh">Cari nama pegawai</span>
+                <Ikon nama="cari" s={18} w={1.8} />
+                <input type="search" id="cari-pegawai" placeholder="Cari nama atau jabatan" autoComplete="off" value={cari} onChange={(e) => setCari(e.target.value)} />
+              </label>
+              <div className="pg-dk">
+                <Dropdown id="saring-kategori" label="Kategori" teks={terpilih(opsiKategori)} opsi={opsiKategori} onPilih={(v) => setKategori(v === 'semua' ? '' : v)} />
+              </div>
+              <div className="pg-dk">
+                <Dropdown id="saring-status" label="Status" teks={terpilih(opsiStatus)} opsi={opsiStatus} onPilih={(v) => setStatus(v === 'semua' ? '' : v)} />
+              </div>
+              {adaSaringan && <button type="button" className="kx-lk pg-rs" onClick={aturUlang}>Atur ulang</button>}
+            </div>
+          </div>
+          {tersaring.length === 0 ? (
+            <div className="kx-ok">
+              <span className="ico"><Ikon nama="users" s={22} w={1.8} /></span>
+              <b>{daftar.length === 0 ? 'Belum ada pegawai aktif untuk tanggal ini.' : 'Tidak ada pegawai yang cocok'}</b>
+              {daftar.length > 0 && <button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang penyaring</button>}
+            </div>
+          ) : (
+            <TabelPegawai
+              daftar={tampil}
+              zona={zona}
+              onRiwayat={bukaRiwayat}
+              onKoreksi={(b, elemen) => bukaKoreksi(b, {
+                tanggal, masuk: jamDiZona(b.masuk_at, zona) ?? '', pulang: jamDiZona(b.pulang_at, zona) ?? '',
+              }, elemen)}
+            />
+          )}
+          {urutan.length > BARIS_AWAL && (
+            <div className="kh-ft">
+              <span className="kx-fo" style={{ margin: 0 }}>{semuaBaris ? `Menampilkan semua ${urutan.length} pegawai.` : `Menampilkan ${tampil.length} dari ${urutan.length} pegawai.`}</span>
+              <button type="button" className="kx-lk" onClick={() => setSemuaBaris((v) => !v)}>{semuaBaris ? 'Tampilkan lebih sedikit' : `Tampilkan semua ${urutan.length} pegawai`}</button>
+            </div>
+          )}
         </section>
-      </>
+      </Box>
     );
   }
 
   return (
-    <HalamanKepsek judul="Kehadiran Pegawai" keterangan={`Rekap kehadiran pegawai untuk ${jabatanKecil}`} kelas="kg-hal">
+    <HalamanKepsek judul="Kehadiran Pegawai" keterangan={`Rekap kehadiran pegawai untuk ${jabatanKecil}`}>
       <div className="ct kx">
         <div className="kepala">
           <div>
@@ -167,20 +181,10 @@ const KehadiranPegawai = () => {
             <CatatanPemantauan sx={{ mt: 1 }} />
           </div>
           <div className="kx-acts">
-            <div className="pg-nav">
-              <button type="button" className="ib" aria-label="Hari sebelumnya" onClick={() => pindah(-1)}><Ikon nama="chev" s={18} className="pg-kiri" /></button>
-              <IsianTanggalString
-                id="tanggal-rekap"
-                nilai={isianTanggal}
-                onChange={(nilai) => {
-                  setIsianTanggal(nilai);
-                  if (adalahYMD(nilai) && nilai <= hariIni) setTanggal(nilai);
-                }}
-                maxDate={ymdKeTanggal(hariIni)}
-              />
-              <button type="button" className="ib" aria-label="Hari berikutnya" disabled={tanggal >= hariIni} onClick={() => pindah(1)}><Ikon nama="right" s={18} /></button>
-            </div>
-            <p className="kx-sb" style={{ margin: 0 }}>{adalahYMD(tanggal) ? formatTanggal(tanggal) : ''}</p>
+            <KonteksPortalSesi.Provider value={PORTAL_SESI_KEPSEK}>
+              <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={pindah} />
+            </KonteksPortalSesi.Provider>
+            <button type="button" className="btn" disabled={tersaring.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
           </div>
         </div>
 

@@ -11,10 +11,10 @@ const R = 30;
 const KELILING = 2 * Math.PI * R;
 
 const UBIN = [
-  ['BELUM_PRESENSI', 'Belum presensi', 'clock', 'terlambat'],
-  ['TERLAMBAT', 'Terlambat', 'clock', 'alpa'],
-  ['IZIN', 'Izin', 'cal', 'izin'],
-  ['SAKIT', 'Sakit', 'alc', 'sakit'],
+  ['TERLAMBAT', 'Terlambat', 'clock', 'terlambat'],
+  ['IZIN', 'Izin', 'dok', 'izin'],
+  ['SAKIT', 'Sakit', 'plus', 'sakit'],
+  ['BELUM_PRESENSI', 'Belum presensi', 'tanya', 'alpa'],
 ];
 
 const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {

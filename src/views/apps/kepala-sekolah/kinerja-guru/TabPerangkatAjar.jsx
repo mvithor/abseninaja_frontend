@@ -1,112 +1,114 @@
 // Tab Perangkat Ajar (40.4): satu permintaan, semester aktif (bawaan server). Hanya hitungan dan nama guru, tanpa isi
 // dokumen. Dokumen guru baru muncul sesudah Waka atau guru membuka layar perangkat ajar.
-import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
-} from '@mui/material';
+import { Alert } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import { CAKUPAN_KINERJA, opsiPerangkatAjar } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunPerangkatAjar } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/kh.css';
 import KartuTab from './KartuTab';
+import { Bilah, SelGuru } from './SelGuru';
 
-const AngkaRingkas = ({ daftar }) => (
-  <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
-    {daftar.map((a) => (
-      <Box key={a.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.25 }}>
-        <Typography component="dt" variant="caption" color="text.secondary">{a.label}</Typography>
-        <Typography component="dd" variant="h6" fontWeight={600} sx={{ m: 0 }}>{a.teks}</Typography>
-      </Box>
+// Status dokumen menurut rancangan: warna bilah sebaran dan ikon keterangannya.
+const STATUS = [
+  ['disetujui', 'Disetujui', 'hadir', 'okc'], ['menunggu_validasi', 'Menunggu validasi', 'izin', 'clock'],
+  ['perlu_revisi', 'Perlu revisi', 'terlambat', 'kirim'], ['belum_unggah', 'Belum diunggah', 'alpa', 'alc'],
+];
+const KOTAK = {
+  total: ['dok', 'izin'], disetujui: ['okc', 'sakit'], menunggu_validasi: ['clock', 'izin'],
+  perlu_revisi: ['tbl', 'terlambat'], belum_unggah: ['cal', 'alpa'], terlambat: ['cal', 'alpa'],
+};
+const nilaiDari = (daftar, kunci) => daftar.find((n) => n.kunci === kunci);
+
+const Sebaran = ({ daftar, kelas = '' }) => (
+  <span className={`kg-seg ${kelas}`.trim()} aria-hidden="true">
+    {STATUS.filter(([k]) => nilaiDari(daftar, k)?.nilai > 0).map(([k, , nada]) => (
+      <i key={k} style={{ flex: nilaiDari(daftar, k).nilai, background: `var(--${nada})` }} />
     ))}
-  </Box>
+  </span>
 );
-AngkaRingkas.propTypes = { daftar: PropTypes.array.isRequired };
+Sebaran.propTypes = { daftar: PropTypes.array.isRequired, kelas: PropTypes.string };
+
+const JenisDokumen = ({ perJenis }) => {
+  const kolom = [...STATUS.map(([k, label]) => [k, label]), ['terlambat', 'Terlambat']];
+  return (
+    <div className="kg-t kg-t-doc" role="table" aria-label="Perangkat ajar per jenis dokumen">
+      <div className="kg-h" role="row">
+        <span role="columnheader">Jenis dokumen</span><span role="columnheader">Sebaran</span>
+        {kolom.map(([k, label]) => <span className="cm" role="columnheader" key={k}>{label}</span>)}
+      </div>
+      {perJenis.map((b) => (
+        <div className="kg-r" role="row" key={b.kunci}>
+          <span className="nm" role="rowheader">{b.label}</span>
+          <span className="sb" role="cell"><Sebaran daftar={b.nilai} kelas="s" /></span>
+          {kolom.map(([k]) => <span className="cm" role="cell" key={k}>{nilaiDari(b.nilai, k)?.teks ?? '-'}</span>)}
+        </div>
+      ))}
+    </div>
+  );
+};
+JenisDokumen.propTypes = { perJenis: PropTypes.array.isRequired };
+
+const GuruBelumLengkap = ({ guru }) => (
+  <div className="kg-t kg-t-low" role="table" aria-label="Guru dengan dokumen belum diunggah terbanyak">
+    <div className="kg-h" role="row">
+      <span role="columnheader">Guru</span><span className="cm" role="columnheader">Belum diunggah</span><span className="cm" role="columnheader">Kelengkapan</span>
+    </div>
+    {guru.map((g) => (
+      <div className="kg-r" role="row" key={g.kunci}>
+        <SelGuru nama={g.nama} />
+        <span className="cm" role="cell"><b>{g.teksBelumUnggah}</b></span>
+        <span className="cm f" role="cell"><Bilah persen={g.kelengkapan} nada={g.kelengkapan < 50 ? 'r' : ''} /><b>{g.kelengkapan === null ? '-' : `${Math.round(g.kelengkapan)}%`}</b></span>
+      </div>
+    ))}
+  </div>
+);
+GuruBelumLengkap.propTypes = { guru: PropTypes.array.isRequired };
 
 const IsiPerangkatAjar = ({ isi }) => {
   if (isi.keadaan === 'belum_diatur') return <Alert severity="info">{isi.pesan}</Alert>;
   return (
-    <Box sx={{ display: 'grid', gap: 2 }}>
+    <>
       {isi.keadaan === 'kosong' && <Alert severity="info">{isi.pesan}</Alert>}
       {isi.keadaan === 'ada' && (
         <>
-          <Typography variant="body2">
-            {`${isi.teksTotalGuru} guru memiliki dokumen. Kelengkapan ${isi.teksKelengkapan} (sudah diunggah, apa pun statusnya).`}
-            {isi.tenggatTerdekat ? ` Tenggat terdekat: ${isi.tenggatTerdekat}.` : ''}
-          </Typography>
-          <AngkaRingkas daftar={isi.ringkasan} />
-
-          {isi.perJenis.length > 0 && (
-            <TableContainer sx={{ maxWidth: '100%' }} tabIndex={0} role="region" aria-label="Perangkat ajar per jenis dokumen, dapat digulir">
-              <Table size="small">
-                <Box component="caption" sx={{ textAlign: 'left', color: 'text.secondary', typography: 'body2', pb: 1 }}>
-                  Perangkat ajar per jenis dokumen
-                </Box>
-                <TableHead>
-                  <TableRow>
-                    <TableCell scope="col" sx={{ fontWeight: 600 }}>Jenis</TableCell>
-                    {isi.perJenis[0].nilai.map((n) => (
-                      <TableCell key={n.kunci} scope="col" align="right" sx={{ fontWeight: 600 }}>{n.label}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {isi.perJenis.map((b) => (
-                    <TableRow key={b.kunci}>
-                      <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.label}</TableCell>
-                      {b.nilai.map((n) => <TableCell key={n.kunci} align="right">{n.teks}</TableCell>)}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-
-          {isi.guru.length === 0 && <Typography variant="body2">Tidak ada guru dengan dokumen yang belum diunggah.</Typography>}
-          {isi.guru.length > 0 && (
-            <>
-              <Box component="ul" sx={{ display: { xs: 'grid', sm: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-                {isi.guru.map((g) => (
-                  <Box component="li" key={g.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.5 }}>
-                    <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{g.nama}</Typography>
-                    <Typography variant="body2">{`Belum diunggah: ${g.teksBelumUnggah}`}</Typography>
-                    <Typography variant="body2">{`Kelengkapan: ${g.teksKelengkapan}`}</Typography>
-                  </Box>
-                ))}
-              </Box>
-              <TableContainer sx={{ display: { xs: 'none', sm: 'block' }, maxWidth: '100%' }}>
-                <Table size="small">
-                  <Box component="caption" sx={{ textAlign: 'left', color: 'text.secondary', typography: 'body2', pb: 1 }}>
-                    Guru dengan dokumen belum diunggah (paling banyak sepuluh guru, urut dari yang paling banyak belum diunggah)
-                  </Box>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
-                      <TableCell scope="col" align="right" sx={{ fontWeight: 600 }}>Belum diunggah</TableCell>
-                      <TableCell scope="col" align="right" sx={{ fontWeight: 600 }}>Kelengkapan</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {isi.guru.map((g) => (
-                      <TableRow key={g.kunci}>
-                        <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(g.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{g.nama}</TableCell>
-                        <TableCell align="right">{g.teksBelumUnggah}</TableCell>
-                        <TableCell align="right">{g.teksKelengkapan}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </>
-          )}
+          <div className="kg-dist">
+            <Sebaran daftar={isi.ringkasan} />
+            <div className="kg-sl">
+              {STATUS.map(([k, label, , ikon]) => <span key={k}><Ikon nama={ikon} s={14} w={2} />{label}</span>)}
+            </div>
+          </div>
+          <div className="kg-n6">
+            {isi.ringkasan.map((r) => (
+              <div className="kg-nc" key={r.kunci}>
+                <span className="kh-ti" style={{ background: `var(--${KOTAK[r.kunci]?.[1] ?? 'izin'}-l)`, color: `var(--${KOTAK[r.kunci]?.[1] ?? 'izin'}-t)` }}><Ikon nama={KOTAK[r.kunci]?.[0] ?? 'dok'} s={18} w={1.9} /></span>
+                <span><small>{r.label}</small><b>{r.teks}</b></span>
+              </div>
+            ))}
+          </div>
+          {isi.perJenis.length > 0 && <JenisDokumen perJenis={isi.perJenis} />}
+          <h3 className="kg-h3">Guru dengan dokumen belum diunggah terbanyak</h3>
+          {isi.guru.length === 0 ? <p className="kx-fo">Tidak ada guru dengan dokumen yang belum diunggah.</p> : <GuruBelumLengkap guru={isi.guru} />}
         </>
       )}
-      <Typography variant="caption" color="text.secondary">{isi.catatan}</Typography>
-    </Box>
+      <p className="kx-fo">{isi.catatan}</p>
+    </>
   );
 };
 IsiPerangkatAjar.propTypes = { isi: PropTypes.object.isRequired };
+
+/** Subjudul rancangan; hanya dari hasil yang tidak disertai galat. */
+const subjudul = (kueri, zona) => {
+  if (!kueri.data || kueri.isError) return undefined;
+  const isi = susunPerangkatAjar(kueri.data, zona);
+  if (isi.keadaan !== 'ada') return undefined;
+  return `Kelengkapan ${isi.teksKelengkapan.replace(' persen', '%')} (sudah diunggah, apa pun statusnya).${isi.tenggatTerdekat ? ` Tenggat terdekat: ${isi.tenggatTerdekat}.` : ''}`;
+};
 
 const TabPerangkatAjar = ({ userId, zona, jabatanKecil }) => {
   const kueri = useQuery(opsiPerangkatAjar({ klien: axiosInstance, userId }));
@@ -114,6 +116,7 @@ const TabPerangkatAjar = ({ userId, zona, jabatanKecil }) => {
   return (
     <KartuTab
       judul="Perangkat ajar semester aktif"
+      sub={subjudul(kueri, zona)}
       kueri={kueri}
       cakupan={CAKUPAN_KINERJA.perangkatAjar}
       jabatanKecil={jabatanKecil}

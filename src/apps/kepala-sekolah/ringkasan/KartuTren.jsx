@@ -13,18 +13,17 @@ const kosong = (nilai) => nilai ?? '-';
 
 const Tabel = ({ batang }) => (
   <div className="kx-tbw">
-    <table className="kx-tb">
-      <thead><tr><th>Tanggal</th><th>Hadir</th><th>Terlambat</th><th>Sakit</th><th>Izin</th><th>Tanpa ket.</th><th>Tidak hadir</th><th>% hadir</th></tr></thead>
+    <table className="kx-tb kx-tb-tren">
+      <thead><tr><th>Tanggal</th><th>Hadir</th><th>Terlambat</th><th>Sakit</th><th>Izin</th><th>Tanpa ket.</th><th>% hadir</th></tr></thead>
       <tbody>
         {[...batang].reverse().map((b) => (b.libur || b.tanpaData ? (
           <tr className="lb" key={b.tanggal}>
             <td>{labelHariPendek(b.tanggal)}</td>
-            <td colSpan={7} style={{ textAlign: 'center' }}>{b.libur ? 'Libur' : 'Belum ada data kehadiran'}</td>
+            <td colSpan={6} style={{ textAlign: 'center' }}>{b.libur ? 'Libur' : 'Belum ada data kehadiran'}</td>
           </tr>
         ) : (
           <tr key={b.tanggal}>
             <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
-            <td><b style={{ color: 'var(--t9)' }}>{kosong(b.absen)}</b></td>
             <td>{persenHadir(b.hadir, b.total) === null ? '-' : `${persenHadir(b.hadir, b.total).toLocaleString('id-ID')}%`}</td>
           </tr>
         )))}

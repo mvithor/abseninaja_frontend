@@ -1,11 +1,11 @@
 // Tab Peringkat (40.3): satu permintaan per halaman peringkat (50 baris). Peringkat dan nilai dihitung server; layar ini
 // hanya menata. Tanpa ekspor, cetak, salin semua, atau tindak lanjut dari peringkat.
 import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, Collapse, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+  Alert, Box, Button, Collapse, Dialog, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
@@ -16,13 +16,15 @@ import {
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
-import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
 import ChipTema from 'src/apps/kepala-sekolah/komponen/ChipTema';
 import KartuTab from './KartuTab';
 import SebaranNilai from './SebaranNilai';
 import { susunGabungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
-import KontrolRentang from './KontrolRentang';
-import KeteranganPeriode from './KeteranganPeriode';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import 'src/apps/kepala-sekolah/desain/kg.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import KakiDaftar from './KakiDaftar';
+import { useBarisTampil } from './useBarisTampil';
 
 const WARNA_STATUS = Object.freeze({ terperingkat: 'success', belum_cukup_data: 'warning', dikecualikan: 'grey.500' });
 
@@ -36,7 +38,7 @@ SelStatus.propTypes = { baris: PropTypes.object.isRequired };
 
 const NilaiKomponen = ({ komponen }) => (
   <>
-    <Typography variant="body2" color={komponen.berlaku ? 'text.primary' : 'text.secondary'}>{komponen.teksNilai}</Typography>
+    <Typography variant="body2" fontWeight={komponen.berlaku ? 700 : 400} color={komponen.berlaku ? 'text.primary' : 'text.secondary'}>{komponen.teksNilai}</Typography>
     {komponen.rincian && <Typography variant="caption" color="text.secondary" display="block">{komponen.rincian}</Typography>}
   </>
 );
@@ -45,13 +47,14 @@ NilaiKomponen.propTypes = { komponen: PropTypes.object.isRequired };
 const NilaiGabungan = ({ gabungan }) => (
   <>
     <Typography variant="body2" fontWeight={600}>{gabungan.teks}</Typography>
+    {gabungan.nilai !== null && <span className="kg-bar" aria-hidden="true"><i style={{ width: `${gabungan.nilai}%` }} /></span>}
     {gabungan.teksDipakai && <Typography variant="caption" color="text.secondary" display="block">{gabungan.teksDipakai}</Typography>}
   </>
 );
 NilaiGabungan.propTypes = { gabungan: PropTypes.object.isRequired };
 
-const DaftarKartu = ({ baris }) => (
-  <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
+const DaftarKartu = ({ baris, selalu = false }) => (
+  <Box component="ul" sx={{ display: selalu ? 'grid' : { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
     {baris.map((b, urut) => (
       <Box component="li" key={`${b.nama}-${urut}`} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 1 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'baseline' }}>
@@ -73,9 +76,9 @@ const DaftarKartu = ({ baris }) => (
     ))}
   </Box>
 );
-DaftarKartu.propTypes = { baris: PropTypes.array.isRequired };
+DaftarKartu.propTypes = { baris: PropTypes.array.isRequired, selalu: PropTypes.bool };
 
-const TabelPeringkat = ({ isi }) => (
+const TabelPeringkat = ({ isi, onBuka }) => (
   <TableContainer sx={{ display: { xs: 'none', md: 'block' }, maxWidth: '100%' }}>
     <Table size="small">
       <Box component="caption" sx={{ textAlign: 'left', color: 'text.secondary', typography: 'body2', pb: 1 }}>
@@ -83,25 +86,25 @@ const TabelPeringkat = ({ isi }) => (
       </Box>
       <TableHead>
         <TableRow>
-          <TableCell scope="col" sx={{ fontWeight: 600 }}>Peringkat</TableCell>
+          <TableCell scope="col" align="center" sx={{ fontWeight: 600 }}>#</TableCell>
           <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
-          <TableCell scope="col" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
+          <TableCell scope="col" align="center" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
           {komponenTampil(isi.baris[0]?.komponen ?? []).map((k) => (
-            <TableCell key={k.kunci} scope="col" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
+            <TableCell key={k.kunci} scope="col" align="center" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
           ))}
         </TableRow>
       </TableHead>
       <TableBody>
         {isi.baris.map((b, urut) => (
-          <TableRow key={`${b.nama}-${urut}`}>
-            <TableCell>{b.teksPeringkat}</TableCell>
+          <TableRow key={`${b.nama}-${urut}`} hover onClick={() => onBuka?.(b)} sx={{ cursor: 'pointer' }}>
+            <TableCell align="center"><span className="kg-rk">{b.status === 'terperingkat' ? b.teksPeringkat : '-'}</span></TableCell>
             <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
               <Typography component="span" variant="body2">{b.nama}</Typography>
-              <SelStatus baris={b} />
+              {b.status !== 'terperingkat' && <SelStatus baris={b} />}
             </TableCell>
-            <TableCell><NilaiGabungan gabungan={b.gabungan} /></TableCell>
+            <TableCell align="center"><NilaiGabungan gabungan={b.gabungan} /></TableCell>
             {komponenTampil(b.komponen).map((k) => (
-              <TableCell key={k.kunci}><NilaiKomponen komponen={k} /></TableCell>
+              <TableCell key={k.kunci} align="center"><NilaiKomponen komponen={k} /></TableCell>
             ))}
           </TableRow>
         ))}
@@ -109,9 +112,9 @@ const TabelPeringkat = ({ isi }) => (
     </Table>
   </TableContainer>
 );
-TabelPeringkat.propTypes = { isi: PropTypes.object.isRequired };
+TabelPeringkat.propTypes = { isi: PropTypes.object.isRequired, onBuka: PropTypes.func };
 
-const PanelCara = ({ cara }) => {
+export const PanelCara = ({ cara }) => {
   const [buka, setBuka] = useState(false);
   const idPanel = useId();
   return (
@@ -148,11 +151,33 @@ const PanelCara = ({ cara }) => {
 };
 PanelCara.propTypes = { cara: PropTypes.object.isRequired };
 
+/** Sepuluh baris dulu; klik baris membuka rincian guru dari data baris itu (tanpa panggilan tambahan). */
+const Daftar = ({ isi }) => {
+  const [rinci, setRinci] = useState(null);
+  const kaki = useBarisTampil(isi.baris);
+  return (
+    <>
+      <DaftarKartu baris={kaki.tampil} />
+      <TabelPeringkat isi={{ ...isi, baris: kaki.tampil }} onBuka={setRinci} />
+      <KakiDaftar {...kaki} />
+      <Dialog open={Boolean(rinci)} onClose={() => setRinci(null)} maxWidth="xs" fullWidth aria-labelledby="kg-rinci">
+        {rinci && (
+          <Box sx={{ p: '24px' }}>
+            <Box component="h2" id="kg-rinci" sx={{ m: 0, mb: 1.5, fontSize: '18px', fontWeight: 600 }}>{rinci.nama}</Box>
+            <DaftarKartu baris={[rinci]} selalu />
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><Button color="inherit" onClick={() => setRinci(null)}>Tutup</Button></Box>
+          </Box>
+        )}
+      </Dialog>
+    </>
+  );
+};
+Daftar.propTypes = { isi: PropTypes.object.isRequired };
+
 export const IsiPeringkat = ({
   isi, gabungan, halaman, memuat, onHalaman,
 }) => (
   <>
-    <KeteranganPeriode periode={isi.periode} />
     {isi.keadaan === 'ada' && gabungan && <SebaranNilai gabungan={gabungan} />}
     {isi.keadaan !== 'ada' && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT[isi.keadaan]}</Alert>}
     {isi.keadaan === 'ada' && (
@@ -161,8 +186,7 @@ export const IsiPeringkat = ({
           {`${isi.totalGuru} guru: ${isi.jumlahTerperingkat} terperingkat, ${isi.jumlahBelumCukup} data belum cukup, ${isi.jumlahDikecualikan} tidak diperingkat.`}
         </Typography>
         {isi.semuaBelumCukup && <Alert severity="info" sx={{ mb: 1.5 }}>{PESAN_PERINGKAT.belum_cukup_semua}</Alert>}
-        <DaftarKartu baris={isi.baris} />
-        <TabelPeringkat isi={isi} />
+        <Daftar isi={isi} />
       </>
     )}
     {/* Pengendali halaman tetap ada pada halaman kosong di luar jangkauan (jumlah guru turun): selalu ada jalan kembali. */}
@@ -176,21 +200,26 @@ export const IsiPeringkat = ({
         )}
       </Box>
     )}
-    <CakupanTidakTerverifikasi baris={isi.cakupan} />
-    <PanelCara cara={isi.caraHitung} />
   </>
 );
 IsiPeringkat.propTypes = {
   isi: PropTypes.object.isRequired, gabungan: PropTypes.object, halaman: PropTypes.number.isRequired, memuat: PropTypes.bool, onHalaman: PropTypes.func.isRequired,
 };
 
-const TabPeringkat = ({
-  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang, jabatanKecil,
-}) => {
+const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil, onTampil }) => {
   const [komponen, setKomponen] = useState('gabungan');
   const [urutan, setUrutan] = useState('terbaik');
   const [halaman, setHalaman] = useState(1);
   const judulHasil = useRef(null);
+  // Periode baru selalu mulai dari halaman 1; halaman lama bisa di luar jangkauannya.
+  const kunciRentang = `${rentang.dari}|${rentang.sampai}`;
+  const [rentangLalu, setRentangLalu] = useState(kunciRentang);
+  if (rentangLalu !== kunciRentang) {
+    setRentangLalu(kunciRentang);
+    setHalaman(1);
+  }
+  // "Unduh" di kepala halaman mengikuti yang sedang tampil di sini.
+  useEffect(() => { onTampil?.({ komponen, urutan, halaman }); }, [komponen, urutan, halaman, onTampil]);
   const masukan = {
     dari: rentang.dari, sampai: rentang.sampai, komponen, urutan, halaman, batas: BATAS_BARIS_PERINGKAT,
   };
@@ -202,50 +231,28 @@ const TabPeringkat = ({
   const info = infoGalatKinerja(kueri);
   const terkunci = kueri.isFetching;
 
-  const terapkan = () => { setHalaman(1); onTerapkan(); };
-  const setelUlang = () => { setHalaman(1); onSetelUlang(); };
 
   return (
     <Box ref={wadah}>
-      <KontrolRentang
-        idAwalan="peringkat"
-        draf={draf}
-        rentangTerapan={rentang}
-        hariIni={hariIni}
-        terkunci={terkunci}
-        onUbah={onUbahDraf}
-        onTerapkan={terapkan}
-        onSetelUlang={setelUlang}
-      />
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-        <TextField
-          select
-          size="small"
-          id="peringkat-komponen"
-          label="Peringkat menurut"
-          value={komponen}
-          onChange={(e) => { setKomponen(komponenAman(e.target.value)); setHalaman(1); }}
-          disabled={terkunci}
-          sx={{ width: { xs: '100%', sm: 240 } }}
-        >
-          {komponenTampil(KOMPONEN_PERINGKAT).map((k) => <MenuItem key={k.nilai} value={k.nilai}>{k.label}</MenuItem>)}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          id="peringkat-urutan"
-          label="Urutan"
-          value={urutan}
-          onChange={(e) => { setUrutan(urutanAman(e.target.value)); setHalaman(1); }}
-          disabled={terkunci}
-          sx={{ width: { xs: '100%', sm: 200 } }}
-        >
-          {URUTAN_PERINGKAT.map((u) => <MenuItem key={u.nilai} value={u.nilai}>{u.label}</MenuItem>)}
-        </TextField>
-      </Box>
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
         judul="Peringkat guru"
+        sub="Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final."
+        aksi={(
+          <div className="kg-ctl">
+            <Dropdown
+              id="peringkat-komponen" label="Peringkat menurut" nonaktif={terkunci}
+              teks={komponen === 'gabungan' ? 'Nilai gabungan' : komponenTampil(KOMPONEN_PERINGKAT).find((k) => k.nilai === komponen)?.label}
+              opsi={komponenTampil(KOMPONEN_PERINGKAT).map((k) => ({ nilai: k.nilai, teks: k.nilai === 'gabungan' ? 'Nilai gabungan' : k.label, dipilih: k.nilai === komponen }))}
+              onPilih={(v) => { setKomponen(komponenAman(v)); setHalaman(1); }}
+            />
+            <div className="kx-seg" role="group" aria-label="Urutan">
+              {URUTAN_PERINGKAT.filter((u) => u.nilai !== 'nama').map((u) => (
+                <button type="button" key={u.nilai} aria-pressed={urutan === u.nilai} disabled={terkunci} onClick={() => { setUrutan(urutanAman(u.nilai)); setHalaman(1); }}>{u.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
         kueri={kueri}
         cakupan={CAKUPAN_KINERJA.peringkat}
         kontrolDiTab
@@ -267,14 +274,8 @@ const TabPeringkat = ({
 };
 
 TabPeringkat.propTypes = {
-  userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  hariIni: PropTypes.string.isRequired,
-  rentang: PropTypes.shape({ dari: PropTypes.string, sampai: PropTypes.string }).isRequired,
-  draf: PropTypes.shape({ dari: PropTypes.string, sampai: PropTypes.string }).isRequired,
-  onUbahDraf: PropTypes.func.isRequired,
-  onTerapkan: PropTypes.func.isRequired,
-  onSetelUlang: PropTypes.func.isRequired,
-  jabatanKecil: PropTypes.string,
+  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), hariIni: PropTypes.string.isRequired,
+  rentang: PropTypes.object.isRequired, jabatanKecil: PropTypes.string, onTampil: PropTypes.func,
 };
 
 export default TabPeringkat;

@@ -1,90 +1,89 @@
 // Tab Tugas dan Penilaian (40.5): satu permintaan per rentang. Hanya hitungan, tanpa identitas murid.
-import { inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
+import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
-} from '@mui/material';
+import { Alert, Box } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
-import { useRef } from 'react';
 import { CAKUPAN_KINERJA, infoGalatKinerja, opsiTugasPenilaian } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { susunTugasPenilaian } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
+import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kh.css';
 import KartuTab from './KartuTab';
-import KontrolRentang from './KontrolRentang';
-import KeteranganPeriode from './KeteranganPeriode';
+import KakiDaftar from './KakiDaftar';
+import { useBarisTampil } from './useBarisTampil';
+import { Bilah, SelGuru } from './SelGuru';
 
-const Ukuran = ({ judul, ukuran }) => (
-  <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5 }}>
-    <Typography variant="caption" color="text.secondary" display="block">{judul}</Typography>
-    <Typography variant="h6" fontWeight={600} color={ukuran.berlaku ? 'text.primary' : 'text.secondary'}>{ukuran.teks}</Typography>
-  </Box>
-);
-Ukuran.propTypes = { judul: PropTypes.string.isRequired, ukuran: PropTypes.object.isRequired };
+/** Ambang warna rancangan (`kgTone(p+30)`). */
+const nada = (persen) => {
+  if (persen === null || persen >= 55) return '';
+  return persen < 40 ? 'r' : 'w';
+};
+const bulat = (persen) => `${Math.round(persen)}%`;
 
-const IsiTugasPenilaian = ({ isi }) => (
-  <>
-    <KeteranganPeriode periode={isi.periode} />
-    {isi.keadaan !== 'ada' && isi.pesan && <Alert severity="info" sx={{ mb: 1.5 }}>{isi.pesan}</Alert>}
-    {isi.keadaan === 'ada' && (
-      <Box sx={{ display: 'grid', gap: 2 }}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
-          <Ukuran judul="Kelengkapan tugas (seluruh sekolah)" ukuran={isi.tugas} />
-          <Ukuran judul="Kelengkapan penilaian (seluruh sekolah)" ukuran={isi.penilaian} />
-        </Box>
-        <Typography variant="caption" color="text.secondary">
-          Tugas dihitung dinilai bila ada pengumpulan dan semua pengumpulan sudah berskor. Penilaian dihitung dari nilai terisi
-          dibagi anggota kelas pada tanggal penilaian. Hanya hitungan, tanpa identitas murid.
-        </Typography>
-        {isi.baris.length === 0 && <Typography variant="body2">Belum ada guru dengan tugas atau penilaian pada rentang ini.</Typography>}
-        {isi.baris.length > 0 && (
-          <>
-            <Box component="ul" sx={{ display: { xs: 'grid', md: 'none' }, gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
-              {isi.baris.map((b) => (
-                <Box component="li" key={b.kunci} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.5 }}>
-                  <Typography variant="subtitle2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{b.nama}</Typography>
-                  <Typography variant="body2">{`Tugas: ${b.tugas.teks}`}</Typography>
-                  <Typography variant="body2">{`Penilaian: ${b.penilaian.teks}`}</Typography>
-                </Box>
-              ))}
-            </Box>
-            <TableContainer sx={{ display: { xs: 'none', md: 'block' }, maxWidth: '100%' }}>
-              <Table size="small">
-                <Box component="caption" sx={{ textAlign: 'left', color: 'text.secondary', typography: 'body2', pb: 1 }}>
-                  Kelengkapan tugas dan penilaian per guru
-                </Box>
-                <TableHead>
-                  <TableRow>
-                    <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
-                    <TableCell scope="col" sx={{ fontWeight: 600 }}>Tugas</TableCell>
-                    <TableCell scope="col" sx={{ fontWeight: 600 }}>Penilaian</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {isi.baris.map((b) => (
-                    <TableRow key={b.kunci}>
-                      <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{b.nama}</TableCell>
-                      <TableCell>{b.tugas.teks}</TableCell>
-                      <TableCell>{b.penilaian.teks}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </>
-        )}
-      </Box>
-    )}
-    <CakupanTidakTerverifikasi baris={isi.cakupan} />
-  </>
+const Ukuran = ({ judul, ukuran, ikon, warna, ketKosong }) => (
+  <div className="kg-nc big">
+    <span className="kh-ti" style={{ background: `var(--${warna}-l)`, color: `var(--${warna}-t)` }}><Ikon nama={ikon} s={18} w={1.9} /></span>
+    <span>
+      <small>{judul}</small>
+      {ukuran.berlaku
+        ? <><b>{ukuran.pecahan} <em>{`(${bulat(ukuran.persen)})`}</em></b><Bilah persen={ukuran.persen} nada={nada(ukuran.persen)} /></>
+        : <><b className="kg-na">Belum berlaku</b>{ketKosong && <small>{ketKosong}</small>}</>}
+    </span>
+  </div>
 );
+Ukuran.propTypes = {
+  judul: PropTypes.string.isRequired, ukuran: PropTypes.object.isRequired, ikon: PropTypes.string.isRequired, warna: PropTypes.string.isRequired, ketKosong: PropTypes.string,
+};
+
+/** Terendah di atas; guru tanpa angka tugas di bawah. */
+const urutTugas = (baris) => [...baris].sort((a, b) => (a.tugas.persen ?? 101) - (b.tugas.persen ?? 101) || String(a.nama).localeCompare(String(b.nama), 'id'));
+
+const IsiTugasPenilaian = ({ isi }) => {
+  const kaki = useBarisTampil(urutTugas(isi.baris));
+  return (
+    <>
+      {isi.keadaan !== 'ada' && isi.pesan && <Alert severity="info" sx={{ mb: 1.5 }}>{isi.pesan}</Alert>}
+      {isi.keadaan === 'ada' && (
+        <>
+          <div className="kg-two">
+            <Ukuran judul="Kelengkapan tugas, seluruh sekolah" ukuran={isi.tugas} ikon="chart" warna="alpa" />
+            <Ukuran judul="Kelengkapan penilaian, seluruh sekolah" ukuran={isi.penilaian} ikon="dok" warna="izin" ketKosong="Mulai dihitung saat modul penilaian aktif." />
+          </div>
+          {isi.baris.length === 0 && <p className="kx-fo">Belum ada guru dengan tugas atau penilaian pada rentang ini.</p>}
+          {isi.baris.length > 0 && (
+            <>
+              <div className="kg-t kg-t-tug" role="table" aria-label="Kelengkapan tugas dan penilaian per guru">
+                <div className="kg-h" role="row">
+                  <span role="columnheader">Guru</span><span className="cm" role="columnheader">Tugas dinilai</span><span className="cm" role="columnheader">Penilaian</span>
+                </div>
+                {kaki.tampil.map((b) => (
+                  <div className="kg-r" role="row" key={b.kunci}>
+                    <SelGuru nama={b.nama} />
+                    <span className="cm f" role="cell">
+                      {b.tugas.berlaku
+                        ? <><Bilah persen={b.tugas.persen} nada={nada(b.tugas.persen)} /><b>{b.tugas.pecahan}</b><small>{bulat(b.tugas.persen)}</small></>
+                        : <small>{b.tugas.teks}</small>}
+                    </span>
+                    <span className="cm" role="cell">{b.penilaian.berlaku ? `${b.penilaian.pecahan} (${bulat(b.penilaian.persen)})` : <small>{b.penilaian.teks}</small>}</span>
+                  </div>
+                ))}
+              </div>
+              <KakiDaftar {...kaki} />
+            </>
+          )}
+        </>
+      )}
+      <CakupanTidakTerverifikasi baris={isi.cakupan} />
+    </>
+  );
+};
 IsiTugasPenilaian.propTypes = { isi: PropTypes.object.isRequired };
 
-const TabTugasPenilaian = ({
-  userId, hariIni, rentang, draf, onUbahDraf, onTerapkan, onSetelUlang, jabatanKecil,
-}) => {
+const TabTugasPenilaian = ({ userId, hariIni, rentang, jabatanKecil }) => {
   const masukan = { dari: rentang.dari, sampai: rentang.sampai };
   const kueri = useQuery(opsiTugasPenilaian({
     klien: axiosInstance, userId, masukan, hariIni,
@@ -95,19 +94,10 @@ const TabTugasPenilaian = ({
   const info = infoGalatKinerja(kueri);
   return (
     <Box ref={wadah}>
-      <KontrolRentang
-        idAwalan="tugas-penilaian"
-        draf={draf}
-        rentangTerapan={rentang}
-        hariIni={hariIni}
-        terkunci={kueri.isFetching}
-        onUbah={onUbahDraf}
-        onTerapkan={onTerapkan}
-        onSetelUlang={onSetelUlang}
-      />
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
         judul="Tugas dan penilaian"
+        sub="Tugas dinilai bila ada pengumpulan dan semua pengumpulan sudah berskor. Hanya hitungan, tanpa identitas murid. Terendah di atas."
         kueri={kueri}
         cakupan={CAKUPAN_KINERJA.tugasPenilaian}
         kontrolDiTab
@@ -121,14 +111,8 @@ const TabTugasPenilaian = ({
 };
 
 TabTugasPenilaian.propTypes = {
-  userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  hariIni: PropTypes.string.isRequired,
-  rentang: PropTypes.shape({ dari: PropTypes.string, sampai: PropTypes.string }).isRequired,
-  draf: PropTypes.shape({ dari: PropTypes.string, sampai: PropTypes.string }).isRequired,
-  onUbahDraf: PropTypes.func.isRequired,
-  onTerapkan: PropTypes.func.isRequired,
-  onSetelUlang: PropTypes.func.isRequired,
-  jabatanKecil: PropTypes.string,
+  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), hariIni: PropTypes.string.isRequired,
+  rentang: PropTypes.object.isRequired, jabatanKecil: PropTypes.string,
 };
 
 export default TabTugasPenilaian;

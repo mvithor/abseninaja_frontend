@@ -3,19 +3,15 @@ import PropTypes from 'prop-types';
 import 'src/apps/kepala-sekolah/desain/kg.css';
 
 const SebaranNilai = ({ gabungan }) => {
-  const { rata, pita } = gabungan;
-  if (rata === null && !pita) return null;
+  const { pita } = gabungan;
+  if (!pita) return null;
   return (
     <div className="kg-dist">
-      <div className="kg-dv">
-        <b>{rata === null ? '-' : rata.toLocaleString('id-ID')}</b>
-        <span>nilai rata-rata gabungan dari 100</span>
-      </div>
       {pita && (
         <>
           {pita.some((p) => p.jumlah > 0) && (
             <div className="kg-seg" aria-hidden="true">
-              {pita.map((p) => <i key={p.kunci} style={{ flex: Math.max(p.jumlah ?? 0, 0.4), background: `var(--${p.nada})` }} />)}
+              {pita.filter((p) => p.jumlah > 0).map((p) => <i key={p.kunci} style={{ flex: p.jumlah, background: `var(--${p.nada})` }} />)}
             </div>
           )}
           <div className="kg-dl">

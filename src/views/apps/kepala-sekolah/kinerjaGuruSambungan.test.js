@@ -27,6 +27,7 @@ before(async () => {
       kartuTab: 'src/views/apps/kepala-sekolah/kinerja-guru/KartuTab.jsx',
       galatTab: 'src/views/apps/kepala-sekolah/kinerja-guru/GalatTab.jsx',
       kontrol: 'src/views/apps/kepala-sekolah/kinerja-guru/KontrolRentang.jsx',
+      kepala: 'src/views/apps/kepala-sekolah/kinerja-guru/KepalaKinerja.jsx',
       cakupan: 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi.jsx',
       bantuan: 'src/apps/kepala-sekolah/aturanKepalaSekolah.js',
       api: 'src/apps/kepala-sekolah/apiKinerjaGuru.js',
@@ -139,6 +140,52 @@ const propsRentang = (ubah = {}) => ({
   userId: USER, hariIni: HARI_INI, rentang: RENTANG, draf: RENTANG, onUbahDraf: () => {}, onTerapkan: () => {}, onSetelUlang: () => {}, ...ubah,
 });
 
+describe('dialog "Rentang khusus"', () => {
+  it('dibuka tanpa galat: kontrol menerima properti yang dibacanya', async () => {
+    buatKlien();
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {} }));
+    await tunggu(layar.klien);
+    const kontrol = cariNama(layar.render(), 'KontrolRentang').props;
+    assert.ok(kontrol.idAwalan, 'idAwalan untuk id isian');
+    assert.doesNotThrow(() => pasang(m.kontrol.default, kontrol).render());
+    layar.bongkar();
+  });
+});
+
+describe('periode dan "Unduh" mengikuti yang tampil', () => {
+  it('ganti periode mengembalikan Peringkat ke halaman 1', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat({ total_guru: 120 })) });
+    const props = propsRentang();
+    const layar = pasang(m.tabPeringkat.default, props);
+    await tunggu(layar.klien);
+    const kartu = () => cariNama(layar.render(), 'KartuTab').props;
+    const cache = () => layar.klien.getQueryCache().getAll()[0].state.data;
+    kartu().anak(cache().data, cache().meta).props.onHalaman(2);
+    layar.render();
+    await tunggu(layar.klien);
+    props.rentang = { dari: '2026-12-01', sampai: '2026-12-05' };
+    layar.render();
+    await tunggu(layar.klien);
+    assert.equal(klien.panggilan.at(-1).params.halaman, 1);
+    assert.equal(klien.panggilan.at(-1).params.dari, '2026-12-01');
+    layar.bongkar();
+  });
+
+  it('kepala halaman meminta komponen, urutan, dan halaman yang tampil; di tab lain tombolnya menyebut peringkat', async () => {
+    const klien = buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': jawab([], metaPeringkat()) });
+    const layar = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: { komponen: 'keterisian', urutan: 'terendah', halaman: 2 } }));
+    await tunggu(layar.klien);
+    assert.deepEqual([klien.panggilan[0].params.komponen, klien.panggilan[0].params.urutan, klien.panggilan[0].params.halaman], ['keterisian', 'terendah', 2]);
+    const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button' && /Unduh/.test(teksPohon(e)))[0];
+    assert.match(teksPohon(tombol(layar.render())), /^Unduh$/);
+    layar.bongkar();
+    const lain = pasang(m.kepala.default, propsRentang({ onRentang: () => {}, tampil: null }));
+    await tunggu(lain.klien);
+    assert.match(teksPohon(tombol(lain.render())), /Unduh peringkat/);
+    lain.bongkar();
+  });
+});
+
 describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
   const NAMA_TAB = ['TabKepatuhan', 'TabPeringkat', 'TabPerangkatAjar', 'TabTugasPenilaian'];
 
@@ -176,7 +223,7 @@ describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
       assert.equal(sasaran.props['aria-labelledby'], t.props.id);
     });
     assert.deepEqual(panel.filter((p) => !p.props.hidden).map((p) => p.props.id), ['panel-kinerja-peringkat']);
-    assert.deepEqual(tab.map((t) => t.props.label), ['Kepatuhan Harian', 'Peringkat', 'Perangkat Ajar', 'Tugas dan Penilaian']);
+    assert.deepEqual(tab.map((t) => t.props.label), ['Kepatuhan harian', 'Peringkat', 'Perangkat ajar', 'Tugas dan penilaian']);
 
     cariNama(pohon, 'Tabs').props.onChange(null, 'tugas-penilaian');
     assert.deepEqual(layar.navigasi, [[{ pathname: '/dashboard/kepala-sekolah/kinerja-guru', search: '?tab=tugas-penilaian' }, { replace: true }]]);
@@ -186,24 +233,13 @@ describe('halaman Kinerja Guru: satu halaman, empat tab, tab dari URL', () => {
     layar.bongkar();
   });
 
-  it('rentang bersama: bawaan bulan berjalan, rentang tidak sah tidak pernah diterapkan', () => {
+  it('rentang bersama: bawaan bulan berjalan; dipilih di kepala halaman dan sampai ke tab; yang tidak sah tidak diterapkan', () => {
     const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=peringkat' });
-    let pohon = layar.render();
-    const awal = cariNama(pohon, 'TabPeringkat').props;
-    assert.deepEqual(awal.rentang, { dari: `${HARI_INI.slice(0, 7)}-01`, sampai: HARI_INI });
-    awal.onUbahDraf({ dari: '2000-01-01', sampai: HARI_INI });
-    pohon = layar.render();
-    cariNama(pohon, 'TabPeringkat').props.onTerapkan();
-    pohon = layar.render();
-    assert.deepEqual(cariNama(pohon, 'TabPeringkat').props.rentang, awal.rentang, 'rentang di atas 100 hari tidak diterapkan');
-    cariNama(pohon, 'TabPeringkat').props.onUbahDraf({ dari: '2026-12-01', sampai: '2026-12-05' });
-    pohon = layar.render();
-    cariNama(pohon, 'TabPeringkat').props.onTerapkan();
-    pohon = layar.render();
-    assert.deepEqual(cariNama(pohon, 'TabPeringkat').props.rentang, { dari: '2026-12-01', sampai: '2026-12-05' });
-    cariNama(pohon, 'TabPeringkat').props.onSetelUlang();
-    pohon = layar.render();
-    assert.deepEqual(cariNama(pohon, 'TabPeringkat').props.rentang, awal.rentang);
+    const tab = () => cariNama(layar.render(), 'TabPeringkat').props;
+    assert.deepEqual(tab().rentang, { dari: `${HARI_INI.slice(0, 7)}-01`, sampai: HARI_INI });
+    cariNama(layar.render(), 'KepalaKinerja').props.onRentang({ dari: '2026-12-01', sampai: '2026-12-05' });
+    assert.deepEqual(tab().rentang, { dari: '2026-12-01', sampai: '2026-12-05' });
+    assert.match(baca('views/apps/kepala-sekolah/kinerja-guru/KepalaKinerja.jsx'), /if \(rentangBolehDikirim\(draf, hariIni\)\)/);
     layar.bongkar();
   });
 });
@@ -227,18 +263,18 @@ describe('tab Peringkat', () => {
     assert.equal(klien.panggilan.length, 2);
     assert.equal(klien.panggilan[1].params.halaman, 2);
 
-    cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.onChange({ target: { value: 'keterisian' } });
+    cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.onPilih('keterisian');
     pohon = layar.render();
     await tunggu(layar.klien);
     assert.equal(klien.panggilan.length, 3);
     assert.equal(klien.panggilan[2].params.komponen, 'keterisian');
     assert.equal(klien.panggilan[2].params.halaman, 1, 'ganti komponen mengembalikan ke halaman 1');
 
-    cariSemua(pohon, (e) => e.props?.id === 'peringkat-urutan')[0].props.onChange({ target: { value: 'nama' } });
+    cariSemua(pohon, (e) => e.type === 'button' && e.props.children === 'Terendah')[0].props.onClick();
     layar.render();
     await tunggu(layar.klien);
     assert.equal(klien.panggilan.length, 4);
-    assert.equal(klien.panggilan[3].params.urutan, 'nama');
+    assert.equal(klien.panggilan[3].params.urutan, 'terendah');
     layar.bongkar();
   });
 
@@ -247,7 +283,7 @@ describe('tab Peringkat', () => {
     const layar = pasang(m.tabPeringkat.default, propsRentang());
     await tunggu(layar.klien);
     const pohon = layar.render();
-    cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.onChange({ target: { value: 'sekolah_id=9' } });
+    cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.onPilih('sekolah_id=9');
     layar.render();
     await tunggu(layar.klien);
     assert.equal(klien.panggilan.length, 1, 'nilai asing menjadi bawaan, kunci sama, tanpa permintaan baru');
@@ -259,14 +295,12 @@ describe('tab Peringkat', () => {
     buatKlien({ '/api/v1/kepala-sekolah/guru/peringkat': () => gerbang.janji.then(() => jawab([], metaPeringkat())) });
     const layar = pasang(m.tabPeringkat.default, propsRentang());
     let pohon = layar.render();
-    assert.equal(cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.disabled, true);
-    assert.equal(cariNama(pohon, 'KontrolRentang').props.terkunci, true);
+    assert.equal(cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.nonaktif, true);
     assert.equal(layar.klien.isFetching(), 1, 'respons masih ditahan: benar-benar memuat');
     gerbang.selesai();
     await tunggu(layar.klien);
     pohon = layar.render();
-    assert.equal(cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.disabled, false);
-    assert.equal(cariNama(pohon, 'KontrolRentang').props.terkunci, false);
+    assert.equal(cariSemua(pohon, (e) => e.props?.id === 'peringkat-komponen')[0].props.nonaktif, false);
     layar.bongkar();
   });
 
@@ -690,7 +724,6 @@ describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
         const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search: '?tab=peringkat', user: { bentukPendidikan: bentuk, sekolahNama: 'MIN 1 Contoh' } });
         const pohon = layar.render();
         assert.match(cariNama(pohon, 'HalamanKepsek').props.keterangan, new RegExp(`untuk ${kecil}$`));
-        assert.match(semuaTeks(pohon), new RegExp(`Dilihat oleh ${besar} · MIN 1 Contoh`));
         assert.equal(cariNama(pohon, 'TabPeringkat').props.jabatanKecil, kecil);
         assert.equal(cariNama(pohon, 'HalamanKepsek').props.judul, 'Kinerja Guru', 'judul tab peramban tetap');
         const lain = besar === 'Kepala Sekolah' ? /Madrasah|madrasah/ : /Kepala Sekolah|kepala sekolah/;
@@ -705,7 +738,6 @@ describe('label jabatan mengikuti bentuk pendidikan sekolah (SS-W)', () => {
       const layar = pasang(m.halaman.KinerjaGuruPage, {}, { search, user: { bentukPendidikan: 'MA' } });
       const pohon = layar.render();
       assert.equal(cariNama(pohon, nama).props.jabatanKecil, 'kepala madrasah', nama);
-      assert.match(semuaTeks(pohon), /Dilihat oleh Kepala Madrasah$/);
       layar.bongkar();
     });
   });
@@ -836,8 +868,11 @@ describe('pagar: persona kepala sekolah saja, privasi, tanpa ekspor', () => {
     BERKAS_BARU.forEach((jalur) => {
       const isi = baca(jalur);
       assert.doesNotMatch(isi, /localStorage|sessionStorage|indexedDB|document\.cookie|console\./, jalur);
-      assert.doesNotMatch(isi, /window\.print|navigator\.clipboard|text\/csv|\.csv|createObjectURL|Blob\(/i, jalur);
-      assert.doesNotMatch(isi, />\s*(Ekspor|Unduh|Cetak|Salin|Download|Export|Print)/i, jalur);
+      // "Unduh" rancangan diminta pemilik: hanya peringkat yang tampil, lewat dua berkas ini.
+      if (!/KepalaKinerja\.jsx$|aturanStrip\.js$/.test(jalur)) {
+        assert.doesNotMatch(isi, /window\.print|navigator\.clipboard|text\/csv|\.csv|createObjectURL|Blob\(/i, jalur);
+        assert.doesNotMatch(isi, />\s*(Ekspor|Unduh|Cetak|Salin|Download|Export|Print)/i, jalur);
+      }
       // Komentar boleh menyebut sekolah_id (justru untuk menyatakan tidak pernah dikirim); kode tidak.
       const kode = isi.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
       assert.doesNotMatch(kode, /sekolah_id|sekolahId/, jalur);

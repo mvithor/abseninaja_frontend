@@ -277,7 +277,7 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'nama peringkat tampil');
     assert.equal(l.gets(PERINGKAT), 1);
     assert.match(l.teks(), /Nama Lama/);
-    assert.equal(l.keluarga().length, 1);
+    assert.equal(l.keluarga().length, 4, 'peringkat, kepatuhan, perangkat ajar, tugas: jumlahnya tetap');
   });
 
   it('POP dari portal lain: kembali ke Kinerja Guru memakai GET baru, bukan hasil lama (persona Redux masih lama)', async () => {
@@ -314,7 +314,7 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
     const l = await pasang({
       awal: [KG],
       jawab: async (jalur) => {
-        if (jalur.endsWith('/ringkasan')) return galatHttp(403, { kode: 'AKSES_DITOLAK' });
+        if (jalur.endsWith('/kepala-sekolah/ringkasan')) return galatHttp(403, { kode: 'AKSES_DITOLAK' });
         n += 1;
         return jawabPeringkat(n === 1 ? 'Nama Lama' : 'Nama Baru');
       },
@@ -331,10 +331,18 @@ describe('jaring pengaman: halaman Kinerja Guru dilepas membuang cache', () => {
   });
 
   it('pengalihan /forbidden dari Kinerja Guru sendiri (403) juga membuang cache', async () => {
-    const l = await pasang({ jawab: (jalur) => (jalur.includes(PERINGKAT) ? jawabPeringkat('Nama Lama') : galatHttp(403, { kode: 'AKSES_DITOLAK' })) });
+    let dicabut = false;
+    const l = await pasang({ jawab: () => (dicabut ? galatHttp(403, { kode: 'AKSES_DITOLAK' }) : jawabPeringkat('Nama Lama')) });
     await l.tungguSampai(() => /Nama Lama/.test(l.teks()), 'hasil pertama tampil');
-    await l.pindah(`${KG_PATH}?tab=perangkat-ajar`);
+    await l.tenang();
+    dicabut = true;
+    // Semua endpoint Kinerja Guru ditolak sekaligus.
+    await l.pindah(`${KG_PATH}?tab=peringkat`);
+    l.qc.invalidateQueries();
     await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
+    await l.tenang();
+    // Tiga endpoint strip ditolak sekaligus: permintaannya berhenti, tidak saling membuang dan meminta ulang.
+    assert.ok(l.gets('/') <= 8, `permintaan ${l.gets('/')}`);
     await l.tungguSampai(
       () => l.keluarga().filter((q) => q.state.data !== undefined).length === 0,
       'tidak ada nama guru tersisa',

@@ -195,3 +195,7 @@
 .kp .kepala .kx-sub>span{white-space:normal;min-width:0}
 .kp .kx-spg{display:flex;flex-direction:column;gap:28px;min-width:0}
 .kp .kx-spg .kx-nt{margin-top:0}
+
+/* Tabel tren: lebar kolom mengikuti isi, jadi judul tidak pernah bertumpuk; bergulir bila kartunya sempit. */
+.kp table.kx-tb.kx-tb-tren{table-layout:auto}
+.kp .kx-tb.kx-tb-tren th,.kp .kx-tb.kx-tb-tren td{padding:0 10px}

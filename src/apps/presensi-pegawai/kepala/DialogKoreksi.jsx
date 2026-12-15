@@ -110,6 +110,7 @@ const DialogKoreksi = ({
         <CustomFormLabel htmlFor="koreksi-alasan">Alasan koreksi</CustomFormLabel>
         <CustomTextField
           id="koreksi-alasan"
+          placeholder="Contoh: mesin presensi gangguan, pegawai sudah hadir"
           fullWidth
           multiline
           minRows={3}
@@ -126,7 +127,7 @@ const DialogKoreksi = ({
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2, gap: 1, flexWrap: 'wrap' }}>
-        <Button variant="outlined" color="secondary" onClick={tutup} disabled={mengirim} sx={{ minHeight: 44 }}>
+        <Button variant="text" color="inherit" onClick={tutup} disabled={mengirim} sx={{ minHeight: 44 }}>
           Batal
         </Button>
         <Button

@@ -82,13 +82,22 @@ describe('"Pegawai hadir": jumlah sama dengan isi daftar', () => {
   });
   it('tombol kartu memakai saringan itu dan pilihannya ada di daftar status', () => {
     assert.match(baca(path.join(SRC, 'apps/kepala-sekolah/RingkasanPegawai.jsx')), /alih\('MASUK'\)/);
-    assert.match(baca(path.join(SRC, 'views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx')), /<MenuItem value="MASUK">/);
+    assert.match(baca(path.join(SRC, 'views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx')), /\['MASUK', 'Hadir, termasuk terlambat'\]/);
   });
 });
 
 describe('avatar inisial sebaris dengan nama di keempat tab Kinerja Guru', () => {
   it('Peringkat menulis nama sebagai teks sebaris', () => {
     const isi = baca(path.join(SRC, 'views/apps/kepala-sekolah/kinerja-guru/TabPeringkat.jsx'));
-    assert.match(isi, /<Typography component="span" variant="body2"[^>]*>\{b\.nama\}<\/Typography>\s*<SelStatus/);
+    assert.match(isi, /<Typography component="span" variant="body2"[^>]*>\{b\.nama\}<\/Typography>\s*\{b\.status !== 'terperingkat' && <SelStatus/);
+  });
+});
+
+describe('390 px: kendali di kepala tab membungkus', () => {
+  it('aturan sebaris hanya untuk layar lebar', () => {
+    const css = baca(path.join(DESAIN, 'kg-tabel.css'));
+    const sempit = css.slice(css.indexOf('@media (max-width:600px)'));
+    assert.match(sempit, /\.kg-ctl[^{]*\{[^}]*flex-wrap:wrap/);
+    assert.match(sempit, /\.kx-ct[^{]*\{[^}]*flex-wrap:wrap/);
   });
 });
