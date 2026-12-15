@@ -961,25 +961,41 @@ describe('PMB', () => {
     layar.bongkar();
   });
 
-  it('periode aktif: nama periode, pendaftar, berkas, dan per gelombang', async () => {
-    buatKlien({
+  it('periode aktif: kartu gelombang, dokumen, perlu perhatian, dan pendaftar per hari dari satu panggilan', async () => {
+    const klien = buatKlien({
       [JALUR.pmb]: jawab({
         periode: { id: 'p', nama: 'PMB 2027' },
         total_pendaftar: 12,
-        menunggu_verifikasi: 4,
-        diterima: 3,
-        berkas: { disetujui: 5, menunggu: 2, perlu_perbaikan: 1 },
-        gelombang: [{ id: 'g1', nama: 'Gelombang 1', total_pendaftar: 8 }],
+        gelombang: [
+          { id: 'g1', nama: 'Gelombang 1', total_pendaftar: 8, tanggal_mulai: '2027-01-04', tanggal_selesai: '2027-02-28', status: 'berjalan', kuota: 10, kuota_sumber: 'gelombang' },
+          { id: 'g2', nama: 'Gelombang 2', total_pendaftar: 0, tanggal_mulai: null, tanggal_selesai: null, status: 'akan_datang', kuota: null, kuota_sumber: null },
+        ],
+        dokumen: [{ jenis: 'PAS_FOTO', label: 'Pas foto', wajib_untuk: 'semua', menunggu: 1, disetujui: 3, perlu_perbaikan: 0, belum_diunggah: 0 }],
+        perlu_perhatian: { berkas_menunggu_lama: 1, perlu_perbaikan_belum_diunggah_ulang: 0, tertua_menunggu_pada: null, ambang_hari: 3 },
+        pendaftar_per_hari: [{ tanggal: '2027-01-24', jumlah: 1 }, { tanggal: '2027-01-25', jumlah: 2 }],
+        baru_hari_ini: 2,
       }),
     });
     const layar = pasang(m.pmb.PmbPage, {}, { jumlahKueri: 1 });
     await tunggu(layar.klien);
     const pohon = layar.render();
-    assert.equal(semuaKartu(pohon)[0].props.judul, 'PMB 2027');
-    const angka = cariSemua(pohon, (_el, n) => n === 'Angka').map((el) => [el.props.label, el.props.nilai]);
-    assert.deepEqual(angka, [
-      ['Total pendaftar', 12], ['Menunggu verifikasi', 4], ['Diterima', 3], ['Disetujui', 5], ['Menunggu', 2], ['Perlu perbaikan', 1],
-    ]);
+    assert.equal(klien.panggilan.length, 1);
+    assert.deepEqual(cariSemua(pohon, (_el, n) => n === 'KartuGelombang').map((el) => el.props.g.nama), ['Gelombang 1', 'Gelombang 2']);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'KelengkapanDokumen')[0].props.dokumen[0].label, 'Pas foto');
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'PerluPerhatianPmb')[0].props.butir.length, 2);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'PendaftarPerHari')[0].props.harian.titik.length, 2);
+    assert.doesNotMatch(teksPohon(pohon), /Ingatkan/);
+    layar.bongkar();
+  });
+
+  it('server tanpa kunci baru: hanya kartu gelombang, tanpa kartu dokumen dan pendaftar per hari', async () => {
+    buatKlien({ [JALUR.pmb]: jawab({ periode: { id: 'p', nama: 'PMB 2027' }, gelombang: [{ id: 'g1', nama: 'Gelombang 1', total_pendaftar: 8 }] }) });
+    const layar = pasang(m.pmb.PmbPage, {}, { jumlahKueri: 1 });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'KartuGelombang').length, 1);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'KelengkapanDokumen').length, 0);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'PendaftarPerHari').length, 0);
     layar.bongkar();
   });
 });
@@ -1620,7 +1636,7 @@ describe('hasil tersimpan sebelumnya dinyatakan saat penyegaran gagal (temuan 20
     let gagal = false;
     buatKlien({
       [JALUR.pmb]: () => (gagal ? galat(500, { msg: 'Gangguan.' }) : jawab({
-        periode: { id: 'p', nama: 'PMB 2027' }, total_pendaftar: 3, menunggu_verifikasi: 1, diterima: 1, berkas: {}, gelombang: [],
+        periode: { id: 'p', nama: 'PMB 2027' }, gelombang: [{ id: 'g1', nama: 'Gelombang 1', total_pendaftar: 3 }],
       })),
     });
     const layar = pasang(m.pmb.PmbPage, {}, { jumlahKueri: 1 });
@@ -1628,9 +1644,10 @@ describe('hasil tersimpan sebelumnya dinyatakan saat penyegaran gagal (temuan 20
     gagal = true;
     await layar.klien.refetchQueries({ queryKey: ['kepala-sekolah', USER, 'pmb'] });
     await tunggu(layar.klien);
-    const kartu = semuaKartu(layar.render())[0];
-    assert.equal(kartu.props.galat, 'Gangguan.');
-    assert.equal(kartu.props.hasilTersimpan, true);
+    const pohon = layar.render();
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'GalatKp')[0].props.pesan, 'Gangguan.');
+    assert.match(teksPohon(pohon), /hasil tersimpan sebelumnya/);
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'KartuGelombang').length, 1);
     layar.bongkar();
   });
 });
