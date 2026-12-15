@@ -12,7 +12,7 @@ import {
   CAKUPAN_KINERJA, infoGalatKinerja, opsiPeringkat,
 } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import {
-  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, komponenTampil, susunPeringkat, urutanAman,
+  BATAS_BARIS_PERINGKAT, KOMPONEN_PERINGKAT, PESAN_PERINGKAT, URUTAN_PERINGKAT, komponenAman, komponenTampil, pesanRentangKinerja, susunPeringkat, urutanAman,
 } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
@@ -240,6 +240,7 @@ const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil, onTampil }) => {
     <Box ref={wadah}>
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
+        pesanTidakAktif={pesanRentangKinerja(rentang, hariIni)}
         judul="Peringkat guru"
         sub="Dihitung sampai kemarin. Hari berjalan baru ikut dihitung sesudah tercatat dan final."
         aksi={(

@@ -1,15 +1,16 @@
 // Kendali kepala halaman rancangan: dropdown periode (dipetakan ke dari/sampai) dan "Unduh" peringkat yang tampil.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, Dialog } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { opsiPeringkat } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { kunciBantuan } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import { rentangBawaan, rentangBolehDikirim, susunPeringkat } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
-import { daftarPeriode, rentangPeriode } from 'src/apps/kepala-sekolah/periodeKinerja';
+import { daftarPeriode, maksHariPeriode, rentangPeriode } from 'src/apps/kepala-sekolah/periodeKinerja';
 import useSemesterAktif from './useSemesterAktif';
 import { tanggalTampil } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import KontrolRentang from './KontrolRentang';
@@ -20,6 +21,8 @@ const KepalaKinerja = ({
   userId, hariIni, jabatanKecil, rentang, draf, onUbahDraf, onRentang, tampil = null,
 }) => {
   const semester = useSemesterAktif(userId, jabatanKecil);
+  // Batas dari /bantuan hanya dibaca dari cache (tidak pernah memicu permintaan dari halaman ini).
+  const maksHari = maksHariPeriode(useQueryClient().getQueryData(kunciBantuan(userId)));
   const [periode, setPeriode] = useState('bulan');
   const [dialog, setDialog] = useState(false);
   const kueri = useQuery(opsiPeringkat({ klien: axiosInstance, userId, masukan: { ...masukanPeringkat(rentang), ...tampil }, hariIni }));
@@ -29,10 +32,10 @@ const KepalaKinerja = ({
   // Bulan berjalan, 3 bulan terakhir, Semester ini (hanya bila semester sudah mulai), Rentang khusus. Semua berakhir kemarin.
   const pilih = (nilai) => {
     if (nilai === 'khusus') { setDialog(true); return; }
-    const baru = rentangPeriode(nilai, { hariIni, semester });
+    const baru = rentangPeriode(nilai, { hariIni, semester, maksHari });
     if (baru) pasang(nilai, baru);
   };
-  const opsi = daftarPeriode({ hariIni, semester }).map((o) => ({
+  const opsi = daftarPeriode({ hariIni, semester, maksHari }).map((o) => ({
     nilai: o.kunci,
     teks: o.kunci === 'khusus' && periode === 'khusus' ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : o.teks,
     dipilih: o.kunci === periode,

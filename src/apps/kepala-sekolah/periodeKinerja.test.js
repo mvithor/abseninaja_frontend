@@ -2,7 +2,8 @@
 // berakhir kemarin; semester yang belum mulai atau belum diatur tidak menjadi pilihan dan tidak pernah dikirim.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaSemester, daftarPeriode, kemarin, rentangPeriode } from './periodeKinerja.js';
+import { bacaSemester, daftarPeriode, kemarin, maksHariPeriode, rentangPeriode } from './periodeKinerja.js';
+import { geserHari } from '../agenda-akademik/aturanAgenda.js';
 
 const SEM = { mulai: '2026-07-13', selesai: '2026-12-19' };
 
@@ -86,5 +87,36 @@ describe('daftar pilihan periode', () => {
 
   it('kunci tiap pilihan', () => {
     assert.deepEqual(daftarPeriode({ hariIni: '2026-12-15', semester: SEM }).map((o) => o.kunci), ['bulan', 'tiga-bulan', 'semester', 'khusus']);
+  });
+});
+
+describe('semester lebih lebar dari batas rentang (K3 tinjauan)', () => {
+  const HARI_INI = '2026-12-15';
+  // sampai = kemarin = 2026-12-14; semester selesai di luar jangkauan sehingga rentang = mulai sampai kemarin.
+  const semesterDenganHari = (hari) => ({ mulai: geserHari('2026-12-14', -(hari - 1)), selesai: '2027-06-30' });
+
+  it('tepat 200 hari: opsi tampil dan rentang dikirim', () => {
+    const semester = semesterDenganHari(200);
+    assert.deepEqual(rentangPeriode('semester', { hariIni: HARI_INI, semester }), { dari: semester.mulai, sampai: '2026-12-14' });
+    assert.ok(daftarPeriode({ hariIni: HARI_INI, semester }).some((o) => o.kunci === 'semester'));
+  });
+
+  it('201 dan 202 hari: tanpa rentang dan opsi "Semester ini" tidak tampil', () => {
+    for (const hari of [201, 202, 228]) {
+      const semester = semesterDenganHari(hari);
+      assert.equal(rentangPeriode('semester', { hariIni: HARI_INI, semester }), null, `${hari} hari`);
+      assert.deepEqual(daftarPeriode({ hariIni: HARI_INI, semester }).map((o) => o.kunci), ['bulan', 'tiga-bulan', 'khusus'], `${hari} hari`);
+    }
+  });
+
+  it('batas dari /bantuan hanya boleh menurunkan, tidak melewati 200; tanpa data memakai 200', () => {
+    assert.equal(maksHariPeriode(undefined), 200);
+    assert.equal(maksHariPeriode({ data: { angka: {} } }), 200);
+    assert.equal(maksHariPeriode({ data: { angka: { maks_hari_periode_peringkat: 'x' } } }), 200);
+    assert.equal(maksHariPeriode({ data: { angka: { maks_hari_periode_peringkat: 150 } } }), 150);
+    assert.equal(maksHariPeriode({ data: { angka: { maks_hari_periode_peringkat: 365 } } }), 200);
+    const semester = semesterDenganHari(160);
+    assert.ok(rentangPeriode('semester', { hariIni: HARI_INI, semester }));
+    assert.equal(rentangPeriode('semester', { hariIni: HARI_INI, semester, maksHari: 150 }), null);
   });
 });

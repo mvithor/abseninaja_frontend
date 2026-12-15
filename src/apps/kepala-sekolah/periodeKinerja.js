@@ -3,6 +3,10 @@
 // dan final. Tanpa React dan tanpa jaringan.
 import { adalahYMD, geserHari } from '../agenda-akademik/aturanAgenda.js';
 
+/** Rentang paling lebar (hari, inklusif) untuk peringkat dan tugas-penilaian; sama dengan HARI_RENTANG_KINERJA_MAKS. */
+const MAKS_HARI_BAWAAN = 200;
+const selisihHariYMD = (dari, sampai) => Math.round((Date.parse(`${sampai}T00:00:00Z`) - Date.parse(`${dari}T00:00:00Z`)) / 864e5);
+
 export const kemarin = (hariIni) => geserHari(hariIni, -1);
 
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}/;
@@ -44,9 +48,10 @@ function kurangiBulan(ymd, n) {
  *  - bulan: tanggal 1 bulan ini sampai kemarin. Pada tanggal 1, `sampai` = hari ini supaya rentang tidak terbalik; server
  *    membatasi sampai kemarin dan menjawab periode kosong.
  *  - tiga-bulan: tanggal yang sama 3 bulan sebelum `sampai` ditambah 1 hari, sampai kemarin.
- *  - semester: `semester.mulai` sampai yang lebih awal antara kemarin dan `semester.selesai`.
+ *  - semester: `semester.mulai` sampai yang lebih awal antara kemarin dan `semester.selesai`; null bila lebih lebar dari
+ *    `maksHari` (bawaan 200), supaya opsinya tidak tampil dan tidak ada kueri nonaktif tanpa pesan.
  */
-export function rentangPeriode(kunci, { hariIni, semester = null } = {}) {
+export function rentangPeriode(kunci, { hariIni, semester = null, maksHari = MAKS_HARI_BAWAAN } = {}) {
   if (!adalahYMD(hariIni)) return null;
   const sampai = kemarin(hariIni);
   if (kunci === 'bulan') {
@@ -57,17 +62,27 @@ export function rentangPeriode(kunci, { hariIni, semester = null } = {}) {
   if (kunci === 'semester') {
     if (!semester) return null;
     const akhir = semester.selesai < sampai ? semester.selesai : sampai;
-    return semester.mulai > akhir ? null : { dari: semester.mulai, sampai: akhir };
+    if (semester.mulai > akhir || selisihHariYMD(semester.mulai, akhir) + 1 > maksHari) return null;
+    return { dari: semester.mulai, sampai: akhir };
   }
   return null;
 }
 
+/**
+ * Batas hari rentang peringkat: `maks_hari_periode_peringkat` dari /bantuan bila SUDAH ada di cache (tanpa permintaan baru),
+ * tidak pernah lebih dari 200 karena validator rentang kode ini (dan kontrol tanggal) memakai 200.
+ */
+export function maksHariPeriode(jawabanBantuan) {
+  const nilai = jawabanBantuan?.data?.angka?.maks_hari_periode_peringkat;
+  return Number.isInteger(nilai) && nilai > 0 ? Math.min(nilai, MAKS_HARI_BAWAAN) : MAKS_HARI_BAWAAN;
+}
+
 /** Pilihan periode untuk dropdown: `{ kunci, teks }`. Semester ini hanya bila punya rentang yang boleh dikirim. */
-export function daftarPeriode({ hariIni, semester = null } = {}) {
+export function daftarPeriode({ hariIni, semester = null, maksHari } = {}) {
   return [
     { kunci: 'bulan', teks: 'Bulan berjalan' },
     { kunci: 'tiga-bulan', teks: '3 bulan terakhir' },
-    ...(rentangPeriode('semester', { hariIni, semester }) ? [{ kunci: 'semester', teks: 'Semester ini' }] : []),
+    ...(rentangPeriode('semester', { hariIni, semester, maksHari }) ? [{ kunci: 'semester', teks: 'Semester ini' }] : []),
     { kunci: 'khusus', teks: 'Rentang khusus...' },
   ];
 }

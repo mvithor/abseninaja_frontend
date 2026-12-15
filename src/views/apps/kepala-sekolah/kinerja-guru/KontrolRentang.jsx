@@ -3,7 +3,6 @@ import { Alert, Box, Button } from '@mui/material';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import { BATAS_TANGGAL } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
-import { kemarin } from 'src/apps/kepala-sekolah/periodeKinerja';
 import { HARI_RENTANG_KINERJA_MAKS, pesanRentangKinerja } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 
 /**
@@ -14,6 +13,7 @@ import { HARI_RENTANG_KINERJA_MAKS, pesanRentangKinerja } from 'src/apps/kepala-
 const KontrolRentang = ({
   idAwalan, draf, hariIni, terkunci, rentangTerapan, onUbah, onTerapkan, onSetelUlang,
 }) => {
+  // Batas tanggal = aturan `pesanRentangKinerja` (hari ini sah; pada tanggal 1 rentang bawaan adalah hari ini).
   const galat = pesanRentangKinerja(draf, hariIni);
   const berubah = draf.dari !== rentangTerapan.dari || draf.sampai !== rentangTerapan.sampai;
   const ubah = (kunci) => (nilai) => onUbah({ ...draf, [kunci]: tanggalKeYMD(nilai) });
@@ -29,7 +29,7 @@ const KontrolRentang = ({
             onChange={ubah('dari')}
             disabled={terkunci}
             minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
-            maxDate={ymdKeTanggal(kemarin(hariIni))}
+            maxDate={ymdKeTanggal(hariIni)}
           />
         </Box>
         <Box sx={{ width: { xs: '100%', sm: 200 } }}>
@@ -41,7 +41,7 @@ const KontrolRentang = ({
             onChange={ubah('sampai')}
             disabled={terkunci}
             minDate={ymdKeTanggal(BATAS_TANGGAL.min)}
-            maxDate={ymdKeTanggal(kemarin(hariIni))}
+            maxDate={ymdKeTanggal(hariIni)}
           />
         </Box>
         <Box sx={{ display: 'flex', gap: 1, pt: { sm: 0.5 } }}>

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Box } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import { CAKUPAN_KINERJA, infoGalatKinerja, opsiTugasPenilaian } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
-import { susunTugasPenilaian } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
+import { pesanRentangKinerja, susunTugasPenilaian } from 'src/apps/kepala-sekolah/aturanKinerjaGuru';
 import { useArahkanAksesKinerjaDitolak } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import usePulihkanFokusSesudahMemuat from 'src/apps/kepala-sekolah/usePulihkanFokusSesudahMemuat';
 import CakupanTidakTerverifikasi from 'src/apps/kepala-sekolah/komponen/CakupanTidakTerverifikasi';
@@ -96,6 +96,7 @@ const TabTugasPenilaian = ({ userId, hariIni, rentang, jabatanKecil }) => {
     <Box ref={wadah}>
       {info?.letak === 'kontrol' && <Alert severity="warning" sx={{ mb: 2 }}>{info.pesan}</Alert>}
       <KartuTab
+        pesanTidakAktif={pesanRentangKinerja(rentang, hariIni)}
         judul="Tugas dan penilaian"
         sub="Tugas dinilai bila ada pengumpulan dan semua pengumpulan sudah berskor. Hanya hitungan, tanpa identitas murid. Terendah di atas."
         kueri={kueri}
