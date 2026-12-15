@@ -15,7 +15,7 @@ import {
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, uraianPerhatian, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
-  bolehHalamanBerikutnya, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
+  bolehHalamanBerikutnya, indikatorPerhatian, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import useBuangDaftarBernamaSaatLepas from 'src/apps/kepala-sekolah/useBuangDaftarBernamaSaatLepas';
@@ -45,8 +45,22 @@ const HARI_PRESET = [7, 14, 30, 60];
 
 const StatusTindakLanjut = ({ baris }) => (
   <span className="ph-tgw">
-    <span className={`ph-tg ${NADA[baris.statusWarna] ?? 'n'}`}>{baris.statusLabel}</span>
+    <span className={`ph-tg ${NADA[baris.statusWarna] ?? 'n'}`}><span className="pre">Tindak lanjut:</span>{baris.statusLabel}</span>
     {baris.tanggalTindakLanjut && <small>{tanggalTampil(baris.tanggalTindakLanjut)}</small>}
+  </span>
+);
+
+// Fungsi biasa (bukan komponen): hasilnya satu pohon dengan baris daftar.
+const indikatorMurid = (jenis, baris) => (
+  <span className="ph-ev" role="group" aria-label={`Indikator ${baris.nama}`}>
+    {indikatorPerhatian(jenis, baris).map((s) => (
+      <span className={`ph-ind ${s.aktif ? 'on' : 'off'}`} key={s.label}>
+        <small className="l">{s.label}</small>
+        <b>{s.nilai}{s.satuan && <i>{` ${s.satuan}`}</i>}</b>
+        {s.sub && <small className="isb">{s.sub}</small>}
+        {s.aktif && <em className="hit"><Ikon nama="alc" s={12} w={2} />Memenuhi batas</em>}
+      </span>
+    ))}
   </span>
 );
 
@@ -175,11 +189,11 @@ export const MuridPerluPerhatianPage = () => {
           {kaki.tampil.map((b) => (
             <li className="ph-r" key={b.siswaId}>
               <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
-              <span className="ph-nm"><b title={b.nama}>{b.nama}</b><small>{b.kelas}</small></span>
-              <span className="ph-ev">
-                <span className="v">{b.angka === null ? '-' : <><b>{b.angka}</b>{` ${b.satuan}`}</>}</span>
-                <small>{[b.catatan, b.persenAlpa && `Alpa ${b.persenAlpa}`, b.bulan].filter(Boolean).join(', ')}</small>
+              <span className="ph-nm">
+                <button type="button" className="ph-nb" title={b.nama} onClick={(e) => buka(b, e.currentTarget)} aria-label={`Tindak lanjut ${b.nama}`}>{b.nama}</button>
+                <small>{b.kelas}</small>
               </span>
+              {indikatorMurid(jenis, b)}
               <span className="ph-fu"><StatusTindakLanjut baris={b} /></span>
               <span className="ph-ac"><TombolBuka baris={b} onBuka={buka} /></span>
             </li>

@@ -218,6 +218,26 @@ export function rincianJumlah(jenis, baris, jendela = JENDELA_HARI) {
   return { angka, satuan: 'kali', catatan: `dalam ${jendela} hari sekolah` };
 }
 
+const SEL_TAK_ADA = Object.freeze({ nilai: '-', satuan: '', sub: 'Belum tersedia', aktif: false });
+
+/**
+ * Tiga sel indikator satu murid (rancangan 16 Des): tanpa keterangan, tugas tidak dikumpulkan, nilai di bawah KKTP. Backend
+ * hanya memberi angka daftar yang sedang dibuka; tugas dan nilai belum punya data per murid, jadi selnya "-" (tanpa karangan).
+ * `aktif` = murid memenuhi batas daftar itu, sehingga sel tampil menyala dengan penanda "Memenuhi batas".
+ */
+export function indikatorPerhatian(jenis, baris) {
+  const angka = baris?.angka ?? null;
+  const sub = [baris?.catatan, baris?.persenAlpa && `Alpa ${baris.persenAlpa}`, baris?.bulan].filter(Boolean).join(', ');
+  const pertama = angka === null
+    ? { ...SEL_TAK_ADA, sub: '' }
+    : { nilai: String(angka), satuan: baris.satuan, sub, aktif: true };
+  return [
+    { label: jenis === 'terlambat' ? 'Terlambat' : 'Tanpa keterangan', ...pertama },
+    { label: 'Tugas tidak dikumpulkan', ...SEL_TAK_ADA },
+    { label: 'Nilai di bawah KKTP', ...SEL_TAK_ADA },
+  ];
+}
+
 /** Kalimat pengantar tiap daftar di bawah tab. */
 export function uraianPerhatian(jenis, jendela = JENDELA_HARI) {
   if (jenis === 'tinggi') return 'Tanpa keterangan 10 persen atau lebih dari hari sekolah dalam satu bulan.';
