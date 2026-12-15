@@ -81,41 +81,74 @@ const DaftarKartu = ({ baris, selalu = false }) => (
 );
 DaftarKartu.propTypes = { baris: PropTypes.array.isRequired, selalu: PropTypes.bool };
 
-const TabelPeringkat = ({ isi, onBuka }) => (
-  <TableContainer sx={{ display: { xs: 'none', md: 'block' }, maxWidth: '100%' }}>
-    <Table size="small">
-      <Box component="caption" sx={{ textAlign: 'left', color: 'text.secondary', typography: 'body2', pb: 1 }}>
-        {`Peringkat guru menurut ${isi.labelKomponen}. Nilai 0 sampai 100; pecahan di bawah nilai adalah pembilang per penyebut.`}
-      </Box>
-      <TableHead>
-        <TableRow>
-          <TableCell scope="col" align="center" sx={{ fontWeight: 600 }}>#</TableCell>
-          <TableCell scope="col" sx={{ fontWeight: 600 }}>Guru</TableCell>
-          <TableCell scope="col" align="center" sx={{ fontWeight: 600 }}>Nilai gabungan</TableCell>
-          {komponenTampil(isi.baris[0]?.komponen ?? []).map((k) => (
-            <TableCell key={k.kunci} scope="col" align="center" sx={{ fontWeight: 600 }}>{k.label}</TableCell>
-          ))}
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {isi.baris.map((b, urut) => (
-          <TableRow key={`${b.nama}-${urut}`} hover onClick={() => onBuka?.(b)} sx={{ cursor: 'pointer' }}>
-            <TableCell align="center"><span className="kg-rk">{b.status === 'terperingkat' ? b.teksPeringkat : '-'}</span></TableCell>
-            <TableCell component="th" scope="row" className="kg-nm" data-ini={inisialNama(b.nama)} sx={{ overflowWrap: 'anywhere', fontWeight: 400, minWidth: 180 }}>
-              <Typography component="span" variant="body2">{b.nama}</Typography>
-              {b.status === 'terperingkat' && b.mapel && <Typography variant="caption" color="text.secondary" display="block">{b.mapel}</Typography>}
-              {b.status !== 'terperingkat' && <SelStatus baris={b} />}
-            </TableCell>
-            <TableCell align="center"><NilaiGabungan gabungan={b.gabungan} /></TableCell>
-            {komponenTampil(b.komponen).map((k) => (
-              <TableCell key={k.kunci} align="center"><NilaiKomponen komponen={k} /></TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  </TableContainer>
+// Warna bilah nilai gabungan seperti rancangan: 80 atau lebih biru, 70 sampai 79 kuning, di bawah 70 merah.
+const nadaBilah = (nilai) => (nilai >= 80 ? '' : nilai >= 70 ? ' w' : ' r');
+
+// Sel-sel dipanggil sebagai fungsi (bukan komponen) supaya markup tabel rancangan tetap satu pohon.
+const selGuru = (b) => (
+  <span className="who" role="cell">
+    <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
+    <span>
+      <b title={b.nama}>{b.nama}</b>
+      {b.status === 'terperingkat' ? b.mapel && <small>{b.mapel}</small> : <SelStatus baris={b} />}
+    </span>
+  </span>
 );
+
+const selGabungan = (g) => (
+  <span className="gb" role="cell">
+    {g.nilai === null ? <span className="kg-na">{g.teks}</span> : <b>{g.teks}</b>}
+    {g.nilai !== null && <span className={`kg-bar${nadaBilah(g.nilai)}`} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, g.nilai))}%` }} /></span>}
+    {g.nilai !== null && g.teksDipakai && <small>{g.teksDipakai}</small>}
+  </span>
+);
+
+const selKomponen = (k) => (
+  <span className="cm" role="cell" key={k.kunci}>
+    {k.berlaku ? <b>{k.teksNilai}</b> : <span className="kg-na">{k.teksNilai}</span>}
+    {k.rincian && <small>{k.rincian}</small>}
+  </span>
+);
+
+export const TabelPeringkat = ({ isi, onBuka }) => {
+  const kolom = komponenTampil(isi.baris[0]?.komponen ?? []);
+  return (
+    <Box sx={{ display: { xs: 'none', md: 'block' }, maxWidth: '100%' }}>
+      <div
+        className="kg-t kg-t-rank"
+        role="table"
+        aria-label={`Peringkat guru menurut ${isi.labelKomponen}`}
+        style={{ '--c': `36px minmax(190px,1.5fr) minmax(150px,1.1fr) repeat(${kolom.length},minmax(76px,.7fr))` }}
+      >
+        <div className="kg-h" role="row">
+          <span role="columnheader">#</span>
+          <span role="columnheader">Guru</span>
+          <span role="columnheader">Nilai gabungan</span>
+          {kolom.map((k) => <span className="cm" role="columnheader" key={k.kunci}>{k.label}</span>)}
+        </div>
+        {isi.baris.map((b, urut) => (
+          <div
+            className="kg-r"
+            role="row"
+            data-kgg=""
+            tabIndex={0}
+            key={`${b.nama}-${urut}`}
+            onClick={() => onBuka?.(b)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onBuka?.(b); }}
+          >
+            <span className="rk" role="cell">{b.status === 'terperingkat' ? b.teksPeringkat : '-'}</span>
+            {selGuru(b)}
+            {selGabungan(b.gabungan)}
+            {komponenTampil(b.komponen).map(selKomponen)}
+          </div>
+        ))}
+      </div>
+      <p className="kx-fo" style={{ marginTop: 12 }}>
+        Nilai 0 sampai 100; pecahan di bawah nilai adalah pembilang per penyebut.
+      </p>
+    </Box>
+  );
+};
 TabelPeringkat.propTypes = { isi: PropTypes.object.isRequired, onBuka: PropTypes.func };
 
 export const PanelCara = ({ cara }) => {
