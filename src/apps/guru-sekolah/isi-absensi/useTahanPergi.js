@@ -1,8 +1,10 @@
 // Peringatan sebelum meninggalkan isian yang belum dikirim. Aplikasi memakai BrowserRouter (tanpa useBlocker), jadi
-// dijaga tiga jalan keluar: tutup atau muat ulang tab (beforeunload), tautan di kerangka (klik ditahan), dan tombol
-// kembali peramban atau gestur ponsel (satu entri riwayat penahan dengan alamat yang sama).
+// dijaga empat jalan keluar: tutup atau muat ulang tab (beforeunload), tautan di kerangka (klik ditahan), tombol
+// kembali peramban atau gestur ponsel (satu entri riwayat penahan dengan alamat yang sama), dan pindah yang dipicu kode
+// seperti beralih portal atau keluar dari menu akun (`penjagaPindah`).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PERISTIWA_PINDAH } from '../../../utils/penjagaPindah.js';
 
 const useTahanPergi = (kotor) => {
   const navigate = useNavigate();
@@ -43,10 +45,17 @@ const useTahanPergi = (kotor) => {
       e.stopPropagation();
       setTunda({ ke: url.pathname + url.search });
     };
+    const pindah = (e) => {
+      if (!kotorRef.current) return;
+      e.preventDefault();
+      setTunda({ ke: null, lanjut: e.detail.lanjut });
+    };
+    window.addEventListener(PERISTIWA_PINDAH, pindah);
     window.addEventListener('beforeunload', tutupTab);
     window.addEventListener('popstate', kembali);
     document.addEventListener('click', klik, true);
     return () => {
+      window.removeEventListener(PERISTIWA_PINDAH, pindah);
       window.removeEventListener('beforeunload', tutupTab);
       window.removeEventListener('popstate', kembali);
       document.removeEventListener('click', klik, true);
@@ -67,10 +76,11 @@ const useTahanPergi = (kotor) => {
       pasangPenahan();
     },
     tinggalkan: () => {
-      const { ke } = tunda;
+      const { ke, lanjut } = tunda;
       setTunda(null);
       kotorRef.current = false;
-      if (ke) buka(ke);
+      if (lanjut) lanjut();
+      else if (ke) buka(ke);
       else if (window.history.length > 2) {
         penahanRef.current = false;
         window.history.go(-2); // penahan dan halaman ini
