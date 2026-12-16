@@ -222,24 +222,89 @@ export function rincianJumlah(jenis, baris, jendela = JENDELA_HARI) {
   return { angka, satuan: 'kali', catatan: `dalam ${jendela} hari sekolah` };
 }
 
-const SEL_TAK_ADA = Object.freeze({ nilai: '-', satuan: '', sub: 'Belum tersedia', aktif: false });
+const sel = (label, nilai, satuan, sub, aktif) => ({ label, nilai, satuan, sub, aktif });
+const KOSONG_SEL = (label, sub, aktif = false) => sel(label, '-', '', sub, aktif);
+const NAMA_DI_SUB = 2;
+
+/** `tugas` dari baris daftar atau rincian (server memberi null bila murid tak punya tugas jatuh tempo pada periode). */
+export function susunTugasMurid(t) {
+  if (t === null || typeof t !== 'object' || Array.isArray(t)) return null;
+  const jatuhTempo = angkaAtauNull(t.jatuh_tempo);
+  const tidakDikumpulkan = angkaAtauNull(t.tidak_dikumpulkan);
+  if (jatuhTempo === null || tidakDikumpulkan === null) return null;
+  return {
+    jatuhTempo,
+    tidakDikumpulkan,
+    persen: angkaAtauNull(t.persen),
+    perMapel: (Array.isArray(t.per_mapel) ? t.per_mapel : [])
+      .filter((x) => typeof x?.mapel === 'string' && x.mapel.trim() !== '')
+      .map((x) => ({ mapel: x.mapel.trim(), jatuhTempo: angkaAtauNull(x.jatuh_tempo), tidakDikumpulkan: angkaAtauNull(x.tidak_dikumpulkan) })),
+  };
+}
+
+/** `nilai` dari baris daftar atau rincian; urutan mapel dari server dipertahankan. */
+export function susunNilaiMurid(n) {
+  if (n === null || typeof n !== 'object' || Array.isArray(n)) return null;
+  const dinilai = angkaAtauNull(n.jumlah_mapel_dinilai);
+  const diBawahKktp = angkaAtauNull(n.di_bawah_kktp);
+  if (dinilai === null || diBawahKktp === null) return null;
+  return {
+    jumlahDinilai: dinilai,
+    diBawahKktp,
+    mapel: (Array.isArray(n.mapel) ? n.mapel : [])
+      .filter((x) => typeof x?.mapel === 'string' && x.mapel.trim() !== '')
+      .map((x) => ({ mapel: x.mapel.trim(), nilai: angkaAtauNull(x.nilai), kktp: angkaAtauNull(x.kktp), diBawah: x.di_bawah === true })),
+  };
+}
+
+/** `memenuhi_batas`: tiga boolean; objek lain (atau tanpa objek) menjadi null supaya sel tidak menyala karena dugaan. */
+export function susunMemenuhiBatas(m) {
+  if (m === null || typeof m !== 'object' || Array.isArray(m)) return null;
+  return { tanpa_keterangan: m.tanpa_keterangan === true, tugas: m.tugas === true, nilai: m.nilai === true };
+}
+
+const selTugas = (tugas, aktif) => {
+  if (!tugas) return KOSONG_SEL('Tugas tidak dikumpulkan', 'Belum ada tugas');
+  const sub = tugas.persen === null ? '' : `${Math.round(tugas.persen)}% dari tugas jatuh tempo`;
+  return sel('Tugas tidak dikumpulkan', String(tugas.tidakDikumpulkan), `dari ${tugas.jatuhTempo} tugas`, sub, aktif);
+};
+
+const selNilai = (nilai, aktif) => {
+  if (!nilai) return KOSONG_SEL('Nilai di bawah KKTP', 'Belum ada penilaian');
+  // Mapel tanpa KKTP tidak dinilai: bila semuanya begitu, "0 dari 0 mapel" akan menyesatkan.
+  if (nilai.jumlahDinilai === 0) return KOSONG_SEL('Nilai di bawah KKTP', 'KKTP belum diisi');
+  const di = nilai.mapel.filter((x) => x.diBawah).map((x) => x.mapel);
+  const sub = di.length === 0
+    ? 'Semua mapel mencapai KKTP'
+    : `${di.slice(0, NAMA_DI_SUB).join(', ')}${di.length > NAMA_DI_SUB ? `, dan ${di.length - NAMA_DI_SUB} lainnya` : ''}`;
+  return sel('Nilai di bawah KKTP', String(nilai.diBawahKktp), `dari ${nilai.jumlahDinilai} mapel`, sub, aktif);
+};
 
 /**
- * Tiga sel indikator satu murid (rancangan 16 Des): tanpa keterangan, tugas tidak dikumpulkan, nilai di bawah KKTP. Backend
- * hanya memberi angka daftar yang sedang dibuka; tugas dan nilai belum punya data per murid, jadi selnya "-" (tanpa karangan).
- * `aktif` = murid memenuhi batas daftar itu, sehingga sel tampil menyala dengan penanda "Memenuhi batas".
+ * Tiga sel indikator satu murid (rancangan 16 Des): tanpa keterangan, tugas tidak dikumpulkan, nilai di bawah KKTP. Tugas dan
+ * nilai dari `tugas` dan `nilai` baris (null = tidak ada tugas atau penilaian pada periode). `aktif` mengikuti `memenuhi_batas`
+ * server, bukan angka mentah, dan menyalakan penanda "Memenuhi batas". Daftar tugas dan nilai tidak membawa hitungan hari
+ * tanpa keterangan, jadi sel pertamanya "-" (tetap menyala bila server menyatakan murid memenuhi batas itu).
  */
 export function indikatorPerhatian(jenis, baris) {
   const angka = baris?.angka ?? null;
+  const memenuhi = baris?.memenuhi ?? null;
   const sub = [baris?.catatan, baris?.persenAlpa && `Alpa ${baris.persenAlpa}`, baris?.bulan].filter(Boolean).join(', ');
-  // `jumlah` pada daftar tugas dan nilai adalah jumlah tugas atau mapel, bukan hari tanpa keterangan: sel ini tidak memakainya.
-  const pertama = angka === null || jenis === 'tugas' || jenis === 'nilai'
-    ? { ...SEL_TAK_ADA, sub: '' }
-    : { nilai: String(angka), satuan: baris.satuan, sub, aktif: true };
+  let pertama;
+  if (jenis === 'tugas' || jenis === 'nilai') {
+    // `jumlah` pada daftar ini adalah jumlah tugas atau mapel, bukan hari tanpa keterangan.
+    pertama = KOSONG_SEL('Tanpa keterangan', '', memenuhi?.tanpa_keterangan === true);
+  } else if (angka === null) {
+    pertama = KOSONG_SEL(jenis === 'terlambat' ? 'Terlambat' : 'Tanpa keterangan', '');
+  } else {
+    // Terlambat berdiri sendiri (daftarnya sendiri); tanpa keterangan mengikuti server bila ada.
+    const aktif = jenis === 'terlambat' || !memenuhi || memenuhi.tanpa_keterangan;
+    pertama = sel(jenis === 'terlambat' ? 'Terlambat' : 'Tanpa keterangan', String(angka), baris.satuan, sub, aktif);
+  }
   return [
-    { label: jenis === 'terlambat' ? 'Terlambat' : 'Tanpa keterangan', ...pertama },
-    { label: 'Tugas tidak dikumpulkan', ...SEL_TAK_ADA },
-    { label: 'Nilai di bawah KKTP', ...SEL_TAK_ADA },
+    pertama,
+    selTugas(baris?.tugas ?? null, memenuhi?.tugas === true),
+    selNilai(baris?.nilai ?? null, memenuhi?.nilai === true),
   ];
 }
 
@@ -298,6 +363,9 @@ export function susunDaftarPerhatian(respons) {
       ...rincianJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
       persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
+      tugas: susunTugasMurid(b.tugas),
+      nilai: susunNilaiMurid(b.nilai),
+      memenuhi: susunMemenuhiBatas(b.memenuhi_batas),
       status: b.status_tindak_lanjut ?? 'BELUM',
       statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
       statusWarna: warnaStatusTindakLanjut(b.status_tindak_lanjut),

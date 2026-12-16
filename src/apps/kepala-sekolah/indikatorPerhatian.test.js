@@ -31,9 +31,9 @@ describe('indikatorPerhatian', () => {
     assert.deepEqual([a.label, a.nilai, a.satuan, a.sub, a.aktif], ['Terlambat', '4', 'kali', 'terlambat', true]);
   });
 
-  it('tugas dan nilai tidak punya data backend: "-", tidak aktif, tanpa angka karangan', () => {
+  it('tanpa tugas dan nilai pada baris: sel "-" tidak aktif (rincian di indikatorPerhatianK7.test.js)', () => {
     const [, tugas, nilai] = indikatorPerhatian('beruntun', baris('beruntun'));
-    [tugas, nilai].forEach((s) => assert.deepEqual([s.nilai, s.satuan, s.sub, s.aktif], ['-', '', 'Belum tersedia', false]));
+    [tugas, nilai].forEach((s) => assert.deepEqual([s.nilai, s.satuan, s.aktif], ['-', '', false]));
   });
 
   it('jumlah kosong: sel pertama "-" dan tidak aktif (tanpa chip)', () => {
