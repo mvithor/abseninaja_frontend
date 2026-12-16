@@ -159,7 +159,7 @@ describe('PanelAbsensi', () => {
     const { petaStatus } = await import('./aturanAbsensi.js');
     return {
       siap: true, mode: 'masuk', status: {}, data: {}, peta: petaStatus(STATUS), murid: ROSTER.murid, draf: {}, kotor: false,
-      mengirim: false, hasil: null, beda: null, ditahan: false, ...lain,
+      mengirim: false, hasil: null, beda: null, ditahan: false, jamIds: [], ...lain,
     };
   };
   const gambar = (a) => {
@@ -191,5 +191,12 @@ describe('PanelAbsensi', () => {
     assert.match(teksPohon(pohon), /Murid A · jam ke 1: tersimpan Sakit, isian Hadir\. Terkunci absensi harian/);
     assert.equal(tombol(pohon, 'Simpan absensi').length, 0);
     assert.equal(tombol(pohon, 'Simpan murid lain').length, 1);
+  });
+
+  it('mode ubah: jam tanpa absensi disebut, supaya tidak terbaca sudah lengkap', async () => {
+    const murid = [{ id: 'a', nama: 'Murid A', statusId: 1, catatan: '', terkunci: false, baris: [{ jam: 'j1', id: 'm', statusId: 1, catatan: '' }] }];
+    const pohon = gambar(await dasar({ mode: 'ubah', jamIds: ['j1', 'j2'], murid }));
+    assert.match(teksPohon(pohon), /Jam ke 2 belum berisi absensi.*aplikasi ponsel/);
+    assert.doesNotMatch(teksPohon(gambar(await dasar({ mode: 'ubah', jamIds: ['j1'], murid }))), /belum berisi/);
   });
 });

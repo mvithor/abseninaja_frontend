@@ -41,6 +41,9 @@ const PanelAbsensi = ({ a }) => {
   const tampil = kata ? a.murid.filter((m) => m.nama.toLowerCase().includes(kata)) : a.murid;
   const semuaDipilih = angka.total > 0 && angka.belum === 0 && angka.H === angka.total;
   const terkunci = masuk && (a.ditahan || !a.peta.lengkap);
+  // Melengkapi jam yang kosong belum ada di web; tanpa keterangan, blok sebagian terisi terbaca sudah lengkap.
+  const jamKosong = masuk || angka.total === 0 ? []
+    : a.jamIds.flatMap((jam, i) => (a.murid.some((m) => m.baris?.some((b) => b.jam === jam)) ? [] : [i + 1]));
 
   return (
     <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
@@ -50,6 +53,10 @@ const PanelAbsensi = ({ a }) => {
       )}
       {!a.peta.lengkap && (
         <div className="gp-note mute" role="status"><p>Status H, I, S, dan TK belum lengkap di master status. Hubungi admin sekolah.</p></div>
+      )}
+
+      {jamKosong.length > 0 && (
+        <div className="gp-note mute" role="status"><p>{`Jam ke ${jamKosong.join(', ')} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
       )}
 
       {angka.total === 0 && <div className="kx-ok"><b>Belum ada murid</b><span>Daftar murid kelas ini kosong.</span></div>}
