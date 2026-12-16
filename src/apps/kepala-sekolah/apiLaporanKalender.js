@@ -36,53 +36,56 @@ const info = (jenis, pesan, lain = {}) => ({
 const bungkus = (keterangan) => Object.assign(new Error(keterangan.pesan), { pesanPengguna: keterangan.pesan, info: keterangan });
 const dibatalkan = (err) => err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError';
 
-function klasifikasi(err) {
+function klasifikasi(err, peran) {
   const status = err?.response?.status ?? null;
   const data = err?.response?.data;
   if (status === 409 && data?.kode === 'SEMESTER_BELUM_DIATUR') {
     return info('kalender_belum_diatur', teksServerAman(data?.msg) ?? PESAN_KALENDER_BELUM_DIATUR, { bisaCobaLagi: false });
   }
-  return klasifikasiGalatLaporan(err, PERAN_KEPSEK);
+  return klasifikasiGalatLaporan(err, peran);
 }
 
 const tanpaKosong = (params) => Object.fromEntries(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== ''));
 
-/** GET /kepala-sekolah/laporan/kalender-harian: satu permintaan per pilihan semester dan tingkat. */
-export async function ambilKalenderHarian(klien, { semesterId, tingkatId } = {}, signal) {
+/**
+ * GET /{portal}/laporan/kalender-harian: satu permintaan per pilihan semester dan tingkat. Bawaan portal kepala sekolah; portal guru
+ * memberi `peran` dan penyusun jawabannya sendiri (jawabannya menambah kelas wali).
+ */
+export async function ambilKalenderHarian(klien, { semesterId, tingkatId } = {}, signal, { peran = PERAN_KEPSEK, susun = susunKalender } = {}) {
   const sisa = penyimpanTenggat.sisaDetik(CAKUPAN.laporanKalender);
   if (sisa > 0) throw bungkus(info('batas_laju', pesanBatasLaju(sisa), { tunggu: sisa }));
   const sesiKirim = penyimpanKunciHasilTidakPasti.sesi();
   let badan;
   try {
-    badan = (await klien.get(`${PERAN[PERAN_KEPSEK].dasar}/kalender-harian`, {
+    badan = (await klien.get(`${PERAN[peran].dasar}/kalender-harian`, {
       params: tanpaKosong({ semester_id: semesterId, tingkat_id: tingkatId }), ...(signal ? { signal } : {}),
     }))?.data;
   } catch (err) {
     if (dibatalkan(err)) throw err;
-    const keterangan = klasifikasi(err);
+    const keterangan = klasifikasi(err, peran);
     if (keterangan.jenis === 'batas_laju') penyimpanTenggat.catat(CAKUPAN.laporanKalender, keterangan.tunggu, sesiKirim);
     throw bungkus(keterangan);
   }
-  const kalender = susunKalender(badan);
+  const kalender = susun(badan);
   if (!kalender) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
   return kalender;
 }
 
-async function ambilDaftar(klien, jalur, signal) {
+async function ambilDaftar(klien, jalur, signal, peran = PERAN_KEPSEK) {
   let badan;
   try {
     badan = (await klien.get(jalur, { params: {}, ...(signal ? { signal } : {}) }))?.data;
   } catch (err) {
     if (dibatalkan(err)) throw err;
-    throw bungkus(klasifikasiGalatLaporan(err, PERAN_KEPSEK));
+    throw bungkus(klasifikasiGalatLaporan(err, peran));
   }
   if (!Array.isArray(badan?.data)) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
   return badan.data;
 }
 
 /** Semester dikelompokkan menurut tahun ajaran, dengan tanggal mulai dan selesai. Bukan bagian jatah laporan. */
-export const ambilDaftarSemesterKepsek = async (klien, signal) => (
-  susunPilihanSemesterKartu(await ambilDaftar(klien, PERAN[PERAN_KEPSEK].semester, signal))
+export const ambilDaftarSemesterKepsek = async (klien, signal, peran = PERAN_KEPSEK) => (
+  susunPilihanSemesterKartu(await ambilDaftar(klien, PERAN[peran].semester, signal, peran))
 );
 export const ambilDaftarTingkatKepsek = (klien, signal) => ambilDaftarTingkat(klien, PERAN_KEPSEK, signal);
 

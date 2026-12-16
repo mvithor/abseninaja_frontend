@@ -3,7 +3,9 @@ import PropTypes from 'prop-types';
 import { PESAN_CAKUPAN_SEKOLAH, tanggalHariPanjang } from '../../aturanLaporanKalender';
 import IkonLaporan from '../IkonLaporan';
 
-const CatatanKalender = ({ namaTingkat, berjalan, hariIni, peringatan }) => (
+const CatatanKalender = ({
+  namaTingkat, berjalan, hariIni, peringatan, namaData = 'realisasi dan kehadiran',
+}) => (
   <div className="lk-nts">
     <div className="lk-nt i">
       <IkonLaporan nama="info" s={18} w={1.9} />
@@ -19,7 +21,7 @@ const CatatanKalender = ({ namaTingkat, berjalan, hariIni, peringatan }) => (
       <div className="lk-nt w">
         <IkonLaporan nama="clock" s={18} w={1.9} />
         <span>
-          Semester ini sedang berjalan. Data realisasi dan kehadiran dihitung sampai <b>{tanggalHariPanjang(hariIni)}</b> dan masih dapat berubah.
+          Semester ini sedang berjalan. Data {namaData} dihitung sampai <b>{tanggalHariPanjang(hariIni)}</b> dan masih dapat berubah.
         </span>
       </div>
     )}
@@ -34,6 +36,7 @@ CatatanKalender.propTypes = {
   berjalan: PropTypes.bool.isRequired,
   hariIni: PropTypes.string,
   peringatan: PropTypes.arrayOf(PropTypes.string).isRequired,
+  namaData: PropTypes.string,
 };
 
 export default CatatanKalender;

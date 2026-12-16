@@ -236,7 +236,7 @@ const TAG_STATUS = Object.freeze({
 });
 
 /** Isi panel rincian satu hari. */
-export function detailHari(kotak, kolom) {
+export function detailHari(kotak, kolom, sebutanMurid = 'murid') {
   let kunci = 'biasa';
   if (kotak.luar) kunci = 'luar';
   else if (kotak.status === 'LIBUR') kunci = 'libur';
@@ -249,7 +249,7 @@ export function detailHari(kotak, kolom) {
     pekan: `Pekan ${kolom.n}`,
     tag: TAG_STATUS[kunci],
     sebagianKelasMasuk: kotak.sebagianKelasMasuk === true,
-    hadir: k && k.hadir !== null && k.hariWajib !== null ? `Hadir ${angkaTampil(k.hadir)} dari ${angkaTampil(k.hariWajib)} murid (${persenKal(k.persen)}%)` : null,
+    hadir: k && k.hadir !== null && k.hariWajib !== null ? `Hadir ${angkaTampil(k.hadir)} dari ${angkaTampil(k.hariWajib)} ${sebutanMurid} (${persenKal(k.persen)}%)` : null,
     realisasi: r && r.jpTerealisasi !== null && r.jpJatuhTempo !== null
       ? `Terlaksana ${angkaTampil(r.jpTerealisasi)} dari ${angkaTampil(r.jpJatuhTempo)} JP (${persenKal(r.persen)}%)` : null,
     agenda: [...new Set((kotak.agenda ?? []).map((a) => a.nama))],

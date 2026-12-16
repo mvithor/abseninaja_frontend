@@ -82,21 +82,22 @@ export const TabelPekan = ({ baris }) => (
 );
 TabelPekan.propTypes = { baris: PropTypes.array.isRequired };
 
-export const TabelGuru = ({ baris }) => (
+/** `tanpaGuru`: portal guru hanya memuat barisnya sendiri, jadi kolom nama tidak perlu. */
+export const TabelGuru = ({ baris, tanpaGuru = false }) => (
   <div className="lk-tw">
     <table className="lk-tb">
-      <caption className="vh">Rincian per guru, mata pelajaran, dan kelas</caption>
+      <caption className="vh">{tanpaGuru ? 'Realisasi mengajar saya per mata pelajaran dan kelas' : 'Rincian per guru, mata pelajaran, dan kelas'}</caption>
       <thead>
         <tr>
-          <th scope="col">Guru</th><th scope="col">Mata pelajaran</th><th scope="col">Kelas</th>
+          {!tanpaGuru && <th scope="col">Guru</th>}<th scope="col">Mata pelajaran</th><th scope="col">Kelas</th>
           {['JP terjadwal', 'JP jatuh tempo', 'JP terlaksana', 'Terlaksana'].map((t) => <th scope="col" className="lk-n" key={t}>{t}</th>)}
         </tr>
       </thead>
       <tbody>
         {baris.map((b) => (
           <tr key={b.kunci}>
-            <th scope="row">{b.guru}</th>
-            <td>{b.mapel}</td>
+            {!tanpaGuru && <th scope="row">{b.guru}</th>}
+            {tanpaGuru ? <th scope="row">{b.mapel}</th> : <td>{b.mapel}</td>}
             <td>{b.kelas}</td>
             <td className="lk-n">{angkaTampil(b.jpTerjadwal)}</td>
             <td className="lk-n">{angkaTampil(b.jpJatuhTempo)}</td>
@@ -108,16 +109,19 @@ export const TabelGuru = ({ baris }) => (
     </table>
   </div>
 );
-TabelGuru.propTypes = { baris: PropTypes.array.isRequired };
+TabelGuru.propTypes = { baris: PropTypes.array.isRequired, tanpaGuru: PropTypes.bool };
 
-export const TabelKelas = ({ baris, terpilih, onLihat }) => (
+// Kolom tambahan portal guru (halaman lama sudah menampilkannya).
+const KOLOM_LENGKAP = ['Lainnya', 'Tanpa catatan'];
+
+export const TabelKelas = ({ baris, terpilih, onLihat, lengkap = false }) => (
   <div className="lk-tw">
     <table className="lk-tb">
       <caption className="vh">Rekap per kelas</caption>
       <thead>
         <tr>
           <th scope="col">Kelas</th>
-          {['Murid', 'Hari wajib', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Persen hadir'].map((t) => <th scope="col" className="lk-n" key={t}>{t}</th>)}
+          {['Murid', 'Hari wajib', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', ...(lengkap ? KOLOM_LENGKAP : []), 'Persen hadir'].map((t) => <th scope="col" className="lk-n" key={t}>{t}</th>)}
           <th scope="col"><span className="vh">Rincian</span></th>
         </tr>
       </thead>
@@ -125,7 +129,7 @@ export const TabelKelas = ({ baris, terpilih, onLihat }) => (
         {baris.map((b) => (
           <tr key={b.id ?? b.kelas} className={terpilih === b.id ? 'on' : undefined}>
             <th scope="row">{b.kelas}</th>
-            {[b.murid, b.hariWajib, b.hadir, b.terlambat, b.izin, b.sakit, b.alpa].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
+            {[b.murid, b.hariWajib, b.hadir, b.terlambat, b.izin, b.sakit, b.alpa, ...(lengkap ? [b.lainnya, b.tanpaCatatan] : [])].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
             <SelPersen persen={b.persen} bar={<Tumpuk t={b.tumpuk} />} />
             <td className="lk-n">
               {b.id !== null && <button type="button" className="bt" aria-label={`Lihat murid kelas ${b.kelas}`} onClick={() => onLihat(b.id)}>Lihat murid</button>}
@@ -136,16 +140,18 @@ export const TabelKelas = ({ baris, terpilih, onLihat }) => (
     </table>
   </div>
 );
-TabelKelas.propTypes = { baris: PropTypes.array.isRequired, terpilih: PropTypes.number, onLihat: PropTypes.func.isRequired };
+TabelKelas.propTypes = {
+  baris: PropTypes.array.isRequired, terpilih: PropTypes.number, onLihat: PropTypes.func.isRequired, lengkap: PropTypes.bool,
+};
 
-export const TabelMurid = ({ baris }) => (
+export const TabelMurid = ({ baris, lengkap = false }) => (
   <div className="lk-tw">
     <table className="lk-tb">
       <caption className="vh">Rincian per murid</caption>
       <thead>
         <tr>
           <th scope="col">Nama murid</th><th scope="col">Kelas</th>
-          {['Hari wajib', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Persen hadir'].map((t) => <th scope="col" className="lk-n" key={t}>{t}</th>)}
+          {['Hari wajib', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', ...(lengkap ? KOLOM_LENGKAP : []), 'Persen hadir'].map((t) => <th scope="col" className="lk-n" key={t}>{t}</th>)}
         </tr>
       </thead>
       <tbody>
@@ -153,7 +159,7 @@ export const TabelMurid = ({ baris }) => (
           <tr key={b.id}>
             <th scope="row">{b.nama}</th>
             <td>{b.kelas}</td>
-            {[b.hariWajib, b.hadir, b.terlambat, b.izin, b.sakit, b.alpa].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
+            {[b.hariWajib, b.hadir, b.terlambat, b.izin, b.sakit, b.alpa, ...(lengkap ? [b.lainnya, b.tanpaCatatan] : [])].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
             <SelPersen persen={b.persen} />
           </tr>
         ))}
@@ -161,7 +167,7 @@ export const TabelMurid = ({ baris }) => (
     </table>
   </div>
 );
-TabelMurid.propTypes = { baris: PropTypes.array.isRequired };
+TabelMurid.propTypes = { baris: PropTypes.array.isRequired, lengkap: PropTypes.bool };
 
 export const Selanjutnya = ({ teks, onKlik, dikunci = false }) => (
   <button type="button" className="lk-mo" disabled={dikunci} onClick={onKlik}>{teks}<IkonLaporan nama="chev" s={16} w={2} /></button>
