@@ -427,6 +427,7 @@ const LadProfil = Loadable(lazy(() => import('../views/apps/guru-lad/LadProfil')
 // Perangkat Ajar (Guru)
 const PerangkatAjarSaya = Loadable(lazy(() => import('../views/apps/guru-sekolah/perangkat-ajar/PerangkatAjarSaya')));
 const ArsipGuru = Loadable(lazy(() => import('../views/apps/guru-sekolah/arsip/ArsipGuru')));
+const GuruNotifikasi = Loadable(lazy(() => import('../views/apps/guru-sekolah/NotifikasiGuru')));
 
 // DASHBOARD WAKA KURIKULUM
 // Perangkat Ajar
@@ -862,6 +863,7 @@ const Router = [
                     { path: 'pengumuman/:id', element: <GuruPengumumanDetail /> },
                     // Arsip
                     { path: 'arsip', element: <ArsipGuru/> },
+                    { path: 'notifikasi', element: <GuruNotifikasi /> },
                 ]
             },
             {
@@ -886,6 +888,7 @@ const Router = [
                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="guru-arsip" />,
                 children: [
                     { path: '', element: <ArsipGuru/> },
+                    { path: 'notifikasi', element: <GuruNotifikasi /> },
                 ]
             },
             {

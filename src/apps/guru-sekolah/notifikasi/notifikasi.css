@@ -1,0 +1,17 @@
+/* Daftar notifikasi guru. Rancangan tidak menggambarnya: susunan baris mengikuti daftar tindak dasbor guru (.gr-tl). */
+.kp .gn-alat{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kp .gn-alat .tabs{flex:1 1 260px}
+.kp .gn-l{list-style:none;margin:0;padding:0}
+.kp .gn-l li{border-top:1px solid var(--garis-halus,#ECECF5)}
+.kp .gn-l li:first-child{border-top:0}
+.kp .gn-b{display:grid;grid-template-columns:8px minmax(0,1fr);gap:12px;width:100%;padding:16px 8px;border:0;border-radius:var(--r-btn);background:transparent;text-align:left;text-decoration:none;font:inherit;color:inherit;cursor:pointer}
+.kp .gn-b:hover{background:var(--kb)}
+.kp .gn-b:focus-visible{outline:2px solid var(--m500);outline-offset:-2px}
+.kp .gn-t{width:8px;height:8px;border-radius:4px;margin-top:6px}
+.kp .gn-b.baru .gn-t{background:var(--m500)}
+.kp .gn-isi{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+.kp .gn-isi b{font:600 14px/1.4 'Open Sans',sans-serif;color:var(--t9)}
+.kp .gn-isi span.r{font-size:14px;line-height:1.5;color:var(--t5)}
+.kp .gn-isi span.p{font-size:14px;line-height:1.6;color:var(--t7);white-space:pre-line}
+.kp .gn-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--t5)}
+.kp .gn-kaki{display:flex;justify-content:center;margin-top:8px;padding-top:16px;border-top:1px solid var(--garis-halus,#ECECF5)}
