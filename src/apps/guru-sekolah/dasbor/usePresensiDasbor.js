@@ -1,4 +1,5 @@
-// Presensi pada Dashboard guru: satu GET hari-ini dan satu GET riwayat bulan berjalan (jumlahnya tetap). Masuk dan Pulang
+// Presensi guru (Dashboard dan halaman Presensi): satu GET hari-ini dan satu pengamat riwayat, bulan berjalan kecuali
+// halaman Presensi sedang menampilkan `bulanRiwayat` lain (jumlahnya tetap). Masuk dan Pulang
 // memakai alur yang sama dengan layar Presensi Hari Ini (lokasi dibaca sekali saat tombol ditekan, tidak disimpan).
 import { useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -14,13 +15,13 @@ import useJedaTombol from 'src/apps/presensi-pegawai/useJedaTombol';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { bulanDariTanggal, titikJam } from './presensiDasbor';
 
-export default function usePresensiDasbor(zonaToken) {
+export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {}) {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
   const hariIni = useQuery(opsiHariIni(axiosInstance, userId));
   const data = hariIni.data;
   const zona = data?.zona || zonaToken;
-  const bulan = bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
+  const bulan = bulanRiwayat ?? bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
   const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: Boolean(data) });
 
   const penjaga = useRef(buatPenjagaKirim());

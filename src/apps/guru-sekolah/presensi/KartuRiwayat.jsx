@@ -6,7 +6,7 @@ import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import { bulanPresensi, rincianHari, tanggalTerpilih } from './aturanPresensiGuru';
-import GalatPresensi from './GalatPresensi';
+import GalatPresensi, { LuringPresensi } from './GalatPresensi';
 
 const HARI_PEKAN = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const CACAH = [
@@ -94,10 +94,17 @@ IsiRiwayat.propTypes = {
 
 const KartuRiwayat = ({ riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipilih, onPilih, jabatan, onMasukUlang }) => {
   let isi;
-  if (riwayat.isPending) {
+  if (riwayat.isPending && riwayat.fetchStatus === 'paused') {
+    isi = <LuringPresensi />;
+  } else if (riwayat.isPending) {
     isi = <span className="sk" style={{ height: 300, borderRadius: 12 }} aria-busy="true" />;
   } else if (riwayat.isError) {
-    isi = <GalatPresensi galat={riwayat.error} judul="Riwayat presensi gagal dimuat" onUlang={() => riwayat.refetch()} onMasukUlang={onMasukUlang} />;
+    isi = (
+      <GalatPresensi
+        galat={riwayat.error} judul="Riwayat presensi gagal dimuat" onUlang={() => riwayat.refetch()} mengulang={riwayat.isFetching}
+        onMasukUlang={onMasukUlang}
+      />
+    );
   } else {
     isi = (
       <IsiRiwayat

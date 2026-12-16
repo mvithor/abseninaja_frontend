@@ -13,6 +13,7 @@ before(async () => {
       pilih: 'src/views/apps/presensi-pegawai/PilihPresensi.jsx',
       hari: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       riwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
+      galat: 'src/apps/guru-sekolah/presensi/GalatPresensi.jsx',
     },
     {
       tiruan: {
@@ -98,6 +99,68 @@ describe('halaman Presensi guru', () => {
     assert.equal(sesudah.dipilih, null);
     assert.ok(kunci().includes('["presensi-pegawai",7,"riwayat","2026-11"]'));
     s.layar.bongkar();
+  });
+
+  it('bulan lampau: hanya satu pengamat riwayat, milik bulan yang dilihat', () => {
+    const s = pasang(m.halaman.default);
+    const pengamat = () => {
+      s.kueri.length = 0;
+      const pohon = s.pohon();
+      return { pohon, kunci: s.kueri.filter((o) => o.queryKey[2] === 'riwayat').map((o) => o.queryKey[3]) };
+    };
+    assert.deepEqual(pengamat().kunci, ['2026-12']);
+    kartu(s.pohon()).props.onBulan('2026-11');
+    assert.deepEqual(pengamat().kunci, ['2026-11']);
+    s.layar.bongkar();
+  });
+
+  it('luring saat muat awal: keadaan luring, bukan rangka', () => {
+    const s = pasang(m.halaman.default, { hariIni: { isPending: true, isError: false, fetchStatus: 'paused' } });
+    const pohon = s.pohon();
+    assert.equal(cariSemua(pohon, (el) => el.props.className === 'gr-sk').length, 0);
+    assert.ok(cariNama(pohon, 'LuringPresensi'));
+    assert.equal(kartu(pohon), null);
+    s.layar.bongkar();
+  });
+
+  it('luring saat pindah bulan: kartu riwayat menampilkan keadaan luring, bukan rangka', () => {
+    const props = {
+      bulan: '2026-11', bulanMaks: '2026-12', onBulan: () => {}, hariIni: '2026-12-16', zona: 'Asia/Jakarta', dipilih: null,
+      onPilih: () => {}, jabatan: 'kepala sekolah', onMasukUlang: () => {},
+    };
+    const isi = (riwayat) => {
+      const s = pasang(m.riwayat.default, { props: { ...props, riwayat } });
+      const pohon = s.pohon();
+      const hasil = { luring: Boolean(cariNama(pohon, 'LuringPresensi')), rangka: cariSemua(pohon, (el) => el.props.className === 'sk').length };
+      s.layar.bongkar();
+      return hasil;
+    };
+    assert.deepEqual(isi({ isPending: true, isError: false, fetchStatus: 'paused' }), { luring: true, rangka: 0 });
+    assert.deepEqual(isi({ isPending: true, isError: false, fetchStatus: 'fetching' }), { luring: false, rangka: 1 });
+  });
+
+  it('"Coba lagi" nonaktif selama sedang mengambil', () => {
+    const tombol = (props) => {
+      const s = pasang(m.galat.default, { props: { galat: {}, judul: 'x', onUlang: () => {}, onMasukUlang: () => {}, ...props } });
+      const [t] = cariSemua(s.pohon(), (el) => el.type === 'button');
+      s.layar.bongkar();
+      return Boolean(t.props.disabled);
+    };
+    assert.equal(tombol({ mengulang: true }), true);
+    assert.equal(tombol({ mengulang: false }), false);
+
+    const galat = { isPending: false, isError: true, error: {}, isFetching: true };
+    const halaman = pasang(m.halaman.default, { hariIni: galat });
+    assert.equal(cariNama(halaman.pohon(), 'GalatPresensi').props.mengulang, true);
+    halaman.layar.bongkar();
+    const bulanan = pasang(m.riwayat.default, {
+      props: {
+        riwayat: { ...galat, refetch: () => {} }, bulan: '2026-11', bulanMaks: '2026-12', onBulan: () => {}, hariIni: '2026-12-16',
+        zona: 'Asia/Jakarta', dipilih: null, onPilih: () => {}, jabatan: 'kepala sekolah', onMasukUlang: () => {},
+      },
+    });
+    assert.equal(cariNama(bulanan.pohon(), 'GalatPresensi').props.mengulang, true);
+    bulanan.layar.bongkar();
   });
 
   it('judul "Presensi", teks pemantauan, tanpa "Anda"', () => {
