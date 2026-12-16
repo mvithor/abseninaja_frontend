@@ -7,15 +7,13 @@ import axiosInstance from 'src/utils/axiosInstance';
 import {
   OPSI_KUERI_LAPORAN_KALENDER, ambilDaftarSemesterKepsek, ambilDaftarTingkatKepsek, ambilKalenderHarian, ambilKehadiranKepsek,
   ambilPekanKepsek, ambilRealisasiKepsek, kunciKalenderHarian, kunciKehadiranKepsek, kunciPekanKepsek, kunciRealisasiKepsek,
-  kunciSemesterKepsek, kunciTingkatKepsek, pesanBatasLaju,
+  kunciSemesterKepsek, kunciTingkatKepsek,
 } from 'src/apps/kepala-sekolah/apiLaporanKalender';
-import { PESAN_SIAP_COBA_LAGI } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import {
   adalahKalenderBelumDiatur, catatanPeringatan, rincianBawaan, susunBarisBulan, susunBarisGuru, susunBarisKelas, susunBarisMurid,
   susunBarisPekan, susunKolomPekan, susunPola, susunTileLapisan,
 } from 'src/apps/kepala-sekolah/aturanLaporanKalender';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
-import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/laporan/lk.css';
@@ -23,7 +21,9 @@ import CatatanKalender from 'src/apps/kepala-sekolah/laporan/kalender/CatatanKal
 import KartuKalender from 'src/apps/kepala-sekolah/laporan/kalender/KartuKalender';
 import KontrolKalender from 'src/apps/kepala-sekolah/laporan/kalender/KontrolKalender';
 import RincianKalender from 'src/apps/kepala-sekolah/laporan/kalender/RincianKalender';
-import IkonLaporan from 'src/apps/kepala-sekolah/laporan/IkonLaporan';
+import {
+  gulirKe, sumberDari, susunKartuGalat, susunKosong, susunRangka,
+} from 'src/apps/kepala-sekolah/laporan/kalender/bagianHalaman';
 import { PER_HALAMAN_MURID } from 'src/apps/agenda-akademik/apiLaporanKalender';
 import { CAKUPAN } from 'src/apps/kepala-sekolah/tenggat';
 import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
@@ -31,62 +31,7 @@ import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-seko
 
 const JUDUL = 'Laporan Kalender';
 const SUB = 'Pekan efektif, realisasi mengajar, dan kehadiran murid satu semester';
-const PESAN_TERPUTUS = 'Sambungan ke data kalender terputus. Pilihan semester dan tingkat tidak berubah.';
-const JENIS_TERPUTUS = Object.freeze(['jaringan', 'galat_server']);
 const OPSI = OPSI_KUERI_LAPORAN_KALENDER;
-
-const Rangka = () => (
-  <div className="lk-skw" aria-busy="true">
-    <span className="sk" style={{ height: 56, borderRadius: 12, maxWidth: 360 }} />
-    <span className="sk" style={{ height: 200, borderRadius: 12 }} />
-    <span className="sk" style={{ height: 260, borderRadius: 12 }} />
-  </div>
-);
-
-const pesanGalat = (galat, tertahan, sisa) => {
-  if (galat.jenis === 'batas_laju') return tertahan ? pesanBatasLaju(sisa) : PESAN_SIAP_COBA_LAGI;
-  return JENIS_TERPUTUS.includes(galat.jenis) ? PESAN_TERPUTUS : galat.pesan;
-};
-
-// Fungsi penyusun (bukan komponen) agar kartu tampil langsung pada pohon halaman.
-const susunKartuGalat = ({
-  galat, tertahan, sisa, onUlang,
-}) => (
-  <section className="kt lk-c">
-    <GalatKp
-      judul="Laporan kalender belum bisa dimuat"
-      pesan={pesanGalat(galat, tertahan, sisa)}
-      onUlang={galat.bisaCobaLagi ? onUlang : undefined}
-      ulangDikunci={tertahan ? sisa : 0}
-    />
-  </section>
-);
-
-const susunKosong = () => (
-  <section className="kt lk-c">
-    <div className="kx-ok">
-      <span className="ico"><IkonLaporan nama="cal" s={22} w={1.8} /></span>
-      <b>Kalender semester belum diatur</b>
-      <span>Pekan efektif dihitung dari kalender sekolah. Admin sekolah perlu mengatur tanggal semester dan agendanya lebih dulu.</span>
-    </div>
-  </section>
-);
-
-/** Gulir ke bagian dengan memperhitungkan kepala melekat (92 px di komputer, 72 px di ponsel). */
-function gulirKe(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const geser = window.matchMedia('(max-width: 720px)').matches ? 72 : 92;
-  window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - geser) });
-}
-
-// Keadaan satu sumber rincian: memuat, galat (sudah berupa kalimat), dan cara mengulang.
-const sumberDari = (kueri, { tertahan, sisa, aktif }) => ({
-  memuat: aktif && kueri.isLoading,
-  galat: aktif && kueri.isError && !kueri.data ? pesanGalat(kueri.error.info ?? { jenis: 'galat_server', pesan: '' }, tertahan, sisa) : '',
-  onUlang: () => kueri.refetch(),
-  ulangDikunci: tertahan ? sisa : 0,
-});
 
 export const LaporanKalenderPage = () => {
   const { userId, hariIni: hariIniPengguna } = usePenggunaKepsek();
@@ -231,7 +176,7 @@ export const LaporanKalenderPage = () => {
   } else if (belumDiatur) {
     isi = susunKosong();
   } else if (!kalender || !pekanBadan) {
-    isi = <Rangka />;
+    isi = susunRangka();
   } else {
     const adaAngka = kalender.hari.some((h) => h.kehadiran || h.realisasi);
     isi = (

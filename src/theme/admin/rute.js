@@ -73,12 +73,12 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
   return AKAR_PORTAL_GURU.some((akar) => diBawah(rapi, akar));
 };
 /**
- * Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, dan Pengumuman (daftar serta
- * rincian). Halaman lain berisi lama.
+ * Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, Laporan Kalender, dan Pengumuman
+ * (daftar serta rincian). Halaman lain berisi lama.
  */
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
   AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, `${AKAR_GURU}/pengumuman`, AKAR_GURU_ARSIP,
-  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`,
+  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, `${AKAR_GURU}/laporan-kalender`,
 ]);
 /** Rincian pengumuman guru: satu ruas id di bawah daftar, tanpa rute lebih dalam. */
 const RINCIAN_PENGUMUMAN_GURU = `${AKAR_GURU}/pengumuman/`;

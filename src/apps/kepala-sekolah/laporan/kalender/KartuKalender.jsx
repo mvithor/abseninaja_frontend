@@ -108,8 +108,8 @@ const Legenda = ({ kolom, lapisan }) => {
 };
 Legenda.propTypes = { kolom: PropTypes.array.isRequired, lapisan: PropTypes.string.isRequired };
 
-const DetailHari = ({ kotak, kolom, onTutup }) => {
-  const d = detailHari(kotak, kolom);
+const DetailHari = ({ kotak, kolom, sebutanMurid, onTutup }) => {
+  const d = detailHari(kotak, kolom, sebutanMurid);
   return (
     <div className="lk-wdc">
       <div className="h">
@@ -129,7 +129,9 @@ const DetailHari = ({ kotak, kolom, onTutup }) => {
     </div>
   );
 };
-DetailHari.propTypes = { kotak: PropTypes.object.isRequired, kolom: PropTypes.object.isRequired, onTutup: PropTypes.func.isRequired };
+DetailHari.propTypes = {
+  kotak: PropTypes.object.isRequired, kolom: PropTypes.object.isRequired, sebutanMurid: PropTypes.string, onTutup: PropTypes.func.isRequired,
+};
 
 const Pola = ({ pola }) => {
   if (pola.kosong) {
@@ -167,6 +169,7 @@ Pola.propTypes = {
 
 const KartuKalender = ({
   semester, kalender, kolom, lapisan, tampilan, terpilih, tile, pola, tanpaData, onLapisan, onTampilan, onPilihHari,
+  pilihanLapisan = LAPISAN, kosong = <TanpaDataKalender />, sebutanMurid,
 }) => {
   const kotak = terpilih ? kolom.flatMap((k) => k.hari.map((h) => ({ h, k }))).find((x) => x.h.tanggal === terpilih) : null;
   return (
@@ -178,8 +181,8 @@ const KartuKalender = ({
         </div>
         <Kelompok label="Tampilan" pilihan={TAMPILAN} nilai={tampilan} onPilih={onTampilan} kelas="lk-sm" />
       </div>
-      <Kelompok label="Lapisan kalender" pilihan={LAPISAN} nilai={lapisan} onPilih={onLapisan} />
-      {tanpaData ? <TanpaDataKalender /> : (
+      <Kelompok label="Lapisan kalender" pilihan={pilihanLapisan} nilai={lapisan} onPilih={onLapisan} />
+      {tanpaData ? kosong : (
         <>
           {tile.memuat && (
             <div className="lk-ts four" aria-busy="true">
@@ -193,7 +196,7 @@ const KartuKalender = ({
               <Kalender kolom={kolom} lapisan={lapisan} hariIni={kalender.hariIni} terpilih={terpilih} onPilihHari={onPilihHari} />
               <Legenda kolom={kolom} lapisan={lapisan} />
               <div className="lk-wd" id="lk-wd" aria-live="polite">
-                {kotak && <DetailHari kotak={kotak.h} kolom={kotak.k} onTutup={() => onPilihHari('')} />}
+                {kotak && <DetailHari kotak={kotak.h} kolom={kotak.k} sebutanMurid={sebutanMurid} onTutup={() => onPilihHari('')} />}
               </div>
             </>
           ) : <Pola pola={pola} />}
@@ -218,6 +221,9 @@ KartuKalender.propTypes = {
   onLapisan: PropTypes.func.isRequired,
   onTampilan: PropTypes.func.isRequired,
   onPilihHari: PropTypes.func.isRequired,
+  pilihanLapisan: PropTypes.array,
+  kosong: PropTypes.node,
+  sebutanMurid: PropTypes.string,
 };
 
 export default KartuKalender;

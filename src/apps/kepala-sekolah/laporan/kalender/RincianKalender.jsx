@@ -42,54 +42,68 @@ const KotakCari = ({ id, label, nilai, onUbah }) => (
 );
 KotakCari.propTypes = { id: PropTypes.string.isRequired, label: PropTypes.string.isRequired, nilai: PropTypes.string.isRequired, onUbah: PropTypes.func.isRequired };
 
-const PanelPekan = ({ baris }) => {
+const PanelPekan = ({ baris, catatan }) => {
   const [batas, setBatas] = useState(BATAS.pekan);
   return (
     <>
       <TabelPekan baris={baris.slice(0, batas)} />
       {baris.length > batas && <Selanjutnya teks={`Tampilkan semua ${baris.length} pekan`} onKlik={() => setBatas(baris.length)} />}
+      {catatan && <Catatan>{catatan}</Catatan>}
       <Catatan>{CATATAN_PEKAN}</Catatan>
     </>
   );
 };
-PanelPekan.propTypes = { baris: PropTypes.array.isRequired };
+PanelPekan.propTypes = { baris: PropTypes.array.isRequired, catatan: PropTypes.string };
 
-const PanelGuru = ({ baris }) => {
+const teksKosongGuru = (jumlah, milikSaya) => {
+  if (!milikSaya) return 'Tidak ada guru, mata pelajaran, atau kelas yang cocok.';
+  return jumlah ? 'Tidak ada mata pelajaran atau kelas yang cocok.' : 'Belum ada jadwal pelajaran pada rentang ini.';
+};
+
+const PanelGuru = ({ baris, milikSaya }) => {
   const [q, setQ] = useState('');
   const [rendah, setRendah] = useState(false);
   const [batas, setBatas] = useState(BATAS.guru);
-  const cocok = saringBarisGuru(baris, { q, rendah });
+  const cocok = saringBarisGuru(baris, { q, rendah, tanpaGuru: milikSaya });
   const tampil = cocok.slice(0, batas);
   const sisa = cocok.length - tampil.length;
   return (
     <>
       <div className="lk-fb">
-        <KotakCari id="lk-q" label="Cari guru, mata pelajaran, atau kelas" nilai={q} onUbah={(v) => { setQ(v); setBatas(BATAS.guru); }} />
+        <KotakCari id="lk-q" label={milikSaya ? 'Cari mata pelajaran atau kelas' : 'Cari guru, mata pelajaran, atau kelas'} nilai={q} onUbah={(v) => { setQ(v); setBatas(BATAS.guru); }} />
         <button type="button" className="lk-ch" aria-pressed={rendah} onClick={() => { setRendah(!rendah); setBatas(BATAS.guru); }}>
           <IkonLaporan nama="alr" s={14} w={2} />
           Di bawah 80% <b>{jumlahBarisRendah(baris)}</b>
         </button>
       </div>
-      {cocok.length ? <TabelGuru baris={tampil} /> : <Kosong teks="Tidak ada guru, mata pelajaran, atau kelas yang cocok." />}
+      {cocok.length
+        ? <TabelGuru baris={tampil} tanpaGuru={milikSaya} />
+        : <Kosong teks={teksKosongGuru(baris.length, milikSaya)} />}
       {sisa > 0 && <Selanjutnya teks={`Tampilkan ${Math.min(LANGKAH, sisa)} baris lagi, sisa ${angkaTampil(sisa)}`} onKlik={() => setBatas(batas + LANGKAH)} />}
       <Catatan>{CATATAN_GURU}</Catatan>
     </>
   );
 };
-PanelGuru.propTypes = { baris: PropTypes.array.isRequired };
+PanelGuru.propTypes = { baris: PropTypes.array.isRequired, milikSaya: PropTypes.bool };
 
-const PanelKelas = ({ baris, terpilih, onLihat }) => {
+const PanelKelas = ({
+  baris, terpilih, onLihat, lengkap,
+}) => {
   const [batas, setBatas] = useState(BATAS.kelas);
   return (
     <>
-      <TabelKelas baris={baris.slice(0, batas)} terpilih={terpilih} onLihat={onLihat} />
+      <TabelKelas baris={baris.slice(0, batas)} terpilih={terpilih} onLihat={onLihat} lengkap={lengkap} />
       {baris.length > batas && <Selanjutnya teks={`Tampilkan semua ${baris.length} kelas`} onKlik={() => setBatas(baris.length)} />}
     </>
   );
 };
-PanelKelas.propTypes = { baris: PropTypes.array.isRequired, terpilih: PropTypes.number, onLihat: PropTypes.func.isRequired };
+PanelKelas.propTypes = {
+  baris: PropTypes.array.isRequired, terpilih: PropTypes.number, onLihat: PropTypes.func.isRequired, lengkap: PropTypes.bool,
+};
 
-const PanelMurid = ({ murid, kelasOpsi, kelasId, namaKelas, onKelas }) => {
+const PanelMurid = ({
+  murid, kelasOpsi, kelasId, namaKelas, onKelas, kelasTetap, lengkap,
+}) => {
   const [qs, setQs] = useState('');
   const [batas, setBatas] = useState(BATAS.murid);
   const kata = norm(qs).trim();
@@ -102,26 +116,28 @@ const PanelMurid = ({ murid, kelasOpsi, kelasId, namaKelas, onKelas }) => {
   };
   return (
     <>
-      <h3 className="lk-h3">{namaKelas ? `Kelas ${namaKelas}` : 'Semua kelas pada tingkat terpilih'}</h3>
+      <h3 className="lk-h3">{kelasTetap || namaKelas ? `Kelas ${kelasTetap ?? namaKelas}` : 'Semua kelas pada tingkat terpilih'}</h3>
       <div className="lk-fb">
-        <div className="lk-kf">
-          <Dropdown
-            id="lk-kfb"
-            label="Kelas"
-            teks={namaKelas ?? 'Semua kelas'}
-            cari
-            teksCari="Cari kelas"
-            opsi={[
-              { nilai: '', teks: 'Semua kelas', dipilih: kelasId === null },
-              ...kelasOpsi.map((k) => ({ nilai: String(k.id), teks: k.kelas, dipilih: k.id === kelasId })),
-            ]}
-            onPilih={(v) => { setBatas(BATAS.murid); setQs(''); onKelas(v === '' ? null : Number(v)); }}
-          />
-        </div>
+        {!kelasTetap && (
+          <div className="lk-kf">
+            <Dropdown
+              id="lk-kfb"
+              label="Kelas"
+              teks={namaKelas ?? 'Semua kelas'}
+              cari
+              teksCari="Cari kelas"
+              opsi={[
+                { nilai: '', teks: 'Semua kelas', dipilih: kelasId === null },
+                ...kelasOpsi.map((k) => ({ nilai: String(k.id), teks: k.kelas, dipilih: k.id === kelasId })),
+              ]}
+              onPilih={(v) => { setBatas(BATAS.murid); setQs(''); onKelas(v === '' ? null : Number(v)); }}
+            />
+          </div>
+        )}
         <KotakCari id="lk-qs" label="Cari nama murid" nilai={qs} onUbah={(v) => { setQs(v); setBatas(BATAS.murid); }} />
       </div>
       <Sumber sumber={murid}>
-        {cocok.length ? <TabelMurid baris={tampil} /> : <Kosong teks="Tidak ada murid yang cocok." />}
+        {cocok.length ? <TabelMurid baris={tampil} lengkap={lengkap} /> : <Kosong teks="Tidak ada murid yang cocok." />}
         {sisa > 0 && (
           <Selanjutnya
             teks={`Tampilkan ${Math.min(LANGKAH, sisa)} murid lagi, sisa ${angkaTampil(sisa)}`}
@@ -137,10 +153,12 @@ const PanelMurid = ({ murid, kelasOpsi, kelasId, namaKelas, onKelas }) => {
 };
 PanelMurid.propTypes = {
   murid: PropTypes.object.isRequired, kelasOpsi: PropTypes.array.isRequired, kelasId: PropTypes.number, namaKelas: PropTypes.string, onKelas: PropTypes.func.isRequired,
+  kelasTetap: PropTypes.string, lengkap: PropTypes.bool,
 };
 
 const RincianKalender = ({
   tab, onTab, bulan, pekan, guru, kelas, murid, kelasId, onKelas, onLihatMurid,
+  daftarTab = RINCIAN, tanpaNamaGuru = false, atasGuru = null, catatanPekan, kelasTetap, kolomLengkap = false,
 }) => {
   const namaKelas = kelasId === null ? null : kelas.baris.find((k) => k.id === kelasId)?.kelas ?? null;
   const tabMurid = tab === 'murid';
@@ -153,7 +171,7 @@ const RincianKalender = ({
         </div>
       </div>
       <div className="lk-tabs lk-sm" role="tablist" aria-label="Rincian" onKeyDown={geserRadio}>
-        {RINCIAN.map((r) => (
+        {daftarTab.map((r) => (
           <button
             key={r.id}
             type="button"
@@ -170,10 +188,27 @@ const RincianKalender = ({
       </div>
       <div className="lk-tp2" id="lk-dp" role="tabpanel" aria-labelledby={`lk-t-${tab}`}>
         {tab === 'bulan' && <TabelBulan baris={bulan} />}
-        {tab === 'pekan' && <PanelPekan baris={pekan} />}
-        {tab === 'meng' && <Sumber sumber={guru}><PanelGuru baris={guru.baris} /></Sumber>}
-        {tab === 'kelas' && <Sumber sumber={kelas}><PanelKelas baris={kelas.baris} terpilih={kelasId} onLihat={onLihatMurid} /></Sumber>}
-        {tab === 'murid' && <PanelMurid murid={murid} kelasOpsi={kelas.baris} kelasId={kelasId} namaKelas={namaKelas} onKelas={onKelas} />}
+        {tab === 'pekan' && <PanelPekan baris={pekan} catatan={catatanPekan} />}
+        {tab === 'meng' && (
+          <>
+            {atasGuru}
+            <Sumber sumber={guru}><PanelGuru baris={guru.baris} milikSaya={tanpaNamaGuru} /></Sumber>
+          </>
+        )}
+        {tab === 'kelas' && (
+          <Sumber sumber={kelas}><PanelKelas baris={kelas.baris} terpilih={kelasId} onLihat={onLihatMurid} lengkap={kolomLengkap} /></Sumber>
+        )}
+        {tab === 'murid' && (
+          <PanelMurid
+            murid={murid}
+            kelasOpsi={kelas.baris}
+            kelasId={kelasId}
+            namaKelas={namaKelas}
+            onKelas={onKelas}
+            kelasTetap={kelasTetap}
+            lengkap={kolomLengkap}
+          />
+        )}
       </div>
     </section>
   );
@@ -190,6 +225,12 @@ RincianKalender.propTypes = {
   kelasId: PropTypes.number,
   onKelas: PropTypes.func.isRequired,
   onLihatMurid: PropTypes.func.isRequired,
+  daftarTab: PropTypes.array,
+  tanpaNamaGuru: PropTypes.bool,
+  atasGuru: PropTypes.node,
+  catatanPekan: PropTypes.string,
+  kelasTetap: PropTypes.string,
+  kolomLengkap: PropTypes.bool,
 };
 
 export default RincianKalender;
