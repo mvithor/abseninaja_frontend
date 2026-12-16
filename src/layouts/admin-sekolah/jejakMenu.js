@@ -1,8 +1,8 @@
 // Aturan murni menu bertingkat: jejak halaman, akordeon, dan hitungan yang naik ke induk. Tanpa React.
-import { AKAR_ADMIN, AKAR_KEPSEK, rapikanJalur } from '../../theme/admin/rute.js';
+import { AKAR_ADMIN, AKAR_GURU, AKAR_KEPSEK, rapikanJalur } from '../../theme/admin/rute.js';
 import { punyaRute } from './kelompokMenu.js';
 
-const BERANDA = new Set([AKAR_ADMIN, AKAR_KEPSEK]);
+const BERANDA = new Set([AKAR_ADMIN, AKAR_KEPSEK, AKAR_GURU]);
 
 /**
  * Simpul dari tingkat teratas sampai halaman pemilik `jalur`. Subhalaman (tambah, edit, rincian) menjadi milik menu
