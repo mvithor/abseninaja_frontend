@@ -283,6 +283,26 @@ describe('isi bagian guru', () => {
     h.bongkar();
   });
 
+  it('memilih ulang semester yang sedang terbuka tidak membuang rentang yang tampil di isian', async () => {
+    const h = pasang();
+    let pohon = await h.selesai();
+    pohon = await aksi(h, () => rincian(pohon).props.onTab('meng'));
+    const saring = () => rincian(pohon).props.atasGuru;
+    const RENTANG = { dari: '2026-12-01', sampai: '2026-12-05' };
+    pohon = await aksi(h, () => saring().props.onUbah(RENTANG));
+    const kunciIsian = saring().key;
+    pohon = await aksi(h, () => kontrol(pohon).props.onSemester('S1'));
+    // Isian hanya kosong bila dipasang ulang; kunci sama berarti rentang yang diterapkan harus tetap.
+    assert.equal(saring().key, kunciIsian);
+    assert.deepEqual(saring().props.rentang, RENTANG);
+    assert.equal(saring().props.total.jp_terjadwal, 60);
+    // Pindah ke semester lain tetap mengosongkannya.
+    pohon = await aksi(h, () => kontrol(pohon).props.onSemester('S2'));
+    pohon = await aksi(h, () => kontrol(pohon).props.onSemester('S1'));
+    assert.deepEqual(saring().props.rentang, { dari: '', sampai: '' });
+    h.bongkar();
+  });
+
   it('murid per halaman; halaman pertama tidak hilang dan tidak diminta ulang saat memuat lanjutan', async () => {
     const h = pasang();
     let pohon = await h.selesai();

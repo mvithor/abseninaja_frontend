@@ -191,6 +191,8 @@ export const LaporanKalenderPage = () => {
   };
 
   const pilihSemester = (id) => {
+    // Semester yang sedang terbuka tidak dimuat ulang, jadi isian rentang dan angkanya tetap sejalan.
+    if (id === idEfektif) return;
     const aktif = semuaSemester.find((s) => s.id === id)?.aktif === true;
     setSemesterId(aktif ? null : id);
     setTerpilih('');
