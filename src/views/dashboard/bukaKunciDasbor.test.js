@@ -1,5 +1,6 @@
 // Sambungan Minta buka kunci pada Dashboard guru (kartu Perlu ditindaklanjuti): tombol hanya bila server memuat
 // `permintaan_buka_kunci`, mengikuti perilaku halaman Perangkat Ajar, dan memakai dialog yang sama.
+// Juga tag Terlambat pada baris yang sama, dari penanda `terlambat` server.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
@@ -99,6 +100,29 @@ describe('kartu Perlu ditindaklanjuti: minta buka kunci', () => {
   it('tidak terkunci: tombol tetap Unggah', () => {
     const r = kartu(dok({ terkunci: false, deadline: NANTI }));
     assert.deepEqual(r.teksTombol, ['Unggah']);
+  });
+});
+
+describe('kartu Perlu ditindaklanjuti: tag Terlambat', () => {
+  it('penanda server terlambat: tag Terlambat berikon clk tanpa nada, sesudah status (rancangan gDocTag)', () => {
+    const r = kartu(dok({ terkunci: false, status: 'perlu_revisi', terlambat: true }));
+    assert.deepEqual(r.teksTag, ['Perlu Revisi', 'Terlambat']);
+    assert.equal(r.tag[1].ikon, 'clk');
+    assert.equal(r.tag[1].nada, undefined);
+  });
+
+  it('urutan dengan permintaan menunggu: status, Terlambat, Permintaan dikirim', () => {
+    const r = kartu(dok({ terlambat: true, permintaan_buka_kunci: minta('MENUNGGU') }));
+    assert.deepEqual(r.teksTag, ['Terkunci', 'Terlambat', 'Permintaan dikirim']);
+  });
+
+  it('server tanpa K11 tetap menampilkan Terlambat', () => {
+    assert.deepEqual(kartu(tanpaPenanda({ terlambat: true })).teksTag, ['Terkunci', 'Terlambat']);
+  });
+
+  it('tanpa penanda server tidak ada tag, walau tenggat sudah lewat (tidak dihitung di layar)', () => {
+    assert.deepEqual(kartu(dok({ terlambat: false })).teksTag, ['Terkunci']);
+    assert.deepEqual(kartu(dok()).teksTag, ['Terkunci']);
   });
 });
 

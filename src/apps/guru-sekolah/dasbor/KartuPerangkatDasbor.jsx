@@ -180,6 +180,7 @@ export const KartuTindak = ({ penugasanList, zona, hariIni, now, arsip = false, 
                 </span>
                 <span className="rt">
                   <TagGuru nada={rupa.nada} ikon={rupa.ikon} teks={LABEL_KATEGORI[kategori]} />
+                  {dokumen.terlambat && <TagGuru ikon="clk" teks="Terlambat" />}
                   {menungguKeputusan(dokumen) && <TagGuru ikon="snd" teks={LABEL_PERMINTAAN.MENUNGGU} />}
                   {bisaAksi && (
                     <button type="button" className="bt" onClick={() => onUnggah(penugasan, dokumen)}>
