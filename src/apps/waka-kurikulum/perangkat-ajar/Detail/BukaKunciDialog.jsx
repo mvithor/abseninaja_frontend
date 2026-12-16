@@ -1,5 +1,5 @@
 import Grid from '@mui/material/Grid';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
@@ -13,6 +13,7 @@ import {
 import { IconLockOpen } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import { KUNCI_ANTREAN } from '../PermintaanBukaKunci/antreanBukaKunci.js';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
 import { hmKeTanggal, jamKeHM } from 'src/components/forms/pemilih/formatPemilih';
@@ -150,6 +151,8 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const { guru, penugasan, dokumen } = target;
   const [error, setError] = useState('');
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu permintaan.
+  const mengirimRef = useRef(false);
 
   const mutation = useMutation({
     mutationKey: ['bukaKunciPerangkatAjar'],
@@ -162,13 +165,25 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
       if (data?.data?.id) gantiDokumenDiDetail(queryClient, data.data);
       else queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
       queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-list'] });
+      // Buka manual ikut memutuskan permintaan MENUNGGU dokumen ini (operasional.MD 70.4).
+      queryClient.invalidateQueries({ queryKey: [KUNCI_ANTREAN] });
       onSuccess(data?.msg || `Akses unggah ${dokumen.jenis?.label} dibuka`);
     },
     onError: (err) => {
-      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
+      if (isKonflik(err)) {
+        queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
+        queryClient.invalidateQueries({ queryKey: [KUNCI_ANTREAN] });
+      }
       setError(pesanGalat(err, 'Terjadi kesalahan saat membuka kunci'));
     },
+    onSettled: () => { mengirimRef.current = false; },
   });
+
+  const kirim = (badan) => {
+    if (mengirimRef.current) return;
+    mengirimRef.current = true;
+    mutation.mutate(badan);
+  };
 
   return (
     <DialogBatasBukaKunci
@@ -183,7 +198,7 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
       labelTombol="Buka Kunci"
       sibuk={mutation.isPending}
       galat={error}
-      onKirim={mutation.mutate}
+      onKirim={kirim}
       onGalat={setError}
       onClose={onClose}
     />

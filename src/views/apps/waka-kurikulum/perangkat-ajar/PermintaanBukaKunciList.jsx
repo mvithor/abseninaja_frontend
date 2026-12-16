@@ -65,8 +65,9 @@ const PermintaanBukaKunciList = () => {
   const daftar = antrean.data?.list || [];
   const daftarTampil = daftar.filter((butir) => cocokCari(butir, search));
 
-  // Luring: kueri ditahan tanpa galat. Tanpa ini tabel kosong terbaca sebagai "tidak ada permintaan".
-  const luring = antrean.fetchStatus === "paused" && !antrean.data;
+  // Luring: kueri ditahan tanpa galat. Tanpa ini tabel terbaca kosong, atau masih menampilkan data semester
+  // atau halaman sebelumnya (keepPreviousData).
+  const luring = antrean.fetchStatus === "paused" && (!antrean.data || antrean.isPlaceholderData);
   const galatMuat = antrean.isError || luring ? uraiGalatAntrean(antrean.error) : null;
 
   const bukaDialog = (buka) => (butir) => {
@@ -82,11 +83,13 @@ const PermintaanBukaKunciList = () => {
 
   const handleSelesai = (pesan) => {
     tutupDialog();
+    setError("");
     setSuccess(pesan);
   };
 
   const handleDitutup = (pesan) => {
     tutupDialog();
+    setSuccess("");
     setError(pesan);
   };
 

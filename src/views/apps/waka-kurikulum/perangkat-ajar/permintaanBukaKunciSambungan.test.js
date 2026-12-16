@@ -212,6 +212,8 @@ const mutasiNyata = (opsi) => ({
       opsi.onSuccess?.(await opsi.mutationFn(variabel), variabel);
     } catch (e) {
       opsi.onError?.(e, variabel);
+    } finally {
+      opsi.onSettled?.();
     }
   },
 });
@@ -351,25 +353,117 @@ describe('dialog tolak', () => {
   });
 });
 
+const pasangManual = (post = async () => ({ data: { msg: 'ok' } })) => {
+  const kiriman = [];
+  const dimuatUlang = [];
+  globalThis.__uji = {
+    post: (...a) => { kiriman.push(a); return post(); },
+    queryClient: { invalidateQueries: (o) => dimuatUlang.push(o.queryKey[0]), setQueriesData: () => {} },
+    useMutation: mutasiNyata,
+  };
+  let pohon;
+  renderDangkal(() => {
+    pohon = m.manual.default({
+      target: { guru: { nama: 'G' }, penugasan: { mapel: { nama: 'M' } }, dokumen: { id: 'd-9', jenis: { label: 'CP' } } },
+      timezone: 'Asia/Jakarta', onClose: () => {}, onSuccess: () => {},
+    });
+    return pohon;
+  });
+  return { kiriman, dimuatUlang, pohon: () => pohon };
+};
+
 describe('buka kunci manual sesudah dialog batas dibagi', () => {
   it('tetap POST ke rute dokumen', async () => {
-    const kiriman = [];
-    globalThis.__uji = {
-      post: async (...a) => { kiriman.push(a); return { data: { msg: 'ok' } }; },
-      queryClient: { invalidateQueries: () => {}, setQueriesData: () => {} },
-      useMutation: mutasiNyata,
-    };
-    let pohon;
-    renderDangkal(() => {
-      pohon = m.manual.default({
-        target: { guru: { nama: 'G' }, penugasan: { mapel: { nama: 'M' } }, dokumen: { id: 'd-9', jenis: { label: 'CP' } } },
-        timezone: 'Asia/Jakarta', onClose: () => {}, onSuccess: () => {},
-      });
-      return pohon;
-    });
-    komponen(pohon, 'DialogBatasBukaKunci')[0].props.onKirim(BADAN);
+    const { kiriman, pohon } = pasangManual();
+    komponen(pohon(), 'DialogBatasBukaKunci')[0].props.onKirim(BADAN);
     await tunggu();
     assert.deepEqual(kiriman, [['/api/v1/waka-kurikulum/perangkat-ajar/dokumen/d-9/buka-kunci', BADAN]]);
+  });
+});
+
+// Dua pemanggilan sinkron sebelum render berikutnya (klik ganda atau Enter dua kali).
+describe('klik ganda', () => {
+  const tertunda = () => {
+    let gagalkan;
+    return { janji: () => new Promise((_ok, gagal) => { gagalkan = gagal; }), gagal: (e) => gagalkan(e) };
+  };
+  const ujiDobel = async (kiriman, tekan, server) => {
+    tekan();
+    tekan();
+    await tunggu();
+    assert.equal(kiriman.length, 1);
+    server.gagal(galat(429));
+    await tunggu();
+    // Sesudah jawaban datang, boleh mengirim lagi.
+    tekan();
+    await tunggu();
+    assert.equal(kiriman.length, 2);
+  };
+
+  it('setujui hanya satu POST', async () => {
+    const server = tertunda();
+    const r = pasang(m.setujui, server.janji);
+    const { onKirim } = komponen(r.pohon(), 'DialogBatasBukaKunci')[0].props;
+    await ujiDobel(r.kiriman, () => onKirim(BADAN), server);
+  });
+
+  it('tolak hanya satu POST', async () => {
+    const server = tertunda();
+    const r = pasang(m.tolak, server.janji);
+    const { onKonfirmasi } = komponen(r.pohon(), 'DialogKonfirmasi')[0].props;
+    await ujiDobel(r.kiriman, () => onKonfirmasi(), server);
+  });
+
+  it('buka kunci manual hanya satu POST', async () => {
+    const server = tertunda();
+    const r = pasangManual(server.janji);
+    const { onKirim } = komponen(r.pohon(), 'DialogBatasBukaKunci')[0].props;
+    await ujiDobel(r.kiriman, () => onKirim(BADAN), server);
+  });
+});
+
+describe('buka kunci manual memuat ulang antrean', () => {
+  const kirim = async (post) => {
+    const r = pasangManual(post);
+    komponen(r.pohon(), 'DialogBatasBukaKunci')[0].props.onKirim(BADAN);
+    await tunggu();
+    return r.dimuatUlang;
+  };
+
+  it('sesudah berhasil', async () => {
+    assert.ok((await kirim(async () => ({ data: { msg: 'ok' } }))).includes('waka-permintaan-buka-kunci'));
+  });
+
+  it('pada 409, bukan pada galat lain', async () => {
+    assert.ok((await kirim(async () => { throw galat(409, { kode: 'PENUGASAN_BERPINDAH' }); })).includes('waka-permintaan-buka-kunci'));
+    assert.deepEqual(await kirim(async () => { throw galat(422); }), []);
+  });
+});
+
+describe('pesan halaman dan luring', () => {
+  it('sukses menghapus galat lama, galat menghapus sukses lama', () => {
+    const r = halaman({ data: { list: [butir(1)], total: 1 } });
+    r.tabel().onSetujui(butir(1));
+    r.render();
+    const { onSelesai, onDitutup } = r.satu('DialogSetujui');
+    onSelesai('Disetujui');
+    onDitutup('Sudah diputuskan');
+    r.render();
+    assert.deepEqual([r.satu('Alerts').error, r.satu('Alerts').success], ['Sudah diputuskan', '']);
+    onSelesai('Disetujui');
+    r.render();
+    assert.deepEqual([r.satu('Alerts').error, r.satu('Alerts').success], ['', 'Disetujui']);
+  });
+
+  it('luring saat ganti semester atau halaman: keadaan luring, bukan data lama', () => {
+    const r = halaman({ data: { list: [butir(1)], total: 1 }, kueri: { fetchStatus: 'paused', isPlaceholderData: true } });
+    assert.equal(r.tabel(), undefined);
+    assert.match(teksPohon(komponen(r.pohon(), 'Alert')[0]), /Sambungan terputus/);
+  });
+
+  it('luring saat memuat ulang latar halaman yang sama: data tetap tampil', () => {
+    const r = halaman({ data: { list: [butir(1)], total: 1 }, kueri: { fetchStatus: 'paused', isPlaceholderData: false } });
+    assert.equal(r.tabel().daftar.length, 1);
   });
 });
 
