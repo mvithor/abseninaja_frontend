@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dikoreksiLain, entriKirim, kecualikanKonflik, labelStatus, muridRoster, petaStatus, pilihanMurid, rencanaUbah, ringkasan,
-  saringEntri, sasaranJurnal, susunBeda, susunBlok,
+  entriKirim, kecualikanKonflik, labelStatus, muridRoster, petaStatus, pilihanMurid, rencanaUbah, ringkasan,
+  saringEntri, sasaranJurnal, selisihServer, susunBeda, susunBlok,
 } from './aturanAbsensi.js';
 
 const STATUS = [
@@ -99,7 +99,7 @@ describe('409 sudah berbeda', () => {
       konflik: [{ jadwal_pelajaran_id: 'j2', siswa_id: 'b', sebab: 'terisi' }],
       jamIds: ['j1', 'j2'], daftar: [baris(12), baris(3)], murid, draf: { b: { label: 'H' } }, peta: PETA,
     });
-    assert.deepEqual(beda, [{ id: 'b', nama: 'Murid B', harian: false, jam: [2], tersimpan: 'Sakit', isian: 'Hadir' }]);
+    assert.deepEqual(beda, [{ id: 'b', nama: 'Murid B', harian: false, jam: [{ ke: 2, nilai: 'Sakit' }], isian: 'Hadir' }]);
   });
 });
 
@@ -129,8 +129,9 @@ describe('ubah absensi tersimpan (semua jam satu blok)', () => {
 
   it('dikoreksi di tempat lain sejak dimuat: tidak ikut ditimpa', () => {
     const baru = susunBlok(['j1', 'j2'], [jam(2), jam(9)]);
-    assert.deepEqual(dikoreksiLain(blok, baru, { a: { label: 'S' } }, PETA), ['a']);
-    assert.deepEqual(dikoreksiLain(blok, blok, { a: { label: 'S' } }, PETA), []);
+    const ke = (id) => ['j1', 'j2'].indexOf(id) + 1;
+    assert.deepEqual(selisihServer(blok, baru, { a: { label: 'S' } }, PETA, ke).map((x) => x.id), ['a']);
+    assert.deepEqual(selisihServer(blok, blok, { a: { label: 'S' } }, PETA, ke), []);
   });
 });
 

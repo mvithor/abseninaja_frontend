@@ -103,8 +103,11 @@ export function kecualikanKonflik(lama, konflik) {
 
 export const saringEntri = (kecuali, jamId, entri) => entri.filter((e) => !kecuali[jamId]?.includes(kunciId(e.siswa_id)));
 
-/** Satu baris per murid yang berbeda: jam ke berapa, nilai tersimpan pada jam pertama yang berbeda, dan isian guru. */
-export function susunBeda({ konflik, jamIds, daftar, murid, draf, peta }) {
+const teksNilai = (status, catatan) => (catatan ? `${status}, catatan: ${catatan}` : status);
+const namaStatusId = (id, peta) => NAMA_STATUS[labelId(id, peta)] ?? peta.nama[String(id)] ?? '-';
+
+/** Satu baris per murid yang berbeda: nilai tersimpan tiap jam yang berbeda, dan isian guru. */
+export function susunBeda({ konflik, jamIds, daftar, murid, draf, peta, keJam = (id) => jamIds.indexOf(id) + 1 }) {
   const hasil = new Map();
   (Array.isArray(konflik) ? konflik : []).forEach((k) => {
     const m = murid.find((x) => kunciId(x.id) === kunciId(k.siswa_id));
@@ -113,21 +116,39 @@ export function susunBeda({ konflik, jamIds, daftar, murid, draf, peta }) {
     let butir = hasil.get(kunciId(k.siswa_id));
     if (!butir) {
       const label = m ? pilihanMurid(m, draf, peta) : null;
-      const simpan = baris?.status_kehadiran_id;
+      const isian = NAMA_STATUS[label] ?? peta.nama[String(m?.statusId)] ?? '-';
       butir = {
         id: m?.id ?? k.siswa_id,
         nama: m?.nama ?? baris?.nama ?? '-',
         harian: false,
         jam: [],
-        tersimpan: NAMA_STATUS[labelId(simpan, peta)] ?? peta.nama[String(simpan)] ?? '-',
-        isian: NAMA_STATUS[label] ?? peta.nama[String(m?.statusId)] ?? '-',
+        isian: teksNilai(isian, draf[m?.id]?.catatan?.trim()),
       };
       hasil.set(kunciId(k.siswa_id), butir);
     }
     if (k.sebab === 'harian') butir.harian = true;
-    if (urutan >= 0) butir.jam.push(urutan + 1);
+    if (urutan >= 0) butir.jam.push({ ke: keJam(k.jadwal_pelajaran_id), nilai: teksNilai(namaStatusId(baris?.status_kehadiran_id, peta), baris?.catatan) });
   });
   return [...hasil.values()];
+}
+
+/**
+ * Murid tidak hadir pada jam sasaran jurnal, menurut baris absensi jam itu (bukan jam pertama blok). null bila jam itu
+ * belum punya baris sama sekali.
+ */
+export function tidakHadirJam(murid, jamIds, peta, keJam) {
+  if (!murid.some((m) => m.baris?.some((b) => jamIds.includes(b.jam)))) return null;
+  return murid.flatMap((m) => {
+    const baris = (m.baris ?? []).filter((b) => jamIds.includes(b.jam));
+    const lain = baris.flatMap((b) => {
+      const l = labelId(b.statusId, peta);
+      return l && l !== 'H' ? [{ l, ke: keJam(b.jam) }] : [];
+    });
+    if (!lain.length) return [];
+    const seragam = lain.length === baris.length && new Set(lain.map((x) => x.l)).size === 1;
+    const status = seragam ? NAMA_STATUS[lain[0].l] : lain.map((x) => `${NAMA_STATUS[x.l]} jam ke ${x.ke}`).join(', ');
+    return [{ id: m.id, nama: m.nama, status }];
+  });
 }
 
 /** Menyatukan jawaban `id-list` semua jam satu blok. Nilai yang tampil dari jam pertama yang berisi baris murid itu. */
@@ -179,20 +200,102 @@ export function rencanaUbah(murid, draf, peta) {
   return { entries, terkunci, belumAda: [...belumAda] };
 }
 
-/** Murid pilihan guru yang barisnya berubah di server sejak dimuat dan kini tidak sama: mengirimnya akan menimpa. */
-export function dikoreksiLain(lama, baru, draf, peta) {
-  const sebelum = new Map(lama.flatMap((m) => m.baris).map((b) => [b.id, b]));
-  return baru.filter((m) => {
-    const d = draf[m.id];
-    if (!d) return false;
-    return m.baris.some((b) => {
-      const dulu = sebelum.get(b.id);
-      const statusBeda = Boolean(d.label) && (!dulu || String(dulu.statusId) !== String(b.statusId) || dulu.terkunci !== b.terkunci)
-        && (b.terkunci || labelId(b.statusId, peta) !== d.label);
-      const catatanBeda = d.catatan !== undefined && Boolean(dulu) && dulu.catatan !== b.catatan && b.catatan !== d.catatan.trim();
-      return statusBeda || catatanBeda;
+/**
+ * Nilai yang berubah di server sejak dimuat pada bidang yang akan diganti guru dan belum sama dengan pilihannya.
+ * Mengirimnya akan menimpa isian orang lain, jadi harus disetujui dulu. `lama` dan `baru` hasil `susunBlok`.
+ */
+export function selisihServer(lama, baru, draf, peta, keJam) {
+  const hasil = [];
+  Object.keys(draf).forEach((id) => {
+    const d = draf[id];
+    const dulu = lama.find((m) => String(m.id) === id);
+    const kini = baru.find((m) => String(m.id) === id);
+    const m = kini ?? dulu;
+    if (!m) return;
+    const jam = [];
+    const barisLama = new Map((dulu?.baris ?? []).map((b) => [b.jam, b]));
+    const barisBaru = new Map((kini?.baris ?? []).map((b) => [b.jam, b]));
+    new Set([...barisLama.keys(), ...barisBaru.keys()]).forEach((idJam) => {
+      const a = barisLama.get(idJam);
+      const b = barisBaru.get(idJam);
+      const statusBeda = Boolean(d.label)
+        && (!a || !b || a.id !== b.id || String(a.statusId) !== String(b.statusId) || a.terkunci !== b.terkunci)
+        && (!b || b.terkunci || String(b.statusId) !== String(peta.id[d.label]));
+      const catatanBeda = d.catatan !== undefined && Boolean(a) && Boolean(b) && a.catatan !== b.catatan
+        && String(b.catatan).trim() !== d.catatan.trim();
+      if (!statusBeda && !catatanBeda) return;
+      const tulis = (x) => (x ? teksNilai(namaStatusId(x.statusId, peta), catatanBeda ? x.catatan : '') : '-');
+      jam.push({ ke: keJam(idJam), dulu: tulis(a), kini: b?.terkunci ? 'Terkunci absensi harian' : tulis(b) });
     });
-  }).map((m) => m.id);
+    if (jam.length) hasil.push({ id: m.id, nama: m.nama, jam: jam.sort((x, y) => x.ke - y.ke) });
+  });
+  return hasil;
+}
+
+/**
+ * Entri PUT beserta `sebelumnya` (nilai yang dilihat guru, per murid). `sebelumnya` hanya memuat satu nilai per murid,
+ * jadi bila nilai antar jam berbeda, kiriman dipecah per jam. Jumlahnya mengikuti jumlah jam, bukan jumlah murid.
+ */
+export function kelompokKirim(entries, murid) {
+  const asal = new Map(murid.flatMap((m) => m.baris.map((b) => [b.id, { siswa: m.id, jam: b.jam, status: b.statusId }])));
+  const susun = (daftar) => {
+    const sebelum = new Map();
+    daftar.forEach((e) => {
+      const a = asal.get(e.absensi_mapel_id);
+      if (a && a.status != null) sebelum.set(a.siswa, a.status);
+    });
+    return { entries: daftar, sebelumnya: [...sebelum].map(([siswa_id, status_kehadiran_id]) => ({ siswa_id, status_kehadiran_id })) };
+  };
+  const nilai = new Map();
+  const bentrok = entries.some((e) => {
+    const a = asal.get(e.absensi_mapel_id);
+    if (!a) return false;
+    if (nilai.has(a.siswa)) return nilai.get(a.siswa) !== String(a.status);
+    nilai.set(a.siswa, String(a.status));
+    return false;
+  });
+  if (!bentrok) return [susun(entries)];
+  const perJam = new Map();
+  entries.forEach((e) => {
+    const jam = asal.get(e.absensi_mapel_id)?.jam;
+    perJam.set(jam, [...(perJam.get(jam) ?? []), e]);
+  });
+  return [...perJam.values()].map(susun);
+}
+
+/**
+ * Daftar murid menurut `id-list` terbaru: murid baru ditambahkan, yang tidak lagi ada di kelas dibuang, nilai yang
+ * sudah dimuat dipertahankan.
+ */
+export function gabungDaftar(murid, daftar) {
+  const terbaru = new Map();
+  daftar.forEach((d) => (d?.data ?? []).forEach((r) => {
+    const k = kunciId(r.siswa_id);
+    const lama = terbaru.get(k);
+    if (!lama || (!lama.absensi_mapel_id && r.absensi_mapel_id)) terbaru.set(k, { ...r, is_locked: Boolean(r.is_locked || lama?.is_locked) });
+  }));
+  const ada = new Set(murid.map((m) => kunciId(m.id)));
+  const baru = [...terbaru].filter(([k]) => !ada.has(k)).map(([, r]) => ({
+    id: r.siswa_id, nama: r.nama || '-', statusId: r.status_kehadiran_id ?? null, catatan: r.catatan ?? '', terkunci: Boolean(r.is_locked),
+  }));
+  return [...murid.filter((m) => terbaru.has(kunciId(m.id))), ...baru];
+}
+
+/** Pengecualian (jam, murid) hanya berlaku selama jam itu punya baris murid tersebut. */
+export function saringPengecualian(kecuali, jamIds, daftar) {
+  return Object.fromEntries(Object.entries(kecuali).map(([jam, ids]) => {
+    const berisi = new Set((daftar[jamIds.indexOf(jam)]?.data ?? []).filter((r) => r.absensi_mapel_id).map((r) => kunciId(r.siswa_id)));
+    return [jam, ids.filter((id) => berisi.has(id))];
+  }).filter(([, ids]) => ids.length));
+}
+
+/** Murid yang belum punya status pada jam yang akan ditulis dan belum berisi baris di jam itu. */
+export function belumLengkap({ murid, entri, jamIds, daftar, kecuali }) {
+  const punya = new Set(entri.map((e) => kunciId(e.siswa_id)));
+  return murid.filter((m) => !m.terkunci && !punya.has(kunciId(m.id)) && jamIds.some((jam, i) => (
+    !kecuali[jam]?.includes(kunciId(m.id))
+    && !(daftar[i]?.data ?? []).some((r) => kunciId(r.siswa_id) === kunciId(m.id) && r.absensi_mapel_id)
+  )));
 }
 
 /** Sasaran jurnal dari jam yang absensinya barusan ditulis server (sama dengan aplikasi ponsel). */

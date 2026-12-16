@@ -28,6 +28,7 @@ export function uraiGalat(galat) {
   }
   if (status === 409) {
     if (kode === 'ABSENSI_SUDAH_BERBEDA') return hasil('berbeda', dariServer, { konflik: data.konflik ?? [] });
+    if (kode === 'ABSENSI_BERBEDA') return hasil('usang', dariServer ?? 'Nilai tersimpan sudah berubah. Tidak ada yang disimpan.');
     if (kode === 'SISWA_TIDAK_AKTIF') return hasil('roster_berubah', PESAN.roster);
     if (kode === 'BLOK_LAMA_AMBIGU') return hasil('ditolak', PESAN.blokLama);
     if (!kode && /jurnal .*sudah diisi/i.test(dariServer ?? '')) return hasil('jurnal_ada');

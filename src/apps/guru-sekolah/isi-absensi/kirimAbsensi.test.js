@@ -90,16 +90,30 @@ describe('ubah absensi', () => {
     }
   });
 
-  it('satu PUT untuk semua jam, hanya yang disentuh', async () => {
-    const k = klien((m, _u, isi) => (m === 'get' ? barisJam(2, isi.jadwal_pelajaran_id === 'j1' ? 1 : 2) : { summary: { updated: 2, locked: 0 } }));
+  it('nilai sama antar jam: satu PUT, hanya yang disentuh, dengan nilai sebelumnya', async () => {
+    const jamKe = (n) => ({ data: barisJam(2, 1).data.map((r, i) => ({ ...r, absensi_mapel_id: `${n}-${i}` })) });
+    const k = klien((m, _u, isi) => (m === 'get' ? jamKe(isi.jadwal_pelajaran_id === 'j1' ? 1 : 2) : { summary: { updated: 2, locked: 0 } }));
     const lama = await muatBlok({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't' });
     k.minta.length = 0;
     const hasil = await simpanUbah({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't', murid: lama, draf: { s0: { label: 'S' } }, peta: PETA });
     assert.equal(hasil.jenis, 'tersimpan');
-    assert.equal(k.minta.length, 1);
-    assert.deepEqual(k.minta[0].isi.entries, [
-      { absensi_mapel_id: '1-0', status_kehadiran_id: 3 }, { absensi_mapel_id: '2-0', status_kehadiran_id: 3 },
-    ]);
+    const put = k.minta.filter((m) => m.metode === 'put');
+    assert.equal(put.length, 1);
+    assert.deepEqual(put[0].isi, {
+      entries: [{ absensi_mapel_id: '1-0', status_kehadiran_id: 3 }, { absensi_mapel_id: '2-0', status_kehadiran_id: 3 }],
+      sebelumnya: [{ siswa_id: 's0', status_kehadiran_id: 1 }],
+    });
+  });
+
+  it('nilai berbeda antar jam: PUT per jam; jumlahnya mengikuti jam, bukan murid', async () => {
+    for (const n of [2, 40]) {
+      const k = klien((m, _u, isi) => (m === 'get' ? barisJam(n, isi.jadwal_pelajaran_id === 'j1' ? 1 : 2) : { summary: {} }));
+      const lama = await muatBlok({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't' });
+      k.minta.length = 0;
+      const draf = Object.fromEntries(lama.map((x) => [x.id, { label: 'S' }]));
+      await simpanUbah({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't', murid: lama, draf, peta: PETA });
+      assert.deepEqual(k.minta.map((m) => m.metode), ['get', 'get', 'put', 'put']);
+    }
   });
 
   it('tanpa perubahan tidak mengirim apa pun', async () => {
@@ -108,18 +122,18 @@ describe('ubah absensi', () => {
     k.minta.length = 0;
     const hasil = await simpanUbah({ api: api(k), jamIds: ['j1'], tanggal: 't', murid: lama, draf: {}, peta: PETA });
     assert.equal(hasil.jenis, 'kosong');
-    assert.equal(k.minta.length, 0);
+    assert.equal(k.minta.filter((m) => m.metode === 'put').length, 0);
   });
 
-  it('sesudah simpan gagal: diperiksa ulang, baris yang berubah di tempat lain tidak ditimpa', async () => {
+  it('selalu dibaca ulang: baris yang berubah di tempat lain tidak ditimpa', async () => {
     let status = 1;
     const k = klien(() => barisJam(1, status));
     const lama = await muatBlok({ api: api(k), jamIds: ['j1'], tanggal: 't' });
     status = 2;
     k.minta.length = 0;
-    const hasil = await simpanUbah({ api: api(k), jamIds: ['j1'], tanggal: 't', murid: lama, draf: { s0: { label: 'S' } }, peta: PETA, periksa: true });
-    assert.equal(hasil.jenis, 'dikoreksi');
-    assert.deepEqual(hasil.ids, ['s0']);
+    const hasil = await simpanUbah({ api: api(k), jamIds: ['j1'], tanggal: 't', murid: lama, draf: { s0: { label: 'S' } }, peta: PETA });
+    assert.equal(hasil.jenis, 'selisih');
+    assert.deepEqual(hasil.selisih.map((x) => x.id), ['s0']);
     assert.equal(k.minta.filter((m) => m.metode === 'put').length, 0);
   });
 });

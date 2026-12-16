@@ -32,7 +32,7 @@ const halaman = ({ cari = '?sesi=j1', jadwal }) => {
 };
 
 describe('halaman Isi absensi', () => {
-  const siap = (blok) => ({ isFetchedAfterMount: true, data: { data: [blok], meta: { tanggal: '2026-12-16' } } });
+  const siap = (blok) => ({ isFetchedAfterMount: true, isSuccess: true, data: { data: [blok], meta: { tanggal: '2026-12-16' } } });
 
   it('sesi yang dipilih membuka formulir', () => {
     const pohon = halaman({ jadwal: siap(BLOK) });
@@ -43,7 +43,7 @@ describe('halaman Isi absensi', () => {
 
   it('server tanpa rute isian atau tanpa akses: keterangan lama', () => {
     const { jadwal_ids: _buang, ...lama } = BLOK;
-    for (const jadwal of [siap(lama), { isFetchedAfterMount: true, data: null }]) {
+    for (const jadwal of [siap(lama), { isFetchedAfterMount: true, isSuccess: true, data: null }]) {
       assert.equal(cariNama(halaman({ jadwal }), 'KeteranganPonsel') !== null, true);
     }
   });
@@ -149,7 +149,7 @@ describe('keadaan absensi', () => {
     assert.equal(kali, 1);
     assert.equal(r.a().mode, 'masuk');
     assert.deepEqual(r.a().draf, { a: { label: 'H' } });
-    assert.deepEqual(r.a().beda, [{ id: 'a', nama: 'Murid A', harian: false, jam: [2], tersimpan: 'Izin', isian: 'Hadir' }]);
+    assert.deepEqual(r.a().beda, [{ id: 'a', nama: 'Murid A', harian: false, jam: [{ ke: 2, nilai: 'Izin' }], isian: 'Hadir' }]);
     assert.match(r.a().hasil.pesan, /Tidak ada nilai yang ditimpa/);
   });
 });
@@ -187,7 +187,7 @@ describe('PanelAbsensi', () => {
   });
 
   it('daftar berbeda menggantikan tombol simpan dengan pilihan menyimpan murid lain', async () => {
-    const pohon = gambar(await dasar({ beda: [{ id: 'a', nama: 'Murid A', harian: true, jam: [1], tersimpan: 'Sakit', isian: 'Hadir' }] }));
+    const pohon = gambar(await dasar({ beda: [{ id: 'a', nama: 'Murid A', harian: true, jam: [{ ke: 1, nilai: 'Sakit' }], isian: 'Hadir' }] }));
     assert.match(teksPohon(pohon), /Murid A · jam ke 1: tersimpan Sakit, isian Hadir\. Terkunci absensi harian/);
     assert.equal(tombol(pohon, 'Simpan absensi').length, 0);
     assert.equal(tombol(pohon, 'Simpan murid lain').length, 1);

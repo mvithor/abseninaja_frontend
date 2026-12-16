@@ -9,7 +9,8 @@ export const buatApiIsi = (klien) => ({
   roster: (jadwal_pelajaran_id, tanggal) => badan(klien.get(`${ABSENSI}/roster`, { params: { jadwal_pelajaran_id, tanggal } })),
   idList: (jadwal_pelajaran_id, tanggal) => badan(klien.get(`${ABSENSI}/id-list`, { params: { jadwal_pelajaran_id, tanggal } })),
   submit: (isi) => badan(klien.post(`${ABSENSI}/submit`, isi)),
-  update: (entries) => badan(klien.put(`${ABSENSI}/update`, { entries })),
+  // `sebelumnya` opsional: server yang mendukung menolak 409 ABSENSI_BERBEDA tanpa menulis bila nilainya sudah berubah.
+  update: (entries, sebelumnya) => badan(klien.put(`${ABSENSI}/update`, { entries, ...(sebelumnya?.length ? { sebelumnya } : {}) })),
   pilihan: (params) => badan(klien.get(`${JURNAL}/pilihan`, { params })),
   jurnal: (id) => badan(klien.get(`${JURNAL}/${encodeURIComponent(id)}`)).then((d) => d?.data ?? null),
   kirimJurnal: (isi) => badan(klien.post(`${JURNAL}/submit`, isi)),

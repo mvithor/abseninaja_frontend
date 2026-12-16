@@ -1,12 +1,13 @@
 // Urutan permintaan simpan absensi. Jumlahnya mengikuti jumlah jam dalam satu blok, tidak pernah jumlah murid.
-import { dikoreksiLain, rencanaUbah, saringEntri, susunBlok } from './aturanAbsensi.js';
+import { kelompokKirim, rencanaUbah, saringEntri, selisihServer, susunBlok } from './aturanAbsensi.js';
 
 /**
- * Kiriman pertama: satu POST untuk satu blok. Sesudah 409 (`kecuali` terisi) dikirim per jam tanpa murid yang
- * berkonflik pada jam itu (operasional.MD 71.4). Galat membawa `tersimpan`: jam yang sudah diterima.
+ * Kiriman pertama: satu POST untuk satu blok, hanya bila `jamIds` memang seluruh blok (`utuh`). Sisanya, dan sesudah
+ * 409 (`kecuali` terisi), dikirim per jam tanpa murid yang berkonflik pada jam itu (operasional.MD 71.4). `ditolak`
+ * membawa jam yang bukan KBM; galat membawa `tersimpan`: jam yang sudah diterima.
  */
-export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali = {} }) {
-  if (Object.keys(kecuali).length === 0) {
+export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali = {}, utuh = true }) {
+  if (utuh && Object.keys(kecuali).length === 0) {
     const hasil = await api.submit({ jadwal_pelajaran_id: jadwalId, tanggal, apply_block: true, entries: entri });
     return { jam: hasil?.applied_to ?? [jadwalId], ditolak: [] };
   }
@@ -21,10 +22,10 @@ export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali
       jam.push(id);
     } catch (galat) {
       if (galat?.response?.data?.kode !== 'JAM_BUKAN_KBM') throw Object.assign(galat, { tersimpan: jam });
-      ditolak.push(galat);
+      ditolak.push(Object.assign(galat, { jam: id }));
     }
   }
-  if (jam.length === 0 && ditolak.length > 0) throw ditolak[0];
+  if (jam.length === 0 && ditolak.length > 0) throw Object.assign(ditolak[0], { ditolak });
   return { jam, ditolak };
 }
 
@@ -32,17 +33,29 @@ export const muatDaftarJam = ({ api, jamIds, tanggal }) => Promise.all(jamIds.ma
 
 export const muatBlok = async (opsi) => susunBlok(opsi.jamIds, await muatDaftarJam(opsi));
 
-/** `periksa`: simpan sebelumnya gagal, jadi baris dibaca ulang dan yang dikoreksi di tempat lain tidak dikirim. */
-export async function simpanUbah({ api, jamIds, tanggal, murid, draf, peta, periksa = false }) {
-  let kini = murid;
-  if (periksa) {
-    kini = await muatBlok({ api, jamIds, tanggal });
-    const ids = dikoreksiLain(murid, kini, draf, peta);
-    if (ids.length) return { jenis: 'dikoreksi', murid: kini, ids };
-  }
+/**
+ * Simpan ubah. Baris SELALU dibaca ulang lebih dulu: nilai yang berubah di tempat lain tidak ditimpa tanpa
+ * persetujuan, dan `sebelumnya` dikirim supaya server menolak perubahan yang terjadi di sela baca dan tulis.
+ */
+export async function simpanUbah({ api, jamIds, tanggal, murid, draf, peta, keJam = (id) => jamIds.indexOf(id) + 1 }) {
+  const kini = await muatBlok({ api, jamIds, tanggal });
+  const selisih = selisihServer(murid, kini, draf, peta, keJam);
+  if (selisih.length) return { jenis: 'selisih', murid: kini, selisih };
   const rencana = rencanaUbah(kini, draf, peta);
   if (rencana.belumAda.length) return { jenis: 'status_hilang', belumAda: rencana.belumAda };
-  if (rencana.entries.length === 0) return { jenis: 'kosong', terkunci: rencana.terkunci };
-  const hasil = await api.update(rencana.entries);
-  return { jenis: 'tersimpan', terkunci: rencana.terkunci + (hasil?.summary?.locked ?? 0) };
+  if (rencana.entries.length === 0) return { jenis: 'kosong', murid: kini, terkunci: rencana.terkunci };
+  let { terkunci } = rencana;
+  let ditolak = 0;
+  let terkirim = 0;
+  for (const kelompok of kelompokKirim(rencana.entries, kini)) {
+    try {
+      const hasil = await api.update(kelompok.entries, kelompok.sebelumnya);
+      terkunci += hasil?.summary?.locked ?? 0;
+      ditolak += hasil?.summary?.invalid ?? (hasil?.results ?? []).filter((r) => r.status === 'invalid').length;
+      terkirim += 1;
+    } catch (galat) {
+      throw Object.assign(galat, { sebagian: terkirim > 0, kini });
+    }
+  }
+  return { jenis: 'tersimpan', murid: kini, terkunci, ditolak };
 }

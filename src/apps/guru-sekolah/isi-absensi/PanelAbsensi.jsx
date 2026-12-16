@@ -40,10 +40,16 @@ const PanelAbsensi = ({ a }) => {
   const kata = cari.trim().toLowerCase();
   const tampil = kata ? a.murid.filter((m) => m.nama.toLowerCase().includes(kata)) : a.murid;
   const semuaDipilih = angka.total > 0 && angka.belum === 0 && angka.H === angka.total;
-  const terkunci = masuk && (a.ditahan || !a.peta.lengkap);
-  // Melengkapi jam yang kosong belum ada di web; tanpa keterangan, blok sebagian terisi terbaca sudah lengkap.
+  const bacaSaja = Boolean(a.bacaSaja);
+  const terkunci = bacaSaja || (masuk && Boolean(a.ditahan || !a.peta.lengkap || a.tertutupKarena));
+  const keJam = a.keJam ?? ((id) => a.jamIds.indexOf(id) + 1);
+  // Jam tanpa baris absensi disebut, supaya blok sebagian terisi tidak terbaca sudah lengkap.
   const jamKosong = masuk || angka.total === 0 ? []
-    : a.jamIds.flatMap((jam, i) => (a.murid.some((m) => m.baris?.some((b) => b.jam === jam)) ? [] : [i + 1]));
+    : a.jamIds.filter((id) => !a.murid.some((m) => m.baris?.some((b) => b.jam === id)));
+  const dapatDilengkapi = bacaSaja ? [] : jamKosong.filter((id) => a.jam?.find((j) => j.id === id)?.bisa);
+  const tertutup = jamKosong.filter((id) => !dapatDilengkapi.includes(id));
+  const sebagianTerisi = masuk && Boolean(a.jam?.some((j) => j.absensi));
+  const daftarKe = (ids) => ids.map(keJam).join(', ');
 
   return (
     <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
@@ -55,8 +61,21 @@ const PanelAbsensi = ({ a }) => {
         <div className="gp-note mute" role="status"><p>Status H, I, S, dan TK belum lengkap di master status. Hubungi admin sekolah.</p></div>
       )}
 
-      {jamKosong.length > 0 && (
-        <div className="gp-note mute" role="status"><p>{`Jam ke ${jamKosong.join(', ')} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
+      {masuk && a.tertutupKarena && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
+      {sebagianTerisi && !a.tertutupKarena && (
+        <div className="gp-note mute ia-lengkapi" role="status">
+          <p>{`Mengisi jam ke ${daftarKe(a.sasaran)} saja. Jam yang sudah berisi tidak berubah.`}</p>
+          <button type="button" className="bt" disabled={a.mengirim || a.kotor} onClick={() => a.gantiMode('ubah')}>Lihat jam yang sudah diisi</button>
+        </div>
+      )}
+      {dapatDilengkapi.length > 0 && (
+        <div className="gp-note mute ia-lengkapi" role="status">
+          <p>{`Jam ke ${daftarKe(dapatDilengkapi)} belum berisi absensi.`}</p>
+          <button type="button" className="bt" disabled={a.mengirim || a.kotor} onClick={() => a.gantiMode('masuk')}>{`Lengkapi jam ke ${daftarKe(dapatDilengkapi)}`}</button>
+        </div>
+      )}
+      {tertutup.length > 0 && (
+        <div className="gp-note mute" role="status"><p>{`Jam ke ${daftarKe(tertutup)} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
       )}
 
       {angka.total === 0 && <div className="kx-ok"><b>Belum ada murid</b><span>Daftar murid kelas ini kosong.</span></div>}
@@ -72,7 +91,7 @@ const PanelAbsensi = ({ a }) => {
               <IkonGuru nama="search" s={16} w={2} />
               <input className="inp" type="search" placeholder="Cari nama murid" aria-label="Cari nama murid" value={cari} onChange={(e) => setCari(e.target.value)} />
             </label>
-            {masuk && (
+            {masuk && !terkunci && (
               <button type="button" className="bt" disabled={a.mengirim} onClick={() => a.semuaHadir(semuaDipilih)}>
                 {semuaDipilih ? 'Kosongkan pilihan' : 'Tandai semua hadir'}
               </button>
@@ -96,7 +115,7 @@ const PanelAbsensi = ({ a }) => {
                       {STATUS_PILIH.map((l) => (
                         <button
                           key={l} type="button" className={`ia-${l}`} aria-pressed={label === l} aria-label={NAMA_STATUS[l]}
-                          disabled={m.terkunci || a.mengirim} onClick={() => a.pilih(m, l)}
+                          disabled={m.terkunci || a.mengirim || bacaSaja} onClick={() => a.pilih(m, l)}
                         >
                           {l}
                         </button>
@@ -111,7 +130,7 @@ const PanelAbsensi = ({ a }) => {
                   {!m.terkunci && (bukaCatatan[m.id] || catatan) && (
                     <input
                       className="inp ia-cat" type="text" aria-label={`Catatan ${m.nama}`} placeholder="Catatan untuk murid ini" value={catatan}
-                      disabled={a.mengirim} onChange={(e) => a.tulisCatatan(m, e.target.value)}
+                      disabled={a.mengirim || bacaSaja} onChange={(e) => a.tulisCatatan(m, e.target.value)}
                     />
                   )}
                   {m.terkunci && catatan && <p className="ia-ket">{catatan}</p>}
@@ -130,18 +149,32 @@ const PanelAbsensi = ({ a }) => {
             {a.beda.map((b) => (
               <li key={b.id}>
                 <b>{b.nama}</b>
-                {b.jam.length > 0 && ` · jam ke ${b.jam.join(', ')}`}: tersimpan {b.tersimpan}, isian {b.isian}.
+                {` · ${b.jam.map((j) => `jam ke ${j.ke}: tersimpan ${j.nilai}`).join('; ')}`}, isian {b.isian}.
                 {b.harian && ' Terkunci absensi harian, tidak dapat diganti.'}
               </li>
             ))}
           </ul>
-          <button type="button" className="bt" disabled={a.mengirim || sisa > 0} onClick={a.simpanSisanya}>Simpan murid lain</button>
+          <button type="button" className="bt" disabled={a.mengirim || sisa > 0 || bacaSaja} onClick={a.simpanSisanya}>Simpan murid lain</button>
+        </div>
+      )}
+
+      {a.selisih && (
+        <div className="kx-er ia-beda" role="alert">
+          <div><b>Sudah diubah di tempat lain</b>Nilai yang akan diganti:</div>
+          <ul>
+            {a.selisih.map((s) => (
+              <li key={s.id}>
+                <b>{s.nama}</b>
+                {s.jam.map((j) => ` · jam ke ${j.ke}: dulu ${j.dulu}, sekarang ${j.kini}`).join('')}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       <PesanSimpan hasil={a.hasil} />
 
-      {angka.total > 0 && (
+      {angka.total > 0 && !bacaSaja && (
         <div className="ia-kaki">
           {!masuk && a.kotor && (
             <button type="button" className="btn-t" disabled={a.mengirim} onClick={a.batalkan}>Batalkan perubahan</button>
@@ -151,7 +184,7 @@ const PanelAbsensi = ({ a }) => {
               type="button" className="btn-p" disabled={a.mengirim || sisa > 0 || terkunci || (!masuk && !a.kotor)}
               onClick={masuk ? a.kirimPertama : a.simpanPerubahan}
             >
-              {a.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : masuk ? 'Simpan absensi' : 'Simpan perubahan'}
+              {a.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : masuk ? 'Simpan absensi' : a.selisih ? 'Ganti dan simpan' : 'Simpan perubahan'}
             </button>
           )}
         </div>
