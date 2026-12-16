@@ -233,7 +233,7 @@ describe('tujuan dari notifikasi (?dokumen=)', () => {
       },
       perangkat: {
         penugasanList: [penugasan([dok()])], lampiranWord: false, finalisasi: false, isLoading: false, isFetching: false,
-        isError: false, error: null, refetch: () => {}, dataUpdatedAt: 1, errorUpdatedAt: 0, ...perangkat,
+        isPending: false, isPaused: false, isError: false, error: null, refetch: () => {}, dataUpdatedAt: 1, errorUpdatedAt: 0, ...perangkat,
       },
       queryClient: { invalidateQueries: () => {} },
       useMutation: () => ({ mutate: () => {} }),
@@ -258,8 +258,21 @@ describe('tujuan dari notifikasi (?dokumen=)', () => {
     assert.deepEqual(r.pindah, BERSIH);
   });
 
-  it('daftar masih dimuat: tujuan ditahan, tidak dibuang', () => {
-    for (const perangkat of [{ isLoading: true, penugasanList: [] }, { isFetching: true, penugasanList: [] }]) {
+  it('hanya ?dokumen= yang dibuang; semester dan parameter lain tetap', () => {
+    for (const search of ['?semester=s-arsip&dokumen=d-cp', '?dokumen=d-cp&semester=s-arsip']) {
+      assert.deepEqual(buka(search).pindah, [['/dashboard/guru-sekolah/perangkat-ajar?semester=s-arsip', { replace: true }]]);
+    }
+  });
+
+  it('daftar belum dijawab server (juga saat luring): tujuan ditahan, tidak dibuang', () => {
+    for (const perangkat of [
+      { isLoading: true, isPending: true, penugasanList: [] },
+      // Luring tanpa cache: TanStack v5 pending dan terjeda, bukan loading.
+      { isPending: true, isPaused: true, penugasanList: [] },
+      { isFetching: true, penugasanList: [] },
+      // Luring dengan cache lama yang belum memuat dokumennya.
+      { isPaused: true, penugasanList: [] },
+    ]) {
       assert.deepEqual(buka('?dokumen=d-cp', perangkat).pindah, []);
     }
   });

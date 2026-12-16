@@ -83,7 +83,8 @@ const PerangkatAjarSaya = () => {
     options: semesterOptions, semesterId, setSemesterId, semesterTerpilih, isArsip, isLoading: semesterMemuat,
   } = useSemesterTerpilih(GURU_API);
   const {
-    penugasanList, lampiranWord, finalisasi, isLoading, isFetching, isError, error, refetch, dataUpdatedAt, errorUpdatedAt,
+    penugasanList, lampiranWord, finalisasi, isLoading, isPending, isFetching, isPaused, isError, error, refetch,
+    dataUpdatedAt, errorUpdatedAt,
   } = usePerangkatSaya(semesterId, { refetchOnWindowFocus: false });
 
   const now = useMemo(() => new Date(), [dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,18 +96,21 @@ const PerangkatAjarSaya = () => {
   const semesterLabel = semesterTerpilih ? labelSemester(semesterTerpilih) : '';
   const bisaFinalisasi = finalisasi && !isArsip;
 
-  // Tautan notifikasi membawa ?dokumen=: kartunya dibuka sekali sesudah daftar ada. Dokumen yang tidak ada lagi: cukup
-  // halamannya.
+  // Tautan notifikasi membawa ?dokumen=: kartunya dibuka sekali sesudah daftar dijawab server (isPending, bukan isLoading:
+  // saat luring kueri terjeda). Dokumen yang tidak ada lagi: cukup halamannya. Parameter lain (semester) dipertahankan.
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const dokumenTujuan = new URLSearchParams(search).get('dokumen');
   useEffect(() => {
-    if (!dokumenTujuan || !semesterId || isLoading || isError) return;
+    if (!dokumenTujuan || !semesterId || isPending || isError) return;
     const penugasan = penugasanList.find((p) => p.dokumen?.some((d) => d.id === dokumenTujuan));
-    if (!penugasan && isFetching) return;
+    if (!penugasan && (isFetching || isPaused)) return;
     if (penugasan) setSheet({ penugasanId: penugasan.id, dokumenId: dokumenTujuan });
-    navigate(pathname, { replace: true });
-  }, [dokumenTujuan, semesterId, isLoading, isFetching, isError, penugasanList, pathname, navigate]);
+    const sisa = new URLSearchParams(search);
+    sisa.delete('dokumen');
+    const teks = sisa.toString();
+    navigate(teks ? `${pathname}?${teks}` : pathname, { replace: true });
+  }, [dokumenTujuan, semesterId, isPending, isFetching, isPaused, isError, penugasanList, pathname, search, navigate]);
 
   const pilihanSemester = semesterOptions.map((s) => ({ nilai: s.id, teks: labelOpsiSemester(s), dipilih: s.id === semesterId }));
   const teksSemester = pilihanSemester.find((o) => o.dipilih)?.teks ?? 'Pilih semester';
