@@ -1,6 +1,7 @@
 // Jadwal mengajar hari ini pada Dashboard guru. Keadaan sesi HANYA dari bidang `keadaan` server (jam peramban tidak
 // dipakai). Kontrak: operasional.MD backend bagian 69.
 import { adalahYMD } from '../../agenda-akademik/aturanAgenda.js';
+import { jamBlok } from '../isi-absensi/aturanJam.js';
 import { titikJam } from './presensiDasbor.js';
 import { tanggalPanjang, tanggalSingkat } from './ringkasDasbor.js';
 
@@ -48,6 +49,10 @@ export const bolehIsiBlok = (b) => KEADAAN_BISA_ISI.includes(b?.keadaan) && !b.i
 
 /** Teks tombol menurut 71.4; `null` = tanpa tombol. Keadaan hanya dari server. */
 const aksiBlok = (b) => {
+  // Tanda terisi blok bernilai benar bila satu jam saja berisi; jam yang kosong tidak boleh tersembunyi di baliknya.
+  const jam = b.izin_guru ? null : jamBlok(b);
+  if (jam?.some((j) => j.absensi) && jam.some((j) => !j.absensi && j.bisa)) return 'Lengkapi absensi';
+  if (jam?.some((j) => j.jurnalId) && jam.some((j) => !j.jurnalId && j.bisa)) return 'Lengkapi jurnal';
   if (bolehIsiBlok(b) && !b.absensi_sudah_diisi) return 'Isi absensi';
   if (bolehIsiBlok(b) && !b.jurnal_sudah_diisi) return 'Isi jurnal';
   if (b.keadaan === 'akan_datang' || (!b.absensi_sudah_diisi && !b.jurnal_sudah_diisi)) return null;
@@ -60,7 +65,9 @@ export const susunJadwal = (isi, hariIni) => {
     mulai: titikJam(b.jam_mulai) ?? '-',
     selesai: titikJam(b.jam_selesai) ?? '-',
     judul: `${b.mapel || '-'} · ${b.kelas || '-'}`,
-    absensi: `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
+    absensi: jamBlok(b)?.some((j) => j.absensi) && jamBlok(b).some((j) => !j.absensi)
+      ? 'Absensi kelas baru sebagian diisi'
+      : `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
     tag: TAG[b.keadaan] ?? null,
     // Server lama (tanpa rute isian): tombol tetap ada dan hanya memunculkan keterangan.
     ...(Array.isArray(b.jadwal_ids)
