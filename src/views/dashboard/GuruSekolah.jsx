@@ -1,7 +1,7 @@
 // Dashboard guru menurut rancangan guru.html: Presensi hari ini (lokasi) dengan kalender kehadiran, Jadwal mengajar hari ini,
 // Agenda terdekat, Perangkat ajar saya, Tenggat mendatang, Persetujuan Waka, dan Perlu ditindaklanjuti. Jumlah permintaan tetap
 // (semester, perangkat ajar, hari ini, riwayat bulan, jadwal, agenda), tidak naik mengikuti jumlah penugasan atau dokumen.
-// Belum ada di backend dan sengaja tidak ditampilkan: Minta buka kunci (K11).
+// Minta buka kunci (K11) memakai dialog halaman Perangkat Ajar dan hanya tampil bila server mendukungnya.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -15,6 +15,7 @@ import 'src/apps/kepala-sekolah/desain/ph.css';
 import 'src/apps/kepala-sekolah/desain/pm.css';
 import 'src/apps/guru-sekolah/desain/guru.css';
 import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog';
+import DialogMintaBukaKunci from 'src/apps/guru-sekolah/perangkat-ajar/DialogMintaBukaKunci';
 import KartuAgendaDasbor from 'src/apps/guru-sekolah/dasbor/KartuAgendaDasbor';
 import {
   KartuPerangkatSaya, KartuPersetujuan, KartuTenggat, KartuTindak,
@@ -71,9 +72,10 @@ const DashboardGuruSekolah = () => {
   const zona = useSchoolTimezone();
   const [info, setInfo] = useState('');
   const [targetUnggah, setTargetUnggah] = useState(null);
+  const [targetKunci, setTargetKunci] = useState(null);
 
   const {
-    options: semesterOptions, semesterId, semesterTerpilih, isLoading: semesterMemuat, isError: semesterGalat, error: semesterError,
+    options: semesterOptions, semesterId, semesterTerpilih, isArsip, isLoading: semesterMemuat, isError: semesterGalat, error: semesterError,
     refetch: ulangSemester,
   } = useSemesterTerpilih(GURU_API);
   const {
@@ -103,7 +105,8 @@ const DashboardGuruSekolah = () => {
   const semesterLabel = semesterTerpilih ? labelSemester(semesterTerpilih) : '';
 
   const kePerangkat = () => navigate(`${URL_PERANGKAT_AJAR}${semesterId ? `?semester=${semesterId}` : ''}`);
-  const sesudahUnggah = (pesan) => { setTargetUnggah(null); setInfo(pesan); setTimeout(() => setInfo(''), 6000); };
+  const kabarkan = (pesan) => { setInfo(pesan); setTimeout(() => setInfo(''), 6000); };
+  const sesudahUnggah = (pesan) => { setTargetUnggah(null); kabarkan(pesan); };
 
   let perangkat;
   if (semesterMemuat || (isLoading && !isError)) {
@@ -143,7 +146,15 @@ const DashboardGuruSekolah = () => {
             <KartuPersetujuan hitungan={hitungan} />
           </div>
         </div>
-        <KartuTindak penugasanList={penugasanList} zona={zona} hariIni={hariIni} now={now} onUnggah={(penugasan, dokumen) => setTargetUnggah({ penugasan, dokumen })} />
+        <KartuTindak
+          penugasanList={penugasanList}
+          zona={zona}
+          hariIni={hariIni}
+          now={now}
+          arsip={isArsip}
+          onUnggah={(penugasan, dokumen) => setTargetUnggah({ penugasan, dokumen })}
+          onMinta={(penugasan, dokumen) => setTargetKunci({ penugasan, dokumen })}
+        />
       </>
     );
   }
@@ -186,6 +197,15 @@ const DashboardGuruSekolah = () => {
           draf={finalisasi}
           onClose={() => setTargetUnggah(null)}
           onSuccess={sesudahUnggah}
+        />
+      )}
+      {targetKunci && (
+        <DialogMintaBukaKunci
+          key={targetKunci.dokumen.id}
+          target={targetKunci}
+          timezone={zona}
+          onClose={() => setTargetKunci(null)}
+          onSelesai={(pesan) => { setTargetKunci(null); kabarkan(pesan); }}
         />
       )}
     </HalamanKepsek>

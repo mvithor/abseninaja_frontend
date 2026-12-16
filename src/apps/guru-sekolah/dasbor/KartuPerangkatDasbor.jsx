@@ -1,10 +1,12 @@
 // Kartu perangkat ajar pada Dashboard guru: Perangkat ajar saya, Tenggat mendatang, Persetujuan Waka, dan Perlu ditindaklanjuti.
-// Semua angka dari modul hitungan bersama (hitunganPerangkat dan ringkasDasbor). Minta buka kunci belum ada di backend (K11):
-// dokumen terkunci hanya diberi tag Terkunci, tanpa tombol.
+// Semua angka dari modul hitungan bersama (hitunganPerangkat dan ringkasDasbor). Minta buka kunci (K11) memakai aturan yang
+// sama dengan halaman Perangkat Ajar (permintaanBukaKunci): tanpa kunci `permintaan_buka_kunci`, dokumen terkunci hanya
+// diberi tag Terkunci.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { statusUnggah } from 'src/components/perangkat-ajar/perangkatAjarConfig';
-import { KATEGORI, LABEL_KATEGORI, kategoriDokumen } from 'src/components/perangkat-ajar/statusGuru';
+import { bisaMintaBukaKunci, catatanPermintaan, menungguKeputusan } from 'src/components/perangkat-ajar/permintaanBukaKunci';
+import { KATEGORI, LABEL_KATEGORI, LABEL_PERMINTAAN, kategoriDokumen } from 'src/components/perangkat-ajar/statusGuru';
 import { tanggalDiZona, jamDiZona, labelZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
@@ -138,7 +140,7 @@ KartuPersetujuan.propTypes = { hitungan: PropTypes.object.isRequired };
 
 const BATAS_TAMPIL = 5;
 
-export const KartuTindak = ({ penugasanList, zona, hariIni, now, onUnggah }) => {
+export const KartuTindak = ({ penugasanList, zona, hariIni, now, arsip = false, onUnggah, onMinta }) => {
   const [f, setF] = useState('tindak');
   const [semua, setSemua] = useState(false);
   const c = hitungKelompok(penugasanList);
@@ -162,6 +164,8 @@ export const KartuTindak = ({ penugasanList, zona, hariIni, now, onUnggah }) => 
             const tgl = dokumen.deadline ? tanggalDiZona(dokumen.deadline, zona) : null;
             const lewat = tgl && tgl < hariIni && (kelompok === 'bel' || kelompok === 'per');
             const bisaAksi = statusUnggah(dokumen, now).bisaUnggah && (kelompok === 'bel' || kelompok === 'per');
+            const bisaMinta = bisaMintaBukaKunci(dokumen, now, { arsip });
+            const hasilMinta = arsip ? '' : catatanPermintaan(dokumen, now);
             return (
               <li key={dokumen.id}>
                 <TiGuru nama="doc" s={18} />
@@ -172,13 +176,18 @@ export const KartuTindak = ({ penugasanList, zona, hariIni, now, onUnggah }) => 
                     {tgl ? (<>{`tenggat ${tanggalTerpendek(tgl)} (`}<span className={lewat ? 'late' : undefined}>{relatifHari(tgl, hariIni)}</span>)</>) : 'tenggat belum diatur'}
                   </small>
                   {kelompok === 'per' && dokumen.feedback_terakhir?.catatan && <small className="cat">Catatan Waka: {dokumen.feedback_terakhir.catatan}</small>}
+                  {hasilMinta && <small className="cat">{hasilMinta}</small>}
                 </span>
                 <span className="rt">
                   <TagGuru nada={rupa.nada} ikon={rupa.ikon} teks={LABEL_KATEGORI[kategori]} />
+                  {menungguKeputusan(dokumen) && <TagGuru ikon="snd" teks={LABEL_PERMINTAAN.MENUNGGU} />}
                   {bisaAksi && (
                     <button type="button" className="bt" onClick={() => onUnggah(penugasan, dokumen)}>
                       {kelompok === 'per' ? 'Perbaiki' : 'Unggah'}
                     </button>
+                  )}
+                  {bisaMinta && (
+                    <button type="button" className="bt" onClick={() => onMinta(penugasan, dokumen)}>Minta buka kunci</button>
                   )}
                 </span>
               </li>
@@ -197,5 +206,6 @@ export const KartuTindak = ({ penugasanList, zona, hariIni, now, onUnggah }) => 
 };
 KartuTindak.propTypes = {
   penugasanList: PropTypes.array.isRequired, zona: PropTypes.string.isRequired, hariIni: PropTypes.string.isRequired,
-  now: PropTypes.instanceOf(Date).isRequired, onUnggah: PropTypes.func.isRequired,
+  now: PropTypes.instanceOf(Date).isRequired, arsip: PropTypes.bool, onUnggah: PropTypes.func.isRequired,
+  onMinta: PropTypes.func.isRequired,
 };
