@@ -382,8 +382,9 @@ describe('halaman kepala sekolah berdiri sendiri', () => {
     assert.doesNotMatch(isi, /admin-sekolah|waka-kurikulum|\/guru\//);
   });
 
-  it('halaman admin, waka, dan guru tetap membungkus HalamanLaporanKalender untuk perannya sendiri, dan komponen kepala sekolah tidak mengimpor modul bersama yang mengubahnya', () => {
-    const peran = { 'admin-sekolah': 'admin-sekolah', 'waka-kurikulum': 'waka-kurikulum', 'guru-sekolah': 'guru' };
+  it('halaman admin dan waka tetap membungkus HalamanLaporanKalender untuk perannya sendiri, dan komponen kepala sekolah tidak mengimpor modul bersama yang mengubahnya', () => {
+    // Portal guru memakai susunan baru sendiri (laporanKalenderGuru.test.js), dengan halaman lama sebagai cadangan.
+    const peran = { 'admin-sekolah': 'admin-sekolah', 'waka-kurikulum': 'waka-kurikulum' };
     Object.entries(peran).forEach(([folder, nilai]) => {
       const isi = baca(`views/apps/${folder}/LaporanKalenderPage.jsx`);
       assert.match(isi, /import HalamanLaporanKalender from 'src\/apps\/agenda-akademik\/HalamanLaporanKalender'/, folder);

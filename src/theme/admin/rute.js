@@ -72,10 +72,10 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
   const rapi = rapikanJalur(jalur);
   return AKAR_PORTAL_GURU.some((akar) => diBawah(rapi, akar));
 };
-/** Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, dan Presensi. Halaman lain berisi lama. */
+/** Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, dan Laporan Kalender. Halaman lain berisi lama. */
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
   AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, AKAR_GURU_ARSIP,
-  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`,
+  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, `${AKAR_GURU}/laporan-kalender`,
 ]);
 export const pakaiIsiDesainGuru = (jalur) => RUTE_ISI_DESAIN_GURU.includes(rapikanJalur(jalur));
 

@@ -45,12 +45,12 @@ describe('penentuan kerangka', () => {
     }
   });
 
-  it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, dan Presensi', () => {
-    for (const jalur of [GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`]) {
+  it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, Presensi, dan Laporan Kalender', () => {
+    for (const jalur of [GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`, `${GURU}/laporan-kalender`]) {
       assert.equal(pakaiIsiDesainGuru(jalur), true, jalur);
     }
     for (const jalur of [
-      `${GURU}/laporan-kalender`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`, `${GURU}/perangkat-ajar/lain`, `${GURU}/arsip/lain`,
+      `${GURU}/laporan-kalender/lain`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`, `${GURU}/perangkat-ajar/lain`, `${GURU}/arsip/lain`,
       LAD, `${LAD}/kelas/3`, `${LAD}/profil`, `${PRESENSI}/lain`, '/dashboard/kepala-sekolah', `${ARSIP}/lain`,
     ]) {
       assert.equal(pakaiIsiDesainGuru(jalur), false, jalur);
@@ -250,8 +250,8 @@ describe('kerangka guru', () => {
 
   it('isi bertema admin dan berlatar kertas hanya di halaman berdesain; lainnya tampil seperti semula', () => {
     for (const [jalur, desain] of [
-      [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true], [PRESENSI, true], [`${PRESENSI}/riwayat`, true],
-      [`${GURU}/laporan-kalender`, false], [`${GURU}/pengumuman`, false], [LAD, false], [`${LAD}/profil`, false],
+      [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true], [PRESENSI, true], [`${PRESENSI}/riwayat`, true], [`${GURU}/laporan-kalender`, true],
+      [`${GURU}/pengumuman`, false], [LAD, false], [`${LAD}/profil`, false],
     ]) {
       const { utama, isi } = gambar(jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
