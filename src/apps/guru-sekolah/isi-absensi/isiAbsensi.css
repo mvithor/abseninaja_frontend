@@ -21,6 +21,7 @@
 .kp .ia-cat,.kp .ia-daftar .ia-ket{grid-column:1/-1}
 .kp .ia-ket{margin:0;font-size:14px;line-height:1.5;color:var(--t5)}
 .kp .ia-beda{margin-top:16px}
+.kp .ia-beda li b{display:inline}
 .kp .ia-beda ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
 .kp .ia-pesan{margin-top:16px}
 .kp .ia-kaki{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px;padding:12px 0;position:sticky;bottom:0;z-index:2;background:var(--kp)}

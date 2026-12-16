@@ -140,8 +140,8 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal }) => {
         buka={tahan.ditahan} onTutup={tahan.tetap} judul="Tinggalkan isian?" keterangan="Isian yang belum dikirim akan hilang."
         kaki={(
           <>
-            <button type="button" className="btn-s" onClick={tahan.tetap}>Tetap di sini</button>
-            <button type="button" className="btn-p" onClick={tahan.tinggalkan}>Tinggalkan</button>
+            <button type="button" className="btn-s" onClick={tahan.tinggalkan}>Tinggalkan</button>
+            <button type="button" className="btn-p" onClick={tahan.tetap}>Tetap di sini</button>
           </>
         )}
       />
