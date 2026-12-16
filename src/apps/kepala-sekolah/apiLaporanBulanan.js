@@ -13,14 +13,20 @@ import {
   DASAR, PESAN_BENTUK_ASING, PESAN_SESI_BERAKHIR, PESAN_TANPA_AKSES, detikTunggu,
 } from './apiKepalaSekolah.js';
 import { CAKUPAN, penyimpanTenggat } from './tenggat.js';
-import { namaBerkasLaporan, paramLampiran, susunRingkasan } from './aturanLaporanBulanan.js';
+import {
+  namaBerkasLaporan, paramLampiran, susunDaftarBulan, susunRingkasan, susunRingkasanTahun,
+} from './aturanLaporanBulanan.js';
 
 export const JALUR_LAPORAN = Object.freeze({
   lihat: `${DASAR}/laporan-bulanan`,
   pdf: `${DASAR}/laporan-bulanan/pdf`,
+  daftarBulan: `${DASAR}/laporan-bulanan/bulan`,
+  ringkasanTahun: `${DASAR}/laporan-bulanan/ringkasan`,
 });
 
 export const kunciLaporanBulanan = (userId, bulan) => ['kepala-sekolah', userId, 'laporan-bulanan', bulan];
+export const kunciDaftarBulan = (userId) => ['kepala-sekolah', userId, 'laporan-bulanan', 'daftar-bulan'];
+export const kunciRingkasanTahun = (userId, tahun) => ['kepala-sekolah', userId, 'laporan-bulanan', 'ringkasan-tahun', tahun];
 
 export const jalurPdfLaporan = (bulan, lampiran) => (
   `${JALUR_LAPORAN.pdf}?bulan=${encodeURIComponent(bulan)}&lampiran=${paramLampiran(lampiran)}`
@@ -123,16 +129,43 @@ export async function ambilLaporanBulanan(klien, bulan, signal) {
 }
 
 /**
+ * GET /laporan-bulanan/bulan dan /laporan-bulanan/ringkasan?tahun=: pemilih bulan. Keduanya punya pagar laju sendiri di server,
+ * jadi tidak memakai dan tidak mengunci jatah 6 per menit milik ringkasan dan PDF.
+ */
+async function ambilPemilih(klien, jalur, params, signal) {
+  let respons;
+  try {
+    respons = await klien.get(jalur, { ...(params ? { params } : {}), ...(signal ? { signal } : {}) });
+  } catch (err) {
+    if (adalahGalatDibatalkan(err)) throw err;
+    throw bungkus(bacaGalat(err, err?.response?.data));
+  }
+  return respons?.data;
+}
+
+export async function ambilDaftarBulan(klien, signal) {
+  const daftar = susunDaftarBulan(await ambilPemilih(klien, JALUR_LAPORAN.daftarBulan, null, signal));
+  if (!daftar) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
+  return daftar;
+}
+
+export async function ambilRingkasanTahun(klien, tahun, signal) {
+  const ringkasan = susunRingkasanTahun(await ambilPemilih(klien, JALUR_LAPORAN.ringkasanTahun, { tahun }, signal));
+  if (!ringkasan) throw bungkus(info('bentuk_asing', PESAN_BENTUK_ASING));
+  return ringkasan;
+}
+
+/**
  * GET PDF lalu simpan sebagai unduhan. Hasil `{ dibatalkan: true }` bila dibatalkan atau sesi masuk berganti selagi
  * menunggu: berkas berisi nama tidak disimpan untuk layar yang sudah ditinggalkan.
  */
-export async function unduhLaporanBulanan(klien, { bulan, lampiran }, { signal, opsiSimpan } = {}) {
+export async function unduhLaporanBulanan(klien, { bulan, lampiran, namaBerkas }, { signal, opsiSimpan } = {}) {
   tahanBilaDibatasi();
   const sesiKirim = penyimpanKunciHasilTidakPasti.sesi();
   let hasil;
   try {
     hasil = await ambilBlobBerkas(
-      { unduh: jalurPdfLaporan(bulan, lampiran), nama: namaBerkasLaporan(bulan), tipe: 'application/pdf' },
+      { unduh: jalurPdfLaporan(bulan, lampiran), nama: namaBerkas || namaBerkasLaporan(bulan), tipe: 'application/pdf' },
       { klien, signal },
     );
   } catch (err) {

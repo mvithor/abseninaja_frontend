@@ -2,10 +2,11 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   JALUR_LAPORAN, PESAN_BUKTI_GAGAL, PESAN_JARINGAN, PESAN_PILIHAN_DITOLAK, PESAN_SEDANG_DIBUAT, PESAN_SEMESTER, PESAN_WAKTU_HABIS,
-  ambilLaporanBulanan, jalurPdfLaporan, kunciLaporanBulanan, unduhLaporanBulanan,
+  ambilDaftarBulan, ambilLaporanBulanan, ambilRingkasanTahun, jalurPdfLaporan, kunciDaftarBulan, kunciLaporanBulanan,
+  kunciRingkasanTahun, unduhLaporanBulanan,
 } from './apiLaporanBulanan.js';
 import { penyimpanKunciHasilTidakPasti, PESAN_LAYANAN_BELUM_TERSEDIA } from '../../utils/hasilTidakPasti.js';
-import { penyimpanTenggat } from './tenggat.js';
+import { CAKUPAN, penyimpanTenggat } from './tenggat.js';
 import { adalahJalurUnduhAman } from '../../utils/berkas.js';
 
 beforeEach(() => { penyimpanKunciHasilTidakPasti.bersihkan(); penyimpanTenggat.bersihkan(); });
@@ -167,5 +168,69 @@ describe('unduhan PDF', () => {
       { dibatalkan: true },
     );
     assert.equal(p.unduhan.length, 0);
+  });
+});
+
+describe('daftar bulan dan ringkasan tahun (K5)', () => {
+  const DAFTAR = {
+    bulan_terawal: '2025-10', bulan_terbaru: '2026-12', tahun: [{ tahun: 2026, jumlah_bulan: 1 }],
+    bulan: [{ bulan: '2026-12', label: 'Desember 2026', sementara: true }],
+  };
+
+  it('kunci kueri memisahkan akun, daftar, dan tahun', () => {
+    assert.deepEqual(kunciDaftarBulan(7), ['kepala-sekolah', 7, 'laporan-bulanan', 'daftar-bulan']);
+    assert.deepEqual(kunciRingkasanTahun(7, 2026), ['kepala-sekolah', 7, 'laporan-bulanan', 'ringkasan-tahun', 2026]);
+  });
+
+  it('daftar bulan: satu GET tanpa parameter ke /laporan-bulanan/bulan', async () => {
+    const k = klien({ data: DAFTAR });
+    const hasil = await ambilDaftarBulan(k);
+    assert.equal(k.panggilan.length, 1);
+    assert.equal(k.panggilan[0].jalur, JALUR_LAPORAN.daftarBulan);
+    assert.equal(JALUR_LAPORAN.daftarBulan, '/api/v1/kepala-sekolah/laporan-bulanan/bulan');
+    assert.equal(k.panggilan[0].opsi.params, undefined);
+    assert.equal(hasil.terbaru, '2026-12');
+    assert.equal(hasil.bulan[0].sementara, true);
+  });
+
+  it('daftar kosong adalah hasil sah; bentuk asing galat', async () => {
+    const kosong = await ambilDaftarBulan(klien({ data: { bulan_terawal: null, bulan_terbaru: null, tahun: [], bulan: [] } }));
+    assert.deepEqual(kosong.bulan, []);
+    assert.equal((await info(ambilDaftarBulan(klien({ data: '<html>' })))).jenis, 'bentuk_asing');
+  });
+
+  it('ringkasan tahun: satu GET dengan tahun saja, hasil disusun', async () => {
+    const k = klien({ data: { tahun: 2026, bulan: [{ bulan: '2026-12', label: 'Desember 2026', status: 'SEMENTARA', gerbang_persen: 90, mapel_persen: null }] } });
+    const hasil = await ambilRingkasanTahun(k, 2026);
+    assert.equal(k.panggilan.length, 1);
+    assert.equal(k.panggilan[0].jalur, JALUR_LAPORAN.ringkasanTahun);
+    assert.deepEqual(k.panggilan[0].opsi.params, { tahun: 2026 });
+    assert.equal(hasil.bulan[0].gerbangPersen, 90);
+    assert.equal(hasil.bulan[0].mapelPersen, null);
+  });
+
+  it('galat daftar dan tahun dijelaskan; 429 daftar tidak mengunci jatah laporan dan PDF (pagar laju sendiri)', async () => {
+    const k = klien(galat(429, { msg: 'x', kode: 'BATAS_LAJU_DASHBOARD' }, { 'retry-after': '20' }));
+    const a = await info(ambilDaftarBulan(k));
+    assert.equal(a.jenis, 'batas_laju');
+    assert.equal(a.pesan, 'Terlalu banyak permintaan. Coba lagi dalam 20 detik.');
+    assert.equal(penyimpanTenggat.sisaDetik(CAKUPAN.laporanBulanan), 0);
+    assert.equal((await info(ambilRingkasanTahun(klien(galat(400, { msg: 'Tahun tidak ada.', kode: 'VALIDASI_GAGAL' })), 1999))).jenis, 'ditolak');
+    assert.equal((await info(ambilRingkasanTahun(klien(galat(403, { msg: 'x' })), 2026))).tanpaAkses, true);
+    assert.equal((await info(ambilDaftarBulan(klien(galat(null))))).pesan, PESAN_JARINGAN);
+  });
+});
+
+describe('nama berkas unduhan dari server (K5)', () => {
+  it('memakai meta.namaBerkas bila ada; cadangan nama lama bila tidak', async () => {
+    const p = peramban();
+    const k = klien({ data: new Blob(['%PDF-1.7']) });
+    const hasil = await unduhLaporanBulanan(
+      k, { bulan: '2026-12', lampiran: [1], namaBerkas: 'Laporan_Desember_2026_SMK-Contoh.pdf' }, { opsiSimpan: p.opsiSimpan },
+    );
+    assert.equal(hasil.nama, 'Laporan_Desember_2026_SMK-Contoh.pdf');
+    assert.equal(p.unduhan[0].nama, 'Laporan_Desember_2026_SMK-Contoh.pdf');
+    const lama = await unduhLaporanBulanan(klien({ data: new Blob(['x']) }), { bulan: '2026-12', lampiran: [] }, { opsiSimpan: peramban().opsiSimpan });
+    assert.equal(lama.nama, 'Laporan-Bulanan-2026-12.pdf');
   });
 });

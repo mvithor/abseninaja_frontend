@@ -584,7 +584,7 @@ describe('menu dan rute', () => {
   const PORTAL = [
     ['admin-sekolah', 'MenuItemsAdminSekolah', 'admin-sekolah', 'AdminSekolahLaporanKalender', "path: 'dashboard/admin-mitra-industri'"],
     ['waka-kurikulum', 'MenuItemsWakaKurikulum', 'waka-kurikulum', 'WakaLaporanKalender', "path: 'dashboard/guru-bk'"],
-    ['kepala-sekolah', 'MenuItemsKepalaSekolah', 'kepala-sekolah', 'KepsekLaporanKalender', "path: 'dashboard/presensi-pegawai'"],
+    ['kepala-sekolah', 'MenuItemsKepalaSekolah', null, 'KepsekLaporanKalender', "path: 'dashboard/presensi-pegawai'"],
     ['guru-sekolah', 'MenuItemsGuruSekolah', 'guru', 'GuruLaporanKalender', "path: 'dashboard/guru-lad'"],
   ];
 
@@ -596,7 +596,10 @@ describe('menu dan rute', () => {
       const akhir = router.indexOf(sesudah, mulai);
       const blok = router.slice(mulai, akhir < 0 ? undefined : akhir);
       assert.ok(blok.includes(`{ path: 'laporan-kalender', element: <${komponen} /> }`), folder);
-      assert.ok(sumber(`views/apps/${folder}/LaporanKalenderPage.jsx`).includes(`peran="${peran}"`), folder);
+      // Kepala sekolah punya komponen sendiri (peran null): halamannya tidak lagi membungkus HalamanLaporanKalender.
+      const halaman = sumber(`views/apps/${folder}/LaporanKalenderPage.jsx`);
+      if (peran) assert.ok(halaman.includes(`peran="${peran}"`), folder);
+      else assert.equal(halaman.includes('HalamanLaporanKalender'), false, folder);
     });
     assert.equal(router.split("path: 'laporan-kalender'").length, 5, 'hanya empat rute');
   });

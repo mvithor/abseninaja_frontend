@@ -31,11 +31,14 @@ describe('penentuan kerangka', () => {
     }
   });
 
-  it('halaman yang sudah didesain ulang; Laporan tidak diubah', () => {
+  it('semua halaman menu berdesain baru, termasuk Laporan Bulanan dan Laporan Kalender', () => {
     assert.equal(pakaiIsiDesainKepsek(`${AKAR}/sesi`), true);
     assert.equal(pakaiIsiDesainKepsek('/Dashboard/Kepala-Sekolah/SESI/'), true);
     assert.equal(pakaiIsiDesainKepsek(AKAR), true);
-    for (const jalur of [`${AKAR}/sesi/lain`, `${AKAR}/laporan-bulanan`, `${AKAR}/laporan-kalender`, '/dashboard/admin-sekolah/sesi']) {
+    for (const jalur of [`${AKAR}/laporan-bulanan`, `${AKAR}/laporan-kalender`, `${AKAR}/laporan-bulanan/`]) {
+      assert.equal(pakaiIsiDesainKepsek(jalur), true, jalur);
+    }
+    for (const jalur of [`${AKAR}/sesi/lain`, '/dashboard/admin-sekolah/sesi', '/dashboard/admin-sekolah/laporan-kalender', '/dashboard/waka-kurikulum/laporan-kalender']) {
       assert.equal(pakaiIsiDesainKepsek(jalur), false, jalur);
     }
   });
@@ -187,7 +190,7 @@ describe('kerangka kepala sekolah', () => {
       kerangka: 'src/layouts/admin-sekolah/KerangkaAdmin.jsx',
     }, {
       tiruan: {
-        'susunTemaAdmin\\.js$': 'export const susunTemaAdmin = () => ({ tandaAdmin: true, admin: { warna: { latarHalaman: "kertas" } } });',
+        'susunTemaAdmin\\.js$': 'export const susunTemaAdmin = (luar) => ({ ...luar, tandaAdmin: true, admin: { warna: { latarHalaman: "kertas" } } });',
         'SidebarAdmin\\.jsx$': kosong('SidebarAdmin'),
         'BilahAtasAdmin\\.jsx$': kosong('BilahAtasAdmin'),
         'useMenuKepsek\\.js$': 'export default () => [];',
@@ -211,8 +214,8 @@ describe('kerangka kepala sekolah', () => {
     return { pohon, isi, portal: luar.props.portal, utama: cariSemua(pohon, (el) => el.props.className === 'page-wrapper')[0] };
   };
 
-  it('latar kertas di semua halaman; hanya halaman berdesain yang isinya bertema admin', () => {
-    for (const [jalur, desain] of [[AKAR, true], [`${AKAR}/laporan-bulanan`, false], [`${AKAR}/sesi`, true]]) {
+  it('latar kertas di semua halaman, dan isinya bertema admin', () => {
+    for (const [jalur, desain] of [[AKAR, true], [`${AKAR}/laporan-bulanan`, true], [`${AKAR}/laporan-kalender`, true], [`${AKAR}/sesi`, true]]) {
       const { utama, isi } = gambar(jalur);
       assert.equal(utama.props.style.backgroundColor, 'kertas', jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
@@ -232,7 +235,7 @@ describe('kerangka kepala sekolah', () => {
     }
   });
 
-  it('jarak isi sama dengan halaman admin berdesain, juga pada halaman yang belum didesain ulang', () => {
+  it('jarak isi sama dengan halaman admin berdesain, juga pada Laporan', () => {
     const wadah = (jalur) => cariNama(gambar(jalur).isi.props.children, 'Container').props.sx;
     const tema = { breakpoints: { values: { xl: 1536 } }, typography: {}, admin: { warna: {} } };
     for (const jalur of [`${AKAR}/laporan-bulanan`, `${AKAR}/sesi`]) {

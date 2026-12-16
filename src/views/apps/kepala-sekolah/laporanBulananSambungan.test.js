@@ -1,5 +1,5 @@
-// Sambungan halaman Laporan Bulanan: kueri, pilihan bulan dan lampiran, unduhan (termasuk klik ganda), dan 403.
-// QueryClient dan QueryObserver NYATA dengan klien HTTP tiruan; komponen anak tidak dijalankan.
+// Sambungan halaman Laporan Bulanan: kueri daftar bulan dan laporan, pilihan bulan dan lampiran, unduhan (termasuk klik ganda), 403,
+// batas laju, dan jumlah permintaan yang tetap. QueryClient dan QueryObserver NYATA dengan klien HTTP tiruan; anak tidak dijalankan.
 import {
   after, before, beforeEach, describe, it, mock,
 } from 'node:test';
@@ -10,8 +10,6 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
-import { hariIniDiZona } from '../../../apps/agenda-akademik/aturanAgenda.js';
-import { bulanBawaan, geserBulanTeks, PESAN_BELUM_ADA_CATATAN } from '../../../apps/kepala-sekolah/aturanLaporanBulanan.js';
 
 let m;
 before(async () => {
@@ -20,7 +18,6 @@ before(async () => {
       halaman: 'src/views/apps/kepala-sekolah/LaporanBulananPage.jsx',
       kunci: 'src/utils/hasilTidakPasti.js',
       tenggat: 'src/apps/kepala-sekolah/tenggat.js',
-      kartu: 'src/apps/kepala-sekolah/komponen/KartuDashboard.jsx',
     },
     {
       tiruan: {
@@ -33,142 +30,179 @@ const bersihkan = () => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); m.t
 after(bersihkan);
 beforeEach(bersihkan);
 
-const ZONA = 'Asia/Makassar';
-const BULAN_LALU = bulanBawaan(hariIniDiZona(ZONA));
-const BULAN_INI = geserBulanTeks(BULAN_LALU, 1);
-const BULAN_DEPAN = geserBulanTeks(BULAN_LALU, 2);
-
+const DAFTAR = {
+  bulan_terawal: '2026-10',
+  bulan_terbaru: '2026-12',
+  tahun: [{ tahun: 2026, jumlah_bulan: 3 }],
+  bulan: [
+    { bulan: '2026-12', label: 'Desember 2026', sementara: true },
+    { bulan: '2026-11', label: 'November 2026', sementara: false },
+    { bulan: '2026-10', label: 'Oktober 2026', sementara: false },
+  ],
+};
 const BADAN = {
-  meta: { semester: { id: 's' }, peringatan: [{ kode: 'DATA_GANDA', teks: 'x' }] },
+  meta: {
+    label: 'Desember 2026', sementara: true, sampaiTanggal: '2026-12-16', dataSedikit: false, namaBerkas: 'Laporan-Bulanan-2026-12-SMAN-1.pdf', bulanSebelumnya: '2026-11', peringatan: [],
+  },
   hari: { hariWajib: 4, hariSekolahKalender: 5 },
-  gerbang: { populasi: 10, kesempatan: 40, hadir: 30, persen: 75 },
-  mapel: { guruTerjadwal: 3, guruTerjadwalMengisi: 2, slotTerjadwal: 60, slotTerisi: 15, persen: 25 },
-  temuan: [{}, {}],
-  pertanyaan: [{}],
+  gerbang: {
+    populasi: 10, kesempatan: 40, hadir: 30, persen: 75, selisihBulanLalu: { poin: 3, arah: 'naik' }, hadirPenuh: { jumlah: 7 }, tidakPernahMemindai: { jumlah: 1 }, jarangMemindai: { jumlah: 2 },
+  },
+  mapel: {
+    guruTerjadwal: 3, guruTerjadwalMengisi: 2, slotTerjadwal: 60, slotTerisi: 15, persen: 25, selisihBulanLalu: { poin: -4, arah: 'turun' },
+  },
+  temuan: [{ kode: 'A', tingkat: 'informasi', kalimat: 'Kalimat satu.' }, { kode: 'B', tingkat: 'perhatian', kalimat: 'Kalimat dua.' }],
+  pertanyaan: [{ no: 1, pertanyaan: 'Apa?', pengaruh: 'Angka' }],
+  catatan: [{ kode: 'C1', kalimat: 'Catatan murid.' }],
 };
 const galat = (status, data) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data, headers: {} } });
 
-function pasang({ lihat = () => ({ data: BADAN }), pdf = () => ({ data: new Blob(['%PDF']) }) } = {}) {
+function pasang({
+  lihat = () => ({ data: BADAN }), daftar = () => ({ data: DAFTAR }), pdf = () => ({ data: new Blob(['%PDF']) }),
+} = {}) {
   const panggilan = [];
   globalThis.__klien = {
     get: async (jalur, opsi) => {
-      const adalahPdf = jalur.includes('/pdf?');
+      const jenis = jalur.includes('/pdf?') ? 'pdf' : (jalur.endsWith('/laporan-bulanan/bulan') ? 'daftar' : 'lihat');
       panggilan.push({
-        jalur, params: opsi?.params, signal: opsi?.signal, pdf: adalahPdf,
+        jalur, params: opsi?.params, signal: opsi?.signal, jenis, pdf: jenis === 'pdf',
       });
-      const isi = await (adalahPdf ? pdf() : lihat(opsi?.params));
+      const isi = await { pdf, daftar, lihat }[jenis](opsi?.params);
       if (isi instanceof Error) throw isi;
       return isi;
     },
   };
   const klien = new QueryClient();
   const navigasi = [];
-  let pengamat = null;
+  const pengamat = new Map();
   globalThis.__uji = {
     queryClient: klien,
-    state: { user: { userId: 7, timezone_sekolah: ZONA } },
+    state: { user: { userId: 7, timezone_sekolah: 'Asia/Makassar' } },
     navigate: (...a) => navigasi.push(a),
+    // Satu pengamat per kueri: daftar bulan dan laporan bulan.
     useQuery: (opsiAsli) => {
       const opsi = { ...opsiAsli, gcTime: Infinity };
-      if (!pengamat) {
-        pengamat = new QueryObserver(klien, opsi);
-        pengamat.subscribe(() => {});
-      } else pengamat.setOptions(opsi);
-      return pengamat.getCurrentResult();
+      const nama = opsi.queryKey[3] === 'daftar-bulan' ? 'daftar' : 'laporan';
+      if (!pengamat.has(nama)) {
+        const p = new QueryObserver(klien, opsi);
+        p.subscribe(() => {});
+        pengamat.set(nama, p);
+      } else pengamat.get(nama).setOptions(opsi);
+      return pengamat.get(nama).getCurrentResult();
     },
   };
   const r = renderDangkal(m.halaman.LaporanBulananPage);
   const selesai = async () => {
     for (let i = 0; i < 400 && klien.isFetching() > 0; i += 1) await new Promise((res) => { setTimeout(res, 5); });
     await new Promise((res) => { setTimeout(res, 10); });
+    r.render();
+    for (let i = 0; i < 400 && klien.isFetching() > 0; i += 1) await new Promise((res) => { setTimeout(res, 5); });
+    await new Promise((res) => { setTimeout(res, 10); });
     return r.render();
   };
   return {
     panggilan, navigasi, render: () => r.render(), selesai,
-    bongkar: () => { r.bongkar(); pengamat.destroy(); klien.clear(); },
+    bongkar: () => { r.bongkar(); pengamat.forEach((p) => p.destroy()); klien.clear(); },
   };
 }
 
 const semua = (pohon, nama) => cariSemua(pohon, (_el, n) => n === nama);
-const teks = (pohon, nama) => semua(pohon, nama).map(teksPohon);
-const tombolUnduh = (pohon) => semua(pohon, 'Button').find((el) => /Unduh PDF|Menyiapkan PDF/.test(teksPohon(el)));
-// Impor bawaan dari theme-elements tidak bernama di alat uji, jadi pemilih dicari lewat id-nya.
-const pemilih = (pohon) => cariSemua(pohon, (el) => el.props?.id === 'bulan-laporan')[0];
-const kartu = (pohon) => semua(pohon, 'KartuDashboard')[0];
-const kotak = (pohon) => semua(pohon, 'FormControlLabel').map((el) => el.props.control);
+const unduh = (pohon) => semua(pohon, 'UnduhBulanan')[0];
+const ringkasanKartu = (pohon) => semua(pohon, 'KartuRingkasanBulanan')[0];
+const pilihan = (pohon) => semua(pohon, 'PilihBulan')[0];
+const galatKartu = (pohon) => semua(pohon, 'GalatKp')[0];
+const kali = (h, jenis) => h.panggilan.filter((p) => p.jenis === jenis).length;
+
+/** Peramban tiruan secukupnya agar pemicu unduhan berkas berjalan di Node. */
+function denganPeramban(jalankan) {
+  const asli = globalThis.document;
+  const buat = mock.method(URL, 'createObjectURL', () => 'blob:uji');
+  const cabut = mock.method(URL, 'revokeObjectURL', () => {});
+  globalThis.document = { createElement: () => ({ click() {}, remove() {}, style: {} }), body: { appendChild() {} } };
+  const pulihkan = () => { globalThis.document = asli; buat.mock.restore(); cabut.mock.restore(); };
+  return Promise.resolve(jalankan()).finally(pulihkan);
+}
 
 describe('halaman Laporan Bulanan', () => {
-  it('membuka bulan lalu dengan satu GET ringkasan, angka tampil, tanpa mengunduh apa pun', async () => {
+  it('membuka bulan terbaru dari server: satu GET daftar bulan dan satu GET laporan, tanpa mengunduh apa pun', async () => {
     const h = pasang();
     const pohon = await h.selesai();
-    assert.equal(h.panggilan.length, 1);
-    assert.deepEqual(h.panggilan[0].params, { bulan: BULAN_LALU });
-    assert.equal(pemilih(pohon).props.value, BULAN_LALU);
-    assert.ok(teks(pohon, 'Typography').includes('75 persen'));
-    assert.ok(teks(pohon, 'Typography').includes('2 dari 3'));
-    assert.ok(teks(pohon, 'Alert').some((t) => t.startsWith('Ada catatan kehadiran ganda')));
-    assert.equal(teks(pohon, 'Alert').some((t) => t.startsWith('Data belum lengkap')), false);
-    assert.equal(tombolUnduh(pohon).props.disabled, false);
-    assert.deepEqual(kotak(pohon).map((k) => k.props.checked), [true, true, true]);
+    assert.equal(kali(h, 'daftar'), 1);
+    assert.equal(kali(h, 'lihat'), 1);
+    assert.equal(h.panggilan.length, 2);
+    assert.deepEqual(h.panggilan.find((p) => p.jenis === 'lihat').params, { bulan: '2026-12' });
+    assert.equal(pilihan(pohon).props.bulan, '2026-12');
+    assert.equal(pilihan(pohon).props.keterangan, 'Sementara · Gerbang 75%');
+    assert.equal(ringkasanKartu(pohon).props.ringkasan.catatan[0].kalimat, 'Catatan murid.');
+    assert.equal(unduh(pohon).props.bisaUnduh, true);
+    assert.deepEqual(unduh(pohon).props.lampiran, [1, 2, 3]);
+    assert.equal(unduh(pohon).props.ringkasan.namaBerkas, 'Laporan-Bulanan-2026-12-SMAN-1.pdf');
+    assert.equal(h.panggilan.some((p) => p.pdf), false);
     h.bongkar();
   });
 
-  it('bulan berjalan diberi peringatan; bulan depan diberi peringatan, tidak dikirim, dan tidak bisa diunduh', async () => {
+  it('memilih bulan lain mengirim satu GET laporan baru; bulan di luar daftar tidak pernah dikirim', async () => {
     const h = pasang();
     let pohon = await h.selesai();
-    pemilih(pohon).props.onChange({ target: { value: BULAN_INI } });
+    pilihan(pohon).props.onPilih('2026-11');
     h.render();
     pohon = await h.selesai();
-    assert.ok(teks(pohon, 'Alert').some((t) => t.includes('masih berjalan')));
-    assert.equal(h.panggilan.length, 2);
-
-    pemilih(pohon).props.onChange({ target: { value: BULAN_DEPAN } });
+    assert.equal(pilihan(pohon).props.bulan, '2026-11');
+    assert.equal(kali(h, 'lihat'), 2);
+    assert.equal(kali(h, 'daftar'), 1, 'daftar bulan tidak dimuat ulang');
+    pilihan(pohon).props.onPilih('2027-02');
     h.render();
     pohon = await h.selesai();
-    assert.ok(teks(pohon, 'Alert').some((t) => t.includes('belum berjalan')));
-    assert.equal(h.panggilan.length, 2, 'bulan depan tidak pernah dikirim');
-    assert.equal(kartu(pohon), undefined);
-    assert.equal(tombolUnduh(pohon).props.disabled, true);
-    await tombolUnduh(pohon).props.onClick();
-    assert.equal(h.panggilan.length, 2);
+    assert.equal(pilihan(pohon).props.bulan, '2026-12', 'bulan di luar daftar jatuh ke bulan terbaru');
     h.bongkar();
   });
 
-  it('klik ganda pada satu render hanya mengirim satu permintaan PDF, dengan lampiran yang dipilih', async () => {
+  it('klik ganda pada satu render hanya mengirim satu permintaan PDF, dengan lampiran dan nama berkas dari server', async () => {
     let lepas;
     const h = pasang({ pdf: () => new Promise((res) => { lepas = () => res(galat(503, new Blob([JSON.stringify({ kode: 'BUKTI_GAGAL' })]))); }) });
     let pohon = await h.selesai();
-    kotak(pohon)[0].props.onChange({ target: { checked: false } });
+    unduh(pohon).props.onUbahLampiran(1, false);
     pohon = h.render();
-    const klik = tombolUnduh(pohon).props.onClick;
+    const klik = unduh(pohon).props.onUnduh;
     const pertama = klik();
     const kedua = klik();
     pohon = h.render();
-    assert.equal(teksPohon(tombolUnduh(pohon)), 'Menyiapkan PDF...');
-    assert.equal(tombolUnduh(pohon).props.disabled, true);
-    assert.equal(pemilih(pohon).props.disabled, true);
-    assert.equal(h.panggilan.filter((p) => p.pdf).length, 1);
-    assert.match(h.panggilan.at(-1).jalur, new RegExp(`bulan=${BULAN_LALU}&lampiran=2,3$`));
+    assert.equal(unduh(pohon).props.unduhan.sedang, true);
+    assert.equal(kali(h, 'pdf'), 1);
+    assert.match(h.panggilan.at(-1).jalur, /bulan=2026-12&lampiran=2,3$/);
     lepas();
     await Promise.all([pertama, kedua]);
 
-    // BUKTI_GAGAL: pesan dengan tombol ulang; ulang mengirim satu permintaan baru.
+    // BUKTI_GAGAL: galat dengan jenis bukti_gagal; ulang mengirim satu permintaan baru.
     pohon = h.render();
-    const peringatan = semua(pohon, 'Alert').find((el) => el.props.severity === 'error');
-    assert.equal(teksPohon(peringatan), 'Laporan belum dapat diterbitkan. Coba lagi.');
-    assert.equal(teksPohon(peringatan.props.action), 'Coba lagi');
-    const ulang = peringatan.props.action.props.onClick();
-    assert.equal(h.panggilan.filter((p) => p.pdf).length, 2);
+    assert.equal(unduh(pohon).props.unduhan.galat.jenis, 'bukti_gagal');
+    assert.equal(unduh(pohon).props.unduhan.galat.bisaCobaLagi, true);
+    const ulang = unduh(pohon).props.onUnduh();
+    assert.equal(kali(h, 'pdf'), 2);
     lepas();
     await ulang;
     h.bongkar();
+  });
+
+  it('unduhan berhasil mencatat nama berkas dari server; mengganti bulan atau lampiran menghapus status lama', async () => {
+    await denganPeramban(async () => {
+      const h = pasang();
+      let pohon = await h.selesai();
+      await unduh(pohon).props.onUnduh();
+      pohon = h.render();
+      assert.equal(unduh(pohon).props.unduhan.nama, 'Laporan-Bulanan-2026-12-SMAN-1.pdf');
+      unduh(pohon).props.onUbahLampiran(2, false);
+      pohon = h.render();
+      assert.equal(unduh(pohon).props.unduhan.nama, '');
+      h.bongkar();
+    });
   });
 
   it('halaman dilepas saat menunggu PDF membatalkan permintaan', async () => {
     let lepas;
     const h = pasang({ pdf: () => new Promise((res) => { lepas = () => res({ data: new Blob(['x']) }); }) });
     const pohon = await h.selesai();
-    const janji = tombolUnduh(pohon).props.onClick();
+    const janji = unduh(pohon).props.onUnduh();
     await new Promise((res) => { setTimeout(res, 5); });
     h.bongkar();
     assert.equal(h.panggilan.at(-1).signal.aborted, true);
@@ -176,54 +210,90 @@ describe('halaman Laporan Bulanan', () => {
     await janji;
   });
 
-  it('403 mengalihkan ke halaman terlarang, dari ringkasan maupun dari PDF', async () => {
+  it('403 mengalihkan ke halaman terlarang, dari daftar bulan, laporan, maupun PDF', async () => {
     const tolak = () => galat(403, { msg: 'Akses ditolak.', kode: 'AKSES_DITOLAK' });
-    const h = pasang({ lihat: tolak });
+    const h = pasang({ daftar: tolak });
     await h.selesai();
     assert.deepEqual(h.navigasi.at(-1), ['/forbidden', { replace: true }]);
     h.bongkar();
 
     bersihkan();
+    const h1 = pasang({ lihat: tolak });
+    await h1.selesai();
+    assert.deepEqual(h1.navigasi.at(-1), ['/forbidden', { replace: true }]);
+    h1.bongkar();
+
+    bersihkan();
     const h2 = pasang({ pdf: () => galat(403, new Blob(['{"kode":"AKSES_DITOLAK"}'])) });
     const pohon = await h2.selesai();
     assert.equal(h2.navigasi.length, 0);
-    await tombolUnduh(pohon).props.onClick();
+    await unduh(pohon).props.onUnduh();
     h2.render();
     assert.deepEqual(h2.navigasi.at(-1), ['/forbidden', { replace: true }]);
     h2.bongkar();
   });
 
-  it('galat jaringan: kartu menawarkan coba lagi; tanpa semester: penjelasan dan unduhan dimatikan', async () => {
+  it('galat jaringan pada laporan: kartu galat menawarkan coba lagi, tanpa pengulangan otomatis', async () => {
     let gagal = true;
     const h = pasang({ lihat: () => (gagal ? new Error('putus') : { data: BADAN }) });
     let pohon = await h.selesai();
-    assert.match(kartu(pohon).props.galat, /Gagal terhubung ke server/);
-    assert.equal(h.panggilan.length, 1, 'tanpa pengulangan otomatis');
+    assert.equal(galatKartu(pohon).props.judul, 'Laporan bulanan belum bisa dimuat');
+    assert.match(galatKartu(pohon).props.pesan, /Sambungan ke data laporan terputus/);
+    assert.equal(kali(h, 'lihat'), 1);
+    assert.equal(unduh(pohon), undefined);
     gagal = false;
-    await kartu(pohon).props.onUlang();
+    await galatKartu(pohon).props.onUlang();
     pohon = await h.selesai();
-    assert.equal(kartu(pohon).props.galat, '');
+    assert.equal(galatKartu(pohon), undefined);
+    assert.ok(ringkasanKartu(pohon));
+    h.bongkar();
+  });
+
+  it('galat pada daftar bulan: kartu galat; daftar kosong: keadaan kosong tanpa pemilih bulan', async () => {
+    const h = pasang({ daftar: () => new Error('putus') });
+    let pohon = await h.selesai();
+    assert.ok(galatKartu(pohon));
+    assert.equal(pilihan(pohon), undefined);
+    assert.equal(kali(h, 'lihat'), 0, 'tanpa daftar tidak ada laporan yang diminta');
     h.bongkar();
 
-    const h2 = pasang({ lihat: () => galat(409, { kode: 'SEMESTER_BELUM_DIATUR' }) });
+    const h2 = pasang({ daftar: () => ({ data: { ...DAFTAR, bulan: [], tahun: [], bulan_terawal: null, bulan_terbaru: null } }) });
     pohon = await h2.selesai();
-    assert.equal(kartu(pohon), undefined);
-    assert.ok(teks(pohon, 'Alert').some((t) => t.startsWith('Belum ada semester')));
-    assert.equal(tombolUnduh(pohon).props.disabled, true);
+    assert.equal(pilihan(pohon), undefined);
+    assert.equal(kali(h2, 'lihat'), 0);
+    assert.match(teksPohon(pohon), /Belum ada laporan bulanan/);
     h2.bongkar();
   });
 
-  it('memuat lalu kosong: rangka selagi menunggu, pesan kosong bila tanpa catatan', async () => {
-    const kosong = {
-      ...BADAN,
-      gerbang: { populasi: 0, kesempatan: 0, hadir: 0, persen: null },
-      mapel: { ...BADAN.mapel, slotTerisi: 0 },
-    };
-    const h = pasang({ lihat: () => ({ data: kosong }) });
-    assert.equal(kartu(h.render()).props.memuat, true);
+  it('tanpa semester (409): penjelasan, tanpa unduhan', async () => {
+    const h = pasang({ lihat: () => galat(409, { kode: 'SEMESTER_BELUM_DIATUR' }) });
     const pohon = await h.selesai();
-    assert.equal(kartu(pohon).props.memuat, false);
-    assert.ok(teks(pohon, 'Alert').includes(PESAN_BELUM_ADA_CATATAN));
+    assert.equal(unduh(pohon), undefined);
+    assert.match(teksPohon(pohon), /Laporan bulan ini belum bisa disusun/);
+    h.bongkar();
+  });
+
+  it('data sedikit tampil pada keterangan bulan dan tidak menghalangi unduhan', async () => {
+    const sedikit = { ...BADAN, meta: { ...BADAN.meta, sementara: false, dataSedikit: true } };
+    const h = pasang({ lihat: () => ({ data: sedikit }) });
+    const pohon = await h.selesai();
+    assert.equal(pilihan(pohon).props.keterangan, 'Data sedikit · Gerbang 75%');
+    assert.equal(unduh(pohon).props.bisaUnduh, true);
+    h.bongkar();
+  });
+
+  it('kunci lama tanpa kunci tambahan tetap tampil: tanpa catatan, selisih, dan nama berkas', async () => {
+    const lama = {
+      meta: { semester: { id: 's' }, peringatan: [{ kode: 'DATA_GANDA', teks: 'x' }] },
+      hari: { hariWajib: 4, hariSekolahKalender: 5 },
+      gerbang: { populasi: 10, kesempatan: 40, hadir: 30, persen: 75 },
+      mapel: { guruTerjadwal: 3, guruTerjadwalMengisi: 2, slotTerjadwal: 60, slotTerisi: 15, persen: 25 },
+      temuan: [], pertanyaan: [],
+    };
+    const h = pasang({ lihat: () => ({ data: lama }) });
+    const pohon = await h.selesai();
+    assert.equal(ringkasanKartu(pohon).props.ringkasan.selisih.gerbang, null);
+    assert.equal(unduh(pohon).props.ringkasan.namaBerkas, null);
     h.bongkar();
   });
 });
@@ -232,7 +302,6 @@ describe('batas laju: hitung mundur dan tombol terkunci', () => {
   const laju = (detik) => Object.assign(galat(429, { kode: 'BATAS_LAJU_DASHBOARD' }), {
     response: { status: 429, data: { kode: 'BATAS_LAJU_DASHBOARD' }, headers: { 'retry-after': String(detik) } },
   });
-  const peringatanUnduh = (pohon) => semua(pohon, 'Alert').find((el) => el.props.severity === 'error');
   /** Jam tiruan: tenggat dibaca dari Date.now, jadi memajukannya sama dengan menunggu. */
   async function denganJam(jalankan) {
     let kini = Date.now();
@@ -244,81 +313,61 @@ describe('batas laju: hitung mundur dan tombol terkunci', () => {
     }
   }
 
-  it('ringkasan 429: detik menghitung mundur, "Coba lagi" dan "Unduh PDF" terkunci sampai habis', () => denganJam(async (maju) => {
+  it('laporan 429: detik menghitung mundur, "Coba lagi" dan "Unduh PDF" terkunci sampai habis', () => denganJam(async (maju) => {
     const h = pasang({ lihat: () => laju(40) });
     let pohon = await h.selesai();
-    assert.equal(kartu(pohon).props.galat, 'Terlalu banyak permintaan. Coba lagi dalam 40 detik.');
-    assert.equal(kartu(pohon).props.ulangTerkunci, true);
-    assert.equal(tombolUnduh(pohon).props.disabled, true);
-    assert.equal(teks(pohon, 'Alert').some((t) => t.includes('Terlalu banyak')), false, 'tidak ada keterangan ganda');
-    await tombolUnduh(pohon).props.onClick();
+    assert.equal(galatKartu(pohon).props.pesan, 'Terlalu banyak permintaan. Coba lagi dalam 40 detik.');
+    assert.equal(galatKartu(pohon).props.ulangDikunci, 40);
 
     maju(10);
     pohon = h.render();
-    assert.equal(kartu(pohon).props.galat, 'Terlalu banyak permintaan. Coba lagi dalam 30 detik.');
+    assert.equal(galatKartu(pohon).props.pesan, 'Terlalu banyak permintaan. Coba lagi dalam 30 detik.');
 
     maju(31);
     pohon = h.render();
-    assert.equal(kartu(pohon).props.galat, 'Sudah boleh dicoba lagi. Tekan Coba lagi.');
-    assert.equal(kartu(pohon).props.ulangTerkunci, false);
-    assert.equal(tombolUnduh(pohon).props.disabled, false);
-    assert.equal(h.panggilan.length, 1, 'selama terkunci tidak ada permintaan tambahan');
+    assert.equal(galatKartu(pohon).props.pesan, 'Sudah boleh dicoba lagi. Tekan Coba lagi.');
+    assert.equal(galatKartu(pohon).props.ulangDikunci, 0);
+    assert.equal(kali(h, 'lihat'), 1, 'selama terkunci tidak ada permintaan tambahan');
     h.bongkar();
   }));
 
-  it('PDF 429: pesan unduhan menghitung mundur dan kedua tombolnya terkunci', () => denganJam(async (maju) => {
+  it('PDF 429: status unduhan membawa jenis batas_laju, sisa detik turun, dan unduhan terkunci selama tenggat', () => denganJam(async (maju) => {
     const h = pasang({
       pdf: () => Object.assign(new Error('429'), {
         response: { status: 429, data: new Blob(['{"kode":"BATAS_LAJU_DASHBOARD"}']), headers: { 'retry-after': '5' } },
       }),
     });
     let pohon = await h.selesai();
-    await tombolUnduh(pohon).props.onClick();
+    await unduh(pohon).props.onUnduh();
     pohon = h.render();
-    assert.equal(teksPohon(peringatanUnduh(pohon)), 'Terlalu banyak permintaan. Coba lagi dalam 5 detik.');
-    assert.equal(peringatanUnduh(pohon).props.action.props.disabled, true);
-    assert.equal(tombolUnduh(pohon).props.disabled, true);
+    assert.equal(unduh(pohon).props.unduhan.galat.jenis, 'batas_laju');
+    assert.equal(unduh(pohon).props.sisaTenggat, 5);
+    await unduh(pohon).props.onUnduh();
+    assert.equal(kali(h, 'pdf'), 1, 'selama tenggat tidak ada permintaan PDF kedua');
 
     maju(2);
-    pohon = h.render();
-    assert.equal(teksPohon(peringatanUnduh(pohon)), 'Terlalu banyak permintaan. Coba lagi dalam 3 detik.');
-
+    assert.equal(unduh(h.render()).props.sisaTenggat, 3);
     maju(4);
-    pohon = h.render();
-    assert.equal(teksPohon(peringatanUnduh(pohon)), 'Sudah boleh dicoba lagi. Tekan Coba lagi.');
-    assert.equal(peringatanUnduh(pohon).props.action.props.disabled, false);
-    assert.equal(tombolUnduh(pohon).props.disabled, false);
+    assert.equal(unduh(h.render()).props.sisaTenggat, 0);
+    await unduh(h.render()).props.onUnduh();
+    assert.equal(kali(h, 'pdf'), 2);
     h.bongkar();
   }));
 
-  it('tenggat tanpa pesan galat yang tampil tetap dijelaskan; tenggat endpoint lain tidak mengunci', () => denganJam(async (maju) => {
+  it('tenggat endpoint lain tidak mengunci; tenggat laporan-bulanan mengunci tanpa pesan galat', () => denganJam(async (maju) => {
     const h = pasang();
     await h.selesai();
     const sesi = m.kunci.penyimpanKunciHasilTidakPasti.sesi();
     m.tenggat.penyimpanTenggat.catat('kinerja-peringkat', 90, sesi);
     m.tenggat.penyimpanTenggat.catat('semua', 90, sesi);
-    assert.equal(tombolUnduh(h.render()).props.disabled, false);
+    assert.equal(unduh(h.render()).props.sisaTenggat, 0);
 
     m.tenggat.penyimpanTenggat.catat('laporan-bulanan', 20, sesi);
-    let pohon = h.render();
-    assert.equal(tombolUnduh(pohon).props.disabled, true);
-    assert.ok(teks(pohon, 'Alert').includes('Terlalu banyak permintaan. Coba lagi dalam 20 detik.'));
+    assert.equal(unduh(h.render()).props.sisaTenggat, 20);
     maju(21);
-    pohon = h.render();
-    assert.equal(tombolUnduh(pohon).props.disabled, false);
-    assert.equal(teks(pohon, 'Alert').some((t) => t.includes('Terlalu banyak')), false);
+    assert.equal(unduh(h.render()).props.sisaTenggat, 0);
     h.bongkar();
   }));
-
-  it('kartu meneruskan kunci ke tombol "Coba lagi"', () => {
-    globalThis.__uji = {};
-    const galatDi = (props) => semua(renderDangkal(m.kartu.default, { judul: 'J', galat: 'g', onUlang: () => {}, ...props }).render(), 'GalatKartu')[0];
-    assert.equal(galatDi({ ulangTerkunci: true }).props.terkunci, true);
-    assert.equal(galatDi({}).props.terkunci, false);
-    const tombol = (terkunci) => renderDangkal(m.kartu.GalatKartu, { pesan: 'g', onUlang: () => {}, terkunci }).render().props.action.props;
-    assert.equal(tombol(true).disabled, true);
-    assert.equal(tombol(false).disabled, false);
-  });
 });
 
 describe('menu dan rute', () => {

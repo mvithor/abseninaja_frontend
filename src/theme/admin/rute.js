@@ -42,15 +42,12 @@ export const AKAR_KEPSEK = '/dashboard/kepala-sekolah';
 export const RUTE_SESI_KEPSEK = `${AKAR_KEPSEK}/sesi`;
 /** `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => Boolean(bolehKepsek) && diBawah(rapikanJalur(jalur), AKAR_KEPSEK);
-/**
- * Halaman kepala sekolah yang ISINYA berdesain baru: semua halaman menunya kecuali dua laporan, yang belum ada di rancangan
- * dan memakai tema aplikasi versi terang.
- */
+/** Halaman kepala sekolah yang ISINYA berdesain baru: semua halaman menunya, tanpa rute bersarang. */
 export const pakaiIsiDesainKepsek = (jalur) => {
   const rapi = rapikanJalur(jalur);
   if (rapi === AKAR_KEPSEK) return true;
   const sisa = rapi.startsWith(`${AKAR_KEPSEK}/`) ? rapi.slice(AKAR_KEPSEK.length + 1) : '';
-  return sisa !== '' && !sisa.includes('/') && !sisa.startsWith('laporan-');
+  return sisa !== '' && !sisa.includes('/');
 };
 
 /**
