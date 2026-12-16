@@ -112,7 +112,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
       setTertunda({ isi: draf ?? {}, jam: jamBaru });
       setDraf(null);
       setHasil({ jenis: 'info', pesan: 'Jurnal jam ini sudah tersimpan, jadi isian tadi belum dikirim.' });
-      onSudahAda();
+      onSudahAda(jamBaru);
       return;
     }
     if (g.jenis === 'pilihan') {

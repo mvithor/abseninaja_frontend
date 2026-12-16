@@ -84,6 +84,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
   const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisa));
   const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && jurnalKurang ? 'jurnal' : 'absensi'));
   const [pilihanSasaran, setPilihanSasaran] = useState(null);
+  const [jamBentrok, setJamBentrok] = useState([]); // jam yang jurnalnya ternyata sudah ada
   const [kabar, setKabar] = useState('');
   const alasan = alasanKunci ?? (() => kunci);
   const bacaSaja = alasanBacaSaja(blok);
@@ -105,8 +106,10 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
   const rencana = sasaranJurnalSesi({
     blok, jamIds: blok.jadwal_ids, jam, baru: jurnalBaru, sasaran, terisi: terisiJam,
   });
-  // Bawaan: jam yang belum berjurnal, supaya "Lengkapi jurnal" tidak membuka jurnal jam lain.
+  // Bawaan: sesudah 409 jurnal jam yang bentrok; selain itu jam yang belum berjurnal, supaya "Lengkapi jurnal" tidak
+  // membuka jurnal jam lain.
   const tujuan = rencana.daftar.find((t) => t.kunci === pilihanSasaran)
+    ?? rencana.daftar.find((t) => t.jurnalId && t.jam.some((id) => jamBentrok.includes(id)))
     ?? rencana.daftar.find((t) => !t.jurnalId) ?? rencana.daftar[0] ?? null;
   const jurnalId = tujuan?.jurnalId ?? null;
   const jurnalTerbuka = rencana.daftar.some((t) => t.jurnalId)
@@ -122,7 +125,11 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
       setKabar('');
       onMuatJadwal();
     },
-    onSudahAda: onMuatJadwal,
+    onSudahAda: (jamDicari) => {
+      setJamBentrok(jamDicari);
+      setPilihanSasaran(null);
+      onMuatJadwal();
+    },
   });
   const tahan = useTahanPergi(absensi.kotor || jurnal.kotor);
 
