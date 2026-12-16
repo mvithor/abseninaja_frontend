@@ -28,7 +28,7 @@ before(async () => {
     kunci: 'src/utils/hasilTidakPasti.js',
     unggah: 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
     lampiran: 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog.jsx',
-    kartu: 'src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard.jsx',
+    lembar: 'src/apps/guru-sekolah/perangkat-ajar/LembarRincian.jsx',
     halaman: 'src/views/apps/guru-sekolah/perangkat-ajar/PerangkatAjarSaya.jsx',
     pemilihBerkas: 'src/components/perangkat-ajar/PilihBerkas.jsx',
   }, {
@@ -39,6 +39,7 @@ before(async () => {
       'usePerangkatSaya$': 'export const usePerangkatSaya = () => globalThis.__uji.perangkat;',
       'useSchoolTimezone$': 'export const useSchoolTimezone = () => "Asia/Jakarta";',
       '(PdfPreviewDialog|RiwayatVersiDialog)$': 'export default function Tiruan() { return null; }',
+      'useRiwayatDokumen$': 'export const useRiwayatDokumen = () => ({ isLoading: false, isError: false, data: [] });',
     },
   });
 });
@@ -391,7 +392,7 @@ describe('LampiranWordDialog: kemampuan hilang saat terbuka', () => {
     let pohon;
     const dangkal = renderDangkal(() => { pohon = m.halaman.default(); return pohon; });
     const cari = (nama) => cariSemua(pohon, (_e, n) => n === nama)[0]?.props;
-    cari('PenugasanSayaCard').onLampirkan({ id: 7 }, { id: 'd-1' });
+    cari('LembarRincian').onLampirkan({ id: 7 }, { id: 'd-1' });
     dangkal.render();
     assert.equal(cari('LampiranWordDialog').lampiranWord, true);
     globalThis.__uji.perangkat = { ...perangkat, lampiranWord: false };
@@ -557,45 +558,49 @@ describe('PilihBerkas: papan ketik dan nama aksesibel', () => {
   });
 });
 
-describe('PenugasanSayaCard: tombol Lampirkan Word', () => {
-  const dokumen = { ...dokumenLampiran, jenis: { kode: 'kktp' } };
+describe('LembarRincian: tombol Lampirkan Word', () => {
+  const dokumen = { ...dokumenLampiran, jenis: { kode: 'kktp', label: 'KKTP' }, status: 'menunggu_validasi' };
 
-  const kartu = (props = {}) => {
+  const lembar = (props = {}) => {
     const diminta = [];
     let pohon;
-    const dangkal = renderDangkal((p) => { pohon = m.kartu.default(p); return pohon; }, {
-      penugasan: { id: 7, dokumen: [dokumen] },
-      onUnggah: () => {},
-      onPratinjau: () => {},
-      onRiwayat: () => {},
-      onLampirkan: (p, d) => diminta.push([p.id, d.id]),
+    const dangkal = renderDangkal((p) => { pohon = m.lembar.default(p); return pohon; }, {
+      buka: true,
+      onTutup: () => {},
+      penugasan: { id: 7, mapel: { nama: 'Informatika' }, kelas: { nama: 'X RPL 1' }, dokumen: [dokumen] },
+      dokumen,
+      semesterLabel: 'Ganjil 2026/2027',
+      timezone: 'Asia/Jakarta',
+      now: new Date('2026-12-16T03:00:00Z'),
       lampiranWord: true,
+      onUnggah: () => {},
+      onLihat: () => {},
+      onLampirkan: (p, d) => diminta.push([p.id, d.id]),
       ...props,
     });
     dangkal.render();
-    const tabel = cariSemua(pohon, (_e, n) => n === 'DokumenPerangkatTable')[0].props;
-    const tombol = (dok) => cariSemua(tabel.renderKeterangan?.(dok), (_e, n) => n === 'Button')
-      .filter((t) => teksPohon(t) === 'Lampirkan Word');
-    return { tabel, tombol, diminta };
+    const tombol = () => cariSemua(pohon, (e, n) => n === 'button' && e.props.className === 'gp-chp');
+    return { tombol, diminta };
   };
 
   it('tampil pada versi ber-PDF yang belum punya Word, dan meminta lampiran untuk dokumen itu', () => {
-    const { tombol, diminta } = kartu();
-    assert.equal(tombol(dokumen).length, 1);
-    tombol(dokumen)[0].props.onClick();
+    const { tombol, diminta } = lembar();
+    assert.equal(tombol().length, 1);
+    tombol()[0].props.onClick();
     assert.deepEqual(diminta, [[7, 'd-1']]);
   });
 
   it('tersembunyi bila Word sudah ada', () => {
-    const { tombol } = kartu();
-    assert.equal(tombol({ ...dokumen, sumber_word: { nama: 'a.docx', ukuran: 10, versi: 3 } }).length, 0);
+    const ada = { ...dokumen, sumber_word: { nama: 'a.docx', ukuran: 10, versi: 3 } };
+    assert.equal(lembar({ dokumen: ada }).tombol().length, 0);
   });
 
   it('tersembunyi pada semester arsip', () => {
-    assert.equal(kartu({ bacaSaja: true }).tombol(dokumen).length, 0);
+    assert.equal(lembar({ arsip: true }).tombol().length, 0);
   });
 
-  it('tanpa kemampuan: tabel tidak menerima keterangan Word sama sekali', () => {
-    assert.equal(kartu({ lampiranWord: false }).tabel.renderKeterangan, undefined);
+  it('tanpa kemampuan: bagian Lampiran Word tidak ada sama sekali', () => {
+    const { tombol } = lembar({ lampiranWord: false });
+    assert.equal(tombol().length, 0);
   });
 });
