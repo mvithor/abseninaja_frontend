@@ -1,189 +1,182 @@
-import { useMemo, useState } from 'react';
+// Dashboard guru menurut rancangan guru.html: Presensi hari ini (lokasi) dengan kalender kehadiran, Agenda terdekat, Perangkat
+// ajar saya, Tenggat mendatang, Persetujuan Waka, dan Perlu ditindaklanjuti. Jumlah permintaan tetap (semester, perangkat ajar,
+// hari ini, riwayat bulan, agenda), tidak naik mengikuti jumlah penugasan atau dokumen. Belum ada di backend dan sengaja tidak
+// ditampilkan: Jadwal mengajar hari ini dan Isi absensi (K12), Minta buka kunci (K11).
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Skeleton, Typography } from '@mui/material';
-import { IconAlertTriangle, IconCircleCheck, IconFileUpload, IconHourglass } from '@tabler/icons-react';
-import Grid from '@mui/material/Grid';
 import { useSelector } from 'react-redux';
-import PageContainer from 'src/components/container/PageContainer';
-import Alerts from 'src/components/alerts/Alerts';
-import RingkasanPerangkatAjarCard from 'src/components/dashboard-guru-sekolah/RingkasanPerangkatAjarCard';
-import PerluTindakanCard from 'src/components/dashboard-guru-sekolah/PerluTindakanCard';
-import DeadlineMendatangCard from 'src/components/dashboard-guru-sekolah/DeadlineMendatangCard';
-import AgendaTerdekatCard from 'src/components/dashboard-guru-sekolah/AgendaTerdekatCard';
-import PersetujuanGaugeCard from 'src/components/dashboard-guru-sekolah/PersetujuanGaugeCard';
-import KpiTile from 'src/components/dashboard-guru-bk/KpiTile';
-import PanggungGlass from 'src/components/glass/PanggungGlass';
-import { masukBertahap } from 'src/components/glass/glassGaya';
-import { salam } from 'src/components/glass/gayaDasbor';
-import { ringkasPerangkatSaya } from 'src/components/dashboard-guru-sekolah/ringkasPerangkatSaya';
+import { useQuery } from '@tanstack/react-query';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/pg.css';
+import 'src/apps/kepala-sekolah/desain/ph.css';
+import 'src/apps/kepala-sekolah/desain/pm.css';
+import 'src/apps/guru-sekolah/desain/guru.css';
 import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog';
-import { useSemesterTerpilih, labelSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
-import { usePerangkatSaya } from 'src/components/perangkat-ajar/usePerangkatSaya';
+import KartuAgendaDasbor from 'src/apps/guru-sekolah/dasbor/KartuAgendaDasbor';
+import {
+  KartuPerangkatSaya, KartuPersetujuan, KartuTenggat, KartuTindak,
+} from 'src/apps/guru-sekolah/dasbor/KartuPerangkatDasbor';
+import KartuPresensiDasbor from 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor';
+import { petakanAgenda } from 'src/apps/guru-sekolah/dasbor/agendaDasbor';
+import usePresensiDasbor from 'src/apps/guru-sekolah/dasbor/usePresensiDasbor';
+import { sapaanWaktu } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
+import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
+import { ambilAgendaGuru, kunciAgendaGuru, ulangiMuat } from 'src/apps/agenda-akademik/apiAgendaAkademik';
+import { geserHari, hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
+import { HARI_KE_DEPAN_AGENDA } from 'src/apps/guru-sekolah/dasbor/KartuAgendaDasbor';
+import { uraiGalatDaftarGuru } from 'src/components/perangkat-ajar/galatDaftarGuru';
+import { hitungPerangkat } from 'src/components/perangkat-ajar/hitunganPerangkat';
 import { GURU_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { labelSemester, useSemesterTerpilih } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { usePerangkatSaya } from 'src/components/perangkat-ajar/usePerangkatSaya';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
+import axiosInstance from 'src/utils/axiosInstance';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
+import { AKAR_GURU, AKAR_PRESENSI_PEGAWAI } from 'src/theme/admin/rute';
 
-const URL_PERANGKAT_AJAR = '/dashboard/guru-sekolah/perangkat-ajar';
-// Jarak antar kartu: 20px desktop, 16px di bawah 900px (sama dengan dashboard Waka & BK).
-const JARAK = { xs: 2, md: 2.5 };
+const URL_PERANGKAT_AJAR = `${AKAR_GURU}/perangkat-ajar`;
+
+const Rangka = () => (
+  <div className="gr-sk" aria-busy="true">
+    <span className="sk" style={{ height: 100, borderRadius: 12 }} />
+    <span className="sk" style={{ height: 300, borderRadius: 12 }} />
+    <span className="sk" style={{ height: 300, borderRadius: 12 }} />
+  </div>
+);
+
+const Kosong = ({ judul, teks }) => (
+  <section className="kt"><div className="kx-ok"><b>{judul}</b><span>{teks}</span></div></section>
+);
+
+// Hitung mundur dari jeda server (Retry-After) setiap galat baru muncul.
+const useSisaJeda = (detik, kunci) => {
+  const [sisa, setSisa] = useState(0);
+  useEffect(() => {
+    setSisa(detik ?? 0);
+    if (!detik) return undefined;
+    const t = setInterval(() => setSisa((n) => (n > 0 ? n - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [detik, kunci]);
+  return sisa;
+};
 
 const DashboardGuruSekolah = () => {
   const user = useSelector((state) => state.user);
   const navigate = useNavigate();
-  const timezone = useSchoolTimezone();
-  const [success, setSuccess] = useState('');
+  const zona = useSchoolTimezone();
+  const [info, setInfo] = useState('');
   const [targetUnggah, setTargetUnggah] = useState(null);
 
   const {
-    options: semesterOptions,
-    semesterId,
-    isLoading: isSemesterLoading,
-    isError: isSemesterError,
-    error: semesterError,
-    refetch: refetchSemester,
+    options: semesterOptions, semesterId, semesterTerpilih, isLoading: semesterMemuat, isError: semesterGalat, error: semesterError,
+    refetch: ulangSemester,
   } = useSemesterTerpilih(GURU_API);
-  const semester = semesterOptions.find((s) => s.id === semesterId);
+  const {
+    penugasanList, lampiranWord, finalisasi, isLoading, isError, error, refetch, dataUpdatedAt, errorUpdatedAt,
+  } = usePerangkatSaya(semesterId);
+  const presensi = usePresensiDasbor(zona);
 
-  const { penugasanList, lampiranWord, isLoading, isError, error, refetch } = usePerangkatSaya(semesterId);
+  const now = useMemo(() => new Date(), [dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hariIni = hariIniDiZona(presensi.zona || zona, now);
+  const agenda = useQuery({
+    queryKey: kunciAgendaGuru(user.userId, hariIni),
+    queryFn: () => ambilAgendaGuru(axiosInstance, { dari: hariIni, sampai: geserHari(hariIni, HARI_KE_DEPAN_AGENDA) }),
+    retry: ulangiMuat,
+  });
+  const daftarAgenda = useMemo(() => petakanAgenda(agenda.data), [agenda.data]);
 
-  const ringkasan = useMemo(() => ringkasPerangkatSaya(penugasanList), [penugasanList]);
-  const keHalamanPerangkat = () => navigate(`${URL_PERANGKAT_AJAR}${semesterId ? `?semester=${semesterId}` : ''}`);
+  const hitungan = useMemo(() => hitungPerangkat(penugasanList, now), [penugasanList, now]);
+  const galat = isError ? uraiGalatDaftarGuru(error) : null;
+  const sisaJeda = useSisaJeda(galat?.detik, errorUpdatedAt);
+  const semesterKosong = adalahTanpaSemesterAktif(semesterError) || (!semesterGalat && !semesterMemuat && !semesterId && semesterOptions.length === 0)
+    || (isError && adalahTanpaSemesterAktif(error));
+  const semesterLabel = semesterTerpilih ? labelSemester(semesterTerpilih) : '';
 
-  const handleUnggahSukses = (msg) => {
-    setTargetUnggah(null);
-    setSuccess(msg);
-    setTimeout(() => setSuccess(''), 4000);
-  };
+  const kePerangkat = () => navigate(`${URL_PERANGKAT_AJAR}${semesterId ? `?semester=${semesterId}` : ''}`);
+  const sesudahUnggah = (pesan) => { setTargetUnggah(null); setInfo(pesan); setTimeout(() => setInfo(''), 6000); };
 
-  const memuat = isLoading || isSemesterLoading;
-  // Libur semester: daftar semester kosong (200) atau rute menjawab 400 SEMESTER_AKTIF_BELUM_DIATUR.
-  // Galat lain pada daftar semester (500/jaringan) tetap galat dengan muat ulang, bukan keadaan kosong.
-  const semesterKosong =
-    adalahTanpaSemesterAktif(semesterError) ||
-    (!isSemesterError && !semesterId) ||
-    (isError && adalahTanpaSemesterAktif(error));
+  let perangkat;
+  if (semesterMemuat || (isLoading && !isError)) {
+    perangkat = <Rangka />;
+  } else if (semesterKosong) {
+    perangkat = <Kosong judul="Belum ada semester aktif" teks="Perangkat ajar muncul setelah semester ajaran aktif diatur admin sekolah." />;
+  } else if (semesterGalat) {
+    perangkat = (
+      <section className="kt">
+        <GalatKp judul="Daftar semester belum bisa dimuat" pesan={semesterError?.response?.data?.msg || 'Daftar semester gagal dimuat.'} onUlang={() => ulangSemester()} />
+      </section>
+    );
+  } else if (galat?.jenis === 'tanpa_penugasan') {
+    perangkat = <Kosong judul="Belum ada perangkat ajar" teks={galat.pesan} />;
+  } else if (galat) {
+    perangkat = (
+      <section className="kt">
+        <GalatKp
+          judul="Perangkat ajar belum bisa dimuat"
+          pesan={galat.jenis === 'batas_laju' || galat.jenis === 'sibuk' ? galat.pesan.replace(/\d+ detik/, `${Math.max(sisaJeda, 0)} detik`) : galat.pesan}
+          onUlang={galat.bisaCobaLagi ? () => refetch() : undefined}
+          ulangDikunci={sisaJeda}
+        />
+      </section>
+    );
+  } else if (penugasanList.length === 0) {
+    perangkat = <Kosong judul="Belum ada penugasan mengajar" teks="Belum ada penugasan mengajar pada semester ini. Perangkat ajar muncul setelah penugasan diatur admin sekolah." />;
+  } else {
+    perangkat = (
+      <>
+        <div className="gr-g2">
+          <div className="gr-col">
+            <KartuPerangkatSaya penugasanList={penugasanList} hitungan={hitungan} semesterLabel={semesterLabel} zona={zona} hariIni={hariIni} onBuka={kePerangkat} />
+          </div>
+          <div className="gr-col">
+            <KartuTenggat penugasanList={penugasanList} zona={zona} now={now} onBuka={kePerangkat} />
+            <KartuPersetujuan hitungan={hitungan} />
+          </div>
+        </div>
+        <KartuTindak penugasanList={penugasanList} zona={zona} hariIni={hariIni} now={now} onUnggah={(penugasan, dokumen) => setTargetUnggah({ penugasan, dokumen })} />
+      </>
+    );
+  }
+
+  const agendaKartu = <KartuAgendaDasbor agenda={agenda} daftar={daftarAgenda} hariIni={hariIni} />;
 
   return (
-    <PageContainer title="Dashboard Guru Sekolah" description="Dashboard Guru Sekolah">
-      <Box sx={{ pb: 5 }}>
-        <PanggungGlass>
-          {/* Header: sapaan + konteks semester (tanpa panel, seperti referensi dashboard) */}
-          <Box sx={{ mb: 3, px: { xs: 0.5, md: 1 }, ...masukBertahap(0) }}>
-            <Typography component="h1" sx={{ fontSize: { xs: '1.5rem', md: '1.875rem' }, fontWeight: 600, letterSpacing: '-0.02em' }}>
-              {salam(timezone)}, {user?.name || 'Guru'}!
-            </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-              Pantau dan lengkapi perangkat ajar untuk {semester ? labelSemester(semester) : 'semester aktif'}.
-            </Typography>
-          </Box>
-
-          <Alerts success={success} />
-
-          {memuat ? (
-            <Grid container spacing={JARAK}>
-              <Grid size={{ xs: 12, lg: 8 }}>
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: JARAK, mb: JARAK }}>
-                  {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={200} sx={{ borderRadius: '12px' }} />)}
-                </Box>
-                <Skeleton variant="rounded" height={460} sx={{ borderRadius: '12px' }} />
-              </Grid>
-              <Grid size={{ xs: 12, lg: 4 }}>
-                <Skeleton variant="rounded" height={420} sx={{ borderRadius: '12px', mb: JARAK }} />
-                <Skeleton variant="rounded" height={420} sx={{ borderRadius: '12px' }} />
-              </Grid>
-            </Grid>
-          ) : semesterKosong ? (
-            <SemesterKosong peran="guru" />
-          ) : isSemesterError ? (
-            <Alert
-              severity="error"
-              action={<Button color="inherit" size="small" onClick={() => refetchSemester()}>Coba lagi</Button>}
-            >
-              {semesterError?.response?.data?.msg || 'Daftar semester gagal dimuat.'}
-            </Alert>
-          ) : isError ? (
-            <Alert
-              severity="error"
-              action={<Button color="inherit" size="small" onClick={() => refetch()}>Coba lagi</Button>}
-            >
-              {error?.response?.data?.msg || 'Data perangkat ajar gagal dimuat.'}
-            </Alert>
-          ) : penugasanList.length === 0 ? (
-            <Alert severity="info">
-              Belum ada penugasan mapel di semester aktif, jadi belum ada perangkat ajar yang perlu dikumpulkan.
-            </Alert>
+    <HalamanKepsek judul="Dashboard Guru Sekolah" keterangan="Dashboard Guru Sekolah">
+      <div className="ct kx">
+        <div className="kepala">
+          <div>
+            <h1 className="ju">{sapaanWaktu(zona, now)}, {user?.name || 'Guru'}</h1>
+            <div className="kx-sub"><span>{tanggalPanjang(hariIni)}{semesterLabel ? ` · Semester ${semesterLabel}` : ''}</span></div>
+          </div>
+        </div>
+        <div id="gr-body">
+          {info && <div className="gp-note mute" role="status"><p>{info}</p></div>}
+          {presensi.fiturMati ? (
+            <div className="gr-col sendiri">{agendaKartu}</div>
           ) : (
-            <Grid container spacing={JARAK}>
-              {/* Kolom kiri: KPI, grafik progres per jenis, daftar perlu tindakan */}
-              <Grid size={{ xs: 12, lg: 8 }}>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: JARAK }}>
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
-                      gap: JARAK,
-                      ...Object.fromEntries([0, 1, 2, 3].map((i) => [`& > :nth-of-type(${i + 1})`, masukBertahap(80 + i * 70)])),
-                    }}
-                  >
-                    {[
-                      { icon: IconFileUpload, label: 'Belum diunggah', nilai: ringkasan.jumlah.belum_unggah, perhatian: true },
-                      { icon: IconAlertTriangle, label: 'Perlu revisi', nilai: ringkasan.jumlah.perlu_revisi, perhatian: true },
-                      { icon: IconHourglass, label: 'Menunggu validasi', nilai: ringkasan.jumlah.menunggu_validasi },
-                      { icon: IconCircleCheck, label: 'Disetujui', nilai: ringkasan.jumlah.disetujui },
-                    ].map((t) => (
-                      <KpiTile key={t.label} {...t} onClick={keHalamanPerangkat} />
-                    ))}
-                  </Box>
-                  <Box sx={masukBertahap(380)}>
-                    <RingkasanPerangkatAjarCard
-                      ringkasan={ringkasan}
-                      semesterLabel={semester ? labelSemester(semester) : undefined}
-                      onLihatSemua={keHalamanPerangkat}
-                    />
-                  </Box>
-                  <Box sx={masukBertahap(520)}>
-                    <PerluTindakanCard
-                      items={ringkasan.perluTindakan}
-                      timezone={timezone}
-                      onUnggah={(penugasan, dokumen) => setTargetUnggah({ penugasan, dokumen })}
-                      onLihatSemua={keHalamanPerangkat}
-                    />
-                  </Box>
-                </Box>
-              </Grid>
-
-              {/* Kolom kanan: tenggat terdekat + gauge persetujuan */}
-              <Grid size={{ xs: 12, lg: 4 }}>
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', lg: '1fr' }, gap: JARAK }}>
-                  <Box sx={masukBertahap(300)}>
-                    <DeadlineMendatangCard items={ringkasan.deadlineMendatang} timezone={timezone} onLihatSemua={keHalamanPerangkat} />
-                  </Box>
-                  <Box sx={masukBertahap(460)}>
-                    <PersetujuanGaugeCard ringkasan={ringkasan} />
-                  </Box>
-                </Box>
-              </Grid>
-            </Grid>
+            <div className="gr-g2 b1">
+              <KartuPresensiDasbor presensi={presensi} onRiwayat={() => navigate(`${AKAR_PRESENSI_PEGAWAI}/riwayat`)} />
+              <div className="gr-col sendiri">{agendaKartu}</div>
+            </div>
           )}
-
-          {/* Di luar cabang di atas agar tetap tampil saat semester kosong atau belum ada penugasan. */}
-          <Box sx={{ mt: JARAK }}>
-            <AgendaTerdekatCard />
-          </Box>
-        </PanggungGlass>
-      </Box>
+          {perangkat}
+        </div>
+      </div>
 
       {targetUnggah && (
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
           lampiranWord={lampiranWord}
+          draf={finalisasi}
           onClose={() => setTargetUnggah(null)}
-          onSuccess={handleUnggahSukses}
+          onSuccess={sesudahUnggah}
         />
       )}
-    </PageContainer>
+    </HalamanKepsek>
   );
 };
 

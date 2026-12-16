@@ -1,0 +1,109 @@
+// Aturan murni kartu Presensi hari ini dan kalender kehadiran pada Dashboard guru. Data dari GET /presensi-pegawai/hari-ini
+// dan /presensi-pegawai/riwayat?bulan=. Kalender hanya presensi sekolah ("Presensi pagi"): isian mengajar tidak membuat guru Hadir.
+import {
+  jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, teksTerlambat,
+} from '../../presensi-pegawai/aturanPresensi.js';
+import { formatTanggal, geserHari } from '../../agenda-akademik/aturanAgenda.js';
+
+export const sapaanWaktu = (zona = 'Asia/Jakarta', sekarang = new Date()) => {
+  const jam = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', hour12: false }).format(sekarang)) % 24;
+  if (jam < 11) return 'Selamat pagi';
+  if (jam < 15) return 'Selamat siang';
+  if (jam < 18) return 'Selamat sore';
+  return 'Selamat malam';
+};
+
+/** Jam 'HH:mm' menjadi 'HH.mm' seperti rancangan. */
+export const titikJam = (hm) => (typeof hm === 'string' ? hm.replace(':', '.') : hm);
+
+export const bulanDariTanggal = (ymd) => String(ymd).slice(0, 7);
+
+const TAG = {
+  HADIR: { nada: 'm', ikon: 'chk' },
+  TERLAMBAT: { nada: 'ms', ikon: 'clk' },
+  LIBUR: { nada: null, ikon: 'cal' },
+  IZIN: { nada: null, ikon: 'doc' },
+  SAKIT: { nada: null, ikon: 'pls' },
+};
+
+export const tagPresensi = (data) => {
+  const status = data?.status;
+  if (status && TAG[status]) return { ...TAG[status], teks: labelStatus(status) };
+  return { nada: null, ikon: 'dash', teks: 'Belum presensi' };
+};
+
+export const nilaiPresensi = (data, zona) => ({
+  masuk: titikJam(jamDiZona(data?.masuk_at, zona)) ?? '-',
+  pulang: titikJam(jamDiZona(data?.pulang_at, zona)) ?? '-',
+  lokasi: (data?.masuk_at ? labelLokasi(data?.hasil_lokasi) : null) ?? '-',
+  terlambat: data?.status === 'TERLAMBAT' && Number.isFinite(data?.terlambat_menit) && data.terlambat_menit > 0
+    ? `Terlambat ${teksTerlambat(data.terlambat_menit)}`
+    : null,
+});
+
+export const aksiPresensi = (data) => {
+  const kendali = kendaliHariIni(data);
+  if (kendali.tombol === 'MASUK') {
+    return { tombol: 'MASUK', label: 'Presensi masuk', catatan: 'Tekan saat tiba di sekolah. Lokasi dibaca sekali saat tombol ditekan.' };
+  }
+  if (kendali.tombol === 'PULANG') {
+    const rencana = jamRencana(data?.jam_pulang);
+    return {
+      tombol: 'PULANG',
+      label: 'Presensi pulang',
+      catatan: rencana ? `Jam pulang menurut jadwal sekolah ${titikJam(rencana)}.` : 'Tekan Pulang saat selesai bertugas.',
+    };
+  }
+  const catatan = {
+    LIBUR: 'Tidak ada presensi pada hari libur.',
+    SELESAI: 'Presensi hari ini lengkap. Terima kasih.',
+    IZIN: 'Tidak perlu presensi pada hari ini.',
+    SAKIT: 'Tidak perlu presensi pada hari ini.',
+  }[data?.keadaan] ?? kendali.keterangan;
+  return { tombol: null, label: null, catatan };
+};
+
+const IKON_KELAS = { hadir: 'chk', terlambat: 'clk', izin: 'doc', sakit: 'pls', belum: 'dash' };
+const KELAS_STATUS = { HADIR: 'hadir', TERLAMBAT: 'terlambat', IZIN: 'izin', SAKIT: 'sakit', LIBUR: 'libur' };
+const LABEL_KELAS = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', sakit: 'Sakit', belum: 'Belum presensi' };
+
+/**
+ * Kalender bulan `bulan` (YYYY-MM), kolom pertama Senin. Hari sesudah `hariIni` berstatus depan; hari lampau tanpa
+ * catatan dianggap belum presensi. Ringkasan menghitung hari sekolah yang sudah berlalu (bukan libur, bukan hari depan).
+ */
+export function kalenderPresensi(bulan, daftar, hariIni, zona) {
+  const peta = new Map((Array.isArray(daftar) ? daftar : []).map((baris) => [baris.tanggal, baris]));
+  const pertama = `${bulan}-01`;
+  const [tahun, nomor] = bulan.split('-').map(Number);
+  const jumlahHari = new Date(Date.UTC(tahun, nomor, 0)).getUTCDate();
+  const kosongAwal = (new Date(Date.UTC(tahun, nomor - 1, 1)).getUTCDay() + 6) % 7;
+  const ringkas = { hadir: 0, terlambat: 0, izin: 0, sakit: 0, belum: 0, hari: 0, hadirTotal: 0 };
+  const sel = [];
+  for (let i = 0; i < jumlahHari; i += 1) {
+    const tanggal = geserHari(pertama, i);
+    const baris = peta.get(tanggal);
+    const nama = formatTanggal(tanggal);
+    let kelas;
+    let label;
+    if (tanggal > hariIni) {
+      kelas = 'depan';
+      label = `${nama}: belum berlangsung`;
+    } else if (baris?.status === 'LIBUR') {
+      kelas = 'libur';
+      label = `${nama}: libur`;
+    } else {
+      kelas = KELAS_STATUS[baris?.status] ?? 'belum';
+      const masuk = titikJam(jamDiZona(baris?.masuk_at, zona));
+      label = `${nama}: ${LABEL_KELAS[kelas]}${masuk ? `, masuk ${masuk}` : ''}`;
+      ringkas[kelas] += 1;
+      ringkas.hari += 1;
+    }
+    sel.push({
+      tanggal, hari: i + 1, kelas, label, ikon: IKON_KELAS[kelas] ?? null, sekarang: tanggal === hariIni,
+    });
+  }
+  ringkas.hadirTotal = ringkas.hadir + ringkas.terlambat;
+  return {
+    kosongAwal, sel, ringkas, persen: ringkas.hari ? Math.round((ringkas.hadirTotal / ringkas.hari) * 100) : 0,
+  };
+}

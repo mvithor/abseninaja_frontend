@@ -249,6 +249,7 @@
 .kp .gr-fl [aria-pressed=true] .n{background:#fff;color:var(--m700)}
 .kp .gr-fl .n{background:var(--gr)}
 .kp .gr-fl [aria-pressed=true] .n{background:#fff}
+.kp #gr-waka{flex:1}
 .kp #gr-waka .gr-wr{flex:1;display:flex;flex-direction:column}
 .kp #gr-waka .gr-wr li{flex:1}
 /* ====== Perangkat Ajar (guru) ====== */
@@ -341,3 +342,9 @@
  .kp .gp-tool .pg-q{flex-basis:100%}
  .kp .gp-tool .gr-fl{flex:1 1 100%}
 }
+/* Wadah isi Dashboard: jarak antar bagian (rancangan: #gr-body). Kartu tunggal di kolom kanan tidak diregangkan. */
+.kp #gr-body{display:flex;flex-direction:column;gap:24px}
+.kp .gr-g2>.gr-col.sendiri>.gr-card:only-child{flex:0 0 auto}
+.kp .gr-pr .act .note+.note{margin-top:-2px}
+/* Subjudul kartu dasbor: jarak 2px seperti rancangan (kx2.css memberi 8px untuk kartu lain). */
+.kp .gr-card .kx-hd .kx-sb{margin-top:2px;max-width:none}

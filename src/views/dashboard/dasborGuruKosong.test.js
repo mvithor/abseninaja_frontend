@@ -98,10 +98,17 @@ before(async () => {
 const SEMESTER = { id: 's1', is_aktif: true, label: 'Ganjil 2026/2027' };
 const PENUGASAN = { id: 'p1', mata_pelajaran: { nama: 'Matematika' }, kelas: [{ id: 'k1', nama: 'VII A' }], dokumen: [] };
 
+const HARI_INI = {
+  tanggal: '2026-12-16', zona: 'Asia/Jakarta', keadaan: 'BISA_MASUK', status: null, jam_masuk: '07:00:00', jam_pulang: '15:00:00',
+  masuk_at: null, pulang_at: null, terlambat_menit: null, hasil_lokasi: null, tanda: [],
+};
+
 const pasangJawaban = (penugasan) => {
   const diminta = [];
   globalThis.__jawab = (url) => {
     diminta.push(url);
+    if (url.endsWith('/presensi-pegawai/hari-ini')) return { data: HARI_INI };
+    if (url.endsWith('/presensi-pegawai/riwayat')) return { data: { daftar: [] } };
     if (url.endsWith('/referensi/semester')) return { data: [SEMESTER] };
     if (url.endsWith('/guru/perangkat-ajar')) return { data: penugasan };
     return { data: [] };
@@ -110,8 +117,8 @@ const pasangJawaban = (penugasan) => {
 };
 
 const KEADAAN = [
-  ['penugasan tanpa dokumen', [PENUGASAN], ['Tidak ada tenggat mendatang', 'Tidak ada yang perlu diunggah']],
-  ['daftar penugasan kosong', [], ['Belum ada penugasan mapel']],
+  ['penugasan tanpa dokumen', [PENUGASAN], ['Tidak ada tenggat mendatang', 'Tidak ada dokumen di sini']],
+  ['daftar penugasan kosong', [], ['Belum ada penugasan mengajar']],
 ];
 
 describe('Dashboard Guru Sekolah dengan data kosong', () => {
