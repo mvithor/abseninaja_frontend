@@ -1,5 +1,5 @@
-// Isi halaman pengumuman, dipakai portal wali dan portal guru. Permukaan luarnya (kartu) milik masing-masing portal;
-// di sini hanya warna tema, tanpa komponen kaca. Isi pengumuman teks polos.
+// Isi halaman pengumuman portal wali (portal guru memakai pesannya, tampilannya di apps/guru-sekolah/pengumuman).
+// Permukaan luarnya (kartu) milik portal; di sini hanya warna tema, tanpa komponen kaca. Isi pengumuman teks polos.
 import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, ButtonBase, Pagination, Skeleton, Typography } from '@mui/material';
