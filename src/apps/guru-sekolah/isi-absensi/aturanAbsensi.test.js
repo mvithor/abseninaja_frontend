@@ -142,3 +142,21 @@ describe('sasaran jurnal sesudah absensi', () => {
     assert.deepEqual(sasaranJurnal(null, 'j1'), { jadwal_pelajaran_id: 'j1', apply_block: true });
   });
 });
+
+describe('Hadir ditulis dengan id Hadir', () => {
+  const peta = petaStatus([
+    { id: 1, nama_status: 'Terlambat', is_global: true }, { id: 5, nama_status: 'Hadir', is_global: false },
+    { id: 2, nama_status: 'Izin', is_global: true }, { id: 3, nama_status: 'Sakit', is_global: true },
+    { id: 8, nama_status: 'Alpa', is_global: true }, { id: 9, nama_status: 'Tanpa Keterangan', is_global: true },
+  ]);
+
+  it('nama yang persis didahulukan atas alias ber-id lebih kecil', () => {
+    assert.deepEqual(peta.id, { H: 5, I: 2, S: 3, TK: 9 });
+    assert.equal(peta.label['1'], 'H');
+  });
+
+  it('pilihan H pada baris Terlambat mengganti idnya', () => {
+    const murid = susunBlok(['j1'], [{ data: [{ siswa_id: 'a', absensi_mapel_id: 'm', status_kehadiran_id: 1 }] }]);
+    assert.deepEqual(rencanaUbah(murid, { a: { label: 'H' } }, peta).entries, [{ absensi_mapel_id: 'm', status_kehadiran_id: 5 }]);
+  });
+});

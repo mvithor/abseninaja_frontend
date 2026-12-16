@@ -8,12 +8,18 @@ const LABEL_NAMA = {
   hadir: 'H', terlambat: 'H', izin: 'I', ijin: 'I', sakit: 'S', 'tanpa keterangan': 'TK', alpa: 'TK', alpha: 'TK', tk: 'TK',
 };
 
-export const labelStatus = (nama) => LABEL_NAMA[String(nama ?? '').trim().toLowerCase()] ?? null;
+const namaKecil = (nama) => String(nama ?? '').trim().toLowerCase();
+export const labelStatus = (nama) => LABEL_NAMA[namaKecil(nama)] ?? null;
 
-/** Id master tiap label (status global didahulukan), label dan nama tiap id. */
+/**
+ * Id tulis tiap label: nama yang persis (Hadir, bukan Terlambat) didahulukan, lalu status global, lalu id terkecil.
+ * Label dan nama tiap id dipakai untuk tampilan.
+ */
 export function petaStatus(rows) {
   const daftar = Array.isArray(rows) ? rows : [];
-  const urut = [...daftar].sort((a, b) => ((a.is_global === false) - (b.is_global === false)) || (Number(a.id) - Number(b.id)));
+  const bukanPersis = (r) => namaKecil(r.nama_status) !== namaKecil(NAMA_STATUS[labelStatus(r.nama_status)]);
+  const urut = [...daftar].sort((a, b) => (bukanPersis(a) - bukanPersis(b))
+    || ((a.is_global === false) - (b.is_global === false)) || (Number(a.id) - Number(b.id)));
   const id = { H: null, I: null, S: null, TK: null };
   const label = {};
   const nama = {};
@@ -159,9 +165,10 @@ export function rencanaUbah(murid, draf, peta) {
     if (!d) return;
     m.baris.forEach((b) => {
       const ubah = {};
-      if (d.label && labelId(b.statusId, peta) !== d.label) {
+      // Pilihan guru dibandingkan menurut id: baris Terlambat tampil H, tetapi ketukan H menggantinya dengan Hadir.
+      if (d.label) {
         if (peta.id[d.label] == null) belumAda.add(d.label);
-        else ubah.status_kehadiran_id = peta.id[d.label];
+        else if (String(b.statusId) !== String(peta.id[d.label])) ubah.status_kehadiran_id = peta.id[d.label];
       }
       if (d.catatan !== undefined && d.catatan.trim() !== String(b.catatan).trim()) ubah.catatan = d.catatan.trim();
       if (Object.keys(ubah).length === 0) return;

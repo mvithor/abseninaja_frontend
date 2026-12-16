@@ -70,7 +70,12 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan }) =
     setHasil(null);
     setDraf((lama) => ({ ...lama, [id]: { ...lama[id], ...perubahan } }));
   };
-  const pilih = (m, label) => ubahDraf(m.id, { label: pilihanMurid(m, draf, peta) === label ? null : label });
+  // Tombol yang tampil terpilih hanya karena nama sejenis (Terlambat) atau nilai jam pertama: ketukan berarti memilih, bukan melepas.
+  const tampilBelumPasti = (m, label) => draf[m.id]?.label === undefined && m.statusId != null
+    && (m.berbedaAntarJam || String(m.statusId) !== String(peta.id[label]));
+  const pilih = (m, label) => ubahDraf(m.id, {
+    label: pilihanMurid(m, draf, peta) === label && !tampilBelumPasti(m, label) ? null : label,
+  });
   const tulisCatatan = (m, catatan) => ubahDraf(m.id, { catatan });
   const semuaHadir = (kosongkan) => {
     if (mengirimRef.current) return;
