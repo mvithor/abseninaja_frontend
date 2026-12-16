@@ -54,7 +54,7 @@ describe('susunJadwal', () => {
     assert.equal(r.sub, '6 sesi, Rab, 16 Des');
     assert.deepEqual(r.baris[0], {
       id: 1, mulai: '07.00', selesai: '09.15', judul: 'Matematika · X-A', absensi: 'Absensi kelas sudah diisi',
-      tag: { nada: null, ikon: 'chk', teks: 'Selesai' }, bisaIsi: false,
+      tag: { nada: null, ikon: 'chk', teks: 'Selesai' }, aksi: null, tujuan: null,
     });
     assert.deepEqual(r.baris.map((x) => x.tag?.teks), ['Selesai', 'Sedang berlangsung', 'Akan datang', 'Perlu dilengkapi', 'Tertutup', undefined]);
     assert.equal(r.baris[1].absensi, 'Absensi kelas belum diisi');
@@ -64,7 +64,7 @@ describe('susunJadwal', () => {
       B({ id: 1 }), B({ id: 2, keadaan: 'terlewat_boleh_dilengkapi' }), B({ id: 3, izin_guru: true }),
       B({ id: 4, absensi_sudah_diisi: true }), B({ id: 5, keadaan: 'akan_datang' }), B({ id: 6, keadaan: 'selesai' }), B({ id: 7, keadaan: 'tertutup' }),
     ]), '2026-12-16');
-    assert.deepEqual(r.baris.map((x) => x.bisaIsi), [true, true, false, false, false, false, false]);
+    assert.deepEqual(r.baris.map((x) => x.aksi), ['Isi absensi', 'Isi absensi', null, null, null, null, null]);
   });
   it('libur dan hari tanpa sesi: keadaan kosong dengan tanggal panjang', () => {
     const libur = susunJadwal(ISI([], { libur: true, sifat: 'LIBUR' }), '2026-12-16');
