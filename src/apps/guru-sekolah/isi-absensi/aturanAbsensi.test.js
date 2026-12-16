@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  daftarSama, drafBerlaku, entriKirim, labelStatus, muridRoster, petaStatus, pilihanMurid, rincianJam, ringkasan, susunBlok,
-  tidakHadirJam,
+  entriKirim, kecualikanKonflik, labelStatus, muridRoster, petaStatus, pilihanMurid, rencanaUbah, ringkasan,
+  saringEntri, sasaranJurnal, selisihServer, susunBeda, susunBlok,
 } from './aturanAbsensi.js';
 
 const STATUS = [
@@ -78,30 +78,39 @@ describe('kirim absensi pertama', () => {
   });
 });
 
-describe('daftar terbaru sebelum kirim', () => {
-  const tampil = muridRoster(ROSTER);
+describe('409 sudah berbeda', () => {
+  const konflikHarian = [
+    { jadwal_pelajaran_id: 'j1', siswa_id: 'a', sebab: 'harian' },
+    { jadwal_pelajaran_id: 'j2', siswa_id: 'b', sebab: 'terisi' },
+  ];
 
-  it('sama bila murid, status, dan kunci tidak berubah, urutan tidak dihitung', () => {
-    assert.equal(daftarSama(tampil, [...tampil].reverse()), true);
-    assert.equal(daftarSama(tampil, tampil.slice(1)), false);
-    assert.equal(daftarSama(tampil, tampil.map((m) => (m.id === 'c' ? { ...m, statusId: null, terkunci: false } : m))), false);
+  it('pasangan (jam, murid) dikeluarkan dari kiriman jam itu saja', () => {
+    const kecuali = kecualikanKonflik({}, konflikHarian);
+    const entri = [{ siswa_id: 'A' }, { siswa_id: 'b' }];
+    assert.deepEqual(saringEntri(kecuali, 'j1', entri), [{ siswa_id: 'b' }]);
+    assert.deepEqual(saringEntri(kecuali, 'j2', entri), [{ siswa_id: 'A' }]);
+    assert.deepEqual(saringEntri(kecuali, 'j3', entri), entri);
   });
 
-  it('pilihan murid yang kuncinya berubah atau yang sudah keluar dibuang', () => {
-    const kini = tampil.filter((m) => m.id !== 'b').map((m) => (m.id === 'c' ? { ...m, terkunci: false } : m));
-    assert.deepEqual(drafBerlaku({ a: { label: 'H' }, b: { label: 'S' }, c: { label: 'I' } }, tampil, kini), { a: { label: 'H' } });
+  it('daftar beda: nama, jam ke berapa, nilai tersimpan dan isian', () => {
+    const murid = muridRoster(ROSTER);
+    const baris = (status) => ({ data: [{ siswa_id: 'b', absensi_mapel_id: 'm', status_kehadiran_id: status }] });
+    const beda = susunBeda({
+      konflik: [{ jadwal_pelajaran_id: 'j2', siswa_id: 'b', sebab: 'terisi' }],
+      jamIds: ['j1', 'j2'], daftar: [baris(12), baris(3)], murid, draf: { b: { label: 'H' } }, peta: PETA,
+    });
+    assert.deepEqual(beda, [{ id: 'b', nama: 'Murid B', harian: false, jam: [{ ke: 2, nilai: 'Sakit' }], isian: 'Hadir' }]);
   });
 });
 
-describe('isian yang sudah tersimpan', () => {
-  const jam = (status) => ({
+describe('ubah absensi tersimpan (semua jam satu blok)', () => {
+  const jam = (status, ekstra = {}) => ({
     data: [
-      { siswa_id: 'a', nama: 'Murid A', absensi_mapel_id: `a-${status}`, status_kehadiran_id: status, catatan: null },
+      { siswa_id: 'a', nama: 'Murid A', absensi_mapel_id: `a-${status}`, status_kehadiran_id: status, catatan: null, ...ekstra },
       { siswa_id: 'c', nama: 'Murid C', absensi_mapel_id: `c-${status}`, status_kehadiran_id: 3, catatan: null, is_locked: true },
     ],
   });
-  const blok = susunBlok(['j1', 'j2'], [jam(1), jam(14)]);
-  const ke = (id) => ['j1', 'j2'].indexOf(id) + 1;
+  const blok = susunBlok(['j1', 'j2'], [jam(1), jam(9)]);
 
   it('status tampil dari jam pertama; perbedaan antar jam ditandai', () => {
     assert.deepEqual(blok.map((m) => [m.id, m.statusId, m.terkunci, m.berbedaAntarJam, m.baris.length]), [
@@ -109,14 +118,29 @@ describe('isian yang sudah tersimpan', () => {
     ]);
   });
 
-  it('rincian per jam memakai nama status asli, sehingga Terlambat tidak disamarkan', () => {
-    assert.equal(rincianJam(blok[0], PETA, ke), 'jam ke 1: Hadir; jam ke 2: Terlambat');
-    assert.equal(rincianJam(blok[1], PETA, ke), '');
+  it('hanya yang disentuh, hanya jam yang berbeda, baris terkunci dilewati', () => {
+    assert.deepEqual(rencanaUbah(blok, {}, PETA), { entries: [], terkunci: 0, belumAda: [] });
+    assert.deepEqual(rencanaUbah(blok, { a: { label: 'H' } }, PETA).entries, [{ absensi_mapel_id: 'a-9', status_kehadiran_id: 1 }]);
+    assert.deepEqual(rencanaUbah(blok, { a: { catatan: 'pulang' } }, PETA).entries, [
+      { absensi_mapel_id: 'a-1', catatan: 'pulang' }, { absensi_mapel_id: 'a-9', catatan: 'pulang' },
+    ]);
+    assert.deepEqual(rencanaUbah(blok, { c: { label: 'H' } }, PETA), { entries: [], terkunci: 2, belumAda: [] });
   });
 
-  it('ringkasan tidak hadir per jam; null bila jam itu belum berbaris', () => {
-    assert.deepEqual(tidakHadirJam(blok, ['j1'], PETA, ke), [{ id: 'c', nama: 'Murid C', status: 'Sakit' }]);
-    assert.equal(tidakHadirJam(blok, ['j9'], PETA, ke), null);
+  it('dikoreksi di tempat lain sejak dimuat: tidak ikut ditimpa', () => {
+    const baru = susunBlok(['j1', 'j2'], [jam(2), jam(9)]);
+    const ke = (id) => ['j1', 'j2'].indexOf(id) + 1;
+    assert.deepEqual(selisihServer(blok, baru, { a: { label: 'S' } }, PETA, ke).map((x) => x.id), ['a']);
+    assert.deepEqual(selisihServer(blok, blok, { a: { label: 'S' } }, PETA, ke), []);
+  });
+});
+
+describe('sasaran jurnal sesudah absensi', () => {
+  it('satu jam tertulis: jurnal jam itu saja; beberapa jam: satu blok', () => {
+    assert.deepEqual(sasaranJurnal(['j1'], 'j1'), { jadwal_pelajaran_id: 'j1', apply_block: false });
+    assert.deepEqual(sasaranJurnal(['j1', 'j2'], 'j1'), { jadwal_pelajaran_id: 'j1', apply_block: true });
+    assert.deepEqual(sasaranJurnal(['j2', 'j3'], 'j1'), { jadwal_pelajaran_id: 'j2', apply_block: true });
+    assert.deepEqual(sasaranJurnal(null, 'j1'), { jadwal_pelajaran_id: 'j1', apply_block: true });
   });
 });
 
@@ -130,5 +154,22 @@ describe('Hadir ditulis dengan id Hadir', () => {
   it('nama yang persis didahulukan atas alias ber-id lebih kecil', () => {
     assert.deepEqual(peta.id, { H: 5, I: 2, S: 3, TK: 9 });
     assert.equal(peta.label['1'], 'H');
+  });
+
+  it('pilihan H pada baris Terlambat mengganti idnya', () => {
+    const murid = susunBlok(['j1'], [{ data: [{ siswa_id: 'a', absensi_mapel_id: 'm', status_kehadiran_id: 1 }] }]);
+    assert.deepEqual(rencanaUbah(murid, { a: { label: 'H' } }, peta).entries, [{ absensi_mapel_id: 'm', status_kehadiran_id: 5 }]);
+  });
+});
+
+describe('baris yang belum pernah dilihat guru', () => {
+  const peta = petaStatus([{ id: 1, nama_status: 'Hadir' }, { id: 2, nama_status: 'Izin' }, { id: 3, nama_status: 'Sakit' }, { id: 9, nama_status: 'Alpa' }]);
+  const blokDari = (...jam) => susunBlok(['j1', 'j2'], jam.map((c, i) => ({
+    data: c === null ? [] : [{ siswa_id: 'a', absensi_mapel_id: `m${i}`, status_kehadiran_id: 1, catatan: c }],
+  })));
+
+  it('catatan tidak ditulis ke baris baru tanpa persetujuan', () => {
+    const selisih = selisihServer(blokDari('', null), blokDari('', 'dari ponsel'), { a: { catatan: 'dari web' } }, peta, (j) => j);
+    assert.deepEqual(selisih.map((x) => x.jam.map((j) => j.ke)), [['j2']]);
   });
 });

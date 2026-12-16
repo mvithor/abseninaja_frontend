@@ -1,7 +1,7 @@
-// Halaman "Isi absensi" guru: absensi murid dan jurnal satu sesi dari jadwal hari ini (operasional.MD backend bagian
-// 71). Web hanya untuk isian pertama; yang sudah tersimpan hanya dilihat, koreksi lewat aplikasi ponsel. Alamat hanya
-// memuat id sesi. Server yang belum punya rute isian tetap menampilkan keterangan lama.
-import { useEffect, useMemo, useState } from 'react';
+// Halaman "Isi absensi" guru: absensi murid dan jurnal satu sesi dari jadwal hari ini, logikanya sama dengan aplikasi
+// ponsel (operasional.MD backend bagian 71). Alamat hanya memuat id sesi. Server yang belum punya rute isian tetap
+// menampilkan keterangan lama.
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -17,12 +17,12 @@ import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import PanelAbsensi from 'src/apps/guru-sekolah/isi-absensi/PanelAbsensi';
 import PanelJurnal from 'src/apps/guru-sekolah/isi-absensi/PanelJurnal';
-import useAbsensiSesi, { PESAN_PONSEL } from 'src/apps/guru-sekolah/isi-absensi/useAbsensiSesi';
+import useAbsensiSesi from 'src/apps/guru-sekolah/isi-absensi/useAbsensiSesi';
 import useJurnalSesi from 'src/apps/guru-sekolah/isi-absensi/useJurnalSesi';
 import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
 import { buatApiIsi } from 'src/apps/guru-sekolah/isi-absensi/apiIsi';
-import { tidakHadirJam } from 'src/apps/guru-sekolah/isi-absensi/aturanAbsensi';
-import { alasanBacaSaja, jamBlok, jurnalBlok } from 'src/apps/guru-sekolah/isi-absensi/aturanJam';
+import { sasaranJurnal, tidakHadirJam } from 'src/apps/guru-sekolah/isi-absensi/aturanAbsensi';
+import { alasanBacaSaja, jamBlok, sasaranJurnalSesi } from 'src/apps/guru-sekolah/isi-absensi/aturanJam';
 import { uraiGalat } from 'src/apps/guru-sekolah/isi-absensi/galatIsi';
 import { ambilJadwalHariIni, bolehIsiBlok, kunciJadwalHariIni, ulangiJadwal } from 'src/apps/guru-sekolah/dasbor/jadwalDasbor';
 import { titikJam } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
@@ -58,7 +58,7 @@ const Kosong = ({ judul, pesan }) => <section className="kt gr-card"><div classN
 Kosong.propTypes = { judul: PropTypes.string.isRequired, pesan: PropTypes.string.isRequired };
 
 const PESAN_GANTI_HARI = 'Tanggal sudah berganti sejak sesi ini dibuka. Isian di layar tidak dikirim; salin bila perlu, lalu buka sesi dari jadwal hari ini.';
-const PESAN_TANPA_AKSES = 'Akun ini tidak lagi memiliki akses ke jadwal ini. Isian yang belum dikirim dibuang.';
+const PESAN_TANPA_AKSES = 'Akun ini tidak lagi memiliki akses ke jadwal ini. Isian di layar tidak dikirim.';
 const PESAN_SESI_HILANG = 'Sesi ini tidak lagi ada di jadwal hari ini. Isian di layar tidak dikirim.';
 
 const alasanTanpaIsian = (blok) => {
@@ -67,67 +67,71 @@ const alasanTanpaIsian = (blok) => {
   return 'Batas pengisian sesi ini sudah lewat.';
 };
 
-const TanpaAkses = () => <Kosong judul="Akses tidak tersedia" pesan={PESAN_TANPA_AKSES} />;
-
-export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunci = '', alasanKunci }) => {
+export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', alasanKunci }) => {
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
   const jam = jamBlok(blok);
-  // Jam yang diperlihatkan saat sesi dibuka: hanya ini yang boleh tertulis.
-  const [jamIds] = useState(() => blok.jadwal_ids);
-  const [baru, setBaru] = useState([]); // jurnal yang dibuat di layar ini
-  const [pilihanId, setPilihanId] = useState(null);
-  const [kabar, setKabar] = useState('');
-  const [tab, setTab] = useState(() => {
-    const absensiAda = jam ? jam.every((j) => j.absensi) : blok.absensi_sudah_diisi;
-    return absensiAda && !blok.jurnal_sudah_diisi && !jurnalBlok(blok).length && bolehIsiBlok(blok) ? 'jurnal' : 'absensi';
+  const terisiAwal = Boolean(blok.absensi_sudah_diisi || jam?.some((j) => j.absensi));
+  const lengkapiAwal = terisiAwal && Boolean(jam?.some((j) => !j.absensi && j.bisa)) && !alasanBacaSaja(blok);
+  // Mode awal dipotret sekali: jadwal yang dimuat ulang sesudah menyimpan tidak boleh mengganti formulir di tengah jalan.
+  const [modeAwal] = useState(() => {
+    if (lengkapiAwal) return 'masuk';
+    if (terisiAwal) return 'ubah';
+    return bolehIsiBlok(blok) ? 'masuk' : null;
   });
+  const [tersimpan, setTersimpan] = useState(terisiAwal);
+  const [jurnalBaru, setJurnalBaru] = useState({});
+  const [sasaran, setSasaran] = useState(() => ({ jadwal_pelajaran_id: blok.id, apply_block: true }));
+  const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisa));
+  const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && jurnalKurang ? 'jurnal' : 'absensi'));
+  const [pilihanSasaran, setPilihanSasaran] = useState(null);
+  const [jamBentrok, setJamBentrok] = useState([]); // jam yang jurnalnya ternyata sudah ada
+  const [kabar, setKabar] = useState('');
   const alasan = alasanKunci ?? (() => kunci);
   const bacaSaja = alasanBacaSaja(blok);
-  const tersimpan = jurnalBlok(blok, baru);
 
   const absensi = useAbsensiSesi({
-    api, userId, blok, tanggal, jamIds, alasanKunci: alasan,
-    onTersimpan: (semua) => {
-      if (semua && !blok.jurnal_sudah_diisi && !tersimpan.length) {
+    api, userId, blok, tanggal, modeAwal, alasanKunci: alasan,
+    onTersimpan: (jamTertulis, semua) => {
+      if (jamTertulis) setSasaran(sasaranJurnal(jamTertulis, blok.id));
+      if (semua && !tersimpan && !blok.jurnal_id) {
         setTab('jurnal');
         setKabar('Absensi tersimpan. Lanjutkan dengan jurnal mengajar.');
       }
+      setTersimpan(true);
       onMuatJadwal();
     },
   });
-  const dipilih = tersimpan.find((t) => t.id === pilihanId) ?? tersimpan[0] ?? null;
-  const jurnalId = dipilih?.id ?? null;
-  const adaJurnal = Boolean(jurnalId || blok.jurnal_sudah_diisi);
-  // Jurnal baru hanya bila blok belum berjurnal, absensi semua jamnya ada, dan server mengizinkan tiap jam.
-  const bolehBaru = !adaJurnal && absensi.lengkap && bolehIsiBlok(blok) && (!jam || jam.every((j) => j.bisaJurnal));
+  const tanpaMurid = modeAwal === 'masuk' && absensi.siap && absensi.murid.length === 0;
+  const terisiJam = absensi.mode === 'ubah' && absensi.siap ? [...new Set(absensi.murid.flatMap((m) => m.baris?.map((b) => b.jam) ?? []))] : null;
+  const rencana = sasaranJurnalSesi({
+    blok, jamIds: blok.jadwal_ids, jam, baru: jurnalBaru, sasaran, terisi: terisiJam,
+  });
+  // Bawaan: sesudah 409 jurnal jam yang bentrok; selain itu jam yang belum berjurnal, supaya "Lengkapi jurnal" tidak
+  // membuka jurnal jam lain.
+  const tujuan = rencana.daftar.find((t) => t.kunci === pilihanSasaran)
+    ?? rencana.daftar.find((t) => t.jurnalId && t.jam.some((id) => jamBentrok.includes(id)))
+    ?? rencana.daftar.find((t) => !t.jurnalId) ?? rencana.daftar[0] ?? null;
+  const jurnalId = tujuan?.jurnalId ?? null;
+  const jurnalTerbuka = rencana.daftar.some((t) => t.jurnalId)
+    || (bolehIsiBlok(blok) && (tersimpan || tanpaMurid) && rencana.daftar.length > 0);
   const jurnal = useJurnalSesi({
-    api, userId, blok, tanggal, jamIds, jurnalId, bolehBaru, alasanKunci: alasan,
-    aktif: tab === 'jurnal',
+    api, userId, blok, tanggal, jurnalId, jamBaru: tujuan && !jurnalId ? tujuan.jam : [], alasanKunci: alasan,
+    aktif: jurnalTerbuka && tab === 'jurnal',
     onTersimpan: (baris) => {
-      setBaru(baris);
+      setJurnalBaru((lama) => ({
+        ...lama, ...Object.fromEntries(baris.filter((b) => b.id).map((b) => [b.jadwal_pelajaran_id ?? blok.id, b.id])),
+      }));
+      if (baris[0]?.jadwal_pelajaran_id) setPilihanSasaran(baris[0].jadwal_pelajaran_id);
       setKabar('');
       onMuatJadwal();
     },
-    onBerubah: onMuatJadwal,
+    onSudahAda: (jamDicari) => {
+      setJamBentrok(jamDicari);
+      setPilihanSasaran(null);
+      onMuatJadwal();
+    },
   });
-  const jurnalTerbuka = Boolean(jurnalId) || bolehBaru || jurnal.sudahAda || jurnal.adaDraf;
-  const jurnalMenunggu = absensi.mode === 'lihat' && !absensi.siap && !absensi.data.error && !absensi.status.error;
-  const jurnalTertutup = !jurnalTerbuka && !adaJurnal && !jurnalMenunggu;
-  // Kartu dapat menawarkan jurnal yang ternyata belum bisa diisi: layar kembali ke Absensi beserta alasannya.
-  const tabTampil = tab === 'jurnal' && jurnalTertutup ? 'absensi' : tab;
-  const alasanTanpaJurnal = () => {
-    if (absensi.mode === 'isi') return 'Jurnal diisi sesudah absensi disimpan.';
-    if (absensi.mode === 'lihat' && !absensi.siap) return 'Daftar absensi belum bisa dimuat.';
-    if (absensi.mode === 'lihat' && !absensi.lengkap) return 'Absensi semua jam belum tersimpan, jadi jurnal tidak dapat diisi dari web.';
-    if (!bolehIsiBlok(blok)) return alasanTanpaIsian(blok);
-    return 'Tidak semua jam pada blok ini dapat diisi jurnal dari web. Isi lewat aplikasi ponsel.';
-  };
   const tahan = useTahanPergi(absensi.kotor || jurnal.kotor);
-
-  // 403 pada salah satu bacaan atau kiriman: data murid yang sudah dimuat tidak ditampilkan lagi.
-  const dicabut = Boolean(absensi.hasil?.akses || jurnal.hasil?.akses)
-    || [absensi.status.error, absensi.data.error, jurnal.pilihan.error, jurnal.detail.error].some((g) => g && uraiGalat(g).jenis === 'akses');
-  useEffect(() => { if (dicabut) onDicabut?.(); }, [dicabut, onDicabut]);
 
   const belumAda = absensi.hasil?.belumAda || jurnal.hasil?.belumAda
     || [absensi.status.error, absensi.data.error, jurnal.pilihan.error].some((g) => g && uraiGalat(g).jenis === 'belum_ada');
@@ -136,55 +140,53 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
     `${titikJam(blok.jam_mulai) ?? '-'} sampai ${titikJam(blok.jam_selesai) ?? '-'}`,
     tanggalPanjang(tanggal),
   ];
-  // Ringkasan tidak hadir memakai baris jam yang jurnalnya dibuka; jurnal baru untuk semua jam.
-  const jamJurnal = dipilih?.jam ?? jurnal.detail.data?.jadwal_pelajaran_id;
-  const tidakHadir = absensi.mode === 'lihat' && absensi.siap
-    ? tidakHadirJam(absensi.murid, jurnalId && jamJurnal ? [jamJurnal] : jamIds, absensi.peta, absensi.keJam) : null;
-
-  if (dicabut) {
-    return (
-      <Bingkai>
-        <Kepala onKembali={() => tahan.pergi(AKAR_GURU)} />
-        <TanpaAkses />
-      </Bingkai>
-    );
-  }
+  // Ringkasan tidak hadir memakai baris jam yang jurnalnya dibuka, bukan jam pertama blok.
+  const jamDetail = jurnalId && !jam ? jurnal.detail.data?.jadwal_pelajaran_id : null;
+  const tidakHadir = tersimpan && absensi.siap && absensi.mode === 'ubah' && tujuan
+    ? tidakHadirJam(absensi.murid, jamDetail ? [jamDetail] : tujuan.jam, absensi.peta, absensi.keJam) : null;
 
   let isi;
-  if (tabTampil === 'absensi') {
-    isi = absensi.mode ? <PanelAbsensi a={absensi} /> : <Kosong judul="Absensi tidak dapat diisi" pesan={alasanTanpaIsian(blok)} />;
-  } else if (jurnalTerbuka) {
+  if (tab === 'absensi') {
+    isi = modeAwal ? <PanelAbsensi a={absensi} /> : <Kosong judul="Absensi tidak dapat diisi" pesan={alasanTanpaIsian(blok)} />;
+  } else if (jurnalTerbuka || jurnal.kotor) {
     isi = <PanelJurnal j={jurnal} edit={Boolean(jurnalId)} tidakHadir={tidakHadir} />;
-  } else if (adaJurnal) {
-    // Jurnal blok ini sudah diisi, tetapi server tidak memberi id yang dapat dibuka.
-    isi = <Kosong judul="Jurnal sudah diisi" pesan={PESAN_PONSEL} />;
   } else {
-    isi = <div className="gr-sk" aria-busy="true"><span className="sk" style={{ height: 200, borderRadius: 12 }} /></div>;
+    isi = <Kosong judul="Jurnal tidak dapat diisi" pesan={alasanTanpaIsian(blok)} />;
   }
-  const sudahAdaIsian = absensi.mode === 'lihat' || adaJurnal;
 
   return (
     <Bingkai>
       <Kepala sub={sub} onKembali={() => tahan.pergi(AKAR_GURU)} />
       {kunci && <div className="kx-er" role="alert">{kunci}</div>}
       {!kunci && bacaSaja && <div className="gp-note mute" role="status"><p>{bacaSaja}</p></div>}
-      {!kunci && !bacaSaja && sudahAdaIsian && <div className="gp-note mute" role="status"><p>{`Isian yang sudah tersimpan hanya dapat dilihat. ${PESAN_PONSEL}`}</p></div>}
       {belumAda ? <KeteranganPonsel /> : (
         <>
           <div className="ia-atas">
             <div className="seg" role="group" aria-label="Bagian isian">
-              <button type="button" aria-pressed={tabTampil === 'absensi'} onClick={() => setTab('absensi')}>Absensi murid</button>
-              <button type="button" aria-pressed={tabTampil === 'jurnal'} disabled={jurnalTertutup || jurnalMenunggu} onClick={() => setTab('jurnal')}>Jurnal</button>
+              <button type="button" aria-pressed={tab === 'absensi'} onClick={() => setTab('absensi')}>Absensi murid</button>
+              <button type="button" aria-pressed={tab === 'jurnal'} disabled={!jurnalTerbuka && !jurnal.kotor} onClick={() => setTab('jurnal')}>Jurnal</button>
             </div>
           </div>
-          {jurnalTertutup && absensi.mode && <p className="ia-ket">{alasanTanpaJurnal()}</p>}
-          {kabar && tabTampil === 'jurnal' && <div className="gp-note strong" role="status"><p>{kabar}</p></div>}
-          {tabTampil === 'jurnal' && tersimpan.length > 1 && (
+          {!jurnalTerbuka && !tersimpan && modeAwal === 'masuk' && <p className="ia-ket">Jurnal diisi sesudah absensi disimpan.</p>}
+          {kabar && tab === 'jurnal' && <div className="gp-note strong" role="status"><p>{kabar}</p></div>}
+          {tab === 'jurnal' && jurnalTerbuka && rencana.daftar.length > 1 && (
             <div className="seg ia-jam" role="group" aria-label="Jurnal jam ke">
-              {tersimpan.map((t) => (
-                <button key={t.id} type="button" aria-pressed={dipilih.id === t.id} onClick={() => setPilihanId(t.id)}>{`Jam ke ${t.ke}`}</button>
+              {rencana.daftar.map((t) => (
+                <button
+                  key={t.kunci} type="button" aria-pressed={tujuan.kunci === t.kunci} disabled={jurnal.kotor && tujuan.kunci !== t.kunci}
+                  onClick={() => { jurnal.batalkan(); setPilihanSasaran(t.kunci); }}
+                >
+                  {`Jam ke ${t.ke}${t.jurnalId ? '' : ' (belum diisi)'}`}
+                </button>
               ))}
             </div>
+          )}
+          {tab === 'jurnal' && rencana.daftar.length > 1 && tujuan.jurnalId && (
+            <p className="ia-ket">{`Materi dan catatan yang diubah hanya berlaku untuk jam ke ${tujuan.ke}. Tujuan pembelajaran dan kegiatan berlaku untuk semua jam yang dikirim bersama.`}</p>
+          )}
+          {tab === 'jurnal' && rencana.catatan && <p className="ia-ket">{rencana.catatan}</p>}
+          {tab === 'jurnal' && rencana.tertutup.length > 0 && (
+            <p className="ia-ket">{`Jam ke ${rencana.tertutup.join(', ')} belum berisi jurnal dan tidak dapat diisi lagi dari web. Lengkapi lewat aplikasi ponsel.`}</p>
           )}
           {isi}
         </>
@@ -203,7 +205,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
 };
 LayarSesi.propTypes = {
   blok: PropTypes.object.isRequired, tanggal: PropTypes.string.isRequired, userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  onMuatJadwal: PropTypes.func.isRequired, onDicabut: PropTypes.func, kunci: PropTypes.string, alasanKunci: PropTypes.func,
+  onMuatJadwal: PropTypes.func.isRequired, kunci: PropTypes.string, alasanKunci: PropTypes.func,
 };
 
 const IsiAbsensiPage = () => {
@@ -217,7 +219,6 @@ const IsiAbsensiPage = () => {
     refetchOnMount: 'always',
   });
   const [potret, setPotret] = useState(null);
-  const [dicabut, setDicabut] = useState('');
   const kembali = () => navigate(AKAR_GURU);
 
   const ditemukan = jadwal.data?.data?.find((b) => String(b.id) === sesi) ?? null;
@@ -236,23 +237,15 @@ const IsiAbsensiPage = () => {
   }
 
   if (potret?.kunci === kunciPotret) {
-    // Akses dicabut: data murid yang sudah dimuat dilepas (gcTime 0 membuang kuerinya).
-    if (dicabut === kunciPotret || (segar && jadwal.data === null)) {
-      return (
-        <Bingkai>
-          <Kepala onKembali={kembali} />
-          <TanpaAkses />
-        </Bingkai>
-      );
-    }
     let kunci = '';
-    if (hariIni !== potret.hariKlien || (tanggalServer && tanggalServer !== potret.tanggal)) kunci = PESAN_GANTI_HARI;
+    if (segar && jadwal.data === null) kunci = PESAN_TANPA_AKSES;
+    else if (hariIni !== potret.hariKlien || (tanggalServer && tanggalServer !== potret.tanggal)) kunci = PESAN_GANTI_HARI;
     else if (segar && !(ditemukan && adaRute)) kunci = PESAN_SESI_HILANG;
     return (
       <LayarSesi
         key={kunciPotret} blok={potret.blok} tanggal={potret.tanggal} userId={userId} kunci={kunci}
         alasanKunci={() => kunci || (hariIniDiZona(zona) !== potret.hariKlien ? PESAN_GANTI_HARI : '')}
-        onMuatJadwal={() => jadwal.refetch()} onDicabut={() => setDicabut(kunciPotret)}
+        onMuatJadwal={() => jadwal.refetch()}
       />
     );
   }

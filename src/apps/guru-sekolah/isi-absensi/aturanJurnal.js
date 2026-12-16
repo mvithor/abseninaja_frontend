@@ -1,5 +1,5 @@
 // Aturan murni jurnal sesi: daftar TP dan kegiatan dari `GET jurnal-harian/pilihan`, badan kirim, dan badan ubah.
-// Mengikuti aplikasi ponsel: tanpa TP materi wajib. Web hanya mengirim jurnal baru, tidak mengubah yang tersimpan.
+// Mengikuti aplikasi ponsel: tanpa TP materi wajib; ubah hanya mengirim bidang yang berubah.
 
 export const KEGIATAN_LAINNYA = 'lainnya';
 export const MAKS_TP = 3;
@@ -56,14 +56,63 @@ export function badanKirim(pilihan, isi) {
   };
 }
 
-/** Ada isian yang berbeda dari formulir kosong. */
+/** Bidang `PUT :id`: hanya yang diubah. TP tersimpan yang sudah hilang dari daftar tidak dikirim ulang. */
+export function badanUbah(pilihan, awal, kini, { bolehPilihan = true } = {}) {
+  const badan = {};
+  if (teks(kini.materi) !== teks(awal.materi)) badan.materi = teks(kini.materi);
+  if (teks(kini.catatan) !== teks(awal.catatan)) badan.catatan = teks(kini.catatan);
+  if (!bolehPilihan || !pilihan) return badan;
+  if (himpunan(kini.tp) !== himpunan(awal.tp)) {
+    const tersedia = daftarTp(pilihan).map((t) => t.id);
+    badan.tp_ref = kini.tp.filter((id) => tersedia.includes(id));
+  }
+  const adaLainnya = kini.kegiatan.includes(KEGIATAN_LAINNYA);
+  const teksBerubah = adaLainnya && potong(kini.lainnya) !== potong(awal.lainnya);
+  if (himpunan(kini.kegiatan) !== himpunan(awal.kegiatan)) {
+    const kode = larik(pilihan.kegiatan).map((k) => k.kode).filter((k) => kini.kegiatan.includes(k));
+    if (kode.length) {
+      badan.kegiatan = kode;
+      if (kode.includes(KEGIATAN_LAINNYA) && (teksBerubah || !awal.kegiatan.includes(KEGIATAN_LAINNYA))) {
+        badan.kegiatan_lainnya = potong(kini.lainnya);
+      }
+    }
+  } else if (teksBerubah) badan.kegiatan_lainnya = potong(kini.lainnya);
+  return badan;
+}
+
+/** Ada isian yang berbeda dari yang tersimpan (atau dari formulir kosong). */
 export const berubah = (awal, kini) => teks(kini.materi) !== teks(awal.materi) || teks(kini.catatan) !== teks(awal.catatan)
   || himpunan(kini.tp) !== himpunan(awal.tp) || himpunan(kini.kegiatan) !== himpunan(awal.kegiatan)
   || (kini.kegiatan.includes(KEGIATAN_LAINNYA) && potong(kini.lainnya) !== potong(awal.lainnya));
 
+const samaBidang = {
+  materi: (a, b) => teks(a.materi) === teks(b.materi),
+  catatan: (a, b) => teks(a.catatan) === teks(b.catatan),
+  tp: (a, b) => himpunan(a.tp) === himpunan(b.tp),
+  kegiatan: (a, b) => himpunan(a.kegiatan) === himpunan(b.kegiatan),
+  lainnya: (a, b) => potong(a.lainnya) === potong(b.lainnya),
+};
+
+/** Draf hanya memuat bidang yang benar-benar berbeda dari `awal`: yang kembali seperti semula dianggap tidak disentuh. */
+export const bidangDiubah = (awal, draf) => Object.fromEntries(
+  Object.entries(draf ?? {}).filter(([bidang]) => !samaBidang[bidang](awal, { ...awal, ...draf })),
+);
+
+/**
+ * Bidang pada badan ubah yang di server sudah berbeda dari yang dilihat guru (`awal`) dan belum sama dengan isiannya.
+ * Mengirimnya akan menimpa, jadi harus disetujui dulu.
+ */
+export function selisihJurnal(awal, server, isi, badan) {
+  const bidang = {
+    materi: ['materi'], catatan: ['catatan'], tp_ref: ['tp'], kegiatan: ['kegiatan', 'lainnya'], kegiatan_lainnya: ['kegiatan', 'lainnya'],
+  };
+  return [...new Set(Object.keys(badan).flatMap((k) => bidang[k] ?? []))]
+    .filter((b) => !samaBidang[b](awal, server) && !samaBidang[b](server, isi));
+}
+
 const LABEL_BIDANG = { materi: 'Materi', catatan: 'Catatan', tp: 'Tujuan pembelajaran', kegiatan: 'Kegiatan', lainnya: 'Keterangan kegiatan' };
 
-/** Nilai beberapa bidang isian sebagai teks: [[label, nilai]]. Dipakai untuk menunjukkan isian yang tidak terkirim. */
+/** Nilai beberapa bidang isian sebagai teks: [[label, nilai]]. Dipakai untuk menunjukkan yang akan diganti. */
 export function ringkasIsian(isian, pilihan, bidang) {
   const tp = daftarTp(pilihan);
   const kegiatan = larik(pilihan?.kegiatan);

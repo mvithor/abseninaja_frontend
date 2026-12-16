@@ -8,6 +8,7 @@ const PESAN = {
   server: 'Server sedang bermasalah. Isian masih ada di layar; coba lagi sebentar.',
   akses: 'Akun ini tidak memiliki akses ke fitur ini.',
   roster: 'Daftar murid berubah. Periksa pilihan, lalu simpan lagi.',
+  blokLama: 'Tujuan pembelajaran dan kegiatan jurnal lama ini tidak dapat diubah. Tidak ada yang disimpan; ubah materi dan catatan saja.',
   umum: 'Permintaan ditolak server.',
 };
 
@@ -26,9 +27,10 @@ export function uraiGalat(galat) {
     return hasil('sibuk', dariServer ?? 'Server sedang sibuk. Belum ada yang tersimpan.', { detik: detik > 0 ? Math.min(detik, 60) : DETIK_BAWAAN });
   }
   if (status === 409) {
-    if (kode === 'ABSENSI_SUDAH_BERBEDA') return hasil('sudah_diisi');
-    if (kode === 'BLOK_BERUBAH') return hasil('blok');
+    if (kode === 'ABSENSI_SUDAH_BERBEDA') return hasil('berbeda', dariServer, { konflik: data.konflik ?? [] });
+    if (kode === 'ABSENSI_BERBEDA') return hasil('usang', dariServer ?? 'Nilai tersimpan sudah berubah. Tidak ada yang disimpan.');
     if (kode === 'SISWA_TIDAK_AKTIF') return hasil('roster_berubah', PESAN.roster);
+    if (kode === 'BLOK_LAMA_AMBIGU') return hasil('ditolak', PESAN.blokLama);
     if (!kode && /jurnal .*sudah diisi/i.test(dariServer ?? '')) return hasil('jurnal_ada');
     return hasil('ditolak');
   }
@@ -36,7 +38,7 @@ export function uraiGalat(galat) {
     if (adalahEndpointBelumAda(galat)) return hasil('belum_ada', 'Pengisian absensi dilakukan lewat aplikasi ponsel.');
     return hasil(kode === 'TP_TIDAK_DITEMUKAN' ? 'pilihan' : 'ditolak');
   }
-  if (status === 403) return hasil('akses', PESAN.akses);
+  if (status === 403) return kode === 'PILIHAN_BUKAN_PEMBUAT' ? hasil('bukan_pembuat') : hasil('akses', PESAN.akses);
   if (kode === 'PILIHAN_JURNAL_TIDAK_SAH') return hasil('pilihan');
   if (kode === 'STATUS_KEHADIRAN_TIDAK_VALID') return hasil('status');
   return hasil('ditolak');

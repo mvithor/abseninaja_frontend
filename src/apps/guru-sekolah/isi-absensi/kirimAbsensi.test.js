@@ -1,89 +1,139 @@
-// Sambungan ke rute web bagian 71: alamat, badan, jumlah permintaan yang tidak naik mengikuti murid, dan urutan kirim.
+// Sambungan ke rute web bagian 71: alamat, badan, jumlah permintaan tetap, dan jalan sesudah penolakan.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buatApiIsi } from './apiIsi.js';
-import { blokSama, kirimIsian, muatDaftarJam } from './kirimAbsensi.js';
+import { kirimBaru, muatBlok, simpanUbah } from './kirimAbsensi.js';
+import { petaStatus } from './aturanAbsensi.js';
+
+const PETA = petaStatus([
+  { id: 1, nama_status: 'Hadir', is_global: true }, { id: 2, nama_status: 'Izin', is_global: true },
+  { id: 3, nama_status: 'Sakit', is_global: true }, { id: 9, nama_status: 'Tanpa Keterangan', is_global: true },
+]);
 
 /** Klien tiruan: mencatat permintaan; `jawab(metode, url, badan|params)` mengembalikan data atau melempar. */
 const klien = (jawab) => {
   const minta = [];
   const satu = (metode) => async (url, ...sisa) => {
     const isi = metode === 'get' ? sisa[0]?.params : sisa[0];
-    const konfig = metode === 'get' ? sisa[0] : sisa[1];
-    minta.push({ metode, url, isi, konfig });
+    minta.push({ metode, url, isi });
     return { data: jawab(metode, url, isi) };
   };
-  return { minta, get: satu('get'), post: satu('post') };
+  return { minta, get: satu('get'), post: satu('post'), put: satu('put') };
 };
 const galat = (status, data) => Object.assign(new Error('x'), { response: { status, data } });
+const barisJam = (n, status) => ({
+  data: Array.from({ length: n }, (_, i) => ({ siswa_id: `s${i}`, nama: `Murid ${i}`, absensi_mapel_id: `${status}-${i}`, status_kehadiran_id: status })),
+});
 
 describe('rute web isi absensi', () => {
-  it('semua alamat di bawah /api/v1/guru, hanya baca dan kirim baru, pemeriksaan sesi ikut dibawa', async () => {
+  it('semua alamat di bawah /api/v1/guru dan tanpa header tambahan', async () => {
     const k = klien(() => ({ data: [] }));
     const api = buatApiIsi(k);
-    const konfig = { sesiMasihSama: () => true };
     await api.status();
-    await api.roster('j', '2026-12-16', konfig);
-    await api.idList('j', '2026-12-16', konfig);
-    await api.submit({}, konfig);
-    await api.pilihan({ jadwal_pelajaran_id: 'j' }, konfig);
+    await api.roster('j', '2026-12-16');
+    await api.idList('j', '2026-12-16');
+    await api.submit({});
+    await api.update([]);
+    await api.pilihan({ jurnal_id: 'u' });
     await api.jurnal('u');
-    await api.kirimJurnal({}, konfig);
+    await api.kirimJurnal({});
+    await api.ubahJurnal('u', {});
     assert.deepEqual(k.minta.map((m) => `${m.metode} ${m.url.replace('/api/v1/guru/', '')}`), [
       'get absensi-mapel/status-kehadiran', 'get absensi-mapel/roster', 'get absensi-mapel/id-list',
-      'post absensi-mapel/submit', 'get jurnal-harian/pilihan', 'get jurnal-harian/u', 'post jurnal-harian/submit',
+      'post absensi-mapel/submit', 'put absensi-mapel/update', 'get jurnal-harian/pilihan', 'get jurnal-harian/u',
+      'post jurnal-harian/submit', 'put jurnal-harian/u',
     ]);
-    assert.deepEqual([1, 2, 3, 4, 6].map((i) => k.minta[i].konfig.sesiMasihSama), Array(5).fill(konfig.sesiMasihSama));
-    assert.equal(api.update, undefined);
-    assert.equal(api.ubahJurnal, undefined);
   });
 });
 
-describe('kirim isian pertama', () => {
-  const dasar = { jadwalId: 'j1', jamIds: ['j1', 'j2'], isi: { tanggal: 't', entries: [] } };
+describe('kirim absensi pertama', () => {
+  const entri = [{ siswa_id: 'a', status_kehadiran_id: 1 }, { siswa_id: 'b', status_kehadiran_id: 9 }];
+  const dasar = { jadwalId: 'j1', tanggal: '2026-12-16', entri, jamIds: ['j1', 'j2'] };
 
-  it('server dengan jadwal_ids: satu POST blok yang mengikat jam', async () => {
+  it('satu POST untuk satu blok, berapa pun muridnya', async () => {
     const k = klien(() => ({ applied_to: ['j1', 'j2'] }));
-    const hasil = await kirimIsian({ ...dasar, kirim: (b) => buatApiIsi(k).submit(b), kirimBlok: true });
+    const hasil = await kirimBaru({ api: buatApiIsi(k), ...dasar });
     assert.equal(k.minta.length, 1);
-    assert.deepEqual(k.minta[0].isi, { ...dasar.isi, jadwal_pelajaran_id: 'j1', apply_block: true, jadwal_ids: ['j1', 'j2'] });
-    assert.deepEqual(hasil.tersimpan, ['j1', 'j2']);
+    assert.deepEqual(k.minta[0].isi, { jadwal_pelajaran_id: 'j1', tanggal: '2026-12-16', apply_block: true, entries: entri });
+    assert.deepEqual(hasil.jam, ['j1', 'j2']);
   });
 
-  it('server lama: satu POST per jam, tanpa jadwal_ids; jam bukan KBM dilewati', async () => {
-    const k = klien((_m, _u, isi) => {
-      if (isi.jadwal_pelajaran_id === 'j1') throw galat(409, { kode: 'JAM_BUKAN_KBM' });
-      return {};
-    });
-    const hasil = await kirimIsian({ ...dasar, kirim: (b) => buatApiIsi(k).submit(b), kirimBlok: false });
-    assert.deepEqual(k.minta.map((m) => [m.isi.jadwal_pelajaran_id, m.isi.apply_block, 'jadwal_ids' in m.isi]), [['j1', false, false], ['j2', false, false]]);
-    assert.deepEqual(hasil.tersimpan, ['j2']);
+  it('dengan pengecualian: per jam tanpa murid yang berkonflik pada jam itu', async () => {
+    const k = klien((_m, _u, isi) => ({ applied_to: [isi.jadwal_pelajaran_id] }));
+    await kirimBaru({ api: buatApiIsi(k), ...dasar, kecuali: { j1: ['a'], j2: ['a', 'b'] } });
+    assert.deepEqual(k.minta.map((m) => [m.isi.jadwal_pelajaran_id, m.isi.apply_block, m.isi.entries.map((e) => e.siswa_id)]), [
+      ['j1', false, ['b']],
+    ]);
   });
 
-  it('server lama: galat menghentikan sisanya dan membawa jam yang sudah tersimpan', async () => {
+  it('per jam: jam bukan KBM dilewati; penolakan lain diteruskan beserta jam yang sudah tersimpan', async () => {
     const k = klien((_m, _u, isi) => {
-      if (isi.jadwal_pelajaran_id === 'j1') return {};
-      throw galat(429, {});
+      if (isi.jadwal_pelajaran_id === 'j1') return { applied_to: ['j1'] };
+      throw galat(429, { kode: 'TERLALU_BANYAK_PERMINTAAN' });
     });
     await assert.rejects(
-      kirimIsian({ ...dasar, jamIds: ['j1', 'j2', 'j3'], kirim: (b) => buatApiIsi(k).submit(b), kirimBlok: false }),
+      kirimBaru({ api: buatApiIsi(k), ...dasar, kecuali: { j9: ['a'] } }),
       (e) => e.response.status === 429 && e.tersimpan.join() === 'j1',
     );
-    assert.equal(k.minta.length, 2);
   });
+});
 
-  it('daftar dibaca satu kali per jam, jumlahnya tidak naik mengikuti murid', async () => {
+describe('ubah absensi', () => {
+  const api = (k) => buatApiIsi(k);
+
+  it('muat blok: satu id-list per jam, jumlahnya tidak naik mengikuti murid', async () => {
     for (const n of [2, 40]) {
-      const k = klien(() => ({ data: Array.from({ length: n }, (_, i) => ({ siswa_id: `s${i}` })) }));
-      const daftar = await muatDaftarJam({ api: buatApiIsi(k), jamIds: ['j1', 'j2'], tanggal: 't' });
+      const k = klien(() => barisJam(n, 1));
+      const murid = await muatBlok({ api: api(k), jamIds: ['j1', 'j2'], tanggal: '2026-12-16' });
       assert.equal(k.minta.length, 2);
-      assert.equal(daftar[0].data.length, n);
+      assert.equal(murid.length, n);
     }
   });
 
-  it('susunan jam dibandingkan sebagai himpunan', () => {
-    assert.equal(blokSama(['j2', 'j1'], ['j1', 'j2']), true);
-    assert.equal(blokSama(['j1', 'j2', 'j3'], ['j1', 'j2']), false);
-    assert.equal(blokSama(['j1', 'j3'], ['j1', 'j2']), false);
+  it('nilai sama antar jam: satu PUT, hanya yang disentuh, dengan nilai sebelumnya', async () => {
+    const jamKe = (n) => ({ data: barisJam(2, 1).data.map((r, i) => ({ ...r, absensi_mapel_id: `${n}-${i}` })) });
+    const k = klien((m, _u, isi) => (m === 'get' ? jamKe(isi.jadwal_pelajaran_id === 'j1' ? 1 : 2) : { summary: { updated: 2, locked: 0 } }));
+    const lama = await muatBlok({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't' });
+    k.minta.length = 0;
+    const hasil = await simpanUbah({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't', murid: lama, draf: { s0: { label: 'S' } }, peta: PETA });
+    assert.equal(hasil.jenis, 'tersimpan');
+    const put = k.minta.filter((m) => m.metode === 'put');
+    assert.equal(put.length, 1);
+    assert.deepEqual(put[0].isi, {
+      entries: [{ absensi_mapel_id: '1-0', status_kehadiran_id: 3 }, { absensi_mapel_id: '2-0', status_kehadiran_id: 3 }],
+      sebelumnya: [{ siswa_id: 's0', status_kehadiran_id: 1 }],
+    });
+  });
+
+  it('nilai berbeda antar jam: PUT per jam; jumlahnya mengikuti jam, bukan murid', async () => {
+    for (const n of [2, 40]) {
+      const k = klien((m, _u, isi) => (m === 'get' ? barisJam(n, isi.jadwal_pelajaran_id === 'j1' ? 1 : 2) : { summary: {} }));
+      const lama = await muatBlok({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't' });
+      k.minta.length = 0;
+      const draf = Object.fromEntries(lama.map((x) => [x.id, { label: 'S' }]));
+      await simpanUbah({ api: api(k), jamIds: ['j1', 'j2'], tanggal: 't', murid: lama, draf, peta: PETA });
+      assert.deepEqual(k.minta.map((m) => m.metode), ['get', 'get', 'put', 'put']);
+    }
+  });
+
+  it('tanpa perubahan tidak mengirim apa pun', async () => {
+    const k = klien(() => barisJam(1, 1));
+    const lama = await muatBlok({ api: api(k), jamIds: ['j1'], tanggal: 't' });
+    k.minta.length = 0;
+    const hasil = await simpanUbah({ api: api(k), jamIds: ['j1'], tanggal: 't', murid: lama, draf: {}, peta: PETA });
+    assert.equal(hasil.jenis, 'kosong');
+    assert.equal(k.minta.filter((m) => m.metode === 'put').length, 0);
+  });
+
+  it('selalu dibaca ulang: baris yang berubah di tempat lain tidak ditimpa', async () => {
+    let status = 1;
+    const k = klien(() => barisJam(1, status));
+    const lama = await muatBlok({ api: api(k), jamIds: ['j1'], tanggal: 't' });
+    status = 2;
+    k.minta.length = 0;
+    const hasil = await simpanUbah({ api: api(k), jamIds: ['j1'], tanggal: 't', murid: lama, draf: { s0: { label: 'S' } }, peta: PETA });
+    assert.equal(hasil.jenis, 'selisih');
+    assert.deepEqual(hasil.selisih.map((x) => x.id), ['s0']);
+    assert.equal(k.minta.filter((m) => m.metode === 'put').length, 0);
   });
 });

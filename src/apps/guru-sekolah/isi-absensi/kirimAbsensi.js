@@ -1,37 +1,61 @@
-// Urutan permintaan isian pertama, untuk absensi dan jurnal. Jumlahnya mengikuti jumlah jam dalam satu blok, tidak pernah
-// jumlah murid. Hanya jam yang diperlihatkan kepada guru yang boleh tertulis.
-
-export const muatDaftarJam = ({ api, jamIds, tanggal, konfig }) => Promise.all(jamIds.map((id) => api.idList(id, tanggal, konfig)));
-
-export const blokSama = (a, b) => {
-  const sidik = (ids) => (ids ?? []).map(String).sort().join('|');
-  return sidik(a) === sidik(b);
-};
+// Urutan permintaan simpan absensi. Jumlahnya mengikuti jumlah jam dalam satu blok, tidak pernah jumlah murid.
+import { kelompokKirim, rencanaUbah, saringEntri, selisihServer, susunBlok } from './aturanAbsensi.js';
 
 /**
- * `kirimBlok` (server menerima `jadwal_ids`): satu POST untuk blok, ditolak server tanpa menulis bila susunan jam berubah.
- * Server lama: satu POST per jam yang diperlihatkan, karena kiriman blok di sana menulis susunan jam yang berlaku saat
- * itu. `ditolak` = jam bukan KBM; galat membawa `tersimpan` (jam yang sudah diterima).
+ * Kiriman pertama: satu POST untuk satu blok, hanya bila `jamIds` memang seluruh blok (`utuh`). Sisanya, dan sesudah
+ * 409 (`kecuali` terisi), dikirim per jam tanpa murid yang berkonflik pada jam itu (operasional.MD 71.4). `ditolak`
+ * membawa jam yang bukan KBM; galat membawa `tersimpan`: jam yang sudah diterima.
  */
-export async function kirimIsian({ kirim, jadwalId, jamIds, kirimBlok, isi }) {
-  if (kirimBlok) {
-    const jawaban = await kirim({ ...isi, jadwal_pelajaran_id: jadwalId, apply_block: true, jadwal_ids: jamIds });
-    const tertulis = jawaban?.applied_to ?? jawaban?.data?.map((b) => b.jadwal_pelajaran_id) ?? jamIds;
-    return { tersimpan: tertulis.map(String), jawaban: [jawaban] };
+export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali = {}, utuh = true }) {
+  if (utuh && Object.keys(kecuali).length === 0) {
+    const hasil = await api.submit({ jadwal_pelajaran_id: jadwalId, tanggal, apply_block: true, entries: entri });
+    return { jam: hasil?.applied_to ?? [jadwalId], ditolak: [] };
   }
-  const tersimpan = [];
-  const jawaban = [];
-  let ditolak = null;
+  const jam = [];
+  const ditolak = [];
   for (const id of jamIds) {
+    const entries = saringEntri(kecuali, id, entri);
+    if (entries.length === 0) continue;
     try {
-      // Berurutan dengan sengaja: galat satu jam menghentikan sisanya, dan server mengunci per jam.
-      jawaban.push(await kirim({ ...isi, jadwal_pelajaran_id: id, apply_block: false }));
-      tersimpan.push(String(id));
+      // Berurutan dengan sengaja: penolakan satu jam menghentikan sisanya, dan server mengunci per jam.
+      await api.submit({ jadwal_pelajaran_id: id, tanggal, apply_block: false, entries });
+      jam.push(id);
     } catch (galat) {
-      if (galat?.response?.data?.kode !== 'JAM_BUKAN_KBM') throw Object.assign(galat, { tersimpan });
-      ditolak = galat;
+      if (galat?.response?.data?.kode !== 'JAM_BUKAN_KBM') throw Object.assign(galat, { tersimpan: jam });
+      ditolak.push(Object.assign(galat, { jam: id }));
     }
   }
-  if (ditolak && tersimpan.length === 0) throw ditolak;
-  return { tersimpan, jawaban };
+  if (jam.length === 0 && ditolak.length > 0) throw Object.assign(ditolak[0], { ditolak });
+  return { jam, ditolak };
+}
+
+export const muatDaftarJam = ({ api, jamIds, tanggal }) => Promise.all(jamIds.map((id) => api.idList(id, tanggal)));
+
+export const muatBlok = async (opsi) => susunBlok(opsi.jamIds, await muatDaftarJam(opsi));
+
+/**
+ * Simpan ubah. Baris SELALU dibaca ulang lebih dulu: nilai yang berubah di tempat lain tidak ditimpa tanpa
+ * persetujuan, dan `sebelumnya` dikirim supaya server menolak perubahan yang terjadi di sela baca dan tulis.
+ */
+export async function simpanUbah({ api, jamIds, tanggal, murid, draf, peta, keJam = (id) => jamIds.indexOf(id) + 1 }) {
+  const kini = await muatBlok({ api, jamIds, tanggal });
+  const selisih = selisihServer(murid, kini, draf, peta, keJam);
+  if (selisih.length) return { jenis: 'selisih', murid: kini, selisih };
+  const rencana = rencanaUbah(kini, draf, peta);
+  if (rencana.belumAda.length) return { jenis: 'status_hilang', belumAda: rencana.belumAda };
+  if (rencana.entries.length === 0) return { jenis: 'kosong', murid: kini, terkunci: rencana.terkunci };
+  let { terkunci } = rencana;
+  let ditolak = 0;
+  let terkirim = 0;
+  for (const kelompok of kelompokKirim(rencana.entries, kini)) {
+    try {
+      const hasil = await api.update(kelompok.entries, kelompok.sebelumnya);
+      terkunci += hasil?.summary?.locked ?? 0;
+      ditolak += hasil?.summary?.invalid ?? (hasil?.results ?? []).filter((r) => r.status === 'invalid').length;
+      terkirim += 1;
+    } catch (galat) {
+      throw Object.assign(galat, { sebagian: terkirim > 0, kini });
+    }
+  }
+  return { jenis: 'tersimpan', murid: kini, terkunci, ditolak };
 }
