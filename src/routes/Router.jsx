@@ -430,6 +430,7 @@ const ArsipGuru = Loadable(lazy(() => import('../views/apps/guru-sekolah/arsip/A
 // Perangkat Ajar
 const PerangkatAjarGuruList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/perangkat-ajar/PerangkatAjarGuruList')));
 const PerangkatAjarGuruDetail = Loadable(lazy(() => import('../views/apps/waka-kurikulum/perangkat-ajar/PerangkatAjarGuruDetail')));
+const PermintaanBukaKunciList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/perangkat-ajar/PermintaanBukaKunciList')));
 const ValidasiPerangkatAjar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/validasi/ValidasiPerangkatAjar')));
 // Deadline Perangkat Ajar
 const DeadlinePerangkatAjarList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarList')));
@@ -931,6 +932,8 @@ const Router = [
                     // Perangkat Ajar
                     { path: 'perangkat-ajar', element: <PerangkatAjarGuruList/> },
                     { path: 'perangkat-ajar/guru/:guruId', element: <PerangkatAjarGuruDetail/> },
+                    // Permintaan buka kunci dari guru (K11)
+                    { path: 'perangkat-ajar/permintaan-buka-kunci', element: <PermintaanBukaKunciList/> },
                     // Validasi dibuka di tab baru (pratinjau PDF besar)
                     { path: 'perangkat-ajar/guru/:guruId/validasi/:dokumenId', element: <ValidasiPerangkatAjar/> },
                     // Deadline Perangkat Ajar

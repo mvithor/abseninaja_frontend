@@ -1,4 +1,4 @@
-import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats } from '@tabler/icons-react';
+import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -25,6 +25,12 @@ const MenuitemsWakaKurikulum = [
         title: 'Daftar Guru',
         icon: IconUsers,
         href: '/dashboard/waka-kurikulum/perangkat-ajar',
+      },
+      {
+        id: uniqueId(),
+        title: 'Permintaan Buka Kunci',
+        icon: IconLockOpen,
+        href: '/dashboard/waka-kurikulum/perangkat-ajar/permintaan-buka-kunci',
       },
       {
         id: uniqueId(),

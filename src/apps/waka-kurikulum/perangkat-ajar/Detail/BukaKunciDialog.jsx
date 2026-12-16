@@ -48,65 +48,41 @@ const tanggalDefault = () => {
   return d;
 };
 
-// Membuka kunci unggah satu dokumen yang terkunci karena deadline lewat, sampai batas waktu tertentu.
-// Batas dikirim sebagai tanggal + jam dinding yang ditafsirkan server dalam zona waktu sekolah
-// (sama seperti deadline). `target` = { guru, penugasan, dokumen }.
-const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
-  const queryClient = useQueryClient();
-  const { guru, penugasan, dokumen } = target;
+// Bingkai dan isian batas (tanggal, jam dinding sekolah, alasan), dipakai buka kunci manual dan persetujuan
+// permintaan guru. Pengirimannya milik pemanggil: `onKirim` menerima badan permintaan, `onGalat` pesan di dialog.
+export const DialogBatasBukaKunci = ({
+  judul, ringkasan, keterangan, labelTombol, sibuk, galat, onKirim, onGalat, onClose,
+}) => {
   const [tanggal, setTanggal] = useState(tanggalDefault);
   const [jam, setJam] = useState('23:59');
   const [alasan, setAlasan] = useState('');
-  const [error, setError] = useState('');
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
   const jamBatas = useMemo(() => hmKeTanggal(jam), [jam]);
-
-  const mutation = useMutation({
-    mutationKey: ['bukaKunciPerangkatAjar'],
-    mutationFn: async (payload) => {
-      const res = await axiosInstance.post(`${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/buka-kunci`, payload);
-      return res.data;
-    },
-    onSuccess: (data) => {
-      // Respons membawa Dokumen terbaru: ganti langsung di cache detail tanpa memuat ulang.
-      if (data?.data?.id) gantiDokumenDiDetail(queryClient, data.data);
-      else queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
-      queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-list'] });
-      onSuccess(data?.msg || `Akses unggah ${dokumen.jenis?.label} dibuka`);
-    },
-    onError: (err) => {
-      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
-      setError(pesanGalat(err, 'Terjadi kesalahan saat membuka kunci'));
-    },
-  });
 
   const handleSimpan = () => {
     const tanggalBatas = formatTanggalYMD(tanggal);
     if (!tanggalBatas || !jam) {
-      setError('Tanggal dan jam batas wajib diisi');
+      onGalat('Tanggal dan jam batas wajib diisi');
       return;
     }
-    setError('');
-    mutation.mutate({ tanggal_batas: tanggalBatas, jam_batas: jam, alasan: alasan.trim() || null });
+    onGalat('');
+    onKirim({ tanggal_batas: tanggalBatas, jam_batas: jam, alasan: alasan.trim() || null });
   };
 
   const handleClose = () => {
-    if (!mutation.isPending) onClose();
+    if (!sibuk) onClose();
   };
 
   return (
     <Dialog open onClose={handleClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        Buka Kunci Unggah
+        {judul}
         <Typography variant="body2" color="text.secondary">
-          {dokumen.jenis?.label} · {guru?.nama} · {labelPenugasan(penugasan)}
+          {ringkasan}
         </Typography>
       </DialogTitle>
       <DialogContent dividers>
-        <Alert severity="info" sx={{ mb: 1 }}>
-          Tenggat {formatTanggalWaktu(dokumen.deadline, timezone)} sudah lewat. Guru akan bisa mengunggah dokumen ini
-          sampai batas waktu di bawah. Unggahan tetap ditandai <strong>Terlambat</strong>.
-        </Alert>
+        {keterangan}
 
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, sm: 7 }}>
@@ -137,21 +113,80 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
           </Grid>
         </Grid>
 
-        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+        {galat && <Alert severity="error" sx={{ mt: 2 }}>{galat}</Alert>}
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleClose} disabled={mutation.isPending}>Batal</Button>
+        <Button onClick={handleClose} disabled={sibuk}>Batal</Button>
         <Button
           variant="contained"
           color="warning"
           startIcon={<IconLockOpen size={16} />}
           onClick={handleSimpan}
-          disabled={mutation.isPending}
+          disabled={sibuk}
         >
-          {mutation.isPending ? 'Menyimpan...' : 'Buka Kunci'}
+          {sibuk ? 'Menyimpan...' : labelTombol}
         </Button>
       </DialogActions>
     </Dialog>
+  );
+};
+
+DialogBatasBukaKunci.propTypes = {
+  judul: PropTypes.string.isRequired,
+  ringkasan: PropTypes.node,
+  keterangan: PropTypes.node,
+  labelTombol: PropTypes.string.isRequired,
+  sibuk: PropTypes.bool.isRequired,
+  galat: PropTypes.string,
+  onKirim: PropTypes.func.isRequired,
+  onGalat: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
+// Membuka kunci unggah satu dokumen yang terkunci karena deadline lewat, sampai batas waktu tertentu.
+// Batas dikirim sebagai tanggal + jam dinding yang ditafsirkan server dalam zona waktu sekolah
+// (sama seperti deadline). `target` = { guru, penugasan, dokumen }.
+const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
+  const queryClient = useQueryClient();
+  const { guru, penugasan, dokumen } = target;
+  const [error, setError] = useState('');
+
+  const mutation = useMutation({
+    mutationKey: ['bukaKunciPerangkatAjar'],
+    mutationFn: async (payload) => {
+      const res = await axiosInstance.post(`${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/buka-kunci`, payload);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      // Respons membawa Dokumen terbaru: ganti langsung di cache detail tanpa memuat ulang.
+      if (data?.data?.id) gantiDokumenDiDetail(queryClient, data.data);
+      else queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-list'] });
+      onSuccess(data?.msg || `Akses unggah ${dokumen.jenis?.label} dibuka`);
+    },
+    onError: (err) => {
+      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
+      setError(pesanGalat(err, 'Terjadi kesalahan saat membuka kunci'));
+    },
+  });
+
+  return (
+    <DialogBatasBukaKunci
+      judul="Buka Kunci Unggah"
+      ringkasan={`${dokumen.jenis?.label} · ${guru?.nama} · ${labelPenugasan(penugasan)}`}
+      keterangan={(
+        <Alert severity="info" sx={{ mb: 1 }}>
+          Tenggat {formatTanggalWaktu(dokumen.deadline, timezone)} sudah lewat. Guru akan bisa mengunggah dokumen ini
+          sampai batas waktu di bawah. Unggahan tetap ditandai <strong>Terlambat</strong>.
+        </Alert>
+      )}
+      labelTombol="Buka Kunci"
+      sibuk={mutation.isPending}
+      galat={error}
+      onKirim={mutation.mutate}
+      onGalat={setError}
+      onClose={onClose}
+    />
   );
 };
 
