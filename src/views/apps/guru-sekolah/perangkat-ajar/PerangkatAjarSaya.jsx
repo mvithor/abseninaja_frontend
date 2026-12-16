@@ -1,222 +1,232 @@
-import { useMemo, useState } from "react";
-import { Alert, Box, CircularProgress, Stack, Typography } from "@mui/material";
-import Alerts from "src/components/alerts/Alerts";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import SearchButton from "src/components/button-group/SearchButton";
-import PenugasanSayaCard from "src/apps/guru-sekolah/perangkat-ajar/PenugasanSayaCard";
-import UnggahPerangkatAjarDialog from "src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog";
-import LampiranWordDialog from "src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog";
-import PemilihSemester from "src/components/perangkat-ajar/PemilihSemester";
-import FilterVerifikasi from "src/components/perangkat-ajar/FilterVerifikasi";
-import PdfPreviewDialog from "src/components/perangkat-ajar/PdfPreviewDialog";
-import RiwayatVersiDialog from "src/components/perangkat-ajar/RiwayatVersiDialog";
-import { useSemesterTerpilih } from "src/components/perangkat-ajar/useSemesterTerpilih";
-import { usePerangkatSaya } from "src/components/perangkat-ajar/usePerangkatSaya";
-import {
-  formatTanggalWaktu,
-  GURU_API,
-  isKunciDibuka,
-  labelPenugasan,
-  PESAN_SEMESTER_ARSIP,
-  saringPenugasan,
-  sisaWaktuDeadline,
-  statusUnggah,
-  STATUS_PERANGKAT,
-  VERIFIKASI,
-} from "src/components/perangkat-ajar/perangkatAjarConfig";
-import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
+// Perangkat Ajar guru menurut rancangan guru.html: matriks jenis x penugasan, penyaring status, lembar rincian, Draf dan
+// Finalisasi. Satu GET daftar per semester (hitungan memakai modul bersama, tidak ada permintaan per baris); riwayat versi
+// hanya diminta saat satu dokumen dibuka. Belum ada di backend dan sengaja tidak ditampilkan: Minta buka kunci (K11).
+import { useEffect, useMemo, useState } from 'react';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/pg.css';
+import 'src/apps/kepala-sekolah/desain/ph.css';
+import 'src/apps/guru-sekolah/desain/guru.css';
+import 'src/apps/guru-sekolah/perangkat-ajar/perangkat.css';
+import CatatanPerangkat from 'src/apps/guru-sekolah/perangkat-ajar/CatatanPerangkat';
+import DialogFinalisasi from 'src/apps/guru-sekolah/perangkat-ajar/DialogFinalisasi';
+import LampiranWordDialog from 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog';
+import LembarRincian from 'src/apps/guru-sekolah/perangkat-ajar/LembarRincian';
+import MatriksPerangkat from 'src/apps/guru-sekolah/perangkat-ajar/MatriksPerangkat';
+import ToolbarPerangkat from 'src/apps/guru-sekolah/perangkat-ajar/ToolbarPerangkat';
+import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog';
+import { uraiGalatDaftarGuru } from 'src/components/perangkat-ajar/galatDaftarGuru';
+import { hitungPenyaring, hitungPerangkat } from 'src/components/perangkat-ajar/hitunganPerangkat';
+import { susunMatriks } from 'src/components/perangkat-ajar/matriksGuru';
+import PdfPreviewDialog from 'src/components/perangkat-ajar/PdfPreviewDialog';
+import { GURU_API, labelPenugasan } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { labelSemester, useSemesterTerpilih } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { usePerangkatSaya } from 'src/components/perangkat-ajar/usePerangkatSaya';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
-const TIGA_HARI_MS = 3 * 24 * 60 * 60 * 1000;
+const JUDUL = 'Perangkat Ajar Saya';
+const SUB_WORD = 'Unggah perangkat ajar dalam format PDF; Word (.docx) dapat disertakan. Unggahan terkunci otomatis setelah tenggat.';
+const SUB_PDF = 'Unggah perangkat ajar dalam format PDF. Unggahan terkunci otomatis setelah tenggat.';
 
-const judulDokumen = (penugasan, dok) => `${dok.jenis?.label || "Dokumen"} · ${labelPenugasan(penugasan)}`;
+const Rangka = () => (
+  <div className="gr-sk" aria-busy="true">
+    <span className="sk" style={{ height: 70, borderRadius: 12 }} />
+    <span className="sk" style={{ height: 60, borderRadius: 12 }} />
+    <span className="sk" style={{ height: 320, borderRadius: 12 }} />
+  </div>
+);
 
-// Ringkasan untuk banner (dihitung dari seluruh data, bukan hasil filter):
-// deadline terdekat yang masih bisa diunggah, jumlah dokumen perlu revisi,
-// dan jumlah dokumen belum diunggah yang sudah terkunci karena deadline lewat.
-const ringkasBanner = (penugasanList) => {
-  const now = new Date();
-  let terdekat = null;
-  let perluRevisi = 0;
-  let terkunciBelumUnggah = 0;
-  let dibuka = 0;
+const Kosong = ({ judul, teks, aksi }) => (
+  <section className="kt">
+    <div className="kx-ok">
+      <b>{judul}</b>
+      <span>{teks}</span>
+      {aksi}
+    </div>
+  </section>
+);
 
-  penugasanList.forEach((penugasan) => {
-    (penugasan.dokumen || []).forEach((dok) => {
-      const { bisaUnggah, terkunci } = statusUnggah(dok, now);
-      if (dok.status === STATUS_PERANGKAT.PERLU_REVISI) perluRevisi += 1;
-      if (isKunciDibuka(dok, now)) dibuka += 1;
-      if (terkunci && dok.status === STATUS_PERANGKAT.BELUM_UNGGAH) terkunciBelumUnggah += 1;
-      if (bisaUnggah && dok.deadline) {
-        const waktu = new Date(dok.deadline).getTime();
-        if (waktu > now.getTime() && (!terdekat || waktu < terdekat.waktu)) {
-          terdekat = { waktu, deadline: dok.deadline, label: judulDokumen(penugasan, dok) };
-        }
-      }
-    });
-  });
-
-  return { terdekat, perluRevisi, terkunciBelumUnggah, dibuka, now };
+// Hitung mundur dari jeda server (Retry-After) setiap galat baru muncul.
+const useSisaJeda = (detik, kunci) => {
+  const [sisa, setSisa] = useState(0);
+  useEffect(() => {
+    setSisa(detik ?? 0);
+    if (!detik) return undefined;
+    const t = setInterval(() => setSisa((n) => (n > 0 ? n - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [detik, kunci]);
+  return sisa;
 };
+
+const labelOpsiSemester = (s) => `${labelSemester(s)}${s.is_aktif ? ' (Aktif)' : ''}`;
 
 const PerangkatAjarSaya = () => {
   const timezone = useSchoolTimezone();
-  const [success, setSuccess] = useState("");
-  const [search, setSearch] = useState("");
-  const [verifikasi, setVerifikasi] = useState(VERIFIKASI.SEMUA);
+  const [q, setQ] = useState('');
+  const [penyaring, setPenyaring] = useState('semua');
+  const [sheet, setSheet] = useState(null);
   const [targetUnggah, setTargetUnggah] = useState(null);
   const [targetLampiran, setTargetLampiran] = useState(null);
   const [pratinjau, setPratinjau] = useState(null);
-  const [riwayat, setRiwayat] = useState(null);
+  const [finalisasiBuka, setFinalisasiBuka] = useState(false);
+  const [info, setInfo] = useState('');
 
   const {
-    options: semesterOptions,
-    semesterId,
-    setSemesterId,
-    isArsip,
-    isLoading: isSemesterLoading,
+    options: semesterOptions, semesterId, setSemesterId, semesterTerpilih, isArsip, isLoading: semesterMemuat,
   } = useSemesterTerpilih(GURU_API);
+  const {
+    penugasanList, lampiranWord, finalisasi, isLoading, isError, error, refetch, dataUpdatedAt, errorUpdatedAt,
+  } = usePerangkatSaya(semesterId, { refetchOnWindowFocus: false });
 
-  const { penugasanList, lampiranWord, isLoading, isError, error: queryError } = usePerangkatSaya(semesterId, {
-    refetchOnWindowFocus: false,
-  });
+  const now = useMemo(() => new Date(), [dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const galat = isError ? uraiGalatDaftarGuru(error) : null;
+  const sisaJeda = useSisaJeda(galat?.detik, errorUpdatedAt);
+  const hitungan = useMemo(() => hitungPerangkat(penugasanList, now), [penugasanList, now]);
+  const jumlahPenyaring = useMemo(() => hitungPenyaring(penugasanList, now), [penugasanList, now]);
+  const matriks = useMemo(() => susunMatriks(penugasanList, { q, penyaring }, now), [penugasanList, q, penyaring, now]);
+  const semesterLabel = semesterTerpilih ? labelSemester(semesterTerpilih) : '';
+  const bisaFinalisasi = finalisasi && !isArsip;
 
-  const { terdekat, perluRevisi, terkunciBelumUnggah, dibuka, now } = useMemo(
-    () => ringkasBanner(penugasanList),
-    [penugasanList],
-  );
-  const penugasanTampil = useMemo(
-    () => saringPenugasan(penugasanList, { q: search, verifikasi }),
-    [penugasanList, search, verifikasi],
-  );
-  const adaFilter = Boolean(search.trim() || verifikasi);
+  const pilihanSemester = semesterOptions.map((s) => ({ nilai: s.id, teks: labelOpsiSemester(s), dipilih: s.id === semesterId }));
+  const teksSemester = pilihanSemester.find((o) => o.dipilih)?.teks ?? 'Pilih semester';
 
-  const handleUnggah = (penugasan, dokumen) => setTargetUnggah({ penugasan, dokumen });
+  // Lembar membaca dokumen terbaru dari daftar, supaya keadaannya ikut segar setelah unggah atau finalisasi.
+  const sheetPenugasan = sheet ? penugasanList.find((p) => p.id === sheet.penugasanId) : null;
+  const sheetDokumen = sheetPenugasan?.dokumen?.find((d) => d.id === sheet.dokumenId) ?? null;
 
-  const handleUnggahSukses = (msg) => {
-    setTargetUnggah(null);
-    setTargetLampiran(null);
-    setSuccess(msg);
-    setTimeout(() => setSuccess(""), 4000);
+  const kabarkan = (pesan) => {
+    setInfo(pesan);
+    setTimeout(() => setInfo(''), 6000);
   };
+  const bukaUnggah = (penugasan, dokumen) => { setSheet(null); setTargetUnggah({ penugasan, dokumen }); };
+  const sesudahUnggah = (pesan) => { setTargetUnggah(null); setTargetLampiran(null); kabarkan(pesan); };
 
-  const handlePratinjau = (penugasan, dok) => {
-    setPratinjau({
-      fileUrl: `${GURU_API}/perangkat-ajar/dokumen/${dok.id}/file`,
-      judul: judulDokumen(penugasan, dok),
-      namaFile: dok.file?.nama,
-    });
-  };
-
-  const handleRiwayat = (penugasan, dok) => setRiwayat({ dokumenId: dok.id, judul: judulDokumen(penugasan, dok) });
+  let isi;
+  if (semesterMemuat || (isLoading && !isError)) {
+    isi = <Rangka />;
+  } else if (!semesterId) {
+    isi = <Kosong judul="Belum ada semester ajaran" teks="Perangkat ajar muncul setelah admin sekolah mengatur semester ajaran." />;
+  } else if (galat?.jenis === 'tanpa_penugasan') {
+    isi = <Kosong judul="Belum ada perangkat ajar" teks={galat.pesan} />;
+  } else if (galat) {
+    isi = (
+      <section className="kt">
+        <GalatKp
+          judul="Perangkat ajar belum bisa dimuat"
+          pesan={galat.jenis === 'batas_laju' || galat.jenis === 'sibuk'
+            ? galat.pesan.replace(/\d+ detik/, `${Math.max(sisaJeda, 0)} detik`)
+            : galat.pesan}
+          onUlang={galat.bisaCobaLagi ? () => refetch() : undefined}
+          ulangDikunci={sisaJeda}
+        />
+      </section>
+    );
+  } else if (penugasanList.length === 0) {
+    isi = <Kosong judul="Belum ada penugasan mengajar" teks="Belum ada penugasan mengajar pada semester ini. Perangkat ajar muncul setelah penugasan diatur admin sekolah." />;
+  } else {
+    isi = (
+      <>
+        <CatatanPerangkat
+          arsip={isArsip}
+          semesterLabel={semesterLabel}
+          tenggat={hitungan.tenggatTerdekat}
+          terkunci={hitungan.jumlah.terkunci}
+          kunciDibuka={hitungan.jumlah.kunci_dibuka}
+          draf={hitungan.jumlah.draf}
+          bisaFinalisasi={bisaFinalisasi}
+          onFinalisasi={() => setFinalisasiBuka(true)}
+          timezone={timezone}
+          now={now}
+        />
+        <ToolbarPerangkat
+          q={q}
+          onUbahQ={setQ}
+          penyaring={penyaring}
+          onUbahPenyaring={setPenyaring}
+          jumlah={jumlahPenyaring}
+          arsip={isArsip}
+        />
+        <div className="gp-l">
+          {matriks.adaYangCocok ? (
+            <MatriksPerangkat
+              matriks={matriks}
+              timezone={timezone}
+              now={now}
+              onBuka={(penugasan, dokumen) => setSheet({ penugasanId: penugasan.id, dokumenId: dokumen.id })}
+            />
+          ) : (
+            <Kosong
+              judul="Tidak ada perangkat ajar yang cocok"
+              teks="Ubah kata kunci atau penyaring status."
+              aksi={<button type="button" className="kx-lk" onClick={() => { setQ(''); setPenyaring('semua'); }}>Atur ulang penyaring</button>}
+            />
+          )}
+        </div>
+      </>
+    );
+  }
 
   return (
-    <PageContainer title="Perangkat Ajar Saya" description="Unggah Perangkat Ajar Guru">
-      <ParentCard title="Perangkat Ajar Saya">
-        <Alerts error={isError && (queryError?.response?.data?.msg || queryError?.message)} success={success} />
+    <HalamanKepsek judul={JUDUL} keterangan="Unggah perangkat ajar guru">
+      <div className="ct kx">
+        <div className="kepala">
+          <div>
+            <h1 className="ju">{JUDUL}</h1>
+            <div className="kx-sub"><span>{lampiranWord ? SUB_WORD : SUB_PDF}</span></div>
+          </div>
+          <div className="kx-acts">
+            <div className="gp-dd">
+              <Dropdown id="gp-s" label="Semester" teks={teksSemester} opsi={pilihanSemester} onPilih={(id) => { setSemesterId(id); setPenyaring('semua'); setQ(''); }} />
+            </div>
+          </div>
+        </div>
+        <div className="gp-l">
+          {info && <div className="gp-note mute" role="status"><p>{info}</p></div>}
+          {isi}
+        </div>
+      </div>
 
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 3 }}>
-          <Typography variant="body2" color="text.secondary">
-            {lampiranWord ? "Unggah perangkat ajar dalam format PDF; Word (.docx) dapat disertakan." : "Unggah perangkat ajar dalam format PDF."}{" "}
-            Unggahan terkunci otomatis setelah tenggat.
-          </Typography>
-          <PemilihSemester
-            options={semesterOptions}
-            value={semesterId}
-            onChange={setSemesterId}
-            isLoading={isSemesterLoading}
-          />
-        </Box>
-
-        {isArsip && (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            {PESAN_SEMESTER_ARSIP}
-          </Alert>
-        )}
-        {!isArsip && perluRevisi > 0 && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {perluRevisi} perangkat ajar perlu direvisi. Baca catatan Waka Kurikulum, lalu klik <strong>Unggah Ulang</strong>.
-          </Alert>
-        )}
-        {!isArsip && dibuka > 0 && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            Waka Kurikulum membuka akses unggah untuk {dibuka} perangkat ajar yang sudah melewati tenggat. Segera
-            unggah sebelum batas waktunya berakhir.
-          </Alert>
-        )}
-        {!isArsip && terdekat && (
-          <Alert severity={terdekat.waktu - now.getTime() <= TIGA_HARI_MS ? "warning" : "info"} sx={{ mb: 2 }}>
-            Tenggat terdekat: <strong>{terdekat.label}</strong>, {formatTanggalWaktu(terdekat.deadline, timezone)} (
-            {sisaWaktuDeadline(terdekat.deadline, now)})
-          </Alert>
-        )}
-        {!isArsip && terkunciBelumUnggah > 0 && (
-          <Alert severity="error" variant="outlined" sx={{ mb: 2 }}>
-            {terkunciBelumUnggah} perangkat ajar belum diunggah dan sudah terkunci karena tenggat lewat. Hubungi Waka
-            Kurikulum bila perlu dibuka kembali.
-          </Alert>
-        )}
-
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 2 }}>
-          <SearchButton
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari mapel / kelas / jenis"
-          />
-          <FilterVerifikasi value={verifikasi} onChange={setVerifikasi} />
-        </Box>
-
-        {isLoading || isSemesterLoading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "160px" }}>
-            <CircularProgress />
-          </Box>
-        ) : isError ? null : penugasanTampil.length === 0 ? (
-          <Typography variant="h6" align="center" sx={{ py: 4 }}>
-            {!semesterId
-              ? "Belum ada semester ajaran"
-              : adaFilter
-                ? "Tidak ada perangkat ajar yang cocok dengan pencarian atau filter"
-                : "Anda belum memiliki penugasan mapel di semester ini"}
-          </Typography>
-        ) : (
-          <Stack spacing={2}>
-            {penugasanTampil.map((penugasan) => (
-              <PenugasanSayaCard
-                key={penugasan.id}
-                penugasan={penugasan}
-                timezone={timezone}
-                onUnggah={handleUnggah}
-                onPratinjau={handlePratinjau}
-                onRiwayat={handleRiwayat}
-                onLampirkan={(p, dokumen) => setTargetLampiran({ penugasan: p, dokumen })}
-                lampiranWord={lampiranWord}
-                bacaSaja={isArsip}
-              />
-            ))}
-          </Stack>
-        )}
-      </ParentCard>
+      <LembarRincian
+        buka={Boolean(sheetDokumen)}
+        onTutup={() => setSheet(null)}
+        penugasan={sheetPenugasan}
+        dokumen={sheetDokumen}
+        semesterLabel={semesterLabel}
+        arsip={isArsip}
+        timezone={timezone}
+        now={now}
+        lampiranWord={lampiranWord}
+        onUnggah={bukaUnggah}
+        onLampirkan={(penugasan, dokumen) => { setSheet(null); setTargetLampiran({ penugasan, dokumen }); }}
+        onLihat={(penugasan, dokumen, versi, nama) => setPratinjau({
+          fileUrl: `${GURU_API}/perangkat-ajar/dokumen/${dokumen.id}/file?versi=${versi}`,
+          judul: `${dokumen.jenis?.label ?? 'Dokumen'} · ${labelPenugasan(penugasan)}`,
+          namaFile: nama,
+        })}
+      />
 
       {targetUnggah && (
         <UnggahPerangkatAjarDialog
           key={`${targetUnggah.penugasan.id}-${targetUnggah.dokumen.jenis?.kode}`}
           target={targetUnggah}
           lampiranWord={lampiranWord}
+          draf={finalisasi}
           onClose={() => setTargetUnggah(null)}
-          onSuccess={handleUnggahSukses}
+          onSuccess={sesudahUnggah}
         />
       )}
-
       {targetLampiran && (
         <LampiranWordDialog
           key={targetLampiran.dokumen.id}
           target={targetLampiran}
           lampiranWord={lampiranWord}
           onClose={() => setTargetLampiran(null)}
-          onSuccess={handleUnggahSukses}
+          onSuccess={sesudahUnggah}
         />
       )}
-
       <PdfPreviewDialog
         open={Boolean(pratinjau)}
         onClose={() => setPratinjau(null)}
@@ -224,16 +234,14 @@ const PerangkatAjarSaya = () => {
         judul={pratinjau?.judul}
         namaFile={pratinjau?.namaFile}
       />
-
-      <RiwayatVersiDialog
-        open={Boolean(riwayat)}
-        onClose={() => setRiwayat(null)}
-        apiBase={GURU_API}
-        dokumenId={riwayat?.dokumenId}
-        judul={riwayat?.judul}
-        timezone={timezone}
+      <DialogFinalisasi
+        buka={finalisasiBuka}
+        onTutup={() => setFinalisasiBuka(false)}
+        semesterId={semesterId}
+        semesterLabel={semesterLabel}
+        onSelesai={(n) => { setFinalisasiBuka(false); kabarkan(n > 0 ? `${n} dokumen terkirim ke Waka Kurikulum.` : 'Tidak ada dokumen baru yang dikirim.'); }}
       />
-    </PageContainer>
+    </HalamanKepsek>
   );
 };
 

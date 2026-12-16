@@ -78,7 +78,7 @@ describe('penentuan kerangka', () => {
 
     it('halaman peran lain dan akun tanpa persona tetap memakai kerangka lama', () => {
       const kasus = [
-        [akun(['guru_mapel', 'kepala_sekolah']), '/dashboard/guru-sekolah'],
+        [akun(['waka_kurikulum', 'kepala_sekolah']), '/dashboard/waka-kurikulum'],
         [akun(['kepala_sekolah']), '/akun/ganti-password'],
         [akun(['guru_mapel']), AKAR],
         [{ role: 'super admin' }, AKAR],

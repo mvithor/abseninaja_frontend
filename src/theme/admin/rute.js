@@ -51,6 +51,27 @@ export const pakaiIsiDesainKepsek = (jalur) => {
 };
 
 /**
+ * Portal guru memakai kerangka yang sama. Menu guru memuat beberapa portal sekaligus (guru sekolah, Analitik
+ * Pembelajaran, Arsip, Presensi Pegawai), jadi kerangkanya berlaku di keempat akar itu.
+ */
+export const AKAR_GURU = '/dashboard/guru-sekolah';
+export const AKAR_GURU_ARSIP = '/dashboard/guru-arsip';
+export const AKAR_GURU_LAD = '/dashboard/guru-lad';
+export const AKAR_PRESENSI_PEGAWAI = '/dashboard/presensi-pegawai';
+const AKAR_PORTAL_GURU = Object.freeze([AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI]);
+/** `bolehGuru`: akun ini punya portal guru sekolah atau Arsip (registri portal, sama dengan penjaga rutenya). */
+export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
+  if (!bolehGuru) return false;
+  const rapi = rapikanJalur(jalur);
+  return AKAR_PORTAL_GURU.some((akar) => diBawah(rapi, akar));
+};
+/** Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, dan Arsip. Halaman lain berisi lama. */
+export const RUTE_ISI_DESAIN_GURU = Object.freeze([
+  AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, AKAR_GURU_ARSIP,
+]);
+export const pakaiIsiDesainGuru = (jalur) => RUTE_ISI_DESAIN_GURU.includes(rapikanJalur(jalur));
+
+/**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit
  * menyimpan isian di state lokal, jadi tanpa pasang ulang isian A sempat tampil di alamat B. Halaman lain berkunci
  * sama ('') sehingga perilakunya tidak berubah.

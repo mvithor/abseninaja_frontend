@@ -10,4 +10,6 @@ export const KUNCI_PERANGKAT_SAYA = 'guru-perangkat-saya';
 export const bacaPerangkatSaya = (badan) => ({
   penugasan: Array.isArray(badan?.data) ? badan.data : [],
   lampiranWord: Array.isArray(badan?.kemampuan) && badan.kemampuan.includes('lampiran_word'),
+  // Tanpa `finalisasi`, unggahan langsung terkirim dan tidak ada draf (28.15.8).
+  finalisasi: Array.isArray(badan?.kemampuan) && badan.kemampuan.includes('finalisasi'),
 });

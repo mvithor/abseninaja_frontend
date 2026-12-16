@@ -18,6 +18,7 @@ before(async () => {
         'perangkat-ajar/usePerangkatSaya$': 'export const usePerangkatSaya = () => globalThis.__uji.perangkat;',
         'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
         'UnggahPerangkatAjarDialog$': 'export default function UnggahPerangkatAjarDialog() { return null; }',
+        'usePresensiDasbor$': 'export default function usePresensiDasbor() { return globalThis.__uji.presensi; }',
         // Klien tiruan: panggilan diteruskan ke `globalThis.__uji.klien` bila uji menyediakannya.
         'utils/axiosInstance$': 'export default { get: (...argumen) => globalThis.__uji.klien.get(...argumen) };',
       },
@@ -54,8 +55,12 @@ describe('kartu Agenda Terdekat', () => {
 describe('letak kartu di dasbor guru', () => {
   const dasar = { options: [], semesterId: null, isLoading: false, isError: false, error: null, refetch: () => {} };
   const kosong = { penugasanList: [], isLoading: false, isError: false, error: null, refetch: () => {} };
+  const agenda = { isPending: false, isError: false, data: [], refetch: () => {} };
   const renderDasbor = (semester, perangkat = kosong) => {
-    globalThis.__uji = { queryClient: new QueryClient(), state: { user: { name: 'Guru' } }, semester, perangkat };
+    globalThis.__uji = {
+      queryClient: new QueryClient(), state: { user: { name: 'Guru' } }, semester, perangkat, useQuery: () => agenda,
+      presensi: { fiturMati: false, hariIni: {}, riwayat: {}, data: {}, zona: 'Asia/Jakarta' },
+    };
     let pohon;
     renderDangkal(() => { pohon = m.guru.default(); return pohon; });
     return pohon;
@@ -69,7 +74,7 @@ describe('letak kartu di dasbor guru', () => {
       renderDasbor({ ...dasar, isError: true, error: new Error('x') }),
     ];
     for (const pohon of keadaan) {
-      assert.equal(cariSemua(pohon, (_e, n) => n === 'AgendaTerdekatCard').length, 1);
+      assert.equal(cariSemua(pohon, (_e, n) => n === 'KartuAgendaDasbor').length, 1);
     }
   });
 });
