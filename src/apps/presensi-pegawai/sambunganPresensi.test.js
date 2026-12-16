@@ -199,10 +199,43 @@ describe('alur Masuk', () => {
     assert.doesNotMatch(isiCache, /6\.123456|106\.654321/);
   });
 
-  it('Pulang memakai badan kosong', async () => {
+  it('Pulang juga mengirim lintang, bujur, dan akurasi; tanpa lokasi badannya kosong dan alasannya dilaporkan', async () => {
     const klien = klienBawaan();
-    await presensiPulang({ klien });
-    assert.deepEqual(klien.catatan[0], { metode: 'post', url: '/api/v1/presensi-pegawai/pulang', sisa: [{}] });
+    const { alasanTanpaLokasi } = await presensiPulang({ klien, geo: geoBerhasil({ latitude: -6.2, longitude: 106.8, accuracy: 9 }) });
+    assert.deepEqual(klien.catatan[0], {
+      metode: 'post', url: '/api/v1/presensi-pegawai/pulang', sisa: [{ lintang: -6.2, bujur: 106.8, akurasi: 9 }],
+    });
+    assert.equal(alasanTanpaLokasi, null);
+    const ditolak = klienBawaan();
+    assert.equal((await presensiPulang({ klien: ditolak, geo: geoGagal(1) })).alasanTanpaLokasi, 'DITOLAK');
+    assert.deepEqual(ditolak.catatan[0].sisa[0], {});
+  });
+
+  it('penolakan lokasi tidak diulang tanpa lokasi; alasan dan akurasi ikut galat tanpa koordinat', async () => {
+    const tolak = (status, kode) => () => Object.assign(new Error('http'), { response: { status, data: { kode } } });
+    for (const kode of ['LOKASI_WAJIB', 'LOKASI_TIDAK_AKURAT', 'DI_LUAR_AREA']) {
+      for (const kirim of [presensiMasuk, presensiPulang]) {
+        const klien = klienTiruan(tolak(409, kode));
+        await assert.rejects(kirim({ klien, geo: geoBerhasil({ latitude: -6.2, longitude: 106.8, accuracy: 250 }) }), (g) => {
+          assert.deepEqual(g.lokasi, { alasan: null, akurasi: 250 });
+          return g.response.data.kode === kode;
+        });
+        assert.equal(klien.catatan.length, 1, `${kode}: hanya satu permintaan`);
+      }
+    }
+  });
+
+  it('server lama yang menolak badan di /pulang: dikirim sekali lagi tanpa badan', async () => {
+    const klien = klienTiruan((metode, url, badan) => (Object.keys(badan ?? {}).length
+      ? Object.assign(new Error('http'), { response: { status: 400, data: { kode: 'MASUKAN_TIDAK_SAH' } } })
+      : { keadaan: 'SELESAI' }));
+    const { data, alasanTanpaLokasi } = await presensiPulang({ klien, geo: geoBerhasil({ latitude: -6.2, longitude: 106.8, accuracy: 9 }) });
+    assert.equal(data.keadaan, 'SELESAI');
+    assert.equal(alasanTanpaLokasi, null);
+    assert.deepEqual(klien.catatan.map((c) => Object.keys(c.sisa[0]).length), [3, 0]);
+    const lain = klienTiruan(() => Object.assign(new Error('http'), { response: { status: 400, data: {} } }));
+    await assert.rejects(presensiPulang({ klien: lain, geo: geoBerhasil({ latitude: -6.2, longitude: 106.8, accuracy: 9 }) }));
+    assert.equal(lain.catatan.length, 1);
   });
 
   it('galat server dilempar apa adanya untuk dibaca layar', async () => {

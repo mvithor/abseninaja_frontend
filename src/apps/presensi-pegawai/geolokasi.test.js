@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALASAN_LOKASI, bacaLokasiSekali, keteranganTanpaLokasi, pesanLokasiAdmin } from './geolokasi.js';
+import {
+  ALASAN_LOKASI, bacaLokasiSekali, keteranganTanpaLokasi, komputerMeja, pesanLokasiAdmin, petunjukLokasi,
+} from './geolokasi.js';
 
 const geoTiruan = (perilaku) => {
   const panggilan = { ambil: 0, pantau: 0, opsi: null };
@@ -43,6 +45,39 @@ describe('geolokasi sekali', () => {
     for (const alasan of Object.values(ALASAN_LOKASI)) {
       assert.match(keteranganTanpaLokasi(alasan), /lokasi tidak disertakan/);
       assert.doesNotMatch(`${keteranganTanpaLokasi(alasan)} ${pesanLokasiAdmin(alasan)}`, /\banda\b/i);
+    }
+  });
+});
+
+describe('arahan sesudah server menolak lokasi', () => {
+  const PONSEL = 'Gunakan ponsel dengan GPS aktif di tempat terbuka.';
+
+  it('komputer meja dikenali dari user agent; ponsel dan tablet bukan', () => {
+    const nav = (userAgent, maxTouchPoints = 0) => ({ userAgent, maxTouchPoints });
+    assert.equal(komputerMeja(nav('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0')), true);
+    assert.equal(komputerMeja(nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1')), true);
+    assert.equal(komputerMeja(nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1', 5)), false, 'iPad');
+    assert.equal(komputerMeja(nav('Mozilla/5.0 (Linux; Android 15; K) Chrome/140.0 Mobile')), false);
+    assert.equal(komputerMeja(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)')), false);
+    assert.equal(komputerMeja(null), false);
+  });
+
+  it('izin atau pembacaan yang gagal diminta diperbaiki; akurasi buruk atau komputer meja diarahkan ke ponsel', () => {
+    assert.equal(petunjukLokasi('LIBUR', { meja: true }), null);
+    assert.equal(petunjukLokasi('DI_LUAR_AREA', { akurasi: 10 }), null);
+    assert.equal(petunjukLokasi('DI_LUAR_AREA', { akurasi: 10, meja: true }), PONSEL);
+    assert.equal(petunjukLokasi('LOKASI_TIDAK_AKURAT', { akurasi: 90 }), PONSEL);
+    assert.equal(petunjukLokasi('DI_LUAR_AREA', { akurasi: 101 }), PONSEL);
+    assert.equal(
+      petunjukLokasi('LOKASI_WAJIB', { alasan: 'DITOLAK' }),
+      'Izin lokasi belum diberikan. Izinkan lokasi untuk situs ini di pengaturan peramban, lalu tekan lagi.',
+    );
+    assert.equal(
+      petunjukLokasi('LOKASI_WAJIB', { alasan: 'HABIS_WAKTU', meja: true }),
+      `Lokasi belum terbaca. Aktifkan lokasi perangkat dan izinkan lokasi untuk situs ini, lalu tekan lagi. ${PONSEL}`,
+    );
+    for (const kode of ['LOKASI_WAJIB', 'LOKASI_TIDAK_AKURAT', 'DI_LUAR_AREA']) {
+      assert.doesNotMatch(petunjukLokasi(kode, { alasan: 'DITOLAK', meja: true }), /\banda\b/i);
     }
   });
 });

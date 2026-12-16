@@ -66,8 +66,7 @@ export const aksiPresensi = (data) => {
 
 /** Teks tombol Masuk atau Pulang selama mengirim dan selama jeda 429. */
 export const teksTombolPresensi = ({ fase, sisaDetik, label }) => {
-  if (fase === 'MASUK') return 'Membaca lokasi, lalu mengirim...';
-  if (fase === 'PULANG') return 'Mengirim...';
+  if (fase) return 'Membaca lokasi, lalu mengirim...';
   return sisaDetik > 0 ? `Coba lagi dalam ${sisaDetik} detik` : label;
 };
 

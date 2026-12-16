@@ -1,9 +1,9 @@
 // Alur Masuk dan Pulang tanpa React: penjaga klik ganda, pembacaan lokasi lalu pengiriman, dan pembaruan cache sesudah
 // berhasil. Koordinat hanya hidup di dalam satu pemanggilan fungsi (variabel lokal): tidak masuk state, cache kueri,
 // penyimpanan peramban, atau log.
-import { ALASAN_LOKASI, bacaLokasiSekali } from './geolokasi.js';
+import { ALASAN_LOKASI, bacaLokasiSekali, komputerMeja, petunjukLokasi } from './geolokasi.js';
 import { adalahBadanBerlokasi, adalahBulan, badanMasuk } from './aturanPresensi.js';
-import { kirimMasuk, kirimPulang, kunciHariIni, kunciRiwayatSaya } from './apiPresensiPegawai.js';
+import { kirimMasuk, kirimPulang, kunciHariIni, kunciRiwayatSaya, pesanGalatTulis } from './apiPresensiPegawai.js';
 import { galatSesiBerganti } from '../../utils/cacheSesi.js';
 
 /** Satu pekerjaan dalam satu waktu: klik kedua selama yang pertama berjalan dilewati (tidak terkirim dua kali). */
@@ -33,25 +33,48 @@ const klienTerikatSesi = (klien, masihSah) => (masihSah ? {
 } : klien);
 
 /**
- * Tombol Masuk: satu pembacaan lokasi, lalu POST /masuk. Lokasi ditolak, tidak tersedia, habis waktu, atau tidak sah
- * mengirim BADAN KOSONG (presensi tidak pernah terhalang); alasannya dikembalikan untuk keterangan di layar.
+ * Satu pembacaan lokasi, lalu satu POST. Lokasi ditolak, tidak tersedia, habis waktu, atau tidak sah mengirim BADAN
+ * KOSONG (tanpa koordinat karangan); server yang memutuskan menerima atau menolak, dan penolakan tidak diulang.
  * `masihSah` (dari `rekamSesi`, dicatat saat tombol ditekan) diperiksa SESUDAH lokasi kembali dan SEBELUM POST: sesi yang berganti
  * selama menunggu izin lokasi tidak mengirim presensi atas nama sesi baru.
- * @returns {Promise<{ data: object, alasanTanpaLokasi: string|null }>}
+ * @returns {Promise<{ data: object, alasanTanpaLokasi: string|null }>} galat membawa `lokasi: { alasan, akurasi }`
  */
-export async function presensiMasuk({ klien, geo, masihSah }) {
+async function kirimBerlokasi(kirim, { geo, masihSah }) {
   const lokasi = await bacaLokasiSekali(geo);
   if (masihSah && !masihSah()) throw galatSesiBerganti();
   const badan = lokasi.ada ? badanMasuk(lokasi.koordinat) : {};
-  const data = await kirimMasuk(klienTerikatSesi(klien, masihSah), badan);
-  if (adalahBadanBerlokasi(badan)) return { data, alasanTanpaLokasi: null };
-  return { data, alasanTanpaLokasi: lokasi.ada ? ALASAN_LOKASI.TIDAK_TERSEDIA : lokasi.alasan };
+  const alasanTanpaLokasi = adalahBadanBerlokasi(badan) ? null : (lokasi.ada ? ALASAN_LOKASI.TIDAK_TERSEDIA : lokasi.alasan);
+  try {
+    return { data: await kirim(badan), alasanTanpaLokasi };
+  } catch (galat) {
+    galat.lokasi = { alasan: alasanTanpaLokasi, akurasi: badan.akurasi ?? null };
+    throw galat;
+  }
 }
 
-export async function presensiPulang({ klien, masihSah }) {
-  if (masihSah && !masihSah()) throw galatSesiBerganti();
-  return { data: await kirimPulang(klienTerikatSesi(klien, masihSah)), alasanTanpaLokasi: null };
+export async function presensiMasuk({ klien, geo, masihSah }) {
+  const terikat = klienTerikatSesi(klien, masihSah);
+  return kirimBerlokasi((badan) => kirimMasuk(terikat, badan), { geo, masihSah });
 }
+
+export async function presensiPulang({ klien, geo, masihSah }) {
+  const terikat = klienTerikatSesi(klien, masihSah);
+  return kirimBerlokasi(async (badan) => {
+    try {
+      return await kirimPulang(terikat, badan);
+    } catch (galat) {
+      // Server lama menolak badan apa pun di /pulang (400 MASUKAN_TIDAK_SAH) dan tidak memeriksa lokasi pulang.
+      const badanDitolak = galat?.response?.status === 400 && galat.response.data?.kode === 'MASUKAN_TIDAK_SAH';
+      if (!badanDitolak || !adalahBadanBerlokasi(badan)) throw galat;
+      return kirimPulang(terikat, {});
+    }
+  }, { geo, masihSah });
+}
+
+/** Teks galat Masuk atau Pulang: pesan server, lalu arahan bila penolakannya soal lokasi. */
+export const teksGalatPresensi = (galat, info, meja = komputerMeja()) => (
+  [pesanGalatTulis(info), petunjukLokasi(info.kode, { ...galat?.lokasi, meja })].filter(Boolean).join(' ')
+);
 
 /**
  * Sesudah Masuk atau Pulang: hasil hari ini dipasang dari jawaban (tanpa memanggil ulang) dan HANYA riwayat bulan

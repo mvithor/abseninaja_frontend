@@ -291,3 +291,16 @@ describe('tombol Pulang: aturan server di Presensi guru dan Dashboard', () => {
     s.layar.bongkar();
   });
 });
+
+describe('penolakan lokasi di Presensi guru', () => {
+  it('msg server diikuti arahan, untuk Masuk dan Pulang', async () => {
+    for (const jenis of ['MASUK', 'PULANG']) {
+      const galatPost = Object.assign(new Error('http'), { response: { status: 409, data: { msg: 'Lokasi wajib disertakan.', kode: 'LOKASI_WAJIB' } } });
+      const s = pasang(m.halaman.default, { galatPost });
+      await cariNama(s.pohon(), 'KartuHariIni').props.presensi.tekan(jenis);
+      assert.match(cariNama(s.pohon(), 'KartuHariIni').props.presensi.hasil.teks, /^Lokasi wajib disertakan\. Lokasi belum terbaca\./, jenis);
+      assert.equal(s.permintaan.length, 1);
+      s.layar.bongkar();
+    }
+  });
+});

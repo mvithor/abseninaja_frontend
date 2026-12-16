@@ -6,8 +6,8 @@ import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { bacaGalat, kunciHariIni, pesanGalatTulis } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
-import { buatPenjagaKirim, presensiMasuk, presensiPulang, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
+import { bacaGalat, kunciHariIni } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { jamDiZona, labelZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import { opsiHariIni, opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
@@ -44,7 +44,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
           ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
-          : await presensiPulang({ klien: axiosInstance, masihSah: sesiMasihSah });
+          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = titikJam(jamDiZona(jenis === 'MASUK' ? jawaban.data.masuk_at : jawaban.data.pulang_at, zonaJawaban));
@@ -53,7 +53,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
       } catch (galat) {
         if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: pesanGalatTulis(info) });
+        setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         if (info.status !== 429) queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
       } finally {

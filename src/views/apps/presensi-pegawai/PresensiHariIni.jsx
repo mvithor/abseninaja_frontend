@@ -1,5 +1,5 @@
 // Portal Presensi Pegawai: layar "Presensi Hari Ini". Satu panggilan GET /hari-ini; Masuk dan Pulang memperbarui
-// hasil dari jawaban. Koordinat hanya dibaca saat tombol Masuk ditekan dan tidak disimpan di mana pun.
+// hasil dari jawaban. Koordinat hanya dibaca saat tombol Masuk atau Pulang ditekan dan tidak disimpan di mana pun.
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,10 +9,10 @@ import PageContainer from 'src/components/container/PageContainer';
 import axiosInstance from 'src/utils/axiosInstance';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { kunciHariIni, bacaGalat, pesanGalatTulis } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { kunciHariIni, bacaGalat } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiHariIni } from 'src/apps/presensi-pegawai/kueriPresensi';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { buatPenjagaKirim, presensiMasuk, presensiPulang, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
+import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
   PESAN_FITUR_MATI, aturanPulang, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
@@ -81,7 +81,7 @@ const PresensiHariIni = () => {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
           ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
-          : await presensiPulang({ klien: axiosInstance, masihSah: sesiMasihSah });
+          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = jenis === 'MASUK'
@@ -92,7 +92,7 @@ const PresensiHariIni = () => {
       } catch (galat) {
         if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: pesanGalatTulis(info) });
+        setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         // Keadaan di layar dapat sudah usang (libur, izin, atau catatan sudah ada): ambil yang terbaru.
         if (info.status !== 429) segarkan();
@@ -103,8 +103,7 @@ const PresensiHariIni = () => {
   };
 
   const teksTombol = () => {
-    if (fase === 'MASUK') return 'Membaca lokasi, lalu mengirim...';
-    if (fase === 'PULANG') return 'Mengirim...';
+    if (fase) return 'Membaca lokasi, lalu mengirim...';
     if (sisaDetik > 0) return `Coba lagi dalam ${sisaDetik} detik`;
     return kendali.tombol === 'MASUK' ? 'Masuk' : 'Pulang';
   };

@@ -114,6 +114,17 @@ describe('Presensi Hari Ini', () => {
     selesai.layar.bongkar();
   });
 
+  it('penolakan lokasi: msg server diikuti arahan, tanpa mengirim ulang', async () => {
+    const s = pasang(m.hariIni.default, {
+      kueri: { isPending: false, isError: false, data: hariIni() },
+      jawab: () => galatHttp(409, { msg: 'Lokasi wajib disertakan.', kode: 'LOKASI_WAJIB' }),
+    });
+    await tombolUtama(s.pohon()).props.onClick();
+    assert.match(teksPohon(s.pohon()), /Lokasi wajib disertakan\. Lokasi belum terbaca\./);
+    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
+    s.layar.bongkar();
+  });
+
   it('satu panggilan baca dengan kunci memuat pengguna; tanpa polling', () => {
     const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni() } });
     s.pohon();

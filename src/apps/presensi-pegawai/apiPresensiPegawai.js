@@ -45,6 +45,9 @@ const KODE_MASUK_ULANG = Object.freeze(['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SA
 // Dipakai hanya bila server menolak dengan kode ini tanpa `msg`.
 const PESAN_PER_KODE = Object.freeze({
   BELUM_JAM_PULANG: 'Belum jam pulang. Presensi pulang dapat dicatat sesudah jam pulang.',
+  LOKASI_WAJIB: 'Lokasi wajib disertakan untuk presensi.',
+  LOKASI_TIDAK_AKURAT: 'Lokasi kurang akurat untuk presensi.',
+  DI_LUAR_AREA: 'Perangkat berada di luar area sekolah.',
 });
 
 /**
@@ -177,7 +180,7 @@ const punyaDaftar = (d) => adalahObjek(d) && Array.isArray(d.daftar);
 // Pegawai (portal presensi pegawai)
 export const ambilHariIni = (klien) => baca(klien.get(`${JALUR.pegawai}/hari-ini`), punyaKeadaan);
 export const kirimMasuk = (klien, badan) => tulis(klien.post(`${JALUR.pegawai}/masuk`, badan ?? {}), punyaKeadaan);
-export const kirimPulang = (klien) => tulis(klien.post(`${JALUR.pegawai}/pulang`, {}), punyaKeadaan);
+export const kirimPulang = (klien, badan) => tulis(klien.post(`${JALUR.pegawai}/pulang`, badan ?? {}), punyaKeadaan);
 export const ambilRiwayatSaya = (klien, bulan) => (
   baca(klien.get(`${JALUR.pegawai}/riwayat`, { params: { bulan } }), punyaDaftar)
 );
