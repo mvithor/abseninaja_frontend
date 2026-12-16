@@ -262,6 +262,27 @@ describe('isi bagian guru', () => {
     h.bongkar();
   });
 
+  it('cari pada realisasi saya tidak mencocokkan nama guru yang kolomnya disembunyikan', async () => {
+    const baris = (mapelId, mapel, kelas) => ({
+      ...REALISASI.data[0], nama_guru: 'Budi Santoso', mapel_id: mapelId, nama_mapel: mapel, nama_kelas: kelas,
+    });
+    const h = pasang({ realisasi: () => ({ data: { ...REALISASI, data: [baris(1, 'Matematika', 'VII A'), baris(2, 'IPA', 'VII B')] } }) });
+    let pohon = await h.selesai();
+    pohon = await aksi(h, () => rincian(pohon).props.onTab('meng'));
+    // Panel pencarian anak komponen rincian: dijalankan sendiri dengan props dari halaman.
+    const isiRincian = renderDangkal(rincian(pohon).type, rincian(pohon).props).render();
+    const elemen = satu(isiRincian, 'PanelGuru');
+    const panel = renderDangkal(elemen.type, elemen.props);
+    const cari = (q) => {
+      satu(panel.render(), 'KotakCari').props.onUbah(q);
+      return (satu(panel.render(), 'TabelGuru')?.props.baris ?? []).map((b) => b.mapel);
+    };
+    assert.deepEqual(cari('bud'), []);
+    assert.deepEqual(cari('ipa'), ['IPA']);
+    assert.deepEqual(cari('vii a'), ['Matematika']);
+    h.bongkar();
+  });
+
   it('murid per halaman; halaman pertama tidak hilang dan tidak diminta ulang saat memuat lanjutan', async () => {
     const h = pasang();
     let pohon = await h.selesai();
@@ -368,6 +389,12 @@ describe('layar kepala sekolah tidak berubah', () => {
     const kelas = renderDangkal(m.tabel.TabelKelas, { baris: [], onLihat: f }).render();
     assert.doesNotMatch(teksPohon(kelas), /Tanpa catatan/);
     assert.match(teksPohon(tanpaOpsi('catatan', { namaTingkat: null, berjalan: true, hariIni: '2026-12-16', peringatan: [] })), /Data realisasi dan kehadiran dihitung sampai/);
+  });
+
+  it('pencarian realisasi kepala sekolah tetap mencocokkan nama guru', () => {
+    const baris = [{ guru: 'Budi Santoso', mapel: 'Matematika', kelas: 'VII A', persen: 90 }];
+    assert.equal(m.aturan.saringBarisGuru(baris, { q: 'bud', rendah: false }).length, 1);
+    assert.equal(m.aturan.saringBarisGuru(baris, { q: 'bud', rendah: false, tanpaGuru: true }).length, 0);
   });
 
   it('halaman kepala sekolah tidak memberi opsi guru dan tidak memanggil rute lain', () => {

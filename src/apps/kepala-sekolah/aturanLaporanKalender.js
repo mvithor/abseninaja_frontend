@@ -406,9 +406,11 @@ export const susunBarisGuru = (data) => (Array.isArray(data) ? data : []).filter
 const norm = (t) => String(t ?? '').toLowerCase();
 
 /** Saringan cari (guru, mata pelajaran, kelas) dan "Di bawah 80%". */
-export const saringBarisGuru = (baris, { q, rendah }) => {
+// tanpaGuru dipakai bila kolom guru tidak ditampilkan, agar nama yang tersembunyi tidak ikut dicocokkan.
+export const saringBarisGuru = (baris, { q, rendah, tanpaGuru = false }) => {
   const kata = norm(q).trim();
-  return baris.filter((b) => (!kata || norm(`${b.guru} ${b.mapel} ${b.kelas}`).includes(kata)) && (!rendah || (b.persen !== null && b.persen < AMBANG_RENDAH)));
+  const teks = (b) => (tanpaGuru ? `${b.mapel} ${b.kelas}` : `${b.guru} ${b.mapel} ${b.kelas}`);
+  return baris.filter((b) => (!kata || norm(teks(b)).includes(kata)) && (!rendah || (b.persen !== null && b.persen < AMBANG_RENDAH)));
 };
 export const jumlahBarisRendah = (baris) => baris.filter((b) => b.persen !== null && b.persen < AMBANG_RENDAH).length;
 

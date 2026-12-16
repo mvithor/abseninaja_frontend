@@ -64,7 +64,7 @@ const PanelGuru = ({ baris, milikSaya }) => {
   const [q, setQ] = useState('');
   const [rendah, setRendah] = useState(false);
   const [batas, setBatas] = useState(BATAS.guru);
-  const cocok = saringBarisGuru(baris, { q, rendah });
+  const cocok = saringBarisGuru(baris, { q, rendah, tanpaGuru: milikSaya });
   const tampil = cocok.slice(0, batas);
   const sisa = cocok.length - tampil.length;
   return (
