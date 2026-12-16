@@ -27,6 +27,14 @@ export const LABEL_KATEGORI = Object.freeze({
   [KATEGORI.DRAF_PERBAIKAN]: 'Perbaikan belum dikirim',
 });
 
+/** Status permintaan buka kunci guru (K11, operasional.MD 69.1). */
+export const LABEL_PERMINTAAN = Object.freeze({
+  MENUNGGU: 'Permintaan dikirim',
+  DIBUKA: 'Kunci dibuka',
+  DITOLAK: 'Permintaan ditolak',
+  DIBATALKAN: 'Permintaan dibatalkan',
+});
+
 /**
  * Keadaan yang ditampilkan untuk satu dokumen. Urutan: draf (versi tertinggi belum dikirim), status yang sudah dikirim,
  * terkunci, lalu kunci yang dibuka Waka. Bidang `draf` tidak ada pada backend lama dan dibaca sebagai tanpa draf.

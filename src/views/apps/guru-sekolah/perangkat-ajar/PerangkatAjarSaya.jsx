@@ -1,6 +1,6 @@
 // Perangkat Ajar guru menurut rancangan guru.html: matriks jenis x penugasan, penyaring status, lembar rincian, Draf dan
 // Finalisasi. Satu GET daftar per semester (hitungan memakai modul bersama, tidak ada permintaan per baris); riwayat versi
-// hanya diminta saat satu dokumen dibuka. Belum ada di backend dan sengaja tidak ditampilkan: Minta buka kunci (K11).
+// hanya diminta saat satu dokumen dibuka. Minta buka kunci (K11) hanya muncul bila server mendukungnya.
 import { useEffect, useMemo, useState } from 'react';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -13,6 +13,8 @@ import 'src/apps/guru-sekolah/desain/guru.css';
 import 'src/apps/guru-sekolah/perangkat-ajar/perangkat.css';
 import CatatanPerangkat from 'src/apps/guru-sekolah/perangkat-ajar/CatatanPerangkat';
 import DialogFinalisasi from 'src/apps/guru-sekolah/perangkat-ajar/DialogFinalisasi';
+import DialogMintaBukaKunci from 'src/apps/guru-sekolah/perangkat-ajar/DialogMintaBukaKunci';
+import { useBatalBukaKunci } from 'src/apps/guru-sekolah/perangkat-ajar/useBukaKunci';
 import LampiranWordDialog from 'src/apps/guru-sekolah/perangkat-ajar/LampiranWordDialog';
 import LembarRincian from 'src/apps/guru-sekolah/perangkat-ajar/LembarRincian';
 import MatriksPerangkat from 'src/apps/guru-sekolah/perangkat-ajar/MatriksPerangkat';
@@ -21,6 +23,7 @@ import UnggahPerangkatAjarDialog from 'src/apps/guru-sekolah/perangkat-ajar/Ungg
 import { uraiGalatDaftarGuru } from 'src/components/perangkat-ajar/galatDaftarGuru';
 import { hitungPenyaring, hitungPerangkat } from 'src/components/perangkat-ajar/hitunganPerangkat';
 import { susunMatriks } from 'src/components/perangkat-ajar/matriksGuru';
+import { calonPermintaan } from 'src/components/perangkat-ajar/permintaanBukaKunci';
 import PdfPreviewDialog from 'src/components/perangkat-ajar/PdfPreviewDialog';
 import { GURU_API, labelPenugasan } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { labelSemester, useSemesterTerpilih } from 'src/components/perangkat-ajar/useSemesterTerpilih';
@@ -70,6 +73,7 @@ const PerangkatAjarSaya = () => {
   const [sheet, setSheet] = useState(null);
   const [targetUnggah, setTargetUnggah] = useState(null);
   const [targetLampiran, setTargetLampiran] = useState(null);
+  const [targetKunci, setTargetKunci] = useState(null);
   const [pratinjau, setPratinjau] = useState(null);
   const [finalisasiBuka, setFinalisasiBuka] = useState(false);
   const [info, setInfo] = useState('');
@@ -101,6 +105,9 @@ const PerangkatAjarSaya = () => {
     setInfo(pesan);
     setTimeout(() => setInfo(''), 6000);
   };
+  const calonMinta = isArsip ? null : calonPermintaan(penugasanList, now);
+  const batalMinta = useBatalBukaKunci(kabarkan);
+  const bukaMinta = (penugasan, dokumen) => { setSheet(null); setTargetKunci({ penugasan, dokumen }); };
   const bukaUnggah = (penugasan, dokumen) => { setSheet(null); setTargetUnggah({ penugasan, dokumen }); };
   const sesudahUnggah = (pesan) => { setTargetUnggah(null); setTargetLampiran(null); kabarkan(pesan); };
 
@@ -140,6 +147,7 @@ const PerangkatAjarSaya = () => {
           onFinalisasi={() => setFinalisasiBuka(true)}
           timezone={timezone}
           now={now}
+          onMinta={calonMinta ? () => bukaMinta(calonMinta.penugasan, calonMinta.dokumen) : undefined}
         />
         <ToolbarPerangkat
           q={q}
@@ -200,6 +208,8 @@ const PerangkatAjarSaya = () => {
         now={now}
         lampiranWord={lampiranWord}
         onUnggah={bukaUnggah}
+        onMinta={bukaMinta}
+        onBatalMinta={(dokumen) => { setSheet(null); batalMinta(dokumen); }}
         onLampirkan={(penugasan, dokumen) => { setSheet(null); setTargetLampiran({ penugasan, dokumen }); }}
         onLihat={(penugasan, dokumen, versi, nama) => setPratinjau({
           fileUrl: `${GURU_API}/perangkat-ajar/dokumen/${dokumen.id}/file?versi=${versi}`,
@@ -225,6 +235,15 @@ const PerangkatAjarSaya = () => {
           lampiranWord={lampiranWord}
           onClose={() => setTargetLampiran(null)}
           onSuccess={sesudahUnggah}
+        />
+      )}
+      {targetKunci && (
+        <DialogMintaBukaKunci
+          key={targetKunci.dokumen.id}
+          target={targetKunci}
+          timezone={timezone}
+          onClose={() => setTargetKunci(null)}
+          onSelesai={(pesan) => { setTargetKunci(null); kabarkan(pesan); }}
         />
       )}
       <PdfPreviewDialog

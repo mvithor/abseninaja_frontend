@@ -62,7 +62,7 @@ export const muatPerangkat = () => muatModulUji({
   sesi: 'src/utils/hasilTidakPasti.js',
 }, {
   tiruan: {
-    '(^|/)axiosInstance(\\.js)?$': 'export default { get: (url, cfg) => globalThis.__uji.get(url, cfg) };',
+    '(^|/)axiosInstance(\\.js)?$': 'export default { get: (url, cfg) => globalThis.__uji.get(url, cfg), post: (url, badan, cfg) => globalThis.__uji.post(url, badan, cfg) };',
   },
 });
 
@@ -73,8 +73,11 @@ const rekapKosong = { data: { tahun_ajaran: [], tahun_ajaran_dipilih: null, data
  * rute perangkat ajar (daftar dan unduhan); rekap kelas dan ekskul dijawab `rekap` (bawaan: kosong) dan tidak dicatat
  * di `permintaan`, hanya di `semuaPermintaan`.
  */
-export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), userId = 'u-1', rekap = () => rekapKosong } = {}) {
+export function pasangPerangkat(m, jawab, {
+  queryClient = new QueryClient(), userId = 'u-1', rekap = () => rekapKosong, kirim,
+} = {}) {
   const permintaan = [];
+  const kiriman = [];
   const semuaPermintaan = [];
   const pengamat = [];
   let urut = 0;
@@ -100,6 +103,12 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
       }
       permintaan.push({ url, cfg });
       const hasil = await jawab(url, cfg, permintaan.length);
+      if (hasil instanceof Error) throw hasil;
+      return hasil;
+    },
+    post: async (url, badan, cfg) => {
+      kiriman.push({ url, badan, cfg });
+      const hasil = await kirim(url, badan, cfg, kiriman.length);
       if (hasil instanceof Error) throw hasil;
       return hasil;
     },
@@ -145,6 +154,7 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
 
   return {
     permintaan,
+    kiriman,
     semuaPermintaan,
     queryClient,
     pohon,

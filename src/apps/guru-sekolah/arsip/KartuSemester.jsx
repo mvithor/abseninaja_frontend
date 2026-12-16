@@ -9,7 +9,7 @@ import BarisPaket from './BarisPaket';
 
 export const BATAS_BARIS = 8;
 
-const KartuSemester = ({ kelompok, jumlahJenis, berjalan = null, dikunci = false, onUnduh, perangkat = {} }) => {
+const KartuSemester = ({ kelompok, jumlahJenis, berjalan = null, dikunci = false, onUnduh, perangkat = {}, zip = null }) => {
   const [semua, setSemua] = useState(false);
   const tampil = semua ? kelompok.baris : kelompok.baris.slice(0, BATAS_BARIS);
   const idJudul = `ga-sm-${kelompok.id}`;
@@ -22,9 +22,19 @@ const KartuSemester = ({ kelompok, jumlahJenis, berjalan = null, dikunci = false
         berjalan={perangkat.berjalan}
         onUnduh={perangkat.unduh}
         onLihat={perangkat.lihat}
+        zip={zip}
       />
     )
-    : <BarisBerkas key={u.kunci} unit={u} sedang={berjalan === u.kunci} dikunci={dikunci} onUnduh={onUnduh} />);
+    : (
+      <BarisBerkas
+        key={u.kunci}
+        unit={u}
+        sedang={berjalan === u.kunci}
+        dikunci={dikunci}
+        pilih={Boolean(zip)}
+        onUnduh={onUnduh}
+      />
+    ));
   return (
     <section className="kt ga-card" aria-labelledby={idJudul}>
       <div className="ga-hd">
@@ -60,6 +70,8 @@ KartuSemester.propTypes = {
   onUnduh: PropTypes.func,
   // Unduhan dan pratinjau perangkat ajar: pembatasnya terpisah dari rekap (rute perangkat tanpa pembatas laju).
   perangkat: PropTypes.shape({ berjalan: PropTypes.string, unduh: PropTypes.func, lihat: PropTypes.func }),
+  // Pilih banyak dan ZIP perangkat ajar; `null` bila server belum mendukung.
+  zip: PropTypes.object,
 };
 
 export default KartuSemester;

@@ -33,7 +33,9 @@ const BERHASIL = (daftar, lebih = {}) => ({
 });
 
 function render({ perangkat, semester = SEMESTER }) {
-  globalThis.__uji = { perangkat, semester, panggilan: [] };
+  globalThis.__uji = {
+    perangkat, semester, panggilan: [], queryClient: {}, useMutation: () => ({ mutate: () => {}, isPending: false }),
+  };
   let pohon;
   const dangkal = renderDangkal(() => { pohon = m.halaman.default(); return pohon; });
   const cari = (nama) => cariSemua(pohon, (_e, n) => n === nama)[0]?.props;
@@ -134,12 +136,13 @@ describe('PerangkatAjarSaya: yang belum ada di backend tidak ditampilkan', () =>
     'apps/guru-sekolah/perangkat-ajar/CatatanPerangkat.jsx',
     'apps/guru-sekolah/perangkat-ajar/LembarRincian.jsx',
     'apps/guru-sekolah/perangkat-ajar/MatriksPerangkat.jsx',
+    'apps/guru-sekolah/perangkat-ajar/DialogMintaBukaKunci.jsx',
   ];
 
-  it('tidak ada tombol atau teks Minta buka kunci dan tidak ada tombol Unduh semua', () => {
+  it('tidak ada tombol Unduh semua', () => {
     berkas.forEach((b) => {
       const isi = readFileSync(`${AKAR}${b}`, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-      assert.doesNotMatch(isi, />\s*Minta buka kunci|Unduh semua/i, b);
+      assert.doesNotMatch(isi, /Unduh semua/i, b);
     });
   });
 

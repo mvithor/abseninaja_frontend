@@ -388,7 +388,7 @@ describe('LampiranWordDialog: kemampuan hilang saat terbuka', () => {
 
   it('halaman meneruskan kemampuan terkini ke dialog lampiran', () => {
     const perangkat = { penugasanList: [{ id: 7, dokumen: [] }], lampiranWord: true, isLoading: false };
-    globalThis.__uji = { perangkat };
+    globalThis.__uji = { perangkat, queryClient: { invalidateQueries: () => {} }, useMutation: () => ({ mutate: () => {}, isPending: false }) };
     let pohon;
     const dangkal = renderDangkal(() => { pohon = m.halaman.default(); return pohon; });
     const cari = (nama) => cariSemua(pohon, (_e, n) => n === nama)[0]?.props;
