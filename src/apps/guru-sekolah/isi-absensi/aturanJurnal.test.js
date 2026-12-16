@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  badanKirim, badanUbah, isianAwal, periksaIsian, uraiPilihan,
+  badanKirim, isianAwal, periksaIsian, uraiPilihan,
 } from './aturanJurnal.js';
 
 const PILIHAN = uraiPilihan({
@@ -40,30 +40,12 @@ describe('pilihan jurnal', () => {
   });
 });
 
-describe('ubah jurnal', () => {
-  const detail = {
-    materi: 'Lama', catatan: null,
-    pilihan: { tp: [{ urutan: 1, lad_tp_ref: 11, tp_kode: 'TP 1.1', tp_rumusan: 'r' }], kegiatan: ['diskusi'], kegiatan_lainnya: null },
-  };
-  const awal = isianAwal(detail);
-
+describe('jurnal tersimpan', () => {
   it('isian awal dari detail tersimpan', () => {
-    assert.deepEqual(awal, { materi: 'Lama', catatan: '', tp: [11], kegiatan: ['diskusi'], lainnya: '' });
-  });
-
-  it('tanpa perubahan badan kosong; hanya bidang yang berubah yang dikirim', () => {
-    assert.deepEqual(badanUbah(PILIHAN, awal, awal), {});
-    assert.deepEqual(badanUbah(PILIHAN, awal, { ...awal, materi: 'Baru ' }), { materi: 'Baru' });
-    assert.deepEqual(badanUbah(PILIHAN, awal, { ...awal, catatan: 'c' }), { catatan: 'c' });
-    assert.deepEqual(badanUbah(PILIHAN, awal, { ...awal, tp: [] }), { tp_ref: [] });
-    assert.deepEqual(badanUbah(PILIHAN, awal, { ...awal, kegiatan: ['diskusi', 'lainnya'], lainnya: 'kuis' }), {
-      kegiatan: ['diskusi', 'lainnya'], kegiatan_lainnya: 'kuis',
-    });
-    // Kegiatan yang dikosongkan tidak dikirim: server menolak larik kosong.
-    assert.deepEqual(badanUbah(PILIHAN, awal, { ...awal, kegiatan: [] }), {});
-  });
-
-  it('bukan pembuat jurnal: pilihan tidak pernah dikirim', () => {
-    assert.deepEqual(badanUbah(PILIHAN, awal, { ...awal, materi: 'B', tp: [] }, { bolehPilihan: false }), { materi: 'B' });
+    const detail = {
+      materi: 'Lama', catatan: null,
+      pilihan: { tp: [{ urutan: 1, lad_tp_ref: 11, tp_kode: 'TP 1.1', tp_rumusan: 'r' }], kegiatan: ['diskusi'], kegiatan_lainnya: null },
+    };
+    assert.deepEqual(isianAwal(detail), { materi: 'Lama', catatan: '', tp: [11], kegiatan: ['diskusi'], lainnya: '' });
   });
 });

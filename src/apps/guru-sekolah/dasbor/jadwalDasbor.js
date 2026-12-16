@@ -47,16 +47,19 @@ export const tujuanIsiAbsensi = (id) => `${RUTE_ISI_ABSENSI}?sesi=${encodeURICom
 /** Server yang punya rute isian (bagian 71) juga mengirim `jadwal_ids` pada tiap blok. */
 export const bolehIsiBlok = (b) => KEADAAN_BISA_ISI.includes(b?.keadaan) && !b.izin_guru;
 
-/** Teks tombol menurut 71.4; `null` = tanpa tombol. Keadaan hanya dari server. */
+/**
+ * Teks tombol; `null` = tanpa tombol. Web hanya untuk isian pertama, jadi sesi yang sudah berisi hanya dilihat (koreksi
+ * dan melengkapi jam lewat ponsel). Keadaan hanya dari server.
+ */
 const aksiBlok = (b) => {
-  // Tanda terisi blok bernilai benar bila satu jam saja berisi; jam yang kosong tidak boleh tersembunyi di baliknya.
-  const jam = b.izin_guru ? null : jamBlok(b);
-  if (jam?.some((j) => j.absensi) && jam.some((j) => !j.absensi && j.bisa)) return 'Lengkapi absensi';
-  if (jam?.some((j) => j.jurnalId) && jam.some((j) => !j.jurnalId && j.bisa)) return 'Lengkapi jurnal';
-  if (bolehIsiBlok(b) && !b.absensi_sudah_diisi) return 'Isi absensi';
-  if (bolehIsiBlok(b) && !b.jurnal_sudah_diisi) return 'Isi jurnal';
-  if (b.keadaan === 'akan_datang' || (!b.absensi_sudah_diisi && !b.jurnal_sudah_diisi)) return null;
-  return b.keadaan === 'selesai' && !b.izin_guru ? 'Ubah isian' : 'Lihat isian';
+  const jam = jamBlok(b);
+  const absensiAda = Boolean(b.absensi_sudah_diisi || jam?.some((j) => j.absensi));
+  const jurnalAda = Boolean(b.jurnal_sudah_diisi || b.jurnal_id || jam?.some((j) => j.jurnalId));
+  if (bolehIsiBlok(b) && !absensiAda) return 'Isi absensi';
+  // Tanda terisi blok bernilai benar bila satu jam saja berisi; dengan `jam[]` semua jam harus berisi.
+  const absensiLengkap = jam ? jam.every((j) => j.absensi) : absensiAda;
+  if (bolehIsiBlok(b) && absensiLengkap && !jurnalAda && (!jam || jam.every((j) => j.bisaJurnal))) return 'Isi jurnal';
+  return absensiAda || jurnalAda ? 'Lihat isian' : null;
 };
 
 export const susunJadwal = (isi, hariIni) => {

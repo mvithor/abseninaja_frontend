@@ -14,7 +14,25 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
   const [dialogTp, setDialogTp] = useState(false);
   const sisa = useSisaJeda(j.hasil?.detik, j.hasil);
   const galat = j.pilihan.error ?? j.detail.error;
+  // Isian yang batal terkirim karena sudah diisi di tempat lain: hanya untuk dibaca atau disalin.
+  const sisaIsian = j.tidakTerkirim && (
+    <div className="kx-er ia-beda" role="alert">
+      <div><b>Isian yang tidak terkirim</b>Salin bila masih diperlukan.</div>
+      <ul>
+        {ringkasIsian(j.tidakTerkirim, j.pilihan.data, Object.keys(j.tidakTerkirim).filter((b) => String(j.tidakTerkirim[b]).length > 0))
+          .map(([label, nilai]) => <li key={label}>{`${label}: ${nilai}`}</li>)}
+      </ul>
+    </div>
+  );
 
+  if (j.sudahAda && !edit) {
+    return (
+      <KartuGuru id="gr-jur" judul="Jurnal mengajar" ikon="book">
+        {sisaIsian}
+        <PesanSimpan hasil={j.hasil} />
+      </KartuGuru>
+    );
+  }
   if (!j.siap) {
     return (
       <KartuGuru id="gr-jur" judul="Jurnal mengajar" ikon="book">
@@ -35,6 +53,7 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
   const penuh = j.isi.tp.length >= maksTp;
   const bacaSaja = Boolean(j.bacaSaja);
   const tidakBisa = j.mengirim || bacaSaja;
+  const boleh = !bacaSaja;
 
   return (
     <KartuGuru id="gr-jur" judul="Jurnal mengajar" ikon="book" sub={edit ? 'Sudah tersimpan' : 'Belum disimpan'}>
@@ -45,30 +64,7 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
         </div>
       )}
 
-      {j.tertunda && (
-        <div className="kx-er ia-beda" role="alert">
-          <div>
-            <b>Isian yang belum dikirim</b>
-            {j.tertundaBoleh
-              ? 'Pakai isian ini hanya bila memang akan menggantikan yang tampil di bawah.'
-              : 'Jurnal jam yang tadi diisi belum bisa dibuka di sini, jadi isian ini tidak dapat dipakai. Periksa lewat aplikasi ponsel.'}
-          </div>
-          <ul>
-            {ringkasIsian(j.tertunda, j.pilihan.data, Object.keys(j.tertunda)).map(([label, nilai]) => <li key={label}>{`${label}: ${nilai}`}</li>)}
-          </ul>
-          <button type="button" className="bt" disabled={!j.tertundaBoleh || j.mengirim} onClick={j.pakaiTertunda}>Pakai isian ini</button>
-          <button type="button" className="bt tolak" disabled={j.mengirim} onClick={j.buangTertunda}>Buang isian ini</button>
-        </div>
-      )}
-
-      {j.selisih && (
-        <div className="kx-er ia-beda" role="alert">
-          <div><b>Sudah diubah di tempat lain</b>Yang tersimpan sekarang dan akan diganti:</div>
-          <ul>
-            {ringkasIsian(j.awal, j.pilihan.data, j.selisih).map(([label, nilai]) => <li key={label}>{`${label}: ${nilai}`}</li>)}
-          </ul>
-        </div>
-      )}
+      {sisaIsian}
 
       {(bab.length > 0 || terpilih.length > 0) && (
         <div className="ia-bidang">
@@ -78,14 +74,14 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
               {terpilih.map((t) => (
                 <li key={t.id}>
                   <span><b>{t.kode}</b> {t.rumusan}{t.basi && ' (tidak lagi ada di daftar)'}</span>
-                  {j.bolehPilihan && (
+                  {boleh && (
                     <button type="button" className="bt tolak" disabled={tidakBisa} onClick={() => j.alihTp(t.id)}>Lepas</button>
                   )}
                 </li>
               ))}
             </ul>
           )}
-          {j.bolehPilihan && bab.length > 0 && (
+          {boleh && bab.length > 0 && (
             <button type="button" className="btn-s" disabled={tidakBisa} onClick={() => setDialogTp(true)}>Pilih tujuan pembelajaran</button>
           )}
         </div>
@@ -107,7 +103,7 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
             {kegiatan.map((k) => (
               <button
                 key={k.kode} type="button" className="ia-pil" aria-pressed={j.isi.kegiatan.includes(k.kode)}
-                disabled={!j.bolehPilihan || j.mengirim} onClick={() => j.alihKegiatan(k.kode)}
+                disabled={tidakBisa} onClick={() => j.alihKegiatan(k.kode)}
               >
                 {k.label}
               </button>
@@ -116,20 +112,18 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
           {j.isi.kegiatan.includes(KEGIATAN_LAINNYA) && (
             <input
               className="inp" type="text" maxLength={MAKS_LAINNYA} aria-label="Keterangan kegiatan lainnya" placeholder="Keterangan kegiatan lainnya"
-              value={j.isi.lainnya} disabled={!j.bolehPilihan || j.mengirim} onChange={(e) => j.ubah({ lainnya: e.target.value })}
+              value={j.isi.lainnya} disabled={tidakBisa} onChange={(e) => j.ubah({ lainnya: e.target.value })}
             />
           )}
         </div>
       )}
-      {!j.bolehPilihan && !bacaSaja && <p className="ia-ket">Tujuan pembelajaran dan kegiatan jurnal ini hanya dapat diubah oleh pembuatnya.</p>}
 
       <PesanSimpan hasil={j.hasil} />
 
       {!bacaSaja && (
         <div className="ia-kaki">
-          {edit && j.kotor && !j.tertunda && <button type="button" className="btn-t" disabled={j.mengirim} onClick={j.batalkan}>Batalkan perubahan</button>}
-          <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0 || Boolean(j.tertunda) || (edit && !j.kotor)} onClick={j.simpan}>
-            {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : j.selisih ? 'Ganti dan simpan' : edit ? 'Simpan perubahan' : 'Simpan jurnal'}
+          <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0} onClick={j.simpan}>
+            {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : 'Simpan jurnal'}
           </button>
         </div>
       )}

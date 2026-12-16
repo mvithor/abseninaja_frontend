@@ -18,8 +18,9 @@ describe('uraiGalat', () => {
     }
   });
 
-  it('sudah berbeda membawa konflik; jurnal sudah ada; roster berubah', () => {
-    assert.deepEqual(uraiGalat(g(409, { kode: 'ABSENSI_SUDAH_BERBEDA', message: 'm', konflik: [1] })).konflik, [1]);
+  it('absensi sudah diisi; susunan jam berubah; jurnal sudah ada; roster berubah', () => {
+    assert.equal(uraiGalat(g(409, { kode: 'ABSENSI_SUDAH_BERBEDA', message: 'm', konflik: [1] })).jenis, 'sudah_diisi');
+    assert.equal(uraiGalat(g(409, { kode: 'BLOK_BERUBAH', message: 'm' })).jenis, 'blok');
     assert.equal(uraiGalat(g(409, { message: 'Jurnal untuk sesi ini sudah diisi' })).jenis, 'jurnal_ada');
     assert.equal(uraiGalat(g(409, { kode: 'SISWA_TIDAK_AKTIF' })).jenis, 'roster_berubah');
   });

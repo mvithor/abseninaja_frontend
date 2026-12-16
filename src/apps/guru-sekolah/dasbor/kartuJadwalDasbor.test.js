@@ -56,12 +56,23 @@ describe('KartuJadwalDasbor', () => {
   it('server yang mendukung: aksi mengikuti keadaan dan bagian yang belum tersimpan', () => {
     assert.deepEqual(labelTombol({}), ['Isi absensi']);
     assert.deepEqual(labelTombol({ absensi_sudah_diisi: true }), ['Isi jurnal']);
-    assert.deepEqual(labelTombol({ keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Ubah isian']);
+    assert.deepEqual(labelTombol({ keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Lihat isian']);
+    assert.deepEqual(labelTombol({ absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Lihat isian']);
     assert.deepEqual(labelTombol({ keadaan: 'tertutup', absensi_sudah_diisi: true }), ['Lihat isian']);
     assert.deepEqual(labelTombol({ keadaan: 'tertutup' }), []);
     assert.deepEqual(labelTombol({ keadaan: 'akan_datang' }), []);
     assert.deepEqual(labelTombol({ izin_guru: true }), []);
     assert.deepEqual(labelTombol({ izin_guru: true, keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Lihat isian']);
+  });
+
+  it('per jam: melengkapi tidak ditawarkan; jurnal hanya bila absensi semua jam ada dan belum berjurnal', () => {
+    const jam = (...baris) => baris.map((b, i) => ({ jadwal_id: `j${i + 1}`, jam_ke: i + 1, absensi_sudah_diisi: false, jurnal_id: null, bisa_diisi: true, ...b }));
+    const ada = { absensi_sudah_diisi: true };
+    assert.deepEqual(labelTombol({ ...ada, jam: jam(ada, {}) }), ['Lihat isian']);
+    assert.deepEqual(labelTombol({ ...ada, jam: jam(ada, ada) }), ['Isi jurnal']);
+    assert.deepEqual(labelTombol({ ...ada, jam: jam(ada, { ...ada, jurnal_id: 'u' }) }), ['Lihat isian']);
+    assert.deepEqual(labelTombol({ ...ada, jam: jam(ada, { ...ada, bisa_diisi_jurnal: false }) }), ['Lihat isian']);
+    assert.match(teksPohon(render({ data: blok({ ...ada, jam: jam(ada, {}) }) }).pohon()), /baru sebagian diisi/);
   });
 
   it('tombol membuka rute sesi yang dipilih, hanya dengan id di alamat', () => {

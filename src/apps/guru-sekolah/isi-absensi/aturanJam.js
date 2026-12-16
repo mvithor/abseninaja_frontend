@@ -1,10 +1,12 @@
 // Keadaan per jam satu blok. Server yang mengirim `jam[]` pada jadwal hari ini menentukan jam mana yang sudah berisi dan
-// mana yang masih boleh diisi. Server lama tidak, sehingga web hanya menulis yang pasti diterima (operasional.MD 71).
+// mana yang masih boleh diisi (operasional.MD 71). `terpisah`: server mengirim kelayakan absensi dan jurnal sendiri-sendiri,
+// versi yang juga menerima `jadwal_ids` pada kiriman blok.
 
 export const jamBlok = (blok) => (Array.isArray(blok?.jam) && blok.jam.length
   ? blok.jam.map((j, i) => ({
     id: j.jadwal_id, ke: j.jam_ke ?? i + 1, absensi: Boolean(j.absensi_sudah_diisi), jurnalId: j.jurnal_id ?? null,
-    bisa: Boolean(j.bisa_diisi),
+    bisaAbsensi: Boolean(j.bisa_diisi_absensi ?? j.bisa_diisi), bisaJurnal: Boolean(j.bisa_diisi_jurnal ?? j.bisa_diisi),
+    terpisah: j.bisa_diisi_absensi !== undefined,
   }))
   : null);
 
@@ -15,48 +17,14 @@ export const alasanBacaSaja = (blok) => {
   return '';
 };
 
-/**
- * Sasaran jurnal satu blok. Tiap sasaran adalah jurnal tersimpan (`jurnalId`) atau jam yang akan dibuatkan (`jam`:
- * semua jam blok untuk satu kiriman `apply_block`, atau tepat satu jam). `ke` null = seluruh blok atau tidak diketahui.
- * `baru`: id jurnal yang dibuat di layar ini per jam. `terisi`: jam yang berisi absensi menurut id-list, null bila
- * belum diketahui. `tertutup`: jam tanpa jurnal yang tidak dapat diisi lagi.
- */
-export function sasaranJurnalSesi({ blok, jamIds, jam, baru = {}, sasaran, terisi = null }) {
-  if (jam) {
-    const semua = jam.map((j) => ({ ...j, jurnalId: j.jurnalId ?? baru[j.id] ?? null }));
-    if (semua.every((j) => !j.jurnalId && j.bisa)) {
-      return { daftar: [{ kunci: 'blok', ke: null, jurnalId: null, jam: semua.map((j) => j.id) }], tertutup: [], catatan: '' };
-    }
-    return {
-      daftar: semua.filter((j) => j.jurnalId || j.bisa)
-        .map((j) => ({ kunci: j.id, ke: j.ke, jurnalId: j.jurnalId, jam: [j.id] })),
-      tertutup: semua.filter((j) => !j.jurnalId && !j.bisa).map((j) => j.ke),
-      catatan: '',
-    };
-  }
-  const banyak = jamIds.length > 1;
-  const jurnalId = blok.jurnal_id ?? baru[blok.id] ?? Object.values(baru)[0] ?? null;
-  if (jurnalId) {
-    return {
-      daftar: [{ kunci: 'jurnal', ke: null, jurnalId, jam: jamIds }],
-      tertutup: [],
-      catatan: banyak ? 'Yang dibuka di sini jurnal satu jam. Jurnal jam lain diperiksa lewat aplikasi ponsel.' : '',
-    };
-  }
-  if (blok.jurnal_sudah_diisi) return { daftar: [], tertutup: [], catatan: '' };
-  let tujuan = sasaran.apply_block ? jamIds : [sasaran.jadwal_pelajaran_id];
-  let catatan = '';
-  // Lewat jam selesai, server hanya menerima jurnal untuk jam yang absensinya sudah tersimpan.
-  if (blok.keadaan === 'terlewat_boleh_dilengkapi' && tujuan.length > 1) {
-    const ada = jamIds.filter((id) => terisi?.includes(id));
-    if (ada.length !== jamIds.length) {
-      tujuan = ada.slice(0, 1);
-      if (tujuan.length) {
-        catatan = `Dari web, jurnal hanya dapat diisi untuk jam ke ${jamIds.indexOf(tujuan[0]) + 1}. Jam lain lewat aplikasi ponsel.`;
-      }
-    }
-  }
-  if (!tujuan.length) return { daftar: [], tertutup: [], catatan };
-  const ke = banyak && tujuan.length === 1 ? jamIds.indexOf(tujuan[0]) + 1 : null;
-  return { daftar: [{ kunci: 'baru', ke, jurnalId: null, jam: tujuan }], tertutup: [], catatan };
+/** Jurnal yang sudah ada pada blok ini, termasuk yang baru dibuat di layar ini (`baru`: baris jawaban server). */
+export function jurnalBlok(blok, baru = []) {
+  const jam = jamBlok(blok);
+  const ke = (id) => jam?.find((j) => j.id === id)?.ke ?? (blok.jadwal_ids ?? []).indexOf(id) + 1;
+  const daftar = (jam ?? []).filter((j) => j.jurnalId).map((j) => ({ id: j.jurnalId, jam: j.id, ke: j.ke }));
+  baru.forEach((b) => {
+    if (b.id && !daftar.some((x) => x.id === b.id)) daftar.push({ id: b.id, jam: b.jadwal_pelajaran_id ?? null, ke: ke(b.jadwal_pelajaran_id) });
+  });
+  if (!daftar.length && blok.jurnal_id) daftar.push({ id: blok.jurnal_id, jam: null, ke: null });
+  return daftar;
 }

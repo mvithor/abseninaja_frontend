@@ -1,5 +1,5 @@
-// Absensi murid satu sesi: ringkasan, pencarian, pilihan H/I/S/TK dan catatan per murid, daftar yang berbeda sesudah
-// 409, lalu simpan. Semua keputusan ada di useAbsensiSesi dan aturanAbsensi.
+// Absensi murid satu sesi: ringkasan, pencarian, pilihan H/I/S/TK dan catatan per murid, lalu simpan (isian pertama).
+// Yang sudah tersimpan hanya dilihat. Semua keputusan ada di useAbsensiSesi dan aturanAbsensi.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -31,51 +31,35 @@ const PanelAbsensi = ({ a }) => {
         {galat
           ? <GalatKp judul="Daftar murid belum bisa dimuat" pesan={uraiGalat(galat).pesan} onUlang={() => { a.status.refetch(); a.data.refetch(); }} />
           : <Memuat />}
+        <PesanSimpan hasil={a.hasil} />
       </KartuGuru>
     );
   }
 
-  const masuk = a.mode === 'masuk';
+  const lihat = a.mode === 'lihat';
   const angka = ringkasan(a.murid, a.draf, a.peta);
   const kata = cari.trim().toLowerCase();
   const tampil = kata ? a.murid.filter((m) => m.nama.toLowerCase().includes(kata)) : a.murid;
-  const semuaDipilih = angka.total > 0 && angka.belum === 0 && angka.H === angka.total;
+  const bebas = a.murid.filter((m) => !m.terkunci);
+  const semuaDipilih = bebas.length > 0 && bebas.every((m) => pilihanMurid(m, a.draf, a.peta) === 'H');
   const bacaSaja = Boolean(a.bacaSaja);
-  const terkunci = bacaSaja || (masuk && Boolean(a.ditahan || !a.peta.lengkap || a.tertutupKarena));
-  const keJam = a.keJam ?? ((id) => a.jamIds.indexOf(id) + 1);
+  const terkunci = bacaSaja || Boolean(a.ditahan || !a.peta.lengkap || a.tertutupKarena);
   // Jam tanpa baris absensi disebut, supaya blok sebagian terisi tidak terbaca sudah lengkap.
-  const jamKosong = masuk || angka.total === 0 ? []
+  const jamKosong = !lihat || angka.total === 0 ? []
     : a.jamIds.filter((id) => !a.murid.some((m) => m.baris?.some((b) => b.jam === id)));
-  const dapatDilengkapi = bacaSaja ? [] : jamKosong.filter((id) => a.jam?.find((j) => j.id === id)?.bisa);
-  const tertutup = jamKosong.filter((id) => !dapatDilengkapi.includes(id));
-  const sebagianTerisi = masuk && Boolean(a.jam?.some((j) => j.absensi));
-  const daftarKe = (ids) => ids.map(keJam).join(', ');
 
   return (
-    <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
+    <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${lihat ? 'sudah tersimpan' : 'belum disimpan'}`}>
       {a.data.isError && <div className="kx-er" role="alert">Pembaruan terakhir gagal; yang tampil data sebelumnya.</div>}
-      {masuk && a.ditahan && (
+      {!lihat && a.ditahan && (
         <div className="gp-note mute" role="status"><p>Absensi tidak bisa diisi: status kehadiran guru hari ini Izin atau Sakit.</p></div>
       )}
-      {!a.peta.lengkap && (
+      {!lihat && !a.peta.lengkap && (
         <div className="gp-note mute" role="status"><p>Status H, I, S, dan TK belum lengkap di master status. Hubungi admin sekolah.</p></div>
       )}
-
-      {masuk && a.tertutupKarena && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
-      {sebagianTerisi && !a.tertutupKarena && (
-        <div className="gp-note mute ia-lengkapi" role="status">
-          <p>{`Mengisi jam ke ${daftarKe(a.sasaran)} saja. Jam yang sudah berisi tidak berubah.`}</p>
-          <button type="button" className="bt" disabled={a.mengirim || a.kotor} onClick={() => a.gantiMode('ubah')}>Lihat jam yang sudah diisi</button>
-        </div>
-      )}
-      {dapatDilengkapi.length > 0 && (
-        <div className="gp-note mute ia-lengkapi" role="status">
-          <p>{`Jam ke ${daftarKe(dapatDilengkapi)} belum berisi absensi.`}</p>
-          <button type="button" className="bt" disabled={a.mengirim || a.kotor} onClick={() => a.gantiMode('masuk')}>{`Lengkapi jam ke ${daftarKe(dapatDilengkapi)}`}</button>
-        </div>
-      )}
-      {tertutup.length > 0 && (
-        <div className="gp-note mute" role="status"><p>{`Jam ke ${daftarKe(tertutup)} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
+      {a.tertutupKarena && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
+      {jamKosong.length > 0 && (
+        <div className="gp-note mute" role="status"><p>{`Jam ke ${jamKosong.map(a.keJam).join(', ')} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
       )}
 
       {angka.total === 0 && <div className="kx-ok"><b>Belum ada murid</b><span>Daftar murid kelas ini kosong.</span></div>}
@@ -84,14 +68,14 @@ const PanelAbsensi = ({ a }) => {
         <>
           <div className="ia-ringkas" aria-live="polite">
             {STATUS_PILIH.map((l) => <span key={l} className={`ia-n ia-${l}`}><b>{angka[l]}</b>{NAMA_STATUS[l]}</span>)}
-            {angka.belum > 0 && <span className="ia-n"><b>{angka.belum}</b>Belum dipilih</span>}
+            {angka.belum > 0 && <span className="ia-n"><b>{angka.belum}</b>{lihat ? 'Belum diisi' : 'Belum dipilih'}</span>}
           </div>
           <div className="ia-alat">
             <label className="kq">
               <IkonGuru nama="search" s={16} w={2} />
               <input className="inp" type="search" placeholder="Cari nama murid" aria-label="Cari nama murid" value={cari} onChange={(e) => setCari(e.target.value)} />
             </label>
-            {masuk && !terkunci && (
+            {!terkunci && (
               <button type="button" className="bt" disabled={a.mengirim} onClick={() => a.semuaHadir(semuaDipilih)}>
                 {semuaDipilih ? 'Kosongkan pilihan' : 'Tandai semua hadir'}
               </button>
@@ -101,8 +85,10 @@ const PanelAbsensi = ({ a }) => {
             {tampil.map((m) => {
               const label = pilihanMurid(m, a.draf, a.peta);
               const catatan = catatanMurid(m, a.draf);
-              const lain = !label && !belumDipilih(m, a.draf) ? a.peta.nama[String(m.statusId)] : null;
-              const perJam = masuk ? '' : rincianJam(m, a.peta, keJam);
+              // Nama status asli ditampilkan bila berbeda dari pilihan H, I, S, TK (mis. Terlambat).
+              const asli = lihat && !belumDipilih(m, a.draf) ? a.peta.nama[String(m.statusId)] : null;
+              const lain = asli && asli !== NAMA_STATUS[label] ? asli : null;
+              const perJam = lihat ? rincianJam(m, a.peta, a.keJam) : '';
               return (
                 <li key={m.id}>
                   <div className="ia-nm">
@@ -122,20 +108,20 @@ const PanelAbsensi = ({ a }) => {
                         </button>
                       ))}
                     </div>
-                    {!m.terkunci && (
+                    {!m.terkunci && !bacaSaja && (
                       <button type="button" className="bt tolak" aria-expanded={Boolean(bukaCatatan[m.id] || catatan)} onClick={() => setBukaCatatan((b) => ({ ...b, [m.id]: !b[m.id] }))}>
                         Catatan
                       </button>
                     )}
                   </div>
-                  {!m.terkunci && (bukaCatatan[m.id] || catatan) && (
+                  {!m.terkunci && !bacaSaja && (bukaCatatan[m.id] || catatan) && (
                     <input
                       className="inp ia-cat" type="text" aria-label={`Catatan ${m.nama}`} placeholder="Catatan untuk murid ini" value={catatan}
-                      disabled={a.mengirim || bacaSaja} onChange={(e) => a.tulisCatatan(m, e.target.value)}
+                      disabled={a.mengirim} onChange={(e) => a.tulisCatatan(m, e.target.value)}
                     />
                   )}
-                  {m.terkunci && catatan && <p className="ia-ket">{catatan}</p>}
-                  {perJam && <p className="ia-ket">{`${perJam}.${m.terkunci || bacaSaja ? '' : ' Mengubah di sini mengganti semua jam.'}`}</p>}
+                  {(m.terkunci || bacaSaja) && catatan && <p className="ia-ket">{catatan}</p>}
+                  {perJam && <p className="ia-ket">{`${perJam}.`}</p>}
                 </li>
               );
             })}
@@ -144,51 +130,13 @@ const PanelAbsensi = ({ a }) => {
         </>
       )}
 
-      {a.beda && (
-        <div className="kx-er ia-beda" role="alert">
-          <div><b>Sudah diisi dengan data lain</b>Nilai tersimpan tidak ditimpa. Murid yang berbeda:</div>
-          <ul>
-            {a.beda.map((b) => (
-              <li key={b.id}>
-                <b>{b.nama}</b>
-                {` · ${b.jam.map((j) => `jam ke ${j.ke}: tersimpan ${j.nilai}`).join('; ')}`}, isian {b.isian}.
-                {b.harian && ' Terkunci absensi harian, tidak dapat diganti.'}
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="bt" disabled={a.mengirim || sisa > 0 || bacaSaja} onClick={a.simpanSisanya}>Simpan murid lain</button>
-        </div>
-      )}
-
-      {a.selisih && (
-        <div className="kx-er ia-beda" role="alert">
-          <div><b>Sudah diubah di tempat lain</b>Nilai yang akan diganti:</div>
-          <ul>
-            {a.selisih.map((s) => (
-              <li key={s.id}>
-                <b>{s.nama}</b>
-                {s.jam.map((j) => ` · jam ke ${j.ke}: dulu ${j.dulu}, sekarang ${j.kini}`).join('')}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
       <PesanSimpan hasil={a.hasil} />
 
       {angka.total > 0 && !bacaSaja && (
         <div className="ia-kaki">
-          {!masuk && a.kotor && (
-            <button type="button" className="btn-t" disabled={a.mengirim} onClick={a.batalkan}>Batalkan perubahan</button>
-          )}
-          {!a.beda && (
-            <button
-              type="button" className="btn-p" disabled={a.mengirim || sisa > 0 || terkunci || (!masuk && !a.kotor)}
-              onClick={masuk ? a.kirimPertama : a.simpanPerubahan}
-            >
-              {a.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : masuk ? 'Simpan absensi' : a.selisih ? 'Ganti dan simpan' : 'Simpan perubahan'}
-            </button>
-          )}
+          <button type="button" className="btn-p" disabled={a.mengirim || sisa > 0 || terkunci} onClick={a.kirimPertama}>
+            {a.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : 'Simpan absensi'}
+          </button>
         </div>
       )}
     </KartuGuru>
