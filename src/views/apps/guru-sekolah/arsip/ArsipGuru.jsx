@@ -1,6 +1,7 @@
 // Arsip guru menurut rancangan guru.html: satu pemilih tahun ajaran, daftar berkas per semester (rekap kelas, rekap ekskul,
 // perangkat ajar). Dipakai portal Guru dan portal Guru Arsip. Tiga GET awal tanpa parameter; tidak ada permintaan per
-// baris. Belum ada di backend dan sengaja tidak ditampilkan: pilih banyak dan "Unduh semua (ZIP)" (K10), tag "Berjalan".
+// baris. Pilih banyak dan "Unduh semua (ZIP)" hanya untuk perangkat ajar (rekap tidak masuk ZIP). Belum ada di backend
+// dan sengaja tidak ditampilkan: tag "Berjalan".
 import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
@@ -21,11 +22,14 @@ import {
   cacahBelumTersedia, hitungJenis, kelompokSemester, parameterUnduh, saringUnit,
 } from 'src/apps/guru-sekolah/arsip/arsipGuru';
 import { jalurBerkasArsipPerangkat, namaCadanganPerangkat } from 'src/apps/guru-sekolah/arsip/arsipPerangkat';
+import { idZip, ukuranZip } from 'src/apps/guru-sekolah/arsip/arsipZip';
+import { formatUkuranFile } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { labelTahun } from 'src/apps/guru-sekolah/arsip/tahunArsip';
 import useArsipGuru from 'src/apps/guru-sekolah/arsip/useArsipGuru';
 import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
 import useUnduhArsip from 'src/apps/guru-sekolah/arsip/useUnduhArsip';
 import useUnduhPerangkat from 'src/apps/guru-sekolah/arsip/useUnduhPerangkat';
+import useUnduhZip from 'src/apps/guru-sekolah/arsip/useUnduhZip';
 
 const JUDUL = 'Arsip';
 const SUB = 'Unduh rekap jurnal, absensi, dan nilai, serta perangkat ajar yang pernah diunggah.';
@@ -62,6 +66,16 @@ const ArsipGuru = () => {
   const arsip = useArsipGuru();
   const unduh = useUnduhArsip();
   const unduhPerangkat = useUnduhPerangkat(userId);
+  const unduhZip = useUnduhZip();
+  // Paket yang dicentang, milik satu akun: `{ pemilik, kunci: { [kunciPaket]: true } }`.
+  const [centang, setCentang] = useState({ pemilik: userId, kunci: {} });
+  const pilihan = centang.pemilik === userId ? centang.kunci : {};
+  const ubahPilihan = (paket, ya) => setCentang((lama) => {
+    const kunci = { ...(lama.pemilik === userId ? lama.kunci : {}) };
+    paket.forEach((p) => { if (ya) kunci[p.kunci] = true; else delete kunci[p.kunci]; });
+    return { pemilik: userId, kunci };
+  });
+  const kosongkanPilihan = () => setCentang({ pemilik: userId, kunci: {} });
   // Pratinjau milik satu akun: ganti akun menutupnya.
   const [pratinjau, setPratinjau] = useState(null);
   const pratinjauKini = pratinjau?.pemilik === userId ? pratinjau : null;
@@ -80,6 +94,8 @@ const ArsipGuru = () => {
   const pilihTahun = (id) => {
     unduh.batalkan();
     unduhPerangkat.batalkan();
+    unduhZip.batalkan();
+    kosongkanPilihan();
     setPratinjau(null);
     aturUlang();
     setTampilBelum(false);
@@ -98,6 +114,23 @@ const ArsipGuru = () => {
     () => kelompokSemester(tampil, { namaTahun, tampilBelum }),
     [tampil, namaTahun, tampilBelum],
   );
+
+  const bisaZip = (u) => u.t === 'p' && idZip(u).length > 0;
+  const paketTampil = tampil.filter(bisaZip);
+  // Pilihan bertahan walau tersaring (rancangan); paket yang sudah tidak ada di daftar tidak ikut dihitung.
+  const terpilih = unit.filter((u) => bisaZip(u) && pilihan[u.kunci]);
+  const ukuranTerpilih = terpilih.reduce((jumlahByte, p) => jumlahByte + ukuranZip(p), 0);
+  const unduhPilihan = async () => {
+    if (await unduhZip.unduh({ kunci: 'zip:pilihan', dokumenId: terpilih.flatMap(idZip) })) kosongkanPilihan();
+  };
+  // Tanpa satu pun paket yang bisa di-ZIP, kolom kotak centang tidak dipasang (baris tidak menjorok sia-sia).
+  const zip = unduhZip.tersedia && unit.some(bisaZip) ? {
+    pilihan,
+    onPilih: (paket, ya) => ubahPilihan([paket], ya),
+    onUnduh: (paket) => unduhZip.unduh({ kunci: `zip:${paket.kunci}`, dokumenId: idZip(paket) }),
+    berjalan: unduh.berjalan,
+    dikunci: unduh.dikunci,
+  } : null;
 
   const aktif = tahun.find((t) => t.id === tahunId)?.aktif ?? false;
   const opsiTahun = tahun.map((t) => ({ nilai: t.id, teks: labelTahun(t), dipilih: t.id === tahunId }));
@@ -142,8 +175,8 @@ const ArsipGuru = () => {
             <p>{`Unduhan dijeda, aktif lagi dalam ${unduh.sisaJeda} detik.`}</p>
           </div>
         )}
-        {[unduh, unduhPerangkat].map((u, i) => u.galat && (
-          <div className="gp-note" role="alert" key={i === 0 ? 'rekap' : 'perangkat'}>
+        {[['rekap', unduh], ['perangkat', unduhPerangkat], ['zip', unduhZip]].map(([jenisUnduh, u]) => u.galat && (
+          <div className="gp-note" role="alert" key={jenisUnduh}>
             <IkonGuru nama="alt" s={20} />
             <p>{u.galat.pesan}</p>
             <button type="button" className="kx-lk" onClick={u.tutupGalat}>Tutup</button>
@@ -153,7 +186,7 @@ const ArsipGuru = () => {
         {unit.length > 0 && (
           <>
             <ToolbarArsip f={f} onUbahF={setF} sm={sm} onUbahSm={setSm} q={q} onUbahQ={setQ} jumlah={jumlah} />
-            <div className="ga-l">
+            <div className={zip ? 'ga-l zip' : 'ga-l'}>
               {tampil.length === 0 ? (
                 <Kosong
                   judul="Tidak ada berkas yang cocok"
@@ -162,11 +195,43 @@ const ArsipGuru = () => {
                 />
               ) : (
                 <>
-                  {jumlahBelum > 0 && (
+                  {(jumlahBelum > 0 || (zip && paketTampil.length > 0)) && (
                     <div className="ga-top">
-                      <button type="button" className="kx-lk" aria-pressed={tampilBelum} onClick={() => setTampilBelum((b) => !b)}>
-                        {`${tampilBelum ? 'Sembunyikan' : 'Tampilkan'} ${jumlahBelum} berkas yang belum tersedia`}
+                      {zip && paketTampil.length > 0 && (
+                        <label className="ga-ck all">
+                          <input
+                            type="checkbox"
+                            aria-label="Pilih semua berkas yang tampil"
+                            checked={paketTampil.every((p) => pilihan[p.kunci])}
+                            onChange={(e) => ubahPilihan(paketTampil, e.target.checked)}
+                          />
+                          <span>{`Pilih semua yang tampil (${paketTampil.length})`}</span>
+                        </label>
+                      )}
+                      {jumlahBelum > 0 && (
+                        <button type="button" className="kx-lk" aria-pressed={tampilBelum} onClick={() => setTampilBelum((b) => !b)}>
+                          {`${tampilBelum ? 'Sembunyikan' : 'Tampilkan'} ${jumlahBelum} berkas yang belum tersedia`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {zip && terpilih.length > 0 && (
+                    <div className="ga-bulk" role="status">
+                      <b>{`${terpilih.length} berkas dipilih`}</b>
+                      <span>{`sekitar ${formatUkuranFile(ukuranTerpilih).replace('.', ',')}`}</span>
+                      <button
+                        type="button"
+                        className="bt"
+                        aria-disabled={unduh.berjalan === 'zip:pilihan' || undefined}
+                        disabled={unduh.dikunci && unduh.berjalan !== 'zip:pilihan'}
+                        onClick={unduhPilihan}
+                      >
+                        {unduh.berjalan === 'zip:pilihan'
+                          ? <span className="spin" aria-hidden="true" />
+                          : <IkonGuru nama="dl" s={16} w={2} />}
+                        Unduh ZIP
                       </button>
+                      <button type="button" className="kx-lk" onClick={kosongkanPilihan}>Batalkan pilihan</button>
                     </div>
                   )}
                   {kelompok.map((k) => (
@@ -177,6 +242,7 @@ const ArsipGuru = () => {
                       dikunci={unduh.dikunci}
                       onUnduh={(u) => unduh.unduh(parameterUnduh(u))}
                       perangkat={{ berjalan: unduhPerangkat.berjalan, unduh: unduhPerangkat.unduh, lihat }}
+                      zip={zip}
                     />
                   ))}
                 </>

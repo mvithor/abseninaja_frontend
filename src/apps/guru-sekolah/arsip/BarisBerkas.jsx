@@ -1,14 +1,16 @@
 // Satu baris berkas rekap (rancangan gaRowB): ikon jenis, judul, "siapa", dan tombol unduh PDF. Baris yang datanya belum
-// ada tampil redup dengan alasannya. Tanpa kotak centang: pilih banyak belum ada di backend.
+// ada tampil redup dengan alasannya. Rekap tidak masuk ZIP, jadi pada mode pilih banyak kolom kotak centangnya kosong.
 import PropTypes from 'prop-types';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 
 const IKON_JENIS = Object.freeze({ jurnal: 'book', absensi: 'cal', nilai: 'lst' });
 
-const BarisBerkas = ({ unit, sedang = false, dikunci = false, onUnduh }) => {
+const BarisBerkas = ({ unit, sedang = false, dikunci = false, pilih = false, onUnduh }) => {
+  const kosongPilih = pilih && <span className="ga-ck0" />;
   if (!unit.ok) {
     return (
       <li className="ga-lr off">
+        {kosongPilih}
         <TiGuru nama={IKON_JENIS[unit.c]} />
         <span className="tx"><b>{unit.judul}</b><small>{unit.siapa}</small></span>
         <span className="ga-no" title={unit.alasan}><IkonGuru nama="no" s={16} w={1.8} />{unit.alasan}</span>
@@ -17,6 +19,7 @@ const BarisBerkas = ({ unit, sedang = false, dikunci = false, onUnduh }) => {
   }
   return (
     <li className="ga-lr">
+      {kosongPilih}
       <TiGuru nama={IKON_JENIS[unit.c]} />
       <span className="tx"><b>{unit.judul}</b><small>{`${unit.siapa} · PDF`}</small></span>
       <span className="ga-ac">
@@ -44,6 +47,7 @@ BarisBerkas.propTypes = {
   }).isRequired,
   sedang: PropTypes.bool,
   dikunci: PropTypes.bool,
+  pilih: PropTypes.bool,
   onUnduh: PropTypes.func,
 };
 

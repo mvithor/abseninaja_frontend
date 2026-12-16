@@ -1,6 +1,5 @@
-/* Arsip guru: disalin dari rancangan guru.html (blok "Arsip (guru)"), dibatasi ke .kp. Beda dari rancangan, semuanya
-   karena unsur yang belum ada di backend disembunyikan: tanpa kotak centang dan tanpa tombol ZIP, jadi kolom pertama
-   baris (44px kotak centang) hilang dan ikon sejajar dengan ikon kepala kartu. */
+/* Arsip guru: disalin dari rancangan guru.html (blok "Arsip (guru)"), dibatasi ke .kp. Kolom kotak centang (44px) hanya
+   ada pada `.ga-l.zip`; tanpa rute ZIP di server ikon sejajar dengan ikon kepala kartu. */
 .kp .ga-l{display:flex;flex-direction:column;gap:24px}
 .kp .ga-tool{display:flex;align-items:stretch;gap:16px;flex-wrap:wrap}
 .kp .ga-pg{display:flex;flex-direction:column;gap:24px;padding-top:16px}
@@ -52,6 +51,16 @@
 .kp .ga-lihat:hover{text-decoration:underline;color:var(--m700)}
 .kp .ga-lihat:focus-visible{outline:2px solid var(--m500);outline-offset:2px}
 .kp .ga-nihil{font-size:14px;color:var(--t5)}
+/* pilih banyak dan ZIP */
+.kp .ga-ck{display:inline-flex;align-items:center;gap:12px;min-width:44px;min-height:44px;cursor:pointer;font-size:14px;color:var(--t7)}
+.kp .ga-ck input{width:20px;height:20px;margin:0;accent-color:var(--m600);cursor:pointer}
+.kp .ga-ck0{width:44px;height:44px}
+.kp .ga-bulk{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--m200);border-radius:12px;background:var(--m50);box-shadow:0 4px 12px rgba(24,22,45,.08)}
+.kp .ga-bulk b{font:600 14px/1.3 'Open Sans',sans-serif;color:var(--m800)}
+.kp .ga-bulk span{font-size:14px;color:var(--t7)}
+.kp .ga-bulk .bt{margin-left:auto}
+.kp .ga-l.zip .ga-lr{grid-template-columns:44px auto minmax(0,1fr) auto;padding:12px 24px 12px 12px}
+.kp .ga-l.zip .ga-sub{padding-left:58px}
 @media (max-width:720px){
  .kp .ga-tool .pg-q{flex-basis:100%}
  .kp .ga-ctl{flex:1 1 100%}
@@ -65,4 +74,11 @@
  .kp .ga-lr.off .ga-no{grid-column:1;grid-row:2;justify-self:start}
  .kp .ga-sub{padding-left:0}
  .kp .ga-sub li{flex-direction:column;align-items:flex-start;gap:8px}
+ .kp .ga-l.zip .ga-lr{grid-template-columns:44px minmax(0,1fr);row-gap:8px;padding:12px 12px 12px 4px}
+ .kp .ga-l.zip .ga-lr>.ga-ck,.kp .ga-l.zip .ga-lr>.ga-ck0{grid-column:1;grid-row:1/3;align-self:start}
+ .kp .ga-l.zip .ga-lr .tx{grid-column:2;grid-row:1}
+ .kp .ga-l.zip .ga-lr .ga-ac,.kp .ga-l.zip .ga-lr.off .ga-no{grid-column:2;grid-row:2}
+ .kp .ga-l.zip .ga-sub{padding-left:8px}
+ .kp .ga-bulk{top:8px}
+ .kp .ga-bulk .bt{margin-left:0}
 }

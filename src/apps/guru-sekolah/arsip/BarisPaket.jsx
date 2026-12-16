@@ -1,11 +1,12 @@
 // Satu paket perangkat ajar (rancangan gaRowP): per semester, mapel, dan kelas, dengan daftar dokumen yang dapat dibuka.
 // Tiap dokumen membawa status (kamus bersama), versi, ukuran, unduhan PDF dan Word, serta lihat PDF lewat nama dokumen.
-// Tombol "Unduh semua (ZIP)" dan kotak centang belum ada di backend, jadi tidak dipasang.
+// Kotak centang dan "Unduh semua (ZIP)" hanya pada paket yang punya dokumen terkirim, bila `zip` diberikan.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 import TagGuru from '../desain/TagGuru';
 import { ringkasPaket } from './arsipGuru';
+import { idZip } from './arsipZip';
 import {
   formatTersedia, kunciUnduhPerangkat, sasaranDokumen, tampilanStatusArsip, ukuranTerbaca,
 } from './arsipPerangkat';
@@ -73,11 +74,23 @@ BarisDokumen.propTypes = {
   onLihat: PropTypes.func,
 };
 
-const BarisPaket = ({ paket, jumlahJenis, berjalan = null, onUnduh, onLihat }) => {
+const BarisPaket = ({ paket, jumlahJenis, berjalan = null, onUnduh, onLihat, zip = null }) => {
   const [buka, setBuka] = useState(false);
   const idSub = `sub-${paket.kunci}`;
+  const bisaZip = Boolean(zip) && idZip(paket).length > 0;
+  const zipBerjalan = bisaZip && zip.berjalan === `zip:${paket.kunci}`;
   return (
     <li className={`ga-lr pk${buka ? ' open' : ''}`}>
+      {zip && (bisaZip ? (
+        <label className="ga-ck">
+          <input
+            type="checkbox"
+            checked={Boolean(zip.pilihan[paket.kunci])}
+            aria-label={`Pilih perangkat ajar ${paket.siapa}`}
+            onChange={(e) => zip.onPilih(paket, e.target.checked)}
+          />
+        </label>
+      ) : <span className="ga-ck0" />)}
       <TiGuru nama="doc" />
       <span className="tx"><b>{paket.judul}</b><small>{ringkasPaket(paket, jumlahJenis)}</small></span>
       <span className="ga-ac">
@@ -92,6 +105,19 @@ const BarisPaket = ({ paket, jumlahJenis, berjalan = null, onUnduh, onLihat }) =
         >
           <IkonGuru nama="cd" s={20} w={2} />
         </button>
+        {bisaZip && (
+          <button
+            type="button"
+            className="ib"
+            title="Unduh semua (ZIP)"
+            aria-label={`Unduh semua perangkat ajar ${paket.siapa} (ZIP)`}
+            aria-disabled={zipBerjalan || undefined}
+            disabled={zip.dikunci && !zipBerjalan}
+            onClick={() => zip.onUnduh(paket)}
+          >
+            {zipBerjalan ? <span className="spin" aria-hidden="true" /> : <IkonGuru nama="dl" s={20} w={1.8} />}
+          </button>
+        )}
       </span>
       {buka && (
         <ul className="ga-sub" id={idSub}>
@@ -113,6 +139,10 @@ BarisPaket.propTypes = {
   berjalan: PropTypes.string,
   onUnduh: PropTypes.func,
   onLihat: PropTypes.func,
+  zip: PropTypes.shape({
+    pilihan: PropTypes.object.isRequired, onPilih: PropTypes.func.isRequired, onUnduh: PropTypes.func.isRequired,
+    berjalan: PropTypes.string, dikunci: PropTypes.bool,
+  }),
 };
 
 export default BarisPaket;
