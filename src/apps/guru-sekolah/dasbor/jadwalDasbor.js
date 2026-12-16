@@ -1,0 +1,59 @@
+// Jadwal mengajar hari ini pada Dashboard guru. Keadaan sesi HANYA dari bidang `keadaan` server (jam peramban tidak
+// dipakai). Kontrak: operasional.MD backend bagian 69.
+import { adalahYMD } from '../../agenda-akademik/aturanAgenda.js';
+import { titikJam } from './presensiDasbor.js';
+import { tanggalPanjang, tanggalSingkat } from './ringkasDasbor.js';
+
+const JALUR = '/api/v1/guru/jadwal-hari-ini';
+// Satu-satunya 404 yang berarti "kosong"; 404 lain berarti server belum punya rute ini.
+const PESAN_TANPA_HARI = 'Hari tidak ditemukan';
+
+export const kunciJadwalHariIni = (userId, hariIni) => ['guru-jadwal-hari-ini', userId, hariIni];
+
+/** `null` = server belum mendukung atau akun tanpa akses: kartu disembunyikan. */
+export async function ambilJadwalHariIni(klien) {
+  try {
+    const isi = (await klien.get(JALUR))?.data;
+    return Array.isArray(isi?.data) ? isi : null;
+  } catch (galat) {
+    const status = galat?.response?.status;
+    if (status === 404) {
+      const pesan = String(galat.response.data?.msg ?? '');
+      return pesan.startsWith(PESAN_TANPA_HARI) ? { data: [], hari: null, meta: null } : null;
+    }
+    if (status === 403) return null;
+    throw galat;
+  }
+}
+
+export const ulangiJadwal = (jumlahGagal, galat) => {
+  const status = galat?.response?.status;
+  return !(status >= 400 && status < 500) && jumlahGagal < 2;
+};
+
+const TAG = {
+  akan_datang: { nada: null, ikon: 'cal', teks: 'Akan datang' },
+  dapat_diisi: { nada: 'ms', ikon: 'clk', teks: 'Sedang berlangsung' },
+  terlewat_boleh_dilengkapi: { nada: 'ms', ikon: 'alt', teks: 'Perlu dilengkapi' },
+  selesai: { nada: null, ikon: 'chk', teks: 'Selesai' },
+  tertutup: { nada: null, ikon: 'lock', teks: 'Tertutup' },
+};
+const KEADAAN_BISA_ISI = ['dapat_diisi', 'terlewat_boleh_dilengkapi'];
+
+export const susunJadwal = (isi, hariIni) => {
+  const baris = (isi?.data ?? []).map((b) => ({
+    id: b.id,
+    mulai: titikJam(b.jam_mulai) ?? '-',
+    selesai: titikJam(b.jam_selesai) ?? '-',
+    judul: `${b.mapel || '-'} · ${b.kelas || '-'}`,
+    absensi: `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
+    tag: TAG[b.keadaan] ?? null,
+    bisaIsi: KEADAAN_BISA_ISI.includes(b.keadaan) && !b.absensi_sudah_diisi && !b.izin_guru,
+  }));
+  const tanggal = adalahYMD(isi?.meta?.tanggal) ? isi.meta.tanggal : hariIni;
+  return {
+    sub: baris.length ? `${baris.length} sesi, ${tanggalSingkat(tanggal)}` : tanggalPanjang(tanggal),
+    kosong: isi?.hari?.libur ? 'Hari ini libur.' : 'Tidak ada jadwal mengajar hari ini.',
+    baris,
+  };
+};

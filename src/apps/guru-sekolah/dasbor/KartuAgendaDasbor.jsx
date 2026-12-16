@@ -22,7 +22,9 @@ const KartuAgendaDasbor = ({ agenda, daftar, hariIni }) => {
           {baris.map((a) => (
             <li key={a.id}>
               <span className="nm"><b>{a.judul}</b><small>{a.sub}</small></span>
-              <TagGuru {...a.tag} />
+              {a.cakupan ? (
+                <span className="tgs"><TagGuru {...a.tag} /><TagGuru teks={a.cakupan} /></span>
+              ) : <TagGuru {...a.tag} />}
             </li>
           ))}
         </ul>

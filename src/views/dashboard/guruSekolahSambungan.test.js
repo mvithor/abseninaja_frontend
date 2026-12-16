@@ -38,11 +38,15 @@ const PERANGKAT = (daftar, lebih = {}) => ({
 const GALAT = (status) => ({ penugasanList: [], isError: true, error: { response: { status, headers: {} } }, errorUpdatedAt: 1, isLoading: false, refetch: () => {}, finalisasi: false, lampiranWord: false });
 const PRESENSI = (lebih = {}) => ({ fiturMati: false, hariIni: {}, riwayat: {}, data: {}, zona: 'Asia/Jakarta', ...lebih });
 const AGENDA = { isPending: false, isError: false, data: [], refetch: () => {} };
+const JADWAL = { isPending: false, isError: false, data: { data: [] }, refetch: () => {} };
 
 function render({ perangkat, semester = SEMESTER, presensi = PRESENSI() }) {
   globalThis.__uji = {
     perangkat, semester, presensi, agenda: AGENDA, panggilan: [], kueri: [], presensiDipanggil: 0,
-    useQuery: (o) => { globalThis.__uji.kueri.push(o.queryKey); return AGENDA; },
+    useQuery: (o) => {
+      globalThis.__uji.kueri.push(o.queryKey);
+      return o.queryKey[0] === 'guru-jadwal-hari-ini' ? JADWAL : AGENDA;
+    },
     state: { user: { userId: 7, name: 'Sri Wahyuni', timezone_sekolah: 'Asia/Jakarta' } }, navigate: (...a) => { globalThis.__uji.tujuan = a; },
   };
   let pohon;
@@ -63,6 +67,17 @@ describe('Dashboard guru: keadaan layar', () => {
     assert.ok(r.cari('KartuTindak'));
     assert.ok(r.cari('KartuPresensiDasbor'));
     assert.ok(r.cari('KartuAgendaDasbor'));
+  });
+
+  it('jadwal hari ini berada di kolom yang sama, di atas agenda, juga saat presensi mati', () => {
+    for (const presensi of [PRESENSI(), PRESENSI({ fiturMati: true })]) {
+      const r = render({ perangkat: PERANGKAT([]), presensi });
+      const kolom = cariSemua(r.pohon(), (e) => typeof e.props?.className === 'string' && e.props.className.startsWith('gr-col'))
+        .find((e) => cariSemua(e, (_x, n) => n === 'KartuAgendaDasbor').length);
+      const isi = cariSemua(kolom, (_e, n) => n === 'KartuJadwalDasbor' || n === 'KartuAgendaDasbor').map((e) => e.type.name);
+      assert.deepEqual(isi, ['KartuJadwalDasbor', 'KartuAgendaDasbor']);
+      assert.equal(r.cari('KartuJadwalDasbor').jadwal, JADWAL);
+    }
   });
 
   it('403 tanpa penugasan: keadaan kosong, tanpa kartu angka; presensi dan agenda tetap ada', () => {
@@ -105,14 +120,14 @@ describe('Dashboard guru: keadaan layar', () => {
 });
 
 describe('Dashboard guru: jumlah permintaan tetap', () => {
-  it('satu pemanggilan sumber perangkat ajar, satu presensi, satu agenda, berapa pun jumlah baris', () => {
+  it('satu pemanggilan sumber perangkat ajar, satu presensi, satu agenda, satu jadwal, berapa pun jumlah baris', () => {
     const kecil = render({ perangkat: PERANGKAT([penugasan(1, [dok('cp')])]) });
     const besar = render({ perangkat: PERANGKAT(Array.from({ length: 12 }, (_, i) => penugasan(i + 1, ['cp', 'tp', 'atp', 'kktp', 'promes', 'prota', 'silabus', 'modul'].map((k) => dok(k))))) });
     assert.equal(kecil.uji.panggilan.length, 1);
     assert.equal(besar.uji.panggilan.length, 1);
     assert.equal(kecil.uji.presensiDipanggil, besar.uji.presensiDipanggil);
     assert.equal(kecil.uji.kueri.length, besar.uji.kueri.length);
-    assert.equal(besar.uji.kueri.length, 1);
+    assert.equal(besar.uji.kueri.length, 2);
   });
 
   it('unggah dari daftar tindakan membuka dialog dengan draf sesuai kemampuan server', () => {
@@ -135,14 +150,16 @@ describe('Dashboard guru: yang belum ada di backend tidak tampil', () => {
     'apps/guru-sekolah/dasbor/KartuPerangkatDasbor.jsx',
     'apps/guru-sekolah/dasbor/KartuPresensiDasbor.jsx',
     'apps/guru-sekolah/dasbor/KartuAgendaDasbor.jsx',
+    'apps/guru-sekolah/dasbor/KartuJadwalDasbor.jsx',
+    'apps/guru-sekolah/dasbor/jadwalDasbor.js',
     'apps/guru-sekolah/dasbor/presensiDasbor.js',
     'apps/guru-sekolah/dasbor/ringkasDasbor.js',
     'apps/guru-sekolah/dasbor/agendaDasbor.js',
   ];
   const tanpaKomentar = (b) => readFileSync(`${AKAR}${b}`, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
-  it('tanpa Jadwal mengajar, Isi absensi, Minta buka kunci, Scan QR, atau jendela jam tetap', () => {
-    berkas.forEach((b) => assert.doesNotMatch(tanpaKomentar(b), /Jadwal mengajar|Isi absensi|Minta buka kunci|Scan QR|05\.30|23\.59/i, b));
+  it('tanpa Minta buka kunci, Scan QR, atau jendela jam tetap', () => {
+    berkas.forEach((b) => assert.doesNotMatch(tanpaKomentar(b), /Minta buka kunci|Scan QR|05\.30|23\.59/i, b));
   });
 
   it('teks tampil tanpa kata Anda dan tanpa em dash', () => {
@@ -150,7 +167,7 @@ describe('Dashboard guru: yang belum ada di backend tidak tampil', () => {
   });
 
   it('kartu angka tidak meminta data sendiri (tanpa permintaan per baris)', () => {
-    ['KartuPerangkatDasbor', 'KartuAgendaDasbor'].forEach((n) => {
+    ['KartuPerangkatDasbor', 'KartuAgendaDasbor', 'KartuJadwalDasbor'].forEach((n) => {
       assert.doesNotMatch(readFileSync(`${AKAR}apps/guru-sekolah/dasbor/${n}.jsx`, 'utf8'), /useQuery|axios|useMutation/, n);
     });
   });
