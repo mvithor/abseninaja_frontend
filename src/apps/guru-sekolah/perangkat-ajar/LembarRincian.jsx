@@ -1,5 +1,5 @@
 // Lembar rincian satu dokumen (rancangan gpSheet): keadaan, catatan, meta, dan riwayat versi. Riwayat diminta sekali saat
-// lembar dibuka. Tombol "Minta buka kunci" sengaja tidak ada: fungsinya belum tersedia di backend (K11).
+// lembar dibuka. "Minta buka kunci" dan "Batalkan permintaan" hanya bila server mendukung permintaan buka kunci (K11).
 import PropTypes from 'prop-types';
 import { Box } from '@mui/material';
 import PanelSamping from 'src/apps/admin-sekolah/sesi/PanelSamping';
@@ -13,7 +13,12 @@ import { bolehLampirkanWord } from 'src/components/perangkat-ajar/lampiranWord';
 import {
   formatTanggalWaktu, formatUkuranFile, labelPenugasan, statusUnggah, STATUS_CONFIG,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
-import { KATEGORI, kategoriDokumen, LABEL_KATEGORI, teksKunciDibuka } from 'src/components/perangkat-ajar/statusGuru';
+import {
+  KATEGORI, kategoriDokumen, LABEL_KATEGORI, LABEL_PERMINTAAN, teksKunciDibuka,
+} from 'src/components/perangkat-ajar/statusGuru';
+import {
+  bisaBatalPermintaan, bisaMintaBukaKunci, catatanPermintaan, menungguKeputusan,
+} from 'src/components/perangkat-ajar/permintaanBukaKunci';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 import { gayaTag, RUPA } from '../desain/tagKategori';
 import { useRiwayatDokumen } from './useRiwayatDokumen';
@@ -69,6 +74,7 @@ Riwayat.propTypes = {
 
 const LembarRincian = ({
   buka, onTutup, penugasan, dokumen, semesterLabel, arsip, timezone, now, lampiranWord, onUnggah, onLampirkan, onLihat,
+  onMinta = undefined, onBatalMinta = undefined,
 }) => {
   const kueri = useRiwayatDokumen(dokumen?.id, buka);
   const tampil = penugasan && dokumen;
@@ -78,6 +84,9 @@ const LembarRincian = ({
   const perbaikan = tampil && (dokumen.status === 'perlu_revisi');
   const lampirkan = tampil && bolehLampirkanWord(dokumen, { lampiranWord, bacaSaja: arsip });
   const kunci = tampil ? teksKunciDibuka(dokumen, timezone, now) : '';
+  const bisaMinta = tampil && bisaMintaBukaKunci(dokumen, now, { arsip });
+  const bisaBatal = tampil && bisaBatalPermintaan(dokumen, { arsip });
+  const hasilMinta = tampil && !arsip ? catatanPermintaan(dokumen, now) : '';
   return (
     <PanelSamping buka={buka} onTutup={onTutup} labelledby="judul-rincian-perangkat" lebar={460}>
       <Box className="kp" style={VARIABEL} sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -98,10 +107,12 @@ const LembarRincian = ({
               <div className="ph-fl2">
                 <Tag nada={rupa.nada} ikon={rupa.ikon} teks={LABEL_KATEGORI[kategori]} />
                 {dokumen.terlambat && <Tag ikon="clk" teks="Terlambat" />}
+                {menungguKeputusan(dokumen) && <Tag ikon="snd" teks={LABEL_PERMINTAAN.MENUNGGU} />}
               </div>
               {kategori === KATEGORI.TERKUNCI && (
                 <Nt ikon="lock">Terkunci otomatis karena tenggat sudah lewat. Hubungi Waka Kurikulum bila perlu dibuka kembali.</Nt>
               )}
+              {hasilMinta && <Nt ikon="info">{hasilMinta}</Nt>}
               {kategori === KATEGORI.KUNCI_DIBUKA && (
                 <Nt ikon="upl">{kunci}.{dokumen.kunci_dibuka.alasan ? ` Alasan: ${dokumen.kunci_dibuka.alasan}` : ''}</Nt>
               )}
@@ -139,6 +150,12 @@ const LembarRincian = ({
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', p: '16px 28px 28px' }}>
           <button type="button" className="btn-t" onClick={onTutup}>Tutup</button>
+          {bisaMinta && (
+            <button type="button" className="btn-s" onClick={() => onMinta(penugasan, dokumen)}>Minta buka kunci</button>
+          )}
+          {bisaBatal && (
+            <button type="button" className="btn-s" onClick={() => onBatalMinta(dokumen)}>Batalkan permintaan</button>
+          )}
           {bisaUnggah && (
             <button type="button" className="btn-s" onClick={() => onUnggah(penugasan, dokumen)}>
               <IkonGuru nama="upl" s={16} w={2} />{perbaikan ? 'Unggah perbaikan' : 'Unggah'}
@@ -163,6 +180,8 @@ LembarRincian.propTypes = {
   onUnggah: PropTypes.func.isRequired,
   onLampirkan: PropTypes.func.isRequired,
   onLihat: PropTypes.func.isRequired,
+  onMinta: PropTypes.func,
+  onBatalMinta: PropTypes.func,
 };
 
 export default LembarRincian;

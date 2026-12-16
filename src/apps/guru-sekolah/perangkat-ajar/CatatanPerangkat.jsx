@@ -1,6 +1,6 @@
 // Catatan di atas daftar (rancangan gpCall): tenggat terdekat, dokumen terkunci, semester arsip. Ditambah dua catatan yang
 // tidak ada di rancangan karena keadaannya baru: kunci dibuka Waka, dan draf yang menunggu Finalisasi.
-// Tombol "Minta buka kunci" sengaja tidak ada: fungsinya belum tersedia di backend (K11).
+// "Minta buka kunci" pada catatan terkunci hanya bila `onMinta` diberikan (server mendukung dan ada yang bisa diminta).
 import PropTypes from 'prop-types';
 import { formatTanggalWaktu, labelPenugasan, sisaWaktuDeadline } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { TiGuru } from '../desain/IkonGuru';
@@ -16,6 +16,7 @@ Catatan.propTypes = { ikon: PropTypes.string.isRequired, kelas: PropTypes.string
 
 const CatatanPerangkat = ({
   arsip, semesterLabel, tenggat, terkunci, kunciDibuka, draf, bisaFinalisasi, onFinalisasi, timezone, now,
+  onMinta = undefined,
 }) => {
   if (arsip) {
     return (
@@ -50,7 +51,11 @@ const CatatanPerangkat = ({
         </Catatan>
       )}
       {terkunci > 0 && (
-        <Catatan ikon="lock" kelas="strong">
+        <Catatan
+          ikon="lock"
+          kelas="strong"
+          aksi={onMinta && <button type="button" className="bt" onClick={onMinta}>Minta buka kunci</button>}
+        >
           <b>{terkunci} perangkat ajar</b> belum diunggah dan sudah terkunci karena tenggat lewat. Hubungi Waka Kurikulum bila perlu dibuka kembali.
         </Catatan>
       )}
@@ -67,6 +72,7 @@ CatatanPerangkat.propTypes = {
   draf: PropTypes.number,
   bisaFinalisasi: PropTypes.bool,
   onFinalisasi: PropTypes.func,
+  onMinta: PropTypes.func,
   timezone: PropTypes.string.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
 };
