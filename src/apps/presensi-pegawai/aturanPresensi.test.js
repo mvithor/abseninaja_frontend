@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BATAS_AKURASI_BURUK_M, HARI_RIWAYAT_MAKS, JEDA_BAWAAN_DETIK, adalahBadanBerlokasi, badanMasuk, barisTampilan,
+  BATAS_AKURASI_BURUK_M, HARI_RIWAYAT_MAKS, JEDA_BAWAAN_DETIK, adalahBadanBerlokasi, aturanPulang, badanMasuk, barisTampilan, catatanPulang,
   daftarKategori, jamDiZona, jamRencana, jamSekarangDiZona, jedaDariRetryAfter, kendaliHariIni, labelLokasi,
   labelStatus, labelTanda, nilaiRingkasan, offsetMenit, rentangBawaanRiwayat, saringRekap, tanggalDiZona,
   tanggalPendek, teksTerlambat, validasiAlasan, validasiKoreksi, validasiRentang, waktuKeIso, warnaStatus,
@@ -325,4 +325,50 @@ describe('Retry-After', () => {
 
 describe('konstanta', () => {
   it('batas akurasi buruk 100 m', () => assert.equal(BATAS_AKURASI_BURUK_M, 100));
+});
+
+describe('tombol Pulang menurut server', () => {
+  const data = (lain = {}) => ({
+    tanggal: '2026-12-16', zona: WIB, keadaan: 'SUDAH_MASUK', status: 'HADIR', jam_pulang: '15:00:00', ...lain,
+  });
+  const pukul = (jam) => ({ waktu_server: `2026-12-16T${jam}+07:00` });
+
+  it('boleh_pulang dari server dipakai apa adanya, tidak dihitung ulang', () => {
+    assert.equal(aturanPulang(data({ boleh_pulang: true, ...pukul('10:00:00') })).boleh, true);
+    assert.equal(aturanPulang(data({ boleh_pulang: false, ...pukul('17:00:00') })).boleh, false);
+    assert.equal(aturanPulang(data({ boleh_pulang: false, jam_pulang: null })).boleh, false);
+  });
+
+  it('sisa waktu satu pemuatan ulang hanya selagi terkunci dan jamnya di depan menurut server', () => {
+    assert.equal(aturanPulang(data({ boleh_pulang: false, ...pukul('14:59:00') })).tungguMs, 60000);
+    assert.equal(aturanPulang(data({ boleh_pulang: false, ...pukul('15:00:00') })).tungguMs, null);
+    assert.equal(aturanPulang(data({ boleh_pulang: true, ...pukul('14:00:00') })).tungguMs, null);
+    assert.equal(aturanPulang(data({ boleh_pulang: false })).tungguMs, null, 'tanpa waktu server tidak ditebak');
+    assert.equal(aturanPulang(data({ boleh_pulang: false, keadaan: 'SELESAI', ...pukul('14:00:00') })).tungguMs, null);
+  });
+
+  it('server tanpa boleh_pulang: jam_pulang dibandingkan waktu server di zona sekolah', () => {
+    assert.equal(aturanPulang(data(pukul('14:59:59'))).boleh, false);
+    assert.equal(aturanPulang(data(pukul('15:00:00'))).boleh, true);
+    // 15:00 WITA = 07:00 UTC.
+    const wita = data({ zona: 'Asia/Makassar', waktu_server: '2026-12-16T07:00:00Z' });
+    assert.equal(aturanPulang(wita).boleh, true);
+    assert.equal(aturanPulang({ ...wita, waktu_server: '2026-12-16T06:59:00Z' }).boleh, false);
+    assert.equal(aturanPulang(data({ status: 'IZIN', ...pukul('09:00:00') })).boleh, true, 'izin sesudah masuk tidak menahan');
+  });
+
+  it('tanpa waktu server, tanpa jam pulang, atau waktu tanpa zona: tombol seperti sebelumnya', () => {
+    assert.equal(aturanPulang(data()).boleh, true);
+    assert.equal(aturanPulang(data({ jam_pulang: null, ...pukul('07:00:00') })).boleh, true);
+    assert.equal(aturanPulang(data({ waktu_server: '2026-12-16T09:00:00' })).boleh, true);
+  });
+
+  it('kalimat di bawah tombol mengikuti keadaan tombol', () => {
+    assert.equal(catatanPulang(data(pukul('09:00:00')), '.'), 'Presensi pulang dibuka pukul 15.00.');
+    assert.equal(catatanPulang(data(pukul('15:30:00')), '.'), 'Presensi pulang sudah dibuka sejak pukul 15.00.');
+    assert.equal(catatanPulang(data({ boleh_pulang: false, ...pukul('16:00:00') }), '.'), 'Presensi pulang belum dibuka.');
+    assert.equal(catatanPulang(data({ boleh_pulang: true, ...pukul('09:00:00') }), '.'), null);
+    assert.equal(catatanPulang(data({ boleh_pulang: false }), ':'), 'Presensi pulang dibuka pukul 15:00.');
+    assert.equal(catatanPulang(data(), '.'), null);
+  });
 });

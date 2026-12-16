@@ -12,6 +12,7 @@ import { jamDiZona, labelZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import { opsiHariIni, opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
 import useJedaTombol from 'src/apps/presensi-pegawai/useJedaTombol';
+import useMuatSaatJamPulang from 'src/apps/presensi-pegawai/useMuatSaatJamPulang';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { bulanDariTanggal, titikJam } from './presensiDasbor';
 
@@ -20,6 +21,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
   const queryClient = useQueryClient();
   const hariIni = useQuery(opsiHariIni(axiosInstance, userId));
   const data = hariIni.data;
+  useMuatSaatJamPulang(hariIni);
   const zona = data?.zona || zonaToken;
   const bulan = bulanRiwayat ?? bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
   const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: Boolean(data) });

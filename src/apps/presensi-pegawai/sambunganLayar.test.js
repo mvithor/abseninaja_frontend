@@ -81,7 +81,7 @@ const tunggu = (ms = 5) => new Promise((r) => { setTimeout(r, ms); });
 
 describe('Presensi Hari Ini', () => {
   it('tombol mengikuti keadaan: hanya BISA_MASUK dan SUDAH_MASUK yang punya tombol', () => {
-    const tanpaTombol = ['LIBUR', 'SELESAI', 'IZIN', 'SAKIT'];
+    const tanpaTombol = ['LIBUR', 'IZIN', 'SAKIT'];
     for (const keadaan of tanpaTombol) {
       const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni({ keadaan }) } });
       assert.equal(tombolUtama(s.pohon()), undefined, keadaan);
@@ -95,6 +95,23 @@ describe('Presensi Hari Ini', () => {
     });
     assert.equal(teksPohon(tombolUtama(pulang.pohon())), 'Pulang');
     pulang.layar.bongkar();
+  });
+
+  it('Pulang terkunci selama server belum mengizinkan; sesudah pulang tampil "Selesai" yang tidak bisa diklik', () => {
+    const sudah = hariIni({
+      keadaan: 'SUDAH_MASUK', status: 'TERLAMBAT', masuk_at: '2026-12-12T00:05:00Z', boleh_pulang: false, waktu_server: '2026-12-12T09:00:00+07:00',
+    });
+    const kunci = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: sudah } });
+    const pohon = kunci.pohon();
+    assert.equal(teksPohon(tombolUtama(pohon)), 'Pulang');
+    assert.equal(adalahDisabled(tombolUtama(pohon)), true);
+    assert.match(teksPohon(pohon), /Presensi pulang dibuka pukul 15:00\./);
+    assert.equal(cariNama(pohon, 'ChipStatusPresensi').props.status, 'TERLAMBAT');
+    kunci.layar.bongkar();
+    const selesai = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni({ keadaan: 'SELESAI', status: 'HADIR' }) } });
+    assert.equal(teksPohon(tombolUtama(selesai.pohon())), 'Selesai');
+    assert.equal(adalahDisabled(tombolUtama(selesai.pohon())), true);
+    selesai.layar.bongkar();
   });
 
   it('satu panggilan baca dengan kunci memuat pengguna; tanpa polling', () => {

@@ -1,6 +1,6 @@
 // Sambungan halaman Presensi guru: pemilih halaman per akun, jumlah permintaan, pemilih bulan dan tanggal, tombol menurut
 // keadaan server, dan presensi yang tidak pernah terkirim dua kali.
-import { after, before, describe, it } from 'node:test';
+import { after, before, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
@@ -14,6 +14,8 @@ before(async () => {
       hari: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       riwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
       galat: 'src/apps/guru-sekolah/presensi/GalatPresensi.jsx',
+      dasbor: 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor.jsx',
+      tunggu: 'src/apps/presensi-pegawai/useMuatSaatJamPulang.js',
     },
     {
       tiruan: {
@@ -38,7 +40,7 @@ const DAFTAR = Array.from({ length: 16 }, (_, i) => ({
   tanggal: `2026-12-${String(i + 1).padStart(2, '0')}`, status: 'HADIR', masuk_at: null, pulang_at: null,
 }));
 
-const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {} } = {}) => {
+const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {}, galatPost } = {}) => {
   const permintaan = [];
   const kueri = [];
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -47,6 +49,7 @@ const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {} } = {}) 
     get: async (url) => { permintaan.push(['get', url]); return { data: { data: HARI } }; },
     post: async (url, badan) => {
       permintaan.push(['post', url, badan]);
+      if (galatPost) throw galatPost;
       return { data: { data: { ...HARI, keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-16T00:05:00Z' } } };
     },
   };
@@ -216,7 +219,7 @@ describe('halaman Presensi guru', () => {
     tombol[0].props.onClick();
     assert.deepEqual(terkirim, ['MASUK']);
     s.layar.bongkar();
-    for (const keadaan of ['LIBUR', 'SELESAI', 'IZIN', 'SAKIT']) {
+    for (const keadaan of ['LIBUR', 'IZIN', 'SAKIT']) {
       const t = pasang(m.hari.default, { props: { presensi: presensi({ ...HARI, keadaan }) } });
       assert.equal(cariSemua(t.pohon(), (el) => el.type === 'button').length, 0, keadaan);
       t.layar.bongkar();
@@ -226,5 +229,65 @@ describe('halaman Presensi guru', () => {
     await Promise.all([tekan('MASUK'), tekan('MASUK')]);
     assert.deepEqual(halaman.permintaan.map((p) => p.slice(0, 2)), [['post', '/api/v1/presensi-pegawai/masuk']]);
     halaman.layar.bongkar();
+  });
+});
+
+describe('tombol Pulang: aturan server di Presensi guru dan Dashboard', () => {
+  const SUDAH = { ...HARI, keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-16T00:05:00Z' };
+  const TERKUNCI = { ...SUDAH, boleh_pulang: false, waktu_server: '2026-12-16T14:59:00+07:00', jam_pulang: '15:00:00' };
+  const presensi = (data) => ({
+    data, zona: 'Asia/Jakarta', fase: null, hasil: null, tanpaLokasi: null, sisaDetik: 0, terkunci: false, tekan: () => {},
+    hariIni: { isPending: false, isError: false }, riwayat: { isPending: true },
+  });
+  const tombol = (komponen, data) => {
+    const s = pasang(komponen, { props: { presensi: presensi(data), onRiwayat: () => {} } });
+    const hasil = cariSemua(s.pohon(), (el) => el.type === 'button').map((t) => [teksPohon(t), Boolean(t.props.disabled)]);
+    s.layar.bongkar();
+    return hasil;
+  };
+
+  it('terkunci sebelum jam pulang, aktif bila server mengizinkan, "Selesai" sesudah pulang', () => {
+    for (const komponen of [m.hari.default, m.dasbor.default]) {
+      assert.deepEqual(tombol(komponen, TERKUNCI), [['Presensi pulang', true]]);
+      assert.deepEqual(tombol(komponen, { ...TERKUNCI, boleh_pulang: true }), [['Presensi pulang', false]]);
+      assert.deepEqual(tombol(komponen, { ...SUDAH, keadaan: 'SELESAI' }), [['Selesai', true]]);
+    }
+  });
+
+  it('satu pemuatan ulang saat jam pulang tiba, tanpa polling', () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    try {
+      let muat = 0;
+      const kueri = (data, dataUpdatedAt) => ({ data, dataUpdatedAt, refetch: () => { muat += 1; } });
+      const Uji = (props) => { m.tunggu.default(props); return null; };
+      const s = renderDangkal(Uji, kueri(TERKUNCI, Date.now()));
+      mock.timers.tick(59_000);
+      assert.equal(muat, 0);
+      mock.timers.tick(2_000);
+      assert.equal(muat, 1);
+      // Server masih menolak sesudah jamnya lewat: tidak dijadwalkan lagi.
+      s.render(kueri({ ...TERKUNCI, waktu_server: '2026-12-16T15:00:01+07:00' }, Date.now()));
+      mock.timers.tick(3_600_000);
+      assert.equal(muat, 1);
+      // Jawaban lama di cache: umur jawaban dipotong dari sisa waktunya.
+      s.render(kueri(TERKUNCI, Date.now() - 50_000));
+      mock.timers.tick(11_000);
+      assert.equal(muat, 2);
+      s.bongkar();
+      mock.timers.tick(3_600_000);
+      assert.equal(muat, 2);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it('409 BELUM_JAM_PULANG: keadaan hari ini diambil ulang', async () => {
+    const galatPost = Object.assign(new Error('http'), { response: { status: 409, data: { kode: 'BELUM_JAM_PULANG' } } });
+    const s = pasang(m.halaman.default, { hariIni: { isPending: false, isError: false, data: SUDAH }, galatPost });
+    globalThis.__uji.queryClient.setQueryData(['presensi-pegawai', 7, 'hari-ini'], SUDAH);
+    await cariNama(s.pohon(), 'KartuHariIni').props.presensi.tekan('PULANG');
+    assert.equal(globalThis.__uji.queryClient.getQueryState(['presensi-pegawai', 7, 'hari-ini']).isInvalidated, true);
+    assert.match(cariNama(s.pohon(), 'KartuHariIni').props.presensi.hasil.teks, /Belum jam pulang/);
+    s.layar.bongkar();
   });
 });

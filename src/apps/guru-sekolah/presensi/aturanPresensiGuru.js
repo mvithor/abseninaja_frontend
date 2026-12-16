@@ -121,6 +121,8 @@ export function isiHariIni(data, zona) {
     ],
     tombol: aksi.tombol,
     label: aksi.label,
+    nonaktif: Boolean(aksi.nonaktif),
+    selesai: Boolean(aksi.selesai),
     catatan,
   };
 }

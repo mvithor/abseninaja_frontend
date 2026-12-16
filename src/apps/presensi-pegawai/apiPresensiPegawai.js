@@ -42,6 +42,11 @@ const KUNCI_FITUR = 'presensi_pegawai';
 const POLA_FITUR_MATI = /^Fitur presensi_pegawai tidak aktif untuk sekolah ini\.?$/i;
 const KODE_MASUK_ULANG = Object.freeze(['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SAJA']);
 
+// Dipakai hanya bila server menolak dengan kode ini tanpa `msg`.
+const PESAN_PER_KODE = Object.freeze({
+  BELUM_JAM_PULANG: 'Belum jam pulang. Presensi pulang dapat dicatat sesudah jam pulang.',
+});
+
 /**
  * Membaca galat axios menjadi keterangan tunggal untuk layar:
  * `pesan` teks yang ditampilkan (teks server bila ada), `status`, `kode`, `fitur` (kunci fitur dari gerbang fitur
@@ -51,7 +56,7 @@ export function bacaGalat(galat) {
   const { hasilTidakPasti, status, data, kode } = klasifikasiHasilTidakPasti(galat);
   const msg = teksServerAman(data?.msg) ?? teksServerAman(data?.message);
   const info = {
-    pesan: msg ?? PESAN_GAGAL_UMUM,
+    pesan: msg ?? PESAN_PER_KODE[kode] ?? PESAN_GAGAL_UMUM,
     status,
     kode,
     fitur: null,

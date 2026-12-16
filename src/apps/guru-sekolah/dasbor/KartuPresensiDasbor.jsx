@@ -115,12 +115,13 @@ const KartuPresensiDasbor = ({ presensi, onRiwayat }) => {
               type="button"
               className={aksi.tombol === 'MASUK' ? 'btn-p' : 'btn-s'}
               onClick={() => tekan(aksi.tombol)}
-              disabled={terkunci}
+              disabled={terkunci || aksi.nonaktif}
               aria-busy={fase !== null}
             >
               {teksTombol}
             </button>
           )}
+          {aksi.selesai && <button type="button" className="btn-s" disabled>Selesai</button>}
           {nilai.terlambat && <p className="note">{nilai.terlambat}.</p>}
           <p className="note">{aksi.catatan}</p>
           {hasil && <p className="note" style={{ color: hasil.jenis === 'galat' ? 'var(--alpa-t)' : 'var(--t9)', fontWeight: 600 }}>{hasil.teks}</p>}

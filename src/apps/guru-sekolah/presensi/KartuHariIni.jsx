@@ -29,10 +29,14 @@ const KartuHariIni = ({ presensi }) => {
         <div className="vh" role="status" aria-live="polite">{hasil?.teks ?? ''}</div>
         <div className="act">
           {isi.tombol && (
-            <button type="button" className="btn-p" onClick={() => tekan(isi.tombol)} disabled={terkunci} aria-busy={fase !== null}>
+            <button
+              type="button" className={isi.nonaktif ? 'btn-s' : 'btn-p'} onClick={() => tekan(isi.tombol)}
+              disabled={terkunci || isi.nonaktif} aria-busy={fase !== null}
+            >
               {teksTombolPresensi({ fase, sisaDetik, label: isi.label })}
             </button>
           )}
+          {isi.selesai && <button type="button" className="btn-s" disabled>Selesai</button>}
           {hasil && <p className="note" style={{ color: hasil.jenis === 'galat' ? 'var(--alpa-t)' : 'var(--t9)', fontWeight: 600 }}>{hasil.teks}</p>}
           {tanpaLokasi && <p className="note">{tanpaLokasi}</p>}
           {isi.catatan.map((c) => (
