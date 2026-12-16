@@ -72,12 +72,21 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
   const rapi = rapikanJalur(jalur);
   return AKAR_PORTAL_GURU.some((akar) => diBawah(rapi, akar));
 };
-/** Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, dan Presensi. Halaman lain berisi lama. */
+/**
+ * Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, dan Pengumuman (daftar serta
+ * rincian). Halaman lain berisi lama.
+ */
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
-  AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, AKAR_GURU_ARSIP,
+  AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, `${AKAR_GURU}/pengumuman`, AKAR_GURU_ARSIP,
   AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`,
 ]);
-export const pakaiIsiDesainGuru = (jalur) => RUTE_ISI_DESAIN_GURU.includes(rapikanJalur(jalur));
+/** Rincian pengumuman guru: satu ruas id di bawah daftar, tanpa rute lebih dalam. */
+const RINCIAN_PENGUMUMAN_GURU = `${AKAR_GURU}/pengumuman/`;
+export const pakaiIsiDesainGuru = (jalur) => {
+  const rapi = rapikanJalur(jalur);
+  if (RUTE_ISI_DESAIN_GURU.includes(rapi)) return true;
+  return rapi.startsWith(RINCIAN_PENGUMUMAN_GURU) && !rapi.slice(RINCIAN_PENGUMUMAN_GURU.length).includes('/');
+};
 
 /**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit

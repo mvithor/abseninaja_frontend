@@ -1,7 +1,11 @@
 import { useSelector } from 'react-redux';
-import { Box, Card, CardContent, Typography } from '@mui/material';
-import PageContainer from 'src/components/container/PageContainer';
-import { DaftarPengumuman } from 'src/apps/pengumuman/TampilanPengumuman';
+import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
+import 'src/apps/kepala-sekolah/desain/kx.css';
+import 'src/apps/kepala-sekolah/desain/kx2.css';
+import 'src/apps/kepala-sekolah/desain/ph.css';
+import 'src/apps/guru-sekolah/desain/guru.css';
+import 'src/apps/guru-sekolah/pengumuman/pengumuman.css';
+import { DaftarGuru } from 'src/apps/guru-sekolah/pengumuman/PengumumanGuru';
 import { HALAMAN_PENGUMUMAN } from 'src/apps/pengumuman/dataPengumuman';
 import useHalamanUrl from 'src/apps/pengumuman/useHalamanUrl';
 import { useDaftarPengumuman } from 'src/apps/pengumuman/usePengumuman';
@@ -11,17 +15,17 @@ const PengumumanPage = () => {
   const [halaman, setHalaman] = useHalamanUrl();
   const q = useDaftarPengumuman('guru', halaman);
   return (
-    <PageContainer title="Pengumuman" description="Pengumuman resmi dari sekolah">
-      <Box component="header" sx={{ mb: 2.5 }}>
-        <Typography component="h1" variant="h4" fontWeight={700}>Pengumuman</Typography>
-        <Typography variant="body2" color="text.secondary">Pengumuman resmi dari sekolah.</Typography>
-      </Box>
-      <Card>
-        <CardContent>
-          <DaftarPengumuman query={q} halaman={halaman} onHalaman={setHalaman} dasar={HALAMAN_PENGUMUMAN.guru} timeZone={timeZone} />
-        </CardContent>
-      </Card>
-    </PageContainer>
+    <HalamanKepsek judul="Pengumuman" keterangan="Pengumuman resmi dari sekolah">
+      <div className="ct kx">
+        <div className="kepala">
+          <div>
+            <h1 className="ju">Pengumuman</h1>
+            <div className="kx-sub"><span>Pengumuman resmi dari sekolah.</span></div>
+          </div>
+        </div>
+        <DaftarGuru query={q} halaman={halaman} onHalaman={setHalaman} dasar={HALAMAN_PENGUMUMAN.guru} timeZone={timeZone} />
+      </div>
+    </HalamanKepsek>
   );
 };
 

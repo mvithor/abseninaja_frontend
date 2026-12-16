@@ -1,5 +1,5 @@
 // Portal guru sekolah memakai kerangka admin sekolah: penentuan kerangka, penyaring isi berdesain, susunan menu, dan
-// tanpa panggilan admin. Halaman LAD, Pengumuman, dan Laporan Kalender tetap berisi lama.
+// tanpa panggilan admin. Halaman LAD dan Laporan Kalender tetap berisi lama.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
@@ -45,12 +45,15 @@ describe('penentuan kerangka', () => {
     }
   });
 
-  it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, dan Presensi', () => {
-    for (const jalur of [GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`]) {
+  it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, Presensi, dan Pengumuman', () => {
+    for (const jalur of [
+      GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`,
+      `${GURU}/pengumuman`, `${GURU}/pengumuman/12`,
+    ]) {
       assert.equal(pakaiIsiDesainGuru(jalur), true, jalur);
     }
     for (const jalur of [
-      `${GURU}/laporan-kalender`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`, `${GURU}/perangkat-ajar/lain`, `${GURU}/arsip/lain`,
+      `${GURU}/laporan-kalender`, `${GURU}/pengumuman/12/lain`, `${GURU}/perangkat-ajar/lain`, `${GURU}/arsip/lain`,
       LAD, `${LAD}/kelas/3`, `${LAD}/profil`, `${PRESENSI}/lain`, '/dashboard/kepala-sekolah', `${ARSIP}/lain`,
     ]) {
       assert.equal(pakaiIsiDesainGuru(jalur), false, jalur);
@@ -251,7 +254,8 @@ describe('kerangka guru', () => {
   it('isi bertema admin dan berlatar kertas hanya di halaman berdesain; lainnya tampil seperti semula', () => {
     for (const [jalur, desain] of [
       [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true], [PRESENSI, true], [`${PRESENSI}/riwayat`, true],
-      [`${GURU}/laporan-kalender`, false], [`${GURU}/pengumuman`, false], [LAD, false], [`${LAD}/profil`, false],
+      [`${GURU}/pengumuman`, true], [`${GURU}/pengumuman/12`, true],
+      [`${GURU}/laporan-kalender`, false], [LAD, false], [`${LAD}/profil`, false],
     ]) {
       const { utama, isi } = gambar(jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
@@ -288,7 +292,8 @@ describe('kerangka guru', () => {
     const wadah = (jalur) => cariNama(gambar(jalur).isi.props.children, 'Container').props.sx;
     const tema = { breakpoints: { values: { xl: 1536 } }, typography: {}, admin: { warna: {} } };
     assert.equal(wadah(`${GURU}/perangkat-ajar`)(tema).padding, '32px 32px 48px !important');
-    assert.deepEqual(wadah(`${GURU}/pengumuman`), { maxWidth: 'lg', marginTop: '5px' });
+    assert.equal(wadah(`${GURU}/pengumuman/12`)(tema).padding, '32px 32px 48px !important');
+    assert.deepEqual(wadah(`${GURU}/laporan-kalender`), { maxWidth: 'lg', marginTop: '5px' });
   });
 });
 
