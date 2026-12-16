@@ -132,6 +132,14 @@ export function susunBeda({ konflik, jamIds, daftar, murid, draf, peta, keJam = 
   return [...hasil.values()];
 }
 
+/** Nilai tiap jam bila status atau catatan murid tidak sama di semua jam; '' bila sama. */
+export function rincianJam(m, peta, keJam) {
+  const baris = m.baris ?? [];
+  const nilai = baris.map((b) => teksNilai(namaStatusId(b.statusId, peta), b.catatan));
+  if (new Set(nilai).size < 2) return '';
+  return baris.map((b, i) => `jam ke ${keJam(b.jam)}: ${nilai[i]}`).join('; ');
+}
+
 /**
  * Murid tidak hadir pada jam sasaran jurnal, menurut baris absensi jam itu (bukan jam pertama blok). null bila jam itu
  * belum punya baris sama sekali.
@@ -221,7 +229,7 @@ export function selisihServer(lama, baru, draf, peta, keJam) {
       const statusBeda = Boolean(d.label)
         && (!a || !b || a.id !== b.id || String(a.statusId) !== String(b.statusId) || a.terkunci !== b.terkunci)
         && (!b || b.terkunci || String(b.statusId) !== String(peta.id[d.label]));
-      const catatanBeda = d.catatan !== undefined && Boolean(a) && Boolean(b) && a.catatan !== b.catatan
+      const catatanBeda = d.catatan !== undefined && Boolean(b) && (!a || a.catatan !== b.catatan)
         && String(b.catatan).trim() !== d.catatan.trim();
       if (!statusBeda && !catatanBeda) return;
       const tulis = (x) => (x ? teksNilai(namaStatusId(x.statusId, peta), catatanBeda ? x.catatan : '') : '-');

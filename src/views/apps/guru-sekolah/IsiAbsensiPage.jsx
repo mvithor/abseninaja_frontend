@@ -81,7 +81,8 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
   const [tersimpan, setTersimpan] = useState(terisiAwal);
   const [jurnalBaru, setJurnalBaru] = useState({});
   const [sasaran, setSasaran] = useState(() => ({ jadwal_pelajaran_id: blok.id, apply_block: true }));
-  const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && !blok.jurnal_sudah_diisi ? 'jurnal' : 'absensi'));
+  const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisa));
+  const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && jurnalKurang ? 'jurnal' : 'absensi'));
   const [pilihanSasaran, setPilihanSasaran] = useState(null);
   const [kabar, setKabar] = useState('');
   const alasan = alasanKunci ?? (() => kunci);
@@ -104,7 +105,9 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
   const rencana = sasaranJurnalSesi({
     blok, jamIds: blok.jadwal_ids, jam, baru: jurnalBaru, sasaran, terisi: terisiJam,
   });
-  const tujuan = rencana.daftar.find((t) => t.kunci === pilihanSasaran) ?? rencana.daftar[0] ?? null;
+  // Bawaan: jam yang belum berjurnal, supaya "Lengkapi jurnal" tidak membuka jurnal jam lain.
+  const tujuan = rencana.daftar.find((t) => t.kunci === pilihanSasaran)
+    ?? rencana.daftar.find((t) => !t.jurnalId) ?? rencana.daftar[0] ?? null;
   const jurnalId = tujuan?.jurnalId ?? null;
   const jurnalTerbuka = rencana.daftar.some((t) => t.jurnalId)
     || (bolehIsiBlok(blok) && (tersimpan || tanpaMurid) && rencana.daftar.length > 0);
@@ -115,6 +118,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
       setJurnalBaru((lama) => ({
         ...lama, ...Object.fromEntries(baris.filter((b) => b.id).map((b) => [b.jadwal_pelajaran_id ?? blok.id, b.id])),
       }));
+      if (baris[0]?.jadwal_pelajaran_id) setPilihanSasaran(baris[0].jadwal_pelajaran_id);
       setKabar('');
       onMuatJadwal();
     },

@@ -8,7 +8,7 @@ import IkonGuru from 'src/apps/guru-sekolah/desain/IkonGuru';
 import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
 import {
-  NAMA_STATUS, STATUS_PILIH, belumDipilih, catatanMurid, pilihanMurid, ringkasan,
+  NAMA_STATUS, STATUS_PILIH, belumDipilih, catatanMurid, pilihanMurid, rincianJam, ringkasan,
 } from './aturanAbsensi.js';
 import { uraiGalat } from './galatIsi.js';
 import PesanSimpan from './PesanSimpan';
@@ -102,6 +102,7 @@ const PanelAbsensi = ({ a }) => {
               const label = pilihanMurid(m, a.draf, a.peta);
               const catatan = catatanMurid(m, a.draf);
               const lain = !label && !belumDipilih(m, a.draf) ? a.peta.nama[String(m.statusId)] : null;
+              const perJam = masuk ? '' : rincianJam(m, a.peta, keJam);
               return (
                 <li key={m.id}>
                   <div className="ia-nm">
@@ -134,6 +135,7 @@ const PanelAbsensi = ({ a }) => {
                     />
                   )}
                   {m.terkunci && catatan && <p className="ia-ket">{catatan}</p>}
+                  {perJam && <p className="ia-ket">{`${perJam}.${m.terkunci || bacaSaja ? '' : ' Mengubah di sini mengganti semua jam.'}`}</p>}
                 </li>
               );
             })}

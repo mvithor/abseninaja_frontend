@@ -161,3 +161,15 @@ describe('Hadir ditulis dengan id Hadir', () => {
     assert.deepEqual(rencanaUbah(murid, { a: { label: 'H' } }, peta).entries, [{ absensi_mapel_id: 'm', status_kehadiran_id: 5 }]);
   });
 });
+
+describe('baris yang belum pernah dilihat guru', () => {
+  const peta = petaStatus([{ id: 1, nama_status: 'Hadir' }, { id: 2, nama_status: 'Izin' }, { id: 3, nama_status: 'Sakit' }, { id: 9, nama_status: 'Alpa' }]);
+  const blokDari = (...jam) => susunBlok(['j1', 'j2'], jam.map((c, i) => ({
+    data: c === null ? [] : [{ siswa_id: 'a', absensi_mapel_id: `m${i}`, status_kehadiran_id: 1, catatan: c }],
+  })));
+
+  it('catatan tidak ditulis ke baris baru tanpa persetujuan', () => {
+    const selisih = selisihServer(blokDari('', null), blokDari('', 'dari ponsel'), { a: { catatan: 'dari web' } }, peta, (j) => j);
+    assert.deepEqual(selisih.map((x) => x.jam.map((j) => j.ke)), [['j2']]);
+  });
+});

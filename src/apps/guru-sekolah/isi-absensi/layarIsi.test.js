@@ -199,4 +199,13 @@ describe('PanelAbsensi', () => {
     assert.match(teksPohon(pohon), /Jam ke 2 belum berisi absensi.*aplikasi ponsel/);
     assert.doesNotMatch(teksPohon(gambar(await dasar({ mode: 'ubah', jamIds: ['j1'], murid }))), /belum berisi/);
   });
+
+  it('nilai dan catatan yang berbeda antar jam ditampilkan sebelum diganti', async () => {
+    const baris = (jam, statusId, catatan) => ({ jam, id: `m-${jam}`, statusId, catatan, terkunci: false });
+    const murid = [{ id: 'a', nama: 'Murid A', statusId: 1, catatan: 'pagi', terkunci: false, berbedaAntarJam: false, baris: [baris('j1', 1, 'pagi'), baris('j2', 1, 'surat dokter')] }];
+    const pohon = gambar(await dasar({ mode: 'ubah', jamIds: ['j1', 'j2'], murid }));
+    assert.match(teksPohon(pohon), /jam ke 1: Hadir, catatan: pagi; jam ke 2: Hadir, catatan: surat dokter\. Mengubah di sini mengganti semua jam\./);
+    const sama = [{ ...murid[0], baris: [baris('j1', 1, 'pagi'), baris('j2', 1, 'pagi')] }];
+    assert.doesNotMatch(teksPohon(gambar(await dasar({ mode: 'ubah', jamIds: ['j1', 'j2'], murid: sama }))), /mengganti semua jam/);
+  });
 });
