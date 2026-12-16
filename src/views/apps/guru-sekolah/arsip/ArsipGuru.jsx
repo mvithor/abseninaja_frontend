@@ -2,9 +2,11 @@
 // perangkat ajar). Dipakai portal Guru dan portal Guru Arsip. Tiga GET awal tanpa parameter; tidak ada permintaan per
 // baris. Belum ada di backend dan sengaja tidak ditampilkan: pilih banyak dan "Unduh semua (ZIP)" (K10), tag "Berjalan".
 import { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import PdfPreviewDialog from 'src/components/perangkat-ajar/PdfPreviewDialog';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/pg.css';
@@ -18,10 +20,12 @@ import ToolbarArsip from 'src/apps/guru-sekolah/arsip/ToolbarArsip';
 import {
   cacahBelumTersedia, hitungJenis, kelompokSemester, parameterUnduh, saringUnit,
 } from 'src/apps/guru-sekolah/arsip/arsipGuru';
+import { jalurBerkasArsipPerangkat, namaCadanganPerangkat } from 'src/apps/guru-sekolah/arsip/arsipPerangkat';
 import { labelTahun } from 'src/apps/guru-sekolah/arsip/tahunArsip';
 import useArsipGuru from 'src/apps/guru-sekolah/arsip/useArsipGuru';
 import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
 import useUnduhArsip from 'src/apps/guru-sekolah/arsip/useUnduhArsip';
+import useUnduhPerangkat from 'src/apps/guru-sekolah/arsip/useUnduhPerangkat';
 
 const JUDUL = 'Arsip';
 const SUB = 'Unduh rekap jurnal, absensi, dan nilai, serta perangkat ajar yang pernah diunggah.';
@@ -54,8 +58,19 @@ const CatatanTahunLalu = ({ nama }) => (
 const NAMA_SUMBER = Object.freeze({ rekap: 'Rekap kelas', ekskul: 'Rekap ekskul', perangkat: 'Perangkat ajar' });
 
 const ArsipGuru = () => {
+  const userId = useSelector((state) => state.user.userId);
   const arsip = useArsipGuru();
   const unduh = useUnduhArsip();
+  const unduhPerangkat = useUnduhPerangkat(userId);
+  // Pratinjau milik satu akun: ganti akun menutupnya.
+  const [pratinjau, setPratinjau] = useState(null);
+  const pratinjauKini = pratinjau?.pemilik === userId ? pratinjau : null;
+  const lihat = (d) => setPratinjau({
+    pemilik: userId,
+    fileUrl: jalurBerkasArsipPerangkat(d.dokumen_id, d.versi, 'pdf'),
+    judul: [d.jenis, [d.mapel, d.kelas].filter((x) => x !== '-').join(' ')].filter(Boolean).join(' · '),
+    namaFile: namaCadanganPerangkat(d, 'pdf'),
+  });
   const { memuat, tahun, tahunId, namaTahun, sumber, unit } = arsip;
   const [f, setF] = useState('semua');
   const [sm, setSm] = useState('semua');
@@ -64,6 +79,8 @@ const ArsipGuru = () => {
   const aturUlang = () => { setF('semua'); setSm('semua'); setQ(''); };
   const pilihTahun = (id) => {
     unduh.batalkan();
+    unduhPerangkat.batalkan();
+    setPratinjau(null);
     aturUlang();
     setTampilBelum(false);
     arsip.pilihTahun(id);
@@ -100,14 +117,14 @@ const ArsipGuru = () => {
         />
       </section>
     );
-  } else if (!tahun.length) {
+  } else if (!tahun.length && !galatSumber.length) {
     isi = <Kosong judul="Belum ada arsip" teks="Arsip muncul setelah ada penugasan mengajar, ekskul, atau perangkat ajar yang diunggah." />;
   } else if (!unit.length && !galatSumber.length) {
     isi = <Kosong judul="Belum ada berkas" teks="Tidak ada berkas pada tahun ajaran ini." />;
   } else {
     isi = (
       <div className="ga-pg">
-        {!aktif && <CatatanTahunLalu nama={namaTahun} />}
+        {tahunId && !aktif && <CatatanTahunLalu nama={namaTahun} />}
         {galatSumber.length > 0 && (
           <div className="gp-note" role="alert">
             <IkonGuru nama="alt" s={20} />
@@ -125,42 +142,48 @@ const ArsipGuru = () => {
             <p>{`Unduhan dijeda, aktif lagi dalam ${unduh.sisaJeda} detik.`}</p>
           </div>
         )}
-        {unduh.galat && (
-          <div className="gp-note" role="alert">
+        {[unduh, unduhPerangkat].map((u, i) => u.galat && (
+          <div className="gp-note" role="alert" key={i === 0 ? 'rekap' : 'perangkat'}>
             <IkonGuru nama="alt" s={20} />
-            <p>{unduh.galat.pesan}</p>
-            <button type="button" className="kx-lk" onClick={unduh.tutupGalat}>Tutup</button>
+            <p>{u.galat.pesan}</p>
+            <button type="button" className="kx-lk" onClick={u.tutupGalat}>Tutup</button>
           </div>
-        )}
-        <ToolbarArsip f={f} onUbahF={setF} sm={sm} onUbahSm={setSm} q={q} onUbahQ={setQ} jumlah={jumlah} />
-        <div className="ga-l">
-          {tampil.length === 0 ? (
-            <Kosong
-              judul="Tidak ada berkas yang cocok"
-              teks="Ubah kata kunci atau pilihan di atas."
-              aksi={<button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang</button>}
-            />
-          ) : (
-            <>
-              {jumlahBelum > 0 && (
-                <div className="ga-top">
-                  <button type="button" className="kx-lk" aria-pressed={tampilBelum} onClick={() => setTampilBelum((b) => !b)}>
-                    {`${tampilBelum ? 'Sembunyikan' : 'Tampilkan'} ${jumlahBelum} berkas yang belum tersedia`}
-                  </button>
-                </div>
-              )}
-              {kelompok.map((k) => (
-                <KartuSemester
-                  key={k.id}
-                  kelompok={k}
-                  berjalan={unduh.berjalan}
-                  dikunci={unduh.dikunci}
-                  onUnduh={(u) => unduh.unduh(parameterUnduh(u))}
+        ))}
+        {/* Tanpa satu berkas pun (sumber lain galat): cukup catatan di atas, tanpa penyaring dan daftar kosong. */}
+        {unit.length > 0 && (
+          <>
+            <ToolbarArsip f={f} onUbahF={setF} sm={sm} onUbahSm={setSm} q={q} onUbahQ={setQ} jumlah={jumlah} />
+            <div className="ga-l">
+              {tampil.length === 0 ? (
+                <Kosong
+                  judul="Tidak ada berkas yang cocok"
+                  teks="Ubah kata kunci atau pilihan di atas."
+                  aksi={<button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang</button>}
                 />
-              ))}
-            </>
-          )}
-        </div>
+              ) : (
+                <>
+                  {jumlahBelum > 0 && (
+                    <div className="ga-top">
+                      <button type="button" className="kx-lk" aria-pressed={tampilBelum} onClick={() => setTampilBelum((b) => !b)}>
+                        {`${tampilBelum ? 'Sembunyikan' : 'Tampilkan'} ${jumlahBelum} berkas yang belum tersedia`}
+                      </button>
+                    </div>
+                  )}
+                  {kelompok.map((k) => (
+                    <KartuSemester
+                      key={k.id}
+                      kelompok={k}
+                      berjalan={unduh.berjalan}
+                      dikunci={unduh.dikunci}
+                      onUnduh={(u) => unduh.unduh(parameterUnduh(u))}
+                      perangkat={{ berjalan: unduhPerangkat.berjalan, unduh: unduhPerangkat.unduh, lihat }}
+                    />
+                  ))}
+                </>
+              )}
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -183,6 +206,13 @@ const ArsipGuru = () => {
         </div>
         {isi}
       </div>
+      <PdfPreviewDialog
+        open={Boolean(pratinjauKini)}
+        onClose={() => setPratinjau(null)}
+        fileUrl={pratinjauKini?.fileUrl}
+        judul={pratinjauKini?.judul}
+        namaFile={pratinjauKini?.namaFile}
+      />
     </HalamanKepsek>
   );
 };

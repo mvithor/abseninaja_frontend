@@ -134,6 +134,17 @@ describe('Arsip guru: galat', () => {
     assert.match(teks, /Layanan sedang sibuk/);
   });
 
+  it('satu sumber gagal dan sumber lain tanpa berkas: galatnya tampil, bukan "Belum ada arsip"', () => {
+    const galat = { jenis: 'sibuk', pesan: 'Layanan sedang sibuk. Coba lagi dalam 30 detik.', detik: 30, bisaCobaLagi: true };
+    const r = render(arsipDasar({
+      tahun: [], tahunId: null, namaTahun: '', unit: [], sumber: { rekap: SIAP(), ekskul: SIAP(), perangkat: GALAT(galat) },
+    }));
+    assert.equal(r.semua('Kosong').length, 0);
+    assert.match(teksPohon(r.catatan()[0]), /Perangkat ajar belum bisa dimuat/);
+    assert.equal(r.semua('CatatanTahunLalu').length, 0, 'tanpa tahun tidak ada catatan tahun berakhir');
+    assert.equal(r.semua('ToolbarArsip').length, 0, 'tanpa berkas tidak ada penyaring');
+  });
+
   it('galat umum: tombol coba lagi memanggil ulang', () => {
     let dipanggil = 0;
     const galat = { jenis: 'umum', pesan: 'Arsip gagal dimuat. Coba lagi beberapa saat lagi.', bisaCobaLagi: true };

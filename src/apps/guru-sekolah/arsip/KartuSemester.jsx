@@ -9,12 +9,21 @@ import BarisPaket from './BarisPaket';
 
 export const BATAS_BARIS = 8;
 
-const KartuSemester = ({ kelompok, jumlahJenis, berjalan = null, dikunci = false, onUnduh }) => {
+const KartuSemester = ({ kelompok, jumlahJenis, berjalan = null, dikunci = false, onUnduh, perangkat = {} }) => {
   const [semua, setSemua] = useState(false);
   const tampil = semua ? kelompok.baris : kelompok.baris.slice(0, BATAS_BARIS);
   const idJudul = `ga-sm-${kelompok.id}`;
   const baris = (u) => (u.t === 'p'
-    ? <BarisPaket key={u.kunci} paket={u} jumlahJenis={jumlahJenis} />
+    ? (
+      <BarisPaket
+        key={u.kunci}
+        paket={u}
+        jumlahJenis={jumlahJenis}
+        berjalan={perangkat.berjalan}
+        onUnduh={perangkat.unduh}
+        onLihat={perangkat.lihat}
+      />
+    )
     : <BarisBerkas key={u.kunci} unit={u} sedang={berjalan === u.kunci} dikunci={dikunci} onUnduh={onUnduh} />);
   return (
     <section className="kt ga-card" aria-labelledby={idJudul}>
@@ -49,6 +58,8 @@ KartuSemester.propTypes = {
   berjalan: PropTypes.string,
   dikunci: PropTypes.bool,
   onUnduh: PropTypes.func,
+  // Unduhan dan pratinjau perangkat ajar: pembatasnya terpisah dari rekap (rute perangkat tanpa pembatas laju).
+  perangkat: PropTypes.shape({ berjalan: PropTypes.string, unduh: PropTypes.func, lihat: PropTypes.func }),
 };
 
 export default KartuSemester;

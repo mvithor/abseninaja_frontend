@@ -43,12 +43,20 @@
 .kp .ga-sub .nm{font:600 14px/1.4 'Open Sans',sans-serif;color:var(--t9);min-width:0}
 .kp .ga-sub .ga-ac{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 /* Tambahan di luar rancangan: status (kamus bersama) dan versi di samping nama dokumen, atas permintaan butir 3. */
-.kp .ga-sub .nm{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-.kp .ga-sub .nm small{font:400 14px/1.4 'Open Sans',sans-serif;color:var(--t5)}
+.kp .ga-sub .nm{display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}
+.kp .ga-sub .nm small{font:400 13px/18px 'Open Sans',sans-serif;color:var(--t5)}
+.kp .ga-sub .nm>small{flex-basis:100%}
+.kp .ga-lihat{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kp .ga-lihat::after{content:"";position:absolute;inset:-9px}
+.kp .ga-lihat svg{flex:0 0 auto;color:var(--m700)}
+.kp .ga-lihat:hover{text-decoration:underline;color:var(--m700)}
+.kp .ga-lihat:focus-visible{outline:2px solid var(--m500);outline-offset:2px}
+.kp .ga-nihil{font-size:14px;color:var(--t5)}
 @media (max-width:720px){
  .kp .ga-tool .pg-q{flex-basis:100%}
  .kp .ga-ctl{flex:1 1 100%}
  .kp .ga-ctl .kx-seg{flex:1 1 100%}
+ .kp .ga-top>.kx-lk{margin-left:0}
  .kp .ga-hd{padding:16px}
  .kp .ga-lr,.kp .ga-lr.pk{grid-template-columns:minmax(0,1fr);row-gap:8px;padding:12px 16px}
  .kp .ga-lr>.gr-ti{display:none}

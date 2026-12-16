@@ -1,11 +1,79 @@
 // Satu paket perangkat ajar (rancangan gaRowP): per semester, mapel, dan kelas, dengan daftar dokumen yang dapat dibuka.
+// Tiap dokumen membawa status (kamus bersama), versi, ukuran, unduhan PDF dan Word, serta lihat PDF lewat nama dokumen.
 // Tombol "Unduh semua (ZIP)" dan kotak centang belum ada di backend, jadi tidak dipasang.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
+import TagGuru from '../desain/TagGuru';
 import { ringkasPaket } from './arsipGuru';
+import {
+  formatTersedia, kunciUnduhPerangkat, sasaranDokumen, tampilanStatusArsip, ukuranTerbaca,
+} from './arsipPerangkat';
 
-const BarisPaket = ({ paket, jumlahJenis }) => {
+// "PDF 209 KB"; ukuran yang tidak terbaca tidak meninggalkan label format yang menggantung.
+const teksUkuran = (dokumen, format) => {
+  const besar = ukuranTerbaca(dokumen[format.kunci]);
+  return besar ? `${format.label} ${besar}` : null;
+};
+
+const BarisDokumen = ({ dokumen, berjalan = null, onUnduh, onLihat }) => {
+  const format = formatTersedia(dokumen);
+  const status = tampilanStatusArsip(dokumen.status);
+  const sasaran = sasaranDokumen(dokumen);
+  const rincian = [
+    dokumen.versi ? `Versi ${dokumen.versi}` : 'Belum ada versi terkirim',
+    ...format.map((f) => teksUkuran(dokumen, f)),
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <li>
+      <span className="nm">
+        {format.some((f) => f.kunci === 'pdf') ? (
+          <button type="button" className="ga-lihat" title="Lihat PDF" aria-label={`Lihat PDF ${sasaran}`} onClick={() => onLihat(dokumen)}>
+            {dokumen.jenis}<IkonGuru nama="eye" s={16} w={1.8} />
+          </button>
+        ) : <span>{dokumen.jenis}</span>}
+        {status && <TagGuru nada={status.nada} ikon={status.ikon} teks={status.teks} />}
+        <small>{rincian}</small>
+      </span>
+      <span className="ga-ac">
+        {format.map((f) => {
+          // Yang berjalan tidak di-`disabled` supaya fokus papan ketik tetap; klik ulang ditolak di hook.
+          const sedang = berjalan === kunciUnduhPerangkat(dokumen, f.kunci);
+          return (
+            <button
+              key={f.kunci}
+              type="button"
+              className="ga-mn"
+              data-unduh={f.kunci}
+              title={teksUkuran(dokumen, f)?.replace(' ', ', ') ?? f.label}
+              aria-label={`${sedang ? 'Mengunduh' : 'Unduh'} ${f.label} ${sasaran}`}
+              aria-disabled={sedang || undefined}
+              disabled={Boolean(berjalan) && !sedang}
+              onClick={() => onUnduh(dokumen, f.kunci)}
+            >
+              {sedang ? <span className="spin" aria-hidden="true" /> : <IkonGuru nama="dl" s={16} w={2} />}
+              {f.label}
+            </button>
+          );
+        })}
+        {format.length === 0 && <span className="ga-nihil">Belum ada berkas</span>}
+      </span>
+    </li>
+  );
+};
+
+BarisDokumen.propTypes = {
+  dokumen: PropTypes.shape({
+    dokumen_id: PropTypes.string.isRequired, jenis: PropTypes.string.isRequired, status: PropTypes.string,
+    versi: PropTypes.number,
+  }).isRequired,
+  berjalan: PropTypes.string,
+  onUnduh: PropTypes.func,
+  onLihat: PropTypes.func,
+};
+
+const BarisPaket = ({ paket, jumlahJenis, berjalan = null, onUnduh, onLihat }) => {
   const [buka, setBuka] = useState(false);
   const idSub = `sub-${paket.kunci}`;
   return (
@@ -28,7 +96,7 @@ const BarisPaket = ({ paket, jumlahJenis }) => {
       {buka && (
         <ul className="ga-sub" id={idSub}>
           {paket.dokumen.map((d) => (
-            <li key={d.dokumen_id}><span className="nm">{d.jenis}</span></li>
+            <BarisDokumen key={d.dokumen_id} dokumen={d} berjalan={berjalan} onUnduh={onUnduh} onLihat={onLihat} />
           ))}
         </ul>
       )}
@@ -42,6 +110,9 @@ BarisPaket.propTypes = {
     jumlahWord: PropTypes.number.isRequired, dokumen: PropTypes.array.isRequired,
   }).isRequired,
   jumlahJenis: PropTypes.number,
+  berjalan: PropTypes.string,
+  onUnduh: PropTypes.func,
+  onLihat: PropTypes.func,
 };
 
 export default BarisPaket;

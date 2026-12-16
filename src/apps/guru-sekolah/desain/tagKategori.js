@@ -1,5 +1,5 @@
 // Rupa kategori dokumen pada rancangan: nada tag (ph-tg), ikon, dan kelas sel matriks. Label dari kamus statusGuru.
-import { KATEGORI } from 'src/components/perangkat-ajar/statusGuru';
+import { KATEGORI } from '../../../components/perangkat-ajar/statusGuru.js';
 
 export const RUPA = Object.freeze({
   [KATEGORI.DISETUJUI]: { nada: 'm', ikon: 'chk', sel: 'dis', pola: 'var(--m600)' },
