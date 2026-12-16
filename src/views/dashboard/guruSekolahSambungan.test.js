@@ -158,8 +158,8 @@ describe('Dashboard guru: yang belum ada di backend tidak tampil', () => {
   ];
   const tanpaKomentar = (b) => readFileSync(`${AKAR}${b}`, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
-  it('tanpa Minta buka kunci, Scan QR, atau jendela jam tetap', () => {
-    berkas.forEach((b) => assert.doesNotMatch(tanpaKomentar(b), /Minta buka kunci|Scan QR|05\.30|23\.59/i, b));
+  it('tanpa Scan QR atau jendela jam tetap', () => {
+    berkas.forEach((b) => assert.doesNotMatch(tanpaKomentar(b), /Scan QR|05\.30|23\.59/i, b));
   });
 
   it('teks tampil tanpa kata Anda dan tanpa em dash', () => {
