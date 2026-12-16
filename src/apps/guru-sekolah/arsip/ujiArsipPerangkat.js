@@ -1,7 +1,7 @@
-// Alat uji bagian "Perangkat ajar" Arsip guru (28.11). Hanya dipakai berkas `*.test.js`.
-// Yang dipakai sungguhan: komponen, QueryObserver TanStack, pembantu unduh, dan penyimpan sesi.
+// Alat uji perangkat ajar pada Arsip guru (28.11). Hanya dipakai berkas `*.test.js`.
+// Yang dipakai sungguhan: halaman, hook data dan unduhan, QueryObserver TanStack, pembantu unduh, dan penyimpan sesi.
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 
 export const URL_DAFTAR = '/api/v1/guru/perangkat-ajar/arsip';
 export const TA_AKTIF = '1d2c3b4a-5555-4c88-9d99-000000000005';
@@ -54,8 +54,10 @@ export const daftar = (lain = {}) => ({
   data: { tahun_ajaran: TAHUN, dipilih: TA_AKTIF, dokumen: [KKTP, PROTA, MODUL], ...lain },
 });
 
+export const URL_REKAP = '/api/v1/guru/arsip/rekap';
+export const URL_EKSKUL = '/api/v1/guru/arsip/ekskul';
+
 export const muatPerangkat = () => muatModulUji({
-  perangkat: 'src/apps/guru-sekolah/arsip/PerangkatArsip.jsx',
   halaman: 'src/views/apps/guru-sekolah/arsip/ArsipGuru.jsx',
   sesi: 'src/utils/hasilTidakPasti.js',
 }, {
@@ -64,33 +66,38 @@ export const muatPerangkat = () => muatModulUji({
   },
 });
 
-// Komponen lokal tanpa hook diperluas supaya tombol di dalam kartu ikut terbaca.
-const LOKAL = new Set(['KartuPerangkat', 'Kosong']);
-const perluas = (nilai) => {
-  if (Array.isArray(nilai)) return nilai.map(perluas);
-  if (!nilai || typeof nilai !== 'object' || !nilai.$$typeof) return nilai;
-  if (LOKAL.has(namaElemen(nilai))) return perluas(nilai.type(nilai.props));
-  const props = Object.fromEntries(Object.entries(nilai.props ?? {}).map(([k, v]) => [k, perluas(v)]));
-  return { ...nilai, props };
-};
+const rekapKosong = { data: { tahun_ajaran: [], tahun_ajaran_dipilih: null, data: [] } };
 
-/** Merender bagian Perangkat ajar. `jawab(url, cfg, ke)` mengembalikan respons axios, galat (dilempar), atau janji. */
-export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), userId = 'u-1' } = {}) {
+/**
+ * Merender halaman Arsip beserta kartu semester dan paketnya; semua paket dibuka. `jawab(url, cfg, ke)` hanya menjawab
+ * rute perangkat ajar (daftar dan unduhan); rekap kelas dan ekskul dijawab `rekap` (bawaan: kosong) dan tidak dicatat
+ * di `permintaan`, hanya di `semuaPermintaan`.
+ */
+export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), userId = 'u-1', rekap = () => rekapKosong } = {}) {
   const permintaan = [];
-  let pengamat = null;
+  const semuaPermintaan = [];
+  const pengamat = [];
+  let urut = 0;
   globalThis.__uji = {
     state: { user: { userId } },
     queryClient,
     useQuery: (opsi) => {
-      if (!pengamat) {
-        pengamat = new QueryObserver(queryClient, opsi);
-        pengamat.subscribe(() => {});
+      const i = urut++;
+      if (!pengamat[i]) {
+        pengamat[i] = new QueryObserver(queryClient, opsi);
+        pengamat[i].subscribe(() => {});
       } else {
-        pengamat.setOptions(opsi);
+        pengamat[i].setOptions(opsi);
       }
-      return pengamat.getCurrentResult();
+      return pengamat[i].getCurrentResult();
     },
     get: async (url, cfg) => {
+      semuaPermintaan.push(url);
+      if (url === URL_EKSKUL || url.startsWith(URL_REKAP)) {
+        const balasan = await rekap(url, cfg);
+        if (balasan instanceof Error) throw balasan;
+        return balasan;
+      }
       permintaan.push({ url, cfg });
       const hasil = await jawab(url, cfg, permintaan.length);
       if (hasil instanceof Error) throw hasil;
@@ -98,39 +105,59 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
     },
   };
 
-  const dangkal = renderDangkal(m.perangkat.default);
-  const pohon = () => perluas(dangkal.render());
-  const semua = (nama) => cariSemua(pohon(), (_e, n) => n === nama);
-  // Elemen tema (`theme-elements/Custom*`) ditiru lewat `styled`, jadi dikenali dari `type.name`.
-  const semuaTema = (nama) => cariSemua(pohon(), (e) => e.type?.name === nama);
-  const teks = () => {
-    const kumpulan = [];
-    cariSemua(pohon(), (el) => {
-      const anak = [el.props.children, el.props.label].flat(3).filter((a) => typeof a === 'string' || typeof a === 'number');
-      if (anak.length) kumpulan.push(anak.join(''));
-      return false;
-    });
-    return kumpulan.join(' | ');
+  let isiHalaman;
+  const halaman = renderDangkal(() => { urut = 0; isiHalaman = m.halaman.default(); return isiHalaman; });
+  const pohon = () => { halaman.render(); return isiHalaman; };
+  const cari = (akar, nama) => cariSemua(akar, (_e, n) => n === nama);
+
+  // Anak dirender terpisah (masing-masing menyimpan keadaannya) dengan prop terbaru dari induknya.
+  const anak = new Map();
+  const perluas = (kunci, elemen) => {
+    let ada = anak.get(kunci);
+    if (!ada) {
+      let hasil;
+      const dangkal = renderDangkal((props) => { hasil = elemen.type(props); return hasil; }, elemen.props);
+      ada = { dangkal, ambil: () => hasil };
+      anak.set(kunci, ada);
+    } else {
+      ada.dangkal.render(elemen.props);
+    }
+    return ada.ambil();
   };
+
+  const paket = () => cari(pohon(), 'KartuSemester').flatMap((k) => {
+    const isiKartu = perluas(`kartu:${k.key}`, k);
+    return cari(isiKartu, 'BarisPaket').map((p) => {
+      const kunci = `paket:${p.key}`;
+      let isi = perluas(kunci, p);
+      const buka = cariSemua(isi, (e) => e.props['aria-expanded'] === false)[0];
+      if (buka) { buka.props.onClick(); isi = perluas(kunci, p); }
+      return isi;
+    });
+  });
+  const dokumenTampil = () => cari(paket(), 'BarisDokumen').map((d) => d.type(d.props));
+  const tombol = () => cariSemua(dokumenTampil(), (e) => Boolean(e.props['data-unduh']));
+  // Tombol unduh baris rekap (kelas dan ekskul) pada kartu semester.
+  const tombolRekap = () => cari(pohon(), 'KartuSemester').flatMap((k) => cari(perluas(`kartu:${k.key}`, k), 'BarisBerkas')
+    .flatMap((b) => cariSemua(b.type(b.props), (e) => e.type === 'button')));
+  const catatan = () => cariSemua(pohon(), (e) => typeof e.props.className === 'string'
+    && e.props.className.split(' ').includes('gp-note'));
 
   return {
     permintaan,
+    semuaPermintaan,
     queryClient,
     pohon,
-    semua,
-    teks,
+    paket,
+    dokumenTampil,
+    tombolUnduh: tombol,
+    tombolRekap,
+    catatan,
+    tombolLihat: () => cariSemua(dokumenTampil(), (e) => e.props.title === 'Lihat PDF'),
+    pratinjau: () => cari(pohon(), 'PdfPreviewDialog')[0].props,
+    tahun: () => cari(pohon(), 'Dropdown')[0]?.props ?? null,
+    catatanGalat: () => cariSemua(pohon(), (e) => e.props.role === 'alert' && e.props.className === 'gp-note'),
     gantiAkun: (id) => { globalThis.__uji.state = { user: { userId: id } }; },
-    tombolUnduh: () => semua('Button').filter((b) => b.props['data-unduh']),
-    tombol: (label) => semua('Button').find((b) => teksPohon(b) === label) ?? null,
-    pilihanTahun: () => semuaTema('CustomSelect')[0] ?? null,
-    // Nama aksesibel pemilih: label yang `htmlFor`-nya id pemilih dan `id`-nya `labelId` pemilih.
-    labelTahun: () => {
-      const pilih = semuaTema('CustomSelect')[0];
-      const label = semuaTema('CustomFormLabel')
-        .find((l) => Boolean(pilih?.props?.id && pilih?.props?.labelId)
-          && l.props.htmlFor === pilih.props.id && l.props.id === pilih.props.labelId);
-      return label ? teksPohon(label) : null;
-    },
-    bongkar: dangkal.bongkar,
+    bongkar: () => { halaman.bongkar(); anak.forEach((a) => a.dangkal.bongkar()); },
   };
 }

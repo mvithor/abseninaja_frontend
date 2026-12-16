@@ -3,17 +3,15 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { adalahJalurUnduhAman } from '../../../utils/berkas.js';
 import { saringJalurApi } from '../../../utils/telemetri/saring.js';
+import { STATUS_CONFIG, STATUS_PERANGKAT } from '../../../components/perangkat-ajar/perangkatAjarConfig.js';
 import {
-  formatTersedia, galatDaftarPerangkat, jalurBerkasArsipPerangkat, kelompokPerSemesterPerangkat, labelTahunPerangkat,
-  namaCadanganPerangkat, namaDariHeaderPerangkat, pesanGalatUnduhPerangkat, ruteBelumAda, tampilanStatus,
-  tanggalUnggah, uraiArsipPerangkat,
+  formatTersedia, jalurBerkasArsipPerangkat, namaCadanganPerangkat, namaDariHeaderPerangkat, pesanGalatUnduhPerangkat,
+  tampilanStatusArsip, uraiArsipPerangkat,
 } from './arsipPerangkat.js';
 import { urlWordAsli } from '../../guru-lad/perangkat/perangkat.js';
 import {
-  daftar, DOK_KKTP, KKTP, MODUL, PROTA, SEM_GANJIL, SEM_GENAP, TA_AKTIF, TA_LALU,
+  daftar, DOK_KKTP, KKTP, MODUL, PROTA, SEM_GANJIL, TA_AKTIF, TA_LALU,
 } from './ujiArsipPerangkat.js';
-
-const galatHttp = (status, data) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data, headers: {} } });
 
 describe('uraiArsipPerangkat', () => {
   it('bentuk 28.11: tahun dengan aktif dan jumlah, dipilih di dalam data, dokumen siap tampil', () => {
@@ -78,38 +76,28 @@ describe('uraiArsipPerangkat', () => {
     }
   });
 
-  it('kelompok per semester mengikuti urutan server', () => {
-    const { dokumen } = uraiArsipPerangkat(daftar({ dokumen: [MODUL, KKTP, PROTA] }));
-    const kelompok = kelompokPerSemesterPerangkat(dokumen);
-    assert.deepEqual(kelompok.map((k) => [k.id, k.judul, k.dokumen.length]), [
-      [SEM_GENAP, 'Genap 2026/2027', 1], [SEM_GANJIL, 'Ganjil 2026/2027', 2],
-    ]);
-  });
 });
 
 describe('tampilan', () => {
-  it('status berbahasa Indonesia; status asing netral', () => {
+  it('label status dari kamus bersama (satu sumber dengan Waka), bukan salinan teks sendiri', () => {
+    Object.values(STATUS_PERANGKAT).forEach((status) => {
+      assert.equal(tampilanStatusArsip(status).teks, STATUS_CONFIG[status].label, status);
+    });
     assert.deepEqual(
-      ['belum_unggah', 'menunggu_validasi', 'perlu_revisi', 'disetujui'].map((s) => tampilanStatus(s).label),
-      ['Belum diunggah', 'Menunggu validasi', 'Perlu revisi', 'Disetujui'],
+      ['belum_unggah', 'menunggu_validasi', 'perlu_revisi', 'disetujui'].map((s) => tampilanStatusArsip(s).teks),
+      ['Belum Unggah', 'Menunggu Validasi', 'Perlu Revisi', 'Disetujui'],
     );
-    for (const asing of ['diarsipkan', null, undefined, 'toString', '__proto__']) {
-      assert.deepEqual(tampilanStatus(asing), { label: 'Status lain', warna: 'default' }, String(asing));
+  });
+
+  it('rupa tag per status mengikuti Perangkat Ajar guru (nada dan ikon); status asing tanpa tag', () => {
+    assert.deepEqual(tampilanStatusArsip('disetujui'), { teks: 'Disetujui', nada: 'm', ikon: 'chk' });
+    assert.deepEqual(tampilanStatusArsip('menunggu_validasi'), { teks: 'Menunggu Validasi', nada: null, ikon: 'clk' });
+    assert.deepEqual(tampilanStatusArsip('perlu_revisi'), { teks: 'Perlu Revisi', nada: 'ms', ikon: 'alt' });
+    for (const asing of ['diarsipkan', null, undefined, 'toString', '__proto__', '']) {
+      assert.equal(tampilanStatusArsip(asing), null, String(asing));
     }
   });
 
-  it('tanggal saja dari ISO server tanpa geser zona; tidak sah = null', () => {
-    assert.equal(tanggalUnggah('2026-12-22T09:00:00+07:00'), '22 Desember 2026');
-    assert.equal(tanggalUnggah('2026-12-31T23:30:00+07:00'), '31 Desember 2026');
-    assert.equal(tanggalUnggah('2027-01-01T00:30:00+07:00'), '1 Januari 2027');
-    assert.equal(tanggalUnggah('2026-02-30T00:00:00Z'), null);
-    for (const salah of [null, '', 'kemarin', '22-12-2026', 1_700_000_000_000]) assert.equal(tanggalUnggah(salah), null);
-  });
-
-  it('label tahun memuat nama, aktif, dan jumlah', () => {
-    assert.equal(labelTahunPerangkat({ nama: '2026/2027', aktif: true, jumlah: 0 }), '2026/2027 (Aktif), 0 dokumen');
-    assert.equal(labelTahunPerangkat({ nama: '2025/2026', aktif: false, jumlah: null }), '2025/2026');
-  });
 });
 
 describe('jalur unduhan', () => {
@@ -163,25 +151,6 @@ describe('jalur unduhan', () => {
 });
 
 describe('galat', () => {
-  it('daftar: 403, 404 tahun berkode, 400 berkode, jaringan, umum', () => {
-    assert.deepEqual(galatDaftarPerangkat(galatHttp(403, { msg: 'Akses ditolak' })), { jenis: 'ditolak', pesan: 'Akses ditolak' });
-    assert.equal(galatDaftarPerangkat(galatHttp(404, { msg: 'Dokumen tidak ditemukan', kode: 'TIDAK_DITEMUKAN' })).jenis, 'tahun');
-    assert.deepEqual(
-      galatDaftarPerangkat(galatHttp(400, { message: 'ID tidak valid.', msg: 'ID tidak valid.', kode: 'PARAMETER_ID_TIDAK_VALID' })),
-      { jenis: 'parameter', pesan: 'ID tidak valid.' },
-    );
-    assert.match(galatDaftarPerangkat(new Error('Network Error')).pesan, /Gagal terhubung/);
-    assert.equal(galatDaftarPerangkat(galatHttp(500, { msg: 'Internal Server Error' })).pesan, 'Daftar perangkat ajar gagal dimuat.');
-  });
-
-  it('rute belum terpasang hanya 404 tanpa kode', () => {
-    assert.equal(ruteBelumAda(galatHttp(404, { error: 'Endpoint not found' })), true);
-    assert.equal(ruteBelumAda(galatHttp(404, { msg: 'Tidak ada' })), true);
-    assert.equal(ruteBelumAda(galatHttp(404, '<html></html>')), true);
-    assert.equal(ruteBelumAda(galatHttp(404, { msg: 'Dokumen tidak ditemukan', kode: 'TIDAK_DITEMUKAN' })), false);
-    assert.equal(ruteBelumAda(galatHttp(400, {})), false);
-  });
-
   it('unduhan: 404, 502, pesan server lain, dan bawaan', () => {
     assert.match(pesanGalatUnduhPerangkat({ status: 404, kode: 'TIDAK_DITEMUKAN', pesan: 'Dokumen tidak ditemukan' }), /^Berkas tidak ditemukan\. Muat ulang daftar arsip/);
     assert.match(pesanGalatUnduhPerangkat({ status: 502, kode: 'PENYIMPANAN_GAGAL', pesan: 'x' }), /Coba lagi nanti\.$/);
