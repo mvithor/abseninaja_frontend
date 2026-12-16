@@ -137,3 +137,8 @@
   .kp .kg-r .n{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font-size:15px}
   .kp .kg-r .n::before{content:attr(data-l);color:var(--t5);font-size:14px}
 }
+
+/* Kotak peringkat di tabel peringkat (rancangan .rk). */
+.kp .kg-t-rank .rk{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:var(--kb);color:var(--t7);font:600 13px/1 'Poppins',sans-serif}
+.kp .kg-t-rank .kg-r .cm,.kp .kg-t-rank .kg-r .gb{min-width:0}
+.kp .kg-t-rank .gb .kg-bar{max-width:150px}

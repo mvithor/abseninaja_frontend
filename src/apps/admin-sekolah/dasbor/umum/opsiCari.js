@@ -5,7 +5,8 @@ export const rapikanCari = (teks) => String(teks ?? '').normalize('NFD').replace
 export function saringOpsi(opsi, kata) {
   const cari = rapikanCari(kata);
   if (!cari) return opsi;
-  const cocok = (o) => rapikanCari(o.teks).includes(cari);
+  // `q` = teks pencarian khusus (rancangan: `o.q||o.t`); tanpa itu yang dicocokkan adalah teks yang tampil.
+  const cocok = (o) => rapikanCari(o.q ?? o.teks).includes(cari);
   const kepala = (o) => o.jenis === 'grup' || o.jenis === 'judul';
   return opsi.flatMap((o, i) => {
     if (cocok(o)) return [o];

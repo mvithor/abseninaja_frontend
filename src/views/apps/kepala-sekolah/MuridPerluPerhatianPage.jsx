@@ -1,5 +1,6 @@
-// Murid Perlu Perhatian menurut rancangan: tiga daftar (absen beruntun, absen tinggi, terlambat berulang), satu halaman
-// (25 baris) per panggilan, dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
+// Murid Perlu Perhatian menurut rancangan: lima daftar (absen beruntun, absen tinggi, terlambat berulang, tugas tidak dikumpulkan,
+// nilai di bawah KKTP), masing-masing dimuat hanya saat tabnya aktif, satu halaman
+// (25 baris) per panggilan, panel rincian murid ("Lihat"), dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
 // "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari datang dari ringkasan tanpa
 // nama. Daftar tidak bisa disaring menurut status di server, jadi saringan status rancangan tidak digambar.
 import { useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import {
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
 import {
   BATAS_TANGGAL, JENIS_PERHATIAN, LIMIT_PERHATIAN, uraianPerhatian, PESAN_SEMESTER_BELUM_DIATUR, jenisPerhatianAman, pesanRentang, rentangUntukKirim,
-  bolehHalamanBerikutnya, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
+  bolehHalamanBerikutnya, indikatorPerhatian, semesterBelumDiatur, susunDaftarPerhatian, tanggalTampil,
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import useBuangDaftarBernamaSaatLepas from 'src/apps/kepala-sekolah/useBuangDaftarBernamaSaatLepas';
@@ -28,6 +29,8 @@ import KartuDashboard from 'src/apps/kepala-sekolah/desain/KartuDashboard';
 import RingkasanHitungan from 'src/apps/kepala-sekolah/perhatian/RingkasanHitungan';
 import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
 import CaraMenghitung from 'src/apps/kepala-sekolah/perhatian/CaraMenghitung';
+import RincianMurid from 'src/apps/kepala-sekolah/perhatian/RincianMurid';
+import StatusTindakLanjut from 'src/apps/kepala-sekolah/perhatian/StatusTindakLanjut';
 import KakiDaftar from 'src/views/apps/kepala-sekolah/kinerja-guru/KakiDaftar';
 import { useBarisTampil } from 'src/views/apps/kepala-sekolah/kinerja-guru/useBarisTampil';
 import { susunHitungan, totalMuridUntukHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
@@ -38,20 +41,27 @@ import 'src/apps/kepala-sekolah/desain/ph.css';
 const BANTU_PRIVASI = 'Isi kasus BK tidak ditampilkan di sini. Hanya hitungan.';
 const KOSONG = 'Tidak ada murid pada daftar ini untuk rentang yang dipilih.';
 
-const IKON_JENIS = Object.freeze({ beruntun: 'cal', tinggi: 'chart', terlambat: 'clock' });
-/** Warna lencana rancangan menurut warna status dari aturan. */
-const NADA = Object.freeze({ warning: 'w', info: 'n', success: 'g' });
+const IKON_JENIS = Object.freeze({
+  beruntun: 'cal', tinggi: 'chart', terlambat: 'clock', tugas: 'dok', nilai: 'chart',
+});
 const HARI_PRESET = [7, 14, 30, 60];
 
-const StatusTindakLanjut = ({ baris }) => (
-  <span className="ph-tgw">
-    <span className={`ph-tg ${NADA[baris.statusWarna] ?? 'n'}`}>{baris.statusLabel}</span>
-    {baris.tanggalTindakLanjut && <small>{tanggalTampil(baris.tanggalTindakLanjut)}</small>}
+// Fungsi biasa (bukan komponen): hasilnya satu pohon dengan baris daftar.
+const indikatorMurid = (jenis, baris) => (
+  <span className="ph-ev" role="group" aria-label={`Indikator ${baris.nama}`}>
+    {indikatorPerhatian(jenis, baris).map((s) => (
+      <span className={`ph-ind ${s.aktif ? 'on' : 'off'}`} key={s.label}>
+        <small className="l">{s.label}</small>
+        <b>{s.nilai}{s.satuan && <i>{` ${s.satuan}`}</i>}</b>
+        {s.sub && <small className="isb">{s.sub}</small>}
+        {s.aktif && <em className="hit"><Ikon nama="alc" s={12} w={2} />Memenuhi batas</em>}
+      </span>
+    ))}
   </span>
 );
 
 const TombolBuka = ({ baris, onBuka }) => (
-  <button type="button" className="bt ph-bt" onClick={(e) => { e.stopPropagation(); onBuka(baris, e.currentTarget); }} aria-label={`Tindak lanjut ${baris.nama}`}>
+  <button type="button" className="bt ph-bt ph-gh" onClick={(e) => { e.stopPropagation(); onBuka(baris, e.currentTarget); }} aria-label={`Tindak lanjut ${baris.nama}`}>
     Tindak lanjut
   </button>
 );
@@ -71,6 +81,9 @@ export const MuridPerluPerhatianPage = () => {
   // Murid dipertahankan selama dialog menutup supaya isinya tidak berkedip; `terbuka` yang menentukan tampil.
   const [murid, setMurid] = useState(null);
   const [terbuka, setTerbuka] = useState(false);
+  // Panel rincian ("Lihat" dan nama): satu GET per pembukaan, dimuat hanya sesudah dibuka.
+  const [rincian, setRincian] = useState(null);
+  const [rincianBuka, setRincianBuka] = useState(false);
   const [berhasil, setBerhasil] = useState('');
   const pemicu = useRef(null);
   const judulRef = useRef(null);
@@ -114,6 +127,11 @@ export const MuridPerluPerhatianPage = () => {
     pemicu.current = null;
     // Murid dibersihkan setelah transisi tutup selesai, bukan saat tombol ditekan (isi dialog tidak berkedip).
     setMurid(null);
+  };
+
+  const bukaRincian = (baris) => {
+    setRincian({ siswaId: baris.siswaId, nama: baris.nama, kelas: baris.kelas });
+    setRincianBuka(true);
   };
 
   const ubahJenis = (_e, nilai) => { setJenis(jenisPerhatianAman(nilai)); setHalaman(1); };
@@ -163,7 +181,7 @@ export const MuridPerluPerhatianPage = () => {
       )}
       {isi && (
         <>
-          <p className="kx-sb ph-def">{uraianPerhatian(jenis, daftar.data.meta?.jendela_hari_sekolah ?? undefined)}</p>
+          <p className="kx-sb ph-def">{uraianPerhatian(jenis, daftar.data.meta?.jendela_hari_sekolah ?? undefined, daftar.data.meta?.ambang)}</p>
           <div className="ph-tool" style={{ justifyContent: 'flex-end', margin: '4px 0 0' }}><CaraMenghitung teks={daftar.data.meta?.cara_hitung} /></div>
         </>
       )}
@@ -175,13 +193,16 @@ export const MuridPerluPerhatianPage = () => {
           {kaki.tampil.map((b) => (
             <li className="ph-r" key={b.siswaId}>
               <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
-              <span className="ph-nm"><b title={b.nama}>{b.nama}</b><small>{b.kelas}</small></span>
-              <span className="ph-ev">
-                <span className="v">{b.angka === null ? '-' : <><b>{b.angka}</b>{` ${b.satuan}`}</>}</span>
-                <small>{[b.catatan, b.persenAlpa && `Alpa ${b.persenAlpa}`, b.bulan].filter(Boolean).join(', ')}</small>
+              <span className="ph-nm">
+                <button type="button" className="ph-nb" title={b.nama} onClick={() => bukaRincian(b)} aria-label={`Lihat rincian ${b.nama}`}>{b.nama}</button>
+                <small>{b.kelas}</small>
               </span>
-              <span className="ph-fu"><StatusTindakLanjut baris={b} /></span>
-              <span className="ph-ac"><TombolBuka baris={b} onBuka={buka} /></span>
+              {indikatorMurid(jenis, b)}
+              <span className="ph-fu"><StatusTindakLanjut label={b.statusLabel} warna={b.statusWarna} tanggal={b.tanggalTindakLanjut} /></span>
+              <span className="ph-ac">
+                <button type="button" className="bt ph-bt ph-gh" onClick={() => bukaRincian(b)} aria-label={`Lihat rincian ${b.nama}`}>Lihat</button>
+                <TombolBuka baris={b} onBuka={buka} />
+              </span>
             </li>
           ))}
         </ul>
@@ -247,7 +268,7 @@ export const MuridPerluPerhatianPage = () => {
             ))}
           </Tabs>
 
-          {/* Tiga wadah panel dengan id tetap supaya setiap aria-controls punya target; isi hanya panel aktif. */}
+          {/* Satu wadah panel per jenis dengan id tetap supaya setiap aria-controls punya target; isi hanya panel aktif. */}
           {JENIS_PERHATIAN.map((j) => (
             <Box
               key={j.nilai}
@@ -293,6 +314,8 @@ export const MuridPerluPerhatianPage = () => {
           </Box>
         </Box>
       </Dialog>
+
+      <RincianMurid buka={rincianBuka} userId={userId} murid={rincian} rentang={rentang} onTutup={() => setRincianBuka(false)} />
 
       <DialogTindakLanjut
         userId={userId}

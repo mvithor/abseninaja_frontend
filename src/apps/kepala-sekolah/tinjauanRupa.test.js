@@ -87,11 +87,11 @@ describe('"Pegawai hadir": jumlah sama dengan isi daftar', () => {
 });
 
 describe('avatar inisial sebaris dengan nama di keempat tab Kinerja Guru', () => {
-  it('Peringkat menulis nama sebagai teks sebaris', () => {
+  it('Peringkat: avatar sebaris dengan nama, mapel atau status di bawah nama, bukan di bawah avatar', () => {
     const isi = baca(path.join(SRC, 'views/apps/kepala-sekolah/kinerja-guru/TabPeringkat.jsx'));
-    assert.match(isi, /<Typography component="span" variant="body2"[^>]*>\{b\.nama\}<\/Typography>\s*(\{b\.status === 'terperingkat' && b\.mapel && <Typography[^\n]*<\/Typography>\}\s*)?\{b\.status !== 'terperingkat' && <SelStatus/);
+    assert.match(isi, /<span className="who" role="cell">\s*<span className="ph-av" aria-hidden="true">\{inisialNama\(b\.nama\)\}<\/span>\s*<span>\s*<b title=\{b\.nama\}>\{b\.nama\}<\/b>/);
     // Mapel hanya di bawah nama guru yang terperingkat (rancangan: yang lain memakai tag status).
-    assert.match(isi, /b\.status === 'terperingkat' && b\.mapel/);
+    assert.match(isi, /b\.status === 'terperingkat' \? b\.mapel && <small>\{b\.mapel\}<\/small> : <SelStatus baris=\{b\} \/>/);
   });
 });
 

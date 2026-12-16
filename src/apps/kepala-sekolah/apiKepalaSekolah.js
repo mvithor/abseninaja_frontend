@@ -24,6 +24,7 @@ export const JALUR = Object.freeze({
   pmb: `${DASAR}/pmb/ringkasan`,
   bantuan: `${DASAR}/bantuan`,
   perhatianRingkasan: `${DASAR}/murid/perlu-perhatian/ringkasan`,
+  rincianMurid: (siswaId) => `${DASAR}/murid/perlu-perhatian/${encodeURIComponent(siswaId)}/rincian`,
   tindakLanjut: (siswaId) => `${DASAR}/murid/${encodeURIComponent(siswaId)}/tindak-lanjut`,
 });
 
@@ -56,6 +57,13 @@ export function kunciPerhatian(userId, masukan) {
 export const adalahKunciDaftarBernama = (kunci, userId) => (
   Array.isArray(kunci) && kunci[0] === AKAR && (kunci[2] === 'perlu-perhatian' || kunci[2] === 'riwayat')
   && (userId === undefined || kunci[1] === userId)
+);
+/**
+ * Rincian satu murid (panel "Lihat"): memuat nama, jadi kunci ini berada di bawah awalan daftar perlu perhatian. Dibuang saat layar
+ * dilepas (`adalahKunciDaftarBernama`) dan ikut tersegarkan bila tindak lanjut disimpan.
+ */
+export const kunciRincianMurid = (userId, siswaId, rentang) => (
+  [AKAR, userId, 'perlu-perhatian', 'rincian', siswaId, rentang?.dari ?? null, rentang?.sampai ?? null]
 );
 /** Awalan semua halaman riwayat satu murid. */
 export const kunciRiwayatMurid = (userId, siswaId) => [AKAR, userId, 'riwayat', siswaId];
@@ -259,6 +267,17 @@ export const ambilHitunganPerhatian = (klien, rentang, signal) => (
     bentuk: adalahObjekBiasa, signal,
   })
 );
+
+/**
+ * GET /murid/perlu-perhatian/:siswaId/rincian: satu murid, dibuka eksplisit (satu permintaan per pembukaan panel). Tanpa rentang,
+ * server memakai rentang bawaannya. Hasil: `{ data, meta }` mentah; `susunRincianMurid` menyusunnya.
+ */
+export function ambilRincianMurid(klien, siswaId, rentang, signal) {
+  if (!Number.isInteger(siswaId) || siswaId <= 0) return Promise.reject(galatKueri(buatGalatTanpaKirim(PESAN_MUAT_GAGAL)));
+  return ambil(klien, JALUR.rincianMurid(siswaId), rentang?.dari && rentang?.sampai ? { dari: rentang.dari, sampai: rentang.sampai } : undefined, {
+    bentuk: adalahObjekBiasa, signal, cakupanSibuk: CAKUPAN.rincianMurid,
+  });
+}
 
 /** GET /pmb/ringkasan: objek, atau null tanpa periode aktif. */
 export const ambilPmb = (klien, signal) => (

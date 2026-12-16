@@ -142,7 +142,7 @@ const DialogRiwayatPegawai = ({ buka, userId, pegawai, zona, onTutup, onKoreksi,
   };
 
   return (
-    <PanelSamping buka={buka} onTutup={onTutup} labelledby="judul-riwayat-pegawai">
+    <PanelSamping buka={buka} onTutup={onTutup} labelledby="judul-riwayat-pegawai" lebar={620}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, p: '20px 24px 12px' }}>
         <Box>
           <Box component="h2" id="judul-riwayat-pegawai" sx={{ m: 0, fontSize: '18px', fontWeight: 600 }}>Riwayat presensi</Box>

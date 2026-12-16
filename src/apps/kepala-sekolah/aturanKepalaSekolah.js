@@ -74,6 +74,8 @@ export const JENIS_PERHATIAN = Object.freeze([
   { nilai: 'beruntun', label: 'Sering tanpa keterangan' },
   { nilai: 'tinggi', label: 'Absen tinggi' },
   { nilai: 'terlambat', label: 'Terlambat berulang' },
+  { nilai: 'tugas', label: 'Tugas tidak dikumpulkan' },
+  { nilai: 'nilai', label: 'Nilai di bawah KKTP' },
 ]);
 export const LIMIT_PERHATIAN = 25;
 export const HALAMAN_MAKS = 1000;
@@ -215,14 +217,121 @@ export function rincianJumlah(jenis, baris, jendela = JENDELA_HARI) {
     return { angka, satuan: 'hari', catatan: hari === null ? 'tanpa keterangan' : `dari ${hari} hari sekolah` };
   }
   if (jenis === 'terlambat') return { angka, satuan: 'kali', catatan: 'terlambat' };
+  if (jenis === 'tugas') return { angka, satuan: 'tugas', catatan: 'tidak dikumpulkan' };
+  if (jenis === 'nilai') return { angka, satuan: 'mapel', catatan: 'di bawah KKTP' };
   return { angka, satuan: 'kali', catatan: `dalam ${jendela} hari sekolah` };
 }
 
-/** Kalimat pengantar tiap daftar di bawah tab. */
-export function uraianPerhatian(jenis, jendela = JENDELA_HARI) {
-  if (jenis === 'tinggi') return 'Tanpa keterangan 10 persen atau lebih dari hari sekolah dalam satu bulan.';
-  if (jenis === 'terlambat') return 'Terlambat 3 kali atau lebih dalam periode.';
-  return `Tanpa keterangan 2 kali atau lebih dalam ${jendela} hari sekolah terakhir.`;
+const sel = (label, nilai, satuan, sub, aktif) => ({ label, nilai, satuan, sub, aktif });
+const KOSONG_SEL = (label, sub, aktif = false) => sel(label, '-', '', sub, aktif);
+const NAMA_DI_SUB = 2;
+
+/** `tugas` dari baris daftar atau rincian (server memberi null bila murid tak punya tugas jatuh tempo pada periode). */
+export function susunTugasMurid(t) {
+  if (t === null || typeof t !== 'object' || Array.isArray(t)) return null;
+  const jatuhTempo = angkaAtauNull(t.jatuh_tempo);
+  const tidakDikumpulkan = angkaAtauNull(t.tidak_dikumpulkan);
+  if (jatuhTempo === null || tidakDikumpulkan === null) return null;
+  return {
+    jatuhTempo,
+    tidakDikumpulkan,
+    persen: angkaAtauNull(t.persen),
+    perMapel: (Array.isArray(t.per_mapel) ? t.per_mapel : [])
+      .filter((x) => typeof x?.mapel === 'string' && x.mapel.trim() !== '')
+      .map((x) => ({ mapel: x.mapel.trim(), jatuhTempo: angkaAtauNull(x.jatuh_tempo), tidakDikumpulkan: angkaAtauNull(x.tidak_dikumpulkan) })),
+  };
+}
+
+/** `nilai` dari baris daftar atau rincian; urutan mapel dari server dipertahankan. */
+export function susunNilaiMurid(n) {
+  if (n === null || typeof n !== 'object' || Array.isArray(n)) return null;
+  const dinilai = angkaAtauNull(n.jumlah_mapel_dinilai);
+  const diBawahKktp = angkaAtauNull(n.di_bawah_kktp);
+  if (dinilai === null || diBawahKktp === null) return null;
+  return {
+    jumlahDinilai: dinilai,
+    diBawahKktp,
+    mapel: (Array.isArray(n.mapel) ? n.mapel : [])
+      .filter((x) => typeof x?.mapel === 'string' && x.mapel.trim() !== '')
+      .map((x) => ({ mapel: x.mapel.trim(), nilai: angkaAtauNull(x.nilai), kktp: angkaAtauNull(x.kktp), diBawah: x.di_bawah === true })),
+  };
+}
+
+/** `memenuhi_batas`: tiga boolean; objek lain (atau tanpa objek) menjadi null supaya sel tidak menyala karena dugaan. */
+export function susunMemenuhiBatas(m) {
+  if (m === null || typeof m !== 'object' || Array.isArray(m)) return null;
+  return { tanpa_keterangan: m.tanpa_keterangan === true, tugas: m.tugas === true, nilai: m.nilai === true };
+}
+
+const selTugas = (tugas, aktif) => {
+  if (!tugas) return KOSONG_SEL('Tugas tidak dikumpulkan', 'Belum ada tugas');
+  const sub = tugas.persen === null ? '' : `${Math.round(tugas.persen)}% dari tugas jatuh tempo`;
+  return sel('Tugas tidak dikumpulkan', String(tugas.tidakDikumpulkan), `dari ${tugas.jatuhTempo} tugas`, sub, aktif);
+};
+
+const selNilai = (nilai, aktif) => {
+  if (!nilai) return KOSONG_SEL('Nilai di bawah KKTP', 'Belum ada penilaian');
+  // Mapel tanpa KKTP tidak dinilai: bila semuanya begitu, "0 dari 0 mapel" akan menyesatkan.
+  if (nilai.jumlahDinilai === 0) return KOSONG_SEL('Nilai di bawah KKTP', 'KKTP belum diisi');
+  const di = nilai.mapel.filter((x) => x.diBawah).map((x) => x.mapel);
+  const sub = di.length === 0
+    ? 'Semua mapel mencapai KKTP'
+    : `${di.slice(0, NAMA_DI_SUB).join(', ')}${di.length > NAMA_DI_SUB ? `, dan ${di.length - NAMA_DI_SUB} lainnya` : ''}`;
+  return sel('Nilai di bawah KKTP', String(nilai.diBawahKktp), `dari ${nilai.jumlahDinilai} mapel`, sub, aktif);
+};
+
+/**
+ * Tiga sel indikator satu murid (rancangan 16 Des): tanpa keterangan, tugas tidak dikumpulkan, nilai di bawah KKTP. Tugas dan
+ * nilai dari `tugas` dan `nilai` baris (null = tidak ada tugas atau penilaian pada periode). `aktif` mengikuti `memenuhi_batas`
+ * server, bukan angka mentah, dan menyalakan penanda "Memenuhi batas". Daftar tugas dan nilai tidak membawa hitungan hari
+ * tanpa keterangan, jadi sel pertamanya "-" (tetap menyala bila server menyatakan murid memenuhi batas itu).
+ */
+export function indikatorPerhatian(jenis, baris) {
+  const angka = baris?.angka ?? null;
+  const memenuhi = baris?.memenuhi ?? null;
+  const sub = [baris?.catatan, baris?.persenAlpa && `Alpa ${baris.persenAlpa}`, baris?.bulan].filter(Boolean).join(', ');
+  let pertama;
+  if (jenis === 'tugas' || jenis === 'nilai') {
+    // `jumlah` pada daftar ini adalah jumlah tugas atau mapel, bukan hari tanpa keterangan.
+    pertama = KOSONG_SEL('Tanpa keterangan', '', memenuhi?.tanpa_keterangan === true);
+  } else if (angka === null) {
+    pertama = KOSONG_SEL(jenis === 'terlambat' ? 'Terlambat' : 'Tanpa keterangan', '');
+  } else {
+    // Terlambat berdiri sendiri (daftarnya sendiri); tanpa keterangan mengikuti server bila ada.
+    const aktif = jenis === 'terlambat' || !memenuhi || memenuhi.tanpa_keterangan;
+    pertama = sel(jenis === 'terlambat' ? 'Terlambat' : 'Tanpa keterangan', String(angka), baris.satuan, sub, aktif);
+  }
+  return [
+    pertama,
+    selTugas(baris?.tugas ?? null, memenuhi?.tugas === true),
+    selNilai(baris?.nilai ?? null, memenuhi?.nilai === true),
+  ];
+}
+
+/** Ambang dari `meta.ambang` server: hanya bilangan bulat positif yang dipakai, selain itu `null`. */
+const ambangAtau = (ambang, kunci) => {
+  const n = ambang?.[kunci];
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * Kalimat pengantar tiap daftar di bawah tab. Angka batas dari `meta.ambang` (server); tanpa ambang, tiga daftar lama memakai
+ * kalimat lamanya dan dua daftar akademik tidak menyebut angka (tidak ada angka tetap di kode untuk keduanya).
+ */
+export function uraianPerhatian(jenis, jendela = JENDELA_HARI, ambang = null) {
+  if (jenis === 'tugas') {
+    const min = ambangAtau(ambang, 'tugas_tidak_dikumpulkan_min');
+    return `${min === null ? 'Tugas tidak dikumpulkan melewati batas' : `${min} tugas atau lebih tidak dikumpulkan`} dari tugas yang jatuh tempo dalam periode.`;
+  }
+  if (jenis === 'nilai') {
+    const min = ambangAtau(ambang, 'nilai_di_bawah_kktp_mapel_min');
+    const batas = min === null ? 'melewati batas' : `pada ${min} mata pelajaran atau lebih`;
+    return `Nilai di bawah KKTP ${batas}, pada penilaian terakhir tiap mata pelajaran dalam periode.`;
+  }
+  if (jenis === 'tinggi') return `Tanpa keterangan ${ambangAtau(ambang, 'tanpa_keterangan_persen_min') ?? 10} persen atau lebih dari hari sekolah dalam satu bulan.`;
+  if (jenis === 'terlambat') return `Terlambat ${ambangAtau(ambang, 'terlambat_min') ?? 3} kali atau lebih dalam periode.`;
+  const hari = ambangAtau(ambang, 'tanpa_keterangan_jendela_hari_sekolah') ?? jendela;
+  return `Tanpa keterangan ${ambangAtau(ambang, 'tanpa_keterangan_beruntun_min') ?? 2} kali atau lebih dalam ${hari} hari sekolah terakhir.`;
 }
 
 export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
@@ -233,6 +342,8 @@ export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
     return hari === null ? `${jumlah} hari alpa` : `${jumlah} dari ${hari} hari sekolah`;
   }
   if (jenis === 'terlambat') return `${jumlah} kali terlambat`;
+  if (jenis === 'tugas') return `${jumlah} tugas tidak dikumpulkan`;
+  if (jenis === 'nilai') return `${jumlah} mata pelajaran di bawah KKTP`;
   return `${jumlah} kali dalam ${jendela} hari sekolah`;
 }
 
@@ -252,6 +363,9 @@ export function susunDaftarPerhatian(respons) {
       ...rincianJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
       persenAlpa: jenis === 'tinggi' ? formatPersen(b.persen_alpa) : null,
+      tugas: susunTugasMurid(b.tugas),
+      nilai: susunNilaiMurid(b.nilai),
+      memenuhi: susunMemenuhiBatas(b.memenuhi_batas),
       status: b.status_tindak_lanjut ?? 'BELUM',
       statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
       statusWarna: warnaStatusTindakLanjut(b.status_tindak_lanjut),
@@ -282,6 +396,63 @@ export function susunRiwayat(respons) {
     pilihanCatatan: pilihanCatatan(meta.kode_catatan),
     adaHalamanBerikutnya: meta.ada_halaman_berikutnya === true,
     halaman: Number.isInteger(meta.halaman) ? meta.halaman : 1,
+  };
+}
+
+export const PESAN_RINCIAN_TIDAK_ADA = 'Rincian murid ini tidak tersedia. Tutup panel lalu muat ulang daftar.';
+
+const STATUS_HARI_RINCIAN = Object.freeze(['hadir', 'terlambat', 'sakit', 'izin', 'tanpa_keterangan', 'belum_ada_catatan']);
+
+/**
+ * GET /murid/perlu-perhatian/:murid_id/rincian menjadi bentuk layar. Hanya bentuk yang dikenal yang dibawa: tidak ada
+ * peringkat, skor, atau nama penulis catatan. `belum_ada_catatan` tetap status sendiri (bukan tanpa keterangan).
+ */
+export function susunRincianMurid(respons) {
+  const data = respons?.data !== null && typeof respons?.data === 'object' && !Array.isArray(respons.data) ? respons.data : {};
+  const meta = respons?.meta ?? data.meta ?? {};
+  const keh = data.kehadiran ?? {};
+  const rk = keh.ringkasan ?? {};
+  const tl = data.tindak_lanjut ?? {};
+  const zona = meta.zona;
+  return {
+    murid: {
+      siswaId: Number.isInteger(data.murid?.siswa_id) ? data.murid.siswa_id : null,
+      nama: teksAtau(data.murid?.nama, NAMA_MURID_KOSONG),
+      kelas: teksAtau(data.murid?.kelas, KELAS_KOSONG),
+    },
+    kehadiran: {
+      dari: typeof keh.dari === 'string' ? keh.dari : null,
+      sampai: typeof keh.sampai === 'string' ? keh.sampai : null,
+      hari: (Array.isArray(keh.hari) ? keh.hari : [])
+        .filter((h) => typeof h?.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal) && STATUS_HARI_RINCIAN.includes(h.status))
+        .map((h) => ({ tanggal: h.tanggal, status: h.status })),
+      ringkasan: {
+        hariSekolah: angkaAtauNull(rk.hari_sekolah),
+        hadir: angkaAtauNull(rk.hadir),
+        terlambat: angkaAtauNull(rk.terlambat),
+        sakit: angkaAtauNull(rk.sakit),
+        izin: angkaAtauNull(rk.izin),
+        tanpaKeterangan: angkaAtauNull(rk.tanpa_keterangan),
+        belumAdaCatatan: angkaAtauNull(rk.belum_ada_catatan),
+      },
+    },
+    tugas: susunTugasMurid(data.tugas),
+    nilai: susunNilaiMurid(data.nilai),
+    memenuhi: susunMemenuhiBatas(data.memenuhi_batas),
+    tindakLanjut: {
+      status: tl.status ?? 'BELUM',
+      statusLabel: labelStatusTindakLanjut(tl.status),
+      statusWarna: warnaStatusTindakLanjut(tl.status),
+      pada: tl.pada ? tanggalDariWaktu(tl.pada, zona) : null,
+      riwayat: (Array.isArray(tl.riwayat) ? tl.riwayat : []).slice(0, 10).map((b, urut) => ({
+        kunci: b?.id ?? `r-${urut}`,
+        statusLabel: labelStatusTindakLanjut(b?.status),
+        catatanLabel: labelKodeCatatan(b?.catatan),
+        tanggal: b?.created_at ? tanggalDariWaktu(b.created_at, zona) : null,
+      })),
+      adaLebih: tl.ada_lebih === true,
+    },
+    ambang: meta.ambang ?? null,
   };
 }
 

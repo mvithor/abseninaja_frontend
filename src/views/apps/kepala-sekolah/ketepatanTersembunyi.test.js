@@ -19,7 +19,7 @@ describe('ketepatan waktu disembunyikan', () => {
   it('tabel, kartu ponsel, dan pilihan urut memakai penyaring yang sama', () => {
     const tab = readFileSync(new URL('./kinerja-guru/TabPeringkat.jsx', import.meta.url), 'utf8');
     assert.equal(tab.match(/komponenTampil\(b\.komponen\)\.map/g)?.length, 2);
-    assert.match(tab, /komponenTampil\(isi\.baris\[0\]\?\.komponen \?\? \[\]\)\.map/);
+    assert.match(tab, /komponenTampil\(isi\.baris\[0\]\?\.komponen \?\? \[\]\)/);
     assert.match(tab, /komponenTampil\(KOMPONEN_PERINGKAT\)\.map/);
     assert.doesNotMatch(tab, /[^(]b\.komponen\.map|\{KOMPONEN_PERINGKAT\.map/);
   });

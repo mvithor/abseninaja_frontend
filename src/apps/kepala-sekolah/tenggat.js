@@ -12,6 +12,8 @@ export const CAKUPAN = Object.freeze({
   tulis: 'tulis',
   // Bacaan berat PMB: 503 DASHBOARD_SIBUK pada GET /pmb/ringkasan menahan bacaan PMB saja (bukan penulisan tindak lanjut).
   pmb: 'pmb',
+  // Rincian satu murid (panel "Lihat"): bacaan berat sendiri; 503 DASHBOARD_SIBUK menahan rincian saja.
+  rincianMurid: 'rincian-murid',
   kinerjaKepatuhan: 'kinerja-kepatuhan',
   kinerjaPeringkat: 'kinerja-peringkat',
   kinerjaPerangkatAjar: 'kinerja-perangkat-ajar',

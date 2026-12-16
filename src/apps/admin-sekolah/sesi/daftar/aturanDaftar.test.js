@@ -123,7 +123,7 @@ describe('opsi saringan', () => {
     const terpilih = { nilai: '99', teks: 'Guru Lama' };
     const opsi = susunOpsiGuru(daftar, terpilih);
     assert.deepEqual(opsi.filter((o) => o.dipilih).map((o) => o.teks), ['Guru Lama']);
-    assert.equal(opsi.find((o) => o.teks === 'Budi').kecil, 'nonaktif');
+    assert.equal(opsi.find((o) => o.teks === 'Budi').sub, 'nonaktif');
     assert.deepEqual(susunOpsiMapel(daftar, PILIHAN_AWAL.mapel).map((o) => o.teks), ['Semua mata pelajaran', 'IPA', 'Matematika']);
     const status = susunOpsiStatus('butuh');
     assert.equal(status.find((o) => o.dipilih).teks, 'Belum diisi dan berlangsung');

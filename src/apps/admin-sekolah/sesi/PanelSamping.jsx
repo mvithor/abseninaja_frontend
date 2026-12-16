@@ -8,7 +8,8 @@ import { PONSEL } from '../dasbor/umum/layar.js';
 const LAMA_GESER_MS = 180;
 const LAMA_LATAR_MS = 160;
 
-const PanelSamping = ({ buka, onTutup, labelledby, describedby, children }) => {
+/** `lebar`: lebar panel di layar bukan ponsel (px); riwayat presensi memakai 620 (revisi rancangan 16 Des). */
+const PanelSamping = ({ buka, onTutup, labelledby, describedby, lebar = 480, children }) => {
   const gerakMati = useTheme().admin?.kurangiGerak;
 
   // Masuk dan keluar bergeser 24 px: dari kanan, di ponsel dari bawah. Nama dibedakan karena @keyframes berlaku global.
@@ -36,7 +37,7 @@ const PanelSamping = ({ buka, onTutup, labelledby, describedby, children }) => {
         paper: {
           sx: (t) => ({
             m: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden',
-            width: 480, maxWidth: '100%', height: '100%', maxHeight: '100%', borderRadius: 0,
+            width: lebar, maxWidth: '100%', height: '100%', maxHeight: '100%', borderRadius: 0,
             background: t.admin.warna.kertas, color: t.admin.warna.tinta900, boxShadow: t.admin.bayanganMenu,
             fontFamily: HURUF_ISI, fontSize: '14px', lineHeight: 1.6,
             [`@keyframes ${arah}RincianSamping`]: gerakGeser('translateX(24px)'),
@@ -57,7 +58,7 @@ const PanelSamping = ({ buka, onTutup, labelledby, describedby, children }) => {
 
 PanelSamping.propTypes = {
   buka: PropTypes.bool.isRequired, onTutup: PropTypes.func.isRequired, labelledby: PropTypes.string.isRequired,
-  describedby: PropTypes.string, children: PropTypes.node,
+  describedby: PropTypes.string, lebar: PropTypes.number, children: PropTypes.node,
 };
 
 export default PanelSamping;
