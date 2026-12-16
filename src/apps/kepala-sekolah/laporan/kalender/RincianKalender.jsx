@@ -2,7 +2,7 @@
 // Tab hanya menata data yang diberikan halaman; tiap sumber punya keadaan memuat, galat, dan kosong sendiri.
 import PropTypes from 'prop-types';
 import { useState } from 'react';
-import Dropdown from './DropdownKepsek';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import {
   RINCIAN, angkaTampil, jumlahBarisRendah, saringBarisGuru,
 } from '../../aturanLaporanKalender';
