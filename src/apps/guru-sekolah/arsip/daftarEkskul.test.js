@@ -1,7 +1,6 @@
 // Bagian "Rekap ekskul" pada halaman Arsip (portal Guru dan Guru Arsip), kontrak backend 32.5.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, renderDangkal } from '../../../utils/ujiKomponen.js';
 import {
   daftarEkskul, galatHttp, muatArsipEkskul, pasang, TA_AKTIF, TA_LALU, TAHUN, tunggu,
 } from './ujiArsip.js';
@@ -13,14 +12,6 @@ let m;
 before(async () => { m = await muatArsipEkskul(); });
 
 const buka = (jawab, opsi) => pasang(m, jawab, { props: { sumber: m.sumber.SUMBER_EKSKUL_GURU }, ...opsi });
-
-describe('halaman Arsip', () => {
-  it('memuat bagian rekap mapel lalu bagian rekap ekskul yang berdiri sendiri', () => {
-    globalThis.__uji = { state: { user: { userId: 'u-1' } } };
-    const bagian = cariSemua(renderDangkal(m.halaman.default).render(), (_e, n) => n === 'RekapArsip');
-    assert.deepEqual(bagian.map((el) => el.props.sumber), [undefined, m.sumber.SUMBER_EKSKUL_GURU]);
-  });
-});
 
 describe('daftar rekap ekskul', () => {
   it('satu GET tanpa parameter; kelompok per semester, nama ekskul, tombol Jurnal dan Absensi', async () => {

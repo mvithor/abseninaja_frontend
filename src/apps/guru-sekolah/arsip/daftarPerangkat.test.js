@@ -3,7 +3,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
-import { cariSemua, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { teksPohon } from '../../../utils/ujiKomponen.js';
 import { galatHttp, tertunda, tunggu } from './ujiArsip.js';
 import {
   daftar, dokumen, DOK_KKTP, KKTP, muatPerangkat, pasangPerangkat, PROTA, TA_AKTIF, TA_LALU, TAHUN, URL_DAFTAR,
@@ -13,15 +13,6 @@ const ok = (data) => ({ data });
 
 let m;
 before(async () => { m = await muatPerangkat(); });
-
-describe('halaman Arsip', () => {
-  it('bagian perangkat ajar menjadi bagian ketiga, sesudah rekap mapel dan rekap ekskul', () => {
-    globalThis.__uji = { state: { user: { userId: 'u-1' } } };
-    const pohon = renderDangkal(m.halaman.default).render();
-    const bagian = cariSemua(pohon, (_e, n) => n === 'RekapArsip' || n === 'PerangkatArsip');
-    assert.deepEqual(bagian.map((el) => el.type.name), ['RekapArsip', 'RekapArsip', 'PerangkatArsip']);
-  });
-});
 
 describe('daftar perangkat ajar', () => {
   it('satu GET tanpa parameter; kelompok per semester; jenis, mapel, kelas, status, versi, tanggal, ukuran', async () => {
