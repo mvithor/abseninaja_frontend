@@ -26,6 +26,19 @@ describe('petakanAgenda: satu fungsi pembaca yang toleran', () => {
 });
 
 describe('susunAgendaDasbor', () => {
+  it('jam pulang server "HH:mm" tampil bertitik; cakupan menjadi tag sendiri', () => {
+    const cakupan = (lebih) => ({ semua_tingkat: false, tingkat: [], kelas: [], tanpa_sasaran: false, keterangan: '', ...lebih });
+    const hari = (id, lebih) => A({ id, tanggal_mulai: `2026-12-2${id}`, tanggal_selesai: `2026-12-2${id}`, ...lebih });
+    const r = susunAgendaDasbor(petakanAgenda({ zona: 'Asia/Makassar', data: [
+      hari(1, { sifat_hari: 'PULANG_CEPAT', jam_pulang: '11:30', cakupan: cakupan({ keterangan: 'Tingkat X; Kelas XII B' }) }),
+      hari(2, { jam_pulang: null, cakupan: cakupan({ semua_tingkat: true }) }),
+      hari(3, { cakupan: cakupan({ tanpa_sasaran: true }) }),
+      hari(4, { cakupan: cakupan() }),
+      hari(5, {}),
+    ] }), '2026-12-16');
+    assert.equal(r[0].tag.teks, 'Pulang cepat, pulang 11.30');
+    assert.deepEqual(r.map((x) => x.cakupan), ['Tingkat X; Kelas XII B', 'Seluruh sekolah', 'Tanpa sasaran', null, null]);
+  });
   it('lima agenda terdekat, subjudul tanggal dan jarak, tag sifat dengan jam pulang', () => {
     const daftar = [
       A({ id: 1, judul: 'Lewat', tanggal_mulai: '2026-12-10', tanggal_selesai: '2026-12-10' }),

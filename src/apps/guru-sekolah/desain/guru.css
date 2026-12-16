@@ -348,3 +348,7 @@
 .kp .gr-pr .act .note+.note{margin-top:-2px}
 /* Subjudul kartu dasbor: jarak 2px seperti rancangan (kx2.css memberi 8px untuk kartu lain). */
 .kp .gr-card .kx-hd .kx-sb{margin-top:2px;max-width:none}
+/* Agenda terdekat: tag sifat dan tag cakupan bertumpuk; daftar kelas yang panjang boleh turun baris. */
+.kp .gr-ag .tgs{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:220px}
+.kp .gr-ag .tgs .ph-tg{white-space:normal}
+@media (max-width:720px){.kp .gr-ag .tgs{align-items:flex-start;max-width:none}}
