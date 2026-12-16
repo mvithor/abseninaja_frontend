@@ -269,3 +269,11 @@ describe('bacaGalat', () => {
     assert.doesNotMatch(bacaGalat(galatHttp(502, { msg: 'Bad Gateway' })).pesan, /Bad Gateway/);
   });
 });
+
+describe('409 BELUM_JAM_PULANG', () => {
+  it('memakai pesan server, atau kalimat baku bila server tidak memberi pesan', () => {
+    const info = (data) => bacaGalat(galatHttp(409, data));
+    assert.equal(info({ kode: 'BELUM_JAM_PULANG', msg: 'Pulang dibuka pukul 15.00.' }).pesan, 'Pulang dibuka pukul 15.00.');
+    assert.equal(info({ kode: 'BELUM_JAM_PULANG' }).pesan, 'Belum jam pulang. Presensi pulang dapat dicatat sesudah jam pulang.');
+  });
+});

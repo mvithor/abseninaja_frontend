@@ -1,5 +1,5 @@
 // Portal Presensi Pegawai: layar "Presensi Hari Ini". Satu panggilan GET /hari-ini; Masuk dan Pulang memperbarui
-// hasil dari jawaban. Koordinat hanya dibaca saat tombol Masuk ditekan dan tidak disimpan di mana pun.
+// hasil dari jawaban. Koordinat hanya dibaca saat tombol Masuk atau Pulang ditekan dan tidak disimpan di mana pun.
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,14 +9,14 @@ import PageContainer from 'src/components/container/PageContainer';
 import axiosInstance from 'src/utils/axiosInstance';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { kunciHariIni, bacaGalat, pesanGalatTulis } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { kunciHariIni, bacaGalat } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiHariIni } from 'src/apps/presensi-pegawai/kueriPresensi';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { buatPenjagaKirim, presensiMasuk, presensiPulang, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
+import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
-  PESAN_FITUR_MATI, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona, kendaliHariIni, labelLokasi,
-  labelZona,
+  PESAN_FITUR_MATI, aturanPulang, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
+  kendaliHariIni, labelLokasi, labelZona,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
 import ChipStatusPresensi from 'src/apps/presensi-pegawai/ChipStatusPresensi';
@@ -24,6 +24,7 @@ import CatatanPemantauan from 'src/apps/presensi-pegawai/CatatanPemantauan';
 import InfoPengalihan from 'src/apps/presensi-pegawai/InfoPengalihan';
 import { PanelGalat, PanelMemuat } from 'src/apps/presensi-pegawai/PanelKeadaan';
 import useJedaTombol from 'src/apps/presensi-pegawai/useJedaTombol';
+import useMuatSaatJamPulang from 'src/apps/presensi-pegawai/useMuatSaatJamPulang';
 
 const Butir = ({ label, nilai, keterangan }) => (
   <Box sx={{ minWidth: 0 }}>
@@ -52,6 +53,7 @@ const PresensiHariIni = () => {
   const kueri = useQuery(opsiHariIni(axiosInstance, userId));
   const data = kueri.data;
   const zona = data?.zona || zonaToken;
+  useMuatSaatJamPulang(kueri, zona);
 
   const penjaga = useRef(buatPenjagaKirim());
   const [fase, setFase] = useState(null); // null | 'MASUK' | 'PULANG'
@@ -62,6 +64,9 @@ const PresensiHariIni = () => {
   const kendali = kendaliHariIni(data);
   const sibuk = fase !== null;
   const terkunci = sibuk || sisaDetik > 0;
+  const tombolPulang = kendali.tombol === 'PULANG';
+  const belumBolehPulang = tombolPulang && !aturanPulang(data, zona).boleh;
+  const keterangan = (tombolPulang && catatanPulang(data, ':', zona)) || kendali.keterangan;
 
   const segarkan = () => queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
 
@@ -77,7 +82,7 @@ const PresensiHariIni = () => {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
           ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
-          : await presensiPulang({ klien: axiosInstance, masihSah: sesiMasihSah });
+          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = jenis === 'MASUK'
@@ -88,7 +93,7 @@ const PresensiHariIni = () => {
       } catch (galat) {
         if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: pesanGalatTulis(info) });
+        setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         // Keadaan di layar dapat sudah usang (libur, izin, atau catatan sudah ada): ambil yang terbaru.
         if (info.status !== 429) segarkan();
@@ -99,8 +104,7 @@ const PresensiHariIni = () => {
   };
 
   const teksTombol = () => {
-    if (fase === 'MASUK') return 'Membaca lokasi, lalu mengirim...';
-    if (fase === 'PULANG') return 'Mengirim...';
+    if (fase) return 'Membaca lokasi, lalu mengirim...';
     if (sisaDetik > 0) return `Coba lagi dalam ${sisaDetik} detik`;
     return kendali.tombol === 'MASUK' ? 'Masuk' : 'Pulang';
   };
@@ -139,7 +143,7 @@ const PresensiHariIni = () => {
           </Box>
 
           <Typography variant="h5" sx={{ mt: 2.5, fontWeight: 700 }}>{kendali.judul}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{kendali.keterangan}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{keterangan}</Typography>
 
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, mt: 3 }}>
             <Butir label="Jam masuk" nilai={masuk} keterangan={rencanaMasuk ? `Rencana ${rencanaMasuk}` : null} />
@@ -165,8 +169,8 @@ const PresensiHariIni = () => {
               size="large"
               disableElevation
               onClick={() => tekan(kendali.tombol)}
-              disabled={terkunci}
-              aria-disabled={terkunci}
+              disabled={terkunci || belumBolehPulang}
+              aria-disabled={terkunci || belumBolehPulang}
               aria-busy={sibuk}
               startIcon={sibuk
                 ? <CircularProgress size={22} color="inherit" aria-hidden="true" />
@@ -174,6 +178,11 @@ const PresensiHariIni = () => {
               sx={{ mt: 3, minHeight: 72, fontSize: '1.25rem', fontWeight: 700, borderRadius: '8px' }}
             >
               {teksTombol()}
+            </Button>
+          )}
+          {data.keadaan === 'SELESAI' && (
+            <Button variant="outlined" fullWidth size="large" disabled sx={{ mt: 3, minHeight: 72, fontSize: '1.25rem', fontWeight: 700, borderRadius: '8px' }}>
+              Selesai
             </Button>
           )}
         </KartuPresensi>

@@ -232,6 +232,42 @@ export function waktuKeIso(ymd, hm, zona) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Tombol Pulang
+// ---------------------------------------------------------------------------------------------
+
+const POLA_AKHIRAN_ZONA = /(Z|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * Tombol Pulang menurut server. `boleh_pulang` dipakai apa adanya. Server tanpa bidang itu: `jam_pulang` dibandingkan
+ * `waktu_server` (bukan jam perangkat), kecuali ada izin atau sakit; tanpa keduanya tombol tersedia sesudah Masuk.
+ * `sudahJam`: jam pulang (sampai detik) sudah lewat menurut server. `tungguMs`: sisa waktu untuk satu pemuatan ulang
+ * selagi terkunci, null bila tidak diketahui atau tidak perlu. Zona: `data.zona`, lalu `zonaSekolah` (dari token).
+ */
+export function aturanPulang(data, zonaSekolah) {
+  const rencana = jamRencana(data?.jam_pulang);
+  const waktu = data?.waktu_server;
+  const sekarang = typeof waktu === 'string' && POLA_AKHIRAN_ZONA.test(waktu) ? Date.parse(waktu) : NaN;
+  const menit = rencana ? waktuKeIso(data.tanggal, rencana, data.zona || zonaSekolah || 'Asia/Jakarta')?.ms : undefined;
+  const detik = rencana ? Number(data.jam_pulang.trim().slice(6, 8)) : 0;
+  const sisa = menit + detik * 1000 - sekarang; // NaN bila salah satu tidak diketahui
+  const izin = data?.status === 'IZIN' || data?.status === 'SAKIT';
+  const boleh = typeof data?.boleh_pulang === 'boolean' ? data.boleh_pulang : izin || !(sisa > 0);
+  return { boleh, sudahJam: sisa <= 0, tungguMs: !boleh && sisa > 0 && data?.keadaan === 'SUDAH_MASUK' ? sisa : null };
+}
+
+/**
+ * Kalimat di bawah tombol Pulang; null bila layar memakai kalimatnya sendiri (termasuk kalimat izin atau sakit yang
+ * disetujui). `pemisah` mengikuti format jam layar.
+ */
+export function catatanPulang(data, pemisah, zonaSekolah) {
+  const { boleh, sudahJam } = aturanPulang(data, zonaSekolah);
+  const rencana = jamRencana(data?.jam_pulang)?.replace(':', pemisah);
+  if (!boleh) return rencana && !sudahJam ? `Presensi pulang dibuka pukul ${rencana}.` : 'Presensi pulang belum dibuka.';
+  const izin = data?.status === 'IZIN' || data?.status === 'SAKIT';
+  return rencana && sudahJam && !izin ? `Presensi pulang sudah dibuka sejak pukul ${rencana}.` : null;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Koreksi kepala sekolah
 // ---------------------------------------------------------------------------------------------
 

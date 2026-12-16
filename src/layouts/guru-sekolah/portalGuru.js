@@ -1,6 +1,6 @@
 // Pengaturan KerangkaAdmin untuk portal guru. Pencarian hanya menu, tanpa hitungan izin: sumber admin tidak boleh
 // dipanggil dari portal ini. Nilainya tetap, karena hook di dalamnya dipanggil langsung. Isi berdesain baru hanya
-// Dashboard, Perangkat Ajar, dan Arsip; halaman lain (LAD, Pengumuman, Laporan Kalender, Presensi) berisi lama.
+// Dashboard, Perangkat Ajar, Arsip, dan Presensi; halaman lain (LAD, Pengumuman, Laporan Kalender) berisi lama.
 import { AKAR_GURU, AKAR_GURU_ARSIP, pakaiIsiDesainGuru } from '../../theme/admin/rute.js';
 import useMenuGuru from './useMenuGuru.js';
 

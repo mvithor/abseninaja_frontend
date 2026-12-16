@@ -1,26 +1,29 @@
-// Presensi pada Dashboard guru: satu GET hari-ini dan satu GET riwayat bulan berjalan (jumlahnya tetap). Masuk dan Pulang
+// Presensi guru (Dashboard dan halaman Presensi): satu GET hari-ini dan satu pengamat riwayat, bulan berjalan kecuali
+// halaman Presensi sedang menampilkan `bulanRiwayat` lain (jumlahnya tetap). Masuk dan Pulang
 // memakai alur yang sama dengan layar Presensi Hari Ini (lokasi dibaca sekali saat tombol ditekan, tidak disimpan).
 import { useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { bacaGalat, kunciHariIni, pesanGalatTulis } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
-import { buatPenjagaKirim, presensiMasuk, presensiPulang, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
+import { bacaGalat, kunciHariIni } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { jamDiZona, labelZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import { opsiHariIni, opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
 import useJedaTombol from 'src/apps/presensi-pegawai/useJedaTombol';
+import useMuatSaatJamPulang from 'src/apps/presensi-pegawai/useMuatSaatJamPulang';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { bulanDariTanggal, titikJam } from './presensiDasbor';
 
-export default function usePresensiDasbor(zonaToken) {
+export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {}) {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
   const hariIni = useQuery(opsiHariIni(axiosInstance, userId));
   const data = hariIni.data;
   const zona = data?.zona || zonaToken;
-  const bulan = bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
+  useMuatSaatJamPulang(hariIni, zona);
+  const bulan = bulanRiwayat ?? bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
   const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: Boolean(data) });
 
   const penjaga = useRef(buatPenjagaKirim());
@@ -41,7 +44,7 @@ export default function usePresensiDasbor(zonaToken) {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
           ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
-          : await presensiPulang({ klien: axiosInstance, masihSah: sesiMasihSah });
+          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = titikJam(jamDiZona(jenis === 'MASUK' ? jawaban.data.masuk_at : jawaban.data.pulang_at, zonaJawaban));
@@ -50,7 +53,7 @@ export default function usePresensiDasbor(zonaToken) {
       } catch (galat) {
         if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: pesanGalatTulis(info) });
+        setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         if (info.status !== 429) queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
       } finally {

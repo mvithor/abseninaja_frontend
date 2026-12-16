@@ -9,7 +9,7 @@ import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import {
-  aksiPresensi, bulanDariTanggal, kalenderPresensi, nilaiPresensi, tagPresensi, titikJam,
+  aksiPresensi, bulanDariTanggal, kalenderPresensi, nilaiPresensi, tagPresensi, teksTombolPresensi, titikJam,
 } from './presensiDasbor';
 import { tanggalPanjang } from './ringkasDasbor';
 
@@ -17,7 +17,8 @@ const HARI_PEKAN = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const LEGENDA = [['hadir', 'Hadir'], ['terlambat', 'Terlambat'], ['izin', 'Izin'], ['sakit', 'Sakit']];
 const IKON_LEGENDA = { hadir: 'chk', terlambat: 'clk', izin: 'doc', sakit: 'pls' };
 
-const Jam = ({ zona }) => {
+/** Jam sekarang di zona sekolah, berjalan dengan timer lokal; dipakai juga halaman Presensi guru. */
+export const Jam = ({ zona }) => {
   const [jam, setJam] = useState(() => jamSekarangDiZona(zona));
   useEffect(() => {
     setJam(jamSekarangDiZona(zona));
@@ -92,8 +93,8 @@ const KartuPresensiDasbor = ({ presensi, onRiwayat }) => {
   }
   const tag = tagPresensi(data);
   const nilai = nilaiPresensi(data, zona);
-  const aksi = aksiPresensi(data);
-  const teksTombol = fase === 'MASUK' ? 'Membaca lokasi, lalu mengirim...' : fase === 'PULANG' ? 'Mengirim...' : sisaDetik > 0 ? `Coba lagi dalam ${sisaDetik} detik` : aksi.label;
+  const aksi = aksiPresensi(data, zona);
+  const teksTombol = teksTombolPresensi({ fase, sisaDetik, label: aksi.label });
   const vals = [['inn', 'Jam masuk', nilai.masuk], ['out', 'Jam pulang', nilai.pulang], ['pin', 'Lokasi', nilai.lokasi]];
   return (
     <KartuGuru id="gr-pres" kelas="gr-pc" ikon="fp" judul="Presensi hari ini" sub={tanggalPanjang(data.tanggal)}>
@@ -114,12 +115,13 @@ const KartuPresensiDasbor = ({ presensi, onRiwayat }) => {
               type="button"
               className={aksi.tombol === 'MASUK' ? 'btn-p' : 'btn-s'}
               onClick={() => tekan(aksi.tombol)}
-              disabled={terkunci}
+              disabled={terkunci || aksi.nonaktif}
               aria-busy={fase !== null}
             >
               {teksTombol}
             </button>
           )}
+          {aksi.selesai && <button type="button" className="btn-s" disabled>Selesai</button>}
           {nilai.terlambat && <p className="note">{nilai.terlambat}.</p>}
           <p className="note">{aksi.catatan}</p>
           {hasil && <p className="note" style={{ color: hasil.jenis === 'galat' ? 'var(--alpa-t)' : 'var(--t9)', fontWeight: 600 }}>{hasil.teks}</p>}

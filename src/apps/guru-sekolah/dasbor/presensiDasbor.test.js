@@ -53,6 +53,21 @@ describe('aksiPresensi', () => {
   it('sudah masuk tanpa jam pulang terjadwal: catatan umum', () => {
     assert.equal(aksiPresensi({ ...HARI, keadaan: 'SUDAH_MASUK', jam_pulang: null }).catatan, 'Tekan Pulang saat selesai bertugas.');
   });
+  it('sebelum jam pulang tombol nonaktif; sesudah pulang ditandai selesai', () => {
+    const masuk = { ...HARI, keadaan: 'SUDAH_MASUK', status: 'HADIR' };
+    const terkunci = aksiPresensi({ ...masuk, boleh_pulang: false, waktu_server: '2026-12-16T09:00:00+07:00' });
+    assert.equal(terkunci.nonaktif, true);
+    assert.equal(terkunci.catatan, 'Presensi pulang dibuka pukul 15.00.');
+    assert.equal(aksiPresensi(masuk).nonaktif, false);
+    assert.equal(aksiPresensi({ ...HARI, keadaan: 'SELESAI' }).selesai, true);
+    assert.equal(aksiPresensi(HARI).selesai, undefined);
+  });
+  it('zona sekolah diteruskan; izin sesudah masuk tetap diterangkan', () => {
+    const masuk = { ...HARI, zona: undefined, keadaan: 'SUDAH_MASUK', status: 'HADIR', waktu_server: '2026-12-16T06:00:00Z' };
+    assert.equal(aksiPresensi(masuk, 'Asia/Jayapura').nonaktif, false);
+    assert.equal(aksiPresensi(masuk).nonaktif, true);
+    assert.match(aksiPresensi({ ...masuk, status: 'IZIN', boleh_pulang: true }).catatan, /^Ada izin yang disetujui\./);
+  });
   it('selesai, libur, izin, dan keadaan asing tanpa tombol', () => {
     assert.equal(aksiPresensi({ ...HARI, keadaan: 'SELESAI' }).tombol, null);
     assert.equal(aksiPresensi({ ...HARI, keadaan: 'SELESAI' }).catatan, 'Presensi hari ini lengkap. Terima kasih.');

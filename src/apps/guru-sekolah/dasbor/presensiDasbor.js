@@ -1,7 +1,7 @@
 // Aturan murni kartu Presensi hari ini dan kalender kehadiran pada Dashboard guru. Data dari GET /presensi-pegawai/hari-ini
 // dan /presensi-pegawai/riwayat?bulan=. Kalender hanya presensi sekolah ("Presensi pagi"): isian mengajar tidak membuat guru Hadir.
 import {
-  jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, teksTerlambat,
+  aturanPulang, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, teksTerlambat,
 } from '../../presensi-pegawai/aturanPresensi.js';
 import { formatTanggal, geserHari } from '../../agenda-akademik/aturanAgenda.js';
 
@@ -41,17 +41,20 @@ export const nilaiPresensi = (data, zona) => ({
     : null,
 });
 
-export const aksiPresensi = (data) => {
+export const aksiPresensi = (data, zonaSekolah) => {
   const kendali = kendaliHariIni(data);
   if (kendali.tombol === 'MASUK') {
     return { tombol: 'MASUK', label: 'Presensi masuk', catatan: 'Tekan saat tiba di sekolah. Lokasi dibaca sekali saat tombol ditekan.' };
   }
   if (kendali.tombol === 'PULANG') {
     const rencana = jamRencana(data?.jam_pulang);
+    const izin = data?.status === 'IZIN' || data?.status === 'SAKIT';
+    const biasa = rencana ? `Jam pulang menurut jadwal sekolah ${titikJam(rencana)}.` : 'Tekan Pulang saat selesai bertugas.';
     return {
       tombol: 'PULANG',
       label: 'Presensi pulang',
-      catatan: rencana ? `Jam pulang menurut jadwal sekolah ${titikJam(rencana)}.` : 'Tekan Pulang saat selesai bertugas.',
+      nonaktif: !aturanPulang(data, zonaSekolah).boleh,
+      catatan: catatanPulang(data, '.', zonaSekolah) ?? (izin ? kendali.keterangan : biasa),
     };
   }
   const catatan = {
@@ -60,7 +63,13 @@ export const aksiPresensi = (data) => {
     IZIN: 'Tidak perlu presensi pada hari ini.',
     SAKIT: 'Tidak perlu presensi pada hari ini.',
   }[data?.keadaan] ?? kendali.keterangan;
-  return { tombol: null, label: null, catatan };
+  return { tombol: null, label: null, catatan, ...(data?.keadaan === 'SELESAI' && { selesai: true }) };
+};
+
+/** Teks tombol Masuk atau Pulang selama mengirim dan selama jeda 429. */
+export const teksTombolPresensi = ({ fase, sisaDetik, label }) => {
+  if (fase) return 'Membaca lokasi, lalu mengirim...';
+  return sisaDetik > 0 ? `Coba lagi dalam ${sisaDetik} detik` : label;
 };
 
 const IKON_KELAS = { hadir: 'chk', terlambat: 'clk', izin: 'doc', sakit: 'pls', belum: 'dash' };

@@ -3,7 +3,7 @@
 // ada di rancangan, tetapi menunya wajib tetap ada. Sidebar lama di halaman peran lain tidak berubah.
 import { AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI } from '../../theme/admin/rute.js';
 import {
-  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPresensiHariIni, IkonProfilLaporan, IkonRiwayat,
+  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPresensiHariIni, IkonProfilLaporan,
 } from './ikonMenu.jsx';
 
 const RUTE_PERANGKAT = `${AKAR_GURU}/perangkat-ajar`;
@@ -17,7 +17,6 @@ const IKON = Object.freeze({
   [AKAR_GURU_LAD]: IkonKelasSaya,
   [`${AKAR_GURU_LAD}/profil`]: IkonProfilLaporan,
   [AKAR_PRESENSI_PEGAWAI]: IkonPresensiHariIni,
-  [`${AKAR_PRESENSI_PEGAWAI}/riwayat`]: IkonRiwayat,
 });
 
 const dalamKelompok = (menu) => {
@@ -39,9 +38,14 @@ const arsipSesudahPerangkat = (butir) => {
   return [...tanpaArsip.slice(0, sisip), arsip, ...tanpaArsip.slice(sisip)];
 };
 
-/** Menu menurut rancangan guru: Arsip sesudah Perangkat Ajar, ikon rancangan pada butir yang ada di rancangan. */
+// Rancangan: satu menu "Presensi" memuat presensi hari ini dan riwayat. Alamat riwayat tetap ada dan menyorot menu ini.
+const satuPresensi = (menu) => menu
+  .filter((item) => item.href !== `${AKAR_PRESENSI_PEGAWAI}/riwayat`)
+  .map((item) => (item.href === AKAR_PRESENSI_PEGAWAI ? { ...item, title: 'Presensi' } : item));
+
+/** Menu menurut rancangan guru: Arsip sesudah Perangkat Ajar, satu Presensi, ikon rancangan pada butir yang ada di rancangan. */
 export function susunMenuGuru(menu) {
-  return dalamKelompok(menu).flatMap(arsipSesudahPerangkat).map((item) => (
+  return satuPresensi(dalamKelompok(menu).flatMap(arsipSesudahPerangkat)).map((item) => (
     item.href && IKON[item.href] ? { ...item, icon: IKON[item.href] } : item
   ));
 }

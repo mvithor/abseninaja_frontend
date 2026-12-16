@@ -206,6 +206,9 @@ export const getDefaultPortal = (user) => getUserPortals(user)[0] || null;
 export const canAccessPortal = (user, key) =>
   getUserPortals(user).some((portal) => portal.key === key);
 
+/** Akun yang memakai kerangka guru: punya portal guru sekolah atau Arsip. Dipakai FullLayout dan pemilih halaman presensi. */
+export const berkerangkaGuru = (user) => canAccessPortal(user, 'guru') || canAccessPortal(user, 'guru-arsip');
+
 /** Akun yang satu-satunya portalnya Arsip: tidak diberi menu atau halaman portal lain. */
 export const hanyaPortalArsip = (user) => {
   const portals = getUserPortals(user);
