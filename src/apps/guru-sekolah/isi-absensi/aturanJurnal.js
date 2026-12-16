@@ -79,3 +79,8 @@ export function badanUbah(pilihan, awal, kini, { bolehPilihan = true } = {}) {
   } else if (teksBerubah) badan.kegiatan_lainnya = potong(kini.lainnya);
   return badan;
 }
+
+/** Ada isian yang berbeda dari yang tersimpan (atau dari formulir kosong). */
+export const berubah = (awal, kini) => teks(kini.materi) !== teks(awal.materi) || teks(kini.catatan) !== teks(awal.catatan)
+  || himpunan(kini.tp) !== himpunan(awal.tp) || himpunan(kini.kegiatan) !== himpunan(awal.kegiatan)
+  || (kini.kegiatan.includes(KEGIATAN_LAINNYA) && potong(kini.lainnya) !== potong(awal.lainnya));

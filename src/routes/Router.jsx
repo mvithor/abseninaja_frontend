@@ -392,6 +392,7 @@ const DashboardAdminMitraIndustri = Loadable(lazy(() => import('../views/dashboa
 // DASHBOARD GURU SEKOLAH
 /* ****Dashboard Guru Sekolah***** */
 const DashboardGuruSekolah = Loadable(lazy(() => import('../views/dashboard/GuruSekolah')));
+const GuruIsiAbsensi = Loadable(lazy(() => import('../views/apps/guru-sekolah/IsiAbsensiPage')));
 const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/KepalaSekolah')));
 // Dashboard kepala sekolah (DK-A)
 const KepsekKehadiranMurid = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KehadiranMuridPage')));
@@ -862,6 +863,7 @@ const Router = [
                     { path: 'pengumuman/:id', element: <GuruPengumumanDetail /> },
                     // Arsip
                     { path: 'arsip', element: <ArsipGuru/> },
+                    { path: 'isi-absensi', element: <GuruIsiAbsensi/> },
                 ]
             },
             {

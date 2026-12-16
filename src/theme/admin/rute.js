@@ -75,7 +75,7 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
 /** Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, dan Presensi. Halaman lain berisi lama. */
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
   AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, AKAR_GURU_ARSIP,
-  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`,
+  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, `${AKAR_GURU}/isi-absensi`,
 ]);
 export const pakaiIsiDesainGuru = (jalur) => RUTE_ISI_DESAIN_GURU.includes(rapikanJalur(jalur));
 

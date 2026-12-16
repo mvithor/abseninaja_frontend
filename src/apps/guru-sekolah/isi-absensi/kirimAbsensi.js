@@ -17,7 +17,6 @@ export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali
     if (entries.length === 0) continue;
     try {
       // Berurutan dengan sengaja: penolakan satu jam menghentikan sisanya, dan server mengunci per jam.
-      // eslint-disable-next-line no-await-in-loop
       await api.submit({ jadwal_pelajaran_id: id, tanggal, apply_block: false, entries });
       jam.push(id);
     } catch (galat) {
