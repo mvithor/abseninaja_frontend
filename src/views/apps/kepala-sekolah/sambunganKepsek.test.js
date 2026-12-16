@@ -612,6 +612,41 @@ describe('Murid Perlu Perhatian', () => {
     layar.bongkar();
   });
 
+  it('K7: lima tab berurutan dengan angka dari per_jenis; tab tugas dan nilai memuat daftarnya lazy, satu panggilan', async () => {
+    const { klien, layar } = siapkan({
+      [JALUR.perhatianRingkasan]: jawab({ total_murid: 9, per_jenis: {
+        beruntun: 3, tinggi: 2, terlambat: 0, tugas: 7, nilai: 4,
+      } }),
+    });
+    await tunggu(layar.klien);
+    const tab = cariSemua(layar.render(), (el) => el.props?.value && el.props?.label && el.props?.id?.startsWith('tab-perhatian-'));
+    assert.deepEqual(tab.map((t) => t.props.value), ['beruntun', 'tinggi', 'terlambat', 'tugas', 'nilai']);
+    assert.deepEqual(tab.map((t) => teksPohon(t.props.label)), [
+      'Sering tanpa keterangan 3', 'Absen tinggi 2', 'Terlambat berulang 0', 'Tugas tidak dikumpulkan 7', 'Nilai di bawah KKTP 4',
+    ]);
+    assert.equal(tanpaRingkasan(klien).length, 1);
+    for (const jenis of ['tugas', 'nilai']) {
+      klien.reset();
+      cariNama(layar.render(), 'Tabs').props.onChange({}, jenis);
+      layar.render();
+      await tunggu(layar.klien);
+      assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params), [{ jenis, limit: 25, halaman: 1 }]);
+    }
+    layar.bongkar();
+  });
+
+  it('K7: deskripsi tab memakai meta.ambang dari server', async () => {
+    const { layar } = siapkan({
+      [JALUR.perhatian]: jawab([murid(1)], {
+        jenis: 'tugas', halaman: 1, ada_halaman_berikutnya: false, ambang: { tugas_tidak_dikumpulkan_min: 4 },
+      }),
+    }, { search: '?jenis=tugas' });
+    await tunggu(layar.klien);
+    const uraian = cariSemua(layar.render(), (el) => el.props?.className === 'kx-sb ph-def').map((el) => teksPohon(el));
+    assert.deepEqual(uraian, ['4 tugas atau lebih tidak dikumpulkan dari tugas yang jatuh tempo dalam periode.']);
+    layar.bongkar();
+  });
+
   it('paginasi: Berikutnya hanya bila server memberi ada_halaman_berikutnya, satu halaman per panggilan', async () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);
@@ -1484,7 +1519,7 @@ describe('aksesibilitas tab dan grafik (temuan 9)', () => {
     await tunggu(layar.klien);
     const pohon = layar.render();
     const tab = cariSemua(pohon, (_el, n) => n === 'Tab');
-    assert.equal(tab.length, 3);
+    assert.equal(tab.length, 5);
     tab.forEach((t) => {
       assert.equal(t.props.id, `tab-perhatian-${t.props.value}`);
       assert.equal(t.props['aria-controls'], `panel-perhatian-${t.props.value}`);
@@ -1768,7 +1803,7 @@ describe('hasil tersimpan sebelumnya dinyatakan saat penyegaran gagal (temuan 20
   });
 });
 
-describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', () => {
+describe('tab Murid Perlu Perhatian: lima panel dengan id tetap (temuan 18)', () => {
   it('setiap aria-controls punya target; hanya panel aktif berisi dan tidak hidden; jumlah GET tetap satu', async () => {
     const klien = buatKlien({ [JALUR.perhatian]: jawab([murid(1)], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
     const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
@@ -1780,10 +1815,10 @@ describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', ()
       return { pohon, panel, tab };
     };
     let { panel, tab } = tampil();
-    assert.equal(panel.length, 3);
+    assert.equal(panel.length, 5);
     assert.deepEqual(new Set(panel.map((p) => p.props.id)), new Set(tab.map((t) => t.props['aria-controls'])));
-    assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [false, true, true]);
-    assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [1, 0, 0]);
+    assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [false, true, true, true, true]);
+    assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [1, 0, 0, 0, 0]);
     panel.forEach((p) => assert.equal(p.props['aria-labelledby'], tab.find((t) => t.props['aria-controls'] === p.props.id).props.id));
     assert.equal(tanpaRingkasan(klien).length, 1);
     // Tab lain aktif: panel dan targetnya tetap ada, isi berpindah, hanya satu GET tambahan.
@@ -1792,8 +1827,8 @@ describe('tab Murid Perlu Perhatian: tiga panel dengan id tetap (temuan 18)', ()
     ({ panel, tab } = tampil());
     await tunggu(layar.klien);
     ({ panel, tab } = tampil());
-    assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [true, true, false]);
-    assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [0, 0, 1]);
+    assert.deepEqual(panel.map((p) => Boolean(p.props.hidden)), [true, true, false, true, true]);
+    assert.deepEqual(panel.map((p) => semuaKartu(p.props.children).length), [0, 0, 1, 0, 0]);
     assert.deepEqual(new Set(panel.map((p) => p.props.id)), new Set(tab.map((t) => t.props['aria-controls'])));
     assert.equal(tanpaRingkasan(klien).length, 1);
     layar.bongkar();

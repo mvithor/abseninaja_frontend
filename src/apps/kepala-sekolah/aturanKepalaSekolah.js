@@ -74,6 +74,8 @@ export const JENIS_PERHATIAN = Object.freeze([
   { nilai: 'beruntun', label: 'Sering tanpa keterangan' },
   { nilai: 'tinggi', label: 'Absen tinggi' },
   { nilai: 'terlambat', label: 'Terlambat berulang' },
+  { nilai: 'tugas', label: 'Tugas tidak dikumpulkan' },
+  { nilai: 'nilai', label: 'Nilai di bawah KKTP' },
 ]);
 export const LIMIT_PERHATIAN = 25;
 export const HALAMAN_MAKS = 1000;
@@ -215,6 +217,8 @@ export function rincianJumlah(jenis, baris, jendela = JENDELA_HARI) {
     return { angka, satuan: 'hari', catatan: hari === null ? 'tanpa keterangan' : `dari ${hari} hari sekolah` };
   }
   if (jenis === 'terlambat') return { angka, satuan: 'kali', catatan: 'terlambat' };
+  if (jenis === 'tugas') return { angka, satuan: 'tugas', catatan: 'tidak dikumpulkan' };
+  if (jenis === 'nilai') return { angka, satuan: 'mapel', catatan: 'di bawah KKTP' };
   return { angka, satuan: 'kali', catatan: `dalam ${jendela} hari sekolah` };
 }
 
@@ -228,7 +232,8 @@ const SEL_TAK_ADA = Object.freeze({ nilai: '-', satuan: '', sub: 'Belum tersedia
 export function indikatorPerhatian(jenis, baris) {
   const angka = baris?.angka ?? null;
   const sub = [baris?.catatan, baris?.persenAlpa && `Alpa ${baris.persenAlpa}`, baris?.bulan].filter(Boolean).join(', ');
-  const pertama = angka === null
+  // `jumlah` pada daftar tugas dan nilai adalah jumlah tugas atau mapel, bukan hari tanpa keterangan: sel ini tidak memakainya.
+  const pertama = angka === null || jenis === 'tugas' || jenis === 'nilai'
     ? { ...SEL_TAK_ADA, sub: '' }
     : { nilai: String(angka), satuan: baris.satuan, sub, aktif: true };
   return [
@@ -238,11 +243,30 @@ export function indikatorPerhatian(jenis, baris) {
   ];
 }
 
-/** Kalimat pengantar tiap daftar di bawah tab. */
-export function uraianPerhatian(jenis, jendela = JENDELA_HARI) {
-  if (jenis === 'tinggi') return 'Tanpa keterangan 10 persen atau lebih dari hari sekolah dalam satu bulan.';
-  if (jenis === 'terlambat') return 'Terlambat 3 kali atau lebih dalam periode.';
-  return `Tanpa keterangan 2 kali atau lebih dalam ${jendela} hari sekolah terakhir.`;
+/** Ambang dari `meta.ambang` server: hanya bilangan bulat positif yang dipakai, selain itu `null`. */
+const ambangAtau = (ambang, kunci) => {
+  const n = ambang?.[kunci];
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * Kalimat pengantar tiap daftar di bawah tab. Angka batas dari `meta.ambang` (server); tanpa ambang, tiga daftar lama memakai
+ * kalimat lamanya dan dua daftar akademik tidak menyebut angka (tidak ada angka tetap di kode untuk keduanya).
+ */
+export function uraianPerhatian(jenis, jendela = JENDELA_HARI, ambang = null) {
+  if (jenis === 'tugas') {
+    const min = ambangAtau(ambang, 'tugas_tidak_dikumpulkan_min');
+    return `${min === null ? 'Tugas tidak dikumpulkan melewati batas' : `${min} tugas atau lebih tidak dikumpulkan`} dari tugas yang jatuh tempo dalam periode.`;
+  }
+  if (jenis === 'nilai') {
+    const min = ambangAtau(ambang, 'nilai_di_bawah_kktp_mapel_min');
+    const batas = min === null ? 'melewati batas' : `pada ${min} mata pelajaran atau lebih`;
+    return `Nilai di bawah KKTP ${batas}, pada penilaian terakhir tiap mata pelajaran dalam periode.`;
+  }
+  if (jenis === 'tinggi') return `Tanpa keterangan ${ambangAtau(ambang, 'tanpa_keterangan_persen_min') ?? 10} persen atau lebih dari hari sekolah dalam satu bulan.`;
+  if (jenis === 'terlambat') return `Terlambat ${ambangAtau(ambang, 'terlambat_min') ?? 3} kali atau lebih dalam periode.`;
+  const hari = ambangAtau(ambang, 'tanpa_keterangan_jendela_hari_sekolah') ?? jendela;
+  return `Tanpa keterangan ${ambangAtau(ambang, 'tanpa_keterangan_beruntun_min') ?? 2} kali atau lebih dalam ${hari} hari sekolah terakhir.`;
 }
 
 export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
@@ -253,6 +277,8 @@ export function keteranganJumlah(jenis, baris, jendela = JENDELA_HARI) {
     return hari === null ? `${jumlah} hari alpa` : `${jumlah} dari ${hari} hari sekolah`;
   }
   if (jenis === 'terlambat') return `${jumlah} kali terlambat`;
+  if (jenis === 'tugas') return `${jumlah} tugas tidak dikumpulkan`;
+  if (jenis === 'nilai') return `${jumlah} mata pelajaran di bawah KKTP`;
   return `${jumlah} kali dalam ${jendela} hari sekolah`;
 }
 

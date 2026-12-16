@@ -1,4 +1,5 @@
-// Murid Perlu Perhatian menurut rancangan: tiga daftar (absen beruntun, absen tinggi, terlambat berulang), satu halaman
+// Murid Perlu Perhatian menurut rancangan: lima daftar (absen beruntun, absen tinggi, terlambat berulang, tugas tidak dikumpulkan,
+// nilai di bawah KKTP), masing-masing dimuat hanya saat tabnya aktif, satu halaman
 // (25 baris) per panggilan, dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
 // "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari datang dari ringkasan tanpa
 // nama. Daftar tidak bisa disaring menurut status di server, jadi saringan status rancangan tidak digambar.
@@ -38,7 +39,9 @@ import 'src/apps/kepala-sekolah/desain/ph.css';
 const BANTU_PRIVASI = 'Isi kasus BK tidak ditampilkan di sini. Hanya hitungan.';
 const KOSONG = 'Tidak ada murid pada daftar ini untuk rentang yang dipilih.';
 
-const IKON_JENIS = Object.freeze({ beruntun: 'cal', tinggi: 'chart', terlambat: 'clock' });
+const IKON_JENIS = Object.freeze({
+  beruntun: 'cal', tinggi: 'chart', terlambat: 'clock', tugas: 'dok', nilai: 'chart',
+});
 /** Warna lencana rancangan menurut warna status dari aturan. */
 const NADA = Object.freeze({ warning: 'w', info: 'n', success: 'g' });
 const HARI_PRESET = [7, 14, 30, 60];
@@ -177,7 +180,7 @@ export const MuridPerluPerhatianPage = () => {
       )}
       {isi && (
         <>
-          <p className="kx-sb ph-def">{uraianPerhatian(jenis, daftar.data.meta?.jendela_hari_sekolah ?? undefined)}</p>
+          <p className="kx-sb ph-def">{uraianPerhatian(jenis, daftar.data.meta?.jendela_hari_sekolah ?? undefined, daftar.data.meta?.ambang)}</p>
           <div className="ph-tool" style={{ justifyContent: 'flex-end', margin: '4px 0 0' }}><CaraMenghitung teks={daftar.data.meta?.cara_hitung} /></div>
         </>
       )}
@@ -261,7 +264,7 @@ export const MuridPerluPerhatianPage = () => {
             ))}
           </Tabs>
 
-          {/* Tiga wadah panel dengan id tetap supaya setiap aria-controls punya target; isi hanya panel aktif. */}
+          {/* Satu wadah panel per jenis dengan id tetap supaya setiap aria-controls punya target; isi hanya panel aktif. */}
           {JENIS_PERHATIAN.map((j) => (
             <Box
               key={j.nilai}
