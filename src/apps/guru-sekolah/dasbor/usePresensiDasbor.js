@@ -21,8 +21,8 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
   const queryClient = useQueryClient();
   const hariIni = useQuery(opsiHariIni(axiosInstance, userId));
   const data = hariIni.data;
-  useMuatSaatJamPulang(hariIni);
   const zona = data?.zona || zonaToken;
+  useMuatSaatJamPulang(hariIni, zona);
   const bulan = bulanRiwayat ?? bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
   const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: Boolean(data) });
 
@@ -44,7 +44,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
           ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
-          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah });
+          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = titikJam(jamDiZona(jenis === 'MASUK' ? jawaban.data.masuk_at : jawaban.data.pulang_at, zonaJawaban));

@@ -372,3 +372,28 @@ describe('tombol Pulang menurut server', () => {
     assert.equal(catatanPulang(data(), '.'), null);
   });
 });
+
+describe('tombol Pulang: detik jam pulang dan zona sekolah', () => {
+  const data = (lain = {}) => ({ tanggal: '2026-12-16', keadaan: 'SUDAH_MASUK', status: 'HADIR', jam_pulang: '15:00:30', zona: WIB, ...lain });
+
+  it('detik jam_pulang dipertahankan; tampilan tetap jam dan menit', () => {
+    const pada = (jam, lain) => aturanPulang(data({ waktu_server: `2026-12-16T${jam}+07:00`, ...lain }));
+    assert.equal(pada('15:00:29').boleh, false);
+    assert.equal(pada('15:00:30').boleh, true);
+    assert.equal(pada('14:59:00', { boleh_pulang: false }).tungguMs, 90000);
+    assert.equal(pada('15:00:01', { boleh_pulang: false }).tungguMs, 29000);
+    assert.equal(catatanPulang(data({ waktu_server: '2026-12-16T09:00:00+07:00' }), '.'), 'Presensi pulang dibuka pukul 15.00.');
+  });
+
+  it('tanpa data.zona dipakai zona sekolah dari token, baru Asia/Jakarta', () => {
+    const tanpaZona = data({ zona: undefined, jam_pulang: '15:00:00', waktu_server: '2026-12-16T06:00:00Z' }); // 15.00 WIT
+    assert.equal(aturanPulang(tanpaZona, 'Asia/Jayapura').boleh, true);
+    assert.equal(aturanPulang(tanpaZona).boleh, false);
+    assert.equal(aturanPulang({ ...tanpaZona, zona: WIB }, 'Asia/Jayapura').boleh, false, 'data.zona didahulukan');
+    assert.equal(catatanPulang(tanpaZona, '.', 'Asia/Jayapura'), 'Presensi pulang sudah dibuka sejak pukul 15.00.');
+  });
+
+  it('izin atau sakit yang sudah boleh pulang memakai kalimat layar sendiri', () => {
+    assert.equal(catatanPulang(data({ status: 'IZIN', boleh_pulang: true, waktu_server: '2026-12-16T16:00:00+07:00' }), '.'), null);
+  });
+});

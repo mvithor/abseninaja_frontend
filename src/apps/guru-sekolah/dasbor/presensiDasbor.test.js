@@ -62,6 +62,12 @@ describe('aksiPresensi', () => {
     assert.equal(aksiPresensi({ ...HARI, keadaan: 'SELESAI' }).selesai, true);
     assert.equal(aksiPresensi(HARI).selesai, undefined);
   });
+  it('zona sekolah diteruskan; izin sesudah masuk tetap diterangkan', () => {
+    const masuk = { ...HARI, zona: undefined, keadaan: 'SUDAH_MASUK', status: 'HADIR', waktu_server: '2026-12-16T06:00:00Z' };
+    assert.equal(aksiPresensi(masuk, 'Asia/Jayapura').nonaktif, false);
+    assert.equal(aksiPresensi(masuk).nonaktif, true);
+    assert.match(aksiPresensi({ ...masuk, status: 'IZIN', boleh_pulang: true }).catatan, /^Ada izin yang disetujui\./);
+  });
   it('selesai, libur, izin, dan keadaan asing tanpa tombol', () => {
     assert.equal(aksiPresensi({ ...HARI, keadaan: 'SELESAI' }).tombol, null);
     assert.equal(aksiPresensi({ ...HARI, keadaan: 'SELESAI' }).catatan, 'Presensi hari ini lengkap. Terima kasih.');

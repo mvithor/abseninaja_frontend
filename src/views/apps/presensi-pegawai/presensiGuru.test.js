@@ -259,7 +259,7 @@ describe('tombol Pulang: aturan server di Presensi guru dan Dashboard', () => {
     try {
       let muat = 0;
       const kueri = (data, dataUpdatedAt) => ({ data, dataUpdatedAt, refetch: () => { muat += 1; } });
-      const Uji = (props) => { m.tunggu.default(props); return null; };
+      const Uji = (props) => { m.tunggu.default(props, props.zona); return null; };
       const s = renderDangkal(Uji, kueri(TERKUNCI, Date.now()));
       mock.timers.tick(59_000);
       assert.equal(muat, 0);
@@ -270,7 +270,7 @@ describe('tombol Pulang: aturan server di Presensi guru dan Dashboard', () => {
       mock.timers.tick(3_600_000);
       assert.equal(muat, 1);
       // Jawaban lama di cache: umur jawaban dipotong dari sisa waktunya.
-      s.render(kueri(TERKUNCI, Date.now() - 50_000));
+      s.render(kueri({ ...TERKUNCI, waktu_server: '2026-12-16T14:59:01+07:00' }, Date.now() - 50_000));
       mock.timers.tick(11_000);
       assert.equal(muat, 2);
       s.bongkar();
@@ -301,6 +301,68 @@ describe('penolakan lokasi di Presensi guru', () => {
       assert.match(cariNama(s.pohon(), 'KartuHariIni').props.presensi.hasil.teks, /^Lokasi wajib disertakan\. Lokasi belum terbaca\./, jenis);
       assert.equal(s.permintaan.length, 1);
       s.layar.bongkar();
+    }
+  });
+});
+
+describe('satu pemuatan ulang jam pulang: batas aman', () => {
+  const data = (waktu, lain = {}) => ({
+    tanggal: '2026-12-16', keadaan: 'SUDAH_MASUK', status: 'HADIR', boleh_pulang: false, jam_pulang: '15:00:00', waktu_server: waktu, ...lain,
+  });
+  const jalankan = (periksa) => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    try {
+      let muat = 0;
+      const kueri = (isi, zona) => ({ data: isi, dataUpdatedAt: Date.now(), refetch: () => { muat += 1; }, zona });
+      const Uji = (props) => { m.tunggu.default(props, props.zona); return null; };
+      periksa(Uji, kueri, () => muat);
+    } finally {
+      mock.timers.reset();
+    }
+  };
+
+  it('jam server yang tidak maju tidak memuat berulang', () => jalankan((Uji, kueri, muat) => {
+    const s = renderDangkal(Uji, kueri(data('2026-12-16T14:59:59+07:00')));
+    for (let i = 0; i < 5; i += 1) {
+      mock.timers.tick(5_000);
+      s.render(kueri(data('2026-12-16T14:59:59+07:00')));
+    }
+    assert.equal(muat(), 1);
+    s.bongkar();
+  }));
+
+  it('selisih tidak wajar (lebih dari sehari) tidak dijadwalkan', () => jalankan((Uji, kueri, muat) => {
+    const s = renderDangkal(Uji, kueri(data('2026-11-01T08:00:00+07:00')));
+    mock.timers.tick(60_000);
+    assert.equal(muat(), 0);
+    s.bongkar();
+  }));
+
+  it('zona sekolah dipakai bila jawaban tidak menyebut zona', () => jalankan((Uji, kueri, muat) => {
+    const s = renderDangkal(Uji, kueri(data('2026-12-16T05:59:00Z'), 'Asia/Jayapura'));
+    mock.timers.tick(61_000);
+    assert.equal(muat(), 1);
+    s.bongkar();
+  }));
+});
+
+describe('kirim ulang /pulang hanya untuk server lama (halaman Presensi guru)', () => {
+  const SUDAH = { ...HARI, keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-16T00:05:00Z' };
+  it('server baru: satu POST; server lama: dua', async () => {
+    for (const [data, jumlah] of [[{ ...SUDAH, boleh_pulang: true, waktu_server: '2026-12-16T09:00:00Z' }, 1], [SUDAH, 2]]) {
+      const galatPost = Object.assign(new Error('http'), { response: { status: 400, data: { kode: 'MASUKAN_TIDAK_SAH' } } });
+      const geoAsli = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true, value: { geolocation: { getCurrentPosition: (ok) => ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: 9 } }) } },
+      });
+      try {
+        const s = pasang(m.halaman.default, { hariIni: { isPending: false, isError: false, data }, galatPost });
+        await cariNama(s.pohon(), 'KartuHariIni').props.presensi.tekan('PULANG');
+        assert.equal(s.permintaan.length, jumlah);
+        s.layar.bongkar();
+      } finally {
+        Object.defineProperty(globalThis, 'navigator', geoAsli);
+      }
     }
   });
 });

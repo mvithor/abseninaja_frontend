@@ -93,7 +93,7 @@ const KartuPresensiDasbor = ({ presensi, onRiwayat }) => {
   }
   const tag = tagPresensi(data);
   const nilai = nilaiPresensi(data, zona);
-  const aksi = aksiPresensi(data);
+  const aksi = aksiPresensi(data, zona);
   const teksTombol = teksTombolPresensi({ fase, sisaDetik, label: aksi.label });
   const vals = [['inn', 'Jam masuk', nilai.masuk], ['out', 'Jam pulang', nilai.pulang], ['pin', 'Lokasi', nilai.lokasi]];
   return (

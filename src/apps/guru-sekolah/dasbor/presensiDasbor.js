@@ -41,18 +41,20 @@ export const nilaiPresensi = (data, zona) => ({
     : null,
 });
 
-export const aksiPresensi = (data) => {
+export const aksiPresensi = (data, zonaSekolah) => {
   const kendali = kendaliHariIni(data);
   if (kendali.tombol === 'MASUK') {
     return { tombol: 'MASUK', label: 'Presensi masuk', catatan: 'Tekan saat tiba di sekolah. Lokasi dibaca sekali saat tombol ditekan.' };
   }
   if (kendali.tombol === 'PULANG') {
     const rencana = jamRencana(data?.jam_pulang);
+    const izin = data?.status === 'IZIN' || data?.status === 'SAKIT';
+    const biasa = rencana ? `Jam pulang menurut jadwal sekolah ${titikJam(rencana)}.` : 'Tekan Pulang saat selesai bertugas.';
     return {
       tombol: 'PULANG',
       label: 'Presensi pulang',
-      nonaktif: !aturanPulang(data).boleh,
-      catatan: catatanPulang(data, '.') ?? (rencana ? `Jam pulang menurut jadwal sekolah ${titikJam(rencana)}.` : 'Tekan Pulang saat selesai bertugas.'),
+      nonaktif: !aturanPulang(data, zonaSekolah).boleh,
+      catatan: catatanPulang(data, '.', zonaSekolah) ?? (izin ? kendali.keterangan : biasa),
     };
   }
   const catatan = {

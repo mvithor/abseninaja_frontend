@@ -70,6 +70,8 @@ export function petunjukLokasi(kode, { alasan = null, akurasi = null, meja = fal
     kalimat.push('Izin lokasi belum diberikan. Izinkan lokasi untuk situs ini di pengaturan peramban, lalu tekan lagi.');
   } else if (alasan) {
     kalimat.push('Lokasi belum terbaca. Aktifkan lokasi perangkat dan izinkan lokasi untuk situs ini, lalu tekan lagi.');
+  } else if (kode === 'LOKASI_WAJIB') {
+    kalimat.push('Aktifkan lokasi perangkat dan izinkan lokasi untuk situs ini, lalu tekan lagi.');
   }
   if (meja || kode === 'LOKASI_TIDAK_AKURAT' || akurasi > BATAS_AKURASI_BURUK_M) {
     kalimat.push('Gunakan ponsel dengan GPS aktif di tempat terbuka.');

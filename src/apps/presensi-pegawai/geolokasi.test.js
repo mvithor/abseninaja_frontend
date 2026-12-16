@@ -65,6 +65,7 @@ describe('arahan sesudah server menolak lokasi', () => {
   it('izin atau pembacaan yang gagal diminta diperbaiki; akurasi buruk atau komputer meja diarahkan ke ponsel', () => {
     assert.equal(petunjukLokasi('LIBUR', { meja: true }), null);
     assert.equal(petunjukLokasi('DI_LUAR_AREA', { akurasi: 10 }), null);
+    assert.equal(petunjukLokasi('LOKASI_WAJIB', {}), 'Aktifkan lokasi perangkat dan izinkan lokasi untuk situs ini, lalu tekan lagi.');
     assert.equal(petunjukLokasi('DI_LUAR_AREA', { akurasi: 10, meja: true }), PONSEL);
     assert.equal(petunjukLokasi('LOKASI_TIDAK_AKURAT', { akurasi: 90 }), PONSEL);
     assert.equal(petunjukLokasi('DI_LUAR_AREA', { akurasi: 101 }), PONSEL);

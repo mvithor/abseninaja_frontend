@@ -53,7 +53,7 @@ const PresensiHariIni = () => {
   const kueri = useQuery(opsiHariIni(axiosInstance, userId));
   const data = kueri.data;
   const zona = data?.zona || zonaToken;
-  useMuatSaatJamPulang(kueri);
+  useMuatSaatJamPulang(kueri, zona);
 
   const penjaga = useRef(buatPenjagaKirim());
   const [fase, setFase] = useState(null); // null | 'MASUK' | 'PULANG'
@@ -64,8 +64,9 @@ const PresensiHariIni = () => {
   const kendali = kendaliHariIni(data);
   const sibuk = fase !== null;
   const terkunci = sibuk || sisaDetik > 0;
-  const belumBolehPulang = kendali.tombol === 'PULANG' && !aturanPulang(data).boleh;
-  const keterangan = belumBolehPulang ? catatanPulang(data, ':') : kendali.keterangan;
+  const tombolPulang = kendali.tombol === 'PULANG';
+  const belumBolehPulang = tombolPulang && !aturanPulang(data, zona).boleh;
+  const keterangan = (tombolPulang && catatanPulang(data, ':', zona)) || kendali.keterangan;
 
   const segarkan = () => queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
 
@@ -81,7 +82,7 @@ const PresensiHariIni = () => {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
           ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
-          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah });
+          : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
         const jam = jenis === 'MASUK'

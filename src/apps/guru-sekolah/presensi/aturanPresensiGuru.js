@@ -99,7 +99,7 @@ export function jamKerjaHariIni(data) {
 /** Isi kartu "Presensi hari ini": tag, tiga nilai, tombol (menurut `keadaan` server), dan catatan di bawahnya. */
 export function isiHariIni(data, zona) {
   const nilai = nilaiPresensi(data, zona);
-  const aksi = aksiPresensi(data);
+  const aksi = aksiPresensi(data, zona);
   const libur = data?.keadaan === 'LIBUR';
   const catatan = [];
   if (nilai.terlambat) {

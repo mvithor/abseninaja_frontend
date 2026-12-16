@@ -37,9 +37,11 @@ const klienTerikatSesi = (klien, masihSah) => (masihSah ? {
  * KOSONG (tanpa koordinat karangan); server yang memutuskan menerima atau menolak, dan penolakan tidak diulang.
  * `masihSah` (dari `rekamSesi`, dicatat saat tombol ditekan) diperiksa SESUDAH lokasi kembali dan SEBELUM POST: sesi yang berganti
  * selama menunggu izin lokasi tidak mengirim presensi atas nama sesi baru.
- * @returns {Promise<{ data: object, alasanTanpaLokasi: string|null }>} galat membawa `lokasi: { alasan, akurasi }`
+ * `ulangTanpaLokasi` (hanya /pulang ke server lama): badan yang ditolak 400 MASUKAN_TIDAK_SAH dikirim sekali lagi kosong.
+ * @returns {Promise<{ data: object, alasanTanpaLokasi: string|null }>} galat membawa `lokasi: { alasan, akurasi }` milik
+ * permintaan yang ditolak
  */
-async function kirimBerlokasi(kirim, { geo, masihSah }) {
+async function kirimBerlokasi(kirim, { geo, masihSah, ulangTanpaLokasi = false }) {
   const lokasi = await bacaLokasiSekali(geo);
   if (masihSah && !masihSah()) throw galatSesiBerganti();
   const badan = lokasi.ada ? badanMasuk(lokasi.koordinat) : {};
@@ -47,28 +49,33 @@ async function kirimBerlokasi(kirim, { geo, masihSah }) {
   try {
     return { data: await kirim(badan), alasanTanpaLokasi };
   } catch (galat) {
-    galat.lokasi = { alasan: alasanTanpaLokasi, akurasi: badan.akurasi ?? null };
+    const badanDitolak = galat?.response?.status === 400 && galat.response.data?.kode === 'MASUKAN_TIDAK_SAH';
+    if (!ulangTanpaLokasi || !badanDitolak || !adalahBadanBerlokasi(badan)) {
+      galat.lokasi = { alasan: alasanTanpaLokasi, akurasi: badan.akurasi ?? null };
+      throw galat;
+    }
+  }
+  if (masihSah && !masihSah()) throw galatSesiBerganti();
+  try {
+    return { data: await kirim({}), alasanTanpaLokasi: null };
+  } catch (galat) {
+    galat.lokasi = { alasan: null, akurasi: null };
     throw galat;
   }
 }
+
+// Server lama: jawaban hari-ini tidak mengenal boleh_pulang maupun waktu_server. Hari-ini yang tidak diketahui tidak dianggap lama.
+const serverLama = (hariIni) => Boolean(hariIni) && hariIni.boleh_pulang === undefined && hariIni.waktu_server === undefined;
 
 export async function presensiMasuk({ klien, geo, masihSah }) {
   const terikat = klienTerikatSesi(klien, masihSah);
   return kirimBerlokasi((badan) => kirimMasuk(terikat, badan), { geo, masihSah });
 }
 
-export async function presensiPulang({ klien, geo, masihSah }) {
+/** `hariIni`: jawaban hari-ini di layar, penentu server lama (menolak badan apa pun di /pulang). */
+export async function presensiPulang({ klien, geo, masihSah, hariIni }) {
   const terikat = klienTerikatSesi(klien, masihSah);
-  return kirimBerlokasi(async (badan) => {
-    try {
-      return await kirimPulang(terikat, badan);
-    } catch (galat) {
-      // Server lama menolak badan apa pun di /pulang (400 MASUKAN_TIDAK_SAH) dan tidak memeriksa lokasi pulang.
-      const badanDitolak = galat?.response?.status === 400 && galat.response.data?.kode === 'MASUKAN_TIDAK_SAH';
-      if (!badanDitolak || !adalahBadanBerlokasi(badan)) throw galat;
-      return kirimPulang(terikat, {});
-    }
-  }, { geo, masihSah });
+  return kirimBerlokasi((badan) => kirimPulang(terikat, badan), { geo, masihSah, ulangTanpaLokasi: serverLama(hariIni) });
 }
 
 /** Teks galat Masuk atau Pulang: pesan server, lalu arahan bila penolakannya soal lokasi. */

@@ -114,6 +114,19 @@ describe('Presensi Hari Ini', () => {
     selesai.layar.bongkar();
   });
 
+  it('Pulang yang sudah dibuka menyebut jam pulang; server baru tidak dikirimi ulang', async () => {
+    const data = hariIni({
+      keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-12T00:05:00Z', boleh_pulang: true, waktu_server: '2026-12-12T16:00:00+07:00',
+    });
+    const s = pasang(m.hariIni.default, {
+      kueri: { isPending: false, isError: false, data }, jawab: () => galatHttp(400, { kode: 'MASUKAN_TIDAK_SAH' }),
+    });
+    assert.match(teksPohon(s.pohon()), /Presensi pulang sudah dibuka sejak pukul 15:00\./);
+    await tombolUtama(s.pohon()).props.onClick();
+    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
+    s.layar.bongkar();
+  });
+
   it('penolakan lokasi: msg server diikuti arahan, tanpa mengirim ulang', async () => {
     const s = pasang(m.hariIni.default, {
       kueri: { isPending: false, isError: false, data: hariIni() },
