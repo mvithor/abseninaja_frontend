@@ -1,7 +1,7 @@
-// Dashboard guru menurut rancangan guru.html: Presensi hari ini (lokasi) dengan kalender kehadiran, Agenda terdekat, Perangkat
-// ajar saya, Tenggat mendatang, Persetujuan Waka, dan Perlu ditindaklanjuti. Jumlah permintaan tetap (semester, perangkat ajar,
-// hari ini, riwayat bulan, agenda), tidak naik mengikuti jumlah penugasan atau dokumen. Belum ada di backend dan sengaja tidak
-// ditampilkan: Jadwal mengajar hari ini dan Isi absensi (K12), Minta buka kunci (K11).
+// Dashboard guru menurut rancangan guru.html: Presensi hari ini (lokasi) dengan kalender kehadiran, Jadwal mengajar hari ini,
+// Agenda terdekat, Perangkat ajar saya, Tenggat mendatang, Persetujuan Waka, dan Perlu ditindaklanjuti. Jumlah permintaan tetap
+// (semester, perangkat ajar, hari ini, riwayat bulan, jadwal, agenda), tidak naik mengikuti jumlah penugasan atau dokumen.
+// Belum ada di backend dan sengaja tidak ditampilkan: Minta buka kunci (K11).
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -21,6 +21,8 @@ import {
 } from 'src/apps/guru-sekolah/dasbor/KartuPerangkatDasbor';
 import KartuPresensiDasbor from 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor';
 import { petakanAgenda } from 'src/apps/guru-sekolah/dasbor/agendaDasbor';
+import KartuJadwalDasbor from 'src/apps/guru-sekolah/dasbor/KartuJadwalDasbor';
+import { ambilJadwalHariIni, kunciJadwalHariIni, ulangiJadwal } from 'src/apps/guru-sekolah/dasbor/jadwalDasbor';
 import usePresensiDasbor from 'src/apps/guru-sekolah/dasbor/usePresensiDasbor';
 import { sapaanWaktu } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
@@ -86,6 +88,11 @@ const DashboardGuruSekolah = () => {
     queryFn: () => ambilAgendaGuru(axiosInstance, { dari: hariIni, sampai: geserHari(hariIni, HARI_KE_DEPAN_AGENDA) }),
     retry: ulangiMuat,
   });
+  const jadwal = useQuery({
+    queryKey: kunciJadwalHariIni(user.userId, hariIni),
+    queryFn: () => ambilJadwalHariIni(axiosInstance),
+    retry: ulangiJadwal,
+  });
   const daftarAgenda = useMemo(() => petakanAgenda(agenda.data), [agenda.data]);
 
   const hitungan = useMemo(() => hitungPerangkat(penugasanList, now), [penugasanList, now]);
@@ -141,7 +148,12 @@ const DashboardGuruSekolah = () => {
     );
   }
 
-  const agendaKartu = <KartuAgendaDasbor agenda={agenda} daftar={daftarAgenda} hariIni={hariIni} />;
+  const kolomHariIni = (
+    <>
+      <KartuJadwalDasbor jadwal={jadwal} hariIni={hariIni} />
+      <KartuAgendaDasbor agenda={agenda} daftar={daftarAgenda} hariIni={hariIni} />
+    </>
+  );
 
   return (
     <HalamanKepsek judul="Dashboard Guru Sekolah" keterangan="Dashboard Guru Sekolah">
@@ -155,11 +167,11 @@ const DashboardGuruSekolah = () => {
         <div id="gr-body">
           {info && <div className="gp-note mute" role="status"><p>{info}</p></div>}
           {presensi.fiturMati ? (
-            <div className="gr-col sendiri">{agendaKartu}</div>
+            <div className="gr-col sendiri">{kolomHariIni}</div>
           ) : (
             <div className="gr-g2 b1">
               <KartuPresensiDasbor presensi={presensi} onRiwayat={() => navigate(`${AKAR_PRESENSI_PEGAWAI}/riwayat`)} />
-              <div className="gr-col sendiri">{agendaKartu}</div>
+              <div className="gr-col sendiri">{kolomHariIni}</div>
             </div>
           )}
           {perangkat}
