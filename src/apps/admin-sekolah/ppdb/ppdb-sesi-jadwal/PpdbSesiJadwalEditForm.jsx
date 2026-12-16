@@ -24,45 +24,10 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
-import dayjs from "dayjs";
 import { isiKacaRingan } from "src/components/glass/glassGaya";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base = dateVal && dateVal.isValid()
-    ? dateVal
-    : (timeVal && timeVal.isValid() ? timeVal : null);
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
 
 function AttachAndSanitizeInt(val) {
   return String(val ?? "").replace(/[^\d]/g, "");
@@ -78,6 +43,7 @@ const PpdbSesiJadwalEditForm = ({
   handleCancel,
   isLoading,
 }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const sessionStatus = safeUpper(formData?.status || "");
   const periodStatus = safeUpper(formData?.PpdbPeriod?.status || "");
   const isArchived = periodStatus === "ARCHIVED";
@@ -360,7 +326,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || val, val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
               slotProps={{
@@ -408,7 +374,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || val, val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
               slotProps={{
@@ -460,7 +426,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={checkinOpenTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinOpenDate || val, val);
+                const iso = mergeTimeToIso(checkinOpenDate, val);
                 emitChange("checkin_open_at", iso);
               }}
               slotProps={{
@@ -507,7 +473,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={lateAfterTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(lateAfterDate || val, val);
+                const iso = mergeTimeToIso(lateAfterDate, val);
                 emitChange("late_after_at", iso);
               }}
               slotProps={{
@@ -554,7 +520,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={checkinCloseTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinCloseDate || val, val);
+                const iso = mergeTimeToIso(checkinCloseDate, val);
                 emitChange("checkin_close_at", iso);
               }}
               slotProps={{

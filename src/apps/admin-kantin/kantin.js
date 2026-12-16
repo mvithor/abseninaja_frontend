@@ -2,6 +2,8 @@
 // serta menjaga aturan React Fast Refresh (pemisahan berkas .js dan .jsx).
 // Validasi klien mencerminkan aturan abseninaja_backend/src/kantin/skema.js.
 
+import { keIsoSekolah } from '../admin-sekolah/pengumuman/aturan.js';
+
 export const KANTIN_API = '/api/v1/kantin';
 
 export const KUNCI_KANTIN = Object.freeze({
@@ -58,17 +60,13 @@ export const formatWaktu = (iso, timeZone = 'Asia/Jakarta') => {
   }
 };
 
-/** Mengubah input date YYYY-MM-DD ke batas awal/akhir hari lokal dalam format ISO untuk filter API. */
-export const rentangTanggalQuery = (dariTanggal, sampaiTanggal) => {
+/** Mengubah input date YYYY-MM-DD ke batas awal/akhir hari di zona SEKOLAH dalam format ISO untuk filter API. */
+export const rentangTanggalQuery = (dariTanggal, sampaiTanggal, zona = 'Asia/Jakarta') => {
   const hasil = {};
-  if (dariTanggal) {
-    const awal = new Date(`${dariTanggal}T00:00:00`);
-    if (!Number.isNaN(awal.getTime())) hasil.dari_tanggal = awal.toISOString();
-  }
-  if (sampaiTanggal) {
-    const akhir = new Date(`${sampaiTanggal}T23:59:59.999`);
-    if (!Number.isNaN(akhir.getTime())) hasil.sampai_tanggal = akhir.toISOString();
-  }
+  const awal = keIsoSekolah(dariTanggal, '00:00', zona);
+  if (awal) hasil.dari_tanggal = awal;
+  const akhir = keIsoSekolah(sampaiTanggal, '23:59', zona);
+  if (akhir) hasil.sampai_tanggal = new Date(Date.parse(akhir) + 59999).toISOString();
   return hasil;
 };
 

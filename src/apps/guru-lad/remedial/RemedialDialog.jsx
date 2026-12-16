@@ -9,10 +9,12 @@ import { tampilNilai } from '../nilai/tempel';
 import { tampilAngka } from '../rentang';
 import { tanggalRingkas } from '../kehadiran/kehadiran';
 import {
-  kunciRemedial, kelompokkanRemedial, mencapaiKktp, catatanBatas, periksaSkor, periksaTanggal, tanggalLokal,
+  kunciRemedial, kelompokkanRemedial, mencapaiKktp, catatanBatas, periksaSkor, periksaTanggal,
   tpUntukRemedial,
 } from './remedial';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { hariIniSekolah } from 'src/utils/waktuSekolah';
 
 /**
  * Catat, ubah, atau hapus remedial untuk satu murid pada satu TP. Remedial tidak menimpa nilai asli TP;
@@ -22,8 +24,9 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 export default function RemedialDialog({
   buka, awal, kelasId, kelas, siswa, lm, nilaiTp, remedial, hariIni, onBerubah, onTutup,
 }) {
-  // Tanggal bawaan = hari ini MENURUT SEKOLAH (dari server); jam perangkat hanya cadangan bila server tidak mengirimnya.
-  const tanggalBawaan = () => hariIni || tanggalLokal();
+  // Tanggal bawaan = hari ini MENURUT SEKOLAH: dari server, atau dihitung dengan zona sekolah bila server tidak mengirimnya.
+  const zona = useSchoolTimezone();
+  const tanggalBawaan = () => hariIni || hariIniSekolah(zona);
   const [siswaId, setSiswaId] = useState('');
   const [tpId, setTpId] = useState('');
   const [skor, setSkor] = useState('');

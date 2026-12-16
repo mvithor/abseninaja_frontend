@@ -3,15 +3,18 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
 import { isiBergaris, lavender, permukaanDasborRingan, RADIUS_DASBOR } from 'src/components/glass/gayaDasbor';
 import { sorotKaca } from 'src/components/glass/glassGaya';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
-const fmtTanggal = (iso) => {
+const fmtTanggal = (iso, timeZone) => {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(d) : null;
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone }).format(d) : null;
 };
 
 // Daftar anak (PRD Portal Wali Web §4 Layar 2) untuk tampilan desktop: nama, kelas, NIS, bagian lengkap,
 // dan waktu diperbarui. Urutan mengikuti server (wali utama dulu, lalu A–Z). Klik = lihat isian anak itu.
-const DaftarAnakCard = ({ daftar, terpilih, onPilih }) => (
+const DaftarAnakCard = ({ daftar, terpilih, onPilih }) => {
+  const zona = useSchoolTimezone();
+  return (
   <Box sx={(theme) => ({ ...permukaanDasborRingan(theme), borderRadius: RADIUS_DASBOR, p: 2.5 })}>
     <Typography component="h2" sx={{ fontWeight: 600, fontSize: 20, letterSpacing: '-0.01em' }}>Daftar anak</Typography>
     <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.25, mb: 1.5 }}>
@@ -20,7 +23,7 @@ const DaftarAnakCard = ({ daftar, terpilih, onPilih }) => (
     <Box role="radiogroup" aria-label="Pilih anak" sx={{ display: 'grid', gap: 0.5, mx: -1 }}>
       {daftar.map((a) => {
         const aktif = a.id === terpilih;
-        const tanggal = fmtTanggal(a.diperbarui_pada);
+        const tanggal = fmtTanggal(a.diperbarui_pada, zona);
         const pct = a.total_bagian ? Math.round((a.bagian_lengkap / a.total_bagian) * 100) : 0;
         return (
           <ButtonBase
@@ -63,7 +66,8 @@ const DaftarAnakCard = ({ daftar, terpilih, onPilih }) => (
       })}
     </Box>
   </Box>
-);
+  );
+};
 
 DaftarAnakCard.propTypes = {
   daftar: PropTypes.array.isRequired,

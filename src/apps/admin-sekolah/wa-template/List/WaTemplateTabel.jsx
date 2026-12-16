@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash, IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const WaTemplateTabel = ({
     template,
@@ -31,6 +32,7 @@ const WaTemplateTabel = ({
     isError,
     errorMessage
 }) => {
+    const zona = useSchoolTimezone();
     
     return(
         <Paper variant='outlined'>
@@ -149,7 +151,8 @@ const WaTemplateTabel = ({
                                         {item.createdAt ? new Date(item.createdAt).toLocaleDateString('id-ID', {
                                             day: '2-digit',
                                             month: 'long',
-                                            year: 'numeric'
+                                            year: 'numeric',
+                                            timeZone: zona
                                         }) : '-'}
                                         </Typography>
                                     </TableCell>

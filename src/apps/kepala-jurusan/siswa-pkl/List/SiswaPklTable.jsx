@@ -8,6 +8,7 @@ import { IconEye, IconX, IconDownload } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { KuadranCell, EwsCell } from 'src/helpers/monitoringPklHelpers';
 import { JALUR_LABEL, formatTanggal } from 'src/utils/monitoringPklUtils';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const SiswaPklTable = ({
   rosterList, page, rowsPerPage, totalCount,
@@ -15,6 +16,7 @@ const SiswaPklTable = ({
   onBatalkan, onLihatDetail, onDownloadPdf, downloadingSiswaId,
   isLoading, isError, errorMessage, emptyMessage,
 }) => {
+  const zona = useSchoolTimezone();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -76,7 +78,7 @@ const SiswaPklTable = ({
                     <TableCell align='center'><KuadranCell row={row} /></TableCell>
                     <TableCell align='center'><EwsCell row={row} /></TableCell>
                     <TableCell align='center'><Typography sx={{ fontSize: '0.9rem' }}>{JALUR_LABEL[row.jalurKeputusan] || row.jalurKeputusan}</Typography></TableCell>
-                    <TableCell align='center'><Typography sx={{ fontSize: '0.9rem' }}>{formatTanggal(row.keputusanPada)}</Typography></TableCell>
+                    <TableCell align='center'><Typography sx={{ fontSize: '0.9rem' }}>{formatTanggal(row.keputusanPada, zona)}</Typography></TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.5 }}>
                         <Tooltip title="Lihat Profil Siswa" placement="bottom">

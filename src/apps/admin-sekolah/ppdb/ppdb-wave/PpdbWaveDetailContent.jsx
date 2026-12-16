@@ -14,14 +14,9 @@ import {
 } from "@tabler/icons-react";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
-import dayjs from "dayjs";
+import { keDayjsSekolah, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
-const formatDateTimeLabel = (val) => {
-  if (!val) return "-";
-  const d = dayjs(val);
-  if (!d.isValid()) return "-";
-  return d.format("DD MMM YYYY HH:mm");
-};
+const formatDateTimeLabel = (val, zona) => keDayjsSekolah(val, zona)?.format("DD MMM YYYY HH:mm") ?? "-";
 
 const toLabelOrDash = (val) => {
   if (val === undefined || val === null) return "-";
@@ -36,6 +31,7 @@ const PpdbWaveDetailContent = ({
   onBack,
   isActionLoading
 }) => {
+  const { zona } = useWaktuPpdb();
   const status = String(waveData?.status || "").toUpperCase();
   const canOpen = status === "DRAFT";
   const canClose = status === "OPEN";
@@ -78,7 +74,7 @@ const PpdbWaveDetailContent = ({
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel sx={{ mt: 1.85 }}>Buka</CustomFormLabel>
           <CustomOutlinedInput
-            value={formatDateTimeLabel(waveData?.open_at)}
+            value={formatDateTimeLabel(waveData?.open_at, zona)}
             startAdornment={
               <InputAdornment position="start">
                 <IconCalendarTime />
@@ -92,7 +88,7 @@ const PpdbWaveDetailContent = ({
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel sx={{ mt: 1.85 }}>Tutup</CustomFormLabel>
           <CustomOutlinedInput
-            value={formatDateTimeLabel(waveData?.close_at)}
+            value={formatDateTimeLabel(waveData?.close_at, zona)}
             startAdornment={
               <InputAdornment position="start">
                 <IconCalendarTime />

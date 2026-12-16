@@ -14,6 +14,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
 
 const PegawaiGuruEditForm = ({
   guruData,
@@ -225,7 +226,7 @@ const PegawaiGuruEditForm = ({
             <PemilihTanggal
               id="tanggal_lahir"
               name="tanggal_lahir"
-              value={guruData?.tanggal_lahir ? new Date(guruData.tanggal_lahir) : null}
+              value={guruData?.tanggal_lahir ? bacaTanggalPolos(guruData.tanggal_lahir) : null}
               onChange={(date) =>
                 handleChange({ target: { name: "tanggal_lahir", value: date } })
               }

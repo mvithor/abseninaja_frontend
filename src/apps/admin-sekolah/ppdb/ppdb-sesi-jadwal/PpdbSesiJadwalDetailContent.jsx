@@ -31,26 +31,9 @@ import {
   IconArrowBack,
 } from "@tabler/icons-react";
 import { isiKacaRingan } from "src/components/glass/glassGaya";
+import { OPSI_RINCI, useFormatWaktuPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
-
-const fmtDateTime = (val) => {
-  if (!val) return "-";
-  try {
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return "-";
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
-  } catch {
-    return "-";
-  }
-};
 
 const statusChipProps = (status) => {
   const s = safeUpper(status);
@@ -149,6 +132,8 @@ const PpdbSesiJadwalDetailContent = ({
   onCancel,
   isActionLoading,
 }) => {
+  const fmtDateTime = useFormatWaktuPpdb(OPSI_RINCI);
+  const { labelZona } = useWaktuPpdb();
   const [tab, setTab] = useState(0);
   const [cancelReason, setCancelReason] = useState("");
 
@@ -279,7 +264,7 @@ const PpdbSesiJadwalDetailContent = ({
               </Typography>
 
               <Typography sx={{ color: "text.secondary", mt: 0.25 }}>
-                Jadwal: <b>{fmtDateTime(d?.start_at)} WIB</b> - <b>{fmtDateTime(d?.end_at)} WIB</b>
+                Jadwal: <b>{fmtDateTime(d?.start_at)} {labelZona}</b> - <b>{fmtDateTime(d?.end_at)} {labelZona}</b>
               </Typography>
             </Box>
 
@@ -365,7 +350,7 @@ const PpdbSesiJadwalDetailContent = ({
                   />
                   <MetaRow
                     label="Published At"
-                    value={d?.published_at ? `${fmtDateTime(d.published_at)} WIB` : "-"}
+                    value={d?.published_at ? `${fmtDateTime(d.published_at)} ${labelZona}` : "-"}
                   />
                   <MetaRow
                     label="Cancelled Reason"
@@ -466,8 +451,8 @@ const PpdbSesiJadwalDetailContent = ({
               <Typography sx={{ fontWeight: 900, mb: 1 }}>Jadwal</Typography>
               <Table size="small">
                 <TableBody>
-                  <MetaRow label="Start" value={`${fmtDateTime(d?.start_at)} WIB`} />
-                  <MetaRow label="End" value={`${fmtDateTime(d?.end_at)} WIB`} />
+                  <MetaRow label="Start" value={`${fmtDateTime(d?.start_at)} ${labelZona}`} />
+                  <MetaRow label="End" value={`${fmtDateTime(d?.end_at)} ${labelZona}`} />
                   <MetaRow label="Durasi" value={(() => {
                     if (!d?.start_at || !d?.end_at) return "-";
                     const s = new Date(d.start_at).getTime();
@@ -502,9 +487,9 @@ const PpdbSesiJadwalDetailContent = ({
           <Typography sx={{ fontWeight: 900, mb: 1 }}>Check-in Window</Typography>
           <Table size="small">
             <TableBody>
-              <MetaRow label="Open" value={d?.checkin_open_at ? `${fmtDateTime(d.checkin_open_at)} WIB` : "-"} />
-              <MetaRow label="Late After" value={d?.late_after_at ? `${fmtDateTime(d.late_after_at)} WIB` : "-"} />
-              <MetaRow label="Close" value={d?.checkin_close_at ? `${fmtDateTime(d.checkin_close_at)} WIB` : "-"} />
+              <MetaRow label="Open" value={d?.checkin_open_at ? `${fmtDateTime(d.checkin_open_at)} ${labelZona}` : "-"} />
+              <MetaRow label="Late After" value={d?.late_after_at ? `${fmtDateTime(d.late_after_at)} ${labelZona}` : "-"} />
+              <MetaRow label="Close" value={d?.checkin_close_at ? `${fmtDateTime(d.checkin_close_at)} ${labelZona}` : "-"} />
             </TableBody>
           </Table>
 

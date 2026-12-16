@@ -3,6 +3,7 @@
 // `kode`, tidak pernah dari teks `msg`; nilai yang belum dikenal selalu mendapat tampilan umum.
 
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+import { tanggalDiSekolah } from '../../../utils/waktuSekolah.js';
 import { jalurBerkasArsipPerangkat } from '../../guru-sekolah/arsip/arsipPerangkat.js';
 import { pesanDariRespons } from '../galat.js';
 import { tanggalPanjang } from '../kehadiran/kehadiran.js';
@@ -19,7 +20,7 @@ export const perangkatTersedia = (kelas, kemampuan) => Boolean(
 
 const teksTerisi = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai : null);
 const daftar = (nilai) => (Array.isArray(nilai) ? nilai.filter(Boolean) : []);
-const tanggal = (iso) => tanggalPanjang(String(iso ?? '').slice(0, 10));
+const tanggal = (iso, zona) => tanggalPanjang(tanggalDiSekolah(iso, zona));
 
 // ---------------------------------------------------------------- dokumen asli
 
@@ -118,11 +119,11 @@ const DASAR = {
 /** Sasaran yang benar-benar akan ditulis bila dipilih: boleh, dan belum memakai versi ini. */
 const dapatDitulis = (data) => daftar(data?.sasaran).filter((x) => x.boleh === true && x.sudah_sama !== true);
 
-function catatanSudahDiterapkan(data) {
+function catatanSudahDiterapkan(data, zona) {
   const lain = dapatDitulis(data).map((x) => x.nama_kelas);
   const arahan = data.isi ? 'Centang kelas itu di bawah untuk menerapkannya.' : 'Buka kelas itu untuk melihat pratinjau dan menerapkannya.';
   return [
-    data.diterapkan?.pada ? `Diterapkan ${tanggal(data.diterapkan.pada)}.` : null,
+    data.diterapkan?.pada ? `Diterapkan ${tanggal(data.diterapkan.pada, zona)}.` : null,
     data.diterapkan?.diubah_manual ? 'Struktur kelas ini sudah disunting sesudah diterapkan.' : null,
     lain.length ? `Belum memakai versi ini: ${lain.join(', ')}. ${arahan}` : null,
   ].filter(Boolean);
@@ -142,12 +143,12 @@ const KEADAAN = {
     teks: 'Kelas ini belum punya KKTP sendiri, dan kelas paralel memiliki lebih dari satu berkas berbeda. Pilih berkas yang dipakai.',
     manual: true,
   }),
-  manual: (data) => ({
+  manual: (data, zona) => ({
     teks: data.alasan === 'BELUM_ADA_WORD'
       ? 'Dokumen KKTP ini hanya berupa PDF, jadi isinya tidak dapat dibaca otomatis. Lampirkan Word lewat Perangkat Ajar Saya, atau isi struktur kelas secara manual sambil membuka PDF.'
       : 'Dokumen KKTP ini belum dapat dibaca otomatis. Periksa di Perangkat Ajar Saya, atau isi struktur kelas secara manual.',
     catatan: data.diterapkan ? [
-      `Struktur kelas ini pernah diterapkan dari perangkat ajar pada ${tanggal(data.diterapkan.pada)}.`,
+      `Struktur kelas ini pernah diterapkan dari perangkat ajar pada ${tanggal(data.diterapkan.pada, zona)}.`,
       data.diterapkan.diubah_manual ? 'Struktur itu sudah disunting sesudah diterapkan.' : null,
     ].filter(Boolean) : [],
     tautanPerangkat: true,
@@ -156,10 +157,10 @@ const KEADAAN = {
   // `pesan` sudah memuat alasan dan jalan keluar; ditampilkan apa adanya, tanpa memetakan `sebab`.
   tidak_dikenali: (data) => ({ severity: 'warning', teks: teksTerisi(data.pesan) ?? TIDAK_DIKENALI_UMUM, manual: true }),
   // `isi` terisi hanya bila ada kelas paralel yang belum menerapkan versi ini (28.4).
-  sudah_diterapkan: (data) => ({
+  sudah_diterapkan: (data, zona) => ({
     severity: 'success',
     teks: 'Struktur sudah dari versi ini.',
-    catatan: catatanSudahDiterapkan(data),
+    catatan: catatanSudahDiterapkan(data, zona),
     terapkan: Boolean(data.isi) && dapatDitulis(data).length > 0,
   }),
   usang: (data) => ({
@@ -173,13 +174,13 @@ const KEADAAN = {
 };
 
 /** Apa yang ditampilkan untuk satu jawaban pratinjau (tabel `keadaan` 28.4). */
-export function tampilanPratinjau(data) {
+export function tampilanPratinjau(data, zona) {
   const buat = Object.hasOwn(KEADAAN, data?.keadaan ?? '') ? KEADAAN[data.keadaan] : () => ({
     severity: 'warning',
     teks: 'Keadaan perangkat ajar ini belum dikenal oleh tampilan web. Muat ulang halaman, atau isi struktur kelas secara manual.',
     manual: true,
   });
-  return { ...DASAR, ...buat(data ?? {}) };
+  return { ...DASAR, ...buat(data ?? {}, zona) };
 }
 
 /** Jawaban 200 yang benar-benar pratinjau; halaman perantara berstatus 200 bukan. */

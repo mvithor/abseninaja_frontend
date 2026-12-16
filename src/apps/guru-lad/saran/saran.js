@@ -4,6 +4,8 @@
 // ini hanya mengurus apa yang tampil: kolom, keadaan keputusan guru, nilai awal isian, dan pemeriksaan cepat
 // sebelum dikirim. Pemeriksaan yang berwenang tetap di server (kolom "langkah" wajib, batas panjang).
 
+import { zonaSah } from '../../admin-sekolah/dasbor/aturan/waktu.js';
+
 export const KOLOM_SARAN = Object.freeze([
   { kunci: 'koneksi', label: 'Mulai dari koneksi', petunjuk: 'Hubungan dengan murid atau kondisi yang sudah diketahui guru.' },
   { kunci: 'tujuan', label: 'Ke mana tujuannya?', petunjuk: 'Tujuan belajar yang ingin dicapai murid.' },
@@ -114,11 +116,11 @@ export function pesanKonflikSaran(status) {
   return null;
 }
 
-/** Tanggal simpan untuk tampilan ("26 Oktober 2026"); kosong bila bukan tanggal yang sah. */
-export function tanggalSimpan(iso) {
+/** Tanggal simpan menurut zona sekolah ("26 Oktober 2026"); kosong bila bukan tanggal yang sah. */
+export function tanggalSimpan(iso, zona) {
   const d = new Date(iso);
   if (iso === null || iso === undefined || Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zonaSah(zona) });
 }
 
 /** Isian dari draf sistem saat ini (kolom tanpa bukti menjadi kosong). */

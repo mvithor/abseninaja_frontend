@@ -71,7 +71,7 @@ const TransaksiKantinPage = () => {
     page: page + 1,
     limit: rowsPerPage,
     ...(jenisTransaksi ? { jenis_transaksi: jenisTransaksi } : {}),
-    ...rentangTanggalQuery(dariTanggal, sampaiTanggal),
+    ...rentangTanggalQuery(dariTanggal, sampaiTanggal, timeZone),
   };
 
   const transaksiQuery = useQuery({

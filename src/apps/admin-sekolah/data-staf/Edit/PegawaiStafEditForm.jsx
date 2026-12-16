@@ -14,6 +14,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
 
 const PegawaiStafEditForm = ({ stafData, handleChange, handleSubmit, handleCancel, isLoading }) => {
   const { data: kategoriOptions = [], isLoading: isKategoriLoading } = useQuery({
@@ -177,7 +178,7 @@ const PegawaiStafEditForm = ({ stafData, handleChange, handleSubmit, handleCance
             <PemilihTanggal
               id="tanggal_lahir"
               name="tanggal_lahir"
-              value={stafData.tanggal_lahir ? new Date(stafData.tanggal_lahir) : null}
+              value={stafData.tanggal_lahir ? bacaTanggalPolos(stafData.tanggal_lahir) : null}
               onChange={(date) =>
                 handleChange({ target: { name: "tanggal_lahir", value: date } })
               }

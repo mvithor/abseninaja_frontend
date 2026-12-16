@@ -4,11 +4,12 @@ import { IconArrowRight, IconCircleCheckFilled } from '@tabler/icons-react';
 import { masukBertahap } from 'src/components/glass/glassGaya';
 import { isiBergaris, lavender, permukaanDasborRingan, RADIUS_DASBOR } from 'src/components/glass/gayaDasbor';
 import { TombolPil } from 'src/components/glass/KartuDasbor';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
-// Waktu lokal perangkat, mis. "13 Nov 2026, 11.12".
-const fmtWaktu = (iso) => {
+// Waktu menurut zona sekolah, mis. "13 Nov 2026, 11.12".
+const fmtWaktu = (iso, timeZone) => {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(d) : null;
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(d) : null;
 };
 
 const isiSelesai = {
@@ -19,7 +20,7 @@ const isiSelesai = {
 // Kartu utama Beranda (pola "Formation status" referensi): status, progress bar bergaris, bagian berikutnya,
 // dan satu tombol pil yang jelas ("Lanjutkan").
 const KartuProgres = ({ nama, kelas, nis, lengkap, total, labelBerikut, diperbarui, onLanjut }) => {
-  const waktu = fmtWaktu(diperbarui);
+  const waktu = fmtWaktu(diperbarui, useSchoolTimezone());
   const selesai = lengkap >= total;
   const pct = total ? Math.round((lengkap / total) * 100) : 0;
 

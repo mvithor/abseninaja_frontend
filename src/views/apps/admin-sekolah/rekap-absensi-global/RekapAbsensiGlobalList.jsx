@@ -34,15 +34,17 @@ import RekapAbsensiGlobalTable from 'src/apps/admin-sekolah/rekap-absensi-global
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { LOCALE_TEKS_DATAGRID } from './localeTeksDataGrid';
 import { opsiRekapKelas } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { sekarangSekolah, tanggalSekolah } from 'src/utils/waktuSekolah';
 
-// Fungsi untuk mendapatkan tanggal awal dan akhir bulan ini
-const getStartOfMonth = () => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1); 
+// Fungsi untuk mendapatkan tanggal awal dan akhir bulan berjalan di sekolah
+const awalBulan = (zona) => {
+  const now = tanggalSekolah(zona);
+  return new Date(now.getFullYear(), now.getMonth(), 1);
 };
 
-const getEndOfMonth = () => {
-  const now = new Date();
+const akhirBulan = (zona) => {
+  const now = tanggalSekolah(zona);
   return new Date(now.getFullYear(), now.getMonth() + 1, 0);
 };
 
@@ -55,6 +57,9 @@ const statusColor = (v) => {
 };
 
 const RekapAbsensiList = () => {
+  const zona = useSchoolTimezone();
+  const getStartOfMonth = () => awalBulan(zona);
+  const getEndOfMonth = () => akhirBulan(zona);
   const [modalOpen, setModalOpen] = useState(false);
   const user = useSelector((state) => state.user); 
   const [modalType, setModalType] = useState('');
@@ -238,7 +243,7 @@ const RekapAbsensiList = () => {
     const doc = new jsPDF();
     const adminName = namaAdmin || "Admin Tidak Diketahui";
     const tanggalRekap = `${format(startDate, "dd MMMM yyyy")} - ${format(endDate, "dd MMMM yyyy")}`;
-    const currentDate = format(new Date(), "dd MMMM yyyy HH:mm");
+    const currentDate = format(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
 
     doc.setFontSize(16);
     doc.text("Laporan Absensi", 105, 15, { align: "center" });
