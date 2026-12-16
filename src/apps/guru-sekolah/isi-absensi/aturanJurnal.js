@@ -84,3 +84,42 @@ export function badanUbah(pilihan, awal, kini, { bolehPilihan = true } = {}) {
 export const berubah = (awal, kini) => teks(kini.materi) !== teks(awal.materi) || teks(kini.catatan) !== teks(awal.catatan)
   || himpunan(kini.tp) !== himpunan(awal.tp) || himpunan(kini.kegiatan) !== himpunan(awal.kegiatan)
   || (kini.kegiatan.includes(KEGIATAN_LAINNYA) && potong(kini.lainnya) !== potong(awal.lainnya));
+
+const samaBidang = {
+  materi: (a, b) => teks(a.materi) === teks(b.materi),
+  catatan: (a, b) => teks(a.catatan) === teks(b.catatan),
+  tp: (a, b) => himpunan(a.tp) === himpunan(b.tp),
+  kegiatan: (a, b) => himpunan(a.kegiatan) === himpunan(b.kegiatan),
+  lainnya: (a, b) => potong(a.lainnya) === potong(b.lainnya),
+};
+
+/** Draf hanya memuat bidang yang benar-benar berbeda dari `awal`: yang kembali seperti semula dianggap tidak disentuh. */
+export const bidangDiubah = (awal, draf) => Object.fromEntries(
+  Object.entries(draf ?? {}).filter(([bidang]) => !samaBidang[bidang](awal, { ...awal, ...draf })),
+);
+
+/**
+ * Bidang pada badan ubah yang di server sudah berbeda dari yang dilihat guru (`awal`) dan belum sama dengan isiannya.
+ * Mengirimnya akan menimpa, jadi harus disetujui dulu.
+ */
+export function selisihJurnal(awal, server, isi, badan) {
+  const bidang = {
+    materi: ['materi'], catatan: ['catatan'], tp_ref: ['tp'], kegiatan: ['kegiatan', 'lainnya'], kegiatan_lainnya: ['kegiatan', 'lainnya'],
+  };
+  return [...new Set(Object.keys(badan).flatMap((k) => bidang[k] ?? []))]
+    .filter((b) => !samaBidang[b](awal, server) && !samaBidang[b](server, isi));
+}
+
+const LABEL_BIDANG = { materi: 'Materi', catatan: 'Catatan', tp: 'Tujuan pembelajaran', kegiatan: 'Kegiatan', lainnya: 'Keterangan kegiatan' };
+
+/** Nilai beberapa bidang isian sebagai teks: [[label, nilai]]. Dipakai untuk menunjukkan yang akan diganti. */
+export function ringkasIsian(isian, pilihan, bidang) {
+  const tp = daftarTp(pilihan);
+  const kegiatan = larik(pilihan?.kegiatan);
+  return bidang.map((b) => {
+    let nilai = isian[b];
+    if (b === 'tp') nilai = larik(nilai).map((id) => tp.find((t) => t.id === id)?.kode ?? 'TP lama').join(', ');
+    if (b === 'kegiatan') nilai = larik(nilai).map((k) => kegiatan.find((x) => x.kode === k)?.label ?? k).join(', ');
+    return [LABEL_BIDANG[b], teks(nilai) || '(kosong)'];
+  });
+}

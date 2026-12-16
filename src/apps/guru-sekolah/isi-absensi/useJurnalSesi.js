@@ -1,41 +1,71 @@
-// Keadaan jurnal satu sesi: pilihan TP dan kegiatan dari server, jurnal tersimpan (bila ada), draf guru, dan simpan.
+// Keadaan jurnal satu sasaran (satu jurnal tersimpan, atau jam yang akan dibuatkan): pilihan TP dan kegiatan dari
+// server, jurnal tersimpan, draf guru, dan simpan. Draf hanya memuat bidang yang disentuh, dan yang tidak disentuh
+// tidak pernah dikirim sebagai perubahan.
 import { useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ISIAN_KOSONG, MAKS_TP, badanKirim, badanUbah, berubah, daftarTp, isianAwal, periksaIsian, tpTersimpan, uraiPilihan,
+  ISIAN_KOSONG, MAKS_TP, badanKirim, badanUbah, berubah, bidangDiubah, daftarTp, isianAwal, periksaIsian, selisihJurnal,
+  tpTersimpan, uraiPilihan,
 } from './aturanJurnal.js';
+import { alasanBacaSaja } from './aturanJam.js';
 import { uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
-const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, sasaran, aktif, onTersimpan, onSudahAda }) => {
-  const [draf, setDraf] = useState(null);
+const TANPA_KUNCI = () => '';
+
+const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, onTersimpan, onSudahAda, alasanKunci = TANPA_KUNCI }) => {
+  const klien = useQueryClient();
+  const [simpanan, setSimpanan] = useState(null); // draf beserta sasarannya
+  // Isian yang batal terkirim karena jurnalnya ternyata sudah ada: disimpan terpisah sampai guru memutuskan.
+  const [tertunda, setTertunda] = useState(null);
+  const [selisih, setSelisih] = useState(null);
   const [hasil, setHasil] = useState(null);
   const [mengirim, setMengirim] = useState(false);
   const mengirimRef = useRef(false);
+  const sasaranBaru = jamBaru.includes(blok.id) ? blok.id : jamBaru[0];
+  const bacaSaja = alasanBacaSaja(blok);
+  // Draf terikat pada sasarannya. Bila sasaran berganti (mis. jurnalnya ternyata sudah dibuat di tempat lain), draf tidak
+  // ikut menempel ke jurnal itu, melainkan menunggu keputusan guru.
+  const kunciSasaran = jurnalId ?? `baru:${jamBaru.join()}`;
+  const draf = simpanan?.untuk === kunciSasaran ? simpanan.isi : null;
+  const lepas = simpanan && simpanan.untuk !== kunciSasaran ? simpanan : null;
+  const belumDipakai = tertunda ?? lepas;
+  const setDraf = (ubahan) => setSimpanan((lama) => {
+    const sekarang = lama?.untuk === kunciSasaran ? lama.isi : null;
+    const baru = typeof ubahan === 'function' ? ubahan(sekarang) : ubahan;
+    if (baru === null) return lama?.untuk === kunciSasaran ? null : lama;
+    return { untuk: kunciSasaran, jam: jamBaru, isi: baru };
+  });
 
   const pilihan = useQuery({
     ...OPSI_DATA_SESI,
-    queryKey: ['guru-isi-pilihan', userId, jurnalId ?? sasaran.jadwal_pelajaran_id, tanggal],
-    queryFn: () => api.pilihan(jurnalId ? { jurnal_id: jurnalId } : { jadwal_pelajaran_id: sasaran.jadwal_pelajaran_id, tanggal })
-      .then(uraiPilihan),
-    enabled: aktif,
+    queryKey: ['guru-isi-pilihan', userId, jurnalId ?? sasaranBaru, tanggal],
+    queryFn: () => api.pilihan(jurnalId ? { jurnal_id: jurnalId } : { jadwal_pelajaran_id: sasaranBaru, tanggal }).then(uraiPilihan),
+    enabled: aktif && Boolean(jurnalId ?? sasaranBaru),
   });
+  const kunciDetail = ['guru-isi-jurnal', userId, jurnalId];
   const detail = useQuery({
-    ...OPSI_DATA_SESI, queryKey: ['guru-isi-jurnal', userId, jurnalId], queryFn: () => api.jurnal(jurnalId), enabled: aktif && Boolean(jurnalId),
+    ...OPSI_DATA_SESI, queryKey: kunciDetail, queryFn: () => api.jurnal(jurnalId), enabled: aktif && Boolean(jurnalId),
   });
 
   const awal = jurnalId && detail.data ? isianAwal(detail.data) : ISIAN_KOSONG;
-  const isi = draf ?? awal;
-  const bolehPilihan = !jurnalId || detail.data?.dapat_ubah_pilihan !== false;
-  const kotor = draf !== null && berubah(awal, draf);
+  const isi = draf ? { ...awal, ...draf } : awal;
+  const bolehPilihan = !bacaSaja && (!jurnalId || detail.data?.dapat_ubah_pilihan !== false);
+  const kotor = belumDipakai !== null || (draf !== null && berubah(awal, isi));
   const tersedia = daftarTp(pilihan.data);
   // TP tersimpan yang sudah tidak ada di struktur tetap tampil (salinan teksnya) dan boleh dihapus.
   const tpBasi = tpTersimpan(detail.data).filter((t) => isi.tp.includes(t.id) && !tersedia.some((x) => x.id === t.id));
+  // Jurnal yang terbuka harus jurnal jam yang tadi ditulis, bukan jurnal jam lain pada blok yang sama. Untuk jurnal baru,
+  // hanya sasaran yang menyempit dari yang tadi (bukan sesudah 409: di sana jurnalnya sudah ada).
+  const cocok = jurnalId
+    ? Boolean(detail.data) && (!detail.data.jadwal_pelajaran_id || Boolean(belumDipakai?.jam.includes(detail.data.jadwal_pelajaran_id)))
+    : !tertunda && jamBaru.length > 0 && jamBaru.every((id) => belumDipakai?.jam.includes(id));
+  const tertundaBoleh = Boolean(belumDipakai) && !bacaSaja && cocok;
 
   const ubah = (perubahan) => {
-    if (mengirimRef.current) return;
+    if (mengirimRef.current || bacaSaja) return;
     setHasil(null);
-    setDraf((lama) => ({ ...(lama ?? awal), ...perubahan }));
+    setDraf((lama) => bidangDiubah(awal, { ...lama, ...perubahan }));
   };
   const alih = (bidang, nilai) => ubah({ [bidang]: isi[bidang].includes(nilai) ? isi[bidang].filter((x) => x !== nilai) : [...isi[bidang], nilai] });
   const alihTp = (id) => {
@@ -43,51 +73,111 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, sasaran, aktif, o
     alih('tp', id);
   };
 
+  const tolak = (pesan) => setHasil({ jenis: 'galat', pesan });
+
+  const kirimUbah = async (badan) => {
+    // Selalu dibaca ulang: bidang yang sudah diubah di tempat lain tidak ditimpa tanpa persetujuan.
+    const server = await api.jurnal(jurnalId);
+    const berbeda = selisihJurnal(awal, isianAwal(server), isi, badan);
+    if (berbeda.length) {
+      klien.setQueryData(kunciDetail, server);
+      setSelisih(berbeda);
+      setHasil({ jenis: 'info', pesan: 'Jurnal ini sudah diubah di tempat lain, jadi belum ada yang dikirim. Ketuk Ganti dan simpan untuk menggantinya, atau batalkan perubahan.' });
+      return;
+    }
+    await api.ubahJurnal(jurnalId, badan);
+    setSelisih(null);
+    const muatUlang = await detail.refetch();
+    if (muatUlang?.isError) {
+      setHasil({ jenis: 'info', pesan: 'Jurnal terkirim ke server, tetapi belum bisa dimuat ulang.' });
+      return;
+    }
+    setDraf(null);
+    setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
+  };
+
+  const kirimBaru = async (badan) => {
+    const r = await api.kirimJurnal({
+      jadwal_pelajaran_id: sasaranBaru, apply_block: jamBaru.length === blok.jadwal_ids.length, tanggal, ...badan,
+    });
+    setDraf(null);
+    onTersimpan(r?.data ?? []);
+    setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
+  };
+
+  const tangani = async (galat) => {
+    const g = uraiGalat(galat);
+    if (g.jenis === 'jurnal_ada') {
+      // Sudah tersimpan (kiriman sebelumnya atau dari ponsel): formulir membuka yang tersimpan, isian tadi ditaruh terpisah.
+      setTertunda({ isi: draf ?? {}, jam: jamBaru });
+      setDraf(null);
+      setHasil({ jenis: 'info', pesan: 'Jurnal jam ini sudah tersimpan, jadi isian tadi belum dikirim.' });
+      onSudahAda();
+      return;
+    }
+    if (g.jenis === 'pilihan') {
+      const baru = (await pilihan.refetch())?.data;
+      if (baru) setDraf((lama) => (lama?.tp ? { ...lama, tp: lama.tp.filter((id) => daftarTp(baru).some((t) => t.id === id)) } : lama));
+    }
+    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada' });
+  };
+
   const simpan = async () => {
     if (mengirimRef.current) return;
+    const kunciTulis = alasanKunci() || bacaSaja;
+    if (kunciTulis) { tolak(kunciTulis); return; }
+    if (belumDipakai) { tolak('Putuskan dulu isian yang belum dikirim: pakai atau buang.'); return; }
+    if (!jurnalId && !sasaranBaru) { tolak('Jurnal sesi ini tidak dapat diisi dari web.'); return; }
     const salah = periksaIsian(pilihan.data, isi);
-    if (salah) { setHasil({ jenis: 'galat', pesan: salah }); return; }
+    if (salah) { tolak(salah); return; }
+    if (jurnalId && bolehPilihan && awal.kegiatan.length > 0 && isi.kegiatan.length === 0) {
+      tolak('Kegiatan pembelajaran yang sudah tersimpan tidak dapat dikosongkan dari web. Pilih paling sedikit satu kegiatan, atau batalkan perubahan.');
+      return;
+    }
+    if (jurnalId && bolehPilihan && draf?.tp && tpBasi.length > 0) {
+      tolak('Tujuan pembelajaran yang tidak lagi ada di daftar akan ikut terhapus bila pilihan diubah. Lepas dulu yang bertanda itu bila memang diganti, atau batalkan perubahan.');
+      return;
+    }
     const badan = jurnalId ? badanUbah(pilihan.data, awal, isi, { bolehPilihan }) : badanKirim(pilihan.data, isi);
     if (jurnalId && Object.keys(badan).length === 0) { setHasil({ jenis: 'info', pesan: 'Tidak ada perubahan untuk disimpan.' }); return; }
     mengirimRef.current = true;
     setMengirim(true);
     setHasil(null);
     try {
-      if (jurnalId) {
-        await api.ubahJurnal(jurnalId, badan);
-        await detail.refetch();
-        setDraf(null);
-      } else {
-        const r = await api.kirimJurnal({ ...sasaran, tanggal, ...badan });
-        const baris = r?.data ?? [];
-        setDraf(null);
-        onTersimpan((baris.find((x) => x.jadwal_pelajaran_id === blok.id) ?? baris[0])?.id ?? null);
-      }
-      setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
+      await (jurnalId ? kirimUbah(badan) : kirimBaru(badan));
     } catch (galat) {
-      const g = uraiGalat(galat);
-      if (g.jenis === 'jurnal_ada') {
-        // Sudah tersimpan (kiriman sebelumnya atau dari ponsel): tidak dikirim ulang, isian di layar dipertahankan.
-        setHasil({ jenis: 'info', pesan: 'Jurnal sesi ini sudah tersimpan. Isian di layar belum dikirim; ketuk Batalkan perubahan untuk melihat yang tersimpan.' });
-        onSudahAda();
-      } else {
-        if (g.jenis === 'pilihan') {
-          const baru = (await pilihan.refetch())?.data;
-          if (baru) setDraf((lama) => lama && { ...lama, tp: lama.tp.filter((id) => daftarTp(baru).some((t) => t.id === id)) });
-        }
-        setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada' });
-      }
+      await tangani(galat);
     } finally {
       mengirimRef.current = false;
       setMengirim(false);
     }
   };
 
+  const pakaiTertunda = () => {
+    if (mengirimRef.current || !tertundaBoleh) return;
+    const pakai = { ...belumDipakai.isi };
+    if (!bolehPilihan) {
+      delete pakai.tp;
+      delete pakai.kegiatan;
+      delete pakai.lainnya;
+    }
+    setSimpanan({ untuk: kunciSasaran, jam: jamBaru, isi: bidangDiubah(awal, pakai) });
+    setTertunda(null);
+    setHasil(null);
+  };
+
   return {
-    pilihan, detail, isi, kotor, mengirim, hasil, bolehPilihan, tpBasi,
+    pilihan, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, bolehPilihan, tpBasi,
+    tertunda: belumDipakai?.isi ?? null, tertundaBoleh,
     siap: Boolean(pilihan.data && (!jurnalId || detail.data)),
-    ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan,
-    batalkan: () => { if (!mengirimRef.current) { setDraf(null); setHasil(null); } },
+    ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,
+    buangTertunda: () => {
+      if (mengirimRef.current) return;
+      setTertunda(null);
+      if (lepas) setSimpanan(null);
+      setHasil(null);
+    },
+    batalkan: () => { if (!mengirimRef.current) { setDraf(null); setSelisih(null); setHasil(null); } },
   };
 };
 

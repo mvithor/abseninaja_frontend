@@ -6,8 +6,7 @@ import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import KartuGuru from 'src/apps/guru-sekolah/desain/KartuGuru';
 import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
-import { KEGIATAN_LAINNYA, MAKS_LAINNYA, daftarTp } from './aturanJurnal.js';
-import { NAMA_STATUS } from './aturanAbsensi.js';
+import { KEGIATAN_LAINNYA, MAKS_LAINNYA, daftarTp, ringkasIsian } from './aturanJurnal.js';
 import { uraiGalat } from './galatIsi.js';
 import PesanSimpan from './PesanSimpan';
 
@@ -34,13 +33,40 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
   const { bab, kegiatan, maksTp } = j.pilihan.data;
   const terpilih = [...daftarTp(j.pilihan.data).filter((t) => j.isi.tp.includes(t.id)), ...j.tpBasi.map((t) => ({ ...t, basi: true }))];
   const penuh = j.isi.tp.length >= maksTp;
+  const bacaSaja = Boolean(j.bacaSaja);
+  const tidakBisa = j.mengirim || bacaSaja;
 
   return (
     <KartuGuru id="gr-jur" judul="Jurnal mengajar" ikon="book" sub={edit ? 'Sudah tersimpan' : 'Belum disimpan'}>
       {tidakHadir && (
         <div className="ia-absen">
           <b>Murid tidak hadir: {tidakHadir.length}</b>
-          {tidakHadir.length > 0 && <p>{tidakHadir.map((t) => `${t.nama} (${NAMA_STATUS[t.status]})`).join(', ')}</p>}
+          {tidakHadir.length > 0 && <p>{tidakHadir.map((t) => `${t.nama} (${t.status})`).join(', ')}</p>}
+        </div>
+      )}
+
+      {j.tertunda && (
+        <div className="kx-er ia-beda" role="alert">
+          <div>
+            <b>Isian yang belum dikirim</b>
+            {j.tertundaBoleh
+              ? 'Pakai isian ini hanya bila memang akan menggantikan yang tampil di bawah.'
+              : 'Jurnal jam yang tadi diisi belum bisa dibuka di sini, jadi isian ini tidak dapat dipakai. Periksa lewat aplikasi ponsel.'}
+          </div>
+          <ul>
+            {ringkasIsian(j.tertunda, j.pilihan.data, Object.keys(j.tertunda)).map(([label, nilai]) => <li key={label}>{`${label}: ${nilai}`}</li>)}
+          </ul>
+          <button type="button" className="bt" disabled={!j.tertundaBoleh || j.mengirim} onClick={j.pakaiTertunda}>Pakai isian ini</button>
+          <button type="button" className="bt tolak" disabled={j.mengirim} onClick={j.buangTertunda}>Buang isian ini</button>
+        </div>
+      )}
+
+      {j.selisih && (
+        <div className="kx-er ia-beda" role="alert">
+          <div><b>Sudah diubah di tempat lain</b>Yang tersimpan sekarang dan akan diganti:</div>
+          <ul>
+            {ringkasIsian(j.awal, j.pilihan.data, j.selisih).map(([label, nilai]) => <li key={label}>{`${label}: ${nilai}`}</li>)}
+          </ul>
         </div>
       )}
 
@@ -53,25 +79,25 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
                 <li key={t.id}>
                   <span><b>{t.kode}</b> {t.rumusan}{t.basi && ' (tidak lagi ada di daftar)'}</span>
                   {j.bolehPilihan && (
-                    <button type="button" className="bt tolak" disabled={j.mengirim} onClick={() => j.alihTp(t.id)}>Lepas</button>
+                    <button type="button" className="bt tolak" disabled={tidakBisa} onClick={() => j.alihTp(t.id)}>Lepas</button>
                   )}
                 </li>
               ))}
             </ul>
           )}
           {j.bolehPilihan && bab.length > 0 && (
-            <button type="button" className="btn-s" disabled={j.mengirim} onClick={() => setDialogTp(true)}>Pilih tujuan pembelajaran</button>
+            <button type="button" className="btn-s" disabled={tidakBisa} onClick={() => setDialogTp(true)}>Pilih tujuan pembelajaran</button>
           )}
         </div>
       )}
 
       <label className="pg-fa">
         {daftarTp(j.pilihan.data).length > 0 ? 'Materi pembelajaran (boleh kosong bila TP dipilih)' : 'Materi pembelajaran'}
-        <textarea value={j.isi.materi} disabled={j.mengirim} onChange={(e) => j.ubah({ materi: e.target.value })} />
+        <textarea value={j.isi.materi} disabled={tidakBisa} onChange={(e) => j.ubah({ materi: e.target.value })} />
       </label>
       <label className="pg-fa">
         Catatan peristiwa (opsional)
-        <textarea value={j.isi.catatan} disabled={j.mengirim} onChange={(e) => j.ubah({ catatan: e.target.value })} />
+        <textarea value={j.isi.catatan} disabled={tidakBisa} onChange={(e) => j.ubah({ catatan: e.target.value })} />
       </label>
 
       {kegiatan.length > 0 && (
@@ -95,16 +121,18 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
           )}
         </div>
       )}
-      {!j.bolehPilihan && <p className="ia-ket">Tujuan pembelajaran dan kegiatan jurnal ini hanya dapat diubah oleh pembuatnya.</p>}
+      {!j.bolehPilihan && !bacaSaja && <p className="ia-ket">Tujuan pembelajaran dan kegiatan jurnal ini hanya dapat diubah oleh pembuatnya.</p>}
 
       <PesanSimpan hasil={j.hasil} />
 
-      <div className="ia-kaki">
-        {edit && j.kotor && <button type="button" className="btn-t" disabled={j.mengirim} onClick={j.batalkan}>Batalkan perubahan</button>}
-        <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0 || (edit && !j.kotor)} onClick={j.simpan}>
-          {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : edit ? 'Simpan perubahan' : 'Simpan jurnal'}
-        </button>
-      </div>
+      {!bacaSaja && (
+        <div className="ia-kaki">
+          {edit && j.kotor && !j.tertunda && <button type="button" className="btn-t" disabled={j.mengirim} onClick={j.batalkan}>Batalkan perubahan</button>}
+          <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0 || Boolean(j.tertunda) || (edit && !j.kotor)} onClick={j.simpan}>
+            {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : j.selisih ? 'Ganti dan simpan' : edit ? 'Simpan perubahan' : 'Simpan jurnal'}
+          </button>
+        </div>
+      )}
 
       <DialogLaporan
         buka={dialogTp} onTutup={() => setDialogTp(false)} judul="Tujuan pembelajaran" keterangan={`Dipilih ${j.isi.tp.length} dari ${maksTp}`}
