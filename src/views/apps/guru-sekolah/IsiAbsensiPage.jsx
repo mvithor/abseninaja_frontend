@@ -118,7 +118,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
   const alasanTanpaJurnal = () => {
     if (absensi.mode === 'isi') return 'Jurnal diisi sesudah absensi disimpan.';
     if (absensi.mode === 'lihat' && !absensi.siap) return 'Daftar absensi belum bisa dimuat.';
-    if (absensi.mode === 'lihat' && !absensi.lengkap) return `Absensi semua jam belum tersimpan, jadi jurnal tidak dapat diisi dari web. ${PESAN_PONSEL}`;
+    if (absensi.mode === 'lihat' && !absensi.lengkap) return 'Absensi semua jam belum tersimpan, jadi jurnal tidak dapat diisi dari web.';
     if (!bolehIsiBlok(blok)) return alasanTanpaIsian(blok);
     return 'Tidak semua jam pada blok ini dapat diisi jurnal dari web. Isi lewat aplikasi ponsel.';
   };
