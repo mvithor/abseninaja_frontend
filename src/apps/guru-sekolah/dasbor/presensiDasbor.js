@@ -63,6 +63,13 @@ export const aksiPresensi = (data) => {
   return { tombol: null, label: null, catatan };
 };
 
+/** Teks tombol Masuk atau Pulang selama mengirim dan selama jeda 429. */
+export const teksTombolPresensi = ({ fase, sisaDetik, label }) => {
+  if (fase === 'MASUK') return 'Membaca lokasi, lalu mengirim...';
+  if (fase === 'PULANG') return 'Mengirim...';
+  return sisaDetik > 0 ? `Coba lagi dalam ${sisaDetik} detik` : label;
+};
+
 const IKON_KELAS = { hadir: 'chk', terlambat: 'clk', izin: 'doc', sakit: 'pls', belum: 'dash' };
 const KELAS_STATUS = { HADIR: 'hadir', TERLAMBAT: 'terlambat', IZIN: 'izin', SAKIT: 'sakit', LIBUR: 'libur' };
 const LABEL_KELAS = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', sakit: 'Sakit', belum: 'Belum presensi' };

@@ -15,7 +15,7 @@ import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
 import KerangkaGuru from 'src/layouts/guru-sekolah/KerangkaGuru';
 import { pakaiKerangkaAdmin, pakaiKerangkaGuru, pakaiKerangkaKepsek } from 'src/theme/admin/rute';
-import { canAccessPortal } from 'src/portals/registry';
+import { berkerangkaGuru, canAccessPortal } from 'src/portals/registry';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -51,7 +51,7 @@ const FullLayout = () => {
   const peran = useSelector((state) => state.user?.role);
   const bolehKepsek = useSelector((state) => canAccessPortal(state.user, 'kepala-sekolah'));
   // Portal guru sekolah atau portal yang hanya berisi Arsip.
-  const bolehGuru = useSelector((state) => canAccessPortal(state.user, 'guru') || canAccessPortal(state.user, 'guru-arsip'));
+  const bolehGuru = useSelector((state) => berkerangkaGuru(state.user));
 
   // Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik.
   const halaman = (

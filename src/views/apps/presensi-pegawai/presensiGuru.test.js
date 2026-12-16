@@ -1,0 +1,167 @@
+// Sambungan halaman Presensi guru: pemilih halaman per akun, jumlah permintaan, pemilih bulan dan tanggal, tombol menurut
+// keadaan server, dan presensi yang tidak pernah terkirim dua kali.
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { QueryClient } from '@tanstack/react-query';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+
+let m;
+before(async () => {
+  m = await muatModulUji(
+    {
+      halaman: 'src/views/apps/presensi-pegawai/PresensiGuru.jsx',
+      pilih: 'src/views/apps/presensi-pegawai/PilihPresensi.jsx',
+      hari: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
+      riwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
+    },
+    {
+      tiruan: {
+        '(^|/)axiosInstance(\\.js)?$': `export default {
+          get: (...a) => globalThis.__klien.get(...a), post: (...a) => globalThis.__klien.post(...a),
+        };`,
+        'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
+        'hooks/useLogout$': 'export default () => () => {};',
+      },
+    },
+  );
+});
+
+const klien = [];
+after(() => klien.forEach((qc) => qc.clear()));
+
+const HARI = {
+  tanggal: '2026-12-16', zona: 'Asia/Jakarta', keadaan: 'BISA_MASUK', status: null, jam_masuk: '07:00:00', jam_pulang: '15:20:00',
+  masuk_at: null, pulang_at: null, terlambat_menit: null, hasil_lokasi: null, tanda: [],
+};
+const DAFTAR = Array.from({ length: 16 }, (_, i) => ({
+  tanggal: `2026-12-${String(i + 1).padStart(2, '0')}`, status: 'HADIR', masuk_at: null, pulang_at: null,
+}));
+
+const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {} } = {}) => {
+  const permintaan = [];
+  const kueri = [];
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  klien.push(qc);
+  globalThis.__klien = {
+    get: async (url) => { permintaan.push(['get', url]); return { data: { data: HARI } }; },
+    post: async (url, badan) => {
+      permintaan.push(['post', url, badan]);
+      return { data: { data: { ...HARI, keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-16T00:05:00Z' } } };
+    },
+  };
+  globalThis.__uji = {
+    queryClient: qc,
+    state: { user: { userId: 7, accessToken: null, ...pengguna } },
+    useQuery: (opsi) => {
+      kueri.push(opsi);
+      const hasil = opsi.queryKey[2] === 'hari-ini'
+        ? hariIni ?? { isPending: false, isError: false, data: HARI }
+        : riwayat ?? { isPending: false, isError: false, data: { zona: 'Asia/Jakarta', daftar: DAFTAR } };
+      return { refetch: () => {}, ...hasil };
+    },
+  };
+  const layar = renderDangkal(komponen, props);
+  return { layar, permintaan, kueri, pohon: () => layar.render() };
+};
+
+describe('pemilih halaman presensi', () => {
+  const akun = (...kode) => ({ role: 'pegawai', daftarPersona: kode.map((k) => ({ kode: k })) });
+  it('halaman baru hanya untuk akun berkerangka guru; peran lain memakai layar lama', () => {
+    for (const [kode, harap] of [
+      [['guru_mapel', 'presensi_pegawai'], 'baru'], [['guru_arsip', 'presensi_pegawai'], 'baru'],
+      [['presensi_pegawai'], 'lama'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
+    ]) {
+      const s = pasang(m.pilih.default, { props: { guru: 'baru', lain: 'lama' }, pengguna: akun(...kode) });
+      assert.equal(s.pohon(), harap, kode.join());
+      s.layar.bongkar();
+    }
+  });
+});
+
+describe('halaman Presensi guru', () => {
+  const kartu = (pohon) => cariNama(pohon, 'KartuRiwayat');
+
+  it('dua bacaan tetap: hari ini dan riwayat bulan berjalan; ganti bulan hanya mengganti kunci riwayat', () => {
+    const s = pasang(m.halaman.default);
+    const pohon = s.pohon();
+    const kunci = () => [...new Set(s.kueri.map((o) => JSON.stringify(o.queryKey)))];
+    assert.deepEqual(kunci(), ['["presensi-pegawai",7,"hari-ini"]', '["presensi-pegawai",7,"riwayat","2026-12"]']);
+    kartu(pohon).props.onPilih('2026-12-03');
+    s.kueri.length = 0;
+    assert.equal(kartu(s.pohon()).props.dipilih, '2026-12-03');
+    assert.equal(kunci().length, 2, 'memilih tanggal tidak menambah bacaan');
+    kartu(s.pohon()).props.onBulan('2026-11');
+    s.kueri.length = 0;
+    const sesudah = kartu(s.pohon()).props;
+    assert.equal(sesudah.bulan, '2026-11');
+    assert.equal(sesudah.bulanMaks, '2026-12');
+    assert.equal(sesudah.dipilih, null);
+    assert.ok(kunci().includes('["presensi-pegawai",7,"riwayat","2026-11"]'));
+    s.layar.bongkar();
+  });
+
+  it('judul "Presensi", teks pemantauan, tanpa "Anda"', () => {
+    const s = pasang(m.halaman.default);
+    const teks = teksPohon(s.pohon());
+    assert.match(teks, /Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA\./);
+    assert.doesNotMatch(teks, /\banda\b/i);
+    s.layar.bongkar();
+  });
+
+  it('memuat: rangka; galat: kartu galat tanpa riwayat', () => {
+    const memuat = pasang(m.halaman.default, { hariIni: { isPending: true, isError: false } });
+    assert.equal(kartu(memuat.pohon()), null);
+    assert.ok(cariSemua(memuat.pohon(), (el) => el.props.className === 'gr-sk').length === 1);
+    memuat.layar.bongkar();
+    const galat = pasang(m.halaman.default, { hariIni: { isPending: false, isError: true, error: { pesanPengguna: 'x', fiturMati: true } } });
+    assert.equal(cariNama(galat.pohon(), 'GalatPresensi').props.galat.fiturMati, true);
+    assert.equal(kartu(galat.pohon()), null);
+    galat.layar.bongkar();
+  });
+
+  it('riwayat: pemilih bulan tidak melewati bulan berjalan', () => {
+    const s = pasang(m.riwayat.PemilihBulanPs, { props: { bulan: '2026-12', bulanMaks: '2026-12', onUbah: () => {} } });
+    const tombol = cariSemua(s.pohon(), (el) => el.type === 'button');
+    assert.deepEqual(tombol.map((t) => [t.props['aria-label'], Boolean(t.props.disabled)]), [['Bulan sebelumnya', false], ['Bulan berikutnya', true]]);
+    s.layar.bongkar();
+  });
+
+  it('kalender: hanya hari sekolah berlalu yang jadi tombol; klik memilih tanggal', () => {
+    const dipilih = [];
+    const s = pasang(m.riwayat.IsiRiwayat, {
+      props: {
+        bulan: '2026-12', daftar: DAFTAR, hariIni: '2026-12-16', zona: 'Asia/Jakarta', dipilih: null, jabatan: 'kepala sekolah',
+        onPilih: (t) => dipilih.push(t),
+      },
+    });
+    const tombol = cariSemua(s.pohon(), (el) => el.type === 'button');
+    assert.equal(tombol.length, 16);
+    assert.deepEqual(tombol.filter((t) => t.props['aria-pressed']).map((t) => t.props['aria-label']), ['Rabu, 16 Des 2026: Hadir, hari ini']);
+    tombol[2].props.onClick();
+    assert.deepEqual(dipilih, ['2026-12-03']);
+    s.layar.bongkar();
+  });
+
+  it('presensi masuk: klik ganda hanya satu permintaan; keadaan lain tanpa tombol', async () => {
+    const terkirim = [];
+    const presensi = (data, lain = {}) => ({
+      data, zona: 'Asia/Jakarta', fase: null, hasil: null, tanpaLokasi: null, sisaDetik: 0, terkunci: false, tekan: (j) => terkirim.push(j), ...lain,
+    });
+    const s = pasang(m.hari.default, { props: { presensi: presensi(HARI) } });
+    const tombol = cariSemua(s.pohon(), (el) => el.type === 'button');
+    assert.deepEqual(tombol.map((t) => teksPohon(t)), ['Presensi masuk']);
+    tombol[0].props.onClick();
+    assert.deepEqual(terkirim, ['MASUK']);
+    s.layar.bongkar();
+    for (const keadaan of ['LIBUR', 'SELESAI', 'IZIN', 'SAKIT']) {
+      const t = pasang(m.hari.default, { props: { presensi: presensi({ ...HARI, keadaan }) } });
+      assert.equal(cariSemua(t.pohon(), (el) => el.type === 'button').length, 0, keadaan);
+      t.layar.bongkar();
+    }
+    const halaman = pasang(m.halaman.default);
+    const { tekan } = cariNama(halaman.pohon(), 'KartuHariIni').props.presensi;
+    await Promise.all([tekan('MASUK'), tekan('MASUK')]);
+    assert.deepEqual(halaman.permintaan.map((p) => p.slice(0, 2)), [['post', '/api/v1/presensi-pegawai/masuk']]);
+    halaman.layar.bongkar();
+  });
+});

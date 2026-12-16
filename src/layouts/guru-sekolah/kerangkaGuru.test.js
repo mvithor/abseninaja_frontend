@@ -1,5 +1,5 @@
 // Portal guru sekolah memakai kerangka admin sekolah: penentuan kerangka, penyaring isi berdesain, susunan menu, dan
-// tanpa panggilan admin. Halaman LAD, Pengumuman, Laporan Kalender, dan Presensi tetap berisi lama.
+// tanpa panggilan admin. Halaman LAD, Pengumuman, dan Laporan Kalender tetap berisi lama.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
@@ -45,13 +45,13 @@ describe('penentuan kerangka', () => {
     }
   });
 
-  it('isi berdesain baru hanya Dashboard, Perangkat Ajar, dan Arsip', () => {
-    for (const jalur of [GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/']) {
+  it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, dan Presensi', () => {
+    for (const jalur of [GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`]) {
       assert.equal(pakaiIsiDesainGuru(jalur), true, jalur);
     }
     for (const jalur of [
       `${GURU}/laporan-kalender`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`, `${GURU}/perangkat-ajar/lain`, `${GURU}/arsip/lain`,
-      LAD, `${LAD}/kelas/3`, `${LAD}/profil`, PRESENSI, `${PRESENSI}/riwayat`, '/dashboard/kepala-sekolah', `${ARSIP}/lain`,
+      LAD, `${LAD}/kelas/3`, `${LAD}/profil`, `${PRESENSI}/lain`, '/dashboard/kepala-sekolah', `${ARSIP}/lain`,
     ]) {
       assert.equal(pakaiIsiDesainGuru(jalur), false, jalur);
     }
@@ -158,13 +158,13 @@ describe('susunan menu', () => {
     assert.deepEqual(grup(hasil), [
       ['Dashboard Guru Sekolah', ['Dashboard', 'Perangkat Ajar', 'Arsip', 'Laporan Kalender', 'Pengumuman']],
       ['Analitik Pembelajaran', ['Kelas Saya', 'Profil Laporan']],
-      ['Presensi Pegawai', ['Presensi Hari Ini', 'Riwayat']],
+      ['Presensi Pegawai', ['Presensi']],
     ]);
     assert.deepEqual(kueri, [], 'menu tidak meminta data apa pun sendiri');
     const href = Object.fromEntries(daun(hasil));
     assert.equal(href.Arsip, `${GURU}/arsip`);
     assert.equal(href['Kelas Saya'], LAD);
-    assert.equal(href['Presensi Hari Ini'], PRESENSI);
+    assert.equal(href.Presensi, PRESENSI);
   });
 
   it('gerbang persona sama dengan sidebar lama: akun hanya melihat menu portal yang dipegang', () => {
@@ -182,7 +182,10 @@ describe('susunan menu', () => {
       const user = akun(kode);
       const { hasil } = menu(user, { lad });
       const baru = daun(hasil);
-      const lama = daun(renderDangkal(m.lama.default).render().props.menuItems).filter(([, href]) => punyaRute({ href }));
+      // Sidebar lama masih punya dua butir presensi; di kerangka guru keduanya menjadi satu "Presensi".
+      const lama = daun(renderDangkal(m.lama.default).render().props.menuItems)
+        .filter(([, href]) => punyaRute({ href }) && href !== `${PRESENSI}/riwayat`)
+        .map(([judul, href]) => [href === PRESENSI ? 'Presensi' : judul, href]);
       assert.deepEqual([...baru].sort(), [...lama].sort(), `${kode.join()} lad=${lad}`);
     }
     assert.deepEqual(grup(menu(akun(['guru_arsip'])).hasil), [['Guru Arsip', ['Arsip']]]);
@@ -209,7 +212,7 @@ describe('susunan menu', () => {
     assert.deepEqual(jejakMenu(hasil, `${GURU}/pengumuman/12`).simpul.map((n) => n.title), ['Pengumuman']);
     assert.deepEqual(jejakMenu(hasil, `${LAD}/kelas/3`).simpul.map((n) => n.title), ['Kelas Saya']);
     assert.deepEqual(jejakMenu(hasil, `${LAD}/profil`).simpul.map((n) => n.title), ['Profil Laporan']);
-    assert.deepEqual(jejakMenu(hasil, `${PRESENSI}/riwayat`).simpul.map((n) => n.title), ['Riwayat']);
+    assert.deepEqual(jejakMenu(hasil, `${PRESENSI}/riwayat`).simpul.map((n) => n.title), ['Presensi']);
   });
 });
 
@@ -245,11 +248,10 @@ describe('kerangka guru', () => {
     return { pohon, isi, portal: luar.props.portal, utama: cariSemua(pohon, (el) => el.props.className === 'page-wrapper')[0] };
   };
 
-  it('isi bertema admin dan berlatar kertas hanya di tiga halaman berdesain; lainnya tampil seperti semula', () => {
+  it('isi bertema admin dan berlatar kertas hanya di halaman berdesain; lainnya tampil seperti semula', () => {
     for (const [jalur, desain] of [
-      [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true],
+      [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true], [PRESENSI, true], [`${PRESENSI}/riwayat`, true],
       [`${GURU}/laporan-kalender`, false], [`${GURU}/pengumuman`, false], [LAD, false], [`${LAD}/profil`, false],
-      [PRESENSI, false], [`${PRESENSI}/riwayat`, false],
     ]) {
       const { utama, isi } = gambar(jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
