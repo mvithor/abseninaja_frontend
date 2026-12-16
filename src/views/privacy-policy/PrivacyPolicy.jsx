@@ -46,14 +46,15 @@ export default function PrivacyPolicySection() {
       <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 4, mb: 8 }, borderRadius: 3 }}>
         {/* Header */}
         <Typography variant="h4" gutterBottom>
-          Kebijakan Privasi – AbseninAja
+          Kebijakan Privasi – Abseninaja
         </Typography>
         {/* Ringkasan */}
         <Box sx={{ mb: 2, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
           <Chip size="small" label="Ringkasan" color="default" />
           <Typography variant="body1">
-            Kami memproses data akun sekolah, admin, guru, siswa, dan wali untuk menghadirkan layanan absensi berbasis
-            QR, komunikasi sekolah, serta pelaporan. <b>Tidak ada iklan pihak ketiga</b> di aplikasi siswa/wali/guru.
+            Kami memproses data akun sekolah, admin, guru, staf, siswa, dan wali untuk menghadirkan layanan absensi berbasis
+            QR, presensi pegawai, komunikasi sekolah, serta pelaporan. <b>Tidak ada iklan pihak ketiga</b> di aplikasi siswa/wali/guru.
+            Untuk presensi, lokasi presisi hanya diminta dari pegawai sekolah (guru dan staf), bukan dari murid atau wali.
           </Typography>
         </Box>
 
@@ -62,8 +63,9 @@ export default function PrivacyPolicySection() {
         {/* 1. Cakupan & Definisi */}
         <SectionHeading id="cakupan">1. Cakupan & Definisi</SectionHeading>
         <Typography variant="body1" sx={{ mb: 1.5 }}>
-          Kebijakan ini berlaku untuk aplikasi Android <b>AbseninAja</b> dan portal web admin/super admin. Peran
-          pengguna: Super Admin, Admin Sekolah, Guru, Siswa, dan Wali. “Data pribadi” adalah informasi yang
+          Kebijakan ini berlaku untuk aplikasi Android <b>Abseninaja</b> dan portal web admin, super admin, serta pegawai
+          sekolah. Abseninaja dikelola oleh PT Wiyata Kompetensia Teknologi. Peran pengguna: Super Admin, Admin Sekolah,
+          Kepala Sekolah, Guru, Staf, Siswa, dan Wali. “Data pribadi” adalah informasi yang
           mengidentifikasi individu atau dapat dikaitkan dengan individu. “Pemrosesan” mencakup pengumpulan, penyimpanan,
           penggunaan, berbagi, serta penghapusan data.
         </Typography>
@@ -82,6 +84,9 @@ export default function PrivacyPolicySection() {
           </ListItem>
           <ListItem>
             <ListItemText primary="Perizinan siswa: alasan izin/sakit dan lampiran (jika diunggah oleh wali siswa)" />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Perizinan pegawai: alasan izin/sakit dan lampiran (jika diunggah)." />
           </ListItem>
         </BulletList>
 
@@ -102,10 +107,35 @@ export default function PrivacyPolicySection() {
           </ListItem>
         </BulletList>
 
+        <Typography variant="subtitle1">2.4 Presensi pegawai dan lokasi</Typography>
+        <BulletList>
+          <ListItem>
+            <ListItemText primary="Bila sekolah memakai presensi pegawai, lokasi presisi diminta dari pegawai sekolah (guru dan staf) untuk presensi masuk dan pulang, lewat aplikasi Android atau lokasi peramban di portal web. Murid dan wali tidak diminta lokasi." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Lokasi diambil hanya saat pegawai menekan Masuk atau Pulang ketika aplikasi atau halaman sedang terbuka. Tidak ada pelacakan di latar belakang." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Pada presensi masuk, lokasi dipakai untuk memeriksa apakah pegawai berada di dalam radius sekolah yang diatur admin sekolah." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Koordinat lintang dan bujur pegawai tidak disimpan. Dari lokasi presensi masuk, yang disimpan hanya hasil pemeriksaan, jarak ke titik sekolah (dibulatkan ke 10 meter), dan akurasi. Lokasi saat pulang tidak disimpan." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data presensi juga memuat jam masuk dan pulang, status, menit terlambat, sumber, tanda (misalnya perangkat baru), dan pengenal perangkat." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data presensi dapat dilihat oleh pegawai yang bersangkutan, kepala sekolah (rekap dan riwayat pegawai sekolahnya, serta dapat mengoreksi), dan pengelola platform yang memiliki akses basis data." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Admin sekolah hanya mengatur titik sekolah, radius, dan jam kerja. Saat mengatur titik, admin dapat memakai lokasi perambannya, dan koordinat itu disimpan sebagai titik sekolah." />
+          </ListItem>
+        </BulletList>
+
         <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
           <Chip label="Tidak dikumpulkan" size="small" sx={{ mr: 1, fontWeight: 600 }} />
           <Typography variant="body1">
-            geolokasi presisi, SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan.
+            SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan di luar keterangan dan lampiran pada pengajuan izin sakit.
           </Typography>
         </Box>
 
@@ -173,7 +203,7 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Enkripsi saat transit (HTTPS), kontrol akses berbasis peran, audit admin, proteksi brute force." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan." />
+            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan. Pengecualian: data presensi pegawai tidak dihapus otomatis dan disimpan selama data sekolah ada." />
           </ListItem>
           <ListItem>
             <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai." />
@@ -193,7 +223,10 @@ export default function PrivacyPolicySection() {
           <li>Ajukan via menu akun di aplikasi atau email.</li>
           <li>Verifikasi kepemilikan.</li>
           <li>Nonaktifkan akun & hentikan notifikasi.</li>
-          <li>Hapus data yang tidak diwajibkan hukum; simpan catatan minimal untuk audit.</li>
+          <li>
+            Hapus data yang tidak diwajibkan hukum; simpan catatan minimal untuk audit. Pegawai yang memiliki catatan
+            presensi tidak dihapus permanen oleh admin, hanya dinonaktifkan.
+          </li>
           <li>Konfirmasi kepada pemohon dalam 30 hari.</li>
         </Box>
 
@@ -201,20 +234,23 @@ export default function PrivacyPolicySection() {
         <SectionHeading id="izin">10. Izin Android & SDK</SectionHeading>
         <BulletList>
           <ListItem>
-            <ListItemText primary="Camera — pemindaian QR absensi." />
+            <ListItemText primary="Camera: pemindaian QR absensi." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Photos/Media — unggah foto profil (opsional)." />
+            <ListItemText primary="Photos/Media: unggah foto profil (opsional)." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Post Notifications (Android 13+) — pengingat operasional (opsional, dapat dimatikan pengguna)." />
+            <ListItemText primary="Post Notifications (Android 13+): pengingat operasional (opsional, dapat dimatikan pengguna)." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Internet/Network — koneksi API." />
+            <ListItemText primary="Internet/Network: koneksi API." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Location (lokasi presisi): presensi pegawai, hanya saat menekan Masuk atau Pulang, tanpa pelacakan di latar belakang." />
           </ListItem>
         </BulletList>
         <Typography variant="body1" sx={{ mb: 2 }}>
-          <em>Tidak</em> meminta SMS/Log Panggilan, Kontak, Lokasi presisi, atau Mikrofon.
+          <em>Tidak</em> meminta SMS/Log Panggilan, Kontak, atau Mikrofon.
         </Typography>
 
         {/* 11. Keamanan Data (ringkas untuk Data safety) */}
@@ -272,6 +308,14 @@ export default function PrivacyPolicySection() {
                 <TableCell>Keamanan</TableCell>
                 <TableCell>Ya</TableCell>
               </TableRow>
+              <TableRow>
+                <TableCell>Lokasi</TableCell>
+                <TableCell>Lokasi presisi (presensi pegawai)</TableCell>
+                <TableCell>Ya (pegawai sekolah)</TableCell>
+                <TableCell>Tidak</TableCell>
+                <TableCell>Presensi pegawai</TableCell>
+                <TableCell>Ya</TableCell>
+              </TableRow>
             </TableBody>
           </Table>
         </TableContainer>
@@ -289,7 +333,7 @@ export default function PrivacyPolicySection() {
           }}
         >
           <Typography variant="body2" color="text.secondary" align="center">
-            © 2025 AbseninAja / Pixel Learning
+            © 2026 Abseninaja / PT Wiyata Kompetensia Teknologi
           </Typography>
         </Box>
       </Paper>
