@@ -636,6 +636,29 @@ describe('Murid Perlu Perhatian', () => {
     layar.bongkar();
   });
 
+  it('K7: baris daftar tugas menampilkan data nyata; chip "Memenuhi batas" mengikuti memenuhi_batas; tanpa permintaan tambahan per baris', async () => {
+    const dengan = murid(1, {
+      jumlah: 3,
+      tugas: { jatuh_tempo: 3, tidak_dikumpulkan: 2, persen: 66.66666666666667, per_mapel: [] },
+      nilai: { jumlah_mapel_dinilai: 2, di_bawah_kktp: 0, mapel: [] },
+      memenuhi_batas: { tanpa_keterangan: false, tugas: true, nilai: false },
+    });
+    const tanpa = murid(2, { jumlah: 3, tugas: null, nilai: null, memenuhi_batas: { tanpa_keterangan: false, tugas: false, nilai: false } });
+    const { klien, layar } = siapkan({ [JALUR.perhatian]: jawab([dengan, tanpa], { jenis: 'tugas', halaman: 1, ada_halaman_berikutnya: false }) }, { search: '?jenis=tugas' });
+    await tunggu(layar.klien);
+    const baris = cariSemua(layar.render(), (el) => el.props?.className === 'ph-r');
+    assert.equal(baris.length, 2);
+    const teks = baris.map((b) => teksPohon(cariSemua(b, (el) => el.props?.className === 'ph-ev')[0]));
+    assert.match(teks[0], /Tugas tidak dikumpulkan2 dari 3 tugas67% dari tugas jatuh tempoMemenuhi batas/);
+    assert.match(teks[0], /Nilai di bawah KKTP0 dari 2 mapelSemua mapel mencapai KKTP/);
+    assert.equal((teks[0].match(/Memenuhi batas/g) ?? []).length, 1);
+    assert.match(teks[1], /Tugas tidak dikumpulkan-Belum ada tugas/);
+    assert.match(teks[1], /Nilai di bawah KKTP-Belum ada penilaian/);
+    assert.equal((teks[1].match(/Memenuhi batas/g) ?? []).length, 0);
+    assert.equal(tanpaRingkasan(klien).length, 1);
+    layar.bongkar();
+  });
+
   it('K7: deskripsi tab memakai meta.ambang dari server', async () => {
     const { layar } = siapkan({
       [JALUR.perhatian]: jawab([murid(1)], {

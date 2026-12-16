@@ -93,8 +93,6 @@
   .kp .ph-r .ph-fu{grid-column:2/3;grid-row:3}
   .kp .ph-r .ph-ac{grid-column:3;grid-row:1}
   .kp .ph-r .ph-bt{min-height:40px;min-width:40px;padding:0 10px}
-  .kp .ph-r .ph-bt:not(.ph-gh){font-size:0;gap:0}
-  .kp .ph-r .ph-bt:not(.ph-gh) svg{margin:0}
   .kp .ph-tool .kx-seg{max-width:100%;overflow-x:auto}
   .kp .ph-inf{margin-left:0}
   .kp .ph-dg{grid-template-columns:repeat(6,minmax(0,1fr))}

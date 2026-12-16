@@ -1,6 +1,6 @@
 // Murid Perlu Perhatian menurut rancangan: lima daftar (absen beruntun, absen tinggi, terlambat berulang, tugas tidak dikumpulkan,
 // nilai di bawah KKTP), masing-masing dimuat hanya saat tabnya aktif, satu halaman
-// (25 baris) per panggilan, dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
+// (25 baris) per panggilan, panel rincian murid ("Lihat"), dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
 // "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari datang dari ringkasan tanpa
 // nama. Daftar tidak bisa disaring menurut status di server, jadi saringan status rancangan tidak digambar.
 import { useRef, useState } from 'react';

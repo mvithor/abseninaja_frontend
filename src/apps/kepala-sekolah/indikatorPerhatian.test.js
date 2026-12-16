@@ -1,6 +1,5 @@
 // Murid Perlu Perhatian revisi 16 Des: tiga sel indikator per murid (Tanpa keterangan, Tugas tidak dikumpulkan, Nilai di bawah
-// KKTP). Hanya sel yang datanya ada di backend yang berisi angka; sisanya "-" tanpa karangan. Chip "Memenuhi batas" hanya pada
-// sel yang berisi angka (murid ada di daftar karena memenuhi batas daftar itu).
+// KKTP). Isi sel Tugas dan Nilai dari baris daftar diuji di indikatorPerhatianK7.test.js; di sini bentuk sel, baris, dan gayanya.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -64,5 +63,21 @@ describe('baris murid perlu perhatian (rancangan revisi 16 Des)', () => {
     assert.match(css, /\.kp \.ph-r \.ph-ev\{grid-column:2\/-1;grid-row:2/);
     assert.match(css, /\.kp \.ph-ind\{[^}]*padding:16px/);
     assert.match(css, /\.kp \.ph-r:hover\{background:transparent\}/);
+  });
+});
+
+describe('tanpa kode placeholder lama (K7 butir D)', () => {
+  const baca = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+  it('aturan dan halaman tidak lagi memuat teks "Belum tersedia" atau konstanta sel kosong lama', () => {
+    ['./aturanKepalaSekolah.js', '../../views/apps/kepala-sekolah/MuridPerluPerhatianPage.jsx', './perhatian/RincianMurid.jsx'].forEach((rel) => {
+      const isi = baca(rel);
+      assert.doesNotMatch(isi, /Belum tersedia/);
+      assert.doesNotMatch(isi, /SEL_TAK_ADA/);
+    });
+  });
+
+  it('css tidak lagi menyembunyikan teks tombol yang bukan "Lihat" (tombol tanpa ikon)', () => {
+    assert.doesNotMatch(baca('./desain/ph.css'), /not\(\.ph-gh\)/);
   });
 });
