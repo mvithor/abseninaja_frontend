@@ -21,6 +21,7 @@ before(async () => {
       ringkasan: 'src/views/dashboard/KepalaSekolah.jsx',
       kehadiran: 'src/views/apps/kepala-sekolah/KehadiranMuridPage.jsx',
       perhatian: 'src/views/apps/kepala-sekolah/MuridPerluPerhatianPage.jsx',
+      rincian: 'src/apps/kepala-sekolah/perhatian/RincianMurid.jsx',
       pmb: 'src/views/apps/kepala-sekolah/PmbPage.jsx',
       kartuKp: 'src/apps/kepala-sekolah/desain/Kartu.jsx',
       bantuan: 'src/views/apps/kepala-sekolah/BantuanPage.jsx',
@@ -1862,5 +1863,232 @@ describe('label jabatan dan nama sekolah (SS-W)', () => {
       assert.equal(cariNama(b.render(), 'HalamanKepsek').props.keterangan, `Arti angka dan asal data dashboard ${kecil}`);
       b.bongkar();
     }
+  });
+});
+
+
+// ---------------------------------------------------------------------------------------------
+// K7 butir C: panel rincian murid ("Lihat"). Nama murid di sini rekaan.
+// ---------------------------------------------------------------------------------------------
+
+describe('K7: panel rincian murid', () => {
+  const RINCIAN = {
+    murid: { siswa_id: 30, nama: 'Murid Rekaan', kelas_id: 5, kelas: 'X-A' },
+    kehadiran: {
+      dari: '2026-11-17',
+      sampai: '2026-12-16',
+      hari: [
+        { tanggal: '2026-12-10', status: 'hadir' }, { tanggal: '2026-12-11', status: 'terlambat' }, { tanggal: '2026-12-12', status: 'sakit' },
+        { tanggal: '2026-12-13', status: 'izin' }, { tanggal: '2026-12-14', status: 'tanpa_keterangan' }, { tanggal: '2026-12-15', status: 'belum_ada_catatan' },
+      ],
+      ringkasan: { hari_sekolah: 6, hadir: 1, terlambat: 1, sakit: 1, izin: 1, tanpa_keterangan: 1, belum_ada_catatan: 1 },
+    },
+    tugas: { jatuh_tempo: 3, tidak_dikumpulkan: 2, persen: 66.66666666666667, per_mapel: [{ mapel: 'Matematika', jatuh_tempo: 2, tidak_dikumpulkan: 2 }, { mapel: 'Biologi', jatuh_tempo: 1, tidak_dikumpulkan: 0 }] },
+    nilai: { jumlah_mapel_dinilai: 2, di_bawah_kktp: 1, mapel: [{ mapel: 'Biologi', nilai: 50, kktp: 70, di_bawah: true }, { mapel: 'Kimia', nilai: 80, kktp: null, di_bawah: false }] },
+    memenuhi_batas: { tanpa_keterangan: true, tugas: false, nilai: true },
+    tindak_lanjut: {
+      status: 'DITERUSKAN_WALI_KELAS',
+      pada: '2026-12-10T05:00:00.000Z',
+      riwayat: [{ id: 1, status: 'DITERUSKAN_WALI_KELAS', catatan: null, created_at: '2026-12-10T05:00:00.000Z' }],
+      ada_lebih: false,
+    },
+  };
+  const META = { zona: ZONA, cara_hitung: 'Cara', sumber: 'Sumber', ambang: {} };
+  const rincian = (ubah = {}) => ({ data: { data: { ...RINCIAN, ...ubah }, meta: META } });
+  const MURID = { siswaId: 30, nama: 'Murid Rekaan', kelas: 'X-A' };
+  const JALUR_30 = JALUR.rincianMurid(30);
+  const panggilanRincian = (klien) => klien.panggilan.filter((p) => p.jalur.endsWith('/rincian'));
+  const pasangPanel = (peta, props = {}) => {
+    const klien = buatKlien({ [JALUR_30]: rincian(), ...peta });
+    const layar = pasang(m.rincian.default, {
+      buka: true, userId: USER, murid: MURID, rentang: null, onTutup: () => {}, ...props,
+    }, { jumlahKueri: 1 });
+    return { klien, layar };
+  };
+  const judulBagian = (pohon) => cariSemua(pohon, (el) => el.props?.className === 'ph-h3').map((el) => teksPohon(el));
+
+  it('tertutup: tidak ada permintaan; terbuka: tepat satu GET ke rute murid itu', async () => {
+    const tutup = pasangPanel({}, { buka: false });
+    await tunggu(tutup.layar.klien);
+    assert.equal(panggilanRincian(tutup.klien).length, 0);
+    tutup.layar.bongkar();
+    const { klien, layar } = pasangPanel();
+    await tunggu(layar.klien);
+    layar.render();
+    assert.deepEqual(panggilanRincian(klien).map((p) => [p.jalur, p.params]), [[JALUR_30, undefined]]);
+    layar.bongkar();
+  });
+
+  it('rentang halaman diteruskan sebagai dari dan sampai', async () => {
+    const { klien, layar } = pasangPanel({}, { rentang: { dari: '2026-11-01', sampai: '2026-11-30' } });
+    await tunggu(layar.klien);
+    assert.deepEqual(panggilanRincian(klien)[0].params, { dari: '2026-11-01', sampai: '2026-11-30' });
+    layar.bongkar();
+  });
+
+  it('empat bagian rancangan berurutan; chip "Memenuhi batas" hanya pada bagian yang memenuhi', async () => {
+    const { layar } = pasangPanel();
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.deepEqual(judulBagian(pohon).map((t) => t.replace(/Memenuhi batas$/, '|Memenuhi batas').split('|')[0].slice(0, 12)), ['Kehadiran6 h', 'Tugas tidak ', 'Nilai di baw', 'Catatan tind']);
+    const dgChip = judulBagian(pohon).map((t) => t.endsWith('Memenuhi batas'));
+    assert.deepEqual(dgChip, [true, false, true, false]);
+    layar.bongkar();
+  });
+
+  it('empat kartu ringkasan hari dan grid hari terlama ke terbaru dengan keadaan netral "belum ada catatan"', async () => {
+    const { layar } = pasangPanel();
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    const kartu = cariSemua(pohon, (el) => el.props?.className === 'ph-st4')[0];
+    assert.match(teksPohon(kartu), /Tanpa keterangan1 hari.*Terlambat1 hari.*Sakit1 hari.*Izin1 hari/);
+    const sel = cariSemua(pohon, (el) => typeof el.props?.className === 'string' && /^ph-dc/.test(el.props.className) && el.props.title);
+    assert.equal(sel.length, 6);
+    assert.deepEqual(sel.map((x) => x.props.className.includes('kg-off')), [false, false, false, false, false, true]);
+    assert.match(sel[4].props.title, /Tanpa keterangan/);
+    assert.match(sel[5].props.title, /Belum ada catatan/);
+    const legenda = teksPohon(cariSemua(pohon, (el) => el.props?.className === 'ph-lg')[0]);
+    assert.match(legenda, /Hadir.*Terlambat.*Sakit.*Izin.*Tanpa keterangan.*Belum ada catatan/);
+    layar.bongkar();
+  });
+
+  it('tugas per mapel dan nilai per mapel dengan tanda di bawah KKTP; KKTP null tampil "-"', async () => {
+    const { layar } = pasangPanel();
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    const daftar = cariSemua(pohon, (el) => el.props?.className === 'ph-li').map((el) => teksPohon(el));
+    assert.equal(daftar.length, 2);
+    assert.match(daftar[0], /Matematika2 dari 2 tugas/);
+    assert.match(daftar[1], /Biologi.*Di bawah KKTP.*50 dari KKTP 70/);
+    assert.match(daftar[1], /Kimia80 dari KKTP -/);
+    layar.bongkar();
+  });
+
+  it('tugas null dan nilai null: keadaan kosong rancangan, bukan angka karangan', async () => {
+    const { layar } = pasangPanel({ [JALUR_30]: rincian({ tugas: null, nilai: null, memenuhi_batas: { tanpa_keterangan: false, tugas: false, nilai: false } }) });
+    await tunggu(layar.klien);
+    const teks = teksPohon(layar.render());
+    assert.match(teks, /Belum ada tugas pada periode ini/);
+    assert.match(teks, /Belum ada penilaian pada periode ini/);
+    assert.equal(cariSemua(layar.render(), (el) => el.props?.className === 'ph-li').length, 0);
+    layar.bongkar();
+  });
+
+  it('semua tugas terkumpul dan semua mapel mencapai KKTP: kalimat rancangan, tanpa daftar', async () => {
+    const { layar } = pasangPanel({
+      [JALUR_30]: rincian({
+        tugas: { jatuh_tempo: 2, tidak_dikumpulkan: 0, persen: 0, per_mapel: [{ mapel: 'Matematika', jatuh_tempo: 2, tidak_dikumpulkan: 0 }] },
+        nilai: { jumlah_mapel_dinilai: 1, di_bawah_kktp: 0, mapel: [{ mapel: 'Biologi', nilai: 90, kktp: 70, di_bawah: false }] },
+      }),
+    });
+    await tunggu(layar.klien);
+    const teks = teksPohon(layar.render());
+    assert.match(teks, /Semua tugas yang jatuh tempo sudah dikumpulkan\./);
+    assert.match(teks, /Semua mata pelajaran mencapai KKTP\./);
+    layar.bongkar();
+  });
+
+  it('tindak lanjut: status, riwayat, dan kalimat bila ada lebih dari yang ditampilkan; tanpa nama penulis', async () => {
+    const riwayat = Array.from({ length: 10 }, (_v, i) => ({ id: i + 1, status: 'SELESAI', catatan: null, created_at: '2026-12-10T05:00:00.000Z' }));
+    const { layar } = pasangPanel({ [JALUR_30]: rincian({ tindak_lanjut: { status: 'SELESAI', pada: '2026-12-10T05:00:00.000Z', riwayat, ada_lebih: true } }) });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.equal(cariSemua(pohon, (el) => el.props?.className === 'ph-rw').length, 10);
+    assert.match(teksPohon(pohon), /Menampilkan 10 riwayat terbaru\./);
+    layar.bongkar();
+    const b = pasangPanel();
+    await tunggu(b.layar.klien);
+    assert.doesNotMatch(teksPohon(b.layar.render()), /Menampilkan 10 riwayat terbaru/);
+    b.layar.bongkar();
+  });
+
+  it('belum ada tindak lanjut: kalimat rancangan', async () => {
+    const { layar } = pasangPanel({ [JALUR_30]: rincian({ tindak_lanjut: { status: 'BELUM', pada: null, riwayat: [], ada_lebih: false } }) });
+    await tunggu(layar.klien);
+    assert.match(teksPohon(layar.render()), /Belum ada catatan tindak lanjut untuk murid ini\./);
+    layar.bongkar();
+  });
+
+  it('tanpa peringkat: tidak ada kata peringkat, urutan, atau skor di panel', async () => {
+    const { layar } = pasangPanel();
+    await tunggu(layar.klien);
+    assert.doesNotMatch(teksPohon(layar.render()), /peringkat|skor|ranking/i);
+    layar.bongkar();
+  });
+
+  it('404: satu pesan ramah seragam, tanpa "Coba lagi", tanpa diulang', async () => {
+    const { klien, layar } = pasangPanel({ [JALUR_30]: galat(404, { msg: 'Not found' }) });
+    await tunggu(layar.klien);
+    const pohon = layar.render();
+    assert.match(teksPohon(pohon), /Rincian murid ini tidak tersedia/);
+    assert.equal(tombol(pohon, 'Coba lagi'), undefined);
+    assert.equal(panggilanRincian(klien).length, 1);
+    layar.bongkar();
+  });
+
+  it('500: pesan dan "Coba lagi" memuat ulang hanya rincian ini (satu GET)', async () => {
+    const { klien, layar } = pasangPanel({ [JALUR_30]: galat(500, { msg: 'Gangguan.' }) });
+    await tunggu(layar.klien);
+    const ulang = tombol(layar.render(), 'Coba lagi');
+    assert.ok(ulang);
+    klien.reset();
+    ulang.props.onClick();
+    await tunggu(layar.klien);
+    assert.equal(panggilanRincian(klien).length, 1);
+    layar.bongkar();
+  });
+
+  it('503 DASHBOARD_SIBUK: "Coba lagi" terkunci selama tenggat dan tidak mengunci penulisan tindak lanjut', async () => {
+    const { layar } = pasangPanel({ [JALUR_30]: galat(503, { kode: 'DASHBOARD_SIBUK' }, { 'retry-after': '30' }) });
+    await tunggu(layar.klien);
+    assert.equal(tombol(layar.render(), 'Coba lagi').props.disabled, true);
+    assert.equal(m.tenggat.penyimpanTenggat.sisaDetik('tulis'), 0);
+    layar.bongkar();
+  });
+
+  it('403 mengalihkan lewat penjaga yang ada (kepala dicabut), bukan ditelan', async () => {
+    const { layar } = pasangPanel({ [JALUR_30]: galat(403, { msg: 'Dilarang' }) });
+    await tunggu(layar.klien);
+    layar.render();
+    assert.ok(layar.navigasi.length >= 1);
+    layar.bongkar();
+  });
+
+  it('murid lain: tepat satu GET baru; murid yang sama dibuka lagi dalam waktu segar: tanpa GET baru', async () => {
+    const { klien, layar } = pasangPanel({ [JALUR.rincianMurid(31)]: rincian({ murid: { ...RINCIAN.murid, siswa_id: 31 } }) });
+    await tunggu(layar.klien);
+    klien.reset();
+    layar.render({ buka: true, userId: USER, murid: { siswaId: 31, nama: 'Murid Lain', kelas: 'X-B' }, rentang: null, onTutup: () => {} });
+    await tunggu(layar.klien);
+    assert.deepEqual(panggilanRincian(klien).map((p) => p.jalur), [JALUR.rincianMurid(31)]);
+    klien.reset();
+    layar.render({ buka: true, userId: USER, murid: MURID, rentang: null, onTutup: () => {} });
+    await tunggu(layar.klien);
+    assert.equal(panggilanRincian(klien).length, 0);
+    layar.bongkar();
+  });
+
+  it('halaman: 25 baris tidak memuat rincian satu pun; "Lihat" dan nama hanya membuka panel untuk murid itu (kueri milik panel)', async () => {
+    const klien = buatKlien({
+      [JALUR.perhatian]: jawab(Array.from({ length: 25 }, (_v, i) => murid(i)), { jenis: 'beruntun', halaman: 1, limit: 25, ada_halaman_berikutnya: false }),
+    });
+    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
+    await tunggu(layar.klien);
+    assert.equal(panggilanRincian(klien).length, 0);
+    const panel = () => cariNama(layar.render(), 'RincianMurid').props;
+    assert.deepEqual([panel().buka, panel().murid], [false, null]);
+    assert.equal(panggilanRincian(klien).length, 0);
+    const lihat = cariSemua(layar.render(), (el) => el.props?.className === 'bt ph-bt ph-gh' && /^Lihat rincian/.test(el.props['aria-label'] ?? '')).find((el) => /Murid 3$/.test(el.props['aria-label']));
+    assert.ok(lihat);
+    lihat.props.onClick();
+    assert.deepEqual([panel().buka, panel().murid.siswaId, panel().rentang], [true, 1003, null]);
+    panel().onTutup();
+    assert.equal(panel().buka, false);
+    const nama = cariSemua(layar.render(), (el) => el.props?.className === 'ph-nb').find((el) => el.props.title === 'Murid 4');
+    nama.props.onClick();
+    assert.deepEqual([panel().buka, panel().murid.siswaId], [true, 1004]);
+    // Tombol Tindak lanjut tetap membuka dialog penulisan, bukan panel.
+    assert.equal(cariSemua(layar.render(), (_el, n) => n === 'TombolBuka').length, 10);
+    layar.bongkar();
   });
 });

@@ -399,6 +399,63 @@ export function susunRiwayat(respons) {
   };
 }
 
+export const PESAN_RINCIAN_TIDAK_ADA = 'Rincian murid ini tidak tersedia. Tutup panel lalu muat ulang daftar.';
+
+const STATUS_HARI_RINCIAN = Object.freeze(['hadir', 'terlambat', 'sakit', 'izin', 'tanpa_keterangan', 'belum_ada_catatan']);
+
+/**
+ * GET /murid/perlu-perhatian/:murid_id/rincian menjadi bentuk layar. Hanya bentuk yang dikenal yang dibawa: tidak ada
+ * peringkat, skor, atau nama penulis catatan. `belum_ada_catatan` tetap status sendiri (bukan tanpa keterangan).
+ */
+export function susunRincianMurid(respons) {
+  const data = respons?.data !== null && typeof respons?.data === 'object' && !Array.isArray(respons.data) ? respons.data : {};
+  const meta = respons?.meta ?? data.meta ?? {};
+  const keh = data.kehadiran ?? {};
+  const rk = keh.ringkasan ?? {};
+  const tl = data.tindak_lanjut ?? {};
+  const zona = meta.zona;
+  return {
+    murid: {
+      siswaId: Number.isInteger(data.murid?.siswa_id) ? data.murid.siswa_id : null,
+      nama: teksAtau(data.murid?.nama, NAMA_MURID_KOSONG),
+      kelas: teksAtau(data.murid?.kelas, KELAS_KOSONG),
+    },
+    kehadiran: {
+      dari: typeof keh.dari === 'string' ? keh.dari : null,
+      sampai: typeof keh.sampai === 'string' ? keh.sampai : null,
+      hari: (Array.isArray(keh.hari) ? keh.hari : [])
+        .filter((h) => typeof h?.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal) && STATUS_HARI_RINCIAN.includes(h.status))
+        .map((h) => ({ tanggal: h.tanggal, status: h.status })),
+      ringkasan: {
+        hariSekolah: angkaAtauNull(rk.hari_sekolah),
+        hadir: angkaAtauNull(rk.hadir),
+        terlambat: angkaAtauNull(rk.terlambat),
+        sakit: angkaAtauNull(rk.sakit),
+        izin: angkaAtauNull(rk.izin),
+        tanpaKeterangan: angkaAtauNull(rk.tanpa_keterangan),
+        belumAdaCatatan: angkaAtauNull(rk.belum_ada_catatan),
+      },
+    },
+    tugas: susunTugasMurid(data.tugas),
+    nilai: susunNilaiMurid(data.nilai),
+    memenuhi: susunMemenuhiBatas(data.memenuhi_batas),
+    tindakLanjut: {
+      status: tl.status ?? 'BELUM',
+      statusLabel: labelStatusTindakLanjut(tl.status),
+      statusWarna: warnaStatusTindakLanjut(tl.status),
+      pada: tl.pada ? tanggalDariWaktu(tl.pada, zona) : null,
+      riwayat: (Array.isArray(tl.riwayat) ? tl.riwayat : []).slice(0, 10).map((b, urut) => ({
+        kunci: b?.id ?? `r-${urut}`,
+        statusLabel: labelStatusTindakLanjut(b?.status),
+        catatanLabel: labelKodeCatatan(b?.catatan),
+        tanggal: b?.created_at ? tanggalDariWaktu(b.created_at, zona) : null,
+      })),
+      adaLebih: tl.ada_lebih === true,
+    },
+    ambang: meta.ambang ?? null,
+  };
+}
+
 /** Tombol Berikutnya: mengikuti `ada_halaman_berikutnya` server, tetapi tidak melewati halaman 1000 (batas kontrak). */
 export const bolehHalamanBerikutnya = (adaHalamanBerikutnya, halaman) => (
   adaHalamanBerikutnya === true && Number(halaman) < HALAMAN_MAKS

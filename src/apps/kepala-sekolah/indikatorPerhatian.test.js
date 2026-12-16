@@ -48,7 +48,9 @@ describe('baris murid perlu perhatian (rancangan revisi 16 Des)', () => {
 
   it('hanya nama yang berupa tombol (ph-nb), dan status memakai prefiks "Tindak lanjut:"', () => {
     assert.match(halaman, /<button type="button" className="ph-nb"/);
-    assert.match(halaman, /<span className="pre">Tindak lanjut:<\/span>/);
+    assert.match(halaman, /<StatusTindakLanjut label=\{b\.statusLabel\}/);
+    const lencana = readFileSync(new URL('./perhatian/StatusTindakLanjut.jsx', import.meta.url), 'utf8');
+    assert.match(lencana, /<span className="pre">Tindak lanjut:<\/span>/);
   });
 
   it('indikator dalam grup ber-label dengan chip "Memenuhi batas"', () => {

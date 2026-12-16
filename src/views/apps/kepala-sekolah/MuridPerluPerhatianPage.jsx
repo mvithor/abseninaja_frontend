@@ -29,6 +29,8 @@ import KartuDashboard from 'src/apps/kepala-sekolah/desain/KartuDashboard';
 import RingkasanHitungan from 'src/apps/kepala-sekolah/perhatian/RingkasanHitungan';
 import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
 import CaraMenghitung from 'src/apps/kepala-sekolah/perhatian/CaraMenghitung';
+import RincianMurid from 'src/apps/kepala-sekolah/perhatian/RincianMurid';
+import StatusTindakLanjut from 'src/apps/kepala-sekolah/perhatian/StatusTindakLanjut';
 import KakiDaftar from 'src/views/apps/kepala-sekolah/kinerja-guru/KakiDaftar';
 import { useBarisTampil } from 'src/views/apps/kepala-sekolah/kinerja-guru/useBarisTampil';
 import { susunHitungan, totalMuridUntukHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
@@ -42,16 +44,7 @@ const KOSONG = 'Tidak ada murid pada daftar ini untuk rentang yang dipilih.';
 const IKON_JENIS = Object.freeze({
   beruntun: 'cal', tinggi: 'chart', terlambat: 'clock', tugas: 'dok', nilai: 'chart',
 });
-/** Warna lencana rancangan menurut warna status dari aturan. */
-const NADA = Object.freeze({ warning: 'w', info: 'n', success: 'g' });
 const HARI_PRESET = [7, 14, 30, 60];
-
-const StatusTindakLanjut = ({ baris }) => (
-  <span className="ph-tgw">
-    <span className={`ph-tg ${NADA[baris.statusWarna] ?? 'n'}`}><span className="pre">Tindak lanjut:</span>{baris.statusLabel}</span>
-    {baris.tanggalTindakLanjut && <small>{tanggalTampil(baris.tanggalTindakLanjut)}</small>}
-  </span>
-);
 
 // Fungsi biasa (bukan komponen): hasilnya satu pohon dengan baris daftar.
 const indikatorMurid = (jenis, baris) => (
@@ -68,7 +61,7 @@ const indikatorMurid = (jenis, baris) => (
 );
 
 const TombolBuka = ({ baris, onBuka }) => (
-  <button type="button" className="bt ph-bt" onClick={(e) => { e.stopPropagation(); onBuka(baris, e.currentTarget); }} aria-label={`Tindak lanjut ${baris.nama}`}>
+  <button type="button" className="bt ph-bt ph-gh" onClick={(e) => { e.stopPropagation(); onBuka(baris, e.currentTarget); }} aria-label={`Tindak lanjut ${baris.nama}`}>
     Tindak lanjut
   </button>
 );
@@ -88,6 +81,9 @@ export const MuridPerluPerhatianPage = () => {
   // Murid dipertahankan selama dialog menutup supaya isinya tidak berkedip; `terbuka` yang menentukan tampil.
   const [murid, setMurid] = useState(null);
   const [terbuka, setTerbuka] = useState(false);
+  // Panel rincian ("Lihat" dan nama): satu GET per pembukaan, dimuat hanya sesudah dibuka.
+  const [rincian, setRincian] = useState(null);
+  const [rincianBuka, setRincianBuka] = useState(false);
   const [berhasil, setBerhasil] = useState('');
   const pemicu = useRef(null);
   const judulRef = useRef(null);
@@ -131,6 +127,11 @@ export const MuridPerluPerhatianPage = () => {
     pemicu.current = null;
     // Murid dibersihkan setelah transisi tutup selesai, bukan saat tombol ditekan (isi dialog tidak berkedip).
     setMurid(null);
+  };
+
+  const bukaRincian = (baris) => {
+    setRincian({ siswaId: baris.siswaId, nama: baris.nama, kelas: baris.kelas });
+    setRincianBuka(true);
   };
 
   const ubahJenis = (_e, nilai) => { setJenis(jenisPerhatianAman(nilai)); setHalaman(1); };
@@ -193,12 +194,15 @@ export const MuridPerluPerhatianPage = () => {
             <li className="ph-r" key={b.siswaId}>
               <span className="ph-av" aria-hidden="true">{inisialNama(b.nama)}</span>
               <span className="ph-nm">
-                <button type="button" className="ph-nb" title={b.nama} onClick={(e) => buka(b, e.currentTarget)} aria-label={`Tindak lanjut ${b.nama}`}>{b.nama}</button>
+                <button type="button" className="ph-nb" title={b.nama} onClick={() => bukaRincian(b)} aria-label={`Lihat rincian ${b.nama}`}>{b.nama}</button>
                 <small>{b.kelas}</small>
               </span>
               {indikatorMurid(jenis, b)}
-              <span className="ph-fu"><StatusTindakLanjut baris={b} /></span>
-              <span className="ph-ac"><TombolBuka baris={b} onBuka={buka} /></span>
+              <span className="ph-fu"><StatusTindakLanjut label={b.statusLabel} warna={b.statusWarna} tanggal={b.tanggalTindakLanjut} /></span>
+              <span className="ph-ac">
+                <button type="button" className="bt ph-bt ph-gh" onClick={() => bukaRincian(b)} aria-label={`Lihat rincian ${b.nama}`}>Lihat</button>
+                <TombolBuka baris={b} onBuka={buka} />
+              </span>
             </li>
           ))}
         </ul>
@@ -310,6 +314,8 @@ export const MuridPerluPerhatianPage = () => {
           </Box>
         </Box>
       </Dialog>
+
+      <RincianMurid buka={rincianBuka} userId={userId} murid={rincian} rentang={rentang} onTutup={() => setRincianBuka(false)} />
 
       <DialogTindakLanjut
         userId={userId}
