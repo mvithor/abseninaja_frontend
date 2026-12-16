@@ -1,0 +1,20 @@
+/* Dialog laporan kepala sekolah (Bulanan dan Kalender): gaya .dlg rancangan, dibatasi ke .kp. Dipasang di dalam kertas MUI Dialog. */
+.ld-paper.MuiPaper-root{margin:0;max-width:calc(100vw - 32px);border-radius:var(--r-btn);box-shadow:var(--sh-menu);background-image:none;background:var(--kp)}
+.kp.ld{display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 48px);width:100%;background:var(--kp);color:var(--t9);font-family:'Open Sans',sans-serif}
+.kp .ld-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:24px 24px 8px}
+.kp .ld-h h2{margin:0;font:600 18px/1.4 'Poppins',sans-serif}
+.kp .ld-h p{margin:2px 0 0;font-size:15px;color:var(--t5)}
+.kp .ld-x{flex:0 0 44px;width:44px;height:44px;margin:-8px -10px 0 0;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.kp .ld-x:hover{background:var(--kb)}
+.kp .ld-x:focus-visible{outline:3px solid var(--m300);outline-offset:2px}
+.kp .ld-b{padding:16px 24px 8px;overflow:auto;min-height:0}
+.kp .ld-f{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 24px 24px}
+.kp .ld-f .btn{justify-content:center}
+@media (max-width:760px){
+ .ld-paper.MuiPaper-root{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:none;border-radius:12px 12px 0 0}
+ .kp.ld{max-height:92vh}
+ .kp .ld-h{padding:10px 18px 2px}.kp .ld-h h2{font-size:16px}.kp .ld-h p{font-size:14px}
+ .kp .ld-b{padding:8px 18px}
+ .kp .ld-f{padding:10px 18px calc(16px + env(safe-area-inset-bottom,0px));flex-direction:column-reverse;align-items:stretch;gap:12px}
+ .kp .ld-f>button{width:100%}
+}

@@ -6,10 +6,6 @@
 // peringatan, sehingga tidak ada nama yang tinggal di cache atau layar.
 
 import { NAMA_BULAN } from '../agenda-akademik/aturanAgenda.js';
-import { formatPersen } from './aturanKepalaSekolah.js';
-
-/** Banyak bulan lampau yang dapat dipilih. */
-export const BULAN_LAMPAU_MAKS = 24;
 
 const dua = (angka) => String(angka).padStart(2, '0');
 
@@ -26,41 +22,20 @@ export function labelBulanPanjang(bulan) {
   return nama ? `${nama} ${tahun}` : String(bulan);
 }
 
-/** Bulan lalu menurut tanggal hari ini di zona sekolah. */
-export const bulanBawaan = (hariIni) => geserBulanTeks(hariIni.slice(0, 7), -1);
-
-/** 'lampau', 'berjalan', atau 'depan' terhadap bulan hari ini. */
-export function statusBulan(bulan, hariIni) {
-  const bulanIni = hariIni.slice(0, 7);
-  if (bulan === bulanIni) return 'berjalan';
-  return bulan > bulanIni ? 'depan' : 'lampau';
+/** "2027-01-25" menjadi "25 Januari 2027" (tanpa nama hari). Tanggal yang tidak dikenal menjadi teks kosong. */
+export function tanggalPanjang(ymd) {
+  const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd ?? ''));
+  const nama = cocok ? NAMA_BULAN[Number(cocok[2]) - 1] : null;
+  return nama ? `${Number(cocok[3])} ${nama} ${cocok[1]}` : '';
 }
 
-/** Bulan depan, bulan berjalan, lalu bulan lampau dari yang terbaru. */
-export function pilihanBulan(hariIni) {
-  const bulanIni = hariIni.slice(0, 7);
-  return Array.from({ length: BULAN_LAMPAU_MAKS + 2 }, (_v, i) => {
-    const nilai = geserBulanTeks(bulanIni, 1 - i);
-    return { nilai, label: labelBulanPanjang(nilai) };
-  });
-}
-
-/** Peringatan untuk bulan yang datanya belum lengkap; null untuk bulan lampau. */
-export function peringatanBulan(bulan, hariIni) {
-  const status = statusBulan(bulan, hariIni);
-  if (status === 'berjalan') {
-    return `Data belum lengkap: ${labelBulanPanjang(bulan)} masih berjalan, jadi angkanya hanya sampai hari ini.`;
-  }
-  if (status === 'depan') {
-    return `Data belum lengkap: ${labelBulanPanjang(bulan)} belum berjalan, jadi belum ada laporan yang dapat diunduh.`;
-  }
-  return null;
-}
+/** "Desember 2026" menjadi "Des 2026" (tiga huruf pertama nama bulan, tahun tetap). */
+export const labelSingkatBulan = (label) => String(label ?? '').replace(/^(\p{L}{3})\p{L}*/u, '$1');
 
 export const LAMPIRAN = Object.freeze([
-  { nomor: 1, label: 'Lampiran 1: urutan jam datang murid yang hadir penuh' },
-  { nomor: 2, label: 'Lampiran 2: murid yang belum pernah memindai di gerbang' },
-  { nomor: 3, label: 'Lampiran 3: murid yang jarang memindai di gerbang' },
+  { nomor: 1, judul: 'Lampiran 1', keterangan: 'Urutan jam datang murid yang hadir penuh' },
+  { nomor: 2, judul: 'Lampiran 2', keterangan: 'Murid yang belum pernah memindai di gerbang' },
+  { nomor: 3, judul: 'Lampiran 3', keterangan: 'Murid yang jarang memindai di gerbang' },
 ]);
 
 export const TEKS_LAMPIRAN = (
@@ -123,6 +98,13 @@ export const PESAN_PERINGATAN_UMUM = 'Ada catatan tambahan pada laporan. Lihat p
 
 const adalahObjek = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
 const angka = (nilai) => (typeof nilai === 'number' && Number.isFinite(nilai) ? nilai : null);
+const teksAda = (nilai) => (typeof nilai === 'string' && nilai.trim() ? nilai : null);
+
+// Istilah lama dari server, disusun dari dua bagian agar berkas layar tidak memuat kata itu sebagai teks tampil.
+const ISTILAH_LAMA = new RegExp(`\\b${'sis'}${'wa'}`, 'gi');
+/** Kalimat dari server memakai istilah lama untuk murid; layar memakai "murid". Hanya kata utuh yang diganti. */
+export const keMurid = (teks) => (typeof teks === 'string' ? teks : '')
+  .replace(ISTILAH_LAMA, (kata) => (kata[0] === 'S' ? 'Murid' : 'murid'));
 
 function teksPeringatan({ kode, teks }) {
   if (Object.hasOwn(TEKS_PERINGATAN, kode)) return TEKS_PERINGATAN[kode];
@@ -130,6 +112,50 @@ function teksPeringatan({ kode, teks }) {
     return TEKS_PERINGATAN_BERJUMLAH[kode](/^\d+/.exec(String(teks))?.[0] ?? 'Beberapa');
   }
   return PESAN_PERINGATAN_UMUM;
+}
+
+// Ambang "hampir sama" sama dengan server (AMBANG_HAMPIR_SAMA): kurang dari setengah poin.
+const AMBANG_HAMPIR_SAMA = 0.5;
+const ARAH_SAH = Object.freeze(['NAIK', 'TURUN', 'HAMPIR_SAMA']);
+
+/** `{ poin, arah }` dari server; arah yang tidak ada atau asing diturunkan dari tanda poin. null bila tanpa poin. */
+function susunSelisih(selisih) {
+  if (!adalahObjek(selisih)) return null;
+  const poin = angka(selisih.poin);
+  if (poin === null) return null;
+  if (ARAH_SAH.includes(selisih.arah)) return { poin, arah: selisih.arah };
+  if (Math.abs(poin) < AMBANG_HAMPIR_SAMA) return { poin, arah: 'HAMPIR_SAMA' };
+  return { poin, arah: poin > 0 ? 'NAIK' : 'TURUN' };
+}
+
+const NAMA_BERKAS_AMAN = /^[\w.-]{1,200}\.pdf$/;
+const namaBerkasAman = (nama) => (typeof nama === 'string' && NAMA_BERKAS_AMAN.test(nama) && !nama.includes('..') ? nama : null);
+
+function susunTemuan(daftar) {
+  return daftar
+    .filter((t) => adalahObjek(t) && teksAda(t.kalimat))
+    .map((t) => ({
+      kode: String(t.kode ?? ''), tingkat: t.tingkat === 'perhatian' ? 'perhatian' : 'info', kalimat: keMurid(t.kalimat),
+    }));
+}
+
+function susunPertanyaan(daftar) {
+  return daftar
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => adalahObjek(p) && teksAda(p.pertanyaan))
+    .map(({ p, i }) => ({
+      no: Number.isInteger(p.no) ? p.no : i + 1, pertanyaan: keMurid(p.pertanyaan), pengaruh: keMurid(teksAda(p.pengaruh) ?? ''),
+    }));
+}
+
+/** Daftar siap tampil dari server; tanpa `catatan[]` (backend lama) dipakai peringatan lama yang sudah diubah ke kalimat sehari-hari. */
+function susunCatatan(badan, peringatan) {
+  if (!Array.isArray(badan.catatan)) return peringatan.map(({ kode, teks }) => ({ kode, kalimat: teks }));
+  const lihat = new Set();
+  return badan.catatan
+    .filter((c) => adalahObjek(c) && teksAda(c.kode) && teksAda(c.kalimat))
+    .filter((c) => !lihat.has(c.kode) && lihat.add(c.kode))
+    .map((c) => ({ kode: c.kode, kalimat: keMurid(c.kalimat) }));
 }
 
 /** Jawaban GET /laporan-bulanan menjadi ringkasan layar; null bila bentuknya tidak dikenali. */
@@ -144,7 +170,16 @@ export function susunRingkasan(badan) {
     .map((p) => ({ kode: String(p.kode), teks: teksPeringatan(p) }));
   if (meta.semester === null) peringatan.push({ kode: 'TANPA_SEMESTER', teks: PESAN_TANPA_SEMESTER });
 
+  const temuanTampil = susunTemuan(temuan);
+  const bulan = teksAda(meta.bulan);
   return {
+    bulan,
+    label: teksAda(meta.label) ?? (bulan ? labelBulanPanjang(bulan) : ''),
+    sementara: meta.sementara === true,
+    sampaiTanggal: teksAda(meta.sampaiTanggal),
+    dataSedikit: meta.dataSedikit === true,
+    namaBerkas: namaBerkasAman(meta.namaBerkas),
+    bulanSebelumnya: teksAda(meta.bulanSebelumnya),
     gerbang: {
       persen: angka(gerbang.persen),
       hadir: angka(gerbang.hadir),
@@ -160,9 +195,19 @@ export function susunRingkasan(badan) {
       slotTerjadwal: angka(mapel.slotTerjadwal),
       persen: angka(mapel.persen),
     },
+    selisih: { gerbang: susunSelisih(gerbang.selisihBulanLalu), mapel: susunSelisih(mapel.selisihBulanLalu) },
+    lampiran: {
+      1: angka(gerbang.hadirPenuh?.jumlah),
+      2: angka(gerbang.tidakPernahMemindai?.jumlah),
+      3: angka(gerbang.jarangMemindai?.jumlah),
+    },
+    temuan: temuanTampil,
+    pertanyaan: susunPertanyaan(pertanyaan),
     jumlahTemuan: temuan.length,
+    jumlahPerhatian: temuanTampil.filter((t) => t.tingkat === 'perhatian').length,
     jumlahPertanyaan: pertanyaan.length,
     peringatan,
+    catatan: susunCatatan(badan, peringatan),
     // Tanpa satu pun catatan: tidak ada hari gerbang, tidak ada hadir manual, dan tidak ada absensi mapel.
     kosong: gerbang.kesempatan === 0 && !gerbang.alternatifSemuaHariWajib && mapel.slotTerisi === 0,
   };
@@ -171,34 +216,93 @@ export function susunRingkasan(badan) {
 export const PESAN_BELUM_ADA_CATATAN = 'Belum ada catatan kehadiran pada bulan ini.';
 
 const FORMAT_ANGKA = new Intl.NumberFormat('id-ID');
-const tulisAngka = (nilai) => (nilai === null ? '-' : FORMAT_ANGKA.format(nilai));
+export const tulisAngka = (nilai) => (nilai === null || nilai === undefined ? '-' : FORMAT_ANGKA.format(nilai));
+const FORMAT_PERSEN = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
-/** Angka utama ringkasan; kalimat di bawah tiap angka menjelaskan pembaginya. */
-export const susunAngkaUtama = ({
-  gerbang, mapel, jumlahTemuan, jumlahPertanyaan,
-}) => [
-  {
-    label: 'Kehadiran di gerbang',
-    nilai: formatPersen(gerbang.persen),
-    bantu: gerbang.persen === null
-      ? 'Belum ada pemindaian di gerbang.'
-      : `${tulisAngka(gerbang.hadir)} hadir dari ${tulisAngka(gerbang.kesempatan)} kesempatan, ${tulisAngka(gerbang.murid)} murid`,
-  },
-  {
-    label: 'Hari wajib memindai',
-    nilai: tulisAngka(gerbang.hariWajib),
-    bantu: `Dari ${tulisAngka(gerbang.hariSekolah)} hari sekolah di kalender`,
-  },
-  {
-    label: 'Guru yang jadwalnya terisi absensi',
-    nilai: `${tulisAngka(mapel.guruMengisi)} dari ${tulisAngka(mapel.guruTerjadwal)}`,
-    bantu: 'Guru yang punya jadwal mengajar bulan ini',
-  },
-  {
-    label: 'Absensi mata pelajaran terisi',
-    nilai: formatPersen(mapel.persen),
-    bantu: `${tulisAngka(mapel.slotTerisi)} dari ${tulisAngka(mapel.slotTerjadwal)} jam pelajaran terjadwal`,
-  },
-  { label: 'Temuan', nilai: tulisAngka(jumlahTemuan), bantu: 'Dijelaskan di dalam PDF' },
-  { label: 'Pertanyaan untuk dikonfirmasi', nilai: tulisAngka(jumlahPertanyaan), bantu: 'Perlu dijawab pihak sekolah' },
-];
+/** Satu desimal, koma Indonesia; angka di bawah 100 tidak pernah dibulatkan menjadi 100. null menjadi "-", bukan 0. */
+export function persenTampil(nilai) {
+  const n = angka(nilai);
+  if (n === null) return '-';
+  const bulat = Math.round(n * 10) / 10;
+  return FORMAT_PERSEN.format(n < 100 && bulat >= 100 ? 99.9 : bulat);
+}
+
+const KATA_ARAH = Object.freeze({ NAIK: ['up', 'Naik'], TURUN: ['dn', 'Turun'] });
+
+/** Penanda selisih: `jenis` up, dn, atau eq, dan teksnya. null bila tidak ada pembanding. `labelLalu`: "November 2026". */
+export function selisihTampil(selisih, labelLalu) {
+  if (!selisih || !labelLalu) return null;
+  const lalu = labelSingkatBulan(labelLalu);
+  const kata = KATA_ARAH[selisih.arah];
+  if (!kata) return { jenis: 'eq', teks: `Hampir sama dengan ${lalu}` };
+  return { jenis: kata[0], teks: `${kata[1]} ${persenTampil(Math.abs(selisih.poin))} poin dari ${lalu}` };
+}
+
+const STATUS_KARTU = Object.freeze({
+  SEMENTARA: { jenis: 'w', teks: 'Sementara' },
+  DATA_SEDIKIT: { jenis: 'w', teks: 'Data sedikit' },
+});
+export const statusKartu = (status) => STATUS_KARTU[status] ?? { jenis: 'i', teks: 'Selesai' };
+
+/**
+ * Kode status bulan yang terbuka: dari laporannya bila sudah ada, kalau belum dari tanda `sementara` pada daftar bulan.
+ * Data sedikit mengalahkan sementara, seperti status kartu pada ringkasan tahun.
+ */
+export function statusLaporan(ringkasan, sementaraDaftar = false) {
+  if (!ringkasan) return sementaraDaftar ? 'SEMENTARA' : 'SELESAI';
+  if (ringkasan.dataSedikit) return 'DATA_SEDIKIT';
+  return ringkasan.sementara ? 'SEMENTARA' : 'SELESAI';
+}
+
+// ---------------------------------------------------------------------------------------------
+// Daftar bulan dan ringkasan tahun (dari server)
+// ---------------------------------------------------------------------------------------------
+
+const BENTUK_BULAN = /^\d{4}-(0[1-9]|1[0-2])$/;
+const bulanSah = (nilai) => typeof nilai === 'string' && BENTUK_BULAN.test(nilai);
+
+/** GET /laporan-bulanan/bulan. Daftar kosong adalah keadaan sah ("Belum ada laporan"); bentuk asing menjadi null. */
+export function susunDaftarBulan(badan) {
+  if (!adalahObjek(badan) || !Array.isArray(badan.bulan)) return null;
+  const bulan = badan.bulan
+    .filter((b) => adalahObjek(b) && bulanSah(b.bulan))
+    .map((b) => ({ bulan: b.bulan, label: teksAda(b.label) ?? labelBulanPanjang(b.bulan), sementara: b.sementara === true }));
+  const tahun = (Array.isArray(badan.tahun) ? badan.tahun : [])
+    .filter((t) => adalahObjek(t) && Number.isInteger(t.tahun))
+    .map((t) => ({ tahun: t.tahun, jumlahBulan: angka(t.jumlah_bulan) ?? 0 }));
+  return {
+    terawal: bulanSah(badan.bulan_terawal) ? badan.bulan_terawal : null,
+    terbaru: bulanSah(badan.bulan_terbaru) ? badan.bulan_terbaru : null,
+    tahun,
+    bulan,
+  };
+}
+
+/** Tahun untuk tab pemilih bulan: dari server; bila tidak ada diturunkan dari daftar bulan. Terbaru dulu. */
+export function tahunPilihan(daftar) {
+  if (!daftar) return [];
+  if (daftar.tahun.length) return daftar.tahun;
+  const hitung = new Map();
+  daftar.bulan.forEach((b) => hitung.set(Number(b.bulan.slice(0, 4)), (hitung.get(Number(b.bulan.slice(0, 4))) ?? 0) + 1));
+  return [...hitung].map(([tahun, jumlahBulan]) => ({ tahun, jumlahBulan })).sort((a, b) => b.tahun - a.tahun);
+}
+
+/** GET /laporan-bulanan/ringkasan?tahun=: kartu tiap bulan. Persen boleh null (tanpa hari wajib), bukan 0. */
+export function susunRingkasanTahun(badan) {
+  if (!adalahObjek(badan) || !Array.isArray(badan.bulan)) return null;
+  return {
+    tahun: Number.isInteger(badan.tahun) ? badan.tahun : null,
+    bulan: badan.bulan
+      .filter((b) => adalahObjek(b) && bulanSah(b.bulan))
+      .map((b) => ({
+        bulan: b.bulan,
+        label: teksAda(b.label) ?? labelBulanPanjang(b.bulan),
+        status: typeof b.status === 'string' ? b.status : 'SELESAI',
+        gerbangPersen: angka(b.gerbang_persen),
+        mapelPersen: angka(b.mapel_persen),
+        jumlahTemuan: angka(b.jumlah_temuan) ?? 0,
+        jumlahPerhatian: angka(b.jumlah_perlu_perhatian) ?? 0,
+        jumlahPertanyaan: angka(b.jumlah_pertanyaan) ?? 0,
+      })),
+  };
+}

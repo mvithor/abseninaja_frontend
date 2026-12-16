@@ -1,59 +1,28 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BULAN_LAMPAU_MAKS, LAMPIRAN, PESAN_PERINGATAN_UMUM, PESAN_TANPA_SEMESTER, bulanBawaan, geserBulanTeks,
-  labelBulanPanjang, namaBerkasLaporan, paramLampiran, peringatanBulan, pilihanBulan, statusBulan, susunAngkaUtama,
-  susunRingkasan,
+  LAMPIRAN, PESAN_PERINGATAN_UMUM, PESAN_TANPA_SEMESTER, geserBulanTeks, keMurid, labelBulanPanjang, labelSingkatBulan,
+  namaBerkasLaporan, paramLampiran, persenTampil, selisihTampil, statusKartu, susunDaftarBulan, susunRingkasan,
+  statusLaporan, susunRingkasanTahun, tahunPilihan, tanggalPanjang,
 } from './aturanLaporanBulanan.js';
-import { hariIniDiZona } from '../agenda-akademik/aturanAgenda.js';
 
 const jawaban = (ubah = {}) => ({
   meta: { bulan: '2026-11', semester: { id: 's1' }, peringatan: [] },
   hari: { hariWajib: 20, hariSekolahKalender: 24 },
   gerbang: { populasi: 40, kesempatan: 800, hadir: 600, persen: 75, alternatifSemuaHariWajib: null },
   mapel: { guruTerjadwal: 12, guruTerjadwalMengisi: 9, slotTerjadwal: 1200, slotTerisi: 300, persen: 25 },
-  temuan: [{ kode: 'MAPEL_PENOPANG', kalimat: 'Guru Uji Satu menopang 30%.' }, { kode: 'X', kalimat: 'y' }],
+  temuan: [{ kode: 'MAPEL_PENOPANG', kalimat: 'Satu guru menopang 30% pengisian.' }, { kode: 'X', kalimat: 'y' }],
   pertanyaan: [{ no: 1 }],
   ...ubah,
 });
 
-describe('pilihan bulan', () => {
-  it('bawaan adalah bulan lalu, termasuk lintas tahun', () => {
-    assert.equal(bulanBawaan('2026-12-13'), '2026-11');
-    assert.equal(bulanBawaan('2027-01-01'), '2026-12');
+describe('bulan', () => {
+  it('menggeser bulan lintas tahun dan menulis label panjang', () => {
+    assert.equal(geserBulanTeks('2026-01', -1), '2025-12');
     assert.equal(geserBulanTeks('2026-01', -13), '2024-12');
     assert.equal(geserBulanTeks('2026-12', 1), '2027-01');
-  });
-
-  it('bulan bawaan mengikuti zona sekolah, bukan jam server: pergantian bulan berbeda di WIB, WITA, dan WIT', () => {
-    // 30 November 2026 16.30 UTC: masih November di WIB (23.30), sudah Desember di WITA (00.30) dan WIT (01.30).
-    const saat = new Date('2026-11-30T16:30:00.000Z');
-    assert.equal(bulanBawaan(hariIniDiZona('Asia/Jakarta', saat)), '2026-10');
-    assert.equal(bulanBawaan(hariIniDiZona('Asia/Makassar', saat)), '2026-11');
-    assert.equal(bulanBawaan(hariIniDiZona('Asia/Jayapura', saat)), '2026-11');
-  });
-
-  it('daftar: bulan depan, bulan berjalan, lalu 24 bulan lampau berurutan tanpa kembar', () => {
-    const pilihan = pilihanBulan('2026-12-13');
-    assert.equal(pilihan.length, BULAN_LAMPAU_MAKS + 2);
-    assert.deepEqual(pilihan.slice(0, 3), [
-      { nilai: '2027-01', label: 'Januari 2027' },
-      { nilai: '2026-12', label: 'Desember 2026' },
-      { nilai: '2026-11', label: 'November 2026' },
-    ]);
-    assert.equal(pilihan.at(-1).nilai, '2024-12');
-    assert.equal(new Set(pilihan.map((p) => p.nilai)).size, pilihan.length);
-  });
-
-  it('peringatan "data belum lengkap" hanya untuk bulan berjalan dan bulan depan', () => {
-    const hariIni = '2026-12-13';
-    assert.equal(statusBulan('2026-11', hariIni), 'lampau');
-    assert.equal(statusBulan('2026-12', hariIni), 'berjalan');
-    assert.equal(statusBulan('2027-01', hariIni), 'depan');
-    assert.equal(peringatanBulan('2026-11', hariIni), null);
-    assert.match(peringatanBulan('2026-12', hariIni), /^Data belum lengkap: Desember 2026 masih berjalan/);
-    assert.match(peringatanBulan('2027-01', hariIni), /^Data belum lengkap: Januari 2027 belum berjalan/);
     assert.equal(labelBulanPanjang('2026-02'), 'Februari 2026');
+    assert.equal(labelBulanPanjang('aneh'), 'aneh');
   });
 });
 
@@ -72,7 +41,7 @@ describe('lampiran dan nama berkas', () => {
 });
 
 describe('ringkasan layar', () => {
-  it('hanya angka dan hitungan; tidak satu pun nama dari jawaban server ikut', () => {
+  it('daftar nama dan blok rincian dari jawaban server tidak ikut; kalimat temuan dari server memang ditampilkan', () => {
     const badan = jawaban({
       gerbang: {
         ...jawaban().gerbang,
@@ -149,16 +118,230 @@ describe('ringkasan layar', () => {
     assert.equal(susunRingkasan(jawaban({ ...tanpa, mapel: jawaban().mapel })).kosong, false);
     assert.equal(susunRingkasan(jawaban({ ...tanpa, gerbang: { ...tanpa.gerbang, alternatifSemuaHariWajib: { hadir: 2 } } })).kosong, false);
   });
+});
 
-  it('angka utama ditulis dengan pemisah Indonesia; persen kosong tidak ditulis nol', () => {
-    const baris = susunAngkaUtama(susunRingkasan(jawaban({ gerbang: { ...jawaban().gerbang, persen: 73.83, hadir: 14795 } })));
-    assert.equal(baris[0].nilai, '73,83 persen');
-    assert.equal(baris[0].bantu, '14.795 hadir dari 800 kesempatan, 40 murid');
-    assert.equal(baris[2].nilai, '9 dari 12');
-    assert.equal(baris[3].bantu, '300 dari 1.200 jam pelajaran terjadwal');
-    assert.deepEqual(baris.slice(4).map((b) => b.nilai), ['2', '1']);
-    const tanpaPindai = susunAngkaUtama(susunRingkasan(jawaban({ gerbang: { ...jawaban().gerbang, persen: null } })));
-    assert.equal(tanpaPindai[0].nilai, '-');
-    assert.equal(tanpaPindai[0].bantu, 'Belum ada pemindaian di gerbang.');
+const baruLengkap = () => jawaban({
+  meta: {
+    bulan: '2026-12', label: 'Desember 2026', sementara: true, sampaiTanggal: '2026-12-16', dataSedikit: false,
+    namaBerkas: 'Laporan_Desember_2026_SMK-Contoh.pdf', bulanSebelumnya: '2026-11', semester: { id: 's1' }, peringatan: [],
+  },
+  gerbang: {
+    ...jawaban().gerbang, selisihBulanLalu: { poin: -59.375, arah: 'TURUN' },
+    hadirPenuh: { jumlah: 7 }, tidakPernahMemindai: { jumlah: 0 }, jarangMemindai: { jumlah: 4 },
+  },
+  mapel: { ...jawaban().mapel, selisihBulanLalu: { poin: 39.26, arah: 'NAIK' } },
+  temuan: [
+    { kode: 'A', tingkat: 'info', kalimat: 'Naik dari bulan lalu.', bagian: 'A' },
+    { kode: 'B', tingkat: 'perhatian', kalimat: '12 Desember tanpa pemindaian.', bagian: 'A' },
+  ],
+  pertanyaan: [{ no: 1, pertanyaan: 'Apa status 12 Desember?', pengaruh: 'Menentukan angka gerbang.', kode: 'B' }],
+  catatan: [{ kode: 'SEMENTARA', kalimat: 'Bulan masih berjalan.' }],
+});
+
+describe('kunci tambahan dari backend (K5)', () => {
+  it('meta: sementara, data sedikit, nama berkas resmi, dan bulan pembanding diteruskan', () => {
+    const r = susunRingkasan(baruLengkap());
+    assert.equal(r.label, 'Desember 2026');
+    assert.equal(r.sementara, true);
+    assert.equal(r.sampaiTanggal, '2026-12-16');
+    assert.equal(r.dataSedikit, false);
+    assert.equal(r.namaBerkas, 'Laporan_Desember_2026_SMK-Contoh.pdf');
+    assert.equal(r.bulanSebelumnya, '2026-11');
+  });
+
+  it('selisih bulan lalu membawa poin dan arah dari server; tanpa pembanding semuanya null', () => {
+    const r = susunRingkasan(baruLengkap());
+    assert.deepEqual(r.selisih, { gerbang: { poin: -59.375, arah: 'TURUN' }, mapel: { poin: 39.26, arah: 'NAIK' } });
+    const awal = susunRingkasan(jawaban({
+      meta: { semester: { id: 's' }, peringatan: [], bulanSebelumnya: null },
+      gerbang: { ...jawaban().gerbang, selisihBulanLalu: null },
+      mapel: { ...jawaban().mapel, selisihBulanLalu: null },
+    }));
+    assert.deepEqual(awal.selisih, { gerbang: null, mapel: null });
+    assert.equal(awal.bulanSebelumnya, null);
+  });
+
+  it('arah HAMPIR_SAMA diteruskan; arah asing atau tanpa arah memakai ambang 0,5 poin dari tanda poin', () => {
+    const arah = (selisih) => susunRingkasan(jawaban({ gerbang: { ...jawaban().gerbang, selisihBulanLalu: selisih } })).selisih.gerbang;
+    assert.deepEqual(arah({ poin: 0.2, arah: 'HAMPIR_SAMA' }), { poin: 0.2, arah: 'HAMPIR_SAMA' });
+    // Backend lama: hanya poin.
+    assert.deepEqual(arah({ poin: 0.3 }), { poin: 0.3, arah: 'HAMPIR_SAMA' });
+    assert.deepEqual(arah({ poin: -0.5 }), { poin: -0.5, arah: 'TURUN' });
+    assert.deepEqual(arah({ poin: 1.2 }), { poin: 1.2, arah: 'NAIK' });
+    assert.deepEqual(arah({ poin: 2, arah: 'MELONJAK' }), { poin: 2, arah: 'NAIK' });
+    assert.equal(arah({ poin: null, arah: 'NAIK' }), null);
+    assert.equal(arah('x'), null);
+  });
+
+  it('temuan dan pertanyaan memakai kalimat server apa adanya, dengan tingkat info atau perhatian', () => {
+    const r = susunRingkasan(baruLengkap());
+    assert.deepEqual(r.temuan, [
+      { kode: 'A', tingkat: 'info', kalimat: 'Naik dari bulan lalu.' },
+      { kode: 'B', tingkat: 'perhatian', kalimat: '12 Desember tanpa pemindaian.' },
+    ]);
+    assert.equal(r.jumlahPerhatian, 1);
+    assert.deepEqual(r.pertanyaan, [{ no: 1, pertanyaan: 'Apa status 12 Desember?', pengaruh: 'Menentukan angka gerbang.' }]);
+    assert.equal(r.jumlahTemuan, 2);
+    assert.equal(r.jumlahPertanyaan, 1);
+  });
+
+  it('temuan tanpa kalimat dibuang; tingkat tak dikenal dianggap informasi; kunci lama tanpa kalimat tetap terhitung jumlahnya', () => {
+    const r = susunRingkasan(jawaban({ temuan: [{ kode: 'X', tingkat: 'aneh', kalimat: 'a' }, { kode: 'Y' }, 5], pertanyaan: [{}, { pertanyaan: 'p' }] }));
+    assert.deepEqual(r.temuan, [{ kode: 'X', tingkat: 'info', kalimat: 'a' }]);
+    assert.equal(r.jumlahTemuan, 3);
+    assert.deepEqual(r.pertanyaan, [{ no: 2, pertanyaan: 'p', pengaruh: '' }]);
+    assert.equal(r.jumlahPertanyaan, 2);
+  });
+
+  it('catatan siap tampil dari server dipakai; tanpa catatan[] (backend lama) jatuh ke peringatan lama', () => {
+    assert.deepEqual(susunRingkasan(baruLengkap()).catatan, [{ kode: 'SEMENTARA', kalimat: 'Bulan masih berjalan.' }]);
+    const lama = susunRingkasan(jawaban({ meta: { semester: { id: 's' }, peringatan: [{ kode: 'DATA_GANDA', teks: 'x' }] } }));
+    assert.deepEqual(lama.catatan.map((c) => c.kode), ['DATA_GANDA']);
+    assert.match(lama.catatan[0].kalimat, /^Ada catatan kehadiran ganda/);
+    assert.deepEqual(susunRingkasan(jawaban({ catatan: [] })).catatan, []);
+    assert.deepEqual(susunRingkasan(jawaban({ catatan: [{ kode: 'K' }, { kalimat: 'tanpa kode' }, { kode: 'Z', kalimat: 'ok' }] })).catatan, [
+      { kode: 'Z', kalimat: 'ok' },
+    ]);
+  });
+
+  it('jumlah lampiran dari gerbang; nol tetap nol, kunci yang tidak ada menjadi null', () => {
+    assert.deepEqual(susunRingkasan(baruLengkap()).lampiran, { 1: 7, 2: 0, 3: 4 });
+    assert.deepEqual(susunRingkasan(jawaban()).lampiran, { 1: null, 2: null, 3: null });
+  });
+
+  it('kalimat server berisi "siswa" tampil sebagai "murid" tanpa mengubah kata lain', () => {
+    assert.equal(keMurid('23 siswa punya kurang dari 3 hari. Siswa itu dan siswanya.'), '23 murid punya kurang dari 3 hari. Murid itu dan muridnya.');
+    assert.equal(keMurid('Mahasiswa dan siswi'), 'Mahasiswa dan siswi');
+    assert.equal(keMurid(null), '');
+    const r = susunRingkasan(jawaban({ temuan: [{ kode: 'X', tingkat: 'info', kalimat: '5 siswa tidak memindai.' }] }));
+    assert.equal(r.temuan[0].kalimat, '5 murid tidak memindai.');
+  });
+
+  it('nama berkas unduhan: resmi dari server, null bila tidak ada atau tidak aman dipakai sebagai nama berkas', () => {
+    assert.equal(susunRingkasan(baruLengkap()).namaBerkas, 'Laporan_Desember_2026_SMK-Contoh.pdf');
+    assert.equal(susunRingkasan(jawaban()).namaBerkas, null);
+    ['../x.pdf', 'a/b.pdf', 'tanpa-ekstensi', 'x.exe', '', '   '].forEach((nama) => {
+      const r = susunRingkasan(jawaban({ meta: { semester: { id: 's' }, peringatan: [], namaBerkas: nama } }));
+      assert.equal(r.namaBerkas, null, nama);
+    });
+  });
+});
+
+describe('selisih, persen, dan label tampil', () => {
+  it('persen tampil satu desimal tanpa pembulatan ke 100 dan tanpa nol palsu', () => {
+    assert.equal(persenTampil(40.625), '40,6');
+    assert.equal(persenTampil(93), '93');
+    assert.equal(persenTampil(100), '100');
+    assert.equal(persenTampil(99.96), '99,9');
+    assert.equal(persenTampil(0), '0');
+    assert.equal(persenTampil(null), '-');
+    assert.equal(persenTampil(undefined), '-');
+    assert.equal(persenTampil(Number.NaN), '-');
+  });
+
+  it('selisih: naik, turun, hampir sama dengan singkatan bulan lalu; null tanpa pembanding', () => {
+    assert.deepEqual(selisihTampil({ poin: 2.34, arah: 'NAIK' }, 'November 2026'), { jenis: 'up', teks: 'Naik 2,3 poin dari Nov 2026' });
+    assert.deepEqual(selisihTampil({ poin: -59.375, arah: 'TURUN' }, 'November 2026'), { jenis: 'dn', teks: 'Turun 59,4 poin dari Nov 2026' });
+    assert.deepEqual(selisihTampil({ poin: 0.2, arah: 'HAMPIR_SAMA' }, 'Agustus 2026'), { jenis: 'eq', teks: 'Hampir sama dengan Agu 2026' });
+    assert.equal(selisihTampil(null, 'November 2026'), null);
+    assert.equal(selisihTampil({ poin: 1, arah: 'NAIK' }, null), null);
+  });
+
+  it('label singkat: tiga huruf pertama nama bulan, tahun tetap', () => {
+    assert.equal(labelSingkatBulan('Desember 2026'), 'Des 2026');
+    assert.equal(labelSingkatBulan('Mei 2027'), 'Mei 2027');
+    assert.equal(labelSingkatBulan(''), '');
+  });
+
+  it('status laporan terbuka: data sedikit mengalahkan sementara, sama dengan status kartu tahun', () => {
+    assert.equal(statusLaporan({ dataSedikit: true, sementara: true }), 'DATA_SEDIKIT');
+    assert.equal(statusLaporan({ dataSedikit: true, sementara: false }), 'DATA_SEDIKIT');
+    assert.equal(statusLaporan({ dataSedikit: false, sementara: true }), 'SEMENTARA');
+    assert.equal(statusLaporan({ dataSedikit: false, sementara: false }), 'SELESAI');
+    assert.equal(statusLaporan(null, true), 'SEMENTARA');
+    assert.equal(statusLaporan(null, false), 'SELESAI');
+  });
+
+  it('status kartu: sementara, data sedikit, selesai; nilai asing dianggap selesai', () => {
+    assert.deepEqual(statusKartu('SEMENTARA'), { jenis: 'w', teks: 'Sementara' });
+    assert.deepEqual(statusKartu('DATA_SEDIKIT'), { jenis: 'w', teks: 'Data sedikit' });
+    assert.deepEqual(statusKartu('SELESAI'), { jenis: 'i', teks: 'Selesai' });
+    assert.deepEqual(statusKartu('BARU'), { jenis: 'i', teks: 'Selesai' });
+  });
+});
+
+describe('tanggal dan nama bulan untuk kartu', () => {
+  it('tanggal panjang tanpa nama hari; tanggal tak dikenal menjadi teks kosong', () => {
+    assert.equal(tanggalPanjang('2027-01-25'), '25 Januari 2027');
+    assert.equal(tanggalPanjang('2026-12-05'), '5 Desember 2026');
+    assert.equal(tanggalPanjang('2026-13-01'), '');
+    assert.equal(tanggalPanjang(null), '');
+  });
+});
+
+describe('daftar bulan dan ringkasan tahun dari server', () => {
+  const daftar = () => ({
+    bulan_terawal: '2025-10',
+    bulan_terbaru: '2026-12',
+    tahun: [{ tahun: 2026, jumlah_bulan: 2 }, { tahun: 2025, jumlah_bulan: 3 }],
+    bulan: [
+      { bulan: '2026-12', label: 'Desember 2026', sementara: true },
+      { bulan: '2026-11', label: 'November 2026', sementara: false },
+      { bulan: '2025-12', label: 'Desember 2025', sementara: false },
+    ],
+  });
+
+  it('daftar bulan: urutan server, tahun, dan batas terawal dan terbaru', () => {
+    const d = susunDaftarBulan(daftar());
+    assert.equal(d.terawal, '2025-10');
+    assert.equal(d.terbaru, '2026-12');
+    assert.deepEqual(d.tahun, [{ tahun: 2026, jumlahBulan: 2 }, { tahun: 2025, jumlahBulan: 3 }]);
+    assert.deepEqual(d.bulan.map((b) => [b.bulan, b.label, b.sementara]), [
+      ['2026-12', 'Desember 2026', true], ['2026-11', 'November 2026', false], ['2025-12', 'Desember 2025', false],
+    ]);
+  });
+
+  it('belum ada data sama sekali: daftar kosong, bukan galat', () => {
+    const d = susunDaftarBulan({ bulan_terawal: null, bulan_terbaru: null, tahun: [], bulan: [] });
+    assert.deepEqual(d, { terawal: null, terbaru: null, tahun: [], bulan: [] });
+  });
+
+  it('bentuk asing atau bulan dengan format salah: null atau dibuang', () => {
+    [null, undefined, [], 'x', {}, { bulan: 'x' }].forEach((b) => assert.equal(susunDaftarBulan(b), null));
+    const d = susunDaftarBulan({ ...daftar(), bulan: [{ bulan: 'x', label: 'Aneh' }, { bulan: '2026-11', label: 'November 2026' }, null] });
+    assert.deepEqual(d.bulan.map((b) => b.bulan), ['2026-11']);
+    assert.equal(d.bulan[0].sementara, false);
+  });
+
+  it('tahun pilihan: tahun dari server, jika kosong diturunkan dari daftar bulan, unik dan terbaru dulu', () => {
+    assert.deepEqual(tahunPilihan(susunDaftarBulan(daftar())).map((t) => t.tahun), [2026, 2025]);
+    const tanpaTahun = susunDaftarBulan({ ...daftar(), tahun: undefined });
+    assert.deepEqual(tahunPilihan(tanpaTahun), [{ tahun: 2026, jumlahBulan: 2 }, { tahun: 2025, jumlahBulan: 1 }]);
+  });
+
+  it('ringkasan tahun: kartu bulan dengan status, persen yang boleh null, dan hitungan temuan', () => {
+    const r = susunRingkasanTahun({
+      tahun: 2026,
+      bulan: [
+        {
+          bulan: '2026-12', label: 'Desember 2026', status: 'SEMENTARA', gerbang_persen: 40.625, mapel_persen: 39.25,
+          jumlah_temuan: 6, jumlah_perlu_perhatian: 3, jumlah_pertanyaan: 2,
+        },
+        {
+          bulan: '2026-11', label: 'November 2026', status: 'DATA_SEDIKIT', gerbang_persen: null, mapel_persen: 0,
+          jumlah_temuan: 3, jumlah_perlu_perhatian: 0, jumlah_pertanyaan: 0,
+        },
+      ],
+    });
+    assert.equal(r.tahun, 2026);
+    assert.deepEqual(r.bulan[0], {
+      bulan: '2026-12', label: 'Desember 2026', status: 'SEMENTARA', gerbangPersen: 40.625, mapelPersen: 39.25,
+      jumlahTemuan: 6, jumlahPerhatian: 3, jumlahPertanyaan: 2,
+    });
+    assert.equal(r.bulan[1].gerbangPersen, null);
+    assert.equal(r.bulan[1].mapelPersen, 0);
+    assert.equal(susunRingkasanTahun({ tahun: 2026 }), null);
+    assert.equal(susunRingkasanTahun(null), null);
+    assert.deepEqual(susunRingkasanTahun({ tahun: 2026, bulan: [{ bulan: 'x' }] }).bulan, []);
   });
 });
