@@ -34,9 +34,9 @@ export const isianAwal = (detail) => ({
   lainnya: detail?.pilihan?.kegiatan_lainnya ?? '',
 });
 
-/** '' bila isian boleh dikirim, selain itu kalimat untuk guru. */
-export function periksaIsian(pilihan, isi) {
-  if (!teks(isi.materi) && isi.tp.length === 0) {
+/** '' bila isian boleh dikirim, selain itu kalimat untuk guru. `ubah`: seperti ponsel, catatan saja sudah cukup. */
+export function periksaIsian(pilihan, isi, { ubah = false } = {}) {
+  if (!teks(isi.materi) && isi.tp.length === 0 && !(ubah && teks(isi.catatan))) {
     return daftarTp(pilihan).length > 0 ? 'Isi materi pembelajaran atau pilih tujuan pembelajaran.' : 'Materi pembelajaran wajib diisi.';
   }
   if (isi.kegiatan.includes(KEGIATAN_LAINNYA) && !teks(isi.lainnya)) return 'Isi keterangan kegiatan Lainnya atau lepas pilihannya.';

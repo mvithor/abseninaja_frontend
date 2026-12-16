@@ -46,7 +46,7 @@ const PanelAbsensi = ({ a }) => {
   // Jam tanpa baris absensi disebut, supaya blok sebagian terisi tidak terbaca sudah lengkap.
   const jamKosong = masuk || angka.total === 0 ? []
     : a.jamIds.filter((id) => !a.murid.some((m) => m.baris?.some((b) => b.jam === id)));
-  const dapatDilengkapi = bacaSaja ? [] : jamKosong.filter((id) => a.jam?.find((j) => j.id === id)?.bisa);
+  const dapatDilengkapi = a.tanpaIsiBaru ? [] : jamKosong.filter((id) => a.jam?.find((j) => j.id === id)?.bisaAbsensi);
   const tertutup = jamKosong.filter((id) => !dapatDilengkapi.includes(id));
   const sebagianTerisi = masuk && Boolean(a.jam?.some((j) => j.absensi));
   const daftarKe = (ids) => ids.map(keJam).join(', ');

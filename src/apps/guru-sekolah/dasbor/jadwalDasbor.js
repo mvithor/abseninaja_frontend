@@ -51,12 +51,13 @@ export const bolehIsiBlok = (b) => KEADAAN_BISA_ISI.includes(b?.keadaan) && !b.i
 const aksiBlok = (b) => {
   // Tanda terisi blok bernilai benar bila satu jam saja berisi; jam yang kosong tidak boleh tersembunyi di baliknya.
   const jam = b.izin_guru ? null : jamBlok(b);
-  if (jam?.some((j) => j.absensi) && jam.some((j) => !j.absensi && j.bisa)) return 'Lengkapi absensi';
-  if (jam?.some((j) => j.jurnalId) && jam.some((j) => !j.jurnalId && j.bisa)) return 'Lengkapi jurnal';
+  if (jam?.some((j) => j.absensi) && jam.some((j) => !j.absensi && j.bisaAbsensi)) return 'Lengkapi absensi';
+  if (jam?.some((j) => j.jurnalId) && jam.some((j) => !j.jurnalId && j.bisaJurnal)) return 'Lengkapi jurnal';
   if (bolehIsiBlok(b) && !b.absensi_sudah_diisi) return 'Isi absensi';
   if (bolehIsiBlok(b) && !b.jurnal_sudah_diisi) return 'Isi jurnal';
   if (b.keadaan === 'akan_datang' || (!b.absensi_sudah_diisi && !b.jurnal_sudah_diisi)) return null;
-  return b.keadaan === 'selesai' && !b.izin_guru ? 'Ubah isian' : 'Lihat isian';
+  // Yang tersimpan tetap dapat diubah sesudah sesi tertutup, sama dengan aplikasi ponsel.
+  return b.izin_guru ? 'Lihat isian' : 'Ubah isian';
 };
 
 export const susunJadwal = (isi, hariIni) => {

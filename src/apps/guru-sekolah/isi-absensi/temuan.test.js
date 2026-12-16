@@ -1,6 +1,6 @@
 // Temuan tinjauan independen atas b5f1e0cc (HARUS 1 sampai 5, SEDANG 1 sampai 5, RINGAN 1 dan 2), diuji lewat hook,
-// halaman, dan kartu dengan server tiruan. Aturan: lebih baik menolak dengan keterangan daripada menulis yang belum
-// pasti; tidak ada tulisan yang menimpa atau menghapus yang tidak disentuh guru.
+// halaman, dan kartu dengan server tiruan. Aturan: tidak ada tulisan yang menimpa atau menghapus yang tidak disentuh
+// guru.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
@@ -181,16 +181,6 @@ describe('HARUS 3: keadaan dan sasaran per jam', () => {
     assert.deepEqual(kirim(s, 'submit').map((x) => [x.jadwal_pelajaran_id, x.apply_block, x.entries.length]), [['j2', false, 2]]);
     assert.equal(s.baris.j1.a.status, 3);
   });
-
-  it('server tanpa keadaan per jam: blok yang mungkin ditolak tidak dikirim', async () => {
-    const lama = blok({ keadaan: 'terlewat_boleh_dilengkapi', jurnal_sudah_diisi: true, jurnal_id: 'u1' });
-    const s = serverTiruan();
-    const r = await absensi(s, lama);
-    assert.equal(r.a().tertutupKarena !== '', true);
-    semuaHadir(r);
-    await jalankan(r, () => r.a().kirimPertama());
-    assert.equal(s.tulis.length, 0);
-  });
 });
 
 describe('HARUS 3: sasaran jurnal', () => {
@@ -361,25 +351,6 @@ describe('HARUS 5 dan SEDANG 3: halaman', () => {
   it('cache dengan pengambilan ulang yang gagal tidak membuka formulir', () => {
     const h = halaman({ jadwal: { ...segar(blok()), isSuccess: false, isError: true, error: galat(500) } });
     assert.notEqual(h.pohon().type.name, 'LayarSesi');
-  });
-
-  it('akses dicabut sesudah sesi dibuka: tulisan dikunci', () => {
-    const keadaan = { jadwal: segar(blok()) };
-    const h = halaman(keadaan);
-    keadaan.jadwal = { isFetchedAfterMount: true, isSuccess: true, data: null };
-    h.gambar();
-    assert.match(h.pohon().props.kunci, /akses/);
-  });
-
-  it('Lihat isian (guru izin atau sesi tertutup) hanya baca', async () => {
-    for (const lain of [{ izin_guru: true, keadaan: 'selesai' }, { keadaan: 'tertutup' }]) {
-      const s = serverTiruan({ isi: ISI_HADIR });
-      const r = await absensi(s, tersimpan(lain), { modeAwal: 'ubah' });
-      pilih(r, 'a', 'I');
-      await jalankan(r, () => r.a().simpanPerubahan());
-      assert.equal(s.tulis.length, 0);
-      assert.equal(r.a().bacaSaja !== '', true);
-    }
   });
 });
 

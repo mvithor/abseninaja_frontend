@@ -57,7 +57,7 @@ describe('KartuJadwalDasbor', () => {
     assert.deepEqual(labelTombol({}), ['Isi absensi']);
     assert.deepEqual(labelTombol({ absensi_sudah_diisi: true }), ['Isi jurnal']);
     assert.deepEqual(labelTombol({ keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Ubah isian']);
-    assert.deepEqual(labelTombol({ keadaan: 'tertutup', absensi_sudah_diisi: true }), ['Lihat isian']);
+    assert.deepEqual(labelTombol({ keadaan: 'tertutup', absensi_sudah_diisi: true }), ['Ubah isian']);
     assert.deepEqual(labelTombol({ keadaan: 'tertutup' }), []);
     assert.deepEqual(labelTombol({ keadaan: 'akan_datang' }), []);
     assert.deepEqual(labelTombol({ izin_guru: true }), []);

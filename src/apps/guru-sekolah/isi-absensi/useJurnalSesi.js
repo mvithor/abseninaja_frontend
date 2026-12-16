@@ -3,11 +3,12 @@
 // tidak pernah dikirim sebagai perubahan.
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { rekamSesi } from '../../../utils/cacheSesi.js';
 import {
   ISIAN_KOSONG, MAKS_TP, badanKirim, badanUbah, berubah, bidangDiubah, daftarTp, isianAwal, periksaIsian, selisihJurnal,
   tpTersimpan, uraiPilihan,
 } from './aturanJurnal.js';
-import { alasanBacaSaja } from './aturanJam.js';
+import { alasanTanpaIsiBaru } from './aturanJam.js';
 import { uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
@@ -23,7 +24,8 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   const [mengirim, setMengirim] = useState(false);
   const mengirimRef = useRef(false);
   const sasaranBaru = jamBaru.includes(blok.id) ? blok.id : jamBaru[0];
-  const bacaSaja = alasanBacaSaja(blok);
+  // Jurnal tersimpan selalu dapat diubah; yang dibatasi layar hanya pembuatan jurnal baru.
+  const bacaSaja = jurnalId ? '' : alasanTanpaIsiBaru(blok);
   // Draf terikat pada sasarannya. Bila sasaran berganti (mis. jurnalnya ternyata sudah dibuat di tempat lain), draf tidak
   // ikut menempel ke jurnal itu, melainkan menunggu keputusan guru.
   const kunciSasaran = jurnalId ?? `baru:${jamBaru.join()}`;
@@ -40,12 +42,15 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   const pilihan = useQuery({
     ...OPSI_DATA_SESI,
     queryKey: ['guru-isi-pilihan', userId, jurnalId ?? sasaranBaru, tanggal],
-    queryFn: () => api.pilihan(jurnalId ? { jurnal_id: jurnalId } : { jadwal_pelajaran_id: sasaranBaru, tanggal }).then(uraiPilihan),
+    queryFn: () => api.pilihan(
+      jurnalId ? { jurnal_id: jurnalId } : { jadwal_pelajaran_id: sasaranBaru, tanggal }, { sesiMasihSama: rekamSesi() },
+    ).then(uraiPilihan),
     enabled: aktif && Boolean(jurnalId ?? sasaranBaru),
   });
   const kunciDetail = ['guru-isi-jurnal', userId, jurnalId];
   const detail = useQuery({
-    ...OPSI_DATA_SESI, queryKey: kunciDetail, queryFn: () => api.jurnal(jurnalId), enabled: aktif && Boolean(jurnalId),
+    ...OPSI_DATA_SESI, queryKey: kunciDetail, queryFn: () => api.jurnal(jurnalId, { sesiMasihSama: rekamSesi() }),
+    enabled: aktif && Boolean(jurnalId),
   });
 
   const awal = jurnalId && detail.data ? isianAwal(detail.data) : ISIAN_KOSONG;
@@ -65,6 +70,8 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   const ubah = (perubahan) => {
     if (mengirimRef.current || bacaSaja) return;
     setHasil(null);
+    // Mengetik pada sasaran baru tidak menimpa isian sasaran lama yang belum diputuskan.
+    if (lepas) setTertunda((lama) => lama ?? { isi: lepas.isi, jam: lepas.jam });
     setDraf((lama) => bidangDiubah(awal, { ...lama, ...perubahan }));
   };
   const alih = (bidang, nilai) => ubah({ [bidang]: isi[bidang].includes(nilai) ? isi[bidang].filter((x) => x !== nilai) : [...isi[bidang], nilai] });
@@ -75,9 +82,10 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
 
   const tolak = (pesan) => setHasil({ jenis: 'galat', pesan });
 
-  const kirimUbah = async (badan) => {
+  const kirimUbah = async (badan, konfig, masihSah) => {
     // Selalu dibaca ulang: bidang yang sudah diubah di tempat lain tidak ditimpa tanpa persetujuan.
-    const server = await api.jurnal(jurnalId);
+    const server = await api.jurnal(jurnalId, konfig);
+    if (!masihSah()) return;
     const berbeda = selisihJurnal(awal, isianAwal(server), isi, badan);
     if (berbeda.length) {
       klien.setQueryData(kunciDetail, server);
@@ -85,9 +93,11 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
       setHasil({ jenis: 'info', pesan: 'Jurnal ini sudah diubah di tempat lain, jadi belum ada yang dikirim. Ketuk Ganti dan simpan untuk menggantinya, atau batalkan perubahan.' });
       return;
     }
-    await api.ubahJurnal(jurnalId, badan);
+    await api.ubahJurnal(jurnalId, badan, konfig);
+    if (!masihSah()) return;
     setSelisih(null);
     const muatUlang = await detail.refetch();
+    if (!masihSah()) return;
     if (muatUlang?.isError) {
       setHasil({ jenis: 'info', pesan: 'Jurnal terkirim ke server, tetapi belum bisa dimuat ulang.' });
       return;
@@ -96,10 +106,11 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
     setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
   };
 
-  const kirimBaru = async (badan) => {
+  const kirimBaru = async (badan, konfig, masihSah) => {
     const r = await api.kirimJurnal({
       jadwal_pelajaran_id: sasaranBaru, apply_block: jamBaru.length === blok.jadwal_ids.length, tanggal, ...badan,
-    });
+    }, konfig);
+    if (!masihSah()) return;
     setDraf(null);
     onTersimpan(r?.data ?? []);
     setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
@@ -119,7 +130,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
       const baru = (await pilihan.refetch())?.data;
       if (baru) setDraf((lama) => (lama?.tp ? { ...lama, tp: lama.tp.filter((id) => daftarTp(baru).some((t) => t.id === id)) } : lama));
     }
-    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada' });
+    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses' });
   };
 
   const simpan = async () => {
@@ -128,7 +139,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
     if (kunciTulis) { tolak(kunciTulis); return; }
     if (belumDipakai) { tolak('Putuskan dulu isian yang belum dikirim: pakai atau buang.'); return; }
     if (!jurnalId && !sasaranBaru) { tolak('Jurnal sesi ini tidak dapat diisi dari web.'); return; }
-    const salah = periksaIsian(pilihan.data, isi);
+    const salah = periksaIsian(pilihan.data, isi, { ubah: Boolean(jurnalId) });
     if (salah) { tolak(salah); return; }
     if (jurnalId && bolehPilihan && awal.kegiatan.length > 0 && isi.kegiatan.length === 0) {
       tolak('Kegiatan pembelajaran yang sudah tersimpan tidak dapat dikosongkan dari web. Pilih paling sedikit satu kegiatan, atau batalkan perubahan.');
@@ -143,10 +154,12 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
     mengirimRef.current = true;
     setMengirim(true);
     setHasil(null);
+    const masihSah = rekamSesi();
+    const konfig = { sesiMasihSama: masihSah };
     try {
-      await (jurnalId ? kirimUbah(badan) : kirimBaru(badan));
+      await (jurnalId ? kirimUbah(badan, konfig, masihSah) : kirimBaru(badan, konfig, masihSah));
     } catch (galat) {
-      await tangani(galat);
+      if (masihSah()) await tangani(galat);
     } finally {
       mengirimRef.current = false;
       setMengirim(false);

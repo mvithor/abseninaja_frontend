@@ -4,14 +4,18 @@
 export const jamBlok = (blok) => (Array.isArray(blok?.jam) && blok.jam.length
   ? blok.jam.map((j, i) => ({
     id: j.jadwal_id, ke: j.jam_ke ?? i + 1, absensi: Boolean(j.absensi_sudah_diisi), jurnalId: j.jurnal_id ?? null,
-    bisa: Boolean(j.bisa_diisi),
+    // Server baru memisahkan keduanya (jam bukan KBM menerima jurnal tetapi tidak absensi).
+    bisaAbsensi: Boolean(j.bisa_diisi_absensi ?? j.bisa_diisi), bisaJurnal: Boolean(j.bisa_diisi_jurnal ?? j.bisa_diisi),
   }))
   : null);
 
-/** Kartu menulis "Lihat isian" untuk sesi ini, jadi layar hanya menampilkan. '' = boleh diubah. */
-export const alasanBacaSaja = (blok) => {
-  if (blok?.izin_guru) return 'Guru tercatat izin atau sakit pada sesi ini. Isian hanya dapat dilihat.';
-  if (blok?.keadaan === 'tertutup') return 'Sesi ini sudah tertutup. Isian hanya dapat dilihat.';
+/**
+ * Alasan isian BARU tidak dapat dibuat; '' = boleh. Mengubah yang sudah tersimpan tidak dibatasi di layar (server
+ * bagian 27 tidak membatasinya dengan jam, sama dengan aplikasi ponsel); penolakan server ditampilkan apa adanya.
+ */
+export const alasanTanpaIsiBaru = (blok) => {
+  if (blok?.izin_guru) return 'Guru tercatat izin atau sakit pada sesi ini. Isian baru tidak dapat dibuat, dan server dapat menolak perubahan.';
+  if (blok?.keadaan === 'tertutup') return 'Sesi ini sudah tertutup. Isian yang tersimpan masih dapat diubah; yang belum diisi tidak dapat ditambahkan.';
   return '';
 };
 
@@ -24,13 +28,13 @@ export const alasanBacaSaja = (blok) => {
 export function sasaranJurnalSesi({ blok, jamIds, jam, baru = {}, sasaran, terisi = null }) {
   if (jam) {
     const semua = jam.map((j) => ({ ...j, jurnalId: j.jurnalId ?? baru[j.id] ?? null }));
-    if (semua.every((j) => !j.jurnalId && j.bisa)) {
+    if (semua.every((j) => !j.jurnalId && j.bisaJurnal)) {
       return { daftar: [{ kunci: 'blok', ke: null, jurnalId: null, jam: semua.map((j) => j.id) }], tertutup: [], catatan: '' };
     }
     return {
-      daftar: semua.filter((j) => j.jurnalId || j.bisa)
+      daftar: semua.filter((j) => j.jurnalId || j.bisaJurnal)
         .map((j) => ({ kunci: j.id, ke: j.ke, jurnalId: j.jurnalId, jam: [j.id] })),
-      tertutup: semua.filter((j) => !j.jurnalId && !j.bisa).map((j) => j.ke),
+      tertutup: semua.filter((j) => !j.jurnalId && !j.bisaJurnal).map((j) => j.ke),
       catatan: '',
     };
   }

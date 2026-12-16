@@ -29,26 +29,27 @@ export function serverTiruan({ murid = ['a', 'b'], isi = {}, status = STATUS } =
     Object.entries(nilai).forEach(([id, v]) => { s.baris[jam][id] = typeof v === 'object' ? v : { status: v, catatan: null }; });
   });
   const nama = (id) => `Murid ${id.toUpperCase()}`;
+  s.harian = {}; // izin atau sakit harian per murid: { id: statusId }
+  s.blokIds = ['j1', 'j2'];
+  s.saat = {};
+  const baris = (id, r) => ({
+    siswa_id: id, nama: nama(id), status_kehadiran_id: s.harian[id] ?? r?.status ?? null, catatan: r?.catatan ?? null,
+    is_locked: Boolean(s.harian[id]),
+  });
   const coba = (rute, badan) => {
     const g = s.tolak[rute]?.(badan);
     if (g) throw g;
   };
   s.api = {
     status: async () => status,
-    roster: async () => ({
-      meta: { tanggal: '2026-12-16', block_ids: ['j1', 'j2'] },
-      data: s.murid.map((id) => ({ siswa_id: id, nama: nama(id), status_kehadiran_id: null, catatan: null, is_locked: false })),
+    roster: async (jam = 'j1') => ({
+      meta: { tanggal: '2026-12-16', block_ids: s.blokIds },
+      data: s.murid.map((id) => baris(id, s.baris[jam][id])),
     }),
     idList: async (jam) => {
       coba('idList', jam);
       return {
-        data: s.murid.map((id) => {
-          const r = s.baris[jam][id];
-          return {
-            siswa_id: id, nama: nama(id), absensi_mapel_id: r ? `${jam}:${id}` : null, status_kehadiran_id: r?.status ?? null,
-            catatan: r?.catatan ?? null, is_locked: false,
-          };
-        }),
+        data: s.murid.map((id) => ({ ...baris(id, s.baris[jam][id]), absensi_mapel_id: s.baris[jam][id] ? `${jam}:${id}` : null })),
       };
     },
     submit: async (badan) => {
@@ -78,7 +79,36 @@ export function serverTiruan({ murid = ['a', 'b'], isi = {}, status = STATUS } =
     },
     ubahJurnal: async (id, badan) => { s.tulis.push(['ubahJurnal', { id, ...badan }]); coba('ubahJurnal', badan); return {}; },
   };
+  s.klien = klienDari(s);
   return s;
+}
+
+/** Klien HTTP tiruan di atas `s.api`, untuk layar yang memakai `apiIsi` sungguhan. Tulisan dicatat di `s.tulis`. */
+function klienDari(s) {
+  const layani = async (metode, url, badan, konfig) => {
+    // Sama dengan interceptor permintaan aplikasi: permintaan dari sesi yang sudah berganti tidak dikirim.
+    if (konfig?.sesiMasihSama?.() === false) throw Object.assign(new Error('batal'), { code: 'ERR_CANCELED', tanpaKirim: true });
+    const j = url.replace('/api/v1/guru/', '');
+    const q = konfig?.params ?? {};
+    await s.saat[j]?.(badan);
+    const tolak = s.tolak[j]?.(badan);
+    if (tolak) throw tolak;
+    if (j === 'absensi-mapel/status-kehadiran') return { data: { data: await s.api.status() } };
+    if (j === 'absensi-mapel/roster') return { data: await s.api.roster(q.jadwal_pelajaran_id) };
+    if (j === 'absensi-mapel/id-list') return { data: await s.api.idList(q.jadwal_pelajaran_id) };
+    if (j === 'absensi-mapel/submit') return { data: await s.api.submit(badan) };
+    if (j === 'absensi-mapel/update') return { data: await s.api.update(badan.entries, badan.sebelumnya) };
+    if (j === 'jurnal-harian/pilihan') return { data: await s.api.pilihan() };
+    if (j === 'jurnal-harian/submit') return { data: await s.api.kirimJurnal(badan) };
+    const id = j.split('/')[1];
+    if (metode === 'put') return { data: await s.api.ubahJurnal(id, badan) };
+    return { data: { data: await s.api.jurnal(id) } };
+  };
+  return {
+    get: (url, konfig) => layani('get', url, undefined, konfig),
+    post: (url, badan, konfig) => layani('post', url, badan, konfig),
+    put: (url, badan, konfig) => layani('put', url, badan, konfig),
+  };
 }
 
 export const jurnalTersimpan = ({ materi = 'Lama', catatan = null, tp = [], kegiatan = [] } = {}) => ({
@@ -92,21 +122,26 @@ export const jurnalTersimpan = ({ materi = 'Lama', catatan = null, tp = [], kegi
  */
 export function pasang(fungsi, props, uji = {}) {
   const toko = new Map();
+  const galatToko = new Map();
   const aktif = new Map();
   const kunciTeks = (k) => JSON.stringify(k);
   const ambil = async (opsi) => {
+    const k = kunciTeks(opsi.queryKey);
     try {
-      toko.set(kunciTeks(opsi.queryKey), await opsi.queryFn());
-      return { data: toko.get(kunciTeks(opsi.queryKey)), isError: false };
+      toko.set(k, await opsi.queryFn());
+      galatToko.delete(k);
+      return { data: toko.get(k), isError: false };
     } catch (error) {
-      return { data: toko.get(kunciTeks(opsi.queryKey)), isError: true, error };
+      galatToko.set(k, error);
+      return { data: toko.get(k), isError: true, error };
     }
   };
   globalThis.__uji = {
     queryClient: { setQueryData: (k, v) => toko.set(kunciTeks(k), v) },
     useQuery: (opsi) => {
-      if (opsi.enabled !== false) aktif.set(kunciTeks(opsi.queryKey), opsi);
-      return { data: toko.get(kunciTeks(opsi.queryKey)), error: null, isError: false, refetch: () => ambil(opsi) };
+      const k = kunciTeks(opsi.queryKey);
+      if (opsi.enabled !== false) aktif.set(k, opsi);
+      return { data: toko.get(k), error: galatToko.get(k) ?? null, isError: galatToko.has(k), refetch: () => ambil(opsi) };
     },
     ...uji,
   };
@@ -114,8 +149,8 @@ export function pasang(fungsi, props, uji = {}) {
   let nilai;
   const layar = renderDangkal(() => { nilai = fungsi(propsKini); return null; });
   const tunggu = async () => {
-    for (let i = 0; i < 4; i += 1) {
-      for (const [k, opsi] of aktif) if (!toko.has(k)) await ambil(opsi);
+    for (let i = 0; i < 5; i += 1) {
+      for (const [k, opsi] of aktif) if (!toko.has(k) && !galatToko.has(k)) await ambil(opsi);
       layar.render();
     }
   };

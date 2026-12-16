@@ -1,7 +1,7 @@
 // Halaman "Isi absensi" guru: absensi murid dan jurnal satu sesi dari jadwal hari ini, logikanya sama dengan aplikasi
 // ponsel (operasional.MD backend bagian 71). Alamat hanya memuat id sesi. Server yang belum punya rute isian tetap
 // menampilkan keterangan lama.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -22,7 +22,7 @@ import useJurnalSesi from 'src/apps/guru-sekolah/isi-absensi/useJurnalSesi';
 import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
 import { buatApiIsi } from 'src/apps/guru-sekolah/isi-absensi/apiIsi';
 import { sasaranJurnal, tidakHadirJam } from 'src/apps/guru-sekolah/isi-absensi/aturanAbsensi';
-import { alasanBacaSaja, jamBlok, sasaranJurnalSesi } from 'src/apps/guru-sekolah/isi-absensi/aturanJam';
+import { alasanTanpaIsiBaru, jamBlok, sasaranJurnalSesi } from 'src/apps/guru-sekolah/isi-absensi/aturanJam';
 import { uraiGalat } from 'src/apps/guru-sekolah/isi-absensi/galatIsi';
 import { ambilJadwalHariIni, bolehIsiBlok, kunciJadwalHariIni, ulangiJadwal } from 'src/apps/guru-sekolah/dasbor/jadwalDasbor';
 import { titikJam } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
@@ -58,8 +58,8 @@ const Kosong = ({ judul, pesan }) => <section className="kt gr-card"><div classN
 Kosong.propTypes = { judul: PropTypes.string.isRequired, pesan: PropTypes.string.isRequired };
 
 const PESAN_GANTI_HARI = 'Tanggal sudah berganti sejak sesi ini dibuka. Isian di layar tidak dikirim; salin bila perlu, lalu buka sesi dari jadwal hari ini.';
-const PESAN_TANPA_AKSES = 'Akun ini tidak lagi memiliki akses ke jadwal ini. Isian di layar tidak dikirim.';
-const PESAN_SESI_HILANG = 'Sesi ini tidak lagi ada di jadwal hari ini. Isian di layar tidak dikirim.';
+const PESAN_TANPA_AKSES = 'Akun ini tidak lagi memiliki akses ke jadwal ini. Isian yang belum dikirim dibuang.';
+const PESAN_SESI_HILANG = 'Sesi ini tidak lagi ada di jadwal hari ini. Isian yang belum dikirim dibuang.';
 
 const alasanTanpaIsian = (blok) => {
   if (blok.izin_guru) return 'Guru tercatat izin atau sakit pada sesi ini.';
@@ -67,11 +67,13 @@ const alasanTanpaIsian = (blok) => {
   return 'Batas pengisian sesi ini sudah lewat.';
 };
 
-export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', alasanKunci }) => {
+const TanpaAkses = () => <Kosong judul="Akses tidak tersedia" pesan={PESAN_TANPA_AKSES} />;
+
+export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunci = '', alasanKunci }) => {
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
   const jam = jamBlok(blok);
   const terisiAwal = Boolean(blok.absensi_sudah_diisi || jam?.some((j) => j.absensi));
-  const lengkapiAwal = terisiAwal && Boolean(jam?.some((j) => !j.absensi && j.bisa)) && !alasanBacaSaja(blok);
+  const lengkapiAwal = terisiAwal && Boolean(jam?.some((j) => !j.absensi && j.bisaAbsensi)) && !alasanTanpaIsiBaru(blok);
   // Mode awal dipotret sekali: jadwal yang dimuat ulang sesudah menyimpan tidak boleh mengganti formulir di tengah jalan.
   const [modeAwal] = useState(() => {
     if (lengkapiAwal) return 'masuk';
@@ -81,13 +83,13 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
   const [tersimpan, setTersimpan] = useState(terisiAwal);
   const [jurnalBaru, setJurnalBaru] = useState({});
   const [sasaran, setSasaran] = useState(() => ({ jadwal_pelajaran_id: blok.id, apply_block: true }));
-  const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisa));
+  const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisaJurnal));
   const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && jurnalKurang ? 'jurnal' : 'absensi'));
   const [pilihanSasaran, setPilihanSasaran] = useState(null);
   const [jamBentrok, setJamBentrok] = useState([]); // jam yang jurnalnya ternyata sudah ada
   const [kabar, setKabar] = useState('');
   const alasan = alasanKunci ?? (() => kunci);
-  const bacaSaja = alasanBacaSaja(blok);
+  const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
 
   const absensi = useAbsensiSesi({
     api, userId, blok, tanggal, modeAwal, alasanKunci: alasan,
@@ -132,6 +134,9 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
     },
   });
   const tahan = useTahanPergi(absensi.kotor || jurnal.kotor);
+  const dicabut = Boolean(absensi.hasil?.akses || jurnal.hasil?.akses)
+    || [absensi.status.error, absensi.data.error, jurnal.pilihan.error, jurnal.detail.error].some((g) => g && uraiGalat(g).jenis === 'akses');
+  useEffect(() => { if (dicabut) onDicabut?.(); }, [dicabut, onDicabut]);
 
   const belumAda = absensi.hasil?.belumAda || jurnal.hasil?.belumAda
     || [absensi.status.error, absensi.data.error, jurnal.pilihan.error].some((g) => g && uraiGalat(g).jenis === 'belum_ada');
@@ -154,11 +159,20 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
     isi = <Kosong judul="Jurnal tidak dapat diisi" pesan={alasanTanpaIsian(blok)} />;
   }
 
+  if (dicabut) {
+    return (
+      <Bingkai>
+        <Kepala onKembali={() => tahan.pergi(AKAR_GURU)} />
+        <TanpaAkses />
+      </Bingkai>
+    );
+  }
+
   return (
     <Bingkai>
       <Kepala sub={sub} onKembali={() => tahan.pergi(AKAR_GURU)} />
       {kunci && <div className="kx-er" role="alert">{kunci}</div>}
-      {!kunci && bacaSaja && <div className="gp-note mute" role="status"><p>{bacaSaja}</p></div>}
+      {!kunci && tanpaIsiBaru && <div className="gp-note mute" role="status"><p>{tanpaIsiBaru}</p></div>}
       {belumAda ? <KeteranganPonsel /> : (
         <>
           <div className="ia-atas">
@@ -174,7 +188,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
               {rencana.daftar.map((t) => (
                 <button
                   key={t.kunci} type="button" aria-pressed={tujuan.kunci === t.kunci} disabled={jurnal.kotor && tujuan.kunci !== t.kunci}
-                  onClick={() => { jurnal.batalkan(); setPilihanSasaran(t.kunci); }}
+                  onClick={() => { if (tujuan.kunci !== t.kunci) { jurnal.batalkan(); setPilihanSasaran(t.kunci); } }}
                 >
                   {`Jam ke ${t.ke}${t.jurnalId ? '' : ' (belum diisi)'}`}
                 </button>
@@ -205,7 +219,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, kunci = '', ala
 };
 LayarSesi.propTypes = {
   blok: PropTypes.object.isRequired, tanggal: PropTypes.string.isRequired, userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  onMuatJadwal: PropTypes.func.isRequired, kunci: PropTypes.string, alasanKunci: PropTypes.func,
+  onMuatJadwal: PropTypes.func.isRequired, onDicabut: PropTypes.func, kunci: PropTypes.string, alasanKunci: PropTypes.func,
 };
 
 const IsiAbsensiPage = () => {
@@ -219,6 +233,7 @@ const IsiAbsensiPage = () => {
     refetchOnMount: 'always',
   });
   const [potret, setPotret] = useState(null);
+  const [dicabut, setDicabut] = useState('');
   const kembali = () => navigate(AKAR_GURU);
 
   const ditemukan = jadwal.data?.data?.find((b) => String(b.id) === sesi) ?? null;
@@ -237,15 +252,23 @@ const IsiAbsensiPage = () => {
   }
 
   if (potret?.kunci === kunciPotret) {
-    let kunci = '';
-    if (segar && jadwal.data === null) kunci = PESAN_TANPA_AKSES;
-    else if (hariIni !== potret.hariKlien || (tanggalServer && tanggalServer !== potret.tanggal)) kunci = PESAN_GANTI_HARI;
-    else if (segar && !(ditemukan && adaRute)) kunci = PESAN_SESI_HILANG;
+    const gantiHari = hariIni !== potret.hariKlien || Boolean(tanggalServer && tanggalServer !== potret.tanggal);
+    // Akses dicabut: data murid yang sudah dimuat dilepas (gcTime 0 membuang kuerinya).
+    const dilepas = dicabut === kunciPotret || (segar && jadwal.data === null);
+    if (dilepas || (segar && !gantiHari && !(ditemukan && adaRute))) {
+      return (
+        <Bingkai>
+          <Kepala onKembali={kembali} />
+          {dilepas ? <TanpaAkses /> : <Kosong judul="Sesi tidak ditemukan" pesan={PESAN_SESI_HILANG} />}
+        </Bingkai>
+      );
+    }
+    const kunci = gantiHari ? PESAN_GANTI_HARI : '';
     return (
       <LayarSesi
         key={kunciPotret} blok={potret.blok} tanggal={potret.tanggal} userId={userId} kunci={kunci}
         alasanKunci={() => kunci || (hariIniDiZona(zona) !== potret.hariKlien ? PESAN_GANTI_HARI : '')}
-        onMuatJadwal={() => jadwal.refetch()}
+        onMuatJadwal={() => jadwal.refetch()} onDicabut={() => setDicabut(kunciPotret)}
       />
     );
   }

@@ -104,7 +104,8 @@ export function kecualikanKonflik(lama, konflik) {
 export const saringEntri = (kecuali, jamId, entri) => entri.filter((e) => !kecuali[jamId]?.includes(kunciId(e.siswa_id)));
 
 const teksNilai = (status, catatan) => (catatan ? `${status}, catatan: ${catatan}` : status);
-const namaStatusId = (id, peta) => NAMA_STATUS[labelId(id, peta)] ?? peta.nama[String(id)] ?? '-';
+// Nama asli master: Terlambat tidak disamarkan menjadi Hadir.
+const namaStatusId = (id, peta) => peta.nama[String(id)] ?? NAMA_STATUS[labelId(id, peta)] ?? '-';
 
 /** Satu baris per murid yang berbeda: nilai tersimpan tiap jam yang berbeda, dan isian guru. */
 export function susunBeda({ konflik, jamIds, daftar, murid, draf, peta, keJam = (id) => jamIds.indexOf(id) + 1 }) {
@@ -272,8 +273,8 @@ export function kelompokKirim(entries, murid) {
 }
 
 /**
- * Daftar murid menurut `id-list` terbaru: murid baru ditambahkan, yang tidak lagi ada di kelas dibuang, nilai yang
- * sudah dimuat dipertahankan.
+ * Daftar murid menurut `id-list` terbaru: murid baru ditambahkan dan yang tidak lagi ada di kelas dibuang. Kunci dan
+ * status harian selalu dari server: izin yang batal tidak terbawa, murid itu harus dipilih ulang.
  */
 export function gabungDaftar(murid, daftar) {
   const terbaru = new Map();
@@ -286,7 +287,12 @@ export function gabungDaftar(murid, daftar) {
   const baru = [...terbaru].filter(([k]) => !ada.has(k)).map(([, r]) => ({
     id: r.siswa_id, nama: r.nama || '-', statusId: r.status_kehadiran_id ?? null, catatan: r.catatan ?? '', terkunci: Boolean(r.is_locked),
   }));
-  return [...murid.filter((m) => terbaru.has(kunciId(m.id))), ...baru];
+  const lama = murid.filter((m) => terbaru.has(kunciId(m.id))).map((m) => {
+    const r = terbaru.get(kunciId(m.id));
+    if (r.is_locked) return { ...m, terkunci: true, statusId: r.status_kehadiran_id ?? null, catatan: r.catatan ?? '' };
+    return m.terkunci ? { ...m, terkunci: false, statusId: null, catatan: '' } : m;
+  });
+  return [...lama, ...baru];
 }
 
 /** Pengecualian (jam, murid) hanya berlaku selama jam itu punya baris murid tersebut. */
@@ -295,6 +301,13 @@ export function saringPengecualian(kecuali, jamIds, daftar) {
     const berisi = new Set((daftar[jamIds.indexOf(jam)]?.data ?? []).filter((r) => r.absensi_mapel_id).map((r) => kunciId(r.siswa_id)));
     return [jam, ids.filter((id) => berisi.has(id))];
   }).filter(([, ids]) => ids.length));
+}
+
+/** Menambah ke `kecuali` murid yang sudah berbaris di jam itu, sehingga sisa dihitung per pasangan murid dan jam. */
+export function kecualikanBerbaris(kecuali, jamIds, daftar) {
+  return Object.fromEntries(jamIds.map((jam, i) => [jam, [...new Set([
+    ...(kecuali[jam] ?? []), ...(daftar[i]?.data ?? []).filter((r) => r.absensi_mapel_id).map((r) => kunciId(r.siswa_id)),
+  ])]]));
 }
 
 /** Murid yang belum punya status pada jam yang akan ditulis dan belum berisi baris di jam itu. */

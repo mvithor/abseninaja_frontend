@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   entriKirim, kecualikanKonflik, labelStatus, muridRoster, petaStatus, pilihanMurid, rencanaUbah, ringkasan,
   saringEntri, sasaranJurnal, selisihServer, susunBeda, susunBlok,
+  rincianJam,
 } from './aturanAbsensi.js';
 
 const STATUS = [
@@ -171,5 +172,13 @@ describe('baris yang belum pernah dilihat guru', () => {
   it('catatan tidak ditulis ke baris baru tanpa persetujuan', () => {
     const selisih = selisihServer(blokDari('', null), blokDari('', 'dari ponsel'), { a: { catatan: 'dari web' } }, peta, (j) => j);
     assert.deepEqual(selisih.map((x) => x.jam.map((j) => j.ke)), [['j2']]);
+  });
+});
+
+describe('nama status asli', () => {
+  it('Hadir dan Terlambat tidak disamarkan pada rincian per jam', () => {
+    const peta = petaStatus([{ id: 1, nama_status: 'Hadir' }, { id: 4, nama_status: 'Terlambat' }]);
+    const m = { baris: [{ jam: 'j1', statusId: 1, catatan: '' }, { jam: 'j2', statusId: 4, catatan: '' }] };
+    assert.equal(rincianJam(m, peta, (id) => Number(id.slice(1))), 'jam ke 1: Hadir; jam ke 2: Terlambat');
   });
 });
