@@ -163,7 +163,7 @@ export const KartuTindak = ({ penugasanList, zona, hariIni, now, arsip = false, 
             const rupa = RUPA[kategori] ?? RUPA[KATEGORI.BELUM_UNGGAH];
             const tgl = dokumen.deadline ? tanggalDiZona(dokumen.deadline, zona) : null;
             const lewat = tgl && tgl < hariIni && (kelompok === 'bel' || kelompok === 'per');
-            const bisaAksi = statusUnggah(dokumen, now).bisaUnggah && (kelompok === 'bel' || kelompok === 'per');
+            const bisaAksi = !arsip && statusUnggah(dokumen, now).bisaUnggah && (kelompok === 'bel' || kelompok === 'per');
             const bisaMinta = bisaMintaBukaKunci(dokumen, now, { arsip });
             const hasilMinta = arsip ? '' : catatanPermintaan(dokumen, now);
             return (

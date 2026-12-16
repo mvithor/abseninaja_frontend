@@ -101,6 +101,13 @@ describe('kartu Perlu ditindaklanjuti: minta buka kunci', () => {
     const r = kartu(dok({ terkunci: false, deadline: NANTI }));
     assert.deepEqual(r.teksTombol, ['Unggah']);
   });
+
+  it('semester arsip: dokumen yang tidak terkunci tanpa tombol Unggah atau Perbaiki', () => {
+    ['belum_unggah', 'perlu_revisi'].forEach((status) => {
+      const r = kartu(dok({ status, terkunci: false, deadline: NANTI }), { arsip: true });
+      assert.deepEqual(r.teksTombol, [], status);
+    });
+  });
 });
 
 describe('kartu Perlu ditindaklanjuti: tag Terlambat', () => {
