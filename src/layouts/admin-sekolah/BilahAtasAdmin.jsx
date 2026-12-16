@@ -43,7 +43,7 @@ const Ruang = styled('div')({ flex: 1 });
 const labelAdmin = () => 'Admin Sekolah';
 
 const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
-  const { akar = AKAR_ADMIN, labelAkun = labelAdmin } = portal;
+  const { akar = AKAR_ADMIN, labelAkun = labelAdmin, Lonceng } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
@@ -113,6 +113,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
           <IconSearch size={20} stroke={1.6} aria-hidden="true" />
         </IconButton>
       )}
+      {Lonceng && <Lonceng akar={akar} />}
       <ProfileMenu
         keteranganAkun={[labelAkun(user), pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
         avatar={(

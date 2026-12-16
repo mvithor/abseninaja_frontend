@@ -94,6 +94,7 @@ module.exports = {
   keepPreviousData: inti.keepPreviousData,
   useQueryClient: () => u().queryClient,
   useQuery: (opsi) => u().useQuery(opsi),
+  useInfiniteQuery: (opsi) => u().useInfiniteQuery(opsi),
   useMutation: (opsi) => u().useMutation(opsi),
   useIsMutating: (saringan) => u().useIsMutating?.(saringan) ?? 0,
 };
