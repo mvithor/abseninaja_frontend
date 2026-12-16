@@ -27,6 +27,8 @@ import {
   pesanGalat,
   WAKA_API,
 } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalSekolah } from 'src/utils/waktuSekolah';
 
 const HARI_DEFAULT = 3;
 
@@ -43,8 +45,9 @@ const gantiDokumenDiDetail = (queryClient, dokumenBaru) =>
       : lama,
   );
 
-const tanggalDefault = () => {
-  const d = new Date();
+// Dihitung dari hari ini di sekolah, sebab batasnya berlaku menurut jam sekolah.
+const tanggalDefault = (zona) => {
+  const d = tanggalSekolah(zona);
   d.setDate(d.getDate() + HARI_DEFAULT);
   return d;
 };
@@ -54,7 +57,8 @@ const tanggalDefault = () => {
 export const DialogBatasBukaKunci = ({
   judul, ringkasan, keterangan, labelTombol, sibuk, galat, onKirim, onGalat, onClose,
 }) => {
-  const [tanggal, setTanggal] = useState(tanggalDefault);
+  const zona = useSchoolTimezone();
+  const [tanggal, setTanggal] = useState(() => tanggalDefault(zona));
   const [jam, setJam] = useState('23:59');
   const [alasan, setAlasan] = useState('');
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
@@ -88,7 +92,7 @@ export const DialogBatasBukaKunci = ({
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, sm: 7 }}>
             <CustomFormLabel htmlFor="tanggal_batas">Dibuka sampai tanggal</CustomFormLabel>
-            <PemilihTanggal id="tanggal_batas" name="tanggal_batas" value={tanggal} onChange={setTanggal} disablePast />
+            <PemilihTanggal id="tanggal_batas" name="tanggal_batas" value={tanggal} onChange={setTanggal} minDate={tanggalSekolah(zona)} />
           </Grid>
           <Grid size={{ xs: 12, sm: 5 }}>
             <CustomFormLabel htmlFor="jam_batas">Jam (waktu sekolah)</CustomFormLabel>

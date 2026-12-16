@@ -13,6 +13,8 @@ import {
   catatanSambung, detikUlang, kelasTerputus, kunciSambungan, opsiSambungan, penandaSah, persetujuanBertahan, prosesSambung,
   teksBerhasil, teksGalatBaca, tindakanGalat,
 } from './sambungan';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalDiSekolah } from 'src/utils/waktuSekolah';
 
 const sesi = () => penyimpanKunciHasilTidakPasti.sesi();
 
@@ -27,6 +29,7 @@ export default function SambunganKelas({
 }) {
   const qc = useQueryClient();
   const userId = useSelector((state) => state.user?.userId);
+  const zona = useSchoolTimezone();
   // `lepas_pada` yang sudah dijawab tersambung oleh POST. Data kelas lama masih tampil sampai muat ulangnya tiba; tanpa
   // ini pratinjau dibaca lagi, dan jawaban "sudah tersambung" menimpa hasil persetujuan beserta peringatannya.
   const [disambung, setDisambung] = useState(null);
@@ -173,7 +176,7 @@ export default function SambunganKelas({
   };
 
   const galatBaca = terputus && kueri.error && !kueri.isFetching ? teksGalatBaca(kueri.error) : null;
-  const sejak = terputus ? tanggalPanjang(String(kelas.sambungan.lepas_pada).slice(0, 10)) : '';
+  const sejak = terputus ? tanggalPanjang(tanggalDiSekolah(kelas.sambungan.lepas_pada, zona)) : '';
   let keadaan = ' Memeriksa apakah kelas dapat disambung kembali.';
   if (galatBaca) keadaan = ` Perbedaan dengan Abseninaja belum dapat dibaca. ${galatBaca}`;
   else if (data?.bisa_disambung) keadaan = ' Kelas dapat disambung kembali sesudah perbedaannya disetujui.';

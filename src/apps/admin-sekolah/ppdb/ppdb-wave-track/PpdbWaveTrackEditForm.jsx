@@ -19,37 +19,8 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
-import dayjs from "dayjs";
 import { isiKacaRingan } from "src/components/glass/glassGaya";
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base = dateVal?.isValid()
-    ? dateVal
-    : timeVal?.isValid()
-      ? timeVal
-      : null;
-
-  if (!base) return "";
-
-  const merged = dayjs()
-    .year(base.year())
-    .month(base.month())
-    .date(base.date())
-    .hour(timeVal?.hour() ?? base.hour())
-    .minute(timeVal?.minute() ?? base.minute())
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const PpdbWaveTrackEditForm = ({
   waveTrackData,
@@ -58,6 +29,7 @@ const PpdbWaveTrackEditForm = ({
   handleCancel,
   isLoading,
 }) => {
+  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
   // Kalau period ARCHIVED, backend akan menolak update.
   // FE: disable jika status period ARCHIVED.
   const periodStatus = String(waveTrackData?.Wave?.PpdbPeriod?.status || "").toUpperCase();
@@ -228,7 +200,7 @@ const PpdbWaveTrackEditForm = ({
             <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={openTime}
-              onChange={(val) => emitChange("open_at", mergeDateTimeToIso(openDate || val, val))}
+              onChange={(val) => emitChange("open_at", mergeDateTimeToIso(openDate || hariSekolah(), val))}
               disabled={isArchived}
               slotProps={{
                 textField: {
@@ -274,7 +246,7 @@ const PpdbWaveTrackEditForm = ({
             <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={closeTime}
-              onChange={(val) => emitChange("close_at", mergeDateTimeToIso(closeDate || val, val))}
+              onChange={(val) => emitChange("close_at", mergeDateTimeToIso(closeDate || hariSekolah(), val))}
               disabled={isArchived}
               slotProps={{
                 textField: {

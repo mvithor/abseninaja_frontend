@@ -14,6 +14,7 @@ import {
   Button
 } from '@mui/material';
 import { IconEye, IconLock, IconAlertCircle } from '@tabler/icons-react';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const getStatusChipProps = (status) => {
   const s = String(status || '').toUpperCase();
@@ -39,13 +40,6 @@ const getVerificationStateChipProps = (state) => {
   if (s === 'COMPLETE') return { label: 'COMPLETE', color: 'success' };
   if (s === 'INCOMPLETE') return { label: 'INCOMPLETE', color: 'warning' };
   return { label: s || '-', color: 'default' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const StatPill = ({ label, value, color = 'default' }) => {
@@ -114,6 +108,7 @@ ActionHint.propTypes = {
 };
 
 const PpdbBerkasTable = ({ rows, isLoading, isError, errorMessage, onView }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   if (isLoading) {
     return (
       <Paper variant="outlined">

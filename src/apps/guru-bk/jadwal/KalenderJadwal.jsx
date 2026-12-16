@@ -7,6 +7,8 @@ import { id as localeId } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { keDate, metaStatusJadwal } from 'src/components/jadwal-bk/jadwalConfig';
 import { useGlass } from 'src/components/glass/glassContext';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { sekarangSekolah } from 'src/utils/waktuSekolah';
 
 const localizer = dateFnsLocalizer({
   format,
@@ -26,6 +28,7 @@ const PESAN = {
 // ✕ dibatalkan) supaya tidak bergantung pada warna saja.
 const KalenderJadwal = ({ jadwalList, tampilBk, tanggal, view, onNavigate, onView, onPilihSesi, onPilihSlot }) => {
   const theme = useTheme();
+  const zona = useSchoolTimezone();
   const glass = useGlass();
   // Garis kalender: react-big-calendar memakai #ddd yang keras di atas kaca, jadi diganti garis lembut.
   const garis = theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : 'rgba(110,122,170,0.22)';
@@ -89,6 +92,7 @@ const KalenderJadwal = ({ jadwalList, tampilBk, tanggal, view, onNavigate, onVie
       <Calendar
         localizer={localizer}
         culture="id"
+        getNow={() => sekarangSekolah(zona)}
         messages={PESAN}
         events={events}
         date={tanggal}

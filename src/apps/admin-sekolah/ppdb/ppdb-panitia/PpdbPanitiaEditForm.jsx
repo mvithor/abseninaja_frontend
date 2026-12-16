@@ -15,18 +15,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { IconInfoCircle, IconChecklist, IconUsers, IconClock } from '@tabler/icons-react';
-
-const formatDateTime = (val) => {
-  if (!val) return "-";
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return "-";
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mi = String(d.getMinutes()).padStart(2, "0");
-  return `${dd}-${mm}-${yyyy} ${hh}:${mi}`;
-};
+import { formatAngkaPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const PpdbPanitiaEditForm = ({
   panitiaData,
@@ -37,6 +26,7 @@ const PpdbPanitiaEditForm = ({
   setError,
   setSuccess
 }) => {
+  const { zona } = useWaktuPpdb();
   const navigate = useNavigate();
 
   const [fieldErrors, setFieldErrors] = useState({
@@ -205,7 +195,7 @@ const PpdbPanitiaEditForm = ({
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel sx={{ mt: 1.85 }}>Revoked At</CustomFormLabel>
           <CustomOutlinedInput
-            value={formatDateTime(panitiaData?.revoked_at)}
+            value={formatAngkaPpdb(panitiaData?.revoked_at, zona)}
             onChange={() => {}}
             startAdornment={
               <InputAdornment position="start">

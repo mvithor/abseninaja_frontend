@@ -21,6 +21,7 @@ import {
   keadaanSaran, kolomDihilangkan, pesanKonflikSaran, periksaAlasan, periksaIsian, tanggalSimpan, urutkanSaran,
 } from './saran';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const IKON_KEADAAN = {
   [KEADAAN.DRAF]: null,
@@ -36,6 +37,7 @@ function KotakSaran({
   kelasId, siswaId, namaSiswa, entri, templatVersi, readOnly, hasilPola, ctxPenjelasan, onCatatRemedial,
 }) {
   const qc = useQueryClient();
+  const zona = useSchoolTimezone();
   const keadaan = keadaanSaran(entri);
   const awal = useMemo(() => isianAwal(entri), [entri]);
   const draf = useMemo(() => isianDraf(entri), [entri]);
@@ -128,7 +130,7 @@ function KotakSaran({
             {`Draf dari sistem (templat ${templatVersi}). ${readOnly ? '' : 'Setiap kalimat dapat diubah. '}LAD tidak mengirim saran ke siapa pun.`}
           </Typography>
         )}
-        {t && <Typography variant="body2" color="text.secondary">{`Disimpan ${tanggalSimpan(t.disimpan_pada)}`}</Typography>}
+        {t && <Typography variant="body2" color="text.secondary">{`Disimpan ${tanggalSimpan(t.disimpan_pada, zona)}`}</Typography>}
       </Stack>
 
       {pesan && <AlertOtomatis severity={pesan.jenis} pemicu={pesan} tombolTutup role={pesan.jenis === 'error' ? 'alert' : 'status'} onTutup={() => setPesan(null)}>{pesan.teks}</AlertOtomatis>}

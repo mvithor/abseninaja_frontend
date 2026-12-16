@@ -8,6 +8,7 @@ import { IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { KuadranCell, EwsCell, StatusPenempatanChip } from 'src/helpers/monitoringPklHelpers';
 import { JALUR_LABEL, formatTanggal } from 'src/utils/monitoringPklUtils';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const RiwayatPklTable = ({
   rosterList, page, rowsPerPage, totalCount,
@@ -15,6 +16,7 @@ const RiwayatPklTable = ({
   onLihatDetail,
   isLoading, isError, errorMessage, emptyMessage,
 }) => {
+  const zona = useSchoolTimezone();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -77,7 +79,7 @@ const RiwayatPklTable = ({
                     <TableCell align='center'><KuadranCell row={row} /></TableCell>
                     <TableCell align='center'><EwsCell row={row} /></TableCell>
                     <TableCell align='center'><Typography sx={{ fontSize: '0.9rem' }}>{JALUR_LABEL[row.jalurKeputusan] || row.jalurKeputusan}</Typography></TableCell>
-                    <TableCell align='center'><Typography sx={{ fontSize: '0.9rem' }}>{formatTanggal(row.keputusanPada)}</Typography></TableCell>
+                    <TableCell align='center'><Typography sx={{ fontSize: '0.9rem' }}>{formatTanggal(row.keputusanPada, zona)}</Typography></TableCell>
                     <TableCell align='center'><StatusPenempatanChip row={row} /></TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>

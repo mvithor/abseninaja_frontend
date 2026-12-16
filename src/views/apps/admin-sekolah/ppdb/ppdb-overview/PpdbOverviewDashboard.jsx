@@ -18,6 +18,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import PpdbOverviewKpiCards from 'src/apps/admin-sekolah/ppdb/ppdb-overview/PpdbOverviewKpiCards';
 import PpdbOverviewBreakdownTable from 'src/apps/admin-sekolah/ppdb/ppdb-overview/PpdbOverviewBreakdownTable';
 import PpdbOverviewQueueTable from 'src/apps/admin-sekolah/ppdb/ppdb-overview/PpdbOverviewQueueTable';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const fetchOverviewSummary = async ({ ppdbPeriodId }) => {
   const params = new URLSearchParams();
@@ -70,13 +71,6 @@ const prettyChip = (label, color = 'default', onDelete) => (
   />
 );
 
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-};
-
 const pickScheduleLabel = (s) => {
   const title = s?.title || s?.EventType?.nama || '-';
   const wave = s?.WaveTrack?.Wave?.nama || '-';
@@ -86,6 +80,7 @@ const pickScheduleLabel = (s) => {
 };
 
 const ScheduleItem = ({ item, kind = 'ONGOING' }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const x = pickScheduleLabel(item);
   const start = formatDateTime(item?.start_at);
   const end = item?.end_at ? formatDateTime(item.end_at) : 'Sampai selesai';

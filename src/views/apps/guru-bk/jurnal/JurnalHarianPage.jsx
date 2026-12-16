@@ -73,6 +73,7 @@ const JurnalHarianPage = () => {
   const dari = searchParams.get("dari") || hariIni;
   const sampai = searchParams.get("sampai") || dari;
   // Referensi Date stabil antar render selama tanggalnya sama (MUI membandingkan prop value dengan ===).
+  const batasHariIni = useMemo(() => parseTanggalYMD(hariIni), [hariIni]);
   const dariTanggal = useMemo(() => parseTanggalYMD(dari), [dari]);
   const sampaiTanggal = useMemo(() => parseTanggalYMD(sampai), [sampai]);
   const lingkup = searchParams.get("lingkup") || LINGKUP.SAYA;
@@ -199,9 +200,9 @@ const JurnalHarianPage = () => {
                 </IconButton>
               </Tooltip>
             )}
-            <PemilihTanggal value={dariTanggal} onChange={(d) => setRentang("dari", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
+            <PemilihTanggal value={dariTanggal} onChange={(d) => setRentang("dari", d)} maxDate={batasHariIni} fullWidth={false} slotProps={sxTanggal} />
             <Typography variant="body2" color="text.secondary">s.d.</Typography>
-            <PemilihTanggal value={sampaiTanggal} onChange={(d) => setRentang("sampai", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
+            <PemilihTanggal value={sampaiTanggal} onChange={(d) => setRentang("sampai", d)} maxDate={batasHariIni} fullWidth={false} slotProps={sxTanggal} />
             {satuHari && (
               <Tooltip title="Hari berikutnya">
                 <span>

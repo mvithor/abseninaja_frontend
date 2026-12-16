@@ -27,8 +27,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
-import dayjs from "dayjs";
 import { isiKacaRingan } from "src/components/glass/glassGaya";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const safeText = (val) => {
   const s = String(val ?? "").trim();
@@ -50,45 +50,8 @@ const toIntOrNull = (val) => {
   return i;
 };
 
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base =
-    dateVal && dateVal.isValid()
-      ? dateVal
-      : timeVal && timeVal.isValid()
-        ? timeVal
-        : null;
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
-
 const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
+  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -554,7 +517,7 @@ const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || val, val);
+                const iso = mergeDateTimeToIso(startDate || hariSekolah(), val);
                 emitChange("start_at", iso);
               }}
               slotProps={{
@@ -600,7 +563,7 @@ const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || val, val);
+                const iso = mergeDateTimeToIso(endDate || hariSekolah(), val);
                 emitChange("end_at", iso);
               }}
               slotProps={{
@@ -650,7 +613,7 @@ const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={checkinOpenTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinOpenDate || val, val);
+                const iso = mergeDateTimeToIso(checkinOpenDate || hariSekolah(), val);
                 emitChange("checkin_open_at", iso);
               }}
               slotProps={{
@@ -695,7 +658,7 @@ const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={lateAfterTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(lateAfterDate || val, val);
+                const iso = mergeDateTimeToIso(lateAfterDate || hariSekolah(), val);
                 emitChange("late_after_at", iso);
               }}
               slotProps={{
@@ -740,7 +703,7 @@ const TambahPpdbSesiJadwalForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={checkinCloseTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinCloseDate || val, val);
+                const iso = mergeDateTimeToIso(checkinCloseDate || hariSekolah(), val);
                 emitChange("checkin_close_at", iso);
               }}
               slotProps={{

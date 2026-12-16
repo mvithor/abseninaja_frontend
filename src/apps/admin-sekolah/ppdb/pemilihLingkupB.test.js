@@ -145,7 +145,9 @@ describe('berkas yang dimigrasi memakai komponen baku', () => {
       assert.match(s, /<PenyediaTanggalDayjs>/);
       assert.match(s, /<PemilihTanggalDayjs\b/);
       assert.match(s, /<PemilihJamDayjs\b/);
-      assert.match(s, /from "dayjs"/, 'nilai pemilih tetap Dayjs');
+      // Nilai pemilih tetap Dayjs, kini dibuat pembantu zona sekolah.
+      assert.match(s, /= useWaktuPpdb\(\)/);
+      assert.match(baca('src/apps/admin-sekolah/ppdb/waktuPpdb.js'), /from 'dayjs'/);
       assert.doesNotMatch(s, /DD MMM YYYY/);
       assert.doesNotMatch(s, /PICKER_TEXTFIELD_PROPS/);
     });

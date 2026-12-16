@@ -10,19 +10,15 @@ import { galatPerKolom } from '../galat';
 import KolomIsian from '../komponen/KolomIsian';
 import { BAWAAN_AMBANG, periksaAmbang, tampilAngka } from '../rentang';
 import useSegarkanIzin from '../useSegarkanIzin';
+import { tahunAjaranSekarang } from '../impor/impor';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalSekolah } from 'src/utils/waktuSekolah';
 
 const normal = (t) => String(t ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-// Tahun ajaran berjalan: Juli ke atas dihitung tahun ajaran yang baru mulai.
-function tahunAjaranSekarang() {
-  const sekarang = new Date();
-  const awal = sekarang.getMonth() >= 6 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  return `${awal}/${awal + 1}`;
-}
-
-const KOSONG = () => ({
-  nama_kelas: '', mapel: '', semester: 'Ganjil', tahun_ajaran: tahunAjaranSekarang(),
+const KOSONG = (zona) => ({
+  nama_kelas: '', mapel: '', semester: 'Ganjil', tahun_ajaran: tahunAjaranSekarang(tanggalSekolah(zona)),
   salin: '', atur: false,
   ambang_bagian: tampilAngka(BAWAAN_AMBANG.ambang_bagian),
   kktp: tampilAngka(BAWAAN_AMBANG.kktp),
@@ -33,7 +29,8 @@ const KOSONG = () => ({
 export default function BuatKelasDialog({
   buka, kelasAda, onTutup, onSukses,
 }) {
-  const [f, setF] = useState(KOSONG);
+  const zona = useSchoolTimezone();
+  const [f, setF] = useState(() => KOSONG(zona));
   const [galat, setGalat] = useState('');
   const [galatServer, setGalatServer] = useState({});
   const segarkanIzin = useSegarkanIzin();
@@ -68,7 +65,7 @@ export default function BuatKelasDialog({
 
   const simpan = useMutation({
     mutationFn: (badan) => buatKelas(badan),
-    onSuccess: (hasil) => { setF(KOSONG()); setGalat(''); setGalatServer({}); onSukses(hasil); },
+    onSuccess: (hasil) => { setF(KOSONG(zona)); setGalat(''); setGalatServer({}); onSukses(hasil); },
     onError: (error) => {
       segarkanIzin(error);
       setGalatServer(galatPerKolom(error.response?.data));

@@ -114,11 +114,11 @@ export function pesanKonflikSaran(status) {
   return null;
 }
 
-/** Tanggal simpan untuk tampilan ("26 Oktober 2026"); kosong bila bukan tanggal yang sah. */
-export function tanggalSimpan(iso) {
+/** Tanggal simpan menurut zona sekolah ("26 Oktober 2026"); kosong bila bukan tanggal yang sah. */
+export function tanggalSimpan(iso, zona) {
   const d = new Date(iso);
   if (iso === null || iso === undefined || Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zona });
 }
 
 /** Isian dari draf sistem saat ini (kolom tanpa bukti menjadi kosong). */
