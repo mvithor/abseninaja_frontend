@@ -2,6 +2,7 @@
 // Finalisasi. Satu GET daftar per semester (hitungan memakai modul bersama, tidak ada permintaan per baris); riwayat versi
 // hanya diminta saat satu dokumen dibuka. Minta buka kunci (K11) hanya muncul bila server mendukungnya.
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
@@ -82,7 +83,7 @@ const PerangkatAjarSaya = () => {
     options: semesterOptions, semesterId, setSemesterId, semesterTerpilih, isArsip, isLoading: semesterMemuat,
   } = useSemesterTerpilih(GURU_API);
   const {
-    penugasanList, lampiranWord, finalisasi, isLoading, isError, error, refetch, dataUpdatedAt, errorUpdatedAt,
+    penugasanList, lampiranWord, finalisasi, isLoading, isFetching, isError, error, refetch, dataUpdatedAt, errorUpdatedAt,
   } = usePerangkatSaya(semesterId, { refetchOnWindowFocus: false });
 
   const now = useMemo(() => new Date(), [dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,6 +94,19 @@ const PerangkatAjarSaya = () => {
   const matriks = useMemo(() => susunMatriks(penugasanList, { q, penyaring }, now), [penugasanList, q, penyaring, now]);
   const semesterLabel = semesterTerpilih ? labelSemester(semesterTerpilih) : '';
   const bisaFinalisasi = finalisasi && !isArsip;
+
+  // Tautan notifikasi membawa ?dokumen=: kartunya dibuka sekali sesudah daftar ada. Dokumen yang tidak ada lagi: cukup
+  // halamannya.
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const dokumenTujuan = new URLSearchParams(search).get('dokumen');
+  useEffect(() => {
+    if (!dokumenTujuan || !semesterId || isLoading || isError) return;
+    const penugasan = penugasanList.find((p) => p.dokumen?.some((d) => d.id === dokumenTujuan));
+    if (!penugasan && isFetching) return;
+    if (penugasan) setSheet({ penugasanId: penugasan.id, dokumenId: dokumenTujuan });
+    navigate(pathname, { replace: true });
+  }, [dokumenTujuan, semesterId, isLoading, isFetching, isError, penugasanList, pathname, navigate]);
 
   const pilihanSemester = semesterOptions.map((s) => ({ nilai: s.id, teks: labelOpsiSemester(s), dipilih: s.id === semesterId }));
   const teksSemester = pilihanSemester.find((o) => o.dipilih)?.teks ?? 'Pilih semester';

@@ -220,3 +220,51 @@ describe('dialog dan kiriman', () => {
     assert.match(pesan[0], /dibatalkan/);
   });
 });
+
+describe('tujuan dari notifikasi (?dokumen=)', () => {
+  const buka = (search, perangkat = {}) => {
+    const pindah = [];
+    globalThis.__uji = {
+      location: { pathname: '/dashboard/guru-sekolah/perangkat-ajar', search },
+      navigate: (...a) => pindah.push(a),
+      semester: {
+        options: [{ id: 's1', label: 'Ganjil', is_aktif: true }], semesterId: 's1', setSemesterId: () => {},
+        semesterTerpilih: { id: 's1', label: 'Ganjil' }, isArsip: false, isLoading: false,
+      },
+      perangkat: {
+        penugasanList: [penugasan([dok()])], lampiranWord: false, finalisasi: false, isLoading: false, isFetching: false,
+        isError: false, error: null, refetch: () => {}, dataUpdatedAt: 1, errorUpdatedAt: 0, ...perangkat,
+      },
+      queryClient: { invalidateQueries: () => {} },
+      useMutation: () => ({ mutate: () => {} }),
+    };
+    const d = renderDangkal(m.halaman.default);
+    const pohon = d.render();
+    d.bongkar();
+    return { pindah, lembar: cariSemua(pohon, (_e, n) => n === 'LembarRincian')[0] };
+  };
+  const BERSIH = [['/dashboard/guru-sekolah/perangkat-ajar', { replace: true }]];
+
+  it('membuka kartu dokumen itu lalu membersihkan alamat', () => {
+    const r = buka('?dokumen=d-cp');
+    assert.equal(r.lembar.props.buka, true);
+    assert.equal(r.lembar.props.dokumen.id, 'd-cp');
+    assert.deepEqual(r.pindah, BERSIH);
+  });
+
+  it('dokumen tidak ada lagi di daftar: cukup halamannya', () => {
+    const r = buka('?dokumen=hilang');
+    assert.equal(r.lembar.props.buka, false);
+    assert.deepEqual(r.pindah, BERSIH);
+  });
+
+  it('daftar masih dimuat: tujuan ditahan, tidak dibuang', () => {
+    for (const perangkat of [{ isLoading: true, penugasanList: [] }, { isFetching: true, penugasanList: [] }]) {
+      assert.deepEqual(buka('?dokumen=d-cp', perangkat).pindah, []);
+    }
+  });
+
+  it('tanpa parameter: tidak berpindah', () => {
+    assert.deepEqual(buka('').pindah, []);
+  });
+});
