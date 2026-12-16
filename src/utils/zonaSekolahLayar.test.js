@@ -18,6 +18,20 @@ const lokal = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()]
 const jamLokal = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const semua = (pohon, nama) => cariSemua(pohon, (_el, n) => n === nama);
 
+// Sepuluh form PPDB: [kunci, berkas, nama prop nilai pada form ubah (null = form tambah, menyimpan sendiri)].
+const FORM_PPDB = [
+  ['periodeTambah', 'ppdb-period/PpdbPeriodForm', null],
+  ['periodeEdit', 'ppdb-period/PpdbPeriodEditForm', 'periodData'],
+  ['gelombangTambah', 'ppdb-wave/PpdbWaveForm', null],
+  ['gelombangEdit', 'ppdb-wave/PpdbWaveEditForm', 'waveData'],
+  ['jalurTambah', 'ppdb-wave-track/PpdbWaveTrackForm', null],
+  ['jalurEdit', 'ppdb-wave-track/PpdbWaveTrackEditForm', 'waveTrackData'],
+  ['tahapanTambah', 'ppdb-jadwal-tahapan/PpdbJadwalTahapanForm', null],
+  ['tahapanEdit', 'ppdb-jadwal-tahapan/PpdbJadwalTahapanEditForm', 'formData'],
+  ['sesiTambah', 'ppdb-sesi-jadwal/PpdbSesiJadwalForm', null],
+  ['sesiEdit', 'ppdb-sesi-jadwal/PpdbSesiJadwalEditForm', 'formData'],
+];
+
 let m;
 let kalender;
 before(async () => {
@@ -36,6 +50,12 @@ before(async () => {
     saran: 'src/apps/guru-lad/saran/saran.js',
     pkl: 'src/utils/monitoringPklUtils.js',
     kantin: 'src/apps/admin-kantin/kantin.js',
+    waktuPpdb: 'src/apps/admin-sekolah/ppdb/waktuPpdb.js',
+    ubahSiswa: 'src/apps/admin-sekolah/data-siswa/Edit/SiswaEditForm.jsx',
+    ubahGuru: 'src/apps/admin-sekolah/data-guru/Edit/PegawaiEditForm.jsx',
+    ubahStaf: 'src/apps/admin-sekolah/data-staf/Edit/PegawaiStafEditForm.jsx',
+    ubahAbsensi: 'src/apps/admin-sekolah/absensi/Edit/AbsensiEditForm.jsx',
+    ...Object.fromEntries(FORM_PPDB.map(([kunci, berkas]) => [kunci, `src/apps/admin-sekolah/ppdb/${berkas}.jsx`])),
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
@@ -196,6 +216,95 @@ describe('PPDB: batas waktu diisi dan dibaca sebagai jam dinding sekolah', () =>
     assert.match(teks, /1 Jan 2027, 00\.30/);
     assert.match(teks, /31 Jan 2027, 23\.59/);
   });
+});
+
+describe('PPDB: jam yang dikosongkan atau belum lengkap saat tanggal kosong tidak mengisi apa pun', () => {
+  // Form dengan kolom waktu masih kosong. `ubahJam(i, nilai)` menjalankan pemilih jam ke-i dan mengembalikan nilai
+  // yang kemudian dipegang form: kiriman ke induk (form ubah) atau isi semua pemilih sesudah render ulang (form tambah).
+  const formKosong = (kunci, prop) => {
+    const terisi = [];
+    const catat = (nilai) => { if (nilai) terisi.push(nilai); };
+    const props = {
+      setSuccess() {}, setError() {}, handleSubmit() {}, handleCancel() {}, isLoading: false,
+      periodOptions: [], waveTrackOptions: [], componentOptions: [],
+      handleChange: (e) => catat(e.target.value),
+      setFormData: (ubah) => Object.values(typeof ubah === 'function' ? ubah({}) : ubah).forEach(catat),
+    };
+    if (prop) props[prop] = { status: 'DRAFT' };
+    const h = pasang(m[kunci].default, props);
+    return {
+      jumlahJam: semua(h.pohon(), 'PemilihJamDayjs').length,
+      ubahJam(i, nilai) {
+        semua(h.pohon(), 'PemilihJamDayjs')[i].props.onChange(nilai);
+        if (prop) return [...terisi];
+        const pohon = h.pohon();
+        return [...semua(pohon, 'PemilihTanggalDayjs'), ...semua(pohon, 'PemilihJamDayjs')]
+          .filter((p) => p.props.value).map((p) => p.props.value.format('YYYY-MM-DD HH:mm'));
+      },
+    };
+  };
+
+  it('kesepuluh form memuat 26 pemilih jam', () => {
+    assert.equal(FORM_PPDB.reduce((n, [kunci, , prop]) => n + formKosong(kunci, prop).jumlahJam, 0), 26);
+  });
+
+  for (const [kunci, berkas, prop] of FORM_PPDB) {
+    it(`${berkas}: jam dikosongkan atau belum lengkap tidak mengisi tanggal dan jam`, () => {
+      const jumlah = formKosong(kunci, prop).jumlahJam;
+      for (let i = 0; i < jumlah; i += 1) {
+        for (const nilai of [null, dayjs('tidak sah')]) {
+          assert.deepEqual(formKosong(kunci, prop).ubahJam(i, nilai), [], `pemilih jam ke-${i + 1}`);
+        }
+      }
+    });
+
+    it(`${berkas}: jam yang sah lebih dulu tetap memakai hari sekolah`, () => {
+      const jumlah = formKosong(kunci, prop).jumlahJam;
+      for (let i = 0; i < jumlah; i += 1) {
+        const hasil = formKosong(kunci, prop).ubahJam(i, dayjs('2026-12-31T07:00'));
+        // Form tambah: tepat satu pasang pemilih (tanggal dan jam) yang terisi.
+        const harapan = prop ? ['2026-12-31T22:00:00.000Z'] : ['2027-01-01 00:00', '2027-01-01 07:00'];
+        assert.deepEqual(hasil, harapan, `pemilih jam ke-${i + 1}`);
+      }
+    });
+  }
+});
+
+describe('zona sekolah kosong atau tidak dikenal jatuh ke Asia/Jakarta, bukan zona perangkat', () => {
+  // Jakarta 1 Jan 2027 01.00; perangkat (New York) masih 31 Des 2026.
+  const SAAT = '2026-12-31T18:00:00.000Z';
+  beforeEach(() => { process.env.TZ = 'America/New_York'; });
+
+  for (const zona of [undefined, '', 'WIB']) {
+    it(`zona ${JSON.stringify(zona) ?? 'tidak dikirim'}`, () => {
+      assert.match(m.waktuPpdb.formatWaktuPpdb(SAAT, zona), /1 Jan 2027, 01\.00/);
+      assert.equal(m.waktuPpdb.keDayjsSekolah(SAAT, zona).format('YYYY-MM-DD HH:mm'), '2027-01-01 01:00');
+      assert.equal(m.saran.tanggalSimpan(SAAT, zona), '1 Januari 2027');
+      assert.equal(m.pkl.formatTanggal(SAAT, zona), '01 Jan 2027');
+    });
+  }
+});
+
+describe('form ubah: hanya tanggal polos yang dibaca sebagai tanggal kalender', () => {
+  const FORM = [
+    ['ubahSiswa', 'siswaData', 'tanggal_lahir'],
+    ['ubahGuru', 'guruData', 'tanggal_lahir'],
+    ['ubahStaf', 'stafData', 'tanggal_lahir'],
+    ['ubahAbsensi', 'absensiData', 'tanggal'],
+  ];
+  const tampil = (kunci, prop, bidang, nilai) => {
+    const h = pasang(m[kunci].default, { [prop]: { [bidang]: nilai }, handleChange() {}, handleSubmit() {}, handleCancel() {}, isLoading: false });
+    return lokal(semua(h.pohon(), 'PemilihTanggal')[0].props.value);
+  };
+
+  for (const [kunci, prop, bidang] of FORM) {
+    it(`${kunci}: waktu ISO dibaca sebagai saat, tanggal polos tidak bergeser`, () => {
+      // 10 Mei 2000 00.00 WIB.
+      assert.equal(tampil(kunci, prop, bidang, '2000-05-09T17:00:00.000Z'), '2000-05-10');
+      process.env.TZ = 'America/New_York';
+      assert.equal(tampil(kunci, prop, bidang, '2000-05-10'), '2000-05-10');
+    });
+  }
 });
 
 describe('waktu tampil dan saringan memakai zona sekolah', () => {

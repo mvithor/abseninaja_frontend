@@ -1,8 +1,9 @@
 // Waktu PPDB menurut zona SEKOLAH: isian form dibaca sebagai jam dinding sekolah, bukan jam perangkat.
 import dayjs from 'dayjs';
-import { TZ_LABEL, useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
+import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { sekarangSekolah, tanggalDiSekolah } from '../../../utils/waktuSekolah.js';
 import { jamDiZona } from '../../presensi-pegawai/aturanPresensi.js';
+import { labelZona, zonaSah } from '../dasbor/aturan/waktu.js';
 import { keIsoSekolah } from '../pengumuman/aturan.js';
 
 export const OPSI_SEDANG = { dateStyle: 'medium', timeStyle: 'short' };
@@ -15,7 +16,7 @@ export function keDayjsSekolah(nilai, zona) {
   if (!nilai) return null;
   const saat = new Date(nilai);
   if (Number.isNaN(saat.getTime())) return null;
-  return dayjs(`${tanggalDiSekolah(saat, zona)}T${jamDiZona(saat.toISOString(), zona)}`);
+  return dayjs(`${tanggalDiSekolah(saat, zona)}T${jamDiZona(saat.toISOString(), zonaSah(zona))}`);
 }
 
 /** Tanggal dan jam dari pemilih (jam dinding sekolah) -> ISO UTC; kosong atau tidak sah -> ''. */
@@ -26,10 +27,18 @@ export function gabungKeIso(tanggal, jam, zona) {
   return keIsoSekolah(dasar.format('YYYY-MM-DD'), waktu.format('HH:mm'), zona) ?? '';
 }
 
+/**
+ * Seperti `gabungKeIso`, untuk perubahan pada pemilih JAM. Tanggal yang belum diisi menjadi hari ini di sekolah hanya
+ * bila jamnya sah; jam yang dikosongkan atau belum lengkap tidak boleh mengisi batas waktu apa pun.
+ */
+export function gabungJamKeIso(tanggal, jam, zona) {
+  return gabungKeIso(tanggal || (jam?.isValid() ? dayjs(sekarangSekolah(zona)) : null), jam, zona);
+}
+
 export function formatWaktuPpdb(nilai, zona, opsi = OPSI_SEDANG) {
   if (!nilai) return '-';
   const saat = new Date(nilai);
-  return Number.isNaN(saat.getTime()) ? '-' : saat.toLocaleString('id-ID', { ...opsi, timeZone: zona });
+  return Number.isNaN(saat.getTime()) ? '-' : saat.toLocaleString('id-ID', { ...opsi, timeZone: zonaSah(zona) });
 }
 
 /** 'DD-MM-YYYY HH:mm' di zona sekolah. */
@@ -42,11 +51,10 @@ export function useWaktuPpdb() {
   const zona = useSchoolTimezone();
   return {
     zona,
-    labelZona: TZ_LABEL[zona] ?? zona,
+    labelZona: labelZona(zona),
     toDayjs: (nilai) => keDayjsSekolah(nilai, zona),
     mergeDateTimeToIso: (tanggal, jam) => gabungKeIso(tanggal, jam, zona),
-    // Dipakai saat jam diisi sebelum tanggal: tanggalnya hari ini di sekolah.
-    hariSekolah: () => dayjs(sekarangSekolah(zona)),
+    mergeTimeToIso: (tanggal, jam) => gabungJamKeIso(tanggal, jam, zona),
   };
 }
 

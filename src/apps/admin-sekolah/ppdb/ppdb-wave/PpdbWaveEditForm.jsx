@@ -27,7 +27,7 @@ const PpdbWaveEditForm = ({
   handleCancel,
   isLoading
 }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const status = upper(waveData?.status);
   const isDraft = status === "DRAFT";
 
@@ -145,7 +145,7 @@ const PpdbWaveEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(openDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(openDate, val);
                 emitChange("open_at", iso);
               }}
               disabled={!isDraft}
@@ -203,7 +203,7 @@ const PpdbWaveEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(closeDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(closeDate, val);
                 emitChange("close_at", iso);
               }}
               disabled={!isDraft}

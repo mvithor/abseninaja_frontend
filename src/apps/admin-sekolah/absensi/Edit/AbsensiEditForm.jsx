@@ -4,7 +4,7 @@ import {
     CircularProgress,
     MenuItem,
   } from "@mui/material";
-import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
   import Grid from "@mui/material/Grid";
   import { IconBuilding, IconUser } from "@tabler/icons-react";
   import { useQuery } from "@tanstack/react-query";
@@ -100,7 +100,7 @@ import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
     }
   
     // Parse tanggal & waktu
-    const tanggalValue = absensiData.tanggal ? (ymdKeTanggal(absensiData.tanggal) ?? new Date(absensiData.tanggal)) : null;
+    const tanggalValue = absensiData.tanggal ? bacaTanggalPolos(absensiData.tanggal) : null;
     const timeToDate = (val) => {
       if (!val || val === "-") return null;
       const s = String(val);

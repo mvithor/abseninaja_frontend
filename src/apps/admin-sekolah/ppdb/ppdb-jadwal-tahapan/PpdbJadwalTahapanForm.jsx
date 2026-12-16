@@ -65,7 +65,7 @@ const TypographyNote = ({ text }) => {
 };
 
 const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -573,7 +573,7 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
               disabled={isPeriodArchived}
@@ -631,7 +631,7 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
               disabled={isPeriodArchived}

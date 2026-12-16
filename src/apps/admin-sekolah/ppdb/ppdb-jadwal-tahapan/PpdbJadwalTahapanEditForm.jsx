@@ -55,7 +55,7 @@ const PpdbJadwalTahapanEditForm = ({
   handleCancel,
   isLoading,
 }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   // ===================== Dropdown Options =====================
   const { data: periodOptions = [], isLoading: isPeriodLoading } = useQuery({
     queryKey: ["ppdbPeriodOptions"],
@@ -396,7 +396,7 @@ const PpdbJadwalTahapanEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
               slotProps={{
@@ -452,7 +452,7 @@ const PpdbJadwalTahapanEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
               slotProps={{

@@ -27,7 +27,7 @@ const PpdbPeriodEditForm = ({
   handleCancel,
   isLoading
 }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const status = upper(periodData?.status);
   const isDraft = status === "DRAFT";
   const isOpen = status === "OPEN";
@@ -174,7 +174,7 @@ const PpdbPeriodEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(openDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(openDate, val);
                 emitChange("open_at", iso);
               }}
               disabled={!canEditOpenAt}
@@ -232,7 +232,7 @@ const PpdbPeriodEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(closeDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(closeDate, val);
                 emitChange("close_at", iso);
               }}
               disabled={!canEditCloseAt}

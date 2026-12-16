@@ -15,7 +15,7 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
-import { ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
 
 const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, isLoading }) => {
   const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery(opsiKelasDropdown(axiosInstance));
@@ -126,7 +126,7 @@ const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, is
               name="tanggal_lahir"
               value={
                 siswaData.tanggal_lahir
-                  ? ymdKeTanggal(siswaData.tanggal_lahir) ?? new Date(siswaData.tanggal_lahir)
+                  ? bacaTanggalPolos(siswaData.tanggal_lahir)
                   : null
               }
               onChange={(date) =>

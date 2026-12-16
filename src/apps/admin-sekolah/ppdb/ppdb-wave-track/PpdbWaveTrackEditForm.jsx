@@ -29,7 +29,7 @@ const PpdbWaveTrackEditForm = ({
   handleCancel,
   isLoading,
 }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   // Kalau period ARCHIVED, backend akan menolak update.
   // FE: disable jika status period ARCHIVED.
   const periodStatus = String(waveTrackData?.Wave?.PpdbPeriod?.status || "").toUpperCase();
@@ -200,7 +200,7 @@ const PpdbWaveTrackEditForm = ({
             <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={openTime}
-              onChange={(val) => emitChange("open_at", mergeDateTimeToIso(openDate || hariSekolah(), val))}
+              onChange={(val) => emitChange("open_at", mergeTimeToIso(openDate, val))}
               disabled={isArchived}
               slotProps={{
                 textField: {
@@ -246,7 +246,7 @@ const PpdbWaveTrackEditForm = ({
             <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={closeTime}
-              onChange={(val) => emitChange("close_at", mergeDateTimeToIso(closeDate || hariSekolah(), val))}
+              onChange={(val) => emitChange("close_at", mergeTimeToIso(closeDate, val))}
               disabled={isArchived}
               slotProps={{
                 textField: {

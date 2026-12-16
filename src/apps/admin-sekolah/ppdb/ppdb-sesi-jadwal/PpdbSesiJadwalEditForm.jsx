@@ -43,7 +43,7 @@ const PpdbSesiJadwalEditForm = ({
   handleCancel,
   isLoading,
 }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const sessionStatus = safeUpper(formData?.status || "");
   const periodStatus = safeUpper(formData?.PpdbPeriod?.status || "");
   const isArchived = periodStatus === "ARCHIVED";
@@ -326,7 +326,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
               slotProps={{
@@ -374,7 +374,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
               slotProps={{
@@ -426,7 +426,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={checkinOpenTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinOpenDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(checkinOpenDate, val);
                 emitChange("checkin_open_at", iso);
               }}
               slotProps={{
@@ -473,7 +473,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={lateAfterTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(lateAfterDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(lateAfterDate, val);
                 emitChange("late_after_at", iso);
               }}
               slotProps={{
@@ -520,7 +520,7 @@ const PpdbSesiJadwalEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={checkinCloseTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinCloseDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(checkinCloseDate, val);
                 emitChange("checkin_close_at", iso);
               }}
               slotProps={{

@@ -30,7 +30,7 @@ const toIntOrNull = (val) => {
 };
 
 const TambahPpdbWaveTrackForm = ({ setSuccess, setError }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -454,7 +454,7 @@ const TambahPpdbWaveTrackForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(openDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(openDate, val);
                 emitChange("open_at", iso);
               }}
               slotProps={{
@@ -510,7 +510,7 @@ const TambahPpdbWaveTrackForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(closeDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(closeDate, val);
                 emitChange("close_at", iso);
               }}
               slotProps={{

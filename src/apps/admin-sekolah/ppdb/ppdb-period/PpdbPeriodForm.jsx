@@ -15,7 +15,7 @@ import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/
 import { useWaktuPpdb } from "../waktuPpdb";
 
 const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
-  const { toDayjs, mergeDateTimeToIso, hariSekolah } = useWaktuPpdb();
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -226,7 +226,7 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(openDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(openDate, val);
                 emitChange("open_at", iso);
               }}
               slotProps={{
@@ -278,7 +278,7 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(closeDate || hariSekolah(), val);
+                const iso = mergeTimeToIso(closeDate, val);
                 emitChange("close_at", iso);
               }}
               slotProps={{
