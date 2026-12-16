@@ -31,6 +31,16 @@ describe('penentuan kerangka', () => {
     }
   });
 
+  it('rute Analitik Pembelajaran (LAD) juga berkerangka kepala sekolah, isinya tidak dianggap desain kepsek', () => {
+    const LAD = '/dashboard/guru-lad';
+    for (const jalur of [LAD, `${LAD}/`, `${LAD}/profil`, `${LAD}/kelas/3`, `${LAD}/kelas/3/siswa/9`, '/Dashboard/Guru-LAD/Profil']) {
+      assert.equal(pakaiKerangkaKepsek(jalur, true), true, jalur);
+      assert.equal(pakaiKerangkaKepsek(jalur, false), false, jalur);
+      assert.equal(pakaiIsiDesainKepsek(jalur), false, jalur);
+    }
+    assert.equal(pakaiKerangkaKepsek(`${LAD}-lain`, true), false);
+  });
+
   it('semua halaman menu berdesain baru, termasuk Laporan Bulanan dan Laporan Kalender', () => {
     assert.equal(pakaiIsiDesainKepsek(`${AKAR}/sesi`), true);
     assert.equal(pakaiIsiDesainKepsek('/Dashboard/Kepala-Sekolah/SESI/'), true);
@@ -73,6 +83,24 @@ describe('penentuan kerangka', () => {
         const hasil = pohon(akun(['guru_mapel', 'kepala_sekolah']), jalur);
         assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaKepsek').length, 1, jalur);
         for (const lama of ['SidebarLama', 'HeaderLama', 'Customizer', 'KerangkaAdmin']) assert.equal(cariNama(hasil, lama), null, `${lama} ${jalur}`);
+      }
+    });
+
+    it('kepala sekolah di rute LAD tetap memakai KerangkaKepsek, juga bila merangkap guru', () => {
+      for (const kode of [['kepala_sekolah'], ['kepala_sekolah', 'guru_lad'], ['kepala_sekolah', 'guru_mapel', 'waka_kurikulum']]) {
+        for (const jalur of ['/dashboard/guru-lad', '/dashboard/guru-lad/profil', '/dashboard/guru-lad/kelas/3/siswa/9']) {
+          const hasil = pohon(akun(kode), jalur);
+          assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaKepsek').length, 1, `${kode} ${jalur}`);
+          for (const lama of ['SidebarLama', 'HeaderLama', 'Customizer', 'KerangkaGuru']) assert.equal(cariNama(hasil, lama), null, `${lama} ${jalur}`);
+        }
+      }
+    });
+
+    it('Waka dan Guru BK tanpa portal guru tetap di kerangka lama pada rute LAD', () => {
+      for (const kode of [['waka_kurikulum', 'guru_lad'], ['guru_bk', 'guru_lad']]) {
+        const hasil = pohon(akun(kode), '/dashboard/guru-lad');
+        assert.equal(cariNama(hasil, 'KerangkaKepsek'), null, kode.join());
+        assert.ok(cariNama(hasil, 'SidebarLama'), kode.join());
       }
     });
 
@@ -220,6 +248,18 @@ describe('kerangka kepala sekolah', () => {
       assert.equal(utama.props.style.backgroundColor, 'kertas', jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
     }
+  });
+
+  it('rute LAD: tampilan isi tidak disentuh (tanpa latar kertas dan jarak desain), menu dan portal kepsek sama', () => {
+    const lad = gambar('/dashboard/guru-lad/profil');
+    assert.equal(lad.utama.props.style.backgroundColor, 'abu');
+    assert.equal(Boolean(lad.isi.props.theme.tandaAdmin), false);
+    assert.deepEqual(cariNama(lad.isi.props.children, 'Container').props.sx, { maxWidth: 'lg', marginTop: '5px' });
+    const beranda = gambar(AKAR).portal;
+    assert.equal(lad.portal.useMenu, beranda.useMenu);
+    assert.equal(lad.portal.akar, AKAR);
+    assert.equal(lad.portal.labelMenu, beranda.labelMenu);
+    assert.equal(gambar('/dashboard/guru-lad').portal, lad.portal, 'nilai tetap, bukan objek baru tiap render');
   });
 
   it('preferensi gelap: portal dan isinya tetap terang, tanpa tombol pengaturan', () => {

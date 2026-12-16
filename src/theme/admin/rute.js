@@ -40,8 +40,15 @@ export const pakaiIsiDesain = (jalur) => RUTE_ISI_DESAIN.includes(rapikanJalur(j
 /** Portal kepala sekolah memakai kerangka yang sama dengan admin sekolah. */
 export const AKAR_KEPSEK = '/dashboard/kepala-sekolah';
 export const RUTE_SESI_KEPSEK = `${AKAR_KEPSEK}/sesi`;
-/** `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). */
-export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => Boolean(bolehKepsek) && diBawah(rapikanJalur(jalur), AKAR_KEPSEK);
+/**
+ * `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). Menu kepala sekolah
+ * memuat Analitik Pembelajaran, jadi kerangkanya juga berlaku di akar LAD, mendahului kerangka guru bila merangkap.
+ */
+export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => {
+  if (!bolehKepsek) return false;
+  const rapi = rapikanJalur(jalur);
+  return diBawah(rapi, AKAR_KEPSEK) || diBawah(rapi, AKAR_GURU_LAD);
+};
 /** Halaman kepala sekolah yang ISINYA berdesain baru: semua halaman menunya, tanpa rute bersarang. */
 export const pakaiIsiDesainKepsek = (jalur) => {
   const rapi = rapikanJalur(jalur);
