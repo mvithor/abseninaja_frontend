@@ -5,7 +5,7 @@ import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 
 const IKON_JENIS = Object.freeze({ jurnal: 'book', absensi: 'cal', nilai: 'lst' });
 
-const BarisBerkas = ({ unit }) => {
+const BarisBerkas = ({ unit, sedang = false, dikunci = false, onUnduh }) => {
   if (!unit.ok) {
     return (
       <li className="ga-lr off">
@@ -19,6 +19,20 @@ const BarisBerkas = ({ unit }) => {
     <li className="ga-lr">
       <TiGuru nama={IKON_JENIS[unit.c]} />
       <span className="tx"><b>{unit.judul}</b><small>{`${unit.siapa} · PDF`}</small></span>
+      <span className="ga-ac">
+        {/* Yang berjalan tidak di-`disabled` supaya fokus papan ketik tetap; klik ulang ditolak pembatas unduhan. */}
+        <button
+          type="button"
+          className="ib"
+          title="Unduh PDF"
+          aria-label={`${sedang ? 'Mengunduh' : 'Unduh'} PDF ${unit.judul}, ${unit.siapa}, semester ${unit.sm === 'genap' ? 'Genap' : 'Ganjil'}`}
+          aria-disabled={sedang || undefined}
+          disabled={dikunci && !sedang}
+          onClick={() => onUnduh(unit)}
+        >
+          {sedang ? <span className="spin" aria-hidden="true" /> : <IkonGuru nama="dl" s={20} w={1.8} />}
+        </button>
+      </span>
     </li>
   );
 };
@@ -26,8 +40,11 @@ const BarisBerkas = ({ unit }) => {
 BarisBerkas.propTypes = {
   unit: PropTypes.shape({
     c: PropTypes.string.isRequired, ok: PropTypes.bool.isRequired, judul: PropTypes.string.isRequired,
-    siapa: PropTypes.string.isRequired, alasan: PropTypes.string,
+    siapa: PropTypes.string.isRequired, alasan: PropTypes.string, sm: PropTypes.string,
   }).isRequired,
+  sedang: PropTypes.bool,
+  dikunci: PropTypes.bool,
+  onUnduh: PropTypes.func,
 };
 
 export default BarisBerkas;

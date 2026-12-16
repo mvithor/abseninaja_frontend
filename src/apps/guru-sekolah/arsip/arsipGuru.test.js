@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cacahBelumTersedia, hitungJenis, kelompokSemester, ringkasPaket, saringUnit, susunUnit, uraiJawabanArsip,
+  cacahBelumTersedia, hitungJenis, kelompokSemester, parameterUnduh, ringkasPaket, saringUnit, susunUnit, uraiJawabanArsip,
 } from './arsipGuru.js';
 
 const SEM_GANJIL = 'sem-ganjil';
@@ -190,5 +190,26 @@ describe('ringkasPaket', () => {
     assert.equal(ringkasPaket(paket, null), 'Matematika X RPL 1 · 2 dokumen · 1 dengan Word');
     const tanpaWord = susunUnit({ perangkat: [dok('q', 'ganjil', 'IPA', 'X-1', 'Silabus')] })[0];
     assert.equal(ringkasPaket(tanpaWord, undefined), 'IPA X-1 · 1 dokumen');
+  });
+});
+
+describe('parameterUnduh: unit menjadi argumen unduhan berpembatas', () => {
+  const u = susunUnit(MASUKAN());
+  it('rekap kelas: jalur per offering dan jenis; kunci sama dengan kunci unit (kunci pembatas unduhan)', () => {
+    const jurnal = u.find((x) => x.g === 'kelas' && x.c === 'jurnal' && x.butir.offering_id === 'o1');
+    const p = parameterUnduh(jurnal);
+    assert.equal(p.jalur, '/api/v1/guru/arsip/rekap/o1/jurnal');
+    assert.equal(p.kunci, jurnal.kunci);
+    assert.equal(p.asal, jurnal.kunci);
+    assert.match(p.judul, /^Jurnal Matematika kelas X RPL 1 \(Ganjil\)$/);
+    assert.match(p.namaCadangan, /\.pdf$/);
+  });
+  it('rekap ekskul: jalur per ekskul, semester, dan jenis; kunci sama dengan kunci unit', () => {
+    const absensi = u.find((x) => x.g === 'ekskul' && x.c === 'absensi');
+    const p = parameterUnduh(absensi);
+    assert.equal(p.jalur, '/api/v1/guru/arsip/ekskul/e1/sem-ganjil/absensi');
+    assert.equal(p.kunci, absensi.kunci);
+    assert.match(p.judul, /Absensi ekskul Klub Sains/);
+    assert.match(p.saranHilang, /ekskul/);
   });
 });

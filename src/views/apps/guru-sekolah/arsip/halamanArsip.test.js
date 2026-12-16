@@ -8,7 +8,10 @@ import { susunUnit } from '../../../../apps/guru-sekolah/arsip/arsipGuru.js';
 let m;
 before(async () => {
   m = await muatModulUji({ halaman: 'src/views/apps/guru-sekolah/arsip/ArsipGuru.jsx' }, {
-    tiruan: { 'useArsipGuru$': 'export default () => globalThis.__uji.arsip;' },
+    tiruan: {
+      'useArsipGuru$': 'export default () => globalThis.__uji.arsip;',
+      'useUnduhArsip$': 'export default () => globalThis.__uji.unduh;',
+    },
   });
 });
 
@@ -20,6 +23,9 @@ const rekap = (id, sm, mapel) => ({
 });
 const SIAP = (isi = { tahun: [], dipilih: null, butir: [] }) => ({ status: 'siap', isi });
 const GALAT = (galat) => ({ status: 'galat', galat });
+const unduhDasar = (lebih = {}) => ({
+  berjalan: null, dikunci: false, sisaJeda: 0, galat: null, tutupGalat: () => {}, batalkan: () => {}, unduh: () => {}, ...lebih,
+});
 const arsipDasar = (lebih = {}) => ({
   memuat: false,
   tahun: [TA, TA_LALU],
@@ -36,8 +42,8 @@ const arsipDasar = (lebih = {}) => ({
 const dibuka = [];
 after(() => dibuka.forEach((d) => d.bongkar()));
 
-function render(arsip) {
-  globalThis.__uji = { arsip, state: { user: { userId: 'u' } } };
+function render(arsip, unduh = unduhDasar()) {
+  globalThis.__uji = { arsip, unduh, state: { user: { userId: 'u' } } };
   let pohon;
   const dangkal = renderDangkal(() => { pohon = m.halaman.default(); return pohon; });
   dibuka.push(dangkal);
@@ -134,5 +140,117 @@ describe('Arsip guru: galat', () => {
     const r = render(arsipDasar({ sumber: semuaGalat(galat), unit: [], ulang: () => { dipanggil += 1; } }));
     r.semua('GalatKp')[0].props.onUlang();
     assert.equal(dipanggil, 1);
+  });
+});
+
+const AKTIF = () => susunUnit({
+  rekap: [rekap('o1', 'ganjil', 'IPA'), rekap('o2', 'genap', 'IPS')],
+  ekskul: [{
+    ekskul_id: 'e1', semester_ajaran_id: 's-ganjil', semester: 'ganjil', nama_ekskul: 'Klub Sains', tersedia: { jurnal: true, absensi: false },
+  }],
+});
+const baris = (r) => r.semua('KartuSemester').flatMap((k) => k.props.kelompok.baris);
+const tombolBelum = (r) => cariSemua(r.pohon(), (e) => e.type === 'button' && /belum tersedia/.test(teksPohon(e)))[0];
+
+describe('Arsip guru: penyaring dan pencarian', () => {
+  it('jumlah per jenis dihitung dari semua unit tersedia tahun itu', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }));
+    const t = r.semua('ToolbarArsip')[0].props;
+    assert.deepEqual(t.jumlah, { semua: 5, kelas: 4, ekskul: 1, pa: 0 });
+    assert.equal(t.f, 'semua');
+    assert.equal(t.sm, 'semua');
+    assert.equal(t.q, '');
+  });
+
+  it('penyaring jenis dan semester mempersempit baris', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }));
+    r.semua('ToolbarArsip')[0].props.onUbahF('ekskul');
+    r.dangkal.render();
+    assert.ok(baris(r).every((u) => u.g === 'ekskul'));
+    r.semua('ToolbarArsip')[0].props.onUbahF('semua');
+    r.semua('ToolbarArsip')[0].props.onUbahSm('genap');
+    r.dangkal.render();
+    assert.ok(baris(r).length > 0 && baris(r).every((u) => u.sm === 'genap'));
+  });
+
+  it('kata kunci tanpa hasil: keadaan kosong "Tidak ada berkas yang cocok" dengan Atur ulang yang membersihkan semuanya', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }));
+    r.semua('ToolbarArsip')[0].props.onUbahQ('zzzz');
+    r.dangkal.render();
+    const kosong = r.semua('Kosong')[0];
+    assert.equal(kosong.props.judul, 'Tidak ada berkas yang cocok');
+    assert.equal(r.semua('KartuSemester').length, 0);
+    assert.equal(tombolBelum(r), undefined);
+    const atur = cariSemua(r.pohon(), (e) => e.type === 'button' && teksPohon(e) === 'Atur ulang')[0];
+    atur.props.onClick();
+    r.dangkal.render();
+    const t = r.semua('ToolbarArsip')[0].props;
+    assert.deepEqual([t.f, t.sm, t.q], ['semua', 'semua', '']);
+    assert.ok(r.semua('KartuSemester').length > 0);
+  });
+
+  it('ganti tahun mengosongkan penyaring', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }));
+    r.semua('ToolbarArsip')[0].props.onUbahQ('ipa');
+    r.dangkal.render();
+    r.semua('Dropdown')[0].props.onPilih('ta-0');
+    r.dangkal.render();
+    assert.equal(r.semua('ToolbarArsip')[0].props.q, '');
+  });
+});
+
+describe('Arsip guru: berkas yang belum tersedia', () => {
+  it('disembunyikan dulu; tombol menampilkan jumlahnya dan menyingkapnya sebagai baris redup', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }));
+    assert.ok(r.semua('KartuSemester').every((k) => k.props.kelompok.belum.length === 0));
+    const t = tombolBelum(r);
+    assert.match(teksPohon(t), /Tampilkan 3 berkas yang belum tersedia/);
+    assert.equal(t.props['aria-pressed'], false);
+    t.props.onClick();
+    r.dangkal.render();
+    const belum = r.semua('KartuSemester').flatMap((k) => k.props.kelompok.belum);
+    assert.deepEqual(belum.map((u) => u.alasan).sort(), ['Belum ada data absensi', 'Belum ada data nilai', 'Belum ada data nilai']);
+    assert.match(teksPohon(tombolBelum(r)), /Sembunyikan 3 berkas yang belum tersedia/);
+  });
+
+  it('jumlahnya mengikuti penyaring yang sedang tampil', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }));
+    r.semua('ToolbarArsip')[0].props.onUbahF('ekskul');
+    r.dangkal.render();
+    assert.match(teksPohon(tombolBelum(r)), /Tampilkan 1 berkas yang belum tersedia/);
+  });
+});
+
+describe('Arsip guru: unduhan rekap', () => {
+  it('klik baris memanggil unduh dengan jalur rekap itu', () => {
+    const dipanggil = [];
+    const r = render(arsipDasar({ unit: AKTIF() }), unduhDasar({ unduh: (p) => dipanggil.push(p) }));
+    const unit = baris(r).find((u) => u.g === 'kelas' && u.c === 'absensi' && u.sm === 'ganjil');
+    r.semua('KartuSemester')[0].props.onUnduh(unit);
+    assert.deepEqual(dipanggil.map((p) => p.jalur), ['/api/v1/guru/arsip/rekap/o1/absensi']);
+  });
+
+  it('keadaan unduhan diteruskan ke kartu: yang berjalan dan kunci dari pembatas', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }), unduhDasar({ berjalan: 'rekap:o1:jurnal', dikunci: true }));
+    const p = r.semua('KartuSemester')[0].props;
+    assert.equal(p.berjalan, 'rekap:o1:jurnal');
+    assert.equal(p.dikunci, true);
+  });
+
+  it('jeda server (429 atau 503): catatan hitung mundur, tanpa pengulangan otomatis', () => {
+    const r = render(arsipDasar({ unit: AKTIF() }), unduhDasar({ dikunci: true, sisaJeda: 15 }));
+    assert.match(teksPohon(r.catatan().find((c) => /dijeda/.test(teksPohon(c)))), /Unduhan dijeda, aktif lagi dalam 15 detik\./);
+  });
+
+  it('galat unduhan: catatan peringatan dengan pesan dan tombol tutup', () => {
+    let ditutup = 0;
+    const r = render(
+      arsipDasar({ unit: AKTIF() }),
+      unduhDasar({ galat: { asal: 'x', sesi: 1, pesan: 'Jurnal IPA: Berkas gagal diunduh. Coba lagi.' }, tutupGalat: () => { ditutup += 1; } }),
+    );
+    const c = r.catatan().find((n) => /gagal diunduh/.test(teksPohon(n)));
+    assert.equal(c.props.role, 'alert');
+    cariSemua(c, (e) => e.type === 'button')[0].props.onClick();
+    assert.equal(ditutup, 1);
   });
 });

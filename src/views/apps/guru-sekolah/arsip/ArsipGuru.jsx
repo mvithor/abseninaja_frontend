@@ -1,7 +1,7 @@
 // Arsip guru menurut rancangan guru.html: satu pemilih tahun ajaran, daftar berkas per semester (rekap kelas, rekap ekskul,
 // perangkat ajar). Dipakai portal Guru dan portal Guru Arsip. Tiga GET awal tanpa parameter; tidak ada permintaan per
 // baris. Belum ada di backend dan sengaja tidak ditampilkan: pilih banyak dan "Unduh semua (ZIP)" (K10), tag "Berjalan".
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
@@ -14,10 +14,14 @@ import 'src/apps/guru-sekolah/perangkat-ajar/perangkat.css';
 import 'src/apps/guru-sekolah/arsip/arsip.css';
 import IkonGuru from 'src/apps/guru-sekolah/desain/IkonGuru';
 import KartuSemester from 'src/apps/guru-sekolah/arsip/KartuSemester';
-import { kelompokSemester } from 'src/apps/guru-sekolah/arsip/arsipGuru';
+import ToolbarArsip from 'src/apps/guru-sekolah/arsip/ToolbarArsip';
+import {
+  cacahBelumTersedia, hitungJenis, kelompokSemester, parameterUnduh, saringUnit,
+} from 'src/apps/guru-sekolah/arsip/arsipGuru';
 import { labelTahun } from 'src/apps/guru-sekolah/arsip/tahunArsip';
 import useArsipGuru from 'src/apps/guru-sekolah/arsip/useArsipGuru';
 import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
+import useUnduhArsip from 'src/apps/guru-sekolah/arsip/useUnduhArsip';
 
 const JUDUL = 'Arsip';
 const SUB = 'Unduh rekap jurnal, absensi, dan nilai, serta perangkat ajar yang pernah diunggah.';
@@ -30,11 +34,12 @@ const Rangka = () => (
   </div>
 );
 
-const Kosong = ({ judul, teks }) => (
+const Kosong = ({ judul, teks, aksi }) => (
   <section className="kt">
     <div className="kx-ok">
       <b>{judul}</b>
       <span>{teks}</span>
+      {aksi}
     </div>
   </section>
 );
@@ -50,16 +55,31 @@ const NAMA_SUMBER = Object.freeze({ rekap: 'Rekap kelas', ekskul: 'Rekap ekskul'
 
 const ArsipGuru = () => {
   const arsip = useArsipGuru();
+  const unduh = useUnduhArsip();
   const { memuat, tahun, tahunId, namaTahun, sumber, unit } = arsip;
+  const [f, setF] = useState('semua');
+  const [sm, setSm] = useState('semua');
+  const [q, setQ] = useState('');
+  const [tampilBelum, setTampilBelum] = useState(false);
+  const aturUlang = () => { setF('semua'); setSm('semua'); setQ(''); };
+  const pilihTahun = (id) => {
+    unduh.batalkan();
+    aturUlang();
+    setTampilBelum(false);
+    arsip.pilihTahun(id);
+  };
 
   const galatSumber = Object.entries(sumber).filter(([, s]) => s.status === 'galat');
   const semuaGalat = galatSumber.length === Object.keys(sumber).length;
   const galatUtama = galatSumber[0]?.[1].galat ?? null;
   const sisaJeda = useSisaJeda(galatUtama?.detik, galatSumber.length);
 
+  const jumlah = useMemo(() => hitungJenis(unit), [unit]);
+  const tampil = useMemo(() => saringUnit(unit, { f, sm, q }), [unit, f, sm, q]);
+  const jumlahBelum = cacahBelumTersedia(tampil);
   const kelompok = useMemo(
-    () => kelompokSemester(unit, { namaTahun, tampilBelum: false }),
-    [unit, namaTahun],
+    () => kelompokSemester(tampil, { namaTahun, tampilBelum }),
+    [tampil, namaTahun, tampilBelum],
   );
 
   const aktif = tahun.find((t) => t.id === tahunId)?.aktif ?? false;
@@ -99,8 +119,47 @@ const ArsipGuru = () => {
             )}
           </div>
         )}
+        {unduh.sisaJeda > 0 && (
+          <div className="gp-note mute" role="status">
+            <IkonGuru nama="clk" s={20} />
+            <p>{`Unduhan dijeda, aktif lagi dalam ${unduh.sisaJeda} detik.`}</p>
+          </div>
+        )}
+        {unduh.galat && (
+          <div className="gp-note" role="alert">
+            <IkonGuru nama="alt" s={20} />
+            <p>{unduh.galat.pesan}</p>
+            <button type="button" className="kx-lk" onClick={unduh.tutupGalat}>Tutup</button>
+          </div>
+        )}
+        <ToolbarArsip f={f} onUbahF={setF} sm={sm} onUbahSm={setSm} q={q} onUbahQ={setQ} jumlah={jumlah} />
         <div className="ga-l">
-          {kelompok.map((k) => <KartuSemester key={k.id} kelompok={k} />)}
+          {tampil.length === 0 ? (
+            <Kosong
+              judul="Tidak ada berkas yang cocok"
+              teks="Ubah kata kunci atau pilihan di atas."
+              aksi={<button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang</button>}
+            />
+          ) : (
+            <>
+              {jumlahBelum > 0 && (
+                <div className="ga-top">
+                  <button type="button" className="kx-lk" aria-pressed={tampilBelum} onClick={() => setTampilBelum((b) => !b)}>
+                    {`${tampilBelum ? 'Sembunyikan' : 'Tampilkan'} ${jumlahBelum} berkas yang belum tersedia`}
+                  </button>
+                </div>
+              )}
+              {kelompok.map((k) => (
+                <KartuSemester
+                  key={k.id}
+                  kelompok={k}
+                  berjalan={unduh.berjalan}
+                  dikunci={unduh.dikunci}
+                  onUnduh={(u) => unduh.unduh(parameterUnduh(u))}
+                />
+              ))}
+            </>
+          )}
         </div>
       </div>
     );
@@ -117,7 +176,7 @@ const ArsipGuru = () => {
           {opsiTahun.length > 0 && (
             <div className="kx-acts">
               <div className="gp-dd">
-                <Dropdown id="ga-y" label="Tahun ajaran" teks={teksTahun} opsi={opsiTahun} onPilih={arsip.pilihTahun} />
+                <Dropdown id="ga-y" label="Tahun ajaran" teks={teksTahun} opsi={opsiTahun} onPilih={pilihTahun} />
               </div>
             </div>
           )}

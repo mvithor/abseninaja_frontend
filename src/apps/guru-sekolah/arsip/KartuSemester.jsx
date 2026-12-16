@@ -9,13 +9,13 @@ import BarisPaket from './BarisPaket';
 
 export const BATAS_BARIS = 8;
 
-const KartuSemester = ({ kelompok, jumlahJenis }) => {
+const KartuSemester = ({ kelompok, jumlahJenis, berjalan = null, dikunci = false, onUnduh }) => {
   const [semua, setSemua] = useState(false);
   const tampil = semua ? kelompok.baris : kelompok.baris.slice(0, BATAS_BARIS);
   const idJudul = `ga-sm-${kelompok.id}`;
   const baris = (u) => (u.t === 'p'
     ? <BarisPaket key={u.kunci} paket={u} jumlahJenis={jumlahJenis} />
-    : <BarisBerkas key={u.kunci} unit={u} />);
+    : <BarisBerkas key={u.kunci} unit={u} sedang={berjalan === u.kunci} dikunci={dikunci} onUnduh={onUnduh} />);
   return (
     <section className="kt ga-card" aria-labelledby={idJudul}>
       <div className="ga-hd">
@@ -46,6 +46,9 @@ KartuSemester.propTypes = {
     baris: PropTypes.array.isRequired, belum: PropTypes.array.isRequired,
   }).isRequired,
   jumlahJenis: PropTypes.number,
+  berjalan: PropTypes.string,
+  dikunci: PropTypes.bool,
+  onUnduh: PropTypes.func,
 };
 
 export default KartuSemester;

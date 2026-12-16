@@ -1,8 +1,8 @@
 // Model satu daftar Arsip guru (rancangan guru.html, halaman Arsip): rekap kelas, rekap ekskul, dan perangkat ajar
 // disatukan menjadi "unit", disaring, lalu dikelompokkan per semester. Aturan murni, tanpa impor store atau env.
 // Backend rekap hanya memberi `tersedia` per jenis: ukuran dan tanggal diperbarui tidak ada, jadi tidak dimodelkan.
-import { JENIS_REKAP, kunciUnduhRekap } from './arsipRekap.js';
-import { JENIS_EKSKUL } from './arsipEkskul.js';
+import { JENIS_REKAP, kunciUnduhRekap, SUMBER_MAPEL } from './arsipRekap.js';
+import { JENIS_EKSKUL, SUMBER_EKSKUL_GURU } from './arsipEkskul.js';
 import { uraiArsipPerangkat } from './arsipPerangkat.js';
 
 export const PENYARING_JENIS = Object.freeze([
@@ -174,5 +174,22 @@ export function uraiJawabanArsip(jenis, badan) {
     tahun: Array.isArray(akar?.tahun_ajaran) ? akar.tahun_ajaran : [],
     dipilih: idTeks(akar?.tahun_ajaran_dipilih),
     butir: Array.isArray(akar?.data) ? akar.data : [],
+  };
+}
+
+/**
+ * Argumen `unduh` milik `useUnduhArsip` untuk satu unit rekap tersedia. `kunci` sama dengan `unit.kunci`: itu kunci
+ * pembatas unduhan (satu berjalan per akun), jadi baris yang sedang mengunduh dikenali dari kunci unitnya.
+ */
+export function parameterUnduh(unit) {
+  const sumber = unit.g === 'ekskul' ? SUMBER_EKSKUL_GURU : SUMBER_MAPEL;
+  const { butir, c: jenis } = unit;
+  return {
+    kunci: sumber.kunciUnduh(butir, jenis),
+    asal: unit.kunci,
+    judul: sumber.judulUnduh(jenis, butir),
+    jalur: sumber.jalurUnduh(butir, jenis),
+    namaCadangan: sumber.namaCadangan(jenis, butir),
+    saranHilang: sumber.saranHilang,
   };
 }
