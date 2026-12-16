@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  halamanBerikutnya, intervalJumlah, petakanDaftar, tautanNotifikasi, uraiGalatNotifikasi,
+  bolehSegarkan, gabungButir, halamanBerikutnya, intervalJumlah, petakanDaftar, tautanNotifikasi, uraiGalatNotifikasi,
 } from './dataNotifikasi.js';
 
 const BUKA = 'PERANGKAT_AJAR_BUKA_KUNCI_DIBUKA';
@@ -82,5 +82,23 @@ describe('galat dan jadwal hitungan', () => {
     assert.equal(intervalJumlah(galat(500)), 120_000);
     assert.equal(intervalJumlah(galat(429)), 120_000);
     for (const s of [401, 403, 404]) assert.equal(intervalJumlah(galat(s)), false, String(s));
+  });
+});
+
+describe('jeda server dan butir ganda', () => {
+  it('429: hitungan menunggu Retry-After, paling cepat dua menit', () => {
+    assert.equal(intervalJumlah(galat(429, { 'retry-after': '600' })), 600_000);
+    assert.equal(intervalJumlah(galat(429, { 'retry-after': '30' })), 120_000);
+  });
+
+  it('sesudah ditolak atau dibatasi, fokus dan sambung ulang tidak menembak lagi', () => {
+    for (const s of [401, 403, 404, 429]) assert.equal(bolehSegarkan(galat(s)), false, String(s));
+    assert.equal(bolehSegarkan(null), true);
+    assert.equal(bolehSegarkan(galat(500)), true);
+  });
+
+  it('butir yang tergeser ke halaman berikutnya tidak tampil dua kali', () => {
+    const halaman = [{ butir: [{ id: '3' }, { id: '2' }] }, { butir: [{ id: '2' }, { id: '1' }] }];
+    assert.deepEqual(gabungButir(halaman).map((b) => b.id), ['3', '2', '1']);
   });
 });

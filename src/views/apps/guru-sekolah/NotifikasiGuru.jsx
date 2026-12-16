@@ -7,7 +7,8 @@ import { useSelector } from 'react-redux';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
-import { tautanNotifikasi, uraiGalatNotifikasi } from 'src/apps/guru-sekolah/notifikasi/dataNotifikasi';
+import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
+import { gabungButir, tautanNotifikasi, uraiGalatNotifikasi } from 'src/apps/guru-sekolah/notifikasi/dataNotifikasi';
 import { useDaftarNotifikasi, useTandaiNotifikasi } from 'src/apps/guru-sekolah/notifikasi/useNotifikasiGuru';
 import { formatWaktu, TAB_NOTIF } from 'src/components/wali-mobile/mobileConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
@@ -56,17 +57,26 @@ const NotifikasiGuru = () => {
   const timezone = useSchoolTimezone();
   const guru = useSelector((state) => canAccessPortal(state.user, 'guru'));
   const kueri = useDaftarNotifikasi({ tab, belumSaja });
-  const { satu, semua } = useTandaiNotifikasi();
+  const { satu, semua, tandai } = useTandaiNotifikasi();
   const halaman = kueri.data?.pages ?? [];
-  const daftar = halaman.flatMap((h) => h.butir);
+  const daftar = gabungButir(halaman);
   const belumDibaca = halaman.at(-1)?.belumDibaca ?? 0;
   const galat = kueri.isError ? uraiGalatNotifikasi(kueri.error) : null;
+  const sisaJeda = useSisaJeda(galat?.detik, kueri.errorUpdatedAt);
+  const pesanGalat = galat?.detik ? galat.pesan.replace(/\d+ detik/, `${sisaJeda} detik`) : galat?.pesan;
 
   let isi;
   if (kueri.isPending && !galat) {
     isi = <span className="sk" style={{ height: 240, borderRadius: 12 }} aria-busy="true" />;
   } else if (galat && halaman.length === 0) {
-    isi = <GalatKp judul="Notifikasi belum bisa dimuat" pesan={galat.pesan} onUlang={galat.bisaCobaLagi ? () => kueri.refetch() : undefined} />;
+    isi = (
+      <GalatKp
+        judul="Notifikasi belum bisa dimuat"
+        pesan={pesanGalat}
+        onUlang={galat.bisaCobaLagi ? () => kueri.refetch() : undefined}
+        ulangDikunci={sisaJeda}
+      />
+    );
   } else if (daftar.length === 0) {
     isi = <div className="kx-ok"><b>{belumSaja ? 'Semua notifikasi sudah dibaca' : 'Belum ada notifikasi'}</b></div>;
   } else {
@@ -79,14 +89,14 @@ const NotifikasiGuru = () => {
               butir={butir}
               tujuan={tautanNotifikasi(butir, { guru })}
               timezone={timezone}
-              onBaca={(id) => satu.mutate(id)}
+              onBaca={tandai}
             />
           ))}
         </ul>
-        {galat && <p className="kx-fo" role="alert">{galat.pesan}</p>}
+        {galat && <p className="kx-fo" role="alert">{pesanGalat}</p>}
         {kueri.hasNextPage && (
           <div className="gn-kaki">
-            <button type="button" className="btn" disabled={kueri.isFetchingNextPage} onClick={() => kueri.fetchNextPage()}>
+            <button type="button" className="btn" disabled={kueri.isFetchingNextPage || sisaJeda > 0} onClick={() => kueri.fetchNextPage()}>
               {kueri.isFetchingNextPage ? 'Memuat…' : 'Muat lebih banyak'}
             </button>
           </div>

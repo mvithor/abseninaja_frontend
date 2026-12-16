@@ -41,11 +41,18 @@ export const tautanNotifikasi = (butir, { guru }) => {
   return info ? `${AKAR_GURU}/pengumuman/${info}` : null;
 };
 
+/** Butir semua halaman. Paginasi offset: notifikasi baru menggeser butir ke halaman berikutnya, jadi disaring per id. */
+export const gabungButir = (halaman) => [...new Map(halaman.flatMap((h) => h.butir).map((b) => [b.id, b])).values()];
+
+const detikJeda = (error) => {
+  const header = error?.response?.headers;
+  return detikDariRetryAfter(header?.['retry-after'] ?? header?.get?.('retry-after') ?? null);
+};
+
 export const uraiGalatNotifikasi = (error) => {
   const status = error?.response?.status;
   if (status === 429) {
-    const header = error.response.headers;
-    const detik = detikDariRetryAfter(header?.['retry-after'] ?? header?.get?.('retry-after') ?? null);
+    const detik = detikJeda(error);
     return { detik, bisaCobaLagi: true, pesan: `Terlalu banyak permintaan. Coba lagi dalam ${detik} detik.` };
   }
   if (status === 401) return { bisaCobaLagi: false, pesan: 'Sesi berakhir. Masuk kembali untuk melanjutkan.' };
@@ -54,5 +61,14 @@ export const uraiGalatNotifikasi = (error) => {
   return { bisaCobaLagi: true, pesan: 'Notifikasi belum bisa dimuat. Coba lagi beberapa saat lagi.' };
 };
 
-/** Jeda penyegaran angka lonceng. Ditolak atau rute belum ada di server: berhenti. */
-export const intervalJumlah = (error) => ([401, 403, 404].includes(error?.response?.status) ? false : JEDA_HITUNGAN_MS);
+/** Ditolak, atau rutenya belum ada di server. */
+export const ditolak = (error) => [401, 403, 404].includes(error?.response?.status);
+
+/** Jeda penyegaran angka lonceng. Ditolak: berhenti. Dibatasi: menunggu Retry-After, paling cepat jeda biasa. */
+export const intervalJumlah = (error) => {
+  if (ditolak(error)) return false;
+  return error?.response?.status === 429 ? Math.max(JEDA_HITUNGAN_MS, detikJeda(error) * 1000) : JEDA_HITUNGAN_MS;
+};
+
+/** Boleh tidaknya angka diambil ulang karena fokus, sambung ulang, atau pasang ulang. */
+export const bolehSegarkan = (error) => !ditolak(error) && error?.response?.status !== 429;

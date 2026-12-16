@@ -2,6 +2,7 @@ import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
+import { KUNCI_NOTIFIKASI } from 'src/apps/guru-sekolah/notifikasi/dataNotifikasi';
 import { kunciPengumuman, petakanDaftar, petakanRincian, tandaiDibacaDiDaftar, URL_PENGUMUMAN } from './dataPengumuman';
 
 // Galat 4xx tidak berubah dengan dicoba ulang.
@@ -39,12 +40,13 @@ export const useRincianPengumuman = (peran, id) => {
       const rincian = petakanRincian((await axiosInstance.get(`${URL_PENGUMUMAN[peran]}/${encodeURIComponent(id)}`, { signal })).data);
       // Sesi berganti selagi menunggu: jawaban ini tidak boleh menyentuh cache akun yang baru.
       if (!masihSah()) return rincian;
-      // Server sudah menandai dibaca: selaraskan daftar, dan untuk wali juga kotak masuk notifikasinya.
+      // Server sudah menandai dibaca: selaraskan daftar dan kotak masuk notifikasi peran itu.
       qc.setQueriesData({ queryKey: [...awalan, 'daftar'] }, (d) => tandaiDibacaDiDaftar(d, rincian.id));
       if (peran === 'wali') {
         qc.invalidateQueries({ queryKey: ['wali-mobile', 'notif'] });
         qc.invalidateQueries({ queryKey: ['wali-mobile', 'notif-summary'] });
       }
+      if (peran === 'guru') qc.invalidateQueries({ queryKey: [KUNCI_NOTIFIKASI] });
       return rincian;
     },
     enabled: Boolean(userId) && Boolean(id),

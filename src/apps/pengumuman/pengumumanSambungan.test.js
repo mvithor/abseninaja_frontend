@@ -116,11 +116,11 @@ describe('hook pengumuman', () => {
     assert.deepEqual(dibatalkan, []);
   });
 
-  it('rincian guru tidak menyentuh kueri wali, dan galat 4xx tidak dicoba ulang', async () => {
+  it('rincian guru menyegarkan notifikasi guru tanpa menyentuh kueri wali, dan galat 4xx tidak dicoba ulang', async () => {
     const opsi = opsiDari(m.hook.useRincianPengumuman, 'guru', 'a');
     await opsi.queryFn({});
     assert.equal(permintaan[0][0], '/api/v1/guru/pengumuman/a');
-    assert.deepEqual(dibatalkan, []);
+    assert.deepEqual(dibatalkan, ['guru-notifikasi']);
     assert.equal(opsi.retry(0, { response: { status: 404 } }), false);
     assert.equal(opsi.retry(0, { response: { status: 502 } }), true);
   });
