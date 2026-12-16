@@ -70,9 +70,10 @@ const rekapKosong = { data: { tahun_ajaran: [], tahun_ajaran_dipilih: null, data
 
 /**
  * Merender halaman Arsip beserta kartu semester dan paketnya; semua paket dibuka. `jawab(url, cfg, ke)` hanya menjawab
- * rute perangkat ajar (daftar dan unduhan); rekap kelas dan ekskul dijawab kosong dan tidak dicatat di `permintaan`.
+ * rute perangkat ajar (daftar dan unduhan); rekap kelas dan ekskul dijawab `rekap` (bawaan: kosong) dan tidak dicatat
+ * di `permintaan`, hanya di `semuaPermintaan`.
  */
-export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), userId = 'u-1' } = {}) {
+export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), userId = 'u-1', rekap = () => rekapKosong } = {}) {
   const permintaan = [];
   const semuaPermintaan = [];
   const pengamat = [];
@@ -92,7 +93,11 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
     },
     get: async (url, cfg) => {
       semuaPermintaan.push(url);
-      if (url === URL_REKAP || url === URL_EKSKUL) return rekapKosong;
+      if (url === URL_EKSKUL || url.startsWith(URL_REKAP)) {
+        const balasan = await rekap(url, cfg);
+        if (balasan instanceof Error) throw balasan;
+        return balasan;
+      }
       permintaan.push({ url, cfg });
       const hasil = await jawab(url, cfg, permintaan.length);
       if (hasil instanceof Error) throw hasil;
@@ -132,6 +137,11 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
   });
   const dokumenTampil = () => cari(paket(), 'BarisDokumen').map((d) => d.type(d.props));
   const tombol = () => cariSemua(dokumenTampil(), (e) => Boolean(e.props['data-unduh']));
+  // Tombol unduh baris rekap (kelas dan ekskul) pada kartu semester.
+  const tombolRekap = () => cari(pohon(), 'KartuSemester').flatMap((k) => cari(perluas(`kartu:${k.key}`, k), 'BarisBerkas')
+    .flatMap((b) => cariSemua(b.type(b.props), (e) => e.type === 'button')));
+  const catatan = () => cariSemua(pohon(), (e) => typeof e.props.className === 'string'
+    && e.props.className.split(' ').includes('gp-note'));
 
   return {
     permintaan,
@@ -141,6 +151,8 @@ export function pasangPerangkat(m, jawab, { queryClient = new QueryClient(), use
     paket,
     dokumenTampil,
     tombolUnduh: tombol,
+    tombolRekap,
+    catatan,
     tombolLihat: () => cariSemua(dokumenTampil(), (e) => e.props.title === 'Lihat PDF'),
     pratinjau: () => cari(pohon(), 'PdfPreviewDialog')[0].props,
     tahun: () => cari(pohon(), 'Dropdown')[0]?.props ?? null,
