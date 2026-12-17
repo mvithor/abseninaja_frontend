@@ -1,5 +1,5 @@
 // Urutan permintaan simpan absensi. Jumlahnya mengikuti jumlah jam dalam satu blok, tidak pernah jumlah murid.
-import { kelompokKirim, rencanaUbah, saringEntri, selisihServer, susunBlok } from './aturanAbsensi.js';
+import { kelompokKirim, rencanaUbah, saringEntri, saringJam, selisihServer, susunBlok } from './aturanAbsensi.js';
 
 /**
  * Kiriman pertama: satu POST untuk satu blok, hanya bila `jamIds` memang seluruh blok (`utuh`). Sisanya, dan sesudah
@@ -37,14 +37,18 @@ export const muatBlok = async (opsi) => susunBlok(opsi.jamIds, await muatDaftarJ
  * Simpan ubah. Baris SELALU dibaca ulang lebih dulu: nilai yang berubah di tempat lain tidak ditimpa tanpa
  * persetujuan, dan `sebelumnya` dikirim supaya server menolak perubahan yang terjadi di sela baca dan tulis.
  */
-export async function simpanUbah({ api, jamIds, tanggal, murid, draf, peta, konfig, keJam = (id) => jamIds.indexOf(id) + 1 }) {
-  const kini = await muatBlok({ api, jamIds, tanggal, konfig });
+export async function simpanUbah({
+  api, jamIds, tanggal, murid, draf, peta, konfig, keJam = (id) => jamIds.indexOf(id) + 1, jam = null,
+}) {
+  // `jam` terisi: hanya jam itu yang diperiksa dan ditulis. `murid` yang dikembalikan tetap seluruh blok.
+  const semua = await muatBlok({ api, jamIds, tanggal, konfig });
+  const kini = saringJam(semua, jam);
   const selisih = selisihServer(murid, kini, draf, peta, keJam);
-  if (selisih.length) return { jenis: 'selisih', murid: kini, selisih };
+  if (selisih.length) return { jenis: 'selisih', murid: semua, selisih };
   const idTerkunci = [];
   const rencana = rencanaUbah(kini, draf, peta, idTerkunci);
   if (rencana.belumAda.length) return { jenis: 'status_hilang', belumAda: rencana.belumAda };
-  if (rencana.entries.length === 0) return { jenis: 'kosong', murid: kini, terkunci: rencana.terkunci };
+  if (rencana.entries.length === 0) return { jenis: 'kosong', murid: semua, terkunci: rencana.terkunci };
   let { terkunci } = rencana;
   let ditolak = 0;
   let terkirim = 0;
@@ -64,11 +68,11 @@ export async function simpanUbah({ api, jamIds, tanggal, murid, draf, peta, konf
       });
       terkirim += 1;
     } catch (galat) {
-      throw Object.assign(galat, { sebagian: terkirim > 0, kini });
+      throw Object.assign(galat, { sebagian: terkirim > 0 });
     }
   }
   return {
-    jenis: 'tersimpan', murid: kini, terkunci, ditolak,
+    jenis: 'tersimpan', murid: semua, terkunci, ditolak,
     namaTerkunci: sebut([...namaTerkunci]), namaDitolak: sebut([...namaDitolak]),
   };
 }

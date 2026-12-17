@@ -25,10 +25,12 @@ export const alasanTanpaIsiBaru = (blok) => {
  * `baru`: id jurnal yang dibuat di layar ini per jam. `terisi`: jam yang berisi absensi menurut id-list, null bila
  * belum diketahui. `tertutup`: jam tanpa jurnal yang tidak dapat diisi lagi.
  */
-export function sasaranJurnalSesi({ blok, jamIds, jam, baru = {}, sasaran, terisi = null }) {
+export function sasaranJurnalSesi({ blok, jamIds, jam, baru = {}, sasaran, terisi = null, satu = null }) {
   if (jam) {
     const semua = jam.map((j) => ({ ...j, jurnalId: j.jurnalId ?? baru[j.id] ?? null }));
-    if (semua.every((j) => !j.jurnalId && j.bisaJurnal)) {
+    // Sesudah absensi diisi satu jam saja (`satu`), jurnal ditawarkan per jam, bukan satu kiriman blok.
+    const sempit = semua.some((j) => j.id === satu && !j.jurnalId && j.bisaJurnal);
+    if (!sempit && semua.every((j) => !j.jurnalId && j.bisaJurnal)) {
       return { daftar: [{ kunci: 'blok', ke: null, jurnalId: null, jam: semua.map((j) => j.id) }], tertutup: [], catatan: '' };
     }
     return {

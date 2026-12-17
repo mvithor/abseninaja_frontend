@@ -82,6 +82,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
   });
   const [tersimpan, setTersimpan] = useState(terisiAwal);
   const [jurnalBaru, setJurnalBaru] = useState({});
+  const [jurnalSatu, setJurnalSatu] = useState(null); // jam yang absensinya baru diisi sendirian
   const [sasaran, setSasaran] = useState(() => ({ jadwal_pelajaran_id: blok.id, apply_block: true }));
   const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisaJurnal));
   const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && jurnalKurang ? 'jurnal' : 'absensi'));
@@ -93,8 +94,11 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
 
   const absensi = useAbsensiSesi({
     api, userId, blok, tanggal, modeAwal, alasanKunci: alasan,
-    onTersimpan: (jamTertulis, semua) => {
-      if (jamTertulis) setSasaran(sasaranJurnal(jamTertulis, blok.id));
+    onTersimpan: (jamTertulis, semua, satu = null) => {
+      if (jamTertulis) {
+        setSasaran(sasaranJurnal(jamTertulis, blok.id));
+        setJurnalSatu(satu);
+      }
       if (semua && !tersimpan && !blok.jurnal_id) {
         setTab('jurnal');
         setKabar('Absensi tersimpan. Lanjutkan dengan jurnal mengajar.');
@@ -104,14 +108,15 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
     },
   });
   const tanpaMurid = modeAwal === 'masuk' && absensi.siap && absensi.murid.length === 0;
-  const terisiJam = absensi.mode === 'ubah' && absensi.siap ? [...new Set(absensi.murid.flatMap((m) => m.baris?.map((b) => b.jam) ?? []))] : null;
+  const terisiJam = absensi.mode === 'ubah' && absensi.siap ? [...new Set((absensi.muridBlok ?? absensi.murid).flatMap((m) => m.baris?.map((b) => b.jam) ?? []))] : null;
   const rencana = sasaranJurnalSesi({
-    blok, jamIds: blok.jadwal_ids, jam, baru: jurnalBaru, sasaran, terisi: terisiJam,
+    blok, jamIds: blok.jadwal_ids, jam, baru: jurnalBaru, sasaran, terisi: terisiJam, satu: jurnalSatu,
   });
   // Bawaan: sesudah 409 jurnal jam yang bentrok; selain itu jam yang belum berjurnal, supaya "Lengkapi jurnal" tidak
   // membuka jurnal jam lain.
   const tujuan = rencana.daftar.find((t) => t.kunci === pilihanSasaran)
     ?? rencana.daftar.find((t) => t.jurnalId && t.jam.some((id) => jamBentrok.includes(id)))
+    ?? rencana.daftar.find((t) => !t.jurnalId && t.jam.length === 1 && t.jam[0] === jurnalSatu)
     ?? rencana.daftar.find((t) => !t.jurnalId) ?? rencana.daftar[0] ?? null;
   const jurnalId = tujuan?.jurnalId ?? null;
   const jurnalTerbuka = rencana.daftar.some((t) => t.jurnalId)
@@ -148,7 +153,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
   // Ringkasan tidak hadir memakai baris jam yang jurnalnya dibuka, bukan jam pertama blok.
   const jamDetail = jurnalId && !jam ? jurnal.detail.data?.jadwal_pelajaran_id : null;
   const tidakHadir = tersimpan && absensi.siap && absensi.mode === 'ubah' && tujuan
-    ? tidakHadirJam(absensi.murid, jamDetail ? [jamDetail] : tujuan.jam, absensi.peta, absensi.keJam) : null;
+    ? tidakHadirJam(absensi.muridBlok ?? absensi.murid, jamDetail ? [jamDetail] : tujuan.jam, absensi.peta, absensi.keJam) : null;
 
   let isi;
   if (tab === 'absensi') {

@@ -44,19 +44,32 @@ const PanelAbsensi = ({ a }) => {
   const terkunci = bacaSaja || (masuk && Boolean(a.ditahan || !a.peta.lengkap || a.tertutupKarena));
   const keJam = a.keJam ?? ((id) => a.jamIds.indexOf(id) + 1);
   // Jam tanpa baris absensi disebut, supaya blok sebagian terisi tidak terbaca sudah lengkap.
-  const jamKosong = masuk || angka.total === 0 ? []
-    : a.jamIds.filter((id) => !a.murid.some((m) => m.baris?.some((b) => b.jam === id)));
+  const muridBlok = a.muridBlok ?? a.murid;
+  const jamKosong = masuk || muridBlok.length === 0 ? []
+    : a.jamIds.filter((id) => !muridBlok.some((m) => m.baris?.some((b) => b.jam === id)));
   // Tanpa keadaan per jam dari server, jam tanpa baris ditawarkan dan server yang memutuskan (sama dengan ponsel).
   const dapatDilengkapi = a.tanpaIsiBaru ? [] : jamKosong.filter((id) => !a.jam || a.jam.find((j) => j.id === id)?.bisaAbsensi);
   const tertutup = jamKosong.filter((id) => !dapatDilengkapi.includes(id));
   const sebagianTerisi = masuk && Boolean(a.melengkapi || a.jam?.some((j) => j.absensi));
   const daftarKe = (ids) => ids.map(keJam).join(', ');
   // Blok lebih dari satu jam: cakupan tulisan disebut sebelum disimpan, juga bila nilainya sama di semua jam.
-  const jamBerisi = masuk ? [] : a.jamIds.filter((id) => !jamKosong.includes(id));
+  const jamBerisi = masuk ? [] : a.jamIds.filter((id) => !jamKosong.includes(id) && (!a.jamPilih || id === a.jamPilih));
   const banyakJam = !masuk && a.jamIds.length > 1 && jamBerisi.length > 0;
   const akan = new Map((banyakJam ? a.akanBerubah ?? [] : []).map((x) => [String(x.id), x.ke]));
   const jamDiubah = [...new Set([...akan.values()].flat())].sort((x, y) => x - y);
   const perJamRingkas = banyakJam ? ringkasanJam(a.murid, a.draf, a.peta, jamBerisi) : null;
+
+  const pilihanJam = a.pilihanJam ?? [];
+  const adaPilihanJam = !bacaSaja && (pilihanJam.length > 1 || Boolean(a.jamPilih));
+  const labelSemua = pilihanJam.length === a.jamIds.length ? 'Seluruh blok' : masuk ? 'Semua jam kosong' : 'Semua jam terisi';
+  const tombolJam = (id, teks) => (
+    <button
+      key={id ?? 'semua'} type="button" aria-pressed={(a.jamPilih ?? null) === id}
+      disabled={(a.jamPilih ?? null) !== id && (a.mengirim || a.kotor)} onClick={() => a.gantiJam(id)}
+    >
+      {teks}
+    </button>
+  );
 
   return (
     <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
@@ -83,6 +96,19 @@ const PanelAbsensi = ({ a }) => {
       )}
       {tertutup.length > 0 && (
         <div className="gp-note mute" role="status"><p>{`Jam ke ${daftarKe(tertutup)} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
+      )}
+
+      {adaPilihanJam && (
+        <>
+          <div className="seg ia-jam" role="group" aria-label={masuk ? 'Jam yang diisi' : 'Jam yang diubah'}>
+            {tombolJam(null, labelSemua)}
+            {pilihanJam.map((id) => tombolJam(id, `Jam ke ${keJam(id)}`))}
+          </div>
+          {a.kotor && <p className="ia-ket ia-cakupan">Simpan atau batalkan perubahan dulu untuk berganti jam.</p>}
+          {masuk && a.jamPilih && !sebagianTerisi && (
+            <p className="ia-ket ia-cakupan">{`Mengisi jam ke ${keJam(a.jamPilih)} saja. Jam lain tidak ikut diisi.`}</p>
+          )}
+        </>
       )}
 
       {angka.total === 0 && <div className="kx-ok"><b>Belum ada murid</b><span>Daftar murid kelas ini kosong.</span></div>}
@@ -196,7 +222,7 @@ const PanelAbsensi = ({ a }) => {
 
       {angka.total > 0 && !bacaSaja && (
         <div className="ia-kaki">
-          {!masuk && a.kotor && (
+          {(!masuk || adaPilihanJam) && a.kotor && (
             <button type="button" className="btn-t" disabled={a.mengirim} onClick={a.batalkan}>Batalkan perubahan</button>
           )}
           {jamDiubah.length > 0 && (

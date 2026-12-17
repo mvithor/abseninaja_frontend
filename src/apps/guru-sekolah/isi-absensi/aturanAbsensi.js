@@ -226,6 +226,12 @@ export function susunBlok(jamIds, daftar) {
   return [...hasil.values()];
 }
 
+/** Daftar `susunBlok` menurut satu jam saja (koreksi satu jam, seperti ponsel); `jam` null = seluruh blok. */
+export const saringJam = (murid, jam) => (jam ? murid.flatMap((m) => {
+  const baris = m.baris.filter((b) => b.jam === jam);
+  return baris.length ? [{ ...m, statusId: baris[0].statusId, catatan: baris[0].catatan, berbedaAntarJam: false, baris }] : [];
+}) : murid);
+
 /**
  * Entri `PUT update`: hanya murid yang disentuh, ke tiap jam yang nilainya berbeda dari pilihan akhir. Satu PUT untuk
  * semua jam. Baris terkunci absensi harian tidak dikirim.
