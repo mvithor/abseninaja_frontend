@@ -79,22 +79,6 @@ const PegawaiStafEditForm = ({ stafData, handleChange, handleSubmit, handleCance
             />
           </Grid>
 
-          {/* NOTE: backend kamu minta current_password saat email berubah */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <CustomFormLabel htmlFor="current_password" sx={{ mt: 1.85 }}>
-              Password Saat Ini (wajib jika email diubah)
-            </CustomFormLabel>
-            <CustomOutlinedInput
-              id="current_password"
-              name="current_password"
-              type="password"
-              value={stafData.current_password || ""}
-              onChange={handleChange}
-              fullWidth
-              readOnly
-            />
-          </Grid>
-
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="nip" sx={{ mt: 1.85 }}>NIP</CustomFormLabel>
             <CustomOutlinedInput
