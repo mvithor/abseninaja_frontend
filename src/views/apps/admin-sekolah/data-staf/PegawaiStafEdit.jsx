@@ -7,6 +7,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PegawaiStafEditForm from "src/apps/admin-sekolah/data-staf/Edit/PegawaiStafEditForm";
 import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { tanggalKeYMD } from 'src/components/forms/pemilih/formatPemilih';
 
 const normalizeEmail = (v) => String(v || "").trim().toLowerCase();
 
@@ -127,6 +128,9 @@ const PegawaiStafEdit = () => {
       return;
     }
 
+    // Pemilih memberi Date: dikirim sebagai tanggal kalendernya. Teks tersimpan diteruskan apa adanya.
+    const { tanggal_lahir } = stafData;
+
     const payload = {
       data: {
         id: stafData.id,
@@ -134,7 +138,7 @@ const PegawaiStafEdit = () => {
         subkategori_pegawai_id: stafData.subkategori_pegawai_id || null,
         nip: stafData.nip,
         tempat_lahir: stafData.tempat_lahir,
-        tanggal_lahir: stafData.tanggal_lahir,
+        tanggal_lahir: tanggal_lahir instanceof Date ? tanggalKeYMD(tanggal_lahir) : tanggal_lahir,
         alamat: stafData.alamat,
         nomor_telepon: stafData.nomor_telepon,
         user_id: stafData.user_id,
