@@ -23,7 +23,8 @@ const render = (jadwal, uji = {}) => {
   return { pohon: () => pohon, layar };
 };
 const nama = (pohon, n) => cariSemua(pohon, (_e, x) => x === n);
-const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button');
+// Tombol pada baris jadwal; tautan Riwayat jurnal di kepala kartu diuji di riwayatJurnal.test.js.
+const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button' && teksPohon(e) !== 'Riwayat jurnal');
 
 describe('KartuJadwalDasbor', () => {
   it('tidak merender apa pun saat memuat atau server belum mendukung', () => {

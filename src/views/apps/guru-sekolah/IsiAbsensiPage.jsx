@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
@@ -31,18 +31,19 @@ import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { AKAR_GURU } from 'src/theme/admin/rute';
+import { blokRiwayat } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
+import { AKAR_GURU, RUTE_RIWAYAT_JURNAL } from 'src/theme/admin/rute';
 
-const Kepala = ({ sub = [], onKembali }) => (
+const Kepala = ({ judul = 'Isi absensi', sub = [], onKembali }) => (
   <div className="kepala">
     <div>
-      <h1 className="ju">Isi absensi</h1>
+      <h1 className="ju">{judul}</h1>
       {sub.length > 0 && <div className="kx-sub">{sub.map((t) => <span key={t}>{t}</span>)}</div>}
     </div>
     <button type="button" className="btn-s" onClick={onKembali}>Kembali</button>
   </div>
 );
-Kepala.propTypes = { sub: PropTypes.arrayOf(PropTypes.string), onKembali: PropTypes.func.isRequired };
+Kepala.propTypes = { judul: PropTypes.string, sub: PropTypes.arrayOf(PropTypes.string), onKembali: PropTypes.func.isRequired };
 
 const Bingkai = ({ children }) => (
   <HalamanKepsek judul="Isi absensi" keterangan="Absensi murid dan jurnal mengajar satu sesi">
@@ -70,7 +71,9 @@ const alasanTanpaIsian = (blok) => {
 
 const TanpaAkses = () => <Kosong judul="Akses tidak tersedia" pesan={PESAN_TANPA_AKSES} />;
 
-export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunci = '', alasanKunci }) => {
+export const LayarSesi = ({
+  blok, tanggal, userId, onMuatJadwal, onDicabut, kunci = '', alasanKunci, judul, kembaliKe = AKAR_GURU,
+}) => {
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
   const jam = jamBlok(blok);
   const terisiAwal = Boolean(blok.absensi_sudah_diisi || jam?.some((j) => j.absensi));
@@ -187,7 +190,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
   if (dicabut) {
     return (
       <Bingkai>
-        <Kepala onKembali={() => tahan.pergi(AKAR_GURU)} />
+        <Kepala judul={judul} onKembali={() => tahan.pergi(kembaliKe)} />
         <TanpaAkses />
       </Bingkai>
     );
@@ -195,7 +198,7 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
 
   return (
     <Bingkai>
-      <Kepala sub={sub} onKembali={() => tahan.pergi(AKAR_GURU)} />
+      <Kepala judul={judul} sub={sub} onKembali={() => tahan.pergi(kembaliKe)} />
       {kunci && <div className="kx-er" role="alert">{kunci}</div>}
       {!kunci && tanpaIsiBaru && <div className="gp-note mute" role="status"><p>{tanpaIsiBaru}</p></div>}
       {hakDitahan && (hakKelas.isError ? (
@@ -232,7 +235,10 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
           {tab === 'jurnal' && rencana.catatan && <p className="ia-ket">{rencana.catatan}</p>}
           {tab === 'jurnal' && jurnalTerbuka && cakupanJurnal && <p className="ia-ket">{cakupanJurnal}</p>}
           {tab === 'jurnal' && rencana.tertutup.length > 0 && (
-            <p className="ia-ket">{`Jam ke ${rencana.tertutup.join(', ')} belum berisi jurnal dan tidak dapat diisi lagi dari web. Lengkapi lewat aplikasi ponsel.`}</p>
+            <p className="ia-ket">
+              {`Jam ke ${rencana.tertutup.join(', ')} belum berisi jurnal dan tidak dapat diisi ${
+                blok.riwayat ? 'dari riwayat.' : 'lagi dari web. Lengkapi lewat aplikasi ponsel.'}`}
+            </p>
           )}
           {isi}
         </>
@@ -252,6 +258,57 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
 LayarSesi.propTypes = {
   blok: PropTypes.object.isRequired, tanggal: PropTypes.string.isRequired, userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   onMuatJadwal: PropTypes.func.isRequired, onDicabut: PropTypes.func, kunci: PropTypes.string, alasanKunci: PropTypes.func,
+  judul: PropTypes.string, kembaliKe: PropTypes.string,
+};
+
+/**
+ * Entri riwayat jurnal: rincian tiap jam butir itu dan susunan jam bloknya, lalu layar sesi yang sama. Jumlah permintaan
+ * mengikuti jumlah jam satu blok, tidak pernah jumlah baris riwayat.
+ */
+const SesiRiwayat = ({ jurnalIds, userId }) => {
+  const api = useMemo(() => buatApiIsi(axiosInstance), []);
+  const klien = useQueryClient();
+  const navigate = useNavigate();
+  const entri = useQuery({
+    ...OPSI_DATA_SESI,
+    queryKey: ['guru-riwayat-entri', userId, jurnalIds.join()],
+    queryFn: async () => {
+      const konfig = { sesiMasihSama: rekamSesi() };
+      const rinci = await Promise.all(jurnalIds.map((id) => api.jurnal(id, konfig)));
+      const roster = await api.roster(rinci[0].jadwal_pelajaran_id, rinci[0].tanggal, konfig);
+      return blokRiwayat(rinci, roster?.meta);
+    },
+  });
+
+  if (entri.data) {
+    return (
+      <LayarSesi
+        key={jurnalIds.join()} blok={entri.data.blok} tanggal={entri.data.tanggal} userId={userId}
+        judul="Ubah isian" kembaliKe={RUTE_RIWAYAT_JURNAL}
+        onMuatJadwal={() => klien.invalidateQueries({ queryKey: ['guru-riwayat-jurnal'] })}
+      />
+    );
+  }
+  let isi = (
+    <div className="gr-sk" aria-busy="true">
+      <span className="sk" style={{ height: 44, borderRadius: 12 }} />
+      <span className="sk" style={{ height: 300, borderRadius: 12 }} />
+    </div>
+  );
+  if (entri.isError) {
+    isi = absensiTanpaAkses(entri.error)
+      ? <TanpaAkses />
+      : <GalatKp judul="Jurnal belum bisa dibuka" pesan={uraiGalat(entri.error).pesan} onUlang={() => entri.refetch()} />;
+  }
+  return (
+    <Bingkai>
+      <Kepala judul="Ubah isian" onKembali={() => navigate(RUTE_RIWAYAT_JURNAL)} />
+      {isi}
+    </Bingkai>
+  );
+};
+SesiRiwayat.propTypes = {
+  jurnalIds: PropTypes.arrayOf(PropTypes.string).isRequired, userId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 };
 
 const IsiAbsensiPage = () => {
@@ -259,14 +316,17 @@ const IsiAbsensiPage = () => {
   const zona = useSchoolTimezone();
   const hariIni = hariIniDiZona(zona);
   const navigate = useNavigate();
-  const sesi = new URLSearchParams(useLocation().search).get('sesi');
+  const parameter = new URLSearchParams(useLocation().search);
+  const sesi = parameter.get('sesi');
+  const jurnalRiwayat = (parameter.get('jurnal') ?? '').split(',').filter(Boolean);
   const jadwal = useQuery({
     queryKey: kunciJadwalHariIni(userId, hariIni), queryFn: () => ambilJadwalHariIni(axiosInstance), retry: ulangiJadwal,
-    refetchOnMount: 'always',
+    refetchOnMount: 'always', enabled: jurnalRiwayat.length === 0,
   });
   const [potret, setPotret] = useState(null);
   const [dicabut, setDicabut] = useState('');
   const kembali = () => navigate(AKAR_GURU);
+  if (jurnalRiwayat.length > 0) return <SesiRiwayat key={jurnalRiwayat.join()} jurnalIds={jurnalRiwayat} userId={userId} />;
 
   const ditemukan = jadwal.data?.data?.find((b) => String(b.id) === sesi) ?? null;
   const adaRute = Array.isArray(ditemukan?.jadwal_ids);

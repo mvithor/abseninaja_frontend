@@ -339,7 +339,7 @@ const useAbsensiSesi = ({
 
   return {
     mode, data, status, peta, murid, muridBlok, jamPilih, pilihanJam, jamIds, draf, siap, kotor, mengirim, hasil, beda, bedaSelesai, selisih, bacaSaja, tertutupKarena,
-    jam, sasaran, keJam, tanpaIsiBaru: Boolean(tanpaIsiBaru), melengkapi: Boolean(jamLengkapi),
+    jam, sasaran, keJam, tanpaIsiBaru: Boolean(tanpaIsiBaru), riwayat: Boolean(blok.riwayat), melengkapi: Boolean(jamLengkapi),
     akanBerubah: mode === 'ubah' && siap ? akanDiubah(murid, draf, peta, keJam) : [],
     aksesHilang: aksesHilang || absensiTanpaAkses(data.error),
     ditahan: Boolean(data.data?.ditahan),

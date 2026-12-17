@@ -95,7 +95,7 @@ const PanelAbsensi = ({ a }) => {
         </div>
       )}
       {tertutup.length > 0 && (
-        <div className="gp-note mute" role="status"><p>{`Jam ke ${daftarKe(tertutup)} belum berisi absensi. Lengkapi lewat aplikasi ponsel.`}</p></div>
+        <div className="gp-note mute" role="status"><p>{`Jam ke ${daftarKe(tertutup)} belum berisi absensi${a.riwayat ? ' dan tidak dapat diisi dari riwayat.' : '. Lengkapi lewat aplikasi ponsel.'}`}</p></div>
       )}
 
       {adaPilihanJam && (

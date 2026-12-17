@@ -7,6 +7,7 @@ import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import { susunJadwal } from './jadwalDasbor';
+import { RUTE_RIWAYAT_JURNAL } from '../../../theme/admin/rute';
 
 const KETERANGAN_ISI = 'Pengisian absensi dilakukan lewat aplikasi ponsel.';
 
@@ -18,7 +19,10 @@ const KartuJadwalDasbor = ({ jadwal, hariIni }) => {
   const galat = jadwal.isError && !jadwal.data;
 
   return (
-    <KartuGuru id="gr-jad" ikon="cal" judul="Jadwal mengajar hari ini" sub={sub}>
+    <KartuGuru
+      id="gr-jad" ikon="cal" judul="Jadwal mengajar hari ini" sub={sub}
+      ekstra={<button type="button" className="bt" onClick={() => navigate(RUTE_RIWAYAT_JURNAL)}>Riwayat jurnal</button>}
+    >
       {galat ? (
         <GalatKp judul="Jadwal belum bisa dimuat" pesan="Jadwal mengajar gagal dimuat. Coba lagi sebentar." onUlang={() => jadwal.refetch()} />
       ) : baris.length === 0 ? (
