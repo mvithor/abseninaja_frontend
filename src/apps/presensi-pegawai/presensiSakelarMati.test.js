@@ -335,7 +335,7 @@ describe('403 fitur presensi mati memperbarui status fitur dari server', () => {
 });
 
 describe('teks pengaturan admin sesuai aturan lokasi server', () => {
-  it('menyebut penolakan bila titik diisi, dan saat sakelar mati lokasi tidak diperiksa bila kosong', () => {
+  it('menyebut penolakan bila titik diisi, dan saat sakelar mati titik kosong berarti belum dapat presensi masuk', () => {
     const data = { lintang: -6.2, bujur: 106.8, radius_m: 150, jam_kerja: null };
     const halaman = pasang(() => m.admin.default(), { user: {}, jawabKueri: () => ({ isPending: false, isError: false, data }) });
     const form = cariNama(halaman.pohon(), 'FormPengaturan');
@@ -344,7 +344,8 @@ describe('teks pengaturan admin sesuai aturan lokasi server', () => {
     assert.doesNotMatch(teks, /penanda|bukan penolakan/);
     assert.match(teks, /tanpa lokasi, dengan ketelitian lokasi lebih buruk dari 100 meter, atau di luar area sekolah ditolak/);
     assert.match(teks, /ketelitian lokasi ponsel ikut diperhitungkan/);
-    assert.match(teks, /lokasi tidak diperiksa/);
+    assert.match(teks, /Selama lintang dan bujur kosong atau belum ada jam kerja yang berlaku \(jam bawaan atau periode khusus\), pegawai belum dapat melakukan presensi masuk\./);
+    assert.doesNotMatch(teks, /lokasi tidak diperiksa/);
     // Server menerima bila (jarak dikurangi akurasi) <= radius: tidak boleh menjanjikan batas jarak mutlak.
     assert.doesNotMatch(teks, /di luar radius|di luar \S+ meter|pasti ditolak/);
     s.layar.bongkar();
