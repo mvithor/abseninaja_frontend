@@ -2,8 +2,10 @@
 // berhasil. Koordinat hanya hidup di dalam satu pemanggilan fungsi (variabel lokal): tidak masuk state, cache kueri,
 // penyimpanan peramban, atau log.
 import { ALASAN_LOKASI, bacaLokasiSekali, komputerMeja, petunjukLokasi } from './geolokasi.js';
-import { adalahBadanBerlokasi, adalahBulan, badanMasuk, tanpaLokasiSekolah } from './aturanPresensi.js';
-import { kirimMasuk, kirimPulang, kunciHariIni, kunciRiwayatSaya, pesanGalatTulis } from './apiPresensiPegawai.js';
+import { adalahBadanBerlokasi, adalahBulan, badanMasuk, tanggalTampil, tanpaLokasiSekolah } from './aturanPresensi.js';
+import {
+  PESAN_TANGGAL_BERUBAH, kirimMasuk, kirimPulang, kunciHariIni, kunciRiwayatSaya, pesanGalatTulis,
+} from './apiPresensiPegawai.js';
 import { galatSesiBerganti } from '../../utils/cacheSesi.js';
 
 /** Satu pekerjaan dalam satu waktu: klik kedua selama yang pertama berjalan dilewati (tidak terkirim dua kali). */
@@ -34,33 +36,38 @@ const klienTerikatSesi = (klien, masihSah) => (masihSah ? {
 
 /**
  * Satu pembacaan lokasi, lalu satu POST. Lokasi ditolak, tidak tersedia, habis waktu, atau tidak sah mengirim BADAN
- * KOSONG (tanpa koordinat karangan); server yang memutuskan menerima atau menolak, dan penolakan tidak diulang.
+ * TANPA KOORDINAT (tanpa koordinat karangan); server yang memutuskan menerima atau menolak, dan penolakan tidak diulang.
  * `masihSah` (dari `rekamSesi`, dicatat saat tombol ditekan) diperiksa SESUDAH lokasi kembali dan SEBELUM POST: sesi yang berganti
  * selama menunggu izin lokasi tidak mengirim presensi atas nama sesi baru.
- * `tanpaLokasi` (titik sekolah belum diatur): geolokasi tidak dibaca, badan kosong, tanpa keterangan.
- * `ulangTanpaLokasi` (hanya /pulang ke server lama): badan yang ditolak 400 MASUKAN_TIDAK_SAH dikirim sekali lagi kosong.
+ * `tanpaLokasi` (titik sekolah belum diatur): geolokasi tidak dibaca, tanpa keterangan.
+ * `tanggal` (hari yang sedang tampil): ikut dikirim; 409 TANGGAL_BERUBAH tidak diulang.
+ * Jalan mundur, satu kali dan hanya untuk 400 MASUKAN_TIDAK_SAH (ditolak sebelum apa pun tertulis): server yang belum
+ * mengenal `tanggal` dikirimi lagi tanpa `tanggal`; `ulangTanpaLokasi` (hanya /pulang ke server lama) mengirim badan kosong.
  * @returns {Promise<{ data: object, alasanTanpaLokasi: string|null }>} galat membawa `lokasi: { alasan, akurasi }` milik
  * permintaan yang ditolak
  */
-async function kirimBerlokasi(kirim, { geo, masihSah, tanpaLokasi = false, ulangTanpaLokasi = false }) {
+async function kirimBerlokasi(kirim, { geo, masihSah, tanpaLokasi = false, ulangTanpaLokasi = false, tanggal = null }) {
   const lokasi = tanpaLokasi ? null : await bacaLokasiSekali(geo);
   if (masihSah && !masihSah()) throw galatSesiBerganti();
   const badan = lokasi?.ada ? badanMasuk(lokasi.koordinat) : {};
   const alasanTanpaLokasi = !lokasi || adalahBadanBerlokasi(badan) ? null : (lokasi.ada ? ALASAN_LOKASI.TIDAK_TERSEDIA : lokasi.alasan);
+  const cadangan = tanggal ? badan : (ulangTanpaLokasi && adalahBadanBerlokasi(badan) ? {} : null);
   try {
-    return { data: await kirim(badan), alasanTanpaLokasi };
+    return { data: await kirim(tanggal ? { ...badan, tanggal } : badan), alasanTanpaLokasi };
   } catch (galat) {
     const badanDitolak = galat?.response?.status === 400 && galat.response.data?.kode === 'MASUKAN_TIDAK_SAH';
-    if (!ulangTanpaLokasi || !badanDitolak || !adalahBadanBerlokasi(badan)) {
+    if (!cadangan || !badanDitolak) {
       galat.lokasi = { alasan: alasanTanpaLokasi, akurasi: badan.akurasi ?? null };
       throw galat;
     }
   }
   if (masihSah && !masihSah()) throw galatSesiBerganti();
+  // Keterangan lokasi mengikuti badan yang benar-benar dikirim kedua kalinya.
+  const alasan = cadangan === badan ? alasanTanpaLokasi : null;
   try {
-    return { data: await kirim({}), alasanTanpaLokasi: null };
+    return { data: await kirim(cadangan), alasanTanpaLokasi: alasan };
   } catch (galat) {
-    galat.lokasi = { alasan: null, akurasi: null };
+    galat.lokasi = { alasan, akurasi: cadangan.akurasi ?? null };
     throw galat;
   }
 }
@@ -71,7 +78,9 @@ const serverLama = (hariIni) => Boolean(hariIni) && hariIni.boleh_pulang === und
 /** `hariIni`: jawaban hari-ini di layar, penentu perlu tidaknya lokasi dibaca. */
 export async function presensiMasuk({ klien, geo, masihSah, hariIni }) {
   const terikat = klienTerikatSesi(klien, masihSah);
-  return kirimBerlokasi((badan) => kirimMasuk(terikat, badan), { geo, masihSah, tanpaLokasi: tanpaLokasiSekolah(hariIni) });
+  return kirimBerlokasi((badan) => kirimMasuk(terikat, badan), {
+    geo, masihSah, tanpaLokasi: tanpaLokasiSekolah(hariIni), tanggal: tanggalTampil(hariIni),
+  });
 }
 
 /** `hariIni` juga penentu server lama (menolak badan apa pun di /pulang). */
@@ -79,12 +88,14 @@ export async function presensiPulang({ klien, geo, masihSah, hariIni }) {
   const terikat = klienTerikatSesi(klien, masihSah);
   return kirimBerlokasi((badan) => kirimPulang(terikat, badan), {
     geo, masihSah, tanpaLokasi: tanpaLokasiSekolah(hariIni), ulangTanpaLokasi: serverLama(hariIni),
+    tanggal: tanggalTampil(hariIni),
   });
 }
 
 /** Teks galat Masuk atau Pulang: pesan server, lalu arahan bila penolakannya soal lokasi. */
-export const teksGalatPresensi = (galat, info, meja = komputerMeja()) => (
-  [pesanGalatTulis(info), petunjukLokasi(info.kode, { ...galat?.lokasi, meja })].filter(Boolean).join(' ')
+export const teksGalatPresensi = (galat, info, meja = komputerMeja()) => (info.kode === 'TANGGAL_BERUBAH'
+  ? PESAN_TANGGAL_BERUBAH
+  : [pesanGalatTulis(info), petunjukLokasi(info.kode, { ...galat?.lokasi, meja })].filter(Boolean).join(' ')
 );
 
 /**

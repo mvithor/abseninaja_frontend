@@ -62,12 +62,12 @@ const geoTercatat = () => {
 
 describe('titik sekolah belum diatur: web tidak meminta izin lokasi', () => {
   for (const [nama, kirim] of [['Masuk', presensiMasuk], ['Pulang', presensiPulang]]) {
-    it(`${nama}: lokasi_sekolah_diatur false: geolokasi tidak dibaca, badan kosong, tanpa keterangan lokasi`, async () => {
+    it(`${nama}: lokasi_sekolah_diatur false: geolokasi tidak dibaca, badan tanpa koordinat, tanpa keterangan lokasi`, async () => {
       const k = catat();
       const geo = geoTercatat();
       const hasil = await kirim({ klien: k.klien, geo, hariIni: { ...HARI, lokasi_sekolah_diatur: false, boleh_pulang: true } });
       assert.equal(geo.dibaca, 0);
-      assert.deepEqual(k.permintaan.map((p) => p.badan), [{}]);
+      assert.deepEqual(k.permintaan.map((p) => p.badan), [{ tanggal: HARI.tanggal }]);
       assert.equal(hasil.alasanTanpaLokasi, null);
     });
 
@@ -77,7 +77,8 @@ describe('titik sekolah belum diatur: web tidak meminta izin lokasi', () => {
         const geo = geoTercatat();
         await kirim({ klien: k.klien, geo, hariIni });
         assert.equal(geo.dibaca, 1);
-        assert.deepEqual(k.permintaan[0].badan, { lintang: -6.2, bujur: 106.8, akurasi: 9 });
+        const tanggal = hariIni?.lokasi_sekolah_diatur === true ? { tanggal: HARI.tanggal } : {};
+        assert.deepEqual(k.permintaan[0].badan, { lintang: -6.2, bujur: 106.8, akurasi: 9, ...tanggal });
       }
     });
   }
