@@ -16,7 +16,7 @@ before(async () => {
   });
 });
 
-const tambahGuru = (...pilihan) => {
+const kirimGuru = (pilihan = [], isian = {}) => {
   const terkirim = [];
   globalThis.__uji = {
     queryClient: { invalidateQueries: () => {} },
@@ -25,10 +25,15 @@ const tambahGuru = (...pilihan) => {
     useMutation: () => ({ mutate: (isi) => terkirim.push(JSON.parse(JSON.stringify(isi))), isPending: false }),
   };
   const layar = renderDangkal(m.tambah.default, { setSuccess: () => {}, setError: () => {} });
+  Object.entries(isian).forEach(([name, value]) => {
+    cariSemua(layar.render(), (el) => el.props.name === name)[0].props.onChange({ target: { name, value } });
+  });
   pilihan.forEach((pilih) => cariNama(layar.render(), 'PemilihTanggal').props.onChange(pilih));
   cariSemua(layar.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
-  return terkirim[0].tanggal_lahir;
+  return terkirim[0];
 };
+
+const tambahGuru = (...pilihan) => kirimGuru(pilihan).tanggal_lahir;
 
 describe('tanggal lahir guru baru di WIB', () => {
   it('tanggal pilihan admin dikirim tanpa bergeser', () => {
@@ -39,5 +44,16 @@ describe('tanggal lahir guru baru di WIB', () => {
     assert.equal(tambahGuru(), null);
     assert.equal(tambahGuru(new Date(1990, 4, 5), null), null);
     assert.equal(tambahGuru(new Date(NaN)), null);
+  });
+});
+
+describe('subkategori guru baru', () => {
+  it('tidak dipilih dikirim null (skema server menolak teks kosong)', () => {
+    assert.equal(kirimGuru().subkategori_pegawai_id, null);
+    assert.equal(kirimGuru([], { kategori_pegawai_id: 2 }).subkategori_pegawai_id, null);
+  });
+
+  it('yang dipilih dikirim apa adanya', () => {
+    assert.equal(kirimGuru([], { kategori_pegawai_id: 2, subkategori_pegawai_id: 7 }).subkategori_pegawai_id, 7);
   });
 });

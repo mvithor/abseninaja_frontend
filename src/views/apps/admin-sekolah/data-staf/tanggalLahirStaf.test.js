@@ -43,13 +43,18 @@ const ubahStaf = (tersimpan, pilih) => {
   return terkirim[0].data.tanggal_lahir;
 };
 
-const tambahStaf = (...pilihan) => {
+const kirimStaf = (pilihan = [], isian = {}) => {
   const terkirim = pasangUji(() => ({ data: [], isError: false, refetch: () => {} }));
   const layar = renderDangkal(m.tambah.default, { setSuccess: () => {}, setError: () => {} });
+  Object.entries(isian).forEach(([name, value]) => {
+    cariSemua(layar.render(), (el) => el.props.name === name)[0].props.onChange({ target: { name, value } });
+  });
   pilihan.forEach((pilih) => cariNama(layar.render(), 'PemilihTanggal').props.onChange(pilih));
   cariSemua(layar.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
-  return terkirim[0].tanggal_lahir;
+  return terkirim[0];
 };
+
+const tambahStaf = (...pilihan) => kirimStaf(pilihan).tanggal_lahir;
 
 describe('tanggal lahir staf di WIB', () => {
   it('ubah: tanggal pilihan admin dikirim tanpa bergeser', () => {
@@ -74,5 +79,16 @@ describe('tanggal lahir staf di WIB', () => {
     assert.equal(tambahStaf(), null);
     assert.equal(tambahStaf(new Date(1990, 4, 5), null), null);
     assert.equal(tambahStaf(new Date(NaN)), null);
+  });
+});
+
+describe('subkategori staf baru', () => {
+  it('tidak dipilih dikirim null (skema server menolak teks kosong)', () => {
+    assert.equal(kirimStaf().subkategori_pegawai_id, null);
+    assert.equal(kirimStaf([], { kategori_pegawai_id: 2 }).subkategori_pegawai_id, null);
+  });
+
+  it('yang dipilih dikirim apa adanya', () => {
+    assert.equal(kirimStaf([], { kategori_pegawai_id: 2, subkategori_pegawai_id: 7 }).subkategori_pegawai_id, 7);
   });
 });
