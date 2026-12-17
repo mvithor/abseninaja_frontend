@@ -25,7 +25,8 @@ import { PESAN_FITUR_MATI } from './aturanPresensi';
  *
  * Sesudah muat ulang halaman, larik tersimpan yang tanpa presensi belum boleh memblokir, tetapi halaman juga belum dipasang
  * selama GET konteks pertama berjalan, supaya tidak ada bacaan yang pasti ditolak. Konteks gagal, luring, atau tanpa larik:
- * halaman dipasang seperti biasa.
+ * halaman dipasang seperti biasa. Hanya pengambilan PERTAMA yang ditunggu: kueri gagal tanpa data kembali `pending` saat
+ * diambil lagi (mis. disegarkan oleh 403 fitur mati dari halaman), dan melepas halaman di situ membuatnya berputar.
  *
  * Status fitur dibaca dari GET konteks (`useKonteks`, segar 60 detik). Panel memberi tombol "Muat ulang status" yang memakai
  * kueri konteks yang sama (permintaan yang sedang berjalan dipakai bersama, bukan GET baru). Status dinyatakan "sudah diperbarui"
@@ -51,10 +52,12 @@ export default function GerbangFiturPresensi({ portalAsal, children }) {
     queryKey: kunciKonteks(user?.userId, user?.accessToken),
     queryFn: () => ambilKonteks(axiosInstance, user?.accessToken, user?.userId),
     enabled: false,
+    // Sama dengan useKonteks: opsi pengamat ini ikut berlaku pada kueri bersama.
+    retry: false,
   });
   const larikKonteks = konteks.data?.fiturAktif;
   const menunggu = terakhirMati && (
-    (konteks.status === 'pending' && konteks.fetchStatus !== 'paused')
+    (konteks.status === 'pending' && !konteks.isFetched && konteks.fetchStatus !== 'paused')
     // Jawaban sudah tiba tetapi state sesi belum menerimanya.
     || (Array.isArray(larikKonteks) && !larikKonteks.includes(KUNCI_FITUR_PRESENSI_PEGAWAI))
   );

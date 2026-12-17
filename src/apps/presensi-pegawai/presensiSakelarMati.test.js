@@ -7,6 +7,7 @@ import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-qu
 import { presensiMasuk, presensiPulang } from './alurPresensi.js';
 import { aksiPresensi, teksTombolPresensi } from '../guru-sekolah/dasbor/presensiDasbor.js';
 import { buatKlienKueri } from '../../utils/klienKueri.js';
+import { opsiRekap } from './kueriPresensi.js';
 import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 
 const PESAN_MATI = 'Fitur Presensi Pegawai belum diaktifkan untuk sekolah ini.';
@@ -215,6 +216,81 @@ describe('gerbang rute sesudah muat ulang halaman', () => {
     });
   }
 
+});
+
+describe('konteks gagal sementara rute presensi menjawab 403: tidak berputar', () => {
+  const ANAK = 'isi-halaman';
+  const lama = { ...SEKOLAH, userId: 7, accessToken: null, role: 'pegawai', fiturAktif: [], fiturAktifDiketahui: false };
+  const jeda = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+  /** Gerbang asli, pengamat konteks layout (useKonteks), dan halaman yang dipasang/dilepas mengikuti keluaran gerbang. */
+  const jalankan = async (portalAsal) => {
+    const qc = buatKlienKueri();
+    klien.push(qc);
+    const hitung = { konteks: 0, halaman: 0, pasang: 0, lepas: 0 };
+    const server = {
+      get: async () => { hitung.halaman += 1; await jeda(5); throw galatMati(); },
+    };
+    let pengamatGerbang = null;
+    let pengamatLayout = null;
+    let opsiGerbang = null;
+    globalThis.__uji = {
+      queryClient: qc,
+      state: { user: lama },
+      useQuery: (opsi) => {
+        opsiGerbang = opsi;
+        pengamatLayout ??= new QueryObserver(qc, {
+          queryKey: opsi.queryKey,
+          queryFn: async () => { hitung.konteks += 1; await jeda(5); throw galatHttp(500, {}); },
+          retry: false,
+          staleTime: 60_000,
+        });
+        pengamatGerbang ??= new QueryObserver(qc, opsi);
+        return pengamatGerbang.getCurrentResult();
+      },
+    };
+    const layar = renderDangkal((p) => m.gerbang.default(p), { portalAsal, children: ANAK });
+    let lepasHalaman = null;
+    let selesai = false;
+    const selaraskan = () => {
+      if (selesai) return;
+      const terpasang = layar.render() === ANAK;
+      if (terpasang && !lepasHalaman) {
+        hitung.pasang += 1;
+        // Diisi dulu: berlangganan memicu peristiwa cache yang memanggil fungsi ini lagi.
+        lepasHalaman = () => {};
+        lepasHalaman = new QueryObserver(qc, opsiRekap(server, 7, '2026-12-17')).subscribe(() => {});
+      } else if (!terpasang && lepasHalaman) {
+        hitung.lepas += 1;
+        lepasHalaman();
+        lepasHalaman = null;
+      }
+    };
+    const lepasCache = qc.getQueryCache().subscribe(() => queueMicrotask(selaraskan));
+    const lepasGerbang = pengamatGerbang.subscribe(() => {});
+    const lepasLayout = pengamatLayout.subscribe(() => {});
+    await jeda(250);
+    selesai = true;
+    lepasCache();
+    lepasHalaman?.();
+    lepasGerbang();
+    lepasLayout();
+    layar.bongkar();
+    return { hitung, opsiGerbang };
+  };
+
+  for (const portal of ['presensi-pegawai', 'kepala-sekolah']) {
+    it(`${portal}: halaman tidak dilepas, permintaan terbatas`, async () => {
+      const { hitung } = await jalankan(portal);
+      // Satu GET konteks pertama dan satu penyegaran sesudah 403; halaman dibaca sekali.
+      assert.deepEqual(hitung, { konteks: 2, halaman: 1, pasang: 1, lepas: 0 });
+    });
+  }
+
+  it('pengamat gerbang tidak menimpa `retry: false` milik kueri konteks', async () => {
+    const { opsiGerbang } = await jalankan('kepala-sekolah');
+    assert.equal(opsiGerbang.retry, false);
+  });
 });
 
 describe('403 fitur presensi mati memperbarui status fitur dari server', () => {
