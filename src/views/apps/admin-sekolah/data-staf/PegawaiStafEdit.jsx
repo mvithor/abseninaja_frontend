@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import axiosInstance from "src/utils/axiosInstance";
@@ -9,8 +9,6 @@ import PegawaiStafEditForm from "src/apps/admin-sekolah/data-staf/Edit/PegawaiSt
 import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import { tanggalKeYMD } from 'src/components/forms/pemilih/formatPemilih';
 
-const normalizeEmail = (v) => String(v || "").trim().toLowerCase();
-
 const fetchPegawaiStafById = async (id) => {
   try {
     const response = await axiosInstance.get(`/api/v1/admin-sekolah/pegawai/${id}`);
@@ -20,7 +18,6 @@ const fetchPegawaiStafById = async (id) => {
       ...stafData,
       name: stafData?.AkunPegawai?.name || "",
       email: stafData?.AkunPegawai?.email || "",
-      current_password: "", // hanya untuk input FE
     };
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
@@ -38,7 +35,6 @@ const PegawaiStafEdit = () => {
   const [stafData, setStafData] = useState({
     name: '',
     email: '',
-    current_password: '',
     nip: '',
     tempat_lahir: '',
     tanggal_lahir: null,
@@ -48,7 +44,6 @@ const PegawaiStafEdit = () => {
     subkategori_pegawai_id: ''
   });
 
-  const [originalData, setOriginalData] = useState(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading: isFetching, isError, error: queryError } = useQuery({
@@ -59,34 +54,14 @@ const PegawaiStafEdit = () => {
   useEffect(() => {
     if (data) {
       setStafData(data);
-      setOriginalData(data);
     }
   }, [data]);
-
-  const isEmailChanged = useMemo(() => {
-    if (!originalData) return false;
-    return normalizeEmail(stafData.email) !== normalizeEmail(originalData.email);
-  }, [stafData.email, originalData]);
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
       return await axiosInstance.put(`/api/v1/admin-sekolah/pegawai/${id}`, payload);
     },
     onSuccess: (response) => {
-      const updated = response.data.data;
-      setStafData({
-        ...updated,
-        name: updated?.AkunPegawai?.name || stafData.name,
-        email: updated?.AkunPegawai?.email || stafData.email,
-        current_password: "",
-      });
-      setOriginalData({
-        ...updated,
-        name: updated?.AkunPegawai?.name || stafData.name,
-        email: updated?.AkunPegawai?.email || stafData.email,
-        current_password: "",
-      });
-
       setSuccess(response.data.msg || 'Pegawai staf berhasil diperbarui.');
       queryClient.invalidateQueries({ queryKey: ['PegawaiStaf'] });
       // Kategori pegawai dapat diubah di sini, jadi jumlah guru ikut berubah.
@@ -121,13 +96,6 @@ const PegawaiStafEdit = () => {
     event.preventDefault();
     if (!stafData) return;
 
-    // backend kamu: kalau email berubah → wajib current_password
-    if (isEmailChanged && !String(stafData.current_password || '').trim()) {
-      setError("Password saat ini diperlukan untuk mengubah email.");
-      setTimeout(() => setError(''), 3000);
-      return;
-    }
-
     // Pemilih memberi Date: dikirim sebagai tanggal kalendernya. Teks tersimpan diteruskan apa adanya.
     const { tanggal_lahir } = stafData;
 
@@ -146,7 +114,6 @@ const PegawaiStafEdit = () => {
         User: {
           name: stafData.name,
           email: stafData.email,
-          ...(isEmailChanged ? { current_password: stafData.current_password } : null),
         },
       },
     };
