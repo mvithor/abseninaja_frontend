@@ -43,13 +43,18 @@ const Rincian = ({ rincian }) => (
 );
 Rincian.propTypes = { rincian: PropTypes.object.isRequired };
 
-export const IsiRiwayat = ({ bulan, daftar, hariIni, zona, dipilih, onPilih, jabatan }) => {
-  const b = bulanPresensi(bulan, daftar, hariIni, zona);
+export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipilih, onPilih, jabatan }) => {
+  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
+  // Tidak ada hari yang dinilai karena presensi belum dicatat: tanpa angka, bukan nol.
+  const tanpaAngka = Boolean(b.keterangan) && b.ringkas.hari === 0;
   const terpilih = tanggalTerpilih(b.sel, dipilih, hariIni);
   const rincian = terpilih && rincianHari(terpilih, daftar.find((x) => x.tanggal === terpilih), { zona, hariIni, jabatan });
   return (
     <>
-      <div className="ps-sm"><span><b>{b.ringkas.hadirTotal}</b> dari {b.ringkas.hari} hari sekolah hadir</span></div>
+      <div className="ps-sm">
+        {!tanpaAngka && <span><b>{b.ringkas.hadirTotal}</b> dari {b.ringkas.hari} hari sekolah hadir</span>}
+        {b.keterangan && <span>{b.keterangan}</span>}
+      </div>
       <span className="pm-pb"><i className="a" style={{ width: `${b.persen}%` }} /></span>
       <div className="gr-cal ps-cal">
         <ul className="wd">{HARI_PEKAN.map((h) => <li key={h}>{h}</li>)}</ul>
@@ -80,7 +85,7 @@ export const IsiRiwayat = ({ bulan, daftar, hariIni, zona, dipilih, onPilih, jab
       </div>
       <ul className="ps-cn">
         {CACAH.map(([kunci, teks, ikon]) => (
-          <li key={kunci}><b>{b.ringkas[kunci]}</b><span className="l"><IkonGuru nama={ikon} s={16} w={2} />{teks}</span></li>
+          <li key={kunci}><b>{tanpaAngka ? '-' : b.ringkas[kunci]}</b><span className="l"><IkonGuru nama={ikon} s={16} w={2} />{teks}</span></li>
         ))}
       </ul>
       {rincian && <Rincian rincian={rincian} />}
@@ -88,7 +93,7 @@ export const IsiRiwayat = ({ bulan, daftar, hariIni, zona, dipilih, onPilih, jab
   );
 };
 IsiRiwayat.propTypes = {
-  bulan: PropTypes.string.isRequired, daftar: PropTypes.array.isRequired, hariIni: PropTypes.string.isRequired,
+  bulan: PropTypes.string.isRequired, daftar: PropTypes.array.isRequired, presensiMulai: PropTypes.string, hariIni: PropTypes.string.isRequired,
   zona: PropTypes.string.isRequired, dipilih: PropTypes.string, onPilih: PropTypes.func.isRequired, jabatan: PropTypes.string.isRequired,
 };
 
@@ -108,7 +113,7 @@ const KartuRiwayat = ({ riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipil
   } else {
     isi = (
       <IsiRiwayat
-        bulan={bulan} daftar={riwayat.data.daftar} hariIni={hariIni} zona={riwayat.data.zona || zona}
+        bulan={bulan} daftar={riwayat.data.daftar} presensiMulai={riwayat.data.presensi_mulai} hariIni={hariIni} zona={riwayat.data.zona || zona}
         dipilih={dipilih} onPilih={onPilih} jabatan={jabatan}
       />
     );

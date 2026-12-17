@@ -3,6 +3,7 @@
 import {
   aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, tanpaLokasiSekolah, teksTerlambat,
 } from '../../presensi-pegawai/aturanPresensi.js';
+import { keteranganPresensiMulai, sebelumPresensiMulai } from '../../presensi-pegawai/presensiMulai.js';
 import { formatTanggal, geserHari } from '../../agenda-akademik/aturanAgenda.js';
 
 export const sapaanWaktu = (zona = 'Asia/Jakarta', sekarang = new Date()) => {
@@ -85,8 +86,9 @@ const LABEL_KELAS = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', saki
 /**
  * Kalender bulan `bulan` (YYYY-MM), kolom pertama Senin. Hari sesudah `hariIni` berstatus depan; hari lampau tanpa
  * catatan dianggap belum presensi. Ringkasan menghitung hari sekolah yang sudah berlalu (bukan libur, bukan hari depan).
+ * Hari tanpa catatan sebelum `presensiMulai` tidak dinilai: petaknya seperti hari depan, dan `keterangan` menjelaskannya.
  */
-export function kalenderPresensi(bulan, daftar, hariIni, zona) {
+export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
   const peta = new Map((Array.isArray(daftar) ? daftar : []).map((baris) => [baris.tanggal, baris]));
   const pertama = `${bulan}-01`;
   const [tahun, nomor] = bulan.split('-').map(Number);
@@ -103,6 +105,9 @@ export function kalenderPresensi(bulan, daftar, hariIni, zona) {
     if (tanggal > hariIni) {
       kelas = 'depan';
       label = `${nama}: belum berlangsung`;
+    } else if (!baris && sebelumPresensiMulai(tanggal, presensiMulai)) {
+      kelas = 'depan';
+      label = `${nama}: presensi belum dicatat`;
     } else if (baris?.status === 'LIBUR') {
       kelas = 'libur';
       label = `${nama}: libur`;
@@ -120,5 +125,6 @@ export function kalenderPresensi(bulan, daftar, hariIni, zona) {
   ringkas.hadirTotal = ringkas.hadir + ringkas.terlambat;
   return {
     kosongAwal, sel, ringkas, persen: ringkas.hari ? Math.round((ringkas.hadirTotal / ringkas.hari) * 100) : 0,
+    keterangan: keteranganPresensiMulai(presensiMulai, pertama),
   };
 }

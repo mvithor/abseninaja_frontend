@@ -10,6 +10,7 @@ import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
 import { PESAN_FITUR_MATI } from 'src/apps/presensi-pegawai/aturanPresensi';
+import { keteranganPresensiMulai } from 'src/apps/presensi-pegawai/presensiMulai';
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
 import CatatanPemantauan from 'src/apps/presensi-pegawai/CatatanPemantauan';
 import DaftarRiwayat from 'src/apps/presensi-pegawai/DaftarRiwayat';
@@ -24,6 +25,7 @@ const RiwayatPresensi = () => {
   const [bulan, setBulan] = useState(bulanIni);
   const kueri = useQuery(opsiRiwayatSaya(axiosInstance, userId, bulan));
   const zona = kueri.data?.zona || zonaToken;
+  const sebelumDicatat = keteranganPresensiMulai(kueri.data?.presensi_mulai, `${bulan}-01`);
 
   let isi;
   if (kueri.isPending) {
@@ -41,7 +43,7 @@ const RiwayatPresensi = () => {
   } else if (kueri.data.daftar.length === 0) {
     isi = (
       <KartuPresensi component="div" role="status">
-        <Typography variant="body2" color="text.secondary">Belum ada catatan presensi pada bulan ini.</Typography>
+        <Typography variant="body2" color="text.secondary">{sebelumDicatat ?? 'Belum ada catatan presensi pada bulan ini.'}</Typography>
       </KartuPresensi>
     );
   } else {
@@ -54,6 +56,7 @@ const RiwayatPresensi = () => {
         <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Riwayat</Typography>
           <CatatanPemantauan sx={{ mt: 1 }} />
+          {sebelumDicatat && kueri.data.daftar.length > 0 && <CatatanPemantauan teks={sebelumDicatat} sx={{ mt: 1 }} />}
         </Box>
         <PemilihBulan bulan={bulan} bulanMaks={bulanIni} onUbah={setBulan} />
         <Box aria-busy={kueri.isFetching}>{isi}</Box>

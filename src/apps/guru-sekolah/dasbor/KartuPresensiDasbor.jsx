@@ -46,12 +46,13 @@ const Kalender = ({ riwayat, hariIni, zona, onRiwayat }) => {
       </div>
     );
   }
-  const k = kalenderPresensi(bulan, riwayat.data?.daftar, hariIni, zona);
+  const k = kalenderPresensi(bulan, riwayat.data?.daftar, hariIni, zona, riwayat.data?.presensi_mulai);
+  const tanpaAngka = Boolean(k.keterangan) && k.ringkas.hari === 0;
   return (
     <>
       <div className="mh">
         {judul}
-        <span className="smr"><b>{k.ringkas.hadirTotal}</b> dari {k.ringkas.hari} hari sekolah hadir</span>
+        {!tanpaAngka && <span className="smr"><b>{k.ringkas.hadirTotal}</b> dari {k.ringkas.hari} hari sekolah hadir</span>}
       </div>
       <span className="pm-pb"><i className="a" style={{ width: `${k.persen}%` }} /></span>
       <div className="gr-cal">
@@ -68,9 +69,10 @@ const Kalender = ({ riwayat, hariIni, zona, onRiwayat }) => {
       </div>
       <ul className="gr-lg2">
         {LEGENDA.map(([kunci, teks]) => (
-          <li key={kunci}><b>{k.ringkas[kunci]}</b><span className="l"><span className="ic"><IkonGuru nama={IKON_LEGENDA[kunci]} s={16} w={2} /></span>{teks}</span></li>
+          <li key={kunci}><b>{tanpaAngka ? '-' : k.ringkas[kunci]}</b><span className="l"><span className="ic"><IkonGuru nama={IKON_LEGENDA[kunci]} s={16} w={2} /></span>{teks}</span></li>
         ))}
       </ul>
+      {k.keterangan && <p className="note">{k.keterangan}</p>}
       <button type="button" className="kx-lk" onClick={onRiwayat}>Lihat riwayat presensi</button>
     </>
   );

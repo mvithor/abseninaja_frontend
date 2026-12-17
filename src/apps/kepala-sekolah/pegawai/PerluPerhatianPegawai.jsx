@@ -12,6 +12,7 @@ import { inisialNama } from '../../admin-sekolah/sesi/aturan.js';
 import { opsiTerlambat } from '../../presensi-pegawai/kueriPresensi.js';
 import { cakupanBacaPresensi } from '../../presensi-pegawai/tenggatPresensi.js';
 import useSisaTenggatPresensi from '../../presensi-pegawai/useSisaTenggatPresensi.js';
+import { keteranganPresensiMulai } from '../../presensi-pegawai/presensiMulai.js';
 import { useArahkanBilaTerlarang } from '../usePenggunaKepsek.js';
 import { susunPerhatian, susunTerlambat } from './aturanPegawai.js';
 
@@ -37,6 +38,8 @@ const PerluPerhatianPegawai = ({
   const gagal = terlambat.isError && !terlambat.error?.info?.tanpaAkses;
   const baris = susunPerhatian(daftar, susunTerlambat(terlambat.data));
   const lampau = Boolean(tanggal && hariIni && tanggal !== hariIni);
+  // Jendela terlambat yang sebagian sebelum presensi pertama sekolah dijelaskan di keterangan kartu.
+  const sebagian = keteranganPresensiMulai(terlambat.data?.presensi_mulai, terlambat.data?.dari);
   return (
     <section className="kt ph-in pg-card">
       <div className="kx-hd">
@@ -46,6 +49,7 @@ const PerluPerhatianPegawai = ({
             {lampau
               ? 'Belum presensi pada tanggal ini. Terlambat berulang selalu menghitung 14 hari terakhir sampai hari ini.'
               : 'Belum presensi hari ini, atau terlambat berulang.'}
+            {sebagian && ` ${sebagian}`}
           </p>
         </div>
       </div>
