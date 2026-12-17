@@ -4,6 +4,10 @@
 export const jalurPengguna = (userId) => `/api/v1/admin-sekolah/users/${userId}`;
 export const jalurSandiPengguna = (userId) => `${jalurPengguna(userId)}/sandi`;
 
+// Super admin: admin satu sekolah.
+export const jalurAdminSekolah = (sekolahId) => `/api/v1/super-admin/sekolah/${sekolahId}/admin`;
+export const jalurSandiAdminSekolah = (sekolahId, userId) => `${jalurAdminSekolah(sekolahId)}/${userId}/sandi`;
+
 /** Badan PUT /users/:id: hanya nama dan email. Tanpa kunci password, supaya sandi akun tidak ikut berubah. */
 export const badanUbahPengguna = ({ name, email }) => ({
   name: String(name ?? '').trim(),

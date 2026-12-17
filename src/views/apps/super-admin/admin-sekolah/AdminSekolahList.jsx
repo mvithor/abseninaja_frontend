@@ -9,6 +9,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import AdminSekolahTable from "src/apps/super-admin/admin-sekolah/List/AdminSekolahTable";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogSandiAdminSekolah from "src/apps/super-admin/admin-sekolah/DialogSandiAdminSekolah";
 
 const fetchAdminSekolah = async () => {
     try {
@@ -26,6 +27,8 @@ const AdminSekolahList = () => {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState("");
+    const [sekolahSandi, setSekolahSandi] = useState(null);
+    const [success, setSuccess] = useState("");
     const navigate = useNavigate();
 
     const { data: admin = [], isLoading, isError, error: queryError } = useQuery({
@@ -56,9 +59,16 @@ const AdminSekolahList = () => {
         navigate(`/dashboard/super-admin/manajemen-sekolah/tambah-admin/${sekolah_id}`);
     };
 
+    const handleSandiBerhasil = (pesan) => {
+        setSekolahSandi(null);
+        setSuccess(pesan);
+        setTimeout(() => setSuccess(''), 4000);
+    };
+
     return (
         <PageContainer title="Admin Sekolah" description="Admin Sekolah">
             <ParentCard title="Admin Sekolah">
+            <Alerts success={success} />
             <Box
                     sx={{
                         display: 'flex',
@@ -84,11 +94,13 @@ const AdminSekolahList = () => {
                     handleChangePage={handleChangePage}
                     handleChangeRowsPerPage={handleRowsPerPageChange}
                     handleAdd={handleAdd}
+                    handleAturSandi={setSekolahSandi}
                     isLoading={isLoading}
                     isError={isError}
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
                 />
             </ParentCard>
+            <DialogSandiAdminSekolah sekolah={sekolahSandi} onTutup={() => setSekolahSandi(null)} onBerhasil={handleSandiBerhasil} />
         </PageContainer>
     );
 };
