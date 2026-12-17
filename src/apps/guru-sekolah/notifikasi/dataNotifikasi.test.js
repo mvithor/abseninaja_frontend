@@ -76,6 +76,39 @@ describe('tautanNotifikasi', () => {
     }
   });
 
+  it('pengaduan BK ber-deeplink sah membuka rinciannya, hanya bagi akun yang punya portal Guru BK', () => {
+    const id = '3f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b34';
+    for (const template_key of ['BK_PENGADUAN_BARU', 'BK_PENGADUAN_BALASAN']) {
+      const butir = { template_key, deeplink: `abseninaja://bk/pengaduan/${id}` };
+      assert.equal(tautanNotifikasi(butir, { guru: false, bk: true }), `/dashboard/guru-bk/pengaduan/${id}`);
+      assert.equal(tautanNotifikasi(butir, { guru: true, bk: false }), null);
+    }
+  });
+
+  it('deeplink lain atau id tidak sah tetap membuka daftar pengaduan', () => {
+    const id = '3f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b34';
+    const awalan = 'abseninaja://bk/pengaduan/';
+    const ditolak = [
+      undefined, null, '', 42, [`${awalan}${id}`], awalan, `${awalan}12`, `${awalan}.`, `${awalan}..`,
+      `${awalan}${id}/`, `${awalan}${id}/balas`, `${awalan}../${id}`, `${awalan}${id}.json`, `${awalan}${id}?x=1`,
+      `${awalan}${id}#x`, `${awalan}${id}\n`, ` ${awalan}${id}`, `x${awalan}${id}`, `${awalan}%2E%2E`,
+      `abseninaja://bk/${id}`, `abseninaja://wali/pengaduan/${id}`, `https://bk/pengaduan/${id}`,
+      `ABSENINAJA://bk/pengaduan/${id}`, `/dashboard/guru-bk/pengaduan/${id}`,
+    ];
+    for (const deeplink of ditolak) {
+      assert.equal(
+        tautanNotifikasi({ template_key: 'BK_PENGADUAN_BARU', deeplink }, { guru: true, bk: true }),
+        '/dashboard/guru-bk/pengaduan',
+        JSON.stringify(deeplink),
+      );
+    }
+  });
+
+  it('templat lain tidak membaca deeplink pengaduan', () => {
+    const deeplink = 'abseninaja://bk/pengaduan/3f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b34';
+    assert.equal(tautanNotifikasi({ template_key: 'TEACHING_PRE_CLASS', deeplink }, { guru: true, bk: true }), null);
+  });
+
   it('halaman kotak masuk membaca hak portal Guru BK dari registri yang sama dengan pagar rute', () => {
     const halaman = readFileSync(new URL('../../../views/apps/guru-sekolah/NotifikasiGuru.jsx', import.meta.url), 'utf8');
     assert.match(halaman, /canAccessPortal\(state\.user, 'guru-bk'\)/);
