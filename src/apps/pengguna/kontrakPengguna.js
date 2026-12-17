@@ -27,8 +27,12 @@ export const PESAN_AKUN = Object.freeze({
 
 export const pesanSandiBerhasil = (nama) => `Sandi akun ${nama} berhasil diatur ulang. Akun itu keluar dari semua perangkat.`;
 
-/** Teks galat dari server apa adanya: larik `errors`, lalu `msg`, lalu `message`. '' bila server tidak mengirimnya. */
+/**
+ * Teks galat dari server apa adanya: larik `errors`, lalu `msg`, lalu `message`. '' bila server tidak mengirimnya,
+ * atau untuk 5xx ("Internal Server Error"), supaya pemanggil memakai kalimat cadangan bahasa Indonesia.
+ */
 export const pesanServer = (error) => {
+  if (error?.response?.status >= 500) return '';
   const data = error?.response?.data;
   if (Array.isArray(data?.errors) && data.errors.length > 0) {
     return data.errors.map((e) => e?.message ?? e).join(', ');

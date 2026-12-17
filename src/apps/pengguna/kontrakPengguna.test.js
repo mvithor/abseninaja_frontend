@@ -49,6 +49,16 @@ describe('galat server tampil apa adanya', () => {
     assert.equal(pesanGalatSandiAkun({ message: 'Network Error' }), PESAN_AKUN.SANDI_TANPA_JAWABAN);
   });
 
+  it('5xx: teks server (mis. "Internal Server Error") diganti kalimat cadangan', () => {
+    for (const status of [500, 502, 503]) {
+      for (const data of [{ message: 'Internal Server Error' }, { msg: 'Internal Server Error' }, { errors: ['Internal Server Error'] }]) {
+        assert.equal(pesanServer(galat(status, data)), '');
+        assert.equal(pesanGalatUbah(galat(status, data)), PESAN_AKUN.UBAH_GAGAL);
+        assert.equal(pesanGalatSandiAkun(galat(status, data)), PESAN_AKUN.SANDI_GAGAL);
+      }
+    }
+  });
+
   it('kalimat menyebut keluar dari semua perangkat, tanpa "Anda" dan tanpa em dash', () => {
     const sukses = pesanSandiBerhasil('Budi');
     assert.match(sukses, /Budi/);
