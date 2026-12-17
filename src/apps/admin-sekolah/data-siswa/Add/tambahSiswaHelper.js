@@ -9,6 +9,7 @@ import {
   klasifikasiHasilTidakPasti,
   teksServerAman,
 } from '../../../../utils/hasilTidakPasti.js';
+import { tanggalKeYMD } from '../../../../components/forms/pemilih/formatPemilih.js';
 
 export const KEADAAN_AWAL_FORM_TAMBAH_SISWA = Object.freeze({
   name: '',
@@ -123,8 +124,10 @@ export function bangunPayloadTambahSiswa(formState) {
     kelas_id: Number.isInteger(kelasIdAngka) && kelasIdAngka > 0 ? kelasIdAngka : formState?.kelas_id ?? '',
     nis: nisBersih,
   };
-  if (formState?.tanggal_lahir) {
-    payload.tanggal_lahir = formState.tanggal_lahir;
+  // Pemilih memberi Date: dikirim sebagai tanggal kalendernya, bukan saat UTC yang mundur sehari di WIB.
+  const tanggalLahir = tanggalKeYMD(formState?.tanggal_lahir);
+  if (tanggalLahir) {
+    payload.tanggal_lahir = tanggalLahir;
   }
   return payload;
 }

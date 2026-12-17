@@ -8,6 +8,8 @@ import {
   bangunPayloadTambahSiswa,
 } from './tambahSiswaHelper.js';
 
+process.env.TZ = 'Asia/Jakarta';
+
 test('KEADAAN_AWAL_FORM_TAMBAH_SISWA tidak memiliki nilai null pada isian input teks (temuan W-5)', () => {
   for (const kunci of ['name', 'email', 'password', 'kelas_id', 'nis']) {
     assert.equal(typeof KEADAAN_AWAL_FORM_TAMBAH_SISWA[kunci], 'string', `${kunci} harus bertipe string`);
@@ -34,7 +36,7 @@ test('bangunPayloadTambahSiswa mengonversi nis kosong ke null dan kelas_id ke an
   });
   assert.equal('tanggal_lahir' in payload, false);
 
-  const tanggal = new Date('2010-05-12T00:00:00Z');
+  const tanggal = new Date(2010, 4, 12);
   const denganTanggal = bangunPayloadTambahSiswa({
     name: 'Budi',
     email: 'budi@gmail.com',
@@ -44,7 +46,12 @@ test('bangunPayloadTambahSiswa mengonversi nis kosong ke null dan kelas_id ke an
     tanggal_lahir: tanggal,
   });
   assert.equal(denganTanggal.nis, '0012345678');
-  assert.equal(denganTanggal.tanggal_lahir, tanggal);
+  assert.equal(denganTanggal.tanggal_lahir, '2010-05-12');
+});
+
+test('bangunPayloadTambahSiswa tidak menyertakan tanggal lahir yang belum lengkap', () => {
+  const payload = bangunPayloadTambahSiswa({ tanggal_lahir: new Date(NaN) });
+  assert.equal('tanggal_lahir' in payload, false);
 });
 
 test('bacaGalatTambahSiswa menangani errors[], msg, message, dan putus jaringan', () => {
