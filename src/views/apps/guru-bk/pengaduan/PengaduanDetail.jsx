@@ -96,7 +96,7 @@ const PengaduanDetail = () => {
                     Pelapor anonim. Jangan mencoba mengidentifikasi pelapor; fokus pada penanganan kejadian.
                   </Alert>
                 </ChildCard>
-                <PercakapanPelapor pengaduan={p} timezone={timezone} bisaBalas={AKTIF.includes(p.status?.kode)} />
+                <PercakapanPelapor key={p.id} pengaduan={p} timezone={timezone} bisaBalas={AKTIF.includes(p.status?.kode)} />
               </Stack>
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { IconSend } from '@tabler/icons-react';
@@ -9,11 +9,16 @@ import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutli
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { formatTanggalWaktu, isKonflik, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 
+// Server menganggap tanda mengetik kedaluwarsa sesudah 6 detik; batas waktu pendek agar permintaan tidak menumpuk.
+const JEDA_MENGETIK_MS = 3000;
+const BATAS_WAKTU_MENGETIK_MS = 5000;
+
 // Percakapan dua arah dengan pelapor anonim. Balasan BK dibaca pelapor lewat kode tiket.
 const PercakapanPelapor = ({ pengaduan, timezone, bisaBalas }) => {
   const queryClient = useQueryClient();
   const [isi, setIsi] = useState('');
   const [error, setError] = useState('');
+  const mengetikTerakhir = useRef(null);
 
   const mutation = useMutation({
     mutationFn: async () => (await axiosInstance.post(`${BK_API}/pengaduan/${pengaduan.id}/balasan`, { isi: isi.trim() })).data,
@@ -29,6 +34,17 @@ const PercakapanPelapor = ({ pengaduan, timezone, bisaBalas }) => {
       setError(pesanGalat(err, 'Balasan gagal dikirim'));
     },
   });
+
+  // Hanya dipanggil dari ketikan (tanpa timer). Gagal apa pun didiamkan dan tidak dicoba ulang.
+  const tandaiMengetik = (teks) => {
+    if (!teks.trim() || mutation.isPending) return;
+    const sejak = Date.now() - mengetikTerakhir.current;
+    if (mengetikTerakhir.current !== null && sejak >= 0 && sejak < JEDA_MENGETIK_MS) return;
+    mengetikTerakhir.current = Date.now();
+    axiosInstance
+      .post(`${BK_API}/pengaduan/${pengaduan.id}/mengetik`, undefined, { timeout: BATAS_WAKTU_MENGETIK_MS })
+      .catch(() => {});
+  };
 
   return (
     <ChildCard title="Percakapan dengan Pelapor">
@@ -68,7 +84,10 @@ const PercakapanPelapor = ({ pengaduan, timezone, bisaBalas }) => {
         <>
           <CustomOutlinedInput
             value={isi}
-            onChange={(e) => setIsi(e.target.value)}
+            onChange={(e) => {
+              setIsi(e.target.value);
+              tandaiMengetik(e.target.value);
+            }}
             placeholder="Tulis balasan untuk pelapor. Jangan mencantumkan nama siswa lain."
             multiline
             minRows={2}
