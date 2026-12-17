@@ -139,6 +139,26 @@ describe('dialog Atur Ulang Sandi', () => {
     assert.match(teksPohon(d.layar.render()), /keluar dari semua perangkat/);
   });
 
+  it('isian username tersembunyi berisi email sasaran, mendahului isian sandi', () => {
+    server();
+    const d = bukaSandi();
+    const username = () => cariSemua(d.layar.render(), (el) => el.props.autoComplete === 'username');
+    const [isian] = username();
+    assert.ok(isian, 'isian username harus ada');
+    assert.equal(isian.type, 'input');
+    assert.equal(isian.props.value, BUDI.email);
+    assert.equal(isian.props.readOnly, true);
+    // `hidden` = display:none: tidak terlihat, tidak bisa difokus, tidak dibaca pembaca layar.
+    assert.equal(isian.props.hidden, true);
+    const urutan = cariSemua(form(d.layar.render()), (el) => Boolean(el.props.autoComplete)).map((el) => el.props.autoComplete);
+    assert.deepEqual(urutan, ['username', 'new-password', 'new-password']);
+
+    d.ganti(SITI);
+    assert.equal(username()[0].props.value, SITI.email);
+    d.ganti(null);
+    assert.equal(username().length, 0);
+  });
+
   it('syarat sandi dicek sebelum mengirim, batas 72 dihitung byte', async () => {
     for (const [sandi, konfirmasi, pola] of [
       ['abc1', 'abc1', /minimal 8/],

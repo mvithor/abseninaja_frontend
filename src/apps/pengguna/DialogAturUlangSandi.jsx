@@ -75,6 +75,8 @@ const DialogAturUlangSandi = ({ terbuka, sasaran, jalur, onTutup, onBerhasil, ch
       <Box component="form" onSubmit={kirim} noValidate sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <DialogContent>
           {children}
+          {/* Tanpa ini pengelola sandi peramban bisa menawarkan menimpa sandi admin yang sedang masuk. */}
+          {sasaran && <input type="text" name="username" autoComplete="username" value={sasaran.email ?? ''} readOnly hidden />}
           {sasaran && (
             <Typography variant="body2" sx={{ mb: 1 }}>
               Akun: <strong>{sasaran.name}</strong> ({sasaran.email})
