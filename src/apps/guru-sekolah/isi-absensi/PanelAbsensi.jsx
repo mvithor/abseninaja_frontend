@@ -81,10 +81,10 @@ const PanelAbsensi = ({ a }) => {
         <div className="gp-note mute" role="status"><p>Status H, I, S, dan TK belum lengkap di master status. Hubungi admin sekolah.</p></div>
       )}
 
-      {masuk && a.tertutupKarena && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
-      {sebagianTerisi && !a.tertutupKarena && (
+      {masuk && a.tertutupKarena && !sebagianTerisi && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
+      {sebagianTerisi && (
         <div className="gp-note mute ia-lengkapi" role="status">
-          <p>{`Mengisi jam ke ${daftarKe(a.sasaran)} saja. Jam yang sudah berisi tidak berubah.`}</p>
+          <p>{a.tertutupKarena || `Mengisi jam ke ${daftarKe(a.sasaran)} saja. Jam yang sudah berisi tidak berubah.`}</p>
           <button type="button" className="bt" disabled={a.mengirim || a.kotor} onClick={() => a.gantiMode('ubah')}>Lihat jam yang sudah diisi</button>
         </div>
       )}
@@ -222,7 +222,7 @@ const PanelAbsensi = ({ a }) => {
 
       {angka.total > 0 && !bacaSaja && (
         <div className="ia-kaki">
-          {(!masuk || adaPilihanJam) && a.kotor && (
+          {(!masuk || adaPilihanJam || (sebagianTerisi && a.tertutupKarena)) && a.kotor && (
             <button type="button" className="btn-t" disabled={a.mengirim} onClick={a.batalkan}>Batalkan perubahan</button>
           )}
           {jamDiubah.length > 0 && (

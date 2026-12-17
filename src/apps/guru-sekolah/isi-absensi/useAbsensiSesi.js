@@ -52,6 +52,8 @@ const useAbsensiSesi = ({
   // Jam yang sudah diterima pada pengisian pertama (tidak dikirim ulang) dan yang ditolak bukan KBM.
   const terkirimRef = useRef(new Set());
   const ditolakRef = useRef(new Map());
+  // Sasaran kiriman pertama: "Simpan murid lain" tidak boleh menulis ke jam di luarnya.
+  const sasaranPertamaRef = useRef([]);
 
   const status = useQuery({
     ...OPSI_DATA_SESI,
@@ -230,6 +232,7 @@ const useAbsensiSesi = ({
     if (belum > 0) { galatKirim(`Masih ada ${belum} murid yang belum dipilih statusnya.`); return; }
     const entri = entriKirim(murid, draf, peta);
     if (entri.length === 0) { galatKirim('Tidak ada murid yang dapat dikirim.'); return; }
+    sasaranPertamaRef.current = sasaran;
     const r = await kirimBaru({
       api, jadwalId: blok.id, tanggal: data.data.tanggal, entri, jamIds: sasaran, kecuali, konfig,
       jadwalIds: jamIds.filter((id) => blok.jadwal_ids?.includes(id)),
@@ -266,10 +269,10 @@ const useAbsensiSesi = ({
     muatKini(kini);
     setKecuali(kecualiKini);
     const entri = entriKirim(kini, draf, peta);
-    // Sisa dihitung per murid dan jam: jam yang baru sebagian berbaris tetap dilengkapi.
+    // Sisa dihitung per murid dan jam: sasaran yang baru sebagian berbaris tetap dilengkapi.
     const tujuan = jamKirim.filter((id) => {
       const j = jam?.find((x) => x.id === id);
-      return !ditolakRef.current.has(id) && (!j || j.absensi || j.bisaAbsensi);
+      return sasaranPertamaRef.current.includes(id) && !ditolakRef.current.has(id) && (!j || j.absensi || j.bisaAbsensi);
     });
     const daftarTujuan = tujuan.map((id) => daftar[jamKirim.indexOf(id)]);
     const belum = belumLengkap({ murid: kini, entri, jamIds: tujuan, daftar: daftarTujuan, kecuali: kecualiKini });
@@ -286,7 +289,7 @@ const useAbsensiSesi = ({
     catatJam(r.jam, r.ditolak);
     // Sesudah ini tidak ada isian yang dibawa: baris menampilkan nilai tersimpan, dan yang berbeda tetap terdaftar
     // supaya penggantian hanya terjadi lewat pilihan baru.
-    const sisa = susunSisaBeda({ kecuali: kecualiKini, beda, jamIds: jamKirim, daftar, murid: kini, draf, peta, keJam });
+    const sisa = susunSisaBeda({ kecuali: kecualiKini, beda, jamIds: tujuan, daftar: daftarTujuan, murid: kini, draf, peta, keJam });
     setDraf({});
     setKecuali({});
     setBeda(sisa.length ? sisa : null);
@@ -294,7 +297,7 @@ const useAbsensiSesi = ({
     setJamLengkapi(null);
     setMode('ubah');
     setJamPilih(null);
-    onTersimpan(r.jam.length ? r.jam : jamKirim, false, ...(jamPilih ? [jamPilih] : []));
+    onTersimpan(r.jam.length ? r.jam : tujuan, false, ...(jamPilih ? [jamPilih] : []));
     const kurang = r.ditolak.length ? ` ${jamTidakTersimpan()}` : '';
     const awal = r.jam.length ? 'Murid lain sudah tersimpan.' : 'Tidak ada murid lain yang perlu dikirim.';
     const lanjut = sisa.length ? ' Murid yang berbeda tidak diubah; pilih lagi pada barisnya bila memang perlu diganti.' : '';

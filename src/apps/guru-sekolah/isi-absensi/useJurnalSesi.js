@@ -55,7 +55,11 @@ const useJurnalSesi = ({
     queryKey: ['guru-isi-pilihan', userId, jurnalId ?? sasaranBaru, tanggal],
     queryFn: () => api.pilihan(
       jurnalId ? { jurnal_id: jurnalId } : { jadwal_pelajaran_id: sasaranBaru, tanggal }, { sesiMasihSama: rekamSesi() },
-    ).then(uraiPilihan),
+    ).then(uraiPilihan).catch((galat) => {
+      // Jurnal baru: 404 dapat berarti penugasan dicabut. Jurnal yang sudah ada juga menjawab 404 bagi bukan pembuat.
+      if (!jurnalId && raguAkses(galat)) onRagu();
+      throw galat;
+    }),
     enabled: aktif && Boolean(jurnalId ?? sasaranBaru),
   });
   const kunciDetail = ['guru-isi-jurnal', userId, jurnalId];

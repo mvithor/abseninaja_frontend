@@ -3,7 +3,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { blok, galat, jurnalTersimpan, pasang, serverTiruan } from './ujiServer.js';
+import { blok, galat, jamKe, jurnalTersimpan, pasang, serverTiruan } from './ujiServer.js';
 
 let m;
 before(async () => {
@@ -354,5 +354,105 @@ describe('RINGAN: kegiatan jurnal buatan pengganti tetap terbaca', () => {
     await r.tab('Jurnal');
     const teks = teksPohon(gambar(m.jurnal.default, { j: r.j(), edit: true }));
     assert.match(teks, /Kegiatan tersimpan: Diskusi, Lainnya \(Kunjungan\)/);
+  });
+});
+
+// Tinjauan atas a9248c4f.
+const jamSatuTerisi = () => blok({ absensi_sudah_diisi: true, jam: [jamKe(1, { absensi_sudah_diisi: true }), jamKe(2)] });
+const tombolPanel = (r, teks) => cariSemua(gambar(m.absensi.default, { a: r.a() }), (e) => e.type === 'button' && teksPohon(e) === teks)[0];
+
+describe('a9248c4f H1: Simpan murid lain memakai sasaran jam kiriman pertama', () => {
+  const tabrak = async (s, b = jamSatuTerisi()) => {
+    const r = await layar(s, b);
+    r.semuaHadir();
+    s.baris.j2.a = { status: 2, catatan: null };
+    s.tolak['absensi-mapel/submit'] = () => galat(409, {
+      message: 'Absensi sudah diisi dengan data berbeda.', kode: 'ABSENSI_SUDAH_BERBEDA',
+      konflik: [{ jadwal_pelajaran_id: 'j2', siswa_id: 'a' }],
+    });
+    await r.jalankan(() => r.a().kirimPertama());
+    delete s.tolak['absensi-mapel/submit'];
+    s.tulis.length = 0;
+    return r;
+  };
+
+  it('jam yang sudah berisi tidak ikut ditulis, juga untuk murid yang belum punya baris di sana', async () => {
+    const s = serverTiruan({ isi: { j1: { a: 1 } } });
+    const r = await tabrak(s);
+    await r.jalankan(() => r.a().simpanSisanya());
+    assert.deepEqual(tulisan(s, 'submit').map((b) => [b.jadwal_pelajaran_id, b.entries.map((e) => e.siswa_id)]), [['j2', ['b']]]);
+    assert.equal(s.baris.j1.b, undefined);
+  });
+
+  it('daftar yang berbeda sesudahnya tidak menyebut jam di luar sasaran', async () => {
+    const s = serverTiruan({ isi: { j1: { a: 2 } } });
+    const r = await tabrak(s);
+    await r.jalankan(() => r.a().simpanSisanya());
+    assert.deepEqual(r.a().beda.map((b) => [b.id, b.jam.map((j) => j.ke)]), [['a', [2]]]);
+  });
+});
+
+describe('a9248c4f H2: 404 pilihan jurnal baru memeriksa hak kelas', () => {
+  const PILIHAN = 'jurnal-harian/pilihan';
+  const bukaJurnal = async (s, b) => {
+    const r = await layar(s, b);
+    const roster = hitungRoster(s);
+    s.tolak[PILIHAN] = JADWAL_HILANG;
+    return { r, roster };
+  };
+
+  it('penugasan dicabut: layar dilepas', async () => {
+    const s = serverTiruan({ isi: { j1: { a: 3, b: 1 } } });
+    const { r, roster } = await bukaJurnal(s, jamSatuTerisi());
+    s.tolak['absensi-mapel/roster'] = JADWAL_HILANG;
+    s.tolak['absensi-mapel/id-list'] = JADWAL_HILANG;
+    await r.tab('Jurnal');
+    await r.tunggu();
+    assert.equal(r.dilepas(), true);
+    assert.equal(r.a(), undefined);
+    assert.equal(roster.n, 0); // ditolak sebelum sampai ke daftar murid
+  });
+
+  it('kelas masih milik akun (pembatasan pilihan jam rekan): daftar murid tetap ada', async () => {
+    const s = serverTiruan({ isi: { j1: { a: 3, b: 1 } } });
+    const { r, roster } = await bukaJurnal(s, jamSatuTerisi());
+    await r.tab('Jurnal');
+    await r.tunggu();
+    assert.equal(roster.n, 1);
+    assert.equal(r.dilepas(), false);
+    await r.tab('Absensi murid');
+    assert.ok(r.a().murid.length > 0);
+  });
+
+  it('jurnal yang sudah ada: 404 pilihan bukan tanda pencabutan', async () => {
+    const s = dengan(serverTiruan({ isi: penuh }));
+    const { r, roster } = await bukaJurnal(s, berjurnal());
+    await r.tab('Jurnal');
+    await r.tunggu();
+    assert.equal(roster.n, 0);
+    assert.equal(r.dilepas(), false);
+    assert.equal(r.j().pilihanTerkunci, true);
+  });
+});
+
+describe('a9248c4f SEDANG: seluruh jam pelengkap ditolak bukan KBM', () => {
+  it('tombol kembali ke jam yang sudah diisi dan Batalkan perubahan tetap ada', async () => {
+    const s = serverTiruan({ isi: { j1: { a: 1, b: 1 } } });
+    const r = await layar(s, berjurnal());
+    r.a().gantiMode('masuk', ['j2']);
+    await r.tunggu();
+    r.semuaHadir();
+    s.tolak['absensi-mapel/submit'] = () => galat(409, { kode: 'JAM_BUKAN_KBM', message: 'Jam ini bukan jam KBM.' });
+    await r.jalankan(() => r.a().kirimPertama());
+    assert.ok(r.a().tertutupKarena);
+    assert.equal(tombolPanel(r, 'Lihat jam yang sudah diisi').props.disabled, true); // isian belum dikirim
+    tombolPanel(r, 'Batalkan perubahan').props.onClick();
+    r.gambar();
+    const kembali = tombolPanel(r, 'Lihat jam yang sudah diisi');
+    assert.equal(kembali.props.disabled, false);
+    kembali.props.onClick();
+    await r.tunggu();
+    assert.equal(r.a().mode, 'ubah');
+    assert.equal(s.tulis.filter(([x]) => x !== 'submit').length, 0);
   });
 });
