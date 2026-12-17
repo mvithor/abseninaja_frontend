@@ -22,6 +22,7 @@ import {
   validasiRentang,
 } from '../aturanPresensi';
 import { PanelGalat, PanelMemuat } from '../PanelKeadaan';
+import { keteranganPresensiMulai } from '../presensiMulai';
 
 const PRESET = [30, 60, 93];
 const BARIS_AWAL = 8;
@@ -104,6 +105,7 @@ const DialogRiwayatPegawai = ({ buka, userId, pegawai, zona, onTutup, onKoreksi,
   };
 
   const zonaData = kueri.data?.zona || zona;
+  const sebelumDicatat = keteranganPresensiMulai(kueri.data?.presensi_mulai, rentang.dari);
   let isi;
   if (kueri.isPending) isi = <PanelMemuat teks="Memuat riwayat pegawai..." />;
   else if (kueri.isError) {
@@ -117,10 +119,11 @@ const DialogRiwayatPegawai = ({ buka, userId, pegawai, zona, onTutup, onKoreksi,
       />
     );
   } else if (kueri.data.daftar.length === 0) {
-    isi = <Typography variant="body2" color="text.secondary" role="status">Tidak ada catatan pada rentang ini.</Typography>;
+    isi = <Typography variant="body2" color="text.secondary" role="status">{sebelumDicatat ?? 'Tidak ada catatan pada rentang ini.'}</Typography>;
   } else {
     isi = (
       <>
+        {sebelumDicatat && <Typography variant="body2" color="text.secondary" role="status">{sebelumDicatat}</Typography>}
         <Ringkas daftar={kueri.data.daftar} />
         <h3>Rincian harian</h3>
         <RincianHarian

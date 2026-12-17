@@ -149,7 +149,7 @@ const AngkaUtama = ({ murid, garis, tanggal, final = false, userId, pegawai, izi
     {pegawai && (
       <Sel label="Guru dan pegawai hari ini" tujuan={URL_KEPSEK.pegawai} memuat={memuat.pegawai} galat={pegawai.galat} onUlang={pegawai.onUlang}>
         {pegawai.data?.libur && <div className="kx-v kx-v2">Hari libur</div>}
-        {pegawai.data?.kosong && <div className="kx-s">Belum ada data pegawai untuk hari ini.</div>}
+        {pegawai.data?.kosong && <div className="kx-s">{pegawai.data.keterangan ?? 'Belum ada data pegawai untuk hari ini.'}</div>}
         {pegawai.data && !pegawai.data.libur && !pegawai.data.kosong && <IsiPegawai userId={userId} tanggal={tanggal} data={pegawai.data} final={final} />}
       </Sel>
     )}

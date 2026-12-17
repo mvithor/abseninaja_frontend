@@ -4,6 +4,7 @@
 
 import { klasifikasiHasilTidakPasti, teksServerAman } from '../../utils/hasilTidakPasti.js';
 import { jedaDariRetryAfter } from './aturanPresensi.js';
+import { denganPresensiMulai } from './presensiMulai.js';
 
 export const JALUR = Object.freeze({
   pegawai: '/api/v1/presensi-pegawai',
@@ -125,7 +126,8 @@ const bentukAsing = () => Object.assign(new Error(PESAN_BENTUK_ASING), {
 
 const adalahObjek = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
 
-async function baca(permintaan, periksa) {
+/** `lengkapi(data, meta)`: rute yang jawabannya juga membawa keterangan di `meta`. */
+async function baca(permintaan, periksa, lengkapi = (data) => data) {
   let respons;
   try {
     respons = await permintaan;
@@ -134,7 +136,7 @@ async function baca(permintaan, periksa) {
   }
   const data = respons?.data?.data;
   if (!periksa(data)) throw bentukAsing();
-  return data;
+  return lengkapi(data, respons.data.meta);
 }
 
 /** Penulisan: galat axios dibiarkan apa adanya (dibaca `bacaGalat`); 2xx berbentuk asing menjadi hasil belum pasti. */
@@ -167,7 +169,7 @@ const galatKueriRingkasan = (galat) => {
  * Seperti `baca`, tetapi jawabannya boleh berpembungkus `{ data }` atau berupa objek di tingkat atas (rute rentang K3 pernah
  * menjawab tanpa pembungkus). Kandidat pertama yang lolos pemeriksaan bentuk dipakai; selain itu bentuk asing.
  */
-async function bacaToleran(permintaan, periksa) {
+async function bacaToleran(permintaan, periksa, lengkapi = (data) => data) {
   let respons;
   try {
     respons = await permintaan;
@@ -177,7 +179,7 @@ async function bacaToleran(permintaan, periksa) {
   const badan = respons?.data;
   const cocok = [badan?.data, badan].find((kandidat) => periksa(kandidat));
   if (cocok === undefined) throw bentukAsing();
-  return cocok;
+  return lengkapi(cocok, badan?.meta);
 }
 
 const punyaKeadaan = (d) => adalahObjek(d) && typeof d.keadaan === 'string';
@@ -188,21 +190,27 @@ export const ambilHariIni = (klien) => baca(klien.get(`${JALUR.pegawai}/hari-ini
 export const kirimMasuk = (klien, badan) => tulis(klien.post(`${JALUR.pegawai}/masuk`, badan ?? {}), punyaKeadaan);
 export const kirimPulang = (klien, badan) => tulis(klien.post(`${JALUR.pegawai}/pulang`, badan ?? {}), punyaKeadaan);
 export const ambilRiwayatSaya = (klien, bulan) => (
-  baca(klien.get(`${JALUR.pegawai}/riwayat`, { params: { bulan } }), punyaDaftar)
+  baca(klien.get(`${JALUR.pegawai}/riwayat`, { params: { bulan } }), punyaDaftar, denganPresensiMulai)
 );
 
 // Kepala sekolah
 export const ambilRekap = (klien, tanggal) => (
-  baca(klien.get(JALUR.kepala, { params: tanggal ? { tanggal } : undefined }), (d) => punyaDaftar(d) && adalahObjek(d.ringkasan))
+  baca(
+    klien.get(JALUR.kepala, { params: tanggal ? { tanggal } : undefined }),
+    (d) => punyaDaftar(d) && adalahObjek(d.ringkasan),
+    denganPresensiMulai,
+  )
 );
 export const ambilRiwayatPegawai = (klien, { pegawaiId, dari, sampai }) => baca(
   klien.get(`${JALUR.kepala}/riwayat`, { params: { pegawai_id: pegawaiId, dari, sampai } }),
   punyaDaftar,
+  denganPresensiMulai,
 );
 /** GET /kehadiran-pegawai/terlambat?hari=: pegawai yang terlambat dalam `hari` hari (bawaan 14). */
 export const ambilTerlambat = (klien, hari = 14, signal) => bacaToleran(
   klien.get(`${JALUR.kepala}/terlambat`, { params: { hari }, ...(signal ? { signal } : {}) }),
   (d) => punyaDaftar(d),
+  denganPresensiMulai,
 );
 /** GET /kehadiran-pegawai/tren?hari=: titik harian guru dan staf (bawaan 7). */
 export const ambilTrenPegawai = (klien, hari = 7, signal) => bacaToleran(

@@ -21,6 +21,7 @@ import {
   PESAN_FITUR_MATI, STATUS_PRESENSI, daftarKategori, hariIniDiZona, jamDiZona, labelStatus, saringRekap,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import CatatanPemantauan from 'src/apps/presensi-pegawai/CatatanPemantauan';
+import { keteranganPresensiMulai } from 'src/apps/presensi-pegawai/presensiMulai';
 import { PanelGalat, PanelMemuat } from 'src/apps/presensi-pegawai/PanelKeadaan';
 import DialogKoreksi from 'src/apps/presensi-pegawai/kepala/DialogKoreksi';
 import DialogRiwayatPegawai from 'src/apps/presensi-pegawai/kepala/DialogRiwayatPegawai';
@@ -78,6 +79,8 @@ const KehadiranPegawai = () => {
   };
 
   const daftar = kueri.data?.daftar ?? [];
+  // Tanggal sebelum presensi pertama sekolah: daftar kosong dari server, jadi tidak ada hitungan pegawai.
+  const belumDicatat = daftar.length === 0 ? keteranganPresensiMulai(kueri.data?.presensi_mulai, tanggal) : null;
   const tersaring = saringRekap(daftar, { kategori, status, cari });
   const semuaLibur = daftar.length > 0 && daftar.every((b) => b.status === 'LIBUR');
   const urutan = urutPegawai(tersaring);
@@ -129,7 +132,7 @@ const KehadiranPegawai = () => {
 
         <section className="kt pg-main" aria-label="Daftar pegawai">
           <div className="pg-th">
-            <div className="pg-tt"><h2>Daftar pegawai</h2><span className="pg-cn" role="status">{`${tersaring.length} dari ${daftar.length} pegawai`}</span></div>
+            <div className="pg-tt"><h2>Daftar pegawai</h2><span className="pg-cn" role="status">{belumDicatat ? '' : `${tersaring.length} dari ${daftar.length} pegawai`}</span></div>
             <div className="pg-fs">
               <label className="pg-q" htmlFor="cari-pegawai">
                 <span className="vh">Cari nama pegawai</span>
@@ -148,7 +151,7 @@ const KehadiranPegawai = () => {
           {tersaring.length === 0 ? (
             <div className="kx-ok">
               <span className="ico"><Ikon nama="users" s={22} w={1.8} /></span>
-              <b>{daftar.length === 0 ? 'Belum ada pegawai aktif untuk tanggal ini.' : 'Tidak ada pegawai yang cocok'}</b>
+              <b>{daftar.length === 0 ? belumDicatat ?? 'Belum ada pegawai aktif untuk tanggal ini.' : 'Tidak ada pegawai yang cocok'}</b>
               {daftar.length > 0 && <button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang penyaring</button>}
             </div>
           ) : (

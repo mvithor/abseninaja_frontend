@@ -4,6 +4,7 @@ import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 import { hitungStatus, ringkasPengganti, urutkanSesi } from '../../admin-sekolah/sesi/aturan.js';
 import { belumAdaCatatan, susunKehadiranHariIni } from '../aturanKepalaSekolah.js';
 import { persenHadir } from './aturanK1.js';
+import { keteranganPresensiMulai } from '../../presensi-pegawai/presensiMulai.js';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai : null);
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
@@ -23,10 +24,12 @@ export function muridHariIni(murid, hari) {
 
 /**
  * Dari `ringkasan` rekap pegawai; null bila belum ada. Hari libur (semua berstatus libur) dan rekap tanpa angka hadir
- * tidak menjadi bilangan.
+ * tidak menjadi bilangan. `jawaban` (rekap utuh) memberi alasan bila tanggalnya sebelum presensi pertama sekolah.
  */
-export function pegawaiHariIni(rekap) {
+export function pegawaiHariIni(rekap, jawaban) {
   if (!rekap) return null;
+  const keterangan = keteranganPresensiMulai(jawaban?.presensi_mulai, jawaban?.tanggal);
+  if (keterangan) return { kosong: true, keterangan };
   const total = angka(rekap.total) ?? 0;
   const lain = ['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'BELUM_PRESENSI'].reduce((jumlah, k) => jumlah + (angka(rekap[k]) ?? 0), 0);
   if ((angka(rekap.LIBUR) ?? 0) > 0 && lain === 0) return { libur: true };
@@ -103,7 +106,7 @@ export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi,
   const baris = [barisCsv('Sekolah', sekolah), barisCsv('Tanggal', tanggal)];
   if (murid?.keadaan === 'angka') baris.push(barisCsv('Murid hadir', murid.hadir), barisCsv('Murid terlambat', murid.terlambat), barisCsv('Murid wajib hadir', murid.wajib));
   if (pegawai?.libur) baris.push(barisCsv('Guru dan pegawai', 'Hari libur'));
-  else if (pegawai?.kosong) baris.push(barisCsv('Guru dan pegawai', 'Belum ada data'));
+  else if (pegawai?.kosong) baris.push(barisCsv('Guru dan pegawai', pegawai.keterangan ?? 'Belum ada data'));
   else if (pegawai) baris.push(barisCsv('Guru dan pegawai hadir', pegawai.hadir), barisCsv('Jumlah guru dan pegawai', pegawai.total));
   if (izin) baris.push(barisCsv('Izin murid menunggu', izin.murid), barisCsv('Izin pegawai menunggu', izin.pegawai));
   if (bk !== null && bk !== undefined) baris.push(barisCsv('Pengaduan BK terbuka', bk));
