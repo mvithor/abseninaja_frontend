@@ -366,3 +366,113 @@ describe('kirim ulang /pulang hanya untuk server lama (halaman Presensi guru)', 
     }
   });
 });
+
+describe('jam buka Masuk di Presensi guru dan Dashboard', () => {
+  const TERKUNCI = { ...HARI, boleh_masuk: false, masuk_dibuka_pukul: '06:00', waktu_server: '2026-12-16T05:00:00+07:00' };
+  const presensi = (data) => ({
+    data, zona: 'Asia/Jakarta', fase: null, hasil: null, tanpaLokasi: null, sisaDetik: 0, terkunci: false, tekan: () => {},
+    hariIni: { isPending: false, isError: false }, riwayat: { isPending: true },
+  });
+  const isi = (komponen, data) => {
+    const s = pasang(komponen, { props: { presensi: presensi(data), onRiwayat: () => {} } });
+    const pohon = s.pohon();
+    const hasil = {
+      tombol: cariSemua(pohon, (el) => el.type === 'button').map((t) => [teksPohon(t), Boolean(t.props.disabled)]),
+      teks: teksPohon(pohon),
+    };
+    s.layar.bongkar();
+    return hasil;
+  };
+
+  it('boleh_masuk false: tombol nonaktif dan jam buka tampil; boleh atau tanpa bidang: aktif seperti semula', () => {
+    for (const komponen of [m.hari.default, m.dasbor.default]) {
+      const kunci = isi(komponen, TERKUNCI);
+      assert.deepEqual(kunci.tombol, [['Presensi masuk', true]]);
+      assert.match(kunci.teks, /Presensi masuk dibuka pukul 06\.00\./);
+      assert.doesNotMatch(kunci.teks, /Tekan saat tiba|\banda\b|\u2014/i);
+      for (const data of [{ ...TERKUNCI, boleh_masuk: true }, HARI]) {
+        const buka = isi(komponen, data);
+        assert.deepEqual(buka.tombol, [['Presensi masuk', false]]);
+        assert.match(buka.teks, /Tekan saat tiba di sekolah\./);
+        assert.doesNotMatch(buka.teks, /dibuka pukul/);
+      }
+    }
+  });
+
+  it('409 BELUM_WAKTU_MASUK: pesan server, satu pemuatan ulang hari ini, tanpa kirim ulang', async () => {
+    const msg = 'Presensi masuk dibuka pukul 06.00.';
+    const galatPost = Object.assign(new Error('http'), {
+      response: { status: 409, data: { msg, kode: 'BELUM_WAKTU_MASUK', rincian: { masuk_dibuka_pukul: '06:00' } } },
+    });
+    const s = pasang(m.halaman.default, { galatPost });
+    const qc = globalThis.__uji.queryClient;
+    let diambilUlang = 0;
+    const asli = qc.invalidateQueries.bind(qc);
+    qc.invalidateQueries = (...a) => { diambilUlang += 1; return asli(...a); };
+    await cariNama(s.pohon(), 'KartuHariIni').props.presensi.tekan('MASUK');
+    assert.equal(cariNama(s.pohon(), 'KartuHariIni').props.presensi.hasil.teks, msg);
+    assert.equal(diambilUlang, 1);
+    assert.deepEqual(s.permintaan.map((p) => p.slice(0, 2)), [['post', '/api/v1/presensi-pegawai/masuk']]);
+    s.layar.bongkar();
+  });
+});
+
+describe('satu pemuatan ulang jam buka Masuk', () => {
+  const data = (waktu, lain = {}) => ({
+    tanggal: '2026-12-16', keadaan: 'BISA_MASUK', status: null, boleh_masuk: false, masuk_dibuka_pukul: '06:00', waktu_server: waktu, ...lain,
+  });
+  const jalankan = (periksa) => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    try {
+      let muat = 0;
+      const kueri = (isi, zona) => ({ data: isi, dataUpdatedAt: Date.now(), refetch: () => { muat += 1; }, zona });
+      const Uji = (props) => { m.tunggu.default(props, props.zona); return null; };
+      periksa(Uji, kueri, () => muat);
+    } finally {
+      mock.timers.reset();
+    }
+  };
+
+  it('tepat satu kali saat jam buka menurut waktu server, walau jam perangkat meleset jauh', () => jalankan((Uji, kueri, muat) => {
+    const s = renderDangkal(Uji, kueri(data('2026-12-16T05:59:00+07:00')));
+    mock.timers.tick(59_000);
+    assert.equal(muat(), 0);
+    mock.timers.tick(2_000);
+    assert.equal(muat(), 1);
+    // Server masih menolak sesudah jamnya lewat: tidak dijadwalkan lagi.
+    s.render(kueri(data('2026-12-16T06:00:01+07:00')));
+    mock.timers.tick(3_600_000);
+    assert.equal(muat(), 1);
+    s.bongkar();
+  }));
+
+  it('jam server yang tidak maju tidak memuat berulang', () => jalankan((Uji, kueri, muat) => {
+    const s = renderDangkal(Uji, kueri(data('2026-12-16T05:59:59+07:00')));
+    for (let i = 0; i < 5; i += 1) {
+      mock.timers.tick(5_000);
+      s.render(kueri(data('2026-12-16T05:59:59+07:00')));
+    }
+    assert.equal(muat(), 1);
+    s.bongkar();
+  }));
+
+  it('zona sekolah dipakai bila jawaban tidak menyebut zona', () => jalankan((Uji, kueri, muat) => {
+    const s = renderDangkal(Uji, kueri(data('2026-12-15T20:59:00Z'), 'Asia/Jayapura'));
+    mock.timers.tick(61_000);
+    assert.equal(muat(), 1);
+    s.bongkar();
+  }));
+
+  it('boleh, tanpa bidang, tanpa jam buka, tanpa waktu server, atau bukan BISA_MASUK: tidak dijadwalkan', () => jalankan((Uji, kueri, muat) => {
+    const waktu = '2026-12-16T05:59:00+07:00';
+    for (const isi of [
+      data(waktu, { boleh_masuk: true }), data(waktu, { boleh_masuk: undefined }), data(waktu, { masuk_dibuka_pukul: null }),
+      data(undefined), data(waktu, { keadaan: 'LIBUR' }),
+    ]) {
+      const s = renderDangkal(Uji, kueri(isi));
+      mock.timers.tick(120_000);
+      s.bongkar();
+    }
+    assert.equal(muat(), 0);
+  }));
+});

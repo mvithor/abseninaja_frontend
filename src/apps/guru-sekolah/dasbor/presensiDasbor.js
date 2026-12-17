@@ -1,7 +1,7 @@
 // Aturan murni kartu Presensi hari ini dan kalender kehadiran pada Dashboard guru. Data dari GET /presensi-pegawai/hari-ini
 // dan /presensi-pegawai/riwayat?bulan=. Kalender hanya presensi sekolah ("Presensi pagi"): isian mengajar tidak membuat guru Hadir.
 import {
-  aturanPulang, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, tanpaLokasiSekolah, teksTerlambat,
+  aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, tanpaLokasiSekolah, teksTerlambat,
 } from '../../presensi-pegawai/aturanPresensi.js';
 import { formatTanggal, geserHari } from '../../agenda-akademik/aturanAgenda.js';
 
@@ -45,7 +45,12 @@ export const aksiPresensi = (data, zonaSekolah) => {
   const kendali = kendaliHariIni(data);
   if (kendali.tombol === 'MASUK') {
     const lokasi = tanpaLokasiSekolah(data) ? '' : ' Lokasi dibaca sekali saat tombol ditekan.';
-    return { tombol: 'MASUK', label: 'Presensi masuk', catatan: `Tekan saat tiba di sekolah.${lokasi}` };
+    return {
+      tombol: 'MASUK',
+      label: 'Presensi masuk',
+      nonaktif: !aturanMasuk(data, zonaSekolah).boleh,
+      catatan: catatanMasuk(data, zonaSekolah) ?? `Tekan saat tiba di sekolah.${lokasi}`,
+    };
   }
   if (kendali.tombol === 'PULANG') {
     const rencana = jamRencana(data?.jam_pulang);

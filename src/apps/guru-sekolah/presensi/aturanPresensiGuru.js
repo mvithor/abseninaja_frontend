@@ -82,7 +82,7 @@ export function rincianHari(tanggal, baris, { zona, hariIni, jabatan }) {
   };
 }
 
-/** Kartu "Jam kerja hari ini": hanya jam masuk dan pulang hari ini (server tidak mempunyai jendela buka presensi). */
+/** Kartu "Jam kerja hari ini": hanya jam masuk dan pulang hari ini; jam buka Masuk tampil di kartu presensi. */
 export function jamKerjaHariIni(data) {
   const libur = data?.keadaan === 'LIBUR';
   const masuk = libur ? null : titikJam(jamRencana(data?.jam_masuk));
