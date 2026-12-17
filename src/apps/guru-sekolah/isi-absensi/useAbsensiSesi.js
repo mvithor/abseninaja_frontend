@@ -27,6 +27,7 @@ const PESAN_TERKUNCI = (n, nama) => `${n} isian murid terkunci absensi harian da
 const PESAN_SELISIH = 'Ada nilai yang sudah diubah di tempat lain, jadi belum ada yang dikirim. Periksa daftar yang berubah, '
   + 'lalu ketuk Ganti dan simpan untuk menggantinya, atau batalkan perubahan.';
 const TANPA_KUNCI = () => '';
+const ABSENSI_BACA = 'Absensi ini hanya dapat dilihat karena tidak berada di semester aktif yang masih terbuka.';
 
 const DIAM = () => {};
 
@@ -93,7 +94,8 @@ const useAbsensiSesi = ({
   const jamBisaKirim = (mode === 'masuk' && jamLengkapi) || jamIds;
   const jamKirim = mode === 'masuk' && jamPilih ? [jamPilih] : jamBisaKirim;
   const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
-  const bacaSaja = mode === 'ubah' ? '' : tanpaIsiBaru;
+  const alasanBacaSaja = blok.dapat_ubah_absensi === false ? ABSENSI_BACA : '';
+  const bacaSaja = alasanBacaSaja || (mode === 'ubah' ? '' : tanpaIsiBaru);
   // Jam yang akan ditulis pada pengisian pertama.
   const kosongBlok = (jam ? jam.filter((j) => !j.absensi && j.bisaAbsensi).map((j) => j.id) : jamBisaKirim)
     .filter((id) => !terkirimRef.current.has(id));
@@ -363,7 +365,7 @@ const useAbsensiSesi = ({
   });
 
   return {
-    mode, data, status, peta, murid, muridBlok, jamPilih, pilihanJam, jamIds, draf, siap, kotor, mengirim, hasil, beda, bedaSelesai, selisih, bacaSaja, tertutupKarena,
+    mode, data, status, peta, murid, muridBlok, jamPilih, pilihanJam, jamIds, draf, siap, kotor, mengirim, hasil, beda, bedaSelesai, selisih, bacaSaja, alasanBacaSaja, tertutupKarena,
     jam, sasaran, keJam, tanpaIsiBaru: Boolean(tanpaIsiBaru), riwayat: Boolean(blok.riwayat), melengkapi: Boolean(jamLengkapi),
     akanBerubah: mode === 'ubah' && siap ? akanDiubah(murid, draf, peta, keJam) : [],
     aksesHilang: aksesHilang || absensiTanpaAkses(data.error),

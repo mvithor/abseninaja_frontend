@@ -152,10 +152,11 @@ export const LayarSesi = ({
       onMuatJadwal();
     },
   });
-  const tahan = useTahanPergi(absensi.kotor || jurnal.kotor);
   const dicabut = Boolean(absensi.aksesHilang || jurnal.hasil?.akses || (hakDitahan && absensiTanpaAkses(hakKelas.error)))
     || [absensi.status.error, jurnal.pilihan.error, jurnal.detail.error].some((g) => g && uraiGalat(g).jenis === 'akses');
   useEffect(() => { if (dicabut) onDicabut?.(); }, [dicabut, onDicabut]);
+  // Isian dibuang saat akses dicabut, jadi Kembali tidak boleh tertahan oleh draf yang dialognya tidak lagi tampil.
+  const tahan = useTahanPergi(!dicabut && (absensi.kotor || jurnal.kotor));
 
   const belumAda = absensi.hasil?.belumAda || jurnal.hasil?.belumAda
     || [absensi.status.error, absensi.data.error, jurnal.pilihan.error].some((g) => g && uraiGalat(g).jenis === 'belum_ada');
@@ -229,7 +230,7 @@ export const LayarSesi = ({
               ))}
             </div>
           )}
-          {tab === 'jurnal' && rencana.daftar.length > 1 && tujuan.jurnalId && (
+          {tab === 'jurnal' && rencana.daftar.length > 1 && tujuan.jurnalId && !jurnal.bacaSaja && (
             <p className="ia-ket">{`Materi dan catatan yang diubah hanya berlaku untuk jam ke ${tujuan.ke}. Tujuan pembelajaran dan kegiatan berlaku untuk semua jam yang dikirim bersama.`}</p>
           )}
           {tab === 'jurnal' && rencana.catatan && <p className="ia-ket">{rencana.catatan}</p>}

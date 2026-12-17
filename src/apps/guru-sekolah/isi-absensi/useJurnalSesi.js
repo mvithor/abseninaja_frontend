@@ -14,6 +14,7 @@ import { raguAkses, uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
 const TANPA_KUNCI = () => '';
+const JURNAL_BACA = 'Jurnal ini hanya dapat dilihat karena semesternya sudah dikunci.';
 const PILIHAN_TERKUNCI = Object.freeze(uraiPilihan(null));
 const DIAM = () => {};
 
@@ -32,8 +33,19 @@ const useJurnalSesi = ({
   const [mengirim, setMengirim] = useState(false);
   const mengirimRef = useRef(false);
   const sasaranBaru = jamBaru.includes(blok.id) ? blok.id : jamBaru[0];
-  // Jurnal tersimpan selalu dapat diubah; yang dibatasi layar hanya pembuatan jurnal baru.
-  const bacaSaja = jurnalId ? '' : alasanTanpaIsiBaru(blok);
+  const kunciDetail = ['guru-isi-jurnal', userId, jurnalId];
+  const detail = useQuery({
+    ...OPSI_DATA_SESI, queryKey: kunciDetail,
+    queryFn: () => api.jurnal(jurnalId, { sesiMasihSama: rekamSesi() }).catch((galat) => {
+      if (raguAkses(galat)) onRagu();
+      throw galat;
+    }),
+    enabled: aktif && Boolean(jurnalId),
+  });
+  // Jurnal tersimpan dapat diubah kecuali server menyatakan semesternya terkunci; selain itu yang dibatasi layar hanya
+  // pembuatan jurnal baru.
+  const alasanTerkunci = jurnalId && detail.data?.dapat_ubah_jurnal === false ? JURNAL_BACA : '';
+  const bacaSaja = jurnalId ? alasanTerkunci : alasanTanpaIsiBaru(blok);
   // Draf terikat pada sasarannya. Bila sasaran berganti (mis. jurnalnya ternyata sudah dibuat di tempat lain), draf tidak
   // ikut menempel ke jurnal itu, melainkan menunggu keputusan guru.
   const kunciSasaran = jurnalId ?? `baru:${jamBaru.join()}`;
@@ -61,15 +73,6 @@ const useJurnalSesi = ({
       throw galat;
     }),
     enabled: aktif && Boolean(jurnalId ?? sasaranBaru),
-  });
-  const kunciDetail = ['guru-isi-jurnal', userId, jurnalId];
-  const detail = useQuery({
-    ...OPSI_DATA_SESI, queryKey: kunciDetail,
-    queryFn: () => api.jurnal(jurnalId, { sesiMasihSama: rekamSesi() }).catch((galat) => {
-      if (raguAkses(galat)) onRagu();
-      throw galat;
-    }),
-    enabled: aktif && Boolean(jurnalId),
   });
 
   const awal = jurnalId && detail.data ? isianAwal(detail.data) : ISIAN_KOSONG;
@@ -111,6 +114,13 @@ const useJurnalSesi = ({
     // Selalu dibaca ulang: bidang yang sudah diubah di tempat lain tidak ditimpa tanpa persetujuan.
     const server = await api.jurnal(jurnalId, konfig);
     if (!masihSah()) return;
+    // Semester dikunci sesudah layar dibuka: tidak dikirim, draf tetap tampil.
+    if (server?.dapat_ubah_jurnal === false) {
+      klien.setQueryData(kunciDetail, server);
+      setSelisih(null);
+      tolak('Isian yang belum dikirim tidak disimpan; salin bila perlu.');
+      return;
+    }
     const berbeda = selisihJurnal(awal, isianAwal(server), isi, badan);
     if (berbeda.length) {
       klien.setQueryData(kunciDetail, server);
@@ -234,7 +244,7 @@ const useJurnalSesi = ({
   };
 
   return {
-    pilihan: pilihanTerkunci ? { ...pilihan, data: dataPilihan, error: null, isError: false } : pilihan, pilihanTerkunci, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, bolehPilihan, pilihanDiubah, tpBasi,
+    pilihan: pilihanTerkunci ? { ...pilihan, data: dataPilihan, error: null, isError: false } : pilihan, pilihanTerkunci, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, alasanTerkunci, bolehPilihan, pilihanDiubah, tpBasi,
     tertunda: belumDipakai?.isi ?? null, tertundaBoleh, sasaranKirim,
     siap: Boolean(dataPilihan && (!jurnalId || detail.data)),
     ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,

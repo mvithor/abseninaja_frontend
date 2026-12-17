@@ -11,14 +11,19 @@ const PESAN = {
   blokLama: 'Tujuan pembelajaran dan kegiatan jurnal lama ini tidak dapat diubah, jadi pilihannya dikembalikan ke yang tersimpan. Belum ada yang disimpan.',
   blokBerubah: 'Susunan jam blok ini berubah sejak jadwal dimuat. Tidak ada yang disimpan; periksa jamnya lalu simpan lagi.',
   umum: 'Permintaan ditolak server.',
+  luarSemester: 'Jadwal ini tidak berada di semester aktif, jadi isian tidak dapat disimpan. Isian masih ada di layar.',
 };
+
+// Penulisan pada jadwal semester lain memakai awalan pesan yang sama dengan jadwal yang hilang; pembacaannya tetap boleh.
+const DI_LUAR_SEMESTER = /jadwal pelajaran tidak ditemukan pada semester aktif/i;
 
 /**
  * Rute absensi menjawab 404 bila jadwal itu bukan lagi milik akun ini (penugasan dicabut); rute yang belum tersedia
  * menjawab 404 tanpa pesan ini. Hanya untuk rute absensi: pilihan jurnal memakai pesan yang sama untuk bukan pembuat.
  */
 export const jadwalHilang = (galat) => galat?.response?.status === 404 && !adalahEndpointBelumAda(galat)
-  && /jadwal pelajaran tidak ditemukan/i.test(galat.response.data?.message ?? '');
+  && /jadwal pelajaran tidak ditemukan/i.test(galat.response.data?.message ?? '')
+  && !DI_LUAR_SEMESTER.test(galat.response.data.message);
 
 export const absensiTanpaAkses = (galat) => Boolean(galat) && (jadwalHilang(galat) || uraiGalat(galat).jenis === 'akses');
 
@@ -57,6 +62,7 @@ export function uraiGalat(galat) {
   }
   if (status === 404) {
     if (adalahEndpointBelumAda(galat)) return hasil('belum_ada', 'Pengisian absensi dilakukan lewat aplikasi ponsel.');
+    if (DI_LUAR_SEMESTER.test(data.message ?? '')) return hasil('ditolak', PESAN.luarSemester);
     return hasil(kode === 'TP_TIDAK_DITEMUKAN' ? 'pilihan' : 'ditolak');
   }
   if (status === 403) return kode === 'PILIHAN_BUKAN_PEMBUAT' ? hasil('bukan_pembuat') : hasil('akses', PESAN.akses);

@@ -20,7 +20,8 @@ import { uraiGalat } from 'src/apps/guru-sekolah/isi-absensi/galatIsi';
 import { OPSI_DATA_SESI } from 'src/apps/guru-sekolah/isi-absensi/useAbsensiSesi';
 import ToolbarRiwayat from 'src/apps/guru-sekolah/isi-absensi/ToolbarRiwayat';
 import {
-  bacaSaringan, cariMateri, gabungButir, jamMenit, paramsSaringan, PILIHAN_SEMESTER, terapkanSaringan, tulisSaringan,
+  bacaSaringan, cariMateri, gabungButir, jamMenit, paramsSaringan, periodeSaringan, PILIHAN_SEMESTER, terapkanSaringan,
+  tulisSaringan,
 } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
 import { titikJam } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
@@ -40,7 +41,8 @@ const RiwayatJurnalPage = () => {
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
   const klien = useQueryClient();
   const { search } = useLocation();
-  const [saringan, setSaringan] = useState(() => bacaSaringan(search));
+  const [saringan, setSaringan] = useState(() => bacaSaringan(search, hariIni));
+  const [, setGambarUlang] = useState(0);
   const ubahSaringan = (perubahan) => {
     const baru = terapkanSaringan(saringan, perubahan);
     setSaringan(baru);
@@ -48,8 +50,9 @@ const RiwayatJurnalPage = () => {
     if (!('cari' in perubahan)) navigate({ pathname: RUTE_RIWAYAT_JURNAL, search: tulisSaringan(baru) }, { replace: true });
   };
   const params = paramsSaringan(saringan);
-  // Tiap saringan punya kuncinya sendiri, jadi kursor halaman tidak terbawa.
-  const kunci = ['guru-riwayat-jurnal', userId, params];
+  // Tiap saringan dan rentang punya kuncinya sendiri, jadi kursor halaman tidak terbawa.
+  const periode = periodeSaringan(saringan.waktu, hariIni);
+  const kunci = ['guru-riwayat-jurnal', userId, params, periode];
   const riwayat = useInfiniteQuery({
     queryKey: kunci,
     queryFn: ({ pageParam, signal }) => api.riwayat(params, pageParam, { sesiMasihSama: rekamSesi() }).catch((galatMuat) => {
@@ -67,10 +70,15 @@ const RiwayatJurnalPage = () => {
   });
   const galat = riwayat.isError ? uraiGalat(riwayat.error) : null;
   const baris = riwayat.data?.pages.length && galat?.jenis !== 'akses' ? gabungButir(riwayat.data.pages) : null;
-  const buka = (butir) => navigate(
-    `${AKAR_GURU}/isi-absensi?jurnal=${butir.jurnal_ids.map(encodeURIComponent).join(',')}`,
-    { state: { saring: tulisSaringan(saringan) } },
-  );
+  const buka = (butir) => {
+    const saring = tulisSaringan(saringan);
+    // Kata pencarian ditulis ke entri daftar, supaya tombol kembali peramban membawanya lagi.
+    if (saringan.cari) navigate({ pathname: RUTE_RIWAYAT_JURNAL, search: saring }, { replace: true });
+    navigate(`${AKAR_GURU}/isi-absensi?jurnal=${butir.jurnal_ids.map(encodeURIComponent).join(',')}`, { state: { saring } });
+  };
+  // Layar tidak digambar ulang saat hari berganti: rentang diperiksa lagi tepat sebelum kursor dipakai.
+  const muatLagi = () => (periodeSaringan(saringan.waktu, hariIniDiZona(zona)) === periode
+    ? riwayat.fetchNextPage() : setGambarUlang((n) => n + 1));
   const tampil = baris && cariMateri(baris, saringan.cari);
   const tersaring = Object.keys(params).length > 0;
   const namaSemester = PILIHAN_SEMESTER.find(([k]) => k === saringan.semester)?.[1] ?? 'Semester berjalan';
@@ -124,7 +132,7 @@ const RiwayatJurnalPage = () => {
         {galat && <div className="kx-er" role="alert">{`Riwayat belum bisa dimuat lagi. ${galat.pesan}`}</div>}
         {riwayat.hasNextPage && (
           <div className="ia-alat">
-            <button type="button" className="btn-s" disabled={riwayat.isFetchingNextPage} onClick={() => riwayat.fetchNextPage()}>
+            <button type="button" className="btn-s" disabled={riwayat.isFetchingNextPage} onClick={muatLagi}>
               {riwayat.isFetchingNextPage ? 'Memuat...' : 'Muat lebih banyak'}
             </button>
           </div>

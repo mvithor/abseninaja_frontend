@@ -14,7 +14,11 @@ export const jamBlok = (blok) => (Array.isArray(blok?.jam) && blok.jam.length
  * bagian 27 tidak membatasinya dengan jam, sama dengan aplikasi ponsel); penolakan server ditampilkan apa adanya.
  */
 export const alasanTanpaIsiBaru = (blok) => {
-  if (blok?.riwayat) return 'Dibuka dari riwayat jurnal. Isian yang tersimpan dapat diubah; yang belum diisi tidak dapat ditambahkan dari sini.';
+  if (blok?.riwayat) {
+    return blok.dapat_ubah_absensi === false || blok.dapat_ubah_jurnal === false
+      ? 'Dibuka dari riwayat jurnal. Yang belum diisi tidak dapat ditambahkan dari sini.'
+      : 'Dibuka dari riwayat jurnal. Isian yang tersimpan dapat diubah; yang belum diisi tidak dapat ditambahkan dari sini.';
+  }
   if (blok?.izin_guru) return 'Guru tercatat izin atau sakit pada sesi ini. Isian baru tidak dapat dibuat, dan server dapat menolak perubahan.';
   if (blok?.keadaan === 'tertutup') return 'Sesi ini sudah tertutup. Isian yang tersimpan masih dapat diubah; yang belum diisi tidak dapat ditambahkan.';
   return '';

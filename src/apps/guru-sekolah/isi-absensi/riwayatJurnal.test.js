@@ -23,6 +23,7 @@ before(async () => {
       daftar: 'src/views/apps/guru-sekolah/RiwayatJurnalPage.jsx',
       halaman: 'src/views/apps/guru-sekolah/IsiAbsensiPage.jsx',
       absensi: 'src/apps/guru-sekolah/isi-absensi/PanelAbsensi.jsx',
+      jurnal: 'src/apps/guru-sekolah/isi-absensi/PanelJurnal.jsx',
       saring: 'src/apps/guru-sekolah/isi-absensi/ToolbarRiwayat.jsx',
       kartu: 'src/apps/guru-sekolah/dasbor/KartuJadwalDasbor.jsx',
     },
@@ -547,5 +548,225 @@ describe('pintu masuk', () => {
     const blokRute = router.slice(awal, router.indexOf("path: 'dashboard/guru-lad'"));
     assert.match(blokRute, /\{ path: 'riwayat-jurnal', element: <GuruRiwayatJurnal ?\/> \}/);
     assert.equal(pakaiIsiDesainGuru(RUTE_RIWAYAT), true);
+  });
+});
+
+const TERKUNCI_ABSENSI = /Absensi ini hanya dapat dilihat karena tidak berada di semester aktif yang masih terbuka\./;
+const TERKUNCI_JURNAL = /Jurnal ini hanya dapat dilihat karena semesternya sudah dikunci\./;
+const DI_LUAR_SEMESTER = () => galat(404, { message: 'Jadwal pelajaran tidak ditemukan pada semester aktif' });
+
+const bukaSesi = async (s, rincian, roster = { block_ids: ['j1', 'j2'] }) => {
+  rincian.forEach((x) => { s.jurnalRinci[x.id] = x; });
+  globalThis.__klien = s.klien;
+  const pindah = [];
+  const r = pasang(
+    m.halaman.LayarSesi,
+    { blok: blokRiwayat(rincian, roster).blok, tanggal: '2026-12-01', userId: 7, onMuatJadwal: () => {} },
+    { navigate: (ke) => pindah.push(ke) },
+  );
+  await r.tunggu();
+  const a = () => cariNama(r.nilai(), 'PanelAbsensi')?.props.a;
+  const j = () => cariNama(r.nilai(), 'PanelJurnal')?.props.j;
+  const tombol = (t) => cariSemua(r.nilai(), (e) => e.type === 'button' && teksPohon(e) === t)[0];
+  const tab = async (t) => { tombol(t).props.onClick(); r.gambar(); await r.tunggu(); };
+  const gambarPanel = (komponen, props) => {
+    let pohon;
+    renderDangkal(() => { pohon = komponen(props); return pohon; }).bongkar();
+    return pohon;
+  };
+  const panelAbsensi = () => gambarPanel(m.absensi.default, { a: a() });
+  const panelJurnal = () => gambarPanel(m.jurnal.default, { j: j(), edit: true });
+  const tombolDi = (pohon, t) => cariSemua(pohon, (e) => e.type === 'button' && teksPohon(e) === t)[0];
+  return { ...r, pindah, a, j, tombol, tab, panelAbsensi, panelJurnal, tombolDi, dilepas: () => cariNama(r.nilai(), 'TanpaAkses') !== null };
+};
+const berisi = () => serverTiruan({ isi: { j1: { a: 1, b: 1 }, j2: { a: 1, b: 1 } } });
+
+describe('hak tulis menurut semester', () => {
+  it('satu jurnal saja sudah menolak absensi atau jurnal: blok ditandai; bidang tidak ada berarti boleh', () => {
+    const satu = blokRiwayat([rinci(1), rinci(2, { dapat_ubah_absensi: false, dapat_ubah_jurnal: false })], undefined).blok;
+    assert.deepEqual([satu.dapat_ubah_absensi, satu.dapat_ubah_jurnal], [false, false]);
+    const lama = blokRiwayat([rinci(1)], undefined).blok;
+    assert.deepEqual([lama.dapat_ubah_absensi, lama.dapat_ubah_jurnal], [true, true]);
+  });
+
+  it('semester nonaktif: absensi baca saja dengan alasan, jurnal yang belum terkunci tetap bisa dikoreksi', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1, { dapat_ubah_absensi: false, dapat_ubah_jurnal: true })]);
+    assert.match(teksPohon(r.panelAbsensi()), TERKUNCI_ABSENSI);
+    assert.equal(r.tombolDi(r.panelAbsensi(), 'Simpan perubahan'), undefined);
+    r.a().pilih(r.a().murid[0], 'S');
+    r.gambar();
+    assert.equal(r.a().kotor, false);
+    await r.a().simpanPerubahan();
+    assert.deepEqual(s.tulis, []);
+    assert.doesNotMatch(teksPohon(r.nilai()), /Isian yang tersimpan dapat diubah/);
+    await r.tab('Jurnal');
+    assert.doesNotMatch(teksPohon(r.panelJurnal()), TERKUNCI_JURNAL);
+    r.j().ubah({ materi: 'Koreksi' });
+    r.gambar();
+    await r.j().simpan();
+    assert.deepEqual(s.tulis.map(([x, b]) => [x, b.materi]), [['ubahJurnal', 'Koreksi']]);
+  });
+
+  it('semester terkunci: jurnal baca saja dengan alasan, tanpa tombol simpan', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1, { dapat_ubah_absensi: false, dapat_ubah_jurnal: false })]);
+    await r.tab('Jurnal');
+    const panel = r.panelJurnal();
+    assert.match(teksPohon(panel), TERKUNCI_JURNAL);
+    assert.doesNotMatch(teksPohon(panel), /tidak dapat diubah dari akun ini/);
+    assert.equal(r.tombolDi(panel, 'Simpan perubahan'), undefined);
+    r.j().ubah({ materi: 'Koreksi' });
+    r.gambar();
+    assert.equal(r.j().kotor, false);
+    await r.j().simpan();
+    assert.deepEqual(s.tulis, []);
+  });
+
+  it('hak tulis dicabut di tengah sesi: tidak ada PUT, draf tetap tampil, bisa dibatalkan', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1, { dapat_ubah_jurnal: true })]);
+    await r.tab('Jurnal');
+    r.j().ubah({ materi: 'Draf guru' });
+    r.gambar();
+    s.jurnalRinci.u1 = rinci(1, { dapat_ubah_jurnal: false });
+    await r.j().simpan();
+    await r.tunggu();
+    assert.deepEqual(s.tulis, []);
+    assert.equal(r.j().isi.materi, 'Draf guru');
+    const panel = r.panelJurnal();
+    assert.match(teksPohon(panel), TERKUNCI_JURNAL);
+    assert.equal(r.j().hasil.pesan, 'Isian yang belum dikirim tidak disimpan; salin bila perlu.');
+    assert.equal(r.tombolDi(panel, 'Simpan perubahan'), undefined);
+    r.tombolDi(panel, 'Batalkan perubahan').props.onClick();
+    r.gambar();
+    assert.equal(r.j().kotor, false);
+  });
+
+  it('server tanpa penanda: penolakan semester pada absensi tidak menutup layar dan draf tetap', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1)]);
+    r.a().pilih(r.a().murid[0], 'S');
+    r.gambar();
+    s.tolak['absensi-mapel/update'] = DI_LUAR_SEMESTER;
+    await r.a().simpanPerubahan();
+    await r.tunggu();
+    assert.equal(r.dilepas(), false);
+    assert.equal(r.a().kotor, true);
+    assert.equal(r.a().hasil.pesan, 'Jadwal ini tidak berada di semester aktif, jadi isian tidak dapat disimpan. Isian masih ada di layar.');
+  });
+
+  it('penolakan semester pada kelas yang ternyata sudah dicabut tetap melepas data murid', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1)]);
+    r.a().pilih(r.a().murid[0], 'S');
+    r.gambar();
+    s.tolak['absensi-mapel/update'] = DI_LUAR_SEMESTER;
+    s.tolak['absensi-mapel/roster'] = () => galat(404, { message: 'Jadwal pelajaran tidak ditemukan' });
+    await r.a().simpanPerubahan();
+    await r.tunggu();
+    assert.equal(r.dilepas(), true);
+  });
+
+  it('server tanpa penanda: 409 semester terkunci pada jurnal mempertahankan draf', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1)]);
+    await r.tab('Jurnal');
+    r.j().ubah({ materi: 'Draf guru' });
+    r.gambar();
+    s.tolak['jurnal-harian/u1'] = (badan) => (badan ? galat(409, { message: 'Semester ini sudah dikunci, jurnal tidak bisa diubah' }) : null);
+    await r.j().simpan();
+    await r.tunggu();
+    assert.equal(r.dilepas(), false);
+    assert.equal(r.j().isi.materi, 'Draf guru');
+    assert.match(r.j().hasil.pesan, /sudah dikunci/);
+  });
+
+  it('Kembali pada layar Akses tidak tersedia berfungsi walau ada isian belum dikirim', async () => {
+    const s = berisi();
+    const r = await bukaSesi(s, [rinci(1)]);
+    r.a().pilih(r.a().murid[0], 'S');
+    r.gambar();
+    s.tolak['absensi-mapel/update'] = () => galat(403);
+    await r.a().simpanPerubahan();
+    await r.tunggu();
+    assert.equal(r.dilepas(), true);
+    cariNama(r.nilai(), 'Kepala').props.onKembali();
+    assert.deepEqual(r.pindah, ['/dashboard/guru-sekolah']);
+  });
+});
+
+describe('pilihan TP dan kegiatan yang tidak dapat diubah', () => {
+  it('teksnya benar juga bagi pembuat jurnal lama, dan judul TP tanpa isi tidak tampil', async () => {
+    const r = await bukaSesi(berisi(), [rinci(1, { dapat_ubah_pilihan: false })]);
+    await r.tab('Jurnal');
+    const teks = teksPohon(r.panelJurnal());
+    assert.match(teks, /Tujuan pembelajaran dan kegiatan jurnal ini tidak dapat diubah dari akun ini\./);
+    assert.match(teks, /Materi dan catatan tetap dapat diubah; hubungi admin sekolah bila perlu\./);
+    assert.doesNotMatch(teks, /pembuatnya/);
+    assert.doesNotMatch(teks, /paling banyak/);
+  });
+});
+
+describe('kursor, tanggal masa depan, dan pencarian', () => {
+  const lanjutan = () => daftarHidup((p) => ({ meta: { has_more: !p.cursor, next_cursor: p.cursor ? null : 'k-lama' }, data: [butir(p.cursor ? 3 : 1)] }));
+  const kasus = [
+    ['today', '2026-12-17T16:00:00Z', '2026-12-17T18:00:00Z'],
+    ['this_week', '2026-12-20T16:00:00Z', '2026-12-20T18:00:00Z'],
+    ['this_month', '2026-12-31T16:00:00Z', '2026-12-31T18:00:00Z'],
+  ];
+  for (const [waktu, sebelum, sesudah] of kasus) {
+    it(`${waktu}: kursor tidak dipakai sesudah rentangnya berganti menurut zona sekolah`, async (t) => {
+      t.mock.timers.enable({ apis: ['Date'], now: Date.parse(sebelum) });
+      const r = lanjutan();
+      await r.muat();
+      await r.ubah({ waktu });
+      t.mock.timers.setTime(Date.parse(sesudah));
+      await r.tombol('Muat lebih banyak')[0].props.onClick();
+      r.gambar();
+      await r.muat();
+      assert.deepEqual(r.minta.slice(1).map(([, p]) => p), [{ highlight: waktu }, { highlight: waktu }]);
+    });
+  }
+
+  it('hari berganti di dalam minggu yang sama: kursor tetap dipakai', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-16T16:00:00Z') });
+    const r = lanjutan();
+    await r.muat();
+    await r.ubah({ waktu: 'this_week' });
+    t.mock.timers.setTime(Date.parse('2026-12-16T18:00:00Z'));
+    await r.tombol('Muat lebih banyak')[0].props.onClick();
+    assert.deepEqual(r.minta.at(-1)[1], { highlight: 'this_week', cursor: 'k-lama' });
+  });
+
+  it('tanggal sesudah hari ini yang diketik atau datang dari alamat tidak dikirim', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-17T03:00:00Z') });
+    const ubah = [];
+    let pohon;
+    const layar = renderDangkal(() => {
+      pohon = m.saring.default({ saringan: { waktu: '', tanggal: '', bulan: '', semester: '', cari: '' }, hariIni: '2026-12-17', onUbah: (x) => ubah.push(x) });
+      return pohon;
+    });
+    const bidang = () => cariSemua(pohon, (e) => e.props?.id === 'riw-tanggal')[0];
+    bidang().props.onChange(new Date(2026, 11, 18));
+    layar.render();
+    assert.deepEqual(ubah, []);
+    assert.equal(bidang().props.value.getDate(), 18);
+    bidang().props.onChange(new Date(2026, 11, 17));
+    assert.deepEqual(ubah, [{ tanggal: '2026-12-17' }]);
+
+    const r = daftarHidup(() => ({ meta: { has_more: false }, data: [] }), { search: '?tanggal=2026-12-18' });
+    await r.muat();
+    assert.deepEqual(r.minta.map(([, p]) => p), [{}]);
+  });
+
+  it('membuka entri menulis kata pencarian ke alamat daftar, sehingga Back peramban membawanya kembali', async () => {
+    const r = daftarHidup(() => ({ meta: { has_more: false }, data: [butir(2, { materi: 'Pecahan' })] }));
+    await r.muat();
+    r.alat().onUbah({ cari: 'pecahan' });
+    r.gambar();
+    r.tombol('Buka')[0].props.onClick();
+    assert.deepEqual(r.pindah, [{ pathname: RUTE_RIWAYAT, search: '?cari=pecahan' }, '/dashboard/guru-sekolah/isi-absensi?jurnal=u2']);
+    assert.deepEqual(r.opsiPindah[0], { replace: true });
   });
 });

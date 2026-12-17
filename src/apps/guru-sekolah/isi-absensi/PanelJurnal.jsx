@@ -51,6 +51,8 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
         </div>
       )}
 
+      {j.alasanTerkunci && <div className="gp-note mute" role="status"><p>{j.alasanTerkunci}</p></div>}
+
       {j.tertunda && (
         <div className="kx-er ia-beda" role="alert">
           <div>
@@ -76,7 +78,7 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
         </div>
       )}
 
-      {(bab.length > 0 || terpilih.length > 0) && (
+      {(terpilih.length > 0 || (j.bolehPilihan && bab.length > 0)) && (
         <div className="ia-bidang">
           <span className="ia-label">Tujuan pembelajaran (paling banyak {maksTp}{bab.length > 0 ? ', opsional' : ''})</span>
           {terpilih.length > 0 && (
@@ -128,19 +130,27 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
         </div>
       )}
       {j.pilihanTerkunci && j.awal.kegiatan.length > 0 && <p className="ia-ket">{`Kegiatan tersimpan: ${namaKegiatan(j.awal)}`}</p>}
-      {!j.bolehPilihan && !bacaSaja && <p className="ia-ket">Tujuan pembelajaran dan kegiatan jurnal ini hanya dapat diubah oleh pembuatnya.</p>}
+      {/* Berlaku bagi bukan pembuat maupun bagi pembuat jurnal lama yang ambigu; web tidak membedakan keduanya. */}
+      {!j.bolehPilihan && !bacaSaja && (
+        <p className="ia-ket">
+          Tujuan pembelajaran dan kegiatan jurnal ini tidak dapat diubah dari akun ini. Materi dan catatan tetap dapat diubah;
+          hubungi admin sekolah bila perlu.
+        </p>
+      )}
 
       <PesanSimpan hasil={j.hasil} />
 
-      {!bacaSaja && (
+      {(!bacaSaja || j.kotor) && (
         <div className="ia-kaki">
           {j.pilihanDiubah && (
             <p className="ia-ket">Tujuan pembelajaran dan kegiatan yang diubah berlaku untuk semua jurnal dari kiriman yang sama, juga bila jamnya tidak tampil di layar ini.</p>
           )}
           {edit && j.kotor && !j.tertunda && <button type="button" className="btn-t" disabled={j.mengirim} onClick={j.batalkan}>Batalkan perubahan</button>}
-          <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0 || Boolean(j.tertunda) || (edit && !j.kotor)} onClick={j.simpan}>
-            {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : j.selisih ? 'Ganti dan simpan' : edit ? 'Simpan perubahan' : 'Simpan jurnal'}
-          </button>
+          {!bacaSaja && (
+            <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0 || Boolean(j.tertunda) || (edit && !j.kotor)} onClick={j.simpan}>
+              {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : j.selisih ? 'Ganti dan simpan' : edit ? 'Simpan perubahan' : 'Simpan jurnal'}
+            </button>
+          )}
         </div>
       )}
 

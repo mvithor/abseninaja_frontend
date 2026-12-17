@@ -74,6 +74,7 @@ const PanelAbsensi = ({ a }) => {
   return (
     <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
       {a.data.isError && <div className="kx-er" role="alert">Pembaruan terakhir gagal; yang tampil data sebelumnya.</div>}
+      {a.alasanBacaSaja && <div className="gp-note mute" role="status"><p>{a.alasanBacaSaja}</p></div>}
       {masuk && a.ditahan && (
         <div className="gp-note mute" role="status"><p>Absensi tidak bisa diisi: status kehadiran guru hari ini Izin atau Sakit.</p></div>
       )}

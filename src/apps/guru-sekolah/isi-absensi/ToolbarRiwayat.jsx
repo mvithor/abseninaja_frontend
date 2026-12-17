@@ -19,7 +19,9 @@ const ToolbarRiwayat = ({ saringan, hariIni, onUbah }) => {
   const [pasangKe, setPasangKe] = useState(0);
   if (isian.asal !== tanggal) setIsian({ asal: tanggal, nilai: ymdKeTanggal(tanggal) });
   const ubahTanggal = (nilai) => {
-    const sah = tanggalSaringan(tanggalKeYMD(nilai));
+    const diketik = tanggalSaringan(tanggalKeYMD(nilai));
+    // Ketikan dapat melewati batas kalender; tanggal sesudah hari ini tidak dikirim.
+    const sah = diketik <= hariIni ? diketik : '';
     setIsian((lama) => ({ asal: nilai === null ? '' : sah || lama.asal, nilai }));
     if (nilai === null || sah) onUbah({ tanggal: sah });
   };

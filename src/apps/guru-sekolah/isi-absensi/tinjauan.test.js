@@ -159,7 +159,7 @@ describe('HARUS 3: jurnal buatan pengganti', () => {
     assert.equal(r.j().siap, true);
     assert.equal(r.j().bolehPilihan, false);
     const teks = teksPohon(gambarPanel(m.jurnal.default, { j: r.j(), edit: true }));
-    assert.match(teks, /hanya dapat diubah oleh pembuatnya/);
+    assert.match(teks, /tidak dapat diubah dari akun ini/);
     assert.match(teks, /TP 1/);
     assert.doesNotMatch(teks, /tidak lagi ada di daftar/);
     r.j().ubah({ materi: 'Baru', catatan: 'c' });
