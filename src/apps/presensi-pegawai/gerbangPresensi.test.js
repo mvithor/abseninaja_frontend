@@ -10,7 +10,7 @@ import { matchRoutes } from 'react-router-dom';
 import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { fiturAktifDiketahui, fiturDinyatakanMati, pilihPresensiDinyatakanMati } from '../../utils/sekolahSesi.js';
 import {
-  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, PESAN_STATUS_TIDAK_PASTI, judulFiturMati, tujuanKembaliGerbang,
+  INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI, PESAN_STATUS_GAGAL, PESAN_STATUS_MASIH_MATI, PESAN_STATUS_TIDAK_PASTI, tujuanKembaliGerbang,
 } from './gerbangPresensi.js';
 
 const jwt = (isi) => `x.${Buffer.from(JSON.stringify(isi)).toString('base64url')}.y`;
@@ -135,14 +135,11 @@ describe('tujuanKembaliGerbang', () => {
 
   it('portal asal yang tidak dipegang akun: null (tidak mengarang tujuan)', () => {
     assert.equal(tujuanKembaliGerbang({ role: 'pegawai', daftarPersona: persona('guru_mapel') }, 'kepala-sekolah'), null);
-    assert.equal(judulFiturMati('admin-sekolah'), 'Presensi pegawai belum diaktifkan untuk sekolah ini');
-    assert.equal(judulFiturMati('kepala-sekolah'), 'Presensi belum diaktifkan di sekolah ini');
   });
 });
 
 describe('larik fitur DIKETAHUI vs TIDAK DIKETAHUI (FITUR-W): respons parsial tidak memblokir gerbang', () => {
   const kasus = [
-    ['admin sekolah', ADMIN, { role: 'admin sekolah' }],
     ['kepala sekolah', KEPALA, { daftarPersona: persona('kepala_sekolah', 'presensi_pegawai') }],
     ['staf dengan portal lain', STAF, { daftarPersona: persona('guru_mapel', 'presensi_pegawai') }],
     ['staf, rute riwayat', STAF_RIWAYAT, { daftarPersona: persona('guru_mapel', 'presensi_pegawai') }],
@@ -231,9 +228,10 @@ describe('larik fitur DIKETAHUI vs TIDAK DIKETAHUI (FITUR-W): respons parsial ti
 });
 
 describe('susunan rute: setiap rute presensi dan rute ganti sandi lewat gerbangnya', () => {
-  it('empat rute presensi memuat GerbangFiturPresensi dan ganti sandi memuat GerbangGantiSandiAkun', () => {
+  it('rute presensi kepala dan portal pegawai memuat GerbangFiturPresensi, rute pengaturan admin tidak, ganti sandi memuat GerbangGantiSandiAkun', () => {
     const toko = buatSesi({ role: 'admin sekolah', sekolah: { ...SEKOLAH, fiturAktif: ['presensi_pegawai'] } });
-    for (const jalur of [ADMIN, KEPALA, STAF, STAF_RIWAYAT]) {
+    assert.equal(buka(toko, ADMIN).gerbangDitemui, 0, 'pengaturan admin terbuka walau sakelar mati');
+    for (const jalur of [KEPALA, STAF, STAF_RIWAYAT]) {
       const { gerbangDitemui, panel } = buka(toko, jalur);
       assert.equal(gerbangDitemui, 1, `${jalur} harus punya tepat satu gerbang fitur`);
       assert.equal(panel, null, `${jalur} fitur menyala harus lolos`);
@@ -244,7 +242,6 @@ describe('susunan rute: setiap rute presensi dan rute ganti sandi lewat gerbangn
 
 describe('akses langsung ke rute presensi, tiga persona', () => {
   const kasus = [
-    ['admin sekolah', ADMIN, { role: 'admin sekolah' }, 'Presensi pegawai belum diaktifkan untuk sekolah ini', '/dashboard/admin-sekolah'],
     ['kepala sekolah', KEPALA, { daftarPersona: persona('kepala_sekolah', 'presensi_pegawai') }, 'Presensi belum diaktifkan di sekolah ini', '/dashboard/kepala-sekolah'],
     ['staf dengan portal lain', STAF, { daftarPersona: persona('guru_mapel', 'presensi_pegawai') }, 'Presensi belum diaktifkan di sekolah ini', '/dashboard/guru-sekolah'],
     ['staf, rute riwayat', STAF_RIWAYAT, { daftarPersona: persona('guru_mapel', 'presensi_pegawai') }, 'Presensi belum diaktifkan di sekolah ini', '/dashboard/guru-sekolah'],
@@ -280,6 +277,11 @@ describe('akses langsung ke rute presensi, tiga persona', () => {
     });
   }
 
+  it('admin sekolah: pengaturan tidak dipagari walau fiturAktif [] pada sekolah diketahui', () => {
+    const { panel } = buka(buatSesi({ role: 'admin sekolah', sekolah: { ...SEKOLAH, fiturAktif: [] } }), ADMIN);
+    assert.equal(panel, null);
+  });
+
   it('sesi presensi terbatas (SAJA): penjelasan konteks terbatas, tanpa "Muat ulang status", tombol Masuk kembali memanggil logout', () => {
     const toko = buatSesi({ daftarPersona: persona('presensi_pegawai'), accessToken: TOKEN_SAJA, sekolah: { ...SEKOLAH, fiturAktif: [] } });
     const { panel } = buka(toko, STAF);
@@ -298,16 +300,16 @@ describe('akses langsung ke rute presensi, tiga persona', () => {
   });
 
   it('sakelar berubah saat sesi berjalan: konteks baru menimpa fiturAktif dan panel muncul atau hilang tanpa muat ulang', () => {
-    const toko = buatSesi({ role: 'admin sekolah', sekolah: { ...SEKOLAH, fiturAktif: [] } });
-    assert.ok(buka(toko, ADMIN).panel);
+    const toko = buatSesi({ daftarPersona: persona('kepala_sekolah'), sekolah: { ...SEKOLAH, fiturAktif: [] } });
+    assert.ok(buka(toko, KEPALA).panel);
     toko.dispatch(m.usr.setDataSekolah({ ...SEKOLAH, fiturAktif: ['presensi_pegawai'] }));
-    assert.equal(buka(toko, ADMIN).panel, null);
+    assert.equal(buka(toko, KEPALA).panel, null);
     toko.dispatch(m.usr.setDataSekolah({ ...SEKOLAH, fiturAktif: [] }));
-    assert.ok(buka(toko, ADMIN).panel);
+    assert.ok(buka(toko, KEPALA).panel);
   });
 
   it('panel memakai teks baku: tanpa "Anda", tanpa "siswa", tanpa em dash', () => {
-    const { panel } = buka(buatSesi({ role: 'admin sekolah', sekolah: { ...SEKOLAH, fiturAktif: [] } }), ADMIN);
+    const { panel } = buka(buatSesi({ daftarPersona: persona('kepala_sekolah'), sekolah: { ...SEKOLAH, fiturAktif: [] } }), KEPALA);
     assert.doesNotMatch(teksPohon(panel), /\bAnda\b|siswa|—/i);
   });
 });

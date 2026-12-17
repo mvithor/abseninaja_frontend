@@ -1,7 +1,7 @@
 // Aturan murni kartu Presensi hari ini dan kalender kehadiran pada Dashboard guru. Data dari GET /presensi-pegawai/hari-ini
 // dan /presensi-pegawai/riwayat?bulan=. Kalender hanya presensi sekolah ("Presensi pagi"): isian mengajar tidak membuat guru Hadir.
 import {
-  aturanPulang, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, teksTerlambat,
+  aturanPulang, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, tanpaLokasiSekolah, teksTerlambat,
 } from '../../presensi-pegawai/aturanPresensi.js';
 import { formatTanggal, geserHari } from '../../agenda-akademik/aturanAgenda.js';
 
@@ -44,7 +44,8 @@ export const nilaiPresensi = (data, zona) => ({
 export const aksiPresensi = (data, zonaSekolah) => {
   const kendali = kendaliHariIni(data);
   if (kendali.tombol === 'MASUK') {
-    return { tombol: 'MASUK', label: 'Presensi masuk', catatan: 'Tekan saat tiba di sekolah. Lokasi dibaca sekali saat tombol ditekan.' };
+    const lokasi = tanpaLokasiSekolah(data) ? '' : ' Lokasi dibaca sekali saat tombol ditekan.';
+    return { tombol: 'MASUK', label: 'Presensi masuk', catatan: `Tekan saat tiba di sekolah.${lokasi}` };
   }
   if (kendali.tombol === 'PULANG') {
     const rencana = jamRencana(data?.jam_pulang);
@@ -67,8 +68,8 @@ export const aksiPresensi = (data, zonaSekolah) => {
 };
 
 /** Teks tombol Masuk atau Pulang selama mengirim dan selama jeda 429. */
-export const teksTombolPresensi = ({ fase, sisaDetik, label }) => {
-  if (fase) return 'Membaca lokasi, lalu mengirim...';
+export const teksTombolPresensi = ({ fase, sisaDetik, label, tanpaLokasi = false }) => {
+  if (fase) return tanpaLokasi ? 'Mengirim...' : 'Membaca lokasi, lalu mengirim...';
   return sisaDetik > 0 ? `Coba lagi dalam ${sisaDetik} detik` : label;
 };
 

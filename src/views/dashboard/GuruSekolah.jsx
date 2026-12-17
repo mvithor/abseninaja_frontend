@@ -81,7 +81,7 @@ const DashboardGuruSekolah = () => {
   const {
     penugasanList, lampiranWord, finalisasi, isLoading, isError, error, refetch, dataUpdatedAt, errorUpdatedAt,
   } = usePerangkatSaya(semesterId);
-  const presensi = usePresensiDasbor(zona);
+  const presensi = usePresensiDasbor(zona, { sebagaiKartu: true });
 
   const now = useMemo(() => new Date(), [dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const hariIni = hariIniDiZona(presensi.zona || zona, now);

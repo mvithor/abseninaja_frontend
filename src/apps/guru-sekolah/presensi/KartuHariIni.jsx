@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import { Jam } from '../dasbor/KartuPresensiDasbor';
 import { teksTombolPresensi } from '../dasbor/presensiDasbor';
 import { tanggalPanjang } from '../dasbor/ringkasDasbor';
+import { tanpaLokasiSekolah } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
@@ -33,7 +34,7 @@ const KartuHariIni = ({ presensi }) => {
               type="button" className={isi.nonaktif ? 'btn-s' : 'btn-p'} onClick={() => tekan(isi.tombol)}
               disabled={terkunci || isi.nonaktif} aria-busy={fase !== null}
             >
-              {teksTombolPresensi({ fase, sisaDetik, label: isi.label })}
+              {teksTombolPresensi({ fase, sisaDetik, label: isi.label, tanpaLokasi: tanpaLokasiSekolah(data) })}
             </button>
           )}
           {isi.selesai && <button type="button" className="btn-s" disabled>Selesai</button>}

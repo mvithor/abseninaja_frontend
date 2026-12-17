@@ -103,7 +103,7 @@ export const RingkasanKepalaSekolah = () => {
   const pmb = susunPmb({ data: data?.pmb });
   const rekap = pegawaiHariIni(pegawai.data?.ringkasan);
   // Sakelar presensi pegawai mati (juga bila sesi lama masih mengira aktif): kartunya tidak ditampilkan.
-  const tampilPegawai = fiturPegawai && !pegawai.error?.info?.fiturMati;
+  const tampilPegawai = fiturPegawai && !pegawai.error?.fiturMati;
 
   const kelasHari = perKelas.data ? susunPerKelas(perKelas.data) : null;
   const kelas = kelasHari ? susunKelas(kelasHari.baris) : null;

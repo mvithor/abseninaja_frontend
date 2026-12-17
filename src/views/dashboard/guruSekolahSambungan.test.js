@@ -15,7 +15,7 @@ before(async () => {
       'useSemesterTerpilih$': 'export const useSemesterTerpilih = () => globalThis.__uji.semester;'
         + 'export const labelSemester = (s) => s?.label ?? "";',
       'usePerangkatSaya$': 'export const usePerangkatSaya = (...a) => { globalThis.__uji.panggilan.push(a); return globalThis.__uji.perangkat; };',
-      'usePresensiDasbor$': 'export default function usePresensiDasbor() { globalThis.__uji.presensiDipanggil += 1; return globalThis.__uji.presensi; }',
+      'usePresensiDasbor$': 'export default function usePresensiDasbor(_z, opsi) { globalThis.__uji.presensiDipanggil += 1; globalThis.__uji.opsiPresensi = opsi; return globalThis.__uji.presensi; }',
       'useSchoolTimezone$': 'export const useSchoolTimezone = () => "Asia/Jakarta";',
     },
   });
@@ -67,6 +67,7 @@ describe('Dashboard guru: keadaan layar', () => {
     assert.ok(r.cari('KartuTindak'));
     assert.ok(r.cari('KartuPresensiDasbor'));
     assert.ok(r.cari('KartuAgendaDasbor'));
+    assert.deepEqual(r.uji.opsiPresensi, { sebagaiKartu: true });
   });
 
   it('jadwal hari ini berada di kolom yang sama, di atas agenda, juga saat presensi mati', () => {

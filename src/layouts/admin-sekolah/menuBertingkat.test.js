@@ -97,14 +97,14 @@ describe('susunan yang disetujui', () => {
     assert.equal(halaman(asli).length, ALAMAT.length + 29, '35 tanpa halaman dikurangi 6');
   });
 
-  it('tanpa fitur jurusan induk bernama "Kelas"; presensi dan WhatsApp mengikuti sakelarnya', () => {
+  it('tanpa fitur jurusan induk bernama "Kelas"; WhatsApp mengikuti sakelarnya, pengaturan presensi tetap ada', () => {
     const tanpa = tampil({ fiturEnabledMap: {}, whatsappNonaktif: true, fiturAktif: [] });
     assert.ok(judul(tanpa).includes('Kelas'));
     assert.ok(!judul(tanpa).includes('Kelas dan jurusan'));
     assert.ok(!judul(tanpa).includes('Jurusan'));
-    assert.ok(!judul(tanpa).includes('Presensi pegawai'));
+    assert.ok(judul(tanpa).includes('Presensi pegawai'));
     assert.deepEqual(cari(tanpa, 'Notifikasi').children.map((i) => i.title), ['Template aplikasi']);
-    assert.equal(alamat(tanpa).length, ALAMAT.length - 5);
+    assert.equal(alamat(tanpa).length, ALAMAT.length - 4);
     assert.ok(judul(tampil()).includes('Kelas dan jurusan'));
   });
 
