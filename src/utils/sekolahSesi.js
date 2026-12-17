@@ -67,6 +67,14 @@ export const fiturDinyatakanMati = (user, kunci) => (
   fiturAktifDiketahui(user) && sekolahDiketahuiDiSesi(user) && !adaFiturAktif(user.fiturAktif, kunci)
 );
 
+/**
+ * Larik fitur TERAKHIR di sesi tidak memuat `kunci`, termasuk larik tersimpan yang belum dikonfirmasi konteks (sesudah muat
+ * ulang halaman). Hanya untuk MENUNDA bacaan data; gerbang dan menu tetap memakai `fiturDinyatakanMati`.
+ */
+export const fiturTerakhirMati = (user, kunci) => (
+  sekolahDiketahuiDiSesi(user) && Array.isArray(user?.fiturAktif) && !adaFiturAktif(user.fiturAktif, kunci)
+);
+
 /** Larik kunci fitur: hanya teks tak kosong, tanpa kembar. Bukan larik (null, undefined, objek) menjadi []. */
 export const normalisasiFiturAktif = (nilai) => {
   if (!Array.isArray(nilai)) return [];
@@ -91,6 +99,7 @@ export const pilihLabelJabatanKepala = (state) => labelJabatanKepala(state?.user
 export const pilihLabelJabatanKepalaKecil = (state) => labelJabatanKepalaKecil(state?.user?.bentukPendidikan);
 export const pilihNamaSekolah = (state) => normalisasiSekolahNama(state?.user?.sekolahNama);
 export const pilihPresensiDinyatakanMati = (state) => fiturDinyatakanMati(state?.user, KUNCI_FITUR_PRESENSI_PEGAWAI);
+export const pilihPresensiTerakhirMati = (state) => fiturTerakhirMati(state?.user, KUNCI_FITUR_PRESENSI_PEGAWAI);
 export const pilihFiturAktif = (state) => (
   fiturAktifDiketahui(state?.user) ? state.user.fiturAktif : FITUR_KOSONG
 );

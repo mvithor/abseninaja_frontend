@@ -12,7 +12,6 @@ export const TEKS_PEMANTAUAN = 'Presensi sekolah untuk pemantauan; bukan penggan
 export const teksAdminTanpaData = (jabatanKecil = 'kepala sekolah') => `Kehadiran pegawai hanya dapat dilihat ${jabatanKecil}`;
 export const TEKS_ADMIN_TANPA_DATA = teksAdminTanpaData();
 export const PESAN_FITUR_MATI = 'Presensi belum diaktifkan di sekolah ini';
-export const PESAN_FITUR_MATI_ADMIN = 'Presensi pegawai belum diaktifkan untuk sekolah ini';
 
 // ---------------------------------------------------------------------------------------------
 // Lokasi
@@ -42,6 +41,12 @@ export function badanMasuk(posisi) {
 }
 
 export const adalahBadanBerlokasi = (badan) => Object.keys(badan ?? {}).length === 3;
+
+/**
+ * Server menyatakan titik sekolah belum diatur: lokasi tidak diperiksa, jadi izin lokasi tidak diminta (sama dengan ponsel,
+ * operasional.MD backend 75.3). Server lama tanpa kunci itu tetap membaca lokasi.
+ */
+export const tanpaLokasiSekolah = (hariIni) => hariIni?.lokasi_sekolah_diatur === false;
 
 const LABEL_LOKASI = Object.freeze({
   DALAM: 'Dalam radius sekolah',

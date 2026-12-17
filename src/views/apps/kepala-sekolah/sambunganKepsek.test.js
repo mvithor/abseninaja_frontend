@@ -252,6 +252,18 @@ describe('Ringkasan', () => {
     layar.bongkar();
   });
 
+  it('kartu pegawai hilang, bukan galat, bila rekap ditolak 403 fitur presensi mati di tengah sesi', async () => {
+    const mati = galat(403, { msg: 'Fitur Presensi Pegawai belum diaktifkan untuk sekolah ini.', kode: 'FITUR_TIDAK_AKTIF', fitur: 'presensi_pegawai' });
+    const { klien, layar } = siapkan({ '/api/v1/kepala-sekolah/kehadiran-pegawai': mati }, { pengguna: { fiturAktif: ['presensi_pegawai'] } });
+    try {
+      await tunggu(layar.klien);
+      assert.equal(klien.panggilan.filter((p) => p.jalur === '/api/v1/kepala-sekolah/kehadiran-pegawai').length, 1);
+      assert.equal(prop(layar, 'AngkaUtama').pegawai, null);
+    } finally {
+      layar.bongkar();
+    }
+  });
+
   it('selisih "dari kemarin": hanya status sementara dan tidak diketahui yang menyembunyikan, tanpa /bantuan', async () => {
     const hasil = {};
     const hb = (status) => ({ tanggal: HARI_INI, status, jam_pulang: '15:00', zona: 'Asia/Jakarta' });

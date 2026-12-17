@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
-import { jamSekarangDiZona, labelZona } from 'src/apps/presensi-pegawai/aturanPresensi';
+import { jamSekarangDiZona, labelZona, tanpaLokasiSekolah } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { labelBulan } from 'src/apps/agenda-akademik/aturanAgenda';
 import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
@@ -94,7 +94,7 @@ const KartuPresensiDasbor = ({ presensi, onRiwayat }) => {
   const tag = tagPresensi(data);
   const nilai = nilaiPresensi(data, zona);
   const aksi = aksiPresensi(data, zona);
-  const teksTombol = teksTombolPresensi({ fase, sisaDetik, label: aksi.label });
+  const teksTombol = teksTombolPresensi({ fase, sisaDetik, label: aksi.label, tanpaLokasi: tanpaLokasiSekolah(data) });
   const vals = [['inn', 'Jam masuk', nilai.masuk], ['out', 'Jam pulang', nilai.pulang], ['pin', 'Lokasi', nilai.lokasi]];
   return (
     <KartuGuru id="gr-pres" kelas="gr-pc" ikon="fp" judul="Presensi hari ini" sub={tanggalPanjang(data.tanggal)}>

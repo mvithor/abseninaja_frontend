@@ -1,5 +1,6 @@
-// Menu sidebar menurut data sekolah di sesi: Kehadiran Pegawai (kepala sekolah) dan Pengaturan Presensi Pegawai (admin
-// sekolah) hanya tampil bila `fiturAktif` memuat presensi_pegawai, dan subjudul kepala mengikuti bentuk pendidikan.
+// Menu sidebar menurut data sekolah di sesi: Kehadiran Pegawai (kepala sekolah) hanya tampil bila `fiturAktif` memuat
+// presensi_pegawai, pengaturan presensi pegawai admin sekolah selalu tampil (diisi sebelum sakelar dinyalakan), dan
+// subjudul kepala mengikuti bentuk pendidikan.
 // Berkas menu yang dipakai adalah berkas NYATA (dibundel dengan ikon tiruan), jadi uji ikut gagal bila tanda di menu hilang.
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
@@ -106,28 +107,28 @@ describe('menu menurut tiga keadaan larik fitur di sesi (reducer asli): berisi, 
     assert.ok(menuDari(kepala, state).includes('Kehadiran Pegawai'));
   });
 
-  it('larik kosong eksplisit: item presensi tersembunyi', () => {
+  it('larik kosong eksplisit: menu kepala tersembunyi, pengaturan admin tetap tampil', () => {
     const state = masuk([]);
-    assert.ok(!menuDari(admin, state).includes('Presensi pegawai'));
+    assert.ok(menuDari(admin, state).includes('Presensi pegawai'));
     assert.ok(!menuDari(kepala, state).includes('Kehadiran Pegawai'));
   });
 
-  it('tidak diketahui (login tanpa bidang, null, bukan larik): sama dengan server lama, item presensi tersembunyi dan menu lain utuh', () => {
+  it('tidak diketahui (login tanpa bidang, null, bukan larik): sama dengan server lama, menu kepala tersembunyi dan menu lain utuh', () => {
     [undefined, null, 'presensi_pegawai'].forEach((nilai) => {
       const state = masuk(nilai);
       assert.equal(fiturAktifUntukMenu(state.user), null, `penyusun menu menerima null untuk ${String(nilai)}`);
-      assert.ok(!menuDari(admin, state).includes('Presensi pegawai'));
+      assert.ok(!menuDari(kepala, state).includes('Kehadiran Pegawai'));
       assert.deepEqual(menuDari(guru, state), judulSemua(guru), 'menu tanpa tanda tidak berubah');
     });
   });
 
   it('konteks parsial sesudah larik diketahui tidak menghapusnya; konteks berlarik mengubah tidak diketahui menjadi diketahui', () => {
     let state = sesiDari();
-    assert.ok(!menuDari(admin, state).includes('Presensi pegawai'));
+    assert.ok(!menuDari(kepala, state).includes('Kehadiran Pegawai'));
     state = { user: usr.default(state.user, usr.setKonteks({ sekolahNama: 'MTs Contoh', fiturAktif: ['presensi_pegawai'] })) };
-    assert.ok(menuDari(admin, state).includes('Presensi pegawai'));
+    assert.ok(menuDari(kepala, state).includes('Kehadiran Pegawai'));
     state = { user: usr.default(state.user, usr.setKonteks({ sekolahNama: 'MTs Contoh' })) };
-    assert.ok(menuDari(admin, state).includes('Presensi pegawai'), 'bidang yang tidak ada dibiarkan');
+    assert.ok(menuDari(kepala, state).includes('Kehadiran Pegawai'), 'bidang yang tidak ada dibiarkan');
   });
 });
 
@@ -151,7 +152,8 @@ describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik no
 
   const TOKEN = `x.${Buffer.from(JSON.stringify({ userId: 3, exp: 4102444800 })).toString('base64url')}.y`;
   const masuk = (fiturAktif) => mod.usr.default(undefined, mod.usr.setUser({
-    name: 'U', role: 'admin sekolah', userId: 3, accessToken: TOKEN, sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs', fiturAktif,
+    name: 'U', role: 'pegawai', userId: 3, accessToken: TOKEN, sekolahNama: 'MTs Contoh', bentukPendidikan: 'MTs', fiturAktif,
+    daftarPersona: [{ kode: 'kepala_sekolah', label: 'Kepala Sekolah' }],
   }));
   /** Keadaan sesudah muat ulang: transform persistensi ASLI (arah baca) atas snapshot yang hanya berisi bidang tersimpan. */
   const dimuatUlang = (user) => {
@@ -161,7 +163,7 @@ describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik no
   const judulMenu = (user) => {
     globalThis.__uji = {
       state: { user, customizer: { isCollapse: false, isSidebarHover: false } },
-      location: { pathname: '/dashboard/admin-sekolah', search: '' },
+      location: { pathname: '/dashboard/kepala-sekolah', search: '' },
       dispatch: () => {},
       useQuery: () => ({ data: undefined }),
     };
@@ -170,8 +172,8 @@ describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik no
   };
 
   it('keadaan diketahui dalam sesi: larik berisi presensi menampilkan item; [] eksplisit menyembunyikan', () => {
-    assert.ok(judulMenu(masuk(['presensi_pegawai'])).includes('Presensi pegawai'));
-    assert.ok(!judulMenu(masuk([])).includes('Presensi pegawai'));
+    assert.ok(judulMenu(masuk(['presensi_pegawai'])).includes('Kehadiran Pegawai'));
+    assert.ok(!judulMenu(masuk([])).includes('Kehadiran Pegawai'));
   });
 
   it('muat ulang (penanda false) dengan larik BERISI presensi: item bertanda tersembunyi sampai konteks tiba, lalu tampil', () => {
@@ -179,10 +181,10 @@ describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik no
     assert.equal(sesudahMuat.fiturAktifDiketahui, false);
     assert.deepEqual(sesudahMuat.fiturAktif, ['presensi_pegawai']);
     const judul = judulMenu(sesudahMuat);
-    assert.ok(!judul.includes('Presensi pegawai'), 'larik non-kosong tetapi tidak diketahui');
-    assert.ok(judul.includes('Kategori pegawai'), 'item lain utuh');
+    assert.ok(!judul.includes('Kehadiran Pegawai'), 'larik non-kosong tetapi tidak diketahui');
+    assert.ok(judul.includes('Kinerja Guru'), 'item lain utuh');
     const sesudahKonteks = mod.usr.default(sesudahMuat, mod.usr.setKonteks({ sekolahNama: 'MTs Contoh', fiturAktif: ['presensi_pegawai'] }));
-    assert.ok(judulMenu(sesudahKonteks).includes('Presensi pegawai'));
+    assert.ok(judulMenu(sesudahKonteks).includes('Kehadiran Pegawai'));
   });
 
   it('login parsial (tanpa larik) dan penanda false dengan larik non-kosong menghasilkan menu yang sama', () => {
@@ -190,25 +192,14 @@ describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik no
   });
 });
 
-describe('menu admin sekolah menurut fiturAktif', () => {
+describe('menu admin sekolah: pengaturan presensi tidak bergantung pada fitur aktif', () => {
   const cari = (menu, judul) => judulSemua(menu).includes(judul);
 
-  it('fitur nyala: Presensi pegawai tampil (kontrol positif)', () => {
-    assert.equal(cari(susunMenuSekolah(admin, { fiturAktif: FITUR_NYALA }), 'Presensi pegawai'), true);
-  });
-
-  it('fitur mati: Presensi pegawai hilang, tetangganya tetap ada', () => {
-    const menu = susunMenuSekolah(admin, { fiturAktif: FITUR_MATI });
-    assert.equal(cari(menu, 'Presensi pegawai'), false);
-    assert.equal(cari(menu, 'Kategori pegawai'), true);
-    assert.equal(cari(menu, 'Status kehadiran'), true);
-    const sebelum = judulSemua(admin).filter((j) => j !== 'Presensi pegawai');
-    assert.deepEqual(judulSemua(menu), sebelum, 'hanya satu item yang berkurang');
-  });
-
-  it('fitur null atau kosong dianggap mati', () => {
-    [null, undefined, []].forEach((nilai) => {
-      assert.equal(cari(susunMenuSekolah(admin, { fiturAktif: nilai }), 'Presensi pegawai'), false);
+  it('Presensi pegawai tampil pada fitur nyala, mati, null, kosong, atau belum diketahui, dengan tujuan yang sama', () => {
+    [FITUR_NYALA, FITUR_MATI, [], null, undefined].forEach((nilai) => {
+      const menu = susunMenuSekolah(admin, { fiturAktif: nilai });
+      assert.ok(cari(menu, 'Presensi pegawai'), String(nilai));
+      assert.deepEqual(judulSemua(menu), judulSemua(admin), 'tidak ada item yang berkurang');
     });
   });
 

@@ -16,7 +16,7 @@ import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, ter
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
   PESAN_FITUR_MATI, aturanPulang, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
-  kendaliHariIni, labelLokasi, labelZona,
+  kendaliHariIni, labelLokasi, labelZona, tanpaLokasiSekolah,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
 import ChipStatusPresensi from 'src/apps/presensi-pegawai/ChipStatusPresensi';
@@ -81,7 +81,7 @@ const PresensiHariIni = () => {
       try {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
-          ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
+          ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data })
           : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
@@ -93,7 +93,8 @@ const PresensiHariIni = () => {
       } catch (galat) {
         if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
+        // Sakelar dimatikan di tengah sesi: panel fitur mati yang menjelaskan, bukan teks galat.
+        if (!info.fiturMati) setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         // Keadaan di layar dapat sudah usang (libur, izin, atau catatan sudah ada): ambil yang terbaru.
         if (info.status !== 429) segarkan();
@@ -104,7 +105,7 @@ const PresensiHariIni = () => {
   };
 
   const teksTombol = () => {
-    if (fase) return 'Membaca lokasi, lalu mengirim...';
+    if (fase) return tanpaLokasiSekolah(data) ? 'Mengirim...' : 'Membaca lokasi, lalu mengirim...';
     if (sisaDetik > 0) return `Coba lagi dalam ${sisaDetik} detik`;
     return kendali.tombol === 'MASUK' ? 'Masuk' : 'Pulang';
   };

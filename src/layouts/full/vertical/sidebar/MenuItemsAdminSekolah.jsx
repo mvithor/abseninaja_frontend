@@ -275,7 +275,7 @@ const MenuitemsAdminSekolah = [
           { id: uniqueId(), title: 'Waktu', icon: IconPoint, href: '/dashboard/admin-sekolah/waktu' },
           { id: uniqueId(), title: 'Kategori waktu', icon: IconPoint, href: '/dashboard/admin-sekolah/kategori-waktu' },
           { id: uniqueId(), title: 'Status kehadiran', icon: IconPoint, href: '/dashboard/admin-sekolah/status-kehadiran' },
-          { id: uniqueId(), title: 'Presensi pegawai', icon: IconPoint, href: '/dashboard/admin-sekolah/presensi-pegawai', requiredFiturAktif: 'presensi_pegawai' },
+          { id: uniqueId(), title: 'Presensi pegawai', icon: IconPoint, href: '/dashboard/admin-sekolah/presensi-pegawai' },
         ],
       },
       {

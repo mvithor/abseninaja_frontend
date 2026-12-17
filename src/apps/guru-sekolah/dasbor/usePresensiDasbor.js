@@ -13,18 +13,23 @@ import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import { opsiHariIni, opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
 import useJedaTombol from 'src/apps/presensi-pegawai/useJedaTombol';
 import useMuatSaatJamPulang from 'src/apps/presensi-pegawai/useMuatSaatJamPulang';
+import { pilihPresensiDinyatakanMati, pilihPresensiTerakhirMati } from 'src/utils/sekolahSesi';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { bulanDariTanggal, titikJam } from './presensiDasbor';
 
-export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {}) {
+// `sebagaiKartu` (Dashboard): larik fitur tersimpan yang tanpa presensi sudah cukup untuk menunda bacaan, karena kartunya boleh
+// muncul belakangan. Halaman Presensi tidak begitu: ia berdiri di belakang gerbang rute dan tidak boleh menggantung bila
+// konteks gagal.
+export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null, sebagaiKartu = false } = {}) {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
-  const hariIni = useQuery(opsiHariIni(axiosInstance, userId));
+  const mati = useSelector(sebagaiKartu ? pilihPresensiTerakhirMati : pilihPresensiDinyatakanMati);
+  const hariIni = useQuery({ ...opsiHariIni(axiosInstance, userId), enabled: !mati });
   const data = hariIni.data;
   const zona = data?.zona || zonaToken;
-  useMuatSaatJamPulang(hariIni, zona);
+  useMuatSaatJamPulang(mati ? {} : hariIni, zona);
   const bulan = bulanRiwayat ?? bulanDariTanggal(data?.tanggal ?? hariIniDiZona(zonaToken));
-  const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: Boolean(data) });
+  const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: !mati && Boolean(data) });
 
   const penjaga = useRef(buatPenjagaKirim());
   const [fase, setFase] = useState(null);
@@ -43,7 +48,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
       try {
         const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
         const jawaban = jenis === 'MASUK'
-          ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah })
+          ? await presensiMasuk({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data })
           : await presensiPulang({ klien: axiosInstance, geo, masihSah: sesiMasihSah, hariIni: data });
         if (!terapkanHasilPresensi(queryClient, userId, jawaban.data, sesiMasihSah)) return;
         const zonaJawaban = jawaban.data.zona || zona;
@@ -53,7 +58,8 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
       } catch (galat) {
         if (!sesiMasihSah()) return;
         const info = bacaGalat(galat);
-        setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
+        // Sakelar dimatikan di tengah sesi: layar berganti ke keadaan fitur mati, bukan galat.
+        if (!info.fiturMati) setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
         if (info.status !== 429) queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
       } finally {
@@ -64,7 +70,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null } = {
 
   return {
     hariIni, riwayat, data, zona, fase, hasil, tanpaLokasi, sisaDetik, terkunci, tekan,
-    // Sakelar presensi_pegawai mati (403 FITUR_TIDAK_AKTIF): kartu disembunyikan sepenuhnya.
-    fiturMati: Boolean(hariIni.isError && hariIni.error?.fiturMati),
+    // Sakelar presensi_pegawai mati (dinyatakan sesi atau 403 FITUR_TIDAK_AKTIF): kartu disembunyikan sepenuhnya.
+    fiturMati: mati || Boolean((hariIni.isError && hariIni.error?.fiturMati) || (riwayat.isError && riwayat.error?.fiturMati)),
   };
 }

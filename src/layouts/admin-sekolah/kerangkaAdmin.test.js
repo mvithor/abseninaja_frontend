@@ -101,10 +101,10 @@ describe('useMenuAdmin: kueri gerbang dan keadaan yang belum pasti', () => {
     }
   });
 
-  it('sesudah muat ulang (larik fitur belum diketahui) menu bergerbang tersembunyi sampai diketahui', () => {
-    const user = { fiturAktif: ['presensi_pegawai'] };
-    assert.ok(!pakai({ user: { ...user, fiturAktifDiketahui: false } }).judul.includes('Presensi pegawai'));
-    assert.ok(pakai({ user: { ...user, fiturAktifDiketahui: true } }).judul.includes('Presensi pegawai'));
+  it('pengaturan presensi pegawai tampil walau sakelar mati atau belum diketahui', () => {
+    for (const user of [{ fiturAktif: [], fiturAktifDiketahui: true }, { fiturAktif: ['presensi_pegawai'], fiturAktifDiketahui: false }, {}]) {
+      assert.ok(pakai({ user }).judul.includes('Presensi pegawai'), JSON.stringify(user));
+    }
   });
 
   it('status jurusan belum termuat atau gagal: induk bernama "Kelas" tanpa Jurusan', () => {

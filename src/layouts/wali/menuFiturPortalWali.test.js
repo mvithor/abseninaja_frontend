@@ -39,7 +39,7 @@ const WALI = { role: 'wali siswa', name: 'Wali', daftarPersona: [], fiturAktif: 
 
 describe('portal orang tua dan menu berfitur', () => {
   it('kontrol: ada menu berfitur yang dijaga', () => {
-    assert.ok(hrefBerfitur().length >= 2, JSON.stringify(hrefBerfitur()));
+    assert.ok(hrefBerfitur().length >= 1, JSON.stringify(hrefBerfitur()));
   });
 
   it('tata letak wali yang dirender hanya menautkan halaman portal wali, tidak satu pun halaman berfitur', () => {
@@ -60,9 +60,8 @@ describe('portal orang tua dan menu berfitur', () => {
     assert.deepEqual(sidebar(WALI), []);
   });
 
-  it('fitur mati tetap menyembunyikan menunya di sidebar admin dan kepala sekolah', () => {
+  it('fitur mati tetap menyembunyikan menunya di sidebar kepala sekolah', () => {
     const akun = [
-      { role: 'admin sekolah', daftarPersona: [] },
       { role: 'pegawai', daftarPersona: [{ kode: 'kepala_sekolah' }] },
     ];
     akun.forEach((dasar) => {

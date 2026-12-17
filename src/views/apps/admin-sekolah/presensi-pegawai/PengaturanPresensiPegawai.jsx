@@ -1,12 +1,13 @@
 // Admin sekolah: "Pengaturan Presensi Pegawai". Hanya pengaturan (titik sekolah, radius, jam kerja). Admin TIDAK
-// melihat data kehadiran. Sakelar fitur `presensi_pegawai` diatur server, bukan dari web.
+// melihat data kehadiran. Sakelar fitur `presensi_pegawai` diatur server, bukan dari web; halaman ini terbuka walau sakelar
+// mati supaya titik dan jam kerja dapat diisi lebih dulu.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Box, Button, CircularProgress, Link as TautanMui, FormControlLabel, Checkbox, Typography,
 } from '@mui/material';
-import { IconCurrentLocation, IconDeviceFloppy, IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCurrentLocation, IconDeviceFloppy, IconEdit, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
 import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
@@ -20,10 +21,10 @@ import {
   bacaGalat, hapusJamKerja, pesanGalatTulis, kunciJamKerja, kunciPengaturan, simpanPengaturan,
 } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiJamKerja, opsiPengaturan } from 'src/apps/presensi-pegawai/kueriPresensi';
-import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
+import { pilihLabelJabatanKepalaKecil, pilihPresensiDinyatakanMati } from 'src/utils/sekolahSesi';
 import { ALASAN_LOKASI, bacaLokasiSekali, pesanLokasiAdmin } from 'src/apps/presensi-pegawai/geolokasi';
 import {
-  PESAN_FITUR_MATI_ADMIN, teksAdminTanpaData,
+  BATAS_AKURASI_BURUK_M, teksAdminTanpaData,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import {
   RADIUS, adalahJamBawaan, isianJam, isianJamBawaan, isianTitik, peringatanAkurasi, susunBadanPengaturan, tautanPeta,
@@ -41,6 +42,29 @@ const RingkasJam = ({ jam }) => (
   <Typography variant="body2" color="text.secondary">
     {`${jam.jam_masuk?.slice(0, 5)} sampai ${jam.jam_pulang?.slice(0, 5)} | toleransi ${jam.toleransi_menit} menit | ${teksHariKerja(jam.hari_kerja)}`}
   </Typography>
+);
+
+const BELUM_AKTIF = 'Presensi pegawai belum aktif untuk sekolah ini.';
+const BOLEH_DIISI = `${BELUM_AKTIF} Titik sekolah dan jam kerja dapat diisi lebih dulu.`;
+const BELUM_DAPAT_DIBUKA = `${BELUM_AKTIF} Titik sekolah dan jam kerja belum dapat dibuka.`;
+
+// `onUlang` hanya untuk server yang masih menolak halaman ini saat sakelar mati.
+const CatatanBelumAktif = ({ children, onUlang, mengulang = false }) => (
+  <Alert
+    severity="info"
+    role="status"
+    sx={{ alignItems: 'center' }}
+    action={onUlang ? (
+      <Button
+        color="inherit" size="small" onClick={onUlang} disabled={mengulang}
+        startIcon={<IconRefresh size={16} aria-hidden="true" />} sx={{ minHeight: 44 }}
+      >
+        Coba lagi
+      </Button>
+    ) : null}
+  >
+    {children}
+  </Alert>
 );
 
 const FormPengaturan = ({ data, userId }) => {
@@ -155,7 +179,9 @@ const FormPengaturan = ({ data, userId }) => {
     <KartuPresensi component="form" onSubmit={simpan} noValidate aria-labelledby="judul-titik">
       <Typography id="judul-titik" variant="h5" component="h2" sx={{ fontWeight: 700 }}>Titik sekolah dan jam kerja bawaan</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-        Titik dipakai untuk menilai lokasi presensi (hanya sebagai penanda, bukan penolakan). Kosongkan lintang dan bujur bila belum diatur.
+        Bila titik diisi, presensi masuk dan pulang memeriksa lokasi: presensi tanpa lokasi, dengan ketelitian lokasi lebih buruk
+        dari {BATAS_AKURASI_BURUK_M} meter, atau di luar area sekolah ditolak. Area sekolah mengikuti radius di sekitar titik, dan
+        ketelitian lokasi ponsel ikut diperhitungkan. Bila lintang dan bujur dikosongkan, lokasi tidak diperiksa.
       </Typography>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
@@ -316,8 +342,10 @@ const DaftarJamKerja = ({ userId }) => {
 
   let isi;
   if (kueri.isPending) isi = <PanelMemuat teks="Memuat jam kerja..." />;
-  else if (kueri.isError) {
-    isi = <PanelGalat galat={kueri.error} judulFiturMati={PESAN_FITUR_MATI_ADMIN} onUlang={() => kueri.refetch()} mengulang={kueri.isFetching} />;
+  else if (kueri.isError && kueri.error?.fiturMati) {
+    isi = <CatatanBelumAktif onUlang={() => kueri.refetch()} mengulang={kueri.isFetching}>{BELUM_DAPAT_DIBUKA}</CatatanBelumAktif>;
+  } else if (kueri.isError) {
+    isi = <PanelGalat galat={kueri.error} judulFiturMati={BELUM_AKTIF} onUlang={() => kueri.refetch()} mengulang={kueri.isFetching} />;
   } else if (daftar.length === 0) {
     isi = <Typography variant="body2" color="text.secondary">Belum ada jam kerja. Tambahkan jam bawaan terlebih dulu.</Typography>;
   } else {
@@ -412,15 +440,19 @@ const DaftarJamKerja = ({ userId }) => {
 const PengaturanPresensiPegawai = () => {
   const userId = useSelector((state) => state.user.userId);
   const jabatanKecil = useSelector(pilihLabelJabatanKepalaKecil);
+  const mati = useSelector(pilihPresensiDinyatakanMati);
   const kueri = useQuery(opsiPengaturan(axiosInstance, userId));
 
   let isi;
   if (kueri.isPending) isi = <PanelMemuat teks="Memuat pengaturan presensi..." />;
-  else if (kueri.isError) {
-    isi = <PanelGalat galat={kueri.error} judulFiturMati={PESAN_FITUR_MATI_ADMIN} onUlang={() => kueri.refetch()} mengulang={kueri.isFetching} />;
+  else if (kueri.isError && kueri.error?.fiturMati) {
+    isi = <CatatanBelumAktif onUlang={() => kueri.refetch()} mengulang={kueri.isFetching}>{BELUM_DAPAT_DIBUKA}</CatatanBelumAktif>;
+  } else if (kueri.isError) {
+    isi = <PanelGalat galat={kueri.error} judulFiturMati={BELUM_AKTIF} onUlang={() => kueri.refetch()} mengulang={kueri.isFetching} />;
   } else {
     isi = (
       <>
+        {mati && <CatatanBelumAktif>{BOLEH_DIISI}</CatatanBelumAktif>}
         <FormPengaturan data={kueri.data} userId={userId} />
         {!kueri.isError && <DaftarJamKerja userId={userId} />}
       </>

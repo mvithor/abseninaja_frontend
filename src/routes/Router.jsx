@@ -676,7 +676,7 @@ const Router = [
                     // Agenda Akademik
                     { path: 'agenda-akademik', element: <AgendaList/> },
                     { path: 'laporan-kalender', element: <AdminSekolahLaporanKalender /> },
-                    { path: 'presensi-pegawai', element: <GerbangFiturPresensi portalAsal="admin-sekolah"><PengaturanPresensiPegawai/></GerbangFiturPresensi> },
+                    { path: 'presensi-pegawai', element: <PengaturanPresensiPegawai/> },
                     // Tambah dan ubah hanya lewat dialog; tautan lama ke halaman form dialihkan ke daftar.
                     { path: 'agenda-akademik/tambah', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
                     { path: 'agenda-akademik/edit/:id', element: <Navigate to="/dashboard/admin-sekolah/agenda-akademik" replace /> },
