@@ -6,6 +6,7 @@
 import {
   adalahYMD, formatTanggal, geserHari, hariIniDiZona, selisihHari,
 } from '../agenda-akademik/aturanAgenda.js';
+import { pesanBatasKoreksi } from './presensiMulai.js';
 
 export const TEKS_PEMANTAUAN = 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA';
 // `jabatanKecil` mengikuti bentuk pendidikan sekolah ("kepala madrasah" untuk madrasah); bawaannya "kepala sekolah".
@@ -336,15 +337,20 @@ export function validasiAlasan(alasan) {
 /**
  * Memeriksa isian koreksi dan membentuk badan POST /koreksi. Jam masuk dan pulang dibaca sebagai jam dinding sekolah
  * pada tanggal terpilih, diubah ke ISO dengan offset zona, harus urut, dan tidak boleh melewati `sekarang`. Server
- * tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH); ini hanya pemeriksaan ramah di layar.
+ * tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH, 409 SEBELUM_PRESENSI_MULAI); ini hanya pemeriksaan ramah di layar.
+ * `presensiMulai` = `presensi_mulai` rekap (lihat `batasKoreksi`); tidak diisi = tanpa batas bawah.
  * @returns {{ galat: object, badan: object|null }}
  */
-export function validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan }, zona, sekarang = new Date()) {
+export function validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan, presensiMulai }, zona, sekarang = new Date()) {
   const galat = {};
   const hariIni = hariIniDiZona(zona, sekarang);
   if (!tanggal) galat.tanggal = 'Tanggal wajib diisi.';
   else if (!adalahYMD(tanggal)) galat.tanggal = 'Tanggal tidak sah.';
   else if (tanggal > hariIni) galat.tanggal = 'Tanggal tidak boleh melewati hari ini.';
+  else {
+    const sebelumBatas = pesanBatasKoreksi(presensiMulai, tanggal, hariIni);
+    if (sebelumBatas) galat.tanggal = sebelumBatas;
+  }
 
   const periksaJam = (jam, nama, wajib) => {
     if (!jam) {

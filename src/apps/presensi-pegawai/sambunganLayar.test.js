@@ -250,6 +250,9 @@ describe('Kehadiran Pegawai (kepala sekolah)', () => {
     })),
   });
 
+  // Daftar pegawai aktif (sekolah tanpa presensi) selalu dipasang tetapi nonaktif di luar keadaan itu: tidak meminta apa pun.
+  const kueriAktif = (s) => s.kueriDipanggil.filter((o) => o.enabled !== false);
+
   it('40 pegawai = satu kueri (tanpa N+1); saringan bekerja di sisi klien tanpa kueri baru', () => {
     const s = pasang(m.kepala.default, { kueri: { isPending: false, isError: false, data: rekap(40) } });
     let pohon = s.pohon();
@@ -258,13 +261,13 @@ describe('Kehadiran Pegawai (kepala sekolah)', () => {
     cariSemua(pohon, (el) => el.type === 'button' && teksPohon(el) === 'Tampilkan semua 40 pegawai')[0].props.onClick();
     pohon = s.pohon();
     assert.equal(baris(), 40);
-    const jumlahKueri = s.kueriDipanggil.length;
-    assert.equal(new Set(s.kueriDipanggil.map((o) => JSON.stringify(o.queryKey))).size, 1);
-    assert.equal(s.kueriDipanggil[0].queryKey[2], 'rekap');
+    const jumlahKueri = kueriAktif(s).length;
+    assert.equal(new Set(kueriAktif(s).map((o) => JSON.stringify(o.queryKey))).size, 1);
+    assert.equal(kueriAktif(s)[0].queryKey[2], 'rekap');
     cariSemua(pohon, (el) => el.props.id === 'cari-pegawai')[0].props.onChange({ target: { value: 'budi' } });
     pohon = s.pohon();
     assert.equal(baris(), 20);
-    assert.ok(s.kueriDipanggil.slice(jumlahKueri).every((o) => o.queryKey[4] === s.kueriDipanggil[0].queryKey[4]), 'kunci tidak berubah');
+    assert.ok(kueriAktif(s).slice(jumlahKueri).every((o) => o.queryKey[3] === kueriAktif(s)[0].queryKey[3]), 'kunci tidak berubah');
     assert.equal(s.permintaan.length, 0);
     assert.match(teksPohon(pohon), /20 dari 40 pegawai/);
     s.layar.bongkar();
@@ -273,16 +276,16 @@ describe('Kehadiran Pegawai (kepala sekolah)', () => {
   it('tanggal kosong atau sesudah hari ini tidak memicu kueri baru; tanggal lampau memuat satu kali', () => {
     const s = pasang(m.kepala.default, { kueri: { isPending: false, isError: false, data: rekap(2) } });
     let pohon = s.pohon();
-    const awal = s.kueriDipanggil[0].queryKey[3];
+    const awal = kueriAktif(s)[0].queryKey[3];
     const pemilih = () => cariNama(pohon, 'NavigasiTanggal').props;
     for (const nilai of ['', '2099-01-01']) {
       pemilih().onUbah(nilai);
       pohon = s.pohon();
-      assert.equal(s.kueriDipanggil.at(-1).queryKey[3], awal);
+      assert.equal(kueriAktif(s).at(-1).queryKey[3], awal);
     }
     pemilih().onUbah('2026-12-01');
     pohon = s.pohon();
-    assert.equal(s.kueriDipanggil.at(-1).queryKey[3], '2026-12-01');
+    assert.equal(kueriAktif(s).at(-1).queryKey[3], '2026-12-01');
     s.layar.bongkar();
   });
 

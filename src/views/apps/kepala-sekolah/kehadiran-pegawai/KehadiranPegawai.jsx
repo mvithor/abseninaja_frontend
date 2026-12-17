@@ -1,6 +1,8 @@
 // Kepala sekolah: "Kehadiran Pegawai". Satu panggilan rekap per tanggal (tanpa panggilan per pegawai); riwayat hanya
 // dibuka eksplisit untuk SATU pegawai. Saringan dan pencarian bekerja di sisi klien atas data yang sudah dimuat.
 // Data kehadiran tidak masuk URL, penyimpanan peramban, atau log, dan cache-nya dibuang saat layar ditinggalkan.
+// Sekolah yang belum punya presensi: rekap kosong, tetapi hari ini masih boleh dikoreksi, jadi nama pegawai aktif
+// diambil dari rute terlambat (satu permintaan, hanya pada keadaan itu).
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +18,7 @@ import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import NavigasiTanggal from 'src/apps/admin-sekolah/sesi/NavigasiTanggal';
 import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
 import { PORTAL_SESI_KEPSEK } from 'src/apps/kepala-sekolah/sesi/portalSesi';
-import { opsiRekap } from 'src/apps/presensi-pegawai/kueriPresensi';
+import { opsiRekap, opsiTerlambat } from 'src/apps/presensi-pegawai/kueriPresensi';
 import {
   PESAN_FITUR_MATI, STATUS_PRESENSI, daftarKategori, hariIniDiZona, jamDiZona, labelStatus, saringRekap,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
@@ -32,6 +34,7 @@ import PegawaiHariIni from 'src/apps/kepala-sekolah/pegawai/PegawaiHariIni';
 import PerluPerhatianPegawai from 'src/apps/kepala-sekolah/pegawai/PerluPerhatianPegawai';
 import TabelPegawai from 'src/apps/kepala-sekolah/pegawai/TabelPegawai';
 import { csvPegawai, urutPegawai } from 'src/apps/kepala-sekolah/pegawai/aturanPegawai';
+import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/kh.css';
@@ -81,7 +84,16 @@ const KehadiranPegawai = () => {
   const daftar = kueri.data?.daftar ?? [];
   // Tanggal sebelum presensi pertama sekolah: daftar kosong dari server, jadi tidak ada hitungan pegawai.
   const belumDicatat = daftar.length === 0 ? keteranganPresensiMulai(kueri.data?.presensi_mulai, tanggal) : null;
-  const tersaring = saringRekap(daftar, { kategori, status, cari });
+  // Hanya hari ini: server menolak tanggal lain selama sekolah belum punya presensi.
+  const koreksiHariIni = !kueri.isError && kueri.data?.presensi_mulai === null && daftar.length === 0 && tanggal === hariIni;
+  const aktif = useQuery({ ...opsiTerlambat(axiosInstance, userId), enabled: koreksiHariIni && Boolean(userId) });
+  useArahkanBilaTerlarang(koreksiHariIni ? aktif.error : null);
+  // Hanya nama dan jabatan: status, jam, dan lokasi belum diketahui sehingga tampil "-".
+  const barisDaftar = koreksiHariIni
+    ? (aktif.data?.daftar ?? []).map((p) => ({ pegawai_id: p.pegawai_id, nama: p.nama, jabatan: p.jabatan ?? '-' }))
+    : daftar;
+  // Daftar tanpa rekap tidak punya kategori dan status: hanya pencarian yang berlaku.
+  const tersaring = saringRekap(barisDaftar, koreksiHariIni ? { cari } : { kategori, status, cari });
   const semuaLibur = daftar.length > 0 && daftar.every((b) => b.status === 'LIBUR');
   const urutan = urutPegawai(tersaring);
   const tampil = semuaBaris ? urutan : urutan.slice(0, BARIS_AWAL);
@@ -121,7 +133,7 @@ const KehadiranPegawai = () => {
   } else if (kueri.data) {
     isi = (
       <Box sx={{ display: 'grid', gap: '48px' }}>
-        <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} />
+        <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} keterangan={belumDicatat} />
 
         {daftar.length > 0 && (
           <div className="pg-in3">
@@ -132,33 +144,58 @@ const KehadiranPegawai = () => {
 
         <section className="kt pg-main" aria-label="Daftar pegawai">
           <div className="pg-th">
-            <div className="pg-tt"><h2>Daftar pegawai</h2><span className="pg-cn" role="status">{belumDicatat ? '' : `${tersaring.length} dari ${daftar.length} pegawai`}</span></div>
+            <div className="pg-tt"><h2>Daftar pegawai</h2><span className="pg-cn" role="status">{belumDicatat && barisDaftar.length === 0 ? '' : `${tersaring.length} dari ${barisDaftar.length} pegawai`}</span></div>
+            {koreksiHariIni && (
+              <div className="kx-nt" role="status">
+                <Ikon nama="info" />
+                <span>{barisDaftar.length > 0 ? `${belumDicatat} Koreksi untuk hari ini tetap tersedia.` : belumDicatat}</span>
+              </div>
+            )}
             <div className="pg-fs">
               <label className="pg-q" htmlFor="cari-pegawai">
                 <span className="vh">Cari nama pegawai</span>
                 <Ikon nama="cari" s={18} w={1.8} />
                 <input type="search" id="cari-pegawai" placeholder="Cari nama atau jabatan" autoComplete="off" value={cari} onChange={(e) => setCari(e.target.value)} />
               </label>
-              <div className="pg-dk">
-                <Dropdown id="saring-kategori" label="Kategori" teks={terpilih(opsiKategori)} opsi={opsiKategori} onPilih={(v) => setKategori(v === 'semua' ? '' : v)} />
-              </div>
-              <div className="pg-dk">
-                <Dropdown id="saring-status" label="Status" teks={terpilih(opsiStatus)} opsi={opsiStatus} onPilih={(v) => setStatus(v === 'semua' ? '' : v)} />
-              </div>
+              {!koreksiHariIni && (
+                <>
+                  <div className="pg-dk">
+                    <Dropdown id="saring-kategori" label="Kategori" teks={terpilih(opsiKategori)} opsi={opsiKategori} onPilih={(v) => setKategori(v === 'semua' ? '' : v)} />
+                  </div>
+                  <div className="pg-dk">
+                    <Dropdown id="saring-status" label="Status" teks={terpilih(opsiStatus)} opsi={opsiStatus} onPilih={(v) => setStatus(v === 'semua' ? '' : v)} />
+                  </div>
+                </>
+              )}
               {adaSaringan && <button type="button" className="kx-lk pg-rs" onClick={aturUlang}>Atur ulang</button>}
             </div>
           </div>
-          {tersaring.length === 0 ? (
+          {koreksiHariIni && (aktif.isPending || aktif.isError) ? (
+            <div className="pg-sk">
+              {aktif.isError ? (
+                <PanelGalat
+                  galat={aktif.error}
+                  judulFiturMati={PESAN_FITUR_MATI}
+                  onUlang={() => aktif.refetch()}
+                  mengulang={aktif.isFetching}
+                  onMasukUlang={keluar}
+                />
+              ) : <PanelMemuat teks="Memuat daftar pegawai..." />}
+            </div>
+          ) : tersaring.length === 0 ? (
             <div className="kx-ok">
               <span className="ico"><Ikon nama="users" s={22} w={1.8} /></span>
-              <b>{daftar.length === 0 ? belumDicatat ?? 'Belum ada pegawai aktif untuk tanggal ini.' : 'Tidak ada pegawai yang cocok'}</b>
-              {daftar.length > 0 && <button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang penyaring</button>}
+              <b>{barisDaftar.length === 0
+                ? (koreksiHariIni ? 'Belum ada pegawai aktif.' : belumDicatat ?? 'Belum ada pegawai aktif untuk tanggal ini.')
+                : 'Tidak ada pegawai yang cocok'}
+              </b>
+              {barisDaftar.length > 0 && <button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang penyaring</button>}
             </div>
           ) : (
             <TabelPegawai
               daftar={tampil}
               zona={zona}
-              onRiwayat={bukaRiwayat}
+              onRiwayat={koreksiHariIni ? undefined : bukaRiwayat}
               onKoreksi={(b, elemen) => bukaKoreksi(b, {
                 tanggal, masuk: jamDiZona(b.masuk_at, zona) ?? '', pulang: jamDiZona(b.pulang_at, zona) ?? '',
               }, elemen)}
@@ -187,7 +224,7 @@ const KehadiranPegawai = () => {
             <KonteksPortalSesi.Provider value={PORTAL_SESI_KEPSEK}>
               <NavigasiTanggal tanggal={tanggal} hariIni={hariIni} onUbah={pindah} />
             </KonteksPortalSesi.Provider>
-            <button type="button" className="btn" disabled={tersaring.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
+            <button type="button" className="btn" disabled={koreksiHariIni || tersaring.length === 0} onClick={unduh}><Ikon nama="dl" s={18} />Unduh</button>
           </div>
         </div>
 
@@ -216,6 +253,7 @@ const KehadiranPegawai = () => {
           pegawaiId={koreksi.baris.pegawai_id}
           zona={zona}
           awal={koreksi.awal}
+          presensiMulai={kueri.data?.presensi_mulai}
           onTutup={() => { setKoreksi(null); if (!riwayat) kembaliKePemicu(); }}
           onBerhasil={() => {
             setPengumuman(`Koreksi untuk ${koreksi.baris.nama} tersimpan dan pegawai diberi tahu.`);

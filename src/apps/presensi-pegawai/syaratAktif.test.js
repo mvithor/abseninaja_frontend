@@ -127,15 +127,16 @@ describe('jam bawaan kosong menyebut akibatnya', () => {
 describe('dialog hapus jam kerja menyebut akibatnya', () => {
   const BAWAAN = { id: 1, berlaku_mulai: null, berlaku_sampai: null, jam_masuk: '07:00:00', jam_pulang: '15:00:00', toleransi_menit: 5, hari_kerja: [1] };
   const PERIODE = { ...BAWAAN, id: 2, berlaku_mulai: '2026-12-21', berlaku_sampai: '2026-12-24' };
-  const isiDialog = (daftar, urutan, user = AKTIF) => {
+  const propDialog = (daftar, urutan, user = AKTIF) => {
     const elemen = komponenAdmin('DaftarJamKerja', user);
     const s = pasang((p) => elemen.type(p), { user, props: elemen.props, jawabKueri: () => ({ isPending: false, isError: false, data: daftar }) });
     cariSemua(s.pohon(), (el, n) => n === 'Button' && /^Hapus /.test(el.props['aria-label'] ?? ''))[urutan]
       .props.onClick({ currentTarget: null });
-    const { isi } = cariNama(s.pohon(), 'DialogKonfirmasi').props;
+    const { props } = cariNama(s.pohon(), 'DialogKonfirmasi');
     s.bongkar();
-    return isi;
+    return props;
   };
+  const isiDialog = (...argumen) => propDialog(...argumen).isi;
 
   const AKIBAT = 'Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada hari di luar periode khusus.';
 
@@ -145,6 +146,12 @@ describe('dialog hapus jam kerja menyebut akibatnya', () => {
 
   it('jam bawaan saat mati atau sakelar belum diketahui: tanpa larangan', () => {
     for (const user of [MATI, {}]) assert.equal(isiDialog([BAWAAN, PERIODE], 0, user), AKIBAT);
+  });
+
+  it('tombol Hapus dinonaktifkan hanya untuk jam bawaan saat menyala (server pasti menolak)', () => {
+    assert.equal(propDialog([BAWAAN, PERIODE], 0).bisaKonfirmasi, false);
+    assert.equal(propDialog([BAWAAN, PERIODE], 1).bisaKonfirmasi, true);
+    for (const user of [MATI, {}]) assert.equal(propDialog([BAWAAN, PERIODE], 0, user).bisaKonfirmasi, true);
   });
 
   it('periode, dengan dan tanpa jam bawaan', () => {

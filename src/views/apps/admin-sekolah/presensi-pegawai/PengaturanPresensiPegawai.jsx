@@ -42,7 +42,8 @@ import DialogJamKerja from 'src/apps/presensi-pegawai/admin/DialogJamKerja';
 const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Tanpa jam yang berlaku pada suatu tanggal, server menolak presensi masuk (PENGATURAN_PRESENSI_BELUM_LENGKAP).
-// `jam` null saat dialog menutup. Selagi `menyala`, server menolak penghapusan jam bawaan (409 JAM_KERJA_WAJIB_SAAT_AKTIF).
+// `jam` null saat dialog menutup. Selagi `menyala`, server menolak penghapusan jam bawaan (409 JAM_KERJA_WAJIB_SAAT_AKTIF),
+// jadi tombol Hapus di dialog dinonaktifkan.
 const teksHapusJam = (jam, adaBawaan, menyala) => {
   if (jam && adalahJamBawaan(jam)) {
     const akibat = 'Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada hari di luar periode khusus.';
@@ -446,6 +447,7 @@ const DaftarJamKerja = ({ userId }) => {
         isi={teksHapusJam(akanDihapus, adaBawaan, menyala)}
         tombol="Hapus"
         sibuk={hapus.isPending}
+        bisaKonfirmasi={!(menyala && akanDihapus && adalahJamBawaan(akanDihapus))}
         onTutup={() => { setAkanDihapus(null); kembaliKePemicu(); }}
         onKonfirmasi={() => {
           if (sedangHapus.current || !akanDihapus) return;
