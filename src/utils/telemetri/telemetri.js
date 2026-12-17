@@ -63,7 +63,7 @@ const tanpaPesanDiTumpukan = (galat) => {
   return salinan;
 };
 
-export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
+export function buatTelemetri({ konfigurasi, muatKlien, muatPelacakan, peramban = {} }) {
   if (!konfigurasi || !muatKlien) return MATI;
 
   const sudahDitangkap = new WeakSet();
@@ -85,9 +85,17 @@ export function buatTelemetri({ konfigurasi, muatKlien, peramban = {} }) {
   return {
     aktif: true,
     mulai() {
-      pemuatan ??= muatKlien()
-        .then(({ pasangKlien }) => {
-          klien = pasangKlien({ konfigurasi, izin });
+      // Potongan pelacakan yang gagal dimuat tidak boleh ikut mematikan pencatatan galat.
+      const lacak = konfigurasi.lajuLacak > 0 && muatPelacakan
+        ? muatPelacakan().catch(() => undefined)
+        : undefined;
+      pemuatan ??= Promise.all([muatKlien(), lacak])
+        .then(([{ pasangKlien }, pelacakan]) => {
+          klien = pasangKlien({
+            konfigurasi,
+            izin,
+            ...(pelacakan && { pelacakan, ruteSekarang: (jalur) => ruteDari(jalur ?? aman(peramban.alamat)) }),
+          });
           antrean.forEach(teruskan);
           antrean = null;
         })

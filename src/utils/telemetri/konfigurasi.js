@@ -16,7 +16,15 @@ const adalahDsn = (nilai) => {
   }
 };
 
-/** `null` berarti pencatatan galat mati total. */
+/** Laju pelacakan kinerja 0..1, ditulis sebagai angka desimal biasa. Kosong, tidak sah, atau di luar rentang: 0. */
+export function bacaLajuLacak(nilai) {
+  const isi = teks(nilai);
+  if (!/^(\d+(\.\d+)?|\.\d+)$/.test(isi)) return 0;
+  const laju = Number(isi);
+  return laju <= 1 ? laju : 0;
+}
+
+/** `null` berarti pencatatan galat mati total. `lajuLacak` hanya ada bila pelacakan kinerja menyala. */
 export function bacaKonfigurasi(env) {
   const dsn = teks(env?.VITE_SENTRY_DSN);
   if (!dsn || env.MODE === 'test' || !adalahDsn(dsn)) return null;
@@ -25,7 +33,9 @@ export function bacaKonfigurasi(env) {
   // Build tanpa variabel yang sah dianggap "uji": lebih baik salah ke arah itu daripada mencemari "production".
   const lingkungan = DAFTAR_LINGKUNGAN.includes(diminta) ? diminta : (env.DEV ? 'development' : 'uji');
 
-  return { dsn, lingkungan, rilis: teks(env.VITE_SENTRY_RELEASE) || undefined };
+  const lajuLacak = bacaLajuLacak(env.VITE_SENTRY_TRACES_SAMPLE_RATE);
+
+  return { dsn, lingkungan, rilis: teks(env.VITE_SENTRY_RELEASE) || undefined, ...(lajuLacak > 0 && { lajuLacak }) };
 }
 
 export function buatRilis({ versi, komit } = {}) {
