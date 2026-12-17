@@ -41,21 +41,34 @@ export async function simpanUbah({ api, jamIds, tanggal, murid, draf, peta, konf
   const kini = await muatBlok({ api, jamIds, tanggal, konfig });
   const selisih = selisihServer(murid, kini, draf, peta, keJam);
   if (selisih.length) return { jenis: 'selisih', murid: kini, selisih };
-  const rencana = rencanaUbah(kini, draf, peta);
+  const idTerkunci = [];
+  const rencana = rencanaUbah(kini, draf, peta, idTerkunci);
   if (rencana.belumAda.length) return { jenis: 'status_hilang', belumAda: rencana.belumAda };
   if (rencana.entries.length === 0) return { jenis: 'kosong', murid: kini, terkunci: rencana.terkunci };
   let { terkunci } = rencana;
   let ditolak = 0;
   let terkirim = 0;
+  // Baris yang tidak ditulis disebut dengan murid dan jamnya.
+  const asal = new Map(kini.flatMap((m) => m.baris.map((b) => [b.id, `${m.nama} (jam ke ${keJam(b.jam)})`])));
+  const sebut = (ids) => ids.map((id) => asal.get(id)).filter(Boolean);
+  const namaTerkunci = new Set(idTerkunci);
+  const namaDitolak = new Set();
   for (const kelompok of kelompokKirim(rencana.entries, kini)) {
     try {
       const hasil = await api.update(kelompok.entries, kelompok.sebelumnya, konfig);
       terkunci += hasil?.summary?.locked ?? 0;
       ditolak += hasil?.summary?.invalid ?? (hasil?.results ?? []).filter((r) => r.status === 'invalid').length;
+      (hasil?.results ?? []).forEach((r) => {
+        if (r.status === 'invalid') namaDitolak.add(r.id);
+        if (r.status === 'locked') namaTerkunci.add(r.id);
+      });
       terkirim += 1;
     } catch (galat) {
       throw Object.assign(galat, { sebagian: terkirim > 0, kini });
     }
   }
-  return { jenis: 'tersimpan', murid: kini, terkunci, ditolak };
+  return {
+    jenis: 'tersimpan', murid: kini, terkunci, ditolak,
+    namaTerkunci: sebut([...namaTerkunci]), namaDitolak: sebut([...namaDitolak]),
+  };
 }

@@ -133,6 +133,50 @@ export function susunBeda({ konflik, jamIds, daftar, murid, draf, peta, keJam = 
   return [...hasil.values()];
 }
 
+/** Jam yang akan ditulis `PUT update` per murid yang disentuh, supaya cakupannya terbaca sebelum disimpan. */
+export function akanDiubah(murid, draf, peta, keJam) {
+  const ditulis = new Set(rencanaUbah(murid, draf, peta).entries.map((e) => e.absensi_mapel_id));
+  return murid.flatMap((m) => {
+    const ke = (m.baris ?? []).filter((b) => ditulis.has(b.id)).map((b) => keJam(b.jam)).sort((x, y) => x - y);
+    return ke.length ? [{ id: m.id, ke }] : [];
+  });
+}
+
+/** Ringkasan tiap jam bila angkanya tidak sama antarjam; null bila satu ringkasan cukup. */
+export function ringkasanJam(murid, draf, peta, jamIds) {
+  const hasil = jamIds.flatMap((jam) => {
+    const angka = { H: 0, I: 0, S: 0, TK: 0 };
+    let berbaris = 0;
+    murid.forEach((m) => {
+      const b = m.baris?.find((x) => x.jam === jam);
+      if (!b) return;
+      berbaris += 1;
+      const pilih = drafMurid(m, draf)?.label;
+      const label = !b.terkunci && pilih ? pilih : labelId(b.statusId, peta);
+      if (label) angka[label] += 1;
+    });
+    return berbaris ? [{ jam, ...angka }] : [];
+  });
+  return new Set(hasil.map((r) => STATUS_PILIH.map((l) => r[l]).join())).size > 1 ? hasil : null;
+}
+
+/**
+ * Murid yang isiannya berbeda dari yang tersimpan: pasangan dari jawaban 409 (`kecuali`) ditambah yang baru muncul di
+ * daftar terbaru. Bentuknya sama dengan `susunBeda`.
+ */
+export function susunSisaBeda({ kecuali, beda, jamIds, daftar, murid, draf, peta, keJam }) {
+  const blok = susunBlok(jamIds, daftar);
+  const tulis = new Set(rencanaUbah(blok, draf, peta).entries.map((e) => e.absensi_mapel_id));
+  const harian = new Set((beda ?? []).filter((b) => b.harian).map((b) => kunciId(b.id)));
+  const pasangan = new Map();
+  const tambah = (jam, siswa) => pasangan.set(`${jam} ${kunciId(siswa)}`, {
+    jadwal_pelajaran_id: jam, siswa_id: siswa, ...(harian.has(kunciId(siswa)) ? { sebab: 'harian' } : {}),
+  });
+  Object.entries(kecuali).forEach(([jam, ids]) => ids.forEach((id) => tambah(jam, id)));
+  blok.forEach((m) => m.baris.forEach((b) => { if (tulis.has(b.id)) tambah(b.jam, m.id); }));
+  return susunBeda({ konflik: [...pasangan.values()], jamIds, daftar, murid, draf, peta, keJam });
+}
+
 /** Nilai tiap jam bila status atau catatan murid tidak sama di semua jam; '' bila sama. */
 export function rincianJam(m, peta, keJam) {
   const baris = m.baris ?? [];
@@ -186,7 +230,7 @@ export function susunBlok(jamIds, daftar) {
  * Entri `PUT update`: hanya murid yang disentuh, ke tiap jam yang nilainya berbeda dari pilihan akhir. Satu PUT untuk
  * semua jam. Baris terkunci absensi harian tidak dikirim.
  */
-export function rencanaUbah(murid, draf, peta) {
+export function rencanaUbah(murid, draf, peta, idTerkunci = []) {
   const entries = [];
   const belumAda = new Set();
   let terkunci = 0;
@@ -202,7 +246,7 @@ export function rencanaUbah(murid, draf, peta) {
       }
       if (d.catatan !== undefined && d.catatan.trim() !== String(b.catatan).trim()) ubah.catatan = d.catatan.trim();
       if (Object.keys(ubah).length === 0) return;
-      if (b.terkunci) terkunci += 1;
+      if (b.terkunci) { terkunci += 1; idTerkunci.push(b.id); }
       else entries.push({ absensi_mapel_id: b.id, ...ubah });
     });
   });

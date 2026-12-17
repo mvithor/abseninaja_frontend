@@ -12,6 +12,15 @@ const PESAN = {
   umum: 'Permintaan ditolak server.',
 };
 
+/**
+ * Rute absensi menjawab 404 bila jadwal itu bukan lagi milik akun ini (penugasan dicabut); rute yang belum tersedia
+ * menjawab 404 tanpa pesan ini. Hanya untuk rute absensi: pilihan jurnal memakai pesan yang sama untuk bukan pembuat.
+ */
+export const jadwalHilang = (galat) => galat?.response?.status === 404 && !adalahEndpointBelumAda(galat)
+  && /jadwal pelajaran tidak ditemukan/i.test(galat.response.data?.message ?? '');
+
+export const absensiTanpaAkses = (galat) => Boolean(galat) && (jadwalHilang(galat) || uraiGalat(galat).jenis === 'akses');
+
 export function uraiGalat(galat) {
   const respons = galat?.response;
   if (!respons) return { jenis: 'jaringan', pesan: PESAN.jaringan };
@@ -27,8 +36,10 @@ export function uraiGalat(galat) {
     return hasil('sibuk', dariServer ?? 'Server sedang sibuk. Belum ada yang tersimpan.', { detik: detik > 0 ? Math.min(detik, 60) : DETIK_BAWAAN });
   }
   if (status === 409) {
-    if (kode === 'ABSENSI_SUDAH_BERBEDA') return hasil('berbeda', dariServer, { konflik: data.konflik ?? [] });
-    if (kode === 'ABSENSI_BERBEDA') return hasil('usang', dariServer ?? 'Nilai tersimpan sudah berubah. Tidak ada yang disimpan.');
+    // Daftar sudah dimuat ulang oleh layar, jadi ajakan server untuk memuat ulang tidak ditampilkan.
+    const tanpaAjakan = dariServer?.replace(/\s*Muat ulang daftar\.$/i, '');
+    if (kode === 'ABSENSI_SUDAH_BERBEDA') return hasil('berbeda', tanpaAjakan, { konflik: data.konflik ?? [] });
+    if (kode === 'ABSENSI_BERBEDA') return hasil('usang', tanpaAjakan ?? 'Nilai tersimpan sudah berubah. Tidak ada yang disimpan.');
     if (kode === 'SISWA_TIDAK_AKTIF') return hasil('roster_berubah', PESAN.roster);
     if (kode === 'BLOK_LAMA_AMBIGU') return hasil('ditolak', PESAN.blokLama);
     if (!kode && /jurnal .*sudah diisi/i.test(dariServer ?? '')) return hasil('jurnal_ada');

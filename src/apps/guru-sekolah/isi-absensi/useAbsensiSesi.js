@@ -6,11 +6,11 @@ import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { rekamSesi } from '../../../utils/cacheSesi.js';
 import {
-  belumLengkap, entriKirim, gabungDaftar, kecualikanBerbaris, kecualikanKonflik, muridRoster, petaStatus, pilihanMurid, rencanaUbah, ringkasan,
-  saringEntri, saringPengecualian, selisihServer, susunBeda,
+  akanDiubah, belumLengkap, entriKirim, gabungDaftar, kecualikanBerbaris, kecualikanKonflik, muridRoster, petaStatus, pilihanMurid,
+  rencanaUbah, ringkasan, saringEntri, saringPengecualian, selisihServer, susunBeda, susunSisaBeda,
 } from './aturanAbsensi.js';
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
-import { uraiGalat } from './galatIsi.js';
+import { absensiTanpaAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
 
 export const OPSI_DATA_SESI = Object.freeze({
@@ -22,7 +22,8 @@ export const OPSI_DATA_SESI = Object.freeze({
 });
 
 const PETA_KOSONG = petaStatus([]);
-const PESAN_TERKUNCI = (n) => `${n} isian murid terkunci absensi harian dan tidak diubah.`;
+const daftarNama = (nama = []) => (nama.length ? `: ${nama.join(', ')}` : '');
+const PESAN_TERKUNCI = (n, nama) => `${n} isian murid terkunci absensi harian dan tidak diubah${daftarNama(nama)}.`;
 const PESAN_SELISIH = 'Ada nilai yang sudah diubah di tempat lain, jadi belum ada yang dikirim. Periksa daftar yang berubah, '
   + 'lalu ketuk Ganti dan simpan untuk menggantinya, atau batalkan perubahan.';
 const TANPA_KUNCI = () => '';
@@ -33,9 +34,14 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
   const [draf, setDraf] = useState({});
   const [kecuali, setKecuali] = useState({});
   const [beda, setBeda] = useState(null);
+  // Sesudah "Simpan murid lain" daftar beda tinggal sebagai keterangan, tanpa tombol kirim lagi.
+  const [bedaSelesai, setBedaSelesai] = useState(false);
   const [selisih, setSelisih] = useState(null);
   const [hasil, setHasil] = useState(null);
   const [mengirim, setMengirim] = useState(false);
+  // Jam kosong yang sedang dilengkapi menurut id-list, untuk server yang tidak mengirim keadaan per jam.
+  const [jamLengkapi, setJamLengkapi] = useState(null);
+  const [aksesHilang, setAksesHilang] = useState(false);
   const mengirimRef = useRef(false);
   // Jam yang sudah diterima pada pengisian pertama (tidak dikirim ulang) dan yang ditolak bukan KBM.
   const terkirimRef = useRef(new Set());
@@ -47,7 +53,7 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     queryFn: () => api.status({ sesiMasihSama: rekamSesi() }).then(petaStatus),
     enabled: modeAwal !== null,
   });
-  const kunci = ['guru-isi-absensi', userId, blok.id, tanggal, mode];
+  const kunci = ['guru-isi-absensi', userId, blok.id, tanggal, mode, ...(jamLengkapi ?? [])];
   const data = useQuery({
     ...OPSI_DATA_SESI,
     queryKey: kunci,
@@ -56,7 +62,8 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
       const konfig = { sesiMasihSama: rekamSesi() };
       if (mode === 'ubah') return { murid: await muatBlok({ api, jamIds: blok.jadwal_ids, tanggal, konfig }), jamIds: blok.jadwal_ids, tanggal };
       // Roster jam yang akan ditulis: status jam lain yang sudah berisi tidak ikut terpilih di jam kosong.
-      const isi = await api.roster(jamBlok(blok)?.find((j) => !j.absensi && j.bisaAbsensi)?.id ?? blok.id, tanggal, konfig);
+      const kosong = jamBlok(blok)?.find((j) => !j.absensi && j.bisaAbsensi)?.id ?? jamLengkapi?.[0];
+      const isi = await api.roster(kosong ?? blok.id, tanggal, konfig);
       return {
         murid: muridRoster(isi?.data),
         jamIds: isi?.meta?.block_ids ?? [blok.id],
@@ -71,11 +78,13 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
   const jamIds = data.data?.jamIds ?? [];
   const siap = Boolean(data.data && status.data);
   const jam = jamBlok(blok);
-  const keJam = (id) => jam?.find((j) => j.id === id)?.ke ?? jamIds.indexOf(id) + 1;
+  const keJam = (id) => jam?.find((j) => j.id === id)?.ke ?? ((blok.jadwal_ids?.indexOf(id) ?? -1) + 1 || jamIds.indexOf(id) + 1);
+  // Jam yang boleh ditulis selagi mengisi: hanya yang dilengkapi, selain itu seluruh blok menurut roster.
+  const jamKirim = (mode === 'masuk' && jamLengkapi) || jamIds;
   const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
   const bacaSaja = mode === 'ubah' ? '' : tanpaIsiBaru;
   // Jam yang akan ditulis pada pengisian pertama.
-  const sasaran = (jam ? jam.filter((j) => !j.absensi && j.bisaAbsensi).map((j) => j.id) : jamIds)
+  const sasaran = (jam ? jam.filter((j) => !j.absensi && j.bisaAbsensi).map((j) => j.id) : jamKirim)
     .filter((id) => !terkirimRef.current.has(id) && !ditolakRef.current.has(id));
   let tertutupKarena = '';
   if (mode === 'masuk' && siap && jam && sasaran.length === 0) tertutupKarena = 'Tidak ada jam pada blok ini yang dapat diisi dari web.';
@@ -127,7 +136,7 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     diterima.forEach((id) => terkirimRef.current.add(id));
     ditolak.forEach((g) => ditolakRef.current.set(g.jam, uraiGalat(g).pesan));
   };
-  const jamTidakTersimpan = () => jamIds
+  const jamTidakTersimpan = () => jamKirim
     .filter((id) => !terkirimRef.current.has(id) && !jam?.find((j) => j.id === id)?.absensi)
     .map((id) => `Jam ke ${keJam(id)} tidak disimpan${ditolakRef.current.has(id) ? `: ${ditolakRef.current.get(id)}` : '.'}`)
     .join(' ');
@@ -158,6 +167,7 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     const diterima = galat?.tersimpan ?? [];
     catatJam(diterima, galat?.ditolak ?? []);
     if (diterima.length) onTersimpan(diterima, false);
+    if (absensiTanpaAkses(galat)) { setAksesHilang(true); return; }
     let sebagian = diterima.length ? `Jam ke ${diterima.map(keJam).join(', ')} sudah tersimpan. ` : '';
     if (galat?.sebagian) sebagian = 'Sebagian jam sudah tersimpan. ';
     if (mode === 'ubah' && (g.jenis === 'usang' || galat?.sebagian || galat?.response?.data?.summary?.locked)) {
@@ -166,7 +176,10 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
         const berubah = selisihServer(murid, kini, draf, peta, keJam);
         muatKini(kini);
         setSelisih(berubah.length ? berubah : null);
-      } catch { /* pesan galat tetap tampil; simpan berikutnya membaca ulang */ }
+      } catch (e) {
+        // Pesan galat tetap tampil; simpan berikutnya membaca ulang.
+        if (absensiTanpaAkses(e)) setAksesHilang(true);
+      }
     }
     if (g.jenis === 'berbeda') {
       const gabung = kecualikanKonflik(kecuali, g.konflik);
@@ -174,16 +187,20 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
       // Nilai tersimpan dibaca per jam untuk ditampilkan. Gagal membacanya tidak membuka jalan menimpa.
       let daftar = [];
       try {
-        daftar = await muatDaftarJam({ api, jamIds, tanggal: data.data.tanggal, konfig });
-      } catch { /* daftar beda tetap menyebut murid, tanpa nilai tersimpan */ }
-      setBeda(susunBeda({ konflik: g.konflik, jamIds, daftar, murid, draf, peta, keJam }));
+        daftar = await muatDaftarJam({ api, jamIds: jamKirim, tanggal: data.data.tanggal, konfig });
+      } catch (e) {
+        // Daftar beda tetap menyebut murid, tanpa nilai tersimpan.
+        if (absensiTanpaAkses(e)) { setAksesHilang(true); return; }
+      }
+      setBedaSelesai(false);
+      setBeda(susunBeda({ konflik: g.konflik, jamIds: jamKirim, daftar, murid, draf, peta, keJam }));
       galatKirim(`${sebagian}${g.pesan} Tidak ada nilai yang ditimpa.`);
       return;
     }
     if (g.jenis === 'roster_berubah') await data.refetch();
     if (g.jenis === 'status') await status.refetch();
     const jamGalat = galat?.jam ? `Jam ke ${keJam(galat.jam)}: ` : '';
-    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, { detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses' });
+    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, { detik: g.detik, belumAda: g.jenis === 'belum_ada' });
   };
 
   const kirimPertama = () => jalankan(async (konfig, masihSah) => {
@@ -202,6 +219,7 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     catatJam(r.jam, r.ditolak);
     const kurang = jamTidakTersimpan();
     bersihkan();
+    setJamLengkapi(null);
     setMode('ubah');
     onTersimpan(r.jam, !kurang);
     setHasil(kurang ? { jenis: 'info', pesan: `Absensi tersimpan sebagian. ${kurang}` } : { jenis: 'berhasil', pesan: 'Absensi tersimpan.' });
@@ -212,25 +230,26 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
   const simpanSisanya = () => jalankan(async (konfig, masihSah) => {
     let daftar;
     try {
-      daftar = await muatDaftarJam({ api, jamIds, tanggal: data.data.tanggal, konfig });
+      daftar = await muatDaftarJam({ api, jamIds: jamKirim, tanggal: data.data.tanggal, konfig });
     } catch (galat) {
       if (!masihSah()) return;
+      if (absensiTanpaAkses(galat)) { setAksesHilang(true); return; }
       const g = uraiGalat(galat);
-      galatKirim(`Daftar murid belum bisa dimuat ulang, jadi tidak ada yang dikirim. ${g.pesan}`, { detik: g.detik, akses: g.jenis === 'akses' });
+      galatKirim(`Daftar murid belum bisa dimuat ulang, jadi tidak ada yang dikirim. ${g.pesan}`, { detik: g.detik });
       return;
     }
     if (!masihSah()) return;
     const kini = gabungDaftar(murid, daftar);
-    const kecualiKini = saringPengecualian(kecuali, jamIds, daftar);
+    const kecualiKini = saringPengecualian(kecuali, jamKirim, daftar);
     muatKini(kini);
     setKecuali(kecualiKini);
     const entri = entriKirim(kini, draf, peta);
     // Sisa dihitung per murid dan jam: jam yang baru sebagian berbaris tetap dilengkapi.
-    const tujuan = jamIds.filter((id) => {
+    const tujuan = jamKirim.filter((id) => {
       const j = jam?.find((x) => x.id === id);
       return !ditolakRef.current.has(id) && (!j || j.absensi || j.bisaAbsensi);
     });
-    const daftarTujuan = tujuan.map((id) => daftar[jamIds.indexOf(id)]);
+    const daftarTujuan = tujuan.map((id) => daftar[jamKirim.indexOf(id)]);
     const belum = belumLengkap({ murid: kini, entri, jamIds: tujuan, daftar: daftarTujuan, kecuali: kecualiKini });
     if (belum.length) {
       galatKirim(`Masih ada ${belum.length} murid yang belum dipilih statusnya: ${belum.map((m) => m.nama).join(', ')}. Belum ada yang dikirim.`);
@@ -243,15 +262,20 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
       : { jam: [], ditolak: [] };
     if (!masihSah()) return;
     catatJam(r.jam, r.ditolak);
-    const harian = new Set((beda ?? []).filter((b) => b.harian).map((b) => String(b.id)));
-    setDraf((lama) => Object.fromEntries(Object.entries(lama).filter(([id]) => !harian.has(id))));
+    // Sesudah ini tidak ada isian yang dibawa: baris menampilkan nilai tersimpan, dan yang berbeda tetap terdaftar
+    // supaya penggantian hanya terjadi lewat pilihan baru.
+    const sisa = susunSisaBeda({ kecuali: kecualiKini, beda, jamIds: jamKirim, daftar, murid: kini, draf, peta, keJam });
+    setDraf({});
     setKecuali({});
-    setBeda(null);
+    setBeda(sisa.length ? sisa : null);
+    setBedaSelesai(true);
+    setJamLengkapi(null);
     setMode('ubah');
-    onTersimpan(r.jam.length ? r.jam : jamIds, false);
+    onTersimpan(r.jam.length ? r.jam : jamKirim, false);
     const kurang = r.ditolak.length ? ` ${jamTidakTersimpan()}` : '';
     const awal = r.jam.length ? 'Murid lain sudah tersimpan.' : 'Tidak ada murid lain yang perlu dikirim.';
-    setHasil({ jenis: 'info', pesan: `${awal} Periksa murid yang berbeda, lalu simpan perubahan bila memang perlu diganti.${kurang}` });
+    const lanjut = sisa.length ? ' Murid yang berbeda tidak diubah; pilih lagi pada barisnya bila memang perlu diganti.' : '';
+    setHasil({ jenis: 'info', pesan: `${awal}${lanjut}${kurang}` });
   });
 
   const simpanPerubahan = () => jalankan(async (konfig, masihSah) => {
@@ -271,14 +295,16 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     if (r.jenis === 'kosong') {
       muatKini(r.murid);
       setDraf({});
-      setHasil({ jenis: 'info', pesan: r.terkunci ? PESAN_TERKUNCI(r.terkunci) : 'Tidak ada perubahan untuk disimpan.' });
+      setHasil({ jenis: 'info', pesan: r.terkunci ? PESAN_TERKUNCI(r.terkunci, r.namaTerkunci) : 'Tidak ada perubahan untuk disimpan.' });
       return;
     }
     // Kiriman diterima dan muat ulang adalah dua hal: gagal memuat ulang tidak dinyatakan sama dengan berhasil penuh.
     const muatUlang = await data.refetch();
     if (!masihSah()) return;
-    const terkunci = r.terkunci ? ` ${PESAN_TERKUNCI(r.terkunci)}` : '';
-    if (r.ditolak) galatKirim(`Absensi tersimpan sebagian: ${r.ditolak} isian ditolak server dan belum tersimpan.${terkunci}`);
+    if (muatUlang?.isError && absensiTanpaAkses(muatUlang.error)) { setAksesHilang(true); return; }
+    setBeda(null);
+    const terkunci = r.terkunci ? ` ${PESAN_TERKUNCI(r.terkunci, r.namaTerkunci)}` : '';
+    if (r.ditolak) galatKirim(`Absensi tersimpan sebagian: ${r.ditolak} isian ditolak server dan belum tersimpan${daftarNama(r.namaDitolak)}.${terkunci}`);
     else if (muatUlang?.isError) {
       setHasil({ jenis: 'info', pesan: `Perubahan terkirim ke server, tetapi daftar belum bisa dimuat ulang.${terkunci}` });
     } else {
@@ -289,16 +315,19 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
   });
 
   return {
-    mode, data, status, peta, murid, jamIds, draf, siap, kotor, mengirim, hasil, beda, selisih, bacaSaja, tertutupKarena,
-    jam, sasaran, keJam, tanpaIsiBaru: Boolean(tanpaIsiBaru),
+    mode, data, status, peta, murid, jamIds, draf, siap, kotor, mengirim, hasil, beda, bedaSelesai, selisih, bacaSaja, tertutupKarena,
+    jam, sasaran, keJam, tanpaIsiBaru: Boolean(tanpaIsiBaru), melengkapi: Boolean(jamLengkapi),
+    akanBerubah: mode === 'ubah' && siap ? akanDiubah(murid, draf, peta, keJam) : [],
+    aksesHilang: aksesHilang || absensiTanpaAkses(data.error),
     ditahan: Boolean(data.data?.ditahan),
     pilih, tulisCatatan, semuaHadir, kirimPertama, simpanSisanya, simpanPerubahan,
-    batalkan: () => { if (!mengirimRef.current) { setDraf({}); setSelisih(null); setHasil(null); } },
+    batalkan: () => { if (!mengirimRef.current) { setDraf({}); setSelisih(null); if (bedaSelesai) setBeda(null); setHasil(null); } },
     /** Berpindah antara melengkapi jam kosong dan mengubah yang tersimpan; ditolak selama ada isian belum dikirim. */
-    gantiMode: (baru) => {
+    gantiMode: (baru, kosong = []) => {
       if (mengirimRef.current || kotor) return;
       bersihkan();
       setHasil(null);
+      setJamLengkapi(baru === 'masuk' && !jam ? kosong : null);
       setMode(baru);
     },
   };

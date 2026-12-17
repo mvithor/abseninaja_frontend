@@ -61,7 +61,7 @@ describe('KartuJadwalDasbor', () => {
     assert.deepEqual(labelTombol({ keadaan: 'tertutup' }), []);
     assert.deepEqual(labelTombol({ keadaan: 'akan_datang' }), []);
     assert.deepEqual(labelTombol({ izin_guru: true }), []);
-    assert.deepEqual(labelTombol({ izin_guru: true, keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Lihat isian']);
+    assert.deepEqual(labelTombol({ izin_guru: true, keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Ubah isian']);
   });
 
   it('tombol membuka rute sesi yang dipilih, hanya dengan id di alamat', () => {

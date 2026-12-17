@@ -57,7 +57,7 @@ const aksiBlok = (b) => {
   if (bolehIsiBlok(b) && !b.jurnal_sudah_diisi) return 'Isi jurnal';
   if (b.keadaan === 'akan_datang' || (!b.absensi_sudah_diisi && !b.jurnal_sudah_diisi)) return null;
   // Yang tersimpan tetap dapat diubah sesudah sesi tertutup, sama dengan aplikasi ponsel.
-  return b.izin_guru ? 'Lihat isian' : 'Ubah isian';
+  return 'Ubah isian';
 };
 
 export const susunJadwal = (isi, hariIni) => {

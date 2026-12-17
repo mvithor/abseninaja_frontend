@@ -31,7 +31,7 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
   }
 
   const { bab, kegiatan, maksTp } = j.pilihan.data;
-  const terpilih = [...daftarTp(j.pilihan.data).filter((t) => j.isi.tp.includes(t.id)), ...j.tpBasi.map((t) => ({ ...t, basi: true }))];
+  const terpilih = [...daftarTp(j.pilihan.data).filter((t) => j.isi.tp.includes(t.id)), ...j.tpBasi.map((t) => ({ ...t, basi: !j.pilihanTerkunci }))];
   const penuh = j.isi.tp.length >= maksTp;
   const bacaSaja = Boolean(j.bacaSaja);
   const tidakBisa = j.mengirim || bacaSaja;

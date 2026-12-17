@@ -20,6 +20,7 @@
 .kp .ia-aksi .seg button.ia-TK[aria-pressed=true]{background:var(--alpa-l);color:var(--alpa-t)}
 .kp .ia-cat,.kp .ia-daftar .ia-ket{grid-column:1/-1}
 .kp .ia-ket{margin:0;font-size:14px;line-height:1.5;color:var(--t5)}
+.kp .ia-ket.ia-cakupan{margin-bottom:8px}
 .kp .ia-beda{margin-top:16px}
 .kp .ia-beda .bt{margin-top:8px;margin-right:8px}
 .kp .ia-lengkapi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}

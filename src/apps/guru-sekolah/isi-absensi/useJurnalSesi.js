@@ -8,11 +8,13 @@ import {
   ISIAN_KOSONG, MAKS_TP, badanKirim, badanUbah, berubah, bidangDiubah, daftarTp, isianAwal, periksaIsian, selisihJurnal,
   tpTersimpan, uraiPilihan,
 } from './aturanJurnal.js';
+import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { alasanTanpaIsiBaru } from './aturanJam.js';
 import { uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
 const TANPA_KUNCI = () => '';
+const PILIHAN_TERKUNCI = Object.freeze(uraiPilihan(null));
 
 const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, onTersimpan, onSudahAda, alasanKunci = TANPA_KUNCI }) => {
   const klien = useQueryClient();
@@ -55,9 +57,12 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
 
   const awal = jurnalId && detail.data ? isianAwal(detail.data) : ISIAN_KOSONG;
   const isi = draf ? { ...awal, ...draf } : awal;
-  const bolehPilihan = !bacaSaja && (!jurnalId || detail.data?.dapat_ubah_pilihan !== false);
+  // Jurnal buatan pengganti: pilihan hanya terbaca pembuatnya (404), tetapi materi dan catatan tetap milik pengampu.
+  const pilihanTerkunci = Boolean(jurnalId && pilihan.error?.response?.status === 404 && !adalahEndpointBelumAda(pilihan.error));
+  const dataPilihan = pilihanTerkunci ? PILIHAN_TERKUNCI : pilihan.data;
+  const bolehPilihan = !bacaSaja && !pilihanTerkunci && (!jurnalId || detail.data?.dapat_ubah_pilihan !== false);
   const kotor = belumDipakai !== null || (draf !== null && berubah(awal, isi));
-  const tersedia = daftarTp(pilihan.data);
+  const tersedia = daftarTp(dataPilihan);
   // TP tersimpan yang sudah tidak ada di struktur tetap tampil (salinan teksnya) dan boleh dihapus.
   const tpBasi = tpTersimpan(detail.data).filter((t) => isi.tp.includes(t.id) && !tersedia.some((x) => x.id === t.id));
   // Jurnal yang terbuka harus jurnal jam yang tadi ditulis, bukan jurnal jam lain pada blok yang sama. Untuk jurnal baru,
@@ -76,7 +81,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   };
   const alih = (bidang, nilai) => ubah({ [bidang]: isi[bidang].includes(nilai) ? isi[bidang].filter((x) => x !== nilai) : [...isi[bidang], nilai] });
   const alihTp = (id) => {
-    if (!isi.tp.includes(id) && isi.tp.length >= (pilihan.data?.maksTp ?? MAKS_TP)) return;
+    if (!isi.tp.includes(id) && isi.tp.length >= (dataPilihan?.maksTp ?? MAKS_TP)) return;
     alih('tp', id);
   };
 
@@ -139,7 +144,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
     if (kunciTulis) { tolak(kunciTulis); return; }
     if (belumDipakai) { tolak('Putuskan dulu isian yang belum dikirim: pakai atau buang.'); return; }
     if (!jurnalId && !sasaranBaru) { tolak('Jurnal sesi ini tidak dapat diisi dari web.'); return; }
-    const salah = periksaIsian(pilihan.data, isi, { ubah: Boolean(jurnalId) });
+    const salah = periksaIsian(dataPilihan, isi, { ubah: Boolean(jurnalId) });
     if (salah) { tolak(salah); return; }
     if (jurnalId && bolehPilihan && awal.kegiatan.length > 0 && isi.kegiatan.length === 0) {
       tolak('Kegiatan pembelajaran yang sudah tersimpan tidak dapat dikosongkan dari web. Pilih paling sedikit satu kegiatan, atau batalkan perubahan.');
@@ -149,7 +154,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
       tolak('Tujuan pembelajaran yang tidak lagi ada di daftar akan ikut terhapus bila pilihan diubah. Lepas dulu yang bertanda itu bila memang diganti, atau batalkan perubahan.');
       return;
     }
-    const badan = jurnalId ? badanUbah(pilihan.data, awal, isi, { bolehPilihan }) : badanKirim(pilihan.data, isi);
+    const badan = jurnalId ? badanUbah(dataPilihan, awal, isi, { bolehPilihan }) : badanKirim(dataPilihan, isi);
     if (jurnalId && Object.keys(badan).length === 0) { setHasil({ jenis: 'info', pesan: 'Tidak ada perubahan untuk disimpan.' }); return; }
     mengirimRef.current = true;
     setMengirim(true);
@@ -180,9 +185,9 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   };
 
   return {
-    pilihan, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, bolehPilihan, tpBasi,
+    pilihan: pilihanTerkunci ? { ...pilihan, data: dataPilihan, error: null, isError: false } : pilihan, pilihanTerkunci, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, bolehPilihan, tpBasi,
     tertunda: belumDipakai?.isi ?? null, tertundaBoleh,
-    siap: Boolean(pilihan.data && (!jurnalId || detail.data)),
+    siap: Boolean(dataPilihan && (!jurnalId || detail.data)),
     ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,
     buangTertunda: () => {
       if (mengirimRef.current) return;

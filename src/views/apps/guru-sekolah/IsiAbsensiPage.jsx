@@ -134,8 +134,8 @@ export const LayarSesi = ({ blok, tanggal, userId, onMuatJadwal, onDicabut, kunc
     },
   });
   const tahan = useTahanPergi(absensi.kotor || jurnal.kotor);
-  const dicabut = Boolean(absensi.hasil?.akses || jurnal.hasil?.akses)
-    || [absensi.status.error, absensi.data.error, jurnal.pilihan.error, jurnal.detail.error].some((g) => g && uraiGalat(g).jenis === 'akses');
+  const dicabut = Boolean(absensi.aksesHilang || jurnal.hasil?.akses)
+    || [absensi.status.error, jurnal.pilihan.error, jurnal.detail.error].some((g) => g && uraiGalat(g).jenis === 'akses');
   useEffect(() => { if (dicabut) onDicabut?.(); }, [dicabut, onDicabut]);
 
   const belumAda = absensi.hasil?.belumAda || jurnal.hasil?.belumAda
