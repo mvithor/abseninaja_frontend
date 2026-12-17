@@ -91,6 +91,21 @@ const AdminSekolahTable = ({
                                 </Box>
                             </TableCell>
                         </TableRow>
+                    ) : admin.length === 0 ? (
+                        <TableRow>
+                            <TableCell colSpan={6}>
+                                <Box
+                                    sx={{
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        minHeight: '100px'
+                                    }}
+                                >
+                                    <Typography variant="h6">Tidak ada admin sekolah ditemukan</Typography>
+                                </Box>
+                            </TableCell>
+                        </TableRow>
                     ) : (
                         (rowsPerPage > 0
                         ? admin.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)

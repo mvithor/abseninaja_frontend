@@ -14,7 +14,8 @@ import DialogSandiAdminSekolah from "src/apps/super-admin/admin-sekolah/DialogSa
 const fetchAdminSekolah = async () => {
     try {
         const response = await axiosInstance.get('/api/v1/super-admin/approved');
-        return response.data;
+        // Belum ada sekolah disetujui: server menjawab { data: [], msg }, bukan larik.
+        return Array.isArray(response.data) ? response.data : [];
     } catch (error) {
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching admin sekolah:', error);

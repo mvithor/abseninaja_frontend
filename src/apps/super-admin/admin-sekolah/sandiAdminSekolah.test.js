@@ -119,4 +119,37 @@ describe('daftar admin sekolah', () => {
     assert.equal(dialog().sekolah, null);
     assert.equal(cariNama(layar.render(), 'Alerts').props.success, 'Sandi diatur ulang.');
   });
+
+  it('belum ada sekolah disetujui: jawaban objek {data:[],msg} menjadi daftar kosong, bukan galat', async () => {
+    let kueri;
+    globalThis.__uji = {
+      api: { get: async () => ({ data: { data: [], msg: 'Belum ada data' } }) },
+      useQuery: (opsi) => { kueri = opsi; return { data: undefined, isLoading: true, isError: false }; },
+    };
+    const layar = renderDangkal(m.layar.default);
+    const data = await kueri.queryFn();
+    assert.deepEqual(data, []);
+    globalThis.__uji.useQuery = () => ({ data, isLoading: false, isError: false });
+    assert.deepEqual(cariNama(layar.render(), 'AdminSekolahTable').props.admin, []);
+  });
+
+  it('daftar berisi diteruskan apa adanya', async () => {
+    let kueri;
+    globalThis.__uji = {
+      api: { get: async () => ({ data: [baris] }) },
+      useQuery: (opsi) => { kueri = opsi; return { data: [baris], isLoading: false, isError: false }; },
+    };
+    renderDangkal(m.layar.default);
+    assert.deepEqual(await kueri.queryFn(), [baris]);
+  });
+
+  it('tabel tanpa baris menampilkan keterangan kosong', () => {
+    globalThis.__uji = {};
+    const tabel = (admin) => teksPohon(renderDangkal(m.tabel.default, {
+      admin, page: 0, rowsPerPage: 5, handleAdd: () => {}, handleAturSandi: () => {},
+      handleChangePage: () => {}, handleChangeRowsPerPage: () => {}, isLoading: false, isError: false,
+    }).render());
+    assert.match(tabel([]), /Tidak ada admin sekolah ditemukan/);
+    assert.doesNotMatch(tabel([baris]), /Tidak ada admin sekolah ditemukan/);
+  });
 });
