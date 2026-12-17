@@ -121,10 +121,11 @@ const PegawaiStafForm = ({ setSuccess, setError }) => {
     const handleSubmit = (event) => {
         event.preventDefault();
         // Pemilih memberi Date: dikirim sebagai tanggal kalendernya, bukan saat UTC yang mundur sehari di WIB.
-        const { tanggal_lahir } = formState;
+        // Tanpa tanggal atau subkategori dikirim null; skema server menolak ''.
         mutation.mutate({
             ...formState,
-            tanggal_lahir: tanggal_lahir instanceof Date ? tanggalKeYMD(tanggal_lahir) : tanggal_lahir,
+            subkategori_pegawai_id: formState.subkategori_pegawai_id || null,
+            tanggal_lahir: tanggalKeYMD(formState.tanggal_lahir)
         });
     };
 

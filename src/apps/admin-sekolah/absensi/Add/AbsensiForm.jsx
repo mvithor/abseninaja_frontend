@@ -12,6 +12,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import axiosInstance from "src/utils/axiosInstance";
+import { tanggalKeYMD } from "src/components/forms/pemilih/formatPemilih";
 
 const AbsensiForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
@@ -190,7 +191,9 @@ const AbsensiForm = ({ setSuccess, setError }) => {
     }
 
     setLoading(true);
-    mutation.mutate(formState);
+    // Pemilih memberi Date: dikirim sebagai tanggal kalendernya. Teks ISO ditafsirkan server di zona sekolah,
+    // sehingga mundur sehari bila zona perangkat lebih timur daripada sekolah.
+    mutation.mutate({ ...formState, tanggal: tanggalKeYMD(formState.tanggal) });
   };
 
   const handleCancel = () => navigate(-1);

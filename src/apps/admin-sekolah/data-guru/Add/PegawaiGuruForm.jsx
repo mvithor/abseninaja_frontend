@@ -26,6 +26,7 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { tanggalKeYMD } from "src/components/forms/pemilih/formatPemilih";
 import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const PegawaiGuruForm = ({ setSuccess, setError }) => {
@@ -126,7 +127,13 @@ const PegawaiGuruForm = ({ setSuccess, setError }) => {
 
     const handleSubmit = (event) => {
         event.preventDefault();
-        mutation.mutate(formState);
+        // Pemilih memberi Date: dikirim sebagai tanggal kalendernya, bukan saat UTC yang mundur sehari di WIB.
+        // Tanpa tanggal atau subkategori dikirim null; skema server menolak ''.
+        mutation.mutate({
+            ...formState,
+            subkategori_pegawai_id: formState.subkategori_pegawai_id || null,
+            tanggal_lahir: tanggalKeYMD(formState.tanggal_lahir)
+        });
     };
 
     const handleCancel = () => {
