@@ -152,6 +152,9 @@ export default function PrivacyPolicySection() {
           <ListItem>
             <ListItemText primary="Kode tiket disimpan di ponsel. Bila kode itu hilang, pengaduan tidak bisa dibuka lagi dari aplikasi murid." />
           </ListItem>
+          <ListItem>
+            <ListItemText primary="Pengaduan BK tidak ikut terhapus saat akun dihapus karena tidak terikat akun. Pengaduan disimpan selama sekolah memakai layanan, dan dapat dihapus atas permintaan sekolah atau dengan menyebut kode tiket." />
+          </ListItem>
         </BulletList>
 
         <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
@@ -228,7 +231,7 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Enkripsi saat transit (HTTPS), kontrol akses berbasis peran, audit admin, proteksi brute force." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan. Pengecualian: data presensi pegawai tidak dihapus otomatis dan disimpan selama data sekolah ada." />
+            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan. Pengecualian: data presensi pegawai tidak dihapus otomatis dan disimpan selama data sekolah ada. Pengaduan BK juga dikecualikan (lihat 2.5)." />
           </ListItem>
           <ListItem>
             <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai." />
@@ -250,7 +253,8 @@ export default function PrivacyPolicySection() {
           <li>Nonaktifkan akun & hentikan notifikasi.</li>
           <li>
             Hapus data yang tidak diwajibkan hukum; simpan catatan minimal untuk audit. Pegawai yang memiliki catatan
-            presensi tidak dihapus permanen oleh admin, hanya dinonaktifkan.
+            presensi tidak dihapus permanen oleh admin, hanya dinonaktifkan. Pengaduan BK tidak ikut terhapus saat akun dihapus
+            (lihat 2.5).
           </li>
           <li>Konfirmasi kepada pemohon dalam 30 hari.</li>
         </Box>
