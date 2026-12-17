@@ -113,6 +113,9 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Bila sekolah memakai presensi pegawai, lokasi presisi diminta dari pegawai sekolah (guru dan staf) untuk presensi masuk dan pulang, lewat aplikasi Android atau lokasi peramban di portal web. Murid dan wali tidak diminta lokasi." />
           </ListItem>
           <ListItem>
+            <ListItemText primary="Selain lokasi presisi, perangkat juga dapat memberi lokasi perkiraan." />
+          </ListItem>
+          <ListItem>
             <ListItemText primary="Lokasi diambil hanya saat pegawai menekan Masuk atau Pulang ketika aplikasi atau halaman sedang terbuka. Tidak ada pelacakan di latar belakang." />
           </ListItem>
           <ListItem>
@@ -132,10 +135,29 @@ export default function PrivacyPolicySection() {
           </ListItem>
         </BulletList>
 
+        <Typography variant="subtitle1">2.5 Pengaduan BK dari aplikasi murid</Typography>
+        <BulletList>
+          <ListItem>
+            <ListItemText primary="Murid dapat mengirim pengaduan kepada Guru BK sekolah dari aplikasi murid. Datanya: isi pengaduan (termasuk balasan lanjutan), kategori, urgensi, keterangan lokasi kejadian bila diisi, dan tingkat kelas hanya bila murid memilih menyertakannya." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Isi pengaduan dapat memuat informasi kesehatan, termasuk kesehatan mental." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data pengaduan dipakai untuk fungsi aplikasi, yaitu agar ditindaklanjuti oleh Guru BK sekolah, dan tidak dibagikan ke pihak lain." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Identitas pengirim tidak disimpan bersama pengaduan. Akun murid dipakai untuk menentukan sekolah dan membatasi jumlah kiriman, dan log server tetap mencatat bahwa sebuah akun mengakses aplikasi pada suatu waktu." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Kode tiket disimpan di ponsel. Bila kode itu hilang, pengaduan tidak bisa dibuka lagi dari aplikasi murid." />
+          </ListItem>
+        </BulletList>
+
         <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
           <Chip label="Tidak dikumpulkan" size="small" sx={{ mr: 1, fontWeight: 600 }} />
           <Typography variant="body1">
-            SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan di luar keterangan dan lampiran pada pengajuan izin sakit.
+            SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan di luar keterangan dan lampiran pada pengajuan izin sakit serta isi pengaduan BK.
           </Typography>
         </Box>
 
@@ -153,6 +175,9 @@ export default function PrivacyPolicySection() {
           </ListItem>
           <ListItem>
             <ListItemText primary="Komunikasi operasional (pengumuman/pengingat)" />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Tindak lanjut pengaduan BK oleh Guru BK sekolah" />
           </ListItem>
         </BulletList>
 
@@ -246,7 +271,7 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Internet/Network: koneksi API." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Location (lokasi presisi): presensi pegawai, hanya saat menekan Masuk atau Pulang, tanpa pelacakan di latar belakang." />
+            <ListItemText primary="Location (lokasi presisi dan perkiraan): presensi pegawai, hanya saat menekan Masuk atau Pulang, tanpa pelacakan di latar belakang." />
           </ListItem>
         </BulletList>
         <Typography variant="body1" sx={{ mb: 2 }}>
@@ -310,11 +335,27 @@ export default function PrivacyPolicySection() {
               </TableRow>
               <TableRow>
                 <TableCell>Lokasi</TableCell>
-                <TableCell>Lokasi presisi (presensi pegawai)</TableCell>
+                <TableCell>Lokasi presisi dan perkiraan (presensi pegawai)</TableCell>
                 <TableCell>Ya (pegawai sekolah)</TableCell>
                 <TableCell>Tidak</TableCell>
                 <TableCell>Presensi pegawai</TableCell>
                 <TableCell>Ya</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Kesehatan</TableCell>
+                <TableCell>Informasi kesehatan, termasuk kesehatan mental, bila ditulis dalam pengaduan BK</TableCell>
+                <TableCell>Opsional (murid)</TableCell>
+                <TableCell>Tidak</TableCell>
+                <TableCell>Fungsi aplikasi (tindak lanjut Guru BK)</TableCell>
+                <TableCell>Identitas tidak disimpan bersama pengaduan</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Konten buatan pengguna</TableCell>
+                <TableCell>Pengaduan BK: isi, kategori, urgensi, lokasi kejadian (opsional), tingkat kelas (opsional)</TableCell>
+                <TableCell>Opsional (murid)</TableCell>
+                <TableCell>Tidak</TableCell>
+                <TableCell>Fungsi aplikasi (tindak lanjut Guru BK)</TableCell>
+                <TableCell>Identitas tidak disimpan bersama pengaduan</TableCell>
               </TableRow>
             </TableBody>
           </Table>
