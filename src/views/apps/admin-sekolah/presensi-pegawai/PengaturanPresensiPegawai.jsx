@@ -21,7 +21,9 @@ import {
   bacaGalat, hapusJamKerja, pesanGalatTulis, kunciJamKerja, kunciPengaturan, simpanPengaturan,
 } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiJamKerja, opsiPengaturan } from 'src/apps/presensi-pegawai/kueriPresensi';
-import { pilihLabelJabatanKepalaKecil, pilihPresensiDinyatakanMati } from 'src/utils/sekolahSesi';
+import {
+  KUNCI_FITUR_PRESENSI_PEGAWAI, adaFiturAktif, pilihFiturAktif, pilihLabelJabatanKepalaKecil, pilihPresensiDinyatakanMati,
+} from 'src/utils/sekolahSesi';
 import { ALASAN_LOKASI, bacaLokasiSekali, pesanLokasiAdmin } from 'src/apps/presensi-pegawai/geolokasi';
 import {
   BATAS_AKURASI_BURUK_M, teksAdminTanpaData,
@@ -83,6 +85,9 @@ const FormPengaturan = ({ data, userId }) => {
   const [membaca, setMembaca] = useState(false);
   const sedangKirim = useRef(false);
   const awalSebelumnya = useRef(awal);
+  // Sakelar belum diketahui: bukan mati dan bukan menyala, jadi petunjuk titik tidak menyatakan salah satunya.
+  const mati = useSelector(pilihPresensiDinyatakanMati);
+  const menyala = adaFiturAktif(useSelector(pilihFiturAktif), KUNCI_FITUR_PRESENSI_PEGAWAI);
 
   const kotor = !sama(titik, awal.titik) || (awal.jam ? !sama(jam, awal.jam) : aturJam);
 
@@ -181,7 +186,9 @@ const FormPengaturan = ({ data, userId }) => {
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
         Bila titik diisi, presensi masuk dan pulang memeriksa lokasi: presensi tanpa lokasi, dengan ketelitian lokasi lebih buruk
         dari {BATAS_AKURASI_BURUK_M} meter, atau di luar area sekolah ditolak. Area sekolah mengikuti radius di sekitar titik, dan
-        ketelitian lokasi ponsel ikut diperhitungkan. Bila lintang dan bujur dikosongkan, lokasi tidak diperiksa.
+        ketelitian lokasi ponsel ikut diperhitungkan.
+        {mati && ' Bila lintang dan bujur dikosongkan, lokasi tidak diperiksa.'}
+        {menyala && ' Selagi presensi pegawai aktif, lintang dan bujur wajib diisi.'}
       </Typography>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
