@@ -12,7 +12,7 @@ export const buatApiIsi = (klien) => ({
   // `sebelumnya` opsional: server yang mendukung menolak 409 ABSENSI_BERBEDA tanpa menulis bila nilainya sudah berubah.
   update: (entries, sebelumnya, konfig) => badan(klien.put(`${ABSENSI}/update`, { entries, ...(sebelumnya?.length ? { sebelumnya } : {}) }, konfig)),
   pilihan: (params, konfig) => badan(klien.get(`${JURNAL}/pilihan`, { ...konfig, params })),
-  riwayat: (cursor, konfig) => badan(klien.get(`${JURNAL}/history`, { ...konfig, params: cursor ? { cursor } : {} })),
+  riwayat: (saringan, cursor, konfig) => badan(klien.get(`${JURNAL}/history`, { ...konfig, params: { ...saringan, ...(cursor ? { cursor } : {}) } })),
   jurnal: (id, konfig) => badan(klien.get(`${JURNAL}/${encodeURIComponent(id)}`, konfig)).then((d) => d?.data ?? null),
   kirimJurnal: (isi, konfig) => badan(klien.post(`${JURNAL}/submit`, isi, konfig)),
   ubahJurnal: (id, isi, konfig) => badan(klien.put(`${JURNAL}/${encodeURIComponent(id)}`, isi, konfig)),

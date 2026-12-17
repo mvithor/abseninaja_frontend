@@ -23,6 +23,7 @@ before(async () => {
       daftar: 'src/views/apps/guru-sekolah/RiwayatJurnalPage.jsx',
       halaman: 'src/views/apps/guru-sekolah/IsiAbsensiPage.jsx',
       absensi: 'src/apps/guru-sekolah/isi-absensi/PanelAbsensi.jsx',
+      saring: 'src/apps/guru-sekolah/isi-absensi/ToolbarRiwayat.jsx',
       kartu: 'src/apps/guru-sekolah/dasbor/KartuJadwalDasbor.jsx',
     },
     { tiruan: { 'utils/axiosInstance$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });' } },
@@ -36,11 +37,13 @@ const butir = (n, lain = {}) => ({
 const halamanSatu = { meta: { has_more: true, next_cursor: 'k2' }, data: [butir(1, { jurnal_ids: ['u1', 'u2'], slot_count: 2 })] };
 const halamanDua = { meta: { has_more: false, next_cursor: null }, data: [butir(3)] };
 
-/** `useInfiniteQuery` tiruan yang menjalankan queryFn dan getNextPageParam sungguhan. */
-function daftarHidup(jawab) {
+/** `useInfiniteQuery` tiruan yang menjalankan queryFn dan getNextPageParam sungguhan; data disimpan per queryKey. */
+function daftarHidup(jawab, { search = '' } = {}) {
   const minta = [];
   const pindah = [];
-  const keadaan = { pages: [], error: null };
+  const opsiPindah = [];
+  const simpan = new Map();
+  let keadaan;
   let opsi;
   globalThis.__klien = {
     get: async (url, konfig) => {
@@ -49,18 +52,24 @@ function daftarHidup(jawab) {
     },
   };
   const ambil = async (pageParam) => {
+    const [o, k] = [opsi, keadaan];
     try {
-      keadaan.pages.push(await opsi.queryFn({ pageParam, signal: new AbortController().signal }));
-      keadaan.error = null;
+      k.pages.push(await o.queryFn({ pageParam, signal: new AbortController().signal }));
+      k.error = null;
     } catch (error) {
-      keadaan.error = error;
+      k.error = error;
     }
   };
   const lanjut = () => (keadaan.pages.length ? opsi.getNextPageParam(keadaan.pages.at(-1)) : undefined);
   globalThis.__uji = {
-    state: { user: { userId: 7 } }, navigate: (ke) => pindah.push(ke), queryClient: { setQueryData: () => {} },
+    state: { user: { userId: 7 } }, queryClient: { setQueryData: () => {} },
+    location: { pathname: RUTE_RIWAYAT, search },
+    navigate: (ke, o) => { pindah.push(ke); opsiPindah.push(o); },
     useInfiniteQuery: (o) => {
       opsi = o;
+      const kunci = JSON.stringify(o.queryKey);
+      if (!simpan.has(kunci)) simpan.set(kunci, { pages: [], error: null });
+      keadaan = simpan.get(kunci);
       return {
         data: keadaan.pages.length ? { pages: keadaan.pages } : undefined,
         error: keadaan.error, isError: Boolean(keadaan.error), isPending: !keadaan.pages.length && !keadaan.error,
@@ -71,9 +80,16 @@ function daftarHidup(jawab) {
   };
   let pohon;
   const layar = renderDangkal(() => { pohon = m.daftar.default({}); return pohon; });
+  const muat = async () => { await ambil(opsi.initialPageParam); layar.render(); };
+  const alat = () => cariNama(pohon, 'ToolbarRiwayat')?.props;
   return {
-    minta, pindah,
-    muat: async () => { await ambil(opsi.initialPageParam); layar.render(); },
+    minta, pindah, opsiPindah, muat, alat,
+    /** Mengubah saringan lewat bilah alat; kunci baru dimuat dari halaman pertama, seperti react-query. */
+    ubah: async (perubahan) => {
+      alat().onUbah(perubahan);
+      layar.render();
+      if (!keadaan.pages.length && !keadaan.error) await muat();
+    },
     gambar: () => layar.render(),
     pohon: () => pohon,
     teks: () => teksPohon(pohon),
@@ -146,6 +162,217 @@ describe('daftar riwayat jurnal', () => {
     const r = daftarHidup(() => { throw galat(403); });
     await r.muat();
     assert.match(cariNama(r.pohon(), 'GalatKp').props.pesan, /tidak memiliki akses/);
+  });
+});
+
+describe('saringan dan pencarian riwayat', () => {
+  const RUTE_API = '/api/v1/guru/jurnal-harian/history';
+  const satu = (data, meta = { has_more: false }) => ({ meta, data });
+  const params = (r) => r.minta.map(([url, p]) => { assert.equal(url, RUTE_API); return p; });
+
+  it('tiap saringan dikirim sebagai parameter server; hari ini, tanggal, dan bulan saling menggantikan', async () => {
+    const r = daftarHidup(() => satu([butir(1)]));
+    await r.muat();
+    await r.ubah({ waktu: 'today' });
+    await r.ubah({ waktu: 'this_week' });
+    await r.ubah({ tanggal: '2026-11-03' });
+    await r.ubah({ bulan: '2026-10' });
+    await r.ubah({ waktu: 'this_month' });
+    assert.deepEqual(params(r), [
+      {}, { highlight: 'today' }, { highlight: 'this_week' }, { date: '2026-11-03' }, { month: 10, year: 2026 },
+      { highlight: 'this_month' },
+    ]);
+  });
+
+  it('semester berpasangan dengan saringan waktu dan disebut pada judul daftar', async () => {
+    const r = daftarHidup(() => satu([butir(1)]));
+    await r.muat();
+    await r.ubah({ semester: '1' });
+    assert.equal(cariNama(r.pohon(), 'KartuGuru').props.sub, 'Semester I, dari yang terbaru');
+    await r.ubah({ bulan: '2026-09' });
+    assert.deepEqual(params(r).slice(1), [{ semester: '1' }, { semester: '1', month: 9, year: 2026 }]);
+  });
+
+  it('kursor tidak terbawa antar saringan', async () => {
+    const r = daftarHidup((p) => (p.cursor ? satu([butir(3)]) : satu([butir(1)], { has_more: true, next_cursor: p.highlight ? 'k-hari' : 'k-semua' })));
+    await r.muat();
+    await r.tombol('Muat lebih banyak')[0].props.onClick();
+    await r.ubah({ waktu: 'today' });
+    await r.tombol('Muat lebih banyak')[0].props.onClick();
+    assert.deepEqual(params(r), [{}, { cursor: 'k-semua' }, { highlight: 'today' }, { highlight: 'today', cursor: 'k-hari' }]);
+  });
+
+  it('mengetik pencarian tidak mengirim permintaan dan menyaring materi yang sudah dimuat', async () => {
+    const r = daftarHidup(() => satu([butir(1, { materi: 'Pecahan senilai' }), butir(2, { materi: 'Aljabar' })], { has_more: true, next_cursor: 'k2' }));
+    await r.muat();
+    for (const cari of ['P', 'PE', 'PEC', ' PECAH ']) { r.alat().onUbah({ cari }); r.gambar(); }
+    assert.equal(r.minta.length, 1);
+    assert.equal(r.pindah.length, 0);
+    assert.match(r.teks(), /Pecahan senilai/);
+    assert.doesNotMatch(r.teks(), /Aljabar/);
+    assert.match(r.teks(), /Pencarian materi hanya pada 2 jurnal yang sudah dimuat/);
+    r.alat().onUbah({ cari: 'geometri' });
+    r.gambar();
+    assert.match(r.teks(), /Materi tidak ditemukan/);
+    assert.equal(r.tombol('Muat lebih banyak').length, 1);
+  });
+
+  it('pencarian atas daftar yang sudah lengkap tidak diberi catatan', async () => {
+    const r = daftarHidup(() => satu([butir(1)]));
+    await r.muat();
+    r.alat().onUbah({ cari: 'materi' });
+    r.gambar();
+    assert.match(r.teks(), /Materi 1/);
+    assert.doesNotMatch(r.teks(), /sudah dimuat/);
+  });
+
+  it('hasil saringan kosong dibedakan dari belum ada jurnal', async () => {
+    const r = daftarHidup(() => satu([]));
+    await r.muat();
+    assert.match(r.teks(), /Belum ada jurnal/);
+    await r.ubah({ waktu: 'today' });
+    assert.match(r.teks(), /Jurnal tidak ditemukan/);
+    assert.match(r.teks(), /Ubah atau reset saringan/);
+    assert.ok(r.alat());
+  });
+
+  it('semester yang belum tersedia: pesan server tampil dan saringan tetap bisa diganti', async () => {
+    const pesan = 'Semester genap untuk tahun ajaran 2026/2027 belum tersedia.';
+    const r = daftarHidup((p) => { if (p.semester) throw galat(404, { message: pesan }); return satu([butir(1)]); });
+    await r.muat();
+    await r.ubah({ semester: '2' });
+    assert.equal(cariNama(r.pohon(), 'GalatKp').props.pesan, pesan);
+    assert.doesNotMatch(r.teks(), /belum tersedia di server ini/);
+    await r.ubah({ semester: '' });
+    assert.match(r.teks(), /Materi 1/);
+  });
+
+  it('akses ditolak atau rute belum ada: bilah saringan tidak ditampilkan', async () => {
+    for (const salah of [galat(403), galat(404, { error: 'Endpoint not found' })]) {
+      const r = daftarHidup(() => { throw salah; });
+      await r.muat();
+      assert.equal(r.alat(), undefined);
+    }
+  });
+
+  it('entri dari hasil saringan membuka jurnalnya sendiri dan membawa saringan untuk kembali', async () => {
+    const r = daftarHidup(() => satu([butir(1, { materi: 'Aljabar' }), butir(2, { materi: 'Pecahan' })]));
+    await r.muat();
+    await r.ubah({ waktu: 'this_week' });
+    r.alat().onUbah({ cari: 'pecahan' });
+    r.gambar();
+    r.tombol('Buka')[0].props.onClick();
+    assert.equal(r.pindah.at(-1), '/dashboard/guru-sekolah/isi-absensi?jurnal=u2');
+    const { saring } = r.opsiPindah.at(-1).state;
+    assert.equal(saring, '?waktu=this_week&cari=pecahan');
+
+    const lagi = daftarHidup(() => satu([butir(1, { materi: 'Aljabar' }), butir(2, { materi: 'Pecahan' })]), { search: saring });
+    await lagi.muat();
+    assert.deepEqual(params(lagi), [{ highlight: 'this_week' }]);
+    assert.equal(lagi.alat().saringan.cari, 'pecahan');
+    assert.doesNotMatch(lagi.teks(), /Aljabar/);
+  });
+
+  it('saringan di alamat: perubahan ditulis tanpa menambah riwayat peramban', async () => {
+    const r = daftarHidup(() => satu([butir(1)]));
+    await r.muat();
+    await r.ubah({ semester: '1' });
+    assert.deepEqual(r.pindah.at(-1), { pathname: RUTE_RIWAYAT, search: '?semester=1' });
+    assert.deepEqual(r.opsiPindah.at(-1), { replace: true });
+  });
+
+  it('parameter alamat yang tidak sah diabaikan', async () => {
+    const r = daftarHidup(() => satu([butir(1)]), { search: '?waktu=kemarin&tanggal=2026-02-31&bulan=2026-13&semester=3' });
+    await r.muat();
+    assert.deepEqual(params(r), [{}]);
+  });
+
+  it('Kembali dari layar isian menuju daftar dengan saringan yang tadi', async () => {
+    const s = serverTiruan();
+    s.api.jurnal = async () => { throw galat(500); };
+    globalThis.__klien = s.klien;
+    const pindah = [];
+    const lokasi = { search: '?jurnal=u1', state: { saring: '?waktu=today' } };
+    const halaman = pasang(m.halaman.default, {}, { location: lokasi, state: { user: { userId: 7 } } });
+    const elemen = cariNama(halaman.nilai(), 'SesiRiwayat');
+    const r = pasang(elemen.type, elemen.props, { location: lokasi, navigate: (ke) => pindah.push(ke) });
+    await r.tunggu();
+    cariNama(r.nilai(), 'Kepala').props.onKembali();
+    assert.deepEqual(pindah, [`${RUTE_RIWAYAT}?waktu=today`]);
+  });
+});
+
+describe('bilah saringan riwayat', () => {
+  const pasangBilah = (saringan = {}) => {
+    const ubah = [];
+    let pohon;
+    const layar = renderDangkal(() => {
+      pohon = m.saring.default({ saringan: { waktu: '', tanggal: '', bulan: '', semester: '', cari: '', ...saringan }, hariIni: '2026-12-17', onUbah: (x) => ubah.push(x) });
+      return pohon;
+    });
+    const gambar = () => layar.render();
+    const bidang = (id) => cariSemua(pohon, (e) => e.props?.id === id)[0];
+    const tombol = (t) => cariSemua(pohon, (e) => e.type === 'button' && teksPohon(e) === t)[0];
+    return { ubah, gambar, bidang, tombol, pohon: () => pohon };
+  };
+
+  it('segmen waktu seperti ponsel; Semua melepas tanggal dan bulan', () => {
+    const b = pasangBilah({ bulan: '2026-10' });
+    assert.deepEqual(['Semua', 'Hari ini', 'Minggu ini', 'Bulan ini'].map((t) => b.tombol(t).props['aria-pressed']), [false, false, false, false]);
+    b.tombol('Minggu ini').props.onClick();
+    b.tombol('Semua').props.onClick();
+    assert.deepEqual(b.ubah, [{ waktu: 'this_week' }, { waktu: '', tanggal: '', bulan: '' }]);
+  });
+
+  it('pilihan bulan berisi dua belas bulan terakhir beserta tahunnya, dan semester I serta II', () => {
+    const b = pasangBilah();
+    const opsi = (id) => cariSemua(b.bidang(id), (e) => e.props?.value !== undefined && e.props.children && e !== b.bidang(id)).map((e) => [e.props.value, teksPohon(e)]);
+    const bulan = opsi('riw-bulan');
+    assert.equal(bulan.length, 13);
+    assert.deepEqual(bulan.slice(0, 2), [['', 'Semua bulan'], ['2026-12', 'Desember 2026']]);
+    assert.deepEqual(bulan.at(-1), ['2026-01', 'Januari 2026']);
+    assert.deepEqual(opsi('riw-semester'), [['', 'Semester berjalan'], ['1', 'Semester I'], ['2', 'Semester II']]);
+  });
+
+  it('pencarian, bulan, dan semester meneruskan nilai isian', () => {
+    const b = pasangBilah();
+    cariSemua(b.pohon(), (e) => e.type === 'input' && e.props.type === 'search')[0].props.onChange({ target: { value: 'pec' } });
+    b.bidang('riw-bulan').props.onChange({ target: { value: '2026-11' } });
+    b.bidang('riw-semester').props.onChange({ target: { value: '2' } });
+    assert.deepEqual(b.ubah, [{ cari: 'pec' }, { bulan: '2026-11' }, { semester: '2' }]);
+  });
+
+  it('tanggal yang belum lengkap diketik tidak diteruskan; tanggal sah diteruskan; dikosongkan melepas', () => {
+    const b = pasangBilah();
+    const isi = (nilai) => { b.bidang('riw-tanggal').props.onChange(nilai); b.gambar(); };
+    const tahunSebagian = new Date(2000, 10, 3);
+    tahunSebagian.setFullYear(202);
+    isi(tahunSebagian);
+    isi(new Date(Number.NaN));
+    assert.deepEqual(b.ubah, []);
+    assert.ok(Number.isNaN(b.bidang('riw-tanggal').props.value.getTime()), 'isian sebagian tetap di layar');
+    isi(new Date(2026, 10, 3));
+    isi(null);
+    assert.deepEqual(b.ubah, [{ tanggal: '2026-11-03' }, { tanggal: '' }]);
+  });
+
+  it('Reset saringan juga mengosongkan isian tanggal yang baru diketik sebagian', () => {
+    const b = pasangBilah({ semester: '1' });
+    b.bidang('riw-tanggal').props.onChange(new Date(Number.NaN));
+    b.gambar();
+    const sebelum = b.bidang('riw-tanggal').key;
+    b.tombol('Reset saringan').props.onClick();
+    b.gambar();
+    assert.equal(b.bidang('riw-tanggal').props.value, null);
+    // Ketikan per bagian disimpan isian MUI sendiri (nilainya tetap kosong), jadi isiannya dipasang ulang.
+    assert.notEqual(b.bidang('riw-tanggal').key, sebelum);
+  });
+
+  it('Reset saringan hanya muncul bila ada saringan aktif dan tidak menghapus pencarian', () => {
+    assert.equal(pasangBilah({ cari: 'x' }).tombol('Reset saringan'), undefined);
+    const b = pasangBilah({ semester: '1', cari: 'x' });
+    b.tombol('Reset saringan').props.onClick();
+    assert.deepEqual(b.ubah, [{ waktu: '', tanggal: '', bulan: '', semester: '' }]);
   });
 });
 

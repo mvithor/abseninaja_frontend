@@ -269,6 +269,9 @@ const SesiRiwayat = ({ jurnalIds, userId }) => {
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
   const klien = useQueryClient();
   const navigate = useNavigate();
+  // Daftar riwayat menitipkan saringannya, supaya Kembali menuju daftar yang sama.
+  const saring = useLocation().state?.saring;
+  const keDaftar = `${RUTE_RIWAYAT_JURNAL}${typeof saring === 'string' && saring.startsWith('?') ? saring : ''}`;
   const entri = useQuery({
     ...OPSI_DATA_SESI,
     queryKey: ['guru-riwayat-entri', userId, jurnalIds.join()],
@@ -284,7 +287,7 @@ const SesiRiwayat = ({ jurnalIds, userId }) => {
     return (
       <LayarSesi
         key={jurnalIds.join()} blok={entri.data.blok} tanggal={entri.data.tanggal} userId={userId}
-        judul="Ubah isian" kembaliKe={RUTE_RIWAYAT_JURNAL}
+        judul="Ubah isian" kembaliKe={keDaftar}
         onMuatJadwal={() => klien.invalidateQueries({ queryKey: ['guru-riwayat-jurnal'] })}
       />
     );
@@ -302,7 +305,7 @@ const SesiRiwayat = ({ jurnalIds, userId }) => {
   }
   return (
     <Bingkai>
-      <Kepala judul="Ubah isian" onKembali={() => navigate(RUTE_RIWAYAT_JURNAL)} />
+      <Kepala judul="Ubah isian" onKembali={() => navigate(keDaftar)} />
       {isi}
     </Bingkai>
   );

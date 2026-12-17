@@ -1,7 +1,8 @@
-// Riwayat jurnal mengajar guru, semester berjalan (operasional.MD backend 71.7): daftar berpaginasi; satu entri dibuka di
-// layar Isi absensi untuk mengubah absensi (tanggal jurnal itu) dan jurnal. Server tanpa rute ini diberi keterangan.
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+// Riwayat jurnal mengajar guru (operasional.MD backend 71.7): daftar berpaginasi, bawaan semester berjalan; satu entri
+// dibuka di layar Isi absensi untuk mengubah absensi (tanggal jurnal itu) dan jurnal. Server tanpa rute ini diberi
+// keterangan. Saringan disimpan di alamat halaman, sehingga kembali dari satu entri tidak mengulang pilihan.
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
@@ -17,14 +18,17 @@ import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import { buatApiIsi } from 'src/apps/guru-sekolah/isi-absensi/apiIsi';
 import { uraiGalat } from 'src/apps/guru-sekolah/isi-absensi/galatIsi';
 import { OPSI_DATA_SESI } from 'src/apps/guru-sekolah/isi-absensi/useAbsensiSesi';
-import { gabungButir, jamMenit } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
+import ToolbarRiwayat from 'src/apps/guru-sekolah/isi-absensi/ToolbarRiwayat';
+import {
+  bacaSaringan, cariMateri, gabungButir, jamMenit, paramsSaringan, PILIHAN_SEMESTER, terapkanSaringan, tulisSaringan,
+} from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
 import { titikJam } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { AKAR_GURU } from 'src/theme/admin/rute';
+import { AKAR_GURU, RUTE_RIWAYAT_JURNAL } from 'src/theme/admin/rute';
 
 const BELUM_ADA = 'Riwayat jurnal belum tersedia di server ini. Lihat dan ubah lewat aplikasi ponsel.';
 
@@ -35,10 +39,20 @@ const RiwayatJurnalPage = () => {
   const navigate = useNavigate();
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
   const klien = useQueryClient();
-  const kunci = ['guru-riwayat-jurnal', userId];
+  const { search } = useLocation();
+  const [saringan, setSaringan] = useState(() => bacaSaringan(search));
+  const ubahSaringan = (perubahan) => {
+    const baru = terapkanSaringan(saringan, perubahan);
+    setSaringan(baru);
+    // Ketikan pencarian tidak menyentuh alamat maupun server.
+    if (!('cari' in perubahan)) navigate({ pathname: RUTE_RIWAYAT_JURNAL, search: tulisSaringan(baru) }, { replace: true });
+  };
+  const params = paramsSaringan(saringan);
+  // Tiap saringan punya kuncinya sendiri, jadi kursor halaman tidak terbawa.
+  const kunci = ['guru-riwayat-jurnal', userId, params];
   const riwayat = useInfiniteQuery({
     queryKey: kunci,
-    queryFn: ({ pageParam, signal }) => api.riwayat(pageParam, { sesiMasihSama: rekamSesi() }).catch((galatMuat) => {
+    queryFn: ({ pageParam, signal }) => api.riwayat(params, pageParam, { sesiMasihSama: rekamSesi() }).catch((galatMuat) => {
       // Akses dicabut: daftar yang sudah dimuat dibuang, bukan hanya disembunyikan. Jawaban permintaan yang sudah
       // dibatalkan diabaikan: menulis cache darinya menghapus galat yang sedang tampil beserta "Coba lagi".
       if (!signal.aborted && uraiGalat(galatMuat).jenis === 'akses') klien.setQueryData(kunci, (lama) => lama && { pages: [], pageParams: [] });
@@ -53,7 +67,13 @@ const RiwayatJurnalPage = () => {
   });
   const galat = riwayat.isError ? uraiGalat(riwayat.error) : null;
   const baris = riwayat.data?.pages.length && galat?.jenis !== 'akses' ? gabungButir(riwayat.data.pages) : null;
-  const buka = (butir) => navigate(`${AKAR_GURU}/isi-absensi?jurnal=${butir.jurnal_ids.map(encodeURIComponent).join(',')}`);
+  const buka = (butir) => navigate(
+    `${AKAR_GURU}/isi-absensi?jurnal=${butir.jurnal_ids.map(encodeURIComponent).join(',')}`,
+    { state: { saring: tulisSaringan(saringan) } },
+  );
+  const tampil = baris && cariMateri(baris, saringan.cari);
+  const tersaring = Object.keys(params).length > 0;
+  const namaSemester = PILIHAN_SEMESTER.find(([k]) => k === saringan.semester)?.[1] ?? 'Semester berjalan';
 
   let isi;
   if (!baris && galat?.jenis === 'belum_ada') {
@@ -68,12 +88,25 @@ const RiwayatJurnalPage = () => {
       </div>
     );
   } else if (baris.length === 0 && !riwayat.hasNextPage) {
-    isi = <section className="kt gr-card"><div className="kx-ok"><b>Belum ada jurnal</b><span>Jurnal semester berjalan tampil di sini.</span></div></section>;
+    isi = (
+      <section className="kt gr-card">
+        <div className="kx-ok">
+          <b>{tersaring ? 'Jurnal tidak ditemukan' : 'Belum ada jurnal'}</b>
+          <span>{tersaring ? 'Ubah atau reset saringan.' : 'Jurnal semester berjalan tampil di sini.'}</span>
+        </div>
+      </section>
+    );
   } else {
     isi = (
-      <KartuGuru id="gr-riw" ikon="book" judul="Jurnal tersimpan" sub="Semester berjalan, dari yang terbaru">
+      <KartuGuru id="gr-riw" ikon="book" judul="Jurnal tersimpan" sub={`${namaSemester}, dari yang terbaru`}>
+        {saringan.cari.trim() && riwayat.hasNextPage && (
+          <p className="ia-ket ia-cakupan">{`Pencarian materi hanya pada ${baris.length} jurnal yang sudah dimuat. Muat lebih banyak untuk mencari yang lebih lama.`}</p>
+        )}
+        {tampil.length === 0 && (
+          <div className="kx-ok" role="status"><b>Materi tidak ditemukan</b><span>Ubah kata pencarian atau saringan.</span></div>
+        )}
         <ul className="gr-jd">
-          {baris.map((b) => (
+          {tampil.map((b) => (
             <li key={b.jurnal_ids.join(',')}>
               <span className="tm"><b>{titikJam(jamMenit(b.jam_mulai)) ?? '-'}</b><small>{`sampai ${titikJam(jamMenit(b.jam_selesai)) ?? '-'}`}</small></span>
               <span className="nm">
@@ -107,6 +140,9 @@ const RiwayatJurnalPage = () => {
           <div><h1 className="ju">Riwayat jurnal</h1></div>
           <button type="button" className="btn-s" onClick={() => navigate(AKAR_GURU)}>Kembali</button>
         </div>
+        {galat?.jenis !== 'akses' && galat?.jenis !== 'belum_ada' && (
+          <ToolbarRiwayat saringan={saringan} hariIni={hariIni} onUbah={ubahSaringan} />
+        )}
         {isi}
       </div>
     </HalamanKepsek>
