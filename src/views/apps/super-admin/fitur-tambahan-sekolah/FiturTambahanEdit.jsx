@@ -33,8 +33,13 @@ const FiturTambahanEdit = () => {
   // Satu pewaktu per jenis pesan: pesan atau aksi baru membatalkan pewaktu lama supaya pesan baru tidak dihapus olehnya.
   const pewaktuSukses = useRef(null);
   const pewaktuGalat = useRef(null);
+  // Ref, bukan state: jawaban permintaan yang tumpang tindih dapat memakai closure dari render lama.
+  const adaPesanMenetap = useRef(false);
 
   const tampilkanSukses = (teks, menetap = false) => {
+    // Jawaban sakelar lain yang tiba belakangan tidak menimpa pesan menetap; aksi baru mengosongkannya lebih dulu (teks "").
+    if (teks && !menetap && adaPesanMenetap.current) return;
+    adaPesanMenetap.current = menetap;
     clearTimeout(pewaktuSukses.current);
     setSuccess(teks);
     setSuksesMenetap(menetap);

@@ -42,9 +42,12 @@ import DialogJamKerja from 'src/apps/presensi-pegawai/admin/DialogJamKerja';
 const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Tanpa jam yang berlaku pada suatu tanggal, server menolak presensi masuk (PENGATURAN_PRESENSI_BELUM_LENGKAP).
-// `jam` null saat dialog menutup.
-const teksHapusJam = (jam, adaBawaan) => {
-  if (jam && adalahJamBawaan(jam)) return 'Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada hari di luar periode khusus.';
+// `jam` null saat dialog menutup. Selagi `menyala`, server menolak penghapusan jam bawaan (409 JAM_KERJA_WAJIB_SAAT_AKTIF).
+const teksHapusJam = (jam, adaBawaan, menyala) => {
+  if (jam && adalahJamBawaan(jam)) {
+    const akibat = 'Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada hari di luar periode khusus.';
+    return menyala ? `${akibat} Selagi presensi pegawai aktif, jam bawaan tidak dapat dihapus.` : akibat;
+  }
   return adaBawaan
     ? 'Periode khusus ini dihapus dan jam bawaan berlaku kembali pada tanggalnya.'
     : 'Periode khusus ini dihapus. Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada tanggal di luar periode khusus lain.';
@@ -196,7 +199,7 @@ const FormPengaturan = ({ data, userId }) => {
         Bila titik diisi, presensi masuk dan pulang memeriksa lokasi: presensi tanpa lokasi, dengan ketelitian lokasi lebih buruk
         dari {BATAS_AKURASI_BURUK_M} meter, atau di luar area sekolah ditolak. Area sekolah mengikuti radius di sekitar titik, dan
         ketelitian lokasi ponsel ikut diperhitungkan.
-        {' Selama lintang dan bujur kosong, pegawai belum dapat melakukan presensi masuk.'}
+        {' Selama lintang dan bujur kosong atau belum ada jam kerja yang berlaku (jam bawaan atau periode khusus), pegawai belum dapat melakukan presensi masuk.'}
         {menyala && ' Selagi presensi pegawai aktif, titik yang sudah tersimpan tidak dapat dikosongkan.'}
       </Typography>
 
@@ -269,7 +272,9 @@ const FormPengaturan = ({ data, userId }) => {
             onUbah={(bagian) => setJam((s) => ({ ...s, ...bagian }))}
           />
         ) : (
-          <Typography variant="body2" color="text.secondary">Jam kerja bawaan belum diatur.</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Jam kerja bawaan belum diatur. Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada tanggal di luar periode khusus.
+          </Typography>
         )}
       </Box>
 
@@ -320,6 +325,7 @@ const DaftarJamKerja = ({ userId }) => {
   const [galat, setGalat] = useState('');
   const pemicu = useRef(null);
   const sedangHapus = useRef(false);
+  const menyala = adaFiturAktif(useSelector(pilihFiturAktif), KUNCI_FITUR_PRESENSI_PEGAWAI);
 
   const kembaliKePemicu = () => {
     const kembali = pemicu.current;
@@ -363,7 +369,7 @@ const DaftarJamKerja = ({ userId }) => {
   } else if (kueri.isError) {
     isi = <PanelGalat galat={kueri.error} judulFiturMati={BELUM_AKTIF} onUlang={() => kueri.refetch()} mengulang={kueri.isFetching} />;
   } else if (daftar.length === 0) {
-    isi = <Typography variant="body2" color="text.secondary">Belum ada jam kerja. Tambahkan jam bawaan terlebih dulu.</Typography>;
+    isi = <Typography variant="body2" color="text.secondary">Belum ada jam kerja, sehingga pegawai belum dapat melakukan presensi masuk. Tambahkan jam bawaan terlebih dulu.</Typography>;
   } else {
     isi = (
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5 }}>
@@ -437,7 +443,7 @@ const DaftarJamKerja = ({ userId }) => {
       <DialogKonfirmasi
         buka={Boolean(akanDihapus)}
         judul="Hapus jam kerja?"
-        isi={teksHapusJam(akanDihapus, adaBawaan)}
+        isi={teksHapusJam(akanDihapus, adaBawaan, menyala)}
         tombol="Hapus"
         sibuk={hapus.isPending}
         onTutup={() => { setAkanDihapus(null); kembaliKePemicu(); }}

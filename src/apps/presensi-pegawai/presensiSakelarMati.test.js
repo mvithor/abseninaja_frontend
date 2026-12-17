@@ -344,7 +344,7 @@ describe('teks pengaturan admin sesuai aturan lokasi server', () => {
     assert.doesNotMatch(teks, /penanda|bukan penolakan/);
     assert.match(teks, /tanpa lokasi, dengan ketelitian lokasi lebih buruk dari 100 meter, atau di luar area sekolah ditolak/);
     assert.match(teks, /ketelitian lokasi ponsel ikut diperhitungkan/);
-    assert.match(teks, /Selama lintang dan bujur kosong, pegawai belum dapat melakukan presensi masuk\./);
+    assert.match(teks, /Selama lintang dan bujur kosong atau belum ada jam kerja yang berlaku \(jam bawaan atau periode khusus\), pegawai belum dapat melakukan presensi masuk\./);
     assert.doesNotMatch(teks, /lokasi tidak diperiksa/);
     // Server menerima bila (jarak dikurangi akurasi) <= radius: tidak boleh menjanjikan batas jarak mutlak.
     assert.doesNotMatch(teks, /di luar radius|di luar \S+ meter|pasti ditolak/);
