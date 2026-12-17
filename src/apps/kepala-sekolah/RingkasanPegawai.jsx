@@ -17,7 +17,7 @@ const UBIN = [
   ['BELUM_PRESENSI', 'Belum presensi', 'tanya', 'alpa'],
 ];
 
-const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {
+const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus, keterangan }) => {
   if (libur) {
     const jumlah = angka(ringkasan, 'total');
     return (
@@ -45,7 +45,7 @@ const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {
           <b>{tulis(h.hadir)}<em>{` dari ${tulis(h.total)}`}</em></b>
           <span>
             {h.persen === null
-              ? 'Belum ada data kehadiran'
+              ? keterangan ?? 'Belum ada data kehadiran'
               : `${h.persen.toLocaleString('id-ID')}% hadir${h.terlambat === null ? '' : `, ${h.terlambat} di antaranya terlambat`}`}
           </span>
         </span>
@@ -64,7 +64,7 @@ const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus }) => {
 
 RingkasanPegawai.propTypes = {
   ringkasan: PropTypes.object, tanggal: PropTypes.string.isRequired, libur: PropTypes.bool.isRequired,
-  status: PropTypes.string.isRequired, onStatus: PropTypes.func.isRequired,
+  status: PropTypes.string.isRequired, onStatus: PropTypes.func.isRequired, keterangan: PropTypes.string,
 };
 
 export default RingkasanPegawai;
