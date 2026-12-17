@@ -9,6 +9,7 @@ export const LIMIT_NOTIFIKASI = 20;
 const JEDA_HITUNGAN_MS = 2 * 60_000;
 
 const TEMPLAT_BUKA_KUNCI = new Set(['PERANGKAT_AJAR_BUKA_KUNCI_DIBUKA', 'PERANGKAT_AJAR_BUKA_KUNCI_DITOLAK']);
+const TEMPLAT_PENGADUAN_BK = new Set(['BK_PENGADUAN_BARU', 'BK_PENGADUAN_BALASAN']);
 
 /** Jawaban daftar. Bentuk yang tidak dikenal menjadi galat: angka tidak dikarang jadi nol. */
 export const petakanDaftar = (balasan) => {
@@ -28,10 +29,12 @@ const segmen = (nilai) => {
 };
 
 /**
- * Halaman web tujuan satu butir, atau null. `deeplink` milik aplikasi ponsel tidak dipakai. Keduanya rute portal guru
- * sekolah, jadi akun tanpa portal itu (hanya Arsip) tidak diberi tautan.
+ * Halaman web tujuan satu butir, atau null. `deeplink` milik aplikasi ponsel tidak dipakai. Tujuan diberikan hanya bila
+ * akun boleh membuka portalnya: `bk` untuk pengaduan BK, `guru` untuk yang lain (akun hanya Arsip tidak punya portal itu).
  */
-export const tautanNotifikasi = (butir, { guru }) => {
+export const tautanNotifikasi = (butir, { guru, bk }) => {
+  // Butir pengaduan tidak membawa id pengaduan, jadi tujuannya daftar.
+  if (TEMPLAT_PENGADUAN_BK.has(butir?.template_key)) return bk ? '/dashboard/guru-bk/pengaduan' : null;
   if (!guru) return null;
   if (TEMPLAT_BUKA_KUNCI.has(butir?.template_key)) {
     const dokumen = segmen(butir.dokumen_id);

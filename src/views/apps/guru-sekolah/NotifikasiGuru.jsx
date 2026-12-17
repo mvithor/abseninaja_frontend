@@ -56,6 +56,7 @@ const NotifikasiGuru = () => {
   const [belumSaja, setBelumSaja] = useState(false);
   const timezone = useSchoolTimezone();
   const guru = useSelector((state) => canAccessPortal(state.user, 'guru'));
+  const bk = useSelector((state) => canAccessPortal(state.user, 'guru-bk'));
   const kueri = useDaftarNotifikasi({ tab, belumSaja });
   const { satu, semua, tandai } = useTandaiNotifikasi();
   const halaman = kueri.data?.pages ?? [];
@@ -87,7 +88,7 @@ const NotifikasiGuru = () => {
             <ButirNotifikasi
               key={butir.id}
               butir={butir}
-              tujuan={tautanNotifikasi(butir, { guru })}
+              tujuan={tautanNotifikasi(butir, { guru, bk })}
               timezone={timezone}
               onBaca={tandai}
             />
