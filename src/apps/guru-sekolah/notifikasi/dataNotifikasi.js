@@ -1,5 +1,6 @@
 // Kotak masuk guru web (GET /guru/notifikasi, operasional 72.2): pembacaan jawaban, tautan ke halaman web yang ada, dan
 // galat. Tanpa React, jadi aman dipakai uji node.
+import { validate as isUUID } from 'uuid';
 import { AKAR_GURU } from '../../../theme/admin/rute.js';
 import { detikDariRetryAfter } from '../../kepala-sekolah/tenggat.js';
 
@@ -10,6 +11,7 @@ const JEDA_HITUNGAN_MS = 2 * 60_000;
 
 const TEMPLAT_BUKA_KUNCI = new Set(['PERANGKAT_AJAR_BUKA_KUNCI_DIBUKA', 'PERANGKAT_AJAR_BUKA_KUNCI_DITOLAK']);
 const TEMPLAT_PENGADUAN_BK = new Set(['BK_PENGADUAN_BARU', 'BK_PENGADUAN_BALASAN']);
+const DEEPLINK_PENGADUAN_BK = 'abseninaja://bk/pengaduan/';
 
 /** Jawaban daftar. Bentuk yang tidak dikenal menjadi galat: angka tidak dikarang jadi nol. */
 export const petakanDaftar = (balasan) => {
@@ -28,13 +30,21 @@ const segmen = (nilai) => {
   return id && id !== '.' && id !== '..' ? encodeURIComponent(id) : null;
 };
 
+// Butir pengaduan tidak punya bidang id: id-nya hanya ada di deeplink. Selain awalan persis + UUID, tujuannya daftar.
+const tujuanPengaduan = (deeplink) => {
+  const daftar = '/dashboard/guru-bk/pengaduan';
+  if (typeof deeplink !== 'string' || !deeplink.startsWith(DEEPLINK_PENGADUAN_BK)) return daftar;
+  const id = deeplink.slice(DEEPLINK_PENGADUAN_BK.length);
+  return isUUID(id) ? `${daftar}/${id}` : daftar;
+};
+
 /**
- * Halaman web tujuan satu butir, atau null. `deeplink` milik aplikasi ponsel tidak dipakai. Tujuan diberikan hanya bila
- * akun boleh membuka portalnya: `bk` untuk pengaduan BK, `guru` untuk yang lain (akun hanya Arsip tidak punya portal itu).
+ * Halaman web tujuan satu butir, atau null. `deeplink` milik aplikasi ponsel hanya dibaca untuk id pengaduan BK, tidak
+ * pernah diteruskan sebagai path. Tujuan diberikan hanya bila akun boleh membuka portalnya: `bk` untuk pengaduan BK,
+ * `guru` untuk yang lain (akun hanya Arsip tidak punya portal itu).
  */
 export const tautanNotifikasi = (butir, { guru, bk }) => {
-  // Butir pengaduan tidak membawa id pengaduan, jadi tujuannya daftar.
-  if (TEMPLAT_PENGADUAN_BK.has(butir?.template_key)) return bk ? '/dashboard/guru-bk/pengaduan' : null;
+  if (TEMPLAT_PENGADUAN_BK.has(butir?.template_key)) return bk ? tujuanPengaduan(butir.deeplink) : null;
   if (!guru) return null;
   if (TEMPLAT_BUKA_KUNCI.has(butir?.template_key)) {
     const dokumen = segmen(butir.dokumen_id);
