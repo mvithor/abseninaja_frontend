@@ -18,6 +18,8 @@ const hariIni = (ekstra = {}) => ({
   boleh_masuk: true, masuk_dibuka_pukul: '06:00', ...ekstra,
 });
 const BELUM = hariIni({ pengaturan_lengkap: false, boleh_masuk: false, masuk_dibuka_pukul: null, lokasi_sekolah_diatur: false });
+// Jam kerja yang belum diisi: server mengirim jam_masuk dan jam_pulang null.
+const TANPA_JAM = { ...BELUM, jam_masuk: null, jam_pulang: null };
 const LAMA_TERKUNCI = hariIni({ boleh_masuk: false, masuk_dibuka_pukul: null });
 
 let m;
@@ -95,6 +97,26 @@ describe('pengaturan belum lengkap: tiap permukaan menyebutnya', () => {
       bebas.bongkar();
     });
   }
+});
+
+describe('pengaturan belum lengkap tanpa jam kerja: satu ajakan menghubungi admin', () => {
+  const ajakan = (teks) => teks.match(/Hubungi admin sekolah/g)?.length ?? 0;
+
+  for (const [nama, buka] of Object.entries(PERMUKAAN)) {
+    it(nama, () => {
+      const s = buka(TANPA_JAM);
+      const teks = teksPohon(s.pohon());
+      s.bongkar();
+      assert.ok(teks.includes(PESAN), teks);
+      assert.equal(ajakan(teks), 1, teks);
+      assert.doesNotMatch(teks, /bila seharusnya ada/);
+    });
+  }
+
+  it('server lama tanpa pengaturan_lengkap: catatan jam kerja di kartu halaman Presensi tetap', () => {
+    const teks = isiHariIni(hariIni({ jam_masuk: null, jam_pulang: null }), 'Asia/Jakarta').catatan.map((c) => c.teks);
+    assert.ok(teks.includes('Jam kerja belum diatur untuk hari ini. Hubungi admin sekolah bila seharusnya ada.'));
+  });
 });
 
 describe('pengaturan belum lengkap: keadaan selain tombol Masuk tidak berubah', () => {

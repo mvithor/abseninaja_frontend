@@ -1,7 +1,7 @@
 // Aturan murni halaman Presensi guru (kartu hari ini, jam kerja, kalender dan rincian hari). Data dari GET
 // /presensi-pegawai/hari-ini dan /presensi-pegawai/riwayat?bulan=. Yang tidak dikirim server tidak dikarang.
 import {
-  daftarTanda, jamDiZona, jamRencana, labelLokasi, teksTerlambat,
+  daftarTanda, jamDiZona, jamRencana, labelLokasi, teksTerlambat, PESAN_PRESENSI_BELUM_LENGKAP,
 } from '../../presensi-pegawai/aturanPresensi.js';
 import {
   aksiPresensi, kalenderPresensi, nilaiPresensi, tagPresensi, titikJam,
@@ -107,7 +107,8 @@ export function isiHariIni(data, zona) {
     catatan.push({ jenis: 'terlambat', teks: `${nilai.terlambat}.${masuk ? ` Jam masuk ${masuk}.` : ''}` });
   }
   catatan.unshift({ jenis: data?.keadaan === 'SELESAI' ? 'ok' : 'biasa', teks: aksi.catatan });
-  if (!libur && !jamRencana(data?.jam_masuk) && !jamRencana(data?.jam_pulang)) {
+  // Bila tombol sudah menyebut pengaturan belum lengkap, ajakan kedua soal jam kerja tidak ditambahkan.
+  if (!libur && aksi.catatan !== PESAN_PRESENSI_BELUM_LENGKAP && !jamRencana(data?.jam_masuk) && !jamRencana(data?.jam_pulang)) {
     catatan.push({ jenis: 'biasa', teks: 'Jam kerja belum diatur untuk hari ini. Hubungi admin sekolah bila seharusnya ada.' });
   }
   const tanda = daftarTanda(data?.tanda);
