@@ -48,12 +48,12 @@ describe('penyaring yang melempar', () => {
 });
 
 describe('hanyaGalat', () => {
-  const susun = (susunanDari) => {
+  const susun = (susunanDari, susunRentang) => {
     const terkirim = [];
     const transport = hanyaGalat(() => ({
       send: async (isi) => { terkirim.push(isi); return {}; },
       flush: async () => true,
-    }), susunanDari)({});
+    }), susunanDari, susunRentang)({});
     return { terkirim, transport };
   };
   const SDK = { name: 'sentry.javascript.react', version: Sentry.SDK_VERSION };
@@ -92,6 +92,29 @@ describe('hanyaGalat', () => {
   it('tanpa daftar susunan tidak ada yang keluar', async () => {
     const { terkirim, transport } = susun(undefined);
     await transport.send([{}, [[{ type: 'event' }, { event_id: 'e' }]]]);
+    assert.deepEqual(terkirim, []);
+  });
+
+  // Penyaring yang melempar berarti amplop dibuang. `send` boleh ikut melempar (SDK menangkapnya) atau diam saja;
+  // yang diuji hanya bahwa transport asli tidak dipanggil.
+  const kirimAbaikanGalat = async (transport, amplop) => {
+    try { await transport.send(amplop); } catch { /* yang diperiksa: apa yang keluar */ }
+  };
+  const rusak = () => { let panggilan = 0; return { jumlah: () => panggilan, lempar: () => { panggilan += 1; throw new Error('penyaring rusak'); } }; };
+
+  it('penyusun rentang yang melempar: butir mentah tidak diteruskan', async () => {
+    const penyusun = rusak();
+    const { terkirim, transport } = susun(undefined, penyusun.lempar);
+    await kirimAbaikanGalat(transport, [{ trace: { transaction: UMPAN } }, [[{ type: 'span' }, { items: [{ name: UMPAN }] }]]]);
+    assert.equal(penyusun.jumlah(), 1, 'penyusun rentang tidak dipanggil: uji tak bermakna');
+    assert.deepEqual(terkirim, []);
+  });
+
+  it('daftar susunan yang melempar: event mentah tidak diteruskan', async () => {
+    const daftar = rusak();
+    const { terkirim, transport } = susun(daftar.lempar);
+    await kirimAbaikanGalat(transport, [{}, [[{ type: 'event' }, { event_id: UMPAN, message: UMPAN }]]]);
+    assert.equal(daftar.jumlah(), 1, 'daftar susunan tidak dipanggil: uji tak bermakna');
     assert.deepEqual(terkirim, []);
   });
 });
