@@ -272,9 +272,9 @@ describe('Temuan 4: pembungkus pemilihDayjs menormalkan value dan error', () => 
     assert.match(render(createElement(PemilihJamDayjs, { value: null, error: true, onChange() {} })), KELAS_GALAT);
   });
 
-  it('sumber: value ?? null dan error || undefined ada di kedua pembungkus', () => {
+  it('sumber: nilai ?? null dan error || undefined ada di kedua pembungkus', () => {
     const isi = baca('src/apps/admin-sekolah/ppdb/pemilihDayjs.jsx');
-    assert.equal(isi.match(/value=\{value \?\? null\}/g)?.length, 2);
+    assert.equal(isi.match(/value=\{nilai \?\? null\}/g)?.length, 2);
     assert.match(isi, /error: error \|\| undefined/);
   });
 });

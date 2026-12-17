@@ -3,6 +3,7 @@
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import dayjs from 'dayjs';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from './ujiKomponen.js';
 
 const TZ_ASLI = process.env.TZ;
@@ -322,3 +323,124 @@ describe('waktu tampil dan saringan memakai zona sekolah', () => {
   });
 });
 
+
+// Yang diterbitkan MUI saat tahun diketik digit demi digit sesudah hari 15 dan bulan 01: adapter Dayjs mengurai ketat,
+// sehingga 0002 dan 0020 tidak sah, sedangkan 0202 dan 2027 sah.
+const adapter = new AdapterDayjs({ locale: 'id' });
+const terbit = (tahun) => adapter.parse(`15/01/${tahun}`, 'DD/MM/YYYY');
+const TAHUN_KETIK = ['0002', '0020', '0202', '2027'];
+
+// Form asli yang dirangkai dengan pembungkus pemilih asli: `ketik(nama, i, nilai)` meniru pemilih ke-i menerbitkan nilai.
+function rangkai(kunci, prop, awal = {}) {
+  let data = { status: 'DRAFT', ...awal };
+  const terima = (tambahan) => { data = { ...data, ...tambahan }; };
+  const props = () => ({
+    setSuccess() {}, setError() {}, handleSubmit() {}, handleCancel() {}, isLoading: false,
+    periodOptions: [], waveTrackOptions: [], componentOptions: [],
+    handleChange: (e) => terima({ [e.target.name]: e.target.value }),
+    setFormData: (ubah) => terima(typeof ubah === 'function' ? ubah(data) : ubah),
+    ...(prop ? { [prop]: data } : {}),
+  });
+  const h = pasang(m[kunci].default, props());
+  const isian = new Map();
+  const pembungkus = (nama, i) => semua(h.layar.render(props()), nama)[i].props;
+  const pemilih = (nama, i) => {
+    const kunciIsian = `${nama}:${i}`;
+    if (!isian.has(kunciIsian)) {
+      const elemen = semua(h.layar.render(props()), nama)[i];
+      isian.set(kunciIsian, renderDangkal(elemen.type, elemen.props));
+    }
+    return isian.get(kunciIsian).render(pembungkus(nama, i)).props;
+  };
+  return {
+    data: () => data,
+    jumlah: (nama) => semua(h.layar.render(props()), nama).length,
+    pemilih,
+    ketik(nama, i, nilai) { pemilih(nama, i).onChange(nilai); return pemilih(nama, i).value; },
+  };
+}
+const cap = (nilai) => (nilai?.isValid() ? nilai.format('YYYY-MM-DD HH:mm') : nilai);
+
+describe('PPDB: mengetik tanggal digit demi digit tidak diubah atau dikosongkan', () => {
+  it('pengonversi bolak-balik utuh untuk tahun yang baru terketik sebagian', () => {
+    const { gabungKeIso, keDayjsSekolah } = m.waktuPpdb;
+    for (const perangkat of ['Asia/Jakarta', 'America/New_York']) {
+      process.env.TZ = perangkat;
+      for (const zona of ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']) {
+        for (const tahun of TAHUN_KETIK) {
+          const tanggal = new Date(2000, 0, 15, 7, 30);
+          tanggal.setFullYear(Number(tahun));
+          const kembali = keDayjsSekolah(gabungKeIso(dayjs(tanggal), dayjs(tanggal), zona), zona);
+          assert.equal(cap(kembali), `${tahun}-01-15 07:30`, `${perangkat} ${zona}`);
+        }
+      }
+    }
+  });
+
+  it('zona tidak dikenal dibaca sebagai Asia/Jakarta saat mengirim', () => {
+    const jam = dayjs('2027-01-15T07:00');
+    for (const zona of [undefined, '', 'WIB']) {
+      assert.equal(m.waktuPpdb.gabungKeIso(jam, jam, zona), '2027-01-15T00:00:00.000Z');
+    }
+  });
+
+  for (const [kunci, berkas, prop] of FORM_PPDB) {
+    it(`${berkas}: ketikan 15/01/2027 bertahan di setiap digit tahun`, () => {
+      const jumlah = rangkai(kunci, prop).jumlah('PemilihTanggalDayjs');
+      assert.ok(jumlah > 0);
+      for (let i = 0; i < jumlah; i += 1) {
+        const form = rangkai(kunci, prop);
+        for (const tahun of TAHUN_KETIK) {
+          const nilai = terbit(tahun);
+          const tampil = form.ketik('PemilihTanggalDayjs', i, nilai);
+          if (nilai.isValid()) assert.equal(cap(tampil), `${tahun}-01-15 00:00`, `tanggal ke-${i + 1}, tahun ${tahun}`);
+          else assert.equal(tampil, nilai, `tanggal ke-${i + 1}, tahun ${tahun} harus tetap apa adanya`);
+        }
+      }
+    });
+  }
+
+  // Data tersimpan: 15 Jan 2027 08.30 WIT.
+  const SIMPAN = '2027-01-14T23:30:00.000Z';
+  const BIDANG = ['open_at', 'close_at', 'start_at', 'end_at', 'checkin_open_at', 'checkin_close_at', 'late_after_at'];
+  const terisi = Object.fromEntries(BIDANG.map((b) => [b, SIMPAN]));
+
+  for (const [kunci, berkas, prop] of FORM_PPDB.filter(([, , p]) => p)) {
+    it(`${berkas}: bagian yang dihapus atau belum sah tidak diubah oleh pengonversi`, () => {
+      for (const nama of ['PemilihTanggalDayjs', 'PemilihJamDayjs']) {
+        const jumlah = rangkai(kunci, prop, terisi).jumlah(nama);
+        for (let i = 0; i < jumlah; i += 1) {
+          for (const nilai of [null, dayjs('tidak sah')]) {
+            const form = rangkai(kunci, prop, terisi);
+            assert.ok(form.pemilih(nama, i).value, 'nilai tersimpan harus terbaca');
+            assert.equal(form.ketik(nama, i, nilai), nilai, `${nama} ke-${i + 1}`);
+            assert.deepEqual(form.data(), { status: 'DRAFT', ...terisi }, `${nama} ke-${i + 1}: isi form berubah`);
+          }
+        }
+      }
+    });
+  }
+
+  it('selama isian ditahan form tidak dapat dikirim; isian sah atau perubahan dari form menggugurkannya', () => {
+    const form = rangkai('periodeEdit', 'periodData', terisi);
+    const pesan = [];
+    form.pemilih('PemilihTanggalDayjs', 0).inputRef.current = { setCustomValidity: (teks) => pesan.push(teks) };
+    form.ketik('PemilihTanggalDayjs', 0, terbit('0002'));
+    assert.match(pesan.at(-1), /belum/);
+    form.ketik('PemilihTanggalDayjs', 0, terbit('2027'));
+    assert.equal(pesan.at(-1), '');
+    form.ketik('PemilihTanggalDayjs', 0, terbit('0002'));
+    form.data().open_at = '2027-02-01T00:00:00.000Z';
+    assert.equal(cap(form.pemilih('PemilihTanggalDayjs', 0).value), '2027-02-01 00:00');
+    assert.equal(pesan.at(-1), '');
+  });
+
+  it('mengosongkan isian yang belum pernah tersimpan tidak menahan form', () => {
+    const form = rangkai('periodeTambah', null);
+    const pesan = [];
+    form.pemilih('PemilihTanggalDayjs', 0).inputRef.current = { setCustomValidity: (teks) => pesan.push(teks) };
+    form.ketik('PemilihTanggalDayjs', 0, terbit('0002'));
+    assert.equal(form.ketik('PemilihTanggalDayjs', 0, null), null);
+    assert.equal(pesan.at(-1), '');
+  });
+});
