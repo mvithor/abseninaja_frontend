@@ -335,11 +335,11 @@ describe('403 fitur presensi mati memperbarui status fitur dari server', () => {
 });
 
 describe('teks pengaturan admin sesuai aturan lokasi server', () => {
-  it('menyebut penolakan bila titik diisi, dan lokasi tidak diperiksa bila kosong', () => {
+  it('menyebut penolakan bila titik diisi, dan saat sakelar mati lokasi tidak diperiksa bila kosong', () => {
     const data = { lintang: -6.2, bujur: 106.8, radius_m: 150, jam_kerja: null };
     const halaman = pasang(() => m.admin.default(), { user: {}, jawabKueri: () => ({ isPending: false, isError: false, data }) });
     const form = cariNama(halaman.pohon(), 'FormPengaturan');
-    const s = pasang((p) => form.type(p), { user: {}, props: form.props, jawabKueri: () => ({}) });
+    const s = pasang((p) => form.type(p), { user: { ...SEKOLAH, fiturAktif: [] }, props: form.props, jawabKueri: () => ({}) });
     const teks = teksPohon(s.pohon());
     assert.doesNotMatch(teks, /penanda|bukan penolakan/);
     assert.match(teks, /tanpa lokasi, dengan ketelitian lokasi lebih buruk dari 100 meter, atau di luar area sekolah ditolak/);
