@@ -269,10 +269,17 @@ export function aturanMasuk(data, zonaSekolah) {
   return { boleh, sudahJam: sisa <= 0, tungguMs: !boleh && sisa > 0 && data?.keadaan === 'BISA_MASUK' ? sisa : null };
 }
 
-/** Kalimat saat tombol Masuk terkunci, jam berformat HH.mm seperti pesan server; null bila tombol boleh ditekan. */
+export const PESAN_PRESENSI_BELUM_LENGKAP = 'Presensi belum dapat digunakan. Hubungi admin sekolah.';
+
+/**
+ * Kalimat saat tombol Masuk terkunci, jam berformat HH.mm seperti pesan server; null bila tombol boleh ditekan.
+ * `pengaturan_lengkap: false` (titik sekolah atau jam kerja belum diisi admin) bukan soal jam buka; server lama tanpa bidang itu
+ * tidak berubah.
+ */
 export function catatanMasuk(data, zonaSekolah) {
   const { boleh, sudahJam } = aturanMasuk(data, zonaSekolah);
   if (boleh) return null;
+  if (data?.pengaturan_lengkap === false) return PESAN_PRESENSI_BELUM_LENGKAP;
   const pukul = jamRencana(data?.masuk_dibuka_pukul)?.replace(':', '.');
   return pukul && !sudahJam ? `Presensi masuk dibuka pukul ${pukul}.` : 'Presensi masuk belum dibuka.';
 }
