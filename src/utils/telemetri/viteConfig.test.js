@@ -9,6 +9,7 @@ const DSN_TIRUAN = 'https://kunci@localhost.invalid/1';
 const TOKEN_UMPAN = 'sntrys_TokenUnggahUmpanKarangan7788';
 const VARIABEL = [
   'VITE_SENTRY_DSN', 'VITE_SENTRY_ENVIRONMENT', 'VITE_SENTRY_RELEASE', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'COMMIT_REF',
+  'VITE_SENTRY_TRACES_SAMPLE_RATE',
 ];
 let sebelumnya;
 
@@ -46,6 +47,20 @@ describe('vite build dan Sentry', () => {
   });
 });
 
+describe('vite build dan pelacakan kinerja', () => {
+  const tracing = (dsn, laju) => {
+    process.env.VITE_SENTRY_DSN = dsn;
+    process.env.VITE_SENTRY_TRACES_SAMPLE_RATE = laju;
+    return susun({ command: 'build', mode: 'production' }).define.__SENTRY_TRACING__;
+  };
+
+  it('kode tracing SDK hanya ikut bila DSN sah dan laju di atas 0 sampai 1', () => {
+    for (const laju of ['0.2', '1', '.5']) assert.equal(tracing(DSN, laju), true, laju);
+    for (const laju of ['', '0', '0.0', '1.5', '-0.2', 'abc', '20%', '1e-1', '0,2']) assert.equal(tracing(DSN, laju), false, laju);
+    assert.equal(tracing('', '1'), false);
+  });
+});
+
 describe('build tidak menanam rahasia ke bundel', () => {
   // `loadEnv` Vite membaca berkas `.env`, `.env.local`, `.env.production`, dan `.env.production.local` dari disk, lalu
   // hanya menimpa kunci yang ADA di `process.env`. Menghapus kunci tidak cukup: berkas `.env*` lokal pengembang yang
@@ -53,7 +68,7 @@ describe('build tidak menanam rahasia ke bundel', () => {
   // ada, nilainya mengalahkan berkas), baru kemudian diisi sesuai skenario. Tanpa DSN kecuali `env` menyebutnya.
   const susunTanpaDsn = (env) => {
     for (const nama of VARIABEL) delete process.env[nama];
-    for (const nama of ['VITE_SENTRY_DSN', 'VITE_SENTRY_ENVIRONMENT', 'VITE_SENTRY_RELEASE']) process.env[nama] = '';
+    for (const nama of ['VITE_SENTRY_DSN', 'VITE_SENTRY_ENVIRONMENT', 'VITE_SENTRY_RELEASE', 'VITE_SENTRY_TRACES_SAMPLE_RATE']) process.env[nama] = '';
     Object.assign(process.env, env);
     const peringatan = console.warn;
     console.warn = () => {};

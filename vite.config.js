@@ -19,17 +19,20 @@ export default defineConfig(({ command, mode }) => {
   const sumber = command === 'build'
     ? susunUnggahSumber({ env: process.env, rilis, pluginSentry: sentryVitePlugin })
     : { sourcemap: false, plugins: [] };
-  // Satu keputusan dengan saat aplikasi berjalan: DSN kosong atau tidak sah berarti SDK tidak ikut dibundel.
-  const nyala = bacaKonfigurasi({ ...loadEnv(mode, __dirname, 'VITE_'), MODE: mode }) !== null;
+  // Satu keputusan dengan saat aplikasi berjalan: DSN kosong atau tidak sah berarti SDK tidak ikut dibundel,
+  // dan pelacakan kinerja hanya ikut bila laju `VITE_SENTRY_TRACES_SAMPLE_RATE` > 0.
+  const konfigurasi = bacaKonfigurasi({ ...loadEnv(mode, __dirname, 'VITE_'), MODE: mode });
+  const nyala = konfigurasi !== null;
+  const lacak = konfigurasi?.lajuLacak > 0;
 
   return {
     plugins: [react(), svgr(), ...(nyala ? [pluginDaftarBundel()] : []), ...sumber.plugins],
     define: {
       'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(rilis),
       'import.meta.env.VITE_SENTRY_NYALA': JSON.stringify(nyala),
-      // Membuang kode debug dan tracing SDK Sentry dari bundel.
+      // Membuang kode debug SDK Sentry dari bundel, juga kode tracing bila pelacakan mati.
       __SENTRY_DEBUG__: false,
-      __SENTRY_TRACING__: false,
+      __SENTRY_TRACING__: lacak,
     },
     resolve: {
       alias: {

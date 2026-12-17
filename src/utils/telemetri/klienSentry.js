@@ -1,6 +1,7 @@
-// Satu-satunya modul yang mengimpor SDK Sentry; dimuat lewat impor dinamis hanya bila DSN terisi.
-// Galat saja: semua integrasi bawaan mati (tracing, replay, profiling, breadcrumb console/DOM/fetch/XHR, sesi,
-// penangkap global). Penangkapan dilakukan aplikasi sendiri (`telemetri.js`).
+// Modul utama SDK Sentry; dimuat lewat impor dinamis hanya bila DSN terisi. Satu-satunya modul lain yang mengimpor
+// SDK adalah `pelacakan.js` (kinerja), yang dimuat hanya bila laju pelacakan > 0.
+// Semua integrasi bawaan mati (replay, profiling, breadcrumb console/DOM/fetch/XHR, sesi, penangkap global).
+// Penangkapan galat dilakukan aplikasi sendiri (`telemetri.js`).
 
 import {
   addBreadcrumb, captureException, dedupeIntegration, getCurrentScope, getGlobalScope, getIsolationScope, init,
@@ -33,7 +34,9 @@ const PENGATURAN_SDK = Object.freeze({ infer_ip: 'never' });
 // dan yang dikirim adalah salinan susunan itu, bukan objek yang sudah sempat disentuh SDK. Jalur yang tidak memanggil
 // `beforeSend` (galat internal SDK, amplop yang dikirim langsung) karenanya berhenti di sini. Kepala amplop dan kepala
 // butir ditulis ulang, sehingga konteks tracing, DSN, atau kunci lain tidak ikut.
-export const hanyaGalat = (buatTransport, susunanDari = () => undefined) => (opsi) => {
+// Butir selain event galat hanya lewat `susunRentang` (ada bila pelacakan kinerja menyala), yang menyusun amplop rentang
+// baru dari daftar izin atau mengembalikan `null`. Transaksi, sesi, laporan klien, lampiran, log, dan lainnya berhenti di sini.
+export const hanyaGalat = (buatTransport, susunanDari = () => undefined, susunRentang = () => null) => (opsi) => {
   const asli = buatTransport(opsi);
   return {
     send: ([, butir]) => {
@@ -43,7 +46,10 @@ export const hanyaGalat = (buatTransport, susunanDari = () => undefined) => (ops
           ? [[{ type: 'event' }, { ...susunan, sdk: { ...SDK, settings: PENGATURAN_SDK } }]]
           : [];
       });
-      if (galat.length === 0) return Promise.resolve({});
+      if (galat.length === 0) {
+        const rentang = susunRentang(butir);
+        return rentang ? asli.send(rentang) : Promise.resolve({});
+      }
       const [[, { event_id }]] = galat;
       return asli.send([{ event_id, sent_at: new Date().toISOString(), sdk: SDK }, galat]);
     },
@@ -58,17 +64,22 @@ const TRANSPORT_FETCH = Object.freeze({
 const PENYARING = Object.freeze({ saringEvent, saringBreadcrumb });
 
 export function pasangKlien({
-  konfigurasi, izin, transport = makeFetchTransport, penyaring = PENYARING,
+  konfigurasi, izin, transport = makeFetchTransport, penyaring = PENYARING, pelacakan, ruteSekarang,
 }) {
   const daftarIzin = { ...izin, kode: KODE_GALAT_DIKENAL, rilis: konfigurasi.rilis, lingkungan: konfigurasi.lingkungan };
   // Event hasil penyusun beserta salinannya saat disusun. Hanya penghuni daftar ini yang diteruskan transport.
   const susunan = new WeakMap();
+  const lacak = pelacakan && konfigurasi.lajuLacak > 0
+    ? pelacakan.siapkanPelacakan({ konfigurasi, izin: daftarIzin, sdk: SDK, rute: ruteSekarang })
+    : undefined;
   init({
     dsn: konfigurasi.dsn,
     environment: konfigurasi.lingkungan,
     release: konfigurasi.rilis,
     defaultIntegrations: false,
-    integrations: [dedupeIntegration()],
+    integrations: [dedupeIntegration(), ...(lacak ? [lacak.integrasi] : [])],
+    // Tanpa pelacakan kedua opsi ini tidak disebut sama sekali: `tracesSampleRate: 0` pun sudah menyalakan jalur rentang SDK.
+    ...(lacak && { tracesSampleRate: konfigurasi.lajuLacak, traceLifecycle: 'stream' }),
     sendDefaultPii: false,
     dataCollection: TANPA_DATA,
     sendClientReports: false,
@@ -77,7 +88,7 @@ export function pasangKlien({
     propagateTraceparent: false,
     enhanceFetchErrorMessages: false,
     maxBreadcrumbs: 20,
-    transport: hanyaGalat(transport, (event) => susunan.get(event)),
+    transport: hanyaGalat(transport, (event) => susunan.get(event), lacak?.susunRentang),
     // Pengiriman ke Sentry tidak membawa asal situs (`Referer`) dan tidak membawa cookie atau kredensial lain.
     transportOptions: TRANSPORT_FETCH,
     // Penyaring yang melempar berarti event atau jejak dibuang, tidak pernah terkirim mentah.

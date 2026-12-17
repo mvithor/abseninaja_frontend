@@ -36,13 +36,13 @@ const POLA_RILIS = /^abseninaja-web@\d{1,4}\.\d{1,4}\.\d{1,4}\+(?:[0-9a-f]{7,12}
 // Waktu (detik sejak 1970) hanya diterima bila dekat dengan jam perangkat. Rentang tetap yang lebar masih
 // memuat angka 10 digit, misalnya nomor induk.
 const SELISIH_WAKTU_MAKS = 24 * 60 * 60;
-const angkaWaktu = (nilai) => (
+export const angkaWaktu = (nilai) => (
   Number.isFinite(nilai) && Math.abs(nilai - Date.now() / 1000) <= SELISIH_WAKTU_MAKS ? nilai : undefined
 );
 const bulatDalam = (nilai, min, maks) => (Number.isInteger(nilai) && nilai >= min && nilai <= maks ? nilai : undefined);
-const statusHttp = (nilai) => bulatDalam(nilai, 100, 599);
+export const statusHttp = (nilai) => bulatDalam(nilai, 100, 599);
 const pilih = (nilai, daftar) => (daftar?.has(nilai) ? nilai : undefined);
-const metodeHttp = (nilai) => (typeof nilai === 'string' ? pilih(nilai.toUpperCase(), METODE) : undefined);
+export const metodeHttp = (nilai) => (typeof nilai === 'string' ? pilih(nilai.toUpperCase(), METODE) : undefined);
 
 // Membuang medan kosong; objek tanpa medan menjadi `undefined`.
 const rapikan = (objek) => {
