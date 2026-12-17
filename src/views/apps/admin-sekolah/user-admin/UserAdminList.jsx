@@ -43,6 +43,8 @@ import {
 import { catatHasilMutasiPadaKunci, useKunciHasilTidakPasti } from "src/utils/hasilTidakPasti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const LARIK_KOSONG = Object.freeze([]);
@@ -66,6 +68,7 @@ const UserAdminList = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [aksiAkun, setAksiAkun] = useState(null);
     // Sasaran disimpan saat dialog menutup supaya judul dan isi tidak kosong selama memudar (C-L3).
     const [dialogStatus, setDialogStatus] = useState({ terbuka: false, sasaran: null });
     const [galatStatus, setGalatStatus] = useState(null);
@@ -189,9 +192,13 @@ const UserAdminList = () => {
         navigate('/dashboard/admin-sekolah/user-admin/tambah')
     }
 
-    const handleEdit = () => {
-        navigate(`#`)
-    }
+    const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+    const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+    const handleAksiBerhasil = (pesan, jenis) => {
+        setSuccess(pesan);
+        setTimeout(() => setSuccess(''), 4000);
+        if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userAdmin');
+    };
 
     const handleDelete = (konfirmasiNama) => {
         const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
@@ -307,6 +314,7 @@ const UserAdminList = () => {
                     handleChangePage={handleChangePage}
                     handleChangeRowsPerPage={handleRowsPerPageChange}
                     handleEdit={handleEdit}
+                    handleAturSandi={handleAturSandi}
                     handleDelete={handleOpenConfirmDialog}
                     handleUbahStatus={handleBukaDialogStatus}
                     tampilkanStatus={tampilkanStatus}
@@ -315,6 +323,7 @@ const UserAdminList = () => {
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
                 />
             </ParentCard>
+            <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
             <DialogKonfirmasiHapus
                 open={dialogHapus.open}
                 entitas="akun admin"

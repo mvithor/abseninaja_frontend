@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconBell } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconBell, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const UserSiswaTable = ({
@@ -26,6 +26,7 @@ const UserSiswaTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleOpenPrefs,
+  handleAturSandi,
   handleDelete,       
   isLoading,
   isError,
@@ -120,8 +121,16 @@ const UserSiswaTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit?.(siswaUser.user_id)}>
+                        <IconButton aria-label={`Edit ${siswaUser.name || 'murid'}`} onClick={() => handleEdit?.({ userId: siswaUser.user_id, name: siswaUser.name, email: siswaUser.email })}>
                           <IconEdit width={18} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Atur ulang sandi" placement="bottom">
+                        <IconButton
+                          aria-label={`Atur ulang sandi ${siswaUser.name || 'murid'}`}
+                          onClick={() => handleAturSandi({ userId: siswaUser.user_id, name: siswaUser.name, email: siswaUser.email })}
+                        >
+                          <IconKey width={18} />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
@@ -164,6 +173,7 @@ UserSiswaTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func,
   handleOpenPrefs: PropTypes.func,
+  handleAturSandi: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
