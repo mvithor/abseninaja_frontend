@@ -3,7 +3,7 @@
 // Ganti email pegawai tidak memakai sandi (kontrak server 18 Des): server menolak kunci sandi apa pun.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 
 process.env.TZ = 'Asia/Jakarta';
 
@@ -141,6 +141,19 @@ for (const jenis of ['guru', 'staf']) {
       const badan = halaman.simpan();
       assert.deepEqual(badan.data.User, { name: 'Pegawai Uji', email: 'baru@uji.test' });
       assert.deepEqual(pelanggaran(badan), []);
+    });
+
+    it('email terkunci dan diberi keterangan tempat mengubahnya', () => {
+      globalThis.__uji = { useQuery: () => ({ data: [], isLoading: false }) };
+      const pohon = renderDangkal(m[HALAMAN[jenis].isian].default, {
+        [HALAMAN[jenis].prop]: { ...tersimpan }, handleChange: () => {}, handleSubmit: () => {},
+        handleCancel: () => {}, isLoading: false,
+      }).render();
+      const [email] = cariSemua(pohon, (el) => el.props.name === 'email');
+      assert.equal(email.props.readOnly, true);
+      assert.equal(email.props['aria-describedby'], 'email-keterangan');
+      const [keterangan] = cariSemua(pohon, (el) => el.props.id === 'email-keterangan');
+      assert.equal(teksPohon(keterangan), 'Ubah di menu Pengguna');
     });
 
     it('isian password saat ini tidak ada lagi', () => {

@@ -4,6 +4,7 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
+  FormHelperText,
 } from "@mui/material";
 import axiosInstance from "src/utils/axiosInstance";
 import { useQuery } from "@tanstack/react-query";
@@ -98,7 +99,9 @@ const PegawaiGuruEditForm = ({
               }
               fullWidth
               readOnly
+              aria-describedby="email-keterangan"
             />
+            <FormHelperText id="email-keterangan">Ubah di menu Pengguna</FormHelperText>
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="nip" sx={{ mt: 1.85 }}>
