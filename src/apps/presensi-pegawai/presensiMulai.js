@@ -18,3 +18,20 @@ export function keteranganPresensiMulai(mulai, tanggal) {
     ? 'Belum ada presensi pegawai yang tercatat di sekolah ini.'
     : `Presensi pegawai baru dicatat mulai ${formatTanggal(mulai, { denganHari: false })}.`;
 }
+
+/** Tanggal paling awal yang boleh dikoreksi (operasional.MD backend 38.7): presensi pertama sekolah, atau `hariIni` bila belum
+ * pernah ada. undefined = server lama atau sakelar mati, tanpa batas bawah. */
+export const batasKoreksi = (mulai, hariIni) => {
+  if (mulai === null) return hariIni;
+  return adalahYMD(mulai) ? mulai : undefined;
+};
+
+/** Penolakan untuk `tanggal` sebelum `batasKoreksi`; null bila boleh dikoreksi. */
+export function pesanBatasKoreksi(mulai, tanggal, hariIni) {
+  const batas = batasKoreksi(mulai, hariIni);
+  if (!batas || !adalahYMD(tanggal) || tanggal >= batas) return null;
+  const teks = formatTanggal(batas, { denganHari: false });
+  return mulai === null
+    ? `Belum ada presensi di sekolah ini, jadi koreksi hanya untuk hari ini, ${teks}.`
+    : `Koreksi hanya dapat dibuat mulai ${teks}, tanggal presensi pertama di sekolah ini.`;
+}

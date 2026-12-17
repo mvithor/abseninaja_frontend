@@ -1,6 +1,6 @@
 // Dialog koreksi presensi oleh kepala sekolah. Jam diisi sebagai jam dinding sekolah dan dikirim sebagai timestamp
-// dengan offset zona sekolah. Server tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH, 404 TIDAK_DITEMUKAN): `msg`-nya
-// ditampilkan di dalam dialog. Tombol terkunci selama mengirim.
+// dengan offset zona sekolah. Server tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH, 404 TIDAK_DITEMUKAN, 409
+// SEBELUM_PRESENSI_MULAI): `msg`-nya ditampilkan di dalam dialog. Tombol terkunci selama mengirim.
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import 'src/apps/kepala-sekolah/desain/dasar.css';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import { bacaGalat, kirimKoreksi, pesanGalatTulis } from '../apiPresensiPegawai';
+import { batasKoreksi, pesanBatasKoreksi } from '../presensiMulai';
 import useJedaTombol from '../useJedaTombol';
 import { PANJANG_ALASAN_KOREKSI, hariIniDiZona, validasiAlasan, validasiKoreksi } from '../aturanPresensi';
 
@@ -26,7 +27,7 @@ import { PANJANG_ALASAN_KOREKSI, hariIniDiZona, validasiAlasan, validasiKoreksi 
 const LABEL = { fontSize: 13, fontWeight: 600 };
 
 const DialogKoreksi = ({
-  buka, nama, pegawaiId, zona, awal, onTutup, onBerhasil,
+  buka, nama, pegawaiId, zona, awal, presensiMulai, onTutup, onBerhasil,
 }) => {
   const queryClient = useQueryClient();
   const hariIni = hariIniDiZona(zona);
@@ -39,6 +40,9 @@ const DialogKoreksi = ({
   const sedangKirim = useRef(false);
   const { sisaDetik, mulaiJeda } = useJedaTombol();
   const hitung = validasiAlasan(alasan).jumlah;
+  const batas = batasKoreksi(presensiMulai, hariIni);
+  // Tampil langsung saat mengetik, tidak menunggu Simpan: pemilih menandai isiannya tanpa menyebut tanggal batas.
+  const pesanBatas = pesanBatasKoreksi(presensiMulai, tanggal, hariIni);
 
   const mutasi = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
@@ -52,7 +56,10 @@ const DialogKoreksi = ({
       const info = bacaGalat(err);
       setGalatServer(pesanGalatTulis(info));
       if (info.jedaMs) mulaiJeda(info.jedaMs);
-      if (info.hasilTidakPasti) queryClient.invalidateQueries({ queryKey: ['kehadiran-pegawai'] });
+      // Batas di layar basi bila server menolaknya: rekap dimuat ulang.
+      if (info.hasilTidakPasti || info.kode === 'SEBELUM_PRESENSI_MULAI') {
+        queryClient.invalidateQueries({ queryKey: ['kehadiran-pegawai'] });
+      }
     },
     onSettled: () => { sedangKirim.current = false; },
   });
@@ -61,7 +68,7 @@ const DialogKoreksi = ({
   const simpan = () => {
     if (sedangKirim.current || mengirim || sisaDetik > 0) return;
     setGalatServer('');
-    const hasil = validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan }, zona);
+    const hasil = validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan, presensiMulai }, zona);
     setGalat(hasil.galat);
     if (!hasil.badan) return;
     sedangKirim.current = true;
@@ -81,10 +88,11 @@ const DialogKoreksi = ({
           id="koreksi-tanggal"
           nilai={tanggal}
           onChange={setTanggal}
+          minDate={batas ? ymdKeTanggal(batas) : undefined}
           maxDate={ymdKeTanggal(hariIni)}
           disabled={mengirim}
-          error={Boolean(galat.tanggal)}
-          helperText={galat.tanggal}
+          error={Boolean(pesanBatas ?? galat.tanggal)}
+          helperText={pesanBatas ?? galat.tanggal}
         />
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
@@ -159,6 +167,7 @@ DialogKoreksi.propTypes = {
   pegawaiId: PropTypes.number,
   zona: PropTypes.string.isRequired,
   awal: PropTypes.shape({ tanggal: PropTypes.string, masuk: PropTypes.string, pulang: PropTypes.string }),
+  presensiMulai: PropTypes.string,
   onTutup: PropTypes.func.isRequired,
   onBerhasil: PropTypes.func.isRequired,
 };

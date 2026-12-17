@@ -23,7 +23,7 @@ export const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
         <span className="ph-av" aria-hidden="true">{inisialNama(baris.nama)}</span>
         <span><b>{baris.nama}</b><small>{baris.jabatan ?? baris.kategori}</small></span>
       </span>
-      <span className="st" role="cell"><LencanaPegawai status={baris.status} /></span>
+      <span className="st" role="cell">{baris.status ? <LencanaPegawai status={baris.status} /> : '-'}</span>
       <span className="n" role="cell" data-l="Masuk">{t.masuk ?? '-'}</span>
       <span className="n" role="cell" data-l="Pulang">{t.pulang ?? '-'}</span>
       <span className="n" role="cell" data-l="Terlambat">{menitTerlambat(baris)}</span>
@@ -32,9 +32,11 @@ export const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
         {t.dikoreksi && <small className="kor">Dikoreksi</small>}
       </span>
       <span className="pg-ac" role="cell">
-        <button type="button" className="ib" title="Riwayat presensi" aria-label={`Riwayat ${baris.nama}`} onClick={(e) => onRiwayat(baris, e.currentTarget)}>
-          <Ikon nama="riwayat" s={18} w={1.8} />
-        </button>
+        {onRiwayat && (
+          <button type="button" className="ib" title="Riwayat presensi" aria-label={`Riwayat ${baris.nama}`} onClick={(e) => onRiwayat(baris, e.currentTarget)}>
+            <Ikon nama="riwayat" s={18} w={1.8} />
+          </button>
+        )}
         <button type="button" className="ib" title="Koreksi presensi" aria-label={`Koreksi ${baris.nama}`} onClick={(e) => onKoreksi(baris, e.currentTarget)}>
           <Ikon nama="ubah" s={18} w={1.8} />
         </button>
@@ -42,7 +44,7 @@ export const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
     </div>
   );
 };
-Baris.propTypes = { baris: PropTypes.object.isRequired, zona: PropTypes.string.isRequired, onRiwayat: PropTypes.func.isRequired, onKoreksi: PropTypes.func.isRequired };
+Baris.propTypes = { baris: PropTypes.object.isRequired, zona: PropTypes.string.isRequired, onRiwayat: PropTypes.func, onKoreksi: PropTypes.func.isRequired };
 
 const KOLOM = ['Pegawai', 'Status', 'Masuk', 'Pulang', 'Terlambat', 'Lokasi dan tanda', ''];
 
@@ -52,6 +54,6 @@ const TabelPegawai = ({ daftar, zona, onRiwayat, onKoreksi }) => (
     {daftar.map((b) => <Baris key={b.pegawai_id} baris={b} zona={zona} onRiwayat={onRiwayat} onKoreksi={onKoreksi} />)}
   </div>
 );
-TabelPegawai.propTypes = { daftar: PropTypes.array.isRequired, zona: PropTypes.string.isRequired, onRiwayat: PropTypes.func.isRequired, onKoreksi: PropTypes.func.isRequired };
+TabelPegawai.propTypes = { daftar: PropTypes.array.isRequired, zona: PropTypes.string.isRequired, onRiwayat: PropTypes.func, onKoreksi: PropTypes.func.isRequired };
 
 export default TabelPegawai;
