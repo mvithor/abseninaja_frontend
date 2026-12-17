@@ -7,6 +7,19 @@ const jamUrut = (a, b) => String(a.jam_mulai).localeCompare(String(b.jam_mulai))
 export const jamMenit = (nilai) => (/^\d\d:\d\d/.test(nilai ?? '') ? nilai.slice(0, 5) : null);
 
 /**
+ * Butir semua halaman riwayat tanpa jurnal ganda: jadwal yang dipindah di antara dua permintaan dapat muncul lagi sesudah
+ * kursor. Jurnal yang sudah tampil dibuang menurut id; butir tanpa sisa id ikut dibuang.
+ */
+export function gabungButir(halaman) {
+  const sudah = new Set();
+  return halaman.flatMap((h) => h?.data ?? []).flatMap((butir) => {
+    const ids = butir.jurnal_ids.filter((id) => !sudah.has(id));
+    ids.forEach((id) => sudah.add(id));
+    return ids.length ? [{ ...butir, jurnal_ids: ids }] : [];
+  });
+}
+
+/**
  * `rinci`: detail jurnal tiap jam butir itu. `roster`: `meta` daftar murid, yaitu jam blok menurut jadwal sekarang, supaya
  * jam yang berabsensi tanpa jurnal ikut terbaca; dipakai hanya bila memuat semua jam berjurnal (susunan jadwal dapat sudah
  * berubah). Jam di kepala layar ikut blok itu, sama dengan baris riwayatnya.

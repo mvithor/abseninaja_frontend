@@ -134,6 +134,9 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
 
       {!bacaSaja && (
         <div className="ia-kaki">
+          {j.pilihanDiubah && (
+            <p className="ia-ket">Tujuan pembelajaran dan kegiatan yang diubah berlaku untuk semua jurnal dari kiriman yang sama, juga bila jamnya tidak tampil di layar ini.</p>
+          )}
           {edit && j.kotor && !j.tertunda && <button type="button" className="btn-t" disabled={j.mengirim} onClick={j.batalkan}>Batalkan perubahan</button>}
           <button type="button" className="btn-p" disabled={j.mengirim || sisa > 0 || Boolean(j.tertunda) || (edit && !j.kotor)} onClick={j.simpan}>
             {j.mengirim ? 'Menyimpan...' : sisa > 0 ? `Coba lagi dalam ${sisa} detik` : j.selisih ? 'Ganti dan simpan' : edit ? 'Simpan perubahan' : 'Simpan jurnal'}

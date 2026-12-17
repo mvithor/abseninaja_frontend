@@ -58,7 +58,7 @@ function daftarHidup(jawab) {
   };
   const lanjut = () => (keadaan.pages.length ? opsi.getNextPageParam(keadaan.pages.at(-1)) : undefined);
   globalThis.__uji = {
-    state: { user: { userId: 7 } }, navigate: (ke) => pindah.push(ke),
+    state: { user: { userId: 7 } }, navigate: (ke) => pindah.push(ke), queryClient: { setQueryData: () => {} },
     useInfiniteQuery: (o) => {
       opsi = o;
       return {

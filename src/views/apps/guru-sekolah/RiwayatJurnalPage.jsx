@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
@@ -17,7 +17,7 @@ import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import { buatApiIsi } from 'src/apps/guru-sekolah/isi-absensi/apiIsi';
 import { uraiGalat } from 'src/apps/guru-sekolah/isi-absensi/galatIsi';
 import { OPSI_DATA_SESI } from 'src/apps/guru-sekolah/isi-absensi/useAbsensiSesi';
-import { jamMenit } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
+import { gabungButir, jamMenit } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
 import { titikJam } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
@@ -34,16 +34,24 @@ const RiwayatJurnalPage = () => {
   const hariIni = hariIniDiZona(zona);
   const navigate = useNavigate();
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
+  const klien = useQueryClient();
+  const kunci = ['guru-riwayat-jurnal', userId];
   const riwayat = useInfiniteQuery({
-    queryKey: ['guru-riwayat-jurnal', userId],
-    queryFn: ({ pageParam }) => api.riwayat(pageParam, { sesiMasihSama: rekamSesi() }),
+    queryKey: kunci,
+    queryFn: ({ pageParam }) => api.riwayat(pageParam, { sesiMasihSama: rekamSesi() }).catch((galatMuat) => {
+      // Akses dicabut: daftar yang sudah dimuat dibuang, bukan hanya disembunyikan.
+      if (uraiGalat(galatMuat).jenis === 'akses') klien.setQueryData(kunci, (lama) => lama && { pages: [], pageParams: [] });
+      throw galatMuat;
+    }),
+    // Daftar tidak disimpan sesudah layar ditinggalkan: hak baca dapat sudah berubah saat dibuka lagi.
+    gcTime: 0,
     initialPageParam: null,
     getNextPageParam: (halaman) => (halaman?.meta?.has_more ? halaman.meta.next_cursor : undefined),
     retry: OPSI_DATA_SESI.retry,
     refetchOnMount: 'always',
   });
-  const baris = riwayat.data?.pages.flatMap((halaman) => halaman?.data ?? []) ?? null;
   const galat = riwayat.isError ? uraiGalat(riwayat.error) : null;
+  const baris = riwayat.data?.pages.length && galat?.jenis !== 'akses' ? gabungButir(riwayat.data.pages) : null;
   const buka = (butir) => navigate(`${AKAR_GURU}/isi-absensi?jurnal=${butir.jurnal_ids.map(encodeURIComponent).join(',')}`);
 
   let isi;

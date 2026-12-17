@@ -8,7 +8,7 @@ const PESAN = {
   server: 'Server sedang bermasalah. Isian masih ada di layar; coba lagi sebentar.',
   akses: 'Akun ini tidak memiliki akses ke fitur ini.',
   roster: 'Daftar murid berubah. Periksa pilihan, lalu simpan lagi.',
-  blokLama: 'Tujuan pembelajaran dan kegiatan jurnal lama ini tidak dapat diubah. Tidak ada yang disimpan; ubah materi dan catatan saja.',
+  blokLama: 'Tujuan pembelajaran dan kegiatan jurnal lama ini tidak dapat diubah, jadi pilihannya dikembalikan ke yang tersimpan. Belum ada yang disimpan.',
   blokBerubah: 'Susunan jam blok ini berubah sejak jadwal dimuat. Tidak ada yang disimpan; periksa jamnya lalu simpan lagi.',
   umum: 'Permintaan ditolak server.',
 };

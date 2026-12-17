@@ -140,7 +140,8 @@ describe('keadaan absensi', () => {
           kode: 'ABSENSI_SUDAH_BERBEDA', message: 'Sudah diisi.', konflik: [{ jadwal_pelajaran_id: 'j2', siswa_id: 'a', sebab: 'terisi' }],
         } } });
       },
-      idList: async () => ({ data: [{ siswa_id: 'a', absensi_mapel_id: 'm', status_kehadiran_id: 2 }] }),
+      // Jam ke 1 masih kosong, jadi "Simpan murid lain" punya yang dikirim; tanpa itu layar langsung menampilkan yang tersimpan.
+      idList: async (jam) => ({ data: [{ siswa_id: 'a', ...(jam === 'j2' ? { absensi_mapel_id: 'm', status_kehadiran_id: 2 } : {}) }] }),
     });
     r.a().pilih(ROSTER.murid[0], 'H');
     r.gambar();
