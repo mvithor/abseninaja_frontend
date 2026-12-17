@@ -43,10 +43,10 @@ const ubahStaf = (tersimpan, pilih) => {
   return terkirim[0].data.tanggal_lahir;
 };
 
-const tambahStaf = (pilih) => {
+const tambahStaf = (...pilihan) => {
   const terkirim = pasangUji(() => ({ data: [], isError: false, refetch: () => {} }));
   const layar = renderDangkal(m.tambah.default, { setSuccess: () => {}, setError: () => {} });
-  cariNama(layar.render(), 'PemilihTanggal').props.onChange(pilih);
+  pilihan.forEach((pilih) => cariNama(layar.render(), 'PemilihTanggal').props.onChange(pilih));
   cariSemua(layar.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
   return terkirim[0].tanggal_lahir;
 };
@@ -68,5 +68,11 @@ describe('tanggal lahir staf di WIB', () => {
 
   it('tambah: tanggal pilihan admin dikirim tanpa bergeser', () => {
     assert.equal(tambahStaf(new Date(1990, 4, 5)), '1990-05-05');
+  });
+
+  it('tambah: tanpa memilih tanggal, atau dikosongkan lagi, dikirim null (skema server menolak teks kosong)', () => {
+    assert.equal(tambahStaf(), null);
+    assert.equal(tambahStaf(new Date(1990, 4, 5), null), null);
+    assert.equal(tambahStaf(new Date(NaN)), null);
   });
 });
