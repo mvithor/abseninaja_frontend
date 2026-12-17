@@ -16,7 +16,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconRefresh, IconTrash, IconUserCheck, IconUserOff } from '@tabler/icons-react';
+import { IconEdit, IconKey, IconRefresh, IconTrash, IconUserCheck, IconUserOff } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { aksiBarisAdmin, infoStatusAkunAdmin } from '../statusAdmin';
 
@@ -27,6 +27,7 @@ const UserAdminTable = ({
     handleChangePage,
     handleChangeRowsPerPage,
     handleEdit,
+    handleAturSandi,
     handleDelete,
     handleUbahStatus,
     tampilkanStatus = false,
@@ -170,9 +171,17 @@ const UserAdminTable = ({
                                     </Tooltip>
                                 ))}
                                 <Tooltip title="Edit" placement="bottom">
-                                <IconButton onClick={() => handleEdit(adminUser.user_id)} aria-label={`Edit ${adminUser.name || 'admin'}`}>
+                                <IconButton onClick={() => handleEdit({ userId: adminUser.user_id, name: adminUser.name, email: adminUser.email })} aria-label={`Edit ${adminUser.name || 'admin'}`}>
                                     <IconEdit width={18} />
                                 </IconButton>
+                                </Tooltip>
+                                <Tooltip title="Atur ulang sandi" placement="bottom">
+                                  <IconButton
+                                    aria-label={`Atur ulang sandi ${adminUser.name || 'admin'}`}
+                                    onClick={() => handleAturSandi({ userId: adminUser.user_id, name: adminUser.name, email: adminUser.email })}
+                                  >
+                                    <IconKey width={18} />
+                                  </IconButton>
                                 </Tooltip>
                                 <Tooltip title="Hapus" placement="bottom">
                                 <IconButton onClick={() => handleDelete(adminUser)} aria-label={`Hapus ${adminUser.name || 'admin'}`}>
@@ -213,6 +222,7 @@ UserAdminTable.propTypes = {
     handleChangePage: PropTypes.func.isRequired,
     handleChangeRowsPerPage: PropTypes.func.isRequired,
     handleEdit: PropTypes.func.isRequired,
+    handleAturSandi: PropTypes.func.isRequired,
     handleDelete: PropTypes.func.isRequired,
     handleUbahStatus: PropTypes.func,
     tampilkanStatus: PropTypes.bool,

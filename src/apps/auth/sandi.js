@@ -59,6 +59,8 @@ export function pesanDariGalatSandi(error) {
   const kode = data?.kode;
   const adaPesan = typeof data?.msg === 'string' && data.msg.trim();
   if (typeof kode === 'string') {
+    // Server baru menjawab sandi lama salah dengan 422 beserta msg; server lama 401, yang tetap memakai kalimat klien.
+    if (kode === 'SANDI_LAMA_SALAH' && error.response.status === 422 && adaPesan) return data.msg;
     if (KODE_PAKAI_MSG_SERVER.has(kode) && adaPesan) return data.msg;
     if (Object.prototype.hasOwnProperty.call(PESAN_SANDI, kode) && !kode.startsWith('SUKSES') && kode !== 'UMUM') {
       return PESAN_SANDI[kode];

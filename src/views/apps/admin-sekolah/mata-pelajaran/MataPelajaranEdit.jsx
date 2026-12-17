@@ -81,9 +81,9 @@ const MataPelajaranEdit = () => {
         },
         onError: (error) => {
             const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat memperbarui mata pelajaran';
-            const errorDetails = error.response?.data?.error || [];
+            const errorDetails = error.response?.data?.errors || [];
             if (errorDetails.length > 0) {
-                setError(errorDetails.map(err => err.message).join(', '));  
+                setError(errorDetails.join(', '));
             } else {
                 setError(errorMsg);
             }

@@ -49,6 +49,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lupaSandi, setLupaSandi] = useState(false);
   // Tiket sekali pakai dari server saat sandi awal wajib diganti. Sengaja state lokal: tidak masuk Redux persist atau URL.
   const [tiketGanti, setTiketGanti] = useState(null);
   const navigate = useNavigate();
@@ -236,12 +237,23 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
           }}
         />
 
-        <FormGroup sx={{ my: 1 }}>
-          <FormControlLabel
-            control={<CustomCheckbox defaultChecked />}
-            label="Ingat perangkat ini"
-          />
-        </FormGroup>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 1 }}>
+          <FormGroup sx={{ my: 1 }}>
+            <FormControlLabel
+              control={<CustomCheckbox defaultChecked />}
+              label="Ingat perangkat ini"
+            />
+          </FormGroup>
+          {/* Hanya petunjuk: sandi diatur ulang oleh admin, tanpa form dan tanpa panggilan API. */}
+          <Button type="button" variant="text" size="small" aria-expanded={lupaSandi} onClick={() => setLupaSandi((v) => !v)}>
+            Lupa sandi?
+          </Button>
+        </Box>
+        {lupaSandi && (
+          <Typography role="status" variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+            Hubungi admin sekolah untuk mengatur ulang sandi
+          </Typography>
+        )}
 
         <Button
           type="submit"

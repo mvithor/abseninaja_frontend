@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Box } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
 import SearchButton from "src/components/button-group/SearchButton";
@@ -21,6 +20,8 @@ import UserGuruTable from "src/apps/admin-sekolah/user-guru/list/UserGuruTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-guru/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
@@ -35,13 +36,13 @@ const UserGuruList = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [aksiAkun, setAksiAkun] = useState(null);
   const dialogHapus = useDialogHapus();
 
   // state drawer prefs
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsUser, setPrefsUser] = useState({ id: null, name: '' });
 
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const { data: userGuru = [], isLoading, isError, error: queryError } = useQuery({
@@ -116,10 +117,12 @@ const UserGuruList = () => {
     setPage(0);
   };
 
-  const handleEdit = () => {
-    // TODO: arahkan ke halaman edit user guru kalau sudah ada
-    // navigate(`/admin-sekolah/users/${userId}/edit`);
-    navigate('#');
+  const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+  const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+  const handleAksiBerhasil = (pesan, jenis) => {
+    setSuccess(pesan);
+    setTimeout(() => setSuccess(''), 4000);
+    if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userGuru');
   };
 
   // delete flow
@@ -168,6 +171,7 @@ const UserGuruList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
+          handleAturSandi={handleAturSandi}
           handleDelete={handleOpenConfirmDialog}
           handleOpenPrefs={handleOpenPrefs}
           isLoading={isLoading}
@@ -186,6 +190,8 @@ const UserGuruList = () => {
         onBatal={dialogHapus.tutup}
         onKonfirmasi={handleDelete}
       />
+
+      <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
 
       <NotificationPrefsDrawer
         open={prefsOpen}
