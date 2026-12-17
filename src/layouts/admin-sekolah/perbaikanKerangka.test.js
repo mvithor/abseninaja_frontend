@@ -132,6 +132,8 @@ describe('3, 4, dan 6: komponen pencarian', () => {
       tiruan: { 'useSumberPencarian\\.js$': 'export default (kata) => ({ kataTertunda: kata, sumber: globalThis.__sumber });' },
     });
     Pencarian = mod.cari.default.render;
+    // Memilih hasil menanyakan penjaga pindah lewat peristiwa di `window`.
+    globalThis.window = new EventTarget();
   });
 
   const MENU = [{ id: '1', title: 'Murid', href: '/dashboard/admin-sekolah/siswa' }];

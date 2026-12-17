@@ -26,6 +26,7 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { tanggalKeYMD } from "src/components/forms/pemilih/formatPemilih";
 
 const PegawaiStafForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
@@ -119,7 +120,12 @@ const PegawaiStafForm = ({ setSuccess, setError }) => {
 
     const handleSubmit = (event) => {
         event.preventDefault();
-        mutation.mutate(formState);
+        // Pemilih memberi Date: dikirim sebagai tanggal kalendernya, bukan saat UTC yang mundur sehari di WIB.
+        const { tanggal_lahir } = formState;
+        mutation.mutate({
+            ...formState,
+            tanggal_lahir: tanggal_lahir instanceof Date ? tanggalKeYMD(tanggal_lahir) : tanggal_lahir,
+        });
     };
 
     const handleCancel = () => {

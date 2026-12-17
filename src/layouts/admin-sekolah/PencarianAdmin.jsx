@@ -8,6 +8,7 @@ import AvatarOrang from './AvatarOrang.jsx';
 import { geser, menuDatar, susunHasil } from './pencarian.js';
 import { tanpaGerak, transisiCepat } from './gayaBersama.js';
 import useSumberPencarian from './useSumberPencarian.js';
+import { mintaPindah } from '../../utils/penjagaPindah.js';
 
 const Wadah = styled('div', { shouldForwardProp: (p) => p !== 'penuh' })(({ penuh }) => ({
   position: penuh ? 'static' : 'relative',
@@ -125,7 +126,8 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, portal = 
     // Fokus dilepas dari kolom: halaman tujuan yang dipakai, dan "/" kembali berfungsi.
     if (typeof document !== 'undefined') document.activeElement?.blur?.();
     selesai(false);
-    navigate(item.href);
+    // Halaman yang punya isian belum dikirim menahan dulu.
+    mintaPindah(() => navigate(item.href));
   };
   const pindah = (arah) => {
     const item = hasil.datar[geser(indeks, arah, hasil.datar.length)];

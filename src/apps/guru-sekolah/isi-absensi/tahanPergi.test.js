@@ -14,6 +14,7 @@ before(async () => {
     tahan: 'src/apps/guru-sekolah/isi-absensi/useTahanPergi.js',
     pindah: 'src/utils/penjagaPindah.js',
     menu: 'src/layouts/full/vertical/header/ProfileMenu.jsx',
+    cari: 'src/layouts/admin-sekolah/PencarianAdmin.jsx',
   });
 });
 
@@ -76,5 +77,44 @@ describe('pindah yang dipicu kode', () => {
     assert.deepEqual([pindah, dibuang], [[], []]);
     pilihan[0].props.onClick();
     assert.equal(pindah.length, 1);
+  });
+});
+
+describe('cari menu di bilah atas', () => {
+  const MENU = [{ id: '1', title: 'Perangkat Ajar', href: '/dashboard/guru-sekolah/perangkat-ajar' }];
+  const tanpaSumber = () => ({ kataTertunda: '', sumber: {} });
+  // Memilih satu hasil lewat klik atau Enter, di bilah desktop maupun mode cari ponsel.
+  const pilihHasil = (cara, penuh, ke) => {
+    globalThis.__uji = { navigate: (alamat) => ke.push(alamat) };
+    const layar = renderDangkal(m.cari.default.render, {
+      menuItems: MENU, portal: { useSumber: tanpaSumber, hanyaMenu: true }, penuh, onTutup: () => {},
+    });
+    const ambil = (cocok) => cariSemua(layar.render(), cocok)[0];
+    const isian = () => ambil((_el, n) => n === 'InputBase').props;
+    isian().onChange({ target: { value: 'perangkat' } });
+    if (cara === 'klik') ambil((el) => el.props.role === 'option').props.onClick();
+    else isian().onKeyDown({ key: 'Enter', preventDefault: () => {} });
+  };
+
+  for (const [cara, penuh] of [['klik', false], ['Enter', false], ['klik', true], ['Enter', true]]) {
+    it(`${cara}${penuh ? ' di ponsel' : ''}: ditahan selama isian belum dikirim, pindah sesudah disetujui`, () => {
+      const ke = [];
+      const r = pakai(true);
+      pilihHasil(cara, penuh, ke);
+      r.gambar();
+      assert.deepEqual(ke, []);
+      assert.equal(r.nilai().ditahan, true);
+      r.nilai().tinggalkan();
+      assert.deepEqual(ke, [MENU[0].href]);
+      r.bongkar();
+    });
+  }
+
+  it('tanpa isian: langsung pindah', () => {
+    const ke = [];
+    const r = pakai(false);
+    pilihHasil('klik', false, ke);
+    assert.deepEqual(ke, [MENU[0].href]);
+    r.bongkar();
   });
 });
