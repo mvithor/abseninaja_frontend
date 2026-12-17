@@ -292,25 +292,31 @@ export function selisihServer(lama, baru, draf, peta, keJam) {
 }
 
 /**
- * Entri PUT beserta `sebelumnya` (nilai yang dilihat guru, per murid). `sebelumnya` hanya memuat satu nilai per murid,
- * jadi bila nilai antar jam berbeda, kiriman dipecah per jam. Jumlahnya mengikuti jumlah jam, bukan jumlah murid.
+ * Entri PUT beserta `sebelumnya` (nilai yang dilihat guru, per murid): status, dan catatan bagi murid yang catatannya
+ * ditulis. `sebelumnya` hanya memuat satu nilai per murid, jadi bila nilai antar jam berbeda, kiriman dipecah per jam.
+ * Jumlahnya mengikuti jumlah jam, bukan jumlah murid.
  */
 export function kelompokKirim(entries, murid) {
-  const asal = new Map(murid.flatMap((m) => m.baris.map((b) => [b.id, { siswa: m.id, jam: b.jam, status: b.statusId }])));
+  const asal = new Map(murid.flatMap((m) => m.baris.map((b) => [b.id, { siswa: m.id, jam: b.jam, status: b.statusId, catatan: b.catatan }])));
+  const bercatatan = new Set(entries.filter((e) => e.catatan !== undefined).map((e) => asal.get(e.absensi_mapel_id)?.siswa));
   const susun = (daftar) => {
     const sebelum = new Map();
     daftar.forEach((e) => {
       const a = asal.get(e.absensi_mapel_id);
-      if (a && a.status != null) sebelum.set(a.siswa, a.status);
+      if (!a) return;
+      const catat = bercatatan.has(a.siswa);
+      if (a.status == null && !catat) return;
+      sebelum.set(a.siswa, { siswa_id: a.siswa, status_kehadiran_id: a.status, ...(catat ? { catatan: a.catatan } : {}) });
     });
-    return { entries: daftar, sebelumnya: [...sebelum].map(([siswa_id, status_kehadiran_id]) => ({ siswa_id, status_kehadiran_id })) };
+    return { entries: daftar, sebelumnya: [...sebelum.values()] };
   };
   const nilai = new Map();
   const bentrok = entries.some((e) => {
     const a = asal.get(e.absensi_mapel_id);
     if (!a) return false;
-    if (nilai.has(a.siswa)) return nilai.get(a.siswa) !== String(a.status);
-    nilai.set(a.siswa, String(a.status));
+    const kini = JSON.stringify([String(a.status), bercatatan.has(a.siswa) ? a.catatan : '']);
+    if (nilai.has(a.siswa)) return nilai.get(a.siswa) !== kini;
+    nilai.set(a.siswa, kini);
     return false;
   });
   if (!bentrok) return [susun(entries)];

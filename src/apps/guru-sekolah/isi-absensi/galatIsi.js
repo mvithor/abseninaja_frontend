@@ -9,6 +9,7 @@ const PESAN = {
   akses: 'Akun ini tidak memiliki akses ke fitur ini.',
   roster: 'Daftar murid berubah. Periksa pilihan, lalu simpan lagi.',
   blokLama: 'Tujuan pembelajaran dan kegiatan jurnal lama ini tidak dapat diubah. Tidak ada yang disimpan; ubah materi dan catatan saja.',
+  blokBerubah: 'Susunan jam blok ini berubah sejak jadwal dimuat. Tidak ada yang disimpan; periksa jamnya lalu simpan lagi.',
   umum: 'Permintaan ditolak server.',
 };
 
@@ -20,6 +21,13 @@ export const jadwalHilang = (galat) => galat?.response?.status === 404 && !adala
   && /jadwal pelajaran tidak ditemukan/i.test(galat.response.data?.message ?? '');
 
 export const absensiTanpaAkses = (galat) => Boolean(galat) && (jadwalHilang(galat) || uraiGalat(galat).jenis === 'akses');
+
+/**
+ * 404 yang bisa berarti data dihapus ATAU penugasan dicabut (PUT absensi, detail dan ubah jurnal): layar memastikan hak
+ * kelas lewat roster dulu. Bukan untuk pilihan jurnal, yang menjawab 404 juga bagi bukan pembuat.
+ */
+export const raguAkses = (galat) => galat?.response?.status === 404 && !adalahEndpointBelumAda(galat)
+  && galat.response.data?.kode !== 'TP_TIDAK_DITEMUKAN';
 
 export function uraiGalat(galat) {
   const respons = galat?.response;
@@ -42,6 +50,8 @@ export function uraiGalat(galat) {
     if (kode === 'ABSENSI_BERBEDA') return hasil('usang', tanpaAjakan ?? 'Nilai tersimpan sudah berubah. Tidak ada yang disimpan.');
     if (kode === 'SISWA_TIDAK_AKTIF') return hasil('roster_berubah', PESAN.roster);
     if (kode === 'BLOK_LAMA_AMBIGU') return hasil('ditolak', PESAN.blokLama);
+    if (kode === 'BLOK_BERUBAH' && Array.isArray(data.jadwal_ids)) return hasil('blok_berubah', PESAN.blokBerubah, { jadwalIds: data.jadwal_ids });
+    if (kode === 'JURNAL_BERBEDA') return hasil('jurnal_usang');
     if (!kode && /jurnal .*sudah diisi/i.test(dariServer ?? '')) return hasil('jurnal_ada');
     return hasil('ditolak');
   }

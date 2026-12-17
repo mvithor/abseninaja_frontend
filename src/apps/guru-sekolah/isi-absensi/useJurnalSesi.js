@@ -10,18 +10,24 @@ import {
 } from './aturanJurnal.js';
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { alasanTanpaIsiBaru } from './aturanJam.js';
-import { uraiGalat } from './galatIsi.js';
+import { raguAkses, uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
 const TANPA_KUNCI = () => '';
 const PILIHAN_TERKUNCI = Object.freeze(uraiPilihan(null));
+const DIAM = () => {};
 
-const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, onTersimpan, onSudahAda, alasanKunci = TANPA_KUNCI }) => {
+const useJurnalSesi = ({
+  api, userId, blok, tanggal, jurnalId, jamBaru, aktif, onTersimpan, onSudahAda, alasanKunci = TANPA_KUNCI, onRagu = DIAM,
+  onBlokBerubah = DIAM,
+}) => {
   const klien = useQueryClient();
   const [simpanan, setSimpanan] = useState(null); // draf beserta sasarannya
   // Isian yang batal terkirim karena jurnalnya ternyata sudah ada: disimpan terpisah sampai guru memutuskan.
   const [tertunda, setTertunda] = useState(null);
   const [selisih, setSelisih] = useState(null);
+  // Jam yang disebut server saat menolak, bila lebih sedikit daripada sasaran di layar.
+  const [jamServer, setJamServer] = useState(null);
   const [hasil, setHasil] = useState(null);
   const [mengirim, setMengirim] = useState(false);
   const mengirimRef = useRef(false);
@@ -31,13 +37,16 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   // Draf terikat pada sasarannya. Bila sasaran berganti (mis. jurnalnya ternyata sudah dibuat di tempat lain), draf tidak
   // ikut menempel ke jurnal itu, melainkan menunggu keputusan guru.
   const kunciSasaran = jurnalId ?? `baru:${jamBaru.join()}`;
-  const draf = simpanan?.untuk === kunciSasaran ? simpanan.isi : null;
-  const lepas = simpanan && simpanan.untuk !== kunciSasaran ? simpanan : null;
+  // `ikut`: blok berubah sebelum jurnal dibuat; isian mengikuti sasaran baru, yang jamnya disebut sebelum dikirim.
+  const milikSasaran = (x) => Boolean(x) && (x.untuk === kunciSasaran || (x.ikut && !jurnalId));
+  const draf = milikSasaran(simpanan) ? simpanan.isi : null;
+  const lepas = simpanan && !milikSasaran(simpanan) ? simpanan : null;
+  const sasaranKirim = jamServer?.untuk === kunciSasaran ? jamServer.ids : jamBaru;
   const belumDipakai = tertunda ?? lepas;
   const setDraf = (ubahan) => setSimpanan((lama) => {
-    const sekarang = lama?.untuk === kunciSasaran ? lama.isi : null;
+    const sekarang = milikSasaran(lama) ? lama.isi : null;
     const baru = typeof ubahan === 'function' ? ubahan(sekarang) : ubahan;
-    if (baru === null) return lama?.untuk === kunciSasaran ? null : lama;
+    if (baru === null) return milikSasaran(lama) ? null : lama;
     return { untuk: kunciSasaran, jam: jamBaru, isi: baru };
   });
 
@@ -51,7 +60,11 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   });
   const kunciDetail = ['guru-isi-jurnal', userId, jurnalId];
   const detail = useQuery({
-    ...OPSI_DATA_SESI, queryKey: kunciDetail, queryFn: () => api.jurnal(jurnalId, { sesiMasihSama: rekamSesi() }),
+    ...OPSI_DATA_SESI, queryKey: kunciDetail,
+    queryFn: () => api.jurnal(jurnalId, { sesiMasihSama: rekamSesi() }).catch((galat) => {
+      if (raguAkses(galat)) onRagu();
+      throw galat;
+    }),
     enabled: aktif && Boolean(jurnalId),
   });
 
@@ -98,7 +111,19 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
       setHasil({ jenis: 'info', pesan: 'Jurnal ini sudah diubah di tempat lain, jadi belum ada yang dikirim. Ketuk Ganti dan simpan untuk menggantinya, atau batalkan perubahan.' });
       return;
     }
-    await api.ubahJurnal(jurnalId, badan, konfig);
+    // `versi` dari bacaan barusan: perubahan di sela baca dan tulis ditolak server. Server lama tidak mengirimnya.
+    try {
+      await api.ubahJurnal(jurnalId, { ...badan, ...(server?.versi ? { versi: server.versi } : {}) }, konfig);
+    } catch (galat) {
+      if (uraiGalat(galat).jenis !== 'jurnal_usang' || !masihSah()) throw galat;
+      const kini = await api.jurnal(jurnalId, konfig);
+      if (!masihSah()) return;
+      const lain = selisihJurnal(awal, isianAwal(kini), isi, badan);
+      klien.setQueryData(kunciDetail, kini);
+      setSelisih(lain.length ? lain : null);
+      setHasil({ jenis: 'info', pesan: 'Jurnal ini sudah diubah di tempat lain, jadi belum ada yang dikirim. Periksa dulu, lalu simpan lagi bila tetap akan diganti.' });
+      return;
+    }
     if (!masihSah()) return;
     setSelisih(null);
     const muatUlang = await detail.refetch();
@@ -114,6 +139,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
   const kirimBaru = async (badan, konfig, masihSah) => {
     const r = await api.kirimJurnal({
       jadwal_pelajaran_id: sasaranBaru, apply_block: jamBaru.length === blok.jadwal_ids.length, tanggal, ...badan,
+      ...(jamBaru.length === blok.jadwal_ids.length ? { jadwal_ids: sasaranKirim } : {}),
     }, konfig);
     if (!masihSah()) return;
     setDraf(null);
@@ -130,6 +156,13 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
       setHasil({ jenis: 'info', pesan: 'Jurnal jam ini sudah tersimpan, jadi isian tadi belum dikirim.' });
       onSudahAda(jamBaru);
       return;
+    }
+    if (raguAkses(galat)) onRagu();
+    if (g.jenis === 'blok_berubah') {
+      const menyempit = g.jadwalIds.length > 0 && g.jadwalIds.every((id) => jamBaru.includes(id));
+      setJamServer(menyempit ? { untuk: kunciSasaran, ids: g.jadwalIds } : null);
+      setSimpanan((lama) => lama && { ...lama, ikut: true });
+      onBlokBerubah();
     }
     if (g.jenis === 'pilihan') {
       const baru = (await pilihan.refetch())?.data;
@@ -186,7 +219,7 @@ const useJurnalSesi = ({ api, userId, blok, tanggal, jurnalId, jamBaru, aktif, o
 
   return {
     pilihan: pilihanTerkunci ? { ...pilihan, data: dataPilihan, error: null, isError: false } : pilihan, pilihanTerkunci, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, bolehPilihan, tpBasi,
-    tertunda: belumDipakai?.isi ?? null, tertundaBoleh,
+    tertunda: belumDipakai?.isi ?? null, tertundaBoleh, sasaranKirim,
     siap: Boolean(dataPilihan && (!jurnalId || detail.data)),
     ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,
     buangTertunda: () => {

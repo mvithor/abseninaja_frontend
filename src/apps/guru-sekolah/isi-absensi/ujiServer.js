@@ -21,7 +21,7 @@ export const blok = (lain = {}) => ({
 
 export function serverTiruan({ murid = ['a', 'b'], isi = {}, status = STATUS } = {}) {
   const s = {
-    murid: [...murid], baris: { j1: {}, j2: {} }, tulis: [], tolak: {}, jurnalRinci: {}, pilihanData: {
+    murid: [...murid], baris: { j1: {}, j2: {}, j3: {} }, tulis: [], tolak: {}, jurnalRinci: {}, pilihanData: {
       meta: { maks_tp: 3 }, data: { bab: [{ id: 1, urutan: 1, nama: 'Bab', tp: [{ id: 1, urutan: 1, kode: 'TP 1', rumusan: 'r' }, { id: 2, urutan: 2, kode: 'TP 2', rumusan: 'r' }] }], kegiatan: [{ kode: 'diskusi', label: 'Diskusi' }, { kode: 'praktik', label: 'Praktik' }] },
     },
   };
@@ -55,7 +55,7 @@ export function serverTiruan({ murid = ['a', 'b'], isi = {}, status = STATUS } =
     submit: async (badan) => {
       s.tulis.push(['submit', badan]);
       coba('submit', badan);
-      const jam = badan.apply_block ? ['j1', 'j2'] : [badan.jadwal_pelajaran_id];
+      const jam = badan.apply_block ? s.blokIds : [badan.jadwal_pelajaran_id];
       jam.forEach((j) => badan.entries.forEach((e) => { s.baris[j][e.siswa_id] ??= { status: e.status_kehadiran_id, catatan: e.catatan ?? null }; }));
       return { applied_to: jam };
     },

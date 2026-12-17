@@ -10,7 +10,7 @@ import {
   rencanaUbah, ringkasan, saringEntri, saringJam, saringPengecualian, selisihServer, susunBeda, susunSisaBeda,
 } from './aturanAbsensi.js';
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
-import { absensiTanpaAkses, uraiGalat } from './galatIsi.js';
+import { absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
 
 export const OPSI_DATA_SESI = Object.freeze({
@@ -28,7 +28,11 @@ const PESAN_SELISIH = 'Ada nilai yang sudah diubah di tempat lain, jadi belum ad
   + 'lalu ketuk Ganti dan simpan untuk menggantinya, atau batalkan perubahan.';
 const TANPA_KUNCI = () => '';
 
-const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, alasanKunci = TANPA_KUNCI }) => {
+const DIAM = () => {};
+
+const useAbsensiSesi = ({
+  api, userId, blok, tanggal, modeAwal, onTersimpan, alasanKunci = TANPA_KUNCI, onRagu = DIAM, onBlokBerubah = DIAM,
+}) => {
   const klien = useQueryClient();
   const [mode, setMode] = useState(modeAwal);
   const [draf, setDraf] = useState({});
@@ -55,7 +59,8 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     queryFn: () => api.status({ sesiMasihSama: rekamSesi() }).then(petaStatus),
     enabled: modeAwal !== null,
   });
-  const kunci = ['guru-isi-absensi', userId, blok.id, tanggal, mode, ...(jamLengkapi ?? [])];
+  // Susunan jam blok ikut kunci: jadwal yang dimuat ulang dengan jam lain membaca ulang daftarnya.
+  const kunci = ['guru-isi-absensi', userId, blok.id, tanggal, mode, String(blok.jadwal_ids), ...(jamLengkapi ?? [])];
   const data = useQuery({
     ...OPSI_DATA_SESI,
     queryKey: kunci,
@@ -95,7 +100,8 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
   let pilihanJam = [];
   if (siap) pilihanJam = mode === 'masuk' ? kosongBlok : jamIds.filter((id) => muridBlok.some((m) => m.baris?.some((b) => b.jam === id)));
   let tertutupKarena = '';
-  if (mode === 'masuk' && siap && jam && sasaran.length === 0) {
+  // Server tanpa keadaan per jam: sesudah semua sasaran ditolak, tidak ada lagi yang boleh dikirim.
+  if (mode === 'masuk' && siap && (jam || ditolakRef.current.size > 0) && sasaran.length === 0) {
     tertutupKarena = jamPilih ? `Jam ke ${keJam(jamPilih)} tidak dapat diisi dari web. Pilih jam lain.` : 'Tidak ada jam pada blok ini yang dapat diisi dari web.';
   }
 
@@ -179,9 +185,11 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     catatJam(diterima, galat?.ditolak ?? []);
     if (diterima.length) onTersimpan(diterima, false);
     if (absensiTanpaAkses(galat)) { setAksesHilang(true); return; }
+    const ragu = raguAkses(galat);
+    if (ragu) onRagu();
     let sebagian = diterima.length ? `Jam ke ${diterima.map(keJam).join(', ')} sudah tersimpan. ` : '';
     if (galat?.sebagian) sebagian = 'Sebagian jam sudah tersimpan. ';
-    if (mode === 'ubah' && (g.jenis === 'usang' || galat?.sebagian || galat?.response?.data?.summary?.locked)) {
+    if (mode === 'ubah' && (ragu || g.jenis === 'usang' || galat?.sebagian || galat?.response?.data?.summary?.locked)) {
       try {
         const kini = await muatBlok({ api, jamIds, tanggal: data.data.tanggal, konfig });
         const berubah = selisihServer(murid, saringJam(kini, jamPilih), draf, peta, keJam);
@@ -208,7 +216,8 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
       galatKirim(`${sebagian}${g.pesan} Tidak ada nilai yang ditimpa.`);
       return;
     }
-    if (g.jenis === 'roster_berubah') await data.refetch();
+    if (g.jenis === 'blok_berubah') onBlokBerubah();
+    if (g.jenis === 'roster_berubah' || g.jenis === 'blok_berubah') await data.refetch();
     if (g.jenis === 'status') await status.refetch();
     const jamGalat = galat?.jam ? `Jam ke ${keJam(galat.jam)}: ` : '';
     galatKirim(`${sebagian}${jamGalat}${g.pesan}`, { detik: g.detik, belumAda: g.jenis === 'belum_ada' });
@@ -223,6 +232,7 @@ const useAbsensiSesi = ({ api, userId, blok, tanggal, modeAwal, onTersimpan, ala
     if (entri.length === 0) { galatKirim('Tidak ada murid yang dapat dikirim.'); return; }
     const r = await kirimBaru({
       api, jadwalId: blok.id, tanggal: data.data.tanggal, entri, jamIds: sasaran, kecuali, konfig,
+      jadwalIds: jamIds.filter((id) => blok.jadwal_ids?.includes(id)),
       // Kiriman blok hanya bila sasarannya memang blok jam pertama; selain itu per jam.
       utuh: !jamPilih && sasaran.includes(blok.id) && sasaran.length === jamIds.length,
     });

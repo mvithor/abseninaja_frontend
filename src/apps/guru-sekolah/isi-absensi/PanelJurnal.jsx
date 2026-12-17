@@ -10,6 +10,12 @@ import { KEGIATAN_LAINNYA, MAKS_LAINNYA, daftarTp, ringkasIsian } from './aturan
 import { uraiGalat } from './galatIsi.js';
 import PesanSimpan from './PesanSimpan';
 
+// Daftar pilihan tidak terbaca oleh bukan pembuat; kegiatan tersimpan tetap ditampilkan dari detail jurnal.
+const namaKegiatan = (isian) => isian.kegiatan.map((k) => {
+  const nama = `${k.charAt(0).toUpperCase()}${k.slice(1).replace(/_/g, ' ')}`;
+  return k === KEGIATAN_LAINNYA && isian.lainnya ? `${nama} (${isian.lainnya})` : nama;
+}).join(', ');
+
 const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
   const [dialogTp, setDialogTp] = useState(false);
   const sisa = useSisaJeda(j.hasil?.detik, j.hasil);
@@ -121,6 +127,7 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
           )}
         </div>
       )}
+      {j.pilihanTerkunci && j.awal.kegiatan.length > 0 && <p className="ia-ket">{`Kegiatan tersimpan: ${namaKegiatan(j.awal)}`}</p>}
       {!j.bolehPilihan && !bacaSaja && <p className="ia-ket">Tujuan pembelajaran dan kegiatan jurnal ini hanya dapat diubah oleh pembuatnya.</p>}
 
       <PesanSimpan hasil={j.hasil} />

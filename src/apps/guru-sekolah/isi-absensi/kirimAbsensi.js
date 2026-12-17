@@ -6,9 +6,12 @@ import { kelompokKirim, rencanaUbah, saringEntri, saringJam, selisihServer, susu
  * 409 (`kecuali` terisi), dikirim per jam tanpa murid yang berkonflik pada jam itu (operasional.MD 71.4). `ditolak`
  * membawa jam yang bukan KBM; galat membawa `tersimpan` (jam yang sudah diterima), `ditolak`, dan `jam` yang gagal.
  */
-export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali = {}, utuh = true, konfig }) {
+export async function kirimBaru({ api, jadwalId, tanggal, entri, jamIds, kecuali = {}, utuh = true, jadwalIds = null, konfig }) {
   if (utuh && Object.keys(kecuali).length === 0) {
-    const hasil = await api.submit({ jadwal_pelajaran_id: jadwalId, tanggal, apply_block: true, entries: entri }, konfig);
+    // `jadwalIds`: jam yang tampil. Server menolak tanpa menulis bila blok yang akan ditulisnya berbeda.
+    const hasil = await api.submit({
+      jadwal_pelajaran_id: jadwalId, tanggal, apply_block: true, entries: entri, ...(jadwalIds?.length ? { jadwal_ids: jadwalIds } : {}),
+    }, konfig);
     return { jam: hasil?.applied_to ?? [jadwalId], ditolak: [] };
   }
   const jam = [];
