@@ -15,6 +15,7 @@ import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import { bersihkanKinerjaGuru } from 'src/apps/kepala-sekolah/penjagaKinerjaGuru';
 import { bersihkanCachePrivat } from 'src/utils/cacheSesi';
 import { MEDIA } from 'src/theme/admin/token';
+import { mintaPindah } from 'src/utils/penjagaPindah';
 
 
 // `avatar`: isi tombol pemicu pengganti, dipakai kerangka admin sekolah (inisial). Menunya mengikuti rancangan admin:
@@ -80,11 +81,18 @@ const ProfileMenu = ({ avatar, keteranganAkun }) => {
   };
   const handleSwitchPortal = (path) => {
     handleClose2();
-    // Pindah portal: nama guru dan peringkat Kinerja Guru tidak boleh tinggal di cache portal lain.
-    bersihkanKinerjaGuru(queryClient, { userId: user?.userId ?? undefined });
-    // Dan semua kueri privat lain (daftar murid, data portal asal) dibuang; hanya kunci netral bertahan, konteks disegarkan.
-    bersihkanCachePrivat(queryClient);
-    navigate(path);
+    // Halaman yang punya isian belum dikirim menahan dulu; cache baru dibuang bila pindah benar-benar dilakukan.
+    mintaPindah(() => {
+      // Pindah portal: nama guru dan peringkat Kinerja Guru tidak boleh tinggal di cache portal lain.
+      bersihkanKinerjaGuru(queryClient, { userId: user?.userId ?? undefined });
+      // Dan semua kueri privat lain (daftar murid, data portal asal) dibuang; hanya kunci netral bertahan, konteks disegarkan.
+      bersihkanCachePrivat(queryClient);
+      navigate(path);
+    });
+  };
+  const keluar = () => {
+    handleClose2();
+    mintaPindah(handleLogout);
   };
 
   return (
@@ -143,7 +151,7 @@ const ProfileMenu = ({ avatar, keteranganAkun }) => {
             </MenuItem>
           ))}
           <Divider component="li" sx={GARIS_MENU} />
-          <MenuItem onClick={() => { handleClose2(); handleLogout(); }} sx={PILIHAN_AKUN(ponsel)}>
+          <MenuItem onClick={keluar} sx={PILIHAN_AKUN(ponsel)}>
             <IconLogout size={18} stroke={1.6} aria-hidden="true" />
             Keluar
           </MenuItem>
@@ -270,10 +278,7 @@ const ProfileMenu = ({ avatar, keteranganAkun }) => {
             )}
             <Box mt={2}>
               <Button
-                onClick={() => {
-                  handleClose2();
-                  handleLogout();
-                }}
+                onClick={keluar}
                 variant="outlined"
                 color="primary"
                 fullWidth

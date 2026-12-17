@@ -1,22 +1,28 @@
-// Kartu "Jadwal mengajar hari ini" (gr-jad). Tersembunyi selama memuat dan bila server belum mendukung. Belum ada
-// halaman isi absensi di web, jadi tombol "Isi absensi" hanya memunculkan keterangan.
+// Kartu "Jadwal mengajar hari ini" (gr-jad). Tersembunyi selama memuat dan bila server belum mendukung. Tombol membuka
+// layar isi absensi; pada server yang belum punya rute isian tombol hanya memunculkan keterangan.
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import { susunJadwal } from './jadwalDasbor';
+import { RUTE_RIWAYAT_JURNAL } from '../../../theme/admin/rute';
 
 const KETERANGAN_ISI = 'Pengisian absensi dilakukan lewat aplikasi ponsel.';
 
 const KartuJadwalDasbor = ({ jadwal, hariIni }) => {
   const [keterangan, setKeterangan] = useState(false);
+  const navigate = useNavigate();
   if (jadwal.isPending || jadwal.data === null) return null;
   const { sub, kosong, baris } = susunJadwal(jadwal.data, hariIni);
   const galat = jadwal.isError && !jadwal.data;
 
   return (
-    <KartuGuru id="gr-jad" ikon="cal" judul="Jadwal mengajar hari ini" sub={sub}>
+    <KartuGuru
+      id="gr-jad" ikon="cal" judul="Jadwal mengajar hari ini" sub={sub}
+      ekstra={<button type="button" className="bt" onClick={() => navigate(RUTE_RIWAYAT_JURNAL)}>Riwayat jurnal</button>}
+    >
       {galat ? (
         <GalatKp judul="Jadwal belum bisa dimuat" pesan="Jadwal mengajar gagal dimuat. Coba lagi sebentar." onUlang={() => jadwal.refetch()} />
       ) : baris.length === 0 ? (
@@ -29,7 +35,9 @@ const KartuJadwalDasbor = ({ jadwal, hariIni }) => {
               <span className="nm"><b>{j.judul}</b><small>{j.absensi}</small></span>
               <span className="rt">
                 {j.tag && <TagGuru {...j.tag} />}
-                {j.bisaIsi && <button type="button" className="bt" onClick={() => setKeterangan(true)}>Isi absensi</button>}
+                {j.aksi && (
+                  <button type="button" className="bt" onClick={() => (j.tujuan ? navigate(j.tujuan) : setKeterangan(true))}>{j.aksi}</button>
+                )}
               </span>
             </li>
           ))}

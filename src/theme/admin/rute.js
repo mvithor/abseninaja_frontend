@@ -65,6 +65,7 @@ export const AKAR_GURU = '/dashboard/guru-sekolah';
 export const AKAR_GURU_ARSIP = '/dashboard/guru-arsip';
 export const AKAR_GURU_LAD = '/dashboard/guru-lad';
 export const AKAR_PRESENSI_PEGAWAI = '/dashboard/presensi-pegawai';
+export const RUTE_RIWAYAT_JURNAL = `${AKAR_GURU}/riwayat-jurnal`;
 const AKAR_PORTAL_GURU = Object.freeze([AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI]);
 /** `bolehGuru`: akun ini punya portal guru sekolah atau Arsip (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
@@ -79,7 +80,7 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
   AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, `${AKAR_GURU}/pengumuman`, AKAR_GURU_ARSIP,
   AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, `${AKAR_GURU}/laporan-kalender`,
-  `${AKAR_GURU}/notifikasi`, `${AKAR_GURU_ARSIP}/notifikasi`,
+  `${AKAR_GURU}/notifikasi`, `${AKAR_GURU_ARSIP}/notifikasi`, `${AKAR_GURU}/isi-absensi`, RUTE_RIWAYAT_JURNAL,
 ]);
 /** Rincian pengumuman guru: satu ruas id di bawah daftar, tanpa rute lebih dalam. */
 const RINCIAN_PENGUMUMAN_GURU = `${AKAR_GURU}/pengumuman/`;

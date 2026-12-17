@@ -16,14 +16,15 @@ const ISI = {
   hari: { libur: false }, meta: { tanggal: '2026-12-16' },
 };
 
-const render = (jadwal) => {
-  globalThis.__uji = {};
+const render = (jadwal, uji = {}) => {
+  globalThis.__uji = uji;
   let pohon;
   const layar = renderDangkal(() => { pohon = m.kartu.default({ jadwal: { refetch: () => {}, ...jadwal }, hariIni: '2026-12-16' }); return pohon; });
   return { pohon: () => pohon, layar };
 };
 const nama = (pohon, n) => cariSemua(pohon, (_e, x) => x === n);
-const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button');
+// Tombol pada baris jadwal; tautan Riwayat jurnal di kepala kartu diuji di riwayatJurnal.test.js.
+const tombol = (pohon) => cariSemua(pohon, (e) => e.type === 'button' && teksPohon(e) !== 'Riwayat jurnal');
 
 describe('KartuJadwalDasbor', () => {
   it('tidak merender apa pun saat memuat atau server belum mendukung', () => {
@@ -48,5 +49,34 @@ describe('KartuJadwalDasbor', () => {
     tombol(r.pohon())[0].props.onClick();
     r.layar.render();
     assert.match(teksPohon(r.pohon()), /Pengisian absensi dilakukan lewat aplikasi ponsel\./);
+  });
+
+  const blok = (lain) => ({ ...ISI, data: [{ ...ISI.data[0], id: 'j1', jadwal_ids: ['j1', 'j2'], jurnal_sudah_diisi: false, jurnal_id: null, ...lain }] });
+  const labelTombol = (lain) => tombol(render({ data: blok(lain) }).pohon()).map((t) => teksPohon(t));
+
+  it('server yang mendukung: aksi mengikuti keadaan dan bagian yang belum tersimpan', () => {
+    assert.deepEqual(labelTombol({}), ['Isi absensi']);
+    assert.deepEqual(labelTombol({ absensi_sudah_diisi: true }), ['Isi jurnal']);
+    assert.deepEqual(labelTombol({ keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Ubah isian']);
+    assert.deepEqual(labelTombol({ keadaan: 'tertutup', absensi_sudah_diisi: true }), ['Ubah isian']);
+    assert.deepEqual(labelTombol({ keadaan: 'tertutup' }), []);
+    assert.deepEqual(labelTombol({ keadaan: 'akan_datang' }), []);
+    assert.deepEqual(labelTombol({ izin_guru: true }), []);
+    assert.deepEqual(labelTombol({ izin_guru: true, keadaan: 'selesai', absensi_sudah_diisi: true, jurnal_sudah_diisi: true }), ['Ubah isian']);
+  });
+
+  it('tombol membuka rute sesi yang dipilih, hanya dengan id di alamat', () => {
+    const tujuan = [];
+    const r = render({ data: blok({}) }, { navigate: (ke) => tujuan.push(ke) });
+    tombol(r.pohon())[0].props.onClick();
+    r.layar.render();
+    assert.deepEqual(tujuan, ['/dashboard/guru-sekolah/isi-absensi?sesi=j1']);
+    assert.doesNotMatch(teksPohon(r.pohon()), /aplikasi ponsel/);
+  });
+
+  it('libur: menampilkan jadwal berikutnya bila server mengirimnya', () => {
+    const isi = { data: [], hari: { libur: true }, berikutnya: { tanggal: '2027-01-25', hari: 'Senin', jumlah_blok: 2, jam_mulai: '07:00' } };
+    assert.match(teksPohon(render({ data: isi }).pohon()), /Hari ini libur\. Jadwal berikutnya Senin, 25 Januari 2027\./);
+    assert.doesNotMatch(teksPohon(render({ data: { ...isi, berikutnya: null } }).pohon()), /berikutnya/);
   });
 });
