@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { pakaiIsiDesainGuru } from '../../../theme/admin/rute.js';
 import { galat, jurnalTersimpan, pasang, serverTiruan } from './ujiServer.js';
 import { blokRiwayat } from './aturanRiwayat.js';
@@ -641,6 +642,45 @@ describe('hak tulis menurut semester', () => {
     r.tombolDi(panel, 'Batalkan perubahan').props.onClick();
     r.gambar();
     assert.equal(r.j().kotor, false);
+  });
+
+  it('hak tulis yang dipulihkan admin terbaca saat entri dibuka kembali, tanpa sisa cache', async () => {
+    const s = berisi();
+    const terkunci = { dapat_ubah_absensi: false, dapat_ubah_jurnal: false };
+    s.jurnalRinci.u1 = rinci(1, terkunci);
+    globalThis.__klien = s.klien;
+    let layar;
+    globalThis.__uji = { location: { search: '?jurnal=u1' }, state: { user: { userId: 7 } }, useQuery: () => ({}) };
+    renderDangkal(() => { layar = m.halaman.default({}); return null; }).bongkar();
+    assert.equal(layar.type.name, 'SesiRiwayat');
+    // Opsi kueri yang dipakai layar, dijalankan di QueryClient sungguhan: entri dan detail jurnal.
+    const opsi = new Map();
+    const catat = (fungsi, props) => {
+      pasang(fungsi, props, { useQuery: (o) => { opsi.set(o.queryKey[0], o); return { data: undefined, error: null }; } }).bongkar();
+    };
+    catat(layar.type, layar.props);
+    catat(m.halaman.LayarSesi, { blok: blokRiwayat([rinci(1)], undefined).blok, tanggal: '2026-12-01', userId: 7, onMuatJadwal: () => {} });
+    const klien = new QueryClient();
+    const jeda = () => new Promise((selesai) => { setTimeout(selesai, 1); });
+    const buka = async (o) => {
+      const pengamat = new QueryObserver(klien, { ...o, enabled: true });
+      const lepas = pengamat.subscribe(() => {});
+      while (klien.isFetching()) await jeda();
+      const { data } = pengamat.getCurrentResult();
+      lepas();
+      await jeda();
+      return data;
+    };
+    const entri = opsi.get('guru-riwayat-entri');
+    const detail = { ...opsi.get('guru-isi-jurnal'), queryFn: () => s.api.jurnal('u1') };
+    const hak = async () => {
+      const { blok } = await buka(entri);
+      return [blok.dapat_ubah_absensi, blok.dapat_ubah_jurnal, (await buka(detail)).dapat_ubah_jurnal];
+    };
+    assert.deepEqual(await hak(), [false, false, false]);
+    s.jurnalRinci.u1 = rinci(1, { dapat_ubah_absensi: true, dapat_ubah_jurnal: true });
+    assert.deepEqual(await hak(), [true, true, true]);
+    klien.clear();
   });
 
   it('server tanpa penanda: penolakan semester pada absensi tidak menutup layar dan draf tetap', async () => {

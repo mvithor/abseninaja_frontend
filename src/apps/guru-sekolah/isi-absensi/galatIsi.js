@@ -15,7 +15,9 @@ const PESAN = {
 };
 
 // Penulisan pada jadwal semester lain memakai awalan pesan yang sama dengan jadwal yang hilang; pembacaannya tetap boleh.
-const DI_LUAR_SEMESTER = /jadwal pelajaran tidak ditemukan pada semester aktif/i;
+// Teks dipakai bila server belum mengirim kodenya.
+const diLuarSemester = (data) => data?.kode === 'JADWAL_BUKAN_SEMESTER_AKTIF'
+  || /jadwal pelajaran tidak ditemukan pada semester aktif/i.test(data?.message ?? '');
 
 /**
  * Rute absensi menjawab 404 bila jadwal itu bukan lagi milik akun ini (penugasan dicabut); rute yang belum tersedia
@@ -23,7 +25,7 @@ const DI_LUAR_SEMESTER = /jadwal pelajaran tidak ditemukan pada semester aktif/i
  */
 export const jadwalHilang = (galat) => galat?.response?.status === 404 && !adalahEndpointBelumAda(galat)
   && /jadwal pelajaran tidak ditemukan/i.test(galat.response.data?.message ?? '')
-  && !DI_LUAR_SEMESTER.test(galat.response.data.message);
+  && !diLuarSemester(galat.response.data);
 
 export const absensiTanpaAkses = (galat) => Boolean(galat) && (jadwalHilang(galat) || uraiGalat(galat).jenis === 'akses');
 
@@ -62,7 +64,7 @@ export function uraiGalat(galat) {
   }
   if (status === 404) {
     if (adalahEndpointBelumAda(galat)) return hasil('belum_ada', 'Pengisian absensi dilakukan lewat aplikasi ponsel.');
-    if (DI_LUAR_SEMESTER.test(data.message ?? '')) return hasil('ditolak', PESAN.luarSemester);
+    if (diLuarSemester(data)) return hasil('ditolak', PESAN.luarSemester);
     return hasil(kode === 'TP_TIDAK_DITEMUKAN' ? 'pilihan' : 'ditolak');
   }
   if (status === 403) return kode === 'PILIHAN_BUKAN_PEMBUAT' ? hasil('bukan_pembuat') : hasil('akses', PESAN.akses);

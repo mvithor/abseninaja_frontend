@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { uraiGalat } from './galatIsi.js';
+import { absensiTanpaAkses, jadwalHilang, uraiGalat } from './galatIsi.js';
 
 const g = (status, data, headers = {}) => Object.assign(new Error('x'), { response: { status, data, headers } });
 
@@ -33,6 +33,19 @@ describe('uraiGalat', () => {
     assert.equal(uraiGalat(g(404, { error: 'Endpoint not found' })).jenis, 'belum_ada');
     assert.equal(uraiGalat(g(404, '<html>')).jenis, 'belum_ada');
     assert.equal(uraiGalat(g(404, { message: 'Jadwal pelajaran tidak ditemukan' })).jenis, 'ditolak');
+  });
+
+  it('404 di luar semester aktif dikenali dari kode, atau dari teks bila kodenya tidak ada; bukan jadwal yang dicabut', () => {
+    for (const data of [
+      { kode: 'JADWAL_BUKAN_SEMESTER_AKTIF', message: 'Jadwal pelajaran tidak ditemukan' },
+      { message: 'Jadwal pelajaran tidak ditemukan pada semester aktif' },
+    ]) {
+      const galat = g(404, data);
+      assert.equal(uraiGalat(galat).pesan, 'Jadwal ini tidak berada di semester aktif, jadi isian tidak dapat disimpan. Isian masih ada di layar.');
+      assert.equal(jadwalHilang(galat), false);
+      assert.equal(absensiTanpaAkses(galat), false);
+    }
+    assert.equal(jadwalHilang(g(404, { message: 'Jadwal pelajaran tidak ditemukan' })), true);
   });
 
   it('403, 5xx, dan putus jaringan tidak menampilkan teks mentah', () => {
