@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   bolehSegarkan, gabungButir, halamanBerikutnya, intervalJumlah, petakanDaftar, tautanNotifikasi, uraiGalatNotifikasi,
 } from './dataNotifikasi.js';
@@ -64,6 +65,21 @@ describe('tautanNotifikasi', () => {
   it('akun tanpa portal guru sekolah (hanya Arsip) tidak diberi tautan', () => {
     assert.equal(tautanNotifikasi({ template_key: BUKA, dokumen_id: 'd' }, { guru: false }), null);
     assert.equal(tautanNotifikasi({ template_key: 'SCHOOL_ANNOUNCEMENT', info_id: '1' }, { guru: false }), null);
+  });
+
+  it('pengaduan BK membuka daftar pengaduan, hanya bagi akun yang punya portal Guru BK', () => {
+    for (const template_key of ['BK_PENGADUAN_BARU', 'BK_PENGADUAN_BALASAN']) {
+      for (const punyaGuru of [true, false]) {
+        assert.equal(tautanNotifikasi({ template_key }, { guru: punyaGuru, bk: true }), '/dashboard/guru-bk/pengaduan');
+      }
+      assert.equal(tautanNotifikasi({ template_key, deeplink: 'abseninaja://bk/1' }, { guru: true, bk: false }), null);
+    }
+  });
+
+  it('halaman kotak masuk membaca hak portal Guru BK dari registri yang sama dengan pagar rute', () => {
+    const halaman = readFileSync(new URL('../../../views/apps/guru-sekolah/NotifikasiGuru.jsx', import.meta.url), 'utf8');
+    assert.match(halaman, /canAccessPortal\(state\.user, 'guru-bk'\)/);
+    assert.match(halaman, /tautanNotifikasi\(butir, \{ guru, bk \}\)/);
   });
 });
 
