@@ -48,6 +48,14 @@ export const adalahBadanBerlokasi = (badan) => Object.keys(badan ?? {}).length =
  */
 export const tanpaLokasiSekolah = (hariIni) => hariIni?.lokasi_sekolah_diatur === false;
 
+/**
+ * Tanggal hari yang sedang tampil (dari jawaban server, bukan jam perangkat) untuk badan masuk dan pulang (operasional.MD
+ * backend 38.2). null untuk server tanpa `lokasi_sekolah_diatur`: ia lebih tua daripada `tanggal` dan pasti menolaknya.
+ */
+export const tanggalTampil = (hariIni) => (
+  typeof hariIni?.lokasi_sekolah_diatur === 'boolean' && adalahYMD(hariIni.tanggal) ? hariIni.tanggal : null
+);
+
 const LABEL_LOKASI = Object.freeze({
   DALAM: 'Dalam radius sekolah',
   LUAR: 'Di luar radius sekolah',

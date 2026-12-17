@@ -29,6 +29,11 @@ export const PESAN_BENTUK_ASING = 'Jawaban server tidak dikenali. Muat ulang hal
 export const PESAN_TERLALU_SERING = 'Terlalu sering, coba lagi sebentar';
 export const PESAN_LAYANAN_TIDAK_TERSEDIA = 'Layanan sementara tidak tersedia';
 export const PESAN_GAGAL_UMUM = 'Permintaan belum berhasil. Coba lagi.';
+// 409 TANGGAL_BERUBAH: layar sudah memuat ulang sendiri, jadi ajakan "muat ulang" dari server tidak dipakai.
+export const PESAN_TANGGAL_BERUBAH = (
+  'Tanggal di sekolah sudah berganti, jadi presensi belum tercatat. '
+  + 'Keadaan hari ini dimuat ulang; periksa dulu sebelum menekan tombol lagi.'
+);
 export const PESAN_HASIL_TIDAK_PASTI = (
   'Koneksi terputus atau server tidak menjawab dengan pasti, jadi perubahan mungkin sudah tersimpan. '
   + 'Data dimuat ulang; periksa dulu sebelum mengulang.'
