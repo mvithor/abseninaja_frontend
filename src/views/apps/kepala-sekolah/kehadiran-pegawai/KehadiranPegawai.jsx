@@ -13,7 +13,7 @@ import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
 import { adalahYMD } from 'src/apps/agenda-akademik/aturanAgenda';
-import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
+import { fokusTerlepas, pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import NavigasiTanggal from 'src/apps/admin-sekolah/sesi/NavigasiTanggal';
 import { KonteksPortalSesi } from 'src/apps/admin-sekolah/sesi/konteksPortal';
@@ -58,6 +58,8 @@ const KehadiranPegawai = () => {
   const [koreksi, setKoreksi] = useState(null); // { baris, awal, kunci }
   const [pengumuman, setPengumuman] = useState('');
   const pemicu = useRef(null);
+  const judulDaftar = useRef(null);
+  const penjagaFokus = useRef(null); // tombol baris yang bisa lenyap sesudah rekap dimuat ulang
   const nomorKoreksi = useRef(0);
 
   const kueri = useQuery({ ...opsiRekap(axiosInstance, userId, tanggal), enabled: adalahYMD(tanggal) });
@@ -68,11 +70,21 @@ const KehadiranPegawai = () => {
     queryClient.removeQueries({ queryKey: ['kehadiran-pegawai', userId] });
   }, [queryClient, userId]);
 
+  // Baris yang baru dikoreksi bisa pindah keluar 10 baris pertama saat rekap baru tiba: fokus pindah ke judul daftar.
+  useEffect(() => {
+    const asal = penjagaFokus.current;
+    if (!asal) return;
+    if (asal.isConnected === false) {
+      penjagaFokus.current = null;
+      if (fokusTerlepas(document)) judulDaftar.current?.focus();
+    } else if (!kueri.isFetching) penjagaFokus.current = null;
+  }, [kueri.data, kueri.isFetching]);
+
   const catatPemicu = (elemen) => { pemicu.current = pemicu.current ?? pemicuYangDicatat(elemen); };
   const kembaliKePemicu = () => {
     const kembali = pemicu.current;
     pemicu.current = null;
-    if (kembali) setTimeout(() => pulihkanFokus(kembali), 0);
+    if (kembali) setTimeout(() => pulihkanFokus(kembali, () => judulDaftar.current), 0);
   };
 
   const bukaKoreksi = (baris, awal, elemen) => {
@@ -92,8 +104,9 @@ const KehadiranPegawai = () => {
   const barisDaftar = koreksiHariIni
     ? (aktif.data?.daftar ?? []).map((p) => ({ pegawai_id: p.pegawai_id, nama: p.nama, jabatan: p.jabatan ?? '-' }))
     : daftar;
-  // Daftar tanpa rekap tidak punya kategori dan status: hanya pencarian yang berlaku.
-  const tersaring = saringRekap(barisDaftar, koreksiHariIni ? { cari } : { kategori, status, cari });
+  // Daftar tanpa rekap tidak punya kategori dan status: saringan itu dikosongkan, hanya pencarian yang berlaku.
+  if (koreksiHariIni && (kategori || status)) { setKategori(''); setStatus(''); }
+  const tersaring = saringRekap(barisDaftar, { kategori, status, cari });
   const semuaLibur = daftar.length > 0 && daftar.every((b) => b.status === 'LIBUR');
   const urutan = urutPegawai(tersaring);
   const tampil = semuaBaris ? urutan : urutan.slice(0, BARIS_AWAL);
@@ -144,7 +157,7 @@ const KehadiranPegawai = () => {
 
         <section className="kt pg-main" aria-label="Daftar pegawai">
           <div className="pg-th">
-            <div className="pg-tt"><h2>Daftar pegawai</h2><span className="pg-cn" role="status">{belumDicatat && barisDaftar.length === 0 ? '' : `${tersaring.length} dari ${barisDaftar.length} pegawai`}</span></div>
+            <div className="pg-tt"><h2 ref={judulDaftar} tabIndex={-1}>Daftar pegawai</h2><span className="pg-cn" role="status">{belumDicatat && barisDaftar.length === 0 ? '' : `${tersaring.length} dari ${barisDaftar.length} pegawai`}</span></div>
             {koreksiHariIni && (
               <div className="kx-nt" role="status">
                 <Ikon nama="info" />
@@ -259,7 +272,10 @@ const KehadiranPegawai = () => {
             setPengumuman(`Koreksi untuk ${koreksi.baris.nama} tersimpan dan pegawai diberi tahu.`);
             setKoreksi(null);
             // Bila dibuka dari dialog riwayat, fokus kembali ke dialog itu (dikelola MUI), bukan ke baris di belakangnya.
-            if (!riwayat) kembaliKePemicu();
+            if (!riwayat) {
+              penjagaFokus.current = pemicu.current;
+              kembaliKePemicu();
+            }
           }}
         />
       )}

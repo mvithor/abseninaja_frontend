@@ -87,7 +87,7 @@ const DialogKoreksi = ({
         <IsianTanggalString
           id="koreksi-tanggal"
           nilai={tanggal}
-          onChange={setTanggal}
+          onChange={(v) => { setTanggal(v); setGalat((g) => ({ ...g, tanggal: undefined })); }}
           minDate={batas ? ymdKeTanggal(batas) : undefined}
           maxDate={ymdKeTanggal(hariIni)}
           disabled={mengirim}

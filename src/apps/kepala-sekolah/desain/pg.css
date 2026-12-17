@@ -31,7 +31,7 @@
 .kp .pg-main .kg-t{border:0;border-top:1px solid var(--gr);border-radius:0}
 .kp .pg-main .kh-ft{padding:16px 24px 20px;margin:0;border-top:1px solid var(--garis-halus,var(--garis-halus))}
 .kp .pg-main .kx-ok{padding:40px 20px;border-top:1px solid var(--gr)}
-.kp .pg-sk{padding:0 24px 16px;border-top:1px solid var(--gr)}
+.kp .pg-sk{padding:16px 24px;border-top:1px solid var(--gr)}
 .kp .pg-ac{display:inline-flex;gap:4px;justify-content:flex-end}
 .kp .pg-ac .ib{min-width:40px;min-height:40px}
 .kp .pg-per{margin-top:20px;max-width:100%;overflow-x:auto}
@@ -63,6 +63,7 @@
   .kp .pg-nav .kg-dd{flex:1;min-width:0}
   .kp .pg-in3{gap:20px}
   .kp .pg-th{padding:20px 16px 16px}
+  .kp .pg-sk{padding:16px}
   .kp .pg-q{flex-basis:100%}
   .kp .pg-dk{flex:1 1 100%}
   .kp .pg-main .kh-ft{padding:14px 16px 18px}

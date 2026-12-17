@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { batasKoreksi, pesanBatasKoreksi } from './presensiMulai.js';
 import { hariIniDiZona, validasiKoreksi } from './aturanPresensi.js';
-import { opsiRekap } from './kueriPresensi.js';
+import { opsiRekap, opsiTerlambat } from './kueriPresensi.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 
 const ZONA = 'Asia/Jakarta';
@@ -138,6 +138,15 @@ describe('dialog koreksi', () => {
     assert.equal(d.tanggal().helperText, pesan);
   });
 
+  it('galat tanggal dari Simpan hilang begitu tanggal dibetulkan', async () => {
+    const d = pasangDialog({ presensiMulai: '2026-01-05', awal: { tanggal: '2026-01-04' } });
+    await d.simpan();
+    assert.equal(d.tanggal().error, true);
+    d.tanggal().onChange('2026-01-05');
+    assert.equal(d.tanggal().helperText, undefined);
+    assert.equal(d.tanggal().error, false);
+  });
+
   it('409 SEBELUM_PRESENSI_MULAI: msg server tampil, rekap dimuat ulang, dan batas ikut baru', async () => {
     const qc = klienKueri();
     let ambil = 0;
@@ -193,10 +202,11 @@ const jawab = (data, ekstra) => ({
   data, isPending: false, isError: false, isFetching: false, refetch: () => {}, ...ekstra,
 });
 
-function pasangHalaman({ rekap, aktif = jawab({ daftar: PEGAWAI }), queryClient = klienKueri() }) {
+function pasangHalaman({ rekap, aktif = jawab({ daftar: PEGAWAI }), queryClient = klienKueri(), navigate } = {}) {
   const diminta = [];
   const uji = {
     queryClient,
+    navigate,
     state: { user: { userId: 7 } },
     useQuery: (opsi) => {
       if (opsi.queryKey[2] !== 'terlambat') return typeof rekap === 'function' ? rekap() : rekap;
@@ -295,6 +305,94 @@ describe('Kehadiran Pegawai: sekolah belum punya presensi', () => {
     assert.ok(teks.includes('Belum ada pegawai aktif.'));
     assert.ok(teks.includes(BELUM_ADA) && !teks.includes(TERSEDIA));
     kosong.bongkar();
+  });
+
+  it('saringan status dan kategori dari tanggal lain atau dari ubin tidak menyisa di daftar tanpa rekap', () => {
+    const h = pasangHalaman({ rekap: baru() });
+    cariNama(h.pohon(), 'NavigasiTanggal').props.onUbah('2026-01-05');
+    cariNama(h.pohon(), 'RingkasanPegawai').props.onStatus('BELUM_PRESENSI');
+    cariSemua(h.pohon(), (el) => el.props.id === 'saring-kategori')[0].props.onPilih('Guru');
+    cariNama(h.pohon(), 'NavigasiTanggal').props.onUbah(null);
+
+    const tanpaSaringan = () => {
+      const pohon = h.pohon();
+      assert.equal(cariNama(pohon, 'RingkasanPegawai').props.status, '');
+      assert.equal(cariNama(pohon, 'TabelPegawai').props.daftar.length, 2);
+      assert.ok(!teksPohon(pohon).includes('Atur ulang'));
+    };
+    tanpaSaringan();
+    cariNama(h.pohon(), 'RingkasanPegawai').props.onStatus('BELUM_PRESENSI');
+    tanpaSaringan();
+
+    // Pencarian tetap berlaku dan memunculkan "Atur ulang".
+    cariSemua(h.pohon(), (el) => el.props.id === 'cari-pegawai')[0].props.onChange({ target: { value: 'ayu' } });
+    assert.equal(cariNama(h.pohon(), 'TabelPegawai').props.daftar.length, 1);
+    assert.ok(teksPohon(h.pohon()).includes('Atur ulang'));
+    h.bongkar();
+  });
+
+  it('403 pada daftar pegawai aktif mengalihkan ke halaman terlarang', async () => {
+    const klien = { get: async () => { throw Object.assign(new Error('403'), { response: { status: 403, data: {} } }); } };
+    const galat = await opsiTerlambat(klien, 7).queryFn().then(() => null, (e) => e);
+    const tujuan = [];
+    const h = pasangHalaman({
+      rekap: baru(),
+      aktif: jawab(undefined, { isError: true, error: galat }),
+      navigate: (...a) => tujuan.push(a),
+    });
+    h.pohon();
+    assert.deepEqual(tujuan, [['/forbidden', { replace: true }]]);
+    h.bongkar();
+  });
+
+  describe('fokus sesudah koreksi bila baris pemicu lenyap', () => {
+    afterEach(() => { delete globalThis.document; });
+    const tombol = () => {
+      const el = { tagName: 'BUTTON', isConnected: true, fokus: 0, closest: () => null };
+      el.focus = () => { el.fokus += 1; };
+      return el;
+    };
+    const tunggu = () => new Promise((r) => { setTimeout(r, 5); });
+    const siapkan = () => {
+      const body = { tagName: 'BODY' };
+      globalThis.document = { body, activeElement: body };
+      const keadaan = { rekap: baru() };
+      const h = pasangHalaman({ rekap: () => keadaan.rekap });
+      const judul = tombol();
+      const h2 = cariNama(h.pohon(), 'h2');
+      assert.equal(h2.props.tabIndex, -1);
+      h2.props.ref.current = judul;
+      const asal = tombol();
+      const tabel = cariNama(h.pohon(), 'TabelPegawai').props;
+      tabel.onKoreksi(tabel.daftar[0], asal);
+      return { h, keadaan, judul, asal };
+    };
+
+    it('kembali ke tombol baris, lalu ke judul daftar saat rekap baru melepas barisnya', async () => {
+      const { h, keadaan, judul, asal } = siapkan();
+      cariNama(h.pohon(), 'DialogKoreksi').props.onBerhasil();
+      keadaan.rekap = { ...keadaan.rekap, isFetching: true };
+      h.pohon();
+      await tunggu();
+      assert.equal(asal.fokus, 1);
+      assert.equal(judul.fokus, 0);
+
+      asal.isConnected = false;
+      keadaan.rekap = jawab(rekapData({ presensi_mulai: HARI_INI }));
+      h.pohon();
+      assert.equal(judul.fokus, 1);
+      h.bongkar();
+    });
+
+    it('baris yang sudah lenyap saat fokus dipulihkan: judul daftar', async () => {
+      const { h, judul, asal } = siapkan();
+      cariNama(h.pohon(), 'DialogKoreksi').props.onBerhasil();
+      asal.isConnected = false;
+      await tunggu();
+      assert.equal(asal.fokus, 0);
+      assert.equal(judul.fokus, 1);
+      h.bongkar();
+    });
   });
 
   it('sesudah koreksi berhasil: rekap dimuat ulang dan layar kembali normal tanpa muat ulang halaman', async () => {
