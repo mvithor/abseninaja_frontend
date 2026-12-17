@@ -72,7 +72,7 @@ const DialogAturUlangSandi = ({ terbuka, sasaran, jalur, onTutup, onBerhasil, ch
   return (
     <Dialog open={terbuka} onClose={tutup} maxWidth="sm" fullWidth>
       <DialogTitle>Atur Ulang Sandi</DialogTitle>
-      <Box component="form" onSubmit={kirim} noValidate>
+      <Box component="form" onSubmit={kirim} noValidate sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <DialogContent>
           {children}
           {sasaran && (

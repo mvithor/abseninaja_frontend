@@ -53,7 +53,7 @@ const DialogUbahPengguna = ({ sasaran, onTutup, onBerhasil }) => {
   return (
     <Dialog open={Boolean(sasaran)} onClose={tutup} maxWidth="sm" fullWidth>
       <DialogTitle>Ubah Pengguna</DialogTitle>
-      <Box component="form" onSubmit={kirim} noValidate>
+      <Box component="form" onSubmit={kirim} noValidate sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <DialogContent>
           {galat && <Alert severity="error" sx={{ mb: 1 }}>{galat}</Alert>}
           <CustomFormLabel htmlFor="ubah-pengguna-nama" sx={{ mt: 0 }}>Nama</CustomFormLabel>
