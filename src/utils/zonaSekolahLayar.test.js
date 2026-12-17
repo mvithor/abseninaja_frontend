@@ -354,6 +354,7 @@ function rangkai(kunci, prop, awal = {}) {
   };
   return {
     data: () => data,
+    diForm: (nama, i) => pembungkus(nama, i).value, // nilai yang dipegang form, bukan draf pembungkus
     jumlah: (nama) => semua(h.layar.render(props()), nama).length,
     pemilih,
     ketik(nama, i, nilai) { pemilih(nama, i).onChange(nilai); return pemilih(nama, i).value; },
@@ -443,4 +444,119 @@ describe('PPDB: mengetik tanggal digit demi digit tidak diubah atau dikosongkan'
     assert.equal(form.ketik('PemilihTanggalDayjs', 0, null), null);
     assert.equal(pesan.at(-1), '');
   });
+});
+
+// Dialog pemilih MUI seperti terlihat di peramban (desktop dan layar sentuh): pilihan di dialog terbit dengan source 'view';
+// Batal menerbitkan nilai saat pemilih DIPASANG (`terpasang`, kosong pada form ubah) dengan source 'view', bila berbeda dari
+// nilai yang tampil; OK, Escape, dan klik di luar hanya menutup. Papan ketik terbit dengan source 'unknown'.
+function tiruDialog(form, nama, i, terpasang = null) {
+  const p = () => form.pemilih(nama, i);
+  const klik = (teks) => p().slotProps.actionBar?.onClickCapture?.({ target: { closest: () => ({ textContent: teks }) } });
+  const tutup = () => p().onClose?.();
+  return {
+    nilai: () => cap(p().value),
+    pilih: (v) => p().onChange(v, { source: 'view' }),
+    ketik: (v) => p().onChange(v, { source: 'unknown' }),
+    batal() {
+      klik('Batal');
+      if (p().value !== terpasang) p().onChange(terpasang, { source: 'view' });
+      tutup();
+    },
+    oke() { klik('OK'); tutup(); },
+    tutup,
+  };
+}
+
+describe('PPDB: dialog pemilih, Batal tidak mengubah apa pun', () => {
+  // Data tersimpan: 15 Jan 2027 08.30 WIT.
+  const SIMPAN = '2027-01-14T23:30:00.000Z';
+  const terisi = { open_at: SIMPAN, close_at: SIMPAN };
+  const PEMILIH = [['PemilihTanggalDayjs', '2027-01-15 00:00', '2027-01-20 00:00'], ['PemilihJamDayjs', '2027-01-15 08:30', '2027-01-15 10:00']];
+
+  function siapkan(nama) {
+    const form = rangkai('periodeEdit', 'periodData', terisi);
+    const pesan = [];
+    form.pemilih(nama, 0).inputRef.current = { setCustomValidity: (teks) => pesan.push(teks) };
+    return { form, pesan, dialog: tiruDialog(form, nama, 0) };
+  }
+  const bersih = (pesan, dialog) => { dialog.nilai(); assert.equal(pesan.at(-1) ?? '', ''); };
+
+  for (const [nama, tersimpan, lain] of PEMILIH) {
+    it(`${nama}: Batal tanpa memilih kembali ke nilai form`, () => {
+      const { form, pesan, dialog } = siapkan(nama);
+      dialog.batal();
+      assert.equal(dialog.nilai(), tersimpan);
+      assert.deepEqual(form.data(), { status: 'DRAFT', ...terisi });
+      bersih(pesan, dialog);
+    });
+
+    it(`${nama}: pilihan di dialog tampil, tetapi Batal membuangnya`, () => {
+      const { form, pesan, dialog } = siapkan(nama);
+      dialog.pilih(dayjs(lain));
+      assert.equal(dialog.nilai(), lain);
+      assert.deepEqual(form.data(), { status: 'DRAFT', ...terisi }, 'form berubah sebelum dialog ditutup');
+      dialog.batal();
+      assert.equal(dialog.nilai(), tersimpan);
+      assert.deepEqual(form.data(), { status: 'DRAFT', ...terisi });
+      bersih(pesan, dialog);
+    });
+
+    for (const cara of ['oke', 'tutup']) {
+      it(`${nama}: pilihan diteruskan ke form saat ${cara}`, () => {
+        const { form, dialog } = siapkan(nama);
+        dialog.pilih(dayjs(lain));
+        dialog[cara]();
+        assert.equal(dialog.nilai(), lain);
+        assert.notEqual(form.data().open_at, SIMPAN);
+        // Batal pada pembukaan berikutnya tidak mengingat Batal atau pilihan sebelumnya.
+        const sesudah = form.data().open_at;
+        dialog.batal();
+        assert.equal(form.data().open_at, sesudah);
+        assert.equal(dialog.nilai(), lain);
+      });
+    }
+
+    it(`${nama}: isian dihapus lewat papan ketik tetap ditahan, lalu Batal mengembalikan nilai form`, () => {
+      const { form, pesan, dialog } = siapkan(nama);
+      dialog.ketik(null);
+      assert.equal(dialog.nilai(), null);
+      assert.match(pesan.at(-1), /belum/);
+      dialog.batal();
+      assert.equal(dialog.nilai(), tersimpan);
+      assert.deepEqual(form.data(), { status: 'DRAFT', ...terisi });
+      bersih(pesan, dialog);
+    });
+
+    it(`${nama}: ketikan saat dialog terbuka tidak ditimpa pilihan dialog saat ditutup`, () => {
+      const { form, dialog } = siapkan(nama);
+      dialog.pilih(dayjs(lain));
+      dialog.ketik(dayjs('2027-03-03T11:00'));
+      const sesudah = form.data().open_at;
+      dialog.tutup();
+      assert.equal(form.data().open_at, sesudah);
+    });
+  }
+});
+
+describe('PPDB: tahun sebelum 1900 belum sah', () => {
+  for (const [kunci, berkas, prop] of FORM_PPDB) {
+    it(`${berkas}: 0202 dan 1899 ditahan, 1900 diteruskan`, () => {
+      const jumlah = rangkai(kunci, prop).jumlah('PemilihTanggalDayjs');
+      for (let i = 0; i < jumlah; i += 1) {
+        const form = rangkai(kunci, prop);
+        const pesan = [];
+        form.pemilih('PemilihTanggalDayjs', i).inputRef.current = { setCustomValidity: (teks) => pesan.push(teks) };
+        const sebelum = cap(form.diForm('PemilihTanggalDayjs', i));
+        for (const tahun of ['0202', '1899']) {
+          const nilai = terbit(tahun);
+          assert.equal(form.ketik('PemilihTanggalDayjs', i, nilai), nilai);
+          assert.equal(cap(form.diForm('PemilihTanggalDayjs', i)), sebelum, `tanggal ke-${i + 1}, tahun ${tahun} terkirim ke form`);
+          assert.match(pesan.at(-1), /belum/);
+        }
+        form.ketik('PemilihTanggalDayjs', i, terbit('1900'));
+        assert.equal(cap(form.diForm('PemilihTanggalDayjs', i)), '1900-01-15 00:00');
+        assert.equal(pesan.at(-1), '');
+      }
+    });
+  }
 });
