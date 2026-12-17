@@ -123,6 +123,54 @@ describe('A: akses dicabut pada riwayat', () => {
     }
   });
 
+  // Muat ulang di latar dibatalkan oleh "Muat lebih banyak"; jawabannya tetap datang belakangan.
+  const bersaing = async () => {
+    const antre = [];
+    let tahan = false;
+    const r = riwayat((p) => (tahan
+      ? new Promise((selesai, tolak) => { antre.push({ selesai, tolak }); })
+      : halaman([butir(['u1'])], p.cursor ? null : 'k2')));
+    await r.tunggu();
+    tahan = true;
+    r.client.refetchQueries();
+    await r.tunggu();
+    r.tombol('Muat lebih banyak')[0].props.onClick();
+    await r.tunggu();
+    assert.equal(antre.length, 2);
+    return { r, latar: antre[0], lanjut: antre[1] };
+  };
+  const cache = (r) => r.client.getQueryCache().getAll()[0].state;
+
+  it('403 dari muat ulang yang dibatalkan tidak menghapus galat dan "Coba lagi"', async () => {
+    const { r, latar, lanjut } = await bersaing();
+    try {
+      lanjut.tolak(galat(403));
+      await r.tunggu();
+      assert.match(r.pesanGalat(), /tidak memiliki akses/);
+      const sebelum = cache(r);
+      latar.tolak(galat(403));
+      await r.tunggu();
+      assert.equal(cache(r), sebelum);
+      assert.match(r.pesanGalat() ?? '', /tidak memiliki akses/);
+    } finally {
+      r.tutup();
+    }
+  });
+
+  it('403 dari muat ulang yang dibatalkan tidak membuang daftar yang masih dimuat', async () => {
+    const { r, latar, lanjut } = await bersaing();
+    try {
+      latar.tolak(galat(403));
+      await r.tunggu();
+      assert.equal(r.baris().length, 1);
+      lanjut.selesai(halaman([butir(['u2'])]));
+      await r.tunggu();
+      assert.equal(r.baris().length, 2);
+    } finally {
+      r.tutup();
+    }
+  });
+
   it('layar yang dibuka lagi tidak memakai daftar dari cache', async () => {
     const pertama = riwayat(dua({}));
     await pertama.tunggu();
@@ -155,19 +203,21 @@ describe('C: jurnal yang sama tidak tampil dua kali', () => {
     }
   });
 
-  it('butir yang tumpang tindih sebagian hanya membawa jurnal yang belum tampil', async () => {
+  it('butir yang membawa jurnal baru tampil utuh: materi cocok dengan yang dibuka, kunci tetap unik', async () => {
     const pindah = [];
     const r = riwayat((p) => (p.cursor
-      ? halaman([butir(['u2', 'u3']), butir(['u1', 'u2'])])
-      : halaman([butir(['u1', 'u2'])], 'k2')));
+      ? halaman([butir(['u1', 'u2']), butir(['u2', 'u1'])])
+      : halaman([butir(['u1'])], 'k2')));
     try {
       globalThis.__uji.navigate = (ke) => pindah.push(ke);
       await r.tunggu();
       r.tombol('Muat lebih banyak')[0].props.onClick();
       await r.tunggu();
-      assert.deepEqual(r.baris().map((b) => b.key), ['u1', 'u3']);
+      assert.equal(r.baris().length, 2);
+      assert.equal(new Set(r.baris().map((b) => b.key)).size, 2);
+      assert.match(teksPohon(r.baris()[1]), /Materi u1\+u2/);
       r.tombol('Buka')[1].props.onClick();
-      assert.deepEqual(pindah, ['/dashboard/guru-sekolah/isi-absensi?jurnal=u3']);
+      assert.deepEqual(pindah, ['/dashboard/guru-sekolah/isi-absensi?jurnal=u1,u2']);
     } finally {
       r.tutup();
     }

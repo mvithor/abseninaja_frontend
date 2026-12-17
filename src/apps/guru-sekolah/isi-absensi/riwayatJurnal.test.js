@@ -50,7 +50,7 @@ function daftarHidup(jawab) {
   };
   const ambil = async (pageParam) => {
     try {
-      keadaan.pages.push(await opsi.queryFn({ pageParam }));
+      keadaan.pages.push(await opsi.queryFn({ pageParam, signal: new AbortController().signal }));
       keadaan.error = null;
     } catch (error) {
       keadaan.error = error;

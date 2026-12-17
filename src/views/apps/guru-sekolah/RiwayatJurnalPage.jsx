@@ -38,9 +38,10 @@ const RiwayatJurnalPage = () => {
   const kunci = ['guru-riwayat-jurnal', userId];
   const riwayat = useInfiniteQuery({
     queryKey: kunci,
-    queryFn: ({ pageParam }) => api.riwayat(pageParam, { sesiMasihSama: rekamSesi() }).catch((galatMuat) => {
-      // Akses dicabut: daftar yang sudah dimuat dibuang, bukan hanya disembunyikan.
-      if (uraiGalat(galatMuat).jenis === 'akses') klien.setQueryData(kunci, (lama) => lama && { pages: [], pageParams: [] });
+    queryFn: ({ pageParam, signal }) => api.riwayat(pageParam, { sesiMasihSama: rekamSesi() }).catch((galatMuat) => {
+      // Akses dicabut: daftar yang sudah dimuat dibuang, bukan hanya disembunyikan. Jawaban permintaan yang sudah
+      // dibatalkan diabaikan: menulis cache darinya menghapus galat yang sedang tampil beserta "Coba lagi".
+      if (!signal.aborted && uraiGalat(galatMuat).jenis === 'akses') klien.setQueryData(kunci, (lama) => lama && { pages: [], pageParams: [] });
       throw galatMuat;
     }),
     // Daftar tidak disimpan sesudah layar ditinggalkan: hak baca dapat sudah berubah saat dibuka lagi.
@@ -73,7 +74,7 @@ const RiwayatJurnalPage = () => {
       <KartuGuru id="gr-riw" ikon="book" judul="Jurnal tersimpan" sub="Semester berjalan, dari yang terbaru">
         <ul className="gr-jd">
           {baris.map((b) => (
-            <li key={b.jurnal_ids[0]}>
+            <li key={b.jurnal_ids.join(',')}>
               <span className="tm"><b>{titikJam(jamMenit(b.jam_mulai)) ?? '-'}</b><small>{`sampai ${titikJam(jamMenit(b.jam_selesai)) ?? '-'}`}</small></span>
               <span className="nm">
                 <b>{`${b.mapel || '-'} · ${b.kelas || '-'}`}</b>

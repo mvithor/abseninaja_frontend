@@ -7,15 +7,16 @@ const jamUrut = (a, b) => String(a.jam_mulai).localeCompare(String(b.jam_mulai))
 export const jamMenit = (nilai) => (/^\d\d:\d\d/.test(nilai ?? '') ? nilai.slice(0, 5) : null);
 
 /**
- * Butir semua halaman riwayat tanpa jurnal ganda: jadwal yang dipindah di antara dua permintaan dapat muncul lagi sesudah
- * kursor. Jurnal yang sudah tampil dibuang menurut id; butir tanpa sisa id ikut dibuang.
+ * Butir semua halaman riwayat: jadwal yang dipindah di antara dua permintaan dapat muncul lagi sesudah kursor. Butir yang
+ * seluruh id jurnalnya sudah tampil dibuang. Butir yang masih membawa id baru dibiarkan utuh, supaya ringkasan materinya
+ * cocok dengan jurnal yang dibuka.
  */
 export function gabungButir(halaman) {
   const sudah = new Set();
-  return halaman.flatMap((h) => h?.data ?? []).flatMap((butir) => {
-    const ids = butir.jurnal_ids.filter((id) => !sudah.has(id));
-    ids.forEach((id) => sudah.add(id));
-    return ids.length ? [{ ...butir, jurnal_ids: ids }] : [];
+  return halaman.flatMap((h) => h?.data ?? []).filter((butir) => {
+    const adaBaru = butir.jurnal_ids.some((id) => !sudah.has(id));
+    butir.jurnal_ids.forEach((id) => sudah.add(id));
+    return adaBaru;
   });
 }
 
