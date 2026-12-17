@@ -805,3 +805,40 @@ describe('DaftarJamKerja: hapus', () => {
     s.layar.bongkar();
   });
 });
+
+describe('jam buka Masuk di Presensi Hari Ini', () => {
+  const TERKUNCI = { boleh_masuk: false, masuk_dibuka_pukul: '06:00', waktu_server: '2026-12-12T05:00:00+07:00' };
+  const kueri = (data) => ({ isPending: false, isError: false, data });
+
+  it('boleh_masuk false: tombol nonaktif dan jam buka tampil; tanpa bidang: aktif', () => {
+    const s = pasang(m.hariIni.default, { kueri: kueri(hariIni(TERKUNCI)) });
+    const pohon = s.pohon();
+    assert.equal(adalahDisabled(tombolUtama(pohon)), true);
+    assert.match(teksPohon(pohon), /Presensi masuk dibuka pukul 06\.00\./);
+    assert.doesNotMatch(teksPohon(pohon), /Tekan Masuk saat tiba/);
+    s.layar.bongkar();
+    for (const data of [hariIni({ ...TERKUNCI, boleh_masuk: true }), hariIni()]) {
+      const t = pasang(m.hariIni.default, { kueri: kueri(data) });
+      assert.equal(adalahDisabled(tombolUtama(t.pohon())), false);
+      assert.match(teksPohon(t.pohon()), /Tekan Masuk saat tiba di sekolah\./);
+      t.layar.bongkar();
+    }
+  });
+
+  it('409 BELUM_WAKTU_MASUK: pesan server, satu pemuatan ulang, tanpa kirim ulang', async () => {
+    const msg = 'Presensi masuk dibuka pukul 06.00.';
+    const s = pasang(m.hariIni.default, {
+      kueri: kueri(hariIni()),
+      jawab: () => galatHttp(409, { msg, kode: 'BELUM_WAKTU_MASUK', rincian: { masuk_dibuka_pukul: '06:00' } }),
+    });
+    let diambilUlang = 0;
+    const asli = s.qc.invalidateQueries.bind(s.qc);
+    s.qc.invalidateQueries = (...a) => { diambilUlang += 1; return asli(...a); };
+    await tombolUtama(s.pohon()).props.onClick();
+    await tunggu();
+    assert.match(teksPohon(s.pohon()), /Presensi masuk dibuka pukul 06\.00\./);
+    assert.equal(diambilUlang, 1);
+    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
+    s.layar.bongkar();
+  });
+});

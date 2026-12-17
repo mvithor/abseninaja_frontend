@@ -15,7 +15,7 @@ import { rekamSesi } from 'src/utils/cacheSesi';
 import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
-  PESAN_FITUR_MATI, aturanPulang, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
+  PESAN_FITUR_MATI, aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
   kendaliHariIni, labelLokasi, labelZona, tanpaLokasiSekolah,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
@@ -66,7 +66,10 @@ const PresensiHariIni = () => {
   const terkunci = sibuk || sisaDetik > 0;
   const tombolPulang = kendali.tombol === 'PULANG';
   const belumBolehPulang = tombolPulang && !aturanPulang(data, zona).boleh;
-  const keterangan = (tombolPulang && catatanPulang(data, ':', zona)) || kendali.keterangan;
+  const tombolMasuk = kendali.tombol === 'MASUK';
+  const belumBolehMasuk = tombolMasuk && !aturanMasuk(data, zona).boleh;
+  const belumBoleh = belumBolehPulang || belumBolehMasuk;
+  const keterangan = (tombolPulang && catatanPulang(data, ':', zona)) || (tombolMasuk && catatanMasuk(data, zona)) || kendali.keterangan;
 
   const segarkan = () => queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
 
@@ -170,8 +173,8 @@ const PresensiHariIni = () => {
               size="large"
               disableElevation
               onClick={() => tekan(kendali.tombol)}
-              disabled={terkunci || belumBolehPulang}
-              aria-disabled={terkunci || belumBolehPulang}
+              disabled={terkunci || belumBoleh}
+              aria-disabled={terkunci || belumBoleh}
               aria-busy={sibuk}
               startIcon={sibuk
                 ? <CircularProgress size={22} color="inherit" aria-hidden="true" />

@@ -250,6 +250,33 @@ export function waktuKeIso(ymd, hm, zona) {
 
 const POLA_AKHIRAN_ZONA = /(Z|[+-]\d{2}:?\d{2})$/;
 
+/** Milidetik dari `waktu_server` (bukan jam perangkat) ke jam sekolah `rencana` pada `data.tanggal`; NaN bila tidak diketahui. */
+function sisaMenuju(data, rencana, detik, zonaSekolah) {
+  const waktu = data?.waktu_server;
+  const sekarang = typeof waktu === 'string' && POLA_AKHIRAN_ZONA.test(waktu) ? Date.parse(waktu) : NaN;
+  const tujuan = rencana ? waktuKeIso(data.tanggal, rencana, data.zona || zonaSekolah || 'Asia/Jakarta')?.ms : undefined;
+  return tujuan + detik * 1000 - sekarang;
+}
+
+/**
+ * Tombol Masuk menurut server: hanya `boleh_masuk: false` yang mengunci; server tanpa bidang itu dianggap boleh.
+ * `sudahJam`: jam buka (`masuk_dibuka_pukul`) sudah lewat menurut server. `tungguMs`: sisa waktu untuk satu pemuatan
+ * ulang selagi terkunci, null bila tidak diketahui atau tidak perlu.
+ */
+export function aturanMasuk(data, zonaSekolah) {
+  const boleh = data?.boleh_masuk !== false;
+  const sisa = sisaMenuju(data, jamRencana(data?.masuk_dibuka_pukul), 0, zonaSekolah);
+  return { boleh, sudahJam: sisa <= 0, tungguMs: !boleh && sisa > 0 && data?.keadaan === 'BISA_MASUK' ? sisa : null };
+}
+
+/** Kalimat saat tombol Masuk terkunci, jam berformat HH.mm seperti pesan server; null bila tombol boleh ditekan. */
+export function catatanMasuk(data, zonaSekolah) {
+  const { boleh, sudahJam } = aturanMasuk(data, zonaSekolah);
+  if (boleh) return null;
+  const pukul = jamRencana(data?.masuk_dibuka_pukul)?.replace(':', '.');
+  return pukul && !sudahJam ? `Presensi masuk dibuka pukul ${pukul}.` : 'Presensi masuk belum dibuka.';
+}
+
 /**
  * Tombol Pulang menurut server. `boleh_pulang` dipakai apa adanya. Server tanpa bidang itu: `jam_pulang` dibandingkan
  * `waktu_server` (bukan jam perangkat), kecuali ada izin atau sakit; tanpa keduanya tombol tersedia sesudah Masuk.
@@ -258,11 +285,8 @@ const POLA_AKHIRAN_ZONA = /(Z|[+-]\d{2}:?\d{2})$/;
  */
 export function aturanPulang(data, zonaSekolah) {
   const rencana = jamRencana(data?.jam_pulang);
-  const waktu = data?.waktu_server;
-  const sekarang = typeof waktu === 'string' && POLA_AKHIRAN_ZONA.test(waktu) ? Date.parse(waktu) : NaN;
-  const menit = rencana ? waktuKeIso(data.tanggal, rencana, data.zona || zonaSekolah || 'Asia/Jakarta')?.ms : undefined;
   const detik = rencana ? Number(data.jam_pulang.trim().slice(6, 8)) : 0;
-  const sisa = menit + detik * 1000 - sekarang; // NaN bila salah satu tidak diketahui
+  const sisa = sisaMenuju(data, rencana, detik, zonaSekolah); // NaN bila salah satu tidak diketahui
   const izin = data?.status === 'IZIN' || data?.status === 'SAKIT';
   const boleh = typeof data?.boleh_pulang === 'boolean' ? data.boleh_pulang : izin || !(sisa > 0);
   return { boleh, sudahJam: sisa <= 0, tungguMs: !boleh && sisa > 0 && data?.keadaan === 'SUDAH_MASUK' ? sisa : null };

@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BATAS_AKURASI_BURUK_M, HARI_RIWAYAT_MAKS, JEDA_BAWAAN_DETIK, adalahBadanBerlokasi, aturanPulang, badanMasuk, barisTampilan, catatanPulang,
+  BATAS_AKURASI_BURUK_M, HARI_RIWAYAT_MAKS, JEDA_BAWAAN_DETIK, adalahBadanBerlokasi, aturanMasuk, aturanPulang, badanMasuk, barisTampilan, catatanMasuk, catatanPulang,
   daftarKategori, jamDiZona, jamRencana, jamSekarangDiZona, jedaDariRetryAfter, kendaliHariIni, labelLokasi,
   labelStatus, labelTanda, nilaiRingkasan, offsetMenit, rentangBawaanRiwayat, saringRekap, tanggalDiZona,
   tanggalPendek, teksTerlambat, validasiAlasan, validasiKoreksi, validasiRentang, waktuKeIso, warnaStatus,
@@ -395,5 +395,36 @@ describe('tombol Pulang: detik jam pulang dan zona sekolah', () => {
 
   it('izin atau sakit yang sudah boleh pulang memakai kalimat layar sendiri', () => {
     assert.equal(catatanPulang(data({ status: 'IZIN', boleh_pulang: true, waktu_server: '2026-12-16T16:00:00+07:00' }), '.'), null);
+  });
+});
+
+describe('jam buka Masuk', () => {
+  const data = (lain = {}) => ({
+    tanggal: '2026-12-16', zona: 'Asia/Jakarta', keadaan: 'BISA_MASUK', boleh_masuk: false, masuk_dibuka_pukul: '06:00',
+    waktu_server: '2026-12-16T05:59:00+07:00', ...lain,
+  });
+
+  it('hanya boleh_masuk false yang mengunci; tanpa bidang (server lama) dianggap boleh', () => {
+    assert.equal(aturanMasuk(data()).boleh, false);
+    for (const isi of [data({ boleh_masuk: true }), data({ boleh_masuk: undefined }), {}, undefined]) {
+      assert.equal(aturanMasuk(isi).boleh, true);
+      assert.equal(catatanMasuk(isi), null);
+    }
+  });
+
+  it('sisa waktu dari waktu server di zona sekolah; tidak ditebak tanpa bahan', () => {
+    assert.equal(aturanMasuk(data()).tungguMs, 60000);
+    assert.equal(aturanMasuk(data({ zona: undefined, waktu_server: '2026-12-15T20:59:00Z' }), 'Asia/Jayapura').tungguMs, 60000);
+    for (const lain of [{ waktu_server: undefined }, { masuk_dibuka_pukul: null }, { keadaan: 'LIBUR' },
+      { waktu_server: '2026-12-16T06:00:00+07:00' }, { boleh_masuk: true }]) {
+      assert.equal(aturanMasuk(data(lain)).tungguMs, null, JSON.stringify(lain));
+    }
+  });
+
+  it('kalimat: HH.mm; tanpa jam atau jam sudah lewat cukup "belum dibuka"', () => {
+    assert.equal(catatanMasuk(data()), 'Presensi masuk dibuka pukul 06.00.');
+    assert.equal(catatanMasuk(data({ waktu_server: undefined })), 'Presensi masuk dibuka pukul 06.00.');
+    assert.equal(catatanMasuk(data({ masuk_dibuka_pukul: null })), 'Presensi masuk belum dibuka.');
+    assert.equal(catatanMasuk(data({ waktu_server: '2026-12-16T06:00:01+07:00' })), 'Presensi masuk belum dibuka.');
   });
 });

@@ -1,14 +1,16 @@
-// Tombol Pulang aktif sendiri: satu pemuatan ulang hari ini saat jam pulang tiba menurut waktu server, bukan polling.
+// Tombol Masuk dan Pulang aktif sendiri: satu pemuatan ulang hari ini saat jam buka Masuk atau jam pulang tiba menurut
+// waktu server, bukan polling.
 // Jam perangkat hanya menentukan KAPAN memuat ulang (umur jawaban di cache); boleh tidaknya tetap dari jawaban server.
 // Tidak dijadwalkan bila selisihnya lebih dari sehari, atau bila jawaban baru membawa jam server yang tidak maju
 // (cache perantara atau jam server macet).
 import { useEffect, useRef } from 'react';
-import { aturanPulang } from './aturanPresensi.js';
+import { aturanMasuk, aturanPulang } from './aturanPresensi.js';
 
 const SEHARI_MS = 24 * 60 * 60 * 1000;
 
 export default function useMuatSaatJamPulang({ data, dataUpdatedAt, refetch }, zonaSekolah) {
-  const { tungguMs } = aturanPulang(data, zonaSekolah);
+  // Keduanya tidak pernah berisi bersamaan: Masuk hanya saat BISA_MASUK, Pulang hanya saat SUDAH_MASUK.
+  const tungguMs = aturanMasuk(data, zonaSekolah).tungguMs ?? aturanPulang(data, zonaSekolah).tungguMs;
   const jamServer = Date.parse(data?.waktu_server);
   const muat = useRef(refetch);
   muat.current = refetch;
