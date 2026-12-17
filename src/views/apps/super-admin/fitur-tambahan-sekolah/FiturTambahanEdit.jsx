@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -29,6 +29,22 @@ const FiturTambahanEdit = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [suksesMenetap, setSuksesMenetap] = useState(false);
+  // Satu pewaktu per jenis pesan: pesan atau aksi baru membatalkan pewaktu lama supaya pesan baru tidak dihapus olehnya.
+  const pewaktuSukses = useRef(null);
+  const pewaktuGalat = useRef(null);
+
+  const tampilkanSukses = (teks, menetap = false) => {
+    clearTimeout(pewaktuSukses.current);
+    setSuccess(teks);
+    setSuksesMenetap(menetap);
+    if (teks && !menetap) pewaktuSukses.current = setTimeout(() => setSuccess(""), 3000);
+  };
+  const tampilkanGalat = (teks) => {
+    clearTimeout(pewaktuGalat.current);
+    setError(teks);
+    if (teks) pewaktuGalat.current = setTimeout(() => setError(""), 4000);
+  };
   const [togglingKey, setTogglingKey] = useState(null);
   // Deaktivasi dua tahap: null = tidak ada dialog terbuka. Kalau backend
   // balas peringatan:true (preview dampak tanpa eksekusi), state ini diisi
@@ -95,8 +111,8 @@ const FiturTambahanEdit = () => {
 
       setTogglingKey(null);
       setConfirmDialog(null);
-      setSuccess(response.msg || "Fitur berhasil diperbarui");
-      setTimeout(() => setSuccess(""), 3000);
+      // `kurang` (presensi pegawai menyala sebelum lengkap): msg berisi langkah lanjutan, jadi tidak hilang sendiri.
+      tampilkanSukses(response.msg || "Fitur berhasil diperbarui", response.kurang?.length > 0);
       queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", safeId] });
     },
     onError: (err) => {
@@ -111,21 +127,27 @@ const FiturTambahanEdit = () => {
           ? `Nonaktifkan dulu: ${data.blocking_dependents.join(', ')}`
           : null,
       ].filter(Boolean);
-      setError(parts.join(' — ') || "Terjadi kesalahan saat memperbarui fitur");
-      setTimeout(() => setError(""), 4000);
+      tampilkanGalat(parts.join(' — ') || "Terjadi kesalahan saat memperbarui fitur");
     },
   });
 
   // Aktivasi maupun deaktivasi sama-sama mulai dengan confirm:false —
   // backend yang menentukan apakah itu langsung dieksekusi (aktivasi) atau
   // baru preview dampak (deaktivasi). Tidak perlu percabangan di FE.
+  const bersihkanPesan = () => {
+    tampilkanSukses("");
+    tampilkanGalat("");
+  };
+
   const handleToggle = (fiturKey, nextEnabled) => {
+    bersihkanPesan();
     setTogglingKey(fiturKey);
     toggleMutation.mutate({ fiturKey, enabled: nextEnabled, confirm: false });
   };
 
   const handleConfirmDeactivate = () => {
     if (!confirmDialog) return;
+    bersihkanPesan();
     setTogglingKey(confirmDialog.fiturKey);
     toggleMutation.mutate({
       fiturKey: confirmDialog.fiturKey,
@@ -147,7 +169,12 @@ const FiturTambahanEdit = () => {
   return (
     <PageContainer title="Kelola Fitur Sekolah" description="Kelola Fitur Tambahan Sekolah">
       <ParentCard title="Kelola Fitur Tambahan">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
+        <Alerts
+          error={error || (isError && queryError?.message)}
+          success={success}
+          durasiSukses={suksesMenetap ? 0 : undefined}
+          onTutupSukses={suksesMenetap ? () => tampilkanSukses("") : undefined}
+        />
         <FiturSekolahEditForm
           meta={meta}
           fiturList={fiturList}

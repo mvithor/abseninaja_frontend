@@ -1,6 +1,7 @@
 // Admin sekolah: "Pengaturan Presensi Pegawai". Hanya pengaturan (titik sekolah, radius, jam kerja). Admin TIDAK
 // melihat data kehadiran. Sakelar fitur `presensi_pegawai` diatur server, bukan dari web; halaman ini terbuka walau sakelar
-// mati supaya titik dan jam kerja dapat diisi lebih dulu.
+// mati supaya titik dan jam kerja dapat diisi lebih dulu. Sakelar boleh menyala sebelum keduanya terisi: server yang menahan
+// presensi masuk, dan menolak (409) mengosongkan titik atau menghapus jam bawaan yang sudah terisi selagi menyala.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +40,15 @@ import IsianJam from 'src/apps/presensi-pegawai/admin/IsianJam';
 import DialogJamKerja from 'src/apps/presensi-pegawai/admin/DialogJamKerja';
 
 const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Tanpa jam yang berlaku pada suatu tanggal, server menolak presensi masuk (PENGATURAN_PRESENSI_BELUM_LENGKAP).
+// `jam` null saat dialog menutup.
+const teksHapusJam = (jam, adaBawaan) => {
+  if (jam && adalahJamBawaan(jam)) return 'Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada hari di luar periode khusus.';
+  return adaBawaan
+    ? 'Periode khusus ini dihapus dan jam bawaan berlaku kembali pada tanggalnya.'
+    : 'Periode khusus ini dihapus. Tanpa jam bawaan, pegawai tidak dapat melakukan presensi masuk pada tanggal di luar periode khusus lain.';
+};
 
 const RingkasJam = ({ jam }) => (
   <Typography variant="body2" color="text.secondary">
@@ -85,8 +95,7 @@ const FormPengaturan = ({ data, userId }) => {
   const [membaca, setMembaca] = useState(false);
   const sedangKirim = useRef(false);
   const awalSebelumnya = useRef(awal);
-  // Sakelar belum diketahui: bukan mati dan bukan menyala, jadi petunjuk titik tidak menyatakan salah satunya.
-  const mati = useSelector(pilihPresensiDinyatakanMati);
+  // Sakelar belum diketahui dibaca sebagai tidak menyala: larangan mengosongkan titik hanya disebut bila pasti menyala.
   const menyala = adaFiturAktif(useSelector(pilihFiturAktif), KUNCI_FITUR_PRESENSI_PEGAWAI);
 
   const kotor = !sama(titik, awal.titik) || (awal.jam ? !sama(jam, awal.jam) : aturJam);
@@ -187,8 +196,8 @@ const FormPengaturan = ({ data, userId }) => {
         Bila titik diisi, presensi masuk dan pulang memeriksa lokasi: presensi tanpa lokasi, dengan ketelitian lokasi lebih buruk
         dari {BATAS_AKURASI_BURUK_M} meter, atau di luar area sekolah ditolak. Area sekolah mengikuti radius di sekitar titik, dan
         ketelitian lokasi ponsel ikut diperhitungkan.
-        {mati && ' Bila lintang dan bujur dikosongkan, lokasi tidak diperiksa.'}
-        {menyala && ' Selagi presensi pegawai aktif, lintang dan bujur wajib diisi.'}
+        {' Selama lintang dan bujur kosong, pegawai belum dapat melakukan presensi masuk.'}
+        {menyala && ' Selagi presensi pegawai aktif, titik yang sudah tersimpan tidak dapat dikosongkan.'}
       </Typography>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
@@ -428,9 +437,7 @@ const DaftarJamKerja = ({ userId }) => {
       <DialogKonfirmasi
         buka={Boolean(akanDihapus)}
         judul="Hapus jam kerja?"
-        isi={akanDihapus && adalahJamBawaan(akanDihapus)
-          ? 'Tanpa jam bawaan, hari di luar periode khusus tidak punya jadwal; presensi tetap diterima sebagai hadir.'
-          : 'Periode khusus ini dihapus dan jam bawaan berlaku kembali pada tanggalnya.'}
+        isi={teksHapusJam(akanDihapus, adaBawaan)}
         tombol="Hapus"
         sibuk={hapus.isPending}
         onTutup={() => { setAkanDihapus(null); kembaliKePemicu(); }}
