@@ -95,6 +95,9 @@ export default function PrivacyPolicySection() {
           <ListItem>
             <ListItemText primary="Log absensi: waktu scan masuk/pulang, status (Masuk/Terlambat/Hadir/Alpa/Izin/Sakit)" />
           </ListItem>
+          <ListItem>
+            <ListItemText primary="Data galat dan kinerja aplikasi (lihat 2.6)." />
+          </ListItem>
         </BulletList>
 
         <Typography variant="subtitle1">2.3 Dari pihak ketiga (sesuai fitur)</Typography>
@@ -104,6 +107,9 @@ export default function PrivacyPolicySection() {
           </ListItem>
           <ListItem>
             <ListItemText primary="Pengiriman notifikasi (termasuk melalui gateway WhatsApp sisi server)." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Pemantauan galat dan kinerja melalui layanan Sentry (lihat 2.6)." />
           </ListItem>
         </BulletList>
 
@@ -157,6 +163,28 @@ export default function PrivacyPolicySection() {
           </ListItem>
         </BulletList>
 
+        <Typography variant="subtitle1">2.6 Pemantauan galat dan kinerja (Sentry)</Typography>
+        <BulletList>
+          <ListItem>
+            <ListItemText primary="Aplikasi Android dan portal web memakai layanan pihak ketiga Sentry untuk mendeteksi dan memperbaiki galat aplikasi, serta mengukur kecepatan layar dan permintaan ke server. Data ini tidak dipakai untuk iklan dan tidak dipakai untuk melacak pengguna." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data diproses di wilayah Amerika Serikat. Perjanjian pemrosesan data (DPA) dengan Sentry sudah ditandatangani." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Yang dikirim hanya dari daftar izin tertutup, yaitu jenis dan pesan galat yang sudah disaring, jejak tumpukan, ID sekolah, peran, ID pengguna berupa angka atau UUID (tanpa nama), versi dan build aplikasi, sistem operasi dan model perangkat, kode galat, pola rute atau layar (misalnya /siswa/:id, bukan alamat aslinya), metode dan status HTTP, serta jenis operasi dan lama proses." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Yang tidak dikirim: nama, email, nomor telepon, NIS/NISN/NIK, sandi, PIN, token, cookie, isi permintaan dan jawaban server, query string (bagian alamat setelah tanda tanya), tautan bertoken, isi notifikasi, catatan izin atau kesehatan, alamat IP (tidak disimpan), tangkapan layar atau rekaman layar, lampiran, dan koordinat lokasi." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Rekaman layar (replay), profiling, dan log konsol dimatikan." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Di aplikasi murid, layar dan rute pengaduan BK tidak diukur kinerjanya sama sekali." />
+          </ListItem>
+        </BulletList>
+
         <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
           <Chip label="Tidak dikumpulkan" size="small" sx={{ mr: 1, fontWeight: 600 }} />
           <Typography variant="body1">
@@ -174,7 +202,7 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Keamanan & pencegahan kecurangan" />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Peningkatan keandalan/performa (analitik agregat & crash)" />
+            <ListItemText primary="Peningkatan keandalan dan kinerja (analitik agregat, serta pemantauan galat dan kecepatan lewat Sentry, lihat 2.6)" />
           </ListItem>
           <ListItem>
             <ListItemText primary="Komunikasi operasional (pengumuman/pengingat)" />
@@ -209,7 +237,7 @@ export default function PrivacyPolicySection() {
         <SectionHeading id="berbagi">6. Berbagi Data</SectionHeading>
         <Typography variant="body1" sx={{ mb: 2 }}>
           Kami <b>tidak menjual</b> data pribadi. Kami dapat membagikan data kepada penyedia hosting/CDN/bucket, gateway
-          pesan (server-side), layanan crash/monitoring, sekolah (berbasis peran dengan isolasi)
+          pesan (server-side), Sentry untuk pemantauan galat dan kinerja (data diproses di Amerika Serikat, lihat 2.6), sekolah (berbasis peran dengan isolasi)
           <Box
             component="code"
             sx={{
@@ -234,7 +262,7 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan. Pengecualian: data presensi pegawai tidak dihapus otomatis dan disimpan selama data sekolah ada. Pengaduan BK juga dikecualikan (lihat 2.5)." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai." />
+            <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai. Data pemantauan galat dan kinerja diproses oleh Sentry di Amerika Serikat, dengan perjanjian pemrosesan data (DPA) yang sudah ditandatangani." />
           </ListItem>
         </BulletList>
 
@@ -276,6 +304,9 @@ export default function PrivacyPolicySection() {
           </ListItem>
           <ListItem>
             <ListItemText primary="Location (lokasi presisi dan perkiraan): presensi pegawai, hanya saat menekan Masuk atau Pulang, tanpa pelacakan di latar belakang." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="SDK Sentry: pemantauan galat dan kinerja aplikasi (lihat 2.6)." />
           </ListItem>
         </BulletList>
         <Typography variant="body1" sx={{ mb: 2 }}>
@@ -323,11 +354,11 @@ export default function PrivacyPolicySection() {
               </TableRow>
               <TableRow>
                 <TableCell>Info aplikasi & performa</TableCell>
-                <TableCell>Crash log, diagnostik</TableCell>
+                <TableCell>Crash log, diagnostik, data kinerja (Sentry, lihat 2.6)</TableCell>
                 <TableCell>Ya</TableCell>
                 <TableCell>Tidak</TableCell>
-                <TableCell>Keandalan aplikasi</TableCell>
-                <TableCell>Tidak</TableCell>
+                <TableCell>Keandalan dan kinerja aplikasi</TableCell>
+                <TableCell>Ya (ID pengguna berupa angka atau UUID, tanpa nama)</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell>ID perangkat/aplikasi</TableCell>
