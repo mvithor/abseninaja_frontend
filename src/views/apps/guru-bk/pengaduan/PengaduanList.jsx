@@ -10,6 +10,11 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import PengaduanInbox from "src/apps/guru-bk/pengaduan/List/PengaduanInbox";
+import {
+  jumlahPaginasiPengaduan,
+  paramsDaftarPengaduan,
+  pesanDaftarPengaduanTerpotong,
+} from "src/apps/guru-bk/pengaduan/List/paramsDaftarPengaduan";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { KATEGORI_PENGADUAN, URGENSI_PENGADUAN } from "src/components/pengaduan-bk/pengaduanConfig";
@@ -68,18 +73,10 @@ const PengaduanList = () => {
     setPage(0);
   };
 
-  const params = {
-    kelompok,
-    ditugaskan: ditugaskan || undefined,
-    kategori: kategori || undefined,
-    urgensi: urgensi || undefined,
-    q: search || undefined,
-    // "All" (-1) = tanpa limit; server mengembalikan semua baris.
-    page: rowsPerPage === -1 ? 1 : page + 1,
-    limit: rowsPerPage === -1 ? undefined : rowsPerPage,
-  };
+  // "Semua" (-1) meminta limit maksimum server (1000), bukan tanpa limit: tanpa limit server memotong di 50.
+  const params = paramsDaftarPengaduan({ kelompok, ditugaskan, kategori, urgensi, search, page, rowsPerPage });
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, error } = useQuery({
     queryKey: ["bk-pengaduan", params],
     queryFn: () => fetchPengaduan(params),
     placeholderData: keepPreviousData,
@@ -88,6 +85,10 @@ const PengaduanList = () => {
 
   const ringkasan = data?.ringkasan;
   const adaFilter = Boolean(kategori || urgensi || search || ditugaskan);
+  const diterima = data?.list?.length ?? 0;
+  const infoCount = { rowsPerPage, total: data?.total ?? 0, diterima };
+  // Data lama (placeholder) belum menjawab pilihan "Semua", jadi pemberitahuan menunggu jawaban sungguhan.
+  const pesanTerpotong = isError || isPlaceholderData ? null : pesanDaftarPengaduanTerpotong(infoCount);
 
   return (
     <PageContainer title="Pengaduan Anonim" description="Pengaduan anonim murid">
@@ -151,12 +152,18 @@ const PengaduanList = () => {
           </Box>
         </Box>
 
+        {pesanTerpotong && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {pesanTerpotong}
+          </Alert>
+        )}
+
         <PengaduanInbox
           rows={data?.list || []}
           timezone={timezone}
           page={page}
           rowsPerPage={rowsPerPage}
-          totalCount={data?.total ?? 0}
+          totalCount={jumlahPaginasiPengaduan(infoCount)}
           handleChangePage={(_e, p) => setPage(p)}
           handleChangeRowsPerPage={(e) => {
             setRowsPerPage(parseInt(e.target.value, 10));
