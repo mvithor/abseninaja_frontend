@@ -34,6 +34,7 @@ import PegawaiHariIni from 'src/apps/kepala-sekolah/pegawai/PegawaiHariIni';
 import PerluPerhatianPegawai from 'src/apps/kepala-sekolah/pegawai/PerluPerhatianPegawai';
 import TabelPegawai from 'src/apps/kepala-sekolah/pegawai/TabelPegawai';
 import { csvPegawai, urutPegawai } from 'src/apps/kepala-sekolah/pegawai/aturanPegawai';
+import { pesanDaftarKosong, tempatKeteranganRekap } from 'src/apps/kepala-sekolah/aturanRekapPegawai';
 import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
@@ -96,6 +97,8 @@ const KehadiranPegawai = () => {
   const daftar = kueri.data?.daftar ?? [];
   // Tanggal sebelum presensi pertama sekolah: daftar kosong dari server, jadi tidak ada hitungan pegawai.
   const belumDicatat = daftar.length === 0 ? keteranganPresensiMulai(kueri.data?.presensi_mulai, tanggal) : null;
+  // Kalimat itu tampil sekali: di bawah angka ringkasan, bukan lagi di daftar.
+  const tempatKeterangan = tempatKeteranganRekap(belumDicatat, kueri.data?.ringkasan);
   // Hanya hari ini: server menolak tanggal lain selama sekolah belum punya presensi.
   const koreksiHariIni = !kueri.isError && kueri.data?.presensi_mulai === null && daftar.length === 0 && tanggal === hariIni;
   const aktif = useQuery({ ...opsiTerlambat(axiosInstance, userId), enabled: koreksiHariIni && Boolean(userId) });
@@ -107,6 +110,9 @@ const KehadiranPegawai = () => {
   // Daftar tanpa rekap tidak punya kategori dan status: saringan itu dikosongkan, hanya pencarian yang berlaku.
   if (koreksiHariIni && (kategori || status)) { setKategori(''); setStatus(''); }
   const tersaring = saringRekap(barisDaftar, { kategori, status, cari });
+  const catatanKoreksi = barisDaftar.length > 0
+    ? [tempatKeterangan.daftar, 'Koreksi untuk hari ini tetap tersedia.'].filter(Boolean).join(' ')
+    : tempatKeterangan.daftar;
   const semuaLibur = daftar.length > 0 && daftar.every((b) => b.status === 'LIBUR');
   const urutan = urutPegawai(tersaring);
   const tampil = semuaBaris ? urutan : urutan.slice(0, BARIS_AWAL);
@@ -146,7 +152,7 @@ const KehadiranPegawai = () => {
   } else if (kueri.data) {
     isi = (
       <Box sx={{ display: 'grid', gap: '48px' }}>
-        <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} keterangan={belumDicatat} />
+        <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} keterangan={tempatKeterangan.ringkasan} />
 
         {daftar.length > 0 && (
           <div className="pg-in3">
@@ -158,10 +164,10 @@ const KehadiranPegawai = () => {
         <section className="kt pg-main" aria-label="Daftar pegawai">
           <div className="pg-th">
             <div className="pg-tt"><h2 ref={judulDaftar} tabIndex={-1}>Daftar pegawai</h2><span className="pg-cn" role="status">{belumDicatat && barisDaftar.length === 0 ? '' : `${tersaring.length} dari ${barisDaftar.length} pegawai`}</span></div>
-            {koreksiHariIni && (
+            {koreksiHariIni && catatanKoreksi && (
               <div className="kx-nt" role="status">
                 <Ikon nama="info" />
-                <span>{barisDaftar.length > 0 ? `${belumDicatat} Koreksi untuk hari ini tetap tersedia.` : belumDicatat}</span>
+                <span>{catatanKoreksi}</span>
               </div>
             )}
             <div className="pg-fs">
@@ -199,7 +205,7 @@ const KehadiranPegawai = () => {
             <div className="kx-ok">
               <span className="ico"><Ikon nama="users" s={22} w={1.8} /></span>
               <b>{barisDaftar.length === 0
-                ? (koreksiHariIni ? 'Belum ada pegawai aktif.' : belumDicatat ?? 'Belum ada pegawai aktif untuk tanggal ini.')
+                ? (koreksiHariIni ? 'Belum ada pegawai aktif.' : pesanDaftarKosong(tempatKeterangan.daftar, Boolean(belumDicatat)))
                 : 'Tidak ada pegawai yang cocok'}
               </b>
               {barisDaftar.length > 0 && <button type="button" className="kx-lk" onClick={aturUlang}>Atur ulang penyaring</button>}

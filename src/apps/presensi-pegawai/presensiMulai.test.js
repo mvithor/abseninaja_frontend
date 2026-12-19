@@ -164,19 +164,31 @@ describe('Kehadiran Pegawai (kepala)', () => {
     return { teks, pohon };
   };
 
-  it('sebelum mulai dan belum pernah ada: alasannya, tanpa hitungan 0 pegawai', () => {
+  const kali = (teks, kalimat) => teks.split(kalimat).length - 1;
+
+  it('sebelum mulai dan belum pernah ada: alasannya tampil sekali di ringkasan, tanpa hitungan 0 pegawai', () => {
     for (const [mulai, kalimat] of [['2026-12-10', MULAI], [null, BELUM_ADA]]) {
-      const { teks } = tampil(rekap({ presensi_mulai: mulai }));
-      assert.ok(teks.includes(kalimat));
+      const { teks, pohon } = tampil(rekap({ presensi_mulai: mulai }));
+      assert.equal(cariNama(pohon, 'RingkasanPegawai').props.keterangan, kalimat);
+      assert.equal(kali(teks, kalimat), 0, 'daftar tidak mengulang kalimat ringkasan');
       assert.doesNotMatch(teks, /dari 0 pegawai|Belum ada pegawai aktif/);
     }
+    const { teks } = tampil(rekap({ presensi_mulai: '2026-12-10' }));
+    assert.ok(teks.includes('Tidak ada catatan presensi untuk tanggal ini.'));
+  });
+
+  it('ringkasan berangka: kalimat pindah ke daftar, tetap sekali', () => {
+    const { teks, pohon } = tampil(rekap({ presensi_mulai: '2026-12-10', ringkasan: { ...KOSONG, total: 3, HADIR: 2 } }));
+    assert.equal(cariNama(pohon, 'RingkasanPegawai').props.keterangan, null);
+    assert.equal(kali(teks, MULAI), 1);
   });
 
   it('server lama dan tanggal yang sudah dihitung: kalimat lama', () => {
     for (const ekstra of [{}, { presensi_mulai: '2026-01-05' }]) {
-      const { teks } = tampil(rekap(ekstra));
+      const { teks, pohon } = tampil(rekap(ekstra));
       assert.match(teks, /Belum ada pegawai aktif untuk tanggal ini\./);
       assert.match(teks, /0 dari 0 pegawai/);
+      assert.equal(cariNama(pohon, 'RingkasanPegawai').props.keterangan, null);
     }
   });
 
