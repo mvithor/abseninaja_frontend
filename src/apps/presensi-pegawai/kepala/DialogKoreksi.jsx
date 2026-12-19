@@ -41,6 +41,7 @@ const DialogKoreksi = ({
   const [kodeGalat, setKodeGalat] = useState(null);
   const sedangKirim = useRef(false);
   const petakGalat = useRef(null);
+  const petakTanggal = useRef(null);
   const { sisaDetik, mulaiJeda } = useJedaTombol();
   const hitung = validasiAlasan(alasan).jumlah;
   const batas = batasKoreksi(presensiMulai, hariIni);
@@ -52,6 +53,15 @@ const DialogKoreksi = ({
   useEffect(() => {
     if (tampilGalat) petakGalat.current?.scrollIntoView?.({ block: 'nearest' });
   }, [tampilGalat, galatServer]);
+
+  // Alert 409 batas tanggal disembunyikan karena teks bantu di bawah Tanggal sudah menjelaskannya: gulirkan ke sana
+  // supaya penjelasan pengganti terlihat (layar sempit), lalu lepaskan galat lama agar tidak bangkit lagi bila tanggal dibetulkan.
+  useEffect(() => {
+    if (!galatServer || tampilkanGalatServerKoreksi(kodeGalat, pesanBatas)) return;
+    petakTanggal.current?.scrollIntoView?.({ block: 'nearest' });
+    setGalatServer('');
+    setKodeGalat(null);
+  }, [galatServer, kodeGalat, pesanBatas]);
 
   const mutasi = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
@@ -94,17 +104,25 @@ const DialogKoreksi = ({
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{nama}</Typography>
 
-        <CustomFormLabel htmlFor="koreksi-tanggal" sx={{ mt: 2, ...LABEL }}>Tanggal</CustomFormLabel>
-        <IsianTanggalString
-          id="koreksi-tanggal"
-          nilai={tanggal}
-          onChange={(v) => { setTanggal(v); setGalat((g) => ({ ...g, tanggal: undefined })); }}
-          minDate={batas ? ymdKeTanggal(batas) : undefined}
-          maxDate={ymdKeTanggal(hariIni)}
-          disabled={mengirim}
-          error={Boolean(pesanBatas ?? galat.tanggal)}
-          helperText={pesanBatas ?? galat.tanggal}
-        />
+        <Box ref={petakTanggal} id="blok-koreksi-tanggal">
+          <CustomFormLabel htmlFor="koreksi-tanggal" sx={{ mt: 2, ...LABEL }}>Tanggal</CustomFormLabel>
+          <IsianTanggalString
+            id="koreksi-tanggal"
+            nilai={tanggal}
+            onChange={(v) => {
+              setTanggal(v);
+              setGalat((g) => ({ ...g, tanggal: undefined }));
+              // Galat server dari tanggal sebelumnya tidak berlaku lagi untuk tanggal baru.
+              setGalatServer('');
+              setKodeGalat(null);
+            }}
+            minDate={batas ? ymdKeTanggal(batas) : undefined}
+            maxDate={ymdKeTanggal(hariIni)}
+            disabled={mengirim}
+            error={Boolean(pesanBatas ?? galat.tanggal)}
+            helperText={pesanBatas ?? galat.tanggal}
+          />
+        </Box>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
           <Box>

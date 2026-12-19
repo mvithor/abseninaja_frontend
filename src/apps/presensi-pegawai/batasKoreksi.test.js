@@ -117,6 +117,33 @@ function pasangDialog(props, { queryClient = klienKueri(), mutasi = mutasiSunggu
   return { pohon, tanggal, simpan, mutasi };
 }
 
+/** Memasang tiruan scrollIntoView pada kotak alert dan blok Tanggal; mencatat opsi tiap gulir. */
+const pasangGulir = (d) => {
+  const gulir = { alert: [], tanggal: [] };
+  cariSemua(d.pohon(), (el) => el.props.role === 'alert')[0].props.ref.current = { scrollIntoView: (o) => gulir.alert.push(o) };
+  cariSemua(d.pohon(), (el) => el.props.id === 'blok-koreksi-tanggal')[0].props.ref.current = { scrollIntoView: (o) => gulir.tanggal.push(o) };
+  return gulir;
+};
+
+/** Rekap yang pada pengambilan pertama membawa batas basi ('2026-01-05') dan sesudahnya batas baru (hari ini); server menolak 409. */
+async function sekolahBatasBasi() {
+  const qc = klienKueri();
+  let ambil = 0;
+  globalThis.__klien = {
+    get: async () => {
+      ambil += 1;
+      return { data: { data: { tanggal: HARI_INI, daftar: [], ringkasan: KOSONG }, meta: { presensi_mulai: ambil === 1 ? '2026-01-05' : HARI_INI } } };
+    },
+    post: async () => {
+      throw Object.assign(new Error('409'), { response: { status: 409, data: { msg: MSG_SERVER, kode: 'SEBELUM_PRESENSI_MULAI', presensi_mulai: HARI_INI } } });
+    },
+  };
+  const rekap = new QueryObserver(qc, opsiRekap(globalThis.__klien, 7, HARI_INI));
+  const lepas = rekap.subscribe(() => {});
+  await qc.refetchQueries();
+  return { qc, rekap, lepas, sebelum: rekap.getCurrentResult().data.presensi_mulai };
+}
+
 const ymd = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 
 describe('dialog koreksi', () => {
@@ -166,14 +193,18 @@ describe('dialog koreksi', () => {
     assert.equal(sebelum, '2026-01-05');
 
     const d = pasangDialog({ presensiMulai: sebelum, awal: { tanggal: '2026-01-05' } }, { queryClient: qc });
+    const gulir = pasangGulir(d);
     await d.simpan();
     await tenang(qc);
     assert.equal(cariNama(d.pohon(), 'Alert').props.children, MSG_SERVER);
+    assert.deepEqual(gulir, { alert: [{ block: 'nearest' }], tanggal: [] });
     const baru = rekap.getCurrentResult().data.presensi_mulai;
     assert.equal(baru, HARI_INI);
     assert.ok(ambil >= 2);
 
     d.pohon({ presensiMulai: baru });
+    // Alert disembunyikan: tidak ada gulir baru ke alert, dan Tanggal (tempat pesan penggantinya) digulirkan ke pandangan.
+    assert.deepEqual(gulir, { alert: [{ block: 'nearest' }], tanggal: [{ block: 'nearest' }] });
     assert.equal(ymd(d.tanggal().minDate), HARI_INI);
     assert.equal(d.tanggal().error, true);
     // Batas sudah tampil di bawah Tanggal: alert server yang sama tidak tampil lagi, jadi pesan batas hanya satu.
@@ -190,19 +221,60 @@ describe('dialog koreksi', () => {
     assert.equal(tampilkanGalatServerKoreksi(null, null), true);
   });
 
-  it('galat server yang tampil digulirkan ke dalam pandangan (di atas footer lengket), galat yang disembunyikan tidak', async () => {
+  it('galat server yang tampil digulirkan ke dalam pandangan (di atas footer lengket); Tanggal tidak ikut digulir', async () => {
     const qc = klienKueri();
     globalThis.__klien = {
       post: async () => { throw Object.assign(new Error('400'), { response: { status: 400, data: { msg: 'Waktu koreksi tidak sah. Baris kedua pesan yang panjang.', kode: 'WAKTU_KOREKSI_TIDAK_SAH' } } }); },
     };
     const d = pasangDialog({}, { queryClient: qc });
-    const digulir = [];
-    const petak = cariSemua(d.pohon(), (el) => el.props.role === 'alert')[0];
-    petak.props.ref.current = { scrollIntoView: (opsi) => digulir.push(opsi) };
-    assert.equal(digulir.length, 0);
+    const gulir = pasangGulir(d);
+    assert.deepEqual(gulir, { alert: [], tanggal: [] });
     await d.simpan();
     assert.equal(cariNama(d.pohon(), 'Alert').props.children.startsWith('Waktu koreksi tidak sah'), true);
-    assert.deepEqual(digulir, [{ block: 'nearest' }]);
+    assert.deepEqual(gulir, { alert: [{ block: 'nearest' }], tanggal: [] });
+  });
+
+  it('alert 409 yang disembunyikan karena teks bantu: tidak digulirkan ke alert, melainkan ke Tanggal', async () => {
+    const { qc, lepas, sebelum } = await sekolahBatasBasi();
+    const d = pasangDialog({ presensiMulai: sebelum, awal: { tanggal: '2026-01-05' } }, { queryClient: qc });
+    const gulir = pasangGulir(d);
+    await d.simpan();
+    await tenang(qc);
+    assert.equal(cariSemua(d.pohon(), (el, n) => n === 'Alert').length, 1, 'selama batas belum dimuat ulang, alert yang tampil');
+    assert.equal(gulir.tanggal.length, 0);
+    d.pohon({ presensiMulai: HARI_INI });
+    assert.equal(cariSemua(d.pohon(), (el, n) => n === 'Alert').length, 0);
+    assert.equal(gulir.alert.length, 1, 'tidak ada gulir ke alert sesudah disembunyikan');
+    assert.deepEqual(gulir.tanggal, [{ block: 'nearest' }]);
+    lepas();
+  });
+
+  it('alert 409 lama tidak bangkit lagi sesudah tanggal dibetulkan, dan tidak menggulir', async () => {
+    const { qc, lepas, sebelum } = await sekolahBatasBasi();
+    const d = pasangDialog({ presensiMulai: sebelum, awal: { tanggal: '2026-01-05' } }, { queryClient: qc });
+    const gulir = pasangGulir(d);
+    await d.simpan();
+    await tenang(qc);
+    d.pohon({ presensiMulai: HARI_INI });
+    assert.equal(d.tanggal().error, true);
+    const alert = gulir.alert.length;
+    const tanggal = gulir.tanggal.length;
+    d.tanggal().onChange(HARI_INI);
+    assert.equal(d.tanggal().error, false);
+    assert.equal(cariSemua(d.pohon(), (el, n) => n === 'Alert').length, 0);
+    assert.deepEqual([gulir.alert.length, gulir.tanggal.length], [alert, tanggal]);
+    lepas();
+  });
+
+  it('galat server dibuang begitu tanggal diubah, sebelum batas dimuat ulang', async () => {
+    const { qc, lepas, sebelum } = await sekolahBatasBasi();
+    const d = pasangDialog({ presensiMulai: sebelum, awal: { tanggal: '2026-01-05' } }, { queryClient: qc });
+    await d.simpan();
+    await tenang(qc);
+    assert.equal(cariNama(d.pohon(), 'Alert').props.children, MSG_SERVER);
+    d.tanggal().onChange('2026-01-06');
+    assert.equal(cariSemua(d.pohon(), (el, n) => n === 'Alert').length, 0);
+    lepas();
   });
 
   it('409 lain tidak memuat ulang data', async () => {
