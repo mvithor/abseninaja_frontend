@@ -97,6 +97,18 @@ describe('rincian hari', () => {
     assert.equal(r.nilai[0].isi, '07.00');
   });
 
+  it('hasil koreksi dengan tanda TIDAK_ADA: baris Tanda tidak tampil, lokasi tidak tersedia tetap', () => {
+    const koreksi = {
+      ...DAFTAR[1], hasil_lokasi: 'TIDAK_ADA', tanda: ['TIDAK_ADA'], sumber: 'KOREKSI', koreksi: { alasan: 'Mesin gangguan' },
+    };
+    const r = rincianHari('2026-12-02', koreksi, opsi);
+    assert.equal(r.nilai.find((n) => n.label === 'Lokasi').isi, 'Lokasi tidak tersedia');
+    assert.deepEqual(r.catatan, ['Dikoreksi oleh kepala sekolah. Alasan: Mesin gangguan']);
+    const i = isiHariIni({ ...HARI, keadaan: 'SELESAI', status: 'HADIR', masuk_at: '2026-12-16T00:00:00Z', hasil_lokasi: 'TIDAK_ADA', tanda: ['TIDAK_ADA'] }, 'Asia/Jakarta');
+    assert.doesNotMatch(i.catatan.map((c) => c.teks).join(' '), /Tanda/);
+    assert.equal(i.nilai.find((n) => n.label === 'Lokasi').isi, 'Lokasi tidak tersedia');
+  });
+
   it('koreksi dan tanda perangkat tetap terbaca', () => {
     const r = rincianHari('2026-12-02', { ...DAFTAR[1], koreksi: { alasan: 'Lupa menekan Masuk' }, tanda: ['PERANGKAT_BARU'] }, opsi);
     assert.deepEqual(r.catatan, ['Tanda: Perangkat baru.', 'Dikoreksi oleh kepala sekolah. Alasan: Lupa menekan Masuk']);

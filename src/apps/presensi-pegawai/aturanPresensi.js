@@ -74,9 +74,13 @@ const LABEL_TANDA = Object.freeze({
   PERANGKAT_BARU: 'Perangkat baru',
 });
 
-/** Tanda dari server menjadi teks pendek; kode yang belum dikenal dibaca sebagai huruf biasa. */
+// Presensi hasil koreksi dikirim dengan `tanda: ["TIDAK_ADA"]`. Tanda berarti peringatan, jadi "tidak ada" berarti tidak
+// ada tanda: tidak ditulis, dan baris "Tanda:" tidak tampil bila tidak ada yang tersisa.
+const TANDA_KOSONG = 'TIDAK_ADA';
+
+/** Tanda dari server menjadi teks pendek; kode yang belum dikenal dibaca sebagai huruf biasa. `TIDAK_ADA` bukan tanda (null). */
 export function labelTanda(tanda) {
-  if (typeof tanda !== 'string' || !tanda.trim()) return null;
+  if (typeof tanda !== 'string' || !tanda.trim() || tanda.trim() === TANDA_KOSONG) return null;
   if (LABEL_TANDA[tanda]) return LABEL_TANDA[tanda];
   const teks = tanda.trim().replaceAll('_', ' ').toLowerCase();
   return teks.charAt(0).toUpperCase() + teks.slice(1);
