@@ -12,22 +12,43 @@ export const namaFitur = (kunci = '') => String(kunci)
   .map((kata) => (kata ? kata.charAt(0).toUpperCase() + kata.slice(1) : kata))
   .join(' ');
 
-// Kunci bergaris bawah (`presensi_pegawai`) yang terselip dalam kalimat server. Kunci satu kata (`kantin`) sudah terbaca wajar.
-const POLA_KUNCI = /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g;
 const POLA_KALIMAT_KONFIRMASI = /\bconfirm\b/i;
 
-/** Kunci fitur dalam kalimat server menjadi nama fitur. Kalimat lain diteruskan apa adanya. */
-export const bahasaFitur = (teks) => (typeof teks === 'string' ? teks.replace(POLA_KUNCI, namaFitur) : teks);
+const lolosRegex = (teks) => teks.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Kunci fitur bergaris bawah yang dikenal (kunci di data fitur halaman, `dependencies`, dan fitur yang sedang diubah)
+ * dalam kalimat server menjadi nama fitur. Token lain, seperti nama sekolah, email, jalur, atau kode galat, tidak diubah.
+ * Kunci satu kata (`kantin`) sudah terbaca wajar dan tidak diubah. Tanpa lookbehind (Safari lama).
+ */
+export function bahasaFitur(teks, kunciDikenal = []) {
+  if (typeof teks !== 'string') return teks;
+  const kunci = [...new Set([...kunciDikenal].filter((k) => typeof k === 'string' && k.includes('_')))]
+    .sort((a, b) => b.length - a.length);
+  if (kunci.length === 0) return teks;
+  // Tidak menempel pada huruf, angka, @, / atau titik di depan, dan tidak diikuti huruf, angka, @ atau /.
+  const pola = new RegExp(`(^|[^\\w@/.-])(${kunci.map(lolosRegex).join('|')})(?![\\w@/-])`, 'g');
+  return teks.replace(pola, (_semua, awal, kunciCocok) => `${awal}${namaFitur(kunciCocok)}`);
+}
+
+/** Membelah kalimat sesudah . ! atau ? tanpa lookbehind; tanda baca tetap pada kalimatnya. */
+const pecahKalimat = (teks) => {
+  const bagian = teks.split(/([.!?])\s+/);
+  const kalimat = [];
+  for (let i = 0; i < bagian.length; i += 2) kalimat.push(bagian[i] + (bagian[i + 1] ?? ''));
+  return kalimat;
+};
 
 /** Membuang kalimat yang menyuruh mengirim ulang dengan `confirm:true` (urusan tombol, bukan pembaca). */
-const tanpaKalimatKonfirmasi = (teks) => teks
-  .split(/(?<=[.!?])\s+/)
+const tanpaKalimatKonfirmasi = (teks) => pecahKalimat(teks)
   .filter((kalimat) => !POLA_KALIMAT_KONFIRMASI.test(kalimat))
   .join(' ')
   .trim();
 
 const AKIBAT_NONAKTIF = Object.freeze({
-  [KUNCI_PRESENSI_PEGAWAI]: 'Presensi pegawai tidak dapat dipakai di sekolah ini selama fitur Presensi Pegawai nonaktif.',
+  // Dikonfirmasi backend dari kode rilis. Tidak ditambah klaim lain (data yang dibuat saat fitur mati, tampilan tertentu).
+  [KUNCI_PRESENSI_PEGAWAI]: 'Selama fitur nonaktif, presensi pegawai tidak dapat dipakai dan angkanya tidak ditampilkan. '
+    + 'Catatan presensi dan koreksi yang sudah ada tidak dihapus dan akan tampil kembali saat fitur diaktifkan.',
 });
 
 /**
@@ -35,16 +56,24 @@ const AKIBAT_NONAKTIF = Object.freeze({
  * - Presensi pegawai: kalimat web sendiri; jumlah jurusan dan Kepala Jurusan tidak berkaitan dengan fitur ini, jadi tidak tampil.
  * - Fitur lain: kalimat server (kunci menjadi nama fitur, kalimat `confirm:true` dibuang) dan jumlah jurusan seperti semula.
  */
-export function isiKonfirmasiNonaktif(fiturKey, pesanServer) {
+export function isiKonfirmasiNonaktif(fiturKey, pesanServer, kunciDikenal = []) {
   const akibat = AKIBAT_NONAKTIF[fiturKey];
   const nama = namaFitur(fiturKey);
   if (akibat) return { pesan: akibat, tampilkanJurusan: false };
-  const bersih = typeof pesanServer === 'string' ? tanpaKalimatKonfirmasi(bahasaFitur(pesanServer)) : '';
+  const bersih = typeof pesanServer === 'string' ? tanpaKalimatKonfirmasi(bahasaFitur(pesanServer, [fiturKey, ...kunciDikenal])) : '';
   return { pesan: bersih || `Fitur ${nama} akan dinonaktifkan.`, tampilkanJurusan: true };
 }
 
 /** Pesan sukses atau galat dari server untuk alert: kunci internal menjadi nama fitur; `cadangan` bila server tidak mengirim teks. */
-export const pesanFiturServer = (teks, cadangan) => (typeof teks === 'string' && teks.trim() ? bahasaFitur(teks) : cadangan);
+export const pesanFiturServer = (teks, cadangan, kunciDikenal = []) => (
+  typeof teks === 'string' && teks.trim() ? bahasaFitur(teks, kunciDikenal) : cadangan
+);
+
+/** Kunci fitur yang dikenal layar: fitur di daftar halaman, dependensinya, dan fitur yang sedang diubah. */
+export const kunciFiturDikenal = (fiturList, ...tambahan) => [
+  ...(Array.isArray(fiturList) ? fiturList.flatMap((f) => [f?.fitur_key, ...(Array.isArray(f?.dependencies) ? f.dependencies : [])]) : []),
+  ...tambahan.flat(),
+].filter((k) => typeof k === 'string');
 
 /** Nama fitur untuk daftar "Perlu aktif dulu" dan "Nonaktifkan dulu" pada galat 409. */
 export const daftarNamaFitur = (kunci) => (Array.isArray(kunci) ? kunci.map(namaFitur).join(', ') : '');

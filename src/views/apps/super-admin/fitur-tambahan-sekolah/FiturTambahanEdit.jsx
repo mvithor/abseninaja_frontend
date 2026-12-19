@@ -15,7 +15,9 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
-import { daftarNamaFitur, isiKonfirmasiNonaktif, pesanFiturServer } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
+import {
+  daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer,
+} from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
   const response = await axiosInstance.get(`/api/v1/super-admin/fitur-tambahan/${sekolahId}`);
@@ -108,7 +110,7 @@ const FiturTambahanEdit = () => {
         setTogglingKey(null);
         setConfirmDialog({
           fiturKey: variables.fiturKey,
-          ...isiKonfirmasiNonaktif(variables.fiturKey, response.pesan),
+          ...isiKonfirmasiNonaktif(variables.fiturKey, response.pesan, kunciFiturDikenal(fiturList)),
           jumlahJurusanAktif: response.jumlah_jurusan_aktif,
           jumlahKepalaJurusanAktif: response.jumlah_kepala_jurusan_aktif,
         });
@@ -118,14 +120,18 @@ const FiturTambahanEdit = () => {
       setTogglingKey(null);
       setConfirmDialog(null);
       // `kurang` (presensi pegawai menyala sebelum lengkap): msg berisi langkah lanjutan, jadi tidak hilang sendiri.
-      tampilkanSukses(pesanFiturServer(response.msg, "Fitur berhasil diperbarui"), response.kurang?.length > 0);
+      tampilkanSukses(
+        pesanFiturServer(response.msg, "Fitur berhasil diperbarui", kunciFiturDikenal(fiturList, variables.fiturKey)),
+        response.kurang?.length > 0,
+      );
       queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", safeId] });
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       setTogglingKey(null);
       const data = err?.response?.data;
+      const dikenal = kunciFiturDikenal(fiturList, variables?.fiturKey, data?.missing_dependencies, data?.blocking_dependents);
       const parts = [
-        pesanFiturServer(data?.msg, null),
+        pesanFiturServer(data?.msg, null, dikenal),
         data?.missing_dependencies?.length
           ? `Perlu aktif dulu: ${daftarNamaFitur(data.missing_dependencies)}`
           : null,
