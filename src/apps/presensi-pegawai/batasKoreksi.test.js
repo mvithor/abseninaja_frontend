@@ -3,7 +3,7 @@
 import { afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { batasKoreksi, pesanBatasKoreksi } from './presensiMulai.js';
+import { batasKoreksi, pesanBatasKoreksi, tampilkanGalatServerKoreksi } from './presensiMulai.js';
 import { hariIniDiZona, validasiKoreksi } from './aturanPresensi.js';
 import { opsiRekap, opsiTerlambat } from './kueriPresensi.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
@@ -176,7 +176,33 @@ describe('dialog koreksi', () => {
     d.pohon({ presensiMulai: baru });
     assert.equal(ymd(d.tanggal().minDate), HARI_INI);
     assert.equal(d.tanggal().error, true);
+    // Batas sudah tampil di bawah Tanggal: alert server yang sama tidak tampil lagi, jadi pesan batas hanya satu.
+    assert.equal(cariSemua(d.pohon(), (el, n) => n === 'Alert').length, 0);
+    assert.match(d.tanggal().helperText, /^Koreksi hanya dapat dibuat mulai|^Belum ada presensi di sekolah ini/);
+    assert.equal(teksPohon(d.pohon()).includes('Desember'), false);
     lepas();
+  });
+
+  it('alert 409 batas tanggal disembunyikan hanya bila teks bantu batas sudah tampil', () => {
+    assert.equal(tampilkanGalatServerKoreksi('SEBELUM_PRESENSI_MULAI', PESAN_TANGGAL), false);
+    assert.equal(tampilkanGalatServerKoreksi('SEBELUM_PRESENSI_MULAI', null), true);
+    assert.equal(tampilkanGalatServerKoreksi('WAKTU_KOREKSI_TIDAK_SAH', PESAN_TANGGAL), true);
+    assert.equal(tampilkanGalatServerKoreksi(null, null), true);
+  });
+
+  it('galat server yang tampil digulirkan ke dalam pandangan (di atas footer lengket), galat yang disembunyikan tidak', async () => {
+    const qc = klienKueri();
+    globalThis.__klien = {
+      post: async () => { throw Object.assign(new Error('400'), { response: { status: 400, data: { msg: 'Waktu koreksi tidak sah. Baris kedua pesan yang panjang.', kode: 'WAKTU_KOREKSI_TIDAK_SAH' } } }); },
+    };
+    const d = pasangDialog({}, { queryClient: qc });
+    const digulir = [];
+    const petak = cariSemua(d.pohon(), (el) => el.props.role === 'alert')[0];
+    petak.props.ref.current = { scrollIntoView: (opsi) => digulir.push(opsi) };
+    assert.equal(digulir.length, 0);
+    await d.simpan();
+    assert.equal(cariNama(d.pohon(), 'Alert').props.children.startsWith('Waktu koreksi tidak sah'), true);
+    assert.deepEqual(digulir, [{ block: 'nearest' }]);
   });
 
   it('409 lain tidak memuat ulang data', async () => {
@@ -230,7 +256,10 @@ describe('Kehadiran Pegawai: sekolah belum punya presensi', () => {
     const h = pasangHalaman({ rekap: baru() });
     const pohon = h.pohon();
     assert.equal(h.diminta.at(-1), true);
-    assert.equal(teksKelas(pohon, 'kx-nt'), `${BELUM_ADA} ${TERSEDIA}`);
+    // Kalimat belum ada presensi tampil sekali, di bawah angka ringkasan; catatan daftar hanya soal koreksi.
+    assert.equal(cariNama(pohon, 'RingkasanPegawai').props.keterangan, BELUM_ADA);
+    assert.equal(teksKelas(pohon, 'kx-nt'), TERSEDIA);
+    assert.ok(!teksPohon(pohon).includes(BELUM_ADA));
     assert.equal(teksKelas(pohon, 'pg-cn'), '2 dari 2 pegawai');
     const tabel = cariNama(pohon, 'TabelPegawai').props;
     assert.deepEqual(tabel.daftar, [{ pegawai_id: 3, nama: 'Ayu', jabatan: 'Guru Mapel' }, { pegawai_id: 4, nama: 'Budi', jabatan: '-' }]);
@@ -265,7 +294,8 @@ describe('Kehadiran Pegawai: sekolah belum punya presensi', () => {
     cariNama(h.pohon(), 'NavigasiTanggal').props.onUbah('2026-01-05');
     const pohon = h.pohon();
     assert.equal(h.diminta.at(-1), false);
-    assert.ok(teksPohon(pohon).includes(BELUM_ADA));
+    assert.equal(cariNama(pohon, 'RingkasanPegawai').props.keterangan, BELUM_ADA);
+    assert.ok(!teksPohon(pohon).includes(BELUM_ADA));
     assert.ok(!teksPohon(pohon).includes(TERSEDIA));
     assert.equal(cariNama(pohon, 'TabelPegawai'), null);
     h.bongkar();
@@ -287,7 +317,8 @@ describe('Kehadiran Pegawai: sekolah belum punya presensi', () => {
   it('memuat, 429, dan tanpa pegawai aktif', () => {
     const memuat = pasangHalaman({ rekap: baru(), aktif: jawab(undefined, { isPending: true }) });
     assert.equal(cariNama(memuat.pohon(), 'PanelMemuat').props.teks, 'Memuat daftar pegawai...');
-    assert.equal(teksKelas(memuat.pohon(), 'kx-nt'), BELUM_ADA);
+    assert.equal(cariNama(memuat.pohon(), 'RingkasanPegawai').props.keterangan, BELUM_ADA);
+    assert.equal(cariSemua(memuat.pohon(), (el) => el.props.className === 'kx-nt').length, 0);
     memuat.bongkar();
 
     const galat = { pesanPengguna: 'Terlalu sering, coba lagi sebentar', status: 429, cakupanTenggat: 'x' };
@@ -303,7 +334,8 @@ describe('Kehadiran Pegawai: sekolah belum punya presensi', () => {
     const kosong = pasangHalaman({ rekap: baru(), aktif: jawab({ daftar: [] }) });
     const teks = teksPohon(kosong.pohon());
     assert.ok(teks.includes('Belum ada pegawai aktif.'));
-    assert.ok(teks.includes(BELUM_ADA) && !teks.includes(TERSEDIA));
+    assert.ok(!teks.includes(BELUM_ADA) && !teks.includes(TERSEDIA));
+    assert.equal(cariNama(kosong.pohon(), 'RingkasanPegawai').props.keterangan, BELUM_ADA);
     kosong.bongkar();
   });
 

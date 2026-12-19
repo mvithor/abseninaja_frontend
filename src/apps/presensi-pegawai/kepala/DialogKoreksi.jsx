@@ -1,7 +1,8 @@
 // Dialog koreksi presensi oleh kepala sekolah. Jam diisi sebagai jam dinding sekolah dan dikirim sebagai timestamp
 // dengan offset zona sekolah. Server tetap memutuskan (400 WAKTU_KOREKSI_TIDAK_SAH, 404 TIDAK_DITEMUKAN, 409
-// SEBELUM_PRESENSI_MULAI): `msg`-nya ditampilkan di dalam dialog. Tombol terkunci selama mengirim.
-import { useRef, useState } from 'react';
+// SEBELUM_PRESENSI_MULAI): `msg`-nya ditampilkan di dalam dialog, kecuali galat batas tanggal yang sudah tampil sebagai
+// teks bantu di bawah Tanggal. Tombol terkunci selama mengirim.
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,7 +20,7 @@ import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import 'src/apps/kepala-sekolah/desain/dasar.css';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import { bacaGalat, kirimKoreksi, pesanGalatTulis } from '../apiPresensiPegawai';
-import { batasKoreksi, pesanBatasKoreksi } from '../presensiMulai';
+import { batasKoreksi, pesanBatasKoreksi, tampilkanGalatServerKoreksi } from '../presensiMulai';
 import useJedaTombol from '../useJedaTombol';
 import { PANJANG_ALASAN_KOREKSI, hariIniDiZona, validasiAlasan, validasiKoreksi } from '../aturanPresensi';
 
@@ -37,12 +38,20 @@ const DialogKoreksi = ({
   const [alasan, setAlasan] = useState('');
   const [galat, setGalat] = useState({});
   const [galatServer, setGalatServer] = useState('');
+  const [kodeGalat, setKodeGalat] = useState(null);
   const sedangKirim = useRef(false);
+  const petakGalat = useRef(null);
   const { sisaDetik, mulaiJeda } = useJedaTombol();
   const hitung = validasiAlasan(alasan).jumlah;
   const batas = batasKoreksi(presensiMulai, hariIni);
   // Tampil langsung saat mengetik, tidak menunggu Simpan: pemilih menandai isiannya tanpa menyebut tanggal batas.
   const pesanBatas = pesanBatasKoreksi(presensiMulai, tanggal, hariIni);
+  const tampilGalat = Boolean(galatServer) && tampilkanGalatServerKoreksi(kodeGalat, pesanBatas);
+
+  // Alert ada di dasar isi yang bergulir: pada layar sempit dialog bisa sedang tergulir ke atas saat Simpan ditekan.
+  useEffect(() => {
+    if (tampilGalat) petakGalat.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [tampilGalat, galatServer]);
 
   const mutasi = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
@@ -55,6 +64,7 @@ const DialogKoreksi = ({
     onError: (err) => {
       const info = bacaGalat(err);
       setGalatServer(pesanGalatTulis(info));
+      setKodeGalat(info.kode ?? null);
       if (info.jedaMs) mulaiJeda(info.jedaMs);
       // Batas di layar basi bila server menolaknya: rekap dimuat ulang.
       if (info.hasilTidakPasti || info.kode === 'SEBELUM_PRESENSI_MULAI') {
@@ -68,6 +78,7 @@ const DialogKoreksi = ({
   const simpan = () => {
     if (sedangKirim.current || mengirim || sisaDetik > 0) return;
     setGalatServer('');
+    setKodeGalat(null);
     const hasil = validasiKoreksi({ pegawaiId, tanggal, masuk, pulang, alasan, presensiMulai }, zona);
     setGalat(hasil.galat);
     if (!hasil.badan) return;
@@ -138,8 +149,8 @@ const DialogKoreksi = ({
         />
 
         <div className="kp" style={{ ...VARIABEL, marginTop: 16 }}><div className="kx-nt"><Ikon nama="info" /><span>Koreksi dicatat dan pegawai diberi tahu.</span></div></div>
-        <Box role="alert" aria-live="assertive">
-          {galatServer && <Alert severity="error" sx={{ mt: 2 }}>{galatServer}</Alert>}
+        <Box ref={petakGalat} role="alert" aria-live="assertive">
+          {tampilGalat && <Alert severity="error" sx={{ mt: 2 }}>{galatServer}</Alert>}
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2, gap: 1, flexWrap: 'wrap' }}>
