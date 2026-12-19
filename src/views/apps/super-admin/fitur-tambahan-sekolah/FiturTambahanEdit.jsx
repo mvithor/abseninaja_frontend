@@ -15,6 +15,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
+import { daftarNamaFitur, isiKonfirmasiNonaktif, pesanFiturServer } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
   const response = await axiosInstance.get(`/api/v1/super-admin/fitur-tambahan/${sekolahId}`);
@@ -107,9 +108,9 @@ const FiturTambahanEdit = () => {
         setTogglingKey(null);
         setConfirmDialog({
           fiturKey: variables.fiturKey,
+          ...isiKonfirmasiNonaktif(variables.fiturKey, response.pesan),
           jumlahJurusanAktif: response.jumlah_jurusan_aktif,
           jumlahKepalaJurusanAktif: response.jumlah_kepala_jurusan_aktif,
-          pesan: response.pesan,
         });
         return;
       }
@@ -117,22 +118,22 @@ const FiturTambahanEdit = () => {
       setTogglingKey(null);
       setConfirmDialog(null);
       // `kurang` (presensi pegawai menyala sebelum lengkap): msg berisi langkah lanjutan, jadi tidak hilang sendiri.
-      tampilkanSukses(response.msg || "Fitur berhasil diperbarui", response.kurang?.length > 0);
+      tampilkanSukses(pesanFiturServer(response.msg, "Fitur berhasil diperbarui"), response.kurang?.length > 0);
       queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", safeId] });
     },
     onError: (err) => {
       setTogglingKey(null);
       const data = err?.response?.data;
       const parts = [
-        data?.msg,
+        pesanFiturServer(data?.msg, null),
         data?.missing_dependencies?.length
-          ? `Perlu aktif dulu: ${data.missing_dependencies.join(', ')}`
+          ? `Perlu aktif dulu: ${daftarNamaFitur(data.missing_dependencies)}`
           : null,
         data?.blocking_dependents?.length
-          ? `Nonaktifkan dulu: ${data.blocking_dependents.join(', ')}`
+          ? `Nonaktifkan dulu: ${daftarNamaFitur(data.blocking_dependents)}`
           : null,
       ].filter(Boolean);
-      tampilkanGalat(parts.join(' — ') || "Terjadi kesalahan saat memperbarui fitur");
+      tampilkanGalat(parts.join(' | ') || "Terjadi kesalahan saat memperbarui fitur");
     },
   });
 
@@ -196,12 +197,16 @@ const FiturTambahanEdit = () => {
           <DialogContentText sx={{ mb: 2 }}>
             {confirmDialog?.pesan}
           </DialogContentText>
-          <DialogContentText>
-            Jurusan aktif terdampak: <strong>{confirmDialog?.jumlahJurusanAktif ?? 0}</strong>
-          </DialogContentText>
-          <DialogContentText>
-            Kepala Jurusan ter-assign: <strong>{confirmDialog?.jumlahKepalaJurusanAktif ?? 0}</strong>
-          </DialogContentText>
+          {confirmDialog?.tampilkanJurusan !== false && (
+            <>
+              <DialogContentText>
+                Jurusan aktif terdampak: <strong>{confirmDialog?.jumlahJurusanAktif ?? 0}</strong>
+              </DialogContentText>
+              <DialogContentText>
+                Kepala Jurusan ter-assign: <strong>{confirmDialog?.jumlahKepalaJurusanAktif ?? 0}</strong>
+              </DialogContentText>
+            </>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCancelDialog} disabled={toggleMutation.isPending}>

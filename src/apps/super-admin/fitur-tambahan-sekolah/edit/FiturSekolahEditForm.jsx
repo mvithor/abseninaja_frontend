@@ -9,16 +9,9 @@ import {
 } from '@mui/material';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CancelButton from 'src/components/button-group/CancelButton';
+import { namaFitur } from '../teksFitur';
 
-// Katalog label FITUR_KEYS belum ada di response backend — ini fallback
-// humanisasi tampilan saja (underscore -> spasi, title case), BUKAN nama
-// resmi fitur. Kalau nanti ada field label/deskripsi dari server, pakai itu.
-const humanizeFiturKey = (key = '') =>
-  key
-    .toLowerCase()
-    .split('_')
-    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
-    .join(' ');
+const humanizeFiturKey = namaFitur;
 
 const formatUpdatedAt = (value) => {
   if (!value) return null;
