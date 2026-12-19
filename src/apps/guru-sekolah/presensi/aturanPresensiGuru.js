@@ -83,11 +83,12 @@ export function rincianHari(tanggal, baris, { zona, hariIni, jabatan }) {
   };
 }
 
-/** Kartu "Jam kerja hari ini": hanya jam masuk dan pulang hari ini; jam buka Masuk tampil di kartu presensi. */
+/** Kartu "Jam kerja hari ini": hanya jam masuk dan pulang hari ini; jam buka Masuk tampil di kartu presensi.
+ * Hari libur: null, kartunya tidak tampil (kartu presensi sudah menyebut libur), walau server tetap membawa jam kerja. */
 export function jamKerjaHariIni(data) {
-  const libur = data?.keadaan === 'LIBUR';
-  const masuk = libur ? null : titikJam(jamRencana(data?.jam_masuk));
-  const pulang = libur ? null : titikJam(jamRencana(data?.jam_pulang));
+  if (data?.keadaan === 'LIBUR') return null;
+  const masuk = titikJam(jamRencana(data?.jam_masuk));
+  const pulang = titikJam(jamRencana(data?.jam_pulang));
   return {
     sub: masuk || pulang ? 'Menurut jadwal sekolah untuk hari ini.' : 'Belum ada jam kerja untuk hari ini.',
     baris: [

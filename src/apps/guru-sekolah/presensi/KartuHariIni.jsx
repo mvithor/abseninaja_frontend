@@ -54,6 +54,7 @@ KartuHariIni.propTypes = { presensi: PropTypes.object.isRequired };
 
 export const KartuJamKerja = ({ data }) => {
   const jam = jamKerjaHariIni(data);
+  if (!jam) return null;
   return (
     <KartuGuru id="ps-jam" ikon="clk" judul="Jam kerja hari ini" sub={jam.sub}>
       <ul className="ps-jm">
