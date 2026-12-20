@@ -2,7 +2,7 @@
 // simpan. Draf terpisah dari data server, sehingga kiriman yang gagal tidak menghilangkan isian. Data murid hanya di
 // memori (gcTime 0), tidak disimpan di mana pun. Tolok ukur: tidak lebih ketat daripada aplikasi ponsel; yang ditahan hanya yang
 // akan menimpa atau menghapus isian tanpa sepengetahuan guru.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { rekamSesi } from '../../../utils/cacheSesi.js';
 import {
@@ -10,7 +10,7 @@ import {
   rencanaUbah, ringkasan, saringEntri, saringJam, saringPengecualian, selisihServer, susunBeda, susunBlok, susunSisaBeda,
 } from './aturanAbsensi.js';
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
-import { absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
+import { PESAN_BLOK_DIGANTIKAN, absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
 import { alasanDigantikan, gantiDariDaftar, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
 
@@ -162,11 +162,26 @@ const useAbsensiSesi = ({
   };
   const muatKini = (baru) => klien.setQueryData(kunci, { ...data.data, murid: baru });
   // Sesi digantikan: isian yang belum terkirim dibuang supaya yang tampil hanya nilai tersimpan, lalu daftar dibaca ulang.
-  const muatUlangDigantikan = async () => {
+  const muatUlangDigantikan = async (lewatiMuat = false) => {
     bersihkan();
     setJamPilih(null);
-    if (mode !== null) await data.refetch();
+    if (!lewatiMuat && mode !== null) await data.refetch();
   };
+  // 409 BLOK_BERUBAH karena sebagian jam digantikan: jadwal yang dimuat ulang menjadikan sesi hanya baca. Isian yang belum
+  // tersimpan dibuang lewat jalur yang sama dengan SESI_DIGANTIKAN, dan pesannya tidak lagi mengajak menyimpan.
+  const adaIsian = Object.keys(draf).length > 0 || Object.keys(kecuali).length > 0 || Boolean(beda) || Boolean(selisih);
+  const blokBerubahHasil = Boolean(hasil?.blokBerubah);
+  // Daftar dibaca ulang paling banyak satu kali oleh efek ini, apa pun urutan jadwal dan jawaban 409 tiba.
+  const dimuatEfekRef = useRef(false);
+  useEffect(() => {
+    if (!alasanGanti) { dimuatEfekRef.current = false; return; }
+    if (adaIsian) {
+      muatUlangDigantikan(dimuatEfekRef.current);
+      dimuatEfekRef.current = true;
+    }
+    if (blokBerubahHasil) setHasil({ jenis: 'galat', pesan: PESAN_BLOK_DIGANTIKAN.absensi });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alasanGanti, adaIsian, blokBerubahHasil]);
   const pesanTersimpan = () => (jamPilih ? `Absensi jam ke ${keJam(jamPilih)} tersimpan.` : 'Absensi tersimpan.');
   const galatKirim = (pesan, lain) => setHasil({ jenis: 'galat', pesan, ...lain });
   const catatJam = (diterima, ditolak) => {
@@ -291,7 +306,7 @@ const useAbsensiSesi = ({
     if (g.jenis === 'roster_berubah' || g.jenis === 'blok_berubah') await data.refetch();
     if (g.jenis === 'status') await status.refetch();
     const jamGalat = galat?.jam ? `Jam ke ${keJam(galat.jam)}: ` : '';
-    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, { detik: g.detik, belumAda: g.jenis === 'belum_ada' });
+    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, { detik: g.detik, belumAda: g.jenis === 'belum_ada', blokBerubah: g.jenis === 'blok_berubah' });
   };
 
   const kirimPertama = () => jalankan(async (konfig, masihSah) => {

@@ -1,7 +1,7 @@
 // Keadaan jurnal satu sasaran (satu jurnal tersimpan, atau jam yang akan dibuatkan): pilihan TP dan kegiatan dari
 // server, jurnal tersimpan, draf guru, dan simpan. Draf hanya memuat bidang yang disentuh, dan yang tidak disentuh
 // tidak pernah dikirim sebagai perubahan.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { rekamSesi } from '../../../utils/cacheSesi.js';
 import {
@@ -10,7 +10,7 @@ import {
 } from './aturanJurnal.js';
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { alasanTanpaIsiBaru } from './aturanJam.js';
-import { raguAkses, uraiGalat } from './galatIsi.js';
+import { PESAN_BLOK_DIGANTIKAN, raguAkses, uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
 const TANPA_KUNCI = () => '';
@@ -207,8 +207,15 @@ const useJurnalSesi = ({
       const baru = (await pilihan.refetch())?.data;
       if (baru) setDraf((lama) => (lama?.tp ? { ...lama, tp: lama.tp.filter((id) => daftarTp(baru).some((t) => t.id === id)) } : lama));
     }
-    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses' });
+    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses', blokBerubah: g.jenis === 'blok_berubah' });
   };
+
+  // 409 BLOK_BERUBAH karena sebagian jam digantikan: sesinya kini hanya baca. Ketikan tetap tampil (terkunci), tetapi pesannya
+  // tidak lagi mengajak menyimpan.
+  const blokBerubahHasil = Boolean(hasil?.blokBerubah);
+  useEffect(() => {
+    if (kunciGanti && blokBerubahHasil) setHasil({ jenis: 'galat', pesan: PESAN_BLOK_DIGANTIKAN.jurnal });
+  }, [kunciGanti, blokBerubahHasil]);
 
   const simpan = async () => {
     if (mengirimRef.current) return;

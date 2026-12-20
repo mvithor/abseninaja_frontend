@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import {
-  TAG_FASE, TAG_KEBUTUHAN, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunBarisPiket, teksKosong,
+  TAG_FASE, TAG_KEBUTUHAN, angkaRingkasan, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunBarisPiket, teksKosong,
 } from './aturanPiket.js';
 
 const RINGKASAN = [
@@ -33,7 +33,7 @@ export const BarisSesi = ({ b, terkunci, onAksi }) => {
         {TAG_KEBUTUHAN[b.kebutuhan] && <TagGuru {...TAG_KEBUTUHAN[b.kebutuhan]} />}
         {fase ? <TagGuru {...fase} /> : b.terisi && <TagGuru nada="m" ikon="chk" teks="Ada jam terisi" />}
         {bolehTunjuk(b) && tombol('tunjuk', 'Pilih pengganti')}
-        {bolehUbah(b) && tombol('ganti', 'Ganti')}
+        {bolehGanti(b) && tombol('ganti', 'Ganti')}
         {bolehUbah(b) && tombol('batal', 'Batalkan', 'bt tolak')}
       </span>
     </li>
@@ -82,7 +82,7 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
           {RINGKASAN.map(([kunci, label]) => (
             <div key={kunci}>
               <span className="lb">{label}</span>
-              <b>{Number.isFinite(dasbor.ringkasan?.[kunci]) ? dasbor.ringkasan[kunci] : '-'}</b>
+              <b>{angkaRingkasan(dasbor, kunci) ?? '-'}</b>
             </div>
           ))}
         </div>
