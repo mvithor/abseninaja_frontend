@@ -1,4 +1,4 @@
-// Bingkai halaman guru piket menurut halaman Pengumuman: judul, satu tombol utama, dan satu kartu daftar beserta keadaan
+// Bingkai halaman guru piket menurut halaman Pengumuman: judul, tombol utama, dan satu kartu daftar beserta keadaan
 // memuat, galat, data usang, dan kosongnya.
 import PropTypes from 'prop-types';
 import { Box, Button, Skeleton, Typography } from '@mui/material';
@@ -46,11 +46,13 @@ const BingkaiDaftar = ({ judul, keterangan, tombol, onTombol, judulKartu, idJudu
         <Typography variant="h2" component="h1">{judul}</Typography>
         <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{keterangan}</Typography>
       </Box>
-      <Box sx={{ display: 'flex', [PONSEL]: { width: '100%', '& .MuiButton-root': { width: '100%' } } }}>
-        <Button variant="contained" color="primary" aria-haspopup="dialog" onClick={onTombol} sx={{ minHeight: 44, whiteSpace: 'nowrap' }}>
-          {tombol}
-        </Button>
-      </Box>
+      {tombol && (
+        <Box sx={{ display: 'flex', [PONSEL]: { width: '100%', '& .MuiButton-root': { width: '100%' } } }}>
+          <Button variant="contained" color="primary" aria-haspopup="dialog" onClick={onTombol} sx={{ minHeight: 44, whiteSpace: 'nowrap' }}>
+            {tombol}
+          </Button>
+        </Box>
+      )}
     </Box>
 
     <Kartu judul={judulKartu} idJudul={idJudul} aksi={aksiKartu}>{children}</Kartu>
@@ -60,8 +62,8 @@ const BingkaiDaftar = ({ judul, keterangan, tombol, onTombol, judulKartu, idJudu
 BingkaiDaftar.propTypes = {
   judul: PropTypes.string.isRequired,
   keterangan: PropTypes.string.isRequired,
-  tombol: PropTypes.string.isRequired,
-  onTombol: PropTypes.func.isRequired,
+  tombol: PropTypes.string,
+  onTombol: PropTypes.func,
   judulKartu: PropTypes.string.isRequired,
   idJudul: PropTypes.string.isRequired,
   aksiKartu: PropTypes.node,

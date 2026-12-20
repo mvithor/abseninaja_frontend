@@ -50,6 +50,7 @@ describe('aturan rute', () => {
 
   it('isi berdesain hanya di halaman dasbor, Pengumuman, Sesi Mengajar, dan guru piket, persis', () => {
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-piket'), true);
+    assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-pengganti'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/pengumuman'), true);

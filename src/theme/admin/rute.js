@@ -10,6 +10,7 @@ export const AKAR_AKUN = '/akun';
 export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
 
 export const RUTE_GURU_PIKET = `${AKAR_ADMIN}/guru-piket`;
+export const RUTE_GURU_PENGGANTI = `${AKAR_ADMIN}/guru-pengganti`;
 
 /**
  * Halaman yang ISINYA (huruf, latar kertas, kartu, tombol) sudah memakai desain baru, dicocokkan persis.
@@ -18,7 +19,7 @@ export const RUTE_GURU_PIKET = `${AKAR_ADMIN}/guru-piket`;
  */
 export const RUTE_ISI_DESAIN = Object.freeze([
   AKAR_ADMIN, RUTE_PENGUMUMAN, RUTE_SESI,
-  RUTE_GURU_PIKET,
+  RUTE_GURU_PIKET, RUTE_GURU_PENGGANTI,
 ]);
 
 const tanpaGarisAkhir = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';

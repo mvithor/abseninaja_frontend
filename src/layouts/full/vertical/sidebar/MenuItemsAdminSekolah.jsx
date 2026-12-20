@@ -79,6 +79,7 @@ const MenuitemsAdminSekolah = [
       { id: uniqueId(), title: 'Mata pelajaran', icon: IconPoint, href: '/dashboard/admin-sekolah/mata-pelajaran' },
       { id: uniqueId(), title: 'Guru mata pelajaran', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-mapel' },
       { id: uniqueId(), title: 'Guru piket', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-piket' },
+      { id: uniqueId(), title: 'Guru pengganti', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-pengganti' },
       { id: uniqueId(), title: 'Jadwal kelas', icon: IconPoint, href: '#' },
       { id: uniqueId(), title: 'Jadwal ujian', icon: IconPoint, href: '#' },
     ],
