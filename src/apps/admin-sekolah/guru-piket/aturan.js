@@ -82,6 +82,17 @@ export function sesiPadaTanggal(baris, tanggal) {
     .sort((a, b) => bandingkanTeks(a.waktu, b.waktu));
 }
 
+/** Baris guru yang punya id pegawai sah (`id`, cadangan `pegawai_id`); tanpa id tidak dapat dipilih. */
+export const guruBerId = (daftar) => (daftar ?? []).flatMap((g) => {
+  const id = Number(g?.id ?? g?.pegawai_id);
+  return Number.isInteger(id) && id > 0 ? [{ ...g, id }] : [];
+});
+
+/** "07:00:00 - 07:40:00" dari jadwal pelajaran ditampilkan tanpa detik. */
+export const waktuJadwal = (nilai) => (
+  typeof nilai === 'string' && nilai ? nilai.replace(/(\d{2}:\d{2}):\d{2}/g, '$1') : '-'
+);
+
 /** Peta id jadwal -> nama pengganti, untuk penggantian aktif pada tanggal itu. */
 export function penggantiPerSesi(daftar, tanggal) {
   const peta = new Map();

@@ -14,7 +14,7 @@ import Dropdown from '../dasbor/umum/Dropdown.jsx';
 import { Bidang, DuaKolom, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
 import { isianKotak, pemilihKotak } from '../dasbor/umum/rancangan.js';
 import { kunciPiket, opsiGuru, pesanMuat, tambahPiket } from './api.js';
-import { HARI, MAKS_CATATAN, badanPiket, validasiPiket } from './aturan.js';
+import { HARI, MAKS_CATATAN, badanPiket, validasiPiket, guruBerId } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import useKirim from './useKirim.js';
 
@@ -27,7 +27,7 @@ const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
   const [isian, setIsian] = useState({ pegawaiId: '', jenis: 'mingguan', hari: '', tanggal: '', catatan: '' });
   const [sudahCoba, setSudahCoba] = useState(false);
   const guru = useQuery(opsiGuru(axiosInstance, userId));
-  const daftarGuru = guru.data ?? [];
+  const daftarGuru = guruBerId(guru.data);
   const terpilih = daftarGuru.find((g) => String(g.id) === isian.pegawaiId);
 
   const kirim = useKirim({

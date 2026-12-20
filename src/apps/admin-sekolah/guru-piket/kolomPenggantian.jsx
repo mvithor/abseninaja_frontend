@@ -6,6 +6,12 @@ import {
 } from './aturan.js';
 import { Keterangan, Penanda, Utama } from './Teks.jsx';
 
+// `dipilih_oleh` boleh null menurut kontrak: cukup perannya.
+const teksPemilih = (p) => {
+  if (p.dipilih_oleh) return `Dipilih ${p.dipilih_oleh} (${label(LABEL_PERAN, p.peran_pemilih)})`;
+  return LABEL_PERAN[p.peran_pemilih] ? `Dipilih oleh ${LABEL_PERAN[p.peran_pemilih].toLowerCase()}` : '';
+};
+
 export const KOLOM_PENGGANTIAN = Object.freeze([
   {
     judul: 'Waktu',
@@ -35,8 +41,8 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
       <>
         <Typography variant="body2">{p.guru_asal?.nama || '-'}</Typography>
         <Keterangan>{p.alasan ? `${label(LABEL_ALASAN, p.alasan_jenis)}: ${p.alasan}` : label(LABEL_ALASAN, p.alasan_jenis)}</Keterangan>
-        {p.jumlah_berhalangan_guru_asal > 1 && (
-          <Keterangan>{`Guru ini berhalangan pada ${p.jumlah_berhalangan_guru_asal} penggantian di rentang ini`}</Keterangan>
+        {p.status === 'DIKONFIRMASI' && p.alasan_jenis === 'BERHALANGAN' && p.jumlah_berhalangan_guru_asal > 1 && (
+          <Keterangan>{`Guru ini berhalangan pada ${p.jumlah_berhalangan_guru_asal} penggantian aktif di rentang ini`}</Keterangan>
         )}
       </>
     ),
@@ -47,7 +53,7 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
     isi: (p) => (
       <>
         <Typography variant="body2">{p.pengganti?.nama || '-'}</Typography>
-        <Keterangan>{`Dipilih ${p.dipilih_oleh || '-'} (${label(LABEL_PERAN, p.peran_pemilih)})`}</Keterangan>
+        {teksPemilih(p) && <Keterangan>{teksPemilih(p)}</Keterangan>}
       </>
     ),
   },

@@ -32,7 +32,7 @@ const DaftarResponsif = ({ label, satuan, kolom, baris, kunci, aksi, ambang = 64
             {tampil.map((b) => (
               <TableRow key={kunci(b)} sx={{ '& td': { px: 1, py: 1.5, verticalAlign: 'top', overflowWrap: 'anywhere' } }}>
                 {kolom.map((k) => <TableCell key={k.judul}>{k.isi(b)}</TableCell>)}
-                {aksi && <TableCell align="right">{aksi(b)}</TableCell>}
+                {aksi && <TableCell align="right">{aksi(b) ?? '-'}</TableCell>}
               </TableRow>
             ))}
           </TableBody>
@@ -50,7 +50,7 @@ const DaftarResponsif = ({ label, satuan, kolom, baris, kunci, aksi, ambang = 64
                 {k.isi(b)}
               </Box>
             ))}
-            {aksi && <Box sx={{ mt: 1.5 }}>{aksi(b)}</Box>}
+            {Boolean(aksi?.(b)) && <Box sx={{ mt: 1.5 }}>{aksi(b)}</Box>}
           </Box>
         ))}
       </Box>

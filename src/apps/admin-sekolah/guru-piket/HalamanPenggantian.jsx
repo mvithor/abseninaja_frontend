@@ -1,8 +1,8 @@
 // "Guru pengganti": daftar penggantian dalam rentang tanggal (bawaan hari ini, paling lama 31 hari).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, ButtonBase } from '@mui/material';
 import { IconReplace } from '@tabler/icons-react';
 import axiosInstance from '../../../utils/axiosInstance.js';
@@ -21,6 +21,7 @@ import DaftarResponsif from './DaftarResponsif.jsx';
 import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
 import DialogGantiPengganti from './DialogGantiPengganti.jsx';
 import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
+import { segarkanPenggantian } from './muatUlangPenggantian.js';
 import { KOLOM_PENGGANTIAN } from './kolomPenggantian.jsx';
 
 const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
@@ -50,19 +51,29 @@ const IsiHalaman = () => {
   // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran? }
   const [dialog, setDialog] = useState(null);
   const tutup = () => setDialog(null);
+  // Daftar diambil ulang SESUDAH dialog lepas dan rentang pindah: tidak ada GET untuk tampilan yang segera dibuang.
+  const queryClient = useQueryClient();
+  const [tulisan, setTulisan] = useState(0);
+  useEffect(() => {
+    if (tulisan) segarkanPenggantian(queryClient, userId);
+  }, [tulisan, queryClient, userId]);
+  const sesudahTulis = (pemberitahuan) => {
+    tutup();
+    setTulisan((n) => n + 1);
+    toast(pemberitahuan);
+  };
 
   const sesudahDitunjuk = (tanggal, teks) => {
-    tutup();
     // Penggantian di luar rentang yang tampil: rentang dipindah ke tanggalnya supaya terlihat.
     if (galat || tanggal < dari || tanggal > sampai) {
       setDari(tanggal);
       setSampai(tanggal);
     }
-    toast({ judul: 'Pengganti ditunjuk', teks });
+    sesudahTulis({ judul: 'Pengganti ditunjuk', teks });
   };
 
   const aksi = (p) => {
-    if (!bisaDiubah(p, hariIni)) return '-';
+    if (!bisaDiubah(p, hariIni)) return null;
     const sebutan = `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
     return (
       <Box sx={{ display: 'inline-flex', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
@@ -111,14 +122,14 @@ const IsiHalaman = () => {
         <DialogGantiPengganti
           sasaran={dialog.sasaran}
           onTutup={tutup}
-          onBerhasil={(nama) => { tutup(); toast({ judul: 'Pengganti diganti', teks: nama }); }}
+          onBerhasil={(nama) => sesudahTulis({ judul: 'Pengganti diganti', teks: nama })}
         />
       )}
       {dialog?.jenis === 'batal' && (
         <DialogBatalPenggantian
           sasaran={dialog.sasaran}
           onTutup={tutup}
-          onBerhasil={() => { tutup(); toast({ judul: 'Penggantian dibatalkan' }); }}
+          onBerhasil={() => sesudahTulis({ judul: 'Penggantian dibatalkan' })}
         />
       )}
     </BingkaiDaftar>

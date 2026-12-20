@@ -1,7 +1,7 @@
 // Satu-satunya tempat pemanggilan API guru piket admin sekolah. `klien` = axiosInstance (di uji: tiruan).
 // Badan permintaan ketat di server, jadi hanya kunci kontrak yang dikirim. Satu permintaan per sumber: tidak ada
 // permintaan per baris dan tidak ada polling.
-import { bacaGalat } from '../../presensi-pegawai/apiPresensiPegawai.js';
+import { PESAN_BENTUK_ASING, bacaGalat } from '../../presensi-pegawai/apiPresensiPegawai.js';
 import { galatBentuk, hormati429, ulangiMuat } from '../dasbor/sumber/muat.js';
 
 export const JALUR = Object.freeze({
@@ -60,15 +60,33 @@ export const opsiJadwalGuru = (klien, userId, guruId) => (
 
 const satu = (jalur, id) => `${jalur}/${encodeURIComponent(id)}`;
 
-export const tambahPiket = async (klien, badan) => (await klien.post(JALUR.piket, badan))?.data?.data ?? null;
-export const cabutPiket = async (klien, id) => { await klien.delete(satu(JALUR.piket, id)); };
-export const tunjukPengganti = async (klien, badan) => (await klien.post(JALUR.penggantian, badan))?.data?.data ?? null;
-export const gantiPengganti = async (klien, { kelompokId, penggantiId }) => (
-  (await klien.put(satu(JALUR.penggantian, kelompokId), { pengganti_pegawai_id: Number(penggantiId) }))?.data?.data ?? null
+const adalahObjek = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
+
+/**
+ * Penulisan: `Retry-After` menahan semua penulisan layar ini, dan 2xx berbentuk asing menjadi hasil belum pasti (pola
+ * `tulis()` presensi pegawai). Galat axios dibiarkan apa adanya.
+ */
+const tulis = (permintaan, periksa) => hormati429('piket:tulis', async () => {
+  const isi = (await permintaan())?.data;
+  if (!periksa(isi)) throw new Error(PESAN_BENTUK_ASING);
+  return isi.data ?? null;
+})();
+
+const berkelompok = (isi) => Boolean(isi?.data?.kelompok_id);
+
+// Kontrak tidak menyebut badan jawaban tambah piket: cukup objek JSON.
+export const tambahPiket = (klien, badan) => tulis(() => klien.post(JALUR.piket, badan), adalahObjek);
+export const cabutPiket = (klien, id) => tulis(() => klien.delete(satu(JALUR.piket, id)), (isi) => Boolean(isi?.data?.id));
+export const tunjukPengganti = (klien, badan) => tulis(() => klien.post(JALUR.penggantian, badan), berkelompok);
+export const gantiPengganti = (klien, { kelompokId, penggantiId }) => (
+  tulis(() => klien.put(satu(JALUR.penggantian, kelompokId), { pengganti_pegawai_id: Number(penggantiId) }), berkelompok)
 );
-export const batalkanPenggantian = async (klien, { kelompokId, alasan }) => {
+export const batalkanPenggantian = (klien, { kelompokId, alasan }) => {
   const teks = String(alasan ?? '').trim();
-  await klien.delete(satu(JALUR.penggantian, kelompokId), { data: teks ? { alasan: teks } : {} });
+  return tulis(
+    () => klien.delete(satu(JALUR.penggantian, kelompokId), { data: teks ? { alasan: teks } : {} }),
+    (isi) => berkelompok(isi) && isi.data.status === 'DIBATALKAN',
+  );
 };
 
 /** Teks galat bacaan: pesan server bila ada, selain itu kalimat baku repo. */

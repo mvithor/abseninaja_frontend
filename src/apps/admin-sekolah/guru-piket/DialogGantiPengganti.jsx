@@ -11,21 +11,24 @@ import { rentangJam } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import PilihKandidat from './PilihKandidat.jsx';
 import muatUlangPenggantian from './muatUlangPenggantian.js';
+import useKandidat from './useKandidat.js';
 import useKirim from './useKirim.js';
 
 const DialogGantiPengganti = ({ sasaran, onTutup, onBerhasil }) => {
   const userId = useSelector((state) => state.user?.userId);
   const queryClient = useQueryClient();
-  const [pilihan, setPilihan] = useState({ id: '', nama: '' });
+  const kandidat = useKandidat({
+    tanggal: sasaran.tanggal, jadwalIds: sasaran.jadwal_ids ?? [], kecualikan: sasaran.pengganti?.pegawai_id,
+  });
   const [sudahCoba, setSudahCoba] = useState(false);
   const kirim = useKirim({
     kirim: (badan) => gantiPengganti(axiosInstance, badan),
     muatUlang: (berhasil) => muatUlangPenggantian(queryClient, userId, berhasil),
-    berhasil: (hasil) => onBerhasil(hasil?.pengganti?.nama || pilihan.nama),
+    berhasil: (hasil) => onBerhasil(hasil?.pengganti?.nama || kandidat.terpilih?.nama || '-'),
   });
   const simpan = () => {
     setSudahCoba(true);
-    if (pilihan.id) kirim.kirim({ kelompokId: sasaran.kelompok_id, penggantiId: pilihan.id });
+    if (kandidat.idSah) kirim.kirim({ kelompokId: sasaran.kelompok_id, penggantiId: kandidat.idSah });
   };
 
   return (
@@ -34,18 +37,15 @@ const DialogGantiPengganti = ({ sasaran, onTutup, onBerhasil }) => {
       keterangan={`${sasaran.kelas || '-'} · ${sasaran.mata_pelajaran || '-'}, ${formatTanggal(sasaran.tanggal)}, ${rentangJam(sasaran)}. Pengganti sekarang: ${sasaran.pengganti?.nama || '-'}.`}
       tombol="Simpan pengganti"
       kirim={kirim}
+      tunggu={kandidat.memeriksa}
       onKirim={simpan}
       onTutup={onTutup}
     >
       <Box inert={kirim.mengirim}>
         <PilihKandidat
-          tanggal={sasaran.tanggal}
-          jadwalIds={sasaran.jadwal_ids ?? []}
-          nilai={pilihan.id}
-          nama={pilihan.nama}
-          onPilih={(id, nama) => { kirim.hapusGalat(); setPilihan({ id, nama }); }}
-          kecualikan={sasaran.pengganti?.pegawai_id}
-          galat={sudahCoba && !pilihan.id ? 'Pilih guru pengganti.' : ''}
+          kandidat={kandidat}
+          onPilih={(id) => { kirim.hapusGalat(); kandidat.pilih(id); }}
+          galat={sudahCoba && !kandidat.terpilih ? 'Pilih guru pengganti.' : ''}
         />
       </Box>
     </DialogKirim>

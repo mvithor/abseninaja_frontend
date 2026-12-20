@@ -84,9 +84,11 @@ before(async () => {
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
         import HalamanPenggantian from 'src/apps/admin-sekolah/guru-piket/HalamanPenggantian.jsx';
         import HalamanJadwalPiket from 'src/apps/admin-sekolah/guru-piket/HalamanJadwalPiket.jsx';
+        import { naikkanGenerasiSesi } from 'src/utils/cacheSesi.js';
         const { act } = React;
         export {
           React, act, createRoot, Provider, configureStore, QueryClient, QueryClientProvider, HalamanPenggantian, HalamanJadwalPiket,
+          naikkanGenerasiSesi,
         };
       `,
       resolveDir: AKAR_SRC,
@@ -108,6 +110,7 @@ before(async () => {
 
 const HARI_INI = hariIniSekolah(ZONA);
 const NAMA_HARI = HARI[hariIso(HARI_INI)];
+const LUSA = tambahHari(HARI_INI, 3);
 const entri = (ubah = {}) => ({
   kelompok_id: 'k1', tanggal: HARI_INI, status: 'DIKONFIRMASI', jadwal_ids: ['j3'], jam_mulai: '09:00:00', jam_selesai: '09:40:00',
   jumlah_jam: 1, kelas: 'VII A', mata_pelajaran: 'IPA', guru_asal: { pegawai_id: 7, nama: 'Rahma' },
@@ -130,6 +133,8 @@ let actSebelum;
 beforeEach(() => {
   actSebelum = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  // Jeda 429 disimpan per sesi masuk: tiap uji memakai sesi baru.
+  m.naikkanGenerasiSesi();
   dom = pasangDomUji();
   kirim = [];
   jawab = {};
@@ -142,18 +147,19 @@ beforeEach(() => {
     const data = {
       [`${ADMIN}/penggantian`]: daftar,
       [`${ADMIN}/guru-piket`]: piket,
-      [`${ADMIN}/dropdown/guru`]: [{ id: 7, name: 'Rahma' }],
+      [`${ADMIN}/dropdown/guru`]: [{ id: 7, nama: 'Rahma', kategori: 'Guru' }, { nama: 'Tanpa Id' }, { pegawai_id: 12, nama: 'Cadangan' }],
       [`${ADMIN}/guru`]: [{ id: 7, nip: '123', User: { name: 'Rahma' } }],
       [`${ADMIN}/jadwal-mapel`]: [
-        sesi('j1', '07:00 - 07:40'), sesi('j2', '07:40 - 08:20'), sesi('j3', '09:00 - 09:40'),
-        sesi('jx', '10:00 - 10:40', { kategori: 'Istirahat', kelas: 'JEDA' }),
+        sesi('j1', '07:00:00 - 07:40:00'), sesi('j2', '07:40:00 - 08:20:00'), sesi('j3', '09:00:00 - 09:40:00'),
+        sesi('jx', '10:00:00 - 10:40:00', { kategori: 'Istirahat', kelas: 'JEDA' }),
+        sesi('f1', '11:00:00 - 11:40:00', { hari: HARI[hariIso(LUSA)], kelas: 'IX C' }),
       ],
       [`${ADMIN}/penggantian/kandidat`]: [
         { pegawai_id: 9, nama: 'Sari', sama_mapel: true, jam_hari_ini: 2, beban_penggantian: 1 },
         { pegawai_id: 11, nama: 'Wati', sama_mapel: false, jam_hari_ini: 0, beban_penggantian: 0 },
       ],
-    }[url] ?? {};
-    return { data: { data } };
+    }[url] ?? { id: 'p1', kelompok_id: 'k9', status: 'DIBATALKAN' };
+    return { data: { data: metode === 'get' ? data : { id: 'p1', kelompok_id: 'k9', status: 'DIBATALKAN' } } };
   };
   root = m.createRoot(dom.akar);
   klienKueri = new m.QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -260,7 +266,7 @@ describe('tunjuk pengganti', () => {
     await isi(ambil('piket-alasan'), { value: '' });
     assert.doesNotMatch(teks(), /Jenis alasan tidak sesuai/);
     jawab[`post ${ADMIN}/penggantian`] = async () => ({
-      data: { data: { pengganti: { nama: 'Wati' }, guru_asal: { nama: 'Rahma' }, dilewati_terisi: ['j2'] } },
+      data: { data: { kelompok_id: 'k9', pengganti: { nama: 'Wati' }, guru_asal: { nama: 'Rahma' }, dilewati_terisi: ['j2'] } },
     });
     kirim.length = 0;
     await tekan(simpanTunjuk());
@@ -358,5 +364,277 @@ describe('jadwal piket', () => {
     await tekan(tombol('Simpan')[0]);
     assert.deepEqual(ke('post', `${ADMIN}/guru-piket`)[0][2], { pegawai_id: 7, tanggal: HARI_INI, catatan: 'Gerbang' });
     assert.equal(tombol('Simpan').length, 0);
+  });
+});
+
+const PENGGANTIAN = `${ADMIN}/penggantian`;
+const KANDIDAT = `${ADMIN}/penggantian/kandidat`;
+const SARI = { pegawai_id: 9, nama: 'Sari', sama_mapel: true, jam_hari_ini: 2, beban_penggantian: 1 };
+const WATI = { pegawai_id: 11, nama: 'Wati', sama_mapel: false, jam_hari_ini: 0, beban_penggantian: 0 };
+const TONO = { pegawai_id: 13, nama: 'Tono', sama_mapel: false, jam_hari_ini: 1, beban_penggantian: 0 };
+const isiData = (data) => async () => ({ data: { data } });
+const putus = () => Promise.reject(Object.assign(new Error('Network Error'), { request: {} }));
+const TIDAK_PASTI = /perubahan mungkin sudah tersimpan/;
+const muatUlang = () => kirim.filter(([md]) => md === 'get').map(([, u]) => u);
+
+/** Dialog ganti pada baris pertama dengan Wati terpilih. */
+const gantiDenganWati = async () => {
+  await tekan(tombol('Ganti')[0]);
+  await pilih('piket-pengganti', 11);
+  assert.match(ambil('piket-pengganti').textContent, /Wati/);
+};
+/** Dialog tunjuk dua jam, Wati, alasan Izin. */
+const tunjukLengkap = async () => {
+  await isiTunjuk();
+  await tunggu(700);
+  await tenang();
+  await pilih('piket-pengganti', 11);
+  await isi(radio('Izin'), { checked: true });
+};
+
+describe('pengganti terpilih selalu dari daftar terbaru', () => {
+  it('ganti: kandidat tidak lagi memuatnya sesudah 409, pilihan dikosongkan dan tidak terkirim', async () => {
+    await pasang(m.HalamanPenggantian);
+    await gantiDenganWati();
+    jawab[`get ${KANDIDAT}`] = isiData([SARI, TONO]);
+    jawab[`put ${PENGGANTIAN}/k1`] = () => tolak(409, { kode: 'PENGGANTI_BENTROK', msg: 'Pengganti bentrok' });
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.match(ambil('piket-pengganti').textContent, /^Pilih guru pengganti/);
+    kirim.length = 0;
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.deepEqual(kirim, []);
+    assert.match(teks(), /Pilih guru pengganti\./);
+  });
+
+  it('ganti: daftar menjadi kosong, ID lama tidak dapat dikirim', async () => {
+    await pasang(m.HalamanPenggantian);
+    await gantiDenganWati();
+    jawab[`get ${KANDIDAT}`] = isiData([SARI]);
+    jawab[`put ${PENGGANTIAN}/k1`] = () => tolak(409, { kode: 'PENGGANTI_TIDAK_SAH', msg: 'Pengganti tidak sah' });
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.match(teks(), /Tidak ada guru yang dapat dipilih/);
+    kirim.length = 0;
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.deepEqual(kirim, []);
+  });
+
+  it('tombol kirim mati selagi kandidat diambil ulang', async () => {
+    await pasang(m.HalamanPenggantian);
+    await gantiDenganWati();
+    jawab[`get ${KANDIDAT}`] = () => new Promise(() => {});
+    jawab[`put ${PENGGANTIAN}/k1`] = () => tolak(409, { kode: 'PENGGANTI_BENTROK', msg: 'Pengganti bentrok' });
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.equal(props(tombol('Simpan pengganti')[0]).disabled, true);
+    kirim.length = 0;
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.deepEqual(kirim, []);
+  });
+
+  it('tunjuk: jam yang ternyata sudah punya pengganti mengubah pilihan jam dan mengosongkan pengganti', async () => {
+    await pasang(m.HalamanPenggantian);
+    await tunjukLengkap();
+    jawab[`get ${PENGGANTIAN}`] = isiData([...daftar, entri({ kelompok_id: 'k5', jadwal_ids: ['j2'] })]);
+    jawab[`post ${PENGGANTIAN}`] = () => tolak(409, { kode: 'SUDAH_ADA_PENGGANTI', msg: 'Sudah ada pengganti lain' });
+    kirim.length = 0;
+    await tekan(simpanTunjuk());
+    assert.ok(muatUlang().includes(PENGGANTIAN), 'daftar dimuat ulang');
+    assert.ok(muatUlang().includes(`${ADMIN}/jadwal-mapel`), 'jadwal dimuat ulang');
+    await tunggu(700);
+    await tenang();
+    assert.match(ambil('piket-pengganti').textContent, /^Pilih guru pengganti/);
+    assert.deepEqual(ke('get', KANDIDAT).at(-1)[2].params, { jadwal_ids: 'j1', tanggal: HARI_INI });
+    kirim.length = 0;
+    await tekan(simpanTunjuk());
+    assert.equal(ke('post', PENGGANTIAN).length, 0);
+  });
+
+  it('tunjuk: centang dilepas lalu dicentang lagi tidak menghidupkan pilihan lama', async () => {
+    await pasang(m.HalamanPenggantian);
+    await tunjukLengkap();
+    await isi(kotak('07:40 - 08:20'), { checked: false });
+    await isi(kotak('07:40 - 08:20'), { checked: true });
+    await tunggu(700);
+    await tenang();
+    assert.match(ambil('piket-pengganti').textContent, /^Pilih guru pengganti/);
+  });
+});
+
+describe('guru dan jam pelajaran dari server', () => {
+  it('guru tanpa ID disaring, cadangan pegawai_id dipakai, jam tampil tanpa detik', async () => {
+    await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Tunjuk pengganti')[0]);
+    await tekan(ambil('piket-guru-asal'));
+    assert.doesNotMatch(teks(), /Tanpa Id/);
+    assert.ok(ambil('piket-guru-asal-o-12'));
+    await tekan(ambil('piket-guru-asal-o-7'));
+    assert.match(teks(), /07:00 - 07:40/);
+    assert.doesNotMatch(teks(), /07:00:00/);
+  });
+
+  for (const [status, kode, msg] of [[404, 'JADWAL_TIDAK_DITEMUKAN', 'Jadwal tidak ditemukan'], [409, 'HARI_LIBUR', 'Tanggal ini hari libur']]) {
+    it(`pesan server ${kode} tampil`, async () => {
+      await pasang(m.HalamanPenggantian);
+      await tunjukLengkap();
+      jawab[`post ${PENGGANTIAN}`] = () => tolak(status, { kode, msg });
+      await tekan(simpanTunjuk());
+      assert.ok(teks().includes(msg));
+    });
+  }
+});
+
+describe('jeda 429 penulisan', () => {
+  it('tetap berlaku sesudah dialog ditutup dan dibuka lagi: tombol mati dan klik tidak mengirim', async () => {
+    await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Batalkan')[0]);
+    jawab[`delete ${PENGGANTIAN}/k1`] = () => tolak(429, {}, { 'retry-after': '120' });
+    await tekan(tombol('Ya, batalkan')[0]);
+    assert.match(teks(), /Terlalu sering/);
+    await tekan(tombol('Kembali')[0]);
+    kirim.length = 0;
+    await tekan(tombol('Batalkan')[0]);
+    const simpan = badan().querySelectorAll('button').find((el) => /^Ya, batalkan \(1[12]\d detik\)$/.test(el.textContent));
+    assert.ok(simpan, 'hitung mundur sisa jeda tampil pada dialog baru');
+    assert.equal(props(simpan).disabled, true);
+    await tekan(simpan);
+    // Dipanggil langsung pun tidak mengirim.
+    await aksi(() => props(simpan).onClick());
+    await tenang();
+    assert.deepEqual(kirim, []);
+  });
+});
+
+describe('GET sesudah menulis', () => {
+  it('PUT: tepat satu GET daftar, tanpa kandidat', async () => {
+    await pasang(m.HalamanPenggantian);
+    await gantiDenganWati();
+    kirim.length = 0;
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.deepEqual(muatUlang(), [PENGGANTIAN]);
+  });
+
+  it('DELETE: tepat satu GET daftar', async () => {
+    await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Batalkan')[0]);
+    kirim.length = 0;
+    await tekan(tombol('Ya, batalkan')[0]);
+    assert.deepEqual(muatUlang(), [PENGGANTIAN]);
+  });
+
+  it('bacaan yang dimulai sebelum tulis tidak dipakai sebagai hasil sesudahnya', async () => {
+    await pasang(m.HalamanPenggantian);
+    await gantiDenganWati();
+    jawab[`get ${PENGGANTIAN}`] = () => new Promise(() => {});
+    await aksi(() => { klienKueri.refetchQueries({ queryKey: ['guru-piket', 'u1', 'penggantian'] }); });
+    jawab[`get ${PENGGANTIAN}`] = isiData([entri({ kelompok_id: 'k9', pengganti: { pegawai_id: 11, nama: 'Wati Baru' } })]);
+    kirim.length = 0;
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.deepEqual(muatUlang(), [PENGGANTIAN]);
+    assert.match(teks(), /Wati Baru/);
+  });
+
+  it('tunjuk di dalam rentang banyak hari: tepat satu GET rentang yang tampil', async () => {
+    await pasang(m.HalamanPenggantian);
+    await isi(ambil('ganti-sampai'), { value: tambahHari(HARI_INI, 6) });
+    await tenang();
+    await tunjukLengkap();
+    kirim.length = 0;
+    await tekan(simpanTunjuk());
+    assert.deepEqual(ke('get', PENGGANTIAN).map((k) => k[2].params), [{ dari: HARI_INI, sampai: tambahHari(HARI_INI, 6) }]);
+    assert.equal(ambil('piket-alasan'), null);
+  });
+
+  it('tunjuk tanggal mendatang: jadwal tidak diminta ulang, rentang pindah, satu GET rentang baru', async () => {
+    await pasang(m.HalamanPenggantian);
+    await isiTunjuk();
+    await isi(ambil('piket-tanggal-ganti'), { value: LUSA });
+    await tenang();
+    assert.equal(ke('get', `${ADMIN}/jadwal-mapel`).length, 1);
+    assert.match(teks(), /IX C/);
+    await isi(kotak('11:00 - 11:40'), { checked: true });
+    await tunggu(700);
+    await tenang();
+    await pilih('piket-pengganti', 11);
+    await isi(radio('Izin'), { checked: true });
+    // Penanda harian yang sudah lewat masa segarnya (dialog lama terbuka) tidak boleh membuat dua GET.
+    const harian = ['guru-piket', 'u1', 'penggantian', LUSA, LUSA];
+    await aksi(() => { klienKueri.setQueryData(harian, klienKueri.getQueryData(harian), { updatedAt: 1 }); });
+    kirim.length = 0;
+    await tekan(simpanTunjuk());
+    assert.deepEqual(ke('post', PENGGANTIAN)[0][2], {
+      tanggal: LUSA, jadwal_pelajaran_ids: ['f1'], pengganti_pegawai_id: 11, alasan_jenis: 'IZIN',
+    });
+    assert.deepEqual(ke('get', PENGGANTIAN).map((k) => k[2].params), [{ dari: LUSA, sampai: LUSA }]);
+    assert.equal(props(ambil('ganti-dari'))['data-nilai'], LUSA);
+  });
+
+  for (const kode of ['ALASAN_TIDAK_COCOK', 'ALASAN_WAJIB', 'HARI_LIBUR', 'TANGGAL_DI_LUAR_BATAS', 'SEDANG_DIPROSES']) {
+    it(`409 ${kode}: isian bermasalah, tidak ada yang dimuat ulang`, async () => {
+      await pasang(m.HalamanPenggantian);
+      await tunjukLengkap();
+      jawab[`post ${PENGGANTIAN}`] = () => tolak(409, { kode, msg: kode });
+      kirim.length = 0;
+      await tekan(simpanTunjuk());
+      assert.deepEqual(muatUlang(), []);
+    });
+  }
+});
+
+describe('hasil tidak pasti', () => {
+  it('PUT putus jaringan: peringatan bertahan saat isian disentuh, daftar dimuat ulang', async () => {
+    await pasang(m.HalamanPenggantian);
+    await gantiDenganWati();
+    jawab[`put ${PENGGANTIAN}/k1`] = putus;
+    kirim.length = 0;
+    await tekan(tombol('Simpan pengganti')[0]);
+    assert.match(teks(), TIDAK_PASTI);
+    assert.ok(muatUlang().includes(PENGGANTIAN));
+    await pilih('piket-pengganti', 11);
+    assert.match(teks(), TIDAK_PASTI);
+  });
+
+  it('POST 200 berisi HTML: dialog tetap terbuka, tanpa pemberitahuan berhasil', async () => {
+    await pasang(m.HalamanPenggantian);
+    await tunjukLengkap();
+    jawab[`post ${PENGGANTIAN}`] = async () => ({ data: '<html></html>' });
+    await tekan(simpanTunjuk());
+    assert.match(teks(), TIDAK_PASTI);
+    assert.doesNotMatch(teks(), /Pengganti ditunjuk/);
+    await isi(ambil('piket-alasan'), { value: 'ubah' });
+    assert.match(teks(), TIDAK_PASTI);
+  });
+
+  it('cabut piket 500: dialog tetap terbuka dengan peringatan, daftar dimuat ulang', async () => {
+    await pasang(m.HalamanJadwalPiket);
+    await tekan(tombol('Cabut')[0]);
+    jawab[`delete ${ADMIN}/guru-piket/p1`] = () => tolak(500, {});
+    kirim.length = 0;
+    await tekan(tombol('Ya, cabut')[0]);
+    assert.match(teks(), TIDAK_PASTI);
+    assert.equal(tombol('Ya, cabut').length, 1);
+    assert.deepEqual(muatUlang(), [`${ADMIN}/guru-piket`]);
+  });
+});
+
+describe('teks daftar', () => {
+  it('jumlah berhalangan hanya pada baris aktif berhalangan dan menyebut "aktif"', async () => {
+    const berhalangan = { alasan_jenis: 'BERHALANGAN', jumlah_berhalangan_guru_asal: 2 };
+    daftar = [
+      entri(berhalangan),
+      entri({ ...berhalangan, kelompok_id: 'k2', status: 'DIBATALKAN' }),
+      entri({ kelompok_id: 'k3', jumlah_berhalangan_guru_asal: 2 }),
+    ];
+    await pasang(m.HalamanPenggantian);
+    // Tabel dan daftar ponsel sama-sama digambar: satu baris = dua kali.
+    assert.equal(teks().split('Guru ini berhalangan pada 2 penggantian aktif di rentang ini').length - 1, 2);
+  });
+
+  it('dipilih_oleh null tanpa "-", dan aksi kosong tidak digambar di daftar sempit', async () => {
+    daftar = [entri({ status: 'DIBATALKAN', dipilih_oleh: null, peran_pemilih: 'ADMIN' })];
+    await pasang(m.HalamanPenggantian);
+    assert.match(teks(), /Dipilih oleh admin sekolah/);
+    assert.doesNotMatch(teks(), /Dipilih -/);
+    const butir = badan().querySelector('li');
+    assert.doesNotMatch(butir.textContent, /-$/);
+    assert.equal(badan().querySelectorAll('td').at(-1).textContent, '-');
   });
 });

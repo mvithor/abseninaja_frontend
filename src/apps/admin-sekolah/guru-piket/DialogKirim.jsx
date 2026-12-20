@@ -6,7 +6,7 @@ import DialogDasbor from '../dasbor/umum/DialogDasbor.jsx';
 import { Galat } from '../dasbor/umum/Isian.jsx';
 
 const DialogKirim = ({
-  judul, keterangan, tombol, teksBatal = 'Batal', kirim, onKirim, onTutup, children,
+  judul, keterangan, tombol, teksBatal = 'Batal', kirim, tunggu = false, onKirim, onTutup, children,
 }) => (
   <DialogDasbor
     open
@@ -20,7 +20,7 @@ const DialogKirim = ({
       <Button
         variant="contained"
         onClick={onKirim}
-        disabled={kirim.mengirim || kirim.sisaDetik > 0}
+        disabled={kirim.mengirim || kirim.sisaDetik > 0 || tunggu}
         startIcon={kirim.mengirim ? <CircularProgress size={16} color="inherit" aria-hidden="true" /> : null}
       >
         {kirim.sisaDetik > 0 ? `${tombol} (${kirim.sisaDetik} detik)` : tombol}
@@ -39,6 +39,8 @@ DialogKirim.propTypes = {
   kirim: PropTypes.shape({
     galat: PropTypes.string, mengirim: PropTypes.bool, sisaDetik: PropTypes.number,
   }).isRequired,
+  /** Isian masih diperiksa ke server. */
+  tunggu: PropTypes.bool,
   onKirim: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
   children: PropTypes.node,
