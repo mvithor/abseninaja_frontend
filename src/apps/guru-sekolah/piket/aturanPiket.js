@@ -55,19 +55,100 @@ const baris = (s, penggantian, kunci, kebutuhan) => ({
   penggantian,
 });
 
-/**
- * Baris daftar sesi. Penggantian aktif yang tidak menempel pada sesi mana pun tetap ditampilkan sebagai baris sendiri,
- * supaya masih dapat diganti atau dibatalkan.
- */
-export function susunBarisPiket(dasbor) {
-  const sesi = (dasbor?.sesi ?? []).map((s) => baris(
-    s, aktif(s.penggantian), s.kelompok_kunci ?? (s.jadwal_ids ?? []).join(), s.kebutuhan ?? null,
+const menit = (nilai) => {
+  const cocok = /^(\d\d):(\d\d)/.exec(nilai ?? '');
+  return cocok ? Number(cocok[1]) * 60 + Number(cocok[2]) : NaN;
+};
+
+// Entri `penggantian[]` tingkat atas yang menjadi bagian satu sesi (blok jam). Bila entri membawa `jadwal_ids`, semuanya harus
+// termasuk jam sesi itu. Bila tidak, dicocokkan lewat guru asal, kelas, mata pelajaran, dan rentang jam yang ada di dalam sesi.
+function kelompokDalamSesi(s, entri) {
+  if (!entri?.kelompok_id || entri.status === 'DIBATALKAN') return false;
+  const jamSesi = s.jadwal_ids ?? [];
+  if (Array.isArray(entri.jadwal_ids) && entri.jadwal_ids.length > 0) {
+    return entri.jadwal_ids.every((id) => jamSesi.includes(id));
+  }
+  const [mulai, selesai, mulaiSesi, selesaiSesi] = [entri.jam_mulai, entri.jam_selesai, s.jam_mulai, s.jam_selesai].map(menit);
+  if (![mulai, selesai, mulaiSesi, selesaiSesi].every(Number.isFinite) || selesai <= mulai) return false;
+  const sama = (a, b) => a !== undefined && a !== null && a === b;
+  return mulai >= mulaiSesi && selesai <= selesaiSesi
+    && sama(entri.guru_asal?.pegawai_id, s.guru_asal?.pegawai_id) && sama(entri.kelas, s.kelas)
+    && sama(entri.mata_pelajaran, s.mata_pelajaran);
+}
+
+// Sesi dua jam atau lebih yang dipegang beberapa kelompok pengganti dipecah satu baris per kelompok, urut menurut jam, dengan
+// jam dan nama pengganti masing-masing. Jam yang belum punya pengganti menjadi satu baris sendiri. Null bila tidak dapat
+// dipecah dengan pasti (kelompok pada sesi tidak ada di larik atas, jam tumpang tindih, atau sisa jamnya ambigu).
+function pecahSesi(s, kelompok, kunci, kebutuhan) {
+  const terurut = [...kelompok].sort((x, y) => menit(x.jam_mulai) - menit(y.jam_mulai));
+  const rentang = terurut.map((g) => [menit(g.jam_mulai), menit(g.jam_selesai)]);
+  const awal = menit(s.jam_mulai);
+  const akhir = menit(s.jam_selesai);
+  if (![awal, akhir, ...rentang.flat()].every(Number.isFinite)) return null;
+  if (rentang.some(([m, a], i) => a <= m || (i > 0 && m < rentang[i - 1][1]))) return null;
+  const hasil = terurut.map((g) => baris(
+    { ...s, jadwal_ids: g.jadwal_ids ?? [], jam_mulai: g.jam_mulai, jam_selesai: g.jam_selesai, terisi: g.terisi ?? g.fase === 'TERISI' },
+    g, `${kunci}#${g.kelompok_id}`, kebutuhan,
   ));
-  const tercakup = new Set(sesi.map((b) => b.penggantian?.kelompok_id).filter(Boolean));
-  const lain = (dasbor?.penggantian ?? [])
+  const celah = [];
+  let kursor = awal;
+  rentang.forEach(([m, a]) => {
+    if (m > kursor) celah.push([kursor, m]);
+    kursor = Math.max(kursor, a);
+  });
+  if (kursor < akhir) celah.push([kursor, akhir]);
+  if (celah.length === 0) return hasil;
+  if (celah.length > 1 || terurut.some((g) => !(g.jadwal_ids?.length > 0))) return null;
+  const dipegang = new Set(terurut.flatMap((g) => g.jadwal_ids));
+  const sisaIds = (s.jadwal_ids ?? []).filter((id) => !dipegang.has(id));
+  if (sisaIds.length === 0) return hasil;
+  const hhmm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}:00`;
+  const [m, a] = celah[0];
+  const sisa = baris(
+    { ...s, jadwal_ids: sisaIds, jam_mulai: hhmm(m), jam_selesai: hhmm(a), terisi: Boolean(s.terisi) && !terurut.some((g) => g.fase === 'TERISI') },
+    null, `${kunci}#sisa`, kebutuhan,
+  );
+  return [...hasil, sisa].sort((x, y) => menit(x.jamMulai) - menit(y.jamMulai));
+}
+
+/**
+ * Baris daftar sesi dan jumlah penugasan tambahan akibat sesi yang dipecah per kelompok. Penggantian aktif yang tidak menempel
+ * pada sesi mana pun tetap ditampilkan sebagai baris sendiri, supaya masih dapat diganti atau dibatalkan.
+ */
+export function susunPiket(dasbor) {
+  const atas = (dasbor?.penggantian ?? []).filter((e) => e && typeof e === 'object');
+  const tercakup = new Set();
+  let tambahan = 0;
+  const sesi = (dasbor?.sesi ?? []).flatMap((s) => {
+    const kunci = s.kelompok_kunci ?? (s.jadwal_ids ?? []).join();
+    const kebutuhan = s.kebutuhan ?? null;
+    const sendiri = aktif(s.penggantian);
+    const kelompok = atas.filter((e) => kelompokDalamSesi(s, e));
+    const idKelompok = new Set(kelompok.map((e) => e.kelompok_id));
+    if (kelompok.length > 1 && idKelompok.size === kelompok.length && (!sendiri || idKelompok.has(sendiri.kelompok_id))) {
+      const pecah = pecahSesi(s, kelompok, kunci, kebutuhan);
+      if (pecah) {
+        kelompok.forEach((e) => tercakup.add(e.kelompok_id));
+        tambahan += kelompok.length - (sendiri ? 1 : 0);
+        return pecah;
+      }
+    }
+    if (sendiri?.kelompok_id) tercakup.add(sendiri.kelompok_id);
+    return [baris(s, sendiri, kunci, kebutuhan)];
+  });
+  const lain = atas
     .filter((p) => p.status === 'DIKONFIRMASI' && !tercakup.has(p.kelompok_id))
     .map((p) => baris(p, p, `ganti-${p.kelompok_id}`, null));
-  return [...sesi, ...lain];
+  return { baris: [...sesi, ...lain], tambahan };
+}
+
+export const susunBarisPiket = (dasbor) => susunPiket(dasbor).baris;
+
+/** Angka ringkasan dari server; penugasan yang dihitung satu pada sesi terpecah ditambah menurut jumlah baris yang tampil. */
+export function angkaRingkasan(dasbor, kunci, tambahan) {
+  const nilai = dasbor?.ringkasan?.[kunci];
+  if (!Number.isFinite(nilai)) return null;
+  return kunci === 'sudah_ditugaskan' ? nilai + tambahan : nilai;
 }
 
 // `terisi` benar bila SEBAGIAN jam sudah diisi: sisanya masih dapat digantikan (server melewati yang terisi). Yang sudah

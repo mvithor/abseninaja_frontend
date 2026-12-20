@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  badanTunjuk, bolehTunjuk, bolehUbah, dipilihOleh, periksaAlasan, pesanDilewati, rentangJam, susunBarisPiket, teksKosong, teksTutup,
+  angkaRingkasan, badanTunjuk, bolehTunjuk, bolehUbah, dipilihOleh, periksaAlasan, pesanDilewati, rentangJam, susunBarisPiket, susunPiket, teksKosong, teksTutup,
   uraiGalatPiket,
 } from './aturanPiket.js';
 
@@ -59,6 +59,101 @@ describe('baris sesi piket', () => {
     assert.equal(dipilihOleh({ dipilih_oleh: null }), '');
     assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'ADMIN' }), 'Dipilih oleh admin');
     assert.equal(dipilihOleh({ dipilih_oleh: 'Guru Tiga', peran_pemilih: 'PIKET' }), 'Dipilih oleh Guru Tiga (guru piket)');
+  });
+});
+
+// Bentuk jawaban GET /guru/piket/dasbor pada uji peramban PB6: blok dua jam, dua kelompok pengganti berbeda. Nama karangan.
+describe('blok dua jam dengan beberapa kelompok pengganti (PB6 temuan 1)', () => {
+  const blok = (lain = {}) => sesi({
+    kelompok_kunci: 'jam1', jadwal_ids: ['jam1', 'jam2'], jam_mulai: '00:00:00', jam_selesai: '02:55:00', kebutuhan: 'IZIN',
+    penggantian: ganti({ kelompok_id: 'ga', pengganti: guru(7, 'Lestari Anindya, S.Pd.'), fase: 'BERJALAN' }), ...lain,
+  });
+  const entri = (kelompok_id, jam_mulai, jam_selesai, nama, lain = {}) => ({
+    kelompok_id, status: 'DIKONFIRMASI', jadwal_ids: [kelompok_id === 'ga' ? 'jam1' : 'jam2'], jam_mulai, jam_selesai,
+    kelas: 'X Contoh', mata_pelajaran: 'Matematika', guru_asal: guru(1, 'Guru Satu'), pengganti: guru(kelompok_id === 'ga' ? 7 : 8, nama),
+    fase: 'BERJALAN', ...lain,
+  });
+  const lestari = entri('ga', '00:00:00', '01:55:00', 'Lestari Anindya, S.Pd.');
+  const gilang = entri('gb', '01:55:00', '02:55:00', 'Gilang Ramadhan, S.Pd.', { fase: 'MENUNGGU_JAM' });
+  const lainnya = sesi({ kelompok_kunci: 'k9', jadwal_ids: ['j9'], jam_mulai: '22:30:00', jam_selesai: '23:50:00', kebutuhan: 'BELUM_ISI' });
+  const dasbor = (sesiList, penggantian, ringkasan = { butuh_pengganti: 2, sudah_ditugaskan: 1, belum_ditangani: 1, terisi: 0 }) => ({
+    sesi: sesiList, penggantian, ringkasan,
+  });
+
+  it('dua kelompok: satu baris per kelompok, urut menurut jam, tanpa baris yatim di bawah, dan hitungan ikut', () => {
+    const d = dasbor([blok(), lainnya], [lestari, gilang]);
+    const { baris, tambahan } = susunPiket(d);
+    assert.deepEqual(baris.map((b) => [b.kunci, rentangJam(b), b.penggantian?.pengganti?.nama ?? null]), [
+      ['jam1#ga', '00.00 sampai 01.55', 'Lestari Anindya, S.Pd.'],
+      ['jam1#gb', '01.55 sampai 02.55', 'Gilang Ramadhan, S.Pd.'],
+      ['k9', '22.30 sampai 23.50', null],
+    ]);
+    assert.deepEqual(baris.map((b) => b.jadwalIds), [['jam1'], ['jam2'], ['j9']]);
+    assert.equal(baris.some((b) => rentangJam(b) === '00.00 sampai 02.55'), false);
+    assert.equal(baris.filter((b) => b.penggantian).length, 2);
+    // Server menghitung sesi terpecah satu kali; yang tampil dua.
+    assert.equal(tambahan, 1);
+    assert.equal(angkaRingkasan(d, 'sudah_ditugaskan', tambahan), 2);
+    assert.equal(angkaRingkasan(d, 'butuh_pengganti', tambahan), 2);
+    assert.equal(angkaRingkasan({ ringkasan: {} }, 'terisi', 0), null);
+    // Ubah dan batalkan memakai kelompok dan jam masing-masing.
+    assert.deepEqual(baris.slice(0, 2).map((b) => [b.penggantian.kelompok_id, bolehUbah(b), bolehTunjuk(b)]), [['ga', true, false], ['gb', true, false]]);
+  });
+
+  it('satu kelompok: tampilan tidak berubah (rentang blok penuh, satu nama, penggantian yatim tetap baris sendiri)', () => {
+    const satu = susunPiket(dasbor([blok()], [lestari]));
+    assert.equal(satu.tambahan, 0);
+    assert.deepEqual(satu.baris.map((b) => [b.kunci, rentangJam(b), b.penggantian.pengganti.nama, b.jadwalIds]), [
+      ['jam1', '00.00 sampai 02.55', 'Lestari Anindya, S.Pd.', ['jam1', 'jam2']],
+    ]);
+    assert.deepEqual(susunBarisPiket(dasbor([blok()], [lestari])).map((b) => b.kunci), ['jam1']);
+    const yatim = susunPiket(dasbor([blok({ penggantian: null })], [{ ...lestari, jadwal_ids: ['jx'], kelas: 'XI Lain' }]));
+    assert.deepEqual(yatim.baris.map((b) => b.kunci), ['jam1', 'ganti-ga']);
+  });
+
+  it('dua kelompok dengan satu sudah terisi: kelompok terisi tidak dapat diubah, yang lain tetap', () => {
+    const { baris } = susunPiket(dasbor([blok({ terisi: true })], [{ ...lestari, fase: 'TERISI' }, gilang]));
+    assert.deepEqual(baris.map((b) => [b.penggantian.pengganti.nama, b.penggantian.fase, b.terisi, bolehUbah(b)]), [
+      ['Lestari Anindya, S.Pd.', 'TERISI', true, false],
+      ['Gilang Ramadhan, S.Pd.', 'MENUNGGU_JAM', false, true],
+    ]);
+  });
+
+  it('jam yang belum punya pengganti menjadi baris sendiri dengan jamnya, dan dapat ditunjuk', () => {
+    const tiga = blok({ jadwal_ids: ['jam1', 'jam2', 'jam3'], jam_selesai: '03:55:00' });
+    const { baris, tambahan } = susunPiket(dasbor([tiga], [lestari, gilang]));
+    assert.deepEqual(baris.map((b) => [rentangJam(b), b.penggantian?.pengganti?.nama ?? null, b.jadwalIds]), [
+      ['00.00 sampai 01.55', 'Lestari Anindya, S.Pd.', ['jam1']],
+      ['01.55 sampai 02.55', 'Gilang Ramadhan, S.Pd.', ['jam2']],
+      ['02.55 sampai 03.55', null, ['jam3']],
+    ]);
+    assert.equal(tambahan, 1);
+    assert.equal(bolehTunjuk(baris[2]), true);
+    assert.deepEqual(badanTunjuk(baris[2], 9, '').jadwal_pelajaran_ids, ['jam3']);
+  });
+
+  it('data ambigu jatuh ke perilaku lama tanpa galat', () => {
+    // Kelompok pada sesi tidak ada di larik atas.
+    const tanpaAtas = susunPiket(dasbor([blok()], []));
+    assert.deepEqual(tanpaAtas.baris.map((b) => [b.kunci, rentangJam(b)]), [['jam1', '00.00 sampai 02.55']]);
+    assert.equal(tanpaAtas.tambahan, 0);
+    // Penggantian pada sesi tidak termasuk dua kelompok di larik atas.
+    const lain = susunPiket(dasbor([blok()], [entri('gx', '00:00:00', '01:55:00', 'A'), entri('gy', '01:55:00', '02:55:00', 'B')]));
+    assert.equal(lain.tambahan, 0);
+    assert.equal(lain.baris[0].kunci, 'jam1');
+    // Jam bertumpang dan jam rusak.
+    const tumpang = susunPiket(dasbor([blok()], [lestari, { ...gilang, jam_mulai: '01:00:00' }]));
+    assert.equal(tumpang.tambahan, 0);
+    const rusak = susunPiket(dasbor([blok()], [lestari, { ...gilang, jam_mulai: undefined, jam_selesai: null }]));
+    assert.equal(rusak.baris[0].kunci, 'jam1');
+    assert.doesNotThrow(() => susunPiket({}));
+    assert.doesNotThrow(() => susunPiket({ sesi: [{}], penggantian: [{}, null] }));
+  });
+
+  it('entri dibatalkan tidak dihitung sebagai kelompok', () => {
+    const { baris, tambahan } = susunPiket(dasbor([blok()], [lestari, { ...gilang, status: 'DIBATALKAN' }]));
+    assert.equal(tambahan, 0);
+    assert.equal(baris.length, 1);
   });
 });
 

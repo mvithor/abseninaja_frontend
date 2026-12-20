@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import {
-  TAG_FASE, TAG_KEBUTUHAN, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunBarisPiket, teksKosong,
+  TAG_FASE, TAG_KEBUTUHAN, angkaRingkasan, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunPiket, teksKosong,
 } from './aturanPiket.js';
 
 const RINGKASAN = [
@@ -43,7 +43,7 @@ BarisSesi.propTypes = { b: PropTypes.object.isRequired, terkunci: PropTypes.bool
 
 const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
   const kosong = teksKosong(dasbor.meta?.alasan_kosong);
-  const baris = susunBarisPiket(dasbor);
+  const { baris, tambahan } = susunPiket(dasbor);
   const berhalangan = dasbor.guru_berhalangan ?? [];
 
   const daftarBerhalangan = (
@@ -82,7 +82,7 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
           {RINGKASAN.map(([kunci, label]) => (
             <div key={kunci}>
               <span className="lb">{label}</span>
-              <b>{Number.isFinite(dasbor.ringkasan?.[kunci]) ? dasbor.ringkasan[kunci] : '-'}</b>
+              <b>{angkaRingkasan(dasbor, kunci, tambahan) ?? '-'}</b>
             </div>
           ))}
         </div>
