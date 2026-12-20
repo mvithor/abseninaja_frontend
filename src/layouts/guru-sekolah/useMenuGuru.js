@@ -1,5 +1,6 @@
 // Menu sidebar portal guru: menu semua portal yang boleh dibuka akun ini (guru sekolah, Analitik Pembelajaran, Arsip,
 // Presensi Pegawai, dan portal peran lain bila merangkap), dengan sumber dan gerbang yang sama dengan SidebarItems.
+// Menu Piket hanya ada di sini, hanya pada hari piket.
 // Tidak ada permintaan ke rute admin sekolah.
 import { useSelector } from 'react-redux';
 import { MENU_BY_PORTAL } from 'src/layouts/full/vertical/sidebar/menuPerPortal';
@@ -8,11 +9,12 @@ import { gabungMenuLad } from 'src/layouts/full/vertical/sidebar/menuLad';
 import { susunMenuPortal } from 'src/layouts/full/vertical/sidebar/menuSekolah';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
-import { getUserPortals, hanyaPortalArsip } from 'src/portals/registry';
+import useStatusPiket from 'src/apps/guru-sekolah/piket/useStatusPiket';
+import { canAccessPortal, getUserPortals, hanyaPortalArsip } from 'src/portals/registry';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
 import { hanyaBerhalaman } from 'src/apps/kepala-sekolah/menuKepsek';
-import { susunMenuGuru } from './menuGuru.js';
+import { sisipkanPiket, susunMenuGuru } from './menuGuru.js';
 
 export default function useMenuGuru() {
   const user = useSelector((state) => state.user);
@@ -21,6 +23,8 @@ export default function useMenuGuru() {
   const aktif = Boolean(user?.accessToken) && !isTokenExpired(user.accessToken)
     && !hanyaPortalArsip(user) && !sesiPresensiSaja(user.accessToken);
   const { boleh } = useAksesLad({ aktif });
+  // Menu Piket bergantung pada jadwal piket hari ini; galatnya hanya menyembunyikan butir itu.
+  const piket = useStatusPiket({ aktif: aktif && canAccessPortal(user, 'guru') });
 
   const opsi = { fiturAktif: fiturAktifUntukMenu(user), labelJabatan: labelJabatanKepala(user?.bentukPendidikan) };
   const portal = getUserPortals(user);
@@ -29,5 +33,5 @@ export default function useMenuGuru() {
     bolehLad: boleh && aktif, adaPortalLad: portal.some((p) => p.key === 'guru-lad'),
   });
 
-  return hanyaBerhalaman(susunMenuGuru(denganLad));
+  return hanyaBerhalaman(sisipkanPiket(susunMenuGuru(denganLad), piket.data?.sedang_piket === true));
 }
