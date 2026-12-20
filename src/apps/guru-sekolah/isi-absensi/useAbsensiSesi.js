@@ -12,7 +12,7 @@ import {
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
 import { absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
-import { alasanDigantikan, gabungGanti, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
+import { alasanDigantikan, gantiDariDaftar, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
 
 export const OPSI_DATA_SESI = Object.freeze({
   gcTime: 0,
@@ -74,7 +74,8 @@ const useAbsensiSesi = ({
       const konfig = { sesiMasihSama: rekamSesi() };
       if (mode === 'ubah') {
         const daftar = await muatDaftarJam({ api, jamIds: blok.jadwal_ids, tanggal, konfig });
-        const penggantian = gabungGanti(...daftar.map((d) => gantiDariMeta(d?.meta)));
+        const susunan = jamBlok(blok);
+        const penggantian = gantiDariDaftar(blok.jadwal_ids, daftar, (id) => susunan?.find((j) => j.id === id)?.ke ?? blok.jadwal_ids.indexOf(id) + 1);
         return { murid: susunBlok(blok.jadwal_ids, daftar), jamIds: blok.jadwal_ids, tanggal, penggantian };
       }
       // Roster jam yang akan ditulis: status jam lain yang sudah berisi tidak ikut terpilih di jam kosong.
@@ -102,7 +103,7 @@ const useAbsensiSesi = ({
   const jamKirim = mode === 'masuk' && jamPilih ? [jamPilih] : jamBisaKirim;
   const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
   // Sesi yang digantikan hanya dapat dilihat, menurut jadwal, daftar murid, atau penolakan server saat menulis.
-  const alasanGanti = kunciGanti || alasanDigantikan(data.data?.penggantian);
+  const alasanGanti = kunciGanti || alasanDigantikan(data.data?.penggantian, blok.jadwal_ids);
   const alasanBacaSaja = blok.dapat_ubah_absensi === false ? ABSENSI_BACA : '';
   const bacaSaja = alasanGanti || alasanBacaSaja || (mode === 'ubah' ? '' : tanpaIsiBaru);
   // Jam yang akan ditulis pada pengisian pertama.

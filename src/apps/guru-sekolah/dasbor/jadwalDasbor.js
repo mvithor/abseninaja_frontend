@@ -2,7 +2,7 @@
 // dipakai). Kontrak: operasional.MD backend bagian 69.
 import { adalahYMD } from '../../agenda-akademik/aturanAgenda.js';
 import { jamBlok } from '../isi-absensi/aturanJam.js';
-import { digantikan, ringkasGanti } from '../piket/keteranganGanti.js';
+import { digantikan, gantiBlok, ringkasGanti } from '../piket/keteranganGanti.js';
 import { titikJam } from './presensiDasbor.js';
 import { tanggalPanjang, tanggalSingkat } from './ringkasDasbor.js';
 
@@ -76,7 +76,7 @@ export const susunJadwal = (isi, hariIni) => {
       ? 'Absensi kelas baru sebagian diisi'
       : `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
     tag: digantikan(b.penggantian) ? TAG_DIGANTIKAN : TAG[b.keadaan] ?? null,
-    ...(b.penggantian ? { ganti: ringkasGanti(b.penggantian, b.jadwal_ids) } : {}),
+    ...(b.penggantian ? { ganti: ringkasGanti(gantiBlok(b), b.jadwal_ids) } : {}),
     // Server lama (tanpa rute isian): tombol tetap ada dan hanya memunculkan keterangan.
     ...(Array.isArray(b.jadwal_ids)
       ? { aksi: aksiBlok(b), tujuan: tujuanIsiAbsensi(b.id) }

@@ -33,7 +33,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { blokRiwayat } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
 import { AKAR_GURU, RUTE_RIWAYAT_JURNAL } from 'src/theme/admin/rute';
-import { alasanDigantikan, digantikan, gabungGanti, gantiDariMeta, teksGanti } from 'src/apps/guru-sekolah/piket/keteranganGanti';
+import { alasanDigantikan, digantikan, gabungGanti, gantiBlok, gantiDariMeta, teksGanti } from 'src/apps/guru-sekolah/piket/keteranganGanti';
 
 const Kepala = ({ judul = 'Isi absensi', sub = [], onKembali }) => (
   <div className="kepala">
@@ -100,7 +100,8 @@ export const LayarSesi = ({
   const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
   // Pesan server saat menulis ditolak karena sesi sudah digantikan; berlaku bagi absensi dan jurnal.
   const [ditolakGanti, setDitolakGanti] = useState('');
-  const kunciGanti = alasanDigantikan(blok.penggantian, blok.jadwal_ids) || ditolakGanti;
+  const gantiJadwal = gantiBlok(blok);
+  const kunciGanti = alasanDigantikan(gantiJadwal, blok.jadwal_ids) || ditolakGanti;
   const [jamDiisi, setJamDiisi] = useState(null); // jam yang absensinya barusan ditulis
   // 404 yang bisa berarti penugasan dicabut: data murid ditahan sampai roster mengonfirmasi hak kelas.
   const [ragu, setRagu] = useState(0);
@@ -131,7 +132,7 @@ export const LayarSesi = ({
     },
   });
   const diganti = Boolean(absensi.alasanGanti);
-  const penggantian = gabungGanti(blok.penggantian, absensi.penggantian);
+  const penggantian = gabungGanti(gantiJadwal, absensi.penggantian);
   const keteranganGanti = diganti && !digantikan(penggantian) ? absensi.alasanGanti : teksGanti(penggantian, blok.jadwal_ids);
   const tanpaMurid = modeAwal === 'masuk' && absensi.siap && absensi.murid.length === 0;
   const terisiJam = absensi.mode === 'ubah' && absensi.siap ? [...new Set((absensi.muridBlok ?? absensi.murid).flatMap((m) => m.baris?.map((b) => b.jam) ?? []))] : null;

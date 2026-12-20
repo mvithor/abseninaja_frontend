@@ -312,3 +312,29 @@ describe('blok berkeadaan tertutup', () => {
     assert.match(r.catatan().join(' '), /sudah tertutup/);
   });
 });
+
+describe('jam satu blok dipegang lebih dari satu kelompok', () => {
+  const kelompok = (id, nama) => ({ peran: 'DIGANTIKAN', kelompok_id: id, pihak_lain: { pegawai_id: 2, nama } });
+  const banyak = { peran: 'DIGANTIKAN', kelompok_id: null, pihak_lain: null, jadwal_ids: ['j1', 'j2'] };
+  const DUA = 'Sesi ini digantikan oleh Guru Dua pada jam ke 1; Guru Tiga pada jam ke 2. Absensi dan jurnal hanya dapat dilihat.';
+
+  it('dari jadwal: kedua nama tampil, tidak ada tulisan', async () => {
+    const s = serverTiruan();
+    const jam = [kelompok('g1', 'Guru Dua'), kelompok('g2', 'Guru Tiga')].map((penggantian, i) => jamKe(i + 1, { penggantian, bisa_diisi: false }));
+    const r = await layar(s, blok({ keadaan: 'tertutup', penggantian: banyak, jam }));
+    assert.deepEqual(r.catatan(), [DUA]);
+    assert.deepEqual(s.tulis, []);
+  });
+
+  it('jadwal bentuk lama, nama per jam dari daftar id: kedua nama tampil dan hanya baca', async () => {
+    const s = serverTiruan({ isi: penuh });
+    const idList = s.api.idList;
+    s.api.idList = async (jam) => ({
+      ...await idList(jam), meta: { penggantian: jam === 'j1' ? kelompok('g1', 'Guru Dua') : kelompok('g2', 'Guru Tiga') },
+    });
+    const r = await layar(s, terisi());
+    await r.buka('Absensi murid');
+    assert.ok(r.a().bacaSaja);
+    assert.deepEqual(r.catatan(), [DUA]);
+  });
+});
