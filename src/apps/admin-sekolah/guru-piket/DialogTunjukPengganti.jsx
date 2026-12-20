@@ -16,7 +16,7 @@ import { Bidang, DuaKolom, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
 import { isianKotak, pemilihKotak } from '../dasbor/umum/rancangan.js';
 import { kunciJadwalGuru, opsiGuruAsal, opsiJadwalGuru, opsiPenggantian, pesanMuat, tunjukPengganti } from './api.js';
 import {
-  HARI, LABEL_ALASAN, MAKS_ALASAN, MAKS_SESI, adalahYMD, badanTunjuk, batasTunjuk, hariIso, penggantiPerSesi,
+  HARI, LABEL_ALASAN, MAKS_ALASAN, MAKS_SESI, adalahYMD, badanTunjuk, batasTunjuk, denganTitik, hariIso, penggantiPerSesi,
   guruBerId, sesiPadaTanggal, validasiTunjuk, waktuJadwal,
 } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
@@ -72,7 +72,7 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
       const pengganti = hasil?.pengganti?.nama || kandidat.terpilih?.nama || '-';
       const asal = hasil?.guru_asal?.nama || namaGuru(guruTerpilih);
       const dilewati = hasil?.dilewati_terisi?.length ?? 0;
-      const teks = `${pengganti} menggantikan ${asal}.`;
+      const teks = denganTitik(`${pengganti} menggantikan ${asal}`);
       onBerhasil(badan.tanggal, dilewati ? `${teks} ${dilewati} jam pelajaran dilewati karena sudah diisi.` : teks);
     },
   });
