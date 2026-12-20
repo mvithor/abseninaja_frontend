@@ -374,3 +374,106 @@ describe('pilihan jurnal tidak diminta saat digantikan', () => {
     assert.equal(r.j().bolehPilihan, true);
   });
 });
+
+// PB6 temuan 2: 409 BLOK_BERUBAH yang disebabkan penggantian sebagian jam di konteks lain.
+describe('409 BLOK_BERUBAH yang berujung digantikan', () => {
+  const BERUBAH = (ids) => galat(409, {
+    kode: 'BLOK_BERUBAH', jadwal_ids: ids, message: 'Susunan jam blok ini berubah sejak jadwal dimuat. Tidak ada yang disimpan; muat ulang jadwal.',
+  });
+  // Jam 2 digantikan, jam 1 tidak: jadwal yang dimuat ulang menyebut penggantian pada blok.
+  const sebagian = { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK, jadwal_ids: ['j2'] };
+  const jamSebagian = [jamKe(1), jamKe(2, { bisa_diisi: false, penggantian: { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK } })];
+  const sesudahGanti = (lain = {}) => blok({ keadaan: 'tertutup', penggantian: sebagian, jam: jamSebagian, ...lain });
+
+  it('absensi: isian belum tersimpan dibuang, hanya baca, pesan tanpa ajakan menyimpan lagi, tidak ada tulisan', async () => {
+    const s = serverTiruan();
+    s.tolak['absensi-mapel/submit'] = () => BERUBAH(['j1']);
+    const r = await layar(s);
+    semuaHadir(r);
+    assert.equal(r.a().kotor, true);
+    await r.jalankan(() => r.a().kirimPertama());
+    assert.equal(r.muat.length, 1, 'jadwal dimuat ulang');
+    // Jadwal baru tiba: sesi digantikan sebagian, jadi seluruh layar hanya baca.
+    r.ganti({ blok: sesudahGanti() });
+    await r.tunggu();
+    assert.ok(r.a().bacaSaja);
+    assert.equal(r.a().digantikan, true);
+    assert.equal(r.a().kotor, false, 'pilihan yang belum tersimpan tidak tersorot lagi');
+    assert.doesNotMatch(r.a().hasil.pesan, /simpan lagi|periksa jamnya/i);
+    assert.match(r.a().hasil.pesan, /hanya dapat dilihat/);
+    assert.doesNotMatch(r.a().hasil.pesan, /\bAnda\b|—/);
+    assert.deepEqual(s.tulis, []);
+    await r.jalankan(() => r.a().kirimPertama());
+    assert.deepEqual(s.tulis, []);
+  });
+
+  it('absensi: urutan terbalik (jadwal tiba sebelum jawaban 409 diproses) hasilnya sama', async () => {
+    const s = serverTiruan();
+    s.tolak['absensi-mapel/submit'] = () => BERUBAH(['j1']);
+    const r = await layar(s);
+    semuaHadir(r);
+    // Jadwal sudah berganti saat penolakan tiba.
+    r.ganti({ blok: sesudahGanti() });
+    await r.jalankan(() => r.a().kirimPertama());
+    await r.tunggu();
+    assert.equal(r.a().kotor, false);
+    assert.doesNotMatch(r.a().hasil?.pesan ?? '', /simpan lagi/i);
+  });
+
+  it('absensi tanpa penggantian: draf dipertahankan, pesan tetap mengajak memeriksa jam, kirim ulang berhasil', async () => {
+    const s = serverTiruan();
+    s.blokIds = ['j1', 'j2', 'j3'];
+    s.tolak['absensi-mapel/submit'] = (b) => (b.jadwal_ids?.length === 3 ? null : BERUBAH(['j1', 'j2', 'j3']));
+    const r = await layar(s);
+    semuaHadir(r);
+    await r.jalankan(() => r.a().kirimPertama());
+    assert.match(r.a().hasil.pesan, /periksa jamnya lalu simpan lagi/);
+    r.ganti({ blok: blok({ id: 'j1', jadwal_ids: ['j1', 'j2', 'j3'] }) });
+    await r.tunggu();
+    assert.equal(r.a().kotor, true);
+    assert.match(r.a().hasil.pesan, /periksa jamnya lalu simpan lagi/);
+    assert.equal(r.a().bacaSaja, '');
+    await r.jalankan(() => r.a().kirimPertama());
+    assert.equal(s.tulis.filter(([x]) => x === 'submit').length, 1);
+  });
+
+  it('jurnal: ketikan tetap tampil terkunci, tidak dikirim, pesan tanpa ajakan menyimpan lagi', async () => {
+    const s = serverTiruan({ isi: penuh });
+    s.tolak['jurnal-harian/submit'] = () => BERUBAH(['j1']);
+    const r = await layar(s, terisi());
+    r.j().ubah({ materi: 'Ketikan baru', catatan: 'Catatan baru' });
+    r.gambar();
+    await r.jalankan(() => r.j().simpan());
+    assert.equal(r.muat.length, 1);
+    assert.match(r.j().hasil.pesan, /periksa jamnya lalu simpan lagi/);
+    r.ganti({ blok: terisi({ keadaan: 'tertutup', penggantian: sebagian, jam: [jamKe(1, { absensi_sudah_diisi: true }), jamKe(2, { absensi_sudah_diisi: true, bisa_diisi: false, penggantian: { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK } })] }) });
+    await r.tunggu();
+    assert.ok(r.j().bacaSaja);
+    assert.equal(r.j().isi.materi, 'Ketikan baru', 'ketikan tidak hilang');
+    assert.equal(r.j().isi.catatan, 'Catatan baru');
+    assert.doesNotMatch(r.j().hasil.pesan, /simpan lagi|periksa jamnya/i);
+    assert.match(r.j().hasil.pesan, /tidak dapat dikirim/);
+    assert.deepEqual(s.tulis, []);
+    await r.jalankan(() => r.j().simpan());
+    assert.deepEqual(s.tulis, []);
+  });
+
+  // Blok tanpa rincian jam, seperti jadwal yang belum membawa jam[].
+  const polos = (lain = {}) => blok({ absensi_sudah_diisi: true, ...lain });
+
+  it('jurnal tanpa penggantian: ketikan dan ajakan memeriksa jam tetap, kirim ulang berhasil', async () => {
+    const s = serverTiruan({ isi: penuh });
+    s.tolak['jurnal-harian/submit'] = (b) => (b.jadwal_ids.length === 3 ? null : BERUBAH(['j1', 'j2', 'j3']));
+    const r = await layar(s, polos());
+    r.j().ubah({ materi: 'Baru' });
+    r.gambar();
+    await r.jalankan(() => r.j().simpan());
+    r.ganti({ blok: polos({ jadwal_ids: ['j1', 'j2', 'j3'] }) });
+    await r.tunggu();
+    assert.match(r.j().hasil.pesan, /periksa jamnya lalu simpan lagi/);
+    assert.equal(r.j().isi.materi, 'Baru');
+    assert.equal(r.j().bacaSaja, '');
+    await r.jalankan(() => r.j().simpan());
+    assert.equal(s.tulis.filter(([x]) => x === 'kirimJurnal').length, 1);
+  });
+});
