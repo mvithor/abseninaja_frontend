@@ -50,7 +50,8 @@ const PanelAbsensi = ({ a }) => {
   // Tanpa keadaan per jam dari server, jam tanpa baris ditawarkan dan server yang memutuskan (sama dengan ponsel).
   const dapatDilengkapi = a.tanpaIsiBaru ? [] : jamKosong.filter((id) => !a.jam || a.jam.find((j) => j.id === id)?.bisaAbsensi);
   const tertutup = jamKosong.filter((id) => !dapatDilengkapi.includes(id));
-  const sebagianTerisi = masuk && Boolean(a.melengkapi || a.jam?.some((j) => j.absensi));
+  const digantikan = Boolean(a.digantikan);
+  const sebagianTerisi = !digantikan && masuk && Boolean(a.melengkapi || a.jam?.some((j) => j.absensi));
   const daftarKe = (ids) => ids.map(keJam).join(', ');
   // Blok lebih dari satu jam: cakupan tulisan disebut sebelum disimpan, juga bila nilainya sama di semua jam.
   const jamBerisi = masuk ? [] : a.jamIds.filter((id) => !jamKosong.includes(id) && (!a.jamPilih || id === a.jamPilih));
@@ -72,7 +73,7 @@ const PanelAbsensi = ({ a }) => {
   );
 
   return (
-    <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
+    <KartuGuru id="gr-abs" judul="Absensi murid" ikon="users" sub={`${angka.total} murid · ${digantikan ? 'hanya dapat dilihat' : masuk ? 'belum disimpan' : 'sudah tersimpan'}`}>
       {a.data.isError && <div className="kx-er" role="alert">Pembaruan terakhir gagal; yang tampil data sebelumnya.</div>}
       {a.alasanBacaSaja && <div className="gp-note mute" role="status"><p>{a.alasanBacaSaja}</p></div>}
       {masuk && a.ditahan && (
@@ -82,7 +83,7 @@ const PanelAbsensi = ({ a }) => {
         <div className="gp-note mute" role="status"><p>Status H, I, S, dan TK belum lengkap di master status. Hubungi admin sekolah.</p></div>
       )}
 
-      {masuk && a.tertutupKarena && !sebagianTerisi && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
+      {!digantikan && masuk && a.tertutupKarena && !sebagianTerisi && <div className="gp-note mute" role="status"><p>{a.tertutupKarena}</p></div>}
       {sebagianTerisi && (
         <div className="gp-note mute ia-lengkapi" role="status">
           <p>{a.tertutupKarena || `Mengisi jam ke ${daftarKe(a.sasaran)} saja. Jam yang sudah berisi tidak berubah.`}</p>
@@ -95,7 +96,7 @@ const PanelAbsensi = ({ a }) => {
           <button type="button" className="bt" disabled={a.mengirim || a.kotor} onClick={() => a.gantiMode('masuk', dapatDilengkapi)}>{`Lengkapi jam ke ${daftarKe(dapatDilengkapi)}`}</button>
         </div>
       )}
-      {tertutup.length > 0 && (
+      {!digantikan && tertutup.length > 0 && (
         <div className="gp-note mute" role="status"><p>{`Jam ke ${daftarKe(tertutup)} belum berisi absensi${a.riwayat ? ' dan tidak dapat diisi dari riwayat.' : '. Lengkapi lewat aplikasi ponsel.'}`}</p></div>
       )}
 
