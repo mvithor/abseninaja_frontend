@@ -57,14 +57,15 @@ const PanelJurnal = ({ j, edit, tidakHadir = null }) => {
         <div className="kx-er ia-beda" role="alert">
           <div>
             <b>Isian yang belum dikirim</b>
-            {j.tertundaBoleh
+            {bacaSaja && 'Isian ini tidak dapat dikirim karena sesi hanya dapat dilihat.'}
+            {!bacaSaja && (j.tertundaBoleh
               ? 'Pakai isian ini hanya bila memang akan menggantikan yang tampil di bawah.'
-              : 'Jurnal jam yang tadi diisi belum bisa dibuka di sini, jadi isian ini tidak dapat dipakai. Periksa lewat aplikasi ponsel.'}
+              : 'Jurnal jam yang tadi diisi belum bisa dibuka di sini, jadi isian ini tidak dapat dipakai. Periksa lewat aplikasi ponsel.')}
           </div>
           <ul>
             {ringkasIsian(j.tertunda, j.pilihan.data, Object.keys(j.tertunda)).map(([label, nilai]) => <li key={label}>{`${label}: ${nilai}`}</li>)}
           </ul>
-          <button type="button" className="bt" disabled={!j.tertundaBoleh || j.mengirim} onClick={j.pakaiTertunda}>Pakai isian ini</button>
+          {!bacaSaja && <button type="button" className="bt" disabled={!j.tertundaBoleh || j.mengirim} onClick={j.pakaiTertunda}>Pakai isian ini</button>}
           <button type="button" className="bt tolak" disabled={j.mengirim} onClick={j.buangTertunda}>Buang isian ini</button>
         </div>
       )}

@@ -2,7 +2,7 @@
 // layar hanya baca dan memuat ulang, dan guru pengganti mengisi seperti biasa. Semua nama karangan.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariNama, cariSemua, muatModulUji, teksPohon } from '../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { blok, galat, jamKe, jurnalTersimpan, pasang, serverTiruan } from './ujiServer.js';
 
 let m;
@@ -13,7 +13,10 @@ before(async () => {
   });
   globalThis.document = new EventTarget();
   m = await muatModulUji(
-    { halaman: 'src/views/apps/guru-sekolah/IsiAbsensiPage.jsx' },
+    {
+      halaman: 'src/views/apps/guru-sekolah/IsiAbsensiPage.jsx', absensi: 'src/apps/guru-sekolah/isi-absensi/PanelAbsensi.jsx',
+      jurnal: 'src/apps/guru-sekolah/isi-absensi/PanelJurnal.jsx',
+    },
     { tiruan: { 'utils/axiosInstance$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });' } },
   );
 });
@@ -187,5 +190,125 @@ describe('guru pengganti dan sesi biasa', () => {
     const b = cariNama(r.nilai(), 'LayarSesi').props.blok;
     assert.equal(b.penggantian.peran, 'DIGANTIKAN');
     assert.equal(b.penggantian.pihak_lain.nama, 'Guru Dua');
+  });
+});
+
+/** Panel sungguhan digambar dengan keadaan dari layar. */
+const panel = (komponen, props) => {
+  globalThis.__uji = { state: { user: { userId: 7 } } };
+  let pohon;
+  const layar = renderDangkal(() => { pohon = komponen(props); return null; });
+  layar.bongkar();
+  const tombol = () => cariSemua(pohon, (e) => e.type === 'button');
+  return {
+    pohon,
+    tombol: (teks) => tombol().filter((e) => teksPohon(e) === teks),
+    isian: () => cariSemua(pohon, (e) => e.type === 'textarea' || (e.type === 'input' && e.props.type === 'text')),
+    teks: () => cariSemua(pohon, (e) => e.type === 'div' || e.type === 'p').map(teksPohon).join(' '),
+    semua: tombol,
+  };
+};
+
+describe('layar hanya baca saat digantikan', () => {
+  const jamJurnal = [1, 2].map((n) => jamKe(n, { absensi_sudah_diisi: true, jurnal_id: 'u' }));
+
+  it('PUT jurnal 409: pesan server, hanya baca, absensi ikut dimuat ulang dan drafnya dibuang, tidak dikirim lagi', async () => {
+    const s = serverTiruan({ isi: penuh });
+    s.jurnalRinci.u = jurnalTersimpan({ materi: 'Lama' });
+    let kiriman = 0;
+    let dibaca = 0;
+    const idList = s.api.idList;
+    s.api.idList = async (jam) => { dibaca += 1; return idList(jam); };
+    s.tolak['jurnal-harian/u'] = (badan) => { if (!badan) return undefined; kiriman += 1; return tolakDigantikan(); };
+    const r = await layar(s, terisi({ jurnal_id: 'u', jurnal_sudah_diisi: true, jam: jamJurnal }));
+    r.a().pilih(r.a().murid[0], 'S');
+    r.gambar();
+    assert.equal(r.a().kotor, true);
+    const sebelum = dibaca;
+    await r.buka('Jurnal');
+    r.j().ubah({ materi: 'Baru' });
+    r.gambar();
+    await r.jalankan(() => r.j().simpan());
+    assert.equal(r.j().hasil.pesan, 'Sesi ini sudah digantikan oleh guru lain');
+    assert.ok(r.j().bacaSaja);
+    assert.ok(dibaca > sebelum, 'daftar absensi dibaca ulang');
+    await r.buka('Absensi murid');
+    assert.equal(r.a().kotor, false);
+    assert.ok(r.a().bacaSaja);
+    await r.buka('Jurnal');
+    await r.jalankan(() => r.j().simpan());
+    assert.equal(kiriman, 1);
+  });
+
+  it('simpan perubahan absensi: daftar muat ulang menyebut digantikan, langsung hanya baca tanpa PUT', async () => {
+    const s = serverTiruan({ isi: penuh });
+    let diganti_ = false;
+    const idList = s.api.idList;
+    s.api.idList = async (jam) => ({
+      ...await idList(jam), ...(diganti_ ? { meta: { penggantian: { peran: 'DIGANTIKAN', kelompok_id: 'g', pihak_lain: PIHAK } } } : {}),
+    });
+    const r = await layar(s, terisi());
+    await r.buka('Absensi murid');
+    r.a().pilih(r.a().murid[0], 'S');
+    r.gambar();
+    diganti_ = true;
+    await r.jalankan(() => r.a().simpanPerubahan());
+    assert.deepEqual(s.tulis, []);
+    assert.ok(r.a().bacaSaja);
+    assert.equal(r.a().kotor, false);
+    assert.equal(r.a().hasil.pesan, 'Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.');
+    assert.match(r.catatan().join(' '), /digantikan oleh Guru Dua/);
+    assert.ok(r.muat.length >= 1);
+  });
+
+  it('panel absensi: status dan catatan nonaktif, tanpa tombol simpan dan tanpa arahan ponsel', async () => {
+    const s = serverTiruan({ isi: { j1: { a: { status: 2, catatan: 'x' }, b: 1 }, j2: {} } });
+    const r = await layar(s, blok({ penggantian: diganti, absensi_sudah_diisi: true, jam: [jamKe(1, { absensi_sudah_diisi: true, bisa_diisi: false }), jamKe(2, { bisa_diisi: false })] }));
+    const p = panel(m.absensi.default, { a: r.a() });
+    const status = p.semua().filter((e) => ['H', 'I', 'S', 'TK'].includes(teksPohon(e)));
+    assert.ok(status.length > 0 && status.every((e) => e.props.disabled));
+    assert.ok(p.isian().every((e) => e.props.disabled));
+    for (const teks of ['Simpan perubahan', 'Simpan absensi', 'Tandai semua hadir', 'Lengkapi jam ke 2']) assert.equal(p.tombol(teks).length, 0, teks);
+    assert.doesNotMatch(p.teks(), /aplikasi ponsel/);
+  });
+
+  it('panel jurnal: isian nonaktif, tanpa Pakai isian ini dan tanpa arahan ponsel', async () => {
+    const s = serverTiruan({ isi: penuh });
+    let kiriman = 0;
+    s.tolak['jurnal-harian/submit'] = () => { kiriman += 1; return tolakDigantikan(); };
+    const r = await layar(s, terisi());
+    await r.buka('Jurnal');
+    r.j().ubah({ materi: 'Persamaan linear' });
+    r.gambar();
+    await r.jalankan(() => r.j().simpan());
+    assert.equal(kiriman, 1);
+    const dasar = panel(m.jurnal.default, { j: r.j(), edit: false });
+    assert.ok(dasar.isian().length === 2 && dasar.isian().every((e) => e.props.disabled));
+    assert.equal(dasar.tombol('Simpan jurnal').length, 0);
+    // Jurnal jam ini ternyata sudah dibuat pengganti: ketikan menunggu di kotak terpisah.
+    const tertunda = panel(m.jurnal.default, { j: { ...r.j(), tertunda: { materi: 'Persamaan linear' }, tertundaBoleh: false }, edit: true });
+    assert.match(tertunda.teks(), /tidak dapat dikirim karena sesi hanya dapat dilihat/);
+    assert.doesNotMatch(tertunda.teks(), /aplikasi ponsel/);
+    assert.equal(tertunda.tombol('Pakai isian ini').length, 0);
+    assert.equal(tertunda.tombol('Buang isian ini').length, 1);
+  });
+});
+
+describe('blok berkeadaan tertutup', () => {
+  const jamMati = (lain = {}) => [1, 2].map((n) => jamKe(n, { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false, ...lain }));
+  const teksKosong = (r) => cariNama(r.nilai(), 'Kosong').props.pesan;
+
+  it('digantikan seluruhnya: hanya disebut digantikan, tanpa kata tertutup atau lewat', async () => {
+    const s = serverTiruan();
+    const r = await layar(s, blok({ keadaan: 'tertutup', penggantian: diganti, jam: jamMati() }));
+    assert.equal(teksKosong(r), 'Sesi ini digantikan guru lain.');
+    assert.deepEqual(r.catatan(), ['Sesi ini digantikan oleh Guru Dua. Absensi dan jurnal hanya dapat dilihat.']);
+    assert.deepEqual(s.tulis, []);
+  });
+
+  it('tanpa penggantian: keterangan tertutup seperti semula', async () => {
+    const r = await layar(serverTiruan(), blok({ keadaan: 'tertutup', jam: jamMati() }));
+    assert.equal(teksKosong(r), 'Batas pengisian sesi ini sudah lewat.');
+    assert.match(r.catatan().join(' '), /sudah tertutup/);
   });
 });

@@ -257,6 +257,8 @@ const useJurnalSesi = ({
     tertunda: belumDipakai?.isi ?? null, tertundaBoleh, sasaranKirim,
     siap: Boolean(dataPilihan && (!jurnalId || detail.data)),
     ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,
+    /** Sesi ternyata digantikan menurut jalur absensi: jurnal tersimpan dibaca ulang. */
+    muatUlang: () => { if (jurnalId && detail.data) detail.refetch(); },
     buangTertunda: () => {
       if (mengirimRef.current) return;
       setTertunda(null);

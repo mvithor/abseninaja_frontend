@@ -113,7 +113,9 @@ export const LayarSesi = ({
 
   const absensi = useAbsensiSesi({
     api, userId, blok, tanggal, modeAwal, alasanKunci: alasan, onRagu, onBlokBerubah: onMuatJadwal,
-    kunciGanti, onDigantikan: setDitolakGanti,
+    kunciGanti,
+    // Penolakan di satu jalur juga memuat ulang data bagian lain.
+    onDigantikan: (pesan) => { setDitolakGanti(pesan); jurnal.muatUlang(); },
     onTersimpan: (jamTertulis, semua, satu = null) => {
       if (jamTertulis) {
         setSasaran(sasaranJurnal(jamTertulis, blok.id));
@@ -148,7 +150,8 @@ export const LayarSesi = ({
   const jurnal = useJurnalSesi({
     api, userId, blok, tanggal, jurnalId, jamBaru: tujuan && !jurnalId ? tujuan.jam : [], alasanKunci: alasan,
     aktif: jurnalTerbuka && tab === 'jurnal', onRagu, onBlokBerubah: onMuatJadwal,
-    kunciGanti: absensi.alasanGanti, onDigantikan: setDitolakGanti,
+    kunciGanti: absensi.alasanGanti,
+    onDigantikan: (pesan) => { setDitolakGanti(pesan); absensi.muatUlangDigantikan(); },
     onTersimpan: (baris) => {
       setJurnalBaru((lama) => ({
         ...lama, ...Object.fromEntries(baris.filter((b) => b.id).map((b) => [b.jadwal_pelajaran_id ?? blok.id, b.id])),

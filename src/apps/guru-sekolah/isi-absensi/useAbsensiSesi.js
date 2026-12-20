@@ -12,7 +12,7 @@ import {
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
 import { absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
-import { alasanDigantikan, gabungGanti, gantiDariMeta } from '../piket/keteranganGanti.js';
+import { alasanDigantikan, gabungGanti, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
 
 export const OPSI_DATA_SESI = Object.freeze({
   gcTime: 0,
@@ -160,6 +160,12 @@ const useAbsensiSesi = ({
     setSelisih(null);
   };
   const muatKini = (baru) => klien.setQueryData(kunci, { ...data.data, murid: baru });
+  // Sesi digantikan: isian yang belum terkirim dibuang supaya yang tampil hanya nilai tersimpan, lalu daftar dibaca ulang.
+  const muatUlangDigantikan = async () => {
+    bersihkan();
+    setJamPilih(null);
+    if (mode !== null) await data.refetch();
+  };
   const pesanTersimpan = () => (jamPilih ? `Absensi jam ke ${keJam(jamPilih)} tersimpan.` : 'Absensi tersimpan.');
   const galatKirim = (pesan, lain) => setHasil({ jenis: 'galat', pesan, ...lain });
   const catatJam = (diterima, ditolak) => {
@@ -237,12 +243,9 @@ const useAbsensiSesi = ({
     let sebagian = diterima.length ? `Jam ke ${diterima.map(keJam).join(', ')} sudah tersimpan. ` : '';
     if (galat?.sebagian) sebagian = 'Sebagian jam sudah tersimpan. ';
     if (g.jenis === 'digantikan') {
-      // Isian dibuang supaya yang tampil hanya nilai tersimpan; daftar dan jadwal dibaca ulang.
-      bersihkan();
-      setJamPilih(null);
       onDigantikan(g.pesan);
       onBlokBerubah();
-      await data.refetch();
+      await muatUlangDigantikan();
       galatKirim(`${sebagian}${g.pesan}`);
       return;
     }
@@ -350,6 +353,13 @@ const useAbsensiSesi = ({
   const simpanPerubahan = () => jalankan(async (konfig, masihSah) => {
     const r = await simpanUbah({ api, jamIds, jam: jamPilih, tanggal: data.data.tanggal, murid, draf, peta, keJam, konfig });
     if (!masihSah()) return;
+    if (r.jenis === 'digantikan') {
+      onDigantikan(teksGanti(r.penggantian, blok.jadwal_ids));
+      onBlokBerubah();
+      await muatUlangDigantikan();
+      galatKirim('Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.');
+      return;
+    }
     if (r.jenis === 'selisih') {
       muatKini(r.murid);
       setSelisih(r.selisih);
@@ -390,7 +400,7 @@ const useAbsensiSesi = ({
     akanBerubah: mode === 'ubah' && siap ? akanDiubah(murid, draf, peta, keJam) : [],
     aksesHilang: aksesHilang || absensiTanpaAkses(data.error),
     ditahan: Boolean(data.data?.ditahan),
-    pilih, tulisCatatan, semuaHadir, kirimPertama, simpanSisanya, simpanPerubahan,
+    pilih, tulisCatatan, semuaHadir, kirimPertama, simpanSisanya, simpanPerubahan, muatUlangDigantikan,
     batalkan: () => { if (!mengirimRef.current) { setDraf({}); setSelisih(null); if (bedaSelesai) setBeda(null); setHasil(null); } },
     /** Berganti jam membuang draf, jadi ditolak selama ada isian belum dikirim. */
     gantiJam: (id) => {

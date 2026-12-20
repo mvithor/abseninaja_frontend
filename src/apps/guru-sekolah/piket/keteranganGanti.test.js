@@ -47,6 +47,30 @@ describe('jadwal hari ini dengan penggantian', () => {
     assert.equal(baris({ penggantian, absensi_sudah_diisi: true }).aksi, 'Lihat isian');
   });
 
+  it('jam yang digantikan ber-bisa_diisi false: tetap "Digantikan", bukan sesi terlewat', () => {
+    const penggantian = { peran: 'DIGANTIKAN', pihak_lain: guru(2, 'Guru Dua'), jadwal_ids: ['j1', 'j2'] };
+    const jam = (lain) => [1, 2].map((n) => ({
+      jadwal_id: `j${n}`, jam_ke: n, absensi_sudah_diisi: false, jurnal_id: null,
+      bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false, ...lain,
+    }));
+    for (const keadaan of ['akan_datang', 'dapat_diisi', 'terlewat_boleh_dilengkapi', 'tertutup']) {
+      const b = baris({ penggantian, keadaan, izin_guru: true, jam: jam() });
+      assert.deepEqual([b.aksi, b.tag.teks, b.ganti], [null, 'Digantikan', 'Digantikan Guru Dua'], keadaan);
+    }
+    const terisi = baris({ penggantian, keadaan: 'tertutup', jam: jam({ absensi_sudah_diisi: true }) });
+    assert.equal(terisi.aksi, 'Lihat isian');
+  });
+
+  it('tertutup tanpa penggantian tetap "Tertutup"; dengan DIGANTIKAN labelnya "Digantikan"', () => {
+    const jam = [1, 2].map((n) => ({ jadwal_id: `j${n}`, jam_ke: n, bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false }));
+    const biasa = baris({ keadaan: 'tertutup', jam });
+    assert.deepEqual([biasa.tag.teks, biasa.aksi, 'ganti' in biasa], ['Tertutup', null, false]);
+    const penggantian = { peran: 'DIGANTIKAN', pihak_lain: guru(2, 'Guru Dua'), jadwal_ids: ['j1', 'j2'] };
+    const diganti = baris({ keadaan: 'tertutup', jam, penggantian });
+    assert.equal(diganti.tag.teks, 'Digantikan');
+    assert.doesNotMatch([diganti.tag.teks, diganti.ganti, diganti.absensi].join(' '), /tutup|lewat/i);
+  });
+
   it('pengganti mengisi seperti biasa dengan keterangan; tanpa penggantian tidak ada perubahan', () => {
     const b = baris({ penggantian: { peran: 'PENGGANTI', pihak_lain: guru(1, 'Guru Satu'), jadwal_ids: ['j1', 'j2'] } });
     assert.equal(b.aksi, 'Isi absensi');
