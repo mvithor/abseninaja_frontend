@@ -9,12 +9,17 @@ export const tujuanSesi = (sesiId) => `${RUTE_SESI}?sesi=${encodeURIComponent(se
 export const AKAR_AKUN = '/akun';
 export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
 
+export const RUTE_GURU_PIKET = `${AKAR_ADMIN}/guru-piket`;
+
 /**
  * Halaman yang ISINYA (huruf, latar kertas, kartu, tombol) sudah memakai desain baru, dicocokkan persis.
  * Halaman admin lain memakai gaya lama sampai jalurnya ditambahkan di sini. Kerangka (sidebar, bilah atas, drawer)
  * berlaku di semua halaman portal tanpa daftar ini.
  */
-export const RUTE_ISI_DESAIN = Object.freeze([AKAR_ADMIN, RUTE_PENGUMUMAN, RUTE_SESI]);
+export const RUTE_ISI_DESAIN = Object.freeze([
+  AKAR_ADMIN, RUTE_PENGUMUMAN, RUTE_SESI,
+  RUTE_GURU_PIKET,
+]);
 
 const tanpaGarisAkhir = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
 

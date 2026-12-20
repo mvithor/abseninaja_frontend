@@ -48,7 +48,8 @@ describe('aturan rute', () => {
     for (const [, jalur] of boleh) assert.equal(pakaiKerangkaAdmin(`/${jalur}`, 'admin sekolah'), true, jalur);
   });
 
-  it('isi berdesain hanya di halaman dasbor, Pengumuman, dan Sesi Mengajar, persis', () => {
+  it('isi berdesain hanya di halaman dasbor, Pengumuman, Sesi Mengajar, dan guru piket, persis', () => {
+    assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-piket'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/pengumuman'), true);
