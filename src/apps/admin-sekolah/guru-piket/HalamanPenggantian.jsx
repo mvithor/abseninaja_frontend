@@ -65,7 +65,7 @@ const IsiHalaman = () => {
     if (!bisaDiubah(p, hariIni)) return '-';
     const sebutan = `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
     return (
-      <Box sx={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
+      <Box sx={{ display: 'inline-flex', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
         <ButtonBase aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })} sx={tombolKecil(false)}>
           Ganti
         </ButtonBase>

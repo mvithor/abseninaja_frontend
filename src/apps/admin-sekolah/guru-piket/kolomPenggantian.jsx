@@ -9,7 +9,7 @@ import { Keterangan, Penanda, Utama } from './Teks.jsx';
 export const KOLOM_PENGGANTIAN = Object.freeze([
   {
     judul: 'Waktu',
-    lebar: '17%',
+    lebar: '16%',
     isi: (p) => (
       <>
         <Utama>{formatTanggal(p.tanggal)}</Utama>
@@ -20,7 +20,7 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
   },
   {
     judul: 'Kelas',
-    lebar: '16%',
+    lebar: '14%',
     isi: (p) => (
       <>
         <Typography variant="body2">{p.kelas || '-'}</Typography>
@@ -30,20 +30,20 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
   },
   {
     judul: 'Guru yang digantikan',
-    lebar: '23%',
+    lebar: '22%',
     isi: (p) => (
       <>
         <Typography variant="body2">{p.guru_asal?.nama || '-'}</Typography>
         <Keterangan>{p.alasan ? `${label(LABEL_ALASAN, p.alasan_jenis)}: ${p.alasan}` : label(LABEL_ALASAN, p.alasan_jenis)}</Keterangan>
         {p.jumlah_berhalangan_guru_asal > 1 && (
-          <Keterangan>{`Berhalangan: ${p.jumlah_berhalangan_guru_asal} penggantian pada rentang ini`}</Keterangan>
+          <Keterangan>{`Guru ini berhalangan pada ${p.jumlah_berhalangan_guru_asal} penggantian di rentang ini`}</Keterangan>
         )}
       </>
     ),
   },
   {
     judul: 'Pengganti',
-    lebar: '21%',
+    lebar: '18%',
     isi: (p) => (
       <>
         <Typography variant="body2">{p.pengganti?.nama || '-'}</Typography>
@@ -53,6 +53,7 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
   },
   {
     judul: 'Status',
+    lebar: '17%',
     isi: (p) => (
       <>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{label(LABEL_STATUS, p.status)}</Typography>

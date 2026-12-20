@@ -155,7 +155,7 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
           {guru.isError && <GalatMuatan kueri={guru} />}
         </Bidang>
 
-        <Bidang label="Jam pelajaran" kelompok penghitung={sesi.length ? `${sesi.length}/${MAKS_SESI}` : undefined}>
+        <Bidang label={sesi.length ? `Jam pelajaran (${sesi.length}/${MAKS_SESI})` : 'Jam pelajaran'} kelompok>
           {daftarJam}
           <Galat>{galat.sesi}</Galat>
         </Bidang>
