@@ -134,7 +134,7 @@ export function susunBarisPiket(dasbor) {
     return [baris(s, sendiri, kunci, kebutuhan)];
   });
   const lain = atas
-    .filter((p) => aktifAtas(p) && !tercakup.has(p.kelompok_id))
+    .filter((p) => p.kelompok_id && aktifAtas(p) && !tercakup.has(p.kelompok_id))
     .map((p) => baris(p, p, `ganti-${p.kelompok_id}`, null));
   return [...sesi, ...lain];
 }

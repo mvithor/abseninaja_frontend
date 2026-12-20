@@ -143,6 +143,23 @@ describe('blok dua jam dengan beberapa kelompok pengganti (PB6 temuan 1)', () =>
     assert.doesNotThrow(() => susun({ sesi: [{}], penggantian: [{}, null] }));
   });
 
+  it('entri rusak tanpa kelompok_id tidak pernah menjadi baris ganti-undefined dengan tombol Batalkan', () => {
+    const daftar = (d) => susun(d).baris;
+    const semua = [
+      ...daftar({ sesi: [{}], penggantian: [{}, null] }),
+      ...daftar({ penggantian: [{}, {}, null, { status: 'DIKONFIRMASI' }, { kelompok_id: '' }] }),
+      ...daftar(dasbor([blok()], [lestari, gilang, {}, null, { jam_mulai: '00:00:00' }])),
+    ];
+    assert.equal(semua.some((b) => b.kunci.includes('undefined')), false);
+    assert.equal(semua.some((b) => b.penggantian && !b.penggantian.kelompok_id), false);
+    assert.deepEqual(daftar({ penggantian: [{}, {}, null] }), []);
+    // Entri sah tetap tampil sebagai baris sendiri di antara yang rusak.
+    assert.deepEqual(daftar({ penggantian: [{}, { ...lestari, jadwal_ids: ['jx'] }, {}] }).map((b) => b.kunci), ['ganti-ga']);
+    // Entri rusak tidak menambah baris apa pun, jadi tidak ada kunci ganti-* yang dapat bertabrakan.
+    const kunci = daftar({ sesi: [{}, {}], penggantian: [{}, {}] }).map((b) => b.kunci);
+    assert.equal(kunci.some((k) => k.startsWith('ganti-')), false);
+  });
+
   it('entri dibatalkan tidak dihitung sebagai kelompok', () => {
     const { baris } = susun(dasbor([blok()], [lestari, { ...gilang, status: 'DIBATALKAN' }]));
     assert.equal(baris.length, 1);

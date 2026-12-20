@@ -434,8 +434,8 @@ describe('409 BLOK_BERUBAH yang berujung digantikan', () => {
     assert.equal(r.a().kotor, false);
     assert.ok(r.a().bacaSaja);
     assert.deepEqual(s.tulis, [], 'POST ditolak server, tidak ada yang tersimpan');
-    // Muat ulang milik penanganan 409 ditambah paling banyak satu dari efek.
-    assert.ok(roster - sebelum <= 2, `muat ulang roster berlebih: ${roster - sebelum}`);
+    //     // Pasti dua: satu dari efek (jadwal berganti selagi POST berjalan) dan satu dari penanganan 409; efek tidak mengulang.
+    assert.equal(roster - sebelum, 2, `muat ulang roster: ${roster - sebelum}`);
   });
 
   it('absensi tanpa penggantian: draf dipertahankan, pesan tetap mengajak memeriksa jam, kirim ulang berhasil', async () => {
