@@ -88,6 +88,9 @@ export const guruBerId = (daftar) => (daftar ?? []).flatMap((g) => {
   return Number.isInteger(id) && id > 0 ? [{ ...g, id }] : [];
 });
 
+/** Menutup kalimat dengan titik, kecuali teksnya sudah berakhir titik (nama bergelar, mis. "S.Pd."). */
+export const denganTitik = (teks) => (String(teks).trimEnd().endsWith('.') ? String(teks) : `${teks}.`);
+
 /** "07:00:00 - 07:40:00" dari jadwal pelajaran ditampilkan tanpa detik. */
 export const waktuJadwal = (nilai) => (
   typeof nilai === 'string' && nilai ? nilai.replace(/(\d{2}:\d{2}):\d{2}/g, '$1') : '-'

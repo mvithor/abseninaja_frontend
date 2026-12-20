@@ -7,7 +7,7 @@ import { Box } from '@mui/material';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import { gantiPengganti } from './api.js';
-import { rentangJam } from './aturan.js';
+import { denganTitik, rentangJam } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import PilihKandidat from './PilihKandidat.jsx';
 import muatUlangPenggantian from './muatUlangPenggantian.js';
@@ -34,7 +34,7 @@ const DialogGantiPengganti = ({ sasaran, onTutup, onBerhasil }) => {
   return (
     <DialogKirim
       judul="Ganti pengganti"
-      keterangan={`${sasaran.kelas || '-'} · ${sasaran.mata_pelajaran || '-'}, ${formatTanggal(sasaran.tanggal)}, ${rentangJam(sasaran)}. Pengganti sekarang: ${sasaran.pengganti?.nama || '-'}.`}
+      keterangan={denganTitik(`${sasaran.kelas || '-'} · ${sasaran.mata_pelajaran || '-'}, ${formatTanggal(sasaran.tanggal)}, ${rentangJam(sasaran)}. Pengganti sekarang: ${sasaran.pengganti?.nama || '-'}`)}
       tombol="Simpan pengganti"
       kirim={kirim}
       tunggu={kandidat.memeriksa}

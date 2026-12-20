@@ -5,6 +5,7 @@ import {
   hariDariNama, hariIso, keteranganKandidat, label, penggantiPerSesi, rentangJam, sesiPadaTanggal, tambahHari, teksJadwalPiket,
   urutkanPiket, validasiPiket, validasiTunjuk,
 } from './aturan.js';
+import { denganTitik } from './aturan.js';
 
 const HARI_INI = '2026-12-21'; // Senin
 
@@ -138,5 +139,13 @@ describe('jadwal piket', () => {
     assert.equal(teksJadwalPiket(urut[0]), 'Setiap Senin');
     assert.equal(teksJadwalPiket(urut[3]), 'Selasa, 22 Des 2026');
     assert.equal(teksJadwalPiket({}), '-');
+  });
+});
+
+describe('titik penutup kalimat', () => {
+  it('tidak menggandakan titik sesudah nama bergelar', () => {
+    assert.equal(denganTitik('Arif menggantikan Retno, S.Pd.'), 'Arif menggantikan Retno, S.Pd.');
+    assert.equal(denganTitik('Arif menggantikan Retno'), 'Arif menggantikan Retno.');
+    assert.equal(denganTitik('Pengganti sekarang: -'), 'Pengganti sekarang: -.');
   });
 });

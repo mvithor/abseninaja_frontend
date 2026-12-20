@@ -24,8 +24,9 @@ import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
 import { segarkanPenggantian } from './muatUlangPenggantian.js';
 import { KOLOM_PENGGANTIAN } from './kolomPenggantian.jsx';
 
+// Di ponsel dua kolom hanya bila tiap kotak mendapat 200 px; lebih sempit dari itu tanggalnya terpotong, jadi satu kolom.
 const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
-  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 170px))', gap: '8px', [PONSEL]: { width: '100%', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
+  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 170px))', gap: '8px', [PONSEL]: { width: '100%', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' } }}>
     {[['ganti-dari', 'Dari', dari, onDari], ['ganti-sampai', 'Sampai', sampai, onSampai]].map(([id, teks, nilai, ubah]) => (
       <Bidang key={id} label={teks} untuk={id}>
         <Box sx={pemilihKotak}>

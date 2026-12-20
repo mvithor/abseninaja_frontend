@@ -638,3 +638,23 @@ describe('teks daftar', () => {
     assert.equal(badan().querySelectorAll('td').at(-1).textContent, '-');
   });
 });
+
+describe('nama bergelar', () => {
+  const RETNO = 'Retno, S.Pd.';
+  const ARIF = 'Arif, S.Pd.';
+
+  it('keterangan dialog ganti dan pemberitahuan tunjuk tanpa titik ganda', async () => {
+    daftar = [entri({ pengganti: { pegawai_id: 9, nama: ARIF }, guru_asal: { pegawai_id: 7, nama: RETNO } })];
+    await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Ganti')[0]);
+    assert.match(teks(), /Pengganti sekarang: Arif, S\.Pd\./);
+    assert.doesNotMatch(teks(), /S\.Pd\.\./);
+    await tekan(tombol('Batal')[0]);
+
+    await tunjukLengkap();
+    jawab[`post ${PENGGANTIAN}`] = isiData({ kelompok_id: 'k9', pengganti: { nama: ARIF }, guru_asal: { nama: RETNO }, dilewati_terisi: ['j2'] });
+    await tekan(simpanTunjuk());
+    assert.match(teks(), /Arif, S\.Pd\. menggantikan Retno, S\.Pd\. 1 jam pelajaran dilewati/);
+    assert.doesNotMatch(teks(), /S\.Pd\.\./);
+  });
+});
