@@ -394,6 +394,8 @@ const DashboardAdminMitraIndustri = Loadable(lazy(() => import('../views/dashboa
 const DashboardGuruSekolah = Loadable(lazy(() => import('../views/dashboard/GuruSekolah')));
 const GuruIsiAbsensi = Loadable(lazy(() => import('../views/apps/guru-sekolah/IsiAbsensiPage')));
 const GuruRiwayatJurnal = Loadable(lazy(() => import('../views/apps/guru-sekolah/RiwayatJurnalPage')));
+// Guru piket
+const GuruPiket = Loadable(lazy(() => import('../views/apps/guru-sekolah/PiketPage')));
 const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/KepalaSekolah')));
 // Dashboard kepala sekolah (DK-A)
 const KepsekKehadiranMurid = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KehadiranMuridPage')));
@@ -869,6 +871,8 @@ const Router = [
                     { path: 'notifikasi', element: <GuruNotifikasi /> },
                     { path: 'isi-absensi', element: <GuruIsiAbsensi/> },
                     { path: 'riwayat-jurnal', element: <GuruRiwayatJurnal/> },
+                    // Guru piket: isinya ditentukan status dari server.
+                    { path: 'piket', element: <GuruPiket /> },
                 ]
             },
             {
