@@ -1,0 +1,142 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  LABEL_FASE, LABEL_STATUS, badanPiket, badanTunjuk, batasTunjuk, bisaDiubah, galatAlasan, galatRentang, galatTanggalTunjuk,
+  hariDariNama, hariIso, keteranganKandidat, label, penggantiPerSesi, rentangJam, sesiPadaTanggal, tambahHari, teksJadwalPiket,
+  urutkanPiket, validasiPiket, validasiTunjuk,
+} from './aturan.js';
+
+const HARI_INI = '2026-12-21'; // Senin
+
+describe('tanggal', () => {
+  it('hari ISO dan nama hari dari server', () => {
+    assert.equal(hariIso('2026-12-21'), 1);
+    assert.equal(hariIso('2026-12-27'), 7);
+    assert.equal(hariDariNama('Senin'), 1);
+    assert.equal(hariDariNama("Jum'at"), 5);
+    assert.equal(hariDariNama('AHAD'), 7);
+    assert.equal(hariDariNama('Libur'), null);
+    assert.equal(hariDariNama(undefined), null);
+  });
+
+  it('rentang daftar paling lama 31 hari dengan kedua ujung dihitung', () => {
+    assert.equal(galatRentang(HARI_INI, HARI_INI), '');
+    assert.equal(galatRentang(HARI_INI, tambahHari(HARI_INI, 30)), '');
+    assert.match(galatRentang(HARI_INI, tambahHari(HARI_INI, 31)), /31 hari/);
+    assert.match(galatRentang(tambahHari(HARI_INI, 1), HARI_INI), /sesudah/);
+    assert.match(galatRentang('', HARI_INI), /Isi tanggal/);
+    assert.match(galatRentang('2026-02-30', HARI_INI), /Isi tanggal/);
+  });
+
+  it('tanggal tunjuk dari hari ini sampai 14 hari ke depan', () => {
+    assert.deepEqual(batasTunjuk(HARI_INI), { min: HARI_INI, max: '2027-01-04' });
+    assert.equal(galatTanggalTunjuk(HARI_INI, HARI_INI), '');
+    assert.equal(galatTanggalTunjuk('2027-01-04', HARI_INI), '');
+    assert.match(galatTanggalTunjuk('2027-01-05', HARI_INI), /14 hari/);
+    assert.match(galatTanggalTunjuk('2026-12-20', HARI_INI), /14 hari/);
+    assert.equal(galatTanggalTunjuk('', HARI_INI), 'Pilih tanggal.');
+  });
+});
+
+describe('jam pelajaran dan penggantian', () => {
+  const baris = [
+    { id: 'b', hari: 'Senin', kategori: 'KBM', waktu: '08:00 - 08:40' },
+    { id: 'a', hari: 'Senin', kategori: 'KBM', waktu: '07:00 - 07:40' },
+    { id: 'c', hari: 'Selasa', kategori: 'KBM', waktu: '07:00 - 07:40' },
+    { id: 'd', hari: 'Senin', kategori: 'Istirahat', waktu: '09:00 - 09:15' },
+  ];
+
+  it('hanya KBM pada hari dari tanggal itu, urut jam', () => {
+    assert.deepEqual(sesiPadaTanggal(baris, HARI_INI).map((b) => b.id), ['a', 'b']);
+    assert.deepEqual(sesiPadaTanggal(baris, tambahHari(HARI_INI, 1)).map((b) => b.id), ['c']);
+    assert.deepEqual(sesiPadaTanggal(baris, ''), []);
+  });
+
+  it('penanda sesi hanya untuk penggantian aktif pada tanggal itu', () => {
+    const peta = penggantiPerSesi([
+      { status: 'DIKONFIRMASI', tanggal: HARI_INI, jadwal_ids: ['a', 'b'], pengganti: { nama: 'Sari' } },
+      { status: 'DIBATALKAN', tanggal: HARI_INI, jadwal_ids: ['c'], pengganti: { nama: 'Budi' } },
+      { status: 'DIKONFIRMASI', tanggal: '2026-12-22', jadwal_ids: ['d'], pengganti: { nama: 'Tono' } },
+    ], HARI_INI);
+    assert.deepEqual([...peta], [['a', 'Sari'], ['b', 'Sari']]);
+  });
+
+  it('ganti dan batalkan hanya selagi aktif, belum diisi, dan belum lewat', () => {
+    const dasar = { status: 'DIKONFIRMASI', tanggal: HARI_INI, terisi: false };
+    assert.equal(bisaDiubah(dasar, HARI_INI), true);
+    assert.equal(bisaDiubah({ ...dasar, fase: 'BERJALAN' }, HARI_INI), true);
+    assert.equal(bisaDiubah({ ...dasar, status: 'DIBATALKAN' }, HARI_INI), false);
+    assert.equal(bisaDiubah({ ...dasar, terisi: true }, HARI_INI), false);
+    assert.equal(bisaDiubah({ ...dasar, fase: 'TERISI' }, HARI_INI), false);
+    assert.equal(bisaDiubah({ ...dasar, fase: 'TIDAK_TERISI' }, HARI_INI), false);
+    assert.equal(bisaDiubah({ ...dasar, tanggal: '2026-12-20' }, HARI_INI), false);
+  });
+
+  it('nilai yang tidak dikirim atau tidak dikenal tidak dikarang', () => {
+    assert.equal(label(LABEL_STATUS, 'DIKONFIRMASI'), 'Dikonfirmasi');
+    assert.equal(label(LABEL_FASE, undefined), '-');
+    assert.equal(label(LABEL_FASE, 'BARU'), '-');
+    assert.equal(rentangJam({ jam_mulai: '07:00:00', jam_selesai: '08:20:00' }), '07:00 sampai 08:20');
+    assert.equal(rentangJam({}), '- sampai -');
+    assert.equal(keteranganKandidat({ jam_hari_ini: 0, beban_penggantian: 2, sama_mapel: true }), 'Jam mengajar: 0 · Penggantian: 2 · Mapel sama');
+    assert.equal(keteranganKandidat({ sama_mapel: false }), '');
+  });
+});
+
+describe('isian tunjuk pengganti', () => {
+  const isian = {
+    tanggal: HARI_INI, guruId: '7', sesi: ['a'], penggantiId: '9', jenis: 'IZIN', alasan: '',
+  };
+
+  it('izin boleh tanpa alasan; badan hanya berisi kunci kontrak', () => {
+    assert.deepEqual(validasiTunjuk(isian, HARI_INI), {});
+    assert.deepEqual(badanTunjuk(isian), {
+      tanggal: HARI_INI, jadwal_pelajaran_ids: ['a'], pengganti_pegawai_id: 9, alasan_jenis: 'IZIN',
+    });
+  });
+
+  it('berhalangan wajib beralasan 5 sampai 300 karakter', () => {
+    assert.match(galatAlasan('BERHALANGAN', '  abcd  '), /wajib/);
+    assert.equal(galatAlasan('BERHALANGAN', 'abcde'), '');
+    assert.match(galatAlasan('BERHALANGAN', 'a'.repeat(301)), /300/);
+    assert.equal(badanTunjuk({ ...isian, jenis: 'BERHALANGAN', alasan: '  Rapat dinas  ' }).alasan, 'Rapat dinas');
+  });
+
+  it('isian kosong menyebut tiap bidang; jam lebih dari 12 ditolak', () => {
+    const galat = validasiTunjuk({ tanggal: '', guruId: '', sesi: [], penggantiId: '', jenis: '', alasan: '' }, HARI_INI);
+    assert.deepEqual(Object.keys(galat), ['tanggal', 'guru', 'sesi', 'pengganti', 'jenis']);
+    const banyak = Array.from({ length: 13 }, (_, i) => `s${i}`);
+    assert.match(validasiTunjuk({ ...isian, sesi: banyak }, HARI_INI).sesi, /12/);
+  });
+});
+
+describe('jadwal piket', () => {
+  const dasar = { pegawaiId: '7', jenis: 'mingguan', hari: '1', tanggal: '', catatan: '' };
+
+  it('badan memuat tepat satu dari hari_iso atau tanggal', () => {
+    assert.deepEqual(badanPiket({ ...dasar, tanggal: '2026-12-22' }), { pegawai_id: 7, hari_iso: 1 });
+    assert.deepEqual(badanPiket({ ...dasar, jenis: 'tanggal', tanggal: '2026-12-22', catatan: ' Gerbang ' }), {
+      pegawai_id: 7, tanggal: '2026-12-22', catatan: 'Gerbang',
+    });
+  });
+
+  it('isian diperiksa sebelum dikirim', () => {
+    assert.deepEqual(validasiPiket(dasar, HARI_INI), {});
+    assert.deepEqual(Object.keys(validasiPiket({ ...dasar, pegawaiId: '', hari: '' }, HARI_INI)), ['pegawai', 'hari']);
+    assert.equal(validasiPiket({ ...dasar, jenis: 'tanggal', tanggal: '2026-12-20' }, HARI_INI).tanggal, 'Tanggal sudah lewat.');
+    assert.match(validasiPiket({ ...dasar, catatan: 'a'.repeat(201) }, HARI_INI).catatan, /200/);
+  });
+
+  it('mingguan tampil dulu menurut hari, lalu tanggal; teks jadwalnya', () => {
+    const urut = urutkanPiket([
+      { nama: 'Z', hari_iso: null, tanggal: '2026-12-22' },
+      { nama: 'B', hari_iso: 3, tanggal: null },
+      { nama: 'A', hari_iso: 3, tanggal: null },
+      { nama: 'C', hari_iso: 1, tanggal: null },
+    ]);
+    assert.deepEqual(urut.map((i) => i.nama), ['C', 'A', 'B', 'Z']);
+    assert.equal(teksJadwalPiket(urut[0]), 'Setiap Senin');
+    assert.equal(teksJadwalPiket(urut[3]), 'Selasa, 22 Des 2026');
+    assert.equal(teksJadwalPiket({}), '-');
+  });
+});
