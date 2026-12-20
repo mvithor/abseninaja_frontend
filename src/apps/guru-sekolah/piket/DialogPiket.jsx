@@ -5,12 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
-import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ambilKandidat, batalkanPenggantian, gantiPengganti, kunciPiket, tunjukPengganti } from './apiPiket.js';
 import {
   MAKS_ALASAN, MIN_ALASAN, badanTunjuk, jenisAlasan, periksaAlasan, pesanDilewati, rentangJam, ulangiPiket, uraiGalatPiket,
 } from './aturanPiket.js';
+import { hormatiJeda, useSisaJedaPiket } from './jedaPiket.js';
 
 const sesiTeks = (b) => `${b.mapel} · ${b.kelas}, ${rentangJam(b)}`;
 const angka = (n) => (Number.isFinite(n) ? n : '-');
@@ -22,10 +22,11 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
   const [cari, setCari] = useState('');
   const [salah, setSalah] = useState('');
   const hasil = tindakan.hasil?.tempat === 'dialog' ? tindakan.hasil : null;
-  const sisa = useSisaJeda(tindakan.hasil?.detik, tindakan.hasil);
+  const sisa = tindakan.sisa;
+  const sisaBaca = useSisaJedaPiket('baca');
   const kandidat = useQuery({
     queryKey: kunciPiket.kandidat(userId, baris.jadwalIds),
-    queryFn: () => ambilKandidat(axiosInstance, baris.jadwalIds),
+    queryFn: hormatiJeda('baca', () => ambilKandidat(axiosInstance, baris.jadwalIds)),
     gcTime: 0,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -82,7 +83,7 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
           </div>
         )}
         {kandidat.isError && (
-          <GalatKp judul="Daftar guru belum bisa dimuat" pesan={uraiGalatPiket(kandidat.error).pesan} onUlang={() => kandidat.refetch()} />
+          <GalatKp judul="Daftar guru belum bisa dimuat" pesan={uraiGalatPiket(kandidat.error).pesan} onUlang={() => kandidat.refetch()} ulangDikunci={sisaBaca} />
         )}
         {kandidat.isSuccess && daftar.length === 0 && (
           <div className="kx-ok"><b>Tidak ada guru yang dapat dipilih</b><span>Tidak ada kandidat pengganti untuk sesi ini.</span></div>
@@ -127,7 +128,7 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
 export const DialogBatal = ({ baris, tindakan, onTutup }) => {
   const [alasan, setAlasan] = useState('');
   const hasil = tindakan.hasil?.tempat === 'dialog' ? tindakan.hasil : null;
-  const sisa = useSisaJeda(tindakan.hasil?.detik, tindakan.hasil);
+  const sisa = tindakan.sisa;
   const nama = baris.penggantian?.pengganti?.nama || '-';
   const tutup = () => { if (!tindakan.mengirim) onTutup(); };
   const batalkan = async () => {

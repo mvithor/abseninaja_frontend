@@ -12,11 +12,11 @@ import 'src/apps/guru-sekolah/desain/guru.css';
 import 'src/apps/guru-sekolah/isi-absensi/isiAbsensi.css';
 import 'src/apps/guru-sekolah/piket/piket.css';
 import { GalatKp, PESAN_TERSIMPAN } from 'src/apps/kepala-sekolah/desain/Kartu';
-import useSisaJeda from 'src/apps/guru-sekolah/arsip/useSisaJeda';
 import DasborPiket from 'src/apps/guru-sekolah/piket/DasborPiket';
 import { DialogBatal, DialogPilih } from 'src/apps/guru-sekolah/piket/DialogPiket';
 import useStatusPiket from 'src/apps/guru-sekolah/piket/useStatusPiket';
 import useTindakanPiket from 'src/apps/guru-sekolah/piket/useTindakanPiket';
+import { hormatiJeda, useSisaJedaPiket } from 'src/apps/guru-sekolah/piket/jedaPiket';
 import { ambilDasborPiket, kunciPiket } from 'src/apps/guru-sekolah/piket/apiPiket';
 import { teksTutup, ulangiPiket, uraiGalatPiket } from 'src/apps/guru-sekolah/piket/aturanPiket';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
@@ -35,34 +35,36 @@ const Kosong = ({ judul, teks }) => <section className="kt gr-card"><div classNa
 Kosong.propTypes = { judul: PropTypes.string.isRequired, teks: PropTypes.string.isRequired };
 
 /** Galat muat dengan hitung mundur jeda server; server tanpa fitur ini diberi keterangan. */
-const GalatMuat = ({ judul, galat, kunci, onUlang }) => {
+const GalatMuat = ({ judul, galat, sisa, onUlang }) => {
   const g = uraiGalatPiket(galat);
-  const sisa = useSisaJeda(g.detik, kunci);
   if (g.jenis === 'belum_ada') return <div className="gp-note mute" role="status"><p>{g.pesan}</p></div>;
   return <section className="kt gr-card"><GalatKp judul={judul} pesan={g.pesan} onUlang={onUlang} ulangDikunci={sisa} /></section>;
 };
 GalatMuat.propTypes = {
-  judul: PropTypes.string.isRequired, galat: PropTypes.object.isRequired, kunci: PropTypes.number, onUlang: PropTypes.func.isRequired,
+  judul: PropTypes.string.isRequired, galat: PropTypes.object.isRequired, sisa: PropTypes.number.isRequired, onUlang: PropTypes.func.isRequired,
 };
 
 const PiketPage = () => {
   const userId = useSelector((state) => state.user.userId);
   const zona = useSchoolTimezone();
   const hariIni = hariIniDiZona(zona);
-  const status = useStatusPiket({ segar: true });
+  const status = useStatusPiket();
   const bertugas = status.data?.sedang_piket === true;
   const dasbor = useQuery({
     queryKey: kunciPiket.dasbor(userId, hariIni),
     // Tanggal menurut perangkat saat dibaca: tulisan ditahan bila hari sudah berganti.
-    queryFn: () => ambilDasborPiket(axiosInstance).then((d) => d && { ...d, hariKlien: hariIniDiZona(zona) }),
+    queryFn: hormatiJeda('baca', () => ambilDasborPiket(axiosInstance).then((d) => d && { ...d, hariKlien: hariIniDiZona(zona) })),
     enabled: bertugas,
     retry: ulangiPiket,
     staleTime: 30_000,
     refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const data = bertugas ? dasbor.data : null;
   const tindakan = useTindakanPiket({ zona, hariKlien: data?.hariKlien, muatUlang: () => dasbor.refetch() });
-  const sisa = useSisaJeda(tindakan.hasil?.detik, tindakan.hasil);
+  const { sisa } = tindakan;
+  const sisaBaca = useSisaJedaPiket('baca');
   const [aksi, setAksi] = useState(null); // { jenis, baris }
   // Server menyatakan bukan piket lagi: status dibaca ulang, sehingga menu dan halaman mengikuti.
   const bukanPiket = dasbor.isError && uraiGalatPiket(dasbor.error).jenis === 'bukan_piket';
@@ -71,13 +73,16 @@ const PiketPage = () => {
   const rekan = (data?.piket?.rekan ?? status.data?.rekan ?? []).map((r) => r.nama).filter(Boolean);
   const hasil = tindakan.hasil?.tempat === 'halaman' ? tindakan.hasil : null;
   const tutup = () => { setAksi(null); tindakan.tutupDialog(); };
+  // Keadaan tertutup juga dapat dibaca ulang: status disimpan beberapa menit.
+  const memuat = bertugas ? dasbor.isFetching : status.isFetching;
+  const muatUlang = () => (bertugas ? dasbor.refetch() : status.refetch());
 
   let isi;
   if (status.isPending) {
     isi = <Rangka />;
   } else if (!status.data) {
     isi = status.isError
-      ? <GalatMuat judul="Status piket belum bisa dimuat" galat={status.error} kunci={status.errorUpdatedAt} onUlang={() => status.refetch()} />
+      ? <GalatMuat judul="Status piket belum bisa dimuat" galat={status.error} sisa={sisaBaca} onUlang={() => status.refetch()} />
       : <Kosong judul="Status piket belum tersedia" teks="Muat ulang halaman ini sebentar lagi." />;
   } else if (!bertugas) {
     const [judul, teks] = teksTutup(status.data.alasan_tutup);
@@ -93,7 +98,7 @@ const PiketPage = () => {
       </>
     );
   } else if (dasbor.isError) {
-    isi = <GalatMuat judul="Dasbor piket belum bisa dimuat" galat={dasbor.error} kunci={dasbor.errorUpdatedAt} onUlang={() => dasbor.refetch()} />;
+    isi = <GalatMuat judul="Dasbor piket belum bisa dimuat" galat={dasbor.error} sisa={sisaBaca} onUlang={() => dasbor.refetch()} />;
   } else if (dasbor.isPending) {
     isi = <Rangka />;
   } else {
@@ -111,9 +116,9 @@ const PiketPage = () => {
               {bertugas && <span style={{ whiteSpace: 'normal' }}>{`Rekan piket: ${rekan.join(', ') || '-'}`}</span>}
             </div>
           </div>
-          {bertugas && (
-            <button type="button" className="btn-s" disabled={dasbor.isFetching || tindakan.mengirim} onClick={() => dasbor.refetch()}>
-              {dasbor.isFetching ? 'Memuat...' : 'Muat ulang'}
+          {status.data && (
+            <button type="button" className="btn-s" disabled={memuat || tindakan.mengirim || sisaBaca > 0} onClick={muatUlang}>
+              {memuat ? 'Memuat...' : sisaBaca > 0 ? `Coba lagi dalam ${sisaBaca} detik` : 'Muat ulang'}
             </button>
           )}
         </div>
@@ -122,6 +127,10 @@ const PiketPage = () => {
         )}
         {hasil?.jenis === 'galat' && (
           <div className="kx-er" role="alert">{`${hasil.pesan}${sisa > 0 ? ` Coba lagi dalam ${sisa} detik.` : ''}`}</div>
+        )}
+        {/* Dialog sudah ditutup selagi jeda berjalan: alasan tombol terkunci tetap terbaca. */}
+        {sisa > 0 && !aksi && hasil?.jenis !== 'galat' && (
+          <div className="kx-er" role="alert">{`Perubahan penggantian ditahan server. Coba lagi dalam ${sisa} detik.`}</div>
         )}
         {isi}
       </div>

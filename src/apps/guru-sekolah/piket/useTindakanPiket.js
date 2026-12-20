@@ -6,6 +6,7 @@ import { rekamSesi } from '../../../utils/cacheSesi.js';
 import { klasifikasiHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
 import { hariIniDiZona } from '../../agenda-akademik/aturanAgenda.js';
 import { uraiGalatPiket } from './aturanPiket.js';
+import { catatJeda, sisaJeda, useSisaJedaPiket } from './jedaPiket.js';
 
 // Galat yang dapat diperbaiki dari dialog yang sama. Selain ini daftar sudah usang: dialog ditutup dan daftar dimuat ulang.
 const TETAP_DI_DIALOG = ['PENGGANTI_TIDAK_SAH', 'PENGGANTI_BENTROK', 'ALASAN_WAJIB', 'ISIAN_TIDAK_SAH', 'SEDANG_DIPROSES'];
@@ -17,10 +18,12 @@ export default function useTindakanPiket({ zona, hariKlien, muatUlang }) {
   // `tempat`: 'dialog' (dialog tetap terbuka) atau 'halaman'.
   const [hasil, setHasil] = useState(null);
   const mengirimRef = useRef(false);
+  // Jeda server bagi tulisan: satu tenggat untuk semua dialog dan sesi.
+  const sisa = useSisaJedaPiket('tulis');
 
-  /** `tugas` mengembalikan `{ pesan, catatan }`. Hasilnya `{ tutup, kode }`; `null` bila masih ada kiriman berjalan. */
+  /** `tugas` mengembalikan `{ pesan, catatan }`. Hasilnya `{ tutup, kode }`; `null` bila masih ada kiriman berjalan atau jeda belum habis. */
   const jalankan = async (tugas) => {
-    if (mengirimRef.current) return null;
+    if (mengirimRef.current || sisaJeda('tulis') > 0) return null;
     mengirimRef.current = true;
     setMengirim(true);
     setHasil(null);
@@ -38,14 +41,15 @@ export default function useTindakanPiket({ zona, hariKlien, muatUlang }) {
       return { tutup: true };
     } catch (galat) {
       if (!masihSah()) return { tutup: true };
+      catatJeda('tulis', galat);
       const g = uraiGalatPiket(galat);
       if (klasifikasiHasilTidakPasti(galat).hasilTidakPasti) {
-        setHasil({ tempat: 'halaman', jenis: 'galat', pesan: PESAN_TIDAK_PASTI, detik: g.detik });
+        setHasil({ tempat: 'halaman', jenis: 'galat', pesan: PESAN_TIDAK_PASTI });
         await muatUlang();
         return { tutup: true };
       }
       const tetap = g.jenis === 'sibuk' || TETAP_DI_DIALOG.includes(g.kode);
-      setHasil({ tempat: tetap ? 'dialog' : 'halaman', jenis: 'galat', pesan: g.pesan, detik: g.detik });
+      setHasil({ tempat: tetap ? 'dialog' : 'halaman', jenis: 'galat', pesan: g.pesan });
       if (!tetap) await muatUlang();
       return { tutup: !tetap, kode: g.kode };
     } finally {
@@ -57,8 +61,9 @@ export default function useTindakanPiket({ zona, hariKlien, muatUlang }) {
   return {
     mengirim,
     hasil,
+    sisa,
     jalankan,
-    /** Galat milik dialog tidak boleh muncul lagi di dialog sesi lain; jeda server tetap berlaku lewat `hasil`. */
-    tutupDialog: () => setHasil((lama) => (lama?.tempat === 'dialog' && !lama.detik ? null : lama)),
+    /** Galat milik dialog tidak boleh muncul lagi di dialog sesi lain; jeda server tetap berlaku lewat tenggatnya. */
+    tutupDialog: () => setHasil((lama) => (lama?.tempat === 'dialog' ? null : lama)),
   };
 }

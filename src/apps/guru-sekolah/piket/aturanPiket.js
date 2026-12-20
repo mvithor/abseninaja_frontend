@@ -70,8 +70,10 @@ export function susunBarisPiket(dasbor) {
   return [...sesi, ...lain];
 }
 
-export const bolehTunjuk = (b) => !b.penggantian && !b.terisi && b.jadwalIds.length > 0;
-export const bolehUbah = (b) => Boolean(b.penggantian) && !b.terisi && b.penggantian.fase !== 'TERISI';
+// `terisi` benar bila SEBAGIAN jam sudah diisi: sisanya masih dapat digantikan (server melewati yang terisi). Yang sudah
+// terisi dan tidak disebut butuh apa pun tidak ditawarkan.
+export const bolehTunjuk = (b) => !b.penggantian && b.jadwalIds.length > 0 && !(b.terisi && !b.kebutuhan);
+export const bolehUbah = (b) => Boolean(b.penggantian) && b.penggantian.fase !== 'TERISI';
 
 export const jenisAlasan = (b) => (b.kebutuhan === 'IZIN' ? 'IZIN' : 'BERHALANGAN');
 
@@ -102,7 +104,6 @@ export function pesanDilewati(b, dilewati) {
   return `${jam} pada ${sesi} sudah diisi, jadi tidak digantikan.`;
 }
 
-const DETIK_BAWAAN = 5;
 export function uraiGalatPiket(galat) {
   const respons = galat?.response;
   if (!respons) return { jenis: 'jaringan', kode: null, pesan: 'Koneksi terputus atau server tidak menjawab. Periksa koneksi lalu coba lagi.' };
@@ -110,11 +111,9 @@ export function uraiGalatPiket(galat) {
   const data = respons.data && typeof respons.data === 'object' ? respons.data : {};
   const kode = data.kode ?? null;
   const dariServer = teksServerAman(data.message ?? data.msg)?.replace(/\bsiswa\b/gi, 'murid');
-  const detik = Number(respons.headers?.['retry-after']);
-  const jeda = detik > 0 ? Math.min(detik, 60) : DETIK_BAWAAN;
-  if (status === 429) return { jenis: 'sibuk', kode, pesan: dariServer ?? 'Server sedang sibuk. Coba lagi sebentar.', detik: jeda };
+  if (status === 429) return { jenis: 'sibuk', kode, pesan: dariServer ?? 'Server sedang sibuk. Coba lagi sebentar.' };
   if (status >= 500) {
-    return { jenis: 'server', kode, pesan: 'Server sedang bermasalah. Coba lagi sebentar.', ...(status === 503 ? { detik: jeda } : {}) };
+    return { jenis: 'server', kode, pesan: 'Server sedang bermasalah. Coba lagi sebentar.' };
   }
   if (adalahEndpointBelumAda(galat)) return { jenis: 'belum_ada', kode, pesan: PESAN_LAYANAN_BELUM_TERSEDIA };
   return {

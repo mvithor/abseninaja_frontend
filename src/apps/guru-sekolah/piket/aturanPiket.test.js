@@ -24,15 +24,19 @@ describe('baris sesi piket', () => {
     assert.equal(bolehTunjuk(b), true);
   });
 
-  it('sesi terisi tidak bisa ditunjuk, diganti, atau dibatalkan', () => {
-    const [a, b, c] = susunBarisPiket({
+  it('sebagian jam terisi: sisanya masih dapat digantikan; terisi tanpa kebutuhan tidak ditawarkan', () => {
+    const [sebagian, penuh, diganti, selesai] = susunBarisPiket({
       sesi: [
-        sesi({ terisi: true }),
-        sesi({ kelompok_kunci: 'k2', terisi: true, penggantian: ganti() }),
-        sesi({ kelompok_kunci: 'k3', penggantian: ganti({ kelompok_id: 'g3', fase: 'TERISI' }) }),
+        sesi({ terisi: true, kebutuhan: 'BELUM_ISI' }),
+        sesi({ kelompok_kunci: 'k2', terisi: true, kebutuhan: null }),
+        sesi({ kelompok_kunci: 'k3', terisi: true, penggantian: ganti() }),
+        sesi({ kelompok_kunci: 'k4', penggantian: ganti({ kelompok_id: 'g4', fase: 'TERISI' }) }),
       ],
     });
-    for (const baris of [a, b, c]) assert.deepEqual([bolehTunjuk(baris), bolehUbah(baris)], [false, false], baris.kunci);
+    assert.deepEqual([bolehTunjuk(sebagian), bolehTunjuk(penuh)], [true, false]);
+    // Penggantian pada sesi terisi sebagian: server yang memutuskan boleh diubah atau tidak.
+    assert.equal(bolehUbah(diganti), true);
+    assert.deepEqual([bolehTunjuk(selesai), bolehUbah(selesai)], [false, false]);
   });
 
   it('penggantian aktif tanpa sesi tetap tampil; yang dibatalkan dan yang sudah tercakup tidak', () => {
@@ -91,11 +95,11 @@ describe('teks keadaan dan galat', () => {
     assert.equal(teksKosong('TIDAK_ADA_SEMESTER')[0], 'Belum ada semester aktif');
   });
 
-  it('pesan server dipakai; 429 membawa jeda; 404 tanpa kode berarti server belum mendukung', () => {
+  it('pesan server dipakai; jenis galat; 404 tanpa kode berarti server belum mendukung', () => {
     const galat = (status, data = {}, headers = {}) => ({ response: { status, data, headers } });
     assert.equal(uraiGalatPiket(galat(409, { kode: 'PENGGANTI_BENTROK', message: 'Guru pengganti bentrok' })).pesan, 'Guru pengganti bentrok');
     assert.equal(uraiGalatPiket(galat(403, { kode: 'BUKAN_PIKET_SAAT_INI', msg: 'Akses ditolak' })).jenis, 'bukan_piket');
-    assert.equal(uraiGalatPiket(galat(429, { msg: 'Terlalu banyak' }, { 'retry-after': '30' })).detik, 30);
+    assert.equal(uraiGalatPiket(galat(429, { msg: 'Terlalu banyak' }, { 'retry-after': '30' })).jenis, 'sibuk');
     assert.equal(uraiGalatPiket(galat(404)).jenis, 'belum_ada');
     assert.equal(uraiGalatPiket(galat(404, { kode: 'JADWAL_TIDAK_DITEMUKAN', message: 'Jadwal tidak ditemukan' })).jenis, 'ditolak');
     assert.equal(uraiGalatPiket(new Error('putus')).jenis, 'jaringan');

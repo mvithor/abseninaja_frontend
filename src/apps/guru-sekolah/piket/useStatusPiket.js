@@ -6,17 +6,19 @@ import axiosInstance from '../../../utils/axiosInstance.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { hariIniDiZona } from '../../agenda-akademik/aturanAgenda.js';
 import { ambilStatusPiket, kunciPiket } from './apiPiket.js';
+import { hormatiJeda } from './jedaPiket.js';
 
-/** `segar`: halaman Piket selalu membaca ulang saat dibuka. */
-export default function useStatusPiket({ aktif = true, segar = false } = {}) {
+export default function useStatusPiket({ aktif = true } = {}) {
   const userId = useSelector((state) => state.user?.userId);
   const zona = useSchoolTimezone();
   return useQuery({
     queryKey: kunciPiket.status(userId, hariIniDiZona(zona)),
-    queryFn: () => ambilStatusPiket(axiosInstance),
+    queryFn: hormatiJeda('baca', () => ambilStatusPiket(axiosInstance)),
     enabled: aktif,
     retry: false,
     staleTime: 5 * 60 * 1000,
-    ...(segar ? { refetchOnMount: 'always' } : {}),
+    // Galat tidak boleh diulang tiap kali jendela difokuskan atau jaringan tersambung lagi.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
