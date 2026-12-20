@@ -1,0 +1,145 @@
+// "Guru pengganti": daftar penggantian dalam rentang tanggal (bawaan hari ini, paling lama 31 hari).
+import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
+import { useSelector } from 'react-redux';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Box, ButtonBase } from '@mui/material';
+import { IconReplace } from '@tabler/icons-react';
+import axiosInstance from '../../../utils/axiosInstance.js';
+import IsianTanggalString from '../../../components/forms/pemilih/IsianTanggalString.jsx';
+import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
+import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
+import { PenyediaToast } from '../dasbor/umum/Toast.jsx';
+import { useToast } from '../dasbor/umum/konteksToast.js';
+import { PONSEL } from '../dasbor/umum/layar.js';
+import { Bidang, Galat } from '../dasbor/umum/Isian.jsx';
+import { pemilihKotak, tombolKecil } from '../dasbor/umum/rancangan.js';
+import { opsiPenggantian } from './api.js';
+import { bisaDiubah, galatRentang, urutkanPenggantian } from './aturan.js';
+import BingkaiDaftar, { IsiDaftar } from './BingkaiDaftar.jsx';
+import DaftarResponsif from './DaftarResponsif.jsx';
+import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
+import DialogGantiPengganti from './DialogGantiPengganti.jsx';
+import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
+import { segarkanPenggantian } from './muatUlangPenggantian.js';
+import { KOLOM_PENGGANTIAN } from './kolomPenggantian.jsx';
+
+const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
+  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 170px))', gap: '8px', [PONSEL]: { width: '100%', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
+    {[['ganti-dari', 'Dari', dari, onDari], ['ganti-sampai', 'Sampai', sampai, onSampai]].map(([id, teks, nilai, ubah]) => (
+      <Bidang key={id} label={teks} untuk={id}>
+        <Box sx={pemilihKotak}>
+          <IsianTanggalString id={id} nilai={nilai} onChange={ubah} error={Boolean(galat)} slotProps={{ textField: { size: 'small' } }} />
+        </Box>
+      </Bidang>
+    ))}
+  </Box>
+);
+PilihanRentang.propTypes = {
+  dari: PropTypes.string.isRequired, sampai: PropTypes.string.isRequired, onDari: PropTypes.func.isRequired,
+  onSampai: PropTypes.func.isRequired, galat: PropTypes.string,
+};
+
+const IsiHalaman = () => {
+  const userId = useSelector((state) => state.user?.userId);
+  const hariIni = hariIniSekolah(useSchoolTimezone());
+  const [dari, setDari] = useState(hariIni);
+  const [sampai, setSampai] = useState(hariIni);
+  const galat = galatRentang(dari, sampai);
+  const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, dari, sampai), enabled: !galat });
+  const toast = useToast();
+  // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran? }
+  const [dialog, setDialog] = useState(null);
+  const tutup = () => setDialog(null);
+  // Daftar diambil ulang SESUDAH dialog lepas dan rentang pindah: tidak ada GET untuk tampilan yang segera dibuang.
+  const queryClient = useQueryClient();
+  const [tulisan, setTulisan] = useState(0);
+  useEffect(() => {
+    if (tulisan) segarkanPenggantian(queryClient, userId);
+  }, [tulisan, queryClient, userId]);
+  const sesudahTulis = (pemberitahuan) => {
+    tutup();
+    setTulisan((n) => n + 1);
+    toast(pemberitahuan);
+  };
+
+  const sesudahDitunjuk = (tanggal, teks) => {
+    // Penggantian di luar rentang yang tampil: rentang dipindah ke tanggalnya supaya terlihat.
+    if (galat || tanggal < dari || tanggal > sampai) {
+      setDari(tanggal);
+      setSampai(tanggal);
+    }
+    sesudahTulis({ judul: 'Pengganti ditunjuk', teks });
+  };
+
+  const aksi = (p) => {
+    if (!bisaDiubah(p, hariIni)) return null;
+    const sebutan = `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
+    return (
+      <Box sx={{ display: 'inline-flex', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
+        <ButtonBase aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })} sx={tombolKecil(false)}>
+          Ganti
+        </ButtonBase>
+        <ButtonBase aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })} sx={tombolKecil(true)}>
+          Batalkan
+        </ButtonBase>
+      </Box>
+    );
+  };
+
+  return (
+    <BingkaiDaftar
+      judul="Guru pengganti"
+      keterangan="Penggantian jam pelajaran yang dipilih guru piket atau admin sekolah."
+      tombol="Tunjuk pengganti"
+      onTombol={() => setDialog({ jenis: 'tunjuk' })}
+      judulKartu="Daftar penggantian"
+      idJudul="piket-judul-penggantian"
+      aksiKartu={<PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}
+    >
+      {galat ? <Galat>{galat}</Galat> : (
+        <IsiDaftar
+          kueri={kueri}
+          kosong={{ ikon: IconReplace, judul: 'Tidak ada penggantian', keterangan: 'Belum ada penggantian pada rentang tanggal ini.' }}
+        >
+          {(data) => (
+            <DaftarResponsif
+              key={`${dari}:${sampai}`}
+              label="Daftar penggantian"
+              satuan="penggantian"
+              kolom={KOLOM_PENGGANTIAN}
+              baris={urutkanPenggantian(data)}
+              kunci={(p) => p.kelompok_id}
+              ambang={900}
+              aksi={aksi}
+            />
+          )}
+        </IsiDaftar>
+      )}
+
+      {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
+      {dialog?.jenis === 'ganti' && (
+        <DialogGantiPengganti
+          sasaran={dialog.sasaran}
+          onTutup={tutup}
+          onBerhasil={(nama) => sesudahTulis({ judul: 'Pengganti diganti', teks: nama })}
+        />
+      )}
+      {dialog?.jenis === 'batal' && (
+        <DialogBatalPenggantian
+          sasaran={dialog.sasaran}
+          onTutup={tutup}
+          onBerhasil={() => sesudahTulis({ judul: 'Penggantian dibatalkan' })}
+        />
+      )}
+    </BingkaiDaftar>
+  );
+};
+
+const HalamanPenggantian = () => (
+  <PenyediaToast>
+    <IsiHalaman />
+  </PenyediaToast>
+);
+
+export default HalamanPenggantian;

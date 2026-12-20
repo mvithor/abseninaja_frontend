@@ -165,6 +165,10 @@ const JadwalEkskulEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah
 const GuruMapelList = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelList')));
 const GuruMapelAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelAdd')));
 const GuruMapelEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelEdit')));
+
+// Guru piket (admin sekolah)
+const JadwalGuruPiketPage = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-piket/JadwalGuruPiketPage')));
+const GuruPenggantiPage = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-piket/GuruPenggantiPage')));
 // Tingkat Kelas
 const TingkatList = Loadable(lazy(() => import('../views/apps/admin-sekolah/tingkat/TingkatList')));
 const TingkatAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/tingkat/TingkatAdd')));
@@ -634,6 +638,10 @@ const Router = [
                     { path: 'guru-mapel', element: <GuruMapelList/> },
                     { path: 'guru-mapel/tambah-guru-mapel', element: <GuruMapelAdd/> },
                     { path: 'guru-mapel/edit/:id', element: <GuruMapelEdit/> },
+
+                    // Guru piket
+                    { path: 'guru-piket', element: <JadwalGuruPiketPage/> },
+                    { path: 'guru-pengganti', element: <GuruPenggantiPage/> },
                     // Waktu
                     { path: 'waktu', element: <WaktuList/> },
                     { path: 'waktu/tambah-waktu', element: <WaktuAdd/> },
