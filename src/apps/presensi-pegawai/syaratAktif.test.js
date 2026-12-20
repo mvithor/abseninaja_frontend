@@ -196,6 +196,8 @@ describe('409 syarat presensi menyala: msg server tampil', () => {
 describe('super admin menyalakan presensi pegawai sebelum lengkap (200 dengan kurang)', () => {
   const MSG = 'Fitur presensi_pegawai berhasil diaktifkan untuk MTs Contoh. Presensi baru dapat dipakai sesudah admin sekolah mengisi '
     + 'titik lokasi sekolah dan jam kerja di Pengaturan > Jam dan kehadiran > Presensi pegawai.';
+  // Layar menampilkan nama fitur, bukan kunci internalnya.
+  const MSG_TAMPIL = MSG.replace('presensi_pegawai', 'Presensi Pegawai');
   const BIASA = 'Fitur kantin berhasil diaktifkan untuk MTs Contoh.';
   const pasangFitur = () => {
     const fitur = { fitur_key: 'presensi_pegawai', enabled: false, dependencies: [] };
@@ -211,7 +213,7 @@ describe('super admin menyalakan presensi pegawai sebelum lengkap (200 dengan ku
     s.sakelar();
     s.jawab({ msg: MSG, data: {}, kurang: ['titik', 'jam_kerja'] }, { fiturKey: 'presensi_pegawai', enabled: true });
     t.mock.timers.tick(60000);
-    assert.equal(s.alerts().success, MSG);
+    assert.equal(s.alerts().success, MSG_TAMPIL);
     assert.equal(s.alerts().durasiSukses, 0);
     s.alerts().onTutupSukses();
     assert.equal(s.alerts().success, '');
@@ -221,7 +223,7 @@ describe('super admin menyalakan presensi pegawai sebelum lengkap (200 dengan ku
   it('msg dengan kurang dibuang oleh sakelar berikutnya', () => {
     const s = pasangFitur();
     s.jawab({ msg: MSG, kurang: ['titik'] }, { fiturKey: 'presensi_pegawai', enabled: true });
-    assert.equal(s.alerts().success, MSG);
+    assert.equal(s.alerts().success, MSG_TAMPIL);
     s.sakelar('kantin');
     assert.equal(s.alerts().success, '');
     s.bongkar();
@@ -235,7 +237,7 @@ describe('super admin menyalakan presensi pegawai sebelum lengkap (200 dengan ku
     s.jawab({ msg: MSG, kurang: ['titik'] }, { fiturKey: 'presensi_pegawai', enabled: true });
     s.jawab({ msg: BIASA }, { fiturKey: 'kantin', enabled: true });
     t.mock.timers.tick(10000);
-    assert.equal(s.alerts().success, MSG);
+    assert.equal(s.alerts().success, MSG_TAMPIL);
     assert.equal(s.alerts().durasiSukses, 0);
     s.sakelar('kantin');
     assert.equal(s.alerts().success, '');
@@ -259,7 +261,7 @@ describe('super admin menyalakan presensi pegawai sebelum lengkap (200 dengan ku
     s.jawab({ msg: MSG, kurang: ['titik'] }, { fiturKey: 'presensi_pegawai', enabled: true });
     s.jawab({ peringatan: true, pesan: 'Pratinjau.' }, { fiturKey: 'kantin', enabled: false });
     await s.tolak(galat409('X', 'Galat lama.'), { fiturKey: 'lain', enabled: true });
-    assert.deepEqual([s.alerts().success, s.alerts().error], [MSG, 'Galat lama.']);
+    assert.deepEqual([s.alerts().success, s.alerts().error], [MSG_TAMPIL, 'Galat lama.']);
     cariSemua(s.pohon(), (el, n) => n === 'Button' && el.props.color === 'error')[0].props.onClick();
     assert.deepEqual([s.alerts().success, s.alerts().error || ''], ['', '']);
     s.jawab({ msg: BIASA }, { fiturKey: 'kantin', enabled: false });
@@ -290,7 +292,7 @@ describe('super admin menyalakan presensi pegawai sebelum lengkap (200 dengan ku
     t.mock.timers.tick(1000);
     s.jawab({ msg: MSG, kurang: ['jam_kerja'] }, { fiturKey: 'presensi_pegawai', enabled: true });
     t.mock.timers.tick(10000);
-    assert.equal(s.alerts().success, MSG);
+    assert.equal(s.alerts().success, MSG_TAMPIL);
     s.bongkar();
   });
 

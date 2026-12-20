@@ -97,6 +97,18 @@ describe('rincian hari', () => {
     assert.equal(r.nilai[0].isi, '07.00');
   });
 
+  it('hasil koreksi dengan tanda TIDAK_ADA: baris Tanda tidak tampil, lokasi tidak tersedia tetap', () => {
+    const koreksi = {
+      ...DAFTAR[1], hasil_lokasi: 'TIDAK_ADA', tanda: ['TIDAK_ADA'], sumber: 'KOREKSI', koreksi: { alasan: 'Mesin gangguan' },
+    };
+    const r = rincianHari('2026-12-02', koreksi, opsi);
+    assert.equal(r.nilai.find((n) => n.label === 'Lokasi').isi, 'Lokasi tidak tersedia');
+    assert.deepEqual(r.catatan, ['Dikoreksi oleh kepala sekolah. Alasan: Mesin gangguan']);
+    const i = isiHariIni({ ...HARI, keadaan: 'SELESAI', status: 'HADIR', masuk_at: '2026-12-16T00:00:00Z', hasil_lokasi: 'TIDAK_ADA', tanda: ['TIDAK_ADA'] }, 'Asia/Jakarta');
+    assert.doesNotMatch(i.catatan.map((c) => c.teks).join(' '), /Tanda/);
+    assert.equal(i.nilai.find((n) => n.label === 'Lokasi').isi, 'Lokasi tidak tersedia');
+  });
+
   it('koreksi dan tanda perangkat tetap terbaca', () => {
     const r = rincianHari('2026-12-02', { ...DAFTAR[1], koreksi: { alasan: 'Lupa menekan Masuk' }, tanda: ['PERANGKAT_BARU'] }, opsi);
     assert.deepEqual(r.catatan, ['Tanda: Perangkat baru.', 'Dikoreksi oleh kepala sekolah. Alasan: Lupa menekan Masuk']);
@@ -109,12 +121,21 @@ describe('jam kerja hari ini', () => {
     assert.deepEqual(j.baris.map((b) => [b.judul, b.nilai]), [['Jam masuk', '07.00'], ['Jam pulang', '15.20']]);
     assert.doesNotMatch(JSON.stringify(j), /dibuka|05\.30|Sabtu/);
   });
-  it('libur atau jam belum diatur: tanda hubung', () => {
-    for (const data of [{ ...HARI, keadaan: 'LIBUR' }, { ...HARI, jam_masuk: null, jam_pulang: null }]) {
-      const j = jamKerjaHariIni(data);
-      assert.equal(j.sub, 'Belum ada jam kerja untuk hari ini.');
-      assert.deepEqual(j.baris.map((b) => b.nilai), ['-', '-']);
-    }
+  it('hari kerja tanpa jam: kalimat dan tanda hubung tetap', () => {
+    const j = jamKerjaHariIni({ ...HARI, jam_masuk: null, jam_pulang: null });
+    assert.equal(j.sub, 'Belum ada jam kerja untuk hari ini.');
+    assert.deepEqual(j.baris.map((b) => b.nilai), ['-', '-']);
+  });
+  it('hari libur: kartu tidak ada, dengan atau tanpa jam kerja dari server', () => {
+    assert.equal(jamKerjaHariIni({ ...HARI, keadaan: 'LIBUR' }), null);
+    assert.equal(jamKerjaHariIni({ ...HARI, keadaan: 'LIBUR', jam_masuk: null, jam_pulang: null }), null);
+    assert.ok(jamKerjaHariIni({ ...HARI, keadaan: 'SELESAI' }));
+  });
+  it('hari libur: tidak ada kalimat jam kerja di kartu presensi', () => {
+    const i = isiHariIni({ ...HARI, keadaan: 'LIBUR' }, 'Asia/Jakarta');
+    assert.equal(i.tag.teks, 'Libur');
+    assert.deepEqual(i.catatan.map((c) => c.teks), ['Tidak ada presensi pada hari libur.']);
+    assert.doesNotMatch(JSON.stringify(i), /jam kerja/i);
   });
 });
 

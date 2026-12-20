@@ -2,7 +2,9 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
-import { susunHadirPegawai } from './aturanRekapPegawai.js';
+import {
+  PESAN_KOSONG_SEBELUM_MULAI, PESAN_KOSONG_TANPA_PEGAWAI, pesanDaftarKosong, susunHadirPegawai, tempatKeteranganRekap,
+} from './aturanRekapPegawai.js';
 
 let m;
 before(async () => {
@@ -37,5 +39,31 @@ describe('ringkasan pegawai', () => {
     tombol('')[0].props.onClick();
     tombol('MASUK')[0].props.onClick();
     assert.deepEqual(dipilih, ['MASUK', '']);
+  });
+});
+
+describe('kalimat presensi baru dicatat tampil sekali', () => {
+  const K = 'Presensi pegawai baru dicatat mulai 13 Jul 2026.';
+  it('angka hadir kosong: di ringkasan saja', () => {
+    for (const ringkasan of [undefined, {}, { total: null, HADIR: null }, { total: 5 }]) {
+      assert.deepEqual(tempatKeteranganRekap(K, ringkasan), { ringkasan: K, daftar: null });
+    }
+  });
+  it('ringkasan berangka: pindah ke daftar, tidak di dua tempat', () => {
+    assert.deepEqual(tempatKeteranganRekap(K, { total: 3, HADIR: 2 }), { ringkasan: null, daftar: K });
+  });
+  it('tanpa kalimat: tidak ada tempat', () => {
+    assert.deepEqual(tempatKeteranganRekap(null, {}), { ringkasan: null, daftar: null });
+  });
+  it('keadaan kosong daftar tidak mengulang kalimat ringkasan', () => {
+    assert.equal(pesanDaftarKosong(null, true), PESAN_KOSONG_SEBELUM_MULAI);
+    assert.equal(pesanDaftarKosong(null, false), PESAN_KOSONG_TANPA_PEGAWAI);
+    assert.equal(pesanDaftarKosong(K, true), K);
+    assert.doesNotMatch(PESAN_KOSONG_SEBELUM_MULAI, /baru dicatat/);
+  });
+  it('layar: RingkasanPegawai menampilkan keterangan yang diberikan, tanpa angka', () => {
+    const { isi } = teks({ ringkasan: { total: null }, keterangan: K });
+    assert.equal(isi.filter((t) => t === K).length, 1);
+    assert.ok(isi.includes('-'));
   });
 });

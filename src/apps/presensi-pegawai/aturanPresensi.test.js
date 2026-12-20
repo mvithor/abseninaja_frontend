@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BATAS_AKURASI_BURUK_M, HARI_RIWAYAT_MAKS, JEDA_BAWAAN_DETIK, adalahBadanBerlokasi, aturanMasuk, aturanPulang, badanMasuk, barisTampilan, catatanMasuk, catatanPulang,
-  daftarKategori, jamDiZona, jamRencana, jamSekarangDiZona, jedaDariRetryAfter, kendaliHariIni, labelLokasi,
+  daftarKategori, daftarTanda, jamDiZona, jamRencana, jamSekarangDiZona, jedaDariRetryAfter, kendaliHariIni, labelLokasi,
   labelStatus, labelTanda, nilaiRingkasan, offsetMenit, rentangBawaanRiwayat, saringRekap, tanggalDiZona,
   tanggalPendek, teksTerlambat, validasiAlasan, validasiKoreksi, validasiRentang, waktuKeIso, warnaStatus,
 } from './aturanPresensi.js';
@@ -70,6 +70,20 @@ describe('label baku', () => {
     assert.equal(labelTanda(''), null);
     assert.deepEqual(['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'BELUM_PRESENSI', 'LIBUR', 'ASING'].map(warnaStatus),
       ['success', 'warning', 'info', 'info', 'grey', 'grey', 'grey']);
+  });
+});
+
+describe('tanda TIDAK_ADA bukan tanda', () => {
+  it('presensi hasil koreksi: tanda TIDAK_ADA tidak ditulis, lokasi tidak tersedia tetap', () => {
+    assert.equal(labelTanda('TIDAK_ADA'), null);
+    assert.equal(labelTanda(' TIDAK_ADA '), null);
+    assert.deepEqual(daftarTanda(['TIDAK_ADA']), []);
+    assert.deepEqual(daftarTanda(['TIDAK_ADA', 'PERANGKAT_BARU']), ['Perangkat baru']);
+    assert.deepEqual(daftarTanda(undefined), []);
+    const t = barisTampilan({ status: 'HADIR', hasil_lokasi: 'TIDAK_ADA', tanda: ['TIDAK_ADA'], sumber: 'KOREKSI' }, WIB);
+    assert.equal(t.lokasi, 'Lokasi tidak tersedia');
+    assert.deepEqual(t.tanda, []);
+    assert.equal([t.lokasi, ...t.tanda].filter(Boolean).join(', '), 'Lokasi tidak tersedia');
   });
 });
 

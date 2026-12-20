@@ -140,6 +140,8 @@ const FormPengaturan = ({ data, userId }) => {
       setJam(hasil.jam_kerja ? isianJam(hasil.jam_kerja) : isianJamBawaan());
       setAturJam(false);
       setGalat({});
+      // Titik sudah tersimpan: keterangan "titik belum tersimpan" dari pembacaan lokasi tidak berlaku lagi.
+      setInfoLokasi({ teks: '', peringatan: '' });
       setSukses('Pengaturan presensi tersimpan.');
       setGalatServer('');
     },

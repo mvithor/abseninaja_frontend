@@ -35,3 +35,12 @@ export function pesanBatasKoreksi(mulai, tanggal, hariIni) {
     ? `Belum ada presensi di sekolah ini, jadi koreksi hanya untuk hari ini, ${teks}.`
     : `Koreksi hanya dapat dibuat mulai ${teks}, tanggal presensi pertama di sekolah ini.`;
 }
+
+export const KODE_SEBELUM_PRESENSI_MULAI = 'SEBELUM_PRESENSI_MULAI';
+
+/**
+ * Alert `msg` server di dialog koreksi. Galat 409 batas tanggal sudah tampil sebagai teks bantu di bawah Tanggal
+ * (`pesanBatasKoreksi`, satu format tanggal): alert yang sama tidak ditampilkan lagi. Selama batas di layar belum
+ * memuat ulang (`pesanBatas` null) alert tetap tampil supaya penolakan tidak diam.
+ */
+export const tampilkanGalatServerKoreksi = (kode, pesanBatas) => !(kode === KODE_SEBELUM_PRESENSI_MULAI && pesanBatas);
