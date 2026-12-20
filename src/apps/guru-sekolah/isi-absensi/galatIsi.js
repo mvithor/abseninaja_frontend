@@ -53,6 +53,7 @@ export function uraiGalat(galat) {
   if (status === 409) {
     // Daftar sudah dimuat ulang oleh layar, jadi ajakan server untuk memuat ulang tidak ditampilkan.
     const tanpaAjakan = dariServer?.replace(/\s*Muat ulang daftar\.$/i, '');
+    if (kode === 'SESI_DIGANTIKAN') return hasil('digantikan');
     if (kode === 'ABSENSI_SUDAH_BERBEDA') return hasil('berbeda', tanpaAjakan, { konflik: data.konflik ?? [] });
     if (kode === 'ABSENSI_BERBEDA') return hasil('usang', tanpaAjakan ?? 'Nilai tersimpan sudah berubah. Tidak ada yang disimpan.');
     if (kode === 'SISWA_TIDAK_AKTIF') return hasil('roster_berubah', PESAN.roster);

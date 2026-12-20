@@ -1,0 +1,7 @@
+/* Layar "Piket" guru. Tidak ada rancangan khusus; memakai komponen dan variabel desain guru, dibatasi ke .kp. */
+.kp .pk .gr-g2{align-items:start}
+.kp .pk .gr-g2>.gr-col>.gr-card:only-child{flex:0 0 auto}
+.kp .pk .pk-ringkas{margin-bottom:0}
+.kp .pk .nm{overflow-wrap:anywhere}
+.kp .pk .gr-jd .nm small.pk-cat{color:var(--alpa-t)}
+.kp .pk-ket{display:block;color:var(--t5);font-size:13px}

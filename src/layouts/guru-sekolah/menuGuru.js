@@ -1,9 +1,9 @@
 // Susunan sidebar portal guru menurut rancangan (guru.html). Butirnya tetap dari menu tiap portal akun ini (sudah
 // disaring gerbang persona dan fitur); di sini hanya urutan Arsip dan ikon. "Laporan Kalender" dan "Pengumuman" tidak
 // ada di rancangan, tetapi menunya wajib tetap ada. Sidebar lama di halaman peran lain tidak berubah.
-import { AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI } from '../../theme/admin/rute.js';
+import { AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI, RUTE_PIKET } from '../../theme/admin/rute.js';
 import {
-  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPresensiHariIni, IkonProfilLaporan,
+  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPiket, IkonPresensiHariIni, IkonProfilLaporan,
 } from './ikonMenu.jsx';
 
 const RUTE_PERANGKAT = `${AKAR_GURU}/perangkat-ajar`;
@@ -48,4 +48,13 @@ export function susunMenuGuru(menu) {
   return satuPresensi(dalamKelompok(menu).flatMap(arsipSesudahPerangkat)).map((item) => (
     item.href && IKON[item.href] ? { ...item, icon: IKON[item.href] } : item
   ));
+}
+
+const BUTIR_PIKET = Object.freeze({ id: 'guru-piket', title: 'Piket', icon: IkonPiket, href: RUTE_PIKET });
+
+/** Menu Piket, hanya untuk hari piket: tepat sesudah Dashboard karena berlaku hari itu saja. */
+export function sisipkanPiket(menu, sedangPiket) {
+  const posisi = menu.findIndex((item) => item.href === AKAR_GURU);
+  if (!sedangPiket || posisi < 0) return menu;
+  return [...menu.slice(0, posisi + 1), BUTIR_PIKET, ...menu.slice(posisi + 1)];
 }

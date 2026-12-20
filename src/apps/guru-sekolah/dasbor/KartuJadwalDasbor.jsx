@@ -32,7 +32,7 @@ const KartuJadwalDasbor = ({ jadwal, hariIni }) => {
           {baris.map((j) => (
             <li key={j.id}>
               <span className="tm"><b>{j.mulai}</b><small>{`sampai ${j.selesai}`}</small></span>
-              <span className="nm"><b>{j.judul}</b><small>{j.absensi}</small></span>
+              <span className="nm"><b>{j.judul}</b><small>{j.absensi}</small>{j.ganti && <small>{j.ganti}</small>}</span>
               <span className="rt">
                 {j.tag && <TagGuru {...j.tag} />}
                 {j.aksi && (

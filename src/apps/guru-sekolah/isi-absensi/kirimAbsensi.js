@@ -1,5 +1,6 @@
 // Urutan permintaan simpan absensi. Jumlahnya mengikuti jumlah jam dalam satu blok, tidak pernah jumlah murid.
 import { kelompokKirim, rencanaUbah, saringEntri, saringJam, selisihServer, susunBlok } from './aturanAbsensi.js';
+import { digantikan, gabungGanti, gantiDariMeta } from '../piket/keteranganGanti.js';
 
 /**
  * Kiriman pertama: satu POST untuk satu blok, hanya bila `jamIds` memang seluruh blok (`utuh`). Sisanya, dan sesudah
@@ -44,7 +45,11 @@ export async function simpanUbah({
   api, jamIds, tanggal, murid, draf, peta, konfig, keJam = (id) => jamIds.indexOf(id) + 1, jam = null,
 }) {
   // `jam` terisi: hanya jam itu yang diperiksa dan ditulis. `murid` yang dikembalikan tetap seluruh blok.
-  const semua = await muatBlok({ api, jamIds, tanggal, konfig });
+  const daftar = await muatDaftarJam({ api, jamIds, tanggal, konfig });
+  // Sesi sudah digantikan sejak dibuka: tidak ada yang dikirim.
+  const penggantian = gabungGanti(...daftar.map((d) => gantiDariMeta(d?.meta)));
+  if (digantikan(penggantian)) return { jenis: 'digantikan', penggantian };
+  const semua = susunBlok(jamIds, daftar);
   const kini = saringJam(semua, jam);
   const selisih = selisihServer(murid, kini, draf, peta, keJam);
   if (selisih.length) return { jenis: 'selisih', murid: semua, selisih };

@@ -48,7 +48,7 @@ describe('penentuan kerangka', () => {
   it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, Presensi, Laporan Kalender, dan Pengumuman', () => {
     for (const jalur of [
       GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`,
-      `${GURU}/laporan-kalender`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`,
+      `${GURU}/laporan-kalender`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`, `${GURU}/piket`,
     ]) {
       assert.equal(pakaiIsiDesainGuru(jalur), true, jalur);
     }
@@ -139,20 +139,21 @@ describe('susunan menu', () => {
         '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
         'useAksesLad$': 'export default (opsi) => { globalThis.__uji.opsiLad?.push(opsi); return { boleh: Boolean(globalThis.__uji.lad) }; };',
         'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
+        'useStatusPiket$': 'export default (opsi) => { globalThis.__uji.opsiPiket?.push(opsi); return { data: globalThis.__uji.piket }; };',
         '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
       },
     });
   });
 
-  const menu = (user, { lad = false } = {}) => {
+  const menu = (user, { lad = false, piket } = {}) => {
     const kueri = [];
     globalThis.__uji = {
-      state: { user, customizer: {} }, location: { pathname: GURU }, dispatch: () => {}, lad, opsiLad: [],
+      state: { user, customizer: {} }, location: { pathname: GURU }, dispatch: () => {}, lad, opsiLad: [], piket, opsiPiket: [],
       useQuery: (o) => { kueri.push(o); return { data: undefined }; },
     };
     let hasil;
     renderDangkal(() => { hasil = m.baru.default(); return null; });
-    return { hasil, kueri, opsiLad: globalThis.__uji.opsiLad };
+    return { hasil, kueri, opsiLad: globalThis.__uji.opsiLad, opsiPiket: globalThis.__uji.opsiPiket };
   };
   const grup = (daftar) => kelompokkanMenu(daftar).map((g) => [g.label, g.items.map((i) => i.title)]);
 
@@ -168,6 +169,26 @@ describe('susunan menu', () => {
     assert.equal(href.Arsip, `${GURU}/arsip`);
     assert.equal(href['Kelas Saya'], LAD);
     assert.equal(href.Presensi, PRESENSI);
+  });
+
+  it('Piket tampil tepat sesudah Dashboard hanya saat server menyatakan sedang piket', () => {
+    const user = akun(['guru_mapel', 'presensi_pegawai']);
+    const judul = (piket) => daun(menu(user, { piket }).hasil).map(([j]) => j);
+    assert.deepEqual(judul({ sedang_piket: true }).slice(0, 3), ['Dashboard', 'Piket', 'Perangkat Ajar']);
+    assert.equal(Object.fromEntries(daun(menu(user, { piket: { sedang_piket: true } }).hasil)).Piket, `${GURU}/piket`);
+    // Belum dimuat, galat, dan bukan piket: menu lain tetap utuh.
+    const biasa = judul(undefined);
+    assert.ok(!biasa.includes('Piket'));
+    assert.deepEqual(judul({ sedang_piket: false }), biasa);
+    assert.deepEqual(judul(null), biasa);
+  });
+
+  it('status piket hanya diminta untuk akun berportal guru', () => {
+    const terbatas = `x.${btoa(JSON.stringify({ exp: 4_000_000_000, aksesPresensiWeb: 'SAJA' })).replace(/=+$/, '')}.y`;
+    assert.deepEqual(menu(akun(['guru_mapel'])).opsiPiket, [{ aktif: true }]);
+    assert.deepEqual(menu(akun(['guru_arsip'])).opsiPiket, [{ aktif: false }]);
+    assert.deepEqual(menu(akun(['guru_lad'])).opsiPiket, [{ aktif: false }]);
+    assert.deepEqual(menu(akun(['guru_mapel'], { accessToken: terbatas })).opsiPiket, [{ aktif: false }]);
   });
 
   it('gerbang persona sama dengan sidebar lama: akun hanya melihat menu portal yang dipegang', () => {

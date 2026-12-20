@@ -20,7 +20,7 @@ const DIAM = () => {};
 
 const useJurnalSesi = ({
   api, userId, blok, tanggal, jurnalId, jamBaru, aktif, onTersimpan, onSudahAda, alasanKunci = TANPA_KUNCI, onRagu = DIAM,
-  onBlokBerubah = DIAM,
+  onBlokBerubah = DIAM, kunciGanti = '', onDigantikan = DIAM,
 }) => {
   const klien = useQueryClient();
   const [simpanan, setSimpanan] = useState(null); // draf beserta sasarannya
@@ -45,7 +45,7 @@ const useJurnalSesi = ({
   // Jurnal tersimpan dapat diubah kecuali server menyatakan semesternya terkunci; selain itu yang dibatasi layar hanya
   // pembuatan jurnal baru.
   const alasanTerkunci = jurnalId && detail.data?.dapat_ubah_jurnal === false ? JURNAL_BACA : '';
-  const bacaSaja = jurnalId ? alasanTerkunci : alasanTanpaIsiBaru(blok);
+  const bacaSaja = kunciGanti || (jurnalId ? alasanTerkunci : alasanTanpaIsiBaru(blok));
   // Draf terikat pada sasarannya. Bila sasaran berganti (mis. jurnalnya ternyata sudah dibuat di tempat lain), draf tidak
   // ikut menempel ke jurnal itu, melainkan menunggu keputusan guru.
   const kunciSasaran = jurnalId ?? `baru:${jamBaru.join()}`;
@@ -166,6 +166,15 @@ const useJurnalSesi = ({
 
   const tangani = async (galat) => {
     const g = uraiGalat(galat);
+    if (g.jenis === 'digantikan') {
+      // Ketikan tetap tampil (tidak dapat dikirim) supaya masih dapat disalin.
+      onDigantikan(g.pesan);
+      onBlokBerubah();
+      setSelisih(null);
+      if (jurnalId) await detail.refetch();
+      setHasil({ jenis: 'galat', pesan: g.pesan });
+      return;
+    }
     if (g.jenis === 'jurnal_ada') {
       // Sudah tersimpan (kiriman sebelumnya atau dari ponsel): formulir membuka yang tersimpan, isian tadi ditaruh terpisah.
       setTertunda({ isi: draf ?? {}, jam: jamBaru });
@@ -248,6 +257,8 @@ const useJurnalSesi = ({
     tertunda: belumDipakai?.isi ?? null, tertundaBoleh, sasaranKirim,
     siap: Boolean(dataPilihan && (!jurnalId || detail.data)),
     ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,
+    /** Sesi ternyata digantikan menurut jalur absensi: jurnal tersimpan dibaca ulang. */
+    muatUlang: () => { if (jurnalId && detail.data) detail.refetch(); },
     buangTertunda: () => {
       if (mengirimRef.current) return;
       setTertunda(null);
