@@ -338,3 +338,39 @@ describe('jam satu blok dipegang lebih dari satu kelompok', () => {
     assert.deepEqual(r.catatan(), [DUA]);
   });
 });
+
+describe('pilihan jurnal tidak diminta saat digantikan', () => {
+  const jam = [1, 2].map((n) => jamKe(n, { absensi_sudah_diisi: true, jurnal_id: 'u' }));
+  const tersimpan = (lain = {}) => terisi({ jurnal_id: 'u', jurnal_sudah_diisi: true, jam, ...lain });
+  const bukaJurnal = async (b) => {
+    const s = serverTiruan({ isi: penuh });
+    s.jurnalRinci.u = jurnalTersimpan({ materi: 'Pecahan', catatan: 'Lancar', tp: [1], kegiatan: ['diskusi'] });
+    let diminta = 0;
+    s.api.pilihan = async () => { diminta += 1; return s.pilihanData; };
+    const r = await layar(s, b);
+    await r.buka('Jurnal');
+    return { r, diminta: () => diminta };
+  };
+
+  it('digantikan: tanpa permintaan pilihan, isian tersimpan tetap lengkap', async () => {
+    const { r, diminta } = await bukaJurnal(tersimpan({ penggantian: diganti }));
+    assert.equal(diminta(), 0);
+    // Tombol muat ulang juga tidak memintanya.
+    r.j().pilihan.refetch();
+    await r.tunggu();
+    assert.equal(diminta(), 0);
+    const p = panel(m.jurnal.default, { j: r.j(), edit: true });
+    assert.deepEqual(p.isian().map((e) => e.props.value), ['Pecahan', 'Lancar']);
+    assert.match(p.teks(), /Kegiatan tersimpan: Diskusi/);
+    const tp = cariSemua(p.pohon, (e) => e.type === 'li').map(teksPohon).join(' ');
+    assert.match(tp, /TP 1/);
+    assert.doesNotMatch(tp, /tidak lagi ada/);
+  });
+
+  it('tanpa penggantian: pilihan diminta seperti biasa', async () => {
+    const { r, diminta } = await bukaJurnal(tersimpan());
+    assert.equal(diminta(), 1);
+    assert.equal(r.j().bacaSaja, '');
+    assert.equal(r.j().bolehPilihan, true);
+  });
+});

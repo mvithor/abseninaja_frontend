@@ -72,13 +72,17 @@ const useJurnalSesi = ({
       if (!jurnalId && raguAkses(galat)) onRagu();
       throw galat;
     }),
-    enabled: aktif && Boolean(jurnalId ?? sasaranBaru),
+    // Sesi yang digantikan hanya dibaca: pilihan tidak diperlukan, dan server menjawabnya 404.
+    enabled: aktif && Boolean(jurnalId ?? sasaranBaru) && !kunciGanti,
   });
 
   const awal = jurnalId && detail.data ? isianAwal(detail.data) : ISIAN_KOSONG;
   const isi = draf ? { ...awal, ...draf } : awal;
   // Jurnal buatan pengganti: pilihan hanya terbaca pembuatnya (404), tetapi materi dan catatan tetap milik pengampu.
-  const pilihanTerkunci = Boolean(jurnalId && pilihan.error?.response?.status === 404 && !adalahEndpointBelumAda(pilihan.error));
+  // Sesi digantikan diperlakukan sama tanpa memintanya; pilihan yang sudah terbaca sebelumnya tetap dipakai.
+  const tanpaPilihan = Boolean(kunciGanti) && !pilihan.data;
+  const pilihanTerkunci = tanpaPilihan
+    || Boolean(jurnalId && pilihan.error?.response?.status === 404 && !adalahEndpointBelumAda(pilihan.error));
   const dataPilihan = pilihanTerkunci ? PILIHAN_TERKUNCI : pilihan.data;
   const bolehPilihan = !bacaSaja && !pilihanTerkunci && (!jurnalId || detail.data?.dapat_ubah_pilihan !== false);
   const kotor = belumDipakai !== null || (draf !== null && berubah(awal, isi));
@@ -253,7 +257,11 @@ const useJurnalSesi = ({
   };
 
   return {
-    pilihan: pilihanTerkunci ? { ...pilihan, data: dataPilihan, error: null, isError: false } : pilihan, pilihanTerkunci, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, alasanTerkunci, bolehPilihan, pilihanDiubah, tpBasi,
+    // `refetch` melewati `enabled`, jadi tombol muat ulang juga tidak boleh memintanya saat digantikan.
+    pilihan: pilihanTerkunci
+      ? { ...pilihan, data: dataPilihan, error: null, isError: false, ...(kunciGanti ? { refetch: DIAM } : {}) }
+      : pilihan,
+    pilihanTerkunci, detail, awal, isi, kotor, mengirim, hasil, selisih, bacaSaja, alasanTerkunci, bolehPilihan, pilihanDiubah, tpBasi,
     tertunda: belumDipakai?.isi ?? null, tertundaBoleh, sasaranKirim,
     siap: Boolean(dataPilihan && (!jurnalId || detail.data)),
     ubah, alihTp, alihKegiatan: (kode) => alih('kegiatan', kode), simpan, pakaiTertunda,
