@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import {
-  TAG_FASE, TAG_KEBUTUHAN, angkaRingkasan, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunPiket, teksKosong,
+  TAG_FASE, TAG_KEBUTUHAN, angkaRingkasan, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunBarisPiket, teksKosong,
 } from './aturanPiket.js';
 
 const RINGKASAN = [
@@ -33,7 +33,7 @@ export const BarisSesi = ({ b, terkunci, onAksi }) => {
         {TAG_KEBUTUHAN[b.kebutuhan] && <TagGuru {...TAG_KEBUTUHAN[b.kebutuhan]} />}
         {fase ? <TagGuru {...fase} /> : b.terisi && <TagGuru nada="m" ikon="chk" teks="Ada jam terisi" />}
         {bolehTunjuk(b) && tombol('tunjuk', 'Pilih pengganti')}
-        {bolehUbah(b) && tombol('ganti', 'Ganti')}
+        {bolehGanti(b) && tombol('ganti', 'Ganti')}
         {bolehUbah(b) && tombol('batal', 'Batalkan', 'bt tolak')}
       </span>
     </li>
@@ -43,7 +43,7 @@ BarisSesi.propTypes = { b: PropTypes.object.isRequired, terkunci: PropTypes.bool
 
 const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
   const kosong = teksKosong(dasbor.meta?.alasan_kosong);
-  const { baris, tambahan } = susunPiket(dasbor);
+  const baris = susunBarisPiket(dasbor);
   const berhalangan = dasbor.guru_berhalangan ?? [];
 
   const daftarBerhalangan = (
@@ -82,7 +82,7 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
           {RINGKASAN.map(([kunci, label]) => (
             <div key={kunci}>
               <span className="lb">{label}</span>
-              <b>{angkaRingkasan(dasbor, kunci, tambahan) ?? '-'}</b>
+              <b>{angkaRingkasan(dasbor, kunci) ?? '-'}</b>
             </div>
           ))}
         </div>
