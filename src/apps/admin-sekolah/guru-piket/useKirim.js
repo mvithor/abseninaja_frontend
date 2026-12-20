@@ -16,7 +16,7 @@ export default function useKirim({ kirim, berhasil, muatUlang }) {
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: kirim,
     onSuccess: (hasil, variabel) => {
-      muatUlang();
+      muatUlang(true);
       berhasil(hasil, variabel);
     },
     onError: (err) => {
@@ -24,7 +24,7 @@ export default function useKirim({ kirim, berhasil, muatUlang }) {
       setGalat(pesanGalatTulis(info));
       if (info.jedaMs) mulaiJeda(info.jedaMs);
       // 404 dan 409: keadaan di server sudah lain daripada yang tampil.
-      if (info.hasilTidakPasti || info.status === 404 || info.status === 409) muatUlang();
+      if (info.hasilTidakPasti || info.status === 404 || info.status === 409) muatUlang(false);
     },
     onSettled: () => { sedangKirim.current = false; },
   }));

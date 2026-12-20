@@ -3,20 +3,24 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
-import { Box, Typography } from '@mui/material';
+import { Box, ButtonBase } from '@mui/material';
 import { IconReplace } from '@tabler/icons-react';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import IsianTanggalString from '../../../components/forms/pemilih/IsianTanggalString.jsx';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
 import { PenyediaToast } from '../dasbor/umum/Toast.jsx';
+import { useToast } from '../dasbor/umum/konteksToast.js';
 import { PONSEL } from '../dasbor/umum/layar.js';
 import { Bidang, Galat } from '../dasbor/umum/Isian.jsx';
-import { pemilihKotak } from '../dasbor/umum/rancangan.js';
+import { pemilihKotak, tombolKecil } from '../dasbor/umum/rancangan.js';
 import { opsiPenggantian } from './api.js';
-import { galatRentang, urutkanPenggantian } from './aturan.js';
+import { bisaDiubah, galatRentang, urutkanPenggantian } from './aturan.js';
 import BingkaiDaftar, { IsiDaftar } from './BingkaiDaftar.jsx';
 import DaftarResponsif from './DaftarResponsif.jsx';
+import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
+import DialogGantiPengganti from './DialogGantiPengganti.jsx';
+import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
 import { KOLOM_PENGGANTIAN } from './kolomPenggantian.jsx';
 
 const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
@@ -42,11 +46,42 @@ const IsiHalaman = () => {
   const [sampai, setSampai] = useState(hariIni);
   const galat = galatRentang(dari, sampai);
   const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, dari, sampai), enabled: !galat });
+  const toast = useToast();
+  // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran? }
+  const [dialog, setDialog] = useState(null);
+  const tutup = () => setDialog(null);
+
+  const sesudahDitunjuk = (tanggal, teks) => {
+    tutup();
+    // Penggantian di luar rentang yang tampil: rentang dipindah ke tanggalnya supaya terlihat.
+    if (galat || tanggal < dari || tanggal > sampai) {
+      setDari(tanggal);
+      setSampai(tanggal);
+    }
+    toast({ judul: 'Pengganti ditunjuk', teks });
+  };
+
+  const aksi = (p) => {
+    if (!bisaDiubah(p, hariIni)) return '-';
+    const sebutan = `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
+    return (
+      <Box sx={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
+        <ButtonBase aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })} sx={tombolKecil(false)}>
+          Ganti
+        </ButtonBase>
+        <ButtonBase aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })} sx={tombolKecil(true)}>
+          Batalkan
+        </ButtonBase>
+      </Box>
+    );
+  };
 
   return (
     <BingkaiDaftar
       judul="Guru pengganti"
       keterangan="Penggantian jam pelajaran yang dipilih guru piket atau admin sekolah."
+      tombol="Tunjuk pengganti"
+      onTombol={() => setDialog({ jenis: 'tunjuk' })}
       judulKartu="Daftar penggantian"
       idJudul="piket-judul-penggantian"
       aksiKartu={<PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}
@@ -64,10 +99,27 @@ const IsiHalaman = () => {
               kolom={KOLOM_PENGGANTIAN}
               baris={urutkanPenggantian(data)}
               kunci={(p) => p.kelompok_id}
-              ambang={860}
+              ambang={900}
+              aksi={aksi}
             />
           )}
         </IsiDaftar>
+      )}
+
+      {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
+      {dialog?.jenis === 'ganti' && (
+        <DialogGantiPengganti
+          sasaran={dialog.sasaran}
+          onTutup={tutup}
+          onBerhasil={(nama) => { tutup(); toast({ judul: 'Pengganti diganti', teks: nama }); }}
+        />
+      )}
+      {dialog?.jenis === 'batal' && (
+        <DialogBatalPenggantian
+          sasaran={dialog.sasaran}
+          onTutup={tutup}
+          onBerhasil={() => { tutup(); toast({ judul: 'Penggantian dibatalkan' }); }}
+        />
       )}
     </BingkaiDaftar>
   );
