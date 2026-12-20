@@ -70,10 +70,13 @@ export const ringkasGanti = (p, jadwalIds) => {
   return p?.peran === 'PENGGANTI' ? `Menggantikan ${sebutan(p, jadwalIds)}` : '';
 };
 
+/** Nama bergelar sudah berakhir titik ("S.Pd."), jadi titik kalimat tidak ditambahkan lagi. */
+export const akhiriTitik = (teks) => (teks.endsWith('.') ? teks : `${teks}.`);
+
 /** Keterangan layar isian. */
 export const teksGanti = (p, jadwalIds) => {
-  if (digantikan(p)) return `Sesi ini digantikan oleh ${sebutan(p, jadwalIds)}. Absensi dan jurnal hanya dapat dilihat.`;
-  return p?.peran === 'PENGGANTI' ? `Sesi penggantian: menggantikan ${sebutan(p, jadwalIds)}.` : '';
+  if (digantikan(p)) return `${akhiriTitik(`Sesi ini digantikan oleh ${sebutan(p, jadwalIds)}`)} Absensi dan jurnal hanya dapat dilihat.`;
+  return p?.peran === 'PENGGANTI' ? akhiriTitik(`Sesi penggantian: menggantikan ${sebutan(p, jadwalIds)}`) : '';
 };
 
 /** Alasan hanya baca; '' = boleh menulis. */

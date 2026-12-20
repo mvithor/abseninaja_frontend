@@ -11,6 +11,7 @@ import {
   MAKS_ALASAN, MIN_ALASAN, badanTunjuk, jenisAlasan, periksaAlasan, pesanDilewati, rentangJam, ulangiPiket, uraiGalatPiket,
 } from './aturanPiket.js';
 import { hormatiJeda, useSisaJedaPiket } from './jedaPiket.js';
+import { akhiriTitik } from './keteranganGanti.js';
 
 const sesiTeks = (b) => `${b.mapel} · ${b.kelas}, ${rentangJam(b)}`;
 const angka = (n) => (Number.isFinite(n) ? n : '-');
@@ -47,7 +48,7 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
     const r = await tindakan.jalankan(async (konfig) => {
       if (ganti) {
         await gantiPengganti(axiosInstance, baris.penggantian.kelompok_id, terpilih.pegawai_id, konfig);
-        return { pesan: `Guru pengganti sesi ${sesiTeks(baris)} diganti menjadi ${terpilih.nama}.` };
+        return { pesan: akhiriTitik(`Guru pengganti sesi ${sesiTeks(baris)} diganti menjadi ${terpilih.nama}`) };
       }
       const data = await tunjukPengganti(axiosInstance, badanTunjuk(baris, terpilih.pegawai_id, alasan), konfig);
       return {

@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  alasanDigantikan, gabungGanti, gantiBlok, gantiDariDaftar, gantiDariMeta, ringkasGanti, teksGanti,
+  akhiriTitik, alasanDigantikan, gabungGanti, gantiBlok, gantiDariDaftar, gantiDariMeta, ringkasGanti, teksGanti,
 } from './keteranganGanti.js';
 import { susunJadwal } from '../dasbor/jadwalDasbor.js';
 
@@ -149,5 +149,16 @@ describe('penggantian per jam', () => {
     const satuJam = gantiDariDaftar(['j1', 'j2'], [{}, meta(kelompok('g1', 2, 'Guru Dua'))]);
     assert.equal(ringkasGanti(satuJam, ['j1', 'j2']), 'Digantikan Guru Dua pada jam ke 2');
     assert.equal(gantiDariDaftar(['j1'], [{}]), null);
+  });
+});
+
+describe('titik di akhir nama bergelar', () => {
+  const bergelar = (peran) => ({ peran, pihak_lain: guru(2, 'Guru Dua, S.Pd.') });
+
+  it('tidak digandakan, dan tetap ditambahkan bila belum ada', () => {
+    assert.equal(akhiriTitik('oleh A, S.Pd.'), 'oleh A, S.Pd.');
+    assert.equal(akhiriTitik('oleh A'), 'oleh A.');
+    assert.equal(teksGanti(bergelar('DIGANTIKAN'), ['j1']), 'Sesi ini digantikan oleh Guru Dua, S.Pd. Absensi dan jurnal hanya dapat dilihat.');
+    assert.equal(teksGanti(bergelar('PENGGANTI'), ['j1']), 'Sesi penggantian: menggantikan Guru Dua, S.Pd.');
   });
 });
