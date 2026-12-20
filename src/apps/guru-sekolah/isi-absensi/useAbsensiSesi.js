@@ -162,18 +162,23 @@ const useAbsensiSesi = ({
   };
   const muatKini = (baru) => klien.setQueryData(kunci, { ...data.data, murid: baru });
   // Sesi digantikan: isian yang belum terkirim dibuang supaya yang tampil hanya nilai tersimpan, lalu daftar dibaca ulang.
-  const muatUlangDigantikan = async () => {
+  const muatUlangDigantikan = async (lewatiMuat = false) => {
     bersihkan();
     setJamPilih(null);
-    if (mode !== null) await data.refetch();
+    if (!lewatiMuat && mode !== null) await data.refetch();
   };
   // 409 BLOK_BERUBAH karena sebagian jam digantikan: jadwal yang dimuat ulang menjadikan sesi hanya baca. Isian yang belum
   // tersimpan dibuang lewat jalur yang sama dengan SESI_DIGANTIKAN, dan pesannya tidak lagi mengajak menyimpan.
   const adaIsian = Object.keys(draf).length > 0 || Object.keys(kecuali).length > 0 || Boolean(beda) || Boolean(selisih);
   const blokBerubahHasil = Boolean(hasil?.blokBerubah);
+  // Daftar dibaca ulang paling banyak satu kali oleh efek ini, apa pun urutan jadwal dan jawaban 409 tiba.
+  const dimuatEfekRef = useRef(false);
   useEffect(() => {
-    if (!alasanGanti || !(adaIsian || blokBerubahHasil)) return;
-    muatUlangDigantikan();
+    if (!alasanGanti) { dimuatEfekRef.current = false; return; }
+    if (adaIsian) {
+      muatUlangDigantikan(dimuatEfekRef.current);
+      dimuatEfekRef.current = true;
+    }
     if (blokBerubahHasil) setHasil({ jenis: 'galat', pesan: PESAN_BLOK_DIGANTIKAN.absensi });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alasanGanti, adaIsian, blokBerubahHasil]);

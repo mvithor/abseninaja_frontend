@@ -4,6 +4,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { blok, galat, jamKe, jurnalTersimpan, pasang, serverTiruan } from './ujiServer.js';
+import { PESAN_BLOK_DIGANTIKAN } from './galatIsi.js';
 
 let m;
 before(async () => {
@@ -407,17 +408,34 @@ describe('409 BLOK_BERUBAH yang berujung digantikan', () => {
     assert.deepEqual(s.tulis, []);
   });
 
-  it('absensi: urutan terbalik (jadwal tiba sebelum jawaban 409 diproses) hasilnya sama', async () => {
+  it('absensi: urutan terbalik (jadwal berganti selagi POST berjalan, lalu 409 dilepas): draf terbuang, pesan hanya baca, satu muat ulang tambahan', async () => {
     const s = serverTiruan();
+    let lepas;
+    s.saat['absensi-mapel/submit'] = () => new Promise((selesai) => { lepas = selesai; });
     s.tolak['absensi-mapel/submit'] = () => BERUBAH(['j1']);
+    let roster = 0;
+    const asli = s.api.roster;
+    s.api.roster = (...a) => { roster += 1; return asli(...a); };
     const r = await layar(s);
     semuaHadir(r);
-    // Jadwal sudah berganti saat penolakan tiba.
+    assert.equal(r.a().kotor, true);
+    const kirim = r.a().kirimPertama();
+    await new Promise((x) => setTimeout(x, 0));
+    assert.equal(typeof lepas, 'function', 'POST tertahan di server tiruan');
+    const sebelum = roster;
+    // Jadwal dimuat ulang oleh jalur lain dan sesi kini digantikan sebagian, sebelum penolakan tiba.
     r.ganti({ blok: sesudahGanti() });
-    await r.jalankan(() => r.a().kirimPertama());
+    r.gambar();
     await r.tunggu();
+    lepas();
+    await kirim;
+    await r.tunggu();
+    assert.equal(r.a().hasil.pesan, PESAN_BLOK_DIGANTIKAN.absensi);
     assert.equal(r.a().kotor, false);
-    assert.doesNotMatch(r.a().hasil?.pesan ?? '', /simpan lagi/i);
+    assert.ok(r.a().bacaSaja);
+    assert.deepEqual(s.tulis, [], 'POST ditolak server, tidak ada yang tersimpan');
+    // Muat ulang milik penanganan 409 ditambah paling banyak satu dari efek.
+    assert.ok(roster - sebelum <= 2, `muat ulang roster berlebih: ${roster - sebelum}`);
   });
 
   it('absensi tanpa penggantian: draf dipertahankan, pesan tetap mengajak memeriksa jam, kirim ulang berhasil', async () => {
