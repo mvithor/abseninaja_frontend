@@ -1,7 +1,9 @@
 // Keterangan guru pengganti dan baris jadwal hari ini. Semua nama karangan.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { alasanDigantikan, gabungGanti, gantiDariMeta, ringkasGanti, teksGanti } from './keteranganGanti.js';
+import {
+  akhiriTitik, alasanDigantikan, gabungGanti, gantiBlok, gantiDariDaftar, gantiDariMeta, ringkasGanti, teksGanti,
+} from './keteranganGanti.js';
 import { susunJadwal } from '../dasbor/jadwalDasbor.js';
 
 const guru = (pegawai_id, nama) => ({ pegawai_id, nama });
@@ -79,5 +81,84 @@ describe('jadwal hari ini dengan penggantian', () => {
     assert.equal(biasa.aksi, 'Isi absensi');
     assert.equal('ganti' in biasa, false);
     assert.equal(biasa.tag.teks, 'Sedang berlangsung');
+  });
+});
+
+const tanpaTeksKosong = (teks) => assert.doesNotMatch(teks, /undefined|null|NaN| -|oleh\s*\.|Digantikan\s*$/, teks);
+const kelompok = (id, n, nama) => ({ peran: 'DIGANTIKAN', kelompok_id: id, pihak_lain: guru(n, nama) });
+const jamDiganti = (...isi) => isi.map((penggantian, i) => ({
+  jadwal_id: `j${i + 1}`, jam_ke: i + 1, ...(penggantian ? { penggantian } : {}),
+  bisa_diisi: !penggantian, bisa_diisi_absensi: !penggantian, bisa_diisi_jurnal: !penggantian,
+}));
+const blokDiganti = (penggantian, jam) => ({
+  id: 'j1', jadwal_ids: ['j1', 'j2'], jam_mulai: '07:10', jam_selesai: '08:40', mapel: 'Matematika', kelas: 'X Contoh',
+  keadaan: 'tertutup', izin_guru: false, absensi_sudah_diisi: false, jurnal_sudah_diisi: false, penggantian, jam,
+});
+const jadwal = (b) => susunJadwal({ data: [b] }, '2026-12-16').baris[0];
+const banyak = { peran: 'DIGANTIKAN', kelompok_id: null, pihak_lain: null, jadwal_ids: ['j1', 'j2'] };
+
+describe('penggantian per jam', () => {
+  it('satu kelompok: sama dengan keterangan tingkat blok', () => {
+    const satu = kelompok('g1', 2, 'Guru Dua');
+    const b = blokDiganti({ ...satu, jadwal_ids: ['j1', 'j2'] }, jamDiganti(satu, satu));
+    assert.equal(jadwal(b).ganti, 'Digantikan Guru Dua');
+    assert.match(teksGanti(gantiBlok(b), b.jadwal_ids), /oleh Guru Dua\. Absensi/);
+    const sebagian = blokDiganti({ ...satu, jadwal_ids: ['j2'] }, jamDiganti(null, satu));
+    assert.equal(jadwal(sebagian).ganti, 'Digantikan Guru Dua pada jam ke 2');
+  });
+
+  it('dua kelompok: kedua nama disebut menurut jamnya, tanpa teks kosong', () => {
+    const b = blokDiganti(banyak, jamDiganti(kelompok('g1', 2, 'Guru Dua'), kelompok('g2', 3, 'Guru Tiga, S.Pd.')));
+    const harapan = 'Guru Dua pada jam ke 1; Guru Tiga, S.Pd. pada jam ke 2';
+    assert.equal(jadwal(b).ganti, `Digantikan ${harapan}`);
+    assert.equal(jadwal(b).tag.teks, 'Digantikan');
+    assert.equal(teksGanti(gantiBlok(b), b.jadwal_ids), `Sesi ini digantikan oleh ${harapan}. Absensi dan jurnal hanya dapat dilihat.`);
+    // Satu nama dari roster atau daftar satu jam tidak mengalahkan rincian per jam.
+    const rinci = gantiBlok(b);
+    assert.equal(gabungGanti(kelompok('g1', 2, 'Guru Dua'), rinci), rinci);
+  });
+
+  it('jam ke mengikuti nomor jam dari server', () => {
+    const jam = jamDiganti(null, kelompok('g1', 2, 'Guru Dua')).map((j, i) => ({ ...j, jam_ke: i + 3 }));
+    const b = blokDiganti({ ...kelompok('g1', 2, 'Guru Dua'), jadwal_ids: ['j2'] }, jam);
+    assert.equal(jadwal(b).ganti, 'Digantikan Guru Dua pada jam ke 4');
+  });
+
+  it('dua kelompok tanpa rincian per jam: "guru lain", bukan null atau salah satu nama', () => {
+    const b = blokDiganti(banyak, jamDiganti(null, null));
+    assert.equal(jadwal(b).ganti, 'Digantikan guru lain');
+    const teks = teksGanti(gabungGanti(gantiBlok(b), kelompok('g1', 2, 'Guru Dua')), b.jadwal_ids);
+    assert.equal(teks, 'Sesi ini digantikan oleh guru lain. Absensi dan jurnal hanya dapat dilihat.');
+    tanpaTeksKosong(teks);
+    tanpaTeksKosong(ringkasGanti({ peran: 'PENGGANTI', pihak_lain: { nama: null } }, ['j1']));
+  });
+
+  it('bentuk lama tanpa penggantian per jam tetap sama', () => {
+    const lama = { ...kelompok('g1', 2, 'Guru Dua'), jadwal_ids: ['j1', 'j2'] };
+    const b = blokDiganti(lama, jamDiganti(null, null));
+    assert.equal(gantiBlok(b), lama);
+    assert.equal(jadwal(b).ganti, 'Digantikan Guru Dua');
+    assert.equal(gantiBlok({ jam: jamDiganti(null) }), null);
+  });
+
+  it('daftar id per jam digabung: dua nama tidak diwakili salah satunya', () => {
+    const meta = (penggantian) => ({ meta: { penggantian } });
+    const dua = gantiDariDaftar(['j1', 'j2'], [meta(kelompok('g1', 2, 'Guru Dua')), meta(kelompok('g2', 3, 'Guru Tiga'))]);
+    assert.deepEqual([dua.kelompok_id, dua.pihak_lain], [null, null]);
+    assert.equal(ringkasGanti(dua, ['j1', 'j2']), 'Digantikan Guru Dua pada jam ke 1; Guru Tiga pada jam ke 2');
+    const satuJam = gantiDariDaftar(['j1', 'j2'], [{}, meta(kelompok('g1', 2, 'Guru Dua'))]);
+    assert.equal(ringkasGanti(satuJam, ['j1', 'j2']), 'Digantikan Guru Dua pada jam ke 2');
+    assert.equal(gantiDariDaftar(['j1'], [{}]), null);
+  });
+});
+
+describe('titik di akhir nama bergelar', () => {
+  const bergelar = (peran) => ({ peran, pihak_lain: guru(2, 'Guru Dua, S.Pd.') });
+
+  it('tidak digandakan, dan tetap ditambahkan bila belum ada', () => {
+    assert.equal(akhiriTitik('oleh A, S.Pd.'), 'oleh A, S.Pd.');
+    assert.equal(akhiriTitik('oleh A'), 'oleh A.');
+    assert.equal(teksGanti(bergelar('DIGANTIKAN'), ['j1']), 'Sesi ini digantikan oleh Guru Dua, S.Pd. Absensi dan jurnal hanya dapat dilihat.');
+    assert.equal(teksGanti(bergelar('PENGGANTI'), ['j1']), 'Sesi penggantian: menggantikan Guru Dua, S.Pd.');
   });
 });
