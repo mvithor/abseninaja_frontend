@@ -2,6 +2,7 @@
 // dipakai). Kontrak: operasional.MD backend bagian 69.
 import { adalahYMD } from '../../agenda-akademik/aturanAgenda.js';
 import { jamBlok } from '../isi-absensi/aturanJam.js';
+import { digantikan, ringkasGanti } from '../piket/keteranganGanti.js';
 import { titikJam } from './presensiDasbor.js';
 import { tanggalPanjang, tanggalSingkat } from './ringkasDasbor.js';
 
@@ -43,12 +44,17 @@ const KEADAAN_BISA_ISI = ['dapat_diisi', 'terlewat_boleh_dilengkapi'];
 export const RUTE_ISI_ABSENSI = '/dashboard/guru-sekolah/isi-absensi';
 /** Hanya id sesi di alamat, tanpa nama. */
 export const tujuanIsiAbsensi = (id) => `${RUTE_ISI_ABSENSI}?sesi=${encodeURIComponent(id)}`;
+const TAG_DIGANTIKAN = Object.freeze({ nada: null, ikon: 'users', teks: 'Digantikan' });
 
 /** Server yang punya rute isian (bagian 71) juga mengirim `jadwal_ids` pada tiap blok. */
 export const bolehIsiBlok = (b) => KEADAAN_BISA_ISI.includes(b?.keadaan) && !b.izin_guru;
 
 /** Teks tombol menurut 71.4; `null` = tanpa tombol. Keadaan hanya dari server. */
 const aksiBlok = (b) => {
+  // Guru yang digantikan hanya melihat yang sudah tersimpan.
+  if (digantikan(b.penggantian)) {
+    return b.absensi_sudah_diisi || b.jurnal_sudah_diisi || jamBlok(b)?.some((j) => j.absensi || j.jurnalId) ? 'Lihat isian' : null;
+  }
   // Tanda terisi blok bernilai benar bila satu jam saja berisi; jam yang kosong tidak boleh tersembunyi di baliknya.
   const jam = b.izin_guru ? null : jamBlok(b);
   if (jam?.some((j) => j.absensi) && jam.some((j) => !j.absensi && j.bisaAbsensi)) return 'Lengkapi absensi';
@@ -69,7 +75,8 @@ export const susunJadwal = (isi, hariIni) => {
     absensi: jamBlok(b)?.some((j) => j.absensi) && jamBlok(b).some((j) => !j.absensi)
       ? 'Absensi kelas baru sebagian diisi'
       : `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
-    tag: TAG[b.keadaan] ?? null,
+    tag: digantikan(b.penggantian) ? TAG_DIGANTIKAN : TAG[b.keadaan] ?? null,
+    ...(b.penggantian ? { ganti: ringkasGanti(b.penggantian, b.jadwal_ids) } : {}),
     // Server lama (tanpa rute isian): tombol tetap ada dan hanya memunculkan keterangan.
     ...(Array.isArray(b.jadwal_ids)
       ? { aksi: aksiBlok(b), tujuan: tujuanIsiAbsensi(b.id) }
