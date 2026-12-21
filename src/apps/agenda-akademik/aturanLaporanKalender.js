@@ -96,6 +96,21 @@ export const pekanTerpotong = (pekan) => pekan.dari !== pekan.mulai || pekan.sam
 
 export const labelBulanLaporan = (bulan) => (/^\d{4}-\d{2}$/.test(bulan ?? '') ? labelBulan(bulan) : (bulan ?? '-'));
 
+const bilangan = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : null);
+
+/**
+ * Hadir tepat waktu satu baris hitungan kehadiran-semester (murid, kelas, atau total). Kunci `hadir_tepat_waktu` dari server dipakai
+ * apa adanya; bila tidak ada atau bukan angka (server lama), diturunkan dari `hadir - terlambat` (`hadir` sudah termasuk terlambat)
+ * dan tidak pernah negatif. Tanpa baris atau tanpa `hadir` yang dapat dibaca, hasilnya null. Satu-satunya tempat penurunan ini.
+ */
+export function hadirTepatWaktu(baris) {
+  if (baris === null || typeof baris !== 'object') return null;
+  const langsung = bilangan(baris.hadir_tepat_waktu);
+  if (langsung !== null) return Math.max(0, langsung);
+  const hadir = bilangan(baris.hadir);
+  return hadir === null ? null : Math.max(0, hadir - (bilangan(baris.terlambat) ?? 0));
+}
+
 const ANGKA_PERSEN = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
 /** "87,5%"; null (penyebut nol) menjadi "Belum ada". Angka di bawah 100 tidak pernah dibulatkan menjadi 100. */

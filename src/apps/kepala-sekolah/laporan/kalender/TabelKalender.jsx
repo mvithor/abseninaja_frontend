@@ -129,7 +129,7 @@ export const TabelKelas = ({ baris, terpilih, onLihat, lengkap = false }) => (
         {baris.map((b) => (
           <tr key={b.id ?? b.kelas} className={terpilih === b.id ? 'on' : undefined}>
             <th scope="row">{b.kelas}</th>
-            {[b.murid, b.hariWajib, b.hadir, b.terlambat, b.izin, b.sakit, b.alpa, ...(lengkap ? [b.lainnya, b.tanpaCatatan] : [])].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
+            {[b.murid, b.hariWajib, b.hadirTepatWaktu, b.terlambat, b.izin, b.sakit, b.alpa, ...(lengkap ? [b.lainnya, b.tanpaCatatan] : [])].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
             <SelPersen persen={b.persen} bar={<Tumpuk t={b.tumpuk} />} />
             <td className="lk-n">
               {b.id !== null && <button type="button" className="bt" aria-label={`Lihat murid kelas ${b.kelas}`} onClick={() => onLihat(b.id)}>Lihat murid</button>}
@@ -159,7 +159,7 @@ export const TabelMurid = ({ baris, lengkap = false }) => (
           <tr key={b.id}>
             <th scope="row">{b.nama}</th>
             <td>{b.kelas}</td>
-            {[b.hariWajib, b.hadir, b.terlambat, b.izin, b.sakit, b.alpa, ...(lengkap ? [b.lainnya, b.tanpaCatatan] : [])].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
+            {[b.hariWajib, b.hadirTepatWaktu, b.terlambat, b.izin, b.sakit, b.alpa, ...(lengkap ? [b.lainnya, b.tanpaCatatan] : [])].map((n, i) => <td className="lk-n" key={i}>{angkaTampil(n)}</td>)}
             <SelPersen persen={b.persen} />
           </tr>
         ))}
