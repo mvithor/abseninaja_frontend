@@ -2,7 +2,7 @@
 // Semua angka, selisih, arah, dan kalimat dari server; berkas ini hanya menata.
 import PropTypes from 'prop-types';
 import {
-  labelBulanPanjang, persenTampil, selisihTampil, tulisAngka,
+  labelBulanPanjang, pemisahanHadir, persenTampil, selisihTampil, tulisAngka,
 } from '../aturanLaporanBulanan';
 import IkonLaporan from './IkonLaporan';
 import { ID_PERTANYAAN, ID_TEMUAN } from './idBagian';
@@ -48,6 +48,11 @@ const KartuRingkasanBulanan = ({ ringkasan, onPergi }) => {
   const { gerbang, mapel } = ringkasan;
   const labelLalu = ringkasan.bulanSebelumnya ? labelBulanPanjang(ringkasan.bulanSebelumnya) : null;
   const tanpaPindai = gerbang.persen === null;
+  // Server baru memisahkan Hadir (tepat waktu) dan Terlambat; server lama atau angka tak konsisten memakai tata letak lama.
+  const pisah = pemisahanHadir(gerbang);
+  const bantuGerbang = pisah
+    ? `${tulisAngka(pisah.tepatWaktu)} hadir tepat waktu, ${tulisAngka(pisah.terlambat)} terlambat, dari ${tulisAngka(gerbang.kesempatan)} kesempatan, ${tulisAngka(gerbang.murid)} murid`
+    : `${tulisAngka(gerbang.hadir)} hadir dari ${tulisAngka(gerbang.kesempatan)} kesempatan, ${tulisAngka(gerbang.murid)} murid`;
   return (
     <section className="kt lb-c" aria-label={`Ringkasan ${ringkasan.label}`}>
       <div className="kx-hd">
@@ -66,9 +71,12 @@ const KartuRingkasanBulanan = ({ ringkasan, onPergi }) => {
             satuan={tanpaPindai ? undefined : '%'}
             bantu={tanpaPindai
               ? 'Belum ada pemindaian di gerbang.'
-              : `${tulisAngka(gerbang.hadir)} hadir dari ${tulisAngka(gerbang.kesempatan)} kesempatan, ${tulisAngka(gerbang.murid)} murid`}
+              : bantuGerbang}
             selisih={<Selisih selisih={ringkasan.selisih.gerbang} labelLalu={labelLalu} />}
           />
+          {pisah && !tanpaPindai && (
+            <Angka label="Terlambat" kecil nilai={tulisAngka(pisah.terlambat)} bantu={gerbang.keteranganPersen} />
+          )}
           <Angka
             label="Hari wajib memindai" kecil nilai={tulisAngka(gerbang.hariWajib)}
             bantu={`Dari ${tulisAngka(gerbang.hariSekolah)} hari sekolah di kalender`}

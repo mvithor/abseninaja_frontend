@@ -158,6 +158,21 @@ function susunCatatan(badan, peringatan) {
     .map((c) => ({ kode: c.kode, kalimat: keMurid(c.kalimat) }));
 }
 
+export const KETERANGAN_PERSEN_CADANGAN = 'Persen hadir menghitung terlambat sebagai hadir.';
+
+/**
+ * Pemisahan Hadir (tepat waktu) dan Terlambat untuk tile Gerbang, atau null bila layar harus memakai tata letak lama:
+ * server lama tanpa kuncinya, kunci bukan angka, atau jumlahnya tidak sama dengan `hadir` (hadir sudah termasuk terlambat).
+ */
+export function pemisahanHadir(gerbang) {
+  const tepatWaktu = angka(gerbang?.hadirTepatWaktu);
+  const terlambat = angka(gerbang?.terlambat);
+  if (tepatWaktu === null || terlambat === null || tepatWaktu < 0 || terlambat < 0) return null;
+  const hadir = angka(gerbang.hadir);
+  if (hadir !== null && tepatWaktu + terlambat !== hadir) return null;
+  return { tepatWaktu, terlambat };
+}
+
 /** Jawaban GET /laporan-bulanan menjadi ringkasan layar; null bila bentuknya tidak dikenali. */
 export function susunRingkasan(badan) {
   const {
@@ -183,6 +198,9 @@ export function susunRingkasan(badan) {
     gerbang: {
       persen: angka(gerbang.persen),
       hadir: angka(gerbang.hadir),
+      hadirTepatWaktu: angka(gerbang.hadirTepatWaktu),
+      terlambat: angka(gerbang.terlambat),
+      keteranganPersen: keMurid(teksAda(meta.definisi?.keteranganPersen) ?? KETERANGAN_PERSEN_CADANGAN),
       kesempatan: angka(gerbang.kesempatan),
       murid: angka(gerbang.populasi),
       hariWajib: angka(hari.hariWajib),
