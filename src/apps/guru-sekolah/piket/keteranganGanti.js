@@ -159,7 +159,11 @@ export const teksGantiSebagian = (info, jam = null) => {
   const sisa = (perlu) => jam.flatMap((j, i) => (perlu(j) ? [ke(j, i)] : [])).join(', ');
   const absensi = sisa((j) => !j.absensi_sudah_diisi && (j.bisa_diisi_absensi ?? j.bisa_diisi));
   const jurnal = sisa((j) => !j.jurnal_id && (j.bisa_diisi_jurnal ?? j.bisa_diisi));
-  if (absensi && jurnal) return `${awal} Absensi dan jurnal diisi untuk jam ke ${nomor}.`;
+  if (absensi && jurnal) {
+    return absensi === jurnal
+      ? `${awal} Absensi dan jurnal diisi untuk jam ke ${absensi}.`
+      : `${awal} Absensi diisi untuk jam ke ${absensi}; jurnal diisi untuk jam ke ${jurnal}.`;
+  }
   if (absensi) return `${awal} Absensi diisi untuk jam ke ${absensi}.`;
   if (jurnal) return `${awal} Jurnal diisi untuk jam ke ${jurnal}.`;
   return `${awal} Semua jam yang dapat diisi sudah terisi.`;

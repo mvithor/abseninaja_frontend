@@ -178,7 +178,7 @@ const useJurnalSesi = ({
       onBlokBerubah();
       setSelisih(null);
       if (jurnalId) await detail.refetch();
-      setHasil({ jenis: 'galat', pesan: g.pesan, digantikan: true });
+      setHasil({ jenis: 'galat', pesan: g.pesan, digantikan: true, sahKirim });
       return;
     }
     if (g.jenis === 'jurnal_ada') {
@@ -209,7 +209,7 @@ const useJurnalSesi = ({
       const baru = (await pilihan.refetch())?.data;
       if (baru) setDraf((lama) => (lama?.tp ? { ...lama, tp: lama.tp.filter((id) => daftarTp(baru).some((t) => t.id === id)) } : lama));
     }
-    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses', blokBerubah: g.jenis === 'blok_berubah' });
+    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses', blokBerubah: g.jenis === 'blok_berubah', sahKirim });
   };
 
   // 409 BLOK_BERUBAH karena sebagian jam digantikan: sesinya kini hanya baca. Ketikan tetap tampil (terkunci), tetapi pesannya
@@ -221,9 +221,11 @@ const useJurnalSesi = ({
 
   // Blok sebagian: sesudah 409 BLOK_BERUBAH atau SESI_DIGANTIKAN dan jadwal dimuat ulang masih ada jam sah (tidak lagi
   // terkunci), isian yang belum tersimpan dibuang dan pesannya netral. Kiriman berikutnya baru, tanpa `jadwal_ids` blok.
+  // Menunggu sampai jadwal benar-benar berubah dari potret saat kirim: ketikan tidak dibuang sebelum jadwal baru tiba.
   const perubahanBlok = Boolean(hasil?.blokBerubah || hasil?.digantikan);
+  const sahKini = String(blok.jadwal_ids);
   useEffect(() => {
-    if (!blokSebagian || !perubahanBlok || kunciGanti) return;
+    if (!blokSebagian || !perubahanBlok || kunciGanti || hasil?.sahKirim === sahKini) return;
     setSimpanan(null);
     setTertunda(null);
     setJamServer(null);
@@ -233,7 +235,7 @@ const useJurnalSesi = ({
     setHasil({ jenis: 'galat', pesan: pesanBlokSebagian('jurnal', { formulir: Boolean(jurnalId || jamBaru.length) }) });
     // Nilai lain dibaca saat efek berjalan; perubahannya sendiri tidak boleh mengulang pesan.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blokSebagian, perubahanBlok, kunciGanti]);
+  }, [blokSebagian, perubahanBlok, kunciGanti, sahKini]);
 
   const simpan = async () => {
     if (mengirimRef.current) return;

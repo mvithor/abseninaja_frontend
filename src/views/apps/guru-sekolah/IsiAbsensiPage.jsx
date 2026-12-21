@@ -94,7 +94,10 @@ export const LayarSesi = ({
   const [jurnalBaru, setJurnalBaru] = useState({});
   const [jurnalSatu, setJurnalSatu] = useState(null); // jam yang absensinya baru diisi sendirian
   const [sasaran, setSasaran] = useState(() => ({ jadwal_pelajaran_id: blok.id, apply_block: true }));
-  const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisaJurnal));
+  // Blok sebagian (jam sah saja): tab awal hanya ke Jurnal bila ada jam sah yang jurnalnya masih dapat diisi.
+  const jurnalKurang = blok.gantiSebagian && jam
+    ? jam.some((j) => !j.jurnalId && j.bisaJurnal)
+    : !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisaJurnal));
   const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && !digantikanAwal && jurnalKurang ? 'jurnal' : 'absensi'));
   const [pilihanSasaran, setPilihanSasaran] = useState(null);
   const [jamBentrok, setJamBentrok] = useState([]); // jam yang jurnalnya ternyata sudah ada

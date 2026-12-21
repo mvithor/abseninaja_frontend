@@ -208,4 +208,13 @@ describe('blokJamSah dan teksGantiSebagian', () => {
     const tutup = { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false };
     assert.match(teksGantiSebagian(info, sah.map((j) => ({ ...j, ...tutup }))), /Semua jam yang dapat diisi sudah terisi\.$/);
   });
+  it('keterangan: absensi dan jurnal pada jam berbeda disebut terpisah', () => {
+    const b = blokNyata({ jadwal_ids: ['j1', 'j2', 'j3'], jam: [jam(1), jamGanti(2), jam(3)], penggantian: { ...GANTI, jadwal_ids: ['j2'] } });
+    const info = blokJamSah(b).gantiSebagian;
+    const tutup = { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false };
+    // J1 tidak dapat diisi sama sekali, J3 dapat diisi: kedua bagian sama-sama jam ke 3.
+    assert.match(teksGantiSebagian(info, [jam(1, tutup), jam(3)]), /Absensi dan jurnal diisi untuk jam ke 3\.$/);
+    // J1 terisi absensinya, J3 kosong: absensi hanya jam ke 3, jurnal jam ke 1 dan 3.
+    assert.match(teksGantiSebagian(info, [jam(1, { absensi_sudah_diisi: true }), jam(3)]), /Absensi diisi untuk jam ke 3; jurnal diisi untuk jam ke 1, 3\.$/);
+  });
 });

@@ -76,6 +76,8 @@ const aksiBiasa = (b, ketat = false) => {
 const keadaanJamSah = (b) => {
   if (b.izin_guru) return b.keadaan;
   if (b.jam.some(perluDanBisaIsiJam)) return ['selesai', 'tertutup'].includes(b.keadaan) ? 'dapat_diisi' : b.keadaan;
+  // Terlewat tetapi tidak ada lagi yang perlu dilengkapi: bukan "Perlu dilengkapi" (selesai bila lengkap, selain itu tertutup).
+  if (b.keadaan === 'terlewat_boleh_dilengkapi') return b.jam.every((j) => j.absensi_sudah_diisi && j.jurnal_id) ? 'selesai' : 'tertutup';
   if (b.jam.some(bisaIsiJam)) return b.keadaan;
   return KEADAAN_BISA_ISI.includes(b.keadaan) ? 'tertutup' : b.keadaan;
 };
@@ -101,14 +103,15 @@ const aksiBlok = (b, s) => {
 };
 
 /**
- * Blok sedang berjalan karena jam yang digantikan, sedangkan semua jam sah yang masih kosong terletak sesudah jam digantikan
- * pertama dan tidak dapat diisi: jam sah itu belum mulai, bukan sudah tertutup.
+ * Blok sedang berjalan karena jam yang digantikan, sedangkan semua jam sah yang masih kosong (tanpa absensi dan tanpa jurnal)
+ * terletak sesudah SEMUA jam digantikan dan tidak dapat diisi: jam sah itu belum mulai, bukan sudah tertutup. Jam sah yang
+ * diapit atau didahului jam digantikan tidak dapat dipastikan, jadi tetap tertutup.
  */
 const sahBelumMulai = (b, sempit) => {
   const urut = (id) => b.jadwal_ids.indexOf(id);
-  const pertama = Math.min(...jamSahBlok(b).digantikan.map(urut));
-  const kosong = sempit.jam.filter((j) => !j.absensi_sudah_diisi);
-  return kosong.length > 0 && kosong.every((j) => urut(j.jadwal_id) > pertama);
+  const terakhir = Math.max(...jamSahBlok(b).digantikan.map(urut));
+  const kosong = sempit.jam.filter((j) => !j.absensi_sudah_diisi && !j.jurnal_id);
+  return kosong.length > 0 && kosong.every((j) => urut(j.jadwal_id) > terakhir);
 };
 
 /**
@@ -116,14 +119,15 @@ const sahBelumMulai = (b, sempit) => {
  * ke hanya baca (tidak ada yang dapat dikerjakan pada jam sah) memakai keadaan jam sah, bukan keadaan blok penuh, supaya
  * "Perlu dilengkapi" tidak tampil tanpa tombol. Blok seluruhnya digantikan atau datanya meragukan: "Digantikan".
  */
-const tagBlok = (b, s) => {
+const tagBlok = (b, s, aksi) => {
   let keadaan = b.keadaan;
   if (s !== b) keadaan = s.keadaan;
   else if (digantikan(b.penggantian)) {
     if (!jamSahBlok(b).sebagian) return TAG_DIGANTIKAN;
     keadaan = keadaanJamSah(blokJamSah(b));
   } else return TAG[keadaan] ?? null;
-  const belumMulai = keadaan === 'tertutup' && b.keadaan === 'dapat_diisi' && sahBelumMulai(b, s !== b ? s : blokJamSah(b));
+  // "Akan datang" hanya bila tidak ada tombol: dengan tombol isian (Ubah isian, Lihat isian) tag mengikuti keadaan.
+  const belumMulai = !aksi && keadaan === 'tertutup' && b.keadaan === 'dapat_diisi' && sahBelumMulai(b, s !== b ? s : blokJamSah(b));
   return TAG[belumMulai ? 'akan_datang' : keadaan] ?? null;
 };
 
@@ -131,6 +135,7 @@ export const susunJadwal = (isi, hariIni) => {
   const baris = (isi?.data ?? []).map((b) => {
     // Dihitung sekali per baris: tag dan tombol memakai blok yang sama.
     const s = blokSesi(b);
+    const aksi = Array.isArray(b.jadwal_ids) ? aksiBlok(b, s) : null;
     return {
       id: b.id,
       mulai: titikJam(b.jam_mulai) ?? '-',
@@ -139,11 +144,11 @@ export const susunJadwal = (isi, hariIni) => {
       absensi: jamBlok(b)?.some((j) => j.absensi) && jamBlok(b).some((j) => !j.absensi)
         ? 'Absensi kelas baru sebagian diisi'
         : `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
-      tag: tagBlok(b, s),
+      tag: tagBlok(b, s, aksi),
       ...(b.penggantian ? { ganti: ringkasGanti(gantiBlok(b), b.jadwal_ids) } : {}),
       // Server lama (tanpa rute isian): tombol tetap ada dan hanya memunculkan keterangan.
       ...(Array.isArray(b.jadwal_ids)
-        ? { aksi: aksiBlok(b, s), tujuan: tujuanIsiAbsensi(b.id) }
+        ? { aksi, tujuan: tujuanIsiAbsensi(b.id) }
         : { aksi: bolehIsiBlok(b) && !b.absensi_sudah_diisi ? 'Isi absensi' : null, tujuan: null }),
     };
   });

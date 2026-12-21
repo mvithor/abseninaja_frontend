@@ -10,7 +10,9 @@ import {
   rencanaUbah, ringkasan, saringEntri, saringJam, saringPengecualian, selisihServer, susunBeda, susunBlok, susunSisaBeda,
 } from './aturanAbsensi.js';
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
-import { absensiTanpaAkses, pesanBlokDigantikan, pesanBlokSebagian, raguAkses, uraiGalat } from './galatIsi.js';
+import {
+  PESAN_BLOK_BERUBAH_TERSIMPAN, absensiTanpaAkses, pesanBlokDigantikan, pesanBlokSebagian, raguAkses, uraiGalat,
+} from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
 import { alasanDigantikan, gantiDariDaftar, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
 
@@ -193,9 +195,12 @@ const useAbsensiSesi = ({
   }, [alasanGanti, adaIsian, blokBerubahHasil]);
   // Blok sebagian: 409 BLOK_BERUBAH atau SESI_DIGANTIKAN, dan sesudah jadwal dimuat ulang masih ada jam sah (bukan lagi
   // terkunci). Isian yang belum tersimpan dibuang dan pesannya netral; kiriman berikutnya baru dan tanpa `jadwal_ids` blok.
+  // Efek menunggu sampai jadwal benar-benar berubah dari potret saat kirim (`sahKirim`): 409 dari layar yang sudah berupa blok
+  // sebagian tidak boleh memicunya sebelum jadwal baru tiba.
   const perubahanBlok = Boolean(hasil?.blokBerubah || hasil?.digantikan);
+  const sahKini = String(blok.jadwal_ids);
   useEffect(() => {
-    if (!blokSebagian || !perubahanBlok || alasanGanti) return;
+    if (!blokSebagian || !perubahanBlok || alasanGanti || hasil?.sahKirim === sahKini) return;
     bersihkan();
     setJamPilih(null);
     // Tidak ada lagi jam sah yang dapat diisi: pesan tidak menjanjikan formulir.
@@ -204,7 +209,7 @@ const useAbsensiSesi = ({
     setHasil({ jenis: 'galat', pesan: pesanBlokSebagian('absensi', { tersimpan: tersimpanHasil, formulir }) });
     // Nilai lain dibaca saat efek berjalan; perubahannya sendiri tidak boleh mengulang pesan.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blokSebagian, perubahanBlok, alasanGanti]);
+  }, [blokSebagian, perubahanBlok, alasanGanti, sahKini]);
   const pesanTersimpan = () => (jamPilih ? `Absensi jam ke ${keJam(jamPilih)} tersimpan.` : 'Absensi tersimpan.');
   const galatKirim = (pesan, lain) => setHasil({ jenis: 'galat', pesan, ...lain });
   const catatJam = (diterima, ditolak) => {
@@ -288,7 +293,7 @@ const useAbsensiSesi = ({
       onDigantikan(g.pesan, sahKirim);
       onBlokBerubah();
       await muatUlangDigantikan();
-      galatKirim(`${sebagian}${g.pesan}`, { digantikan: true, tersimpan: diterima.length > 0 || Boolean(galat?.sebagian) });
+      galatKirim(`${sebagian}${g.pesan}`, { digantikan: true, tersimpan: diterima.length > 0 || Boolean(galat?.sebagian), sahKirim });
       return;
     }
     if (mode === 'ubah' && (ragu || g.jenis === 'usang' || galat?.sebagian || galat?.response?.data?.summary?.locked)) {
@@ -332,8 +337,10 @@ const useAbsensiSesi = ({
     if (g.jenis === 'roster_berubah' || g.jenis === 'blok_berubah') await data.refetch();
     if (g.jenis === 'status') await status.refetch();
     const jamGalat = galat?.jam ? `Jam ke ${keJam(galat.jam)}: ` : '';
-    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, {
-      detik: g.detik, belumAda: g.jenis === 'belum_ada', blokBerubah: g.jenis === 'blok_berubah', tersimpan: diterima.length > 0 || Boolean(galat?.sebagian),
+    const tersimpan = diterima.length > 0 || Boolean(galat?.sebagian);
+    const pesan = g.jenis === 'blok_berubah' && tersimpan ? PESAN_BLOK_BERUBAH_TERSIMPAN : g.pesan;
+    galatKirim(`${sebagian}${jamGalat}${pesan}`, {
+      detik: g.detik, belumAda: g.jenis === 'belum_ada', blokBerubah: g.jenis === 'blok_berubah', tersimpan, sahKirim,
     });
   };
 
@@ -401,7 +408,7 @@ const useAbsensiSesi = ({
       onDigantikan(teksGanti(r.penggantian, blok.jadwal_ids), sahKirim);
       onBlokBerubah();
       await muatUlangDigantikan();
-      galatKirim('Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.', { digantikan: true });
+      galatKirim('Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.', { digantikan: true, sahKirim });
       return;
     }
     if (r.jenis === 'selisih') {

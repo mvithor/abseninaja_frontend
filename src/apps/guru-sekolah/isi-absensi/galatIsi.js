@@ -39,6 +39,10 @@ export const pesanBlokSebagian = (bagian, { tersimpan = false, formulir = true }
   return `${AWAL_BLOK} ${hasilSimpan(tersimpan)} ${sisa}`;
 };
 
+// 409 BLOK_BERUBAH sesudah sebagian jam diterima server (kirim per jam): awalan pesan sudah menyebut jam yang tersimpan,
+// jadi pesan ini tidak boleh menyatakan bahwa tidak ada yang disimpan.
+export const PESAN_BLOK_BERUBAH_TERSIMPAN = 'Susunan jam blok ini berubah sejak jadwal dimuat. Periksa jamnya lalu simpan lagi.';
+
 export const PESAN_BLOK_DIGANTIKAN = { absensi: pesanBlokDigantikan('absensi'), jurnal: pesanBlokDigantikan('jurnal') };
 export const PESAN_BLOK_SEBAGIAN = { absensi: pesanBlokSebagian('absensi'), jurnal: pesanBlokSebagian('jurnal') };
 
