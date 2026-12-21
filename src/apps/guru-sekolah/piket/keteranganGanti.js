@@ -5,6 +5,73 @@
 
 export const digantikan = (p) => p?.peran === 'DIGANTIKAN';
 
+const adalahId = (x) => (typeof x === 'string' && x !== '') || (typeof x === 'number' && Number.isFinite(x));
+// Duplikat dinilai menurut teksnya: 1 dan '1' sama sebagai parameter alamat dan kueri.
+const daftarId = (x) => Array.isArray(x) && x.length > 0 && x.every(adalahId) && new Set(x.map(String)).size === x.length;
+export const bisaIsiJam = (j) => Boolean((j?.bisa_diisi_absensi ?? j?.bisa_diisi) || (j?.bisa_diisi_jurnal ?? j?.bisa_diisi));
+/** Jam yang masih punya bagian kosong DAN bagian kosong itu boleh diisi (absensi atau jurnal). */
+export const perluDanBisaIsiJam = (j) => Boolean(
+  (!j?.absensi_sudah_diisi && (j?.bisa_diisi_absensi ?? j?.bisa_diisi)) || (!j?.jurnal_id && (j?.bisa_diisi_jurnal ?? j?.bisa_diisi)),
+);
+
+/**
+ * Jam sah dan jam digantikan satu blok jadwal hari ini (sisi guru asal). Jam sah = `jadwal_ids` blok dikurangi
+ * `penggantian.jadwal_ids` (hanya bila peran DIGANTIKAN). `seluruhDigantikan`: jam sah kosong, blok hanya baca.
+ * `sebagian`: ada jam sah dan ada jam digantikan. `pasti` false = data meragukan atau server lama tanpa
+ * `penggantian.jadwal_ids`: hasilnya perilaku lama (seluruh blok hanya baca), tidak pernah membuka tulis untuk jam
+ * yang tidak pasti sah. Meragukan: id tidak ada, kosong, ganda, di luar `jadwal_ids` blok, `jam[]` tidak ada atau tidak
+ * sama dengan `jadwal_ids`, atau `jam[].penggantian` bertentangan dengan tingkat blok.
+ * Tanpa penggantian DIGANTIKAN semua jam sah dan tidak ada yang berubah.
+ */
+export const jamSahBlok = (blok) => {
+  const ids = Array.isArray(blok?.jadwal_ids) ? blok.jadwal_ids : [];
+  if (blok?.penggantian?.peran !== 'DIGANTIKAN') {
+    return { sah: ids, digantikan: [], seluruhDigantikan: false, sebagian: false, pasti: true };
+  }
+  const lama = { sah: [], digantikan: ids, seluruhDigantikan: true, sebagian: false, pasti: false };
+  const ganti = blok.penggantian.jadwal_ids;
+  if (!daftarId(ids) || !daftarId(ganti) || !ganti.every((id) => ids.includes(id))) return lama;
+  const sah = ids.filter((id) => !ganti.includes(id));
+  if (sah.length === 0) return { sah, digantikan: ids, seluruhDigantikan: true, sebagian: false, pasti: true };
+  const jam = blok.jam;
+  if (!Array.isArray(jam) || jam.length !== ids.length || !jam.every((j) => j && adalahId(j.jadwal_id))) return lama;
+  if (!jam.every((j) => ids.includes(j.jadwal_id)) || new Set(jam.map((j) => j.jadwal_id)).size !== ids.length) return lama;
+  // Jam di luar `ganti` tidak boleh membawa `penggantian` apa pun isinya; jam di dalamnya hanya boleh bertanda DIGANTIKAN.
+  const bertentangan = jam.some((j) => (j.penggantian && !ganti.includes(j.jadwal_id))
+    || (j.penggantian?.peran && j.penggantian.peran !== 'DIGANTIKAN'));
+  if (bertentangan) return lama;
+  return { sah, digantikan: ganti, seluruhDigantikan: false, sebagian: true, pasti: true };
+};
+
+/**
+ * Blok yang dipakai layar isi dan aksi dasbor untuk guru asal pada blok sebagian: hanya jam sah (`id` = jam sah pertama,
+ * `jadwal_ids` dan `jam[]` hanya jam sah, tanda terisi dihitung ulang, tanpa `penggantian`). `gantiSebagian` membawa
+ * keterangan jam yang digantikan. Selain kasus sebagian blok dikembalikan apa adanya.
+ */
+export const blokJamSah = (blok) => {
+  const t = jamSahBlok(blok);
+  if (!t.sebagian) return blok;
+  // Urutan mengikuti `t.sah` (urutan `jadwal_ids`), bukan urutan `jam[]` dari server.
+  const jam = t.sah.map((id) => blok.jam.find((j) => j.jadwal_id === id))
+    .map((j) => ({ ...j, jam_ke: j.jam_ke ?? blok.jadwal_ids.indexOf(j.jadwal_id) + 1 }));
+  const sempit = { ...blok };
+  delete sempit.penggantian;
+  return {
+    ...sempit,
+    id: t.sah[0],
+    jadwal_ids: t.sah,
+    jam,
+    absensi_sudah_diisi: jam.some((j) => j.absensi_sudah_diisi),
+    jurnal_sudah_diisi: jam.some((j) => j.jurnal_id),
+    jurnal_id: jam.find((j) => j.jurnal_id)?.jurnal_id ?? null,
+    gantiSebagian: {
+      penggantian: gantiBlok(blok), jadwalIds: blok.jadwal_ids, sah: t.sah, digantikan: t.digantikan,
+      // Nomor jam menurut server (`jam_ke`), searah dengan `sah`; tidak bergantung pada posisi dalam larik.
+      keSah: jam.map((j) => j.jam_ke),
+    },
+  };
+};
+
 /** Blok jadwal: keterangan tingkat blok dilengkapi rincian per jam bila server mengirimnya. */
 export const gantiBlok = (blok) => {
   const p = blok?.penggantian ?? null;
@@ -77,6 +144,29 @@ export const akhiriTitik = (teks) => (teks.endsWith('.') ? teks : `${teks}.`);
 export const teksGanti = (p, jadwalIds) => {
   if (digantikan(p)) return `${akhiriTitik(`Sesi ini digantikan oleh ${sebutan(p, jadwalIds)}`)} Absensi dan jurnal hanya dapat dilihat.`;
   return p?.peran === 'PENGGANTI' ? akhiriTitik(`Sesi penggantian: menggantikan ${sebutan(p, jadwalIds)}`) : '';
+};
+
+/**
+ * Keterangan layar isian pada blok sebagian: jam digantikan hanya dapat dilihat, jam sah diisi seperti biasa. `jam` (jam sah
+ * pada blok yang dipersempit, bila diberikan): tanpa jam sah yang masih dapat diisi kalimat terakhir tidak menjanjikan
+ * pengisian; bila hanya satu bagian yang tersisa, hanya bagian itu yang disebut.
+ */
+export const teksGantiSebagian = (info, jam = null) => {
+  const ke = (j, i) => j.jam_ke ?? info.keSah?.[i] ?? info.jadwalIds.indexOf(j.jadwal_id) + 1;
+  const nomor = info.sah.map((id, i) => info.keSah?.[i] ?? info.jadwalIds.indexOf(id) + 1).join(', ');
+  const awal = `${akhiriTitik(`Digantikan ${sebutan(info.penggantian, info.jadwalIds)}`)} Jam yang digantikan hanya dapat dilihat.`;
+  if (!Array.isArray(jam)) return `${awal} Absensi dan jurnal diisi untuk jam ke ${nomor}.`;
+  const sisa = (perlu) => jam.flatMap((j, i) => (perlu(j) ? [ke(j, i)] : [])).join(', ');
+  const absensi = sisa((j) => !j.absensi_sudah_diisi && (j.bisa_diisi_absensi ?? j.bisa_diisi));
+  const jurnal = sisa((j) => !j.jurnal_id && (j.bisa_diisi_jurnal ?? j.bisa_diisi));
+  if (absensi && jurnal) {
+    return absensi === jurnal
+      ? `${awal} Absensi dan jurnal diisi untuk jam ke ${absensi}.`
+      : `${awal} Absensi diisi untuk jam ke ${absensi}; jurnal diisi untuk jam ke ${jurnal}.`;
+  }
+  if (absensi) return `${awal} Absensi diisi untuk jam ke ${absensi}.`;
+  if (jurnal) return `${awal} Jurnal diisi untuk jam ke ${jurnal}.`;
+  return `${awal} Semua jam yang dapat diisi sudah terisi.`;
 };
 
 /** Alasan hanya baca; '' = boleh menulis. */

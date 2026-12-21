@@ -24,7 +24,7 @@ import { buatApiIsi } from 'src/apps/guru-sekolah/isi-absensi/apiIsi';
 import { sasaranJurnal, tidakHadirJam } from 'src/apps/guru-sekolah/isi-absensi/aturanAbsensi';
 import { alasanTanpaIsiBaru, jamBlok, sasaranJurnalSesi } from 'src/apps/guru-sekolah/isi-absensi/aturanJam';
 import { absensiTanpaAkses, uraiGalat } from 'src/apps/guru-sekolah/isi-absensi/galatIsi';
-import { ambilJadwalHariIni, bolehIsiBlok, kunciJadwalHariIni, ulangiJadwal } from 'src/apps/guru-sekolah/dasbor/jadwalDasbor';
+import { ambilJadwalHariIni, blokSesi, bolehIsiBlok, kunciJadwalHariIni, ulangiJadwal } from 'src/apps/guru-sekolah/dasbor/jadwalDasbor';
 import { titikJam } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
@@ -33,7 +33,7 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { blokRiwayat } from 'src/apps/guru-sekolah/isi-absensi/aturanRiwayat';
 import { AKAR_GURU, RUTE_RIWAYAT_JURNAL } from 'src/theme/admin/rute';
-import { alasanDigantikan, digantikan, gabungGanti, gantiBlok, gantiDariMeta, teksGanti } from 'src/apps/guru-sekolah/piket/keteranganGanti';
+import { alasanDigantikan, digantikan, gabungGanti, gantiBlok, gantiDariMeta, teksGanti, teksGantiSebagian } from 'src/apps/guru-sekolah/piket/keteranganGanti';
 
 const Kepala = ({ judul = 'Isi absensi', sub = [], onKembali }) => (
   <div className="kepala">
@@ -74,9 +74,12 @@ const alasanTanpaIsian = (blok, diganti) => {
 const TanpaAkses = () => <Kosong judul="Akses tidak tersedia" pesan={PESAN_TANPA_AKSES} />;
 
 export const LayarSesi = ({
-  blok, tanggal, userId, onMuatJadwal, onDicabut, kunci = '', alasanKunci, judul, kembaliKe = AKAR_GURU,
+  blok: blokJadwal, tanggal, userId, onMuatJadwal, onDicabut, kunci = '', alasanKunci, judul, kembaliKe = AKAR_GURU,
 }) => {
   const api = useMemo(() => buatApiIsi(axiosInstance), []);
+  // Blok sebagian jam digantikan dipersempit ke jam sah guru asal (selama masih ada yang dapat dikerjakan); selain itu
+  // blok apa adanya, dan blok yang digantikan tetap hanya baca.
+  const blok = useMemo(() => blokSesi(blokJadwal), [blokJadwal]);
   const jam = jamBlok(blok);
   const terisiAwal = Boolean(blok.absensi_sudah_diisi || jam?.some((j) => j.absensi));
   const digantikanAwal = digantikan(blok.penggantian);
@@ -91,7 +94,10 @@ export const LayarSesi = ({
   const [jurnalBaru, setJurnalBaru] = useState({});
   const [jurnalSatu, setJurnalSatu] = useState(null); // jam yang absensinya baru diisi sendirian
   const [sasaran, setSasaran] = useState(() => ({ jadwal_pelajaran_id: blok.id, apply_block: true }));
-  const jurnalKurang = !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisaJurnal));
+  // Blok sebagian (jam sah saja): tab awal hanya ke Jurnal bila ada jam sah yang jurnalnya masih dapat diisi.
+  const jurnalKurang = blok.gantiSebagian && jam
+    ? jam.some((j) => !j.jurnalId && j.bisaJurnal)
+    : !blok.jurnal_sudah_diisi || Boolean(jam?.some((j) => !j.jurnalId && j.bisaJurnal));
   const [tab, setTab] = useState(() => (terisiAwal && !lengkapiAwal && !digantikanAwal && jurnalKurang ? 'jurnal' : 'absensi'));
   const [pilihanSasaran, setPilihanSasaran] = useState(null);
   const [jamBentrok, setJamBentrok] = useState([]); // jam yang jurnalnya ternyata sudah ada
@@ -99,9 +105,17 @@ export const LayarSesi = ({
   const alasan = alasanKunci ?? (() => kunci);
   const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
   // Pesan server saat menulis ditolak karena sesi sudah digantikan; berlaku bagi absensi dan jurnal.
-  const [ditolakGanti, setDitolakGanti] = useState('');
+  // `sah`: susunan jam saat permintaan tulis DIMULAI (dikirim hook), bukan susunan jadwal saat balasan tiba. Pada blok
+  // sebagian, jadwal terbaru dengan jam sah yang berbeda dan masih tersisa melepaskan kunci ini; kalau tidak ada jam sah
+  // tersisa (atau jadwal tidak berubah sejak kirim) layar tetap hanya baca.
+  const [ditolak, setDitolak] = useState(null);
+  const sah = String(blok.jadwal_ids);
+  const setDitolakGanti = (pesan, sahKirim) => setDitolak({ pesan, sah: sahKirim ?? sah });
+  useEffect(() => {
+    if (ditolak && blok.gantiSebagian && ditolak.sah !== sah) setDitolak(null);
+  }, [ditolak, blok.gantiSebagian, sah]);
   const gantiJadwal = gantiBlok(blok);
-  const kunciGanti = alasanDigantikan(gantiJadwal, blok.jadwal_ids) || ditolakGanti;
+  const kunciGanti = alasanDigantikan(gantiJadwal, blok.jadwal_ids) || ditolak?.pesan || '';
   const [jamDiisi, setJamDiisi] = useState(null); // jam yang absensinya barusan ditulis
   // 404 yang bisa berarti penugasan dicabut: data murid ditahan sampai roster mengonfirmasi hak kelas.
   const [ragu, setRagu] = useState(0);
@@ -116,7 +130,7 @@ export const LayarSesi = ({
     api, userId, blok, tanggal, modeAwal, alasanKunci: alasan, onRagu, onBlokBerubah: onMuatJadwal,
     kunciGanti,
     // Penolakan di satu jalur juga memuat ulang data bagian lain.
-    onDigantikan: (pesan) => { setDitolakGanti(pesan); jurnal.muatUlang(); },
+    onDigantikan: (pesan, sahKirim) => { setDitolakGanti(pesan, sahKirim); jurnal.muatUlang(); },
     onTersimpan: (jamTertulis, semua, satu = null) => {
       if (jamTertulis) {
         setSasaran(sasaranJurnal(jamTertulis, blok.id));
@@ -133,7 +147,8 @@ export const LayarSesi = ({
   });
   const diganti = Boolean(absensi.alasanGanti);
   const penggantian = gabungGanti(gantiJadwal, absensi.penggantian);
-  const keteranganGanti = diganti && !digantikan(penggantian) ? absensi.alasanGanti : teksGanti(penggantian, blok.jadwal_ids);
+  let keteranganGanti = diganti && !digantikan(penggantian) ? absensi.alasanGanti : teksGanti(penggantian, blok.jadwal_ids);
+  if (!diganti && blok.gantiSebagian) keteranganGanti = teksGantiSebagian(blok.gantiSebagian, blok.jam);
   const tanpaMurid = modeAwal === 'masuk' && absensi.siap && absensi.murid.length === 0;
   const terisiJam = absensi.mode === 'ubah' && absensi.siap ? [...new Set((absensi.muridBlok ?? absensi.murid).flatMap((m) => m.baris?.map((b) => b.jam) ?? []))] : null;
   const rencana = sasaranJurnalSesi({
@@ -152,7 +167,7 @@ export const LayarSesi = ({
     api, userId, blok, tanggal, jurnalId, jamBaru: tujuan && !jurnalId ? tujuan.jam : [], alasanKunci: alasan,
     aktif: jurnalTerbuka && tab === 'jurnal', onRagu, onBlokBerubah: onMuatJadwal,
     kunciGanti: absensi.alasanGanti,
-    onDigantikan: (pesan) => { setDitolakGanti(pesan); absensi.muatUlangDigantikan(); },
+    onDigantikan: (pesan, sahKirim) => { setDitolakGanti(pesan, sahKirim); absensi.muatUlangDigantikan(); },
     onTersimpan: (baris) => {
       setJurnalBaru((lama) => ({
         ...lama, ...Object.fromEntries(baris.filter((b) => b.id).map((b) => [b.jadwal_pelajaran_id ?? blok.id, b.id])),

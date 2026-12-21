@@ -10,7 +10,7 @@ import {
 } from './aturanJurnal.js';
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { alasanTanpaIsiBaru } from './aturanJam.js';
-import { PESAN_BLOK_DIGANTIKAN, raguAkses, uraiGalat } from './galatIsi.js';
+import { PESAN_BLOK_DIGANTIKAN, pesanBlokSebagian, raguAkses, uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
 const TANPA_KUNCI = () => '';
@@ -23,6 +23,8 @@ const useJurnalSesi = ({
   onBlokBerubah = DIAM, kunciGanti = '', onDigantikan = DIAM,
 }) => {
   const klien = useQueryClient();
+  // Guru asal pada blok sebagian jam digantikan: blok sudah dipersempit ke jam sah dan kiriman tanpa `jadwal_ids` blok.
+  const blokSebagian = Boolean(blok.gantiSebagian);
   const [simpanan, setSimpanan] = useState(null); // draf beserta sasarannya
   // Isian yang batal terkirim karena jurnalnya ternyata sudah ada: disimpan terpisah sampai guru memutuskan.
   const [tertunda, setTertunda] = useState(null);
@@ -160,7 +162,7 @@ const useJurnalSesi = ({
   const kirimBaru = async (badan, konfig, masihSah) => {
     const r = await api.kirimJurnal({
       jadwal_pelajaran_id: sasaranBaru, apply_block: jamBaru.length === blok.jadwal_ids.length, tanggal, ...badan,
-      ...(jamBaru.length === blok.jadwal_ids.length ? { jadwal_ids: sasaranKirim } : {}),
+      ...(!blokSebagian && jamBaru.length === blok.jadwal_ids.length ? { jadwal_ids: sasaranKirim } : {}),
     }, konfig);
     if (!masihSah()) return;
     setDraf(null);
@@ -168,15 +170,15 @@ const useJurnalSesi = ({
     setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
   };
 
-  const tangani = async (galat) => {
+  const tangani = async (galat, sahKirim = String(blok.jadwal_ids)) => {
     const g = uraiGalat(galat);
     if (g.jenis === 'digantikan') {
       // Ketikan tetap tampil (tidak dapat dikirim) supaya masih dapat disalin.
-      onDigantikan(g.pesan);
+      onDigantikan(g.pesan, sahKirim);
       onBlokBerubah();
       setSelisih(null);
       if (jurnalId) await detail.refetch();
-      setHasil({ jenis: 'galat', pesan: g.pesan });
+      setHasil({ jenis: 'galat', pesan: g.pesan, digantikan: true, sahKirim });
       return;
     }
     if (g.jenis === 'jurnal_ada') {
@@ -207,7 +209,7 @@ const useJurnalSesi = ({
       const baru = (await pilihan.refetch())?.data;
       if (baru) setDraf((lama) => (lama?.tp ? { ...lama, tp: lama.tp.filter((id) => daftarTp(baru).some((t) => t.id === id)) } : lama));
     }
-    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses', blokBerubah: g.jenis === 'blok_berubah' });
+    setHasil({ jenis: 'galat', pesan: g.pesan, detik: g.detik, belumAda: g.jenis === 'belum_ada', akses: g.jenis === 'akses', blokBerubah: g.jenis === 'blok_berubah', sahKirim });
   };
 
   // 409 BLOK_BERUBAH karena sebagian jam digantikan: sesinya kini hanya baca. Ketikan tetap tampil (terkunci), tetapi pesannya
@@ -216,6 +218,24 @@ const useJurnalSesi = ({
   useEffect(() => {
     if (kunciGanti && blokBerubahHasil) setHasil({ jenis: 'galat', pesan: PESAN_BLOK_DIGANTIKAN.jurnal });
   }, [kunciGanti, blokBerubahHasil]);
+
+  // Blok sebagian: sesudah 409 BLOK_BERUBAH atau SESI_DIGANTIKAN dan jadwal dimuat ulang masih ada jam sah (tidak lagi
+  // terkunci), isian yang belum tersimpan dibuang dan pesannya netral. Kiriman berikutnya baru, tanpa `jadwal_ids` blok.
+  // Menunggu sampai jadwal benar-benar berubah dari potret saat kirim: ketikan tidak dibuang sebelum jadwal baru tiba.
+  const perubahanBlok = Boolean(hasil?.blokBerubah || hasil?.digantikan);
+  const sahKini = String(blok.jadwal_ids);
+  useEffect(() => {
+    if (!blokSebagian || !perubahanBlok || kunciGanti || hasil?.sahKirim === sahKini) return;
+    setSimpanan(null);
+    setTertunda(null);
+    setJamServer(null);
+    setSelisih(null);
+    // Kiriman jurnal satu permintaan (atomik): tidak ada yang tersimpan pada 409. Tanpa sasaran jurnal tersisa, pesan tidak
+    // menjanjikan formulir.
+    setHasil({ jenis: 'galat', pesan: pesanBlokSebagian('jurnal', { formulir: Boolean(jurnalId || jamBaru.length) }) });
+    // Nilai lain dibaca saat efek berjalan; perubahannya sendiri tidak boleh mengulang pesan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blokSebagian, perubahanBlok, kunciGanti, sahKini]);
 
   const simpan = async () => {
     if (mengirimRef.current) return;
@@ -240,10 +260,12 @@ const useJurnalSesi = ({
     setHasil(null);
     const masihSah = rekamSesi();
     const konfig = { sesiMasihSama: masihSah };
+    // Susunan jam sah dipotret saat permintaan tulis dimulai (lihat `jalankan` pada useAbsensiSesi).
+    const sahKirim = String(blok.jadwal_ids);
     try {
       await (jurnalId ? kirimUbah(badan, konfig, masihSah) : kirimBaru(badan, konfig, masihSah));
     } catch (galat) {
-      if (masihSah()) await tangani(galat);
+      if (masihSah()) await tangani(galat, sahKirim);
     } finally {
       mengirimRef.current = false;
       setMengirim(false);
