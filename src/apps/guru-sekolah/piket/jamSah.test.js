@@ -195,4 +195,17 @@ describe('blokJamSah dan teksGantiSebagian', () => {
     const tanpaKeSah = { ...info, keSah: undefined };
     assert.match(teksGantiSebagian(tanpaKeSah), /jam ke 1, 3\.$/);
   });
+  it('keterangan menurut sisa pengisian jam sah: tanpa sisa tidak menjanjikan pengisian', () => {
+    const b = blokNyata({ jadwal_ids: ['j1', 'j2', 'j3'], jam: [jam(1), jam(2), jamGanti(3)], penggantian: { ...GANTI, jadwal_ids: ['j3'] } });
+    const info = blokJamSah(b).gantiSebagian;
+    const penuh = (j, lain = {}) => ({ ...j, absensi_sudah_diisi: true, jurnal_id: 'u', ...lain });
+    const sah = blokJamSah(b).jam;
+    assert.match(teksGantiSebagian(info, sah), /Absensi dan jurnal diisi untuk jam ke 1, 2\.$/);
+    assert.match(teksGantiSebagian(info, sah.map((j) => penuh(j))), /hanya dapat dilihat\. Semua jam yang dapat diisi sudah terisi\.$/);
+    assert.match(teksGantiSebagian(info, sah.map((j) => penuh(j, { jurnal_id: null }))), /Jurnal diisi untuk jam ke 1, 2\.$/);
+    assert.match(teksGantiSebagian(info, sah.map((j) => penuh(j, { absensi_sudah_diisi: false, bisa_diisi_jurnal: false }))), /Absensi diisi untuk jam ke 1, 2\.$/);
+    // Terisi tetapi bagian kosongnya tidak boleh diisi: tidak dijanjikan.
+    const tutup = { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false };
+    assert.match(teksGantiSebagian(info, sah.map((j) => ({ ...j, ...tutup }))), /Semua jam yang dapat diisi sudah terisi\.$/);
+  });
 });

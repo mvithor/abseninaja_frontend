@@ -14,19 +14,33 @@ const PESAN = {
   luarSemester: 'Jadwal ini tidak berada di semester aktif, jadi isian tidak dapat disimpan. Isian masih ada di layar.',
 };
 
-// Susunan jam blok berubah karena sebagian jam digantikan: sesudah jadwal dimuat ulang sesinya hanya dapat dilihat, jadi
-// pesannya tidak mengajak menyimpan lagi.
-export const PESAN_BLOK_DIGANTIKAN = {
-  absensi: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Pilihan yang belum tersimpan dibuang karena sesi ini kini hanya dapat dilihat.',
-  jurnal: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Isian yang sudah diketik tetap tampil, tetapi tidak dapat dikirim karena sesi ini kini hanya dapat dilihat.',
+// Susunan jam blok berubah karena sebagian jam digantikan. Isi pesan harus sesuai kenyataan: `tersimpan` = pada putaran
+// kirim itu server sudah menerima sebagian jam (kirim per jam), jadi "Tidak ada yang disimpan" tidak boleh ditulis.
+const AWAL_BLOK = 'Susunan jam blok ini berubah karena sebagian jam digantikan.';
+const hasilSimpan = (tersimpan) => (tersimpan ? 'Jam yang sudah diterima server tersimpan.' : 'Tidak ada yang disimpan.');
+const BAGIAN = { absensi: 'Pilihan', jurnal: 'Isian' };
+
+/** Sesudah jadwal dimuat ulang sesinya hanya dapat dilihat, jadi pesannya tidak mengajak menyimpan lagi. */
+export const pesanBlokDigantikan = (bagian, tersimpan = false) => {
+  const sisa = bagian === 'jurnal'
+    ? 'Isian yang sudah diketik tetap tampil, tetapi tidak dapat dikirim karena sesi ini kini hanya dapat dilihat.'
+    : 'Pilihan yang belum tersimpan dibuang karena sesi ini kini hanya dapat dilihat.';
+  return `${AWAL_BLOK} ${hasilSimpan(tersimpan)} ${sisa}`;
 };
 
-// Blok sebagian jam digantikan: sesudah jadwal dimuat ulang masih ada jam yang sah diisi. Isian yang belum tersimpan dibuang
-// dan formulir kini hanya untuk jam itu; pesannya tidak mengajak menyimpan lagi seolah isian lama masih berlaku.
-export const PESAN_BLOK_SEBAGIAN = {
-  absensi: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Pilihan yang belum tersimpan dibuang; formulir kini hanya untuk jam yang masih dapat diisi.',
-  jurnal: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Isian yang belum tersimpan dibuang; formulir kini hanya untuk jam yang masih dapat diisi.',
+/**
+ * Sesudah jadwal dimuat ulang masih ada jam sah. Isian yang belum tersimpan dibuang. `formulir` false: tidak ada lagi jam
+ * sah yang dapat diisi (semua sudah terisi), jadi pesan tidak menjanjikan formulir.
+ */
+export const pesanBlokSebagian = (bagian, { tersimpan = false, formulir = true } = {}) => {
+  const sisa = formulir
+    ? `${BAGIAN[bagian]} yang belum tersimpan dibuang; formulir kini hanya untuk jam yang masih dapat diisi.`
+    : `${bagian === 'jurnal' ? 'Jurnal' : 'Absensi'} semua jam yang dapat diisi sudah terisi; jam yang digantikan hanya dapat dilihat.`;
+  return `${AWAL_BLOK} ${hasilSimpan(tersimpan)} ${sisa}`;
 };
+
+export const PESAN_BLOK_DIGANTIKAN = { absensi: pesanBlokDigantikan('absensi'), jurnal: pesanBlokDigantikan('jurnal') };
+export const PESAN_BLOK_SEBAGIAN = { absensi: pesanBlokSebagian('absensi'), jurnal: pesanBlokSebagian('jurnal') };
 
 // Penulisan pada jadwal semester lain memakai awalan pesan yang sama dengan jadwal yang hilang; pembacaannya tetap boleh.
 // Teks dipakai bila server belum mengirim kodenya.

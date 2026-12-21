@@ -145,7 +145,7 @@ export const LayarSesi = ({
   const diganti = Boolean(absensi.alasanGanti);
   const penggantian = gabungGanti(gantiJadwal, absensi.penggantian);
   let keteranganGanti = diganti && !digantikan(penggantian) ? absensi.alasanGanti : teksGanti(penggantian, blok.jadwal_ids);
-  if (!diganti && blok.gantiSebagian) keteranganGanti = teksGantiSebagian(blok.gantiSebagian);
+  if (!diganti && blok.gantiSebagian) keteranganGanti = teksGantiSebagian(blok.gantiSebagian, blok.jam);
   const tanpaMurid = modeAwal === 'masuk' && absensi.siap && absensi.murid.length === 0;
   const terisiJam = absensi.mode === 'ubah' && absensi.siap ? [...new Set((absensi.muridBlok ?? absensi.murid).flatMap((m) => m.baris?.map((b) => b.jam) ?? []))] : null;
   const rencana = sasaranJurnalSesi({

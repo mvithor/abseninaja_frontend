@@ -250,3 +250,40 @@ describe('dasbor: tag blok sebagian selaras dengan tombol', () => {
     assert.equal(baris(seluruh).tag.teks, 'Digantikan');
   });
 });
+
+// Temuan peramban B2 ulang #3: tag tidak boleh menyiratkan jam sah dapat diisi, atau sudah tutup, bila belum mulai.
+describe('dasbor: tag bila jam sah belum mulai', () => {
+  const tutup = { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false };
+
+  it('blok berjalan karena jam digantikan (J1), jam sah J2 belum mulai: tanpa tombol, tag Akan datang', () => {
+    const b = blokNyata({
+      keadaan: 'dapat_diisi', jam: [jamGanti(1), jam(2, tutup)], penggantian: { ...GANTI, jadwal_ids: ['j1'] },
+    });
+    const r = baris(b);
+    assert.equal(r.aksi, null);
+    assert.equal(r.tag.teks, 'Akan datang');
+    assert.equal(r.ganti, 'Digantikan Bayu Nugraha, S.Pd. pada jam ke 1');
+  });
+
+  it('jam sah mendahului jam digantikan yang sedang berjalan dan sudah tutup: tetap Tertutup', () => {
+    const b = blokNyata({ keadaan: 'dapat_diisi', jam: [jam(1, tutup), jamGanti(2)] });
+    const r = baris(b);
+    assert.equal(r.aksi, null);
+    assert.equal(r.tag.teks, 'Tertutup');
+  });
+
+  it('jam sah belum mulai di tengah blok tiga jam (J1 digantikan, J2 terisi, J3 belum mulai): Akan datang', () => {
+    const b = blokNyata({
+      keadaan: 'dapat_diisi', jadwal_ids: ['j1', 'j2', 'j3'], absensi_sudah_diisi: true, jurnal_sudah_diisi: true,
+      jam: [jamGanti(1), jam(2, { ...tutup, absensi_sudah_diisi: true, jurnal_id: 'u2' }), jam(3, tutup)],
+      penggantian: { ...GANTI, jadwal_ids: ['j1'] },
+    });
+    assert.equal(baris(b).tag.teks, 'Akan datang');
+  });
+
+  it('blok tanpa penggantian dan blok seluruhnya digantikan: tag tidak berubah', () => {
+    assert.equal(baris(blokNyata({ penggantian: undefined, keadaan: 'dapat_diisi', jam: [jam(1, tutup), jam(2, tutup)] })).tag.teks, 'Sedang berlangsung');
+    const seluruh = blokNyata({ keadaan: 'dapat_diisi', jam: [jamGanti(1), jamGanti(2)], penggantian: { ...GANTI, jadwal_ids: ['j1', 'j2'] } });
+    assert.equal(baris(seluruh).tag.teks, 'Digantikan');
+  });
+});

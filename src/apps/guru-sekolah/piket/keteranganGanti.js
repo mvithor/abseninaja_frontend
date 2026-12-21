@@ -146,10 +146,23 @@ export const teksGanti = (p, jadwalIds) => {
   return p?.peran === 'PENGGANTI' ? akhiriTitik(`Sesi penggantian: menggantikan ${sebutan(p, jadwalIds)}`) : '';
 };
 
-/** Keterangan layar isian pada blok sebagian: jam digantikan hanya dapat dilihat, jam sah diisi seperti biasa. */
-export const teksGantiSebagian = (info) => {
+/**
+ * Keterangan layar isian pada blok sebagian: jam digantikan hanya dapat dilihat, jam sah diisi seperti biasa. `jam` (jam sah
+ * pada blok yang dipersempit, bila diberikan): tanpa jam sah yang masih dapat diisi kalimat terakhir tidak menjanjikan
+ * pengisian; bila hanya satu bagian yang tersisa, hanya bagian itu yang disebut.
+ */
+export const teksGantiSebagian = (info, jam = null) => {
+  const ke = (j, i) => j.jam_ke ?? info.keSah?.[i] ?? info.jadwalIds.indexOf(j.jadwal_id) + 1;
   const nomor = info.sah.map((id, i) => info.keSah?.[i] ?? info.jadwalIds.indexOf(id) + 1).join(', ');
-  return `${akhiriTitik(`Digantikan ${sebutan(info.penggantian, info.jadwalIds)}`)} Jam yang digantikan hanya dapat dilihat. Absensi dan jurnal diisi untuk jam ke ${nomor}.`;
+  const awal = `${akhiriTitik(`Digantikan ${sebutan(info.penggantian, info.jadwalIds)}`)} Jam yang digantikan hanya dapat dilihat.`;
+  if (!Array.isArray(jam)) return `${awal} Absensi dan jurnal diisi untuk jam ke ${nomor}.`;
+  const sisa = (perlu) => jam.flatMap((j, i) => (perlu(j) ? [ke(j, i)] : [])).join(', ');
+  const absensi = sisa((j) => !j.absensi_sudah_diisi && (j.bisa_diisi_absensi ?? j.bisa_diisi));
+  const jurnal = sisa((j) => !j.jurnal_id && (j.bisa_diisi_jurnal ?? j.bisa_diisi));
+  if (absensi && jurnal) return `${awal} Absensi dan jurnal diisi untuk jam ke ${nomor}.`;
+  if (absensi) return `${awal} Absensi diisi untuk jam ke ${absensi}.`;
+  if (jurnal) return `${awal} Jurnal diisi untuk jam ke ${jurnal}.`;
+  return `${awal} Semua jam yang dapat diisi sudah terisi.`;
 };
 
 /** Alasan hanya baca; '' = boleh menulis. */

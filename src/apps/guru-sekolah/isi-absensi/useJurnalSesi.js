@@ -10,7 +10,7 @@ import {
 } from './aturanJurnal.js';
 import { adalahEndpointBelumAda } from '../../../utils/hasilTidakPasti.js';
 import { alasanTanpaIsiBaru } from './aturanJam.js';
-import { PESAN_BLOK_DIGANTIKAN, PESAN_BLOK_SEBAGIAN, raguAkses, uraiGalat } from './galatIsi.js';
+import { PESAN_BLOK_DIGANTIKAN, pesanBlokSebagian, raguAkses, uraiGalat } from './galatIsi.js';
 import { OPSI_DATA_SESI } from './useAbsensiSesi.js';
 
 const TANPA_KUNCI = () => '';
@@ -228,7 +228,11 @@ const useJurnalSesi = ({
     setTertunda(null);
     setJamServer(null);
     setSelisih(null);
-    setHasil({ jenis: 'galat', pesan: PESAN_BLOK_SEBAGIAN.jurnal });
+    // Kiriman jurnal satu permintaan (atomik): tidak ada yang tersimpan pada 409. Tanpa sasaran jurnal tersisa, pesan tidak
+    // menjanjikan formulir.
+    setHasil({ jenis: 'galat', pesan: pesanBlokSebagian('jurnal', { formulir: Boolean(jurnalId || jamBaru.length) }) });
+    // Nilai lain dibaca saat efek berjalan; perubahannya sendiri tidak boleh mengulang pesan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blokSebagian, perubahanBlok, kunciGanti]);
 
   const simpan = async () => {

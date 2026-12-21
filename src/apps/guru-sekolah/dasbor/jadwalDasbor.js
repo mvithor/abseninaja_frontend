@@ -101,14 +101,30 @@ const aksiBlok = (b, s) => {
 };
 
 /**
+ * Blok sedang berjalan karena jam yang digantikan, sedangkan semua jam sah yang masih kosong terletak sesudah jam digantikan
+ * pertama dan tidak dapat diisi: jam sah itu belum mulai, bukan sudah tertutup.
+ */
+const sahBelumMulai = (b, sempit) => {
+  const urut = (id) => b.jadwal_ids.indexOf(id);
+  const pertama = Math.min(...jamSahBlok(b).digantikan.map(urut));
+  const kosong = sempit.jam.filter((j) => !j.absensi_sudah_diisi);
+  return kosong.length > 0 && kosong.every((j) => urut(j.jadwal_id) > pertama);
+};
+
+/**
  * Tag baris. Blok yang dipersempit ke jam sah memakai keadaan blok sempit, selaras dengan tombol. Blok sebagian yang jatuh
  * ke hanya baca (tidak ada yang dapat dikerjakan pada jam sah) memakai keadaan jam sah, bukan keadaan blok penuh, supaya
  * "Perlu dilengkapi" tidak tampil tanpa tombol. Blok seluruhnya digantikan atau datanya meragukan: "Digantikan".
  */
 const tagBlok = (b, s) => {
-  if (s !== b) return TAG[s.keadaan] ?? null;
-  if (!digantikan(b.penggantian)) return TAG[b.keadaan] ?? null;
-  return jamSahBlok(b).sebagian ? TAG[keadaanJamSah(blokJamSah(b))] ?? null : TAG_DIGANTIKAN;
+  let keadaan = b.keadaan;
+  if (s !== b) keadaan = s.keadaan;
+  else if (digantikan(b.penggantian)) {
+    if (!jamSahBlok(b).sebagian) return TAG_DIGANTIKAN;
+    keadaan = keadaanJamSah(blokJamSah(b));
+  } else return TAG[keadaan] ?? null;
+  const belumMulai = keadaan === 'tertutup' && b.keadaan === 'dapat_diisi' && sahBelumMulai(b, s !== b ? s : blokJamSah(b));
+  return TAG[belumMulai ? 'akan_datang' : keadaan] ?? null;
 };
 
 export const susunJadwal = (isi, hariIni) => {

@@ -10,7 +10,7 @@ import {
   rencanaUbah, ringkasan, saringEntri, saringJam, saringPengecualian, selisihServer, susunBeda, susunBlok, susunSisaBeda,
 } from './aturanAbsensi.js';
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
-import { PESAN_BLOK_DIGANTIKAN, PESAN_BLOK_SEBAGIAN, absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
+import { absensiTanpaAkses, pesanBlokDigantikan, pesanBlokSebagian, raguAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
 import { alasanDigantikan, gantiDariDaftar, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
 
@@ -177,6 +177,9 @@ const useAbsensiSesi = ({
   // tersimpan dibuang lewat jalur yang sama dengan SESI_DIGANTIKAN, dan pesannya tidak lagi mengajak menyimpan.
   const adaIsian = Object.keys(draf).length > 0 || Object.keys(kecuali).length > 0 || Boolean(beda) || Boolean(selisih);
   const blokBerubahHasil = Boolean(hasil?.blokBerubah);
+  // Pada putaran kirim yang ditolak 409, server sudah menerima sebagian jam (kirim per jam): pesan tidak boleh menyatakan
+  // bahwa tidak ada yang disimpan.
+  const tersimpanHasil = Boolean(hasil?.tersimpan);
   // Daftar dibaca ulang paling banyak satu kali oleh efek ini, apa pun urutan jadwal dan jawaban 409 tiba.
   const dimuatEfekRef = useRef(false);
   useEffect(() => {
@@ -185,7 +188,7 @@ const useAbsensiSesi = ({
       muatUlangDigantikan(dimuatEfekRef.current);
       dimuatEfekRef.current = true;
     }
-    if (blokBerubahHasil) setHasil({ jenis: 'galat', pesan: PESAN_BLOK_DIGANTIKAN.absensi });
+    if (blokBerubahHasil) setHasil({ jenis: 'galat', pesan: pesanBlokDigantikan('absensi', tersimpanHasil) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alasanGanti, adaIsian, blokBerubahHasil]);
   // Blok sebagian: 409 BLOK_BERUBAH atau SESI_DIGANTIKAN, dan sesudah jadwal dimuat ulang masih ada jam sah (bukan lagi
@@ -195,7 +198,12 @@ const useAbsensiSesi = ({
     if (!blokSebagian || !perubahanBlok || alasanGanti) return;
     bersihkan();
     setJamPilih(null);
-    setHasil({ jenis: 'galat', pesan: PESAN_BLOK_SEBAGIAN.absensi });
+    // Tidak ada lagi jam sah yang dapat diisi: pesan tidak menjanjikan formulir.
+    // Tidak bergantung pada `siap`: data roster sedang dimuat ulang pada saat ini.
+    const formulir = !(mode === 'masuk' && (jam || ditolakRef.current.size > 0) && sasaran.length === 0);
+    setHasil({ jenis: 'galat', pesan: pesanBlokSebagian('absensi', { tersimpan: tersimpanHasil, formulir }) });
+    // Nilai lain dibaca saat efek berjalan; perubahannya sendiri tidak boleh mengulang pesan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blokSebagian, perubahanBlok, alasanGanti]);
   const pesanTersimpan = () => (jamPilih ? `Absensi jam ke ${keJam(jamPilih)} tersimpan.` : 'Absensi tersimpan.');
   const galatKirim = (pesan, lain) => setHasil({ jenis: 'galat', pesan, ...lain });
@@ -280,7 +288,7 @@ const useAbsensiSesi = ({
       onDigantikan(g.pesan, sahKirim);
       onBlokBerubah();
       await muatUlangDigantikan();
-      galatKirim(`${sebagian}${g.pesan}`, { digantikan: true });
+      galatKirim(`${sebagian}${g.pesan}`, { digantikan: true, tersimpan: diterima.length > 0 || Boolean(galat?.sebagian) });
       return;
     }
     if (mode === 'ubah' && (ragu || g.jenis === 'usang' || galat?.sebagian || galat?.response?.data?.summary?.locked)) {
@@ -324,7 +332,9 @@ const useAbsensiSesi = ({
     if (g.jenis === 'roster_berubah' || g.jenis === 'blok_berubah') await data.refetch();
     if (g.jenis === 'status') await status.refetch();
     const jamGalat = galat?.jam ? `Jam ke ${keJam(galat.jam)}: ` : '';
-    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, { detik: g.detik, belumAda: g.jenis === 'belum_ada', blokBerubah: g.jenis === 'blok_berubah' });
+    galatKirim(`${sebagian}${jamGalat}${g.pesan}`, {
+      detik: g.detik, belumAda: g.jenis === 'belum_ada', blokBerubah: g.jenis === 'blok_berubah', tersimpan: diterima.length > 0 || Boolean(galat?.sebagian),
+    });
   };
 
   const kirimPertama = () => jalankan(async (konfig, masihSah) => {
