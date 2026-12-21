@@ -97,12 +97,13 @@ describe('blok dua jam dengan beberapa kelompok pengganti (PB6 temuan 1)', () =>
     assert.deepEqual(baris.slice(0, 2).map((b) => [b.penggantian.kelompok_id, bolehUbah(b), bolehTunjuk(b)]), [['ga', true, false], ['gb', true, false]]);
   });
 
-  it('satu kelompok: tampilan tidak berubah (rentang blok penuh, satu nama, penggantian yatim tetap baris sendiri)', () => {
-    const satu = susun(dasbor([blok()], [lestari]));
+  it('satu kelompok yang menutup seluruh jam blok: tampilan tidak berubah (rentang blok penuh, satu nama, penggantian yatim tetap baris sendiri)', () => {
+    const penuh = { ...lestari, jadwal_ids: ['jam1', 'jam2'], jam_selesai: '02:55:00' };
+    const satu = susun(dasbor([blok()], [penuh]));
     assert.deepEqual(satu.baris.map((b) => [b.kunci, rentangJam(b), b.penggantian.pengganti.nama, b.jadwalIds]), [
       ['jam1', '00.00 sampai 02.55', 'Lestari Anindya, S.Pd.', ['jam1', 'jam2']],
     ]);
-    assert.deepEqual(susunBarisPiket(dasbor([blok()], [lestari])).map((b) => b.kunci), ['jam1']);
+    assert.deepEqual(susunBarisPiket(dasbor([blok()], [penuh])).map((b) => b.kunci), ['jam1']);
     const yatim = susun(dasbor([blok({ penggantian: null })], [{ ...lestari, jadwal_ids: ['jx'], kelas: 'XI Lain' }]));
     assert.deepEqual(yatim.baris.map((b) => b.kunci), ['jam1', 'ganti-ga']);
   });
@@ -162,7 +163,10 @@ describe('blok dua jam dengan beberapa kelompok pengganti (PB6 temuan 1)', () =>
 
   it('entri dibatalkan tidak dihitung sebagai kelompok', () => {
     const { baris } = susun(dasbor([blok()], [lestari, { ...gilang, status: 'DIBATALKAN' }]));
-    assert.equal(baris.length, 1);
+    // Hanya kelompok aktif yang dihitung: Lestari memegang jam pertama saja, jam kedua menjadi baris sisa tanpa nama Gilang.
+    assert.deepEqual(baris.map((b) => [b.kunci, b.penggantian?.pengganti?.nama ?? null]), [['jam1#ga', 'Lestari Anindya, S.Pd.'], ['jam1#sisa', null]]);
+    const penuh = susun(dasbor([blok()], [{ ...lestari, jadwal_ids: ['jam1', 'jam2'], jam_selesai: '02:55:00' }, { ...gilang, status: 'DIBATALKAN' }]));
+    assert.deepEqual(penuh.baris.map((b) => b.kunci), ['jam1']);
   });
 });
 
@@ -220,6 +224,7 @@ describe('blok dengan beberapa kelompok: cabang tambahan (putaran 2)', () => {
     assert.deepEqual(semua[0].jadwalIds, ['d1', 'd2']);
     assert.equal(rentangJam(semua[0]), '07.00 sampai 08.55');
     // Satu kelompok punya id, satu tidak: tidak dipecah.
+    // Satu kelompok punya id dan sebagian jam, yang lain tanpa id menyentuh jam sesi: tidak diketahui jam sisa sudah dipegang.
     const campur = susun(dasbor([sesiDua], [grup('kx', ['d1'], '07:00:00', '07:55:00', 'X'), y]));
     assert.deepEqual(campur.map((b) => b.kunci), ['d', 'ganti-ky']);
     // Ganti hanya ditawarkan bila baris membawa jam; Batalkan tetap.
@@ -239,7 +244,8 @@ describe('blok dengan beberapa kelompok: cabang tambahan (putaran 2)', () => {
     const jatuh = susun(dasbor([sesiTiga()], [ka, tanpaStatus({ ...kb, jam_mulai: '07:30:00' })]));
     assert.deepEqual(jatuh.map((b) => b.kunci), ['t', 'ganti-kb']);
     const batal = susun(dasbor([sesiTiga()], [ka, { ...kb, status: 'DIBATALKAN' }]));
-    assert.deepEqual(batal.map((b) => b.kunci), ['t']);
+    assert.deepEqual(batal.map((b) => b.kunci), ['t#ka', 't#sisa']);
+    assert.equal(batal.some((b) => b.penggantian?.kelompok_id === 'kb'), false);
   });
 
   it('id jam yang dipegang dua kelompok: tidak dipecah', () => {
@@ -304,5 +310,220 @@ describe('teks keadaan dan galat', () => {
     assert.equal(uraiGalatPiket(galat(404)).jenis, 'belum_ada');
     assert.equal(uraiGalatPiket(galat(404, { kode: 'JADWAL_TIDAK_DITEMUKAN', message: 'Jadwal tidak ditemukan' })).jenis, 'ditolak');
     assert.equal(uraiGalatPiket(new Error('putus')).jenis, 'jaringan');
+  });
+});
+
+// Satu kelompok pengganti yang hanya memegang sebagian jam blok (terjadi sesudah salah satu dari dua penugasan dibatalkan).
+describe('blok dengan satu kelompok yang memegang sebagian jam', () => {
+  const susun = (d) => susunBarisPiket(d);
+  const blok2 = (lain = {}) => sesi({
+    kelompok_kunci: 'b', jadwal_ids: ['j1', 'j2'], jam_mulai: '04:30:00', jam_selesai: '05:30:00', kebutuhan: 'IZIN', ...lain,
+  });
+  const blok3 = (lain = {}) => sesi({
+    kelompok_kunci: 'c', jadwal_ids: ['k1', 'k2', 'k3'], jam_mulai: '07:00:00', jam_selesai: '09:55:00', kebutuhan: 'IZIN', ...lain,
+  });
+  const grup = (kelompok_id, jadwal_ids, jam_mulai, jam_selesai, nama, lain = {}) => ({
+    kelompok_id, status: 'DIKONFIRMASI', jadwal_ids, jam_mulai, jam_selesai, pengganti: guru(9, nama), fase: 'MENUNGGU_JAM', ...lain,
+  });
+  const g2 = grup('gb', ['j2'], '05:00:00', '05:30:00', 'Gilang Ramadhan, S.Pd.');
+  const g1 = grup('ga', ['j1'], '04:30:00', '05:00:00', 'Lestari Anindya, S.Pd.');
+  const ringkasan = { butuh_pengganti: 1, sudah_ditugaskan: 1, belum_ditangani: 0, terisi: 0 };
+  const dasbor = (daftar, atas, r = ringkasan) => ({ sesi: daftar, penggantian: atas, ringkasan: r });
+  const ringkas = (baris) => baris.map((b) => [b.kunci, rentangJam(b), b.penggantian?.pengganti?.nama ?? null, b.jadwalIds]);
+
+  it('blok [J1,J2] dengan satu kelompok [J2]: baris sisa J1 dengan Pilih pengganti, lalu baris kelompok J2', () => {
+    [null, ganti({ kelompok_id: 'gb' })].forEach((penggantianSesi) => {
+      const baris = susun(dasbor([blok2({ penggantian: penggantianSesi })], [g2]));
+      assert.deepEqual(ringkas(baris), [
+        ['b#sisa', '04.30 sampai 05.00', null, ['j1']],
+        ['b#gb', '05.00 sampai 05.30', 'Gilang Ramadhan, S.Pd.', ['j2']],
+      ]);
+      assert.deepEqual([bolehTunjuk(baris[0]), bolehUbah(baris[0]), bolehGanti(baris[0])], [true, false, false]);
+      assert.deepEqual([bolehTunjuk(baris[1]), bolehUbah(baris[1]), bolehGanti(baris[1])], [false, true, true]);
+      assert.deepEqual(badanTunjuk(baris[0], 3, '').jadwal_pelajaran_ids, ['j1']);
+      assert.equal(new Set(baris.map((b) => b.kunci)).size, baris.length);
+      assert.equal(baris.some((b) => rentangJam(b) === '04.30 sampai 05.30'), false);
+    });
+  });
+
+  it('blok [J1,J2] dengan satu kelompok [J1]: baris kelompok J1, lalu baris sisa J2', () => {
+    const baris = susun(dasbor([blok2({ penggantian: ganti({ kelompok_id: 'ga' }) })], [g1]));
+    assert.deepEqual(ringkas(baris), [
+      ['b#ga', '04.30 sampai 05.00', 'Lestari Anindya, S.Pd.', ['j1']],
+      ['b#sisa', '05.00 sampai 05.30', null, ['j2']],
+    ]);
+    assert.deepEqual(baris.map((b) => [bolehTunjuk(b), bolehUbah(b)]), [[false, true], [true, false]]);
+    assert.deepEqual(badanTunjuk(baris[1], 3, '').jadwal_pelajaran_ids, ['j2']);
+  });
+
+  it('satu kelompok yang menutup seluruh jam blok tetap satu baris seperti dulu', () => {
+    const penuh = grup('gp', ['j1', 'j2'], '04:30:00', '05:30:00', 'Pengganti Penuh');
+    const baris = susun(dasbor([blok2({ penggantian: ganti({ kelompok_id: 'gp' }) })], [penuh]));
+    assert.deepEqual(ringkas(baris), [['b', '04.30 sampai 05.30', 'Guru Dua', ['j1', 'j2']]]);
+    assert.equal(baris[0].penggantian.kelompok_id, 'gp');
+    // Kelompok penuh dengan urutan jadwal_ids terbalik di entri: tetap satu baris karena penggantian sesi menunjuk kelompok itu.
+    const terbalik = susun(dasbor([blok2({ penggantian: ganti({ kelompok_id: 'gp' }) })], [{ ...penuh, jadwal_ids: ['j2', 'j1'] }]));
+    assert.deepEqual(ringkas(terbalik), [['b', '04.30 sampai 05.30', 'Guru Dua', ['j1', 'j2']]]);
+    assert.equal(terbalik[0].penggantian.kelompok_id, 'gp');
+    // Penggantian sesi null: kelompok itu tidak menempel pada sesi, jadi tampil sebagai baris sendiri di bawah sesi kosong.
+    const yatim = susun(dasbor([blok2({ penggantian: null })], [{ ...penuh, jadwal_ids: ['j2', 'j1'] }]));
+    assert.deepEqual(yatim.map((b) => b.kunci), ['b', 'ganti-gp']);
+  });
+
+  it('kelompok yang jadwal_ids-nya bukan bagian blok tidak memecah blok; ia tetap baris sendiri', () => {
+    const asing = grup('gx', ['jx'], '05:00:00', '05:30:00', 'Pengganti Asing');
+    const sebagian = grup('gy', ['j2', 'jx'], '05:00:00', '05:30:00', 'Pengganti Campur');
+    [asing, sebagian].forEach((e) => {
+      const baris = susun(dasbor([blok2()], [e]));
+      assert.deepEqual(baris.map((b) => b.kunci), ['b', `ganti-${e.kelompok_id}`]);
+      assert.deepEqual(baris[0].jadwalIds, ['j1', 'j2']);
+      assert.equal(rentangJam(baris[0]), '04.30 sampai 05.30');
+    });
+  });
+
+  it('kelompok yang sudah TERISI: tidak dapat diubah; heuristik terisi baris sisa tetap aman', () => {
+    const terisi = { ...g2, fase: 'TERISI' };
+    const sisaDari = (d) => susun(d).find((b) => b.kunci === 'b#sisa');
+    const baris = susun(dasbor([blok2({ terisi: true })], [terisi]));
+    assert.deepEqual(baris.map((b) => [b.kunci, b.terisi, bolehUbah(b), bolehGanti(b), bolehTunjuk(b)]), [
+      ['b#sisa', false, false, false, true],
+      ['b#gb', true, false, false, false],
+    ]);
+    // Kelompok tidak diketahui terisi dan sesi punya jam terisi: jam terisi pasti di sisa, tombol tidak ditawarkan.
+    assert.equal(bolehTunjuk(sisaDari(dasbor([blok2({ terisi: true, kebutuhan: null })], [g2]))), false);
+    // Sesi tanpa jam terisi: tombol tampil.
+    assert.equal(bolehTunjuk(sisaDari(dasbor([blok2({ kebutuhan: null })], [g2]))), true);
+  });
+
+  it('blok tiga jam dengan satu kelompok di tengah: dua baris sisa, tiga baris urut jam, kunci unik', () => {
+    const tengah = grup('gt', ['k2'], '07:55:00', '08:55:00', 'Pengganti Tengah');
+    [null, ganti({ kelompok_id: 'gt' })].forEach((penggantianSesi) => {
+      const baris = susun(dasbor([blok3({ penggantian: penggantianSesi })], [tengah]));
+      assert.deepEqual(ringkas(baris), [
+        ['c#sisa-1', '07.00 sampai 07.55', null, ['k1']],
+        ['c#gt', '07.55 sampai 08.55', 'Pengganti Tengah', ['k2']],
+        ['c#sisa-2', '08.55 sampai 09.55', null, ['k3']],
+      ]);
+      assert.deepEqual(baris.map((b) => [bolehTunjuk(b), bolehUbah(b)]), [[true, false], [false, true], [true, false]]);
+      assert.equal(new Set(baris.map((b) => b.kunci)).size, 3);
+    });
+    // Dua baris sisa: jam terisi tidak diketahui ada di mana, jadi kedua tombol tampil.
+    const terisi = susun(dasbor([blok3({ terisi: true, kebutuhan: null })], [tengah]));
+    assert.deepEqual(terisi.filter((b) => !b.penggantian).map(bolehTunjuk), [true, true]);
+  });
+
+  it('blok tiga jam dengan satu kelompok di awal atau di akhir: satu baris sisa memuat dua jam berurutan', () => {
+    const awal = grup('gw', ['k1'], '07:00:00', '07:55:00', 'Pengganti Awal');
+    const akhir = grup('gz', ['k3'], '08:55:00', '09:55:00', 'Pengganti Akhir');
+    assert.deepEqual(ringkas(susun(dasbor([blok3()], [awal]))), [
+      ['c#gw', '07.00 sampai 07.55', 'Pengganti Awal', ['k1']],
+      ['c#sisa', '07.55 sampai 09.55', null, ['k2', 'k3']],
+    ]);
+    assert.deepEqual(ringkas(susun(dasbor([blok3()], [akhir]))), [
+      ['c#sisa', '07.00 sampai 08.55', null, ['k1', 'k2']],
+      ['c#gz', '08.55 sampai 09.55', 'Pengganti Akhir', ['k3']],
+    ]);
+  });
+
+  it('data ambigu tetap perilaku lama tanpa galat', () => {
+    // Urutan jadwal_ids sesi tidak cocok dengan urutan jam kelompok.
+    const terbalik = susun(dasbor([blok3({ jadwal_ids: ['k2', 'k1', 'k3'] })], [grup('gt', ['k2'], '07:55:00', '08:55:00', 'T')]));
+    assert.deepEqual(terbalik.map((b) => b.kunci), ['c', 'ganti-gt']);
+    const balikAwal = susun(dasbor([blok2({ jadwal_ids: ['j2', 'j1'] })], [g2]));
+    assert.deepEqual(balikAwal.map((b) => b.kunci), ['b', 'ganti-gb']);
+    // Jam kelompok sama dengan seluruh blok padahal id-nya hanya sebagian.
+    const sama = susun(dasbor([blok2()], [grup('gs', ['j2'], '04:30:00', '05:30:00', 'S')]));
+    assert.deepEqual(sama.map((b) => b.kunci), ['b', 'ganti-gs']);
+    // Jam kelompok rusak atau di luar blok.
+    const rusak = susun(dasbor([blok2()], [{ ...g2, jam_mulai: null }]));
+    assert.deepEqual(rusak.map((b) => b.kunci), ['b', 'ganti-gb']);
+    const luar = susun(dasbor([blok2()], [{ ...g2, jam_selesai: '06:30:00' }]));
+    assert.deepEqual(luar.map((b) => b.kunci), ['b', 'ganti-gb']);
+    // Jam kelompok mulai sebelum blok, atau seluruhnya sesudah blok: baris sisa akan memuat rentang waktu yang salah.
+    const sebelum = susun(dasbor([blok2()], [{ ...g1, jam_mulai: '04:00:00' }]));
+    assert.deepEqual(sebelum.map((b) => b.kunci), ['b', 'ganti-ga']);
+    const sesudah = susun(dasbor([blok2({ jam_mulai: '04:30:00', jam_selesai: '05:30:00' })], [{ ...g2, jam_mulai: '06:00:00', jam_selesai: '07:00:00' }]));
+    assert.deepEqual(sesudah.map((b) => b.kunci), ['b', 'ganti-gb']);
+    assert.equal(sesudah[0].jadwalIds.length, 2);
+    assert.equal(rentangJam(sesudah[0]), '04.30 sampai 05.30');
+    // Penggantian di sesi milik kelompok lain: tidak dipecah.
+    const lain = susun(dasbor([blok2({ penggantian: ganti({ kelompok_id: 'gq' }) })], [g2]));
+    assert.deepEqual(lain.map((b) => b.kunci), ['b', 'ganti-gb']);
+    // Kelompok tanpa jadwal_ids tidak pernah memecah blok.
+    const tanpaId = susun(dasbor([blok2()], [{ ...g2, jadwal_ids: undefined }]));
+    assert.deepEqual(tanpaId.map((b) => b.kunci), ['b', 'ganti-gb']);
+    assert.doesNotThrow(() => susun(dasbor([blok2()], [{ ...g2, jadwal_ids: [] }, null, {}])));
+    // Entri aktif lain tanpa jadwal_ids yang jamnya menyentuh blok: jam sisa mungkin sudah dipegangnya, jadi tidak dipecah.
+    const tanpaJam = grup('gz', undefined, '04:30:00', '05:00:00', 'Z');
+    assert.deepEqual(susun(dasbor([blok2()], [g2, tanpaJam])).map((b) => b.kunci), ['b', 'ganti-gb', 'ganti-gz']);
+    assert.deepEqual(susun(dasbor([blok2()], [g2, { ...tanpaJam, jam_mulai: null }])).map((b) => b.kunci), ['b', 'ganti-gb', 'ganti-gz']);
+    // Jam terbalik atau rentang tak sah pada entri tanpa jadwal_ids dianggap menyentuh (konservatif).
+    [{ ...tanpaJam, jam_mulai: '10:00:00', jam_selesai: '09:00:00' }, { ...tanpaJam, jam_mulai: '10:00:00', jam_selesai: '10:00:00' }].forEach((e) => {
+      assert.deepEqual(susun(dasbor([blok2()], [g2, e])).map((b) => b.kunci), ['b', 'ganti-gb', 'ganti-gz']);
+    });
+    // Entri tanpa jadwal_ids yang jauh dari blok, dibatalkan, atau tanpa kelompok_id tidak menghalangi pemecahan.
+    const jauh = { ...tanpaJam, jam_mulai: '10:00:00', jam_selesai: '11:00:00' };
+    [jauh, { ...tanpaJam, status: 'DIBATALKAN' }, { ...tanpaJam, kelompok_id: undefined }].forEach((e) => {
+      assert.deepEqual(susun(dasbor([blok2()], [g2, e])).slice(0, 2).map((b) => b.kunci), ['b#sisa', 'b#gb']);
+    });
+  });
+
+  it('jam kelompok yang tertukar terhadap urutan jadwal_ids: dua kelompok kembali ke perilaku lama', () => {
+    const blok4 = (lain = {}) => sesi({
+      kelompok_kunci: 'd', jadwal_ids: ['k1', 'k2', 'k3', 'k4'], jam_mulai: '07:00:00', jam_selesai: '11:00:00', kebutuhan: 'IZIN', ...lain,
+    });
+    const s1 = grup('g1', ['k1'], '09:00:00', '10:00:00', 'A');
+    const s2 = grup('g2', ['k3'], '07:00:00', '08:00:00', 'B');
+    // Urutan yang cocok tetap dipecah: kelompok pada k1 dan k3 dengan jam menurut urutan.
+    const cocok = susun(dasbor([blok4()], [{ ...s1, jam_mulai: '07:00:00', jam_selesai: '08:00:00' }, { ...s2, jam_mulai: '09:00:00', jam_selesai: '10:00:00' }]));
+    assert.deepEqual(cocok.map((b) => [b.kunci, b.jadwalIds]), [['d#g1', ['k1']], ['d#sisa-1', ['k2']], ['d#g2', ['k3']], ['d#sisa-2', ['k4']]]);
+    // Tertukar: k1 berjam 09.00 dan k3 berjam 07.00, jadi urutan jadwal_ids tidak dapat dipercaya.
+    assert.deepEqual(susun(dasbor([blok4()], [s1, s2])).map((b) => b.kunci), ['d', 'ganti-g1', 'ganti-g2']);
+    // Blok tiga jam terbalik dengan dua kelompok di ujung.
+    const terbalik = blok3({ jadwal_ids: ['k3', 'k2', 'k1'] });
+    const awal = grup('gw', ['k1'], '07:00:00', '08:00:00', 'W');
+    const akhir = grup('gz', ['k3'], '09:00:00', '09:55:00', 'Z');
+    assert.deepEqual(susun(dasbor([terbalik], [awal, akhir])).map((b) => b.kunci), ['c', 'ganti-gw', 'ganti-gz']);
+  });
+
+  it('jadwal_ids sesi dengan id ganda: tidak dipecah, id ganda tidak terbawa ke baris sisa', () => {
+    const baris = susun(dasbor([blok2({ jadwal_ids: ['j1', 'j1', 'j2'] })], [g2]));
+    assert.deepEqual(baris.map((b) => b.kunci), ['b', 'ganti-gb']);
+    assert.equal(baris.some((b) => new Set(b.jadwalIds).size !== b.jadwalIds.length && b.kunci !== 'b'), false);
+    assert.deepEqual(baris[0].jadwalIds, ['j1', 'j1', 'j2']);
+  });
+
+  it('entri aktif lain yang beririsan sebagian dengan jam blok: jam sisa mungkin sudah dipegangnya, tidak dipecah', () => {
+    const silang = grup('gy', ['j1', 'jx'], '04:30:00', '05:00:00', 'Rina');
+    const sendiri = (lain) => blok2({ penggantian: ganti({ kelompok_id: 'gb' }), ...lain });
+    // Satu kelompok sebagian ditambah entri silang: tidak dipecah, kedua entri tetap tampil.
+    assert.deepEqual(susun(dasbor([sendiri()], [g2, silang])).map((b) => b.kunci), ['b', 'ganti-gy']);
+    assert.equal(susun(dasbor([sendiri()], [g2, silang]))[0].penggantian.kelompok_id, 'gb');
+    // Dua kelompok yang menyisakan jam, ditambah entri silang: kembali ke perilaku lama tanpa baris sisa palsu.
+    const sesi3 = blok3({ penggantian: ganti({ kelompok_id: 'gw' }) });
+    const gw = grup('gw', ['k1'], '07:00:00', '07:55:00', 'W');
+    const gz = grup('gz', ['k2'], '07:55:00', '08:55:00', 'Z');
+    const silang3 = grup('gy', ['k3', 'kx'], '08:55:00', '09:55:00', 'Y');
+    assert.deepEqual(susun(dasbor([sesi3], [gw, gz])).map((b) => b.kunci), ['c#gw', 'c#gz', 'c#sisa']);
+    assert.deepEqual(susun(dasbor([sesi3], [gw, gz, silang3])).map((b) => b.kunci), ['c', 'ganti-gz', 'ganti-gy']);
+    // Entri silang yang dibatalkan, atau yang sama sekali tidak beririsan, tidak menghalangi pemecahan.
+    [{ ...silang, status: 'DIBATALKAN' }, grup('gq', ['jx', 'jy'], '04:30:00', '05:00:00', 'Q')].forEach((e) => {
+      assert.deepEqual(susun(dasbor([blok2()], [g2, e])).slice(0, 2).map((b) => b.kunci), ['b#sisa', 'b#gb']);
+    });
+  });
+
+  it('kelompok harus memegang jam yang berurutan di jadwal_ids sesi', () => {
+    // ['k1','k3'] melompati k2: tidak dipecah.
+    const loncat = grup('ga', ['k1', 'k3'], '07:00:00', '09:00:00', 'L');
+    assert.deepEqual(susun(dasbor([blok3()], [loncat])).map((b) => b.kunci), ['c', 'ganti-ga']);
+    // ['k2','k3'] berurutan: dipecah.
+    const urut = grup('gb', ['k2', 'k3'], '07:55:00', '09:55:00', 'U');
+    assert.deepEqual(susun(dasbor([blok3()], [urut])).map((b) => b.kunci), ['c#sisa', 'c#gb']);
+  });
+
+  it('angka ringkasan tetap apa adanya dari server', () => {
+    const d = dasbor([blok2()], [g2], { butuh_pengganti: 2, sudah_ditugaskan: 1, belum_ditangani: 1, terisi: 0 });
+    assert.equal(susun(d).length, 2);
+    assert.deepEqual(['butuh_pengganti', 'sudah_ditugaskan', 'belum_ditangani', 'terisi'].map((k) => angkaRingkasan(d, k)), [2, 1, 1, 0]);
   });
 });
