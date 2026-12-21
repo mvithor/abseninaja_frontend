@@ -58,12 +58,31 @@ describe('pemisahan Hadir (tepat waktu) dan Terlambat', () => {
     assert.deepEqual(pemisahanHadir(gerbang), { tepatWaktu: 17, terlambat: 3 });
   });
 
-  it('invarian pada fixture: hadirTepatWaktu + terlambat = hadir, dan + belumTercatat = kesempatan', () => {
-    const fixture = gerbangDipisah();
-    assert.equal(fixture.hadirTepatWaktu + fixture.terlambat, fixture.hadir);
-    assert.equal(fixture.hadirTepatWaktu + fixture.terlambat + fixture.belumTercatat, fixture.kesempatan);
-    const { tepatWaktu, terlambat } = pemisahanHadir(dipisah().gerbang);
-    assert.equal(tepatWaktu + terlambat, dipisah().gerbang.hadir);
+  it('invarian dari hasil pemisahanHadir: tepat waktu + terlambat = hadir, dan + belum tercatat = kesempatan', () => {
+    const { gerbang } = dipisah();
+    const { tepatWaktu, terlambat } = pemisahanHadir(gerbang);
+    assert.equal(tepatWaktu + terlambat, gerbang.hadir);
+    assert.equal(tepatWaktu + terlambat + gerbangDipisah().belumTercatat, gerbang.kesempatan);
+    assert.equal(pemisahanHadir({ ...gerbang, hadir: gerbang.hadir + 1 }), null);
+    assert.equal(pemisahanHadir({ ...gerbang, hadirTepatWaktu: tepatWaktu - 1 }), null);
+  });
+
+  it('hadir null, tidak ada, bukan angka, atau NaN: kembali ke tata letak lama walau 17 tepat waktu dan 3 terlambat', () => {
+    [null, undefined, '20', NaN, Infinity, {}].forEach((nilai) => {
+      const { gerbang } = dipisah({ hadir: nilai });
+      assert.equal(gerbang.hadir, null, String(nilai));
+      assert.equal(pemisahanHadir(gerbang), null, String(nilai));
+      assert.equal(pemisahanHadir({ hadirTepatWaktu: 17, terlambat: 3, hadir: nilai }), null, `mentah ${String(nilai)}`);
+    });
+    const tanpaKunci = gerbangDipisah();
+    delete tanpaKunci.hadir;
+    assert.equal(pemisahanHadir(tanpaKunci), null);
+  });
+
+  it('hadirTepatWaktu 0 dengan terlambat di atas 0 tetap dipisah (semua yang hadir terlambat)', () => {
+    const { gerbang } = dipisah({ hadirTepatWaktu: 0, terlambat: 3, hadir: 3 });
+    assert.equal(gerbang.hadirTepatWaktu, 0);
+    assert.deepEqual(pemisahanHadir(gerbang), { tepatWaktu: 0, terlambat: 3 });
   });
 
   it('server lama tanpa kunci: terlambat null dan tata letak lama (pemisahan null)', () => {
@@ -104,6 +123,11 @@ describe('pemisahan Hadir (tepat waktu) dan Terlambat', () => {
       assert.equal(dipisah({}, { definisi: { keteranganPersen: nilai } }).gerbang.keteranganPersen, KETERANGAN_PERSEN_CADANGAN);
     });
     assert.equal(dipisah({}, { definisi: null }).gerbang.keteranganPersen, KETERANGAN_PERSEN_CADANGAN);
+  });
+
+  it('keterangan berisi tag HTML dibawa apa adanya sebagai teks (React yang meloloskannya), kata lama tetap menjadi murid', () => {
+    const { gerbang } = dipisah({}, { definisi: { keteranganPersen: '<b>Persen</b> siswa & Siswa hadir.' } });
+    assert.equal(gerbang.keteranganPersen, '<b>Persen</b> murid & Murid hadir.');
   });
 
   it('kunci yang tidak punya tempat tampil (pekan, kelas, tingkat, harian) tidak dipetakan', () => {

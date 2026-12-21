@@ -79,6 +79,34 @@ describe('tile Gerbang pada kartu ringkasan', () => {
     assert.ok(html.includes('20 hadir dari 20 kesempatan, 1 murid') && !html.includes('Terlambat'));
   });
 
+  it('hadir null, tidak ada, bukan angka, atau NaN: tata letak lama walau 17 tepat waktu dan 3 terlambat', () => {
+    [null, undefined, '20', NaN].forEach((nilai) => {
+      const html = tampil({ ...PISAH, hadir: nilai });
+      assert.ok(html.includes('- hadir dari 20 kesempatan, 1 murid'), `${String(nilai)}: ${html}`);
+      assert.ok(!html.includes('tepat waktu') && !html.includes('<span class="l">Terlambat</span>'), String(nilai));
+    });
+    const tanpaKunci = jawaban(PISAH);
+    delete tanpaKunci.gerbang.hadir;
+    const html = m.tampilkan(susunRingkasan(tanpaKunci));
+    assert.ok(!html.includes('tepat waktu') && !html.includes('<span class="l">Terlambat</span>'));
+  });
+
+  it('0 hadir tepat waktu dengan 3 terlambat: kalimat dan kartu Terlambat tampil', () => {
+    const html = tampil({ hadirTepatWaktu: 0, terlambat: 3, hadir: 3, persen: 15 });
+    assert.ok(html.includes('0 hadir tepat waktu, 3 terlambat, dari 20 kesempatan, 1 murid'), html);
+    assert.ok(html.includes('<span class="l">Terlambat</span><b>3</b>'));
+  });
+
+  it('persen 0 tetap persen (tile terpisah, 0%), persen null berarti belum ada pemindaian (kalimat lama)', () => {
+    const nol = tampil({ hadirTepatWaktu: 0, terlambat: 0, hadir: 0, persen: 0 });
+    assert.ok(nol.includes('<b>0<i class="lb-u">%</i></b>'), nol);
+    assert.ok(nol.includes('0 hadir tepat waktu, 0 terlambat, dari 20 kesempatan, 1 murid'));
+    assert.ok(nol.includes('<span class="l">Terlambat</span><b>0</b>'));
+    const kosong = tampil({ hadirTepatWaktu: 0, terlambat: 3, hadir: 3, persen: null });
+    assert.ok(kosong.includes('Belum ada pemindaian di gerbang.'));
+    assert.ok(!kosong.includes('tepat waktu') && !kosong.includes('<span class="l">Terlambat</span>'));
+  });
+
   it('terlambat 0: kartu Terlambat tampil 0, bukan "-"', () => {
     const html = tampil({ hadirTepatWaktu: 20, terlambat: 0, belumTercatat: 0 });
     assert.ok(html.includes('<span class="l">Terlambat</span><b>0</b>'), html);
@@ -94,6 +122,12 @@ describe('tile Gerbang pada kartu ringkasan', () => {
     const html = tampil({ ...PISAH, hadirTepatWaktu: 0, terlambat: 0, hadir: 0, kesempatan: 0, persen: null });
     assert.ok(html.includes('Belum ada pemindaian di gerbang.'));
     assert.ok(!html.includes('<span class="l">Terlambat</span>'));
+  });
+
+  it('keterangan berisi tag HTML ter-escape pada keluaran, dan kata siswa menjadi murid', () => {
+    const html = tampil(PISAH, { definisi: { keteranganPersen: '<b>Persen</b> siswa hadir <script>x</script>.' } });
+    assert.ok(html.includes('&lt;b&gt;Persen&lt;/b&gt; murid hadir &lt;script&gt;x&lt;/script&gt;.'), html);
+    assert.ok(!html.includes('<script>') && !html.includes('<b>Persen</b>'));
   });
 
   it('keterangan dari server dipakai pada kartu Terlambat', () => {
