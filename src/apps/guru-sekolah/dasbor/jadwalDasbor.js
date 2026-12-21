@@ -2,7 +2,7 @@
 // dipakai). Kontrak: operasional.MD backend bagian 69.
 import { adalahYMD } from '../../agenda-akademik/aturanAgenda.js';
 import { jamBlok } from '../isi-absensi/aturanJam.js';
-import { digantikan, gantiBlok, ringkasGanti } from '../piket/keteranganGanti.js';
+import { bisaIsiJam, blokJamSah, digantikan, gantiBlok, jamSahBlok, ringkasGanti } from '../piket/keteranganGanti.js';
 import { titikJam } from './presensiDasbor.js';
 import { tanggalPanjang, tanggalSingkat } from './ringkasDasbor.js';
 
@@ -49,12 +49,10 @@ const TAG_DIGANTIKAN = Object.freeze({ nada: null, ikon: 'users', teks: 'Diganti
 /** Server yang punya rute isian (bagian 71) juga mengirim `jadwal_ids` pada tiap blok. */
 export const bolehIsiBlok = (b) => KEADAAN_BISA_ISI.includes(b?.keadaan) && !b.izin_guru;
 
-/** Teks tombol menurut 71.4; `null` = tanpa tombol. Keadaan hanya dari server. */
-const aksiBlok = (b) => {
-  // Guru yang digantikan hanya melihat yang sudah tersimpan.
-  if (digantikan(b.penggantian)) {
-    return b.absensi_sudah_diisi || b.jurnal_sudah_diisi || jamBlok(b)?.some((j) => j.absensi || j.jurnalId) ? 'Lihat isian' : null;
-  }
+const adaIsian = (b) => Boolean(b.absensi_sudah_diisi || b.jurnal_sudah_diisi || jamBlok(b)?.some((j) => j.absensi || j.jurnalId));
+
+/** Teks tombol blok yang tidak digantikan (atau yang sudah dipersempit ke jam sah); `null` = tanpa tombol. */
+const aksiBiasa = (b) => {
   // Tanda terisi blok bernilai benar bila satu jam saja berisi; jam yang kosong tidak boleh tersembunyi di baliknya.
   const jam = b.izin_guru ? null : jamBlok(b);
   if (jam?.some((j) => j.absensi) && jam.some((j) => !j.absensi && j.bisaAbsensi)) return 'Lengkapi absensi';
@@ -66,6 +64,36 @@ const aksiBlok = (b) => {
   return 'Ubah isian';
 };
 
+// Keadaan blok yang dipersempit ke jam sah mengikuti `jam[]` jam sah: blok yang keadaannya ditentukan jam yang digantikan
+// tidak boleh membuka tombol bagi jam sah yang tidak dapat diisi, dan sebaliknya jam sah yang boleh diisi tidak tertutup
+// oleh keadaan "selesai" atau "tertutup" milik blok penuh.
+const keadaanJamSah = (b) => {
+  if (b.izin_guru) return b.keadaan;
+  if (b.jam.some(bisaIsiJam)) return ['selesai', 'tertutup'].includes(b.keadaan) ? 'dapat_diisi' : b.keadaan;
+  return KEADAAN_BISA_ISI.includes(b.keadaan) ? 'tertutup' : b.keadaan;
+};
+
+/**
+ * Blok yang dipakai layar isi dan tombol dasbor. Blok sebagian jam digantikan dipersempit ke jam sah bila masih ada yang
+ * dapat dikerjakan (isi, lengkapi, atau ubah); selain itu, dan pada blok yang seluruhnya digantikan atau datanya
+ * meragukan, blok apa adanya: seluruh blok hanya baca.
+ */
+export const blokSesi = (b) => {
+  const sempit = blokJamSah(b);
+  if (sempit === b) return b;
+  const kini = { ...sempit, keadaan: keadaanJamSah(sempit) };
+  return aksiBiasa(kini) ? kini : b;
+};
+
+/** Teks tombol menurut 71.4; `null` = tanpa tombol. Keadaan hanya dari server. */
+const aksiBlok = (b) => {
+  const s = blokSesi(b);
+  if (s !== b) return aksiBiasa(s);
+  // Guru yang digantikan hanya melihat yang sudah tersimpan.
+  if (digantikan(b.penggantian)) return adaIsian(b) ? 'Lihat isian' : null;
+  return aksiBiasa(b);
+};
+
 export const susunJadwal = (isi, hariIni) => {
   const baris = (isi?.data ?? []).map((b) => ({
     id: b.id,
@@ -75,7 +103,7 @@ export const susunJadwal = (isi, hariIni) => {
     absensi: jamBlok(b)?.some((j) => j.absensi) && jamBlok(b).some((j) => !j.absensi)
       ? 'Absensi kelas baru sebagian diisi'
       : `Absensi kelas ${b.absensi_sudah_diisi ? 'sudah' : 'belum'} diisi`,
-    tag: digantikan(b.penggantian) ? TAG_DIGANTIKAN : TAG[b.keadaan] ?? null,
+    tag: digantikan(b.penggantian) && !jamSahBlok(b).sebagian ? TAG_DIGANTIKAN : TAG[b.keadaan] ?? null,
     ...(b.penggantian ? { ganti: ringkasGanti(gantiBlok(b), b.jadwal_ids) } : {}),
     // Server lama (tanpa rute isian): tombol tetap ada dan hanya memunculkan keterangan.
     ...(Array.isArray(b.jadwal_ids)

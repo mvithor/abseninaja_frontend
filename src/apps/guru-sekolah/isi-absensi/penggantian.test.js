@@ -377,13 +377,16 @@ describe('pilihan jurnal tidak diminta saat digantikan', () => {
 });
 
 // PB6 temuan 2: 409 BLOK_BERUBAH yang disebabkan penggantian sebagian jam di konteks lain.
-describe('409 BLOK_BERUBAH yang berujung digantikan', () => {
+describe('409 BLOK_BERUBAH yang berujung digantikan seluruhnya', () => {
   const BERUBAH = (ids) => galat(409, {
     kode: 'BLOK_BERUBAH', jadwal_ids: ids, message: 'Susunan jam blok ini berubah sejak jadwal dimuat. Tidak ada yang disimpan; muat ulang jadwal.',
   });
-  // Jam 2 digantikan, jam 1 tidak: jadwal yang dimuat ulang menyebut penggantian pada blok.
-  const sebagian = { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK, jadwal_ids: ['j2'] };
-  const jamSebagian = [jamKe(1), jamKe(2, { bisa_diisi: false, penggantian: { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK } })];
+  // Kedua jam digantikan: tidak ada jam sah tersisa, jadi sesudah jadwal dimuat ulang seluruh blok hanya baca (perilaku PB6).
+  // Dahulu uji ini memakai jam 2 saja yang digantikan; sejak perbaikan B2 jam 1 yang sah dapat diisi, dan kasus itu diuji
+  // di sebagianJam.test.js.
+  const jamGanti = (n, lain = {}) => jamKe(n, { bisa_diisi: false, penggantian: { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK }, ...lain });
+  const sebagian = { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK, jadwal_ids: ['j1', 'j2'] };
+  const jamSebagian = [jamGanti(1), jamGanti(2)];
   const sesudahGanti = (lain = {}) => blok({ keadaan: 'tertutup', penggantian: sebagian, jam: jamSebagian, ...lain });
 
   it('absensi: isian belum tersimpan dibuang, hanya baca, pesan tanpa ajakan menyimpan lagi, tidak ada tulisan', async () => {
@@ -464,7 +467,7 @@ describe('409 BLOK_BERUBAH yang berujung digantikan', () => {
     await r.jalankan(() => r.j().simpan());
     assert.equal(r.muat.length, 1);
     assert.match(r.j().hasil.pesan, /periksa jamnya lalu simpan lagi/);
-    r.ganti({ blok: terisi({ keadaan: 'tertutup', penggantian: sebagian, jam: [jamKe(1, { absensi_sudah_diisi: true }), jamKe(2, { absensi_sudah_diisi: true, bisa_diisi: false, penggantian: { peran: 'DIGANTIKAN', kelompok_id: 'g2', pihak_lain: PIHAK } })] }) });
+    r.ganti({ blok: terisi({ keadaan: 'tertutup', penggantian: sebagian, jam: [jamGanti(1, { absensi_sudah_diisi: true }), jamGanti(2, { absensi_sudah_diisi: true })] }) });
     await r.tunggu();
     assert.ok(r.j().bacaSaja);
     assert.equal(r.j().isi.materi, 'Ketikan baru', 'ketikan tidak hilang');

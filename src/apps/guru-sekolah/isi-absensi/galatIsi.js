@@ -21,6 +21,13 @@ export const PESAN_BLOK_DIGANTIKAN = {
   jurnal: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Isian yang sudah diketik tetap tampil, tetapi tidak dapat dikirim karena sesi ini kini hanya dapat dilihat.',
 };
 
+// Blok sebagian jam digantikan: sesudah jadwal dimuat ulang masih ada jam yang sah diisi. Isian yang belum tersimpan dibuang
+// dan formulir kini hanya untuk jam itu; pesannya tidak mengajak menyimpan lagi seolah isian lama masih berlaku.
+export const PESAN_BLOK_SEBAGIAN = {
+  absensi: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Pilihan yang belum tersimpan dibuang; formulir kini hanya untuk jam yang masih dapat diisi.',
+  jurnal: 'Susunan jam blok ini berubah karena sebagian jam digantikan. Tidak ada yang disimpan. Isian yang belum tersimpan dibuang; formulir kini hanya untuk jam yang masih dapat diisi.',
+};
+
 // Penulisan pada jadwal semester lain memakai awalan pesan yang sama dengan jadwal yang hilang; pembacaannya tetap boleh.
 // Teks dipakai bila server belum mengirim kodenya.
 const diLuarSemester = (data) => data?.kode === 'JADWAL_BUKAN_SEMESTER_AKTIF'

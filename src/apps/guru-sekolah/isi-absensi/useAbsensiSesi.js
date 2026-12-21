@@ -10,7 +10,7 @@ import {
   rencanaUbah, ringkasan, saringEntri, saringJam, saringPengecualian, selisihServer, susunBeda, susunBlok, susunSisaBeda,
 } from './aturanAbsensi.js';
 import { alasanTanpaIsiBaru, jamBlok } from './aturanJam.js';
-import { PESAN_BLOK_DIGANTIKAN, absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
+import { PESAN_BLOK_DIGANTIKAN, PESAN_BLOK_SEBAGIAN, absensiTanpaAkses, raguAkses, uraiGalat } from './galatIsi.js';
 import { kirimBaru, muatBlok, muatDaftarJam, simpanUbah } from './kirimAbsensi.js';
 import { alasanDigantikan, gantiDariDaftar, gantiDariMeta, teksGanti } from '../piket/keteranganGanti.js';
 
@@ -37,6 +37,9 @@ const useAbsensiSesi = ({
   kunciGanti = '', onDigantikan = DIAM,
 }) => {
   const klien = useQueryClient();
+  // Guru asal pada blok sebagian jam digantikan: blok sudah dipersempit ke jam sah, dan kiriman tidak membawa `jadwal_ids`
+  // blok (server menjawab 409 BLOK_BERUBAH bila memuat id seluruh blok).
+  const blokSebagian = Boolean(blok.gantiSebagian);
   const [mode, setMode] = useState(modeAwal);
   const [draf, setDraf] = useState({});
   const [kecuali, setKecuali] = useState({});
@@ -81,9 +84,12 @@ const useAbsensiSesi = ({
       // Roster jam yang akan ditulis: status jam lain yang sudah berisi tidak ikut terpilih di jam kosong.
       const kosong = jamBlok(blok)?.find((j) => !j.absensi && j.bisaAbsensi)?.id ?? jamLengkapi?.[0];
       const isi = await api.roster(kosong ?? blok.id, tanggal, konfig);
+      // Blok sebagian: himpunan jam dari roster, dipersempit ke jam sah yang dikenal layar.
+      const idRoster = isi?.meta?.block_ids;
+      const sahRoster = blokSebagian && Array.isArray(idRoster) ? idRoster.filter((id) => blok.jadwal_ids.includes(id)) : idRoster;
       return {
         murid: muridRoster(isi?.data),
-        jamIds: isi?.meta?.block_ids ?? [blok.id],
+        jamIds: sahRoster?.length ? sahRoster : [blok.id],
         tanggal: isi?.meta?.tanggal ?? tanggal,
         ditahan: Boolean(isi?.meta?.blocked_by_status),
         penggantian: gantiDariMeta(isi?.meta),
@@ -182,6 +188,15 @@ const useAbsensiSesi = ({
     if (blokBerubahHasil) setHasil({ jenis: 'galat', pesan: PESAN_BLOK_DIGANTIKAN.absensi });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alasanGanti, adaIsian, blokBerubahHasil]);
+  // Blok sebagian: 409 BLOK_BERUBAH atau SESI_DIGANTIKAN, dan sesudah jadwal dimuat ulang masih ada jam sah (bukan lagi
+  // terkunci). Isian yang belum tersimpan dibuang dan pesannya netral; kiriman berikutnya baru dan tanpa `jadwal_ids` blok.
+  const perubahanBlok = Boolean(hasil?.blokBerubah || hasil?.digantikan);
+  useEffect(() => {
+    if (!blokSebagian || !perubahanBlok || alasanGanti) return;
+    bersihkan();
+    setJamPilih(null);
+    setHasil({ jenis: 'galat', pesan: PESAN_BLOK_SEBAGIAN.absensi });
+  }, [blokSebagian, perubahanBlok, alasanGanti]);
   const pesanTersimpan = () => (jamPilih ? `Absensi jam ke ${keJam(jamPilih)} tersimpan.` : 'Absensi tersimpan.');
   const galatKirim = (pesan, lain) => setHasil({ jenis: 'galat', pesan, ...lain });
   const catatJam = (diterima, ditolak) => {
@@ -262,7 +277,7 @@ const useAbsensiSesi = ({
       onDigantikan(g.pesan);
       onBlokBerubah();
       await muatUlangDigantikan();
-      galatKirim(`${sebagian}${g.pesan}`);
+      galatKirim(`${sebagian}${g.pesan}`, { digantikan: true });
       return;
     }
     if (mode === 'ubah' && (ragu || g.jenis === 'usang' || galat?.sebagian || galat?.response?.data?.summary?.locked)) {
@@ -319,7 +334,7 @@ const useAbsensiSesi = ({
     sasaranPertamaRef.current = sasaran;
     const r = await kirimBaru({
       api, jadwalId: blok.id, tanggal: data.data.tanggal, entri, jamIds: sasaran, kecuali, konfig,
-      jadwalIds: jamIds.filter((id) => blok.jadwal_ids?.includes(id)),
+      jadwalIds: blokSebagian ? null : jamIds.filter((id) => blok.jadwal_ids?.includes(id)),
       // Kiriman blok hanya bila sasarannya memang blok jam pertama; selain itu per jam.
       utuh: !jamPilih && sasaran.includes(blok.id) && sasaran.length === jamIds.length,
     });
@@ -373,7 +388,7 @@ const useAbsensiSesi = ({
       onDigantikan(teksGanti(r.penggantian, blok.jadwal_ids));
       onBlokBerubah();
       await muatUlangDigantikan();
-      galatKirim('Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.');
+      galatKirim('Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.', { digantikan: true });
       return;
     }
     if (r.jenis === 'selisih') {
