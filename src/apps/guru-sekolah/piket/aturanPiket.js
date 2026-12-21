@@ -70,7 +70,15 @@ const aktifAtas = (e) => e.status !== 'DIBATALKAN';
 const tanpaJadwalMenyentuh = (s, entri) => {
   if (!entri.kelompok_id || !aktifAtas(entri) || (Array.isArray(entri.jadwal_ids) && entri.jadwal_ids.length > 0)) return false;
   const [m, a, awal, akhir] = [menit(entri.jam_mulai), menit(entri.jam_selesai), menit(s.jam_mulai), menit(s.jam_selesai)];
-  return ![m, a, awal, akhir].every(Number.isFinite) || (m < akhir && a > awal);
+  // Jam terbalik atau rentang tak sah (akhir tidak sesudah awal) juga dianggap menyentuh: lebih aman tidak memecah.
+  return ![m, a, awal, akhir].every(Number.isFinite) || a <= m || akhir <= awal || (m < akhir && a > awal);
+};
+// Entri aktif (dengan kelompok_id) yang `jadwal_ids`-nya beririsan dengan jam sesi tetapi tidak seluruhnya termasuk sesi itu:
+// ia memegang jam sesi yang tidak ikut dihitung sebagai kelompok, jadi jam "sisa" mungkin sebenarnya sudah dipegangnya.
+const beririsanTakTercakup = (s, entri) => {
+  if (!entri.kelompok_id || !aktifAtas(entri) || !Array.isArray(entri.jadwal_ids) || entri.jadwal_ids.length === 0) return false;
+  const jamSesi = s.jadwal_ids ?? [];
+  return entri.jadwal_ids.some((id) => jamSesi.includes(id)) && !kelompokDalamSesi(s, entri);
 };
 function kelompokDalamSesi(s, entri) {
   if (!entri.kelompok_id || !aktifAtas(entri)) return false;
@@ -81,14 +89,26 @@ function kelompokDalamSesi(s, entri) {
 // Sesi dua jam atau lebih yang dipegang beberapa kelompok pengganti, atau satu kelompok yang hanya memegang sebagian jam,
 // dipecah satu baris per kelompok, urut menurut jam, dengan jam dan nama pengganti masing-masing. Jam yang belum punya
 // pengganti menjadi satu baris sendiri per deret jam berurutan. Null bila tidak dapat
-// dipecah dengan pasti (jam tumpang tindih atau tidak terbaca, id jam dipegang dua kelompok, atau sisa jamnya ambigu).
-function pecahSesi(s, kelompok, kunci, kebutuhan) {
+// dipecah dengan pasti (jam tumpang tindih, tidak terbaca, atau di luar batas sesi; id jam ganda atau dipegang dua kelompok;
+// jam kelompok tidak berurutan; sisa jamnya ambigu; atau entri lain yang beririsan memegang jam sesi).
+// `ragu` benar bila ada entri aktif lain yang beririsan dengan jam sesi tetapi tidak tercakup sebagai kelompok.
+function pecahSesi(s, kelompok, kunci, kebutuhan, ragu = false) {
   const terurut = [...kelompok].sort((x, y) => menit(x.jam_mulai) - menit(y.jam_mulai));
   const rentang = terurut.map((g) => [menit(g.jam_mulai), menit(g.jam_selesai)]);
   const awal = menit(s.jam_mulai);
   const akhir = menit(s.jam_selesai);
   if (![awal, akhir, ...rentang.flat()].every(Number.isFinite)) return null;
   if (rentang.some(([m, a], i) => a <= m || (i > 0 && m < rentang[i - 1][1]))) return null;
+  // Jam kelompok harus berada di dalam jam sesi; kalau tidak, baris sisa akan memuat rentang waktu yang salah.
+  if (rentang.some(([m, a]) => m < awal || a > akhir)) return null;
+  const jamSesi = s.jadwal_ids ?? [];
+  if (new Set(jamSesi).size !== jamSesi.length) return null;
+  // Asumsi: urutan `jadwal_ids` sesi sama dengan urutan jam (kontrak tidak membawa jam per id, jadi tidak dapat diperiksa
+  // di klien). Pemeriksaan di bawah hanya menangkap pembalikan yang terlihat dari urutan kelompok dan celahnya.
+  const letak = (id) => jamSesi.indexOf(id);
+  const posisi = terurut.map((g) => g.jadwal_ids.map(letak));
+  // Setiap kelompok menempati jam yang berurutan tanpa celah di `jadwal_ids` sesi.
+  if (posisi.some((ps) => ps.some((n) => n < 0) || Math.max(...ps) - Math.min(...ps) + 1 !== ps.length)) return null;
   const dipegang = new Set(terurut.flatMap((g) => g.jadwal_ids));
   if (dipegang.size !== terurut.reduce((n, g) => n + g.jadwal_ids.length, 0)) return null;
   const hasil = terurut.map((g) => baris(
@@ -102,8 +122,8 @@ function pecahSesi(s, kelompok, kunci, kebutuhan) {
     kursor = Math.max(kursor, a);
   });
   if (kursor < akhir) celah.push([kursor, akhir]);
-  const jamSesi = s.jadwal_ids ?? [];
   const sisaIds = jamSesi.filter((id) => !dipegang.has(id));
+  if (sisaIds.length > 0 && ragu) return null;
   // Jam sisa tanpa celah waktu, atau celah waktu tanpa jam sisa yang jelas, tidak dapat dipetakan: biarkan perilaku lama.
   if (celah.length === 0) return sisaIds.length === 0 ? hasil : null;
   if (sisaIds.length === 0) return celah.length > 1 ? null : hasil;
@@ -116,11 +136,12 @@ function pecahSesi(s, kelompok, kunci, kebutuhan) {
     else deret.push([id]);
   });
   if (deret.length !== celah.length) return null;
-  const letak = (id) => jamSesi.indexOf(id);
-  const urutan = (butir) => butir.sort((x, y) => x[1] - y[1]).map((x) => x[0]).join('');
-  const menurutJam = urutan([...rentang.map(([m]) => ['g', m]), ...celah.map(([m]) => ['c', m])]);
+  // Urutan dibandingkan dengan identitas kelompok (indeks di `terurut`), bukan hanya jenis, supaya dua kelompok yang
+  // tertukar letaknya terdeteksi.
+  const urutan = (butir) => butir.sort((x, y) => x[1] - y[1]).map((x) => x[0]).join(',');
+  const menurutJam = urutan([...rentang.map(([m], i) => [`g${i}`, m]), ...celah.map(([m]) => ['c', m])]);
   const menurutUrutan = urutan([
-    ...terurut.map((g) => ['g', Math.min(...g.jadwal_ids.map(letak))]),
+    ...posisi.map((ps, i) => [`g${i}`, Math.min(...ps)]),
     ...deret.map((d) => ['c', letak(d[0])]),
   ]);
   if (menurutJam !== menurutUrutan) return null;
@@ -154,7 +175,7 @@ export function susunBarisPiket(dasbor) {
     const sebagian = kelompok.length === 1 && new Set(kelompok[0].jadwal_ids).size < new Set(s.jadwal_ids).size
       && !atas.some((e) => tanpaJadwalMenyentuh(s, e));
     if ((kelompok.length > 1 || sebagian) && idKelompok.size === kelompok.length && (!sendiri || idKelompok.has(sendiri.kelompok_id))) {
-      const pecah = pecahSesi(s, kelompok, kunci, kebutuhan);
+      const pecah = pecahSesi(s, kelompok, kunci, kebutuhan, atas.some((e) => beririsanTakTercakup(s, e)));
       if (pecah) {
         kelompok.forEach((e) => tercakup.add(e.kelompok_id));
         return pecah;
