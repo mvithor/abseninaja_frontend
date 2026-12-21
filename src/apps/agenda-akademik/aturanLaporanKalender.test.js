@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PERAN, PESAN_BELUM_BERJALAN, PESAN_CAKUPAN_SEKOLAH, cakupanMurid, cakupanPekan, PESAN_RENCANA, PESAN_RENTANG_LUAR, PESAN_RENTANG_PASANGAN, PESAN_RENTANG_TERBALIK, TAB,
-  formatPersen, kalimatPeringatan, labelPenggunaan, labelSemester, namaGuru, namaKelas, pekanTerpotong, pesanRentang,
+  formatPersen, hadirTepatWaktu, kalimatPeringatan, labelPenggunaan, labelSemester, namaGuru, namaKelas, pekanTerpotong, pesanRentang,
   pilihanKelas, susunPilihanSemester, susunPilihanTingkat, tabAman, tabPeran,
 } from './aturanLaporanKalender.js';
 
@@ -144,5 +144,41 @@ describe('rentang realisasi', () => {
     assert.equal(pesanRentang({ dari: '2026-07-12', sampai: '2026-08-01' }, semester), PESAN_RENTANG_LUAR);
     assert.equal(pesanRentang({ dari: '2026-08-01', sampai: '2026-12-20' }, semester), PESAN_RENTANG_LUAR);
     assert.equal(pesanRentang({ dari: '2026-07-13', sampai: '2026-12-19' }, semester), null);
+  });
+});
+
+describe('hadir tepat waktu satu baris kehadiran semester', () => {
+  it('kunci hadir_tepat_waktu dari server dipakai apa adanya, `hadir` tetap termasuk terlambat', () => {
+    const murid = { hadir: 20, hadir_tepat_waktu: 17, terlambat: 3 };
+    assert.equal(hadirTepatWaktu(murid), 17);
+    assert.equal(hadirTepatWaktu({ hadir: 5, hadir_tepat_waktu: 0, terlambat: 5 }), 0);
+  });
+
+  it('server lama tanpa kunci: diturunkan dari hadir dikurangi terlambat', () => {
+    assert.equal(hadirTepatWaktu({ hadir: 20, terlambat: 3 }), 17);
+    assert.equal(hadirTepatWaktu({ hadir: 20 }), 20, 'terlambat tidak ada dianggap nol');
+    assert.equal(hadirTepatWaktu({ hadir: 8, terlambat: null }), 8);
+  });
+
+  it('kunci bukan angka diperlakukan seperti tidak ada', () => {
+    ['17', null, undefined, NaN, Infinity, {}, true].forEach((nilai) => {
+      assert.equal(hadirTepatWaktu({ hadir: 20, hadir_tepat_waktu: nilai, terlambat: 3 }), 17, String(nilai));
+    });
+  });
+
+  it('data aneh (terlambat lebih besar dari hadir): tidak pernah negatif', () => {
+    assert.equal(hadirTepatWaktu({ hadir: 2, terlambat: 5 }), 0);
+    assert.equal(hadirTepatWaktu({ hadir: 2, hadir_tepat_waktu: -1, terlambat: 5 }), 0);
+  });
+
+  it('terlambat negatif (data rusak) tidak menaikkan hasil di atas hadir', () => {
+    assert.equal(hadirTepatWaktu({ hadir: 20, terlambat: -3 }), 20);
+  });
+
+  it('tanpa baris atau tanpa hadir yang terbaca: null, bukan nol', () => {
+    [null, undefined, 'x', 7].forEach((baris) => assert.equal(hadirTepatWaktu(baris), null));
+    assert.equal(hadirTepatWaktu({}), null);
+    assert.equal(hadirTepatWaktu({ hadir: null, terlambat: 2 }), null);
+    assert.equal(hadirTepatWaktu({ hadir: 'x', terlambat: 2 }), null);
   });
 });

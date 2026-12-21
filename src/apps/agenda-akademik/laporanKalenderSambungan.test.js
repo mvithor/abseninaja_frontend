@@ -352,7 +352,7 @@ describe('realisasi mengajar', () => {
 });
 
 const HITUNG = {
-  hari_wajib: 10, hadir: 8, terlambat: 1, izin: 1, sakit: 0, alpa: 1, lainnya: 0, tanpa_catatan: 0, persen_hadir: 80,
+  hari_wajib: 10, hadir: 8, hadir_tepat_waktu: 7, terlambat: 1, izin: 1, sakit: 0, alpa: 1, lainnya: 0, tanpa_catatan: 0, persen_hadir: 80,
 };
 const KEHADIRAN = {
   semester: {},
@@ -376,7 +376,7 @@ describe('kehadiran semester', () => {
     const r = renderDangkal(m.kehadiran.default, { peran: 'admin-sekolah', userId: 7, semesterId: null });
     let isi = isiKerangka(r.render(), KEHADIRAN);
     const kelas = tabel(isi, 'Kehadiran per kelas');
-    assert.deepEqual(sel(kelas, 0).slice(0, -1), ['VII A', 2, 10, 8, 1, 1, 0, 1, 0, 0, '80%']);
+    assert.deepEqual(sel(kelas, 0).slice(0, -1), ['VII A', 2, 10, 7, 1, 1, 0, 1, 0, 0, '80%']);
     assert.equal(kelas.props.kolom.some((k) => k.kunci === 'nama'), false);
     assert.equal(tabel(isi, 'Kehadiran per murid'), undefined);
     assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[6], 'kelas');
@@ -473,6 +473,87 @@ describe('kehadiran semester', () => {
     assert.deepEqual(h.panggilan.at(-1), {
       jalur: '/api/v1/guru/laporan/kehadiran-semester', params: { rincian: 'murid', halaman: 1, per_halaman: 25 },
     });
+  });
+
+  // Contoh pemilik: 20 hari wajib, 17 tepat waktu, 3 terlambat. Server mengirim `hadir` 20 (termasuk terlambat).
+  const MURID_A = {
+    siswa_id: 'a', nama: 'Murid A', kelas_id: 9, nama_kelas: 'VII A', hari_wajib: 20, hadir: 20, hadir_tepat_waktu: 17, terlambat: 3,
+    izin: 0, sakit: 0, alpa: 0, lainnya: 0, tanpa_catatan: 0, persen_hadir: 100,
+  };
+  const MURID_B = {
+    siswa_id: 'b', nama: 'Murid B', kelas_id: 9, nama_kelas: 'VII A', hari_wajib: 20, hadir: 15, hadir_tepat_waktu: 14, terlambat: 1,
+    izin: 2, sakit: 1, alpa: 1, lainnya: 0, tanpa_catatan: 1, persen_hadir: 75,
+  };
+  const dataMurid = (baris) => ({
+    ...KEHADIRAN,
+    total: {
+      jumlah_siswa: 2, hari_wajib: 40, hadir: 35, hadir_tepat_waktu: 31, terlambat: 4, izin: 2, sakit: 1, alpa: 1, lainnya: 0, tanpa_catatan: 1, persen_hadir: 87.5,
+    },
+    murid: { halaman: 1, per_halaman: 25, total_data: baris.length, data: baris },
+  });
+  const tampilMurid = (data) => {
+    pasang();
+    const r = renderDangkal(m.kehadiran.default, { peran: 'kepala-sekolah', userId: 7 });
+    sel(tabel(isiKerangka(r.render(), data), 'Kehadiran per kelas'), 0).at(-1).props.onClick();
+    return isiKerangka(r.render(), data);
+  };
+  const kolomMurid = (isi, i) => Object.fromEntries(tabel(isi, 'Kehadiran per murid').props.kolom.map((k, n) => [k.label, sel(tabel(isi, 'Kehadiran per murid'), i)[n]]));
+
+  it('contoh pemilik: Hadir 17 dan Terlambat 3, persen tetap dari server, dan jumlah kolom sama dengan Hari wajib', () => {
+    const isi = tampilMurid(dataMurid([MURID_A, MURID_B]));
+    const a = kolomMurid(isi, 0);
+    assert.equal(a.Hadir, 17);
+    assert.equal(a.Terlambat, 3);
+    assert.equal(a['Persen hadir'], '100%');
+    const b = kolomMurid(isi, 1);
+    [a, b].forEach((x) => {
+      const jumlah = ['Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Lainnya', 'Tanpa catatan'].reduce((t, k) => t + x[k], 0);
+      assert.equal(jumlah, x['Hari wajib'], x['Nama murid']);
+    });
+    assert.equal(b['Persen hadir'], '75%');
+  });
+
+  it('rekap kelas: Hadir dan Terlambat tidak tumpang tindih; jumlah kolom sama dengan Hari wajib', () => {
+    pasang();
+    const data = {
+      ...KEHADIRAN,
+      kelas: [{
+        kelas_id: 9, nama_kelas: 'VII A', tingkat: 'VII', jumlah_siswa: 2, hari_wajib: 40, hadir: 35, hadir_tepat_waktu: 31, terlambat: 4,
+        izin: 2, sakit: 1, alpa: 1, lainnya: 0, tanpa_catatan: 1, persen_hadir: 87.5,
+      }],
+    };
+    const kelas = tabel(isiKerangka(renderDangkal(m.kehadiran.default, { peran: 'admin-sekolah', userId: 7 }).render(), data), 'Kehadiran per kelas');
+    const baris = Object.fromEntries(kelas.props.kolom.map((k) => [k.label, k.isi(kelas.props.baris[0])]));
+    assert.equal(baris.Hadir, 31);
+    assert.equal(baris.Terlambat, 4);
+    assert.equal(baris['Persen hadir'], '87,5%');
+    assert.equal(['Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Lainnya', 'Tanpa catatan'].reduce((t, k) => t + baris[k], 0), baris['Hari wajib']);
+  });
+
+  it('server lama tanpa hadir_tepat_waktu: angka Hadir tepat waktu diturunkan dari hadir dikurangi terlambat', () => {
+    const lama = { ...MURID_A };
+    delete lama.hadir_tepat_waktu;
+    const a = kolomMurid(tampilMurid(dataMurid([lama])), 0);
+    assert.equal(a.Hadir, 17);
+    assert.equal(a.Terlambat, 3);
+  });
+
+  it('kartu total tetap memakai hadir yang termasuk terlambat, konsisten dengan persen hadir server', () => {
+    pasang();
+    const data = dataMurid([MURID_A, MURID_B]);
+    const isi = isiKerangka(renderDangkal(m.kehadiran.default, { peran: 'kepala-sekolah', userId: 7 }).render(), data);
+    const persen = semua(isi, 'AngkaRingkas')[0].props.butir.find((b) => b.label === 'Persen hadir');
+    assert.equal(persen.nilai, '87,5%');
+    assert.equal(persen.bantu, '35 dari 40 hari wajib');
+  });
+
+  it('keterangan menjelaskan Hadir tepat waktu, Terlambat terpisah, dan rumus persen hadir; tanpa kalimat lama', () => {
+    pasang();
+    const isi = isiKerangka(renderDangkal(m.kehadiran.default, { peran: 'kepala-sekolah', userId: 7 }).render(), KEHADIRAN);
+    const keterangan = semua(isi, 'Typography').map(teksPohon).find((t) => t.includes('Hari wajib adalah'));
+    assert.match(keterangan, /Hadir adalah hadir tepat waktu, sedangkan Terlambat dihitung terpisah/);
+    assert.match(keterangan, /Persen hadir = \(Hadir \+ Terlambat\) dibagi hari wajib/);
+    assert.doesNotMatch(keterangan, /termasuk terlambat|Anda|—/);
   });
 
   it('keterangan sementara, hari wajib, dan murid yang masuk atau keluar di tengah semester tampil', () => {

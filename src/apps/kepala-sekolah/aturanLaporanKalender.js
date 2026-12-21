@@ -9,7 +9,7 @@
 // - Mesin kalender tidak membaca jam perangkat.
 
 import { NAMA_BULAN } from '../agenda-akademik/aturanAgenda.js';
-import { kalimatPeringatan, labelSemester } from '../agenda-akademik/aturanLaporanKalender.js';
+import { hadirTepatWaktu, kalimatPeringatan, labelSemester } from '../agenda-akademik/aturanLaporanKalender.js';
 
 export { PESAN_CAKUPAN_SEKOLAH } from '../agenda-akademik/aturanLaporanKalender.js';
 
@@ -415,7 +415,6 @@ export const saringBarisGuru = (baris, { q, rendah, tanpaGuru = false }) => {
 export const jumlahBarisRendah = (baris) => baris.filter((b) => b.persen !== null && b.persen < AMBANG_RENDAH).length;
 
 export const susunBarisKelas = (kelas) => (Array.isArray(kelas) ? kelas : []).filter(adalahObjek).map((k) => {
-  const hadir = angka(k.hadir) ?? 0;
   const terlambat = angka(k.terlambat) ?? 0;
   return {
     id: angka(k.kelas_id),
@@ -423,13 +422,14 @@ export const susunBarisKelas = (kelas) => (Array.isArray(kelas) ? kelas : []).fi
     murid: angka(k.jumlah_siswa),
     hariWajib: angka(k.hari_wajib),
     hadir: angka(k.hadir),
+    hadirTepatWaktu: hadirTepatWaktu(k),
     terlambat: angka(k.terlambat),
     izin: angka(k.izin),
     sakit: angka(k.sakit),
     alpa: angka(k.alpa),
     persen: angka(k.persen_hadir),
     tumpuk: {
-      hadir: Math.max(0, hadir - terlambat), terlambat, izin: angka(k.izin) ?? 0, sakit: angka(k.sakit) ?? 0, alpa: angka(k.alpa) ?? 0,
+      hadir: hadirTepatWaktu(k) ?? 0, terlambat, izin: angka(k.izin) ?? 0, sakit: angka(k.sakit) ?? 0, alpa: angka(k.alpa) ?? 0,
     },
   };
 });
@@ -440,6 +440,7 @@ export const susunBarisMurid = (data) => (Array.isArray(data) ? data : []).filte
   kelas: m.nama_kelas || 'Tanpa kelas',
   hariWajib: angka(m.hari_wajib),
   hadir: angka(m.hadir),
+  hadirTepatWaktu: hadirTepatWaktu(m),
   terlambat: angka(m.terlambat),
   izin: angka(m.izin),
   sakit: angka(m.sakit),

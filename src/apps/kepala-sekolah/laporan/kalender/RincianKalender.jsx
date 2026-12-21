@@ -21,7 +21,7 @@ const LANGKAH = 12;
 
 const CATATAN_PEKAN = 'Pekan efektif dipakai untuk keperluan lain bila agendanya meliputi sedikitnya setengah dari hari efektif pekan itu. Selain itu dihitung sebagai pekan tatap muka.';
 const CATATAN_GURU = '1 JP = satu jam pelajaran pada jadwal. Hitungan memakai jadwal yang berlaku sekarang, jadi jadwal yang diubah di tengah semester juga mengubah hitungan tanggal sebelumnya. Urutan menurut nama, bukan peringkat.';
-const CATATAN_MURID = 'Hari wajib adalah hari sekolah yang harus diikuti. Di rekap kelas, hari wajib semua muridnya dijumlahkan. Persen hadir = hadir dibagi hari wajib. Hadir sudah termasuk terlambat. Murid yang masuk atau keluar di tengah semester hanya dihitung selama ia menjadi murid, jadi hari wajibnya bisa lebih sedikit.';
+const CATATAN_MURID = 'Hari wajib adalah hari sekolah yang harus diikuti. Di rekap kelas, hari wajib semua muridnya dijumlahkan. Hadir adalah hadir tepat waktu, sedangkan Terlambat dihitung terpisah. Persen hadir = (Hadir + Terlambat) dibagi hari wajib. Murid yang masuk atau keluar di tengah semester hanya dihitung selama ia menjadi murid, jadi hari wajibnya bisa lebih sedikit.';
 
 const norm = (t) => String(t ?? '').toLowerCase();
 
@@ -94,6 +94,7 @@ const PanelKelas = ({
     <>
       <TabelKelas baris={baris.slice(0, batas)} terpilih={terpilih} onLihat={onLihat} lengkap={lengkap} />
       {baris.length > batas && <Selanjutnya teks={`Tampilkan semua ${baris.length} kelas`} onKlik={() => setBatas(baris.length)} />}
+      <Catatan>{CATATAN_MURID}</Catatan>
     </>
   );
 };

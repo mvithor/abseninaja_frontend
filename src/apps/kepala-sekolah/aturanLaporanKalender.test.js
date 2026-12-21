@@ -363,6 +363,32 @@ describe('baris rincian bulan, pekan, dan kelas', () => {
     assert.equal(b[0].persen, 23.9);
     assert.equal(susunBarisKelas([{ kelas_id: 2, nama_kelas: null, jumlah_siswa: 1, hari_wajib: 1, hadir: 0, terlambat: 1, izin: 0, sakit: 0, alpa: 0, persen_hadir: 0 }])[0].tumpuk.hadir, 0);
   });
+
+  it('kelas dan murid: Hadir tepat waktu dari kunci server, cadangan hadir dikurangi terlambat untuk server lama, hadir server tidak diubah', () => {
+    const baru = { kelas_id: 1, nama_kelas: 'X RPL 1', jumlah_siswa: 2, hari_wajib: 40, hadir: 35, hadir_tepat_waktu: 31, terlambat: 4, izin: 2, sakit: 1, alpa: 1, persen_hadir: 87.5 };
+    const lama = { ...baru }; delete lama.hadir_tepat_waktu;
+    const [kelasBaru] = susunBarisKelas([baru]);
+    const [kelasLama] = susunBarisKelas([lama]);
+    assert.equal(kelasBaru.hadirTepatWaktu, 31);
+    assert.equal(kelasBaru.hadir, 35, 'hadir server tetap termasuk terlambat');
+    assert.equal(kelasBaru.persen, 87.5);
+    assert.deepEqual(kelasBaru.tumpuk, { hadir: 31, terlambat: 4, izin: 2, sakit: 1, alpa: 1 });
+    assert.equal(kelasLama.hadirTepatWaktu, 31);
+    assert.deepEqual(kelasLama.tumpuk, kelasBaru.tumpuk);
+    const murid = { siswa_id: 'a', nama: 'Murid A', nama_kelas: 'X RPL 1', hari_wajib: 20, hadir: 20, hadir_tepat_waktu: 17, terlambat: 3, izin: 0, sakit: 0, alpa: 0, persen_hadir: 100 };
+    const [a] = susunBarisMurid([murid]);
+    assert.deepEqual([a.hadirTepatWaktu, a.terlambat, a.persen], [17, 3, 100]);
+    assert.equal(susunBarisMurid([{ ...murid, hadir_tepat_waktu: undefined }])[0].hadirTepatWaktu, 17);
+    assert.equal(susunBarisMurid([{ siswa_id: 'z', hadir: null, terlambat: 1 }])[0].hadirTepatWaktu, null);
+  });
+
+  it('tile persen hadir tetap "hadir dari hari wajib" dari total.hadir (termasuk terlambat), bukan hadir tepat waktu', () => {
+    const t = susunTileLapisan('hadir', {
+      kehadiran: { hari_sekolah: 20, total: { jumlah_siswa: 2, hari_wajib: 40, hadir: 35, hadir_tepat_waktu: 31, terlambat: 4, alpa: 1, persen_hadir: 87.5 } },
+    });
+    assert.equal(t[3].bantu, '35 dari 40 hari wajib');
+    assert.equal(t[3].nilai, '87,5');
+  });
 });
 
 describe('peringatan', () => {

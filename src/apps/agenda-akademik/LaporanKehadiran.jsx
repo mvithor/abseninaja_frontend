@@ -12,19 +12,20 @@ import {
   OPSI_KUERI_LAPORAN_KALENDER, PER_HALAMAN_MURID, ambilKehadiran, kunciKehadiran,
 } from './apiLaporanKalender';
 import {
-  PERAN, cakupanMurid, formatPersen, namaKelas, pilihanKelas,
+  PERAN, cakupanMurid, formatPersen, hadirTepatWaktu, namaKelas, pilihanKelas,
 } from './aturanLaporanKalender';
 import { formatTanggal } from './aturanAgenda';
 
 export const PESAN_KEHADIRAN_KOSONG = 'Belum ada hari wajib yang dapat dihitung pada semester ini.';
 export const PESAN_MURID_KOSONG = 'Tidak ada murid pada pilihan ini.';
 export const KETERANGAN_HARI_WAJIB = 'Hari wajib adalah hari sekolah yang harus diikuti; di rekap kelas, hari wajib semua muridnya '
-  + 'dijumlahkan. Persen hadir = hadir dibagi hari wajib. Hadir sudah termasuk terlambat. Murid yang masuk atau keluar di tengah '
-  + 'semester hanya dihitung selama ia menjadi murid, jadi hari wajibnya bisa lebih sedikit.';
+  + 'dijumlahkan. Hadir adalah hadir tepat waktu, sedangkan Terlambat dihitung terpisah. Persen hadir = (Hadir + Terlambat) dibagi '
+  + 'hari wajib. Murid yang masuk atau keluar di tengah semester hanya dihitung selama ia menjadi murid, jadi hari wajibnya bisa '
+  + 'lebih sedikit.';
 
 const KOLOM_ANGKA = [
   { kunci: 'wajib', label: 'Hari wajib', angka: true, isi: (b) => b.hari_wajib },
-  { kunci: 'hadir', label: 'Hadir', angka: true, isi: (b) => b.hadir },
+  { kunci: 'hadir', label: 'Hadir', angka: true, isi: hadirTepatWaktu },
   { kunci: 'terlambat', label: 'Terlambat', angka: true, isi: (b) => b.terlambat },
   { kunci: 'izin', label: 'Izin', angka: true, isi: (b) => b.izin },
   { kunci: 'sakit', label: 'Sakit', angka: true, isi: (b) => b.sakit },
