@@ -217,12 +217,15 @@ const useAbsensiSesi = ({
     // Generasi sesi direkam di awal: sesudah akun berganti tidak ada permintaan lagi dan hasilnya diabaikan.
     const masihSah = rekamSesi();
     const konfig = { sesiMasihSama: masihSah };
+    // Susunan jam sah dipotret saat permintaan tulis dimulai: 409 yang tiba sesudah jadwal berubah dibandingkan dengan
+    // susunan ini, bukan dengan susunan jadwal terbaru.
+    const sahKirim = String(blok.jadwal_ids);
     try {
       const kunciTulis = alasanKunci() || bacaSaja;
       if (kunciTulis) galatKirim(kunciTulis);
-      else await tugas(konfig, masihSah);
+      else await tugas(konfig, masihSah, sahKirim);
     } catch (galat) {
-      if (masihSah()) await tangani(galat, konfig);
+      if (masihSah()) await tangani(galat, konfig, sahKirim);
     } finally {
       mengirimRef.current = false;
       setMengirim(false);
@@ -263,7 +266,7 @@ const useAbsensiSesi = ({
     return sisa.length ? ' Murid yang berbeda tidak diubah; pilih lagi pada barisnya bila memang perlu diganti.' : '';
   };
 
-  const tangani = async (galat, konfig) => {
+  const tangani = async (galat, konfig, sahKirim = String(blok.jadwal_ids)) => {
     const g = uraiGalat(galat);
     const diterima = galat?.tersimpan ?? [];
     catatJam(diterima, galat?.ditolak ?? []);
@@ -274,7 +277,7 @@ const useAbsensiSesi = ({
     let sebagian = diterima.length ? `Jam ke ${diterima.map(keJam).join(', ')} sudah tersimpan. ` : '';
     if (galat?.sebagian) sebagian = 'Sebagian jam sudah tersimpan. ';
     if (g.jenis === 'digantikan') {
-      onDigantikan(g.pesan);
+      onDigantikan(g.pesan, sahKirim);
       onBlokBerubah();
       await muatUlangDigantikan();
       galatKirim(`${sebagian}${g.pesan}`, { digantikan: true });
@@ -381,11 +384,11 @@ const useAbsensiSesi = ({
     setHasil({ jenis: 'info', pesan: `${awal}${lanjut}${kurang}` });
   });
 
-  const simpanPerubahan = () => jalankan(async (konfig, masihSah) => {
+  const simpanPerubahan = () => jalankan(async (konfig, masihSah, sahKirim) => {
     const r = await simpanUbah({ api, jamIds, jam: jamPilih, tanggal: data.data.tanggal, murid, draf, peta, keJam, konfig });
     if (!masihSah()) return;
     if (r.jenis === 'digantikan') {
-      onDigantikan(teksGanti(r.penggantian, blok.jadwal_ids));
+      onDigantikan(teksGanti(r.penggantian, blok.jadwal_ids), sahKirim);
       onBlokBerubah();
       await muatUlangDigantikan();
       galatKirim('Sesi ini sudah digantikan oleh guru lain, jadi tidak ada yang dikirim.', { digantikan: true });

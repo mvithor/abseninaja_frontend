@@ -1,7 +1,7 @@
 // Halaman "Isi absensi" guru: absensi murid dan jurnal satu sesi dari jadwal hari ini, logikanya sama dengan aplikasi
 // ponsel (operasional.MD backend bagian 71). Alamat hanya memuat id sesi. Server yang belum punya rute isian tetap
 // menampilkan keterangan lama.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -102,13 +102,12 @@ export const LayarSesi = ({
   const alasan = alasanKunci ?? (() => kunci);
   const tanpaIsiBaru = alasanTanpaIsiBaru(blok);
   // Pesan server saat menulis ditolak karena sesi sudah digantikan; berlaku bagi absensi dan jurnal.
-  // `sah`: susunan jam saat ditolak. Pada blok sebagian, jadwal yang dimuat ulang dengan jam sah yang berbeda dan masih
-  // tersisa melepaskan kunci ini; kalau tidak ada jam sah tersisa (atau jadwal tidak berubah) layar tetap hanya baca.
+  // `sah`: susunan jam saat permintaan tulis DIMULAI (dikirim hook), bukan susunan jadwal saat balasan tiba. Pada blok
+  // sebagian, jadwal terbaru dengan jam sah yang berbeda dan masih tersisa melepaskan kunci ini; kalau tidak ada jam sah
+  // tersisa (atau jadwal tidak berubah sejak kirim) layar tetap hanya baca.
   const [ditolak, setDitolak] = useState(null);
   const sah = String(blok.jadwal_ids);
-  const sahRef = useRef(sah);
-  useEffect(() => { sahRef.current = sah; }, [sah]);
-  const setDitolakGanti = (pesan) => setDitolak({ pesan, sah: sahRef.current });
+  const setDitolakGanti = (pesan, sahKirim) => setDitolak({ pesan, sah: sahKirim ?? sah });
   useEffect(() => {
     if (ditolak && blok.gantiSebagian && ditolak.sah !== sah) setDitolak(null);
   }, [ditolak, blok.gantiSebagian, sah]);
@@ -128,7 +127,7 @@ export const LayarSesi = ({
     api, userId, blok, tanggal, modeAwal, alasanKunci: alasan, onRagu, onBlokBerubah: onMuatJadwal,
     kunciGanti,
     // Penolakan di satu jalur juga memuat ulang data bagian lain.
-    onDigantikan: (pesan) => { setDitolakGanti(pesan); jurnal.muatUlang(); },
+    onDigantikan: (pesan, sahKirim) => { setDitolakGanti(pesan, sahKirim); jurnal.muatUlang(); },
     onTersimpan: (jamTertulis, semua, satu = null) => {
       if (jamTertulis) {
         setSasaran(sasaranJurnal(jamTertulis, blok.id));
@@ -165,7 +164,7 @@ export const LayarSesi = ({
     api, userId, blok, tanggal, jurnalId, jamBaru: tujuan && !jurnalId ? tujuan.jam : [], alasanKunci: alasan,
     aktif: jurnalTerbuka && tab === 'jurnal', onRagu, onBlokBerubah: onMuatJadwal,
     kunciGanti: absensi.alasanGanti,
-    onDigantikan: (pesan) => { setDitolakGanti(pesan); absensi.muatUlangDigantikan(); },
+    onDigantikan: (pesan, sahKirim) => { setDitolakGanti(pesan, sahKirim); absensi.muatUlangDigantikan(); },
     onTersimpan: (baris) => {
       setJurnalBaru((lama) => ({
         ...lama, ...Object.fromEntries(baris.filter((b) => b.id).map((b) => [b.jadwal_pelajaran_id ?? blok.id, b.id])),

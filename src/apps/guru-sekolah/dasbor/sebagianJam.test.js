@@ -149,3 +149,104 @@ describe('dasbor: tetap seperti sebelumnya', () => {
     assert.equal(pengganti.ganti, 'Menggantikan Bayu Nugraha, S.Pd.');
   });
 });
+
+// Temuan ulasan B2 (Sedang 2): `bisa_diisi_absensi` dan `bisa_diisi_jurnal` terpisah tidak boleh membuka tombol untuk
+// bagian yang tidak dapat diisi.
+describe('dasbor: bagian absensi dan jurnal jam sah dinilai terpisah', () => {
+  const tanpa = { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false };
+  const sah = (lain) => jam(1, { ...tanpa, ...lain });
+
+  it('kasus A: absensi terisi, hanya bisa_diisi_absensi true: tidak ada "Isi jurnal", tombol mengikuti jam[]', () => {
+    const b = blokNyata({
+      keadaan: 'tertutup', absensi_sudah_diisi: true,
+      jam: [sah({ absensi_sudah_diisi: true, bisa_diisi_absensi: true }), jamGanti(2)],
+    });
+    const r = baris(b);
+    assert.notEqual(r.aksi, 'Isi jurnal');
+    assert.notEqual(r.aksi, 'Isi absensi');
+    assert.equal(r.aksi, 'Ubah isian');
+    assert.equal(r.tag.teks, 'Tertutup');
+  });
+
+  it('kasus A pada keadaan dapat_diisi: jurnal tidak dapat diisi, jadi bukan "Isi jurnal"', () => {
+    const b = blokNyata({
+      keadaan: 'dapat_diisi', absensi_sudah_diisi: true,
+      jam: [sah({ absensi_sudah_diisi: true, bisa_diisi_absensi: true }), jamGanti(2)],
+    });
+    assert.equal(baris(b).aksi, 'Ubah isian');
+  });
+
+  it('kasus B: kosong, hanya bisa_diisi_jurnal true: "Isi jurnal", tidak ada "Isi absensi"', () => {
+    const b = blokNyata({ keadaan: 'tertutup', jam: [sah({ bisa_diisi_jurnal: true }), jamGanti(2)] });
+    const r = baris(b);
+    assert.equal(r.aksi, 'Isi jurnal');
+    assert.equal(r.tag.teks, 'Sedang berlangsung');
+  });
+
+  it('hanya bisa_diisi_absensi true dan kosong: "Isi absensi" bahkan saat blok tertutup', () => {
+    const b = blokNyata({ keadaan: 'tertutup', jam: [sah({ bisa_diisi_absensi: true }), jamGanti(2)] });
+    assert.equal(baris(b).aksi, 'Isi absensi');
+  });
+
+  it('blok tanpa penggantian tetap persis: "Isi absensi" dan "Isi jurnal" tidak menunggu jam[]', () => {
+    const polos = (lain) => blokNyata({ penggantian: undefined, jam: [jam(1, lain), jam(2, lain)] });
+    assert.equal(baris(polos(tanpa)).aksi, 'Isi absensi');
+    assert.equal(baris(blokNyata({ penggantian: undefined, absensi_sudah_diisi: true, jam: [jam(1, tanpa), jam(2, tanpa)] })).aksi, 'Isi jurnal');
+  });
+
+  it('blok seluruhnya digantikan tetap persis walau jam[] memuat bisa_diisi_*', () => {
+    const b = blokNyata({
+      jam: [jamGanti(1, { bisa_diisi_absensi: true }), jamGanti(2)], penggantian: { ...GANTI, jadwal_ids: ['j1', 'j2'] },
+    });
+    const r = baris(b);
+    assert.equal(r.aksi, null);
+    assert.equal(r.tag.teks, 'Digantikan');
+  });
+});
+
+// Temuan ulasan B2 (Sedang 4): tag selaras dengan tombol.
+describe('dasbor: tag blok sebagian selaras dengan tombol', () => {
+  const tutup = { bisa_diisi: false, bisa_diisi_absensi: false, bisa_diisi_jurnal: false };
+
+  it('blok selesai karena jam digantikan terisi, jam sah kosong dan dapat diisi: tombol Isi absensi dengan tag Sedang berlangsung', () => {
+    const b = blokNyata({
+      keadaan: 'selesai', absensi_sudah_diisi: true,
+      jam: [jamGanti(1, { absensi_sudah_diisi: true }), jam(2)], penggantian: { ...GANTI, jadwal_ids: ['j1'] },
+    });
+    const r = baris(b);
+    assert.equal(r.aksi, 'Isi absensi');
+    assert.equal(r.tag.teks, 'Sedang berlangsung');
+  });
+
+  it('perlu dilengkapi tetapi tidak ada yang dapat dikerjakan pada jam sah: tanpa tombol dan tag bukan "Perlu dilengkapi"', () => {
+    const b = blokNyata({ keadaan: 'terlewat_boleh_dilengkapi', jam: [jam(1, tutup), jamGanti(2)] });
+    const r = baris(b);
+    assert.equal(r.aksi, null);
+    assert.notEqual(r.tag.teks, 'Perlu dilengkapi');
+    assert.equal(r.tag.teks, 'Tertutup');
+  });
+
+  it('blok sebagian hanya baca karena jam sah belum mulai dan jam digantikan terisi: "Lihat isian" dengan tag Selesai (seperti sebelumnya)', () => {
+    const b = blokNyata({
+      keadaan: 'selesai', absensi_sudah_diisi: true,
+      jam: [jamGanti(1, { absensi_sudah_diisi: true }), jam(2, tutup)], penggantian: { ...GANTI, jadwal_ids: ['j1'] },
+    });
+    const r = baris(b);
+    assert.equal(r.aksi, 'Lihat isian');
+    assert.equal(r.tag.teks, 'Selesai');
+  });
+
+  it('blok terlewat dan jam sah masih dapat dilengkapi: tag Perlu dilengkapi bersama tombol', () => {
+    const b = blokNyata({ keadaan: 'terlewat_boleh_dilengkapi' });
+    const r = baris(b);
+    assert.equal(r.aksi, 'Isi absensi');
+    assert.equal(r.tag.teks, 'Perlu dilengkapi');
+  });
+
+  it('tanpa penggantian dan blok seluruhnya digantikan: tag persis seperti sebelumnya', () => {
+    assert.equal(baris(blokNyata({ penggantian: undefined, keadaan: 'selesai', jam: [jam(1, tutup), jam(2, tutup)] })).tag.teks, 'Selesai');
+    assert.equal(baris(blokNyata({ penggantian: undefined, keadaan: 'terlewat_boleh_dilengkapi', jam: [jam(1, tutup), jam(2, tutup)] })).tag.teks, 'Perlu dilengkapi');
+    const seluruh = blokNyata({ keadaan: 'selesai', jam: [jamGanti(1), jamGanti(2)], penggantian: { ...GANTI, jadwal_ids: ['j1', 'j2'] } });
+    assert.equal(baris(seluruh).tag.teks, 'Digantikan');
+  });
+});

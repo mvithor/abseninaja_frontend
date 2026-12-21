@@ -170,11 +170,11 @@ const useJurnalSesi = ({
     setHasil({ jenis: 'berhasil', pesan: 'Jurnal tersimpan.' });
   };
 
-  const tangani = async (galat) => {
+  const tangani = async (galat, sahKirim = String(blok.jadwal_ids)) => {
     const g = uraiGalat(galat);
     if (g.jenis === 'digantikan') {
       // Ketikan tetap tampil (tidak dapat dikirim) supaya masih dapat disalin.
-      onDigantikan(g.pesan);
+      onDigantikan(g.pesan, sahKirim);
       onBlokBerubah();
       setSelisih(null);
       if (jurnalId) await detail.refetch();
@@ -254,10 +254,12 @@ const useJurnalSesi = ({
     setHasil(null);
     const masihSah = rekamSesi();
     const konfig = { sesiMasihSama: masihSah };
+    // Susunan jam sah dipotret saat permintaan tulis dimulai (lihat `jalankan` pada useAbsensiSesi).
+    const sahKirim = String(blok.jadwal_ids);
     try {
       await (jurnalId ? kirimUbah(badan, konfig, masihSah) : kirimBaru(badan, konfig, masihSah));
     } catch (galat) {
-      if (masihSah()) await tangani(galat);
+      if (masihSah()) await tangani(galat, sahKirim);
     } finally {
       mengirimRef.current = false;
       setMengirim(false);

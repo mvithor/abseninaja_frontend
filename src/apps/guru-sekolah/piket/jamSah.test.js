@@ -86,6 +86,65 @@ describe('jamSahBlok: data meragukan kembali ke perilaku lama (seluruh blok hany
   });
 });
 
+describe('jamSahBlok: pengetatan data (ulasan B2, Ringan 5)', () => {
+  const lama = (b) => {
+    const t = jamSahBlok(b);
+    assert.equal(t.pasti, false);
+    assert.equal(t.seluruhDigantikan, true);
+    assert.deepEqual(t.sah, []);
+    assert.equal(blokJamSah(b), b);
+  };
+
+  it('id angka dan teks yang sama (1 dan "1") dianggap ganda', () => {
+    // Selain id ganda, seluruh isi lain konsisten: tanpa pemeriksaan ini jam "1" lolos sebagai jam sah.
+    lama(blokNyata({
+      jadwal_ids: [1, '1'], jam: [jamGanti(1, { jadwal_id: 1 }), jam(2, { jadwal_id: '1' })], penggantian: { ...GANTI, jadwal_ids: [1] },
+    }));
+    lama(blokNyata({
+      jadwal_ids: [1, 2], jam: [jam(1, { jadwal_id: 1 }), jamGanti(2, { jadwal_id: 2 })], penggantian: { ...GANTI, jadwal_ids: [2, '2'] },
+    }));
+  });
+
+  it('id angka murni tetap diterima', () => {
+    const b = blokNyata({
+      jadwal_ids: [1, 2], jam: [jam(1, { jadwal_id: 1 }), jamGanti(2, { jadwal_id: 2 })], penggantian: { ...GANTI, jadwal_ids: [2] },
+    });
+    assert.deepEqual(jamSahBlok(b), { sah: [1], digantikan: [2], seluruhDigantikan: false, sebagian: true, pasti: true });
+  });
+
+  it('NaN dan Infinity bukan id', () => {
+    lama(blokNyata({
+      jadwal_ids: [NaN, 'j2'], jam: [jam(1, { jadwal_id: NaN }), jamGanti(2)], penggantian: { ...GANTI, jadwal_ids: ['j2'] },
+    }));
+    lama(blokNyata({
+      jadwal_ids: ['j1', 'j2', Infinity], jam: [jam(1), jam(2), jamGanti(3, { jadwal_id: Infinity })],
+      penggantian: { ...GANTI, jadwal_ids: [Infinity] },
+    }));
+  });
+
+  it('jam sah yang membawa penggantian apa pun isinya (tanpa peran, kosong) bertentangan', () => {
+    lama(blokNyata({ jam: [jam(1, { penggantian: { kelompok_id: 'k1' } }), jamGanti(2)] }));
+    lama(blokNyata({ jam: [jam(1, { penggantian: {} }), jamGanti(2)] }));
+    lama(blokNyata({ jam: [jam(1, { penggantian: { peran: 'PENGGANTI' } }), jamGanti(2)] }));
+  });
+
+  it('penggantian null pada jam sah dianggap tidak ada', () => {
+    assert.equal(jamSahBlok(blokNyata({ jam: [jam(1, { penggantian: null }), jamGanti(2)] })).sebagian, true);
+  });
+
+  it('jam[] berurutan terbalik: blok sempit mengikuti urutan jadwal_ids', () => {
+    const b = blokNyata({
+      jadwal_ids: ['j1', 'j2', 'j3'], jam: [jam(3), jamGanti(2), jam(1)], penggantian: { ...GANTI, jadwal_ids: ['j2'] },
+    });
+    assert.deepEqual(jamSahBlok(b).sah, ['j1', 'j3']);
+    const s = blokJamSah(b);
+    assert.deepEqual(s.jam.map((j) => j.jadwal_id), ['j1', 'j3']);
+    assert.equal(s.id, 'j1');
+    assert.deepEqual(s.jadwal_ids, ['j1', 'j3']);
+    assert.deepEqual(s.gantiSebagian.keSah, [1, 3]);
+  });
+});
+
 describe('blokJamSah dan teksGantiSebagian', () => {
   it('mempersempit ke jam sah: id, jadwal_ids, jam, tanda terisi; jam_ke terjaga; tanpa penggantian', () => {
     const b = blokNyata({
@@ -112,5 +171,28 @@ describe('blokJamSah dan teksGantiSebagian', () => {
       jadwal_ids: ['j1', 'j2', 'j3'], jam: [jam(1), jamGanti(2), jam(3)], penggantian: { ...GANTI, jadwal_ids: ['j2'] },
     });
     assert.match(teksGantiSebagian(blokJamSah(b).gantiSebagian), /pada jam ke 2\. .* jam ke 1, 3\.$/);
+  });
+  it('jam_ke server yang tidak dimulai dari 1: nomor depan dan belakang searah (jam ke 3 dan 4)', () => {
+    const b = blokNyata({
+      jam: [jam(3, { jadwal_id: 'j1' }), jamGanti(4, { jadwal_id: 'j2' })],
+    });
+    const info = blokJamSah(b).gantiSebagian;
+    assert.deepEqual(info.keSah, [3]);
+    assert.equal(
+      teksGantiSebagian(info),
+      'Digantikan Bayu Nugraha, S.Pd. pada jam ke 4. Jam yang digantikan hanya dapat dilihat. Absensi dan jurnal diisi untuk jam ke 3.',
+    );
+  });
+  it('jam_ke tidak ada: cadangan posisi dalam jadwal_ids', () => {
+    const b = blokNyata({
+      jadwal_ids: ['j1', 'j2', 'j3'], jam: [jam(1, { jam_ke: undefined }), jamGanti(2, { jam_ke: undefined }), jam(3, { jam_ke: undefined })],
+      penggantian: { ...GANTI, jadwal_ids: ['j2'] },
+    });
+    const info = blokJamSah(b).gantiSebagian;
+    assert.deepEqual(info.keSah, [1, 3]);
+    assert.match(teksGantiSebagian(info), /jam ke 1, 3\.$/);
+    // Tanpa keSah sama sekali (objek lama): cadangan indexOf + 1.
+    const tanpaKeSah = { ...info, keSah: undefined };
+    assert.match(teksGantiSebagian(tanpaKeSah), /jam ke 1, 3\.$/);
   });
 });
