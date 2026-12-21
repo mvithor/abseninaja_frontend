@@ -101,14 +101,14 @@ const bilangan = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : null)
 /**
  * Hadir tepat waktu satu baris hitungan kehadiran-semester (murid, kelas, atau total). Kunci `hadir_tepat_waktu` dari server dipakai
  * apa adanya; bila tidak ada atau bukan angka (server lama), diturunkan dari `hadir - terlambat` (`hadir` sudah termasuk terlambat)
- * dan tidak pernah negatif. Tanpa baris atau tanpa `hadir` yang dapat dibaca, hasilnya null. Satu-satunya tempat penurunan ini.
+ * dan tidak pernah negatif (terlambat negatif dianggap nol, jadi hasil tidak pernah melebihi `hadir`). Tanpa baris atau tanpa `hadir` yang dapat dibaca, hasilnya null. Satu-satunya tempat penurunan ini.
  */
 export function hadirTepatWaktu(baris) {
   if (baris === null || typeof baris !== 'object') return null;
   const langsung = bilangan(baris.hadir_tepat_waktu);
   if (langsung !== null) return Math.max(0, langsung);
   const hadir = bilangan(baris.hadir);
-  return hadir === null ? null : Math.max(0, hadir - (bilangan(baris.terlambat) ?? 0));
+  return hadir === null ? null : Math.max(0, hadir - Math.max(0, bilangan(baris.terlambat) ?? 0));
 }
 
 const ANGKA_PERSEN = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });

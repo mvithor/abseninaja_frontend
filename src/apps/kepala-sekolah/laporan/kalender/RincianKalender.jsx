@@ -94,6 +94,7 @@ const PanelKelas = ({
     <>
       <TabelKelas baris={baris.slice(0, batas)} terpilih={terpilih} onLihat={onLihat} lengkap={lengkap} />
       {baris.length > batas && <Selanjutnya teks={`Tampilkan semua ${baris.length} kelas`} onKlik={() => setBatas(baris.length)} />}
+      <Catatan>{CATATAN_MURID}</Catatan>
     </>
   );
 };

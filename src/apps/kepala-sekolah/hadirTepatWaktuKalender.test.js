@@ -10,6 +10,7 @@ before(async () => {
     tabel: 'src/apps/kepala-sekolah/laporan/kalender/TabelKalender.jsx',
     rincian: 'src/apps/kepala-sekolah/laporan/kalender/RincianKalender.jsx',
     aturan: 'src/apps/kepala-sekolah/aturanLaporanKalender.js',
+    guru: 'src/apps/guru-sekolah/laporan/aturanLaporanGuru.js',
   });
 });
 
@@ -70,5 +71,66 @@ describe('catatan di bawah tabel murid', () => {
     assert.match(catatan, /Hadir adalah hadir tepat waktu, sedangkan Terlambat dihitung terpisah/);
     assert.match(catatan, /Persen hadir = \(Hadir \+ Terlambat\) dibagi hari wajib/);
     assert.doesNotMatch(catatan, /termasuk terlambat|Anda|—/);
+  });
+});
+
+const KELAS = {
+  kelas_id: 1, nama_kelas: 'X RPL 1', jumlah_siswa: 2, hari_wajib: 40, hadir: 35, hadir_tepat_waktu: 31, terlambat: 4, izin: 2, sakit: 1, alpa: 1, lainnya: 0, tanpa_catatan: 1, persen_hadir: 87.5,
+};
+const tanpaKunci = (baris) => { const salinan = { ...baris }; delete salinan.hadir_tepat_waktu; return salinan; };
+/** Hadir + Terlambat + Izin + Sakit + Alpa + Lainnya + Tanpa catatan; Hari wajib ada di indeks 2 baris kelas maupun murid. */
+const jumlah7 = (b) => b.slice(3, 10).reduce((t, x) => t + Number(x), 0);
+
+describe('catatan di bawah tabel kelas (tab bawaan)', () => {
+  it('rumus persen hadir terlihat pada tab kelas, dan tidak ada kalimat lama', () => {
+    const sumber = { memuat: false, galat: null, tanpaData: false };
+    const luar = renderDangkal(m.rincian.default, {
+      tab: 'kelas', onTab: f, bulan: [], pekan: [], guru: { baris: [] }, kelasId: null, onKelas: f, onLihatMurid: f,
+      kelas: { ...sumber, baris: m.aturan.susunBarisKelas([KELAS]) }, murid: { ...sumber, baris: [], total: 0 },
+    }).render();
+    const panel = cariSemua(luar, (_el, n) => n === 'PanelKelas')[0];
+    const catatan = cariSemua(renderDangkal(panel, panel.props).render(), (_el, n) => n === 'Catatan').map(teksPohon).join(' ');
+    assert.match(catatan, /Hadir adalah hadir tepat waktu, sedangkan Terlambat dihitung terpisah/);
+    assert.match(catatan, /Persen hadir = \(Hadir \+ Terlambat\) dibagi hari wajib/);
+    assert.doesNotMatch(catatan, /termasuk terlambat|Anda|—/);
+  });
+});
+
+describe('jalur wali kelas (susunBarisKelasWali dan susunBarisMuridWali)', () => {
+  const muridWali = (data) => m.guru.susunBarisMuridWali(data);
+  const kelasWali = (data) => m.guru.susunBarisKelasWali(data);
+
+  it('murid, dengan dan tanpa hadir_tepat_waktu: Hadir 17, Terlambat 3, 7 kolom sama dengan Hari wajib', () => {
+    [MURID, MURID.map(tanpaKunci)].forEach((data) => {
+      const pohon = renderDangkal(m.tabel.TabelMurid, { baris: muridWali(data), lengkap: true }).render();
+      const baris = barisTabel(pohon);
+      assert.deepEqual(baris[0].slice(3, 5), ['17', '3']);
+      assert.deepEqual(baris[1].slice(3, 5), ['14', '1']);
+      baris.forEach((b) => assert.equal(jumlah7(b), Number(b[2]), b[0]));
+      assert.deepEqual(persenTabel(pohon), [100, 75]);
+    });
+  });
+
+  it('kelas, dengan dan tanpa hadir_tepat_waktu: Hadir 31, Terlambat 4, 7 kolom sama dengan Hari wajib', () => {
+    [KELAS, tanpaKunci(KELAS)].forEach((data) => {
+      const pohon = renderDangkal(m.tabel.TabelKelas, { baris: kelasWali([data]), onLihat: f, lengkap: true }).render();
+      const [k] = barisTabel(pohon);
+      assert.deepEqual(k.slice(3, 5), ['31', '4']);
+      assert.equal(jumlah7(k), Number(k[2]));
+      assert.deepEqual(persenTabel(pohon), [87.5]);
+    });
+  });
+});
+
+describe('batang bertumpuk pada tabel kelas', () => {
+  const labelBatang = (data) => {
+    const pohon = renderDangkal(m.tabel.TabelKelas, { baris: m.aturan.susunBarisKelas([data]), onLihat: f }).render();
+    const bar = cariSemua(pohon, (_el, n) => n === 'SelPersen')[0].props.bar;
+    return renderDangkal(bar, bar.props).render().props['aria-label'];
+  };
+
+  it('label menyebut Hadir tepat waktu dan Terlambat terpisah, sama untuk server lama', () => {
+    assert.equal(labelBatang(KELAS), 'Hadir 31, terlambat 4, izin 2, sakit 1, alpa 1');
+    assert.equal(labelBatang(tanpaKunci(KELAS)), 'Hadir 31, terlambat 4, izin 2, sakit 1, alpa 1');
   });
 });

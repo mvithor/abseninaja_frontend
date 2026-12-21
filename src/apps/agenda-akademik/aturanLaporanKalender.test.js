@@ -171,6 +171,10 @@ describe('hadir tepat waktu satu baris kehadiran semester', () => {
     assert.equal(hadirTepatWaktu({ hadir: 2, hadir_tepat_waktu: -1, terlambat: 5 }), 0);
   });
 
+  it('terlambat negatif (data rusak) tidak menaikkan hasil di atas hadir', () => {
+    assert.equal(hadirTepatWaktu({ hadir: 20, terlambat: -3 }), 20);
+  });
+
   it('tanpa baris atau tanpa hadir yang terbaca: null, bukan nol', () => {
     [null, undefined, 'x', 7].forEach((baris) => assert.equal(hadirTepatWaktu(baris), null));
     assert.equal(hadirTepatWaktu({}), null);
