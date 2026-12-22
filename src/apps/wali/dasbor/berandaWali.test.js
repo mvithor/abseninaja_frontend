@@ -263,8 +263,8 @@ describe('kartu isian data', () => {
 
   it('dua anak berpanggilan sama memakai nama lengkap', () => {
     const teks = teksData(['Raka Pratama', 'Raka Wijaya'].map((nama) => ({ id: nama, nama, bagian_lengkap: 1, total_bagian: 4 })));
-    assert.match(teks, /Raka Pratama \|/);
-    assert.match(teks, /Raka Wijaya \|/);
+    assert.match(teks, /\| Raka Pratama \|/);
+    assert.match(teks, /\| Raka Wijaya \|/);
   });
 });
 
