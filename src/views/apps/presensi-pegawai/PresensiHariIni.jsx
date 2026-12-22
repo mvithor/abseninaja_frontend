@@ -9,10 +9,10 @@ import PageContainer from 'src/components/container/PageContainer';
 import axiosInstance from 'src/utils/axiosInstance';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { kunciHariIni, bacaGalat } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { bacaGalat } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
 import { opsiHariIni } from 'src/apps/presensi-pegawai/kueriPresensi';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
+import { buatPenjagaKirim, presensiMasuk, presensiPulang, segarkanSesudahGalat, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
   PESAN_FITUR_MATI, adalahTanpaKeterangan, adalahTanpaPulang, aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
@@ -71,8 +71,6 @@ const PresensiHariIni = () => {
   const belumBoleh = belumBolehPulang || belumBolehMasuk;
   const keterangan = (tombolPulang && catatanPulang(data, ':', zona)) || (tombolMasuk && catatanMasuk(data, zona)) || kendali.keterangan;
 
-  const segarkan = () => queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
-
   const tekan = async (jenis) => {
     if (terkunci) return;
     // Sesi dicatat saat tombol ditekan: jawaban yang tiba sesudah keluar atau ganti akun tidak menulis cache atau layar.
@@ -99,8 +97,7 @@ const PresensiHariIni = () => {
         // Sakelar dimatikan di tengah sesi: panel fitur mati yang menjelaskan, bukan teks galat.
         if (!info.fiturMati) setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
-        // Keadaan di layar dapat sudah usang (libur, izin, atau catatan sudah ada): ambil yang terbaru.
-        if (info.status !== 429) segarkan();
+        segarkanSesudahGalat(queryClient, userId, info, data?.tanggal);
       } finally {
         setFase(null);
       }

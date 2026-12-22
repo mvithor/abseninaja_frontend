@@ -6,8 +6,8 @@ import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { bacaGalat, kunciHariIni } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
-import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
+import { bacaGalat } from 'src/apps/presensi-pegawai/apiPresensiPegawai';
+import { buatPenjagaKirim, presensiMasuk, presensiPulang, segarkanSesudahGalat, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { jamDiZona, labelZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import { opsiHariIni, opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
@@ -61,7 +61,7 @@ export default function usePresensiDasbor(zonaToken, { bulanRiwayat = null, seba
         // Sakelar dimatikan di tengah sesi: layar berganti ke keadaan fitur mati, bukan galat.
         if (!info.fiturMati) setHasil({ jenis: 'galat', teks: teksGalatPresensi(galat, info) });
         if (info.jedaMs) mulaiJeda(info.jedaMs);
-        if (info.status !== 429) queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
+        segarkanSesudahGalat(queryClient, userId, info, data?.tanggal);
       } finally {
         setFase(null);
       }

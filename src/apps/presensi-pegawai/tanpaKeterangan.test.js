@@ -3,7 +3,7 @@
 // memeriksa yang tampil di layar; komponen lokal diperluas sampai teksnya.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
 
 let m;
@@ -274,6 +274,17 @@ describe('Presensi Hari Ini', () => {
     assert.equal(qc.getQueryState(['presensi-pegawai', 7, 'hari-ini']).isInvalidated, true);
   });
 
+  it('409 LEWAT_BATAS_PRESENSI: riwayat bulan itu ikut ditandai usang, penolakan lain tidak', async () => {
+    const riwayat = ['presensi-pegawai', 7, 'riwayat', '2026-12'];
+    for (const [data, usang] of [[TOLAK, true], [{ msg: 'x', kode: 'DI_LUAR_RADIUS' }, false]]) {
+      const galat = Object.assign(new Error('http'), { response: { status: 409, data } });
+      const { layar, qc } = layarHariIni(SEBELUM_BATAS, { post: async () => { throw galat; } });
+      qc.setQueryData(riwayat, {});
+      await tombol(layar.render()).props.onClick();
+      assert.equal(qc.getQueryState(riwayat).isInvalidated, usang, data.kode);
+    }
+  });
+
   it('409 LEWAT_BATAS_PRESENSI tanpa msg tetap tidak mengajak mencoba lagi', () => {
     const galat = { response: { status: 409, data: { kode: 'LEWAT_BATAS_PRESENSI' } } };
     assert.doesNotMatch(m.alur.teksGalatPresensi(galat, m.api.bacaGalat(galat), false), /[Cc]oba lagi/);
@@ -361,6 +372,33 @@ describe('409 LEWAT_BATAS_PRESENSI di dasbor dan halaman Presensi guru', () => {
       assert.ok(teks.includes(TOLAK.msg));
       assert.doesNotMatch(teks, /[Cc]oba lagi/);
     }
+  });
+
+  it('riwayat yang sedang tampil dimuat ulang tepat sekali, bulan lain tidak disentuh', async () => {
+    const galat = Object.assign(new Error('http'), { response: { status: 409, data: TOLAK } });
+    const qc = new QueryClient();
+    klienDibuat.push(qc);
+    const bulanIni = ['presensi-pegawai', 7, 'riwayat', '2026-12'];
+    const bulanLalu = ['presensi-pegawai', 7, 'riwayat', '2026-11'];
+    qc.setQueryData(bulanLalu, {});
+    let muat = 0;
+    const amati = new QueryObserver(qc, { queryKey: bulanIni, queryFn: async () => { muat += 1; return { muat }; }, staleTime: 120_000 });
+    const lepas = amati.subscribe(() => {});
+    dibongkar.push(lepas);
+    await new Promise((r) => { setTimeout(r, 0); });
+    assert.equal(muat, 1);
+    globalThis.__klien = { post: async () => { throw galat; } };
+    globalThis.__uji.queryClient = qc;
+    globalThis.__uji.useQuery = hasilKueri(SEBELUM_BATAS);
+    let kait;
+    const Uji = () => { kait = m.usePresensi.default('Asia/Jakarta'); return null; };
+    const layar = renderDangkal(Uji, {});
+    dibongkar.push(layar.bongkar);
+    layar.render();
+    await kait.tekan('MASUK');
+    await new Promise((r) => { setTimeout(r, 0); });
+    assert.equal(muat, 2);
+    assert.equal(qc.getQueryState(bulanLalu).isInvalidated, false);
   });
 });
 
