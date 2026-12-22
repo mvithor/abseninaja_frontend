@@ -6,7 +6,7 @@ import { BAGIAN } from 'src/components/wali-data/waliConfig';
 import { URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
 import Info from './Info.jsx';
 import BarisNotif from './BarisNotif.jsx';
-import { bagianKurang, namaPanggil } from './dataBeranda';
+import { bagianKurang, dataLengkap, hitunganSah, panggilanAnak } from './dataBeranda';
 import { CATATAN_TERPOTONG, PENJELASAN } from './penjelasan';
 
 const Panah = () => <IconArrowRight size={16} stroke={1.8} aria-hidden="true" />;
@@ -103,17 +103,18 @@ KartuNotif.propTypes = {
   sekarang: PropTypes.number.isRequired, timeZone: PropTypes.string, onBaca: PropTypes.func.isRequired, diperbarui: PropTypes.string,
 };
 
-const Isian = ({ anak }) => {
-  const persen = anak.total_bagian ? Math.round((anak.bagian_lengkap / anak.total_bagian) * 100) : 0;
+const Isian = ({ anak, panggil }) => {
+  const sah = hitunganSah(anak);
+  const persen = sah ? Math.min(100, Math.round((anak.bagian_lengkap / anak.total_bagian) * 100)) : 0;
   const kurang = bagianKurang(anak.status);
-  const lengkap = anak.bagian_lengkap >= anak.total_bagian;
+  const lengkap = dataLengkap(anak);
   return (
     <div className="dk-i">
       <div className="l">
-        <span>{namaPanggil(anak.nama)}</span>
-        <span>{`${anak.bagian_lengkap} dari ${anak.total_bagian} bagian lengkap`}</span>
+        <span>{panggil}</span>
+        <span>{sah ? `${anak.bagian_lengkap} dari ${anak.total_bagian} bagian lengkap` : 'Belum bisa dihitung'}</span>
       </div>
-      <div className="pg" role="progressbar" aria-label={`Kelengkapan data ${anak.nama}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen}>
+      <div className="pg" role="progressbar" aria-label={`Kelengkapan data ${anak.nama}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={sah ? persen : undefined}>
         <i style={{ width: `${persen}%` }} />
       </div>
       {lengkap && <div className="nx">Semua bagian lengkap</div>}
@@ -121,10 +122,11 @@ const Isian = ({ anak }) => {
     </div>
   );
 };
-Isian.propTypes = { anak: PropTypes.object.isRequired };
+Isian.propTypes = { anak: PropTypes.object.isRequired, panggil: PropTypes.string.isRequired };
 
 export const KartuData = ({ anak, memuat = false, galat = false, onUlang, diperbarui }) => {
-  const semua = anak.length > 0 && anak.every((a) => a.bagian_lengkap >= a.total_bagian);
+  const semua = anak.length > 0 && anak.every(dataLengkap);
+  const panggil = panggilanAnak(anak.map((a) => a.nama));
   const tombol = (
     <Link className="btn-s" to={URL_DATA_ANAK}>{semua ? 'Tinjau data' : 'Lanjutkan mengisi'}<Panah /></Link>
   );
@@ -137,7 +139,7 @@ export const KartuData = ({ anak, memuat = false, galat = false, onUlang, diperb
       </p>
     );
   } else if (!anak.length) isi = <p className="catatan">Belum ada anak yang terhubung dengan akun ini.</p>;
-  else isi = <div className={`dk${anak.length > 1 ? ' two' : ''}`}>{anak.map((a) => <Isian key={a.id} anak={a} />)}</div>;
+  else isi = <div className={`dk${anak.length > 1 ? ' two' : ''}`}>{anak.map((a, i) => <Isian key={a.id} anak={a} panggil={panggil[i]} />)}</div>;
   return (
     <section className="kt has-inf" aria-label="Isi data anak">
       <div className="kt-h">

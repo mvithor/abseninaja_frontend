@@ -110,6 +110,7 @@ describe('izin dan data', () => {
     assert.equal(bagianKurang(status), 'geografis');
     assert.equal(bagianKurang({ ekonomi: true }), null);
     assert.equal(ringkasData([{ bagian_lengkap: 1, total_bagian: 4 }, { total_bagian: 4 }]), null);
+    assert.equal(ringkasData([{ bagian_lengkap: 0, total_bagian: 0 }]), null);
   });
 });
 

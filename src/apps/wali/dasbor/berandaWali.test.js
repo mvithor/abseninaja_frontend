@@ -22,6 +22,7 @@ before(async () => {
     lencana: 'src/layouts/wali/useMenuWali.js',
     pantau: 'src/components/wali-mobile/useMobileWali.js',
     lonceng: 'src/layouts/wali/LoncengWali.jsx',
+    bawah: 'src/apps/wali/dasbor/KartuBawah.jsx',
   }, {
     tiruan: {
       'utils/axiosInstance$': TIRUAN_HTTP,
@@ -73,7 +74,7 @@ const siapkan = (cache) => {
 };
 
 /** Merender komponen beserta semua komponen lokal di bawahnya; mengembalikan seluruh teksnya. */
-const teksHalaman = () => {
+const teksHalaman = (Komponen = m.beranda.default, propsAwal = {}) => {
   const teks = [];
   const telusuri = (komponen, props) => {
     const pohon = renderDangkal(komponen, props).render();
@@ -86,7 +87,7 @@ const teksHalaman = () => {
     cariSemua(pohon, (el) => typeof el.type === 'function' && !el.type.prototype?.isReactComponent)
       .forEach((el) => telusuri(el.type, el.props));
   };
-  telusuri(m.beranda.default, {});
+  telusuri(Komponen, propsAwal);
   return teks.join(' | ');
 };
 const panggilan = (akhiran) => globalThis.__panggilan.filter((p) => p.url.endsWith(akhiran));
@@ -237,5 +238,23 @@ describe('tugas: coba lagi', () => {
     assert.deepEqual(sumber.gagalTugas, ['r', 's']);
     sumber.ulangTugas();
     assert.deepEqual([...new Set(catatan.ulang)].sort(), ['r', 's'].map((id) => `wali-mobile/beranda/tugas/${id}/true/7`));
+  });
+});
+
+describe('kartu isian data', () => {
+  const teksData = (anak) => { siapkan({}); return teksHalaman(m.bawah.KartuData, { anak }); };
+
+  it('hitungan yang tidak sah tidak tampil sebagai undefined, NaN, atau lengkap', () => {
+    for (const rusak of [{}, { bagian_lengkap: 0, total_bagian: 0 }, { bagian_lengkap: null, total_bagian: 4 }]) {
+      const teks = teksData([{ id: 'r', nama: 'Raka', ...rusak }]);
+      assert.doesNotMatch(teks, /undefined|NaN|null dari|0 dari 0|Semua bagian lengkap|Data lengkap/);
+      assert.match(teks, /Belum bisa dihitung/);
+    }
+  });
+
+  it('dua anak berpanggilan sama memakai nama lengkap', () => {
+    const teks = teksData(['Raka Pratama', 'Raka Wijaya'].map((nama) => ({ id: nama, nama, bagian_lengkap: 1, total_bagian: 4 })));
+    assert.match(teks, /Raka Pratama \|/);
+    assert.match(teks, /Raka Wijaya \|/);
   });
 });

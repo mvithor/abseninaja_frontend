@@ -22,6 +22,12 @@ export const namaPanggil = (nama) => {
   return kata.find((k) => k.length > 2 && !k.endsWith('.')) || kata.join(' ');
 };
 
+/** Panggilan tiap anak; dua anak berpanggilan sama memakai nama lengkap. */
+export const panggilanAnak = (nama) => {
+  const panggil = nama.map(namaPanggil);
+  return nama.map((n, i) => (panggil.indexOf(panggil[i]) === panggil.lastIndexOf(panggil[i]) && panggil[i]) || n || 'Ananda');
+};
+
 /** "Ayah" atau "Ibu" dari data akun; selain itu (juga bila tautan anak berbeda-beda) "Bapak/Ibu". */
 export const sapaan = (akun) => {
   const isi = akun?.data;
@@ -117,7 +123,7 @@ export const kodeHariIni = (anak, rekam) => {
 export const susunAnak = (namaAnak, statusHari) => {
   const rekam = new Map(daftar(statusHari?.anak).map((r) => [r.siswa_id, r]));
   const sumber = daftar(namaAnak?.data).filter((a) => a?.siswa_id);
-  const panggil = sumber.map((a) => namaPanggil(a.nama_siswa));
+  const panggil = panggilanAnak(sumber.map((a) => a.nama_siswa));
   return sumber.map((a, i) => {
     const r = rekam.get(a.siswa_id);
     const kode = kodeHariIni(a, r);
@@ -125,8 +131,7 @@ export const susunAnak = (namaAnak, statusHari) => {
     return {
       id: a.siswa_id,
       nama: a.nama_siswa || 'Ananda',
-      // Dua anak berpanggilan sama memakai nama lengkap.
-      panggil: (panggil.indexOf(panggil[i]) === panggil.lastIndexOf(panggil[i]) && panggil[i]) || a.nama_siswa || 'Ananda',
+      panggil: panggil[i],
       zona: a.timezone_sekolah || ZONA,
       kelas: teks(r?.kelas),
       kode,
@@ -301,8 +306,12 @@ export const bagianKurang = (status) => {
   return BAGIAN_URUT.find((k) => status[k] !== 'lengkap') || null;
 };
 
+/** Hitungan bagian hanya dipakai bila keduanya angka bulat dan totalnya lebih dari nol. */
+export const hitunganSah = (a) => angkaBulat(a?.bagian_lengkap) !== null && angkaBulat(a?.total_bagian) > 0;
+export const dataLengkap = (a) => hitunganSah(a) && a.bagian_lengkap >= a.total_bagian;
+
 export const ringkasData = (anakData) => {
-  const sah = daftar(anakData).filter((a) => angkaBulat(a?.bagian_lengkap) !== null && angkaBulat(a?.total_bagian) !== null);
+  const sah = daftar(anakData).filter(hitunganSah);
   if (!sah.length || sah.length !== anakData.length) return null;
   return sah.reduce((r, a) => ({ lengkap: r.lengkap + a.bagian_lengkap, total: r.total + a.total_bagian }), { lengkap: 0, total: 0 });
 };
