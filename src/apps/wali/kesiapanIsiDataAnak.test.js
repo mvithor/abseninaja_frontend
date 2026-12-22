@@ -63,7 +63,7 @@ const siapkanLingkungan = (statusSesi) => {
   globalThis.__panggilan = [];
   globalThis.__sesiPantau = { status: statusSesi, timeZone: 'Asia/Jakarta' };
   globalThis.__uji = {
-    state: { user: { role: 'wali siswa', name: 'Wali' } },
+    state: { user: { role: 'wali siswa', name: 'Wali' }, customizer: {} },
     location: { pathname: URL_WALI, search: '' },
     // Seperti TanStack: query yang aktif menjalankan queryFn-nya, jadi permintaan jaringan benar-benar tercatat.
     useQuery: (opsi) => {
@@ -93,12 +93,13 @@ const tautanDari = (Komponen) => {
   return [...tujuan, ...globalThis.__navigasi];
 };
 
-/** Tautan tata letak: menu samping yang diberikan ke kerangka bersama. */
+/** Tautan tata letak: menu samping dan bilah atas yang diberikan ke kerangka bersama; lencananya ikut dijalankan. */
 const tautanTata = (m) => {
   const { portal } = renderDangkal(m.tata.default).render().props;
   let butir;
-  renderDangkal(() => { butir = portal.useMenu(); return null; });
-  return butir.map((i) => i.href).filter(Boolean);
+  renderDangkal(() => { butir = portal.useMenu(); portal.useHitungan(); return null; });
+  const bilah = cariSemua(renderDangkal(portal.Bilah, { desktop: false }).render(), (el) => typeof el.props.to === 'string');
+  return [...butir.map((i) => i.href).filter(Boolean), ...bilah.map((el) => el.props.to)];
 };
 const tautanSemuaHalaman = (m) => [
   () => tautanDari(m.beranda.default), () => tautanTata(m), () => tautanDari(m.lainnya.default),
@@ -155,8 +156,9 @@ describe('penanda mati', () => {
     });
   });
 
-  it('beranda tidak meminta apa pun ke /api/v1/wali/', () => {
+  it('beranda dan tata letak (lencana, bilah atas) tidak meminta apa pun ke /api/v1/wali/', () => {
     muatSemua(() => tautanDari(m.beranda.default));
+    muatSemua(() => tautanTata(m));
     assert.deepEqual(globalThis.__panggilan, []);
     siapkanLingkungan('aktif');
     tautanDari(m.beranda.default);
