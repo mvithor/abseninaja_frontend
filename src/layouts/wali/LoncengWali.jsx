@@ -14,12 +14,16 @@ import 'src/apps/wali/dasbor/beranda.css';
 
 const PanelNotif = ({ belumDibaca, onTutup }) => {
   const [tab, setTab] = useState('semua');
-  const { timeZone } = useSesiMobile();
+  const { status, timeZone } = useSesiMobile();
   const q = useNotifikasi({ tab: 'ALL', unread: tab === 'baru' });
   const tandai = useTandaiNotif();
   const daftar = q.data?.pages?.[0] || [];
   let isi;
-  if (q.isPending) isi = <p className="catatan">Memuat notifikasi.</p>;
+  // Selama sesi pemantauan belum aktif kuerinya nonaktif dan tetap "pending", jadi keadaan sesi diperiksa lebih dulu.
+  if (status === 'menyiapkan') isi = <p className="catatan" role="status">Menyiapkan pemantauan anak.</p>;
+  else if (status !== 'aktif') {
+    isi = <p className="catatan" role="status">Pemantauan anak belum aktif. Buka halaman Notifikasi untuk mengaktifkannya.</p>;
+  } else if (q.isPending) isi = <p className="catatan">Memuat notifikasi.</p>;
   else if (q.isError && !q.data) isi = <p className="catatan" role="status">Notifikasi belum bisa dimuat.</p>;
   else if (!daftar.length) {
     isi = (

@@ -21,11 +21,12 @@ before(async () => {
     sumber: 'src/apps/wali/dasbor/useBeranda.js',
     lencana: 'src/layouts/wali/useMenuWali.js',
     pantau: 'src/components/wali-mobile/useMobileWali.js',
+    lonceng: 'src/layouts/wali/LoncengWali.jsx',
   }, {
     tiruan: {
       'utils/axiosInstance$': TIRUAN_HTTP,
       'apiMobile$': TIRUAN_HTTP,
-      'sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif', timeZone: 'Asia/Jakarta', userId: 7 }); export const potretSesiMobile = () => null;",
+      'sesiMobile$': "export const useSesiMobile = () => ({ status: globalThis.__sesi ?? 'aktif', timeZone: 'Asia/Jakarta', userId: 7 }); export const potretSesiMobile = () => null;",
     },
   });
 });
@@ -47,7 +48,8 @@ const isiCache = ({ fitur = FITUR, anak = ['r', 's'], n = 2, gema, agregat = nul
 });
 
 const siapkan = (cache) => {
-  const catatan = { kueri: [], batal: [] };
+  const catatan = { kueri: [], batal: [], ulang: [] };
+  globalThis.__sesi = undefined;
   globalThis.__panggilan = [];
   globalThis.__jawabHttp = () => new Promise(() => {});
   const cari = (kunci) => {
@@ -62,7 +64,7 @@ const siapkan = (cache) => {
     useQuery: (opsi) => {
       if (opsi.enabled !== false) { catatan.kueri.push(opsi); opsi.queryFn({}); }
       const data = cari(opsi.queryKey);
-      return { data, isPending: data === undefined, isError: false, refetch: () => {} };
+      return { data, isPending: data === undefined, isError: false, refetch: () => catatan.ulang.push(opsi.queryKey.join('/')) };
     },
     useInfiniteQuery: () => ({ data: { pages: [[]] }, isPending: false }),
     useMutation: (opsi) => ({ mutate: () => {}, opsi }),
@@ -195,5 +197,45 @@ describe('ringkasan server /api/v1/wali/beranda', () => {
     kirim.opsi.onSuccess();
     assert.ok(catatan.batal.includes('wali-beranda'));
     assert.ok(catatan.batal.includes('wali-mobile/beranda/izin'));
+  });
+});
+
+describe('panel lonceng', () => {
+  const bukaPanel = () => {
+    const { render } = renderDangkal(m.lonceng.default);
+    cariSemua(render(), (el) => typeof el.props['aria-haspopup'] === 'string')[0].props.onClick({ currentTarget: {} });
+    const [panel] = cariSemua(render(), (el) => el.type?.name === 'PanelNotif');
+    const pohon = renderDangkal(panel.type, panel.props).render();
+    return cariSemua(pohon, (el) => el.props.className === 'catatan').map((el) => el.props.children);
+  };
+
+  it('sesi pemantauan tidak aktif: tidak macet di "Memuat notifikasi."', () => {
+    for (const [sesi, pesan] of [['kosong', /belum aktif/], ['gagal', /belum aktif/], ['menyiapkan', /Menyiapkan/]]) {
+      siapkan(isiCache());
+      globalThis.__sesi = sesi;
+      // Seperti TanStack v5: kueri nonaktif tanpa cache tetap "pending".
+      globalThis.__uji.useInfiniteQuery = () => ({ data: undefined, isPending: true });
+      const teks = bukaPanel().join(' ');
+      assert.match(teks, pesan, sesi);
+      assert.doesNotMatch(teks, /Memuat notifikasi/, sesi);
+    }
+  });
+
+  it('sesi aktif dan masih diambil: memuat', () => {
+    siapkan(isiCache());
+    globalThis.__uji.useInfiniteQuery = () => ({ data: undefined, isPending: true });
+    assert.deepEqual(bukaPanel(), ['Memuat notifikasi.']);
+  });
+});
+
+describe('tugas: coba lagi', () => {
+  it('jawaban milik anak lain (HTTP 200) juga diambil ulang', () => {
+    const catatan = siapkan(isiCache({ gema: 'x' }));
+    const anak = ['r', 's'].map((id) => ({ id, panggil: id }));
+    let sumber;
+    renderDangkal(() => { sumber = m.sumber.useTugasIzin({ nama: { data: { meta: { fitur: FITUR } } }, anak }); return null; });
+    assert.deepEqual(sumber.gagalTugas, ['r', 's']);
+    sumber.ulangTugas();
+    assert.deepEqual([...new Set(catatan.ulang)].sort(), ['r', 's'].map((id) => `wali-mobile/beranda/tugas/${id}/true/7`));
   });
 });

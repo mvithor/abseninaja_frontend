@@ -99,7 +99,8 @@ export const useTugasIzin = ({ nama, anak, isian, ambil = true }) => {
     dariTugas ? agregat[a.id].tugas : (bisaPerAnak ? tugasDariDaftar(kueri[i]?.data, fitur ? a.id : null) : null),
   ]));
   // Gagal, atau jawabannya bukan milik anak yang diminta.
-  const gagal = anak.filter((a, i) => !dariTugas && bisaPerAnak && (kueri[i]?.isError || (kueri[i]?.data && !perAnak[a.id])));
+  const rusak = (a, i) => !dariTugas && bisaPerAnak && Boolean(kueri[i]?.isError || (kueri[i]?.data && !perAnak[a.id]));
+  const gagal = anak.filter(rusak);
 
   return {
     fitur,
@@ -107,7 +108,7 @@ export const useTugasIzin = ({ nama, anak, isian, ambil = true }) => {
     tanpaPilih: !bisaPerAnak && !dariTugas && anak.length > 0,
     memuatTugas: !dariTugas && bisaPerAnak && anak.some((a, i) => !perAnak[a.id] && !kueri[i]?.isError && !kueri[i]?.data),
     gagalTugas: gagal.map((a) => a.panggil),
-    ulangTugas: () => kueri.forEach((k) => k.isError && k.refetch()),
+    ulangTugas: () => anak.forEach((a, i) => rusak(a, i) && kueri[i].refetch()),
     izin: dariIzin ? semuaAgregat.reduce((n, id) => n + agregat[id].izin, 0) : izinMenunggu(izinQ.data, fitur),
     izinKhususUtama: !dariIzin && izinQ.isError && jenisGalatMobile(izinQ.error) === 'bukan-utama',
   };
