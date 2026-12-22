@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosMobile from './apiMobile';
-import { halamanNotifBerikutnya, jenisGalatMobile, MOBILE_API } from './mobileConfig';
+import { halamanNotifBerikutnya, jenisGalatMobile, MOBILE_API, TAJUK_PILIH_ANAK } from './mobileConfig';
 import { useSesiMobile } from './sesiMobile';
 
 // Hook data fitur pemantauan orang tua (PRD Frontend Mobile Wali §4, §7). Semua kunci diawali 'wali-mobile'
@@ -9,6 +9,10 @@ import { useSesiMobile } from './sesiMobile';
 
 const A = MOBILE_API;
 const get = (path, params) => axiosMobile.get(`${A}${path}`, { params }).then((r) => r.data);
+
+// Beranda menyatakan mampu memilih anak (backend: src/murid/fitur-wali.js), sehingga daftar anak dan jadwalnya mencakup
+// semua sekolah. Kunci kuerinya sendiri: halaman lain tetap mendapat jawaban tanpa header.
+const ambilBeranda = (path) => axiosMobile.get(`${A}${path}`, { headers: TAJUK_PILIH_ANAK }).then((r) => r.data);
 
 // Galat 4xx (wali utama, kelas, semester) tidak akan berubah dengan dicoba ulang.
 const retry = (n, err) => n < 2 && !err?.response?.status?.toString().startsWith('4') && jenisGalatMobile(err) === 'lainnya';
@@ -62,6 +66,11 @@ export const useJadwalHariIni = () => useQ(['jadwal-hari-ini'], () => get('/jadw
 export const useHariAktif = () => useQ(['hari-aktif'], () => get('/jadwal-lengkap/hari-aktif'), { staleTime: 30 * 60_000 });
 export const useJadwalHari = (day) => useQ(['jadwal-hari', day], () => get('/jadwal-lengkap/all-jadwal', { day }), { enabled: Boolean(day), placeholderData: keepPreviousData });
 
+// Beranda orang tua
+export const useNamaAnakBeranda = (opsi) => useQ(['beranda', 'nama-anak'], () => ambilBeranda('/profile/nama-anak'), opsi);
+export const useJadwalBeranda = () => useQ(['beranda', 'jadwal'], () => ambilBeranda('/jadwal-mapel-anak'), { refetchInterval: 5 * 60_000 });
+export const useIzinBeranda = (opsi) => useQ(['beranda', 'izin'], () => get('/perizinan/history', { termasuk: 'semua' }), opsi);
+
 // Ekskul & prestasi
 export const useEkskulAnak = () => useQ(['ekskul-anak'], () => get('/ekskul-anak'));
 export const useKatalogEkskul = () => useQ(['katalog-ekskul'], () => get('/ekskul-anak/list-ekskul-sekolah'));
@@ -95,7 +104,12 @@ export const useAjukanIzin = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (formData) => axiosMobile.post(`${A}/perizinan`, formData).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['wali-mobile', 'izin-rekap'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['wali-mobile', 'izin-rekap'] });
+      // Jumlah pengajuan menunggu di Beranda, dari daftar maupun dari ringkasan server.
+      qc.invalidateQueries({ queryKey: ['wali-mobile', 'beranda', 'izin'] });
+      qc.invalidateQueries({ queryKey: ['wali-beranda'] });
+    },
   });
 };
 

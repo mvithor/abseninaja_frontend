@@ -8,6 +8,7 @@
 //   isiDesain(jalur)   halaman yang isinya memakai tema admin
 //   kertasPenuh        true: semua halaman berlatar kertas dengan jarak desain, juga yang isinya belum didesain ulang
 //   tanpaJejak         true: tanpa jejak halaman di atas judul
+//   Bilah              bilah atas pengganti (portal orang tua); jarakDesain: jarak isi desain pengganti
 // Desain hanya terang dan tanpa tombol pengaturan tampilan: preferensi gelap TIDAK ditimpa (portal lain tetap
 // mengikutinya), tetapi portal ini merakit tema terang sendiri.
 import { Fragment, useMemo, useState } from 'react';
@@ -50,7 +51,9 @@ const gayaIsiDesain = (boxed) => (theme) => ({
 });
 
 const KerangkaAdmin = ({ halaman, portal = {} }) => {
-  const { useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false, tanpaJejak = false } = portal;
+  const {
+    useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false, tanpaJejak = false, Bilah = BilahAtasAdmin, jarakDesain,
+  } = portal;
   const customizer = useSelector((state) => state.customizer);
   const { pathname } = useLocation();
   const generasiSesi = useGenerasiSesi();
@@ -72,7 +75,7 @@ const KerangkaAdmin = ({ halaman, portal = {} }) => {
   const kertas = desain || kertasPenuh;
   const boxed = customizer.isLayout === 'boxed';
   let gayaWadah = { maxWidth: boxed ? 'lg' : '100%!important', marginTop: '5px' };
-  if (desain) gayaWadah = gayaIsiDesain(boxed);
+  if (desain) gayaWadah = jarakDesain ? [gayaIsiDesain(boxed), jarakDesain] : gayaIsiDesain(boxed);
   else if (kertasPenuh) gayaWadah = gayaJarak(boxed);
   const dispatch = useDispatch();
   // Induk yang diklik di jejak halaman, dilayani oleh menu samping.
@@ -98,7 +101,7 @@ const KerangkaAdmin = ({ halaman, portal = {} }) => {
       <Utama className="page-wrapper" style={{ backgroundColor: kertas ? tema.admin.warna.latarHalaman : temaLuar.palette.background.default }}>
         <ThemeProvider theme={tema}>
           {/* Kata kunci dan hasil milik lingkup sesi lama dibuang bersama pemasangan ulang. */}
-          <BilahAtasAdmin key={generasiSesi} desktop={desktop} ponsel={ponsel} menuItems={menuItems} portal={portal} />
+          <Bilah key={generasiSesi} desktop={desktop} ponsel={ponsel} menuItems={menuItems} portal={portal} />
         </ThemeProvider>
         {/* Halaman yang belum berdesain menerima tema luar apa adanya: tampilannya tidak berubah. */}
         <ThemeProvider theme={desain ? tema : temaLuar}>

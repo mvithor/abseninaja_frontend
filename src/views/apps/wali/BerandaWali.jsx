@@ -1,255 +1,224 @@
+// Beranda Orang Tua: sapaan, empat angka ringkas, kartu per anak, tugas, notifikasi, dan isian data anak.
+import { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { Box, Button, ButtonBase, Typography } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import { IconArrowRight, IconBellOff, IconCalendarOff, IconClipboardCheck, IconForms } from '@tabler/icons-react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { IconAlertCircle, IconCalendarCheck, IconPlus, IconRefresh } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
-import { isiBergaris, lavender, salam, ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
-import { masukBertahap } from 'src/components/glass/glassGaya';
-import { formatJam, formatTanggal, formatWaktu, NADA_STATUS_HARI_INI, nadaBadge, statusTugas, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
+import { salam } from 'src/components/glass/gayaDasbor';
+import { formatTanggal, jenisGalatMobile, PESAN_KEADAAN, pesanMobile, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
-import { useJadwalHariIni, useNotifikasi, useStatusHariIni, useTugas } from 'src/components/wali-mobile/useMobileWali';
-import { useDaftarAnak } from 'src/components/wali-data/useAnakWali';
-import { ChipStatus, KartuSesiPantau, KartuWali, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
-import { ISI_DATA_ANAK_SIAP, MENU_WALI, URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
+import {
+  useAkunWali, useJadwalBeranda, useNamaAnakBeranda, useNotifikasi, useNotifSummary, useStatusHariIni, useTandaiNotif,
+} from 'src/components/wali-mobile/useMobileWali';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import { KartuSesiPantau } from 'src/apps/wali/pantau/komponen';
+import { ISI_DATA_ANAK_SIAP, URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
+import {
+  jamZona, judulSapa, ringkasData, ringkasKehadiran, ringkasTugas, selisihServer, susunAnak, susunPelajaran,
+} from 'src/apps/wali/dasbor/dataBeranda';
+import { useIsianBeranda, useSekarang, useTugasIzin } from 'src/apps/wali/dasbor/useBeranda';
+import { CATATAN_TERPOTONG, PENJELASAN } from 'src/apps/wali/dasbor/penjelasan';
+import Ringkas from 'src/apps/wali/dasbor/Ringkas';
+import KartuAnak from 'src/apps/wali/dasbor/KartuAnak';
+import { KartuData, KartuNotif, KartuTugas } from 'src/apps/wali/dasbor/KartuBawah';
+import 'src/apps/wali/dasbor/beranda.css';
 
-const JARAK = { xs: 2, lg: 2.5 };
+const kapan = (kueri, timeZone) => (kueri?.dataUpdatedAt ? `Hari ini, ${jamZona(kueri.dataUpdatedAt, timeZone)}` : undefined);
 
-const TombolLihat = ({ to, children = 'Lihat semua' }) => (
-  <Button component={RouterLink} to={to} endIcon={<IconArrowRight size={16} />} sx={{ minHeight: 40, borderRadius: '999px', fontWeight: 600, flexShrink: 0, '&:hover': { color: 'primary.main' } }}>
-    {children}
-  </Button>
+const kotakTugas = (tugas, sumber) => {
+  if (tugas.jumlah !== null) return { nilai: `${tugas.jumlah}${tugas.terpotong ? '+' : ''}`, satuan: 'tugas', sub: tugas.sub };
+  let sub = 'Belum bisa dihitung';
+  if (sumber.tanpaPilih) sub = 'Lihat di halaman Tugas';
+  else if (sumber.gagalTugas.length) sub = 'Sebagian belum bisa dimuat';
+  else if (sumber.memuatTugas) sub = 'Memuat';
+  return { nilai: '–', sub };
+};
+
+const kotakIzin = ({ izin, izinKhususUtama }) => {
+  if (izin === null) return { nilai: '–', sub: izinKhususUtama ? 'Khusus wali utama' : 'Belum bisa dihitung' };
+  return { nilai: izin, satuan: 'pengajuan', sub: izin ? 'Menunggu admin sekolah' : 'Tidak ada yang menunggu' };
+};
+
+const kotakData = (anak) => {
+  const r = ringkasData(anak);
+  if (!r) return { nilai: '–', sub: 'Belum bisa dihitung' };
+  return { nilai: r.lengkap, satuan: `dari ${r.total}`, sub: 'bagian sudah lengkap' };
+};
+
+const Galat = ({ judul, pesan, onUlang }) => (
+  <div className="err" role="alert">
+    <span className="ico"><IconAlertCircle size={24} stroke={1.8} aria-hidden="true" /></span>
+    <div className="tx"><b>{judul}</b>{pesan}</div>
+    {onUlang && (
+      <button type="button" className="btn" onClick={onUlang}><IconRefresh size={16} stroke={1.8} aria-hidden="true" />Coba lagi</button>
+    )}
+  </div>
 );
-TombolLihat.propTypes = { to: PropTypes.string.isRequired, children: PropTypes.node };
+Galat.propTypes = { judul: PropTypes.string.isRequired, pesan: PropTypes.string, onUlang: PropTypes.func };
 
-// ─── Kehadiran hari ini (PRD §4 Layar 3) ─────────────────────────────────────
-
-const KehadiranHariIni = () => {
-  const q = useStatusHariIni();
+const Rangka = () => {
+  const baris = (tinggi, lebar) => <span className="sk" style={{ height: tinggi, width: lebar }} />;
   return (
-    <KartuWali judul="Kehadiran hari ini" subjudul="Diperbarui otomatis setiap 5 menit" aksi={<TombolLihat to={`${URL_WALI}/kehadiran`}>Rekap</TombolLihat>} tunda={60}>
-      <KeadaanPantau query={q} kosong={(d) => !d?.anak?.length} pesanKosong="Belum ada anak yang terhubung dengan akun ini.">
-        {(d) => (
-          <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: d.anak.length > 1 ? 'repeat(2, minmax(0, 1fr))' : '1fr' } }}>
-            {d.anak.map((a) => (
-              <Box key={a.siswa_id} sx={{ p: 1.75, borderRadius: '12px', bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                  <AvatarInisial nama={a.nama} />
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontWeight: 700, fontSize: 15.5 }}>{a.nama}</Typography>
-                    <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>{a.kelas || 'Belum ada kelas'}</Typography>
-                  </Box>
-                  <ChipStatus besar nada={NADA_STATUS_HARI_INI[a.label] || 'netral'}>{a.label}</ChipStatus>
-                </Box>
-                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
-                  {[
-                    ['Masuk', a.jam_masuk],
-                    ['Pulang', a.jam_pulang],
-                  ].map(([l, v]) => (
-                    <Box key={l} sx={(theme) => ({ px: 1.5, py: 1, borderRadius: '14px', bgcolor: lavender(theme.palette.mode) })}>
-                      <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>Jam {l.toLowerCase()}</Typography>
-                      <Typography sx={{ fontSize: 17, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{v ? formatJam(v) : '–'}</Typography>
-                    </Box>
-                  ))}
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        )}
-      </KeadaanPantau>
-    </KartuWali>
+    <>
+      <div className="kt rangka" aria-hidden="true">{baris(24, '40%')}{baris(64)}{baris(18, '70%')}{baris(18, '55%')}{baris(18, '80%')}</div>
+      <div className="gr2" aria-hidden="true">
+        <div className="kt rangka">{baris(22, '35%')}{baris(18)}{baris(18, '75%')}</div>
+        <div className="kt rangka">{baris(22, '35%')}{baris(18)}{baris(18, '75%')}</div>
+      </div>
+      <span className="vh" role="status">Memuat data anak</span>
+    </>
   );
 };
 
-// ─── Jadwal hari ini (ringkas) ───────────────────────────────────────────────
+/** Bagian pemantauan (API mobile). Kartu isian data (`data`) diletakkan paling bawah. */
+const Pantauan = ({ nama, anak, isian, timeZone, data }) => {
+  const statusQ = useStatusHariIni();
+  const jadwalQ = useJadwalBeranda();
+  const notif = useNotifikasi({ tab: 'ALL' });
+  const jumlahNotif = useNotifSummary();
+  const tandai = useTandaiNotif();
+  const sekarang = useSekarang();
+  const sumber = useTugasIzin({ nama, anak, isian });
 
-const JadwalRingkas = () => {
-  const q = useJadwalHariIni();
+  if (nama.isPending) return <><Rangka />{data}</>;
+  if (nama.isError && !nama.data) {
+    const jenis = jenisGalatMobile(nama.error);
+    return (
+      <>
+        <Galat
+          judul="Data anak belum bisa dimuat"
+          pesan={PESAN_KEADAAN[jenis] || pesanMobile(nama.error)}
+          onUlang={PESAN_KEADAAN[jenis] ? undefined : () => nama.refetch()}
+        />
+        {data}
+      </>
+    );
+  }
+
+  const tugas = ringkasTugas(anak, sumber.perAnak, sekarang);
+  // Jam server dipakai untuk "sedang berlangsung", supaya jam perangkat yang salah tidak menggeser pelajaran.
+  const jamServer = sekarang + selisihServer(jadwalQ.data?.meta?.server_time, jadwalQ.dataUpdatedAt);
+  const jadwal = new Map((jadwalQ.data?.anak || []).map((j) => [j.siswa?.id, j]));
+  const infoTugas = tugas.terpotong ? { ...PENJELASAN.tugas, teks: PENJELASAN.tugas.teks + CATATAN_TERPOTONG } : PENJELASAN.tugas;
+  const kotak = [
+    { tujuan: `${URL_WALI}/kehadiran`, label: 'Kehadiran hari ini', ...ringkasKehadiran(anak), info: PENJELASAN.hadir, diperbarui: kapan(statusQ, timeZone) },
+    { tujuan: `${URL_WALI}/tugas`, label: 'Tugas tertunda', ...kotakTugas(tugas, sumber), info: infoTugas },
+    { tujuan: `${URL_WALI}/izin`, label: 'Izin dan sakit', ...kotakIzin(sumber), info: PENJELASAN.izin },
+    ...(isian ? [{ tujuan: URL_DATA_ANAK, label: 'Data anak', ...kotakData(isian.anak), info: PENJELASAN.data, diperbarui: kapan(isian.daftar, timeZone) }] : []),
+  ];
+  const satu = anak.length === 1;
+
   return (
-    <KartuWali judul="Pelajaran hari ini" aksi={<TombolLihat to={`${URL_WALI}/jadwal`}>Jadwal</TombolLihat>} tunda={120}>
-      <KeadaanPantau query={q} kosong={(d) => !d?.anak?.some((a) => a.jadwal?.length)} pesanKosong="Tidak ada pelajaran hari ini." ikonKosong={IconCalendarOff}>
-        {(d) => (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
-            {d.anak.filter((a) => a.jadwal?.length).map((a) => {
-              // Tampilkan yang sedang/akan berlangsung dulu; bila semua selesai, tiga terakhir.
-              const kbm = a.jadwal.filter((j) => j.kategori === 'KBM');
-              const mulai = kbm.findIndex((j) => j.badge?.code !== 'SELESAI' && j.badge?.code !== 'HADIR');
-              const tampil = mulai < 0 ? kbm.slice(-3) : kbm.slice(mulai, mulai + 3);
+    <>
+      {anak.length === 0 ? (
+        <Galat judul="Belum ada anak yang terhubung" pesan={PESAN_KEADAAN['tanpa-anak']} />
+      ) : (
+        <>
+          <Ringkas kotak={kotak} />
+          <div className={`kc${satu ? ' one' : ''}`}>
+            {anak.map((a) => {
+              const t = sumber.perAnak[a.id];
               return (
-                <Box key={a.siswa.id}>
-                  {d.anak.length > 1 && <Typography sx={{ fontSize: 13.5, fontWeight: 700, color: 'text.secondary', mb: 0.75 }}>{a.siswa.nama}</Typography>}
-                  <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.75 }}>
-                    {tampil.map((j) => (
-                      <Box component="li" key={j.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75 }}>
-                        <Typography sx={{ width: 96, flexShrink: 0, fontSize: 13.5, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{formatJam(j.waktu)}</Typography>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                          <Typography noWrap sx={{ fontWeight: 600, fontSize: 15 }}>{j.mata_pelajaran}</Typography>
-                          {j.nama_guru && <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>{j.nama_guru}</Typography>}
-                        </Box>
-                        {j.badge && <ChipStatus nada={nadaBadge(j.badge.code)}>{j.badge.text}</ChipStatus>}
-                      </Box>
-                    ))}
-                  </Box>
-                </Box>
+                <KartuAnak
+                  key={a.id}
+                  anak={a}
+                  satu={satu}
+                  pelajaran={susunPelajaran(jadwal.get(a.id), jamServer)}
+                  memuatJadwal={Boolean(jadwalQ.isPending)}
+                  galatJadwal={Boolean(jadwalQ.isError) && !jadwalQ.data}
+                  tugas={t ? `${t.tertunda}${t.terpotong ? '+' : ''}` : null}
+                  nilai={isian?.agregat?.[a.id]?.nilai}
+                  waliKelas={isian?.agregat?.[a.id]?.waliKelas}
+                  diperbarui={kapan(statusQ, timeZone)}
+                />
               );
             })}
-          </Box>
-        )}
-      </KeadaanPantau>
-    </KartuWali>
+          </div>
+        </>
+      )}
+      <div className="gr2">
+        <KartuTugas
+          tugas={tugas}
+          memuat={sumber.memuatTugas}
+          tanpaPilih={sumber.tanpaPilih}
+          gagal={sumber.gagalTugas}
+          onUlang={sumber.ulangTugas}
+        />
+        <KartuNotif
+          daftar={(notif.data?.pages?.[0] || []).slice(0, 4)}
+          belumDibaca={jumlahNotif.data?.data?.semua?.unread ?? null}
+          memuat={Boolean(notif.isPending)}
+          galat={Boolean(notif.isError) && !notif.data}
+          sekarang={sekarang}
+          timeZone={timeZone}
+          onBaca={(id) => tandai.satu?.mutate(id)}
+          diperbarui={kapan(notif, timeZone)}
+        />
+      </div>
+      {data}
+    </>
   );
 };
-
-// ─── Tugas yang belum dikumpulkan ────────────────────────────────────────────
-
-const TugasRingkas = () => {
-  const q = useTugas({ status: 'BELUM_KUMPUL', limit: 3 });
-  const navigate = useNavigate();
-  const { timeZone } = useSesiMobile();
-  return (
-    <KartuWali judul="Tugas tertunda" subjudul="Belum dikumpulkan anak" aksi={<TombolLihat to={`${URL_WALI}/tugas`} />} tunda={180}>
-      <KeadaanPantau query={q} kosong={(d) => !d?.data?.length} pesanKosong="Semua tugas sudah dikumpulkan. Bagus!" ikonKosong={IconClipboardCheck} tinggi={120}>
-        {(d) => (
-          <Box sx={{ display: 'grid', gap: 0.5, mx: -1 }}>
-            {d.data.map((t) => (
-              <ButtonBase key={t.id} onClick={() => navigate(`${URL_WALI}/tugas/${t.id}`)} sx={(theme) => ({ justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1, borderRadius: '16px', '&:hover': { bgcolor: lavender(theme.palette.mode) } })}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 600, fontSize: 15, lineHeight: 1.35 }}>{t.judul}</Typography>
-                  <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary', mt: 0.25 }}>{t.offering?.mata_pelajaran}</Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5, flexWrap: 'wrap' }}>
-                    <ChipStatus nada={statusTugas(t.status_pengumpulan).nada}>{t.status_pengumpulan_label || statusTugas(t.status_pengumpulan).label}</ChipStatus>
-                    <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>Tenggat {formatWaktu(t.due_at, timeZone, { jam: false })}</Typography>
-                  </Box>
-                </Box>
-              </ButtonBase>
-            ))}
-          </Box>
-        )}
-      </KeadaanPantau>
-    </KartuWali>
-  );
+Pantauan.propTypes = {
+  nama: PropTypes.object.isRequired, anak: PropTypes.array.isRequired, isian: PropTypes.object, timeZone: PropTypes.string, data: PropTypes.node,
 };
 
-// ─── Notifikasi terbaru ──────────────────────────────────────────────────────
+const BerandaIsi = ({ isian = null }) => {
+  const { status: sesi, pesan, timeZone } = useSesiMobile();
+  const user = useSelector((state) => state.user);
+  const nama = useNamaAnakBeranda();
+  const statusQ = useStatusHariIni();
+  const akun = useAkunWali();
+  const anak = useMemo(() => susunAnak(nama.data, statusQ.data), [nama.data, statusQ.data]);
+  const aktif = sesi === 'aktif';
+  const diperbarui = statusQ.dataUpdatedAt ? `Diperbarui ${jamZona(statusQ.dataUpdatedAt, timeZone)}` : (aktif && 'Memuat');
 
-const NotifRingkas = () => {
-  const q = useNotifikasi({ tab: 'ALL', unread: false });
-  const { timeZone } = useSesiMobile();
-  return (
-    <KartuWali judul="Notifikasi terbaru" aksi={<TombolLihat to={`${URL_WALI}/notifikasi`} />} tunda={140}>
-      <KeadaanPantau query={q} kosong={(d) => !d?.pages?.[0]?.length} pesanKosong="Belum ada notifikasi." ikonKosong={IconBellOff} tinggi={140}>
-        {(d) => (
-          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.25 }}>
-            {d.pages[0].slice(0, 4).map((n) => (
-              <Box component="li" key={n.id} sx={{ display: 'flex', gap: 1.25 }}>
-                <Box aria-hidden sx={{ width: 8, height: 8, mt: 0.9, borderRadius: '50%', flexShrink: 0, bgcolor: n.read_at ? 'transparent' : '#E03131' }} />
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: n.read_at ? 500 : 700, fontSize: 14.5, lineHeight: 1.35 }}>{n.title}</Typography>
-                  <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>{n.short}</Typography>
-                  <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>{formatWaktu(n.created_at, timeZone)}</Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        )}
-      </KeadaanPantau>
-    </KartuWali>
+  const data = isian && (
+    <KartuData
+      anak={isian.anak}
+      memuat={Boolean(isian.daftar.isPending)}
+      galat={Boolean(isian.daftar.isError) && !isian.daftar.data}
+      onUlang={() => isian.daftar.refetch?.()}
+      diperbarui={kapan(isian.daftar, timeZone)}
+    />
   );
-};
 
-// ─── Isian data anak (portal web) ────────────────────────────────────────────
-
-const IsianDataRingkas = () => {
-  const { data: list = [], isPending, isError } = useDaftarAnak();
-  const total = list.reduce((n, a) => n + (a.total_bagian || 0), 0);
-  const lengkap = list.reduce((n, a) => n + (a.bagian_lengkap || 0), 0);
-  const pct = total ? Math.round((lengkap / total) * 100) : 0;
-  if (isError || (!isPending && !list.length)) return null;
   return (
-    <KartuWali tunda={200}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box aria-hidden sx={(theme) => ubinIkon(theme, UNGU_TUA, 44)}>
-          <IconForms size={22} />
-        </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 16 }}>Isi data anak</Typography>
-          <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>{isPending ? 'Memuat…' : lengkap >= total ? 'Semua data sudah lengkap. Terima kasih!' : `${lengkap} dari ${total} bagian lengkap`}</Typography>
-        </Box>
-      </Box>
-      <Box sx={(theme) => ({ mt: 1.5, height: 10, borderRadius: '999px', bgcolor: lavender(theme.palette.mode, true), overflow: 'hidden' })}>
-        <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: '999px', ...isiBergaris, transition: 'width .6s' }} />
-      </Box>
-      <Button component={RouterLink} to={URL_DATA_ANAK} fullWidth endIcon={<IconArrowRight size={18} />} sx={{ mt: 1.75, minHeight: 48, borderRadius: '999px', fontWeight: 700, color: 'text.primary', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', '&:hover': { color: 'text.primary', bgcolor: 'action.hover' } }}>
-        {lengkap >= total ? 'Lihat isian' : 'Lanjutkan mengisi'}
-      </Button>
-    </KartuWali>
-  );
-};
-
-// ─── Akses cepat ─────────────────────────────────────────────────────────────
-
-const BUTIR_AKSES_CEPAT = MENU_WALI.filter((m) => !m.ponsel && !m.tanpaAksesCepat && m.kode !== 'data-anak').concat(MENU_WALI.filter((m) => m.kode === 'data-anak')).slice(0, 6);
-
-const AksesCepat = () => (
-  <Box component="nav" aria-label="Akses cepat" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(4, 1fr)', sm: `repeat(${BUTIR_AKSES_CEPAT.length}, 1fr)` }, gap: 1, ...masukBertahap(40) }}>
-    {BUTIR_AKSES_CEPAT.map((m, i) => {
-      const Ikon = m.ikon;
-      return (
-        <ButtonBase key={m.kode} component={RouterLink} to={m.path} sx={{ flexDirection: 'column', gap: 0.75, py: 1, borderRadius: '18px', display: { xs: i > 3 ? 'none' : 'flex', sm: 'flex' } }}>
-          <Box aria-hidden sx={(theme) => ({ ...ubinIkon(theme, UNGU_TUA, 52), borderRadius: '18px' })}>
-            <Ikon size={24} />
-          </Box>
-          <Typography sx={{ fontSize: 13, fontWeight: 600, textAlign: 'center', lineHeight: 1.2 }}>{m.label}</Typography>
-        </ButtonBase>
-      );
-    })}
-  </Box>
-);
-
-const BerandaWali = () => {
-  const { status, pesan, timeZone } = useSesiMobile();
-  const aktif = status === 'aktif';
-  return (
-    <PageContainer title="Beranda Orang Tua / Wali" description="Pantau kehadiran, jadwal, dan tugas anak">
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK }}>
-        <Box sx={masukBertahap(0)}>
-          <Typography component="h1" sx={{ fontWeight: 600, fontSize: { xs: 24, lg: 30 }, lineHeight: 1.3, letterSpacing: '-0.02em' }}>
-            {salam(timeZone)}, Bapak/Ibu!
-          </Typography>
-          <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.25 }}>{formatTanggal(tanggalHariIni(timeZone), { hari: true, panjang: true })}</Typography>
-        </Box>
-
-        {!aktif ? (
-          <Grid container spacing={JARAK}>
-            <Grid size={{ xs: 12, lg: 8 }}>
-              <KartuSesiPantau sesi={status} pesan={pesan} />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
-              {ISI_DATA_ANAK_SIAP && <IsianDataRingkas />}
-            </Grid>
-          </Grid>
+    <PageContainer title="Beranda · Orang Tua / Wali" description="Pantau kehadiran, tugas, dan data anak">
+      <div className="bw hal" style={VARIABEL}>
+        <div className="kepala">
+          <div>
+            <h1 className="ju">{judulSapa(salam(timeZone), akun.data, user?.name)}</h1>
+            <div className="sub">
+              <span>{formatTanggal(tanggalHariIni(timeZone), { hari: true, panjang: true })}</span>
+              {diperbarui && <><span aria-hidden="true">·</span><span>{diperbarui}</span></>}
+            </div>
+          </div>
+          <div className="acts">
+            <Link className="btn" to={`${URL_WALI}/kehadiran`}><IconCalendarCheck size={16} stroke={1.8} aria-hidden="true" />Rekap kehadiran</Link>
+            <Link className="btn pri" to={`${URL_WALI}/izin/ajukan`}><IconPlus size={16} stroke={1.8} aria-hidden="true" />Ajukan izin</Link>
+          </div>
+        </div>
+        {aktif ? (
+          <Pantauan nama={nama} anak={anak} isian={isian} timeZone={timeZone} data={data} />
         ) : (
           <>
-            <Box sx={{ display: { lg: 'none' } }}>
-              <AksesCepat />
-            </Box>
-            <Grid container spacing={JARAK}>
-              <Grid size={{ xs: 12, lg: 8 }} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, alignContent: 'start' }}>
-                <KehadiranHariIni />
-                <JadwalRingkas />
-              </Grid>
-              <Grid size={{ xs: 12, lg: 4 }} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, alignContent: 'start' }}>
-                <TugasRingkas />
-                <NotifRingkas />
-                {ISI_DATA_ANAK_SIAP && <IsianDataRingkas />}
-              </Grid>
-            </Grid>
+            <KartuSesiPantau sesi={sesi} pesan={pesan} />
+            {data}
           </>
         )}
-      </Box>
+      </div>
     </PageContainer>
   );
 };
+BerandaIsi.propTypes = { isian: PropTypes.object };
+
+const BerandaDenganIsian = () => {
+  const isian = useIsianBeranda();
+  return <BerandaIsi isian={isian} />;
+};
+
+const BerandaWali = () => (ISI_DATA_ANAK_SIAP ? <BerandaDenganIsian /> : <BerandaIsi />);
 
 export default BerandaWali;

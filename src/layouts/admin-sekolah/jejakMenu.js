@@ -2,7 +2,8 @@
 import { AKAR_ADMIN, AKAR_GURU, AKAR_KEPSEK, rapikanJalur } from '../../theme/admin/rute.js';
 import { punyaRute } from './kelompokMenu.js';
 
-const BERANDA = new Set([AKAR_ADMIN, AKAR_KEPSEK, AKAR_GURU]);
+// Akar portal orang tua ditulis langsung: rute.js tidak memuatnya.
+const BERANDA = new Set([AKAR_ADMIN, AKAR_KEPSEK, AKAR_GURU, '/dashboard/wali']);
 
 /**
  * Simpul dari tingkat teratas sampai halaman pemilik `jalur`. Subhalaman (tambah, edit, rincian) menjadi milik menu
@@ -62,5 +63,6 @@ export function bukaJejak(buka, jejak, atas) {
 export const jumlahSimpul = (item, hitungan) => (
   item.children
     ? item.children.reduce((total, anak) => total + jumlahSimpul(anak, hitungan), 0)
-    : hitungan?.[item.href] ?? 0
+    // Lencana berupa teks (mis. "2/8") bukan jumlah yang menunggu.
+    : (Number.isFinite(hitungan?.[item.href]) ? hitungan[item.href] : 0)
 );

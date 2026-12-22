@@ -1,0 +1,189 @@
+// Sambungan Beranda Orang Tua yang NYATA (halaman, hook, dan komponennya) dengan jawaban server tiruan: data per anak hanya
+// ditempelkan bila server menyatakan bisa memilih anak, ringkasan server dipakai bila ada, dan jumlah permintaan tidak
+// mengikuti jumlah baris.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+
+const TIRUAN_HTTP = `
+const jawab = (metode) => (url, opsi = {}) => {
+  globalThis.__panggilan.push({ metode, url, params: opsi.params, headers: opsi.headers });
+  return globalThis.__jawabHttp(url);
+};
+export default { get: jawab('GET'), put: jawab('PUT'), post: jawab('POST'), patch: jawab('PATCH') };
+export const masukMobile = async () => {}; export const keluarMobile = async () => {}; export const siapkanSesiPemantauan = async () => {};
+`;
+
+let m;
+before(async () => {
+  m = await muatModulUji({
+    beranda: 'src/views/apps/wali/BerandaWali.jsx',
+    sumber: 'src/apps/wali/dasbor/useBeranda.js',
+    lencana: 'src/layouts/wali/useMenuWali.js',
+    pantau: 'src/components/wali-mobile/useMobileWali.js',
+  }, {
+    tiruan: {
+      'utils/axiosInstance$': TIRUAN_HTTP,
+      'apiMobile$': TIRUAN_HTTP,
+      'sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif', timeZone: 'Asia/Jakarta', userId: 7 }); export const potretSesiMobile = () => null;",
+    },
+  });
+});
+
+const FITUR = ['wali-pilih-anak-v1'];
+const tugas = (id, n) => ({
+  siswa_id: id, meta: { total: n },
+  data: Array.from({ length: n }, (_, i) => ({ id: `${id}-${i}`, judul: `Tugas ${id} ${i}`, status_pengumpulan: 'BELUM_KUMPUL', due_at: '2030-01-01T00:00:00Z' })),
+});
+
+/** Cache tiruan: kunci kuery (tanpa id akun) -> isi. */
+// `agregat` null: server belum punya rute ringkasan (404).
+const isiCache = ({ fitur = FITUR, anak = ['r', 's'], n = 2, gema, agregat = null } = {}) => ({
+  'wali-mobile/beranda/nama-anak': { meta: { fitur }, data: anak.map((id) => ({ siswa_id: id, nama_siswa: `Anak ${id}` })) },
+  'wali-mobile/beranda/izin': { data: [{ status: 'Menunggu' }] },
+  'wali-anak': anak.map((id) => ({ id, nama: `Anak ${id}`, total_bagian: 4, bagian_lengkap: 1 })),
+  'wali-beranda': agregat,
+  ...Object.fromEntries(anak.map((id) => [`wali-mobile/beranda/tugas/${id}/${fitur.length > 0}`, tugas(gema || id, n)])),
+});
+
+const siapkan = (cache) => {
+  const catatan = { kueri: [], batal: [] };
+  globalThis.__panggilan = [];
+  globalThis.__jawabHttp = () => new Promise(() => {});
+  const cari = (kunci) => {
+    const teks = kunci.join('/');
+    const nama = Object.keys(cache).find((k) => teks === k || teks.startsWith(`${k}/`));
+    return nama ? cache[nama] : undefined;
+  };
+  globalThis.__uji = {
+    state: { user: { role: 'wali siswa', name: 'Ratna', userId: 7 }, customizer: {} },
+    location: { pathname: '/dashboard/wali', search: '' },
+    queryClient: { invalidateQueries: ({ queryKey }) => catatan.batal.push(queryKey.join('/')) },
+    useQuery: (opsi) => {
+      if (opsi.enabled !== false) { catatan.kueri.push(opsi); opsi.queryFn({}); }
+      const data = cari(opsi.queryKey);
+      return { data, isPending: data === undefined, isError: false, refetch: () => {} };
+    },
+    useInfiniteQuery: () => ({ data: { pages: [[]] }, isPending: false }),
+    useMutation: (opsi) => ({ mutate: () => {}, opsi }),
+  };
+  return catatan;
+};
+
+/** Merender komponen beserta semua komponen lokal di bawahnya; mengembalikan seluruh teksnya. */
+const teksHalaman = () => {
+  const teks = [];
+  const telusuri = (komponen, props) => {
+    const pohon = renderDangkal(komponen, props).render();
+    const kumpul = (nilai) => {
+      if (Array.isArray(nilai)) { nilai.forEach(kumpul); return; }
+      if (typeof nilai === 'string' || typeof nilai === 'number') teks.push(String(nilai));
+      else if (nilai?.$$typeof) Object.values(nilai.props).forEach(kumpul);
+    };
+    kumpul(pohon);
+    cariSemua(pohon, (el) => typeof el.type === 'function' && !el.type.prototype?.isReactComponent)
+      .forEach((el) => telusuri(el.type, el.props));
+  };
+  telusuri(m.beranda.default, {});
+  return teks.join(' | ');
+};
+const panggilan = (akhiran) => globalThis.__panggilan.filter((p) => p.url.endsWith(akhiran));
+
+describe('pilih anak', () => {
+  it('server menerbitkan penanda: tugas diminta per anak dengan siswa_id dan header', () => {
+    siapkan(isiCache());
+    const teks = teksHalaman();
+    const minta = panggilan('/tugas-mapel-anak');
+    assert.deepEqual([...new Set(minta.map((p) => p.params.siswa_id))].sort(), ['r', 's']);
+    assert.ok(minta.every((p) => p.headers['X-Client-Features'] === 'wali-pilih-anak-v1'));
+    assert.match(teks, /2 tugas tertunda/);
+    assert.match(teks, /Tugas r 0/);
+    assert.match(teks, /Tugas s 0/);
+  });
+
+  it('tanpa penanda dan dua anak: tidak ada permintaan tugas, tidak ada angka per anak', () => {
+    siapkan(isiCache({ fitur: [] }));
+    const teks = teksHalaman();
+    assert.equal(panggilan('/tugas-mapel-anak').length, 0);
+    assert.doesNotMatch(teks, /tugas tertunda \|/);
+    assert.doesNotMatch(teks, /Tugas r 0/);
+    assert.match(teks, /Lihat di halaman Tugas/);
+  });
+
+  it('tanpa penanda dan satu anak: diminta tanpa siswa_id', () => {
+    siapkan(isiCache({ fitur: [], anak: ['r'] }));
+    teksHalaman();
+    const minta = panggilan('/tugas-mapel-anak');
+    assert.ok(minta.length > 0);
+    assert.ok(minta.every((p) => p.params.siswa_id === undefined));
+  });
+
+  it('jawaban milik anak lain tidak ditempelkan', () => {
+    siapkan(isiCache({ gema: 'x' }));
+    const teks = teksHalaman();
+    assert.doesNotMatch(teks, /Tugas x 0/);
+    assert.doesNotMatch(teks, /2 tugas tertunda/);
+  });
+});
+
+describe('jumlah permintaan', () => {
+  const unik = () => [...new Set(globalThis.__panggilan.map((p) => `${p.url} ${p.params?.siswa_id ?? ''}`))].sort();
+  it('tidak bertambah mengikuti jumlah tugas', () => {
+    siapkan(isiCache({ n: 1 }));
+    teksHalaman();
+    const sedikit = unik();
+    siapkan(isiCache({ n: 40 }));
+    teksHalaman();
+    assert.deepEqual(unik(), sedikit);
+  });
+
+  it('lencana menu hanya membaca cache', () => {
+    const catatan = siapkan(isiCache());
+    let lencana;
+    renderDangkal(() => { lencana = m.lencana.useHitunganWali(); return null; });
+    assert.equal(catatan.kueri.length, 0);
+    assert.equal(lencana['/dashboard/wali/tugas'], 4);
+    assert.equal(lencana['/dashboard/wali/data-anak'].teks, '2/8');
+  });
+});
+
+describe('ringkasan server /api/v1/wali/beranda', () => {
+  const agregat = { msg: 'OK', data: { anak: ['r', 's'].map((id) => ({
+    siswa_id: id, wali_kelas: { nama: `Wali ${id}` },
+    tugas: { tertunda: 5, jatuh_tempo_hari_ini: 0, daftar: [{ id: 1, judul: `Ringkas ${id}`, mata_pelajaran: 'IPA', due_at: '2030-01-01T00:00:00Z' }] },
+    nilai_terbaru: { mata_pelajaran: 'Matematika', nilai: 90 }, izin_menunggu: 2,
+    data: { status: { ekonomi: 'lengkap', geografis: 'kosong', kesehatan: 'kosong', kendaraan: 'kosong' }, bagian_lengkap: 1, total_bagian: 4 },
+  })) } };
+
+  it('bila ada: tugas, izin, dan rincian isian tidak diminta lagi; wali kelas dan nilai tampil', () => {
+    siapkan(isiCache({ agregat }));
+    const teks = teksHalaman();
+    assert.equal(panggilan('/tugas-mapel-anak').length, 0);
+    assert.equal(panggilan('/perizinan/history').length, 0);
+    assert.equal(globalThis.__panggilan.filter((p) => p.url.endsWith('/data')).length, 0);
+    assert.match(teks, /Wali kelas Wali r/);
+    assert.match(teks, /Matematika 90/);
+    assert.match(teks, /Ringkas s/);
+    assert.match(teks, /\| 10 \|/);
+  });
+
+  it('404 disimpan sebagai null dan tidak dianggap basi; galat lain tetap galat', async () => {
+    const catatan = siapkan(isiCache());
+    renderDangkal(() => { m.sumber.useIsianBeranda(); return null; });
+    const kueri = catatan.kueri.find((q) => q.queryKey[0] === 'wali-beranda');
+    globalThis.__jawabHttp = () => Promise.reject(Object.assign(new Error('x'), { response: { status: 404 } }));
+    assert.equal(await kueri.queryFn(), null);
+    assert.equal(kueri.staleTime({ state: { data: null } }), Infinity);
+    globalThis.__jawabHttp = () => Promise.reject(Object.assign(new Error('x'), { response: { status: 500 } }));
+    await assert.rejects(kueri.queryFn());
+  });
+
+  it('pengajuan izin baru membuat ringkasan diambil ulang', () => {
+    const catatan = siapkan(isiCache());
+    let kirim;
+    renderDangkal(() => { kirim = m.pantau.useAjukanIzin(); return null; });
+    kirim.opsi.onSuccess();
+    assert.ok(catatan.batal.includes('wali-beranda'));
+    assert.ok(catatan.batal.includes('wali-mobile/beranda/izin'));
+  });
+});

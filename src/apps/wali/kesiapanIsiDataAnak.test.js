@@ -51,6 +51,8 @@ const muat = (siap) => muatModulUji({
     'wali-mobile/sesiMobile$': 'export const useSesiMobile = () => globalThis.__sesiPantau; export const potretSesiMobile = () => null;',
     'wali-mobile/useMobileWali$': HOOK_PANTAU.map((n) => `export const ${n} = () => ({ data: undefined });`).join('\n'),
     'useLogout$': 'export default () => () => {};',
+    // Kerangka bersama punya ujinya sendiri; di sini hanya menu yang diterimanya yang dibaca (tautanTata).
+    'admin-sekolah/KerangkaAdmin$': 'export default function KerangkaAdmin() { return null; }',
     // Memakai React context, yang tidak dijalankan alat uji; anaknya tetap terbaca lewat prop `children`.
     'glass/PanggungGlass$': 'export default function PanggungGlass() { return null; }',
     'glassContext$': 'export const useGlass = () => true; export const GlassContext = { Provider: () => null };',
@@ -90,6 +92,17 @@ const tautanDari = (Komponen) => {
   telusuri(Komponen, {});
   return [...tujuan, ...globalThis.__navigasi];
 };
+
+/** Tautan tata letak: menu samping yang diberikan ke kerangka bersama. */
+const tautanTata = (m) => {
+  const { portal } = renderDangkal(m.tata.default).render().props;
+  let butir;
+  renderDangkal(() => { butir = portal.useMenu(); return null; });
+  return butir.map((i) => i.href).filter(Boolean);
+};
+const tautanSemuaHalaman = (m) => [
+  () => tautanDari(m.beranda.default), () => tautanTata(m), () => tautanDari(m.lainnya.default),
+];
 
 const ruteWali = (m) => m.router.default
   .find((r) => r.path === URL_WALI).children[0].children;
@@ -135,8 +148,8 @@ describe('penanda mati', () => {
   });
 
   it('beranda, tata letak, dan halaman Lainnya tidak menautkannya', () => {
-    [m.beranda.default, m.tata.default, m.lainnya.default].forEach((Halaman) => {
-      const tautan = muatSemua(() => tautanDari(Halaman));
+    tautanSemuaHalaman(m).forEach((ambil) => {
+      const tautan = muatSemua(ambil);
       assert.ok(tautan.length >= 4, `tautan lain tetap terender (${tautan.length})`);
       assert.deepEqual(tautan.filter(menujuIsiData), []);
     });
@@ -165,8 +178,8 @@ describe('penanda hidup: fitur kembali utuh', () => {
   });
 
   it('beranda, tata letak, dan halaman Lainnya menautkannya', () => {
-    [m.beranda.default, m.tata.default, m.lainnya.default].forEach((Halaman) => {
-      assert.ok(muatSemua(() => tautanDari(Halaman)).some(menujuIsiData));
+    tautanSemuaHalaman(m).forEach((ambil) => {
+      assert.ok(muatSemua(ambil).some(menujuIsiData));
     });
   });
 
@@ -185,7 +198,8 @@ describe('penanda hidup: fitur kembali utuh', () => {
       siapkanLingkungan(statusSesi);
       tautanDari(m.beranda.default);
       // Alat uji merender tiap komponen lebih dari sekali, jadi yang dibandingkan adalah permintaan uniknya.
-      assert.deepEqual([...new Set(globalThis.__panggilan)], ['GET /api/v1/wali/anak'], statusSesi);
+      // Ditambah satu permintaan ringkasan gabungan (404 di server lama, lalu tidak diulang); keduanya tidak per anak.
+      assert.deepEqual([...new Set(globalThis.__panggilan)].sort(), ['GET /api/v1/wali/anak', 'GET /api/v1/wali/beranda'], statusSesi);
     });
   });
 });

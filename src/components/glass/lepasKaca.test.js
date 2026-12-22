@@ -153,7 +153,7 @@ describe('lapisan kaca tetap dilepas: sumber', () => {
     assert.deepEqual(temuan, []);
   });
 
-  it('gradasi di folder portal hanya yang sudah dikenal (tombol, navigasi wali, isian data)', () => {
+  it('gradasi di folder portal hanya yang sudah dikenal (tombol, tab wali, isian data)', () => {
     const DIPINDAI = /^(components\/(glass|dashboard|shared|pemetaan-siswa|jurnal-bk)|views\/(dashboard|apps\/(wali|guru-bk|admin-sekolah))|apps\/(wali|guru-bk|admin-sekolah|pengumuman)|layouts\/wali|routes)/;
     const nyata = Object.fromEntries(sumber
       .filter(([n]) => DIPINDAI.test(n))
@@ -164,7 +164,6 @@ describe('lapisan kaca tetap dilepas: sumber', () => {
       'apps/wali/pantau/komponen.jsx': 1, // tab aktif
       'components/dashboard-guru-bk/MeterBk.jsx': 1, // isian meter
       'components/glass/gayaDasbor.js': 4, // isian bergaris batang data
-      'layouts/wali/LayoutWali.jsx': 2, // pil navigasi
       'views/apps/wali/AjukanIzinWali.jsx': 1, // tombol kirim
       'views/apps/wali/IzinWali.jsx': 1, // tombol ajukan
     });

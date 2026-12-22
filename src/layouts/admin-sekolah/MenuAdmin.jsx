@@ -40,12 +40,14 @@ const Simpul = ({ item, tingkat, induk, konteks }) => {
   const Ikon = item.icon;
   const angka = jumlahSimpul(item, hitungan);
   const nama = angka ? `${item.title}, ${angka} menunggu` : item.title;
+  const keterangan = !punyaAnak && hitungan?.[item.href]?.teks ? hitungan[item.href] : null;
 
   const isi = (
     <>
       {tingkat === 1 && Ikon && <Ikon size={20} stroke={1.6} aria-hidden="true" data-ikon />}
       {!ciut && <span data-teks>{item.title}</span>}
       {angka > 0 && !punyaAnak && !ciut && <Angka aria-label={`${angka} menunggu`}>{angka}</Angka>}
+      {keterangan && !ciut && <Angka aria-label={keterangan.label}>{keterangan.teks}</Angka>}
       {angka > 0 && punyaAnak && !terbuka && (
         tingkat === 1
           ? <Lencana ciut={ciut} aria-label={`${angka} menunggu`}>{angka}</Lencana>

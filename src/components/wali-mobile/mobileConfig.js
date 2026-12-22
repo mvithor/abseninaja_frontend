@@ -4,6 +4,8 @@
 
 export const MOBILE_AUTH = '/api/v1/mobile/auth';
 export const MOBILE_API = '/api/v1/mobile/wali-siswa';
+/** Menyatakan klien mampu memilih anak (backend: src/murid/fitur-wali.js). Dipakai kueri Beranda saja. */
+export const TAJUK_PILIH_ANAK = Object.freeze({ 'X-Client-Features': 'wali-pilih-anak-v1' });
 
 // ─── Galat ───────────────────────────────────────────────────────────────────
 

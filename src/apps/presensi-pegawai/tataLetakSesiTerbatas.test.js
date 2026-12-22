@@ -63,7 +63,12 @@ describe('pemanggil otomatis di tata letak', () => {
     // Kepala sekolah memakai kerangka yang sama lewat satu pembungkus, dan setiap sumber data adminnya diganti.
     assert.deepEqual(pengimpor('KerangkaAdmin'), [
       'src/layouts/full/FullLayout.jsx', 'src/layouts/guru-sekolah/KerangkaGuru.jsx', 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx',
+      'src/layouts/wali/LayoutWali.jsx',
     ]);
+    // Orang tua: di balik penjaga peran 'wali siswa', dengan menu, lencana, dan bilah atas sendiri (tanpa pencarian admin).
+    const tataWali = tanpaKomentar(baca('src/layouts/wali/LayoutWali.jsx'));
+    for (const kunci of ['useMenu', 'useHitungan', 'Bilah']) assert.match(tataWali, new RegExp(`\\b${kunci}:`), `LayoutWali ${kunci}`);
+    assert.match(tanpaKomentar(baca('src/routes/Router.jsx')), /allowedRoles=\{\['wali siswa'\]\} requirePortal="wali" \/>,\s*children: \[\s*\{\s*element: <LayoutWali \/>/);
     for (const berkas of ['src/layouts/kepala-sekolah/portalKepsek.js', 'src/layouts/guru-sekolah/portalGuru.js']) {
       const portal = tanpaKomentar(baca(berkas));
       for (const hook of ['useMenu', 'useHitungan', 'useSumber']) assert.match(portal, new RegExp(`\\b${hook}:`), `${berkas} ${hook}`);

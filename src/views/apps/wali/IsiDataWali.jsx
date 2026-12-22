@@ -403,7 +403,7 @@ const FormBagian = ({ siswaId, bagian, awal, versiAwal, nama, status, onMuatUlan
         sx={(theme) => ({
           display: { lg: 'none' },
           position: 'fixed',
-          left: 0,
+          left: 'var(--sisi-wali, 0px)',
           right: 0,
           bottom: 0,
           zIndex: 10,

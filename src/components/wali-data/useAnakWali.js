@@ -19,12 +19,13 @@ const useAkunWaliWeb = () => ({
 });
 
 /** Daftar anak milik wali yang login, beserta jumlah bagian yang sudah lengkap. */
-export const useDaftarAnak = () => {
+export const useDaftarAnak = ({ ambil = true } = {}) => {
   const { userId, wali } = useAkunWaliWeb();
   return useQuery({
     queryKey: [...KUNCI_ANAK, userId],
     queryFn: async () => (await axiosInstance.get(`${WALI_API}/anak`)).data?.data || [],
-    enabled: wali,
+    // `ambil: false` hanya membaca cache (lencana menu), tanpa permintaan.
+    enabled: wali && ambil,
     staleTime: 30_000,
     retry: bolehUlang,
     retryDelay: jedaUlang,
@@ -94,6 +95,8 @@ export const useSimpanBagian = (siswaId, bagianForm) => {
       // Respons memuat data terbaru: pasang langsung di cache supaya Beranda tidak berkedip memuat ulang.
       if (res?.data) queryClient.setQueryData(kunciData(siswaId, userId), res.data);
       queryClient.invalidateQueries({ queryKey: KUNCI_ANAK });
+      // Ringkasan Beranda memuat kelengkapan yang sama.
+      queryClient.invalidateQueries({ queryKey: ['wali-beranda'] });
     },
     // 404 anak = sudah tidak tertaut/aktif: buang cache supaya Beranda memuat ulang daftar yang benar.
     // (404 "Bagian data tidak ditemukan" bukan soal anak, jadi cache dibiarkan.)
