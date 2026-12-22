@@ -456,6 +456,80 @@ describe('kehadiran semester', () => {
     });
   });
 
+  // Dengan kelas_id saja, server menjawab total dan daftar kelas seluruh sekolah.
+  it('saringan tingkat lalu kelas dipilih: tanpa tingkat_id; ringkasan dan pilihan kelas tetap tingkat itu; halaman dan ganti tingkat benar', async () => {
+    const baris = (kelasId, nama, tingkat) => ({ kelas_id: kelasId, nama_kelas: nama, tingkat, jumlah_siswa: 2, ...HITUNG });
+    const lingkup = (jumlah, kelas) => ({ ...KEHADIRAN, total: { jumlah_siswa: jumlah, ...HITUNG }, kelas });
+    const TUJUH = lingkup(2, [baris(9, 'VII A', 'VII'), baris(10, 'VII B', 'VII')]);
+    const DELAPAN = lingkup(3, [baris(20, 'VIII A', 'VIII')]);
+    const SEKOLAH = lingkup(90, [...TUJUH.kelas, ...DELAPAN.kelas]);
+    let memuat = false;
+    const h = pasang((o) => {
+      const [, , , , , tingkat, , kelasId] = o.queryKey;
+      if (memuat) return { data: SEKOLAH, isPlaceholderData: true };
+      if (kelasId) return { data: SEKOLAH };
+      return { data: tingkat === 4 ? TUJUH : DELAPAN };
+    });
+    const props = { peran: 'waka-kurikulum', userId: 7, semesterId: null, tingkatId: 4, namaTingkat: 'VII' };
+    const r = renderDangkal(m.kehadiran.default, props);
+    const tampil = (ubah) => {
+      const pohon = r.render(ubah);
+      return isiKerangka(pohon, semua(pohon, 'KerangkaLaporan')[0].props.kueri.data);
+    };
+    const jumlahMurid = (isi) => semua(isi, 'AngkaRingkas')[0].props.butir[0].nilai;
+    const pilihanKelas = (isi) => semua(isi, 'MenuItem').map((e) => e.props.value);
+    const kirim = async () => {
+      await terakhir(h.opsi, 'kehadiran').queryFn({}).catch(() => {});
+      return h.panggilan.at(-1).params;
+    };
+    const periksaTujuh = (isi) => {
+      assert.equal(semua(isi, 'KartuBagian')[0].props.judul, 'Ringkasan tingkat VII');
+      assert.equal(jumlahMurid(isi), 2);
+      assert.deepEqual(pilihanKelas(isi), ['', 9, 10]);
+    };
+
+    sel(tabel(tampil(), 'Kehadiran per kelas'), 0).at(-1).props.onClick();
+    let isi = tampil();
+    periksaTujuh(isi);
+    assert.deepEqual(await kirim(), { rincian: 'murid', kelas_id: 9, halaman: 1, per_halaman: 25 });
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[5], 4);
+    assert.equal(terakhir(h.opsi, 'kehadiran').queryKey[7], 9);
+
+    semua(isi, 'TablePagination')[0].props.onPageChange(null, 1);
+    isi = tampil();
+    periksaTujuh(isi);
+    assert.deepEqual(await kirim(), { rincian: 'murid', kelas_id: 9, halaman: 2, per_halaman: 25 });
+
+    denganId(isi, 'kelas-laporan').props.onChange({ target: { value: 10 } });
+    memuat = true;
+    periksaTujuh(tampil());
+    memuat = false;
+    isi = tampil();
+    periksaTujuh(isi);
+
+    // Kembali ke "Semua kelas": selagi memuat, jawaban lama (seluruh sekolah) tidak boleh mengisi ringkasan tingkat.
+    denganId(isi, 'kelas-laporan').props.onChange({ target: { value: '' } });
+    memuat = true;
+    periksaTujuh(tampil());
+    memuat = false;
+    isi = tampil();
+    periksaTujuh(isi);
+    assert.deepEqual(await kirim(), {
+      tingkat_id: 4, rincian: 'murid', halaman: 1, per_halaman: 25,
+    });
+
+    denganId(isi, 'kelas-laporan').props.onChange({ target: { value: 9 } });
+    isi = tampil({ ...props, tingkatId: 5, namaTingkat: 'VIII' });
+    assert.equal(denganId(isi, 'kelas-laporan').props.value, '');
+    assert.equal(jumlahMurid(isi), 3);
+    assert.deepEqual(pilihanKelas(isi), ['', 20]);
+    denganId(isi, 'kelas-laporan').props.onChange({ target: { value: 20 } });
+    isi = tampil();
+    assert.equal(jumlahMurid(isi), 3);
+    assert.deepEqual(pilihanKelas(isi), ['', 20]);
+    assert.deepEqual(await kirim(), { rincian: 'murid', kelas_id: 20, halaman: 1, per_halaman: 25 });
+  });
+
   it('wali kelas: judul dan keterangan kelasnya, tanpa pemilih kelas, tanpa kelas_id', async () => {
     const h = pasang();
     const data = { ...KEHADIRAN, kelas_wali: { kelas_id: 9, nama_kelas: 'VII A' } };

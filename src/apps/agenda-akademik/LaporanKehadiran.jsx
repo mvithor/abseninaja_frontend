@@ -65,10 +65,13 @@ const LaporanKehadiran = ({
   const murid = rincian === 'murid';
   // Saringan tingkat berganti: kelas yang dipilih bisa di luar tingkat itu.
   const [tingkatLama, setTingkatLama] = useState(tingkat);
+  // Jawaban terakhir yang disaring tingkat: sumber ringkasan dan pilihan kelas selagi rincian murid meminta satu kelas.
+  const [lingkup, setLingkup] = useState(null);
   if (tingkatLama !== tingkat) {
     setTingkatLama(tingkat);
     setKelasId('');
     setHalaman(0);
+    setLingkup(null);
   }
   const pilihan = {
     semesterId, tingkatId: tingkat, rincian, kelasId: murid ? kelasId || null : null, halaman: murid ? halaman + 1 : null,
@@ -84,6 +87,10 @@ const LaporanKehadiran = ({
     ),
     ...OPSI_KUERI_LAPORAN_KALENDER,
   });
+
+  // Dengan kelas terpilih hanya `kelas_id` yang dikirim, jadi `total` dan `kelas` pada jawabannya mencakup seluruh sekolah.
+  const lepasTingkat = tingkat !== null && pilihan.kelasId !== null;
+  if (tingkat !== null && !lepasTingkat && !kueri.isPlaceholderData && kueri.data && kueri.data !== lingkup) setLingkup(kueri.data);
 
   // Jumlah murid dapat menyusut di server: halaman dijepit ke halaman terakhir yang ada, lalu dimuat ulang.
   const jumlahMurid = kueri.isPlaceholderData ? undefined : kueri.data?.murid?.total_data;
@@ -105,7 +112,9 @@ const LaporanKehadiran = ({
 
       <KerangkaLaporan kueri={kueri} peran={peran}>
         {(data) => {
-          const opsiKelas = pilihanKelas(data.kelas);
+          // Selagi memuat, jawaban lama yang ditahan bisa berasal dari satu kelas (seluruh sekolah).
+          const ringkas = tingkat !== null && (lepasTingkat || kueri.isPlaceholderData) ? lingkup ?? data : data;
+          const opsiKelas = pilihanKelas(ringkas.kelas);
           const cakupan = cakupanMurid({
             wali, kelasWali: data.kelas_wali, tingkatId: tingkat, namaTingkat,
           });
@@ -118,7 +127,7 @@ const LaporanKehadiran = ({
                 <Typography variant="body2" color="text.secondary">{`Kelas wali: ${namaKelas(data.kelas_wali)}`}</Typography>
               )}
               <KartuBagian judul={cakupan.judul}>
-                <AngkaRingkas butir={angkaTotalKehadiran(data, cakupan.murid)} />
+                <AngkaRingkas butir={angkaTotalKehadiran(ringkas, cakupan.murid)} />
               </KartuBagian>
               {!murid && (
                 <KartuBagian judul={wali ? 'Rekap kelas' : 'Rekap per kelas'}>

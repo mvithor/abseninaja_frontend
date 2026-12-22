@@ -95,6 +95,24 @@ describe('permintaan', () => {
     ]);
   });
 
+  it('rincian murid dengan kelas terpilih hanya mengirim kelas_id (server menolaknya bersama tingkat_id); "Semua kelas" membawa tingkat_id', async () => {
+    const k = klien(() => ({ ...KELAS, murid: { data: [], total_data: 0 } }));
+    for (const peran of ['admin-sekolah', 'waka-kurikulum', 'kepala-sekolah']) {
+      await ambilKehadiran(k, peran, {
+        tingkatId: 5, rincian: 'murid', kelasId: 9, halaman: 2,
+      });
+      await ambilKehadiran(k, peran, {
+        tingkatId: 5, rincian: 'murid', kelasId: null, halaman: 1,
+      });
+    }
+    await ambilKehadiran(k, 'admin-sekolah', { tingkatId: 5, rincian: 'kelas', kelasId: 9 });
+    const terpilih = { rincian: 'murid', kelas_id: 9, halaman: 2, per_halaman: 25 };
+    const semua = { tingkat_id: 5, rincian: 'murid', halaman: 1, per_halaman: 25 };
+    assert.deepEqual(k.panggilan.map((p) => p.params), [
+      terpilih, semua, terpilih, semua, terpilih, semua, { tingkat_id: 5, rincian: 'kelas' },
+    ]);
+  });
+
   it('daftar tingkat tiap portal memakai alamatnya sendiri', async () => {
     const k = klien(() => ({ data: [{ id: 1, nama: 'X' }] }));
     assert.deepEqual(await ambilDaftarTingkat(k, 'kepala-sekolah'), [{ id: 1, nama: 'X' }]);
