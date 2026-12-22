@@ -9,7 +9,7 @@ import { salam } from 'src/components/glass/gayaDasbor';
 import { formatTanggal, jenisGalatMobile, PESAN_KEADAAN, pesanMobile, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import {
-  useAkunWali, useJadwalBeranda, useNamaAnakBeranda, useNotifikasi, useNotifSummary, useStatusHariIni, useTandaiNotif,
+  useAkunWali, useJadwalBeranda, useNamaAnakBeranda, useNotifikasi, useNotifSummary, useStatusBeranda, useTandaiNotif,
 } from 'src/components/wali-mobile/useMobileWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { KartuSesiPantau } from 'src/apps/wali/pantau/komponen';
@@ -73,7 +73,7 @@ const Rangka = () => {
 
 /** Bagian pemantauan (API mobile). Kartu isian data (`data`) diletakkan paling bawah. */
 const Pantauan = ({ nama, anak, isian, timeZone, data }) => {
-  const statusQ = useStatusHariIni();
+  const statusQ = useStatusBeranda();
   const jadwalQ = useJadwalBeranda();
   const notif = useNotifikasi({ tab: 'ALL' });
   const jumlahNotif = useNotifSummary();
@@ -168,7 +168,7 @@ const BerandaIsi = ({ isian = null }) => {
   const { status: sesi, pesan, timeZone } = useSesiMobile();
   const user = useSelector((state) => state.user);
   const nama = useNamaAnakBeranda();
-  const statusQ = useStatusHariIni();
+  const statusQ = useStatusBeranda();
   const akun = useAkunWali();
   const anak = useMemo(() => susunAnak(nama.data, statusQ.data), [nama.data, statusQ.data]);
   const aktif = sesi === 'aktif';

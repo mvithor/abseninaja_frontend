@@ -10,8 +10,8 @@ import { useSesiMobile } from './sesiMobile';
 const A = MOBILE_API;
 const get = (path, params) => axiosMobile.get(`${A}${path}`, { params }).then((r) => r.data);
 
-// Beranda menyatakan mampu memilih anak (backend: src/murid/fitur-wali.js), sehingga daftar anak dan jadwalnya mencakup
-// semua sekolah. Kunci kuerinya sendiri: halaman lain tetap mendapat jawaban tanpa header.
+// Beranda menyatakan mampu memilih anak (backend: src/murid/fitur-wali.js), sehingga daftar anak, status hari ini, dan
+// jadwalnya mencakup semua sekolah. Kunci kuerinya sendiri: halaman lain tetap mendapat jawaban tanpa header.
 const ambilBeranda = (path) => axiosMobile.get(`${A}${path}`, { headers: TAJUK_PILIH_ANAK }).then((r) => r.data);
 
 // Galat 4xx (wali utama, kelas, semester) tidak akan berubah dengan dicoba ulang.
@@ -68,6 +68,7 @@ export const useJadwalHari = (day) => useQ(['jadwal-hari', day], () => get('/jad
 
 // Beranda orang tua
 export const useNamaAnakBeranda = (opsi) => useQ(['beranda', 'nama-anak'], () => ambilBeranda('/profile/nama-anak'), opsi);
+export const useStatusBeranda = () => useQ(['beranda', 'status-hari-ini'], () => ambilBeranda('/insight-kehadiran-anak/status'), { refetchInterval: 5 * 60_000 });
 export const useJadwalBeranda = () => useQ(['beranda', 'jadwal'], () => ambilBeranda('/jadwal-mapel-anak'), { refetchInterval: 5 * 60_000 });
 export const useIzinBeranda = (opsi) => useQ(['beranda', 'izin'], () => get('/perizinan/history', { termasuk: 'semua' }), opsi);
 

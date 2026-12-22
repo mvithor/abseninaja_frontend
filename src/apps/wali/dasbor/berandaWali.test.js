@@ -101,6 +101,16 @@ describe('pilih anak', () => {
     assert.match(teks, /Tugas s 0/);
   });
 
+  it('daftar anak, status hari ini, dan jadwal diminta dengan header: tanpa itu anak di sekolah lain tidak terisi', () => {
+    siapkan(isiCache());
+    teksHalaman();
+    for (const rute of ['/profile/nama-anak', '/insight-kehadiran-anak/status', '/jadwal-mapel-anak']) {
+      const minta = panggilan(rute);
+      assert.ok(minta.length > 0, rute);
+      assert.ok(minta.every((p) => p.headers?.['X-Client-Features'] === 'wali-pilih-anak-v1'), rute);
+    }
+  });
+
   it('tanpa penanda dan dua anak: tidak ada permintaan tugas, tidak ada angka per anak', () => {
     siapkan(isiCache({ fitur: [] }));
     const teks = teksHalaman();
