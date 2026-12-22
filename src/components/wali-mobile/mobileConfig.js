@@ -4,6 +4,8 @@
 
 export const MOBILE_AUTH = '/api/v1/mobile/auth';
 export const MOBILE_API = '/api/v1/mobile/wali-siswa';
+/** Menyatakan klien mampu memilih anak (backend: src/murid/fitur-wali.js). Dipakai kueri Beranda saja. */
+export const TAJUK_PILIH_ANAK = Object.freeze({ 'X-Client-Features': 'wali-pilih-anak-v1' });
 
 // ─── Galat ───────────────────────────────────────────────────────────────────
 
@@ -69,6 +71,9 @@ export const PESAN_KEADAAN = {
   'bukan-utama': 'Fitur ini hanya tersedia untuk wali utama. Bila Bapak/Ibu wali utama anak ini, hubungi sekolah.',
   peran: 'Akun ini tidak diizinkan memakai fitur pemantauan orang tua.',
 };
+
+/** "Semester ganjil 2026/2027"; sebagian jawaban tidak membawa tahun ajaran. Spasi bila semesternya tidak ada. */
+export const labelSemester = (s) => (s?.semester ? ['Semester', s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
 
 // ─── Waktu & tanggal ─────────────────────────────────────────────────────────
 

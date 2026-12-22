@@ -3,16 +3,22 @@ import PropTypes from 'prop-types';
 import Ikon from '../desain/Ikon.jsx';
 import '../desain/kg.css';
 import '../desain/ph.css';
-import { barisTampilan, labelStatus } from '../../presensi-pegawai/aturanPresensi.js';
+import {
+  LABEL_TANPA_PULANG, adalahTanpaKeterangan, adalahTanpaPulang, barisTampilan, labelStatusBaris,
+} from '../../presensi-pegawai/aturanPresensi.js';
 import { inisialNama } from '../../admin-sekolah/sesi/aturan.js';
 import { RUPA_STATUS, menitTerlambat } from './aturanPegawai.js';
 
-export const LencanaPegawai = ({ status }) => {
+export const LencanaPegawai = ({ status, tanpaKeterangan = false }) => {
   const rupa = RUPA_STATUS[status] ?? RUPA_STATUS.LIBUR;
   const gaya = rupa.nada === 'libur' ? { background: 'var(--kb)', color: 'var(--t7)' } : { background: `var(--${rupa.nada}-l)`, color: `var(--${rupa.nada}-t)` };
-  return <span className="ph-tg" style={gaya}><Ikon nama={rupa.ikon} s={14} w={2} />{labelStatus(status)}</span>;
+  return <span className="ph-tg" style={gaya}><Ikon nama={rupa.ikon} s={14} w={2} />{labelStatusBaris({ status, tanpa_keterangan: tanpaKeterangan })}</span>;
 };
-LencanaPegawai.propTypes = { status: PropTypes.string };
+LencanaPegawai.propTypes = { status: PropTypes.string, tanpaKeterangan: PropTypes.bool };
+
+/** Penanda di samping status; tidak merender apa pun bila server tidak menandai baris itu. */
+export const PenandaTanpaPulang = ({ baris }) => (adalahTanpaPulang(baris) ? <span className="ph-tg w">{LABEL_TANPA_PULANG}</span> : null);
+PenandaTanpaPulang.propTypes = { baris: PropTypes.object.isRequired };
 
 export const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
   const t = barisTampilan(baris, zona);
@@ -23,7 +29,10 @@ export const Baris = ({ baris, zona, onRiwayat, onKoreksi }) => {
         <span className="ph-av" aria-hidden="true">{inisialNama(baris.nama)}</span>
         <span><b>{baris.nama}</b><small>{baris.jabatan ?? baris.kategori}</small></span>
       </span>
-      <span className="st" role="cell">{baris.status ? <LencanaPegawai status={baris.status} /> : '-'}</span>
+      <span className="st" role="cell">
+        {baris.status ? <LencanaPegawai status={baris.status} tanpaKeterangan={adalahTanpaKeterangan(baris)} /> : '-'}
+        <PenandaTanpaPulang baris={baris} />
+      </span>
       <span className="n" role="cell" data-l="Masuk">{t.masuk ?? '-'}</span>
       <span className="n" role="cell" data-l="Pulang">{t.pulang ?? '-'}</span>
       <span className="n" role="cell" data-l="Terlambat">{menitTerlambat(baris)}</span>

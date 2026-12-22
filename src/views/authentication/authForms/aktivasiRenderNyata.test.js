@@ -107,6 +107,7 @@ let qc;
 let posts;
 let gets;
 let luring;
+let percobaan; // semua panggilan klien, termasuk yang gagal (percobaan ulang ikut terhitung)
 beforeEach(() => {
   dom = pasangDomUji();
   root = m.createRoot(dom.akar);
@@ -114,17 +115,20 @@ beforeEach(() => {
   posts = [];
   gets = [];
   luring = false;
+  percobaan = { get: 0, post: 0 };
   globalThis.__kolom = {};
   globalThis.__form = null;
   m.onlineManager.setOnline(true);
   const putus = () => Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK', config: { url: `/api/v1/aktivasi/${TOKEN}` } });
   globalThis.__klien = {
     get: async (url) => {
+      percobaan.get += 1;
       if (luring) throw putus();
       gets.push(url);
       return { data: globalThis.__jawabanGet ?? { email: 'wali@contoh.test', userId: 3, is_activated: false } };
     },
     post: async (url, badan) => {
+      percobaan.post += 1;
       if (luring) throw putus();
       posts.push({ url, badan });
       return { data: { ok: true } };
@@ -140,7 +144,15 @@ afterEach(() => {
 });
 after(() => { delete globalThis.__klien; delete globalThis.__kolom; delete globalThis.__form; delete globalThis.__jawabanGet; });
 
+// `tunggu` hanya jendela tenang untuk asersi "tidak terjadi apa-apa". Hasil yang ditunggu memakai `sampai`: berbasis kondisi
+// dengan batas waktu, sehingga mesin sibuk tidak menggagalkan uji dan kondisi yang tidak pernah tercapai tetap gagal.
 const tunggu = (ms = 30) => new Promise((r) => { setTimeout(r, ms); });
+const BATAS_TUNGGU_MS = 10_000;
+const sampai = async (kondisi, keterangan) => {
+  const akhir = Date.now() + BATAS_TUNGGU_MS;
+  while (!kondisi() && Date.now() < akhir) await tunggu(5);
+  assert.ok(kondisi(), `kondisi tidak tercapai dalam ${BATAS_TUNGGU_MS} ms: ${keterangan}`);
+};
 const pohon = (jalur = `/aktivasi/${TOKEN}`) => m.React.createElement(
   m.QueryClientProvider, { client: qc },
   m.React.createElement(
@@ -151,8 +163,10 @@ const pohon = (jalur = `/aktivasi/${TOKEN}`) => m.React.createElement(
     })),
   ),
 );
-const pasang = async (jalur) => { root.render(pohon(jalur)); await tunggu(); if (process.env.DBG) console.log('DOM:', dom.akar.childNodes.length, dom.akar.textContent, JSON.stringify(Object.keys(globalThis.__kolom)), qc.getQueryCache().findAll().map((q) => [q.state.status, String(q.state.error?.message), q.state.error?.stack?.slice(0, 300)])); };
-const ketik = async (nama, nilai) => { globalThis.__kolom[nama].onChange({ target: { value: nilai } }); await tunggu(); };
+// Tampilan memuat tidak berteks, jadi teks pertama berarti formulir, galat, atau layar sukses sudah terpasang.
+const pasang = async (jalur) => { root.render(pohon(jalur)); await sampai(() => teks() !== '', 'halaman selesai memuat'); await tunggu(); if (process.env.DBG) console.log('DOM:', dom.akar.childNodes.length, dom.akar.textContent, JSON.stringify(Object.keys(globalThis.__kolom)), qc.getQueryCache().findAll().map((q) => [q.state.status, String(q.state.error?.message), q.state.error?.stack?.slice(0, 300)])); };
+const nilaiKolom = (nama) => dom.akar.querySelectorAll('[data-field]').find((el) => el.getAttribute('data-field') === nama)?.getAttribute('data-value');
+const ketik = async (nama, nilai) => { globalThis.__kolom[nama].onChange({ target: { value: nilai } }); await sampai(() => nilaiKolom(nama) === nilai, `isian ${nama} dirender`); };
 const kirim = async () => { globalThis.__form({ preventDefault() {} }); await tunggu(); };
 const teks = () => dom.akar.textContent;
 const nilaiDom = () => dom.akar.querySelectorAll('[data-value]').map((el) => el.getAttribute('data-value'));
@@ -173,7 +187,8 @@ describe('aktivasi dirender nyata: sukses', () => {
     await isiFormulir();
     assert.ok(nilaiDom().includes(SANDI), 'kontrol: sandi terlihat di DOM selama mengetik');
     await kirim();
-    await tunggu(60);
+    await sampai(() => /Akun sudah aktif/.test(teks()), 'layar sukses');
+    await sampai(() => semuaKunci().length === 0 && qc.getMutationCache().getAll().length === 0, 'cache dibersihkan');
     assert.equal(posts.length, 1);
     assert.deepEqual(posts[0].badan, { userId: 3, password: SANDI, token: TOKEN });
     assert.match(teks(), /Akun sudah aktif/);
@@ -190,7 +205,7 @@ describe('aktivasi dirender nyata: sukses', () => {
   it('tautan yang sudah pernah dipakai: layar sukses, kueri bertoken dilepas, tanpa formulir', async () => {
     globalThis.__jawabanGet = { email: 'wali@contoh.test', userId: 3, is_activated: true };
     await pasang();
-    await tunggu(40);
+    await sampai(() => semuaKunci().length === 0, 'kueri bertoken dilepas');
     assert.match(teks(), /Akun sudah aktif/);
     assert.deepEqual(semuaKunci(), []);
     assert.deepEqual(dom.akar.querySelectorAll('[data-field]'), []);
@@ -204,10 +219,12 @@ describe('aktivasi dirender nyata: luring', () => {
     m.onlineManager.setOnline(false);
     luring = true;
     await kirim();
+    await sampai(() => /Tidak dapat terhubung/.test(teks()), 'umpan balik jaringan selagi masih luring');
     assert.match(teks(), /Tidak dapat terhubung\. Periksa koneksi lalu coba lagi\./, 'umpan balik langsung, bukan menunggu');
+    assert.equal(percobaan.post, 1, 'tanpa percobaan ulang');
     assert.equal(posts.length, 0);
     root.unmount();
-    await tunggu(40);
+    await sampai(() => semuaKunci().length === 0 && qc.getMutationCache().getAll().length === 0, 'cache dibersihkan');
     assert.equal(qc.getMutationCache().getAll().length, 0, 'variabel (token, sandi) dibuang');
     assert.deepEqual(semuaKunci(), []);
     luring = false;
@@ -221,6 +238,7 @@ describe('aktivasi dirender nyata: luring', () => {
     luring = true;
     await pasang();
     assert.match(teks(), /Tidak dapat terhubung\. Periksa koneksi lalu coba lagi\./);
+    assert.equal(percobaan.get, 1, 'tanpa percobaan ulang');
     assert.doesNotMatch(teks(), /tidak valid atau sudah kadaluarsa/);
     const tombol = dom.akar.querySelectorAll('[data-tag="button"]').find((b) => b.textContent === 'Coba lagi');
     assert.ok(tombol, 'tombol Coba lagi');
@@ -228,7 +246,7 @@ describe('aktivasi dirender nyata: luring', () => {
     luring = false;
     m.onlineManager.setOnline(true);
     tombol.klik();
-    await tunggu(60);
+    await sampai(() => dom.akar.querySelectorAll('[data-field]').length > 0, 'formulir sesudah coba lagi');
     assert.deepEqual(dom.akar.querySelectorAll('[data-field]').map((el) => el.getAttribute('data-field')), ['email', 'password', 'confPassword']);
     assert.equal(gets.length, 1);
   });
@@ -236,9 +254,10 @@ describe('aktivasi dirender nyata: luring', () => {
 
 describe('aktivasi dirender nyata: galat dan aksesibilitas', () => {
   it('tautan ditolak server (404): pesan server, tanpa tombol coba lagi', async () => {
-    globalThis.__klien.get = async () => { throw Object.assign(new Error('x'), { isAxiosError: true, response: { status: 404, data: { msg: 'Link aktivasi tidak ditemukan.' } } }); };
+    globalThis.__klien.get = async () => { percobaan.get += 1; throw Object.assign(new Error('x'), { isAxiosError: true, response: { status: 404, data: { msg: 'Link aktivasi tidak ditemukan.' } } }); };
     await pasang();
     assert.match(teks(), /Link aktivasi tidak ditemukan\./);
+    assert.equal(percobaan.get, 1, 'tanpa percobaan ulang');
     assert.equal(dom.akar.querySelectorAll('[data-tag="button"]').filter((b) => b.textContent === 'Coba lagi').length, 0);
   });
 
@@ -253,7 +272,7 @@ describe('aktivasi dirender nyata: galat dan aksesibilitas', () => {
     const mata = () => dom.akar.querySelectorAll('[data-tag="button"]').find((b) => /sandi$/.test(b.getAttribute('aria-label') ?? ''));
     assert.equal(mata().getAttribute('aria-label'), 'Tampilkan sandi');
     mata().klik();
-    await tunggu();
+    await sampai(() => mata()?.getAttribute('aria-label') === 'Sembunyikan sandi', 'nama tombol berganti');
     assert.equal(mata().getAttribute('aria-label'), 'Sembunyikan sandi');
     assert.ok(dom.akar.querySelectorAll('[data-ikon]').every((i) => i.getAttribute('aria-hidden') === 'true'));
   });

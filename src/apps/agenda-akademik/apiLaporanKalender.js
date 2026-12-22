@@ -132,15 +132,18 @@ export async function ambilRealisasi(klien, peran, {
 /**
  * `kelasId` dan `halaman` hanya dikirim pada rincian murid (server menolaknya pada rincian kelas). Guru (wali kelas): kelasnya
  * ditentukan server, jadi `tingkat_id` (ditolak rute itu) dan `kelas_id` tidak dikirim.
+ * Server menerima paling banyak satu dari `tingkat_id` dan `kelas_id`: bila kelas dipilih, hanya `kelas_id` yang dikirim, dan
+ * `total` serta `kelas` pada jawabannya mencakup seluruh sekolah.
  */
 export async function ambilKehadiran(klien, peran, {
   semesterId, tingkatId, rincian, kelasId, halaman,
 }, signal) {
   const murid = rincian === 'murid';
   const wali = peran === 'guru';
+  const perKelas = murid && !wali && Boolean(kelasId);
   const badan = await ambil(klien, peran, `${PERAN[peran].dasar}/kehadiran-semester`, tanpaKosong({
     semester_id: semesterId,
-    tingkat_id: wali ? null : tingkatId,
+    tingkat_id: wali || perKelas ? null : tingkatId,
     rincian,
     ...(murid ? { kelas_id: wali ? null : kelasId, halaman, per_halaman: PER_HALAMAN_MURID } : {}),
   }), signal);

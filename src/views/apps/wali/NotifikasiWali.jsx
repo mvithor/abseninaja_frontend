@@ -9,21 +9,14 @@ import { formatWaktu, TAB_NOTIF } from 'src/components/wali-mobile/mobileConfig'
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useNotifikasi, useNotifSummary, useTandaiNotif } from 'src/components/wali-mobile/useMobileWali';
 import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, TabPil } from 'src/apps/wali/pantau/komponen';
-import { URL_WALI } from 'src/apps/wali/navWali';
-import { tautanPengumuman } from 'src/apps/pengumuman/dataPengumuman';
+import { tujuanNotifikasi } from 'src/apps/wali/dasbor/tujuanNotif';
 
 const JARAK = { xs: 2, lg: 2.5 };
-
-// Skema deeplink belum disepakati (PRD §9 Q8). Yang dikenali: .../tugas/<id> dan .../prestasi/<id>.
-const tujuanDeeplink = (deeplink) => {
-  const m = /\/(tugas|prestasi)\/([^/?#]+)/.exec(String(deeplink || ''));
-  return m ? `${URL_WALI}/${m[1]}/${m[2]}` : null;
-};
 
 const ItemNotif = ({ n, timeZone, onBaca }) => {
   const navigate = useNavigate();
   const [buka, setBuka] = useState(false);
-  const tujuan = tautanPengumuman(n) || tujuanDeeplink(n.deeplink);
+  const tujuan = tujuanNotifikasi(n);
   const Ikon = n.type === 'TASK' ? IconClipboardList : IconInfoCircle;
   const klik = () => {
     if (!n.read_at) onBaca(n.id);

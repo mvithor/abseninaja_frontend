@@ -79,7 +79,10 @@ const ValidasiPerangkatAjar = () => {
         <Stack spacing={2}>
           <Alert severity="success" icon={<IconCircleCheck size={22} />}>{selesai}</Alert>
           <Typography variant="body2" color="text.secondary">
-            Halaman detail guru di tab sebelumnya sudah diperbarui otomatis.
+            {/* Di mode demo halaman ini dibuka di tab yang sama. */}
+            {import.meta.env.VITE_DEMO === '1'
+              ? 'Halaman detail guru sudah diperbarui.'
+              : 'Halaman detail guru di tab sebelumnya sudah diperbarui otomatis.'}
           </Typography>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
             <Button variant="contained" startIcon={<IconX size={18} />} onClick={tutupTab}>Tutup tab ini</Button>

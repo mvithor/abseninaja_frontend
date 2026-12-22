@@ -1,3 +1,5 @@
+// Mode demo: harus impor pertama supaya jam demo terpasang sebelum modul lain dievaluasi. Kosong di build biasa.
+import './demo/awal.js';
 import { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
@@ -36,8 +38,17 @@ if (import.meta.env.DEV) {
   }
 }
 
-// Pencatatan galat: tidak berbuat apa-apa bila VITE_SENTRY_DSN kosong.
-mulaiTelemetri({ store, klienHttp: axiosInstance, rute: Router });
+// Mode demo (hanya `VITE_DEMO=1`): semua klien HTTP dijawab dari rekaman. Dipasang sebelum render; bila gagal dimuat,
+// aplikasi tidak dirender sehingga tidak ada permintaan yang keluar. Di build biasa blok dan seluruh `src/demo` terbuang.
+let LapisanDemo = null;
+if (import.meta.env.VITE_DEMO === '1') {
+  const demo = await import('./demo/pasang.js');
+  demo.pasangDemo(store);
+  LapisanDemo = demo.LapisanDemo;
+}
+
+// Pencatatan galat: tidak berbuat apa-apa bila VITE_SENTRY_DSN kosong. Mati di mode demo.
+if (import.meta.env.VITE_DEMO !== '1') mulaiTelemetri({ store, klienHttp: axiosInstance, rute: Router });
 
 
 //Import React Query client and Devtols
@@ -78,6 +89,7 @@ root.render(
       <BrowserRouter>
           <PelacakRute />
           <QueryClientProvider client={queryClient}>
+            {LapisanDemo && <LapisanDemo />}
             <App />
                 {process.env.NODE_ENV === 'development' && (
                     <ReactQueryDevtools initialIsOpen={false} />

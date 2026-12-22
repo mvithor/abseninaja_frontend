@@ -1,0 +1,466 @@
+[
+  {
+    "id": "guru-sakit-izin",
+    "judul": "Guru sakit dan izinnya disetujui",
+    "ringkas": "Bambang Irawan mengajukan izin sakit untuk hari ini dan admin menyetujuinya. Presensinya otomatis terbaca Sakit.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/perizinan-pegawai"
+  },
+  {
+    "id": "piket-cari-pengganti",
+    "judul": "Guru piket mencari pengganti",
+    "ringkas": "Siti Rahmawati, guru piket hari ini, melihat satu jam Matematika sudah digantikan Agung Nugraha dan jam sisanya masih perlu pengganti.",
+    "peran": "guru-piket",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-sekolah/piket"
+  },
+  {
+    "id": "pengganti-mengajar",
+    "judul": "Jam yang digantikan sudah terisi",
+    "ringkas": "Agung Nugraha mengajar kelas yang ditinggalkan lalu mengisi absensi murid dan jurnal; guru piket melihat jam itu sudah tertangani.",
+    "peran": "guru-piket",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-sekolah/piket"
+  },
+  {
+    "id": "penggantian-dibatalkan",
+    "judul": "Penggantian dibatalkan",
+    "ringkas": "Dewi Kartikasari sempat ditugaskan untuk jam berikutnya, lalu dibatalkan karena harus mendampingi latihan lomba. Jam itu kembali perlu pengganti.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/guru-pengganti"
+  },
+  {
+    "id": "penggantian-selesai",
+    "judul": "Penggantian yang sudah selesai",
+    "ringkas": "Pada 4 Desember jam mengajar guru yang berizin diambil pengganti dan sudah terisi lengkap.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-04",
+    "jalur": "/dashboard/admin-sekolah/guru-pengganti"
+  },
+  {
+    "id": "jadwal-piket",
+    "judul": "Jadwal guru piket",
+    "ringkas": "Admin menjadwalkan Siti Rahmawati sebagai guru piket setiap Senin sampai Jumat.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/guru-piket"
+  },
+  {
+    "id": "isian-susulan",
+    "judul": "Lupa mengisi, diisi susulan",
+    "ringkas": "Kemarin Dewi Kartikasari hadir tetapi belum mengisi. Satu jam sudah diisi susulan dan terlihat di riwayat jurnal, satu jam lagi masih kosong.",
+    "peran": "guru",
+    "tanggal": "2026-12-15",
+    "jalur": "/dashboard/guru-sekolah/riwayat-jurnal"
+  },
+  {
+    "id": "jurnal-tertinggal",
+    "judul": "Absensi sudah terisi, jurnal belum",
+    "ringkas": "Satu sesi pagi ini sudah ada absensi muridnya, tetapi jurnal mengajarnya masih kosong.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/kepala-sekolah/sesi"
+  },
+  {
+    "id": "kehadiran-pegawai-hari-ini",
+    "judul": "Kehadiran pegawai hari ini",
+    "ringkas": "Kepala sekolah melihat siapa yang hadir, siapa yang sakit, dan siapa yang belum presensi.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/kepala-sekolah/kehadiran-pegawai"
+  },
+  {
+    "id": "pegawai-tanpa-keterangan",
+    "judul": "Pegawai tanpa keterangan dan lupa presensi pulang",
+    "ringkas": "Yulia Permatasari tidak tercatat pada 11 Desember, dan Hendri Saputra tidak presensi pulang pada 14 Desember.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-11",
+    "jalur": "/dashboard/kepala-sekolah/kehadiran-pegawai"
+  },
+  {
+    "id": "terlambat-perangkat-baru",
+    "judul": "Terlambat dan presensi dari perangkat baru",
+    "ringkas": "Pada 15 Desember Rizky Aditama terlambat, dan presensi Nanda Prakoso ditandai berasal dari perangkat baru.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-15",
+    "jalur": "/dashboard/kepala-sekolah/kehadiran-pegawai"
+  },
+  {
+    "id": "koreksi-kepala-sekolah",
+    "judul": "Koreksi presensi oleh kepala sekolah",
+    "ringkas": "Kepala sekolah mengoreksi dua presensi (lupa pulang pada 10 Desember, ponsel mati pada 8 Desember). Alasan dan riwayatnya tersimpan.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-10",
+    "jalur": "/dashboard/kepala-sekolah/kehadiran-pegawai"
+  },
+  {
+    "id": "guru-lihat-koreksi",
+    "judul": "Guru melihat koreksi pada riwayatnya",
+    "ringkas": "Dewi Kartikasari melihat presensinya yang dikoreksi beserta alasannya.",
+    "peran": "guru",
+    "tanggal": "2026-12-10",
+    "jalur": "/dashboard/presensi-pegawai/riwayat"
+  },
+  {
+    "id": "izin-murid-menunggu",
+    "judul": "Izin murid menunggu keputusan",
+    "ringkas": "Admin melihat pengajuan izin dari orang tua dan memutuskannya.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/perizinan-siswa"
+  },
+  {
+    "id": "murid-perlu-perhatian",
+    "judul": "Murid perlu perhatian dan tindak lanjutnya",
+    "ringkas": "Kepala sekolah melihat murid yang sering tanpa keterangan dan menandai status tindak lanjutnya (wali kelas, guru BK, selesai). Satu kasus di kelas VIII B sudah selesai, lengkap dengan riwayatnya.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/kepala-sekolah/murid-perlu-perhatian"
+  },
+  {
+    "id": "jurnal-bk",
+    "judul": "Guru BK mendampingi murid",
+    "ringkas": "Guru BK mencatat konseling dan rencana tindak lanjut untuk murid yang sering tidak hadir.",
+    "peran": "guru-bk",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-bk/jurnal"
+  },
+  {
+    "id": "bolos-pelajaran",
+    "judul": "Hadir di sekolah, tidak ada di satu pelajaran",
+    "ringkas": "Seorang murid kelas VIII A tercatat hadir hari ini, tetapi tanpa keterangan pada satu pelajaran.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/kepala-sekolah/kehadiran-murid"
+  },
+  {
+    "id": "belum-tercatat",
+    "judul": "Murid yang belum tercatat hari ini",
+    "ringkas": "Beberapa murid kelas VIII B belum tercatat di absensi harian.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/absensi-siswa"
+  },
+  {
+    "id": "pulang-lebih-awal",
+    "judul": "Agenda pulang lebih awal",
+    "ringkas": "Jumat 18 Desember murid pulang lebih awal karena rapat dinas guru.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-18",
+    "jalur": "/dashboard/admin-sekolah/agenda-akademik"
+  },
+  {
+    "id": "libur-nasional",
+    "judul": "Libur nasional di kalender",
+    "ringkas": "Hari Raya Natal (25 Desember) dan Tahun Baru (1 Januari) terbaca sebagai hari libur.",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-25",
+    "jalur": "/dashboard/waka-kurikulum/laporan-kalender"
+  },
+  {
+    "id": "PA-SIKLUS-1",
+    "judul": "Modul ajar Matematika VII A: revisi lalu disetujui",
+    "ringkas": "Dewi Kartikasari mengunggah modul ajar (30 Nov), Waka meminta alokasi waktu dilengkapi (2 Des), versi 2 diunggah (7 Des) dan disetujui (9 Des).",
+    "peran": "guru",
+    "tanggal": "2026-12-09",
+    "jalur": "/dashboard/guru-sekolah/perangkat-ajar"
+  },
+  {
+    "id": "PA-SIKLUS-2",
+    "judul": "KKTP Bahasa Indonesia VII A: revisi lalu disetujui",
+    "ringkas": "Versi 1 (30 Nov) dikembalikan karena rubrik belum ada (2 Des); versi 2 (7 Des) disetujui (9 Des).",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-09",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar"
+  },
+  {
+    "id": "PA-SIKLUS-3",
+    "judul": "Program semester IPA VIII A: revisi lalu disetujui",
+    "ringkas": "Versi 1 (30 Nov) dikembalikan karena langkah keselamatan praktikum belum ada (2 Des); versi 2 (7 Des) disetujui (9 Des).",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-09",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar"
+  },
+  {
+    "id": "PA-KUNCI-MENUNGGU",
+    "judul": "Permintaan buka kunci menunggu keputusan",
+    "ringkas": "Guru PJOK meminta buka kunci CP VII A yang lewat tenggat 27 Nov; Waka belum memutuskan.",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar/permintaan-buka-kunci"
+  },
+  {
+    "id": "PA-KUNCI-DISETUJUI",
+    "judul": "Permintaan buka kunci disetujui",
+    "ringkas": "Guru Bahasa Lampung meminta buka kunci CP VIII A (10 Des); Waka membukanya sampai 18 Des (11 Des).",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-11",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar/permintaan-buka-kunci"
+  },
+  {
+    "id": "PA-KUNCI-DITOLAK",
+    "judul": "Permintaan buka kunci ditolak",
+    "ringkas": "Guru IPS meminta buka kunci CP IX B (11 Des); Waka menolak dengan catatan (14 Des).",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-14",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar/permintaan-buka-kunci"
+  },
+  {
+    "id": "PA-LEWAT-TENGGAT",
+    "judul": "Dokumen lewat tenggat",
+    "ringkas": "CP PJOK IX B belum diunggah sampai tenggat 27 Nov lewat, sehingga terkunci.",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-11-27",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar"
+  },
+  {
+    "id": "BK-PENGADUAN-DARURAT",
+    "judul": "Pengaduan anonim mendesak",
+    "ringkas": "Murid melapor diancam kakak kelas; masuk satu jam sebelum waktu demo dan belum ditinjau.",
+    "peran": "guru-bk",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-bk/pengaduan"
+  },
+  {
+    "id": "BK-PENGADUAN-ALUR",
+    "judul": "Pengaduan di semua status",
+    "ringkas": "Contoh pengaduan baru, ditinjau, ditindaklanjuti, selesai, dan ditutup beserta balasan BK.",
+    "peran": "guru-bk",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-bk/pengaduan"
+  },
+  {
+    "id": "BK-JADWAL-HARI-INI",
+    "judul": "Jadwal konseling hari demo",
+    "ringkas": "Lima sesi: selesai, tidak hadir, dua akan datang, dan satu dibatalkan.",
+    "peran": "guru-bk",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-bk/jadwal"
+  },
+  {
+    "id": "BK-PEMETAAN",
+    "judul": "Pemetaan kondisi siswa",
+    "ringkas": "Ringkasan ekonomi, jarak rumah, kesehatan, transportasi, dan ekskul seluruh murid.",
+    "peran": "guru-bk",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/guru-bk/pemetaan-siswa"
+  },
+  {
+    "id": "pmb-ringkasan",
+    "judul": "Penerimaan murid baru berjalan",
+    "ringkas": "PMB 2027/2028 punya tiga gelombang: prestasi sudah tutup, gelombang 1 sedang buka, gelombang 2 belum dibuka.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/ppdb-overview"
+  },
+  {
+    "id": "pmb-berkas",
+    "judul": "Memeriksa berkas pendaftar",
+    "ringkas": "Admin melihat berkas yang menunggu, diterima, ditolak, dan diminta diunggah ulang.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/ppdb-berkas"
+  },
+  {
+    "id": "pmb-pendaftar",
+    "judul": "Pendaftar di setiap keadaan",
+    "ringkas": "Daftar pendaftar memuat yang masih draf, menunggu verifikasi, terverifikasi, diterima, tidak diterima, dan sudah daftar ulang.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/ppdb-pendaftar"
+  },
+  {
+    "id": "pmb-nilai",
+    "judul": "Nilai tes gelombang prestasi",
+    "ringkas": "Nilai tes akademik dan wawancara gelombang prestasi sudah terisi; sebagian nilai wawancara masih draf.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-11-28",
+    "jalur": "/dashboard/admin-sekolah/ppdb-nilai"
+  },
+  {
+    "id": "pmb-jadwal",
+    "judul": "Jadwal tahapan PMB",
+    "ringkas": "Setiap gelombang punya jadwal pendaftaran, verifikasi, tes, pengumuman, dan daftar ulang.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/ppdb-jadwal-tahapan"
+  },
+  {
+    "id": "pmb-kepsek",
+    "judul": "Kepala sekolah memantau PMB",
+    "ringkas": "Ringkasan pendaftar per gelombang, keadaan dokumen, dan berkas yang sudah lama menunggu.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/kepala-sekolah/pmb"
+  },
+  {
+    "id": "tindak-lanjut-murid",
+    "judul": "Murid yang perlu perhatian",
+    "ringkas": "Kepala sekolah meneruskan sebagian murid ke wali kelas atau BK, dan menandai yang sudah selesai.",
+    "peran": "kepala-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/kepala-sekolah/murid-perlu-perhatian"
+  },
+  {
+    "id": "pengumuman-keadaan",
+    "judul": "Pengumuman terkirim, terjadwal, dan ditarik",
+    "ringkas": "Admin melihat pengumuman yang sudah dibaca sebagian, yang dijadwalkan untuk Januari, yang dibatalkan, dan yang ditarik.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/pengumuman"
+  },
+  {
+    "id": "prestasi-murid",
+    "judul": "Prestasi murid",
+    "ringkas": "Prestasi perorangan dan regu dari tingkat kecamatan sampai provinsi.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-10",
+    "jalur": "/dashboard/admin-sekolah/prestasi-siswa"
+  },
+  {
+    "id": "prestasi-sekolah",
+    "judul": "Prestasi sekolah",
+    "ringkas": "Penghargaan yang diraih sekolah pada semester ganjil.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-01",
+    "jalur": "/dashboard/admin-sekolah/prestasi-institusi"
+  },
+  {
+    "id": "ekskul-rekap",
+    "judul": "Rekap kegiatan ekskul",
+    "ringkas": "Enam pertemuan terakhir tiap ekskul sudah punya presensi anggota, jurnal, dan presensi pembina.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-15",
+    "jalur": "/dashboard/admin-sekolah/ekskul/rekap"
+  },
+  {
+    "id": "ekskul-anggota",
+    "judul": "Anggota ekskul",
+    "ringkas": "Admin melihat jumlah dan daftar anggota Pramuka, Paduan Suara, dan Klub Sains.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-15",
+    "jalur": "/dashboard/admin-sekolah/anggota-ekskul"
+  },
+  {
+    "id": "alumni",
+    "judul": "Data alumni",
+    "ringkas": "Lulusan tahun 2026 tersimpan sebagai alumni dengan kelas terakhirnya.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/alumni"
+  },
+  {
+    "id": "murid-nonaktif",
+    "judul": "Murid nonaktif dan pindah",
+    "ringkas": "Murid yang cuti, sakit panjang, pindah, atau mengundurkan diri beserta alasannya.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-04",
+    "jalur": "/dashboard/admin-sekolah/siswa/nonaktif"
+  },
+  {
+    "id": "kantin-pencairan-sekolah",
+    "judul": "Sekolah mencairkan hasil kantin",
+    "ringkas": "Satu pencairan selesai, satu dibatalkan, dan satu masih menunggu.",
+    "peran": "admin-sekolah",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-sekolah/kantin/pencairan"
+  },
+  {
+    "id": "waka-perangkat-ajar",
+    "judul": "Waka memeriksa perangkat ajar",
+    "ringkas": "Waka kurikulum melihat dokumen yang menunggu validasi, perlu revisi, dan sudah disetujui.",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/waka-kurikulum/perangkat-ajar"
+  },
+  {
+    "id": "waka-tenggat",
+    "judul": "Tenggat pengumpulan perangkat ajar",
+    "ringkas": "Setiap jenis perangkat ajar punya tanggal tenggat; sebagian sudah lewat.",
+    "peran": "waka-kurikulum",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/waka-kurikulum/deadline"
+  },
+  {
+    "id": "wali-hari-ini",
+    "judul": "Dua anak, dua keadaan pagi ini",
+    "ringkas": "Damar Syahputra hadir tepat waktu dan sedang belajar, sedangkan Salsabila Wardani terlambat dan tidak tercatat hadir di pelajaran yang sedang berlangsung.",
+    "peran": "wali",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/wali"
+  },
+  {
+    "id": "wali-tugas",
+    "judul": "Tugas yang belum dikumpulkan",
+    "ringkas": "Empat tugas menunggu: satu lewat sehari, satu tenggat hari ini, dan dua pekan depan.",
+    "peran": "wali",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/wali/tugas"
+  },
+  {
+    "id": "wali-nilai",
+    "judul": "Nilai terbaru anak",
+    "ringkas": "Orang tua melihat nilai ulangan harian yang baru masuk.",
+    "peran": "wali",
+    "tanggal": "2026-12-15",
+    "jalur": "/dashboard/wali/nilai"
+  },
+  {
+    "id": "wali-izin",
+    "judul": "Riwayat dan pengajuan izin",
+    "ringkas": "Ada izin yang disetujui, ada yang ditolak, dan satu pengajuan untuk 22 Desember masih menunggu.",
+    "peran": "wali",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/wali/izin"
+  },
+  {
+    "id": "wali-data-anak",
+    "judul": "Melengkapi data anak",
+    "ringkas": "Data anak pertama sudah terisi dua dari empat bagian, anak kedua belum diisi.",
+    "peran": "wali",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/wali/data-anak"
+  },
+  {
+    "id": "wali-prestasi",
+    "judul": "Prestasi anak",
+    "ringkas": "Orang tua melihat prestasi yang diraih anaknya semester ini.",
+    "peran": "wali",
+    "tanggal": "2026-11-14",
+    "jalur": "/dashboard/wali/prestasi"
+  },
+  {
+    "id": "kantin-kasir",
+    "judul": "Melayani belanja di kantin",
+    "ringkas": "Kasir memilih menu, murid memasukkan PIN, dan saldo dompet langsung berkurang.",
+    "peran": "kantin",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-kantin/kasir"
+  },
+  {
+    "id": "kantin-transaksi",
+    "judul": "Riwayat transaksi dan pembatalan",
+    "ringkas": "Riwayat belanja dan isi saldo, termasuk dua transaksi yang dibatalkan hari ini.",
+    "peran": "kantin",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-kantin/transaksi"
+  },
+  {
+    "id": "kantin-dompet",
+    "judul": "Dompet murid",
+    "ringkas": "Ada dompet dengan batas belanja harian, dompet yang dinonaktifkan, dan dompet yang terkunci sementara.",
+    "peran": "kantin",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-kantin/dompet"
+  },
+  {
+    "id": "kantin-pencairan",
+    "judul": "Pencairan hasil jualan",
+    "ringkas": "Pengelola kantin melihat pencairan yang selesai, dibatalkan, dan masih menunggu.",
+    "peran": "kantin",
+    "tanggal": "2026-12-16",
+    "jalur": "/dashboard/admin-kantin/pencairan"
+  }
+]

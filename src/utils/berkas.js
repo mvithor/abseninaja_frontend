@@ -1,5 +1,7 @@
 // Aturan murni berkas privat dan URL warisan (tanpa impor store/env agar dapat diuji di node:test).
 
+import { alamatBerkasDemo } from './alamatDemo.js';
+
 export const AWALAN_JALUR_UNDUH = '/api/v1/';
 export const NAMA_BERKAS_BAWAAN = 'berkas';
 
@@ -131,6 +133,7 @@ export function adalahJalurUnduhAman(jalur) {
 export function adalahUrlWarisanAman(url) {
   if (typeof url !== 'string') return false;
   if (adaKarakterKendali(url)) return false;
+  if (alamatBerkasDemo(url)) return true;
   const bersih = url.trim();
   if (!bersih) return false;
   try {

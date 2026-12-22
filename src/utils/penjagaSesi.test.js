@@ -9,7 +9,9 @@ import { muatModulUji } from './ujiKomponen.js';
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const SEKARANG = () => Math.floor(Date.now() / 1000);
-const token = (klaim, exp = SEKARANG() + 3600) => `${b64({ alg: 'none' })}.${b64({ ...klaim, exp })}.x`;
+// `exp` bawaan dibekukan saat berkas dimuat: klaim yang sama selalu menghasilkan token yang sama, walau detik berganti.
+const EXP_BAWAAN = SEKARANG() + 3600;
+const token = (klaim, exp = EXP_BAWAAN) => `${b64({ alg: 'none' })}.${b64({ ...klaim, exp })}.x`;
 
 const KEPALA = { kode: 'kepala_sekolah', label: 'Kepala Sekolah', portal: '/dashboard/kepala-sekolah', tahun_ajaran_id: null };
 const GURU = { kode: 'guru_mapel', label: 'Guru Mapel', portal: '/dashboard/guru-sekolah', tahun_ajaran_id: null };

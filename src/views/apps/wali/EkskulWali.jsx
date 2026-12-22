@@ -6,7 +6,7 @@ import { IconBallFootball, IconChevronDown, IconTrophy } from '@tabler/icons-rea
 import PageContainer from 'src/components/container/PageContainer';
 import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
 import { lavender, ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
-import { formatJam, rentangJam } from 'src/components/wali-mobile/mobileConfig';
+import { formatJam, labelSemester, rentangJam } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useEkskulAnak, useKatalogEkskul } from 'src/components/wali-mobile/useMobileWali';
 import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
@@ -120,7 +120,7 @@ ItemKatalog.propTypes = { e: PropTypes.object.isRequired };
 const Katalog = () => {
   const q = useKatalogEkskul();
   return (
-    <KartuWali judul="Ekskul di sekolah" subjudul={q.data?.semester ? `Semester ${q.data.semester.semester} ${q.data.semester.tahun_ajaran}` : ' '} tunda={100}>
+    <KartuWali judul="Ekskul di sekolah" subjudul={labelSemester(q.data?.semester)} tunda={100}>
       <KeadaanPantau query={q} kosong={(d) => !d?.daftar_ekskul?.length} pesanKosong="Sekolah belum memiliki ekskul." ikonKosong={IconBallFootball} tinggi={300}>
         {(d) => (
           <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>

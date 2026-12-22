@@ -468,6 +468,9 @@ pasangPenangkapKode();
 if (!import.meta.env.DEV) bersihkanSisaPembekalan();
 
 const Router = [
+    // Mode demo (`VITE_DEMO=1`): beranda langsung ke halaman masuk. Ditaruh sebelum rute landing supaya menang.
+    // `/demo/pindah`: rute kosong tanpa penjaga, dipakai Panduan alur untuk berganti peran (`demo/pindahPeran.js`).
+    ...(import.meta.env.VITE_DEMO === '1' ? [{ path: '/', element: <Navigate to="/login" replace /> }, { path: '/demo/pindah', element: <></> }] : []),
     ...landingRoutes,
     {
         path: '/',

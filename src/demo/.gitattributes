@@ -1,0 +1,3 @@
+# Berkas rekaman dan peraga adalah biner: tanpa pemeriksaan spasi dan tanpa konversi akhir baris.
+berkas/** binary
+berkas-peraga/** binary

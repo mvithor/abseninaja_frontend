@@ -2,6 +2,7 @@
 // serta menjaga aturan React Fast Refresh (pemisahan berkas .js dan .jsx).
 // Validasi klien mencerminkan aturan abseninaja_backend/src/kantin/skema.js.
 
+import { alamatBerkasDemo } from '../../utils/alamatDemo.js';
 import { keIsoSekolah } from '../admin-sekolah/pengumuman/aturan.js';
 
 export const KANTIN_API = '/api/v1/kantin';
@@ -204,7 +205,7 @@ export const validasiMenu = ({ nama_menu, kategori, harga, foto_url }) => {
     return 'Harga menu harus berupa bilangan bulat rupiah minimal 0.';
   }
   const url = String(foto_url ?? '').trim();
-  if (url) {
+  if (url && !alamatBerkasDemo(url)) {
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {

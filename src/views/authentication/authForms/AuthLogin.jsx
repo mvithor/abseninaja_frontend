@@ -39,6 +39,8 @@ const TanpaPetunjuk = () => null;
 const DummyAkunHint = import.meta.env.DEV
   ? lazy(() => import('src/mocks/dummy/DummyAkunHint').catch(() => ({ default: TanpaPetunjuk })))
   : null;
+// Tombol "Masuk sebagai": hanya build demo (`VITE_DEMO=1`), alur masuknya sama dengan form di bawah.
+const TombolDemo = import.meta.env.VITE_DEMO === '1' ? lazy(() => import('src/demo/TombolDemo')) : null;
 
 const AuthLogin = ({ title, subtitle, subtext }) => {
   const [email, setEmail] = useState('');
@@ -60,6 +62,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   // Sisa sesi di memori (cache kueri dan mutasi, kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
   const user = useSelector((state) => state.user);
   const identitasSekarangRef = useRef(null);
+  // Pindah ke portal ditunda; bila halaman sudah ditinggalkan lebih dulu, penundaannya dibatalkan.
+  const pewaktuPindahRef = useRef(null);
+  useEffect(() => () => clearTimeout(pewaktuPindahRef.current), []);
   identitasSekarangRef.current = identitasSesi(user);
   const kosongkanSesi = useCallback(() => {
     queryClient.clear();
@@ -79,8 +84,13 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
     }
   }, [location.search, kosongkanSesi, navigate]);
 
-  const handleLogin = async (e) => {
+  const handleLogin = (e) => {
     e.preventDefault();
+    return prosesMasuk(email, password);
+  };
+
+  // `tujuan`: halaman awal selain beranda portal (hanya dipakai tombol demo).
+  const prosesMasuk = async (email, password, tujuan) => {
     if (isSubmitting) return;
     setError('');
     setSuccess('');
@@ -117,7 +127,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       void siapkanSesiPemantauan(role, { email, password }, { potret });
 
       setSuccess('Login berhasil! Mengarahkan...');
-      setTimeout(() => navigate(portal.path), 2000);
+      pewaktuPindahRef.current = setTimeout(() => navigate(tujuan || portal.path), 2000);
     } catch (error) {
       kosongkanSesi();
       setIsSubmitting(false);
@@ -169,7 +179,19 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
 
       {(error || success) && <Alerts error={error} success={success} />}
 
-      {import.meta.env.DEV && DummyAkunHint && (
+      {import.meta.env.VITE_DEMO === '1' && TombolDemo && (
+        <Suspense fallback={null}>
+          <TombolDemo
+            sibuk={isSubmitting}
+            onPilih={(emailDemo, awal) => {
+              setEmail(emailDemo);
+              void prosesMasuk(emailDemo, 'demo', awal);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {import.meta.env.DEV && import.meta.env.VITE_DEMO !== '1' && DummyAkunHint && (
         <Suspense fallback={null}>
           <DummyAkunHint
             onPilih={(akun) => {

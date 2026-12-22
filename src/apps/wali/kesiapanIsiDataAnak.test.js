@@ -51,6 +51,8 @@ const muat = (siap) => muatModulUji({
     'wali-mobile/sesiMobile$': 'export const useSesiMobile = () => globalThis.__sesiPantau; export const potretSesiMobile = () => null;',
     'wali-mobile/useMobileWali$': HOOK_PANTAU.map((n) => `export const ${n} = () => ({ data: undefined });`).join('\n'),
     'useLogout$': 'export default () => () => {};',
+    // Kerangka bersama punya ujinya sendiri; di sini hanya menu yang diterimanya yang dibaca (tautanTata).
+    'admin-sekolah/KerangkaAdmin$': 'export default function KerangkaAdmin() { return null; }',
     // Memakai React context, yang tidak dijalankan alat uji; anaknya tetap terbaca lewat prop `children`.
     'glass/PanggungGlass$': 'export default function PanggungGlass() { return null; }',
     'glassContext$': 'export const useGlass = () => true; export const GlassContext = { Provider: () => null };',
@@ -61,7 +63,7 @@ const siapkanLingkungan = (statusSesi) => {
   globalThis.__panggilan = [];
   globalThis.__sesiPantau = { status: statusSesi, timeZone: 'Asia/Jakarta' };
   globalThis.__uji = {
-    state: { user: { role: 'wali siswa', name: 'Wali' } },
+    state: { user: { role: 'wali siswa', name: 'Wali' }, customizer: {} },
     location: { pathname: URL_WALI, search: '' },
     // Seperti TanStack: query yang aktif menjalankan queryFn-nya, jadi permintaan jaringan benar-benar tercatat.
     useQuery: (opsi) => {
@@ -90,6 +92,18 @@ const tautanDari = (Komponen) => {
   telusuri(Komponen, {});
   return [...tujuan, ...globalThis.__navigasi];
 };
+
+/** Tautan tata letak: menu samping dan bilah atas yang diberikan ke kerangka bersama; lencananya ikut dijalankan. */
+const tautanTata = (m) => {
+  const { portal } = renderDangkal(m.tata.default).render().props;
+  let butir;
+  renderDangkal(() => { butir = portal.useMenu(); portal.useHitungan(); return null; });
+  const bilah = cariSemua(renderDangkal(portal.Bilah, { desktop: false }).render(), (el) => typeof el.props.to === 'string');
+  return [...butir.map((i) => i.href).filter(Boolean), ...bilah.map((el) => el.props.to)];
+};
+const tautanSemuaHalaman = (m) => [
+  () => tautanDari(m.beranda.default), () => tautanTata(m), () => tautanDari(m.lainnya.default),
+];
 
 const ruteWali = (m) => m.router.default
   .find((r) => r.path === URL_WALI).children[0].children;
@@ -135,15 +149,16 @@ describe('penanda mati', () => {
   });
 
   it('beranda, tata letak, dan halaman Lainnya tidak menautkannya', () => {
-    [m.beranda.default, m.tata.default, m.lainnya.default].forEach((Halaman) => {
-      const tautan = muatSemua(() => tautanDari(Halaman));
+    tautanSemuaHalaman(m).forEach((ambil) => {
+      const tautan = muatSemua(ambil);
       assert.ok(tautan.length >= 4, `tautan lain tetap terender (${tautan.length})`);
       assert.deepEqual(tautan.filter(menujuIsiData), []);
     });
   });
 
-  it('beranda tidak meminta apa pun ke /api/v1/wali/', () => {
+  it('beranda dan tata letak (lencana, bilah atas) tidak meminta apa pun ke /api/v1/wali/', () => {
     muatSemua(() => tautanDari(m.beranda.default));
+    muatSemua(() => tautanTata(m));
     assert.deepEqual(globalThis.__panggilan, []);
     siapkanLingkungan('aktif');
     tautanDari(m.beranda.default);
@@ -165,8 +180,8 @@ describe('penanda hidup: fitur kembali utuh', () => {
   });
 
   it('beranda, tata letak, dan halaman Lainnya menautkannya', () => {
-    [m.beranda.default, m.tata.default, m.lainnya.default].forEach((Halaman) => {
-      assert.ok(muatSemua(() => tautanDari(Halaman)).some(menujuIsiData));
+    tautanSemuaHalaman(m).forEach((ambil) => {
+      assert.ok(muatSemua(ambil).some(menujuIsiData));
     });
   });
 
@@ -185,7 +200,8 @@ describe('penanda hidup: fitur kembali utuh', () => {
       siapkanLingkungan(statusSesi);
       tautanDari(m.beranda.default);
       // Alat uji merender tiap komponen lebih dari sekali, jadi yang dibandingkan adalah permintaan uniknya.
-      assert.deepEqual([...new Set(globalThis.__panggilan)], ['GET /api/v1/wali/anak'], statusSesi);
+      // Ditambah satu permintaan ringkasan gabungan (404 di server lama, lalu tidak diulang); keduanya tidak per anak.
+      assert.deepEqual([...new Set(globalThis.__panggilan)].sort(), ['GET /api/v1/wali/anak', 'GET /api/v1/wali/beranda'], statusSesi);
     });
   });
 });

@@ -98,6 +98,25 @@ export const teksGalatPresensi = (galat, info, meja = komputerMeja()) => (info.k
   : [pesanGalatTulis(info), petunjukLokasi(info.kode, { ...galat?.lokasi, meja })].filter(Boolean).join(' ')
 );
 
+/** Menandai usang riwayat bulan dari `tanggal`, hanya bulan itu; tanggal yang tidak terbaca tidak menyentuh apa pun. */
+function usangkanRiwayat(queryClient, userId, tanggal) {
+  const bulan = typeof tanggal === 'string' ? tanggal.slice(0, 7) : null;
+  if (adalahBulan(bulan)) {
+    queryClient.invalidateQueries({ queryKey: kunciRiwayatSaya(userId, bulan), exact: true });
+  }
+}
+
+/**
+ * Sesudah Masuk atau Pulang ditolak (kecuali 429): keadaan di layar dapat sudah usang (libur, izin, atau catatan sudah ada),
+ * jadi hari ini dimuat ulang. Ditolak karena batas presensi berarti hari itu juga berubah di riwayat (`tanggal`: hari yang
+ * sedang tampil), jadi riwayat bulannya ikut ditandai usang.
+ */
+export function segarkanSesudahGalat(queryClient, userId, info, tanggal) {
+  if (info.status === 429) return;
+  queryClient.invalidateQueries({ queryKey: kunciHariIni(userId), exact: true });
+  if (info.kode === 'LEWAT_BATAS_PRESENSI') usangkanRiwayat(queryClient, userId, tanggal);
+}
+
 /**
  * Sesudah Masuk atau Pulang: hasil hari ini dipasang dari jawaban (tanpa memanggil ulang) dan HANYA riwayat bulan
  * tanggal itu ditandai usang. `masihSah` (dari `rekamSesi`, dicatat saat tombol ditekan) false berarti sesi sudah berakhir atau
@@ -107,9 +126,6 @@ export const teksGalatPresensi = (galat, info, meja = komputerMeja()) => (info.k
 export function terapkanHasilPresensi(queryClient, userId, data, masihSah = () => true) {
   if (!masihSah()) return false;
   queryClient.setQueryData(kunciHariIni(userId), data);
-  const bulan = typeof data?.tanggal === 'string' ? data.tanggal.slice(0, 7) : null;
-  if (adalahBulan(bulan)) {
-    queryClient.invalidateQueries({ queryKey: kunciRiwayatSaya(userId, bulan), exact: true });
-  }
+  usangkanRiwayat(queryClient, userId, data?.tanggal);
   return true;
 }

@@ -1,5 +1,6 @@
 // Aturan bidang K1: persen murid, garis 7 titik, rincian per kelas, dan umur izin. Null tetap null, tidak menjadi nol.
 import { belumAdaCatatan, keadaanBlok, tanggalDariWaktu } from '../aturanKepalaSekolah.js';
+import { LABEL_TANPA_KETERANGAN, jumlahPositif, tanggalPendek } from '../../presensi-pegawai/aturanPresensi.js';
 
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
 
@@ -69,6 +70,20 @@ export function garisPegawai(titik, hariIni, persenHariIni) {
     sebelum: sebelum?.tanggal ?? null,
     terakhir: sebelum?.persen ?? null,
   };
+}
+
+/**
+ * Keterangan garis pegawai (tooltip): hari dalam jendela garis yang punya pegawai tanpa keterangan, gabungan guru dan staf.
+ * null bila tidak ada, termasuk server lama.
+ */
+export function keteranganTrenTanpa(titik, hariIni) {
+  const hari = (Array.isArray(titik) ? titik : [])
+    .filter((t) => t && t.tanggal <= hariIni)
+    .slice(-TITIK_GARIS)
+    .map((t) => [t.tanggal, (jumlahPositif(t.guru?.tanpa_keterangan) ?? 0) + (jumlahPositif(t.staf?.tanpa_keterangan) ?? 0)])
+    .filter(([, jumlah]) => jumlah > 0)
+    .map(([tanggal, jumlah]) => `${tanggalPendek(tanggal)}: ${jumlah}`);
+  return hari.length ? `${LABEL_TANPA_KETERANGAN}. ${hari.join(', ')}` : null;
 }
 
 /** Ambang warna rancangan: 90 dan 85 persen. */

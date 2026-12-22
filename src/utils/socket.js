@@ -5,7 +5,9 @@ import { logDev } from './konsolDev.js'
 import { buatPengelolaSoket, opsiSoket } from './soketKonsumen.js'
 import { daftarkanPemutusSoket } from './soketSesi.js'
 
-const konfigurasi = opsiSoket(import.meta.env)
+// Mode demo (`VITE_DEMO=1`): tidak ada soket. Env soket boleh kosong dan halaman tetap tampil.
+const demo = import.meta.env.VITE_DEMO === '1'
+const konfigurasi = demo ? null : opsiSoket(import.meta.env)
 
 const pengelola = buatPengelolaSoket(
   () => io(konfigurasi.url, konfigurasi.opsi),
@@ -23,5 +25,5 @@ daftarkanPemutusSoket(() => pengelola.putuskanSemua())
  * Memasang pendengar satu konsumen (nama peristiwa ke fungsi) dan menyambung soket bila ini konsumen pertama.
  * @returns {() => void} pelepas; dipanggil saat konsumen dilepas
  */
-export const pakaiSoket = (pendengar) => pengelola.pakai(pendengar)
+export const pakaiSoket = (pendengar) => (demo ? () => {} : pengelola.pakai(pendengar))
 export const putuskanSoket = () => pengelola.putuskanSemua()
