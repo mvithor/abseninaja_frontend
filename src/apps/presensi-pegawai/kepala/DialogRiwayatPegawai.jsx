@@ -12,14 +12,14 @@ import { inisialNama, geserTanggal } from 'src/apps/admin-sekolah/sesi/aturan';
 import Ikon from 'src/apps/kepala-sekolah/desain/Ikon';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { RUPA_STATUS, menitTerlambat } from 'src/apps/kepala-sekolah/pegawai/aturanPegawai';
-import { LencanaPegawai } from 'src/apps/kepala-sekolah/pegawai/TabelPegawai';
+import { LencanaPegawai, PenandaTanpaPulang } from 'src/apps/kepala-sekolah/pegawai/TabelPegawai';
 import 'src/apps/kepala-sekolah/desain/dasar.css';
 import 'src/apps/kepala-sekolah/desain/ph.css';
 import 'src/apps/kepala-sekolah/desain/pg.css';
 import { opsiRiwayatPegawai } from '../kueriPresensi';
 import {
-  HARI_RIWAYAT_MAKS, PESAN_FITUR_MATI, barisTampilan, formatTanggal, hariIniDiZona, jamDiZona, labelStatus, rentangBawaanRiwayat,
-  validasiRentang,
+  HARI_RIWAYAT_MAKS, LABEL_TANPA_PULANG, PESAN_FITUR_MATI, adalahTanpaKeterangan, adalahTanpaPulang, barisTampilan, formatTanggal,
+  hariIniDiZona, jamDiZona, labelStatusBaris, rentangBawaanRiwayat, validasiRentang,
 } from '../aturanPresensi';
 import { PanelGalat, PanelMemuat } from '../PanelKeadaan';
 import { keteranganPresensiMulai } from '../presensiMulai';
@@ -42,7 +42,8 @@ const RincianHarian = ({ daftar, zona, onKoreksi }) => {
             <li key={baris.tanggal}>
               <span className="dt">
                 <b>{formatTanggal(baris.tanggal)}</b>
-                <LencanaPegawai status={baris.status} />
+                <LencanaPegawai status={baris.status} tanpaKeterangan={adalahTanpaKeterangan(baris)} />
+                <PenandaTanpaPulang baris={baris} />
                 {t.dikoreksi && <small className="kor">Dikoreksi</small>}
                 {tambahan && <small>{tambahan}</small>}
               </span>
@@ -79,7 +80,7 @@ const Ringkas = ({ daftar }) => (
     <h3>{`Riwayat ${daftar.filter((b) => b.status !== 'LIBUR').length} hari`}</h3>
     <div className="ph-dg pg-dg">
       {[...daftar].sort((a, b) => a.tanggal.localeCompare(b.tanggal)).filter((b) => b.status !== 'LIBUR').map((b) => (
-        <span className="ph-dc" key={b.tanggal} title={`${formatTanggal(b.tanggal)}: ${labelStatus(b.status)}`} style={{ background: `var(--${warna(b.status)}-l)`, color: `var(--${warna(b.status)}-t)` }}>
+        <span className="ph-dc" key={b.tanggal} title={`${formatTanggal(b.tanggal)}: ${labelStatusBaris(b)}${adalahTanpaPulang(b) ? `. ${LABEL_TANPA_PULANG}` : ''}`} style={{ background: `var(--${warna(b.status)}-l)`, color: `var(--${warna(b.status)}-t)` }}>
           <Ikon nama={RUPA_STATUS[b.status]?.ikon ?? 'cal'} s={14} w={2} />
         </span>
       ))}

@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import Ikon from '../desain/Ikon.jsx';
 import '../desain/pg.css';
 import '../desain/ph.css';
-import { labelStatus } from '../../presensi-pegawai/aturanPresensi.js';
+import { LABEL_TANPA_PULANG, adalahTanpaPulang, labelStatusBaris } from '../../presensi-pegawai/aturanPresensi.js';
 import { RUPA_STATUS, hitungPegawai, susunPetak } from './aturanPegawai.js';
 
 const PegawaiHariIni = ({ daftar, onBuka }) => (
@@ -18,7 +18,7 @@ const PegawaiHariIni = ({ daftar, onBuka }) => (
             <small>{g.kategori}</small>
             <span className="us">
               {g.anggota.map((b) => {
-                const nama = `${b.nama}: ${labelStatus(b.status)}`;
+                const nama = `${b.nama}: ${labelStatusBaris(b)}${adalahTanpaPulang(b) ? `. ${LABEL_TANPA_PULANG}` : ''}`;
                 return (
                   <button
                     type="button" key={b.pegawai_id} className={`u ${RUPA_STATUS[b.status]?.kelas ?? 'libur'}`} title={nama} aria-label={nama}
