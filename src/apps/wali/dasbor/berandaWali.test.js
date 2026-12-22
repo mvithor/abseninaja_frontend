@@ -23,6 +23,8 @@ before(async () => {
     pantau: 'src/components/wali-mobile/useMobileWali.js',
     lonceng: 'src/layouts/wali/LoncengWali.jsx',
     bawah: 'src/apps/wali/dasbor/KartuBawah.jsx',
+    bilah: 'src/layouts/wali/BilahAtasWali.jsx',
+    penjelasan: 'src/apps/wali/dasbor/penjelasan.js',
   }, {
     tiruan: {
       'utils/axiosInstance$': TIRUAN_HTTP,
@@ -256,5 +258,24 @@ describe('kartu isian data', () => {
     const teks = teksData(['Raka Pratama', 'Raka Wijaya'].map((nama) => ({ id: nama, nama, bagian_lengkap: 1, total_bagian: 4 })));
     assert.match(teks, /Raka Pratama \|/);
     assert.match(teks, /Raka Wijaya \|/);
+  });
+});
+
+describe('cakupan satu sekolah dijelaskan', () => {
+  const keterangan = (sekolah) => {
+    const catatan = siapkan({ 'wali-mobile/beranda/nama-anak': { data: sekolah.map((id, i) => ({ siswa_id: `a${i}`, sekolah_id: id })) } });
+    globalThis.__uji.state.user.sekolahNama = 'SMK Contoh';
+    const pohon = renderDangkal(m.bilah.default, { desktop: false }).render();
+    assert.equal(catatan.kueri.length, 0, 'hanya membaca cache');
+    return cariSemua(pohon, (el) => typeof el.props.keteranganAkun === 'string')[0].props.keteranganAkun;
+  };
+
+  it('menu akun tidak menyebut satu sekolah bila anaknya di dua sekolah', () => {
+    assert.equal(keterangan([1, 1]), 'Orang tua, SMK Contoh');
+    assert.equal(keterangan([1, 2]), 'Orang tua');
+  });
+
+  it('popover notifikasi menyebut bahwa hanya satu sekolah yang tampil', () => {
+    assert.match(m.penjelasan.PENJELASAN.notif.teks, /satu sekolah saja/);
   });
 });

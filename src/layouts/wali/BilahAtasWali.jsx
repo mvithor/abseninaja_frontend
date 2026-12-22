@@ -9,6 +9,7 @@ import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/Customi
 import logoTerang from 'src/assets/images/logos/dark-logo.svg';
 import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
 import { pilihNamaSekolah } from 'src/utils/sekolahSesi';
+import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import { MEDIA, UKURAN } from 'src/theme/admin/token';
 import LoncengWali from './LoncengWali.jsx';
@@ -42,6 +43,9 @@ const BilahAtasWali = ({ desktop }) => {
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const nama = user?.name || 'Orang tua';
+  // Anak di lebih dari satu sekolah: satu nama sekolah akan menyesatkan. Hanya membaca cache yang diisi Beranda.
+  const anak = useNamaAnakBeranda({ enabled: false }).data?.data;
+  const banyakSekolah = new Set((anak || []).map((a) => a.sekolah_id ?? a.nama_sekolah)).size > 1;
   return (
     <Bilah>
       <IconButton
@@ -62,7 +66,7 @@ const BilahAtasWali = ({ desktop }) => {
       <LoncengWali />
       <ProfileMenu
         pilihan={PILIHAN_AKUN}
-        keteranganAkun={['Orang tua', pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
+        keteranganAkun={['Orang tua', !banyakSekolah && pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
         avatar={(
           <Avatar
             sx={(theme) => ({

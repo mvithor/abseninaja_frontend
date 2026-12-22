@@ -33,7 +33,7 @@ export const PENJELASAN = Object.freeze({
   notif: {
     judul: 'Notifikasi terbaru',
     sumber: 'Notifikasi akun orang tua',
-    teks: 'Empat notifikasi terbaru akun ini. Titik menandai yang belum dibaca. Menekan notifikasi menandainya sudah dibaca.',
+    teks: 'Empat notifikasi terbaru dari satu sekolah saja. Bila anak bersekolah di tempat yang berbeda, notifikasi dari sekolah lainnya belum tampil di sini. Titik menandai yang belum dibaca. Menekan notifikasi menandainya sudah dibaca.',
   },
   isian: {
     judul: 'Kelengkapan data',
