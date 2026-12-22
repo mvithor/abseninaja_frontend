@@ -411,6 +411,8 @@ describe('tampilan Tahun', () => {
   const kisi = (layar) => cariNama(layar.render(), 'KisiTahun').props;
   const dialogAgenda = (layar) => cariNama(layar.render(), 'DialogAgenda')?.props;
   const dialogHari = (layar) => cariNama(layar.render(), 'DialogHariTahun')?.props;
+  /** "Hari ini" tetap di 1 Juli tahun berjalan, untuk uji yang bergantung pada tanggal lampau atau belum. */
+  const tetapkanPertengahanTahun = (t) => t.mock.timers.enable({ apis: ['Date'], now: Date.parse(`${tgl(7, 1)}T05:00:00Z`) });
   const dialogDetail = (layar) => cariNama(layar.render(), 'DialogDetailKalender')?.props;
   const teksAlert = (layar) => cariSemua(layar.render(), (_el, n) => n === 'Typography').map((el) => teksPohon(el));
   const penyimpanTiruan = (isi = {}) => ({
@@ -546,7 +548,8 @@ describe('tampilan Tahun', () => {
     });
   });
 
-  it('klik hari kosong membuka Tambah (DialogAgenda) dengan tanggal itu; simpan mengirim aksi tambah', () => {
+  it('klik hari kosong membuka Tambah (DialogAgenda) dengan tanggal itu; simpan mengirim aksi tambah', (t) => {
+    tetapkanPertengahanTahun(t);
     const layar = halamanTahun();
     kisi(layar).onPilihHari(tgl(6, 9));
     assert.equal(dialogHari(layar), undefined);
@@ -558,7 +561,8 @@ describe('tampilan Tahun', () => {
     assert.equal(layar.kiriman[0].aksi, 'tambah');
   });
 
-  it('klik hari berisi agenda membuka daftar hari itu; memilih agenda membuka Ubah dengan agenda utuh', () => {
+  it('klik hari berisi agenda membuka daftar hari itu; memilih agenda membuka Ubah dengan agenda utuh', (t) => {
+    tetapkanPertengahanTahun(t);
     const butir = butirAgenda(tgl(3, 10), tgl(3, 12));
     const layar = halamanTahun(dataTahun({ agenda: [butir] }));
     kisi(layar).onPilihHari(tgl(3, 11));
@@ -1272,7 +1276,9 @@ describe('perbaikan hasil tinjauan fondasi (PF-A): agenda', () => {
   });
 
   describe('temuan 11: fokus bertumpuk dengan activeElement di dalam dialog', () => {
-    const butir = { ...agenda(jauh), tanggal_mulai: jauh, tanggal_selesai: jauh };
+    // Tampilan Tahun hanya memuat tahun berjalan: hari ini + 10 sudah masuk tahun berikutnya mulai 22 Desember.
+    const tglTahun = `${hariIni.slice(0, 4)}-03-10`;
+    const butir = agenda(tglTahun);
     const kueri = (opsi) => (opsi.queryKey[0] === 'kalender-akademik' ? { data: { hari: [], peringatan: [] } } : { data: [butir] });
 
     it('daftar hari lalu dialog agenda lalu Batal: fokus ke tombol hari, bukan ke tombol di dalam dialog', async () => {
@@ -1282,7 +1288,7 @@ describe('perbaikan hasil tinjauan fondasi (PF-A): agenda', () => {
       try {
         const layar = pasang(m.daftar.DaftarAgenda, { userId: 7 }, kueri);
         cariNama(layar.render(), 'ToolbarKalender').props.onTampilan('tahun');
-        cariNama(layar.render(), 'KisiTahun').props.onPilihHari(jauh);
+        cariNama(layar.render(), 'KisiTahun').props.onPilihHari(tglTahun);
         const daftarHari = cariNama(layar.render(), 'DialogHariTahun').props;
         // Fokus pindah ke dalam dialog daftar hari sebelum dialog agenda dibuka.
         globalThis.document.activeElement = dalamDialog;

@@ -209,11 +209,12 @@ describe('halaman: saringan dan lencana', () => {
   });
 
   it('batang kalender membawa lencana dan nama aksesibelnya menyebut sasaran', () => {
-    const { r } = pasang([agenda()]);
+    // Hari ini selalu ada di kisi bulan berjalan; hari ini + 10 keluar dari kisi di akhir bulan.
+    const { r } = pasang([agenda({ tanggal_mulai: hariIni, tanggal_selesai: hariIni })]);
     const [batang] = cariNama(r.render(), 'KalenderAgenda').props.batang;
     assert.equal(batang.resource.lencana.pendek, 'IX');
     assert.match(batang.resource.nama, /, untuk IX$/);
-    assert.equal(cariNama(r.render(), 'KalenderAgenda').props.sel[nanti].khusus, true);
+    assert.equal(cariNama(r.render(), 'KalenderAgenda').props.sel[hariIni].khusus, true);
   });
 
   it('simpan agenda yang tidak cocok saringan mengembalikan tampilan ke Semua', () => {
