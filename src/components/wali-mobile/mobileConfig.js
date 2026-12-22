@@ -72,6 +72,9 @@ export const PESAN_KEADAAN = {
   peran: 'Akun ini tidak diizinkan memakai fitur pemantauan orang tua.',
 };
 
+/** "Semester ganjil 2026/2027"; sebagian jawaban tidak membawa tahun ajaran. Spasi bila semesternya tidak ada. */
+export const labelSemester = (s) => (s?.semester ? ['Semester', s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
+
 // ─── Waktu & tanggal ─────────────────────────────────────────────────────────
 
 /**

@@ -4,7 +4,9 @@ import { Box, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { IconCalendarOff } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { bulanIni, formatJam, formatTanggal, nadaKehadiran, rapikanStatus, STATUS_KEHADIRAN } from 'src/components/wali-mobile/mobileConfig';
+import {
+  bulanIni, formatJam, formatTanggal, labelSemester, nadaKehadiran, rapikanStatus, STATUS_KEHADIRAN,
+} from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useHistoryMapel, useRekapKehadiran, useRiwayatKehadiran } from 'src/components/wali-mobile/useMobileWali';
 import { CatatanAnakPertama, ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, KotakAngka, PilihAnak, TabPil } from 'src/apps/wali/pantau/komponen';
@@ -16,7 +18,7 @@ const JARAK = { xs: 2, lg: 2.5 };
 const Rekap = ({ siswaId }) => {
   const q = useRekapKehadiran(siswaId);
   return (
-    <KartuWali judul="Rekap semester ini" subjudul={q.data?.semester ? `Semester ${q.data.semester.semester} ${q.data.semester.tahun_ajaran}` : ' '} tunda={60}>
+    <KartuWali judul="Rekap semester ini" subjudul={labelSemester(q.data?.semester)} tunda={60}>
       <KeadaanPantau query={q} tinggi={220}>
         {(d) => {
           const angka = d.data || {};
