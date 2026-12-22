@@ -8,6 +8,7 @@ const BERANDA = new Set([AKAR_ADMIN, AKAR_KEPSEK, AKAR_GURU, '/dashboard/wali'])
 /**
  * Simpul dari tingkat teratas sampai halaman pemilik `jalur`. Subhalaman (tambah, edit, rincian) menjadi milik menu
  * dengan awalan terpanjang, dengan `persis` false. Beranda portal hanya cocok persis: semua alamatnya berawalan sama.
+ * `awalan` (opsional) pada butir: alamat lain yang juga miliknya, bila subhalamannya tidak berada di bawah `href`.
  */
 export function jejakMenu(menuItems, jalur) {
   const cari = rapikanJalur(jalur).toLowerCase();
@@ -23,8 +24,10 @@ export function jejakMenu(menuItems, jalur) {
     // Router tidak membedakan huruf besar pada alamat.
     const href = item.href.toLowerCase();
     const persis = href === cari;
-    if (!persis && (BERANDA.has(href) || !cari.startsWith(`${href}/`))) return;
-    if (href.length > hasil.panjang) hasil = { simpul, persis, panjang: href.length };
+    const cocok = persis ? href : !BERANDA.has(href)
+      && [href, ...(item.awalan ?? [])].map((a) => a.toLowerCase()).find((a) => cari.startsWith(`${a}/`));
+    if (!cocok) return;
+    if (cocok.length > hasil.panjang) hasil = { simpul, persis, panjang: cocok.length };
   });
   telusuri(Array.isArray(menuItems) ? menuItems : [], []);
   return { simpul: hasil.simpul, persis: hasil.persis };

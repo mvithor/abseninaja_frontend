@@ -4,6 +4,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { jejakMenu } from '../../../layouts/admin-sekolah/jejakMenu.js';
 
 const TIRUAN_HTTP = `
 const jawab = (metode) => (url, opsi = {}) => {
@@ -277,5 +278,16 @@ describe('cakupan satu sekolah dijelaskan', () => {
 
   it('popover notifikasi menyebut bahwa hanya satu sekolah yang tampil', () => {
     assert.match(m.penjelasan.PENJELASAN.notif.teks, /satu sekolah saja/);
+  });
+});
+
+describe('menu samping', () => {
+  it('formulir isian menyorot "Isi Data Anak"', () => {
+    const butir = m.lencana.useMenuWali();
+    const aktif = (jalur) => jejakMenu(butir, jalur).simpul.map((x) => x.id);
+    assert.deepEqual(aktif('/dashboard/wali/isi/abc/ekonomi'), ['wali-data-anak']);
+    assert.deepEqual(aktif('/dashboard/wali/data-anak'), ['wali-data-anak']);
+    assert.deepEqual(aktif('/dashboard/wali/izin/ajukan'), ['wali-izin']);
+    assert.deepEqual(aktif('/dashboard/wali/isian'), []);
   });
 });

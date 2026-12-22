@@ -21,7 +21,10 @@ const IKON = {
 };
 const LABEL = { guru: 'Guru & Staf' };
 
-const butir = (m) => ({ id: `wali-${m.kode}`, title: LABEL[m.kode] || m.label, icon: IKON[m.kode] || m.ikon, href: m.path });
+// Formulir isian beralamat /isi/..., di luar alamat menunya.
+const AWALAN = { 'data-anak': [`${URL_WALI}/isi`] };
+
+const butir = (m) => ({ id: `wali-${m.kode}`, title: LABEL[m.kode] || m.label, icon: IKON[m.kode] || m.ikon, href: m.path, awalan: AWALAN[m.kode] });
 
 const MENU = KELOMPOK.flatMap(([judul, kode], i) => {
   const isi = kode.map((k) => MENU_WALI.find((m) => m.kode === k)).filter(Boolean);
