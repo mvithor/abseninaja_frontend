@@ -99,6 +99,7 @@ export const STATUS_HARI = Object.freeze({
   BELUM_ABSEN: { label: 'Belum absen', kelas: '', ikon: null },
 });
 
+const TAG_PULANG = Object.freeze({ label: 'Pulang', kelas: '', ikon: 'keluar' });
 const KODE_REKAP = Object.freeze({ H: 'HADIR', T: 'TERLAMBAT', I: 'IZIN', S: 'SAKIT', TK: 'TANPA_KETERANGAN' });
 
 /** Kode status hari ini: dari `status_hari_ini` server; backend lama memakai rekaman `insight-kehadiran-anak/status`. */
@@ -120,6 +121,7 @@ export const susunAnak = (namaAnak, statusHari) => {
   return sumber.map((a, i) => {
     const r = rekam.get(a.siswa_id);
     const kode = kodeHariIni(a, r);
+    const pulang = jamTitik(r?.jam_pulang);
     return {
       id: a.siswa_id,
       nama: a.nama_siswa || 'Ananda',
@@ -129,9 +131,10 @@ export const susunAnak = (namaAnak, statusHari) => {
       kelas: teks(r?.kelas),
       kode,
       // Status buatan sekolah yang tidak tergolong tetap tampil dengan namanya.
-      tag: STATUS_HARI[kode] || (teks(r?.label) ? { label: r.label, kelas: '', ikon: null } : null),
+      // Yang hadir tepat waktu berganti "Pulang" sesudah absen pulang; yang terlambat tetap ditandai terlambat.
+      tag: (kode === 'HADIR' && pulang && TAG_PULANG) || STATUS_HARI[kode] || (teks(r?.label) ? { label: r.label, kelas: '', ikon: null } : null),
       masuk: jamTitik(r?.jam_masuk),
-      pulang: jamTitik(r?.jam_pulang),
+      pulang,
     };
   });
 };

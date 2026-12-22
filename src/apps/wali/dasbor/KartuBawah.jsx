@@ -35,7 +35,7 @@ export const KartuTugas = ({ tugas, memuat = false, tanpaPilih = false, gagal = 
   } else if (memuat) {
     isi = <Rangka />;
   } else if (!tugas.baris.length && !gagal.length) {
-    isi = <Kosong judul="Tidak ada tugas tertunda" teks="Semua tugas sudah dikumpulkan." />;
+    isi = <Kosong judul="Tidak ada tugas tertunda" teks="Tidak ada tugas yang menunggu dikumpulkan." />;
   } else {
     isi = (
       <ul>

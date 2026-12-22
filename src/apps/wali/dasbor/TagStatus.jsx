@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
-import { IconCheck, IconClock, IconFileText, IconX } from '@tabler/icons-react';
+import { IconCheck, IconClock, IconFileText, IconLogout, IconX } from '@tabler/icons-react';
 
-const IKON = { cek: IconCheck, jam: IconClock, berkas: IconFileText, silang: IconX };
+const IKON = { cek: IconCheck, jam: IconClock, berkas: IconFileText, silang: IconX, keluar: IconLogout };
 
 const TagStatus = ({ tag }) => {
   const Ikon = IKON[tag.ikon];

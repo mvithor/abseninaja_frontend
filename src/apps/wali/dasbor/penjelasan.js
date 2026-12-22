@@ -23,7 +23,7 @@ export const PENJELASAN = Object.freeze({
   anak: {
     judul: 'Kartu anak hari ini',
     sumber: 'Presensi harian, absensi kelas, dan jadwal pelajaran',
-    teks: 'Status hari ini diambil dari presensi gerbang sekolah, izin yang disetujui, atau absensi kelas. Terlambat berarti waktu pindai melewati batas jam masuk sekolah, bukan jam pelajaran pertama. Pelajaran yang sedang berlangsung ditentukan dari jadwal dan jam saat ini.',
+    teks: 'Status hari ini diambil dari presensi gerbang sekolah, izin yang disetujui, atau absensi kelas. Terlambat berarti waktu pindai melewati batas jam masuk sekolah, bukan jam pelajaran pertama. Sesudah absen pulang, anak yang hadir tepat waktu ditandai Pulang. Pelajaran yang sedang berlangsung ditentukan dari jadwal dan jam saat ini.',
   },
   daftarTugas: {
     judul: 'Tugas tertunda',

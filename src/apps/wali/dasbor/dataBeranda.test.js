@@ -38,6 +38,15 @@ describe('kehadiran', () => {
   });
 });
 
+describe('tanda pulang', () => {
+  it('menggantikan Hadir sesudah absen pulang, tidak menggantikan Terlambat', () => {
+    const tag = (kode, jam_pulang) => susunAnak(
+      { data: [{ siswa_id: 'r', status_hari_ini: { kode } }] }, { anak: [{ siswa_id: 'r', jam_pulang }] },
+    )[0].tag.label;
+    assert.deepEqual([tag('HADIR', null), tag('HADIR', '15:10:00'), tag('TERLAMBAT', '15:10:00')], ['Hadir', 'Pulang', 'Terlambat']);
+  });
+});
+
 describe('pelajaran', () => {
   const j = (mulai, selesai, lain = {}) => ({ id: mulai, mata_pelajaran: mulai, jam_mulai: mulai, jam_selesai: selesai, ...lain });
   it('yang berlangsung dan berikutnya menurut jam; istirahat dan yang diliburkan diabaikan', () => {
