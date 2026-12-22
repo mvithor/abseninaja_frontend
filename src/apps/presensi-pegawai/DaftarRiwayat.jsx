@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { Box, Button, Typography } from '@mui/material';
 import { IconEdit } from '@tabler/icons-react';
 import ChipStatusPresensi from './ChipStatusPresensi';
-import { barisTampilan, formatTanggal } from './aturanPresensi';
+import { adalahTanpaKeterangan, adalahTanpaPulang, barisTampilan, formatTanggal } from './aturanPresensi';
 import { pilihLabelJabatanKepalaKecil } from '../../utils/sekolahSesi';
 
 const Butir = ({ label, nilai }) => (
@@ -35,7 +35,7 @@ const DaftarRiwayat = ({ daftar, zona, tampilkanAlasanKoreksi = false, onKoreksi
           >
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{formatTanggal(baris.tanggal)}</Typography>
-              <ChipStatusPresensi status={t.status} />
+              <ChipStatusPresensi status={t.status} tanpaKeterangan={adalahTanpaKeterangan(baris)} tanpaPulang={adalahTanpaPulang(baris)} />
             </Box>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5 }}>
               <Butir label="Masuk" nilai={t.masuk} />

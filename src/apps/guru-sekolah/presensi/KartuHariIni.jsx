@@ -1,13 +1,12 @@
 // Kartu "Presensi hari ini" dan "Jam kerja hari ini" (kolom kiri susunan B). Tombol mengikuti `keadaan` dari server;
 // keadaan dan pengiriman dari usePresensiDasbor, sama dengan kartu di Dashboard.
 import PropTypes from 'prop-types';
-import { Jam } from '../dasbor/KartuPresensiDasbor';
+import { Jam, TagStatus } from '../dasbor/KartuPresensiDasbor';
 import { teksTombolPresensi } from '../dasbor/presensiDasbor';
 import { tanggalPanjang } from '../dasbor/ringkasDasbor';
 import { tanpaLokasiSekolah } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru, { TiGuru } from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
-import TagGuru from '../desain/TagGuru';
 import { isiHariIni, jamKerjaHariIni } from './aturanPresensiGuru';
 
 const CATATAN = { ok: { kelas: 'note ok', ikon: 'chk' }, terlambat: { kelas: 'note lt', ikon: 'clk' }, biasa: { kelas: 'note' } };
@@ -20,7 +19,7 @@ const KartuHariIni = ({ presensi }) => {
       <div className="gr-pr">
         <div className="top">
           <div><small>Sekarang</small><Jam zona={zona} /></div>
-          <TagGuru {...isi.tag} />
+          <TagStatus tag={isi.tag} penanda={isi.penanda} />
         </div>
         <ul className="vals">
           {isi.nilai.map((n) => (

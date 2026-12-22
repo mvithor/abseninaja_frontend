@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import { geserBulan, labelBulan } from 'src/apps/agenda-akademik/aturanAgenda';
 import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
-import TagGuru from '../desain/TagGuru';
+import { TagStatus } from '../dasbor/KartuPresensiDasbor';
 import { bulanPresensi, rincianHari, tanggalTerpilih } from './aturanPresensiGuru';
 import GalatPresensi, { LuringPresensi } from './GalatPresensi';
 
@@ -26,7 +26,7 @@ PemilihBulanPs.propTypes = { bulan: PropTypes.string.isRequired, bulanMaks: Prop
 
 const Rincian = ({ rincian }) => (
   <div className="ps-dt" id="ps-dt" aria-live="polite">
-    <div className="h"><b>{rincian.judul}</b><TagGuru {...rincian.tag} /></div>
+    <div className="h"><b>{rincian.judul}</b><TagStatus tag={rincian.tag} penanda={rincian.penanda} /></div>
     {rincian.ket && <p className="ket">{rincian.ket}</p>}
     {rincian.nilai && (
       <ul className="ps-dv">

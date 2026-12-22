@@ -51,6 +51,7 @@ const KODE_MASUK_ULANG = Object.freeze(['SESI_WEB_DIPERLUKAN', 'SESI_PRESENSI_SA
 // Dipakai hanya bila server menolak dengan kode ini tanpa `msg`.
 const PESAN_PER_KODE = Object.freeze({
   BELUM_WAKTU_MASUK: 'Presensi masuk belum dibuka.',
+  LEWAT_BATAS_PRESENSI: 'Batas presensi masuk hari ini sudah lewat.',
   BELUM_JAM_PULANG: 'Belum jam pulang. Presensi pulang dapat dicatat sesudah jam pulang.',
   LOKASI_WAJIB: 'Lokasi wajib disertakan untuk presensi.',
   LOKASI_TIDAK_AKURAT: 'Lokasi kurang akurat untuk presensi.',

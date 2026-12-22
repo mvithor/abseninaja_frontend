@@ -9,7 +9,7 @@ import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import {
-  aksiPresensi, bulanDariTanggal, kalenderPresensi, nilaiPresensi, tagPresensi, teksTombolPresensi, titikJam,
+  aksiPresensi, bulanDariTanggal, kalenderPresensi, nilaiPresensi, tagPresensi, tagTanpaPulang, teksTombolPresensi, titikJam,
 } from './presensiDasbor';
 import { tanggalPanjang } from './ringkasDasbor';
 
@@ -28,6 +28,12 @@ export const Jam = ({ zona }) => {
   return <b>{titikJam(jam.slice(0, 5))}<em> {labelZona(zona)}</em></b>;
 };
 Jam.propTypes = { zona: PropTypes.string.isRequired };
+
+/** Tag status, dan bila ada penanda kedua di sampingnya; dipakai juga halaman Presensi guru. */
+export const TagStatus = ({ tag, penanda = null }) => (penanda ? (
+  <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}><TagGuru {...tag} /><TagGuru {...penanda} /></span>
+) : <TagGuru {...tag} />);
+TagStatus.propTypes = { tag: PropTypes.object.isRequired, penanda: PropTypes.object };
 
 const Kalender = ({ riwayat, hariIni, zona, onRiwayat }) => {
   const bulan = bulanDariTanggal(hariIni);
@@ -103,7 +109,7 @@ const KartuPresensiDasbor = ({ presensi, onRiwayat }) => {
       <div className="gr-pr">
         <div className="top">
           <div><small>Sekarang</small><Jam zona={zona} /></div>
-          <TagGuru {...tag} />
+          <TagStatus tag={tag} penanda={tagTanpaPulang(data)} />
         </div>
         <ul className="vals">
           {vals.map(([ikon, label, isi]) => (

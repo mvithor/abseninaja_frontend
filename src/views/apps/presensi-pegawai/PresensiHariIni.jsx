@@ -15,7 +15,7 @@ import { rekamSesi } from 'src/utils/cacheSesi';
 import { buatPenjagaKirim, presensiMasuk, presensiPulang, teksGalatPresensi, terapkanHasilPresensi } from 'src/apps/presensi-pegawai/alurPresensi';
 import { keteranganTanpaLokasi } from 'src/apps/presensi-pegawai/geolokasi';
 import {
-  PESAN_FITUR_MATI, aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
+  PESAN_FITUR_MATI, adalahTanpaPulang, aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, daftarTanda, formatTanggal, jamDiZona, jamRencana, jamSekarangDiZona,
   kendaliHariIni, labelLokasi, labelZona, tanpaLokasiSekolah,
 } from 'src/apps/presensi-pegawai/aturanPresensi';
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
@@ -143,7 +143,7 @@ const PresensiHariIni = () => {
                 Sekarang <JamSekarang zona={zona} />
               </Typography>
             </Box>
-            <ChipStatusPresensi status={data.status} />
+            <ChipStatusPresensi status={data.status} tanpaPulang={adalahTanpaPulang(data)} />
           </Box>
 
           <Typography variant="h5" sx={{ mt: 2.5, fontWeight: 700 }}>{kendali.judul}</Typography>

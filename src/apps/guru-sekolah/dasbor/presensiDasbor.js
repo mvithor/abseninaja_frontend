@@ -1,7 +1,7 @@
 // Aturan murni kartu Presensi hari ini dan kalender kehadiran pada Dashboard guru. Data dari GET /presensi-pegawai/hari-ini
 // dan /presensi-pegawai/riwayat?bulan=. Kalender hanya presensi sekolah ("Presensi pagi"): isian mengajar tidak membuat guru Hadir.
 import {
-  aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, tanpaLokasiSekolah, teksTerlambat,
+  LABEL_TANPA_KETERANGAN, LABEL_TANPA_PULANG, adalahTanpaKeterangan, adalahTanpaPulang, aturanMasuk, aturanPulang, catatanMasuk, catatanPulang, jamDiZona, jamRencana, kendaliHariIni, labelLokasi, labelStatus, tanpaLokasiSekolah, teksTerlambat,
 } from '../../presensi-pegawai/aturanPresensi.js';
 import { keteranganPresensiMulai, sebelumPresensiMulai } from '../../presensi-pegawai/presensiMulai.js';
 import { formatTanggal, geserHari } from '../../agenda-akademik/aturanAgenda.js';
@@ -30,8 +30,11 @@ const TAG = {
 export const tagPresensi = (data) => {
   const status = data?.status;
   if (status && TAG[status]) return { ...TAG[status], teks: labelStatus(status) };
-  return { nada: null, ikon: 'dash', teks: 'Belum presensi' };
+  return { nada: null, ikon: 'dash', teks: adalahTanpaKeterangan(data) ? LABEL_TANPA_KETERANGAN : 'Belum presensi' };
 };
+
+/** Tag "Tidak presensi pulang" di samping tag status; null bila server tidak menandainya. */
+export const tagTanpaPulang = (data) => (adalahTanpaPulang(data) ? { nada: 'ms', ikon: 'out', teks: LABEL_TANPA_PULANG } : null);
 
 export const nilaiPresensi = (data, zona) => ({
   masuk: titikJam(jamDiZona(data?.masuk_at, zona)) ?? '-',
@@ -114,7 +117,8 @@ export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
     } else {
       kelas = KELAS_STATUS[baris?.status] ?? 'belum';
       const masuk = titikJam(jamDiZona(baris?.masuk_at, zona));
-      label = `${nama}: ${LABEL_KELAS[kelas]}${masuk ? `, masuk ${masuk}` : ''}`;
+      const sebutan = kelas === 'belum' && adalahTanpaKeterangan(baris) ? LABEL_TANPA_KETERANGAN : LABEL_KELAS[kelas];
+      label = `${nama}: ${sebutan}${masuk ? `, masuk ${masuk}` : ''}${adalahTanpaPulang(baris) ? `. ${LABEL_TANPA_PULANG}` : ''}`;
       ringkas[kelas] += 1;
       ringkas.hari += 1;
     }
