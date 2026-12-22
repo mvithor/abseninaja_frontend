@@ -275,10 +275,17 @@ export const ringkasTugas = (anak, perAnak, sekarang) => {
   // Server ringkasan memberi angkanya sendiri; tanpa itu dihitung dari tenggat tiap baris.
   const hariIni = anak.reduce((n, a) => n + (perAnak[a.id].hariIni
     ?? perAnak[a.id].daftar.filter((t) => labelTenggat(t.tenggat, sekarang, a.zona)?.mendesak).length), 0);
-  const lewat = baris.filter((t) => Date.parse(t.tenggat) < sekarang).length;
+  const terlewat = (t) => Date.parse(t.tenggat) < sekarang;
+  const lewat = baris.filter(terlewat).length;
+  // Daftar yang dipotong: angka lewat tenggat hanya batas bawah. Daftar ringkasan server urut tenggat, jadi cukup bila
+  // semua butirnya lewat; daftar lama urut waktu dibuat (`terpotong`).
+  const lewatLebih = anak.some((a) => {
+    const p = perAnak[a.id];
+    return p.terpotong || (p.tertunda > p.daftar.length && p.daftar.every(terlewat));
+  });
   let sub = 'Tidak ada yang mendesak';
   if (hariIni) sub = `${hariIni} tenggat hari ini`;
-  else if (lewat) sub = `${lewat} lewat tenggat`;
+  else if (lewat) sub = `${lewat}${lewatLebih ? '+' : ''} lewat tenggat`;
   return { jumlah, terpotong, baris: baris.slice(0, BARIS_TUGAS), sub };
 };
 

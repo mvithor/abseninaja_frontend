@@ -97,6 +97,26 @@ describe('tugas', () => {
   });
 });
 
+describe('tugas lewat tenggat', () => {
+  const LALU = '2026-12-01T00:00:00Z';
+  const NANTI = '2027-01-10T00:00:00Z';
+  const ringkas = (p) => ringkasTugas([{ id: 'r', panggil: 'Raka' }], { r: { hariIni: 0, terpotong: false, ...p } }, SEKARANG).sub;
+  const butir = (n, tenggat) => Array.from({ length: n }, (_, i) => ({ id: i, tenggat }));
+
+  it('daftar ringkasan yang terpotong dan seluruhnya lewat ditandai "+"', () => {
+    assert.equal(ringkas({ tertunda: 60, daftar: butir(50, LALU) }), '50+ lewat tenggat');
+  });
+
+  it('angka pasti tetap tanpa "+": daftar utuh, atau sudah memuat tugas yang belum jatuh tempo', () => {
+    assert.equal(ringkas({ tertunda: 3, daftar: butir(3, LALU) }), '3 lewat tenggat');
+    assert.equal(ringkas({ tertunda: 60, daftar: [...butir(2, LALU), ...butir(48, NANTI)] }), '2 lewat tenggat');
+  });
+
+  it('daftar lama yang terpotong (urut waktu dibuat) selalu batas bawah', () => {
+    assert.equal(ringkas({ tertunda: 2, terpotong: true, daftar: [...butir(1, LALU), ...butir(1, NANTI)] }), '1+ lewat tenggat');
+  });
+});
+
 describe('izin dan data', () => {
   it('"0 menunggu" tidak disimpulkan dari backend lama', () => {
     assert.equal(izinMenunggu({ data: [] }, false), null);
