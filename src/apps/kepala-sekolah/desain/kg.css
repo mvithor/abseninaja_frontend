@@ -124,6 +124,8 @@
 .kp .kg-r .lc{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;color:var(--t7)}
 .kp .kg-r .loc{display:inline-flex;align-items:center;gap:6px}
 .kp .kg-t-pg .loc svg{flex:0 0 auto}
+/* Nama pegawai membungkus seperti tampilan ponsel, tidak dipotong elipsis; kata yang lebih lebar dari kolomnya dipecah. */
+.kp .kg-t-pg .kg-r .who b{white-space:normal;overflow:visible;overflow-wrap:break-word}
 .kp .kg-r .n{font-variant-numeric:tabular-nums;font-size:15px;color:var(--t9)}
 @media (max-width:1100px){
   .kp .kg-t-pg{--c:minmax(clamp(130px,calc(100% - 542px),190px),1.6fr) 150px 70px 70px minmax(clamp(80px,calc(100% - 652px),110px),.8fr) 92px}
