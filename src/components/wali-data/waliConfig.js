@@ -5,6 +5,8 @@
 //   ekonomi · geografis · kesehatan · kendaraan  (ekskul tidak diisi wali: diambil dari data sekolah).
 
 export const WALI_API = '/api/v1/wali';
+/** Saringan invalidasi ringkasan Beranda. Data null = server belum punya rutenya (404), jadi tidak ditanya lagi. */
+export const SARINGAN_RINGKASAN = Object.freeze({ queryKey: ['wali-beranda'], predicate: (q) => q.state.data !== null });
 /** Role akun wali di token. */
 export const ROLE_WALI = 'wali siswa';
 

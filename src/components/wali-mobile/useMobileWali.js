@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SARINGAN_RINGKASAN } from 'src/components/wali-data/waliConfig';
 import axiosMobile from './apiMobile';
 import { halamanNotifBerikutnya, jenisGalatMobile, MOBILE_API, TAJUK_PILIH_ANAK } from './mobileConfig';
 import { useSesiMobile } from './sesiMobile';
@@ -109,7 +110,7 @@ export const useAjukanIzin = () => {
       qc.invalidateQueries({ queryKey: ['wali-mobile', 'izin-rekap'] });
       // Jumlah pengajuan menunggu di Beranda, dari daftar maupun dari ringkasan server.
       qc.invalidateQueries({ queryKey: ['wali-mobile', 'beranda', 'izin'] });
-      qc.invalidateQueries({ queryKey: ['wali-beranda'] });
+      qc.invalidateQueries(SARINGAN_RINGKASAN);
     },
   });
 };

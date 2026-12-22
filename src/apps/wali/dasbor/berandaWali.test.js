@@ -22,6 +22,7 @@ before(async () => {
     sumber: 'src/apps/wali/dasbor/useBeranda.js',
     lencana: 'src/layouts/wali/useMenuWali.js',
     pantau: 'src/components/wali-mobile/useMobileWali.js',
+    isianAnak: 'src/components/wali-data/useAnakWali.js',
     lonceng: 'src/layouts/wali/LoncengWali.jsx',
     bawah: 'src/apps/wali/dasbor/KartuBawah.jsx',
     bilah: 'src/layouts/wali/BilahAtasWali.jsx',
@@ -52,7 +53,7 @@ const isiCache = ({ fitur = FITUR, anak = ['r', 's'], n = 2, gema, agregat = nul
 });
 
 const siapkan = (cache) => {
-  const catatan = { kueri: [], batal: [], ulang: [] };
+  const catatan = { kueri: [], batal: [], saringan: [], ulang: [] };
   globalThis.__sesi = undefined;
   globalThis.__panggilan = [];
   globalThis.__jawabHttp = () => new Promise(() => {});
@@ -64,7 +65,11 @@ const siapkan = (cache) => {
   globalThis.__uji = {
     state: { user: { role: 'wali siswa', name: 'Ratna', userId: 7 }, customizer: {} },
     location: { pathname: '/dashboard/wali', search: '' },
-    queryClient: { invalidateQueries: ({ queryKey }) => catatan.batal.push(queryKey.join('/')) },
+    queryClient: {
+      invalidateQueries: (saringan) => { catatan.batal.push(saringan.queryKey.join('/')); catatan.saringan.push(saringan); },
+      removeQueries: () => {},
+      setQueryData: () => {},
+    },
     useQuery: (opsi) => {
       if (opsi.enabled !== false) { catatan.kueri.push(opsi); opsi.queryFn({}); }
       const data = cari(opsi.queryKey);
@@ -289,5 +294,41 @@ describe('menu samping', () => {
     assert.deepEqual(aktif('/dashboard/wali/data-anak'), ['wali-data-anak']);
     assert.deepEqual(aktif('/dashboard/wali/izin/ajukan'), ['wali-izin']);
     assert.deepEqual(aktif('/dashboard/wali/isian'), []);
+  });
+});
+
+describe('ringkasan sesudah mutasi', () => {
+  const mutasi = (catatan) => {
+    let izin;
+    let isian;
+    renderDangkal(() => { izin = m.pantau.useAjukanIzin(); isian = m.isianAnak.useSimpanBagian('r', 'ekonomi'); return null; });
+    return { izin, isian, saringan: () => catatan.saringan.filter((s) => s.queryKey[0] === 'wali-beranda') };
+  };
+
+  it('server tanpa ringkasan (data null) tidak ditanya lagi sesudah mengajukan izin atau menyimpan isian', async () => {
+    const { izin, isian, saringan } = mutasi(siapkan(isiCache()));
+    izin.opsi.onSuccess();
+    isian.opsi.onSuccess({}, { bagian: 'ekonomi', nilai: {} }, await isian.opsi.onMutate());
+    assert.equal(saringan().length, 2);
+    for (const s of saringan()) {
+      assert.equal(s.predicate?.({ state: { data: null } }), false);
+      assert.equal(s.predicate({ state: { data: { data: {} } } }), true);
+      assert.equal(s.predicate({ state: { data: undefined } }), true);
+    }
+  });
+
+  it('simpan isian anak yang sudah dilepas (404) menyegarkan ringkasan', async () => {
+    const { isian, saringan } = mutasi(siapkan(isiCache()));
+    const konteks = await isian.opsi.onMutate();
+    isian.opsi.onError({ response: { status: 404, data: { msg: 'Anak tidak ditemukan' } } }, {}, konteks);
+    assert.equal(saringan().length, 1);
+  });
+
+  it('izin menunggu hanya dijumlah dari anak yang masih ada di daftar', () => {
+    siapkan(isiCache());
+    const agregat = { r: { izin: 1 }, dilepas: { izin: 3 } };
+    let sumber;
+    renderDangkal(() => { sumber = m.sumber.useTugasIzin({ nama: {}, anak: [{ id: 'r', panggil: 'r' }], isian: { agregat } }); return null; });
+    assert.equal(sumber.izin, 1);
   });
 });

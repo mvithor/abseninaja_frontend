@@ -76,8 +76,9 @@ export const useTugasIzin = ({ nama, anak, isian, ambil = true }) => {
   const menunggu = Boolean(isian?.menunggu);
   const ids = anak.map((a) => a.id);
   const dariTugas = agregatMemuat(agregat, ids, 'tugas');
-  const semuaAgregat = Object.keys(agregat || {});
-  const dariIzin = agregatMemuat(agregat, semuaAgregat, 'izin');
+  // Ringkasan bisa lebih lama dari daftar anak: anak yang sudah dilepas tidak ikut dijumlah.
+  const idIzin = ids.length ? ids : Object.keys(agregat || {});
+  const dariIzin = agregatMemuat(agregat, idIzin, 'izin');
   // Tanpa penanda server, `siswa_id` diabaikan: tugas hanya boleh ditempelkan bila anaknya satu.
   const bisaPerAnak = fitur || anak.length === 1;
 
@@ -109,7 +110,7 @@ export const useTugasIzin = ({ nama, anak, isian, ambil = true }) => {
     memuatTugas: !dariTugas && bisaPerAnak && anak.some((a, i) => !perAnak[a.id] && !kueri[i]?.isError && !kueri[i]?.data),
     gagalTugas: gagal.map((a) => a.panggil),
     ulangTugas: () => anak.forEach((a, i) => rusak(a, i) && kueri[i].refetch()),
-    izin: dariIzin ? semuaAgregat.reduce((n, id) => n + agregat[id].izin, 0) : izinMenunggu(izinQ.data, fitur),
+    izin: dariIzin ? idIzin.reduce((n, id) => n + agregat[id].izin, 0) : izinMenunggu(izinQ.data, fitur),
     izinKhususUtama: !dariIzin && izinQ.isError && jenisGalatMobile(izinQ.error) === 'bukan-utama',
   };
 };

@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import { selaraskanDraf } from 'src/apps/wali/useDraf';
-import { anakTidakDitemukan, bersihkanBagian, bolehUlang, jedaUlang, paramsVersi, ROLE_WALI, versiBagian, WALI_API } from './waliConfig';
+import {
+  anakTidakDitemukan, bersihkanBagian, bolehUlang, jedaUlang, paramsVersi, ROLE_WALI, SARINGAN_RINGKASAN, versiBagian, WALI_API,
+} from './waliConfig';
 
 export const KUNCI_ANAK = ['wali-anak'];
 export const kunciData = (siswaId, userId) => ['wali-data', siswaId, userId];
@@ -96,7 +98,7 @@ export const useSimpanBagian = (siswaId, bagianForm) => {
       if (res?.data) queryClient.setQueryData(kunciData(siswaId, userId), res.data);
       queryClient.invalidateQueries({ queryKey: KUNCI_ANAK });
       // Ringkasan Beranda memuat kelengkapan yang sama.
-      queryClient.invalidateQueries({ queryKey: ['wali-beranda'] });
+      queryClient.invalidateQueries(SARINGAN_RINGKASAN);
     },
     // 404 anak = sudah tidak tertaut/aktif: buang cache supaya Beranda memuat ulang daftar yang benar.
     // (404 "Bagian data tidak ditemukan" bukan soal anak, jadi cache dibiarkan.)
@@ -104,6 +106,8 @@ export const useSimpanBagian = (siswaId, bagianForm) => {
       if (!anakTidakDitemukan(err)) return;
       queryClient.removeQueries({ queryKey: kunciData(siswaId, userId) });
       queryClient.invalidateQueries({ queryKey: KUNCI_ANAK });
+      // Ringkasan Beranda masih menghitung anak yang sudah dilepas.
+      queryClient.invalidateQueries(SARINGAN_RINGKASAN);
     },
   }));
 };
