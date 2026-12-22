@@ -6,7 +6,7 @@ import {
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../utils/ujiKomponen.js';
@@ -561,6 +561,233 @@ describe('kehadiran semester', () => {
     const isi = isiKerangka(renderDangkal(m.kehadiran.default, { peran: 'kepala-sekolah', userId: 7 }).render(), KEHADIRAN);
     assert.match(teksPohon(semua(isi, 'Alert')[0]), /sampai Jumat, 11 Des 2026/);
     assert.ok(semua(isi, 'Typography').map(teksPohon).some((t) => t.includes('masuk atau keluar di tengah semester')));
+  });
+});
+
+// Dengan kelas_id saja, server menjawab total dan daftar kelas seluruh sekolah. Uji memakai QueryClient sungguhan.
+describe('kehadiran semester: saringan tingkat lalu satu kelas', () => {
+  const baris = (kelasId, nama) => ({ kelas_id: kelasId, nama_kelas: nama, jumlah_siswa: 2, ...HITUNG });
+  const jawaban = (jumlah, kelas, lain = {}) => ({
+    ...KEHADIRAN, peringatan: [], total: { jumlah_siswa: jumlah, ...HITUNG }, kelas, ...lain,
+  });
+  const PER_TINGKAT = {
+    4: jawaban(2, [baris(9, 'VII A'), baris(10, 'VII B')], { sampai: '2026-12-11' }),
+    5: jawaban(3, [baris(20, 'VIII A')]),
+  };
+  const SEKOLAH = jawaban(90, [...PER_TINGKAT[4].kelas, ...PER_TINGKAT[5].kelas], { sampai: '2026-12-12' });
+  const HALANGAN = {
+    semester: {}, sementara: false, hari_sekolah: 0, total: null, kelas: [], peringatan: ['SEMESTER_TIDAK_AKTIF'],
+  };
+  const PROPS = { peran: 'waka-kurikulum', userId: 7, semesterId: null, tingkatId: 4, namaTingkat: 'VII' };
+
+  /** `atur(params)` boleh mengganti jawaban bawaan (nilai, Error, atau janji). */
+  function pasangNyata(props = PROPS) {
+    const panggilan = [];
+    const atur = { jawab: () => undefined };
+    globalThis.__klien = {
+      get: async (_jalur, o) => {
+        const p = o?.params ?? {};
+        panggilan.push(p);
+        const isi = (await atur.jawab(p)) ?? (p.tingkat_id ? PER_TINGKAT[p.tingkat_id] : SEKOLAH);
+        if (isi instanceof Error) throw isi;
+        return { data: isi };
+      },
+    };
+    const klien = new QueryClient();
+    const pengamat = new Map();
+    globalThis.__uji = {
+      queryClient: klien,
+      navigate: () => {},
+      useQuery: (asli) => {
+        const opsi = { ...asli, gcTime: Infinity };
+        const nama = opsi.placeholderData ? 'utama' : 'rekap';
+        if (!pengamat.has(nama)) {
+          const baru = new QueryObserver(klien, opsi);
+          baru.subscribe(() => {});
+          pengamat.set(nama, baru);
+        } else pengamat.get(nama).setOptions(opsi);
+        return pengamat.get(nama).getCurrentResult();
+      },
+    };
+    const r = renderDangkal(m.kehadiran.default, props);
+    const tunggu = async () => {
+      for (let i = 0; i < 400 && klien.isFetching() > 0; i += 1) await new Promise((res) => { setTimeout(res, 2); });
+      await new Promise((res) => { setTimeout(res, 5); });
+    };
+    /** Seperti KerangkaLaporan: isi hanya dijalankan tanpa galat dan bila `total` terisi. */
+    const lihat = (ubah) => {
+      const pohon = r.render(ubah);
+      const { kueri, children } = semua(pohon, 'KerangkaLaporan')[0].props;
+      const isi = !kueri.isError && kueri.data && kueri.data.total !== null ? children(kueri.data) : null;
+      return { pohon, kueri, isi };
+    };
+    const selesai = async (ubah) => {
+      lihat(ubah);
+      await tunggu();
+      lihat();
+      await tunggu();
+      return lihat();
+    };
+    const tombol = (label) => semua(r.render(), 'Button').find((el) => teksPohon(el) === label).props.onClick();
+    return {
+      panggilan, atur, klien, lihat, selesai, tombol, tunggu,
+      bongkar: () => { r.bongkar(); pengamat.forEach((x) => x.destroy()); klien.clear(); },
+    };
+  }
+
+  const angka = (isi) => semua(isi, 'AngkaRingkas')[0]?.props.butir[0].nilai;
+  const judul = (isi) => semua(isi, 'KartuBagian')[0].props.judul;
+  const opsiKelas = (isi) => semua(isi, 'MenuItem').map((e) => e.props.value);
+  const pilih = (isi, value) => denganId(isi, 'kelas-laporan').props.onChange({ target: { value } });
+  const lihatMurid = (isi, i = 0) => sel(tabel(isi, 'Kehadiran per kelas'), i).at(-1).props.onClick();
+  const rekapKelas = (h) => h.panggilan.filter((p) => p.rincian === 'kelas');
+  const tertahan = () => {
+    let lepas;
+    const janji = new Promise((res) => { lepas = res; });
+    return { janji, lepas };
+  };
+
+  it('rekap menjadi tanpa angka lalu kembali ke "Per murid": tidak crash, kelas lama tidak terbawa', async () => {
+    const h = pasangNyata();
+    lihatMurid((await h.selesai()).isi);
+    await h.selesai();
+    h.tombol('Per kelas');
+    h.atur.jawab = (p) => (p.rincian === 'kelas' ? HALANGAN : undefined);
+    await h.selesai();
+    await h.klien.refetchQueries({ type: 'active' });
+    await h.selesai();
+    h.tombol('Per murid');
+    const { isi } = await h.selesai();
+    assert.equal(angka(isi), 2);
+    assert.deepEqual(h.panggilan.at(-1), {
+      tingkat_id: 4, rincian: 'murid', halaman: 1, per_halaman: 25,
+    });
+    h.bongkar();
+  });
+
+  it('dari "Per kelas": ringkasan dan pilihan kelas dari rekap di tembolok, tanpa permintaan tambahan', async () => {
+    const h = pasangNyata();
+    lihatMurid((await h.selesai()).isi);
+    const { isi } = await h.selesai();
+    assert.equal(judul(isi), 'Ringkasan tingkat VII');
+    assert.equal(angka(isi), 2);
+    assert.deepEqual(opsiKelas(isi), ['', 9, 10]);
+    assert.equal(rekapKelas(h).length, 1);
+    assert.deepEqual(h.panggilan.at(-1), {
+      rincian: 'murid', kelas_id: 9, halaman: 1, per_halaman: 25,
+    });
+    // Keterangan "dihitung sampai" mengikuti sumber angka ringkasan, bukan jawaban satu kelas.
+    assert.match(teksPohon(semua(isi, 'Alert')[0]), /11 Des 2026/);
+    h.bongkar();
+  });
+
+  it('rekap tingkat belum di tembolok: satu permintaan; selagi memuat tidak ada angka seluruh sekolah; berganti kelas tidak meminta lagi', async () => {
+    const h = pasangNyata({ ...PROPS, tingkatId: null, namaTingkat: undefined });
+    await h.selesai();
+    h.tombol('Per murid');
+    await h.selesai();
+    let { isi } = await h.selesai({ ...PROPS });
+    const rekap = tertahan();
+    h.atur.jawab = (p) => (p.rincian === 'kelas' ? rekap.janji : undefined);
+    const sebelum = rekapKelas(h).length;
+    pilih(isi, 9);
+    h.lihat();
+    await new Promise((res) => { setTimeout(res, 20); });
+    ({ isi } = h.lihat());
+    assert.equal(judul(isi), 'Ringkasan tingkat VII');
+    assert.equal(angka(isi), undefined);
+    assert.equal(semua(isi, 'Skeleton').length, 1);
+    assert.deepEqual(opsiKelas(isi), ['', 9]);
+    rekap.lepas(PER_TINGKAT[4]);
+    ({ isi } = await h.selesai());
+    assert.equal(angka(isi), 2);
+    pilih(isi, 10);
+    ({ isi } = await h.selesai());
+    assert.equal(angka(isi), 2);
+    assert.deepEqual(rekapKelas(h).slice(sebelum), [{ tingkat_id: 4, rincian: 'kelas' }]);
+    h.bongkar();
+  });
+
+  it('rekap tingkat gagal atau tanpa angka: kerangka memakai jawaban rekap, angka seluruh sekolah tidak tampil', async () => {
+    const jawabanRekap = [new Error('putus'), HALANGAN];
+    for (const buruk of jawabanRekap) {
+      const h = pasangNyata({ ...PROPS, tingkatId: null });
+      await h.selesai();
+      h.tombol('Per murid');
+      await h.selesai();
+      const { isi } = await h.selesai({ ...PROPS });
+      h.atur.jawab = (p) => (p.rincian === 'kelas' ? buruk : undefined);
+      pilih(isi, 9);
+      const hasil = await h.selesai();
+      assert.equal(hasil.isi, null);
+      assert.equal(hasil.kueri.isError, buruk instanceof Error);
+      h.bongkar();
+    }
+  });
+
+  it('kembali ke "Semua kelas": jawaban satu kelas yang ditahan selagi memuat tidak mengisi ringkasan tingkat', async () => {
+    const h = pasangNyata();
+    lihatMurid((await h.selesai()).isi);
+    let { isi } = await h.selesai();
+    const lambat = tertahan();
+    h.atur.jawab = (p) => (p.rincian === 'murid' && p.tingkat_id ? lambat.janji : undefined);
+    pilih(isi, '');
+    h.lihat();
+    const selagi = h.lihat();
+    assert.equal(selagi.kueri.isPlaceholderData, true);
+    assert.equal(angka(selagi.isi), 2);
+    assert.deepEqual(opsiKelas(selagi.isi), ['', 9, 10]);
+    lambat.lepas(PER_TINGKAT[4]);
+    ({ isi } = await h.selesai());
+    assert.equal(angka(isi), 2);
+    h.bongkar();
+  });
+
+  it('pindah halaman pada "Semua kelas" tanpa rekap di tembolok: ringkasan tetap tampil selagi memuat', async () => {
+    const h = pasangNyata();
+    await h.selesai();
+    h.tombol('Per murid');
+    await h.selesai();
+    const { isi } = await h.selesai({ ...PROPS, tingkatId: 5, namaTingkat: 'VIII' });
+    const lambat = tertahan();
+    h.atur.jawab = (p) => (p.halaman === 2 ? lambat.janji : undefined);
+    semua(isi, 'TablePagination')[0].props.onPageChange(null, 1);
+    h.lihat();
+    assert.equal(angka(h.lihat().isi), 3);
+    lambat.lepas(PER_TINGKAT[5]);
+    await h.tunggu();
+    h.bongkar();
+  });
+
+  it('ganti tingkat, akun, atau semester: kelas dan halaman lama tidak terbawa, juga pada render pertama', async () => {
+    for (const ubah of [{ tingkatId: 5, namaTingkat: 'VIII' }, { userId: 8 }, { semesterId: 's2' }]) {
+      const h = pasangNyata();
+      lihatMurid((await h.selesai()).isi);
+      await h.selesai();
+      const sebelum = h.panggilan.length;
+      const { isi } = await h.selesai({ ...PROPS, ...ubah });
+      assert.equal(denganId(isi, 'kelas-laporan').props.value, '', JSON.stringify(ubah));
+      assert.equal(angka(isi), ubah.tingkatId ? 3 : 2);
+      assert.ok(h.panggilan.slice(sebelum).every((p) => p.kelas_id === undefined), JSON.stringify(ubah));
+      const nyasar = h.klien.getQueryCache().getAll().filter((q) => {
+        const k = q.queryKey;
+        return k[7] === 9 && (k[1] !== 7 || k[4] !== null || k[5] !== 4);
+      });
+      assert.deepEqual(nyasar.map((q) => q.queryKey), [], JSON.stringify(ubah));
+      h.bongkar();
+    }
+  });
+
+  it('tombol "Per kelas" mengosongkan kelas: "Per murid" berikutnya membuka "Semua kelas"', async () => {
+    const h = pasangNyata();
+    lihatMurid((await h.selesai()).isi);
+    await h.selesai();
+    h.tombol('Per kelas');
+    await h.selesai();
+    h.tombol('Per murid');
+    const { isi } = await h.selesai();
+    assert.equal(denganId(isi, 'kelas-laporan').props.value, '');
+    h.bongkar();
   });
 });
 

@@ -82,8 +82,9 @@ describe('daftar dan laporan pendamping', () => {
       '/api/v1/kepala-sekolah/laporan/kehadiran-semester', '/api/v1/kepala-sekolah/laporan/kehadiran-semester',
     ]);
     assert.deepEqual(k.panggilan[2].params, { semester_id: 's', tingkat_id: 1, rincian: 'kelas' });
+    // Server menolak tingkat_id bersama kelas_id: kelas terpilih hanya membawa kelas_id.
     assert.deepEqual(k.panggilan[3].params, {
-      semester_id: 's', tingkat_id: 1, rincian: 'murid', kelas_id: 4, halaman: 2, per_halaman: 25,
+      semester_id: 's', rincian: 'murid', kelas_id: 4, halaman: 2, per_halaman: 25,
     });
   });
 });

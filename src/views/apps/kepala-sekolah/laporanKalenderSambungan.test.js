@@ -301,6 +301,29 @@ describe('murid per halaman, tanpa N+1', () => {
     h.bongkar();
   });
 
+  it('saringan tingkat lalu kelas dipilih: rincian murid hanya membawa kelas_id; rekap kelas dan "Semua kelas" tetap membawa tingkat_id', async () => {
+    const h = pasang();
+    let pohon = await h.selesai();
+    kontrol(pohon).props.onTingkat(1);
+    h.render();
+    pohon = await h.selesai();
+    rincian(pohon).props.onLihatMurid(1);
+    h.render();
+    pohon = await h.selesai();
+    assert.deepEqual(h.panggilan.filter((p) => p.jenis === 'murid').at(-1).params, {
+      rincian: 'murid', kelas_id: 1, halaman: 1, per_halaman: 25,
+    });
+    assert.deepEqual(h.panggilan.filter((p) => p.jenis === 'kelas').at(-1).params, { tingkat_id: 1, rincian: 'kelas' });
+    rincian(pohon).props.onKelas(null);
+    h.render();
+    await h.selesai();
+    assert.deepEqual(h.panggilan.filter((p) => p.jenis === 'murid').at(-1).params, {
+      tingkat_id: 1, rincian: 'murid', halaman: 1, per_halaman: 25,
+    });
+    assert.equal(kali(h, 'murid'), 2);
+    h.bongkar();
+  });
+
   it('mengganti kelas mengulang dari halaman 1 untuk kelas baru; kelas yang sudah dibuka tidak diminta ulang', async () => {
     const h = pasang();
     let pohon = await h.selesai();

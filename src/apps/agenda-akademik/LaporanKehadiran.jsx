@@ -2,7 +2,7 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, MenuItem, TablePagination, Typography,
+  Alert, Box, Button, MenuItem, Skeleton, TablePagination, Typography,
 } from '@mui/material';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -63,33 +63,60 @@ const LaporanKehadiran = ({
   const [kelasId, setKelasId] = useState('');
   const [halaman, setHalaman] = useState(0);
   const murid = rincian === 'murid';
-  // Saringan tingkat berganti: kelas yang dipilih bisa di luar tingkat itu.
-  const [tingkatLama, setTingkatLama] = useState(tingkat);
-  if (tingkatLama !== tingkat) {
-    setTingkatLama(tingkat);
+  // Akun, peran, semester, atau tingkat berganti: kelas dan halaman lama bukan milik tampilan itu. Nilai efektif dipakai pada
+  // render yang sama, sehingga tidak ada kueri untuk pasangan yang lama.
+  const identitas = JSON.stringify([userId ?? null, peran, semesterId ?? null, tingkat]);
+  const [identitasLama, setIdentitasLama] = useState(identitas);
+  const berganti = identitasLama !== identitas;
+  if (berganti) {
+    setIdentitasLama(identitas);
     setKelasId('');
     setHalaman(0);
   }
+  const kelasAktif = berganti ? '' : kelasId;
+  const halamanAktif = berganti ? 0 : halaman;
   const pilihan = {
-    semesterId, tingkatId: tingkat, rincian, kelasId: murid ? kelasId || null : null, halaman: murid ? halaman + 1 : null,
+    semesterId, tingkatId: tingkat, rincian, kelasId: murid ? kelasAktif || null : null, halaman: murid ? halamanAktif + 1 : null,
   };
+  // Dengan kelas terpilih hanya `kelas_id` yang dikirim, jadi `total` dan `kelas` jawabannya mencakup seluruh sekolah. Ringkasan
+  // dan pilihan kelas tingkat diambil dari rekap kelas, dengan kunci yang sama seperti tampilan Per kelas: biasanya sudah ada di
+  // tembolok, paling banyak satu permintaan.
+  const lepasTingkat = tingkat !== null && pilihan.kelasId !== null;
+  const pilihanRekap = { semesterId, tingkatId: tingkat, rincian: 'kelas' };
+  const rekap = useQuery({
+    queryKey: kunciKehadiran(userId, peran, pilihanRekap),
+    queryFn: ({ signal }) => ambilKehadiran(axiosInstance, peran, pilihanRekap, signal),
+    enabled: Boolean(userId) && lepasTingkat,
+    ...OPSI_KUERI_LAPORAN_KALENDER,
+  });
   const kueri = useQuery({
     queryKey: kunciKehadiran(userId, peran, pilihan),
     queryFn: ({ signal }) => ambilKehadiran(axiosInstance, peran, pilihan, signal),
     enabled: Boolean(userId),
     // Saat pindah halaman atau kelas, daftar lama tetap tampil; tidak pernah lintas akun, semester, atau tingkat.
-    placeholderData: (lama, kueriLama) => (
-      kueriLama && kueriLama.queryKey[1] === userId && kueriLama.queryKey[4] === (semesterId ?? null)
-        && kueriLama.queryKey[5] === tingkat && kueriLama.queryKey[6] === rincian ? lama : undefined
-    ),
+    placeholderData: (lama, kueriLama) => {
+      const sejenis = kueriLama && kueriLama.queryKey[1] === userId && kueriLama.queryKey[4] === (semesterId ?? null)
+        && kueriLama.queryKey[5] === tingkat && kueriLama.queryKey[6] === rincian;
+      if (!sejenis) return undefined;
+      // Jawaban satu kelas yang ditahan mencakup seluruh sekolah: ditandai supaya tidak dibaca sebagai ringkasan tingkat.
+      return tingkat !== null && kueriLama.queryKey[7] !== null ? { ...lama, seluruhSekolah: true } : lama;
+    },
     ...OPSI_KUERI_LAPORAN_KALENDER,
   });
 
   // Jumlah murid dapat menyusut di server: halaman dijepit ke halaman terakhir yang ada, lalu dimuat ulang.
   const jumlahMurid = kueri.isPlaceholderData ? undefined : kueri.data?.murid?.total_data;
   const halamanTerakhir = jumlahMurid === undefined ? null : Math.max(0, Math.ceil(jumlahMurid / PER_HALAMAN_MURID) - 1);
-  if (murid && halamanTerakhir !== null && halaman > halamanTerakhir) setHalaman(halamanTerakhir);
+  if (murid && halamanTerakhir !== null && halamanAktif > halamanTerakhir) setHalaman(halamanTerakhir);
 
+  // Rekap yang gagal atau tanpa angka ditampilkan kerangka seperti pada tampilan Per kelas.
+  const kueriTampil = lepasTingkat && (rekap.isError || rekap.data?.total === null) ? rekap : kueri;
+
+  const lihatKelas = () => {
+    setRincian('kelas');
+    setKelasId('');
+    setHalaman(0);
+  };
   const lihatMurid = (id) => {
     setRincian('murid');
     setKelasId(id ?? '');
@@ -99,26 +126,34 @@ const LaporanKehadiran = ({
   return (
     <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
       <Box role="group" aria-label="Tampilan kehadiran" sx={{ display: 'flex', gap: 1 }}>
-        <Button variant={murid ? 'outlined' : 'contained'} aria-pressed={!murid} onClick={() => setRincian('kelas')}>Per kelas</Button>
+        <Button variant={murid ? 'outlined' : 'contained'} aria-pressed={!murid} onClick={lihatKelas}>Per kelas</Button>
         <Button variant={murid ? 'contained' : 'outlined'} aria-pressed={murid} onClick={() => lihatMurid(kelasId)}>Per murid</Button>
       </Box>
 
-      <KerangkaLaporan kueri={kueri} peran={peran}>
+      <KerangkaLaporan kueri={kueriTampil} peran={peran}>
         {(data) => {
-          const opsiKelas = pilihanKelas(data.kelas);
+          // Sumber angka tingkat: rekap bila jawaban yang tampil mencakup seluruh sekolah; tanpa rekap tidak ada angka.
+          const seluruhSekolah = tingkat !== null && (kueri.isPlaceholderData ? Boolean(data.seluruhSekolah) : lepasTingkat);
+          const sumber = seluruhSekolah ? rekap.data : data;
+          const ringkas = sumber?.total ? sumber : null;
+          const waktu = ringkas ?? data;
+          // Selagi rekap belum ada, hanya kelas terpilih yang ditawarkan, supaya isian tetap menyebut namanya.
+          const opsiKelas = pilihanKelas(ringkas ? ringkas.kelas : data.kelas.filter((k) => k.kelas_id === kelasId));
           const cakupan = cakupanMurid({
             wali, kelasWali: data.kelas_wali, tingkatId: tingkat, namaTingkat,
           });
           return (
             <>
-              {data.sementara && (
-                <Alert severity="info">{`Semester masih berjalan. Angka dihitung sampai ${formatTanggal(data.sampai)} dan masih dapat berubah.`}</Alert>
+              {waktu.sementara && (
+                <Alert severity="info">{`Semester masih berjalan. Angka dihitung sampai ${formatTanggal(waktu.sampai)} dan masih dapat berubah.`}</Alert>
               )}
               {wali && data.kelas_wali && (
                 <Typography variant="body2" color="text.secondary">{`Kelas wali: ${namaKelas(data.kelas_wali)}`}</Typography>
               )}
               <KartuBagian judul={cakupan.judul}>
-                <AngkaRingkas butir={angkaTotalKehadiran(data, cakupan.murid)} />
+                {ringkas
+                  ? <AngkaRingkas butir={angkaTotalKehadiran(ringkas, cakupan.murid)} />
+                  : <Skeleton variant="rounded" height={64} aria-label="Memuat ringkasan" />}
               </KartuBagian>
               {!murid && (
                 <KartuBagian judul={wali ? 'Rekap kelas' : 'Rekap per kelas'}>
