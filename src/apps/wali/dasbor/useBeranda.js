@@ -111,6 +111,7 @@ export const useTugasIzin = ({ nama, anak, isian, ambil = true }) => {
     gagalTugas: gagal.map((a) => a.panggil),
     ulangTugas: () => anak.forEach((a, i) => rusak(a, i) && kueri[i].refetch()),
     izin: dariIzin ? idIzin.reduce((n, id) => n + agregat[id].izin, 0) : izinMenunggu(izinQ.data, fitur),
+    memuatIzin: !dariIzin && (menunggu || Boolean(izinQ.isPending)),
     izinKhususUtama: !dariIzin && izinQ.isError && jenisGalatMobile(izinQ.error) === 'bukan-utama',
   };
 };

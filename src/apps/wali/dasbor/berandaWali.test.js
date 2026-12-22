@@ -26,6 +26,7 @@ before(async () => {
     lonceng: 'src/layouts/wali/LoncengWali.jsx',
     bawah: 'src/apps/wali/dasbor/KartuBawah.jsx',
     bilah: 'src/layouts/wali/BilahAtasWali.jsx',
+    kartuAnak: 'src/apps/wali/dasbor/KartuAnak.jsx',
     penjelasan: 'src/apps/wali/dasbor/penjelasan.js',
   }, {
     tiruan: {
@@ -330,5 +331,32 @@ describe('ringkasan sesudah mutasi', () => {
     let sumber;
     renderDangkal(() => { sumber = m.sumber.useTugasIzin({ nama: {}, anak: [{ id: 'r', panggil: 'r' }], isian: { agregat } }); return null; });
     assert.equal(sumber.izin, 1);
+  });
+});
+
+describe('keadaan antara di beranda', () => {
+  it('pelajaran terakhir sedang berlangsung: keterangan, bukan daftar kosong', () => {
+    siapkan({});
+    const kini = { mapel: 'IPA', rentang: '13.00 – 14.00', persen: 10, sisa: 'Sisa 54 menit' };
+    const teks = teksHalaman(m.kartuAnak.default, { anak: { nama: 'Raka', panggil: 'Raka' }, pelajaran: { total: 3, kini, daftar: [] } });
+    assert.match(teks, /Ini pelajaran terakhir hari ini\./);
+  });
+
+  it('izin dan data anak yang masih diambil berbunyi "Memuat", bukan "Belum bisa dihitung"', () => {
+    const cache = isiCache();
+    delete cache['wali-mobile/beranda/izin'];
+    delete cache['wali-anak'];
+    siapkan(cache);
+    const teks = teksHalaman();
+    assert.match(teks, /Izin dan sakit \| – \| Memuat/);
+    assert.match(teks, /Data anak \| – \| Memuat/);
+    assert.doesNotMatch(teks, /Belum bisa dihitung/);
+  });
+
+  it('tanpa anak terhubung, kartu tugas tidak menyebut tugas sudah beres', () => {
+    siapkan(isiCache({ anak: [] }));
+    const teks = teksHalaman();
+    assert.doesNotMatch(teks, /Tidak ada tugas/);
+    assert.match(teks, /Belum ada anak yang terhubung dengan akun ini\./);
   });
 });

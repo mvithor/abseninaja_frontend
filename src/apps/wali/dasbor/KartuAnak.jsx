@@ -80,7 +80,8 @@ const catatanJadwal = ({ pelajaran, memuat, galat }) => {
   if (memuat) return 'Memuat jadwal.';
   if (galat) return 'Jadwal hari ini belum bisa dimuat.';
   if (!pelajaran) return 'Jadwal hari ini belum tersedia.';
-  return pelajaran.total ? null : 'Tidak ada pelajaran hari ini.';
+  if (!pelajaran.total) return 'Tidak ada pelajaran hari ini.';
+  return pelajaran.kini && !pelajaran.daftar.length ? 'Ini pelajaran terakhir hari ini.' : null;
 };
 
 const KartuAnak = ({ anak, satu = false, pelajaran, memuatJadwal = false, galatJadwal = false, tugas = null, nilai = null, waliKelas = null, diperbarui }) => {

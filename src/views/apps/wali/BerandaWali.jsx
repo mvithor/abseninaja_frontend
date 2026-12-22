@@ -35,14 +35,15 @@ const kotakTugas = (tugas, sumber) => {
   return { nilai: '–', sub };
 };
 
-const kotakIzin = ({ izin, izinKhususUtama }) => {
+const kotakIzin = ({ izin, izinKhususUtama, memuatIzin }) => {
+  if (izin === null && memuatIzin) return { nilai: '–', sub: 'Memuat' };
   if (izin === null) return { nilai: '–', sub: izinKhususUtama ? 'Khusus wali utama' : 'Belum bisa dihitung' };
   return { nilai: izin, satuan: 'pengajuan', sub: izin ? 'Menunggu admin sekolah' : 'Tidak ada yang menunggu' };
 };
 
-const kotakData = (anak) => {
+const kotakData = ({ anak, daftar }) => {
   const r = ringkasData(anak);
-  if (!r) return { nilai: '–', sub: 'Belum bisa dihitung' };
+  if (!r) return { nilai: '–', sub: daftar.isPending ? 'Memuat' : 'Belum bisa dihitung' };
   return { nilai: r.lengkap, satuan: `dari ${r.total}`, sub: 'bagian sudah lengkap' };
 };
 
@@ -105,7 +106,7 @@ const Pantauan = ({ nama, anak, isian, timeZone, data }) => {
     { tujuan: `${URL_WALI}/kehadiran`, label: 'Kehadiran hari ini', ...ringkasKehadiran(anak), info: PENJELASAN.hadir, diperbarui: kapan(statusQ, timeZone) },
     { tujuan: `${URL_WALI}/tugas`, label: 'Tugas tertunda', ...kotakTugas(tugas, sumber), info: infoTugas },
     { tujuan: `${URL_WALI}/izin`, label: 'Izin dan sakit', ...kotakIzin(sumber), info: PENJELASAN.izin },
-    ...(isian ? [{ tujuan: URL_DATA_ANAK, label: 'Data anak', ...kotakData(isian.anak), info: PENJELASAN.data, diperbarui: kapan(isian.daftar, timeZone) }] : []),
+    ...(isian ? [{ tujuan: URL_DATA_ANAK, label: 'Data anak', ...kotakData(isian), info: PENJELASAN.data, diperbarui: kapan(isian.daftar, timeZone) }] : []),
   ];
   const satu = anak.length === 1;
 
@@ -142,6 +143,7 @@ const Pantauan = ({ nama, anak, isian, timeZone, data }) => {
           tugas={tugas}
           memuat={sumber.memuatTugas}
           tanpaPilih={sumber.tanpaPilih}
+          tanpaAnak={anak.length === 0}
           gagal={sumber.gagalTugas}
           onUlang={sumber.ulangTugas}
         />

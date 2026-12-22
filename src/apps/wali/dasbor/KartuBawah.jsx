@@ -27,10 +27,12 @@ const Kosong = ({ judul, teks }) => (
 );
 Kosong.propTypes = { judul: PropTypes.string.isRequired, teks: PropTypes.string };
 
-export const KartuTugas = ({ tugas, memuat = false, tanpaPilih = false, gagal = [], onUlang, diperbarui }) => {
+export const KartuTugas = ({ tugas, memuat = false, tanpaPilih = false, tanpaAnak = false, gagal = [], onUlang, diperbarui }) => {
   const info = tugas.terpotong ? { ...PENJELASAN.daftarTugas, teks: PENJELASAN.daftarTugas.teks + CATATAN_TERPOTONG } : PENJELASAN.daftarTugas;
   let isi;
-  if (tanpaPilih) {
+  if (tanpaAnak) {
+    isi = <p className="catatan">Belum ada anak yang terhubung dengan akun ini.</p>;
+  } else if (tanpaPilih) {
     isi = <p className="catatan">Tugas per anak belum bisa ditampilkan di sini. Buka halaman Tugas untuk melihatnya.</p>;
   } else if (memuat) {
     isi = <Rangka />;
@@ -76,7 +78,7 @@ export const KartuTugas = ({ tugas, memuat = false, tanpaPilih = false, gagal = 
 };
 KartuTugas.propTypes = {
   tugas: PropTypes.shape({ baris: PropTypes.array, terpotong: PropTypes.bool }).isRequired, memuat: PropTypes.bool,
-  tanpaPilih: PropTypes.bool, gagal: PropTypes.arrayOf(PropTypes.string), onUlang: PropTypes.func, diperbarui: PropTypes.string,
+  tanpaPilih: PropTypes.bool, tanpaAnak: PropTypes.bool, gagal: PropTypes.arrayOf(PropTypes.string), onUlang: PropTypes.func, diperbarui: PropTypes.string,
 };
 
 export const KartuNotif = ({ daftar, belumDibaca = null, memuat = false, galat = false, sekarang, timeZone, onBaca, diperbarui }) => {
