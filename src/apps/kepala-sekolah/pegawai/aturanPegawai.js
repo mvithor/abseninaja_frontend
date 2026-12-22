@@ -1,5 +1,7 @@
 // Aturan tampilan Kehadiran Pegawai menurut rancangan, dari rekap harian yang sudah dimuat (tanpa panggilan tambahan).
-import { barisTampilan, labelStatus } from '../../presensi-pegawai/aturanPresensi.js';
+import {
+  LABEL_TANPA_KETERANGAN, LABEL_TANPA_PULANG, adalahTanpaPulang, barisTampilan, jumlahPositif, labelStatus, labelStatusBaris,
+} from '../../presensi-pegawai/aturanPresensi.js';
 import { barisCsv } from '../ringkasan/aturanRingkasan.js';
 
 /** `kelas`: petak; `nada`: warna token; `ikon`: nama ikon rancangan. */
@@ -45,6 +47,11 @@ export const AMBANG_TERLAMBAT_BERULANG = 3;
 const JENDELA_TERLAMBAT_BAWAAN = 14;
 const urutNama = (a, b) => String(a.nama).localeCompare(String(b.nama), 'id');
 
+/** "2 kali tanpa keterangan" dan "1 kali tidak presensi pulang" dari satu butir daftar terlambat; hanya yang lebih dari nol. */
+const hitunganTanpa = (p) => [
+  [p?.kali_tanpa_keterangan, LABEL_TANPA_KETERANGAN], [p?.kali_tanpa_pulang, LABEL_TANPA_PULANG],
+].filter(([kali]) => jumlahPositif(kali)).map(([kali, label]) => `${kali} kali ${label.toLowerCase()}`);
+
 /** Jawaban GET /kehadiran-pegawai/terlambat: pegawai yang terlambat berulang, terbanyak dulu. Bentuk asing: daftar kosong. */
 export function susunTerlambat(jawaban) {
   const daftar = Array.isArray(jawaban?.daftar) ? jawaban.daftar : [];
@@ -52,7 +59,8 @@ export function susunTerlambat(jawaban) {
   return daftar
     .filter((p) => p && Number.isFinite(p.kali_terlambat) && p.kali_terlambat >= AMBANG_TERLAMBAT_BERULANG)
     .map((p) => ({
-      pegawai_id: p.pegawai_id, nama: p.nama, jabatan: p.jabatan ?? null, kali: p.kali_terlambat, teks: `Terlambat ${p.kali_terlambat} kali dalam ${hari} hari`,
+      pegawai_id: p.pegawai_id, nama: p.nama, jabatan: p.jabatan ?? null, kali: p.kali_terlambat,
+      teks: [`Terlambat ${p.kali_terlambat} kali dalam ${hari} hari`, ...hitunganTanpa(p)].join(', '),
     }))
     .sort((a, b) => b.kali - a.kali || urutNama(a, b));
 }
@@ -60,10 +68,18 @@ export function susunTerlambat(jawaban) {
 /**
  * Baris "Perlu perhatian": belum presensi (urut nama), lalu terlambat berulang. `baris` = yang dibutuhkan untuk membuka riwayat
  * pegawai itu: baris rekap tanggal ini bila ada, selain itu `{ pegawai_id, nama, jabatan }` dari jawaban terlambat.
+ * `jawaban` (utuh) hanya menambah hitungan tanpa keterangan dan tidak presensi pulang pada baris belum presensi; siapa yang
+ * masuk daftar tidak berubah.
  */
-export function susunPerhatian(rekap, terlambat) {
+export function susunPerhatian(rekap, terlambat, jawaban) {
+  const hari = Number.isFinite(jawaban?.hari) ? jawaban.hari : JENDELA_TERLAMBAT_BAWAAN;
+  const rincian = new Map((Array.isArray(jawaban?.daftar) ? jawaban.daftar : []).map((p) => [p?.pegawai_id, p]));
+  const teksBelum = (b) => {
+    const tambahan = hitunganTanpa(rincian.get(b.pegawai_id));
+    return tambahan.length ? `${[labelStatusBaris(b), ...tambahan].join(', ')} dalam ${hari} hari` : labelStatusBaris(b);
+  };
   const belum = (Array.isArray(rekap) ? rekap : []).filter((b) => b.status === 'BELUM_PRESENSI').sort(urutNama)
-    .map((b) => ({ pegawai_id: b.pegawai_id, nama: b.nama, jenis: 'belum', teks: 'Belum presensi', baris: b }));
+    .map((b) => ({ pegawai_id: b.pegawai_id, nama: b.nama, jenis: 'belum', teks: teksBelum(b), baris: b }));
   const peta = new Map((Array.isArray(rekap) ? rekap : []).map((b) => [b.pegawai_id, b]));
   const lambat = (Array.isArray(terlambat) ? terlambat : [])
     .map((t) => ({ pegawai_id: t.pegawai_id, nama: t.nama, jenis: 'terlambat', teks: t.teks, baris: peta.get(t.pegawai_id) ?? { pegawai_id: t.pegawai_id, nama: t.nama, jabatan: t.jabatan ?? null } }));
@@ -79,7 +95,8 @@ export function csvPegawai(daftar, tanggal, zona) {
     barisCsv('Nama', 'Kategori', 'Status', 'Masuk', 'Pulang', 'Terlambat', 'Lokasi dan tanda'),
     ...daftar.map((b) => {
       const t = barisTampilan(b, zona);
-      return barisCsv(b.nama, b.kategori, labelStatus(b.status), t.masuk, t.pulang, menitTerlambat(b), [t.lokasi, ...t.tanda].filter(Boolean).join(', ') || null);
+      const status = `${labelStatusBaris(b) ?? '-'}${adalahTanpaPulang(b) ? ` (${LABEL_TANPA_PULANG})` : ''}`;
+      return barisCsv(b.nama, b.kategori, status, t.masuk, t.pulang, menitTerlambat(b), [t.lokasi, ...t.tanda].filter(Boolean).join(', ') || null);
     }),
   ];
   return `${isi.join('\r\n')}\r\n`;

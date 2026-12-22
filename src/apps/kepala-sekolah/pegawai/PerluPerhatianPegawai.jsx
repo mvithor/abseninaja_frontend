@@ -36,7 +36,7 @@ const PerluPerhatianPegawai = ({
   useArahkanBilaTerlarang(terlambat.error);
   const sisaTenggat = useSisaTenggatPresensi(cakupanBacaPresensi(userId));
   const gagal = terlambat.isError && !terlambat.error?.info?.tanpaAkses;
-  const baris = susunPerhatian(daftar, susunTerlambat(terlambat.data));
+  const baris = susunPerhatian(daftar, susunTerlambat(terlambat.data), terlambat.data);
   const lampau = Boolean(tanggal && hariIni && tanggal !== hariIni);
   // Jendela terlambat yang sebagian sebelum presensi pertama sekolah dijelaskan di keterangan kartu.
   const sebagian = keteranganPresensiMulai(terlambat.data?.presensi_mulai, terlambat.data?.dari);

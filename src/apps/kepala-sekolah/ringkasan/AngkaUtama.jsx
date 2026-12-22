@@ -11,7 +11,8 @@ import { URL_KEPSEK } from '../aturanKepalaSekolah.js';
 import { namaHari } from '../../admin-sekolah/dasbor/aturan/waktu.js';
 import { geserTanggal } from '../../admin-sekolah/sesi/waktu.js';
 import GarisMini from './GarisMini.jsx';
-import { garisPegawai } from './aturanK1.js';
+import { garisPegawai, keteranganTrenTanpa } from './aturanK1.js';
+import { keteranganTanpaPegawai } from './aturanRingkasan.js';
 import { useArahkanBilaTerlarang } from '../usePenggunaKepsek.js';
 import { opsiTrenPegawai } from '../../presensi-pegawai/kueriPresensi.js';
 
@@ -113,8 +114,8 @@ export const IsiPegawai = ({ userId, tanggal, data, final = false }) => {
     <>
       <div className="kx-v">{data.persen.toLocaleString('id-ID')}<small>%</small></div>
       {garis && <Selisih garis={garis} tanggal={tanggal} final={final} />}
-      <div className="kx-s">{`${angka(data.hadir)} dari ${angka(data.total)} orang`}</div>
-      {garis && <GarisMini nilai={garis.nilai} />}
+      <div className="kx-s">{`${angka(data.hadir)} dari ${angka(data.total)} orang${keteranganTanpaPegawai(data)}`}</div>
+      {garis && <GarisMini nilai={garis.nilai} judul={keteranganTrenTanpa(tren.data.titik, tanggal)} />}
     </>
   );
 };

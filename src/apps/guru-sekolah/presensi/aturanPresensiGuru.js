@@ -1,10 +1,10 @@
 // Aturan murni halaman Presensi guru (kartu hari ini, jam kerja, kalender dan rincian hari). Data dari GET
 // /presensi-pegawai/hari-ini dan /presensi-pegawai/riwayat?bulan=. Yang tidak dikirim server tidak dikarang.
 import {
-  daftarTanda, jamDiZona, jamRencana, labelLokasi, teksTerlambat, PESAN_PRESENSI_BELUM_LENGKAP,
+  adalahTanpaKeterangan, daftarTanda, jamDiZona, jamRencana, labelLokasi, teksTerlambat, LABEL_TANPA_KETERANGAN, PESAN_PRESENSI_BELUM_LENGKAP,
 } from '../../presensi-pegawai/aturanPresensi.js';
 import {
-  aksiPresensi, kalenderPresensi, nilaiPresensi, tagPresensi, titikJam,
+  aksiPresensi, kalenderPresensi, nilaiPresensi, tagPresensi, tagTanpaPulang, titikJam,
 } from '../dasbor/presensiDasbor.js';
 import { tanggalPanjang } from '../dasbor/ringkasDasbor.js';
 
@@ -74,9 +74,11 @@ export function rincianHari(tanggal, baris, { zona, hariIni, jabatan }) {
     catatan.push(`Dikoreksi oleh ${jabatan}.${alasan ? ` Alasan: ${alasan}` : ''}`);
   }
 
+  const penanda = tagTanpaPulang(baris);
   return {
     judul: `${tanggalPanjang(tanggal)}${tanggal === hariIni ? ' (hari ini)' : ''}`,
-    tag: TAG_HARI[status] ?? TAG_BELUM,
+    tag: TAG_HARI[status] ?? (adalahTanpaKeterangan(baris) ? { ...TAG_BELUM, teks: LABEL_TANPA_KETERANGAN } : TAG_BELUM),
+    ...(penanda && { penanda }),
     ket,
     nilai,
     catatan,
@@ -115,7 +117,9 @@ export function isiHariIni(data, zona) {
   }
   const tanda = daftarTanda(data?.tanda);
   if (tanda.length) catatan.push({ jenis: 'biasa', teks: `Tanda: ${tanda.join(', ')}.` });
+  const penanda = tagTanpaPulang(data);
   return {
+    ...(penanda && { penanda }),
     tag: libur ? { nada: null, ikon: 'cal', teks: 'Libur' } : tagPresensi(data),
     nilai: [
       { ikon: 'inn', label: 'Jam masuk', isi: nilai.masuk },

@@ -152,7 +152,7 @@ const KehadiranPegawai = () => {
   } else if (kueri.data) {
     isi = (
       <Box sx={{ display: 'grid', gap: '48px' }}>
-        <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} keterangan={tempatKeterangan.ringkasan} />
+        <RingkasanPegawai ringkasan={kueri.data.ringkasan} tanggal={tanggal} libur={semuaLibur} status={status} onStatus={setStatus} keterangan={tempatKeterangan.ringkasan} tanpaPulang={kueri.data.tanpa_pulang_jumlah} />
 
         {daftar.length > 0 && (
           <div className="pg-in3">

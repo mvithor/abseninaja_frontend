@@ -5,6 +5,7 @@ import { hitungStatus, ringkasPengganti, urutkanSesi } from '../../admin-sekolah
 import { belumAdaCatatan, susunKehadiranHariIni } from '../aturanKepalaSekolah.js';
 import { persenHadir } from './aturanK1.js';
 import { keteranganPresensiMulai } from '../../presensi-pegawai/presensiMulai.js';
+import { LABEL_TANPA_KETERANGAN, LABEL_TANPA_PULANG, jumlahPositif } from '../../presensi-pegawai/aturanPresensi.js';
 
 const angka = (nilai) => (Number.isFinite(nilai) ? nilai : null);
 const satuDesimal = (nilai) => Math.round(nilai * 10) / 10;
@@ -35,8 +36,18 @@ export function pegawaiHariIni(rekap, jawaban) {
   if ((angka(rekap.LIBUR) ?? 0) > 0 && lain === 0) return { libur: true };
   if (total === 0 || (angka(rekap.HADIR) === null && angka(rekap.TERLAMBAT) === null)) return { kosong: true };
   const hadir = (angka(rekap.HADIR) ?? 0) + (angka(rekap.TERLAMBAT) ?? 0);
-  return { hadir, total, persen: satuDesimal((hadir / total) * 100) };
+  const tanpaKeterangan = jumlahPositif(rekap.TANPA_KETERANGAN);
+  const tanpaPulang = jumlahPositif(jawaban?.tanpa_pulang_jumlah);
+  return {
+    hadir, total, persen: satuDesimal((hadir / total) * 100),
+    ...(tanpaKeterangan && { tanpaKeterangan }), ...(tanpaPulang && { tanpaPulang }),
+  };
 }
+
+/** ", 2 tanpa keterangan, 1 tidak presensi pulang" untuk baris jumlah pegawai; kosong bila server tidak mengirimnya. */
+export const keteranganTanpaPegawai = (pegawai) => [
+  [pegawai?.tanpaKeterangan, LABEL_TANPA_KETERANGAN], [pegawai?.tanpaPulang, LABEL_TANPA_PULANG],
+].filter(([jumlah]) => jumlah).map(([jumlah, label]) => `, ${jumlah} ${label.toLowerCase()}`).join('');
 
 /** Kalimat saat tidak ada sesi belum diisi (rancangan `skRows`): belum ada yang mulai, ada yang berlangsung, atau selesai. */
 function kalimatTanpaBelum(daftar, hitung) {
@@ -107,7 +118,11 @@ export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi,
   if (murid?.keadaan === 'angka') baris.push(barisCsv('Murid hadir', murid.hadir), barisCsv('Murid terlambat', murid.terlambat), barisCsv('Murid wajib hadir', murid.wajib));
   if (pegawai?.libur) baris.push(barisCsv('Guru dan pegawai', 'Hari libur'));
   else if (pegawai?.kosong) baris.push(barisCsv('Guru dan pegawai', pegawai.keterangan ?? 'Belum ada data'));
-  else if (pegawai) baris.push(barisCsv('Guru dan pegawai hadir', pegawai.hadir), barisCsv('Jumlah guru dan pegawai', pegawai.total));
+  else if (pegawai) {
+    baris.push(barisCsv('Guru dan pegawai hadir', pegawai.hadir), barisCsv('Jumlah guru dan pegawai', pegawai.total));
+    if (pegawai.tanpaKeterangan) baris.push(barisCsv(`Guru dan pegawai ${LABEL_TANPA_KETERANGAN.toLowerCase()}`, pegawai.tanpaKeterangan));
+    if (pegawai.tanpaPulang) baris.push(barisCsv(`Guru dan pegawai ${LABEL_TANPA_PULANG.toLowerCase()}`, pegawai.tanpaPulang));
+  }
   if (izin) baris.push(barisCsv('Izin murid menunggu', izin.murid), barisCsv('Izin pegawai menunggu', izin.pegawai));
   if (bk !== null && bk !== undefined) baris.push(barisCsv('Pengaduan BK terbuka', bk));
   if (sesi) {

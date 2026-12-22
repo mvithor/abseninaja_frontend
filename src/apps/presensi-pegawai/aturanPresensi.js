@@ -110,6 +110,21 @@ export function labelStatus(status) {
   return teks.charAt(0).toUpperCase() + teks.slice(1);
 }
 
+// PEG-TK1900: kunci tambahan server. Hanya boolean true dan bilangan bulat positif yang dipakai; selain itu dianggap tidak
+// ada, jadi server lama tampil persis seperti sebelumnya. Satu-satunya sumber kedua label ini.
+export const LABEL_TANPA_KETERANGAN = 'Tanpa keterangan';
+export const LABEL_TANPA_PULANG = 'Tidak presensi pulang';
+export const adalahTanpaKeterangan = (baris) => baris?.tanpa_keterangan === true;
+export const adalahTanpaPulang = (baris) => baris?.tanpa_pulang === true;
+export const jumlahPositif = (nilai) => (Number.isInteger(nilai) && nilai > 0 ? nilai : null);
+
+/** Label status satu baris atau hari: "Tanpa keterangan" menggantikan "Belum presensi"; status server tidak berubah. */
+export const labelStatusBaris = (baris) => (
+  adalahTanpaKeterangan(baris) && (!baris.status || baris.status === 'BELUM_PRESENSI')
+    ? LABEL_TANPA_KETERANGAN
+    : labelStatus(baris?.status)
+);
+
 /**
  * Kunci palet tema untuk chip status (latar tipis, tepi warna utama, teks gelap). Hanya token tema yang sudah ada;
  * tidak ada warna baru. Belum presensi dan libur memakai abu-abu tema.
@@ -146,7 +161,11 @@ export function kendaliHariIni(data) {
     case 'LIBUR':
       return { tombol: null, judul: 'Hari libur', keterangan: 'Tidak ada presensi pada hari libur.' };
     case 'BISA_MASUK':
-      return { tombol: 'MASUK', judul: 'Belum presensi masuk', keterangan: 'Tekan Masuk saat tiba di sekolah.' };
+      return {
+        tombol: 'MASUK',
+        judul: adalahTanpaKeterangan(data) ? LABEL_TANPA_KETERANGAN : 'Belum presensi masuk',
+        keterangan: 'Tekan Masuk saat tiba di sekolah.',
+      };
     case 'SUDAH_MASUK':
       return {
         tombol: 'PULANG',
@@ -263,15 +282,20 @@ function sisaMenuju(data, rencana, detik, zonaSekolah) {
   return tujuan + detik * 1000 - sekarang;
 }
 
+/** Batas presensi masuk sudah lewat DAN masih BISA_MASUK: `lewat_batas` juga true saat sudah masuk, izin, atau libur. */
+export const lewatBatasMasuk = (data) => data?.keadaan === 'BISA_MASUK' && data?.lewat_batas === true;
+
 /**
- * Tombol Masuk menurut server: hanya `boleh_masuk: false` yang mengunci; server tanpa bidang itu dianggap boleh.
+ * Tombol Masuk menurut server: `boleh_masuk: false` atau batas presensi yang sudah lewat mengunci; server tanpa kedua
+ * bidang itu dianggap boleh.
  * `sudahJam`: jam buka (`masuk_dibuka_pukul`) sudah lewat menurut server. `tungguMs`: sisa waktu untuk satu pemuatan
  * ulang selagi terkunci, null bila tidak diketahui atau tidak perlu.
  */
 export function aturanMasuk(data, zonaSekolah) {
-  const boleh = data?.boleh_masuk !== false;
+  const lewat = lewatBatasMasuk(data);
+  const boleh = data?.boleh_masuk !== false && !lewat;
   const sisa = sisaMenuju(data, jamRencana(data?.masuk_dibuka_pukul), 0, zonaSekolah);
-  return { boleh, sudahJam: sisa <= 0, tungguMs: !boleh && sisa > 0 && data?.keadaan === 'BISA_MASUK' ? sisa : null };
+  return { boleh, sudahJam: sisa <= 0, tungguMs: !boleh && !lewat && sisa > 0 && data?.keadaan === 'BISA_MASUK' ? sisa : null };
 }
 
 export const PESAN_PRESENSI_BELUM_LENGKAP = 'Presensi belum dapat digunakan. Hubungi admin sekolah.';
@@ -284,7 +308,12 @@ export const PESAN_PRESENSI_BELUM_LENGKAP = 'Presensi belum dapat digunakan. Hub
 export function catatanMasuk(data, zonaSekolah) {
   const { boleh, sudahJam } = aturanMasuk(data, zonaSekolah);
   if (boleh) return null;
+  // Didahulukan: tanpa pengaturan lengkap, pesan batas menyesatkan dan bertentangan dengan "jam kerja belum diatur".
   if (data?.pengaturan_lengkap === false) return PESAN_PRESENSI_BELUM_LENGKAP;
+  if (lewatBatasMasuk(data)) {
+    const batas = jamRencana(data.batas_presensi_pukul)?.replace(':', '.');
+    return batas ? `Batas presensi masuk pukul ${batas} sudah lewat.` : 'Batas presensi masuk sudah lewat.';
+  }
   const pukul = jamRencana(data?.masuk_dibuka_pukul)?.replace(':', '.');
   return pukul && !sudahJam ? `Presensi masuk dibuka pukul ${pukul}.` : 'Presensi masuk belum dibuka.';
 }
@@ -440,7 +469,7 @@ export function teksTerlambat(menit) {
 export function barisTampilan(baris, zona) {
   return {
     status: baris?.status ?? null,
-    labelStatus: labelStatus(baris?.status),
+    labelStatus: labelStatusBaris(baris),
     masuk: jamDiZona(baris?.masuk_at, zona),
     pulang: jamDiZona(baris?.pulang_at, zona),
     terlambat: teksTerlambat(baris?.terlambat_menit),
