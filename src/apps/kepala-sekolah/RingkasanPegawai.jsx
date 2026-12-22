@@ -61,7 +61,7 @@ const RingkasanPegawai = ({ ringkasan, tanggal, libur, status, onStatus, keteran
               <small>{label}</small>
               <b>
                 {tulis(angka(ringkasan, kunci))}
-                {kunci === 'BELUM_PRESENSI' && tanpaKeterangan && <em>{`termasuk ${tanpaKeterangan} ${LABEL_TANPA_KETERANGAN.toLowerCase()}`}</em>}
+                {kunci === 'BELUM_PRESENSI' && tanpaKeterangan && <em>{` termasuk ${tanpaKeterangan} ${LABEL_TANPA_KETERANGAN.toLowerCase()}`}</em>}
               </b>
             </span>
           </button>

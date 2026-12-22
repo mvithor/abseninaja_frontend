@@ -308,11 +308,12 @@ export const PESAN_PRESENSI_BELUM_LENGKAP = 'Presensi belum dapat digunakan. Hub
 export function catatanMasuk(data, zonaSekolah) {
   const { boleh, sudahJam } = aturanMasuk(data, zonaSekolah);
   if (boleh) return null;
+  // Didahulukan: tanpa pengaturan lengkap, pesan batas menyesatkan dan bertentangan dengan "jam kerja belum diatur".
+  if (data?.pengaturan_lengkap === false) return PESAN_PRESENSI_BELUM_LENGKAP;
   if (lewatBatasMasuk(data)) {
     const batas = jamRencana(data.batas_presensi_pukul)?.replace(':', '.');
     return batas ? `Batas presensi masuk pukul ${batas} sudah lewat.` : 'Batas presensi masuk sudah lewat.';
   }
-  if (data?.pengaturan_lengkap === false) return PESAN_PRESENSI_BELUM_LENGKAP;
   const pukul = jamRencana(data?.masuk_dibuka_pukul)?.replace(':', '.');
   return pukul && !sudahJam ? `Presensi masuk dibuka pukul ${pukul}.` : 'Presensi masuk belum dibuka.';
 }

@@ -30,6 +30,8 @@ before(async () => {
       ringkasan: 'src/apps/kepala-sekolah/ringkasan/aturanRingkasan.js',
       angka: 'src/apps/kepala-sekolah/ringkasan/AngkaUtama.jsx',
       garis: 'src/apps/kepala-sekolah/ringkasan/GarisMini.jsx',
+      k1: 'src/apps/kepala-sekolah/ringkasan/aturanK1.js',
+      usePresensi: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
     },
     {
       tiruan: {
@@ -184,6 +186,15 @@ const layarHariIni = (data, klien) => {
   return { layar, qc };
 };
 const tombol = (pohon) => cariSemua(pohon, (el, n) => n === 'Button' && el.props.fullWidth)[0];
+/** Layar memuat jam berjalan sampai detik; untuk membandingkan dua render, jamnya dibuat tetap. */
+const POLA_JAM = /Sekarang \d\d:\d\d:\d\d/;
+const tanpaJam = (teks) => {
+  assert.match(teks, POLA_JAM);
+  return teks.replace(POLA_JAM, 'Sekarang --:--:--');
+};
+/** Titik sekolah atau jam kerja belum diisi admin, dibuka sesudah pukul batas. */
+const BELUM_LENGKAP = { ...LEWAT_BUKAN_TK, pengaturan_lengkap: false };
+const BELUM_LENGKAP_TANPA_JAM = { ...BELUM_LENGKAP, jam_masuk: null, jam_pulang: null };
 
 describe('Presensi Hari Ini', () => {
   it('sebelum batas: Masuk aktif tanpa pesan batas', () => {
@@ -207,6 +218,26 @@ describe('Presensi Hari Ini', () => {
     assert.match(rata(pohon), /Belum presensi masuk.*Batas presensi masuk pukul 19\.00 sudah lewat\./);
     assert.doesNotMatch(rata(pohon), /Tanpa keterangan/);
     assert.equal(tombol(pohon).props.disabled, true);
+  });
+
+  it('pengaturan belum lengkap didahulukan dari lewat batas, tanpa pesan yang bertentangan', () => {
+    for (const data of [BELUM_LENGKAP, BELUM_LENGKAP_TANPA_JAM]) {
+      const pohon = layarHariIni(data).layar.render();
+      assert.match(rata(pohon), /Presensi belum dapat digunakan\. Hubungi admin sekolah\./);
+      assert.doesNotMatch(rata(pohon), /sudah lewat|dibuka/);
+      assert.equal(tombol(pohon).props.disabled, true);
+      assert.equal(m.aturan.aturanMasuk(data).tungguMs, null);
+      for (const kartu of [m.kartuDasbor.default, m.kartuGuru.default]) {
+        const teks = rata(layarDari(kartu, { presensi: presensi(data), onRiwayat: () => {} }));
+        assert.match(teks, /Presensi belum dapat digunakan\. Hubungi admin sekolah\./);
+        assert.doesNotMatch(teks, /sudah lewat|Jam kerja belum diatur/);
+      }
+    }
+  });
+
+  it('chip status hari ini ikut memakai Tanpa keterangan bila server mengirim status', () => {
+    const pohon = layarHariIni({ ...TANPA_KET, status: 'BELUM_PRESENSI' }).layar.render();
+    assert.equal(rata(cariNama(pohon, 'ChipStatusPresensi')), 'Tanpa keterangan');
   });
 
   it('lewat_batas saat sudah masuk, izin, sakit, selesai, atau libur tidak menampilkan apa pun', () => {
@@ -305,6 +336,34 @@ describe('dasbor dan halaman Presensi guru', () => {
   });
 });
 
+describe('409 LEWAT_BATAS_PRESENSI di dasbor dan halaman Presensi guru', () => {
+  it('msg server tampil di kedua kartu, satu kiriman, hari ini dimuat ulang', async () => {
+    let kiriman = 0;
+    const galat = Object.assign(new Error('http'), { response: { status: 409, data: TOLAK } });
+    const qc = new QueryClient();
+    klienDibuat.push(qc);
+    qc.setQueryData(['presensi-pegawai', 7, 'hari-ini'], SEBELUM_BATAS);
+    globalThis.__klien = { post: async () => { kiriman += 1; throw galat; } };
+    globalThis.__uji.queryClient = qc;
+    globalThis.__uji.useQuery = hasilKueri(SEBELUM_BATAS);
+    let kait;
+    const Uji = () => { kait = m.usePresensi.default('Asia/Jakarta'); return null; };
+    const layar = renderDangkal(Uji, {});
+    dibongkar.push(layar.bongkar);
+    layar.render();
+    await kait.tekan('MASUK');
+    layar.render();
+    assert.deepEqual(kait.hasil, { jenis: 'galat', teks: TOLAK.msg });
+    assert.equal(kiriman, 1);
+    assert.equal(qc.getQueryState(['presensi-pegawai', 7, 'hari-ini']).isInvalidated, true);
+    for (const kartu of [m.kartuDasbor.default, m.kartuGuru.default]) {
+      const teks = rata(layarDari(kartu, { presensi: kait, onRiwayat: () => {} }));
+      assert.ok(teks.includes(TOLAK.msg));
+      assert.doesNotMatch(teks, /[Cc]oba lagi/);
+    }
+  });
+});
+
 describe('riwayat sendiri (pegawai bukan guru)', () => {
   it('tiap baris memakai label yang benar dan penanda pulang', () => {
     const daftar = [...DAFTAR_RIWAYAT, baris({ ...HADIR, tanggal: '2026-12-22', status: 'TERLAMBAT', tanpa_pulang: true })];
@@ -344,7 +403,7 @@ describe('rekap, riwayat pegawai, dan perlu perhatian', () => {
     const teks = layarRingkasanPegawai(REKAP);
     assert.match(teks, /Pegawai hadir1 dari 2/);
     assert.match(teks, /50% hadir, 0 di antaranya terlambat, 1 tidak presensi pulang/);
-    assert.match(teks, /Belum presensi1termasuk 1 tanpa keterangan/);
+    assert.match(teks, /Belum presensi1 termasuk 1 tanpa keterangan/);
   });
 
   it('tabel, petak, dan unduhan memakai label serta penanda', () => {
@@ -443,7 +502,7 @@ describe('backend lama: perilaku dan teks seperti sebelumnya', () => {
       ringkasan: layarRingkasanPegawai(lama(REKAP)),
       tabel: layarTabel(lama(REKAP.daftar)),
       perhatian: layarPerhatian(lama(REKAP.daftar), lama(TERLAMBAT)),
-      hariIni: rata(layarHariIni(lama({ ...SEBELUM_BATAS })).layar.render()),
+      hariIni: tanpaJam(rata(layarHariIni(lama({ ...SEBELUM_BATAS })).layar.render())),
     };
     for (const nilai of RUSAK) {
       const nama = String(nilai);
@@ -462,9 +521,14 @@ describe('backend lama: perilaku dan teks seperti sebelumnya', () => {
         ringkasan: layarRingkasanPegawai(rekap),
         tabel: layarTabel(rekap.daftar),
         perhatian: layarPerhatian(rekap.daftar, terlambat),
-        hariIni: rata(layarHariIni(data).layar.render()),
+        hariIni: tanpaJam(rata(layarHariIni(data).layar.render())),
       };
       assert.deepEqual(hasil, acuan, nama);
+      const pegawai = m.ringkasan.pegawaiHariIni(rekap.ringkasan, rekap);
+      assert.deepEqual(Object.keys(pegawai), ['hadir', 'total', 'persen'], nama);
+      const rusak = nilai === 1 ? 0 : nilai;
+      const titik = TITIK.map((t) => ({ ...t, guru: { ...t.guru, tanpa_keterangan: rusak }, staf: { ...t.staf, tanpa_keterangan: rusak } }));
+      assert.equal(m.k1.keteranganTrenTanpa(titik, '2026-12-21'), null, nama);
       tanpaSisa(Object.values(hasil).join(' '));
     }
   });
