@@ -59,6 +59,17 @@ describe('pelajaran', () => {
     assert.deepEqual(p.daftar.map((x) => [x.mapel, x.berikutnya]), [['13:00', true]]);
   });
 
+  it('murid terlambat tidak tampil Hadir walau server mengirim kode H', () => {
+    const label = (status_kehadiran_siswa, status_kehadiran_siswa_code) => susunPelajaran(
+      { jadwal: [j('10:15', '11:45', { status_kehadiran_siswa, status_kehadiran_siswa_code })] }, SEKARANG,
+    ).kini.kehadiran?.label ?? null;
+    assert.equal(label('Terlambat', 'H'), 'Terlambat di kelas ini');
+    assert.equal(label(' terlambat ', 'H'), 'Terlambat di kelas ini');
+    assert.equal(label('Hadir', 'H'), 'Hadir di kelas ini');
+    assert.equal(label('Tanpa Keterangan', 'TK'), 'Tidak hadir di kelas ini');
+    assert.equal(label(null, null), null);
+  });
+
   it('pencatat hanya tampil bila server mengirimnya', () => {
     const tanpa = susunPelajaran({ jadwal: [j('10:15', '11:45')] }, SEKARANG);
     const dengan = susunPelajaran({ jadwal: [j('10:15', '11:45', { dicatat_oleh_nama: 'Bu Sinta', dicatat_pada: '2026-12-23T10:18:00+07:00' })] }, SEKARANG);

@@ -169,6 +169,11 @@ const KEHADIRAN_KELAS = Object.freeze({
   TK: { label: 'Tidak hadir di kelas ini', kelas: 'alpa', ikon: 'silang' },
 });
 
+// Server menggolongkan Terlambat sebagai kode H, sehingga terlambat hanya terbaca dari nama statusnya.
+const kehadiranKelas = (j) => (String(j.status_kehadiran_siswa ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === 'terlambat'
+  ? KEHADIRAN_KELAS.T
+  : KEHADIRAN_KELAS[j.status_kehadiran_siswa_code] || null);
+
 export const sisaWaktu = (menit) => {
   const jam = Math.floor(menit / 60);
   const sisa = menit % 60;
@@ -195,7 +200,7 @@ export const susunPelajaran = (jadwalAnak, sekarang) => {
       mulai: j.mulai,
       selesai: j.selesai,
       tahap: (menit >= j.selesai && 'selesai') || (menit >= j.mulai && 'jalan') || 'nanti',
-      kehadiran: KEHADIRAN_KELAS[j.status_kehadiran_siswa_code] || null,
+      kehadiran: kehadiranKelas(j),
       // Belum dikirim backend lama: baris pencatat hanya tampil bila ada.
       pencatat: teks(j.dicatat_oleh_nama)
         ? [`Dicatat ${j.dicatat_oleh_nama.trim()}`, Number.isNaN(Date.parse(j.dicatat_pada)) ? '' : jamZona(Date.parse(j.dicatat_pada), jadwalAnak.timezone)].filter(Boolean).join(', ')
