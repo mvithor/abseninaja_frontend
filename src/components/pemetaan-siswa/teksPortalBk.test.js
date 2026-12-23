@@ -57,7 +57,7 @@ describe('teks portal BK', () => {
       siswa: { id: 's1', nama: 'Budi', kelas: { nama: 'X 1' } }, onClose: () => {},
     }).render();
     const teks = semuaTeks(pohon).join(' ');
-    assert.match(teks, /Unduh Profil Murid/);
+    assert.match(teks, /Unduh profil Budi\?/);
     periksa(teks);
   });
 

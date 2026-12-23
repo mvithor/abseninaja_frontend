@@ -1,59 +1,85 @@
 import PropTypes from 'prop-types';
 import { Box } from '@mui/material';
-import { IconAlertTriangle, IconCheck, IconLock } from '@tabler/icons-react';
-import { FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, gayaKartu, useToken } from '../tampilan/tokenBk';
+import { FONT_ISI, FONT_JUDUL, RADIUS_TAG, gayaKartu, useToken } from '../tampilan/tokenBk';
 
-/** Satu baris label dan nilai di dalam kartu dimensi. */
-export const BarisNilai = ({ label, children }) => {
+/** Satu pasang label dan nilai (rancangan .pf-r). `kosong`: tulisan redup untuk nilai yang belum ada. */
+export const BarisNilai = ({ label, children, kosong = false }) => {
   const t = useToken();
+  const belumAda = kosong || children === null || children === undefined || children === '';
   return (
-    <Box sx={{ display: 'flex', gap: '16px', py: '5px', alignItems: 'flex-start' }}>
-      <Box sx={{ flex: '0 0 150px', fontSize: 14, lineHeight: 1.6, color: t.t5 }}>{label}</Box>
-      <Box sx={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.6, color: t.t9, fontWeight: 500 }}>
+    <>
+      <Box component="dt" sx={{ color: t.t5 }}>{label}</Box>
+      <Box component="dd" sx={{ m: 0, minWidth: 0, color: belumAda ? t.t5 : t.t9, overflowWrap: 'anywhere' }}>
         {children ?? '-'}
       </Box>
-    </Box>
+    </>
   );
 };
 
-BarisNilai.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
+BarisNilai.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node, kosong: PropTypes.bool };
+
+/** Tanda keadaan dimensi (rancangan .fz): tulisan saja. */
+const Tanda = ({ latar, teks, children }) => (
+  <Box
+    component="span"
+    sx={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      minHeight: 28,
+      px: '8px',
+      borderRadius: `${RADIUS_TAG}px`,
+      bgcolor: latar,
+      color: teks,
+      font: `600 12px/1 ${FONT_ISI}`,
+    }}
+  >
+    {children}
+  </Box>
+);
+
+Tanda.propTypes = { latar: PropTypes.string, teks: PropTypes.string, children: PropTypes.node };
 
 /**
- * Kartu satu dimensi pemetaan di halaman murid (prototipe): ikon dan nama dimensi, tanda apakah
- * dimensi ini menjadi faktor perhatian, penanda data rahasia, lalu daftar nilainya.
+ * Kartu satu dimensi pemetaan di halaman murid (rancangan .pf-2 .kt): ikon dan nama dimensi, tanda apakah dimensi ini
+ * menjadi faktor perhatian, penanda data rahasia, lalu daftar nilainya. `children` berisi `BarisNilai`.
  */
 const KartuDimensi = ({ icon: Ikon, label, perhatian, rahasia, belumDiisi, children }) => {
   const t = useToken();
   const Icon = Ikon;
   return (
-    <Box component="section" sx={{ ...gayaKartu(t), p: { xs: '16px', sm: '20px 24px' } }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 10px', mb: '12px' }}>
-        <Box sx={{ display: 'flex', color: t.m600 }}>
-          <Icon size={18} />
-        </Box>
-        <Box component="h3" sx={{ m: 0, font: `600 16px/1.4 ${FONT_JUDUL}`, color: t.t9 }}>
+    <Box component="section" sx={{ ...gayaKartu(t), p: '20px 24px' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 10px', m: '0 0 10px' }}>
+        <Box
+          component="h3"
+          sx={{ display: 'flex', alignItems: 'center', gap: '10px', m: 0, font: `600 15px/1.4 ${FONT_JUDUL}`, color: t.t9 }}
+        >
+          <Box component="span" aria-hidden sx={{ display: 'flex', color: t.m600 }}>
+            <Icon size={20} />
+          </Box>
           {label}
         </Box>
         {belumDiisi ? (
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: 24, px: '8px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.kabut, color: t.t7, font: `600 12px/1 ${FONT_ISI}` }}>
-            Belum diisi
-          </Box>
+          <Tanda latar={t.kabut} teks={t.t7}>Belum diisi</Tanda>
         ) : perhatian ? (
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: 24, px: '8px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.penanda, color: t.t9, font: `600 12px/1 ${FONT_ISI}`, '& svg': { color: t.telat } }}>
-            <IconAlertTriangle size={12} /> Perlu perhatian
-          </Box>
+          <Tanda latar={t.penanda} teks={t.t9}>Perlu perhatian</Tanda>
         ) : (
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: 24, px: '8px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.kabut, color: t.t7, font: `600 12px/1 ${FONT_ISI}`, '& svg': { color: t.sukses } }}>
-            <IconCheck size={12} /> Tidak ada faktor
-          </Box>
+          <Tanda latar={t.kabut} teks={t.t7}>Tidak ada faktor</Tanda>
         )}
-        {rahasia && (
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: 24, px: '8px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.m50, color: t.m800, font: `600 12px/1 ${FONT_ISI}`, '& svg': { color: t.m600 } }}>
-            <IconLock size={12} /> Rahasia
-          </Box>
-        )}
+        {rahasia && <Tanda latar={t.m50} teks={t.m800}>Rahasia</Tanda>}
       </Box>
-      <Box>{children}</Box>
+      <Box
+        component="dl"
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 160px) minmax(0, 1fr)',
+          gap: '6px 16px',
+          m: 0,
+          fontSize: 14,
+          lineHeight: 1.55,
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 };

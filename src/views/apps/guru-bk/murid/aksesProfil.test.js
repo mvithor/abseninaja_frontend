@@ -1,14 +1,15 @@
 // Profil murid: akses ditolak menghapus isi, aksi, dialog, dan cache; galat jaringan dibedakan; murid lewat state router.
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariNama, cariSemua, muatModulUji } from '../../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../../utils/ujiKomponen.js';
 import { GANGGUAN, ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from '../../../../components/jurnal-bk/ujiBk.js';
 
 let m;
 before(async () => {
   m = await muatModulUji({
     profil: 'src/views/apps/guru-bk/murid/HalamanMurid.jsx',
-    cache: 'src/utils/cacheSesi.js',
+    timeline: 'src/apps/guru-bk/murid/TimelinePenanganan.jsx',
+    cache:'src/utils/cacheSesi.js',
   }, { tiruan: TIRUAN_BK });
 });
 
@@ -109,7 +110,7 @@ describe('HalamanMurid: salinan cache tidak tampil tanpa jawaban sukses pada pem
       const riwayat = pasang('tab=riwayat');
       riwayat.render();
       await jeda(60);
-      const linimasa = cariNama(riwayat.render(), 'LinimasaJurnal').props;
+      const linimasa = cariNama(riwayat.render(), 'TimelinePenanganan').props;
       assert.deepEqual(linimasa.entriList, []);
       assert.equal(linimasa.isError, true);
     });
@@ -155,7 +156,7 @@ describe('HalamanMurid: galat bukan data kosong', () => {
     const layar = pasang('tab=riwayat');
     layar.render();
     await jeda(60);
-    const linimasa = cariNama(layar.render(), 'LinimasaJurnal');
+    const linimasa = cariNama(layar.render(), 'TimelinePenanganan');
     assert.equal(linimasa.props.isError, true);
     assert.equal(typeof linimasa.props.onCobaLagi, 'function');
   });
@@ -166,7 +167,50 @@ describe('HalamanMurid: galat bukan data kosong', () => {
     await layar.tunggu();
     assert.equal(env.dataCache(['bk-riwayat-detail', ID_MURID]).length, 1);
     assert.doesNotMatch(teks(env.dataCache(['bk-riwayat-detail', ID_MURID])), /ISI-/);
-    assert.equal(cariNama(layar.render(), 'LinimasaJurnal').props.entriList.length, 1);
+    assert.equal(cariNama(layar.render(), 'TimelinePenanganan').props.entriList.length, 1);
+  });
+});
+
+describe('Timeline penanganan: isi catatan rahasia hanya lewat detail', () => {
+  const PROPS = { onDetail: () => {}, hariIni: '2026-12-02', zona: 'Asia/Jakarta' };
+  const rincian = (entri) => {
+    const baris = cariNama(renderDangkal(m.timeline.default, { ...PROPS, entriList: [entri] }).render(), 'Entri');
+    return renderDangkal(baris.type, { ...baris.props, buka: true }).render();
+  };
+
+  it('baris rahasia dibentangkan lewat permintaan detail, bukan isi dari daftar', () => {
+    globalThis.__uji = {};
+    const pohon = rincian(catatan());
+    assert.equal(cariNama(pohon, 'IsiLewatDetail').props.id, catatan().id);
+    assert.equal(cariNama(pohon, 'IsiEntri'), null);
+  });
+
+  it('tombol ubah dan hapus hanya untuk catatan yang boleh diubah', () => {
+    globalThis.__uji = {};
+    const label = (entri) => cariSemua(rincian(entri), (_el, n) => n === 'TombolIkon').map((el) => el.props.label);
+    const aksi = { onUbah: () => {}, onHapus: () => {} };
+    Object.assign(PROPS, aksi);
+    assert.deepEqual(label(catatan()), ['Lihat rincian']);
+    assert.deepEqual(label(catatan({ bisa_ubah: true })), ['Lihat rincian', 'Ubah catatan', 'Hapus catatan']);
+  });
+
+  it('isi yang sudah tampil disembunyikan saat pemeriksaan ulang gagal atau izinnya dicabut', async () => {
+    env.jawab = () => ({ data: catatan() });
+    const layar = env.pasang(m.timeline.IsiLewatDetail, { id: catatan().id, hariIni: '2026-12-02' });
+    layar.render();
+    assert.ok(cariNama(await layar.tunggu(), 'IsiEntri'));
+
+    env.jawab = () => { throw galat(500); };
+    await env.qc.refetchQueries({ type: 'active' });
+    let pohon = await layar.tunggu();
+    assert.equal(cariNama(pohon, 'IsiEntri'), null);
+    assert.match(teks(pohon), /Isi catatan gagal dimuat/);
+
+    env.jawab = () => { throw galat(404); };
+    await env.qc.refetchQueries({ type: 'active' });
+    pohon = await layar.tunggu();
+    assert.equal(cariNama(pohon, 'IsiEntri'), null);
+    assert.match(teks(pohon), /Isi catatan tidak dapat dibuka/);
   });
 });
 
@@ -178,7 +222,7 @@ describe('HalamanMurid: murid tidak masuk URL', () => {
     const [, jadwal, jurnal] = tombol(pohon);
     jadwal.props.onClick();
     jurnal.props.onClick();
-    cariNama(pohon, 'LinimasaJurnal').props.onTambah();
+    cariNama(pohon, 'TimelinePenanganan').props.onTambah();
     const state = { muridTerpilih: { id: ID_MURID } }; // tanpa nama dan kelas: layar tujuan mengambilnya sendiri
     assert.deepEqual(env.pindah, [
       ['/dashboard/guru-bk/jadwal', { state }],
