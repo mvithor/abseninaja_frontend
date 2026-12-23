@@ -37,8 +37,8 @@ const CatatPenanganan = ({ pengaduanId, terbaru, tahanInduk = false, onSibuk, on
     aduan: [pengaduan, terbaru],
     onSibuk,
     onTersimpan: () => onTersimpan(terbaru.kode_tiket),
-    onGagal: (err) => {
-      if (aksesDitolak(err)) onDitolak();
+    onGagal: (_err, _pesan, soalSumber) => {
+      if (soalSumber) onDitolak();
     },
   });
   const sibuk = mutation.isPending || Boolean(mutation.isSuccess);
@@ -82,8 +82,8 @@ const CatatPenanganan = ({ pengaduanId, terbaru, tahanInduk = false, onSibuk, on
               sx={{ mb: '20px' }}
               action={<Button color="inherit" size="small" onClick={() => { kueri.refetch(); onDitolak(); }}>Coba lagi</Button>}
             >
-              Data pengaduan belum dapat diperiksa ulang. Murid disembunyikan dan catatan belum bisa disimpan; isian lain tetap
-              ada.
+              Data pengaduan belum dapat diperiksa ulang. Murid dan isian dari pengaduan disembunyikan dan catatan belum bisa
+              disimpan; ketikan tetap ada.
             </Alert>
           )}
           <JurnalForm

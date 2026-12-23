@@ -12,15 +12,17 @@ import PeringatanSalinan from "src/apps/guru-bk/jurnal/PeringatanSalinan";
 import { useKirimCatatan } from "src/apps/guru-bk/jurnal/useKirimCatatan";
 import { kembaliDariFormulir } from "src/apps/guru-bk/jurnal/kembaliKeDaftar";
 import { LARANGAN_SALIN, useSumberAduan } from "src/apps/guru-bk/jurnal/useSumberAduan";
+import { labelTanggal } from "src/apps/guru-bk/tampilan/hariBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { metaStatusJadwal } from "src/components/jadwal-bk/jadwalConfig";
+import { hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
 import { aksesDitolak, belumTerbukti, cobaUlangBk } from "src/components/jurnal-bk/aksesBk";
 import { alamatTanpaSisaLama } from "src/components/jurnal-bk/alamatLama";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import PeringatanMurid from "src/components/jurnal-bk/PeringatanMurid";
 import { useKunciBuka } from "src/components/jurnal-bk/useKunciBuka";
 import { useMuridTujuan } from "src/components/jurnal-bk/useMuridTujuan";
-import { isKonflik, parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import { parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import axiosInstance from "src/utils/axiosInstance";
 import { rekamSesi } from "src/utils/cacheSesi";
@@ -78,11 +80,18 @@ const JurnalAdd = ({ onTutup }) => {
   const sumberKurang = sumber.filter((s) => !s.data);
   const sumberGagal = sumberKurang.find((s) => belumTerbukti(s.kueri));
 
-  // Aturan server, dibaca dari jawaban terakhir: sesi hanya bisa dicatat bila belum punya catatan dan statusnya
-  // Terjadwal atau Selesai.
+  // Dibaca dari jawaban terakhir: sesi hanya bisa dicatat oleh pemiliknya, bila belum punya catatan, statusnya
+  // Terjadwal atau Selesai, dan hari pelaksanaannya sudah tiba.
   const statusSesi = jadwal?.status?.kode;
-  const sesiTertutup =
-    Boolean(jadwal) && (Boolean(jadwal.jurnal_id) || (Boolean(statusSesi) && !STATUS_BISA_DICATAT.includes(statusSesi)));
+  let alasanTertutup = null;
+  if (jadwal?.bisa_ubah === false) {
+    alasanTertutup = `Sesi ini dijadwalkan oleh ${jadwal.bk?.nama || "Guru BK lain"}, jadi hasilnya hanya bisa dicatat oleh pemilik jadwal.`;
+  } else if (jadwal && (jadwal.jurnal_id || (statusSesi && !STATUS_BISA_DICATAT.includes(statusSesi)))) {
+    alasanTertutup = `Sesi ini sekarang berstatus ${metaStatusJadwal(statusSesi).label}${jadwal.jurnal_id ? " dan sudah punya catatan" : ""}, jadi hasilnya tidak bisa dicatat lagi dari formulir ini.`;
+  } else if (jadwal && jadwal.tanggal > hariIniDi(timezone)) {
+    alasanTertutup = `Sesi ini dijadwalkan ${labelTanggal(jadwal.tanggal)}. Hasilnya baru bisa dicatat mulai hari pelaksanaan.`;
+  }
+  const sesiTertutup = Boolean(alasanTertutup);
   const [catatanDibuka, setCatatanDibuka] = useState(null);
 
   // Formulir yang sudah terpasang tidak dibongkar lagi oleh pemeriksaan ulang, supaya ketikan tidak hilang.
@@ -94,8 +103,16 @@ const JurnalAdd = ({ onTutup }) => {
   const jadwalTertahan = Boolean(jadwalId) && (!jadwal || belumTerbukti(jadwalQ));
 
   // Penutupan sesudah tersimpan ditunda sebentar; batal bila formulir dibongkar atau sesi masuk berganti.
+  // Jawaban yang tiba sesudah halaman dilepas tidak menjadwalkannya sama sekali.
+  const halamanAda = useRef(true);
   const jedaTutup = useRef(null);
-  useEffect(() => () => clearTimeout(jedaTutup.current), []);
+  useEffect(() => {
+    halamanAda.current = true;
+    return () => {
+      halamanAda.current = false;
+      clearTimeout(jedaTutup.current);
+    };
+  }, []);
 
   const nilaiAwal = jadwal
     ? {
@@ -116,18 +133,20 @@ const JurnalAdd = ({ onTutup }) => {
     onTersimpan: (data) => {
       setError("");
       setSuccess(data?.msg || "Catatan penanganan berhasil disimpan");
+      if (!halamanAda.current) return;
       const masihSah = rekamSesi();
       jedaTutup.current = setTimeout(() => {
         if (masihSah()) tutup();
       }, 1200);
     },
-    onGagal: (err, pesan) => {
+    onGagal: (err, pesan, soalSumber) => {
       setSuccess("");
       setError(pesan);
-      // 409: sesi sudah punya catatan, dibatalkan, atau tidak hadir. Sumbernya diambil ulang; formulir tidak dibongkar.
-      if (jadwalId && isKonflik(err)) {
-        ["bk-jadwal", "bk-jadwal-detail"].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
-      }
+      if (!soalSumber) return;
+      // Sumbernya diambil ulang supaya keadaan tombol mengikuti server; formulir tidak dibongkar.
+      [...(jadwalId ? ["bk-jadwal", "bk-jadwal-detail"] : []), ...(pengaduanId ? ["bk-pengaduan", "bk-pengaduan-detail"] : [])]
+        .forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+      if (siswaId) tujuan.cobaLagi();
     },
   });
   const tahan = jadwalTertahan || pengaduanTertahan || Boolean(tujuan.tertahan);
@@ -150,8 +169,8 @@ const JurnalAdd = ({ onTutup }) => {
             sx={{ mb: 2 }}
             action={<Button color="inherit" size="small" onClick={() => jadwalQ.refetch()}>Coba lagi</Button>}
           >
-            Data sesi konseling belum dapat diperiksa ulang. Murid disembunyikan dan catatan belum bisa disimpan; isian lain
-            tetap ada.
+            Data sesi konseling belum dapat diperiksa ulang. Murid dan isian dari sesi disembunyikan dan catatan belum bisa
+            disimpan; ketikan tetap ada.
           </Alert>
         )}
         {terpasang && pengaduanTertahan && (
@@ -160,13 +179,13 @@ const JurnalAdd = ({ onTutup }) => {
             sx={{ mb: 2 }}
             action={<Button color="inherit" size="small" onClick={() => pengaduanQ.refetch()}>Coba lagi</Button>}
           >
-            Data pengaduan belum dapat diperiksa ulang. Murid disembunyikan dan catatan belum bisa disimpan; isian lain tetap
-            ada.
+            Data pengaduan belum dapat diperiksa ulang. Murid dan isian dari pengaduan disembunyikan dan catatan belum bisa
+            disimpan; ketikan tetap ada.
           </Alert>
         )}
         {sesiTertutup && !jadwalTertahan && (
           <Alert severity="warning" sx={{ mb: 3 }}>
-            {`Sesi ini sekarang berstatus ${metaStatusJadwal(statusSesi).label}${jadwal.jurnal_id ? " dan sudah punya catatan" : ""}, jadi hasilnya tidak bisa dicatat lagi dari formulir ini.`}
+            {alasanTertutup}
             {terpasang ? " Teks yang diketik tetap ada di formulir; salin bila masih diperlukan." : ""}
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
               {jadwal.jurnal_id && (

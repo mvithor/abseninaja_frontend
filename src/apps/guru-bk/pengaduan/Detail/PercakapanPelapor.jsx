@@ -36,7 +36,9 @@ const PercakapanPelapor = ({ pengaduan, timezone, bisaBalas }) => {
         setError('');
         queryClient.invalidateQueries({ queryKey: ['bk-pengaduan'] });
         queryClient.invalidateQueries({ queryKey: ['bk-pengaduan-detail', pengaduan.id] });
-        toast({ judul: 'Balasan terkirim', teks: `Hanya terbaca pelapor lewat kode tiket ${pengaduan.kode_tiket}.` });
+        // Kode tiket dikosongkan induk selagi akses belum dapat diperiksa ulang.
+        const lewat = pengaduan.kode_tiket ? ` lewat kode tiket ${pengaduan.kode_tiket}` : '';
+        toast({ judul: 'Balasan terkirim', teks: `Hanya terbaca pelapor${lewat}.` });
       },
       onError: (err) => {
         // 409: pengaduan sudah selesai/ditutup oleh BK lain; segarkan supaya status di layar sesuai.

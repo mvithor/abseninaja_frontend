@@ -58,7 +58,9 @@ const PengaduanDetail = () => {
   // Akses tidak terbukti (galat atau luring): isi dari salinan lama tidak tampil. Komponennya tetap terpasang dengan isi
   // dikosongkan, supaya balasan dan catatan yang sedang diketik bertahan selama gangguan sementara.
   const tertahan = Boolean(p) && belumTerbukti(kueri);
-  const tampil = tertahan ? { ...p, isi: "", lokasi: "", percakapan: [], catatan_internal: [] } : p;
+  const tampil = tertahan
+    ? { ...p, kode_tiket: "", cuplikan: "", isi: "", lokasi: "", alasan_tutup: null, jurnal_ids: [], percakapan: [], catatan_internal: [] }
+    : p;
 
   // Ditolak (juga saat polling): pengaduan ditugaskan ulang ke BK lain atau di luar lingkup. Kembali ke kotak masuk.
   useEffect(() => {
@@ -91,7 +93,7 @@ const PengaduanDetail = () => {
     <LaciPengaduan
       kode={tertahan ? undefined : p?.kode_tiket}
       judul={catat ? "Catat penanganan" : "Detail pengaduan"}
-      kabar={kabar}
+      kabar={tertahan ? "" : kabar}
       sibuk={sibuk}
       tahanLatar={catat}
       onTutup={tutup}
