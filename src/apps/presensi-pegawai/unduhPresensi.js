@@ -43,7 +43,7 @@ function keteranganBaris(sel, baris, zona) {
 export function susunBerkas({
   bulan, daftar, presensiMulai, hariIni, zona, namaSekolah, namaPegawai,
 }) {
-  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, { hanyaBaris: true });
+  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
   const peta = new Map(daftar.map((x) => [x.tanggal, x]));
   const baris = b.sel.filter((sel) => sel.kelas !== 'depan').map((sel) => {
     const data = peta.get(sel.tanggal);

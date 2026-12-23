@@ -39,7 +39,7 @@ const IsiUnduh = ({ bulan, data, hariIni, zona }) => {
   const [galat, setGalat] = useState(null);
   const [hasil, setHasil] = useState('');
 
-  const ringkasan = bulanPresensi(bulan, data.daftar, hariIni, zona, data.presensi_mulai, { hanyaBaris: true });
+  const ringkasan = bulanPresensi(bulan, data.daftar, hariIni, zona, data.presensi_mulai);
   const tanpaAngka = tanpaAngkaBulan(ringkasan);
   const kosong = data.daftar.length === 0;
 

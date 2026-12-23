@@ -87,13 +87,14 @@ const KELAS_STATUS = { HADIR: 'hadir', TERLAMBAT: 'terlambat', IZIN: 'izin', SAK
 const LABEL_KELAS = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', sakit: 'Sakit', belum: 'Belum presensi' };
 
 /**
- * Kalender bulan `bulan` (YYYY-MM), kolom pertama Senin. Hari sesudah `hariIni` berstatus depan; hari lampau tanpa
- * catatan dianggap belum presensi. Ringkasan menghitung hari sekolah yang sudah berlalu (bukan libur, bukan hari depan).
- * Hari tanpa catatan sebelum `presensiMulai` tidak dinilai: petaknya seperti hari depan, dan `keterangan` menjelaskannya.
- * `hanyaBaris`: hari lampau tanpa baris dari server juga tidak dinilai. Riwayat sendiri berisi satu baris per tanggal sejak
- * pegawai mulai bekerja, jadi tanggal yang kosong berada sebelum itu.
+ * Kalender bulan `bulan` (YYYY-MM), kolom pertama Senin. Hari sesudah `hariIni` berstatus depan. Ringkasan menghitung hari
+ * sekolah yang sudah berlalu (bukan libur, bukan hari depan).
+ * Riwayat sendiri berisi satu baris per tanggal sejak presensi dicatat dan pegawai mulai bekerja, juga hari yang belum
+ * presensi. Jadi tanggal lampau tanpa baris tidak dinilai (petaknya seperti hari depan); `keterangan` menjelaskannya bila
+ * sebabnya `presensiMulai`. Hari ini tanpa baris tetap belum presensi bila bulan itu sudah punya baris (cache sebelum tengah
+ * malam). `kosong`: bulan itu tanpa satu baris pun.
  */
-export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai, { hanyaBaris = false } = {}) {
+export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
   const peta = new Map((Array.isArray(daftar) ? daftar : []).map((baris) => [baris.tanggal, baris]));
   const pertama = `${bulan}-01`;
   const [tahun, nomor] = bulan.split('-').map(Number);
@@ -110,7 +111,7 @@ export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai, { 
     if (tanggal > hariIni) {
       kelas = 'depan';
       label = `${nama}: belum berlangsung`;
-    } else if (!baris && (sebelumPresensiMulai(tanggal, presensiMulai) || (hanyaBaris && tanggal < hariIni))) {
+    } else if (!baris && (tanggal < hariIni || peta.size === 0 || sebelumPresensiMulai(tanggal, presensiMulai))) {
       kelas = 'depan';
       label = `${nama}: presensi belum dicatat`;
     } else if (baris?.status === 'LIBUR') {
@@ -131,6 +132,6 @@ export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai, { 
   ringkas.hadirTotal = ringkas.hadir + ringkas.terlambat;
   return {
     kosongAwal, sel, ringkas, persen: ringkas.hari ? Math.round((ringkas.hadirTotal / ringkas.hari) * 100) : 0,
-    keterangan: keteranganPresensiMulai(presensiMulai, pertama),
+    keterangan: keteranganPresensiMulai(presensiMulai, pertama), kosong: peta.size === 0,
   };
 }

@@ -12,8 +12,8 @@ import { tanggalPanjang } from '../dasbor/ringkasDasbor.js';
  * Kalender satu bulan untuk halaman Presensi. Seperti kalender dasbor, tetapi hari ini yang belum ada catatannya belum
  * dihitung sebagai "Belum presensi" (harinya belum selesai), dan hanya hari sekolah yang sudah berlalu dapat dipilih.
  */
-export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, opsi) {
-  const dasar = kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai, opsi);
+export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
+  const dasar = kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai);
   const peta = new Map((Array.isArray(daftar) ? daftar : []).map((b) => [b.tanggal, b]));
   const sel = dasar.sel.map((s) => ({
     ...s,
@@ -31,12 +31,12 @@ export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, opsi)
   ringkas.hadirTotal = ringkas.hadir + ringkas.terlambat;
   return {
     kosongAwal: dasar.kosongAwal, sel, ringkas, persen: ringkas.hari ? Math.round((ringkas.hadirTotal / ringkas.hari) * 100) : 0,
-    keterangan: dasar.keterangan,
+    keterangan: dasar.keterangan, kosong: dasar.kosong,
   };
 }
 
-/** Tidak ada hari yang dinilai karena presensi belum dicatat: angkanya tidak ditampilkan, bukan nol. */
-export const tanpaAngkaBulan = (b) => Boolean(b.keterangan) && b.ringkas.hari === 0;
+/** Bulan tanpa baris, atau tanpa hari yang dinilai karena presensi belum dicatat: angkanya tidak ditampilkan, bukan nol. */
+export const tanpaAngkaBulan = (b) => b.kosong || (Boolean(b.keterangan) && b.ringkas.hari === 0);
 
 /** Pilihan pengguna bila sah, kalau tidak hari ini, kalau tidak hari sekolah terakhir bulan itu. */
 export function tanggalTerpilih(sel, dipilih, hariIni) {
