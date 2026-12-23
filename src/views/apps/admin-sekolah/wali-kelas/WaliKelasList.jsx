@@ -156,6 +156,11 @@ const WaliKelasList = () => {
                  )}
                 <FilterButton/>
                 </Box>
+                {layar.disembunyikan('nomor-telepon') && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        Nomor telepon disembunyikan.
+                    </Typography>
+                )}
                 <WaliKelasTable
                     bacaSaja={layar.bacaSaja}
                     tanpaKontak={layar.disembunyikan('nomor-telepon')}

@@ -138,6 +138,7 @@ const LAYAR = [
   {
     kunci: 'hari', modul: 'hari', tabel: 'HariTable', jalur: 'hari',
     kolom: ['No', 'Hari', 'Kategori', 'Tipe', 'Deskripsi', 'Status'],
+    tautan: ['/dashboard/waka-kurikulum/agenda-akademik'],
   },
   { kunci: 'kategori-waktu', modul: 'kategori', tabel: 'KategoriWaktuTable', jalur: 'kategori-waktu', kolom: ['No', 'Kategori Waktu'] },
   {
@@ -168,7 +169,14 @@ describe('layar daftar di portal Waka', () => {
       assert.deepEqual(catatan.permintaan, [`GET ${A}/${layar.jalur}`]);
       assert.deepEqual(catatan.mutasi, []);
       assert.equal(cariNama(halaman, 'AddButton'), null);
-      assert.deepEqual(tombolHalaman(halaman), []);
+      // Tombol halaman yang boleh ada hanya tautan ke layar Waka yang sudah dibuka, tanpa aksi.
+      const tautan = tombolHalaman(halaman);
+      assert.deepEqual(tautan.map((el) => el.props.to), layar.tautan ?? []);
+      for (const el of tautan) {
+        assert.equal(el.props.component?.name, 'Link');
+        assert.equal(el.props.onClick, undefined);
+        assert.ok(LAYAR_WAKA_SIAP.includes(el.props.to.split('/')[3]), el.props.to);
+      }
       for (const t of tabel) {
         assert.deepEqual(tombol(t), []);
         assert.equal(cariNama(t, 'TombolBerkas'), null);
@@ -198,8 +206,12 @@ describe('layar daftar di portal Waka', () => {
     for (const j of ['Keterangan', 'Lampiran', 'Catatan Admin', 'Aksi']) assert.ok(judulKolom(t).includes(j), j);
   });
 
-  it('wali kelas: admin tetap melihat kolom kontak', async () => {
+  it('wali kelas: nomor telepon ditulis sebagai disembunyikan hanya untuk Waka; admin tetap melihat kolom kontak', async () => {
+    const teks = (pohon) => cariSemua(pohon, (_el, n) => n === 'Typography').map(teksPohon).join(' ');
+    const waka = await pasangLayar('wali', WAKA);
+    assert.match(teks(waka.halaman), /Nomor telepon disembunyikan/);
     const admin = await pasangLayar('wali', 'admin-sekolah');
+    assert.doesNotMatch(teks(admin.halaman), /disembunyikan/);
     assert.ok(judulKolom(pasangTabel(admin.halaman, 'WaliKelasTable')[0]).includes('Kontak'));
   });
 });
@@ -258,7 +270,7 @@ describe('sesi mengajar di portal Waka', () => {
     assert.equal(p.hanyaBaca, true);
     assert.equal(p.bolehIngatkan, true);
     assert.deepEqual(p.sembunyikan, { tidakHadir: true, catatanJurnal: true });
-    assert.equal(p.tautanJadwal, null);
+    assert.equal(p.tautanJadwal, '/dashboard/waka-kurikulum/jadwal-mapel');
   });
 
   it('daftar, rincian, dan kalender memakai rute kontrak; akun pegawai tidak diblokir', async () => {
@@ -323,9 +335,12 @@ describe('sesi mengajar di portal Waka', () => {
       meta: meta({ keadaan }), tanggal: '2027-01-25', hariIni: '2027-01-25', onUbahTanggal: () => {},
     }).render();
     const kosong = pasang('tanpa_sesi');
-    assert.ok(!cariNama(kosong, 'BlokKosong').props.aksi);
+    const { aksi } = cariNama(kosong, 'BlokKosong').props;
+    assert.equal(aksi.type.name, 'Link');
+    assert.equal(aksi.props.to, '/dashboard/waka-kurikulum/jadwal-mapel');
+    assert.deepEqual(tautanAdmin(kosong), []);
     const belum = pasang('belum_ada_jadwal');
-    assert.ok(cariNama(belum, 'PanduanJadwalWaka'));
+    assert.equal(cariNama(belum, 'PanduanJadwalWaka').props.tautanJadwal, '/dashboard/waka-kurikulum/jadwal-mapel');
     assert.equal(cariNama(belum, 'PanduanJadwal'), null);
     assert.deepEqual(catatan.permintaan, []);
   });
