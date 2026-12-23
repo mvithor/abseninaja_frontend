@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography,
 } from '@mui/material';
 import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import { PESAN_MUAT_ULANG, buatGalatMuatUlang } from 'src/components/berkas/muatUlangDaftar';
@@ -214,11 +214,11 @@ const DialogTindakLanjut = ({
               label="Status tindak lanjut"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
               fullWidth
             >
-              <option value="">Pilih status</option>
-              {STATUS_TINDAK_LANJUT.map((s) => <option key={s.nilai} value={s.nilai}>{s.label}</option>)}
+              <MenuItem value="">Pilih status</MenuItem>
+              {STATUS_TINDAK_LANJUT.map((s) => <MenuItem key={s.nilai} value={s.nilai}>{s.label}</MenuItem>)}
             </TextField>
             <TextField
               select
@@ -227,11 +227,11 @@ const DialogTindakLanjut = ({
               onChange={(e) => setCatatan(e.target.value)}
               disabled={pilihan.length === 0}
               helperText={pilihan.length === 0 ? 'Pilihan catatan tersedia setelah riwayat dimuat.' : 'Pilihan baku. Tanpa teks bebas.'}
-              slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
               fullWidth
             >
-              <option value="">Tanpa catatan</option>
-              {pilihan.map((p) => <option key={p.kode} value={p.kode}>{p.label}</option>)}
+              <MenuItem value="">Tanpa catatan</MenuItem>
+              {pilihan.map((p) => <MenuItem key={p.kode} value={p.kode}>{p.label}</MenuItem>)}
             </TextField>
           </Box>
 

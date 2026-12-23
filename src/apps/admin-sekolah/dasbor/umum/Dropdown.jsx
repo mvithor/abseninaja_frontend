@@ -29,7 +29,7 @@ const layarLebar = () => globalThis.window?.innerWidth ?? 1024;
 
 const Dropdown = ({
   id, label, teks, opsi, onPilih, tetapTerbuka, cari = false, teksCari = 'Cari', ganda = false, galat = false, keteranganId,
-  nonaktif = false,
+  nonaktif = false, fokusAwal = false, sxTombol,
 }) => {
   const theme = useTheme();
   const tombolRef = useRef(null);
@@ -97,13 +97,15 @@ const Dropdown = ({
         aria-invalid={galat}
         aria-describedby={keteranganId}
         disabled={nonaktif}
+        autoFocus={fokusAwal}
         onClick={buka}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowDown' || posisi) return;
           e.preventDefault();
           buka();
         }}
-        sx={(t) => {
+        // `sxTombol`: ukuran pemicu mengikuti isian di halaman pemakai; panelnya tetap satu rupa.
+        sx={[(t) => {
           const w = t.admin.warna;
           return {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', width: '100%', minHeight: 44,
@@ -116,7 +118,7 @@ const Dropdown = ({
             '&.Mui-disabled': { opacity: 0.55 },
             [PONSEL]: { minHeight: 40 },
           };
-        }}
+        }, ...(sxTombol ? [sxTombol] : [])]}
       >
         <Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', borderRadius: 0 }}>{teks}</Box>
         <IconChevronDown size={18} stroke={1.8} aria-hidden="true" />
@@ -133,7 +135,11 @@ const Dropdown = ({
         slotProps={{
           // `autoFocus` React tidak berlaku pada daftar (div), dan jebakan fokus dialog baru selesai sesudah menu masuk.
           transition: {
-            onEntered: () => (cari ? cariRef : daftarRef).current?.focus(),
+            onEntered: () => {
+              (cari ? cariRef : daftarRef).current?.focus();
+              // Daftar panjang dibuka pada pilihan yang sedang terpasang, seperti `select`.
+              daftarRef.current?.querySelector?.('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+            },
             onExited: () => {
               lanjutRef.current?.focus();
               lanjutRef.current = null;
@@ -272,6 +278,8 @@ Dropdown.propTypes = {
   galat: PropTypes.bool,
   keteranganId: PropTypes.string,
   nonaktif: PropTypes.bool,
+  fokusAwal: PropTypes.bool,
+  sxTombol: PropTypes.oneOfType([PropTypes.object, PropTypes.func]),
 };
 
 export default Dropdown;

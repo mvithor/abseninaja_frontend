@@ -1,9 +1,7 @@
 /* Halaman Nilai orang tua. Disalin dari rancangan (ortu.html, `nl`), dibatasi ke .bw. Dasar (kt, tg, inf) dari beranda.css. */
 .bw .nlisi{display:flex;flex-direction:column;gap:32px;min-width:0}
-.bw .nlsl{position:relative;display:block}
-.bw .nlsl select.inp{appearance:none;-webkit-appearance:none;width:100%;min-width:208px;min-height:44px;padding:0 40px 0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 15px/1.5 'Open Sans',sans-serif;cursor:pointer}
-.bw .nlsl select.inp:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
-.bw .nlsl>svg{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--t5);pointer-events:none}
+.bw .nlsl{min-width:208px}
+.bw .nlsl [role=combobox]{font-size:15px}
 
 .bw .has-inf{position:relative}
 .bw .nlrk>.inf{top:22px;right:20px}
@@ -49,8 +47,7 @@
 }
 @media (max-width:720px){
 .bw .nlisi{gap:24px}
-.bw .nlsl,.bw .nlsl select.inp{width:100%}
-.bw .nlsl select.inp{font-size:16px}
+.bw .nlsl{width:100%}
 .bw .kt.nlsum{grid-template-columns:minmax(0,1fr);gap:10px;padding:0;border:0}
 .bw .nlst{align-items:center;gap:14px;min-height:76px;padding:14px 8px 14px 14px;border:1px solid var(--gr);border-radius:var(--r-btn)}
 .bw .nlst>div{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lb n" "sm n";align-items:center;gap:2px 12px}

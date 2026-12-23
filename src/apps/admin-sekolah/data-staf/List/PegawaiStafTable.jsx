@@ -189,7 +189,6 @@ const PegawaiStafTable = ({
                 page={page}
                 SelectProps={{
                   inputProps: { 'aria-label': 'baris per halaman' },
-                  native: true,
                 }}
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}

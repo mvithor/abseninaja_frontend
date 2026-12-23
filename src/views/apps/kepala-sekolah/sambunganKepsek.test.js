@@ -843,7 +843,7 @@ describe('Dialog Tindak Lanjut', () => {
   const kirimForm = (layar) => formulir(layar).props.onSubmit({ preventDefault() {} });
   const tombolSimpan = (layar) => cariSemua(layar.render(), (el, n) => n === 'Button' && el.props.type === 'submit')[0];
   const lingkunganSesi = () => ({ sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() });
-  const opsiOption = (field) => cariSemua(field.props.children, (el) => el.type === 'option');
+  const opsiOption = (field) => cariSemua(field.props.children, (_el, n) => n === 'MenuItem');
 
   it('riwayat murid itu dimuat SATU kali (halaman 1) selagi dialog dibuka; tanpa murid tidak ada panggilan', async () => {
     const { klien, layar } = siapkan();

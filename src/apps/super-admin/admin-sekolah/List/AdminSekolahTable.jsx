@@ -165,7 +165,6 @@ const AdminSekolahTable = ({
                             inputProps: {
                                 'aria-label': 'baris per halaman',
                             },
-                            native: true,
                             }}
                             onPageChange={handleChangePage}
                             onRowsPerPageChange={handleChangeRowsPerPage}

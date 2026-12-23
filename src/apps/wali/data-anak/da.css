@@ -103,9 +103,6 @@
 .da .inp:focus,.da .txa:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
 .da .daf.bad .inp,.da .daf.bad .txa,.da .daf.bad .daang{border-color:var(--alpa-t)}
 .da .daf.bad .dalagi .inp{border-color:var(--t4)}
-.da .dasel{position:relative;display:block}
-.da .dasel select{appearance:none;-webkit-appearance:none;padding-right:40px;text-overflow:ellipsis;cursor:pointer}
-.da .dasel>svg{position:absolute;right:12px;top:15px;pointer-events:none;color:var(--t5)}
 .da .dalain{margin-top:8px}
 .da .dalagi{display:flex;gap:8px;margin-top:8px}
 .da .dalagi .btn-s{min-height:48px}

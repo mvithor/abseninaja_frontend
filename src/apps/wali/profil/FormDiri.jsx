@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
-import { IconChevronDown, IconLock } from '@tabler/icons-react';
+import { IconLock } from '@tabler/icons-react';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { pesanMobile } from 'src/components/wali-mobile/mobileConfig';
 import { useUbahProfil } from 'src/components/wali-mobile/useMobileWali';
 import { rekamSesi } from 'src/utils/cacheSesi';
@@ -15,16 +16,27 @@ import useSalinKontak from './useSalinKontak';
 
 const LAIN = '__lain';
 
-// Select bawaan peramban dengan panah rancangan.
-const Pilihan = ({ children, ...props }) => (
-  <Box sx={{ position: 'relative' }}>
-    <Box component="select" {...props} sx={[gayaIsian, { appearance: 'none', WebkitAppearance: 'none', pr: '40px', cursor: 'pointer' }]}>{children}</Box>
-    <Box component="span" aria-hidden sx={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>
-      <IconChevronDown size={18} />
-    </Box>
-  </Box>
+// Dropdown rancangan setinggi isian di sebelahnya. `onChange` menerima bentuk peristiwa yang sama dengan isian lain.
+const UKURAN_ISIAN = { minHeight: 48, fontSize: 15, '@media (max-width:720px)': { minHeight: 48 } };
+const Pilihan = ({ id, label, value, opsi, onChange, fokusAwal }) => (
+  <Dropdown
+    id={id}
+    label={label}
+    teks={opsi.find((o) => o.nilai === value)?.teks || 'Pilih jawaban'}
+    opsi={opsi.map((o) => ({ ...o, dipilih: o.nilai === value }))}
+    onPilih={(nilai) => onChange({ target: { value: nilai } })}
+    fokusAwal={fokusAwal}
+    sxTombol={UKURAN_ISIAN}
+  />
 );
-Pilihan.propTypes = { children: PropTypes.node };
+Pilihan.propTypes = {
+  id: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string.isRequired,
+  opsi: PropTypes.arrayOf(PropTypes.shape({ nilai: PropTypes.string, teks: PropTypes.string, nonaktif: PropTypes.bool })).isRequired,
+  onChange: PropTypes.func.isRequired,
+  fokusAwal: PropTypes.bool,
+};
 
 /**
  * Ubah data diri. `salinKe` (nama anak lain) hanya diisi bila server dapat menulis ke anak tertentu; isian kontak yang
@@ -115,25 +127,35 @@ const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) =>
       <Box sx={gayaKisiIsian}>
         <IsianProfil {...bingkai('nama_wali')}>{masukan('nama_wali', { type: 'text', autoComplete: 'name', maxLength: 100 })}</IsianProfil>
         <IsianProfil {...bingkai('hubungan')}>
-          <Pilihan id="pf-hubungan" value={isi.hubungan} onChange={(e) => atur('hubungan', e.target.value)} autoFocus={fokus === 'hubungan'}>
-            {!HUBUNGAN.some(([v]) => v === isi.hubungan) && <option value={isi.hubungan} disabled>{isi.hubungan || 'Pilih jawaban'}</option>}
-            {HUBUNGAN.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Pilihan>
+          <Pilihan
+            id="pf-hubungan"
+            label={LABEL.hubungan}
+            value={isi.hubungan}
+            onChange={(e) => atur('hubungan', e.target.value)}
+            fokusAwal={fokus === 'hubungan'}
+            opsi={[
+              // Nilai lama di luar daftar tetap terlihat, tetapi tidak dapat dipilih lagi.
+              ...(HUBUNGAN.some(([v]) => v === isi.hubungan) ? [] : [{ nilai: isi.hubungan, teks: isi.hubungan || 'Pilih jawaban', nonaktif: true }]),
+              ...HUBUNGAN.map(([v, l]) => ({ nilai: v, teks: l })),
+            ]}
+          />
         </IsianProfil>
         <IsianProfil {...bingkai('pekerjaan')}>
           <Pilihan
             id="pf-pekerjaan"
+            label={LABEL.pekerjaan}
             value={pilihanKerja}
-            autoFocus={fokus === 'pekerjaan'}
+            fokusAwal={fokus === 'pekerjaan'}
             onChange={(e) => {
               setLain(e.target.value === LAIN);
               atur('pekerjaan', e.target.value === LAIN ? '' : e.target.value);
             }}
-          >
-            <option value="">Belum diisi</option>
-            {PEKERJAAN.map((p) => <option key={p} value={p}>{p}</option>)}
-            <option value={LAIN}>Lainnya (tulis sendiri)</option>
-          </Pilihan>
+            opsi={[
+              { nilai: '', teks: 'Belum diisi' },
+              ...PEKERJAAN.map((p) => ({ nilai: p, teks: p })),
+              { nilai: LAIN, teks: 'Lainnya (tulis sendiri)' },
+            ]}
+          />
           {lain && (
             <Box component="input" type="text" maxLength={100} aria-label="Pekerjaan lainnya" aria-invalid={galat.pekerjaan ? true : undefined} placeholder="Tulis pekerjaannya" value={isi.pekerjaan} onChange={(e) => atur('pekerjaan', e.target.value)} sx={[gayaIsian, { mt: '8px' }]} />
           )}

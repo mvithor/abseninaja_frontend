@@ -1,8 +1,9 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Pagination } from '@mui/material';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { IconChevronDown, IconSearch } from '@tabler/icons-react';
+import { IconSearch } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { jenisGalatMobile, PESAN_KEADAAN, pesanMobile } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
@@ -71,6 +72,10 @@ const TugasWali = () => {
 
   const dasar = useDaftarDasar({ ids: fitur ? anak.map((a) => a.id) : [siswaId], diminta: siswaId, fitur, siap });
   const qMapel = useMapelAnak({ siswaId, fitur, siap });
+  const daftarMapel = [
+    { nilai: '', teks: 'Semua mata pelajaran' },
+    ...(qMapel.data?.data || []).map((m) => ({ nilai: String(m.id), teks: m.nama_mapel })),
+  ];
   const denganMapel = useDaftarSaring({ siswaId, fitur, mapel, status: '', page: 1, aktif: siap && Boolean(mapel) });
   const acuan = (mapel ? denganMapel : dasar[siswaId]) || BELUM_ADA;
   const semua = acuan.data?.data;
@@ -167,11 +172,13 @@ const TugasWali = () => {
               <input className="inp" type="search" placeholder="Cari judul tugas" aria-label="Cari judul tugas" autoComplete="off" value={cari} onChange={(e) => saringUlang({ q: e.target.value }, true)} />
             </div>
             <div className="sl">
-              <select className="inp" aria-label="Mata pelajaran" value={mapel} onChange={(e) => saringUlang({ mapel: e.target.value })}>
-                <option value="">Semua mata pelajaran</option>
-                {(qMapel.data?.data || []).map((m) => <option key={m.id} value={m.id}>{m.nama_mapel}</option>)}
-              </select>
-              <IconChevronDown size={16} stroke={1.8} aria-hidden="true" />
+              <Dropdown
+                id="tugas-mapel"
+                label="Mata pelajaran"
+                teks={daftarMapel.find((o) => o.nilai === mapel)?.teks ?? 'Semua mata pelajaran'}
+                opsi={daftarMapel.map((o) => ({ ...o, dipilih: o.nilai === mapel }))}
+                onPilih={(v) => saringUlang({ mapel: v })}
+              />
             </div>
             {(cari || mapel) && <button type="button" className="btn-t" onClick={hapusSaringan}>Hapus penyaring</button>}
           </div>
