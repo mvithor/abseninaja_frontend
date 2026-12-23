@@ -157,7 +157,7 @@ export const geserBulan = ({ year, month }, n) => {
 // Nada → warna di komponen ChipStatus. Satu sumber untuk seluruh layar.
 // Status absensi hari ini (PRD §7.3 `label`).
 export const NADA_STATUS_HARI_INI = {
-  Masuk: 'sukses',
+  Masuk: 'hadir',
   Pulang: 'info',
   Terlambat: 'peringatan',
   Izin: 'info',
@@ -169,7 +169,7 @@ export const NADA_STATUS_HARI_INI = {
 
 // Status kehadiran harian/rekap (Hadir, Terlambat, Izin, Sakit, Tanpa Keterangan), juga dipakai mapel.
 export const STATUS_KEHADIRAN = [
-  { kode: 'Hadir', nada: 'sukses' },
+  { kode: 'Hadir', nada: 'hadir' },
   { kode: 'Terlambat', nada: 'peringatan' },
   { kode: 'Izin', nada: 'info' },
   { kode: 'Sakit', nada: 'ungu' },
@@ -179,7 +179,7 @@ export const STATUS_KEHADIRAN = [
 export const nadaKehadiran = (status) => {
   const s = String(status || '').trim().toLowerCase();
   if (!s) return 'netral';
-  if (s === 'hadir' || s === 'masuk') return 'sukses';
+  if (s === 'hadir' || s === 'masuk') return 'hadir';
   if (s === 'terlambat') return 'peringatan';
   if (s === 'izin') return 'info';
   if (s === 'sakit') return 'ungu';
@@ -202,6 +202,7 @@ export const nadaBadge = (code) => {
     case 'SEGERA':
       return 'peringatan';
     case 'HADIR':
+      return 'hadir';
     case 'SELESAI':
       return 'sukses';
     case 'IZIN':

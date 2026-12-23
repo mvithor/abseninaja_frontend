@@ -87,7 +87,7 @@ test('geserBulan melewati batas tahun', () => {
 });
 
 test('nadaKehadiran', () => {
-  assert.equal(nadaKehadiran('Hadir'), 'sukses');
+  assert.equal(nadaKehadiran('Hadir'), 'hadir');
   assert.equal(nadaKehadiran('TANPA KETERANGAN'), 'galat');
   assert.equal(nadaKehadiran(null), 'netral');
 });

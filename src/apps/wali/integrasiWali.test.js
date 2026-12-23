@@ -8,6 +8,8 @@ let m;
 before(async () => {
   m = await muatModulUji({
     tata: 'src/layouts/wali/LayoutWali.jsx',
+    status: 'src/components/wali-mobile/mobileConfig.js',
+    warna: 'src/apps/wali/pantau/warna.js',
   }, {
     tiruan: { 'useLogout$': 'export default () => () => {};' },
   });
@@ -32,5 +34,15 @@ describe('kerangka portal orang tua', () => {
     assert.deepEqual(jalur.filter((j) => !portal.isiDesain(`/dashboard/wali${j}`)), []);
     assert.equal(portal.jarakDesain.padding, '32px 32px 64px !important');
     assert.equal(halaman.type.name, 'Outlet');
+  });
+});
+
+describe('status Hadir', () => {
+  it('memakai warna Hadir rancangan (ungu merek), bukan hijau milik Sakit', () => {
+    const { nadaKehadiran, nadaBadge } = m.status;
+    const { warnaNada } = m.warna;
+    ['Hadir', 'Masuk'].forEach((s) => assert.deepEqual(warnaNada(nadaKehadiran(s)), warnaNada('hadir'), s));
+    assert.deepEqual(warnaNada(nadaBadge('HADIR')), warnaNada('hadir'));
+    assert.notDeepEqual(warnaNada(nadaKehadiran('Hadir')), warnaNada(nadaKehadiran('Sakit')));
   });
 });
