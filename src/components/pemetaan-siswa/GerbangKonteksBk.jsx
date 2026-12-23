@@ -61,6 +61,7 @@ const GerbangKonteksBk = () => {
   const revamp =
     RUTE_REVAMP.includes(jalur) ||
     jalur.startsWith("/dashboard/guru-bk/riwayat-siswa/") ||
+    jalur.startsWith("/dashboard/guru-bk/pengaduan/") ||
     jalur.startsWith("/dashboard/guru-bk/murid/");
   const queryClient = useQueryClient();
   const {
