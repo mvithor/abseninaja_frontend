@@ -50,6 +50,7 @@ const GuruPengumumanDetail = Loadable(lazy(() => import('../views/apps/guru-seko
 const AdminSekolahLaporanKalender = Loadable(lazy(() => import('../views/apps/admin-sekolah/LaporanKalenderPage')));
 const WakaLaporanKalender = Loadable(lazy(() => import('../views/apps/waka-kurikulum/LaporanKalenderPage')));
 const WakaBebanMengajar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/BebanMengajarPage')));
+const WakaCakupanTp = Loadable(lazy(() => import('../apps/waka-kurikulum/cakupan-tp/HalamanCakupanTp')));
 const KepsekLaporanKalender = Loadable(lazy(() => import('../views/apps/kepala-sekolah/LaporanKalenderPage')));
 const GuruLaporanKalender = Loadable(lazy(() => import('../views/apps/guru-sekolah/LaporanKalenderPage')));
 
@@ -972,6 +973,7 @@ const Router = [
                     { path: 'arsip', element: <ArsipPerangkatAjarList/> },
                     { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
                     { path: 'beban-mengajar', element: <WakaBebanMengajar /> },
+                    { path: 'cakupan-tp', element: <WakaCakupanTp /> },
                 ]
             },
             {

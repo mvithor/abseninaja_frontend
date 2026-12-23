@@ -1,4 +1,4 @@
-import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen, IconClockHour4 } from '@tabler/icons-react';
+import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen, IconClockHour4, IconTargetArrow } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -45,6 +45,12 @@ const MenuitemsWakaKurikulum = [
     title: 'Beban Mengajar',
     icon: IconClockHour4,
     href: '/dashboard/waka-kurikulum/beban-mengajar',
+  },
+  {
+    id: uniqueId(),
+    title: 'Cakupan TP',
+    icon: IconTargetArrow,
+    href: '/dashboard/waka-kurikulum/cakupan-tp',
   },
   {
     id: uniqueId(),
