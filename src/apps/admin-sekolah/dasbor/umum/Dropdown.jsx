@@ -33,7 +33,7 @@ const layarLebar = () => globalThis.window?.innerWidth ?? 1024;
 
 const Dropdown = ({
   id, label, teks, opsi, onPilih, tetapTerbuka, cari = false, teksCari = 'Cari', ganda = false, galat = false, keteranganId,
-  nonaktif = false, fokusAwal = false, sxTombol, abaikanPilihUlang = false,
+  nonaktif = false, fokusAwal = false, sxTombol, abaikanPilihUlang = false, tinggiOpsi = 40,
 }) => {
   const theme = useTheme();
   const tombolRef = useRef(null);
@@ -254,7 +254,7 @@ const Dropdown = ({
                     color: t.admin.warna.tinta900,
                     ...(grup
                       ? { p: '10px 10px 4px', color: t.admin.warna.tinta500, ...huruf('12px', { fontWeight: 600, lineHeight: 1.4 }) }
-                      : { minHeight: 40, p: '0 10px', ...huruf('14px', { fontWeight: o.dipilih ? 600 : 400 }) }),
+                      : { minHeight: tinggiOpsi, p: '0 10px', ...huruf('14px', { fontWeight: o.dipilih ? 600 : 400 }) }),
                     ...(o.nonaktif && { opacity: 0.55 }),
                     ...gayaBaris(t, i > -1 && i === sorot),
                   })}
@@ -315,6 +315,7 @@ Dropdown.propTypes = {
   fokusAwal: PropTypes.bool,
   sxTombol: PropTypes.oneOfType([PropTypes.object, PropTypes.func]),
   abaikanPilihUlang: PropTypes.bool,
+  tinggiOpsi: PropTypes.number,
 };
 
 export default Dropdown;

@@ -35,6 +35,7 @@ describe('pemanggil otomatis di tata letak', () => {
     'src/layouts/admin-sekolah/useMenuAdmin.js': 'hanya kerangka admin sekolah',
     'src/layouts/admin-sekolah/useSumberPencarian.js': 'hanya kerangka admin sekolah',
     'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan dan WhatsApp hanya admin sekolah; probe LAD dimatikan',
+    'src/layouts/waka-kurikulum/useHitunganWaka.js': 'lencana Buka Kunci: hanya persona Waka, mati untuk sesi SAJA',
   };
 
   it('daftar pemanggil di src/layouts dan src/hooks sama dengan yang sudah ditinjau', () => {
@@ -63,8 +64,14 @@ describe('pemanggil otomatis di tata letak', () => {
     // Kepala sekolah memakai kerangka yang sama lewat satu pembungkus, dan setiap sumber data adminnya diganti.
     assert.deepEqual(pengimpor('KerangkaAdmin'), [
       'src/layouts/full/FullLayout.jsx', 'src/layouts/guru-sekolah/KerangkaGuru.jsx', 'src/layouts/guru-sekolah/KerangkaPresensi.jsx',
-      'src/layouts/kepala-sekolah/KerangkaKepsek.jsx', 'src/layouts/wali/LayoutWali.jsx',
+      'src/layouts/kepala-sekolah/KerangkaKepsek.jsx', 'src/layouts/waka-kurikulum/KerangkaWaka.jsx', 'src/layouts/wali/LayoutWali.jsx',
     ]);
+    // Waka: menu dan lencana sendiri, tanpa pencarian, sehingga sumber pencarian admin tidak pernah terpasang.
+    const portalWaka = tanpaKomentar(baca('src/layouts/waka-kurikulum/portalKerangkaWaka.js'));
+    for (const hook of ['useMenu', 'useHitungan']) assert.match(portalWaka, new RegExp(`\\b${hook}:`), `portalKerangkaWaka ${hook}`);
+    assert.match(portalWaka, /tanpaCari: true/);
+    assert.match(tanpaKomentar(baca('src/layouts/full/pilihKerangka.js')), /pakaiKerangkaWaka\(jalur, canAccessPortal\(user, 'waka-kurikulum'\)\)/);
+    assert.match(tanpaKomentar(baca('src/layouts/waka-kurikulum/useHitunganWaka.js')), /!sesiPresensiSaja\(user\.accessToken\)/);
     // Orang tua: di balik penjaga peran 'wali siswa', dengan menu, lencana, dan bilah atas sendiri (tanpa pencarian admin).
     const tataWali = tanpaKomentar(baca('src/layouts/wali/LayoutWali.jsx'));
     for (const kunci of ['useMenu', 'useHitungan', 'Bilah']) assert.match(tataWali, new RegExp(`\\b${kunci}:`), `LayoutWali ${kunci}`);

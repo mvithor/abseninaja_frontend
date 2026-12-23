@@ -3,21 +3,24 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 
+/** Opsi kueri daftar semester; dipakai juga lencana menu Waka supaya permintaannya satu. */
+export const opsiSemester = (apiBase) => ({
+  queryKey: ['perangkat-ajar-semester-options', apiBase],
+  queryFn: async () => {
+    const res = await axiosInstance.get(`${apiBase}/referensi/semester`);
+    return Array.isArray(res.data?.data) ? res.data.data : [];
+  },
+  staleTime: 5 * 60_000,
+  refetchOnWindowFocus: false,
+});
+
 // Opsi semester ajaran + semester terpilih yang disimpan di query string (?semester=<id>),
 // supaya pilihan bertahan saat refresh dan bisa dibagikan. Default: semester aktif dari server.
 // `apiBase` = WAKA_API atau GURU_API (endpoint referensi disediakan per portal).
 export const useSemesterTerpilih = (apiBase) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: options = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['perangkat-ajar-semester-options', apiBase],
-    queryFn: async () => {
-      const res = await axiosInstance.get(`${apiBase}/referensi/semester`);
-      return Array.isArray(res.data?.data) ? res.data.data : [];
-    },
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const { data: options = [], isLoading, isError, error, refetch } = useQuery(opsiSemester(apiBase));
 
   const dariUrl = searchParams.get('semester');
   // Default = semester ber-is_aktif, bukan elemen pertama: urutan "terbaru dulu" bisa menaruh

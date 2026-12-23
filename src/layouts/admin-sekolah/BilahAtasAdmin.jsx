@@ -43,7 +43,8 @@ const Ruang = styled('div')({ flex: 1 });
 const labelAdmin = () => 'Admin Sekolah';
 
 const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
-  const { akar = AKAR_ADMIN, labelAkun = labelAdmin, Lonceng } = portal;
+  // `tanpaCari`: rancangan portal itu tidak memuat pencarian; logo tampil selama sidebar tersembunyi. `gayaBilah`: jarak pengganti.
+  const { akar = AKAR_ADMIN, labelAkun = labelAdmin, Lonceng, tanpaCari = false, gayaBilah } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
@@ -53,6 +54,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
   const modeCariPonsel = ponsel && cariPonsel;
 
   useEffect(() => {
+    if (tanpaCari) return undefined;
     const tekan = (e) => {
       if (!pintasanCari(e)) return;
       e.preventDefault();
@@ -61,7 +63,7 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
     };
     window.addEventListener('keydown', tekan);
     return () => window.removeEventListener('keydown', tekan);
-  }, [ponsel]);
+  }, [ponsel, tanpaCari]);
 
   // Layar melebar saat mode cari terbuka: keadaannya dilepas supaya tidak muncul sendiri saat menyempit lagi.
   useEffect(() => {
@@ -89,8 +91,13 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
   }
 
   const nama = user?.name || 'Pengguna';
+  const logo = (
+    <Link to={akar} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
+      <img src={logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
+    </Link>
+  );
   return (
-    <Bilah>
+    <Bilah sx={gayaBilah}>
       <IconButton
         color="inherit"
         aria-label={desktop ? (customizer.isCollapse ? 'Lebarkan menu' : 'Ciutkan menu') : 'Buka menu'}
@@ -100,15 +107,10 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
       >
         <IconMenu2 size={20} stroke={1.6} aria-hidden="true" />
       </IconButton>
-      {ponsel ? (
-        <Link to={akar} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
-          <img src={logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
-        </Link>
-      ) : (
-        <PencarianAdmin ref={kolomCari} menuItems={menuItems} portal={portal} />
-      )}
+      {tanpaCari && !desktop && logo}
+      {!tanpaCari && (ponsel ? logo : <PencarianAdmin ref={kolomCari} menuItems={menuItems} portal={portal} />)}
       <Ruang />
-      {ponsel && (
+      {!tanpaCari && ponsel && (
         <IconButton ref={tombolCari} color="inherit" aria-label="Cari" onClick={() => setCariPonsel(true)} sx={{ width: 44, height: 44 }}>
           <IconSearch size={20} stroke={1.6} aria-hidden="true" />
         </IconButton>
