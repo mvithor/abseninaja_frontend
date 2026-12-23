@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Menu, MenuItem } from '@mui/material';
-import { IconCheck, IconChevronDown, IconFilter } from '@tabler/icons-react';
+import { IconCheck, IconChevronDown, IconFilter2 } from '@tabler/icons-react';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { HARI } from './dataEkskul';
 
@@ -23,7 +23,7 @@ const SaringHari = ({ nilai, jumlah, onUbah }) => {
         aria-label={`Saring hari latihan: ${teks}`}
         onClick={(e) => setJangkar(e.currentTarget)}
       >
-        <IconFilter size={20} aria-hidden="true" />
+        <IconFilter2 size={20} aria-hidden="true" />
         <span className="ekf-t">{teks}</span>
         <IconChevronDown className="ekf-c" size={18} aria-hidden="true" />
       </button>
