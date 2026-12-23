@@ -42,7 +42,8 @@ export const sapaan = (akun) => {
 
 export const judulSapa = (salam, akun, nama) => {
   const sebutan = sapaan(akun);
-  const panggil = namaPanggil(nama);
+  // Nama akun sering diawali sapaan ("Bapak Slamet"): jangan sampai tertulis dua kali.
+  const panggil = namaPanggil(String(nama ?? '').trim().replace(/^((bapak|ibu|bunda|pak|bpk\.?|bp\.?|bu)(\s+|$))+/i, ''));
   if (!panggil) return `${salam}, ${sebutan}`;
   return `${salam}, ${sebutan} ${panggil}`;
 };

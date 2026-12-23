@@ -72,4 +72,21 @@ describe('keseragaman antar halaman', () => {
     assert.equal(labelSemester({ semester: 'II' }), 'Semester genap');
     assert.equal(labelSemester({ semester: 'ganjil' }), 'Semester ganjil');
   });
+
+  it('gaya dialog dan panah Kehadiran tidak bocor ke halaman lain yang juga memakai .bw', () => {
+    const dialog = baca('./prestasi/dialog.css');
+    assert.doesNotMatch(dialog, /^\.bw /m);
+    assert.doesNotMatch(baca('./kehadiran/kehadiran.css'), /^\.bw \.ib[{:]/m);
+    assert.match(baca('./tugas/tugas.css'), /\.bw\.tgs-w \.note b\{display:inline;/);
+  });
+
+  it('pemilih anak Kehadiran dan Jadwal memberi nama lengkap untuk inisial', () => {
+    assert.match(baca('./kehadiran/BilahAnak.jsx'), /nama: a\.nama, label: a\.panggil/);
+  });
+
+  it('identitas anak tunggal memakai avatar yang sama di Izin dan Ekskul', () => {
+    for (const berkas of ['./izin/HalamanIzin.jsx', '../../views/apps/wali/EkskulWali.jsx']) {
+      assert.match(baca(berkas), /<span className="avt" aria-hidden="true">\{inisial\(/, berkas);
+    }
+  });
 });

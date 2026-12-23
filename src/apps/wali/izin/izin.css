@@ -57,8 +57,9 @@
 .iz .kosong b{color:var(--t9);font-weight:600}
 
 /* anak tunggal */
-.iz .kidone{display:flex;align-items:center;gap:16px}
-.iz .kidone b{display:block;font:600 17px/1.35 'Poppins',sans-serif;overflow-wrap:anywhere}
+.iz .avt{flex:0 0 40px;height:40px;border-radius:20px;background:var(--m100);color:var(--m800);display:flex;align-items:center;justify-content:center;font:600 13px/1 'Open Sans',sans-serif}
+.iz .kidone{display:flex;align-items:center;gap:12px}
+.iz .kidone b{display:block;font:600 15px/1.4 'Poppins',sans-serif;overflow-wrap:anywhere}
 .iz .kidone small{display:block;font-size:14px;color:var(--t5)}
 
 /* ringkasan */

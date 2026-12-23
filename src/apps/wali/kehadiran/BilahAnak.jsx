@@ -7,7 +7,7 @@ const BilahAnak = ({ daftar, anak, pilih, children }) => (
   <div className="kbar">
     <div>
       {daftar.length > 1 ? (
-        <PilihAnak daftar={daftar.map((a) => ({ id: a.id, nama: a.panggil, sub: a.kelas }))} terpilih={anak.id} onPilih={pilih} />
+        <PilihAnak daftar={daftar.map((a) => ({ id: a.id, nama: a.nama, label: a.panggil, sub: a.kelas }))} terpilih={anak.id} onPilih={pilih} />
       ) : (
         <div className="kidone">
           <span className="avt" aria-hidden="true">{inisial(anak.nama)}</span>

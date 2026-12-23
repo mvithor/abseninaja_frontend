@@ -1,27 +1,27 @@
 /* Dialog rancangan orang tua (`.dlg`, `.tkv-h`), dipakai Prestasi dan Ekskul. */
 .bw.dlgw{display:flex;flex-direction:column;background:var(--kp);box-shadow:var(--sh-menu)}
-.bw .tkv-h{display:flex;align-items:flex-start;gap:16px;padding:24px 16px 20px 28px}
-.bw .tkv-h .fi{flex:0 0 44px;height:44px;border-radius:8px;background:var(--m100);color:var(--m700);display:flex;align-items:center;justify-content:center}
-.bw .tkv-h .tx{flex:1 1 0;min-width:0;padding-top:2px}
-.bw .tkv-h h2{margin:0 0 10px;font:600 17px/1.55 'Poppins',sans-serif;overflow-wrap:anywhere}
-.bw .tkv-h p{margin:0;font-size:14px;line-height:1.75;color:var(--t5)}
-.bw .tkv-h p span{display:block}
-.bw .ib{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7)}
-.bw .ib:hover{background:var(--kb);color:var(--t9)}
-.bw .dlg-b{padding:4px 28px 20px;overflow:auto;min-height:0}
-.bw .dlg-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 28px 24px}
-.bw .btn-p,.bw .btn-t{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:var(--r-btn);font:600 14px/1 'Open Sans',sans-serif;white-space:nowrap}
-.bw .btn-p{border:0;background:var(--m500);color:var(--kp)}
-.bw .btn-p:hover{background:var(--m600)}
-.bw a.btn-p{color:var(--kp)}
-.bw .btn-t{border:0;background:transparent;color:var(--t7)}
-.bw .btn-t:hover{background:var(--kb)}
+.bw:where(.dlgw) .tkv-h{display:flex;align-items:flex-start;gap:16px;padding:24px 16px 20px 28px}
+.bw:where(.dlgw) .tkv-h .fi{flex:0 0 44px;height:44px;border-radius:8px;background:var(--m100);color:var(--m700);display:flex;align-items:center;justify-content:center}
+.bw:where(.dlgw) .tkv-h .tx{flex:1 1 0;min-width:0;padding-top:2px}
+.bw:where(.dlgw) .tkv-h h2{margin:0 0 10px;font:600 17px/1.55 'Poppins',sans-serif;overflow-wrap:anywhere}
+.bw:where(.dlgw) .tkv-h p{margin:0;font-size:14px;line-height:1.75;color:var(--t5)}
+.bw:where(.dlgw) .tkv-h p span{display:block}
+.bw:where(.dlgw) .ib{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7)}
+.bw:where(.dlgw) .ib:hover{background:var(--kb);color:var(--t9)}
+.bw:where(.dlgw) .dlg-b{padding:4px 28px 20px;overflow:auto;min-height:0}
+.bw:where(.dlgw) .dlg-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 28px 24px}
+.bw:where(.dlgw) .btn-p,.bw:where(.dlgw) .btn-t{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:var(--r-btn);font:600 14px/1 'Open Sans',sans-serif;white-space:nowrap}
+.bw:where(.dlgw) .btn-p{border:0;background:var(--m500);color:var(--kp)}
+.bw:where(.dlgw) .btn-p:hover{background:var(--m600)}
+.bw:where(.dlgw) a.btn-p{color:var(--kp)}
+.bw:where(.dlgw) .btn-t{border:0;background:transparent;color:var(--t7)}
+.bw:where(.dlgw) .btn-t:hover{background:var(--kb)}
 
 @media (max-width:720px){
-.bw .tkv-h{gap:14px;padding:22px 10px 20px 18px}
-.bw .dlg-b{padding:4px 18px 16px}
-.bw .dlg-f{flex-direction:column-reverse;padding:10px 18px calc(16px + env(safe-area-inset-bottom,0px))}
-.bw .dlg-f>*{width:100%}
+.bw:where(.dlgw) .tkv-h{gap:14px;padding:22px 10px 20px 18px}
+.bw:where(.dlgw) .dlg-b{padding:4px 18px 16px}
+.bw:where(.dlgw) .dlg-f{flex-direction:column-reverse;padding:10px 18px calc(16px + env(safe-area-inset-bottom,0px))}
+.bw:where(.dlgw) .dlg-f>*{width:100%}
 }
 
 /* Cetak rekap: hanya isi dialog yang keluar di kertas. */

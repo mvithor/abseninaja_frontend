@@ -286,7 +286,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
     ? <PilihAnak daftar={daftarAnak.map((a) => ({ ...a, sub: rekapList.find((r) => r.id === a.id)?.kelas?.nama }))} terpilih={anak?.id} onPilih={gantiAnak} />
     : anak && (
       <div className="kidone">
-        <span className="tg" aria-hidden="true">{inisial(anak.nama)}</span>
+        <span className="avt" aria-hidden="true">{inisial(anak.nama)}</span>
         <div>
           <b>{anak.nama}</b>
           {kelas && <small>{kelas}</small>}

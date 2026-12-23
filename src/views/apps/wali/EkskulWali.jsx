@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useSearchParams } from 'react-router-dom';
 import { IconSearch, IconUsersGroup } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
+import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
 import { hariIni, labelSemester } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useEkskulAnak, useKatalogEkskul } from 'src/components/wali-mobile/useMobileWali';
@@ -133,7 +133,7 @@ const EkskulWali = () => {
                   />
                 ) : (
                   <div className="kidone">
-                    <AvatarInisial nama={anak.siswa.nama} />
+                    <span className="avt" aria-hidden="true">{inisial(anak.siswa.nama)}</span>
                     <span>
                       <b>{anak.siswa.nama}</b>
                       <small>{anak.siswa.kelas}</small>

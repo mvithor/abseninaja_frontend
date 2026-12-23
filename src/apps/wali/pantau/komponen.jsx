@@ -155,7 +155,7 @@ export const PilihAnak = ({ daftar, terpilih, onPilih }) => (
             {inisial(a.nama)}
           </Box>
           <Box component="span" sx={{ minWidth: 0 }}>
-            <Typography component="span" noWrap sx={{ display: 'block', fontWeight: 600, fontSize: 14, lineHeight: 1.2, color: 'inherit' }}>{a.nama.split(' ')[0]}</Typography>
+            <Typography component="span" noWrap sx={{ display: 'block', fontWeight: 600, fontSize: 14, lineHeight: 1.2, color: 'inherit' }}>{a.label || a.nama.split(' ')[0]}</Typography>
             {a.sub && <Typography component="span" noWrap sx={(theme) => ({ display: 'block', mt: '2px', fontSize: 12, lineHeight: 1.2, color: warnaDesain(theme).redup })}>{a.sub}</Typography>}
           </Box>
         </ButtonBase>

@@ -39,9 +39,9 @@
 .bw .rk-l li:first-child{border-top:0;padding-top:4px}
 .bw .rk-l b{color:var(--t9);font-variant-numeric:tabular-nums}
 
-.bw .ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;padding:0;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);color:var(--t7)}
-.bw .ib:hover:not(:disabled){background:var(--kb)}
-.bw .ib:disabled{opacity:.4;cursor:default}
+.bw:where(:not(.dlgw)) .ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;padding:0;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);color:var(--t7)}
+.bw:where(:not(.dlgw)) .ib:hover:not(:disabled){background:var(--kb)}
+.bw:where(:not(.dlgw)) .ib:disabled{opacity:.4;cursor:default}
 .bw .cal .kt-h{margin-bottom:24px}
 .bw .mnav{display:flex;align-items:center;gap:4px}
 .bw .mnav .mn{min-width:136px;text-align:center;font:600 15px/1 'Poppins',sans-serif}
