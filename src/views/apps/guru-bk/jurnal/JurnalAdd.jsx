@@ -10,6 +10,7 @@ import BingkaiFormulir from "src/apps/guru-bk/jurnal/BingkaiFormulir";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import PeringatanSalinan from "src/apps/guru-bk/jurnal/PeringatanSalinan";
 import { useKirimCatatan } from "src/apps/guru-bk/jurnal/useKirimCatatan";
+import { kembaliDariFormulir } from "src/apps/guru-bk/jurnal/kembaliKeDaftar";
 import { LARANGAN_SALIN, useSumberAduan } from "src/apps/guru-bk/jurnal/useSumberAduan";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { metaStatusJadwal } from "src/components/jadwal-bk/jadwalConfig";
@@ -42,7 +43,7 @@ const JurnalAdd = ({ onTutup }) => {
   const { pathname, search, state } = useLocation();
   const tertanam = Boolean(onTutup);
   const timezone = useSchoolTimezone();
-  const tutup = onTutup ?? (() => navigate(-1));
+  const tutup = onTutup ?? (() => kembaliDariFormulir(navigate));
   const muridDibawa = tertanam ? null : state?.muridTerpilih;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");

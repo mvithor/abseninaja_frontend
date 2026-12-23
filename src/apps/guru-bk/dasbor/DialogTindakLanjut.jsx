@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, Button } from '@mui/material';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconCheck, IconLock } from '@tabler/icons-react';
 import axiosInstance from 'src/utils/axiosInstance';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
@@ -37,6 +37,11 @@ const badanSelesai = (c) => ({
   tindak_lanjut: null,
   rahasia: Boolean(c.rahasia),
 });
+
+const GALAT_SELESAI = 'Catatan gagal ditandai selesai.';
+
+/** Pengiriman yang dibatalkan sebelum PATCH, dengan alasan yang tampil di dialog. */
+const batalKirim = (pesan) => Object.assign(new Error(pesan), { pesan });
 
 const Seksi = ({ judul, children }) => {
   const t = useToken();
@@ -74,17 +79,28 @@ const DialogTindakLanjut = ({ pembuka, timezone, hariIni, onClose, onProfil }) =
   const selesaikan = useMutation(jagaMutasiSesi({
     mutationFn: async () => {
       const masihSah = rekamSesi();
-      // Diambil ulang tepat sebelum kirim supaya perubahan dari perangkat lain tidak tertimpa salinan lama.
-      const terbaru = await cobaLagi();
-      if (terbaru.isError) throw terbaru.error;
+      const konfig = { sesiMasihSama: masihSah };
+      const url = `${BK_API}/jurnal/${pembuka.id}`;
+      if (!onlineManager.isOnline()) throw batalKirim('Sedang luring. Catatan belum ditandai selesai.');
+      // Diambil ulang tepat sebelum kirim supaya perubahan dari perangkat lain tidak tertimpa salinan lama. Permintaan
+      // langsung, bukan refetch: kueri yang terjeda baru menjawab saat daring lagi, lalu pengiriman jalan sendiri.
+      const terbaru = (await axiosInstance.get(url, konfig)).data?.data;
       if (!masihSah()) throw galatSesiBerganti();
-      return (await axiosInstance.patch(`${BK_API}/jurnal/${pembuka.id}`, badanSelesai(terbaru.data))).data;
+      if (!Array.isArray(terbaru?.siswa)) throw batalKirim('Rincian terbaru belum bisa diperiksa. Catatan belum ditandai selesai.');
+      if (terbaru.status?.kode === STATUS_PENANGANAN.SELESAI) return { judul: terbaru.judul, sudahSelesai: true };
+      if (!terbaru.bisa_ubah || terbaru.terbatas) throw batalKirim('Catatan ini tidak lagi dapat diubah dari akun ini.');
+      await axiosInstance.patch(url, badanSelesai(terbaru), konfig);
+      return { judul: terbaru.judul };
     },
-    onSuccess: () => {
+    onSuccess: ({ judul, sudahSelesai }) => {
       invalidasiJurnal(queryClient);
-      toast({ judul: 'Tindak lanjut selesai', teks: `"${entri?.judul || 'Catatan'}" ditandai selesai.` });
+      toast(sudahSelesai
+        ? { judul: 'Tindak lanjut sudah selesai', teks: `"${judul || 'Catatan'}" sudah ditandai selesai sebelumnya.` }
+        : { judul: 'Tindak lanjut selesai', teks: `"${judul || 'Catatan'}" ditandai selesai.` });
       onClose();
     },
+    // Apa pun sebabnya, akses diperiksa ulang: isi yang tidak lagi terbukti tidak tertinggal di dialog.
+    onError: () => { cobaLagi(); },
   }));
 
   const bisaSelesai = Boolean(entri?.bisa_ubah) && !entri.terbatas && entri.status?.kode !== STATUS_PENANGANAN.SELESAI;
@@ -101,7 +117,7 @@ const DialogTindakLanjut = ({ pembuka, timezone, hariIni, onClose, onProfil }) =
       keterangan={entri ? `${labelTanggal(entri.tanggal)} · ${jam} ${TZ_LABEL[timezone] || 'WIB'}` : undefined}
       teksBatal="Tutup"
       galat={selesaikan.isError ? (
-        <Alert severity="error">{pesanGalat(selesaikan.error, 'Catatan gagal ditandai selesai.')}</Alert>
+        <Alert severity="error">{pesanGalat(selesaikan.error, selesaikan.error?.pesan || GALAT_SELESAI)}</Alert>
       ) : undefined}
       utama={bisaSelesai ? (
         <Button variant="contained" startIcon={<IconCheck size={18} />} disabled={selesaikan.isPending} onClick={() => selesaikan.mutate()}>
@@ -154,6 +170,7 @@ const DialogTindakLanjut = ({ pembuka, timezone, hariIni, onClose, onProfil }) =
                       </Box>
                       <Button
                         onClick={() => onProfil(s)}
+                        disabled={selesaikan.isPending}
                         aria-label={`Buka profil ${s.nama}`}
                         sx={{ flex: 'none', minHeight: 36, px: '14px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.kertas, color: t.m800, font: `600 13px/1 ${FONT_ISI}`, textTransform: 'none', '&:hover': { bgcolor: t.m100 } }}
                       >
