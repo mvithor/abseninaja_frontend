@@ -30,6 +30,7 @@ const Sidebar = () => {
   };
 
   if (lgUp) {
+    const ciut = customizer.isCollapse && !customizer.isSidebarHover;
     return (
       <Box
         sx={{
@@ -69,8 +70,8 @@ const Sidebar = () => {
             }}
           >
             {/* Logo */}
-            <Box px={3}>
-              <Logo />
+            <Box px={ciut ? 0 : 3}>
+              <Logo ciut={ciut} />
             </Box>
             <Scrollbar sx={{ height: 'calc(100% - 190px)' }}>
               {/* Sidebar Items */}

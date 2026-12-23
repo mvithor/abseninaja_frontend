@@ -4,7 +4,6 @@ import { PERSONA, hasPersona } from '../../portals/registry.js';
 import { AKAR_BK, pakaiIsiDesainBk, pakaiIsiDesainPresensi } from '../../theme/admin/rute.js';
 import { MEDIA } from '../../theme/admin/token.js';
 import BilahAtasBk from './BilahAtasBk.jsx';
-import LogoBk from './LogoBk.jsx';
 import { gayaPanelCari, susunHasilBk, teksCariKosong } from './pencarianBk.js';
 import useHitunganBk from './useHitunganBk.js';
 import useMenuBk from './useMenuBk.js';
@@ -37,7 +36,6 @@ export const PORTAL_KERANGKA_BK = Object.freeze({
   labelAkun: (user) => (hasPersona(user, PERSONA.KOORDINATOR_BK) ? 'Koordinator BK' : 'Guru BK'),
   isiDesain: pakaiIsiDesainBk,
   jarakDesain,
-  Logo: LogoBk,
   Bilah: BilahAtasBk,
   // Rancangan BK tidak memuat jejak halaman di atas judul.
   tanpaJejak: true,
