@@ -29,14 +29,21 @@ describe('judul tab dasbor', () => {
       // Hanya dasbor kepala sekolah yang berjudul templat (jabatan mengikuti bentuk pendidikan sekolah); semua dasbor lain
       // wajib berjudul teks tetap supaya judul akhirnya dapat diperiksa di sini.
       // Dasbor guru sekolah berdesain baru juga memakai HalamanKepsek (PageContainer di dalamnya) dengan judul tetap.
+      // Dasbor Waka Kurikulum berdesain baru memakai HalamanWaka (PageContainer di dalamnya, diperiksa di bawah).
       const pola = nama === 'KepalaSekolah.jsx'
         ? /<HalamanKepsek\s+judul=\{`Ringkasan \$\{jabatan\}`\}/
         : nama === 'GuruSekolah.jsx'
           ? /<HalamanKepsek\s+judul="([^"]+)"/
-          : /<PageContainer\s+title="([^"]+)"/;
+          : nama === 'WakaKurikulum.jsx'
+            ? /<HalamanWaka\s+judul="([^"]+)"/
+            : /<PageContainer\s+title="([^"]+)"/;
       const judul = s.match(pola);
       assert.ok(judul, `${nama} tanpa PageContainer berjudul`);
       if (nama !== 'KepalaSekolah.jsx') assert.doesNotMatch(judul[1], /masuk/i, `${nama} berjudul halaman masuk`);
     }
+  });
+
+  it('HalamanWaka meneruskan judulnya ke PageContainer', () => {
+    assert.match(baca('../../apps/waka-kurikulum/tampilan/HalamanWaka.jsx'), /<PageContainer title=\{judul\}/);
   });
 });
