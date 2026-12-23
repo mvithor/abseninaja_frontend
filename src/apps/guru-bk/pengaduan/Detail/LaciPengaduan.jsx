@@ -4,17 +4,25 @@ import { Box, ButtonBase, Drawer, useTheme } from '@mui/material';
 import { IconX } from '@tabler/icons-react';
 import { FONT_ISI, FONT_JUDUL, PONSEL_BK, RADIUS, useToken } from '../../tampilan/tokenBk';
 
-// Fokus pindah ke judul begitu laci terpasang (Drawer tidak menjalankan transisi masuk saat pertama kali terbuka).
-const fokuskan = (el) => el?.focus({ preventScroll: true });
+// Fokus pindah ke judul begitu laci terpasang (Drawer tidak menjalankan transisi masuk saat pertama kali terbuka) dan
+// setiap tampilannya berganti; isi laci mulai lagi dari atas.
+const fokuskan = (el) => {
+  el?.closest('.MuiDrawer-paper')?.scrollTo(0, 0);
+  el?.focus({ preventScroll: true });
+};
 
-const LaciPengaduan = ({ kode, judul, kabar, onTutup, children }) => {
+// `sibuk`: kiriman sedang berjalan, laci tidak bisa ditutup. `tahanLatar`: ada ketikan, klik latar tidak menutup laci.
+const LaciPengaduan = ({ kode, judul, kabar, sibuk = false, tahanLatar = false, onTutup, children }) => {
   const t = useToken();
   const theme = useTheme();
   return (
     <Drawer
       open
       anchor="right"
-      onClose={onTutup}
+      onClose={(_e, alasan) => {
+        if (sibuk || (tahanLatar && alasan === 'backdropClick')) return;
+        onTutup();
+      }}
       transitionDuration={theme.admin?.kurangiGerak ? 0 : 160}
       // Toast aksi di laci tetap tampil di atasnya (lihat umum/lapisan.js).
       data-toast-tetap="true"
@@ -52,14 +60,15 @@ const LaciPengaduan = ({ kode, judul, kabar, onTutup, children }) => {
       >
         <Box sx={{ minWidth: 0 }}>
           <Box component="small" sx={{ display: 'block', minHeight: 20, fontSize: 13, lineHeight: 1.5, color: t.t5 }}>{kode}</Box>
-          <Box component="h2" ref={fokuskan} tabIndex={-1} sx={{ m: 0, font: `600 16px/1.5 ${FONT_JUDUL}`, color: t.t9, outline: 0 }}>
+          <Box component="h2" key={judul} ref={fokuskan} tabIndex={-1} sx={{ m: 0, font: `600 16px/1.5 ${FONT_JUDUL}`, color: t.t9, outline: 0 }}>
             {judul}
           </Box>
         </Box>
         <ButtonBase
           aria-label="Tutup laci"
           onClick={onTutup}
-          sx={{ flex: '0 0 44px', width: 44, height: 44, borderRadius: `${RADIUS}px`, color: t.t7, '&:hover': { bgcolor: t.kabut } }}
+          disabled={sibuk}
+          sx={{ flex: '0 0 44px', width: 44, height: 44, borderRadius: `${RADIUS}px`, color: t.t7, '&:hover': { bgcolor: t.kabut }, '&.Mui-disabled': { opacity: 0.55 } }}
         >
           <IconX size={18} aria-hidden="true" />
         </ButtonBase>
@@ -76,6 +85,8 @@ LaciPengaduan.propTypes = {
   kode: PropTypes.string,
   judul: PropTypes.string.isRequired,
   kabar: PropTypes.string,
+  sibuk: PropTypes.bool,
+  tahanLatar: PropTypes.bool,
   onTutup: PropTypes.func.isRequired,
   children: PropTypes.node,
 };
