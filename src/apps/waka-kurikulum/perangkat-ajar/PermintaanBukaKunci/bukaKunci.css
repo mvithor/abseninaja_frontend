@@ -1,0 +1,31 @@
+/* Halaman Permintaan Buka Kunci, disalin dari rancangan dasbor-waka-kurikulum.html. Segmen dan kolom cari memakai
+   tampilan/waka.css. */
+.wk .bkm{display:flex;flex-direction:column;gap:20px;min-width:0;container-type:inline-size}
+.wk .bk-alat{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
+.wk .bkm .bk-cari{flex:0 1 300px;margin:0}
+.wk .bk-or{display:flex;align-items:center;gap:12px;min-width:0}
+.wk .bk-or>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.wk .bk-or b{font:600 15px/1.5 'Poppins',sans-serif;color:var(--t9);overflow-wrap:anywhere}
+.wk .bk-or>div span{font-size:13px;line-height:1.6;color:var(--t5)}
+.wk .bk-um{display:inline-flex;flex:none;align-self:flex-start;align-items:center;gap:5px;min-height:24px;padding:2px 8px;border-radius:var(--r-tag);background:var(--kb);color:var(--t7);font:600 12px/1.3 'Open Sans',sans-serif;white-space:nowrap}
+.wk .bk-um.lama{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .bk-al{display:flex;flex-direction:column;gap:6px}
+.wk .bk-al>span{font:600 12px/1.5 'Open Sans',sans-serif;color:var(--t5)}
+.wk .bk-al p{margin:0;font-size:14px;line-height:1.75;color:var(--t9);white-space:pre-wrap;overflow-wrap:anywhere}
+/* kartu antrean */
+.wk .bk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin:0;padding:0;list-style:none}
+.wk .bk-k{display:flex;flex-direction:column;gap:20px}
+.wk .bk-f{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:20px;border-top:1px solid var(--gr)}
+.wk .bk-f>span{font-size:13px;color:var(--t5)}
+.wk .bk-ak{display:flex;gap:10px;margin-left:auto}
+.wk .bk-ak .dabt{margin:0}
+/* kepala halaman rancangan (.wkp) rata tengah */
+@media (min-width:721px){.wk-buka.wk .kepala{align-items:center}}
+/* dialog */
+.wk.wk-bk .inp{min-width:0;font-size:14px}
+.wk .tg-cepat button[aria-pressed=true]{background:var(--m100);color:var(--m800);border-color:var(--m300)}
+.wk .bk-ket{margin:0;font-size:12px;color:var(--t5)}
+@container (max-width:860px){.wk .bk-grid{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:560px){.wk .bkm .bk-cari{flex:1 1 100%}}
+@media (max-width:480px){.wk .bk-um-k{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+@media (max-width:720px){.wk .bk-ak{width:100%}.wk .bk-ak .dabt{flex:1 1 0;min-width:0}}

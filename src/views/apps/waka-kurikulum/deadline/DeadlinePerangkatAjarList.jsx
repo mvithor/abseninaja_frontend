@@ -1,20 +1,36 @@
-import { useMemo, useState } from "react";
+// Halaman Tenggat: kalender, rincian tanggal, dan daftar semua tenggat. Tambah, ubah, dan hapus lewat dialog; rute
+// deadline/tambah dan deadline/edit/:id membuka halaman yang sama dengan dialognya.
+import { useEffect, useMemo, useRef, useState } from "react";
+import PropTypes from "prop-types";
 import { useNavigate } from "react-router-dom";
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, Typography } from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { validate as isUUID } from "uuid";
-import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import SearchButton from "src/components/button-group/SearchButton";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import DeadlinePerangkatAjarTable from "src/apps/waka-kurikulum/deadline/List/DeadlinePerangkatAjarTable";
-import PemilihSemester from "src/components/perangkat-ajar/PemilihSemester";
+import { useQuery } from "@tanstack/react-query";
+import DeadlinePerangkatAjarForm from "src/apps/waka-kurikulum/deadline/Add/DeadlinePerangkatAjarForm";
+import DialogHapusTenggat from "src/apps/waka-kurikulum/deadline/DialogHapusTenggat";
+import DeadlinePerangkatAjarEditForm from "src/apps/waka-kurikulum/deadline/Edit/DeadlinePerangkatAjarEditForm";
+import PapanTenggat from "src/apps/waka-kurikulum/deadline/List/PapanTenggat";
+import {
+  jamTitik,
+  mintaPerJenis,
+  susunBaris,
+  tglTampil,
+  unggahanPerJenis,
+} from "src/apps/waka-kurikulum/deadline/aturanTenggat.js";
+import { opsiMintaBuka, opsiRingkasan } from "src/apps/waka-kurikulum/deadline/kueriTenggat";
+import HalamanWaka from "src/apps/waka-kurikulum/tampilan/HalamanWaka";
+import IkonWaka from "src/apps/waka-kurikulum/tampilan/IkonWaka";
+import { BannerArsip, KeadaanGagal, KeadaanKosong, KeadaanMuat } from "src/apps/waka-kurikulum/tampilan/Keadaan";
+import KepalaHalaman from "src/apps/waka-kurikulum/tampilan/KepalaHalaman";
+import PemilihSemesterWaka from "src/apps/waka-kurikulum/tampilan/PemilihSemesterWaka";
+import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
+import { pesanGalat, WAKA_API } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import { useJenisPerangkat } from "src/components/perangkat-ajar/useJenisPerangkat";
 import { useSemesterTerpilih } from "src/components/perangkat-ajar/useSemesterTerpilih";
-import { isKonflik, PESAN_SEMESTER_ARSIP, pesanGalat, WAKA_API } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import axiosInstance from "src/utils/axiosInstance";
+import { hariIniSekolah, sekarangSekolah } from "src/utils/waktuSekolah";
+
+const URL_HALAMAN = "/dashboard/waka-kurikulum";
+const JEDA_KEMBALI_MS = 1500;
 
 const fetchDeadlineList = async (semesterId) => {
   const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/deadline`, {
@@ -23,154 +39,220 @@ const fetchDeadlineList = async (semesterId) => {
   return Array.isArray(res.data?.data) ? res.data.data : [];
 };
 
-const DeadlinePerangkatAjarList = () => {
+const fetchDeadlineById = async (id) => {
+  const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/deadline/${id}`);
+  return res.data?.data;
+};
+
+/** `dialogRute` = dialog yang dibuka oleh alamatnya (`{ mode: "tambah" }` atau `{ mode: "ubah", id }`). */
+export const IsiTenggat = ({ dialogRute }) => {
+  const toast = useToast();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const timezone = useSchoolTimezone();
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [hapusId, setHapusId] = useState(null);
-  const [search, setSearch] = useState("");
+  const zona = useSchoolTimezone();
+  const [dialog, setDialog] = useState(dialogRute ?? null);
+  const jedaRef = useRef(null);
+  useEffect(() => () => clearTimeout(jedaRef.current), []);
 
-  const {
-    options: semesterOptions,
-    semesterId,
-    setSemesterId,
-    isArsip,
-    isLoading: isSemesterLoading,
-  } = useSemesterTerpilih(WAKA_API);
+  const semester = useSemesterTerpilih(WAKA_API);
+  const { options, semesterId, isArsip, setSemesterId } = semester;
 
-  const { data: deadlineList = [], isLoading, isError, error: queryError } = useQuery({
+  const jenis = useJenisPerangkat(WAKA_API);
+  const daftar = useQuery({
     queryKey: ["waka-deadline-list", semesterId],
     queryFn: () => fetchDeadlineList(semesterId),
     enabled: !!semesterId,
     refetchOnWindowFocus: false,
   });
+  const ringkasan = useQuery(opsiRingkasan(semesterId));
+  const minta = useQuery(opsiMintaBuka(semesterId, !isArsip));
 
-  // Jumlah deadline per semester kecil (satu per jenis), jadi pencarian cukup di sisi klien.
-  const deadlineTampil = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return deadlineList;
-    return deadlineList.filter(
-      (d) => (d.jenis?.label || "").toLowerCase().includes(q) || (d.keterangan || "").toLowerCase().includes(q),
-    );
-  }, [deadlineList, search]);
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const res = await axiosInstance.delete(`${WAKA_API}/perangkat-ajar/deadline/${id}`);
-      return res.data;
-    },
-    onSuccess: (data) => {
-      setSuccess(data?.msg || "Tenggat berhasil dihapus");
-      setError("");
-      setHapusId(null);
-      queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
-      // Status kunci & penanda terlambat dihitung ulang server
-      queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-list"] });
-      queryClient.invalidateQueries({ queryKey: ["waka-perangkat-ringkasan"] });
-      queryClient.invalidateQueries({ queryKey: ["waka-perangkat-guru-detail"] });
-      setTimeout(() => setSuccess(""), 3000);
-    },
-    onError: (err) => {
-      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ["waka-deadline-list"] });
-      setError(pesanGalat(err, "Terjadi kesalahan saat menghapus tenggat"));
-      setSuccess("");
-      setHapusId(null);
-      setTimeout(() => setError(""), 4000);
-    },
+  const idRute = dialogRute?.mode === "ubah" ? dialogRute.id : null;
+  const rinci = useQuery({
+    queryKey: ["waka-deadline-detail", idRute],
+    queryFn: () => fetchDeadlineById(idRute),
+    enabled: !!idRute,
   });
 
-  const query = semesterId ? `?semester=${semesterId}` : "";
-  const handleAdd = () => navigate(`/dashboard/waka-kurikulum/deadline/tambah${query}`);
-  const handleEdit = (id) => {
-    if (!id || !isUUID(id)) return;
-    navigate(`/dashboard/waka-kurikulum/deadline/edit/${id}`);
+  const hariIni = hariIniSekolah(zona);
+  const deadlineList = useMemo(() => daftar.data ?? [], [daftar.data]);
+  const baris = useMemo(
+    () => susunBaris({ jenisList: jenis.data ?? [], deadlineList, hariIni, isArsip }),
+    [jenis.data, deadlineList, hariIni, isArsip],
+  );
+  const unggahan = useMemo(() => unggahanPerJenis(ringkasan.data), [ringkasan.data]);
+  const mintaBuka = useMemo(() => mintaPerJenis(isArsip ? null : minta.data), [minta.data, isArsip]);
+
+  // Tambah selalu ke semester yang bisa ditulis: alamat tambah bisa membawa semester arsip.
+  const semesterTulis = isArsip ? options.find((s) => s.is_aktif) : options.find((s) => s.id === semesterId);
+
+  const tutupDialog = () => {
+    if (!dialogRute) {
+      setDialog(null);
+      return;
+    }
+    const tujuan = rinci.data?.semester_ajaran_id ?? semesterId;
+    navigate(`${URL_HALAMAN}/deadline${tujuan ? `?semester=${tujuan}` : ""}`, { replace: true });
+  };
+
+  // Dari alamat dialog: beri waktu pemberitahuan terbaca sebelum kembali ke alamat daftar (halaman dipasang ulang).
+  const selesai = (pesan) => {
+    setDialog(null);
+    toast(pesan);
+    if (dialogRute) jedaRef.current = setTimeout(tutupDialog, JEDA_KEMBALI_MS);
+  };
+
+  const tersimpan = (judul) => ({ kode, tanggal, jam }) => {
+    const singkat = baris.find((b) => b.kode === kode)?.singkat ?? "Tenggat";
+    selesai({ judul, teks: `${singkat}: ${tglTampil(tanggal)}, ${jamTitik(jam)}.` });
+  };
+
+  const bukaTambah = (awal = {}) => setDialog({ mode: "tambah", ...awal });
+  const bukaBukaKunci = () =>
+    navigate(`${URL_HALAMAN}/perangkat-ajar/permintaan-buka-kunci?semester=${semesterId}`);
+
+  const gagal = [daftar, jenis].find((q) => q.isError);
+  // Luring: kueri ditahan tanpa galat, jangan terbaca sebagai "belum ada tenggat".
+  const luring = [daftar, jenis].some((q) => q.fetchStatus === "paused" && !q.data);
+  const siap = Boolean(semesterId && daftar.data && jenis.data);
+
+  const isi = () => {
+    if (semester.isError) {
+      return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => semester.refetch()} />;
+    }
+    if (gagal) {
+      return (
+        <KeadaanGagal
+          judul="Tenggat belum bisa dimuat"
+          pesan={pesanGalat(gagal.error, "Koneksi ke server terputus. Coba lagi beberapa saat.")}
+          onUlang={() => [daftar, jenis].forEach((q) => q.isError && q.refetch())}
+        />
+      );
+    }
+    if (luring) return <KeadaanGagal judul="Tenggat belum bisa dimuat" />;
+    if (!semester.isLoading && !semesterId) {
+      return (
+        <section className="kt">
+          <KeadaanKosong ikon="cal" judul="Belum ada semester ajaran" />
+        </section>
+      );
+    }
+    if (!siap) return <KeadaanMuat teks="Memuat tenggat" baris={5} />;
+    if (deadlineList.length === 0) {
+      return (
+        <section className="kt">
+          <KeadaanKosong
+            ikon="cal"
+            judul="Belum ada tenggat di semester ini"
+            teks="Tanpa tenggat, unggahan perangkat ajar tidak terkunci otomatis."
+          >
+            {!isArsip && (
+              <button type="button" className="dabt utama" onClick={() => bukaTambah()}>
+                <IkonWaka nama="tambah" s={16} w={2} />
+                Tambah tenggat
+              </button>
+            )}
+          </KeadaanKosong>
+        </section>
+      );
+    }
+    return (
+      <PapanTenggat
+        key={semesterId}
+        baris={baris}
+        hariIni={hariIni}
+        bacaSaja={isArsip}
+        unggahan={unggahan}
+        minta={mintaBuka}
+        onTambah={bukaTambah}
+        onUbah={(deadline) => setDialog({ mode: "ubah", id: deadline.id })}
+        onHapus={(deadline) => setDialog({ mode: "hapus", id: deadline.id })}
+        onBukaKunci={bukaBukaKunci}
+      />
+    );
+  };
+
+  const isiDialog = () => {
+    if (dialog?.mode === "tambah" && semesterTulis) {
+      return (
+        <DeadlinePerangkatAjarForm
+          semester={semesterTulis}
+          jenisAwal={dialog.jenis}
+          tanggalAwal={dialog.tanggal}
+          hariIni={hariIni}
+          sekarang={sekarangSekolah(zona)}
+          onTutup={tutupDialog}
+          onSelesai={tersimpan("Tenggat ditambahkan")}
+        />
+      );
+    }
+    if (dialog?.mode === "ubah") {
+      const dariAlamat = dialog.id === idRute;
+      const tenggat = dariAlamat ? rinci.data : deadlineList.find((d) => d.id === dialog.id);
+      return (
+        <DeadlinePerangkatAjarEditForm
+          key={tenggat?.id ?? "muat"}
+          deadline={tenggat}
+          isLoading={dariAlamat && rinci.isLoading}
+          galatMuat={dariAlamat && rinci.isError ? pesanGalat(rinci.error, "Tenggat belum bisa dimuat.") : ""}
+          hariIni={hariIni}
+          sekarang={sekarangSekolah(zona)}
+          onTutup={tutupDialog}
+          onSelesai={tersimpan("Tenggat diperbarui")}
+        />
+      );
+    }
+    const dihapus = dialog?.mode === "hapus" && deadlineList.find((d) => d.id === dialog.id);
+    if (!dihapus) return null;
+    const singkat = dihapus.jenis?.label_singkat || dihapus.jenis?.label;
+    return (
+      <DialogHapusTenggat
+        deadline={dihapus}
+        belum={unggahan.get(dihapus.jenis?.kode)?.belum}
+        onTutup={tutupDialog}
+        onSelesai={() => selesai({ judul: "Tenggat dihapus", teks: `${singkat} tidak terkunci otomatis lagi.` })}
+        onGagal={(pesan) => {
+          setDialog(null);
+          toast({ judul: "Tenggat belum terhapus", teks: pesan, jenis: "galat" });
+        }}
+      />
+    );
   };
 
   return (
-    <PageContainer title="Tenggat Perangkat Ajar" description="Pengaturan Tenggat Pengumpulan Perangkat Ajar">
-      <ParentCard title="Tenggat Pengumpulan Perangkat Ajar">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 2,
-            width: "100%",
-            mb: 3,
-          }}
-        >
-          <SearchButton
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari jenis / keterangan"
-          />
-          <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-            <PemilihSemester
-              options={semesterOptions}
-              value={semesterId}
-              onChange={setSemesterId}
-              isLoading={isSemesterLoading}
-            />
-            {!isArsip && (
-              <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
-                Tambah Tenggat
-              </AddButton>
-            )}
-          </Box>
-        </Box>
-
-        {isArsip ? (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            {PESAN_SEMESTER_ARSIP} Tenggat semester ini tidak bisa ditambah, diubah, atau dihapus.
-          </Alert>
-        ) : (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Setelah tenggat lewat, unggahan perangkat ajar untuk jenis tersebut otomatis terkunci.
-          </Typography>
-        )}
-
-        <DeadlinePerangkatAjarTable
-          deadlineList={deadlineTampil}
-          emptyMessage={search.trim() ? "Tidak ada tenggat yang cocok dengan pencarian" : undefined}
-          timezone={timezone}
-          handleEdit={handleEdit}
-          handleDelete={setHapusId}
-          bacaSaja={isArsip}
-          isLoading={isLoading || isSemesterLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+    <>
+      <KepalaHalaman judul="Tenggat Perangkat Ajar" sub={["Unggahan terkunci otomatis setelah tenggat lewat."]}>
+        <PemilihSemesterWaka
+          options={options}
+          value={semesterId}
+          onChange={setSemesterId}
+          isLoading={semester.isLoading}
         />
-      </ParentCard>
-
-      <Dialog open={Boolean(hapusId)} onClose={() => setHapusId(null)} maxWidth="sm" fullWidth>
-        <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 1 }}>
-            Yakin ingin menghapus tenggat ini?
-          </Typography>
-          <Typography variant="body2" align="center" color="text.secondary">
-            Tanpa tenggat, unggahan jenis perangkat ajar ini tidak akan terkunci otomatis.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
-          <Button sx={{ mr: 3 }} variant="outlined" color="secondary" onClick={() => setHapusId(null)}>
-            Batal
-          </Button>
-          <Button
-            sx={{ mr: 3, backgroundColor: "#F48C06", "&:hover": { backgroundColor: "#f7a944" } }}
-            variant="contained"
-            onClick={() => deleteMutation.mutate(hapusId)}
-            disabled={deleteMutation.isPending}
-          >
-            {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </PageContainer>
+        {!isArsip && semesterId && (
+          <button type="button" className="dabt utama" onClick={() => bukaTambah()}>
+            <IkonWaka nama="tambah" s={16} w={2} />
+            Tambah tenggat
+          </button>
+        )}
+      </KepalaHalaman>
+      {isArsip && <BannerArsip onBukaArsip={() => navigate(`${URL_HALAMAN}/arsip?semester=${semesterId}`)} />}
+      {isi()}
+      {isiDialog()}
+    </>
   );
 };
+
+IsiTenggat.propTypes = {
+  dialogRute: PropTypes.shape({ mode: PropTypes.oneOf(["tambah", "ubah"]).isRequired, id: PropTypes.string }),
+};
+
+export const HalamanTenggat = ({ title, dialogRute }) => (
+  <HalamanWaka judul={title} keterangan="Pengaturan Tenggat Pengumpulan Perangkat Ajar" kelas="wk-tenggat">
+    <IsiTenggat dialogRute={dialogRute} />
+  </HalamanWaka>
+);
+
+HalamanTenggat.propTypes = { title: PropTypes.string.isRequired, dialogRute: IsiTenggat.propTypes.dialogRute };
+
+const DeadlinePerangkatAjarList = () => <HalamanTenggat title="Tenggat Perangkat Ajar" />;
 
 export default DeadlinePerangkatAjarList;
