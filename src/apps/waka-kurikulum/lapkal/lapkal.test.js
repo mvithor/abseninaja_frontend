@@ -322,6 +322,73 @@ describe('halaman: keadaan', () => {
   });
 });
 
+describe('halaman: luring, halaman murid berikutnya, dan semester arsip', () => {
+  const siap = (lain = {}) => ({ pekan: () => ({ data: PEKAN }), ...lain });
+  const halamanSatu = (lain = {}) => ({ total: {}, peringatan: [], murid: { total_data: 40, data: [{ siswa_id: 1, nama: 'Ani' }] }, ...lain });
+  const murid = (h) => semua(h.r.render(), 'PanelMurid')[0].props.sumber;
+
+  it('pemeriksaan akses tertahan karena luring: pesan dengan coba lagi, bukan rangka terus', () => {
+    const h = pasang(siap());
+    let diulang = 0;
+    globalThis.__akses = { didukung: false, memeriksa: true, galat: false, luring: true, ulang: () => { diulang += 1; } };
+    const sumber = semua(h.r.render(), 'KartuKalender')[0].props.harian;
+    assert.equal(sumber.memuat, undefined);
+    assert.match(sumber.galat, /belum dapat diperiksa/);
+    sumber.onUlang();
+    assert.equal(diulang, 1);
+  });
+
+  it('daftar semester tertahan karena luring: diberi tahu', () => {
+    const h = pasang(siap(), { semester: { luring: true, semesterTerpilih: null } });
+    assert.equal(semua(h.r.render(), 'KeadaanGagal')[0].props.judul, 'Daftar semester belum dapat dimuat');
+  });
+
+  it('halaman murid berikutnya gagal: pesan dengan coba lagi, baris yang ada tetap', () => {
+    let diambil = 0;
+    const error = Object.assign(new Error('x'), { info: { jenis: 'jaringan', pesan: 'Sambungan terputus.', bisaCobaLagi: true } });
+    const h = pasang(siap({
+      murid: () => ({
+        data: { pages: [halamanSatu({ murid: { total_data: 40, data: Array.from({ length: 25 }, (_, i) => ({ siswa_id: i, nama: `Murid ${i}` })) } })] },
+        hasNextPage: true, isError: true, isFetchNextPageError: true, error, fetchNextPage: () => { diambil += 1; },
+      }),
+    }), { search: '?tab=kehadiran' });
+    semua(h.r.render(), 'KartuRincian')[0].props.onTab('murid');
+    const sumber = murid(h);
+    assert.equal(sumber.murid.length, 25);
+    assert.equal(sumber.galatLagi?.galat, 'Sambungan terputus.');
+    sumber.galatLagi.onUlang();
+    assert.equal(diambil, 1);
+
+    // Panel nyata: pesan tampil, tombol "murid berikutnya" diganti "Coba lagi".
+    const panel = semua(h.r.render(), 'PanelMurid')[0];
+    const d = renderDangkal(panel.type, panel.props);
+    const isi = () => semua(d.render(), 'Sumber')[0].props.children();
+    semua(isi(), 'Lagi')[0].props.onKlik();
+    assert.equal(semua(isi(), 'KeadaanGagal')[0].props.judul, 'Murid berikutnya belum bisa dimuat');
+    assert.deepEqual(semua(isi(), 'Lagi').map((e) => e.props.teks), ['Ringkas daftar']);
+  });
+
+  it('laporan murid tanpa angka: alasan dari server, bukan "tidak ada murid"', () => {
+    const h = pasang(siap({
+      murid: () => ({ data: { pages: [halamanSatu({ total: null, peringatan: ['SEMESTER_TANPA_TANGGAL'], murid: { total_data: 0, data: [] } })] } }),
+    }), { search: '?tab=kehadiran' });
+    semua(h.r.render(), 'KartuRincian')[0].props.onTab('murid');
+    const sumber = murid(h);
+    assert.equal(sumber.total, undefined);
+    assert.ok(sumber.kosong);
+  });
+
+  it('semester arsip tanpa angka tetap diberi banner baca saja; semester yang belum mulai tidak', () => {
+    const arsip = { semester: { semesterId: 4, semesterTerpilih: { id: 4, is_aktif: false } } };
+    const banner = (lain) => semua(
+      pasang({ pekan: () => ({ data: { ...PEKAN, total: null, peringatan: ['SEMESTER_TANPA_TANGGAL'], ...lain } }) }, arsip).r.render(),
+      'BannerArsip',
+    );
+    assert.equal(banner({})[0]?.props.teks, 'Semester arsip. Laporan hanya untuk dibaca.');
+    assert.equal(banner({ belum_mulai: true }).length, 0);
+  });
+});
+
 describe('aturan', () => {
   const status = (tambahan) => ({ sifat: 'MASUK_KBM', sumber: 'POLA_MINGGUAN', pola: 'BELAJAR', judul: null, agenda_ids: [], ...tambahan });
 

@@ -17,7 +17,7 @@ const IKON = { D: 'check', M: 'jam', R: 'revisi', U: 'unggah' };
 const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
   const [mengunduh, setMengunduh] = useState(null);
   const [galatUnduh, setGalatUnduh] = useState('');
-  const { data: riwayat, isLoading, isError, refetch } = useQuery({
+  const { data: riwayat, isLoading, isError, refetch, fetchStatus } = useQuery({
     queryKey: ['perangkat-ajar-riwayat', WAKA_API, dokumenId],
     queryFn: async () => {
       const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/dokumen/${dokumenId}/riwayat`);
@@ -48,7 +48,7 @@ const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
         <span className="vh" role="status">Memuat riwayat</span>
       </div>
     );
-  } else if (isError) {
+  } else if (isError || (fetchStatus === 'paused' && !riwayat)) {
     isi = <KeadaanGagal judul="Riwayat gagal dimuat" pesan="Silakan coba lagi." onUlang={() => refetch()} />;
   } else if (peristiwa.length === 0) {
     isi = <KeadaanKosong judul="Belum ada versi yang diunggah" ikon="buku" />;

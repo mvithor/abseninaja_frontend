@@ -1,5 +1,4 @@
 /* Laporan Kalender Waka (awalan lk-), disalin dari rancangan dasbor-waka-kurikulum.html, dibatasi ke .wk. */
-@media (min-width:721px){.wk.wk-lapkal .kepala{align-items:center}}
 .wk .lk-kon{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:24px}
 .wk .lk-tk{display:flex;flex-direction:column;gap:8px}
 .wk .lk-tk>span{font:600 12px/1.4 'Open Sans',sans-serif;color:var(--t7)}

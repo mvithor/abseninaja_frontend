@@ -1,6 +1,6 @@
 // Pop up dokumen arsip (.dlg.wval.ar-dlg): pratinjau PDF, rincian, unduhan, dan riwayat versi. Galat unduhan tampil di
 // dalam pop up karena toast disembunyikan selama ada dialog.
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Dialog } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -22,7 +22,7 @@ const LAYAR_PENUH = '@media (max-width:900px)';
 const IKON_RIWAYAT = Object.freeze({ D: 'check', M: 'jam', R: 'revisi', U: 'unggah' });
 
 const Riwayat = ({ dokumen, zona, onUnduhVersi, sibuk }) => {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch, fetchStatus } = useQuery({
     queryKey: ['perangkat-ajar-riwayat', WAKA_API, dokumen.dokumen_id],
     queryFn: async () => {
       const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/dokumen/${dokumen.dokumen_id}/riwayat`);
@@ -38,7 +38,8 @@ const Riwayat = ({ dokumen, zona, onUnduhVersi, sibuk }) => {
       </div>
     );
   }
-  if (isError) return <KeadaanGagal judul="Riwayat gagal dimuat" onUlang={() => refetch()} />;
+  // Luring: kueri ditahan tanpa galat, jangan terbaca sebagai "belum ada versi".
+  if (isError || (fetchStatus === 'paused' && !data)) return <KeadaanGagal judul="Riwayat gagal dimuat" onUlang={() => refetch()} />;
   const peristiwa = peristiwaRiwayat(data ?? [], dokumen.guru?.nama, zona);
   if (peristiwa.length === 0) return <p className="wte-m">Belum ada versi yang diunggah</p>;
   const banyakVersi = (data?.length ?? 0) > 1;
@@ -98,7 +99,12 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
   const namaFile = d.file?.nama;
   const tanggal = tanggalDokumen(d, zona);
 
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu unduhan.
+  const mengunduhRef = useRef(false);
+
   const unduh = async (url, cadangan) => {
+    if (mengunduhRef.current) return;
+    mengunduhRef.current = true;
     setSedang(true);
     setGalat('');
     try {
@@ -106,6 +112,7 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
     } catch (err) {
       setGalat(await pesanGalatFile(err, 'File gagal diunduh. Silakan coba lagi.'));
     } finally {
+      mengunduhRef.current = false;
       setSedang(false);
     }
   };
@@ -179,7 +186,7 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
           </section>
           <div className="wsd-f">
             {galat && <p className="ar-galat" role="alert">{galat}</p>}
-            <button type="button" className="dabt lunak ar-tutup" onClick={onTutup}>Tutup</button>
+            <button type="button" className="dabt lunak wk-tutup" onClick={onTutup}>Tutup</button>
             <button type="button" className="dabt utama" disabled={sedang} onClick={() => unduh(urlFile, namaFile)}>
               <IkonWaka nama="unduh" />
               {sedang ? 'Mengunduh...' : 'Unduh PDF'}

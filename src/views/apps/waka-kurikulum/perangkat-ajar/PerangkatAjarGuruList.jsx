@@ -24,9 +24,12 @@ import {
 import { labelSemester, useSemesterTerpilih } from "src/components/perangkat-ajar/useSemesterTerpilih";
 import { useJenisPerangkat } from "src/components/perangkat-ajar/useJenisPerangkat";
 import { isIdAngka, pesanGalat, WAKA_API } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import Dropdown from "src/apps/admin-sekolah/dasbor/umum/Dropdown";
+import { PONSEL } from "src/apps/admin-sekolah/dasbor/umum/layar";
 import axiosInstance from "src/utils/axiosInstance";
-import "src/apps/waka-kurikulum/perangkat-ajar/List/kepalaGuru.css";
 import "src/apps/waka-kurikulum/perangkat-ajar/List/daftarGuru.css";
+
+const gayaUrut = (t) => ({ "&:hover": { background: t.admin.warna.kertas }, [PONSEL]: { minHeight: 44 } });
 
 // Seluruh guru diambil sekali (tanpa `limit`): saringan, hitungan, dan urutan dikerjakan di sini.
 const fetchPerangkatAjarGuru = async (semesterId) => {
@@ -40,7 +43,14 @@ const PerangkatAjarGuruList = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [cari, setCari] = useState("");
-  const [saringan, setSaringan] = useState(() => saringanDariStatus(searchParams.get("status")));
+  const statusAlamat = searchParams.get("status");
+  const [saringan, setSaringan] = useState(() => saringanDariStatus(statusAlamat));
+  // Alamat berganti saat halaman sudah terpasang (mis. dari menu atau tombol kembali): saringan ikut.
+  const [statusTerpasang, setStatusTerpasang] = useState(statusAlamat);
+  if (statusTerpasang !== statusAlamat) {
+    setStatusTerpasang(statusAlamat);
+    setSaringan(saringanDariStatus(statusAlamat));
+  }
   const [urutan, setUrutan] = useState("rendah");
   const kodeJenis = searchParams.get("jenis") || "";
 
@@ -51,15 +61,20 @@ const PerangkatAjarGuruList = () => {
     isArsip,
     setSemesterId,
     isLoading: isSemesterLoading,
+    isError: isSemesterError,
+    luring: semesterLuring,
+    refetch: muatSemester,
   } = useSemesterTerpilih(WAKA_API);
   const { data: jenisList = [] } = useJenisPerangkat(WAKA_API);
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch, fetchStatus } = useQuery({
     queryKey: ["waka-perangkat-guru-list", { semesterId }],
     queryFn: () => fetchPerangkatAjarGuru(semesterId),
     enabled: !!semesterId,
     refetchOnWindowFocus: false,
   });
+  // Luring: kueri ditahan tanpa galat, jangan terbaca sebagai "belum ada penugasan".
+  const luring = fetchStatus === "paused" && !data;
 
   const semua = useMemo(() => (data || []).map(siapkanGuru), [data]);
   const petaJenis = useMemo(() => new Map(jenisList.map((j) => [j.kode, j])), [jenisList]);
@@ -106,13 +121,16 @@ const PerangkatAjarGuruList = () => {
   const isi = () => {
     if (isSemesterLoading || isLoading) return <RangkaHalaman teks="Memuat daftar guru" />;
     if (!semesterId) {
+      if (isSemesterError || semesterLuring) {
+        return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => muatSemester()} />;
+      }
       return (
         <section className="kt">
           <KeadaanKosong judul="Belum ada semester ajaran" ikon="buku" />
         </section>
       );
     }
-    if (isError && !data) {
+    if ((isError || luring) && !data) {
       return (
         <KeadaanGagal
           judul="Ringkasan perangkat ajar belum bisa dimuat"
@@ -143,15 +161,18 @@ const PerangkatAjarGuruList = () => {
             </div>
             <div className="walat">
               <KolomCari nilai={cari} onUbah={setCari} petunjuk="Cari nama guru, NIP, atau mapel" label="Cari guru" />
-              <label className="wurut">
-                <span className="vh">Urutkan</span>
-                <select value={urutan} onChange={(e) => setUrutan(e.target.value)} aria-label="Urutkan daftar">
-                  {URUTAN.map((o) => (
-                    <option key={o.nilai} value={o.nilai}>{o.label}</option>
-                  ))}
-                </select>
-                <IkonWaka nama="chev" />
-              </label>
+              <div className="wurut">
+                <Dropdown
+                  id="waka-urut"
+                  label="Urutkan daftar"
+                  teks={URUTAN.find((o) => o.nilai === urutan)?.label}
+                  opsi={URUTAN.map((o) => ({ nilai: o.nilai, teks: o.label, dipilih: o.nilai === urutan }))}
+                  onPilih={setUrutan}
+                  abaikanPilihUlang
+                  sxTombol={gayaUrut}
+                  tinggiOpsi={44}
+                />
+              </div>
             </div>
             <div className="wchips" role="group" aria-label="Saring guru">
               {SARINGAN.map((s) => (

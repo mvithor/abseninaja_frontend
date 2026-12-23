@@ -21,5 +21,3 @@
 .wk .wte-fn>span{display:flex;flex-direction:column;min-width:0}
 .wk .wte-fn b{font:600 13px/1.5 'Open Sans',sans-serif;overflow-wrap:anywhere}
 .wk .wte-fn small{font-size:12px;color:var(--t5)}
-.wk .dabt.lunak.wk-tutup{border:1px solid var(--gr);background:var(--kp)}
-.wk .dabt.lunak.wk-tutup:hover{background:var(--kb)}

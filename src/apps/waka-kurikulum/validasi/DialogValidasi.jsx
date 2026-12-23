@@ -16,7 +16,7 @@ import { LATAR_GELAP_DIALOG, BAYANGAN_MENU } from '../../../theme/admin/token.js
 import { VARIABEL } from '../../kepala-sekolah/desain/variabel.js';
 import IkonWaka from '../tampilan/IkonWaka.jsx';
 import LabelStatus from '../tampilan/LabelStatus.jsx';
-import { Rangka } from '../tampilan/Keadaan.jsx';
+import { KeadaanGagal, Rangka } from '../tampilan/Keadaan.jsx';
 import { rupaStatus } from '../tampilan/statusWaka.js';
 import { ambilDetailGuru, KUNCI_DETAIL_GURU } from '../perangkat-ajar/Detail/ambilDetailGuru.js';
 import { cariDokumen } from '../perangkat-ajar/Detail/detailGuru.js';
@@ -68,7 +68,8 @@ const Lembar = ({ dokumen, judul }) => {
 Lembar.propTypes = { dokumen: PropTypes.object.isRequired, judul: PropTypes.string.isRequired };
 
 const DialogValidasi = ({
-  guruId, dokumenId, semesterId, isArsip, memuatSemester = false, urlKembali, onTutup, onSelesai,
+  guruId, dokumenId, semesterId, isArsip, memuatSemester = false, semesterGagal = false, onUlangSemester, urlKembali,
+  onTutup, onSelesai,
 }) => {
   const idJudul = useId();
   const timezone = useSchoolTimezone();
@@ -78,12 +79,14 @@ const DialogValidasi = ({
   const idValid = isIdAngka(guruId);
   const diRute = Boolean(urlKembali);
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, refetch, fetchStatus } = useQuery({
     queryKey: [KUNCI_DETAIL_GURU, guruId, semesterId],
     queryFn: () => ambilDetailGuru(guruId, semesterId),
     enabled: idValid && Boolean(semesterId),
     refetchOnWindowFocus: false,
   });
+  // Gagal memuat (atau ditahan karena luring) bukan berarti dokumennya tidak ada.
+  const gagalMuat = idValid && (isError || fetchStatus === 'paused') && !data;
 
   const temuan = cariDokumen(data, dokumenId);
   const dokumen = temuan?.dokumen;
@@ -158,8 +161,14 @@ const DialogValidasi = ({
 
   let pesan = null;
   if (!idValid) pesan = 'Alamat halaman tidak valid.';
-  else if (isError && !data) pesan = pesanGalat(error, 'Data dokumen gagal dimuat.');
   else if (!dokumen) pesan = 'Dokumen tidak ditemukan pada semester ini.';
+
+  let gagal = null;
+  if (idValid && semesterGagal) {
+    gagal = { judul: 'Daftar semester belum bisa dimuat', onUlang: () => onUlangSemester?.() };
+  } else if (gagalMuat) {
+    gagal = { judul: 'Data dokumen belum bisa dimuat', pesan: pesanGalat(error, undefined), onUlang: () => refetch() };
+  }
 
   let isi;
   if (memuat) {
@@ -168,6 +177,13 @@ const DialogValidasi = ({
         <Rangka tinggi={240} />
         <Rangka />
         <span className="vh" role="status">Memuat dokumen</span>
+      </div>
+    );
+  } else if (gagal) {
+    isi = (
+      <div className="wval-k">
+        <KeadaanGagal {...gagal} />
+        {keDetail}
       </div>
     );
   } else if (pesan) {
@@ -237,6 +253,8 @@ DialogValidasi.propTypes = {
   semesterId: PropTypes.string,
   isArsip: PropTypes.bool.isRequired,
   memuatSemester: PropTypes.bool,
+  semesterGagal: PropTypes.bool,
+  onUlangSemester: PropTypes.func,
   // Terisi = dipakai sebagai halaman rute: keberhasilan ditampilkan di tempat dan tab asal dikabari.
   urlKembali: PropTypes.string,
   onTutup: PropTypes.func.isRequired,

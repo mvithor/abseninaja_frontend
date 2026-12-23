@@ -32,6 +32,8 @@ const DeadlinePerangkatAjarEditForm = ({
   const jamDeadline = useMemo(() => hmKeTanggal(jam), [jam]);
 
   const mutation = useMutation({
+    // Tanpa jaringan permintaan gagal dengan pesan, tidak ditunda lalu terkirim sendiri nanti.
+    networkMode: 'always',
     mutationFn: async (badan) => axiosInstance.patch(`${WAKA_API}/perangkat-ajar/deadline/${deadline.id}`, badan),
     onSuccess: (_res, badan) => {
       segarkanTenggat(queryClient);

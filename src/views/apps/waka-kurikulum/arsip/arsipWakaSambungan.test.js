@@ -6,13 +6,16 @@ import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../
 
 let m;
 before(async () => {
-  m = await muatModulUji({ halaman: 'src/views/apps/waka-kurikulum/arsip/ArsipPerangkatAjarList.jsx' }, {
+  m = await muatModulUji({
+    halaman: 'src/views/apps/waka-kurikulum/arsip/ArsipPerangkatAjarList.jsx',
+    dialog: 'src/apps/waka-kurikulum/arsip/DialogDokumen.jsx',
+  }, {
     tiruan: {
       'useSemesterTerpilih$': 'export const useSemesterTerpilih = () => globalThis.__uji.semester; export const labelSemester = (s) => s.label;',
       'useJenisPerangkat$': 'export const useJenisPerangkat = () => ({ data: globalThis.__uji.jenis });',
       'useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
       'konteksToast$': 'export const useToast = () => (t) => globalThis.__uji.toast.push(t);',
-      'perangkatAjarApi$': 'export const unduhFile = async (url, nama) => { globalThis.__uji.unduh.push([url, nama]); if (globalThis.__uji.gagal) throw new Error("x"); }; export const pesanGalatFile = async (_e, f) => f; export const ambilPdfUntukPratinjau = async () => ({});',
+      'perangkatAjarApi(\\.js)?$':'export const unduhFile = async (url, nama) => { globalThis.__uji.unduh.push([url, nama]); if (globalThis.__uji.gagal) throw new Error("x"); }; export const pesanGalatFile = async (_e, f) => f; export const ambilPdfUntukPratinjau = async () => ({});',
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: async (url, opsi) => { globalThis.__uji.panggil.push([url, opsi?.params]); return { data: { data: [], meta: {} } }; } };',
     },
   });
@@ -28,15 +31,17 @@ const LIST = [dok('a'), dok('b', { status: 'menunggu_validasi' })];
 const dibuka = [];
 after(() => dibuka.forEach((d) => d.bongkar()));
 
-function render(list = LIST) {
+function render(list = LIST, { semester = {}, hasil = {} } = {}) {
   const kueri = [];
   globalThis.__uji = {
-    semester: { options: [smt('s-1', 'Ganjil 2025/2026', true), smt('s-0', 'Genap 2025/2026')], semesterId: 's-1', isLoading: false, isError: false },
+    semester: {
+      options: [smt('s-1', 'Ganjil 2025/2026', true), smt('s-0', 'Genap 2025/2026')], semesterId: 's-1', isLoading: false, isError: false, ...semester,
+    },
     jenis: [{ kode: 'modul_ajar', label: 'Modul Ajar' }],
     toast: [], unduh: [], panggil: [],
     useQuery: (opsi) => {
       kueri.push(opsi);
-      return { data: { list, ringkasan: null }, isLoading: false, isError: false, isPlaceholderData: false };
+      return { data: { list, ringkasan: null }, isLoading: false, isError: false, isPlaceholderData: false, ...hasil };
     },
   };
   const luar = m.halaman.default();
@@ -95,6 +100,54 @@ describe('Arsip Waka', () => {
     globalThis.__uji.gagal = true;
     await r.jalankan('xlsx');
     assert.deepEqual(globalThis.__uji.toast, [{ judul: 'Ekspor gagal', teks: 'Silakan coba lagi.', jenis: 'galat' }]);
+  });
+
+  it('luring: kartu gagal, bukan arsip kosong atau hasil saringan lama', () => {
+    for (const hasil of [{ data: undefined, fetchStatus: 'paused' }, { fetchStatus: 'paused', isPlaceholderData: true }]) {
+      const r = render(LIST, { hasil });
+      assert.equal(cariNama(r.pohon(), 'KeadaanGagal')?.props.judul, 'Arsip belum bisa dimuat');
+      assert.equal(cariNama(r.pohon(), 'KeadaanKosong'), null);
+      assert.equal(r.semua('DaftarFolder').length, 0);
+    }
+  });
+
+  it('daftar semester tertahan karena luring: kartu gagal dengan coba lagi', () => {
+    let diulang = 0;
+    const r = render(LIST, { semester: { options: [], semesterId: null, luring: true, refetch: () => { diulang += 1; } } });
+    const gagal = cariNama(r.pohon(), 'KeadaanGagal');
+    assert.equal(gagal?.props.judul, 'Daftar semester belum bisa dimuat');
+    gagal.props.onUlang();
+    assert.equal(diulang, 1);
+  });
+
+  it('klik ganda unduhan sebelum render ulang hanya satu unduhan', async () => {
+    const r = render();
+    const jalankan = r.menu().butir.find((b) => b.kunci === 'xlsx').jalankan;
+    await Promise.all([jalankan(), jalankan()]);
+    assert.equal(globalThis.__uji.unduh.length, 1);
+    await jalankan();
+    assert.equal(globalThis.__uji.unduh.length, 2);
+  });
+
+  it('pop up dokumen: unduhan ganda dicegah, dan riwayat yang tertahan karena luring tidak disebut kosong', async () => {
+    render();
+    let diulang = 0;
+    globalThis.__uji.useQuery = () => ({
+      data: undefined, isLoading: false, isError: false, fetchStatus: 'paused', refetch: () => { diulang += 1; },
+    });
+    let pohon;
+    const d = renderDangkal(() => { pohon = m.dialog.default({ dokumen: LIST[0], zona: 'Asia/Jakarta', onTutup: () => {} }); return pohon; });
+    dibuka.push(d);
+    const unduhPdf = cariSemua(pohon, (e) => e.type === 'button' && teksPohon(e).includes('Unduh PDF'))[0].props.onClick;
+    await Promise.all([unduhPdf(), unduhPdf()]);
+    assert.equal(globalThis.__uji.unduh.length, 1);
+
+    const riwayat = cariNama(pohon, 'Riwayat');
+    let isi;
+    renderDangkal(() => { isi = riwayat.type(riwayat.props); return isi; });
+    assert.equal(cariNama(isi, 'KeadaanGagal')?.props.judul ?? isi.props.judul, 'Riwayat gagal dimuat');
+    (cariNama(isi, 'KeadaanGagal') ?? isi).props.onUlang();
+    assert.equal(diulang, 1);
   });
 
   it('tanpa dokumen semua unduhan mati dan keadaan kosong tampil', () => {

@@ -8,6 +8,7 @@
 .wk .wval-b{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,28vw,420px);grid-template-rows:minmax(0,1fr);gap:28px;padding:0 28px 28px}
 .wk .wval-k{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:0 28px 28px}
 .wk .wval-k.wskl{align-items:stretch}
+.wk .wval-k>.err{align-self:stretch}
 .wk .wpv{display:flex;flex-direction:column;min-height:0;border-radius:12px;overflow:hidden;background:var(--t9);color:var(--kp)}
 .wk .wpv-t{display:flex;align-items:center;gap:16px;min-height:52px;padding:4px 8px 4px 16px;font-size:13px}
 .wk .wpv-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -28,14 +29,11 @@
 .wk .wct{display:flex;flex-direction:column;gap:8px}
 .wk .wct label,.wk .wct b{font:600 14px 'Open Sans',sans-serif}
 .wk .wct .txa{min-height:96px}
-.wk .wct .txa:not(:focus):not([aria-invalid=true]){border-color:var(--gr)}
 .wk .wct small{font-size:12px;color:var(--t5)}
 .wk .wct .wcat{margin:0;font-size:14px;white-space:pre-line}
 .wk .wct .werr:empty{display:none}
 .wk .wsd-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;position:sticky;bottom:0;margin-top:auto;padding-top:12px;background:var(--kp)}
 .wk .wsd-f .dabt{margin:0;min-width:0}
-.wk .dabt.lunak.wk-tutup{border:1px solid var(--gr);background:var(--kp)}
-.wk .dabt.lunak.wk-tutup:hover{background:var(--kb)}
 @media (max-width:900px){
  .wk .wval-b{display:block;overflow:auto;padding:0 18px}
  .wk .wpv{height:340px;margin-bottom:24px}

@@ -11,7 +11,9 @@ import { WAKA_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 const ValidasiPerangkatAjar = () => {
   const { guruId, dokumenId } = useParams();
   const navigate = useNavigate();
-  const { semesterId, isArsip, isLoading: isSemesterLoading } = useSemesterTerpilih(WAKA_API);
+  const {
+    semesterId, isArsip, isLoading: isSemesterLoading, isError: isSemesterError, luring: semesterLuring, refetch: muatSemester,
+  } = useSemesterTerpilih(WAKA_API);
   const kembali = urlDetailGuru(guruId, semesterId);
 
   // Tab ini dibuka lewat window.open, jadi biasanya bisa ditutup oleh skrip. Bila tidak (mis. dibuka
@@ -30,6 +32,8 @@ const ValidasiPerangkatAjar = () => {
         semesterId={semesterId}
         isArsip={isArsip}
         memuatSemester={isSemesterLoading}
+        semesterGagal={!semesterId && Boolean(isSemesterError || semesterLuring)}
+        onUlangSemester={muatSemester}
         urlKembali={kembali}
         onTutup={tutupTab}
       />

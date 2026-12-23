@@ -179,6 +179,14 @@ describe('halaman daftar', () => {
     assert.equal(diulang, 1);
   });
 
+  it('daftar semester tertahan karena luring: galat dengan Coba lagi', () => {
+    let diulang = 0;
+    const r = halaman({ semester: { luring: true, semesterId: null, options: [], refetch: () => { diulang += 1; } } });
+    assert.equal(r.daftar(), undefined);
+    r.gagal().onUlang();
+    assert.equal(diulang, 1);
+  });
+
   it('semester arsip: tidak ada tombol setujui, tolak tetap bisa', () => {
     const r = halaman({ data: { list: [butir(1)], total: 1 }, semester: { isArsip: true } });
     assert.equal(r.daftar().bisaSetujui, false);
@@ -421,6 +429,17 @@ describe('buka kunci manual sesudah dialog batas dibagi', () => {
     komponen(pohon(), 'DialogBatasBukaKunci')[0].props.onKirim(BADAN);
     await tunggu();
     assert.deepEqual(kiriman, [['/api/v1/waka-kurikulum/perangkat-ajar/dokumen/d-9/buka-kunci', BADAN]]);
+  });
+
+  it('luring tidak menunda kiriman', () => {
+    pasangManual();
+    let opsi;
+    globalThis.__uji.useMutation = (o) => { opsi = o; return { isPending: false, mutate: () => {} }; };
+    renderDangkal(() => m.manual.default({
+      target: { guru: { nama: 'G' }, penugasan: {}, dokumen: { id: 'd-9', jenis: {} } },
+      timezone: 'Asia/Jakarta', onClose: () => {}, onSuccess: () => {},
+    }));
+    assert.equal(opsi.networkMode, 'always');
   });
 });
 

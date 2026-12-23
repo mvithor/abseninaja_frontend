@@ -31,7 +31,6 @@ import {
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
 import axiosInstance from "src/utils/axiosInstance";
-import "src/apps/waka-kurikulum/perangkat-ajar/List/kepalaGuru.css";
 import "src/apps/waka-kurikulum/perangkat-ajar/Detail/detailGuru.css";
 
 const judulDokumen = (penugasan, dok) => `${dok.jenis?.label || "Dokumen"} · ${labelPenugasan(penugasan)}`;
@@ -63,18 +62,22 @@ const IsiDetailGuru = () => {
     setSemesterId,
     isArsip,
     isLoading: isSemesterLoading,
+    isError: isSemesterError,
+    luring: semesterLuring,
+    refetch: muatSemester,
   } = useSemesterTerpilih(WAKA_API);
 
   useEffect(() => {
     if (!safeId) navigate("/dashboard/waka-kurikulum/perangkat-ajar");
   }, [safeId, navigate]);
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch, fetchStatus } = useQuery({
     queryKey: [KUNCI_DETAIL_GURU, safeId, semesterId],
     queryFn: () => ambilDetailGuru(safeId, semesterId),
     enabled: !!safeId && !!semesterId,
     refetchOnWindowFocus: false,
   });
+  const luring = fetchStatus === "paused" && !data;
 
   const penugasanList = useMemo(() => data?.penugasan || [], [data]);
   // Pilihan yang tidak ada lagi (mis. ganti semester) kembali ke semua penugasan.
@@ -119,11 +122,16 @@ const IsiDetailGuru = () => {
     toast({ judul: "Akses unggah dibuka", teks: pesan });
   };
 
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu permintaan.
+  const mengunciRef = useRef(false);
   const kunciKembaliMutation = useMutation({
+    // Tanpa jaringan permintaan tetap gagal dengan pesan, tidak ditunda lalu terkirim sendiri nanti.
+    networkMode: "always",
     mutationFn: async (dokumenId) => {
       const res = await axiosInstance.delete(`${WAKA_API}/perangkat-ajar/dokumen/${dokumenId}/buka-kunci`);
       return res.data;
     },
+    onSettled: () => { mengunciRef.current = false; },
     onSuccess: (res) => {
       setKunciKembali(null);
       queryClient.invalidateQueries({ queryKey: [KUNCI_DETAIL_GURU] });
@@ -137,6 +145,14 @@ const IsiDetailGuru = () => {
       toast({ judul: "Gagal mengunci kembali", teks: pesanGalat(err, "Terjadi kesalahan saat mengunci kembali"), jenis: "galat" });
     },
   });
+
+  const sedangMengunci = kunciKembaliMutation.isPending;
+  const tutupKunci = () => setKunciKembali(null);
+  const kunciDokumen = () => {
+    if (!kunciKembali || mengunciRef.current) return;
+    mengunciRef.current = true;
+    kunciKembaliMutation.mutate(kunciKembali.dokumen.id);
+  };
 
   const kembali = () => {
     const query = semesterId ? `?semester=${semesterId}` : "";
@@ -199,13 +215,16 @@ const IsiDetailGuru = () => {
   const isi = () => {
     if (isLoading || isSemesterLoading) return <RangkaHalaman teks="Memuat perangkat ajar guru" />;
     if (!semesterId) {
+      if (isSemesterError || semesterLuring) {
+        return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => muatSemester()} />;
+      }
       return (
         <section className="kt">
           <KeadaanKosong judul="Belum ada semester ajaran" ikon="buku" />
         </section>
       );
     }
-    const galat = isError && (
+    const galat = (isError || luring) && (
       <KeadaanGagal
         judul="Ringkasan perangkat ajar belum bisa dimuat"
         pesan={pesanGalat(error, undefined)}
@@ -292,7 +311,7 @@ const IsiDetailGuru = () => {
         />
       )}
 
-      <Dialog open={Boolean(kunciKembali)} onClose={() => setKunciKembali(null)} maxWidth="sm" fullWidth>
+      <Dialog open={Boolean(kunciKembali)} onClose={sedangMengunci ? undefined : tutupKunci} maxWidth="sm" fullWidth>
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 1 }}>
             Kunci kembali akses unggah?
@@ -303,16 +322,16 @@ const IsiDetailGuru = () => {
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
-          <Button sx={{ mr: 3 }} variant="outlined" color="secondary" onClick={() => setKunciKembali(null)}>
+          <Button sx={{ mr: 3 }} variant="outlined" color="secondary" onClick={tutupKunci} disabled={sedangMengunci}>
             Batal
           </Button>
           <Button
             sx={{ mr: 3, backgroundColor: "#F48C06", "&:hover": { backgroundColor: "#f7a944" } }}
             variant="contained"
-            onClick={() => kunciKembaliMutation.mutate(kunciKembali.dokumen.id)}
-            disabled={kunciKembaliMutation.isPending}
+            onClick={kunciDokumen}
+            disabled={sedangMengunci}
           >
-            {kunciKembaliMutation.isPending ? "Memproses..." : "Kunci Kembali"}
+            {sedangMengunci ? "Memproses..." : "Kunci Kembali"}
           </Button>
         </DialogActions>
       </Dialog>

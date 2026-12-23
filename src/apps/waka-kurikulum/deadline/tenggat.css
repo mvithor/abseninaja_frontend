@@ -24,9 +24,9 @@
 .wk .tg-h[aria-pressed=true]{border-color:var(--m500);box-shadow:0 0 0 2px var(--m500)}
 .wk .tg-cp{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:100%}
 .wk .tg-cp em{max-width:100%;padding:1px 6px;border-radius:var(--r-tag);font:600 11px/1.5 'Open Sans',sans-serif;font-style:normal;overflow:hidden;text-overflow:ellipsis}
-.wk .tg-h.sK .tg-cp em{background:var(--kb);color:var(--t7);box-shadow:inset 0 0 0 1px var(--gr)}
-.wk .tg-h.sS .tg-cp em{background:var(--terlambat-l);color:var(--terlambat-t)}
-.wk .tg-h.sJ .tg-cp em{background:var(--sakit-l);color:var(--sakit-t)}
+.wk .tg-cp em.sK{background:var(--kb);color:var(--t7);box-shadow:inset 0 0 0 1px var(--gr)}
+.wk .tg-cp em.sS{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .tg-cp em.sJ{background:var(--sakit-l);color:var(--sakit-t)}
 .wk .tg-leg{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;font-size:12.5px;color:var(--t5)}
 .wk .tg-leg span{display:inline-flex;align-items:center;gap:6px}
 .wk .tg-leg span::before{content:'';width:12px;height:12px;border-radius:3px}
@@ -81,30 +81,24 @@
  .wk .tg-grid{gap:3px}
  .wk .tg-h{min-height:52px;padding:4px 0;gap:3px}
  .wk .tg-cp em{width:8px;height:8px;padding:0;overflow:hidden;text-indent:-99px;border-radius:50%}
- .wk .tg-h.sK .tg-cp em{background:var(--t4)}
- .wk .tg-h.sS .tg-cp em{background:var(--terlambat-t)}
- .wk .tg-h.sJ .tg-cp em{background:var(--sakit-t)}
+ .wk .tg-cp em.sK{background:var(--t4)}
+ .wk .tg-cp em.sS{background:var(--terlambat-t)}
+ .wk .tg-cp em.sJ{background:var(--sakit-t)}
  .wk .tg-br,.wk .tg-sm li.tg-br{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px 14px;padding:14px 4px}
  .wk .tg-bt{align-self:start}
  .wk .tg-br>.tg-st,.wk .tg-br .dabt{grid-column:2;justify-self:start}
 }
 
-/* dialog; Batal berbingkai, bukan lunak */
-.wk .dabt.lunak[data-tutup]{border:1px solid var(--gr);background:var(--kp)}
-.wk .dabt.lunak[data-tutup]:hover{background:var(--kb)}
+/* dialog */
 .wk .tg-form{display:flex;flex-direction:column;gap:24px}
 .wk .tg-ut.pilih .MuiInputBase-root{margin-top:6px;background:var(--kp);font-weight:600}
 .wk .tg-ganti{margin:0;font-size:12.5px;color:var(--terlambat-t)}
 .wk.wk-tg .inp{min-width:0;font-size:14px}
 .wk.wk-tg .txa{min-height:68px}
-/* rancangan menimpa bingkai textarea dengan warna garis */
-.wk.wk-tg .txa:not(:focus),.wk.wk-bk .txa:not(:focus){border-color:var(--gr);line-height:1.6}
 /* isian tanggal dan jam baku dibuat serupa .inp; border-box membuat isian MUI menyusut */
 .wk .wk-isian .MuiInputBase-root{height:44px;border-radius:var(--r-btn);font-size:14px}
 .wk .wk-isian input{box-sizing:content-box}
 
-/* kepala halaman rancangan (.wkp) rata tengah */
-@media (min-width:721px){.wk-tenggat.wk .kepala{align-items:center}}
 @media (max-width:720px){
  .wk-tenggat.wk .wk-kanan .dabt{flex:1 1 100%}
  .wk.wk-tg .inp,.wk .wk-isian .MuiInputBase-root{font-size:16px}

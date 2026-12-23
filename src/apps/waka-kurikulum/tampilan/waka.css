@@ -23,7 +23,8 @@
 /* kepala halaman */
 .wk h1.ju{margin:0;font:600 26px/1.25 'Poppins',sans-serif}
 .wk h1.ju:focus{outline:none}
-.wk .kepala{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+/* rata tengah di layar lebar, rata kiri dan bertumpuk di ponsel */
+.wk .kepala{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
 .wk .sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;color:var(--t5);font-size:15px;margin-top:6px}
 .wk .wk-kanan{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .wk .wsm{flex:0 0 256px;width:256px}
@@ -36,6 +37,8 @@
  .wk h1.ju{font-size:20px;line-height:1.3}
  .wk .sub{font-size:14px}
  .wk .kepala{flex-direction:column;align-items:stretch;gap:14px}
+ .wk .kepala .sub{flex-direction:column;align-items:flex-start;gap:2px}
+ .wk .kepala .sub span[aria-hidden=true]{display:none}
  .wk .wsm{flex:none;width:100%}
 }
 
@@ -83,6 +86,9 @@
 .wk .dabt.utama:hover{background:var(--m600)}
 .wk .dabt.lunak{background:var(--m100);color:var(--m800)}
 .wk .dabt.lunak:hover{background:var(--m200)}
+/* Batal dan Tutup di dialog: berbingkai, bukan lunak */
+.wk .dabt.lunak[data-tutup],.wk .dabt.lunak.wk-tutup{border:1px solid var(--gr);background:var(--kp)}
+.wk .dabt.lunak[data-tutup]:hover,.wk .dabt.lunak.wk-tutup:hover{background:var(--kb)}
 .wk .dabt.polos{min-width:0;background:transparent;color:var(--t7)}
 .wk .dabt.polos:hover{background:var(--kb)}
 .wk .dabt.tg-garis{background:var(--kp);color:var(--alpa-t);box-shadow:inset 0 0 0 1px var(--gr)}
@@ -152,7 +158,7 @@
 
 /* isian dialog dan kotak keterangan (Tenggat, Buka Kunci, validasi) */
 .wk .inp,.wk .txa{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 14px/1.5 'Open Sans',sans-serif}
-.wk .txa{padding:12px 14px;min-height:96px;resize:vertical}
+.wk .txa{padding:12px 14px;min-height:96px;resize:vertical;border-color:var(--gr);line-height:1.6}
 .wk .inp:focus,.wk .txa:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
 .wk .inp[aria-invalid=true],.wk .txa[aria-invalid=true]{border-color:var(--alpa-t)}
 .wk .werr{margin:4px 0 0;min-height:18px;font-size:12px;color:var(--alpa-t)}

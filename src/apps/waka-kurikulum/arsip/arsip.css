@@ -2,9 +2,6 @@
    di luar pohon halaman, jadi memasang kelas .wk sendiri. */
 .wk.wk-arsip,.wk.ar-dlg{--berkas-pdf:var(--alpa-t);--berkas-pdf-l:var(--alpa-l)}
 
-/* kepala halaman rata tengah (.wkp), bertumpuk di ponsel */
-@media (min-width:721px){.wk.wk-arsip .kepala{align-items:center}}
-
 .wk .ar-kt .walat{row-gap:12px}
 .wk .ar-kt .walat .wcari{flex:1 1 240px;max-width:340px}
 .wk .ar-un{position:relative}
@@ -92,8 +89,6 @@
 .wk.ar-dlg .ar-bk .ar-fn b{font-size:13px}
 .wk.ar-dlg .wsd-f{position:sticky;bottom:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:auto;padding-top:12px;background:var(--kp)}
 .wk.ar-dlg .wsd-f .dabt{margin:0;min-width:0}
-.wk.ar-dlg .wsd-f .ar-tutup{border:1px solid var(--gr);background:var(--kp)}
-.wk.ar-dlg .wsd-f .ar-tutup:hover{background:var(--kb)}
 .wk.ar-dlg .ar-galat{margin:0;font-size:12px;color:var(--alpa-t)}
 
 /* riwayat versi: garis waktu */

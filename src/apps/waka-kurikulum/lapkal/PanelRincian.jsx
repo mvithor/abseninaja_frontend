@@ -9,6 +9,7 @@ import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js
 import Dropdown from '../../admin-sekolah/dasbor/umum/Dropdown.jsx';
 import { KolomCari } from '../tampilan/Alat.jsx';
 import IkonWaka from '../tampilan/IkonWaka.jsx';
+import { KeadaanGagal } from '../tampilan/Keadaan.jsx';
 import {
   BARIS_MURID, BARIS_PEKAN, PESAN_CARI_KOSONG, PESAN_KEHADIRAN_KOSONG, PESAN_MURID_KOSONG, PESAN_REALISASI_KOSONG, hadirTepatWaktu,
   jumlahRendah, persenTeks, ringkasanPenggunaan, saringGuru, saringMurid, susunRentang, tagPekan,
@@ -294,8 +295,10 @@ export const PanelMurid = ({
       <Sumber sumber={sumber} judul="Kehadiran per murid belum bisa dimuat">
         {() => {
           const {
-            murid, total, adaLagi, memuatLagi, onLagi,
+            murid, total, adaLagi, memuatLagi, onLagi, galatLagi,
           } = sumber;
+          // Halaman berikutnya gagal: tombol ambil diganti pesan dengan "Coba lagi" (atau hitung mundur batas laju).
+          const bisaAmbil = adaLagi && !galatLagi;
           if (total === 0) return <p className="lk-em">{PESAN_MURID_KOSONG}</p>;
           const cocok = saringMurid(murid, cari);
           const tampil = terbuka || cari.trim() ? cocok : cocok.slice(0, BARIS_MURID);
@@ -306,7 +309,7 @@ export const PanelMurid = ({
                 teks: total <= murid.length ? `Tampilkan semua ${total} murid` : `Tampilkan ${murid.length} dari ${total} murid`,
                 klik: () => setTerbuka(true),
               };
-            } else if (adaLagi) {
+            } else if (bisaAmbil) {
               tombol = { teks: `Tampilkan murid berikutnya, sisa ${angkaTampil(total - murid.length)}`, klik: onLagi };
             } else if (total > BARIS_MURID) {
               tombol = { teks: 'Ringkas daftar', klik: () => setTerbuka(false) };
@@ -328,10 +331,13 @@ export const PanelMurid = ({
               {cari.trim() && adaLagi && (
                 <>
                   <p className="lk-fn">{`Pencarian baru mencakup ${murid.length} dari ${total} murid yang sudah dimuat.`}</p>
-                  <Lagi teks="Muat murid berikutnya" terbuka={false} nonaktif={memuatLagi} onKlik={onLagi} />
+                  {bisaAmbil && <Lagi teks="Muat murid berikutnya" terbuka={false} nonaktif={memuatLagi} onKlik={onLagi} />}
                 </>
               )}
               {tombol && <Lagi teks={tombol.teks} terbuka={terbuka && !adaLagi} nonaktif={memuatLagi} onKlik={tombol.klik} />}
+              {galatLagi && (
+                <KeadaanGagal judul="Murid berikutnya belum bisa dimuat" pesan={galatLagi.galat} onUlang={galatLagi.onUlang} />
+              )}
               <p className="lk-fn">{CATATAN_HADIR}</p>
             </>
           );

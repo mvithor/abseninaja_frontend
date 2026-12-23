@@ -1,7 +1,7 @@
 // Sambungan layar guru Waka: daftar, rincian, pop up validasi, dan rute validasi.
 import { afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
+import { cariSemua, muatModulUji, pilihButirDropdown, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 
 let m;
 before(async () => {
@@ -12,6 +12,7 @@ before(async () => {
     dialog: 'src/apps/waka-kurikulum/validasi/DialogValidasi.jsx',
     form: 'src/apps/waka-kurikulum/validasi/FormValidasi.jsx',
     rute: 'src/views/apps/waka-kurikulum/validasi/ValidasiPerangkatAjar.jsx',
+    riwayat: 'src/apps/waka-kurikulum/perangkat-ajar/Detail/RiwayatWaka.jsx',
   }, {
     tiruan: {
       'useSemesterTerpilih(\\.js)?$': 'export const useSemesterTerpilih = () => globalThis.__uji.semester;'
@@ -38,7 +39,7 @@ const SEMESTER = {
 const bernama = (pohon, nama) => cariSemua(pohon, (_e, n) => n === nama);
 const kelas = (pohon, nama) => cariSemua(pohon, (e) => String(e.props.className ?? '').split(' ').includes(nama));
 
-const pasang = (komponen, { data, props = {}, semester = {}, search = '', params = {}, post } = {}) => {
+const pasang = (komponen, { data, props = {}, semester = {}, search = '', params = {}, post, kueri = {} } = {}) => {
   const r = { get: [], post: [], navigasi: [], kueri: [], toast: [] };
   globalThis.__uji = {
     semester: { ...SEMESTER, ...semester },
@@ -49,7 +50,7 @@ const pasang = (komponen, { data, props = {}, semester = {}, search = '', params
     get: async (...a) => { r.get.push(a); return { data: { data: [] } }; },
     post: async (...a) => { r.post.push(a); return post ? post() : { data: { msg: 'Silabus berhasil disetujui' } }; },
     queryClient: { invalidateQueries: () => {} },
-    useQuery: (opsi) => { r.kueri.push(opsi); return { data, isLoading: false, isError: false, refetch: () => {} }; },
+    useQuery: (opsi) => { r.kueri.push(opsi); return { data, isLoading: false, isError: false, refetch: () => {}, ...kueri }; },
     useMutation: (opsi) => ({
       isPending: false,
       mutate: async (v) => { opsi.onSuccess?.(await opsi.mutationFn(v), v); opsi.onSettled?.(); },
@@ -280,6 +281,157 @@ describe('konflik saat menyimpan', () => {
     d.render();
     assert.equal(bernama(d.pohon(), 'FormValidasi').length, 0);
     assert.match(teksPohon(d.pohon()), /Dokumen sudah divalidasi/);
+  });
+});
+
+const judulGagal = (pohon) => bernama(pohon, 'KeadaanGagal').map((e) => e.props.judul);
+const LURING = { data: undefined, isError: false, isLoading: false, fetchStatus: 'paused' };
+
+describe('daftar guru: gagal dan luring', () => {
+  it('daftar semester gagal atau luring: kartu gagal dengan coba lagi, bukan "belum ada semester"', () => {
+    for (const keadaan of [{ isError: true }, { luring: true }]) {
+      let diulang = 0;
+      const r = pasang(m.daftar.default, {
+        semester: { semesterId: null, semesterTerpilih: null, refetch: () => { diulang += 1; }, ...keadaan },
+      });
+      assert.deepEqual(judulGagal(r.pohon()), ['Daftar semester belum bisa dimuat']);
+      assert.equal(bernama(r.pohon(), 'KeadaanKosong').length, 0);
+      bernama(r.pohon(), 'KeadaanGagal')[0].props.onUlang();
+      assert.equal(diulang, 1);
+    }
+  });
+
+  it('luring: kartu gagal, bukan "belum ada penugasan"', () => {
+    const r = pasang(m.daftar.default, { kueri: LURING });
+    assert.deepEqual(judulGagal(r.pohon()), ['Ringkasan perangkat ajar belum bisa dimuat']);
+    assert.equal(bernama(r.pohon(), 'KartuTanpaPenugasan').length, 0);
+  });
+
+  it('?status= yang berganti sesudah halaman terpasang mengganti saringan', () => {
+    const r = pasang(m.daftar.default, { data: [guru(1)], search: 'status=perlu_revisi' });
+    globalThis.__uji.searchParams = [new URLSearchParams(''), () => {}];
+    r.render();
+    assert.match(teksPohon(kelas(r.pohon(), 'wchip').filter((e) => e.props['aria-pressed'])), /^Semua/);
+    assert.equal(bernama(r.pohon(), 'KartuGuru').length, 1);
+  });
+
+  it('urutan memakai pemilih bersama, bukan select peramban', () => {
+    const data = [{ ...guru(1), nama: 'Zaki' }, { ...guru(2), nama: 'Ani' }];
+    const r = pasang(m.daftar.default, { data });
+    const nama = () => bernama(r.pohon(), 'KartuGuru').map((e) => e.props.guru.nama);
+    assert.equal(cariSemua(r.pohon(), (e) => e.type === 'select').length, 0);
+    pilihButirDropdown(bernama(r.pohon(), 'Dropdown')[0], 'nama');
+    r.render();
+    assert.deepEqual(nama(), ['Ani', 'Zaki']);
+  });
+});
+
+describe('rincian guru: gagal, luring, dan kunci kembali', () => {
+  it('daftar semester gagal atau luring: kartu gagal, bukan "belum ada semester"', () => {
+    for (const keadaan of [{ isError: true }, { luring: true }]) {
+      const r = isiRincian({ semester: { semesterId: null, semesterTerpilih: null, refetch: () => {}, ...keadaan } });
+      assert.deepEqual(judulGagal(r.pohon()), ['Daftar semester belum bisa dimuat']);
+      assert.equal(bernama(r.pohon(), 'KeadaanKosong').length, 0);
+    }
+  });
+
+  it('luring: kartu gagal, bukan halaman kosong', () => {
+    const r = isiRincian({ kueri: LURING });
+    assert.deepEqual(judulGagal(r.pohon()), ['Ringkasan perangkat ajar belum bisa dimuat']);
+  });
+
+  it('riwayat versi yang tertahan karena luring: gagal dengan coba lagi, bukan "belum ada versi"', () => {
+    const r = pasang(m.riwayat.default, { props: { dokumenId: 'd-1', sub: 'CP', onTutup: () => {} }, kueri: LURING });
+    assert.deepEqual(judulGagal(r.pohon()), ['Riwayat gagal dimuat']);
+    assert.equal(bernama(r.pohon(), 'KeadaanKosong').length, 0);
+  });
+
+  it('kunci kembali: klik ganda satu permintaan, dialog tertahan selama diproses, luring tidak menunda', () => {
+    const r = isiRincian();
+    const dikirim = [];
+    let opsi;
+    let sedang = false;
+    globalThis.__uji.useMutation = (o) => {
+      opsi = o;
+      return { isPending: sedang, mutate: (v) => dikirim.push(v) };
+    };
+    bernama(r.pohon(), 'AntreanDokumen')[0].props.onKunciKembali(PENUGASAN, dok('d-3', 'belum_unggah'));
+    r.render();
+    const tombol = (teks) => cariSemua(r.pohon(), (e, n) => n === 'Button' && teksPohon(e) === teks)[0].props;
+    const kirim = tombol('Kunci Kembali').onClick;
+    kirim();
+    kirim();
+    assert.deepEqual(dikirim, ['d-3']);
+    assert.equal(opsi.networkMode, 'always');
+    sedang = true;
+    r.render();
+    assert.equal(bernama(r.pohon(), 'Dialog')[0].props.onClose, undefined);
+    assert.equal(tombol('Batal').disabled, true);
+    // Sesudah selesai (berhasil atau gagal) penjaga terbuka lagi.
+    sedang = false;
+    opsi.onSettled();
+    r.render();
+    tombol('Kunci Kembali').onClick();
+    assert.equal(dikirim.length, 2);
+  });
+});
+
+describe('pop up validasi dan form: gagal, luring, kirim ganda', () => {
+  it('luring: kartu gagal dengan coba lagi, bukan "dokumen tidak ditemukan"', () => {
+    let diulang = 0;
+    const r = pasang(m.dialog.default, {
+      props: { guruId: '7', dokumenId: 'd-1', semesterId: 's-1', onTutup: () => {}, onSelesai: () => {} },
+      kueri: { ...LURING, refetch: () => { diulang += 1; } },
+    });
+    assert.deepEqual(judulGagal(r.pohon()), ['Data dokumen belum bisa dimuat']);
+    assert.doesNotMatch(teksPohon(r.pohon()), /tidak ditemukan/);
+    bernama(r.pohon(), 'KeadaanGagal')[0].props.onUlang();
+    assert.equal(diulang, 1);
+  });
+
+  it('rute validasi: daftar semester gagal diteruskan ke pop up, bukan "dokumen tidak ditemukan"', () => {
+    let diulang = 0;
+    const r = pasang(m.rute.default, {
+      params: { guruId: '7', dokumenId: 'd-1' },
+      semester: { semesterId: null, semesterTerpilih: null, isError: true, refetch: () => { diulang += 1; } },
+    });
+    const [d] = bernama(r.pohon(), 'DialogValidasi');
+    assert.equal(d.props.semesterGagal, true);
+    const isi = pasang(m.dialog.default, { props: d.props });
+    assert.deepEqual(judulGagal(isi.pohon()), ['Daftar semester belum bisa dimuat']);
+    assert.doesNotMatch(teksPohon(isi.pohon()), /tidak ditemukan/);
+    bernama(isi.pohon(), 'KeadaanGagal')[0].props.onUlang();
+    assert.equal(diulang, 1);
+  });
+
+  it('dua klik sebelum render ulang hanya satu POST; luring tidak menunda kiriman', () => {
+    const r = form();
+    const dikirim = [];
+    let opsi;
+    globalThis.__uji.useMutation = (o) => { opsi = o; return { isPending: false, mutate: (v) => dikirim.push(v) }; };
+    r.pilih('perlu_revisi');
+    r.tulis('Lengkapi asesmen');
+    const klik = kelas(r.pohon(), 'utama')[0].props.onClick;
+    klik();
+    klik();
+    assert.equal(dikirim.length, 1);
+    assert.equal(opsi.networkMode, 'always');
+    opsi.onSettled();
+    klik();
+    assert.equal(dikirim.length, 2);
+  });
+
+  it('409 juga menyegarkan ringkasan; tanpa kata serapan "feedback"', () => {
+    const r = form();
+    const disegarkan = [];
+    let opsi;
+    globalThis.__uji.queryClient = { invalidateQueries: ({ queryKey }) => disegarkan.push(queryKey[0]) };
+    globalThis.__uji.useMutation = (o) => { opsi = o; return { isPending: false, mutate: () => {} }; };
+    r.pilih('perlu_revisi');
+    opsi.onError({ response: { status: 409, data: {} } });
+    assert.ok(disegarkan.includes('waka-perangkat-ringkasan'));
+    assert.match(teksPohon(r.pohon()), /setelah catatan dikirim/);
+    assert.doesNotMatch(teksPohon(r.pohon()), /feedback/);
   });
 });
 

@@ -59,13 +59,13 @@ export const KartuTanpaPenugasan = () => (
 );
 
 /** Di atas isi halaman saat semester terpilih sudah diarsipkan. `onBukaArsip` kosong = tanpa tombol (halaman Arsip). */
-export const BannerArsip = ({ onBukaArsip }) => (
+export const BannerArsip = ({ onBukaArsip, teks = 'Semester arsip. Validasi dan tenggat tidak bisa diubah.' }) => (
   <div className="dant">
     <span>
       <IkonWaka nama="arsip" />
-      Semester arsip. Validasi dan tenggat tidak bisa diubah.
+      {teks}
     </span>
     {onBukaArsip && <button type="button" className="dabt lunak" onClick={onBukaArsip}>Buka arsip</button>}
   </div>
 );
-BannerArsip.propTypes = { onBukaArsip: PropTypes.func };
+BannerArsip.propTypes = { onBukaArsip: PropTypes.func, teks: PropTypes.string };

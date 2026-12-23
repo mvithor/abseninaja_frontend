@@ -77,6 +77,8 @@ const IsiArsip = () => {
   const [folder, setFolder] = useState('');
   const [dibuka, setDibuka] = useState(null);
   const [sedang, setSedang] = useState(false);
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu unduhan.
+  const mengunduhRef = useRef(false);
   const isiRef = useRef(null);
   const fokusRef = useRef('');
 
@@ -116,6 +118,8 @@ const IsiArsip = () => {
   const dokumen = useMemo(() => arsip.data?.list ?? [], [arsip.data]);
   // Selama saringan baru dimuat, daftar masih milik saringan sebelumnya.
   const usang = arsip.isPlaceholderData;
+  // Luring: kueri ditahan tanpa galat. Tanpa ini arsip terbaca kosong, atau masih menampilkan hasil saringan lama.
+  const luring = arsip.fetchStatus === 'paused' && (!arsip.data || usang);
   const disaring = Boolean(filters.jenis || filters.status);
   const semuaSemester = lingkup.startsWith('t:');
   const daftarFolder = useMemo(() => {
@@ -141,6 +145,8 @@ const IsiArsip = () => {
   };
 
   const unduh = async (path, params, nama, judulBerhasil) => {
+    if (mengunduhRef.current) return;
+    mengunduhRef.current = true;
     setSedang(true);
     const query = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
@@ -151,6 +157,7 @@ const IsiArsip = () => {
     } catch (err) {
       toast({ judul: 'Ekspor gagal', teks: await pesanGalatFile(err, 'Silakan coba lagi.'), jenis: 'galat' });
     } finally {
+      mengunduhRef.current = false;
       setSedang(false);
     }
   };
@@ -222,7 +229,7 @@ const IsiArsip = () => {
   );
 
   const isi = () => {
-    if (semester.isError) {
+    if (semester.isError || semester.luring) {
       return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => semester.refetch()} />;
     }
     if (semester.isLoading || arsip.isLoading) {
@@ -233,7 +240,7 @@ const IsiArsip = () => {
         </div>
       );
     }
-    if (arsip.isError) {
+    if (arsip.isError || luring) {
       return (
         <div className="ar-muat">
           <KeadaanGagal

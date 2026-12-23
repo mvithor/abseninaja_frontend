@@ -15,6 +15,8 @@ const DialogHapusTenggat = ({ deadline, belum, onTutup, onSelesai, onGagal }) =>
   const queryClient = useQueryClient();
   const mengirimRef = useRef(false);
   const mutation = useMutation({
+    // Tanpa jaringan permintaan gagal dengan pesan, tidak ditunda lalu terkirim sendiri nanti.
+    networkMode: 'always',
     mutationFn: async () => (await axiosInstance.delete(`${WAKA_API}/perangkat-ajar/deadline/${deadline.id}`)).data,
     onSuccess: () => {
       segarkanTenggat(queryClient);

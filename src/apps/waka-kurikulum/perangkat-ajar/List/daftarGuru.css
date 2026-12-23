@@ -2,10 +2,8 @@
 .wk .wdg{display:flex;flex-direction:column;gap:24px;min-width:0;max-width:100%}
 .wk .wdg .wkh{margin:0}
 .wk #wlist{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:100%}
-.wk .wurut{position:relative;display:flex;align-items:center;flex:0 0 232px}
-.wk .wurut select{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;padding:0 40px 0 14px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);font:400 14px/1.5 'Open Sans',sans-serif;color:var(--t9)}
-.wk .wurut select:focus-visible{outline:none;border-color:var(--m500);box-shadow:0 0 0 3px var(--m100)}
-.wk .wurut svg{position:absolute;right:12px;pointer-events:none;color:var(--t5)}
+/* pemilih urutan: dropdown bersama, selebar ini */
+.wk .wurut{flex:0 0 232px;min-width:0}
 .wk .wchips{display:flex;flex-wrap:wrap;gap:12px}
 .wk .wchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);font:600 13px/1 'Open Sans',sans-serif;color:var(--t7)}
 .wk .wchip span{min-width:22px;padding:4px 6px;border-radius:6px;background:var(--kb);font-size:12px;text-align:center}
@@ -42,9 +40,7 @@
 
 @media (max-width:900px){.wk .wgrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
- .wk .walat{gap:12px}
  .wk .wurut{flex:1 1 100%}
- .wk .wurut select{font-size:16px}
  .wk .wgk{padding:20px;gap:20px}
  .wk .wgk-f .dabt{flex:1 1 calc(50% - 6px)}
 }

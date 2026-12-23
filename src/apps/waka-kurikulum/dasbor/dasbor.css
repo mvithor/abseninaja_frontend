@@ -1,6 +1,5 @@
 /* Gaya khusus dasbor Waka (home), disalin dari rancangan dasbor-waka-kurikulum.html. Gaya bersama ada di
    ../tampilan/waka.css. */
-.wk.wk-dasbor .kepala{align-items:center}
 .wk .wg2.wprog{align-items:stretch}
 
 /* progres: kolom bertumpuk */
@@ -80,11 +79,12 @@
 .wk .wkl dd button::after{content:'';position:absolute;inset:-6px -12px}
 .wk .wkl dd button:hover{color:var(--m700);text-decoration:underline}
 
-@media (max-width:1100px){.wk .wsamp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media (max-width:1100px){
+ .wk .wsamp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ /* kartu ketiga sendirian di barisnya: selebar kisi, tanpa separuh baris kosong */
+ .wk .wsamp>:last-child:nth-child(odd){grid-column:1/-1}
+}
 @media (max-width:720px){
- .wk.wk-dasbor .kepala>.wk-kanan{align-self:stretch}
- .wk.wk-dasbor .kepala .sub{flex-direction:column;align-items:flex-start;gap:2px}
- .wk.wk-dasbor .kepala .sub span[aria-hidden=true]{display:none}
  .wk .wsamp{display:flex;align-items:stretch}
  .wk .wkb .wak{flex:1 1 100%;justify-content:flex-end}
  .wk .wtb{display:grid;grid-template-columns:1fr 1fr;overflow:visible}

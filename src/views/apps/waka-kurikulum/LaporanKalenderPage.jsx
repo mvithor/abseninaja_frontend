@@ -205,8 +205,9 @@ const LaporanKalenderPage = () => {
   if (lapisan === 'hadir') tile = denganTile(sumberKelas, tileKehadiran);
 
   const sumberHarian = () => {
+    // Luring: pemeriksaan akses ditahan tanpa galat, jangan berhenti di rangka memuat.
+    if (akses.galat || akses.luring) return { galat: 'Ketersediaan kalender per hari belum dapat diperiksa.', onUlang: akses.ulang };
     if (akses.memeriksa) return { memuat: true };
-    if (akses.galat) return { galat: 'Ketersediaan kalender per hari belum dapat diperiksa.', onUlang: akses.ulang };
     if (!akses.didukung) return { tidakTersedia: PESAN_KALENDER_TIDAK_TERSEDIA };
     if (kalender.isError) return { galat: kalender.error?.message, onUlang: () => kalender.refetch() };
     // Nama agenda menyusul bila daftarnya lambat atau gagal: kotak tetap tampil dengan judul dari kalender.
@@ -233,13 +234,19 @@ const LaporanKalenderPage = () => {
   const halamanMurid = murid.data?.pages ?? [];
   const barisMurid = halamanMurid.flatMap((h) => h.murid.data);
   let sumberMurid = { memuat: true };
-  if (halamanMurid.length) {
+  if (halamanMurid[0]?.total === null) {
+    // Laporan tanpa angka (mis. semester belum berjalan): alasan server, bukan "tidak ada murid".
+    sumberMurid = sumberLaporan({ data: halamanMurid[0] });
+  } else if (halamanMurid.length) {
     sumberMurid = {
       murid: barisMurid,
       total: halamanMurid.at(-1).murid.total_data,
       adaLagi: Boolean(murid.hasNextPage),
       memuatLagi: Boolean(murid.isFetchingNextPage),
       onLagi: () => murid.fetchNextPage(),
+      galatLagi: murid.isFetchNextPageError && !murid.isFetchingNextPage
+        ? galatLaporan(murid, () => murid.fetchNextPage())
+        : undefined,
     };
   } else if (murid.isError) sumberMurid = galatLaporan(murid);
 
@@ -283,6 +290,8 @@ const LaporanKalenderPage = () => {
   ].flatMap((b) => kalimatPeringatan(b.peringatan, { adaAngka: true })))];
 
   const pekanKosong = badanPekan && badanPekan.total === null;
+  // Server menandai arsip hanya bila ada angkanya; semester tidak aktif tanpa angka (bukan yang belum mulai) juga arsip.
+  const arsip = Boolean(badanPekan?.arsip || (semesterId !== null && pekanKosong && !badanPekan.belum_mulai));
   const galatPekan = pekan.isError ? galatLaporan(pekan) : null;
 
   const isiTab = () => {
@@ -319,13 +328,14 @@ const LaporanKalenderPage = () => {
         <PemilihSemesterWaka options={semester.options} value={semester.semesterId} onChange={semester.setSemesterId} isLoading={semester.isLoading} />
       </KepalaHalaman>
 
-      {semester.isError && (
+      {(semester.isError || semester.luring) && (
         <KeadaanGagal judul="Daftar semester belum dapat dimuat" pesan="Laporan memakai semester aktif." onUlang={() => semester.refetch()} />
       )}
       {tingkat.isError && tingkat.error?.info?.jenis !== 'akses_ditolak' && (
         <KeadaanGagal judul="Daftar tingkat belum dapat dimuat" pesan={tingkat.error?.info?.pesan} onUlang={() => tingkat.refetch()} />
       )}
-      {data?.arsip && <BannerArsip onBukaArsip={() => keHalaman('arsip')} />}
+      {/* Juga saat semester arsip belum punya angka. Halaman ini baca-saja, jadi teksnya tidak bicara soal mengubah. */}
+      {arsip && <BannerArsip teks="Semester arsip. Laporan hanya untuk dibaca." onBukaArsip={() => keHalaman('arsip')} />}
 
       {!badanPekan && !pekan.isError && <Memuat />}
 

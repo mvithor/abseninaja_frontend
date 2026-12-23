@@ -53,14 +53,17 @@ const DeadlinePerangkatAjarForm = ({
 
   const mutation = useMutation({
     mutationKey: ['tambahDeadlinePerangkatAjar'],
+    // Tanpa jaringan permintaan gagal dengan pesan, tidak ditunda lalu terkirim sendiri nanti.
+    networkMode: 'always',
     mutationFn: async ({ id, badan }) => {
       const url = `${WAKA_API}/perangkat-ajar/deadline`;
       const res = id ? await axiosInstance.patch(`${url}/${id}`, badan) : await axiosInstance.post(url, badan);
       return res.data;
     },
-    onSuccess: () => {
+    // Pemberitahuan memakai nilai yang dikirim, bukan isian saat jawaban tiba.
+    onSuccess: (_res, { kode, badan }) => {
       segarkanTenggat(queryClient);
-      onSelesai({ kode: formState.jenis, tanggal, jam: formState.jam_deadline });
+      onSelesai({ kode, tanggal: badan.tanggal_deadline, jam: badan.jam_deadline });
     },
     onError: (error) => {
       if (isKonflik(error)) queryClient.invalidateQueries({ queryKey: ['waka-deadline-list'] });
@@ -79,11 +82,14 @@ const DeadlinePerangkatAjarForm = ({
       tanggal_deadline: tanggal,
       jam_deadline: formState.jam_deadline,
     };
+    const kode = formState.jenis;
     mutation.mutate(sudahAda
       // Isian kosong tidak menghapus keterangan lama: dialog ini tidak menampilkannya.
-      ? { id: sudahAda.id, badan: { ...batas, ...(keterangan && { keterangan }) } }
-      : { badan: { semester_ajaran_id: semester.id, jenis: formState.jenis, ...batas, keterangan } });
+      ? { id: sudahAda.id, kode, badan: { ...batas, ...(keterangan && { keterangan }) } }
+      : { kode, badan: { semester_ajaran_id: semester.id, jenis: kode, ...batas, keterangan } });
   };
+  // Selama dikirim, isian dikunci: perubahan sesudahnya tidak ikut tersimpan.
+  const sibuk = mutation.isPending;
 
   return (
     <DialogWaka
@@ -108,7 +114,7 @@ const DeadlinePerangkatAjarForm = ({
               name="jenis"
               value={formState.jenis}
               onChange={(e) => ubah('jenis')(e.target.value)}
-              disabled={memuatJenis}
+              disabled={memuatJenis || sibuk}
               displayEmpty
               fullWidth
             >
@@ -132,17 +138,17 @@ const DeadlinePerangkatAjarForm = ({
           <div className="tg-2">
             <div className="tg-fl wk-isian">
               <label className="tg-lb" htmlFor="tf-tgl">Tanggal</label>
-              <PemilihTanggal id="tf-tgl" name="tanggal_deadline" value={formState.tanggal_deadline} onChange={ubah('tanggal_deadline')} />
+              <PemilihTanggal id="tf-tgl" name="tanggal_deadline" value={formState.tanggal_deadline} onChange={ubah('tanggal_deadline')} disabled={sibuk} />
             </div>
             <div className="tg-fl wk-isian">
               <label className="tg-lb" htmlFor="tf-jam">Jam (waktu sekolah)</label>
-              <PemilihJam id="tf-jam" name="jam_deadline" value={jamDeadline} onChange={(jam) => ubah('jam_deadline')(jamKeHM(jam) ?? '')} />
+              <PemilihJam id="tf-jam" name="jam_deadline" value={jamDeadline} onChange={(jam) => ubah('jam_deadline')(jamKeHM(jam) ?? '')} disabled={sibuk} />
             </div>
           </div>
-          <TombolCepat opsi={CEPAT_TENGGAT} onPilih={(n) => ubah('tanggal_deadline')(parseTanggalYMD(tambahHari(hariIni, n)))} />
+          <TombolCepat opsi={CEPAT_TENGGAT} onPilih={(n) => ubah('tanggal_deadline')(parseTanggalYMD(tambahHari(hariIni, n)))} mati={sibuk} />
           <PratinjauBatas isi={pratinjauTenggat({ tanggal, jam: formState.jam_deadline, hariIni, sekarang })} />
         </div>
-        <IsianKeterangan nilai={formState.keterangan} onUbah={ubah('keterangan')} />
+        <IsianKeterangan nilai={formState.keterangan} onUbah={ubah('keterangan')} mati={sibuk} />
         <GalatDialog pesan={galat} />
       </form>
     </DialogWaka>

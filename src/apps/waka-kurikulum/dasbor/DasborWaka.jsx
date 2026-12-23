@@ -44,7 +44,7 @@ const DasborWaka = () => {
   const toast = useToast();
   const {
     options, semesterId, semesterTerpilih, setSemesterId, isArsip,
-    isLoading: memuatSemester, isError: galatSemester, refetch: ulangSemester,
+    isLoading: memuatSemester, isError: galatSemester, luring: semesterLuring, refetch: ulangSemester,
   } = useSemesterTerpilih(WAKA_API);
   const [tab, setTab] = useState('M');
   const [jenisDipilih, setJenisDipilih] = useState('');
@@ -77,11 +77,11 @@ const DasborWaka = () => {
   };
 
   const tutup = () => setKeputusan(null);
-  const selesai = (pesan) => { tutup(); toast({ judul: pesan }); };
+  const selesai = (pesan, teks) => { tutup(); toast({ judul: pesan, teks }); };
   const ditutup = (pesan) => { tutup(); toast({ judul: pesan, jenis: 'galat' }); };
 
   const badan = () => {
-    if (galatSemester) {
+    if (galatSemester || semesterLuring) {
       return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => ulangSemester()} />;
     }
     if (ringkasan.isError) {

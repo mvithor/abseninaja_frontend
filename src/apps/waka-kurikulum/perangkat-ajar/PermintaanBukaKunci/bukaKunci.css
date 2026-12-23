@@ -19,8 +19,6 @@
 .wk .bk-f>span{font-size:13px;color:var(--t5)}
 .wk .bk-ak{display:flex;gap:10px;margin-left:auto}
 .wk .bk-ak .dabt{margin:0}
-/* kepala halaman rancangan (.wkp) rata tengah */
-@media (min-width:721px){.wk-buka.wk .kepala{align-items:center}}
 /* dialog */
 .wk.wk-bk .inp{min-width:0;font-size:14px}
 .wk .tg-cepat button[aria-pressed=true]{background:var(--m100);color:var(--m800);border-color:var(--m300)}

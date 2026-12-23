@@ -59,6 +59,7 @@ export const IsiPermintaan = () => {
     isArsip,
     isLoading: isSemesterLoading,
     isError: isSemesterError,
+    luring: semesterLuring,
     refetch: muatSemester,
   } = useSemesterTerpilih(WAKA_API);
 
@@ -134,7 +135,7 @@ export const IsiPermintaan = () => {
   };
 
   const isi = () => {
-    if (isSemesterError) {
+    if (isSemesterError || semesterLuring) {
       return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => muatSemester()} />;
     }
     if (galatMuat) {

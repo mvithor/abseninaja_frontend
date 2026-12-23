@@ -2,12 +2,12 @@
 import PropTypes from 'prop-types';
 import IkonWaka from '../tampilan/IkonWaka.jsx';
 
-export const TombolCepat = ({ opsi, onPilih, terpilih }) => (
+export const TombolCepat = ({ opsi, onPilih, terpilih, mati = false }) => (
   <div className="tg-cepat" role="group" aria-label="Isi tanggal cepat">
     <span>Dari hari ini</span>
     {opsi.map(([hari, label]) => (
       <button
-        type="button" key={hari} onClick={() => onPilih(hari)}
+        type="button" key={hari} onClick={() => onPilih(hari)} disabled={mati}
         aria-pressed={terpilih === undefined ? undefined : terpilih === hari}
       >
         {label}
@@ -17,6 +17,7 @@ export const TombolCepat = ({ opsi, onPilih, terpilih }) => (
 );
 TombolCepat.propTypes = {
   opsi: PropTypes.arrayOf(PropTypes.array).isRequired, onPilih: PropTypes.func.isRequired, terpilih: PropTypes.number,
+  mati: PropTypes.bool,
 };
 
 export const PratinjauBatas = ({ isi }) => (

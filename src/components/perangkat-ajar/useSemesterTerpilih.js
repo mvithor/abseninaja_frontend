@@ -20,7 +20,10 @@ export const opsiSemester = (apiBase) => ({
 export const useSemesterTerpilih = (apiBase) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: options = [], isLoading, isError, error, refetch } = useQuery(opsiSemester(apiBase));
+  const { data, isLoading, isError, error, refetch, fetchStatus } = useQuery(opsiSemester(apiBase));
+  const options = data ?? [];
+  // Luring: kueri ditahan tanpa galat. Tanpa tanda ini layar terbaca "belum ada semester".
+  const luring = fetchStatus === 'paused' && !data;
 
   const dariUrl = searchParams.get('semester');
   // Default = semester ber-is_aktif, bukan elemen pertama: urutan "terbaru dulu" bisa menaruh
@@ -46,7 +49,7 @@ export const useSemesterTerpilih = (apiBase) => {
     [setSearchParams],
   );
 
-  return { options, semesterId, semesterTerpilih, isArsip, setSemesterId, isLoading, isError, error, refetch };
+  return { options, semesterId, semesterTerpilih, isArsip, setSemesterId, isLoading, isError, error, refetch, luring };
 };
 
 /** "Ganjil 2026/2027". Server mengirim `label` bila ada; selain itu dirakit dari field mentah. */

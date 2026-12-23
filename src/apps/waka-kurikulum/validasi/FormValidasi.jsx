@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -30,6 +30,8 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
   const [catatan, setCatatan] = useState('');
   const [konfirmasiSetuju, setKonfirmasiSetuju] = useState(false);
   const [error, setError] = useState('');
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu permintaan.
+  const mengirimRef = useRef(false);
 
   const isRevisi = keputusan === STATUS_PERANGKAT.PERLU_REVISI;
   const isSetujui = keputusan === STATUS_PERANGKAT.DISETUJUI;
@@ -38,6 +40,8 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
 
   const mutation = useMutation({
     mutationKey: ['validasiPerangkatAjar'],
+    // Tanpa jaringan permintaan gagal dengan pesan, tidak ditunda lalu terkirim sendiri nanti.
+    networkMode: 'always',
     mutationFn: async () => {
       const res = await axiosInstance.post(`${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/validasi`, {
         keputusan,
@@ -60,12 +64,16 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
       if (isKonflik(err)) {
         queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
         queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-list'] });
+        queryClient.invalidateQueries({ queryKey: ['waka-perangkat-ringkasan'] });
         // Sesudah disegarkan form bisa hilang; pesannya dititipkan ke pop up supaya tetap terbaca.
         onKonflik?.(pesan);
       }
       setError(pesan);
     },
-    onSettled: () => onSibuk?.(false),
+    onSettled: () => {
+      mengirimRef.current = false;
+      onSibuk?.(false);
+    },
   });
 
   const handleKeputusan = (e) => {
@@ -88,6 +96,8 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
       setKonfirmasiSetuju(true);
       return;
     }
+    if (mengirimRef.current) return;
+    mengirimRef.current = true;
     setError('');
     onSibuk?.(true);
     mutation.mutate();
@@ -138,7 +148,7 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
         <p className="werr" id="w-err" role="alert">{error}</p>
       </div>
 
-      {isRevisi && <p className="tg-pra">Guru akan bisa mengunggah ulang dokumen ini setelah feedback dikirim.</p>}
+      {isRevisi && <p className="tg-pra">Guru akan bisa mengunggah ulang dokumen ini setelah catatan dikirim.</p>}
       {konfirmasiSetuju && (
         <p className="tg-awas" role="status">
           <span>

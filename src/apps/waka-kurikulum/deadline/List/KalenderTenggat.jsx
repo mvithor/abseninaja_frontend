@@ -27,10 +27,11 @@ const KalenderTenggat = ({ baris, bulan, terpilih, hariIni, onPilih, onGeser }) 
           return (
             <button
               type="button" key={tgl} aria-pressed={tgl === terpilih} aria-label={label} onClick={() => onPilih(tgl)}
-              className={['tg-h', isi.length && `ada s${isi[0].status}`, kini && 'kini'].filter(Boolean).join(' ')}
+              className={['tg-h', isi.length && 'ada', kini && 'kini'].filter(Boolean).join(' ')}
             >
               <span className="tg-no">{i + 1}</span>
-              {isi.length > 0 && <span className="tg-cp">{isi.map((b) => <em key={b.kode}>{b.singkat}</em>)}</span>}
+              {/* Warna per tenggat: satu tanggal bisa memuat yang sudah terkunci dan yang masih berjalan. */}
+              {isi.length > 0 && <span className="tg-cp">{isi.map((b) => <em key={b.kode} className={`s${b.status}`}>{b.singkat}</em>)}</span>}
             </button>
           );
         })}

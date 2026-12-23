@@ -16,6 +16,8 @@ import {
   unggahanPerJenis,
 } from "src/apps/waka-kurikulum/deadline/aturanTenggat.js";
 import { opsiMintaBuka, opsiRingkasan } from "src/apps/waka-kurikulum/deadline/kueriTenggat";
+import { GalatDialog } from "src/apps/waka-kurikulum/deadline/IsianTenggat";
+import DialogWaka from "src/apps/waka-kurikulum/tampilan/DialogWaka";
 import HalamanWaka from "src/apps/waka-kurikulum/tampilan/HalamanWaka";
 import IkonWaka from "src/apps/waka-kurikulum/tampilan/IkonWaka";
 import { BannerArsip, KeadaanGagal, KeadaanKosong, KeadaanMuat } from "src/apps/waka-kurikulum/tampilan/Keadaan";
@@ -116,7 +118,7 @@ export const IsiTenggat = ({ dialogRute }) => {
   const siap = Boolean(semesterId && daftar.data && jenis.data);
 
   const isi = () => {
-    if (semester.isError) {
+    if (semester.isError || semester.luring) {
       return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => semester.refetch()} />;
     }
     if (gagal) {
@@ -172,7 +174,20 @@ export const IsiTenggat = ({ dialogRute }) => {
   };
 
   const isiDialog = () => {
-    if (dialog?.mode === "tambah" && semesterTulis) {
+    if (dialog?.mode === "tambah") {
+      if (!semesterTulis) {
+        // Hanya lewat alamat tambah (tombolnya tidak ada tanpa semester aktif): jangan diam tanpa dialog.
+        if (semester.isLoading) return null;
+        return (
+          <DialogWaka buka garis lebar={560} onTutup={tutupDialog} kelas="wk-tg" judul="Tambah tenggat">
+            <GalatDialog
+              pesan={semester.isError || semester.luring
+                ? "Daftar semester belum bisa dimuat. Periksa koneksi lalu coba lagi."
+                : "Belum ada semester aktif yang bisa diberi tenggat."}
+            />
+          </DialogWaka>
+        );
+      }
       return (
         <DeadlinePerangkatAjarForm
           semester={semesterTulis}
@@ -188,12 +203,18 @@ export const IsiTenggat = ({ dialogRute }) => {
     if (dialog?.mode === "ubah") {
       const dariAlamat = dialog.id === idRute;
       const tenggat = dariAlamat ? rinci.data : deadlineList.find((d) => d.id === dialog.id);
+      let galatMuat = "";
+      if (dariAlamat && rinci.isError) galatMuat = pesanGalat(rinci.error, "Tenggat belum bisa dimuat.");
+      // Luring: kueri ditahan tanpa galat. Tenggatnya belum tentu tidak ada.
+      else if (dariAlamat && rinci.fetchStatus === "paused" && !rinci.data) {
+        galatMuat = "Koneksi ke server terputus. Coba lagi beberapa saat.";
+      }
       return (
         <DeadlinePerangkatAjarEditForm
           key={tenggat?.id ?? "muat"}
           deadline={tenggat}
           isLoading={dariAlamat && rinci.isLoading}
-          galatMuat={dariAlamat && rinci.isError ? pesanGalat(rinci.error, "Tenggat belum bisa dimuat.") : ""}
+          galatMuat={galatMuat}
           hariIni={hariIni}
           sekarang={sekarangSekolah(zona)}
           onTutup={tutupDialog}

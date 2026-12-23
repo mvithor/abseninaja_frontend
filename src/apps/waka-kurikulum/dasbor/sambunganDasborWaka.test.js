@@ -198,6 +198,48 @@ describe('kartu Perlu ditindak', () => {
   });
 });
 
+describe('luring, pemberitahuan, dan server tanpa rute buka kunci', () => {
+  it('daftar semester tertahan karena luring: Coba lagi, bukan "belum ada semester"', () => {
+    let diulang = 0;
+    const p = halaman({
+      semester: { semesterId: null, semesterTerpilih: null, luring: true, refetch: () => { diulang += 1; } }, ringkasan: { data: undefined },
+    }).ambil();
+    assert.equal(cariNama(p, 'KeadaanKosong'), null);
+    cariNama(p, 'KeadaanGagal').props.onUlang();
+    assert.equal(diulang, 1);
+  });
+
+  it('pemberitahuan keputusan buka kunci membawa rinciannya', () => {
+    const h = halaman();
+    const toast = [];
+    globalThis.__uji.konteks = (t) => toast.push(t);
+    h.render();
+    cariNama(h.ambil(), 'KartuKerja').props.onSetujui({ id: 'p1' });
+    cariNama(h.render(), 'DialogKeputusan').props.onSelesai('Permintaan disetujui', 'Guru 1 bisa mengunggah sampai 9 Jan 2099.');
+    assert.deepEqual(toast, [{ judul: 'Permintaan disetujui', teks: 'Guru 1 bisa mengunggah sampai 9 Jan 2099.' }]);
+  });
+
+  it('tab buka kunci pada server tanpa rutenya: keterangan, tanpa Coba lagi', () => {
+    globalThis.__uji = {};
+    let pohon;
+    const error = Object.assign(new Error('404'), { response: { status: 404, data: { msg: 'Not Found' } } });
+    renderDangkal(() => {
+      pohon = m.kerja.default({
+        tab: 'K', onTab: () => {}, ringkasan: r(), daftar: [], antrean: {}, kunci: { error, isError: true, refetch: () => {} },
+        guruLewat: {}, guruRevisi: {}, onPeriksa: () => {}, onSetujui: () => {}, onTolak: () => {}, onGuru: () => {},
+        onBukaStatus: () => {}, onBukaKunci: () => {},
+      });
+      return pohon;
+    });
+    const tab = cariNama(pohon, 'BukaKunci');
+    const panel = tab.type(tab.props);
+    const isi = panel.type(panel.props);
+    assert.equal(isi.type.name, 'KeadaanKosong');
+    assert.equal(isi.props.judul, 'Belum tersedia');
+    assert.match(isi.props.teks, /belum tersedia/);
+  });
+});
+
 describe('kartu kelengkapan', () => {
   it('angka dari server dan tiap angka membuka daftar guru', () => {
     globalThis.__uji = {};

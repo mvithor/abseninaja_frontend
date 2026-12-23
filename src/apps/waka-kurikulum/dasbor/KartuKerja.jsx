@@ -32,11 +32,13 @@ Baris.propTypes = {
 };
 
 /** Memuat, gagal, atau kosong; `children` hanya dipanggil bila ada baris. `jumlah` nol berarti tidak perlu meminta. */
-const Panel = ({ jumlah, kueri, judulGagal, pesanGagal, kosong, children }) => {
+const Panel = ({ jumlah, kueri, judulGagal, galat, kosong, children }) => {
   if (jumlah === 0) return <KeadaanKosong {...kosong} />;
   if (!kueri.data) {
+    // Server tanpa rute ini: keterangan, bukan galat yang bisa dicoba lagi (sama dengan halaman Permintaan Buka Kunci).
+    if (galat?.jenis === 'belum_tersedia') return <KeadaanKosong judul="Belum tersedia" teks={galat.pesan} ikon="info" />;
     if (kueri.isError || kueri.fetchStatus === 'paused') {
-      return <KeadaanGagal judul={judulGagal} pesan={pesanGagal} onUlang={() => kueri.refetch()} />;
+      return <KeadaanGagal judul={judulGagal} pesan={galat?.pesan} onUlang={() => kueri.refetch()} />;
     }
     return (
       <div className="wskl">
@@ -51,7 +53,8 @@ const Panel = ({ jumlah, kueri, judulGagal, pesanGagal, kosong, children }) => {
 };
 Panel.propTypes = {
   jumlah: PropTypes.number, kueri: PropTypes.object.isRequired, judulGagal: PropTypes.string.isRequired,
-  pesanGagal: PropTypes.string, kosong: PropTypes.object.isRequired, children: PropTypes.func.isRequired,
+  galat: PropTypes.shape({ jenis: PropTypes.string, pesan: PropTypes.string }),
+  kosong: PropTypes.object.isRequired, children: PropTypes.func.isRequired,
 };
 
 /** Penanda bahwa daftar dipotong, dengan tautan ke halaman yang memuat semuanya. */
@@ -118,7 +121,7 @@ const BukaKunci = ({ kueri, daftar, arsip, onSetujui, onTolak, onSemua }) => (
   <Panel
     kueri={kueri}
     judulGagal="Permintaan buka kunci belum bisa dimuat"
-    pesanGagal={kueri.error ? uraiGalatAntrean(kueri.error).pesan : undefined}
+    galat={kueri.error ? uraiGalatAntrean(kueri.error) : undefined}
     kosong={{ judul: 'Tidak ada permintaan', teks: 'Guru yang dokumennya terkunci bisa meminta dibuka kembali.' }}
   >
     {(baris, total) => (

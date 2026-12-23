@@ -10,6 +10,7 @@ before(async () => {
     tambah: 'src/apps/waka-kurikulum/deadline/Add/DeadlinePerangkatAjarForm.jsx',
     ubah: 'src/apps/waka-kurikulum/deadline/Edit/DeadlinePerangkatAjarEditForm.jsx',
     hapus: 'src/apps/waka-kurikulum/deadline/DialogHapusTenggat.jsx',
+    kalender: 'src/apps/waka-kurikulum/deadline/List/KalenderTenggat.jsx',
   }, {
     tiruan: {
       'useSemesterTerpilih$': 'export const useSemesterTerpilih = () => globalThis.__uji.semester;'
@@ -50,7 +51,7 @@ const mutasiNyata = (opsi) => ({
   },
 });
 
-const halaman = ({ list = [TENGGAT], semester = {}, kueri = {}, dialogRute } = {}) => {
+const halaman = ({ list = [TENGGAT], semester = {}, kueri = {}, rinci = {}, dialogRute } = {}) => {
   const kunci = [];
   const toast = [];
   const navigasi = [];
@@ -62,7 +63,7 @@ const halaman = ({ list = [TENGGAT], semester = {}, kueri = {}, dialogRute } = {
     useQuery: (opsi) => {
       kunci.push(opsi.queryKey[0]);
       if (opsi.queryKey[0] === 'waka-deadline-list') return { data: list, isError: false, fetchStatus: 'idle', refetch: () => {}, ...kueri };
-      return { data: undefined, isLoading: false, isError: false };
+      return { data: undefined, isLoading: false, isError: false, ...(opsi.queryKey[0] === 'waka-deadline-detail' && rinci) };
     },
     queryClient: { invalidateQueries: () => {} },
   };
@@ -215,6 +216,94 @@ describe('dialog ubah', () => {
   it('tenggat sudah lewat: diperingatkan', () => {
     const r = dialog(m.ubah, { deadline: { ...TENGGAT, tanggal_deadline: '2026-01-04', deadline: '2026-01-04T23:59:00+07:00' } });
     assert.match(r.galat()[0], /sedang terkunci/);
+  });
+});
+
+describe('gagal dan luring pada rute dialog', () => {
+  it('daftar semester tertahan karena luring: Coba lagi, bukan "belum ada semester"', () => {
+    let diulang = 0;
+    const r = halaman({ semester: { luring: true, semesterId: null, options: [], refetch: () => { diulang += 1; } } });
+    assert.equal(r.satu('KeadaanGagal').judul, 'Daftar semester belum bisa dimuat');
+    assert.equal(r.satu('KeadaanKosong'), undefined);
+    r.satu('KeadaanGagal').onUlang();
+    assert.equal(diulang, 1);
+  });
+
+  it('alamat tambah tanpa semester aktif: dialog penjelasan yang bisa ditutup', () => {
+    const r = halaman({ dialogRute: { mode: 'tambah' }, semester: { options: [ARSIP], semesterId: 's-0', isArsip: true } });
+    assert.equal(r.satu('DeadlinePerangkatAjarForm'), undefined);
+    assert.match(r.satu('GalatDialog').pesan, /Belum ada semester aktif/);
+    r.satu('DialogWaka').onTutup();
+    assert.deepEqual(r.navigasi, [['/dashboard/waka-kurikulum/deadline?semester=s-0', { replace: true }]]);
+  });
+
+  it('alamat tambah saat daftar semester gagal: dialog menyebut sebabnya', () => {
+    const r = halaman({ dialogRute: { mode: 'tambah' }, semester: { options: [], semesterId: null, isError: true } });
+    assert.match(r.satu('GalatDialog').pesan, /Daftar semester belum bisa dimuat/);
+  });
+
+  it('alamat ubah saat luring: pesan sambungan, bukan "tenggat tidak ditemukan"', () => {
+    const r = halaman({ dialogRute: { mode: 'ubah', id: 'd-9' }, rinci: { data: undefined, fetchStatus: 'paused' } });
+    assert.match(r.satu('DeadlinePerangkatAjarEditForm').galatMuat, /Koneksi ke server terputus/);
+  });
+});
+
+describe('kiriman dialog tenggat', () => {
+  it('tambah, ubah, hapus: luring tidak menunda kiriman', () => {
+    for (const [modul, props] of [[m.tambah, { semester: AKTIF }], [m.ubah, { deadline: TENGGAT }], [m.hapus, { deadline: TENGGAT }]]) {
+      let opsi;
+      globalThis.__uji = {
+        jenis: { data: JENIS, isLoading: false },
+        useQuery: () => ({ data: [], isLoading: false }),
+        useMutation: (o) => { opsi = o; return { isPending: false, mutate: () => {} }; },
+        queryClient: { invalidateQueries: () => {} },
+      };
+      renderDangkal(() => modul.default({
+        hariIni: '2026-12-20', sekarang: new Date(2026, 11, 20, 10), onTutup: () => {}, onSelesai: () => {}, onGagal: () => {}, ...props,
+      }));
+      assert.equal(opsi.networkMode, 'always');
+    }
+  });
+
+  it('tambah: selama dikirim semua isian mati, dan pemberitahuan memakai nilai yang dikirim', () => {
+    const r = dialog(m.tambah, { semester: AKTIF });
+    let opsi;
+    let sedang = false;
+    const dikirim = [];
+    globalThis.__uji.useMutation = (o) => { opsi = o; return { isPending: sedang, mutate: (v) => dikirim.push(v) }; };
+    r.elemen('tf-j').props.onChange({ target: { value: 'tp' } });
+    komponen(r.pohon(), 'PemilihTanggal')[0].props.onChange(new Date(2099, 0, 9));
+    r.render();
+    r.elemen('tf-form').props.onSubmit({ preventDefault: () => {} });
+    sedang = true;
+    // Isian berubah sebelum jawaban tiba.
+    komponen(r.pohon(), 'PemilihTanggal')[0].props.onChange(new Date(2099, 1, 1));
+    r.render();
+    assert.equal(r.elemen('tf-j').props.disabled, true);
+    assert.equal(komponen(r.pohon(), 'PemilihTanggal')[0].props.disabled, true);
+    assert.equal(komponen(r.pohon(), 'PemilihJam')[0].props.disabled, true);
+    assert.equal(komponen(r.pohon(), 'TombolCepat')[0].props.mati, true);
+    assert.equal(komponen(r.pohon(), 'IsianKeterangan')[0].props.mati, true);
+    opsi.onSuccess({}, dikirim[0]);
+    assert.deepEqual(r.selesai, [{ kode: 'tp', tanggal: '2099-01-09', jam: '23:59' }]);
+  });
+});
+
+describe('kalender tenggat', () => {
+  it('dua tenggat pada satu tanggal: tiap chip memakai statusnya sendiri', () => {
+    globalThis.__uji = {};
+    let pohon;
+    renderDangkal(() => {
+      pohon = m.kalender.default({
+        baris: [
+          { kode: 'cp', tanggal: '2026-12-20', status: 'K', singkat: 'CP', label: 'CP' },
+          { kode: 'tp', tanggal: '2026-12-20', status: 'J', singkat: 'TP', label: 'TP' },
+        ],
+        bulan: '2026-12', terpilih: '2026-12-20', onPilih: () => {}, onGeser: () => {},
+      });
+      return pohon;
+    });
+    assert.deepEqual(cariSemua(pohon, (e) => e.type === 'em').map((e) => e.props.className), ['sK', 'sJ']);
   });
 });
 
