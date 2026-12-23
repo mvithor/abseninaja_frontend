@@ -35,6 +35,9 @@ export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
   };
 }
 
+/** Tidak ada hari yang dinilai karena presensi belum dicatat: angkanya tidak ditampilkan, bukan nol. */
+export const tanpaAngkaBulan = (b) => Boolean(b.keterangan) && b.ringkas.hari === 0;
+
 /** Pilihan pengguna bila sah, kalau tidak hari ini, kalau tidak hari sekolah terakhir bulan itu. */
 export function tanggalTerpilih(sel, dipilih, hariIni) {
   const sah = sel.filter((s) => s.bisaDipilih);

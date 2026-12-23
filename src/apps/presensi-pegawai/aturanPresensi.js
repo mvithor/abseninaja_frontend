@@ -13,6 +13,7 @@ export const TEKS_PEMANTAUAN = 'Presensi sekolah untuk pemantauan; bukan penggan
 export const teksAdminTanpaData = (jabatanKecil = 'kepala sekolah') => `Kehadiran pegawai hanya dapat dilihat ${jabatanKecil}`;
 export const TEKS_ADMIN_TANPA_DATA = teksAdminTanpaData();
 export const PESAN_FITUR_MATI = 'Presensi belum diaktifkan di sekolah ini';
+export const TEKS_BULAN_KOSONG = 'Belum ada catatan presensi pada bulan ini.';
 
 // ---------------------------------------------------------------------------------------------
 // Lokasi
