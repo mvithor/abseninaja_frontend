@@ -88,7 +88,12 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const params = useParams();
   const [sp] = useSearchParams();
   const qc = useQueryClient();
-  const sempit = useMediaQuery(SEMPIT);
+  // noSsr: nilai sudah benar pada render pertama, sehingga layar sempit tidak sempat memasang formulir panel.
+  const sempit = useMediaQuery(SEMPIT, { noSsr: true });
+  // Formulir panel yang sudah pernah tampil tetap terpasang (tersembunyi) saat layar menyempit, supaya isian tidak hilang
+  // ketika jendela diubah ukurannya atau tablet diputar.
+  const [pernahLebar, setPernahLebar] = useState(!sempit);
+  if (!sempit && !pernahLebar) setPernahLebar(true);
   const { q: qAnak, daftar: daftarAnak, anak: anakUrl, pilih } = useAnakPantau();
   const anak = (mode === 'rincian' && daftarAnak.find((a) => a.id === params.siswaId)) || anakUrl;
 
@@ -193,14 +198,21 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
       );
     } else if (bukanUtama) {
       isi = <KosongIzin judul="Belum bisa mengajukan">Lihat penjelasan di atas halaman.</KosongIzin>;
-    } else if (sempit) {
-      isi = (
-        <Link className="btn-p izfull" to={urlAjukan(anak.id)} state={{ tanggal }}>
-          <IconPlus size={18} stroke={1.8} aria-hidden="true" />Ajukan untuk tanggal ini
-        </Link>
-      );
     } else {
-      isi = <FormIzin key={`${tanggal}:${ronde}`} {...propsForm} siswaAwal={anak.id} tanggalAwal={tanggal} onGantiAnak={gantiAnakDiForm} onTerkirim={terkirimDiPanel} />;
+      isi = (
+        <>
+          {sempit && (
+            <Link className="btn-p izfull" to={urlAjukan(anak.id)} state={{ tanggal }}>
+              <IconPlus size={18} stroke={1.8} aria-hidden="true" />Ajukan untuk tanggal ini
+            </Link>
+          )}
+          {pernahLebar && (
+            <div hidden={sempit}>
+              <FormIzin key={`${tanggal}:${ronde}`} {...propsForm} siswaAwal={anak.id} tanggalAwal={tanggal} onGantiAnak={gantiAnakDiForm} onTerkirim={terkirimDiPanel} />
+            </div>
+          )}
+        </>
+      );
     }
     return (
       <section className="kt izpn" aria-labelledby="h-izp">

@@ -221,7 +221,6 @@
   .iz .izst b{grid-area:n;font-size:28px}
   .iz .kt.izrw{padding:0;border:0}
   .iz .izl{display:flex;flex-direction:column;gap:10px}
-  .iz .izl li+li{border-top:0}
   .iz .izl li{border:1px solid var(--gr);border-radius:var(--r-btn)}
   .iz .izrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 14px 14px 16px}
   .iz .izrow .tgs{grid-column:1;grid-row:2;flex-wrap:wrap}
@@ -244,6 +243,8 @@
   .iz .dlg-b{padding-left:20px;padding-right:20px}
   .iz .dlg-f{padding-left:20px;padding-right:20px}
   .iz .dlg-f>.btn-p{flex:1}
+  .iz .dlg-f.tumpuk{flex-direction:column-reverse}
+  .iz .dlg-f.tumpuk>*{flex:none;width:100%}
 }
 @media (max-width:380px){
   .iz .izchips{grid-template-columns:repeat(2,minmax(0,1fr))}

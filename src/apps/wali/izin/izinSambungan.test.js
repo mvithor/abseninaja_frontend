@@ -42,6 +42,7 @@ before(async () => {
   }, {
     tiruan: {
       '^react-router-dom$': TIRUAN_ROUTER,
+      '^@mui/material$': "const m = require('uji:pabrik')('material'); m.useMediaQuery = () => Boolean(globalThis.__uji.sempit); module.exports = m;",
       'utils/axiosInstance$': TIRUAN_HTTP,
       'wali-mobile/sesiMobile$': TIRUAN_SESI,
       'wali-mobile/apiMobile$|^\\./apiMobile$': TIRUAN_API,
@@ -253,6 +254,17 @@ describe('formulir pengajuan', () => {
     assert.deepEqual(globalThis.__uji.terkirim[1].map(([k]) => k), ['siswa_id', 'tanggal_mulai', 'tanggal_selesai', 'status_kehadiran_id']);
   });
 
+  it('lampiran terpilih ikut sebagai bidang lampiran; input berkas dikosongkan kembali', async () => {
+    const f = formulir({ siswaAwal: 's1' });
+    f.pilihan('Jenis').onUbah(5);
+    const sasaran = { files: [new File(['x'], 'surat.pdf', { type: 'application/pdf' })], value: 'C:/surat.pdf' };
+    f.isian('file')[0].props.onChange({ target: sasaran });
+    assert.equal(sasaran.value, '');
+    await f.kirim();
+    const [nama, berkas] = globalThis.__uji.terkirim[0].at(-1);
+    assert.deepEqual([nama, berkas.name], ['lampiran', 'surat.pdf']);
+  });
+
   it('tanggal selesai tidak boleh sebelum mulai; tanggal mulai mendorong tanggal selesai', async () => {
     const f = formulir({ tanggalAwal: '2026-12-08', siswaAwal: 's1' });
     f.pilihan('Jenis').onUbah(5);
@@ -347,6 +359,26 @@ describe('hook data izin', () => {
     globalThis.__uji.state = { user: {} };
     assert.equal(opsiDari(asli.hook.useDaftarIzin, 's1').enabled, false);
     assert.equal(opsiDari(asli.hook.useRincianIzin, 's1', 'z1').enabled, false);
+  });
+});
+
+describe('layar sempit', () => {
+  it('layar sempit sejak awal memakai tautan, tanpa memasang formulir panel', () => {
+    globalThis.__uji.daftar = () => ({ data: [] });
+    globalThis.__uji.sempit = true;
+    const pohon = halaman().render();
+    assert.equal(bernama(pohon, 'FormIzin').length, 0);
+    assert.equal(cariSemua(pohon, (el) => el.props.className === 'btn-p izfull').length, 1);
+  });
+
+  it('jendela yang menyempit hanya menyembunyikan formulir yang sedang diisi, tidak membuangnya', () => {
+    globalThis.__uji.daftar = () => ({ data: [] });
+    const layar = halaman();
+    const kunci = bernama(layar.render(), 'FormIzin')[0].key;
+    globalThis.__uji.sempit = true;
+    const pohon = layar.render();
+    assert.equal(bernama(pohon, 'FormIzin')[0].key, kunci);
+    assert.equal(cariSemua(pohon, (el) => el.type === 'div' && el.props.hidden === true).length, 1);
   });
 });
 

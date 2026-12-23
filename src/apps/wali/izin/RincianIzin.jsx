@@ -123,7 +123,7 @@ export const DialogRincian = ({ siswaId, izinId, timeZone, anak, bolehAjukan, on
   return (
     <DialogIzin ikon={z && /sakit/i.test(z.jenis) ? IconMedicalCross : IconFileText} judul={judul} ket={z ? rentangPendek(z.mulai, z.selesai) : undefined} onTutup={() => onTutup(z?.mulai)}>
       <div className="dlg-b"><IsiRincianIzin query={query} timeZone={timeZone} anak={anak} /></div>
-      <div className="dlg-f">
+      <div className="dlg-f tumpuk">
         <button type="button" className="btn-t" onClick={() => onTutup(z?.mulai)}>Tutup</button>
         {z?.status === 'Ditolak' && bolehAjukan && (
           <Link className="btn-p" to={`${URL_WALI}/izin/ajukan?anak=${encodeURIComponent(siswaId)}`} state={{ tanggal: z.mulai }}>Ajukan lagi</Link>
