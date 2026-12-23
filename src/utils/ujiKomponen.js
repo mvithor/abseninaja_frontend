@@ -99,8 +99,11 @@ module.exports = {
   // Bawaan: tiap kueri lewat useQuery tiruan, supaya uji lama tidak perlu tahu.
   useQueries: ({ queries }) => (u().useQueries ? u().useQueries(queries) : queries.map((q) => u().useQuery(q))),
   useInfiniteQuery: (opsi) => u().useInfiniteQuery(opsi),
-  // Bawaan: halaman yang punya mutasi tetap bisa dirender uji lama tanpa menyiapkan tiruan mutasi.
-  useMutation: (opsi) => (u().useMutation ? u().useMutation(opsi) : { mutate: () => {}, mutateAsync: async () => {}, isPending: false, isError: false, reset: () => {} }),
+  // Tanpa bawaan: mutasi tiruan yang diam membuat uji lolos tanpa memeriksa pengiriman.
+  useMutation: (opsi) => {
+    if (!u().useMutation) throw new Error('ujiKomponen: komponen ini memakai useMutation, sediakan __uji.useMutation');
+    return u().useMutation(opsi);
+  },
   useIsMutating: (saringan) => u().useIsMutating?.(saringan) ?? 0,
 };
 `;
