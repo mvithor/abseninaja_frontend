@@ -52,6 +52,7 @@ before(async () => {
       'wali-mobile/sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif' });",
       'wali-mobile/apiMobile$': 'export const masukMobile = async () => {};',
       'wali-mobile/useMobileWali$': `
+        export const useNamaAnakBeranda = () => ({ data: { data: [] } });
         export const useEkskulAnak = () => globalThis.__uji.anak;
         export const useKatalogEkskul = () => globalThis.__uji.katalog;`,
     },
