@@ -205,7 +205,7 @@ const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, o
                   <TombolGaris
                     disabled={alasan.trim().length < 5 || mutation.isPending}
                     onClick={() => mutation.mutate({ status: 'dibatalkan', alasan_batal: alasan.trim() })}
-                    sx={{ minHeight: 40, px: '16px', fontSize: '15px', color: t.darurat, borderColor: campurWarna(t.darurat, t.garis, 45) }}
+                    sx={{ minHeight: 40, px: '16px', fontSize: '15px', color: t.darurat, borderColor: campurWarna(t.darurat, t.garis, 45), [KASAR_BK]: { minHeight: 44 } }}
                   >
                     Ya, batalkan
                   </TombolGaris>
