@@ -120,6 +120,7 @@ const PetaKelas = ({
                     {bolehKelola ? (
                       <Box sx={{ minWidth: 0 }}>
                         <Dropdown
+                          abaikanPilihUlang
                           id={`tm-kelas-${k.id}`}
                           label={`Guru BK untuk ${k.nama}`}
                           teks={k.bk ? namaPendek(k.bk.nama) : 'Belum ada guru'}

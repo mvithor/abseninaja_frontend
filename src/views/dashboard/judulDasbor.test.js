@@ -33,10 +33,16 @@ describe('judul tab dasbor', () => {
         ? /<HalamanKepsek\s+judul=\{`Ringkasan \$\{jabatan\}`\}/
         : nama === 'GuruSekolah.jsx'
           ? /<HalamanKepsek\s+judul="([^"]+)"/
-          : /<PageContainer\s+title="([^"]+)"/;
+          : nama === 'GuruBk.jsx'
+            ? /<HalamanBk\s+judulPeramban="([^"]+)"/
+            : /<PageContainer\s+title="([^"]+)"/;
       const judul = s.match(pola);
       assert.ok(judul, `${nama} tanpa PageContainer berjudul`);
       if (nama !== 'KepalaSekolah.jsx') assert.doesNotMatch(judul[1], /masuk/i, `${nama} berjudul halaman masuk`);
     }
+  });
+
+  it('HalamanBk (dasbor Guru BK) meneruskan judulPeramban ke judul PageContainer', () => {
+    assert.match(baca('../../apps/guru-bk/tampilan/HalamanBk.jsx'), /<PageContainer\s+title=\{judulPeramban\}/);
   });
 });

@@ -159,6 +159,7 @@ const DaftarMurid = ({
         {filterTerbuka && (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px', borderRadius: '0px' }}>
             <Dropdown
+              abaikanPilihUlang
               id="rv-kelas"
               label="Kelas"
               teks={namaKelas || 'Semua kelas'}
@@ -168,6 +169,7 @@ const DaftarMurid = ({
               onPilih={(v) => onFilter({ kelas: v })}
             />
             <Dropdown
+              abaikanPilihUlang
               id="rv-kategori"
               label="Kategori masalah"
               teks={namaKategori || 'Semua kategori masalah'}

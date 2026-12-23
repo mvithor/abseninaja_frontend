@@ -26,6 +26,7 @@ const TugaskanDialog = ({ kelas, anggota, sibuk = false, onClose, onTugaskan }) 
     >
       <Isian label="Guru BK">
         <Dropdown
+          abaikanPilihUlang
           id="tm-tugaskan"
           label="Guru BK"
           teks={dipilih ? namaPendek(dipilih.pegawai?.nama) : 'Pilih guru BK'}

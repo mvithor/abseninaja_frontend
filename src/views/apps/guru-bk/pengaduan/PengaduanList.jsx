@@ -118,6 +118,7 @@ SegmenPenugasan.propTypes = {
 const Saringan = ({ id, label, semua, daftar, value, onPilih }) => (
   <Box sx={{ flex: "0 0 auto", minWidth: 164, [PONSEL_BK]: { flex: "1 1 100%" } }}>
     <Dropdown
+      abaikanPilihUlang
       id={id}
       label={label}
       teks={daftar.find((d) => d.kode === value)?.label || semua}

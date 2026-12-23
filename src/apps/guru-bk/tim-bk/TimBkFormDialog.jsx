@@ -114,6 +114,7 @@ const TimBkFormDialog = ({ anggota, onClose, onSuccess }) => {
       {isTambah && (
         <Isian label="Pegawai">
           <Dropdown
+            abaikanPilihUlang
             id="tm-pegawai"
             label="Pegawai"
             teks={pegawai?.nama || (qKandidat.isLoading ? 'Memuat pegawai...' : 'Cari nama atau NIP pegawai')}

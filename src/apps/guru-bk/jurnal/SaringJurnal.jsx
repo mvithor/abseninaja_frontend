@@ -190,6 +190,7 @@ const SaringJurnal = ({
         ].map((d) => (
           <Box key={d.kunci} sx={{ flex: '1 1 0', minWidth: 160, borderRadius: '0px', [LACI_BK]: { flexBasis: 150, minWidth: 150 }, [PONSEL_BK]: { flex: 'none', width: '100%' } }}>
             <Dropdown
+              abaikanPilihUlang
               id={`jr-saring-${d.kunci}`}
               label={d.label}
               teks={d.opsi.find((o) => o.kode === d.nilai)?.label ?? d.kosong}

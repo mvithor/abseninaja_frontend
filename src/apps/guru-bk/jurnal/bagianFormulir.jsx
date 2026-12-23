@@ -60,6 +60,7 @@ export const Pilih = ({ name, label, value, kosong, opsi, galat = false, onChang
   const t = useToken();
   return (
     <Dropdown
+      abaikanPilihUlang
       id={`jr-f-${name}`}
       label={label}
       teks={opsi.find((o) => o.kode === value)?.label ?? kosong}
