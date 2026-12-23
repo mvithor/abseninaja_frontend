@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box } from "@mui/material";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import { IconLock, IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
@@ -14,6 +13,7 @@ import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import HapusPenangananDialog from "src/components/jurnal-bk/HapusPenangananDialog";
 import { tanpaIsiRahasia } from "src/components/jurnal-bk/aksesBk";
+import { useKueriPrivat } from "src/components/jurnal-bk/useKueriPrivat";
 import PermintaanAksesBanner from "src/components/jurnal-bk/PermintaanAksesBanner";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
@@ -63,8 +63,6 @@ const fetchJurnal = async (params) => {
 const JurnalHarianPage = () => {
   const t = useToken();
   const navigate = useNavigate();
-  // Murid yang dibawa dari layar lain (state router, bukan URL) menjadi kata pencarian awal.
-  const muridDibawa = useLocation().state?.muridTerpilih?.nama || "";
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -82,8 +80,8 @@ const JurnalHarianPage = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [searchInput, setSearchInput] = useState(muridDibawa);
-  const [search, setSearch] = useState(muridDibawa);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [batas, setBatas] = useState(BATAS_AWAL);
   const [detail, setDetail] = useState(null);
   const [hapus, setHapus] = useState(null);
@@ -134,10 +132,11 @@ const JurnalHarianPage = () => {
   const halaman = jendela.sidik === sidik ? jendela.n : 1;
   const params = { ...saringanAktif, page: halaman, limit: batas };
 
-  const { data, isLoading, isError, error: queryError, isPlaceholderData, refetch } = useQuery({
-    queryKey: ["bk-jurnal", params],
+  // Baris berisi nama murid: hanya jawaban sukses pada pembukaan dan saringan ini (useKueriPrivat).
+  const { data, memuat, gagal, error: queryError, isPlaceholderData, refetch } = useKueriPrivat({
+    kunci: ["bk-jurnal", params],
+    saringan: saringanAktif,
     queryFn: () => fetchJurnal(params),
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
 
@@ -145,16 +144,16 @@ const JurnalHarianPage = () => {
   // menyusut saat satu status dipilih. Dua permintaan ringan (limit 1) sudah cukup: "Semua" dan
   // "Perlu tindak lanjut" datang dari ringkasan, "Dirujuk" dari total, sisanya "Selesai".
   const paramHitung = { ...dasar, page: 1, limit: 1 };
-  const { data: semua } = useQuery({
-    queryKey: ["bk-jurnal", paramHitung],
+  const { data: semua, refetch: ulangSemua } = useKueriPrivat({
+    kunci: ["bk-jurnal", paramHitung],
+    saringan: paramHitung,
     queryFn: () => fetchJurnal(paramHitung),
-    placeholderData: keepPreviousData,
   });
   const paramDirujuk = { ...paramHitung, status: STATUS_PENANGANAN.DIRUJUK };
-  const { data: dirujuk } = useQuery({
-    queryKey: ["bk-jurnal", paramDirujuk],
+  const { data: dirujuk, refetch: ulangDirujuk } = useKueriPrivat({
+    kunci: ["bk-jurnal", paramDirujuk],
+    saringan: paramDirujuk,
     queryFn: () => fetchJurnal(paramDirujuk),
-    placeholderData: keepPreviousData,
   });
 
   // Catatan di halaman terakhir bisa habis terhapus: mundur satu halaman, bukan menampilkan kosong.
@@ -261,7 +260,7 @@ const JurnalHarianPage = () => {
         </Box>
 
         <Alerts
-          error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))}
+          error={error || (gagal && (queryError?.response?.data?.msg || queryError?.message))}
           success={success}
         />
 
@@ -321,8 +320,8 @@ const JurnalHarianPage = () => {
           entriList={data?.list || []}
           total={(data?.total ?? 0) - (halaman - 1) * BATAS_MAKS}
           hariIni={hariIni}
-          isLoading={isLoading}
-          isError={isError}
+          isLoading={memuat}
+          isError={gagal}
           pesanGalat={queryError?.response?.data?.msg || "Periksa koneksi lalu coba lagi."}
           adaSaringan={adaSaringan}
           onDetail={setDetail}
@@ -333,7 +332,11 @@ const JurnalHarianPage = () => {
           labelMuat={batas < BATAS_MAKS ? undefined : "Tampilkan catatan berikutnya"}
           sedangMuat={Boolean(isPlaceholderData)}
           onAwal={halaman > 1 ? () => setJendela({ sidik, n: 1 }) : undefined}
-          onCobaLagi={() => refetch()}
+          onCobaLagi={() => {
+            refetch();
+            ulangSemua();
+            ulangDirujuk();
+          }}
         />
       </Box>
 
@@ -347,7 +350,7 @@ const JurnalHarianPage = () => {
         }}
       />
       <HapusPenangananDialog
-        entri={hapus}
+        entri={data ? hapus : null}
         onClose={() => setHapus(null)}
         onSuccess={(msg) => {
           setHapus(null);

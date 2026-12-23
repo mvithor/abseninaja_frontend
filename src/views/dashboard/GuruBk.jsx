@@ -15,6 +15,10 @@ import {
 import { useSchoolTimezone, TZ_LABEL } from "src/hooks/useSchoolTimezone";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { useRingkasanPemetaan } from "src/components/pemetaan-siswa/useRingkasanPemetaan";
+import { labelLibur } from "src/components/pemetaan-siswa/labelLibur";
+import { belumTerbukti } from "src/components/jurnal-bk/aksesBk";
+import { useKueriPrivat } from "src/components/jurnal-bk/useKueriPrivat";
+import { useKunciBuka } from "src/components/jurnal-bk/useKunciBuka";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { persen } from "src/components/dashboard-guru-bk/bkUi";
 import { salam } from "src/components/glass/gayaDasbor";
@@ -85,9 +89,13 @@ const DashboardGuruBk = () => {
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
   const aktif = Boolean(konteks?.aktif);
-  const kueriRingkasan = useRingkasanPemetaan({ lingkup: lingkupEfektif });
+  const libur = labelLibur(konteks, hariIni);
+  const bukaRingkasan = useKunciBuka(lingkupEfektif);
+  const kueriRingkasan = useRingkasanPemetaan({ lingkup: lingkupEfektif, buka: bukaRingkasan });
   const statusRingkasan = keadaanKueri(kueriRingkasan, "Data pemetaan gagal dimuat.");
   const ringkasan = statusRingkasan.data;
+  // Angka agregat boleh bertahan (dengan peringatan), nama murid prioritas tidak bila pemeriksaan ulangnya gagal.
+  const prioritasGagal = belumTerbukti(kueriRingkasan);
 
   // Jadwal hari ini: dipakai angka "Konseling hari ini" di strip dan linimasa bagian Layanan.
   const paramJadwal = {
@@ -127,8 +135,9 @@ const DashboardGuruBk = () => {
     lingkup: lingkupEfektif,
     limit: MAKS_TINDAK_LANJUT,
   };
-  const kueriTindak = useQuery({
-    queryKey: ["bk-jurnal", paramTindak],
+  const kueriTindak = useKueriPrivat({
+    kunci: ["bk-jurnal", paramTindak],
+    saringan: paramTindak,
     queryFn: async () => {
       const res = await axiosInstance.get(`${BK_API}/jurnal`, { params: paramTindak });
       return { list: (res.data?.data || []).map(tanpaIsiRahasia), total: res.data?.meta?.total ?? 0 };
@@ -136,7 +145,10 @@ const DashboardGuruBk = () => {
     enabled: aktif,
   });
 
-  const statusTindak = keadaanKueri(kueriTindak, "Tindak lanjut gagal dimuat.");
+  const statusTindak = keadaanKueri(
+    { data: kueriTindak.data, isError: kueriTindak.gagal, error: kueriTindak.error },
+    "Tindak lanjut gagal dimuat.",
+  );
   const tindakLanjut = statusTindak.data;
 
   // Pengingat jurnal hari ini (prototipe: bilah "Jurnal belum diisi"). Hanya di bagian Layanan.
@@ -267,6 +279,7 @@ const DashboardGuruBk = () => {
             <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
               {isKoordinator ? "Koordinator BK" : "Guru BK"} · {lingkupTeks} · Diperbarui{" "}
               {jamSekarang.replace(":", ".")} {TZ_LABEL[timezone] || "WIB"}
+              {libur && ` · ${libur}`}
             </Box>
             <Box
               sx={{
@@ -338,9 +351,9 @@ const DashboardGuruBk = () => {
                 onLihatDaftar={() => bukaPemetaan({ perhatian: "semua" })}
               />
               <DaftarPrioritas
-                siswaList={ringkasan?.siswa_prioritas || []}
-                isLoading={statusRingkasan.memuat}
-                galat={statusRingkasan.galat}
+                siswaList={prioritasGagal ? [] : ringkasan?.siswa_prioritas || []}
+                isLoading={statusRingkasan.memuat && !prioritasGagal}
+                galat={prioritasGagal ? statusRingkasan.galat || "Data pemetaan gagal dimuat." : null}
                 onCobaLagi={() => kueriRingkasan.refetch()}
                 dimensiSorot={dimensiSorot}
                 adaPemetaan={!belumDipetakan}

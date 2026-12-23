@@ -22,6 +22,7 @@ import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutli
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import SiswaBinaanAutocomplete from 'src/components/jurnal-bk/SiswaBinaanAutocomplete';
 import { useSiswaTujuan } from 'src/components/jurnal-bk/useMuridTujuan';
+import { useTolakanMurid } from 'src/components/jurnal-bk/muridDitolak';
 import { JENIS_LAYANAN } from 'src/components/jurnal-bk/jurnalConfig';
 import { LOKASI_SARAN } from 'src/components/jadwal-bk/jadwalConfig';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
@@ -38,8 +39,9 @@ const tambahMenit = (jam, menit) => {
 
 // Buat jadwal baru (jadwal = null) atau ubah/jadwal ulang sesi yang masih "Terjadwal".
 // `awal` mengisi nilai awal untuk sesi baru: { tanggal: Date, jam_mulai, jam_selesai, siswa }. `awal.siswa` boleh datang
-// belakangan atau dicabut (murid tujuan yang menunggu pemeriksaan akses).
-const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
+// belakangan atau dicabut (murid tujuan yang menunggu pemeriksaan akses). `tahanMurid`: akses murid tujuan belum terbukti
+// lagi; identitas murid disembunyikan dan simpan ditahan, isian lain tetap.
+const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const isBaru = !jadwal;
   // Hari ini menurut zona sekolah, bukan jam peramban: nilai awal dan batas bawah pemilih memakainya.
@@ -65,6 +67,10 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
     catatan: jadwal?.catatan || '',
   }));
   useSiswaTujuan(awal?.siswa, setForm);
+  // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
+  const { ids: muridDitolak } = useTolakanMurid(queryClient);
+  const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
+  const dikeluarkan = form.siswa.length - siswa.length;
   const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
@@ -87,7 +93,8 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
   });
 
   const handleSimpan = () => {
-    if (!form.siswa.length) return setError('Pilih minimal satu murid');
+    if (tahanMurid) return undefined;
+    if (!siswa.length) return setError('Pilih minimal satu murid');
     if (form.topik.trim().length < 3) return setError('Topik minimal 3 karakter');
     if (!form.jam_mulai || !form.jam_selesai || form.jam_selesai <= form.jam_mulai) return setError('Jam selesai harus setelah jam mulai');
     // Dievaluasi terhadap hari sekolah saat kirim; YMD yang divalidasi dipakai apa adanya pada payload.
@@ -98,7 +105,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
       tanggal: tanggalYMD,
       jam_mulai: form.jam_mulai,
       jam_selesai: form.jam_selesai,
-      siswa_ids: form.siswa.map((s) => s.id),
+      siswa_ids: siswa.map((s) => s.id),
       jenis_layanan: form.jenis_layanan,
       topik: form.topik.trim(),
       lokasi: form.lokasi?.trim() || null,
@@ -144,7 +151,14 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
           </Grid>
           <Grid size={{ xs: 12 }}>
             <CustomFormLabel>Murid</CustomFormLabel>
-            <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} />
+            {tahanMurid ? (
+              <Alert severity="info">Murid disembunyikan sampai akses berhasil diperiksa.</Alert>
+            ) : (
+              <SiswaBinaanAutocomplete value={siswa} onChange={(v) => set('siswa', v)} />
+            )}
+            {!tahanMurid && dikeluarkan > 0 && (
+              <Alert severity="warning" sx={{ mt: 1 }}>{dikeluarkan} murid dikeluarkan dari isian karena tidak lagi dapat dibuka.</Alert>
+            )}
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <CustomFormLabel>Jenis layanan</CustomFormLabel>
@@ -182,7 +196,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={mutation.isPending}>Batal</Button>
-        <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending}>
+        <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || tahanMurid}>
           {mutation.isPending ? 'Menyimpan...' : 'Simpan'}
         </Button>
       </DialogActions>
@@ -194,6 +208,7 @@ JadwalFormDialog.propTypes = {
   jadwal: PropTypes.object,
   awal: PropTypes.object,
   peringatan: PropTypes.node,
+  tahanMurid: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
 };

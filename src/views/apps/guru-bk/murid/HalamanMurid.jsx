@@ -35,6 +35,7 @@ import {
   cobaUlangBk,
   tanpaIsiRahasia,
 } from "src/components/jurnal-bk/aksesBk";
+import { mintaBuktiAkses } from "src/components/jurnal-bk/muridDitolak";
 import { useKunciBuka } from "src/components/jurnal-bk/useKunciBuka";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import {
@@ -168,7 +169,12 @@ const HalamanMurid = () => {
   const buka = useKunciBuka(safeId);
   const kueriProfil = useQuery({
     queryKey: ["bk-pemetaan-siswa-detail", safeId, buka],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/pemetaan/siswa/${safeId}`)).data?.data,
+    queryFn: () =>
+      mintaBuktiAkses(
+        queryClient,
+        async () => (await axiosInstance.get(`${BK_API}/pemetaan/siswa/${safeId}`)).data?.data,
+        (profil) => (profil ? [safeId] : []),
+      ),
     enabled: Boolean(safeId) && !sudahDitolak,
     gcTime: 0,
     retry: cobaUlangBk,
@@ -195,11 +201,12 @@ const HalamanMurid = () => {
     buangCacheMurid(queryClient, safeId);
   }, [ditolakBaru, safeId, queryClient]);
 
-  // Kuncinya baru tiap pembukaan, jadi data hanya ada sesudah server menjawab sukses pada pembukaan ini.
-  const data = ditolak ? undefined : kueriProfil.data;
-  const riwayat = ditolak ? undefined : kueriRiwayat.data;
-  const profilGagal = !data && belumTerbukti(kueriProfil);
-  const riwayatGagal = !riwayat && belumTerbukti(kueriRiwayat);
+  // Kuncinya baru tiap pembukaan, jadi data hanya ada sesudah server menjawab sukses pada pembukaan ini, dan
+  // disembunyikan bila pemeriksaan ulangnya gagal.
+  const profilGagal = belumTerbukti(kueriProfil);
+  const riwayatGagal = belumTerbukti(kueriRiwayat);
+  const data = ditolak || profilGagal ? undefined : kueriProfil.data;
+  const riwayat = ditolak || riwayatGagal ? undefined : kueriRiwayat.data;
   const isLoading = !data && !profilGagal;
   const galat = kueriProfil.error || kueriRiwayat.error;
 
@@ -297,7 +304,7 @@ const HalamanMurid = () => {
             </TombolGaris>
             <TombolGaris
               icon={IconCalendarPlus}
-              onClick={() => bukaDenganMurid(`${URL_BK}/jadwal?buat=1`)}
+              onClick={() => bukaDenganMurid(`${URL_BK}/jadwal`)}
             >
               Jadwalkan Konseling
             </TombolGaris>
@@ -422,7 +429,7 @@ const HalamanMurid = () => {
         )}
       </Box>
 
-      <ExportProfilBkDialog key={unduh?.id} siswa={unduh} onClose={() => setUnduh(null)} />
+      <ExportProfilBkDialog key={unduh?.id} siswa={murid ? unduh : null} onClose={() => setUnduh(null)} />
       <PenangananDetailDialog
         entri={detail}
         timezone={timezone}
@@ -433,7 +440,7 @@ const HalamanMurid = () => {
         }}
       />
       <HapusPenangananDialog
-        entri={hapus}
+        entri={riwayat ? hapus : null}
         onClose={() => setHapus(null)}
         onSuccess={(msg) => {
           setHapus(null);

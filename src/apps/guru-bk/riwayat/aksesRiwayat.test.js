@@ -136,7 +136,7 @@ describe('murid tidak masuk URL', () => {
     const state = { muridTerpilih: { id: ID_MURID } }; // tanpa nama dan kelas: layar tujuan mengambilnya sendiri
     assert.deepEqual(env.pindah, [
       ['/dashboard/guru-bk/jurnal/tambah', { state }],
-      ['/dashboard/guru-bk/jadwal?buat=1', { state }],
+      ['/dashboard/guru-bk/jadwal', { state }],
     ]);
   });
 

@@ -119,7 +119,7 @@ describe('PenangananDetailDialog', () => {
     const tahan = new Promise((r) => { lepas = r; });
     env.jawab = async () => { await tahan; return { data: catatan({ uraian: 'ISI-TERBARU' }) }; };
     const layar = env.pasang(m.dialog.default, props(catatan()));
-    assert.match(teks(layar.render()), /Judul catatan uji/);
+    assert.doesNotMatch(teks(layar.render()), /Judul catatan uji|Murid Uji Akses|Guru Penulis/, 'metadata baris pembuka juga menunggu');
     assert.doesNotMatch(teks(layar.render()), /ISI-/);
     lepas();
     assert.match(teks(await layar.tunggu()), /ISI-TERBARU/);

@@ -13,9 +13,12 @@ const MIN_ALASAN = 10;
 // Bagian izin baca di detail catatan rahasia.
 // - Koordinator (bukan penulis): minta izin / batalkan / info sudah diizinkan.
 // - Penulis: setujui / tolak permintaan, atau cabut izin yang sudah diberikan.
-const AksesRahasiaPanel = ({ entri, timezone }) => {
+const AksesRahasiaPanel = ({ entri, timezone, alasan: alasanDraf, onAlasan }) => {
   const { data: konteks } = useKonteksBk();
-  const [alasan, setAlasan] = useState('');
+  // Draf boleh dipegang induk supaya ketikan bertahan saat panel dilepas.
+  const [alasanSendiri, setAlasanSendiri] = useState('');
+  const alasan = alasanDraf ?? alasanSendiri;
+  const setAlasan = onAlasan ?? setAlasanSendiri;
   const [pesan, setPesan] = useState(null);
   const { minta, putuskan, cabut, isPending } = useAksesRahasiaMutations({
     onSuccess: (msg) => {
@@ -147,6 +150,8 @@ const AksesRahasiaPanel = ({ entri, timezone }) => {
 AksesRahasiaPanel.propTypes = {
   entri: PropTypes.object,
   timezone: PropTypes.string,
+  alasan: PropTypes.string,
+  onAlasan: PropTypes.func,
 };
 
 export default AksesRahasiaPanel;

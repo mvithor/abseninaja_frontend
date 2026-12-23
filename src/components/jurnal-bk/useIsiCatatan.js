@@ -6,12 +6,12 @@ import { aksesDitolak, belumTerbukti, cobaUlangBk, muatUlangDaftarCatatan } from
 import { useKunciBuka } from './useKunciBuka';
 
 /**
- * Satu catatan dari GET /jurnal/:id.
+ * Satu catatan dari GET /jurnal/:id (rincian, dialog, formulir ubah).
  *
- * `privat` (catatan rahasia dan formulir ubah): tanpa data awal, hanya jawaban SUKSES sejak dibuka pada sesi ini yang
- * dipakai, dan cache dibuang begitu ditutup. Penolakan 403/404 mengosongkan isi serta cache pada render yang sama.
+ * Tanpa data awal: hanya jawaban SUKSES sejak dibuka pada sesi ini yang dipakai, cache dibuang begitu ditutup, dan isi
+ * disembunyikan bila pemeriksaan ulang gagal. Penolakan 403/404 mengosongkan isi serta cache pada render yang sama.
  */
-export const useIsiCatatan = ({ id, generasi, awal, privat }) => {
+export const useIsiCatatan = ({ id, generasi }) => {
   const queryClient = useQueryClient();
   const buka = useKunciBuka(id);
   // Id yang sudah ditolak: kuerinya dimatikan, supaya cache yang dibuang tidak langsung diambil lagi tanpa henti.
@@ -19,12 +19,10 @@ export const useIsiCatatan = ({ id, generasi, awal, privat }) => {
   const sudahDitolak = Boolean(id) && ditolakId === id;
 
   const kueri = useQuery({
-    queryKey: privat ? ['bk-jurnal-detail', id, generasi, buka] : ['bk-jurnal-detail', id, generasi],
+    queryKey: ['bk-jurnal-detail', id, generasi, buka],
     queryFn: async () => (await axiosInstance.get(`${BK_API}/jurnal/${id}`)).data?.data,
     enabled: Boolean(id) && !sudahDitolak,
-    // Sesudah ditolak, data awal tidak boleh mengisi cache lagi.
-    initialData: privat || sudahDitolak ? undefined : awal,
-    gcTime: privat ? 0 : undefined,
+    gcTime: 0,
     refetchOnWindowFocus: 'always',
     retry: cobaUlangBk,
   });
@@ -42,6 +40,7 @@ export const useIsiCatatan = ({ id, generasi, awal, privat }) => {
   }, [id, ditolakBaru, queryClient]);
 
   const ditolak = sudahDitolak || ditolakBaru;
-  const data = ditolak ? undefined : kueri.data;
-  return { data, ditolak, gagal: !ditolak && !data && belumTerbukti(kueri), cobaLagi: () => kueri.refetch() };
+  const gagal = !ditolak && belumTerbukti(kueri);
+  const data = ditolak || gagal ? undefined : kueri.data;
+  return { data, ditolak, gagal, cobaLagi: () => kueri.refetch() };
 };

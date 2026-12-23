@@ -106,10 +106,11 @@ describe('dasbor BK: galat bukan data kosong', () => {
     assert.equal(prop(pohon, 'DaftarPrioritas').isLoading, true);
   });
 
-  it('pembaruan yang gagal: data lama tetap tampil, diberi peringatan dan coba lagi', () => {
-    const { pohon, ulang } = render({ ringkasan: gagal(500, ringkasan) });
+  it('pembaruan yang gagal: angka lama tetap tampil dengan peringatan dan coba lagi, nama murid prioritas tidak', () => {
+    const { pohon, ulang } = render({ ringkasan: gagal(500, { ...ringkasan, siswa_prioritas: [{ id: 'm-9', nama: 'Nama Prioritas' }] }) });
     assert.equal(sel(pohon, 'Murid binaan').nilai, 40);
-    assert.equal(prop(pohon, 'DaftarPrioritas').galat, null);
+    assert.equal(prop(pohon, 'DaftarPrioritas').galat, 'Data pemetaan gagal dimuat.');
+    assert.deepEqual(prop(pohon, 'DaftarPrioritas').siswaList, []);
     const peringatan = cariSemua(pohon, (e, n) => n === 'Alert' && e.props.severity === 'warning')[0];
     assert.match(teksPohon(peringatan), /belum bisa diperbarui/);
     peringatan.props.action.props.onClick();

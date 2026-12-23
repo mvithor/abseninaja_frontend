@@ -65,15 +65,24 @@ describe('HalamanMurid: akses ditolak', () => {
     assert.equal(jumlah('/riwayat/'), 1, '404 tidak dicoba ulang');
   });
 
-  it('galat jaringan biasa: isi yang sudah diperiksa tetap ada', async () => {
+  it('pemeriksaan ulang gagal: identitas dan aksi dikosongkan, pesan gagal dengan coba lagi, lalu pulih', async () => {
     const layar = pasang('');
     layar.render();
-    await layar.tunggu();
+    const awal = await layar.tunggu();
+    tombol(awal)[0].props.onClick(); // buka dialog unduh
     env.jawab = () => { throw galat(); };
     await env.qc.refetchQueries({ type: 'active' });
     const pohon = await layar.tunggu();
-    assert.match(teks(pohon), /Murid Uji Akses/);
+    assert.doesNotMatch(teks(pohon), /Murid Uji Akses|X-1/);
+    assert.equal(cariNama(pohon, 'ExportProfilBkDialog').props.siswa, null);
     assert.match(teks(pohon), /Network Error/);
+    assert.match(teks(pohon), /Profil gagal dimuat/);
+    assert.match(teks(pohon), /Coba lagi/);
+
+    env.jawab = sehat;
+    cariNama(pohon, 'KeadaanKosongBk').props.onAksi();
+    await env.qc.refetchQueries({ type: 'active' });
+    assert.match(teks(await layar.tunggu()), /Murid Uji Akses/);
   });
 });
 
@@ -172,7 +181,7 @@ describe('HalamanMurid: murid tidak masuk URL', () => {
     cariNama(pohon, 'LinimasaJurnal').props.onTambah();
     const state = { muridTerpilih: { id: ID_MURID } }; // tanpa nama dan kelas: layar tujuan mengambilnya sendiri
     assert.deepEqual(env.pindah, [
-      ['/dashboard/guru-bk/jadwal?buat=1', { state }],
+      ['/dashboard/guru-bk/jadwal', { state }],
       ['/dashboard/guru-bk/jurnal/tambah', { state }],
       ['/dashboard/guru-bk/jurnal/tambah', { state }],
     ]);
