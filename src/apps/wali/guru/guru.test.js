@@ -139,6 +139,21 @@ describe('halaman Guru & Staf', () => {
     assert.deepEqual(globalThis.__uji.diminta.at(-1), { siswaId: null, sekolahId: null, aktif: true });
   });
 
+  it('?anak= dan daftar anak gagal: direktori sekolah bawaan tidak diminta, galat dengan coba lagi', () => {
+    const gagal = { isPending: false, isError: true };
+    globalThis.__uji.anak = gagal;
+    pakaiAlamat('anak=s2');
+    const pohon = renderDangkal(m.halaman.default).render();
+    assert.deepEqual(globalThis.__uji.diminta.at(-1), { siswaId: null, sekolahId: null, aktif: false });
+    const keadaan = satu(pohon, 'KeadaanPantau');
+    assert.equal(keadaan.length, 1);
+    assert.equal(keadaan[0].props.query, gagal);
+    // tanpa ?anak= permintaannya tetap seperti server lama
+    pakaiAlamat();
+    renderDangkal(m.halaman.default).render();
+    assert.deepEqual(globalThis.__uji.diminta.at(-1), { siswaId: null, sekolahId: null, aktif: true });
+  });
+
   it('tautan ?tab= lama tetap membuka kelompoknya, termasuk wali kelas', () => {
     globalThis.__uji.searchParams = [new URLSearchParams('tab=wali-kelas'), () => {}];
     const pohon = renderDangkal(m.halaman.default).render();

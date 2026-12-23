@@ -49,7 +49,9 @@ const GuruStaffWali = () => {
   const bisaPilih = adaPilihAnak(qAnak.data);
   const siswaId = bisaPilih ? anak?.id ?? null : null;
   const sekolahId = bisaPilih ? qAnak.data?.data?.find((a) => a.siswa_id === anak?.id)?.sekolah_id ?? null : null;
-  const direktori = useDirektori({ siswaId, sekolahId, aktif: !qAnak.isPending });
+  // Tanpa daftar anak, direktori yang diminta milik sekolah akun; bila alamat menyebut satu anak, itu bisa sekolah lain.
+  const galatAnak = Boolean(sp.get('anak')) && qAnak.isError && !qAnak.data;
+  const direktori = useDirektori({ siswaId, sekolahId, aktif: !qAnak.isPending && !galatAnak });
   const orang = useMemo(() => (direktori.data ? susunOrang({ guru: direktori.data.guru, waliKelas: direktori.data['wali-kelas'], staff: direktori.data.staff, struktural: direktori.data.struktural }) : []), [direktori.data]);
 
   // Tanpa kelas anak (status gagal dimuat) tidak ada saringan "Guru anak"; daftarnya jatuh ke semua guru.
@@ -81,6 +83,8 @@ const GuruStaffWali = () => {
         <JudulHalaman judul="Guru & Staf" sub={`Orang-orang di sekolah yang mendampingi ${anak?.panggil || 'anak'}`} />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
+        ) : galatAnak ? (
+          <KeadaanPantau query={qAnak} tinggi={360} bingkai>{() => null}</KeadaanPantau>
         ) : (
           <>
             {daftarAnak.length > 1 && (
