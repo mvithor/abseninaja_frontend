@@ -3,7 +3,7 @@ import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, muatModulUji } from '../../../../utils/ujiKomponen.js';
 import {
-  ID_JURNAL, ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda,
+  GANGGUAN, ID_JURNAL, ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda,
 } from '../../../../components/jurnal-bk/ujiBk.js';
 
 let m;
@@ -55,6 +55,18 @@ describe('Jurnal Harian', () => {
     assert.equal(linimasa(pohon).onAwal, undefined);
   });
 
+  it('label rentang menulis kedua tahun hanya bila berbeda', async () => {
+    env.jawab = daftar(1);
+    const label = async (search) => {
+      const pohon = await muat(env.pasang(m.harian.default, {}, { search }));
+      return cariNama(pohon, 'SaringJurnal').props.labelRentang;
+    };
+    assert.equal(await label('dari=2000-01-01&sampai=2026-12-23'), '1 Jan 2000 – 23 Des 2026');
+    assert.equal(await label('dari=2025-12-24&sampai=2026-12-23'), '24 Des 2025 – 23 Des 2026');
+    assert.equal(await label('dari=2026-11-16&sampai=2026-12-15'), '16 Nov – 15 Des 2026');
+    assert.equal(await label('dari=2026-12-01&sampai=2026-12-15'), '1 – 15 Des 2026');
+  });
+
   it('muridTerpilih dari state menjadi saringan pencarian', async () => {
     env.jawab = daftar(1);
     const pohon = await muat(env.pasang(m.harian.default, {}, { state: { muridTerpilih: MURID } }));
@@ -99,6 +111,19 @@ describe('Ubah catatan', () => {
     assert.equal(cariNama(layar.render(), 'JurnalForm'), null);
     assert.equal(cariNama(await layar.tunggu(), 'JurnalForm').props.entri.uraian, 'ISI-URAIAN');
   });
+
+  for (const [nama, ganggu] of Object.entries(GANGGUAN)) {
+    it(`salinan cache lengkap, ${nama}: formulir tidak dipasang dan pesan gagal tampil`, async () => {
+      env.qc.setQueryData(['bk-jurnal-detail', ID_JURNAL, undefined], milik());
+      ganggu(env);
+      const layar = pasang();
+      assert.equal(cariNama(layar.render(), 'JurnalForm'), null);
+      await jeda(60);
+      const pohon = layar.render();
+      assert.equal(cariNama(pohon, 'JurnalForm'), null);
+      assert.match(JSON.stringify(pohon), /Catatan gagal dimuat/);
+    });
+  }
 
   it('akses ditolak saat diambil ulang: formulir dan cache hilang', async () => {
     env.jawab = () => ({ data: milik() });

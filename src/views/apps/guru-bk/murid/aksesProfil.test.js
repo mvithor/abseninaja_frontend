@@ -2,11 +2,14 @@
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji } from '../../../../utils/ujiKomponen.js';
-import { ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from '../../../../components/jurnal-bk/ujiBk.js';
+import { GANGGUAN, ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from '../../../../components/jurnal-bk/ujiBk.js';
 
 let m;
 before(async () => {
-  m = await muatModulUji({ profil: 'src/views/apps/guru-bk/murid/HalamanMurid.jsx' }, { tiruan: TIRUAN_BK });
+  m = await muatModulUji({
+    profil: 'src/views/apps/guru-bk/murid/HalamanMurid.jsx',
+    cache: 'src/utils/cacheSesi.js',
+  }, { tiruan: TIRUAN_BK });
 });
 
 let env;
@@ -46,7 +49,7 @@ describe('HalamanMurid: akses ditolak', () => {
       layar.render();
       assert.equal(env.panggilan.length, sebelum, 'tidak ada permintaan berulang');
       for (const kunci of ['bk-pemetaan-siswa-detail', 'bk-riwayat-detail']) {
-        assert.equal(env.qc.getQueryData([kunci, ID_MURID]), undefined, kunci);
+        assert.deepEqual(env.dataCache([kunci, ID_MURID]), [], kunci);
       }
       layar.bongkar();
     });
@@ -71,6 +74,58 @@ describe('HalamanMurid: akses ditolak', () => {
     const pohon = await layar.tunggu();
     assert.match(teks(pohon), /Murid Uji Akses/);
     assert.match(teks(pohon), /Network Error/);
+  });
+});
+
+describe('HalamanMurid: salinan cache tidak tampil tanpa jawaban sukses pada pembukaan ini', () => {
+  const RAHASIA = /Murid Uji Akses|X-1|Asma-Rahasia|Judul catatan uji/;
+  const isiCache = () => {
+    env.qc.setQueryData(['bk-pemetaan-siswa-detail', ID_MURID], { ...MURID, perhatian: [], kesehatan: { label: 'Asma-Rahasia' } });
+    env.qc.setQueryData(['bk-riwayat-detail', ID_MURID], { siswa: MURID, penanganan: [catatan({ rahasia: false })] });
+  };
+
+  for (const [nama, ganggu] of Object.entries(GANGGUAN)) {
+    it(`cache terisi sebelum dibuka, ${nama}: profil, riwayat, dan kartu kosong; pesan gagal tampil`, async () => {
+      isiCache();
+      ganggu(env);
+      const profil = pasang('');
+      assert.doesNotMatch(teks(profil.render()), RAHASIA);
+      await jeda(60);
+      const pohon = profil.render();
+      assert.doesNotMatch(teks(pohon), RAHASIA);
+      assert.equal(cariNama(pohon, 'KartuDimensi'), null);
+      assert.match(teks(pohon), /Profil gagal dimuat/);
+      profil.bongkar();
+
+      const riwayat = pasang('tab=riwayat');
+      riwayat.render();
+      await jeda(60);
+      const linimasa = cariNama(riwayat.render(), 'LinimasaJurnal').props;
+      assert.deepEqual(linimasa.entriList, []);
+      assert.equal(linimasa.isError, true);
+    });
+
+    it(`salinan masih dipakai layar lain, dibuka lagi saat ${nama}: pembukaan baru tidak menumpang`, async () => {
+      const pertama = pasang('');
+      pertama.render();
+      assert.match(teks(await pertama.tunggu()), /Murid Uji Akses/);
+      ganggu(env);
+      const kedua = pasang('');
+      kedua.render();
+      await jeda(60);
+      assert.doesNotMatch(teks(kedua.render()), /Murid Uji Akses/);
+    });
+  }
+
+  it('sesi atau lingkup berganti: jawaban sesi lama tidak tampil sebelum ada jawaban sukses baru', async () => {
+    const layar = pasang('');
+    layar.render();
+    assert.match(teks(await layar.tunggu()), /Murid Uji Akses/);
+    GANGGUAN['galat 500'](env);
+    m.cache.naikkanGenerasiSesi();
+    assert.doesNotMatch(teks(layar.render()), /Murid Uji Akses/);
+    await jeda(60);
+    assert.doesNotMatch(teks(layar.render()), /Murid Uji Akses/);
   });
 });
 
@@ -100,7 +155,8 @@ describe('HalamanMurid: galat bukan data kosong', () => {
     const layar = pasang('tab=riwayat');
     layar.render();
     await layar.tunggu();
-    assert.doesNotMatch(teks(env.qc.getQueryData(['bk-riwayat-detail', ID_MURID])), /ISI-/);
+    assert.equal(env.dataCache(['bk-riwayat-detail', ID_MURID]).length, 1);
+    assert.doesNotMatch(teks(env.dataCache(['bk-riwayat-detail', ID_MURID])), /ISI-/);
     assert.equal(cariNama(layar.render(), 'LinimasaJurnal').props.entriList.length, 1);
   });
 });
@@ -114,7 +170,7 @@ describe('HalamanMurid: murid tidak masuk URL', () => {
     jadwal.props.onClick();
     jurnal.props.onClick();
     cariNama(pohon, 'LinimasaJurnal').props.onTambah();
-    const state = { muridTerpilih: { id: ID_MURID, nama: MURID.nama, kelas: MURID.kelas } };
+    const state = { muridTerpilih: { id: ID_MURID } }; // tanpa nama dan kelas: layar tujuan mengambilnya sendiri
     assert.deepEqual(env.pindah, [
       ['/dashboard/guru-bk/jadwal?buat=1', { state }],
       ['/dashboard/guru-bk/jurnal/tambah', { state }],

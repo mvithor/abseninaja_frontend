@@ -38,7 +38,7 @@ const AksesRahasiaPanel = ({ entri, timezone }) => {
     if (entri.dibaca_dengan_izin) {
       return (
         <Alert severity="success" icon={<IconLockOpen size={20} />} sx={{ mb: 2 }}>
-          Anda membaca catatan rahasia ini dengan izin {entri.bk?.nama}
+          Catatan rahasia ini dibaca dengan izin {entri.bk?.nama}
           {akses?.diputuskan_pada && ` (disetujui ${waktu(akses.diputuskan_pada)})`}. Izin dapat dicabut penulis sewaktu-waktu.
         </Alert>
       );
@@ -65,7 +65,7 @@ const AksesRahasiaPanel = ({ entri, timezone }) => {
       <Box sx={{ mb: 2, p: 2, borderRadius: 1, border: 1, borderColor: 'divider' }}>
         <Typography variant="subtitle2">Minta izin membaca catatan ini</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          Isi catatan baru terbuka setelah {entri.bk?.nama} menyetujui permintaan Anda.
+          Isi catatan baru terbuka setelah {entri.bk?.nama} menyetujui permintaan izin.
           {akses?.status === STATUS_AKSES.DITOLAK && ` Permintaan sebelumnya ditolak (${waktu(akses.diputuskan_pada)}).`}
           {akses?.status === STATUS_AKSES.DICABUT && ` Izin sebelumnya dicabut (${waktu(akses.diputuskan_pada)}).`}
         </Typography>
@@ -137,7 +137,7 @@ const AksesRahasiaPanel = ({ entri, timezone }) => {
   return (
     <Box sx={{ mb: 2 }}>
       <Typography variant="caption" color="text.secondary">
-        Permintaan izin koordinator {akses.status === STATUS_AKSES.DITOLAK ? 'Anda tolak' : 'telah Anda cabut'} pada {waktu(akses.diputuskan_pada)}.
+        Permintaan izin koordinator {akses.status === STATUS_AKSES.DITOLAK ? 'ditolak' : 'dicabut'} pada {waktu(akses.diputuskan_pada)}.
       </Typography>
       {umpan}
     </Box>

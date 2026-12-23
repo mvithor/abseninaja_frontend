@@ -140,7 +140,7 @@ describe('dasbor BK: tautan', () => {
     prop(pohon, 'DaftarPrioritas').onJadwalkan(murid);
     assert.deepEqual(navigasi, [[
       '/dashboard/guru-bk/jadwal',
-      { state: { muridTerpilih: { id: 'm-1', nama: 'Budi', kelas: { id: 1, nama: 'X 1' } } } },
+      { state: { muridTerpilih: { id: 'm-1' } } }, // tanpa nama dan kelas: layar jadwal mengambilnya sendiri
     ]]);
   });
 

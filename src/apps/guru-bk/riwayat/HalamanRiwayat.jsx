@@ -16,11 +16,12 @@ import { BK_API, LINGKUP } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { hariIniDi } from 'src/components/jurnal-bk/jurnalConfig';
 import {
   aksesDitolak,
+  belumTerbukti,
   buangCacheMurid,
   cobaUlangBk,
-  dataSegar,
   tanpaIsiRahasia,
 } from 'src/components/jurnal-bk/aksesBk';
+import { useKunciBuka } from 'src/components/jurnal-bk/useKunciBuka';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { FONT_ISI, FONT_JUDUL, JARAK, RADIUS, muatFontBk, useToken } from '../tampilan/tokenBk';
@@ -128,8 +129,9 @@ const HalamanRiwayat = ({ siswaId }) => {
   const terpilih = safeId || ditolakId || idDibawa || rows[0]?.siswa?.id || null;
   const sudahDitolak = Boolean(terpilih) && ditolakId === terpilih;
 
+  const buka = useKunciBuka(terpilih);
   const kueriRiwayat = useQuery({
-    queryKey: ['bk-riwayat-detail', terpilih],
+    queryKey: ['bk-riwayat-detail', terpilih, buka],
     queryFn: () => fetchRiwayat(terpilih),
     enabled: Boolean(terpilih) && !sudahDitolak,
     gcTime: 0,
@@ -137,9 +139,9 @@ const HalamanRiwayat = ({ siswaId }) => {
   });
   const ditolakBaru = aksesDitolak(kueriRiwayat.error);
   const ditolak = sudahDitolak || ditolakBaru;
-  // Hanya jawaban sejak murid ini dibuka yang tampil: cache lama tidak boleh mendahului pemeriksaan akses.
-  const riwayat = ditolak ? undefined : dataSegar(kueriRiwayat);
-  const riwayatGagal = !ditolak && !riwayat && Boolean(kueriRiwayat.isError);
+  // Kuncinya baru tiap murid dibuka, jadi data hanya ada sesudah server menjawab sukses pada pembukaan ini.
+  const riwayat = ditolak ? undefined : kueriRiwayat.data;
+  const riwayatGagal = !ditolak && !riwayat && belumTerbukti(kueriRiwayat);
 
   useEffect(() => {
     if (!ditolakBaru) return;
@@ -171,9 +173,8 @@ const HalamanRiwayat = ({ siswaId }) => {
     setTimeout(() => setPesan(''), 4000);
   };
 
-  // Murid dibawa lewat state router, bukan lewat URL.
-  const bukaDenganMurid = (jalur) =>
-    navigate(jalur, { state: { muridTerpilih: { id: terpilih, nama: siswa?.nama, kelas: siswa?.kelas } } });
+  // Hanya id murid yang dibawa lewat state router (bukan URL); layar tujuan memeriksanya lagi ke server.
+  const bukaDenganMurid = (jalur) => navigate(jalur, { state: { muridTerpilih: { id: terpilih } } });
 
   return (
     <PageContainer title="Riwayat Murid" description="Riwayat penanganan murid binaan BK">

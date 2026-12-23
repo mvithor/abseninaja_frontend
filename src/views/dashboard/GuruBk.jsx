@@ -347,7 +347,7 @@ const DashboardGuruBk = () => {
                 onProfil={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
                 onJadwalkan={(s) =>
                   navigate(URL_JADWAL, {
-                    state: { muridTerpilih: { id: s.id, nama: s.nama, kelas: s.kelas } },
+                    state: { muridTerpilih: { id: s.id } },
                   })
                 }
                 onLihatSemua={() =>

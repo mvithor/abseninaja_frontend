@@ -10,7 +10,7 @@ export const STATUS_JADWAL = [
 
 export const metaStatusJadwal = (kode) => STATUS_JADWAL.find((s) => s.kode === kode) || STATUS_JADWAL[0];
 
-export const LOKASI_SARAN = ['Ruang BK 1', 'Ruang BK 2', 'Ruang Konseling Kelompok', 'Rumah siswa', 'Daring (video call)'];
+export const LOKASI_SARAN = ['Ruang BK 1', 'Ruang BK 2', 'Ruang Konseling Kelompok', 'Rumah murid', 'Daring (video call)'];
 
 /** "2026-11-05" + "09:30" → Date lokal (jam dinding, tanpa geser zona waktu) untuk kalender. */
 export const keDate = (tanggal, jam = '00:00') => {

@@ -2,7 +2,7 @@
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
-import { ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from '../../../components/jurnal-bk/ujiBk.js';
+import { GANGGUAN, ID_MURID, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from '../../../components/jurnal-bk/ujiBk.js';
 
 let m;
 before(async () => {
@@ -51,7 +51,7 @@ describe('akses ditolak', () => {
     layar.render();
     const rincian = env.panggilan.filter((p) => p.url.includes('/riwayat/')).length;
     assert.equal(rincian, 2);
-    assert.equal(env.qc.getQueryData(['bk-riwayat-detail', ID_MURID]), undefined);
+    assert.deepEqual(env.dataCache(['bk-riwayat-detail', ID_MURID]), []);
   });
 
   it('dari cache: isi lama tidak tampil sebelum server menjawab', async () => {
@@ -64,8 +64,23 @@ describe('akses ditolak', () => {
 
   it('cache riwayat tidak menyimpan isi catatan rahasia', async () => {
     await muat(pasang());
-    assert.doesNotMatch(JSON.stringify(env.qc.getQueryData(['bk-riwayat-detail', ID_MURID])), /ISI-/);
+    assert.equal(env.dataCache(['bk-riwayat-detail', ID_MURID]).length, 1);
+    assert.doesNotMatch(JSON.stringify(env.dataCache(['bk-riwayat-detail', ID_MURID])), /ISI-/);
   });
+
+  for (const [nama, ganggu] of Object.entries(GANGGUAN)) {
+    it(`cache terisi sebelum dibuka, ${nama}: panel tidak menampilkan salinan dan menandai gagal`, async () => {
+      env.qc.setQueryData(['bk-riwayat-detail', ID_MURID], { siswa: MURID, penanganan: [catatan({ rahasia: false })] });
+      ganggu(env);
+      const layar = pasang();
+      assert.equal(panel(layar.render()).siswa, undefined);
+      await jeda(60);
+      const pohon = layar.render();
+      assert.equal(panel(pohon).siswa, undefined);
+      assert.deepEqual(panel(pohon).penanganan, []);
+      assert.equal(panel(pohon).gagal, true);
+    });
+  }
 });
 
 describe('paginasi di atas 200 murid', () => {
@@ -118,7 +133,7 @@ describe('murid tidak masuk URL', () => {
     const pohon = await muat(pasang());
     panel(pohon).onCatat();
     panel(pohon).onJadwalkan();
-    const state = { muridTerpilih: { id: ID_MURID, nama: MURID.nama, kelas: MURID.kelas } };
+    const state = { muridTerpilih: { id: ID_MURID } }; // tanpa nama dan kelas: layar tujuan mengambilnya sendiri
     assert.deepEqual(env.pindah, [
       ['/dashboard/guru-bk/jurnal/tambah', { state }],
       ['/dashboard/guru-bk/jadwal?buat=1', { state }],

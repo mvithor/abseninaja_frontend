@@ -11,6 +11,7 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import SiswaBinaanAutocomplete from 'src/components/jurnal-bk/SiswaBinaanAutocomplete';
+import { useSiswaTujuan } from 'src/components/jurnal-bk/useMuridTujuan';
 import {
   hariIniDi,
   JENIS_LAYANAN,
@@ -48,11 +49,12 @@ const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
 
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
-const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitting }) => {
+const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, onCancel, isSubmitting }) => {
   // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
   const zonaSekolah = useSchoolTimezone();
   const hariIniYMD = hariIniDi(zonaSekolah);
   const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal, hariIniYMD));
+  useSiswaTujuan(siswaAwal, setForm);
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
@@ -183,6 +185,11 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
         <Grid size={{ xs: 12 }}>
           <CustomFormLabel htmlFor="uraian" sx={{ mt: 1.85 }}>Uraian / kronologi</CustomFormLabel>
           <CustomOutlinedInput id="uraian" name="uraian" value={form.uraian} onChange={handleChange} multiline minRows={3} fullWidth inputProps={{ maxLength: 5000 }} />
+          {keteranganUraian && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {keteranganUraian}
+            </Typography>
+          )}
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="tindakan" sx={{ mt: 1.85 }}>Tindakan / layanan yang diberikan</CustomFormLabel>
@@ -249,6 +256,7 @@ JurnalForm.propTypes = {
   entri: PropTypes.object,
   siswaAwal: PropTypes.array,
   nilaiAwal: PropTypes.object,
+  keteranganUraian: PropTypes.string,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   isSubmitting: PropTypes.bool,

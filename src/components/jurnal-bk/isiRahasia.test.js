@@ -2,7 +2,7 @@
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji } from '../../utils/ujiKomponen.js';
-import { ID_JURNAL, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from './ujiBk.js';
+import { GANGGUAN, ID_JURNAL, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from './ujiBk.js';
 
 let m;
 before(async () => {
@@ -138,6 +138,37 @@ describe('PenangananDetailDialog', () => {
       layar.render();
       assert.equal(detail().length, 1);
       assert.doesNotMatch(cacheDetail(), /ISI-/);
+      layar.bongkar();
+    });
+  }
+});
+
+describe('isi privat: salinan cache tidak tampil tanpa jawaban sukses pada pembukaan ini', () => {
+  const isiLama = () => env.qc.setQueryData(['bk-jurnal-detail', ID_JURNAL, 0], catatan({ uraian: 'ISI-LAMA' }));
+
+  for (const [nama, ganggu] of Object.entries(GANGGUAN)) {
+    it(`rincian linimasa, ${nama}: isi kosong dan pesan gagal tampil`, async () => {
+      isiLama();
+      ganggu(env);
+      const layar = env.pasang(m.linimasa.RincianRahasia, { id: ID_JURNAL, hariIni: '2026-12-02' });
+      assert.doesNotMatch(teks(layar.render()), /ISI-/);
+      await jeda(60);
+      const pohon = layar.render();
+      assert.doesNotMatch(teks(pohon), /ISI-/);
+      assert.equal(cariNama(pohon, 'IsiCatatan'), null);
+      assert.match(teks(pohon), /Isi catatan gagal dimuat/);
+      layar.bongkar();
+    });
+
+    it(`dialog detail, ${nama}: isi salinan tidak tampil`, async () => {
+      isiLama();
+      ganggu(env);
+      const layar = env.pasang(m.dialog.default, { entri: catatan(), timezone: 'Asia/Jakarta', onClose: () => {} });
+      layar.render();
+      await jeda(60);
+      const pohon = layar.render();
+      assert.doesNotMatch(teks(pohon), /ISI-/);
+      assert.match(teks(pohon), /Isi catatan gagal dimuat/);
       layar.bongkar();
     });
   }
