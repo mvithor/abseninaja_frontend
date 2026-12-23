@@ -38,7 +38,8 @@ const Isi = ({ tab, tersedia, hariIni, anakPantau }) => {
   return (
     <KeadaanPantau query={q} kosong={() => !anak} pesanKosong={TANPA_ANAK} tinggi={420}>
       {() => {
-        if (anak.tanpaKelas) {
+        // Server tetap mengirim ujian semua tingkat untuk murid tanpa kelas; tab lain bergantung pada kelas.
+        if (anak.tanpaKelas && tab !== 'ujian') {
           return (
             <>
               <BilahAnak daftar={daftar} anak={anak} pilih={pilih} />
@@ -46,7 +47,7 @@ const Isi = ({ tab, tersedia, hariIni, anakPantau }) => {
                 <div className="kosong">
                   <span className="ki"><IconCalendar size={22} stroke={1.8} aria-hidden="true" /></span>
                   <b>{`${anak.panggil} belum dimasukkan ke kelas`}</b>
-                  <span>{`Jadwal ${sebutJadwal(tersedia)} muncul setelah sekolah menetapkan kelas ${anak.panggil}. Biasanya diatur admin sekolah di awal semester.`}</span>
+                  <span>{`Jadwal ${sebutJadwal(tersedia.filter((k) => k !== 'ujian'))} muncul setelah sekolah menetapkan kelas ${anak.panggil}. Biasanya diatur admin sekolah di awal semester.`}</span>
                 </div>
               </section>
             </>

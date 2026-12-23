@@ -369,6 +369,26 @@ describe('tab ujian dan piket', () => {
     assert.match(hasil(409, 'Murid tidak aktif.').props.judul, /Sena sudah tidak aktif/);
   });
 
+  it('anak tanpa kelas: tab ujian tetap tampil (agenda semua tingkat); tab lain menunggu penetapan kelas', () => {
+    const tanpaKelas = () => {
+      const cache = cacheBaru();
+      cache['wali-mobile/beranda/status-hari-ini'] = { anak: [{ siswa_id: 's', kelas: null }] };
+      return cache;
+    };
+    siapkan(tanpaKelas(), 'anak=s&tab=ujian');
+    const ujianTeks = teksHalaman();
+    assert.match(ujianTeks, /Sumatif s/);
+    assert.doesNotMatch(ujianTeks, /belum dimasukkan ke kelas/);
+    for (const cari of ['anak=s', 'anak=s&tab=ekskul', 'anak=s&tab=piket']) {
+      siapkan(tanpaKelas(), cari);
+      const teks = teksHalaman();
+      assert.match(teks, /belum dimasukkan ke kelas/, cari);
+      // ujian tidak ikut disebut menunggu kelas
+      assert.match(teks, /Jadwal pelajaran, ekskul, dan piket muncul setelah/, cari);
+      assert.deepEqual(rutebaru(), [], cari);
+    }
+  });
+
   it('belum ada anak terpilih: tidak ada permintaan ujian atau piket', () => {
     for (const tab of ['ujian', 'piket']) {
       const cache = cacheBaru();
