@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import PropTypes from "prop-types";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box } from "@mui/material";
 import { IconInfoCircle } from "@tabler/icons-react";
@@ -33,10 +34,10 @@ const PESAN_TERPUTUS = "Sambungan ke data murid terputus. Data tidak berubah. Co
 // Dimensi yang diisi lewat pemetaan; ekstrakurikuler berasal dari data ekskul sekolah.
 const DIMENSI_ISIAN = ["ekonomi", "geografis", "kesehatan", "kendaraan"];
 
-/** True bila belum ada satu pun data pada lima dimensi untuk seluruh murid di lingkup ini. */
+/** True bila ada murid di lingkup ini tetapi belum ada satu pun data pada lima dimensi mereka. */
 const belumAdaIsian = (ringkasan) => {
   const total = ringkasan.total_siswa;
-  if (!total) return total === 0;
+  if (!(total > 0)) return false;
   const dimensi = (kode) => ringkasan.dimensi?.find((d) => d.kode === kode);
   const jumlah = (kode, kategori) => dimensi(kode)?.kategori?.find((k) => k.kode === kategori)?.jumlah ?? 0;
   return (
@@ -44,6 +45,34 @@ const belumAdaIsian = (ringkasan) => {
     jumlah("ekskul", "tidak_ikut") === total
   );
 };
+
+/** Pita keterangan di atas isi halaman. */
+const CatatanHalaman = ({ children }) => {
+  const t = useToken();
+  return (
+    <Box
+      role="note"
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: "12px",
+        p: "12px 16px",
+        borderRadius: `${RADIUS}px`,
+        bgcolor: t.m50,
+        fontSize: 15,
+        lineHeight: 1.5,
+        color: t.t7,
+      }}
+    >
+      <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
+        <IconInfoCircle size={18} />
+      </Box>
+      {children}
+    </Box>
+  );
+};
+
+CatatanHalaman.propTypes = { children: PropTypes.node.isRequired };
 
 const fetchHalaman = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/pemetaan/siswa`, { params });
@@ -277,10 +306,16 @@ const PemetaanSiswaList = () => {
         />
       );
     }
-    if (ringkasan && !adaSaringan && belumAdaIsian(ringkasan)) return <KosongPemetaan />;
+    // Keadaan kosong penuh hanya bila memang tidak ada murid; pemetaan yang belum terisi tidak menutup daftar.
+    if (ringkasan?.total_siswa === 0 && !adaSaringan) return <KosongPemetaan />;
 
     return (
       <>
+        {ringkasan && belumAdaIsian(ringkasan) && (
+          <CatatanHalaman>
+            Pemetaan belum terisi. Wali murid yang mengisinya; daftar murid tetap bisa dicari dan dibuka.
+          </CatatanHalaman>
+        )}
         {statusRingkasan.galat ? (
           <Box sx={{ ...gayaKartu(t), px: "20px" }}>
             <GalatPanel
@@ -358,26 +393,10 @@ const PemetaanSiswaList = () => {
       </KepalaHalamanBk>
 
       {tanpaKelas && (
-        <Box
-          role="note"
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            p: "12px 16px",
-            borderRadius: `${RADIUS}px`,
-            bgcolor: t.m50,
-            fontSize: 15,
-            lineHeight: 1.5,
-            color: t.t7,
-          }}
-        >
-          <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
-            <IconInfoCircle size={18} />
-          </Box>
+        <CatatanHalaman>
           Akun ini belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di
           menu Tim BK.
-        </Box>
+        </CatatanHalaman>
       )}
 
       {isiHalaman()}

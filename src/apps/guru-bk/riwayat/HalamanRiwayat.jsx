@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { validate as isUUID } from 'uuid';
 import { IconArrowLeft } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
+import { DURASI_ALERT } from 'src/hooks/useAutoHide';
 import PenangananDetailDialog from 'src/components/jurnal-bk/PenangananDetailDialog';
 import HapusPenangananDialog from 'src/components/jurnal-bk/HapusPenangananDialog';
 import ExportProfilBkDialog from 'src/components/pemetaan-siswa/ExportProfilBkDialog';
@@ -75,6 +76,7 @@ const HalamanRiwayat = ({ siswaId }) => {
   const [hapus, setHapus] = useState(null);
   const [unduh, setUnduh] = useState(null);
   const [pesan, setPesan] = useState('');
+  const [galatHapus, setGalatHapus] = useState('');
   // Murid yang aksesnya sudah ditolak server: rinciannya tidak diminta lagi sampai dipilih ulang.
   const [ditolakId, setDitolakId] = useState(null);
 
@@ -176,8 +178,14 @@ const HalamanRiwayat = ({ siswaId }) => {
   };
 
   const tampilkanPesan = (msg) => {
+    setGalatHapus('');
     setPesan(msg);
-    setTimeout(() => setPesan(''), 4000);
+    setTimeout(() => setPesan(''), DURASI_ALERT.success);
+  };
+  const tampilkanGalatHapus = (msg) => {
+    setPesan('');
+    setGalatHapus(msg);
+    setTimeout(() => setGalatHapus(''), DURASI_ALERT.error);
   };
 
   const kembaliKeDaftar = () => {
@@ -214,7 +222,7 @@ const HalamanRiwayat = ({ siswaId }) => {
         />
       </Box>
 
-      {(galat || pesan) && <Alerts error={galat} success={pesan} />}
+      {(galat || galatHapus || pesan) && <Alerts error={galatHapus || galat} success={pesan} />}
 
       <Box
         sx={{
@@ -355,7 +363,7 @@ const HalamanRiwayat = ({ siswaId }) => {
         }}
         onError={(msg) => {
           setHapus(null);
-          tampilkanPesan(msg);
+          tampilkanGalatHapus(msg);
         }}
       />
       <ExportProfilBkDialog key={unduh?.id} siswa={riwayat ? unduh : null} onClose={() => setUnduh(null)} />

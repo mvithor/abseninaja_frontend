@@ -231,3 +231,24 @@ describe('HalamanMurid: murid tidak masuk URL', () => {
     ]);
   });
 });
+
+describe('HalamanMurid: hapus catatan yang gagal', () => {
+  it('pesannya tampil sebagai galat, bukan sukses; sukses sesudahnya mengganti galat', async () => {
+    const layar = pasang('tab=riwayat');
+    layar.render();
+    let pohon = await layar.tunggu();
+    const dialog = () => cariNama(pohon, 'HapusPenangananDialog').props;
+    dialog().onError('Catatan gagal dihapus');
+    pohon = layar.render();
+    let alert = cariNama(pohon, 'Alerts').props;
+    assert.equal(alert.error, 'Catatan gagal dihapus');
+    assert.ok(!alert.success);
+
+    dialog().onSuccess('Catatan dihapus');
+    pohon = layar.render();
+    alert = cariNama(pohon, 'Alerts').props;
+    assert.equal(alert.success, 'Catatan dihapus');
+    assert.ok(!alert.error);
+    layar.bongkar();
+  });
+});

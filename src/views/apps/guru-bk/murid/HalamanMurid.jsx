@@ -14,6 +14,7 @@ import {
   IconPlus,
 } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
+import { DURASI_ALERT } from "src/hooks/useAutoHide";
 import ExportProfilBkDialog from "src/components/pemetaan-siswa/ExportProfilBkDialog";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import HapusPenangananDialog from "src/components/jurnal-bk/HapusPenangananDialog";
@@ -279,6 +280,7 @@ const HalamanMurid = () => {
   const [detail, setDetail] = useState(null);
   const [hapus, setHapus] = useState(null);
   const [pesan, setPesan] = useState("");
+  const [galatHapus, setGalatHapus] = useState("");
   // Saringan kategori terikat ke muridnya, supaya berpindah murid tidak membawa saringan lama.
   const [saringan, setSaringan] = useState({ id: null, kode: "" });
   // Sekali server menolak murid ini, kuerinya dimatikan supaya cache yang dibuang tidak diminta lagi tanpa henti.
@@ -356,8 +358,14 @@ const HalamanMurid = () => {
     navigate(jalur, { state: { muridTerpilih: { id: safeId } } });
   };
   const tampilkanPesan = (msg) => {
+    setGalatHapus("");
     setPesan(msg);
-    setTimeout(() => setPesan(""), 4000);
+    setTimeout(() => setPesan(""), DURASI_ALERT.success);
+  };
+  const tampilkanGalatHapus = (msg) => {
+    setPesan("");
+    setGalatHapus(msg);
+    setTimeout(() => setGalatHapus(""), DURASI_ALERT.error);
   };
 
   const asal = asalHalaman(lokasi.state?.dari, safeId);
@@ -394,7 +402,9 @@ const HalamanMurid = () => {
     <HalamanBk judulPeramban="Profil Murid" keterangan="Profil pemetaan dan riwayat penanganan murid">
       <Jejak asal={asal.label} nama={data?.nama || "Murid"} onAsal={() => navigate(asal.jalur)} />
 
-      {(galat || pesan) && <Alerts error={galat && (galat.response?.data?.msg || galat.message)} success={pesan} />}
+      {(galat || galatHapus || pesan) && (
+        <Alerts error={galatHapus || (galat && (galat.response?.data?.msg || galat.message))} success={pesan} />
+      )}
 
       <Box
         sx={{
@@ -660,7 +670,7 @@ const HalamanMurid = () => {
         }}
         onError={(msg) => {
           setHapus(null);
-          tampilkanPesan(msg);
+          tampilkanGalatHapus(msg);
         }}
       />
     </HalamanBk>

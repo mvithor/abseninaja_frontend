@@ -79,9 +79,9 @@ GalatPemetaan.propTypes = { pesan: PropTypes.string.isRequired, onCobaLagi: Prop
 export const KosongPemetaan = () => (
   <Kartu>
     <Box sx={{ ...SX_KOSONG_KARTU, pb: '16px' }}>
-      <KeadaanKosongBk icon={IconMap2} judul="Belum ada murid yang dipetakan">
+      <KeadaanKosongBk icon={IconMap2} judul="Belum ada murid">
         Pemetaan murid memuat lima dimensi: ekonomi, geografis, kesehatan, kendaraan, dan ekstrakurikuler.
-        Ringkasan dan daftar muncul setelah pemetaan pertama diisi.
+        Ringkasan dan daftar muncul setelah ada murid di kelas tanggung jawab.
       </KeadaanKosongBk>
     </Box>
   </Kartu>
