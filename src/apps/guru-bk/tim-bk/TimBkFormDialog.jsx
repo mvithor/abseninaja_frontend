@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, ButtonBase } from '@mui/material';
 import { IconUsers, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import { jagaMutasiSesi, rekamSesi } from 'src/utils/cacheSesi';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { isKonflik, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import Dropdown from '../../admin-sekolah/dasbor/umum/Dropdown';
@@ -64,11 +65,15 @@ const TimBkFormDialog = ({ anggota, onClose, onSuccess }) => {
     return [{ nilai: `tingkat-${tingkat}`, teks: `Kelas ${tingkat}`, jenis: 'judul' }, butir];
   });
 
-  const mutation = useMutation({
+  // Menahan kiriman kedua selama yang pertama masih menunggu; tombol nonaktif baru berlaku sesudah render.
+  const sedangKirim = useRef(false);
+
+  const mutation = useMutation(jagaMutasiSesi({
     mutationFn: async () => {
+      const konfig = { sesiMasihSama: rekamSesi() };
       const res = isTambah
-        ? await axiosInstance.post(`${BK_API}/tim`, { pegawai_id: pegawaiId, kelas_ids: kelasIds })
-        : await axiosInstance.patch(`${BK_API}/tim/${anggota.id}`, { kelas_ids: kelasIds });
+        ? await axiosInstance.post(`${BK_API}/tim`, { pegawai_id: pegawaiId, kelas_ids: kelasIds }, konfig)
+        : await axiosInstance.patch(`${BK_API}/tim/${anggota.id}`, { kelas_ids: kelasIds }, konfig);
       return res.data;
     },
     onSuccess: () => {
@@ -85,13 +90,18 @@ const TimBkFormDialog = ({ anggota, onClose, onSuccess }) => {
       if (isKonflik(err)) ['bk-tim', 'bk-referensi-kelas'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
       setError(pesanGalat(err, 'Terjadi kesalahan saat menyimpan'));
     },
-  });
+    onSettled: (_data, err) => {
+      if (err) sedangKirim.current = false;
+    },
+  }));
 
   const handleSimpan = () => {
     if (isTambah && !pegawaiId) {
       setGalatPegawai('Pilih pegawai yang akan ditambahkan.');
       return;
     }
+    if (sedangKirim.current) return;
+    sedangKirim.current = true;
     setError('');
     mutation.mutate();
   };

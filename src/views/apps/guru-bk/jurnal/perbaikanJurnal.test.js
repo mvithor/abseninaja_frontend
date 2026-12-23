@@ -62,7 +62,11 @@ describe('Ubah catatan: daftar murid berubah di tempat lain', () => {
     globalThis.__uji.useMutation = (opsi) => { mutasi = opsi; return { mutate() {}, isPending: false }; };
     return layar;
   };
-  const kirim = async (payload) => mutasi.onSuccess(await mutasi.mutationFn(payload));
+  // Urutan seperti TanStack: konteks dari onMutate (generasi sesi) diteruskan ke onSuccess.
+  const kirim = async (payload) => {
+    const konteks = await mutasi.onMutate(payload);
+    mutasi.onSuccess(await mutasi.mutationFn(payload), payload, konteks);
+  };
   const serverBerubah = () => {
     env.jawab = (url) => (url.includes('/jurnal/') ? { data: { ...CATATAN, siswa: [MURID, LAIN] } } : sehat(url));
   };
