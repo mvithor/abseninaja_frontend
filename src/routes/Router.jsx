@@ -49,6 +49,7 @@ const GuruPengumumanDetail = Loadable(lazy(() => import('../views/apps/guru-seko
 // Laporan Kalender (pekan efektif, realisasi mengajar, kehadiran semester)
 const AdminSekolahLaporanKalender = Loadable(lazy(() => import('../views/apps/admin-sekolah/LaporanKalenderPage')));
 const WakaLaporanKalender = Loadable(lazy(() => import('../views/apps/waka-kurikulum/LaporanKalenderPage')));
+const WakaCakupanTp = Loadable(lazy(() => import('../apps/waka-kurikulum/cakupan-tp/HalamanCakupanTp')));
 const KepsekLaporanKalender = Loadable(lazy(() => import('../views/apps/kepala-sekolah/LaporanKalenderPage')));
 const GuruLaporanKalender = Loadable(lazy(() => import('../views/apps/guru-sekolah/LaporanKalenderPage')));
 
@@ -965,6 +966,7 @@ const Router = [
                     // Arsip Perangkat Ajar
                     { path: 'arsip', element: <ArsipPerangkatAjarList/> },
                     { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
+                    { path: 'cakupan-tp', element: <WakaCakupanTp /> },
                 ]
             },
             {

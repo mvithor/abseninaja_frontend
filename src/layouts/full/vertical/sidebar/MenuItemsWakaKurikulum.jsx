@@ -1,4 +1,4 @@
-import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen } from '@tabler/icons-react';
+import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen, IconTargetArrow } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -39,6 +39,12 @@ const MenuitemsWakaKurikulum = [
         href: '/dashboard/waka-kurikulum/deadline',
       },
     ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Cakupan TP',
+    icon: IconTargetArrow,
+    href: '/dashboard/waka-kurikulum/cakupan-tp',
   },
   {
     id: uniqueId(),
