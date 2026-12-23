@@ -1,31 +1,68 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Tooltip, Typography } from '@mui/material';
-import { IconCalendarEvent, IconMapPin, IconNotebook, IconUser } from '@tabler/icons-react';
+import { Alert, Box, ButtonBase, Tooltip } from '@mui/material';
+import { IconClock, IconLock, IconNotebook } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
-import { formatTanggalPanjang, hariIniDi } from 'src/components/jurnal-bk/jurnalConfig';
+import { hariIniDi } from 'src/components/jurnal-bk/jurnalConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { metaStatusJadwal } from 'src/components/jadwal-bk/jadwalConfig';
+import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { isKonflik, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
+import DialogBk from '../tampilan/DialogBk';
+import {
+  FONT_ISI, KASAR_BK, PONSEL_BK, RADIUS, campurWarna, useToken,
+} from '../tampilan/tokenBk';
+import { AvatarInisialBk, TombolGaris, TombolUtama } from '../tampilan/potonganBk';
+import { labelTanggal } from '../tampilan/hariBk';
+import { JUDUL_HASIL, jamTitik, keMenit, ringkasanJadwal, sudahLewat } from './kalenderBkUtil';
 
-const Info = ({ icon: Ikon, children }) => {
-  const Icon = Ikon;
+/** Tombol teks di bawah aksi utama (rancangan .btn-t dan .btn-t.dg). */
+const TombolTeks = ({ onClick, merah = false, disabled, children }) => {
+  const t = useToken();
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
-      <Icon size={18} style={{ marginTop: 2, flexShrink: 0 }} />
-      <Typography variant="body2" component="div">{children}</Typography>
+    <ButtonBase
+      onClick={onClick}
+      disabled={disabled}
+      sx={{
+        minHeight: 40,
+        px: '16px',
+        gap: '8px',
+        borderRadius: `${RADIUS}px`,
+        color: merah ? t.darurat : t.t7,
+        font: `600 15px/1 ${FONT_ISI}`,
+        '&:hover': { bgcolor: t.kabut },
+        '&.Mui-disabled': { opacity: 0.55 },
+        [PONSEL_BK]: { fontSize: '14px' },
+        [KASAR_BK]: { minHeight: 44 },
+      }}
+    >
+      {children}
+    </ButtonBase>
+  );
+};
+
+TombolTeks.propTypes = { onClick: PropTypes.func, merah: PropTypes.bool, disabled: PropTypes.bool, children: PropTypes.node };
+
+const Rincian = ({ label, lebar = false, children }) => {
+  const t = useToken();
+  return (
+    <Box sx={{ minWidth: 0, borderRadius: '0px', ...(lebar && { gridColumn: '1 / -1' }) }}>
+      <Box component="dt" sx={{ mb: '4px', font: `600 12px/1.4 ${FONT_ISI}`, color: t.t5 }}>{label}</Box>
+      <Box component="dd" sx={{ m: 0, fontSize: 15, lineHeight: 1.7, color: t.t9, overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{children}</Box>
     </Box>
   );
 };
 
-Info.propTypes = { icon: PropTypes.elementType.isRequired, children: PropTypes.node };
+Rincian.propTypes = { label: PropTypes.string.isRequired, lebar: PropTypes.bool, children: PropTypes.node };
 
-const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }) => {
+const TOMBOL_UTAMA = { minHeight: 44, px: '16px', fontSize: '15px', [PONSEL_BK]: { minHeight: 44, fontSize: '14px' } };
+
+const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, onLihatCatatan }) => {
+  const t = useToken();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [modeBatal, setModeBatal] = useState(false);
@@ -37,9 +74,10 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
 
   const mutation = useMutation(jagaMutasiSesi({
     mutationFn: async (payload) => (await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, payload)).data,
-    onSuccess: (res) => {
+    onSuccess: (_res, payload) => {
       queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
-      onPesan(res?.msg || 'Jadwal diperbarui');
+      queryClient.invalidateQueries({ queryKey: ['bk-jadwal-detail'] });
+      onPesan({ judul: JUDUL_HASIL[payload.status] || 'Jadwal diperbarui', teks: ringkasanJadwal(jadwal) });
       onClose();
     },
     onError: (err) => {
@@ -49,122 +87,165 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
   }));
 
   if (!jadwal) return null;
-  const status = metaStatusJadwal(jadwal.status?.kode);
-  const terjadwal = jadwal.status?.kode === 'terjadwal';
+  const kode = jadwal.status?.kode;
+  const terjadwal = kode === 'terjadwal';
+  const milik = Boolean(jadwal.bisa_ubah);
+  const telat = sudahLewat(jadwal, hariIni, sekarangMenit);
   // Sesi yang ternyata sudah berubah status (dimuat ulang sesudah konflik) keluar dari mode pembatalan.
   const batalAktif = modeBatal && terjadwal;
+  const durasi = keMenit(jadwal.jam_selesai) - keMenit(jadwal.jam_mulai);
+  const ubahStatus = (status) => mutation.mutate({ status });
+  // Jurnal boleh menyusul untuk sesi yang sudah ditandai selesai tanpa catatan.
+  const bisaCatat = milik && !jadwal.jurnal_id && (terjadwal || kode === 'selesai');
+  const belumHari = jadwal.tanggal > hariIni;
+  const catatHasil = () => navigate(`/dashboard/guru-bk/jurnal/tambah?jadwal=${jadwal.id}`);
+  const tombolCatat = bisaCatat && (belumHari ? (
+    <Tooltip title="Hasil sesi bisa dicatat mulai hari pelaksanaan">
+      <span>
+        <TombolTeks disabled>Catat hasil</TombolTeks>
+      </span>
+    </Tooltip>
+  ) : (
+    <TombolTeks onClick={catatHasil}>Catat hasil</TombolTeks>
+  ));
+  const barisTeks = { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', mt: '-8px', borderRadius: '0px' };
+  const kotakInfo = { display: 'flex', gap: '12px', m: 0, p: '12px 16px', borderRadius: `${RADIUS}px`, fontSize: 14, lineHeight: 1.7, '& > svg': { flex: '0 0 16px', mt: '3px' } };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>
-        {jadwal.topik}
-        <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5 }}>
-          <Chip size="small" label={status.label} color={status.color} />
-          <Chip size="small" variant="outlined" label={jadwal.jenis_layanan?.label} />
+    <DialogBk
+      open
+      onClose={onClose}
+      sibuk={mutation.isPending}
+      judul="Detail jadwal"
+      keterangan={labelTanggal(jadwal.tanggal)}
+      lebar={520}
+      tanpaBatal
+    >
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '20px', pb: '16px', fontFamily: FONT_ISI, borderRadius: '0px' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', borderRadius: '0px' }}>
+          <Box component="span" sx={{ font: `600 13px/1.4 ${FONT_ISI}` }}>{jadwal.status?.label}</Box>
+          {!milik && <Box component="span" sx={{ fontSize: 14, color: t.t7 }}>Jadwal {jadwal.bk?.nama}</Box>}
         </Box>
-      </DialogTitle>
-      <DialogContent dividers>
-        <Info icon={IconCalendarEvent}>
-          {formatTanggalPanjang(jadwal.tanggal)}, {jadwal.jam_mulai}–{jadwal.jam_selesai}
-        </Info>
-        <Info icon={IconMapPin}>{jadwal.lokasi || '-'}</Info>
-        <Info icon={IconUser}>
-          {jadwal.siswa.map((s) => `${s.nama} (${s.kelas?.nama})`).join(', ')}
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>BK: {jadwal.bk?.nama}</Typography>
-        </Info>
-        {jadwal.catatan && (
-          <Typography variant="body2" sx={{ mt: 1, whiteSpace: 'pre-line' }}><strong>Catatan persiapan:</strong> {jadwal.catatan}</Typography>
-        )}
-        {jadwal.alasan_batal && (
-          <Typography variant="body2" sx={{ mt: 1 }}><strong>Alasan dibatalkan:</strong> {jadwal.alasan_batal}</Typography>
-        )}
-        {jadwal.jurnal_id && (
-          <Alert
-            severity="success"
-            icon={<IconNotebook size={20} />}
-            sx={{ mt: 2 }}
-            action={
-              <Button color="inherit" size="small" onClick={() => onLihatCatatan(jadwal.jurnal_id)}>
-                Lihat catatan
-              </Button>
-            }
-          >
-            Hasil sesi sudah dicatat di jurnal.
-          </Alert>
-        )}
-        {!jadwal.bisa_ubah && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-            Jadwal milik {jadwal.bk?.nama}; hanya pemilik yang dapat mengubahnya.
-          </Typography>
-        )}
 
-        {batalAktif && (
-          <Box sx={{ mt: 2 }}>
-            <CustomOutlinedInput
-              value={alasan}
-              onChange={(e) => setAlasan(e.target.value)}
-              placeholder="Alasan pembatalan, mis. siswa mengikuti lomba"
-              fullWidth
-              multiline
-              minRows={2}
-            />
+        {telat && (
+          <Box component="p" sx={{ ...kotakInfo, bgcolor: t.penanda, color: t.t9, '& > svg': { flex: '0 0 16px', mt: '3px', color: t.telat } }}>
+            <IconClock size={16} />
+            <span>
+              Waktu sudah lewat dan belum diberi hasil.{milik ? ' Tandai selesai atau tidak hadir.' : ''}
+            </span>
           </Box>
         )}
-        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
-      </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-        {jadwal.bisa_ubah && terjadwal && !batalAktif && (
+
+        <Box component="section" aria-label="Murid">
+          <Box component="h4" sx={{ m: '0 0 8px', font: `600 12px/1.4 ${FONT_ISI}`, color: t.t5 }}>
+            {jadwal.siswa.length > 1 ? `Murid (${jadwal.siswa.length})` : 'Murid'}
+          </Box>
+          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: '8px', borderRadius: '0px' }}>
+            {jadwal.siswa.map((s) => (
+              <Box component="li" key={s.id} sx={{ display: 'flex', alignItems: 'center', gap: '12px', p: '8px 12px', borderRadius: `${RADIUS}px`, bgcolor: t.kabut }}>
+                <AvatarInisialBk inisial={inisial(s.nama)} />
+                <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, borderRadius: '0px' }}>
+                  <Box component="b" sx={{ font: `600 14px/1.4 ${FONT_ISI}` }}>{s.nama}</Box>
+                  <Box component="small" sx={{ fontSize: 14, lineHeight: 1.5, color: t.t5 }}>{s.kelas?.nama || '-'}</Box>
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        </Box>
+
+        <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '16px 24px', m: 0, borderRadius: '0px', [PONSEL_BK]: { gridTemplateColumns: 'minmax(0,1fr)' } }}>
+          <Rincian label="Tanggal">{labelTanggal(jadwal.tanggal)}</Rincian>
+          <Rincian label="Waktu">
+            {jamTitik(jadwal.jam_mulai)} – {jamTitik(jadwal.jam_selesai)}{' '}
+            {durasi > 0 && <Box component="span" sx={{ color: t.t5 }}>({durasi} menit)</Box>}
+          </Rincian>
+          <Rincian label="Jenis layanan">{jadwal.jenis_layanan?.label || '-'}</Rincian>
+          <Rincian label="Lokasi">{jadwal.lokasi || '-'}</Rincian>
+          <Rincian label="Guru BK">{jadwal.bk?.nama || '-'}</Rincian>
+          <Rincian label="Topik" lebar>{jadwal.topik || '-'}</Rincian>
+          {jadwal.catatan && <Rincian label="Catatan persiapan" lebar>{jadwal.catatan}</Rincian>}
+          {jadwal.alasan_batal && <Rincian label="Alasan dibatalkan" lebar>{jadwal.alasan_batal}</Rincian>}
+        </Box>
+
+        {jadwal.jurnal_id && (
+          <Box sx={{ ...kotakInfo, flexWrap: 'wrap', alignItems: 'center', bgcolor: campurWarna(t.sukses, t.kertas, 10), color: t.t9, '& > svg': { flex: '0 0 16px', color: t.sukses } }}>
+            <IconNotebook size={16} />
+            <Box component="span" sx={{ flex: 1, minWidth: 0 }}>Hasil sesi sudah dicatat di jurnal.</Box>
+            <TombolTeks onClick={() => onLihatCatatan(jadwal.jurnal_id)}>Lihat catatan</TombolTeks>
+          </Box>
+        )}
+
+        {milik && terjadwal && (
           <>
-            <Button color="inherit" onClick={() => setModeBatal(true)}>Batalkan sesi</Button>
-            <Button color="error" disabled={mutation.isPending} onClick={() => mutation.mutate({ status: 'tidak_hadir' })}>
-              Siswa tidak hadir
-            </Button>
-            <Button onClick={() => onUbah(jadwal)}>Ubah jadwal</Button>
-            {jadwal.tanggal <= hariIni ? (
-              <Button
-                variant="contained"
-                startIcon={<IconNotebook size={16} />}
-                onClick={() => navigate(`/dashboard/guru-bk/jurnal/tambah?jadwal=${jadwal.id}`)}
-              >
-                Catat hasil
-              </Button>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', mt: '4px', borderRadius: '0px' }}>
+              <TombolUtama disabled={mutation.isPending} onClick={() => ubahStatus('selesai')} sx={TOMBOL_UTAMA}>
+                Tandai selesai
+              </TombolUtama>
+              <TombolGaris disabled={mutation.isPending} onClick={() => ubahStatus('tidak_hadir')} sx={TOMBOL_UTAMA}>
+                Tidak hadir
+              </TombolGaris>
+            </Box>
+            {batalAktif ? (
+              <Box role="alertdialog" aria-label="Konfirmasi pembatalan" sx={{ display: 'flex', flexDirection: 'column', gap: '12px', p: '16px', borderRadius: `${RADIUS}px`, bgcolor: campurWarna(t.darurat, t.kertas, 6) }}>
+                <Box component="p" sx={{ m: 0, fontSize: 15, lineHeight: 1.7, color: t.t9 }}>
+                  Batalkan jadwal ini? Jadwal tetap tersimpan dengan status Dibatalkan.
+                </Box>
+                <CustomOutlinedInput
+                  value={alasan}
+                  onChange={(e) => setAlasan(e.target.value)}
+                  placeholder="Alasan pembatalan, mis. murid mengikuti lomba"
+                  inputProps={{ 'aria-label': 'Alasan pembatalan (minimal 5 karakter)' }}
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  sx={{ bgcolor: t.kertas }}
+                />
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px', borderRadius: '0px' }}>
+                  <TombolTeks onClick={() => setModeBatal(false)}>Tidak</TombolTeks>
+                  <TombolGaris
+                    disabled={alasan.trim().length < 5 || mutation.isPending}
+                    onClick={() => mutation.mutate({ status: 'dibatalkan', alasan_batal: alasan.trim() })}
+                    sx={{ minHeight: 40, px: '16px', fontSize: '15px', color: t.darurat, borderColor: campurWarna(t.darurat, t.garis, 45), [KASAR_BK]: { minHeight: 44 } }}
+                  >
+                    Ya, batalkan
+                  </TombolGaris>
+                </Box>
+              </Box>
             ) : (
-              <Tooltip title="Hasil sesi bisa dicatat mulai hari pelaksanaan">
-                <span>
-                  <Button variant="contained" startIcon={<IconNotebook size={16} />} disabled>
-                    Catat hasil
-                  </Button>
-                </span>
-              </Tooltip>
+              <Box sx={barisTeks}>
+                {tombolCatat}
+                <TombolTeks onClick={() => onUbah(jadwal)}>Ubah jadwal</TombolTeks>
+                <TombolTeks merah onClick={() => setModeBatal(true)}>Batalkan jadwal</TombolTeks>
+              </Box>
             )}
           </>
         )}
-        {batalAktif && (
-          <>
-            <Button onClick={() => setModeBatal(false)}>Kembali</Button>
-            <Button
-              variant="contained"
-              color="inherit"
-              disabled={alasan.trim().length < 5 || mutation.isPending}
-              onClick={() => mutation.mutate({ status: 'dibatalkan', alasan_batal: alasan.trim() })}
-            >
-              Konfirmasi batal
-            </Button>
-          </>
+
+        {milik && !terjadwal && (bisaCatat || !jadwal.jurnal_id) && (
+          <Box sx={barisTeks}>
+            {tombolCatat}
+            {!jadwal.jurnal_id && (
+              <TombolTeks disabled={mutation.isPending} onClick={() => ubahStatus('terjadwal')}>Kembalikan ke Terjadwal</TombolTeks>
+            )}
+          </Box>
         )}
-        {jadwal.bisa_ubah && ['dibatalkan', 'tidak_hadir'].includes(jadwal.status?.kode) && (
-          <Button disabled={mutation.isPending} onClick={() => mutation.mutate({ status: 'terjadwal' })}>
-            Aktifkan kembali
-          </Button>
+
+        {!milik && (
+          <Box component="p" sx={{ ...kotakInfo, bgcolor: t.kabut, color: t.t7 }}>
+            <IconLock size={16} />
+            <span>Jadwal milik {jadwal.bk?.nama}. Hanya pemilik yang dapat mengubahnya.</span>
+          </Box>
         )}
-        {!batalAktif && <Button onClick={onClose}>Tutup</Button>}
-      </DialogActions>
-    </Dialog>
+
+        {error && <Alert severity="error">{error}</Alert>}
+      </Box>
+    </DialogBk>
   );
 };
 
 JadwalDetailDialog.propTypes = {
   jadwal: PropTypes.object,
+  sekarangMenit: PropTypes.number,
   onClose: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,
   onPesan: PropTypes.func.isRequired,
