@@ -343,7 +343,7 @@ const TabelPemetaan = ({
             sx={{ ...gayaKontrol, width: '100%', pl: '38px' }}
           />
         </Box>
-        <CustomSelect
+        <CustomSelect variant="standard"
           value={kelasId}
           onChange={(e) => onKelas(e.target.value)}
           displayEmpty
@@ -357,7 +357,7 @@ const TabelPemetaan = ({
             </MenuItem>
           ))}
         </CustomSelect>
-        <CustomSelect
+        <CustomSelect variant="standard"
           value={urut}
           onChange={(e) => onUrut(e.target.value)}
           input={<InputBase sx={{ ...gayaKontrol, flex: '0 0 240px' }} />}

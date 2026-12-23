@@ -167,7 +167,7 @@ const SaringJurnal = ({
           { kunci: 'jenis_layanan', nilai: jenisLayanan, kosong: 'Semua layanan', opsi: JENIS_LAYANAN },
           { kunci: 'kategori', nilai: kategori, kosong: 'Semua kategori', opsi: KATEGORI_MASALAH },
         ].map((d) => (
-          <CustomSelect
+          <CustomSelect variant="standard"
             key={d.kunci}
             value={d.nilai}
             onChange={(e) => onFilter({ [d.kunci]: e.target.value })}

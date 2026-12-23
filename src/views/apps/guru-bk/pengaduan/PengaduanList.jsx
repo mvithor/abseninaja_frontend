@@ -300,7 +300,7 @@ const PengaduanList = () => {
               onChange={(v) => setParam("ditugaskan", v === "semua" ? "" : v)}
             />
           )}
-          <CustomSelect
+          <CustomSelect variant="standard"
             value={kategori}
             onChange={(e) => setKategori(e.target.value)}
             displayEmpty
@@ -314,7 +314,7 @@ const PengaduanList = () => {
               </MenuItem>
             ))}
           </CustomSelect>
-          <CustomSelect
+          <CustomSelect variant="standard"
             value={urgensi}
             onChange={(e) => setUrgensi(e.target.value)}
             displayEmpty

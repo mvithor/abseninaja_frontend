@@ -83,7 +83,7 @@ const PetaKelas = ({ kelas, anggota, isLoading, bolehKelola, sedangSimpan, sorot
                         </Box>
                       )}
                       {bolehKelola ? (
-                        <CustomSelect
+                        <CustomSelect variant="standard"
                           value={k.bk?.id || TANPA_BK}
                           onChange={(e) => onPilihBk(k, e.target.value)}
                           displayEmpty

@@ -91,7 +91,7 @@ const DaftarMurid = ({
 
       {filterTerbuka && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px', p: '14px', borderRadius: `${RADIUS}px`, bgcolor: t.kabut }}>
-          <CustomSelect
+          <CustomSelect variant="standard"
             value={kelasId}
             onChange={(e) => onFilter({ kelas: e.target.value })}
             displayEmpty
@@ -105,7 +105,7 @@ const DaftarMurid = ({
               </MenuItem>
             ))}
           </CustomSelect>
-          <CustomSelect
+          <CustomSelect variant="standard"
             value={kategori}
             onChange={(e) => onFilter({ kategori: e.target.value })}
             displayEmpty
