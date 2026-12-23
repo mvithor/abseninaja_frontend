@@ -121,14 +121,14 @@ export const pakaiIsiDesainPresensi = halamanPresensi;
 export const AKAR_BK = '/dashboard/guru-bk';
 export const pakaiKerangkaBk = (jalur, bolehBk) => Boolean(bolehBk) && diBawah(rapikanJalur(jalur), AKAR_BK);
 /**
- * Halaman BK yang ISINYA berdesain baru: semua halaman menu, rincian riwayat, dan profil murid. Formulir jurnal dan rincian
+ * Halaman BK yang ISINYA berdesain baru: semua halaman menu, formulir jurnal, rincian riwayat, dan profil murid. Rincian
  * pengaduan belum ada rancangannya, jadi tampil seperti semula.
  */
 const RUTE_DESAIN_BK_PERSIS = Object.freeze([
   AKAR_BK, `${AKAR_BK}/pemetaan-siswa`, `${AKAR_BK}/pengaduan`, `${AKAR_BK}/jadwal`, `${AKAR_BK}/jurnal`,
-  `${AKAR_BK}/riwayat-siswa`, `${AKAR_BK}/tim-bk`,
+  `${AKAR_BK}/jurnal/tambah`, `${AKAR_BK}/riwayat-siswa`, `${AKAR_BK}/tim-bk`,
 ]);
-const AWALAN_RINCIAN_BK = Object.freeze([`${AKAR_BK}/murid/`, `${AKAR_BK}/riwayat-siswa/`]);
+const AWALAN_RINCIAN_BK = Object.freeze([`${AKAR_BK}/murid/`, `${AKAR_BK}/riwayat-siswa/`, `${AKAR_BK}/jurnal/edit/`]);
 export const pakaiIsiDesainBk = (jalur) => {
   const rapi = rapikanJalur(jalur);
   if (RUTE_DESAIN_BK_PERSIS.includes(rapi)) return true;

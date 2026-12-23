@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
+import PropTypes from "prop-types";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
 import CancelButton from "src/components/button-group/CancelButton";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
+import BingkaiFormulir from "src/apps/guru-bk/jurnal/BingkaiFormulir";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import PeringatanSalinan from "src/apps/guru-bk/jurnal/PeringatanSalinan";
 import { isianMenyalinAduan } from "src/apps/guru-bk/jurnal/salinanAduan";
@@ -32,12 +32,15 @@ const PETUNJUK_DI_LUAR = "Keluarkan murid di luar kelas tanggung jawab dari isia
 //   ?pengaduan=<id>  dari pengaduan anonim: kategori dan judul berkode tiket terisi; pengaduan jadi ditindaklanjuti.
 //                    Teks pengaduan TIDAK disalin: kalimat pelapor bisa terbaca lewat jurnal dan ekspor profil.
 // Formulir bersumber baru dipasang sesudah sumbernya terbaca, supaya isian awal dan tautannya selalu sepasang.
-const JurnalAdd = () => {
+// `onTutup`: dibuka sebagai dialog di atas Jurnal Harian; tanpa sumber dari alamat atau state router.
+const JurnalAdd = ({ onTutup }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const { pathname, search, state } = useLocation();
-  const muridDibawa = state?.muridTerpilih;
+  const tertanam = Boolean(onTutup);
+  const tutup = onTutup ?? (() => navigate(-1));
+  const muridDibawa = tertanam ? null : state?.muridTerpilih;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   // Penolakan kiriman terakhir: menetap di dekat tombol Simpan.
@@ -45,11 +48,12 @@ const JurnalAdd = () => {
   // Dibaca sekali, lalu state riwayat peramban dan parameter alamat lama dibersihkan.
   const [siswaId] = useState(() => uuidAtauNull(muridDibawa?.id));
   useEffect(() => {
+    if (tertanam) return;
     const bersih = alamatTanpaSisaLama(pathname, search);
     if (muridDibawa || bersih !== `${pathname}${search}`) navigate(bersih, { replace: true, state: null });
-  }, [muridDibawa, pathname, search, navigate]);
-  const jadwalId = uuidAtauNull(searchParams.get("jadwal"));
-  const pengaduanId = uuidAtauNull(searchParams.get("pengaduan"));
+  }, [tertanam, muridDibawa, pathname, search, navigate]);
+  const jadwalId = tertanam ? null : uuidAtauNull(searchParams.get("jadwal"));
+  const pengaduanId = tertanam ? null : uuidAtauNull(searchParams.get("pengaduan"));
 
   const tujuan = useMuridTujuan(siswaId);
   // Sesi konseling membawa muridnya: sama seperti murid tujuan, hanya jawaban sejak formulir dibuka yang dipakai.
@@ -120,7 +124,7 @@ const JurnalAdd = () => {
       setError("");
       setGalatKirim("");
       setSuccess(data?.msg || "Catatan penanganan berhasil disimpan");
-      setTimeout(() => navigate(-1), 1200);
+      setTimeout(tutup, 1200);
     },
     onError: (err) => {
       const pesan = pesanGalat(err, "Terjadi kesalahan saat menyimpan catatan");
@@ -146,8 +150,15 @@ const JurnalAdd = () => {
   const tahan = jadwalTertahan || pengaduanTertahan || Boolean(tujuan.tertahan);
 
   return (
-    <PageContainer title="Tambah Catatan Penanganan" description="Jurnal Harian Penanganan Siswa">
-      <ParentCard title={jadwal ? "Catat Hasil Sesi Konseling" : "Tambah Catatan Penanganan"}>
+    <>
+      <BingkaiFormulir
+        tertanam={tertanam}
+        judulPeramban="Catat Penanganan"
+        judul={jadwalId ? "Catat Hasil Sesi Konseling" : "Catat Penanganan"}
+        keterangan="Isi seperlunya. Catatan bisa diubah lagi nanti."
+        sibuk={mutation.isPending || Boolean(success)}
+        onTutup={tutup}
+      >
         <Alerts error={error} success={success} />
         <PeringatanMurid {...tujuan} />
         {terpasang && jadwalTertahan && (
@@ -196,7 +207,7 @@ const JurnalAdd = () => {
             kunciSimpan={sesiTertutup}
             galatKirim={galatKirim}
             onSubmit={kirim}
-            onCancel={() => navigate(-1)}
+            onCancel={tutup}
             isSubmitting={mutation.isPending || Boolean(success)}
           />
         ) : sumberGagal ? (
@@ -210,14 +221,14 @@ const JurnalAdd = () => {
                 ? `Data ${sumberGagal.nama} tidak dapat dibuka, jadi formulir tidak dibuka.`
                 : `Data ${sumberGagal.nama} gagal dimuat, jadi formulir belum dibuka. Periksa koneksi lalu coba lagi.`}
             </Alert>
-            <CancelButton onClick={() => navigate(-1)} />
+            <CancelButton onClick={tutup} />
           </>
         ) : (
           <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
             <CircularProgress />
           </Box>
         )}
-      </ParentCard>
+      </BingkaiFormulir>
       {salinan && !tahan && (
         <PeringatanSalinan
           kodeTiket={pengaduan?.kode_tiket}
@@ -229,8 +240,10 @@ const JurnalAdd = () => {
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
 };
+
+JurnalAdd.propTypes = { onTutup: PropTypes.func };
 
 export default JurnalAdd;

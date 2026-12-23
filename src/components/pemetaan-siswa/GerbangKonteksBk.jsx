@@ -22,6 +22,7 @@ const RUTE_REVAMP = [
   "/dashboard/guru-bk/pemetaan-siswa",
   "/dashboard/guru-bk/jadwal",
   "/dashboard/guru-bk/jurnal",
+  "/dashboard/guru-bk/jurnal/tambah",
   "/dashboard/guru-bk/pengaduan",
   "/dashboard/guru-bk/riwayat-siswa",
   "/dashboard/guru-bk/tim-bk",
@@ -60,6 +61,7 @@ const GerbangKonteksBk = () => {
   const jalur = pathname.replace(/\/$/, "");
   const revamp =
     RUTE_REVAMP.includes(jalur) ||
+    jalur.startsWith("/dashboard/guru-bk/jurnal/edit/") ||
     jalur.startsWith("/dashboard/guru-bk/riwayat-siswa/") ||
     jalur.startsWith("/dashboard/guru-bk/murid/");
   const queryClient = useQueryClient();

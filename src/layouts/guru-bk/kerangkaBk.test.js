@@ -33,11 +33,11 @@ describe('penentuan kerangka BK', () => {
   it('isi berdesain baru hanya halaman yang ada rancangannya', () => {
     for (const jalur of [
       BK, `${BK}/pemetaan-siswa`, `${BK}/pengaduan`, `${BK}/jadwal`, `${BK}/jurnal`, `${BK}/riwayat-siswa`, `${BK}/riwayat-siswa/abc`,
-      `${BK}/tim-bk`, `${BK}/murid/abc`,
+      `${BK}/tim-bk`, `${BK}/murid/abc`, `${BK}/jurnal/tambah`, `${BK}/jurnal/edit/7`,
     ]) {
       assert.equal(pakaiIsiDesainBk(jalur), true, jalur);
     }
-    for (const jalur of [`${BK}/jurnal/tambah`, `${BK}/jurnal/edit/7`, `${BK}/pengaduan/7`, `${BK}/murid/abc/lain`, `${BK}/lain`]) {
+    for (const jalur of [`${BK}/jurnal/edit/7/lain`, `${BK}/pengaduan/7`, `${BK}/murid/abc/lain`, `${BK}/lain`]) {
       assert.equal(pakaiIsiDesainBk(jalur), false, jalur);
     }
   });

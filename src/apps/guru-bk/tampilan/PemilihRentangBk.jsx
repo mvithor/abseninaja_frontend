@@ -20,7 +20,7 @@ const gayaPanah = (t) => ({
 });
 
 /** Isi popover: pilihan cepat di kiri, kalender satu bulan di kanan (menumpuk di ponsel). */
-export const PanelRentang = ({ draf, setDraf, hariIni, pintasan, onPintasan, onBatal, onTerapkan }) => {
+export const PanelRentang = ({ draf, setDraf, hariIni, pintasan, onPintasan, onBatal, onTerapkan, maks = null }) => {
   const t = useToken();
   const bulan = Number(draf.bulan.slice(5, 7)) - 1;
   const sampai = draf.sampai ?? draf.dari;
@@ -98,6 +98,7 @@ export const PanelRentang = ({ draf, setDraf, hariIni, pintasan, onPintasan, onB
               <ButtonBase
                 key={d}
                 onClick={() => setDraf(pilihHari(draf, d))}
+                disabled={Boolean(maks) && d > maks}
                 aria-pressed={ujung}
                 aria-label={labelTanggal(d)}
                 sx={{
@@ -109,6 +110,7 @@ export const PanelRentang = ({ draf, setDraf, hariIni, pintasan, onPintasan, onB
                   boxShadow: d === hariIni && !ujung ? `inset 0 0 0 1.5px ${t.m400}` : 'none',
                   '&:hover': { bgcolor: ujung ? t.m600 : antara ? t.m100 : t.kabut },
                   '&.Mui-focusVisible': { outline: `3px solid ${t.m300}`, outlineOffset: '1px' },
+                  '&.Mui-disabled': { opacity: 0.4 },
                 }}
               >
                 {Number(d.slice(8))}
@@ -144,6 +146,7 @@ PanelRentang.propTypes = {
   onPintasan: PropTypes.func.isRequired,
   onBatal: PropTypes.func.isRequired,
   onTerapkan: PropTypes.func.isRequired,
+  maks: PropTypes.string,
 };
 
 /**
@@ -153,7 +156,7 @@ PanelRentang.propTypes = {
  * `hariIniSekolah(zona)`. `pintasan`: `pintasanJadwal(hariIni)` atau `pintasanJurnal(hariIni)`.
  * `onPilih(dari, sampai, kunci)`: `kunci` null bila dipilih dari kalender.
  */
-const PemilihRentangBk = ({ dari = null, sampai = null, hariIni, pintasan, onPilih, teksKosong = 'Semua tanggal', sisi = 'left' }) => {
+const PemilihRentangBk = ({ dari = null, sampai = null, hariIni, pintasan, onPilih, teksKosong = 'Semua tanggal', sisi = 'left', maks = null }) => {
   const t = useToken();
   const [pemicu, setPemicu] = useState(null);
   const [draf, setDraf] = useState(null);
@@ -229,6 +232,7 @@ const PemilihRentangBk = ({ dari = null, sampai = null, hariIni, pintasan, onPil
             draf={draf}
             setDraf={setDraf}
             hariIni={hariIni}
+            maks={maks}
             pintasan={pintasan}
             onPintasan={(p) => selesai(p.dari, p.sampai, p.kunci)}
             onBatal={tutup}
@@ -248,6 +252,8 @@ PemilihRentangBk.propTypes = {
   onPilih: PropTypes.func.isRequired,
   teksKosong: PropTypes.string,
   sisi: PropTypes.oneOf(['left', 'right']),
+  /** Tanggal terakhir yang boleh dipilih di kalender ("YYYY-MM-DD"). */
+  maks: PropTypes.string,
 };
 
 export default PemilihRentangBk;

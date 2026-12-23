@@ -211,10 +211,10 @@ describe('Catat dari pengaduan: peringatan salin kalimat pelapor', () => {
 
   it('dialog menyebut tiket dan alasan', () => {
     const pohon = env.pasang(m.salinan.default, { kodeTiket: 'PGD-001', diUraian: true, onUbah() {}, onSimpan() {} }).render();
-    const isi = cariSemua(pohon, () => true).map((el) => teksPohon(el)).join(' ');
-    assert.match(isi, /Uraian menyalin teks pengaduan/);
-    assert.match(isi, /identitas pelapor/);
-    assert.match(isi, /PGD-001/);
+    const dialog = cariNama(pohon, 'DialogBk').props;
+    assert.equal(dialog.judul, 'Uraian menyalin teks pengaduan');
+    assert.equal(dialog.keterangan, 'Tiket PGD-001');
+    assert.match(teksPohon(dialog.children), /identitas pelapor/);
   });
 });
 

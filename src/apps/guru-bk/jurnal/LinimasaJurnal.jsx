@@ -24,6 +24,7 @@ import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
 import { FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, useToken } from '../tampilan/tokenBk';
 import { tanggalRingkas } from 'src/components/dashboard-guru-bk/bkUi';
 import { KeadaanKosongBk, Tag, TombolKecil } from '../tampilan/potonganBk';
+import LinimasaHarian from './LinimasaHarian';
 
 /** Warna titik status pada rel linimasa: selesai hijau, tindak lanjut amber, dirujuk biru. */
 const warnaStatus = (t, kode) =>
@@ -99,7 +100,8 @@ export const IsiCatatan = ({ entri: e, hariIni }) => {
 IsiCatatan.propTypes = { entri: PropTypes.object.isRequired, hariIni: PropTypes.string };
 
 /** Isi catatan rahasia: diminta ke server saat barisnya dibuka, jadi keputusan akses terbaru yang berlaku. */
-export const RincianRahasia = ({ id, hariIni }) => {
+export const RincianRahasia = ({ id, hariIni, isi = IsiCatatan }) => {
+  const Isi = isi;
   const generasi = useGenerasiSesi();
   const { data, ditolak, gagal, cobaLagi } = useIsiCatatan({ id, generasi });
 
@@ -114,10 +116,10 @@ export const RincianRahasia = ({ id, hariIni }) => {
     );
   }
   if (!data) return <Skeleton variant="rounded" height={72} sx={{ mb: '16px', borderRadius: `${RADIUS}px` }} />;
-  return <IsiCatatan entri={data} hariIni={hariIni} />;
+  return <Isi entri={data} hariIni={hariIni} />;
 };
 
-RincianRahasia.propTypes = { id: PropTypes.string.isRequired, hariIni: PropTypes.string };
+RincianRahasia.propTypes = { id: PropTypes.string.isRequired, hariIni: PropTypes.string, isi: PropTypes.elementType };
 
 /**
  * Linimasa catatan penanganan per hari (prototipe .jr-dy): tiap hari diberi judul dan jumlah
@@ -143,9 +145,23 @@ const LinimasaJurnal = ({
   labelMuat = 'Tampilkan lebih banyak',
   sedangMuat = false,
   onAwal,
+  harian = false,
+  ...khususHarian
 }) => {
   const t = useToken();
   const [terbuka, setTerbuka] = useState(null);
+
+  // Jurnal Harian memakai rancangan barunya; Profil dan Riwayat tetap pada tampilan di bawah.
+  if (harian) {
+    return (
+      <LinimasaHarian
+        {...khususHarian}
+        {...{ entriList, total, hariIni, isLoading, isError, pesanGalat, onCobaLagi, adaSaringan }}
+        {...{ onDetail, onUbah, onHapus, onTambah, onMuatLagi, labelMuat, sedangMuat, onAwal }}
+        Rahasia={RincianRahasia}
+      />
+    );
+  }
 
   if (isLoading) {
     return (
@@ -410,6 +426,8 @@ LinimasaJurnal.propTypes = {
   labelMuat: PropTypes.string,
   sedangMuat: PropTypes.bool,
   onAwal: PropTypes.func,
+  /** Rancangan Jurnal Harian; prop lain untuknya (zona, konfirmasiHapus, onAturUlang, semuaTanggal) diteruskan apa adanya. */
+  harian: PropTypes.bool,
 };
 
 export default LinimasaJurnal;

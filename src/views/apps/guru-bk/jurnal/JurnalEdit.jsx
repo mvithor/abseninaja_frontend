@@ -1,24 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
+import PropTypes from "prop-types";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
+import BingkaiFormulir from "src/apps/guru-bk/jurnal/BingkaiFormulir";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import { muridSama } from "src/apps/guru-bk/jurnal/daftarMurid";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
+import { labelTanggal } from "src/apps/guru-bk/tampilan/hariBk";
 import { useIsiCatatan } from "src/components/jurnal-bk/useIsiCatatan";
 import { pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import axiosInstance from "src/utils/axiosInstance";
 
 const URL_JURNAL = "/dashboard/guru-bk/jurnal";
 
-const JurnalEdit = () => {
-  const { id } = useParams();
+// `id` dan `onTutup`: dibuka sebagai dialog di atas Jurnal Harian; tanpanya id dibaca dari alamat /edit/:id.
+const JurnalEdit = ({ id: idDipilih, onTutup }) => {
+  const { id: idAlamat } = useParams();
+  const id = idDipilih ?? idAlamat;
   const navigate = useNavigate();
+  const tutup = onTutup ?? (() => navigate(-1));
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -62,7 +66,7 @@ const JurnalEdit = () => {
       setError("");
       setGalatKirim("");
       setSuccess(data?.msg || "Catatan penanganan berhasil diperbarui");
-      setTimeout(() => navigate(-1), 1200);
+      setTimeout(tutup, 1200);
     },
     onError: (err) => {
       const pesan = pesanGalat(err, "Terjadi kesalahan saat memperbarui catatan");
@@ -73,8 +77,14 @@ const JurnalEdit = () => {
   });
 
   return (
-    <PageContainer title="Ubah Catatan Penanganan" description="Jurnal Harian Penanganan Siswa">
-      <ParentCard title="Ubah Catatan Penanganan">
+    <BingkaiFormulir
+      tertanam={Boolean(onTutup)}
+      judulPeramban="Ubah Catatan Penanganan"
+      judul="Ubah Catatan Penanganan"
+      keterangan={isian?.tanggal ? labelTanggal(isian.tanggal) : undefined}
+      sibuk={mutation.isPending || Boolean(success)}
+      onTutup={tutup}
+    >
         <Alerts error={error} success={success} />
         {ditolak && <Alert severity="warning">Catatan ini tidak lagi dapat dibuka.</Alert>}
         {gagal && (
@@ -102,13 +112,14 @@ const JurnalEdit = () => {
               setBentrok(null);
             }}
             onSubmit={(payload) => mutation.mutate(payload)}
-            onCancel={() => navigate(-1)}
+            onCancel={tutup}
             isSubmitting={mutation.isPending || Boolean(success)}
           />
         ) : null}
-      </ParentCard>
-    </PageContainer>
+    </BingkaiFormulir>
   );
 };
+
+JurnalEdit.propTypes = { id: PropTypes.string, onTutup: PropTypes.func };
 
 export default JurnalEdit;
