@@ -51,6 +51,20 @@ export const belumDiisi = (akun) => ['pekerjaan', 'nomor_telepon', 'alamat'].fil
 /** Tautan anak lain milik wali utama, selain yang sudah ditulis server. */
 export const anakLain = (daftar, siswaId) => (daftar || []).filter((r) => r.is_wali_utama && r.siswa_id !== siswaId);
 
+/**
+ * Semua anak terhubung untuk kartu "Anak". `/akun` hanya memuat tautan di sekolah token, jadi anak di sekolah lain diambil
+ * dari `profile/nama-anak`; anak itu tanpa `tautan` (hubungan dan status wali utamanya tidak diketahui).
+ */
+export const gabungAnak = (namaAnak, akun) => {
+  const peta = new Map((namaAnak || []).filter((a) => a?.siswa_id)
+    .map((a) => [a.siswa_id, { siswa_id: a.siswa_id, nama_siswa: a.nama_siswa, sekolah: a.nama_sekolah, tautan: null }]));
+  (akun || []).forEach((r) => {
+    const ada = peta.get(r.siswa_id);
+    peta.set(r.siswa_id, { ...ada, siswa_id: r.siswa_id, nama_siswa: r.nama_siswa || ada?.nama_siswa, tautan: r });
+  });
+  return [...peta.values()];
+};
+
 /** Daftar periksa sandi baru; aturan penentunya tetap `validasiGantiBiasa` dan server. */
 export const syaratSandi = ({ sandiBaru, konfirmasi }) => [
   [`Minimal ${BATAS_SANDI.MIN} karakter`, sandiBaru.length >= BATAS_SANDI.MIN],

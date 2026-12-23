@@ -17,7 +17,7 @@ import { HURUF_ISI, HURUF_JUDUL, warnaDesain } from 'src/apps/wali/pantau/warna'
 import { adaPilihAnak, panggilanAnak, sapaan, susunAnak } from 'src/apps/wali/dasbor/dataBeranda';
 import { ISI_DATA_ANAK_SIAP, URL_DATA_ANAK } from 'src/apps/wali/navWali';
 import { STATUS_LATAR, STATUS_TEKS } from 'src/theme/admin/token';
-import { belumDiisi, ISIAN, LABEL, labelHubungan, susunKiriman } from 'src/apps/wali/profil/dataProfil';
+import { belumDiisi, gabungAnak, ISIAN, LABEL, labelHubungan, susunKiriman } from 'src/apps/wali/profil/dataProfil';
 import FormDiri from 'src/apps/wali/profil/FormDiri';
 import { gayaTombol } from 'src/apps/wali/profil/gayaProfil';
 import KeamananAkun from 'src/apps/wali/profil/KeamananAkun';
@@ -204,7 +204,10 @@ const DaftarAnak = ({ daftar, kelas }) => (
             <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
               <Box component="b" sx={{ display: 'block', fontSize: 14 }}>{r.nama_siswa}</Box>
               <Box component="small" sx={(theme) => ({ display: 'block', fontSize: 12, color: warnaDesain(theme).redup })}>
-                {[kelas.get(r.siswa_id), r.is_wali_utama ? 'Wali utama' : 'Wali', labelHubungan(r.hubungan)].filter(Boolean).join(' · ')}
+                {(r.tautan
+                  ? [kelas.get(r.siswa_id), r.tautan.is_wali_utama ? 'Wali utama' : 'Wali', labelHubungan(r.tautan.hubungan)]
+                  : [kelas.get(r.siswa_id), r.sekolah]
+                ).filter(Boolean).join(' · ')}
               </Box>
             </Box>
             {ISI_DATA_ANAK_SIAP && <Box component="span" aria-hidden sx={(theme) => ({ display: 'flex', color: warnaDesain(theme).merekTeks })}><IconArrowRight size={18} /></Box>}
@@ -247,7 +250,7 @@ const ProfilWali = () => {
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: '20px', [LEBAR]: { display: 'grid', gridTemplateColumns: 'minmax(0, 360px) minmax(0, 1fr)', alignItems: 'start' } }}>
                     <Box sx={{ display: 'contents', [LEBAR]: { display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 } }}>
                       <Box sx={{ order: 1 }}><KartuIdentitas akun={akun} utama={utama} onSelesai={setToast} /></Box>
-                      <Box sx={{ order: 3 }}><DaftarAnak daftar={d.data} kelas={kelas} /></Box>
+                      <Box sx={{ order: 3 }}><DaftarAnak daftar={gabungAnak(qAnak.data?.data, d.data)} kelas={kelas} /></Box>
                     </Box>
                     <Box sx={{ display: 'contents', [LEBAR]: { display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 } }}>
                       <Box sx={{ order: 2 }}>

@@ -264,3 +264,29 @@ describe('halaman Profil', () => {
     assert.deepEqual(banner.props.kurang, ['pekerjaan', 'alamat']);
   });
 });
+
+describe('kartu Anak lintas sekolah', () => {
+  const namaAnak = [
+    { siswa_id: 's1', nama_siswa: 'Rani Putri', nama_sekolah: 'SMP Satu' },
+    { siswa_id: 'x9', nama_siswa: 'Nayla Safitri', nama_sekolah: 'SMP Jauh' },
+  ];
+  const tautan = { ...akun, siswa_id: 's1', nama_siswa: 'Rani Putri' };
+
+  it('digabung per anak: anak sekolah lain ikut tanpa data akun, yang punya data akun tidak dobel', () => {
+    const daftarAnak = m.data.gabungAnak(namaAnak, [tautan]);
+    assert.deepEqual(daftarAnak.map((a) => [a.siswa_id, Boolean(a.tautan)]), [['s1', true], ['x9', false]]);
+    assert.deepEqual(m.data.gabungAnak(undefined, [tautan]).map((a) => a.siswa_id), ['s1']);
+  });
+
+  it('jumlah dan label: tanpa hubungan atau status wali untuk anak tanpa data akun', () => {
+    globalThis.__uji.akun = { data: { data: [tautan] }, isPending: false, isError: false };
+    globalThis.__uji.anak = { data: { data: namaAnak, meta: { fitur: ['wali-pilih-anak-v1'] } } };
+    const isi = satu(renderDangkal(m.halaman.default).render(), 'KeadaanPantau')[0].props.children({ data: [tautan] });
+    const kartu = satu(isi, 'DaftarAnak')[0];
+    const pohon = renderDangkal(kartu.type, kartu.props).render();
+    assert.match(pohon.props.subjudul, /^2 anak terhubung/);
+    const ket = cariSemua(pohon, (el) => el.props?.component === 'small').map((el) => el.props.children);
+    assert.match(ket[0], /Wali utama/);
+    assert.equal(ket[1], 'SMP Jauh');
+  });
+});
