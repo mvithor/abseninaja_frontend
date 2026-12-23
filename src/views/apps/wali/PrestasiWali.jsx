@@ -1,26 +1,29 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, ButtonBase, InputAdornment, Pagination, TextField, Typography } from '@mui/material';
-import { IconChevronRight, IconSearch, IconTrophy } from '@tabler/icons-react';
+import { useSearchParams } from 'react-router-dom';
+import { Pagination } from '@mui/material';
+import { IconDownload, IconSearch, IconTrophy } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { ubinIkon, ORANYE_TUA } from 'src/components/glass/gayaDasbor';
-import { ada, formatTanggal } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
-import { useJumlahPrestasi, usePrestasi } from 'src/components/wali-mobile/useMobileWali';
-import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, TabPil } from 'src/apps/wali/pantau/komponen';
-import { URL_WALI } from 'src/apps/wali/navWali';
-
-const JARAK = { xs: 2, lg: 2.5 };
-const LIMIT = 10;
+import { useJumlahPrestasi, useNamaAnak, usePrestasi } from 'src/components/wali-mobile/useMobileWali';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, Kosong } from 'src/apps/wali/pantau/komponen';
+import KartuPrestasi from 'src/apps/wali/prestasi/KartuPrestasi';
+import Ringkasan from 'src/apps/wali/prestasi/Ringkasan';
+import { DialogRincian, DialogSertifikat } from 'src/apps/wali/prestasi/RincianPrestasi';
+import DialogRekap from 'src/apps/wali/prestasi/DialogRekap';
+import { anakTerlibat, kataCari } from 'src/apps/wali/prestasi/dataPrestasi';
+import 'src/apps/wali/dasbor/beranda.css';
+import 'src/apps/wali/prestasi/prestasi.css';
 
 const PrestasiWali = () => {
-  const navigate = useNavigate();
   const { status, pesan } = useSesiMobile();
   const [sp, setSp] = useSearchParams();
   const jenis = sp.get('jenis') || 'SEMUA';
   const page = Number(sp.get('page')) || 1;
   const [cari, setCari] = useState(sp.get('q') || '');
   const qTeks = sp.get('q') || '';
+  // Dialog yang terbuka: { t: 'rincian' | 'sertifikat' | 'rekap', p, dariRincian }.
+  const [dialog, setDialog] = useState(null);
   const ubah = (pasangan) =>
     setSp((prev) => {
       const n = new URLSearchParams(prev);
@@ -46,83 +49,111 @@ const PrestasiWali = () => {
   }, [cari, qTeks, setSp]);
 
   const jumlah = useJumlahPrestasi();
-  const q = usePrestasi({ jenis, page, q: qTeks });
-  const totalHal = q.data?.meta?.total_pages || 1;
+  const q = usePrestasi({ jenis, page, q: kataCari(qTeks) });
+  // Ringkasan butuh daftar tanpa saringan; tanpa saringan kuncinya sama dengan `q`, jadi tidak ada permintaan tambahan.
+  const semua = usePrestasi({ jenis: 'SEMUA', page: 1, q: '' });
+  const qAnak = useNamaAnak();
+  const daftarAnak = qAnak.data?.data || [];
   const total = (jumlah.data?.AKADEMIK || 0) + (jumlah.data?.NON_AKADEMIK || 0);
+  const totalHal = q.data?.meta?.total_pages || 1;
+
+  const hapusSaringan = () => {
+    setCari('');
+    ubah({ q: '', jenis: '' });
+  };
+
+  const tutup = () => setDialog(null);
+  const sertifikat = (p, dariRincian) => setDialog({ t: 'sertifikat', p, dariRincian });
 
   return (
     <PageContainer title="Prestasi · Orang Tua / Wali" description="Prestasi anak">
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, maxWidth: { lg: 920 }, mx: { lg: 'auto' }, width: '100%' }}>
-        <JudulHalaman judul="Prestasi" sub="Prestasi akademik dan non-akademik anak pada semester ini." />
+      <div className="bw hal" style={VARIABEL}>
+        <JudulHalaman
+          judul="Prestasi"
+          sub="Prestasi akademik dan non-akademik pada semester berjalan."
+          aksi={
+            status === 'aktif' ? (
+              <button type="button" className="btn" disabled={!total} onClick={() => setDialog({ t: 'rekap' })}>
+                <IconDownload size={16} aria-hidden="true" />
+                Unduh rekap
+              </button>
+            ) : null
+          }
+        />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
         ) : (
           <KeadaanPantau query={jumlah} ikonKosong={IconTrophy} bingkai tinggi={200}>
             {() => (
               <>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
-                  <TabPil
-                    label="Jenis prestasi"
-                    nilai={jenis}
-                    onUbah={(v) => ubah({ jenis: v === 'SEMUA' ? '' : v })}
-                    opsi={[
-                      { nilai: 'SEMUA', label: `Semua (${total})` },
-                      { nilai: 'AKADEMIK', label: `Akademik (${jumlah.data?.AKADEMIK ?? 0})` },
-                      { nilai: 'NON_AKADEMIK', label: `Non-akademik (${jumlah.data?.NON_AKADEMIK ?? 0})` },
-                    ]}
-                  />
-                  <TextField
-                    size="small"
-                    placeholder="Cari prestasi, penyelenggara, tingkat…"
-                    value={cari}
-                    onChange={(e) => setCari(e.target.value)}
-                    inputProps={{ 'aria-label': 'Cari prestasi' }}
-                    InputProps={{ startAdornment: <InputAdornment position="start"><IconSearch size={18} /></InputAdornment> }}
-                    sx={{ flex: 1, minWidth: 220, '& .MuiOutlinedInput-root': { borderRadius: '999px', bgcolor: 'background.paper', minHeight: 46 } }}
-                  />
-                </Box>
-                <KartuWali tunda={60}>
-                  <KeadaanPantau query={q} kosong={(d) => !d?.data?.length} pesanKosong={qTeks ? 'Tidak ada prestasi yang cocok.' : 'Belum ada prestasi yang tercatat semester ini.'} ikonKosong={IconTrophy} tinggi={300}>
-                    {(d) => (
-                      <Box sx={{ display: 'grid', gap: 1, opacity: q.isPlaceholderData ? 0.6 : 1 }}>
-                        {d.data.map((p) => (
-                          <ButtonBase
-                            key={p.id}
-                            onClick={() => navigate(`${URL_WALI}/prestasi/${p.id}`)}
-                            sx={{ justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', border: '1px solid transparent', '&:hover': { borderColor: 'divider' } }}
-                          >
-                            <Box aria-hidden sx={(theme) => ubinIkon(theme, ORANYE_TUA, 48)}>
-                              <IconTrophy size={24} />
-                            </Box>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Typography sx={{ fontWeight: 700, fontSize: 15.5, lineHeight: 1.35 }}>{p.nama_prestasi}</Typography>
-                              <Typography sx={{ fontSize: 13.5, color: 'text.secondary', mt: 0.25 }}>
-                                {[p.penyelenggara, formatTanggal(p.tanggal_pencapaian)].filter(ada).join(' · ')}
-                              </Typography>
-                              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.75 }}>
-                                {ada(p.peringkat) && <ChipStatus nada="peringatan">{p.peringkat}</ChipStatus>}
-                                {ada(p.tingkat) && <ChipStatus nada="primer">{p.tingkat}</ChipStatus>}
-                                <ChipStatus nada="netral">{p.kategori_sifat === 'AKADEMIK' ? 'Akademik' : 'Non-akademik'}</ChipStatus>
-                                {p.ekskul?.nama_ekskul && <ChipStatus nada="info">{p.ekskul.nama_ekskul}</ChipStatus>}
-                              </Box>
-                            </Box>
-                            <IconChevronRight size={20} aria-hidden />
-                          </ButtonBase>
-                        ))}
+                <Ringkasan jumlah={jumlah.data} daftar={semua.data?.data} />
+                <div className="pralat">
+                  <div className="prfil" role="group" aria-label="Jenis prestasi">
+                    {[
+                      ['SEMUA', 'Semua', total],
+                      ['AKADEMIK', 'Akademik', jumlah.data?.AKADEMIK ?? 0],
+                      ['NON_AKADEMIK', 'Non-akademik', jumlah.data?.NON_AKADEMIK ?? 0],
+                    ].map(([nilai, teks, n]) => (
+                      <button key={nilai} type="button" aria-pressed={jenis === nilai} onClick={() => ubah({ jenis: nilai === 'SEMUA' ? '' : nilai })}>
+                        {teks} <span>{n}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <label className="prcari">
+                    <span className="vh">Cari prestasi</span>
+                    <IconSearch size={18} aria-hidden="true" />
+                    <input type="search" placeholder="Cari nama lomba atau tingkat" value={cari} onChange={(e) => setCari(e.target.value)} autoComplete="off" />
+                  </label>
+                </div>
+                <KeadaanPantau query={q} tinggi={300} bingkai>
+                  {(d) =>
+                    d.data?.length ? (
+                      <>
+                        <ul className="prgal" style={{ opacity: q.isPlaceholderData ? 0.6 : 1 }} aria-busy={Boolean(q.isPlaceholderData)}>
+                          {d.data.map((p) => (
+                            <KartuPrestasi
+                              key={p.id}
+                              p={p}
+                              anak={daftarAnak.length > 1 ? anakTerlibat(p, daftarAnak) : []}
+                              onRincian={(x) => setDialog({ t: 'rincian', p: x })}
+                              onSertifikat={(x) => sertifikat(x, false)}
+                            />
+                          ))}
+                        </ul>
                         {totalHal > 1 && (
-                          <Box sx={{ display: 'flex', justifyContent: 'center', pt: 1 }}>
+                          <div className="prhal">
                             <Pagination count={totalHal} page={page} onChange={(_, p) => ubah({ page: p > 1 ? String(p) : '' })} shape="rounded" size="large" />
-                          </Box>
+                          </div>
                         )}
-                      </Box>
-                    )}
-                  </KeadaanPantau>
-                </KartuWali>
+                      </>
+                    ) : (
+                      <KartuWali>
+                        {qTeks || jenis !== 'SEMUA' ? (
+                          <>
+                            <Kosong ikon={IconSearch} judul="Tidak ada yang cocok">Coba kata lain atau pilih Semua.</Kosong>
+                            <div className="prhal">
+                              <button type="button" className="btn-s" onClick={hapusSaringan}>Hapus pencarian</button>
+                            </div>
+                          </>
+                        ) : (
+                          <Kosong ikon={IconTrophy} judul="Belum ada prestasi yang tercatat">
+                            Prestasi dicatat oleh sekolah. Bila ada prestasi anak yang belum muncul, sampaikan ke wali kelas.
+                          </Kosong>
+                        )}
+                      </KartuWali>
+                    )
+                  }
+                </KeadaanPantau>
               </>
             )}
           </KeadaanPantau>
         )}
-      </Box>
+      </div>
+      {dialog?.t === 'rincian' && <DialogRincian awal={dialog.p} daftarAnak={daftarAnak} onTutup={tutup} onSertifikat={(p) => sertifikat(p, true)} />}
+      {dialog?.t === 'sertifikat' && (
+        <DialogSertifikat p={dialog.p} onTutup={tutup} onKembali={dialog.dariRincian ? () => setDialog({ t: 'rincian', p: dialog.p }) : undefined} />
+      )}
+      {dialog?.t === 'rekap' && <DialogRekap daftarAnak={daftarAnak} onTutup={tutup} />}
     </PageContainer>
   );
 };

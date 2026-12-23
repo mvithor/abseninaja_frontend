@@ -78,8 +78,9 @@ export const useEkskulAnak = () => useQ(['ekskul-anak'], () => get('/ekskul-anak
 export const useKatalogEkskul = () => useQ(['katalog-ekskul'], () => get('/ekskul-anak/list-ekskul-sekolah'));
 
 const PATH_PRESTASI = { SEMUA: '/prestasi-anak', AKADEMIK: '/prestasi-anak/akademik', NON_AKADEMIK: '/prestasi-anak/non-akademik' };
-export const usePrestasi = ({ jenis = 'SEMUA', page = 1, q = '' }) =>
-  useQ(['prestasi', jenis, page, q], () => get(PATH_PRESTASI[jenis], { page, limit: 10, q: q || undefined }), { placeholderData: keepPreviousData });
+// `limit` hanya diisi rekap cetak; tanpa itu kunci dan permintaannya sama seperti semula.
+export const usePrestasi = ({ jenis = 'SEMUA', page = 1, q = '', limit = 10 }) =>
+  useQ(['prestasi', jenis, page, q, ...(limit === 10 ? [] : [limit])], () => get(PATH_PRESTASI[jenis], { page, limit, q: q || undefined }), { placeholderData: keepPreviousData });
 export const usePrestasiDetail = (id) => useQ(['prestasi-detail', id], () => get(`/prestasi-anak/${id}`), { enabled: Boolean(id) });
 // `/prestasi-anak/saya` belum bisa dijangkau (PRD §8 no. 5): jumlah dari meta.total dengan limit=1.
 export const useJumlahPrestasi = () =>
