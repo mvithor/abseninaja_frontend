@@ -250,7 +250,9 @@ describe('Catat Hasil', () => {
   };
   const tolakKiriman = async (status, msg) => {
     globalThis.__klien.post = async () => { throw Object.assign(new Error(msg), { response: { status, data: { msg } } }); };
-    await mutasi.mutationFn({}).catch((err) => mutasi.onError(err));
+    // Kiriman terikat sesi: konteksnya dibuat `onMutate`, seperti urutan TanStack.
+    const konteks = await mutasi.onMutate({});
+    await mutasi.mutationFn({}).catch((err) => mutasi.onError(err, {}, konteks));
   };
 
   for (const search of [`jadwal=${ID_JADWAL}`, `pengaduan=${ID_ADUAN}`]) {

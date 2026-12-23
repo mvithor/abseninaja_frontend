@@ -263,17 +263,20 @@ describe('Catat Hasil sesudah 409', () => {
     await muat(layar);
     return layar;
   };
-  const tolak = async (statusBaru) => {
-    env.jawab = (url) => (url.includes('/jadwal/') ? { data: { ...SESI, status: { kode: statusBaru } } } : sehat(url));
+  const tolak = async (statusBaru, jurnalId = null) => {
+    env.jawab = (url) => (url.includes('/jadwal/') ? { data: { ...SESI, status: { kode: statusBaru }, jurnal_id: jurnalId } } : sehat(url));
     globalThis.__klien.post = async () => { throw Object.assign(new Error('x'), { response: { status: 409, data: { msg: 'Sudah dicatat' } } }); };
-    await mutasi.mutationFn({}).catch((err) => mutasi.onError(err));
+    // Kiriman terikat sesi: konteksnya dibuat `onMutate`, seperti urutan TanStack.
+    const konteks = await mutasi.onMutate({});
+    await mutasi.mutationFn({}).catch((err) => mutasi.onError(err, {}, konteks));
     await jeda(40);
   };
 
-  for (const [status, label] of [['selesai', 'Selesai'], ['dibatalkan', 'Dibatalkan'], ['tidak_hadir', 'Tidak Hadir']]) {
+  // Selesai baru menutup sesi bila sudah punya catatan (selesai tanpa catatan boleh dicatat, aturan server).
+  for (const [status, label, jurnalId] of [['selesai', 'Selesai', ID_JURNAL], ['dibatalkan', 'Dibatalkan'], ['tidak_hadir', 'Tidak Hadir']]) {
     it(`status ${status}: simpan ditahan dan dijelaskan, formulir tetap`, async () => {
       const layar = await buka();
-      await tolak(status);
+      await tolak(status, jurnalId);
       const pohon = layar.render();
       assert.equal(form(pohon).kunciSimpan, true);
       assert.equal(form(pohon).tahan, false);

@@ -13,6 +13,7 @@ import { STATUS_AKTIF, URL_PENGADUAN } from "src/apps/guru-bk/pengaduan/pengadua
 import BilahGalatBk from "src/apps/guru-bk/tampilan/BilahGalatBk";
 import { RangkaBaris } from "src/apps/guru-bk/tampilan/potonganBk";
 import { aksesDitolak, belumTerbukti, cobaUlangBk } from "src/components/jurnal-bk/aksesBk";
+import { useKunciBuka } from "src/components/jurnal-bk/useKunciBuka";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
@@ -41,8 +42,10 @@ const PengaduanDetail = () => {
     if (!safeId) navigate(URL_PENGADUAN);
   }, [safeId, navigate]);
 
+  // Kunci per pembukaan: yang tampil selalu jawaban sejak laci ini dibuka.
+  const buka = useKunciBuka(safeId);
   const kueri = useQuery({
-    queryKey: ["bk-pengaduan-detail", safeId],
+    queryKey: ["bk-pengaduan-detail", safeId, buka],
     queryFn: async () => (await axiosInstance.get(`${BK_API}/pengaduan/${safeId}`)).data?.data,
     enabled: !!safeId,
     refetchInterval: 30_000, // balasan pelapor bisa masuk saat laci terbuka
@@ -52,6 +55,10 @@ const PengaduanDetail = () => {
   const { data, isError, error, refetch } = kueri;
   const ditolak = isError && aksesDitolak(error);
   const p = ditolak ? undefined : data;
+  // Akses tidak terbukti (galat atau luring): isi dari salinan lama tidak tampil. Komponennya tetap terpasang dengan isi
+  // dikosongkan, supaya balasan dan catatan yang sedang diketik bertahan selama gangguan sementara.
+  const tertahan = Boolean(p) && belumTerbukti(kueri);
+  const tampil = tertahan ? { ...p, isi: "", lokasi: "", percakapan: [], catatan_internal: [] } : p;
 
   // Ditolak (juga saat polling): pengaduan ditugaskan ulang ke BK lain atau di luar lingkup. Kembali ke kotak masuk.
   useEffect(() => {
@@ -82,7 +89,7 @@ const PengaduanDetail = () => {
 
   return (
     <LaciPengaduan
-      kode={p?.kode_tiket}
+      kode={tertahan ? undefined : p?.kode_tiket}
       judul={catat ? "Catat penanganan" : "Detail pengaduan"}
       kabar={kabar}
       sibuk={sibuk}
@@ -95,27 +102,32 @@ const PengaduanDetail = () => {
             <CatatPenanganan
               pengaduanId={p.id}
               terbaru={p}
-              tahanInduk={belumTerbukti(kueri)}
+              tahanInduk={tertahan}
               onSibuk={aturSibuk}
               onBatal={kembaliKeDetail}
               onTersimpan={tersimpan}
               onDitolak={refetch}
             />
           )}
-          {/* Rincian tetap terpasang selagi mencatat, supaya balasan dan catatan yang sedang diketik tidak hilang. */}
-          <div hidden={catat}>
-            <IsiPengaduan pengaduan={p} timezone={timezone} />
+          {tertahan && !catat && (
+            <BilahGalatBk judul="Rincian belum bisa diperiksa ulang" onCobaLagi={() => refetch()}>
+              Isi pengaduan disembunyikan sampai pemeriksaan berhasil. Teks yang sedang diketik tidak hilang.
+            </BilahGalatBk>
+          )}
+          {/* Rincian tetap terpasang selagi mencatat atau tertahan, supaya balasan dan catatan yang diketik tidak hilang. */}
+          <div hidden={catat || tertahan}>
+            {!tertahan && <IsiPengaduan pengaduan={p} timezone={timezone} />}
             <KelolaPengaduanPanel
               key={`kelola-${p.id}`}
-              pengaduan={p}
+              pengaduan={tampil}
               isKoordinator={Boolean(konteks?.is_koordinator)}
               bkId={konteks?.id}
               awalTutup={Boolean(state?.tutup)}
               onPesan={tampilPesan}
               onCatatJurnal={catatJurnal}
             />
-            <PercakapanPelapor key={p.id} pengaduan={p} timezone={timezone} bisaBalas={STATUS_AKTIF.includes(p.status?.kode)} />
-            <CatatanInternal key={`catatan-${p.id}`}pengaduan={p} timezone={timezone} />
+            <PercakapanPelapor key={p.id} pengaduan={tampil} timezone={timezone} bisaBalas={STATUS_AKTIF.includes(p.status?.kode)} />
+            <CatatanInternal key={`catatan-${p.id}`} pengaduan={tampil} timezone={timezone} />
           </div>
         </>
       ) : belumTerbukti(kueri) && !ditolak ? (

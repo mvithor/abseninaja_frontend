@@ -130,7 +130,7 @@ const JurnalForm = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (tahan || kunciSimpan || bentrokMurid || keluar.perluSetuju) return;
+    if (isSubmitting || tahan || kunciSimpan || bentrokMurid || keluar.perluSetuju) return;
     setDicoba(true);
     if (Object.values(salah).some(Boolean) || !form.tanggal) {
       setError(laci ? '' : 'Lengkapi isian yang ditandai merah.');

@@ -6,16 +6,16 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { invalidasiJurnal } from 'src/components/jurnal-bk/jurnalConfig';
 import { pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import { isianMenyalinAduan } from './salinanAduan';
 
 const PETUNJUK_DI_LUAR = 'Keluarkan murid di luar kelas tanggung jawab dari isian Murid, lalu simpan lagi.';
-const tanpaJaga = (opsi) => opsi;
 
 /**
- * `aduan`: rincian pengaduan yang kalimat pelapornya tidak boleh tersalin. `jaga`: pembungkus opsi mutasi (`jagaMutasiSesi`).
- * `onSibuk` dipanggil serentak dengan kiriman (tanpa menunggu render), untuk layar yang harus menahan tombol tutupnya.
+ * `aduan`: rincian pengaduan yang kalimat pelapornya tidak boleh tersalin. `onSibuk` dipanggil serentak dengan kiriman
+ * (tanpa menunggu render), untuk layar yang harus menahan tombol tutupnya. Kiriman terikat pada sesi yang memulainya.
  */
-export const useKirimCatatan = ({ jadwalId, pengaduanId, aduan = [], jaga = tanpaJaga, onSibuk, onTersimpan, onGagal }) => {
+export const useKirimCatatan = ({ jadwalId, pengaduanId, aduan = [], onSibuk, onTersimpan, onGagal }) => {
   const queryClient = useQueryClient();
   // `isPending` baru terbaca sesudah render berikutnya; kunci ini menahan kiriman kedua pada saat yang sama.
   const terkunci = useRef(false);
@@ -25,7 +25,7 @@ export const useKirimCatatan = ({ jadwalId, pengaduanId, aduan = [], jaga = tanp
   const [salinan, setSalinan] = useState(null);
 
   const mutation = useMutation(
-    jaga({
+    jagaMutasiSesi({
       mutationFn: async (payload) =>
         (await axiosInstance.post(`${BK_API}/jurnal`, { ...payload, jadwal_id: jadwalId || undefined, pengaduan_id: pengaduanId || undefined })).data,
       // Isi catatan tidak tertinggal di cache mutasi sesudah formulir dilepas.
@@ -59,6 +59,8 @@ export const useKirimCatatan = ({ jadwalId, pengaduanId, aduan = [], jaga = tanp
     galatKirim,
     salinan,
     kirim: (payload) => {
+      // Selagi menunggu (atau sesudah tersimpan) tidak ada kiriman maupun dialog salin kedua.
+      if (terkunci.current) return;
       const isian = [...new Set(aduan.filter(Boolean).flatMap((a) => isianMenyalinAduan(a, payload)))];
       if (isian.length) setSalinan({ payload, isian });
       else kirimSekarang(payload);

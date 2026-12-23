@@ -5,7 +5,6 @@ import PropTypes from 'prop-types';
 import { Alert, Box, Button, ButtonBase } from '@mui/material';
 import { IconArrowLeft, IconInfoCircle } from '@tabler/icons-react';
 import { aksesDitolak, belumTerbukti } from 'src/components/jurnal-bk/aksesBk';
-import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import JurnalForm from '../../jurnal/JurnalForm';
 import PeringatanSalinan from '../../jurnal/PeringatanSalinan';
 import { useKirimCatatan } from '../../jurnal/useKirimCatatan';
@@ -36,7 +35,6 @@ const CatatPenanganan = ({ pengaduanId, terbaru, tahanInduk = false, onSibuk, on
   const { mutation, galatKirim, salinan, kirim, batalSalinan, kirimSalinan } = useKirimCatatan({
     pengaduanId,
     aduan: [pengaduan, terbaru],
-    jaga: jagaMutasiSesi,
     onSibuk,
     onTersimpan: () => onTersimpan(terbaru.kode_tiket),
     onGagal: (err) => {
@@ -65,15 +63,17 @@ const CatatPenanganan = ({ pengaduanId, terbaru, tahanInduk = false, onSibuk, on
         <IconArrowLeft size={16} aria-hidden="true" />
         Kembali ke detail
       </ButtonBase>
-      <Box
-        sx={{ display: 'flex', alignItems: 'flex-start', gap: '12px', mb: '24px', p: '14px 16px', borderRadius: `${RADIUS}px`, bgcolor: t.m50, fontSize: 14, lineHeight: 1.7, color: t.t7, '& svg': { flex: '0 0 16px', mt: '3px', color: t.m600 } }}
-      >
-        <IconInfoCircle size={16} aria-hidden="true" />
-        <span>
-          Catatan ini akan ditautkan ke pengaduan {terbaru.kode_tiket}. Pilih murid yang terlibat bila sudah teridentifikasi;
-          jangan mencantumkan pelapor.
-        </span>
-      </Box>
+      {!tahan && (
+        <Box
+          sx={{ display: 'flex', alignItems: 'flex-start', gap: '12px', mb: '24px', p: '14px 16px', borderRadius: `${RADIUS}px`, bgcolor: t.m50, fontSize: 14, lineHeight: 1.7, color: t.t7, '& svg': { flex: '0 0 16px', mt: '3px', color: t.m600 } }}
+        >
+          <IconInfoCircle size={16} aria-hidden="true" />
+          <span>
+            Catatan ini akan ditautkan ke pengaduan {terbaru.kode_tiket}. Pilih murid yang terlibat bila sudah teridentifikasi;
+            jangan mencantumkan pelapor.
+          </span>
+        </Box>
+      )}
       {terpasang ? (
         <>
           {tahan && (
