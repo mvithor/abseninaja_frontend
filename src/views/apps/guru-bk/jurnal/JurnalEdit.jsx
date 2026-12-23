@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
@@ -10,10 +10,12 @@ import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import { muridSama } from "src/apps/guru-bk/jurnal/daftarMurid";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
+import { aksesDitolak } from "src/components/jurnal-bk/aksesBk";
 import { labelTanggal } from "src/apps/guru-bk/tampilan/hariBk";
 import { useIsiCatatan } from "src/components/jurnal-bk/useIsiCatatan";
 import { pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import axiosInstance from "src/utils/axiosInstance";
+import { galatSesiBerganti, jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 
 const URL_JURNAL = "/dashboard/guru-bk/jurnal";
 
@@ -35,7 +37,8 @@ const JurnalEdit = ({ id: idDipilih, onTutup }) => {
   // Formulir hanya diisi dari GET /jurnal/:id yang baru, tidak pernah dari baris daftar atau cache lama,
   // supaya isi yang disimpan tidak tertimpa kosong atau salinan usang.
   const { data: entri, ditolak, gagal, cobaLagi } = useIsiCatatan({ id: safeId });
-  // Isian dipasang dari jawaban sukses pertama dan bertahan selama pemeriksaan ulang gagal, supaya ketikan tidak hilang.
+  // Isian dipasang dari jawaban sukses pertama. Selama pemeriksaan ulang gagal formulirnya disembunyikan, bukan dilepas:
+  // isi catatan dari server tidak tampil dan ketikan tidak hilang.
   const [awal, setAwal] = useState(null);
   if (entri && awal?.untuk !== safeId) setAwal({ untuk: safeId, entri });
   const isian = !ditolak && awal?.untuk === safeId ? awal.entri : null;
@@ -47,13 +50,29 @@ const JurnalEdit = ({ id: idDipilih, onTutup }) => {
   const [dasarMurid, setDasarMurid] = useState(null);
   const [bentrok, setBentrok] = useState(null);
 
-  const mutation = useMutation({
+  // Waktu tutup sesudah simpan dibatalkan bila formulir dibongkar.
+  const terpasang = useRef(true);
+  const waktuTutup = useRef(null);
+  useEffect(() => {
+    terpasang.current = true;
+    return () => {
+      terpasang.current = false;
+      clearTimeout(waktuTutup.current);
+    };
+  }, []);
+  // Menahan kiriman kedua selama yang pertama masih menunggu; tombol nonaktif baru berlaku sesudah render.
+  const sedangKirim = useRef(false);
+
+  const mutation = useMutation(jagaMutasiSesi({
     mutationFn: async (payload) => {
       const url = `${BK_API}/jurnal/${safeId}`;
-      const kini = (await axiosInstance.get(url)).data?.data;
+      const sah = rekamSesi();
+      const konfig = { sesiMasihSama: sah };
+      const kini = (await axiosInstance.get(url, konfig)).data?.data;
+      if (!sah()) throw galatSesiBerganti();
       if (!Array.isArray(kini?.siswa)) throw new Error("Daftar murid terbaru tidak dapat diperiksa");
       if (!muridSama(kini.siswa, dasarMurid ?? isian.siswa)) return { bentrok: kini.siswa };
-      return (await axiosInstance.patch(url, payload)).data;
+      return (await axiosInstance.patch(url, payload, konfig)).data;
     },
     onSuccess: (data) => {
       if (data?.bentrok) {
@@ -66,22 +85,37 @@ const JurnalEdit = ({ id: idDipilih, onTutup }) => {
       setError("");
       setGalatKirim("");
       setSuccess(data?.msg || "Catatan penanganan berhasil diperbarui");
-      setTimeout(tutup, 1200);
+      if (!terpasang.current) return;
+      const sah = rekamSesi();
+      waktuTutup.current = setTimeout(() => {
+        if (sah()) tutup();
+      }, 1200);
     },
     onError: (err) => {
       const pesan = pesanGalat(err, "Terjadi kesalahan saat memperbarui catatan");
       setSuccess("");
       setError(pesan);
       setGalatKirim(pesan);
+      // Penolakan akses: rincian diperiksa ulang supaya isi yang sudah tidak boleh dibaca tidak tertinggal.
+      if (aksesDitolak(err)) cobaLagi();
     },
-  });
+    onSettled: (data, err) => {
+      if (err || data?.bentrok) sedangKirim.current = false;
+    },
+  }));
+
+  const kirim = (payload) => {
+    if (sedangKirim.current) return;
+    sedangKirim.current = true;
+    mutation.mutate(payload);
+  };
 
   return (
     <BingkaiFormulir
       tertanam={Boolean(onTutup)}
       judulPeramban="Ubah Catatan Penanganan"
       judul="Ubah Catatan Penanganan"
-      keterangan={isian?.tanggal ? labelTanggal(isian.tanggal) : undefined}
+      keterangan={entri && isian?.tanggal ? labelTanggal(isian.tanggal) : undefined}
       sibuk={mutation.isPending || Boolean(success)}
       onTutup={tutup}
     >
@@ -90,7 +124,7 @@ const JurnalEdit = ({ id: idDipilih, onTutup }) => {
         {gagal && (
           <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba lagi</Button>}>
             {isian
-              ? "Akses belum dapat diperiksa ulang. Murid disembunyikan dan perubahan belum bisa disimpan; isian lain tetap ada."
+              ? "Akses belum dapat diperiksa ulang. Catatan disembunyikan dan belum bisa disimpan sampai pemeriksaan berhasil. Ketikan tidak hilang."
               : "Catatan gagal dimuat. Periksa koneksi lalu coba lagi."}
           </Alert>
         )}
@@ -99,22 +133,24 @@ const JurnalEdit = ({ id: idDipilih, onTutup }) => {
             <CircularProgress />
           </Box>
         ) : terkini && !terkini.bisa_ubah ? (
-          <Alert severity="warning">Hanya BK penulis ({terkini.bk?.nama}) yang dapat mengubah catatan ini.</Alert>
+          entri && <Alert severity="warning">Hanya BK penulis ({entri.bk?.nama}) yang dapat mengubah catatan ini.</Alert>
         ) : isian ? (
-          <JurnalForm
-            key={isian.id}
-            entri={isian}
-            tahan={!entri}
-            galatKirim={galatKirim}
-            bentrokMurid={bentrok}
-            onBentrokSelesai={(daftar) => {
-              setDasarMurid(daftar);
-              setBentrok(null);
-            }}
-            onSubmit={(payload) => mutation.mutate(payload)}
-            onCancel={tutup}
-            isSubmitting={mutation.isPending || Boolean(success)}
-          />
+          <div hidden={!entri}>
+            <JurnalForm
+              key={isian.id}
+              entri={isian}
+              tahan={!entri}
+              galatKirim={galatKirim}
+              bentrokMurid={bentrok}
+              onBentrokSelesai={(daftar) => {
+                setDasarMurid(daftar);
+                setBentrok(null);
+              }}
+              onSubmit={kirim}
+              onCancel={tutup}
+              isSubmitting={mutation.isPending || Boolean(success)}
+            />
+          </div>
         ) : null}
     </BingkaiFormulir>
   );

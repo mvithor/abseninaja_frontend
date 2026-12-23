@@ -132,9 +132,9 @@ export const IsiTimBk = () => {
   const galat = (judul, err, bawaan) => toast({ judul, teks: pesanGalat(err, bawaan), jenis: "galat" });
   const segarkan = () => KUNCI_SEGAR.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 
-  const aktifMutation = useMutation({
+  const aktifMutation = useMutation(jagaMutasiSesi({
     mutationFn: async ({ id, aktif }) =>
-      (await axiosInstance.patch(`${BK_API}/tim/${id}`, { aktif })).data,
+      (await axiosInstance.patch(`${BK_API}/tim/${id}`, { aktif }, { sesiMasihSama: rekamSesi() })).data,
     onSuccess: (res, { aktif, nama }) => {
       setKonfirmasi(null);
       segarkan();
@@ -154,7 +154,7 @@ export const IsiTimBk = () => {
       if (isKonflik(err)) segarkan();
       galat("Status akun belum berubah", err, "Terjadi kesalahan saat mengubah status akun");
     },
-  });
+  }));
 
   // Menetapkan, memindahkan, atau melepas (ke null) kelas: SATU permintaan bersyarat yang hanya menyentuh
   // kelas itu; server menolak (409) bila pemegangnya sudah bukan `dariId`. `sesiMasihSama` menahan permintaan

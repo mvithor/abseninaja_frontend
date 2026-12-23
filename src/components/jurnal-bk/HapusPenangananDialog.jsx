@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { Box, Button, Dialog, DialogActions, DialogContent, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import { jagaMutasiSesi, rekamSesi } from 'src/utils/cacheSesi';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { FONT_ISI, FONT_JUDUL, KASAR_BK, PONSEL_BK, RADIUS, campurWarna, useToken } from 'src/apps/guru-bk/tampilan/tokenBk';
@@ -27,14 +28,15 @@ const gayaTombol = (t) => ({
 const HapusPenangananDialog = ({ entri, onClose, onSuccess, onError, sebaris = false }) => {
   const t = useToken();
   const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: async (id) => (await axiosInstance.delete(`${BK_API}/jurnal/${id}`)).data,
+  const mutation = useMutation(jagaMutasiSesi({
+    mutationFn: async (id) =>
+      (await axiosInstance.delete(`${BK_API}/jurnal/${id}`, { sesiMasihSama: rekamSesi() })).data,
     onSuccess: (res) => {
       invalidasiJurnal(queryClient);
       onSuccess(res?.msg || 'Catatan penanganan dihapus');
     },
     onError: (err) => onError(pesanGalat(err, 'Terjadi kesalahan saat menghapus catatan')),
-  });
+  }));
 
   const tombol = (
     <>
