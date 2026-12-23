@@ -57,6 +57,7 @@ export function buatLingkungan() {
   env.pasang = (Komponen, props = {}, { params = {}, search = '', state } = {}) => {
     globalThis.__uji = {
       queryClient: qc, useQuery, params,
+      useMutation: () => ({ mutate: () => {}, mutateAsync: async () => {}, isPending: false }),
       state: { user: { userId: 'u1', timezone_sekolah: 'Asia/Jakarta' } },
       navigate: (...a) => env.pindah.push(a),
       location: { pathname: '/', search, state },
