@@ -54,6 +54,15 @@ const muridSama = (a, b) => {
 
 const sebutMurid = (daftar) => daftar.map((s) => s.nama).join(', ');
 
+/** Server hanya mengubah isi jadwal milik sendiri yang masih "Terjadwal"; kosong bila `rincian` masih memenuhinya. */
+const sebabTerkunci = (rincian) => {
+  if (!rincian.bisa_ubah) return 'Jadwal ini tidak lagi dapat diubah dari akun ini.';
+  if (rincian.status?.kode !== 'terjadwal') {
+    return `Status jadwal ini sudah berubah menjadi ${rincian.status?.label || 'bukan Terjadwal'}, jadi tidak bisa diubah lagi.`;
+  }
+  return '';
+};
+
 /** Satu isian formulir (rancangan .fld). */
 const Isian = ({ label, untuk, children }) => (
   <Box sx={{ mb: '20px', minWidth: 0, borderRadius: '0px' }}>
@@ -102,11 +111,15 @@ KotakBentrok.propTypes = { merah: PropTypes.bool, kotakRef: PropTypes.object, ch
 // belakangan atau dicabut (murid tujuan yang menunggu pemeriksaan akses). `tahanMurid`: akses murid tujuan belum terbukti
 // lagi; identitas murid disembunyikan dan simpan ditahan, isian lain tetap. `bisaLihatSemua`: koordinator, sehingga
 // pemakaian ruang oleh guru BK lain ikut bisa diperiksa. `tahan` (mode Ubah): akses ke jadwalnya belum terbukti; node itu
-// menggantikan seluruh isi formulir dan simpan ditahan, sedangkan isian tetap tersimpan.
-const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid = false, bisaLihatSemua = false, onClose, onSuccess }) => {
+// menggantikan seluruh isi formulir dan simpan ditahan, sedangkan isian tetap tersimpan. `jadwal` hanya salinan awal untuk
+// draf; `terkini` (rincian terbaru yang terbukti) menentukan apakah masih boleh disimpan, dan `onLihatRincian` jalan kembalinya.
+const JadwalFormDialog = ({
+  jadwal, awal, peringatan, tahan = null, tahanMurid = false, bisaLihatSemua = false, terkini, onLihatRincian, onClose, onSuccess,
+}) => {
   const t = useToken();
   const queryClient = useQueryClient();
   const isBaru = !jadwal;
+  const terkunci = !isBaru && terkini ? sebabTerkunci(terkini) : '';
   // Hari ini menurut zona sekolah, bukan jam peramban: nilai awal dan batas bawah pemilih memakainya.
   const zonaSekolah = useSchoolTimezone();
   const hariIniYMD = hariIniDi(zonaSekolah);
@@ -176,14 +189,21 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid =
   const kotakBentrokRef = useRef(null);
   const rentang = (s) => `${jamTitik(s.jam_mulai)} – ${jamTitik(s.jam_selesai)}`;
 
+  // Menahan kiriman kedua selama yang pertama masih menunggu; tombol nonaktif baru berlaku sesudah render.
+  const sedangKirim = useRef(false);
+
   const mutation = useMutation(jagaMutasiSesi({
     mutationFn: async (payload) => {
       if (isBaru) return (await axiosInstance.post(`${BK_API}/jadwal`, payload)).data;
       // Server mengganti seluruh daftar murid tanpa memeriksa versinya, jadi daftarnya diambil ulang sekali sebelum
-      // PATCH supaya perubahan dari perangkat atau tab lain tidak tertimpa diam-diam.
+      // PATCH supaya perubahan dari perangkat atau tab lain tidak tertimpa diam-diam. Status dan hak ubah pada jawaban
+      // itu juga diperiksa, jadi jadwal yang sudah tidak bisa diubah tidak dikirim.
       const sah = rekamSesi();
-      const terbaru = (await axiosInstance.get(`${BK_API}/jadwal/${jadwal.id}`)).data?.data?.siswa;
+      const rincian = (await axiosInstance.get(`${BK_API}/jadwal/${jadwal.id}`)).data?.data;
+      const terbaru = rincian?.siswa;
       if (!Array.isArray(terbaru)) throw new Error('Daftar murid jadwal belum bisa diperiksa');
+      const sebab = sebabTerkunci(rincian);
+      if (sebab) throw Object.assign(new Error(sebab), { sebab });
       if (!muridSama(terbaru, dasar)) throw Object.assign(new Error('Daftar murid sudah diubah'), { daftarTerbaru: terbaru });
       if (!sah()) throw galatSesiBerganti();
       return (await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, payload)).data;
@@ -204,11 +224,14 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid =
         return;
       }
       // 409 bentrok / bukan lagi "Terjadwal": kalender di belakang dialog perlu disegarkan.
-      if (isKonflik(err) || aksesDitolak(err)) {
+      if (err.sebab || isKonflik(err) || aksesDitolak(err)) {
         queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
         queryClient.invalidateQueries({ queryKey: ['bk-jadwal-detail'] });
       }
-      setGalatKirim(pesanGalat(err, 'Jadwal gagal disimpan'));
+      setGalatKirim(err.sebab || pesanGalat(err, 'Jadwal gagal disimpan'));
+    },
+    onSettled: (_data, err) => {
+      if (err) sedangKirim.current = false;
     },
   }));
 
@@ -231,7 +254,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid =
   const akanKembali = berubah ? siswa.filter((s) => idDasar.has(s.id) && !idTerbaru.has(s.id)) : [];
 
   const handleSimpan = () => {
-    if (tahan || tahanMurid || keluar.perluSetuju || berubah) return undefined;
+    if (tahan || terkunci || tahanMurid || keluar.perluSetuju || berubah) return undefined;
     const salah = {};
     if (!siswa.length) salah.murid = 'Pilih minimal satu murid';
     if (form.topik.trim().length < 3) salah.topik = 'Topik minimal 3 karakter';
@@ -244,6 +267,8 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid =
     setGalatKirim('');
     if (Object.keys(salah).length) return undefined;
     if (bentrokSendiri.length) return kotakBentrokRef.current?.scrollIntoView({ block: 'nearest' });
+    if (sedangKirim.current) return undefined;
+    sedangKirim.current = true;
     return mutation.mutate({
       tanggal: tanggalYMD,
       jam_mulai: form.jam_mulai,
@@ -288,7 +313,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid =
           >
             Batal
           </Button>
-          <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || Boolean(tahan) || tahanMurid || keluar.perluSetuju || Boolean(berubah)}>
+          <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || Boolean(tahan) || Boolean(terkunci) || tahanMurid || keluar.perluSetuju || Boolean(berubah)}>
             {mutation.isPending ? 'Menyimpan...' : 'Simpan'}
           </Button>
         </>
@@ -413,7 +438,17 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahan = null, tahanMurid =
             <CustomOutlinedInput id="jd-f-catatan" value={form.catatan} onChange={(e) => set('catatan', e.target.value)} multiline minRows={2} fullWidth />
           </Isian>
 
-          {galatKirim && <Alert severity="error" sx={{ mb: '12px' }}>{galatKirim}</Alert>}
+          {galatKirim && !terkunci && <Alert severity="error" sx={{ mb: '12px' }}>{galatKirim}</Alert>}
+          {terkunci && (
+            <Alert severity="warning" sx={{ mb: '12px' }}>
+              <Box sx={{ borderRadius: '0px' }}><b>{terkunci}</b> Belum ada yang disimpan dari formulir ini.</Box>
+              {onLihatRincian && (
+                <Box sx={{ mt: '12px', borderRadius: '0px' }}>
+                  <TombolKecil onClick={onLihatRincian}>Lihat rincian jadwal</TombolKecil>
+                </Box>
+              )}
+            </Alert>
+          )}
           {berubah && (
             <Alert severity="warning" sx={{ mb: '12px' }}>
               <Box sx={{ borderRadius: '0px' }}>
@@ -452,6 +487,8 @@ JadwalFormDialog.propTypes = {
   tahan: PropTypes.node,
   tahanMurid: PropTypes.bool,
   bisaLihatSemua: PropTypes.bool,
+  terkini: PropTypes.object,
+  onLihatRincian: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
 };

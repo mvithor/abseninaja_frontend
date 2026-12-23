@@ -27,6 +27,7 @@ const CICI = { id: 'c', nama: 'Cici', kelas: { nama: 'X-2' } };
 const JADWAL = {
   id: 'j1', tanggal: '2999-12-01', jam_mulai: '09:00', jam_selesai: '09:45', topik: 'Topik lama',
   jenis_layanan: { kode: 'konseling_individu' }, lokasi: 'Ruang BK 1', siswa: [ANI, BUDI],
+  status: { kode: 'terjadwal', label: 'Terjadwal' }, bisa_ubah: true,
 };
 
 let diServer; // daftar murid di server saat ini
@@ -34,6 +35,7 @@ let panggilan;
 let kiriman; // payload PATCH atau POST
 let selesai;
 let jalan;
+let dibuang;
 
 beforeEach(() => {
   diServer = [ANI, BUDI];
@@ -46,9 +48,10 @@ beforeEach(() => {
     patch: async (url, isi) => { panggilan.push(`PATCH ${url}`); kiriman.push(isi); return { data: {} }; },
     post: async (url, isi) => { panggilan.push(`POST ${url}`); kiriman.push(isi); return { data: {} }; },
   };
+  dibuang = [];
   globalThis.__uji = {
     state: { user: { timezone_sekolah: 'Asia/Jakarta' } },
-    queryClient: { invalidateQueries() {} },
+    queryClient: { invalidateQueries: ({ queryKey }) => dibuang.push(queryKey[0]) },
     useQuery: () => ({ data: undefined }),
     useMutation: (opsi) => ({
       mutate: (isi) => { jalan = new MutationObserver(new QueryClient(), opsi).mutate(isi).catch(() => {}); },
@@ -58,11 +61,13 @@ beforeEach(() => {
 });
 
 const pasang = (props = { jadwal: JADWAL }) => {
-  const layar = renderDangkal(m.dialog.default, { ...props, onClose() {}, onSuccess: () => { selesai += 1; } });
+  const semua = { ...props, onClose() {}, onSuccess: () => { selesai += 1; } };
+  const layar = renderDangkal(m.dialog.default, semua);
   const elemen = (cocok) => cariSemua(layar.render(), cocok);
   const simpan = () => elemen((el) => el.props.variant === 'contained' && el.props.onClick)[0];
   const tombol = (teks) => elemen((el) => el.props.onClick && teksPohon(el) === teks)[0] ?? null;
   return {
+    setel: (lain) => layar.render({ ...semua, ...lain }),
     simpan,
     klikSimpan: async () => { simpan().props.onClick(); await jalan; },
     tombol,
@@ -168,5 +173,104 @@ describe('Ubah jadwal dengan daftar murid yang diubah di tempat lain', () => {
     h.topik().props.onChange({ target: { value: 'Topik baru' } });
     await h.klikSimpan();
     assert.deepEqual(panggilan, ['POST /api/v1/guru-bk/jadwal']);
+  });
+});
+
+const SELESAI = { ...JADWAL, status: { kode: 'selesai', label: 'Selesai' } };
+const galatKe = (status, msg) => async (url) => {
+  panggilan.push(`PATCH ${url}`);
+  throw Object.assign(new Error(msg), { response: { status, data: { msg } } });
+};
+
+describe('Ubah jadwal: kelayakan simpan mengikuti rincian terbaru', () => {
+  const TIDAK_LAYAK = {
+    'sudah selesai': [SELESAI, /berubah menjadi Selesai/],
+    'sudah dibatalkan': [{ ...JADWAL, status: { kode: 'dibatalkan', label: 'Dibatalkan' } }, /berubah menjadi Dibatalkan/],
+    'bukan milik akun ini lagi': [{ ...JADWAL, bisa_ubah: false }, /tidak lagi dapat diubah dari akun ini/],
+  };
+  for (const [nama, [terkini, pesan]] of Object.entries(TIDAK_LAYAK)) {
+    it(`rincian terbaru ${nama}: Simpan ditahan dengan sebab dan jalan kembali, draf tetap`, async () => {
+      let kembali = 0;
+      const h = pasang({ jadwal: JADWAL, terkini: JADWAL, onLihatRincian: () => { kembali += 1; } });
+      h.topik().props.onChange({ target: { value: 'Topik baru' } });
+      assert.equal(h.simpan().props.disabled, false);
+      h.setel({ terkini });
+      assert.equal(h.simpan().props.disabled, true);
+      assert.match(h.teks(), pesan);
+      assert.equal(h.topik().props.value, 'Topik baru');
+      h.simpan().props.onClick();
+      assert.deepEqual(panggilan, []);
+      h.tombol('Lihat rincian jadwal').props.onClick();
+      assert.equal(kembali, 1);
+      // Kembali "Terjadwal" di server: boleh disimpan lagi dengan draf yang sama.
+      h.setel({ terkini: JADWAL });
+      assert.equal(h.simpan().props.disabled, false);
+      assert.doesNotMatch(h.teks(), pesan);
+    });
+  }
+
+  it('pemeriksaan sebelum kirim menemukan status berubah: tanpa PATCH, sebab tampil, rincian dan daftar dimuat ulang', async () => {
+    globalThis.__klien.get = async (url) => { panggilan.push(`GET ${url}`); return { data: { data: SELESAI } }; };
+    const h = pasang({ jadwal: JADWAL, terkini: JADWAL });
+    await h.klikSimpan();
+    assert.deepEqual(panggilan, ['GET /api/v1/guru-bk/jadwal/j1']);
+    assert.match(h.teks(), /berubah menjadi Selesai/);
+    assert.deepEqual(dibuang, ['bk-jadwal', 'bk-jadwal-detail']);
+    assert.equal(selesai, 0);
+  });
+
+  it('PATCH 409 lalu rincian terbaru tiba: tidak bisa dikirim lagi', async () => {
+    globalThis.__klien.patch = galatKe(409, 'Hanya jadwal berstatus Terjadwal yang dapat diubah');
+    const h = pasang({ jadwal: JADWAL, terkini: JADWAL });
+    await h.klikSimpan();
+    assert.deepEqual(dibuang, ['bk-jadwal', 'bk-jadwal-detail']);
+    h.setel({ terkini: SELESAI });
+    assert.equal(h.simpan().props.disabled, true);
+    assert.match(h.teks(), /berubah menjadi Selesai/);
+    assert.doesNotMatch(h.teks(), /Hanya jadwal berstatus Terjadwal/);
+    h.simpan().props.onClick();
+    assert.deepEqual(panggilan, PATCH_J1);
+  });
+
+  it('409 bentrok pada jadwal yang masih Terjadwal: pesan server tampil dan boleh dicoba lagi', async () => {
+    globalThis.__klien.patch = galatKe(409, 'Bentrok dengan jadwal lain');
+    const h = pasang({ jadwal: JADWAL, terkini: JADWAL });
+    await h.klikSimpan();
+    assert.match(h.teks(), /Bentrok dengan jadwal lain/);
+    assert.equal(h.simpan().props.disabled, false);
+    await h.klikSimpan();
+    assert.deepEqual(panggilan, [...PATCH_J1, ...PATCH_J1]);
+  });
+});
+
+describe('Simpan jadwal: kirim ganda dalam satu putaran', () => {
+  const dua = async (h) => {
+    const { onClick } = h.simpan().props;
+    onClick();
+    onClick();
+    await jalan;
+  };
+
+  it('ubah: satu GET dan satu PATCH; sesudah berhasil tidak mengirim lagi', async () => {
+    const h = pasang();
+    await dua(h);
+    assert.deepEqual(panggilan, PATCH_J1);
+    h.simpan().props.onClick();
+    await jalan;
+    assert.deepEqual(panggilan, PATCH_J1);
+    assert.equal(selesai, 1);
+  });
+
+  it('jadwal baru: satu POST; sesudah gagal boleh mencoba lagi', async () => {
+    const post = globalThis.__klien.post;
+    globalThis.__klien.post = async (url) => { panggilan.push(`POST ${url}`); throw new Error('putus'); };
+    const h = pasang({ awal: { siswa: [ANI], tanggal: new Date(2999, 11, 1) } });
+    h.topik().props.onChange({ target: { value: 'Topik baru' } });
+    await dua(h);
+    assert.equal(panggilan.length, 1);
+    globalThis.__klien.post = post;
+    await h.klikSimpan();
+    assert.deepEqual(panggilan, ['POST /api/v1/guru-bk/jadwal', 'POST /api/v1/guru-bk/jadwal']);
+    assert.equal(selesai, 1);
   });
 });
