@@ -116,6 +116,38 @@ describe('TabelPemetaan', () => {
   };
   const tombolMuat = (pohon) => cariSemua(pohon, (e) => e.props.onClick === kosong && /murid/i.test(teksPohon(e)))[0];
 
+  const bagianTabel = () => {
+    const pohon = gambar({ siswaList: [{ id: 'm-1', nama: 'Dimas', perhatian: [] }], tampil: 1 });
+    const sx = cariSemua(pohon, (e) => e.props.component === 'table')[0].props.sx;
+    const pembungkus = cariSemua(pohon, (e) => e.props.sx?.overflowX === 'auto')[0];
+    return { sx, pembungkus };
+  };
+
+  // Di sx MUI, `width: 1` berarti 100%: teks tersembunyi selebar pembungkus ini dulu melebarkan area geser.
+  it('teks tersembunyi kepala tabel berukuran 1px, bukan 100%', () => {
+    const vh = bagianTabel().sx['& .vh'];
+    assert.equal(vh.position, 'absolute');
+    assert.deepEqual([vh.width, vh.height], ['1px', '1px']);
+  });
+
+  it('kolom nama menempel di atas 720px saja, dan tarikan berlebih tidak diteruskan ke halaman', () => {
+    const { sx, pembungkus } = bagianTabel();
+    const lebar = sx['@media (min-width:721px)'];
+    assert.deepEqual(lebar['& thead th:first-of-type, & tbody td:first-of-type'], { position: 'sticky', left: 0, zIndex: 1 });
+    assert.ok(lebar['& tbody td:first-of-type'].background, 'latar kolom menempel harus pekat');
+    assert.doesNotMatch(JSON.stringify(sx['@media (max-width:720px)']), /sticky/);
+    assert.equal(pembungkus.props.sx.overscrollBehaviorX, 'none');
+  });
+
+  it('garis pemisah kolom nama hanya selagi tabel tergeser', () => {
+    const { pembungkus } = bagianTabel();
+    const tanda = [];
+    const geser = (scrollLeft) => pembungkus.props.onScroll({ currentTarget: { scrollLeft, toggleAttribute: (...a) => tanda.push(a) } });
+    geser(40);
+    geser(0);
+    assert.deepEqual(tanda, [['data-geser', true], ['data-geser', false]]);
+  });
+
   it('tombol muat lanjut terkunci dan menyebut statusnya', () => {
     assert.equal(tombolMuat(gambar({})).props.disabled, undefined);
     const sibuk = tombolMuat(gambar({ memuatLagi: true }));
