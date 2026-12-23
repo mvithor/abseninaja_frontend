@@ -13,6 +13,7 @@ import { getUserPortals } from 'src/portals/registry';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
 import { hanyaBerhalaman } from 'src/apps/kepala-sekolah/menuKepsek';
+import { ikonPresensi } from '../guru-sekolah/menuGuru.js';
 import { susunMenuBk } from './menuBk.js';
 
 const BK = 'guru-bk';
@@ -32,5 +33,5 @@ export default function useMenuBk() {
     bolehLad: boleh && aktif, adaPortalLad: portal.some((p) => p.key === 'guru-lad'),
   });
 
-  return [...susunMenuBk(susun(BK)), ...hanyaBerhalaman(denganLad)];
+  return [...susunMenuBk(susun(BK)), ...ikonPresensi(hanyaBerhalaman(denganLad))];
 }

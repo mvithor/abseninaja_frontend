@@ -69,7 +69,7 @@ describe('pemanggil otomatis di tata letak', () => {
     // Kepala sekolah memakai kerangka yang sama lewat satu pembungkus, dan setiap sumber data adminnya diganti.
     assert.deepEqual(pengimpor('KerangkaAdmin'), [
       'src/layouts/full/FullLayout.jsx', 'src/layouts/guru-bk/KerangkaBk.jsx', 'src/layouts/guru-sekolah/KerangkaGuru.jsx',
-      'src/layouts/guru-sekolah/KerangkaPresensi.jsx', 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx',
+      'src/layouts/guru-sekolah/KerangkaPegawai.jsx', 'src/layouts/guru-sekolah/KerangkaPresensi.jsx', 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx',
       'src/layouts/waka-kurikulum/KerangkaWaka.jsx', 'src/layouts/wali/LayoutWali.jsx',
     ]);
     // Waka: menu dan lencana sendiri, tanpa pencarian, sehingga sumber pencarian admin tidak pernah terpasang.
@@ -92,6 +92,8 @@ describe('pemanggil otomatis di tata letak', () => {
       const portal = tanpaKomentar(baca(berkas));
       for (const hook of ['useMenu', 'useHitungan', 'useSumber']) assert.match(portal, new RegExp(`\\b${hook}:`), `${berkas} ${hook}`);
     }
+    assert.match(tanpaKomentar(baca('src/layouts/guru-sekolah/portalPegawai.js')), /\.\.\.PORTAL_PRESENSI_SAJA, useMenu: useMenuPegawai/);
+    assert.match(tanpaKomentar(baca('src/layouts/guru-sekolah/useMenuPegawai.js')), /!sesiPresensiSaja\(user\.accessToken\)/);
     const tata = tanpaKomentar(baca('src/layouts/full/FullLayout.jsx'));
     assert.match(tata, /if \(kerangka === 'admin'\) return <KerangkaAdmin /);
     assert.match(tanpaKomentar(baca('src/layouts/full/pilihKerangka.js')), /if \(pakaiKerangkaAdmin\(jalur, user\?\.role\)\) return 'admin';/);
@@ -133,7 +135,6 @@ describe('pemanggil otomatis di tata letak', () => {
 
   it('rute portal presensi tidak memuat panggilan di luar /presensi-pegawai pada layar pegawai', () => {
     for (const rel of [
-      'src/views/apps/presensi-pegawai/WadahPresensi.jsx',
       'src/views/apps/presensi-pegawai/PresensiGuru.jsx', 'src/views/apps/presensi-pegawai/UnduhPresensi.jsx',
     ]) {
       const sumber = tanpaKomentar(baca(rel));

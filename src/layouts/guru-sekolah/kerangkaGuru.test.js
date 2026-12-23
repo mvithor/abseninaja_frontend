@@ -104,7 +104,7 @@ describe('penentuan kerangka', () => {
     it('akun tanpa portal guru, kepala sekolah, dan peran lain tetap di kerangka semula', () => {
       const kasus = [
         [akun(['waka_kurikulum']), GURU, 'SidebarLama'],
-        [akun(['guru_bk', 'presensi_pegawai']), PRESENSI, 'SidebarLama'],
+        [akun(['guru_bk', 'presensi_pegawai']), PRESENSI, 'KerangkaBk'],
         [akun(['guru_lad']), LAD, 'SidebarLama'],
         [akun(['guru_bk']), '/dashboard/guru-bk', 'KerangkaBk'],
         [akun(['guru_mapel']), '/akun/ganti-password', 'SidebarLama'],

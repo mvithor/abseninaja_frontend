@@ -194,7 +194,7 @@ describe('rute Unduh', () => {
     const router = readFileSync('src/routes/Router.jsx', 'utf8');
     const awal = router.indexOf('requirePortal="presensi-pegawai"');
     const blok = router.slice(awal, router.indexOf(']', awal));
-    assert.match(blok, /path: 'riwayat'[\s\S]*path: 'unduh', element: <WadahPresensi><UnduhPresensi \/><\/WadahPresensi>/);
+    assert.match(blok, /path: 'riwayat'[\s\S]*path: 'unduh', element: <UnduhPresensi \/>/);
   });
 });
 

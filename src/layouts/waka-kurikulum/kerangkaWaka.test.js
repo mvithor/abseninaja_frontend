@@ -83,7 +83,7 @@ describe('penentuan kerangka Waka', () => {
 
     it('akun tanpa persona Waka dan halaman di luar portal Waka tidak berubah', () => {
       assert.deepEqual(terpasang(akun(['guru_mapel']), AKAR), ['SidebarLama', 'HeaderLama']);
-      assert.deepEqual(terpasang(akun(['waka_kurikulum']), '/dashboard/presensi-pegawai'), ['SidebarLama', 'HeaderLama']);
+      assert.deepEqual(terpasang(akun(['waka_kurikulum']), '/dashboard/presensi-pegawai'), ['KerangkaWaka']);
       assert.deepEqual(terpasang(akun(['waka_kurikulum', 'guru_mapel']), '/dashboard/guru-sekolah'), ['KerangkaGuru']);
       assert.deepEqual(terpasang(akun(['waka_kurikulum', 'kepala_sekolah']), '/dashboard/kepala-sekolah'), ['KerangkaKepsek']);
     });

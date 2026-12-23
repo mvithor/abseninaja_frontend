@@ -16,8 +16,10 @@ const akun = (...kode) => ({
 const KHUSUS = akun('presensi_pegawai');
 const GURU = akun('guru_mapel', 'presensi_pegawai');
 const ARSIP = akun('guru_arsip', 'presensi_pegawai');
-// Kerangka lama: BK tanpa portal guru.
+// Halaman presensi tanpa portal guru dan kepala sekolah: kerangka BK, Waka, dan pegawai.
 const BK = akun('guru_bk', 'presensi_pegawai');
+const WAKA = akun('waka_kurikulum', 'presensi_pegawai');
+const KAJUR = akun('kepala_jurusan', 'presensi_pegawai');
 const KEPSEK = akun('kepala_sekolah', 'presensi_pegawai');
 const KEPSEK_GURU = akun('kepala_sekolah', 'guru_mapel', 'presensi_pegawai');
 const kosong = (nama) => `export default function ${nama}() { return null; }`;
@@ -69,11 +71,18 @@ describe('persona berubah selagi halaman presensi terbuka', () => {
     ['khusus presensi menjadi kepala sekolah', KHUSUS, KEPSEK], ['kepala sekolah mendapat persona guru', KEPSEK, KEPSEK_GURU],
     ['kepala sekolah kehilangan persona guru', KEPSEK_GURU, KEPSEK], ['BK menjadi kepala sekolah', BK, KEPSEK],
     ['kepala sekolah menjadi BK', KEPSEK, BK],
+    ['BK mendapat persona Waka', BK, WAKA], ['Waka menjadi BK', WAKA, BK], ['BK menjadi kepala jurusan', BK, KAJUR],
+    ['kepala jurusan menjadi khusus presensi', KAJUR, KHUSUS], ['khusus presensi menjadi kepala jurusan', KHUSUS, KAJUR],
+    ['kepala jurusan mendapat persona guru', KAJUR, akun('kepala_jurusan', 'guru_mapel', 'presensi_pegawai')],
   ]) {
     it(`${nama}: kerangka dipasang ulang tanpa galat urutan hook`, async (t) => {
       const galat = [];
       t.mock.method(console, 'error', (...isi) => galat.push(isi.join(' ')));
-      const uji = { state: { user: dari, customizer: {} }, location: { pathname: PRESENSI }, hookGuru: 0 };
+      const uji = {
+        state: { user: dari, customizer: {} }, location: { pathname: PRESENSI }, hookGuru: 0,
+        // Menu Waka menanyakan dukungan server lewat useQueries.
+        useQuery: () => ({ data: undefined }),
+      };
       globalThis.__uji = uji;
       const wadah = {
         nodeType: 1, nodeName: 'DIV', tagName: 'DIV', ownerDocument: globalThis.document, textContent: '',
@@ -82,8 +91,8 @@ describe('persona berubah selagi halaman presensi terbuka', () => {
       const akar = createRoot(wadah, { onUncaughtError: (e) => galat.push(String(e)) });
       await React.act(async () => akar.render(React.createElement(FullLayout)));
       const sebelum = uji.hookGuru;
-      // Hanya menu kerangka guru dan kepala sekolah yang memakai hook tiruan ini.
-      const berhook = (user) => [GURU, ARSIP, KEPSEK, KEPSEK_GURU].includes(user);
+      // Semua menu kecuali milik akun khusus presensi memakai hook tiruan ini.
+      const berhook = (user) => user !== KHUSUS;
       assert.equal(sebelum > 0, berhook(dari), 'kontrol positif: menu awal');
       uji.state = { ...uji.state, user: ke };
       await React.act(async () => akar.render(React.createElement(FullLayout)));

@@ -1,6 +1,6 @@
 // Pengaturan KerangkaAdmin untuk portal Waka Kurikulum. Sumber data admin tidak boleh dipanggil dari portal ini. Nilainya
 // tetap, karena hook di dalamnya dipanggil langsung.
-import { AKAR_WAKA, pakaiIsiDesainWaka } from '../../theme/admin/rute.js';
+import { AKAR_WAKA, pakaiIsiDesainPresensi, pakaiIsiDesainWaka } from '../../theme/admin/rute.js';
 import { MEDIA } from '../../theme/admin/token.js';
 import useHitunganWaka from './useHitunganWaka.js';
 import useMenuWaka from './useMenuWaka.js';
@@ -34,4 +34,9 @@ export const PORTAL_KERANGKA_WAKA = Object.freeze({
   tanpaCari: true,
   gayaBilah,
   tanpaJejak: true,
+});
+
+/** Presensi dan Unduh di kerangka Waka: menu dan bilah tetap; latar, jarak, dan tema isinya sama dengan di kerangka guru. */
+export const PORTAL_WAKA_PRESENSI = Object.freeze({
+  ...PORTAL_KERANGKA_WAKA, isiDesain: pakaiIsiDesainPresensi, jarakDesain: undefined,
 });
