@@ -182,8 +182,6 @@
 .da .daaksi p{display:none}
 .da .dant .MuiAlert-action{width:100%}
 .da .dant .MuiAlert-action>button{width:100%}
-/* Kerangka memberi ruang bawah untuk bilah Simpan lama; bilah yang menempel tidak memerlukannya. */
-.da.isian{margin-bottom:calc(-88px - env(safe-area-inset-bottom))}
 }
 @media (max-width:420px){
 .da .daop.n2{grid-template-columns:minmax(0,1fr)}
