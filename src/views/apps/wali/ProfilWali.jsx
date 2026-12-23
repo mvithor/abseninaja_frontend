@@ -11,6 +11,7 @@ import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { pesanMobile, validasiFoto } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useAkunWali, useNamaAnakBeranda, useStatusBeranda, useUbahProfil } from 'src/components/wali-mobile/useMobileWali';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
 import { HURUF_ISI, HURUF_JUDUL, warnaDesain } from 'src/apps/wali/pantau/warna';
 import { adaPilihAnak, panggilanAnak, sapaan, susunAnak } from 'src/apps/wali/dasbor/dataBeranda';
@@ -66,11 +67,14 @@ const KartuIdentitas = ({ akun, utama, onSelesai }) => {
     if (mengirim.current) return;
     mengirim.current = true;
     setGalat('');
+    const masihSah = rekamSesi();
     try {
       const res = await ubah.mutateAsync(susunKiriman({}, [], foto));
+      if (!masihSah()) return;
       batal();
       onSelesai(res?.msg || 'Profil berhasil diperbarui.');
     } catch (err) {
+      if (!masihSah()) return;
       setGalat(err?.response?.status === 413 ? 'Ukuran foto terlalu besar. Maksimal 1 MB.' : pesanMobile(err, 'Foto gagal disimpan.'));
     } finally {
       mengirim.current = false;

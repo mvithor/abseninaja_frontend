@@ -54,13 +54,15 @@ const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) =>
     try {
       res = await ubah.mutateAsync(susunKiriman(isi, kunci));
     } catch (err) {
-      setGalatServer(pesanMobile(err, 'Profil gagal disimpan.'));
+      if (masihSah()) setGalatServer(pesanMobile(err, 'Profil gagal disimpan.'));
       return;
     }
+    if (!masihSah()) return;
     const kontak = disalin(isi, kunci);
     const tujuan = salinKe && sama && kontak.length && res?.data?.siswa_id ? anakLain(daftar, res.data.siswa_id) : [];
     if (tujuan.length) {
       const gagal = await salin.mutateAsync({ tujuan, kiriman: susunKiriman(isi, kontak), masihSah });
+      if (!masihSah()) return;
       if (gagal.length) {
         onSelesai(`Profil tersimpan, tetapi data untuk ${gagal.join(' dan ')} belum ikut berubah. Coba simpan lagi nanti.`);
         return;

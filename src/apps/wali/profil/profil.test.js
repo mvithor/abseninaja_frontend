@@ -10,6 +10,7 @@ before(async () => {
     data: 'src/apps/wali/profil/dataProfil.js',
     form: 'src/apps/wali/profil/FormDiri.jsx',
     halaman: 'src/views/apps/wali/ProfilWali.jsx',
+    sesi: 'src/utils/cacheSesi.js',
   }, {
     tiruan: {
       'wali-mobile/sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif', userId: 'u1' });",
@@ -20,6 +21,7 @@ before(async () => {
         export const useUbahProfil = () => ({ isPending: false, mutateAsync: async (fd) => {
           await globalThis.__uji.tahan;
           globalThis.__uji.kirim.push({ ke: null, isi: Object.fromEntries(fd) });
+          if (globalThis.__uji.galatUbah) throw new Error('gagal');
           return { msg: 'Tersimpan', data: { siswa_id: 's1' } };
         } });`,
       'wali-mobile/apiMobile$|^\\./apiMobile$': 'export default { put: (...a) => globalThis.__uji.put(...a) }; export const masukMobile = async () => {};',
@@ -68,6 +70,7 @@ describe('FormDiri', () => {
     kirim: [],
     salinGagal: false,
     tahan: undefined,
+    galatUbah: false,
     batal: [],
     queryClient: { invalidateQueries: (q) => globalThis.__uji.batal.push(q.queryKey.join('/')) },
     // useMutation tiruan: menjalankan mutationFn lalu onSettled sekali, seperti TanStack.
@@ -156,6 +159,41 @@ describe('FormDiri', () => {
     assert.deepEqual(globalThis.__uji.kirim.map((k) => k.ke), [null, null]);
   });
 
+  // Menyimpan sementara sesi berganti di tengah permintaan pertama.
+  const simpanLaluGantiSesi = async (f) => {
+    let lepas;
+    globalThis.__uji.tahan = new Promise((r) => { lepas = r; });
+    const janji = f.simpan();
+    m.sesi.naikkanGenerasiSesi();
+    lepas();
+    await janji;
+  };
+
+  it('akun berganti selagi menyimpan: tidak ada salinan, pembatalan cache, atau pesan untuk sesi baru', async () => {
+    const f = buka();
+    f.isi('pf-alamat', 'Jalan Kenanga');
+    await simpanLaluGantiSesi(f);
+    assert.deepEqual(globalThis.__uji.kirim.map((k) => k.ke), [null]);
+    assert.deepEqual(globalThis.__uji.batal, []);
+    assert.deepEqual(f.hasil, []);
+  });
+
+  it('akun berganti sebelum galat simpan datang: galatnya tidak ditampilkan', async () => {
+    globalThis.__uji.galatUbah = true;
+    const f = buka();
+    f.isi('pf-alamat', 'Jalan Kenanga');
+    await simpanLaluGantiSesi(f);
+    assert.equal(satu(f.r.render(), 'Alert').length, 0);
+  });
+
+  it('akun berganti selagi menyalin: tidak ada pesan selesai', async () => {
+    const f = buka();
+    globalThis.__uji.put = async () => { m.sesi.naikkanGenerasiSesi(); return { data: {} }; };
+    f.isi('pf-alamat', 'Jalan Kenanga');
+    await f.simpan();
+    assert.deepEqual(f.hasil, []);
+  });
+
   it('penyalinan gagal dikatakan terus terang', async () => {
     globalThis.__uji.salinGagal = true;
     const f = buka();
@@ -166,23 +204,44 @@ describe('FormDiri', () => {
 });
 
 describe('foto profil', () => {
-  it('"Pakai foto" yang ditekan dua kali hanya mengirim sekali', async () => {
+  // Kartu identitas dengan foto terpilih; unggahan ditahan sampai `lepas` dipanggil.
+  const pilihFoto = (onSelesai) => {
     let lepas;
     Object.assign(globalThis.__uji, {
       kirim: [],
+      galatUbah: false,
       tahan: new Promise((r) => { lepas = r; }),
       akun: { data: { data: [akun] }, isPending: false, isError: false },
       anak: { data: { data: [], meta: {} } },
     });
     const isi = satu(renderDangkal(m.halaman.default).render(), 'KeadaanPantau')[0].props.children({ data: [akun] });
     const kartu = satu(isi, 'KartuIdentitas')[0];
-    const r = renderDangkal(kartu.type, kartu.props);
+    const r = renderDangkal(kartu.type, onSelesai ? { ...kartu.props, onSelesai } : kartu.props);
     cariSemua(r.render(), (el) => el.props?.type === 'file')[0].props.onChange({ target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] } });
     const pakai = cariSemua(r.render(), (el) => el.props?.children === 'Pakai foto')[0].props.onClick;
+    return { r, pakai, lepas };
+  };
+
+  it('"Pakai foto" yang ditekan dua kali hanya mengirim sekali', async () => {
+    const { pakai, lepas } = pilihFoto();
     const dua = [pakai(), pakai()];
     lepas();
     await Promise.all(dua);
     assert.equal(globalThis.__uji.kirim.length, 1);
+  });
+
+  it('akun berganti selagi mengunggah: tidak ada pesan selesai atau galat untuk sesi baru', async () => {
+    for (const galatUbah of [false, true]) {
+      const pesan = [];
+      const { r, pakai, lepas } = pilihFoto((t) => pesan.push(t));
+      globalThis.__uji.galatUbah = galatUbah;
+      const janji = pakai();
+      m.sesi.naikkanGenerasiSesi();
+      lepas();
+      await janji;
+      assert.deepEqual(pesan, []);
+      assert.equal(cariSemua(r.render(), (el) => el.props?.role === 'alert').length, 0);
+    }
   });
 });
 
