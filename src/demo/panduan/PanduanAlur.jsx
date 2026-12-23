@@ -1,5 +1,5 @@
 // Panel "Panduan alur" web demo: cerita sekolah dari ujung ke ujung, per peran.
-// Tombolnya berada di aliran halaman (bukan melayang), jadi tidak menutupi kendali atau spanduk di lebar apa pun; ditaruh
+// Tombolnya berada di aliran halaman (bukan melayang), jadi tidak menutupi kendali di lebar apa pun; ditaruh
 // di kanan supaya tidak tertutup sidebar tetap. Daftarnya laci modal: fokus dikurung, Esc menutup, fokus kembali ke tombol.
 // Komponen dipasang di luar <App />, jadi tema desain (terang) dirakit sendiri.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';

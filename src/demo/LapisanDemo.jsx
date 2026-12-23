@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PanduanDemo from './PanduanDemo.jsx';
-import SpandukDemo, { PesanDemo } from './SpandukDemo.jsx';
+import { PesanDemo } from './PesanDemo.jsx';
 import { pasangBukaDiSini } from './bukaDiSini.js';
 import { dengarkan } from './pemberitahuan.js';
 import { useLebarSidebar } from './lebarSidebar.js';
@@ -22,7 +22,6 @@ export default function LapisanDemo() {
   return (
     <>
       <div style={{ marginLeft: lebarSidebar }}>
-        <SpandukDemo />
         <PanduanDemo />
       </div>
       {pesan && <PesanDemo teks={pesan.teks} />}

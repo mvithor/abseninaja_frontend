@@ -1,5 +1,5 @@
-// Sidebar portal berposisi tetap sampai tepi atas layar, sehingga menutupi sisi kiri pita demo dan bilah Panduan alur
-// (keduanya ada di atas aplikasi). Lebarnya diukur, lalu kedua elemen itu digeser sebanyak itu.
+// Sidebar portal berposisi tetap sampai tepi atas layar, sehingga menutupi sisi kiri bilah Panduan alur (ada di atas
+// aplikasi). Lebarnya diukur, lalu bilah itu digeser sebanyak itu.
 import { useEffect, useState } from 'react';
 
 const SIDEBAR = '.MuiDrawer-docked .MuiDrawer-paper';

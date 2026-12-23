@@ -6,9 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { PESAN_TIDAK_DIBUKA } from './bukaDiSini.js';
 import { PENANDA_DEMO } from './penjaga.js';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
+// Teks tampilan demo: harus hilang di build biasa dan (kontrol positif) ditemukan di build demo.
+const TEKS_DEMO = ['Masuk sebagai', PESAN_TIDAK_DIBUKA];
 
 const bundel = async (demo) => {
   const hasil = await build({
@@ -43,14 +46,14 @@ describe('build biasa bebas demo', () => {
     const { dariDemo, teks } = await bundel(false);
     assert.deepEqual(dariDemo, []);
     assert.ok(!teks.includes(PENANDA_DEMO));
-    assert.ok(!teks.includes('Masuk sebagai'));
-    assert.ok(!teks.includes('DEMO, data contoh'));
+    for (const penanda of TEKS_DEMO) assert.ok(!teks.includes(penanda), penanda);
   });
 
   it('dengan VITE_DEMO=1 penjaga ini memang melihat modul demo', async () => {
     const { dariDemo, teks } = await bundel(true);
     assert.ok(dariDemo.length > 5);
     assert.ok(teks.includes(PENANDA_DEMO));
+    for (const penanda of TEKS_DEMO) assert.ok(teks.includes(penanda), penanda);
   });
 
   it('awal.js adalah impor pertama di index.jsx', () => {
