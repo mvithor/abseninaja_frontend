@@ -186,7 +186,7 @@ const DaftarPelajaran = ({ anak, pilih, hariIni, history, jadwal }) => {
       </p>
     );
   }
-  if (history.data?.siswa && history.data.siswa.id !== anak.id) {
+  if (history.data && history.data.siswa?.id !== anak.id) {
     return <p className="catatan">{`Rincian per mata pelajaran untuk ${anak.panggil} belum bisa ditampilkan.`}</p>;
   }
   const butir = mapelTanggal(history.data, pilih);

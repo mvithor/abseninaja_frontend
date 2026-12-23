@@ -19,6 +19,9 @@ export const fiturJadwal = (respons) => {
   return { ujian: fitur.includes(FITUR_UJIAN), piket: fitur.includes(FITUR_PIKET) };
 };
 
+/** Jawaban harus menyebut anak itu; gema `siswa_id`, bila ada, juga harus cocok. */
+const milikAnak = (respons, siswaId) => respons?.siswa?.id === siswaId && (!respons.siswa_id || respons.siswa_id === siswaId);
+
 // ─── Ujian ───────────────────────────────────────────────────────────────────
 
 const JENIS = Object.freeze({ ASESMEN_HARIAN: 'Asesmen harian', ASESMEN_SUMATIF: 'Asesmen sumatif', UJIAN_AKHIR: 'Ujian akhir' });
@@ -53,7 +56,7 @@ const bentukUjian = (u) => {
  * menyebut anak itu, supaya data anak lain tidak pernah tampil.
  */
 export const ujianAnak = (respons, siswaId, hariIni) => {
-  if (respons?.siswa?.id !== siswaId) return null;
+  if (!milikAnak(respons, siswaId)) return null;
   const semua = daftar(respons.ujian).map(bentukUjian).filter(Boolean);
   return {
     akan: semua.filter((u) => u.selesai >= hariIni).sort((a, b) => a.mulai.localeCompare(b.mulai)),
@@ -109,7 +112,7 @@ const namaBaku = (nama) => {
  * `terdaftar`: anak punya hari piket; `takLengkap`: ada hari piket anak yang tanggalnya tidak bisa dihitung.
  */
 export const piketAnak = (piket, siswaId, hariIni) => {
-  if (piket?.siswa?.id !== siswaId) return null;
+  if (!milikAnak(piket, siswaId)) return null;
   const milik = new Set(daftar(piket.hari_anak).map(Number));
   const rota = daftar(piket.per_hari)
     .map((h) => ({

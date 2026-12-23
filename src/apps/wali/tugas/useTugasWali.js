@@ -9,16 +9,23 @@ import { BATAS_DAFTAR } from './dataTugas';
 
 const RUTE = `${MOBILE_API}/tugas-mapel-anak`;
 const SEGAR = 60_000;
+const PESAN_BUKAN_ANAK = 'Data tugas bukan milik anak yang dipilih.';
 const retry = (n, err) => n < 2 && !err?.response?.status?.toString().startsWith('4') && jenisGalatMobile(err) === 'lainnya';
 
 /** Jawaban untuk anak lain tidak pernah ditampilkan: server yang bisa memilih anak selalu menggemakan `siswa_id`. */
 const untukAnak = (respons, siswaId) => {
-  if (siswaId && respons?.siswa_id && respons.siswa_id !== siswaId) throw new Error('Data tugas bukan milik anak yang dipilih.');
+  if (siswaId && respons?.siswa_id !== siswaId) throw new Error(PESAN_BUKAN_ANAK);
   return respons;
 };
 
+/** Cache daftar juga diisi Beranda: diperiksa lagi saat dibaca, sebelum ditampilkan sebagai milik anak itu. */
+const periksa = (q, siswaId) => (siswaId && q.data && q.data.siswa_id !== siswaId
+  ? { ...q, data: undefined, isPending: false, isError: true, error: new Error(PESAN_BUKAN_ANAK) }
+  : q);
+
 const ambil = (path, params, siswaId) => () => axiosMobile
-  .get(path, { params, headers: TAJUK_PILIH_ANAK })
+  // Penanda pilih anak hanya menyertai `siswa_id`.
+  .get(path, { params, headers: siswaId ? TAJUK_PILIH_ANAK : undefined })
   .then((r) => untukAnak(r.data, siswaId));
 
 /**
@@ -36,7 +43,7 @@ export const useDaftarDasar = ({ ids, fitur, siap }) => {
       retry,
     })),
   });
-  return Object.fromEntries(ids.map((id, i) => [id, hasil[i]]));
+  return Object.fromEntries(ids.map((id, i) => [id, periksa(hasil[i], fitur ? id : null)]));
 };
 
 /** Daftar dengan saringan server (mata pelajaran, status, halaman). */

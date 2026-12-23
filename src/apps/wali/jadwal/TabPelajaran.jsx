@@ -22,7 +22,7 @@ const susunHari = ({ pekan, anakId, hariIni, entri, tanggal, kueri }) => pekan.h
   const q = kueri[tanggal.indexOf(h.iso)];
   if (!q || q.isPending) return { ...h, pelajaran: [], memuat: true };
   if (q.isError) return { ...h, pelajaran: [], galat: q.error };
-  if (q.data?.siswa && q.data.siswa.id !== anakId) return { ...h, pelajaran: [], lain: true };
+  if (q.data && q.data.siswa?.id !== anakId) return { ...h, pelajaran: [], lain: true };
   return { ...h, pelajaran: pelajaranTanggal(q.data), tipeHari: q.data?.tipeHari };
 });
 

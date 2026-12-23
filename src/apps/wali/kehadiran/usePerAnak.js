@@ -10,7 +10,11 @@ import { useNamaAnakBeranda, useStatusBeranda } from 'src/components/wali-mobile
 import { bolehUlang } from 'src/components/wali-data/waliConfig';
 import { daftarAnak } from './dataKehadiran';
 
-const ambil = (rute, params) => axiosMobile.get(`${MOBILE_API}${rute}`, { params, headers: TAJUK_PILIH_ANAK }).then((r) => r.data);
+// Gema `siswa_id` yang menyebut anak lain selalu ditolak; server lama tidak mengirimnya dan diperiksa pemanggil lewat `siswa`.
+const ambil = (rute, params) => axiosMobile.get(`${MOBILE_API}${rute}`, { params, headers: TAJUK_PILIH_ANAK }).then((r) => {
+  if (r.data?.siswa_id && r.data.siswa_id !== params.siswa_id) throw new Error('Data bukan milik anak yang dipilih.');
+  return r.data;
+});
 
 /**
  * Daftar anak (semua sekolah) beserta kelas dan status hari ini, dan anak terpilih di `?anak=` (bertahan saat muat ulang);

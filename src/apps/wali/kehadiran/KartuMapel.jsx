@@ -7,7 +7,7 @@ import { PENJELASAN } from './penjelasan';
 
 const Daftar = ({ data, anak }) => {
   // Server yang belum mendukung pilih anak menjawab data anak pertama: jangan tampilkan sebagai milik anak ini.
-  if (data?.siswa && data.siswa.id !== anak.id) {
+  if (data && data.siswa?.id !== anak.id) {
     return <p className="catatan">{`Rincian per mata pelajaran untuk ${anak.panggil} belum bisa ditampilkan.`}</p>;
   }
   const mapel = ringkasMapel(data);

@@ -5,7 +5,11 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 
 const ambil = (path, siswaId, params) => axiosMobile
   .get(`${MOBILE_API}${path}`, siswaId ? { headers: TAJUK_PILIH_ANAK, params: { ...params, siswa_id: siswaId } } : { params })
-  .then((r) => r.data);
+  .then((r) => {
+    // `siswa_id` hanya dikirim ke server yang menggemakannya; jawaban tanpa gema yang cocok tidak dipakai.
+    if (siswaId && r.data?.siswa_id !== siswaId) throw new Error('Data bukan milik anak yang dipilih.');
+    return r.data;
+  });
 
 export const JENIS_DIREKTORI = ['guru', 'wali-kelas', 'staff', 'struktural'];
 
