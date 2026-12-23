@@ -10,6 +10,7 @@ import {
   keMenit,
   keYMD,
   labelPeriode,
+  lajurSesi,
   posisiSesi,
   rentangTampilan,
   sudahLewat,
@@ -98,4 +99,16 @@ test('sesi terlambat: masih terjadwal dan waktunya sudah lewat', () => {
   // Sudah selesai atau dibatalkan tidak dihitung terlambat.
   assert.equal(sudahLewat(sesi('2026-12-14', '10:45', 'selesai'), '2026-12-15', 600), false);
   assert.equal(sudahLewat(sesi('2026-12-14', '10:45', 'dibatalkan'), '2026-12-15', 600), false);
+});
+
+test('lajur sesi: jam sama atau tumpang tindih sebagian dibagi lajur, sesi berurutan tidak', () => {
+  const s = (id, jam_mulai, jam_selesai) => ({ id, jam_mulai, jam_selesai });
+  const lajur = (daftar) => daftar.map((j) => Object.values(lajurSesi(daftar).get(j.id)).join('/'));
+  assert.deepEqual(lajur([s(1, '09:00', '09:45'), s(2, '09:00', '09:45')]), ['0/2', '1/2']);
+  assert.deepEqual(lajur([s(1, '09:00', '09:45'), s(2, '09:30', '10:15')]), ['0/2', '1/2']);
+  assert.deepEqual(lajur([s(1, '09:00', '09:10'), s(2, '09:10', '09:55'), s(3, '09:55', '10:40')]), ['0/2', '1/2', '0/1'], 'kotak minimum 22px ikut dihitung');
+  assert.deepEqual(lajur([s(1, '09:00', '09:45'), s(2, '09:45', '10:30')]), ['0/1', '0/1']);
+  // Lajur yang sudah kosong dipakai lagi; satu rangkaian berbagi jumlah lajur yang sama.
+  assert.deepEqual(lajur([s(1, '09:00', '11:00'), s(2, '09:00', '09:45'), s(3, '10:00', '10:45')]), ['0/2', '1/2', '1/2']);
+  assert.equal(lajurSesi([s(1, '19:00', '20:00')]).size, 0);
 });

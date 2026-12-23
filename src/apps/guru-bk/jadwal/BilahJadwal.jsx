@@ -89,7 +89,7 @@ const BilahJadwal = ({
                 key={s.kode}
                 onClick={() => onStatus(aktif ? "" : s.kode)}
                 aria-pressed={aktif}
-                aria-label={`${s.label}: ${hitungStatus[s.kode] || 0} sesi. ${aktif ? "Hapus saringan" : "Saring"}`}
+                aria-label={`${s.label}${hitungStatus ? `: ${hitungStatus[s.kode] || 0} sesi` : ""}. ${aktif ? "Hapus saringan" : "Saring"}`}
                 sx={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -106,20 +106,23 @@ const BilahJadwal = ({
                 }}
               >
                 {s.label}
-                <Box
-                  component="b"
-                  sx={{
-                    minWidth: 28,
-                    p: "4px 6px",
-                    borderRadius: `${RADIUS_TAG}px`,
-                    bgcolor: aktif ? t.kertas : t.kabut,
-                    color: t.t9,
-                    font: `600 12px/1.2 ${FONT_ISI}`,
-                    textAlign: "center",
-                  }}
-                >
-                  {hitungStatus[s.kode] || 0}
-                </Box>
+                {/* Angka (termasuk nol) hanya tampil sesudah jadwal berhasil dimuat. */}
+                {hitungStatus && (
+                  <Box
+                    component="b"
+                    sx={{
+                      minWidth: 28,
+                      p: "4px 6px",
+                      borderRadius: `${RADIUS_TAG}px`,
+                      bgcolor: aktif ? t.kertas : t.kabut,
+                      color: t.t9,
+                      font: `600 12px/1.2 ${FONT_ISI}`,
+                      textAlign: "center",
+                    }}
+                  >
+                    {hitungStatus[s.kode] || 0}
+                  </Box>
+                )}
               </ButtonBase>
             );
           })}
@@ -200,7 +203,7 @@ BilahJadwal.propTypes = {
   isKoordinator: PropTypes.bool,
   lingkup: PropTypes.string.isRequired,
   onLingkup: PropTypes.func.isRequired,
-  hitungStatus: PropTypes.object.isRequired,
+  hitungStatus: PropTypes.object,
   statusAktif: PropTypes.string,
   onStatus: PropTypes.func.isRequired,
   tanggal: PropTypes.instanceOf(Date).isRequired,

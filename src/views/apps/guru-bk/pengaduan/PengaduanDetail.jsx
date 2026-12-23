@@ -47,7 +47,7 @@ const PengaduanDetail = () => {
     if (isError && error?.response?.status === 404) {
       navigate(URL_PENGADUAN, {
         replace: true,
-        state: { pesan: "Pengaduan tidak ditemukan atau sudah tidak ditugaskan kepada Anda." },
+        state: { pesan: "Pengaduan tidak ditemukan atau sudah tidak ditugaskan ke akun ini." },
       });
     }
   }, [isError, error, navigate]);

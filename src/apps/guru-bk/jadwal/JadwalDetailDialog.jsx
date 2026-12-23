@@ -11,6 +11,7 @@ import { formatTanggalPanjang, hariIniDi } from 'src/components/jurnal-bk/jurnal
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { metaStatusJadwal } from 'src/components/jadwal-bk/jadwalConfig';
 import { isKonflik, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 
 const Info = ({ icon: Ikon, children }) => {
   const Icon = Ikon;
@@ -34,7 +35,7 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
   // dicatat pada hari pelaksanaan atau sesudahnya, menurut tanggal di zona sekolah.
   const hariIni = hariIniDi(useSchoolTimezone());
 
-  const mutation = useMutation({
+  const mutation = useMutation(jagaMutasiSesi({
     mutationFn: async (payload) => (await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, payload)).data,
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
@@ -45,11 +46,13 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
       if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
       setError(pesanGalat(err, 'Gagal memperbarui jadwal'));
     },
-  });
+  }));
 
   if (!jadwal) return null;
   const status = metaStatusJadwal(jadwal.status?.kode);
   const terjadwal = jadwal.status?.kode === 'terjadwal';
+  // Sesi yang ternyata sudah berubah status (dimuat ulang sesudah konflik) keluar dari mode pembatalan.
+  const batalAktif = modeBatal && terjadwal;
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -95,7 +98,7 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
           </Typography>
         )}
 
-        {modeBatal && (
+        {batalAktif && (
           <Box sx={{ mt: 2 }}>
             <CustomOutlinedInput
               value={alasan}
@@ -110,7 +113,7 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-        {jadwal.bisa_ubah && terjadwal && !modeBatal && (
+        {jadwal.bisa_ubah && terjadwal && !batalAktif && (
           <>
             <Button color="inherit" onClick={() => setModeBatal(true)}>Batalkan sesi</Button>
             <Button color="error" disabled={mutation.isPending} onClick={() => mutation.mutate({ status: 'tidak_hadir' })}>
@@ -136,7 +139,7 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
             )}
           </>
         )}
-        {modeBatal && (
+        {batalAktif && (
           <>
             <Button onClick={() => setModeBatal(false)}>Kembali</Button>
             <Button
@@ -154,7 +157,7 @@ const JadwalDetailDialog = ({ jadwal, onClose, onUbah, onPesan, onLihatCatatan }
             Aktifkan kembali
           </Button>
         )}
-        {!modeBatal && <Button onClick={onClose}>Tutup</Button>}
+        {!batalAktif && <Button onClick={onClose}>Tutup</Button>}
       </DialogActions>
     </Dialog>
   );

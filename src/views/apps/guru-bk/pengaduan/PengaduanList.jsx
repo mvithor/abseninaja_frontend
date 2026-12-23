@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Box, ButtonBase, InputBase, MenuItem } from "@mui/material";
+import { Box, ButtonBase, InputBase, MenuItem, TablePagination } from "@mui/material";
 import { IconAlertTriangle, IconSearch, IconShieldLock } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import TablePaginationActions from "src/components/table-pagination-actions/TablePaginationActions";
 import PapanPengaduan, { PapanKosong } from "src/apps/guru-bk/pengaduan/PapanPengaduan";
 import {
+  jumlahPaginasiPengaduan,
+  limitDaftarPengaduan,
   paramsDaftarPengaduan,
   pesanDaftarPengaduanTerpotong,
   PILIHAN_SEMUA_PENGADUAN,
@@ -28,8 +31,10 @@ import {
   muatFontBk,
   useToken,
 } from "src/apps/guru-bk/tampilan/tokenBk";
-import { Segmen } from "src/apps/guru-bk/tampilan/potonganBk";
+import { Segmen, TombolKecil } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
+import { jagaMutasiSesi } from "src/utils/cacheSesi";
+import { isKonflik, pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 
 const URL_PENGADUAN = "/dashboard/guru-bk/pengaduan";
 
@@ -66,6 +71,9 @@ const PengaduanList = () => {
   const [urgensi, setUrgensi] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  // Bawaan "Semua": papan menampilkan seluruh kelompok; halaman dipakai untuk arsip di atas batas server.
+  const [rowsPerPage, setRowsPerPage] = useState(PILIHAN_SEMUA_PENGADUAN);
   const [pesan, setPesan] = useState("");
   const [galat, setGalat] = useState("");
 
@@ -76,7 +84,10 @@ const PengaduanList = () => {
   const isKoordinator = Boolean(konteks?.is_koordinator);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 400);
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(0);
+    }, 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -90,51 +101,73 @@ const PengaduanList = () => {
       },
       { replace: true },
     );
+    setPage(0);
   };
 
-  // Papan menampilkan seluruh pengaduan pada kelompok yang dipilih, bukan per halaman, jadi memakai
-  // pilihan "Semua" yang meminta batas maksimum server (tanpa limit server memotong di 50 baris).
+  // Setiap perubahan saringan kembali ke halaman pertama.
+  const ubahKategori = (v) => {
+    setKategori(v);
+    setPage(0);
+  };
+  const ubahUrgensi = (v) => {
+    setUrgensi(v);
+    setPage(0);
+  };
+
+  // "Semua" meminta batas maksimum server (tanpa limit server memotong di 50 baris).
   const params = paramsDaftarPengaduan({
     kelompok,
     ditugaskan,
     kategori,
     urgensi,
     search,
-    page: 0,
-    rowsPerPage: PILIHAN_SEMUA_PENGADUAN,
+    page,
+    rowsPerPage,
   });
 
-  const { data, isLoading, isError, isPlaceholderData, error } = useQuery({
+  const { data, isError, isPlaceholderData, error, refetch } = useQuery({
     queryKey: ["bk-pengaduan", params],
     queryFn: () => fetchPengaduan(params),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000, // pengaduan bisa masuk kapan saja
   });
 
-  // "Ambil" menugaskan pengaduan ke diri sendiri. Server hanya mengizinkan koordinator menugaskan.
-  const ambil = useMutation({
-    mutationFn: async (id) =>
-      (await axiosInstance.patch(`${BK_API}/pengaduan/${id}`, { ditugaskan_ke: konteks?.id })).data,
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["bk-pengaduan"] });
-      setPesan(res?.msg || "Pengaduan ditugaskan ke akun ini");
-      setTimeout(() => setPesan(""), 4000);
-    },
-    onError: (err) => {
-      setGalat(err?.response?.data?.msg || "Gagal menugaskan pengaduan");
-      setTimeout(() => setGalat(""), 4000);
-    },
-  });
+  // Halaman yang kosong karena totalnya menyusut (pengaduan pindah kelompok) mundur ke halaman terakhir.
+  useEffect(() => {
+    if (!data || isPlaceholderData || page === 0 || data.list.length > 0) return;
+    setPage(Math.max(0, Math.ceil(data.total / limitDaftarPengaduan(rowsPerPage)) - 1));
+  }, [data, isPlaceholderData, page, rowsPerPage]);
+
+  // "Ambil" menugaskan pengaduan ke diri sendiri. Server hanya mengizinkan koordinator menugaskan, dan
+  // `hanya_bila_belum_ditugaskan` membuatnya menolak (409) bila sudah ditugaskan ke anggota lain.
+  const ambil = useMutation(
+    jagaMutasiSesi({
+      mutationFn: async (id) =>
+        (
+          await axiosInstance.patch(`${BK_API}/pengaduan/${id}`, {
+            ditugaskan_ke: konteks?.id,
+            hanya_bila_belum_ditugaskan: true,
+          })
+        ).data,
+      onSuccess: (res) => {
+        queryClient.invalidateQueries({ queryKey: ["bk-pengaduan"] });
+        setPesan(res?.msg || "Pengaduan ditugaskan ke akun ini");
+        setTimeout(() => setPesan(""), 4000);
+      },
+      onError: (err) => {
+        if (isKonflik(err)) {
+          queryClient.invalidateQueries({ queryKey: ["bk-pengaduan"] });
+          queryClient.invalidateQueries({ queryKey: ["bk-pengaduan-detail"] });
+        }
+        setGalat(pesanGalat(err, "Gagal menugaskan pengaduan"));
+        setTimeout(() => setGalat(""), 4000);
+      },
+    }),
+  );
 
   const ringkasan = data?.ringkasan;
-  const pesanTerpotong =
-    isError || isPlaceholderData
-      ? null
-      : pesanDaftarPengaduanTerpotong({
-          rowsPerPage: PILIHAN_SEMUA_PENGADUAN,
-          total: data?.total,
-          diterima: data?.list?.length,
-        });
+  const infoHitung = { rowsPerPage, total: data?.total, diterima: data?.list?.length };
+  const pesanTerpotong = isError || isPlaceholderData ? null : pesanDaftarPengaduanTerpotong(infoHitung);
   const kolom = kelompok === "arsip" ? KOLOM_ARSIP : KOLOM_AKTIF;
   const perKolom = (data?.list || []).reduce((acc, p) => {
     const kode = p.status?.kode;
@@ -142,7 +175,9 @@ const PengaduanList = () => {
     return acc;
   }, {});
   const adaFilter = Boolean(kategori || urgensi || search || ditugaskan);
-  const kosong = !isLoading && (data?.list || []).length === 0;
+  // Kosong hanya sesudah server menjawab; kegagalan memuat tampil sebagai galat, bukan daftar kosong.
+  const gagalMuat = !data && isError;
+  const kosong = Boolean(data) && data.list.length === 0;
 
   const gayaKontrol = {
     minHeight: 40,
@@ -202,7 +237,7 @@ const PengaduanList = () => {
           </Box>
           {ringkasan?.darurat_aktif > 0 && (
             <ButtonBase
-              onClick={() => setUrgensi("darurat")}
+              onClick={() => ubahUrgensi("darurat")}
               sx={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -302,7 +337,7 @@ const PengaduanList = () => {
           )}
           <CustomSelect variant="standard"
             value={kategori}
-            onChange={(e) => setKategori(e.target.value)}
+            onChange={(e) => ubahKategori(e.target.value)}
             displayEmpty
             input={<InputBase sx={{ ...gayaKontrol, minWidth: 164 }} />}
             inputProps={{ "aria-label": "Semua kategori" }}
@@ -316,7 +351,7 @@ const PengaduanList = () => {
           </CustomSelect>
           <CustomSelect variant="standard"
             value={urgensi}
-            onChange={(e) => setUrgensi(e.target.value)}
+            onChange={(e) => ubahUrgensi(e.target.value)}
             displayEmpty
             input={<InputBase sx={{ ...gayaKontrol, minWidth: 164 }} />}
             inputProps={{ "aria-label": "Semua urgensi" }}
@@ -330,7 +365,12 @@ const PengaduanList = () => {
           </CustomSelect>
         </Box>
 
-        {kosong ? (
+        {gagalMuat ? (
+          <PapanKosong judul="Pengaduan gagal dimuat">
+            <Box sx={{ mb: "14px" }}>Periksa sambungan lalu muat ulang daftar ini.</Box>
+            <TombolKecil onClick={() => refetch()}>Coba lagi</TombolKecil>
+          </PapanKosong>
+        ) : kosong ? (
           <PapanKosong
             judul={
               adaFilter
@@ -351,7 +391,7 @@ const PengaduanList = () => {
             <PapanPengaduan
               kolom={kolom}
               perKolom={perKolom}
-              isLoading={isLoading}
+              isLoading={!data}
               bolehAmbil={isKoordinator}
               sedangAmbil={ambil.isPending}
               onAmbil={(p) => ambil.mutate(p.id)}
@@ -362,6 +402,21 @@ const PengaduanList = () => {
               Kelola pengaduan.
               {pesanTerpotong ? ` ${pesanTerpotong}` : ""}
             </Box>
+            {data && (
+              <TablePagination
+                component="div"
+                rowsPerPageOptions={[10, 25, 50, { label: "Semua", value: PILIHAN_SEMUA_PENGADUAN }]}
+                count={jumlahPaginasiPengaduan(infoHitung)}
+                rowsPerPage={rowsPerPage}
+                page={page}
+                onPageChange={(_e, p) => setPage(p)}
+                onRowsPerPageChange={(e) => {
+                  setRowsPerPage(parseInt(e.target.value, 10));
+                  setPage(0);
+                }}
+                ActionsComponent={TablePaginationActions}
+              />
+            )}
           </>
         )}
       </Box>

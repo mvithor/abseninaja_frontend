@@ -28,11 +28,14 @@ import {
 } from "src/apps/guru-bk/tampilan/tokenBk";
 import { TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
+import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 
 const KUNCI_SEGAR = ["bk-tim", "bk-referensi-kelas", "bk-pemetaan-ringkasan", "bk-pemetaan-siswa"];
 
-const fetchTim = async () => {
-  const res = await axiosInstance.get(`${BK_API}/tim`);
+const PESAN_PEMEGANG_BERUBAH = "Pemegang kelas ini sudah berubah. Peta kelas dimuat ulang.";
+
+const fetchTim = async (konfig) => {
+  const res = await axiosInstance.get(`${BK_API}/tim`, konfig);
   return {
     list: Array.isArray(res.data?.data) ? res.data.data : [],
     kelasTanpaBk: res.data?.meta?.kelas_tanpa_bk || [],
@@ -62,7 +65,7 @@ const TimBkList = () => {
 
   const { data, isLoading, isError, error: queryError } = useQuery({
     queryKey: ["bk-tim"],
-    queryFn: fetchTim,
+    queryFn: () => fetchTim(),
   });
   const { data: kelas = [], isLoading: kelasLoading } = useQuery({
     queryKey: ["bk-referensi-kelas"],
@@ -95,37 +98,38 @@ const TimBkList = () => {
     },
   });
 
-  // Satu kelas hanya boleh dipegang satu BK, dan server menolak kelas yang masih dipegang orang lain
-  // (409). Jadi kelas dilepas dulu dari pemegang lama, baru diberikan ke pemegang baru.
-  const pindahMutation = useMutation({
-    mutationFn: async ({ kelasId, dariId, keId }) => {
-      const tim = data?.list || [];
-      const idKelas = (a) => (a?.kelas || []).map((k) => k.id);
-      if (dariId) {
-        const lama = tim.find((a) => a.id === dariId);
-        await axiosInstance.patch(`${BK_API}/tim/${dariId}`, {
-          kelas_ids: idKelas(lama).filter((id) => id !== kelasId),
-        });
-      }
-      if (keId) {
-        const baru = tim.find((a) => a.id === keId);
-        return (
-          await axiosInstance.patch(`${BK_API}/tim/${keId}`, {
-            kelas_ids: [...idKelas(baru), kelasId],
-          })
-        ).data;
-      }
-      return { msg: "Kelas dilepas dari guru BK sebelumnya" };
-    },
-    onSuccess: (res) => {
-      segarkan();
-      tampilkanSukses(res?.msg || "Tanggung jawab kelas diperbarui");
-    },
-    onError: (err) => {
-      segarkan();
-      tampilkanGalat(pesanGalat(err, "Gagal memindahkan tanggung jawab kelas"));
-    },
-  });
+  // Menetapkan atau memindahkan kelas: SATU permintaan transaksional, server menolak (409) bila
+  // pemegangnya sudah bukan `dariId`. Melepas tanpa tujuan baru: PATCH anggota dengan kelas_ids dari
+  // daftar yang baru diambil, bukan salinan saat layar digambar. `sesiMasihSama` menahan tiap permintaan
+  // bila sesi berganti, jagaMutasiSesi menahan efek jawabannya.
+  const pindahMutation = useMutation(
+    jagaMutasiSesi({
+      mutationFn: async ({ kelasId, dariId, keId }) => {
+        const konfig = { sesiMasihSama: rekamSesi() };
+        if (keId) {
+          const badan = { kelas_id: kelasId, dari_anggota_id: dariId, ke_anggota_id: keId };
+          return (await axiosInstance.post(`${BK_API}/tim/pindah-kelas`, badan, konfig)).data;
+        }
+        const lama = (await fetchTim(konfig)).list.find((a) => a.id === dariId);
+        const dipegang = (lama?.kelas || []).map((k) => k.id);
+        if (!dipegang.includes(kelasId)) {
+          throw Object.assign(new Error(PESAN_PEMEGANG_BERUBAH), {
+            response: { status: 409, data: { msg: PESAN_PEMEGANG_BERUBAH } },
+          });
+        }
+        const sisa = { kelas_ids: dipegang.filter((id) => id !== kelasId) };
+        return (await axiosInstance.patch(`${BK_API}/tim/${dariId}`, sisa, konfig)).data;
+      },
+      onSuccess: (res) => {
+        segarkan();
+        tampilkanSukses(res?.msg || "Tanggung jawab kelas diperbarui");
+      },
+      onError: (err) => {
+        segarkan();
+        tampilkanGalat(pesanGalat(err, "Gagal memindahkan tanggung jawab kelas"));
+      },
+    }),
+  );
 
   const anggotaTampil = useMemo(() => {
     const q = cari.trim().toLowerCase();

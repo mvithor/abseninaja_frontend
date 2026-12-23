@@ -10,11 +10,14 @@ import {
   keYMD,
   labelBulanPendek,
   labelHariPendek,
+  lajurSesi,
   posisiSesi,
   sudahLewat,
 } from './kalenderBkUtil';
 
 const LEBAR_SUMBU = 56;
+const LEBAR_HARI = 96;
+const LEBAR_LAJUR = 56; // hari yang padat dilebarkan supaya tiap lajur masih bisa ditekan
 const MAKS_ITEM_BULAN = 3;
 
 /** Nama murid ringkas untuk kotak sesi: satu nama, sisanya dihitung. */
@@ -104,14 +107,21 @@ const KalenderBk = ({
 
   // ─── Tampilan minggu dan hari: grid waktu ────────────────────────────────────
   if (tampilan === 'minggu' || tampilan === 'hari') {
-    const n = hari.length;
     const tinggiBadan = (JAM_AKHIR - JAM_AWAL) * TINGGI_JAM;
     const jamList = Array.from({ length: JAM_AKHIR - JAM_AWAL }, (_, i) => JAM_AWAL + i);
+    const isiHari = hari.map((d) => {
+      const sesi = perHari(keYMD(d));
+      const lajur = lajurSesi(sesi);
+      const terbanyak = Math.max(1, ...[...lajur.values()].map((l) => l.jumlahLajur));
+      return { sesi, lajur, lebar: Math.max(LEBAR_HARI, terbanyak * LEBAR_LAJUR) };
+    });
+    const kolomGrid = `${LEBAR_SUMBU}px ${isiHari.map((h) => `minmax(${h.lebar}px, 1fr)`).join(' ')}`;
+    const lebarMin = isiHari.reduce((jumlah, h) => jumlah + h.lebar, LEBAR_SUMBU);
 
     return (
       <Box sx={{ position: 'relative', overflowX: 'auto', border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas }}>
-        <Box sx={{ minWidth: `calc(${LEBAR_SUMBU}px + ${n} * 96px)` }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: `${LEBAR_SUMBU}px repeat(${n}, minmax(0, 1fr))`, borderBottom: `1px solid ${t.garis}`, bgcolor: t.kabut }}>
+        <Box sx={{ minWidth: `${lebarMin}px` }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: kolomGrid, borderBottom: `1px solid ${t.garis}`, bgcolor: t.kabut }}>
             <Box />
             {hari.map((d) => {
               const ymd = keYMD(d);
@@ -156,7 +166,7 @@ const KalenderBk = ({
             })}
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: `${LEBAR_SUMBU}px repeat(${n}, minmax(0, 1fr))` }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: kolomGrid }}>
             <Box sx={{ position: 'relative', height: tinggiBadan }}>
               {jamList.map((jam, i) => (
                 <Box
@@ -168,9 +178,10 @@ const KalenderBk = ({
                 </Box>
               ))}
             </Box>
-            {hari.map((d) => {
+            {hari.map((d, indeksHari) => {
               const ymd = keYMD(d);
               const iniHariIni = ymd === hariIni;
+              const { sesi, lajur } = isiHari[indeksHari];
               return (
                 <Box
                   key={ymd}
@@ -230,9 +241,11 @@ const KalenderBk = ({
                       }}
                     />
                   )}
-                  {perHari(ymd).map((j) => {
+                  {sesi.map((j) => {
                     const pos = posisiSesi(j.jam_mulai, j.jam_selesai);
                     if (!pos) return null;
+                    const { lajur: ke, jumlahLajur } = lajur.get(j.id);
+                    const lebar = 100 / jumlahLajur;
                     const telat = sudahLewat(j, hariIni, sekarangMenit);
                     const gaya = gayaSesi(t, j, telat);
                     return (
@@ -245,8 +258,9 @@ const KalenderBk = ({
                         aria-label={`${j.jam_mulai} sampai ${j.jam_selesai}, ${namaSesi(j)}, ${j.status?.label || ''}. Buka rincian`}
                         sx={{
                           position: 'absolute',
-                          left: 4,
-                          right: 4,
+                          ...(jumlahLajur === 1
+                            ? { left: 4, right: 4 }
+                            : { left: `calc(${ke * lebar}% + 2px)`, width: `calc(${lebar}% - 4px)` }),
                           top: pos.atas,
                           height: pos.tinggi,
                           display: 'flex',
