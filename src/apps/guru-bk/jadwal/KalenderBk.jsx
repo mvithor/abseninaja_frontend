@@ -50,6 +50,9 @@ const gayaSesi = (t, j, telat) => {
 
 const coret = (j) => (j.status?.kode === 'dibatalkan' ? 'line-through' : 'none');
 
+/** Berlaku saat kartu sesi (bukan layar) lebih sempit dari `px`. */
+const kartuDiBawah = (px) => `@container (max-width: ${px - 0.02}px)`;
+
 /**
  * Kalender jadwal konseling (rancangan .jd-sc, .jd-mo, .jd-ag) untuk rentang `dari` sampai `sampai`. Menekan sesi
  * membuka rinciannya; menekan kolom kosong membuat jadwal pada jam itu.
@@ -226,6 +229,15 @@ const KalenderBk = ({
                     const kecil = rinci
                       ? [j.jenis_layanan?.label, j.lokasi].filter(Boolean).join(' · ')
                       : bukanTerjadwal && j.status?.label;
+                    // Kartu rancangan (.jd-ev: 6px 8px, jam 13px) memotong sesi pendek dan lajur sempit. Isinya dirapatkan
+                    // hanya saat tidak muat; yang disembunyikan tetap ada di nama aksesibel atau rincian saat diketuk.
+                    const tampilKecil = Boolean(kecil) && pos.tinggi >= 57;
+                    const pendek = pos.tinggi < (tampilKecil ? 69 : 50);
+                    const ikon = telat ? 14 : 0; // ikon jam 12px dan jaraknya
+                    // Jam "08.00–08.30" selebar 73px (13px) atau 68px (12px); ambang di bawah menambah jarak dan ikon.
+                    const sempit = kartuDiBawah(90 + (telat ? 16 : 0));
+                    const sisi = { px: '8px', [sempit]: { px: '2px' } };
+                    const satuBaris = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
                     return (
                       <ButtonBase
                         key={j.id}
@@ -244,8 +256,9 @@ const KalenderBk = ({
                           flexDirection: 'column',
                           alignItems: 'stretch',
                           justifyContent: 'flex-start',
-                          gap: '2px',
-                          p: '6px 8px',
+                          gap: pendek ? 0 : '2px',
+                          p: pendek ? '2px 0' : '6px 0',
+                          containerType: 'inline-size',
                           borderRadius: '8px',
                           overflow: 'hidden',
                           textAlign: 'left',
@@ -257,16 +270,21 @@ const KalenderBk = ({
                           '&.Mui-focusVisible': { outline: `3px solid ${t.m300}`, outlineOffset: '1px' },
                         }}
                       >
-                        <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap', borderRadius: '0px', '& > svg': { flex: '0 0 auto' } }}>
-                          {jamTitik(j.jam_mulai)}{rinci ? ' – ' : '–'}{jamTitik(j.jam_selesai)}
-                          {rinci && bukanTerjadwal ? ` · ${j.status?.label}` : ''}
+                        <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap', borderRadius: '0px', ...sisi, [sempit]: { px: '2px', gap: '2px' }, [kartuDiBawah(78 + ikon)]: { fontSize: 12 }, '& > svg': { flex: '0 0 auto' } }}>
+                          <Box component="span" sx={{ minWidth: 0, borderRadius: '0px', ...satuBaris }}>
+                            {jamTitik(j.jam_mulai)}
+                            <Box component="span" sx={{ [kartuDiBawah(73 + ikon)]: { display: 'none' } }}>{rinci ? ' – ' : '–'}{jamTitik(j.jam_selesai)}</Box>
+                            {rinci && bukanTerjadwal ? ` · ${j.status?.label}` : ''}
+                          </Box>
                           {telat && <IconClock size={12} stroke={2.2} />}
                         </Box>
-                        <Box component="b" sx={{ font: `600 12px/1.35 ${FONT_ISI}`, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: coret(j) }}>
-                          {namaRingkas(j)}
-                        </Box>
-                        {kecil && (
-                          <Box component="small" sx={{ fontSize: 13, lineHeight: 1.35, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {pos.tinggi >= 40 && (
+                          <Box component="b" sx={{ font: `600 12px/1.35 ${FONT_ISI}`, ...satuBaris, ...sisi, textDecoration: coret(j) }}>
+                            {namaRingkas(j)}
+                          </Box>
+                        )}
+                        {tampilKecil && (
+                          <Box component="small" sx={{ fontSize: 13, lineHeight: 1.35, ...satuBaris, ...sisi }}>
                             {kecil}
                           </Box>
                         )}
