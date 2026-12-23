@@ -211,6 +211,26 @@ describe('halaman riwayat', () => {
     assert.equal(bernama(pohon, 'FormIzin')[0].props.timeZone, 'Asia/Jayapura');
   });
 
+  it('jam "diajukan" pada daftar dan panel tanggal memakai zona sekolah anak', () => {
+    globalThis.__uji.anak = { ...DUA_ANAK, anak: { ...DUA_ANAK.daftar[0], zona: 'Asia/Jayapura' } };
+    globalThis.__uji.location = { pathname: '/dashboard/wali/izin', search: '', state: { tanggal: '2026-12-01' } };
+    globalThis.__uji.daftar = terisi;
+    const pohon = halaman().render();
+    assert.equal(bernama(pohon, 'KartuPengajuan')[0].props.timeZone, 'Asia/Jayapura');
+    assert.equal(bernama(pohon, 'DaftarIzin')[0].props.timeZone, 'Asia/Jayapura');
+  });
+
+  it('berganti anak lewat tab: tanggal pilihan kembali ke hari ini anak itu', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-23T03:00:00Z') });
+    globalThis.__uji.daftar = () => ({ data: [] });
+    const layar = halaman();
+    const terpilih = () => bernama(layar.render(), 'KalenderIzin')[0].props.terpilih;
+    bernama(layar.render(), 'KalenderIzin')[0].props.onPilih('2026-07-15');
+    assert.equal(terpilih(), '2026-07-15');
+    bernama(layar.render(), 'PilihAnak')[0].props.onPilih('s2');
+    assert.equal(terpilih(), '2026-12-23');
+  });
+
   it('membuang pesan sesudah kirim tanpa membuang ?anak=', () => {
     globalThis.__uji.location = { pathname: '/dashboard/wali/izin', search: '?anak=s2', state: { pesan: 'terkirim' } };
     halaman();

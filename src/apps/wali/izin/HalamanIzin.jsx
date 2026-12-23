@@ -152,6 +152,8 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const gantiAnak = (id) => {
     setAnakDariForm(null);
     setRonde((n) => n + 1);
+    // Tanggal pilihan milik anak sebelumnya bisa di luar semester anak ini.
+    setTanggal(null);
     pilih(id);
   };
   const gantiAnakDiForm = (id) => {
@@ -203,7 +205,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
     } else if (z) {
       isi = (
         <>
-          <DaftarIzin daftar={[z]} siswaId={anak.id} timeZone={timeZone} idBaru={idBaru} onSembunyikan={sembunyikan} />
+          <DaftarIzin daftar={[z]} siswaId={anak.id} timeZone={zona} idBaru={idBaru} onSembunyikan={sembunyikan} />
           {z.status === 'Ditolak' && !bukanUtama && (
             <Link className="btn-s izfull" to={urlAjukan(anak.id)} state={{ tanggal }}>Ajukan lagi</Link>
           )}
@@ -260,7 +262,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
                 onBulan={(n) => setTanggal(tanggalUntukBulan(geserBulanIso(bulan, n), hariIni))}
               />
               {/* Kunci memuat akun dan anak: keadaan daftar tidak terbawa ke pilihan lain. */}
-              <KartuPengajuan key={`${userId ?? ''}-${anak.id}`} daftar={daftar} bulan={bulan} siswaId={anak.id} timeZone={timeZone} idBaru={idBaru} onSembunyikan={sembunyikan} />
+              <KartuPengajuan key={`${userId ?? ''}-${anak.id}`} daftar={daftar} bulan={bulan} siswaId={anak.id} timeZone={zona} idBaru={idBaru} onSembunyikan={sembunyikan} />
             </>
           )}
           {gagal && (
