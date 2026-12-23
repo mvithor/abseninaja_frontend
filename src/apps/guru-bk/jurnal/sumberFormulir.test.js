@@ -128,15 +128,55 @@ describe('isian bawaan dari sumber mengikuti akses sumber', () => {
   const bawaan = { judul: 'TOPIK-SESI', jam_mulai: '09:00', kategori: 'sosial' };
   const ketik = (isi, name, value) => isian(isi(), name).onChange({ target: { name, value } });
 
-  it('ketikan guru tetap tampil selagi tertahan', () => {
+  it('ketikan guru di luar judul tetap tampil selagi tertahan; judul dari sumber dikosongkan walau diganti penuh', () => {
     const isi = renderForm({ nilaiAwal: bawaan, onSubmit() {}, onCancel() {} });
     ketik(isi, 'judul', 'Judul tulisan guru');
     ketik(isi, 'uraian', 'URAIAN-GURU');
     pilih(isi(), 'kategori').onChange({ target: { name: 'kategori', value: 'pribadi' } });
     const tertahan = isi({ tahan: true });
-    assert.equal(isian(tertahan, 'judul').value, 'Judul tulisan guru');
+    assert.equal(isian(tertahan, 'judul').value, '');
+    assert.equal(isian(tertahan, 'judul').disabled, true);
     assert.equal(isian(tertahan, 'uraian').value, 'URAIAN-GURU');
     assert.equal(pilih(tertahan, 'kategori').value, 'pribadi');
+    assert.equal(pilih(tertahan, 'kategori').nonaktif, false);
+    assert.equal(isian(isi({ tahan: false }), 'judul').value, 'Judul tulisan guru');
+  });
+
+  it('judul bawaan yang disunting sebagian atau dihapus tetap dikosongkan dan nonaktif, lalu kembali utuh', () => {
+    const isi = renderForm({ nilaiAwal: { judul: 'Tindak lanjut pengaduan ADU-9: Perundungan' }, onSubmit() {}, onCancel() {} });
+    for (const suntingan of ['Tindak lanjut ADU-9 di kantin', '']) {
+      ketik(isi, 'judul', suntingan);
+      const tertahan = isi({ tahan: true });
+      assert.deepEqual([isian(tertahan, 'judul').value, isian(tertahan, 'judul').disabled], ['', true]);
+      assert.doesNotMatch(JSON.stringify(tertahan), /ADU-9/);
+      const pulih = isi({ tahan: false });
+      assert.deepEqual([isian(pulih, 'judul').value, isian(pulih, 'judul').disabled], [suntingan, false]);
+    }
+  });
+
+  it('sumber tanpa judul: ketikan guru tetap tampil dan bisa diubah', () => {
+    const isi = renderForm({ nilaiAwal: { judul: '', jam_mulai: '09:00' }, onSubmit() {}, onCancel() {} });
+    ketik(isi, 'judul', 'Judul tulisan guru');
+    const tertahan = isi({ tahan: true });
+    assert.deepEqual([isian(tertahan, 'judul').value, isian(tertahan, 'judul').disabled], ['Judul tulisan guru', false]);
+  });
+
+  it('isian bawaan yang disembunyikan nonaktif selagi tertahan, termasuk yang sama dengan nilai netral', () => {
+    const nilaiAwal = {
+      tanggal: new Date(2026, 11, 10), jam_mulai: '09:00', jam_selesai: '09:45', jenis_layanan: 'konseling_individu', kategori: 'sosial',
+    };
+    const isi = renderForm({ nilaiAwal, onSubmit() {}, onCancel() {} });
+    const nonaktif = (pohon) => [
+      isian(pohon, 'tanggal').disabled, isian(pohon, 'jam_mulai').disabled, isian(pohon, 'jam_selesai').disabled,
+      pilih(pohon, 'jenis_layanan').nonaktif, pilih(pohon, 'kategori').nonaktif,
+    ];
+    assert.deepEqual(nonaktif(isi()), [false, false, false, false, false]);
+    assert.deepEqual(nonaktif(isi({ tahan: true })), [true, true, true, true, true]);
+    assert.deepEqual(nonaktif(isi({ tahan: false })), [false, false, false, false, false]);
+    // Sampai ke tombol dropdown yang dirender.
+    const elemen = cariSemua(isi({ tahan: true }), (e) => e.props.name === 'jenis_layanan' && e.props.opsi)[0];
+    const tombol = env.pasang(elemen.type, elemen.props).render();
+    assert.equal(cariNama(tombol, 'Dropdown').props.nonaktif, true);
   });
 
   it('judul bawaan yang hanya ditambahi guru ikut disembunyikan dan tidak hilang', () => {

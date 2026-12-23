@@ -56,7 +56,7 @@ export const Isian = ({ galat, children }) => {
 Isian.propTypes = { galat: PropTypes.string, children: PropTypes.node };
 
 /** Dropdown rancangan untuk isian formulir; `onChange` menerima bentuk peristiwa seperti isian lain. */
-export const Pilih = ({ name, label, value, kosong, opsi, galat = false, onChange, sxTombol }) => {
+export const Pilih = ({ name, label, value, kosong, opsi, galat = false, nonaktif = false, onChange, sxTombol }) => {
   const t = useToken();
   return (
     <Dropdown
@@ -65,6 +65,7 @@ export const Pilih = ({ name, label, value, kosong, opsi, galat = false, onChang
       label={label}
       teks={opsi.find((o) => o.kode === value)?.label ?? kosong}
       galat={Boolean(galat)}
+      nonaktif={nonaktif}
       opsi={opsi.map((o) => ({ nilai: o.kode, teks: o.label, dipilih: o.kode === value }))}
       onPilih={(nilai) => onChange({ target: { name, value: nilai } })}
       sxTombol={{ minHeight: 44, ...(value ? null : { color: t.t5 }), ...sxTombol }}
@@ -79,6 +80,7 @@ Pilih.propTypes = {
   kosong: PropTypes.string,
   opsi: PropTypes.arrayOf(PropTypes.shape({ kode: PropTypes.string, label: PropTypes.string })).isRequired,
   galat: PropTypes.bool,
+  nonaktif: PropTypes.bool,
   onChange: PropTypes.func.isRequired,
   sxTombol: PropTypes.object,
 };
