@@ -1,6 +1,6 @@
 // Permintaan halaman Tugas orang tua. Daftar tanpa saringan memakai kunci dan bentuk permintaan yang SAMA dengan Beranda
 // (dasbor/useBeranda.js), sehingga cachenya dipakai bersama dan lencana menu ikut terisi. Jumlah permintaan mengikuti
-// jumlah anak dan saringan, tidak mengikuti jumlah tugas.
+// saringan saja: daftar hanya diambil untuk anak terpilih, dan tidak mengikuti jumlah anak maupun jumlah tugas.
 import { useQueries, useQuery } from '@tanstack/react-query';
 import axiosMobile from 'src/components/wali-mobile/apiMobile';
 import { jenisGalatMobile, MOBILE_API, TAJUK_PILIH_ANAK } from 'src/components/wali-mobile/mobileConfig';
@@ -29,16 +29,17 @@ const ambil = (path, params, siswaId) => () => axiosMobile
   .then((r) => untukAnak(r.data, siswaId));
 
 /**
- * @param {{ ids: string[], fitur: boolean, siswaId: string, siap: boolean }} p `ids`: anak yang daftarnya diminta;
+ * @param {{ ids: string[], diminta: string, fitur: boolean, siap: boolean }} p `ids`: semua anak; hanya daftar anak
+ *   `diminta` yang diambil, anak lain sekadar membaca cache yang sudah ada (tidak ada permintaan per anak);
  *   `fitur`: server menghormati `siswa_id`; `siap`: daftar anak sudah diketahui.
  */
-export const useDaftarDasar = ({ ids, fitur, siap }) => {
+export const useDaftarDasar = ({ ids, diminta, fitur, siap }) => {
   const { status, userId } = useSesiMobile();
   const hasil = useQueries({
     queries: ids.map((id) => ({
       queryKey: ['wali-mobile', 'beranda', 'tugas', id, fitur, userId],
       queryFn: ambil(RUTE, { siswa_id: fitur ? id : undefined, limit: BATAS_DAFTAR }, fitur ? id : null),
-      enabled: status === 'aktif' && siap,
+      enabled: status === 'aktif' && siap && id === diminta,
       staleTime: SEGAR,
       retry,
     })),

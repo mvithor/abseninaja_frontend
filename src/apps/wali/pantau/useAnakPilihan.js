@@ -16,14 +16,16 @@ const useAnakPilihan = () => {
   const fitur = adaPilihAnak(q.data);
   const anak = fitur ? daftar.find((a) => a.id === sp.get('anak')) || daftar[0] || null : null;
   const tanpaAnak = fitur && !daftar.length;
-  // Galat daftar anak tidak menahan halaman: permintaannya seperti server lama.
-  const siap = !q.isPending && !tanpaAnak;
+  // Galat daftar anak tidak menahan halaman (permintaannya seperti server lama), kecuali alamat menyebut satu anak:
+  // tanpa daftarnya, server akan memilih anak sendiri dan datanya terbaca sebagai milik anak yang diminta.
+  const galat = sp.get('anak') && q.isError && !q.data ? q : null;
+  const siap = !q.isPending && !tanpaAnak && !galat;
   // Nama sekolah di bawah nama anak hanya bila anak-anaknya tidak sesekolah.
   const bedaSekolah = new Set(daftar.map((a) => a.sekolah)).size > 1;
   const pilihan = daftar.map((a) => ({ id: a.id, nama: a.nama, sub: bedaSekolah ? a.sekolah : undefined }));
   // Saringan dan halaman milik anak sebelumnya tidak ikut terbawa.
   const pilih = (id) => setSp({ anak: id }, { replace: true });
-  return { daftar, pilihan, pilih, fitur, anak, tanpaAnak, param: { fitur, siswaId: anak?.id ?? null, aktif: siap } };
+  return { daftar, pilihan, pilih, fitur, anak, tanpaAnak, galat, param: { fitur, siswaId: anak?.id ?? null, aktif: siap } };
 };
 
 export default useAnakPilihan;

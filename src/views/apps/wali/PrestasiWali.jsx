@@ -51,7 +51,7 @@ const PrestasiWali = () => {
     return () => clearTimeout(t);
   }, [cari, qTeks, setSp]);
 
-  const { daftar, pilihan, pilih, fitur, anak, tanpaAnak, param } = useAnakPilihan();
+  const { daftar, pilihan, pilih, fitur, anak, tanpaAnak, galat, param } = useAnakPilihan();
   const jumlah = useJumlahPrestasi(param);
   const q = usePrestasi({ jenis, page, q: kataCari(qTeks) }, param);
   // Ringkasan butuh daftar tanpa saringan; tanpa saringan kuncinya sama dengan `q`, jadi tidak ada permintaan tambahan.
@@ -98,6 +98,8 @@ const PrestasiWali = () => {
         />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
+        ) : galat ? (
+          <KeadaanPantau query={galat}>{() => null}</KeadaanPantau>
         ) : tanpaAnak ? (
           <KartuWali><Kosong ikon={IconTrophy}>{PESAN_KEADAAN['tanpa-anak']}</Kosong></KartuWali>
         ) : (

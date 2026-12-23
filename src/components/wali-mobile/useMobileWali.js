@@ -148,6 +148,8 @@ export const useAjukanIzin = () => {
       qc.invalidateQueries({ queryKey: ['wali-mobile', 'izin-rekap'] });
       // Jumlah pengajuan menunggu di Beranda, dari daftar maupun dari ringkasan server.
       qc.invalidateQueries({ queryKey: ['wali-mobile', 'beranda', 'izin'] });
+      // Riwayat cadangan, dipakai pada server tanpa rute daftar pengajuan per anak.
+      qc.invalidateQueries({ queryKey: ['wali-mobile', 'izin-riwayat'] });
       qc.invalidateQueries(SARINGAN_RINGKASAN);
     },
   });

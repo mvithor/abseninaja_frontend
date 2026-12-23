@@ -15,7 +15,7 @@ import 'src/apps/wali/prestasi/prestasi.css';
 const PrestasiDetailWali = () => {
   const { id } = useParams();
   const { status, pesan } = useSesiMobile();
-  const { daftar, fitur, param } = useAnakPilihan();
+  const { daftar, fitur, galat, param } = useAnakPilihan();
   // Tautan notifikasi tidak menyebut anak: server mencari di semua anak akun ini, bukan hanya anak pertama.
   const q = usePrestasiDetail(id, { ...param, siswaId: null });
   const [sertifikat, setSertifikat] = useState(null);
@@ -26,6 +26,11 @@ const PrestasiDetailWali = () => {
           <>
             <JudulHalaman judul="Detail prestasi" kembali={`${URL_WALI}/prestasi`} />
             <KartuSesiPantau sesi={status} pesan={pesan} />
+          </>
+        ) : galat ? (
+          <>
+            <JudulHalaman judul="Detail prestasi" kembali={`${URL_WALI}/prestasi`} />
+            <KeadaanPantau query={galat}>{() => null}</KeadaanPantau>
           </>
         ) : (
           <KeadaanPantau query={q} tinggi={360} bingkai>

@@ -16,7 +16,7 @@ import 'src/apps/wali/nilai/nilai.css';
 
 const NilaiWali = () => {
   const { status, pesan } = useSesiMobile();
-  const { daftar, pilihan, pilih, fitur, tanpaAnak, param } = useAnakPilihan();
+  const { daftar, pilihan, pilih, fitur, tanpaAnak, galat, param } = useAnakPilihan();
   const qOpsi = useOpsiNilai(param);
   const opsi = qOpsi.data?.data;
   const [kategori, setKategori] = useState('TUGAS_HARIAN');
@@ -57,6 +57,8 @@ const NilaiWali = () => {
         />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
+        ) : galat ? (
+          <KeadaanPantau query={galat}>{() => null}</KeadaanPantau>
         ) : tanpaAnak ? (
           <KartuWali><Kosong ikon={IconChartBar}>{PESAN_KEADAAN['tanpa-anak']}</Kosong></KartuWali>
         ) : (

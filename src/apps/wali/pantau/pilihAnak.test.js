@@ -87,6 +87,18 @@ describe('hook data per anak', () => {
     assert.equal((await ambil()).anak.length, 1);
   });
 
+  it('sesudah mengajukan izin, riwayat cadangan ikut dibatalkan', () => {
+    const batal = [];
+    let opsi;
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: (s) => batal.push(s.queryKey?.join('/')) },
+      useMutation: (o) => { opsi = o; return {}; },
+    };
+    renderDangkal(function Pakai() { hook.data.useAjukanIzin(); return null; });
+    opsi.onSuccess();
+    assert.ok(batal.includes('wali-mobile/izin-riwayat'));
+  });
+
   it('data lama hanya dipertahankan untuk anak dan akun yang sama', async () => {
     const { opsi } = await jalankan(() => hook.data.usePrestasi({}, PILIH));
     const dari = (queryKey) => opsi.placeholderData('lama', { queryKey });
@@ -171,12 +183,35 @@ describe('anak terpilih', () => {
     assert.equal(kosong.param.aktif, false);
   });
 
+  it('daftar anak gagal sementara alamat menyebut anak: permintaan data ditahan; tanpa ?anak= seperti server lama', () => {
+    const gagal = { isPending: false, isError: true, error: { response: { status: 500 } }, refetch: () => {} };
+    const dengan = baca(gagal, 'anak=b');
+    assert.equal(dengan.param.aktif, false);
+    assert.ok(dengan.galat);
+    const tanpa = baca(gagal);
+    assert.equal(tanpa.param.aktif, true);
+    assert.equal(tanpa.galat, null);
+  });
+
   it('satu anak ditulis sebagai nama dan kelas, dua anak sebagai pilihan', () => {
     const satu = renderDangkal(hal.bilah.default, { daftar: [{ id: 'a', nama: 'Raka' }], onPilih: () => {}, kelas: 'X TKJ 1' }).render();
     assert.deepEqual(satu.props, { id: 'a', nama: 'Raka', kelas: 'X TKJ 1' });
     assert.equal(cariSemua(satu, (el, n) => n === 'PilihAnak').length, 0);
     const dua = renderDangkal(hal.bilah.default, { daftar: [{ id: 'a', nama: 'R' }, { id: 'b', nama: 'S' }], terpilih: 'b', onPilih: () => {} }).render();
     assert.equal(dua.props.terpilih, 'b');
+  });
+});
+
+describe('daftar anak gagal dengan ?anak=', () => {
+  it('Nilai, Ekskul, dan Prestasi menampilkan galatnya dengan coba lagi, bukan data anak lain', () => {
+    const gagal = { isPending: false, isError: true, error: { response: { status: 500 } }, refetch: () => {} };
+    for (const halaman of ['nilai', 'ekskul', 'prestasi', 'rincian']) {
+      siapkan({ useNamaAnakBeranda: () => gagal }, 'anak=b');
+      const pohon = renderDangkal(hal[halaman].default).render();
+      const kartu = cariSemua(pohon, (el, n) => n === 'KeadaanPantau');
+      assert.equal(kartu.length, 1, halaman);
+      assert.equal(kartu[0].props.query.isError, true, halaman);
+    }
   });
 });
 

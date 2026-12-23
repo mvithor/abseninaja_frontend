@@ -91,7 +91,7 @@ const panggilanTugas = () => globalThis.__panggilan.filter((x) => x.url.includes
 const baris = (pohon) => elemen(pohon, 'BarisTugas').map((e) => e.props.t.id);
 
 describe('daftar tugas: permintaan dan pemisahan anak', () => {
-  it('per anak satu permintaan daftar berheader; jumlahnya tidak mengikuti jumlah tugas', () => {
+  it('satu permintaan daftar berheader untuk anak terpilih saja; jumlahnya tidak mengikuti jumlah tugas', () => {
     const jumlah = [2, 40].map((n) => {
       const c = siapkan({ ...DUA, 'wali-mobile/beranda/tugas/r': daftar('r', n) });
       const p = halaman();
@@ -100,7 +100,7 @@ describe('daftar tugas: permintaan dan pemisahan anak', () => {
     });
     assert.deepEqual(jumlah[0], jumlah[1]);
     const daftarTugas = globalThis.__panggilan.filter((x) => x.url.endsWith('/tugas-mapel-anak'));
-    assert.deepEqual(daftarTugas.map((x) => x.params.siswa_id), ['r', 's']);
+    assert.deepEqual(daftarTugas.map((x) => x.params.siswa_id), ['r']);
     for (const x of daftarTugas) assert.equal(x.headers['X-Client-Features'], 'wali-pilih-anak-v1');
     const mapel = globalThis.__panggilan.filter((x) => x.url.endsWith('/mapel-options'));
     assert.deepEqual(mapel.map((x) => x.params.siswa_id), ['r']);
@@ -115,8 +115,33 @@ describe('daftar tugas: permintaan dan pemisahan anak', () => {
     const kunciBeranda = tugasSaja(beranda);
     const sini = siapkan(DUA);
     halaman();
-    assert.deepEqual(tugasSaja(sini), kunciBeranda);
-    assert.deepEqual(globalThis.__panggilan.filter((x) => x.url.endsWith('/tugas-mapel-anak')), dariBeranda);
+    assert.deepEqual(tugasSaja(sini), kunciBeranda.slice(0, 1));
+    assert.deepEqual(globalThis.__panggilan.filter((x) => x.url.endsWith('/tugas-mapel-anak')), dariBeranda.slice(0, 1));
+  });
+
+  it('anak lain tidak diminta satu per satu: angkanya dari cache atau satu ringkasan bersama', () => {
+    const ids = ['r', 's', 't', 'u'];
+    const c = siapkan({
+      'wali-mobile/beranda/nama-anak': nama(ids),
+      'wali-mobile/beranda/tugas/r': daftar('r', 3),
+      'wali-mobile/beranda/tugas/t': daftar('t', 1),
+      'wali-beranda': { data: { anak: [{ siswa_id: 's', tugas: { tertunda: 5, daftar: [] } }] } },
+    });
+    const p = halaman();
+    assert.deepEqual(elemen(p, 'PilihAnak')[0].props.daftar.map((a) => a.sub), [
+      '3 perlu dikumpulkan', '5 perlu dikumpulkan', '1 perlu dikumpulkan', undefined,
+    ]);
+    assert.deepEqual(globalThis.__panggilan.filter((x) => x.url.endsWith('/tugas-mapel-anak')).map((x) => x.params.siswa_id), ['r']);
+    assert.equal(c.kueri.filter((k) => k.queryKey[0] === 'wali-beranda').length, 1);
+  });
+
+  it('alamat menyebut anak tetapi daftar anak gagal: tidak meminta apa pun dan menawarkan coba lagi', () => {
+    const c = siapkan({ 'wali-mobile/beranda/nama-anak': { galat: { response: { status: 500 } } } }, { cari: 'anak=s' });
+    const p = halaman();
+    assert.equal(globalThis.__panggilan.filter((x) => x.url.includes('/tugas-mapel-anak')).length, 0);
+    assert.equal(c.kueri.filter((k) => k.queryKey[2] === 'tugas').length, 0);
+    assert.equal(elemen(p, 'GalatTugas').length, 1);
+    assert.equal(elemen(p, 'RangkaTugas').length, 0);
   });
 
   it('hanya tugas anak terpilih yang tampil; anak tak dikenal jatuh ke anak pertama', () => {

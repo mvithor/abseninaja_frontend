@@ -8,6 +8,7 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { adaPilihAnak, panggilanAnak } from 'src/apps/wali/dasbor/dataBeranda';
+import { useRingkasanAnak } from 'src/apps/wali/dasbor/useAgregat';
 import { useSekarang } from 'src/apps/wali/dasbor/useBeranda';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import AnakTunggal from 'src/apps/wali/pantau/AnakTunggal';
@@ -27,16 +28,20 @@ import 'src/apps/wali/tugas/tugas.css';
 const SEMPIT = '(max-width:1100px)';
 const BELUM_ADA = Object.freeze({ isPending: true });
 
-/** Keterangan di bawah nama anak pada pemilih. */
-const ketAnak = (q) => {
+const teksPerlu = (n, lebih) => (n || lebih ? `${n}${lebih ? '+' : ''} perlu dikumpulkan` : 'Semua terkumpul');
+
+/**
+ * Keterangan di bawah nama anak pada pemilih. Daftar hanya diambil untuk anak terpilih; anak lain memakai daftar yang
+ * sudah ada di cache atau jumlah dari ringkasan server, dan tanpa keduanya tidak diberi keterangan.
+ */
+const ketAnak = (q, ringkas, terpilih) => {
   if (!q?.data) {
-    if (!q?.isError) return 'Memuat';
-    return jenisGalatMobile(q.error) === 'tanpa-kelas' ? 'Belum ada kelas' : 'Belum bisa dimuat';
+    if (q?.isError) return jenisGalatMobile(q.error) === 'tanpa-kelas' ? 'Belum ada kelas' : 'Belum bisa dimuat';
+    if (ringkas) return teksPerlu(ringkas.tertunda, false);
+    return terpilih ? 'Memuat' : undefined;
   }
   const daftar = q.data.data || [];
-  const n = perluDikumpulkan(daftar);
-  const lebih = (q.data.meta?.total ?? 0) > daftar.length;
-  return n || lebih ? `${n}${lebih ? '+' : ''} perlu dikumpulkan` : 'Semua terkumpul';
+  return teksPerlu(perluDikumpulkan(daftar), (q.data.meta?.total ?? 0) > daftar.length);
 };
 
 const TugasWali = () => {
@@ -60,10 +65,13 @@ const TugasWali = () => {
   const siswaId = dipilih?.id ?? '';
   const zona = dipilih?.zona || timeZone;
   const tanpaAnak = Boolean(nama.data) && !anak.length;
-  const siap = !nama.isPending && !tanpaAnak;
+  // Galat daftar anak sementara alamat menyebut satu anak: ditahan, supaya tugas anak lain tidak tampil sebagai miliknya.
+  const galatAnak = Boolean(sp.get('anak')) && nama.isError && !nama.data;
+  const siap = !nama.isPending && !tanpaAnak && !galatAnak;
+  const gabungan = useRingkasanAnak({ ambil: fitur && anak.length > 1 });
   const sebutan = dipilih && (fitur || anak.length === 1) ? dipilih.panggil : 'anak';
 
-  const dasar = useDaftarDasar({ ids: fitur ? anak.map((a) => a.id) : [siswaId], fitur, siap });
+  const dasar = useDaftarDasar({ ids: fitur ? anak.map((a) => a.id) : [siswaId], diminta: siswaId, fitur, siap });
   const qMapel = useMapelAnak({ siswaId, fitur, siap });
   const denganMapel = useDaftarSaring({ siswaId, fitur, mapel, status: '', page: 1, aktif: siap && Boolean(mapel) });
   const acuan = (mapel ? denganMapel : dasar[siswaId]) || BELUM_ADA;
@@ -130,7 +138,7 @@ const TugasWali = () => {
       return <AnakTunggal id={dipilih.id} nama={dipilih.nama} kelas={kelas} />;
     }
     if (fitur) {
-      return <PilihAnak daftar={anak.map((a) => ({ id: a.id, nama: a.nama, sub: ketAnak(dasar[a.id]) }))} terpilih={siswaId} onPilih={pilihAnak} />;
+      return <PilihAnak daftar={anak.map((a) => ({ id: a.id, nama: a.nama, sub: ketAnak(dasar[a.id], gabungan[a.id]?.tugas, a.id === siswaId) }))} terpilih={siswaId} onPilih={pilihAnak} />;
     }
     return kelas ? (
       <div className="note" role="status">
@@ -140,6 +148,7 @@ const TugasWali = () => {
   };
 
   const isi = () => {
+    if (galatAnak) return galatDaftar(nama);
     if (tanpaAnak) return <section className="kt"><KosongTugas ikon="tugas" judul={PESAN_KEADAAN['tanpa-anak']} /></section>;
     if (!semua) return acuan.isError ? galatDaftar(acuan) : <RangkaTugas />;
     return (

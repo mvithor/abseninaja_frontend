@@ -87,7 +87,7 @@ Jelajah.propTypes = { daftar: PropTypes.array.isRequired, anak: PropTypes.object
 const EkskulWali = () => {
   const { status, pesan, timeZone } = useSesiMobile();
   const [sp] = useSearchParams();
-  const { pilihan, pilih, fitur, anak: dipilih, tanpaAnak, param } = useAnakPilihan();
+  const { pilihan, pilih, fitur, anak: dipilih, tanpaAnak, galat, param } = useAnakPilihan();
   // Dengan server yang bisa memilih anak, keduanya hanya berisi anak terpilih dan katalog sekolahnya.
   const q = useEkskulAnak(param);
   const qKatalog = useKatalogEkskul(param);
@@ -122,6 +122,8 @@ const EkskulWali = () => {
         />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
+        ) : galat ? (
+          <KeadaanPantau query={galat}>{() => null}</KeadaanPantau>
         ) : tanpaAnak ? (
           <KartuWali><Kosong ikon={IconUsersGroup}>{PESAN_KEADAAN['tanpa-anak']}</Kosong></KartuWali>
         ) : (
