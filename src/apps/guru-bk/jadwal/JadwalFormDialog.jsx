@@ -21,6 +21,7 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import SiswaBinaanAutocomplete from 'src/components/jurnal-bk/SiswaBinaanAutocomplete';
+import { useSiswaTujuan } from 'src/components/jurnal-bk/useMuridTujuan';
 import { JENIS_LAYANAN } from 'src/components/jurnal-bk/jurnalConfig';
 import { LOKASI_SARAN } from 'src/components/jadwal-bk/jadwalConfig';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
@@ -36,8 +37,9 @@ const tambahMenit = (jam, menit) => {
 };
 
 // Buat jadwal baru (jadwal = null) atau ubah/jadwal ulang sesi yang masih "Terjadwal".
-// `awal` mengisi nilai awal untuk sesi baru: { tanggal: Date, jam_mulai, jam_selesai, siswa }.
-const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
+// `awal` mengisi nilai awal untuk sesi baru: { tanggal: Date, jam_mulai, jam_selesai, siswa }. `awal.siswa` boleh datang
+// belakangan atau dicabut (murid tujuan yang menunggu pemeriksaan akses).
+const JadwalFormDialog = ({ jadwal, awal, peringatan, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const isBaru = !jadwal;
   // Hari ini menurut zona sekolah, bukan jam peramban: nilai awal dan batas bawah pemilih memakainya.
@@ -62,6 +64,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
     lokasi: jadwal?.lokasi || 'Ruang BK 1',
     catatan: jadwal?.catatan || '',
   }));
+  useSiswaTujuan(awal?.siswa, setForm);
   const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
@@ -84,7 +87,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
   });
 
   const handleSimpan = () => {
-    if (!form.siswa.length) return setError('Pilih minimal satu siswa');
+    if (!form.siswa.length) return setError('Pilih minimal satu murid');
     if (form.topik.trim().length < 3) return setError('Topik minimal 3 karakter');
     if (!form.jam_mulai || !form.jam_selesai || form.jam_selesai <= form.jam_mulai) return setError('Jam selesai harus setelah jam mulai');
     // Dievaluasi terhadap hari sekolah saat kirim; YMD yang divalidasi dipakai apa adanya pada payload.
@@ -107,6 +110,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
     <Dialog open onClose={() => !mutation.isPending && onClose()} fullWidth maxWidth="sm">
       <DialogTitle>{isBaru ? 'Buat Jadwal Konseling' : 'Ubah Jadwal Konseling'}</DialogTitle>
       <DialogContent dividers>
+        {peringatan}
         <Grid container spacing={2} rowSpacing={0}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <CustomFormLabel sx={{ mt: 0 }}>Tanggal</CustomFormLabel>
@@ -139,7 +143,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
             />
           </Grid>
           <Grid size={{ xs: 12 }}>
-            <CustomFormLabel>Siswa</CustomFormLabel>
+            <CustomFormLabel>Murid</CustomFormLabel>
             <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
@@ -189,6 +193,7 @@ const JadwalFormDialog = ({ jadwal, awal, onClose, onSuccess }) => {
 JadwalFormDialog.propTypes = {
   jadwal: PropTypes.object,
   awal: PropTypes.object,
+  peringatan: PropTypes.node,
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
 };

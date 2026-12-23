@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Box, Skeleton } from "@mui/material";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
@@ -18,6 +18,8 @@ import {
   rentangTampilan,
 } from "src/apps/guru-bk/jadwal/kalenderBkUtil";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
+import PeringatanMurid from "src/components/jurnal-bk/PeringatanMurid";
+import { useMuridTujuan } from "src/components/jurnal-bk/useMuridTujuan";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { formatTanggalPanjang, hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
@@ -37,15 +39,8 @@ const jamSekolah = (timeZone) =>
     new Date(),
   );
 
-/** Murid kiriman layar lain (state router) menjadi isian form; null bila tidak ada atau tidak utuh. */
-const muridDariState = (murid) => {
-  if (!isUUID(String(murid?.id || ""))) return null;
-  const kelas = typeof murid.kelas === "string" ? { nama: murid.kelas } : murid.kelas;
-  return { id: murid.id, nama: murid.nama, kelas };
-};
-
-// state.muridTerpilih membuka form jadwal baru dengan murid terisi (dari profil, riwayat, dasbor).
-// ?siswa=<id>&buat=1 masih diterima untuk tautan lama.
+// state.muridTerpilih ({ id }) membuka form jadwal baru untuk murid itu (dari profil, riwayat, dasbor).
+// Nama dan kelasnya baru diisikan sesudah server membuktikan akses (useMuridTujuan).
 const JadwalKonselingPage = () => {
   const t = useToken();
   const navigate = useNavigate();
@@ -54,13 +49,12 @@ const JadwalKonselingPage = () => {
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const sekarangMenit = keMenit(jamSekolah(timezone));
-  const [searchParams, setSearchParams] = useSearchParams();
   // Kalender dibuka di hari ini menurut zona sekolah, bukan jam peramban.
   const [tanggal, setTanggal] = useState(() => parseTanggalYMD(hariIni));
   const [tampilan, setTampilan] = useState("minggu");
   const [lingkup, setLingkup] = useState(LINGKUP.SAYA);
   const [statusAktif, setStatusAktif] = useState("");
-  const [form, setForm] = useState(null); // { jadwal?, awal? }
+  const [form, setForm] = useState(null); // { jadwal?, awal?, muridId? }
   const [detail, setDetail] = useState(null);
   const [catatan, setCatatan] = useState(null);
   const [pesan, setPesan] = useState("");
@@ -98,29 +92,15 @@ const JadwalKonselingPage = () => {
   });
   const agendaHariIni = agendaData || [];
 
-  // Buka form dari tautan Riwayat Murid.
-  const siswaParam = searchParams.get("buat") ? searchParams.get("siswa") : null;
-  const { data: siswaAwal } = useQuery({
-    queryKey: ["bk-pemetaan-siswa-detail", siswaParam],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/pemetaan/siswa/${siswaParam}`)).data?.data,
-    enabled: isUUID(siswaParam || ""),
-  });
-  useEffect(() => {
-    if (!siswaAwal) return;
-    setForm({
-      awal: { siswa: [{ id: siswaAwal.id, nama: siswaAwal.nama, nis: siswaAwal.nis, kelas: siswaAwal.kelas }] },
-    });
-    setSearchParams({}, { replace: true });
-  }, [siswaAwal, setSearchParams]);
-
   // Murid dari state router dibaca sekali lalu dibuang, supaya muat ulang atau kembali tidak membukanya lagi.
   const muridTerpilih = location.state?.muridTerpilih;
   useEffect(() => {
     if (!muridTerpilih) return;
-    const murid = muridDariState(muridTerpilih);
-    if (murid) setForm({ awal: { siswa: [murid] } });
+    const muridId = String(muridTerpilih.id || "");
+    if (isUUID(muridId)) setForm({ awal: {}, muridId });
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [muridTerpilih, location.pathname, location.search, navigate]);
+  const tujuan = useMuridTujuan(form?.muridId || null);
 
   const tampilPesan = (msg) => {
     setPesan(msg);
@@ -302,7 +282,8 @@ const JadwalKonselingPage = () => {
         <JadwalFormDialog
           key={form.jadwal?.id || "baru"}
           jadwal={form.jadwal}
-          awal={form.awal}
+          awal={form.muridId ? { ...form.awal, siswa: tujuan.murid ? [tujuan.murid] : [] } : form.awal}
+          peringatan={form.muridId ? <PeringatanMurid {...tujuan} /> : null}
           onClose={() => setForm(null)}
           onSuccess={(msg) => {
             setForm(null);

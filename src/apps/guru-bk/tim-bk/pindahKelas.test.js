@@ -1,5 +1,5 @@
-// Peta kelas Tim BK: tetapkan/pindahkan kelas lewat SATU permintaan transaksional, lepas lewat PATCH dengan daftar yang baru
-// diambil, dan tiap pengiriman serta efeknya terikat pada sesi pembuatnya (interceptor permintaan NYATA dipakai tiruan axios).
+// Peta kelas Tim BK: tetapkan, pindahkan, dan lepas kelas lewat SATU permintaan bersyarat, dan tiap pengiriman serta
+// efeknya terikat pada sesi pembuatnya (interceptor permintaan NYATA dipakai tiruan axios).
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
@@ -31,16 +31,19 @@ let dibuang;
 let jalan;
 let jawab;
 let halaman;
+let sebelumKirim;
 
 beforeEach(() => {
+  sebelumKirim = () => {};
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout'] });
   permintaan = [];
   dibuang = [];
   jalan = null;
-  jawab = { post: () => ({ msg: 'Kelas dipindahkan' }), patch: () => ({ msg: 'Kelas diperbarui' }), get: () => ({ data: layarAwal.list }) };
+  jawab = { post: () => ({ msg: 'Kelas dipindahkan' }) };
   const interceptor = m.interceptor.buatRequestInterceptor({ getAccessToken: () => null, isTokenExpired: () => false, forceLogout() {} });
   globalThis.__klien = async (metode, url, badan, konfig = {}) => {
+    sebelumKirim();
     await interceptor({ ...konfig, url });
     permintaan.push({ metode, url, ...(badan ? { badan } : {}) });
     return { data: await jawab[metode]() };
@@ -84,27 +87,23 @@ describe('Tim BK: peta kelas', () => {
     assert.equal(permintaan.length, 1);
   });
 
-  it('melepas: kelas_ids dihitung dari daftar yang baru diambil, bukan salinan di layar', async () => {
-    jawab.get = () => ({ data: [anggota('bk-a', 1, 2, 7), anggota('bk-b', 3)] });
+  it('melepas: satu POST pindah-kelas dengan ke_anggota_id null, tanpa membaca atau mengganti seluruh kelas', async () => {
     await pilih({ id: 1, bk: { id: 'bk-a' } }, '');
-    assert.deepEqual(permintaan, [
-      { metode: 'get', url: '/api/v1/guru-bk/tim' },
-      { metode: 'patch', url: '/api/v1/guru-bk/tim/bk-a', badan: { kelas_ids: [2, 7] } },
-    ]);
+    assert.deepEqual(permintaan, [{ metode: 'post', url: '/api/v1/guru-bk/tim/pindah-kelas', badan: { kelas_id: 1, dari_anggota_id: 'bk-a', ke_anggota_id: null } }]);
   });
 
-  it('melepas: pemegang sudah berganti, tidak ada PATCH; pesan tampil dan daftar dimuat ulang', async () => {
-    jawab.get = () => ({ data: [anggota('bk-a', 2), anggota('bk-b', 1, 3)] });
+  it('melepas: pemegang sudah berganti (409), pesan server tampil dan daftar dimuat ulang', async () => {
+    jawab.post = () => galat409('Kelas sudah tidak dipegang anggota itu');
     await pilih({ id: 1, bk: { id: 'bk-a' } }, '');
-    assert.deepEqual(permintaan.map((p) => p.metode), ['get']);
-    assert.match(pesan().error, /Pemegang kelas ini sudah berubah/);
+    assert.equal(permintaan.length, 1);
+    assert.equal(pesan().error, 'Kelas sudah tidak dipegang anggota itu');
     assert.ok(dibuang.includes('bk-tim'));
   });
 
-  it('sesi berganti di antara baca ulang dan PATCH: PATCH tidak terkirim dan tidak ada pesan di sesi baru', async () => {
-    jawab.get = () => { m.cache.naikkanGenerasiSesi(); return { data: layarAwal.list }; };
+  it('melepas: sesi berganti sebelum dikirim, tidak ada permintaan dan tidak ada pesan di sesi baru', async () => {
+    sebelumKirim = () => m.cache.naikkanGenerasiSesi();
     await pilih({ id: 1, bk: { id: 'bk-a' } }, '');
-    assert.deepEqual(permintaan.map((p) => p.metode), ['get']);
+    assert.deepEqual(permintaan, []);
     assert.ok(!pesan().error);
     assert.deepEqual(dibuang, []);
   });

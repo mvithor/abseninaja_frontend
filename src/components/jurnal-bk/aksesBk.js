@@ -7,12 +7,8 @@ export const aksesDitolak = (galat) => [403, 404].includes(galat?.response?.stat
 /** `retry` kueri rincian: penolakan akses berlaku saat itu juga, gangguan lain mengikuti aturan aplikasi. */
 export const cobaUlangBk = (jumlahGagal, galat) => !aksesDitolak(galat) && ulangKueri(jumlahGagal, galat);
 
-/**
- * Data yang sudah dijawab server sejak layar ini memintanya; salinan cache lama belum boleh tampil.
- * Saat luring tidak ada jawaban yang bisa ditunggu, jadi yang tersimpan tetap dipakai.
- */
-export const dataSegar = (kueri) =>
-  kueri.isFetchedAfterMount || kueri.fetchStatus === 'paused' ? kueri.data : undefined;
+/** Kueri yang belum pernah berhasil dan tidak sedang bisa berhasil (galat, atau luring): tampilkan pesan, bukan rangka. */
+export const belumTerbukti = (kueri) => Boolean(kueri.isError) || kueri.fetchStatus === 'paused';
 
 /** Catatan yang isinya hanya boleh diambil lewat GET /jurnal/:id saat dibuka. */
 export const isiLewatDetail = (entri) =>

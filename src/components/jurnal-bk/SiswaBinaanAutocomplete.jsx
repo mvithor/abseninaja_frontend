@@ -40,7 +40,7 @@ const SiswaBinaanAutocomplete = ({ value, onChange, error }) => {
       filterOptions={(x) => x}
       getOptionLabel={(o) => o.nama}
       isOptionEqualToValue={(o, v) => o.id === v.id}
-      noOptionsText={q ? 'Siswa tidak ditemukan di kelas binaan Anda' : 'Ketik nama atau NIS'}
+      noOptionsText={q ? 'Murid tidak ditemukan di kelas binaan' : 'Ketik nama atau NIS'}
       renderOption={(props, o) => {
         const { key, ...rest } = props;
         return (
@@ -53,7 +53,7 @@ const SiswaBinaanAutocomplete = ({ value, onChange, error }) => {
         );
       }}
       renderInput={(params) => (
-        <TextField {...params} error={error} placeholder={value.length ? '' : 'Cari nama / NIS siswa'} />
+        <TextField {...params} error={error} placeholder={value.length ? '' : 'Cari nama / NIS murid'} />
       )}
     />
   );

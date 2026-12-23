@@ -2,13 +2,13 @@
  * Alat uji layar BK untuk `node:test`: komponen dirender dangkal, `useQuery` memakai QueryObserver NYATA dengan urutan
  * yang sama seperti `useBaseQuery`, dan server ditiru lewat `env.jawab`. Hanya diimpor berkas `*.test.js`.
  */
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, onlineManager } from '@tanstack/react-query';
 import { renderDangkal } from '../../utils/ujiKomponen.js';
 
 export const jeda = (ms = 25) => new Promise((r) => { setTimeout(r, ms); });
 
 export const TIRUAN_BK = {
-  '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };',
+  '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a), post: (...a) => globalThis.__klien.post(...a) };',
   '(^|/)store/Store$': 'export const persistor = { purge: async () => {} }; export const store = {};',
 };
 
@@ -27,6 +27,13 @@ export const catatan = (tambahan = {}) => ({
 });
 
 export const galat = (status) => Object.assign(new Error(status ? `HTTP ${status}` : 'Network Error'), status ? { response: { status, data: {} } } : {});
+
+/** Tiga cara pemeriksaan akses tidak pernah berhasil. Dipasang sebelum layar dibuka; `env.tutup` memulihkan daring. */
+export const GANGGUAN = {
+  luring: () => onlineManager.setOnline(false),
+  'galat jaringan': (env) => { env.jawab = () => { throw galat(); }; },
+  'galat 500': (env) => { env.jawab = () => { throw galat(500); }; },
+};
 
 export function buatLingkungan() {
   const qc = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
@@ -71,6 +78,8 @@ export function buatLingkungan() {
     };
   };
 
-  env.tutup = () => { pengamat.forEach((p) => p.destroy()); qc.clear(); };
+  env.tutup = () => { onlineManager.setOnline(true); pengamat.forEach((p) => p.destroy()); qc.clear(); };
+  /** Data semua kueri berawalan `awalan` (kunci privat memuat nomor pembukaan, jadi tidak dibaca dengan kunci persis). */
+  env.dataCache = (awalan) => qc.getQueriesData({ queryKey: awalan }).map(([, data]) => data).filter((d) => d !== undefined);
   return env;
 }

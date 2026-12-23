@@ -62,7 +62,7 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
             </Button>
           }
         >
-          Koordinator BK meminta izin membaca <b>{masuk.length} catatan rahasia</b> Anda.
+          Koordinator BK meminta izin membaca <b>{masuk.length} catatan rahasia</b>.
         </Alert>
       )}
 
@@ -70,7 +70,7 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
         <DialogTitle>
           Permintaan Izin Baca Catatan Rahasia
           <Typography variant="body2" color="text.secondary">
-            Koordinator hanya dapat membaca catatan yang Anda setujui. Izin bisa dicabut kapan saja dari detail catatan.
+            Koordinator hanya dapat membaca catatan yang disetujui penulisnya. Izin bisa dicabut kapan saja dari detail catatan.
           </Typography>
         </DialogTitle>
         <DialogContent dividers>

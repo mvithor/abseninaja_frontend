@@ -37,7 +37,7 @@ const geserTanggal = (ymd, hari) => {
   return formatTanggalYMD(d);
 };
 
-/** "16 Nov – 15 Des 2026", atau satu tanggal bila rentangnya sehari. */
+/** "16 Nov – 15 Des 2026", atau satu tanggal bila rentangnya sehari; lintas tahun memuat kedua tahun. */
 const labelRentang = (dari, sampai) => {
   const a = parseTanggalYMD(dari);
   const b = parseTanggalYMD(sampai);
@@ -45,7 +45,8 @@ const labelRentang = (dari, sampai) => {
   const akhir = `${b.getDate()} ${BULAN[b.getMonth()]} ${b.getFullYear()}`;
   if (dari === sampai) return akhir;
   const sama = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
-  return `${a.getDate()}${sama ? "" : ` ${BULAN[a.getMonth()]}`} – ${akhir}`;
+  const tahunAwal = a.getFullYear() === b.getFullYear() ? "" : ` ${a.getFullYear()}`;
+  return `${a.getDate()}${sama ? "" : ` ${BULAN[a.getMonth()]}`}${tahunAwal} – ${akhir}`;
 };
 
 const fetchJurnal = async (params) => {

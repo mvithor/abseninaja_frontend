@@ -30,12 +30,13 @@ import {
 import { hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
 import {
   aksesDitolak,
+  belumTerbukti,
   buangCacheMurid,
   cobaUlangBk,
-  dataSegar,
   tanpaIsiRahasia,
 } from "src/components/jurnal-bk/aksesBk";
 import { catatMuridDilihat, lupakanMurid } from "src/apps/guru-bk/muridTerakhir";
+import { useKunciBuka } from "src/components/jurnal-bk/useKunciBuka";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import {
   FONT_ISI,
@@ -165,15 +166,16 @@ const HalamanMurid = () => {
   }, [safeId, navigate]);
 
   const sudahDitolak = Boolean(safeId) && ditolakId === safeId;
+  const buka = useKunciBuka(safeId);
   const kueriProfil = useQuery({
-    queryKey: ["bk-pemetaan-siswa-detail", safeId],
+    queryKey: ["bk-pemetaan-siswa-detail", safeId, buka],
     queryFn: async () => (await axiosInstance.get(`${BK_API}/pemetaan/siswa/${safeId}`)).data?.data,
     enabled: Boolean(safeId) && !sudahDitolak,
     gcTime: 0,
     retry: cobaUlangBk,
   });
   const kueriRiwayat = useQuery({
-    queryKey: ["bk-riwayat-detail", safeId],
+    queryKey: ["bk-riwayat-detail", safeId, buka],
     queryFn: async () => {
       const isi = (await axiosInstance.get(`${BK_API}/riwayat/${safeId}`)).data?.data;
       return isi && { ...isi, penanganan: (isi.penanganan || []).map(tanpaIsiRahasia) };
@@ -194,11 +196,11 @@ const HalamanMurid = () => {
     buangCacheMurid(queryClient, safeId);
   }, [ditolakBaru, safeId, queryClient]);
 
-  // Hanya jawaban sejak halaman dibuka yang tampil: cache lama tidak boleh mendahului pemeriksaan akses.
-  const data = ditolak ? undefined : dataSegar(kueriProfil);
-  const riwayat = ditolak ? undefined : dataSegar(kueriRiwayat);
-  const profilGagal = !data && Boolean(kueriProfil.isError);
-  const riwayatGagal = !riwayat && Boolean(kueriRiwayat.isError);
+  // Kuncinya baru tiap pembukaan, jadi data hanya ada sesudah server menjawab sukses pada pembukaan ini.
+  const data = ditolak ? undefined : kueriProfil.data;
+  const riwayat = ditolak ? undefined : kueriRiwayat.data;
+  const profilGagal = !data && belumTerbukti(kueriProfil);
+  const riwayatGagal = !riwayat && belumTerbukti(kueriRiwayat);
   const isLoading = !data && !profilGagal;
   const galat = kueriProfil.error || kueriRiwayat.error;
 
@@ -216,7 +218,7 @@ const HalamanMurid = () => {
   }, [ditolak, safeId, namaDilihat, kelasIdDilihat, kelasNamaDilihat]);
   const bukaDenganMurid = (jalur) => {
     if (!murid) return;
-    navigate(jalur, { state: { muridTerpilih: { id: safeId, nama: murid.nama, kelas: murid.kelas } } });
+    navigate(jalur, { state: { muridTerpilih: { id: safeId } } });
   };
   const tampilkanPesan = (msg) => {
     setPesan(msg);

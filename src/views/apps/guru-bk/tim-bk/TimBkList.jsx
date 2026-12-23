@@ -32,10 +32,8 @@ import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 
 const KUNCI_SEGAR = ["bk-tim", "bk-referensi-kelas", "bk-pemetaan-ringkasan", "bk-pemetaan-siswa"];
 
-const PESAN_PEMEGANG_BERUBAH = "Pemegang kelas ini sudah berubah. Peta kelas dimuat ulang.";
-
-const fetchTim = async (konfig) => {
-  const res = await axiosInstance.get(`${BK_API}/tim`, konfig);
+const fetchTim = async () => {
+  const res = await axiosInstance.get(`${BK_API}/tim`);
   return {
     list: Array.isArray(res.data?.data) ? res.data.data : [],
     kelasTanpaBk: res.data?.meta?.kelas_tanpa_bk || [],
@@ -65,7 +63,7 @@ const TimBkList = () => {
 
   const { data, isLoading, isError, error: queryError } = useQuery({
     queryKey: ["bk-tim"],
-    queryFn: () => fetchTim(),
+    queryFn: fetchTim,
   });
   const { data: kelas = [], isLoading: kelasLoading } = useQuery({
     queryKey: ["bk-referensi-kelas"],
@@ -98,27 +96,15 @@ const TimBkList = () => {
     },
   });
 
-  // Menetapkan atau memindahkan kelas: SATU permintaan transaksional, server menolak (409) bila
-  // pemegangnya sudah bukan `dariId`. Melepas tanpa tujuan baru: PATCH anggota dengan kelas_ids dari
-  // daftar yang baru diambil, bukan salinan saat layar digambar. `sesiMasihSama` menahan tiap permintaan
+  // Menetapkan, memindahkan, atau melepas (ke null) kelas: SATU permintaan bersyarat yang hanya menyentuh
+  // kelas itu; server menolak (409) bila pemegangnya sudah bukan `dariId`. `sesiMasihSama` menahan permintaan
   // bila sesi berganti, jagaMutasiSesi menahan efek jawabannya.
   const pindahMutation = useMutation(
     jagaMutasiSesi({
       mutationFn: async ({ kelasId, dariId, keId }) => {
+        const badan = { kelas_id: kelasId, dari_anggota_id: dariId, ke_anggota_id: keId };
         const konfig = { sesiMasihSama: rekamSesi() };
-        if (keId) {
-          const badan = { kelas_id: kelasId, dari_anggota_id: dariId, ke_anggota_id: keId };
-          return (await axiosInstance.post(`${BK_API}/tim/pindah-kelas`, badan, konfig)).data;
-        }
-        const lama = (await fetchTim(konfig)).list.find((a) => a.id === dariId);
-        const dipegang = (lama?.kelas || []).map((k) => k.id);
-        if (!dipegang.includes(kelasId)) {
-          throw Object.assign(new Error(PESAN_PEMEGANG_BERUBAH), {
-            response: { status: 409, data: { msg: PESAN_PEMEGANG_BERUBAH } },
-          });
-        }
-        const sisa = { kelas_ids: dipegang.filter((id) => id !== kelasId) };
-        return (await axiosInstance.patch(`${BK_API}/tim/${dariId}`, sisa, konfig)).data;
+        return (await axiosInstance.post(`${BK_API}/tim/pindah-kelas`, badan, konfig)).data;
       },
       onSuccess: (res) => {
         segarkan();

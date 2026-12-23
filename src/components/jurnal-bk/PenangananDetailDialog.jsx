@@ -72,7 +72,7 @@ const PenangananDetailDialog = ({ entri: entriPembuka, timezone, onClose, onUbah
               {entri.rahasia && <Chip size="small" variant="outlined" icon={<IconLock size={14} />} label="Rahasia" />}
             </Box>
 
-            <Bagian judul="Siswa">
+            <Bagian judul="Murid">
               {(entri.siswa || []).map((s) => `${s.nama} · ${s.kelas?.nama || '-'} · ${teksNis(s.nis)}`).join('\n')}
             </Bagian>
 

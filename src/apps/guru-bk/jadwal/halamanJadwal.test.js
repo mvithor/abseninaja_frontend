@@ -56,6 +56,7 @@ beforeEach(() => {
     navigate: (...a) => pindah.push(a),
     queryClient: { invalidateQueries: ({ queryKey }) => dibuang.push(queryKey[0]) },
     useQuery: ({ queryKey }) => {
+      if (queryKey[0] === 'bk-pemetaan-siswa-detail') return { data: queryKey[1] ? kueri.murid : undefined };
       if (queryKey[0] !== 'bk-jadwal') return { data: undefined };
       const agenda = queryKey[1].tanggal_mulai === queryKey[1].tanggal_selesai;
       return { isError: false, refetch() {}, ...kueri[agenda ? 'agenda' : 'kalender'] };
@@ -76,14 +77,15 @@ const galat409 = (msg) => { throw Object.assign(new Error(msg), { response: { st
 
 describe('murid dari state router', () => {
   it('membuka form jadwal baru untuk murid itu lalu membuang state', () => {
-    const h = buka({ pathname: '/dashboard/guru-bk/jadwal', search: '', state: { muridTerpilih: { id: ID_MURID, nama: 'Ani', kelas: { nama: 'X-1' } } } });
+    kueri.murid = { id: ID_MURID, nama: 'Ani', kelas: { nama: 'X-1' } };
+    const h = buka({ pathname: '/dashboard/guru-bk/jadwal', search: '', state: { muridTerpilih: { id: ID_MURID } } });
     assert.deepEqual(ambil(h, 'JadwalFormDialog')?.props.awal, { siswa: [{ id: ID_MURID, nama: 'Ani', kelas: { nama: 'X-1' } }] });
     assert.deepEqual(pindah, [['/dashboard/guru-bk/jadwal', { replace: true, state: null }]]);
   });
 
-  it('kelas berupa teks dibungkus; id tidak sah atau tanpa state: layar biasa', () => {
-    const teks = buka({ pathname: '/j', search: '', state: { muridTerpilih: { id: ID_MURID, nama: 'Ani', kelas: 'X-1' } } });
-    assert.deepEqual(ambil(teks, 'JadwalFormDialog').props.awal.siswa[0].kelas, { nama: 'X-1' });
+  it('nama dari state tidak dipakai sebelum server menjawab; id tidak sah atau tanpa state: layar biasa', () => {
+    const tunggu = buka({ pathname: '/j', search: '', state: { muridTerpilih: { id: ID_MURID, nama: 'Ani', kelas: 'X-1' } } });
+    assert.deepEqual(ambil(tunggu, 'JadwalFormDialog').props.awal.siswa, []);
     assert.equal(ambil(buka({ pathname: '/j', search: '', state: { muridTerpilih: { id: 'x' } } }), 'JadwalFormDialog'), null);
     pindah = [];
     assert.equal(ambil(buka(), 'JadwalFormDialog'), null);
