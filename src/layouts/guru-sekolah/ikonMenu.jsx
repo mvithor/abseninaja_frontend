@@ -24,4 +24,5 @@ export const IkonKelasSaya = buat('M4 20V10M10 20V4M16 20v-8M22 20H2');
 export const IkonProfilLaporan = buat('M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 11a2 2 0 1 0 0.01 0M6 16a3 3 0 0 1 6 0M14 10h4M14 14h4');
 export const IkonPresensiHariIni = buat('M12 11a3 3 0 0 0-3 3c0 2 .5 4 1.5 6M12 7a7 7 0 0 0-7 7c0 2 .4 3.4 1 5M12 3a11 11 0 0 1 9 11c0 1.5-.2 3-.6 4M9 21c-.5-1.5-.8-3-.8-4.5a3.8 3.8 0 0 1 7.6 0c0 1.4.2 3 .8 4.2');
 export const IkonRiwayat = buat('M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2');
+export const IkonUnduh = buat('M12 4v12M7 11l5 5l5-5M5 20h14');
 export const IkonPiket = buat('M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h3M15 19l2 2l4-4');

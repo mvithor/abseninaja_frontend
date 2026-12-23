@@ -112,7 +112,10 @@ describe('pemanggil otomatis di tata letak', () => {
   });
 
   it('rute portal presensi tidak memuat panggilan di luar /presensi-pegawai pada layar pegawai', () => {
-    for (const rel of ['src/views/apps/presensi-pegawai/PresensiHariIni.jsx', 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx']) {
+    for (const rel of [
+      'src/views/apps/presensi-pegawai/PresensiHariIni.jsx', 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx',
+      'src/views/apps/presensi-pegawai/PresensiGuru.jsx', 'src/views/apps/presensi-pegawai/UnduhPresensi.jsx',
+    ]) {
       const sumber = tanpaKomentar(baca(rel));
       assert.doesNotMatch(sumber, /axiosInstance\s*\.\s*(get|post|put|patch|delete)/, `${rel} tidak memanggil langsung`);
       assert.doesNotMatch(sumber, /\/api\/v1\/(?!presensi-pegawai)/, rel);

@@ -70,10 +70,11 @@ const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {}, galatPo
 
 describe('pemilih halaman presensi', () => {
   const akun = (...kode) => ({ role: 'pegawai', daftarPersona: kode.map((k) => ({ kode: k })) });
-  it('halaman baru hanya untuk akun berkerangka guru; peran lain memakai layar lama', () => {
+  it('halaman baru untuk akun berkerangka guru dan akun khusus presensi; peran lain memakai layar lama', () => {
     for (const [kode, harap] of [
       [['guru_mapel', 'presensi_pegawai'], 'baru'], [['guru_arsip', 'presensi_pegawai'], 'baru'],
-      [['presensi_pegawai'], 'lama'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
+      [['presensi_pegawai'], 'baru'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
+      [['kepala_sekolah', 'presensi_pegawai'], 'lama'],
     ]) {
       const s = pasang(m.pilih.default, { props: { guru: 'baru', lain: 'lama' }, pengguna: akun(...kode) });
       assert.equal(s.pohon(), harap, kode.join());

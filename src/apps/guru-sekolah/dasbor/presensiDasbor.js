@@ -90,8 +90,10 @@ const LABEL_KELAS = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', saki
  * Kalender bulan `bulan` (YYYY-MM), kolom pertama Senin. Hari sesudah `hariIni` berstatus depan; hari lampau tanpa
  * catatan dianggap belum presensi. Ringkasan menghitung hari sekolah yang sudah berlalu (bukan libur, bukan hari depan).
  * Hari tanpa catatan sebelum `presensiMulai` tidak dinilai: petaknya seperti hari depan, dan `keterangan` menjelaskannya.
+ * `hanyaBaris`: hari lampau tanpa baris dari server juga tidak dinilai. Riwayat sendiri berisi satu baris per tanggal sejak
+ * pegawai mulai bekerja, jadi tanggal yang kosong berada sebelum itu.
  */
-export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
+export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai, { hanyaBaris = false } = {}) {
   const peta = new Map((Array.isArray(daftar) ? daftar : []).map((baris) => [baris.tanggal, baris]));
   const pertama = `${bulan}-01`;
   const [tahun, nomor] = bulan.split('-').map(Number);
@@ -108,7 +110,7 @@ export function kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
     if (tanggal > hariIni) {
       kelas = 'depan';
       label = `${nama}: belum berlangsung`;
-    } else if (!baris && sebelumPresensiMulai(tanggal, presensiMulai)) {
+    } else if (!baris && (sebelumPresensiMulai(tanggal, presensiMulai) || (hanyaBaris && tanggal < hariIni))) {
       kelas = 'depan';
       label = `${nama}: presensi belum dicatat`;
     } else if (baris?.status === 'LIBUR') {
