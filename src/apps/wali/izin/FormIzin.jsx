@@ -46,6 +46,8 @@ Pilihan.propTypes = { nama: PropTypes.string.isRequired, judul: PropTypes.string
 export const Formulir = ({ anak, jenis, timeZone, userId, siswaAwal, tanggalAwal, jumlahAnak = 0, pengajuan, onGantiAnak, onTerkirim, onBatal, dialog = false }) => {
   const kirim = useAjukanIzin();
   const fileRef = useRef(null);
+  // `isPending` baru berubah pada render berikutnya: tanpa kunci ini dua Enter cepat membuat dua pengajuan.
+  const mengirim = useRef(false);
   const uid = useId();
   const hariIni = tanggalHariIni(timeZone);
   const berikut = hariKerjaBerikut(hariIni);
@@ -94,6 +96,7 @@ export const Formulir = ({ anak, jenis, timeZone, userId, siswaAwal, tanggalAwal
 
   const ajukan = async (e) => {
     e.preventDefault();
+    if (mengirim.current) return;
     setGalatServer([]);
     const g = validasiIzin(f);
     setGalat(g);
@@ -107,6 +110,7 @@ export const Formulir = ({ anak, jenis, timeZone, userId, siswaAwal, tanggalAwal
     if (f.alasan.trim()) fd.append('alasan', f.alasan.trim());
     if (f.lampiran) fd.append('lampiran', f.lampiran);
     const masihSah = rekamSesi();
+    mengirim.current = true;
     try {
       const res = await kirim.mutateAsync(fd);
       // Akun berganti selagi mengirim: jangan menyimpan atau menampilkan apa pun untuk akun yang baru.
@@ -117,6 +121,8 @@ export const Formulir = ({ anak, jenis, timeZone, userId, siswaAwal, tanggalAwal
       if (!masihSah()) return;
       const daftar = daftarGalatServer(err);
       setGalatServer(daftar.length ? daftar : [err?.response?.status === 415 ? 'Tipe lampiran tidak didukung. Gunakan PDF, JPG, atau PNG.' : pesanMobile(err, 'Pengajuan gagal dikirim.')]);
+    } finally {
+      mengirim.current = false;
     }
   };
 

@@ -288,6 +288,16 @@ describe('formulir pengajuan', () => {
     assert.deepEqual(globalThis.__uji.terkirim[1].map(([k]) => k), ['siswa_id', 'tanggal_mulai', 'tanggal_selesai', 'status_kehadiran_id']);
   });
 
+  it('dikirim dua kali sebelum jawaban datang hanya membuat satu pengajuan; sesudahnya bisa mengirim lagi', async () => {
+    globalThis.__uji.jawabanKirim = { msg: 'ok', data: { id: 'z8' } };
+    const f = formulir({ siswaAwal: 's1' });
+    f.pilihan('Jenis').onUbah(5);
+    await Promise.all([f.kirim(), f.kirim()]);
+    assert.equal(globalThis.__uji.terkirim.length, 1);
+    await f.kirim();
+    assert.equal(globalThis.__uji.terkirim.length, 2);
+  });
+
   it('lampiran terpilih ikut sebagai bidang lampiran; input berkas dikosongkan kembali', async () => {
     const f = formulir({ siswaAwal: 's1' });
     f.pilihan('Jenis').onUbah(5);
