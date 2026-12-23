@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { Box, ButtonBase } from '@mui/material';
 import { IconClock } from '@tabler/icons-react';
 import {
-  FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, campurWarna, useToken,
+  FONT_ISI, FONT_JUDUL, PONSEL_BK, RADIUS, RADIUS_TAG, campurWarna, useToken,
 } from '../tampilan/tokenBk';
 import { BULAN_PENDEK, HARI_PANJANG, HARI_PENDEK, hariKe, labelTanggal } from '../tampilan/hariBk';
 import BarisSesi from './BarisSesi';
@@ -226,6 +226,10 @@ const KalenderBk = ({
                     const kecil = rinci
                       ? [j.jenis_layanan?.label, j.lokasi].filter(Boolean).join(' · ')
                       : bukanTerjadwal && j.status?.label;
+                    // Ponsel: kartu pekan selebar 96px atau kurang dan sesi di bawah satu jam tidak memuat susunan penuh.
+                    // Yang disembunyikan tetap ada di nama aksesibel dan di rincian saat diketuk.
+                    const berlajur = !rinci && jumlahLajur > 1;
+                    const sembunyiPonsel = (ya) => (ya ? { [PONSEL_BK]: { display: 'none' } } : null);
                     return (
                       <ButtonBase
                         key={j.id}
@@ -255,18 +259,25 @@ const KalenderBk = ({
                           boxShadow: pilihId === j.id ? `0 0 0 2px ${t.m600}` : 'none',
                           '&:hover': { filter: 'brightness(0.97)' },
                           '&.Mui-focusVisible': { outline: `3px solid ${t.m300}`, outlineOffset: '1px' },
+                          [PONSEL_BK]: {
+                            ...(!rinci && { px: berlajur ? '2px' : '3px' }),
+                            ...(pos.tinggi < 70 && { py: '2px', gap: 0 }),
+                          },
                         }}
                       >
-                        <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap', borderRadius: '0px', '& > svg': { flex: '0 0 auto' } }}>
-                          {jamTitik(j.jam_mulai)}{rinci ? ' – ' : '–'}{jamTitik(j.jam_selesai)}
-                          {rinci && bukanTerjadwal ? ` · ${j.status?.label}` : ''}
+                        <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap', borderRadius: '0px', '& > svg': { flex: '0 0 auto' }, ...(!rinci && { [PONSEL_BK]: { fontSize: 12, gap: '2px' } }) }}>
+                          <span>
+                            {jamTitik(j.jam_mulai)}
+                            <Box component="span" sx={sembunyiPonsel(berlajur)}>{rinci ? ' – ' : '–'}{jamTitik(j.jam_selesai)}</Box>
+                            {rinci && bukanTerjadwal ? ` · ${j.status?.label}` : ''}
+                          </span>
                           {telat && <IconClock size={12} stroke={2.2} />}
                         </Box>
-                        <Box component="b" sx={{ font: `600 12px/1.35 ${FONT_ISI}`, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: coret(j) }}>
+                        <Box component="b" sx={{ font: `600 12px/1.35 ${FONT_ISI}`, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: coret(j), ...sembunyiPonsel(pos.tinggi < 36) }}>
                           {namaRingkas(j)}
                         </Box>
                         {kecil && (
-                          <Box component="small" sx={{ fontSize: 13, lineHeight: 1.35, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <Box component="small" sx={{ fontSize: 13, lineHeight: 1.35, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...sembunyiPonsel(pos.tinggi < 56) }}>
                             {kecil}
                           </Box>
                         )}
