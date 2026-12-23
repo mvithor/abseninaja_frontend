@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { IconCheck, IconClock, IconUser, IconUsersGroup } from '@tabler/icons-react';
 import { tautanAman } from 'src/apps/wali/prestasi/dataPrestasi';
-import { nadaEkskul, teksHari, teksJadwal } from './dataEkskul';
+import { nadaEkskul, teksHari, teksLatihan } from './dataEkskul';
 
 /** Sampul berwarna: lingkaran dan gelombang rancangan, dengan logo ekskul bila ada. */
 export const SeniEkskul = ({ logo }) => {
@@ -22,7 +22,7 @@ export const SeniEkskul = ({ logo }) => {
 SeniEkskul.propTypes = { logo: PropTypes.string };
 
 /** Kartu besar ekskul yang diikuti anak. */
-export const KartuDiikuti = ({ ekskul, disetujui, jadwal, pembina, onBuka }) => (
+export const KartuDiikuti = ({ ekskul, disetujui, jadwal, pembina, hari, onBuka }) => (
   <button type="button" className={`ekbig tn-${nadaEkskul(ekskul.id)}`} onClick={onBuka}>
     <SeniEkskul logo={ekskul.logo_url} />
     <span className="ekbg-a">
@@ -42,7 +42,7 @@ export const KartuDiikuti = ({ ekskul, disetujui, jadwal, pembina, onBuka }) => 
       <b>{ekskul.nama_ekskul}</b>
       <span>
         <IconClock size={16} aria-hidden="true" />
-        {teksJadwal(jadwal)}
+        {teksLatihan(jadwal, hari)}
       </span>
       {pembina.length > 0 && (
         <span>
@@ -53,7 +53,7 @@ export const KartuDiikuti = ({ ekskul, disetujui, jadwal, pembina, onBuka }) => 
     </span>
   </button>
 );
-KartuDiikuti.propTypes = { ekskul: PropTypes.object.isRequired, disetujui: PropTypes.bool, jadwal: PropTypes.array, pembina: PropTypes.array.isRequired, onBuka: PropTypes.func.isRequired };
+KartuDiikuti.propTypes = { ekskul: PropTypes.object.isRequired, disetujui: PropTypes.bool, jadwal: PropTypes.array, pembina: PropTypes.array.isRequired, hari: PropTypes.string, onBuka: PropTypes.func.isRequired };
 
 /** Kartu katalog. `ikut` berisi teks status bila anak terpilih mengikutinya. */
 export const KartuJelajah = ({ e, ikut, onBuka }) => (
