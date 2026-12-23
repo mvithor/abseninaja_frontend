@@ -78,6 +78,8 @@ const TabelPemetaan = ({
   onMuatLagi,
   lingkupSaya,
   judulKosong,
+  memuatLagi,
+  onCobaLagi,
 }) => {
   const t = useToken();
   const ponsel = useMediaQuery(useTheme().breakpoints.down('md'));
@@ -169,7 +171,12 @@ const TabelPemetaan = ({
     }
     if (isError) {
       return (
-        <KeadaanKosongBk icon={IconAlertTriangle} judul="Data murid gagal dimuat">
+        <KeadaanKosongBk
+          icon={IconAlertTriangle}
+          judul="Data murid gagal dimuat"
+          aksiLabel={onCobaLagi ? 'Coba lagi' : undefined}
+          onAksi={onCobaLagi}
+        >
           {pesanGalat}
         </KeadaanKosongBk>
       );
@@ -399,7 +406,7 @@ const TabelPemetaan = ({
       <Box sx={{ p: { xs: '10px 12px', sm: '12px 20px' }, fontSize: 15, color: t.t5 }}>
         {isLoading ? (
           <Skeleton width={180} />
-        ) : (
+        ) : isError ? null : (
           <>
             Menampilkan{' '}
             <Box component="b" sx={{ color: t.t9, fontWeight: 600 }}>
@@ -416,9 +423,10 @@ const TabelPemetaan = ({
         <Box sx={{ display: 'flex', justifyContent: 'center', p: '12px 20px 16px', borderTop: `1px solid ${t.garis}` }}>
           <ButtonBase
             onClick={onMuatLagi}
+            disabled={memuatLagi}
             sx={{ minHeight: 44, px: '14px', borderRadius: `${RADIUS_TAG}px`, color: t.m600, font: `600 13px/1 ${FONT_ISI}` }}
           >
-            Tampilkan {Math.min(12, total - tampil)} murid lagi
+            {memuatLagi ? 'Memuat murid...' : `Tampilkan ${Math.min(12, total - tampil)} murid lagi`}
           </ButtonBase>
         </Box>
       )}
@@ -446,6 +454,8 @@ TabelPemetaan.propTypes = {
   onMuatLagi: PropTypes.func.isRequired,
   lingkupSaya: PropTypes.bool,
   judulKosong: PropTypes.string,
+  memuatLagi: PropTypes.bool,
+  onCobaLagi: PropTypes.func,
 };
 
 export default TabelPemetaan;

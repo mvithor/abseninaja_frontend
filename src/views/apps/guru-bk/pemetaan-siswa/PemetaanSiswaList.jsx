@@ -8,7 +8,9 @@ import StripSaring from "src/apps/guru-bk/pemetaan/StripSaring";
 import SebaranDimensi from "src/apps/guru-bk/pemetaan/SebaranDimensi";
 import TabelPemetaan from "src/apps/guru-bk/pemetaan/TabelPemetaan";
 import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
-import { FONT_ISI, FONT_JUDUL, JARAK, RADIUS, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
+import GalatPanel from "src/apps/guru-bk/dasbor/GalatPanel";
+import { keadaanKueri } from "src/apps/guru-bk/dasbor/hitungBk";
+import { FONT_ISI, FONT_JUDUL, JARAK, RADIUS, gayaKartu, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { useRingkasanPemetaan } from "src/components/pemetaan-siswa/useRingkasanPemetaan";
 import {
@@ -24,13 +26,25 @@ import axiosInstance from "src/utils/axiosInstance";
 const PERHATIAN_SEMUA = "semua";
 const BATAS_AWAL = 12;
 const LANGKAH_MUAT = 12;
+const BATAS_API = 1000; // server menolak limit di atas ini
 
-const fetchSiswa = async (params) => {
+const fetchHalaman = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/pemetaan/siswa`, { params });
   return {
     list: Array.isArray(res.data?.data) ? res.data.data : [],
     total: res.data?.meta?.total ?? 0,
   };
+};
+
+// Sampai 1000 baris cukup satu permintaan. Di atas itu daftar disusun dari halaman berukuran tetap 1000.
+const fetchSiswa = async (params) => {
+  if (params.limit <= BATAS_API) return fetchHalaman(params);
+  const halaman = await Promise.all(
+    Array.from({ length: Math.ceil(params.limit / BATAS_API) }, (_, i) =>
+      fetchHalaman({ ...params, page: i + 1, limit: BATAS_API }),
+    ),
+  );
+  return { list: halaman.flatMap((h) => h.list).slice(0, params.limit), total: halaman[0].total };
 };
 
 // Saringan disimpan di URL (?lingkup, kelas, dimensi, kategori, perhatian, sort) supaya tautan dari
@@ -62,10 +76,12 @@ const PemetaanSiswaList = () => {
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
 
-  const { data: ringkasan, isLoading: isRingkasanLoading } = useRingkasanPemetaan({
+  const kueriRingkasan = useRingkasanPemetaan({
     lingkup: lingkupEfektif,
     kelasId,
   });
+  const statusRingkasan = keadaanKueri(kueriRingkasan, "Data pemetaan gagal dimuat.");
+  const ringkasan = statusRingkasan.data;
 
   const setFilter = useCallback(
     (perubahan) => {
@@ -108,7 +124,7 @@ const PemetaanSiswaList = () => {
     limit: batas,
   };
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, refetch, error: queryError } = useQuery({
     queryKey: ["bk-pemetaan-siswa", queryParams],
     queryFn: () => fetchSiswa(queryParams),
     enabled: Boolean(konteks?.aktif),
@@ -269,21 +285,33 @@ const PemetaanSiswaList = () => {
           </Box>
         )}
 
-        <StripSaring
-          metrik={metrik}
-          isLoading={isRingkasanLoading}
-          nilaiAktif={stripAktif}
-          onPilih={pilihStrip}
-        />
+        {statusRingkasan.galat ? (
+          <Box sx={{ ...gayaKartu(t), px: "20px" }}>
+            <GalatPanel
+              judul="Ringkasan pemetaan gagal dimuat"
+              pesan={statusRingkasan.galat}
+              onCobaLagi={() => kueriRingkasan.refetch()}
+            />
+          </Box>
+        ) : (
+          <>
+            <StripSaring
+              metrik={metrik}
+              isLoading={statusRingkasan.memuat}
+              nilaiAktif={stripAktif}
+              onPilih={pilihStrip}
+            />
 
-        <SebaranDimensi
-          ringkasan={ringkasan}
-          isLoading={isRingkasanLoading}
-          dimensi={dimensi}
-          kategori={kategori}
-          onPilihDimensi={(kode) => setFilter({ dimensi: kode, kategori: "" })}
-          onPilihKategori={(kode) => setFilter({ kategori: kode, perhatian: "" })}
-        />
+            <SebaranDimensi
+              ringkasan={ringkasan}
+              isLoading={statusRingkasan.memuat}
+              dimensi={dimensi}
+              kategori={kategori}
+              onPilihDimensi={(kode) => setFilter({ dimensi: kode, kategori: "" })}
+              onPilihKategori={(kode) => setFilter({ kategori: kode, perhatian: "" })}
+            />
+          </>
+        )}
 
         <TabelPemetaan
           siswaList={data?.list || []}
@@ -305,7 +333,12 @@ const PemetaanSiswaList = () => {
           onHapusSaringan={() => setFilter({ kategori: "", perhatian: "" })}
           judulKosong={adaSaringan ? "Tidak ada murid yang cocok" : "Belum ada murid yang dipetakan"}
           onDetail={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
-          onMuatLagi={() => setBatas((b) => b + LANGKAH_MUAT)}
+          memuatLagi={isPlaceholderData}
+          onMuatLagi={() => {
+            // Selagi hasil sebelumnya belum tiba, klik ulang tidak menumpuk permintaan baru.
+            if (!isPlaceholderData) setBatas((b) => b + LANGKAH_MUAT);
+          }}
+          onCobaLagi={() => refetch()}
           lingkupSaya={lingkupEfektif === LINGKUP.SAYA}
         />
       </Box>

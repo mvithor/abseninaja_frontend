@@ -4,6 +4,7 @@ import { IconAlertTriangle, IconSchool } from '@tabler/icons-react';
 import { persen } from 'src/components/dashboard-guru-bk/bkUi';
 import { FONT_ISI, useToken } from '../tampilan/tokenBk';
 import { Kartu, KeadaanKosongBk } from '../tampilan/potonganBk';
+import GalatPanel from './GalatPanel';
 
 /**
  * Perbandingan antarkelas (prototipe .kb-t): nama kelas + guru BK di bawahnya, jumlah murid,
@@ -13,7 +14,7 @@ import { Kartu, KeadaanKosongBk } from '../tampilan/potonganBk';
  * Kolom "Prioritas" dan "Terlambat" di prototipe belum dipasang: ringkasan pemetaan server
  * hanya mengirim jumlah_siswa, perlu_perhatian, dan guru BK per kelas.
  */
-const TabelKelasBinaan = ({ perKelas, isLoading, tampilkanBk, onPilihKelas }) => {
+const TabelKelasBinaan = ({ perKelas, isLoading, tampilkanBk, onPilihKelas, galat, onCobaLagi }) => {
   const t = useToken();
 
   const Judul = ({ children, angka }) => (
@@ -43,6 +44,8 @@ const TabelKelasBinaan = ({ perKelas, isLoading, tampilkanBk, onPilihKelas }) =>
     >
       {isLoading ? (
         <Skeleton variant="rounded" height={200} />
+      ) : galat ? (
+        <GalatPanel judul="Kelas binaan gagal dimuat" pesan={galat} onCobaLagi={onCobaLagi} />
       ) : perKelas.length === 0 ? (
         <KeadaanKosongBk icon={IconSchool} judul="Belum ada kelas tanggung jawab">
           Koordinator BK dapat menugaskan kelas lewat menu Tim BK.
@@ -137,6 +140,8 @@ TabelKelasBinaan.propTypes = {
   isLoading: PropTypes.bool,
   tampilkanBk: PropTypes.bool,
   onPilihKelas: PropTypes.func.isRequired,
+  galat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default TabelKelasBinaan;

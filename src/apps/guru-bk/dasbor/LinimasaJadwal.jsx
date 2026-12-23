@@ -12,12 +12,13 @@ import { metaStatusJadwal } from 'src/components/jadwal-bk/jadwalConfig';
 import { FONT_ISI, RADIUS, useToken } from '../tampilan/tokenBk';
 import { Kartu, KeadaanKosongBk, RangkaBaris, Tag } from '../tampilan/potonganBk';
 import { keMenit, selisihTeks } from './hitungBk';
+import GalatPanel from './GalatPanel';
 
 /**
  * Agenda konseling hari ini sebagai linimasa dengan rel waktu dan penanda "Sekarang"
  * (prototipe .sj-l). Sesi selesai bertanda centang, sesi berikutnya ditonjolkan.
  */
-const LinimasaJadwal = ({ data, isLoading, jamSekarang, onKalender, hariLibur = false }) => {
+const LinimasaJadwal = ({ data, isLoading, jamSekarang, onKalender, hariLibur = false, galat, onCobaLagi }) => {
   const t = useToken();
   const menitSekarang = keMenit(jamSekarang);
   const urut = [...data].sort((a, b) => String(a.jam_mulai).localeCompare(String(b.jam_mulai)));
@@ -204,6 +205,8 @@ const LinimasaJadwal = ({ data, isLoading, jamSekarang, onKalender, hariLibur = 
     <Kartu judul="Jadwal konseling hari ini" aksiLabel="Kalender" onAksi={onKalender} keterangan={keterangan}>
       {isLoading ? (
         <RangkaBaris jumlah={3} tinggi={76} />
+      ) : galat ? (
+        <GalatPanel judul="Jadwal gagal dimuat" pesan={galat} onCobaLagi={onCobaLagi} />
       ) : urut.length === 0 ? (
         <KeadaanKosongBk
           icon={IconCalendarEvent}
@@ -232,6 +235,8 @@ LinimasaJadwal.propTypes = {
   jamSekarang: PropTypes.string,
   onKalender: PropTypes.func.isRequired,
   hariLibur: PropTypes.bool,
+  galat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default LinimasaJadwal;

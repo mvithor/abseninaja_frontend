@@ -6,6 +6,7 @@ import { persen } from 'src/components/dashboard-guru-bk/bkUi';
 import { FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, useToken } from '../tampilan/tokenBk';
 import { Kartu, KeadaanKosongBk } from '../tampilan/potonganBk';
 import { skalaSumbu } from './hitungBk';
+import GalatPanel from './GalatPanel';
 
 const TINGGI = 200;
 
@@ -14,7 +15,7 @@ const TINGGI = 200;
  * murid prioritas terkait di kartu sebelah; klik membuka Pemetaan Murid terfilter dimensi itu.
  * Di bawah 900px berganti menjadi batang horizontal (.hb) yang lebih mudah dipindai di ponsel.
  */
-const GrafikDimensi = ({ ringkasan, isLoading, sorot, onSorot, onPilihDimensi, onLihatDaftar }) => {
+const GrafikDimensi = ({ ringkasan, isLoading, sorot, onSorot, onPilihDimensi, onLihatDaftar, galat, onCobaLagi }) => {
   const t = useToken();
   const ponsel = useMediaQuery(useTheme().breakpoints.down('md'));
   const total = ringkasan?.total_siswa || 0;
@@ -50,6 +51,8 @@ const GrafikDimensi = ({ ringkasan, isLoading, sorot, onSorot, onPilihDimensi, o
     >
       {isLoading ? (
         <Skeleton variant="rounded" height={300} sx={{ borderRadius: `${RADIUS}px` }} />
+      ) : galat ? (
+        <GalatPanel judul="Data pemetaan gagal dimuat" pesan={galat} onCobaLagi={onCobaLagi} />
       ) : !adaData ? (
         <KeadaanKosongBk
           icon={IconChartBar}
@@ -273,6 +276,8 @@ GrafikDimensi.propTypes = {
   onSorot: PropTypes.func.isRequired,
   onPilihDimensi: PropTypes.func.isRequired,
   onLihatDaftar: PropTypes.func,
+  galat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default GrafikDimensi;

@@ -5,13 +5,14 @@ import { inisial, tanggalRingkas } from 'src/components/dashboard-guru-bk/bkUi';
 import { FONT_ISI, useToken } from '../tampilan/tokenBk';
 import { AvatarInisialBk, BarisKlik, Kartu, KeadaanKosongBk, RangkaBaris, Tag, TautanKartu } from '../tampilan/potonganBk';
 import { telatHari } from './hitungBk';
+import GalatPanel from './GalatPanel';
 
 /**
  * Catatan penanganan yang masih menunggu tindak lanjut, tanggal terdekat di atas.
  * Yang sudah lewat memakai tag "Terlambat n hari" berwarna penanda (bukan merah tegas,
  * yang dicadangkan untuk pengaduan darurat).
  */
-const DaftarTindakLanjut = ({ list, total, isLoading, hariIni, onDetail, onLihatSemua }) => {
+const DaftarTindakLanjut = ({ list, total, isLoading, hariIni, onDetail, onLihatSemua, galat, onCobaLagi }) => {
   const t = useToken();
   const terlambat = list.filter((e) => e.tindak_lanjut?.tanggal && e.tindak_lanjut.tanggal < hariIni).length;
 
@@ -29,6 +30,8 @@ const DaftarTindakLanjut = ({ list, total, isLoading, hariIni, onDetail, onLihat
     >
       {isLoading ? (
         <RangkaBaris jumlah={4} tinggi={64} />
+      ) : galat ? (
+        <GalatPanel judul="Tindak lanjut gagal dimuat" pesan={galat} onCobaLagi={onCobaLagi} />
       ) : list.length === 0 ? (
         <KeadaanKosongBk icon={IconChecks} judul="Tidak ada tindak lanjut yang tertunda">
           Catatan penanganan yang perlu ditindaklanjuti akan muncul di sini.
@@ -99,6 +102,8 @@ DaftarTindakLanjut.propTypes = {
   hariIni: PropTypes.string.isRequired,
   onDetail: PropTypes.func.isRequired,
   onLihatSemua: PropTypes.func.isRequired,
+  galat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default DaftarTindakLanjut;

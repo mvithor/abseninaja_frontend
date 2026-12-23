@@ -6,13 +6,14 @@ import { dimensiMeta } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { FONT_ISI, RADIUS, useToken } from '../tampilan/tokenBk';
 import { AvatarInisialBk, ChipFaktor, Kartu, KeadaanKosongBk, RangkaBaris, TautanKartu, TombolKecil } from '../tampilan/potonganBk';
+import GalatPanel from './GalatPanel';
 
 /**
  * Murid prioritas pendampingan (>= 2 faktor perhatian). Klik nama membuka ringkasan faktor di
  * tempat; dari situ profil lengkap dan penjadwalan konseling bisa dibuka. Baris yang tidak punya
  * dimensi yang sedang disorot di grafik akan diredupkan.
  */
-const DaftarPrioritas = ({ siswaList, isLoading, dimensiSorot = '', onProfil, onJadwalkan, onLihatSemua, adaPemetaan = true }) => {
+const DaftarPrioritas = ({ siswaList, isLoading, dimensiSorot = '', onProfil, onJadwalkan, onLihatSemua, adaPemetaan = true, galat, onCobaLagi }) => {
   const t = useToken();
   const [terbuka, setTerbuka] = useState(null);
 
@@ -25,6 +26,8 @@ const DaftarPrioritas = ({ siswaList, isLoading, dimensiSorot = '', onProfil, on
     >
       {isLoading ? (
         <RangkaBaris jumlah={3} tinggi={64} />
+      ) : galat ? (
+        <GalatPanel judul="Murid prioritas gagal dimuat" pesan={galat} onCobaLagi={onCobaLagi} />
       ) : !adaPemetaan ? (
         <KeadaanKosongBk
           icon={IconUsers}
@@ -159,6 +162,8 @@ DaftarPrioritas.propTypes = {
   onJadwalkan: PropTypes.func,
   onLihatSemua: PropTypes.func.isRequired,
   adaPemetaan: PropTypes.bool,
+  galat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default DaftarPrioritas;

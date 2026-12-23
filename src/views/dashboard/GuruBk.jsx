@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Box } from "@mui/material";
+import { Alert, Box, Button } from "@mui/material";
 import { useSelector } from "react-redux";
 import { useQuery } from "@tanstack/react-query";
 import { IconFileText, IconLock } from "@tabler/icons-react";
@@ -29,6 +29,7 @@ import DaftarPengaduan from "src/apps/guru-bk/dasbor/DaftarPengaduan";
 import DaftarTindakLanjut from "src/apps/guru-bk/dasbor/DaftarTindakLanjut";
 import TabelKelasBinaan from "src/apps/guru-bk/dasbor/TabelKelasBinaan";
 import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
+import { keadaanKueri, tanpaIsiRahasia } from "src/apps/guru-bk/dasbor/hitungBk";
 
 const URL_PEMETAAN = "/dashboard/guru-bk/pemetaan-siswa";
 const URL_JADWAL = "/dashboard/guru-bk/jadwal";
@@ -45,6 +46,8 @@ const BAGIAN = [
 const BAGIAN_BERLINGKUP = ["pemetaan", "tindak-lanjut"];
 const MAKS_TINDAK_LANJUT = 5;
 const MAKS_PENGADUAN = 4;
+// Hitungan tindak lanjut di dasbor tidak dibatasi tanggal, sedangkan Jurnal Harian bawaannya 30 hari.
+const AWAL_ARSIP = "2000-01-01";
 
 /** "11.30" di zona waktu sekolah. */
 const jamDi = (timeZone) =>
@@ -82,12 +85,9 @@ const DashboardGuruBk = () => {
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
   const aktif = Boolean(konteks?.aktif);
-  const {
-    data: ringkasan,
-    isLoading,
-    isError,
-    error,
-  } = useRingkasanPemetaan({ lingkup: lingkupEfektif });
+  const kueriRingkasan = useRingkasanPemetaan({ lingkup: lingkupEfektif });
+  const statusRingkasan = keadaanKueri(kueriRingkasan, "Data pemetaan gagal dimuat.");
+  const ringkasan = statusRingkasan.data;
 
   // Jadwal hari ini: dipakai angka "Konseling hari ini" di strip dan linimasa bagian Layanan.
   const paramJadwal = {
@@ -95,16 +95,19 @@ const DashboardGuruBk = () => {
     tanggal_mulai: hariIni,
     tanggal_selesai: hariIni,
   };
-  const { data: jadwal = [], isLoading: jadwalLoading } = useQuery({
+  const kueriJadwal = useQuery({
     queryKey: ["bk-jadwal", paramJadwal],
     queryFn: async () =>
       (await axiosInstance.get(`${BK_API}/jadwal`, { params: paramJadwal })).data?.data || [],
     enabled: aktif,
   });
 
+  const statusJadwal = keadaanKueri(kueriJadwal, "Jadwal gagal dimuat.");
+  const jadwal = statusJadwal.data || [];
+
   // Pengaduan aktif: angka darurat menempel di tab, jadi diambil dari bagian mana pun.
   const paramPengaduan = { kelompok: "aktif", limit: MAKS_PENGADUAN };
-  const { data: pengaduan, isLoading: pengaduanLoading } = useQuery({
+  const kueriPengaduan = useQuery({
     queryKey: ["bk-pengaduan", paramPengaduan],
     queryFn: async () => {
       const res = await axiosInstance.get(`${BK_API}/pengaduan`, { params: paramPengaduan });
@@ -114,6 +117,9 @@ const DashboardGuruBk = () => {
     enabled: aktif,
   });
 
+  const statusPengaduan = keadaanKueri(kueriPengaduan, "Pengaduan gagal dimuat.");
+  const pengaduan = statusPengaduan.data;
+
   // Tindak lanjut: jumlahnya ditampilkan di tab, jadi ikut diambil lebih awal.
   const paramTindak = {
     status: STATUS_PENANGANAN.TINDAK_LANJUT,
@@ -121,14 +127,17 @@ const DashboardGuruBk = () => {
     lingkup: lingkupEfektif,
     limit: MAKS_TINDAK_LANJUT,
   };
-  const { data: tindakLanjut, isLoading: tindakLoading } = useQuery({
+  const kueriTindak = useQuery({
     queryKey: ["bk-jurnal", paramTindak],
     queryFn: async () => {
       const res = await axiosInstance.get(`${BK_API}/jurnal`, { params: paramTindak });
-      return { list: res.data?.data || [], total: res.data?.meta?.total ?? 0 };
+      return { list: (res.data?.data || []).map(tanpaIsiRahasia), total: res.data?.meta?.total ?? 0 };
     },
     enabled: aktif,
   });
+
+  const statusTindak = keadaanKueri(kueriTindak, "Tindak lanjut gagal dimuat.");
+  const tindakLanjut = statusTindak.data;
 
   // Pengingat jurnal hari ini (prototipe: bilah "Jurnal belum diisi"). Hanya di bagian Layanan.
   const paramJurnalHariIni = { tanggal_mulai: hariIni, tanggal_selesai: hariIni, limit: 1 };
@@ -154,31 +163,56 @@ const DashboardGuruBk = () => {
   const perlu = ringkasan?.total_perhatian ?? 0;
   const prioritas = ringkasan?.total_prioritas ?? 0;
   const sesiSelesai = jadwal.filter((j) => j.status?.kode === "selesai").length;
-  const belumDipetakan = !isLoading && total > 0 && !ringkasan?.dimensi?.length;
+  const belumDipetakan = !statusRingkasan.memuat && total > 0 && !ringkasan?.dimensi?.length;
+
+  // Sel strip yang sumbernya belum menjawab sukses tidak boleh menampilkan angka nol.
+  const sel = (status, isi) => ({
+    ...isi,
+    memuat: status.memuat,
+    ...(status.galat ? { kosong: true, keterangan: "Gagal dimuat" } : {}),
+  });
+
+  const usang = [
+    [statusRingkasan, kueriRingkasan],
+    [statusJadwal, kueriJadwal],
+    [statusPengaduan, kueriPengaduan],
+    [statusTindak, kueriTindak],
+  ].filter(([status]) => status.usang);
+
+  // Tautan "Lihat semua" tindak lanjut memakai lingkup dan rentang yang sama dengan hitungannya.
+  const bukaTindakLanjut = () => {
+    const query = new URLSearchParams({
+      status: STATUS_PENANGANAN.TINDAK_LANJUT,
+      dari: AWAL_ARSIP,
+      sampai: hariIni,
+      ...(lingkupEfektif === LINGKUP.SEMUA ? { lingkup: LINGKUP.SEMUA } : {}),
+    });
+    navigate(`${URL_JURNAL}?${query}`);
+  };
 
   const metrik = [
-    {
+    sel(statusRingkasan, {
       label: "Murid binaan",
       nilai: total,
       satuan: "murid",
       keterangan: jumlahKelas ? `${jumlahKelas} kelas binaan` : "Belum ada kelas binaan",
       kosong: jumlahKelas === 0 && total === 0,
-    },
-    {
+    }),
+    sel(statusRingkasan, {
       label: "Perlu perhatian",
       nilai: perlu,
       satuan: total ? `murid · ${persen(perlu, total)}%` : "murid",
       keterangan: belumDipetakan ? "Muncul setelah pemetaan murid" : "≥ 1 faktor perhatian",
       kosong: belumDipetakan,
-    },
-    {
+    }),
+    sel(statusRingkasan, {
       label: "Prioritas pendampingan",
       nilai: prioritas,
       satuan: total ? `murid · ${persen(prioritas, total)}%` : "murid",
       keterangan: belumDipetakan ? "Muncul setelah pemetaan murid" : "≥ 2 faktor perhatian",
       kosong: belumDipetakan,
-    },
-    {
+    }),
+    sel(statusJadwal, {
       label: "Konseling hari ini",
       nilai: jadwal.length,
       satuan: "sesi",
@@ -186,7 +220,7 @@ const DashboardGuruBk = () => {
         ? `${sesiSelesai} selesai, ${jadwal.length - sesiSelesai} menyusul`
         : "Belum ada sesi hari ini",
       kosong: jadwal.length === 0,
-    },
+    }),
   ];
 
   const lingkupTeks =
@@ -254,147 +288,168 @@ const DashboardGuruBk = () => {
           )}
         </Box>
 
-        {isError ? (
-          <Alert severity="error">
-            {error?.response?.data?.msg || "Data pemetaan gagal dimuat."}
+        {usang.length > 0 && (
+          <Alert
+            severity="warning"
+            action={
+              <Button color="inherit" size="small" onClick={() => usang.forEach(([, kueri]) => kueri.refetch())}>
+                Coba lagi
+              </Button>
+            }
+          >
+            Sebagian data belum bisa diperbarui. Yang tampil mungkin belum terbaru.
           </Alert>
-        ) : (
+        )}
+
+        <TabBagian
+          bagianList={BAGIAN}
+          value={bagian}
+          onChange={pilihBagian}
+          darurat={pengaduan?.ringkasan?.darurat_aktif || 0}
+          jumlah={{ "tindak-lanjut": tindakLanjut?.total || 0 }}
+          galat={{
+            layanan: statusPengaduan.galat ? "Status pengaduan darurat gagal dimuat" : undefined,
+            "tindak-lanjut": statusTindak.galat ? "Jumlah tindak lanjut gagal dimuat" : undefined,
+          }}
+        />
+
+        {bagian === "pemetaan" && (
           <>
-            <TabBagian
-              bagianList={BAGIAN}
-              value={bagian}
-              onChange={pilihBagian}
-              darurat={pengaduan?.ringkasan?.darurat_aktif || 0}
-              jumlah={{ "tindak-lanjut": tindakLanjut?.total || 0 }}
-            />
+            <StripRingkasan metrik={metrik} />
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  lg: "minmax(0, 1.55fr) minmax(0, 1fr)",
+                },
+                gap: `${JARAK}px`,
+                alignItems: "start",
+              }}
+            >
+              <GrafikDimensi
+                ringkasan={ringkasan}
+                isLoading={statusRingkasan.memuat}
+                galat={statusRingkasan.galat}
+                onCobaLagi={() => kueriRingkasan.refetch()}
+                sorot={dimensiSorot}
+                onSorot={setDimensiSorot}
+                onPilihDimensi={(kode) => bukaPemetaan({ dimensi: kode, perhatian: kode })}
+                onLihatDaftar={() => bukaPemetaan({ perhatian: "semua" })}
+              />
+              <DaftarPrioritas
+                siswaList={ringkasan?.siswa_prioritas || []}
+                isLoading={statusRingkasan.memuat}
+                galat={statusRingkasan.galat}
+                onCobaLagi={() => kueriRingkasan.refetch()}
+                dimensiSorot={dimensiSorot}
+                adaPemetaan={!belumDipetakan}
+                onProfil={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
+                onJadwalkan={(s) =>
+                  navigate(URL_JADWAL, {
+                    state: { muridTerpilih: { id: s.id, nama: s.nama, kelas: s.kelas } },
+                  })
+                }
+                onLihatSemua={() =>
+                  bukaPemetaan({ perhatian: "semua", sort: "perhatian" })
+                }
+              />
+            </Box>
+          </>
+        )}
 
-            {bagian === "pemetaan" && (
-              <>
-                <StripRingkasan metrik={metrik} isLoading={isLoading} />
-                <Box
-                  sx={{
-                    display: "grid",
-                    gridTemplateColumns: {
-                      xs: "minmax(0, 1fr)",
-                      lg: "minmax(0, 1.55fr) minmax(0, 1fr)",
-                    },
-                    gap: `${JARAK}px`,
-                    alignItems: "start",
-                  }}
-                >
-                  <GrafikDimensi
-                    ringkasan={ringkasan}
-                    isLoading={isLoading}
-                    sorot={dimensiSorot}
-                    onSorot={setDimensiSorot}
-                    onPilihDimensi={(kode) => bukaPemetaan({ dimensi: kode, perhatian: kode })}
-                    onLihatDaftar={() => bukaPemetaan({ perhatian: "semua" })}
-                  />
-                  <DaftarPrioritas
-                    siswaList={ringkasan?.siswa_prioritas || []}
-                    isLoading={isLoading}
-                    dimensiSorot={dimensiSorot}
-                    adaPemetaan={!belumDipetakan}
-                    onProfil={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
-                    onJadwalkan={() => navigate(URL_JADWAL)}
-                    onLihatSemua={() =>
-                      bukaPemetaan({ perhatian: "semua", sort: "perhatian" })
-                    }
-                  />
-                </Box>
-              </>
-            )}
-
-            {bagian === "layanan" && (
-              <>
-                {jurnalHariIni === 0 && (
-                  <Box
-                    role="note"
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      p: "12px 8px 12px 16px",
-                      borderRadius: `${RADIUS}px`,
-                      bgcolor: t.m50,
-                      fontSize: 15,
-                      lineHeight: 1.5,
-                      color: t.t7,
-                    }}
-                  >
-                    <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
-                      <IconFileText size={18} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Box component="b" sx={{ color: t.t9 }}>
-                        Jurnal hari ini belum diisi.
-                      </Box>{" "}
-                      Jurnal harian dibutuhkan untuk laporan bulanan.
-                    </Box>
-                    <TautanKartu onClick={() => navigate(URL_JURNAL)}>Isi jurnal</TautanKartu>
-                  </Box>
-                )}
-                <Box
-                  sx={{
-                    display: "grid",
-                    gridTemplateColumns: {
-                      xs: "minmax(0, 1fr)",
-                      lg: "minmax(0, 1.55fr) minmax(0, 1fr)",
-                    },
-                    gap: `${JARAK}px`,
-                    alignItems: "start",
-                  }}
-                >
-                  <LinimasaJadwal
-                    data={jadwal}
-                    isLoading={jadwalLoading}
-                    jamSekarang={jamSekarang}
-                    onKalender={() => navigate(URL_JADWAL)}
-                  />
-                  <DaftarPengaduan
-                    list={pengaduan?.list || []}
-                    ringkasan={pengaduan?.ringkasan}
-                    isLoading={pengaduanLoading}
-                    onBuka={(p) => navigate(`${URL_PENGADUAN}/${p.id}`)}
-                    onLihatSemua={() => navigate(URL_PENGADUAN)}
-                  />
-                </Box>
-              </>
-            )}
-
-            {bagian === "tindak-lanjut" && (
+        {bagian === "layanan" && (
+          <>
+            {jurnalHariIni === 0 && (
               <Box
+                role="note"
                 sx={{
-                  display: "grid",
-                  gridTemplateColumns: {
-                    xs: "minmax(0, 1fr)",
-                    lg: "minmax(0, 1fr) minmax(0, 1.25fr)",
-                  },
-                  gap: `${JARAK}px`,
-                  alignItems: "start",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  p: "12px 8px 12px 16px",
+                  borderRadius: `${RADIUS}px`,
+                  bgcolor: t.m50,
+                  fontSize: 15,
+                  lineHeight: 1.5,
+                  color: t.t7,
                 }}
               >
-                <DaftarTindakLanjut
-                  list={tindakLanjut?.list || []}
-                  total={tindakLanjut?.total || 0}
-                  isLoading={tindakLoading}
-                  hariIni={hariIni}
-                  onDetail={setPenanganan}
-                  onLihatSemua={() =>
-                    navigate(
-                      `${URL_JURNAL}?status=tindak_lanjut&dari=${hariIniDi(timezone, -29)}&sampai=${hariIni}`,
-                    )
-                  }
-                />
-                <TabelKelasBinaan
-                  perKelas={ringkasan?.per_kelas || []}
-                  isLoading={isLoading}
-                  tampilkanBk={lingkupEfektif === LINGKUP.SEMUA}
-                  onPilihKelas={(kelasId) => bukaPemetaan({ kelas: kelasId })}
-                />
+                <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
+                  <IconFileText size={18} />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box component="b" sx={{ color: t.t9 }}>
+                    Jurnal hari ini belum diisi.
+                  </Box>{" "}
+                  Jurnal harian dibutuhkan untuk laporan bulanan.
+                </Box>
+                <TautanKartu onClick={() => navigate(URL_JURNAL)}>Isi jurnal</TautanKartu>
               </Box>
             )}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  lg: "minmax(0, 1.55fr) minmax(0, 1fr)",
+                },
+                gap: `${JARAK}px`,
+                alignItems: "start",
+              }}
+            >
+              <LinimasaJadwal
+                data={jadwal}
+                isLoading={statusJadwal.memuat}
+                galat={statusJadwal.galat}
+                onCobaLagi={() => kueriJadwal.refetch()}
+                jamSekarang={jamSekarang}
+                onKalender={() => navigate(URL_JADWAL)}
+              />
+              <DaftarPengaduan
+                list={pengaduan?.list || []}
+                ringkasan={pengaduan?.ringkasan}
+                isLoading={statusPengaduan.memuat}
+                galat={statusPengaduan.galat}
+                onCobaLagi={() => kueriPengaduan.refetch()}
+                onBuka={(p) => navigate(`${URL_PENGADUAN}/${p.id}`)}
+                onLihatSemua={() => navigate(URL_PENGADUAN)}
+              />
+            </Box>
           </>
+        )}
+
+        {bagian === "tindak-lanjut" && (
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr)",
+                lg: "minmax(0, 1fr) minmax(0, 1.25fr)",
+              },
+              gap: `${JARAK}px`,
+              alignItems: "start",
+            }}
+          >
+            <DaftarTindakLanjut
+              list={tindakLanjut?.list || []}
+              total={tindakLanjut?.total || 0}
+              isLoading={statusTindak.memuat}
+              galat={statusTindak.galat}
+              onCobaLagi={() => kueriTindak.refetch()}
+              hariIni={hariIni}
+              onDetail={setPenanganan}
+              onLihatSemua={bukaTindakLanjut}
+            />
+            <TabelKelasBinaan
+              perKelas={ringkasan?.per_kelas || []}
+              isLoading={statusRingkasan.memuat}
+              galat={statusRingkasan.galat}
+              onCobaLagi={() => kueriRingkasan.refetch()}
+              tampilkanBk={lingkupEfektif === LINGKUP.SEMUA}
+              onPilihKelas={(kelasId) => bukaPemetaan({ kelas: kelasId })}
+            />
+          </Box>
         )}
       </Box>
 

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { isTindakLanjutLewat, STATUS_PENANGANAN } from 'src/components/jurnal-bk/jurnalConfig';
+import { tanpaIsiRahasia } from 'src/apps/guru-bk/dasbor/hitungBk';
 import KartuBk from './KartuBk';
 import BarisDaftar from './BarisDaftar';
 import AvatarInisial from './AvatarInisial';
@@ -23,7 +24,7 @@ const TindakLanjutCard = ({ lingkup, hariIni, onDetail, onLihatSemua }) => {
       const res = await axiosInstance.get(`${BK_API}/jurnal`, {
         params: { status: STATUS_PENANGANAN.TINDAK_LANJUT, sort: 'tindak_lanjut', lingkup, limit: MAKS },
       });
-      return { list: res.data?.data || [], total: res.data?.meta?.total ?? 0 };
+      return { list: (res.data?.data || []).map(tanpaIsiRahasia), total: res.data?.meta?.total ?? 0 };
     },
   });
 
