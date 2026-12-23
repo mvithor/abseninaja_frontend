@@ -9,6 +9,7 @@ import BingkaiFormulir from "src/apps/guru-bk/jurnal/BingkaiFormulir";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import { URL_JURNAL, kembaliDariFormulir } from "src/apps/guru-bk/jurnal/kembaliKeDaftar";
 import { muridSama } from "src/apps/guru-bk/jurnal/daftarMurid";
+import { LARANGAN_SALIN, judulDariAduan } from "src/apps/guru-bk/jurnal/useSumberAduan";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
 import { aksesDitolak } from "src/components/jurnal-bk/aksesBk";
@@ -138,6 +139,7 @@ const JurnalEdit = ({ id: idDipilih, onTutup }) => {
             <JurnalForm
               key={isian.id}
               entri={isian}
+              keteranganUraian={judulDariAduan(isian.judul) ? LARANGAN_SALIN : undefined}
               tahan={!entri}
               galatKirim={galatKirim}
               bentrokMurid={bentrok}

@@ -1,17 +1,18 @@
 // Formulir catatan bersumber (tinjauan ulang BK, 23 Desember 2026): isian bawaan ikut tersembunyi saat akses sumber tidak
 // terbukti, tutup tertunda batal bila halaman sudah dilepas, syarat Catat Hasil, penolakan yang menyangkut sumber, sesi pada
-// POST, dan metadata pengaduan saat rincian tertahan.
+// POST, metadata pengaduan saat rincian tertahan, dan pengingat salin pada Ubah catatan dari pengaduan.
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MutationObserver } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, teksPohon } from '../../../utils/ujiKomponen.js';
-import { MURID, TIRUAN_BK, buatLingkungan, galat, jeda } from '../../../components/jurnal-bk/ujiBk.js';
+import { ID_JURNAL, MURID, TIRUAN_BK, buatLingkungan, catatan, galat, jeda } from '../../../components/jurnal-bk/ujiBk.js';
 import { buatRequestInterceptor } from '../../../utils/axiosInterceptors.js';
 
 let m;
 before(async () => {
   m = await muatModulUji({
     tambah: 'src/views/apps/guru-bk/jurnal/JurnalAdd.jsx',
+    ubah: 'src/views/apps/guru-bk/jurnal/JurnalEdit.jsx',
     form: 'src/apps/guru-bk/jurnal/JurnalForm.jsx',
     catat: 'src/apps/guru-bk/pengaduan/Detail/CatatPenanganan.jsx',
     rincian: 'src/views/apps/guru-bk/pengaduan/PengaduanDetail.jsx',
@@ -303,4 +304,33 @@ describe('rincian tertahan: metadata pengaduan tidak tertinggal', () => {
     }
     assert.doesNotMatch(teksPohon(pohon), /ADU-9|ALASAN-TUTUP/);
   });
+});
+
+describe('Ubah catatan dari pengaduan: pengingat larangan menyalin', () => {
+  const buka = async (judul) => {
+    env.jawab = () => ({ data: catatan({ judul, rahasia: false, bisa_ubah: true }) });
+    const layar = env.pasang(m.ubah.default, {}, { params: { id: ID_JURNAL } });
+    layar.render();
+    await layar.tunggu();
+    return layar;
+  };
+
+  for (const kode of ['ADU-9', 'K7QM-2XPA-9RTD-4HNB']) {
+    it(`judul tersimpan berkode ${kode}: pengingat tampil di bawah Uraian tanpa permintaan tambahan`, async () => {
+      const layar = await buka(`Tindak lanjut pengaduan ${kode}: Perundungan`);
+      const isi = renderForm(form(layar.render()));
+      assert.match(teksPohon(isi()), /Jangan menyalin teks pengaduan/);
+      // Judul diganti dalam sesi ini: pengingat mengikuti judul yang dimuat, bukan ketikan.
+      isian(isi(), 'judul').onChange({ target: { name: 'judul', value: 'Judul baru dari guru' } });
+      assert.match(teksPohon(isi(form(layar.render()))), /Jangan menyalin teks pengaduan/);
+      assert.equal(env.panggilan.length, 1);
+    });
+  }
+
+  for (const judul of ['Alpa tiga kali dalam dua pekan', 'Tindak lanjut pengaduan orang tua', 'Catatan: Tindak lanjut pengaduan ADU-9']) {
+    it(`judul "${judul}": tanpa pengingat`, async () => {
+      const layar = await buka(judul);
+      assert.equal(form(layar.render()).keteranganUraian, undefined);
+    });
+  }
 });
