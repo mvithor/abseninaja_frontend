@@ -20,7 +20,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import MataPelajaranTableDetail from "src/apps/admin-sekolah/mata-pelajaran/Detail/MataPelajaranTableDetail";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
-import { useLayar } from 'src/portals/konteksLayar';
+import { useLayar, useSemesterBerikutnya } from 'src/portals/konteksLayar';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchMataPelajaranDetailById = async (mapelId) => {
@@ -37,6 +37,7 @@ const MataPelajaranDetail = () => {
   const { id: mapelId } = useParams();
   const navigate = useNavigate();
   const layar = useLayar('mata-pelajaran');
+  const semesterBerikutnya = useSemesterBerikutnya();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
@@ -185,7 +186,7 @@ const MataPelajaranDetail = () => {
   const handleBack = () => navigate(layar.alamat('mata-pelajaran'));
 
   return (
-    <PageContainer title="Detail Offering Mata Pelajaran" description="Penawaran mapel per kelas (semester aktif)">
+    <PageContainer title="Detail Offering Mata Pelajaran" description={semesterBerikutnya ? "Penawaran mapel per kelas" : "Penawaran mapel per kelas (semester aktif)"}>
       <ParentCard title="Detail Offering Mata Pelajaran">
         <Alerts error={error} success={success} />
         <Box

@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useSemesterBerikutnya } from 'src/portals/konteksLayar';
 
 const MataPelajaranTableDetail = ({
     mapelDetail,
@@ -32,6 +33,7 @@ const MataPelajaranTableDetail = ({
     isError,
     errorMessage
 }) => {
+    const semesterBerikutnya = useSemesterBerikutnya();
     const rows = Array.isArray(mapelDetail) ? mapelDetail : [];
     const pagedRows = rowsPerPage > 0 ? rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : rows;
 
@@ -81,7 +83,9 @@ const MataPelajaranTableDetail = ({
                             <TableRow>
                                 <TableCell colSpan={5}>
                                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px', textAlign: 'center' }}>
-                                        <Typography variant="h6">Tidak ada penawaran (offering) pada semester aktif</Typography>
+                                        <Typography variant="h6">
+                                            {`Tidak ada penawaran (offering) pada semester ${semesterBerikutnya ? 'yang sedang disusun' : 'aktif'}`}
+                                        </Typography>
                                     </Box>
                                 </TableCell>
                             </TableRow>

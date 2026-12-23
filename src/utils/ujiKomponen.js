@@ -94,6 +94,7 @@ module.exports = {
   onlineManager: inti.onlineManager,
   keepPreviousData: inti.keepPreviousData,
   useQueryClient: () => u().queryClient,
+  QueryClientProvider: function QueryClientProvider() { return null; },
   useQuery: (opsi) => u().useQuery(opsi),
   // Bawaan: tiap kueri lewat useQuery tiruan, supaya uji lama tidak perlu tahu.
   useQueries: ({ queries }) => (u().useQueries ? u().useQueries(queries) : queries.map((q) => u().useQuery(q))),

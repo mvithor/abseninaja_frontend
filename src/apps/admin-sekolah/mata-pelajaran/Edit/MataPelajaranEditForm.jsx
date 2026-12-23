@@ -7,8 +7,10 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
+import { useSemesterBerikutnya } from "src/portals/konteksLayar";
 
 const MataPelajaranEditForm = ({ mapelData, handleChange, handleSubmit, handleCancel, isLoading, kelasOptions = [], selectedKelas = [], onKelasChange }) => {
+    const semesterBerikutnya = useSemesterBerikutnya();
     if (isLoading) {
         return (
             <Box display="flex" justifyContent="center" alignItems="center" height="40px">
@@ -64,7 +66,7 @@ const MataPelajaranEditForm = ({ mapelData, handleChange, handleSubmit, handleCa
             </Grid>
             <Box sx={{ mt: 4 }}>
                 <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
-                    Pilih Kelas (Semester Aktif)
+                    {semesterBerikutnya ? 'Pilih Kelas (Semester yang Disusun)' : 'Pilih Kelas (Semester Aktif)'}
                 </Typography>
                 <Autocomplete
                     multiple
