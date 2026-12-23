@@ -49,7 +49,8 @@ before(async () => {
       'wali-mobile/apiMobile$': 'export const masukMobile = async () => {};',
       'wali-mobile/useMobileWali$': `
         export const useJumlahPrestasi = () => ({ data: { AKADEMIK: 1, NON_AKADEMIK: 0 } });
-        export const useNamaAnak = () => ({ data: { data: [] } });
+        export const useNamaAnakBeranda = () => ({ data: { data: [] } });
+        export const useOpsiNilai = () => ({});
         export const usePrestasi = (p) => { globalThis.__uji.param.push(p); return { data: { data: [], meta: { total: 0 } } }; };
         export const usePrestasiDetail = () => ({});`,
       'dasbor/Info$': 'export default function Info() { return null; }',
