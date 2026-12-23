@@ -144,13 +144,13 @@ const JurnalHarianPage = () => {
   // menyusut saat satu status dipilih. Dua permintaan ringan (limit 1) sudah cukup: "Semua" dan
   // "Perlu tindak lanjut" datang dari ringkasan, "Dirujuk" dari total, sisanya "Selesai".
   const paramHitung = { ...dasar, page: 1, limit: 1 };
-  const { data: semua, refetch: ulangSemua } = useKueriPrivat({
+  const { data: semua, gagal: gagalSemua, refetch: ulangSemua } = useKueriPrivat({
     kunci: ["bk-jurnal", paramHitung],
     saringan: paramHitung,
     queryFn: () => fetchJurnal(paramHitung),
   });
   const paramDirujuk = { ...paramHitung, status: STATUS_PENANGANAN.DIRUJUK };
-  const { data: dirujuk, refetch: ulangDirujuk } = useKueriPrivat({
+  const { data: dirujuk, gagal: gagalDirujuk, refetch: ulangDirujuk } = useKueriPrivat({
     kunci: ["bk-jurnal", paramDirujuk],
     saringan: paramDirujuk,
     queryFn: () => fetchJurnal(paramDirujuk),
@@ -266,6 +266,11 @@ const JurnalHarianPage = () => {
 
         <RingkasJurnal
           isLoading={!semua}
+          gagal={gagalSemua || gagalDirujuk}
+          onCobaLagi={() => {
+            ulangSemua();
+            ulangDirujuk();
+          }}
           metrik={[
             {
               label: "Penanganan",

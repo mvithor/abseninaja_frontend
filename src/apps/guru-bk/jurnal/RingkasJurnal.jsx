@@ -1,14 +1,21 @@
 import PropTypes from 'prop-types';
-import { Box, Skeleton } from '@mui/material';
+import { Alert, Box, Button, Skeleton } from '@mui/material';
 import { FONT_ISI, FONT_JUDUL, gayaKartu, useToken } from '../tampilan/tokenBk';
 
 /**
  * Tiga angka ringkas Jurnal Harian dalam satu kartu (prototipe .jr-ks): angka besar di atas,
  * nama metrik, lalu keterangan. Semua dihitung server atas seluruh hasil saringan periode ini.
  */
-const RingkasJurnal = ({ metrik, isLoading }) => {
+const RingkasJurnal = ({ metrik, isLoading, gagal = false, onCobaLagi }) => {
   const t = useToken();
-  return (
+  const galat = gagal && (
+    <Alert severity="error" action={<Button color="inherit" size="small" onClick={onCobaLagi}>Coba lagi</Button>}>
+      Angka ringkasan gagal dimuat.
+    </Alert>
+  );
+  // Tanpa angka sama sekali: galat menggantikan kartu, bukan rangka yang tidak pernah selesai.
+  if (gagal && isLoading) return galat;
+  const kartu = (
     <Box
       component="section"
       aria-label="Ringkasan jurnal"
@@ -35,6 +42,13 @@ const RingkasJurnal = ({ metrik, isLoading }) => {
       ))}
     </Box>
   );
+  if (!gagal) return kartu;
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {galat}
+      {kartu}
+    </Box>
+  );
 };
 
 RingkasJurnal.propTypes = {
@@ -42,6 +56,8 @@ RingkasJurnal.propTypes = {
     PropTypes.shape({ label: PropTypes.string, nilai: PropTypes.node, keterangan: PropTypes.string }),
   ).isRequired,
   isLoading: PropTypes.bool,
+  gagal: PropTypes.bool,
+  onCobaLagi: PropTypes.func,
 };
 
 export default RingkasJurnal;

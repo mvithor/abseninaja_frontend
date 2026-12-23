@@ -27,6 +27,7 @@ import {
 import { formatTanggalYMD, parseTanggalYMD } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { PESAN_TANGGAL_TIDAK_SAH, periksaTanggalJurnal, tanggalAwalJurnal } from './tanggalJurnal';
+import DaftarMuridBerubah from './DaftarMuridBerubah';
 
 const MIN_JUDUL = 5;
 
@@ -55,7 +56,13 @@ const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
 // (siswa di lingkup BK, hak ubah) di server.
 // `tahan`: akses murid atau sumber isian belum terbukti; identitas murid disembunyikan dan simpan ditahan, isian lain tetap.
 // `galatKirim`: penolakan server atas kiriman terakhir, ditampilkan di dekat tombol Simpan.
-const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = false, galatKirim, onSubmit, onCancel, isSubmitting }) => {
+// `kunciSimpan`: sumber catatan tidak bisa dicatat lagi; simpan ditahan, isian tetap terbaca.
+// `bentrokMurid`: daftar murid terbaru di server bila berbeda dari saat formulir dibuka; simpan ditahan sampai pengguna
+// memilih daftar mana yang dipakai, lalu `onBentrokSelesai(daftar)` menerima daftar server yang sudah diketahui itu.
+const JurnalForm = ({
+  entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = false, galatKirim, kunciSimpan = false, bentrokMurid = null,
+  onBentrokSelesai, onSubmit, onCancel, isSubmitting,
+}) => {
   // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
   const zonaSekolah = useSchoolTimezone();
   const hariIniYMD = hariIniDi(zonaSekolah);
@@ -66,7 +73,13 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
   const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
   // Mode Ubah: murid lama yang ditolak perlu persetujuan dan tetap tersimpan (tersembunyi) di isian, supaya kembali bila
   // aksesnya terbukti lagi.
-  const keluar = useMuridKeluar(entri?.siswa, muridDitolak);
+  const [muridLama, setMuridLama] = useState(null);
+  const keluar = useMuridKeluar(muridLama ?? entri?.siswa, muridDitolak);
+  const pilihDaftar = (muat) => {
+    if (muat) setForm((p) => ({ ...p, siswa: bentrokMurid }));
+    setMuridLama(bentrokMurid);
+    onBentrokSelesai(bentrokMurid);
+  };
   const dikeluarkan = form.siswa.filter((s) => muridDitolak.has(s.id) && !keluar.idLama.has(s.id)).length;
   const ubahMurid = (v) => set('siswa', [...v, ...form.siswa.filter((s) => muridDitolak.has(s.id) && keluar.idLama.has(s.id))]);
   const [error, setError] = useState('');
@@ -90,7 +103,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (tahan || keluar.perluSetuju) return;
+    if (tahan || kunciSimpan || bentrokMurid || keluar.perluSetuju) return;
     setDicoba(true);
     if (Object.values(salah).some(Boolean) || !form.tanggal) {
       setError('Lengkapi isian yang ditandai merah.');
@@ -270,9 +283,20 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
         <PersetujuanKeluar jumlah={keluar.jumlah} objek="catatan" disetujui={keluar.disetujui} onSetuju={keluar.setSetuju} />
       )}
 
+      {!tahan && bentrokMurid && (
+        <DaftarMuridBerubah
+          terbaru={bentrokMurid.filter((s) => !muridDitolak.has(s.id))}
+          dipilih={siswa}
+          onMuat={() => pilihDaftar(true)}
+          onPertahankan={() => pilihDaftar(false)}
+        />
+      )}
+
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={isSubmitting} disabled={tahan || keluar.perluSetuju}>Simpan</SubmitButton>
-        <CancelButton onClick={onCancel}>Batal</CancelButton>
+        <SubmitButton isLoading={isSubmitting} disabled={tahan || kunciSimpan || Boolean(bentrokMurid) || keluar.perluSetuju}>
+          Simpan
+        </SubmitButton>
+        <CancelButton onClick={onCancel} disabled={isSubmitting}>Batal</CancelButton>
       </Box>
     </Box>
   );
@@ -285,6 +309,9 @@ JurnalForm.propTypes = {
   keteranganUraian: PropTypes.string,
   tahan: PropTypes.bool,
   galatKirim: PropTypes.string,
+  kunciSimpan: PropTypes.bool,
+  bentrokMurid: PropTypes.array,
+  onBentrokSelesai: PropTypes.func,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   isSubmitting: PropTypes.bool,

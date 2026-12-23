@@ -7,6 +7,7 @@ import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
+import { muridSama } from "src/apps/guru-bk/jurnal/daftarMurid";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
 import { useIsiCatatan } from "src/components/jurnal-bk/useIsiCatatan";
@@ -37,10 +38,26 @@ const JurnalEdit = () => {
   const memuat = Boolean(safeId) && !isian && !ditolak && !gagal;
   const terkini = entri || isian;
   const [galatKirim, setGalatKirim] = useState("");
+  // Server mengganti seluruh daftar murid saat PATCH. `dasarMurid`: daftar server yang sudah diketahui pengguna (bawaan:
+  // daftar saat formulir dibuka). `bentrok`: daftar terbaru yang berbeda, menunggu keputusan pengguna.
+  const [dasarMurid, setDasarMurid] = useState(null);
+  const [bentrok, setBentrok] = useState(null);
 
   const mutation = useMutation({
-    mutationFn: async (payload) => (await axiosInstance.patch(`${BK_API}/jurnal/${safeId}`, payload)).data,
+    mutationFn: async (payload) => {
+      const url = `${BK_API}/jurnal/${safeId}`;
+      const kini = (await axiosInstance.get(url)).data?.data;
+      if (!Array.isArray(kini?.siswa)) throw new Error("Daftar murid terbaru tidak dapat diperiksa");
+      if (!muridSama(kini.siswa, dasarMurid ?? isian.siswa)) return { bentrok: kini.siswa };
+      return (await axiosInstance.patch(url, payload)).data;
+    },
     onSuccess: (data) => {
+      if (data?.bentrok) {
+        setBentrok(data.bentrok);
+        setError("");
+        setGalatKirim("");
+        return;
+      }
       invalidasiJurnal(queryClient);
       setError("");
       setGalatKirim("");
@@ -79,9 +96,14 @@ const JurnalEdit = () => {
             entri={isian}
             tahan={!entri}
             galatKirim={galatKirim}
+            bentrokMurid={bentrok}
+            onBentrokSelesai={(daftar) => {
+              setDasarMurid(daftar);
+              setBentrok(null);
+            }}
             onSubmit={(payload) => mutation.mutate(payload)}
             onCancel={() => navigate(-1)}
-            isSubmitting={mutation.isPending}
+            isSubmitting={mutation.isPending || Boolean(success)}
           />
         ) : null}
       </ParentCard>
