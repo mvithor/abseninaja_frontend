@@ -39,7 +39,7 @@ const SaringHari = ({ nilai, jumlah, onUbah }) => {
           <MenuItem key={h || 'semua'} role="menuitemradio" aria-checked={nilai === h} selected={nilai === h} disabled={Boolean(h) && !jumlah[h]} onClick={() => pilih(h)}>
             <span>{h || 'Semua hari'}</span>
             <small>{h ? (jumlah[h] ? `${jumlah[h]} ekskul` : 'Tidak ada') : ''}</small>
-            <i>{nilai === h && <IconCheck size={18} stroke={2.4} aria-hidden="true" />}</i>
+            <i>{nilai === h && <IconCheck size={16} stroke={2} aria-hidden="true" />}</i>
           </MenuItem>
         ))}
       </Menu>

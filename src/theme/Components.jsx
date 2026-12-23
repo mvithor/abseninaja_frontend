@@ -1,5 +1,6 @@
 import { warnaTeksStatus } from './kontras.js';
 import { LABEL_BARIS_PER_HALAMAN, labelBarisTampil } from './labelPaginasi.js';
+import gayaDropdown from './gayaDropdown.js';
 
 const BERSTATUS = ['success', 'error', 'info', 'warning'];
 const PILIHAN_AKSI = '& .MuiAlert-action .MuiButton-root:not(.MuiButton-contained):not(:hover)';
@@ -340,5 +341,7 @@ export default function components(theme) {
           },
         },
       },
+      // Panel dan baris Select serta Autocomplete (acuan dropdown rancangan).
+      ...gayaDropdown(theme),
     };
   }  
