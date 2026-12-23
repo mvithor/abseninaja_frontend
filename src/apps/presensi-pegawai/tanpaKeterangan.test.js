@@ -13,8 +13,6 @@ before(async () => {
       aturan: 'src/apps/presensi-pegawai/aturanPresensi.js',
       api: 'src/apps/presensi-pegawai/apiPresensiPegawai.js',
       alur: 'src/apps/presensi-pegawai/alurPresensi.js',
-      hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
-      daftarRiwayat: 'src/apps/presensi-pegawai/DaftarRiwayat.jsx',
       dasbor: 'src/apps/guru-sekolah/dasbor/presensiDasbor.js',
       kartuDasbor: 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor.jsx',
       guru: 'src/apps/guru-sekolah/presensi/aturanPresensiGuru.js',
@@ -172,87 +170,51 @@ const hasilKueri = (data) => () => ({ data, isPending: false, isError: false, is
 const tanpaSisa = (teks) => assert.doesNotMatch(teks, /NaN|undefined|null|\[object/);
 
 // ---------------------------------------------------------------------------------------------
-// Hari ini: layar Presensi Hari Ini, dasbor guru, dan halaman Presensi guru
+// Hari ini: dasbor guru dan halaman Presensi
 // ---------------------------------------------------------------------------------------------
 
+/** Kartu "Presensi hari ini" halaman Presensi dengan hook aslinya (bacaan dan pengiriman). */
 const layarHariIni = (data, klien) => {
   const qc = new QueryClient();
   klienDibuat.push(qc);
   globalThis.__klien = klien;
   globalThis.__uji.queryClient = qc;
   globalThis.__uji.useQuery = hasilKueri(data);
-  const layar = renderDangkal(m.hariIni.default, {});
+  const layar = renderDangkal(() => m.kartuGuru.default({ presensi: m.usePresensi.default('Asia/Jakarta') }), {});
   dibongkar.push(layar.bongkar);
   return { layar, qc };
 };
-const tombol = (pohon) => cariSemua(pohon, (el, n) => n === 'Button' && el.props.fullWidth)[0];
-/** Layar memuat jam berjalan sampai detik; untuk membandingkan dua render, jamnya dibuat tetap. */
-const POLA_JAM = /Sekarang \d\d:\d\d:\d\d/;
+const tombol = (pohon) => cariSemua(pohon, (el) => el.type === 'button')[0];
+/** Kartu memuat jam berjalan; untuk membandingkan dua render, jamnya dibuat tetap. */
+const POLA_JAM = /Sekarang\d\d\.\d\d/;
 const tanpaJam = (teks) => {
   assert.match(teks, POLA_JAM);
-  return teks.replace(POLA_JAM, 'Sekarang --:--:--');
+  return teks.replace(POLA_JAM, 'Sekarang--.--');
 };
 /** Titik sekolah atau jam kerja belum diisi admin, dibuka sesudah pukul batas. */
 const BELUM_LENGKAP = { ...LEWAT_BUKAN_TK, pengaturan_lengkap: false };
 const BELUM_LENGKAP_TANPA_JAM = { ...BELUM_LENGKAP, jam_masuk: null, jam_pulang: null };
 
-describe('Presensi Hari Ini', () => {
-  it('sebelum batas: Masuk aktif tanpa pesan batas', () => {
-    const pohon = layarHariIni(SEBELUM_BATAS).layar.render();
-    assert.equal(tombol(pohon).props.disabled, false);
-    assert.doesNotMatch(rata(pohon), /sudah lewat|Tanpa keterangan/);
-  });
-
-  it('Tanpa Keterangan: judul diganti, pukul batas disebut, Masuk mati, tanpa teks "dibuka pukul"', () => {
-    const pohon = layarHariIni(TANPA_KET).layar.render();
-    const teks = rata(pohon);
-    assert.match(teks, /Tanpa keterangan/);
-    assert.doesNotMatch(teks, /Belum presensi/);
-    assert.match(teks, /Batas presensi masuk pukul 19\.00 sudah lewat\./);
-    assert.doesNotMatch(teks, /dibuka/);
-    assert.equal(tombol(pohon).props.disabled, true);
-  });
-
-  it('lewat batas tetapi bukan Tanpa Keterangan: pesan tampil, label tetap Belum presensi', () => {
-    const pohon = layarHariIni(LEWAT_BUKAN_TK).layar.render();
-    assert.match(rata(pohon), /Belum presensi masuk.*Batas presensi masuk pukul 19\.00 sudah lewat\./);
-    assert.doesNotMatch(rata(pohon), /Tanpa keterangan/);
-    assert.equal(tombol(pohon).props.disabled, true);
-  });
-
+describe('hari ini sekitar batas presensi masuk', () => {
   it('pengaturan belum lengkap didahulukan dari lewat batas, tanpa pesan yang bertentangan', () => {
     for (const data of [BELUM_LENGKAP, BELUM_LENGKAP_TANPA_JAM]) {
-      const pohon = layarHariIni(data).layar.render();
-      assert.match(rata(pohon), /Presensi belum dapat digunakan\. Hubungi admin sekolah\./);
-      assert.doesNotMatch(rata(pohon), /sudah lewat|dibuka/);
-      assert.equal(tombol(pohon).props.disabled, true);
       assert.equal(m.aturan.aturanMasuk(data).tungguMs, null);
       for (const kartu of [m.kartuDasbor.default, m.kartuGuru.default]) {
-        const teks = rata(layarDari(kartu, { presensi: presensi(data), onRiwayat: () => {} }));
+        const pohon = layarDari(kartu, { presensi: presensi(data), onRiwayat: () => {} });
+        const teks = rata(pohon);
         assert.match(teks, /Presensi belum dapat digunakan\. Hubungi admin sekolah\./);
-        assert.doesNotMatch(teks, /sudah lewat|Jam kerja belum diatur/);
+        assert.doesNotMatch(teks, /sudah lewat|dibuka|Jam kerja belum diatur/);
+        assert.equal(tombol(pohon).props.disabled, true);
       }
     }
-  });
-
-  it('chip status hari ini ikut memakai Tanpa keterangan bila server mengirim status', () => {
-    const pohon = layarHariIni({ ...TANPA_KET, status: 'BELUM_PRESENSI' }).layar.render();
-    assert.equal(rata(cariNama(pohon, 'ChipStatusPresensi')), 'Tanpa keterangan');
   });
 
   it('lewat_batas saat sudah masuk, izin, sakit, selesai, atau libur tidak menampilkan apa pun', () => {
     for (const keadaan of ['SUDAH_MASUK', 'IZIN', 'SAKIT', 'SELESAI', 'LIBUR']) {
       const data = { ...LEWAT_BUKAN_TK, keadaan };
-      assert.doesNotMatch(rata(layarHariIni(data).layar.render()), /sudah lewat/, keadaan);
+      assert.doesNotMatch(rata(layarDari(m.kartuGuru.default, { presensi: presensi(data) })), /sudah lewat/, keadaan);
       assert.doesNotMatch(JSON.stringify(m.guru.isiHariIni(data, 'Asia/Jakarta')), /Batas presensi/, keadaan);
     }
-  });
-
-  it('Tidak presensi pulang: penanda di samping Hadir dan tombol Pulang tetap aktif', () => {
-    const pohon = layarHariIni(TANPA_PULANG).layar.render();
-    assert.match(rata(pohon), /Hadir.*Tidak presensi pulang/);
-    assert.equal(rata(tombol(pohon)), 'Pulang');
-    assert.equal(tombol(pohon).props.disabled, false);
   });
 
   it('lewat batas tidak menjadwalkan pemuatan ulang, juga bila jam buka tampak belum tiba', () => {
@@ -402,17 +364,6 @@ describe('409 LEWAT_BATAS_PRESENSI di dasbor dan halaman Presensi guru', () => {
   });
 });
 
-describe('riwayat sendiri (pegawai bukan guru)', () => {
-  it('tiap baris memakai label yang benar dan penanda pulang', () => {
-    const daftar = [...DAFTAR_RIWAYAT, baris({ ...HADIR, tanggal: '2026-12-22', status: 'TERLAMBAT', tanpa_pulang: true })];
-    const pohon = layarDari(m.daftarRiwayat.default, { daftar, zona: 'Asia/Jakarta' });
-    const label = cariSemua(pohon, (el) => el.props.component === 'li').map((li) => rata(cariNama(li, 'ChipStatusPresensi')));
-    assert.deepEqual(label, [
-      'Tanpa keterangan', 'Tanpa keterangan', 'Belum presensi', 'Libur', 'Tanpa keterangan', 'TerlambatTidak presensi pulang',
-    ]);
-  });
-});
-
 // ---------------------------------------------------------------------------------------------
 // Kepala sekolah
 // ---------------------------------------------------------------------------------------------
@@ -517,7 +468,8 @@ describe('rekap, riwayat pegawai, dan perlu perhatian', () => {
 describe('backend lama: perilaku dan teks seperti sebelumnya', () => {
   it('hari ini tanpa kunci baru', () => {
     const pohon = layarHariIni(lama(TANPA_KET)).layar.render();
-    assert.match(rata(pohon), /Belum presensi masukPresensi masuk belum dibuka\./);
+    assert.match(rata(pohon), /Belum presensi.*Presensi masuk belum dibuka\./);
+    assert.doesNotMatch(rata(pohon), /Tanpa keterangan/);
     assert.equal(tombol(pohon).props.disabled, true);
     assert.equal(m.dasbor.tagPresensi(lama(TANPA_KET)).teks, 'Belum presensi');
     assert.doesNotMatch(rata(layarHariIni(lama(TANPA_PULANG)).layar.render()), /Tidak presensi pulang/);

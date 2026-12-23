@@ -1,16 +1,17 @@
-// Sambungan halaman Presensi guru: pemilih halaman per akun, jumlah permintaan, pemilih bulan dan tanggal, tombol menurut
+// Sambungan halaman Presensi pegawai: wadah per kerangka, jumlah permintaan, pemilih bulan dan tanggal, tombol menurut
 // keadaan server, dan presensi yang tidak pernah terkirim dua kali.
 import { after, before, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { PERMUKAAN } from '../../../theme/admin/token.js';
 
 let m;
 before(async () => {
   m = await muatModulUji(
     {
       halaman: 'src/views/apps/presensi-pegawai/PresensiGuru.jsx',
-      pilih: 'src/views/apps/presensi-pegawai/PilihPresensi.jsx',
+      wadah: 'src/views/apps/presensi-pegawai/WadahPresensi.jsx',
       hari: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       riwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
       galat: 'src/apps/guru-sekolah/presensi/GalatPresensi.jsx',
@@ -24,6 +25,12 @@ before(async () => {
         };`,
         'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
         'hooks/useLogout$': 'export default () => () => {};',
+        '^react-helmet$': 'export function Helmet() { return null; }',
+        // Tema gelap hanya bila uji memintanya lewat __uji.modeTema.
+        '^@mui/material$': `const m = require('uji:pabrik')('material'); const asli = m.useTheme;
+          m.useTheme = () => { const t = asli(); const mode = globalThis.__uji?.modeTema;
+            return mode ? { ...t, palette: { ...t.palette, mode } } : t; };
+          module.exports = m;`,
       },
     },
   );
@@ -68,17 +75,49 @@ const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {}, galatPo
   return { layar, permintaan, kueri, pohon: () => layar.render() };
 };
 
-describe('pemilih halaman presensi', () => {
+describe('wadah halaman presensi', () => {
   const akun = (...kode) => ({ role: 'pegawai', daftarPersona: kode.map((k) => ({ kode: k })) });
-  it('halaman baru untuk akun berkerangka guru dan akun khusus presensi; peran lain memakai layar lama', () => {
-    for (const [kode, harap] of [
-      [['guru_mapel', 'presensi_pegawai'], 'baru'], [['guru_arsip', 'presensi_pegawai'], 'baru'],
-      [['presensi_pegawai'], 'baru'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
-      [['kepala_sekolah', 'presensi_pegawai'], 'lama'],
-    ]) {
-      const s = pasang(m.pilih.default, { props: { guru: 'baru', lain: 'lama' }, pengguna: akun(...kode) });
-      assert.equal(s.pohon(), harap, kode.join());
-      s.layar.bongkar();
+  const HALAMAN = ['/dashboard/presensi-pegawai', '/dashboard/presensi-pegawai/riwayat', '/dashboard/presensi-pegawai/unduh'];
+  const bungkus = (kode, pathname, modeTema) => {
+    const s = pasang(m.wadah.default, { props: { children: 'isi' }, pengguna: akun(...kode) });
+    Object.assign(globalThis.__uji, { location: { pathname }, modeTema });
+    const hasil = s.pohon();
+    s.layar.bongkar();
+    return hasil;
+  };
+  const BERKERANGKA = [
+    ['guru_mapel', 'presensi_pegawai'], ['guru_arsip', 'presensi_pegawai'], ['presensi_pegawai'], ['guru_bk', 'guru_mapel', 'presensi_pegawai'],
+    ['kepala_sekolah', 'presensi_pegawai'], ['kepala_sekolah', 'waka_kurikulum', 'presensi_pegawai'], ['kepala_sekolah', 'guru_bk', 'presensi_pegawai'],
+  ];
+  const LAMA = [
+    ['guru_bk', 'presensi_pegawai'], ['waka_kurikulum', 'presensi_pegawai'], ['kepala_jurusan', 'presensi_pegawai'], ['guru_lad', 'presensi_pegawai'],
+  ];
+
+  it('kerangka kepala sekolah, guru, dan akun khusus presensi: isi apa adanya, juga di tema gelap', () => {
+    for (const kode of BERKERANGKA) {
+      for (const jalur of HALAMAN) {
+        for (const mode of ['light', 'dark']) assert.equal(bungkus(kode, jalur, mode), 'isi', `${kode} ${jalur} ${mode}`);
+      }
+    }
+  });
+
+  it('kerangka lama: isi sama, huruf desain ikut dimuat; tema terang tanpa latar tambahan', () => {
+    for (const kode of LAMA) {
+      for (const jalur of HALAMAN) {
+        const pohon = bungkus(kode, jalur);
+        assert.match(teksPohon(pohon), /isi/, kode.join());
+        assert.equal(pohon.props.sx, undefined, kode.join());
+        assert.ok(cariSemua(pohon, (el) => el.type === 'link' && el.props.rel === 'stylesheet').length === 1, kode.join());
+      }
+    }
+  });
+
+  it('kerangka lama di tema gelap: halaman diberi latar terang sendiri', () => {
+    for (const kode of LAMA) {
+      for (const jalur of HALAMAN) {
+        const { sx } = bungkus(kode, jalur, 'dark').props;
+        assert.deepEqual(sx, { bgcolor: PERMUKAAN.kertas, borderRadius: '8px', p: 2 }, `${kode} ${jalur}`);
+      }
     }
   });
 });

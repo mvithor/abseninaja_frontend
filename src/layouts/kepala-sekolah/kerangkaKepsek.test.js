@@ -2,7 +2,9 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
-import { pakaiIsiDesainKepsek, pakaiKerangkaAdmin, pakaiKerangkaKepsek } from '../../theme/admin/rute.js';
+import {
+  pakaiIsiDesainGuru, pakaiIsiDesainKepsek, pakaiKerangkaAdmin, pakaiKerangkaKepsek,
+} from '../../theme/admin/rute.js';
 import { kelompokkanMenu, punyaRute } from '../admin-sekolah/kelompokMenu.js';
 import { jejakMenu } from '../admin-sekolah/jejakMenu.js';
 
@@ -13,6 +15,10 @@ const akun = (kode = ['kepala_sekolah'], lain = {}) => ({
   daftarPersona: persona(...kode), fiturAktif: ['presensi_pegawai'], fiturAktifDiketahui: true, ...lain,
 });
 const AKAR = '/dashboard/kepala-sekolah';
+const PRESENSI = '/dashboard/presensi-pegawai';
+const HALAMAN_PRESENSI = [PRESENSI, `${PRESENSI}/riwayat`, `${PRESENSI}/unduh`];
+const ALAMAT_PRESENSI = [...HALAMAN_PRESENSI, `${PRESENSI}/`, `${PRESENSI}/unduh/`, '/Dashboard/Presensi-Pegawai/RIWAYAT'];
+const sesi = (klaim) => `x.${btoa(JSON.stringify({ exp: 4_000_000_000, aksesPresensiWeb: klaim })).replace(/=+$/, '')}.y`;
 const kosong = (nama) => `export default function ${nama}() { return null; }`;
 const daun = (menu) => menu.flatMap((i) => {
   if (i.subheader) return [];
@@ -39,6 +45,20 @@ describe('penentuan kerangka', () => {
       assert.equal(pakaiIsiDesainKepsek(jalur), false, jalur);
     }
     assert.equal(pakaiKerangkaKepsek(`${LAD}-lain`, true), false);
+  });
+
+  it('Presensi dan Unduh: kerangka kepala sekolah hanya bila akun bukan guru, isinya berdesain seperti milik guru', () => {
+    for (const jalur of ALAMAT_PRESENSI) {
+      assert.equal(pakaiKerangkaKepsek(jalur, true, false), true, jalur);
+      assert.equal(pakaiKerangkaKepsek(jalur, true, true), false, jalur);
+      assert.equal(pakaiKerangkaKepsek(jalur, false, false), false, jalur);
+      assert.equal(pakaiIsiDesainKepsek(jalur), true, jalur);
+      assert.equal(pakaiIsiDesainKepsek(jalur), pakaiIsiDesainGuru(jalur), jalur);
+    }
+    for (const jalur of [`${PRESENSI}/lain`, `${PRESENSI}/unduh/lain`, `${PRESENSI}-lain`]) {
+      assert.equal(pakaiKerangkaKepsek(jalur, true, false), false, jalur);
+      assert.equal(pakaiIsiDesainKepsek(jalur), false, jalur);
+    }
   });
 
   it('semua halaman menu berdesain baru, termasuk Laporan Bulanan dan Laporan Kalender', () => {
@@ -69,6 +89,8 @@ describe('penentuan kerangka', () => {
           'PenyediaPemilih$': kosong('PenyediaPemilih'),
           'KerangkaAdmin$': kosong('KerangkaAdmin'),
           'KerangkaKepsek$': kosong('KerangkaKepsek'),
+          'KerangkaGuru$': kosong('KerangkaGuru'),
+          'KerangkaPresensi$': kosong('KerangkaPresensi'),
         },
       });
       FullLayout = mod.tata.default;
@@ -101,6 +123,35 @@ describe('penentuan kerangka', () => {
         const hasil = pohon(akun(kode), '/dashboard/guru-lad');
         assert.equal(cariNama(hasil, 'KerangkaKepsek'), null, kode.join());
         assert.ok(cariNama(hasil, 'SidebarLama'), kode.join());
+      }
+    });
+
+    const terpasang = (user, jalur) => {
+      const hasil = pohon(user, jalur);
+      return ['KerangkaAdmin', 'KerangkaKepsek', 'KerangkaGuru', 'KerangkaPresensi', 'SidebarLama'].filter((n) => cariNama(hasil, n));
+    };
+
+    it('kepala sekolah bukan guru di Presensi dan Unduh memakai KerangkaKepsek, juga bila merangkap Waka, BK, atau kepala jurusan', () => {
+      for (const kode of [[], ['waka_kurikulum'], ['guru_bk'], ['kepala_jurusan'], ['guru_lad']]) {
+        for (const jalur of ALAMAT_PRESENSI) {
+          assert.deepEqual(terpasang(akun(['kepala_sekolah', 'presensi_pegawai', ...kode]), jalur), ['KerangkaKepsek'], `${kode} ${jalur}`);
+        }
+      }
+    });
+
+    it('akun lain di Presensi dan Unduh tidak berubah', () => {
+      const kasus = [
+        [['kepala_sekolah', 'guru_mapel', 'presensi_pegawai'], 'KerangkaGuru'],
+        [['kepala_sekolah', 'guru_arsip', 'presensi_pegawai'], 'KerangkaGuru'],
+        [['guru_mapel', 'presensi_pegawai'], 'KerangkaGuru'],
+        [['guru_arsip', 'presensi_pegawai'], 'KerangkaGuru'],
+        [['presensi_pegawai'], 'KerangkaPresensi'],
+        [['guru_bk', 'presensi_pegawai'], 'SidebarLama'],
+        [['waka_kurikulum', 'presensi_pegawai'], 'SidebarLama'],
+        [['kepala_jurusan', 'presensi_pegawai'], 'SidebarLama'],
+      ];
+      for (const [kode, diharap] of kasus) {
+        for (const jalur of HALAMAN_PRESENSI) assert.deepEqual(terpasang(akun(kode), jalur), [diharap], `${kode} ${jalur}`);
       }
     });
 
@@ -202,6 +253,16 @@ describe('susunan menu', () => {
     assert.deepEqual(opsiLad, [{ aktif: true }]);
   });
 
+  it('Presensi dan Unduh ada di menu; /riwayat menyorot Presensi', () => {
+    const { hasil } = menu(akun(['kepala_sekolah', 'presensi_pegawai']));
+    assert.deepEqual(grup(hasil).at(-1), ['Presensi Pegawai', ['Presensi', 'Unduh']]);
+    const sorot = (jalur) => jejakMenu(hasil, jalur).simpul.map((n) => n.title);
+    assert.deepEqual(sorot(PRESENSI), ['Presensi']);
+    assert.deepEqual(sorot(`${PRESENSI}/riwayat`), ['Presensi']);
+    assert.deepEqual(sorot('/Dashboard/Presensi-Pegawai/Riwayat/'), ['Presensi']);
+    assert.deepEqual(sorot(`${PRESENSI}/unduh`), ['Unduh']);
+  });
+
   it('alamat di luar menu tidak menyorot Ringkasan', () => {
     const { hasil } = menu(akun());
     assert.deepEqual(jejakMenu(hasil, `${AKAR}/tak-ada`).simpul, []);
@@ -247,6 +308,23 @@ describe('kerangka kepala sekolah', () => {
       const { utama, isi } = gambar(jalur);
       assert.equal(utama.props.style.backgroundColor, 'kertas', jalur);
       assert.equal(Boolean(isi.props.theme.tandaAdmin), desain, jalur);
+    }
+  });
+
+  it('Presensi dan Unduh: portal yang sama dengan Ringkasan, latar kertas, tema admin, dan jarak desain, juga di tema gelap', () => {
+    const beranda = gambar(AKAR).portal;
+    const tema = { breakpoints: { values: { xl: 1536 } }, typography: { fontFamily: 'huruf' }, admin: { warna: { tinta900: 'tinta', fokus: 'fokus' } } };
+    for (const jalur of ALAMAT_PRESENSI) {
+      for (const mode of ['light', 'dark']) {
+        const { portal, utama, isi } = gambar(jalur, { mode });
+        assert.equal(portal, beranda, `${jalur}: pindah halaman tidak mengganti pengaturan kerangka`);
+        assert.equal(utama.props.style.backgroundColor, 'kertas', jalur);
+        assert.equal(isi.props.theme.tandaAdmin, true, jalur);
+        assert.equal(isi.props.theme.palette.mode, 'light', jalur);
+        const [desain] = [cariNama(isi.props.children, 'Container').props.sx].flat();
+        assert.equal(desain(tema).padding, '32px 32px 48px !important', jalur);
+        assert.equal(desain(tema).fontFamily, 'huruf', jalur);
+      }
     }
   });
 
@@ -343,6 +421,23 @@ describe('tidak ada panggilan admin dari kerangka kepala sekolah', () => {
     assert.equal(cariSemua(sidebar, (el) => el.props['aria-label'] === 'Abseninaja, ke dasbor')[0].props.to, AKAR);
     assert.match(teksPohon(sidebar), /Kepala Madrasah/);
     assert.doesNotMatch(teksPohon(sidebar), /Admin Sekolah/);
+  });
+
+  it('sesi presensi terbatas: kerangka kepala sekolah tidak memanggil apa pun', () => {
+    // Server hanya memberi klaim SAJA pada akun berpersona tunggal; diuji juga bila persona berubah di tengah sesi.
+    const portal = m.portal.PORTAL_KEPSEK;
+    const kueri = pasang();
+    globalThis.__uji.state.user = akun(['kepala_sekolah', 'presensi_pegawai'], { accessToken: sesi('SAJA') });
+    globalThis.__uji.location = { pathname: PRESENSI };
+    let menuItems;
+    renderDangkal(() => { menuItems = portal.useMenu(); return null; });
+    renderDangkal(m.sidebar.default, { desktop: true, menuItems, portal }).render();
+    renderDangkal(m.bilah.default, { desktop: true, ponsel: false, menuItems, portal }).render();
+    renderDangkal(m.cari.default.render, { menuItems, portal }).render();
+
+    assert.ok(kueri.every((o) => o.enabled === false), 'semua kueri dimatikan');
+    assert.deepEqual(globalThis.__uji.panggilan, []);
+    assert.equal(portal.Lonceng, undefined);
   });
 
   it('menu akun menyebut jabatan dan nama sekolah', () => {

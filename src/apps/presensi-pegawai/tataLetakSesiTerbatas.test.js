@@ -76,7 +76,8 @@ describe('pemanggil otomatis di tata letak', () => {
       for (const hook of ['useMenu', 'useHitungan', 'useSumber']) assert.match(portal, new RegExp(`\\b${hook}:`), `${berkas} ${hook}`);
     }
     const tata = tanpaKomentar(baca('src/layouts/full/FullLayout.jsx'));
-    assert.match(tata, /if \(pakaiKerangkaAdmin\(pathname, peran\)\) return <KerangkaAdmin /);
+    assert.match(tata, /if \(kerangka === 'admin'\) return <KerangkaAdmin /);
+    assert.match(tanpaKomentar(baca('src/layouts/full/pilihKerangka.js')), /if \(pakaiKerangkaAdmin\(jalur, user\?\.role\)\) return 'admin';/);
     assert.equal(tata.match(/<KerangkaAdmin\b/g).length, 1);
     assert.equal(pakaiKerangkaAdmin('/dashboard/admin-sekolah', 'pegawai'), false);
     assert.equal(pakaiKerangkaAdmin('/dashboard/admin-sekolah', 'admin sekolah'), true);
@@ -115,7 +116,7 @@ describe('pemanggil otomatis di tata letak', () => {
 
   it('rute portal presensi tidak memuat panggilan di luar /presensi-pegawai pada layar pegawai', () => {
     for (const rel of [
-      'src/views/apps/presensi-pegawai/PresensiHariIni.jsx', 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx',
+      'src/views/apps/presensi-pegawai/WadahPresensi.jsx',
       'src/views/apps/presensi-pegawai/PresensiGuru.jsx', 'src/views/apps/presensi-pegawai/UnduhPresensi.jsx',
     ]) {
       const sumber = tanpaKomentar(baca(rel));

@@ -15,7 +15,7 @@ import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
-import PilihPresensi, { KhususPresensi } from "src/views/apps/presensi-pegawai/PilihPresensi";
+import WadahPresensi from "src/views/apps/presensi-pegawai/WadahPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
 
 // Layout
@@ -197,8 +197,6 @@ const PengaturanJamEdit = Loadable(lazy(() => import('../views/apps/admin-sekola
 // Agenda Akademik
 const AgendaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaList')));
 // Presensi Pegawai (portal pegawai, rekap kepala sekolah, pengaturan admin sekolah)
-const PresensiHariIni = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiHariIni')));
-const RiwayatPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/RiwayatPresensi')));
 const PresensiGuru = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiGuru')));
 const UnduhPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/UnduhPresensi')));
 const KehadiranPegawai = Loadable(lazy(() => import('../views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai')));
@@ -938,10 +936,10 @@ const Router = [
                             {
                                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
                                 children: [
-                                    // Akun berkerangka guru: satu halaman "Presensi" untuk kedua alamat (tautan lama tetap bekerja).
-                                    { path: '', element: <PilihPresensi guru={<PresensiGuru />} lain={<PresensiHariIni />} /> },
-                                    { path: 'riwayat', element: <PilihPresensi guru={<PresensiGuru />} lain={<RiwayatPresensi />} /> },
-                                    { path: 'unduh', element: <KhususPresensi><UnduhPresensi /></KhususPresensi> },
+                                    // Satu halaman "Presensi" untuk kedua alamat (tautan lama tetap bekerja), di semua kerangka.
+                                    { path: '', element: <WadahPresensi><PresensiGuru /></WadahPresensi> },
+                                    { path: 'riwayat', element: <WadahPresensi><PresensiGuru /></WadahPresensi> },
+                                    { path: 'unduh', element: <WadahPresensi><UnduhPresensi /></WadahPresensi> },
                                 ],
                             },
                         ],

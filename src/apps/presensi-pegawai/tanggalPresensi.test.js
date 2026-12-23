@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { presensiMasuk, presensiPulang, teksGalatPresensi } from './alurPresensi.js';
 import { bacaGalat, kunciHariIni } from './apiPresensiPegawai.js';
-import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
 
 // Sengaja bukan tanggal perangkat: yang dikirim hanya tanggal dari jawaban server.
 const TANGGAL = '2026-01-05';
@@ -129,7 +129,6 @@ describe('layar saat tanggal sudah berganti', () => {
   before(async () => {
     m = await muatModulUji(
       {
-        hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
         dasbor: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
       },
       {
@@ -174,14 +173,6 @@ describe('layar saat tanggal sudah berganti', () => {
     assert.deepEqual(s.post.badan, [{ tanggal: TANGGAL }]);
     assert.equal(s.dimuat(), 1);
   };
-
-  it('Presensi Hari Ini: satu POST, hari-ini dimuat ulang, pesan tampil', async () => {
-    const s = await pasang(() => m.hariIni.default());
-    await cariNama(s.pohon(), 'Button').props.onClick();
-    periksa(s);
-    assert.ok(teksPohon(s.pohon()).includes(PESAN_BERGANTI));
-    s.bongkar();
-  });
 
   it('Dashboard dan Presensi guru: satu POST, hari-ini dimuat ulang, pesan tampil', async () => {
     const s = await pasang(() => m.dasbor.default('Asia/Jakarta'));
