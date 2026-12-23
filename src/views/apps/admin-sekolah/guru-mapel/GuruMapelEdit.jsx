@@ -7,6 +7,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import GuruMapelEditForm from "src/apps/admin-sekolah/guru-mapel/Edit/GuruMapelEditForm";
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchGuruMapelById = async (id) => {
   try {
@@ -49,7 +50,7 @@ const GuruMapelEdit = () => {
 
   const mutation = useMutation({
     mutationFn: async (guruMapel) => {
-      return await axiosInstance.put(`/api/v1/admin-sekolah/guru-mapel/${id}`, guruMapel);
+      return await axiosInstance.put(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, data?.versi), guruMapel);
     },
     onSuccess: (response) => {
       setSuccess(response.data.msg);
@@ -59,6 +60,12 @@ const GuruMapelEdit = () => {
       }, 3000);
     },
     onError: (error) => {
+      if (dataBerubah(error)) {
+        queryClient.invalidateQueries({ queryKey: ["guruMapelById", id] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const errorDetails = error.response?.data?.errors || [];
       const errorMsg =
         error.response?.data?.msg || "Terjadi kesalahan saat memperbarui data guru mapel";

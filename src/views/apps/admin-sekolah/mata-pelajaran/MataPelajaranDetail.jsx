@@ -21,6 +21,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import MataPelajaranTableDetail from "src/apps/admin-sekolah/mata-pelajaran/Detail/MataPelajaranTableDetail";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchMataPelajaranDetailById = async (mapelId) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/detail`);
@@ -60,8 +61,9 @@ const MataPelajaranDetail = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async ({ mapelId, offeringId }) => {
+      const versi = (offeringQuery.data || []).find((o) => o.id === offeringId)?.versi;
       const res = await axiosInstance.delete(
-        `/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}?forceDetach=true`
+        denganVersi(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}?forceDetach=true`, versi)
       );
       return res.data;
     },
@@ -73,6 +75,12 @@ const MataPelajaranDetail = () => {
     // Dikosongkan dulu supaya pesan yang sama muncul lagi pada percobaan berikutnya.
     onMutate: () => setError(""),
     onError: (err) => {
+      if (dataBerubah(err)) {
+        queryClient.invalidateQueries({ queryKey: ["mapelDetail", String(mapelId)] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       if (sedangDiproses(err)) {
         setError(PESAN_HAPUS_SEDANG_DIPROSES);
         return;
@@ -86,8 +94,9 @@ const MataPelajaranDetail = () => {
 
   const editMutation = useMutation({
     mutationFn: async ({ mapelId, offeringId, kelas_id }) => {
+      const versi = (offeringQuery.data || []).find((o) => o.id === offeringId)?.versi;
       const res = await axiosInstance.put(
-        `/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}`,
+        denganVersi(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}`, versi),
         { kelas_id }
       );
       return res.data;
@@ -98,6 +107,12 @@ const MataPelajaranDetail = () => {
       setTimeout(() => setSuccess(""), 2500);
     },
     onError: (err) => {
+      if (dataBerubah(err)) {
+        queryClient.invalidateQueries({ queryKey: ["mapelDetail", String(mapelId)] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const details = err.response?.data?.errors || [];
       const msg = err.response?.data?.msg || "Gagal memperbarui offering";
       setError(details.length ? details.join(", ") : msg);
@@ -208,6 +223,7 @@ const MataPelajaranDetail = () => {
             handleChangeRowsPerPage={handleChangeRowsPerPage}
             handleEdit={handleEditOpen}
             handleDelete={handleDeleteOpen}
+            bisaHapus={layar.boleh('hapus-pengampu')}
             isLoading={offeringQuery.isLoading}
             isError={offeringQuery.isError}
             errorMessage={"Terjadi kesalahan saat memuat data"}

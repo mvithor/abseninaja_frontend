@@ -42,7 +42,9 @@ export const AKSES_WAKA = Object.freeze({
  * Layar yang rute dan menunya DIBUKA di portal Waka. Sebuah layar masuk daftar ini hanya sesudah aksi yang tidak boleh
  * dipakai Waka disaring di layarnya; layar yang belum lolos tinjauan cukup dikeluarkan dari sini.
  */
-export const LAYAR_WAKA_SIAP = Object.freeze([]);
+export const LAYAR_WAKA_SIAP = Object.freeze([
+  'jadwal-mapel', 'guru-mapel', 'mata-pelajaran', 'waktu', 'agenda-akademik', 'guru-piket', 'guru-pengganti',
+]);
 
 const dasarPortal = (portal) => {
   const waka = portal === PORTAL_WAKA;

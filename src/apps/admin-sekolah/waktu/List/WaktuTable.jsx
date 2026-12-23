@@ -27,6 +27,7 @@ const WaktuTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
+  bisaHapus = true,
   isLoading,
   isError,
   errorMessage,
@@ -112,11 +113,13 @@ const WaktuTable = ({
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(waktuSekolah.id)}>
-                          <IconTrash width={18} />
-                        </IconButton>
-                      </Tooltip>
+                      {bisaHapus && (
+                        <Tooltip title="Hapus" placement="bottom">
+                          <IconButton onClick={() => handleDelete(waktuSekolah.id)}>
+                            <IconTrash width={18} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </Box>
                   </TableCell>
                 </TableRow>
@@ -153,6 +156,7 @@ WaktuTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
+  bisaHapus: PropTypes.bool,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,

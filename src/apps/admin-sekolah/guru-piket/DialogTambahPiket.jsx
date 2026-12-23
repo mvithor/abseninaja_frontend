@@ -13,12 +13,14 @@ import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
 import Dropdown from '../dasbor/umum/Dropdown.jsx';
 import { Bidang, DuaKolom, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
 import { isianKotak, pemilihKotak } from '../dasbor/umum/rancangan.js';
-import { kunciPiket, opsiGuru, pesanMuat, tambahPiket } from './api.js';
+import { kunciPiket, opsiGuru, opsiGuruAsal, pesanMuat, tambahPiket } from './api.js';
 import { HARI, MAKS_CATATAN, badanPiket, validasiPiket, guruBerId } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import useKirim from './useKirim.js';
+import { useLayar } from '../../../portals/konteksLayar.js';
 
-const namaGuru = (g) => g.User?.name || '-';
+// Daftar guru lengkap (admin) membawa `User.name` dan NIP; dropdown (Waka) hanya `nama`.
+const namaGuru = (g) => g.User?.name || g.nama || '-';
 
 const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
   const userId = useSelector((state) => state.user?.userId);
@@ -26,7 +28,9 @@ const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
   const queryClient = useQueryClient();
   const [isian, setIsian] = useState({ pegawaiId: '', jenis: 'mingguan', hari: '', tanggal: '', catatan: '' });
   const [sudahCoba, setSudahCoba] = useState(false);
-  const guru = useQuery(opsiGuru(axiosInstance, userId));
+  const layar = useLayar('guru-piket');
+  // Daftar guru lengkap hanya untuk admin sekolah.
+  const guru = useQuery((layar.waka ? opsiGuruAsal : opsiGuru)(axiosInstance, userId));
   const daftarGuru = guruBerId(guru.data);
   const terpilih = daftarGuru.find((g) => String(g.id) === isian.pegawaiId);
 

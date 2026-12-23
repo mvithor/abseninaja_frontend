@@ -23,6 +23,8 @@ import DialogGantiPengganti from './DialogGantiPengganti.jsx';
 import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
 import { segarkanPenggantian } from './muatUlangPenggantian.js';
 import { KOLOM_PENGGANTIAN } from './kolomPenggantian.jsx';
+import { useLayar } from '../../../portals/konteksLayar.js';
+import { TEKS_DISEMBUNYIKAN } from '../../../portals/aksesLayar.js';
 
 // Di ponsel dua kolom hanya bila tiap kotak mendapat 200 px; lebih sempit dari itu tanggalnya terpotong, jadi satu kolom.
 const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
@@ -49,6 +51,11 @@ const IsiHalaman = () => {
   const galat = galatRentang(dari, sampai);
   const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, dari, sampai), enabled: !galat });
   const toast = useToast();
+  const layar = useLayar('guru-pengganti');
+  // Teks alasan dikosongkan server untuk Waka: ditulis disembunyikan, bukan seolah tidak ada.
+  const tampil = (data) => (
+    layar.disembunyikan('alasan') ? data.map((p) => ({ ...p, alasan: TEKS_DISEMBUNYIKAN })) : data
+  );
   // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran? }
   const [dialog, setDialog] = useState(null);
   const tutup = () => setDialog(null);
@@ -109,7 +116,7 @@ const IsiHalaman = () => {
               label="Daftar penggantian"
               satuan="penggantian"
               kolom={KOLOM_PENGGANTIAN}
-              baris={urutkanPenggantian(data)}
+              baris={urutkanPenggantian(tampil(data))}
               kunci={(p) => p.kelompok_id}
               ambang={900}
               aksi={aksi}

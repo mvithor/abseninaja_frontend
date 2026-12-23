@@ -27,6 +27,7 @@ import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-seko
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchGuruMapelPaged = async ({ queryKey }) => {
   const [, params] = queryKey;
@@ -170,7 +171,8 @@ const GuruMapelList = () => {
   // delete flow
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/guru-mapel/${id}`);
+      const versi = rows.find((r) => r.id === id)?.versi;
+      const response = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, versi));
       return response.data;
     },
     onSuccess: (resp) => {
@@ -183,6 +185,12 @@ const GuruMapelList = () => {
     onError: (error) => {
       if (sedangDiproses(error)) {
         setError(PESAN_HAPUS_SEDANG_DIPROSES);
+        return;
+      }
+      if (dataBerubah(error)) {
+        queryClient.invalidateQueries({ queryKey: ['guru-mapel-paged'] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
         return;
       }
       const details = error.response?.data?.errors || [];

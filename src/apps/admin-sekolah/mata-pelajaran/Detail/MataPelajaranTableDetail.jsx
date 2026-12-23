@@ -28,6 +28,7 @@ const MataPelajaranTableDetail = ({
     isLoading,
     handleEdit,
     handleDelete,
+    bisaHapus = true,
     isError,
     errorMessage
 }) => {
@@ -116,11 +117,13 @@ const MataPelajaranTableDetail = ({
                                                     <IconEdit width={18} />
                                                 </IconButton>
                                             </Tooltip>
-                                            <Tooltip title="Hapus" placement="bottom">
-                                                <IconButton onClick={() => handleDelete(offering.id)}>
-                                                    <IconTrash width={18} />
-                                                </IconButton>
-                                            </Tooltip>
+                                            {bisaHapus && (
+                                                <Tooltip title="Hapus" placement="bottom">
+                                                    <IconButton onClick={() => handleDelete(offering.id)}>
+                                                        <IconTrash width={18} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            )}
                                         </Box>
                                     </TableCell>
                                 </TableRow>
@@ -155,6 +158,7 @@ MataPelajaranTableDetail.propTypes = {
     handleChangeRowsPerPage: PropTypes.func.isRequired,
     handleEdit: PropTypes.func.isRequired,
     handleDelete: PropTypes.func.isRequired,
+    bisaHapus: PropTypes.bool,
     isLoading: PropTypes.bool.isRequired, 
     isError: PropTypes.bool.isRequired, 
     errorMessage: PropTypes.string 

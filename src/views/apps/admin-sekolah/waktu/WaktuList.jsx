@@ -23,6 +23,7 @@ import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchDropdowns = async () => {
   // Promise.all: kategori waktu & hari paralel
@@ -140,7 +141,8 @@ const WaktuList = () => {
   // delete
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/waktu/${id}`);
+      const versi = rows.find((r) => r.id === id)?.versi;
+      const response = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/waktu/${id}`, versi));
       return response.data;
     },
     onSuccess: (resp) => {
@@ -149,6 +151,12 @@ const WaktuList = () => {
       setTimeout(() => setSuccess(""), 2500);
     },
     onError: (error) => {
+      if (dataBerubah(error)) {
+        queryClient.invalidateQueries({ queryKey: ['waktu-paged'] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const errorDetails = error.response?.data?.errors || [];
       const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus data waktu';
       setError(errorDetails.length ? errorDetails.join(', ') : errorMsg);
@@ -221,6 +229,7 @@ const WaktuList = () => {
           handleChangeRowsPerPage={handleChangeRowsPerPage}
           handleEdit={handleEdit}
           handleDelete={handleOpenConfirmDialog}
+          bisaHapus={layar.boleh('hapus')}
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}

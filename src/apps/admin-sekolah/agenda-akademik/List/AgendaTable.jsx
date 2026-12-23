@@ -32,6 +32,7 @@ BarisPenuh.propTypes = { children: PropTypes.node };
 const AgendaTable = ({
   agenda, page, rowsPerPage, handleChangePage, handleChangeRowsPerPage, handleEdit, handleDelete,
   isLoading, errorMessage = '', onCobaLagi, pesanKosong, nonaktif = false, sasaran = SASARAN_KOSONG,
+  bisaUbah = () => true,
 }) => {
   const tampil = rowsPerPage > 0 ? agenda.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : agenda;
 
@@ -88,6 +89,10 @@ const AgendaTable = ({
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                      {!bisaUbah(butir) ? (
+                        <Typography variant="caption" color="text.secondary">Hanya Admin Sekolah</Typography>
+                      ) : (
+                      <>
                       <Tooltip title="Edit" placement="bottom">
                         <span>
                           <IconButton aria-label={`Edit ${judulAgendaTampil(butir.judul)}`} data-aksi="edit" onClick={() => handleEdit(butir)} disabled={nonaktif}>
@@ -102,6 +107,8 @@ const AgendaTable = ({
                           </IconButton>
                         </span>
                       </Tooltip>
+                      </>
+                      )}
                     </Box>
                   </TableCell>
                 </TableRow>
@@ -141,6 +148,7 @@ AgendaTable.propTypes = {
   onCobaLagi: PropTypes.func.isRequired,
   pesanKosong: PropTypes.string.isRequired,
   nonaktif: PropTypes.bool,
+  bisaUbah: PropTypes.func,
   sasaran: PropTypes.shape({ tingkat: PropTypes.array.isRequired }),
 };
 

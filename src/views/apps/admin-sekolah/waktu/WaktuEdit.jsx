@@ -7,6 +7,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import WaktuEditForm from "src/apps/admin-sekolah/waktu/Edit/WaktuEditForm";
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchWaktuById = async (id) => {
     try {
@@ -54,7 +55,7 @@ const WaktuEdit = () => {
 
     const mutation = useMutation({
         mutationFn: async (waktu) => {
-            return await axiosInstance.put(`/api/v1/admin-sekolah/waktu/${id}`, waktu);
+            return await axiosInstance.put(denganVersi(`/api/v1/admin-sekolah/waktu/${id}`, data?.versi), waktu);
         },
         onSuccess: (response) => {
             setSuccess(response.data.msg);
@@ -64,6 +65,12 @@ const WaktuEdit = () => {
             }, 3000);
         },
         onError: (error) => {
+            if (dataBerubah(error)) {
+                queryClient.invalidateQueries({ queryKey: ['waktu', id] });
+                setError(PESAN_DATA_BERUBAH);
+                setTimeout(() => setError(''), 6000);
+                return;
+            }
             setError(error.response?.data?.msg || 'Terjadi kesalahan saat memperbarui waktu');
             setTimeout(() => setError(''), 3000);
         }

@@ -9,6 +9,7 @@ import JadwalMapelEditForm from "src/apps/admin-sekolah/jadwal-mapel/Edit/Jadwal
 import { buildUpdateErrorMessage } from "src/apps/admin-sekolah/jadwal-mapel/Edit/pesanGalatEdit";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchJadwalById = async (id) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
@@ -72,7 +73,7 @@ const JadwalMapelEdit = () => {
       setError("");
       setSuccess("");
       const res = await axiosInstance.put(
-        `/api/v1/admin-sekolah/jadwal-mapel/${id}`,
+        denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, data?.versi),
         body
       );
       return res.data;
@@ -85,6 +86,12 @@ const JadwalMapelEdit = () => {
       setTimeout(() => navigate(layar.alamat('jadwal-mapel')), 3000);
     },
     onError: (err) => {
+      if (dataBerubah(err)) {
+        queryClient.invalidateQueries({ queryKey: ["jadwal-mapel", id] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const { msg, detail } = buildUpdateErrorMessage(err);
       // Gabungkan msg + detail menjadi satu string untuk Alerts
       const fullMsg =

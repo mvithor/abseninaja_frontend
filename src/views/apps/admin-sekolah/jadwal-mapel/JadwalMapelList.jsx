@@ -27,6 +27,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import { useLayar } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchKelasList = async () => {
   try {
@@ -167,7 +168,8 @@ const JadwalMapelList = () => {
   // delete
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
-      const res = await axiosInstance.delete(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
+      const versi = rows.find((r) => r.id === id)?.versi;
+      const res = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, versi));
       return res.data;
     },
     onSuccess: (resp) => {
@@ -177,6 +179,12 @@ const JadwalMapelList = () => {
       setTimeout(() => setSuccess(""), 2500);
     },
     onError: (err) => {
+      if (dataBerubah(err)) {
+        queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const errorDetails = err?.response?.data?.errors || [];
       const errorMsg = err?.response?.data?.msg || "Terjadi kesalahan saat menghapus data jadwal mapel";
       setError(errorDetails.length ? errorDetails.join(", ") : errorMsg);
