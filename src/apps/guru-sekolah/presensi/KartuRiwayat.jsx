@@ -2,6 +2,7 @@
 // rincian hari terpilih. Satu GET riwayat per bulan (dari pemanggil); memilih tanggal tidak meminta apa pun.
 import PropTypes from 'prop-types';
 import { geserBulan, labelBulan } from 'src/apps/agenda-akademik/aturanAgenda';
+import { TEKS_BULAN_KOSONG } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import { TagStatus } from '../dasbor/KartuPresensiDasbor';
@@ -41,8 +42,8 @@ const Rincian = ({ rincian }) => (
 );
 Rincian.propTypes = { rincian: PropTypes.object.isRequired };
 
-export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipilih, onPilih, jabatan, teksKosong = null, hanyaBaris = false }) => {
-  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, { hanyaBaris });
+export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipilih, onPilih, jabatan }) => {
+  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
   const tanpaAngka = tanpaAngkaBulan(b);
   const terpilih = tanggalTerpilih(b.sel, dipilih, hariIni);
   const rincian = terpilih && rincianHari(terpilih, daftar.find((x) => x.tanggal === terpilih), { zona, hariIni, jabatan });
@@ -51,7 +52,7 @@ export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipili
       <div className="ps-sm">
         {!tanpaAngka && <span><b>{b.ringkas.hadirTotal}</b> dari {b.ringkas.hari} hari sekolah hadir</span>}
         {b.keterangan && <span>{b.keterangan}</span>}
-        {!b.keterangan && teksKosong && daftar.length === 0 && <span role="status">{teksKosong}</span>}
+        {!b.keterangan && b.kosong && <span role="status">{TEKS_BULAN_KOSONG}</span>}
       </div>
       <span className="pm-pb"><i className="a" style={{ width: `${b.persen}%` }} /></span>
       <div className="gr-cal ps-cal">
@@ -89,12 +90,9 @@ export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipili
 IsiRiwayat.propTypes = {
   bulan: PropTypes.string.isRequired, daftar: PropTypes.array.isRequired, presensiMulai: PropTypes.string, hariIni: PropTypes.string.isRequired,
   zona: PropTypes.string.isRequired, dipilih: PropTypes.string, onPilih: PropTypes.func.isRequired, jabatan: PropTypes.string.isRequired,
-  teksKosong: PropTypes.string, hanyaBaris: PropTypes.bool,
 };
 
-const KartuRiwayat = ({
-  riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipilih, onPilih, jabatan, onMasukUlang, teksKosong, hanyaBaris,
-}) => {
+const KartuRiwayat = ({ riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipilih, onPilih, jabatan, onMasukUlang }) => {
   let isi;
   if (riwayat.isPending && riwayat.fetchStatus === 'paused') {
     isi = <LuringPresensi />;
@@ -111,7 +109,7 @@ const KartuRiwayat = ({
     isi = (
       <IsiRiwayat
         bulan={bulan} daftar={riwayat.data.daftar} presensiMulai={riwayat.data.presensi_mulai} hariIni={hariIni} zona={riwayat.data.zona || zona}
-        dipilih={dipilih} onPilih={onPilih} jabatan={jabatan} teksKosong={teksKosong} hanyaBaris={hanyaBaris}
+        dipilih={dipilih} onPilih={onPilih} jabatan={jabatan}
       />
     );
   }
@@ -128,7 +126,6 @@ KartuRiwayat.propTypes = {
   riwayat: PropTypes.object.isRequired, bulan: PropTypes.string.isRequired, bulanMaks: PropTypes.string.isRequired,
   onBulan: PropTypes.func.isRequired, hariIni: PropTypes.string.isRequired, zona: PropTypes.string.isRequired,
   dipilih: PropTypes.string, onPilih: PropTypes.func.isRequired, jabatan: PropTypes.string.isRequired, onMasukUlang: PropTypes.func.isRequired,
-  teksKosong: PropTypes.string, hanyaBaris: PropTypes.bool,
 };
 
 export default KartuRiwayat;

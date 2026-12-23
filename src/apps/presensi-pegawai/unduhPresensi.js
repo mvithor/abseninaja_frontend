@@ -28,7 +28,8 @@ function keteranganBaris(sel, baris, zona) {
   const bagian = [];
   if (sel.kelas === 'terlambat' && baris?.terlambat_menit > 0) bagian.push(`Terlambat ${teksTerlambat(baris.terlambat_menit)}`);
   if (adalahTanpaPulang(baris)) bagian.push(LABEL_TANPA_PULANG);
-  if (sel.sekarang && sel.kelas === 'belum') bagian.push('Hari ini, masih berjalan');
+  // Sesudah batas presensi server sudah menandai hari ini "Tanpa keterangan": tidak lagi disebut berjalan.
+  if (sel.sekarang && sel.kelas === 'belum' && !adalahTanpaKeterangan(baris)) bagian.push('Hari ini, masih berjalan');
   if (baris?.koreksi || baris?.sumber === 'KOREKSI') {
     const pada = tanggalDiZona(baris?.koreksi?.dikoreksi_pada, zona);
     bagian.push(baris?.koreksi?.dikoreksi_pada && pada ? `Dikoreksi ${formatTanggal(pada, { denganHari: false })}` : 'Dikoreksi');
@@ -43,7 +44,7 @@ function keteranganBaris(sel, baris, zona) {
 export function susunBerkas({
   bulan, daftar, presensiMulai, hariIni, zona, namaSekolah, namaPegawai,
 }) {
-  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, { hanyaBaris: true });
+  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
   const peta = new Map(daftar.map((x) => [x.tanggal, x]));
   const baris = b.sel.filter((sel) => sel.kelas !== 'depan').map((sel) => {
     const data = peta.get(sel.tanggal);

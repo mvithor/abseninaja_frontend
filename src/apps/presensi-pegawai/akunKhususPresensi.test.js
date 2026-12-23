@@ -1,4 +1,4 @@
-// Akun yang hanya mengisi presensi: kerangka guru dengan menu Presensi dan Unduh, tanpa satu pun panggilan di luar
+// Akun yang hanya mengisi presensi: tampilan kerangka guru dengan menu Presensi dan Unduh, tanpa satu pun panggilan di luar
 // /api/v1/presensi-pegawai, dan halaman Unduh. Seluruh pohon kerangka dan halaman dijalankan (bukan dangkal) dengan hook
 // tiruan yang menjalankan setiap kueri aktif, jadi panggilan dari anak sedalam apa pun tercatat.
 import { after, before, describe, it } from 'node:test';
@@ -125,13 +125,14 @@ const namaDari = (el) => {
 };
 
 describe('kerangka akun khusus presensi', () => {
-  it('memakai kerangka guru di portalnya, menu hanya Presensi dan Unduh, tanpa kata Guru', async () => {
+  it('memakai kerangkanya sendiri di portalnya, menu hanya Presensi dan Unduh, tanpa kata Guru', async () => {
     for (const jalur of [PRESENSI, `${PRESENSI}/riwayat`, UNDUH]) {
       const u = siapkan({ pathname: jalur });
       const elemen = bentang(elemenDari(m.tata.default));
       await tunggu();
       const nama = elemen.map(namaDari);
-      assert.ok(nama.includes('KerangkaGuru'), jalur);
+      assert.ok(nama.includes('KerangkaPresensi'), jalur);
+      assert.ok(!nama.includes('KerangkaGuru'), jalur);
       for (const lama of ['SidebarLama', 'HeaderLama', 'LoncengNotifikasi']) assert.ok(!nama.includes(lama), `${lama} ${jalur}`);
       const menu = elemen.find((el) => el.props?.menuItems).props.menuItems;
       assert.deepEqual(menu.filter((i) => i.href).map((i) => [i.title, i.href]), [['Presensi', PRESENSI], ['Unduh', UNDUH]]);
@@ -154,11 +155,11 @@ describe('kerangka akun khusus presensi', () => {
   it('akun lain tidak berubah: tetap di kerangka semula', () => {
     for (const kode of [['guru_bk', 'presensi_pegawai'], ['waka_kurikulum', 'presensi_pegawai'], ['guru_lad', 'presensi_pegawai']]) {
       siapkan({ user: akun(kode) });
-      assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaGuru'), null, kode.join());
+      assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaPresensi'), null, kode.join());
     }
     for (const jalur of ['/akun/ganti-password', '/dashboard/guru-sekolah']) {
       siapkan({ pathname: jalur });
-      assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaGuru'), null, jalur);
+      assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaPresensi'), null, jalur);
     }
   });
 
@@ -175,14 +176,6 @@ describe('kerangka akun khusus presensi', () => {
     await tunggu();
     assert.deepEqual(mati.panggilan, []);
     assert.match(panel.map((el) => teksPohon(el)).join(' '), /belum diaktifkan/);
-  });
-
-  it('kalender hanya menilai tanggal dari server untuk akun khusus presensi, tidak untuk guru', () => {
-    const guru = akun(['guru_mapel', 'presensi_pegawai'], { accessToken: token() });
-    for (const [user, harap] of [[akun(), true], [guru, false]]) {
-      siapkan({ user });
-      assert.equal(cariNama(renderDangkal(m.presensi.default).render(), 'KartuRiwayat').props.hanyaBaris, harap);
-    }
   });
 
   it('jumlah permintaan: Presensi dua (hari ini dan satu bulan), Unduh satu (satu bulan)', async () => {
@@ -294,6 +287,14 @@ describe('halaman Unduh', () => {
     const teks = teksPohon(s.isi());
     assert.match(teks, /Belum ada catatan presensi pada bulan ini\. Tombol unduh aktif bila sudah ada catatan/);
     assert.match(teks, /Belum ada presensi pegawai yang tercatat di sekolah ini/);
+  });
+
+  it('bulan tanpa baris sesudah presensi dicatat: cacah tanda hubung, bukan "0 dari 0" dan nol', () => {
+    const s = isiUnduh({ riwayat: { data: { zona: 'Asia/Jakarta', daftar: [], presensi_mulai: '2026-10-01' } } });
+    const pohon = s.isi();
+    assert.doesNotMatch(teksPohon(pohon), /hari sekolah hadir/);
+    assert.deepEqual(cariSemua(pohon, (e) => e.type === 'b').map((e) => teksPohon(e)), ['-', '-', '-', '-', '-']);
+    assert.match(teksPohon(pohon), /Belum ada catatan presensi pada bulan ini/);
   });
 
   it('memuat, luring, dan galat (termasuk 429 dan sakelar mati) memakai keadaan halaman Presensi', () => {

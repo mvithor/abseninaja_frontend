@@ -14,6 +14,7 @@ import PenyediaPemilih from 'src/components/forms/pemilih/PenyediaPemilih';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
 import KerangkaGuru from 'src/layouts/guru-sekolah/KerangkaGuru';
+import KerangkaPresensi from 'src/layouts/guru-sekolah/KerangkaPresensi';
 import { pakaiKerangkaAdmin, pakaiKerangkaGuru, pakaiKerangkaKepsek, pakaiKerangkaPresensi } from 'src/theme/admin/rute';
 import { berkerangkaGuru, canAccessPortal, hanyaPortalPresensi } from 'src/portals/registry';
 
@@ -52,7 +53,7 @@ const FullLayout = () => {
   const bolehKepsek = useSelector((state) => canAccessPortal(state.user, 'kepala-sekolah'));
   // Portal guru sekolah atau portal yang hanya berisi Arsip.
   const bolehGuru = useSelector((state) => berkerangkaGuru(state.user));
-  // Akun yang hanya mengisi presensi pegawai: kerangka yang sama, di portalnya saja.
+  // Akun yang hanya mengisi presensi pegawai: tampilan kerangka yang sama dengan menunya sendiri, di portalnya saja.
   const hanyaPresensi = useSelector((state) => hanyaPortalPresensi(state.user));
 
   // Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik.
@@ -68,7 +69,8 @@ const FullLayout = () => {
   // peran dan rute lain lewat jalur di bawah.
   if (pakaiKerangkaAdmin(pathname, peran)) return <KerangkaAdmin halaman={halaman} />;
   if (pakaiKerangkaKepsek(pathname, bolehKepsek)) return <KerangkaKepsek halaman={halaman} />;
-  if (pakaiKerangkaGuru(pathname, bolehGuru) || pakaiKerangkaPresensi(pathname, hanyaPresensi)) return <KerangkaGuru halaman={halaman} />;
+  if (pakaiKerangkaGuru(pathname, bolehGuru)) return <KerangkaGuru halaman={halaman} />;
+  if (pakaiKerangkaPresensi(pathname, hanyaPresensi)) return <KerangkaPresensi halaman={halaman} />;
 
   return (
     <MainWrapper

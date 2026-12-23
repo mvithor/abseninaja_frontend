@@ -16,18 +16,14 @@ import KartuRiwayat from 'src/apps/guru-sekolah/presensi/KartuRiwayat';
 import GalatPresensi, { LuringPresensi } from 'src/apps/guru-sekolah/presensi/GalatPresensi';
 import usePresensiDasbor from 'src/apps/guru-sekolah/dasbor/usePresensiDasbor';
 import { bulanDariTanggal } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
-import { TEKS_BULAN_KOSONG, TEKS_PEMANTAUAN, hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
+import { TEKS_PEMANTAUAN, hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import InfoPengalihan from 'src/apps/presensi-pegawai/InfoPengalihan';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
-import { hanyaPortalPresensi } from 'src/portals/registry';
 
 const PresensiGuru = () => {
   const jabatan = useSelector(pilihLabelJabatanKepalaKecil);
-  // Seperti layar riwayat lama akun khusus presensi: hanya tanggal yang dikirim server yang dinilai, dan bulan tanpa catatan
-  // disebut. Akun lain tidak berubah.
-  const hanyaPresensi = useSelector((state) => hanyaPortalPresensi(state.user));
   const zonaToken = useSchoolTimezone();
   const keluar = useLogout();
   const [bulanPilihan, setBulanPilihan] = useState(null);
@@ -74,7 +70,6 @@ const PresensiGuru = () => {
         <KartuRiwayat
           riwayat={riwayat} bulan={bulan} bulanMaks={bulanIni} onBulan={gantiBulan} hariIni={tanggal} zona={zona}
           dipilih={dipilih} onPilih={setDipilih} jabatan={jabatan} onMasukUlang={keluar}
-          teksKosong={hanyaPresensi ? TEKS_BULAN_KOSONG : undefined} hanyaBaris={hanyaPresensi}
         />
       </div>
     );

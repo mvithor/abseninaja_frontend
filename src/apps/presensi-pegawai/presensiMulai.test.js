@@ -78,11 +78,11 @@ describe('kalender guru: hari sebelum mulai tidak dihitung Belum presensi', () =
       assert.ok(k.sel.every((s) => s.kelas === 'depan'));
     });
 
-    it(`${nama}: server lama tidak berubah`, () => {
+    it(`${nama}: server lama tanpa keterangan; tanggal tanpa baris tetap tidak dinilai`, () => {
       const k = susun('2026-12', daftar, '2026-12-11', 'Asia/Jakarta');
       assert.equal(k.keterangan, null);
-      assert.equal(k.sel[0].kelas, 'belum');
-      assert.ok(k.ringkas.belum >= 9);
+      assert.equal(k.sel[0].kelas, 'depan');
+      assert.equal(k.sel[10].kelas, 'belum');
     });
   }
 
@@ -290,19 +290,19 @@ describe('kartu kalender guru', () => {
     assert.equal(h.cacah, '-Hadir-Terlambat-Izin-Sakit-Belum presensi');
   });
 
-  it('halaman Presensi: server lama tidak berubah', () => {
-    const h = halaman({});
+  it('halaman Presensi: server lama dengan baris tetap berangka', () => {
+    const h = halaman({ daftar: [baris('2026-12-10', 'HADIR')] });
     assert.match(h.teks, /hari sekolah hadir/);
     assert.doesNotMatch(h.cacah, /-/);
   });
 
-  it('dasbor: belum pernah ada: cacah "-" dan alasannya; server lama tidak berubah', () => {
+  it('dasbor: belum pernah ada: cacah "-" dan alasannya; server lama dengan baris tetap berangka', () => {
     const baru = dasbor({ daftar: [], presensi_mulai: null });
     assert.ok(baru.teks.includes(BELUM_ADA));
     assert.doesNotMatch(baru.teks, /hari sekolah hadir/);
     assert.equal(baru.legenda, '-Hadir-Terlambat-Izin-Sakit');
-    const lama = dasbor({ daftar: [] });
+    const lama = dasbor({ daftar: [baris('2026-12-10', 'HADIR')] });
     assert.match(lama.teks, /hari sekolah hadir/);
-    assert.equal(lama.legenda, '0Hadir0Terlambat0Izin0Sakit');
+    assert.equal(lama.legenda, '1Hadir0Terlambat0Izin0Sakit');
   });
 });

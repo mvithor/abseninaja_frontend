@@ -98,7 +98,7 @@ export const pakaiIsiDesainGuru = (jalur) => {
 };
 
 /**
- * Akun yang hanya punya Presensi Pegawai memakai kerangka guru, tetapi hanya di akar portalnya. `hanyaPresensi` dari registri
+ * Akun yang hanya punya Presensi Pegawai memakai tampilan kerangka guru, tetapi hanya di akar portalnya. `hanyaPresensi` dari registri
  * portal (`hanyaPortalPresensi`), sama dengan syarat halaman dan menunya.
  */
 export const RUTE_UNDUH_PRESENSI = `${AKAR_PRESENSI_PEGAWAI}/unduh`;

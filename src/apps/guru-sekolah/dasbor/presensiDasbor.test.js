@@ -109,10 +109,42 @@ describe('kalenderPresensi', () => {
     assert.deepEqual(k.ringkas, { hadir: 2, terlambat: 1, izin: 1, sakit: 1, belum: 1, hari: 6, hadirTotal: 3 });
     assert.equal(k.persen, 50);
   });
-  it('hari tanpa data riwayat di masa lalu dianggap belum presensi, bukan hadir (guru mengajar bukan Hadir)', () => {
-    const kosong = kalenderPresensi('2026-12', [], '2026-12-03', 'Asia/Jakarta');
-    assert.equal(kosong.sel[0].kelas, 'belum');
-    assert.equal(kosong.ringkas.hadirTotal, 0);
+  it('baris BELUM_PRESENSI dari server tetap dinilai, bukan hadir (guru mengajar bukan Hadir)', () => {
+    assert.equal(k.sel[6].kelas, 'belum');
+    assert.equal(k.sel[6].label, 'Senin, 7 Des 2026: Belum presensi');
+  });
+});
+
+describe('kalenderPresensi: hanya tanggal yang dikirim server yang dinilai', () => {
+  // Riwayat sendiri berisi satu baris per tanggal sejak pegawai mulai bekerja, juga hari yang belum presensi.
+  const susun = (daftar, hariIni = '2026-12-12') => kalenderPresensi('2026-12', daftar, hariIni, 'Asia/Jakarta', '2026-10-01');
+  const sejak10 = [{ tanggal: '2026-12-10', status: 'HADIR' }, { tanggal: '2026-12-11', status: 'BELUM_PRESENSI' }];
+
+  it('tanggal sebelum pegawai mulai bekerja tidak dihitung belum presensi', () => {
+    const k = susun(sejak10);
+    assert.ok(k.sel.slice(0, 9).every((s) => s.kelas === 'depan' && s.ikon === null));
+    assert.equal(k.sel[0].label, 'Selasa, 1 Des 2026: presensi belum dicatat');
+    assert.equal(k.sel[10].kelas, 'belum');
+    assert.deepEqual([k.ringkas.hadir, k.ringkas.belum, k.ringkas.hari], [1, 2, 3]);
+  });
+
+  it('hari ini tanpa baris tetap belum presensi bila bulan itu sudah punya baris', () => {
+    assert.equal(susun(sejak10).sel[11].kelas, 'belum');
+  });
+
+  it('hari ini dengan baris BELUM_PRESENSI saja (mulai bekerja hari ini) tetap belum presensi', () => {
+    const k = susun([{ tanggal: '2026-12-12', status: 'BELUM_PRESENSI' }]);
+    assert.equal(k.sel[11].kelas, 'belum');
+    assert.equal(k.ringkas.hari, 1);
+  });
+
+  it('bulan tanpa baris: tidak ada yang dinilai, termasuk hari ini', () => {
+    for (const daftar of [[], undefined]) {
+      const k = susun(daftar);
+      assert.ok(k.sel.every((s) => s.kelas === 'depan'));
+      assert.equal(k.ringkas.hari, 0);
+      assert.equal(k.sel[11].sekarang, true);
+    }
   });
 });
 
