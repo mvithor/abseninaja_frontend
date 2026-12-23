@@ -7,8 +7,8 @@ const TANPA_BK = '';
 
 /**
  * Kartu kanan Tim BK (prototipe opsi C "Peta kelas"): seluruh kelas sekolah dikelompokkan per
- * tingkat, dan guru BK penanggung jawab dipilih langsung di barisnya. Memindahkan kelas berarti
- * melepasnya dari pemegang lama lalu memberikannya ke pemegang baru.
+ * tingkat, dan guru BK penanggung jawab dipilih langsung di barisnya. Pengirimannya (tetapkan,
+ * pindahkan, atau lepas) diurus halaman pemakai lewat `onPilihBk`.
  */
 const PetaKelas = ({ kelas, anggota, isLoading, bolehKelola, sedangSimpan, sorot, onPilihBk }) => {
   const t = useToken();
