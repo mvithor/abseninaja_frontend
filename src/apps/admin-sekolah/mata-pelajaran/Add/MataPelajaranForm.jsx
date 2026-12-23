@@ -10,11 +10,12 @@ import CancelButton from "src/components/button-group/CancelButton";
 import { IconBook2, IconNumbers } from '@tabler/icons-react'; 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
-import { useLayar } from 'src/portals/konteksLayar';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 
 const TambahMataPelajaranForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const layar = useLayar('mata-pelajaran');
+  const konfigSemester = useKonfigSemester();
 
   const [formState ,setFormState] = useState ({
     kode_mapel: '',
@@ -38,7 +39,7 @@ const TambahMataPelajaranForm = ({ setSuccess, setError }) => {
         const ids = selectedKelas.map(k => k.id).filter(Boolean);
         if (ids.length > 0) payload.kelas_ids = ids;
       }
-      const response = await axiosInstance.post('/api/v1/admin-sekolah/mata-pelajaran', payload);
+      const response = await axiosInstance.post('/api/v1/admin-sekolah/mata-pelajaran', payload, konfigSemester);
       return response.data; 
     },
     onSuccess: (response) => {

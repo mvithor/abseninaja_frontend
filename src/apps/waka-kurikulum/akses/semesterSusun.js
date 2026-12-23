@@ -24,13 +24,27 @@ export function memakaiSemester(metode, alamat) {
   return ATURAN.some(([pola, daftar]) => daftar.includes(nama) && pola.test(sisa));
 }
 
-/** Memasang parameter pada klien axios; mengembalikan pelepasnya. */
+/**
+ * Konfigurasi axios sebuah tulisan, ditetapkan oleh layar yang memulainya (bukan saat permintaan diproses).
+ * `semesterSusun: ''` = semester aktif, tanpa parameter.
+ */
+export const konfigTulis = (semesterId) => (
+  semesterId
+    ? { semesterSusun: semesterId, params: { [PARAM_SEMESTER]: semesterId } }
+    : { semesterSusun: '' }
+);
+
+/** Memasang parameter pada bacaan klien axios; mengembalikan pelepasnya. */
 export function pasangSemester(klien, semesterId) {
-  const nomor = klien.interceptors.request.use((config) => (
-    memakaiSemester(config.method, config.url)
-      ? { ...config, params: { ...config.params, [PARAM_SEMESTER]: semesterId } }
-      : config
-  ));
+  const nomor = klien.interceptors.request.use((config) => {
+    if (!memakaiSemester(config.method, config.url)) return config;
+    if (String(config.method ?? 'get').toLowerCase() === 'get') {
+      return { ...config, params: { ...config.params, [PARAM_SEMESTER]: semesterId } };
+    }
+    // Tulisan tidak pernah diberi semester di sini. Yang tidak membawa `konfigTulis` ditolak, bukan masuk semester aktif.
+    if (config.semesterSusun === undefined) throw new Error('Operasi tulis tanpa identitas semester.');
+    return config;
+  });
   return () => klien.interceptors.request.eject(nomor);
 }
 

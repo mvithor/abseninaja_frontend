@@ -8,7 +8,7 @@ import Alerts from "src/components/alerts/Alerts";
 import JadwalMapelEditForm from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
 import { buildUpdateErrorMessage } from "src/apps/admin-sekolah/jadwal-mapel/Edit/pesanGalatEdit";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
-import { useLayar } from 'src/portals/konteksLayar';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchJadwalById = async (id) => {
@@ -20,6 +20,7 @@ const JadwalMapelEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
 
   const [error, setError] = useState("");
@@ -74,7 +75,8 @@ const JadwalMapelEdit = () => {
       setSuccess("");
       const res = await axiosInstance.put(
         denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, data?.versi),
-        body
+        body,
+        konfigSemester
       );
       return res.data;
     },

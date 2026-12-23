@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { FITUR_AKSES_WAKA, JALUR_AKSES_WAKA, opsiAksesWaka } from './aksesWaka.js';
+import { FITUR_AKSES_WAKA, FITUR_SEMESTER_WAKA, JALUR_AKSES_WAKA, opsiAksesWaka } from './aksesWaka.js';
 import { PESAN_BELUM_DIDUKUNG, PESAN_GAGAL_MEMERIKSA, berdesain } from './aturanPortalWaka.js';
 
 const TOKEN = `x.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.y`;
@@ -25,11 +25,11 @@ const galatHttp = (status) => Object.assign(new Error(String(status)), { respons
 describe('penanda dukungan server', () => {
   it('didukung hanya bila fiturnya disebut', async () => {
     const jalankan = (nilai) => opsiAksesWaka(jawab(nilai), 7).queryFn();
-    assert.equal(await jalankan({ data: { fitur: [FITUR_AKSES_WAKA] } }), true);
-    assert.equal(await jalankan({ data: { fitur: [] } }), false);
-    assert.equal(await jalankan({}), false);
-    assert.equal(await jalankan(galatHttp(403)), false);
-    assert.equal(await jalankan(galatHttp(404)), false);
+    assert.deepEqual(await jalankan({ data: { fitur: [FITUR_AKSES_WAKA] } }), [FITUR_AKSES_WAKA]);
+    assert.deepEqual(await jalankan({ data: { fitur: [] } }), []);
+    assert.deepEqual(await jalankan({}), []);
+    assert.deepEqual(await jalankan(galatHttp(403)), []);
+    assert.deepEqual(await jalankan(galatHttp(404)), []);
     await assert.rejects(jalankan(galatHttp(500)));
   });
 
@@ -70,26 +70,32 @@ describe('PortalWaka', () => {
   });
 
   it('server belum mendukung: layar tidak dipasang', () => {
-    const { pohon, diminta } = render({ akses: { data: false } });
+    const { pohon, diminta } = render({ akses: { data: [] } });
     assert.match(teksPohon(pohon), new RegExp(PESAN_BELUM_DIDUKUNG));
     assert.equal(cariNama(pohon, 'Outlet'), null);
     assert.deepEqual(diminta, ['waka-akses']);
   });
 
   it('didukung: konteks portal Waka, isi dikunci per akun', () => {
-    const { pohon } = render({ akses: { data: true } });
+    const { pohon } = render({ akses: { data: [FITUR_AKSES_WAKA] } });
     assert.equal(pohon.props.value, 'waka-kurikulum');
     assert.ok(cariNama(pohon, 'Outlet'));
     assert.equal(cariNama(pohon, 'BingkaiDesain'), null);
   });
 
+  it('semester berikutnya hanya bila server menandai waka-semester-v1', () => {
+    const didukung = (fitur) => cariNama(render({ akses: { data: fitur } }).pohon, 'RuangSemester').props.semesterDidukung;
+    assert.equal(didukung([FITUR_AKSES_WAKA]), false);
+    assert.equal(didukung([FITUR_AKSES_WAKA, FITUR_SEMESTER_WAKA]), true);
+  });
+
   it('akun tanpa portal Waka tidak memicu kueri apa pun', () => {
-    const { diminta } = render({ user: { ...WAKA, daftarPersona: [] }, akses: { data: true } });
+    const { diminta } = render({ user: { ...WAKA, daftarPersona: [] }, akses: { data: [FITUR_AKSES_WAKA] } });
     assert.deepEqual(diminta, []);
   });
 
   it('token kedaluwarsa tidak memicu kueri', () => {
-    const { diminta } = render({ user: { ...WAKA, accessToken: 'rusak' }, akses: { data: true } });
+    const { diminta } = render({ user: { ...WAKA, accessToken: 'rusak' }, akses: { data: [FITUR_AKSES_WAKA] } });
     assert.deepEqual(diminta, []);
   });
 
@@ -100,7 +106,7 @@ describe('PortalWaka', () => {
     for (const layar of ['waktu', 'jadwal-mapel', 'kelas']) {
       assert.equal(berdesain(`/dashboard/waka-kurikulum/${layar}`), false, layar);
     }
-    const { pohon } = render({ akses: { data: true }, pathname: '/dashboard/waka-kurikulum/sesi' });
+    const { pohon } = render({ akses: { data: [FITUR_AKSES_WAKA] }, pathname: '/dashboard/waka-kurikulum/sesi' });
     assert.ok(cariNama(pohon, 'BingkaiDesain'));
   });
 });

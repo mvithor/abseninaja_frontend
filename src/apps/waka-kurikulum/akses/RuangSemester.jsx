@@ -1,36 +1,65 @@
-// Pemilih semester layar jadwal dan penugasan di portal Waka. Semester aktif: layar berjalan seperti biasa. Semester
-// berikutnya: isi dipasang ulang dengan simpanan kueri sendiri (data dua semester tidak pernah tercampur) dan rute yang
-// disebut kontrak diberi `semester_id` selama layar itu terpasang.
-import { Fragment, useLayoutEffect, useMemo, useState } from 'react';
+// Pemilih semester layar jadwal dan penugasan di portal Waka, hanya bila server menandai `waka-semester-v1`. Semester
+// aktif: layar berjalan seperti biasa. Semester berikutnya: isi dipasang ulang dengan simpanan kueri sendiri (data dua
+// semester tidak pernah tercampur), bacaan yang disebut kontrak diberi `semester_id`, dan tiap tulisan membawa semester
+// layar yang memulainya. Selama ada tulisan yang belum selesai, pilihan terkunci.
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, Button, MenuItem } from '@mui/material';
-import CustomTextField from '../../../components/forms/theme-elements/CustomTextField.jsx';
+import { Alert, Box, Button, FormHelperText, MenuItem } from '@mui/material';
+import CustomFormLabel from '../../../components/forms/theme-elements/CustomFormLabel.jsx';
+import CustomSelect from '../../../components/forms/theme-elements/CustomSelect.jsx';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { buatKlienKueri } from '../../../utils/klienKueri.js';
 import { PORTAL_WAKA, aksesLayar } from '../../../portals/aksesLayar.js';
 import { KonteksSemesterSusun } from '../../../portals/konteksLayar.js';
-import { JALUR_SEMESTER, LAYAR_BERSEMESTER, pasangSemester, semesterBerikutnya } from './semesterSusun.js';
+import {
+  JALUR_SEMESTER, LAYAR_BERSEMESTER, konfigTulis, pasangSemester, semesterBerikutnya,
+} from './semesterSusun.js';
 
-const RuangSemester = ({ kunci, userId, children }) => {
+const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) => {
   const [pilihan, setPilihan] = useState('');
   const navigate = useNavigate();
   const klienUtama = useQueryClient();
-  const bersemester = LAYAR_BERSEMESTER.includes(kunci);
+  // Satu simpanan per semester selama ruang ini terpasang: tulisan yang masih berjalan tetap tercatat dan memperbarui
+  // simpanan semesternya walau layarnya sempat ditinggalkan.
+  const [klienPerSemester] = useState(() => new Map());
+  const bersemester = semesterDidukung && LAYAR_BERSEMESTER.includes(kunci);
   const daftar = useQuery({
     queryKey: ['waka-semester-susun', userId],
     queryFn: async () => (await axiosInstance.get(JALUR_SEMESTER)).data?.data ?? [],
     enabled: bersemester,
   });
-  const opsi = semesterBerikutnya(daftar.data);
-  const terpilih = bersemester ? opsi.find((s) => s.id === pilihan) : undefined;
+  const opsi = bersemester ? semesterBerikutnya(daftar.data) : [];
+  const terpilih = opsi.find((s) => s.id === pilihan);
   const id = terpilih?.id ?? '';
-  const klienSemester = useMemo(() => (id ? buatKlienKueri() : null), [id]);
+  const klienSemester = useMemo(() => {
+    if (!id) return null;
+    if (!klienPerSemester.has(id)) klienPerSemester.set(id, buatKlienKueri());
+    const klien = klienPerSemester.get(id);
+    klien.removeQueries(); // bacaan selalu dimuat ulang saat semester dibuka lagi
+    return klien;
+  }, [id, klienPerSemester]);
+  const konfig = useMemo(() => (bersemester ? konfigTulis(id) : null), [bersemester, id]);
   // Efek tata letak: terpasang sebelum kueri di bawahnya berjalan.
   useLayoutEffect(() => (id ? pasangSemester(axiosInstance, id) : undefined), [id]);
+  // Simpanan semester tetap tersambung walau tidak sedang dipakai, supaya tulisan yang tertunda (luring) dilanjutkan.
+  useEffect(() => {
+    const semua = [...klienPerSemester.values()];
+    semua.forEach((k) => k.mount());
+    return () => semua.forEach((k) => k.unmount());
+  }, [klienPerSemester, klienSemester]);
+
+  const semuaKlien = () => [klienUtama, ...klienPerSemester.values()];
+  const adaTulisan = () => semuaKlien().some((k) => k.isMutating() > 0);
+  const tertunda = useSyncExternalStore((ubah) => {
+    const lepas = semuaKlien().map((k) => k.getMutationCache().subscribe(ubah));
+    return () => lepas.forEach((fn) => fn());
+  }, adaTulisan);
 
   const ganti = (e) => {
+    // Dibaca langsung dari simpanan: tampilan terkunci bisa tertinggal sesaat dari tindakan pengguna.
+    if (adaTulisan()) return;
     setPilihan(e.target.value);
     // Halaman tambah, ubah, dan rincian milik semester sebelumnya: kembali ke daftar.
     navigate(aksesLayar(PORTAL_WAKA).alamat(kunci));
@@ -43,20 +72,22 @@ const RuangSemester = ({ kunci, userId, children }) => {
           Daftar semester belum dapat dimuat.
         </Alert>
       )}
-      {bersemester && opsi.length > 0 && (
+      {opsi.length > 0 && (
         <Box sx={{ mb: 2, maxWidth: 360 }}>
-          <CustomTextField
-            select
+          <CustomFormLabel id="semester-susun-label" sx={{ mt: 0 }}>Semester yang disusun</CustomFormLabel>
+          <CustomSelect
             fullWidth
+            displayEmpty
             id="semester-susun"
-            label="Semester yang disusun"
+            labelId="semester-susun-label"
             value={id}
             onChange={ganti}
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+            disabled={tertunda}
           >
             <MenuItem value="">Semester aktif</MenuItem>
             {opsi.map((s) => <MenuItem key={s.id} value={s.id}>{`${s.label} (belum aktif)`}</MenuItem>)}
-          </CustomTextField>
+          </CustomSelect>
+          {tertunda && <FormHelperText>Pilihan semester terkunci selama penyimpanan berlangsung.</FormHelperText>}
         </Box>
       )}
       {id && (
@@ -65,7 +96,7 @@ const RuangSemester = ({ kunci, userId, children }) => {
         </Alert>
       )}
       <QueryClientProvider client={klienSemester ?? klienUtama}>
-        <KonteksSemesterSusun.Provider value={Boolean(id)}>
+        <KonteksSemesterSusun.Provider value={konfig}>
           <Fragment key={id}>{children}</Fragment>
         </KonteksSemesterSusun.Provider>
       </QueryClientProvider>
@@ -76,6 +107,7 @@ const RuangSemester = ({ kunci, userId, children }) => {
 RuangSemester.propTypes = {
   kunci: PropTypes.string.isRequired,
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  semesterDidukung: PropTypes.bool,
   children: PropTypes.node.isRequired,
 };
 

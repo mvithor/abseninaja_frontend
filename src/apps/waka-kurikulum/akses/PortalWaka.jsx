@@ -11,7 +11,7 @@ import RuangSemester from './RuangSemester.jsx';
 import useAksesWaka from './useAksesWaka.js';
 
 const PortalWaka = () => {
-  const { didukung, memeriksa, galat, ulang } = useAksesWaka();
+  const { didukung, semesterSusun, memeriksa, galat, ulang } = useAksesWaka();
   const userId = useSelector((state) => state.user?.userId);
   const { pathname } = useLocation();
 
@@ -32,7 +32,11 @@ const PortalWaka = () => {
   if (!didukung) return <Alert severity="info">{PESAN_BELUM_DIDUKUNG}</Alert>;
 
   // `key` akun: isian, pilihan semester, dan isi layar tidak terbawa ke akun lain.
-  const isi = <RuangSemester key={userId} userId={userId} kunci={kunciLayar(pathname)}><Outlet /></RuangSemester>;
+  const isi = (
+    <RuangSemester key={userId} userId={userId} kunci={kunciLayar(pathname)} semesterDidukung={semesterSusun}>
+      <Outlet />
+    </RuangSemester>
+  );
   return (
     <KonteksPortalLayar.Provider value={PORTAL_WAKA}>
       <Box sx={{ pb: 5 }}>

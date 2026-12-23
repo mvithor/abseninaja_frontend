@@ -12,7 +12,7 @@ import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { isiKacaRingan } from "src/components/glass/glassGaya";
 import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
-import { useLayar } from 'src/portals/konteksLayar';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 
 const SlotRow = ({
   namaHari,
@@ -149,6 +149,7 @@ const SlotRow = ({
 const JadwalMapelForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
   const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
   const [selectedClass, setSelectedClass] = useState("");
   const [formState, setFormState] = useState({});
@@ -429,7 +430,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   // Submit
   const mutation = useMutation({
     mutationFn: async (newJadwal) =>
-      (await axiosInstance.post("/api/v1/admin-sekolah/jadwal-mapel", newJadwal)).data,
+      (await axiosInstance.post("/api/v1/admin-sekolah/jadwal-mapel", newJadwal, konfigSemester)).data,
     onSuccess: (res) => {
       setSuccess(res.msg);
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });

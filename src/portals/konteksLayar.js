@@ -8,6 +8,17 @@ export const KonteksPortalLayar = createContext(PORTAL_ADMIN);
 /** `const layar = useLayar('waktu'); layar.boleh('hapus'); navigate(layar.alamat('waktu'))`. Lihat aksesLayar.js. */
 export const useLayar = (layar) => aksesLayar(useContext(KonteksPortalLayar), layar);
 
+/** Diisi ruang semester Waka dengan `konfigTulis` semester layar di bawahnya; di luar itu null. */
+export const KonteksSemesterSusun = createContext(null);
+
+/**
+ * Argumen konfigurasi axios untuk tulisan layar bersemester. Nilainya melekat pada layar yang memulai tindakan.
+ * `undefined` di luar ruang semester Waka, sehingga permintaan admin tidak berubah.
+ */
+export const useKonfigSemester = () => {
+  const konfig = useContext(KonteksSemesterSusun);
+  return typeof konfig?.semesterSusun === 'string' ? konfig : undefined;
+};
+
 /** `true` hanya saat layar di portal Waka sedang menyusun semester yang belum aktif (teks "semester aktif" menyesuaikan). */
-export const KonteksSemesterSusun = createContext(false);
-export const useSemesterBerikutnya = () => useContext(KonteksSemesterSusun) === true;
+export const useSemesterBerikutnya = () => Boolean(useKonfigSemester()?.semesterSusun);

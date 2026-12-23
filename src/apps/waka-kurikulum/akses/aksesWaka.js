@@ -3,19 +3,19 @@
 
 export const JALUR_AKSES_WAKA = '/api/v1/waka-kurikulum/akses';
 export const FITUR_AKSES_WAKA = 'waka-akses-v1';
+/** Server menerima `semester_id` (semester berikutnya). Tanpa penanda ini semester aktif satu-satunya konteks. */
+export const FITUR_SEMESTER_WAKA = 'waka-semester-v1';
 
-export const bacaAksesWaka = (badan) => (
-  Array.isArray(badan?.data?.fitur) && badan.data.fitur.includes(FITUR_AKSES_WAKA)
-);
+export const bacaFiturWaka = (badan) => (Array.isArray(badan?.data?.fitur) ? badan.data.fitur : []);
 
-/** Data `false` = server belum mendukung (403 atau 404). Galat lain dibiarkan jadi galat supaya bisa dicoba lagi. */
+/** Data = daftar fitur server; `[]` bila 403 atau 404. Galat lain dibiarkan jadi galat supaya bisa dicoba lagi. */
 export const opsiAksesWaka = (klien, userId) => ({
   queryKey: ['waka-akses', userId],
   queryFn: async () => {
     try {
-      return bacaAksesWaka((await klien.get(JALUR_AKSES_WAKA)).data);
+      return bacaFiturWaka((await klien.get(JALUR_AKSES_WAKA)).data);
     } catch (galat) {
-      if (galat?.response?.status === 403 || galat?.response?.status === 404) return false;
+      if (galat?.response?.status === 403 || galat?.response?.status === 404) return [];
       throw galat;
     }
   },

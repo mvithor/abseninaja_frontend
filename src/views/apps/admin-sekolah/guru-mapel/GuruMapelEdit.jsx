@@ -6,7 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import GuruMapelEditForm from "src/apps/admin-sekolah/guru-mapel/Edit/GuruMapelEditForm";
-import { useLayar } from 'src/portals/konteksLayar';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchGuruMapelById = async (id) => {
@@ -25,6 +25,7 @@ const GuruMapelEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const layar = useLayar('guru-mapel');
+  const konfigSemester = useKonfigSemester();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [guruMapelData, setGuruMapelData] = useState({
@@ -50,7 +51,7 @@ const GuruMapelEdit = () => {
 
   const mutation = useMutation({
     mutationFn: async (guruMapel) => {
-      return await axiosInstance.put(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, data?.versi), guruMapel);
+      return await axiosInstance.put(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, data?.versi), guruMapel, konfigSemester);
     },
     onSuccess: (response) => {
       setSuccess(response.data.msg);

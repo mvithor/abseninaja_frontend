@@ -6,20 +6,25 @@ import isTokenExpired from '../../../utils/isTokenExpired.js';
 import { canAccessPortal } from '../../../portals/registry.js';
 import { PORTAL_WAKA } from '../../../portals/aksesLayar.js';
 import { sesiPresensiSaja } from '../../presensi-pegawai/sesiPresensi.js';
-import { opsiAksesWaka, opsiJurusanAktif } from './aksesWaka.js';
+import { FITUR_AKSES_WAKA, FITUR_SEMESTER_WAKA, opsiAksesWaka, opsiJurusanAktif } from './aksesWaka.js';
 
-/** `{ didukung, jurusan, memeriksa, galat, ulang }`. `jurusan` = fitur jurusan sekolah aktif. */
+/**
+ * `{ didukung, semesterSusun, jurusan, memeriksa, galat, ulang }`. `semesterSusun` = server menerima `semester_id`;
+ * `jurusan` = fitur jurusan sekolah aktif.
+ */
 export default function useAksesWaka() {
   const user = useSelector((state) => state.user);
   // Kerangka terpasang sebelum ProtectedRoute: token kedaluwarsa tidak boleh memicu permintaan.
   const aktif = canAccessPortal(user, PORTAL_WAKA) && Boolean(user?.accessToken)
     && !isTokenExpired(user.accessToken) && !sesiPresensiSaja(user.accessToken);
   const [akses] = useQueries({ queries: aktif ? [opsiAksesWaka(axiosInstance, user.userId)] : [] });
-  const didukung = akses?.data === true;
+  const fitur = akses?.data ?? [];
+  const didukung = fitur.includes(FITUR_AKSES_WAKA);
   const [jurusan] = useQueries({ queries: didukung ? [opsiJurusanAktif(axiosInstance)] : [] });
 
   return {
     didukung,
+    semesterSusun: didukung && fitur.includes(FITUR_SEMESTER_WAKA),
     jurusan: Boolean(jurusan?.data?.enabled),
     memeriksa: aktif && Boolean(akses?.isPending),
     galat: Boolean(akses?.isError),

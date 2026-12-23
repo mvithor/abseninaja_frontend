@@ -20,7 +20,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import MataPelajaranTableDetail from "src/apps/admin-sekolah/mata-pelajaran/Detail/MataPelajaranTableDetail";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
-import { useLayar, useSemesterBerikutnya } from 'src/portals/konteksLayar';
+import { useLayar, useSemesterBerikutnya, useKonfigSemester } from 'src/portals/konteksLayar';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchMataPelajaranDetailById = async (mapelId) => {
@@ -37,6 +37,7 @@ const MataPelajaranDetail = () => {
   const { id: mapelId } = useParams();
   const navigate = useNavigate();
   const layar = useLayar('mata-pelajaran');
+  const konfigSemester = useKonfigSemester();
   const semesterBerikutnya = useSemesterBerikutnya();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
@@ -98,7 +99,8 @@ const MataPelajaranDetail = () => {
       const versi = (offeringQuery.data || []).find((o) => o.id === offeringId)?.versi;
       const res = await axiosInstance.put(
         denganVersi(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}`, versi),
-        { kelas_id }
+        { kelas_id },
+        konfigSemester
       );
       return res.data;
     },

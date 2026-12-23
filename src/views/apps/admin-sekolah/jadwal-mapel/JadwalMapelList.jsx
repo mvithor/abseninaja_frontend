@@ -26,7 +26,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
-import { useLayar } from 'src/portals/konteksLayar';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchKelasList = async () => {
@@ -121,6 +121,7 @@ const JadwalMapelList = () => {
 
   const navigate = useNavigate();
   const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
 
   // ==========================
@@ -169,7 +170,7 @@ const JadwalMapelList = () => {
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
       const versi = rows.find((r) => r.id === id)?.versi;
-      const res = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, versi));
+      const res = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, versi), konfigSemester);
       return res.data;
     },
     onSuccess: (resp) => {
