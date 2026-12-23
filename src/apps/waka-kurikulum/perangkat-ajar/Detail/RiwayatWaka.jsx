@@ -1,5 +1,5 @@
 // Riwayat versi satu dokumen menurut rancangan Waka (garis waktu): tiap versi memuat unggahan dan keputusan validasinya.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import DialogWaka from '../../tampilan/DialogWaka.jsx';
@@ -17,6 +17,8 @@ const IKON = { D: 'check', M: 'jam', R: 'revisi', U: 'unggah' };
 const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
   const [mengunduh, setMengunduh] = useState(null);
   const [galatUnduh, setGalatUnduh] = useState('');
+  // Penjaga sinkron per versi: klik ganda sebelum render berikutnya tetap satu unduhan.
+  const berjalanRef = useRef(new Set());
   const { data: riwayat, isLoading, isError, refetch, fetchStatus } = useQuery({
     queryKey: ['perangkat-ajar-riwayat', WAKA_API, dokumenId],
     queryFn: async () => {
@@ -28,6 +30,8 @@ const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
   const peristiwa = peristiwaRiwayat(riwayat || []);
 
   const unduh = async (item) => {
+    if (berjalanRef.current.has(item.versi)) return;
+    berjalanRef.current.add(item.versi);
     setMengunduh(item.versi);
     setGalatUnduh('');
     try {
@@ -35,6 +39,7 @@ const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
     } catch (err) {
       setGalatUnduh(await pesanGalatFile(err, 'File gagal diunduh. Silakan coba lagi.'));
     } finally {
+      berjalanRef.current.delete(item.versi);
       setMengunduh(null);
     }
   };

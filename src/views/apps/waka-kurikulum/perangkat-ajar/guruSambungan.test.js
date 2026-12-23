@@ -346,6 +346,21 @@ describe('rincian guru: gagal, luring, dan kunci kembali', () => {
     assert.equal(bernama(r.pohon(), 'KeadaanKosong').length, 0);
   });
 
+  it('unduh versi: klik ganda sebelum render ulang satu unduhan; versi lain tetap bisa bersamaan', async () => {
+    const versi = (n) => ({ versi: n, diunggah_pada: '2026-12-01T08:00:00+07:00', nama_file: `v${n}.pdf`, ukuran: 1024 });
+    const r = pasang(m.riwayat.default, { data: [versi(2), versi(1)], props: { dokumenId: 'd-1', sub: 'CP', onTutup: () => {} } });
+    const unduh = (n) => cariSemua(r.pohon(), (e) => e.props['aria-label'] === `Unduh versi ${n}`)[0].props.onClick;
+    const diminta = () => r.get.map(([url]) => url.split('?versi=')[1]);
+
+    const [dua, satu] = [unduh(2), unduh(1)];
+    await Promise.all([dua(), dua(), satu()]);
+    assert.deepEqual(diminta(), ['2', '1']);
+    // Sesudah selesai (berhasil atau gagal) versi yang sama bisa diunduh lagi.
+    r.render();
+    await unduh(2)();
+    assert.deepEqual(diminta(), ['2', '1', '2']);
+  });
+
   it('kunci kembali: klik ganda satu permintaan, dialog tertahan selama diproses, luring tidak menunda', () => {
     const r = isiRincian();
     const dikirim = [];
