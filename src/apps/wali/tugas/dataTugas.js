@@ -110,6 +110,20 @@ export const jumlahPerTab = (daftar) => daftar.reduce(
 /** Tugas yang masih perlu dikumpulkan anak (belum dikumpulkan atau melewati batas). */
 export const perluDikumpulkan = (daftar) => daftar.filter((t) => urutan(t) <= 1).length;
 
+/**
+ * Keterangan pemilih anak dari daftar yang sudah dimuat. Yang dihitung "perlu dikumpulkan" hanya BELUM_KUMPUL, sama dengan
+ * ringkasan server; yang sudah ditutup disebut tersendiri. `terpotong`: daftarnya belum semua, jadi angkanya diberi "+".
+ */
+export const ketDaftarTugas = (daftar, terpotong = false) => {
+  const { BELUM_KUMPUL: belum = 0, MELEWATI_DEADLINE: lewat = 0 } = jumlahPerTab(daftar);
+  const tanda = terpotong ? '+' : '';
+  if (belum || (terpotong && !lewat)) return `${belum}${tanda} perlu dikumpulkan`;
+  return lewat ? `${lewat}${tanda} melewati batas` : 'Semua terkumpul';
+};
+
+/** Keterangan dari ringkasan server saja; ringkasan tidak tahu soal tugas yang sudah ditutup. */
+export const ketRingkasTugas = (tertunda) => (tertunda ? `${tertunda} perlu dikumpulkan` : 'Tidak ada yang tertunda');
+
 export const ikonCara = (mode) => ({ LINK: 'tautan', TEXT: 'orang' })[mode] || 'berkas';
 
 /** Kalimat bagian "Pengumpulan anak" selama belum ada kiriman. */

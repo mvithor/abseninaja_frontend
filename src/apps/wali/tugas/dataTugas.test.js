@@ -108,3 +108,25 @@ describe('rincian', () => {
     assert.ok(ics.includes('SUMMARY:Tenggat tugas: Bab 1\\, latihan\\; A\r\n'));
   });
 });
+
+describe('keterangan pemilih anak', () => {
+  const isi = (...status) => status.map((s, i) => tugas(String(i), s, 1));
+
+  it('perlu dikumpulkan hanya BELUM_KUMPUL; yang sudah ditutup disebut tersendiri', () => {
+    assert.equal(d.ketDaftarTugas(isi('BELUM_KUMPUL', 'MELEWATI_DEADLINE', 'DINILAI')), '1 perlu dikumpulkan');
+    assert.equal(d.ketDaftarTugas(isi('MELEWATI_DEADLINE', 'MELEWATI_DEADLINE', 'DINILAI')), '2 melewati batas');
+    assert.equal(d.ketDaftarTugas(isi('SUDAH_KUMPUL', 'TERLAMBAT', 'DINILAI')), 'Semua terkumpul');
+    assert.equal(d.ketDaftarTugas([]), 'Semua terkumpul');
+  });
+
+  it('daftar terpotong diberi "+"', () => {
+    assert.equal(d.ketDaftarTugas(isi('BELUM_KUMPUL'), true), '1+ perlu dikumpulkan');
+    assert.equal(d.ketDaftarTugas(isi('MELEWATI_DEADLINE'), true), '1+ melewati batas');
+    assert.equal(d.ketDaftarTugas(isi('DINILAI'), true), '0+ perlu dikumpulkan');
+  });
+
+  it('ringkasan server tidak menyatakan semua terkumpul', () => {
+    assert.equal(d.ketRingkasTugas(3), '3 perlu dikumpulkan');
+    assert.equal(d.ketRingkasTugas(0), 'Tidak ada yang tertunda');
+  });
+});

@@ -189,3 +189,5 @@
 .bw.tgs-w .dlg-f{padding:12px 16px 16px}
 .bw.tgs-w .dlg-f>*{flex:1}
 }
+/* Di ponsel dua anak berbagi lebar; keterangan di bawah nama boleh dua baris, tidak dipotong. */
+@media (max-width:599px){.bw.tgs-w [role=radio] .MuiTypography-noWrap+.MuiTypography-noWrap{white-space:normal}}

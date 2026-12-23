@@ -15,7 +15,7 @@ import AnakTunggal from 'src/apps/wali/pantau/AnakTunggal';
 import { KartuSesiPantau, PilihAnak } from 'src/apps/wali/pantau/komponen';
 import { BarisTugas, GalatTugas, Ikon, KosongTugas, RangkaTugas } from 'src/apps/wali/tugas/BagianTugas';
 import {
-  BATAS_DAFTAR, cariTugas, jumlahPerTab, KOSONG_TAB, perluDikumpulkan, TAB_TUGAS, urutTugas,
+  BATAS_DAFTAR, cariTugas, jumlahPerTab, ketDaftarTugas, ketRingkasTugas, KOSONG_TAB, perluDikumpulkan, TAB_TUGAS, urutTugas,
 } from 'src/apps/wali/tugas/dataTugas';
 import InfoTugas from 'src/apps/wali/tugas/InfoTugas';
 import PanelTugas from 'src/apps/wali/tugas/PanelTugas';
@@ -28,8 +28,6 @@ import 'src/apps/wali/tugas/tugas.css';
 const SEMPIT = '(max-width:1100px)';
 const BELUM_ADA = Object.freeze({ isPending: true });
 
-const teksPerlu = (n, lebih) => (n || lebih ? `${n}${lebih ? '+' : ''} perlu dikumpulkan` : 'Semua terkumpul');
-
 /**
  * Keterangan di bawah nama anak pada pemilih. Daftar hanya diambil untuk anak terpilih; anak lain memakai daftar yang
  * sudah ada di cache atau jumlah dari ringkasan server, dan tanpa keduanya tidak diberi keterangan.
@@ -37,11 +35,11 @@ const teksPerlu = (n, lebih) => (n || lebih ? `${n}${lebih ? '+' : ''} perlu dik
 const ketAnak = (q, ringkas, terpilih) => {
   if (!q?.data) {
     if (q?.isError) return jenisGalatMobile(q.error) === 'tanpa-kelas' ? 'Belum ada kelas' : 'Belum bisa dimuat';
-    if (ringkas) return teksPerlu(ringkas.tertunda, false);
+    if (ringkas) return ketRingkasTugas(ringkas.tertunda);
     return terpilih ? 'Memuat' : undefined;
   }
   const daftar = q.data.data || [];
-  return teksPerlu(perluDikumpulkan(daftar), (q.data.meta?.total ?? 0) > daftar.length);
+  return ketDaftarTugas(daftar, (q.data.meta?.total ?? 0) > daftar.length);
 };
 
 const TugasWali = () => {
@@ -115,7 +113,9 @@ const TugasWali = () => {
       );
     }
     const [ikon, judul, teks] = KOSONG_TAB[status];
-    return <KosongTugas ikon={ikon} judul={judul} teks={teks} />;
+    // "Semua sudah dikumpulkan" tidak benar bila ada yang ditutup tanpa dikumpulkan, atau daftarnya belum semua.
+    const belumTentu = status === 'BELUM_KUMPUL' && (terpotong || perluDikumpulkan(semua) > 0);
+    return <KosongTugas ikon={ikon} judul={judul} teks={belumTentu ? 'Tidak ada tugas yang masih bisa dikumpulkan.' : teks} />;
   };
 
   const galatDaftar = (q) => {

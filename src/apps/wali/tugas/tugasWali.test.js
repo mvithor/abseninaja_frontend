@@ -135,6 +135,29 @@ describe('daftar tugas: permintaan dan pemisahan anak', () => {
     assert.equal(c.kueri.filter((k) => k.queryKey[0] === 'wali-beranda').length, 1);
   });
 
+  it('keterangan anak tidak melompat saat berpindah: ringkasan dan daftar memakai arti yang sama', () => {
+    const tutup = (anak) => ({ siswa_id: anak, meta: { total: 2 }, data: [tugas(anak, 0, 'MELEWATI_DEADLINE'), tugas(anak, 1, 'DINILAI')] });
+    const ringkas = { data: { anak: [{ siswa_id: 's', tugas: { tertunda: 0, daftar: [] } }] } };
+    const cache = { ...DUA, 'wali-mobile/beranda/tugas/r': tutup('r'), 'wali-beranda': ringkas };
+    delete cache['wali-mobile/beranda/tugas/s'];
+    const sub = () => elemen(halaman(), 'PilihAnak')[0].props.daftar.map((a) => a.sub);
+    siapkan(cache);
+    assert.deepEqual(sub(), ['1 melewati batas', 'Tidak ada yang tertunda']);
+    siapkan({ ...cache, 'wali-mobile/beranda/tugas/s': tutup('s') }, { cari: 'anak=s' });
+    assert.deepEqual(sub(), ['1 melewati batas', '1 melewati batas']);
+  });
+
+  it('tab belum dikumpulkan yang kosong tidak menyatakan semua terkumpul bila ada yang sudah ditutup', () => {
+    const teks = (...status) => {
+      siapkan({ ...DUA, 'wali-mobile/beranda/tugas/r': { siswa_id: 'r', meta: { total: status.length }, data: status.map((s, i) => tugas('r', i, s)) } }, { cari: 'status=BELUM_KUMPUL' });
+      const p = halaman();
+      const catatan = cariSemua(p, (e) => e.props.className === 'note');
+      return [elemen(p, 'KosongTugas')[0].props.teks, catatan.length];
+    };
+    assert.deepEqual(teks('DINILAI'), ['Semua tugas sudah dikumpulkan anak.', 1]);
+    assert.deepEqual(teks('MELEWATI_DEADLINE', 'DINILAI'), ['Tidak ada tugas yang masih bisa dikumpulkan.', 0]);
+  });
+
   it('alamat menyebut anak tetapi daftar anak gagal: tidak meminta apa pun dan menawarkan coba lagi', () => {
     const c = siapkan({ 'wali-mobile/beranda/nama-anak': { galat: { response: { status: 500 } } } }, { cari: 'anak=s' });
     const p = halaman();
@@ -262,4 +285,9 @@ it('tombol berkas: tulisan >= 4,5:1 biasa dan saat hover', () => {
   assert.match(css, /\.fb\{[^}]*background:var\(--kp\);color:var\(--m700\)/);
   assert.match(css, /\.fb:hover\{background:var\(--m100\)\}/);
   for (const latar of ['#FFFFFF', MEREK[100]]) assert.ok(rasioKontras(MEREK[700], latar) >= 4.5, latar);
+});
+
+it('keterangan pemilih anak di ponsel boleh dua baris, tidak dipotong', () => {
+  const css = readFileSync(new URL('./tugas.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width:599px\)\{\.bw\.tgs-w \[role=radio\] \.MuiTypography-noWrap\+\.MuiTypography-noWrap\{white-space:normal\}\}/);
 });
