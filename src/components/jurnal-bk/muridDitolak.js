@@ -2,6 +2,7 @@
 // sukses dari permintaan yang dimulai SESUDAH penolakan itu (profil, riwayat, atau hasil pencarian yang memuatnya).
 // Dicatat per QueryClient dan per generasi sesi: sesi atau lingkup berganti, catatannya kosong lagi.
 import { useCallback, useSyncExternalStore } from 'react';
+import { lupakanMurid } from '../../apps/guru-bk/muridTerakhir.js';
 import { ambilGenerasiSesi, daftarkanPendengarGenerasi } from '../../utils/cacheSesi.js';
 
 const KOSONG = Object.freeze({ ids: new Set(), tolakan: 0 });
@@ -21,6 +22,7 @@ const simpan = (queryClient, isi) => {
 
 export const tolakMurid = (queryClient, id) => {
   if (!id) return;
+  lupakanMurid(id); // pintasan pencarian tidak menyebut namanya lagi
   const { ids, tolakan } = ambilTolakan(queryClient);
   simpan(queryClient, { ids: new Set([...ids, id]), tolakan: tolakan + 1 });
 };

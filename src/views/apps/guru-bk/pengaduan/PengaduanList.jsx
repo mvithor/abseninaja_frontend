@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import PropTypes from "prop-types";
 import { Box, ButtonBase, TablePagination } from "@mui/material";
 import { IconAlertTriangle, IconSearch, IconShield, IconShieldLock } from "@tabler/icons-react";
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import TablePaginationActions from "src/components/table-pagination-actions/TablePaginationActions";
 import Dropdown from "src/apps/admin-sekolah/dasbor/umum/Dropdown";
@@ -33,6 +33,7 @@ import {
   useToken,
 } from "src/apps/guru-bk/tampilan/tokenBk";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
+import { useKueriPrivat } from "src/components/jurnal-bk/useKueriPrivat";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import {
   KATEGORI_PENGADUAN,
@@ -209,10 +210,13 @@ const PengaduanList = ({ terbuka }) => {
     rowsPerPage,
   });
 
-  const { data, isError, isPlaceholderData, error, refetch } = useQuery({
-    queryKey: ["bk-pengaduan", params],
+  // Cuplikan laporan bersifat rahasia dan penugasan bisa berpindah: hanya jawaban sukses pada pembukaan dan saringan ini.
+  // Halaman dan jumlah baris di luar saringan.
+  const { page: _halaman, limit: _jumlah, ...saringan } = params;
+  const { data, gagal, isPlaceholderData, error, refetch } = useKueriPrivat({
+    kunci: ["bk-pengaduan", params],
+    saringan,
     queryFn: () => fetchPengaduan(params),
-    placeholderData: keepPreviousData,
     refetchInterval: 60_000, // pengaduan bisa masuk kapan saja
   });
 
@@ -282,7 +286,7 @@ const PengaduanList = ({ terbuka }) => {
 
   const ringkasan = data?.ringkasan;
   const infoHitung = { rowsPerPage, total: data?.total, diterima: data?.list?.length };
-  const pesanTerpotong = isError || isPlaceholderData ? null : pesanDaftarPengaduanTerpotong(infoHitung);
+  const pesanTerpotong = gagal || isPlaceholderData ? null : pesanDaftarPengaduanTerpotong(infoHitung);
   const kolom = kelompok === "arsip" ? KOLOM_ARSIP : KOLOM_AKTIF;
   const perKolom = (data?.list || []).reduce((acc, p) => {
     const kode = p.status?.kode;
@@ -291,7 +295,6 @@ const PengaduanList = ({ terbuka }) => {
   }, {});
   const adaFilter = Boolean(kategori || urgensi || search || searchInput || ditugaskan);
   // Kosong hanya sesudah server menjawab; kegagalan memuat tampil sebagai galat, bukan daftar kosong.
-  const gagalMuat = !data && isError;
   const kosong = Boolean(data) && data.list.length === 0;
   const tampilAlat = adaFilter || Boolean(data?.list.length);
   // Halaman hanya perlu bila satu permintaan tidak memuat semuanya.
@@ -425,13 +428,13 @@ const PengaduanList = ({ terbuka }) => {
         </Box>
       )}
 
-      {isError && (
+      {gagal && (
         <Box sx={{ mb: "20px" }}>
           <BilahGalatBk judul="Pengaduan belum bisa dimuat" onCobaLagi={() => refetch()}>{pesanGagal}</BilahGalatBk>
         </Box>
       )}
 
-      {gagalMuat ? null : !data ? (
+      {gagal ? null : !data ? (
         <RangkaPapan />
       ) : kosong && !adaFilter ? (
         <Box sx={gayaKartu(t)}>
