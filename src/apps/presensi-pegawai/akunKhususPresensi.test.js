@@ -1,5 +1,5 @@
 // Akun yang hanya mengisi presensi: tampilan kerangka guru dengan menu Presensi dan Unduh, tanpa satu pun panggilan di luar
-// /api/v1/presensi-pegawai, dan halaman Unduh. Seluruh pohon kerangka dan halaman dijalankan (bukan dangkal) dengan hook
+// /api/v1/presensi-pegawai, dan halaman Unduh (dipakai semua akun presensi). Seluruh pohon kerangka dan halaman dijalankan (bukan dangkal) dengan hook
 // tiruan yang menjalankan setiap kueri aktif, jadi panggilan dari anak sedalam apa pun tercatat.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +35,6 @@ before(async () => {
     tata: 'src/layouts/full/FullLayout.jsx',
     presensi: 'src/views/apps/presensi-pegawai/PresensiGuru.jsx',
     unduh: 'src/views/apps/presensi-pegawai/UnduhPresensi.jsx',
-    pilih: 'src/views/apps/presensi-pegawai/PilihPresensi.jsx',
     gerbang: 'src/apps/presensi-pegawai/GerbangFiturPresensi.jsx',
     sesi: 'src/utils/cacheSesi.js',
   }, {
@@ -195,18 +194,7 @@ describe('rute Unduh', () => {
     const router = readFileSync('src/routes/Router.jsx', 'utf8');
     const awal = router.indexOf('requirePortal="presensi-pegawai"');
     const blok = router.slice(awal, router.indexOf(']', awal));
-    assert.match(blok, /path: 'riwayat'[\s\S]*path: 'unduh', element: <KhususPresensi><UnduhPresensi \/><\/KhususPresensi>/);
-  });
-
-  it('akun khusus presensi melihat halamannya; akun lain dialihkan ke Presensi', () => {
-    siapkan();
-    assert.equal(renderDangkal(m.pilih.KhususPresensi, { children: 'unduh' }).render(), 'unduh');
-    for (const kode of [['guru_mapel', 'presensi_pegawai'], ['guru_bk', 'presensi_pegawai'], ['kepala_sekolah', 'presensi_pegawai']]) {
-      siapkan({ user: akun(kode) });
-      const hasil = renderDangkal(m.pilih.KhususPresensi, { children: 'unduh' }).render();
-      assert.equal(namaDari(hasil), 'Navigate', kode.join());
-      assert.deepEqual([hasil.props.to, hasil.props.replace], [PRESENSI, true]);
-    }
+    assert.match(blok, /path: 'riwayat'[\s\S]*path: 'unduh', element: <WadahPresensi><UnduhPresensi \/><\/WadahPresensi>/);
   });
 });
 

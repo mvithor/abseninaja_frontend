@@ -1,9 +1,11 @@
 // Susunan sidebar portal guru menurut rancangan (guru.html). Butirnya tetap dari menu tiap portal akun ini (sudah
 // disaring gerbang persona dan fitur); di sini hanya urutan Arsip dan ikon. "Laporan Kalender" dan "Pengumuman" tidak
 // ada di rancangan, tetapi menunya wajib tetap ada. Sidebar lama di halaman peran lain tidak berubah.
-import { AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI, RUTE_PIKET } from '../../theme/admin/rute.js';
 import {
-  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPiket, IkonPresensiHariIni, IkonProfilLaporan,
+  AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI, RUTE_PIKET, RUTE_UNDUH_PRESENSI,
+} from '../../theme/admin/rute.js';
+import {
+  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPiket, IkonPresensiHariIni, IkonProfilLaporan, IkonUnduh,
 } from './ikonMenu.jsx';
 
 const RUTE_PERANGKAT = `${AKAR_GURU}/perangkat-ajar`;
@@ -17,6 +19,7 @@ const IKON = Object.freeze({
   [AKAR_GURU_LAD]: IkonKelasSaya,
   [`${AKAR_GURU_LAD}/profil`]: IkonProfilLaporan,
   [AKAR_PRESENSI_PEGAWAI]: IkonPresensiHariIni,
+  [RUTE_UNDUH_PRESENSI]: IkonUnduh,
 });
 
 const dalamKelompok = (menu) => {
@@ -38,14 +41,9 @@ const arsipSesudahPerangkat = (butir) => {
   return [...tanpaArsip.slice(0, sisip), arsip, ...tanpaArsip.slice(sisip)];
 };
 
-// Rancangan: satu menu "Presensi" memuat presensi hari ini dan riwayat. Alamat riwayat tetap ada dan menyorot menu ini.
-const satuPresensi = (menu) => menu
-  .filter((item) => item.href !== `${AKAR_PRESENSI_PEGAWAI}/riwayat`)
-  .map((item) => (item.href === AKAR_PRESENSI_PEGAWAI ? { ...item, title: 'Presensi' } : item));
-
-/** Menu menurut rancangan guru: Arsip sesudah Perangkat Ajar, satu Presensi, ikon rancangan pada butir yang ada di rancangan. */
+/** Menu menurut rancangan guru: Arsip sesudah Perangkat Ajar, ikon rancangan pada butir yang ada di rancangan. */
 export function susunMenuGuru(menu) {
-  return satuPresensi(dalamKelompok(menu).flatMap(arsipSesudahPerangkat)).map((item) => (
+  return dalamKelompok(menu).flatMap(arsipSesudahPerangkat).map((item) => (
     item.href && IKON[item.href] ? { ...item, icon: IKON[item.href] } : item
   ));
 }

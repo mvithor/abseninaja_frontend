@@ -16,6 +16,10 @@ const akun = (...kode) => ({
 const KHUSUS = akun('presensi_pegawai');
 const GURU = akun('guru_mapel', 'presensi_pegawai');
 const ARSIP = akun('guru_arsip', 'presensi_pegawai');
+// Kerangka lama: BK tanpa portal guru.
+const BK = akun('guru_bk', 'presensi_pegawai');
+const KEPSEK = akun('kepala_sekolah', 'presensi_pegawai');
+const KEPSEK_GURU = akun('kepala_sekolah', 'guru_mapel', 'presensi_pegawai');
 const kosong = (nama) => `export default function ${nama}() { return null; }`;
 
 const semula = { window: globalThis.window, document: globalThis.document, act: globalThis.IS_REACT_ACT_ENVIRONMENT };
@@ -60,6 +64,11 @@ describe('persona berubah selagi halaman presensi terbuka', () => {
   for (const [nama, dari, ke] of [
     ['khusus presensi menjadi guru', KHUSUS, GURU], ['guru menjadi khusus presensi', GURU, KHUSUS],
     ['khusus presensi menjadi Arsip', KHUSUS, ARSIP], ['Arsip menjadi khusus presensi', ARSIP, KHUSUS],
+    ['BK menjadi guru', BK, GURU], ['guru menjadi BK', GURU, BK],
+    ['kepala sekolah menjadi khusus presensi', KEPSEK, KHUSUS], ['khusus presensi menjadi BK', KHUSUS, BK],
+    ['khusus presensi menjadi kepala sekolah', KHUSUS, KEPSEK], ['kepala sekolah mendapat persona guru', KEPSEK, KEPSEK_GURU],
+    ['kepala sekolah kehilangan persona guru', KEPSEK_GURU, KEPSEK], ['BK menjadi kepala sekolah', BK, KEPSEK],
+    ['kepala sekolah menjadi BK', KEPSEK, BK],
   ]) {
     it(`${nama}: kerangka dipasang ulang tanpa galat urutan hook`, async (t) => {
       const galat = [];
@@ -73,11 +82,13 @@ describe('persona berubah selagi halaman presensi terbuka', () => {
       const akar = createRoot(wadah, { onUncaughtError: (e) => galat.push(String(e)) });
       await React.act(async () => akar.render(React.createElement(FullLayout)));
       const sebelum = uji.hookGuru;
-      assert.equal(sebelum > 0, dari !== KHUSUS, 'kontrol positif: menu awal');
+      // Hanya menu kerangka guru dan kepala sekolah yang memakai hook tiruan ini.
+      const berhook = (user) => [GURU, ARSIP, KEPSEK, KEPSEK_GURU].includes(user);
+      assert.equal(sebelum > 0, berhook(dari), 'kontrol positif: menu awal');
       uji.state = { ...uji.state, user: ke };
       await React.act(async () => akar.render(React.createElement(FullLayout)));
       assert.deepEqual(galat, []);
-      assert.equal(uji.hookGuru > sebelum, ke !== KHUSUS, 'menu sesudah berubah');
+      assert.equal(uji.hookGuru > sebelum, berhook(ke), 'menu sesudah berubah');
       await React.act(async () => akar.unmount());
     });
   }
