@@ -152,6 +152,7 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
             teks={guruTerpilih ? namaGuru(guruTerpilih) : (guru.isPending ? 'Memuat daftar guru' : 'Pilih guru')}
             opsi={daftarGuru.map((g) => ({ nilai: String(g.id), teks: namaGuru(g), dipilih: String(g.id) === isian.guruId }))}
             onPilih={(guruId) => ubah({ guruId, sesi: [] })}
+            abaikanPilihUlang
             cari
             teksCari="Cari nama guru"
             galat={Boolean(galat.guru)}

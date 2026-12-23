@@ -283,6 +283,7 @@ const TabPeringkat = ({ userId, hariIni, rentang, jabatanKecil, onTampil }) => {
               teks={komponen === 'gabungan' ? 'Nilai gabungan' : komponenTampil(KOMPONEN_PERINGKAT).find((k) => k.nilai === komponen)?.label}
               opsi={komponenTampil(KOMPONEN_PERINGKAT).map((k) => ({ nilai: k.nilai, teks: k.nilai === 'gabungan' ? 'Nilai gabungan' : k.label, dipilih: k.nilai === komponen }))}
               onPilih={(v) => { setKomponen(komponenAman(v)); setHalaman(1); }}
+              abaikanPilihUlang
             />
             <div className="kx-seg" role="group" aria-label="Urutan">
               {URUTAN_PERINGKAT.filter((u) => u.nilai !== 'nama').map((u) => (

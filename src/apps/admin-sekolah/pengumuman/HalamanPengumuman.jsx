@@ -159,6 +159,7 @@ const IsiHalaman = () => {
                 { nilai, teks, dipilih: nilai === (status || SEMUA) }
               ))}
               onPilih={pilihStatus}
+              abaikanPilihUlang
               nonaktif={tertutup}
             />
           </Box>

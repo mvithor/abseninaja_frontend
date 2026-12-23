@@ -311,7 +311,7 @@ const DompetSiswaPage = () => {
                     count={total}
                     rowsPerPage={rowsPerPage}
                     page={page}
-                    SelectProps={{ inputProps: { 'aria-label': 'baris per halaman' }, native: true }}
+                    SelectProps={{ inputProps: { 'aria-label': 'baris per halaman' } }}
                     onPageChange={(_, newPage) => setPage(newPage)}
                     onRowsPerPageChange={(e) => {
                       setRowsPerPage(parseInt(e.target.value, 10));

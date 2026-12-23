@@ -1,5 +1,7 @@
+import { useId } from 'react';
 import PropTypes from 'prop-types';
-import { IconAlertTriangle, IconChartBar, IconCheck, IconChevronDown, IconHelpCircle, IconMinus } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChartBar, IconCheck, IconHelpCircle, IconMinus } from '@tabler/icons-react';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import Info from 'src/apps/wali/dasbor/Info';
 import { judulPenilaian, ringkasNilai, tandaNilai, urutkanNilai } from './dataNilai';
 
@@ -19,18 +21,22 @@ export const TandaNilai = ({ baris }) => {
 };
 TandaNilai.propTypes = { baris: PropTypes.object.isRequired };
 
-/** Pilihan bergaya rancangan: `select` bawaan peramban (ramah papan tik dan ponsel). */
-export const PilihanRancangan = ({ label, nilai, onUbah, opsi }) => (
-  <label className="nlsl">
-    <span className="vh">{label}</span>
-    <select className="inp" value={nilai} onChange={(e) => onUbah(e.target.value)}>
-      {opsi.map((o) => (
-        <option key={o.nilai} value={o.nilai}>{o.label}</option>
-      ))}
-    </select>
-    <IconChevronDown size={16} aria-hidden="true" />
-  </label>
-);
+/** Pilihan bergaya rancangan: dropdown bersama, lebar dan tinggi diatur `.nlsl`. */
+export const PilihanRancangan = ({ label, nilai, onUbah, opsi }) => {
+  const id = useId();
+  return (
+    <div className="nlsl">
+      <Dropdown
+        id={id}
+        label={label}
+        teks={opsi.find((o) => o.nilai === nilai)?.label ?? label}
+        opsi={opsi.map((o) => ({ nilai: o.nilai, teks: o.label, dipilih: o.nilai === nilai }))}
+        onPilih={onUbah}
+        abaikanPilihUlang
+      />
+    </div>
+  );
+};
 PilihanRancangan.propTypes = { label: PropTypes.string.isRequired, nilai: PropTypes.string.isRequired, onUbah: PropTypes.func.isRequired, opsi: PropTypes.array.isRequired };
 
 const Angka = ({ baris }) => {

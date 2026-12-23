@@ -128,7 +128,8 @@ export function buatTemaLad(luar) {
       },
       MuiMenuItem: {
         styleOverrides: {
-          root: { minHeight: SASARAN.tombol, fontSize: HURUF.isi },
+          // Baris Select diatur gayaDropdown (`[role="option"]`), jadi ukuran LAD diulang di selektor yang sama.
+          root: { minHeight: SASARAN.tombol, fontSize: HURUF.isi, '&[role="option"]': { minHeight: SASARAN.tombol, fontSize: HURUF.isi } },
         },
       },
       MuiDialogContentText: {

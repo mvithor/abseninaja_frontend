@@ -12,7 +12,7 @@ const FormEkonomi = ({ nilai, ubah, galat }) => (
       <h2>Keuangan keluarga</h2>
       <div className="dafg">
         <PertanyaanBlok id="f-penghasilan_rentang" htmlFor="i-penghasilan_rentang" judul="Penghasilan keluarga per bulan" bantuan="Gabungan ayah dan ibu" galat={galat.penghasilan_rentang}>
-          <PilihanDaftar id="i-penghasilan_rentang" opsi={PENGHASILAN} nilai={nilai.penghasilan_rentang} galat={galat.penghasilan_rentang} onChange={(v) => ubah((f) => ({ ...f, penghasilan_rentang: v }))} />
+          <PilihanDaftar id="i-penghasilan_rentang" label="Penghasilan keluarga per bulan" opsi={PENGHASILAN} nilai={nilai.penghasilan_rentang} galat={galat.penghasilan_rentang} onChange={(v) => ubah((f) => ({ ...f, penghasilan_rentang: v }))} />
         </PertanyaanBlok>
 
         <PertanyaanBlok id="f-tanggungan" htmlFor="i-tanggungan" judul="Jumlah tanggungan" bantuan="Termasuk anak ini" galat={galat.tanggungan}>

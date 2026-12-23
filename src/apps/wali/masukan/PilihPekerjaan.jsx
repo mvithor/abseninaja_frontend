@@ -15,6 +15,7 @@ const PilihPekerjaan = ({ id, opsi, nilai, onChange, label, galat }) => {
     <>
       <PilihanDaftar
         id={id}
+        label={label}
         galat={galat}
         nilai={aktif}
         opsi={[...opsi.map((p) => ({ kode: p, label: p })), { kode: LAINNYA, label: 'Lainnya (tulis sendiri)' }]}

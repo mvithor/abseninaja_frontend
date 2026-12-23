@@ -132,6 +132,7 @@ const PanelMurid = ({
                 ...kelasOpsi.map((k) => ({ nilai: String(k.id), teks: k.kelas, dipilih: k.id === kelasId })),
               ]}
               onPilih={(v) => { setBatas(BATAS.murid); setQs(''); onKelas(v === '' ? null : Number(v)); }}
+              abaikanPilihUlang
             />
           </div>
         )}

@@ -205,7 +205,7 @@ const PerangkatAjarSaya = () => {
           </div>
           <div className="kx-acts">
             <div className="gp-dd">
-              <Dropdown id="gp-s" label="Semester" teks={teksSemester} opsi={pilihanSemester} onPilih={(id) => { setSemesterId(id); setPenyaring('semua'); setQ(''); }} />
+              <Dropdown id="gp-s" label="Semester" teks={teksSemester} opsi={pilihanSemester} onPilih={(id) => { setSemesterId(id); setPenyaring('semua'); setQ(''); }} abaikanPilihUlang />
             </div>
           </div>
         </div>
