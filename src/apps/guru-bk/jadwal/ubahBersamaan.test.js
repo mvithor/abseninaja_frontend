@@ -200,7 +200,7 @@ describe('Ubah jadwal: kelayakan simpan mengikuti rincian terbaru', () => {
       assert.equal(h.topik().props.value, 'Topik baru');
       h.simpan().props.onClick();
       assert.deepEqual(panggilan, []);
-      h.tombol('Lihat rincian jadwal').props.onClick();
+      h.tombol('Buang isian dan lihat rincian').props.onClick();
       assert.equal(kembali, 1);
       // Kembali "Terjadwal" di server: boleh disimpan lagi dengan draf yang sama.
       h.setel({ terkini: JADWAL });
@@ -208,6 +208,13 @@ describe('Ubah jadwal: kelayakan simpan mengikuti rincian terbaru', () => {
       assert.doesNotMatch(h.teks(), pesan);
     });
   }
+
+  it('selagi kirim berjalan, tombol yang membuang isian nonaktif', () => {
+    const props = { jadwal: JADWAL, terkini: SELESAI, onLihatRincian() {} };
+    assert.equal(pasang(props).tombol('Buang isian dan lihat rincian').props.disabled, false);
+    globalThis.__uji.useMutation = () => ({ mutate() {}, isPending: true });
+    assert.equal(pasang(props).tombol('Buang isian dan lihat rincian').props.disabled, true);
+  });
 
   it('pemeriksaan sebelum kirim menemukan status berubah: tanpa PATCH, sebab tampil, rincian dan daftar dimuat ulang', async () => {
     globalThis.__klien.get = async (url) => { panggilan.push(`GET ${url}`); return { data: { data: SELESAI } }; };

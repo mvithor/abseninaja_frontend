@@ -71,8 +71,8 @@ const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
 
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
-// `tahan`: akses murid atau sumber isian belum terbukti; identitas murid dan isian bawaan sumber yang belum diganti guru
-// disembunyikan (nilainya tetap tersimpan) dan simpan ditahan; ketikan guru tetap tampil.
+// `tahan`: akses murid atau sumber isian belum terbukti; identitas murid, judul dari sumber (disunting atau tidak), dan
+// isian bawaan sumber yang belum diganti guru disembunyikan serta nonaktif (nilainya tetap tersimpan); simpan ditahan.
 // `galatKirim`: penolakan server atas kiriman terakhir, ditampilkan di dekat tombol Simpan.
 // `kunciSimpan`: sumber catatan tidak bisa dicatat lagi; simpan ditahan, isian tetap terbaca.
 // `bentrokMurid`: daftar murid terbaru di server bila berbeda dari saat formulir dibuka; simpan ditahan sampai pengguna
@@ -94,9 +94,9 @@ const JurnalForm = ({
   useSiswaTujuan(siswaAwal, setForm);
   // Dipotret saat dipasang: induk berhenti memberikan `nilaiAwal` begitu sumbernya ditolak.
   const [bawaan] = useState(() => nilaiAwal || {});
-  // Judul bawaan yang hanya ditambahi masih memuat teks sumber, jadi ikut disembunyikan.
-  const tersembunyi = (k) => k in TERSEMBUNYI && bawaan[k] != null
-    && (form[k] === bawaan[k] || (k === 'judul' && bawaan.judul !== '' && form.judul.includes(bawaan.judul)));
+  // Judul dari sumber disembunyikan apa pun suntingannya: potongan teks sumber tidak dapat dikenali dengan andal.
+  const tersembunyi = (k) => tahan && k in TERSEMBUNYI && bawaan[k] != null
+    && (k === 'judul' ? bawaan.judul !== '' : form[k] === bawaan[k]);
   const tampil = tahan
     ? { ...form, ...Object.fromEntries(Object.entries(TERSEMBUNYI).filter(([k]) => tersembunyi(k))) }
     : form;
@@ -208,7 +208,7 @@ const JurnalForm = ({
   const isianTanggal = (
     <Bidang galat={pesan('tanggal', 'Tanggal wajib diisi.')}>
       <CustomFormLabel htmlFor="tanggal" sx={label}>Tanggal</CustomFormLabel>
-      <PemilihTanggal id="tanggal" name="tanggal" value={tampil.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} />
+      <PemilihTanggal id="tanggal" name="tanggal" value={tampil.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} disabled={tersembunyi('tanggal')} />
     </Bidang>
   );
   const isianJamMulai = (
@@ -218,6 +218,7 @@ const JurnalForm = ({
         id="jam_mulai"
         name="jam_mulai"
         value={jamMulai}
+        disabled={tersembunyi('jam_mulai')}
         onChange={(jam) => set('jam_mulai', jamKeHM(jam) ?? '')}
         error={tandai('jam_mulai')}
       />
@@ -230,6 +231,7 @@ const JurnalForm = ({
         id="jam_selesai"
         name="jam_selesai"
         value={jamSelesai}
+        disabled={tersembunyi('jam_selesai')}
         onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
         error={tandai('jam_selesai')}
       />
@@ -274,6 +276,7 @@ const JurnalForm = ({
         name="jenis_layanan"
         label="Jenis layanan"
         value={tampil.jenis_layanan}
+        nonaktif={tersembunyi('jenis_layanan')}
         opsi={JENIS_LAYANAN}
         onChange={handleChange}
         sxTombol={laci ? GAYA_DROPDOWN_LACI : undefined}
@@ -287,6 +290,7 @@ const JurnalForm = ({
         name="kategori"
         label="Kategori masalah"
         value={tampil.kategori}
+        nonaktif={tersembunyi('kategori')}
         kosong="Pilih kategori"
         opsi={KATEGORI_MASALAH}
         galat={tandai('kategori')}
@@ -332,7 +336,7 @@ const JurnalForm = ({
         value={tampil.judul}
         onChange={handleChange}
         // Selagi tersembunyi tidak bisa diketik, supaya isian yang tersimpan tidak tertimpa.
-        disabled={tampil.judul !== form.judul}
+        disabled={tersembunyi('judul')}
         placeholder="Mis. Alpa tiga kali dalam dua pekan"
         error={tandai('judul')}
         inputProps={{ maxLength: maksJudul }}

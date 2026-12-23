@@ -444,7 +444,7 @@ const JadwalFormDialog = ({
               <Box sx={{ borderRadius: '0px' }}><b>{terkunci}</b> Belum ada yang disimpan dari formulir ini.</Box>
               {onLihatRincian && (
                 <Box sx={{ mt: '12px', borderRadius: '0px' }}>
-                  <TombolKecil onClick={onLihatRincian}>Lihat rincian jadwal</TombolKecil>
+                  <TombolKecil onClick={onLihatRincian} disabled={mutation.isPending}>Buang isian dan lihat rincian</TombolKecil>
                 </Box>
               )}
             </Alert>
