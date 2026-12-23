@@ -5,7 +5,7 @@ import { PilihAnak } from 'src/apps/wali/pantau/komponen';
 /** Baris di atas isi: pemilih anak (atau identitas anak tunggal) dan keterangan di kanan. */
 const BilahAnak = ({ daftar, anak, pilih, children }) => (
   <div className="kbar">
-    <div>
+    <div className={daftar.length > 1 ? 'pilih' : undefined}>
       {daftar.length > 1 ? (
         <PilihAnak daftar={daftar.map((a) => ({ id: a.id, nama: a.nama, label: a.panggil, sub: a.kelas }))} terpilih={anak.id} onPilih={pilih} />
       ) : (

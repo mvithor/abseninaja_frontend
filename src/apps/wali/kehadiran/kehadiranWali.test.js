@@ -2,6 +2,7 @@
 // dihitung dua kali, data anak tidak tercampur, jumlah permintaan tidak mengikuti jumlah catatan).
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 
 const TIRUAN_HTTP = `
@@ -16,6 +17,7 @@ before(async () => {
     halaman: 'src/views/apps/wali/KehadiranWali.jsx',
     data: 'src/apps/wali/kehadiran/dataKehadiran.js',
     config: 'src/components/wali-mobile/mobileConfig.js',
+    bilah: 'src/apps/wali/kehadiran/BilahAnak.jsx',
   }, {
     tiruan: {
       'utils/axiosInstance$': TIRUAN_HTTP,
@@ -251,5 +253,23 @@ describe('halaman kehadiran', () => {
     assert.ok(mapel.length > 0);
     assert.ok(mapel.every((p) => p.params.siswa_id === 's' && p.headers['X-Client-Features'] === 'wali-pilih-anak-v1'));
     assert.equal(sedikit.length, 6);
+  });
+});
+
+describe('tampilan ponsel dan kalender', () => {
+  const css = () => readFileSync(new URL('./kehadiran.css', import.meta.url), 'utf8');
+  const anak = (id) => ({ id, nama: `Anak ${id}`, panggil: id, kelas: 'VII A' });
+
+  it('pemilih anak selebar layar di ponsel, juga di Jadwal; anak tunggal tidak dipaksa selebar layar', () => {
+    const bungkus = (daftar) => cariSemua(renderDangkal(m.bilah.default, { daftar, anak: daftar[0], pilih: () => {} }).render(), (_e, n) => n === 'div')
+      .map((e) => e.props.className);
+    assert.ok(bungkus([anak('r'), anak('s')]).includes('pilih'));
+    assert.ok(!bungkus([anak('r')]).includes('pilih'));
+    assert.match(css(), /@media \(max-width:599px\)\{\.bw \.kbar>\.pilih\{flex:1 0 100%\}\}/);
+  });
+
+  it('titik hari ini berlaku untuk sel tombol dan sel biasa (Kalender Ujian)', () => {
+    assert.match(css(), /^\.bw \.cl\.today \.n::after\{/m);
+    assert.doesNotMatch(css(), /button\.cl\.today/);
   });
 });
