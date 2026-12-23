@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
 import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
@@ -85,7 +85,17 @@ const PerizinanPegawaiList = () => {
                 {semesterKosong ? (
                   <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} />
                 ) : (
+                  <>
+                  {layar.disembunyikan('alasan') && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      Alasan, lampiran, dan catatan admin disembunyikan.
+                    </Typography>
+                  )}
                   <PerizinanPegawaiTable
+                      bacaSaja={layar.bacaSaja}
+                      tanpaAlasan={layar.disembunyikan('alasan')}
+                      tanpaLampiran={layar.disembunyikan('lampiran')}
+                      tanpaCatatan={layar.disembunyikan('catatan-admin')}
                       perizinan={filteredPerizinanPegawai}
                       page={page}
                       rowsPerPage={rowsPerPage}
@@ -96,6 +106,7 @@ const PerizinanPegawaiList = () => {
                       isError={isError}
                       errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
                   />
+                  </>
                 )}
             </ParentCard>
         </PageContainer>

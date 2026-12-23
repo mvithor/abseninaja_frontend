@@ -32,9 +32,10 @@ const HariTable = ({
     isError,
     errorMessage,
     denganTanggal = false,
+    bacaSaja = false,
 }) => {
     // Kolom tanggal hanya milik tabel "Data lama".
-    const jumlahKolom = denganTanggal ? 8 : 7;
+    const jumlahKolom = (denganTanggal ? 8 : 7) - (bacaSaja ? 1 : 0);
 
     return (
         <Paper variant='outlined'>
@@ -79,11 +80,13 @@ const HariTable = ({
                                     </Typography>
                                 </TableCell>
                             )}
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Aksi
-                                </Typography>
-                            </TableCell>
+                            {!bacaSaja && (
+                                <TableCell align="center">
+                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
+                                        Aksi
+                                    </Typography>
+                                </TableCell>
+                            )}
                         </TableRow>
                     </TableHead>
                     <TableBody>
@@ -181,27 +184,29 @@ const HariTable = ({
                                             </Typography>
                                         </TableCell>
                                     )}
-                                    <TableCell>
-                                        <Box
-                                            sx={{
-                                                display: 'flex',
-                                                justifyContent: 'center',
-                                                alignItems: 'center',
-                                                height: '100%',
-                                            }}
-                                        >
-                                            <Tooltip title="Edit" placement="bottom">
-                                                <IconButton onClick={() => handleEdit(hariSekolah.id)}>
-                                                    <IconEdit width={18} />
-                                                </IconButton>
-                                            </Tooltip>
-                                            <Tooltip title="Hapus" placement="bottom">
-                                                <IconButton onClick={() => handleDelete(hariSekolah.id)}>
-                                                    <IconTrash width={18} />
-                                                </IconButton>
-                                            </Tooltip>
-                                        </Box>
-                                    </TableCell>
+                                    {!bacaSaja && (
+                                        <TableCell>
+                                            <Box
+                                                sx={{
+                                                    display: 'flex',
+                                                    justifyContent: 'center',
+                                                    alignItems: 'center',
+                                                    height: '100%',
+                                                }}
+                                            >
+                                                <Tooltip title="Edit" placement="bottom">
+                                                    <IconButton onClick={() => handleEdit(hariSekolah.id)}>
+                                                        <IconEdit width={18} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                                <Tooltip title="Hapus" placement="bottom">
+                                                    <IconButton onClick={() => handleDelete(hariSekolah.id)}>
+                                                        <IconTrash width={18} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            </Box>
+                                        </TableCell>
+                                    )}
                                 </TableRow>
                             ))
                         )}
@@ -238,6 +243,7 @@ HariTable.propTypes = {
     isError: PropTypes.bool.isRequired,
     errorMessage: PropTypes.string,
     denganTanggal: PropTypes.bool,
+    bacaSaja: PropTypes.bool,
 };
 
 export default HariTable;

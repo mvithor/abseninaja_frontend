@@ -18,6 +18,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import KategoriWaktuTable from "src/apps/admin-sekolah/kategori-waktu/List/KategoriWaktuTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchKategoriWaktu = async () => {
     try {
@@ -40,6 +41,7 @@ const KategoriWaktuList = () => {
     const [deleteKategoriWaktu, setDeleteKategoriWaktu] = useState(null);
     const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
     const navigate = useNavigate();
+    const layar = useLayar('kategori-waktu');
 
     const { data: kategoriWaktu = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['kategoriWaktu'],
@@ -138,14 +140,17 @@ const KategoriWaktuList = () => {
                         onChange={handleSearchChange}
                         placeholder="Cari Kategori Waktu"
                     />
-                   <AddButton
-                  icon={<IconPlus size={20} color="white" />} 
-                  onClick={handleAdd}
-                  >
-                  Tambah Kategori
-                </AddButton>
+                   {layar.boleh('tambah') && (
+                       <AddButton
+                      icon={<IconPlus size={20} color="white" />} 
+                      onClick={handleAdd}
+                      >
+                      Tambah Kategori
+                    </AddButton>
+                   )}
                 </Box>
                 <KategoriWaktuTable
+                    bacaSaja={layar.bacaSaja}
                     kategoriWaktu={filteredKategoriWaktu}
                     page={page}
                     rowsPerPage={rowsPerPage}

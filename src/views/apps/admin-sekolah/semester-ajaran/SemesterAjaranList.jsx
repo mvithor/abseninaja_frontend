@@ -13,6 +13,7 @@ import { keputusanUrlSalin, targetDialogSalin } from "src/apps/admin-sekolah/sem
 import { PARAM_SALIN } from "src/apps/admin-sekolah/semester-ajaran/aktivasiSemester";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const SEMESTER_KOSONG = Object.freeze([]);
 
@@ -33,6 +34,9 @@ const SemesterAjaranList = () => {
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
+  const layar = useLayar('semester-ajaran');
+  // Waka hanya melihat pratinjau: tanpa tambah, ubah, dan tombol Salin.
+  const hanyaPratinjau = !layar.boleh('salin');
   const [searchParams, setSearchParams] = useSearchParams();
   // baris target yang dialognya sedang terbuka (potret saat dibuka): muat ulang daftar di latar tidak menutup dialog
   const [targetSalin, setTargetSalin] = useState(null);
@@ -124,12 +128,14 @@ const SemesterAjaranList = () => {
             onChange={handleSearchChange}
             placeholder="Cari Tahun Ajaran / Semester"
           />
-          <AddButton
-            icon={<IconPlus size={20} color="white" />}
-            onClick={handleAdd}
-          >
-            Tambah Periode
-          </AddButton>
+          {layar.boleh('tambah') && (
+            <AddButton
+              icon={<IconPlus size={20} color="white" />}
+              onClick={handleAdd}
+            >
+              Tambah Periode
+            </AddButton>
+          )}
           <FilterButton />
         </Box>
 
@@ -145,8 +151,9 @@ const SemesterAjaranList = () => {
           rowsPerPage={rowsPerPage}
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
-          handleEdit={handleEdit}
+          handleEdit={layar.boleh('ubah') ? handleEdit : undefined}
           handleSalin={bukaSalin}
+          hanyaPratinjau={hanyaPratinjau}
           adaSemesterLain={semester.length > 1}
           isLoading={isLoading}
           isError={isError}
@@ -159,6 +166,7 @@ const SemesterAjaranList = () => {
           target={targetSalin}
           daftarSemester={semester}
           onTutup={tutupSalin}
+          hanyaPratinjau={hanyaPratinjau}
         />
       )}
     </PageContainer>

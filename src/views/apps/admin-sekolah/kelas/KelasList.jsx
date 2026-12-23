@@ -34,6 +34,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import { usangkanOpsiKelas } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchKelas = async () => {
     try {
@@ -61,6 +62,7 @@ const KelasList = () => {
     const [kelulusanTarget, setKelulusanTarget] = useState(null); // { id, nama_kelas }
     const [kelulusanDialogOpen, setKelulusanDialogOpen] = useState(false);
     const navigate = useNavigate();
+    const layar = useLayar('kelas');
 
     useEffect(() => () => clearTimeout(pewaktuSuksesRef.current), []);
 
@@ -268,15 +270,18 @@ const KelasList = () => {
                         onChange={handleSearchChange}
                         placeholder="Cari Kelas"
                     />
-                   <AddButton
-                    icon={<IconPlus size={20} color="white" />}
-                    onClick={handleAdd}
-                    >
-                        Tambah Kelas
-                    </AddButton>
+                   {layar.boleh('tambah') && (
+                       <AddButton
+                        icon={<IconPlus size={20} color="white" />}
+                        onClick={handleAdd}
+                        >
+                            Tambah Kelas
+                        </AddButton>
+                   )}
                     <FilterButton/>
                 </Box>
                 <KelasTable
+                    bacaSaja={layar.bacaSaja}
                     kelas={filteredKelas}
                     page={page}
                     rowsPerPage={rowsPerPage}

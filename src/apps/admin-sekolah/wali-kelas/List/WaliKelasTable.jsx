@@ -29,7 +29,10 @@ const WaliKelasTable = ({
     isLoading,
     isError,
     errorMessage,
+    bacaSaja = false,
+    tanpaKontak = false,
 }) => {
+    const jumlahKolom = 5 - (bacaSaja ? 1 : 0) - (tanpaKontak ? 1 : 0);
     return (
         <Paper variant="outlined">
             <TableContainer>
@@ -45,18 +48,22 @@ const WaliKelasTable = ({
                             <TableCell align="center">
                                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kelas</Typography>
                             </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kontak</Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-                            </TableCell>
+                            {!tanpaKontak && (
+                                <TableCell align="center">
+                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kontak</Typography>
+                                </TableCell>
+                            )}
+                            {!bacaSaja && (
+                                <TableCell align="center">
+                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
+                                </TableCell>
+                            )}
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={5}>
+                                <TableCell colSpan={jumlahKolom}>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -71,7 +78,7 @@ const WaliKelasTable = ({
                             </TableRow>
                         ) : isError ? (
                             <TableRow>
-                                <TableCell colSpan={5}>
+                                <TableCell colSpan={jumlahKolom}>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -88,7 +95,7 @@ const WaliKelasTable = ({
                             </TableRow>
                         ) : waliKelas.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={5}>
+                                <TableCell colSpan={jumlahKolom}>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -126,32 +133,36 @@ const WaliKelasTable = ({
                                             {waliKelas.nama_kelas || 'Tidak ditemukan'}
                                         </Typography>
                                     </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {waliKelas.nomor_telepon || 'Tidak tersedia'}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Box
-                                            sx={{
-                                                display: 'flex',
-                                                justifyContent: 'center',
-                                                alignItems: 'center',
-                                                height: '100%',
-                                            }}
-                                        >
-                                            <Tooltip title="Edit" placement="bottom">
-                                                <IconButton onClick={() => handleEdit(waliKelas.id)}>
-                                                    <IconEdit width={18} />
-                                                </IconButton>
-                                            </Tooltip>
-                                            <Tooltip title="Hapus" placement="bottom">
-                                                <IconButton onClick={() => handleDelete(waliKelas.id)}>
-                                                    <IconTrash width={18} />
-                                                </IconButton>
-                                            </Tooltip>
-                                        </Box>
-                                    </TableCell>
+                                    {!tanpaKontak && (
+                                        <TableCell align="center">
+                                            <Typography sx={{ fontSize: '1rem' }}>
+                                                {waliKelas.nomor_telepon || 'Tidak tersedia'}
+                                            </Typography>
+                                        </TableCell>
+                                    )}
+                                    {!bacaSaja && (
+                                        <TableCell>
+                                            <Box
+                                                sx={{
+                                                    display: 'flex',
+                                                    justifyContent: 'center',
+                                                    alignItems: 'center',
+                                                    height: '100%',
+                                                }}
+                                            >
+                                                <Tooltip title="Edit" placement="bottom">
+                                                    <IconButton onClick={() => handleEdit(waliKelas.id)}>
+                                                        <IconEdit width={18} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                                <Tooltip title="Hapus" placement="bottom">
+                                                    <IconButton onClick={() => handleDelete(waliKelas.id)}>
+                                                        <IconTrash width={18} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            </Box>
+                                        </TableCell>
+                                    )}
                                 </TableRow>
                             ))
                         )}
@@ -160,7 +171,7 @@ const WaliKelasTable = ({
                         <TableRow>
                             <TablePagination
                                 rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                                colSpan={5}
+                                colSpan={jumlahKolom}
                                 count={waliKelas.length}
                                 rowsPerPage={rowsPerPage}
                                 page={page}
@@ -187,6 +198,8 @@ WaliKelasTable.propTypes = {
     isLoading: PropTypes.bool.isRequired,
     isError: PropTypes.bool.isRequired,
     errorMessage: PropTypes.string,
+    bacaSaja: PropTypes.bool,
+    tanpaKontak: PropTypes.bool,
 };
 
 export default WaliKelasTable;

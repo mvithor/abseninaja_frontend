@@ -29,7 +29,9 @@ const TahunAjaranTable = ({
     isLoading,
     isError,
     errorMessage,
+    bacaSaja = false,
 }) => {
+    const jumlahKolom = bacaSaja ? 4 : 5;
 
     return (
         <Paper variant='outlined'>
@@ -57,17 +59,19 @@ const TahunAjaranTable = ({
                                 Status Penguncian
                             </Typography>
                         </TableCell>
-                        <TableCell align="center">
-                            <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Aksi
-                            </Typography>
-                        </TableCell>
+                        {!bacaSaja && (
+                            <TableCell align="center">
+                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
+                                    Aksi
+                                </Typography>
+                            </TableCell>
+                        )}
                         </TableRow>
                     </TableHead>
                     <TableBody>
                     {isLoading ? (
                     <TableRow>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                             display: 'flex',
@@ -82,7 +86,7 @@ const TahunAjaranTable = ({
                     </TableRow>
                     ) : isError ? (
                     <TableRow>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                             display: 'flex',
@@ -99,7 +103,7 @@ const TahunAjaranTable = ({
                     </TableRow>
                     ) : tahun.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={5}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                             display: 'flex',
@@ -157,22 +161,24 @@ const TahunAjaranTable = ({
                                 }}
                             />
                             </TableCell>
-                        <TableCell align="center">
-                            <Box
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                height: '100%',
-                            }}
-                            >
-                            <Tooltip title="Edit" placement="bottom">
-                                <IconButton onClick={() => handleEdit(item.id)}>
-                                <IconEdit width={18} />
-                                </IconButton>
-                            </Tooltip>
-                            </Box>
-                        </TableCell>
+                        {!bacaSaja && (
+                            <TableCell align="center">
+                                <Box
+                                sx={{
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    alignItems: 'center',
+                                    height: '100%',
+                                }}
+                                >
+                                <Tooltip title="Edit" placement="bottom">
+                                    <IconButton onClick={() => handleEdit(item.id)}>
+                                    <IconEdit width={18} />
+                                    </IconButton>
+                                </Tooltip>
+                                </Box>
+                            </TableCell>
+                        )}
                         </TableRow>
                     ))
                     )}
@@ -181,7 +187,7 @@ const TahunAjaranTable = ({
                 <TableRow>
                     <TablePagination
                         rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                        colSpan={5}
+                        colSpan={jumlahKolom}
                         count={tahun.length}
                         rowsPerPage={rowsPerPage}
                         page={page}
@@ -207,6 +213,7 @@ TahunAjaranTable.propTypes = {
     isLoading: PropTypes.bool.isRequired,
     isError: PropTypes.bool.isRequired,
     errorMessage: PropTypes.string,
+    bacaSaja: PropTypes.bool,
 };
 
 export default TahunAjaranTable;
